@@ -119,10 +119,17 @@ export const READ = {
    * What rides on it. Read right, the other team has a problem: now and then it is his ball, otherwise their clock runs and every shot they
    * take for a while is a worse one, because the defense is set. (Before this every answer left them the same 1.3 points: `read-worth.ts`.)
    */
-  take: 0.2,
+  /** Guarding the ball by hand: how nearly his thumb has to point where he should be for his feet to help, and by how much of his speed. */
+  agree: 0.05,
+  /** How far off he can still answer from (feet). */
+  far: 9,
+  help: 0.7,
+  take: 0.24,
   hurry: 2.5,
   set: 150,
-  worse: 0.11,
+  worse: 0.17,
+  /** What the right answer to a crossover adds to the chance the ball is his. */
+  hands: 0.13,
 } as const;
 /** Is somebody defending in person, by the rules of `read`? */
 export const reading = (sim: HoopSim) => !!sim.arc?.rules.read && sim.human[1];
@@ -213,7 +220,7 @@ export class Arc {
 }
 
 /** `read`: how much more rides on it between two people than against the computer. */
-const stakes = (sim: HoopSim) => (sim.human[0] && !sim.career ? 1 : 0.5);
+const stakes = (sim: HoopSim) => (sim.human[0] && !sim.career ? 1 : 0.3);
 /** He was read right: their clock runs and the defense is set. */
 function readRight(sim: HoopSim, h: Ent) {
   const k = stakes(sim);
@@ -370,7 +377,8 @@ export function cueFor(sim: HoopSim, d: Ent): Cue {
   const close = Math.hypot(h.x - d.x, h.y - d.y) < 6;
   const tell = a.tell;
   if (tell && tell.k === "move" && tell.e === h.i && reading(sim)) {
-    if (h.man !== d.i || !close) return NONE;
+    // (The move carries him off: once he has been asked, he can answer from where it leaves him.)
+    if (h.man !== d.i || Math.hypot(h.x - d.x, h.y - d.y) > (tell.t > 4 ? READ.far : 6)) return NONE;
     const ask = ASKS[tell.move];
     const wait = Math.max(0, READ.open - tell.t);
     const light = wait === 0 && !tell.fake ? 2 : 1;
@@ -492,16 +500,17 @@ export function arcReach(sim: HoopSim, d: Ent) {
     return;
   }
   const h = b.state === "held" ? sim.ents[b.holder]! : null;
-  if (!h || h.side === d.side || h.act !== "idle" || Math.hypot(d.x - h.x, d.y - h.y) > 5.2 + (seen ? a.late.by * 0.3 : 0)) {
+  if (!h || h.side === d.side || h.act !== "idle" || Math.hypot(d.x - h.x, d.y - h.y) > (reading(sim) && c.ask === "hands" ? READ.far : 5.2) + (seen ? a.late.by * 0.3 : 0)) {
     d.stun = 9;
     sim.events.push({ k: "reach", n: sim.n, e: d.i, ok: false, timed: false });
     return;
   }
   const edge = (fineHands(d) - fineOf(h.pl).hnd) * 0.008 + (sim.human[0] ? h.combo * (reading(sim) ? 0.02 : 0.07) : 0) + sim.bx(d.pl, "pickpocket") * 1.5 + sim.sig(d.pl, "sig.lockin") + fire;
   const locked = (h.lock ?? 0) > (reading(sim) ? 6 : 14);
-  const p = (1 - a.wary[h.team] * 0.6) * (c.steal === 2 ? clean(sim) * clamp((locked ? 0.17 : 0.27) + edge * 0.7, 0.06, 0.5) : c.steal === 1 ? clamp(0.1 + edge * 0.4, 0.03, 0.25) : clamp(0.02 + edge * 0.1, 0.005, 0.05)) * (1 - sim.bx(h.pl, "tight")) * calm;
+  const p = (1 - a.wary[h.team] * 0.6) * (c.steal === 2 ? clean(sim) * clamp((locked ? 0.17 : 0.27) + (reading(sim) && c.ask === "hands" && !locked ? READ.hands * stakes(sim) : 0) + edge * 0.7, 0.06, 0.55) : c.steal === 1 ? clamp(0.1 + edge * 0.4, 0.03, 0.25) : clamp(0.02 + edge * 0.1, 0.005, 0.05)) * (1 - sim.bx(h.pl, "tight")) * calm;
   const ok = roll < p;
-  const tip = !ok && c.steal === 2 && roll < p + (1 - p) * finger(sim) * calm;
+  // (`read`: the right answer always gets at least a finger on it, or there would be nothing in giving it.)
+  const tip = !ok && c.steal === 2 && roll < p + (1 - p) * (reading(sim) && c.ask === "hands" && sim.human[0] && !sim.career ? 1 : finger(sim)) * calm;
   sim.events.push({ k: "reach", n: sim.n, e: d.i, ok: ok || tip, timed: c.steal === 2 });
   if (tip) {
     // Poked: he gets it back, but he is going nowhere.

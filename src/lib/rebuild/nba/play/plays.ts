@@ -16,6 +16,8 @@ export const PLAYS2 = {
   /** On the floor: steps at least and at most, and how fast he slides. */
   broken: [74, 106],
   slide: 16,
+  /** A freeze this long is a stumble even for a man who wasn't fooled. */
+  hard: 31,
   /** How long the others take to see it (steps): until then nobody comes. */
   help: 44,
   /** What nobody being home for him adds to a shot, on top of being open. */
@@ -27,6 +29,10 @@ export const PLAYS2 = {
   rest: 10 * 60,
   /** Poster: how near a man has to be, and how long he is down by how it went. */
   reach: 4.3,
+  /** What each man who is home takes off going up through him (the second a little less, and no more than two). */
+  through: 0.21,
+  /** Most men dunked on keep their feet. */
+  laid: 0.24,
   flat: 84,
   sat: 62,
   spun: 40,
@@ -75,7 +81,7 @@ export function breakHim(sim: HoopSim, h: Ent, d: Ent, beat: number, wrong: bool
   // (Two of the computer's men: seldom. It is a person's moment.)
   const ours = sim.human[0] && (!sim.career || sim.me() === h);
   const his = sim.human[1] && sim.ctrl[1] === d.i;
-  const p = wrong && beat >= 20 && rested ? (ours || his ? 1 : 0.12) * clamp(0.42 + edge * 0.012 + h.combo * 0.06, 0.05, 0.65) * (same ? PLAYS2.again : 1) : 0;
+  const p = wrong && beat >= 20 && rested ? (ours || his ? 1 : 0.12) * clamp(0.75 + edge * 0.012 + h.combo * 0.06, 0.12, 0.85) * (same ? PLAYS2.again : 1) : 0;
   // He goes on the way he was going: away from where the ball went.
   const v = Math.hypot(d.vx, d.vy);
   const on = v > 2 && d.vx * dx + d.vy * dy < 0 ? [d.vx, d.vy] : [-dx, -dy];
@@ -90,6 +96,8 @@ export function breakHim(sim: HoopSim, h: Ent, d: Ent, beat: number, wrong: bool
     for (const o of sim.ents) if (o.side === d.side && o !== d) o.late = Math.max(o.late, PLAYS2.help);
     return T;
   }
+  // Beaten is beaten; it takes more than that to have him off balance.
+  if (!wrong && beat < PLAYS2.hard) return beat;
   const T = Math.max(beat, PLAYS2.stumble[0]);
   putDown(sim, d, h, "stumble", T, on[0]!, on[1]!, PLAYS2.stumble[1]);
   return T;
@@ -142,7 +150,7 @@ export function poster(sim: HoopSim, e: Ent): number | undefined {
   // The stronger, higher man wins it, and a man in the air has nothing under him.
   const might = (p: Ent) => (p.pl.wt ?? 212) * 0.12 + p.pl.a.ath * 0.5 + p.pl.ht * 0.3;
   const p = clamp(0.14 + (might(e) - might(d)) * 0.012 + (d.jump > 0 ? 0.2 : 0) - (d.big === 2 ? 0.15 : 0) - Math.max(0, near - 2.6) * 0.14, 0.03, 0.7);
-  if (sim.rng.next() >= p) return d.jump > 0 && near < 3.2 ? d.i : undefined;
+  if (sim.rng.next() >= p * PLAYS2.laid) return d.jump > 0 && near < 3.2 ? d.i : undefined;
   const [ux, uy] = [d.x - e.x, d.y - e.y];
   const l = Math.hypot(ux, uy) || 1;
   const rx = CT.rimX - d.x;
@@ -151,6 +159,14 @@ export function poster(sim: HoopSim, e: Ent): number | undefined {
   const how: Fell = d.jump > 0 ? (under > 0.35 ? "carried" : "flat") : Math.abs(ux) / l > 0.75 ? "spun" : "sat";
   putDown(sim, d, e, how, PLAYS2[how as "flat"], how === "carried" ? rx : ux, how === "carried" ? ry - 2 : uy, how === "flat" ? 10 : how === "carried" ? 8 : 6);
   return d.i;
+}
+
+/** How many of them are home: up on their feet, near him, and between him and the basket. */
+export function crowd(sim: HoopSim, e: Ent): number {
+  const l = rimDist(e.x, e.y);
+  let n = 0;
+  for (const d of sim.ents) if (d.side !== e.side && !d.down && d.stun <= 0 && rimDist(d.x, d.y) < l + 0.5 && Math.hypot(d.x - e.x, d.y - e.y) < 6.5) n++;
+  return Math.min(n, 1.7);
 }
 
 /** One step of being down: he slides to a stop, and gets up when it is over. */

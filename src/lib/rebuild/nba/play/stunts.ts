@@ -18,7 +18,10 @@ export const STUNT = {
   far: 11,
   run: 9,
   /** SHOOT on a lob is right when this many steps at most are left until it gets there. */
-  lob: 22,
+  lob: 18,
+  /** A man worth throwing one to: how hard he is going at the rim, and how free. */
+  going: 0.85,
+  free: 0.3,
   /** Steps a pinned ball is held on the glass. */
   pin: 10,
   /** Off the glass: steps until it hits the board, how high, and from how far out. */

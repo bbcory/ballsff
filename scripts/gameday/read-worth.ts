@@ -7,7 +7,7 @@ const pack = JSON.parse(readFileSync("public/rebuild-data/nba.v1.json", "utf8"))
 const ros = (t: number) => { const p = pack.players.filter((x: any) => x.t === t && x.r !== "tw" && !x.out).sort((a: any, b: any) => b.mpg - a.mpg); return [...p.slice(0, 5).sort((a: any, b: any) => O.indexOf(a.p) - O.indexOf(b.p) || a.ht - b.ht), ...p.slice(5, 10)].map(toPlayer); };
 const D = ["burst", "inout", "spin"], H = ["cross", "between", "behind"]; const W: Record<string, [number, number, number, number]> = {};
 for (let g = 0; g < Number(process.argv[2] ?? 8); g++) {
-  const sim = new HoopSim({ seed: g + 200, off: [], teams: [ros(g % 30), ros(g % 30)] as any, mode: "game", quarter: 4, human: [true, true], arcade: { read: true, soft: 2 } });
+  const sim = new HoopSim({ seed: g + 200, off: [], teams: [ros(g % 30), ros(g % 30)] as any, mode: "game", quarter: 4, human: [true, true], arcade: { read: true, soft: Number(process.env["SOFT"] ?? 2) as 2, flow: true, plays: true, stunts: true } });
   const P = [0, 1].map((t) => new WholeThumb(sim, t as 0 | 1, makeRng(g * 9 + t), "sharp", "ordinary"));
   let was: any = null, seen = 0; let open: { k: string; s: number; t: number; trip: string; stun: number }[] = [];
   while (sim.phase !== "final") {

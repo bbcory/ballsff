@@ -41,12 +41,12 @@ describe("ankle breakers", () => {
       } else stumbled++;
     }
     expect(fell).toBeGreaterThan(12);
-    expect(stumbled).toBeGreaterThan(12);
+    expect(stumbled).toBeGreaterThan(4);
   });
   it("a man who wasn't fooled only stumbles, whatever the handle", () => {
     for (let seed = 1; seed < 20; seed++) {
       const { sim, h, d } = facing(seed);
-      breakHim(sim, h, d, 30, false, "cross", 6, 0);
+      breakHim(sim, h, d, 33, false, "cross", 6, 0);
       const ev = sim.events.at(-1)!;
       expect(ev.k === "down" && ev.how).toBe("stumble");
     }

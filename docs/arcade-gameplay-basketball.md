@@ -142,6 +142,30 @@ him late more often: 58 of 100. So being quick decides it, and seeing more is wo
 - faking does better than never faking
 - mashing is still last, defending clearly beats standing there, and delay holds up by itself
 
+## Who should win a trip (for the referee)
+Cory: "It shouldn't be happening every single play and good defense should be rewarded, but at the end of the day the best offense beats the best defense, but make it a skill thing." The lead's numbers for that, and what my test players get. Two people, equal teams, `flow plays stunts read` on, `soft` 2, four 4-minute quarters. "Good" and "average" are the two players we agreed on.
+
+| | Aim | Feet left to the game | Steering |
+|---|---|---|---|
+| Good attack, good defense, points a trip | 1.05 to 1.15 | 1.08 | 1.05 |
+| Good attack, average defense | 1.3 to 1.4 | 1.24 | 1.20 |
+| Average attack, good defense | 0.8 to 0.9 | 1.04 | 0.96 |
+| Average attack, average defense | | 1.16 | not run since the last change |
+| Good against average, games won | 65 to 80% | 86% | 95% |
+| A defender who never answers a move, against a good player, games won | clearly loses | 27% | 13% (before the last change) |
+
+**Two of these cannot both hold.** A game is about 88 trips each and a trip is worth 0, 2 or 3, so one game swings by about 17 points either way by luck. 1.35 against 0.85 is 44 points a game: the better player would win 99 of 100. For him to win 75 of 100 the gap can only be about 0.13 a trip.
+
+**What the rest of a trip is worth after each answer** (40 games): to a drive, right 0.90, none 1.38, wrong 1.52. To a crossover, right 1.03, none 1.37.
+
+**One trick all game, against a good player:** driving every time wins 15%, off the glass 5%, lobs 22%, dribble moves 0%, BLOCK at everything 0%, standing still 2%. (The last three were run before a dunk through men who are home became a risk.)
+
+**Big moments a game, two good players, both teams together** (aim in brackets): real ankle breakers 1.4 (2 to 4), stumbles 7.9 (5 to 8), men put down by a dunk 1.8 (1 to 3), lobs that score 5.9 (2 to 4), chase-downs that work 2.3 (1 to 3), off the glass 0.7 (0 or 1).
+
+**What made the difference:** a move is seen through before the ball is passed, the right answer to a crossover always gets a finger on it, a STEAL can be answered from where the crossover leaves you (9 feet), steering finds the spot as long as the thumb is roughly right, and a dunk through each man who is home is about 21 points of chance worse.
+
+**Against the computer with `read`,** points allowed a trip: careful 0.62, ordinary 0.76, hands off 1.00, mashing 1.15. (The last two were run just before the computer's side was softened.) `read` is still only on with `?read=1` on a test page.
+
 ## What keeps one trick from winning
 - Mashing STEAL or BLOCK leaves you leaning, he goes by you, and your teammates are late to help. Each extra press makes it worse.
 - They remember. After you take it from them they fake more, until it fades.

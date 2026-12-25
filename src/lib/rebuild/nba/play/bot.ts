@@ -119,6 +119,7 @@ export class WholeThumb {
   silent = false;
   private up = false;
   private lobAt = 0;
+  private away = 0;
   /** The kind of move he is in. */
   private did = "";
   private aim: [number, number] = [0, 0];
@@ -257,13 +258,22 @@ export class WholeThumb {
   private stay(me: Ent, react: number) {
     const m = this.sim.ents[me.man];
     if (!m) return this.act.stick(this.team, 0, 0);
+    // The ball has gone to somebody else's man: he takes the one with the ball, as soon as he has seen it. (Only one who plays by reading it.)
+    const h = this.sim.handler();
+    if (this.sim.arc?.rules.read && !this.sim.career && h && h.side === 0 && h.man !== me.i && !this.sim.loose() && !this.sim.arc.out) {
+      if (++this.away > react + 6) {
+        this.away = 0;
+        this.film.length = 0;
+        return this.act.swap(this.team);
+      }
+    } else this.away = 0;
     if (this.now < this.blind) return;
     this.film.push({ x: m.x, y: m.y, vx: m.vx, vy: m.vy });
     if (this.film.length > 40) this.film.shift();
     if (this.now % 6 !== 0) return;
     // Where he was a reaction ago, carried on the way he was going.
-    const h = this.film[Math.max(0, this.film.length - 1 - Math.round(react))]!;
-    const [hx, hy] = [h.x + (h.vx * react) / 60, h.y + (h.vy * react) / 60];
+    const f = this.film[Math.max(0, this.film.length - 1 - Math.round(react))]!;
+    const [hx, hy] = [f.x + (f.vx * react) / 60, f.y + (f.vy * react) / 60];
     const l = rimDist(hx, hy) || 1;
     const off = Math.min(3.4, l * 0.5);
     const [dx, dy] = [hx + ((CT.rimX - hx) / l) * off - me.x, hy + ((CT.rimY - hy) / l) * off - me.y];
@@ -320,9 +330,12 @@ export class WholeThumb {
       if (Math.hypot(s.ball.x - me.x, s.ball.y - me.y) < 3 && s.ball.z < 12 && me.jump === 0) this.act.shootDown(t);
       return;
     }
-    if (has && s.arc?.rules.stunts && (o === "glass" || o === "sharp") && this.now % 8 === 0 && canGlass(s, me) && this.rng.next() < (o === "glass" ? 1 : 0.06)) return this.act.dribble(t);
+    if (has && s.arc?.rules.stunts && (o === "glass" || o === "sharp") && this.now % 8 === 0 && canGlass(s, me) && this.rng.next() < (o === "glass" ? 1 : 0.03)) return this.act.dribble(t);
     if (this.now - this.last < 6) return;
     this.last = this.now;
+    // (`read`: he has started a move and sees what comes of it before he does anything else, unless he turns it into another.)
+    const mid = s.arc?.rules.read && has && s.arc.tell?.k === "move" && s.arc.tell.e === me.i && !(o === "sharp" && this.now - this.bounced < 9);
+    if (mid && !(me.since2 > 40)) return;
     if (s.arcade && this.now < this.busy) return;
     const rim = rimDist(me.x, me.y);
     const ux = (CT.rimX - me.x) / (rim || 1);

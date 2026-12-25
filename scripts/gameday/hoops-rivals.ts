@@ -13,7 +13,7 @@ import { HoopSim, toPlayer, type PPlayer } from "../../src/lib/rebuild/nba/play/
 import type { NbaPack } from "../../src/lib/rebuild/nba/pack";
 
 const [A = "good", B = "masher", N = "60", MS = "0", EDGE = "0", FROM = "1"] = process.argv.slice(2);
-const KIND: Record<string, [OffStyle, DefStyle]> = { chaser: ["slower", "chaser"], glasser: ["glass", "ordinary"], lobber: ["lobs", "ordinary"], mover: ["moves", "ordinary"], good: ["sharp", "sharp"], average: ["slower", "ordinary"], poor: ["ordinary", "ordinary"], masher: ["wild", "wild"], lazy: ["ordinary", "lazy"], standing: ["slower", "lazy"], late: ["sharp", "ordinary"], honest: ["honest", "sharp"], silent: ["sharp", "sharp"], goodO: ["sharp", "ordinary"], goodD: ["ordinary", "sharp"], timer: ["ordinary", "timer"] };
+const KIND: Record<string, [OffStyle, DefStyle]> = { chaser: ["slower", "chaser"], glasser: ["glass", "ordinary"], driver: ["rim", "ordinary"], lobber: ["lobs", "ordinary"], mover: ["moves", "ordinary"], good: ["sharp", "sharp"], average: ["slower", "ordinary"], poor: ["ordinary", "ordinary"], masher: ["wild", "wild"], lazy: ["ordinary", "lazy"], standing: ["slower", "lazy"], late: ["sharp", "ordinary"], honest: ["honest", "sharp"], silent: ["sharp", "sharp"], goodO: ["sharp", "ordinary"], goodD: ["ordinary", "sharp"], timer: ["ordinary", "timer"] };
 const pack = JSON.parse(readFileSync("public/rebuild-data/nba.v1.json", "utf8")) as NbaPack;
 const ORDER = ["PG", "SG", "SF", "PF", "C"];
 const roster = (t: number, edge = 0): PPlayer[] => {

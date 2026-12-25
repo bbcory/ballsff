@@ -16,7 +16,7 @@ import { TUNE } from "../engine";
 import type { NAttrs, NPos, NTend } from "../types";
 import { cpuOffense, crash, defend, offenseSpots, startSpots } from "./ai";
 import { Arc, ARC, arcBlock, arcContest, arcFeet, arcFloor, arcLateStick, arcLob,  arcReach, arcRead, arcSpot, arcStep, arcWait, cpuArcade, heatUp, isGone, onFire, READ, reading, rushed, softness, takeBall, type ArcadeRules } from "./arcade";
-import { breakHim, charged, layThere, leaning, playing2, PLAYS2, poster, seenIt, type Fell } from "./plays";
+import { breakHim, charged, crowd, layThere, leaning, playing2, PLAYS2, poster, seenIt, type Fell } from "./plays";
 import { canGlass, caughtHow, type Caught, chaserOf, cpuChase, dived, glassAt, leapAt, lobHang, offGlass, reachFor, STUNT, stunting, trailer } from "./stunts";
 import { FLOW, flowing, getBack, giveOver, hurrying, leak, outPass, outStep, runOut, stopBall, takeOut } from "./flow";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
@@ -974,7 +974,9 @@ export class HoopSim {
     const dt = this.defTerm(e, r.spot);
     // Career: a defense keyed on the person's player makes his looks harder.
     const keyed = this.career && e.team === this.career.team && e.pl.id === this.career.id ? this.attention() * RISE[this.career.level ?? "pro"].key : 0;
-    r.base = clamp(r.base + (r.kind === "dunk" && !lob && dt < 0 ? dt * 2.2 : dt) - keyed, 0.01, 0.985);
+    // (`plays`: through men who are home it is a risk. An open lane, or a man left behind, costs nothing.)
+    const home = this.arc && playing2(this) && !lob && r.spot === 0 ? crowd(this, e) * (r.kind === "dunk" ? PLAYS2.through : PLAYS2.through * 0.6) : 0;
+    r.base = clamp(r.base - home + (r.kind === "dunk" && !lob && dt < 0 ? dt * 2.2 : dt) - keyed, 0.01, 0.985);
     return r;
   }
 
@@ -1065,10 +1067,11 @@ export class HoopSim {
     const reach = dunkReach(t.pl.a, t.pl.ht, t.pl.cx?.f);
     if (reach < (this.arc ? 3 : 4.4) || r > (this.arc ? 19 : 15) || rimDist(e.x, e.y) < 7) return false;
     // Moving at the rim with his man behind him. A big man parked under it with a body on him is not a lob.
-    if (this.toward(t) < (this.arc ? 0.4 : 0.55)) return false;
-    if (!this.beatHisMan(t) || this.openness(t) < -0.35) return false;
+    const hard = stunting(this);
+    if (this.toward(t) < (hard ? STUNT.going : this.arc ? 0.4 : 0.55)) return false;
+    if (!this.beatHisMan(t) || this.openness(t) < (hard ? STUNT.free : -0.35)) return false;
     // And nobody else home to meet him there.
-    return !this.ents.some((d) => d.side !== t.side && d.i !== t.man && d.stun <= 0 && d.late <= 0 && rimDist(d.x, d.y) < (this.arc ? 2.4 : 3.2));
+    return !this.ents.some((d) => d.side !== t.side && d.i !== t.man && d.stun <= 0 && d.late <= 0 && rimDist(d.x, d.y) < (hard ? 6 : this.arc ? 2.4 : 3.2));
   }
 
   /** Send him to the rim. His man is a beat late to see it (less for a smart defender). */
@@ -2400,7 +2403,15 @@ export class HoopSim {
           const pd = Math.hypot(px, py);
           const td = Math.hypot(tx, ty) || 1;
           const agree = pd > 0.3 ? (px * tx + py * ty) / (pd * td) : 0;
-          if (agree > 0.35) {
+          // (`read`: he plays the man with his head, so his feet find the spot for him as long as his thumb is roughly right. Never against it.)
+          if (reading(this)) {
+            if (agree > READ.agree) {
+              const k = READ.help * Math.min(1, agree + 0.35);
+              const v = Math.min(top, pd * 5.5) / pd;
+              tx += (px * v - tx) * k;
+              ty += (py * v - ty) * k;
+            }
+          } else if (agree > 0.35) {
             const pull = Math.min(top * 0.3, pd * 3) * agree;
             tx += (px / pd) * pull;
             ty += (py / pd) * pull;
