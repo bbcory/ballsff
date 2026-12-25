@@ -164,10 +164,18 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
         await g.shot(`fr-nfl-${tag}-start`);
         await g.eval("window.__fast=1");
         const t0 = Date.now();
-        while (Date.now() - t0 < (FULL ? 25 * 60e3 : 25e3)) {
-          await sleep(2000);
-          if (/final\s+(you |it's a )/i.test(await g.text())) break;
+        let ended = false;
+        for (let was = "", same = 0, k = 0; Date.now() - t0 < (FULL ? 210e3 : 25e3); k++) {
+          await sleep(3000);
+          ended = await g.eval<boolean>("[...document.querySelectorAll('button.bg-primary')].some(b=>b.innerText.trim()==='Box score')");
+          if (ended) break;
+          const t = await g.eval<string>("__plays+' '+document.body.innerText.replace(/\\s+/g,' ').slice(-170)");
+          if (k % 7 === 0) console.log(Math.round((Date.now() - t0) / 1000) + "s", t);
+          same = t === was ? same + 1 : 0;
+          was = t;
+          if (same === 6) (console.log("STUCK on:", t, g.problems()), await g.shot(`fr-nfl-${tag}-stuck`));
         }
+        console.log(ended ? "the final screen came up" : "NOT FINISHED in the time given");
         await g.eval("window.__fast=0");
         await sleep(1000);
         await g.shot(`fr-nfl-${tag}-end`);
