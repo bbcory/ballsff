@@ -1489,7 +1489,15 @@ export class Rig {
     this.toldK = told ? 0.28 : Math.max(0, Math.min(this.toldK, e.mv > 0 ? 0.034 : 1) - dt);
     const off = arcadeMoves() && has && !e.shot && ((this.trick?.k === "back" && !!this.trick.clip) || told || this.toldK > 0);
     const dir = off ? Math.atan2(CT.rimY - e.y, CT.rimX - e.x) : e.dir;
-    const want = this.rimHold ? this.rimHold.yaw : (this.facing ?? Math.PI / 2 - dir + (flip ? Math.PI : 0));
+    let want = this.rimHold ? this.rimHold.yaw : (this.facing ?? Math.PI / 2 - dir + (flip ? Math.PI : 0));
+    // (Arcade: a pass on its way to him has his chest turned to it, as far round as he can and still run. It isn't caught through his back.)
+    const meets = arcadeMoves() && !has && !e.shot && !this.rimHold && this.facing === null && cx.incoming > 0.05;
+    if (meets) {
+      const from = cx.shown ?? cx.ball;
+      const d = Math.atan2(from.x - this.root.position.x, from.z - this.root.position.z) - want;
+      const most = this.going > 7 ? 1.35 : 2.6;
+      want += clamp(Math.atan2(Math.sin(d), Math.cos(d)), -most, most);
+    }
     let dy = (want - this.yaw) % TAU;
     if (dy > Math.PI) dy -= TAU;
     if (dy < -Math.PI) dy += TAU;
@@ -1498,7 +1506,7 @@ export class Rig {
     // (Turning to his man for a wind-up, or away again as he goes, he gets up to that speed over a few frames.)
     this.turnT = off === this.wasOff ? this.turnT + dt : 0;
     this.wasOff = off;
-    const most = arcadeMoves() && !has && !e.shot && high < 0.05 ? 6.5 : 11 - 8 * (1 - smooth(this.turnT / 0.16));
+    const most = arcadeMoves() && !has && !e.shot && high < 0.05 ? (meets ? 9 : 6.5) : 11 - 8 * (1 - smooth(this.turnT / 0.16));
     let swing = this.real ? clamp(dy * K(most), -most * dt - (snap ? 9 : 0), most * dt + (snap ? 9 : 0)) : dy * K(16);
     // (Arcade: as a shot starts he may turn faster, and gets up to that over three or four frames: all at once, it would whip his hands
     // round with him.)
@@ -2732,6 +2740,11 @@ export class Rig {
       return true;
     }
     if (!s) this.lost = false;
+    // (Arcade: up again before he had finished the last one, it is a new one. And his own miss back in his hands is a rebound, not the end of a dunk.)
+    if (arcadeMoves()) {
+      if (s && s !== this.shotOf) this.now = null;
+      this.shotOf = s ?? null;
+    }
     if (s && !this.lost) {
       if (!this.now) {
         const f = this.finish ?? plainFinish(e.pl, s.kind, this.righty, s.st, s.foot);
@@ -2758,6 +2771,11 @@ export class Rig {
       ath.grounded = true;
       return true;
     }
+    if (on && f0 && on === f0.id && arcadeMoves() && cx.has && this.grab > 0) {
+      this.now = null;
+      ath.quit(0.1);
+      return this.doing(ath, e, cx, dt);
+    }
     if (on && f0 && on === f0.id) {
       ath.runOut(0.22);
       return true;
@@ -2772,6 +2790,8 @@ export class Rig {
   private wasStun = 0;
   private swat = false;
   private riseL = false;
+  /** The shot he is in, as the game has it. */
+  private shotOf: unknown = null;
   private diveL = false;
   private swatU = 0;
   /** Arcade rules: the jump the game has told him about, a shot that was taken from him, and a look he owes somebody for it. */
@@ -2832,7 +2852,10 @@ export class Rig {
       this.reachTo.set(x * c + z * s, clamp(cx.ball.y - at.y - this.H * 0.8 - 1.7, 0, 2.6), -x * s + z * c);
     }
     // (From where he is standing up there he can only lean so far.)
-    if (r.knock) this.reachTo.clampLength(0, 1.7);
+    if (r.knock) {
+      const far = Math.hypot(this.reachTo.x, this.reachTo.z);
+      if (far > 1.7) [this.reachTo.x, this.reachTo.z] = [(this.reachTo.x * 1.7) / far, (this.reachTo.z * 1.7) / far];
+    }
     const k = r.knock || (got && r.t >= r.hit - 0.5) ? 1 : 0.72 * smooth(r.t / Math.max(4, r.hit));
     this.reachK = Math.max(this.reachK, Math.min(k, this.reachK + dt * 15));
     return this.reached.copy(this.reachTo).multiplyScalar(this.reachK);
@@ -3285,9 +3308,11 @@ export class Rig {
       const k = Math.sin(Math.PI * clamp(u, 0, 1)) * (1 - smooth((far - 1.6) / 2.2)) * (on[0] === "r" ? 0.85 : 0.65);
       const near = this.toLocal(this.seen, _bp1).x > 0 ? 0 : 1;
       for (const i of [0, 1] as const) if (TWO_HANDS.has(on) || i === near) want[i] = k;
-    } else if (on.startsWith("s_") && this.bit?.at && !cx.has) want[this.toLocal(this.bit.at, _bp1).x > 0 ? 0 : 1] = Math.sin(Math.PI * clamp(this.bit.t / 0.3, 0, 1)) * 0.85;
+    } else if (on.startsWith("s_") && this.bit?.at && !cx.has) want[this.toLocal(this.bit.at, _bp1).x > 0 ? 0 : 1] = (arcadeMoves() && this.bit.st === "tip" ? 1 - smooth((this.bit.t - 0.13) / 0.15) : Math.sin(Math.PI * clamp(this.bit.t / 0.3, 0, 1)) * 0.85);
+    // (A finger on it is told as it happens: his hand is there in a blink, or the ball has gone by.)
+    const quick = arcadeMoves() && on.startsWith("s_") && this.bit?.st === "tip" ? 34 : 14;
     for (const i of [0, 1] as const) {
-      this.goK[i] = lerp(this.goK[i]!, want[i]!, 1 - Math.exp(-dt * 14));
+      this.goK[i] = lerp(this.goK[i]!, want[i]!, 1 - Math.exp(-dt * quick));
       if (this.goK[i]! > 0.03) {
         _bp2.copy(on.startsWith("s_") && this.bit?.at ? this.bit.at : this.seen);
         // (A hand up at a shot, or a swipe that misses, stops short of it: only what the game says touched it touches it.)
@@ -3361,7 +3386,7 @@ export class Rig {
     // (Handed to him from across the floor, at the line: it is just there.)
     // (The arcade way it goes along with his hands meanwhile, and is not left behind where he picked it up.)
     if (this.ballK < 1 && arcadeMoves()) {
-      if (this.ballGap.length() < 13) at.addScaledVector(this.ballGap, 1 - smooth(this.ballK));
+      if (this.ballGap.length() < 24) at.addScaledVector(this.ballGap, 1 - smooth(this.ballK));
     } else if (this.ballK < 1 && this.ballWas.distanceTo(at) < 3) at.lerp(this.ballWas, 1 - smooth(this.ballK));
     for (const h of [0, 1] as const)
       if (this.onBallK[h]! > 0.02) {

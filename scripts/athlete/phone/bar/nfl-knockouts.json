@@ -6,15 +6,12 @@
  "koFold": [],
  "koFoldb": [],
  "koSpin": [
-  "a joint jumps 0.19 in a frame"
+  "a joint jumps 0.17 in a frame",
+  "right elbow in body, big man frame 31: 2.1 in deep"
  ],
- "koSpinb": [
-  "a joint jumps 0.18 in a frame"
- ],
+ "koSpinb": [],
  "koWheel": [],
- "koWheelb": [
-  "a joint jumps 0.22 in a frame"
- ],
+ "koWheelb": [],
  "koPinch": [],
  "koPinchb": [],
  "koPinchc": [],
@@ -22,9 +19,7 @@
  "koCatchb": [],
  "koBlind": [],
  "koBlindb": [],
- "koTruck": [
-  "a joint jumps 0.19 in a frame"
- ],
+ "koTruck": [],
  "koUpSlow": [
   "a joint jumps 0.17 in a frame"
  ],
