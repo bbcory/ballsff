@@ -30,20 +30,20 @@ export function runnerMove(kind: BallKind, base: string, m: Man, when: number, l
     if (b === "truck") return "spin8";
     return base;
   }
-  if (kind === "juke") return choose([[base, 3], ["juke13", 0.35 + quick * 0.5], ["juke12", 0.35 + quick * 0.4]], m.seed, when, last);
-  if (kind === "truck") return /^stiff/.test(base) ? base : choose([[base, 2], ["truck5", 0.4 + (1 - strong) * 0.4]], m.seed, when, last);
-  if (kind === "stiff") return choose([["stiff2", 1], ["stiff4", 0.9]], m.seed, when, last);
+  if (kind === "juke") return choose([[base, 3], ["juke13", 0.35 + quick * 0.5], ["juke12", 0.35 + quick * 0.4]], m, when, last);
+  if (kind === "truck") return /^stiff/.test(base) ? base : choose([[base, 2], ["truck5", 0.4 + (1 - strong) * 0.4]], m, when, last);
+  if (kind === "stiff") return choose([["stiff2", 1], ["stiff4", 0.9]], m, when, last);
   // (Not the sideways one: a man at his knees is right in front of him.)
-  if (kind === "hurdle") return choose([["hurdle", 1], ["hurdle4", 0.9], ["hurdle2", 0.6], ["hurdle3", 0.4]], m.seed, when, last);
-  return o.goal ? choose([[base, 1], ["dive4", 1], ["dive5", 0.7]], m.seed, when, last) : base;
+  if (kind === "hurdle") return choose([["hurdle", 1], ["hurdle4", 0.9], ["hurdle2", 0.6], ["hurdle3", 0.4]], m, when, last);
+  return o.goal ? choose([[base, 1], ["dive4", 1], ["dive5", 0.7]], m, when, last) : base;
 }
 
 /** Hit high from one side and still going: now and then it spins him round. */
 export function staggerSpin(base: string, m: Man, when: number, last: string | undefined, by: { low: boolean; side: boolean }): string {
   if (!arcadeFootball()) return base;
   // (A hand on a man at his knees, or over him.)
-  if (by.low) return choose([[base, 1.6], ["stiff5", 1]], m.seed, when, last);
-  return by.side ? choose([[base, 1.8], ["spin5", 1]], m.seed, when, last) : base;
+  if (by.low) return choose([[base, 1.6], ["stiff5", 1]], m, when, last);
+  return by.side ? choose([[base, 1.8], ["spin5", 1]], m, when, last) : base;
 }
 
 /** In one of these he is showing it already, or is past showing anything. (Not the end of a handoff: what is coming matters more.) */

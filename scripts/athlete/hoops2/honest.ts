@@ -64,7 +64,8 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
       chest: rigs.map((r: Any) => r.ath.bones[BI.head].getWorldPosition(V())), hips: rigs.map((r: Any) => r.ath.bones[BI.hips].getWorldPosition(V())), stun: sim.ents.map((e: Any) => e.stun), yaw: rigs.map((r: Any) => r.yaw) };
     const was = past.at(-1);
     if (draw && steps % 3 === 0) {
-      const up = B.z > 0 ? -1 : 1; eye.position.set(B.x + 13, 8, B.z + 9 * up); eye.lookAt(B.x, Math.min(8, Math.max(4, B.y)), B.z); eye.updateMatrixWorld(); court.renderer.render(court.scene, eye);
+      // (On the ball; or on the man who has just been put on the floor, with &film=down.)
+      const fell = film.includes("down") ? sim.events.findLast((e: Any) => e.k === "down" && n - e.n < 110) : null, F = fell ? s.root[fell.e]! : B, up = F.z > 0 ? -1 : 1; eye.position.set(F.x + (fell ? 10 : 13), fell ? 6 : 8, F.z + (fell ? 6 : 9) * up); eye.lookAt(F.x, fell ? 2.4 : Math.min(8, Math.max(4, B.y)), F.z); eye.updateMatrixWorld(); court.renderer.render(court.scene, eye);
       const c = Object.assign(document.createElement("canvas"), { width: 190, height: 190 }), g = c.getContext("2d")!, H = cv.height; g.drawImage(cv, (cv.width - H) / 2, 0, H, H, 0, 0, 190, 190); g.fillStyle = "#fff"; g.font = "11px sans-serif"; g.fillText(`${n} ${sim.ball.state} ${s.holder >= 0 ? s.on[s.holder] : ""}`, 3, 11); s.pic = c;
     }
     past.push(s); if (past.length > KEEP) past.shift();
@@ -151,7 +152,7 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
         });
       }
       // (Put on the floor by the rules' own word, for so many steps: he is down there well inside it, and up when it is over.)
-      if (e.k === "down") { count("down"); const D = e.e, T = e.T; wait(N + Math.min(T, 60) - 4, () => { const l = past.filter((x) => x.n > N + 12 && x.n < N + T - 26); if (T > 60 && l.length && !l.some((x) => x.hips[D]!.y < 2)) note("knocked down, and he is on his feet", N, D, `${e.how} ${T} ${snap(N + 20)?.on[D] || "nothing"}`); }); }
+      if (e.k === "down") { if (e.T > 60 || !film.includes("down")) count("down"); const D = e.e, T = e.T; wait(N + Math.min(T, 60) - 4, () => { const l = past.filter((x) => x.n > N + 12 && x.n < N + T - 26); if (T > 60 && l.length && !l.some((x) => x.hips[D]!.y < 2)) note("knocked down, and he is on his feet", N, D, `${e.how} ${T} ${snap(N + 20)?.on[D] || "nothing"}`); }); }
       if (e.k === "wall") { count("wall"); wait(N + 10, () => { const a = snap(N + 8)?.root; if (a && a[e.by]!.distanceTo(a[e.e]!) > 4.2) note("walled off by a man who isn't there", N, e.by, `${a[e.by]!.distanceTo(a[e.e]!).toFixed(1)} ft`); }); }
     }
 

@@ -3,6 +3,7 @@
  * comes from things both phones have: who he is and the game's step.
  */
 import type { MoveKind } from "@/lib/rebuild/nba/play/sim";
+import { BASKETBALL, fit, type Skills } from "../../gameday/fit";
 import { roll } from "./finishes";
 
 const STANDING = ["hset", "o_low", "o_shake", "o_jab", "o_tall", "o_point", "o_call", "o_wipe", "o_shield", "o_rock", "o_calm", "o_clear", "o_say", "o_hitch", "o_creep", "o_tap", "o_mine"] as const;
@@ -27,9 +28,16 @@ const MOVES: Record<Exclude<MoveKind, "spin">, readonly string[]> = {
   back: ["m_back", "m_snatch", "m_backtween", "m_hopback", "m_retreat", "m_sidestep"],
   burst: ["m_push", "m_jab", "m_dip", "m_throwby"],
 };
-/** Which one: by the step the game called it on, and not the one he did last. */
-export function dribbleOf(kind: MoveKind, across: boolean, id: string, n: number, last: string): string | null {
+/** Which one: by the step the game called it on, how well he handles it (`sk`), and not the one he did last. */
+export function dribbleOf(kind: MoveKind, across: boolean, id: string, n: number, last: string, sk?: Skills): string | null {
   if (kind === "spin") return null;
   const all = (kind === "cross" && across ? CROSS : MOVES[kind]).filter((m) => m !== last);
-  return all[Math.floor(roll("dribble", n, id) * all.length)]!;
+  return leaning(all, roll("dribble", n, id), sk);
+}
+/** One of them, by how well each fits him. `u`: 0…1. */
+export function leaning(all: readonly string[], u: number, sk?: Skills): string {
+  const w = all.map((m) => fit(BASKETBALL.get(m), sk));
+  let x = u * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < all.length; i++) if ((x -= w[i]!) < 0) return all[i]!;
+  return all[all.length - 1]!;
 }

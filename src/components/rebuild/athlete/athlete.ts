@@ -781,6 +781,8 @@ export class Athlete {
 
   /** Plays one move over his running. `from`…`to` = which part of it, in `T` seconds; `hold` = stay at its end; `top` = only
    *  from the waist up while he is moving; `far` = stretches how far it carries him (two men of different heights on one ground). */
+  /** Seconds left in which whatever he starts comes in slowly: he was on his way to the floor and the game took it back. */
+  gentle = 0;
   play(id: AnyMove, T = lengthOf(id, this.arc), o: { from?: number; to?: number; mirror?: boolean; in?: number; out?: number; hold?: boolean; top?: boolean; far?: number } = {}) {
     if (!this.one) this.below = this.going < 0.4 ? 1 : 0;
     // One move cut off by another goes on from the shape he is in.
@@ -791,7 +793,7 @@ export class Athlete {
     }
     // (Arcade poses are further apart: a little longer from one into the next, or his hands snap across.)
     const slow = this.solid ? 1.6 : 1;
-    this.one = { id, t: 0, T, from: o.from ?? 0, to: o.to ?? 1, mirror: o.mirror ?? false, k: 0, in: (o.in ?? 0.1) * slow, out: (o.out ?? 0.16) * slow, hold: o.hold ?? false, at: -1, top: o.top ?? false, far: o.far ?? 1 };
+    this.one = { id, t: 0, T, from: o.from ?? 0, to: o.to ?? 1, mirror: o.mirror ?? false, k: 0, in: Math.max((o.in ?? 0.1) * slow, this.gentle > 0 ? 0.4 : 0), out: (o.out ?? 0.16) * slow, hold: o.hold ?? false, at: -1, top: o.top ?? false, far: o.far ?? 1 };
   }
   stop() {
     this.one = null;
@@ -947,6 +949,7 @@ export class Athlete {
     const v = Math.hypot(g.vf, g.vl);
     const ease = (r: number) => (g.snap ? 1 : 1 - Math.exp(-r * g.dt));
     this.going = v;
+    if (this.gentle > 0) this.gentle -= g.dt;
     const walk = this.arc ? null : (this.walk ??= new Matcher(g.seed));
     const P = this.pose;
     const push = Math.hypot(g.af, g.al);
