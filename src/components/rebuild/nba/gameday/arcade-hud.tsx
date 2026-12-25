@@ -11,11 +11,16 @@ import { HZ, type Ent, type HoopSim } from "@/lib/rebuild/nba/play/sim";
 /** The one thing it needs from the court: where a spot on the floor is on the screen. */
 interface Floor {
   project(x: number, y: number, z: number): [number, number] | null;
+  /** Where the ball is drawn. (The game only knows whose hands it is in; without this the ring goes round the man.) */
+  ballOn?(): [number, number] | null;
 }
 export interface ArcadeHudHandle {
   frame(sim: HoopSim, me: Ent, floor: Floor | null, page: { big: HTMLElement | null; small: HTMLElement | null; /** Each team's HEAT bar, home first. */ heat: readonly (HTMLElement | null)[] }, tick: () => void): void;
 }
 const LIT: Record<Light, string> = { 0: "", 1: "good", 2: "best" };
+
+/** Trying out "knowing what is coming" (`ArcadeRules.read`) against the computer: `?read=1`, on a test page only, never in the app. */
+export const readOn = () => import.meta.env.DEV && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("read") === "1";
 
 const TAUGHT = "bb-hoop-arcade";
 const taught = () => {
@@ -72,7 +77,7 @@ export const ArcadeHud = forwardRef<ArcadeHudHandle, { teach: boolean }>(functio
       const o = ball.current;
       if (o) {
         const b = sim.ball;
-        const p = c.ask === "hands" && me.side === 1 && floor ? floor.project(b.x, b.y, 2) : null;
+        const p = c.ask === "hands" && me.side === 1 && floor ? (floor.ballOn?.() ?? floor.project(b.x, b.y, 2)) : null;
         if (p) {
           o.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) translate(-50%, -50%)`;
           o.style.borderColor = c.lit === 2 ? "var(--primary)" : "var(--success)";

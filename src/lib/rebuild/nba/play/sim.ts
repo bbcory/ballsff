@@ -15,7 +15,7 @@ import { makeRng, type Rng } from "@/lib/games/rng";
 import { TUNE } from "../engine";
 import type { NAttrs, NPos, NTend } from "../types";
 import { cpuOffense, crash, defend, offenseSpots, startSpots } from "./ai";
-import { Arc, ARC, arcBlock, arcContest, arcFeet, arcFloor, arcLateStick, arcLob,  arcReach, arcRead, arcSpot, arcStep, arcWait, cpuArcade, heatUp, isGone, onFire, READ, reading, softness, takeBall, type ArcadeRules } from "./arcade";
+import { Arc, ARC, arcBlock, arcContest, arcFeet, arcFloor, arcLateStick, arcLob,  arcReach, arcRead, arcSpot, arcStep, arcWait, cpuArcade, heatUp, isGone, onFire, READ, reading, rushed, softness, takeBall, type ArcadeRules } from "./arcade";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
 import { dunkReach, flightSteps, FOOT_AFTER, FOOT_STEPS, FOOT_WINDOW, strideSteps, HOLD_MAX, IDEAL, judge, LIFT, perfectHalf, readFt, readShot, SHOT, shotRating, type Foot, type Grade, type ShotKind, type ShotRead } from "./shot";
 
@@ -1201,7 +1201,7 @@ export class HoopSim {
         if (real) {
           // Two people: the move is under way, and until it is over the other one can answer it.
           const T = reading(this) ? (turn ? Math.max(20, READ.turned - since0) : READ.T) : ARC.personT;
-          this.arc.tell = len > 1 || reading(this) ? { k: "move", e: e.i, to: -1, dx: e.mvx / (len || 1), dy: e.mvy / (len || 1), move: kind, t: turn && reading(this) ? READ.open - 5 : 0, T, fake: false, n: this.n, beat, ...(reading(this) ? { turned: turn, held: [this.sx[1], this.sy[1]] as [number, number] } : {}) } : null;
+          this.arc.tell = len > 1 || reading(this) ? { k: "move", e: e.i, to: -1, dx: e.mvx / (len || 1), dy: e.mvy / (len || 1), move: kind, t: turn && reading(this) ? READ.open - 5 : 0, T, fake: false, n: this.n, beat, ...(reading(this) ? { turned: turn } : {}) } : null;
           beat = 0;
         } else {
           beat = arcRead(this, e, d, e.mvx, e.mvy, beat, this.arc.settling);
@@ -1494,7 +1494,7 @@ export class HoopSim {
     const hand = this.arc && !isFt && !this.oop ? arcBlock(this, e, read.spot, s.kind === "dunk", s.t - seen) : null;
     const badges = this.career ? this.shotBadges(e, s, read, open) : 0;
     const mine = this.career && !isFt && !s.auto && e.team === this.career.team && e.pl.id === this.career.id ? this.rise(s, tm.grade, open, shotRating(e.pl.a, read.spot, read.kind, e.pl.cx?.f)) : 0;
-    const chance = clamp(read.base + tm.delta + fed + hot + badges + mine + (this.opts.lift?.[e.team] ?? 0) - (hand?.off ?? 0), 0.005, 0.995);
+    const chance = clamp(read.base + tm.delta + fed + hot + badges + mine + (this.opts.lift?.[e.team] ?? 0) - (hand?.off ?? 0) - (isFt ? 0 : rushed(this, e)), 0.005, 0.995);
     // Always the same six draws a shot, so a replay never drifts.
     const r = [this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next()] as const;
     let make = r[0] < chance;

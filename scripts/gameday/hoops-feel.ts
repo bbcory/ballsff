@@ -132,7 +132,7 @@ if (what === "solo" || what === "half") {
   for (let g = 0; g < games; g++) {
     const a = roster((g * 5) % 30);
     const b = roster((g * 5 + 7) % 30);
-    const opt = arcade ? { arcade: {} } : {};
+    const opt = arcade ? { arcade: process.env["READ"] ? { read: true } : {} } : {};
     const sim = what === "solo" ? new HoopSim({ seed: 100 + g, off: [], teams: [a, b], mode: "game", quarter: 4, human: [true, false], ease: 0.3, ...opt }) : new HoopSim({ seed: 100 + g, off: b.slice(0, 5), def: a.slice(0, 5), mode: "half", human: [false, true], ...opt });
     const th = new WholeThumb(sim, what === "solo" ? 0 : 1, makeRng(g + 1), off, def);
     const w = watch(sim, what === "solo" ? 0 : 1, th);
@@ -208,7 +208,7 @@ if (what === "solo" || what === "half") {
       r[at < 0 ? 4 : at] = mePlayer(p);
       ask = { sport: "nba", mode: "full", level: "pro", seed: 900 + g, player: p, us: view(t, r), them: view(o, roster(o)), home: g % 2 === 0, role: { starter: true, share: 0.7 }, trust: 65, chem: 60 };
     }
-    const game = new CareerGame(ask, { ease: 0.3, ...(arcade ? { arcade: true } : {}) });
+    const game = new CareerGame(ask, { ease: 0.3, ...(arcade ? { arcade: true, read: !!process.env["READ"] } : {}) });
     while (game.carry()) {
       if (simmed) {
         game.simRest();

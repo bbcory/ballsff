@@ -104,8 +104,16 @@ export const READ = {
   grace: 14,
   /** Shut down, he holds it this long, and the ball is there for all of it but the ends. */
   lock: 46,
-  /** What a wrong answer costs (steps he is frozen). */
+  /** What a wrong answer costs (steps he is frozen; and the lane is open behind him). */
   wrong: 26,
+  /**
+   * What rides on it. Read right, the other team has a problem: now and then it is his ball, otherwise their clock runs and every shot they
+   * take for a while is a worse one, because the defense is set. (Before this every answer left them the same 1.3 points: `read-worth.ts`.)
+   */
+  take: 0.2,
+  hurry: 2.5,
+  set: 150,
+  worse: 0.11,
 } as const;
 /** Is somebody defending in person, by the rules of `read`? */
 export const reading = (sim: HoopSim) => !!sim.arc?.rules.read && sim.human[1];
@@ -129,10 +137,10 @@ export interface Tell {
   /** The step it began (its name). */
   n: number;
   /** `read`: how the person guarding has answered it so far. */
-  said?: "right" | "wrong";
+  said?: "right" | "wrong" | "with";
   /** `read`: it began as another move. Nobody who gets it wrong, or doesn't answer, recovers as quickly from that. */
   turned?: boolean;
-  /** `read`: which way he was steering when it was asked. Going on that way is not an answer; turning to the arrow is. */
+  /** `read`: which way he was steering as it became real. Going on that way he stays with him; only turning to the arrow stops him. */
   held?: [number, number];
   /** A person's own move, already under way: the freeze it is worth if nobody answers it. */
   beat?: number;
@@ -153,6 +161,8 @@ export class Arc {
   eye = -1;
   /** `read`: the computer's wind-up being settled right now. */
   settling: Tell | null = null;
+  /** `read`: the step a ball was last tipped. */
+  settled = -1;
   /** `read`: the step the last question ended. */
   ended = -99;
   /** `read`: each computer player's habit (how likely he drives rather than crosses over), and what it has cost him lately. */
@@ -169,6 +179,8 @@ export class Arc {
   open = { n: -1, e: -1, v: 0, speed: 0, toward: 0 };
   /** How far behind each team's phone was running at its last press (steps; 0 for the one that runs the game). */
   readonly lag: [number, number] = [0, 0];
+  /** `read`: a team that has been read right, and until when its shots are worse for it. */
+  rushed = { team: -1, until: -1 };
   /** A man whose defender lunged at nothing: nobody is home for him until this step. */
   gone = { e: -1, until: -1 };
   /** A phone that only draws the game (net.ts): the cue the other phone worked out for it. */
@@ -182,6 +194,17 @@ export class Arc {
   readonly wary: [number, number] = [0, 0];
   constructor(readonly rules: ArcadeRules) {}
 }
+
+/** `read`: how much more rides on it between two people than against the computer. */
+const stakes = (sim: HoopSim) => (sim.human[0] && !sim.career ? 1 : 0.5);
+/** He was read right: their clock runs and the defense is set. */
+function readRight(sim: HoopSim, h: Ent) {
+  const k = stakes(sim);
+  sim.clock = Math.max(Math.min(sim.clock, 2 * HZ), sim.clock - Math.round(READ.hurry * HZ * k));
+  sim.arc!.rushed = { team: h.team, until: sim.n + READ.set };
+}
+/** What that takes off a shot. */
+export const rushed = (sim: HoopSim, e: Ent) => (sim.arc && sim.arc.rushed.team === e.team && sim.n < sim.arc.rushed.until ? READ.worse * stakes(sim) : 0);
 
 /** Loose behind a defense that lunged at nothing. */
 export const isGone = (sim: HoopSim, e: Ent) => !!sim.arc && sim.arc.gone.e === e.i && sim.n < sim.arc.gone.until;
@@ -475,10 +498,7 @@ export function arcReach(sim: HoopSim, d: Ent) {
     // Gone by him before anybody can get across.
     if (h.man === d.i) {
       h.burst = Math.max(h.burst, wild ? 45 : 12);
-      if (wild) {
-        a.gone = { e: h.i, until: sim.n + 170 };
-        for (const o of sim.ents) if (o.side === d.side && o !== d) o.late = Math.max(o.late, 24);
-      }
+      if (wild) openLane(sim, d, h);
     }
     if (!sim.human[0]) {
       a.tell = null;
@@ -492,8 +512,18 @@ export function arcReach(sim: HoopSim, d: Ent) {
 function tipped(sim: HoopSim, d: Ent, h: Ent) {
   sim.clock = Math.max(Math.min(sim.clock, 2 * HZ), sim.clock - Math.round(HZ * softness(sim)));
   heatUp(sim, d, "tip");
+  if (reading(sim) && sim.arc!.settled !== sim.n) {
+    sim.arc!.settled = sim.n;
+    readRight(sim, h);
+  }
   sim.arc!.wary[h.team] = Math.min(1, sim.arc!.wary[h.team] + 0.06);
   sim.events.push({ k: "tip", n: sim.n, e: h.i, by: d.i });
+}
+
+/** He has thrown himself about: the man he was guarding is gone, and nobody else is there yet. */
+function openLane(sim: HoopSim, d: Ent, h: Ent) {
+  sim.arc!.gone = { e: h.i, until: sim.n + 170 };
+  for (const o of sim.ents) if (o.side === d.side && o !== d) o.late = Math.max(o.late, 24);
 }
 
 /** BLOCK: up at the shot, or at the rebound. With nothing to go up for he goes up anyway, and pays for it coming down. */
@@ -512,6 +542,14 @@ export function arcContest(sim: HoopSim, d: Ent) {
   d.react = -1;
   d.hands = 0;
   d.big = c.act === "contest" && hard <= 3 ? c.big : 1;
+  if (reading(sim) && hard > 3 && d.big !== 2) {
+    // (Jumping at everything opens the lane as surely as swinging at everything.)
+    const h = sim.handler();
+    if (h && h.side !== d.side && h.man === d.i) {
+      h.burst = Math.max(h.burst, 45);
+      openLane(sim, d, h);
+    }
+  }
   if (c.act !== "contest" && !sim.ents.some((o) => o.side !== d.side && Math.hypot(o.x - d.x, o.y - d.y) < 11)) {
     d.big = 0;
     d.hands = 30;
@@ -589,11 +627,11 @@ export function arcStep(sim: HoopSim) {
   const d = sim.ents[sim.ctrl[1]];
   // Where his thumb has pointed while the question was open. (Once he has it right, that is his answer.)
   const now = a.tell;
-  if (d && now?.k === "move" && reading(sim) && ASKS[now.move] === "feet" && now.t >= READ.open && now.said !== "right" && sim.steering(1) && sim.ents[now.e]!.man === d.i) {
-    const dot = (sim.sx[1] * now.dx + sim.sy[1] * now.dy) / Math.hypot(sim.sx[1], sim.sy[1]);
-    // (A thumb that was already going that way hasn't said anything until it says it more clearly.)
-    const was = now.held ? now.held[0] * now.dx + now.held[1] * now.dy : 0;
-    if (dot > (was > 0.3 ? 0.85 : 0.5)) now.said = "right";
+  if (now?.k === "move" && reading(sim) && now.t <= READ.open) now.held = [sim.sx[1], sim.sy[1]];
+  if (d && now?.k === "move" && reading(sim) && ASKS[now.move] === "feet" && now.t > READ.open && now.said !== "right" && sim.steering(1) && sim.ents[now.e]!.man === d.i) {
+    const along = (x: number, y: number) => (Math.hypot(x, y) > 0.12 ? (x * now.dx + y * now.dy) / Math.hypot(x, y) : 0);
+    const dot = along(sim.sx[1], sim.sy[1]);
+    if (dot > 0.5) now.said = dot - (now.held ? along(now.held[0], now.held[1]) : 0) > 0.25 ? "right" : now.said === "wrong" ? "wrong" : "with";
     else if (dot < -0.5 && now.t > READ.open + 8) now.said = "wrong";
   }
   if (d) a.shown.push({ n: sim.n, d: d.i, c: cueFor(sim, d) });
@@ -689,11 +727,17 @@ export function arcRead(sim: HoopSim, h: Ent, d: Ent, sx: number, sy: number, be
   if (reading(sim) && tell) {
     const ask = ASKS[tell.move];
     learn(sim, h, ask, tell.said);
-    if (tell.turned && tell.said !== "right") beat = Math.min(38, Math.round(beat * 1.5) + 4);
-    if (tell.said === "wrong") return Math.max(READ.wrong, Math.round(beat * 1.2));
+    if (tell.turned && tell.said !== "right" && tell.said !== "with") beat = Math.min(38, Math.round(beat * 1.5) + 4);
+    if (tell.said === "with") return 0;
+    if (tell.said === "wrong") {
+      openLane(sim, d, h);
+      return Math.max(READ.wrong, Math.round(beat * 1.2));
+    }
     if (tell.said !== "right" || ask !== "feet") return tell.said === "right" ? 0 : Math.round(beat * 0.85);
     if (sim.rng.next() > clamp(0.82 + (d.pl.a.pdf - fineOf(h.pl).hnd) * 0.007 + sim.bx(d.pl, "clamps") * 2, 0.6, 0.98)) return Math.min(beat, 5);
     wall(sim, h, d, sx, sy);
+    if (sim.rng.next() < clamp(READ.take + (d.pl.a.pdf - fineOf(h.pl).hnd) * 0.005, 0.06, 0.4) * stakes(sim) * clean(sim)) sim.turnover("steal", h, d, "strip");
+    else readRight(sim, h);
     return 0;
   }
   if (!sim.steering(1)) return Math.round(beat * 0.85);
@@ -718,7 +762,7 @@ function leaning(h: Ent): number {
   const lean = clamp(0.34 - (fineOf(h.pl).hnd - 70) * 0.006, 0.14, 0.36);
   return 0.5 + (k % 2 ? lean : -lean);
 }
-function learn(sim: HoopSim, h: Ent, ask: Ask, said?: "right" | "wrong") {
+function learn(sim: HoopSim, h: Ent, ask: Ask, said?: Tell["said"]) {
   if (sim.human[0] || !reading(sim) || ask === "stay") return;
   const v = habit(sim, h);
   // Read right, he goes to it less. Otherwise he drifts back to what he likes.

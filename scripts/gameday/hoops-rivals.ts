@@ -13,7 +13,7 @@ import { HoopSim, toPlayer, type PPlayer } from "../../src/lib/rebuild/nba/play/
 import type { NbaPack } from "../../src/lib/rebuild/nba/pack";
 
 const [A = "good", B = "masher", N = "60", MS = "0", EDGE = "0", FROM = "1"] = process.argv.slice(2);
-const KIND: Record<string, [OffStyle, DefStyle]> = { good: ["sharp", "sharp"], average: ["slower", "ordinary"], poor: ["ordinary", "ordinary"], masher: ["wild", "wild"], lazy: ["ordinary", "lazy"], standing: ["slower", "lazy"], late: ["sharp", "ordinary"], honest: ["honest", "sharp"], goodO: ["sharp", "ordinary"], goodD: ["ordinary", "sharp"], timer: ["ordinary", "timer"] };
+const KIND: Record<string, [OffStyle, DefStyle]> = { good: ["sharp", "sharp"], average: ["slower", "ordinary"], poor: ["ordinary", "ordinary"], masher: ["wild", "wild"], lazy: ["ordinary", "lazy"], standing: ["slower", "lazy"], late: ["sharp", "ordinary"], honest: ["honest", "sharp"], silent: ["sharp", "sharp"], goodO: ["sharp", "ordinary"], goodD: ["ordinary", "sharp"], timer: ["ordinary", "timer"] };
 const pack = JSON.parse(readFileSync("public/rebuild-data/nba.v1.json", "utf8")) as NbaPack;
 const ORDER = ["PG", "SG", "SF", "PF", "C"];
 const roster = (t: number, edge = 0): PPlayer[] => {
@@ -64,6 +64,8 @@ for (let g = 0; g < games; g++) {
       while (up[0] && up[0][0] <= now) for (const i of up.shift()![1]) host.take(i);
     };
   } else b = new WholeThumb(sim, second, makeRng(seed * 31 + 2), ...KIND[B]!);
+  if (A === "silent") a.silent = true;
+  if (B === "silent") b.silent = true;
   if (process.env["STEER"]) a.steers = b.steers = true;
   let lead = 0;
   let at3 = 0;

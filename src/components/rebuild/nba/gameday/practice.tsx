@@ -22,7 +22,7 @@ import { loadHero } from "@/components/rebuild/athlete/hero";
 import { GameScreen, isPaused, localDelta, localXY, usePause } from "../../gameday/sideways";
 import type { Court3D, CourtKit } from "./court3d";
 import { arcadeOn } from "@/lib/rebuild/arcade";
-import { ArcadeHud, type ArcadeHudHandle } from "./arcade-hud";
+import { ArcadeHud, readOn, type ArcadeHudHandle } from "./arcade-hud";
 import { camPref, HoopSettings, LEVEL_EASE, useHoopPrefs } from "./prefs";
 import { crowdBed, hoopSfx, setGameSound, sfx, unlockGameSound } from "../../gameday/sound";
 
@@ -393,7 +393,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       return;
     }
     if (!who || !pack) return;
-    const rules = arcade ? { arcade: {} } : {};
+    const rules = arcade ? { arcade: readOn() ? { read: true } : {} } : {};
     sim.current =
       mode === "half"
         ? new HoopSim({ seed: freshSeed(), off: fiveOf(pack, mine), def: fiveOf(pack, theirs), mode: "half", ...rules })

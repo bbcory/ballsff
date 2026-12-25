@@ -113,6 +113,9 @@ export class WholeThumb {
   /** Since when he has had the ball, by his own count. */
   private got = 0;
   private whose = -1;
+  private blind = -99;
+  /** `read`: never answers a move, but still blocks and jumps passes. If he does as well as somebody who answers, the questions are worth nothing. */
+  silent = false;
   /** The kind of move he is in. */
   private did = "";
   private aim: [number, number] = [0, 0];
@@ -172,6 +175,7 @@ export class WholeThumb {
       const wait = () => Math.round(Math.max(who.least, who.react + this.rng.normal() * who.sd));
       const c = cueFor(s, me);
       const light = c.act === "steal" ? c.steal : c.big;
+      if (s.arc?.rules.read && c.ask && this.silent) return this.act2(me, k);
       if (s.arc?.rules.read && c.ask) {
         this.answer(me, c, who, wait);
         return this.act2(me, k);
@@ -215,7 +219,8 @@ export class WholeThumb {
     }
     if (!real || this.seenGold === c.id) return;
     this.seenGold = c.id;
-    if (this.rng.next() >= who.sees) return;
+    // (What he hasn't noticed he can't follow either: he goes on toward where he last saw his man until it is over.)
+    if (this.rng.next() >= who.sees) return void (this.blind = this.now + 28);
     const wrong = this.rng.next() < who.wrong;
     const at = this.now + wait();
     if (c.ask === "stay") return void (wrong && (this.due = { what: "steal", at }));
@@ -244,6 +249,7 @@ export class WholeThumb {
   private stay(me: Ent, react: number) {
     const m = this.sim.ents[me.man];
     if (!m) return this.act.stick(this.team, 0, 0);
+    if (this.now < this.blind) return;
     this.film.push({ x: m.x, y: m.y, vx: m.vx, vy: m.vy });
     if (this.film.length > 40) this.film.shift();
     if (this.now % 6 !== 0) return;
