@@ -48,7 +48,7 @@ export const INK_AT = ["armL", "armR", "legL", "legR", "neck", "chest"] as const
 export type InkSpec = [number, number, number, number, number, number, number, number];
 const OFF: InkSpec = [0, 0, 0, 0, 0, 0, 1, 1];
 /** From the shoulder down for an arm, from the floor up for the rest. */
-const SPAN = { arm: [0.012, 0.292, 0.142], leg: [0.075, 0.36, 0.22], neck: [0.846, 0.888, 0.866], chest: [0.62, 0.85, 0.78] } as const;
+const SPAN = { arm: [0.006, 0.31, 0.142], leg: [0.075, 0.36, 0.22], neck: [0.846, 0.888, 0.866], chest: [0.62, 0.85, 0.78] } as const;
 export function inkSpec(id: string | undefined, place: (typeof INK_AT)[number]): InkSpec {
   if (!id) return OFF;
   const [name, own] = id.split("#");

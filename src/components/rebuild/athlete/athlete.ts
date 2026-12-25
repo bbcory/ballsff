@@ -80,7 +80,7 @@ interface Clip {
 /** (A pack's move that isn't here is the core move it is like. Whoever picks asks packs.ts `ready` first; this is the net under that.) */
 const clipOf = (id: AnyMove, arc = false): Clip => packClip(id, arc ? "nba" : "nfl") ?? (arc ? (ARCADE[id] ?? ARCADE[likeOf(id, "nba")]!) : (table[id] ?? table[likeOf(id, "nfl")]!));
 /** A basketball move's frames and marks, in whichever set is in use. */
-export const infoOf = (id: Move) => (arcade ? clipOf(id, true) : CLIPS[id]) as { n: number; marks?: readonly number[]; hands?: string };
+export const infoOf = (id: Move) => (arcade ? clipOf(id, true) : CLIPS[id]) as { n: number; loop?: boolean; marks?: readonly number[]; hands?: string };
 /** Whether basketball's players move the arcade way. */
 export const arcadeMoves = () => !!arcade;
 let football = false;
@@ -1537,10 +1537,10 @@ export class Athlete {
   private flows = [0, 1, 2, 3].map(() => ({ raw: new THREE.Vector3(), rv: new THREE.Vector3(), shown: new THREE.Vector3(), v: new THREE.Vector3(), off: new THREE.Vector3(), offV: new THREE.Vector3(), on: false }));
   /** Hands have weight: when what is asked of one changes all at once (one move cutting into another), it keeps the speed it
    *  had and swings into the new one. Call it once his arms are where the game wants them. */
-  flow(dt: number, snap: boolean, /** Hands turned to a ball they hold, which stay as they are. */ ball: readonly [boolean, boolean] = NO_HANDS) {
+  flow(dt: number, snap: boolean, /** Hands turned to a ball they hold, which stay as they are. */ ball: readonly [boolean, boolean] = NO_HANDS, /** How quickly they are there. */ w = 20) {
     if (!this.solid || dt <= 0) return;
-    this.carryOn(0, BI.handp, BI.armp, dt, snap, 20);
-    this.carryOn(1, BI.handn, BI.armn, dt, snap, 20);
+    this.carryOn(0, BI.handp, BI.armp, dt, snap, w);
+    this.carryOn(1, BI.handn, BI.armn, dt, snap, w);
     this.keepOut(NO_HANDS, dt, snap);
     this.wrists(ball);
   }

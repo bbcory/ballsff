@@ -15,7 +15,7 @@ import { heroReady, loadHero } from "../../athlete/hero";
 import { has, type PackId, want } from "../../athlete/packs";
 import type { Kit } from "../draw";
 import { savedTier } from "../pace";
-import type { CamWant, Stage } from "../stage3d";
+import type { CamWant } from "../stage3d";
 
 /** A man starts a move `at` seconds into a shot. */
 export interface Cue {
@@ -26,16 +26,19 @@ export interface Cue {
   /** From the waist up, over his own run. */
   top: boolean;
   in: number;
+  /** Begins this far into the move (0…1). */
+  from?: number;
 }
 /** One camera shot: a stand-in the stage draws, moved along by `step`. `cam` null = the game's own camera. */
-export interface Shot {
+/** (Football's own kinds of stand-in and camera unless a sport says otherwise.) */
+export interface Shot<V = PlaySim, C = CamWant> {
   T: number;
-  view: PlaySim;
+  view: V;
   cues: Cue[];
-  cam: (t: number) => CamWant | null;
+  cam: (t: number) => C | null;
   step: (t: number) => void;
 }
-export type Show = Shot[];
+export type Show<V = PlaySim, C = CamWant> = Shot<V, C>[];
 
 /** The most it may ever last (seconds), however its shots add up. */
 export const LONGEST = 6;
@@ -62,11 +65,12 @@ const remember = (key: string) => {
 };
 const still = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 /** May it play at all, here and now? */
-export const allowed = (key: string | undefined): key is string => !!key && arcadeOn() && !still() && savedTier() <= LEVEL && !seen(key);
+/** (`level` = how far this phone has had to turn that sport's picture down.) */
+export const allowed = (key: string | undefined, level = savedTier()): key is string => !!key && arcadeOn() && !still() && level <= LEVEL && !seen(key);
 
 /** Where it has got to. Plain state, so it can be tested without a screen. */
-export class Opening {
-  private shots: Show | null = null;
+export class Opening<V = PlaySim, C = CamWant> {
+  private shots: Show<V, C> | null = null;
   private n = 0;
   private t = 0;
   private all = 0;
@@ -86,7 +90,7 @@ export class Opening {
     return was;
   }
   /** `ready` = the men are there; `make` = null when something it needs is missing (then it is left out). */
-  begin(dt: number, ready: boolean, make: () => Show | null): boolean {
+  begin(dt: number, ready: boolean, make: () => Show<V, C> | null): boolean {
     if (this.state !== "waiting") return false;
     this.waited += dt;
     if (!ready) {
@@ -99,7 +103,7 @@ export class Opening {
   }
   /** One picture further. Null once it is over. `cut` = the first picture of a shot. */
   /** (`real` = how long it really took since the last picture: a phone that stutters still gets every shot, in the same time.) */
-  next(dt: number, real = dt): { shot: Shot; t: number; cut: boolean; cues: Cue[] } | null {
+  next(dt: number, real = dt): { shot: Shot<V, C>; t: number; cut: boolean; cues: Cue[] } | null {
     if (this.state !== "on" || !this.shots) return null;
     let cut = this.all === 0 && this.t === 0;
     if (!cut) {
@@ -129,34 +133,40 @@ export class Opening {
   }
 }
 
-export interface OpeningHook {
+export interface OpeningHook<V = PlaySim, C = CamWant> {
   /** Draws it if it is on. True when it has drawn this picture. */
-  frame: (stage: Stage, dt: number, busy: boolean, make: () => Show | null, draw: (shot: Shot, cam: CamWant | null, cut: boolean) => void) => boolean;
+  frame: (stage: { cue: (id: string, move: string, c: Cue) => void }, dt: number, busy: boolean, make: () => Show<V, C> | null, draw: (shot: Shot<V, C>, cam: C | null, cut: boolean) => void) => boolean;
   /** Any touch on the game before it starts: he is busy, so it doesn't. */
   touched: () => void;
   /** It has just ended on the real line-up. */
   landed: () => boolean;
+  /** Everything it needs, on its way since the screen opened; null when it isn't going to play. (A screen that is loading anyway can ask for it with the rest.) */
+  needs: () => Promise<void> | null;
+  /** Its last picture is still on the screen (a tap may have ended it since). */
+  showing: () => boolean;
   on: boolean;
   layer: ReactNode;
 }
 /** `key` = the game about to start (undefined: never). `sport` = whose men and pack. `onStart` = its sound, if any. */
-export function useOpening(key: string | undefined, sport: "nfl" | "nba", onStart?: () => void): OpeningHook {
+export function useOpening<V = PlaySim, C = CamWant>(key: string | undefined, sport: "nfl" | "nba", onStart?: () => void): OpeningHook<V, C> {
   const [on, setOn] = useState(false);
   const [guard, setGuard] = useState(false);
-  const run = useRef<Opening | null>(null);
-  run.current ??= new Opening(allowed(key));
+  const run = useRef<Opening<V, C> | null>(null);
+  // (Basketball's court keeps its own picture level, and says so itself.)
+  const level = () => (sport === "nfl" ? savedTier() : 0);
+  run.current ??= new Opening<V, C>(allowed(key, level()));
   /** The game it was asked for as the screen opened. */
   const mine = useRef(key).current;
   /** When the last picture of it was drawn. */
   const clock = useRef(0);
+  const shown = useRef(false);
+  const needs = useRef<Promise<void> | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     if (run.current?.state === "waiting") {
       // Everything it needs, asked for as the screen opens (the field asks for the men too: they only come once).
-      void want(`${sport}-pregame` as PackId);
-      void loadAthletes(sport).catch(() => undefined);
-      void loadHero(2, sport === "nfl").catch(() => undefined);
-      void loadHero(1, sport === "nfl").catch(() => undefined);
+      const all = [want(`${sport}-pregame` as PackId), loadAthletes(sport), loadHero(2, sport === "nfl"), loadHero(1, sport === "nfl")];
+      needs.current = Promise.all(all.map((p) => Promise.resolve(p).catch(() => undefined))).then(() => undefined);
     }
     return () => void (timer.current && clearTimeout(timer.current));
   }, [sport]);
@@ -173,10 +183,13 @@ export function useOpening(key: string | undefined, sport: "nfl" | "nba", onStar
     on,
     touched: () => void (run.current?.state === "waiting" && run.current.stop()),
     landed: () => !!run.current?.landed,
+    showing: () => shown.current,
+    needs: () => needs.current,
     frame(stage, dt, busy, make, draw) {
       const o = run.current!;
+      shown.current = false;
       if (o.state === "over") return false;
-      if (busy || savedTier() > LEVEL) {
+      if (busy || level() > LEVEL) {
         if (o.stop()) setOn(false);
         return false;
       }
@@ -196,6 +209,7 @@ export function useOpening(key: string | undefined, sport: "nfl" | "nba", onStar
         setOn(false);
         return false;
       }
+      shown.current = true;
       draw(p.shot, p.shot.cam(p.t), p.cut);
       for (const c of p.cues) if (has(c.move, sport)) stage.cue(c.id, c.move, c);
       return true;

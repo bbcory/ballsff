@@ -5,9 +5,15 @@ Element.prototype.setPointerCapture = () => undefined;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms)), tick = () => new Promise<number>((r) => requestAnimationFrame(r));
 // (A page nobody is looking at draws a few frames a second. Its clock is taken over: every frame is a sixtieth, and drawn, however long it takes.)
 let vt = performance.now(), queue: FrameRequestCallback[] = [], held = false;
+// (Whoever asked for a frame before that is still waiting on the page's own clock, which may never come: they are remembered, and handed over.)
+const real = window.requestAnimationFrame.bind(window), owed = new Set<FrameRequestCallback>();
+const ids = new Map<number, FrameRequestCallback>(), drop = window.cancelAnimationFrame.bind(window);
+window.requestAnimationFrame = (f) => { owed.add(f); const id = real((t) => { ids.delete(id); if (owed.delete(f)) f(t); }); ids.set(id, f); return id; };
+// (Called off is called off: handed over all the same, the game would run twice at once.)
+window.cancelAnimationFrame = (id) => { const f = ids.get(id); if (f) { owed.delete(f); ids.delete(id); queue = queue.filter((x) => x !== f); } drop(id); };
 export function clock() {
-  if (held) return; held = true;
-  const ch = new MessageChannel(); performance.now = () => vt; window.requestAnimationFrame = (f) => queue.push(f); 
+  if (held) return; held = true; vt = performance.now(); // (from now, or the game waits for its clock to catch up)
+  const ch = new MessageChannel(); performance.now = () => vt; window.requestAnimationFrame = (f) => queue.push(f); queue.push(...owed); owed.clear();
   ch.port1.onmessage = () => { vt += 1000 / 60; const q = queue; queue = []; for (const f of q) try { f(vt); } catch (e) { console.error(e); } ch.port2.postMessage(0); };
   ch.port2.postMessage(0);
 }
@@ -106,4 +112,79 @@ export async function hoops(o: { every?: number; n?: number; to?: string; rounds
   rows.forEach((r, i) => { x.fillText(r.id, 4, i * 216 + 12); r.pics.forEach((p, j) => x.drawImage(p, j * 200, i * 216 + 16)); });
   await fetch(`/shot?name=hoops2/${o.to ?? "thumbs"}`, { method: "POST", body: await new Promise<Blob>((ok) => c.toBlob((b) => ok(b!))) });
   return { count, bad, log };
+}
+
+/** On defense (?go=playnba, Practice, Defense): watches the man with the ball. Every wind-up is filmed from its first frame at the size a phone shows it, with
+ * what it was and which way he then went; `answer` = push the real stick with the arrow (a wall), "against" = the other way, null = hands off. */
+export async function guard(o: { every?: number; n?: number; to?: string; secs?: number; wide?: number; answer?: "with" | "against" | null; want?: RegExp; steal?: boolean; gold?: boolean; fake?: boolean; trace?: RegExp; most?: number } = {}) {
+  // (The packs come down one after another in real time: not a second of the game goes by until they are here.)
+  if (button(/Practice first/) || !button(/^Defense/)) {
+    const all = () => [...document.querySelectorAll("button")]; all()[1]!.click(); await wait(300); all()[4]!.click(); await wait(300); button(/Practice first/)?.click();
+  }
+  for (let w = 0; w < 160 && !button(/^Defense/); w++) await wait(250);
+  await wait(1500); button(o.fake ? /^Offense/ : /^Defense/)?.click(); await wait(1500); button(/^Got it/)?.click();
+  const { cueFor } = await import("@/lib/rebuild/nba/play/arcade");
+  const { ready } = await import("@/components/rebuild/athlete/packs");
+  for (let w = 0; w < 120 && ready("t_left", "nba") !== "t_left"; w++) await wait(250);
+  await wait(800);
+  const n = o.n ?? 12, rows: { id: string; pics: HTMLCanvasElement[] }[] = [], log: string[] = [], count: Record<string, number> = {}, gaps: string[] = [];
+  let sim: Any, court: Any, film: { row: (typeof rows)[number]; i: number; f: number } | null = null, was: string[] = [], seen = -1, told = -1, reached = 0, last = "", up = -1; const trail: number[] = []; const want = o.want ?? /^t_/;
+  const refsOf = () => { const b = button(/^\s*(STEAL|SWITCH)/) ?? document.querySelector("button")!, key = Object.keys(b).find((k) => k.startsWith("__reactFiber"))!; let C: Any, S: Any; for (let g = (b as Any)[key]; g; g = g.return) for (let h = g.memoizedState; h && typeof h === "object" && "next" in h; h = h.next) { const c = h.memoizedState?.current; if (c?.rigs && c.cam) C ??= c; if (c?.ents && c.ball && c.ctrl) S ??= c; } void S; if (C && !live.on) { live.on = true; const P = Object.getPrototypeOf(C), was = P.frame; P.frame = function (this: Any, m: Any, ...r: Any[]) { [live.sim, live.court] = [m, this]; return was.call(this, m, ...r); }; } };
+  const live: Any = ((globalThis as Any).__live ??= {});
+  let down = false; const pad = () => document.querySelector<HTMLElement>("div.absolute.inset-y-0.left-0")!;
+  const stick = (dx: number, dy: number) => { const P = pad(), a = P.getBoundingClientRect(), x = a.x + 120, y = a.y + a.height * 0.7, k = Math.hypot(dx, dy) || 1, ev = (t: string, X: number, Y: number) => P.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 3, clientX: X, clientY: Y })); if (!dx && !dy) { if (down) ev("pointerup", x, y); down = false; return; } if (!down) ev("pointerdown", x, y); down = true; ev("pointermove", x + (dx / k) * 50, y + (dy / k) * 50); };
+  // (And the floor itself, found and running.)
+  for (let w = 0; w < 160 && !live.sim; w++) { refsOf(); await wait(250); }
+  if (!live.sim) throw new Error("never found the game: " + [...document.querySelectorAll("button")].map((b) => b.textContent).join(" | "));
+  clock();
+  for (let f = 0; f < (o.secs ?? 40) * 60 && rows.length < (o.most ?? 14); f++) {
+    await tick(); if (!live.sim) { refsOf(); continue; } [sim, court] = [live.sim, live.court];
+    const tell = sim.arc?.tell;
+    if (tell && tell.n !== told) { told = tell.n; const T = tell; log.push(`${T.k} ${T.k === "move" ? T.move : ""} ${T.T} steps${T.fake ? " FAKE" : ""} way ${T.dx.toFixed(2)},${T.dy.toFixed(2)}`); }
+    if (tell?.k === "move" && o.answer && tell.t > 14) stick(o.answer === "with" ? tell.dx : -tell.dx, o.answer === "with" ? tell.dy : -tell.dy); else if (!tell && down && f % 20 === 0) stick(0, 0);
+    const me = sim.ents[sim.ctrl[o.fake ? 0 : 1]], big = document.querySelector('[aria-label="Shoot"],[aria-label="Contest"]')!, hold = (type: string) => { const b = big.getBoundingClientRect(); send(big, type, b.x + b.width / 2, b.y + b.height / 2); };
+    // (Whatever lights gold, he presses. Between times he changes man, so that he is off the ball for the passes too.)
+    if (o.gold && me) { const c = cueFor(sim, me), id = String(c.id); if (c.steal === 2 && id !== last) { last = id; press(button(/STEAL/)); } else if (c.big === 2 && id !== last) { last = id; hold("pointerdown"); up = f + 6; } else if (f % 200 === 0) press(button(/SWITCH/)); }
+    // (With the ball: the shot shown and brought down again.)
+    if (o.fake && me && up < f - 50 && sim.phase === "live" && sim.ball.state === "held" && sim.ball.holder === me.i && !me.shot && me.act === "idle") { hold("pointerdown"); up = f + 7; }
+    if (f === up) hold("pointerup");
+    if (o.steal && tell && !tell.fake && tell.T - tell.t === 8 && told !== reached) { reached = told; press(button(/STEAL/)); }
+    for (const e of sim.events.filter((x: Any) => x.n > seen && /^(wall|steal|tip|block|reach|show|fire|move)$/.test(x.k))) { seen = Math.max(seen, e.n); log.push(`  ${e.k} ${JSON.stringify(e).slice(0, 90)}`); }
+    court.rigs.forEach((r: Any, i: number) => {
+      const now = r.ath?.playing ?? "";
+      if (now && now !== was[i] && want.test(now)) { count[now] = (count[now] ?? 0) + 1; if (!film && rows.filter((x) => x.id.startsWith(now)).length < 2) { const a = r.ath, T = sim.arc?.tell; rows.push({ id: `${now}${a.one?.mirror ? " mirrored" : ""} ${T ? `${T.T} steps${T.fake ? " FAKE" : ""}, going ${T.dx > 0.3 ? "right" : T.dx < -0.3 ? "left" : ""} ${T.dy < -0.5 ? "in" : T.dy > 0.5 ? "out" : ""}` : ""}`, pics: [] }); film = { row: rows.at(-1)!, i, f: 0 }; } }
+      if (o.trace?.test(now) || (o.trace && trail[i]! > 0)) { trail[i] = o.trace.test(now) ? 14 : trail[i]! - 1; const e = sim.ents[i]; gaps.push(`${sim.n} man${i} ${now || "-"} u${(r.ath.inMove ?? 0).toFixed(2)} jump${e.jump} z${e.z.toFixed(1)} hips${r.ath.bones[0].getWorldPosition(new r.root.position.constructor()).y.toFixed(2)} ${sim.phase}/${sim.ball.state}`); }
+      was[i] = now;
+      if (/^t_/.test(now) && r.ath.holding()) { const g = r.ath.holding(), V = r.root.position.constructor, d = Math.min(...[0, 1].filter((k) => g[k] > 0.5).map((k) => r.ath.palm(k, new V()).distanceTo(r.ballPos))); if (!o.trace && sim.arc?.tell && gaps.length < 90) gaps.push(`${now} t${sim.arc.tell.t} ${d.toFixed(2)} g${g.map((x: number) => x.toFixed(1))} K${r.ballK.toFixed(2)} on${r.onBallK.map((x: number) => x.toFixed(2))} y${r.ballPos.y.toFixed(1)}`); }
+    });
+    if (film && film.f++ % (o.every ?? 4) === 0) { const r = court.rigs[film.i], src = court.renderer.domElement as HTMLCanvasElement, V = r.root.position.constructor, p = new V(); r.ath.bones[0].getWorldPosition(p); p.project(court.cam); const x = ((p.x + 1) / 2) * src.width, y = ((1 - p.y) / 2) * src.height, S = ((o.wide ?? 130) * src.width) / src.clientWidth, c = document.createElement("canvas"); c.width = c.height = 200; c.getContext("2d")!.drawImage(src, x - S / 2, y - S / 2, S, S, 0, 0, 200, 200); film.row.pics.push(c); if (film.row.pics.length >= n) film = null; }
+  }
+  stick(0, 0);
+  const c = document.createElement("canvas"), x = c.getContext("2d")!; c.width = 200 * n; c.height = 216 * Math.max(1, rows.length); x.fillStyle = "#fff"; x.font = "13px monospace";
+  rows.forEach((r, i) => { x.fillText(r.id, 4, i * 216 + 12); r.pics.forEach((p, j) => x.drawImage(p, j * 200, i * 216 + 16)); });
+  await fetch(`/shot?name=hoops2/${o.to ?? "guard"}`, { method: "POST", body: await new Promise<Blob>((ok) => c.toBlob((b) => ok(b!))) });
+  return { count, gaps, log };
+}
+
+/** The scene before a real one-off basketball game (?go=playnba, a team picked, on the way to a game): the screen as it is, every `every` frames,
+ * and what a tap does while it is on. `go` presses whatever starts the game. `tap` = seconds in, where SHOOT is. */
+export async function before(o: { go: RegExp[]; every?: number; secs?: number; tap?: number; to?: string; w?: number; cols?: number }) {
+  const w = o.w ?? 420, h = Math.round((w * innerHeight) / innerWidth);
+  for (const re of o.go) { for (let w = 0; w < 80 && !button(re); w++) await wait(100); (button(re) as HTMLElement | undefined)?.click(); await wait(300); }
+  for (let w = 0; w < 200 && !document.querySelector("[data-opening]"); w++) await wait(50);
+  const root = document.querySelector<HTMLElement>("[data-opening]"); if (!root) return { on: false, buttons: [...document.querySelectorAll("button")].map((b) => b.textContent) };
+  clock(); const host = [...root.children].find((c) => c.querySelector("canvas"))!, cv = host.querySelector("canvas")!, seen: string[] = [], pics: HTMLCanvasElement[] = [], t0 = performance.now(); let tapped = "", ended = -1, up = -1;
+  const shown = () => [...root.querySelectorAll<HTMLElement>("button")].filter((b) => getComputedStyle(b).visibility !== "hidden").map((b) => b.getAttribute("aria-label") ?? b.textContent ?? "").join("|");
+  for (let f = 0; f < (o.secs ?? 8) * 60; f++) {
+    await tick(); const t = (performance.now() - t0) / 1000;
+    if (!root.hasAttribute("data-opening") && ended < 0) { ended = t; seen.push(`over at ${t.toFixed(2)}`); }
+    if (f % 30 === 0) seen.push(`${t.toFixed(2)} buttons: ${shown()}`);
+    if (o.tap !== undefined && !tapped && t >= o.tap) { const x = innerWidth - 60, y = innerHeight - 60, el = document.elementFromPoint(x, y)!; tapped = `${el.getAttribute("aria-label") ?? el.tagName}`; send(el, "pointerdown", x, y); up = f + 5; }
+    if (f === up) { const x = innerWidth - 60, y = innerHeight - 60, el = document.elementFromPoint(x, y)!; tapped += ` then ${el.getAttribute("aria-label") ?? el.tagName}`; send(el, "pointerup", x, y); (el as HTMLElement).click(); }
+    if (f % (o.every ?? 20) === (o.every ?? 20) >> 1 && (ended < 0 || !o.cols)) { const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d")!.drawImage(cv, 0, 0, w, h); pics.push(c); }
+  }
+  let sim: Any; for (const b of root.querySelectorAll("button")) { const key = Object.keys(b).find((k) => k.startsWith("__reactFiber")); for (let g = key && (b as Any)[key]; g; g = g.return) for (let h = g.memoizedState; h && typeof h === "object" && "next" in h; h = h.next) { const c = h.memoizedState?.current; if (c?.ents && c.ball && c.inputs) sim ??= c; } }
+  const c = document.createElement("canvas"), x = c.getContext("2d")!, cols = o.cols ?? 5; c.width = (w + 4) * cols; c.height = (h + 4) * Math.ceil(pics.length / cols); pics.forEach((p, i) => x.drawImage(p, (i % cols) * (w + 4), Math.floor(i / cols) * (h + 4)));
+  await fetch(`/shot?name=hoops2/${o.to ?? "before"}`, { method: "POST", body: await new Promise<Blob>((ok) => c.toBlob((b) => ok(b!))) });
+  return { on: true, ended, tapped, seen, steps: sim?.n, inputs: sim?.inputs?.length, phase: sim?.phase };
 }
