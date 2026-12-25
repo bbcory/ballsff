@@ -49,6 +49,8 @@ const inside = court as unknown as Inside;
 for (let i = 0; i < num("q", 0); i++) inside.stepDown();
 const info = inside.renderer.info;
 info.autoReset = false;
+// late=1: the last minute of a close one.
+if (q.get("late")) Object.assign(sim, { q: 4, gclock: 58 * 60, score: [88, 87] });
 let t = 0, sum = 0, n = 0, seen = 0;
 const step = (draw: boolean) => {
   sim.step();

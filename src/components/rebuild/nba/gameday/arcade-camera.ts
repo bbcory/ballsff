@@ -43,7 +43,12 @@ export class TallCamera {
   private started = false;
 
   /** How far left, right, up and down the camera may stand (at the start of its own forward line) and still see all of `list`. */
-  private edges(list: Spot[], sx: number, st: number, sl: number): [number, number, number, number] {
+  private edges(
+    list: Spot[],
+    sx: number,
+    st: number,
+    sl: number,
+  ): [number, number, number, number] {
     let left = -1e9;
     let right = 1e9;
     let top = -1e9;
@@ -84,9 +89,9 @@ export class TallCamera {
       list.push(h);
       best = more;
     }
-    let [u, v, w] = best;
+    const [u, v] = best;
     // Not a close-up: back off along the way it looks.
-    w = Math.min(w, depth - this.set.near);
+    const w = Math.min(best[2], depth - this.set.near);
     const k = (rate: number) => (snap || !this.started ? 1 : 1 - Math.exp(-dt * rate));
     this.started = true;
     this.w += (w - this.w) * k(w < this.w ? this.set.out : this.set.in);
@@ -97,7 +102,10 @@ export class TallCamera {
     const most = snap ? 1e9 : dt * 120;
     const give = (now: number, to: number) => now + Math.min(most, Math.max(-most, to - now));
     this.w = give(this.w, Math.min(this.w, (b - a) / (kx * 1.94), (e - d) / (ky * 1.8)));
-    this.u = give(this.u, Math.min(b - kx * 0.97 * this.w, Math.max(a + kx * 0.97 * this.w, this.u)));
+    this.u = give(
+      this.u,
+      Math.min(b - kx * 0.97 * this.w, Math.max(a + kx * 0.97 * this.w, this.u)),
+    );
     this.v = give(this.v, Math.min(e - ky * 0.9 * this.w, Math.max(d + ky * 0.9 * this.w, this.v)));
     // Back from the camera's directions to the floor's.
     this.at.x = this.u;

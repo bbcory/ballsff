@@ -1075,6 +1075,18 @@ export class Court3D {
     }
   }
 
+  /** What the arcade building answers to: the show before a tip, the last two minutes, free throws, a man away with it. */
+  private moodOf(sim: HoopSim, me: Ent | undefined) {
+    const on = sim.handler() ?? me;
+    const ahead = on ? sim.ents.filter((e) => e.side !== on.side && e.y < on.y - 2).length : 9;
+    return {
+      show: this.arena && sim.game && !sim.opts.start && sim.n < 170 ? 1 - smooth((sim.n - 95) / 75) : 0,
+      late: sim.game && sim.phase !== "final" && sim.q >= 4 && sim.gclock < 7200,
+      hush: sim.phase === "ft",
+      run: !!on && sim.phase === "live" && on.y < 62 && on.y > 14 && on.vy < -13 && ahead <= 2,
+    };
+  }
+
   private get isTall() {
     return !!this.tall && this.cam.aspect < 1;
   }
@@ -1604,7 +1616,7 @@ export class Court3D {
     });
 
     if (this.arena) {
-      if (this.arc) this.arc.frame(dt, this.clock, { x: wbx, z: wbz, end: this.end, turn, netT: this.netT });
+      if (this.arc) this.arc.frame(dt, this.clock, { x: wbx, z: wbz, end: this.end, turn, netT: this.netT, mood: this.moodOf(sim, me) });
       else this.arena.tick(dt, this.clock);
       if (sim.game) {
         const left = Math.max(0, Math.ceil(sim.gclock / 60));
