@@ -1541,6 +1541,8 @@ export class HoopSim {
   /** The ball leaves his hand. Everything about the shot is decided here. */
   private release(e: Ent, at = 0) {
     const s = e.shot!;
+    // (Once, whatever comes of it.)
+    s.rel = s.t;
     if (playing2(this) && s.kind === "dunk" && !this.oop && flowing(this)) {
       const by = charged(this, e);
       if (by) {
@@ -1554,7 +1556,6 @@ export class HoopSim {
         return this.turnover("clock", null, null);
       }
     }
-    s.rel = s.t;
     // The step the release is judged on: now, or the step a far phone saw (never the future, never long ago).
     const seen = at > 0 ? clamp(at, s.t - (this.arc ? ARC.late : 20), s.t) : s.t;
     e.since = 0;

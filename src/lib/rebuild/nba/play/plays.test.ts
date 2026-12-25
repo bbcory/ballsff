@@ -65,6 +65,30 @@ describe("ankle breakers", () => {
   });
 });
 
+describe("a charge", () => {
+  it("a dunk held to the top into a man who is set is their ball, and the game goes on", () => {
+    let seen = 0;
+    for (let seed = 1; seed < 40; seed++) {
+      const { sim, h, d } = facing(seed);
+      for (const e of sim.ents) if (e !== h && e !== d) [e.x, e.y] = [e.side ? 3 : 47, 50 + e.i];
+      [h.x, h.y, h.vx, h.vy] = [CT.rimX, 14, 0, -16];
+      sim.stick(0, 0, -1);
+      sim.shootDown(0);
+      if (h.shot?.kind !== "dunk") continue;
+      for (let k = 0; k < 90 && !sim.events.some((e) => e.k === "charge"); k++) {
+        // He stands right in the way, and has for a while.
+        [d.x, d.y, d.vx, d.vy, d.still] = [CT.rimX, 8.5, 0, 0, 60];
+        sim.step();
+      }
+      if (!sim.events.some((e) => e.k === "charge")) continue;
+      seen++;
+      expect(sim.offTeam).toBe(1);
+      for (let k = 0; k < 200; k++) sim.step();
+    }
+    expect(seen).toBeGreaterThan(2);
+  });
+});
+
 describe("whole games with it", () => {
   it("replay the same, and the box still adds up", () => {
     const o = opts(21);
