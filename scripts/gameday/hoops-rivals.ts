@@ -58,6 +58,7 @@ for (let g = 0; g < games; g++) {
       while (up[0] && up[0][0] <= now) for (const i of up.shift()![1]) host.take(i);
     };
   } else b = new WholeThumb(sim, second, makeRng(seed * 31 + 2), ...KIND[B]!);
+  if (process.env["STEER"]) a.steers = b.steers = true;
   let lead = 0;
   let at3 = 0;
   let seen = 0;

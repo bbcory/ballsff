@@ -90,6 +90,9 @@ export class WholeThumb {
   private now = 0;
   private seenGold = "";
   private seenArrow = "";
+  /** Keeps his thumb on the stick on defense, as most people do: he aims for between his man and the rim, from what he saw a moment ago. */
+  steers = false;
+  private film: { x: number; y: number; vx: number; vy: number }[] = [];
   private pump = false;
   /** When he last made a dribble move: he keeps his own rhythm. */
   private bounced = -99;
@@ -198,11 +201,28 @@ export class WholeThumb {
     const l = this.lean;
     if (l && this.now > l.to) this.lean = null;
     if (l && this.now >= l.from && this.now <= l.to) this.act.stick(t, l.x, l.y);
+    else if (arc && this.steers) this.stay(me, PERSON[k].react);
     else this.act.stick(t, 0, 0);
     if (!due || this.now < due.at) return;
     this.due = null;
     if (due.what === "contest") this.act.contest(t);
     else if (due.what === "steal") this.act.steal(t);
+  }
+
+  private stay(me: Ent, react: number) {
+    const m = this.sim.ents[me.man];
+    if (!m) return this.act.stick(this.team, 0, 0);
+    this.film.push({ x: m.x, y: m.y, vx: m.vx, vy: m.vy });
+    if (this.film.length > 40) this.film.shift();
+    if (this.now % 6 !== 0) return;
+    // Where he was a reaction ago, carried on the way he was going.
+    const h = this.film[Math.max(0, this.film.length - 1 - Math.round(react))]!;
+    const [hx, hy] = [h.x + (h.vx * react) / 60, h.y + (h.vy * react) / 60];
+    const l = rimDist(hx, hy) || 1;
+    const off = Math.min(3.4, l * 0.5);
+    const [dx, dy] = [hx + ((CT.rimX - hx) / l) * off - me.x, hy + ((CT.rimY - hy) / l) * off - me.y];
+    const d = Math.hypot(dx, dy);
+    this.act.stick(this.team, d < 0.6 ? 0 : dx / Math.max(d, 2), d < 0.6 ? 0 : dy / Math.max(d, 2));
   }
 
   /** Thumbs everywhere: a new way on the stick every half second or so, and some button ten times a second. */
