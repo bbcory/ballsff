@@ -81,9 +81,6 @@ export function bigHit(from: number, flipped: boolean): string {
   const a = Math.abs(from);
   return flipped ? "tkFlipOver" : a < 0.85 ? "tkHit" : a > 2.25 ? "sack1" : "tkHitSide";
 }
-/** Over a man at his legs, and an arm in the face of one beside him. */
-export const hurdleMove = (m: Man, when: number, last: string | undefined) => choose([["hurdle", 1], ["hurdle2", 0.9], ["hurdle3", 0.8]], m.seed, when, last);
-export const stiffMove = (m: Man, when: number, last: string | undefined) => choose([["stiff2", 1], ["stiff4", 0.9]], m.seed, when, last);
 
 export interface Hit {
   /** Where the tackler is from the runner's own point of view: 0 straight in front, ±π behind. */
@@ -122,6 +119,11 @@ export function tackleMove(h: Hit, m: Man, when: number, last: string | undefine
     // The big ones, when somebody is really moving.
     if (where === "side" && fast * charge > 0.25 && last !== "tkHitSide" && mixed(m.seed + 9, when) < 0.4) return "tkHitSide";
     if (where === "front" && charge > 0.45 && last !== "tkHit" && mixed(m.seed + 9, when) < 0.35) return "tkHit";
+    // The rest, with the ones only arcade has. (Big men throw and drive; small ones trip and haul.)
+    if (h.sack) return choose(where === "front" ? [["sack2", 1], ["tkFront4", 0.5]] : where === "side" ? [["sack3", 1], ["tkSide1", 0.5], ["tkSide3", charge * 0.6]] : [["sack1", 1], ["tkBack3", 0.6], ["tkHaul", 0.6]], m.seed, when, last);
+    if (where === "front") return choose([["tkFront1", 0.9], ["tkFront2", 0.15 + charge * 0.7], ["tkFront3", 0.25 + fast * 0.6 + (1 - big) * 0.3], ["tkFront4", 0.8 * (1 - fast)], ["tkDrive", (0.4 + big * 0.8) * (1 - fast * 0.7)], ["tkTrip", 0.15 + fast * 0.7]], m.seed, when, last);
+    if (where === "side") return choose([["tkSide1", 0.9], ["tkSide2", 0.3 + fast * 0.7], ["tkSide3", 0.15 + charge * 0.6 + big * 0.3], ["tkSwing", 0.7 - fast * 0.3], ["tkToss", 0.2 + big * 0.8]], m.seed, when, last);
+    return choose([["tkBack1", 1], ["tkBack2", fast], ["tkBack3", 1 - fast * 0.8], ["tkHaul", 1 - fast * 0.4]], m.seed, when, last);
   }
   if (where === "front") return choose([["tkFront1", 1], ["tkFront2", 0.15 + charge * 0.9], ["tkFront3", 0.25 + fast * 0.6 + (1 - big) * 0.3], ["tkFront4", 0.9 * (1 - fast)], ["tkGang1", h.help ? 1.3 : 0]], m.seed, when, last);
   if (where === "side") return choose([["tkSide1", 1], ["tkSide2", 0.3 + fast * 0.8], ["tkSide3", 0.15 + charge * 0.7 + big * 0.3], ["tkSwing", 0.8 - fast * 0.3], ["tkGang1", h.help ? 0.6 : 0]], m.seed, when, last);
