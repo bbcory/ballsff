@@ -36,7 +36,7 @@ export function passOf(m: Man, when: number, last: string | undefined, set: stri
   if (p.back > 0.8) return pick([["thBack", 1]]);
   if (p.heat < 2.6) return pick([["thBack", 0.6], ["thJump", p.far > 8 ? 0.8 : 0], ["thShovel", !soft && p.far < 9 ? 1 : 0], ["thSide", soft ? 0 : 0.7], ["thQuick", soft ? 0 : 0.5]]);
   if (soft) return p.far > 24 ? pick([["thLob", 1], ["thDeep", 0.6]]) : pick([["thFloat", 1], ["thTouch", 0.8], ["thLob", p.far > 15 ? 0.5 : 0]]);
-  if (p.far > 28) return pick([["thDeep", 1], ["thBullet", 0.4]]);
+  if (p.far > 28) return pick([["thRocket", 0.9], ["thDeep", 1], ["thBullet", 0.4]]);
   // (He can only look the other way if he throws to his right.)
   return pick([["thBullet", p.far > 10 ? 1.2 : 0.4], ["thOver", 0.8], ["thQuick", p.far < 12 ? 1 : 0.2], ["thNoLook", p.way > 0.35 && p.far < 18 ? 0.5 : 0], ["thJump", 0.12]]);
 }

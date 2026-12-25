@@ -41,7 +41,7 @@ export const FOOTBALL: ReadonlyMap<string, Takes> = new Map([
   ...table("tackle", { tkSwing: -0.6, tkFront4: -0.4, tkBack3: -0.3, tkFront3: -0.2, tkFront1: 0.2, tkSide1: 0.2, tkTrip: -0.6, tkHaul: -0.2 }),
   ...table("ball", { swHack: -0.2, swUp: 0, swJab: 0.2, swTip: 0.2, swRake: 0.2, swHook: 0.4, swSpike: 0.7, ctPickOne: 0.9, ctPickSky: 0.1 }),
   ...table("press", { cvRide: -0.3, cvStab: 0.1, cvJam: 0.5 }),
-  ...table("arm", { thTouch: -0.1, thOver: -0.2, thLob: 0.1, thDeep: 0.4, thBullet: 0.6 }),
+  ...table("arm", { thTouch: -0.1, thOver: -0.2, thLob: 0.1, thDeep: 0.2, thBullet: 0.6, thRocket: 0.9 }),
   ...table("poise", { pkTight: -0.5, pkHold1: 0, pkHold2: 0, pkBounce: -0.2, pkCalm: 0.7, thNoLook: 0.9, thSide: 0.4, thJump: 0.4 }),
 ]);
 /** What a full badge is worth of each number it changes (career/nfl/engine/badges.ts, Legend), and which skill it speaks for. */

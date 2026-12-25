@@ -77,7 +77,7 @@ export function runOf(kind: RunKind, m: Man, heavy: boolean, when: number): Read
   const r: Record<string, Choice[]> = {
     goJog: kind === "patient" ? [["jgPatient", 1.4], ["goJog", 0.4]] : kind === "line" ? [["jgTiptoe", 1]] : kind === "tired" ? [["jgTired", 1]] : kind === "home" ? [["jgStrut", 1]] : [["goJog", 1]],
     goRun: kind === "crowd" ? [["rnVault", 0.3 + 0.9 * (m.sk?.of["hands"] ?? 0.5)], ["rnLow", 0.7 + strong], ["rnCover", 0.9], ["rnChop", 0.6]] : kind === "patient" ? [["rnChop", 1], ["rnSway", 0.6]] : kind === "away" || kind === "home" ? [["rnLook", 0.8], ["rnGlide", 1]] : [["goRun", 0.6], ["rnHigh", 0.6 + quick * 0.6], ["rnBounce", 0.4 + quick * 0.8], ["rnSway", 0.5 + quick * 0.5], ["rnGlide", 0.7]],
-    goSprint: kind === "home" ? [["spCoast", 1.2], ["spBack", 0.6]] : kind === "away" ? [["spHigh", 1], ["spLook", 0.7], ["spBack", 0.5], ["goSprint", 0.6]] : [["goSprint", 0.8], ["spLean", 1], ["spHigh", 0.5 + quick * 0.5]],
+    goSprint: kind === "home" ? [["rnHighStep", 0.3 + quick * 0.7], ["spCoast", 1.2], ["spBack", 0.6]] : kind === "away" ? [["spHigh", 1], ["spLook", 0.7], ["spBack", 0.5], ["goSprint", 0.6]] : [["goSprint", 0.8], ["spLean", 1], ["spHigh", 0.5 + quick * 0.5]],
     goPound: kind === "crowd" ? [["pdLow", 1], ["pdTwo", 0.9]] : kind === "tired" || kind === "home" ? [["pdTired", 1]] : [["pdRumble", 1], ["pdHigh", 0.8], ["goPound", 0.6]],
   };
   const out: Record<string, string> = {};

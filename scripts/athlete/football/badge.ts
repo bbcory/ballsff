@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { Stage } from "@/components/rebuild/gameday/stage3d";
 import { BI, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { loadHero } from "@/components/rebuild/athlete/hero";
+import { FOOTBALL } from "@/components/rebuild/gameday/fit";
 import { want, type PackId } from "@/components/rebuild/athlete/packs";
 import { makeRng } from "@/lib/games/rng";
 import { autoDepth, lineupFrom } from "@/lib/rebuild/depth";
@@ -18,10 +19,11 @@ await Promise.all([loadAthletes("nfl"), loadHero(1, true), loadHero(2, true), ..
 const save = (newSave as Any)(pack, 6, 0, 3), L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
 const HALF = FIELD_W / 2;
 const cv = document.getElementById("g") as HTMLCanvasElement, st = new Stage(cv) as Any; st.resize(420, 320, 1);
-const draw = st.renderer.render.bind(st.renderer); let show = false; st.composer = null; st.look.render = () => {}; st.renderer.render = (...a: Any[]) => { if (show) draw(...a); };
+const draw = st.renderer.render.bind(st.renderer); let show = false; const comp = st.composer, lookAt = st.look.render.bind(st.look); st.look.render = (...a: Any[]) => { if (show) lookAt(...a); }; st.renderer.render = (...a: Any[]) => { if (show) draw(...a); };
 const kit = { oc: "#1d3f8f", oc2: "#f2c230", dc: "#7a1230", ez: "#1d3f8f", ezName: "HOME" } as Any;
-const FIVE = /^(ctMoss|ctPickOne|tkFwd|clFlat)$/, v = new THREE.Vector3(), FT = 1 / 3;
+const FIVE = /^(ctMoss|ctPickOne|tkFwd|clFlat|thRocket)$/, v = new THREE.Vector3(), FT = 1 / 3;
 interface Hit { move: string; down: number; k: number; who: string; frames: number; worst: number; off: number; past: string; end: string }
+const ALL = ["ctMoss", "ctPickOne", "tkFwd", "clFlat", "rnVault", "thRocket", "rnHighStep"];
 const hits: Hit[] = []; let clock = 0;
 const JOINTS = [BI.handp, BI.handn, BI.footp, BI.footn];
 /** One down, from the snap; `film` = follow him from that step and take pictures. */
@@ -34,19 +36,23 @@ function down(p: number, film?: Hit): HTMLCanvasElement[] {
     const him = film ? sim.byId.get(film.who) : null, r = film ? st.rigs.get(film.who) : null;
     const [fx, fy] = r?.root ? [r.root.position.x + him.x * 0 + HALF, -r.root.position.z] : [sim.ball.x, sim.ball.y];
     st.aim({ fx, fy, back: film ? 6.5 : 13, height: film ? 3.6 : 5.6, ahead: film ? 0.5 : 3, flip: false, lift: 0, speed: 20, orbit: film ? 0.7 : 0 }, 1 / 60, false);
+    st.composer = show ? comp : null;
     st.frame(sim, kit, { clock, shake: 0, toGo: 10, side: "o", plain: false }, 1 / 60);
   };
   for (let i = 0; i < 14; i++) frame();
   sim.snap();
   for (let k = 0, after = 0; k < 900 && after < 210; k++) {
-    if (sim.result) after++; else { if (run || sim.phase !== "run") botStep(sim); else cpuCarry(sim); if (sim.phase === "run" && rnd.next() < 0.015) sim.truck(); }
+    if (sim.result) after++; else {
+      if (q.get("favor") && !run && p % 4 === 1 && sim.phase === "live") { const w = [...sim.targets].sort((a: Any, b: Any) => b.y - a.y)[0]; if (sim.t > 1.7 && w) sim.throwAt(w.x + w.vx, Math.max(30, w.y + w.vy), "bullet", 0.6); }
+      else if (run || sim.phase !== "run") botStep(sim); else cpuCarry(sim); if (sim.phase === "run" && rnd.next() < 0.015) sim.truck(); }
     sim.step(); show = !!film && k >= film.k - 6 && (k - film.k) % (film.move === "clFlat" ? 12 : 6) === 0 && pics.length < 10; frame();
     if (show) { const c = Object.assign(document.createElement("canvas"), { width: 190, height: 170 }); c.getContext("2d")!.drawImage(cv, 70, 30, 280, 250, 0, 0, 190, 170); pics.push(c); }
     if (film) continue;
     for (const e of sim.ents) {
       const r = st.rigs.get(e.id); if (!r?.ath) continue;
-      const id: string = FIVE.test(r.doing) ? r.doing : !r.doing && r.runs?.ways?.goRun === "rnVault" && sim.ball.held === e.id && r.ath.going > 0 ? "rnVault" : "";
-      const at = JOINTS.map((b) => r.ath.bones[b].getWorldPosition(new THREE.Vector3()).sub(r.root.position).divideScalar(r.tall)), o = was.get(e.id); was.set(e.id, at);
+      const id: string = FIVE.test(r.doing) ? r.doing : !r.doing && sim.ball.held === e.id && r.ath.going > 0 ? (r.runs?.ways?.goSprint === "rnHighStep" ? "rnHighStep" : r.runs?.ways?.goRun === "rnVault" ? "rnVault" : "") : "";
+      const hip = r.ath.bones[BI.hips].getWorldPosition(new THREE.Vector3());
+      const at = JOINTS.map((b) => r.ath.bones[b].getWorldPosition(new THREE.Vector3()).sub(hip).divideScalar(r.tall)), o = was.get(e.id); was.set(e.id, at);
       let h = now.get(e.id);
       if (h && h.move !== id) { h.end = sim.result ? `${sim.result.kind} ${sim.result.yards ?? ""}` : "going on"; now.delete(e.id); h = undefined; }
       if (!id) continue;
@@ -58,13 +64,15 @@ function down(p: number, film?: Hit): HTMLCanvasElement[] {
   }
   return pics;
 }
-for (let p = 0; p < N("n", 240); p++) { down(p); document.title = `down ${p}`; if (p % 3 === 0) await new Promise((ok) => setTimeout(ok)); }
+// (&favor=1: only here, the rare ones are made likely, and every other pass is a long throw.)
+if (q.get("favor")) for (const [m, s] of [["tkFwd", "tackle"], ["ctPickOne", "ball"], ["thRocket", "arm"], ["ctMoss", "contest"]] as const) (FOOTBALL as Map<string, unknown>).set(m, [s, 9]);
+for (let p = N("from", 0); p < N("from", 0) + N("n", 240); p++) { down(p); document.title = `down ${p}`; if (p % 3 === 0) await new Promise((ok) => setTimeout(ok)); }
 const of = (m: string) => hits.filter((h) => h.move === m), rows: [string, HTMLCanvasElement[]][] = [];
-for (const m of ["ctMoss", "ctPickOne", "tkFwd", "clFlat", "rnVault"]) for (const h of of(m).filter((x) => x.frames > 12).slice(0, N("each", 2))) rows.push([`${m}, down ${h.down}, ${h.who}: ${h.past || h.end}`, down(h.down, h)]);
+for (const m of ALL) for (const h of of(m).filter((x) => x.frames > 12).slice(0, N("each", 2))) rows.push([`${m}, down ${h.down}, ${h.who}: ${h.past || h.end}`, down(h.down, h)]);
 if (rows.length) {
   const c = Object.assign(document.createElement("canvas"), { width: 10 * 190, height: rows.length * 186 }), g = c.getContext("2d")!; g.fillStyle = "#000"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#fff"; g.font = "12px sans-serif";
   rows.forEach(([t, l], k) => { g.fillText(t, 4, k * 186 + 12); l.forEach((x, i) => g.drawImage(x, i * 190, k * 186 + 16)); });
   await fetch(`/shot?name=critic/badge`, { method: "POST", body: await new Promise<Blob>((ok) => c.toBlob((b) => ok(b!))) });
 }
-(window as Any).badge = Object.fromEntries(["ctMoss", "ctPickOne", "tkFwd", "clFlat", "rnVault"].map((m) => [m, { times: of(m).length, "worst in a frame": +Math.max(0, ...of(m).map((h) => h.worst)).toFixed(3), "ball off his hands, ft": +Math.max(0, ...of(m).map((h) => h.off)).toFixed(2), seen: of(m).slice(0, 6).map((h) => `down ${h.down} ${h.who} ${h.frames} frames, ${h.worst.toFixed(2)}, ${h.past || h.end}`) }]));
+(window as Any).badge = Object.fromEntries(ALL.map((m) => [m, { times: of(m).length, "worst in a frame": +Math.max(0, ...of(m).map((h) => h.worst)).toFixed(3), "ball off his hands, ft": +Math.max(0, ...of(m).map((h) => h.off)).toFixed(2), seen: of(m).slice(0, 6).map((h) => `down ${h.down} ${h.who} ${h.frames} frames, ${h.worst.toFixed(2)}, ${h.past || h.end}`) }]));
 document.title = "done";
