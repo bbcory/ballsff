@@ -510,7 +510,7 @@ export function PlayField({
     let acc = 0;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
-      const dt = Math.min(0.1, (now - prev) / 1000);
+      const dt = Math.max(0, Math.min(0.1, (now - prev) / 1000));
       prev = now;
       const s = simRef.current;
       const c = canvas.current?.getContext("2d");

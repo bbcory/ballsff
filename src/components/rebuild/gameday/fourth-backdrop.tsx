@@ -25,7 +25,7 @@ export function FourthBackdrop({ kit, yl }: { kit: Kit; yl: number }) {
       const loop = (now: number) => {
         raf = requestAnimationFrame(loop);
         if (!st) return;
-        const dt = Math.min(0.1, (now - prev) / 1000);
+        const dt = Math.max(0, Math.min(0.1, (now - prev) / 1000));
         prev = now;
         clock += dt;
         const pr = Math.min(2, devicePixelRatio || 1);

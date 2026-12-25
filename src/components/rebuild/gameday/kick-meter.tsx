@@ -103,7 +103,7 @@ export function KickMeter({
       const loop = (now: number) => {
         raf = requestAnimationFrame(loop);
         if (!st) return;
-        const dt = Math.min(0.1, (now - prev) / 1000);
+        const dt = Math.max(0, Math.min(0.1, (now - prev) / 1000));
         prev = now;
         clock += dt;
         if (cv.width !== Math.round(cv.clientWidth * Math.min(2, devicePixelRatio || 1))) st.resize(cv.clientWidth, cv.clientHeight, Math.min(2, devicePixelRatio || 1));

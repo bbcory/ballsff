@@ -584,7 +584,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     let readAt = 0;
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
-      const dt = Math.min(0.1, (now - last) / 1000);
+      // (A busy phone can stamp the first frame a hair before the loop began.)
+      const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
       last = now;
       const s = sim.current;
       const box = root.current;
