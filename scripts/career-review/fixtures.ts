@@ -8,6 +8,8 @@ import { attrsOf, blankBuild, bestOverall, buildOf, maxOf, poolOf, raiseMax, set
 import { abilitiesOf, pieOf } from "../../src/lib/career/pie";
 import { categories } from "../../src/lib/career/badge-points";
 import { climb } from "./builds";
+import { readFileSync } from "node:fs";
+(await import("../../src/lib/career/nba/world/league")).givePack(JSON.parse(readFileSync("public/rebuild-data/nba.v1.json", "utf8")));
 const kits: Record<CareerSport, Kit> = {
   nba: { engine: (await import("../../src/lib/career/nba/engine")).engine!, world: (await import("../../src/lib/career/nba/world")).world!, scenes: [] },
   nfl: { engine: (await import("../../src/lib/career/nfl/engine")).engine!, world: (await import("../../src/lib/career/nfl/world")).world!, scenes: [] },
@@ -24,7 +26,8 @@ for (const sport of ["nba", "nfl"] as const) for (const pos of CAREER_POSITIONS[
     players.push({ kind, player: p, was: view(p) });
     if (kind === "spent for him" && (pos === "SG" || pos === "WR")) {
       for (let i = 0; i < 8; i++) { const todo = k.world.now(s.world, s.player).todos[0]!; s = todo.kind === "game" ? simGame(k, s, todo.id).save : act(k, s, todo.id, { option: todo.options?.find((o) => !o.locked)?.id, score: 60 } as never).save; }
-      saves.push(s);
+      // (A basketball save carries its whole league: too big to keep. The test puts the old player into a fresh one.)
+      if (sport === "nfl") saves.push(s);
     }
   }
 }
