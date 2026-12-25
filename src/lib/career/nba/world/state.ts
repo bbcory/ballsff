@@ -2,6 +2,7 @@
  * Career · Basketball world — the world a career carries: plain JSON inside the career save. Everything that can be
  * rebuilt from a seed (other schools' rosters, a made-up player's skills) is left out so it stays small.
  */
+import type { Minutes } from "./minutes";
 import type { NbaSave } from "@/lib/rebuild/nba/save";
 import type { DraftPick, Fact, FiledFact, GameResult, SeasonLine, Stage, Step } from "../../contract";
 import type { Coach, Mate } from "./people";
@@ -183,6 +184,8 @@ export interface HoopsWorld {
   tp: number;
   /** Career bests in one game. */
   best: Record<string, number>;
+  /** Minutes he has earned with this coach (minutes.ts). Missing in older careers and until he plays that way. */
+  mins?: Minutes;
   /** Which line each day-off choice gave last, so none comes around early. */
   said?: Record<string, number>;
   /** Interview questions he has already been asked. */

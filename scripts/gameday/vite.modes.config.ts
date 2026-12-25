@@ -15,4 +15,18 @@ const rules = {
     return out;
   },
 };
-export default async (env: ConfigEnv) => mergeConfig(typeof base === "function" ? await (base as (e: ConfigEnv) => unknown)(env) as object : await base as object, { plugins: [rules], cacheDir: `${tmpdir()}/bb-modes`, server: { host: "127.0.0.1", port: 5261, strictPort: true, hmr: false } });
+/**
+ * STRICT=0: without React's strict mode, which only a development server has. It runs every useMemo twice and keeps the first
+ * answer; what players get never does that.
+ */
+const strict = {
+  name: "no-strict-mode",
+  enforce: "pre" as const,
+  transform(code: string, id: string) {
+    if (process.env["STRICT"] !== "0" || !/react-start.*default-entry.client\.tsx/.test(id.replace(/\\/g, "/"))) return;
+    const out = code.replace(/<StrictMode>/g, "<>").replace(/<\/StrictMode>/g, "</>");
+    console.log("strict mode taken out:", out !== code);
+    return out;
+  },
+};
+export default async (env: ConfigEnv) => mergeConfig(typeof base === "function" ? await (base as (e: ConfigEnv) => unknown)(env) as object : await base as object, { plugins: [rules, strict], cacheDir: `${tmpdir()}/bb-modes`, server: { host: "127.0.0.1", port: 5261, strictPort: true, hmr: false } });
