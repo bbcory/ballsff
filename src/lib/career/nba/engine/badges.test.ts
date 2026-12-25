@@ -122,6 +122,36 @@ describe("career basketball badges", () => {
     expect(sim.sigHeat).toBe(0);
   });
 
+  it("with the tap: it waits for him, lasts three trips each way, and comes back with him from the bench", () => {
+    const me = withBadges({ "sig.zone": 3 }, "sig.zone");
+    const start = (tap: { heat: number; left: number }, at: { q: number; left: number }) =>
+      new HoopSim({ seed: 8, off: [], teams: [[me, ...squad("u", 70, 9)], squad("t", 70)], mode: "game", quarter: 4, human: [true, false], start: { ...at, score: [0, 0], fouls: [0, 0], off: 0, pf: [Array(10).fill(0), Array(10).fill(0)], energy: [Array(10).fill(1), Array(10).fill(1)] }, career: { team: 0, id: me.id, chem: 90, trust: 90, tap } } as never);
+    // Full from an earlier stretch: still his, and nothing happens until he asks.
+    const sim = start({ heat: 100, left: 0 }, { q: 1, left: 200 });
+    const thumb = new Thumb(sim, makeRng(3), 0.7);
+    const run = (until: () => boolean, most = 60 * 150) => {
+      let n = 0;
+      for (; n < most && !until(); n++) (thumb.press(), sim.step());
+      return n;
+    };
+    run(() => false, 60 * 20);
+    expect(sim.sigReady).toBe(true);
+    expect(sim.sig(me, "sig.zone")).toBe(0);
+    expect(sim.takeOver()).toBe(true);
+    expect(sim.takeOver()).toBe(false);
+    expect(sim.sig(me, "sig.zone")).toBe(FX["sig.zone"][2]);
+    let [turns, was] = [0, sim.offTeam];
+    run(() => (sim.offTeam !== was && ((was = sim.offTeam), turns++), sim.sigLeft === 0));
+    expect(turns).toBe(6);
+    expect(sim.sig(me, "sig.zone")).toBe(0);
+    // Half used when he sat: the rest is there when he is back.
+    expect(start({ heat: 0, left: 4 }, { q: 2, left: 200 }).sig(me, "sig.zone")).toBe(FX["sig.zone"][2]);
+    // Never used: on by itself in the last two minutes.
+    const late = start({ heat: 100, left: 0 }, { q: 4, left: 119 });
+    for (let n = 0; n < 60 * 12; n++) late.step();
+    expect(late.sigLeft).toBeGreaterThan(0);
+  });
+
   it("fills faster from his own kind of play, and stops count", () => {
     const run = (kind: string) => {
       const me = withBadges({ "sig.lockin": 3 }, "sig.lockin");

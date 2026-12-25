@@ -6,7 +6,7 @@
  * the five signatures that charge up and light (`SIGS`). Pure.
  */
 import type { AbilityEffect, Build, HoopsPos, Slice } from "../../contract";
-import { DOWNHILL_SPEED, FX, SHARES, SIG_STEPS, type BadgeId } from "@/lib/rebuild/nba/play/career";
+import { DOWNHILL_SPEED, FX, SHARES, SIG_STEPS, SIG_TRIPS, type BadgeId } from "@/lib/rebuild/nba/play/career";
 
 export const SKILL: Slice[] = [
   { k: "fin", name: "Finishing", attrs: ["cls", "lay", "dnk", "pst"], main: { id: "sig.downhill", name: "Downhill Attack", icon: "chevrons-down", note: "You're faster with the ball and better at the rim." }, second: { id: "two.fin", name: "Body Control", icon: "feather", note: "Lay-ups in traffic lose less, and more of your fouled misses drop." }, alt: { main: { id: "hot.fin", name: "Rim Rocker", icon: "rocket", note: "You jump higher and finish dunks and lobs over people." }, second: { id: "alt.fin", name: "And-One Magnet", icon: "magnet", note: "You draw more fouls at the rim, and more of those shots drop." }, pure: { id: "pure.fin", name: "Through Contact", icon: "hammer", note: "Contact and traffic at the rim cost you less, and you draw more fouls." } } },
@@ -126,6 +126,8 @@ export const FILLS: Record<string, string[]> = {
   reb: ["Grab offensive rebounds", "Grab any rebound"],
 };
 export const LASTS = `${SIG_STEPS / 60} seconds`;
+/** The arcade way: he turns it on himself, and it lasts for trips. */
+export const LASTS_TAP = `${SIG_TRIPS / 2} trips each way`;
 /** What each badge's points come from: its own group, and the body for the physical ones. */
 export const badgeSlice = (group: string) => (group === "phy" ? "body" : group);
 /** What every position does anyway, in order (career/pie.ts `skillSets`), and the cuts that make no sense there. */
