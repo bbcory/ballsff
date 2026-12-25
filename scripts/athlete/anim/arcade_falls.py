@@ -303,10 +303,26 @@ def posters():
     return o
 
 
+def charges():
+    """He stood there and took it: short, on his feet all through."""
+    o = {}
+    n, m = 14, [0, 3, 6, 9, 13]
+    guard_ = ("c", (-0.02, 0.76, 0.20), (0.75, 0.55, 0.2), (0.1, -0.2, -0.97), (-0.9, -0.35, 0.2))
+    o["pf_brace"] = ("x_back", "Takes the charge: arms across his chest, rocks back on his heels", fall(n, m,
+        [(0, *STAND), (2, 0, 0.43, -0.06, 0.05, 0, 0), (5, 0, 0.42, -0.17, -0.34, 0, 0), (8, 0, 0.41, -0.15, -0.22, 0, 0), (13, *STAND)], [(0, 0.15, 0, 0), (3, 0.22, 0, 0), (6, -0.06, 0, 0), (13, 0.15, 0, 0)], C_,
+        [(0, 0.2, FL, -0.04, 0), (3, 0.2, 0.08, -0.12, -0.1), (5, 0.22, FL, -0.24, 0), (9, 0.22, FL, -0.24, 0), (11, 0.2, 0.07, -0.12, 0.2), (13, 0.2, FL, -0.04, 0)], [(0, 0.2, FL, 0.04, 0), (5, 0.2, FL + 0.02, 0.04, -0.35), (8, 0.2, FL + 0.01, 0.04, -0.2), (11, 0.2, FL, 0.04, 0), (13, 0.2, FL, 0.04, 0)],
+        [at(0, READY_), at(2, guard_), at(7, guard_), at(13, READY_)], [at(0, READY_), at(2, ("c", (-0.03, 0.70, 0.24), *guard_[2:])), at(7, ("c", (-0.03, 0.70, 0.24), *guard_[2:])), at(13, READY_)], [AHEAD(0), (6, (0, 1.1, 4)), AHEAD(13)]))
+    o["pf_skid"] = ("x_back", "Takes the charge: skids back with his arms thrown wide", fall(n, m,
+        [(0, *STAND), (3, 0, 0.36, -0.14, 0.50, 0, 0), (6, 0, 0.35, -0.16, 0.30, 0, 0), (9, 0, 0.38, -0.10, 0.12, 0, 0), (13, *STAND)], [(0, 0.15, 0, 0), (3, 0.28, 0, 0), (8, 0.0, 0, 0), (13, 0.15, 0, 0)], C_,
+        [(0, 0.2, FL, -0.04, 0), (3, 0.27, FL + 0.01, 0.0, -0.3), (8, 0.27, FL, 0.0, 0), (13, 0.2, FL, -0.04, 0)], [(0, 0.2, FL, 0.04, 0), (3, 0.27, FL + 0.01, 0.06, -0.3), (8, 0.27, FL, 0.06, 0), (13, 0.2, FL, 0.04, 0)],
+        [at(0, READY_), at(4, ("c", *OUT)), at(7, WIDE), at(13, READY_)], [at(0, READY_), at(4, ("c", *OUT)), at(7, WIDE), at(13, READY_)], [AHEAD(0), (6, (0, 1.0, 4)), AHEAD(13)]))
+    return o
+
+
 def make():
     o = {}
     arcade_moves.Arc = Fallen
-    for tag, part in (("break", breaks()), ("stumble", stumbles()), ("poster", posters())):
+    for tag, part in (("break", breaks()), ("stumble", stumbles()), ("poster", posters()), ("charge", charges())):
         for k, (like, says, m) in part.items():
             o[k] = dict(m, like=like, name=says, tags=[tag])
     return o

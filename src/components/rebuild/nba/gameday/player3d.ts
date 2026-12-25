@@ -20,7 +20,7 @@ import { lookOf, PLAIN, type Look } from "./looks";
 import { arcadeMoves, Athlete, BI, bodyOf, Drive, fromStanding, hostOf, infoOf, shaper, toStanding, type Build, type HandShape } from "@/components/rebuild/athlete/athlete";
 import { BONES, type Move } from "@/components/rebuild/athlete/athlete-data";
 import { plainFinish, roll, type Finish } from "./finishes";
-import { type Fall, fallAt, type Fell, startFall } from "./falls";
+import { type Fall, fallAt, type Falls, startFall } from "./falls";
 import { gaitOf, runCheerOf, whyOf, type Why } from "./runs";
 import { boardOf, contestOf, EMOTES, emoteOf, HANDS, passOf, stanceOf } from "./acts";
 import { ready } from "@/components/rebuild/athlete/packs";
@@ -2964,7 +2964,7 @@ export class Rig {
     const f = this.fell;
     if (f) {
       f.k += dt * 60;
-      if (f.k < f.T && (e.stun > 0 || f.k < 4) && !e.shot && !cx.has) {
+      if (f.k < f.T && (e.stun > 0 || f.free || f.k < 4) && !e.shot && !cx.has && !(f.free && f.k > 6 && this.going > 7)) {
         if (on !== f.id) ath.play(f.id, 1, { hold: true, in: 0.07, mirror: f.mirror });
         ath.seek(fallAt(f.marks, f.k, f.T) / (f.n - 1));
         this.wasStun = Math.max(this.wasStun, e.stun);
@@ -3176,7 +3176,7 @@ export class Rig {
         const a = at_;
         const high = down || (this.up > 0.1 && !got);
         const m = arcadeMoves() ? this.pick(picked ? "pick" : cx.lob && !down && !got ? "takeLob" : takePool(e, { up: high, got, side: a, going: this.going }), id, n) : high ? "c_high" : Math.abs(a) < 0.6 || got ? "catch" : "c_side";
-        ath.play(m, 1, { hold: true, in: 0.16, top: true, mirror: (m as string) === "c_pick" ? a > 0 : LEFTWARD.has(m) && a < 0 });
+        ath.play(m, 1, { hold: true, in: 0.16, top: true, mirror: (m as string) === "c_pick" || (m as string) === "c_lob1" ? a > 0 : LEFTWARD.has(m) && a < 0 });
       }
       const m = ath.playing!;
       const [, , c2, , c4] = marksOf(m);
@@ -3384,12 +3384,14 @@ export class Rig {
         soon = true;
       }
     }
+    // (The floor has just turned round under everybody: he looks where the ball is now, not where it was.)
+    if (this.seen.distanceTo(cx.ball) > 14) this.seen.copy(cx.ball);
     // (A finger on it is told as it happens: his hand is there in a blink, or the ball has gone by.)
     const quick = arcadeMoves() && on.startsWith("s_") && this.bit?.st === "tip" ? 34 : soon ? 22 : 14;
     for (const i of [0, 1] as const) {
       this.goK[i] = lerp(this.goK[i]!, want[i]!, 1 - Math.exp(-dt * quick));
       if (this.goK[i]! > 0.03) {
-        _bp2.copy(on.startsWith("s_") && this.bit?.at ? this.bit.at : soon && cx.shown ? cx.shown : this.seen);
+        _bp2.copy(on.startsWith("s_") && this.bit?.at ? this.bit.at : soon && cx.shown && cx.shown.distanceTo(cx.ball) < 14 ? cx.shown : this.seen);
         // (A hand up at a shot, or a swipe that misses, stops short of it: only what the game says touched it touches it.)
         const miss = arcadeMoves() && (on.startsWith("s_") ? this.bit?.st === "miss" || this.bit?.st === "short" : on.startsWith("g_") && !this.swat && !this.rise);
         if (miss) _bp2.addScaledVector(_bp1.set(this.root.position.x - _bp2.x, 0, this.root.position.z - _bp2.z).normalize(), 0.85);
@@ -3400,19 +3402,28 @@ export class Rig {
     }
   }
   /** The last word on his hands, after everything that moves them. */
-  private keepOff(ath: Athlete, cx: RigCtx) {
+  private keepOff(ath: Athlete, cx: RigCtx, dt: number) {
     const on = ath.playing ?? "";
     // Only what touched it, by the game's own word, touches it: everybody else's hand stays a hand's breadth off the ball.
-    if (arcadeMoves() && cx.shown && !cx.has && /^[sgk]_/.test(on) && !this.touches(on))
-      for (const i of [0, 1] as const) {
-        const off = ath.palm(i, _bp1).sub(cx.shown);
-        const d = off.length();
-        if (d >= 1 || d < 1e-3) continue;
-        // (Back toward himself more than straight off it: his arm bends, it doesn't fold round.)
-        off.divideScalar(d).add(_bn.copy(this.root.position).setY(cx.shown.y).sub(cx.shown).normalize().multiplyScalar(0.8)).normalize();
-        ath.stretch(i, _bp2.copy(cx.shown).addScaledVector(off, 1), 1);
+    const asks = arcadeMoves() && !!cx.shown && !cx.has && /^[sgk]_/.test(on) && !this.touches(on);
+    for (const i of [0, 1] as const) {
+      if (!asks || !cx.shown) {
+        this.offK[i] = 0;
+        continue;
       }
+      const off = ath.palm(i, _bp1).sub(cx.shown);
+      const d = off.length();
+      // (The nearer the more, and it takes him a few frames: a hand swung past it isn't thrown a foot aside from one frame to the next.)
+      const want = d > 1e-3 ? smooth((1 - d) / 0.42) : 0;
+      this.offK[i] = lerp(this.offK[i]!, want, 1 - Math.exp(-dt * (want > this.offK[i]! ? 24 : 16)));
+      if (this.offK[i]! < 0.03 || d < 1e-3) continue;
+      // (Back toward himself more than straight off it: his arm bends, it doesn't fold round.)
+      off.divideScalar(d).add(_bn.copy(this.root.position).setY(cx.shown.y).sub(cx.shown).normalize().multiplyScalar(0.8)).normalize();
+      ath.stretch(i, _bp2.copy(cx.shown).addScaledVector(off, Math.max(1, d)), this.offK[i]!);
+    }
   }
+  /** How far each hand has been kept off it. */
+  private readonly offK = [0, 0];
   /** How much each hand has come to the ball, and how far the ball has come to them. */
   private onBallK = [0, 0];
   private ballK = 0;
@@ -3588,7 +3599,7 @@ export class Rig {
       this.heldAt.copy(this.ballPos);
       this.toLocal(this.ballPos, this.bl);
     } else if (!ball) ath.flow(dt, snap);
-    this.keepOff(ath, cx);
+    this.keepOff(ath, cx, dt);
   }
 
   /** Seconds he has been in a dunk or layup. */
@@ -3766,7 +3777,7 @@ export class Rig {
     this.act("cheer", undefined, id, n);
     this.bit!.t = -wait;
   }
-  private fell: (Fall & { mirror: boolean }) | null = null;
+  private fell: (Fall & { mirror: boolean; /** The game isn't holding him: he goes when he likes. */ free: boolean }) | null = null;
   private fellLast = "";
   /** He is going up over somebody: how long since they met (−1 = he isn't), and which knee goes into him (0 left, 1 right). */
   private hitT = -1;
@@ -3836,11 +3847,11 @@ export class Rig {
   private who = "";
   private dropY = 0;
   /** He is put down (arcade: `down`): how, which way he slides on the scene's floor, and for how many steps in all. */
-  fall(how: Fell, x: number, z: number, T: number, n: number) {
+  fall(how: Falls, x: number, z: number, T: number, n: number) {
     if (!this.ath || !arcadeMoves()) return;
     const f = startFall(how, this.who, n, T, (x * this.cos - z * this.sin) / (Math.hypot(x, z) || 1), this.fellLast);
     this.fellLast = f.own;
-    this.fell = f;
+    this.fell = { ...f, free: how === "braced" };
     this.rise = this.lying = null;
     this.bit = null;
     this.dropY = this.root.position.y;
