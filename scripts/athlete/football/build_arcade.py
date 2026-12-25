@@ -19,6 +19,11 @@ try:
 except settle.Later:
     print("moves: more to do, run it again")
     sys.exit(0)
+# (For clips.html, which shows moves by themselves: what is really in the file.)
+from kit import save
+
+save({k: v for k, (v, _) in moves.items() if k in still}, "astand")
+save({k: v for k, (v, _) in moves.items() if k not in still}, "arcade")
 # (In packs, not here: build_packs.py.)
 for k in ("tkGang3", "tkFlip"):
     moves.pop(k, None)

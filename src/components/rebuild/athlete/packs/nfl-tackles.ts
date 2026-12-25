@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "028dbdba",
-  bytes: 60366,
+  file: "3fdbb801",
+  bytes: 60374,
   like: {
     tkGang3: "tkGang1",
     tkGang3b: "tkGang1b",

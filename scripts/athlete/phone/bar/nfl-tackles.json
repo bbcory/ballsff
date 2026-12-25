@@ -1,10 +1,8 @@
 {
- "tkGang3": [
-  "right fingers in body, big man mirrored frame 10: 1.4 in deep"
- ],
+ "tkGang3": [],
  "tkGang3b": [],
  "tkGang3c": [
-  "right fingers in thigh, big man frame 5: 3.5 in deep"
+  "right fingers in thigh, big man frame 5: 2.6 in deep"
  ],
  "tkWhLow": [],
  "tkWhSquare": [
@@ -24,11 +22,9 @@
  ],
  "tkHitb": [],
  "tkHitSide": [
-  "right fingers in body, big man frame 38: 3.8 in deep"
+  "right elbow in body, big man frame 16: 1.4 in deep"
  ],
  "tkHitSideb": [],
  "tkFlipOver": [],
- "tkFlipOverb": [
-  "right fingers in thigh, slight man mirrored frame 34: 1.3 in deep"
- ]
+ "tkFlipOverb": []
 }
