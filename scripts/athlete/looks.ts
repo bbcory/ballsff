@@ -9,12 +9,14 @@ import { standTall } from "@/components/rebuild/athlete/hero-stand";
 import { HEAD_SET } from "@/components/rebuild/athlete/hero-mesh";
 import { GEAR, GEAR_DEFAULT } from "@/lib/career/nba/world/gear";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 const q = new URLSearchParams(location.search);
+const AR = arcadeOn();
 const what = q.get("what") ?? "hair";
 const level = Number(q.get("level") ?? 0) as Level;
 const shot = q.get("shot") ?? (what.startsWith("gear") || what === "ink" || what === "frame" ? "full" : "head");
 const turn = Number(q.get("turn") ?? 0.45);
-await Promise.all([loadAthletes("nba"), loadHero(level)]);
+await Promise.all([loadAthletes("nba"), loadHero(level, !!q.get("fb"))]);
 type One = { hero: HeroLook; skin?: string; gear?: Record<string, string>; label: string };
 const base: HeroLook = { head: "a", face: {}, hair: { style: "short", color: "#15110f" }, beard: { style: "none", color: "#15110f" }, brow: { style: 11 }, eye: "#2a1509" };
 const [w0, slot] = what.split(":");
@@ -60,7 +62,8 @@ scene.add(key, a, b, f);
 const cam = new THREE.PerspectiveCamera(24, W / H, 0.1, 80);
 const near: Record<string, [number, number]> = { Head: [0.918, 0.46], Arms: [0.68, 1.0], Uniform: [0.55, 1.55], Legs: [0.26, 0.95], Feet: [0.1, 0.62] };
 const grp = w0 === "gear" ? GEAR.find((g) => g.k === slot)?.group : undefined;
-const [ly, dist] = tile ? (grp ? near[grp]! : w0 === "frame" ? [0.53, 2.45] : w0 === "ink" ? [0.66, 1.15] : w0 === "brow" ? [0.935, 0.2] : w0 === "line" ? [0.95, 0.34] : [0.918, w0 === "head" ? 0.44 : 0.5]) : shot === "full" ? [0.52, 2.65] : shot === "body" ? [0.82, 0.95] : [0.925, Number(q.get("d") ?? 0.52)];
+const [ly0, dist0] = tile ? (grp ? near[grp]! : w0 === "frame" ? [0.53, 2.45] : w0 === "ink" ? [0.66, 1.15] : w0 === "brow" ? [0.935, 0.2] : w0 === "line" ? [0.95, 0.34] : [0.918, w0 === "head" ? 0.44 : 0.5]) : shot === "full" ? [0.52, 2.65] : shot === "body" ? [0.82, 0.95] : [0.925, Number(q.get("d") ?? 0.52)];
+const [ly, dist] = AR ? (ly0 > 0.8 ? [ly0 + 0.028, dist0 * 1.42] : [ly0 + 0.015, dist0 * 1.04]) : [ly0, dist0];
 const HT = 6.5;
 let tri = 0, ms = 0;
 /** Football: ?fb=1 (helmets on) or fb=bare. */
@@ -77,7 +80,7 @@ list.forEach((o, i) => {
   const wt = wts ? wts[Math.floor(i / cols) % wts.length]! : undefined;
   const ap = { ...appearanceOf({ id, ht: 78, wt: wt ?? Number(q.get("wt") ?? 212), ...(Object.keys(o.hero).length ? { look: { skin: o.skin ?? (tile ? "#a9714d" : "#8d5a3c") } } : {}) }), ...(Object.keys(o.hero).length ? { hero: o.hero } : {}) };
   const fbB = q.get("fb") && wt ? padBuild((wt - 190) / 130) : null;
-  const ath = new Athlete(HT, fbB ?? (Object.keys(o.hero).length ? (q.get("wt") ? ap.build : PLAIN_BUILD) : ap.build));
+  const ath = new Athlete(HT, fbB ?? (Object.keys(o.hero).length ? (q.get("wt") ? ap.build : PLAIN_BUILD) : ap.build), AR ? "arcade" : null);
   const t0 = performance.now();
   const man = makeHero(ath, { ap, build: fbB ?? (Object.keys(o.hero).length ? (q.get("wt") ? ap.build : PLAIN_BUILD) : ap.build), gear: { ...(slot ? GEAR_DEFAULT : {}), ...o.gear }, level, seed: (i * 2654435761) >>> 0, kit: { body: "#8a1538", edge: "#f4f4f2", ink: "#f4f4f2", word: "MORRIS", num: String(4 + i), name: "HOLLOWAY", shoe: "#f4f4f2", accent: "#15171c", sole: "#f4f4f2", sock: "#f4f4f2", side: i % 5 }, ...(q.get("fb") ? { football: fbKit(i) } : {}) });
   ms += performance.now() - t0;
@@ -91,7 +94,7 @@ list.forEach((o, i) => {
   const [x, y] = [(i % cols) * W, (rows - 1 - Math.floor(i / cols)) * H];
   // Close pictures follow his head (he doesn't stand dead straight).
   const h = ath.headAnchor.getWorldPosition(new THREE.Vector3());
-  const cx = dist < 0.8 && ly > 0.8 ? h.x + Math.sin(turn) * 0.018 * HT : tile ? h.x * 0.4 : 0;
+  const cx = dist < 1 && ly > 0.8 ? h.x + Math.sin(turn) * 0.018 * HT : tile ? h.x * 0.4 : 0;
   cam.position.set(cx, ly * HT, dist * HT);
   cam.lookAt(cx, ly * HT, 0);
   r.setViewport(x, y, W, H);

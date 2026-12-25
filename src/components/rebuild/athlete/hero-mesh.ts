@@ -37,8 +37,8 @@ export class Sheet {
   k: number[] = [];
   r: number[] = [];
   ix: number[] = [];
-  private v = [0, 0, 0];
-  constructor(private put: Put) {}
+  protected v = [0, 0, 0];
+  constructor(protected put: Put) {}
   get size() {
     return this.p.length / 3;
   }
@@ -108,7 +108,7 @@ const EMAX = 2.7;
 /** How far his skin is from the middle of his head, every way round: what hair, bands and goggles sit on. */
 export class Skull {
   private d = new Float32Array(AZ * EL);
-  constructor(skin: Part) {
+  constructor(skin: Part, round = false) {
     const n = new Float32Array(AZ * EL);
     for (let i = 0; i < skin.v; i++) {
       const [x, y, z] = [skin.pos[i * 3]!, skin.pos[i * 3 + 1]!, skin.pos[i * 3 + 2]!];
@@ -142,6 +142,12 @@ export class Skull {
         }
     }
     for (let a = 0, m = 0; a < AZ; a++) if ((m += this.d[a]! / AZ, a === AZ - 1)) this.d.fill(m, 0, AZ);
+    // (A crown with few corners is made round again.)
+    if (round)
+      for (let e = 0; e < 5; e++) {
+        const m = this.d.slice(Math.max(1, e) * AZ, Math.max(1, e) * AZ + AZ).reduce((a, b) => a + b, 0) / AZ;
+        for (let a = 0; a < AZ; a++) this.d[e * AZ + a] = lerp(m, this.d[e * AZ + a]!, e / 5);
+      }
   }
   at(az: number, el: number): number {
     const a = ((((az / (Math.PI * 2)) * AZ) % AZ) + AZ) % AZ;

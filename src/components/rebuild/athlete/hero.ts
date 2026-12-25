@@ -11,6 +11,8 @@ import type { GearPick } from "@/lib/career/contract";
 import type { Appearance } from "@/lib/rebuild/nba/play/appearance";
 import { type Athlete, type Build, shaper, fingerSkin, hostOf } from "./athlete";
 import { BONES } from "./athlete-data";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { arcadeReady, loadArcade, makeArcade } from "./arcade";
 import { BROW_WINDOW, HERO_FILES, HERO_LEVELS, HERO_SHAPES } from "./hero-data";
 import { bandOf, sockTop, tailor, wearGear } from "./hero-gear";
 import { type FootballKit, helmet, letterJersey, skinUnder } from "./hero-football";
@@ -42,8 +44,9 @@ let lashPic: THREE.Texture | null = null;
 const FILES = HERO_FILES as Record<string, string>;
 const url = (k: string) => `/rebuild-data/hero/${FILES[k]}`;
 
-export const heroReady = (level: Level = 1) => !!men[level] && !!pics[level ? 1 : 0];
-export function loadHero(level: Level = 1): Promise<void> {
+export const heroReady = (level: Level = 1, football = false) => (arcadeOn() ? arcadeReady(level, football) : !!men[level] && !!pics[level ? 1 : 0]);
+export function loadHero(level: Level = 1, football = false): Promise<void> {
+  if (arcadeOn()) return loadArcade(level, football);
   const big = level ? 1 : 0;
   picWait[big] ??= (async () => {
     const tl = new THREE.TextureLoader();
@@ -577,6 +580,7 @@ export interface HeroSpec {
 }
 /** Puts him on a skeleton. Returns his meshes (body, hair, lashes) and a way to throw him away. */
 export function makeHero(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMesh[]; dispose(): void } {
+  if (arcadeOn()) return makeArcade(ath, l);
   const level = (men[l.level] ? l.level : men[1] ? 1 : men[0] ? 0 : 2) as Level;
   const d = men[level]!;
   // His weight: some of it is a bigger man all over, the rest is flesh where his body type carries it.

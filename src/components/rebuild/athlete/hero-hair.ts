@@ -180,7 +180,7 @@ function shells(g: Sheet, d: Part, w: Wear, h: HairDef, beard: BeardDef | null) 
   }
 }
 
-function locks(g: Sheet, sk: Skull, w: Wear, h: HairDef) {
+export function locks(g: Sheet, sk: Skull, w: Pick<Wear, "map" | "level" | "seed" | "band">, h: HairDef) {
   const lk = h.locks!;
   const rnd = dice(w.seed + 11);
   const { lines, fade } = w.map;

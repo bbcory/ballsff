@@ -1,4 +1,4 @@
-"""Makes the arcade set's one file (arcade-*.bin) and arcade-data.ts: every move today's set has, under the same names and with the
+"""Makes the arcade set's one file (arcade-moves-*.bin) and arcade-moves-data.ts: every move today's set has, under the same names and with the
 same marks, so the game asks for them the same way. (`-- all` also writes them for the clip bench.) blender -b --python scripts/athlete/anim/arcade_build.py"""
 import hashlib, os, sys
 
@@ -8,7 +8,7 @@ import arcade, arcade_moves, hoops
 from bodymath import *
 
 OUT = os.path.join(REPO, "public/rebuild-data/athlete")
-DATA = os.path.join(REPO, "src/components/rebuild/athlete/arcade-data.ts")
+DATA = os.path.join(REPO, "src/components/rebuild/athlete/arcade-moves-data.ts")
 
 
 def everything():
@@ -36,9 +36,9 @@ if __name__ == "__main__":
     raw = np.concatenate(buf).tobytes()
     name = hashlib.sha1(raw).hexdigest()[:8]
     for f in os.listdir(OUT):
-        if f.startswith("arcade-"):
+        if f.startswith("arcade-moves-"):
             os.remove(os.path.join(OUT, f))
-    open(f"{OUT}/arcade-{name}.bin", "wb").write(raw)
+    open(f"{OUT}/arcade-moves-{name}.bin", "wb").write(raw)
     rows = "".join(f"  {k}: {{ n: {m['n']}, o: {m['o']}, v: [{m['v'][0]}, {m['v'][1]}], loop: {str(m['loop']).lower()}" + (f", b: {m['b']}" if "b" in m else "") + (f", marks: [{', '.join(map(str, m['marks']))}]" if "marks" in m else "") + " },\n" for k, m in meta.items())
     open(DATA, "w", encoding="utf8", newline="\n").write(
         "// Written by scripts/athlete/anim/arcade_build.py. The arcade moves (docs/arcade-style.md): today's names and marks, new shapes.\n"

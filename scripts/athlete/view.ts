@@ -12,7 +12,7 @@ const views = shots.map((shot) => {
   cs.push(c);
   const v = new PlayerView(c);
   if (q.get("turn")) v.spin(Number(q.get("turn")));
-  void v.show({ id: "lab1", last: "HOLLOWAY", num: "4", ht: 78, wt: sport === "nfl" ? 225 : 210, sport, look: { skin: `#${q.get("skin") ?? "8d5a3c"}`, hair: { style: (q.get("hair") ?? "short") as never, color: "#15100d" }, face: { style: (q.get("beard") ?? "stubble") as never, color: "#15100d" }, shoe: "#f4f4f2" }, colors: { c: "#8a1538", c2: "#f4f4f2", word: "MORRIS" }, wear: {} }).then(() => (v.look(shot), q.get("turn") && v.spin(Number(q.get("turn")))));
+  void v.show({ id: "lab1", last: "HOLLOWAY", num: "4", ht: 78, wt: sport === "nfl" ? 225 : 210, sport, look: { skin: `#${q.get("skin") ?? "8d5a3c"}`, hair: { style: (q.get("hair") ?? "short") as never, color: "#15100d" }, face: { style: (q.get("beard") ?? "stubble") as never, color: "#15100d" }, shoe: "#f4f4f2" }, colors: { c: "#8a1538", c2: "#f4f4f2", word: "MORRIS" }, wear: JSON.parse(q.get("wear") ?? "{}") }).then(() => (v.look(shot), q.get("turn") && v.spin(Number(q.get("turn")))));
   return v;
 });
 const save = () => requestAnimationFrame(() => {
@@ -29,5 +29,5 @@ const save = () => requestAnimationFrame(() => {
 const t = setInterval(() => {
   if (!views.every((v) => v.ready)) return;
   clearInterval(t);
-  setTimeout(save, 2600);
+  setTimeout(save, Number(q.get("wait") ?? 2600));
 }, 100);

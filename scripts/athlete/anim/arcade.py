@@ -135,7 +135,7 @@ def pump(fwd, back, w=1.0):
     ]
 
 
-def stride(T, v, duty, front, rear, kick, knee, hip, bob, lean, twist, fwd, back, wide=0.075, land=-0.12, push=0.95, roll=0.05):
+def stride(T, v, duty, front, rear, kick, knee, hip, bob, lean, twist, fwd, back, wide=0.098, land=-0.12, push=0.95, roll=0.05):
     """One stride of running. T seconds, v heights a second. front / rear: how far ahead a foot lands and leaves behind.
     kick: how high the heel comes up behind; knee: how high the foot is under the lifted knee."""
     n = int(round(T * 30))

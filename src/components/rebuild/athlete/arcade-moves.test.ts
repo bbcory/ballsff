@@ -1,14 +1,14 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BONES, CLIPS } from "./athlete-data";
-import { ARCADE, ARCADE_FILE } from "./arcade-data";
+import { ARCADE, ARCADE_FILE } from "./arcade-moves-data";
 import { type Add, ArcadeWalk } from "./arcade-walk";
 import { arcadeMoves, infoOf } from "./athlete";
 
 const DIR = "public/rebuild-data/athlete";
 const NB = BONES.length;
 const SIZE = NB * 4 + 4;
-const b = readFileSync(`${DIR}/arcade-${ARCADE_FILE}.bin`);
+const b = readFileSync(`${DIR}/arcade-moves-${ARCADE_FILE}.bin`);
 const raw = new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
 /** What only football or the recordings use. */
 const NOT_OURS = new Set(["stand", "walk", "jog", "run", "sprint", "back", "dset", "slide", "hwalk", "throw", "fallB", "dive"]);
@@ -27,7 +27,7 @@ describe("the arcade moves", () => {
     }
   });
   it("are one file, whole, and a smaller download than the moves and recordings they stand in for", () => {
-    expect(readdirSync(DIR).filter((f) => f.startsWith("arcade-"))).toEqual([`arcade-${ARCADE_FILE}.bin`]);
+    expect(readdirSync(DIR).filter((f) => f.startsWith("arcade-moves-"))).toEqual([`arcade-moves-${ARCADE_FILE}.bin`]);
     const end = Math.max(...Object.values(ARCADE).map((c) => (c.b === undefined ? c.o + c.n * SIZE : c.b + c.n * 5)));
     expect(raw.length).toBe(end);
     expect(b.byteLength).toBeLessThan(1_400_000);

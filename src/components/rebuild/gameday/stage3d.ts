@@ -53,7 +53,7 @@ const _bq = new THREE.Quaternion();
 const RING_COL: Record<Ring, number> = { 0: 0xf04a4a, 1: 0xf5c542, 2: 0x3ddc84 };
 /** What shows of a man in a helmet. */
 /** Which bodies have arrived: none, the first ones, the modelled ones. They're swapped in as they come. */
-const bodiesNow = () => (athletesReady("nfl") ? (heroReady(2) && heroReady(1) ? 2 : 1) : 0);
+const bodiesNow = () => (athletesReady("nfl") ? (heroReady(2, true) && heroReady(1, true) ? 2 : 1) : 0);
 export interface HeadLook {
   skin: string;
   hair?: { style: string; color: string };
@@ -392,7 +392,7 @@ export class Rig {
       ath.root.rotation.y = Math.PI;
       this.root.add(ath.root);
       const level = look ? 1 : 2;
-      if (heroReady(level)) {
+      if (heroReady(level, true)) {
         // The modelled man, helmet and all, in one mesh.
         const c = m.paint;
         const ap = appearanceOf({ id: e.id, ht: e.p.ht || 73, wt, look: { skin: paint.skin, ...(look?.hair ? { hair: look.hair as never } : {}), ...(look?.hero ? { hero: look.hero } : {}) } });
@@ -1891,8 +1891,8 @@ export class Stage {
   ok = true;
 
   constructor(canvas: HTMLCanvasElement) {
-    void loadHero(2).catch(() => undefined);
-    void loadHero(1).catch(() => undefined);
+    void loadHero(2, true).catch(() => undefined);
+    void loadHero(1, true).catch(() => undefined);
     void loadAthletes("nfl").catch(() => void setTimeout(() => void loadAthletes("nfl").catch(() => undefined), 4000));
     // (No smooth edges asked of the page itself: the picture is drawn off to one side first, where it has its own.)
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, preserveDrawingBuffer: !!(globalThis as { __KEEP?: boolean }).__KEEP, alpha: false, powerPreference: "high-performance" });

@@ -138,7 +138,7 @@ export class PlayerView {
     const n = ++this.seq;
     if (this.rig) await new Promise((ok) => requestAnimationFrame(ok));
     if (this.dead || n !== this.seq) return;
-    await Promise.all([loadAthletes("nba"), v.sport === "nfl" ? loadAthletes("nfl") : null, loadHero(0).catch(() => undefined)]);
+    await Promise.all([loadAthletes("nba"), v.sport === "nfl" ? loadAthletes("nfl") : null, loadHero(0, v.sport === "nfl").catch(() => undefined)]);
     if (this.dead || n !== this.seq) return;
     const team: TeamLook = { body: v.colors.c, edge: v.colors.c2, ink: ink(v.colors.c), word: v.colors.word };
     const ent = entOf(v);

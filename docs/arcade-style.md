@@ -28,8 +28,8 @@ triangles, texture or time on it. If a shape doesn't read there, make it bigger.
 - Deep knee bend, wide stance, big lean into cuts, big arm swing. Squash and stretch through the pose, not by scaling bones.
 - Moving straight from recordings of real people is what looked weak at this size. Recordings may be a base, never the result.
 - Game timing and outcomes don't change: contact, release and catch frames stay where the game expects them.
-- Basketball: `scripts/athlete/anim/arcade*.py` authors every move and stride; `arcade_build.py` writes the one file (`arcade-*.bin`)
-  and `arcade-data.ts`. `athlete/arcade-walk.ts` does the standing, running, stopping and dribbling. With the switch on, phones load
+- Basketball: `scripts/athlete/anim/arcade*.py` authors every move and stride; `arcade_build.py` writes the one file (`arcade-moves-*.bin`)
+  and `arcade-moves-data.ts`. `athlete/arcade-walk.ts` does the standing, running, stopping and dribbling. With the switch on, phones load
   that file instead of today's moves and the library of recordings; with it off, none of it loads.
 - See it as a phone does: `scripts/athlete/phone.html?arcade=1` on the test bench (`vite.anim.config.ts`).
 

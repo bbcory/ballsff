@@ -106,7 +106,7 @@ const court = async (cv: HTMLCanvasElement) => {
   };
 };
 const field = async (cv: HTMLCanvasElement) => {
-  const [{ Stage }, { makeRng }, { autoDepth, lineupFrom }, { newSave, rosterOf }, { PASS_PLAYS, RUN_PLAYS }, { botStep, cpuCarry, PlaySim }, pack] = await Promise.all([import("@/components/rebuild/gameday/stage3d"), import("@/lib/games/rng"), import("@/lib/rebuild/depth"), import("@/lib/rebuild/season"), import("@/lib/rebuild/play/design"), import("@/lib/rebuild/play/sim"), fetch("/rebuild-data/nfl.v7.json").then((r) => r.json()), loadAthletes("nfl"), loadHero(1), loadHero(2)]);
+  const [{ Stage }, { makeRng }, { autoDepth, lineupFrom }, { newSave, rosterOf }, { PASS_PLAYS, RUN_PLAYS }, { botStep, cpuCarry, PlaySim }, pack] = await Promise.all([import("@/components/rebuild/gameday/stage3d"), import("@/lib/games/rng"), import("@/lib/rebuild/depth"), import("@/lib/rebuild/season"), import("@/lib/rebuild/play/design"), import("@/lib/rebuild/play/sim"), fetch("/rebuild-data/nfl.v7.json").then((r) => r.json()), loadAthletes("nfl"), loadHero(1, true), loadHero(2, true)]);
   const save = (newSave as unknown as (...a: unknown[]) => Parameters<typeof rosterOf>[0])(pack, 6, 0, 3);
   const L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
   const st = new Stage(cv);

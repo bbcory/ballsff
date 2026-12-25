@@ -74,7 +74,7 @@ AIR = {
 HIP = (-0.7, -0.3, -0.7)
 
 
-def shot(L=8, R=20, N=31, E=43, air="plain", lean=0.0, low=0.385, top=(-0.06, 1.175, 0.18), sett=(-0.06, 1.09, 0.08), start=(-0.07, 0.47, 0.22), dip=0.36, turn=(), tilt=0.0, wide=0.165, stag=0.045, ball=None, right=None, left=None, guide=None, fly=True, land=0.0, late=0, side=0.0):
+def shot(L=8, R=20, N=31, E=43, air="plain", lean=0.0, low=0.385, top=(-0.06, 1.175, 0.18), sett=(-0.075, 1.10, 0.135), start=(-0.07, 0.47, 0.22), dip=0.36, turn=(), tilt=0.0, wide=0.165, stag=0.045, ball=None, right=None, left=None, guide=None, fly=True, land=0.0, late=0, side=0.0):
     n = E + 1
     S = R - 6
     t = curve(turn or [(0, 0)], n)[:, 0]
@@ -113,12 +113,12 @@ def shots():
     o["j_pure"] = shot()
     o["j_high"] = shot(sett=(-0.05, 1.17, 0.0), top=(-0.05, 1.20, 0.13), dip=0.42, air="wide", stag=0.03)
     o["j_sweep"] = shot(air="sweep", lean=0.2, low=0.365, dip=0.33, land=0.07)
-    o["j_tuck"] = shot(air="tuck", low=0.37, sett=(-0.06, 1.12, 0.05))
+    o["j_tuck"] = shot(air="tuck", low=0.37, sett=(-0.075, 1.12, 0.115))
     o["j_push"] = shot(air="wide", low=0.42, dip=0.44, sett=(-0.08, 1.0, 0.18), top=(-0.07, 1.15, 0.22), wide=0.19)
-    o["j_side"] = shot(sett=(-0.17, 1.08, 0.06), top=(-0.12, 1.175, 0.17), side=0.28, tilt=-0.10, stag=0.09)
+    o["j_side"] = shot(sett=(-0.18, 1.09, 0.10), top=(-0.12, 1.175, 0.17), side=0.28, tilt=-0.10, stag=0.09)
     o["j_kick"] = shot(air="kick", lean=0.12)
     o["j_catch"] = shot(start=(-0.01, 0.68, 0.20), dip=0.60, low=0.41, air="plain")
-    pull = [(0, (-0.24, 0.36, 0.18)), (4, (-0.16, 0.44, 0.23)), (9, (-0.08, 0.80, 0.23)), (15, (-0.06, 1.10, 0.06)), (19, (-0.06, 1.14, 0.13))]
+    pull = [(0, (-0.24, 0.36, 0.18)), (4, (-0.16, 0.44, 0.23)), (9, (-0.08, 0.80, 0.23)), (15, (-0.075, 1.11, 0.125)), (19, (-0.065, 1.145, 0.155))]
     o["j_pull"] = shot(L=9, R=21, N=32, E=44, low=0.365, air="tuck", ball=pull, stag=0.09, wide=0.18)
     o["j_step"] = shot(L=9, R=21, N=32, E=44, low=0.37, air="sweep", lean=0.30, wide=0.20, stag=0.08, land=0.06)
     o["j_fade"] = shot(low=0.39, lean=0.48, air="kick", sett=(-0.06, 1.12, -0.02), top=(-0.06, 1.18, 0.07), start=(-0.05, 0.62, 0.2), dip=0.55, land=0.08, guide=swing(20, 31, 43))

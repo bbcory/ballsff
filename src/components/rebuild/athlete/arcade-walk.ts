@@ -7,7 +7,7 @@
  * It stands in for the library of recordings (match.ts) in athlete.ts. Lengths are heights, times are seconds.
  */
 import { BONES } from "./athlete-data";
-import { ARCADE } from "./arcade-data";
+import { ARCADE } from "./arcade-moves-data";
 
 const NB = BONES.length;
 const POSE = NB * 4 + 5;
