@@ -1503,6 +1503,7 @@ export class Rig {
     this.toTurn = dy - swing;
     this.root.position.set(wx + this.slipX + this.aside.x, high, wz + this.slipZ + this.aside.z);
     if (this.rise || this.reached.lengthSq() > 0) this.root.position.add(this.reachOut(cx, dt));
+    if (arcadeMoves()) this.root.position.add(this.standOff(e, cx, dt, snap));
     this.root.rotation.y = this.yaw;
     this.cos = Math.cos(this.yaw);
     this.sin = Math.sin(this.yaw);
@@ -2881,6 +2882,31 @@ export class Rig {
   beat(by: number, n: number) {
     this.beaten = { by, n };
   }
+  /** A dunk: his head stays this side of the ring, however far in the game has let him come. His arm does the rest. */
+  private readonly off = new THREE.Vector3();
+  private standOff(e: Ent, cx: RigCtx, dt: number, snap: boolean): THREE.Vector3 {
+    // (Holding on to it, he hangs where he was: that has it in already.)
+    if (snap || this.rimHold) return this.off.set(0, 0, 0);
+    let [x, z] = [0, 0];
+    if (this.now?.id.startsWith("d_") && this.up > 0.4 && (!e.shot || e.shot.t > e.shot.ideal * 0.45)) {
+      const h = this.headAt(_bp1).sub(this.off);
+      const [dx, dz] = [h.x - cx.rim.x, h.z - cx.rim.z];
+      const d = Math.hypot(dx, dz);
+      const need = 1.55 - d;
+      if (need > 0 && h.y > cx.rim.y - 1.8) {
+        // (Back the way he came. Right over the middle of it: back from the way he faces.)
+        const k = smooth(d / 0.6);
+        const [bx, bz] = [lerp(-this.sin, dx / (d || 1), k), lerp(-this.cos, dz / (d || 1), k)];
+        const l = Math.hypot(bx, bz) || 1;
+        [x, z] = [(bx / l) * (need + (1 - k) * d), (bz / l) * (need + (1 - k) * d)];
+      }
+    }
+    const k = 1 - Math.exp(-dt * (x || z ? 16 : 6));
+    this.off.x += (x - this.off.x) * k;
+    this.off.z += (z - this.off.z) * k;
+    if (this.off.lengthSq() < 1e-4 && !x && !z) this.off.set(0, 0, 0);
+    return this.off;
+  }
   /** What came of it. False: there was no such jump. */
   risen(res: string, n: number): boolean {
     if (!this.rise) return false;
@@ -3077,9 +3103,12 @@ export class Rig {
     const picked = cx.has && b?.k === "pick" && b.t < 0.36;
     const got = cx.has && (e.caught < 13 || down || picked);
     const k = clamp((cx.incoming - 0.3) / 0.7, 0, 1);
-    if (!e.shot && e.mv <= 0 && ((cx.incoming > 0.3 && Math.abs(way(cx.ball)) < 2.2) || got)) {
+    // (Where it will be from him once he has turned to it, not where it is now.)
+    const from = way(cx.ball) - (arcadeMoves() && cx.incoming > 0 ? this.toTurn : 0);
+    const at_ = Math.atan2(Math.sin(from), Math.cos(from));
+    if (!e.shot && e.mv <= 0 && ((cx.incoming > 0.3 && Math.abs(at_) < 2.2) || got)) {
       if (on !== "catch" && !on?.startsWith("c_")) {
-        const a = way(cx.ball);
+        const a = at_;
         const high = down || (this.up > 0.1 && !got);
         const m = arcadeMoves() ? this.pick(picked ? "pick" : takePool(e, { up: high, got, side: a, going: this.going }), id, n) : high ? "c_high" : Math.abs(a) < 0.6 || got ? "catch" : "c_side";
         ath.play(m, 1, { hold: true, in: 0.16, top: true, mirror: (m as string) === "c_pick" ? a > 0 : LEFTWARD.has(m) && a < 0 });
