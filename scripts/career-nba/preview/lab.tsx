@@ -141,7 +141,8 @@ export function ZzLab() {
     setNewPlayers(q.get("real") === "1");
     let court: Court3D | null = null;
     let dead = false;
-    void import("@/components/rebuild/nba/gameday/court3d").then((m) => {
+    void import("@/components/rebuild/nba/gameday/court3d").then(async (m) => {
+      await m.arcadeReady();
       if (dead || !canvas.current) return;
       const { sim, drive } = scene(set);
       court = new m.Court3D(canvas.current, KITS[0], set.startsWith("jumper") || set.startsWith("dunk") || set.startsWith("celebrate") ? undefined : KITS[1], () => q.get("cam") ?? "zoom");

@@ -14,8 +14,6 @@ if os.environ.get('KIT')=='fb':
     show(fjersey,(-.27,.54,-.15),(.27,.90,.15),H,(.08,.15,.5,1)); show(fpants,(-.19,.24,-.13),(.19,.61,.13),H,(.8,.8,.8,1)); show(shoe,(-.18,-.01,-.11),(.18,.17,.18),H,(.1,.1,.1,1)); show(sock,(-.17,.08,-.08),(.17,.28,.09),H,(.08,.15,.5,1)); show(helmet,(-.13,.85,-.13),(.13,1.09,.13),.0026,(.8,.55,.05,1)); show(cage,(-.12,.85,.02),(.12,1.02,.16),.0022,(.3,.3,.32,1)); show(strap,(-.10,.86,.02),(.10,.94,.11),.0024,(.9,.9,.9,1))
 elif os.environ.get('KIT','1')=='1':
     show(jersey,(-.2,.54,-.12),(.2,.90,.12),H,(.55,.03,.10,1)); show(shorts,(-.22,.33,-.15),(.22,.60,.15),H,(.50,.03,.09,1)); show(band,(-.15,.54,-.12),(.15,.61,.12),H,(.9,.9,.88,1)); show(shoe,(-.18,-.01,-.09),(.18,.16,.17),H,(.92,.92,.92,1)); show(sock,(-.17,.08,-.08),(.17,.28,.08),H,(.85,.85,.85,1))
-show(lambda p:eyeball(mir(p)),(-.07,.9,.02),(.07,.99,.1),.003,(.95,.95,.95,1))
-show(lambda p:ell(mir(p),EYE+[-.001,-.001,.0128],(.0122,.0126,.0092)),(-.07,.9,.02),(.07,.99,.1),.0015,(.03,.02,.015,1))
 sc.render.engine='BLENDER_WORKBENCH'; s=sc.display.shading; s.light='STUDIO'; s.color_type='MATERIAL'; s.show_cavity=True; s.show_shadows=False; sc.display.render_aa='8'
 sc.world=bpy.data.worlds.new('w'); sc.world.color=(.13,.15,.2)
 c=bpy.data.cameras.new('c'); co=bpy.data.objects.new('c',c); sc.collection.objects.link(co); sc.camera=co; c.type='ORTHO'

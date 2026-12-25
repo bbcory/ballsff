@@ -13,6 +13,7 @@ import { Sheet } from "@/components/rebuild/app/sheet";
 import { SPORTS, type SportKey } from "@/lib/rebuild/app";
 import { teamVars } from "./bits";
 import { CreatePlayer } from "./create";
+import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure } from "./figure";
 import { PLAIN_LOOK } from "./look-editor";
 import { keep, slotParam } from "./use-career";
@@ -30,6 +31,7 @@ export function CareerTab() {
       return "nfl";
     }
   });
+  const arcade = useArcade();
   const [cards, setCards] = useState<(CareerCard | null)[] | null>(null);
   const [kit, setKit] = useState<Kit | null | undefined>();
   const [failed, setFailed] = useState(false);
@@ -61,8 +63,8 @@ export function CareerTab() {
     <div className="cr-front">
       <SportRail sport={sport} keys={CAREER_SPORTS as SportKey[]} teams={() => undefined} onPick={pick} />
       {cards && !mine.length && (
-        <div className="cr-front-hero">
-          <span className="cr-beam" aria-hidden />
+        <div className="cr-front-hero" data-arcade={arcade}>
+          {arcade ? <ArcadePlace place="rays" c={GOLD.c} c2={GOLD.c2} /> : <span className="cr-beam" aria-hidden />}
           <Figure player={{ ...NOBODY, sport }} colors={GOLD} className="cr-front-fig" />
           <h1>
             One player.

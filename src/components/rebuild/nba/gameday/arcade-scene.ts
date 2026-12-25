@@ -4,11 +4,13 @@
  * switch off none of this is even downloaded.
  */
 import * as THREE from "three";
-import { ArcadeArena } from "./arcade-arena";
+import { ArcadeArena, type Mood } from "./arcade-arena";
+import { room, styleOf, type Room } from "./arcade-light";
 import { ArcadeHoops, layFloor, type FloorLight, type Shine } from "./arcade-floor";
 import { colorsOf, letters, mixed, NIGHT, type ArcadeKit, type Colors } from "./arcade-kit";
 
 export const ready = letters;
+export { TallCamera, TILT } from "./arcade-camera";
 
 /** The last pass for the arcade picture: strong clean color, no film. Whites roll off, corners go to night blue. */
 export const ARCADE_FINISH = `varying vec2 vUv; uniform sampler2D t; uniform sampler2D a; uniform sampler2D b; uniform sampler2D c; uniform float k; uniform float e; uniform float n;
@@ -24,11 +26,11 @@ void main() {
   v = mix(v * 12.92, 1.055 * pow(max(v, 0.0), vec3(0.41667)) - 0.055, step(0.0031308, v));
   float l = dot(v, vec3(0.299, 0.587, 0.114));
   v = mix(vec3(l), v, 1.12);
-  v = mix(v, v * v * (3.0 - 2.0 * v), 0.22);
+  v = mix(v, v * v * (3.0 - 2.0 * v), 0.34);
   // Shade leans blue, light leans gold.
   v += vec3(-0.01, -0.008, 0.035) * (1.0 - smoothstep(0.0, 0.5, l)) + vec3(0.018, 0.008, -0.014) * smoothstep(0.5, 1.0, l);
   float r = length((vUv - 0.5) * vec2(1.0, 0.92));
-  v *= mix(vec3(1.0), vec3(0.3, 0.24, 0.5), smoothstep(0.36, 0.82, r) * 0.8);
+  v *= mix(vec3(1.0), vec3(0.2, 0.15, 0.4), smoothstep(0.34, 0.8, r) * 0.85);
   v += (fract(sin(dot(gl_FragCoord.xy + n, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
   gl_FragColor = vec4(clamp(v, 0.0, 1.0), 1.0);
 }`;
@@ -37,8 +39,10 @@ export class ArcadeSet {
   readonly arena: ArcadeArena;
   readonly hoops: ArcadeHoops;
   readonly k: Colors;
-  private light: FloorLight;
+  private badge: THREE.Mesh;
+  private light: FloorLight & Room;
   private key: THREE.DirectionalLight;
+  private sky: THREE.HemisphereLight;
   private back: THREE.DirectionalLight[] = [];
   private trash: { dispose(): void }[] = [];
   private bright: boolean;
@@ -62,22 +66,28 @@ export class ArcadeSet {
   ) {
     const k = (this.k = colorsOf(kit));
     this.bright = o.bright;
+    const rm = room(k);
+    const style = styleOf(kit.city + kit.name, k);
     this.arena = new ArcadeArena(kit, k, {
       away: colorsOf(away ?? kit),
       awayName: away?.name ?? "",
       awayAb: away?.ab ?? "",
       quiet: !away,
       bright: o.bright,
+      room: rm,
+      style,
     });
+    if (!away) rm.uHouse.value = 1.3;
     const white = new THREE.Color("#ffffff");
     this.light = {
+      ...rm,
       uPlay: { value: new THREE.Vector2(0, 20) },
       uSpot: { value: this.arena.spots },
-      uSpotC: { value: [0, 1, 2, 3].map((i) => mixed(k.glow, white, i % 2 ? 0.6 : 0.25)) },
+      uSpotC: { value: [0, 1, 1, 0].map((i) => mixed(style.beams[i]!, white, 0.2)) },
       uSpill: { value: this.arena.spill },
       uLoud: { value: 0 },
     };
-    layFloor(scene, kit, k, this.light, o.shine, this.keep, o.aniso);
+    this.badge = layFloor(scene, kit, k, style, this.light, o.shine, this.keep, o.aniso);
     this.hoops = new ArcadeHoops(
       kit,
       k,
@@ -93,6 +103,7 @@ export class ArcadeSet {
     key.intensity = 3.1;
     const sky = new THREE.HemisphereLight(0x9aa6ff, 0xffb27a, 1.6);
     sky.layers.enableAll();
+    this.sky = sky;
     scene.add(sky);
     for (const [c, i] of [
       ["#bcd0ff", 2.6],
@@ -125,8 +136,10 @@ export class ArcadeSet {
   frame(
     dt: number,
     clock: number,
-    s: { x: number; z: number; end: number; turn: number; netT: number },
+    s: { x: number; z: number; end: number; turn: number; netT: number; mood: Mood },
   ) {
+    // The badge at center court turns with the camera, so it reads the right way up at both ends.
+    this.badge.rotation.z = s.turn;
     const cs = Math.cos(s.turn);
     const sn = Math.sin(s.turn);
     const put = (l: THREE.DirectionalLight, x: number, y: number, z: number) => {
@@ -137,7 +150,12 @@ export class ArcadeSet {
     put(this.back[0]!, -26, 24, -34);
     put(this.back[1]!, 28, 20, -30);
     this.arena.follow(s.end, s.x, s.z);
+    this.arena.mood = s.mood;
     this.arena.tick(dt, clock);
+    // The show before the tip: the players are shapes with bright edges until the lights come up.
+    const on = this.light.uCourt.value;
+    this.key.intensity = 3.1 * on;
+    this.sky.intensity = 1.6 * (0.25 + 0.75 * on);
     this.light.uPlay.value.set(s.x * 0.5, s.z);
     this.light.uLoud.value = this.arena.noise;
     this.hoops.tick(clock, s.end, s.netT);

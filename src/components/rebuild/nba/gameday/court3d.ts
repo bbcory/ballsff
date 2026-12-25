@@ -20,6 +20,7 @@ import { newPicture } from "./look";
 import { arenaEnv, Flames, Picture, WOOD_HEAD, WOOD_VERT } from "./picture";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import type { ArcadeSet } from "./arcade-scene";
+import type { TallCamera } from "./arcade-camera";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { hash, Rig, type Bit, type RigCtx, type TeamLook } from "./player3d";
 
@@ -501,6 +502,8 @@ export class Court3D {
   private picture: Picture | null = null;
   /** The arcade look (arcade-scene.ts), when it is on. */
   private arc: ArcadeSet | null = null;
+  /** Its camera on a picture taller than it is wide (arcade-camera.ts). The game screen itself is always drawn wide. */
+  private tall: TallCamera | null = null;
   private flames: Flames | null = null;
   private trail: THREE.Mesh[] = [];
   private trailOn = 0;
@@ -718,6 +721,7 @@ export class Court3D {
     this.arc = new m.ArcadeSet(this.scene, sun, kit, away, { bright: !!this.picture, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), shine: this.refl, clock, shadow: this.shadowMat });
     this.disposables.push(this.arc);
     this.arena = this.arc.arena;
+    this.tall = new m.TallCamera();
     if (away) this.clockTex = clock;
     for (const h of this.arc.hoops.list) {
       this.hoops.push(h.group);
@@ -1063,11 +1067,28 @@ export class Court3D {
     const hfov = this.cam.aspect >= 1.3 ? 50 : 38;
     this.cam.fov = (2 * Math.atan(Math.tan((hfov * Math.PI) / 360) / this.cam.aspect) * 180) / Math.PI;
     if (this.cam.aspect < 1.3) this.cam.fov = Math.min(64, this.cam.fov);
+    if (this.isTall) this.cam.fov = this.tall!.set.fov;
     this.cam.updateProjectionMatrix();
     if (this.vig) {
       const h = 2 * Math.tan((this.cam.fov * Math.PI) / 360) * 1.2;
       this.vig.scale.set(h * this.cam.aspect * 1.02, h * 1.02, 1);
     }
+  }
+
+  /** What the arcade building answers to: the show before a tip, the last two minutes, free throws, a man away with it. */
+  private moodOf(sim: HoopSim, me: Ent | undefined) {
+    const on = sim.handler() ?? me;
+    const ahead = on ? sim.ents.filter((e) => e.side !== on.side && e.y < on.y - 2).length : 9;
+    return {
+      show: this.arena && sim.game && !sim.opts.start && sim.n < 170 ? 1 - smooth((sim.n - 95) / 75) : 0,
+      late: sim.game && sim.phase !== "final" && sim.q >= 4 && sim.gclock < 7200,
+      hush: sim.phase === "ft",
+      run: !!on && sim.phase === "live" && on.y < 62 && on.y > 14 && on.vy < -13 && ahead <= 2,
+    };
+  }
+
+  private get isTall() {
+    return !!this.tall && this.cam.aspect < 1;
   }
 
   /** Each picture remembers what this phone could carry on its own. */
@@ -1528,6 +1549,21 @@ export class Court3D {
     // The arcade building is worth seeing: a touch lower and flatter, so the basket and the stands behind it are in the picture.
     this.camPos.lerp(this.tmp.set(X(f.x) * 0.36, this.arc ? cy * 0.94 : cy, cz), k);
     this.camLook.lerp(this.tmp.set(X(f.x) * 0.55, this.arc ? 4.5 : 3.6, lookZ), k);
+    if (this.tall && this.isTall && me) {
+      const at = (e: Ent, y: number) => ({ x: X(e.x), y, z: e.y });
+      const whole = (e: Ent) => [at(e, 0), at(e, e.pl.ht / 12 + 0.4 + e.z)];
+      const ball = { x: X(b.x), y: Math.min(17, b.z), z: b.y };
+      const h = b.state === "pass" ? b.to : b.state === "held" ? b.holder : -1;
+      const about = h >= 0 ? sim.ents[h]! : me;
+      const must = [...whole(me), ball, { x: 0, y: 12.4, z: CT.rimY }, ...(about === me ? [] : whole(about))];
+      // Teammates next: whoever is open first, then whoever is nearest to where the picture already is.
+      const mates = sim.ents.filter((e) => e.side === 0 && e !== about && e !== me);
+      const worth = (e: Ent) => Math.hypot(e.x - CT.rimX, e.y - CT.rimY) + Math.abs(X(e.x) - X(about.x)) - (sim.openness(e) > 0.45 ? 30 : 0);
+      this.tall.step({ must, hope: mates.sort((p, q) => worth(p) - worth(q)).map((e) => at(e, 3.4)), wide: b.state === "shot" || Math.abs(ball.x) > 14 || b.y > 47 }, about === me ? at(me, 3) : at(about, 3), this.cam.aspect, dt, this.snap);
+      const t = this.tall.at;
+      this.camPos.set(t.x, t.y, t.z);
+      this.camLook.set(t.x, t.y - Math.sin(arcade!.TILT) * 40, t.z - Math.cos(arcade!.TILT) * 40);
+    }
     this.snap = false;
     // Bringing the ball up, the camera is behind the basket he just left: that basket and its stand come out of the
     // picture so they don't sit on top of the man with the ball.
@@ -1580,7 +1616,7 @@ export class Court3D {
     });
 
     if (this.arena) {
-      if (this.arc) this.arc.frame(dt, this.clock, { x: wbx, z: wbz, end: this.end, turn, netT: this.netT });
+      if (this.arc) this.arc.frame(dt, this.clock, { x: wbx, z: wbz, end: this.end, turn, netT: this.netT, mood: this.moodOf(sim, me) });
       else this.arena.tick(dt, this.clock);
       if (sim.game) {
         const left = Math.max(0, Math.ceil(sim.gclock / 60));
@@ -1605,8 +1641,10 @@ export class Court3D {
     this.renderer.shadowMap.needsUpdate = true;
     this.mirror();
     if (this.picture) {
-      this.picture.loud = this.arena?.noise ?? 0;
-      this.picture.kick = this.punch;
+      // (The arcade boards are bright already: less glow on top of them, or a big play turns the whole picture their color.)
+      const k = this.arc ? 0.35 : 1;
+      this.picture.loud = (this.arena?.noise ?? 0) * k;
+      this.picture.kick = this.punch * k;
       this.picture.render(this.renderer, this.scene, this.cam);
     } else this.renderer.render(this.scene, this.cam);
     this.adapt(dt);

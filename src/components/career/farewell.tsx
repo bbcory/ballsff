@@ -7,6 +7,7 @@ import { legacyOf } from "@/lib/career/math";
 import { mainStats, readStat, STAT_NAME } from "@/lib/career/stats";
 import { haptic } from "@/lib/haptics";
 import { clean } from "./bits";
+import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure } from "./figure";
 
 /** The share of the vote. The world says it when it has one; otherwise it follows his record, on the right side of 80. */
@@ -22,6 +23,7 @@ export function Farewell({ kit, save, vote, colors, onDone }: { kit: Kit; save: 
   const score = useMemo(() => legacyOf(save.facts, kit.world.history(save.world)).score, [kit, save]);
   const pct = votePct(vote, score);
   const inn = vote.v === "in";
+  const arcade = useArcade();
   const [step, setStep] = useState<"career" | "vote">("career");
   const [n, setN] = useState(0);
   const done = step === "vote" && n >= pct;
@@ -50,7 +52,8 @@ export function Farewell({ kit, save, vote, colors, onDone }: { kit: Kit; save: 
     .slice(0, 3);
   const teams = [...new Set(lines.map((l) => l.team))];
   return createPortal(
-    <div className="rebuild gmd cr-draft cr-bye" data-in={done && inn ? "1" : undefined} role="dialog" aria-modal="true" aria-label={step === "career" ? "Your career" : "The Hall of Fame vote"} style={{ "--cr-a": clean(colors.c) } as React.CSSProperties} data-no-pull data-no-swipe-back>
+    <div className="rebuild gmd cr-draft cr-bye" data-arcade={arcade} data-in={done && inn ? "1" : undefined} role="dialog" aria-modal="true" aria-label={step === "career" ? "Your career" : "The Hall of Fame vote"} style={{ "--cr-a": clean(colors.c) } as React.CSSProperties} data-no-pull data-no-swipe-back>
+      {arcade && <ArcadePlace place="rafters" c={colors.c} c2={colors.c2} />}
       <Figure player={p} colors={colors} shot="body" className="cr-bye-fig" />
       {step === "career" ? (
         <div className="cr-bye-text" key="career">

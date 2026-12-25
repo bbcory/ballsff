@@ -1,0 +1,109 @@
+// Every career and basketball screen that shows him or a court, the real ones, one at a time: career.html?arcade=1&go=home
+// go = home, player, front, story (&place=locker), draft (&hit=1), contract, sign, bye, drills (the page before a drill),
+// drill (&id=spot), moments, game, shoot, cpu. sport=nba|nfl, kit=0..4 his team's colors. shots.ts beside this takes the pictures.
+import "@/styles.css";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { CareerApp } from "@/components/career/career-app";
+import { CareerTab } from "@/components/career/tab";
+import { ContractTalks } from "@/components/career/contract-talks";
+import { DraftNight } from "@/components/career/draft-night";
+import { Farewell } from "@/components/career/farewell";
+import { StoryView } from "@/components/career/story-view";
+import { loadDrillScreen, loadGameScreen, type DrillScreenProps, type GameScreenProps } from "@/components/career/slots";
+import { NbaPractice } from "@/components/rebuild/nba/gameday/practice";
+import type { CareerSave, CareerSport, GameAsk } from "@/lib/career/contract";
+import { askFor, newCareer, type Kit } from "@/lib/career/core";
+import { loadKit } from "@/lib/career/kit";
+import { blankBuild, settle } from "@/lib/career/math";
+import { pieOf } from "@/lib/career/pie";
+import { writeCareer, cardOf, deleteCareer } from "@/lib/career/store";
+
+const q = new URLSearchParams(location.search);
+const go = q.get("go") ?? "home";
+const sport = (q.get("sport") ?? "nba") as CareerSport;
+const TEAMS = [
+  { name: "Morris", ab: "MOR", c: "#8a1538", c2: "#f4f4f2" },
+  { name: "Harbor", ab: "HAR", c: "#1d4f91", c2: "#f2c230" },
+  { name: "Kings Row", ab: "KST", c: "#0c0c0e", c2: "#f7b500" },
+  { name: "Timber", ab: "OAK", c: "#0b6b3a", c2: "#f2d04a" },
+  { name: "Frost", ab: "FRO", c: "#e9ebef", c2: "#5b2a86" },
+];
+const team = TEAMS[Number(q.get("kit") ?? 0)]!;
+const colors = { c: team.c, c2: team.c2, word: team.ab };
+localStorage.setItem("bb-career-toured", "1");
+localStorage.setItem("bb-hoop-moves", "1");
+localStorage.setItem("bb-career-sport", sport);
+
+const LOOK = { skin: "#8d5a3c", head: "a", face: {}, hair: { style: "short", color: "#15110f" }, beard: { style: "goatee", color: "#15110f" }, shape: {}, tattoos: {} };
+function make(kit: Kit): CareerSave {
+  const pos = sport === "nba" ? "SG" : "WR";
+  const t = kit.engine.tables[pos]!;
+  const pie = t.pies.sets.skill[0] ? pieOf(t, t.pies.sets.skill[0], t.pies.sets.body.at(-1)!) : undefined;
+  const build = settle(t, blankBuild(t, undefined, pie));
+  return newCareer(kit, sport, 0, { first: "Jay", last: "Rivers", num: "7", town: "Akron", origin: kit.world.origins[0]!.id, build, look: LOOK as never, gear: { home: {} } }, 2026, 7, 1);
+}
+const say = (t: string, who = "coach") => ({ who, name: who === "narrator" ? "" : "Coach Hale", t });
+const scene = (place: string) => ({
+  id: "x" + place, kind: place === "call" ? "call" : place === "show" ? "show" : place === "press" ? "press" : "scene", from: "coach", name: "Coach Hale", place: place === "call" || place === "show" ? undefined : place, at: 0, when: "Week 6",
+  beats: [say("You were the last one out of here again. I don't say this to everybody, so listen. Friday, the ball's in your hands.")],
+  choices: q.get("plain") ? undefined : [{ id: "a", t: "I've been waiting for this" }, { id: "b", t: "I just want to win" }],
+});
+
+function Load<P extends object>({ get, props }: { get: () => Promise<React.ComponentType<P> | null>; props: P }) {
+  const [C, set] = useState<{ C: React.ComponentType<P> } | null>(null);
+  useEffect(() => void get().then((c) => c && set({ C: c })), [get]);
+  return C ? <C.C {...props} /> : null;
+}
+const nothing = () => undefined;
+function Screen({ kit, save }: { kit: Kit; save: CareerSave }): ReactNode {
+  const me = save.player;
+  const ask = useMemo<GameAsk | null>(() => {
+    if (go !== "moments" && go !== "game") return null;
+    const todo = kit.world.now(save.world, me).todos.find((t) => t.kind === "game");
+    return todo ? askFor(kit, save, todo.id, go === "game" ? "full" : "moments") : null;
+  }, [kit, save, me]);
+  if (go === "home" || go === "player" || go === "season") return <CareerApp sport={sport} slot={0} view={go} go={nothing} onExit={nothing} />;
+  if (go === "front") return <div className="rebuild gmd rx-hub"><main className="rx-main"><CareerTab /></main></div>;
+  if (go === "story") return <StoryView scene={scene(q.get("place") ?? "locker") as never} me={me} colors={colors} onDone={nothing} onSkipAll={nothing} more={1} />;
+  if (go === "draft") {
+    const hit = q.get("hit");
+    const names = ["Marcus Bell", "Theo Grant", "Dre Whitlock", "Omar Diallo", "Cal Reyes"];
+    const picks = names.map((name, i) => ({ round: 1, pick: i + 1, team: `The ${TEAMS[i]!.name}`, ab: TEAMS[i]!.ab, c: TEAMS[i]!.c, name, pos: "SG", from: "State" }));
+    const mine = { round: 1, pick: 1, team: `The ${team.name}`, ab: team.ab, c: team.c, name: "Jay Rivers", pos: "SG", from: "Akron", me: true, say: "He'll start on day one." };
+    return <DraftNight picks={(hit ? [mine] : [...picks, mine]) as never} me={me} onDone={nothing} />;
+  }
+  if (go === "contract" || go === "sign") {
+    const todo = { id: "c", kind: "contract", title: "Free agency", options: TEAMS.slice(0, 4).map((t, i) => ({ id: "o" + i, label: `${i ? "" : "Re-sign with the "}${t.name}`, note: `${4 - i} years, $${22 + i * 3}M a year`, c: t.c })).concat([{ id: "w", label: "Wait a week", note: "See who else calls", c: "" }] as never) };
+    if (go === "sign") setTimeout(() => document.querySelectorAll<HTMLButtonElement>(".cr-offer")[Number(q.get("kit") ?? 0)]?.click(), 400);
+    return <ContractTalks todo={todo as never} me={me} agent="Dana Cole" team={team} onPick={nothing} onBack={nothing} />;
+  }
+  if (go === "bye") return <Farewell kit={kit} save={save} vote={{ k: "hof", v: true, n: 91 } as never} colors={colors} onDone={nothing} />;
+  if (go === "drills") {
+    setTimeout(() => [...document.querySelectorAll("button")].find((b) => /^Start$/.test(b.textContent ?? ""))?.click(), 1500);
+    return <CareerApp sport={sport} slot={0} view="home" go={nothing} onExit={nothing} />;
+  }
+  if (go === "drill") return <Load<DrillScreenProps> get={drillOf} props={{ id: q.get("id") ?? "spot", player: me, onDone: nothing, onQuit: nothing }} />;
+  if (ask) return <Load<GameScreenProps> get={gameOf} props={{ ask, onDone: nothing, onQuit: nothing }} />;
+  if (go === "shoot") return <NbaPractice team={6} onClose={nothing} />;
+  if (go === "cpu") return <NbaPractice open="game" team={6} foe={12} onClose={nothing} />;
+  return null;
+}
+const drillOf = () => loadDrillScreen(sport);
+const gameOf = () => loadGameScreen(sport);
+
+const kit = (await loadKit(sport))!;
+const save = make(kit);
+if (go === "front" && !q.get("cards")) await deleteCareer(sport, 0);
+else await writeCareer(save, cardOf(kit, save, 71));
+const root = createRootRoute({ component: () => <Screen kit={kit} save={save} /> });
+const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
+createRoot(document.getElementById("root")!).render(
+  <QueryClientProvider client={new QueryClient()}>
+    <RouterProvider router={router as never} />
+  </QueryClientProvider>,
+);
+Object.assign(window, { lab: { kit, save } });
+document.title = "up";

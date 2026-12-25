@@ -2,7 +2,7 @@
 // Rows are the k-th such events; saves work/<name>. &who=any other man than the scorer (0…9). &film=<name> saves every other step.
 // &body=1 hides everybody else. &turn= camera angle against the way he faces (default: a fixed side of the court).
 import * as THREE from "three";
-import { Court3D } from "@/components/rebuild/nba/gameday/court3d";
+import { arcadeReady, Court3D } from "@/components/rebuild/nba/gameday/court3d";
 import { loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { HoopSim, type PPlayer } from "@/lib/rebuild/nba/play/sim";
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => Number(q.get(k) ?? d);
@@ -13,7 +13,7 @@ const make = () => new HoopSim({ seed: num("seed", 3), off: [], teams: [roster("
 const hits: { n: number; e: number }[] = [];
 { const s = make(); for (let i = 0; s.phase !== "final" && hits.length <= Math.max(...ks); s.step()) for (; i < s.events.length; i++) { const e = s.events[i]! as any; if (e.k === kind && (!q.get("shot") || e.kind === q.get("shot"))) hits.push({ n: e.n, e: e.k === "block" || e.k === "steal" || e.k === "foul" ? e.by : e.e }); } }
 const rows = ks.map((k) => hits[k]!).filter(Boolean);
-await loadAthletes("nba");
+await Promise.all([loadAthletes("nba"), arcadeReady()]);
 const cv = document.getElementById("c") as HTMLCanvasElement;
 const A = { c: "#8a1538", c2: "#f4f4f2", ab: "MOR", city: "Morrow", name: "Rams" }, B = { c: "#1d4f91", c2: "#f4f4f2", ab: "BAY", city: "Bay", name: "Pilots" };
 const court = new Court3D(cv, A, B); court.resize(W, H);
