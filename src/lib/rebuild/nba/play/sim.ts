@@ -15,7 +15,7 @@ import { makeRng, type Rng } from "@/lib/games/rng";
 import { TUNE } from "../engine";
 import type { NAttrs, NPos, NTend } from "../types";
 import { cpuOffense, crash, defend, offenseSpots, startSpots } from "./ai";
-import { Arc, ARC, arcBlock, arcContest, arcFeet, arcFloor, arcLateStick, arcLob,  arcReach, arcRead, arcSpot, arcStep, cpuArcade, heatUp, isGone, onFire, takeBall, type ArcadeRules } from "./arcade";
+import { Arc, ARC, arcBlock, arcContest, arcFeet, arcFloor, arcLateStick, arcLob,  arcReach, arcRead, arcSpot, arcStep, arcWait, cpuArcade, heatUp, isGone, onFire, softness, takeBall, type ArcadeRules } from "./arcade";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
 import { dunkReach, flightSteps, FOOT_AFTER, FOOT_STEPS, FOOT_WINDOW, strideSteps, HOLD_MAX, IDEAL, judge, LIFT, perfectHalf, readFt, readShot, SHOT, shotRating, type Foot, type Grade, type ShotKind, type ShotRead } from "./shot";
 
@@ -1472,7 +1472,9 @@ export class HoopSim {
       const o = s.read.spot === 0 ? clamp(o0 + 0.42, -1, 1) : o0;
       return s.read.spot === 0 ? (o >= 0 ? o * SHOT.openRim : o * SHOT.tightRim) : o >= 0 ? o * SHOT.open : o * SHOT.tight;
     };
-    const closed = open < s.open ? worth(open) - worth(s.open) : 0;
+    // (Person against person a jump timed right closes him down by as much as the match says: arcade.ts `soft`.)
+    const timed = this.arc !== null && this.ents.some((d) => d.side !== e.side && d.big === 2 && d.jump > 0 && Math.hypot(d.x - e.x, d.y - e.y) < 6);
+    const closed = open < s.open ? (worth(open) - worth(s.open)) * (timed ? softness(this) : 1) : 0;
     const read = closed < 0 ? { ...s.read, base: clamp(s.read.base + closed, 0.01, 0.985) } : s.read;
     const press = clamp(-open, 0, 1);
     const tm = s.auto ? { grade: "ok" as Grade, delta: 0, err: 0 } : judge(seen - s.ideal, shotRating(e.pl.a, read.spot, read.kind, e.pl.cx?.f), read, press, this.easeFor(e.side));
@@ -1536,7 +1538,7 @@ export class HoopSim {
       }
       if (!(blocker && r[5] < top)) blocker = null;
     }
-    if (hand?.by && r[5] < hand.p) {
+    if (hand?.by && r[5] < (make ? hand.p : hand.miss)) {
       blocker = hand.by;
       this.fouled = null;
     }
@@ -1604,7 +1606,10 @@ export class HoopSim {
       }
       if (read.spot === 0 && this.bx(blocker.pl, "rimprot")) this.fire(blocker, "rimprot");
       if (Math.hypot(blocker.vx, blocker.vy) > 8 && this.bx(blocker.pl, "chase")) this.fire(blocker, "chase");
-    } else this.blockBy = -1;
+    } else {
+      this.blockBy = -1;
+      if (this.arc && !isFt) fl.T = Math.max(fl.T, arcWait(this, e));
+    }
   }
   private oop = false;
   /** Career: his teammates look for him more after a bucket or a dime, less after he gives it away or forces one. */

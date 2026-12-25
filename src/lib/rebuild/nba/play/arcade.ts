@@ -18,6 +18,11 @@ import { HZ, type Ent, type HoopSim, type MoveKind } from "./sim";
 export interface ArcadeRules {
   /** How fast the game clock runs against real time (a stretch of a longer game, so it holds as many trips as before). */
   clock?: number;
+  /**
+   * Person against person only: how much less a well-timed contest, block or tip takes from the shooter. 0 = all of it, 3 = least. The
+   * plays come just as often; what each is worth is what shrinks (`SOFT`).
+   */
+  soft?: 0 | 1 | 2 | 3;
   /** How wary the other team already is of his hands, 0…1 (career, carried from stretch to stretch). */
   wary?: number;
 }
@@ -65,6 +70,13 @@ export const ARC = {
   fireSpeed: 1.05,
   fireHands: 0.08,
 } as const;
+
+/** What is left of a good defensive play's cost to the shooter at each `soft` setting. */
+export const SOFT = [1, 0.7, 0.45, 0.2] as const;
+/** The setting when a match doesn't say. */
+export const SOFT_DEFAULT = 0;
+/** 1 against the computer, always: there defense keeps everything it takes. */
+export const softness = (sim: HoopSim): number => (sim.arc && sim.human[0] && sim.human[1] ? SOFT[sim.arc.rules.soft ?? SOFT_DEFAULT] : 1);
 
 /** The game clock's speed in a stretch of a longer game: a trip there is worth the same time off the clock it always was. */
 export const STRETCH_CLOCK = 2;
@@ -321,7 +333,7 @@ export function arcReach(sim: HoopSim, d: Ent) {
         sim.throwBall(from, to);
       }
       b.lob = false;
-      b.pT += 9;
+      b.pT += Math.round(9 * softness(sim));
       dash(d, d.x + (lane.x - d.x) * 0.6, d.y + (lane.y - d.y) * 0.6, 9);
       tipped(sim, d, from);
       return;
@@ -372,7 +384,7 @@ export function arcReach(sim: HoopSim, d: Ent) {
     // Poked: he gets it back, but he is going nowhere.
     a.tell = null;
     a.think = sim.n + 24;
-    h.lock = 14;
+    h.lock = Math.round(14 * softness(sim));
     h.mv = 0;
     d.stun = 4;
     tipped(sim, d, h);
@@ -406,7 +418,7 @@ export function arcReach(sim: HoopSim, d: Ent) {
 
 /** A finger on the ball: no steal, but it costs them time. */
 function tipped(sim: HoopSim, d: Ent, h: Ent) {
-  sim.clock = Math.max(Math.min(sim.clock, 2 * HZ), sim.clock - HZ);
+  sim.clock = Math.max(Math.min(sim.clock, 2 * HZ), sim.clock - Math.round(HZ * softness(sim)));
   heatUp(sim, d, "tip");
   sim.arc!.wary[h.team] = Math.min(1, sim.arc!.wary[h.team] + 0.06);
   sim.events.push({ k: "tip", n: sim.n, e: h.i, by: d.i });
@@ -444,13 +456,18 @@ function lateBlock(sim: HoopSim, d: Ent, c: Cue): boolean {
   const spot = f.three ? 2 : f.kind === "jumper" ? 1 : 0;
   const q = blockOdds(sim, d, e, spot, f.kind === "dunk");
   const roll = sim.rng.next();
-  if (f.make && roll < q + (1 - q) * 0.2) {
+  const went = f.make;
+  const k = softness(sim);
+  if (f.make && roll < (q + (1 - q) * 0.2) * k) {
     f.make = f.swish = false;
     f.x1 += CT.rimR * 0.9 * (d.x < e.x ? 1 : -1);
   }
-  if (roll < q) sim.swat(e, d);
+  if (roll < (went ? q * k : q * swats(k))) sim.swat(e, d);
   return true;
 }
+
+/** How many more of the shots that were missing anyway he sends back, so that softer settings show as many blocks. */
+const swats = (k: number) => 1 + (1 - k) * 1.7;
 
 /** The chance a jump timed right sends this shot back. */
 function blockOdds(sim: HoopSim, d: Ent, e: Ent, spot: 0 | 1 | 2, dunk: boolean): number {
@@ -535,6 +552,18 @@ export function arcLateStick(sim: HoopSim) {
   if (arcRead(sim, h, d, l.dx, l.dy, l.beat) === 0) d.stun = 0;
 }
 
+/**
+ * A shot against somebody on a slow line: his BLOCK may still be on its way. The ball takes as long to get there as his last press
+ * did, half a second at the most, or the play would be over before he had a say. Nobody else's shots change.
+ */
+export function arcWait(sim: HoopSim, e: Ent): number {
+  const a = sim.arc!;
+  if (!sim.human[0] || !sim.human[1]) return 0;
+  const lag = a.lag[e.team === 0 ? 1 : 0];
+  const d = sim.ents[sim.ctrl[1]];
+  return lag > 0 && d && Math.hypot(d.x - e.x, d.y - e.y) < ARC.leap + 1 ? Math.min(30, lag - ARC.jumpLo + 4) : 0;
+}
+
 /** A computer defender's jump: did he time it? The better he is up there, the more often. */
 export const arcTime = (sim: HoopSim, d: Ent): 0 | 2 => (sim.rng.next() < clamp(0.22 + (d.pl.a.idf * 0.5 + d.pl.a.blk * 0.5 - 60) * 0.007 + (onFire(sim, d.team) ? 0.1 : 0), 0.08, 0.5) ? 2 : 0);
 
@@ -542,7 +571,8 @@ export const arcTime = (sim: HoopSim, d: Ent): 0 | 2 => (sim.rng.next() < clamp(
  * What a hand in his face at the right moment takes off a shot, and the chance it is sent back, make or miss. `late` = the
  * release took this long to get here: the jump is judged where it was when he let go.
  */
-export function arcBlock(sim: HoopSim, e: Ent, spot: 0 | 1 | 2, dunk: boolean, late = 0): { by: Ent | null; p: number; off: number } {
+export function arcBlock(sim: HoopSim, e: Ent, spot: 0 | 1 | 2, dunk: boolean, late = 0): { by: Ent | null; p: number; off: number; miss: number } {
+  const k = softness(sim);
   let by: Ent | null = null;
   let p = 0;
   let off = 0;
@@ -554,11 +584,12 @@ export function arcBlock(sim: HoopSim, e: Ent, spot: 0 | 1 | 2, dunk: boolean, l
     if (r > reach) continue;
     const mine = sim.human[1] && sim.ctrl[1] === d.i;
     // (A helper coming over late bothers it less than the man who stayed with him.)
-    off = Math.max(off, (mine || d.i === e.man ? 0.055 : 0.04) * clamp(1.35 - r / reach, 0.35, 1));
+    off = Math.max(off, (mine || d.i === e.man ? 0.055 : 0.04) * k * clamp(1.35 - r / reach, 0.35, 1));
     const q = blockOdds(sim, d, e, spot, dunk) * (mine ? 1 : d.i === e.man ? 0.7 : 0.4);
     if (q > p) [p, by] = [q, d];
   }
-  return { by, p, off };
+  // Softer: he sends back fewer that were going in and more that were not, so there are as many to see.
+  return { by, p: p * k, off, miss: Math.min(0.75, p * swats(k)) };
 }
 
 /**

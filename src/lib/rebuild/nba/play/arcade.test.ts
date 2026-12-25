@@ -256,6 +256,42 @@ describe("the arcade game, person against person", () => {
     expect(fooled).toBeGreaterThan(30);
   });
 
+  it("softer settings take less from the shooter and block as many shots; against the computer nothing changes", () => {
+    const run = (soft: 0 | 1 | 2 | 3) => {
+      let [chance, n, blocks, trips] = [0, 0, 0, 0];
+      for (let seed = 1; seed <= 6; seed++) {
+        const sim = new HoopSim({ seed, off: five(77, "o"), def: five(77, "d"), mode: "half", human: [true, true], arcade: { soft } });
+        const [a, b] = [new WholeThumb(sim, 0, makeRng(seed), "sharp"), new WholeThumb(sim, 1, makeRng(seed + 50), "sharp", "sharp")];
+        (b as unknown as { me: () => unknown }).me = () => sim.ents[sim.ctrl[1]] ?? null;
+        (a as unknown as { me: () => unknown }).me = () => sim.ents[sim.ctrl[0]] ?? null;
+        while (sim.results.length < 120) (a.press(), b.press(), sim.step());
+        for (const e of sim.events) if (e.k === "release" && e.kind !== "ft") (n++, (chance += e.chance));
+        blocks += sim.events.filter((e) => e.k === "block").length;
+        trips += sim.results.length;
+      }
+      return { chance: chance / n, blocks: blocks / trips };
+    };
+    const [hard, soft] = [run(0), run(3)];
+    expect(soft.chance).toBeGreaterThan(hard.chance + 0.01);
+    expect(soft.blocks).toBeGreaterThan(hard.blocks * 0.75);
+    expect(soft.blocks).toBeLessThan(hard.blocks * 1.35);
+    const alone = (soft: 0 | 3) => play(game(12, { arcade: { soft } }), "ordinary", "sharp").print();
+    expect(alone(3)).toBe(alone(0));
+  }, 120_000);
+
+  it("a dunk over somebody on a slow line waits for his block; over anybody else it does not", () => {
+    const flight = (late: number) => {
+      const { sim, h, d } = face(4);
+      [h.x, h.y, d.x, d.y] = [25, 9, 27, 8];
+      sim.seen(1, late);
+      sim.gather(h, true);
+      while (!sim.ball.fl && sim.n < 200) sim.step();
+      return sim.ball.fl!.T;
+    };
+    expect(flight(26)).toBeGreaterThanOrEqual(24);
+    expect(flight(0)).toBeLessThan(24.5);
+  });
+
   it("a tap when a dunk is on is a real dunk: he goes up, and there is time to meet him", () => {
     let n = 0;
     for (let seed = 1; seed <= 40 && n < 8; seed++) {

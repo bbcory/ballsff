@@ -51,8 +51,11 @@ move, a pass and a shot start the moment he presses. The answer is settled a lit
 | Holds SHOOT | BLOCK green, gold as his feet leave the floor | BLOCK on gold. He goes up on time for you if you were early in it | He taps SHOOT: a pump fake. Go on green and you are in the air while he drives |
 | A pass | STEAL green for a blink, then gold until it is past you | STEAL while it is on its way | Quick short passes are gone before anyone can react. Long lazy ones are not |
 
-- **Gold lasts longer than a person needs to react** (about a third of a second against a quarter). Winning is reading it and not
-  being fooled, not having the fastest thumb.
+- **Gold lasts about a third of a second against a person** (`gold-length.ts`: STEAL on a dribble move 317 ms at the most, after a wall 250,
+  BLOCK 317 in the middle case). A good player, 260 ms to react, can answer most of it by seeing it. An average one, 340 ms, mostly can't: he
+  has to read it early. Making gold longer did not make the game closer when it was tried; what a good play costs the shooter does.
+- **What a good play costs is a setting** (`ArcadeRules.soft`, 0 to 3, person against person only). Softer, a contest, a block or a tip comes as
+  often and looks the same, but takes less from the shooter: more of the blocks are on shots that were missing anyway.
 - Every extra move in a string leaves the ball showing more, so a string of fakes is a risk.
 - Reaching or jumping at nothing leaves the whole defense a step behind, not only you.
 - Nobody can wait it out: 12 seconds to shoot, and a pump fake or a dribble does not stop the clock.
@@ -60,9 +63,42 @@ move, a pass and a shot start the moment he presses. The answer is settled a lit
 - **Two phones:** the far phone sends which moment it was looking at with every STEAL, BLOCK and defensive stick, and the press is judged at
   that moment, up to a third of a second back, the way releases already are. The press and the moment are both in the recorded inputs, so a
   finished game still replays.
+- A shot over somebody on a slow line hangs until his BLOCK has had time to get there, half a second at the most.
 - HEAT works the same for both, with the help for the team that is behind.
 - **Off online.** `ARCADE_HOOPS_ONLINE` in `src/lib/gameday/core.server.ts` is the one switch, and Cory's. The option is written on the match when
   it is made, so two phones can never disagree about it.
+
+## Knowing what is coming (being built: `ArcadeRules.read`, person against person)
+**Why it is needed.** Measured on 6b2f91c (`why-notice.ts`): of 100 gold lights an average player presses on gold for 14 and after the light has
+gone for 38. A trip where he presses too late gives up 1.40 points, one where he lands on gold 0.95. Noticing more (92% instead of 50%) only makes
+him late more often: 58 of 100. So being quick decides it, and seeing more is worth nothing. It should be the other way round.
+
+**The rule.** A light is a question with one right answer, open to everybody for long enough. When in it you answer does not matter. What you answer does.
+| He starts | Shown at once | Right answer | Wrong answer |
+|---|---|---|---|
+| A drive: blow-by, in and out, spin | the arrow | the stick with the arrow | STEAL: he goes by you |
+| A crossover, between the legs, behind the back | the ball, low and showing | STEAL | the stick alone: the ratings settle it |
+| A step back or a hesitation | nothing to take | stay in front, or BLOCK if he goes up | STEAL or jumping: you are out of the play |
+| A shot | BLOCK | BLOCK, any time until it leaves his hand | going up at a pump fake |
+
+- **Open about 530 ms.** The last moment to answer is late enough for a 340 ms player who needs a beat to think.
+- **He can still lie, but early.** A move can turn into another only in its first sixth of a second, and a pump fake is over by then too. Going at
+  the first flicker is a guess. Looking for a blink longer is reading. Quick hands gain nothing by going first.
+- **Late is free.** A press just after the question closed does nothing at all, good or bad, if he isn't mashing.
+- **Wrong is what costs.** More than late, more than doing nothing.
+- **Habits show.** He has to choose drives or crossovers. A person who always crosses over is one to steal from.
+
+- **One glance.** His body says which question it is (the move itself against a person, the wind-up against the computer) and the light agrees
+  with it: an arrow for a drive, the ball lit for a crossover, BLOCK for a shot. No words to read.
+- **The computer has habits too.** Each player leans toward one or two of his moves and shows them often enough to learn, and breaks the habit now
+  and then. He breaks it more once you have punished it.
+
+**Done when** the referee's lines say so, all at the same time:
+- quicker reactions help an average player less than noticing more and misreading less do together
+- good beats average, and the referee's stricter "slower" player, 65 to 80% of the time
+- reading right but 83 ms late beats jumping on a fixed count (on 6b2f91c the late reader won 7% against a good player, the counter 27%)
+- faking does better than never faking
+- mashing is still last, defending clearly beats standing there, and delay holds up by itself
 
 ## What keeps one trick from winning
 - Mashing STEAL or BLOCK leaves you leaning, he goes by you, and your teammates are late to help. Each extra press makes it worse.
