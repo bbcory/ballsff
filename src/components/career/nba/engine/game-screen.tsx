@@ -433,7 +433,7 @@ function Final({ result, us, them, level, goals, notes, sat, onDone }: { result:
             {Object.entries(result.fired)
               .sort((a, b) => b[1] - a[1])
               .slice(0, 6)
-              .map(([id, n]) => `${BADGE_BY_ID.get(id)?.name ?? id}${n > 1 ? ` ×${n}` : ""}`)
+              .map(([id, n]) => `${ABILITY_NAME.get(id) ?? BADGE_BY_ID.get(id)?.name ?? id}${n > 1 ? ` ×${n}` : ""}`)
               .join(" · ")}
           </div>
         )}

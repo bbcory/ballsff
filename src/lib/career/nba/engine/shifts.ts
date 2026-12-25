@@ -97,6 +97,10 @@ export class Coach {
     // The grid is about to be written on, and it may be somebody else's array.
     const inp = e.sides[side].inp;
     inp.grid = inp.grid.map((five) => [...five]);
+    // The last man on the bench gets a turn too, before the closing five have the game: one early in the second quarter.
+    let turns = 0;
+    for (let k = 0; k < 24 - Math.ceil(300 / this.slot); k++) if (this.on(k)) turns++;
+    if (!turns) this.give(8);
   }
   private get grid() {
     return this.e.sides[this.side].inp.grid;
@@ -124,6 +128,10 @@ export class Coach {
       this.decided = false;
     }
     return e.planned(this.side, e.left, a - b).on.includes(this.i);
+  }
+  /** His turn ran out while he stood at the table waiting for a whistle: it is still his. */
+  keep(w: When) {
+    if (w.per < 4 && !this.decided) this.give(this.at(w.per, w.left));
   }
   /** Everybody else goes in and out as the plan says; he only when he may. */
   send() {
