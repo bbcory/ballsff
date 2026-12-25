@@ -65,6 +65,21 @@ export const DUNKS: Row[] = [
   { id: "d_round", w: (p, s) => when(p.a.ath >= 68, 1.5, 0.5) * when(s.quick, 0.5, 1), hang: 0.4 },
   { id: "d_glide", w: (p, s) => when(p.a.ath >= 74 && p.ht <= 82, 1.7, 0.2) * when(s.fast, 1.8, 1) * when(s.quick, 0, 1), hang: 0.2 },
 ];
+/** The arcade's own, from the pack nba-dunks (scripts/athlete/anim/arcade_dunks.py): only with that set in. */
+const SHOW = (
+  [
+    ["d_poster", (p, s) => when(p.a.ath >= 72, 2, 0.4) * when(s.quick, 0.6, 1), 0.45],
+    ["d_torch", (p, s) => when(p.a.ath >= 74, 1.8, 0.2) * when(s.fast, 1.8, 1), 0.3],
+    ["d_walk", (p, s) => when(p.a.ath >= 80 && !big(p), 1.6) * when(s.fast, 2.2, 0.6) * when(s.quick, 0, 1), 0.25],
+    ["d_legs", (p, s) => when(p.a.ath >= 86 && !big(p), 1.5) * when(s.fast, 2.4, 0.4) * when(s.quick, 0, 1), 0.2],
+    ["d_pump", (p, s) => when(p.a.ath >= 74, 1.5, 0.3) * when(s.quick, 0.4, 1), 0.3],
+    ["d_switch", (p, s) => when(p.a.hnd >= 66, 1.4, 0.2) * when(s.quick, 0.3, 1), 0.3],
+    ["d_pike", (p) => when(p.a.ath >= 70, 1.4, 0.4), 0.45],
+    ["d_axe", (p) => when(big(p), 2.2, 1), 0.6],
+    ["d_eagle", (p) => when(big(p), 1.8, 1.2), 0.6],
+    ["d_cannon", (p) => when(big(p), 1.6, 1.2), 0.55],
+  ] as [string, Row["w"], number][]
+).map(([id, w, hang]): Row => ({ id: id as Move, w, hang, ...(["d_axe", "d_eagle", "d_cannon"].includes(id) ? { both: true as const } : {}), ...(id === "d_switch" ? { left: true as const } : {}) }));
 /** Caught in the air, and put straight back. */
 const OOPS: Row[] = [
   { id: "d_oop", w: () => 3, hang: 0.45 },
@@ -159,10 +174,10 @@ export function roll(...of: (string | number)[]): number {
 }
 
 /** The pick. `not` = what he, and the game, did last (newest first): not again if there is anything else. */
-export function pickFinish(p: PPlayer, s: Scene, righty: boolean, st = "", not: readonly string[] = []): Finish {
+export function pickFinish(p: PPlayer, s: Scene, righty: boolean, st = "", not: readonly string[] = [], arcade = false): Finish {
   if (s.kind === "jumper" || s.kind === "ft") return pickShot(p, s, righty, st);
   const set = s.foot ? ([`l_${s.foot}`] as Move[]) : CHOSEN[st];
-  const rows = set ? set.map((id) => ROW.get(id)!) : s.kind === "layup" ? (p.cx ? PLAIN_LAY.map((id) => ROW.get(id)!) : LAYUPS) : s.oop ? OOPS : s.put ? PUTS : DUNKS;
+  const rows = set ? set.map((id) => ROW.get(id)!) : s.kind === "layup" ? (p.cx ? PLAIN_LAY.map((id) => ROW.get(id)!) : LAYUPS) : s.oop ? OOPS : s.put ? PUTS : arcade ? [...DUNKS, ...SHOW] : DUNKS;
   // Everybody leans to a few of his own.
   const at = rows.map((r) => ({ r, w: (set ? 1 : r.w(p, s)) * (0.45 + 1.4 * roll(p.id, r.id)) }));
   let open = at.filter((x) => x.w > 0);
@@ -195,7 +210,7 @@ export class Finishes {
   private his = new Map<string, string[]>();
   private all: string[] = [];
 
-  see(ev: Ev, ents: readonly Ent[], righty: (i: number) => boolean): Finish | null {
+  see(ev: Ev, ents: readonly Ent[], righty: (i: number) => boolean, arcade = false): Finish | null {
     if (ev.k === "pass") {
       this.got[ev.to] = ev.n;
       this.lob[ev.to] = ev.lob ? ev.n : -9999;
@@ -227,7 +242,7 @@ export class Finishes {
     };
     if (ev.kind === "jumper" || ev.kind === "ft") return pickFinish(e.pl, s, righty(ev.e), e.shot?.st);
     const mine = this.his.get(e.pl.id) ?? [];
-    const f = pickFinish(e.pl, s, righty(ev.e), e.shot?.st, [...mine.slice(0, 2), ...this.all.slice(0, 3), ...mine.slice(2)]);
+    const f = pickFinish(e.pl, s, righty(ev.e), e.shot?.st, [...mine.slice(0, 2), ...this.all.slice(0, 3), ...mine.slice(2)], arcade);
     this.his.set(e.pl.id, [f.id, ...mine].slice(0, 4));
     this.all = [f.id, ...this.all].slice(0, 3);
     return f;

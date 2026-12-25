@@ -10,7 +10,7 @@ import { ARCADE_FILES, ARCADE_LEVELS, ARCADE_SHAPES, ARCADE_UP as UP } from "./a
 import type { FootballKit } from "./hero-football";
 import type { HeroSpec, Kit } from "./hero";
 import { bandOf, sockTop, tailor, wearGear } from "./hero-gear";
-import { HAIR_GLSL, hairMap, type HairMap, LIP_Y, locks, mapUniforms } from "./hero-hair";
+import { HAIR_GLSL, hairMap, type HairMap, LIP_Y, locks, mapUniforms, NOISE } from "./hero-hair";
 import { fleshOf, type HairDef, heroOf, weightsOf } from "./hero-look";
 import {
   clamp,
@@ -22,6 +22,7 @@ import {
   Sheet,
   Skull,
   smooth,
+  tube,
   type V3,
 } from "./hero-mesh";
 
@@ -184,7 +185,8 @@ class Pile extends Sheet {
       let h = 0;
       for (let q = 0; q < 4; q++) if (bi[at + q] === BI.head) h += bw[at + q]! / 255;
       y += UP * h;
-      if (this.mode === "hair" && k3 < K.hair) k3 = k3 === 3 ? K.tie : K.hair;
+      if (k3 >= 100) k3 -= 100;
+      else if (this.mode === "hair" && k3 < K.hair) k3 = k3 === 3 ? K.tie : K.hair;
     }
     this.put(x, y, z, bi, bw, at, this.v);
     this.p.push(this.v[0]!, this.v[1]!, this.v[2]!);
@@ -228,8 +230,8 @@ function bold(h: HairDef): HairDef {
   } else if (l)
     o.locks = {
       ...l,
-      n: Math.round(l.n * (l.go === "stand" ? 0.5 : l.go === "hang" ? 0.55 : 0.75)),
-      r: l.r * (l.go === "stand" ? 1.75 : 1.6),
+      n: Math.round(l.n * (l.go === "stand" ? 0.95 : l.go === "hang" ? 0.55 : 0.75)),
+      r: l.r * (l.go === "stand" ? 1.35 : 1.6),
     };
   return o;
 }
@@ -324,6 +326,7 @@ function mop(
       } else if ((h.tuft ?? 0) > 0.8)
         L *= 0.75 + 0.45 * Math.abs(Math.sin(az * 5 + el * 3)) * Math.abs(Math.cos(el * 6));
       L = lerp(L0, L, smooth((el - 0.05) / 0.4));
+      if (h.flat) L = Math.min(L, 0.0085);
       if (h.pat === "rows") {
         const c = Math.abs(Math.sin(Math.atan2(s[0], Math.max(0.004, s[1] - 0.915)) * 9));
         L = 0.0012 + 0.0068 * Math.sqrt(c);
@@ -408,6 +411,198 @@ function mop(
   });
   for (const i of tri) g.ix.push(base + i);
 }
+/** Marks a corner of a sculpted lock or a curl for the paint. */
+const LOCK = 2;
+const CURL = 3;
+/** Sculpted locks laid over his head like shingles, each a flat tapered sweep the way it is combed. */
+function sweep(
+  g: Pile,
+  sk: Skull,
+  m: HairMap,
+  h: HairDef,
+  level: Level,
+  seed: number,
+  band: ReturnType<typeof bandOf>,
+) {
+  const spiky = (h.tuft ?? 0) >= 0.95 && !(h.comb && h.comb > 0.5);
+  const L = h.len * 0.92 + 0.0035;
+  const n = Math.round((spiky ? 120 : h.strip ? 260 : 150) * [1, 0.6, 0][level]!);
+  const [steps, sides] = [
+    [5, 7],
+    [4, 5],
+    [3, 4],
+  ][level] as [number, number];
+  const rnd = (i: number, k: number) =>
+    (((Math.imul((i + 1) * 31 + k * 977 + seed, 2654435761) >>> 14) & 1023) / 1023) * 2 - 1;
+  for (let i = 0; i < n; i++) {
+    const el0 = Math.acos(1 - ((i + 0.5) / n) * 1.32);
+    const az0 = i * 2.39996 + rnd(i, 1) * 0.12;
+    const p0 = sk.spot(az0, el0);
+    const d0 = p0[1] - lineAt(m, Math.abs(Math.atan2(Math.sin(az0), Math.cos(az0))) / rad, "x");
+    const yy = p0[1] + 0.012 * smooth(-p0[2] / 0.05);
+    const full =
+      m.fade.x > 0
+        ? smooth((yy - m.fade.x) / (m.fade.y - m.fade.x))
+        : lerp(h.side ?? 1, 1, smooth((p0[1] - 0.942) / 0.036));
+    if (
+      d0 < 0.004 ||
+      full < 0.3 ||
+      (h.strip && Math.abs(p0[0]) > h.strip * 1.2) ||
+      (band && Math.abs(p0[1] - band.y(az0)) < band.half + 0.006)
+    )
+      continue;
+    const way: V3 =
+      h.way === "front"
+        ? [rnd(i, 2) * 0.25, 0, 1]
+        : h.way === "back"
+          ? [p0[0] * 4, 0, -1]
+          : h.way === "side"
+            ? [p0[0] > -0.022 ? 1 : -1, 0, 0.35]
+            : [Math.sin(az0), -0.4, Math.cos(az0) * 0.8];
+    const len =
+      ((h.len < 0.0105 ? 0.022 : 0.046) + L * 1.1) *
+      (0.8 + 0.3 * rnd(i, 3) ** 2) *
+      (0.6 + 0.4 * full);
+    const u = [p0[0] - HC[0], p0[1] - HC[1], p0[2] - HC[2]];
+    const R = Math.hypot(u[0]!, u[1]!, u[2]!);
+    const q = u.map((v) => v / R);
+    const pts: V3[] = [];
+    let side: V3 = [1, 0, 0];
+    for (let k = 0; k <= steps; k++) {
+      const t = k / steps;
+      const dot = way[0] * q[0]! + way[1] * q[1]! + way[2] * q[2]!;
+      const tan = [way[0] - q[0]! * dot, way[1] - q[1]! * dot, way[2] - q[2]! * dot];
+      const tl = Math.hypot(tan[0]!, tan[1]!, tan[2]!) || 1;
+      if (!k)
+        side = [
+          (q[1]! * tan[2]! - q[2]! * tan[1]!) / tl,
+          (q[2]! * tan[0]! - q[0]! * tan[2]!) / tl,
+          (q[0]! * tan[1]! - q[1]! * tan[0]!) / tl,
+        ];
+      const [az, el] = [Math.atan2(q[0]!, q[2]!), Math.acos(clamp(q[1]!, -1, 1))];
+      const off = spiky
+        ? L * full * (0.45 + 0.85 * t ** 0.8)
+        : L * full * (0.5 + 0.34 * Math.sin(Math.min(1, t * 1.1) * Math.PI) + 0.05 * rnd(i, 6)) -
+          0.0012 * t;
+      const s = sk.spot(az, el, off);
+      pts.push(s);
+      const step = ((len * (spiky ? 0.55 : 1)) / steps / R) * 1;
+      const l = Math.hypot(...q.map((v, x) => v + (tan[x]! / tl) * step));
+      for (let x = 0; x < 3; x++) q[x] = (q[x]! + (tan[x]! / tl) * step) / l;
+    }
+    const r =
+      (spiky ? 0.0088 : h.len < 0.0105 ? 0.0072 : 0.0092) *
+      (0.85 + 0.25 * rnd(i, 4)) *
+      [1, 1.2, 1.4][level]!;
+    tube(
+      g,
+      pts,
+      (t) => r * (t < 0.25 ? 0.6 + 1.6 * t : 1 - 0.88 * ((t - 0.25) / 0.75) ** (spiky ? 1.35 : 2)),
+      sides,
+      [0, 255, Math.round((rnd(i, 5) + 1) * 127), K.hair],
+      [0, 0, 0, LOCK],
+      { flat: spiky ? 1.35 : 2.1, side },
+    );
+  }
+}
+/** Round curls packed over his head: a few big ones or a lot of small ones. */
+function curls(
+  g: Pile,
+  sk: Skull,
+  m: HairMap,
+  h: HairDef,
+  level: Level,
+  seed: number,
+  band: ReturnType<typeof bandOf>,
+) {
+  const L = h.len * 0.92 + 0.0035;
+  const afro = (h.tuft ?? 0) < 0.6;
+  const r0 = (afro ? 0.0088 + L * 0.05 : 0.01 + L * 0.09) * [1, 1.3, 1.4][level]!;
+  const n = Math.round((afro ? 430 : 300) * (1 + L * 5) * [1, 0.5, 0][level]!);
+  const [U, V] = [
+    [7, 4],
+    [6, 2],
+    [5, 2],
+  ][level] as [number, number];
+  const rnd = (i: number, k: number) =>
+    (((Math.imul((i + 1) * 17 + k * 613 + seed, 2654435761) >>> 14) & 1023) / 1023) * 2 - 1;
+  for (let i = 0; i < n; i++) {
+    const el = Math.acos(1 - ((i + 0.5) / n) * 1.62);
+    const az = i * 2.39996 + rnd(i, 1) * 0.1;
+    const p = sk.spot(az, el);
+    const d = p[1] - lineAt(m, Math.abs(Math.atan2(Math.sin(az), Math.cos(az))) / rad, "x");
+    const yy = p[1] + 0.012 * smooth(-p[2] / 0.05);
+    const full =
+      m.fade.x > 0
+        ? smooth((yy - m.fade.x) / (m.fade.y - m.fade.x))
+        : lerp(h.side ?? 1, 1, smooth((p[1] - 0.942) / 0.036));
+    if (
+      d < 0.002 ||
+      full < 0.16 ||
+      (h.strip && Math.abs(p[0]) > h.strip * 1.15) ||
+      (band && Math.abs(p[1] - band.y(az)) < band.half + 0.005)
+    )
+      continue;
+    const front =
+      h.way === "front"
+        ? 1 + 0.5 * smooth((Math.cos(az) - 0.35) / 0.5) * smooth((el - 0.5) / 0.5)
+        : 1;
+    const r = r0 * (0.9 + 0.26 * rnd(i, 2)) * (0.6 + 0.4 * full) * Math.min(1, 0.55 + d / 0.02);
+    const c = sk.spot(
+      az,
+      el,
+      Math.max(0.0005, L * full * front * (1 + 0.06 * rnd(i, 4)) - r * (afro ? 0.5 : 0.62)),
+    );
+    const nr: V3 = [Math.sin(az) * Math.sin(el), Math.cos(el), Math.cos(az) * Math.sin(el)];
+    // Its own sideways directions.
+    const a1: V3 = Math.abs(nr[1]) < 0.9 ? [nr[2], 0, -nr[0]] : [1, 0, 0];
+    const al = Math.hypot(...a1);
+    const A: V3 = [a1[0] / al, a1[1] / al, a1[2] / al];
+    const B: V3 = [
+      nr[1] * A[2] - nr[2] * A[1],
+      nr[2] * A[0] - nr[0] * A[2],
+      nr[0] * A[1] - nr[1] * A[0],
+    ];
+    const base = g.size;
+    const shade = Math.round((rnd(i, 3) + 1) * 127);
+    for (let v = 0; v <= V; v++)
+      for (let u = 0; u < U; u++) {
+        const [th, ph] = [(v / V) * 1.75, (u / U) * Math.PI * 2 + v * 0.5];
+        const [x, y, z] = [Math.sin(th) * Math.cos(ph), Math.sin(th) * Math.sin(ph), Math.cos(th)];
+        const e: V3 = [
+          A[0] * x + B[0] * y + nr[0] * z,
+          A[1] * x + B[1] * y + nr[1] * z,
+          A[2] * x + B[2] * y + nr[2] * z,
+        ];
+        g.add(
+          c[0] + e[0] * r,
+          c[1] + e[1] * r,
+          c[2] + e[2] * r,
+          e[0],
+          e[1],
+          e[2],
+          u / U,
+          v / V,
+          HEAD4,
+          ONE4,
+          0,
+          Math.round(clamp(0.5 + z * 0.5) * 255),
+          255,
+          shade,
+          K.hair,
+          0,
+          0,
+          0,
+          CURL,
+        );
+      }
+    for (let v = 0; v < V; v++)
+      for (let u = 0; u < U; u++) {
+        const [q, w] = [base + v * U + u, base + v * U + ((u + 1) % U)];
+        g.ix.push(q, q + U, w + U, q, w + U, w);
+      }
+  }
+}
 /** How much beard grows at a place on the resting head (the paint's `beardAt`, for shapes). */
 function beardOn(m: HairMap, x: number, y: number, z: number, lip: number): number {
   if (z < 0) return 0;
@@ -423,7 +618,7 @@ function beardOn(m: HairMap, x: number, y: number, z: number, lip: number): numb
     : 0;
   return Math.max(b, u) * clamp(1 - lip * 2.2);
 }
-function whiskers(g: Pile, skin: Part, m: HairMap) {
+function whiskers(g: Pile, skin: Part, m: HairMap, level: Level) {
   const b = m.b;
   const L = 0.0022 + b.len * 0.95;
   const on = new Float32Array(skin.v);
@@ -478,6 +673,68 @@ function whiskers(g: Pile, skin: Part, m: HairMap) {
       g.ix.push(n);
     }
   }
+  if (b.len < 0.003 || level === 2) return;
+  const taken: V3[] = [];
+  const gap = [0.0062, 0.0098][level]!;
+  const was = g.mode;
+  g.mode = "hair";
+  const spots: [V3, V3][] = [];
+  let roll = 7;
+  const next = () => (roll = (Math.imul(roll, 1664525) + 1013904223) >>> 0) / 4294967296;
+  for (let t = 0; t < skin.ix.length; t += 3) {
+    const tri = [skin.ix[t]!, skin.ix[t + 1]!, skin.ix[t + 2]!];
+    if ((on[tri[0]!]! + on[tri[1]!]! + on[tri[2]!]!) / 3 < 0.62) continue;
+    const P = tri.map(
+      (i) => [skin.pos[i * 3]!, skin.pos[i * 3 + 1]! - UP, skin.pos[i * 3 + 2]!] as V3,
+    );
+    const N = tri.map((i) => [skin.nor[i * 3]!, skin.nor[i * 3 + 1]!, skin.nor[i * 3 + 2]!] as V3);
+    const [u, v] = [P[1]!.map((x, k) => x - P[0]![k]!), P[2]!.map((x, k) => x - P[0]![k]!)];
+    const area =
+      0.5 *
+      Math.hypot(
+        u[1]! * v[2]! - u[2]! * v[1]!,
+        u[2]! * v[0]! - u[0]! * v[2]!,
+        u[0]! * v[1]! - u[1]! * v[0]!,
+      );
+    for (let c = Math.ceil((area / (gap * gap)) * 2.2); c > 0; c--) {
+      let [a, b] = [next(), next()];
+      if (a + b > 1) [a, b] = [1 - a, 1 - b];
+      const at = (Q: V3[]) =>
+        [0, 1, 2].map((k) => Q[0]![k]! * (1 - a - b) + Q[1]![k]! * a + Q[2]![k]! * b) as V3;
+      spots.push([at(P), at(N)]);
+    }
+  }
+  // From the bottom up, so every row covers the roots of the one under it.
+  spots.sort((a, b) => a[0][1] - b[0][1]);
+  for (const [p, nn] of spots) {
+    if (p[1] > LIP_Y - 0.004 && Math.abs(p[0]) < 0.03) continue;
+    if (taken.some((t) => Math.hypot(t[0] - p[0], t[1] - p[1], t[2] - p[2]) < gap)) continue;
+    taken.push(p);
+    const low = smooth((LIP_Y - 0.004 - p[1]) / 0.02) * smooth((p[2] - 0.02) / 0.03);
+    const len = 0.0135 + b.len * 1.25 * (0.5 + 0.8 * low) + (b.chin ?? 0) * low * 1.1;
+    const pull = b.v === "ducktail" ? -p[0] * 0.55 * low : 0;
+    const pts: V3[] = [];
+    for (let k = 0; k <= 4; k++) {
+      const t = k / 4;
+      const out =
+        0.0012 + (0.0014 + b.len * 0.55) * Math.sin(Math.min(1, t * 1.2 + 0.15) * Math.PI) ** 0.8;
+      pts.push([
+        p[0] + nn[0] * out + pull * t,
+        p[1] + nn[1] * out * 0.4 - len * t,
+        p[2] + nn[2] * out - 0.12 * len * t * (1 - low),
+      ]);
+    }
+    tube(
+      g,
+      pts,
+      (t) => (level ? 0.0052 : 0.0036) * (t < 0.3 ? 0.7 + t : 1 - 0.92 * ((t - 0.3) / 0.7) ** 1.5),
+      level ? 4 : 5,
+      [0, 255, (taken.length * 97) % 256, K.beard + 100],
+      [0, 0, 0, LOCK],
+      { flat: 1.5, side: [nn[2], 0, -nn[0]] },
+    );
+  }
+  g.mode = was;
 }
 
 // ── the paint ───────────────────────────────────────────────────────────────
@@ -507,6 +764,10 @@ const SOFT = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
 );
 const PLACES = ["armL", "armR", "legL", "legR", "neck", "chest"] as const;
 interface Paint {
+  /** Eye: height over and under its middle, and where a heavy lid cuts it off. */
+  lid: [number, number, number];
+  /** Where he looks (sideways, up), and how far his eyes are shut. */
+  look: THREE.Vector4;
   football?: FootballKit | undefined;
   skin: string;
   map: HairMap;
@@ -521,8 +782,10 @@ interface Paint {
 }
 const GLSL = `
 varying vec4 vK; varying vec4 vR; flat varying int vKind; float isSkin = 0.0;
-uniform sampler2D kitT; uniform vec3 toneC, lipC, hairC, tipC, beardC, browC, irisC, edgeC, bodyC, inkC, shoeC, accentC, soleC, sockC; uniform vec4 browK, markK; uniform vec3 rootK; uniform float cutK, gloveOn; uniform vec3 gloveC, pantsC, stripeC, cageC; uniform sampler2D shellT; uniform int sideK; uniform int inkOn[6];
-${HAIR_GLSL}
+uniform sampler2D kitT; uniform vec3 toneC, lipC, hairC, tipC, beardC, browC, irisC, edgeC, bodyC, inkC, shoeC, accentC, soleC, sockC; uniform vec4 browK, markK; uniform vec3 rootK; uniform vec4 lidK, lookK; uniform float cutK, gloveOn, coilK; uniform vec3 gloveC, pantsC, stripeC, cageC; uniform sampler2D shellT; uniform int sideK; uniform int inkOn[6];
+${HAIR_GLSL}${NOISE}
+/** Fine hairs, longer than they are wide. */
+float hairs( vec3 q ) { float a = atan( q.x, q.z - 0.018 ); return vn( vec2( a * 74.0, q.y * 190.0 ) ) * 0.6 + vn( vec2( a * 150.0, q.y * 330.0 ) ) * 0.4; }
 float aa( float d ) { float w = max( fwidth( d ) * 0.75, 1e-5 ); return 1.0 - smoothstep( -w, w, d ); }
 float h1( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
 // Bold flat tattoos, drawn from round (0..1) and along (heights).
@@ -554,17 +817,26 @@ float inkAt( vec3 r ) {
 }`;
 const PAINT = `
 int kind = vKind; float rough = 0.62; vec3 col; float rimK = 1.0; vec3 q = vec3( vR.x, vR.y - ${UP.toFixed(4)}, vR.z ); float ax = abs( vR.x );
-float open = mix( 0.74, 1.0, smoothstep( 0.15, 0.95, vK.x ) );
+float open = mix( kind == 0 ? 0.86 : 0.74, 1.0, smoothstep( 0.15, 0.95, vK.x ) );
 if ( kind == 0 ) {
-  isSkin = 1.0; float ear = vK.z; float ml = ax / 0.0275; float my = q.y - 0.8983 - 0.0021 * ml; float lip = aa( abs( my ) - 0.0090 * sqrt( max( 0.0, 1.0 - ml * ml ) ) * ( my > 0.0 ? 0.86 - 0.30 * exp( - ml * ml * 40.0 ) : 1.0 ) ) * step( 0.05, q.z ) * step( ml, 1.0 );
-  col = mix( toneC, lipC, lip );
-  col *= 1.0 - 0.62 * aa( abs( my + 0.0006 ) - 0.00075 ) * step( ax, 0.0265 ) * step( 0.05, q.z );
+  isSkin = 1.0; float ear = vK.z; float front = step( 0.028, q.z );
+  // Lips: his own skin, a little deeper above and rosier below, with a soft edge; then the line between them.
+  float ml = ax / 0.0238; float md = max( 0.0, 1.0 - ml * ml ); float my = q.y - 0.8987 - 0.0012 * ml * ml;
+  float upL = smoothstep( 0.0012, -0.0006, my - 0.0056 * pow( md, 0.7 ) * ( 0.84 + 0.30 * exp( - pow( ( ml - 0.30 ) / 0.22, 2.0 ) ) ) ) * step( 0.0, my );
+  float loL = smoothstep( 0.0014, -0.0006, - my - 0.0072 * pow( md, 0.8 ) ) * step( my, 0.0 );
+  float lip = ( upL + loL ) * front * step( ml, 1.02 );
+  col = mix( toneC, lipC, clamp( upL * 0.62 + loL * 0.85, 0.0, 1.0 ) * front * step( ml, 1.02 ) ); col *= 1.0 - 0.16 * upL * front * step( ml, 1.02 );
+  col *= 1.0 + 0.16 * front * exp( - pow( ( my + 0.0040 ) / 0.0016, 2.0 ) - ml * ml * 5.0 );
+  col *= 1.0 - 0.30 * front * exp( - pow( ( my + 0.0095 ) / 0.0022, 2.0 ) - ml * ml * 3.0 );
+  col *= 1.0 - 0.78 * front * aa( abs( my ) - 0.00085 * ( 1.0 - 0.55 * ml ) ) * step( ml, 1.0 );
+  col *= 1.0 - 0.34 * front * exp( - pow( ( ax - 0.0246 ) / 0.0018, 2.0 ) - pow( ( q.y - 0.9000 ) / 0.0026, 2.0 ) );
+  col *= 1.0 - 0.62 * smoothstep( 1.0, 0.55, length( ( vec3( ax, q.yz ) - vec3( 0.0074, 0.9142, 0.0885 ) ) * vec3( 230.0, 330.0, 130.0 ) ) );
   float face = smoothstep( 0.866, 0.876, q.y ) * step( 0.02, q.z );
   // Warm cheeks, nose and ears: one soft tint each.
   float warm = exp( - dot( ( vec3( ax, q.yz ) - vec3( 0.043, 0.921, 0.050 ) ) * vec3( 48.0, 62.0, 30.0 ), ( vec3( ax, q.yz ) - vec3( 0.043, 0.921, 0.050 ) ) * vec3( 48.0, 62.0, 30.0 ) ) ) + 0.7 * exp( - dot( ( q - vec3( 0.0, 0.922, 0.095 ) ) * 75.0, ( q - vec3( 0.0, 0.922, 0.095 ) ) * 75.0 ) ) + 0.6 * ear;
   col *= mix( vec3( 1.0 ), vec3( 1.10, 0.82, 0.76 ), clamp( warm, 0.0, 1.0 ) * ( 0.42 + 0.58 * markK.z ) );
   if ( face > 0.0 && markK.x + markK.y > 0.0 ) {
-    vec2 c = vec2( q.x, q.y ) * 190.0; vec2 h = vec2( h1( floor( c ) ), h1( floor( c ) + 7.0 ) ); float band = exp( - pow( ( q.y - 0.927 ) / 0.013, 2.0 ) );
+    vec2 c = vec2( q.x, q.y ) * 170.0; vec2 h = vec2( h1( floor( c ) ), h1( floor( c ) + 7.0 ) ); float band = exp( - pow( ( q.y - 0.927 ) / 0.013, 2.0 ) );
     col *= mix( 1.0, 0.66, aa( length( fract( c ) - 0.5 - ( h - 0.5 ) * 0.5 ) - 0.20 ) * step( h.x, markK.x * 0.75 * band ) );
     vec2 c2 = q.xy * 42.0; vec2 h2 = vec2( h1( floor( c2 ) + 3.0 ), h1( floor( c2 ) + 11.0 ) );
     col *= mix( 1.0, 0.30, aa( length( fract( c2 ) - 0.5 - ( h2 - 0.5 ) * 0.6 ) - 0.055 ) * step( h2.x, markK.y * 0.30 ) );
@@ -573,30 +845,59 @@ if ( kind == 0 ) {
   if ( gloveOn > 0.5 && ax > 0.2 && vR.y < 0.75 ) { float gl = downArm( vR.xyz ) + 0.006; float g = aa( - gl ); col = mix( col, mix( gloveC, edgeC, aa( abs( gl - 0.006 ) - 0.0035 ) ), g ); isSkin *= 1.0 - g; }
   float hs = hairAt( q, ear ) * stripAt( q ); float fd = fadeAt( q );
   float wv = patK == 1 ? 0.62 + 0.38 * smoothstep( -0.3, 0.3, sin( distance( q, vec3( 0.0, 1.03, -0.03 ) ) * 640.0 + 1.2 * sin( q.x * 120.0 ) ) ) : 1.0;
-  col = mix( col, hairC, hs * mix( fadeK.z, 1.0, fd ) * rootK.x * wv );
-  col = mix( col, beardC, beardAt( q, lip, ear ) * rootK.y );
+  float hr = hairs( q ); float grow = hs * mix( fadeK.z, 1.0, fd ) * rootK.x * wv;
+  col = mix( col, hairC * ( 0.62 + 0.62 * hr ), clamp( grow * 1.5 - ( 1.0 - hr ) * 0.75 * ( 1.0 - grow * 0.75 ), 0.0, 0.96 ) );
+  float bd = beardAt( q, lip, ear ); float br0 = bd * rootK.y;
+  col = mix( col, beardC * ( 0.62 + 0.62 * hr ), clamp( br0 * 1.45 - ( 1.0 - hr ) * 0.8 * ( 1.0 - br0 * 0.7 ), 0.0, 0.94 ) );
   // Brows: one bold stroke each, thick by the nose and tapering out.
   float bx = ( ax - 0.0305 ) / browK.z; float mid = 0.9735 + browK.y * ( 1.0 - ( bx - 0.25 ) * ( bx - 0.25 ) ) + browK.w * ( ax - 0.0305 );
   float br = max( abs( q.y - mid ) - browK.x * 0.5 * sqrt( clamp( 1.0 - pow( max( abs( bx ), 0.0 ), 5.0 ), 0.0, 1.0 ) ) * mix( 1.12, 0.62, smoothstep( -0.6, 1.0, bx ) ), ( abs( bx ) - 1.0 ) * 0.02 );
-  float b = aa( br ) * step( 0.03, q.z );
+  float hb = vn( vec2( ( ax * 0.86 + q.y * 0.5 ) * 1150.0, ( q.y * 0.86 - ax * 0.5 ) * 260.0 ) ); float b = aa( br + ( hb - 0.6 ) * 0.0008 ) * step( 0.03, q.z ) * mix( 0.93, 1.0, hb );
   if ( cutK > 0.5 && q.x > 0.0 ) { float s = abs( q.x + ( q.y - 0.972 ) * 0.35 - 0.0400 ); if ( cutK > 1.5 ) s = min( s, abs( q.x + ( q.y - 0.972 ) * 0.35 - 0.0352 ) ); b *= smoothstep( 0.0007, 0.0011, s ); }
   col = mix( col, browC, b );
-  rough = mix( 0.52 - 0.14 * lip, 0.95, max( b, max( hs * 0.8, beardAt( q, lip, ear ) * step( 0.4, rootK.y ) ) ) ); col *= mix( vec3( open, open * mix( open, 1.0, 0.4 ), open * mix( open, 1.0, 0.4 ) ), vec3( open ), 0.4 );
-} else if ( kind == 1 ) {
-  vec2 e = ( vMapUv - 0.5 ) * 2.0; float r = length( e ); float w = max( fwidth( r ), 0.002 );
-  col = vec3( 0.93, 0.93, 0.92 );
-  vec3 ic = mix( irisC * 1.9 + 0.02, irisC * 0.55, smoothstep( -0.42, 0.36, e.y ) );
-  col = mix( irisC * 0.18, col, smoothstep( 0.55 - w, 0.55 + w, r ) );
-  col = mix( ic, col, smoothstep( 0.47 - w, 0.47 + w, r ) );
-  col = mix( vec3( 0.008 ), col, smoothstep( 0.26 - w, 0.26 + w, r ) );
-  col *= mix( 0.42, 1.0, smoothstep( 0.46, 0.20, e.y ) );
-  col = mix( vec3( 1.5 ), col, smoothstep( 0.115 - w, 0.115 + w, length( e - vec2( -0.17, 0.19 ) ) ) );
-  rough = 0.16; rimK = 0.0;
+  rough = mix( 0.56 - 0.12 * lip, 0.95, max( b, max( hs * 0.8, bd * step( 0.4, rootK.y ) ) ) );
+  col *= mix( vec3( open, open * mix( open, 1.0, 0.4 ), open * mix( open, 1.0, 0.4 ) ), vec3( open ), 0.4 );
+  // The eye: drawn, so it is as sharp as the screen from any distance. u goes out from his nose, v up.
+  float u = ax - 0.0318, v = q.y - 0.9428 - 0.13 * u; float sd = q.x < 0.0 ? -1.0 : 1.0; float s = abs( u ) / 0.0202;
+  if ( front > 0.5 && s < 1.45 && abs( v ) < 0.030 ) {
+    float t = clamp( abs( u + 0.0016 ) / 0.0202, 0.0, 1.0 );
+    float up0 = min( lidK.x * pow( 1.0 - pow( t, 2.4 ), 0.72 ), lidK.z - 0.05 * max( u, 0.0 ) ), dn = - lidK.y * pow( 1.0 - pow( clamp( abs( u - 0.0022 ) / 0.0202, 0.0, 1.0 ), 2.6 ), 0.8 );
+    float up = mix( up0, dn + 0.0004, lookK.z ); float edge = aa( s - 1.0 );
+    // The fold over it, and the shade it lies in.
+    float fold = up0 + 0.0050 - 0.0016 * t; col *= 1.0 - 0.42 * exp( - pow( ( v - fold ) / 0.0009, 2.0 ) ) * smoothstep( 1.28, 0.75, s );
+    col *= 1.0 - 0.20 * smoothstep( 0.0, 0.0012, fold - v ) * step( up, v ) * smoothstep( 1.15, 0.8, s );
+    col *= 1.0 - 0.22 * exp( - pow( ( v - dn + 0.0042 ) / 0.0018, 2.0 ) ) * smoothstep( 1.1, 0.5, s );
+    float e = aa( max( v - up, dn - v ) ) * edge;
+    vec3 ec = vec3( 0.90, 0.885, 0.87 ) * ( 1.0 - 0.30 * smoothstep( 0.45, 1.0, s ) );
+    vec2 c = vec2( u + 0.0014 - lookK.x * sd, v + 0.0002 - lookK.y ); float rr = length( c ), an = atan( c.y, c.x );
+    vec3 ic = mix( irisC * 2.4 + 0.035, irisC * 0.75, smoothstep( -0.0075, 0.0060, c.y ) ) * ( 0.82 + 0.36 * vn( vec2( an * 5.0 + 20.0, rr * 420.0 ) ) );
+    ec = mix( irisC * 0.16, ec, smoothstep( 0.0099, 0.0106, rr ) ); ec = mix( ic, ec, smoothstep( 0.0087, 0.0096, rr ) ); ec = mix( vec3( 0.006 ), ec, smoothstep( 0.0045, 0.0051, rr ) );
+    ec *= mix( 0.34, 1.0, smoothstep( 0.0002, 0.0058, up - v ) );
+    vec2 g = vec2( c.x * sd, c.y ); ec = mix( vec3( 1.25 ), ec, smoothstep( 0.0021, 0.0026, length( g - vec2( -0.0036, 0.0042 ) ) ) ); ec += 0.30 * irisC * smoothstep( 0.0022, 0.0, length( g - vec2( 0.0036, -0.0042 ) ) );
+    ec = mix( ec, vec3( 0.66, 0.36, 0.33 ), 0.75 * smoothstep( 0.0030, 0.0010, length( vec2( u + 0.0186, ( v + 0.0008 ) * 0.8 ) ) ) );
+    col = mix( col, ec, e ); isSkin *= 1.0 - e; rough = mix( rough, 0.14, e );
+    // Lashes: thin by the nose, heavier outside, with a small turn-up; and a soft line below.
+    float th = mix( 0.0011, 0.0031, smoothstep( -0.018, 0.017, u ) ); float wing = up + smoothstep( 0.013, 0.024, u ) * 0.0026;
+    float la = aa( max( wing - 0.0005 - v, v - wing - th * smoothstep( 1.16, 0.92, s ) ) ) * step( s, u < 0.0 ? 1.0 : 1.16 );
+    col = mix( col, vec3( 0.022, 0.015, 0.013 ), la ); rough = mix( rough, 1.0, la );
+    col = mix( col, toneC * vec3( 0.30, 0.22, 0.20 ), 0.62 * aa( abs( v - dn ) - 0.00042 ) * edge );
+  }
 } else if ( kind == ${K.hair} || kind == ${K.beard} ) {
-  if ( kind == ${K.beard} && beardAt( vR.xyz, 0.0, 0.0 ) < 0.5 ) discard;
-  col = kind == ${K.beard} ? beardC : mix( hairC, tipC, smoothstep( 0.45, 0.62, vK.x ) );
-  if ( vR.w > 0.5 ) col = mix( col * 0.42, col * 1.12 + 0.012, vK.y );
-  col *= mix( 0.78, 1.06, smoothstep( 0.0, 0.8, vK.x ) ) * ( vR.w > 0.5 ? mix( 0.8, 1.0, smoothstep( 0.0, 0.012, vR.y - lineAt( azOf( vR.xyz ) ).x ) ) : 1.0 ); rough = 0.86; rimK = 1.5;
+  if ( kind == ${K.beard} && vR.w < 1.5 && beardAt( vR.xyz, 0.0, 0.0 ) < 0.5 ) discard;
+  vec3 base = kind == ${K.beard} ? beardC : mix( hairC, tipC, smoothstep( 0.45, 0.62, vK.x ) ); float lit;
+  if ( vR.w > 2.5 ) { lit = mix( 0.30, 1.42, smoothstep( 0.35, 1.0, vK.x ) ) * ( 0.86 + 0.28 * vK.z ); }
+  else if ( vR.w > 1.5 ) {
+    // A sculpted lock: grooves along it, dark where it starts, light where it turns.
+    float gr = 0.5 + 0.5 * sin( vMapUv.x * 6.2832 * 3.0 + vK.z * 9.0 ); lit = mix( 0.52, 1.18, smoothstep( 0.0, 0.45, vK.x ) ) * mix( 0.76, 1.14, gr ) * ( 0.82 + 0.36 * vK.z );
+  } else if ( vR.w > 0.5 ) { vec2 k = vec2( atan( vR.x, vR.z - 0.018 ) * 23.0, acos( clamp( ( vR.y - 0.938 ) / 0.09, -1.0, 1.0 ) ) * 26.0 ); vec2 ci = floor( k ); float cd = 1.0;
+    for ( int j = -1; j <= 1; j++ ) for ( int i = -1; i <= 1; i++ ) { vec2 o = vec2( float( i ), float( j ) ); vec2 w = o + h22( ci + o ) - fract( k ); cd = min( cd, dot( w, w ) ); }
+    lit = mix( 0.46, 1.06, vK.y ) * mix( 0.70 + 0.55 * hairs( vR.xyz ), mix( 1.34, 0.44, smoothstep( 0.0, 0.62, cd ) ), coilK ); }
+  else if ( kind == ${K.beard} ) { lit = 0.60 + 0.62 * hairs( vR.xyz ); }
+  else {
+    // Braids and locs: wound round.
+    float tw = vK.y * 3.19; float ro = tw > 1.5 ? abs( sin( vMapUv.y * 1.25 + ( vMapUv.x < 0.5 ? 1.0 : -1.0 ) * vMapUv.x * 6.283 ) ) : 0.5 + 0.5 * sin( vMapUv.y * 1.7 + vMapUv.x * 6.283 ); lit = mix( 0.50, 1.20, ro ) * ( 0.84 + 0.32 * vK.z );
+  }
+  col = base * lit; rough = 0.74; rimK = 1.5;
 } else if ( kind == ${K.tie} ) { col = edgeC; }
 else if ( kind == ${KIND.kit} ) {
   bool front = vR.z > -0.004; vec2 uv = vec2( ( front ? vR.x : - vR.x ) / 0.30 + 0.5, ( vR.y - 0.575 ) / 0.30 );
@@ -641,13 +942,25 @@ else if ( kind == ${KIND.shoe} ) {
 } else { col = vR.rgb * mix( 0.7, 1.0, vK.x ); rough = kind == ${KIND.rubber} ? 0.3 : 0.75; }
 diffuseColor.rgb = col;`;
 const tint = (hex: string) => new THREE.Color(hex);
+/** Black hair painted black shows no shape at all: the darkest are lifted to a soft warm black. */
+function strandTint(hex: string): THREE.Color {
+  const c = tint(hex);
+  return c.lerp(
+    new THREE.Color("#54443b"),
+    0.17 * (1 - smooth((c.r * 0.3 + c.g * 0.59 + c.b * 0.11) / 0.09)),
+  );
+}
 function skinTone(hex: string): THREE.Color {
   const c = tint(hex);
   const h = c.getHSL({ h: 0, s: 0, l: 0 });
   // His own tone, clean and a little richer; the palest held back from the lights.
   // (Warm lamps add a lot of orange of their own to light skin.)
   const light = clamp((h.l - 0.3) / 0.35);
-  c.setHSL(h.h + 0.006 * light, Math.min(1, h.s * lerp(1.1, 0.72, light) + 0.02), Math.min(0.68, h.l * 1.12));
+  c.setHSL(
+    h.h + 0.006 * light,
+    Math.min(1, h.s * lerp(1.1, 0.92, light) + 0.02),
+    Math.min(0.64, h.l * lerp(1.12, 0.98, light)),
+  );
   return c;
 }
 function bodyMat(
@@ -668,7 +981,10 @@ function bodyMat(
   const lipC = tone
     .clone()
     .multiply(
-      new THREE.Color(1, 1, 1).lerp(new THREE.Color().setRGB(0.98, 0.5, 0.5), clamp(0.55 + lum)),
+      new THREE.Color(1, 1, 1).lerp(
+        new THREE.Color().setRGB(0.94, 0.6, 0.58),
+        clamp(0.62 + lum * 0.5),
+      ),
     );
   const b = BROW[clamp(Math.round(l.brow.style), 0, 11)]!;
   const natural = tint(l.beard).getHSL({ h: 0, s: 0, l: 0 });
@@ -678,17 +994,21 @@ function bodyMat(
     kitT: { value: kitPic },
     toneC: { value: tone },
     lipC: { value: lipC },
-    hairC: { value: tint(l.hair) },
-    tipC: { value: tint(l.tips ?? l.hair) },
-    beardC: { value: tint(l.beard) },
+    hairC: { value: strandTint(l.hair) },
+    tipC: { value: strandTint(l.tips ?? l.hair) },
+    beardC: { value: strandTint(l.beard) },
     browC: {
-      value: tint(
-        l.brow.color ?? (natural.s > 0.55 && natural.l > 0.2 ? "#241812" : l.beard),
-      ).multiplyScalar(0.8),
+      value: tint(l.brow.color ?? (natural.s > 0.55 && natural.l > 0.2 ? "#241812" : l.beard)).lerp(
+        new THREE.Color("#3a2c25"),
+        0.06,
+      ),
     },
     browK: {
       value: new THREE.Vector4(b[0] / 1000 + 0.0012, b[1] / 1000, b[2] / 1000, b[3] / 1000),
     },
+    lidK: { value: new THREE.Vector4(l.lid[0], l.lid[1], l.lid[2], 0) },
+    lookK: { value: l.look },
+    coilK: { value: (l.map.h.curl ?? 0) >= 0.8 ? 1 : 0 },
     cutK: { value: l.brow.cut === "two" ? 2 : l.brow.cut === "one" ? 1 : 0 },
     irisC: { value: tint(l.eye) },
     markK: {
@@ -738,7 +1058,7 @@ function bodyMat(
         "{ float rim = smoothstep( 0.58, 0.84, 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ) ) * ( 0.3 + 0.7 * saturate( normal.y + 0.25 ) ); outgoingLight += ( diffuseColor.rgb * 0.75 + 0.07 ) * rim * 0.6 * rimK; }\n#include <opaque_fragment>",
       );
   };
-  m.customProgramCacheKey = () => "arcade-1";
+  m.customProgramCacheKey = () => "arcade-2";
   return m;
 }
 /** The front and back of his shirt, side by side. */
@@ -814,11 +1134,15 @@ const HELD: Record<string, number> = {
   "jaw+": 0.5,
   square: 0.5,
   tri: 0.55,
-  "nose+": 0.75,
+  "nose+": 0.6,
   "nlen+": 0.6,
   "chin+": 0.6,
   "headl+": 0.7,
   epi: 0.6,
+  afro: 0.55,
+  "flare+": 0.5,
+  "nball+": 0.5,
+  "bridge+": 0.7,
   "lids+": 0.6,
   "age+": 0.7,
 };
@@ -937,7 +1261,6 @@ export function makeArcade(
         : y > top - 0.012;
     },
   });
-  part(shaped(d["eyes"]!, w), K.eye);
   if (fb && pd) {
     part(shaped(pd["fjersey"]!, w), K.fshirt);
     part(shaped(pd["fpants"]!, w), K.fpants);
@@ -1023,7 +1346,29 @@ export function makeArcade(
   if (map.h.len > 0.0026 && !lid) {
     g.mode = "hair";
     const band = l.bust ? null : bandOf(l.gear, 0.0245, 1.25);
-    mop(g, skull, plain, map, map.h, level, l.seed % 97, band);
+    const h = map.h;
+    const curly = (h.curl ?? 0) >= 0.8 && h.len > 0.0075 && !h.flat && !h.locks && !h.pat;
+    const combed =
+      !curly &&
+      !h.flat &&
+      !h.pat &&
+      h.len > 0.0068 &&
+      !(h.locks && h.locks.go !== "bun" && h.locks.go !== "pony");
+    // What shows between locks and curls is lower and darker.
+    mop(
+      g,
+      skull,
+      plain,
+      map,
+      level < 2 && (curly || combed)
+        ? { ...h, len: h.len * (h.strip ? 0.9 : curly ? ((h.tuft ?? 0) < 0.6 ? 0.86 : 0.55) : 0.6) }
+        : h,
+      level,
+      l.seed % 97,
+      band,
+    );
+    if (level < 2 && curly) curls(g, skull, map, h, level, l.seed % 97, band);
+    if (level < 2 && combed) sweep(g, skull, map, h, level, l.seed % 97, band);
     if (map.h.locks) locks(g, skull, { map, level, seed: l.seed, band }, map.h);
   } else if (lid && level < 2 && /hang|ribbon|tails/.test(map.h.locks?.go ?? "")) {
     // Long locks come out from under the helmet.
@@ -1036,11 +1381,24 @@ export function makeArcade(
     );
   }
   g.mode = "raw";
-  if (map.b.len > 0.0016 && (level < 2 || map.b.len > 0.003)) whiskers(g, skin, map);
+  if (map.b.len > 0.0016 && (level < 2 || map.b.len > 0.003)) whiskers(g, skin, map, level);
   const pic = letters(l.kit, l.bust ? 32 : [1024, 512, 256][level]!, fb);
   const shell = fb?.helmet ? shellPic(fb.helmet) : null;
+  const lids = clamp(
+    1 +
+      (w["open+"] ?? 0) * 0.3 -
+      (w["open-"] ?? 0) * 0.32 -
+      (w["epi"] ?? 0) * 0.16 -
+      (w["asia"] ?? 0) * 0.08,
+    0.5,
+    1.5,
+  );
+  const heavy2 = (w["lids+"] ?? 0) * 0.0034 - (w["lids-"] ?? 0) * 0.002;
+  const gaze = new THREE.Vector4(0, 0, 0, 0);
   const mat = bodyMat(
     {
+      lid: [0.0118 * lids, 0.0088 * (0.6 + 0.4 * lids), 0.0104 * lids - heavy2],
+      look: gaze,
       football: fb,
       skin: l.ap.skin,
       map,
@@ -1062,6 +1420,22 @@ export function makeArcade(
   mesh.frustumCulled = false;
   mesh.layers.enable(1);
   ath.bindHeights(mesh);
+  // He blinks, and glances about a little: only a number the paint reads.
+  if (level < 2 && !(globalThis as { ARCADE_STILL?: boolean }).ARCADE_STILL) {
+    const off = (l.seed % 997) / 97;
+    mesh.onBeforeRender = () => {
+      const t = performance.now() / 1000 + off;
+      const n = Math.floor(t / 3.4);
+      const at = (Math.imul(n + l.seed, 2654435761) >>> 20) / 4096;
+      const b = t - n * 3.4 - 0.4 - at * 2.4;
+      gaze.z = b > 0 && b < 0.17 ? Math.sin((b / 0.17) * Math.PI) ** 0.6 : 0;
+      const look = Math.floor(t / 1.9);
+      const h = (k: number) => (Math.imul(look * 7 + k + l.seed, 2246822519) >>> 21) / 2048 - 0.5;
+      const e = 1 - Math.exp(-0.3);
+      gaze.x += (h(1) * 0.0058 - gaze.x) * e;
+      gaze.y += (h(2) * 0.0024 - gaze.y) * e;
+    };
+  }
   return {
     meshes: [mesh],
     dispose() {

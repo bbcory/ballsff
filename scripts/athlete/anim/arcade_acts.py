@@ -60,9 +60,9 @@ def finish(C, base, L, Rl, N, E, ball, right, left, legs, hips=(), spine=(), che
     tip = curve([(k[0], big(k[3], 1.7)) for k in hips] or [(0, 0)], n)[:, 0]
     path = curve(at, n) if at else np.zeros((n, 3))
     if two or still:
-        ks = [(0, 0.44, 0.30), (L * 0.55, 0.375, 0.42), (L, 0.545, 0.05)]
+        ks = [(0, 0.45, 0.28), (L - 7, 0.44, 0.30), (L - 3, 0.335 if 8 < L <= 10 else 0.42, 0.52 if 8 < L <= 10 else 0.3), (L, 0.545, 0.05)]
     else:
-        ks = [(0, 0.475, 0.30), (L - 5, 0.455, 0.34), (L - 3, 0.445, 0.24), (L, 0.55, 0.02)]
+        ks = [(0, 0.475, 0.30), (L - 7, 0.46, 0.32), (L - 3, 0.375, 0.42), (L, 0.55, 0.0)]
     ks += [(L + 4, 0.562, 0.0), (N - 1, 0.55, 0.06), (N + 4, 0.385, 0.42), (N + 8, 0.43, 0.32), (E, 0.455, 0.25)]
     body = curve([(k[0], k[1:]) for k in ks], n)
     back = curve([(0, -0.03), (L, 0), (N, 0), (N + 4, -0.085), (E, -0.05)], n)[:, 0]
@@ -92,11 +92,18 @@ def finish(C, base, L, Rl, N, E, ball, right, left, legs, hips=(), spine=(), che
     if abs(turn[N:]).max() > 0.05:
         done = [g for g in range(N, n) if abs(turn[g:] - turn[-1]).max() < 0.03]
         m.c[N : done[0] if done else n] = 0
+    # The wind-up: the ball swung down past his knee as he sinks, and up with him. (The ones with steps have their own.)
+    if L <= 10 and L > 8:
+        side = 0.0 if left and right and left[1] == right[1] and two else -0.17
+        first = ball[0][1]
+        ball = [(0, first), (L - 7, (first[0] + side * 0.6, min(first[1], 0.52), 0.20)), (L - 4, (side, 0.36, 0.13 if side else 0.26)), (L - 2, (side * 0.9, 0.46, 0.20 if side else 0.26)), *[(g, p_) for g, p_ in ball if g >= L]]
+        spine = [(0, 0.12, 0, 0), (L - 4, 0.24, side * 1.2, -side * 0.6), *[k for k in spine if k[0] >= L]]
+        m.q[:, ID["spine"]] = mul(axis(Y, curve([(0, 0), (L - 4, side * 1.6), (L, 0), (n - 1, 0)], n)[:, 0]), m.q[:, ID["spine"]])
     # the ball swung wider on its way, and let go exactly where it was
     far = lambda g: 1 + 0.12 * np.clip(min(g, Rl - g) / 4, 0, 1)
     # (Bent over it to load, he has it under his chin and not in it.)
     if two or still:
-        ball = [(g, (p[0], p[1] - 0.17 if g < L * 0.75 and 0.64 < p[1] < 0.95 else p[1], p[2])) for g, p in ball]
+        ball = [(g, (p[0], p[1] - 0.17 if g < L * 0.75 and 0.64 < p[1] < 0.78 else p[1], p[2])) for g, p in ball]
     # (Past his face it is held well out in front of it.)
     out_ = lambda g, p: max(p[2] * far(g), 0.27) if 0.8 < p[1] < 1.12 and p[2] > 0.1 and abs(p[0]) < 0.14 and g < Rl - 3 and abs(turn).max() < 1 else p[2] * far(g)
     m.ballpath([*[(g, (p[0] * far(g), p[1], out_(g, p))) for g, p in ball], (E, ball[-1][1])], Rl)

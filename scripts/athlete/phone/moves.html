@@ -1,0 +1,5 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Moves</title></head><body style="margin:0;background:#0f1218"><div id="root"></div><script type="module">
+if (localStorage.getItem("bb-arcade") === null) localStorage.setItem("bb-arcade", "1");
+const [{ createRoot }, { createElement }, { Moves }] = await Promise.all([import("react-dom/client"), import("react"), import("./moves.tsx")]);
+createRoot(document.getElementById("root")).render(createElement(Moves));
+</script></body></html>

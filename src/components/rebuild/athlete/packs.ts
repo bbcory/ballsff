@@ -5,6 +5,7 @@
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { BONES } from "./athlete-data";
 import { PACKS, type PackId } from "./packs/index";
+import NOT_YET from "./packs/not-yet";
 
 export type { PackId };
 type Sport = "nba" | "nfl";
@@ -45,6 +46,9 @@ const sportOf = (p: string) => p.slice(0, 3) as Sport;
 /** Which pack each move is in. */
 const home: Record<Sport, Map<string, PackId>> = { nba: new Map(), nfl: new Map() };
 for (const p of Object.keys(PACKS) as PackId[]) for (const id of Object.keys(PACKS[p].like)) home[sportOf(p)].set(id, p);
+/** Those the bar has turned down: never picked in a game. */
+const down: Record<Sport, Set<string>> = { nba: new Set(), nfl: new Set() };
+for (const [p, ids] of Object.entries(NOT_YET)) for (const id of ids) down[sportOf(p)].add(id);
 const files = new Map<PackId, PackFile>();
 const open: Record<Sport, Map<string, PackClip>> = { nba: new Map(), nfl: new Map() };
 
@@ -85,7 +89,7 @@ export function openMove({ keep, d }: PackFile, r: PackRow): PackClip {
       }
       A[at + 3] = Math.round(Math.sqrt(Math.max(0, left)) * 32767);
     }
-    for (let k = 0; k < 3; k++) A[o + NB * 4 + k] = now[N * 3 + k]! * 5;
+    for (let k = 0; k < 3; k++) A[o + NB * 4 + k] = Math.max(-32767, Math.min(32767, now[N * 3 + k]! * 5));
     A[o + NB * 4 + 3] = feet;
     // The frames between.
     const a = was * SIZE;
@@ -131,15 +135,17 @@ export function packClip(id: string, sport: Sport): PackClip | undefined {
   open[sport].set(id, made);
   return made;
 }
+/** Every move of a pack that is here, with its plain name (the second and third men of a tackle have none). */
+export const packNames = (p: PackId): [id: string, name: string][] => Object.entries(files.get(p)?.moves ?? {}).map(([id, r]) => [id, r.name]);
 /** The core move it stands in for (itself, if it is one). */
 export function likeOf(id: string, sport: Sport): string {
   const p = home[sport].get(id);
   return p ? PACKS[p].like[id]! : id;
 }
-/** Is this move here now? (A core move always is.) */
+/** Is this move here now, and good enough for a game? (A core move always is.) */
 export const has = (id: string, sport: Sport) => {
   const p = home[sport].get(id);
-  return !p || files.has(p);
+  return !p || (files.has(p) && !down[sport].has(id));
 };
 /** Whichever to play: the move, or what it is like while its pack is still on its way. Ask once, as the move starts: the
  *  answer changes when the pack comes. */

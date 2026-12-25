@@ -1,0 +1,51 @@
+"""Makes football's packs (docs/arcade-packs.md): blender -b --python build_packs.py -- jukes tackles (none named = all). The core has to be
+built first: a pack names core moves its own stand in for."""
+import hashlib, os, pickle, sys
+
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")]
+import astand
+
+astand.make()
+import arcade, atackle, pack, tackle
+from kit import *
+
+CACHE = os.path.join(REPO, "../source/football/cache")
+F = lambda *n: "".join(open(os.path.join(HERE_F, x), encoding="utf8").read() for x in n)
+ground = lambda k: k in arcade.GR
+
+
+def kept(k, f, src):
+    p = os.path.join(CACHE, f"pk-{k}-{hashlib.sha1(src.encode()).hexdigest()[:12]}.pkl")
+    if not os.path.exists(p):
+        with open(p, "wb") as o:
+            pickle.dump(f(), o)
+    return pickle.load(open(p, "rb"))
+
+
+def make(name):
+    M = __import__(f"pk_{name}")
+    src = F(f"pk_{name}.py", "kit.py", "phys.py", "act.py", "amoves.py", "arcade.py", "atackle.py", "tackle.py")
+    out = {}
+    for k, (f, like, title) in M.MOVES.items():
+        if f is None or getattr(f, "hit", False):
+            g = f or {**tackle.ALL, **atackle.ALL}[k]
+            men = kept(k, lambda: atackle.stop(k, tackle.men(*g())), src)
+            ground_ = True
+        else:
+            f.__name__ = k
+            r = kept(k, lambda: arcade.raw(f)(), src)
+            men, ground_ = r if isinstance(r, list) else [r], getattr(f, "ground", False)
+        men = [dict(m) for m in men]
+        men[0].update(like=like, name=title, **({"ground": True} if ground_ else {}))
+        for m in men[1:]:
+            m["ground"] = ground_
+        out[k] = men
+    pack.write(f"nfl-{name}", out)
+    # (For clips.html, which shows moves by themselves.)
+    save(out, f"pk_{name}")
+
+
+if __name__ == "__main__":
+    a = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    for x in a or ["jukes", "tackles"]:
+        make(x)
