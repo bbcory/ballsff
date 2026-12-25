@@ -460,6 +460,8 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
         if(lit&&!on){on=true;t0=performance.now();log=[];was='';window.__fast=0;window.__lit=(window.__lit||0)+1}
         if(on){const me=s.me?.();const r=me&&__court.rigs[me.i];const k=(r?.ath?.playing||'-')+' | '+s.phase+' | '+(__court.underArt?.mesh.visible?'emblem under him':'no emblem')+' | '+(document.querySelector('.cr-call')?'call':'');if(k!==was){was=k;log.push(((performance.now()-t0)/1000).toFixed(2)+'s '+k)}if(performance.now()-t0>3500){on=false;window.__took.push(log);window.__fast=1}}
         requestAnimationFrame(tick)};requestAnimationFrame(tick)})()`);
+    // (Basketball: the thumb the balance scripts play with, or he never does enough to earn one.)
+    if (sport === "nba") await g.eval(`(async()=>{const [B,R,S]=await Promise.all([import('/src/lib/rebuild/nba/play/bot.ts'),import('/src/lib/games/rng.ts'),import('/src/lib/rebuild/nba/play/sim.ts')]);clearInterval(window.__bot);const rng=R.makeRng(5),of=new WeakMap(),f=S.HoopSim.prototype.step;S.HoopSim.prototype.step=function(){if(this.career){let t=of.get(this);if(!t)of.set(this,(t=new B.WholeThumb(this,this.career.team,rng,'sharp','sharp')));t.press()}return f.call(this)}})()`);
     await g.eval("window.__fast=1");
     const t0 = Date.now();
     let n = 0;
