@@ -48,6 +48,35 @@ You start as the middle linebacker unless you have chosen someone else: he is in
 - **The hit**: a runner about to meet you shows CUT or POWER. WRAP beats a cut, HIT beats power. A timed HIT on the right man
   puts him on his back and can jar the ball loose; a HIT on a man who cuts is a whiff, and you're on the ground.
 
+## Person against person
+Against the computer the cues are its plan. Against a person they are **what he has really pressed**, so he can be read, and he can lie.
+
+**The runner and the man in front of him.** Three things a defender can be doing, three answers:
+| The defender | What the runner sees | Beaten by | Beats |
+|---|---|---|---|
+| pressed HIT: loads for a fifth of a second, then dives | ▲ LOW from the press | HURDLE (JUKE and SPIN help) | POWER |
+| pressed WRAP: squares up for half a second, slower | WRAP | POWER (SPIN helps) | JUKE, HURDLE |
+| pressed nothing | ■ SQUARE or ● SIDE, from where he really is | JUKE or POWER | HURDLE |
+
+- **The runner's cue is his last press.** A move shows as CUT or POWER for as long as it lasts, about four tenths of a second.
+- **Faking.** The defender can cancel a loaded HIT into a WRAP. The runner can press one move early and change it once. Both
+  cost something: a defender who fakes has given up the HIT, a runner's second move is worth a third less.
+- **Early or late.** Pressed early you can be read and answered. Pressed late you can't, but you are guessing too. That is the game.
+
+**The quarterback and the man in coverage.** The gold line goes to whoever the passer is really pulling toward. He can look one man
+off and throw to another; the defender can JUMP what he sees or wait. Holding a look longer makes the throw better and easier to read.
+
+**Mashing loses.** Every press tires the next one. A tired move is worse than none (he stumbles into the tackle), and tired legs are
+slow. A missed HIT is a man on the ground. One SWAT, PICK or CATCH too soon is free; hammering it
+uses up your jump, or your timing, for that ball.
+
+**Nobody wins by waiting.** Pressing nothing on offense is an ordinary tackle. On defense it is an arm tackle, worse than either real
+one. A passer who holds the ball meets a free rusher in about three and a half seconds.
+
+**Delay.** The far player's presses carry the moment he was looking at. At contact, and as a ball arrives, the down holds still for up
+to 150 ms (it looks like the hit stopping the picture) so that press can get there, and it is judged against that moment. A press made
+after contact doesn't count for either player, so the hold is no use to the one with no delay. Off unless the match sets it.
+
 ## The meter
 Both sides have one, and it fills only by doing things: beating a tackler, a timed catch, a perfect ball, a big hit, a swat, a
 sack, winning a block, jumping a route. Turnovers and touchdowns against you drain it. When it's full, **FIRE** lights up: tap

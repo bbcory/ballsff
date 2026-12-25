@@ -410,6 +410,20 @@ export class PlaySim {
   private boostT = 0;
   private hopT = 0;
   private lungeAt = -9;
+  /** HIT is loaded and he hasn't left his feet yet (seconds left). */
+  private loadT = 0;
+  private changed = false;
+  /** Presses on this throw that came before the window (mashing), for each side. */
+  private early = { o: 0, d: 0 };
+  /** Online: steps the down is holding still so a press can arrive, what it is holding for, and the clock at each recent step. */
+  private hang = 0;
+  private hangAt = -1;
+  private hung = new Set<string>();
+  private clock: number[] = [];
+  /** And what the passer's rings were showing, so a throw keeps the ring he let go on. */
+  private shownRings: { t: number; r: Record<string, Ring> }[] = [];
+  private thrownAt = -9;
+  private seenT: number | null = null;
   private wrapT = 0;
   private ballAt = -1;
   private dodgeT = 0;
@@ -419,6 +433,38 @@ export class PlaySim {
   private dodges = 0;
   /** Online, on the phone that only watches: what the host says about the things worked out here. */
   mirrorArc: { tell: 0 | 1 | 2; locked: string | null; jump: boolean; rusher: { id: string; eta: number } | null } | null = null;
+  /** Online: the next press was made looking at this step of the down. Never further back than the grace the match gives. */
+  seen(k: number) {
+    this.rec("o", "seen", k);
+    const g = Math.round((this.o.arcade?.grace ?? 0) * 60);
+    if (!g || !Number.isFinite(k)) return;
+    // (Something he pressed after he saw the contact is too late, whoever he is.)
+    const at = clamp(Math.round(k), this.tick - g, this.tick);
+    this.seenT = this.hangAt >= 0 && at >= this.hangAt ? null : (this.clock[at] ?? this.t);
+  }
+  clearSeen() {
+    this.seenT = null;
+  }
+  /** The moment this press belongs to; null = the down is holding and he pressed after the contact. */
+  private pressAt(): number | null {
+    return this.seenT ?? (this.hang > 0 ? null : this.t);
+  }
+  /** Hold the down still once for this moment. True = still holding. */
+  private holdFor(key: string): boolean {
+    const g = Math.round((this.o.arcade?.grace ?? 0) * 60);
+    if (!g || this.hung.has(key)) return false;
+    this.hung.add(key);
+    this.hang = g;
+    this.hangAt = this.tick;
+    return true;
+  }
+  /** Who the passer is really pulling toward. The defense sees it, so it can be a lie. */
+  look(id: string) {
+    this.rec("o", "look", id);
+    if (!this.arc || this.phase !== "live" || !this.byId.has(id)) return false;
+    this.eyes = id;
+    return true;
+  }
   get arc(): boolean {
     return !!this.o.arcade;
   }
@@ -822,13 +868,16 @@ export class PlaySim {
       const eta = this.etaTo(e, c);
       if (eta > 1.3) e.how = undefined;
       if (eta > ARC.tell) continue;
-      if (e.id === this.userDef) e.how = this.lungeT > 0 ? "low" : this.wrapT > 0 ? "wrap" : "square";
+      // A person's man shows what he has really pressed; with nothing pressed, where he really is.
+      if (e.id === this.userDef) e.how = this.lungeT > 0 || this.loadT > 0 ? "low" : this.wrapT > 0 ? "wrap" : this.fromSide(e, c) ? "side" : "square";
       else if (!e.how) {
         const low = clamp(0.44 + (A(c.p, "pow", 65) - A(e.p, "str", 62)) * 0.006 + (e.role.startsWith("L") || e.role.startsWith("DL") ? -0.08 : 0.08), 0.2, 0.75);
         e.how = this.fromSide(e, c) ? "side" : this.o.rng.next() < low ? "low" : "square";
       }
       if (!this.duel || eta < this.duel.eta) this.duel = { id: e.id, how: e.how, eta };
     }
+    // The runner's cue. The computer's is its plan (cpuMove); a person's is the move he is really in.
+    if (!this.plan) this.cue = this.mv && this.t - this.mv.at <= ARC.active[this.mv.kind] ? (this.mv.kind === "power" ? "power" : "cut") : null;
   }
 
   /** Over the top of a man diving at the legs. Try it on one who is standing up and he flips you. */
@@ -838,10 +887,19 @@ export class PlaySim {
   }
   private makeMove(kind: Move, dir: number): boolean {
     const c = this.carrier();
-    if (!c || !this.hasBall() || this.moveCd > 0 || this.diveT > 0 || this.secureT > ARC.early) return false;
+    const at = this.pressAt();
+    if (!c || at === null || !this.hasBall() || this.diveT > 0 || this.secureT > ARC.early) return false;
+    // One change of mind: a different move over the one he is showing. That's the fake.
+    const swap = !this.changed && !!this.mv && this.mv.kind !== kind && at - this.mv.at >= ARC.change;
+    if (this.moveCd > 0 && !swap) {
+      // Mashing: it does nothing but tire him.
+      this.moveHeat = Math.min(5, this.moveHeat + 0.12);
+      return false;
+    }
+    this.changed = this.moveCd > 0;
     // Every move takes something out of the next one, and the same one twice fools nobody.
     const worth = (1 / (1 + ARC.tired * this.moveHeat)) * (this.lastKind === kind && this.moveHeat > 0.35 ? ARC.again : 1);
-    this.mv = { kind, at: this.t, worth };
+    this.mv = { kind, at, worth };
     this.moveHeat += 1;
     this.lastKind = kind;
     this.moveCd = ARC.wait * (c.ab === "ankle" ? 0.8 : 1);
@@ -883,6 +941,7 @@ export class PlaySim {
     if (wrap) p = Math.min(0.97, p + 0.08);
     else if (me && !hit) p -= ARC.arm;
     if (mv) {
+      p += (1 - mv.worth) * ARC.spent;
       if (fits === 0) p += ARC.wrong;
       else {
         const perk = mv.kind === "power" ? this.pk(c, "truck") : mv.kind === "hurdle" ? this.pk(c, "juke") : this.pk(c, mv.kind);
@@ -943,9 +1002,11 @@ export class PlaySim {
   /** Defense: square up and wrap. Beats a man who cuts, gets dragged by one who comes through you. */
   wrap() {
     this.rec("d", "wrap");
-    if (!this.arc || !this.userDef || this.lungeCd > 0 || this.phase !== "run") return false;
-    this.wrapT = ARC.wrap;
-    this.lungeCd = 0.8;
+    // (Pressed while a HIT is loading, it calls the HIT off: that's his fake.)
+    if (!this.arc || !this.userDef || this.phase !== "run" || this.pressAt() === null || (this.lungeCd > 0 && this.loadT <= 0)) return false;
+    this.loadT = 0;
+    this.wrapT = Math.max(DT * 2, ARC.wrap - (this.t - (this.pressAt() ?? this.t)));
+    this.lungeCd = 0.7;
     this.events.push("wrap");
     return true;
   }
@@ -966,12 +1027,13 @@ export class PlaySim {
   /** The quarterback slips a free rusher. The first one in a down is the good one. */
   dodge() {
     this.rec("o", "dodge");
-    if (!this.arc || this.phase !== "live" || this.ball.held !== this.qb.id || this.dodgeCd > 0) return false;
+    const at = this.pressAt();
+    if (!this.arc || at === null || this.phase !== "live" || this.ball.held !== this.qb.id || this.dodgeCd > 0) return false;
     const r = this.rusher;
     const e = r ? this.byId.get(r.id) : undefined;
     this.dodgeT = ARC.dodge;
     this.dodgeCd = 0.9;
-    this.dodgeAt = this.t;
+    this.dodgeAt = at;
     this.dodges++;
     this.dodgeDir = Math.abs(this.qbMove[0]) > 0.3 ? Math.sign(this.qbMove[0]) : e && Math.abs(e.x - this.qb.x) > 0.3 ? -Math.sign(e.x - this.qb.x) : this.qb.x > MID ? -1 : 1;
     this.events.push("dodge");
@@ -979,7 +1041,8 @@ export class PlaySim {
   }
   /** A rusher has got to the quarterback: does he slip him? */
   private slips(e: Ent): boolean {
-    if (this.dodgeT <= 0) return false;
+    if (this.holdFor(`s${e.id}`)) return true;
+    if (this.dodgeT <= 0 && this.t - this.dodgeAt > ARC.dodge) return false;
     const q = this.qb.p;
     const timed = this.t - this.dodgeAt <= ARC.perfect;
     const edge = A(q, "agi", 68) * 0.6 + A(q, "awr", 70) * 0.4 - (A(e.p, "tak", 70) * 0.5 + A(e.p, "agi", 65) * 0.5);
@@ -1359,7 +1422,7 @@ export class PlaySim {
   get tellNow(): 0 | 1 | 2 {
     if (this.mirrorArc) return this.mirrorArc.tell;
     const e = this.hero ? this.byId.get(this.hero) : undefined;
-    const beat = Math.floor((this.t - this.moveAt) / 0.95);
+    const beat = Math.floor(Math.max(0, (this.seenT ?? this.t) - this.moveAt) / 0.95);
     const h = Math.imul(Math.round((e?.sx ?? 0) * 31 + this.o.los * 7 + this.qb.p.ovr) + beat * 73 + this.moveN * 191 + 17, 2654435761) >>> 0;
     return ((h >>> 9) % 3) as 0 | 1 | 2;
   }
@@ -1419,6 +1482,17 @@ export class PlaySim {
   jump() {
     this.rec("d", "jump");
     const e = this.hero && this.hero === this.userDef ? this.byId.get(this.hero) : undefined;
+    if (e && this.seenT !== null && this.phase === "air" && this.seenT < this.thrownAt && this.jumpCd <= 0 && !this.rushes(e) && e.stun <= 0) {
+      // Online: he had gone before the ball left; it only got here now. If he read the right man, he is on it.
+      const air = this.ball.air;
+      this.jumpCd = 1.8;
+      if (!air || (e.man ? e.man !== air.to : dist(e.x, e.y, air.x1, air.y1) > 10)) return false;
+      [e.react, e.beat, e.trailT, e.jumpT, e.jumpD] = [0, 0, 0, 1, 0.9];
+      this.jumpHit = true;
+      this.earn("d", EARN.jump);
+      this.say(`jumpgo:${e.id}`);
+      return true;
+    }
     if (!e || this.phase !== "live" || this.jumpCd > 0 || this.rushes(e) || e.stun > 0) return false;
     this.jumpCd = 1.8;
     const r = e.man ? this.byId.get(e.man) : this.targets.filter((x) => dist(x.x, x.y, e.x, e.y) < (x.id === this.eyes ? 15 : 10)).sort((a, b) => dist(a.x, a.y, e.x, e.y) - (a.id === this.eyes ? 6 : 0) - (dist(b.x, b.y, e.x, e.y) - (b.id === this.eyes ? 6 : 0)))[0];
@@ -1516,7 +1590,7 @@ export class PlaySim {
     if (auto && cur && cur.stun <= 0 && dist(cur.x, cur.y, fx, fy) < bd + 1.5) return false;
     this.userDef = best.id;
     this.defMove = [0, 0];
-    if (this.arc) [this.jumpGo, this.jumpHit, this.wrapT, this.lungeT, this.ballGo] = [0, false, 0, 0, null];
+    if (this.arc) [this.jumpGo, this.jumpHit, this.wrapT, this.lungeT, this.ballGo, this.loadT] = [0, false, 0, 0, null, 0];
     this.stallT = 0;
     this.events.push("switch");
     return true;
@@ -1526,6 +1600,16 @@ export class PlaySim {
   lunge() {
     this.rec("d", "lunge");
     if (!this.userDef || this.lungeCd > 0) return false;
+    if (this.arc) {
+      if (this.pressAt() === null) return false;
+      this.lungeCd = 1.25;
+      if (this.phase === "run") {
+        // Loading up: seen by the runner, and it can still be called off.
+        this.loadT = Math.max(DT, ARC.load - (this.t - (this.pressAt() ?? this.t)));
+        this.events.push("load");
+        return true;
+      }
+    }
     this.lungeT = 0.28;
     this.lungeAt = this.t;
     this.lungeCd = 1.1;
@@ -1560,8 +1644,14 @@ export class PlaySim {
     if (!this.userDef || !this.ball.air) return false;
     if (this.arc) {
       // Timed, like the catch: a press in the last half second is the one that counts, and the first of those.
-      if (this.ballAt >= 0 || this.ball.air.dur - this.ball.air.t > 0.5) return false;
-      this.ballAt = this.t;
+      const at = this.pressAt();
+      if (this.ballAt >= 0 || at === null || this.early.d > 1) return false;
+      // One press too soon is free. A second and he has left his feet: that was his jump for this ball.
+      if (this.ball.air.dur - this.ball.air.t + (this.t - at) > 0.5) {
+        this.early.d++;
+        return false;
+      }
+      this.ballAt = at;
     }
     this.ballGo = pick ? "pick" : "swat";
     this.events.push("swat");
@@ -1579,8 +1669,14 @@ export class PlaySim {
     if (kind) this.rec("o", "grab", kind);
     else this.rec("o", "grab");
     if (!this.ball.air || this.grabAt >= 0) return false;
-    if (this.ball.air.dur - this.ball.air.t > 0.5) return false;
-    this.grabAt = this.t;
+    const at = this.arc ? this.pressAt() : this.t;
+    if (at === null) return false;
+    if (this.ball.air.dur - this.ball.air.t + (this.t - at) > 0.5) {
+      // (Arcade: one press too soon is free, as ever. Hammering it is not: his timing is gone for this ball.)
+      if (this.arc && ++this.early.o > 2) this.grabAt = 0;
+      return false;
+    }
+    this.grabAt = at;
     this.grabKind = kind;
     this.events.push("grab");
     return true;
@@ -1911,7 +2007,9 @@ export class PlaySim {
     const d2 = dist(qb.x, qb.y, tx, ty);
     const peak = kind === "bullet" ? 0.9 + d2 * 0.035 : kind === "touch" ? 1.6 + d2 * 0.09 : 2.6 + d2 * 0.15;
     // The ring he was showing is a promise (see Ball.air.promise); a fresh look counts too when he has only just come open.
-    const shown = this.rings[r.id] ?? 0;
+    this.thrownAt = this.t;
+    const seenT = this.seenT;
+    const shown = (seenT !== null ? this.shownRings.find((x) => x.t >= seenT)?.r[r.id] : undefined) ?? this.rings[r.id] ?? 0;
     const fresh = this.targets.includes(r) && !this.mirrorAct ? this.readCatch(r, kind).p : 0;
     // Free aim: judged against where he'd be if he just ran his route.
     let place = 0;
@@ -1923,6 +2021,7 @@ export class PlaySim {
     const promise = free ? (place ? (PLACED[place] as readonly [number, number])[place === 2 ? 1 : 0] : 0) : Math.max(shown === 2 ? PROMISE[2] : shown === 1 ? PROMISE[1] : 0, fresh >= RING_OPEN ? PROMISE[2] : fresh >= RING_TIGHT ? PROMISE[1] : 0);
     this.ball.air = { x0: qb.x, y0: qb.y, x1: tx, y1: ty, t: 0, dur: Math.max(0.25, d2 / v), peak, to: r.id, kind, promise, ...(free ? { place } : {}) };
     this.ball.held = null;
+    this.early = { o: 0, d: 0 };
     this.phase = "air";
     qb.pose = "throw";
     qb.dir = Math.atan2(tx - qb.x, ty - qb.y);
@@ -2321,6 +2420,14 @@ export class PlaySim {
   private tickOnce() {
     const dt = DT;
     if (this.phase === "done") return;
+    if (this.hang > 0) {
+      // Online: the picture holds at contact while the far player's press gets here.
+      this.tick++;
+      this.clock[this.tick] = this.t;
+      if (--this.hang > 0) return;
+      this.hangAt = -1;
+      this.tick--;
+    }
     if (this.phase === "pre") {
       // Before the snap a person on defense can walk his player where he wants him: creep a safety down, show blitz,
       // shade a receiver. Time only counts while he's moving, so the down still replays from its inputs.
@@ -2364,6 +2471,11 @@ export class PlaySim {
       return;
     }
     this.t += dt;
+    if (this.o.arcade?.grace) {
+      this.clock[this.tick] = this.t;
+      if (this.phase === "live") this.shownRings.push({ t: this.t, r: { ...this.rings } });
+      if (this.shownRings.length > 12) this.shownRings.shift();
+    }
     if (this.phase === "ret") return this.stepReturn(dt);
     const qb = this.qb;
     // Position history for man coverage (defenders chase where the receiver was a moment ago).
@@ -2536,6 +2648,11 @@ export class PlaySim {
         this.shedCd = Math.max(0, this.shedCd - dt);
         this.jumpCd = Math.max(0, this.jumpCd - dt);
         this.wrapT = Math.max(0, this.wrapT - dt);
+        if (this.loadT > 0 && (this.loadT -= dt) <= 0) {
+          this.lungeT = 0.28;
+          this.lungeAt = this.t;
+          this.events.push("lunge");
+        }
       }
       // Career: he has jumped a route. For a beat his feet are committed to it, inside the man and between him and the ball.
       if (this.jumpGo > 0 && e.id === this.hero) {
@@ -2875,7 +2992,10 @@ export class PlaySim {
           }
         }
       }
-      if (u >= 1) return this.arrive();
+      if (u >= 1) {
+        if (this.holdFor("ball")) return;
+        return this.arrive();
+      }
     }
 
     // --- the ball carrier
@@ -2945,6 +3065,7 @@ export class PlaySim {
         this.spinT -= dt;
         sp *= 0.8;
       }
+      if (this.arc) sp *= 1 - Math.min(4, Math.max(0, this.moveHeat - 1)) * ARC.legs;
       if (this.arc) sp *= this.boostT > 0 ? 1.12 : this.hopT > 0 ? 0.94 : 1;
       // With the ball he cuts harder than he does running a route: agility is how sharp.
       carrier.accel = (15 + (A(carrier.p, "acc", 65) - 60) * 0.3) * clamp(1.25 + (A(carrier.p, "agi", 70) - 60) * 0.05, 1.1, 3.2);
@@ -2986,7 +3107,11 @@ export class PlaySim {
         for (const e of this.ents) {
           if (e.side !== "d" || e.stun > 0) continue;
           const me = e.id === this.userDef;
-          if (dist(e.x, e.y, carrier.x, carrier.y) < (e.blk ? 0.8 : me && this.lungeT > 0 ? 1.5 : me && this.wrapT > 0 ? 1.15 : 0.95) && this.collide(e, carrier, { kind, air, gain })) return;
+          if (dist(e.x, e.y, carrier.x, carrier.y) < (e.blk ? 0.8 : me && this.lungeT > 0 ? 1.5 : me && this.wrapT > 0 ? 1.15 : 0.95)) {
+            if (this.holdFor(`t${e.id}`)) return;
+            this.hung.delete(`t${e.id}`);
+            if (this.collide(e, carrier, { kind, air, gain })) return;
+          }
         }
         return;
       }
@@ -3587,6 +3712,8 @@ export function applyInput(sim: PlaySim, i: Input) {
   else if (a === "juke") sim.juke(n(0));
   else if (a === "truck") sim.truck();
   else if (a === "spin") sim.spin();
+  else if (a === "seen") return sim.seen(n(0));
+  else if (a === "look") sim.look(String(x[0] ?? ""));
   else if (a === "hurdle") sim.hurdle();
   else if (a === "wrap") sim.wrap();
   else if (a === "dodge") sim.dodge();
@@ -3618,6 +3745,7 @@ export function applyInput(sim: PlaySim, i: Input) {
   else if (a === "throwAway") sim.throwAway();
   else if (a === "throwTo") sim.throwTo(String(x[0]), n(1), [n(2), n(3)], x[4] as ThrowKind | undefined);
   else if (a === "throwAt") sim.throwAt(n(0), n(1), x[2] === "bullet" ? "bullet" : "lob", n(3), n(4));
+  sim.clearSeen();
 }
 
 /**

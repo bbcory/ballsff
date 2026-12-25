@@ -188,7 +188,7 @@ export function defenseThumb(sim: PlaySim, k: Thumb, rng: Rng) {
   if (d < 2.6 && m.hit !== me.id) {
     if (rng.next() < 0.12 + k * 0.2) {
       m.hit = me.id;
-      const right = sim.cue === "cut" ? "wrap" : "hit";
+      const right = sim.cue === "cut" ? "wrap" : "hit"; // (a HIT loads for a fifth of a second first)
       const does = rng.next() < 0.5 + k * 0.45 ? right : right === "hit" ? "wrap" : "hit";
       if (does === "hit") sim.lunge();
       else sim.wrap();

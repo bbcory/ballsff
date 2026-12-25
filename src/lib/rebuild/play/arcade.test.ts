@@ -75,7 +75,7 @@ describe("arcade football is off unless it's asked for", () => {
     expect(m.heat).toEqual([0, 0]);
     const s = new PlaySim(spot(1, null));
     s.snap();
-    for (const a of ["hurdle", "dodge", "igniteO"]) expect(acceptInput(s, "o", [a])).toBe(false);
+    for (const a of ["hurdle", "dodge", "igniteO", "look"]) expect(acceptInput(s, "o", [a])).toBe(false);
     for (const a of ["wrap", "igniteD", "rushMove", "jump"]) expect(acceptInput(s, "d", [a, 0])).toBe(false);
     expect(s.inputs).toHaveLength(1);
     expect(snapshotOf(s, "o", [])).not.toHaveProperty("ar");
@@ -148,21 +148,32 @@ describe("arcade football: a down", () => {
     expect(meet("juke", "square", 0.12, 260, back(96))).toBeGreaterThan(meet("juke", "square", 0.12, 260, back(62)) + 0.12);
   }, 60_000);
 
-  it("a dodge saves the quarterback once, not all day", () => {
-    const sacks = (when: number, each: boolean) => mean(160, (k) => {
-      const s = new PlaySim(spot(k, { o: 0, d: 0 }, { play: PASS_PLAYS[k % 6]!, look: "blitz" }));
-      s.snap();
-      let used = false;
-      for (let i = 0; i < 270 && !s.result; i++) {
-        if (s.rusher && s.rusher.eta < when && (each || !used)) used = s.dodge() || used;
-        s.step();
+  it("a dodge buys the quarterback time: a press as the rusher arrives works, an early one and a second one much less", () => {
+    /** Still standing 0.8 s after the first free rusher was `when` seconds away. */
+    const stands = (when: number, press: boolean, before = false) => {
+      let [up, all] = [0, 0];
+      for (let k = 0; k < 220; k++) {
+        const s = new PlaySim(spot(k, { o: 0, d: 0 }, { play: PASS_PLAYS[k % 6]!, look: "blitz" }));
+        s.snap();
+        if (before) s.dodge();
+        let at = -1;
+        for (let i = 0; i < 400 && !s.result && (at < 0 || s.t < at + 0.8); i++) {
+          if (at < 0 && s.rusher && s.rusher.eta <= when) {
+            at = s.t;
+            if (press) s.dodge();
+          }
+          s.step();
+        }
+        if (at < 0) continue;
+        all++;
+        up += +!s.result;
       }
-      return +(s.result?.kind === "sack");
-    });
-    const [never, once] = [sacks(-1, false), sacks(0.12, false)];
-    expect(never).toBeGreaterThan(0.5);
-    expect(once).toBeLessThan(never - 0.1);
-    expect(sacks(0.12, true)).toBeGreaterThan(0.15);
+      return up / all;
+    };
+    const [none, timed, early, second] = [stands(0.12, false), stands(0.12, true), stands(0.5, true), stands(0.12, true, true)];
+    expect(timed).toBeGreaterThan(none + 0.3);
+    expect(timed).toBeGreaterThan(early + 0.1);
+    expect(timed).toBeGreaterThan(second + 0.15);
   }, 60_000);
 
   it("on offense a good thumb gains more than a lazy one, and no mashed button beats playing it well", () => {
@@ -180,22 +191,21 @@ describe("arcade football: a down", () => {
     for (const t of ["spam:hit", "spam:wrap", "spam:jump", "spam:pick", "spam:swat", "spam:all"] as Thumb[]) expect(y(t), String(t)).toBeGreaterThan(good + 0.3);
     expect(mean(n, (k) => +(defense(k, 0.5).press === 0))).toBeLessThan(0.1);
   }, 120_000);
-  it("green still means caught", () => {
-    let [green, caught] = [0, 0];
-    for (let k = 0; k < 500; k++) {
-      const s = new PlaySim(spot(k, { o: 0, d: 0 }, { play: PASS_PLAYS[k % PASS_PLAYS.length]! }));
+  it("the passing game is untouched: every throw to a green man ends just as it does without the option", () => {
+    const thrown = (arcade: PlayOptions["arcade"] | null) => Array.from({ length: 300 }, (_, k) => {
+      const s = new PlaySim(spot(k, arcade, { play: PASS_PLAYS[k % PASS_PLAYS.length]! }));
       s.snap();
-      let was = false;
+      let green = false;
       for (let i = 0; i < 900 && !s.result && s.phase !== "run"; i++) {
         botStep(s);
-        if (s.ball.air && !was) (was = true), (green += +s.catchIsOpen);
-        const open = s.catchIsOpen;
+        green ||= s.catchIsOpen;
         s.step();
-        if (open && ((s.phase as string) === "run" || (s.result as PlayResult | null)?.kind === "pass")) caught++;
       }
-    }
-    expect(green).toBeGreaterThan(100);
-    expect(caught / green).toBeGreaterThan(0.9);
+      return [green, s.phase === "run" ? "caught" : s.result?.kind, s.ball.held, s.t];
+    });
+    const now = thrown(null);
+    expect(now.filter((x) => x[0]).length).toBeGreaterThan(80);
+    expect(thrown({ o: 0, d: 0 })).toEqual(now);
   }, 60_000);
 });
 
@@ -274,5 +284,94 @@ describe("arcade football online", () => {
     applyDown(a, s.result!);
     applyDown(b, JSON.parse(JSON.stringify(s.result)) as PlayResult);
     expect(a).toEqual(b);
+  });
+});
+
+describe("arcade football: person against person", () => {
+  /** A run where a person's linebacker is about to meet the runner, frozen `eta` seconds before. */
+  const facing = (eta: number, grace = 0) => {
+    for (let k = 0; k < 400; k++) {
+      const s = new PlaySim(spot(k, { o: 0, d: 0, grace }, { play: RUN_PLAYS[k % 8]! }));
+      const me = s.at("d", "LB1");
+      s.control(me.id);
+      s.snap();
+      for (let i = 0; i < 300 && !s.result; i++) {
+        const c = s.carrier();
+        if (c) {
+          const n = Math.hypot(c.x - me.x, c.y - me.y) || 1;
+          s.moveDef((c.x - me.x) / n, (c.y - me.y) / n);
+        }
+        s.step();
+        if (s.duel?.id === me.id && s.duel.eta <= eta && s.duel.eta > eta - 0.08 && !me.blk && s.ball.held === c?.id) return s;
+      }
+    }
+    throw new Error("nobody met");
+  };
+  it("the runner is shown what the defender really pressed, and a loaded HIT can be called off", () => {
+    const s = facing(0.45);
+    expect(["square", "side"]).toContain(s.duel!.how);
+    expect(s.lunge()).toBe(true);
+    s.step();
+    expect(s.duel!.how).toBe("low");
+    expect(s.events).toContain("load");
+    expect(s.wrap()).toBe(true);
+    s.step();
+    expect(s.duel?.how ?? "wrap").toBe("wrap");
+    for (let i = 0; i < 12 && !s.result; i++) s.step();
+    expect(s.events).not.toContain("lunge");
+  });
+  it("the defender is shown the move the runner is really in, and one change of mind is allowed", () => {
+    const s = facing(0.45);
+    expect(s.cue).toBeNull();
+    expect(s.juke(1)).toBe(true);
+    s.step();
+    expect(s.cue).toBe("cut");
+    expect(s.truck()).toBe(false); // too soon to change
+    for (let i = 0; i < 8; i++) s.step();
+    if (!s.result && s.duel) {
+      expect(s.truck()).toBe(true);
+      s.step();
+      if (!s.result && s.duel) expect(s.cue).toBe("power");
+      expect(s.juke(1)).toBe(false);
+    }
+  });
+  it("the passer's eyes are where he really pulls", () => {
+    const s = new PlaySim(spot(2, { o: 0, d: 0 }, { play: PASS_PLAYS[0]! }));
+    s.snap();
+    for (let i = 0; i < 40; i++) s.step();
+    const [a, b] = s.targets;
+    expect(s.look(a!.id)).toBe(true);
+    expect(s.eyes).toBe(a!.id);
+    s.look(b!.id);
+    expect(s.eyes).toBe(b!.id);
+  });
+  it("a delayed press is judged at the moment it was made, one made after contact isn't taken from anybody, and it all replays", () => {
+    const o = spot(5, { o: 0, d: 0, grace: 0.15 });
+    let [saved, late] = [0, 0];
+    for (let k = 0; k < 160; k++) {
+      const run = (press: "no" | "before" | "after") => {
+        const s = new PlaySim(spot(k, { o: 0, d: 0, grace: 0.15 }, { play: RUN_PLAYS[k % 8]! }));
+        s.snap();
+        for (let i = 0; i < 1500 && !s.result; i++) {
+          const t = s.t;
+          s.step();
+          // The down is holding at contact: the far phone's press gets here now.
+          if (press !== "no" && s.t === t && s.ball.held === s.carrier()?.id && s.duel) {
+            s.seen(press === "before" ? s.tick - 4 : s.tick);
+            s.spin();
+            s.clearSeen();
+          }
+        }
+        return s;
+      };
+      const [a, b, c] = [run("no"), run("before"), run("after")];
+      saved += +(JSON.stringify(a.result) !== JSON.stringify(b.result));
+      late += +(a.result!.yards !== c.result!.yards);
+      const again = replayDown(spot(k, { o: 0, d: 0, grace: 0.15 }, { play: RUN_PLAYS[k % 8]! }), b.inputs, 60 * 30);
+      expect(again.result).toEqual(b.result);
+    }
+    expect(o.arcade?.grace).toBe(0.15);
+    expect(saved).toBeGreaterThan(5);
+    expect(late).toBe(0);
   });
 });

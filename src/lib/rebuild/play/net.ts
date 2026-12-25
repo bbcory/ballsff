@@ -19,10 +19,10 @@ const POSES: Pose[] = ["set", "run", "block", "rush", "drop", "throw", "catch", 
 const PHASES: Phase[] = ["pre", "motion", "live", "air", "run", "ret", "done"];
 const ACTS = ["hit", "shed", "swat"] as const;
 
-export const OFF_ACTIONS = ["snap", "audible", "sendMotion", "moveQb", "steerRun", "steerDir", "juke", "truck", "spin", "grab", "dive", "throwAway", "throwTo", "throwAt", "hurdle", "dodge", "igniteO"] as const;
+export const OFF_ACTIONS = ["snap", "audible", "sendMotion", "moveQb", "steerRun", "steerDir", "juke", "truck", "spin", "grab", "dive", "throwAway", "throwTo", "throwAt", "hurdle", "dodge", "igniteO", "look"] as const;
 export const DEF_ACTIONS = ["control", "coverage", "moveDef", "switchDef", "shed", "lunge", "strip", "swat", "playBall", "wrap", "igniteD", "rushMove", "jump"] as const;
 /** Presses that only mean something in the arcade game: refused in any other. */
-const ARC_ACTIONS = new Set<string>(["hurdle", "dodge", "igniteO", "wrap", "igniteD", "rushMove", "jump"]);
+const ARC_ACTIONS = new Set<string>(["hurdle", "dodge", "igniteO", "look", "wrap", "igniteD", "rushMove", "jump"]);
 const HOWS: How[] = ["low", "square", "side", "wrap"];
 const CUES = ["cut", "power"] as const;
 const ALL_ACTIONS = new Set<string>([...OFF_ACTIONS, ...DEF_ACTIONS]);
@@ -68,7 +68,7 @@ function arcOf(sim: PlaySim, to: "o" | "d", idx: (id: string | null | undefined)
     const r = sim.rusher;
     return [...head, idx(sim.duel?.id), sim.duel ? HOWS.indexOf(sim.duel.how) : 0, Math.round((sim.duel?.eta ?? 0) * 100), idx(r?.id), Math.round((r?.eta ?? 0) * 100)];
   }
-  return [...head, sim.cue ? CUES.indexOf(sim.cue) : -1, idx(sim.lockedBy?.id), sim.tellNow, sim.canJump ? 1 : 0];
+  return [...head, sim.cue ? CUES.indexOf(sim.cue) : -1, idx(sim.lockedBy?.id), sim.tellNow, sim.canJump ? 1 : 0, idx(sim.eyes)];
 }
 
 /** Events that have happened but not been sent yet (the host's screen drains sim.events for itself). */
@@ -196,7 +196,7 @@ export function applySnapshot(sim: PlaySim, s: Snapshot): boolean {
     if (!sim.ball.held) [sim.ball.x, sim.ball.y] = [s.b[0] / 20, s.b[1] / 20];
   }
   if (s.ar && sim.arc) {
-    const [o, d, lit, a = -1, b = -1, c = 0, e = -1, f = 0] = s.ar;
+    const [o, d, lit, a = -1, b = -1, c = 0, e = -1, f = -1] = s.ar;
     sim.heat = { o: o / 100, d: d / 100 };
     sim.lit = { o: !!(lit & 1), d: !!(lit & 2) };
     const id = (i: number) => sim.ents[i]?.id ?? null;
@@ -205,6 +205,7 @@ export function applySnapshot(sim: PlaySim, s: Snapshot): boolean {
       sim.mirrorArc = { tell: 0, locked: null, jump: false, rusher: id(e) ? { id: id(e) as string, eta: f / 100 } : null };
     } else {
       sim.cue = CUES[a] ?? null;
+      sim.eyes = id(f);
       sim.mirrorArc = { tell: (c === 1 || c === 2 ? c : 0) as 0 | 1 | 2, locked: id(b), jump: e === 1, rusher: null };
     }
   }
@@ -302,7 +303,9 @@ export function makeMirror(o: PlayOptions, send: (i: NetInput) => void): PlaySim
           // A change at the line shows here at once; the host makes the same change when it hears.
           if (prop === "audible") target.audible(String(args[0]));
           if (prop === "coverage") target.coverage(String(args[0]));
-          send([prop, ...flat]);
+          // Arcade: the moment he was looking at goes with it (see PlaySim.seen).
+          const seen = TARGET.get(target);
+          send(target.arc && seen && !STICK_KIND[prop] ? [prop, ...flat, `@${seen.k + Math.round(seen.age * 60)}`] : [prop, ...flat]);
           return true;
         };
       }
@@ -318,9 +321,13 @@ export function makeMirror(o: PlayOptions, send: (i: NetInput) => void): PlaySim
 /** The host takes an action from the other phone, if it's one that side may make. */
 export function acceptInput(sim: PlaySim, from: "o" | "d", i: NetInput): boolean {
   const [action, ...args] = i;
+  const last = args[args.length - 1];
+  const seen = typeof last === "string" && /^@\d{1,6}$/.test(last) ? Number(last.slice(1)) : null;
+  if (seen !== null) args.pop();
   if (!(from === "o" ? (OFF_ACTIONS as readonly string[]) : (DEF_ACTIONS as readonly string[])).includes(action)) return false;
   if (ARC_ACTIONS.has(action) && !sim.arc) return false;
   if (args.length > 6 || args.some((a) => (typeof a === "number" ? !Number.isFinite(a) : typeof a !== "string" || a.length > 40))) return false;
+  if (seen !== null && sim.arc) sim.seen(seen);
   applyInput(sim, [sim.tick, from, action, ...args] as unknown as Input);
   return true;
 }

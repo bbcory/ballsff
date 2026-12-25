@@ -10,6 +10,8 @@ export interface ArcadeStart {
   d: number;
   fireO?: boolean | undefined;
   fireD?: boolean | undefined;
+  /** Online: seconds the down holds still at contact and as a ball lands, so the far player's press can arrive (up to 0.15). */
+  grace?: number | undefined;
 }
 
 /** How a tackler is coming: diving at the legs, squared up in front, or from the side (or behind). */
@@ -47,6 +49,11 @@ export const ARC = {
   rest: 0.42,
   /** A move pressed this long before he has come down with a catch is kept for when he has. */
   early: 0.22,
+  /** A tired move is worse than none: this much is added to the tackle as its worth goes to nothing; and what tired legs cost in speed. */
+  spent: 0.2,
+  legs: 0.035,
+  /** Changing your mind: a different move this soon after the last is allowed once. */
+  change: 0.12,
   /** Seconds before another move. */
   wait: 0.5,
   /** A tackle in the arcade game before anybody presses anything, against today's. */
@@ -57,6 +64,8 @@ export const ARC = {
   flip: 0.06,
   /** A person's HIT: how far away it can start, and when it is timed (seconds to contact). */
   hitPerfect: 0.24,
+  /** HIT: seconds he loads up before he leaves his feet. The runner sees it, and WRAP calls it off. */
+  load: 0.2,
   /** WRAP: seconds he is squared up, and how much slower he is while he is. */
   wrap: 0.55,
   wrapSlow: 0.72,

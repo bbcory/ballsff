@@ -852,6 +852,11 @@ export function PlayField({
       t.cx = px;
       t.cy = py;
       if (was) t.dragAt = performance.now();
+      // Arcade: the defense sees who he is really pulling toward.
+      if (s.arc && s.phase === "live") {
+        const to = aimOf(s, t)?.on;
+        if (to && to !== s.eyes) s.look(to);
+      }
       // Dragging up the field instead of pulling back: the quarterback runs the way the finger is going.
       const dx = px - t.x;
       const dy = py - t.y;

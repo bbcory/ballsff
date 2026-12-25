@@ -349,7 +349,7 @@ export function OnlineMatch({
     if (stage === "play" && down) {
       // The defense's phone is never told the play: it lines up a plain formation and the first picture from the host puts everyone where they really are.
       const call = readCall(down.play) ?? callFor(ALL_PLAYS[0] as Play);
-      const o = { off, def, play: call.play, call, look: down.look, los: m.yl, rng: makeRng(downSeed(m)), seen: m.recent[m.poss], ...simExtras, ...(m.heat ? { arcade: startOf(m.heat, m.poss, null, m.down, m.yl) } : {}) };
+      const o = { off, def, play: call.play, call, look: down.look, los: m.yl, rng: makeRng(downSeed(m)), seen: m.recent[m.poss], ...simExtras, ...(m.heat ? { arcade: { ...startOf(m.heat, m.poss, null, m.down, m.yl), grace: 0.15 } } : {}) };
       const s = host ? new PlaySim(o) : makeMirror(o, sendInput);
       if (host) takeRole(s, down.role);
       lastSnap.current = 0;
