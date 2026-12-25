@@ -16,6 +16,12 @@ export const SWIPE = { slack: 3.5, tap: 10, tapMs: 320, step: 7, spin: 200, afte
 /** How bent (degrees between its two halves) a path of each length may be and still be a swipe; longer than the last, it is one unless it's coming round. */
 const BEND: [length: number, bend: number][] = [[24, 5], [31, 7.5], [44, 11], [60, 17]];
 
+/**
+ * Arcade football, a defender held up by a blocker: the swipe is the way he goes. Straight ahead (or a tap) = through him, BULL (0);
+ * toward the ball = across his face, INSIDE (1); away from it = around him, SPEED (2). `inward` = which way the ball is on the screen.
+ */
+export const rushFor = (w: Swipe, inward: -1 | 1): 0 | 1 | 2 | null => (w === "up" || w === "tap" ? 0 : w === "left" || w === "right" ? ((w === "right") === (inward === 1) ? 1 : 2) : null);
+
 interface P {
   x: number;
   y: number;

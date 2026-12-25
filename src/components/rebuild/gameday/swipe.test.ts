@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeRng, type Rng } from "@/lib/games/rng";
-import { SwipeReader, type Swipe } from "./swipe";
+import { rushFor, SwipeReader, type Swipe } from "./swipe";
 
 /**
  * Thumb paths made to look like real ones (nobody's recorded thumb): where it lands it rolls a few pixels; it swings on its joint, so
@@ -112,6 +112,10 @@ describe("the runner's right thumb", () => {
     expect(missed / N / 2).toBeLessThan(0.01);
     // (A very big circle starts out straight: he jukes first and spins a moment later.)
     expect(first / N / 2).toBeLessThan(0.06);
+  });
+  it("a blocked defender goes the way he is swiped, whichever side of the ball he is on", () => {
+    expect((["up", "tap", "right", "left", "down", "spin"] as const).map((w) => rushFor(w, 1))).toEqual([0, 0, 1, 2, null, null]);
+    expect((["right", "left"] as const).map((w) => rushFor(w, -1))).toEqual([2, 1]);
   });
   it("a tap is a tap, a thumb left resting is nothing", () => {
     const r = makeRng(9);

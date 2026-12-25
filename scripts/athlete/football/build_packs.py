@@ -39,9 +39,9 @@ def make(name):
         for m in men[1:]:
             m["ground"] = ground_
         out[k] = men
-    pack.write(f"nfl-{name}", out)
-    # (For clips.html, which shows moves by themselves.)
+    # (For clips.html, which shows moves by themselves: also those the pack won't take.)
     save(out, f"pk_{name}")
+    pack.write(f"nfl-{name}", out)
 
 
 if __name__ == "__main__":

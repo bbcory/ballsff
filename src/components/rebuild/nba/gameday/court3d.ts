@@ -1257,16 +1257,17 @@ export class Court3D {
       let over = 0;
       this.rigs.forEach((r, i) => {
         if (sim.ents[b.to]!.from === i) return;
-        // (Where his chest is: bent over, that is a good way in front of his feet.)
-        const him_ = r.chestAt(this.tmp2);
-        const [rx, rz] = [(him_.x * 2 + r.root.position.x) / 3 - at.x, (him_.z * 2 + r.root.position.z) / 3 - at.z];
+        // (Where the top half of him is: bent over, his head is a good way in front of his feet.)
+        const him_ = r.headAt(this.tmp2);
+        const w = at.y > him_.y - 0.8 ? 1 : 0.6;
+        const [rx, rz] = [lerp(r.root.position.x, him_.x, w) - at.x, lerp(r.root.position.z, him_.z, w) - at.z];
         const long = (rx * dx + rz * dz) / l;
         if (Math.abs(long) > 3.2 || at.y > r.root.position.y + sim.ents[i]!.pl.ht / 12 + 0.6) return;
         const lat = (rx * dz - rz * dx) / l;
         // (Over a man who is bent down, if that is not far: in a crowd there is no way round.)
-        const lift = him_.y + 2.3 - at.y;
+        const lift = him_.y + 1.15 - at.y;
         if (i !== him && lift < 1.7) {
-          over = Math.max(over, lift * (1 - (long / 3.2) ** 2) ** 2 * (1 - smooth((Math.abs(lat) - 0.7) / 0.7)));
+          over = Math.max(over, lift * (1 - (long / 3.2) ** 2) ** 2 * (1 - smooth((Math.abs(lat) - 0.9) / 0.8)));
           return;
         }
         const s = this.dodge.get(i) ?? (lat > 0 ? -1 : 1);
@@ -1434,7 +1435,7 @@ export class Court3D {
       const own = big ? CELEBRATE[sim.ents[ev.e]?.pl.cx?.an?.["celebrate"] ?? ""] : undefined;
       const him = sim.ents[ev.e]?.pl.id ?? "";
       if (!own && this.shared(sim, ev.e, ev.n, big ? 0.45 : 0.25, ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer")) void 0;
-      else if (own || celebrates(ev.kind, ev.pts, ev.n, him)) this.rigs[ev.e]?.act(own ?? (ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer"), undefined, own ? "own" : undefined, ev.n);
+      else if (own || celebrates(ev.kind, ev.pts, ev.n, him, !!sim.arc?.rules.flow)) this.rigs[ev.e]?.act(own ?? (ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer"), undefined, own ? "own" : undefined, ev.n);
       if (big && !arcadeMoves()) for (const o of sim.ents) if (o.i !== ev.e && o.team === sim.ents[ev.e]?.team && (o.i + ev.n) % 3 === 0) this.rigs[o.i]?.act("clap");
       if (ev.kind === "dunk") this.rigs[ev.e]?.hangOn();
       if (ev.kind === "dunk") this.punch = ev.oop || ev.over !== undefined ? 1.7 : 1.25;

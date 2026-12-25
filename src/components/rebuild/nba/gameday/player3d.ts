@@ -26,6 +26,9 @@ import { boardOf, contestOf, EMOTES, emoteOf, HANDS, passOf, stanceOf } from "./
 import { ready } from "@/components/rebuild/athlete/packs";
 import { DOWN, fallAt as lieAt, lostTo, RISE, type Rise, riseAt, riseTo, laneOf, moveTell, netAt, passTell, throwIn, tellAt, guardOf, HELD, KIN, LEFTWARD, oneOf, passFlip, passPool, type Pool, slideOf, standOf, takePool, TWO_HANDS } from "./acts2";
 import { DUO } from "./duo";
+import type { Skills } from "../../gameday/fit";
+import { fineOf } from "@/lib/rebuild/nba/play/career";
+import { skillsOf } from "./finishes";
 import { dribbleOf, handleOf } from "./handle";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { heroReady, makeHero } from "@/components/rebuild/athlete/hero";
@@ -1457,6 +1460,7 @@ export class Rig {
 
   /** Pose him for this frame. */
   update(e: Ent, cx: RigCtx) {
+    if (arcadeMoves()) this.sk = skillsOf(e.pl);
     const H = this.H;
     const L = this.L;
     const dt = Math.min(cx.dt, 0.1);
@@ -2849,12 +2853,12 @@ export class Rig {
   get reaching() {
     return !!this.ath?.playing?.startsWith("s_");
   }
-  /** For the ball: where one of his palms has it (its middle), and where his chest is. */
+  /** For the ball: where one of his palms has it (its middle), and where his head is. */
   palmAt(h: 0 | 1, out: THREE.Vector3): THREE.Vector3 {
     return this.ath ? this.ath.palm(h, out, _bs).addScaledVector(_bs, CT.ballR) : out.copy(this.root.position).setY(4);
   }
-  chestAt(out: THREE.Vector3): THREE.Vector3 {
-    return this.ath ? this.ath.bones[BI.chest]!.getWorldPosition(out) : out.copy(this.root.position);
+  headAt(out: THREE.Vector3): THREE.Vector3 {
+    return this.ath ? this.ath.bones[BI.head]!.getWorldPosition(out) : out.copy(this.root.position).setY(this.root.position.y + this.H * 0.87);
   }
   /** Does the hand he has out really get to the ball? */
   private touched = false;
@@ -2907,8 +2911,8 @@ export class Rig {
         return true;
       }
       this.fell = null;
-      // (A whistle can have him up from the floor.)
-      if (f.k < f.T) ath.quit(0.4);
+      // (A whistle can have him up from the floor. So can a press that was still on its way online: then he may be straight into something else.)
+      if (f.k < f.T) (ath.quit(0.4), (ath.gentle = 0.4));
       else ath.release(0.2);
     }
     const swat = b?.k === "swat" && b.t < 0.1;
@@ -3070,7 +3074,7 @@ export class Rig {
         const side = way(b.at);
         const far = b.at.distanceTo(this.root.position);
         // (A Career player who throws them behind his back always does.)
-        const own = arcadeMoves() && b.st !== "behind" ? ((ath.playing as string) === "t_inover" ? ready<Move>("p_over", "nba") : (ath.playing as string) === "t_in" ? ("pass" as Move) : this.pick(passPool(side, far, e.pl.a.hnd, b.st, this.going), id, b.n)) : null;
+        const own = arcadeMoves() && b.st !== "behind" ? ((ath.playing as string) === "t_inover" ? ready<Move>("p_over", "nba") : (ath.playing as string) === "t_in" ? ("pass" as Move) : this.pick(passPool(side, far, Math.round((fineOf(e.pl).pac + fineOf(e.pl).vsn) / 2), b.st, this.going), id, b.n)) : null;
         const p = own ? { id: own, mirror: passFlip(own, side) } : passOf(id, b.n, side, far, e.pl.a.hnd, b.st, arcadeMoves());
         if (p) {
           const [, , out, , end] = marksOf(p.id);
@@ -3232,9 +3236,11 @@ export class Rig {
   private holds: [string, string] = ["", ""];
   /** The last of each kind he did: never twice running. */
   private readonly did: Record<string, string> = {};
+  /** How good he is at everything (gameday/fit.ts). */
+  private sk: Skills | undefined;
   private pick(pool: Pool, id: string, n: number): Move {
     const kin = KIN(pool);
-    return ready<Move>((this.did[kin] = oneOf(pool, id, n, this.did[kin])), "nba");
+    return ready<Move>((this.did[kin] = oneOf(pool, id, n, this.did[kin], this.sk)), "nba");
   }
   /** What he is running for, and for how long he has been. */
   private readonly why: { why: Why; t: number; wait: number } = { why: "", t: 0, wait: 0 };
@@ -3292,6 +3298,10 @@ export class Rig {
         ath.stretch(i, _bp2, this.goK[i]!);
       }
     }
+  }
+  /** The last word on his hands, after everything that moves them. */
+  private keepOff(ath: Athlete, cx: RigCtx) {
+    const on = ath.playing ?? "";
     // Only what touched it, by the game's own word, touches it: everybody else's hand stays a hand's breadth off the ball.
     if (arcadeMoves() && cx.shown && !cx.has && /^[sgk]_/.test(on) && !this.touches(on))
       for (const i of [0, 1] as const) {
@@ -3476,6 +3486,7 @@ export class Rig {
       this.heldAt.copy(this.ballPos);
       this.toLocal(this.ballPos, this.bl);
     } else if (!ball) ath.flow(dt, snap);
+    this.keepOff(ath, cx);
   }
 
   /** Seconds he has been in a dunk or layup. */
@@ -3538,7 +3549,7 @@ export class Rig {
       // Which way he is going against the hand he has it in: a crossover needs the ball on the other side.
       const across = (ath.hand > 0 ? 1 : -1) * this.side > 0;
       // (The arcade has several of each, made whole: handle.ts.)
-      const arc = arcadeMoves() ? dribbleOf(kind, across, e.pl.id, this.movedAt, this.lastMove) : null;
+      const arc = arcadeMoves() ? dribbleOf(kind, across, e.pl.id, this.movedAt, this.lastMove, this.sk) : null;
       if (arc) this.lastMove = arc;
       const own = arc ? ready<Move>(arc, "nba") : kind === "behind" ? "m_behind" : kind === "inout" || (kind === "cross" && !across) ? "m_inout" : kind === "hesi" ? "m_hesi" : kind === "back" ? "m_back" : null;
       if (own) {
