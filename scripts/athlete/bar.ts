@@ -119,6 +119,8 @@ interface Man {
   name: string;
   sport: Sport;
   ath: InstanceType<typeof Athlete>;
+  /** Another just like him who has done nothing yet: what one move leaves on him must not decide how the next one does. */
+  fresh: () => InstanceType<typeof Athlete>;
   body: Lump[];
   rest: THREE.Vector3[];
 }
@@ -139,7 +141,7 @@ const w = new THREE.Vector3();
 const M = new THREE.Matrix4();
 /** Plays it and watches. `cut`: how far through he is told to stop, or to do `then` instead. */
 function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: readonly [number, number]; cut?: number; then?: string; look?: boolean; down?: boolean; go?: Go }): Seen {
-  const { ath } = m;
+  const ath = m.fresh();
   const s = nothing();
   const drive = new Drive();
   drive.look = 0;
@@ -196,6 +198,12 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
     ath.move({ dt, vf: mf, vl: ml, af: 0, al: 0, low: false, ball: false, snap: f === 0, clock: f * dt, seed: 0.3, ...(arc ? { hoops: true, stand: "idle" as never } : { arcade: "light" as const }) });
     // (The game does the same: a made move turns his hips as it was drawn.)
     if (!arc) ath.turning = !!ath.playing || turned;
+    else {
+      // (player3d.ts: a finish turns him as drawn from a tenth of a second in, and a dribble move whips his arms as drawn.)
+      const own = !gone && t > 0 && !!ath.playing;
+      ath.turning = own && /^[dl]_/.test(id) && t > (id.startsWith("l_spin") ? 0 : 0.1);
+      ath.soft = !(own && (/^m_/.test(id) || (/^[dl]_/.test(id) && t > 0.1)));
+    }
     turned = !!ath.playing;
     ath.finish(drive, dt, f === 0);
     // (What each game does last with his arms.)
@@ -295,7 +303,14 @@ export interface Verdict {
 const BUILDS = [padBuild(-0.2), padBuild(0.35), padBuild(1.15)];
 const men: Partial<Record<Sport, Man[]>> = {};
 function menOf(sport: Sport): Man[] {
-  return (men[sport] ??= ((sport === "nba" ? [["slight man", buildOf(73, 168)], ["ordinary man", buildOf(79, 215)], ["big man", buildOf(84, 290)]] : [["slight man", padBuild(-0.2)], ["ordinary man", padBuild(0.35)], ["big man", padBuild(1.15)]]) as [string, Build][]).map(([name, build]) => ({ name, sport, ath: new Athlete(H, build, sport === "nba" ? "arcade" : null, sport === "nba"), body: meshOf(sport, build), rest: jointsOf(build) })).map((m, i) => (sport === "nfl" && m.ath.pad(BUILDS[i]!), m)));
+  return (men[sport] ??= ((sport === "nba" ? [["slight man", buildOf(73, 168)], ["ordinary man", buildOf(79, 215)], ["big man", buildOf(84, 290)]] : [["slight man", padBuild(-0.2)], ["ordinary man", padBuild(0.35)], ["big man", padBuild(1.15)]]) as [string, Build][]).map(([name, build], i) => {
+    const fresh = () => {
+      const ath = new Athlete(H, build, sport === "nba" ? "arcade" : null, sport === "nba");
+      if (sport === "nfl") ath.pad(BUILDS[i]!);
+      return ath;
+    };
+    return { name, sport, fresh, ath: fresh(), body: meshOf(sport, build), rest: jointsOf(build) };
+  }));
 }
 /** Where his joints are, frame by frame, for telling two moves apart. */
 function pictures(m: Man, id: string): Float32Array[] {
@@ -387,7 +402,7 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
     if (s.deep.d > BAR.deep) why.push(`${s.deep.at}: ${(s.deep.d * 78).toFixed(1)} in deep`);
     if (s.legs.d < BAR.legs) why.push(`legs through each other (${s.legs.at})`);
     if (s.ball.d > BAR.ball) why.push(`ball ${(s.ball.d * 78).toFixed(1)} in between a hand and the ball (${s.ball.at})`);
-    if (s.still > BAR.still) why.push(`part of him frozen for ${s.still.toFixed(1)} s`);
+    if (!down && s.still > BAR.still) why.push(`part of him frozen for ${s.still.toFixed(1)} s`);
     if (own < BAR.alike && list.length > 1) why.push(`looks like ${near}`);
     return { id: m.id, name: m.name, pass: !why.length, why, got: { jerks: s.jerks.length, worst: worst?.g ?? 0, jump: +s.jump.toFixed(3), slide: +slide.toFixed(2), deep: +s.deep.d.toFixed(3), legs: +s.legs.d.toFixed(3), ball: +s.ball.d.toFixed(3), still: +s.still.toFixed(2), own: +own.toFixed(3) } };
   });
@@ -421,6 +436,17 @@ if (import.meta.main) {
     const no = r.filter((x) => !x.pass).length;
     bad += no;
     console.log(`${pack}: ${r.length - no} of ${r.length} pass (${((performance.now() - t) / 1000).toFixed(0)} s)`);
+    if (!ids.length && !pack.startsWith("core")) {
+      // The game leaves out what fails (all the men of a tackle, if one of them does).
+      const f = `${ROOT}src/components/rebuild/athlete/packs/not-yet.ts`;
+      const src = readFileSync(f, "utf8");
+      const now = JSON.parse(/= (\{[\s\S]*\}) as/.exec(src.replace(/export default/, "="))![1]!.replace(/,(\s*[}\]])/g, "$1")) as Record<string, string[]>;
+      const base = (id: string) => (/[bc]$/.test(id) && r.some((x) => x.id === id.slice(0, -1)) ? id.slice(0, -1) : id);
+      const off = new Set(r.filter((x) => !x.pass).map((x) => base(x.id)));
+      now[pack] = r.filter((x) => off.has(base(x.id))).map((x) => x.id);
+      const rows = Object.keys(now).filter((k) => now[k]!.length).sort().map((k) => `  "${k}": ${JSON.stringify(now[k]).replace(/","/g, '", "')},\n`);
+      writeFileSync(f, `${src.slice(0, src.indexOf("export default"))}export default {${rows.length ? "\n" : ""}${rows.join("")}} as Readonly<Record<string, readonly string[]>>;\n`);
+    }
     if (!ids.length) {
       const dir = `${ROOT}scripts/athlete/phone/bar`;
       mkdirSync(dir, { recursive: true });

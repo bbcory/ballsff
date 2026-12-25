@@ -5,6 +5,7 @@
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { BONES } from "./athlete-data";
 import { PACKS, type PackId } from "./packs/index";
+import NOT_YET from "./packs/not-yet";
 
 export type { PackId };
 type Sport = "nba" | "nfl";
@@ -45,6 +46,9 @@ const sportOf = (p: string) => p.slice(0, 3) as Sport;
 /** Which pack each move is in. */
 const home: Record<Sport, Map<string, PackId>> = { nba: new Map(), nfl: new Map() };
 for (const p of Object.keys(PACKS) as PackId[]) for (const id of Object.keys(PACKS[p].like)) home[sportOf(p)].set(id, p);
+/** Those the bar has turned down: never picked in a game. */
+const down: Record<Sport, Set<string>> = { nba: new Set(), nfl: new Set() };
+for (const [p, ids] of Object.entries(NOT_YET)) for (const id of ids) down[sportOf(p)].add(id);
 const files = new Map<PackId, PackFile>();
 const open: Record<Sport, Map<string, PackClip>> = { nba: new Map(), nfl: new Map() };
 
@@ -138,10 +142,10 @@ export function likeOf(id: string, sport: Sport): string {
   const p = home[sport].get(id);
   return p ? PACKS[p].like[id]! : id;
 }
-/** Is this move here now? (A core move always is.) */
+/** Is this move here now, and good enough for a game? (A core move always is.) */
 export const has = (id: string, sport: Sport) => {
   const p = home[sport].get(id);
-  return !p || files.has(p);
+  return !p || (files.has(p) && !down[sport].has(id));
 };
 /** Whichever to play: the move, or what it is like while its pack is still on its way. Ask once, as the move starts: the
  *  answer changes when the pack comes. */
@@ -184,7 +188,8 @@ const begun = new Set<Sport>();
 export function packsSoon(sport: Sport, after = 5000) {
   if (begun.has(sport) || !arcadeOn() || typeof window === "undefined") return;
   begun.add(sport);
-  const list = (Object.keys(PACKS) as PackId[]).filter((p) => sportOf(p) === sport && PACKS[p].file);
+  const list = (Object.keys(PACKS) as PackId[]).filter((p) => sportOf(p) === sport && PACKS[p].file && !p.endsWith("-pregame"));
+  // (Moves for before the game come only when a screen that shows them asks: `want`.)
   const wait = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
   void (async () => {
     await wait(after);

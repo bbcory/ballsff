@@ -19,6 +19,7 @@ import { teamVars } from "./bits";
 import { ContractTalks } from "./contract-talks";
 import { DraftNight } from "./draft-night";
 import { Farewell } from "./farewell";
+import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure, FiguresOff } from "./figure";
 import { GameShell } from "./game-shell";
 import { LegacyTab } from "./legacy-tab";
@@ -51,6 +52,7 @@ const TABS = [
 export const isView = (v: unknown): v is CareerView => TABS.some(([k]) => k === v);
 
 export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSport; slot: number; view: CareerView; go: (v: CareerView) => void; onExit: () => void }) {
+  const arcade = useArcade();
   const { state, open, again } = useCareer(sport, slot);
   useFirsts(open?.save);
   const [todo, setTodo] = useState<Todo | null>(null);
@@ -186,7 +188,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         {view === "home" && (
           <>
             <h1 className="sr-only">Home</h1>
-            <div className="cr-stall">
+            <div className="cr-stall" data-arcade={arcade}>
+              {arcade && <ArcadePlace place="stall" c={colors.c} c2={colors.c2} />}
               <span className="cr-stall-num" aria-hidden>
                 {p.num}
               </span>
@@ -275,7 +278,14 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           }
         >
           {todo.note && <p className="text-[17px] leading-snug">{todo.note}</p>}
-          <Figure player={p} colors={colors} className="cr-drill-fig" />
+          {arcade ? (
+            <div className="cr-drill-fig" data-arcade="1">
+              <ArcadePlace place={sport === "nfl" ? "field" : "gym"} c={colors.c} c2={colors.c2} />
+              <Figure player={p} colors={colors} className="h-full" />
+            </div>
+          ) : (
+            <Figure player={p} colors={colors} className="cr-drill-fig" />
+          )}
         </Page>
       )}
       {todo?.kind === "contract" && <ContractTalks todo={todo} me={p} agent={castOf(save.story, { people: kit.world.people(save.world) }).agent || null} team={team} onPick={(option) => doTodo(todo, { option })} onBack={() => setTodo(null)} />}

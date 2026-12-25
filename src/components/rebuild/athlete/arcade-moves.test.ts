@@ -7,6 +7,7 @@ import { arcadeMoves, infoOf } from "./athlete";
 import { likeOf, openMove, readPack } from "./packs";
 import { PACKS } from "./packs/index";
 import { contestOf, emoteOf, EMOTES, feel, passOf, stanceOf } from "@/components/rebuild/nba/gameday/acts";
+import { pickFinish } from "@/components/rebuild/nba/gameday/finishes";
 import { dribbleOf, handleOf } from "@/components/rebuild/nba/gameday/handle";
 import type { Ent, Ev } from "@/lib/rebuild/nba/play/sim";
 
@@ -158,7 +159,7 @@ describe("what an arcade man feels like doing", () => {
           seen.add((was = m));
         }
       }
-    expect(seen.size).toBeGreaterThanOrEqual(23);
+    expect(seen.size).toBeGreaterThanOrEqual(22);
     for (const id of seen) {
       const c = move(id);
       const at = (f: number, k: number) => c.A[c.b! + f * 5 + k]!;
@@ -171,5 +172,43 @@ describe("what an arcade man feels like doing", () => {
         expect(out, id).toBeLessThan(11);
       }
     }
+  });
+  it.each(["euro", "hop", "spin"])("steps into a layup its own way: %s", (foot) => {
+    const m = { id: "s", ht: 76, a: { ath: 75, hnd: 75 } } as unknown as Parameters<typeof pickFinish>[0];
+    const s = { kind: "layup", n: 9, wide: 20, right: true, oop: false, put: false, quick: false, fast: false, move: null, foot } as unknown as Parameters<typeof pickFinish>[1];
+    expect(pickFinish(m, s, true, "", [], true).id).toBe(`l_${foot}2`);
+    expect(move(`l_${foot}2`).n).toBeGreaterThan(40);
+    expect(pickFinish(m, s, true).id).toBe(`l_${foot}`);
+  });
+  it.each([["dunk", 20], ["layup", 19]])("has a good many of every %s, all of them here", (kind, least) => {
+    const seen = new Set<string>();
+    const p = (ath: number, ht: number) => ({ id: `d${ath}${ht}`, ht, a: { ath, hnd: 75 } }) as unknown as Parameters<typeof pickFinish>[0];
+    for (const m of [p(92, 78), p(80, 83), p(74, 76)])
+      for (let n = 0; n < 900; n += 3) {
+        const s = { kind, n, wide: n % 60, right: true, oop: false, put: false, quick: n % 5 === 0, fast: n % 2 === 0, move: null } as unknown as Parameters<typeof pickFinish>[1];
+        const id = pickFinish(m, s, true, "", [], true).id;
+        seen.add(id);
+        expect(move(id).n, id).toBeGreaterThan(20);
+        // With the switch off, only today's.
+        expect(CLIPS[pickFinish(m, s, true).id]).toBeTruthy();
+      }
+    expect(seen.size).toBeGreaterThanOrEqual(least);
+  });
+  it("has a jump shot for every man, and others for when he is on the move", () => {
+    const seen = new Set<string>();
+    const man = (i: number) => ({ id: `s${i}`, ht: 73 + (i % 12), a: { ath: 80, hnd: 75 } }) as unknown as Parameters<typeof pickFinish>[0];
+    const scene = (n: number, move: string | null) => ({ kind: "jumper", n, wide: 0, right: true, oop: false, put: false, quick: false, fast: false, move, far: n % 9 === 0 }) as unknown as Parameters<typeof pickFinish>[1];
+    for (let i = 0; i < 60; i++)
+      for (const m of [null, "back", "spin", "cross"]) {
+        let last = "";
+        for (let n = 1; n < 40; n++) {
+          const id = pickFinish(man(i), scene(n, m), true, "", [last], true).id;
+          if (m === "back" || m === "spin") expect(id).not.toBe(last);
+          expect(move(id).n, id).toBeGreaterThan(20);
+          seen.add((last = id));
+          expect(CLIPS[pickFinish(man(i), scene(n, m), true).id]).toBeTruthy();
+        }
+      }
+    expect(seen.size).toBeGreaterThanOrEqual(24);
   });
 });

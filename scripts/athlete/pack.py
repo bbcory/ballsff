@@ -89,7 +89,7 @@ def write(pack, moves):
     assert os.path.exists(ts), f"no such pack: {pack}. The names are in src/components/rebuild/athlete/packs/"
     have, bad, men = core(sport), [], []
     for other in os.listdir(os.path.dirname(ts)):
-        if other.startswith(sport) and other != pack + ".ts":
+        if other.startswith(sport + "-") and other != pack + ".ts":
             for k in re.findall(r"^    (\w+): \"", open(os.path.join(os.path.dirname(ts), other), encoding="utf8").read(), re.M):
                 have.setdefault(k, None)
                 if k in moves:

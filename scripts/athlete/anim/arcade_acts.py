@@ -44,8 +44,8 @@ def plant(m, s, x, keys, turn, n, L, N):
     m.place(s, rot(axis(Y, turn), at) + m.h * [1, 0, 1], pit, turn, 0.45)
 
 
-def finish(C, base, L, Rl, N, E, ball, right, left, legs, hips=(), spine=(), chest=(), at=(), lead="n", ends="snap", rests=None, off="out", look=(0, 1.35, 0.9), land="soft", low=0.475, two=False, own=False, hold=2, still=False):
-    """Takes what rim.finish takes."""
+def finish(C, base, L, Rl, N, E, ball, right, left, legs, hips=(), spine=(), chest=(), at=(), lead="n", ends="snap", rests=None, off="out", look=(0, 1.35, 0.9), land="soft", low=0.475, two=False, own=False, hold=2, still=False, hop=0):
+    """Takes what rim.finish takes. `hop`: (off both feet) comes in through the air and lands on that frame."""
     n = E + 1
     if SLAM[0]:
         # Cocked early, held there, then all of it at once: what came evenly before the rim comes in the last few frames.
@@ -61,7 +61,9 @@ def finish(C, base, L, Rl, N, E, ball, right, left, legs, hips=(), spine=(), che
     path = curve(at, n) if at else np.zeros((n, 3))
     if two or still:
         ks = [(0, 0.45, 0.28), (L - 7, 0.44, 0.30), (L - 3, 0.335 if 8 < L <= 10 else 0.42, 0.52 if 8 < L <= 10 else 0.3), (L, 0.545, 0.05)]
-    else:
+    if hop:
+        ks = [(0, 0.50, 0.22), (hop * 0.45, 0.60, 0.12), (hop, 0.50, 0.22), (hop + 3, 0.40, 0.42), (L, 0.545, 0.05)]
+    elif not (two or still):
         ks = [(0, 0.475, 0.30), (L - 7, 0.46, 0.32), (L - 3, 0.375, 0.42), (L, 0.55, 0.0)]
     ks += [(L + 4, 0.562, 0.0), (N - 1, 0.55, 0.06), (N + 4, 0.385, 0.42), (N + 8, 0.43, 0.32), (E, 0.455, 0.25)]
     body = curve([(k[0], k[1:]) for k in ks], n)
@@ -80,7 +82,7 @@ def finish(C, base, L, Rl, N, E, ball, right, left, legs, hips=(), spine=(), che
     w = 0.215 if land == "wide" else 0.18
     if two or still:
         for s, x, i, zz in (("n", -1, 1, z[0]), ("p", 1, 3, z[1])):
-            plant(m, s, x, [(0, (x * 0.17, FL, 0.03 * x), 0), (L * 0.6, (x * 0.17, FL, 0.03 * x), 0.1), (L, (x * 0.15, FL + 0.07, -0.01), 0.95), *[(a[0], a[i], a[i + 1]) for a in air], (N - 2, (x * (w - 0.01), 0.07, zz), 0.45), (N, (x * w, FL, zz), 0), (E, (x * w, FL, zz), 0)], turn, n, L, N)
+            plant(m, s, x, [*([(0, (x * 0.12, FL + 0.06, -0.10 + 0.04 * x), 0.9), (hop * 0.45, (x * 0.14, FL + 0.13, -0.08 + 0.04 * x), 0.8), (hop - 1.5, (x * 0.17, FL + 0.03, 0.06 + 0.03 * x), 0.05), (hop, (x * 0.17, FL, 0.03 * x), 0), (hop + 3, (x * 0.17, FL, 0.03 * x), 0)] if hop else [(0, (x * 0.17, FL, 0.03 * x), 0), (L * 0.6, (x * 0.17, FL, 0.03 * x), 0.1)]), (L, (x * 0.15, FL + 0.07, -0.01), 0.95), *[(a[0], a[i], a[i + 1]) for a in air], (N - 2, (x * (w - 0.01), 0.07, zz), 0.45), (N, (x * w, FL, zz), 0), (E, (x * w, FL, zz), 0)], turn, n, L, N)
     else:
         strides(m, L, "p" if lead == "n" else "n", air, z, turn, n, N, w)
         G, P = fk(m.q, m.h)
@@ -94,9 +96,18 @@ def finish(C, base, L, Rl, N, E, ball, right, left, legs, hips=(), spine=(), che
         m.c[N : done[0] if done else n] = 0
     # The wind-up: the ball swung down past his knee as he sinks, and up with him. (The ones with steps have their own.)
     if L <= 10 and L > 8:
-        side = 0.0 if left and right and left[1] == right[1] and two else -0.17
+        # (Down in front of him if both hands go up with it; by his knee if one does, and the other lets go of it first.)
+        side = 0.0 if left and right and min(left[1], right[1]) > L else -0.17
+        if side and left:
+            left = (left[0], 0)
         first = ball[0][1]
-        ball = [(0, first), (L - 7, (first[0] + side * 0.6, min(first[1], 0.52), 0.20)), (L - 4, (side, 0.36, 0.13)), (L - 2, (side * 0.9, 0.46, 0.20)), *[(g, p_) for g, p_ in ball if g >= L]]
+        rest_ = [(g, p_) for g, p_ in ball if g >= L]
+        go_ = np.array(rest_[0][1], float)
+        low_ = np.array([side * 1.25, 0.45, 0.16]) if side else np.array([0, 0.47, 0.33])
+        way_ = low_ + (go_ - low_) * 0.36
+        ball = [(0, first), (L - 8, (first[0] + side * 0.5, min(first[1], 0.52), 0.20)), (L - 5, tuple(low_)), (L - 3, (way_[0], way_[1] - 0.04, max(way_[2], 0.22))), *rest_]
+        if not side:
+            left, right = [([(0, BOTH, rim.HIPR), (L - 4, BOTH, OUTR), *[k for k in v[0] if k[0] >= L - 1]], v[1]) for v in (left, right)]
         spine = [(0, 0.12, 0, 0), (L - 4, 0.24, side * 1.2, -side * 0.6), *[k for k in spine if k[0] >= L]]
         m.q[:, ID["spine"]] = mul(axis(Y, curve([(0, 0), (L - 4, side * 1.6), (L, 0), (n - 1, 0)], n)[:, 0]), m.q[:, ID["spine"]])
     # the ball swung wider on its way, and let go exactly where it was

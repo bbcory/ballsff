@@ -16,6 +16,7 @@ import { Bar, Chips } from "./bits";
 import { SkillSliders } from "./builder";
 import { AbilityPicker, PieView } from "./pie";
 import { BadgeBoard } from "./badge-board";
+import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure } from "./figure";
 import { LookEditor } from "./look-editor";
 
@@ -37,6 +38,7 @@ export function PlayerTab({ kit, save, set, colors }: TabProps) {
   const earned = Object.values(p.badges).filter((b) => b.tier).length;
   const arch = t.archetype(buildOf(p));
   // Once a year, before that season's first game.
+  const arcade = useArcade();
   const between = !kit.world.season(save.world, p).schedule.some((g) => g.result);
   const canTool = save.story.flags["retool"] !== now.season && kit.world.history(save.world).length > 0 && between;
   const free = p.pie ? categories(t, p, kit.engine.badges).reduce((n, c) => n + c.have - usedIn(t, c.k, spendOf(p), kit.engine.badges), 0) : 0;
@@ -54,7 +56,8 @@ export function PlayerTab({ kit, save, set, colors }: TabProps) {
   );
   return (
     <>
-      <div className="cr-hero">
+      <div className="cr-hero" data-arcade={arcade}>
+        {arcade && <ArcadePlace place="rays" c={colors.c} c2={colors.c2} />}
         <Figure player={p} colors={colors} shot="body" className="cr-hero-fig" />
         <div className="cr-hero-text">
           <b>{ovrOf(kit, p)}</b>
