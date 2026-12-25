@@ -25,6 +25,9 @@ export const PLAYS2 = {
   wrong: 0.2,
   /** How fast he has to be sliding the other way to count as leaning (feet a second). */
   leans: 5.5,
+  /** After a move that caught his man: steps in which the ball is safe, and what is left of a reach for it. */
+  safe: 30,
+  reachAfter: 0.2,
   /** How often one of the computer's men stumbles where a person would. */
   cpu: 0.35,
   /** What a stumble adds to a shot taken while it lasts, and how long the others take to see it (steps). */
