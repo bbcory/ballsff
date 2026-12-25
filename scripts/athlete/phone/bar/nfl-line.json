@@ -1,7 +1,9 @@
 {
  "blHands": [],
  "blSink": [],
- "blRide": [],
+ "blRide": [
+  "a joint jumps 0.16 in a frame"
+ ],
  "blSnatch": [],
  "blDown": [],
  "blClimb": [],

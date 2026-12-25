@@ -4,13 +4,17 @@
   arms   wrists and forearms go round his trunk, thighs and helmet, sized for the biggest man, never through them
   snaps  nothing changes speed harder than the bar allows: only the frames that do are eased, the rest is left as drawn
 Physics falls (own ground, no footfalls) keep their feet as they fell."""
+import hashlib, os, pickle, time
+
 from kit import *
 
+CODE = open(os.path.abspath(__file__), "rb").read()
+
 # (heights) how fast a joint may go in a frame of ours, and how much that may change from one frame to the next
-FAST, HARD = 0.185, 0.08
+FAST, HARD = 0.175, 0.078
 # thickness of a big man in his gear: (joint, middle from it, half sizes across / up / deep)
 LUMPS = [("chest", (0, 0.055, 0.0), (0.185, 0.115, 0.140)), ("spine", (0, 0.03, 0.005), (0.155, 0.11, 0.140)), ("hips", (0, -0.005, 0.0), (0.150, 0.10, 0.130)), ("head", (0, 0.055, 0.020), (0.105, 0.125, 0.135))]
-THIGH = 0.092
+THIGH = 0.110
 
 
 def world(m):
@@ -146,30 +150,61 @@ def arms(m, loop, sides="pn"):
                     out = o_ * (np.clip(THIGH - 0.02 * u - e, 0, None) * share)[:, None]
                     big = np.linalg.norm(out, axis=1) > np.linalg.norm(push, axis=1)
                     push[big] = out[big]
-            if np.linalg.norm(push, axis=1).max() < 0.004:
+            # His elbow and the thick of his forearm: the hand stays where it is and the arm swings out about it.
+            swing = np.zeros((n, 3))
+            S_, E_, H_ = W[:, a], W[:, fore], W[:, hand]
+            for p in (E_ * 0.95 + H_ * 0.05, E_ * 0.7 + H_ * 0.3):
+                for b, mid, size in LUMPS[:3]:
+                    j = I(b)
+                    v = rot(inv(G[:, j]), p - W[:, j]) - mid
+                    into = np.clip(1.04 - np.linalg.norm(v / size, axis=1), 0, None)
+                    d = norm(v / np.array(size) ** 2 + [x * 4.0, 0, 1e-3])
+                    out = rot(G[:, j], d) * (into * min(size) * 1.3)[:, None]
+                    big = np.linalg.norm(out, axis=1) > np.linalg.norm(swing, axis=1)
+                    swing[big] = out[big]
+                for l in "pn":
+                    A, B = W[:, I("thigh" + l)], W[:, I("shin" + l)]
+                    u = np.clip(((p - A) * (B - A)).sum(1) / ((B - A) ** 2).sum(1), 0.12, 1)
+                    v = p - A - (B - A) * u[:, None]
+                    out = norm(v + 0.02 * rot(G[:, 0], [x * 1.0, 0.4, 0.3])) * np.clip(THIGH - 0.02 * u - np.linalg.norm(v, axis=1), 0, None)[:, None]
+                    big = np.linalg.norm(out, axis=1) > np.linalg.norm(swing, axis=1)
+                    swing[big] = out[big]
+            if max(np.linalg.norm(push, axis=1).max(), np.linalg.norm(swing, axis=1).max()) < 0.004:
                 continue
             pad = 6
-            P = np.pad(push, ((pad, pad), (0, 0)), "wrap" if loop else "edge")
             k = np.exp(-0.5 * (np.arange(-pad, pad + 1) / 2.2) ** 2)
-            soft = np.stack([(P[i : i + 2 * pad + 1] * k[:, None]).sum(0) / k.sum() for i in range(n)])
+
+            def eased(z):
+                z = np.pad(z, ((pad, pad), (0, 0)), "wrap" if loop else "edge")
+                return np.stack([(z[i : i + 2 * pad + 1] * k[:, None]).sum(0) / k.sum() for i in range(n)])
+
+            soft = eased(push)
+            d = norm(H_ - S_)
+            r = E_ - S_
+            r = r - d * (r * d).sum(1, keepdims=True)
+            out = np.maximum(1, 0.03 / np.maximum(np.linalg.norm(r, axis=1, keepdims=True), 1e-6)) * r + eased(swing) * 1.5
+            out = out - d * (out * d).sum(1, keepdims=True)
+            # (Where the arm goes, wide enough for it: a straight arm has no elbow to swing.)
+            stuck = np.linalg.norm(swing, axis=1, keepdims=True) * 0.5
+            soft = soft + eased(swing) * np.clip(stuck / 0.02, 0, 0.5)
             # (Eased, but never less than it takes.)
             l = np.linalg.norm(push, axis=1, keepdims=True)
             ls = (soft * norm(push + 1e-9)).sum(1, keepdims=True)
             soft = soft + norm(push + 1e-9) * np.clip(l - ls, 0, None) * 0.8
-            m["q"] = limb(m["q"], m["h"], (a, fore, hand), W[:, hand] + soft, pole(W, a, fore, hand, rot(G[:, I("chest")], [x * 0.8, -0.3, -0.5])))
+            m["q"] = limb(m["q"], m["h"], (a, fore, hand), W[:, hand] + soft, np.where(np.linalg.norm(eased(swing), axis=1, keepdims=True) > 1e-4, norm(out), pole(W, a, fore, hand, rot(G[:, I("chest")], [x * 0.8, -0.3, -0.5]))))
     return m
 
 
 PARTS = (("hand", 5), ("foot", 17), ("head", 1), ("fore", 5), ("shin", 17), ("fing", 5), ("toe", 17))
 
 
-def snaps(m, loop, legs=True):
+def snaps(m, loop, legs=True, trunks=True):
     """Eases only the frames where something is too sudden, and only the joints that make it so."""
     q, h = m["q"], m["h"]
     n = len(q)
     trunk, leg = [0, 1, 2, 3, 4], {s: [I(x + s) for x in ("thigh", "shin", "foot", "toe")] for s in "pn"}
     arm = {s: [I(x + s) for x in ("clav", "arm", "fore", "twist", "hand", "fing")] for s in "pn"}
-    for go in range(70):
+    for go in range(45):
         _, W = fk(q, h)
         if loop:
             X = np.concatenate([W[-2:], W, W[:2]])
@@ -191,16 +226,49 @@ def snaps(m, loop, legs=True):
             break
         if not legs:
             w[:, leg["p"] + leg["n"]] = 0
+        if not trunks:
+            w[:, trunk] = 0
         w = np.maximum(w, 0.6 * np.maximum(np.roll(w, 1, 0), np.roll(w, -1, 0)))
         if not loop:
             w[0] = w[-1] = 0
         a, b = np.roll(q, 1, 0), np.roll(q, -1, 0)
-        mid = np.stack([slerp(a[:, j], b[:, j], np.full(n, 0.5)) for j in range(NB)], 1)
-        q = np.stack([slerp(q[:, j], mid[:, j], w[:, j] * 0.6) for j in range(NB)], 1)
+        q = q.copy()
+        for j in np.flatnonzero(w.max(0) > 0):
+            q[:, j] = slerp(q[:, j], slerp(a[:, j], b[:, j], np.full(n, 0.5)), w[:, j] * 0.6)
         hw = w[:, 0:1] * 0.6
         h = h * (1 - hw) + (np.roll(h, 1, 0) + np.roll(h, -1, 0)) / 2 * hw
     m["q"], m["h"] = q, h
     return m
+
+
+HOLD = os.path.join(REPO, "../source/football/cache/settled")
+BORN = []
+
+
+def store(p, o):
+    """Whole or not at all: a job stopped half way leaves nothing behind."""
+    with open(p + ".part", "wb") as f:
+        pickle.dump(o, f)
+    os.replace(p + ".part", p)
+
+
+class Later(Exception):
+    """Out of time for one turn in the queue (TEAM.md): run it again and it goes on from here."""
+
+
+def kept(m, budget=float(os.environ.get("BUDGET", 80))):
+    """settle(), worked out once for each move as it is drawn."""
+    os.makedirs(HOLD, exist_ok=True)
+    BORN or BORN.append(time.time())
+    k = hashlib.sha1(CODE + b"".join(np.ascontiguousarray(m[x]).tobytes() for x in ("q", "h", "c", "path"))).hexdigest()[:16]
+    p = os.path.join(HOLD, k + ".pkl")
+    if not os.path.exists(p):
+        if time.time() - BORN[0] > budget:
+            raise Later
+        store(p, settle(m))
+    with open(p, "rb") as f:
+        o = pickle.load(f)
+    return {**m, **{x: o[x] for x in ("q", "h", "c")}}
 
 
 def rough(m, joints=("foot", "toe", "shin")):
@@ -219,6 +287,11 @@ def settle(m, legs=True):
         m = snaps(m, loop, legs)
         if legs:
             m = feet(m, loop)
+    # (His knees have been moved: round them once more, and only his arms eased after it.)
+    for go in range(3):
+        m = snaps(arms(m, loop), loop, False, False)
+    # (Clear of him has the last word.)
+    m = arms(m, loop)
     m["q"] = same_side(norm(m["q"]))
     m.pop("settled", None)
     # (It is there to make him smoother. A man folded up on the grass can come out worse: then his feet are left as they were.)

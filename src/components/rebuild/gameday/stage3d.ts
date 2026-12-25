@@ -2877,16 +2877,18 @@ export class Stage {
       // Made with the tackler coming from the runner's left.
       const o = { flip: from > 0, hold: true, in: 0.1, ground: { x: cx, y: cy, face: going } };
       him.show(id, o);
-      foe.show(`${id}b`, { ...o, far: him.tall / foe.tall });
+      // (Arcade: the further the game has a tackler from where the move starts him, the longer he takes to get into it. Nobody is snapped there.)
+      const into = (f: Ent) => (arcadeFootball() ? { in: clamp(0.1 + 0.1 * Math.abs(Math.hypot(f.x - it.x, f.y - it.y) - 1.3), 0.12, 0.28) } : {});
+      foe.show(`${id}b`, { ...o, ...into(by), far: him.tall / foe.tall });
       this.laid.add(by.id);
       const two = help && id.startsWith("tkGang") ? this.rigs.get(help.id) : undefined;
       const three = more && id === "tkGang2" ? this.rigs.get(more.id) : undefined;
       if (three && more) {
-        three.show("tkGang2d", { ...o, far: him.tall / three.tall });
+        three.show("tkGang2d", { ...o, ...into(more), far: him.tall / three.tall });
         this.laid.add(more.id);
       }
       if (two && help) {
-        two.show(`${id}c`, { ...o, far: him.tall / two.tall });
+        two.show(`${id}c`, { ...o, ...into(help), far: him.tall / two.tall });
         this.laid.add(help.id);
       }
       return true;
@@ -2906,10 +2908,12 @@ export class Stage {
       const foe = sim.byId.get(r.lock.foe);
       const him = foe && this.rigs.get(foe.id);
       if (!foe || !him || him.doing || him.lock?.foe !== e.id || this.laid.has(foe.id) || Math.hypot(foe.x - e.x, foe.y - e.y) > 2) continue;
+      // (Only a man who is still up against him: one who has turned to go would be spun round to be knocked down.)
+      if (Math.abs(turn(him.heading, Math.atan2(r.spot[0] - him.spot[0], r.spot[1] - him.spot[1]))) > 0.9 || Math.abs(turn(r.heading, Math.atan2(him.spot[0] - r.spot[0], him.spot[1] - r.spot[1]))) > 0.9) continue;
       some++;
       const o = { hold: true, in: 0.14, ground: { x: r.spot[0], y: r.spot[1], face: Math.atan2(him.spot[0] - r.spot[0], him.spot[1] - r.spot[1]) } };
       r.show("pnCake", o);
-      him.show("pnCakeb", { ...o, far: r.tall / him.tall });
+      him.show("pnCakeb", { ...o, in: 0.22, far: r.tall / him.tall });
       this.laid.add(foe.id);
     }
   }

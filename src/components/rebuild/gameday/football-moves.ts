@@ -104,7 +104,9 @@ export function tackleMove(h: Hit, m: Man, when: number, last: string | undefine
     // Everybody who is there gets in on it.
     if (h.more && where !== "back") return "tkGang2";
     if (h.help && mixed(m.seed + 3, when) < 0.8) return where === "back" ? "tkGang3" : "tkGang1";
-    if (where === "side" && fast * charge > 0.25 && mixed(m.seed + 9, when) < 0.45) return "tkFlip";
+    // The big ones, when somebody is really moving.
+    if (where === "side" && fast * charge > 0.25 && last !== "tkHitSide" && mixed(m.seed + 9, when) < 0.4) return "tkHitSide";
+    if (where === "front" && charge > 0.45 && last !== "tkHit" && mixed(m.seed + 9, when) < 0.35) return "tkHit";
   }
   if (where === "front") return choose([["tkFront1", 1], ["tkFront2", 0.15 + charge * 0.9], ["tkFront3", 0.25 + fast * 0.6 + (1 - big) * 0.3], ["tkFront4", 0.9 * (1 - fast)], ["tkGang1", h.help ? 1.3 : 0]], m.seed, when, last);
   if (where === "side") return choose([["tkSide1", 1], ["tkSide2", 0.3 + fast * 0.8], ["tkSide3", 0.15 + charge * 0.7 + big * 0.3], ["tkSwing", 0.8 - fast * 0.3], ["tkGang1", h.help ? 0.6 : 0]], m.seed, when, last);
