@@ -787,7 +787,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const pct = (m: number, a: number) => (a ? `${Math.round((m / a) * 100)}%` : "–");
 
   return (
-    <GameScreen className="select-none overflow-hidden bg-background text-foreground" style={{ touchAction: "none" }} extra={<SaveGame sim={sim} />}>
+    <GameScreen className={`${arcade ? "nbp-arcade " : ""}select-none overflow-hidden bg-background text-foreground`} style={{ touchAction: "none" }} extra={<SaveGame sim={sim} />}>
       <div ref={root} onPointerDownCapture={() => (unlockGameSound(), five && crowdBed(true))} className="absolute inset-0" style={{ touchAction: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}>
         <div ref={host} className="absolute inset-0" />
 

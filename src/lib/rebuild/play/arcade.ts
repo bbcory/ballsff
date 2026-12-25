@@ -59,6 +59,12 @@ export const ARC = {
   wait: 0.5,
   /** A tackle in the arcade game before anybody presses anything, against today's. */
   base: 0.03,
+  /**
+   * A play they have seen again and again (sim.keyed, 1 to 3): today they only sit on its first read. In the arcade game they
+   * know all of it. Per step of keyed: what every other route loses at its break, how much sooner everybody breaks on the ball,
+   * how much closer a zone matches, how many yards deeper the safeties play, and what a contested ball loses, over 18 yards and under.
+   */
+  known: { route: 0.75, react: 0.18, zone: 0.15, deep: 1.6, ball: 0.07, short: 0.075, pick: 0.03 },
   /** What a person's defender gives up on a tackle he never pressed for. */
   arm: 0.07,
   /** Turned over a man who was standing up: the ball comes loose this often. */
@@ -80,6 +86,20 @@ export const ARC = {
 /** The hold a line needs: its delay there and back (seconds) and a little for unevenness, never more than a third of a second. */
 export const GRACE_MAX = 0.34;
 export const graceFor = (roundTrip: number) => Math.max(0.05, Math.min(GRACE_MAX, (Number.isFinite(roundTrip) ? roundTrip : 0.15) + 0.035));
+
+/**
+ * Online, the phone that runs the down (the host): it sees the game a little late too, so the far player isn't the only one.
+ * `on: false` turns it off. Seconds there and back: none on a line better than `floor`, else `part` of the far phone's delay,
+ * never more than `most`.
+ */
+export const SHARE = { on: true, floor: 0.04, part: 0.5, most: 0.075 } as const;
+/** Steps the host's picture runs late on the next down. Set between downs only, a step or two at a time, and a wobble of one step is ignored. */
+export function nextLate(now: number, roundTrip: number): number {
+  if (!SHARE.on || !Number.isFinite(roundTrip)) return 0;
+  const want = roundTrip < SHARE.floor ? 0 : Math.round(Math.min(SHARE.most, roundTrip * SHARE.part) * 60);
+  if (Math.abs(want - now) <= 1 && want > 0 && now > 0) return now;
+  return now + Math.max(-2, Math.min(2, want - now));
+}
 
 /** What fills a meter. */
 export const EARN = {

@@ -1429,7 +1429,10 @@ export class HoopSim {
   /** SHOOT comes up. Arcade: before his feet leave the floor that is a pump fake, not a wild shot. */
   private letGo(e: Ent, at: number) {
     const s = e.shot!;
-    if (this.arc && s.kind !== "ft" && s.kind !== "dunk" && (at > 0 ? at : s.t) < s.lift - 2) s.show = true;
+    // (A dunk has no release to time: once he is going up he throws it down at the top. Letting go early used to put it in from
+    // eight feet out before anybody could jump.)
+    if (this.arc && s.kind === "dunk") s.plan = s.ideal;
+    else if (this.arc && s.kind !== "ft" && (at > 0 ? at : s.t) < s.lift - 2) s.show = true;
     else this.release(e, at);
   }
 
