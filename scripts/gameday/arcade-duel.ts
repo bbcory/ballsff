@@ -1,7 +1,7 @@
 /**
  * Person against person: whole online-style matches between modeled people (play/people.ts), same team on both sides, every
  * match played twice with the seats swapped.
- *   bun scripts/gameday/arcade-duel.ts <pairs> <matches> [lag ms for the first person] [worse|even] [salt for fresh matches]
+ *   bun scripts/gameday/arcade-duel.ts <pairs> <matches> [lag ms for the first person] [worse|even] [salt for fresh matches] [share: ms of delay the other person is given too]
  *   pairs: good-masher,good-average,average-masher,good-good ...     worse = the first person gets the weaker team
  */
 import { readFileSync } from "node:fs";
@@ -9,6 +9,7 @@ import { autoDepth, lineupFrom } from "../../src/lib/rebuild/depth";
 import { newSave, rosterOf } from "../../src/lib/rebuild/season";
 import { playMatch, type Kind } from "../../src/lib/rebuild/play/people";
 
+const share = Number(process.argv[7] ?? 0);
 const [pairs, N, lagMs, teamsArg, salt] = [process.argv[2] ?? "good-masher", Number(process.argv[3] ?? 200), Number(process.argv[4] ?? 0), process.argv[5] ?? "even", process.argv[6] ?? ""];
 const save = newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")), 6, 0, 3);
 const L = Array.from({ length: 32 }, (_, t) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t)));
@@ -28,7 +29,7 @@ for (const pair of pairs.split(",")) {
     const teams = teamsArg === "worse" ? ([L[order[8]!]!, L[order[23]!]!] as const) : ([L[g % 32]!, L[g % 32]!] as const);
     let [lead, late] = [0, false];
     const { m, seat } = playMatch(a, b, g, teams, {
-      lag: lagMs / 1000, salt, onFire: () => c.fires++,
+      lag: lagMs / 1000, share: share / 1000, salt, onFire: () => c.fires++,
       onDown: ({ sim, result: r, play, mine, m: now }) => {
         const s = S[mine ? 0 : 1]!;
         const y = ["run", "pass", "sack"].includes(r.kind) ? r.yards : 0;
@@ -55,6 +56,6 @@ for (const pair of pairs.split(",")) {
     c.close += +late;
   }
   const w = c.win / N;
-  console.log(`${pair.padEnd(15)} ${pct(c.win, N)} won (±${(Math.sqrt((w * (1 - w)) / N) * 100).toFixed(1)}) ${lagMs ? `lag ${lagMs} ms ` : ""}${teamsArg === "worse" ? "with the weaker team " : ""}| draws ${pct(c.draw, N)}, ball first won ${pct(c.first, N)}, lead changes ${(c.leads / N).toFixed(2)}, close late ${pct(c.close, N)}, ${(c.downs / N).toFixed(0)} downs of ${(c.secs / c.downs).toFixed(1)}s, fires ${(c.fires / N).toFixed(1)}, ${big.size} plays made a big gain [${((performance.now() - t0) / 1000).toFixed(0)}s]`);
+  console.log(`${pair.padEnd(15)} ${pct(c.win, N)} won (±${(Math.sqrt((w * (1 - w)) / N) * 100).toFixed(1)}) ${lagMs ? `lag ${lagMs} ms ${share ? `(the other ${share}) ` : ""}` : ""}${teamsArg === "worse" ? "with the weaker team " : ""}| draws ${pct(c.draw, N)}, ball first won ${pct(c.first, N)}, lead changes ${(c.leads / N).toFixed(2)}, close late ${pct(c.close, N)}, ${(c.downs / N).toFixed(0)} downs of ${(c.secs / c.downs).toFixed(1)}s, fires ${(c.fires / N).toFixed(1)}, ${big.size} plays made a big gain [${((performance.now() - t0) / 1000).toFixed(0)}s]`);
   for (const [i, s] of S.entries()) console.log(`   ${(i ? b : a).padEnd(8)} ${(s.pts / N).toFixed(1)} pts, ${(s.y / s.n).toFixed(2)} a play, ypc ${(s.ry / Math.max(1, s.ru)).toFixed(1)}, td ${pct(s.td, s.n)} int ${pct(s.int, s.n)} sack ${pct(s.sack, s.n)} inc ${pct(s.inc, s.n)} | on his downs: ${MOVES.map((k) => `${k.replace("beat:", "")} ${pct(s.ev[k] ?? 0, s.n)}`).join(" ")}`);
 }

@@ -387,12 +387,12 @@ export interface DownSeen {
  * One whole match, the online rules with the arcade option on. `n` picks the match: 2k and 2k+1 are the same match with the
  * seats swapped. `lag` = the first person's delay there and back, in seconds.
  */
-export function playMatch(a: Kind, b: Kind, n: number, teams: readonly [Lineup, Lineup], o: { lag?: number; salt?: string; onDown?: (d: DownSeen) => void; onFire?: () => void } = {}): { m: MatchState; seat: 0 | 1 } {
+export function playMatch(a: Kind, b: Kind, n: number, teams: readonly [Lineup, Lineup], o: { lag?: number; /** The delay the near player is given as well, there and back (seconds). */ share?: number; salt?: string; onDown?: (d: DownSeen) => void; onFire?: () => void } = {}): { m: MatchState; seat: 0 | 1 } {
   const salt = o.salt ?? "";
   const seat = (n & 1) as 0 | 1;
   const m = newMatch(mixSeed(5, `m${n >> 1}${salt}`), { ...DEFAULT_RULES, arcade: true });
   const lag = Math.round((o.lag ?? 0) * 60);
-  const who = [0, 1].map((s) => (s === seat ? new Person(a, makeRng(mixSeed(n, `a${salt}`)), lag) : new Person(b, makeRng(mixSeed(n, `b${salt}`))))) as [Person, Person];
+  const who = [0, 1].map((s) => (s === seat ? new Person(a, makeRng(mixSeed(n, `a${salt}`)), lag) : new Person(b, makeRng(mixSeed(n, `b${salt}`)), Math.round((o.share ?? 0) * 60)))) as [Person, Person];
   const team = (s: 0 | 1) => (s === seat ? teams[0] : teams[1]);
   while (!m.over) {
     const off = m.poss;
@@ -406,7 +406,7 @@ export function playMatch(a: Kind, b: Kind, n: number, teams: readonly [Lineup, 
     pd.newDown();
     const at = { down: m.down, togo: m.togo, yl: m.yl, off: team(off) };
     const play = po.callPlay({ ...at, history: m.recent[off], look: null, def: team(def) });
-    const sim = new PlaySim({ off: team(off), def: team(def), play, call: callFor(play), look: pd.callLook(at), los: m.yl, rng: makeRng(downSeed(m)), seen: m.recent[off], arcade: { ...startOf(m.heat ?? [0, 0], off, null, m.down, m.yl), ...(lag ? { grace: graceFor(o.lag ?? 0), far: off === seat ? ("o" as const) : ("d" as const) } : {}) } });
+    const sim = new PlaySim({ off: team(off), def: team(def), play, call: callFor(play), look: pd.callLook(at), los: m.yl, rng: makeRng(downSeed(m)), seen: m.recent[off], arcade: { ...startOf(m.heat ?? [0, 0], off, null, m.down, m.yl), ...(lag ? { grace: graceFor(o.lag ?? 0), ...(o.share ? {} : { far: off === seat ? ("o" as const) : ("d" as const) }) } : {}) } });
     sim.control(sim.at("d", "LB1").id);
     if (sim.heat.o >= 1 && po.fires(m.down, m.yl) && sim.igniteO()) o.onFire?.();
     if (sim.heat.d >= 1 && pd.fires(m.down, m.yl) && sim.igniteD()) o.onFire?.();
