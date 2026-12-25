@@ -15,6 +15,7 @@ import { makeRng, type Rng } from "@/lib/games/rng";
 import { TUNE } from "../engine";
 import type { NAttrs, NPos, NTend } from "../types";
 import { cpuOffense, crash, defend, offenseSpots, startSpots } from "./ai";
+import { Arc, ARC, arcBlock, arcContest, arcFeet, arcFloor, arcLateStick, arcLob,  arcReach, arcRead, arcSpot, arcStep, cpuArcade, heatUp, isGone, onFire, takeBall, type ArcadeRules } from "./arcade";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
 import { dunkReach, flightSteps, FOOT_AFTER, FOOT_STEPS, FOOT_WINDOW, strideSteps, HOLD_MAX, IDEAL, judge, LIFT, perfectHalf, readFt, readShot, SHOT, shotRating, type Foot, type Grade, type ShotKind, type ShotRead } from "./shot";
 
@@ -68,6 +69,8 @@ export interface ShotState {
   st?: string;
   /** A lay-up with steps in it: which one (shot.ts FEET). The drawing shows it, and he goes up `FOOT_STEPS` later. */
   foot?: Foot;
+  /** Arcade: he is only showing it. The ball comes back down before his feet leave the floor. */
+  show?: boolean;
 }
 
 export interface Ent {
@@ -124,6 +127,15 @@ export interface Ent {
   /** His team (0 home, 1 away; fixed), and his place on its roster. `side` is the ROLE: 0 has the ball, 1 defends. */
   team: 0 | 1;
   ri: number;
+  /** Arcade: throwing himself at a spot (x, y, steps left); how well his jump was timed (2 = gold); steps he is shut down for with the ball. */
+  dash?: [number, number, number] | null;
+  big?: 0 | 1 | 2;
+  lock?: number;
+  /** Arcade: steps until a jump he has already decided on. */
+  load?: number;
+  /** Arcade: the step he left the floor, and whether that jump was timed (kept after he lands, for a release still on its way). */
+  took?: number;
+  good?: boolean;
 }
 
 /** One player's line. `sec` is steps on the floor (60 a second), `pm` is plus-minus. */
@@ -224,16 +236,22 @@ export type Ev =
   /** Career: he called for something off the ball (0 the ball, 1 a screen, 2 he sets one, 3 a cut), or a badge of his fired. */
   | { k: "call"; n: number; e: number; what: number }
   | { k: "badge"; n: number; e: number; id: string }
-  | { k: "catch"; n: number; e: number };
+  | { k: "catch"; n: number; e: number }
+  /** Arcade: stopped cold by a defender who read him; a shot he only showed; a team on fire. */
+  | { k: "wall"; n: number; e: number; by: number }
+  | { k: "tip"; n: number; e: number; by: number }
+  | { k: "show"; n: number; e: number }
+  | { k: "fire"; n: number; team: 0 | 1; e: number };
 
 /**
  * One recorded input: [step, side, code, a, b]. Codes: 0 stick (a, b = −127…127), 1 SHOOT down, 2 SHOOT up,
  * 3 PASS (a = the teammate, or −1 to throw where the stick points), 4 MOVE (a dribble move the way the stick
  * points), 5 call a play (a = its place in PLAYS). On defense: 6 CONTEST (jump), 7 STEAL (reach), 8 SWITCH to the
- * defender nearest the ball, 9 call a coverage (a = its place in COVERS).
+ * defender nearest the ball, 9 call a coverage (a = its place in COVERS). 14 (arcade, two phones): what this side presses
+ * on this step it decided `a` steps ago.
  */
 export type Input = [number, 0 | 1, number, number, number];
-export const IN = { stick: 0, shootDown: 1, shootUp: 2, pass: 3, move: 4, play: 5, contest: 6, steal: 7, swap: 8, cover: 9, seat: 10, take: 11, call: 12, coach: 13 } as const;
+export const IN = { stick: 0, shootDown: 1, shootUp: 2, pass: 3, move: 4, play: 5, contest: 6, steal: 7, swap: 8, cover: 9, seat: 10, take: 11, call: 12, coach: 13, seen: 14 } as const;
 /** Career, off the ball: what CALL asks for. */
 export const CALLS = { ball: 0, screen: 1, pick: 2, cut: 3 } as const;
 
@@ -319,6 +337,11 @@ export interface SimOptions {
    * while he sits), the buttons only ever reach him, and substitutions on him are the coach's (`coach()`).
    */
   career?: CareerRules;
+  /**
+   * The arcade game (arcade.ts): a short clock, a computer that attacks and shows what it is about to do, defense that
+   * answers it, breaks, HEAT. Left out, nothing about it exists: the same seed plays the same game it always did.
+   */
+  arcade?: ArcadeRules;
 }
 
 /** Top speed in feet a second, with and without the ball. */
@@ -422,6 +445,18 @@ export class HoopSim {
   cred = 50;
   /** Career: what the coach wants done with him at the next dead ball (1 = put him in, 0 = sit him). */
   private coachWant = -1;
+  /** The arcade game's own state, or null in the ordinary one. */
+  readonly arc: Arc | null;
+  get arcade(): boolean {
+    return this.arc !== null;
+  }
+  private shotClock(again = false) {
+    return this.arc ? (again ? ARC.again : ARC.shot) * HZ : again ? 14 * HZ : SHOT_CLOCK;
+  }
+  /** Out on the break. */
+  breaking(): boolean {
+    return this.n < this.breakUntil;
+  }
 
   constructor(opts: SimOptions) {
     this.opts = opts;
@@ -432,6 +467,8 @@ export class HoopSim {
     this.human = [this.humanTeam[0], this.humanTeam[1]];
     this.cover = opts.cover ?? "man";
     this.career = opts.career ?? null;
+    this.arc = opts.arcade ? new Arc(opts.arcade) : null;
+    if (this.arc && this.career) this.arc.wary[this.career.team === 0 ? 1 : 0] = opts.arcade?.wary ?? 0;
     if (this.career) this.cred = this.career.chem;
     const spots = opts.spots ?? [[CT.rimX, CT.ftY]];
     const fives: [PPlayer[], PPlayer[]] = this.game && opts.teams ? [opts.teams[0].slice(0, 5), opts.teams[1].slice(0, 5)] : [opts.off, opts.def ?? []];
@@ -536,7 +573,7 @@ export class HoopSim {
   /** Line everyone up for a new trip and give the point guard the ball. */
   newTrip() {
     this.lineUp();
-    this.clock = SHOT_CLOCK;
+    this.clock = this.shotClock();
     this.reb = false;
     this.ft = null;
     this.fouled = null;
@@ -584,6 +621,7 @@ export class HoopSim {
     });
     this.phase = "live";
     this.deadT = 0;
+    if (this.arc) this.arc.tell = null;
     this.play = "motion";
     this.playT = 0;
     this.swing = 0;
@@ -598,6 +636,12 @@ export class HoopSim {
     e.shot = null;
     e.since = 999;
     e.stun = e.mv = e.cd = e.rcd = e.jump = e.hands = e.burst = e.cut = e.late = 0;
+    if (this.arc) {
+      e.dash = null;
+      e.big = 0;
+      e.lock = 0;
+      e.load = 0;
+    }
     e.react = -1;
     e.caught = 999;
     e.from = -1;
@@ -669,6 +713,10 @@ export class HoopSim {
   seat(team: 0 | 1, person: boolean) {
     if (this.game && this.humanTeam[team] !== person) this.rec(team, IN.seat, person ? 1 : 0);
   }
+  /** Arcade, two phones: the presses that follow on this step were made this many steps ago, on what that phone was showing. */
+  seen(side: 0 | 1, late: number) {
+    if (this.arc && late > 0) this.rec(side, IN.seen, Math.min(ARC.late, Math.round(late)));
+  }
   callCover(side: 0 | 1, cover: Cover) {
     this.rec(side, IN.cover, COVERS.indexOf(cover));
   }
@@ -687,9 +735,17 @@ export class HoopSim {
       else if (this.ctrl[1] < 0) this.ctrl[1] = this.handler()?.man ?? this.side(1)[0]?.i ?? -1;
       return;
     }
+    if (code === IN.seen) {
+      if (this.arc) {
+        this.arc.late = { n: this.n, side, by: clamp(a, 0, ARC.late) };
+        this.arc.lag[this.game ? who : side] = clamp(a, 0, ARC.late);
+      }
+      return;
+    }
     if (code === IN.stick) {
       this.sx[side] = clamp(a, -127, 127) / 127;
       this.sy[side] = clamp(b, -127, 127) / 127;
+      if (this.arc && side === 1) arcLateStick(this);
       return;
     }
     if (code === IN.coach) {
@@ -737,9 +793,11 @@ export class HoopSim {
     if (side !== 0) return;
     if (code === IN.shootDown && this.loose()) return this.doContest(e);
     if (this.phase === "ft" && code !== IN.shootDown && code !== IN.shootUp) return;
-    if (code === IN.shootDown) this.gather(e, false);
-    else if (code === IN.shootUp) {
-      if (e.shot && e.shot.rel < 0 && !e.shot.auto) this.release(e, a);
+    if (code === IN.shootDown) {
+      if (this.arc && e.act === "idle") arcSpot(this, e);
+      this.gather(e, false);
+    } else if (code === IN.shootUp) {
+      if (e.shot && e.shot.rel < 0 && !e.shot.auto) this.letGo(e, a);
     } else if (code === IN.pass) this.throwBall(e, a);
     else if (code === IN.move) this.doMove(e, this.sx[side], this.sy[side], MOVES[a - 1], b);
     else if (code === IN.play && PLAYS[a]) this.setPlay(PLAYS[a]!);
@@ -753,13 +811,14 @@ export class HoopSim {
     if (!e) return;
     if (code === IN.contest && side === 1) return this.doContest(e);
     if (code === IN.steal && side === 1) return this.doReach(e, true);
+    if (code === IN.swap && side === 1 && this.arc) return takeBall(this, e);
     if (side !== 0) return;
     if (code === IN.shootDown && this.loose()) return this.doContest(e);
     if (this.phase === "ft" && code !== IN.shootDown && code !== IN.shootUp) return;
     const has = this.ball.state === "held" && this.ball.holder === e.i;
     if (code === IN.shootDown) this.gather(e, false);
     else if (code === IN.shootUp) {
-      if (e.shot && e.shot.rel < 0 && !e.shot.auto) this.release(e, a);
+      if (e.shot && e.shot.rel < 0 && !e.shot.auto) this.letGo(e, a);
     } else if (code === IN.pass) this.throwBall(e, a);
     else if (code === IN.move) this.doMove(e, this.sx[side], this.sy[side], MOVES[a - 1], b);
     else if (code === IN.play && PLAYS[a]) {
@@ -792,6 +851,8 @@ export class HoopSim {
 
   /** −1 smothered … 1 nobody near. With no defense on the floor every shot is open. */
   openness(e: Ent): number {
+    const as = this.arc?.open;
+    if (as && as.n === this.n && as.e === e.i) return as.v;
     let near = 99;
     for (const d of this.ents) {
       if (d.side === e.side) continue;
@@ -824,7 +885,7 @@ export class HoopSim {
   }
 
   /** How much of his speed is carrying him at the basket (−1…1). */
-  private toward(e: Ent): number {
+  toward(e: Ent): number {
     const d = rimDist(e.x, e.y) || 1;
     const sp = (e.vx * (CT.rimX - e.x) + e.vy * (CT.rimY - e.y)) / d;
     return clamp(sp / 7, -1, 1);
@@ -864,7 +925,7 @@ export class HoopSim {
 
   /** What a shot by this player would be worth, given how open he is and how fast he is moving. */
   readAt(e: Ent, open: number, speed: number, toward: number, lob = false): ShotRead {
-    const r = readShot(e.pl.a, e.pl.ht, e.x, e.y, open, speed, toward, lob, e.pl.cx?.f);
+    const r = readShot(e.pl.a, e.pl.ht, e.x, e.y, open, speed, toward, lob, e.pl.cx?.f, this.arc ? ARC.reach : 0);
     // Going up over a real shot blocker is the hardest dunk there is; with nobody home it is the easiest.
     const dt = this.defTerm(e, r.spot);
     // Career: a defense keyed on the person's player makes his looks harder.
@@ -875,10 +936,12 @@ export class HoopSim {
 
   /** What a shot from where this player stands would be worth right now. */
   peek(e: Ent): ShotRead {
+    const as = this.arc?.open;
+    if (as && as.n === this.n && as.e === e.i) return this.readAt(e, as.v, as.speed, as.toward);
     return this.readAt(e, this.openness(e), Math.hypot(e.vx, e.vy), this.toward(e));
   }
 
-  private easeFor(side: 0 | 1) {
+  easeFor(side: 0 | 1) {
     const v = this.opts.ease ?? 0;
     // In a game the easier (or tighter) windows belong to the person's team, whichever end he is at.
     if (this.game) return this.human[side] ? v : 0;
@@ -950,12 +1013,12 @@ export class HoopSim {
     if (this.mode !== "half") return false;
     const r = rimDist(t.x, t.y);
     const reach = dunkReach(t.pl.a, t.pl.ht, t.pl.cx?.f);
-    if (reach < 4.4 || r > 15 || rimDist(e.x, e.y) < 7) return false;
+    if (reach < (this.arc ? 3 : 4.4) || r > (this.arc ? 19 : 15) || rimDist(e.x, e.y) < 7) return false;
     // Moving at the rim with his man behind him. A big man parked under it with a body on him is not a lob.
-    if (this.toward(t) < 0.55) return false;
+    if (this.toward(t) < (this.arc ? 0.4 : 0.55)) return false;
     if (!this.beatHisMan(t) || this.openness(t) < -0.35) return false;
     // And nobody else home to meet him there.
-    return !this.ents.some((d) => d.side !== t.side && d.i !== t.man && d.stun <= 0 && d.late <= 0 && rimDist(d.x, d.y) < 3.2);
+    return !this.ents.some((d) => d.side !== t.side && d.i !== t.man && d.stun <= 0 && d.late <= 0 && rimDist(d.x, d.y) < (this.arc ? 2.4 : 3.2));
   }
 
   /** Send him to the rim. His man is a beat late to see it (less for a smart defender). */
@@ -974,14 +1037,17 @@ export class HoopSim {
     let t = this.ents[to];
     if (!t || t.side !== e.side || t === e) t = this.passTarget(e) ?? undefined;
     if (!t) return;
-    const lob = this.canLob(e, t);
+    const lob = this.canLob(e, t) || (this.arc !== null && arcLob(this, e, t));
     const risk = this.passRisk(e, t);
     // Over the top there are fewer hands in the way; a person's passes along the outside are safe unless he throws
     // one straight at somebody.
     risk.p *= lob ? 0.55 * (1 - this.bx(e.pl, "lobpass")) : this.human[e.side] ? 0.7 : 1;
+    // Arcade: a pass is taken by somebody who reads it. Only a really bad one is picked off by itself.
+    if (this.arc) risk.p *= this.human[1] && risk.by === this.ctrl[1] ? 0 : 0.3;
     if (lob && this.bx(e.pl, "lobpass")) this.fire(e, "lobpass");
     if (!lob && risk.p > 0.04 && this.bx(e.pl, "needle")) this.fire(e, "needle");
     const roll = this.rng.next();
+    if (this.arc) this.arc.eye = this.ctrl[1];
     b.state = "pass";
     b.holder = -1;
     b.to = t.i;
@@ -1030,7 +1096,9 @@ export class HoopSim {
   /** A dribble move. Timed against the way his defender is leaning it freezes him; mashed, it gets the ball lost. */
   doMove(e: Ent, sx: number, sy: number, ask?: MoveKind, lr = 0) {
     const b = this.ball;
-    if (e.act !== "idle" || b.state !== "held" || b.holder !== e.i || e.mv > 0) return;
+    // Arcade, against a person: a move can turn into another part way through. That is the fake.
+    const turn = this.arc !== null && this.human[0] && this.human[1] && e.mv > 0 && e.since2 >= ARC.turnAt;
+    if (e.act !== "idle" || b.state !== "held" || b.holder !== e.i || (e.mv > 0 && !turn)) return;
     const d = this.ents[e.man];
     const near = d ? Math.hypot(d.x - e.x, d.y - e.y) : 99;
     const rd = rimDist(e.x, e.y) || 1;
@@ -1059,7 +1127,8 @@ export class HoopSim {
             ? near < 4.2 && last !== "spin" && this.human[e.side] ? "spin" : last === "burst" || sp0 > 9 ? "inout" : "burst"
             : last === "cross" ? "between" : last === "between" || sp0 > 8 ? "behind" : "cross");
     // A good handle strings different moves together; the same one again has to wait.
-    const chain = this.human[e.side] && e.cd > 0 && e.cd <= 30 && kind !== last && e.combo < 3;
+    const chain = this.human[e.side] && e.cd > 0 && (e.cd <= 30 || turn) && kind !== last && e.combo < 3;
+    if (turn && !chain) return;
     if (e.cd > 0 && !chain) {
       // A touch early is just ignored. Mashing it with a defender on him can get the ball knocked loose.
       if (e.cd <= 16) return;
@@ -1121,6 +1190,20 @@ export class HoopSim {
         beat = Math.round(clamp((beat + more) * (1 - less), 1, 40));
         if (timed && beat >= 12) this.charge(e, "beat");
       }
+      if (this.arc) {
+        // A person's timed move freezes his man longer; the computer's is answered by the thumb guarding it.
+        if (this.human[e.side] && timed) beat = Math.min(40, Math.round(beat * 1.2));
+        const real = this.human[0] && this.human[1] && this.ctrl[1] === d.i;
+        const len = Math.hypot(e.mvx, e.mvy);
+        if (real) {
+          // Two people: the move is under way, and until it is over the other one can answer it.
+          this.arc.tell = len > 1 ? { k: "move", e: e.i, to: -1, dx: e.mvx / len, dy: e.mvy / len, move: kind, t: 0, T: ARC.personT, fake: false, n: this.n, beat } : null;
+          beat = 0;
+        } else {
+          beat = arcRead(this, e, d, e.mvx, e.mvy, beat);
+          if (timed && beat >= 24) heatUp(this, e, "ankles");
+        }
+      }
       d.stun = Math.max(d.stun, beat);
       d.hands = 0;
     }
@@ -1135,6 +1218,7 @@ export class HoopSim {
   /** A defender leaves the floor. Timed so he is at the top as the ball leaves, it bothers the shot most. */
   doContest(d: Ent) {
     if (d.jump > 0 || d.stun > 0) return;
+    if (this.arc && d.side === 1) return arcContest(this, d);
     // Something to go up for: a shot on its way up near him, or a ball coming off the rim.
     const up = this.ents.some((o) => o.side !== d.side && o.shot && o.shot.rel < 0 && Math.hypot(o.x - d.x, o.y - d.y) < 9.5);
     if (up || this.loose() || this.mode !== "half") {
@@ -1149,6 +1233,7 @@ export class HoopSim {
    * his hands are better than the handle; a reach at nothing leaves him leaning. `mine` = a person pressed it.
    */
   doReach(d: Ent, mine: boolean) {
+    if (mine && this.arc) return arcReach(this, d);
     if ((mine ? d.rcd : d.cd) > 0 || d.stun > 0 || d.jump > 0) {
       // Mashing: a beat off balance.
       if (mine && d.rcd > 12) d.stun = Math.max(d.stun, 7);
@@ -1213,6 +1298,15 @@ export class HoopSim {
       this.credit(by, 2);
       this.charge(e, "turnover");
       this.charge(by, "steal");
+      if (this.arc) {
+        // The man who lost it stands there for a moment and the thief is gone. They look after it better from here.
+        heatUp(this, by, "steal");
+        e.stun = Math.max(e.stun, 30);
+        by.stun = 0;
+        by.dash = null;
+        by.rcd = 0;
+        this.arc.wary[e.team] = clamp(this.arc.wary[e.team] + 0.3, 0, 1);
+      }
       b.state = "held";
       b.holder = by.i;
       this.events.push({ k: "steal", n: this.n, e: e.i, by: by.i, how });
@@ -1263,7 +1357,7 @@ export class HoopSim {
     const style = this.career && !ftShot ? this.styleOf(e, read, open) : undefined;
     const rel = style === undefined && read.kind === "jumper" ? RELEASE[anOf(e.pl, "jumper") ?? ""] : undefined;
     // From further out he takes his two steps first.
-    const run = !lob && !rel && !ftShot && read.kind !== "jumper" && e.pl.cx ? strideSteps(read.dist) : 0;
+    const run = !lob && !rel && !ftShot && read.kind !== "jumper" && (e.pl.cx || this.arc) ? strideSteps(read.dist) : 0;
     // Straight out of a dribble move he steps into it. (Career: only the Euro step, and only for a man who picked it.)
     const steps = lob || ftShot || read.kind !== "layup" ? undefined : e.pl.cx ? (style === "euro" ? ("euro" as const) : undefined) : e.since2 < FOOT_WINDOW && e.caught > e.since2 ? FOOT_AFTER[MOVES[e.mk] ?? ""] : undefined;
     // (The computer's men don't all do the same one over and over; a person's thumb always gets what he asked for.)
@@ -1271,7 +1365,9 @@ export class HoopSim {
     if (read.kind === "layup") this.lastFoot = foot;
     // (His strides from further out already give him the time.)
     const more = foot ? Math.max(0, FOOT_STEPS - run) : 0;
-    e.shot = { kind: read.kind, t: lob ? LIFT.dunk + 3 : 0, ideal: rel ? rel[0] : style && DUNK_STEPS[style] && !lob ? DUNK_STEPS[style]! + run : IDEAL[read.kind] + run + more, lift: rel ? rel[1] : LIFT[read.kind] + run + more, rel: -1, read, pw: pw + (rel ? rel[2] : 0), gw: pw + (rel ? rel[2] : 0) + SHOT.goodPad, auto, open, gx: e.x, gy: e.y, ...(this.career ? { sp: Math.hypot(e.vx, e.vy) } : {}), ...(style ? { st: style } : {}), ...(foot ? { foot } : {}) };
+    // Arcade: lay-ups and dunks hang, which is time to meet them up there.
+    const hang = this.arc && !lob && (read.kind === "layup" || read.kind === "dunk") ? ARC.hang : 0;
+    e.shot = { kind: read.kind, t: lob ? LIFT.dunk + 3 : 0, ideal: rel ? rel[0] : style && DUNK_STEPS[style] && !lob ? DUNK_STEPS[style]! + run + hang : IDEAL[read.kind] + run + more + hang, lift: rel ? rel[1] : LIFT[read.kind] + run + more, rel: -1, read, pw: pw + (rel ? rel[2] : 0), gw: pw + (rel ? rel[2] : 0) + SHOT.goodPad, auto, open, gx: e.x, gy: e.y, ...(this.career ? { sp: Math.hypot(e.vx, e.vy) } : {}), ...(style ? { st: style } : {}), ...(foot ? { foot } : {}) };
     // A fadeaway drifts back off his man.
     if (style === "fade") {
       const d = rimDist(e.x, e.y) || 1;
@@ -1282,7 +1378,7 @@ export class HoopSim {
     for (const d of this.ents) {
       if (ftShot || d.side === e.side || d.stun > 0 || d.jump > 0) continue;
       // (They go up with him, not with his first step.)
-      if (Math.hypot(d.x - e.x, d.y - e.y) < 9) d.react = d.hands > 0 ? 4 + more : Math.round(clamp(15 - (d.pl.a.iq - 60) * 0.2 - (d.pl.a.pdf - 60) * 0.08, 5, 17)) + more;
+      if (Math.hypot(d.x - e.x, d.y - e.y) < 9) d.react = d.hands > 0 ? 4 + more : Math.round(clamp(15 - (d.pl.a.iq - 60) * 0.2 - (d.pl.a.pdf - 60) * 0.08, 5, 17)) + more + (this.arc ? (hang ? hang + run * 0.7 : 10) | 0 : 0);
     }
     this.events.push({ k: "gather", n: this.n, e: e.i, kind: read.kind });
   }
@@ -1311,12 +1407,63 @@ export class HoopSim {
     return undefined;
   }
 
+  /** Arcade: he leaves the floor (`ahead` steps ago, for a press that was late getting here). */
+  takeOff(d: Ent, ahead = 0) {
+    d.jump = 28 - ahead;
+    d.took = this.n - ahead;
+    d.good = d.big === 2;
+  }
+
+  /** Arcade: a hand on a ball that has already left (a press that was on its way). */
+  swat(e: Ent, by: Ent) {
+    if (this.blockBy >= 0) return;
+    this.blockBy = by.i;
+    this.fouled = null;
+    by.st.blk++;
+    this.credit(by, 2);
+    this.charge(by, "block");
+    heatUp(this, by, "block");
+    if (this.arc) this.arc.wary[e.team] = clamp(this.arc.wary[e.team] + 0.12, 0, 1);
+  }
+
+  /** SHOOT comes up. Arcade: before his feet leave the floor that is a pump fake, not a wild shot. */
+  private letGo(e: Ent, at: number) {
+    const s = e.shot!;
+    // (A dunk has no release to time: once he is going up he throws it down at the top. Letting go early used to put it in from
+    // eight feet out before anybody could jump.)
+    if (this.arc && s.kind === "dunk") s.plan = s.ideal;
+    else if (this.arc && s.kind !== "ft" && (at > 0 ? at : s.t) < s.lift - 2) s.show = true;
+    else this.release(e, at);
+  }
+
+  /** Arcade: he only showed it. The ball is back down, and whoever left his feet is behind him. */
+  private showed(e: Ent) {
+    e.act = "idle";
+    e.shot = null;
+    e.z = 0;
+    for (const o of this.ents) {
+      if (o.side === e.side) continue;
+      // The computer's men bite on a person's fake now and then, the smart ones less.
+      const bites = this.human[e.side] && !(this.human[1] && this.ctrl[1] === o.i) && o.react >= 0 && o.jump === 0 && o.stun <= 0 && Math.hypot(o.x - e.x, o.y - e.y) < 6;
+      if (bites && this.rng.next() < clamp(0.42 - (o.pl.a.iq - 70) * 0.012, 0.12, 0.7)) {
+        o.jump = 28;
+        o.big = 1;
+      }
+      if (o.react >= 0) o.react = -1;
+    }
+    const d = this.ents[e.man];
+    const bit = !!d && d.side !== e.side && d.jump > 0;
+    if (this.arc) this.arc.think = this.n + (bit ? 0 : 12);
+    if (bit) this.drive = this.n + 80;
+    this.events.push({ k: "show", n: this.n, e: e.i });
+  }
+
   /** The ball leaves his hand. Everything about the shot is decided here. */
   private release(e: Ent, at = 0) {
     const s = e.shot!;
     s.rel = s.t;
     // The step the release is judged on: now, or the step a far phone saw (never the future, never long ago).
-    const seen = at > 0 ? clamp(at, s.t - 20, s.t) : s.t;
+    const seen = at > 0 ? clamp(at, s.t - (this.arc ? ARC.late : 20), s.t) : s.t;
     e.since = 0;
     // The read was taken at the gather; a defender who closed out since then still counts.
     const isFt = s.kind === "ft";
@@ -1333,10 +1480,12 @@ export class HoopSim {
     // A person who moved the ball to get it gets more of it: up to seven points of chance for an open man at the end
     // of three quick passes. That is what makes finding him worth it next to going one on one.
     const fed = isFt || e.caught >= 150 ? 0 : s.auto || open < -0.15 ? 0.012 : 0.03 + Math.min(this.swing, 3) * 0.014;
-    const hot = e.hot && !isFt ? 0.04 : 0;
+    const hot = (e.hot && !isFt ? 0.04 : 0) + (!isFt && onFire(this, e.team) ? ARC.fireMake : 0) + (!isFt && isGone(this, e) ? 0.14 : 0);
+    // Arcade: a jump timed right takes a piece out of any shot, and can send back one that was going in.
+    const hand = this.arc && !isFt && !this.oop ? arcBlock(this, e, read.spot, s.kind === "dunk", s.t - seen) : null;
     const badges = this.career ? this.shotBadges(e, s, read, open) : 0;
     const mine = this.career && !isFt && !s.auto && e.team === this.career.team && e.pl.id === this.career.id ? this.rise(s, tm.grade, open, shotRating(e.pl.a, read.spot, read.kind, e.pl.cx?.f)) : 0;
-    const chance = clamp(read.base + tm.delta + fed + hot + badges + mine + (this.opts.lift?.[e.team] ?? 0), 0.005, 0.995);
+    const chance = clamp(read.base + tm.delta + fed + hot + badges + mine + (this.opts.lift?.[e.team] ?? 0) - (hand?.off ?? 0), 0.005, 0.995);
     // Always the same six draws a shot, so a replay never drifts.
     const r = [this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next()] as const;
     let make = r[0] < chance;
@@ -1350,7 +1499,8 @@ export class HoopSim {
         if (dist > 3.1) continue;
         const up = d.jump > 0 ? 1 - d.jump / 28 : -1;
         const wild = up >= 0 && (up < 0.15 || up > 0.8);
-        const p = [0.33, 0.095, 0.045][read.spot]! * (1 + (e.pl.td.fd - 50) * 0.012) * (wild ? 1.9 : up >= 0 ? 1 : 0.75) * (1 - (d.pl.a.iq - 70) * 0.006) * (1 - dist / 6) * (1 + this.bx(e.pl, "foulmagnet"));
+        if (d.big === 2 && d.jump > 0) continue;
+        const p = [0.33, 0.095, 0.045][read.spot]! * (this.arc ? 0.6 : 1) * (1 + (e.pl.td.fd - 50) * 0.012) * (wild ? 1.9 : up >= 0 ? 1 : 0.75) * (1 - (d.pl.a.iq - 70) * 0.006) * (1 - dist / 6) * (1 + this.bx(e.pl, "foulmagnet"));
         if (r[6] < p) {
           this.fouled = [e.i, d.i, read.three ? 3 : 2];
           if (this.bx(e.pl, "foulmagnet")) this.fire(e, "foulmagnet");
@@ -1368,7 +1518,7 @@ export class HoopSim {
     if (!make && !this.oop && !isFt && !this.fouled) {
       let top = 0;
       for (const d of this.ents) {
-        if (d.side === e.side || d.jump <= 0) continue;
+        if (d.side === e.side || d.jump <= 0 || (d.i !== e.man && isGone(this, e))) continue;
         const dist = Math.hypot(d.x - e.x, d.y - e.y);
         const reach = 3 + (d.pl.ht - 78) * 0.06;
         const front = (d.x - e.x) * (CT.rimX - e.x) + (d.y - e.y) * (CT.rimY - e.y) > 0;
@@ -1378,13 +1528,17 @@ export class HoopSim {
         const blkBase = [0.34, 0.13, 0.05][read.spot]!;
         const up = 1 - d.jump / 28;
         const running = Math.hypot(d.vx, d.vy) > 8;
-        const p = blkBase * Math.pow(d.pl.a.blk / 62, 1.6) * (1 - (dist / reach) * 0.5) * (up > 0.22 && up < 0.78 ? 1.35 : 0.6) * (1 + (read.spot === 0 ? this.bx(d.pl, "rimprot") : 0) + (running ? this.bx(d.pl, "chase") : 0)) * (s.st === "reverse" ? REVERSE_BLOCK : s.st === "floater" ? FLOATER_BLOCK : s.st === "hook" ? HOOK_BLOCK : 1);
+        const p = blkBase * Math.pow(d.pl.a.blk / 62, 1.6) * (1 - (dist / reach) * 0.5) * (up > 0.22 && up < 0.78 ? 1.35 : 0.6) * (1 + (read.spot === 0 ? this.bx(d.pl, "rimprot") : 0) + (running ? this.bx(d.pl, "chase") : 0)) * (s.st === "reverse" ? REVERSE_BLOCK : s.st === "floater" ? FLOATER_BLOCK : s.st === "hook" ? HOOK_BLOCK : 1) * (this.arc && d.i !== e.man ? 0.5 : 1);
         if (p > top) {
           top = p;
           blocker = d;
         }
       }
       if (!(blocker && r[5] < top)) blocker = null;
+    }
+    if (hand?.by && r[5] < hand.p) {
+      blocker = hand.by;
+      this.fouled = null;
     }
     make = make && !blocker;
     const bad = Math.abs(tm.err) - s.gw;
@@ -1444,6 +1598,10 @@ export class HoopSim {
       this.blockBy = blocker.i;
       this.credit(blocker, 2);
       this.charge(blocker, "block");
+      if (this.arc) {
+        heatUp(this, blocker, "block");
+        this.arc.wary[e.team] = clamp(this.arc.wary[e.team] + 0.12, 0, 1);
+      }
       if (read.spot === 0 && this.bx(blocker.pl, "rimprot")) this.fire(blocker, "rimprot");
       if (Math.hypot(blocker.vx, blocker.vy) > 8 && this.bx(blocker.pl, "chase")) this.fire(blocker, "chase");
     } else this.blockBy = -1;
@@ -1616,12 +1774,12 @@ export class HoopSim {
       if (this.phase === "final") {
         // Nothing more happens.
       } else if (this.phase === "dead") {
-        if (++this.deadT >= (this.game ? 80 : 105)) {
+        if (++this.deadT >= (this.arc ? ARC.dead : this.game ? 80 : 105)) {
           if (this.sideOut && (!this.game || this.gclock > 0)) {
             // The whistle was a foul on the floor: same team, set up again with at least 14 on the shot clock.
             this.sideOut = false;
             this.lineUp();
-            this.clock = Math.max(this.clock, 14 * HZ);
+            this.clock = Math.max(this.clock, this.shotClock(true));
           } else if (!this.game) this.newTrip();
           else if (this.gclock <= 0) this.endPeriod();
           else {
@@ -1661,8 +1819,10 @@ export class HoopSim {
           if (this.trail.length > 64) this.trail.splice(0, 2);
         }
         offenseSpots(this, 0);
-        if (!this.human[0] || this.matesBall()) cpuOffense(this, 0);
+        if (this.arc) arcFloor(this);
+        if (!this.human[0] || this.matesBall()) (this.arc ? cpuArcade : cpuOffense)(this, 0);
         defend(this, 1);
+        if (this.arc) arcFeet(this);
         if (this.ball.state === "held" && --this.clock <= 0) this.turnover("clock", null, null);
       }
     }
@@ -1672,16 +1832,24 @@ export class HoopSim {
     if (this.mode === "half") this.bodies();
     this.moveBall();
     if (this.game && this.phase === "live") {
+      // Arcade, in a stretch of a longer game: the clock runs quicker than the wall's until the end of a period, so a
+      // stretch holds as many trips as it does in the ordinary game.
+      const rate = this.arc?.rules.clock && this.gclock > ARC.honest * HZ ? this.arc.rules.clock : 1;
+      if (rate !== 1) {
+        this.gclock -= rate - 1;
+        if (this.career && this.me()) this.handSec += DT * (rate - 1);
+      }
       for (const e of this.ents) {
         e.st.sec++;
         const en = this.energy[e.team];
         // Legs tire on the game's own scale: a four-minute quarter wears a player as a twelve-minute one would.
-        en[e.ri] = Math.max(0, en[e.ri]! - ((12 / (this.opts.quarter ?? 4)) / (HZ * 60 * 13)) * (e.pl.cx ? clamp(1 - (e.pl.cx.f.sta - 75) * 0.014, 0.6, 1.5) : 1) * (1 - this.bx(e.pl, "motor")));
+        en[e.ri] = Math.max(0, en[e.ri]! - rate * ((12 / (this.opts.quarter ?? 4)) / (HZ * 60 * 13)) * (e.pl.cx ? clamp(1 - (e.pl.cx.f.sta - 75) * 0.014, 0.6, 1.5) : 1) * (1 - this.bx(e.pl, "motor")));
       }
       // The horn: the period ends unless a shot is already in the air.
       if (--this.gclock <= 0 && this.ball.state !== "shot" && this.phase === "live") this.endPeriod();
     }
     this.pin();
+    if (this.arc) arcStep(this);
   }
 
   // ── a whole game ──────────────────────────────────────────────────────────
@@ -1706,7 +1874,13 @@ export class HoopSim {
       e.caught = 999;
       e.from = -1;
       e.react = -1;
+      if (this.arc) {
+        e.dash = null;
+        e.lock = 0;
+        e.load = 0;
+      }
     }
+    if (this.arc) this.arc.tell = null;
     b.x = CT.w - b.x;
     b.y = CT.len - b.y;
     b.vx = -b.vx;
@@ -1717,7 +1891,7 @@ export class HoopSim {
     [this.sx[0], this.sx[1]] = [this.sx[1], this.sx[0]];
     [this.sy[0], this.sy[1]] = [this.sy[1], this.sy[0]];
     this.cover = this.covers[this.offTeam === 0 ? 1 : 0];
-    this.clock = SHOT_CLOCK;
+    this.clock = this.shotClock();
     this.tripPts = 0;
     this.reb = false;
     this.ft = null;
@@ -1751,9 +1925,10 @@ export class HoopSim {
     const pg = o[0]!;
     pg.x = CT.rimX + (this.rng.next() - 0.5) * 8;
     // (Career skips the walk up: it starts a few steps short of half court.)
-    pg.y = this.career ? CT.half + 11 : CT.len - 9;
+    // (The arcade game starts it just over half court.)
+    pg.y = this.arc ? CT.half - 3 : this.career ? CT.half + 11 : CT.len - 9;
     o.forEach((e, k) => {
-      if (k > 0) e.y = clamp(e.y + (this.career ? 14 : 26) + k * 3, e.y, CT.len - 22);
+      if (k > 0) e.y = clamp(e.y + (this.arc ? 3 : this.career ? 14 : 26) + k * 3, e.y, CT.len - 22);
       e.tx = e.x;
       e.ty = e.y;
       e.dir = -Math.PI / 2;
@@ -1761,7 +1936,7 @@ export class HoopSim {
     const b = this.ball;
     b.x = pg.x;
     b.y = pg.y;
-    this.clock = SHOT_CLOCK;
+    this.clock = this.shotClock();
     this.tripPts = 0;
     this.reb = false;
     this.ft = null;
@@ -1914,6 +2089,12 @@ export class HoopSim {
     if (e.burst > 0) e.burst--;
     if (e.late > 0) e.late--;
     if (e.cut > 0) e.cut++;
+    if (e.lock) e.lock--;
+    if (e.load) {
+      // Loading up: he goes when it puts him at the top on time.
+      e.hands = 2;
+      if (--e.load <= 0 && e.stun <= 0) this.takeOff(e);
+    }
     const lobbed = this.ball.state === "pass" && this.ball.lob && this.ball.pick < 0 && this.ball.to === e.i;
     // Off the floor as it comes down to him, so he meets it in the air.
     if (lobbed && this.ball.pT - this.ball.pt < 9 && rimDist(e.x, e.y) <= 8.5) e.z = Math.min(1.5, e.z + 0.19);
@@ -1925,7 +2106,8 @@ export class HoopSim {
       if (e.jump === 0) {
         // Coming down takes a moment: a jump at nothing costs him his man.
         e.z = 0;
-        e.stun = Math.max(e.stun, 5);
+        e.stun = Math.max(e.stun, this.arc && e.big === 1 ? 16 : 5);
+        if (this.arc) e.big = 0;
       }
     }
     if (e.act === "shoot" && e.shot) {
@@ -1969,11 +2151,13 @@ export class HoopSim {
       const air = s.ideal - s.lift;
       const u = (s.t - s.lift) / air;
       const vrt = fineOf(e.pl).vrt;
-      const top = s.kind === "jumper" ? 1.9 + (vrt - 70) * 0.012 : s.kind === "dunk" ? 3.7 + (vrt - 70) * 0.035 : 2.5 + (vrt - 70) * 0.02;
+      const top = s.kind === "jumper" ? 1.9 + (vrt - 70) * 0.012 : s.kind === "dunk" ? 3.7 + (this.arc ? 0.8 : 0) + (vrt - 70) * 0.035 : 2.5 + (vrt - 70) * 0.02;
       e.z = s.kind === "ft" || u <= 0 || u >= 2 ? 0 : top * (1 - (u - 1) * (u - 1));
       e.dir = Math.atan2(CT.rimY - e.y, CT.rimX - e.x);
+      if (s.show && s.t >= s.lift - 2) return this.showed(e);
       if (s.rel < 0 && (s.auto ? s.t >= s.ideal : s.plan !== undefined && s.t >= s.plan)) this.release(e);
-      if (s.rel < 0 && s.t >= s.ideal + HOLD_MAX) this.release(e);
+      // (Arcade, two phones: his release may still be on its way.)
+      if (s.rel < 0 && s.t >= s.ideal + HOLD_MAX + (this.arc && !s.auto ? this.arc.lag[e.team] : 0)) this.release(e);
       if (s.rel >= 0 && (u >= 2 || (s.kind === "ft" && s.t >= s.rel + 26))) {
         e.act = "idle";
         e.shot = null;
@@ -1981,12 +2165,20 @@ export class HoopSim {
       }
     } else {
       const legs = this.game ? 0.9 + 0.1 * (this.energy[e.team][e.ri] ?? 1) : 1;
-      const top0 = topOf(e.pl, has) * legs * (e.side === 1 && this.mode === "half" ? (mine && this.steering(1) ? DEF_SPEED_MINE : DEF_SPEED) * scale(e.pl.a.pdf, 0.004, 0.9, 1.09) : 1) * (e.stun > 0 ? 0.18 : 1) * (e.burst > 0 && has ? scale(e.pl.a.hnd, 0.003, 1.04, 1.17) : 1) * (e.hands > 0 ? 0.82 : 1) * (e.hot || lobbed || e.cut > 0 ? 1.06 : 1);
+      const top0 = topOf(e.pl, has) * legs * (e.side === 1 && this.mode === "half" ? (mine && this.steering(1) ? DEF_SPEED_MINE : DEF_SPEED) * scale(e.pl.a.pdf, 0.004, 0.9, 1.09) : 1) * (e.stun > 0 ? 0.18 : 1) * (e.burst > 0 && has ? scale(e.pl.a.hnd, 0.003, 1.04, 1.17) : 1) * (e.hands > 0 ? 0.82 : 1) * (e.hot || lobbed || e.cut > 0 ? 1.06 : 1) * (this.arc ? (this.breaking() && e.side === 0 ? ARC.fly : ARC.speed) * (e.side === 1 && !mine ? ARC.slide : 1) * (onFire(this, e.team) ? ARC.fireSpeed : 1) : 1) * (e.lock && has ? 0.25 : 1);
       const top = this.career ? top0 * (1 + (has ? this.sig(e.pl, "sig.downhill") : this.bx(e.pl, "sprinter")) + (e.side === 1 && this.handler()?.man === e.i ? this.bx(e.pl, "clamps") : 0)) : top0;
       let thumb = false;
       let tx: number;
       let ty: number;
-      if (e.mv > 0) {
+      const go = e.dash;
+      if (go) {
+        // Throwing himself at a spot: he is there when the count runs out.
+        tx = clamp((go[0] - e.x) / (go[2] * DT), -26, 26);
+        ty = clamp((go[1] - e.y) / (go[2] * DT), -26, 26);
+        e.vx = tx;
+        e.vy = ty;
+        if (--go[2] <= 0) e.dash = null;
+      } else if (e.mv > 0) {
         e.mv--;
         tx = e.mvx;
         ty = e.mvy;
@@ -1996,8 +2188,8 @@ export class HoopSim {
         // Going up at a shooter, he goes AT him: the jump closes the last couple of feet.
         const sh = e.side === 1 ? this.ents.find((o) => o.side === 0 && o.shot && o.shot.rel < 0) : undefined;
         const gap = sh ? Math.hypot(sh.x - e.x, sh.y - e.y) : 99;
-        if (sh && gap > 2.5 && gap < 8) {
-          const v = Math.min(9, (gap - 2.3) * 6);
+        if (sh && gap > 2.5 && gap < (e.big ? ARC.leap + 1 : 8)) {
+          const v = Math.min(e.big ? 19 : 9, (gap - 2.3) * 6);
           tx = ((sh.x - e.x) / gap) * v;
           ty = ((sh.y - e.y) / gap) * v;
         }
@@ -2016,6 +2208,15 @@ export class HoopSim {
         ty = this.sy[e.side] * top;
         thumb = true;
         const h = this.handler();
+        // Arcade: reading the arrow, he sets his feet a step that way and waits for him there. (He can't run past the play.)
+        const tell = this.arc?.tell;
+        if (tell?.k === "move" && e.side === 1 && h && tell.e === h.i && h.man === e.i && tx * tell.dx + ty * tell.dy > 0.35 * Math.hypot(tx, ty)) {
+          const ahead = (e.x - h.x) * tell.dx + (e.y - h.y) * tell.dy;
+          if (ahead > 1.5 || Math.hypot(e.x - h.x, e.y - h.y) > 4.4) {
+            tx *= 0.12;
+            ty *= 0.12;
+          }
+        }
         if (e.side === 1 && h && h.man === e.i && Math.hypot(h.x - e.x, h.y - e.y) < 9) {
           // Guarding the ball by hand: his feet help, but only the way the thumb is already going. (It used to pull him
           // to the computer's spot whatever the thumb said, which felt like somebody else had the stick.)
@@ -2237,6 +2438,9 @@ export class HoopSim {
       const over = f.kind === "dunk" ? this.ents.find((d) => d.side !== e.side && rimDist(d.x, d.y) < 6 && d.jump > 0 && Math.hypot(d.x - e.x, d.y - e.y) < 3.2)?.i : undefined;
       this.events.push({ k: "make", n: this.n, e: e.i, pts, swish: f.swish, kind: f.kind, grade: this.lastGrade, ...(f.kind === "dunk" && this.oop ? { oop: true } : {}), ...(over !== undefined ? { over } : {}) });
       this.heat(e, true);
+      if (this.arc) {
+        heatUp(this, e, f.kind === "dunk" ? (this.oop ? "oop" : over !== undefined ? "poster" : "dunk") : f.three ? "three" : "two");
+      }
       // And one.
       if (foul && this.mode === "half") return this.whistle(e, this.ents[foul[1]]!, 1);
       this.endTrip({ k: "make", pts, e: e.i, by: passer ? passer.i : -1, three: f.three });
@@ -2301,7 +2505,7 @@ export class HoopSim {
     }
     this.sideOut = false;
     this.phase = "ft";
-    this.ft = { e: on.i, left: n, wait: 70 };
+    this.ft = { e: on.i, left: n, wait: this.arc ? ARC.line : 70 };
     // To the line; everyone else along the lane and behind the arc.
     const o = this.side(on.side);
     const d = this.side(by.side);
@@ -2341,7 +2545,7 @@ export class HoopSim {
     }
     this.events.push({ k: "ft", n: this.n, e: e.i, made: f.make, left: ft.left });
     if (ft.left > 0) {
-      ft.wait = 75;
+      ft.wait = this.arc ? ARC.line : 75;
       return;
     }
     this.ft = null;
@@ -2375,7 +2579,7 @@ export class HoopSim {
       const reach = (e.pl.ht / 12) * 1.3 + e.z + (rate - 70) * 0.012;
       // The fight starts when the first hand can get there; everyone around the ball is in it.
       if (d <= 2.7 && b.z <= reach) ready = true;
-      const sc = rate * 0.45 + (e.side === 1 ? 14 : 0) + (e.z > 0.5 ? 12 : 0) + (reach - b.z) * 1 - d * 2 + this.rng.next() * 60 + (this.career ? this.bx(e.pl, "rebchaser") + this.bx(e.pl, e.side === 1 ? "boxout" : "worm") + this.sig(e.pl, "sig.glass") : 0);
+      const sc = rate * 0.45 + (e.side === 1 ? 14 : 0) + (e.z > 0.5 ? (e.big === 2 ? 34 : 12) : 0) + (reach - b.z) * 1 - d * 2 + this.rng.next() * 60 + (this.career ? this.bx(e.pl, "rebchaser") + this.bx(e.pl, e.side === 1 ? "boxout" : "worm") + this.sig(e.pl, "sig.glass") : 0);
       if (sc > top) {
         top = sc;
         best = e;
@@ -2390,6 +2594,7 @@ export class HoopSim {
     b.holder = best.i;
     b.fl = null;
     const off = best.side === 0;
+    if (this.arc) heatUp(this, best, off ? "board" : "stop");
     if (off) best.st.orb++;
     else best.st.drb++;
     if (this.career) {
@@ -2400,7 +2605,7 @@ export class HoopSim {
     this.events.push({ k: "reb", n: this.n, e: best.i, off });
     if (off) {
       // Second chance: 14 on the clock and play on.
-      this.clock = 14 * HZ;
+      this.clock = this.shotClock(true);
       this.ctrl[0] = best.i;
       this.follow(best);
       best.caught = 999;

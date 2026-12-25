@@ -72,3 +72,79 @@ a glitch. The ball's trips between hands are `Stage.hop`.
 - Merging it: only import lines conflict in `stage3d.ts` and `player3d.ts` (keep both sides' lines). No joint had to move.
 - To look at at that merge: a blocker's or a side tackler's foot sometimes jumps for one frame (`check.html?new=1`), linemen's
   stances and blocks (still the old drawn ones), and catches with the new hands.
+
+# The arcade set (Dec 25, 2026)
+Same move names, drawn for `docs/arcade-style.md`: wide, low, wound up, hit hard and held. Behind `arcadeOn()`
+(`src/lib/rebuild/arcade.ts`), off for everybody; `?arcade=1` turns it on in one browser. `athlete/football-set.ts` picks the set
+once, and only that one is downloaded: 525 KB, against 400 KB for the ordinary one.
+
+| File (`scripts/athlete/football/`) | What |
+|---|---|
+| `act.py` | The way of drawing: whole-body poses on a clock, every part on a spring, planted feet left alone |
+| `astand.py` | Stances (five ways along the offensive line), blocks, waiting, the pocket, and seven ways of getting about |
+| `acheer.py` | Celebrations and signals |
+| `arcade.py` | Throws, handoffs, kicks; and every other move of the ordinary set made again deeper, wider and harder |
+| `build_arcade.py` | Packs it: `sh run.sh astand`, `sh run.sh arcade`, then this one in Blender |
+| `phone.html` | Whole downs as a phone shows them (844x390); `arcade=0` or `1`, `moves=1`, `to=<folder>` to film |
+
+What differs in the game when it is on:
+- Running is drawn, not recorded: `gaits()` mixes the eight strides by speed and direction (`Athlete.strides`).
+- A throw leaves his hand at frame 8, not 4, up to 0.27 s after the game has thrown it (0.12 s in the ordinary set); the ball then
+  catches up with its flight. Where and when it lands is the game's, unchanged. Lining up a throw winds him up (`pkAim`).
+- Linemen side by side never stand alike. It goes by the spot of the ball, never by the play, so it gives nothing away.
+- Two men of a side in one spot are drawn shoulder to shoulder.
+
+Drawn from nothing: stances, blocks, running, throws, handoffs, jukes, spins, trucks, stiff-arms, celebrations, signals. Made bolder
+from the ordinary set by rule: catches, hurdle, dives, most tackles, rushes, swats, getting up, kicks.
+
+## Round two
+| File | What |
+|---|---|
+| `amoves.py` | Jukes, spins, trucks and stiff-arms drawn from nothing, each with its own outline; the punch and the jolt as two linemen meet |
+| `atackle.py` | Hits by three and four men, a man turned over in the air, the pancake; `STOP` = how long a big hit hangs |
+
+- Two locked linemen keep the same time (`Athlete.beat`): one surges as the other gives. They are drawn as close as their pads let
+  them. Down low they drive (`goDrive`); before, any step stood them up straight.
+- Pancakes (`Stage.finish`) come only after the whistle, so they change nothing that happened. At most two a play.
+- `gaits()`: a foot leaves and meets the grass going back as fast as the grass does, toes clear in between.
+- `Athlete.steady` and the turn in `Rig.update` limit how fast an arm swings and a man faces about.
+- After a score the beaten side walks off, out of the picture.
+- The ball stays in his throwing hand up to 0.27 s after the game has thrown it, so the wind-up shows. It lands when and where it did.
+
+Measured with `check.html?new=1&n=40&after=300`, both on the sculpted bodies, the same 40 plays with the same results:
+| | Ordinary | Arcade |
+|---|---|---|
+| Joints that jump, per 1,000 men and frames | 2.25 | 1.55 |
+| A foot on the grass moving anyway (heights a second) | 0.36 | 0.21 |
+
+(The arcade count is from just before the last change, which only moves where men walk after a touchdown.) File: 525 KB against 400 KB.
+With the switch off, 12 plays give exactly the same report as the code before any of the arcade work.
+
+Not looked at: an iPhone, an online game on two phones, a sack celebration in a whole down.
+
+## Round three and the first pack
+The joined branch (`claude/arcade-moves`) is in. The switch is `arcadeFootball()`. New moves go in packs (`docs/arcade-packs.md`):
+`pk_jukes.py` and `pk_tackles.py`, built by `build_packs.py` after the core. `Rig.show` asks `ready()` once, as a move starts.
+
+- A dive used to go over 3.27 heights, where the number that holds his place turns over: he was thrown 19 yards. The build refuses that now.
+- Pass blocking: feet chop, hands come off and are shot back in, he is rocked back and leans, each pair on its own beat. A back who stays in
+  has his hands up and looks for somebody (`blBack`). The quarterback looks round, pats the ball and hitches up (`pkHold1`, `pkHold2`).
+- After the whistle the big men shove off, step apart and out of the way of the ball. Everybody makes room for everybody, both teams.
+  Whoever made the hit is up first.
+- Pack nfl-jukes: 13 more moves (5 jukes and 2 spins, each to both sides, 2 trucks, 2 stiff-arms, 2 hurdles). Two more were dropped: from
+  behind they looked like ones we have. The hurdles have not come up in a measured down yet.
+
+`check.html?new=1&n=40&after=300`: 1.65 jumps, 0.249 sliding. With moves pressed four times as often and no quiet time
+(`n=45&after=20&moves=4&pre=5&seed=9`): 4.58 and 0.56, where the ordinary set has 5.12 and 0.60. So the bar of 0.25 is met over whole
+downs, not in the thick of one. Core 522 KB, packs 50 and 21 KB.
+
+## Round four: the bar
+- `settle.py` is the last thing done to every arcade move, core and packs: a foot counts as down only while it can really stay there and is
+  clear of the grass otherwise, arms go round a big man's trunk, thighs and helmet, legs go round each other, and only the frames that are
+  too sudden are eased. If it makes his legs rougher than they were, they are left as drawn. The strides (`go…`) don't go through it.
+- Pack nfl-line, 14 moves (`pk_line.py`): four more ways to hold a rusher off, two to drive him, four to rush, two ways off a block, two of
+  being beaten. Pack nfl-jukes is now 11 moves (17 with left and right): a spin and a truck failed the bar and were dropped.
+- `bar.ts`: nfl-line 14 of 14, nfl-jukes 17 of 17, nfl-tackles 0 of 5, core-nfl 55 of 192 (35 before `settle.py`). A core move has no path for
+  the bar to go by, so sliding is counted against it; and a man lying still after a fall is counted as frozen.
+- In 40 downs (`check.html?new=1&n=40&after=300`): 1.34 jumps, 0.261 sliding (it was 0.249; the bar is 0.25). Linemen now stand up and walk
+  after the whistle where they used to stay down in a squat, and most of the sliding is there.

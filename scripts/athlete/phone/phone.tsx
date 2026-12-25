@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { loadHero } from "@/components/rebuild/athlete/hero";
+import { Moves } from "./moves";
+import { Play } from "./play";
 
 // The arcade look is on here, and only here, until Cory says yes (`?arcade=0` shows the old one).
 if (!new URLSearchParams(location.search).get("arcade") && localStorage.getItem("bb-arcade") === null) localStorage.setItem("bb-arcade", "1");
@@ -170,11 +172,11 @@ function Creator({ sport }: { sport: "nba" | "nfl" }) {
 const Home = () => (
   <main style={{ minHeight: "100dvh", boxSizing: "border-box", display: "grid", alignContent: "center", gap: 14, padding: 24, font: "600 18px system-ui", color: "#fff" }}>
     <h1 style={{ fontSize: 28, margin: "0 0 6px" }}>The arcade look, on your phone</h1>
-    {[["creator", "Basketball creator"], ["court", "Live basketball"], ["creatorfb", "Football creator"], ["field", "Live football"]].map(([k, name]) => (
+    {[["playnba", "Play basketball"], ["playnfl", "Play football"], ["creator", "Basketball creator"], ["court", "Watch basketball"], ["creatorfb", "Football creator"], ["field", "Watch football"], ["moves", "Every move, one by one"]].map(([k, name]) => (
       <a key={k} href={`/?go=${k}`} style={{ padding: "20px 18px", borderRadius: 20, background: "#171c27", color: "#fff", textDecoration: "none" }}>{name}</a>
     ))}
-    <p style={{ font: "500 15px/1.45 system-ui", color: "#9aa3b2", margin: "6px 0 0" }}>The games play themselves. Leave each one on for about a minute. Around 60 a second is as smooth as it gets; below 30 looks choppy.</p>
+    <p style={{ font: "500 15px/1.45 system-ui", color: "#9aa3b2", margin: "6px 0 0" }}>Play is a real game against the computer, with the new controls. The ones you watch count how smoothly your phone runs them: around 60 a second is as smooth as it gets; below 30 looks choppy.</p>
   </main>
 );
 log("open", { ua: navigator.userAgent.slice(0, 160) });
-createRoot(document.getElementById("root")!).render(go === "court" ? <Live start={court} /> : go === "field" ? <Live start={field} /> : go === "creator" ? <Creator sport="nba" /> : go === "creatorfb" ? <Creator sport="nfl" /> : <Home />);
+createRoot(document.getElementById("root")!).render(go === "playnba" ? <Play sport="nba" /> : go === "playnfl" ? <Play sport="nfl" /> : go === "court" ? <Live start={court} /> : go === "field" ? <Live start={field} /> : go === "creator" ? <Creator sport="nba" /> : go === "creatorfb" ? <Creator sport="nfl" /> : go === "moves" ? <Moves back={() => (location.href = "/")} /> : <Home />);

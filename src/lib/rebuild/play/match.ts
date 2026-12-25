@@ -12,6 +12,7 @@
  */
 import { makeRng, mixSeed } from "../../games/rng";
 import { autoKick, fgGood, puntNet, type KickInput } from "./kick";
+import { bookHeat, startOf, type ArcadeStart, type Heat } from "./arcade";
 import type { PlayResult } from "./sim";
 
 export const MATCH_DRIVES = 3;
@@ -36,6 +37,8 @@ export interface MatchRules {
   turbo: boolean;
   /** Tied after regulation: overtime drives, or call it a draw. */
   overtime: boolean;
+  /** The arcade way to play (arcade.ts), the same on both phones. Only there when it's on: ranked games are played without it. */
+  arcade?: true;
 }
 export const DEFAULT_RULES: MatchRules = { drives: MATCH_DRIVES, pick: 20, start: "own25", fourth: "normal", style: "normal", turbo: false, overtime: true };
 export function cleanRules(r: unknown): MatchRules {
@@ -50,6 +53,7 @@ export function cleanRules(r: unknown): MatchRules {
     style: pickOf(x["style"], ["normal", "shootout", "defense"] as const, "normal"),
     turbo: x["turbo"] === true,
     overtime: x["overtime"] !== false,
+    ...(x["arcade"] === true ? { arcade: true as const } : {}),
   };
 }
 /** The yard line a fresh drive starts on. */
@@ -64,6 +68,7 @@ export function rulesLine(r: MatchRules): string {
   if (r.fourth === "go") out.push("no kicking");
   if (r.style !== "normal") out.push(r.style === "shootout" ? "shootout" : "defense wins");
   if (r.turbo) out.push("turbo speed");
+  if (r.arcade) out.push("arcade");
   if (!r.overtime) out.push("no overtime");
   if (r.pick !== DEFAULT_RULES.pick) out.push(`${r.pick}s to pick`);
   return out.join(" · ");
@@ -92,6 +97,10 @@ export interface MatchState {
   recent: [string[], string[]];
   /** The settings this match is played under (older saved matches have none: defaults). */
   rules?: MatchRules;
+  /** Arcade: how full each seat's meter is. */
+  heat?: Heat;
+  /** Arcade: this seat has just scored a touchdown (6) and has its try: kick it for 1, or one down from the 5 for 2. */
+  tryFor?: true;
 }
 
 const rulesOf = (m: MatchState): MatchRules => m.rules ?? { ...DEFAULT_RULES, drives: m.drives };
@@ -103,7 +112,7 @@ const other = (s: 0 | 1): 0 | 1 => (s === 0 ? 1 : 0);
 export function newMatch(seed: number, drivesOrRules: number | MatchRules = MATCH_DRIVES): MatchState {
   const rules = typeof drivesOrRules === "number" ? { ...DEFAULT_RULES, drives: drivesOrRules } : cleanRules(drivesOrRules);
   const yl = startYl(rules);
-  return { seed, score: [0, 0], poss: (seed & 1) as 0 | 1, yl, down: 1, togo: Math.min(10, 100 - yl), drive: 0, snap: 0, drives: rules.drives, over: false, log: [], recent: [[], []], rules };
+  return { seed, score: [0, 0], poss: (seed & 1) as 0 | 1, yl, down: 1, togo: Math.min(10, 100 - yl), drive: 0, snap: 0, drives: rules.drives, over: false, log: [], recent: [[], []], rules, ...(rules.arcade ? { heat: [0, 0] as Heat } : {}) };
 }
 
 /** Overtime round (0 in regulation). */
@@ -128,6 +137,13 @@ function nextDrive(m: MatchState, yl: number | null) {
   m.down = 1;
   m.togo = Math.min(10, 100 - m.yl);
 }
+/** What an arcade down of this match starts with: both meters as they stand. */
+export function arcadeOf(m: MatchState): ArcadeStart {
+  return startOf(m.heat ?? [0, 0], m.poss, null, m.down, m.yl);
+}
+
+/** This is the drive that can end the match: the second of a pair, with regulation used up. */
+const lastDrive = (m: MatchState) => m.drive + 1 >= m.drives * 2 && m.drive % 2 === 1;
 
 const say = (m: MatchState, text: string) => {
   m.log.push(text);
@@ -139,7 +155,9 @@ export function applyDown(m: MatchState, r: PlayResult, playId?: string): MatchS
   if (m.over) return m;
   const o = m.poss;
   const d = other(o);
+  if (m.tryFor) return applyTwo(m, r, playId);
   m.snap++;
+  if (m.heat) m.heat = bookHeat(o, r.heat, m.heat);
   if (playId) m.recent[o] = [playId, ...m.recent[o]].slice(0, 10);
   if (r.kind === "int") {
     const spot = Math.max(1, Math.min(99, m.yl + Math.max(0, r.air)));
@@ -161,8 +179,15 @@ export function applyDown(m: MatchState, r: PlayResult, playId?: string): MatchS
   }
   const yards = r.kind === "pass" || r.kind === "run" || r.kind === "sack" ? r.yards : 0;
   if (r.td || m.yl + yards >= 100) {
-    m.score[o] += 7;
     say(m, "Touchdown");
+    if (m.heat) {
+      m.score[o] += 6;
+      // The last drive, and that wins it: there's nothing left to try for.
+      if (lastDrive(m) && m.score[o] > m.score[d]) return nextDrive(m, null), m;
+      [m.tryFor, m.yl, m.down, m.togo] = [true, TRY_AT, 1, 100 - TRY_AT];
+      return m;
+    }
+    m.score[o] += 7;
     nextDrive(m, null);
     return m;
   }
@@ -185,6 +210,35 @@ export function applyDown(m: MatchState, r: PlayResult, playId?: string): MatchS
       nextDrive(m, 100 - m.yl);
     } else m.down++;
   }
+  return m;
+}
+
+/** Where a two-point try is snapped from. Measured: from here it's good about half the time, so neither choice is a gift. */
+export const TRY_AT = 95;
+/** What a try adds to its down: the defense is dug in, as if it had seen the play once (more for one it has seen more). */
+export const tryOptions = (m: MatchState): { dug?: number } => (m.tryFor ? { dug: 1 } : {});
+/** Arcade: the kick after a touchdown. One point, and it doesn't miss. */
+export function applyTryKick(m: MatchState): MatchState {
+  if (m.over || !m.tryFor) return m;
+  m.snap++;
+  m.score[m.poss] += 1;
+  say(m, "Kick is good");
+  delete m.tryFor;
+  nextDrive(m, null);
+  return m;
+}
+/** Arcade: the one down for two points. A defender who takes it all the way gets the two instead. */
+function applyTwo(m: MatchState, r: PlayResult, playId?: string): MatchState {
+  const o = m.poss;
+  m.snap++;
+  if (m.heat) m.heat = bookHeat(o, r.heat, m.heat);
+  if (playId) m.recent[o] = [playId, ...m.recent[o]].slice(0, 10);
+  const yards = r.kind === "pass" || r.kind === "run" || r.kind === "sack" ? r.yards : 0;
+  if (r.defTd) (m.score[other(o)] += 2, say(m, "Taken back the other way for two"));
+  else if (r.kind !== "int" && r.kind !== "fum" && (r.td || m.yl + yards >= 100)) (m.score[o] += 2, say(m, "Two points"));
+  else say(m, "No good");
+  delete m.tryFor;
+  nextDrive(m, null);
   return m;
 }
 

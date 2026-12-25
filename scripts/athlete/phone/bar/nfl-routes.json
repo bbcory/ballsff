@@ -1,0 +1,39 @@
+{
+ "rlBlast": [],
+ "rlHop": [],
+ "rlSwipe": [],
+ "rlOver": [],
+ "rlUnder": [
+  "a joint jumps 0.17 in a frame",
+  "right forearm in thigh, ordinary man mirrored frame 4: 3.6 in deep"
+ ],
+ "rlSell": [
+  "a joint jumps 0.17 in a frame"
+ ],
+ "rlSkip": [],
+ "rlStack": [],
+ "brSlant": [],
+ "brChop": [],
+ "brOut": [],
+ "brLean": [],
+ "brShake": [],
+ "brClub": [],
+ "brCurl": [],
+ "brPivot": [],
+ "brBrake": [],
+ "brTurf": [],
+ "brPost": [],
+ "brBound": [],
+ "brCorner": [],
+ "brCross": [],
+ "brGo": [],
+ "brIdle": [],
+ "brWhip": [],
+ "brDuck": [],
+ "brRock": [],
+ "brHitch": [],
+ "rcStalk": [],
+ "rcLock": [],
+ "rcCrack": [],
+ "rcShield": []
+}

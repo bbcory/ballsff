@@ -4,8 +4,8 @@
  * pick only uses things both phones in an online game know (who he is, the spot of the ball, how many moves he has made
  * this down), never Math.random. A Career player's chosen set always wins.
  */
-import { FOOTBALL, type FootballMove } from "../athlete/football-data";
-
+import { arcadeFootball, footballRows, type SetMove } from "../athlete/football-set";
+import { likeOf } from "../athlete/packs";
 export type Choice = readonly [move: string, weight: number];
 /** What matters about him here. */
 export interface Man {
@@ -43,6 +43,12 @@ export function ballMove(kind: "juke" | "spin" | "truck" | "dive", m: Man, when:
   const quick = up(m.agi, 66, 92);
   const strong = up(m.pow, 62, 90);
   const light = 1 - up(m.wt, 205, 245);
+  // (Arcade: a lot more of each. Which one goes by who he is: the shifty have the footwork, the strong the rest.)
+  if (arcadeFootball() && set === undefined) {
+    if (kind === "juke") return choose([["juke1", 1], ["juke2", 0.8 + quick * 0.5], ["juke3", 0.35 + quick * 0.5], ["juke4", 0.7 + light * 0.4], ["juke5", 0.5 + quick * 0.4], ["juke6", 0.6 + quick * 0.7], ["juke7", 0.3 + quick * 0.6], ["juke8", 0.9], ["juke9", 0.3 + quick * 0.8], ["juke10", 0.3 + quick * 0.5], ["juke11", 0.25 + light * 0.6]], m.seed, when, last);
+    if (kind === "spin") return choose([["spin1", 1], ["spin2", 0.8 + strong * 0.4], ["spin3", 0.15 + light * quick * 0.8], ["spin4", 0.4 + quick * 0.5]], m.seed, when, last);
+    if (kind === "truck") return choose([["truck1", 1], ["truck2", 0.4 + strong * 0.6], ["truck3", 0.4 + strong * 0.6], ["truck4", 0.6], ["stiff1", near.side ? 0.1 : 0.6], ["stiff3", near.side ? 0.1 : 0.6], ["stiff2", near.side ? 1 : 0], ["stiff4", near.side ? 1 : 0]], m.seed, when, last);
+  }
   if (kind === "juke") return set !== undefined ? (JUKE[set] ?? "juke1") : choose([["juke1", 1], ["juke2", 0.8 + quick * 0.5], ["juke3", 0.35 + quick * 0.7], ["juke4", 0.7 + light * 0.4], ["juke5", 0.5 + quick * 0.4], ["juke6", 0.6 + quick * 0.7]], m.seed, when, last);
   if (kind === "spin") return set !== undefined ? (SPIN[set] ?? "spin1") : choose([["spin1", 1], ["spin2", 0.8 + strong * 0.4], ["spin3", 0.15 + light * quick * 0.8]], m.seed, when, last);
   if (kind === "dive") return set !== undefined ? (DIVE[set] ?? "dive1") : choose([["dive1", 1], ["dive2", near.goal ? 1.4 : 0.35], ["dive3", near.goal ? 0.2 : 0.8]], m.seed, when, last);
@@ -52,7 +58,7 @@ export function ballMove(kind: "juke" | "spin" | "truck" | "dive", m: Man, when:
 
 /** Hit and still going. */
 export function staggerMove(m: Man, when: number, last: string | undefined, by: { low: boolean; side: boolean }): string {
-  if (by.low) return "hurdle";
+  if (by.low) return arcadeFootball() ? choose([["hurdle", 1], ["hurdle2", 0.9], ["hurdle3", 0.8]], m.seed, when, last) : "hurdle";
   return choose([["stagger1", 1], ["stagger2", 0.9], ["stagger3", 0.7], ["stagger4", 0.9], ["stiff2", by.side ? 1.1 : 0], ["stiff1", by.side ? 0 : 0.6]], m.seed, when, last);
 }
 
@@ -73,6 +79,8 @@ export interface Hit {
   sack: boolean;
   /** Somebody else is right there on the other side. */
   help: boolean;
+  /** And another one still (arcade). */
+  more?: boolean;
   /** Against each other: above 0 the tackler is the heavier man (pounds). */
   heavier: number;
 }
@@ -92,6 +100,12 @@ export function tackleMove(h: Hit, m: Man, when: number, last: string | undefine
   const fast = up(h.runner, 3.5, 7.5);
   const charge = up(h.tackler, 3, 7);
   const big = up(h.heavier, 0, 60);
+  if (arcadeFootball()) {
+    // Everybody who is there gets in on it.
+    if (h.more && where !== "back") return "tkGang2";
+    if (h.help && mixed(m.seed + 3, when) < 0.8) return where === "back" ? "tkGang3" : "tkGang1";
+    if (where === "side" && fast * charge > 0.25 && mixed(m.seed + 9, when) < 0.45) return "tkFlip";
+  }
   if (where === "front") return choose([["tkFront1", 1], ["tkFront2", 0.15 + charge * 0.9], ["tkFront3", 0.25 + fast * 0.6 + (1 - big) * 0.3], ["tkFront4", 0.9 * (1 - fast)], ["tkGang1", h.help ? 1.3 : 0]], m.seed, when, last);
   if (where === "side") return choose([["tkSide1", 1], ["tkSide2", 0.3 + fast * 0.8], ["tkSide3", 0.15 + charge * 0.7 + big * 0.3], ["tkSwing", 0.8 - fast * 0.3], ["tkGang1", h.help ? 0.6 : 0]], m.seed, when, last);
   return choose([["tkBack1", 1], ["tkBack2", fast * 1.1], ["tkBack3", 1.1 - fast], ["sack1", h.sack ? 1.6 : 0.2]], m.seed, when, last);
@@ -159,10 +173,22 @@ export function stance(role: string, side: "o" | "d", m: Man, when: number, at: 
   if (side === "o") {
     if (role === "QB") return { id: at.under ? "stQbUnder" : "stQbGun", flip: false };
     // (The whole line does the same, and it goes by the spot of the ball, so it gives nothing away.)
+    // (Arcade: five men, five ways, dealt out again on every spot of the ball. Run or pass has no say in it.)
+    if (arcadeFootball() && role.startsWith("OL")) {
+      const i = Number(role[2]);
+      if (i === 2) return { id: "stOlC", flip: false };
+      const line = ["stOl3", "stOl2b", "stOl3b", "stOl2"];
+      return { id: line[((i > 2 ? i - 1 : i) + Math.floor(mixed(when, 41) * 4)) % 4]!, flip: at.left };
+    }
     if (role.startsWith("OL")) return { id: role === "OL2" || mixed(when, 41) < 0.6 ? "stOl3" : "stOl2", flip: at.left };
     if (role === "TE" && at.wide < 7) return { id: "stOl3", flip: at.left };
     if (role === "RB" && at.deep > 1.5) return { id: pick([["stRb1", 1], ["stRb2", 0.8]]), flip: false };
     return { id: pick([["stWr1", 1], ["stWr2", 0.9], ["stWr3", 0.5]]), flip: at.left };
+  }
+  if (arcadeFootball() && role.startsWith("DL")) {
+    // The same for the front: never two alike side by side.
+    if (at.wide > 3.2 && m.wt < 285) return { id: mixed(m.seed, when) < 0.65 ? "stEdge" : "stDl3b", flip: at.left };
+    return { id: ["stDl3", "stDl4", "stDl3b"][(Number(role[2] ?? 0) + Math.floor(mixed(when, 43) * 3)) % 3]!, flip: at.left };
   }
   if (role.startsWith("DL")) return { id: pick(at.wide > 3.2 && m.wt < 285 ? [["stEdge", 1], ["stDl3", 1]] : [["stDl3", 1], ["stDl4", 0.8]]), flip: at.left };
   if (role.startsWith("LB")) return { id: at.deep < 1.8 ? "stEdge" : pick([["stLb1", 1], ["stLb2", 0.9], ["stLb3", 0.8]]), flip: at.left };
@@ -177,6 +203,11 @@ export function gesture(role: string, side: "o" | "d", m: Man, when: number): st
 }
 /** Locked up with a man: how he fights him. */
 export function lockMove(blocker: boolean, run: boolean, m: Man, when: number, set?: string): string {
+  // (Arcade: each stays in one way of doing it for as long as he has this man, and men side by side seldom pick the same.)
+  if (arcadeFootball() && !set) {
+    if (blocker) return choose(run ? [["blDrive", 1], ["blReach", 0.7], ["blDown", 0.9], ["blClimb", 0.9]] : [["blSet", 1], ["blAnchor", 0.9], ["blHands", 1], ["blSink", 0.8], ["blRide", 0.8], ["blSnatch", 0.8]], m.seed, when);
+    return choose([["ruBull", 0.3 + up(m.pow, 65, 90) * 0.6], ["ruFight", 0.8], ["ruEdge", 0.3 + up(m.agi, 65, 88) * 0.6], ["ruLong", 0.9], ["ruPush", 0.3 + up(m.pow, 65, 90) * 0.7], ["ruDip", 0.3 + up(m.agi, 65, 88) * 0.7], ["ruSlap", 0.8]], m.seed, when);
+  }
   if (blocker) return choose(run ? [["blDrive", 1], ["blReach", 0.8], ["blAnchor", 0.2]] : [["blSet", 1], ["blAnchor", 0.8]], m.seed, when);
   if (set === "bull") return "ruBull";
   return choose([["ruBull", 0.4 + up(m.pow, 65, 90) * 0.8], ["ruFight", 1], ["ruEdge", 0.4 + up(m.agi, 65, 88) * 0.8]], m.seed, when);
@@ -187,9 +218,9 @@ export function rushMove(m: Man, when: number, last: string | undefined, set: st
   if (set !== undefined) return RUSH[set] ?? "rxRip";
   const quick = up(m.agi, 62, 86);
   const strong = up(m.pow, 62, 88);
-  return choose([["rxRip", 1], ["rxSwim", 0.5 + quick * 0.6], ["rxClub", 0.8], ["rxPull", 0.6], ["rxBull", 0.3 + strong * 0.8], ["rxSpin", 0.15 + quick * 0.6]], m.seed, when, last);
+  return choose([["rxRip", 1], ["rxSwim", 0.5 + quick * 0.6], ["rxClub", 0.8], ["rxPull", 0.6], ["rxBull", 0.3 + strong * 0.8], ["rxSpin", 0.15 + quick * 0.6], ["rxHump", arcadeFootball() ? 0.4 + strong * 0.6 : 0], ["rxGhost", arcadeFootball() ? 0.3 + quick * 0.7 : 0]], m.seed, when, last);
 }
-export const beatenMove = (m: Man, when: number, by: string) => (by === "rxBull" ? "bxBack" : choose([["bxTurned", 1], ["bxBack", 0.4]], m.seed, when));
+export const beatenMove = (m: Man, when: number, by: string) => (by === "rxBull" ? "bxBack" : choose([["bxTurned", 1], ["bxBack", 0.4], ["bxKnee", arcadeFootball() ? 0.7 : 0], ["bxLunge", arcadeFootball() ? 0.8 : 0]], m.seed, when));
 
 // ── throwing ────────────────────────────────────────────────────────────────
 const THROW: Record<string, string> = { "": "thOver", quick: "thQuick", sidearm: "thSide", cannon: "thDeep" };
@@ -216,14 +247,18 @@ export function swatMove(m: Man, when: number, last: string | undefined, set: st
 const TD: Record<string, string> = { "": "clSpike", flex: "clFlex", dance: "clShimmy", point: "clSky", salute: "clSalute" };
 export function scoreMove(m: Man, when: number, last: string | undefined, set: string | undefined): string {
   if (set !== undefined) return TD[set] ?? "clSpike";
+  if (arcadeFootball()) return choose([["clSpike", 1.2], ["clLeap", 1.2], ["clHammer", 0.8], ["clFlex", 0.8], ["clSky", 0.8], ["clStomp", 0.7], ["clShimmy", 0.6], ["clKnees", 0.5], ["clBow", 0.4], ["clRoar", 0.6], ["clSalute", 0.3]], m.seed, when, last);
   return choose([["clSpike", 1.2], ["clFlex", 1], ["clShimmy", 0.8], ["clSky", 0.8], ["clSalute", 0.4], ["clBow", 0.5], ["clRoar", 0.8], ["clKnees", 0.6]], m.seed, when, last);
 }
 export function cheer(m: Man, when: number, last: string | undefined, what: "score" | "stop" | "first" | "miss"): string {
   if (what === "first") return choose([["clFirst", 1.4], ["clPump", 0.8], ["clFlex", 0.4]], m.seed, when, last);
   if (what === "miss") return choose([["frArms", 1], ["ctDrop2", 0.7]], m.seed, when, last);
+  if (what === "stop" && arcadeFootball()) return choose([["clStomp", 1.2], ["clHammer", 1.2], ["clRoar", 1], ["clFlex", 0.8], ["clLeap", 0.7]], m.seed, when, last);
+  if (what === "score" && arcadeFootball()) return choose([["clArms", 1.3], ["clLeap", 1.2], ["clPump", 0.8], ["clRoar", 0.6], ["clKnees", 0.3], ["gsClap", 0.5]], m.seed, when, last);
   if (what === "stop") return choose([["clRoar", 1], ["clFlex", 0.8], ["clPump", 1]], m.seed, when, last);
   return choose([["clArms", 1.3], ["clPump", 1], ["clRoar", 0.7], ["clKnees", 0.3], ["gsClap", 0.7]], m.seed, when, last);
 }
-export const idle = (m: Man, when: number, tired: boolean) => choose([["idHips", 1.2], ["idStand", 1], ["idWalkOff", 0.6], ["idKnees", tired ? 0.45 : 0.12]], m.seed, when);
+export const idle = (m: Man, when: number, tired: boolean) => choose([["idHips", arcadeFootball() ? 0.5 : 1.2], ["idStand", 1], ["idWalkOff", 0.6], ["idKnees", tired ? 0.45 : 0.12]], m.seed, when);
 
-export const isFootballMove = (m: string): m is FootballMove => m in FOOTBALL;
+/** A move he can be shown in: the set's own, or one from a pack (which stands in for itself until it has come: ready()). */
+export const isFootballMove = (m: string): m is SetMove => m in footballRows() || (arcadeFootball() && likeOf(m, "nfl") !== m);

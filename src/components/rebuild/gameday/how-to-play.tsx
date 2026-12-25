@@ -3,6 +3,7 @@
  * someone opens the start screen, and from the "How to play" button after.
  */
 import { useState, type ReactNode } from "react";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 
 const dot = (cx: number, cy: number, fill: string, r = 7) => <circle cx={cx} cy={cy} r={r} className={fill} />;
 
@@ -86,9 +87,17 @@ const CARDS: { title: string; lines: string[] }[] = [
   { title: "Kicks and stars", lines: ["Field goals and punts are two taps: stop the needle in the middle, then stop the bar past the line.", "A gold ring marks a star: a Blue-Chip or Cornerstone who has earned his signature ability, like Burner or Ball hawk. Tap the gear to see who has what."] },
 ];
 
+/** Arcade play (docs/arcade-gameplay-football.md): what these cards say instead. */
+const ARCADE: Record<string, string[]> = {
+  Running: ["The stick steers. A tackler shows how he's coming, and the same shape is on the button that beats him.", "▲ LOW: HURDLE him. ■ SQUARE: JUKE him. ● SIDE: POWER, a stiff arm. SPIN helps against anybody. Hurdle a man who's standing up and he'll flip you.", "Press just before he gets there. Every move makes the next one weaker for a couple of seconds, so don't mash.", "A free rusher about to hit your quarterback? DODGE as he arrives."],
+  "Defense: make the play": ["In coverage the gold line is where the quarterback is looking. JUMP breaks on that route. Guess wrong and you've left somebody open.", "Blocked: read how he's set. Back on his heels, BULL. Too wide, INSIDE. Leaning in, SPEED.", "Ball in the air: your man goes to it. Tap SWAT or PICK as the ring closes. SWITCH glows when a teammate is closer.", "The runner shows what he's about to do. CUT: WRAP him up. POWER: HIT him.", "Big plays fill your meter. When FIRE lights up, tap it: your side is on fire for one down."],
+};
+
 export function HowToPlay({ onClose, onPractice }: { onClose: () => void; onPractice?: (() => void) | undefined }) {
   const [i, setI] = useState(0);
-  const card = CARDS[i] ?? CARDS[0];
+  const [arcade] = useState(arcadeOn);
+  const plain = CARDS[i] ?? CARDS[0];
+  const card = plain && arcade && ARCADE[plain.title] ? { ...plain, lines: ARCADE[plain.title] as string[] } : plain;
   const last = i === CARDS.length - 1;
   return (
     <div className="fixed inset-0 z-[60] flex items-end bg-background/75 desk:items-center desk:justify-center" onClick={onClose}>

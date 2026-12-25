@@ -11,8 +11,18 @@ import { fgGood, fgNeed, fgWindow, ONSIDE, puntNet, type KickInput } from "@/lib
 import type { Kit } from "./draw";
 import { kickUnit } from "./kick-unit";
 import { isSideways } from "./sideways";
+import type { Lineup } from "@/lib/rebuild/depth";
 import type { Stage } from "./stage3d";
 import { sfx, unlockGameSound } from "./sound";
+
+/** Who is kicking it. */
+const KickerName = ({ p }: { p: { n: string; j?: string | undefined } | undefined }) =>
+  p ? (
+    <div className="text-sm font-semibold leading-tight">
+      {p.j ? `#${p.j} ` : ""}
+      {p.n}
+    </div>
+  ) : null;
 
 export function KickMeter({
   kind,
@@ -25,7 +35,7 @@ export function KickMeter({
   scene,
 }: {
   /** Show the kick on the 3D field: uniforms and where the ball is (yards from your own goal line). Without it, only the meter shows. */
-  scene?: { kit: Kit; yl: number } | undefined;
+  scene?: { kit: Kit; yl: number; /** Arcade look: the real men (kick-unit.ts). */ who?: { off: Lineup; def: Lineup } | undefined } | undefined;
   kind: "fg" | "punt" | "onside";
   /** Field goal distance in yards (ignored for a punt). */
   dist: number;
@@ -93,7 +103,7 @@ export function KickMeter({
     const cv = gl.current;
     const far = 110 - scene.yl; // yards from the line to the goalposts
     if (kind === "onside") return;
-    const { fake, ball, sim } = kickUnit(kind, scene.yl);
+    const { fake, ball, sim } = kickUnit(kind, scene.yl, scene.who);
     void import("./stage3d").then((m) => m.stageReady().then(() => m)).then((m) => {
       if (dead || !m.canStage()) return;
       st = new m.Stage(cv);
@@ -103,7 +113,7 @@ export function KickMeter({
       const loop = (now: number) => {
         raf = requestAnimationFrame(loop);
         if (!st) return;
-        const dt = Math.min(0.1, (now - prev) / 1000);
+        const dt = Math.max(0, Math.min(0.1, (now - prev) / 1000));
         prev = now;
         clock += dt;
         if (cv.width !== Math.round(cv.clientWidth * Math.min(2, devicePixelRatio || 1))) st.resize(cv.clientWidth, cv.clientHeight, Math.min(2, devicePixelRatio || 1));
@@ -183,6 +193,7 @@ export function KickMeter({
           <div className="font-display text-2xl">{kind === "fg" ? `${dist}-yard field goal` : kind === "onside" ? "Onside kick" : "Punt"}</div>
           <div className="text-xs tabular-nums text-muted-foreground">{left}s</div>
         </div>
+        {scene?.who && kind !== "onside" && <KickerName p={kind === "fg" ? scene.who.off.K : scene.who.off.P} />}
         <p className="text-xs text-muted-foreground">{step === "aim" ? "Tap when the needle is in the middle." : kind === "onside" ? "Now tap while the bar is inside the band." : kind === "fg" ? "Now tap when the bar is past the line." : "Now tap when the bar is full."}</p>
 
         <div className="mt-4 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Aim</div>
