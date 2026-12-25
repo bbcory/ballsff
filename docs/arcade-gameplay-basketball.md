@@ -24,7 +24,7 @@ stays green and never turns gold.
 | The ball coming off the rim, BLOCK (JUMP) turns gold | JUMP | You go up first in the crowd | Someone else does |
 
 - You can go for a shot from almost ten feet away and for a pass from over seven. Help is a button press, not a jog.
-- **Career, off the ball:** TAKE BALL. You leave your man, a teammate takes him, and you guard the ball. Whoever you guard,
+- **Career, off the ball:** TAKE. You leave your man, a teammate takes him, and you guard the ball. Whoever you guard,
   the computer goes to him more often early in a trip, so there is a pass to read or a man to stop.
 - Hands off, the computer still plays your man for you. It is an ordinary defender. It never reads him the way you can.
 
