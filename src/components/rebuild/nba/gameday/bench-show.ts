@@ -47,9 +47,12 @@ const WALK = 1.6;
 /** The moves of the bench, the table, the slap of hands and the huddle: asked for as the game opens, and whether he can sit yet. */
 export const askForBench = () => (["nba-offball", "nba-cheer", "nba-pregame"] as const).forEach((p) => void Promise.resolve(want(p)).catch(() => undefined));
 export const canSit = () => has("b_sit", "nba");
-/** Where the man checking in waits: down in front of the table, on his own team's half of it. */
-export function atTable(team: 0 | 1, pl: Ent["pl"]): Guest {
-  return { pl, team, x: 27.4, z: team === 0 ? 51.5 : 42.5, vx: 0, vz: 0, yaw: -Math.PI / 2, move: pick("w_in", "i_hips") ?? "" };
+/**
+ * Where the man checking in waits while play goes on: at the sideline on the table's side, level with the end being played (`high` = the
+ * far one). Right at the table he was out of the picture six times in seven: the camera is on the play.
+ */
+export function atTable(team: 0 | 1, pl: Ent["pl"], high: boolean): Guest {
+  return { pl, team, x: 27.2, z: high ? CT.len - 18 : 18, vx: 0, vz: 0, yaw: -Math.PI / 2, move: pick("w_in", "i_hips") ?? "" };
 }
 /** Seconds between two baskets behind him: as long as men need to get to the other end. */
 const GAP = 2.3;
