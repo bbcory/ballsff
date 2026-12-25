@@ -27,6 +27,13 @@ Scripts: `scripts/career-review/`. Everything is measured on this branch's own c
 - With every limit raised as far as feats allow, basketball tops out at 99 and football at 97 or 98.
 - **Reaching 95 in football** (`cap.ts`, a first look at one quarterback set): today 91. A tenth more points 93. Softer weak areas 95, middle build 92.
 
+## After step one (`tops.ts`, 250 builds a position, the honest "Best")
+| | PG | SG | SF | PF | C | QB | RB | WR | TE | EDGE | LB | CB | S |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Lowest | 91 | 89 | 89 | 88 | 85 | 83 | 87 | 86 | 85 | 87 | 85 | 84 | 84 |
+| Middle | 93 | 92 | 91 | 91 | 92 | 90 | 90 | 90 | 90 | 91 | 90 | 90 | 90 |
+| Top | 95 | 94 | 93 | 93 | 94 | 93 | 93 | 93 | 93 | 94 | 93 | 94 | 94 |
+
 ## How builds play (`play.ts builds`, 60 full pro games each, same games for every build)
 Grade, with the 95% range. Differences inside it are not differences.
 

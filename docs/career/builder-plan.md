@@ -21,7 +21,8 @@ The numbers behind this are in [builder-numbers.md](builder-numbers.md). Drawing
 
 ### The cap
 **Decided: 95 is the most the builder gives, at every position. 96 to 99 are earned in play. Nobody already made loses a point.**
-- Football's weak areas may go higher, which brings its best build to 95. Basketball's stop at 95.
+- Football's builds may go a little higher than before. Their best ends up at 93 or 94 (more would make somebody great at
+  everything). Basketball's best is 93 to 95. The screen says each build's own best, and it's true.
 - A player made before this keeps every rating, limit, badge and takeover he has. If he can already pass 95, he still can.
 - Awards and titles still raise single ratings, as today. They can't carry him past 95 by themselves any more, unless he was made before.
 
@@ -82,6 +83,11 @@ Each step works alone and is tested before the next.
 | Quick start under a minute | lead | in |
 | Four ratings at once sideways | lead | in |
 | Words true, no doubles, all grow | lead | in |
+| Mock-ups as drawn | lead | in |
+| Takeover screen shows its rarity and what a higher one adds | lead | in |
+| The striped part of a bar fades after a moment, no words | lead | in |
+| Takeover is a tab of the build, not a step of its own | Real players' pick (lead: either) | tab |
+| Football's best is 93 or 94, basketball's 93 to 95 | lead | in |
 | Which way to earn the last four | Real players' pick | A, four marks |
 | A tap turns the takeover on | Real players' pick | yes |
 | Lasts for plays, about three a game | Real players' pick | yes |

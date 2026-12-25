@@ -128,6 +128,8 @@ export interface Build {
   ceil: Ratings;
   /** How he cut his pies. Missing on players made before pies existed. */
   pie?: Pie;
+  /** The most overall his ceilings may add up to. Left out: what the builder gives (career/math.ts BUILDER_TOP). */
+  cap?: number;
 }
 
 /** Percent by slice, 100 in each (career/pie.ts). `lead` settles which of two even skill slices comes first. */
@@ -186,6 +188,11 @@ export interface CareerPlayer {
   ceil: Ratings;
   /** How he cut his pies when he was made. Missing on careers from before pies. */
   pie?: Pie;
+  /**
+   * What he has earned past the builder's top, one point of overall each (career/math.ts `capOf`). Missing on everybody made
+   * before there was a top (Dec 25, 2026): they have none, and lose nothing.
+   */
+  marks?: string[];
   /** Where each attribute is today. Never above `ceil`. */
   now: Ratings;
   /** Progress toward the next point, by attribute, 0…1. */

@@ -460,7 +460,7 @@ function makeTable(s: Spec): BuilderTable {
     cost,
     links: s.links,
     pool: POOL,
-    pies: { skill: SKILL[s.pos], body: bodyOf(s.pos), sets: { skill: skillSets(SKILL[s.pos].map((x) => x.k), SETS[s.pos].rest, SETS[s.pos].skip), body: BODY_SETS }, badges: badgeSlices(s.pos), soft: { least: 0.3, most: 0.48, aim: 91 }, share: 0.84 },
+    pies: { skill: SKILL[s.pos], body: bodyOf(s.pos), sets: { skill: skillSets(SKILL[s.pos].map((x) => x.k), SETS[s.pos].rest, SETS[s.pos].skip), body: BODY_SETS }, badges: badgeSlices(s.pos), soft: { least: 0.3, most: 0.55, aim: 94 }, share: 0.88 },
     fill(b) {
       return fill(this, b, lean);
     },
