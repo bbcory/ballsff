@@ -3454,6 +3454,7 @@ export class Rig {
     ath.soft = !(arcadeMoves() ? this.trick?.clip : OVER.has(this.trick?.clip ?? "")) && this.inFinish < 0.1;
     ath.turning = !!this.fell || this.inFinish > (this.now?.id.startsWith("l_spin") ? 0 : 0.1);
     ath.finish(d, dt, snap);
+    this.knee(ath, dt, snap || !s);
     if (!cx.has) this.ballWas.copy((arcadeMoves() && cx.shown) || cx.ball);
     else if (ball || !whole) this.ballWas.copy(this.ballPos);
     if (!whole || !cx.has) this.stick.set(0, 0, 0);
@@ -3684,6 +3685,34 @@ export class Rig {
   }
   private fell: (Fall & { mirror: boolean }) | null = null;
   private fellLast = "";
+  /** He is going up over somebody: how long since they met (−1 = he isn't), and which knee goes into him (0 left, 1 right). */
+  private hitT = -1;
+  private hitLeg: 0 | 1 = 1;
+  hits(at?: THREE.Vector3) {
+    if (!this.ath || !arcadeMoves()) return;
+    this.hitT = 0;
+    this.hitLeg = at && this.toLocal(at, _bp1).x > 0 ? 0 : 1;
+  }
+  /** That knee up and into him, the other leg out behind: over whatever the dunk has his legs do, and gone before he comes down. */
+  private knee(ath: Athlete, dt: number, over: boolean) {
+    if (this.hitT < 0) return;
+    this.hitT += dt;
+    const k = smooth(this.hitT / 0.09) * (1 - smooth((this.hitT - 0.2) / 0.22));
+    if (over || this.hitT > 0.42) {
+      this.hitT = -1;
+      return;
+    }
+    const left = _bp1.set(this.cos, 0, -this.sin);
+    for (const [leg, a] of [[this.hitLeg, -0.75], [1 - this.hitLeg, 0.35]] as const)
+      for (const [part, turn] of [["thigh", a], ["shin", a < 0 ? 0.95 : 0.45]] as const) {
+        const bone = ath.bones[BONE_AT[`${part}${leg ? "n" : "p"}`]!]!;
+        bone.parent!.updateWorldMatrix(true, false);
+        bone.parent!.getWorldQuaternion(_kq);
+        // (Turned about the line from his right to his left, whichever way he is lying.)
+        _kq2.copy(_kq).invert().multiply(_kq3.setFromAxisAngle(left, turn * k)).multiply(_kq);
+        bone.quaternion.premultiply(_kq2);
+      }
+  }
   private blew = 1;
   /** A lob got to him, and that was all. */
   blows() {
@@ -3775,6 +3804,10 @@ const _pR = new THREE.Vector3();
 const _pL = new THREE.Vector3();
 const _bt = new THREE.Vector3();
 const _bp1 = new THREE.Vector3();
+const _kq = new THREE.Quaternion();
+const _kq2 = new THREE.Quaternion();
+const _kq3 = new THREE.Quaternion();
+const BONE_AT: Readonly<Record<string, number>> = Object.fromEntries(BONES.map((b, i) => [b, i]));
 const _bp2 = new THREE.Vector3();
 const _bn = new THREE.Vector3();
 const clock01 = (x: number) => x - Math.floor(x);
