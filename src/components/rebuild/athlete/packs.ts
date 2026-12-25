@@ -85,7 +85,7 @@ export function openMove({ keep, d }: PackFile, r: PackRow): PackClip {
       }
       A[at + 3] = Math.round(Math.sqrt(Math.max(0, left)) * 32767);
     }
-    for (let k = 0; k < 3; k++) A[o + NB * 4 + k] = now[N * 3 + k]! * 5;
+    for (let k = 0; k < 3; k++) A[o + NB * 4 + k] = Math.max(-32767, Math.min(32767, now[N * 3 + k]! * 5));
     A[o + NB * 4 + 3] = feet;
     // The frames between.
     const a = was * SIZE;
@@ -131,6 +131,8 @@ export function packClip(id: string, sport: Sport): PackClip | undefined {
   open[sport].set(id, made);
   return made;
 }
+/** Every move of a pack that is here, with its plain name (the second and third men of a tackle have none). */
+export const packNames = (p: PackId): [id: string, name: string][] => Object.entries(files.get(p)?.moves ?? {}).map(([id, r]) => [id, r.name]);
 /** The core move it stands in for (itself, if it is one). */
 export function likeOf(id: string, sport: Sport): string {
   const p = home[sport].get(id);

@@ -8,6 +8,7 @@
  */
 import { BONES } from "./athlete-data";
 import { ARCADE } from "./arcade-moves-data";
+import { likeOf, packClip } from "./packs";
 
 const NB = BONES.length;
 const POSE = NB * 4 + 5;
@@ -34,6 +35,8 @@ export interface Go {
   /** The hand the ball is in or going to (1 right, −1 left), and the one it is safer in. */
   hand: number;
   safe: number;
+  /** Which of the standing dribbles he does when he has the ball and goes nowhere. */
+  handle: string;
   /** How he stands when he isn't going anywhere, and where in that he is. */
   stand: string;
   clock: number;
@@ -44,7 +47,11 @@ export type Add = (out: Float32Array, id: string, u: number, w: number, mirror: 
 /** The strides forward, by speed. */
 const AHEAD = ["walk", "jog", "run", "sprint"] as const;
 const SPEED = AHEAD.map((k) => ARCADE[`a_${k}`]!.v[1]);
-const secs = (id: string) => ARCADE[id]!.n / 30;
+/** A move from the core, or from a pack; the core one it is like while that is on its way. */
+const clip = (id: string): { n: number; b?: number; v?: readonly [number, number] } => packClip(id, "nba") ?? ARCADE[id] ?? ARCADE[likeOf(id, "nba")]!;
+const secs = (id: string) => clip(id).n / 30;
+/** Seconds a bounce takes on the spot (arcade_handle.py). */
+const BOUNCE = 0.6;
 /** A weight on a spring. */
 class Spring {
   x = 0;
@@ -69,6 +76,8 @@ export class ArcadeWalk {
   readonly pose = new Float32Array(POSE);
   /** Where in the stride he is: his right foot lands at 0, his left at a half. */
   private u: number;
+  /** How many bounces so far, for loops of more than one. */
+  private beats = 0;
   private vl = 0;
   private vf = 0;
   /** How low he is (a defender), and how much he has the ball. */
@@ -148,15 +157,16 @@ export class ArcadeWalk {
     // ── on through the stride: as fast as covers his ground ──
     let long = 0;
     for (const [id, w, flip] of mix) {
-      const [l, a] = ARCADE[id]!.v;
+      const [l, a] = clip(id).v ?? [0, 0];
       long += w * secs(id) * (l * (flip ? -dl : dl) + a * df);
     }
-    const still = 1 / secs("hset");
+    const still = 1 / BOUNCE;
     let beat = clamp(v / Math.max(0.2, long * amp), 0.75, 3.2);
     if (v < 0.03) beat = still;
     else if (B > 0) beat += (still - beat) * B * (1 - amp);
     const was = this.u;
     this.u = wrap(was + dt * beat);
+    if (this.u < was) this.beats = (this.beats + 1) % 12;
 
     // ── put together ──
     const P = this.pose;
@@ -164,7 +174,7 @@ export class ArcadeWalk {
     for (const [id, w, flip] of mix) this.add(P, id, this.u, w * amp, flip);
     const [pp, pn] = [P[H + 3]!, P[H + 4]!];
     if (amp < 1) {
-      const id = g.ball ? "hset" : g.low ? "guard" : g.stand;
+      const id = g.ball ? g.handle : g.low ? "guard" : g.stand;
       if (id !== this.stood) {
         this.stoodWas = this.stoodK > 0.5 ? this.stood : this.stoodWas;
         this.stood = id;
@@ -174,9 +184,11 @@ export class ArcadeWalk {
       const m = smooth(this.stoodK);
       const at = (x: string, w: number) => {
         if (w < 0.004) return;
-        if (x === "hset") {
-          this.add(P, x, this.u, w * this.over, false);
-          this.add(P, x, this.u, w * (1 - this.over), true);
+        const beats = Math.round(secs(x) / BOUNCE);
+        if (clip(x).b !== undefined) {
+          // (Loops of a few bounces, all in time with his stride. In his left hand it is half a bounce on.)
+          this.add(P, x, (this.beats + this.u) / beats, w * this.over, false);
+          this.add(P, x, (this.beats + this.u + 0.5) / beats - 0.5, w * (1 - this.over), true);
         } else this.add(P, x, g.clock / secs(x) + g.seed, w, false);
       };
       at(id, (1 - amp) * m);

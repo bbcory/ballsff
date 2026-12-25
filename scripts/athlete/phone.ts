@@ -7,6 +7,8 @@ import { arcadeReady, Court3D } from "@/components/rebuild/nba/gameday/court3d";
 import { loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { Vector3 } from "three";
 import { loadHero } from "@/components/rebuild/athlete/hero";
+import { want } from "@/components/rebuild/athlete/packs";
+import { PACKS } from "@/components/rebuild/athlete/packs/index";
 import { HoopSim, type PPlayer } from "@/lib/rebuild/nba/play/sim";
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => Number(q.get(k) ?? d);
 const port = q.has("port"), big = num("big", 1), W = (port ? 390 : 844) * big, H = (port ? 844 : 390) * big, n = num("n", 8), gap = num("gap", 6), across = num("x", port ? 4 : 2);
@@ -16,6 +18,8 @@ const make = () => new HoopSim({ seed: num("seed", 3), off: [], teams: [roster("
 let from = num("from", 200), him = 0;
 if (q.has("ev")) { const s = make(); let i = 0, k = num("k", 0); for (; s.phase !== "final" && k >= 0; s.step()) for (; i < s.events.length; i++) { const e = s.events[i]! as any; if (e.k === q.get("ev") && (!q.get("kind") || e.kind === q.get("kind") || e.move === q.get("kind")) && k-- === 0) { from = e.n + num("from", -20); him = e.by ?? e.e ?? 0; break; } } }
 await Promise.all([arcadeReady(), loadAthletes("nba"), ...(q.get("new") === "0" ? [] : [loadHero(1), loadHero(2)])]);
+// (The catalogue from the start, not five seconds in; &packs=0 leaves it out.)
+if (q.get("packs") !== "0") await Promise.all((Object.keys(PACKS) as (keyof typeof PACKS)[]).filter((p) => p.startsWith("nba-")).map((p) => want(p)));
 const cv = document.getElementById("c") as HTMLCanvasElement;
 const A = { c: "#8a1538", c2: "#f4f4f2", ab: "MOR", city: "Morrow", name: "Rams" }, B = { c: "#1d4f91", c2: "#f4f4f2", ab: "BAY", city: "Bay", name: "Pilots" };
 const court = new Court3D(cv, A, B); court.resize(W, H);
