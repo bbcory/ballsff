@@ -25,6 +25,7 @@ import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM
 import { has, likeOf, packsSoon, ready } from "@/components/rebuild/athlete/packs";
 import { giveWay, type Leg, plans, roll, toneOf } from "./after";
 import { ballMove, beatenMove, beatMove, bigHit, bobbles, breakMove, CATCH_AT, catchMove, cheer, dropMove, gesture, hurdleMove, idle, isFootballMove, LAID_OUT, lockMove, missMove, ONE_HAND, releaseMove, runBlock, rushMove, scoreMove, staggerMove, stance, stiffMove, swatMove, tackleMove, throwMove, TUCK, WAIST_UP, type Man } from "./football-moves";
+import { koGround, koMove, koPride, KNOCKOUTS, readKo, type KoEvent } from "./knockouts";
 import type { FootballMove } from "../athlete/football-data";
 import { heroReady, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import type { HeroLook } from "@/components/rebuild/athlete/hero-look";
@@ -693,10 +694,10 @@ export class Rig {
   going = false;
   /** He went down in this move and is still lying there. */
   get lying() {
-    return !!this.own && /^(tk|sack|dive|slide|bxDown|pnCake|ctDive|ctSlide)/.test(this.own.id) && this.ath!.holdsOn;
+    return !!this.own && /^(tk|ko(?!U|Flex|Stare)|sack|dive|slide|bxDown|pnCake|ctDive|ctSlide)/.test(this.own.id) && this.ath!.holdsOn;
   }
   /** Up off the grass from wherever and however he is lying. */
-  rise(quick: boolean, e: Ent, speed = 1) {
+  rise(quick: boolean, e: Ent, speed = 1, /** Off his back after a knockout: straight up, or in his own time. */ after?: "koUpPop" | "koUpSlow") {
     if (!this.ath) return;
     const hips = this.ath.bones[0]!;
     hips.getWorldPosition(_b1);
@@ -712,7 +713,7 @@ export class Rig {
     this.face = heading;
     this.risen = true;
     this.fall = 0;
-    this.show(face ? (quick ? "upQuick" : "upFront") : "upBack", { ground: { x, y, face: heading }, in: arcadeFootball() ? (speed > 1 ? 0.24 : quick && face ? 0.36 : 0.48) : 0.32, out: 0.3, speed: speed * (quick ? 1 : 0.95 + (this.seed % 7) * 0.04) });
+    this.show(face ? (quick ? "upQuick" : "upFront") : (after ?? "upBack"), { ground: { x, y, face: heading }, in: arcadeFootball() ? (speed > 1 ? 0.24 : quick && face ? 0.36 : 0.48) : 0.32, out: 0.3, speed: speed * (quick ? 1 : 0.95 + (this.seed % 7) * 0.04) });
   }
   /** Where his chest is (scene). */
   chest(out: THREE.Vector3) {
@@ -1545,7 +1546,7 @@ export class Rig {
     const own = this.own;
     const free = 1 - this.ballArm;
     // A move with the ball has it in the right arm; turned over, in the left. If that isn't the arm it's in, that arm holds on.
-    const withBall = !!own && /^(juke|spin|truck|stiff|stagger|hurdle|dive|slide|tk|sack|ct|rbTake|qb|th)/.test(own.id);
+    const withBall = !!own && /^(juke|spin|truck|stiff|stagger|hurdle|dive|slide|tk|ko[A-Z]|sack|ct|rbTake|qb|th)/.test(own.id);
     const fling = !!own && own.id.startsWith("th");
     const giving = own?.id === "qbHand" || own?.id === "qbPitch" || own?.id === "qbSnap" || (!!own && CRADLE.has(own.id));
     const holds = !!own && o.hasBall && !giving && !fling && own.id !== "clSpike" && (!withBall || own.flip === (this.ballArm === 1));
@@ -2587,8 +2588,18 @@ export class Stage {
       r.lock = null;
       if (r.lying) {
         if (arcadeFootball()) {
+          // After a knockout: a hitter who kept his feet lets everybody know, and the man he hit is fine.
+          const ko = /^ko[A-Z]\w*?(b?)$/.exec(r.doing);
+          if (ko?.[1] && KNOCKOUTS[r.doing.slice(0, -1)]?.stands) {
+            r.show(koPride(m.seed, n), { in: 0.25, out: 0.35 });
+            return;
+          }
+          if (ko && !ko[1] && !r.doing.endsWith("c")) {
+            if (this.over > 1.3 + (m.seed % 97) / 160) r.rise(m.seed % 2 === 0, e, 1, m.seed % 2 === 0 ? "koUpPop" : "koUpSlow");
+            return;
+          }
           // (Whoever made the hit is up first; the man he hit takes a moment.)
-          const won = /^(tk|sack).*[bcd]$/.test(r.doing) || r.doing === "pnCake";
+          const won = /^(tk|ko|sack).*[bcd]$/.test(r.doing) || r.doing === "pnCake";
           if (this.over > (won ? 0.75 : 1.25) + (m.seed % 97) / 160 - (r.mood && won ? 0.2 : 0)) r.rise(won || r.doing.startsWith("slide"), e);
           return;
         }
@@ -2647,20 +2658,20 @@ export class Stage {
     }
     if (sim.arc) {
       // Beaten and on the grass: up again by the time the game wants him on his feet.
-      if (r.lying && r.doing.startsWith("tkWh") && e.stun < 0.55) {
-        r.rise(true, e, 1.7);
+      if (r.lying && /^(tkWh|koTruck)/.test(r.doing) && e.stun < (r.doing === "koTruck" ? 0.7 : 0.55)) {
+        r.rise(true, e, 1.7, r.doing === "koTruck" ? "koUpPop" : undefined);
         this.laid.delete(e.id);
         return;
       }
       if (r.risen && !r.doing) r.risen = false;
-      // What he is about to do, before he does it: the tackler nearly there, or the runner a person has to stop.
-      const how = sim.duel?.id === e.id && e.id !== sim.userDef && (e.how === "low" || e.how === "square") ? e.how : sim.userDef && sim.cue && sim.carrier() === e ? sim.cue : null;
+      // What a tackler who is nearly there is about to do, before he does it. (The runner's own: runner.ts.)
+      const how = sim.duel?.id === e.id && e.id !== sim.userDef && (e.how === "low" || e.how === "square") ? e.how : null;
       if (how !== r.told) {
         r.told = how;
-        const id = how === "low" ? "tkLow" : how === "square" ? "tkSquare" : how === "cut" ? "rbCueCut" : "rbCuePower";
+        const id = how === "low" ? "tkLow" : "tkSquare";
         // (Nothing stands in for these: what a stand-in showed would be wrong.)
         if (how && !r.doing && ready(id, "nfl") === id) {
-          r.show(id, { in: 0.1, out: 0.16, flip: sim.carrier() === e && r.ballArm === 0, top: how === "square" && Math.hypot(e.vx, e.vy) > 4 });
+          r.show(id, { in: 0.1, out: 0.16, top: how === "square" && Math.hypot(e.vx, e.vy) > 4 });
           return;
         }
       }
@@ -3007,6 +3018,22 @@ export class Stage {
     }
     // The hit itself is drawn with the end of the play, which comes right behind this.
     if (ev.startsWith("bighit:")) return !!(this.hard = sim);
+    // A knockout is drawn there too, but for the one the runner deals out: that tackler goes flying now, and the play goes on.
+    if (ev.startsWith("ko:")) {
+      const k = readKo(ev);
+      if (!k) return false;
+      if (k.name !== "koTruck") {
+        this.ko = { ...k, sim };
+        return true;
+      }
+      const f = sim.byId.get(k.on);
+      const r = this.rigs.get(k.on);
+      const by = sim.byId.get(k.by);
+      if (!f || !r || !by || !has("koTruck", "nfl")) return false;
+      r.lost = true;
+      this.laid.add(f.id);
+      return r.show("koTruck", { hold: true, in: 0.08, out: 0.3, ground: { x: r.spot[0], y: r.spot[1], face: Math.atan2(by.x - f.x, by.y - f.y) } });
+    }
     if (ev.startsWith("beat:") && !ev.startsWith("beat:dodge:")) {
       const [, by, , who, how] = ev.split(":");
       const f = who ? sim.byId.get(who) : undefined;
@@ -3194,13 +3221,15 @@ export class Stage {
       if (!by || !foe) return false;
       // Already going down by himself: whoever got there only touches him.
       if (/^(dive|slide)/.test(him.doing) || it.pose !== "down") return true;
-      if (LAID_OUT.has(him.doing) && him.through < 0.7) {
+      const ko = this.ko?.sim === sim && this.ko.on === it.id && this.ko.by === by.id ? this.ko : null;
+      if (LAID_OUT.has(him.doing) && him.through < 0.7 && !ko) {
         him.stayDown();
         return true;
       }
       const going = Math.hypot(it.vx, it.vy) > 1.5 ? Math.atan2(it.vx, it.vy) : him.heading;
       const [cx, cy] = him.spot;
       const from = turn(going, Math.atan2(foe.spot[0] - cx, foe.spot[1] - cy));
+      if (ko) return this.knockout(sim, ko, him, foe, { going, from });
       let help: Ent | undefined;
       let near = 2.6;
       for (const f of sim.ents) {
@@ -3239,6 +3268,28 @@ export class Stage {
       return true;
     }
     return false;
+  }
+
+  /** The down's knockout, once the game has called it (`ko:`). */
+  private ko: (KoEvent & { sim: PlaySim }) | null = null;
+  /** Arcade: a man is absolutely leveled. Which way is the game's say (play/ko.ts); how it lies on the field is knockouts.ts's. */
+  private knockout(sim: PlaySim, k: KoEvent, him: Rig, foe: Rig, at: { going: number; from: number }) {
+    const third = k.second ? this.rigs.get(k.second) : undefined;
+    const id = koMove(k.name === "koPinch" && !third ? "koFlat" : k.name);
+    const [x, y] = him.spot;
+    const g = koGround(id, { ...at, x, y, los: sim.o.los, tall: him.tall });
+    const o = { flip: g.flip, hold: true, ground: { x, y, face: g.face } };
+    him.last["down"] = foe.last["tackle"] = id;
+    him.show(id, { ...o, in: 0.08, far: g.far });
+    // (The further the game has a man from where the move starts him, the longer he takes to get into it.)
+    const into = (r: Rig) => clamp(0.1 + 0.1 * Math.abs(Math.hypot(r.spot[0] - x, r.spot[1] - y) - 1.3), 0.12, 0.28);
+    foe.show(`${id}b`, { ...o, in: into(foe), far: him.tall / foe.tall });
+    this.laid.add(k.by);
+    if (third && id === "koPinch") {
+      third.show("koPinchc", { ...o, in: into(third), far: him.tall / third.tall });
+      this.laid.add(k.second!);
+    }
+    return true;
   }
 
   /** Arcade: the whistle has gone, and a blocker or two finish the man they are on. Only a picture: the play is over. */
