@@ -192,3 +192,14 @@ Contact comes at the end of each press window, so a pose has to read within its 
 ## Online and ranked
 The option travels with the match (`MatchRules.arcade`, false unless set) and both meters live in the match state, so both
 phones always play the same rules. It is off there. Turning it on is Cory's decision.
+
+## Career: a man who shares the job (arcade look)
+
+- `rotation.ts` decides snap by snap whether he is on, for football reasons (the other man's turn, a passing down, a breather). Measured shares stay close to the old ones.
+- When he comes off (`walkoff.ts`), the next snap's line-up is on the field with the man replacing him running on to his spot, and he jogs to his own bench: the offense's is on the left of the field, the defense's on the right. It is a picture only; that down is never played. After 2.3 seconds the card about the sideline comes up, and from the far side he is still jogging behind it. One tap at any time puts him back in.
+- The man replacing him is whoever stands in his spot when the same play is lined up without him. Don't compare the line-ups by who is in them: a line-up lists the backups too.
+- He doesn't walk off when he starts the game on the sideline, or when that snap has no spot for him.
+
+## Basketball: the right thumb (arcade look)
+
+What each swipe means is in `nba/gameday/thumb.ts`, at the top. In career, off the ball: a tap calls for it, down sets a screen, any other swipe cuts. A cut runs to the rim by itself while the other thumb is off the stick (`cutWay`); before, the game only called it and he stood still.

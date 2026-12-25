@@ -4121,7 +4121,8 @@ export class Stage {
     }
     const own = o.me && sim.phase !== "done" ? sim.byId.get(o.me) : undefined;
     const mine = own && own.side === "o" ? own : onD ? (sim.phase === "done" ? undefined : me) : sim.phase === "live" ? sim.qb : sim.phase === "run" || sim.phase === "ret" ? sim.carrier() : undefined;
-    if (mine) {
+    // (Not while he jogs off between plays: the ring would run ahead of him.)
+    if (mine && !(o.plain && mine === own && sim.phase === "pre" && own.pose === "run")) {
       this.ring(mine.x, mine.y, 1.5, onD ? 0x5ad1ff : 0xffffff, 0.95);
       this.ring(mine.x, mine.y, 1.4, onD ? 0x5ad1ff : 0xffffff, 0.16, true);
     }

@@ -13,6 +13,7 @@
  * Pure and seeded. No drawing.
  */
 import { Rotation, WHY, type Why } from "./rotation";
+import { WalkOff, type OffFor } from "./walkoff";
 import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
 import { pickOffPlay, quickChecks, suggestPlays, type Pick } from "@/lib/rebuild/play/ai";
@@ -35,6 +36,8 @@ export interface Sat {
   why: string;
   /** `good` = for his team (1), against it (−1), or neither. `his` = the man in for him had the ball. */
   lines: { q: number; left: number; text: string; us: number; them: number; good: 1 | 0 | -1; his: boolean }[];
+  /** Him coming off and the other man going on, or null (he starts on the sideline, or it is a different personnel group). */
+  walk: WalkOff | null;
   /** The man in for him, and what he did. */
   relief: { name: string; line: string } | null;
 }
@@ -193,7 +196,7 @@ export class CareerSession {
 
   /** Who is on the field, snap by snap (rotation.ts), and what he has sat out since his last down. */
   private rota: Rotation | null = null;
-  private out: { n: number; why: Partial<Record<Why, number>> } = { n: 0, why: {} };
+  private out: { n: number; why: Partial<Record<Why, number>>; first?: OffFor } = { n: 0, why: {} };
 
   /** `rotate`: he comes and goes by the snap, for football reasons. Left out he is in or out for whole drives, as it always was. */
   constructor(raw: GameAsk, opts: { rotate?: boolean } = {}) {
@@ -248,6 +251,8 @@ export class CareerSession {
       const why = this.rota.next({ drive: this.drive, q: q.q, clock: q.clock, down: q.down, togo: q.togo, yl: q.yl, margin: q.score[this.side] - q.score[this.side === 0 ? 1 : 0] });
       this.game.L[this.side] = why ? this.mine.out : this.mine.inn;
       if (why) {
+        const d = this.job === "def";
+        if (!this.out.n) this.out.first = { side: d ? "d" : "o", off: d ? this.them : this.mine.out, def: d ? this.mine.out : this.them, los: q.yl, down: q.down, togo: q.togo, seed: mixSeed(this.ask.seed, `off:${this.snapNo}`) };
         this.out.n++;
         this.out.why[why] = (this.out.why[why] ?? 0) + 1;
         return null;
@@ -355,7 +360,7 @@ export class CareerSession {
     }
     const down = this.make(q, off, def, play, look, seed);
     const most = Object.entries(this.out.why).sort((a, b) => b[1] - a[1])[0]?.[0] as Why | undefined;
-    const sat = most ? this.satOut(this.out.n, WHY[most]) : undefined;
+    const sat = most ? this.satOut(this.out.n, WHY[most], this.out.first) : undefined;
     this.out = { n: 0, why: {} };
     this.beat = { q, down, options, ...(sat ? { sat } : {}), why: this.ask.mode === "moments" ? this.why : undefined, since, hot: this.hotLeft > 0, heat: this.hotLeft > 0 ? 1 : this.heat, hotLeft: this.hotLeft, lit: this.hotLeft > 0 && this.hotLeft === this.sig?.downs };
     return this.beat;
@@ -448,13 +453,15 @@ export class CareerSession {
   }
 
   /** The time he sat, from the engine's own play list. */
-  private satOut(snaps: number, why: string): Sat {
+  private satOut(snaps: number, why: string, first?: OffFor): Sat {
     const plays = this.game.plays;
     let [h, a] = [0, 0];
     for (const p of plays.slice(0, this.from)) if (p.s) [h, a] = p.s;
     const men = (l: Lineup) => new Map(Object.values(l).flatMap((x) => (Array.isArray(x) ? x : [x]) as Player[]).filter(Boolean).map((p) => [p.id, p]));
     const [inn, out] = [men(this.mine.inn), men(this.mine.out)];
-    const sub = [...out.values()].find((p) => !inn.has(p.id) && p.p === this.me.p) ?? null;
+    const walk = first ? WalkOff.of(first, this.me, this.mine.inn, this.arcade ? { o: 0, d: 0 } : undefined) : null;
+    // (The man seen running on is the man named.)
+    const sub = walk?.sub.p ?? [...out.values()].find((p) => !inn.has(p.id) && p.p === this.me.p) ?? null;
     let [car, yds, td] = [0, 0, 0];
     const lines: Sat["lines"] = [];
     for (const p of plays.slice(this.from)) {
@@ -469,7 +476,7 @@ export class CareerSession {
     }
     const name = sub ? (sub.n.split(" ").slice(1).join(" ") || sub.n) : "";
     const line = !car ? "" : this.pos === "RB" ? `${car} ${car === 1 ? "touch" : "touches"}, ${yds} yards${td ? `, ${td === 1 ? "a touchdown" : `${td} touchdowns`}` : ""}` : `${car} ${car === 1 ? "catch" : "catches"}, ${yds} yards${td ? ", and a score" : ""}`;
-    return { snaps, why, lines: lines.slice(-7), relief: sub ? { name, line: this.job === "def" || this.pos === "QB" ? "" : line } : null };
+    return { snaps, why, walk: this.reports.length ? walk : null, lines: lines.slice(-7), relief: sub ? { name, line: this.job === "def" || this.pos === "QB" ? "" : line } : null };
   }
   /** What happened while he wasn't playing, one line a drive or a kick. */
   private sideline(): string[] {

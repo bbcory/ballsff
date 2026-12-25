@@ -436,6 +436,19 @@ const TURN = 1.05;
 
 /** Who is about to knock this shot away: settled as it leaves the hand, and only told (event `block`) as it is hit. -1: nobody. */
 const knocker = (sim: HoopSim) => (sim as unknown as { blockBy?: number }).blockBy ?? -1;
+/** A man off the floor, in the building's own feet (x across from the middle, z along). `move` = what he is doing, "" = his own walk. */
+export interface Guest {
+  pl: Ent["pl"];
+  team: 0 | 1;
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
+  yaw: number;
+  move: string;
+  top?: boolean;
+}
+
 export class Court3D {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -1422,7 +1435,7 @@ export class Court3D {
       const own = big ? CELEBRATE[sim.ents[ev.e]?.pl.cx?.an?.["celebrate"] ?? ""] : undefined;
       const him = sim.ents[ev.e]?.pl.id ?? "";
       if (!own && this.shared(sim, ev.e, ev.n, big ? 0.45 : 0.25, ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer")) void 0;
-      else if (own || celebrates(ev.kind, ev.pts, ev.n, him)) this.rigs[ev.e]?.act(own ?? (ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer"), undefined, own ? "own" : undefined, ev.n);
+      else if (own || celebrates(ev.kind, ev.pts, ev.n, him, !!sim.arc?.rules.flow)) this.rigs[ev.e]?.act(own ?? (ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer"), undefined, own ? "own" : undefined, ev.n);
       if (big && !arcadeMoves()) for (const o of sim.ents) if (o.i !== ev.e && o.team === sim.ents[ev.e]?.team && (o.i + ev.n) % 3 === 0) this.rigs[o.i]?.act("clap");
       if (ev.kind === "dunk") this.rigs[ev.e]?.hangOn();
       if (ev.kind === "dunk") this.punch = ev.oop || ev.over !== undefined ? 1.7 : 1.25;
@@ -1507,6 +1520,36 @@ export class Court3D {
     if (this.kitsNow) this.frame(sim, this.kitsNow, dt, sim.handler()?.i ?? 0, false);
   }
   private kitsNow: [CourtKit, CourtKit] | null = null;
+
+  /** Career: one more man, off the floor (waiting at the table, or on his way to or from the bench). Null = nobody. */
+  guest: Guest | null = null;
+  private guestRig: { key: string; rig: Rig; e: Ent; move: string } | null = null;
+  private showGuest(sim: HoopSim, cx: Parameters<Rig["update"]>[1]) {
+    const g = this.guest;
+    const key = g ? `${g.pl.id}:${g.team}:${realReady()}` : "";
+    if (this.guestRig && this.guestRig.key !== key) {
+      this.scene.remove(this.guestRig.rig.root, this.guestRig.rig.blob);
+      this.guestRig.rig.dispose();
+      this.guestRig = null;
+    }
+    if (!g || !this.looks.length) return;
+    let r = this.guestRig;
+    if (!r) {
+      const e = Object.assign(Object.create(sim.ents[0]!) as Ent, { i: 99, pl: g.pl, team: g.team, vx: 0, vy: 0, z: 0, act: "idle", shot: null, stun: 0, mv: 0, jump: 0, hands: 0, cut: 0, caught: 999, since: 999, hot: false });
+      r = this.guestRig = { key, rig: new Rig(e, this.looks[g.team]!, this.shadowMat, this.blobGeo, this.renderer.capabilities.getMaxAnisotropy()), e, move: "" };
+      this.scene.add(r.rig.root, r.rig.blob);
+    }
+    const flip = this.flip;
+    const s = flip ? -1 : 1;
+    Object.assign(r.e, { side: g.team === sim.offTeam ? 0 : 1, x: CT.rimX + s * g.x, y: flip ? CT.len - g.z : g.z, vx: s * g.vx, vy: s * g.vz, dir: Math.PI / 2 - g.yaw + (flip ? Math.PI : 0) });
+    [r.rig.aside.x, r.rig.aside.z, r.rig.aside.vx, r.rig.aside.vz, r.rig.facing] = [0, 0, 0, 0, null];
+    Object.assign(cx, { has: false, guard: false, dead: true, tell: null, out: null, onBall: false, incoming: -1, threat: null });
+    if (g.move !== r.move) {
+      r.move = g.move;
+      if (g.move && has(g.move, "nba")) r.rig.scene(g.move as Move, { flip: false, top: g.top ?? false, in: 0.2 });
+    }
+    r.rig.update(r.e, cx);
+  }
 
   /** The scene before a game (pregame/basketball-show.ts): what its camera and lights want for this picture, or null. */
   private staged: ShowCam | null = null;
@@ -1669,6 +1712,7 @@ export class Court3D {
       }
       this.rigs[i]!.update(e, cx);
     }
+    this.showGuest(sim, cx);
 
     // Ball: where his hands have it while he holds it, otherwise where the game says.
     let wbx = cx.ball.x;
@@ -2072,6 +2116,8 @@ export class Court3D {
   }
 
   dispose() {
+    this.guestRig?.rig.dispose();
+    this.guestRig = null;
     for (const r of this.rigs) r.dispose();
     for (const d of this.disposables) d.dispose();
     this.picture?.dispose();

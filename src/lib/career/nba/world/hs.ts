@@ -2,6 +2,7 @@
  * Career · Basketball world — senior year of high school: five games with scouts in the gym, a star rating that moves
  * with how he plays, offers from real schools that need his position, visits, a top three and signing day.
  */
+import { EARN, earnedOf, roleTonight } from "./minutes";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import { clamp, NPOS, type NPos } from "@/lib/rebuild/nba/types";
 import type { CareerPlayer, GameAsk, GameMode, GameResult, Todo } from "../../contract";
@@ -159,7 +160,7 @@ export function offerLine(w: HoopsWorld, o: Offer): string {
  */
 const gapOf = (rs: number) => clamp(6 + (starsOf(rs) - 3) * 2.5, 3, 11);
 
-export function hsAsk(w: HoopsWorld, p: CareerPlayer, i: number, mode: GameMode): GameAsk {
+export function hsAsk(w: HoopsWorld, p: CareerPlayer, i: number, mode: GameMode, earn = false): GameAsk {
   const hs = w.hs!;
   const g = hs.games[i]!;
   const rng = makeRng(mixSeed(w.seed, `hsopp:${i}`));
@@ -172,9 +173,12 @@ export function hsAsk(w: HoopsWorld, p: CareerPlayer, i: number, mode: GameMode)
   const mates = hs.mates.map((m) => ({ ...m, ovr: Math.round(clamp(m.ovr + lift, 36, 84)) }));
   const them: Mate[] = rng.shuffle([...NPOS]).concat(rng.shuffle([...NPOS])).map((x, k) => makeMate(rng, `o${i}-${k}`, x, foe - k * 1.6 + rng.normal(), 4, taken, 1.4));
   const share = clamp(0.72 + (hs.trust - 50) * 0.003, 0.6, 0.88);
+  // (Earned minutes: his rating against the others at his spot, not only what the coach thinks of him.)
+  const base = earn ? roleOn(p, mates.map((m) => fullMate(w.seed, m)), { trust: hs.trust, edge: earnedOf(w) * EARN.rating, floor: 0.25 }) : null;
+  const role = base ? roleTonight(w, p, "hs", base, base.depth, 0.25) : { starter: true, share };
   const us = side(hs.school, hs.school.slice(0, 4).toUpperCase(), hs.c, hs.c2, [mePlayer(p), ...mates.map((m) => fullMate(w.seed, m))]);
   const seed = mixSeed(w.seed, `hsg:${i}`);
-  return { sport: "nba", mode, level: "hs", seed, player: p, us, them: side(g.opp, g.ab, g.c, g.c2, them.map((m) => fullMate(w.seed, m))), home: g.home, role: { starter: true, share }, trust: hs.trust, chem: 55, stakes: g.note, goals: goalsFor(p, share, 32, seed) };
+  return { sport: "nba", mode, level: "hs", seed, player: p, us, them: side(g.opp, g.ab, g.c, g.c2, them.map((m) => fullMate(w.seed, m))), home: g.home, role, trust: hs.trust, chem: 55, stakes: g.note, goals: goalsFor(p, share, 32, seed) };
 }
 
 export const goingTo = (hs: HsState) => hs.offers.find((x) => x.s === hs.going)!;
