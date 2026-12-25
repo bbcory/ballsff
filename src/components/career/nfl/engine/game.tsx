@@ -22,7 +22,9 @@ import type { FootballPos, GameResult, Side } from "@/lib/career/contract";
 import { alwaysOn, badgeName, badgeOfPerk, PERKS } from "@/lib/career/nfl/engine/badges";
 import type { DownReport } from "@/lib/career/nfl/engine/down";
 import { CareerSession, gradeOf, type Beat } from "@/lib/career/nfl/engine/session";
+import { SKILL } from "@/lib/career/nfl/engine/slices";
 import type { GameScreenProps } from "../../slots";
+import { groundArt, sliceIndex, TakeoverCall, TakeoverMeter } from "../../takeover";
 
 const asTeam = (s: Side): Team => ({ name: s.name, nick: s.name, ab: s.ab, c: s.c, c2: s.c2 }) as unknown as Team;
 const ord = (d: number) => (d === 1 ? "1st" : d === 2 ? "2nd" : d === 3 ? "3rd" : "4th");
@@ -126,7 +128,10 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   useEffect(() => void import("../world").catch(() => undefined), []);
   const looks = useMemo(() => ({ [sess.me.id]: { skin: ask.player.look.skin, hair: ask.player.look.hair, hero: heroLook(ask.player.look) } }), [ask, sess]);
   const down = beat?.down ?? null;
-  const career = useMemo(() => (down ? { me: sess.me.id, job, step: () => down.step(), idle: () => down.idle, anims: sess.anims, gear, looks } : undefined), [down, sess, job, gear, looks]);
+  const own = sess.sig?.icon ? { name: sess.sig.name, icon: sess.sig.icon, i: sliceIndex(SKILL[pos], sess.sig.slice), note: sess.sig.note ?? "" } : null;
+  const lit = !!beat?.hot;
+  const under = useMemo(() => (lit && own ? groundArt(own.icon, own.i) : undefined), [lit, own?.icon, own?.i]);
+  const career = useMemo(() => (down ? { me: sess.me.id, under, job, step: () => down.step(), idle: () => down.idle, anims: sess.anims, gear, looks } : undefined), [down, sess, job, gear, looks, under]);
   // After a down, move on by itself if the person doesn't.
   useEffect(() => {
     if (stage !== "after" || !rep) return;
@@ -302,6 +307,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
             </div>
           ) : stage === "huddle" ? (
             <div className="mt-2 flex flex-col items-center gap-1">
+              {own && (beat.lit ? <TakeoverCall {...own} /> : <TakeoverMeter {...own} fill={beat.hot ? beat.hotLeft / sess.sig!.downs : beat.heat} on={beat.hot} left={`${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} />)}
               {beat.why && <span className="jp-first-down">{beat.why}</span>}
               {beat.since.length > 0 && (
                 <div className="max-w-md border-l-4 border-[var(--tm-ink)] bg-background/90 px-3 py-1.5 text-left text-xs leading-5">
@@ -317,7 +323,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
               {!tray && <span className="jp-chip">{down.task}</span>}
               {atLine && tools.length === 0 && <span className="jp-chip">Tap the field to snap</span>}
               {atLine && !tray && tools.length > 0 && <span className="jp-chip">They&apos;re showing {LOOK_NAME[sim.o.look].toLowerCase()}</span>}
-              {beat.hot && sess.sig && <span className="jp-first-down">{sess.sig.name} is hot</span>}
+              {own ? beat.hot && phase === "pre" && <TakeoverMeter {...own} fill={beat.hotLeft / sess.sig!.downs} on left={`${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} /> : beat.hot && sess.sig && <span className="jp-first-down">{sess.sig.name} is on</span>}
             </div>
           )
         }
@@ -333,7 +339,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
                   {ord(q.down)} &amp; {q.togo} on {spot(q.yl)} · {onD ? `Coach calls ${LOOK_NAME[sim.o.look].toLowerCase()}` : `Coach calls ${play.name}`}
                   {grade != null && <span className="ml-2 text-foreground">Grade {letter(grade)}</span>}
                   {job === "skill" && <span className="ml-2 text-foreground">QB trust {Math.round(sess.trustNow)}</span>}
-                  {sess.sig && <span className="ml-2 text-[var(--tm-ink)]">{beat.hot ? `${sess.sig.name} is hot` : `${sess.sig.name} ${Math.round(beat.heat * 100)}%`}</span>}
+                  {sess.sig && !own && <span className="ml-2 text-[var(--tm-ink)]">{beat.hot ? `${sess.sig.name} is on` : `${sess.sig.name} ${Math.round(beat.heat * 100)}%`}</span>}
                 </div>
                 <div className="mt-0.5 text-[15px] font-semibold leading-snug">{down.task}</div>
                 {beat.options.length > 1 && (

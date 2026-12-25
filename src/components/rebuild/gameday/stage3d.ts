@@ -2336,6 +2336,45 @@ export class Stage {
     mat.opacity = alpha;
   }
 
+  /** A career player's takeover: its emblem on the grass under him, turning toward the camera's up. */
+  private under: { key: string; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; in: number } | null = null;
+  private paintUnder(e: Ent | undefined, art: { key: string; canvas: HTMLCanvasElement; color: string } | undefined, clock: number, dt: number) {
+    if (!e || !art) {
+      if (this.under) ((this.under.mesh.visible = false), (this.under.in = 0));
+      return;
+    }
+    if (this.under?.key !== art.key) {
+      this.dropUnder();
+      const map = new THREE.CanvasTexture(art.canvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.renderOrder = 4;
+      this.scene.add(mesh);
+      this.under = { key: art.key, mesh, in: 0 };
+    }
+    const u = this.under!;
+    u.in = Math.min(1, u.in + dt * 3);
+    const pop = 1 - (1 - u.in) ** 3;
+    u.mesh.visible = true;
+    u.mesh.position.set(e.x - HALF, 0.055, -e.y);
+    u.mesh.scale.setScalar((5.4 + Math.sin(clock * 4) * 0.18) * (1.5 - 0.5 * pop));
+    // Upright to whoever is looking: a defender's camera is on the other side.
+    u.mesh.rotation.z = Math.atan2(this.camera.position.x - u.mesh.position.x, this.camera.position.z - u.mesh.position.z);
+    // Brighter than white paint, so it gives off a little light.
+    u.mesh.material.color.setScalar(1.25 + Math.sin(clock * 4) * 0.12);
+    u.mesh.material.opacity = 0.95 * pop;
+  }
+  private dropUnder() {
+    if (!this.under) return;
+    this.scene.remove(this.under.mesh);
+    this.under.mesh.geometry.dispose();
+    this.under.mesh.material.map?.dispose();
+    this.under.mesh.material.dispose();
+    this.under = null;
+  }
+
   /** Tell the stage what just happened in the play, so bodies react. */
   private judge = 27;
   /** An incomplete pass on its way to the ground. */
@@ -3734,8 +3773,9 @@ export class Stage {
       this.ring(mine.x, mine.y, 1.5, onD ? 0x5ad1ff : 0xffffff, 0.95);
       this.ring(mine.x, mine.y, 1.4, onD ? 0x5ad1ff : 0xffffff, 0.16, true);
     }
+    this.paintUnder(own, o.under, o.clock, dt);
     // Stars: a thin gold ring at their feet.
-    if (sim.phase !== "done") for (const e of sim.ents) if (e.ab) this.ring(e.x, e.y, 1.22, 0xffd21f, 0.7);
+    if (sim.phase !== "done") for (const e of sim.ents) if (e.ab && !(o.under && e.id === o.me)) this.ring(e.x, e.y, 1.22, 0xffd21f, 0.7);
     // The slingshot's landing spot.
     if (o.aim && sim.phase === "live") {
       const lob = o.aim.kind !== "bullet";
@@ -3905,6 +3945,7 @@ export class Stage {
   }
 
   dispose() {
+    this.dropUnder();
     for (const r of this.rigs.values()) r.dispose();
     this.ribbons.dispose();
     this.scene.traverse((o) => {

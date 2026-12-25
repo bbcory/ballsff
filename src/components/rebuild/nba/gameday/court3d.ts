@@ -1420,6 +1420,38 @@ export class Court3D {
     return this.yaw !== 0;
   }
 
+  /** A career player's takeover: its emblem on the floor under him while it's on (set by the game screen every frame). */
+  under: { key: string; canvas: HTMLCanvasElement; color: string } | null = null;
+  private underArt: { key: string; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; in: number } | null = null;
+  private paintUnder(e: Ent | undefined, dt: number) {
+    const art = this.under;
+    if (!e || !art) {
+      if (this.underArt) ((this.underArt.mesh.visible = false), (this.underArt.in = 0));
+      return;
+    }
+    if (this.underArt?.key !== art.key) {
+      if (this.underArt) this.underArt.mesh.removeFromParent();
+      const map = new THREE.CanvasTexture(art.canvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+      const geo = new THREE.PlaneGeometry(1, 1);
+      const mat = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.renderOrder = 2;
+      this.scene.add(mesh);
+      this.disposables.push(map, geo, mat);
+      this.underArt = { key: art.key, mesh, in: 0 };
+    }
+    const u = this.underArt!;
+    u.in = Math.min(1, u.in + dt * 3);
+    const pop = 1 - (1 - u.in) ** 3;
+    u.mesh.visible = true;
+    u.mesh.position.set(this.wx(e.x), 0.03, this.wz(e.y));
+    u.mesh.scale.setScalar((9.2 + Math.sin(this.clock * 4) * 0.3) * (1.5 - 0.5 * pop));
+    u.mesh.rotation.z = Math.atan2(this.cam.position.x - u.mesh.position.x, this.cam.position.z - u.mesh.position.z);
+    u.mesh.material.opacity = 0.95 * pop;
+  }
   frame(sim: HoopSim, kits: [CourtKit, CourtKit], dt: number, focus: number, draw = true) {
     this.kitsNow = kits;
     this.sync(sim, kits);
@@ -1634,6 +1666,8 @@ export class Court3D {
       if (this.wasMe >= 0 && sim.mode === "half") this.fx.spawn("ring", this.wx(me.x), 0.05, this.wz(me.y), 0xffc83a, 1.4, 6.5, 0.45, 0.9);
       this.wasMe = me.i;
     }
+    this.paintUnder(me && !(this.ringOut.visible && cueOn === me) ? me : undefined, dt);
+    if (me && this.underArt?.mesh.visible) this.mark.visible = false;
     if (me && this.mark.visible) {
       this.mark.position.set(this.wx(me.x), 0.035, this.wz(me.y));
       this.markMat.opacity = 0.82 + Math.sin(this.clock * 5) * 0.14;
