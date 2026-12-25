@@ -6,8 +6,10 @@
  *   with the ball     sideways: crossover, between the legs or behind the back, that way     up: burst, then an in and out
  *                     down: step back, then a hesitation     circle: spin     tap: pass (the man under the thumb, or where the stick points)
  *   off the ball      (career) tap: call for it     down: set a screen     any other swipe: cut
- *   on defense        sideways: cut him off that way     tap: steal, or take over one of your own men     up: jump
+ *   on defense        with the arrow showing, a swipe goes just the way the thumb did: along it cuts him off
+ *                     no arrow: sideways slides him     up: jump     tap: steal, or take over one of your own men
  */
+import { cueFor } from "@/lib/rebuild/nba/play/arcade";
 import { MOVES, type Ent, type HoopSim, type MoveKind } from "@/lib/rebuild/nba/play/sim";
 import type { Swipe } from "../../gameday/swipe";
 
@@ -55,7 +57,7 @@ export function manAt(men: Iterable<Ent>, at: (e: Ent) => [number, number] | nul
 /** What he did last, while another move still strings onto it. */
 const lastMove = (e: Ent): MoveKind | undefined => (e.since2 < 75 ? MOVES[e.mk] : undefined);
 
-export function actFor(w: Swipe, role: Role, s: HoopSim, me: Ent, at: (e: Ent) => [number, number] | null, x: number, y: number, /** Career: he plays one man. */ career = false): Act | null {
+export function actFor(w: Swipe, role: Role, s: HoopSim, me: Ent, at: (e: Ent) => [number, number] | null, x: number, y: number, /** Career: he plays one man. */ career = false, /** The way the thumb really went (any length). */ went?: [number, number]): Act | null {
   if (role === "ball") {
     const last = lastMove(me);
     const quick = Math.hypot(me.vx, me.vy);
@@ -67,7 +69,11 @@ export function actFor(w: Swipe, role: Role, s: HoopSim, me: Ent, at: (e: Ent) =
   }
   if (role === "off") return w === "tap" ? { k: "call" } : w === "down" ? { k: "screen" } : { k: "cut" };
   if (role === "def") {
-    if (w === "left" || w === "right") return { k: "slide", way: WAY[w] };
+    const m = went ? Math.hypot(...went) : 0;
+    const way = (d: "left" | "right" | "up" | "down"): [number, number] => (went && m > 1 ? [went[0] / m, went[1] / m] : WAY[d]);
+    // He is going, and nobody has shot anything: whatever way the swipe is, it is a way to go.
+    if (w !== "tap" && w !== "spin" && cueFor(s, me).go) return { k: "slide", way: way(w) };
+    if (w === "left" || w === "right") return { k: "slide", way: way(w) };
     if (w === "up") return { k: "jump" };
     if (w !== "tap") return null;
     const own = career ? null : manAt(s.side(1).filter((m) => m !== me), at, x, y, REACH.take);
@@ -83,5 +89,5 @@ export function actFor(w: Swipe, role: Role, s: HoopSim, me: Ent, at: (e: Ent) =
 export const HINT: Record<Exclude<Role, "">, readonly string[]> = {
   ball: ["↔ Crossover · ↑ Burst · ↓ Step back", "⟳ Spin · Tap a man: pass"],
   off: ["Tap: call for it", "↑ Cut · ↓ Set a screen"],
-  def: ["Go with the arrow: ↔ cuts him off", "Tap: steal · ↑ Block", "Green: it's coming · Gold: now"],
+  def: ["Swipe with the arrow: cut him off", "Tap: steal · ↑ Block", "Green: it's coming · Gold: now"],
 };

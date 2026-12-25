@@ -34,20 +34,21 @@ for (const who of ["hands off", "random, every 0.4 s", "random, every 0.9 s", "r
         film.push({ id: c.id, go: c.go ? [c.go[2], c.go[3]] : null, steal: c.steal, big: c.big });
         if (who.startsWith("random") && i >= next) {
           next = i + Math.round((who.includes("0.4") ? 24 : 54) * (0.6 + r.next() * 0.8));
-          const w = r.int(4);
-          if (w < 2) push(w ? 1 : -1, 0);
-          else if (w === 2) s.contest(1);
-          else s.steal(1);
+          // A swipe any way at all, or a tap (one in four), read just as the screen reads it.
+          const a = r.next() * Math.PI * 2;
+          const [x, y] = [Math.cos(a), Math.sin(a)];
+          if (r.next() < 0.25) s.steal(1);
+          else if (c.go || Math.abs(x) > Math.abs(y)) push(x, y);
+          else if (y < 0) s.contest(1);
         } else if (who.startsWith("reads")) {
           const old = film[film.length - 1 - LAG];
           if (old?.id && old.id !== did) {
             const hit = r.next() < 0.85;
             if (old.go) {
               did = old.id;
-              // The arrow: with it, or (a misread) against it. A swipe is only ever sideways as he sees it (the basket is up the screen here).
-              const k = hit ? 1 : -1;
-              if (who.endsWith("swipes")) push(Math.sign(old.go[0] || 1) * k, 0);
-              else push(old.go[0] * k, old.go[1] * k);
+              // The arrow: with it, or (a misread) against it. A swipe is rougher than a stick: 15 degrees off, give or take.
+              const a = Math.atan2(old.go[1], old.go[0]) + (hit ? 0 : Math.PI) + (who.endsWith("swipes") ? r.normal() * 0.26 : 0);
+              push(Math.cos(a), Math.sin(a));
             } else if (old.steal === 2 || old.big === 2) {
               did = old.id;
               if (hit) old.big === 2 ? s.contest(1) : s.steal(1);

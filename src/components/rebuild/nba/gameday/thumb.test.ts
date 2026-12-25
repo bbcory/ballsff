@@ -63,6 +63,13 @@ describe("basketball's right thumb", () => {
     expect(actFor("tap", "def", s, me, at, ...far)).toEqual({ k: "steal" });
     expect(actFor("tap", "def", s, me, at, x + 5, y)).toEqual({ k: "take", i: other.i });
     expect(actFor("tap", "def", s, me, at, x + 5, y, true)).toEqual({ k: "steal" });
+    // With him on the move, a swipe goes just the way the thumb did, up as well: a jump would be no answer to that.
+    [me.x, me.y, me.man, h.man] = [h.x, h.y - 3, h.i, me.i];
+    s.arc!.tell = { k: "move", e: h.i, to: -1, dx: 0.7, dy: -0.7, move: "burst", t: 20, T: 36, fake: false, n: s.n } as never;
+    expect(actFor("up", "def", s, me, at, ...far, false, [30, -40])).toEqual({ k: "slide", way: [0.6, -0.8] });
+    expect(actFor("tap", "def", s, me, at, ...far, false, [0, 0])).toEqual({ k: "steal" });
+    s.arc!.tell = null;
+    expect(actFor("up", "def", s, me, at, ...far, false, [30, -40])).toEqual({ k: "jump" });
     [other.x, other.y] = [h.x + 2, h.y];
     expect(actFor("tap", "def", s, me, at, ...at(other))).toEqual({ k: "steal" });
   });

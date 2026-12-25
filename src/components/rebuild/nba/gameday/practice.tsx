@@ -352,14 +352,14 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const swipe = useRef<{ id: number; x: number; y: number; read: SwipeReader } | null>(null);
   const [duty, setDuty] = useState<Role>("");
   const chest = (e: Ent) => court.current?.project(e.x, e.y, e.pl.ht / 24) ?? null;
-  const doSwipe = (w: Swipe | null) => {
+  const doSwipe = (w: Swipe | null, x = 0, y = 0) => {
     const s = onlineRef.current?.sim ?? sim.current;
     const f = swipe.current;
     if (!w || !s || !f) return;
     const me = s.ents[s.ctrl[sideRef.current]];
     if (!me) return;
     const p = pad.current;
-    const a = actFor(w, roleOf(s, me, !!onlineRef.current?.career), s, me, chest, f.x, f.y, !!onlineRef.current?.career);
+    const a = actFor(w, roleOf(s, me, !!onlineRef.current?.career), s, me, chest, f.x, f.y, !!onlineRef.current?.career, [x - f.x, y - f.y]);
     if (!a) return;
     const floor = (way: [number, number]) => court.current?.steer(...way) ?? way;
     buzz("light");
@@ -388,12 +388,13 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   };
   const swipeMove = (e: React.PointerEvent) => {
     if (swipe.current?.id !== e.pointerId || !root.current) return;
-    doSwipe(swipe.current.read.move(...(localXY(e.clientX, e.clientY, root.current.getBoundingClientRect()).slice(0, 2) as [number, number])));
+    const [x, y] = localXY(e.clientX, e.clientY, root.current.getBoundingClientRect());
+    doSwipe(swipe.current.read.move(x, y), x, y);
   };
   const swipeUp = (e: React.PointerEvent) => {
     if (swipe.current?.id !== e.pointerId || !root.current) return;
     const [x, y] = localXY(e.clientX, e.clientY, root.current.getBoundingClientRect());
-    doSwipe(swipe.current.read.up(performance.now(), x, y));
+    doSwipe(swipe.current.read.up(performance.now(), x, y), x, y);
     swipe.current = null;
   };
   /** MOVE: a tap lets the stick pick the move, a flick asks for one. */
