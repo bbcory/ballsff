@@ -130,6 +130,10 @@ export interface Tell {
   n: number;
   /** `read`: how the person guarding has answered it so far. */
   said?: "right" | "wrong";
+  /** `read`: it began as another move. Nobody who gets it wrong, or doesn't answer, recovers as quickly from that. */
+  turned?: boolean;
+  /** `read`: which way he was steering when it was asked. Going on that way is not an answer; turning to the arrow is. */
+  held?: [number, number];
   /** A person's own move, already under way: the freeze it is worth if nobody answers it. */
   beat?: number;
 }
@@ -587,7 +591,9 @@ export function arcStep(sim: HoopSim) {
   const now = a.tell;
   if (d && now?.k === "move" && reading(sim) && ASKS[now.move] === "feet" && now.t >= READ.open && now.said !== "right" && sim.steering(1) && sim.ents[now.e]!.man === d.i) {
     const dot = (sim.sx[1] * now.dx + sim.sy[1] * now.dy) / Math.hypot(sim.sx[1], sim.sy[1]);
-    if (dot > 0.5) now.said = "right";
+    // (A thumb that was already going that way hasn't said anything until it says it more clearly.)
+    const was = now.held ? now.held[0] * now.dx + now.held[1] * now.dy : 0;
+    if (dot > (was > 0.3 ? 0.85 : 0.5)) now.said = "right";
     else if (dot < -0.5 && now.t > READ.open + 8) now.said = "wrong";
   }
   if (d) a.shown.push({ n: sim.n, d: d.i, c: cueFor(sim, d) });
@@ -683,6 +689,7 @@ export function arcRead(sim: HoopSim, h: Ent, d: Ent, sx: number, sy: number, be
   if (reading(sim) && tell) {
     const ask = ASKS[tell.move];
     learn(sim, h, ask, tell.said);
+    if (tell.turned && tell.said !== "right") beat = Math.min(38, Math.round(beat * 1.5) + 4);
     if (tell.said === "wrong") return Math.max(READ.wrong, Math.round(beat * 1.2));
     if (tell.said !== "right" || ask !== "feet") return tell.said === "right" ? 0 : Math.round(beat * 0.85);
     if (sim.rng.next() > clamp(0.82 + (d.pl.a.pdf - fineOf(h.pl).hnd) * 0.007 + sim.bx(d.pl, "clamps") * 2, 0.6, 0.98)) return Math.min(beat, 5);

@@ -1201,7 +1201,7 @@ export class HoopSim {
         if (real) {
           // Two people: the move is under way, and until it is over the other one can answer it.
           const T = reading(this) ? (turn ? Math.max(20, READ.turned - since0) : READ.T) : ARC.personT;
-          this.arc.tell = len > 1 || reading(this) ? { k: "move", e: e.i, to: -1, dx: e.mvx / (len || 1), dy: e.mvy / (len || 1), move: kind, t: turn && reading(this) ? READ.open - 5 : 0, T, fake: false, n: this.n, beat } : null;
+          this.arc.tell = len > 1 || reading(this) ? { k: "move", e: e.i, to: -1, dx: e.mvx / (len || 1), dy: e.mvy / (len || 1), move: kind, t: turn && reading(this) ? READ.open - 5 : 0, T, fake: false, n: this.n, beat, ...(reading(this) ? { turned: turn, held: [this.sx[1], this.sy[1]] as [number, number] } : {}) } : null;
           beat = 0;
         } else {
           beat = arcRead(this, e, d, e.mvx, e.mvy, beat, this.arc.settling);
