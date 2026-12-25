@@ -8,7 +8,7 @@ import type { AttrKey, Player } from "../types";
 import { pickOffPlay } from "./ai";
 import { BEATS, bookHeat, cleanHeat, cpuFires, graceFor, heatAfter, nextLate, SHAPE, startOf } from "./arcade";
 import { DEF_LOOKS, PASS_PLAYS, RUN_PLAYS } from "./design";
-import { applyDown, cleanRules, DEFAULT_RULES, newMatch } from "./match";
+import { applyDown, applyFourth, applyTryKick, cleanRules, DEFAULT_RULES, matchOutcome, newMatch, TRY_AT, tryOptions } from "./match";
 import { acceptInput, applySnapshot, hostView, makeMirror, snapshotOf, type NetInput } from "./net";
 import { botStep, PlaySim, replayDown, type PlayOptions, type PlayResult } from "./sim";
 import { defenseThumb, offenseThumb, theirOffense, use, type Thumb } from "./thumbs";
@@ -284,6 +284,65 @@ describe("arcade football online", () => {
     applyDown(a, s.result!);
     applyDown(b, JSON.parse(JSON.stringify(s.result)) as PlayResult);
     expect(a).toEqual(b);
+  });
+});
+
+describe("arcade football online: one or two after a touchdown", () => {
+  const R = (kind: PlayResult["kind"], yards: number, extra: Partial<PlayResult> = {}): PlayResult => ({ kind, yards, air: 0, td: false, note: "", ...extra });
+  const scored = (arcade = true) => {
+    const m = newMatch(8, { ...DEFAULT_RULES, ...(arcade ? { arcade: true as const } : {}) });
+    applyDown(m, R("run", 75, { td: true }), "dive");
+    return m;
+  };
+  it("a touchdown is still 7, and no try, without the option", () => {
+    const m = scored(false);
+    expect([m.score, m.poss, m.tryFor, m.drive]).toEqual([[7, 0], 1, undefined, 1]);
+    expect(tryOptions(m)).toEqual({});
+    expect(applyTryKick(structuredClone(m))).toEqual(m);
+  });
+  it("6, then the kick makes 7 and the other side gets the ball", () => {
+    const m = scored();
+    expect([m.score, m.poss, m.tryFor, m.yl, m.togo, m.drive]).toEqual([[6, 0], 0, true, TRY_AT, 100 - TRY_AT, 0]);
+    applyTryKick(m);
+    expect([m.score, m.poss, m.yl, m.down, m.drive, "tryFor" in m]).toEqual([[7, 0], 1, 25, 1, 1, false]);
+  });
+  it("6, then one down: 2 for a score, nothing for a stop or a turnover, 2 to the defense if it goes all the way back", () => {
+    const after = (r: PlayResult) => applyDown(scored(), r, "slants");
+    for (const [r, score] of [
+      [R("pass", 5, { td: true }), [8, 0]],
+      [R("run", 4), [6, 0]],
+      [R("inc", 0), [6, 0]],
+      [R("sack", -7), [6, 0]],
+      [R("int", 0, { air: 5, ret: 20 }), [6, 0]],
+      [R("fum", 2), [6, 0]],
+      [R("int", 0, { air: 3, ret: 97, defTd: true }), [6, 2]],
+    ] as const) {
+      const m = after(r);
+      expect([m.score, m.poss, m.yl, m.drive, "tryFor" in m, m.snap]).toEqual([score, 1, 25, 1, false, 2]);
+      expect(after(JSON.parse(JSON.stringify(r)) as PlayResult)).toEqual(m);
+    }
+  });
+  it("no try when the touchdown already won it on the last drive; there is one when it only ties or trails", () => {
+    const last = (them: number) => {
+      const m = newMatch(8, { ...DEFAULT_RULES, drives: 1, arcade: true });
+      m.down = 4;
+      applyFourth(m, "punt");
+      m.score[0] = them;
+      applyDown(m, R("pass", 90, { td: true }));
+      return m;
+    };
+    expect([last(0).over, last(0).tryFor]).toEqual([true, undefined]);
+    expect(matchOutcome(last(0))).toBe(0);
+    for (const them of [6, 7]) expect([last(them).over, last(them).tryFor]).toEqual([false, true]);
+    expect(applyTryKick(last(6)).over).toBe(true);
+    expect(matchOutcome(applyDown(last(7), R("run", 5, { td: true })))).toBe(0);
+  });
+  it("the defense is dug in on a try, and changing the play at the line doesn't shake it", () => {
+    const s = new PlaySim(spot(3, undefined, tryOptions(scored())));
+    expect(s.keyed).toBe(1);
+    s.audible(PASS_PLAYS[4]!.id);
+    expect(s.keyed).toBe(1);
+    expect(new PlaySim(spot(3)).keyed).toBe(0);
   });
 });
 
