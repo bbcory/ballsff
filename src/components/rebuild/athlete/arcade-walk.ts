@@ -69,8 +69,8 @@ export const GAITS: Readonly<Record<string, readonly string[]>> = {
   tired: ["walk", "jog"],
   // For a reason: getting back with an eye on the ball over one shoulder, and up the sideline with a hand up for it.
   // (Drawn to his left. "back-" is to his right: the same turned over.)
-  back: ["run", "sprint"],
-  lane: ["run", "sprint"],
+  back: ["jog", "run", "sprint"],
+  lane: ["jog", "run", "sprint"],
 };
 /** A weight on a spring. */
 class Spring {
@@ -169,7 +169,8 @@ export class ArcadeWalk {
     const ahead = df < 0 ? 0 : 1 - side;
     const mix: [string, number, boolean][] = [];
     if ((g.gait ?? "") !== this.gait) [this.gaitWas, this.gait, this.gaitK] = [this.gait, g.gait ?? "", g.snap ? 1 : 0];
-    this.gaitK = Math.min(1, this.gaitK + dt * 1.5);
+    // (An arm going up for the ball, or a look back, is quicker than a change of stride.)
+    this.gaitK = Math.min(1, this.gaitK + dt * (/^(back|lane)/.test(this.gait + this.gaitWas) ? 2.8 : 1.5));
     const turned = smooth(this.gaitK);
     const put = (id: string, w: number, flip = false) => void (w > 0.004 && mix.push([id, w, flip]));
     const B = this.ball;

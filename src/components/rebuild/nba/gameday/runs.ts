@@ -46,7 +46,7 @@ export type Why = "" | "back" | "back-" | "lane" | "lane-";
 export function whyOf(r: Run, was: { why: Why; t: number }): Why {
   const on = was.why !== "";
   const away = Math.abs(r.ball);
-  if (r.has || r.speed < (on ? 10.5 : 13.5) || away < (on ? 0.6 : 0.95)) return "";
+  if (r.has || r.speed < (on ? 10.5 : 13.5) || away < (on ? 0.5 : 1.2)) return "";
   const lane = !r.guard && r.home;
   if (lane && (!r.held || r.wide > (on ? 17 : 13))) return "";
   // (The team that scored turns and runs before the floor has turned round.)

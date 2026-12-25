@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "f2d98862",
-  bytes: 51610,
+  file: "fd6096d8",
+  bytes: 55645,
   like: {
     r_big_walk: "a_walk",
     r_big_jog: "a_jog",
@@ -18,8 +18,10 @@ export default {
     r_prowl_run: "a_run",
     r_tired_walk: "a_walk",
     r_tired_jog: "a_jog",
+    r_back_jog: "a_jog",
     r_back_run: "a_run",
     r_back_sprint: "a_sprint",
+    r_lane_jog: "a_jog",
     r_lane_run: "a_run",
     r_lane_sprint: "a_sprint",
     er_fist: "e_fist",

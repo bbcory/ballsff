@@ -2867,8 +2867,8 @@ export class Rig {
 
     // Making something of it (not while he runs: that is for standing there).
     const mood = b && b.t >= 0 && b.k in EMOTES ? (b.k as keyof typeof EMOTES) : null;
-    // (On his way back already: waist up, over the run.)
-    const glad = mood === "cheer" || mood === "three" || mood === "slam";
+    // (He scored and is on his way back already: waist up, over the run. His teammates' own cheers are for standing there.)
+    const glad = (mood === "cheer" || mood === "three" || mood === "slam") && !b!.st;
     const over = () => {
       b!.went = true;
       const m = ready<Move>(runCheerOf(id, b!.n), "nba");
@@ -2879,11 +2879,11 @@ export class Rig {
       if (this.going < 4 || cx.has || (cx.guard && cx.onBall && this.toLocal(cx.ball, _bp1).length() < 12)) ath.quit(0.2);
       return true;
     }
-    if (on?.startsWith("e_") && arcadeMoves() && glad && b!.st !== "own" && !b!.ran && this.going > 7 && b!.t < 1.1 && !cx.has) {
+    if (on?.startsWith("e_") && arcadeMoves() && glad && !b!.ran && this.going > 7 && b!.t < 1.5 && !cx.has) {
       b!.ran = true;
       return over();
     }
-    if (glad && arcadeMoves() && !b!.went && !this.rimHold && b!.t < 1.1 && !cx.has && this.going > 7) {
+    if (glad && arcadeMoves() && !b!.went && !this.rimHold && b!.t < 1.5 && !cx.has && this.going > 7) {
       b!.ran = true;
       return over();
     }
@@ -2982,10 +2982,13 @@ export class Rig {
     return ready<Move>((this.did[kin] = oneOf(pool, id, n, this.did[kin])), "nba");
   }
   /** What he is running for, and for how long he has been. */
-  private readonly why: { why: Why; t: number } = { why: "", t: 0 };
+  private readonly why: { why: Why; t: number; wait: number } = { why: "", t: 0, wait: 0 };
   private running(e: Ent, cx: RigCtx, v: number, dt: number): string {
     const t = this.toLocal(cx.ball, _bp1);
-    const next = e.shot || e.jump > 0 || e.stun > 0 || cx.dead ? "" : whyOf({ id: e.pl.id, turn: Math.floor((cx.n ?? 0) / 300), speed: v, home: e.vy < 0, guard: cx.guard, has: cx.has, ball: Math.atan2(t.x, t.z), wide: Math.min(e.x, CT.w - e.x), held: cx.ballState === "held" }, this.why);
+    let next = e.shot || e.jump > 0 || e.stun > 0 || cx.dead ? "" : whyOf({ id: e.pl.id, turn: Math.floor((cx.n ?? 0) / 300), speed: v, home: e.vy < 0, guard: cx.guard, has: cx.has, ball: Math.atan2(t.x, t.z), wide: Math.min(e.x, CT.w - e.x), held: cx.ballState === "held" }, this.why);
+    // (Not for a ball that only swings by: it has to have been back there for a moment.)
+    this.why.wait = next && !this.why.why ? this.why.wait + dt : 0;
+    if (this.why.wait > 0 && this.why.wait < 0.16) next = "";
     this.why.t = next === this.why.why ? this.why.t + dt : 0;
     this.why.why = next;
     return next || gaitOf(e.pl, !!cx.dead, cx.stop ?? 0);
