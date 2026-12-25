@@ -114,7 +114,7 @@ def make():
     up = ((-0.22, 1.12, 0.07), (0.05, 0.98, 0.1), (0.9, 0, 0.4), (-0.85, -0.3, 0))
     o["o_call"] = pound(4, 0.465, [(-0.30, 0.48, 0.17)] * 4, L((0, GUARD), (0.18, up), (0.32, shift(up, (-0.03, -0.05, 0.03))), (0.46, up), (0.62, up), (0.82, GUARD)), lean=0.18, back=0.06, look=((0, (0, 1.05, 5)), (0.25, (1.5, 1.15, 5)), (0.6, (-1.0, 1.15, 5))))
     # shoulders going one way and the other over a ball that hardly moves
-    o["o_shake"] = pound(2, 0.40, [(-0.31, 0.40, 0.23), (-0.31, 0.40, 0.23)], L((0, shift(GUARD, (0.05, -0.05, 0.03))), (0.5, WIDE)), wide=0.22, sway=0.07, dip=0.08, rock=[(0, 0.32, -0.20), (0.5, -0.36, 0.22)], look=((0, (0.2, 1.0, 5)), (0.5, (-0.2, 1.0, 5))))
+    o["o_shake"] = pound(2, 0.43, [(-0.34, 0.42, 0.18), (-0.30, 0.43, 0.22)], L((0, shift(GUARD, (0.05, -0.05, 0.03))), (0.5, WIDE)), wide=0.22, sway=0.07, dip=0.08, lean=0.20, rock=[(0, 0.34, -0.20), (0.5, -0.38, 0.22)], look=((0, (0.2, 1.0, 5)), (0.5, (-0.2, 1.0, 5))))
     # a foot jabbed at him and pulled back
     o["o_jab"] = pound(2, 0.41, [(-0.36, 0.42, 0.08), (-0.33, 0.43, 0.14)], L((0, GUARD), (0.4, shift(GUARD, (0.04, 0.05, 0.06))), (0.75, GUARD)), wide=0.2, stag=0.0, lean=0.34, sway=0.0, heels=0.0, turn=0.1,
         tap=[(0.0, 0.19, FL, -0.02, 0.0), (0.12, 0.19, 0.10, 0.10, 0.1), (0.26, 0.17, FL, 0.27, 0.0), (0.5, 0.17, FL, 0.27, 0.0), (0.66, 0.19, 0.09, 0.10, 0.4), (0.82, 0.19, FL, -0.02, 0.0)], rock=[(0, 0, 0), (0.3, -0.2, -0.06), (0.5, -0.2, -0.06), (0.85, 0.05, 0.05)])
@@ -135,6 +135,7 @@ def core():
 if __name__ == "__main__":
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     import pack
+    from arcade_dribble_more import STANDS, stands
 
-    o = make()
-    pack.write("nba-handle", {k: dict(o[k], like="hset", name=v) for k, v in NAMES.items()})
+    o = {**make(), **stands(sys.modules[__name__])}
+    pack.write("nba-handle", {k: dict(o[k], like="hset", name=v) for k, v in {**NAMES, **STANDS}.items()})

@@ -1,8 +1,6 @@
 {
  "d_360": [],
- "d_legs": [
-  "right forearm in thigh, ordinary man frame 13: 3.4 in deep"
- ],
+ "d_legs": [],
  "d_poster": [],
  "d_axe": [],
  "d_torch": [],
@@ -21,11 +19,18 @@
  "d_lean": [],
  "d_putone": [],
  "d_puttwo": [],
- "d_ooptwo": [
-  "ball 19.5 in between a hand and the ball (big man frame 5)"
- ],
+ "d_ooptwo": [],
  "d_oopback": [],
  "d_oopside": [],
  "d_quick": [],
- "d_drop": []
+ "d_drop": [],
+ "d_revone": [],
+ "d_cuff": [],
+ "d_late": [],
+ "d_stretch": [],
+ "d_mule": [],
+ "d_swing": [],
+ "d_gallop": [],
+ "d_putleft": [],
+ "d_oopleft": []
 }

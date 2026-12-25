@@ -147,7 +147,7 @@ describe("what an arcade man feels like doing", () => {
         was = h;
       }
     }
-    expect(new Set([...seen].map((x) => x.split(">")[1])).size).toBe(8);
+    expect(new Set([...seen].map((x) => x.split(">")[1])).size).toBe(17);
   });
   it("has several of every dribble move, whose ball is always in a hand or on its way to one", () => {
     const seen = new Set<string>();
@@ -160,7 +160,7 @@ describe("what an arcade man feels like doing", () => {
           seen.add((was = m));
         }
       }
-    expect(seen.size).toBeGreaterThanOrEqual(22);
+    expect(seen.size).toBeGreaterThanOrEqual(46);
     for (const id of seen) {
       const c = move(id);
       const at = (f: number, k: number) => c.A[c.b! + f * 5 + k]!;
@@ -181,7 +181,7 @@ describe("what an arcade man feels like doing", () => {
     expect(move(`l_${foot}2`).n).toBeGreaterThan(40);
     expect(pickFinish(m, s, true).id).toBe(`l_${foot}`);
   });
-  it.each([["dunk", 28, ""], ["dunk", 7, "oop"], ["dunk", 5, "put"], ["layup", 19, ""]])("has a good many of every %s, all of them here (%i%s)", (kind, least, how) => {
+  it.each([["dunk", 34, ""], ["dunk", 8, "oop"], ["dunk", 6, "put"], ["layup", 19, ""]])("has a good many of every %s, all of them here (%i%s)", (kind, least, how) => {
     const seen = new Set<string>();
     const p = (ath: number, ht: number) => ({ id: `d${ath}${ht}`, ht, a: { ath, hnd: 75 } }) as unknown as Parameters<typeof pickFinish>[0];
     for (const m of [p(92, 78), p(80, 83), p(74, 76)])
