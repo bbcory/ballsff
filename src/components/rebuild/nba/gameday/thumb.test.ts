@@ -42,6 +42,15 @@ describe("basketball's right thumb", () => {
     expect(actFor("tap", "ball", s, me, at, x + REACH.pass + 2, y)).toEqual({ k: "pass", to: -1 });
     expect(manAt(s.side(0), () => null, x, y, 99)).toBeNull();
   });
+  it("all alone on his way in only a circle does anything: it is the throw off the glass", () => {
+    const s = new HoopSim({ seed: 7, off: five(1), def: five(2), mode: "half", human: [true, false], arcade: { stunts: true } });
+    for (let i = 0; i < 900 && !(s.phase === "live" && s.ball.state === "held"); i++) s.step();
+    const me = s.ents[s.ctrl[0]]!;
+    for (const d of s.side(1)) [d.x, d.y] = [2, 45];
+    [me.x, me.y, me.vx, me.vy, me.act] = [25, 17, 0, -16, "idle"];
+    me.pl = { ...me.pl, a: { ...me.pl.a, ath: 90, hnd: 85 } };
+    expect((["up", "left", "right", "down", "spin"] as const).map((w) => actFor(w, "ball", s, me, at, ...far)?.k ?? null)).toEqual([null, null, null, null, "move"]);
+  });
   it("off the ball in a career game the same places call, cut and screen", () => {
     const s = game();
     const me = s.side(0).find((m) => m.i !== s.ctrl[0])!;

@@ -5,28 +5,28 @@
  "koBlastb": [],
  "koFold": [],
  "koFoldb": [],
- "koSpin": [],
- "koSpinb": [],
+ "koSpin": [
+  "a joint jumps 0.19 in a frame"
+ ],
+ "koSpinb": [
+  "a joint jumps 0.18 in a frame"
+ ],
  "koWheel": [],
  "koWheelb": [
-  "6 jerks, worst right foot 533 (big man frame 2)",
-  "a joint jumps 0.18 in a frame",
-  "legs through each other (ordinary man frame 66)"
+  "a joint jumps 0.22 in a frame"
  ],
  "koPinch": [],
  "koPinchb": [],
- "koPinchc": [
-  "left fingers in thigh, big man mirrored frame 12: 3.1 in deep"
- ],
+ "koPinchc": [],
  "koCatch": [],
  "koCatchb": [],
  "koBlind": [],
  "koBlindb": [],
  "koTruck": [
-  "a joint jumps 0.17 in a frame"
+  "a joint jumps 0.19 in a frame"
  ],
  "koUpSlow": [
-  "a joint jumps 0.18 in a frame"
+  "a joint jumps 0.17 in a frame"
  ],
  "koUpPop": [],
  "koFlex": [],

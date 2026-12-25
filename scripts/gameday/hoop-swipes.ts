@@ -1,6 +1,6 @@
 /**
  * Does swiping at random on defense pay? The computer's points a trip against one person's defense, same teams and seeds:
- *   bun scripts/gameday/hoop-swipes.ts [trips a line, 600]
+ *   bun scripts/gameday/hoop-swipes.ts [trips a line, 600]      (READ=1: with the `read` rules too)
  * hands off / a random swipe or tap every so often / reading it (260 ms behind, wrong now and then) with swipes / the same reading with the stick.
  * Swipes press exactly what the screen presses (nba/gameday/thumb.ts, practice.tsx): sideways is the stick that way until the move is over (slideOver).
  */
@@ -21,7 +21,7 @@ for (const who of ["hands off", "random, every 0.4 s", "random, every 0.9 s", "r
   let [pts, trips, walls, steals, blocks] = [0, 0, 0, 0, 0];
   const per: number[] = [];
   for (let g = 0; trips < N; g++) {
-    const s = new HoopSim({ seed: 1000 + g, off: five(g % 30), def: five((g * 7 + 5) % 30), mode: "half", human: [false, true], arcade: {} });
+    const s = new HoopSim({ seed: 1000 + g, off: five(g % 30), def: five((g * 7 + 5) % 30), mode: "half", human: [false, true], arcade: { flow: true, plays: true, stunts: true, ...(process.env["READ"] === "1" ? { read: true } : {}) } });
     const r = makeRng(g * 13 + 5);
     let [until, next, did] = [-1, 20, ""];
     const film: { id: string; go: [number, number] | null; steal: number; big: number }[] = [];

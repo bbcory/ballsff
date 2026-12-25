@@ -64,7 +64,7 @@ const pos = (q.get("pos") ?? "QB") as "QB";
 const b = tables()[pos].starters[0]!.build;
 const player: any = { id: "me-1", first: "Test", last: "Player", num: "7", town: "", origin: "", sport: "nfl", pos, age: 24, body: b.body, ceil: b.ceil, now: tables()[pos].start(b, 24), part: {}, points: 0, breaks: 0, look: { skin: "#8d5524", head: "a", face: {}, hair: { style: "", color: "" }, beard: { style: "", color: "" }, shape: {}, tattoos: {} }, gear: {}, badges: {}, loadouts: [[], []], loadout: 0, anims: {}, persona: { me: 0, loud: 0, brand: 0 }, wear: 10 };
 const side = (t: number) => ({ name: save0.teams[t]!.nick, ab: save0.teams[t]!.ab, c: save0.teams[t]!.c, c2: save0.teams[t]!.c2, ovr: 80, roster: rosterOf(save0, t) });
-const ask: any = { sport: "nfl", mode: q.get("mode") ?? "full", level: "pro", seed: 11, player, us: side(6), them: side(20), home: true, role: { starter: true, share: 1 }, trust: 70, chem: 70 };
+const ask: any = { sport: "nfl", mode: q.get("mode") ?? "full", level: "pro", seed: 11, player, us: side(6), them: side(20), home: true, role: { starter: !q.get("share"), share: Number(q.get("share") ?? 1) }, trust: 70, chem: 70 };
 function Page() {
   const [save, setSave] = useState(save0);
   const [over, setOver] = useState("");

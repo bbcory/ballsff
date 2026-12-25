@@ -4,7 +4,7 @@
  * Short: a couple of seconds for a snap or two, eight at most, and one tap puts him back in. Basketball's bench (bench-over.tsx) is
  * the same idea for longer sits.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { haptic } from "@/lib/haptics";
 import type { Sat } from "@/lib/career/nfl/engine/session";
 import { isPaused } from "@/components/rebuild/gameday/sideways";
@@ -16,7 +16,16 @@ export const sidelineLines = (sat: Sat, t: number) => Math.max(0, Math.min(sat.l
 
 const clock = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s)) % 60).padStart(2, "0")}`;
 
-export function Sideline({ sat, us, them, onBack }: { sat: Sat; us: string; them: string; onBack: () => void }) {
+export function Sideline({ sat, first, empty, bug, onBack }: {
+  sat: Sat;
+  /** He hasn't been on yet today. */
+  first: boolean;
+  /** Nothing to see behind this (no play of his yet): a plain dark screen, not the next formation with him already in it. */
+  empty: boolean;
+  /** The scoreboard as it stood at a play that has gone by (null = when he came off). */
+  bug: (at: Sat["lines"][number] | null) => ReactNode;
+  onBack: () => void;
+}) {
   const [t, setT] = useState(0);
   const at = useRef(0);
   const back = useRef(onBack);
@@ -45,7 +54,7 @@ export function Sideline({ sat, us, them, onBack }: { sat: Sat; us: string; them
   const last = sat.lines[n - 1];
   return (
     <div
-      className="absolute inset-0 z-30 flex select-none items-end justify-between gap-3 bg-background/55 p-3"
+      className={`absolute inset-0 z-30 flex select-none items-end justify-between gap-3 p-3 ${empty ? "bg-background" : "bg-background/45"}`}
       role="group"
       aria-label="On the sideline"
       onPointerDown={() => {
@@ -53,6 +62,7 @@ export function Sideline({ sat, us, them, onBack }: { sat: Sat; us: string; them
         at.current = T;
       }}
     >
+      <div className="absolute inset-x-0 top-0">{bug(last ?? null)}</div>
       <ul className="grid w-[min(54%,460px)] gap-1" aria-live="off">
         {shown.map((l, k) => (
           <li key={Math.max(0, n - 4) + k} className={`flex items-baseline gap-2 rounded-md bg-background/85 px-2.5 py-1 text-[13px] leading-snug ${k === shown.length - 1 ? "font-bold" : "text-foreground/75"}`}>
@@ -65,14 +75,9 @@ export function Sideline({ sat, us, them, onBack }: { sat: Sat; us: string; them
       </ul>
       <div className="w-[min(42%,330px)] rounded-xl border border-border bg-background/90 p-3">
         <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-          On the sideline · {sat.snaps} {sat.snaps === 1 ? "snap" : "snaps"}
+          {first ? "You start on the sideline" : "On the sideline"} · {sat.snaps} {sat.snaps === 1 ? "snap" : "snaps"}
         </div>
         <div className="mt-1 text-[15px] font-bold leading-snug">{sat.why}</div>
-        {last && (
-          <div className="mt-1.5 text-[13px] font-semibold tabular-nums">
-            {us} {last.us}, {them} {last.them}
-          </div>
-        )}
         {n >= sat.lines.length && sat.relief?.line && (
           <div className="mt-1.5 text-[13px] leading-snug text-muted-foreground">
             <b className="text-foreground">{sat.relief.name}</b> in for you: {sat.relief.line}.

@@ -1,0 +1,69 @@
+// The game that never stops, and the ways men run in it: every time somebody starts one of them (runs.ts), eight pictures of him.
+// &re=^(bk|pf) only those (the falls are in here too).
+// flow.html?s=60&seed=3&each=2&gap=6&save=x : `each` of every kind, one row each. Then the counts in window.runs. Cut out of what the phone shows, &big=2 times as fine.
+import * as THREE from "three";
+import { arcadeReady, Court3D } from "@/components/rebuild/nba/gameday/court3d";
+import { loadAthletes } from "@/components/rebuild/athlete/athlete";
+import { CT } from "@/lib/rebuild/nba/play/court";
+import { HoopSim, type PPlayer } from "@/lib/rebuild/nba/play/sim";
+localStorage.setItem("bb-arcade", "1");
+const q = new URLSearchParams(location.search), num = (k: string, d: number) => Number(q.get(k) ?? d);
+const W = num("w", 200), H = num("h", 200), N = num("n", 8), GAP = num("gap", 6), EACH = num("each", 2), PW = 844, PH = 390, BIG = num("big", 2);
+const POS = ["PG", "SG", "SF", "PF", "C"] as const, WT = [185, 205, 225, 245, 270];
+const roster = (tag: string): PPlayer[] => [0, 1].flatMap((b) => POS.map((p, k) => { const v = 84 - b * 6, a = v + ((k * 7 + b * 3) % 9) - 3; return { id: `${tag}${b}${p}`, n: `${["Marcus", "Dre", "Theo", "Cal", "Omar"][k]} ${["Holloway", "Banks", "Reyes", "Whitlock", "Diallo", "Stone", "Vance", "Okoro", "Price", "Lund"][k + b * 5]}`, j: String(k + 1 + b * 5), p, ht: 75 + k * 2, wt: WT[k]!, a: { ins: v, mid: v, tp: v - 10, ft: v, hnd: v - k * 3, pas: v, orb: v, drb: v, idf: v - 8, pdf: v - 8, stl: v - 10, blk: v - 10, ath: a, iq: v }, td: { us: 50, t3: 20, rim: 90, fd: 50 } }; }));
+const { loadHero } = await import("@/components/rebuild/athlete/hero");
+await Promise.all([loadAthletes("nba"), arcadeReady(), loadHero(1), loadHero(2)]);
+const { want } = await import("@/components/rebuild/athlete/packs");
+await Promise.all(["falls", "runs", "defense", "reads", "offball", "cheer", "dunks", "layups", "jumpers", "passes", "dribble", "handle"].map((p) => want(`nba-${p}` as never)));
+const kits = [{ c: "#8a1538", c2: "#f4f4f2", ab: "MOR", city: "Morrow", name: "Rams" }, { c: "#1d4f91", c2: "#f4f4f2", ab: "BAY", city: "Bay", name: "Pilots" }] as const;
+const cv = document.getElementById("c") as HTMLCanvasElement, court = new Court3D(cv, kits[0], kits[1]);
+court.resize(PW * BIG, PH * BIG);
+const c3 = court as any;
+const game = (seed: number) => new HoopSim({ seed, off: [], teams: [roster("h"), roster("a")], mode: "game", quarter: num("q", 4), human: [false, false], arcade: { flow: true, plays: true, stunts: true } } as never);
+// &find=20: looks through that many games without drawing them for somebody put on the floor -> window.found (seed, second, how).
+if (q.has("find")) {
+  const found: string[] = [];
+  for (let seed = num("seed", 1); seed < num("seed", 1) + num("find", 20); seed++) {
+    const g = game(seed);
+    while (g.n < num("s", 300) * 60 && g.phase !== "final") g.step();
+    for (const e of g.events as { k: string; n: number; how?: string }[]) if (e.k === "down" && e.how !== "stumble") found.push(`${seed}:${Math.round(e.n / 60)}:${e.how}`);
+    await new Promise((ok) => setTimeout(ok));
+  }
+  (window as any).found = found;
+  document.title = "done";
+  throw new Error("only looking");
+}
+const s = game(num("seed", 3));
+interface Row { k: string; i: number; f0: number; shots: ImageBitmap[]; say: string }
+const made: { f: number; i: number; kind: string; bit: string; fast: number; did: string }[] = [], ends: Record<string, number> = {}, rows: Row[] = [], count: Record<string, number> = {}, secs: Record<string, number> = {}, was: string[] = [];
+let seen = 0;
+for (let f = 0; f < num("s", 60) * 60 && s.phase !== "final"; f++) {
+  s.step();
+  const fresh = s.events.slice(seen); seen = s.events.length;
+  court.events(s, fresh);
+  for (const ev of fresh) if (ev.k === "make") made.push({ f, i: ev.e, kind: ev.kind, bit: c3.rigs[ev.e].bit?.k ?? "none", fast: -1, did: "" });
+  for (const m of made) if (f - m.f < 130) { const r = c3.rigs[m.i], on: string = r.ath?.playing ?? ""; if (m.fast < 0 && f - m.f > 5 && r.going > 7) m.fast = f - m.f; if (/^er?_/.test(on) && !m.did.includes(on)) m.did += `${on}@${f - m.f} `; }
+  const due = rows.filter((r) => r.shots.length < N && (f - r.f0) % GAP === 0);
+  court.frame(s, kits as never, 1 / 60, s.handler()?.i ?? 0, due.length > 0);
+  for (const r of due) {
+    // (Cut out of what the phone shows, round him.)
+    const v = new THREE.Vector3().copy(c3.rigs[r.i].root.position).setY(3.3).project(c3.cam);
+    r.shots.push(await createImageBitmap(cv, Math.round((v.x + 1) / 2 * PW * BIG - W / 2), Math.round((1 - v.y) / 2 * PH * BIG - H / 2), W, H));
+  }
+  s.ents.forEach((e, i) => {
+    const r = c3.rigs[i], on: string = r.ath?.playing ?? "", k: string = r.fell ? r.fell.own : on.startsWith("er_") ? on : r.why?.why ?? "";
+    if (k) secs[k] = (secs[k] ?? 0) + 1 / 60;
+    if (k && k !== was[i]) {
+      count[k] = (count[k] ?? 0) + 1;
+      if (f > num("from", 5) * 60 && new RegExp(q.get("re") ?? ".").test(k) && rows.filter((x) => x.k === k).length < EACH) rows.push({ k, i, f0: f, shots: [], say: `${k} ${(f / 60).toFixed(1)}s man ${i} ${r.going.toFixed(0)} ft/s ${r.fell ? (fresh.filter((v) => v.k === "down").map((v: any) => `${v.how} by ${v.by} ${c3.rigs[v.by].now?.id ?? ""}`)[0] ?? "") : ""}` });
+    }
+    if (was[i] && !k) { const b = r.toLocal(c3.ctx.ball, new THREE.Vector3()); const why = r.going < 10.5 ? "slow" : e.shot || e.jump > 0 || e.stun > 0 ? "busy" : Math.abs(Math.atan2(b.x, b.z)) < 0.6 ? "faces it" : s.ball.holder === i ? "has it" : c3.ctx.dead ? "dead" : s.ball.state !== "held" ? s.ball.state : "other"; ends[why] = (ends[why] ?? 0) + 1; }
+    was[i] = k;
+  });
+}
+const out = document.createElement("canvas"); out.width = N * W; out.height = rows.length * H; const g = out.getContext("2d")!; g.font = "14px sans-serif"; g.fillStyle = "#fff";
+rows.forEach((r, k) => { r.shots.forEach((b, i) => g.drawImage(b, i * W, k * H)); g.fillText(r.say, 6, k * H + 16); });
+if (q.get("save")) await fetch(`/shot?name=work/${q.get("save")}`, { method: "POST", body: await new Promise<Blob>((ok) => out.toBlob((x) => ok(x!))) });
+(window as any).made = made.map((m) => `${(m.f / 60).toFixed(0)}s ${m.kind} ${m.bit} fast@${m.fast} ${m.did}`);
+(window as any).runs = { ends, count, secs: Object.fromEntries(Object.entries(secs).map(([k, v]) => [k, +v.toFixed(1)])) };
+document.title = "done";

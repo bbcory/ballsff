@@ -5,11 +5,13 @@
  *
  *   with the ball     sideways: crossover, between the legs or behind the back, that way     up: burst, then an in and out
  *                     down: step back, then a hesitation     circle: spin     tap: pass (the man under the thumb, or where the stick points)
+ *                     all alone on his way in: a circle throws it off the glass to himself; the other swipes do nothing there
  *   off the ball      (career) tap: call for it     down: set a screen     any other swipe: cut
  *   on defense        with the arrow showing, a swipe goes just the way the thumb did: along it cuts him off
  *                     no arrow: sideways slides him     up: jump     tap: steal, or take over one of your own men
  */
 import { cueFor } from "@/lib/rebuild/nba/play/arcade";
+import { canGlass } from "@/lib/rebuild/nba/play/stunts";
 import { MOVES, type Ent, type HoopSim, type MoveKind } from "@/lib/rebuild/nba/play/sim";
 import type { Swipe } from "../../gameday/swipe";
 
@@ -40,6 +42,8 @@ export function roleOf(s: HoopSim, me: Ent, career: boolean): Role {
   if (s.phase === "ft") return "";
   if (me.side === 1) return "def";
   if (s.ball.state === "held" && s.ball.holder === me.i) return "ball";
+  // (After a basket, before anybody has it: a tap throws it in.)
+  if (s.arc?.out && !career) return "ball";
   return career && !s.loose() ? "off" : "";
 }
 
@@ -62,6 +66,9 @@ export function actFor(w: Swipe, role: Role, s: HoopSim, me: Ent, at: (e: Ent) =
     const last = lastMove(me);
     const quick = Math.hypot(me.vx, me.vy);
     if (w === "tap") return { k: "pass", to: manAt(s.side(0).filter((m) => m !== me), at, x, y, REACH.pass)?.i ?? -1 };
+    if (s.ball.holder !== me.i) return null;
+    // The game reads any dribble move here as the throw off the glass, and a man who only wanted to go faster would lose the ball.
+    if (s.arc?.rules.stunts && canGlass(s, me)) return w === "spin" ? { k: "move", kind: "spin", way: null } : null;
     if (w === "spin") return { k: "move", kind: "spin", way: null };
     // (Nobody throws the same one twice in a row, so a second swipe the same way is the next one in the string.)
     const kind: MoveKind = w === "up" ? (last === "burst" || quick > 9 ? "inout" : "burst") : w === "down" ? (last === "back" ? "hesi" : "back") : last === "cross" ? "between" : last === "between" || quick > 8 ? "behind" : "cross";

@@ -82,6 +82,8 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   const [picked, setPicked] = useState<Slot | null>(null);
   const [, bump] = useState(0);
   const [prefs, setPrefs] = useJumpPrefs();
+  /** The last play he was on the field for. */
+  const left = useRef<{ down: Beat["down"]; career: React.ComponentProps<typeof PlayField>["career"]; score: [number, number]; q: number; clock: number } | null>(null);
   const final = useRef<GameResult | null>(null);
   const job = sess.job;
   const pos = sess.pos;
@@ -260,8 +262,11 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
     );
   }
   if (!beat || !down || !q) return <Screen team={us} className="bg-background">{header}</Screen>;
+  if (stage === "play" || stage === "after") left.current = { down, career, score: [g.score[0], g.score[1]], q: q.q, clock: q.clock };
+  // On the sideline the field behind is the play he just came off, never the next one with him already lined up in it.
+  const was = stage === "sideline" ? left.current : null;
 
-  const sim = down.sim;
+  const sim = was ? was.down.sim : down.sim;
   const r = rep?.result ?? null;
   const play = sim.o.play;
   const tools = sess.tools;
@@ -282,8 +287,8 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
         tap={prefs.tap}
         sound={prefs.sound}
         buzz={prefs.buzz}
-        bug={header}
-        career={career}
+        bug={stage === "sideline" ? null : header}
+        career={was ? was.career : career}
         busy={atLine && !!tray}
         onLine={redraw}
         onPick={
@@ -298,7 +303,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
               : undefined
         }
         top={
-          stage === "after" && r && rep ? (
+          stage === "sideline" ? null : stage === "after" && r && rep ? (
             <div className="mx-3 mt-3 flex flex-col items-center gap-1.5">
               <ResultBanner r={r} def={onD} />
               <span className="jp-chip">{rep.line}</span>
@@ -331,7 +336,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
           )
         }
         panel={
-          stage === "after" ? (
+          stage === "sideline" ? null : stage === "after" ? (
             <button type="button" onClick={() => rep && (sess.done(rep), toNext())} className="rb-cta w-full">
               {sess.over ? "Final whistle" : "Next snap"}
             </button>
@@ -386,7 +391,17 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
           ) : null
         }
       />
-      {stage === "sideline" && beat.sat && <Sideline key={sess.reports.length} sat={beat.sat} us={ask.us.ab} them={ask.them.ab} onBack={() => setStage("huddle")} />}
+      {stage === "sideline" && beat.sat && <Sideline
+          key={sess.reports.length}
+          sat={beat.sat}
+          first={sess.reports.length === 0}
+          empty={!was}
+          bug={(at) => {
+            const s: [number, number] = at ? (ask.home ? [at.us, at.them] : [at.them, at.us]) : (was?.score ?? [0, 0]);
+            return <ScoreBug home={asTeam(home)} away={asTeam(away)} score={s} q={at?.q ?? was?.q ?? 1} clock={at?.left ?? was?.clock ?? 900} onClose={onQuit} />;
+          }}
+          onBack={() => setStage("huddle")}
+        />}
     </Screen>
   );
 }

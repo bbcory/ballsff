@@ -21,8 +21,9 @@ import { loadAthletes } from "../../athlete/athlete";
 import { loadHero } from "@/components/rebuild/athlete/hero";
 import { GameScreen, isPaused, localDelta, localXY, usePause } from "../../gameday/sideways";
 import type { Court3D, CourtKit } from "./court3d";
+import { lobLight } from "@/lib/rebuild/nba/play/stunts";
 import { arcadeOn } from "@/lib/rebuild/arcade";
-import { ArcadeHud, type ArcadeHudHandle } from "./arcade-hud";
+import { ArcadeHud, flowOn, playsOn, readOn, stuntsOn, type ArcadeHudHandle } from "./arcade-hud";
 import { basketballShow, MOVES, type ShowCam } from "./pregame/basketball-show";
 import { useOpening } from "../../gameday/pregame/opening";
 import { has } from "../../athlete/packs";
@@ -181,7 +182,15 @@ function hear(s: HoopSim, ev: Ev, home: number) {
     if (s.offTeam === home && pick === 0) hoopSfx.organ();
     else if (s.offTeam !== home && pick === 2) hoopSfx.chant();
   }
-  else if (ev.k === "foul" || ev.k === "clock") sfx.whistle();
+  else if (ev.k === "chase" || ev.k === "dive") hoopSfx.squeak();
+  else if (ev.k === "glass") hoopSfx.rim();
+  else if (ev.k === "down" && ev.how !== "stumble") {
+    if (ev.how !== "ankles") sfx.bigHit();
+    else hoopSfx.squeak();
+    if (ours(ev.by)) sfx.cheer(true);
+    else hoopSfx.ooh();
+  } else if (ev.k === "clock" && s.arc && !ev.lost) hoopSfx.horn();
+  else if (ev.k === "foul" || ev.k === "clock" || ev.k === "charge") sfx.whistle();
   else if (ev.k === "period" || ev.k === "final") hoopSfx.horn();
 }
 
@@ -291,6 +300,10 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const [team, setTeam] = useState(myPick ?? 0);
   const [play, setPlay] = useState<PlayId>("motion");
   const [clock, setClock] = useState(24);
+  /** Arcade: the end of the shot clock, big in the middle (0 = plenty left, or a shot is up). */
+  const [late, setLate] = useState(0);
+  /** What one step of the shot clock is worth on the board this trip: a stretch of a longer game runs its clock faster. */
+  const pace = useRef({ last: 0, rate: 1 });
   const [word, setWord] = useState<{ id: number; text: string; good: boolean } | null>(null);
   const [score, setScore] = useState({ pts: 0, trips: 0 });
   const [who2, setWho2] = useState("");
@@ -397,6 +410,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     doSwipe(swipe.current.read.up(performance.now(), x, y), x, y);
     swipe.current = null;
   };
+  /** The picture is held until then: a big moment, a twelfth of a second at most, and never with another phone in the game. */
+  const hold = useRef(0);
   /** MOVE: a tap lets the stick pick the move, a flick asks for one. */
   const flick = useRef<{ id: number; x: number; y: number; wait: ReturnType<typeof setTimeout> } | null>(null);
   const flickDown = (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -459,7 +474,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       return;
     }
     if (!who || !pack) return;
-    const rules = arcade ? { arcade: {} } : {};
+    const rules = arcade ? { arcade: { ...(flowOn() ? { flow: true } : {}), ...(playsOn() ? { plays: true } : {}), ...(stuntsOn() ? { stunts: true } : {}), ...(readOn() ? { read: true } : {}) } } : {};
     sim.current =
       mode === "half"
         ? new HoopSim({ seed: freshSeed(), off: fiveOf(pack, mine), def: fiveOf(pack, theirs), mode: "half", ...rules })
@@ -618,7 +633,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         const all = s.side(0).reduce((a, e) => ({ fga: a.fga + e.st.fga, fgm: a.fgm + e.st.fgm, tpa: a.tpa + e.st.tpa, tpm: a.tpm + e.st.tpm }), { fga: 0, fgm: 0, tpa: 0, tpm: 0 });
         setTally((t) => ({ ...all, run: made ? t.run + 1 : 0 }));
         setCall((c) => (c ? { ...c, made } : c));
-        if (s.mode === "half") setWord({ id: ev.n, text: made ? (ev.over !== undefined ? `POSTERIZED ${surname(s.ents[ev.over]!.pl.n).toUpperCase()}` : ev.oop ? "ALLEY-OOP" : ev.kind === "dunk" ? "SLAM DUNK" : ev.pts === 3 ? "FOR THREE" : `${ev.pts} POINTS`) : (sideRef.current === 1) ? "STOP" : "NO GOOD", good: made !== (sideRef.current === 1) });
+        if (s.mode === "half") setWord({ id: ev.n, text: made ? (ev.over !== undefined ? `POSTERIZED ${surname(s.ents[ev.over]!.pl.n).toUpperCase()}` : ev.glass ? "OFF THE GLASS" : ev.oop ? "ALLEY-OOP" : ev.kind === "dunk" ? "SLAM DUNK" : ev.pts === 3 ? "FOR THREE" : `${ev.pts} POINTS`) : (sideRef.current === 1) ? "STOP" : "NO GOOD", good: made !== (sideRef.current === 1) });
       } else if (ev.k === "hot") {
         if (!ev.on) continue;
         buzz("success");
@@ -628,14 +643,33 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         setWord({ id: ev.n, text: `${ev.how === "pass" ? "PICKED OFF" : "STRIPPED"} · ${surname(s.ents[ev.by]!.pl.n)}`, good: (sideRef.current === 1) });
       } else if (ev.k === "block") {
         buzz("warning");
-        setWord({ id: ev.n, text: `BLOCKED · ${surname(s.ents[ev.by]!.pl.n)}`, good: (sideRef.current === 1) });
+        setWord({ id: ev.n, text: `${ev.how === "pin" ? "PINNED IT" : ev.chase ? "CHASED DOWN" : ev.how === "reject" ? "REJECTED" : "BLOCKED"} · ${surname(s.ents[ev.by]!.pl.n)}`, good: (sideRef.current === 1) });
       } else if (ev.k === "clock") {
         buzz("warning");
         setWord({ id: ev.n, text: ev.lost ? "LOST IT OUT OF BOUNDS" : "SHOT CLOCK", good: (sideRef.current === 1) });
       } else if (ev.k === "move" && ev.e === s.ctrl[0] && sideRef.current === 0) {
         const won = ev.timed && ev.beat >= 12;
         buzz(won ? "medium" : "light");
-        setWord({ id: ev.n, text: won ? (ev.beat >= 24 ? "BROKE HIS ANKLES" : `${MOVE_NAME[ev.move].toUpperCase()} · BEAT HIM`) : MOVE_NAME[ev.move].toUpperCase(), good: won });
+        setWord({ id: ev.n, text: won ? (ev.beat >= 24 && !s.arc?.rules.plays ? "BROKE HIS ANKLES" : `${MOVE_NAME[ev.move].toUpperCase()} · BEAT HIM`) : MOVE_NAME[ev.move].toUpperCase(), good: won });
+      } else if (ev.k === "down") {
+        // (A stumble says nothing by itself: the move has its own word. Nor does somebody else's.)
+        const by = s.ents[ev.by]?.team === myTeamRef.current;
+        if (ev.how === "stumble") continue;
+        buzz(by ? "success" : "warning");
+        if (!onlineRef.current) hold.current = performance.now() + 80;
+        const who = surname(s.ents[ev.e]!.pl.n).toUpperCase();
+        setWord({ id: ev.n, text: ev.how === "ankles" ? (by ? `BROKE ${who}'S ANKLES` : ev.e === s.ctrl[1] ? "HE DROPPED YOU" : `${who} IS DOWN`) : by ? `LAID ${who} OUT` : `${who} GOT DUNKED ON`, good: by });
+      } else if (ev.k === "chase") {
+        if (ev.on === s.ctrl[0] && sideRef.current === 0) buzz("light");
+      } else if (ev.k === "lob" && (ev.how === "blown" || ev.how === "tipped")) {
+        buzz("warning");
+        const ours = s.ents[ev.e]?.team === myTeamRef.current;
+        setWord({ id: ev.n, text: ev.how === "tipped" ? "BROKEN UP" : "OFF HIS HANDS", good: !ours });
+      } else if (ev.k === "dive") {
+        setWord({ id: ev.n, text: ev.ok ? `${surname(s.ents[ev.e]!.pl.n).toUpperCase()} DIVES FOR IT` : "COULDN'T GET IT", good: ev.ok === (s.ents[ev.e]?.team === myTeamRef.current) });
+      } else if (ev.k === "charge") {
+        buzz("warning");
+        setWord({ id: ev.n, text: `CHARGE · ${surname(s.ents[ev.by]!.pl.n)}`, good: s.ents[ev.by]?.team === myTeamRef.current });
       } else if (ev.k === "wall") {
         const mine = s.ents[ev.by]?.side === 1 && sideRef.current === 1;
         buzz("medium");
@@ -648,7 +682,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       } else if (ev.k === "fire") {
         buzz("success");
         setWord({ id: ev.n, text: ev.team === myTeamRef.current ? "YOU'RE ON FIRE" : "THEY'RE ON FIRE", good: ev.team === myTeamRef.current });
-      } else if (ev.k === "move" && s.arc && sideRef.current === 1 && ev.beat >= 24 && s.ents[s.ctrl[1]]?.i === s.ents[ev.e]?.man) {
+      } else if (ev.k === "move" && s.arc && sideRef.current === 1 && ev.beat >= 24 && !s.arc.rules.plays && s.ents[s.ctrl[1]]?.i === s.ents[ev.e]?.man) {
         setWord({ id: ev.n, text: "HE LOST YOU", good: false });
       } else if (ev.k === "reach" && !ev.ok && ev.e === s.ctrl[1] && (sideRef.current === 1)) {
         setWord({ id: ev.n, text: s.arc ? (ev.timed ? "HE HUNG ON" : "TOO SOON") : "REACHED", good: false });
@@ -715,7 +749,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           const k = keys.current;
           pointRef.current((k.has("d") || k.has("arrowright") ? 1 : 0) - (k.has("a") || k.has("arrowleft") ? 1 : 0), (k.has("s") || k.has("arrowdown") ? 1 : 0) - (k.has("w") || k.has("arrowup") ? 1 : 0));
         }
-        acc += dt;
+        acc = now < hold.current ? 0 : acc + dt;
         let n = 0;
         while (acc >= STEP && n++ < 6) {
           s.step();
@@ -778,7 +812,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           meterBest.current!.style.height = at(Math.max(sh.pw, 1.2) * 2);
           meterHold.current = now;
         } else {
-          if (shootBtn.current && shootBtn.current.dataset["in"] && !(s.arc && me.side === 1)) shootBtn.current.dataset["in"] = "";
+          if (shootBtn.current && shootBtn.current.dataset["in"] && !(s.arc && (me.side === 1 || lobLight(s, me)))) shootBtn.current.dataset["in"] = "";
           if (now - meterHold.current > 700) mt.style.opacity = "0";
         }
       }
@@ -795,7 +829,21 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         const cl = onlineRef.current?.career?.() ?? null;
         setLab((was) => (was?.big === cl?.big && was?.top === cl?.top && was?.low === cl?.low && was?.cards === cl?.cards ? was : cl));
         if (s.game) setBoard({ h: s.score[0], a: s.score[1], q: s.q, t: clockText(s.gclock) });
-        setClock(Math.max(0, Math.ceil(s.clock / HZ)));
+        // (Both clocks on the board run at one speed. In a stretch the game clock goes double, so the shot clock counts 24 down as fast.)
+        const P = pace.current;
+        if (s.clock > P.last) P.rate = s.arc?.rules.clock && !s.arc.rules.flow && s.gclock > 24 * HZ ? s.arc.rules.clock : 1;
+        P.last = s.clock;
+        // (With less left in the period than on the shot clock there is only one clock to watch.)
+        const only = s.arc && s.game && s.gclock <= s.clock;
+        setClock(only ? 0 : Math.max(0, Math.ceil((s.clock * P.rate) / HZ)));
+        if (court.current) court.current.shotClock = only ? "" : String(Math.max(0, Math.ceil((s.clock * P.rate) / HZ)));
+        // (The same number as on the board, from about four or five real seconds before the end.)
+        const left5 = s.arc && s.phase === "live" && !s.loose() && s.ball.state !== "shot" && s.ball.state !== "net" ? Math.ceil(Math.min(s.clock * P.rate, s.game ? s.gclock : Infinity) / HZ) : 0;
+        const now5 = left5 > 0 && left5 <= (s.clockRate() > 1 ? 8 : 5) ? left5 : 0;
+        setLate((was) => {
+          if (now5 && now5 !== was) sfx.tick();
+          return now5;
+        });
         setWho2(surname(me.pl.n));
         const a = me.pl.a;
         const nr: [number, number, number] = me.side === 1 ? [a.stl, a.pdf, 0] : [a.pas, a.hnd, 0];
@@ -1004,7 +1052,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
                 <div className="font-display text-2xl leading-none tabular-nums">{board.a}</div>
                 {heatBar(1)}
               </div>
-              <div className={`font-display text-2xl leading-none tabular-nums ${clock <= 5 ? "text-destructive" : "text-muted-foreground"}`}>{clock}</div>
+              <div className={`font-display text-2xl leading-none tabular-nums ${clock <= 5 ? "text-destructive" : "text-muted-foreground"}`}>{clock || (arcade ? "" : 0)}</div>
             </div>
           )}
           {kits && five && !game && (
@@ -1056,6 +1104,13 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
             </button>
           </div>
         </div>
+
+        {/* Time is nearly up: nobody should have to look for it. Beside the board, never over the rim. */}
+        {late > 0 && !final && (
+          <div className="pointer-events-none absolute left-[33%] top-[3%] -translate-x-1/2" aria-hidden>
+            <span key={late} className="nbp-pop inline-block font-display text-6xl leading-none tabular-nums text-destructive drop-shadow">{late}</span>
+          </div>
+        )}
 
         {/* How the trip ended. */}
         {word && (
