@@ -187,10 +187,11 @@ export function JumpInGame({
       s = new PlaySim({ ...arc, off: def, def: off, play: their, look: dLook, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}:${dLook}`)), ease: easeFor(prefs.level, false) });
       takeRole(s, dRole.current);
     }
-    shownSim.current = s;
     return s;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sess, w?.kind, w?.yl, snapNo, play, dLook, after === null, off, def, real]);
+  // (Kept out here: React may run the memo twice and keep only one.)
+  shownSim.current = sim;
   // Something else on the field: nobody's ready yet, and nothing is open at the line.
   useEffect(() => (setDReady(false), setTray(null), setPicked(null)), [sim]);
   // A new down starts on the strip.

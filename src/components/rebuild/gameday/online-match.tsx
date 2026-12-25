@@ -22,7 +22,7 @@ import { graceFor, hearLag, newLag, nextLate } from "@/lib/rebuild/play/arcade";
 import { ALL_LOOKS, ALL_PLAYS, callCode, callFor, readCall, type Call, type DefLook, type Play, type Slot } from "@/lib/rebuild/play/design";
 import type { KickInput } from "@/lib/rebuild/play/kick";
 import { applyDown, applyFourth, applyTryKick, arcadeOf, DEFAULT_RULES, downSeed, driveLabel, fieldGoal, MATCH_KICKER, rulesLine, styleEase, TRY_AT, tryOptions, type FourthChoice, type MatchState } from "@/lib/rebuild/play/match";
-import { acceptInput, applySnapshot, hostView, lateBy, makeMirror, snapshotOf, STICK_EVERY, stickOut, type NetInput, type Snapshot } from "@/lib/rebuild/play/net";
+import { acceptInput, applySnapshot, hostView, lateBy, makeMirror, pingFor, pingSnap, snapshotOf, STICK_EVERY, stickOut, type NetInput, type Snapshot } from "@/lib/rebuild/play/net";
 import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
 import type { Team } from "@/lib/rebuild/types";
 
@@ -161,6 +161,10 @@ export function OnlineMatch({
   const [look, setLook] = useState<DefLook>("zone");
 
   const calls = useRef<Partial<Record<0 | 1, CallMsg>>>({});
+  /** The far phone: the call it last sent. */
+  const sentCall = useRef<CallMsg | null>(null);
+  /** The other phone knows what a call sent twice means. An older version would keep the second one for the next down. */
+  const newer = useRef(false);
   const simRef = useRef<PlaySim | null>(null);
   /** Arcade, on the host: the down being run, when this phone is shown it a little late (net.ts hostView); and how late, in steps. */
   const realRef = useRef<PlaySim | null>(null);
@@ -234,10 +238,18 @@ export function OnlineMatch({
         if (host && downRef.current && downRef.current.n === cur.snap) transport.send("down", forGuest(downRef.current, cur.poss));
       } else if (type === "call" && host) {
         const c = payload as CallMsg;
-        if (c.n === cur.snap && c.seat === 1) {
+        // A call that comes again means the answer to it was lost: the down if it's already lined up, or where the match is by now.
+        if (c.seat === 1 && c.n < cur.snap) transport.send("state", { m: cur, last: null });
+        else if (c.seat === 1 && c.n === cur.snap && downRef.current?.n === c.n) transport.send("down", forGuest(downRef.current, cur.poss));
+        else if (c.n === cur.snap && c.seat === 1) {
           calls.current[1] = c;
           if (calls.current[0] || (c.one && cur.poss === 1)) resolve();
         }
+      } else if (type === "ping") {
+        // The other phone is a down ahead: the message that said so was lost. Ask where the match is.
+        const at = pingSnap(payload);
+        newer.current = at !== null;
+        if (at !== null && at > cur.snap) transport.send("hello", { seat });
       } else if (type === "down" && !host) {
         const d = payload as DownMsg;
         if (d.n === cur.snap && downRef.current?.n !== d.n) {
@@ -279,7 +291,7 @@ export function OnlineMatch({
         transport.send("hello", { seat });
       } else {
         goneAt.current = 0;
-        transport.send("ping", 0);
+        transport.send("ping", pingFor(mRef.current.snap));
       }
     }, 2500);
     // Coming back to the app: ask where the match is right away.
@@ -337,8 +349,20 @@ export function OnlineMatch({
       calls.current[0] = c;
       // (A kick for 1 doesn't wait for their coverage.)
       if (calls.current[1] || c.one) resolve();
-    } else transport.send("call", c);
+    } else {
+      transport.send("call", c);
+      sentCall.current = c;
+    }
   };
+  // The far phone's call is sent again every second until the host answers it: one lost message used to stop both phones for half a minute.
+  useEffect(() => {
+    if (host) return;
+    const t = setInterval(() => {
+      const c = sentCall.current;
+      if (c && newer.current && c.n === mRef.current.snap && downRef.current?.n !== c.n && !mRef.current.over) transport.send("call", c);
+    }, 1000);
+    return () => clearInterval(t);
+  }, [host, transport]);
   const lockRef = useRef(lockIn);
   lockRef.current = lockIn;
   useEffect(() => {
@@ -410,7 +434,9 @@ export function OnlineMatch({
     else if (!whistle.current) whistle.current = now;
     // Arcade: a new cue goes at once, not with the next picture (at most twenty a second).
     const key = s.arc ? `${s.phase}|${s.duel?.id}|${s.duel?.how}|${s.cue}|${s.eyes}|${s.lockedBy?.id}|${!!s.rusher}` : "";
-    const news = key !== lastKey.current && now - lastSnap.current > 50;
+    // (The ball leaving a hand doesn't wait even for that: a short throw is only up for a third of a second.)
+    const thrown = !!s.arc && s.phase === "air" && !lastKey.current.startsWith("air|");
+    const news = key !== lastKey.current && (thrown || now - lastSnap.current > 50);
     if (now - lastSnap.current > 125 || s.result || news) {
       lastKey.current = key;
       lastSnap.current = now;

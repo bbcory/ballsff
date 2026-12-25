@@ -305,6 +305,11 @@ export function mirrorStep(sim: PlaySim, dt: number, exact?: Float64Array) {
   }
 }
 
+/** What a ping says: how many downs that phone has seen finished, plus one. (Phones from before Dec 25, 2026 send a bare 0.) */
+export const pingFor = (snap: number) => snap + 1;
+/** The down the other phone is on, or null when its ping doesn't say: an older version, which must not be sent anything twice. */
+export const pingSnap = (payload: unknown): number | null => (typeof payload === "number" && Number.isInteger(payload) && payload > 0 ? payload - 1 : null);
+
 /** How often a stick that is held the same way is sent (ms), and how soon after the last one a new direction may go (arcade). */
 export const STICK_EVERY = 140;
 export const STICK_TURN = 60;

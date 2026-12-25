@@ -83,16 +83,21 @@ after contact doesn't count for either player.
 - A defender's phone is told when his own man is about to meet the runner. Without it the CUT / POWER cue never showed on the far phone
   (found Dec 25, 2026).
 
-Whole matches between equals over the real messages, uneven delay, all delays EACH WAY (520 matches a line, give or take 4 points):
-| | Far player wins |
-|---|---|
-| both on the real down (the test's own control) | 46% |
-| no delay | 46% |
-| 75 ms each way | 40% |
-| 75 ms each way, host's picture not late | 33% |
+Whole matches between equals over the real messages, uneven delay, all delays EACH WAY.
+No delay (the all-modes chat, 841 matches a line, give or take 3 points): far player wins 43%, against 50.5% with both on the real down.
+With delay (226 matches a line, give or take 6):
+| Each way | Host's picture late by at most | Far player wins |
+|---|---|---|
+| 75 ms | 75 ms, as it is set | 38% |
+| 75 ms | 117 ms | 43% |
+| 75 ms | 150 ms (the whole trip) | 51% |
+| 150 ms | 75 ms, as it is set | 30% |
+| 150 ms | 117 ms | 40% |
+| 150 ms | 150 ms | 37% |
 
 Of the far player's presses, 97% of catches, 84% of swats and 88% of picks count at 75 ms each way, and 95%, 81% and 86% at 150.
-150 ms each way won 32% (230 matches). **Neither delay target is met yet.** The earlier 51.7% and 43.3% came from a model that skipped
+Every press that was refused with the ball up had been made after the ball landed on his own screen, mostly on short throws.
+**Neither delay target is met as it is set.** A later picture for the host (`SHARE`) meets the first and comes close to the second. The earlier 51.7% and 43.3% came from a model that skipped
 the far phone's copy of the down, so don't use them.
 
 ## The meter
@@ -101,6 +106,19 @@ sack, winning a block, jumping a route. Turnovers and touchdowns against you dra
 it before the snap or during the down. For that one down your side is on fire (offense: a step faster, moves and contested
 catches work better; defense: blocks come off sooner, hits are heavier, reads quicker). Then it is empty again. The computer
 has one too and uses it on third and fourth downs and near the goal line. About once every eight to twelve downs.
+
+## Knockouts
+The hardest hits look like knockouts: a man leveled, spun, folded, trucked. **Looks only.** One is picked after the result of the down is
+set (`play/ko.ts`), from how the two men met, with no dice, so it can't change a yard, a fumble or a tackle (`ko.test.ts` plays the same
+downs with every tackle a knockout and with nearly none, and they end the same). The phone running the down picks it and the other is told:
+`ko:<name>:<hitter>:<man hit>:<second tackler or ->:<low or high>`.
+- What earns one: a perfectly timed HIT with some speed in it, a clean hard truck by the runner, and of the other tackles only the hardest
+  few. The bars are in `KO`; `scripts/gameday/ko-count.ts` counts them: about 8 in a whole
+  franchise game (3 to 14), 3.6 to 3.8 in an online match between equals (0 to 11).
+- What it does: one big word, a deep thud and an "ooooh", a short shake, dust and turf, the bench and the stands up. The picture is held a
+  tenth of a second offline only. With motion turned down: no hold, no shake.
+- The Replay button starts just before the hit, from low down. Any tap ends it.
+- Never about anybody being hurt: funny and over the top.
 
 ## Between downs
 After a result the next call comes up by itself in under two seconds (a tap goes at once, a replay or a change of possession waits).

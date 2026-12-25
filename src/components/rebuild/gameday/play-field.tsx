@@ -23,7 +23,7 @@ import { crowdBed, setGameSound, sfx, unlockGameSound } from "./sound";
 import { botStep, cpuCarry, DT, isRunDrag, slingshot, type PlayResult, type PlaySim } from "@/lib/rebuild/play/sim";
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import { drawFrame, fitView, Fx, toWorld, type Kit, type View } from "./draw";
-import { arcadeNow, arcadeWord, drawArcade, NOTHING, nowKey, stageWord, type ArcadeNow } from "./arcade-hud";
+import { arcadeNow, arcadeWord, drawArcade, koSays, NOTHING, nowKey, stageWord, type ArcadeNow } from "./arcade-hud";
 import { ArcadeMeter, ArcadePad, DodgeButton } from "./arcade-pad";
 import { CareerPad, padOf, type PadMode } from "./career-pad";
 import { camPref, type TapThrow } from "./prefs";
@@ -54,7 +54,9 @@ function react(e: string, s: PlaySim, onD: boolean, buzz: boolean) {
   const offGood = e === "td" || ((e === "pass" || e === "run") && (r?.yards ?? 0) >= 15);
   const offBad = e === "int" || e === "sack" || e === "fum";
   if (e.startsWith("beat:")) (e.endsWith(":2") ? sfx.star() : sfx.juke(), b(e.endsWith(":2") ? "success" : "light"));
-  else if (e.startsWith("bighit:")) (sfx.bigHit(), b("medium"));
+  // (A big hit is a knockout too: that one makes the noise.)
+  else if (e.startsWith("bighit:")) b("medium");
+  else if (e.startsWith("ko:")) (sfx.knockout(), b("warning"));
   else if (e === "play:perfect" || e.startsWith("fire:")) (sfx.star(), b("success"));
   else if (e === "hurdle" || e === "stiff" || e === "dodge" || e === "wrap") (sfx.juke(), b("light"));
   else if (e === "snap") (sfx.snap(), crowdBed(true), b("light"));
@@ -312,6 +314,13 @@ export function PlayField({
   const fx = useRef({ shake: 0, clock: 0, slow: 0, freeze: 0, punch: 0, wash: 0, washColor: "#ffffff" });
   const bits = useRef(new Fx());
   const calm = useRef(false);
+  /** A knockout's word, up for just under a second and gone with its down. */
+  const [ko, setKo] = useState<{ text: string; of: PlaySim } | null>(null);
+  useEffect(() => {
+    if (!ko) return;
+    const t = setTimeout(() => setKo(null), 850);
+    return () => clearTimeout(t);
+  }, [ko]);
   useEffect(() => {
     const q = typeof window !== "undefined" ? window.matchMedia?.("(prefers-reduced-motion: reduce)") : undefined;
     if (!q) return;
@@ -587,9 +596,19 @@ export function PlayField({
           }
           // A clean one stops the world for a blink, the way a big hit does.
           if ((e.startsWith("beat:") && e.endsWith(":2")) || e.startsWith("bighit:")) {
-            if (!cb.current.human) fx.current.freeze = e.startsWith("bighit:") ? 0.12 : 0.06;
+            if (!cb.current.human) fx.current.freeze = 0.06;
             fx.current.punch = 1;
-            if (e.startsWith("bighit:")) fx.current.shake = 9;
+          }
+          if (e.startsWith("ko:")) {
+            // (Never held online, where both phones share one clock, or with motion turned down.)
+            if (!cb.current.human && !calm.current) fx.current.freeze = 0.1;
+            fx.current.punch = 1;
+            fx.current.shake = 12;
+            // One big word, in place of the small ones over the two men.
+            const [, , by, on] = e.split(":");
+            bits.current.tags = bits.current.tags.filter((t) => t.id !== by && t.id !== on);
+            const says = koSays(e);
+            if (says) setKo({ text: says, of: s });
           }
           if (e.startsWith("fire:")) {
             fx.current.wash = 0.6;
@@ -695,7 +714,8 @@ export function PlayField({
         const shown = tp.view(at1);
         for (let i = Math.floor(at0) + 1; i <= Math.floor(at1) && i < tp.frames.length; i++) o3.events(shown, tp.frames[i]?.events ?? []);
         const k = at1 / tp.frames.length;
-        o3.aim({ fx: shown.ball.x, fy: shown.ball.y, back: 11, height: 4.2, ahead: 0, flip: onD, lift: 0, speed: 5, orbit: 1.15 - k * 0.9 }, dt, camSim.current !== shown);
+        const low = tp.koAt >= 0;
+        o3.aim({ fx: shown.ball.x, fy: shown.ball.y, back: low ? 6.5 : 11, height: low ? 1.7 : 4.2, ahead: 0, flip: onD, lift: 0, speed: 5, orbit: 1.15 - k * 0.9 }, dt, camSim.current !== shown);
         camSim.current = shown;
         const ov = { clock: fx.current.clock, shake: 0, toGo, side: "d" as const };
         o3.frame(shown, kit, ov, dt * 0.5);
@@ -755,6 +775,12 @@ export function PlayField({
     return cb.current.side === "d" ? [w - lx, h - ly] : [lx, ly];
   };
   const onDown = (e: PEvent) => {
+    // Arcade: a tap anywhere ends the replay.
+    if (replayAt.current !== null && simRef.current?.arc) {
+      replayAt.current = null;
+      setReplaying(false);
+      return;
+    }
     if (cb.current.locked || cb.current.covered || cb.current.calling) return;
     const s = simRef.current;
     if (!s) return;
@@ -1037,6 +1063,11 @@ export function PlayField({
           </span>
         </div>
       )}
+      {ko && ko.of === sim && (
+        <div className="pointer-events-none absolute inset-x-0 top-[46px] z-30 flex justify-center">
+          <span className="jump-slam jp-result bg-foreground font-display text-[3.2rem] uppercase leading-none text-background">{ko.text}</span>
+        </div>
+      )}
       {canReplay && phase === "done" && !locked && (
         <button
           type="button"
@@ -1045,7 +1076,8 @@ export function PlayField({
               replayAt.current = null;
               setReplaying(false);
             } else {
-              replayAt.current = 0;
+              // A knockout is watched from just before the hit, not from the snap.
+              replayAt.current = Math.max(0, (tape.current?.koAt ?? 0) - 55);
               setReplaying(true);
             }
           }}

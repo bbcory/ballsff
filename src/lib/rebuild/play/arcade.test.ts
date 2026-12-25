@@ -9,7 +9,7 @@ import { pickOffPlay } from "./ai";
 import { BEATS, bookHeat, cleanHeat, cpuFires, graceFor, hearLag, heatAfter, newLag, nextLate, SHAPE, startOf } from "./arcade";
 import { DEF_LOOKS, PASS_PLAYS, RUN_PLAYS } from "./design";
 import { applyDown, applyFourth, applyTryKick, cleanRules, DEFAULT_RULES, matchOutcome, newMatch, TRY_AT, tryOptions } from "./match";
-import { acceptInput, applySnapshot, hostView, makeMirror, snapshotOf, STICK_EVERY, stickOut, type NetInput } from "./net";
+import { acceptInput, applySnapshot, hostView, makeMirror, pingFor, pingSnap, snapshotOf, STICK_EVERY, stickOut, type NetInput } from "./net";
 import { botStep, PlaySim, replayDown, type PlayOptions, type PlayResult } from "./sim";
 import { defenseThumb, offenseThumb, theirOffense, use, type Thumb } from "./thumbs";
 
@@ -624,5 +624,9 @@ describe("arcade football online: the host sees it a little late too", () => {
     expect(run(true, (t) => ["steerDir", Math.sin(t / 30), Math.cos(t / 30)]).length).toBeLessThanOrEqual(1400 / 60 + 1);
     const stop = run(true, (t) => (t < 700 ? ["steerDir", 0, 1] : ["steerDir", 0, 0]));
     expect(stop.find((x) => x.i[2] === 0)!.t).toBe(700);
+  });
+  it("an older phone's bare ping says nothing: never behind, never ahead", () => {
+    for (const n of [0, 1, 40]) expect(pingSnap(pingFor(n))).toBe(n);
+    for (const x of [0, undefined, null, "3", NaN, -1, 2.5, {}]) expect(pingSnap(x)).toBeNull();
   });
 });
