@@ -3214,6 +3214,16 @@ export class Stage {
         }
         [ox, oy] = [clamp(ox, -1.3, 1.3), clamp(oy, -1.3, 1.3)];
       }
+      // (Arcade: a pocket and not a wall. The outside men give ground, the middle holds, each pair rocks to and fro in its own time.
+      // Both men of a pair move alike, so they stay locked; it is a yard at most, and only a picture.)
+      if (arcadeFootball() && sim.phase === "live" && rig.lock) {
+        const ol = e.side === "o" ? e : sim.byId.get(rig.lock.foe);
+        if (ol?.role.startsWith("OL")) {
+          const out = Math.abs(Number(ol.role[2] ?? 2) - 2);
+          const seed = strHash(ol.id) % 97;
+          oy -= smooth(sim.t / 1.4) * (out * 0.32 + 0.24 * Math.sin(o.clock * (1.5 + (seed % 5) * 0.16) + seed));
+        }
+      }
       // Nobody stands on top of (or between the camera and) the man making a catch: it's the one thing to look at.
       if (star && e !== star && e.pose !== "down" && !this.laid.has(e.id)) {
         const [dx, dy] = [e.x - star.x, e.y - star.y];
