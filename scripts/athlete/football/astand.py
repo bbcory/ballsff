@@ -211,8 +211,8 @@ def pocket(n, k, high, turn, wide, sway, by, pats, looks, hitch):
         P = sum(bump(a, x, 0.16) for x in pats)
         G = sum(bump(a, x, 0.36) for x in hitch)
         K = sum(v * bump(a, x, 0.80) for x, v in looks)
-        return dict(h=(sway * s_(a), high + 0.034 * abs(s_(k * a)) - 0.045 * G, -0.01 + 0.07 * G), t=(0.10 + 0.10 * G, 0.09 * s_(a) - 0.06 * K, turn + 0.42 * K), b=(0.06 + 0.05 * P, -0.08 * s_(a), 0.12 + 0.12 * K),
-                    p=(wide, ANK + 0.075 * up(a, k), 0.07 + 0.10 * G, 0.6 * up(a, k) + 0.15, 0.1), n=(wide, ANK + 0.075 * up(a, k, np.pi), -0.07 + 0.03 * G, 0.6 * up(a, k, np.pi) + 0.15, 0.4), eye=(5.5 * K, 0.95, 5))
+        return dict(h=(sway * s_(a), high + 0.042 * abs(s_(k * a)) - 0.055 * G, -0.01 + 0.11 * G), t=(0.10 + 0.14 * G, 0.16 * s_(a) - 0.10 * K, turn + 0.50 * K), b=(0.06 + 0.05 * P, -0.08 * s_(a), 0.12 + 0.12 * K),
+                    p=(wide, ANK + 0.075 * up(a, k), 0.07 + 0.13 * G, 0.6 * up(a, k) + 0.15, 0.1), n=(wide, ANK + 0.075 * up(a, k, np.pi), -0.07 + 0.03 * G, 0.6 * up(a, k, np.pi) + 0.15, 0.4), eye=(5.5 * K, 0.95, 5))
     m = loops(n, f, tight=2.0)
     t = np.arange(n) / n * 2 * np.pi
     P = np.array([sum(bump(x, y, 0.16) for y in pats) for x in t])
@@ -225,12 +225,12 @@ def pocket(n, k, high, turn, wide, sway, by, pats, looks, hitch):
 
 @loop
 def pkHold1():
-    return pocket(96, 7, 0.45, -0.62, 0.185, 0.035, 0.85, (0.9, 4.0), ((1.0, -0.8), (3.0, 0.9), (5.2, 0.2)), (2.2,))
+    return pocket(96, 7, 0.45, -0.62, 0.195, 0.075, 0.85, (0.9, 4.0), ((1.0, -1.15), (3.0, 1.25), (5.0, -0.4)), (2.2, 5.2))
 
 
 @loop
 def pkHold2():
-    return pocket(110, 8, 0.435, -0.78, 0.21, 0.045, 0.88, (2.6, 2.95, 5.6), ((0.8, 1.0), (2.9, -0.6), (4.6, 0.8)), (1.6, 4.9))
+    return pocket(110, 8, 0.435, -0.78, 0.215, 0.085, 0.88, (2.6, 2.95, 5.6), ((0.8, 1.3), (2.9, -0.9), (4.6, 1.15)), (1.6, 3.8, 5.4))
 
 
 @loop
@@ -255,7 +255,7 @@ def lock(k, high, bow, wide, lift, drive, sway, surge, rusher=False, tip=0.0, tu
     Each has his head outside the other's, to his own right, so they fit shoulder to shoulder."""
     q = np.pi if rusher else 0.0
     f = lambda a: dict({k_: v_ for k_, v_ in PAD.items() if k_ not in "lr"}, h=(-0.055 + sway * s_(a), high + 0.026 * abs(s_(k * a)) - 0.02 * s_(a + q), 0.02 + surge * s_(a + q)), t=(bow + 0.20 * s_(a + q), tip + 0.13 * s_(a) * (-1 if rusher else 1), turn + 0.14 * s_(a)), b=(back - 0.10 * s_(a + q), -0.12 * s_(a), -0.24 * s_(a)),
-                       l=(0.15, 0.80 + 0.03 * s_(a + q), 0.255 + 0.045 * s_(a + q)), r=(0.15, 0.80 - 0.03 * s_(a + q), 0.255 + 0.045 * s_(a + q)),
+                       l=(0.20, 0.86 + 0.03 * s_(a + q), 0.285 + 0.035 * s_(a + q)), r=(0.20, 0.86 - 0.03 * s_(a + q), 0.285 + 0.035 * s_(a + q)),
                        p=(wide, ANK + lift * up(a, k), drive * c_(k * a), heel + 0.5 * up(a, k), 0.25), n=(wide, ANK + lift * up(a, k, np.pi), -drive * c_(k * a), heel + 0.5 * up(a, k, np.pi), 0.25), eye=(0.35, eye, 2))
     return loops(BEAT, f, tight=2.0).out()
 
@@ -276,13 +276,13 @@ def pocket_(high, bow, wide, hits=(), sits=(), leans=(), chop=5, lift=0.10, n=2 
 @loop
 def blSet():
     # patient: slides with him, resets his hands once and pops him
-    return pocket_(0.405, 0.42, 0.235, hits=(2.0,), leans=((0.4, -0.95), (4.3, 1.15)))
+    return pocket_(0.445, 0.36, 0.235, hits=(2.0,), leans=((0.4, -0.95), (4.3, 1.15)))
 
 
 @loop
 def blAnchor():
     # taken back on to his heels, sinks, and heaves himself up under it
-    return pocket_(0.385, 0.56, 0.25, hits=(4.6,), sits=(1.6,), leans=((3.2, 0.8), (5.8, -0.6)), chop=4, lift=0.12)
+    return pocket_(0.365, 0.60, 0.26, hits=(4.6,), sits=(1.6,), leans=((3.2, 0.8), (5.8, -0.6)), chop=4, lift=0.12)
 
 
 @loop
@@ -338,8 +338,8 @@ def idStand():
 
 @loop
 def idWalkOff():
-    # rolling his shoulders and neck, one fist in his palm
-    return loops(52, lambda a: dict(h=(0.045 * s_(a), 0.465 + 0.014 * s_(2 * a), 0), t=(0.20, 0.14 * s_(a), 0), b=(0.10 + 0.12 * c_(2 * a), -0.12 * s_(a), 0.22 * s_(a)), p=(0.20, ANK, 0.05, 0, 0.35), n=(0.18, ANK, -0.05, 0.1, 0.35), l=(0.03, 0.70, 0.25 + 0.03 * s_(4 * a)), r=(0.05, 0.70, 0.25 - 0.03 * s_(4 * a)), lf=(-0.6, 0.4, 0.6), rf=(-0.6, 0.4, 0.6), lp=(-0.7, 0, -0.6), rp=(-0.7, 0, -0.6), le=(1, -0.1, 0), re=(1, -0.1, 0), eye=(1.4 * s_(a), 0.7 + 0.3 * c_(a), 4))).out()
+    # rolling his shoulders and neck, arms hanging loose
+    return loops(52, lambda a: dict(h=(0.045 * s_(a), 0.465 + 0.014 * s_(2 * a), 0), t=(0.20, 0.14 * s_(a), 0), b=(0.10 + 0.12 * c_(2 * a), -0.12 * s_(a), 0.22 * s_(a)), p=(0.20, ANK, 0.05, 0, 0.35), n=(0.18, ANK, -0.05, 0.1, 0.35), l=(0.235, 0.46 + 0.01 * s_(a), 0.05 + 0.035 * s_(a)), r=(0.235, 0.46 - 0.01 * s_(a), 0.05 - 0.035 * s_(a)), lf=(0, -1, 0.15), rf=(0, -1, 0.15), lp=(-1, 0, -0.1), rp=(-1, 0, -0.1), le=(0.5, 0, -0.85), re=(0.5, 0, -0.85), eye=(1.4 * s_(a), 0.7 + 0.3 * c_(a), 4))).out()
 
 
 # ── getting about. Left foot lands at the start; what a round covers is in STRIDE (heights) ─────────────────────────────
