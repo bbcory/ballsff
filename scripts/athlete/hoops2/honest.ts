@@ -37,7 +37,7 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
   const mine_: number[] = []; const past: Snap[] = [], KEEP = 90, began: { id: string; n: number }[] = []; let seen = sim.events.length, quiet = 0;
   const later: { n: number; f: () => void }[] = [];
   const note = (k: string, n: number, i: number, more = "") => {
-    const x = (found[k] ??= { n: 0, at: [] }); x.n++; if (x.at.length < 8) x.at.push(`${tag}:${n} ${more}`);
+    const x = (found[k] ??= { n: 0, at: [] }); x.n++; if (x.at.length < 20) x.at.push(`${tag}:${n} ${more}`);
     if (look.includes(k) && rows.filter((r) => r.t.startsWith(k)).length < num("g", 2)) {
       const pics = past.filter((s) => s.pic && s.n >= n - num("before", 14) && s.n <= n + num("after", 22)).map((s) => s.pic!); void i; rows.push({ t: `${k}  ${tag}:${n}  ${more}`, pics });
     }
@@ -78,7 +78,7 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
       const r = court.ctx.rim, flat = Math.hypot(B.x - r.x, B.z - r.z), ring = Math.hypot(flat - 0.75, B.y - RIM); if (s.holder < 0 && ring < 0.16) note("ball through the rim", n, -1, `${ring.toFixed(2)} ${s.state} ${sim.ball.fl ? `${sim.ball.fl.kind} ${sim.ball.fl.make ? "goes in" : "misses"} ${sim.ball.fl.t}/${sim.ball.fl.T}` : ""}`);
       if (s.state === "shot" || s.state === "pass" || s.state === "loose") for (let i = 0; i < 10; i++) {
         const a = s.hips[i]!, c = s.chest[i]!, ab = c.clone().sub(a), t = Math.max(0, Math.min(1, B.clone().sub(a).dot(ab) / (ab.lengthSq() || 1))), dd = B.distanceTo(a.clone().addScaledVector(ab, t));
-        const w = was.hips[i]!.clone().lerp(was.chest[i]!, t).distanceTo(was.ball); if (dd < 0.45 && w >= 0.45) note("ball through a body", n, i, `${s.state} ${dd.toFixed(2)} ${sim.ball.pick === i ? "the man who picks it off" : sim.ball.to === i ? "the man it is for" : sim.ents[sim.ball.to]?.from === i ? "the man who threw it" : "somebody else"} ${(sim.ball.pt / (sim.ball.pT || 1)).toFixed(2)}`);
+        const w = was.hips[i]!.clone().lerp(was.chest[i]!, t).distanceTo(was.ball); if (dd < 0.45 && w >= 0.45) note("ball through a body", n, i, `${s.state}${s.state === "pass" ? ` ${sim.ball.pt}/${sim.ball.pT}${(court as Any).lowPass ? " waited" : ""}` : ""} ${dd.toFixed(2)} ${sim.ball.pick === i ? "the man who picks it off" : sim.ball.to === i ? "the man it is for" : sim.ents[sim.ball.to]?.from === i ? "the man who threw it" : "somebody else"} ${(sim.ball.pt / (sim.ball.pT || 1)).toFixed(2)}`);
       }
       // Into a man's hands from too far away.
       if (s.holder >= 0 && was.holder !== s.holder && sim.phase === "live") {
