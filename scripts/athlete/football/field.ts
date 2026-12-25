@@ -217,4 +217,17 @@ const still = async (k: number, frame: number, name: string, onD = false) => {
   await fetch(`/shot?name=${name}`, { method: "POST", body: await new Promise<Blob>((ok) => out.toBlob((x) => ok(x!))) });
 };
 (window as any).bench = { st, runs, still, shoot, time, costs, shots };
+/** All the men on the field: triangles, and how many of them are hair out of a helmet (kind 20 in arcade.ts). */
+const menCount = () => {
+  let [men, all, hair] = [0, 0, 0];
+  st.rigGroup.traverse((o: any) => {
+    const k = o.isSkinnedMesh && o.visible && o.geometry.getAttribute("aK"), ix = o.geometry?.index;
+    if (!k || !ix) return;
+    men++;
+    all += ix.count / 3;
+    for (let i = 0; i < ix.count; i += 3) if (k.array[ix.array[i] * 4 + 3] === 20) hair++;
+  });
+  return `${men} men, ${all} of them, ${hair} hair;`;
+};
+(window as any).TRIS = `${menCount()} ${JSON.stringify(costs)}`;
 document.title = "done";

@@ -47,6 +47,9 @@ export const WORTH = {
   cutCatch: { v: 0.6, t: "Good cut", grow: { feel: 0.2, fin: 0.2 } },
   steal: { v: 2.4, t: "Steal", grow: { def: 1.2 } },
   block: { v: 2.4, t: "Block", grow: { def: 1.2, phy: 0.2 } },
+  // (Arcade: the arrow answered with his feet, and a finger on the ball.)
+  wall: { v: 1.2, t: "Shut him down", grow: { def: 0.5 } },
+  tip: { v: 0.6, t: "Tipped it", grow: { def: 0.3 } },
   forcedMiss: { v: 1.4, t: "Good defense", grow: { def: 0.8 } },
   helpMiss: { v: 1, t: "Good help", grow: { def: 0.6, feel: 0.2 } },
   contestedMake: { v: -0.3, t: "Scored over you", grow: { def: 0.2 } },
@@ -279,6 +282,18 @@ export class Grader {
         } else if (ev.e === i) {
           this.add(WORTH.turnover, n);
           this.count("tov");
+        }
+        break;
+      case "wall":
+        if (ev.by === i) {
+          this.add(WORTH.wall, n);
+          this.count("wall");
+        }
+        break;
+      case "tip":
+        if (ev.by === i) {
+          this.add(WORTH.tip, n);
+          this.count("tip");
         }
         break;
       case "clock": {

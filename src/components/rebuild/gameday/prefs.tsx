@@ -42,6 +42,11 @@ export function easeFor(level: Level | undefined, youAreOffense: boolean): numbe
   return youAreOffense ? k : -k;
 }
 
+/** Who you start as on defense. In the arcade game the middle linebacker, who is in every play, unless you have picked somebody yourself. */
+export const startRole = (role: string, arcade: boolean) => (arcade && role === "S1" ? "LB1" : role);
+/** Arcade: how long a result stays up before the next call comes by itself (ms). */
+export const moveOn = (big: boolean, lines: number) => (big ? 3000 : 1600) + Math.min(6, lines) * 550;
+
 export type TapThrow = "off" | "screens" | "on";
 export interface JumpPrefs {
   tap: TapThrow;

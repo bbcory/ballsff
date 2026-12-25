@@ -22,6 +22,7 @@ import { loadHero } from "@/components/rebuild/athlete/hero";
 import { GameScreen, isPaused, localDelta, localXY, usePause } from "../../gameday/sideways";
 import type { Court3D, CourtKit } from "./court3d";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { ArcadeHud, type ArcadeHudHandle } from "./arcade-hud";
 import { camPref, HoopSettings, LEVEL_EASE, useHoopPrefs } from "./prefs";
 import { crowdBed, hoopSfx, setGameSound, sfx, unlockGameSound } from "../../gameday/sound";
 
@@ -371,6 +372,18 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const meterBest = useRef<HTMLDivElement>(null);
   const meterHold = useRef(0);
   const shootBtn = useRef<HTMLButtonElement>(null);
+  const smallBtn = useRef<HTMLButtonElement>(null);
+  /** The arcade game's own cues (arcade-hud.tsx). Asked once, like everything behind the switch. */
+  const [wants] = useState(arcadeOn);
+  const arcade = online ? !!online.sim.arc : wants;
+  const arc = useRef<ArcadeHudHandle>(null);
+  const heat = useRef<(HTMLElement | null)[]>([null, null]);
+  const heatBar = (t: 0 | 1) =>
+    arcade && (
+      <div className="nbp-heat">
+        <div ref={(el) => void (heat.current[t] = el)} />
+      </div>
+    );
 
   // A new session whenever the shooter, the teams or the mode change.
   useEffect(() => {
@@ -380,13 +393,14 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       return;
     }
     if (!who || !pack) return;
+    const rules = arcade ? { arcade: {} } : {};
     sim.current =
       mode === "half"
-        ? new HoopSim({ seed: freshSeed(), off: fiveOf(pack, mine), def: fiveOf(pack, theirs), mode: "half" })
+        ? new HoopSim({ seed: freshSeed(), off: fiveOf(pack, mine), def: fiveOf(pack, theirs), mode: "half", ...rules })
         : mode === "game"
-          ? new HoopSim({ seed: freshSeed(), off: [], teams: [rosterOf(pack, mine), rosterOf(pack, theirs)], mode: "game", quarter, human: [true, false], ease: LEVEL_EASE[prefs.level].ease, lift: [0, LEVEL_EASE[prefs.level].cpu] })
+          ? new HoopSim({ seed: freshSeed(), off: [], teams: [rosterOf(pack, mine), rosterOf(pack, theirs)], mode: "game", quarter, human: [true, false], ease: LEVEL_EASE[prefs.level].ease, lift: [0, LEVEL_EASE[prefs.level].cpu], ...rules })
           : mode === "def"
-          ? new HoopSim({ seed: freshSeed(), off: fiveOf(pack, theirs), def: fiveOf(pack, mine), mode: "half", human: [false, true] })
+          ? new HoopSim({ seed: freshSeed(), off: fiveOf(pack, theirs), def: fiveOf(pack, mine), mode: "half", human: [false, true], ...(arcade ? { ...rules, ease: LEVEL_EASE[prefs.level].ease } : {}) })
           : new HoopSim({ seed: freshSeed(), off: [who.pl], feed: true, spots: [[25, 24]] });
     seen.current = 0;
     setTally({ fga: 0, fgm: 0, tpa: 0, tpm: 0, run: 0 });
@@ -523,8 +537,22 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         const won = ev.timed && ev.beat >= 12;
         buzz(won ? "medium" : "light");
         setWord({ id: ev.n, text: won ? (ev.beat >= 24 ? "BROKE HIS ANKLES" : `${MOVE_NAME[ev.move].toUpperCase()} · BEAT HIM`) : MOVE_NAME[ev.move].toUpperCase(), good: won });
+      } else if (ev.k === "wall") {
+        const mine = s.ents[ev.by]?.side === 1 && sideRef.current === 1;
+        buzz("medium");
+        setWord({ id: ev.n, text: mine ? "SHUT DOWN" : "CUT OFF", good: mine });
+      } else if (ev.k === "tip" && ev.by === s.ctrl[1]) {
+        buzz("medium");
+        setWord({ id: ev.n, text: "TIPPED", good: sideRef.current === 1 });
+      } else if (ev.k === "show" && s.ents[s.ctrl[1]]?.jump) {
+        setWord({ id: ev.n, text: "HE FAKED YOU", good: false });
+      } else if (ev.k === "fire") {
+        buzz("success");
+        setWord({ id: ev.n, text: ev.team === myTeamRef.current ? "YOU'RE ON FIRE" : "THEY'RE ON FIRE", good: ev.team === myTeamRef.current });
+      } else if (ev.k === "move" && s.arc && sideRef.current === 1 && ev.beat >= 24 && s.ents[s.ctrl[1]]?.i === s.ents[ev.e]?.man) {
+        setWord({ id: ev.n, text: "HE LOST YOU", good: false });
       } else if (ev.k === "reach" && !ev.ok && ev.e === s.ctrl[1] && (sideRef.current === 1)) {
-        setWord({ id: ev.n, text: "REACHED", good: false });
+        setWord({ id: ev.n, text: s.arc ? (ev.timed ? "HE HUNG ON" : "TOO SOON") : "REACHED", good: false });
       } else if (ev.k === "reb" && ev.off) {
         setWord({ id: ev.n, text: `OFFENSIVE REBOUND · ${surname(s.ents[ev.e]!.pl.n)}`, good: !(sideRef.current === 1) });
       } else if (ev.k === "foul") {
@@ -556,7 +584,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     let readAt = 0;
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
-      const dt = Math.min(0.1, (now - last) / 1000);
+      // (A busy phone can stamp the first frame a hair before the loop began.)
+      const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
       last = now;
       const s = sim.current;
       const box = root.current;
@@ -607,6 +636,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         const p = c.headOf(me);
         tag.current.style.transform = p ? `translate(${Math.round(p[0])}px, ${Math.round(p[1])}px) translate(-50%, -100%)` : "translate(-999px,-999px)";
       }
+      // The arcade game: the buttons light for what he can do, and an arrow says which way the ball is going.
+      if (s.arc) arc.current?.frame(s, me, c, { big: shootBtn.current, small: smallBtn.current, heat: heat.current }, () => buzz("light"));
       // The shot meter beside him: fills while SHOOT is held, the bands are where to let go.
       const mt = meter.current;
       if (mt) {
@@ -633,7 +664,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           meterBest.current!.style.height = at(Math.max(sh.pw, 1.2) * 2);
           meterHold.current = now;
         } else {
-          if (shootBtn.current && shootBtn.current.dataset["in"]) shootBtn.current.dataset["in"] = "";
+          if (shootBtn.current && shootBtn.current.dataset["in"] && !(s.arc && me.side === 1)) shootBtn.current.dataset["in"] = "";
           if (now - meterHold.current > 700) mt.style.opacity = "0";
         }
       }
@@ -756,7 +787,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const pct = (m: number, a: number) => (a ? `${Math.round((m / a) * 100)}%` : "–");
 
   return (
-    <GameScreen className="select-none overflow-hidden bg-background text-foreground" style={{ touchAction: "none" }} extra={<SaveGame sim={sim} />}>
+    <GameScreen className={`${arcade ? "nbp-arcade " : ""}select-none overflow-hidden bg-background text-foreground`} style={{ touchAction: "none" }} extra={<SaveGame sim={sim} />}>
       <div ref={root} onPointerDownCapture={() => (unlockGameSound(), five && crowdBed(true))} className="absolute inset-0" style={{ touchAction: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}>
         <div ref={host} className="absolute inset-0" />
 
@@ -819,6 +850,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
               <div className="text-center">
                 <div className="text-[10px] font-bold leading-none text-muted-foreground">{kits[0].ab}</div>
                 <div className="font-display text-2xl leading-none tabular-nums">{board.h}</div>
+                {heatBar(0)}
               </div>
               <div className="text-center">
                 <div className="text-[10px] font-semibold leading-none text-muted-foreground">{board.q > 4 ? `OT${board.q > 5 ? board.q - 4 : ""}` : `Q${board.q}`}</div>
@@ -827,6 +859,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
               <div className="text-center">
                 <div className="text-[10px] font-bold leading-none text-muted-foreground">{kits[1].ab}</div>
                 <div className="font-display text-2xl leading-none tabular-nums">{board.a}</div>
+                {heatBar(1)}
               </div>
               <div className={`font-display text-2xl leading-none tabular-nums ${clock <= 5 ? "text-destructive" : "text-muted-foreground"}`}>{clock}</div>
             </div>
@@ -887,6 +920,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
             <span className={`nbp-pop inline-block font-display text-5xl leading-none drop-shadow ${word.good ? "text-success" : "text-foreground"}`}>{word.text}</span>
           </div>
         )}
+
+        {arcade && five && <ArcadeHud ref={arc} teach={side === 1 && !final} />}
 
         {/* The hand of plays. */}
         {five && side === 1 && kits && !final && !online?.career && (
@@ -960,9 +995,10 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           <>
             <button
               type="button"
+              ref={smallBtn}
               aria-label={side ? "Steal" : "Pass"}
               onPointerDown={() => (side ? pad.current.steal() : pad.current.pass())}
-              className={`absolute bottom-[112px] h-[68px] w-[68px] rounded-full border-2 border-foreground/60 bg-background/55 text-[12px] font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background ${lab && !lab.top ? "hidden" : ""}`}
+              className={`${arcade ? "nbp-shoot " : ""}absolute bottom-[112px] h-[68px] w-[68px] rounded-full border-2 border-foreground/60 bg-background/55 text-[12px] font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background ${lab && !lab.top ? "hidden" : ""}`}
               style={{ right: "calc(var(--side-r, 0px) + 122px)", touchAction: "none" }}
             >
               {lab ? lab.top : side ? "STEAL" : "PASS"}
@@ -1000,7 +1036,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
             className="nbp-shoot h-[92px] w-[92px] rounded-full border-2 border-foreground/70 bg-background/55 text-sm font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background"
             style={{ touchAction: "none" }}
           >
-            {loose ? "JUMP" : fin && !side ? fin : lab ? lab.big : side ? "CONTEST" : "SHOOT"}
+            {loose ? "JUMP" : fin && !side ? fin : lab ? lab.big : side ? (arcade ? "BLOCK" : "CONTEST") : "SHOOT"}
           </button>
         </div>
         {online?.over}

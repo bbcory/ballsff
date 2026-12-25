@@ -15,6 +15,7 @@ import { useJumpPrefs } from "@/components/rebuild/gameday/prefs";
 import { GameScreen as Screen } from "@/components/rebuild/gameday/sideways";
 import { POS_LABEL } from "@/lib/rebuild/positions";
 import { LOOK_NAME, type Slot } from "@/lib/rebuild/play/design";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import type { PlayResult } from "@/lib/rebuild/play/sim";
 import type { Team } from "@/lib/rebuild/types";
 import type { FootballPos, GameResult, Side } from "@/lib/career/contract";
@@ -42,6 +43,12 @@ const HOW: Record<FootballPos, string[]> = {
   S: ["The gold line is where the quarterback is looking. Tap JUMP to break on it before he throws. Guess wrong and nobody is behind you.", "On runs, take an angle to the ball and tap HIT when you get there."],
 };
 
+/** The arcade way to play adds these (docs/arcade-gameplay-football.md). */
+const HOW_ARCADE: Record<"ball" | "def", string> = {
+  ball: "With the ball, match the shape over the tackler: ▲ HURDLE, ■ JUKE, ● POWER. Press just before he gets there.",
+  def: "A runner shows what he'll do next. CUT: WRAP him. POWER: HIT him.",
+};
+
 /** The stat line a person reads after a game, from the contract's stat keys. */
 export function lineText(pos: FootballPos, s: Record<string, number>): string {
   const g = (k: string) => s[k] ?? 0;
@@ -57,7 +64,11 @@ export function lineText(pos: FootballPos, s: Record<string, number>): string {
 }
 
 export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
-  const [sess] = useState(() => new CareerSession(ask));
+  const [sess] = useState(() => {
+    const s = new CareerSession(ask);
+    if (arcadeOn()) s.arcade = [0, 0];
+    return s;
+  });
   const [beat, setBeat] = useState<Beat | null>(null);
   const [stage, setStage] = useState<"intro" | "huddle" | "play" | "after" | "final">("intro");
   const [rep, setRep] = useState<DownReport | null>(null);
@@ -115,12 +126,12 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   useEffect(() => void import("../world").catch(() => undefined), []);
   const looks = useMemo(() => ({ [sess.me.id]: { skin: ask.player.look.skin, hair: ask.player.look.hair, hero: heroLook(ask.player.look) } }), [ask, sess]);
   const down = beat?.down ?? null;
-  const career = useMemo(() => (down ? { me: sess.me.id, job, step: () => down.step(), anims: sess.anims, gear, looks } : undefined), [down, sess, job, gear, looks]);
+  const career = useMemo(() => (down ? { me: sess.me.id, job, step: () => down.step(), idle: () => down.idle, anims: sess.anims, gear, looks } : undefined), [down, sess, job, gear, looks]);
   // After a down, move on by itself if the person doesn't.
   useEffect(() => {
     if (stage !== "after" || !rep) return;
     const big = rep.result.td || rep.result.kind === "int" || Math.abs(rep.score) >= 1.5;
-    const t = setTimeout(() => (sess.done(rep), toNext()), big ? 5200 : 3400);
+    const t = setTimeout(() => (sess.done(rep), toNext()), sess.arcade ? (big ? 2800 : 1700) : big ? 5200 : 3400);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage, rep]);
@@ -156,7 +167,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
               {ask.mode === "moments" ? "You play the snaps that decide it. The rest runs with you in the lineup." : ask.role.share >= 0.95 ? "You play every snap you're on the field for. The rest fast-forwards." : "You play the drives the coach gives you. The rest fast-forwards."}
             </p>
             <ul className="mt-2 space-y-1.5 text-[13px] leading-snug">
-              {HOW[pos].map((x) => (
+              {[...HOW[pos].filter((x) => !sess.arcade || !x.startsWith("With the ball")), ...(sess.arcade ? [onD ? HOW_ARCADE.def : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : [])] : [])].map((x) => (
                 <li key={x}>{x}</li>
               ))}
             </ul>

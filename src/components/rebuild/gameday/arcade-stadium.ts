@@ -1228,6 +1228,7 @@ export class Arena {
     t.home.getHSL(hue, THREE.SRGBColorSpace);
     (u["uWalk"]!.value as THREE.Color)
       .copy(hue.s > 0.2 && hue.h > 0.2 && hue.h < 0.47 ? NIGHT : t.home)
+      .lerp(new THREE.Color("#15181f"), 0.35)
       .multiplyScalar(0.5);
     const place = homeOf(t.homeName);
     const same = JSON.stringify(place) === JSON.stringify(this.home) && !!this.crowd;
@@ -1667,7 +1668,6 @@ export class Arena {
     this.lvl = n;
     this.high.value = high * 0.62;
     this.air.level(n);
-    this.ground.uniforms["uTufts"]!.value = n < 3 ? 1 : 0;
     this.crowd?.fill(n < 3);
   }
 

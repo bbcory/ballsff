@@ -194,7 +194,7 @@ for lod,pads in[(l,False) for l in range(3)]+[(l,True) for l in range(3)]:
         else:
             f={**PARTS,**PADS}[k]; V,Q=RAW[k]; g=None
             if k=='skin':
-                q=mir(V)-[0,UP,0]; e=near(q,EYE0+V3(-.004,-.012,.015),(.055,.062,.060),.55)[:,0]*sm((q[:,1]-.868)/.01); hd=((q-W_-[0,-UP,0])@AL>-.01)*(q[:,1]<.75)*(q[:,0]>.2); g=1-.86*e-.50*hd*(lod<2)
+                q=mir(V)-[0,UP,0]; e=near(q,EYE0+V3(-.004,-.012,.015),(.055,.062,.060),.55)[:,0]*sm((q[:,1]-.868)/.01); hd=((q-W_-[0,-UP,0])@AL>-.01)*(q[:,1]<.75)*(q[:,0]>.2); cap=sm((q[:,1]-.952)/.02)*sm((.075-q[:,2])/.03); g=1-.86*e-.50*hd*(lod<2)-.42*cap*(1-e)   # (a bald head is round)
             X,T=thin(V,Q,WANT[k][lod],g); X=seat(f,X,3); N=slope(f,X); UV=np.zeros((len(X),2),F)
         fn=np.cross(X[T[:,1]]-X[T[:,0]],X[T[:,2]]-X[T[:,0]]); 
         if (fn*N[T[:,0]]).sum()<0: T=T[:,::-1]

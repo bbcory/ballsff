@@ -4,11 +4,12 @@
  */
 import { useEffect, useRef } from "react";
 
+import type { Lineup } from "@/lib/rebuild/depth";
 import type { Kit } from "./draw";
 import { kickUnit } from "./kick-unit";
 import type { Stage } from "./stage3d";
 
-export function FourthBackdrop({ kit, yl }: { kit: Kit; yl: number }) {
+export function FourthBackdrop({ kit, yl, who }: { kit: Kit; yl: number; /** Arcade look: the real men (kick-unit.ts). */ who?: { off: Lineup; def: Lineup } | undefined }) {
   const gl = useRef<HTMLCanvasElement | null>(null);
   useEffect(() => {
     const cv = gl.current;
@@ -16,7 +17,7 @@ export function FourthBackdrop({ kit, yl }: { kit: Kit; yl: number }) {
     let dead = false;
     let st: Stage | null = null;
     let raf = 0;
-    const { sim } = kickUnit("punt", yl);
+    const { sim } = kickUnit("punt", yl, who);
     void import("./stage3d").then((m) => m.stageReady().then(() => m)).then((m) => {
       if (dead || !m.canStage()) return;
       st = new m.Stage(cv);
@@ -25,7 +26,7 @@ export function FourthBackdrop({ kit, yl }: { kit: Kit; yl: number }) {
       const loop = (now: number) => {
         raf = requestAnimationFrame(loop);
         if (!st) return;
-        const dt = Math.min(0.1, (now - prev) / 1000);
+        const dt = Math.max(0, Math.min(0.1, (now - prev) / 1000));
         prev = now;
         clock += dt;
         const pr = Math.min(2, devicePixelRatio || 1);

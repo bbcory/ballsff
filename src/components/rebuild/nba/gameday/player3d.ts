@@ -11,6 +11,7 @@
 import * as THREE from "three";
 import { CT, clamp, smooth } from "@/lib/rebuild/nba/play/court";
 import { MOVES, type Ent } from "@/lib/rebuild/nba/play/sim";
+import { arcadeAppearance } from "./arcade-looks";
 import { appearanceOf, knownLook, type Appearance, type Sides } from "@/lib/rebuild/nba/play/appearance";
 import { shapeFace } from "@/lib/rebuild/nba/play/face-shape";
 import { dress } from "@/components/career/nba/world/gear3d";
@@ -1377,7 +1378,7 @@ export class Rig {
       const gear = { ...gearOf(ap), ...e.pl.cx?.gear };
       const build = this.fit;
       const kit = { body: team.body, edge: team.edge, ink: team.ink, word: team.word, num, name, shoe: gear["shoeC"] ?? st.shoe, accent: gear["trimC"] ?? st.accent, sole: gear["soleC"] ?? st.sole, sock: gear["sockC"] ?? st.sock, side: [...team.word].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 5 };
-      const make = (a: Appearance) => makeHero(this.ath!, { ap: a, build, kit, gear, level, seed: h });
+      const make = (a: Appearance) => makeHero(this.ath!, { ap: arcadeOn() ? arcadeAppearance(a, e.pl.id) : a, build, kit, gear, level, seed: h });
       let man = make(ap);
       this.own.push({ dispose: () => man.dispose() });
       this.remake = (a) => {
@@ -1466,7 +1467,10 @@ export class Rig {
     const K = (rate: number) => (snap ? 1 : ease(rate, dt));
 
     // Facing turns quickly, never instantly.
-    const want = this.rimHold ? this.rimHold.yaw : (this.facing ?? Math.PI / 2 - e.dir + (flip ? Math.PI : 0));
+    // (The game looks the way he goes. Arcade: a step back is made facing the rim and his man, going backwards, until it is over.)
+    const off = arcadeMoves() && has && !e.shot && this.trick?.k === "back" && !!this.trick.clip;
+    const dir = off ? Math.atan2(CT.rimY - e.y, CT.rimX - e.x) : e.dir;
+    const want = this.rimHold ? this.rimHold.yaw : (this.facing ?? Math.PI / 2 - dir + (flip ? Math.PI : 0));
     let dy = (want - this.yaw) % TAU;
     if (dy > Math.PI) dy -= TAU;
     if (dy < -Math.PI) dy += TAU;
