@@ -12,7 +12,7 @@ const q = new URLSearchParams(location.search);
 (globalThis as any).__KEEP = true;
 if (q.get("tier")) (globalThis as any).__LOOK = Number(q.get("tier"));
 const pack = await (await fetch("/rebuild-data/nfl.v7.json")).json();
-await Promise.all([loadAthletes("nfl"), loadHero(1), loadHero(2)]);
+await Promise.all([loadAthletes("nfl"), loadHero(1, true), loadHero(2, true)]);
 const save = (newSave as any)(pack, 6, 0, 3);
 const L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
 const [W, H, D] = [Number(q.get("w") ?? 844), Number(q.get("h") ?? 390), Number(q.get("d") ?? 2)];

@@ -145,3 +145,33 @@ def make():
     o["m_push"] = play(18, [("r", [(0, R0), (3, (-0.30, 0.48, 0.10)), (6, (-0.27, 0.46, 0.38))]), (9, (-0.26, 0.60)), ("r", [(13, (-0.29, 0.38, 0.42)), (17, R0)])], [H(3, 0, 0.36, -0.09, 0.38), H(8, 0, 0.40, 0.09, 0.62, 0.15, 0.05), H(13, 0, 0.40, 0.03, 0.50)], [(3, 0.12, -0.15, 0), (8, 0.36, 0.15, 0.05), (13, 0.26, 0, 0)], [(3, 0.0, -0.15, 0), (8, 0.1, 0.2, 0)], {"r": [(0, TOP, DN), (3, TOP, DN), (6, ((-0.05, 0.6, -0.8), (0, 0.3, 0.95)), DN), (13, TOP, DN)]}, {"l": [(0, OFF), (3, ((-0.24, 0.80, 0.30), *OFF[1:])), (9, ((-0.32, 0.64, -0.16), *OUT[1:])), (17, OFF)]},
         right=plant((0, 0.2, FL, -0.08, 0), (8, 0.18, FL, -0.24, 0.9), (13, 0.18, 0.12, -0.12, 0.8), (17, 0.2, FL, -0.08, 0)), left=plant((0, 0.2, FL, 0.08, 0), (4, 0.16, 0.16, 0.18, 0.1), (8, 0.15, FL, 0.32, 0), (13, 0.17, FL, 0.20, 0), (17, 0.2, FL, 0.08, 0)))
     return o
+
+
+# (the core move it stands in for, what the catalogue calls it)
+NAMES = {
+    "m_xlow": ("m_cross", "Low crossover"),
+    "m_xwide": ("m_cross", "Wide crossover"),
+    "m_shammy": ("m_cross", "Push out, snatch across"),
+    "m_inoutcross": ("m_cross", "In and out into a crossover"),
+    "m_xdouble": ("m_inout", "Double crossover"),
+    "m_xtween": ("m_inout", "Crossover, back between the legs"),
+    "m_inoutlow": ("m_inout", "Low in and out"),
+    "m_tweenlow": ("m_between", "Lunge between the legs"),
+    "m_tween3": ("m_between", "Three between the legs"),
+    "m_behindlow": ("m_behind", "Low behind the back"),
+    "m_btbcross": ("m_behind", "Behind the back into a crossover"),
+    "m_stutter": ("m_hesi", "Stutter step"),
+    "m_lookoff": ("m_hesi", "Looks him off"),
+    "m_snatch": ("m_back", "Snatch back"),
+    "m_backtween": ("m_back", "Step back between the legs"),
+    "m_jab": ("m_hesi", "Jab and go"),
+    "m_push": ("m_hesi", "Push ahead"),
+}
+
+
+if __name__ == "__main__":
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+    import pack
+
+    o = make()
+    pack.write("nba-dribble", {k: dict(o[k], like=a, name=b) for k, (a, b) in NAMES.items()})

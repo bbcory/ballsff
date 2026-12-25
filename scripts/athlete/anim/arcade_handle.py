@@ -127,3 +127,19 @@ def make():
     hipw = lambda y: ((-0.235, y, 0.10), (0.1, -0.85, 0.5), (0.95, 0.0, -0.2), (-0.8, 0.0, -0.6))
     o["o_wipe"] = pound(4, 0.475, [(-0.29, 0.49, 0.17)] * 4, L((0, GUARD), (0.2, hipw(0.60)), (0.30, hipw(0.50)), (0.40, hipw(0.60)), (0.50, hipw(0.50)), (0.62, hipw(0.60)), (0.82, GUARD)), lean=0.18, back=0.08, look=((0, (0, 1.05, 5)), (0.3, (0.6, 0.95, 3)), (0.6, (0, 1.05, 5))))
     return o
+
+
+NAMES = {'o_low': 'Low and wide', 'o_tall': 'Tall, looking round', 'o_point': 'Points a man through', 'o_call': 'Calls the play', 'o_shake': 'Shoulder shake', 'o_jab': 'Jabs a foot', 'o_wipe': 'Wipes his hand'}
+
+
+def core():
+    """The one every game has from the start."""
+    return {"hset": make()["hset"]}
+
+
+if __name__ == "__main__":
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+    import pack
+
+    o = make()
+    pack.write("nba-handle", {k: dict(o[k], like="hset", name=v) for k, v in NAMES.items()})

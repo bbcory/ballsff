@@ -262,8 +262,8 @@ def make(C):
     rim.BALL = acts.BALL = BALL
     try:
         o = {**shots(), **passing(), **handles()}
-        import arcade_acts, arcade_dribble, arcade_handle, arcade_show
+        import arcade_acts, arcade_handle, arcade_show
 
-        return {**o, **arcade_acts.make(C), **arcade_show.make(), **arcade_handle.make(), **arcade_dribble.make()}
+        return {**o, **arcade_acts.make(C), **arcade_show.make(), **arcade_handle.core()}
     finally:
         rim.BALL, acts.BALL = keep
