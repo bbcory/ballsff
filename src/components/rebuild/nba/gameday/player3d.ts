@@ -20,6 +20,7 @@ import { arcadeMoves, Athlete, BI, bodyOf, Drive, fromStanding, hostOf, infoOf, 
 import { BONES, type Move } from "@/components/rebuild/athlete/athlete-data";
 import { plainFinish, type Finish } from "./finishes";
 import { boardOf, contestOf, EMOTES, emoteOf, HANDS, passOf, stanceOf } from "./acts";
+import { handleOf } from "./handle";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { heroReady, makeHero } from "@/components/rebuild/athlete/hero";
 import { gearOf } from "@/components/rebuild/athlete/hero-look";
@@ -2812,6 +2813,10 @@ export class Rig {
   /** How much each hand has come to the ball, and how far the ball has come to them. */
   private onBallK = [0, 0];
   private ballK = 0;
+  /** How far it was from them when he picked it up, and how much each hand has of it. */
+  private readonly stick = new THREE.Vector3();
+  private readonly ballGap = new THREE.Vector3();
+  private readonly ballW = [0.5, 0.5];
   /** How far the ball had each hand from where the move has it, and how much of that is left now it has gone. */
   private readonly pull = [new THREE.Vector3(), new THREE.Vector3()] as const;
   private pullK = [0, 0];
@@ -2830,7 +2835,8 @@ export class Rig {
     // (Arcade hands come from further: until both are there it stays with the nearer one, not in the air between them.)
     const w = [g[0], g[1]];
     if (arcadeMoves() && g[0] > 0 && g[1] > 0) for (const s of [0, 1] as const) w[s] = g[s] / (1 + (ath.palm(s, _bp1, _bn).addScaledVector(_bn, r).distanceToSquared(this.ballWas) / 0.16) ** 2);
-    for (const s of [0, 1] as const) at.addScaledVector(ath.palm(s, _bp1, _bn).addScaledVector(_bn, r), w[s]! / (w[0]! + w[1]!));
+    for (const s of [0, 1] as const) at.addScaledVector(ath.palm(s, _bp1, _bn).addScaledVector(_bn, r), (this.ballW[s] = w[s]! / (w[0]! + w[1]!)));
+    if (this.ballK === 0) this.ballGap.copy(this.ballWas).sub(at);
     const s = e.shot;
     if (s && (s.kind === "dunk" || s.kind === "layup")) {
       // The last of it goes to where the rim really is, as far as his arm does.
@@ -2846,7 +2852,10 @@ export class Rig {
     // (It comes to them over a beat from wherever it was, and they to it.)
     this.ballK = Math.min(1, this.ballK + dt / 0.12);
     // (Handed to him from across the floor, at the line: it is just there.)
-    if (this.ballK < 1 && this.ballWas.distanceTo(at) < 3) at.lerp(this.ballWas, 1 - smooth(this.ballK));
+    // (The arcade way it goes along with his hands meanwhile, and is not left behind where he picked it up.)
+    if (this.ballK < 1 && arcadeMoves()) {
+      if (this.ballGap.length() < 4) at.addScaledVector(this.ballGap, 1 - smooth(this.ballK));
+    } else if (this.ballK < 1 && this.ballWas.distanceTo(at) < 3) at.lerp(this.ballWas, 1 - smooth(this.ballK));
     for (const h of [0, 1] as const)
       if (this.onBallK[h]! > 0.02) {
         const w = ath.bones[h ? BI.handn : BI.handp]!;
@@ -2912,7 +2921,7 @@ export class Rig {
     const v = Math.hypot(vf, vl);
     this.going = v;
     ath.sink = s || this.up > 0.05 || e.stun > 0 ? 0 : ball ? 0.016 + mv + 0.012 * (1 - clamp(v / 14, 0, 1)) : guard && !cx.dead ? 0.012 : live && !cx.dead ? 0.022 * clamp(v / 4, 0, 1) * (1 - clamp(v / 15, 0, 1)) + 0.006 : 0.004;
-    ath.move({ dt, vf: vf / H, vl: vl / H, af: this.acf / H, al: this.acr / H, low: low && !cx.dead, ball, hoops: true, stand: stanceOf(e.pl.id, !!cx.dead, cx.stop ?? 0, arcadeMoves() ? { n: cx.n ?? 0, guard } : undefined), snap, clock, seed: (this.hsh % 97) / 97, turn: this.toTurn, rate: 11, ...(ball ? { safe: this.side > 0 ? -1 : 1 } : {}) });
+    ath.move({ dt, vf: vf / H, vl: vl / H, af: this.acf / H, al: this.acr / H, low: low && !cx.dead, ball, hoops: true, stand: stanceOf(e.pl.id, !!cx.dead, cx.stop ?? 0, arcadeMoves() ? { n: cx.n ?? 0, guard } : undefined), ...(ball && arcadeMoves() ? { handle: handleOf(e.pl.id, cx.n ?? 0) } : {}), snap, clock, seed: (this.hsh % 97) / 97, turn: this.toTurn, rate: 11, ...(ball ? { safe: this.side > 0 ? -1 : 1 } : {}) });
     // (Going behind his back, or into a windmill, an arm really does go that fast: only the way in and out is eased.)
     this.inFinish = whole && s && this.now && !this.rimHold ? this.inFinish + dt : 0;
     ath.soft = !OVER.has(this.trick?.clip ?? "") && this.inFinish < 0.1;
@@ -2920,6 +2929,7 @@ export class Rig {
     ath.finish(d, dt, snap);
     if (!cx.has) this.ballWas.copy(cx.ball);
     else if (ball || !whole) this.ballWas.copy(this.ballPos);
+    if (!whole || !cx.has) this.stick.set(0, 0, 0);
     if (!whole || !cx.has) this.onBallK[0] = this.onBallK[1] = this.ballK = 0;
     if (snap || this.seen.distanceTo(cx.ball) > 14) this.seen.copy(cx.ball);
     else this.seen.lerp(cx.ball, 1 - Math.exp(-dt * 13));
@@ -2945,12 +2955,20 @@ export class Rig {
     // (Last of all: whatever has just been asked of his hands, they get there with some weight.)
     if (!ball && whole && cx.has && this.onBallK[0]! + this.onBallK[1]! > 0.05) {
       // The ball goes with them.
-      const all = this.onBallK[0]! + this.onBallK[1]!;
       const by = _bs.set(0, 0, 0);
-      for (const h of [0, 1] as const) by.addScaledVector(ath.palm(h, _bp1), -this.onBallK[h]! / all);
+      for (const h of [0, 1] as const) by.addScaledVector(ath.palm(h, _bp1), -this.ballW[h]!);
       ath.flow(dt, snap);
-      for (const h of [0, 1] as const) by.addScaledVector(ath.palm(h, _bp1), this.onBallK[h]! / all);
+      for (const h of [0, 1] as const) by.addScaledVector(ath.palm(h, _bp1), this.ballW[h]!);
       this.ballPos.add(by);
+      // And lies on the nearer palm, whatever is still between them.
+      let near = 9;
+      for (const h of [0, 1] as const) {
+        if (this.ballW[h]! < 0.3) continue;
+        const to = ath.palm(h, _bp1, _bn).addScaledVector(_bn, CT.ballR).sub(this.ballPos);
+        if (to.length() < near) [near] = [to.length(), _bs2.copy(to)];
+      }
+      this.stick.lerp(near < 0.7 ? _bs2 : _bs2.set(0, 0, 0), 1 - Math.exp(-dt * 30));
+      this.ballPos.addScaledVector(this.stick, smooth(this.ballK));
       this.toLocal(this.ballPos, this.bl);
     } else if (!ball) ath.flow(dt, snap);
   }
@@ -3116,6 +3134,7 @@ function through(a: number, b: number, v0: number, v1: number, T: number, t: num
   return a + (b - a) * u * u * (3 - 2 * u) + T * u * (1 - u) * (v0 * (1 - u) - v1 * u);
 }
 const _bs = new THREE.Vector3();
+const _bs2 = new THREE.Vector3();
 /** The dribble moves that end in his other hand. */
 const OVER: ReadonlySet<string> = new Set(["m_behind", "m_cross", "m_between"]);
 const marksOf = (id: Move) => infoOf(id).marks as readonly [number, number, number, number, number];

@@ -542,6 +542,8 @@ export interface Going {
   from?: readonly [x: number, z: number, yaw: number] | null;
   /** Basketball: which standing loop he settles into (or the ordinary one). */
   stand?: Move;
+  /** The arcade way: which standing dribble. */
+  handle?: string;
 }
 
 // ── a figure of the pose a sport wants ──────────────────────────────────────
@@ -844,7 +846,7 @@ export class Athlete {
     if (!walk) {
       // (The arcade way he stands, goes and stops all in one: arcade-walk.ts.)
       this.strides ??= new ArcadeWalk(g.seed, (o, id, u, w, flip) => add(o, id as AnyMove, u, w, flip, true));
-      P.set(this.strides.step({ dt: g.dt, vl: g.vl * c - g.vf * s, vf: g.vl * s + g.vf * c, al: g.al * c - g.af * s, af: g.al * s + g.af * c, low: g.low, ball: g.ball, snap: g.snap, hand: this.hand, safe: g.safe ?? this.hand, stand: g.stand ?? "idle", clock: g.clock, seed: g.seed }));
+      P.set(this.strides.step({ dt: g.dt, vl: g.vl * c - g.vf * s, vf: g.vl * s + g.vf * c, al: g.al * c - g.af * s, af: g.al * s + g.af * c, low: g.low, ball: g.ball, snap: g.snap, hand: this.hand, safe: g.safe ?? this.hand, stand: g.stand ?? "idle", handle: g.handle ?? "hset", clock: g.clock, seed: g.seed }));
     } else if (k < 1) {
       const m = walk.step({ dt: g.dt, vl: g.vl * c - g.vf * s, vf: g.vl * s + g.vf * c, al: g.al * c - g.af * s, af: g.al * s + g.af * c, turn, rate: g.rate ?? 10, hip: g.low ? 0.435 + 0.09 * smooth((-g.vf / Math.max(v, 0.2) - 0.35) / 0.4) : g.ball ? (v < 0.2 ? 0.485 : 0.505) : v > 1.8 ? 0.53 : 0.547, ball: g.ball, snap: g.snap, ...(g.ball && g.safe ? { hand: this.hand, loose: this.flight, safe: g.safe } : {}) });
       for (let i = 0; i < POSE; i++) P[i] = m[i]! * (1 - k);
