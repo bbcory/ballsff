@@ -90,9 +90,9 @@ export const ARC = {
 /** What is left of a good defensive play's cost to the shooter at each `soft` setting. */
 export const SOFT = [1, 0.7, 0.45, 0.2] as const;
 /** The setting when a match doesn't say. */
-export const SOFT_DEFAULT = 0;
+export const SOFT_DEFAULT = 2;
 /** 1 against the computer, always: there defense keeps everything it takes. */
-export const softness = (sim: HoopSim): number => (sim.arc && sim.human[0] && sim.human[1] ? SOFT[sim.arc.rules.soft ?? SOFT_DEFAULT] : 1);
+export const softness = (sim: HoopSim): number => (sim.arc && sim.human[0] && sim.human[1] ? SOFT[sim.arc.rules.soft ?? (sim.arc.rules.read ? 3 : SOFT_DEFAULT)] : 1);
 
 /** The game clock's speed in a stretch of a longer game: a trip there is worth the same time off the clock it always was. */
 export const STRETCH_CLOCK = 2;
@@ -126,12 +126,12 @@ export const READ = {
   /** How far off he can still answer from (feet). */
   far: 9,
   help: 0.7,
-  take: 0.24,
-  hurry: 2.5,
+  take: 0.1,
+  hurry: 1.2,
   set: 150,
-  worse: 0.17,
+  worse: 0.07,
   /** What the right answer to a crossover adds to the chance the ball is his. */
-  hands: 0.13,
+  hands: 0,
 } as const;
 /** Is somebody defending in person, by the rules of `read`? */
 export const reading = (sim: HoopSim) => !!sim.arc?.rules.read && sim.human[1];
@@ -171,6 +171,10 @@ export class Arc {
   out: Out | null = null;
   /** `flow`: steps left of the time a trip is meant to take (`HoopSim.hurry`). */
   pace: number = ARC.shot * 60;
+  /** `flow`: how long the man with it (`on2`) has stood there, and the trip in which they stopped running for that. */
+  held = 0;
+  on2 = -1;
+  setUp = -1;
   /** `plays`: who went down lately, and to what. */
   readonly lately = new Lately();
   /** `stunts`: a lob or a ball off the glass on its way, who tipped it, and a man on his way to a ball on the floor. */
