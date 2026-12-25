@@ -5,7 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url));
-const out = at("../../../../source/phone");
+const out = "C:/Users/User/Desktop/BB Players/source/phone";
 /** Only what these pages load, not the whole public folder. */
 const files = { name: "files", closeBundle() {
   mkdirSync(`${out}/rebuild-data`, { recursive: true });
