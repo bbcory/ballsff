@@ -171,4 +171,11 @@ as they stand.
 | Arcade | 1, 1, 1 | 8 s | 21 downs, to the end, 12-0 on both |
 | Today's | 1, 0, 1 | 9 s | 39 downs, 0-0 in overtime when time ran out |
 
-No errors. One lost call used to cost 26 to 31 seconds. Not tested: a phone with this against one still on the version before.
+**Harsher:** one in five calls, downs, states and hellos lost, the rest as above.
+
+| Rules | Lost | Longest from snap to snap | |
+|---|---|---|---|
+| Today's | 12 calls, 10 downs, 1 state | 10 s | 25 downs, to the end, 0-7 on both |
+| Arcade | not counted: the check was cut off before it said | under 21 s (not every snap was logged) | to the end, 8-0 on both |
+
+No errors were seen. One lost call used to cost 26 to 31 seconds. Not tested: a phone with this against one still on the version before.
