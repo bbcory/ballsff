@@ -26,6 +26,9 @@ import { boardOf, contestOf, EMOTES, emoteOf, HANDS, passOf, stanceOf } from "./
 import { ready } from "@/components/rebuild/athlete/packs";
 import { DOWN, fallAt as lieAt, lostTo, RISE, type Rise, riseAt, riseTo, laneOf, moveTell, netAt, passTell, throwIn, tellAt, guardOf, HELD, KIN, LEFTWARD, oneOf, passFlip, passPool, type Pool, slideOf, standOf, takePool, TWO_HANDS } from "./acts2";
 import { DUO } from "./duo";
+import type { Skills } from "../../gameday/fit";
+import { fineOf } from "@/lib/rebuild/nba/play/career";
+import { skillsOf } from "./finishes";
 import { dribbleOf, handleOf } from "./handle";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { heroReady, makeHero } from "@/components/rebuild/athlete/hero";
@@ -1457,6 +1460,7 @@ export class Rig {
 
   /** Pose him for this frame. */
   update(e: Ent, cx: RigCtx) {
+    if (arcadeMoves()) this.sk = skillsOf(e.pl);
     const H = this.H;
     const L = this.L;
     const dt = Math.min(cx.dt, 0.1);
@@ -3070,7 +3074,7 @@ export class Rig {
         const side = way(b.at);
         const far = b.at.distanceTo(this.root.position);
         // (A Career player who throws them behind his back always does.)
-        const own = arcadeMoves() && b.st !== "behind" ? ((ath.playing as string) === "t_inover" ? ready<Move>("p_over", "nba") : (ath.playing as string) === "t_in" ? ("pass" as Move) : this.pick(passPool(side, far, e.pl.a.hnd, b.st, this.going), id, b.n)) : null;
+        const own = arcadeMoves() && b.st !== "behind" ? ((ath.playing as string) === "t_inover" ? ready<Move>("p_over", "nba") : (ath.playing as string) === "t_in" ? ("pass" as Move) : this.pick(passPool(side, far, Math.round((fineOf(e.pl).pac + fineOf(e.pl).vsn) / 2), b.st, this.going), id, b.n)) : null;
         const p = own ? { id: own, mirror: passFlip(own, side) } : passOf(id, b.n, side, far, e.pl.a.hnd, b.st, arcadeMoves());
         if (p) {
           const [, , out, , end] = marksOf(p.id);
@@ -3232,9 +3236,11 @@ export class Rig {
   private holds: [string, string] = ["", ""];
   /** The last of each kind he did: never twice running. */
   private readonly did: Record<string, string> = {};
+  /** How good he is at everything (gameday/fit.ts). */
+  private sk: Skills | undefined;
   private pick(pool: Pool, id: string, n: number): Move {
     const kin = KIN(pool);
-    return ready<Move>((this.did[kin] = oneOf(pool, id, n, this.did[kin])), "nba");
+    return ready<Move>((this.did[kin] = oneOf(pool, id, n, this.did[kin], this.sk)), "nba");
   }
   /** What he is running for, and for how long he has been. */
   private readonly why: { why: Why; t: number; wait: number } = { why: "", t: 0, wait: 0 };
@@ -3538,7 +3544,7 @@ export class Rig {
       // Which way he is going against the hand he has it in: a crossover needs the ball on the other side.
       const across = (ath.hand > 0 ? 1 : -1) * this.side > 0;
       // (The arcade has several of each, made whole: handle.ts.)
-      const arc = arcadeMoves() ? dribbleOf(kind, across, e.pl.id, this.movedAt, this.lastMove) : null;
+      const arc = arcadeMoves() ? dribbleOf(kind, across, e.pl.id, this.movedAt, this.lastMove, this.sk) : null;
       if (arc) this.lastMove = arc;
       const own = arc ? ready<Move>(arc, "nba") : kind === "behind" ? "m_behind" : kind === "inout" || (kind === "cross" && !across) ? "m_inout" : kind === "hesi" ? "m_hesi" : kind === "back" ? "m_back" : null;
       if (own) {
