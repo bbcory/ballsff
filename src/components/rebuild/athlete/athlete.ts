@@ -116,7 +116,8 @@ function footballMoves(b: ArrayBuffer) {
         const [x, y, z] = [now[j * 3]! / 2047, now[j * 3 + 1]! / 2047, now[j * 3 + 2]! / 2047];
         all.set([x * 32767, y * 32767, z * 32767, Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z)) * 32767], o + bone * 4);
       });
-      for (let k = 0; k < 3; k++) all[o + NB * 4 + k] = now[K.length * 3 + k]! * 5;
+      // (A long dive goes a little further than these numbers can: past the end they would come out on the other side of him.)
+      for (let k = 0; k < 3; k++) all[o + NB * 4 + k] = clamp(now[K.length * 3 + k]! * 5, -32767, 32767);
       all[o + NB * 4 + 3] = feet;
       // The frames between.
       const a = to + was * SIZE;

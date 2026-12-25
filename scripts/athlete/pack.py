@@ -13,6 +13,8 @@ A move is a dict, 30 frames a second, lengths in heights:
   loop   goes round (default no)          v  how fast it carries him, (left, ahead) heights a second (loops for getting about)
   marks  the frames the game steers by    ball, grip  frames x 3 and frames x 2: the ball, and how much each hand has it
   hands  a hand shape (athlete.ts SHAPES)  tags  words for whoever picks: ["big", "guard", ...]
+  go     frames x 2 (left, ahead): how the game carries him while he does it, if it does, so the bar can judge his feet.
+         Football's comes from path by itself, unless ground.
   path, ground   as football has them: path (left, ahead, turn) goes into his hips; ground = he moves over the grass by himself
 Two or three men on the same ground: a list of them, the first with like and name. The others become <id>b and <id>c.
 """
@@ -113,6 +115,8 @@ def write(pack, moves):
                 bad.append(f"{k}: q, h and c must be whole and as long as each other (2 to 600 frames)")
             if any(not 0 <= y < n for y in x.get("marks", ())) or list(x.get("marks", ())) != sorted(x.get("marks", ())):
                 bad.append(f"{k}: marks are frames of the move, in order")
+            if np.abs(bake(x, f.get("ground", False))[1]).max() > 3.27:
+                bad.append(f"{k}: he goes further than 3.27 heights, which is as far as the file can say")
             men.append((k + ("" if i == 0 else "bc"[i - 1]), f, x, bake(x, f.get("ground", False))))
     if bad:
         raise SystemExit("pack " + pack + ": not written\n  " + "\n  ".join(bad))
@@ -133,6 +137,10 @@ def write(pack, moves):
             r["ball"] = len(data)
             b = np.concatenate([np.round(np.clip(m["ball"], -1, 3) * BALL), np.round(np.asarray(m["grip"]) * 100)], 1).astype(int)
             data += b"".join(steps(b))
+        go = m.get("go", np.asarray(m["path"])[:, :2] if "path" in m and not f.get("ground") else None)
+        if go is not None and np.abs(go).max() > 0.02:
+            # (Every third frame is enough to walk him along.)
+            r["go"] = [round(float(y), 3) for y in np.asarray(go, float)[sorted({*range(0, len(q), 3), len(q) - 1})].ravel()]
         if m.get("loop"):
             r["loop"] = 1
         if "v" in m:

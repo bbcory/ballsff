@@ -136,7 +136,7 @@ const v = new THREE.Vector3();
 const w = new THREE.Vector3();
 const M = new THREE.Matrix4();
 /** Plays it and watches. `cut`: how far through he is told to stop, or to do `then` instead. */
-function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: readonly [number, number]; cut?: number; then?: string; look?: boolean; down?: boolean }): Seen {
+function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: readonly [number, number]; cut?: number; then?: string; look?: boolean; down?: boolean; go?: readonly number[] }): Seen {
   const { ath } = m;
   const s = nothing();
   const drive = new Drive();
@@ -154,6 +154,7 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
   const quiet = [0, 0, 0, 0, 0];
   const calm = [BI.hips, BI.chest, BI.head, BI.handp, BI.handn].map((b) => [b, new THREE.Vector3()] as const);
   let gone = false;
+  let had: [number, number] | null = null;
   const before = 40;
   const total = before + Math.round((o.cut === undefined ? all : all * o.cut) * 60) + 45;
   for (let f = 0; f < total; f++) {
@@ -167,6 +168,16 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
       else ath.quit(0.2);
     }
     ath.root.position.addScaledVector(v.set(vl, 0, vf), dt * H);
+    if (o.go && !gone) {
+      // Carried along as the game would.
+      const last = o.go.length / 2 - 1;
+      const n = Math.round(T * 30);
+      const x = Math.max(0, Math.min(n, t * 30));
+      const i = Math.min(last - 1, Math.floor(x / 3));
+      const k = Math.min(1, (x - i * 3) / (Math.min(n, i * 3 + 3) - i * 3));
+      const at = (c: number) => (o.go![i * 2 + c]! * (1 - k) + o.go![i * 2 + 2 + c]! * k) * H;
+      ath.root.position.set(at(0) * flip, 0, at(1));
+    }
     ath.root.updateMatrixWorld(true);
     ath.move({ dt, vf, vl, af: 0, al: 0, low: false, ball: false, snap: f === 0, clock: f * dt, seed: 0.3, ...(arc ? { hoops: true, stand: "idle" as never } : { arcade: "light" as const }) });
     ath.finish(drive, dt, f === 0);
@@ -226,8 +237,11 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
       const d = a.distanceTo(b) / H;
       if (d < s.legs.d) s.legs = { d, at: where };
     }
-    const grip = ath.holding();
-    if (grip && ath.ballIn(v)) {
+    // (Not the frame it leaves him, nor a loop: the game bounces that ball itself.)
+    const grip = o.loop ? null : ath.holding();
+    const kept = grip && had && (grip[0] > 0.7 ? had[0] > 0.7 : had[1] > 0.7);
+    had = grip;
+    if (grip && kept && ath.ballIn(v)) {
       const at = ath.root.localToWorld(v.multiplyScalar(H)).clone();
       let d = 9;
       for (const i of [0, 1] as const) if (grip[i] > 0.7) d = Math.min(d, Math.abs(ath.palm(i, w).distanceTo(at) / H - BALL_R));
@@ -245,6 +259,7 @@ interface Move {
   vel?: readonly [number, number];
   like?: string;
   two: boolean;
+  go?: readonly number[];
 }
 export interface Verdict {
   id: string;
@@ -317,7 +332,7 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
       s.still = Math.max(s.still, x.still);
     };
     const down = !m.loop && lies(sport, m.id);
-    const o = { loop: m.loop, down, ...(m.vel ? { vel: m.vel } : {}) };
+    const o = { loop: m.loop, down, ...(m.go ? { go: m.go } : {}), ...(m.vel ? { vel: m.vel } : {}) };
     for (const man of three) for (const mirror of [false, true]) more(play(man, m.id, { ...o, mirror, look: true }));
     // (Off his feet at the end: he stays there, and nobody cuts a fall short.)
     if (!down) for (const cut of [0.2, 0.5, 0.8]) {
@@ -362,7 +377,7 @@ export async function movesOf(pack: string): Promise<[Sport, Move[]]> {
   const b = readFileSync(`${ROOT}public/rebuild-data/athlete/pack-${pack}-${p.file}.bin`);
   const f = readPack(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer);
   const sport = pack.slice(0, 3) as Sport;
-  return [sport, Object.entries(f.moves).map(([id, r]) => ({ id, name: r.name || id, loop: !!packClip(id, sport)!.loop, ...(r.v ? { vel: r.v } : {}), like: p.like[id]!, two: !r.name || f.moves[`${id}b`] !== undefined }))];
+  return [sport, Object.entries(f.moves).map(([id, r]) => ({ id, name: r.name || id, loop: !!packClip(id, sport)!.loop, ...(r.v ? { vel: r.v } : {}), ...(r.go ? { go: r.go } : {}), like: p.like[id]!, two: !r.name || f.moves[`${id}b`] !== undefined }))];
 }
 
 if (import.meta.main) {

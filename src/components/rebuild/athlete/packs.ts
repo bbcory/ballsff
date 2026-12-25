@@ -32,6 +32,8 @@ export interface PackRow {
   marks?: number[];
   hands?: string;
   tags?: string[];
+  /** How the game is expected to carry him, every third frame (left, ahead): for scripts/athlete/bar.ts. */
+  go?: number[];
 }
 export interface PackFile {
   keep: number[];
@@ -85,7 +87,7 @@ export function openMove({ keep, d }: PackFile, r: PackRow): PackClip {
       }
       A[at + 3] = Math.round(Math.sqrt(Math.max(0, left)) * 32767);
     }
-    for (let k = 0; k < 3; k++) A[o + NB * 4 + k] = now[N * 3 + k]! * 5;
+    for (let k = 0; k < 3; k++) A[o + NB * 4 + k] = Math.max(-32767, Math.min(32767, now[N * 3 + k]! * 5));
     A[o + NB * 4 + 3] = feet;
     // The frames between.
     const a = was * SIZE;
