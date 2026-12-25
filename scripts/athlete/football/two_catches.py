@@ -111,7 +111,7 @@ def ctBelly():
 @move
 def ctSky():
     # both arms right up over his helmet, chest thrown open
-    return top("ctSky", (0, 1.13, 0.17), b0=(0.05, 0, 0), b=(-0.30, 0, 0), b2=(0.36, 0, 0), eye=(0, 2.3, 1.2), eye0=(0, 1.8, 3), tuck=(18, 26), n=34, elbow=(1, 0.0, 0.1))
+    return top("ctSky", (0, 1.13, 0.17), b0=(0.05, 0, 0), b=(-0.30, 0, 0), b2=(0.36, 0, 0), eye=(0, 2.3, 1.2), eye0=(0, 1.8, 3), tuck=(18, 26), n=34, elbow=(1, 0.0, 0.1), tight=0.95)
 
 
 @move
@@ -297,7 +297,7 @@ def edge(name, ball, grip, lean, b, steps, fwd, left, n=34, hands="lr", tuck=(18
 @move
 def ctTap():
     # tap, tap: two quick feet down side by side, leaning way out over the white
-    return edge("ctTap", (0.18, 0.98, 0.25), "up", -0.46, (0.02, -0.22, 0.25), [("p", -5, 3, 0.05), ("n", 6.5, 16, 0.06, -0.04, 0.1), ("p", 9, 20, 0.02, 0.05, 0.1), ("n", 22, 27, 0.08, 0.0)], [(0, 1.0), (6, 0.5), (18, 0.15), (33, 0.5)], [(0, 1.3), (6, 0.9), (12, 0.5), (22, 0.3), (33, 0.1)])
+    return edge("ctTap", (0.18, 0.98, 0.25), "up", -0.46, (0.02, -0.22, 0.25), [("p", -5, 3, 0.09), ("n", 7, 16, 0.08, -0.04, 0.1), ("p", 9, 20, 0.02, 0.05, 0.1), ("n", 22, 27, 0.08, 0.0)], [(0, 1.0), (6, 0.5), (18, 0.15), (33, 0.5)], [(0, 1.3), (6, 0.9), (12, 0.5), (22, 0.3), (33, 0.1)])
 
 
 @move
@@ -323,7 +323,7 @@ def crowd(name, ball, grip, k1_, k2_, n=35, tuck=(24, 31), fwd=((0, 1.8), (A, 0.
 @move
 def ctBrace():
     # knows it is coming: takes it, and is a ball himself before the hit
-    return crowd("ctBrace", (0, 0.90, 0.31), "up", dict(h=(0, 0.46, 0), t=(0.06, 0, 0), b=(-0.05, 0, 0)), dict(h=(0, 0.355, -0.02), t=(0.66, 0, 0.25), b=(0.45, 0, 0.1)))
+    return crowd("ctBrace", (0, 0.90, 0.31), "up", dict(h=(0, 0.46, 0), t=(0.06, 0, 0), b=(-0.05, 0, 0)), dict(h=(0, 0.375, -0.02), t=(0.58, 0, 0.25), b=(0.34, 0, 0.1)))
 
 
 @move
@@ -346,7 +346,7 @@ def laid(name, kind, ball, grip, tr, shoves, hold, start, n=34, hands="lr", tuck
     for s in "pn":
         runs_arm(m, s)
     m = into(m, kind)
-    w = [(0, 0), (1, 0), (A - 2, 1), (n - 1, 1)]
+    w = [(0, 0), (A - 1, 1), (n - 1, 1)]
     o = {**on(ball, grip, hands), **(other or {})}
     c = on((0, 0.86, 0.21), grip if hands == "lr" else "hug", hands)
     for s, a in (("p", "l"), ("n", "r")):
@@ -362,7 +362,7 @@ def laid(name, kind, ball, grip, tr, shoves, hold, start, n=34, hands="lr", tuck
     if hasattr(m, "P"):
         u.P, u.yaw = m.P, m.yaw
     u.tuck(w=[(0, 0), (tuck[0], 0), (tuck[1], 1), (n - 1, 1)])
-    calm(u, most=0.135, turn=0.075)
+    calm(u, most=0.098, turn=0.055)
     GROUND.add(name)
     return done(name, u, tuck, hands != "lr")
 
