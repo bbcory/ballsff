@@ -78,7 +78,7 @@ describe("getting about the arcade way", () => {
       if (p.startsWith("nba"))
         for (const id of Object.keys(like)) for (const ball of [false, true]) {
           const w = new ArcadeWalk(0.3, add);
-          for (let i = 0; i < 40; i++) for (const x of w.step({ ...still, clock: i / 60, stand: id, ball, snap: i === 0 })) expect(Number.isFinite(x), id).toBe(true);
+          for (let i = 0; i < 40; i++) expect(w.step({ ...still, clock: i / 60, stand: id, ball, snap: i === 0 }).every(Number.isFinite), id).toBe(true);
         }
   });
   it("bounces the ball about once a stride, and takes it over to the safe hand by himself", () => {
@@ -181,7 +181,7 @@ describe("what an arcade man feels like doing", () => {
     expect(move(`l_${foot}2`).n).toBeGreaterThan(40);
     expect(pickFinish(m, s, true).id).toBe(`l_${foot}`);
   });
-  it.each([["dunk", 28, ""], ["dunk", 7, "oop"], ["dunk", 5, "put"], ["layup", 19, ""]])("has a good many of every %s, all of them here (%i%s)", (kind, least, how) => {
+  it.each([["dunk", 34, ""], ["dunk", 8, "oop"], ["dunk", 6, "put"], ["layup", 19, ""]])("has a good many of every %s, all of them here (%i%s)", (kind, least, how) => {
     const seen = new Set<string>();
     const p = (ath: number, ht: number) => ({ id: `d${ath}${ht}`, ht, a: { ath, hnd: 75 } }) as unknown as Parameters<typeof pickFinish>[0];
     for (const m of [p(92, 78), p(80, 83), p(74, 76)])

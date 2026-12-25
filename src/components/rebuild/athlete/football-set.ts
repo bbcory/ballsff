@@ -5,6 +5,7 @@
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { ARCADE, ARCADE_FILE, STRIDE, type ArcadeMove } from "./football-arcade-data";
 import { FOOTBALL, FOOTBALL_FILE, type FootballMove } from "./football-data";
+import { likeOf } from "./packs";
 
 export type SetMove = FootballMove | ArcadeMove;
 type Rows = Readonly<Record<string, readonly [number, number, 1?]>>;
@@ -25,7 +26,8 @@ const HEAVY = (["goWalk", "goJog", "goPound"] as const).map((g) => [g, pace(g)] 
 
 /** Rounds a second for a mix that covers `far` a round. */
 export const strideRate = (v: number, far: number) => Math.min(2.3, v / far);
-export const strideOf = (g: string) => STRIDE[g as Gait];
+/** (One from a pack covers what the core one it is like does.) */
+export const strideOf = (g: string) => STRIDE[g as Gait] ?? STRIDE[likeOf(g, "nfl") as Gait];
 
 /**
  * What his legs do at this speed: up to four ways of getting about and how much of each, and how fast he is

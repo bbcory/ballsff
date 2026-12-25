@@ -23,9 +23,20 @@ Only with the arcade look on. They show what the game has already decided; no re
 - `football-moves2.ts` picks. It answers null when a pack isn't here, and `football-moves.ts` picks as before.
 - Two men together (`Stage.together`): they walk to their places after the whistle, face each other, and both play the same move.
 
+## The scene before a game (`src/components/rebuild/gameday/pregame/`)
+
+Tunnel run, ring, line-up, then the first down: 5.8 seconds, only with the arcade look on. `opening.tsx` holds the rules for any
+sport (when it may play, the six-second limit, the tap that skips it and presses nothing else); `football-show.ts` holds
+football's three shots. A screen turns it on by giving `PlayField` an `opening` key, the game's own name. Only a franchise or
+one-off game and a career game do, and only before their first snap; online and practice give none, so it can't show there.
+It is left out without a word when the `nfl-pregame` file or the men aren't there 2.5 seconds after the field is, when the
+picture level has dropped below the second step, with reduced motion on, or once somebody has touched the screen.
+To drop it: take out the `opening` lines in the two game screens. For basketball: `useOpening(key, "nba", ...)` in its field and a
+show of its own, once `nba-pregame` passes.
+
 ## Not done
-- Before the game: made and checked, shown nowhere. The game has no scene before the kickoff for them.
+- Basketball has no scene before its games yet (its moves come first).
 - The four downfield blocks (`rc...`) pass the bar but are not picked: tried on ten runs, hands jumped where a block starts straight after another
   move (3.22 jumps per 1,000 against 3.10 without). Worth another try once a move can be started from the end of the last one.
-- Below the bar, so the game never picks them (135 of 138 pass): `brLean` (a hand jerks as the turn starts), `ctPickLow` (an arm in a big man's thigh),
-  `pgKnees` (still as drawn, but the game's own foot pin drags his feet between quick steps).
+- Below the bar on the joined branch, so the game never picks them (134 of 138 pass): `rlUnder` (0.17 jump), `ctAbove` (0.16 jump), both by a hair,
+  `ctPickLow` (an arm in a big man's thigh), `pgKnees` (still as drawn, but the game's own foot pin drags his feet between quick steps).

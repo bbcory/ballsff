@@ -9,9 +9,12 @@ import astand
 still = astand.make()
 import build
 import arcade
+import settle
 
 moves = {k: (v, False) for k, v in still.items()}
 moves.update({k: (v, k in arcade.GR) for k, v in arcade.make().items()})
+# (Every one of them made to stand up to the bar. The ways of getting about have their own exact feet.)
+moves = {k: (v if k.startswith("go") else [settle.settle(m) for m in v], g) for k, (v, g) in moves.items()}
 # (In packs, not here: build_packs.py.)
 for k in ("tkGang3", "tkFlip"):
     moves.pop(k, None)

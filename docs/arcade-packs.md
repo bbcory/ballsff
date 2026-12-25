@@ -49,6 +49,10 @@ and a big man, both ways round, all the way through and cut off part way. The li
 - **It decides.** A move that fails is never picked in a game: the core move it is `like` plays instead (`packs/not-yet.ts`, which checking a whole pack
   rewrites). The catalogue page still shows it, marked "Needs work". If you think the check is wrong about one, say so; don't work round it.
 - **It can't see** whether a move reads, has a wind-up, or looks good. Watch it in a real game at 844x390 too.
+- **Hands**: the game itself stops a wrist where a person's stops, so don't correct wrists by hand. The bar fails a wrist past its limit and
+  shoes through each other. It measures how long an empty arm is held out straight and an empty hand bent back (`STATS=1`: `plank`, `cocked`) but does
+  not judge them: a stiff-arm is out, and a blocker's palms are up, on purpose. Look for the others yourself.
+- **See the whole pack at once**: `sheet.html?pack=nba-dunks&n=11` (on the phone bench) draws every move at six moments, slim and heavy, with the bar's words.
 - **looks like X** means that even at its most different moment it is within 3.5 inches a joint of X, or X mirrored.
 - Give `go` for a move during which the game carries him (a layup, a juke), or his planted feet will be said to slide.
 - The game already keeps hands out of thighs, trunk and head, and carries a hand's or foot's speed from one move into the next. Draw the pose you mean;

@@ -1,11 +1,10 @@
 // Written by scripts/athlete/bar.ts: moves that do not pass yet. The game plays what each is like instead; the catalogue shows them.
 export default {
-  "nba-dunks": ["d_split", "d_ooptwo"],
-  "nba-layups": ["l_spin2"],
-  "nfl-catches": ["ctAbove"],
-  "nfl-coverage": ["ctPickLow"],
-  "nfl-jukes": ["juke7L", "juke7R", "juke8L", "juke8R", "juke9L", "juke9R", "juke10L", "juke10R", "juke11L", "juke11R", "spin4L", "spin4R", "spin5L", "spin5R", "truck4", "truck5", "stiff3", "hurdle2", "hurdle3"],
-  "nfl-pregame": ["pgKnees"],
-  "nfl-routes": ["rlUnder"],
+  "nfl-catches": ["ctLace", "ctHip", "ctDropIn", "ctThief", "ctAbove", "ctBackHip", "ctSwing"],
+  "nfl-cheer": ["clTurnPoint", "clNoNo", "clFan"],
+  "nfl-coverage": ["swJab", "cvRide", "ctPickSky", "ctPickLow"],
+  "nfl-jukes": ["hurdle2"],
+  "nfl-pregame": ["pgQuad", "pgCoin"],
+  "nfl-routes": ["rlUnder", "rlSell"],
   "nfl-tackles": ["tkGang3", "tkGang3b", "tkGang3c", "tkFlip", "tkFlipb"],
 } as Readonly<Record<string, readonly string[]>>;
