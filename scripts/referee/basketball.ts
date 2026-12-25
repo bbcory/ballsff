@@ -10,17 +10,30 @@ const from = (f: string) => import(/^[A-Z]:|^\//i.test(G) ? `${G}/${f}` : `${pro
 const [{ HoopSim, toPlayer, HZ }, { cueFor }, { CT }, { HostLink, GuestLink }] = await Promise.all(["sim", "arcade", "court", "net"].map(from));
 
 /** `average` is slower, misses half the cues and also has poorer habits. `slower` has the good player's habits. */
-export type Level = "good" | "late" | "slower" | "average" | "masher";
+export type Level = "good" | "agreed" | "theirgood" | "theiraverage" | "late" | "slower" | "average" | "masher";
 const SKILL = {
-  /** Reaction in seconds (middle, spread, least, most), cues missed, cues misread, how far off a release is (steps), what he settles for. */
-  good: { react: [0.26, 0.025, 0.22, 0.3], miss: 0.08, wrong: 0.07, release: 2.2, taste: 1.12 },
+  /**
+   * react: seconds (middle, spread, least, most). miss: share of cues let go by. wrong: share misread. green: how often he goes
+   * too soon. release: how far off, in steps. taste: points a shot must be worth. pump, pass, move: how readily he does each.
+   */
+  good: { react: [0.26, 0.025, 0.22, 0.3], miss: 0.08, wrong: 0.07, green: 0.05, release: 2.2, taste: 1.12, pump: 0.05, pass: 0.5, move: 0.4 },
   /** A good player in every way, 83 ms slower to react: what a slow line does to him if nothing makes up for it. */
-  late: { react: [0.343, 0.025, 0.303, 0.383], miss: 0.08, wrong: 0.07, release: 2.2, taste: 1.12 },
-  slower: { react: [0.37, 0.05, 0.28, 0.5], miss: 0.5, wrong: 0.15, release: 3.6, taste: 1.12 },
-  average: { react: [0.37, 0.05, 0.28, 0.5], miss: 0.5, wrong: 0.15, release: 5, taste: 0.92 },
+  late: { react: [0.343, 0.025, 0.303, 0.383], miss: 0.08, wrong: 0.07, green: 0.05, release: 2.2, taste: 1.12, pump: 0.05, pass: 0.5, move: 0.4 },
+  /** The average player the basketball chat and the referee agreed on (Dec 25, 2026). Neither changes him, or `good`, alone. */
+  agreed: { react: [0.34, 0.06, 0.24, 0.5], miss: 0.5, wrong: 0.15, green: 0.1, release: 4, taste: 1.12, pump: 0.05, pass: 0.5, move: 0.4 },
+  slower: { react: [0.37, 0.05, 0.28, 0.5], miss: 0.5, wrong: 0.15, green: 0.05, release: 3.6, taste: 1.12, pump: 0.05, pass: 0.5, move: 0.4 },
+  average: { react: [0.37, 0.05, 0.28, 0.5], miss: 0.5, wrong: 0.15, green: 0.18, release: 5, taste: 0.92, pump: 0.02, pass: 0.22, move: 0.3 },
+  /** The basketball chat's two people, as it described them (Dec 25, 2026): their numbers in this judge's players. */
+  theirgood: { react: [0.26, 0.033, 0.2, 0.36], miss: 0.15, wrong: 0.05, green: 0.03, release: 2.4, taste: 1.08, pump: 0.05, pass: 0.5, move: 0.4 },
+  theiraverage: { react: [0.34, 0.067, 0.24, 0.52], miss: 0.5, wrong: 0.2, green: 0.16, release: 4.5, taste: 0.98, pump: 0, pass: 0.35, move: 0.28 },
 } as const;
 const hyp = Math.hypot;
 
+/** FEET=auto: on defense both let the computer play their man's feet, and take the stick only to answer an arrow. */
+const FEET = process.env["FEET"] ?? "own";
+/** LEND=release,miss : the agreed average player has the good one's numbers for these, to see where the gap comes from. */
+const LEND = process.env["LEND"] ?? "";
+for (const k of LEND.split(",").filter(Boolean)) (SKILL.agreed as any)[k] = (SKILL.good as any)[k];
 class Person {
   log: any[] = [];
   delay = 15;
@@ -134,7 +147,7 @@ class Person {
     const taste = SKILL[this.level as Exclude<Level, "masher">].taste - Math.max(0, had - 3.5) * 0.09;
     if (worth > taste + (sharp ? 0 : this.bell() * 0.22)) return void (this.presses++, this.gave(), this.say((s) => s.shootDown(this.team)));
     // Show him the ball: a man close enough to jump may jump.
-    if (gap < 6 && had > 0.6 && had < 6 && !this.done.has(`pump${this.since}`) && this.rng.next() < (sharp ? 0.05 : 0.02)) {
+    if (gap < 6 && had > 0.6 && had < 6 && !this.done.has(`pump${this.since}`) && this.rng.next() < SKILL[this.level as Exclude<Level, "masher">].pump) {
       this.done.add(`pump${this.since}`);
       this.pump = true;
       this.gave();
@@ -142,7 +155,7 @@ class Person {
       return void this.say((s) => s.shootDown(this.team));
     }
     // A teammate with nobody on him, closer in or behind the line.
-    if (had > 0.9 && this.rng.next() < (sharp ? 0.5 : 0.22)) {
+    if (had > 0.9 && this.rng.next() < SKILL[this.level as Exclude<Level, "masher">].pass) {
       const free = (e: any) => Math.min(...v.ents.filter((d: any) => d.side === 1).map((d: any) => hyp(d.x - e.x, d.y - e.y)));
       const lane = (e: any) => Math.min(...v.ents.filter((d: any) => d.side === 1).map((d: any) => { const [dx, dy] = [e.x - me.x, e.y - me.y], u = Math.max(0.1, Math.min(0.95, ((d.x - me.x) * dx + (d.y - me.y) * dy) / (dx * dx + dy * dy || 1))); return hyp(me.x + dx * u - d.x, me.y + dy * u - d.y); }));
       const to = v.ents.filter((e: any) => e.side === 0 && e.i !== v.me).map((e: any) => ({ e, f: free(e) + (sharp ? 0 : this.bell() * 2) })).filter((m: any) => m.f > 6 && (!sharp || lane(m.e) > 3.2)).sort((a: any, b: any) => b.f - a.f)[0];
@@ -152,7 +165,7 @@ class Person {
     const side = foe && foe.x > me.x ? -1 : 1, [tx, ty] = [CT.rimX - me.x, CT.rimY - me.y], l = rim || 1;
     const bend = gap < 7 && rim > 6 ? 0.75 * side : 0;
     this.push(tx / l + bend, ty / l);
-    if (gap < 5.5 && had > 0.35 && this.rng.next() < (sharp ? 0.4 : 0.3)) {
+    if (gap < 5.5 && had > 0.35 && this.rng.next() < SKILL[this.level as Exclude<Level, "masher">].move) {
       const kinds = ["cross", "hesi", "between", "behind", "burst"] as const, k = Math.floor(this.rng.next() * 5);
       this.presses++;
       this.say((s) => s.dribble(this.team, sharp ? kinds[k] : undefined, side));
@@ -174,6 +187,9 @@ class Person {
       if (v.cue?.go) {
         const a = this.answers(`go${v.cue.id}`);
         if (a) return this.push(...((a === "right" ? [v.cue.go[2], v.cue.go[3]] : [-v.cue.go[2], -v.cue.go[3]]) as [number, number]));
+      } else if (FEET === "auto") {
+        // Thumb off the stick: the game keeps his man in front of the ball, as the doc says it does.
+        if (this.way[0] || this.way[1]) this.push(0, 0);
       } else if (this.c % (sharp ? 5 : 11) === 0) {
         const [rx, ry] = [CT.rimX - h.x, CT.rimY - h.y], l = hyp(rx, ry) || 1, off = Math.min(3.4, l * 0.5), t = (this.delay) / HZ;
         const [x, y] = [h.x + h.vx * t + (rx / l) * off - me.x - me.vx * t, h.y + h.vy * t + (ry / l) * off - me.y - me.vy * t], m = hyp(x, y);
@@ -187,7 +203,7 @@ class Person {
     // Green: somebody jumpy goes now. Gold: go.
     if (light === 1 && !this.done.has(`g${c.id}`)) {
       this.done.add(`g${c.id}`);
-      if (this.rng.next() < (sharp ? 0.05 : 0.18)) (this.done.add(c.id), this.presses++, c.act === "steal" ? this.say((s) => s.steal(this.team)) : this.say((s) => s.contest(this.team)));
+      if (this.rng.next() < SKILL[this.level as Exclude<Level, "masher">].green) (this.done.add(c.id), this.presses++, c.act === "steal" ? this.say((s) => s.steal(this.team)) : this.say((s) => s.contest(this.team)));
     }
     if (light !== 2) return;
     const a = this.answers(c.id);
@@ -204,7 +220,7 @@ const EDGE = Number(process.env["EDGE"] ?? 0);
 const RANK = Array.from({ length: 30 }, (_, t) => ({ t, v: roster(t, "").slice(0, 8).reduce((q, p) => q + (pack.players.find((x) => x.id === p.id)?.ovr ?? 0), 0) })).sort((x, y) => y.v - x.v).map((x) => x.t);
 /** `lag`: delay there and back in seconds for the first and second team. Whoever has any plays on a far phone: the app's own far copy of the game. */
 export function game(levels: [Level, Level], teams: [number, number], seed: number, lag: [number, number] = [0, 0]) {
-  const opts = () => ({ seed, off: [], teams: [roster(teams[0], "h"), roster(teams[1], "a")], mode: "game", quarter: Number(process.env["QUARTER"] ?? 3), human: [true, true], arcade: {} });
+  const opts = () => ({ seed, off: [], teams: [roster(teams[0], "h"), roster(teams[1], "a")], mode: "game", quarter: Number(process.env["QUARTER"] ?? 4), human: [true, true], arcade: {} });
   const s = new HoopSim(opts());
   if (!s.arcade) throw new Error("this copy has no arcade basketball");
   const far = LINK || lag[0] || lag[1] ? (lag[0] ? 0 : 1) : -1, there = Math.round(Math.max(...lag) * 30);
@@ -215,7 +231,7 @@ export function game(levels: [Level, Level], teams: [number, number], seed: numb
   let sentAt = 0;
   if (host) phone.apply(host.snap());
   let [lead, swaps, trips, was, heard] = [0, 0, 0, -1, 0];
-  const what: Record<string, number> = {};
+  const what: Record<string, number> = {}, by = [0, 0];
   let n = 0;
   for (; s.phase !== "final" && n < HZ * 60 * 40; n++) {
     if (host) {
@@ -231,26 +247,27 @@ export function game(levels: [Level, Level], teams: [number, number], seed: numb
       if (phone.ready(((n - sentAt) / HZ) * 1000)) ((sentAt = n), up.push({ at: n + there, x: phone.flush() }));
     }
     for (; heard < s.events.length; heard++) what[s.events[heard].k] = (what[s.events[heard].k] ?? 0) + 1;
-    if (s.offTeam !== was) (trips++, (was = s.offTeam));
+    if (s.offTeam !== was) (trips++, by[s.offTeam]!++, (was = s.offTeam));
     const l = Math.sign(s.score[0] - s.score[1]);
     if (l && l !== lead) (lead && swaps++, (lead = l));
   }
   if (s.phase !== "final") throw new Error(`a game that never ended (seed ${seed})`);
-  return { score: [s.score[0], s.score[1]] as [number, number], swaps, trips, what, secs: n / HZ, asks: P.map((p) => p.asks) };
+  return { score: [s.score[0], s.score[1]] as [number, number], swaps, trips, by, what, secs: n / HZ, asks: P.map((p) => p.asks) };
 }
+/** (Four quarters of four minutes, as ranked and casual matches are.) */
 export function pairing(a: Level, b: Level, n: number, seed0: number, far = 0) {
   let [w, l, t, swaps, close, secs, trips] = [0, 0, 0, 0, 0, 0, 0];
-  const pts = [0, 0], asks = [0, 0], what: Record<string, number> = {};
+  const pts = [0, 0], had = [0, 0], asks = [0, 0], what: Record<string, number> = {};
   for (let i = 0; i < n; i++) {
     const seat = (i >> 1) & 1, T = (i >> 2) % 30, X = RANK[(T % (30 - EDGE)) + EDGE]!, Y = RANK[T % (30 - EDGE)]!, g = game(seat ? [b, a] : [a, b], EDGE ? (seat ? [Y, X] : [X, Y]) : [T, T], seed0 + i, (far === 0 && LINK ? (seat ? [0, 1e-9] : [1e-9, 0]) : (far > 0) === (seat === 0) ? [Math.abs(far), 0] : [0, Math.abs(far)]) as [number, number]);
     const [me, he] = seat ? [g.score[1], g.score[0]] : g.score;
     me > he ? w++ : me < he ? l++ : t++;
-    pts[0]! += me; pts[1]! += he; swaps += g.swaps; close += Math.abs(me - he) <= 5 ? 1 : 0; secs += g.secs; trips += g.trips;
+    pts[0]! += me; pts[1]! += he; had[0]! += g.by[seat]!; had[1]! += g.by[1 - seat]!; swaps += g.swaps; close += Math.abs(me - he) <= 5 ? 1 : 0; secs += g.secs; trips += g.trips;
     asks[0]! += g.asks[seat]!; asks[1]! += g.asks[1 - seat]!;
     for (const k in g.what) what[k] = (what[k] ?? 0) + g.what[k]!;
   }
   const p = (w + t / 2) / n, e = 1.96 * Math.sqrt((p * (1 - p)) / n);
-  return `${EDGE ? `[${EDGE} places worse] ` : ""}${a}${far || LINK ? ` (far phone, ${far * 1000} ms there and back)` : ""} v ${b}: ${(p * 100).toFixed(1)}% (±${(e * 100).toFixed(1)})  won ${w} lost ${l} tied ${t} | points ${(pts[0]! / n).toFixed(1)}-${(pts[1]! / n).toFixed(1)} | ${(secs / n / 60).toFixed(1)} min, ${(trips / n).toFixed(0)} trips | lead changes ${(swaps / n).toFixed(1)}, within 5: ${((close / n) * 100).toFixed(0)}% | seconds between cues on defense ${(secs / asks[0]!).toFixed(1)} / ${(secs / asks[1]!).toFixed(1)}\n   per game: ${Object.entries(what).sort((x, y) => y[1] - x[1]).slice(0, 14).map(([k, v]) => `${k} ${(v / n).toFixed(1)}`).join(", ")}`;
+  return `${LEND ? `[average borrows: ${LEND}] ` : ""}${FEET === "auto" ? "[feet left to the game] " : ""}${EDGE ? `[${EDGE} places worse] ` : ""}${a}${far || LINK ? ` (far phone, ${far * 1000} ms there and back)` : ""} v ${b}: ${(p * 100).toFixed(1)}% (±${(e * 100).toFixed(1)})  won ${w} lost ${l} tied ${t} | points ${(pts[0]! / n).toFixed(1)}-${(pts[1]! / n).toFixed(1)} | ${(secs / n / 60).toFixed(1)} min, ${(trips / n).toFixed(0)} trips | points a trip: ${(pts[0]! / had[0]!).toFixed(3)} attacking, ${(pts[1]! / had[1]!).toFixed(3)} given up | lead changes ${(swaps / n).toFixed(1)}, within 5: ${((close / n) * 100).toFixed(0)}% | seconds between cues on defense ${(secs / asks[0]!).toFixed(1)} / ${(secs / asks[1]!).toFixed(1)}\n   per game: ${Object.entries(what).sort((x, y) => y[1] - x[1]).slice(0, 14).map(([k, v]) => `${k} ${(v / n).toFixed(1)}`).join(", ")}`;
 }
 if (import.meta.main) {
   const [a = "good", b = "masher", n = "200", s = "880000", far = "0"] = process.argv.slice(2);
