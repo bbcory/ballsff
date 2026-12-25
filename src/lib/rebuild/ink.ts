@@ -4,11 +4,11 @@
  */
 import { NBA_INK, NFL_INK } from "./ink-data";
 
-export type InkMuch = "full" | "upper" | "lower" | "few";
+export type InkMuch = "dark" | "full" | "upper" | "lower" | "few";
 export type InkWhere = Partial<
   Record<"armL" | "armR" | "neck" | "chest" | "legL" | "legR", InkMuch>
 >;
-const ARM: Record<string, InkMuch> = { s: "full", u: "upper", l: "lower", m: "few" };
+const ARM: Record<string, InkMuch> = { d: "dark", s: "full", u: "upper", l: "lower", m: "few" };
 
 let table: Map<string, InkWhere> | null = null;
 /** "ss", "0u", "smnL"…: his left arm, his right arm, then n neck, c top of the chest, L/R a few on that leg. */

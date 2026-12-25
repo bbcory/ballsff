@@ -1,9 +1,10 @@
 # Players with tattoos anybody watching can see: only where and how much, never what. name = code, a line a group.
-# code: left arm, right arm (s full sleeve, u upper, l lower, m a few, 0 none), then n neck, c top of the chest, L/R that leg.
+# code: left arm, right arm (d full sleeve on a dark ground, s full sleeve, u upper, l lower, m a few, 0 none), then n neck, c top of the chest, L/R that leg.
 # (p) after a line = seen on the headshots the app shows (Dec 25, 2026): NBA shoulders and necks, NFL only necks and chests. A shoulder with ink is "u" or "m": what is further down the arm, and every NFL arm, is general knowledge. (A photo's left is his right.)
 # Both shoulders covered in the photo, or known for sleeves = s. Not sure = not here. Made into src/lib/rebuild/ink-data.ts by ink.ts.
 [nfl]
-ssnc: Maxx Crosby, Calvin Ridley, Kendrick Bourne (p)
+ddnc: Maxx Crosby, Kendrick Bourne (p)
+ssnc: Calvin Ridley (p)
 ssn: Jack Jones, Jameson Williams, Stefon Diggs, Keisean Nixon, Trent Brown (p)
 ssc: CeeDee Lamb, Budda Baker (p)
 00nc: Xavier McKinney, Byron Murphy II, Carl Granderson (p)
@@ -16,10 +17,12 @@ mm: Davante Adams, Micah Parsons, Geno Smith, Jalen Ramsey, Kyren Williams, Tee 
 uu: Derrick Henry
 ss: Tyreek Hill, Josh Jacobs, Alvin Kamara, DeAndre Hopkins, Mike Evans, Keenan Allen, DK Metcalf, A.J. Brown, Deebo Samuel Sr., Trent Williams, Derwin James, Trevon Diggs, Marshon Lattimore, Rhamondre Stevenson, David Montgomery, Joe Mixon, Isiah Pacheco, Odell Beckham Jr., Taylor Decker, Tank Dell, C.J. Gardner-Johnson, Jamal Adams, Darren Waller, Zay Flowers
 [nba]
-ssnc: LaMelo Ball, Brandon Ingram, Kyle Kuzma (p)
+ddnc: Kyle Kuzma (p)
+ssnc: LaMelo Ball, Brandon Ingram (p)
+dd: John Collins, Saddiq Bey (p)
 ssnLR: Jordan Clarkson (p)
 ssc: Damian Lillard (p)
-ss: LeBron James, Kyrie Irving, Ja Morant, Fred VanVleet, Dejounte Murray, Saddiq Bey, John Collins, Kelly Oubre Jr., DeMar DeRozan, Davion Mitchell, Devin Vassell, Mitchell Robinson, Kevin Porter Jr., Bones Hyland, Miles Bridges, Javon Small, Bradley Beal, Jamal Shead, Dennis Schroder, Anfernee Simons, DeAndre Jordan, Malik Monk, Jordan Miller, Marcus Smart, Taurean Prince, Cam Whitmore, Jose Alvarado, Tolu Smith, Alijah Martin, Jordan Hawkins, Jaden Hardy, Izaiyah Nelson (p)
+ss: LeBron James, Kyrie Irving, Ja Morant, Fred VanVleet, Dejounte Murray, Kelly Oubre Jr., DeMar DeRozan, Davion Mitchell, Devin Vassell, Mitchell Robinson, Kevin Porter Jr., Bones Hyland, Miles Bridges, Javon Small, Bradley Beal, Jamal Shead, Dennis Schroder, Anfernee Simons, DeAndre Jordan, Malik Monk, Jordan Miller, Marcus Smart, Taurean Prince, Cam Whitmore, Jose Alvarado, Tolu Smith, Alijah Martin, Jordan Hawkins, Jaden Hardy, Izaiyah Nelson (p)
 0sc: Steven Adams (p)
 ssn: Quenton Jackson (p)
 mmn: Robert Williams III (p)

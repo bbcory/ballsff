@@ -9,7 +9,7 @@ const bad: string[] = [];
 let sport = "";
 for (const l of readFileSync("scripts/rebuild-nfl/looks/ink.txt", "utf8").split(/\r?\n/)) {
   if (/^\[/.test(l)) sport = l.slice(1, 4);
-  const m = /^([suml0]{2}[ncLR]*): (.+?)( \(p\))?$/.exec(l);
+  const m = /^([dsuml0]{2}[ncLR]*): (.+?)( \(p\))?$/.exec(l);
   if (!m) {
     if (l && !/^[#[]/.test(l)) bad.push(`what is this: ${l}`);
     continue;
@@ -27,7 +27,7 @@ writeFileSync(
   "src/lib/rebuild/ink-data.ts",
   `/**
  * Which real players have tattoos anybody can see: league id · where and how much, never what they are (Dec 25, 2026).
- *   left arm, right arm (s full sleeve, u upper, l lower, m a few, 0 none), then n neck, c top of the chest, L/R that leg.
+ *   left arm, right arm (d full and dark, s full sleeve, u upper, l lower, m a few, 0 none), then n neck, c top of the chest, L/R that leg.
  * Made by scripts/rebuild-nfl/looks/ink.ts from ink.txt, where the names are. Change it there. No line = no tattoos.
  */
 export const NBA_INK = \`
