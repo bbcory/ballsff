@@ -13,6 +13,8 @@ export interface ArcadeNow {
   /** The big thing to do: which set of buttons is up. */
   mode: "" | "run" | "catch" | "pass" | "rush" | "cover" | "ball" | "tackle";
   dodge: boolean;
+  /** Time to think about getting rid of it: held long enough, or somebody is close. */
+  away: boolean;
   jump: boolean;
   /** Near the goal line the hurdle's button dives; a quarterback on the run slides. */
   down: "hurdle" | "dive" | "slide";
@@ -22,14 +24,14 @@ export interface ArcadeNow {
   heat: number;
   lit: boolean;
 }
-export const NOTHING: ArcadeNow = { mode: "", dodge: false, jump: false, down: "hurdle", swap: false, heat: 0, lit: false };
+export const NOTHING: ArcadeNow = { mode: "", dodge: false, away: false, jump: false, down: "hurdle", swap: false, heat: 0, lit: false };
 
 export function arcadeNow(s: PlaySim, side: "o" | "d", mine: boolean): ArcadeNow {
   const heat = Math.floor(s.heat[side] * 10 + 1e-6);
   const base = { ...NOTHING, heat, lit: s.lit[side] };
   if (s.result || s.phase === "pre" || s.phase === "motion") return base;
   if (side === "o") {
-    if (s.phase === "live") return { ...base, mode: "pass", dodge: !!s.rusher };
+    if (s.phase === "live") return { ...base, mode: "pass", dodge: !!s.rusher, away: s.t > 2.3 || s.pressure > 0.55 };
     if (s.phase === "air") return { ...base, mode: mine ? "catch" : "" };
     const c = s.phase === "run" ? s.carrier() : undefined;
     if (!c || !mine) return base;
@@ -48,8 +50,10 @@ export function arcadeNow(s: PlaySim, side: "o" | "d", mine: boolean): ArcadeNow
   if (s.phase === "live") return { ...base, mode: "cover", jump: s.canJump };
   return { ...base, mode: s.phase === "air" ? "ball" : "tackle", swap };
 }
-export const nowKey = (n: ArcadeNow) => `${n.mode}|${n.dodge}|${n.jump}|${n.down}|${n.swap}|${n.heat}|${n.lit}`;
+export const nowKey = (n: ArcadeNow) => `${n.mode}|${n.dodge}|${n.away}|${n.jump}|${n.down}|${n.swap}|${n.heat}|${n.lit}`;
 
+/** The answer to each way a tackler comes, as a move of the thumb. */
+const SWIPES = { low: { mark: "↑", word: "LOW" }, square: { mark: "↔", word: "SQUARE" }, side: { mark: "●", word: "SIDE: TAP" }, wrap: { mark: "●", word: "WRAP: TAP" } } as const;
 const GOLD = "#ffd21f";
 const WHITE = "#ffffff";
 /** A tag over a man: a shape, a word, and a bar that runs out as he gets there. */
@@ -74,7 +78,7 @@ function tag(c: CanvasRenderingContext2D, x: number, y: number, mark: string, wo
   c.fillRect(x - w / 2 + 2, y + 9, (w - 6) * Math.max(0, Math.min(1, left)), 3);
 }
 
-export function drawArcade(c: CanvasRenderingContext2D, st: Stage, sim: PlaySim, o: { side: "o" | "d"; mine: boolean; w: number; h: number; clock: number }) {
+export function drawArcade(c: CanvasRenderingContext2D, st: Stage, sim: PlaySim, o: { /** The runner is played with swipes: the tag says which. */ swipe?: boolean; side: "o" | "d"; mine: boolean; w: number; h: number; clock: number }) {
   if (sim.result) return;
   const over = (id: string, up = 24): [number, number] | null => {
     const p = st.headOf(id);
@@ -85,7 +89,7 @@ export function drawArcade(c: CanvasRenderingContext2D, st: Stage, sim: PlaySim,
     if (w) {
       const p = over(w.id);
       // (A person on defense shows nothing until he commits.)
-      const s = w.how === "wrap" ? { mark: "●", word: "WRAP" } : SHAPE[w.how];
+      const s = o.swipe ? SWIPES[w.how] : w.how === "wrap" ? { mark: "●", word: "WRAP" } : SHAPE[w.how];
       // Off the runner's own head and name: out to the side the tackler is on.
       const run = sim.ball.held ? st.headOf(sim.ball.held) : null;
       if (p && run?.[3] && Math.abs(p[0] - run[0]) < 92 && p[1] > run[1] - 40 && p[1] < run[1] + 34) p[0] = Math.max(52, Math.min(o.w - 52, run[0] + (p[0] < run[0] ? -92 : 92)));

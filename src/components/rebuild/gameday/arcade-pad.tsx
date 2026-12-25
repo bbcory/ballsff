@@ -14,7 +14,17 @@ const glass = `${round} jp-glass text-foreground/90`;
 const Sub = ({ children }: { children: ReactNode }) => <span className="mt-0.5 max-w-[64px] text-center font-sans text-[9px] font-bold uppercase leading-[1.1] tracking-wide opacity-85">{children}</span>;
 const Mark = ({ children }: { children: string }) => <span aria-hidden className="mb-0.5 text-[13px] leading-none">{children}</span>;
 
-export function ArcadePad({ now, tell, sim, ring, one }: { /** Career: he plays one man, so there is nobody to switch to. */ one: boolean; now: ArcadeNow; tell: 0 | 1 | 2; sim: () => PlaySim | null; ring: Ref<HTMLSpanElement> }) {
+/** What the right thumb does, for the first few runs. */
+function SwipeHint() {
+  return (
+    <div className="pointer-events-none jp-glass animate-in fade-in rounded-2xl px-3 py-2 font-display text-[13px] uppercase leading-[1.35] text-foreground duration-200">
+      <div>↔ Juke · ↑ Hurdle · ↓ Brakes</div>
+      <div>⟳ Spin · ● Tap: power</div>
+    </div>
+  );
+}
+
+export function ArcadePad({ now, tell, sim, ring, one, swipes, hint, air }: { /** The runner is played with swipes: no buttons. */ swipes: boolean; hint: boolean; /** The man the ball is going to is open. */ air: boolean; /** Career: he plays one man, so there is nobody to switch to. */ one: boolean; now: ArcadeNow; tell: 0 | 1 | 2; sim: () => PlaySim | null; ring: Ref<HTMLSpanElement> }) {
   const press = (f: (s: PlaySim) => unknown) => () => {
     const s = sim();
     if (s) f(s);
@@ -25,6 +35,7 @@ export function ArcadePad({ now, tell, sim, ring, one }: { /** Career: he plays 
       {now.swap && <Sub>closer</Sub>}
     </button>
   );
+  if (now.mode === "run" && swipes) return hint ? <SwipeHint /> : null;
   if (now.mode === "run")
     return (
       <div className="grid grid-cols-3 grid-rows-3 place-items-center" style={{ width: 196, height: 172 }}>
@@ -46,26 +57,30 @@ export function ArcadePad({ now, tell, sim, ring, one }: { /** Career: he plays 
         </button>
       </div>
     );
-  if (now.mode === "catch") return <CareerPad mode="catch" tell={0} sim={sim} ring={ring} />;
+  if (now.mode === "catch") return <CareerPad mode="catch" tell={0} sim={sim} ring={ring} two={air ? 2 : 1} />;
   if (now.mode === "rush") return <CareerPad mode="rush" tell={tell} sim={sim} />;
   if (now.mode === "cover")
     return (
       <div className="flex items-end gap-2">
         {swap}
-        <button type="button" onPointerDown={press((s) => s.jump())} aria-disabled={!now.jump} className={`${main} h-[92px] w-[92px] text-xl ${now.jump ? "" : "opacity-45"}`}>
-          JUMP
-          <Sub>the route</Sub>
-        </button>
+        {now.jump && (
+          <button type="button" onPointerDown={press((s) => s.jump())} className={`${main} h-[92px] w-[92px] text-xl`}>
+            JUMP
+            <Sub>the route</Sub>
+          </button>
+        )}
       </div>
     );
   if (now.mode === "ball")
     return (
       <div className="flex items-end gap-2">
-        {swap}
-        <button type="button" onPointerDown={press((s) => s.playBall(1))} className={`${second} h-[72px] w-[72px] text-base`}>
-          PICK
-          <Sub>all or nothing</Sub>
-        </button>
+        {/* (Somebody else is closer: that is the press. Otherwise the choice is how he goes for it.) */}
+        {now.swap && swap ? swap : (
+          <button type="button" onPointerDown={press((s) => s.playBall(1))} className={`${second} h-[72px] w-[72px] text-base`}>
+            PICK
+            <Sub>all or nothing</Sub>
+          </button>
+        )}
         <button type="button" onPointerDown={press((s) => s.playBall(0))} className={`${main} relative h-[92px] w-[92px] text-xl`}>
           <span ref={ring} className="pointer-events-none absolute inset-0 rounded-full border-[3px] border-white" />
           SWAT
@@ -76,11 +91,12 @@ export function ArcadePad({ now, tell, sim, ring, one }: { /** Career: he plays 
   if (now.mode === "tackle")
     return (
       <div className="flex items-end gap-2">
-        {swap}
-        <button type="button" onPointerDown={press((s) => s.wrap())} className={`${second} h-[76px] w-[76px] text-base`}>
-          <Mark>■</Mark>WRAP
-          <Sub>beats a cut</Sub>
-        </button>
+        {now.swap && swap ? swap : (
+          <button type="button" onPointerDown={press((s) => s.wrap())} className={`${second} h-[76px] w-[76px] text-base`}>
+            <Mark>■</Mark>WRAP
+            <Sub>beats a cut</Sub>
+          </button>
+        )}
         <button type="button" onPointerDown={press((s) => s.lunge())} className={`${main} h-[92px] w-[92px] text-xl`}>
           <Mark>●</Mark>HIT
           <Sub>beats power</Sub>
@@ -100,6 +116,8 @@ export function ArcadeMeter({ now, fire }: { now: ArcadeNow; fire: () => void })
         FIRE
       </button>
     );
+  // (It is only worth looking at when it is nearly there.)
+  if (now.heat < 7) return null;
   return (
     <div className="pointer-events-none mb-1.5 w-[118px]" role="meter" aria-label="Fire" aria-valuemin={0} aria-valuemax={10} aria-valuenow={now.heat}>
       <div className="flex gap-[2px]">

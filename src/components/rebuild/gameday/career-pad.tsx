@@ -28,7 +28,7 @@ const main = `${round} h-[92px] w-[92px] bg-primary text-xl text-primary-foregro
 const second = `${round} h-[68px] w-[68px] border-2 border-primary/80 bg-background/80 text-sm text-primary`;
 const Sub = ({ children }: { children: string }) => <span className="mt-1 max-w-[60px] text-center font-sans text-[9px] font-bold uppercase leading-[1.1] tracking-wide opacity-85">{children}</span>;
 
-export function CareerPad({ mode, tell, sim, ring }: { mode: PadMode; tell: 0 | 1 | 2; sim: () => PlaySim | null; ring?: React.Ref<HTMLSpanElement> | undefined }) {
+export function CareerPad({ mode, tell, sim, ring, two }: { /** Arcade: only the one other way to catch it that fits (1 = go up, 2 = in stride). */ two?: 1 | 2 | undefined; mode: PadMode; tell: 0 | 1 | 2; sim: () => PlaySim | null; ring?: React.Ref<HTMLSpanElement> | undefined }) {
   const press = (f: (s: PlaySim) => unknown) => () => {
     const s = sim();
     if (s) f(s);
@@ -51,14 +51,18 @@ export function CareerPad({ mode, tell, sim, ring }: { mode: PadMode; tell: 0 | 
     return (
       <div className="flex items-end gap-2">
         <div className="flex flex-col gap-2">
-          <button type="button" onPointerDown={press((s) => s.grab(1))} className={second}>
-            GO UP
-            <Sub>win it</Sub>
-          </button>
-          <button type="button" onPointerDown={press((s) => s.grab(2))} className={second}>
-            RUN
-            <Sub>in stride</Sub>
-          </button>
+          {two !== 2 && (
+            <button type="button" onPointerDown={press((s) => s.grab(1))} className={second}>
+              GO UP
+              <Sub>win it</Sub>
+            </button>
+          )}
+          {two !== 1 && (
+            <button type="button" onPointerDown={press((s) => s.grab(2))} className={second}>
+              RUN
+              <Sub>in stride</Sub>
+            </button>
+          )}
         </div>
         <button type="button" onPointerDown={press((s) => s.grab(0))} className={`${main} relative`}>
           <span ref={ring} className="pointer-events-none absolute inset-0 rounded-full border-[3px] border-white" />

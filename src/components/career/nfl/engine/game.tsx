@@ -11,7 +11,7 @@ import { ResultBanner } from "@/components/rebuild/gameday/banner";
 import { kitFor, kitForDefense, PERK_TAGS } from "@/components/rebuild/gameday/draw";
 import { LineBar, MotionTell, type Tray } from "@/components/rebuild/gameday/line-bar";
 import { PlayField, type FieldPhase } from "@/components/rebuild/gameday/play-field";
-import { useJumpPrefs } from "@/components/rebuild/gameday/prefs";
+import { MovesPicker, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
 import { GameScreen as Screen } from "@/components/rebuild/gameday/sideways";
 import { POS_LABEL } from "@/lib/rebuild/positions";
 import { LOOK_NAME, type Slot } from "@/lib/rebuild/play/design";
@@ -45,7 +45,7 @@ const HOW: Record<FootballPos, string[]> = {
 
 /** The arcade way to play adds these (docs/arcade-gameplay-football.md). */
 const HOW_ARCADE: Record<"ball" | "def", string> = {
-  ball: "With the ball, match the shape over the tackler: ▲ HURDLE, ■ JUKE, ● POWER. Press just before he gets there.",
+  ball: "With the ball, the left thumb steers and the right thumb moves him: swipe sideways to juke, up to hurdle, down to brake, circle to spin, tap for power. The tackler shows which one beats him. Go just before he gets there.",
   def: "A runner shows what he'll do next. CUT: WRAP him. POWER: HIT him.",
 };
 
@@ -171,6 +171,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
                 <li key={x}>{x}</li>
               ))}
             </ul>
+            {sess.arcade && !onD && <MovesPicker value={prefs.moves ?? "swipe"} onChange={(moves) => setPrefs({ moves })} />}
             {job === "skill" && (
               <button type="button" role="switch" aria-checked={!!prefs.routeHelp} onClick={() => setPrefs({ routeHelp: !prefs.routeHelp })} className="mt-3 flex min-h-11 w-full items-center justify-between gap-3 rounded-lg bg-secondary px-3 py-2 text-left">
                 <span>

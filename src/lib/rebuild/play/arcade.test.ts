@@ -396,6 +396,21 @@ describe("arcade football: person against person", () => {
       expect(s.juke(1)).toBe(false);
     }
   });
+  it("the brakes (a juke to neither side) stop him where he is, count as a cut, and replay", () => {
+    const run = (dir: number | null) => {
+      const s = facing(0.5);
+      const from = s.carrier()!.y;
+      if (dir !== null) expect(s.juke(dir)).toBe(true);
+      s.step();
+      const cue = s.cue;
+      for (let i = 0; i < 13 && !s.result; i++) s.step();
+      return { gone: (s.carrier() ?? s.byId.get(s.result!.target!)!).y - from, cue, last: s.inputs.filter((i) => i[2] === "juke").pop() };
+    };
+    const [on, brakes] = [run(null), run(0)];
+    expect(brakes.gone).toBeLessThan(on.gone - 0.3);
+    expect(brakes.cue).toBe("cut");
+    expect(brakes.last?.[3]).toBe(0);
+  });
   it("the passer's eyes are where he really pulls", () => {
     const s = new PlaySim(spot(2, { o: 0, d: 0 }, { play: PASS_PLAYS[0]! }));
     s.snap();

@@ -31,6 +31,24 @@ The nearest free tackler shows how he is coming about half a second before he ar
 - POWER into a man who is square lowers the shoulder: a big back can, a small one can't.
 - DIVE takes the hurdle's button near the goal line; a quarterback who has taken off gets SLIDE. A flick down still does both.
 
+**The right thumb (Dec 25, 2026).** No buttons for the ball carrier: anywhere on the right half, swipe left or right to juke that way, up
+to hurdle (dive at the goal line), down to hit the brakes (a quarterback slides), circle to spin, tap for power. Anywhere on the left half
+steers. The tag at the tackler says which one beats him: ↑ LOW, ↔ SQUARE, ● SIDE: TAP. The old buttons are a choice in the settings.
+- `gameday/swipe.ts` reads it. A swipe speaks as soon as its direction is clear, a tap when the thumb lifts. What tells a circle from a
+  swipe is the bend. `swipe.test.ts` tries thousands of generated paths; they are made to look like thumbs, they are not recorded ones.
+- The brakes are `juke(0)`: a cut like any other, to neither side.
+- There is no sprint and no "protect the ball" in the game, so holding does nothing.
+
+**A handoff in a career game.** The quarterback's stick used to go on steering the man he had handed it to: a thumb still pulled back sent
+him backwards every time (about 50 yards), one held sideways took him out of bounds three times in four
+(`scripts/gameday/run-study.ts`). The screen no longer passes it on, and `CareerDown.step` lets go of it as well. Left alone the computer's
+runner was never the problem: 5.1 yards a carry, no ground given, out of bounds 1 run in 1,000.
+
+**What's on the screen (arcade).** At most two things under the right thumb, only what can be used now. Pass: LOB / BULLET, and DODGE or
+THROW AWAY when it's time (aim lock is in the settings). Catch: CATCH and the one other way that fits. Coverage: SWITCH, JUMP when there is
+a route to jump. Ball in the air: SWAT and PICK, or SWITCH when a teammate is closer. Tackle: HIT and WRAP, or SWITCH. The meter shows when
+it's seven tenths full. Still three: getting off a block (BULL, INSIDE, SPEED).
+
 ## Passing
 Unchanged, plus two things.
 - **DODGE** shows up when a free rusher is about to hit your quarterback. Timed, the rusher flies by. The second one in a down is worth half.
@@ -84,22 +102,21 @@ after contact doesn't count for either player.
 - A defender's phone is told when his own man is about to meet the runner. Without it the CUT / POWER cue never showed on the far phone
   (found Dec 25, 2026).
 
-Whole matches between equals over the real messages, uneven delay, all delays EACH WAY.
-No delay (the all-modes chat, 841 matches a line, give or take 3 points): far player wins 43%, against 50.5% with both on the real down.
-With delay (226 matches a line, give or take 6):
-| Each way | Host's picture late by at most | Far player wins |
-|---|---|---|
-| 75 ms | 75 ms, as it was | 38% |
-| 75 ms | 117 ms | 43% |
-| 75 ms | 150 ms (the whole trip), as it is set | 51% |
-| 150 ms | 75 ms, as it was | 30% |
-| 150 ms | 117 ms | 40% |
-| 150 ms | 150 ms, as it is set | 37% |
+Whole matches between equals over the real messages, uneven delay, all delays EACH WAY. Measured by the all-modes chat
+(`lag-foot.ts` on `claude/arcade-modes`) on 9ffc31b, about 440 mirrored matches a line, give or take 4 or 5 points:
+| Each way | Lost messages | Far player wins | His catches / swats / picks that count |
+|---|---|---|---|
+| 0 | 0 | 42% | |
+| 75 ms | 0 | 37% | 98 / 97 / 97% |
+| 75 ms | 2% | 39% | |
+| 150 ms | 0 | 36% | 96 / 93 / 96% |
+| 150 ms | 2% | 33% | 94 / 90 / 89% |
 
-Of the far player's presses, 97% of catches, 84% of swats and 88% of picks count at 75 ms each way, and 95%, 81% and 86% at 150.
-Every press that was refused with the ball up had been made after the ball landed on his own screen, mostly on short throws.
-**As it is set the first delay target is met (45 to 55%), the second (40%) not quite.** The earlier 51.7% and 43.3% came from a model that skipped
-the far phone's copy of the down, so don't use them.
+With both people on the real down it is 50.5%. **Neither delay target is met** (45 to 55% at 75, 40% at 150), and part of the handicap is
+there with no delay at all. The timed presses are no longer the main cause.
+Letting the host's picture run later helps the far player on the same matches (38 to 51% at 75 ms, up to 75 against up to 150 ms late), but
+that test sent steering and buttons on separate lines, which was too kind to him: trust the direction, not the 51%.
+Older figures (51.7%, 43.3%) skipped the far phone's own copy of the down: don't use them.
 
 ## The meter
 Both sides have one, and it fills only by doing things: beating a tackler, a timed catch, a perfect ball, a big hit, a swat, a
