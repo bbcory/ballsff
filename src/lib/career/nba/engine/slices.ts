@@ -42,7 +42,7 @@ const SECOND_WORTH = 1.1;
 const HOT: Record<string, BadgeId[]> = {
   "hot.fin": ["posterizer", "lobfin", "hops", "acrobat"],
   "pure.fin": ["acrobat", "contact", "foulmagnet", "posterizer", "floater"],
-  "hot.sht": ["deadeye", "pullup", "middy"],
+  "hot.sht": ["deadeye", "pullup", "middy", "window"],
   "pure.sht": ["limitless", "deadeye", "catch", "window", "pullup"],
   "hot.ply": ["ankle", "quick", "tight"],
   "pure.ply": ["dimer", "needle", "floor", "ankle"],
