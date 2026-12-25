@@ -3000,7 +3000,7 @@ export class Stage {
       this.freed = true;
       this.loose = { p: holder.hand.clone(), v: new THREE.Vector3(b.x > HALF ? 19 : -19, 9, -9) };
     }
-    if (holder?.doing === "clSpike" && holder.through > 0.36 && !this.freed) {
+    if (holder?.doing === "clSpike" && holder.through > (arcadeMoves() ? 0.33 : 0.36) && !this.freed) {
       this.freed = true;
       this.loose = { p: holder.hand.clone(), v: new THREE.Vector3(Math.sin(holder.heading) * 3, -17, -Math.cos(holder.heading) * 3) };
     }

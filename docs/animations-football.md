@@ -72,3 +72,33 @@ a glitch. The ball's trips between hands are `Stage.hop`.
 - Merging it: only import lines conflict in `stage3d.ts` and `player3d.ts` (keep both sides' lines). No joint had to move.
 - To look at at that merge: a blocker's or a side tackler's foot sometimes jumps for one frame (`check.html?new=1`), linemen's
   stances and blocks (still the old drawn ones), and catches with the new hands.
+
+# The arcade set (Dec 25, 2026)
+Same move names, drawn for `docs/arcade-style.md`: wide, low, wound up, hit hard and held. Behind `arcadeOn()`
+(`src/lib/rebuild/arcade.ts`), off for everybody; `?arcade=1` turns it on in one browser. `athlete/football-set.ts` picks the set
+once, and only that one is downloaded: 454 KB, against 400 KB for the ordinary one.
+
+| File (`scripts/athlete/football/`) | What |
+|---|---|
+| `act.py` | The way of drawing: whole-body poses on a clock, every part on a spring, planted feet left alone |
+| `astand.py` | Stances (five ways along the offensive line), blocks, waiting, the pocket, and seven ways of getting about |
+| `acheer.py` | Celebrations and signals |
+| `arcade.py` | Throws, handoffs, kicks; and every other move of the ordinary set made again deeper, wider and harder |
+| `build_arcade.py` | Packs it: `sh run.sh astand`, `sh run.sh arcade`, then this one in Blender |
+| `phone.html` | Whole downs as a phone shows them (844x390); `arcade=0` or `1`, `moves=1`, `to=<folder>` to film |
+
+What differs in the game when it is on:
+- Running is drawn, not recorded: `gaits()` mixes the seven strides by speed and direction (`Athlete.strides`).
+- A throw leaves his hand at frame 8, not 4, up to 0.2 s after the game has thrown it (0.12 s in the ordinary set); the ball then
+  catches up with its flight. Where and when it lands is the game's, unchanged. Lining up a throw winds him up (`pkAim`).
+- Linemen side by side never stand alike. It goes by the spot of the ball, never by the play, so it gives nothing away.
+- Two men of a side in one spot are drawn shoulder to shoulder.
+
+Drawn from nothing: stances, blocks, running, throws, handoffs, celebrations, signals. Made bolder from the ordinary set by rule:
+catches, jukes, spins, trucks, stiff-arms, dives, tackles, rushes, swats, getting up, kicks.
+
+Measured with `check.html`: 40 plays, 5 seconds after each, arcade on: joints that jump 4.6 per 1,000 men and frames (ordinary
+set: 2.5 over 12 plays), mostly quick hands; a foot on the grass moving anyway 0.28 heights a second (0.30). With the switch off,
+those 12 plays gave exactly the same report as the code before it.
+
+Not looked at: an iPhone, an online game on two phones, the sculpted arcade player.

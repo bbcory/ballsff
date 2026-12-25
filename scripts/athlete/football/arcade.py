@@ -23,6 +23,8 @@ def trunk(self, high=0.535, bow=0.12, tip=0.0, turn=0.0, back=None, side=None, c
     h = k1(high, n)
     # lower when he is low, higher when he flies
     h = np.where(h > 0.56, 0.56 + (h - 0.56) * 1.35, 0.50 - (0.56 - h) * 1.05)
+    # (Down on a ball he goes as low as he must; on his feet, never so low that his legs are gone.)
+    h = np.where((h < 0.405) & (h > 0.30), 0.405 - (0.405 - h) * 0.35, h)
     f = spring(np.stack([h, k1(bow, n) * 1.35 + 0.05, k1(tip, n) * 1.6, k1(turn, n) * 1.15], 1), 6.0, 0.62)
     c = spring(np.stack([k1(0.1 if back is None else back, n) * 1.25, k1(0.0 if side is None else side, n) * 1.5, np.clip(k1(coil, n) * 1.45, -0.95, 0.95)], 1), 5.0, 0.55)
     return _trunk(self, f[:, 0], f[:, 1], f[:, 2], f[:, 3], c[:, 0], c[:, 1], c[:, 2], sway, ahead, k1(bob, n) * 1.6 if np.ndim(bob) or bob else 0.0, swing * 1.5, lean * 1.7)
@@ -217,6 +219,28 @@ def qbPitch():
                    (14, dict(e="io")), (27, dict(e="io", h=(0, 0.50, 0), t=(0.06, 0, -0.2), b=(0.02, 0, 0), n=(0.18, ANK, -0.02, 0, 0.3), l=(0.27, 0.57, 0.05), r=(0.27, 0.57, 0.05)))], tight=1.4).out()
 
 
+import acheer  # noqa: E402
+
+for f_ in acheer.MOVES.values():
+    raw(f_)
+
+
+# ── kicks: a long last step, thrown right back, and the leg up past his face mask. The ball leaves at frame 7 ───────────
+@move
+def kkGoal():
+    return stand.kick(40, 0.30, 1.35)
+
+
+@move
+def kkGoal2():
+    return stand.kick(38, 0.20, 1.1)
+
+
+@move
+def kkPunt():
+    return stand.kick(42, 0.48, 1.0, True)
+
+
 GR = {"slide", *line.GROUND, *receive.GROUND, *tackle.ALL}
 
 
@@ -234,7 +258,7 @@ def make(part=0, of=1):
     for k, f in tackle.ALL.items():
         jobs[k] = (lambda f=f: tackle.men(*f()), open(tackle.__file__, encoding="utf8").read())
     for k, f in MOVES.items():
-        jobs[k] = (lambda f=f: (lambda r: r if isinstance(r, list) else [r])(f()), src + "".join(open(os.path.join(HERE_F, x), encoding="utf8").read() for x in ("act.py", "astand.py")))
+        jobs[k] = (lambda f=f: (lambda r: r if isinstance(r, list) else [r])(f()), src + "".join(open(os.path.join(HERE_F, x), encoding="utf8").read() for x in ("act.py", "astand.py", "acheer.py", "stand.py")))
     out = {}
     for i, (k, (f, s)) in enumerate(jobs.items()):
         if i % of != part:
