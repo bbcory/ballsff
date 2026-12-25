@@ -15,6 +15,8 @@ import type { NbaPack } from "../../src/lib/rebuild/nba/pack";
 const [what = "solo", how = "now", def = "ordinary", off = "ordinary", N = "4"] = process.argv.slice(2) as [string, string, DefStyle, OffStyle, string];
 const arcade = how === "arcade";
 const games = Number(N);
+/** SIM=1: nobody plays, the league's own engine does the whole game (what the box scores should look like). */
+const simmed = process.env["SIM"] === "1";
 const pack = JSON.parse(readFileSync("public/rebuild-data/nba.v1.json", "utf8")) as NbaPack;
 const ORDER = ["PG", "SG", "SF", "PF", "C"];
 const roster = (t: number): PPlayer[] => {
@@ -155,6 +157,10 @@ if (what === "solo" || what === "half") {
     startPlayed(s);
     const game = new PlayedGame(s, userGameToday(s)!, (Number(process.env["AMOUNT"]) || 2) as 2, { ease: 0.3, ...(arcade ? { arcade: true } : {}) });
     while (game.carry()) {
+      if (simmed) {
+        game.leave();
+        break;
+      }
       const h = game.hoop!;
       const th = new WholeThumb(h, game.me, makeRng(g + 1), off, def);
       const w = watch(h, game.me, th);
@@ -204,6 +210,10 @@ if (what === "solo" || what === "half") {
     }
     const game = new CareerGame(ask, { ease: 0.3, ...(arcade ? { arcade: true } : {}) });
     while (game.carry()) {
+      if (simmed) {
+        game.simRest();
+        break;
+      }
       const h = game.hoop!;
       const th = new WholeThumb(h, game.side, makeRng(g + 1), off, def);
       const w = watch(h, game.side, th);
