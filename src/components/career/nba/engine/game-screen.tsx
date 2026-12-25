@@ -300,7 +300,8 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
       )}
       <button
         type="button"
-        hidden={!offense}
+        // (With swipes it is a thumb held still: thumb.ts.)
+        hidden={!offense || (arcadeOn() && readHoopPrefs().moves === "swipe")}
         onPointerDown={() => shown.sim.call(game.side, CALLS.screen)}
         className="absolute bottom-[196px] h-10 rounded-full border-2 border-foreground/60 bg-background/55 px-3 text-[11px] font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background"
         style={{ right: "calc(var(--side-r, 0px) + 30px)", touchAction: "none" }}
