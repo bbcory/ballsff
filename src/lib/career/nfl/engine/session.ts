@@ -40,6 +40,9 @@ export interface Beat {
   /** His signature ability is hot for this snap; and how full the meter is, 0…1. */
   hot: boolean;
   heat: number;
+  /** Snaps of it left, this one included, and whether this is the first. */
+  hotLeft: number;
+  lit: boolean;
 }
 
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
@@ -73,8 +76,12 @@ export const gradeOf = (pos: FootballPos, mean: number) => Math.round(clamp(70 +
 /** The trust that opens each change at the line: a play called in at first, the whole line of scrimmage in the end. */
 export type AtLine = "audible" | "flip" | "motion" | "hot" | "protect";
 export const TRUST_AT: Record<AtLine, number> = { flip: 35, audible: 45, motion: 55, hot: 65, protect: 75 };
-/** How much of the signature meter one point of play score fills: about five good plays to light it. */
-export const HEAT_PER_POINT = 0.2;
+/** How much of the takeover meter one point of play score fills: two or three takeovers in a full game. */
+export const HEAT_PER_POINT = 0.12;
+/** A play that belongs to the ability's own slice, any other one, and what a bad mistake takes back. */
+export const HEAT_OWN = 1.25;
+export const HEAT_OTHER = 0.8;
+const HEAT_LOSS = 0.1;
 /** A defender has fewer plays that are his to make, so each good one charges it more: about three times a game, like everyone else's. */
 const HEAT_DEF = 2.6;
 const SCRIM = new Set(["run", "pass", "inc", "sack", "int", "fum"]);
@@ -321,7 +328,7 @@ export class CareerSession {
       } else play = this.coachPlay(q);
     }
     const down = this.make(q, off, def, play, look, seed);
-    this.beat = { q, down, options, why: this.ask.mode === "moments" ? this.why : undefined, since, hot: this.hotLeft > 0, heat: this.hotLeft > 0 ? 1 : this.heat };
+    this.beat = { q, down, options, why: this.ask.mode === "moments" ? this.why : undefined, since, hot: this.hotLeft > 0, heat: this.hotLeft > 0 ? 1 : this.heat, hotLeft: this.hotLeft, lit: this.hotLeft > 0 && this.hotLeft === this.sig?.downs };
     return this.beat;
   }
 
@@ -392,7 +399,9 @@ export class CareerSession {
     if (this.sig) {
       if (this.hotLeft > 0) this.hotLeft--;
       else {
-        this.heat = clamp(this.heat + Math.max(0, report.score) * HEAT_PER_POINT * (this.job === "def" ? HEAT_DEF : 1) - (report.score < -1 ? 0.1 : 0), 0, 1);
+        // A good play of his own kind (the slice the ability comes from) counts for more, any other for a little less.
+        const mine = !this.sig.own || Object.keys(report.feats).some((k) => this.sig!.own!.has(k));
+        this.heat = clamp(this.heat + Math.max(0, report.score) * HEAT_PER_POINT * (mine ? HEAT_OWN : HEAT_OTHER) * (this.job === "def" ? HEAT_DEF : 1) - (report.score < -1 ? HEAT_LOSS : 0), 0, 1);
         if (this.heat >= 1) [this.hotLeft, this.heat] = [this.sig.downs, 0];
       }
     }

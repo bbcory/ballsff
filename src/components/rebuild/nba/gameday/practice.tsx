@@ -136,6 +136,8 @@ export interface OnlineGame {
    * (big, top, bottom; "" hides one) and whether the play cards show, or null for the usual buttons.
    */
   career?: (() => { big: string; top: string; low: string; cards: boolean } | null) | undefined;
+  /** Career: his takeover's emblem while it's on, painted on the floor under him. */
+  under?: (() => { key: string; canvas: HTMLCanvasElement; color: string } | null) | undefined;
 }
 
 /** A player's rating for the button it sits on: gold for the best, red for a weakness. */
@@ -649,6 +651,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       const nowRole: 0 | 1 = s.game ? (s.offTeam === myTeamRef.current ? 0 : 1) : sideRef.current;
       if (s.game && nowRole !== sideRef.current) setRole(nowRole);
       const me = s.ents[s.ctrl[nowRole]] ?? s.ents[0]!;
+      if (c) c.under = onlineRef.current?.under?.() ?? null;
       c?.frame(s, kits, dt, me.i);
       // The camera is on its way round: keep him going where the thumb points on the screen.
       if (c && (c.swinging || swung.current)) {
