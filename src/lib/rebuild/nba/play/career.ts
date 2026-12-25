@@ -91,6 +91,8 @@ export interface CareerRules {
   key?: number;
   /** The level of the game: how hard his own shots are (sim.ts RISE). Left out, the pros. */
   level?: "hs" | "college" | "pro" | undefined;
+  /** His takeover waits for his tap (sim.takeOver) and lasts for trips, not seconds. How full it was (0…100) and what was left of it when he last sat. */
+  tap?: { heat: number; left: number } | undefined;
 }
 
 // ---------------------------------------------------------------- badges
@@ -209,6 +211,12 @@ export const SIGS: BadgeId[] = ["sig.zone", "sig.downhill", "sig.lockin", "sig.m
 
 /** How long a signature ability stays lit, in steps (25 seconds), and what charges it (points toward 100). */
 export const SIG_STEPS = 25 * 60;
+/** With the tap: three trips each way, counted as times the ball changes hands. */
+export const SIG_TRIPS = 6;
+/** With the tap: how much faster good plays fill it, so that it comes round about three times a game. */
+export const SIG_FAST = 2.6;
+/** With the tap: one that is full and never used comes on by itself with this much of the game left (steps). */
+export const SIG_LATE = 120 * 60;
 export const SIG_CHARGE = { make: 13, rim: 13, three: 17, dunk: 18, assist: 16, steal: 18, block: 18, stop: 9, reb: 7, oreb: 11, beat: 6, turnover: -12, forced: -8 } as const;
 /** Which plays are an ability's own kind, and what they and all the others are worth to it. */
 export const CHARGE_OWN: Record<string, readonly (keyof typeof SIG_CHARGE)[]> = { fin: ["rim", "dunk"], sht: ["make", "three"], ply: ["assist", "beat"], def: ["steal", "block", "stop"], reb: ["reb", "oreb"] };

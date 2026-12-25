@@ -7,6 +7,7 @@
  */
 import type { CSSProperties } from "react";
 import type { Slice } from "@/lib/career/contract";
+import { haptic } from "@/lib/haptics";
 import { GLYPHS } from "./glyphs";
 
 /** Badge shapes on a 48 by 48 grid, one for each slice in order; the last is for body edges. */
@@ -88,22 +89,35 @@ export function groundArt(icon: string, i: number): GroundArt | undefined {
 export const sliceIndex = (slices: Pick<Slice, "k">[], k: string | undefined) => Math.max(0, slices.findIndex((s) => s.k === k));
 
 /** In a game: his takeover filling up around its emblem, then burning down while it's on. */
-export function TakeoverMeter({ name, icon, i, fill, on, left }: { name: string; icon: string; i: number; /** 0…1 */ fill: number; on: boolean; /** While it's on: "3 snaps", "18s". */ left?: string }) {
+export function TakeoverMeter({ name, icon, i, fill, on, left, ready, onTap }: { name: string; icon: string; i: number; /** 0…1 */ fill: number; on: boolean; /** While it's on: "3 snaps", "18s". */ left?: string; /** Full and waiting for him: it pulses and says so. */ ready?: boolean; /** With this it is a button while it is ready. */ onTap?: () => void }) {
   const R = 22;
   const C = 2 * Math.PI * R;
-  return (
-    <div className="cr-meter" data-on={on ? "1" : undefined} style={{ "--c": sliceTint(i) } as CSSProperties} role="img" aria-label={on ? `${name} is on. ${left ?? ""}` : `${name}: ${Math.round(fill * 100)} percent full`}>
+  const body = (
+    <>
       <span className="cr-meter-ring">
         <svg viewBox="0 0 50 50" aria-hidden>
           <circle cx="25" cy="25" r={R} />
           <circle cx="25" cy="25" r={R} strokeDasharray={`${C * Math.min(1, Math.max(0, fill))} ${C}`} />
         </svg>
-        <Emblem icon={icon} i={i} solid={on} />
+        <Emblem icon={icon} i={i} solid={on || !!ready} />
       </span>
       <span className="cr-meter-text">
         <b>{name}</b>
-        <small>{on ? (left ? `On, ${left} left` : "On") : `${Math.round(fill * 100)}%`}</small>
+        <small>{on ? (left ? `On, ${left} left` : "On") : ready ? (onTap ? "Ready. Tap it" : "Ready") : `${Math.round(fill * 100)}%`}</small>
       </span>
+    </>
+  );
+  const look = { "--c": sliceTint(i) } as CSSProperties;
+  if (ready && !on && onTap)
+    return (
+      // (On the press, not the release: it is used in the middle of a game. The click is for a keyboard or a screen reader.)
+      <button type="button" className="cr-meter" data-ready="1" style={look} aria-label={`Turn on ${name}`} onPointerDown={(e) => (e.stopPropagation(), haptic("medium"), onTap())} onClick={(e) => e.detail === 0 && onTap()}>
+        {body}
+      </button>
+    );
+  return (
+    <div className="cr-meter" data-on={on ? "1" : undefined} data-ready={ready && !on ? "1" : undefined} style={look} role="img" aria-label={on ? `${name} is on. ${left ?? ""}` : ready ? `${name} is ready` : `${name}: ${Math.round(fill * 100)} percent full`}>
+      {body}
     </div>
   );
 }

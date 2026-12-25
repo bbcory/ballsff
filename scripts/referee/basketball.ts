@@ -10,11 +10,11 @@ const from = (f: string) => import(/^[A-Z]:|^\//i.test(G) ? `${G}/${f}` : `${pro
 const [{ HoopSim, toPlayer, HZ }, { cueFor }, { CT }, { HostLink, GuestLink }] = await Promise.all(["sim", "arcade", "court", "net"].map(from));
 
 /**
- * `plain`: good, and he never makes a dribble move; `dribbler`: good, and he makes one whenever a man is on him. The others are good in every way, but with one idea: `lobber` throws it up whenever the game lets him, `driver` puts his head down and goes to the rim,
+ * `plain`: good, and he never makes a dribble move; `picker`: good, and he makes one only when his man has just reached or is sliding the wrong way; `dribbler`: good, and he makes one whenever a man is on him. The others are good in every way, but with one idea: `lobber` throws it up whenever the game lets him, `driver` puts his head down and goes to the rim,
  * `crosser` does the same dribble move again and again before he goes, `chucker` lets it fly at once, `passer` never keeps it. `swatter` and
  * `grabber` play offense like the good one and on defense only ever press BLOCK or STEAL, at everything, as fast as is worth it.
  */
-type Trick = "plain" | "dribbler" | "lobber" | "driver" | "crosser" | "chucker" | "passer" | "swatter" | "grabber";
+type Trick = "plain" | "dribbler" | "picker" | "lobber" | "driver" | "crosser" | "chucker" | "passer" | "swatter" | "grabber";
 /** `average` is slower, misses half the cues and also has poorer habits. `slower` has the good player's habits. */
 /** `cpu`: nobody, the game's own computer plays that team. */
 export type Level = "good" | "cpu" | Trick | "blind" | "honest" | "silent" | "agreed" | "theirgood" | "theiraverage" | "late" | "slower" | "average" | "masher";
@@ -41,6 +41,8 @@ const SKILL = {
   theiraverage: { react: [0.34, 0.067, 0.24, 0.52], miss: 0.5, wrong: 0.2, green: 0.16, release: 4.5, taste: 0.98, pump: 0, pass: 0.35, move: 0.28 },
   plain: { react: [0.26, 0.025, 0.22, 0.3], miss: 0.08, wrong: 0.07, green: 0.05, release: 2.2, taste: 1.12, pump: 0.05, pass: 0.5, move: 0 },
   dribbler: { react: [0.26, 0.025, 0.22, 0.3], miss: 0.08, wrong: 0.07, green: 0.05, release: 2.2, taste: 1.12, pump: 0.05, pass: 0.5, move: 0.3 },
+  /** Good, and he saves his move: only at a man who has just reached at nothing, or is sliding hard to one side, and then the other way. */
+  picker: { react: [0.26, 0.025, 0.22, 0.3], miss: 0.08, wrong: 0.07, green: 0.05, release: 2.2, taste: 1.12, pump: 0.05, pass: 0.5, move: 0.6 },
   lobber: { react: [0.26, 0.025, 0.22, 0.3], miss: 0.08, wrong: 0.07, green: 0.05, release: 2.2, taste: 1.12, pump: 0.05, pass: 0.5, move: 0.4 },
   driver: { react: [0.26, 0.025, 0.22, 0.3], miss: 0.08, wrong: 0.07, green: 0.05, release: 2.2, taste: 1.12, pump: 0, pass: 0, move: 0 },
   crosser: { react: [0.26, 0.025, 0.22, 0.3], miss: 0.08, wrong: 0.07, green: 0.05, release: 2.2, taste: 1.12, pump: 0, pass: 0.5, move: 1 },
@@ -53,6 +55,8 @@ const SKILL = {
 // (With breakers and posters on, a move costs more than it wins against somebody good: he makes one now and then, not all the time.)
 const MOVE = process.env["MOVE"] ?? ((process.env["RULES"] ?? "").includes("plays") ? "0.04" : "");
 if (MOVE) for (const k of ["good", "agreed", "slower", "late", "silent", "lobber", "swatter", "grabber"] as const) (SKILL[k] as any).move = Number(MOVE);
+/** AFTER=36 : how long he leaves his thumbs alone after a move, in steps (looking for what it opened). */
+const AFTER = Number(process.env["AFTER"] ?? 36);
 const hyp = Math.hypot;
 
 /** FEET=auto: on defense both let the computer play their man's feet, and take the stick only to answer an arrow. */
@@ -117,7 +121,7 @@ class Person {
     const has = off && me && s.ball.state === "held" && s.ball.holder === me.i && me.act === "idle";
     this.log.push({
       n: this.c, off, phase: s.phase, me: s.ctrl[side], holder: s.ball.state === "held" ? s.ball.holder : -1, bx: s.ball.x, by: s.ball.y, bz: s.ball.z, loose: !!s.loose(), clock: s.clock / HZ,
-      ents: s.ents.map((e: any) => ({ i: e.i, side: e.side, x: e.x, y: e.y, vx: e.vx, vy: e.vy, stun: e.stun, man: e.man })),
+      ents: s.ents.map((e: any) => ({ i: e.i, side: e.side, x: e.x, y: e.y, vx: e.vx, vy: e.vy, stun: e.stun, man: e.man, rcd: e.rcd })),
       cue: c ? { ...c } : null,
       // A lob of his own on its way: SHOOT is green, then gold.
       lob: STUNTS && off && s.ball.state === "pass" && s.ball.lob ? STUNTS.lobLight(s, s.ents[s.ball.to]) : 0,
@@ -265,16 +269,19 @@ class Person {
     const side = foe && foe.x > me.x ? -1 : 1, [tx, ty] = [CT.rimX - me.x, CT.rimY - me.y], l = rim || 1;
     const bend = gap < 7 && rim > 6 ? 0.75 * side : 0;
     this.push(tx / l + bend, ty / l);
-    if (gap < 5.5 && had > 0.35 && (!(READ || NEWER) || this.level === "crosser" || this.c - this.moved > 84) && this.rng.next() < SKILL[this.level as Exclude<Level, "masher" | "cpu">].move) {
+    // (What he saw a moment ago, like everything else: by the time his thumb moves it may be over.)
+    const slid = this.level === "picker" && !!foe && Math.abs(foe.vx) > 2.6, off2 = this.level !== "picker" || slid || (!!foe && (foe as any).rcd > 14);
+    const way = slid ? (foe!.vx > 0 ? -1 : 1) : side;
+    if (off2 && gap < 5.5 && had > 0.35 && (!(READ || NEWER) || this.level === "crosser" || this.c - this.moved > 84) && this.rng.next() < SKILL[this.level as Exclude<Level, "masher" | "cpu">].move) {
       // (With `read` a crossover shows the ball and a drive doesn't: he goes at his man more often than he crosses over, and not every second.)
       const kinds = (READ || NEWER ? (process.env["MOVES"] ?? "burst,inout,spin,hesi,cross,between,burst,inout").split(",") : ["cross", "hesi", "between", "behind", "burst"]) as any[], k = this.level === "crosser" ? kinds.indexOf("cross") : Math.floor(this.rng.next() * kinds.length);
       // (With `read` a move is seen through, and can only be turned into another in its first moment.)
       this.moved = this.c;
-      if (READ || NEWER) this.next = this.c + 36;
+      if (READ || NEWER) this.next = this.c + AFTER;
       this.presses++;
-      this.say((s) => s.dribble(this.team, sharp ? kinds[k] : undefined, side));
+      this.say((s) => s.dribble(this.team, sharp ? kinds[k] : undefined, way));
       // Now and then the first one is a lie: it turns into another, the other way.
-      if (sharp && this.level !== "honest" && this.level !== "crosser" && this.rng.next() < 0.25) this.mail.push({ at: this.c + (READ ? 7 : 12), go: () => { if (this.off) this.say((s) => s.dribble(this.team, kinds[(k + 2) % kinds.length], -side)); } });
+      if (sharp && this.level !== "honest" && this.level !== "crosser" && this.level !== "picker" && this.rng.next() < 0.25) this.mail.push({ at: this.c + (READ ? 7 : 12), go: () => { if (this.off) this.say((s) => s.dribble(this.team, kinds[(k + 2) % kinds.length], -side)); } });
     }
   }
   /** What he made of each question: right, wrong, or nothing. */

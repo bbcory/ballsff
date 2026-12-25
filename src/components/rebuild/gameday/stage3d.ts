@@ -2430,9 +2430,27 @@ export class Stage {
     mat.opacity = alpha;
   }
 
+  private cleared = false;
+  /** Nobody stands between the camera and him, nor right in front of it (his takeover's moment). */
+  private clear(id: string | undefined) {
+    const him = id ? this.rigs.get(id) : undefined;
+    if (!him && !this.cleared) return;
+    this.cleared = !!him;
+    const [cx, cz] = [this.camera.position.x, this.camera.position.z];
+    const [dx, dz] = him ? [him.root.position.x - cx, him.root.position.z - cz] : [0, 0];
+    const far = Math.hypot(dx, dz) || 1;
+    for (const r of this.rigs.values()) {
+      const [x, z] = [r.root.position.x - cx, r.root.position.z - cz];
+      // (How far along the look, and how far off it: the view opens out about as fast as it goes away.)
+      const along = (x * dx + z * dz) / far;
+      const aside = Math.abs(x * dz - z * dx) / far;
+      const hide = !!him && r !== him && Math.hypot(x, z) < far + 1.5 && (along < far - 0.6 || aside < 1.3);
+      r.root.visible = r.shadow.visible = !hide;
+    }
+  }
   /** A Career player's takeover has just come on: he makes something of it, once, before the snap and only if nothing else is going on. */
   private came: { sim: PlaySim; at: [number, number] } | null = null;
-  private comesOn(sim: PlaySim, me: string, id: string | undefined) {
+  private comesOn(sim: PlaySim, me: string, id: string | undefined, star: boolean) {
     const r = this.rigs.get(me);
     if (!r || !arcadeFootball() || !this.real) return;
     if (/^to[A-Z]/.test(r.doing)) {
@@ -2441,7 +2459,7 @@ export class Stage {
       return;
     }
     // (Not with his hands under the center, not on his way to his spot, and only once it is here to be shown.)
-    if (!id || this.came?.sim === sim || sim.phase !== "pre" || r.going || r.held?.id === "stQbUnder" || !has(id, "nfl")) return;
+    if (!id || this.came?.sim === sim || sim.phase !== "pre" || r.going || (!star && r.held?.id === "stQbUnder") || !has(id, "nfl")) return;
     if (r.show(id, { in: 0.22, out: 0.3 })) this.came = { sim, at: [...r.spot] };
   }
   /** A career player's takeover: its emblem on the grass under him, turning toward the camera's up. */
@@ -2799,7 +2817,7 @@ export class Stage {
     if (pre) {
       r.locked = "";
       r.apart = false;
-      if (this.waiting) return this.wait(sim, e, r);
+      if (this.waiting && this.waiting.but !== e.id) return this.wait(sim, e, r);
       // (The front is down as rushing before the ball is snapped. Arcade: it lines up like everybody else.)
       if ((e.pose !== "set" && !(arcadeFootball() && e.pose === "rush" && e.role.startsWith("DL"))) || r.going) return;
       if (e.id === "H") r.held = { id: kickWait("kkHold", m, n), flip: false };
@@ -2950,7 +2968,7 @@ export class Stage {
   /** The down before this one was played out: whoever is on the field comes up from somewhere. */
   private cameUp = false;
   /** A play is being picked (arcade): nobody is in his stance yet. `up` = this down has only just begun: they come walking up to it. */
-  private waiting: { up: boolean } | null = null;
+  private waiting: { up: boolean; /** Everybody but him: this moment is his. */ but?: string | undefined } | null = null;
   /** While they wait: where he stands, what he looks at, and what he does with himself. */
   private wait(sim: PlaySim, e: Ent, r: Rig) {
     const m = r.about(e);
@@ -3768,7 +3786,7 @@ export class Stage {
       else this.rebuildRigs(sim, kit);
     }
     // (Not with a kicker out there, nor while a man walks off between plays: career.)
-    this.waiting = arcadeFootball() && this.real && !!o.plain && sim.phase === "pre" && !sim.result && !sim.byId.has("K") && !sim.ents.some((e) => e.pose === "run") ? { up: this.cameUp } : null;
+    this.waiting = arcadeFootball() && this.real && !!o.plain && sim.phase === "pre" && !sim.result && !sim.byId.has("K") && !sim.ents.some((e) => e.pose === "run") ? { up: this.cameUp && !o.star, but: o.star ? o.me : undefined } : null;
     // A few of the men still missing, for as long as this picture can spare. (Once the ball is snapped everybody is there.)
     const spare = sim.phase === "pre" && !sim.result ? 9 : Infinity;
     for (const t0 = performance.now(); this.toMake.length && performance.now() - t0 < spare; ) this.put(this.toMake.shift()!, kit);
@@ -4169,12 +4187,13 @@ export class Stage {
     const own = o.me && sim.phase !== "done" ? sim.byId.get(o.me) : undefined;
     const mine = own && own.side === "o" ? own : onD ? (sim.phase === "done" ? undefined : me) : sim.phase === "live" ? sim.qb : sim.phase === "run" || sim.phase === "ret" ? sim.carrier() : undefined;
     // (Not while he jogs off between plays: the ring would run ahead of him.)
-    if (mine && !(o.plain && mine === own && sim.phase === "pre" && own.pose === "run")) {
+    if (mine && !o.star && !(o.plain && mine === own && sim.phase === "pre" && own.pose === "run")) {
       this.ring(mine.x, mine.y, 1.5, onD ? 0x5ad1ff : 0xffffff, 0.95);
       this.ring(mine.x, mine.y, 1.4, onD ? 0x5ad1ff : 0xffffff, 0.16, true);
     }
     this.paintUnder(own, o.under, o.clock, dt);
-    if (o.me) this.comesOn(sim, o.me, o.plain ? undefined : o.comes);
+    this.clear(o.star ? o.me : undefined);
+    if (o.me) this.comesOn(sim, o.me, o.plain && !o.star ? undefined : o.comes, !!o.star);
     // Stars: a thin gold ring at their feet.
     if (sim.phase !== "done") for (const e of sim.ents) if (e.ab && !(o.under && e.id === o.me)) this.ring(e.x, e.y, 1.22, 0xffd21f, 0.7);
     // The slingshot's landing spot.
@@ -4264,7 +4283,8 @@ export class Stage {
         this.arena.breathe(all[Math.floor(o.clock * 9) % all.length]!.headTop(_b1));
       }
       this.arena.seeThrough(this.rigGroup);
-      this.arena.watch(on ? c.root : null, on ? c.chest(_b1) : null, on ? c.headTop(_b2).y : 0, this.camera, dt);
+      // (A cut to one man: nothing of the last play is still being seen through.)
+      this.arena.watch(on ? c.root : null, on ? c.chest(_b1) : null, on ? c.headTop(_b2).y : 0, this.camera, o.star ? 9 : dt);
     }
     this.arena?.shine({ sun: this.sun, hemi: this.hemi, rim: this.rimLight }, this.scene, this.flash, this.flashColor);
 

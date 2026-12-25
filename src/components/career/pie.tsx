@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { RARITIES, type BuilderTable, type CareerPlayer, type Pie, type Ratings, type Slice } from "@/lib/career/contract";
 import { abilitiesOf, choicesOf, ranked, tierNow, topTier, type Held, type PieKind } from "@/lib/career/pie";
 import { haptic } from "@/lib/haptics";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { Emblem } from "./takeover";
 
 const color = (i: number) => `var(--pie-${i + 1})`;
@@ -153,10 +154,13 @@ function Ability({ table: t, held, kind, takeover, now, open, on, label, fresh, 
 /** How a takeover works, with his own one as the example. */
 function HowTakeovers({ table: t, held, now }: { table: BuilderTable; held: Held; now: number }) {
   const i = t.pies.skill.indexOf(held.slice);
-  const hoops = t.lasts(1).includes("second");
+  const hoops = !t.lasts(1).includes("snap");
+  const tap = arcadeOn();
   const steps: [string, string][] = [
     ["Fill it", `Good plays fill the meter, and plays from your category (${held.slice.name.toLowerCase()}) fill it fastest. ${hoops ? "Turnovers and forced shots" : "Bad mistakes"} drain it.`],
-    ["It turns on", "When it's full it switches on by itself. There's no button to press."],
+    tap
+      ? ["Turn it on", `When it's full your icon pulses. Tap it ${hoops ? "when you want it" : "between plays"}. It waits for you, and if you never use it, it comes on by itself late in the game.`]
+      : ["It turns on", "When it's full it switches on by itself. There's no button to press."],
     ["Use it", `Your icon glows under your player for ${t.lasts(now)}. Then the meter starts over from empty.`],
   ];
   return (
