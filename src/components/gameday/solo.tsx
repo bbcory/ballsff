@@ -6,6 +6,7 @@ import { JumpInPractice } from "@/components/rebuild/gameday/practice";
 import { JumpSettings, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
 import { NbaPractice } from "@/components/rebuild/nba/gameday/practice";
 import { HoopSettings, useHoopPrefs } from "@/components/rebuild/nba/gameday/prefs";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import type { RebuildPack } from "@/lib/rebuild/pack";
 import { newSave } from "@/lib/rebuild/season";
 import { loadPack } from "@/lib/rebuild/store";
@@ -24,6 +25,13 @@ const HOOP_HOW: [string, string][] = [
   ["Leaving", "Hold the phone sideways. A back swipe pauses, and Leave game is the way out."],
 ];
 
+/** The arcade game against the computer (docs/arcade-gameplay-basketball.md). Two phones still play the other way. */
+const HOOP_ARCADE: [string, string][] = [
+  ["Defense", "Against the computer, watch the buttons. Green means it's coming, gold means now. STEAL on gold strips him or jumps the pass. BLOCK on gold gets a hand on the shot. If it stays green, he's faking. Press too soon and he goes by you. SWITCH takes the man on the ball."],
+  ["Shut him down", "An arrow on the floor shows which way he's about to go. Push the stick the same way and you stop him cold, with the ball there to take. Push the other way and you're beaten."],
+  ["Heat", "Blocks, steals, dunks, threes and stops fill the bar under your score. Fill it and your whole team is on fire for 15 seconds. When you're behind, it fills faster. A steal or a block puts out most of theirs."],
+];
+
 export function Solo({ start, onClose, onPractice }: { start: Exclude<Start, { kind: "search" }>; onClose: () => void; onPractice: () => void }) {
   if (start.kind === "controls") return start.sport === "nfl" ? <BallControls onClose={onClose} /> : <HoopControls onClose={onClose} />;
   if (start.kind === "how") {
@@ -31,7 +39,7 @@ export function Solo({ start, onClose, onPractice }: { start: Exclude<Start, { k
     return (
       <Sheet title="How to play" onClose={onClose}>
         <dl className="grid gap-3">
-          {HOOP_HOW.map(([t, x]) => (
+          {(arcadeOn() ? HOOP_HOW.flatMap((row) => (row[0] === "Defense" ? HOOP_ARCADE : [row])) : HOOP_HOW).map(([t, x]) => (
             <div key={t}>
               <dt className="font-display text-xl leading-tight">{t}</dt>
               <dd className="text-[15px] leading-snug">{x}</dd>

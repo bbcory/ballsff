@@ -11,6 +11,7 @@
  * slow connection never turns a perfect release into a late one. The host believes it only within a third of a
  * second, and only for the guest's own team.
  */
+import { ARC, cueFor, type Cue } from "./arcade";
 import { CT } from "./court";
 import { FEET, FOOT_STEPS, IDEAL, LIFT, SHOT } from "./shot";
 import { COVERS, HZ, IN, MOVES, PLAYS, type MoveKind, type Ent, type Ev, type HoopSim, type ShotKind } from "./sim";
@@ -51,6 +52,8 @@ export interface Snap {
   ft: number;
   /** What happened since the last snap (sounds, words on screen). */
   ev: Ev[];
+  /** Arcade: the guest's cue (it can't work one out from a picture), both HEAT bars, steps each fire has left, and how long each shot in his hands takes. */
+  a?: { q: Cue | null; h: [number, number]; f: [number, number]; i: number[] };
 }
 
 /** The host: turns the game into snaps and takes the guest's thumbs. */
@@ -116,8 +119,37 @@ export class HostLink {
       c: [sim.ctrl[0], sim.ctrl[1]],
       rb: sim.reb ? 1 : 0,
       ft: sim.ft ? sim.ft.left : 0,
+      ...(sim.arc
+        ? {
+            a: {
+              q: guestDefends && sim.ents[sim.ctrl[1]] ? cueFor(sim, sim.ents[sim.ctrl[1]]!) : null,
+              h: [Math.round(sim.arc.heat[0]), Math.round(sim.arc.heat[1])] as [number, number],
+              f: [Math.max(0, sim.arc.fire[0] - sim.n), Math.max(0, sim.arc.fire[1] - sim.n)] as [number, number],
+              i: sim.ents.map((p) => p.shot?.ideal ?? 0),
+            },
+          }
+        : {}),
       ev: guestDefends ? ev.filter((x) => x.k !== "play") : ev.filter((x) => x.k !== "cover"),
     };
+  }
+
+  /** The newest moment his phone has said it was showing, and how far behind his last few presses were. */
+  private newest = 0;
+  private readonly behind: number[] = [];
+  /**
+   * How late a press really is, from the moment he says he was looking at. A phone can't go back to an older picture than one it
+   * has already answered, can't be ahead of the game, and can't suddenly be far further behind than it has just been: a claim like
+   * that is cut down to what is possible, so the press still counts, for now and not for then.
+   */
+  private believe(k: number): number {
+    const n = this.sim.n;
+    const at = Math.min(n, Math.max(Math.round(k), this.newest));
+    this.newest = at;
+    const usual = this.behind.length ? Math.min(...this.behind) : ARC.late;
+    const late = Math.min(n - at, usual + this.every + 10, ARC.late);
+    this.behind.push(n - at);
+    if (this.behind.length > 12) this.behind.shift();
+    return late;
   }
 
   /** A thumb from the far phone. Anything that isn't a known action is dropped; it only ever moves its own team. */
@@ -135,6 +167,8 @@ export class HostLink {
       sim.pass(g, t && t.team === g ? t.i : -1);
     } else if (code === IN.move) sim.dribble(g, MOVES[Math.round(a) - 1], Math.sign(b));
     else if (code === IN.play && PLAYS[a]) sim.callPlay(g, PLAYS[a]!);
+    // What he was looking at when he pressed, by this phone's count (believed only so far back).
+    else if (code === IN.seen) sim.seen(g, this.believe(a));
     else if (code === IN.contest) sim.contest(g);
     else if (code === IN.steal) sim.steal(g);
     else if (code === IN.swap) sim.swap(g);
@@ -169,6 +203,7 @@ export class GuestLink {
     const sim = this.sim;
     const turned = sim.offTeam !== s.off;
     this.last = s.k;
+    this.since = 0;
     sim.n = s.k;
     sim.phase = PHASES[s.ph] ?? "live";
     sim.offTeam = s.off;
@@ -188,6 +223,14 @@ export class GuestLink {
     sim.reb = s.rb === 1;
     sim.ft = s.ft ? { e: s.c[0], left: s.ft, wait: 0 } : null;
     this.goal = s.e;
+    const arc = sim.arc;
+    if (arc && s.a) {
+      arc.remote = s.a.q;
+      for (const t of [0, 1] as const) {
+        arc.heat[t] = s.a.h[t];
+        arc.fire[t] = s.k + s.a.f[t];
+      }
+    }
     for (let i = 0; i < sim.ents.length; i++) {
       const p = sim.ents[i]!;
       const o = i * PER;
@@ -229,7 +272,7 @@ export class GuestLink {
         const more = foot ? FOOT_STEPS : 0;
         // Keep the shot's own clock running forward on this phone; never wind it back to an older snap.
         if (!p.shot || p.shot.kind !== kind || s.e[o + 8]! !== p.shot.rel) {
-          p.shot = { kind, t, ideal: IDEAL[kind] + more, lift: LIFT[kind] + more, rel: s.e[o + 8]!, read: { spot: 1, three: false, dist: 0, kind, base: 0 }, pw, gw: pw + SHOT.goodPad, auto: (f & 8) > 0, open: 0, gx: p.x, gy: p.y, ...(foot ? { foot } : {}) };
+          p.shot = { kind, t, ideal: s.a?.i[i] || IDEAL[kind] + more, lift: LIFT[kind] + more, rel: s.e[o + 8]!, read: { spot: 1, three: false, dist: 0, kind, base: 0 }, pw, gw: pw + SHOT.goodPad, auto: (f & 8) > 0, open: 0, gx: p.x, gy: p.y, ...(foot ? { foot } : {}) };
         } else p.shot.t = Math.max(p.shot.t, t);
         p.act = "shoot";
       } else {
@@ -256,6 +299,7 @@ export class GuestLink {
   /** Between snaps: players glide toward where the host last said they were, and a shot's clock keeps counting. */
   ease(dt: number) {
     const sim = this.sim;
+    this.since = Math.min(10, this.since + dt * HZ);
     const k = 1 - Math.exp(-dt * 14);
     for (let i = 0; i < sim.ents.length; i++) {
       const p = sim.ents[i]!;
@@ -274,6 +318,11 @@ export class GuestLink {
 
   // ── the guest's thumbs ──────────────────────────────────────────────────
 
+  private since = 0;
+  /** Arcade: say which moment of the game this press answers. A light on a button is as old as the last picture; a shot's own clock runs on here. */
+  private stamp(cue = false) {
+    if (this.sim.arc && this.last >= 0) this.out.push([IN.seen, Math.round(this.last + (cue ? 0 : this.since)), 0]);
+  }
   private lastStick = "";
   stick(dx: number, dy: number) {
     const m = Math.hypot(dx, dy);
@@ -282,9 +331,11 @@ export class GuestLink {
     const b = Math.round(dy * k * 127);
     if (`${a},${b}` === this.lastStick) return;
     this.lastStick = `${a},${b}`;
+    if (this.sim.arc && this.sim.offTeam !== this.me) this.stamp(true);
     this.out.push([IN.stick, a, b]);
   }
   shootDown() {
+    this.stamp();
     this.out.push([IN.shootDown, 0, 0]);
   }
   /** Let go: sends the step of the shot this phone was showing, which is what the release is judged on. */
@@ -303,9 +354,11 @@ export class GuestLink {
     this.out.push([IN.play, PLAYS.indexOf(play), 0]);
   }
   contest() {
+    this.stamp(true);
     this.out.push([IN.contest, 0, 0]);
   }
   steal() {
+    this.stamp(true);
     this.out.push([IN.steal, 0, 0]);
   }
   swap() {
