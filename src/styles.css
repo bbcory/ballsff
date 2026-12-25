@@ -4235,6 +4235,126 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .cr-limits em { font-style: normal; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
 .cr-limits span[data-up] em { color: var(--success); }
 /* Abilities: an emblem for each (shape and color say the category, the icon says which), and how takeovers work. */
+/* Making him (components/career/maker.tsx): he stands on every step, the choices under him, or beside him on a phone held sideways. */
+.cr-mk { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: .6rem; margin-top: -.8rem; }
+.cr-mk-stand { position: relative; flex: 1 1 34%; min-height: 9rem; margin: 0 -.9rem; }
+.cr-mk-man { position: absolute !important; inset: 0; }
+.cr-mk-who { position: absolute; left: .9rem; top: .3rem; width: 38%; pointer-events: none; }
+.cr-mk-who p { display: flex; align-items: baseline; font-family: var(--font-display); line-height: .85; font-variant-numeric: tabular-nums; }
+.cr-mk-who p b { font-size: clamp(3rem, 15vw, 4.2rem); font-weight: 400; }
+.cr-mk-who p span { margin-left: .3rem; font-size: 1.5rem; color: var(--muted-foreground); }
+.cr-mk-who h2 { margin-top: .5rem; font-family: var(--font-display); font-size: clamp(1.25rem, 5.7vw, 1.6rem); font-weight: 400; line-height: .92; text-wrap: balance; }
+.cr-mk-pie { position: absolute; right: .9rem; bottom: .3rem; width: 3.4rem !important; pointer-events: none; }
+.cr-mk-moves { position: absolute; right: .9rem; top: .3rem; display: grid; gap: .3rem; justify-items: end; max-width: 40%; pointer-events: none; }
+.cr-mk-moves li { padding: .4rem .6rem; border-radius: .7rem; background: color-mix(in oklab, var(--background) 74%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 11%, transparent); font-size: .8125rem; font-weight: 600; line-height: 1.15; text-align: right; }
+.cr-mk-moves li[aria-hidden] { padding: 0; background: none; box-shadow: none; font-size: .75rem; font-weight: 400; color: var(--muted-foreground); }
+.cr-mk-glow { position: absolute; left: 50%; bottom: .2rem; width: 13rem; height: 4rem; margin-left: -6.5rem; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in oklab, var(--c) 70%, transparent), transparent); pointer-events: none; }
+.cr-mk-glow .cr-emblem { position: absolute; left: 50%; bottom: .3rem; margin-left: -1.5rem; transform: scale(2.6, 1); transform-origin: 50% 100%; opacity: .85; }
+.cr-mk-stand:has(.cr-mk-glow) .cr-mk-man { z-index: 1; }
+.cr-mk-name-man { height: 11rem; margin: -.6rem 0 -.2rem; }
+.cr-mk-side { display: flex; min-height: 0; flex: 1 1 auto; flex-direction: column; gap: .5rem; }
+.cr-mk[data-step="build"] .cr-mk-side { flex: 0 0 auto; height: min(28rem, 66dvh); }
+/* A small phone: the same rows a little lower, so nothing ends under the button. */
+@media (max-height: 760px) and (orientation: portrait) { .cr-mk { gap: .4rem; } .cr-mk-side { gap: .35rem; } .cr-mk-scroll { gap: .3rem; } .cr-mk-bars button { min-height: 2.75rem; } .cr-mk-stand { min-height: 6.5rem; } .cr-mk[data-step="build"] .cr-mk-side { height: min(27rem, 100dvh - 14.7rem); } .cr-mk[data-step="build"] .rx-cta { min-height: 3rem; } .cr-mk-pie { display: none; } .cr-mk-scroll .cr-mk-sides { padding: .45rem .7rem; font-size: .875rem; } .cr-mk-moves li:nth-child(n + 4) { display: none; } }
+.cr-mk-sides { font-size: .9375rem; line-height: 1.35; }
+.cr-mk-scroll .cr-mk-sides { padding: .65rem .8rem; border-radius: 1rem; background: color-mix(in oklab, var(--foreground) 6%, transparent); }
+.cr-mk-foot { display: grid; gap: .5rem; padding-bottom: var(--safe-bottom, 0px); }
+.cr-mk-styles { display: flex; gap: .6rem; margin: 0 -.9rem; padding: .15rem .9rem .3rem; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 0 .9rem; scrollbar-width: none; }
+.cr-mk-styles::-webkit-scrollbar { display: none; }
+.cr-mk-styles button { display: flex; width: 10.2rem; flex: none; flex-direction: column; justify-content: flex-start; scroll-snap-align: start; padding: .75rem; border-radius: 1.1rem; background: color-mix(in oklab, var(--foreground) 6%, transparent); text-align: left; }
+.cr-mk-styles button[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--c); }
+.cr-mk-styles .cr-pie { width: 3.1rem; }
+.cr-mk-styles b { display: block; margin-top: .45rem; font-size: .9375rem; line-height: 1.15; }
+.cr-mk-styles span { display: -webkit-box; overflow: hidden; margin-top: .2rem; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-size: .8125rem; line-height: 1.25; color: var(--muted-foreground); }
+.cr-mk-tabs { display: grid; flex: none; grid-template-columns: repeat(4, 1fr); gap: .35rem; }
+.cr-mk-tabs button { min-height: 2.75rem; border-radius: .9rem; background: color-mix(in oklab, var(--foreground) 6%, transparent); font-size: .875rem; font-weight: 650; }
+.cr-mk-tabs button[aria-selected="true"] { background: var(--foreground); color: var(--background); }
+.cr-mk-scroll { display: grid; grid-auto-rows: max-content; min-height: 0; flex: 1; align-content: start; gap: .55rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.cr-mk-scroll::-webkit-scrollbar { display: none; }
+.cr-mk-bars { display: grid; gap: .35rem; }
+.cr-mk-bars li { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; gap: .45rem; }
+.cr-mk-bars button, .cr-mk-fine li > button:not(.cr-mk-name) { display: grid; min-height: 2.9rem; place-items: center; border-radius: .9rem; background: color-mix(in oklab, var(--foreground) 7%, transparent); }
+.cr-mk-who h2 span { white-space: nowrap; }
+.cr-mk-bars button svg, .cr-mk-fine li > button svg { width: 1.15rem; height: 1.15rem; }
+.cr-mk-bars button:active:not(:disabled), .cr-mk-fine li > button:active:not(:disabled) { background: color-mix(in oklab, var(--foreground) 16%, transparent); }
+.cr-mk-bars button:disabled, .cr-mk-fine li > button:disabled:not(.cr-mk-name) { opacity: .32; }
+.cr-mk-bar { position: relative; overflow: hidden; border-radius: .9rem; background: color-mix(in oklab, var(--foreground) 6%, transparent); }
+.cr-mk-bar > span { display: flex; align-items: center; height: calc(100% - .65rem); padding: 0 .75rem; font-size: .9375rem; font-weight: 650; }
+.cr-mk-bar small { margin-left: auto; margin-right: .6rem; font-size: .8125rem; font-weight: 500; color: var(--muted-foreground); }
+.cr-mk-bar b { min-width: 1.7rem; font-family: var(--font-display); font-size: 1.65rem; font-weight: 400; line-height: 1; text-align: right; font-variant-numeric: tabular-nums; }
+.cr-mk-bar i { position: absolute; left: 0; bottom: 0; width: var(--v); height: .65rem; border-radius: 0 .4rem .4rem 0; background: var(--c); transition: width .28s cubic-bezier(.2, .85, .25, 1); }
+.cr-mk-bar em { position: absolute; left: var(--v); bottom: 0; width: var(--gone); height: .65rem; background: repeating-linear-gradient(135deg, transparent 0 .25rem, color-mix(in oklab, var(--foreground) 50%, transparent) .25rem .38rem); animation: cr-mk-gone 1.5s ease-in forwards; }
+@keyframes cr-mk-gone { 0%, 45% { opacity: 1; } 100% { opacity: 0; } }
+.cr-mk-said { display: flex; min-height: 2.75rem; align-items: center; justify-content: space-between; font-size: .875rem; color: var(--muted-foreground); }
+.cr-mk-said b { color: var(--foreground); }
+.cr-mk-said button { display: flex; min-height: 2.75rem; align-items: center; gap: .35rem; padding: 0 .4rem 0 .8rem; font-weight: 650; color: var(--foreground); }
+.cr-mk-said svg { width: 1rem; height: 1rem; }
+.cr-mk-size { padding-top: .3rem; }
+.cr-mk-groups { display: flex; align-items: center; gap: .35rem; margin: 0 -.9rem; padding: 0 .9rem; overflow-x: auto; scrollbar-width: none; }
+.cr-mk-groups::-webkit-scrollbar { display: none; }
+.cr-mk-groups span { flex: none; margin-right: .3rem; font-size: .8125rem; color: var(--muted-foreground); }
+.cr-mk-groups span b { font-family: var(--font-display); font-size: 1.45rem; font-weight: 400; color: var(--primary); font-variant-numeric: tabular-nums; }
+.cr-mk-groups span[data-none] b { color: inherit; }
+.cr-mk-groups button { min-height: 2.75rem; flex: none; padding: 0 .85rem; border-radius: .9rem; background: color-mix(in oklab, var(--foreground) 6%, transparent); font-size: .8125rem; font-weight: 600; }
+.cr-mk-groups button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--foreground); }
+.cr-mk-fine { display: grid; gap: .3rem; }
+.cr-mk-fine li { display: grid; grid-template-columns: minmax(0, 1fr) 2.75rem 2.3rem 2.75rem; align-items: center; gap: .35rem; }
+.cr-mk-fine li > b { font-family: var(--font-display); font-size: 1.65rem; font-weight: 400; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; }
+.cr-mk-name { position: relative; overflow: hidden; min-height: 3.1rem; padding: .3rem .75rem .75rem; border-radius: .9rem; background: color-mix(in oklab, var(--foreground) 6%, transparent); text-align: left; }
+.cr-mk-name span { display: flex; align-items: center; gap: .35rem; font-size: .875rem; font-weight: 650; line-height: 1.2; }
+.cr-mk-name svg { width: .85rem; height: .85rem; color: var(--muted-foreground); }
+.cr-mk-name small { font-size: .75rem; color: var(--muted-foreground); }
+.cr-mk-name i { position: absolute; left: 0; bottom: 0; width: 100%; height: .4rem; background: linear-gradient(90deg, var(--c) var(--v), color-mix(in oklab, var(--foreground) 22%, transparent) var(--v) var(--lim), transparent var(--lim)); }
+.cr-mk-take { display: grid; gap: .5rem; }
+.cr-mk-take h3 { font-family: var(--font-display); font-size: 2rem; font-weight: 400; line-height: .9; color: var(--c); }
+.cr-mk-take h4 { margin-top: .4rem; font-size: .9375rem; font-weight: 700; }
+.cr-mk-take > p { font-size: .9375rem; line-height: 1.35; }
+.cr-mk-rare { display: grid; grid-template-columns: repeat(5, 1fr); gap: .3rem; }
+.cr-mk-rare button { position: relative; display: grid; min-height: 3.6rem; place-items: center; align-content: center; gap: .2rem; border-radius: .9rem; background: color-mix(in oklab, var(--foreground) 6%, transparent); font-size: .75rem; font-weight: 600; }
+.cr-mk-rare button[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--c); }
+.cr-mk-rare button[data-off] { color: var(--muted-foreground); }
+.cr-mk-rare button[data-off] .cr-gem { opacity: .35; }
+.cr-mk-rare svg { position: absolute; right: .35rem; top: .35rem; width: .8rem; height: .8rem; }
+.cr-mk-fx { display: grid; gap: .15rem; padding: .6rem .8rem; border-radius: 1rem; background: color-mix(in oklab, var(--c) 14%, var(--background)); font-size: .875rem; }
+.cr-mk-fx li { display: flex; align-items: baseline; gap: .5rem; }
+.cr-mk-fx b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.cr-mk-fx small { min-width: 4.6rem; text-align: right; font-size: .75rem; color: var(--muted-foreground); }
+.cr-mk-take > .cr-mk-grow, .cr-mk-scroll > .cr-mk-grow { font-size: .8125rem; color: var(--muted-foreground); }
+.cr-mk-list { display: grid; gap: .35rem; }
+.cr-mk-list button { display: flex; min-height: 3.6rem; align-items: center; gap: .7rem; padding: .35rem .8rem; border-radius: 1rem; background: color-mix(in oklab, var(--foreground) 6%, transparent); text-align: left; }
+.cr-mk-list button[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--c); }
+.cr-mk-list button > span { min-width: 0; flex: 1; }
+.cr-mk-list b { display: block; font-size: .9375rem; }
+.cr-mk-list small { display: block; font-size: .8125rem; line-height: 1.25; color: var(--muted-foreground); }
+.cr-mk-list button > svg:last-child:not(.cr-emblem) { width: 1.2rem; height: 1.2rem; flex: none; color: var(--c); }
+/* Sideways: he stands on the left with the way on under him, everything else on the right. At least four ratings fit. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .cr-mk { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 5fr) minmax(0, 7fr); gap: .35rem 1rem; }
+  .cr-mk-stand { grid-area: 1 / 1; min-height: 0; margin: 0 0 0 -.9rem; }
+  .cr-mk-side, .cr-mk[data-step="build"] .cr-mk-side { grid-area: 1 / 2 / 3 / 3; height: auto; gap: .35rem; }
+  .cr-mk-foot { grid-area: 2 / 1; grid-auto-flow: column; }
+  .cr-mk-foot .rx-cta, .cr-mk-foot .rx-alt { min-height: 2.75rem; padding: 0 .6rem; font-size: .9375rem; }
+  .cr-mk-who p b { font-size: 2.6rem; }
+  .cr-mk-who h2 { font-size: 1.2rem; }
+  .cr-mk-man { left: 32% !important; }
+  .cr-mk-glow { left: 66%; }
+  .cr-mk-who { width: 36%; }
+  .cr-mk-moves, .cr-mk-name-man { display: none; }
+  .cr-mk-pie { right: auto; left: .9rem; }
+  .cr-mk[data-step="style"] .cr-mk-foot button { font-size: .8125rem; line-height: 1.15; }
+  .cr-mk-scroll { gap: .35rem; }
+  .cr-mk-name { display: flex; min-height: 2.75rem; align-items: center; justify-content: space-between; gap: .4rem; padding: 0 .75rem .35rem; }
+  .cr-mk-name small { flex: none; }
+  .cr-editor { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 5fr) minmax(0, 7fr); column-gap: 1rem; }
+  .cr-editor .cr-stage, .cr-editor[data-arcade] .cr-stage { grid-area: 1 / 1 / 3 / 2; margin: 0 0 0 -.9rem; }
+  .cr-editor > :nth-child(2) { min-width: 0; }
+  .cr-editor .cr-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .4rem; }
+  .rx-page:has(.cr-editor) .rx-cta { min-height: 2.75rem; }
+  .cr-editor .cr-tray-tall { height: auto; margin: .3rem 0 0; padding-left: .2rem; padding-right: .2rem; }
+  .cr-mk-styles { flex: 1; flex-wrap: wrap; margin: 0; padding: .15rem; overflow: hidden auto; }
+  .cr-mk-styles button { width: calc(50% - .3rem); }
+}
+@media (prefers-reduced-motion: reduce) { .cr-mk-bar i { transition: none; } }
 .cr-emblem { --c: var(--foreground); display: block; width: 3rem; height: 3rem; flex: none; overflow: visible; }
 .cr-emblem-frame { fill: color-mix(in oklab, var(--c) 16%, var(--background)); stroke: color-mix(in oklab, var(--c) 72%, transparent); stroke-width: 2; }
 .cr-emblem-icon { fill: none; stroke: var(--c); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

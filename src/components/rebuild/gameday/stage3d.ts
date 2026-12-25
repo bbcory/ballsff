@@ -25,7 +25,7 @@ import { blockers, kickOf, kickWait, runKind, runOf, stance3, type RunKind } fro
 import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM, passOf, pastHim, pocketOf, pumpOf, slideOf, snapOf, stepOf, whiffOf, type Pocket } from "./quarterback";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
 import { has, likeOf, packsSoon, ready } from "@/components/rebuild/athlete/packs";
-import { giveWay, type Leg, plans, roll, toneOf } from "./after";
+import { giveWay, type Leg, plans, roll, toneOf, waits } from "./after";
 import { footballSkills, type Skills } from "./fit";
 import { ballMove, beatenMove, beatMove, bigHit, bobbles, breakMove, CATCH_AT, catchMove, cheer, dropMove, gesture, idle, isFootballMove, LAID_OUT, lockMove, missMove, ONE_HAND, releaseMove, runBlock, rushMove, scoreMove, staggerMove, stance, swatMove, tackleMove, throwMove, TUCK, WAIST_UP, type Man } from "./football-moves";
 import { koGround, koMove, koPride, KNOCKOUTS, readKo, type KoEvent } from "./knockouts";
@@ -734,6 +734,8 @@ export class Rig {
   moodAt = 0;
   /** His feet are going. */
   going = false;
+  /** Arcade, while a play is being picked: he stands about near his spot (after.ts, `waits`). `up` = he starts that far behind it and walks up. */
+  rest: { x: number; y: number; face: number; up: number } | null = null;
   /** He went down in this move and is still lying there. */
   get lying() {
     return !!this.own && /^(tk|ko(?!U|Flex|Stare)|sack|dive|slide|bxDown|pnCake|ctDive|ctSlide)/.test(this.own.id) && this.ath!.holdsOn;
@@ -774,8 +776,8 @@ export class Rig {
   update(e: Ent, sim: PlaySim, dt: number, clock: number, hasBall: boolean, cele: boolean, laid: boolean) {
     // Smooth the position a touch (online snapshots arrive in steps) and work out real speed from it.
     if (!this.seen) {
-      this.px = e.x;
-      this.py = e.y;
+      this.px = e.x + (this.rest?.x ?? 0);
+      this.py = e.y + (this.rest ? this.rest.y + this.rest.up : 0);
       this.face = e.dir;
       this.seen = true;
     }
@@ -809,17 +811,19 @@ export class Rig {
       [c.x, c.y] = [c.x + (c.vx + gx) * dt, c.y + (c.vy + gy) * dt];
       [mvx, mvy] = [c.vx + gx, c.vy + gy];
     } else if (this.coast) this.coast = null;
-    let nx = ease(this.px, e.x + (this.coast?.x ?? 0), k);
-    let ny = ease(this.py, e.y + (this.coast?.y ?? 0), k);
+    const rest = this.rest;
+    const [ex, ey] = [e.x + (rest?.x ?? 0), e.y + (rest?.y ?? 0)];
+    let nx = ease(this.px, ex + (this.coast?.x ?? 0), k);
+    let ny = ease(this.py, ey + (this.coast?.y ?? 0), k);
     let speed = Math.hypot(mvx, mvy);
-    let head = this.coast?.face ?? e.dir;
+    let head = this.coast?.face ?? this.rest?.face ?? e.dir;
     // Going a long way across, he goes round the line, not through it.
-    const ty = Math.abs(e.x - this.px) > 5 && !this.big ? (e.side === "o" ? Math.min(e.y, -3.6) : Math.max(e.y, 6)) : e.y;
-    const off = Math.hypot(e.x - this.px, ty - this.py);
+    const ty = Math.abs(ex - this.px) > 5 && !this.big ? (e.side === "o" ? Math.min(ey, -3.6) : Math.max(ey, 6)) : ey;
+    const off = Math.hypot(ex - this.px, ty - this.py);
     if (sim.phase === "pre" && off > 0.12) {
       // Called to a new spot at the line (an audible, a flip, a shifted coverage): he jogs there instead of blinking over.
-      const v = Math.min(off / Math.max(dt, 1e-3), 3 + off * 1.6);
-      [mvx, mvy] = [((e.x - this.px) / off) * v, ((ty - this.py) / off) * v];
+      const v = Math.min(off / Math.max(dt, 1e-3), rest ? 0.7 + off * 0.7 : 3 + off * 1.6);
+      [mvx, mvy] = [((ex - this.px) / off) * v, ((ty - this.py) / off) * v];
       nx = this.px + mvx * dt;
       ny = this.py + mvy * dt;
       speed = v;
@@ -2791,9 +2795,11 @@ export class Stage {
     const m = r.about(e);
     const pre = sim.phase === "pre" || sim.phase === "motion";
     const line = Math.abs(e.x - (sim.byId.get("OL2")?.x ?? sim.ents.find((x) => x.role === "OL2")?.x ?? HALF));
+    r.rest = null;
     if (pre) {
       r.locked = "";
       r.apart = false;
+      if (this.waiting) return this.wait(sim, e, r);
       // (The front is down as rushing before the ball is snapped. Arcade: it lines up like everybody else.)
       if ((e.pose !== "set" && !(arcadeFootball() && e.pose === "rush" && e.role.startsWith("DL"))) || r.going) return;
       if (e.id === "H") r.held = { id: kickWait("kkHold", m, n), flip: false };
@@ -2939,6 +2945,29 @@ export class Stage {
     if (Math.hypot(e.vx, e.vy) > 1.3 || sim.ball.held === e.id) return;
     if (e.pose === "cover") r.held = { id: e.role.startsWith("LB") ? "stLb1" : "stDb2", flip: arcadeFootball() ? (r.was?.flip ?? false) : e.x < HALF };
     else if (e.pose === "set") r.held = { id: arcadeFootball() && e.side === "o" && sim.phase === "live" ? "blBack" : "stRb2", flip: false };
+  }
+
+  /** The down before this one was played out: whoever is on the field comes up from somewhere. */
+  private cameUp = false;
+  /** A play is being picked (arcade): nobody is in his stance yet. `up` = this down has only just begun: they come walking up to it. */
+  private waiting: { up: boolean } | null = null;
+  /** While they wait: where he stands, what he looks at, and what he does with himself. */
+  private wait(sim: PlaySim, e: Ent, r: Rig) {
+    const m = r.about(e);
+    const n = Math.round(sim.o.los * 7) + this.toGo * 131;
+    const w = waits({ seed: m.seed, side: e.side, role: e.role }, n, this.now);
+    const [x, y] = [e.x + w.x, e.y + w.y];
+    const to = w.at === "ball" ? [sim.ball.x, 0] : w.at === "qb" ? [sim.qb.x, sim.qb.y] : null;
+    const face = to && Math.hypot(to[0]! - x, to[1]! - y) > 1 ? Math.atan2(to[0]! - x, to[1]! - y) : w.at === "bench" ? (e.side === "o" ? -1 : 1) * 1.45 : e.dir + w.turn;
+    r.rest = { x: w.x, y: w.y, face, up: this.waiting!.up ? w.back : 0 };
+    if (r.going) return;
+    const id = idle(m, n + w.step * 31, false);
+    r.held = { id: r.was && r.beat === w.step && /^id/.test(r.was.id) ? r.was.id : id, flip: (m.seed & 2) === 0 };
+    if (r.beat !== w.step) {
+      const was = r.beat;
+      r.beat = w.step;
+      if (was >= 0 && w.say && !r.doing) r.show(w.say, { top: true, in: 0.25, out: 0.35, flip: (w.step & 1) === 0 && w.say === "gsPoint" });
+    }
   }
 
   /** Everybody's way after this whistle (after.ts), made at once for all of them. */
@@ -3725,6 +3754,7 @@ export class Stage {
     else if (arcadeFootball() && this.real && sim === this.sim) this.room(sim);
     const kitChanged = this.applyKit(kit);
     if (kitChanged || this.real !== bodiesNow() || sim !== this.sim || this.rigs.size + this.toMake.length !== sim.ents.length) {
+      this.cameUp = !!this.sim?.result;
       this.sim = sim;
       this.laid.clear();
       this.wasFree.clear();
@@ -3737,6 +3767,8 @@ export class Stage {
       if (!kitChanged && this.real === bodiesNow() && this.rigs.size === sim.ents.length && sim.ents.every((e) => this.rigs.has(e.id))) for (const r of this.rigs.values()) r.reset();
       else this.rebuildRigs(sim, kit);
     }
+    // (Not with a kicker out there, nor while a man walks off between plays: career.)
+    this.waiting = arcadeFootball() && this.real && !!o.plain && sim.phase === "pre" && !sim.result && !sim.byId.has("K") && !sim.ents.some((e) => e.pose === "run") ? { up: this.cameUp } : null;
     // A few of the men still missing, for as long as this picture can spare. (Once the ball is snapped everybody is there.)
     const spare = sim.phase === "pre" && !sim.result ? 9 : Infinity;
     for (const t0 = performance.now(); this.toMake.length && performance.now() - t0 < spare; ) this.put(this.toMake.shift()!, kit);

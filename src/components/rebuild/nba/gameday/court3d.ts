@@ -1276,14 +1276,14 @@ export class Court3D {
         }
         const s = this.dodge.get(i) ?? (lat > 0 ? -1 : 1);
         this.dodge.set(i, s);
-        const need = (1.35 + s * lat) * (1 - smooth((u - (i === him ? 0.62 : 0.8)) / (i === him ? 0.3 : 0.2)));
+        const need = (1.35 + s * lat) * (1 - smooth((u - (i === him ? 0.62 : 0.86)) / (i === him ? 0.3 : 0.14)));
         // (The man it is for as well, until it is right at him: it doesn't come to his hands through his back.)
         if (need > 0) side += s * need * (1 - (long / 3.2) ** 2) ** 2;
       });
       side = clamp(side, -1.7, 1.7) * smooth(u / 0.2);
       at.x += (side * dz) / l;
       at.z -= (side * dx) / l;
-      at.y += over * smooth(u / 0.2) * (1 - smooth((u - 0.8) / 0.2));
+      at.y += over * smooth(u / 0.2) * (1 - smooth((u - 0.86) / 0.14));
       // (Thrown off the bottom of a dribble: up into his hand first, and away from there.)
       const by_ = this.lastHeld >= 0 && b.pt < 7 ? palm(this.lastHeld, false) : null;
       if (by_) at.lerp(by_, 1 - smooth(b.pt / 7));
@@ -1323,7 +1323,17 @@ export class Court3D {
       const least = 1.2 * smooth((CT.rimH + 1.1 - at.y) / 0.6) * smooth((at.y - CT.rimH + 1.6) / 0.6);
       if (o < least) {
         // (Straight out from the middle of it, or out over the floor if it is right there.)
-        const [ux, uz] = o > 0.05 ? [ox / o, oz / o] : [0, rz < CT.half ? 1 : -1];
+        let [ux, uz] = o > 0.05 ? [ox / o, oz / o] : [0, rz < CT.half ? 1 : -1];
+        // (Not into the face of whoever is up there with it: past him, on the side it is on already.)
+        for (const m of this.rigs) {
+          const h = m.headAt(this.tmp2);
+          const [hx, hz] = [h.x - rim.x, h.z - rz];
+          const far = Math.hypot(hx, hz);
+          if (h.y < CT.rimH - 1.6 || far > 2.6 || far < 0.01 || (ux * hx + uz * hz) / far < 0.3) continue;
+          const side = ux * hz - uz * hx > 0 ? 1 : -1;
+          [ux, uz] = [(side * hz) / far, (-side * hx) / far];
+          break;
+        }
         at.x = rim.x + ux * least;
         at.z = rz + uz * least;
       }

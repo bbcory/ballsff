@@ -280,8 +280,12 @@ export function mirrorStep(sim: PlaySim, dt: number, exact?: Float64Array) {
         else (offs.set(x.id, o), (nx += o[0]), (ny += o[1]));
       }
     } else {
-      nx = x.x + (tx - x.x) * k;
-      ny = x.y + (ty - x.y) * k;
+      // Arcade: on with him at the speed he is going, and then ease out only what is left. (Easing alone always drew a running man where
+      // he was a fortieth of a second ago, on the far phone and no other.)
+      const on = sim.arc && !sim.result && tg.age < 0.25 ? dt : 0;
+      const [ax, ay] = [x.x + (tg.v[i * 4] as number) * on, x.y + (tg.v[i * 4 + 1] as number) * on];
+      nx = ax + (tx - ax) * k;
+      ny = ay + (ty - ay) * k;
       // Speed is only for the running animation.
       x.vx = (nx - x.x) / Math.max(dt, 1e-3);
       x.vy = (ny - x.y) / Math.max(dt, 1e-3);

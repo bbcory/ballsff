@@ -4,7 +4,7 @@ import { ChevronRight, Lock } from "lucide-react";
 import { RARITIES, type AnimSet, type BadgeDef, type Build, type BuilderTable, type CareerPlayer, type CareerSave } from "@/lib/career/contract";
 import { badgeBudget, featsOf, ovrOf, tableOf, type Kit } from "@/lib/career/core";
 import { categories, spendOf, usedIn } from "@/lib/career/badge-points";
-import { animOpen, breakthrough, breakWorth, buildOf, raiseMax, canHave, loadCost, place, retoolOk, retoolPoints, tierFor, toggleBadge, attrsOf } from "@/lib/career/math";
+import { animOpen, breakthrough, buildOf, raisedTo, canHave, loadCost, place, retoolOk, retoolPoints, tierFor, toggleBadge, attrsOf } from "@/lib/career/math";
 import { abilitiesOf, carried, sliceOk } from "@/lib/career/pie";
 import { feet, POS_LONG } from "@/lib/career/stats";
 import { Page } from "@/components/rebuild/app/frame";
@@ -153,13 +153,13 @@ function Skills({ kit, p, put, onBack }: { kit: Kit; p: CareerPlayer; put: (p: C
         {[...group.attrs, ...(g === t.groups[0]!.k ? Object.keys(p.now).filter((k) => !attrsOf(t).includes(k)) : [])].map((k) => {
           const now = p.now[k] ?? 0;
           const ceil = p.ceil[k] ?? 0;
-          const can = !t.attrName[k] ? false : raise ? ceil < raiseMax(t, p, k) : p.points > 0 && now < ceil;
+          const can = !t.attrName[k] ? false : raise ? raisedTo(t, p, k) > ceil : p.points > 0 && now < ceil;
           return (
             <li key={k}>
               <button type="button" disabled={!can} onClick={() => (haptic("light"), put(raise ? breakthrough(p, k, t) : place(p, k)))} className="cr-skill">
                 <span>
                   <b>{t.attrName[k] ?? "Feel for the game"}</b>
-                  <small>{!t.attrName[k] ? "Comes from playing and film" : raise ? (can ? `Ceiling ${ceil}, up ${Math.min(breakWorth(ceil), raiseMax(t, p, k) - ceil)}` : "As far as your build can go") : now >= ceil ? "At its ceiling" : `Can reach ${ceil}`}</small>
+                  <small>{!t.attrName[k] ? "Comes from playing and film" : raise ? (can ? `Ceiling ${ceil}, up ${raisedTo(t, p, k) - ceil}` : "As far as your build can go") : now >= ceil ? "At its ceiling" : `Can reach ${ceil}`}</small>
                 </span>
                 <Bar now={now} ceil={ceil} />
                 <strong>{now}</strong>
