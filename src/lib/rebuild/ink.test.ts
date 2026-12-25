@@ -37,6 +37,11 @@ describe("who has tattoos", () => {
       expect(ink).toEqual(inkFor(inkOf(id)!, inkSeed(id)));
     }
   });
+  it("never gives a real man the solid dark sleeve, which looks like a black arm", () => {
+    for (const id of inkIds())
+      for (const v of Object.values(inkFor(inkOf(id)!, inkSeed(id))))
+        expect(v, id).not.toMatch(/-4(#|$)/);
+  });
   it("leaves everybody else bare in the arcade look", () => {
     for (const [id, p] of nba)
       if (!inkOf(id)) expect(arcadeAppearance(appearanceOf(p), id).hero?.ink ?? {}, id).toEqual({});
