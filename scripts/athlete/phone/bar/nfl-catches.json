@@ -3,15 +3,23 @@
  "ctBelly": [],
  "ctSky": [],
  "ctPeek": [],
- "ctLace": [],
- "ctHip": [],
+ "ctLace": [
+  "right wrist in thigh, ordinary man mirrored frame 15: 3.6 in deep"
+ ],
+ "ctHip": [
+  "left fingers in thigh, ordinary man frame 7: 2.4 in deep"
+ ],
  "ctPluck": [],
  "ctUpfield": [],
  "ctBucket": [],
  "ctFinger": [],
- "ctDropIn": [],
+ "ctDropIn": [
+  "left fingers in thigh, ordinary man mirrored frame 14: 1.4 in deep"
+ ],
  "ctTrap": [],
- "ctThief": [],
+ "ctThief": [
+  "right elbow in body, big man frame 13: 1.9 in deep"
+ ],
  "ctReachIn": [],
  "ctFrame": [],
  "ctStab": [],
@@ -21,12 +29,14 @@
  "ctRise": [],
  "ctSplit": [],
  "ctAbove": [
-  "a joint jumps 0.16 in a frame"
+  "a joint jumps 0.17 in a frame"
  ],
  "ctTurnAir": [],
  "ctSpear": [],
  "ctFade": [],
- "ctBackHip": [],
+ "ctBackHip": [
+  "right elbow in thigh, big man frame 19: 1.9 in deep"
+ ],
  "ctTap": [],
  "ctDrag": [],
  "ctLean1": [],
@@ -38,5 +48,7 @@
  "ctSlideIn": [],
  "ctKneel": [],
  "ctStare": [],
- "ctSwing": []
+ "ctSwing": [
+  "a joint jumps 0.17 in a frame"
+ ]
 }

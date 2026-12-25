@@ -30,6 +30,8 @@ const v = new THREE.Vector3(), w = new THREE.Vector3(), Q = new THREE.Quaternion
 const by: Record<string, [number, number]> = {};
 /** The same gap by how long he has been at it (steps). */
 const when: Record<string, [number, number]> = {};
+// &feet=1: every look at a planted foot, in window.feet (speed, way, stop, cut, go, turning, drawn aside, defender, ball, twist, ft/s it slid).
+const feet: number[][] = []; (window as any).feet = feet;
 const slide: number[] = [], tip: number[] = [], gap: Record<string, number[]> = {}, jerks: Record<string, Record<string, number>> = {}, time: Record<string, number> = {}, worst: { g: number; seed: number; t: number; who: number; part: string; doing: string; on: string }[] = [];
 // Dunks and layups one by one: how many of each, and which frame of the clip its jerks fall on (&r=88&rim=95&deep=1: many of them).
 const each: Record<string, { n: number; at: Record<string, number> }> = {}; const lastOn: string[] = [];
@@ -68,10 +70,12 @@ for (const seed of seeds) {
         if (e.z < 0.02 && p.y < 0.024 * H && o.y < 0.024 * H && quiet <= 0) {
           slide.push(Math.hypot(p.x - o.x, p.z - o.z) * 60);
           { const b = by[`${ath.playing ? 'move' : has ? 'ball' : rig.ath.going > 2 ? 'run' : rig.ath.going > 0.7 ? 'jog' : rig.ath.going > 0.1 ? 'step' : 'still'}${ath.held[k] ? ' held' : ''}`] ??= [0, 0]; b[0]++; b[1] += Math.hypot(p.x - o.x, p.z - o.z) * 60; }
+          if (q.get("feet") && ath.held[k] && !ath.playing) { const W = ath.strides, y = rig.root.rotation.y, A = rig.aside; feet.push([rig.ath.going, Math.atan2(rig.ath.strides?.vl ?? 0, rig.ath.strides?.vf ?? 0), W?.stop.x ?? 0, W?.cut.x ?? 0, W?.go.x ?? 0, (y - (rig.__y ?? y)) * 60, Math.hypot(A.x - (rig.__a?.[0] ?? A.x), A.z - (rig.__a?.[1] ?? A.z)) * 60, e.side === 1 ? 1 : 0, has ? 1 : 0, ath.twist, Math.hypot(p.x - o.x, p.z - o.z) * 60, seed, f, i, k]); }
           tip.push(Math.abs(THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(w.copy(flatSide[k]!).applyQuaternion(ath.bones[ft].getWorldQuaternion(Q)).y, -1, 1)))));
         }
         o.copy(p);
       });
+      rig.__y = rig.root.rotation.y; rig.__a = [rig.aside.x, rig.aside.z];
       if (has && quiet <= 0) { const r = [0, 1].map((s) => ath.palm(s, v).distanceTo(rig.ballPos) - CT.ballR); if (doing !== "dribble" && !doing.startsWith("move")) { (gap[doing] ??= []).push(Math.min(...r) * 12); const k = `${doing} ${e.shot ? String(Math.floor(e.shot.t / 4) * 4).padStart(2, "0") : "c" + String(Math.floor(e.caught / 3) * 3).padStart(2, "0")}`; const w = (when[k] ??= [0, 0]); w[0]++; w[1] += Math.min(...r) * 12; } }
     });
   }

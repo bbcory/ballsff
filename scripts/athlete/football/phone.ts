@@ -30,7 +30,7 @@ let clock = 0, sim: any; const g = 1 / 60;
 const draw = (ev: string[], snap = false) => { clock += g; st.events(sim, ev); st.aim(cam(sim), g, snap); st.frame(sim, kit, { clock, shake: 0, toGo: 10, side: "o", plain: !!q.get("plain") }, g); };
 const post = async (c: HTMLCanvasElement, name: string) => fetch(`/shot?name=${name}`, { method: "POST", body: await new Promise<Blob>((ok) => c.toBlob((x) => ok(x!), "image/png")) });
 const pics: ImageBitmap[] = [], to = q.get("to"), log: string[] = []; (globalThis as any).log = log; let k = 0;
-const shot = async (i: number) => { if (to) { if (i % 2) await post(cv, `${to}/${String(k++).padStart(5, "0")}`); } else if (i % N("g", 12) === 0) { const c = q.get("crop"); pics.push(c ? await createImageBitmap(cv, W * 0.22, H * 0.16, W * 0.56, H * 0.8) : await createImageBitmap(cv)); } };
+const shot = async (i: number) => { if (to) { if (i % 2) await post(cv, `${to}/${String(k++).padStart(5, "0")}`); } else if (i % N("g", 12) === 0) { const c = q.get("crop"), D = cv.width / W, B = (q.get("box") ?? "0.22,0.16,0.56,0.8").split(",").map(Number); pics.push(c ? await createImageBitmap(cv, W * D * B[0]!, H * D * B[1]!, W * D * B[2]!, H * D * B[3]!) : await createImageBitmap(cv)); } };
 for (const [r, p, s] of (q.get("plays") ?? "1.0.7").split(",").map((x) => x.split(".").map(Number))) {
   const list = r ? RUN_PLAYS : PASS_PLAYS; sim = new PlaySim({ off: L(N("o", 6)), def: L(20), play: list[p! % list.length]!, look: "zone", los: N("los", 30), rng: makeRng(s!) } as any);
   log.push(`play ${r}.${p}.${s}`); for (let i = 0; i < 50; i++) draw([], i === 0);

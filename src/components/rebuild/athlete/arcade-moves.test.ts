@@ -2,13 +2,14 @@ import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BONES, CLIPS } from "./athlete-data";
 import { ARCADE, ARCADE_FILE } from "./arcade-moves-data";
-import { type Add, ArcadeWalk } from "./arcade-walk";
+import { type Add, ArcadeWalk, GAITS } from "./arcade-walk";
 import { arcadeMoves, infoOf } from "./athlete";
 import { likeOf, openMove, readPack } from "./packs";
 import { PACKS } from "./packs/index";
 import { contestOf, emoteOf, EMOTES, feel, passOf, stanceOf } from "@/components/rebuild/nba/gameday/acts";
 import { pickFinish } from "@/components/rebuild/nba/gameday/finishes";
 import { dribbleOf, handleOf } from "@/components/rebuild/nba/gameday/handle";
+import { gaitOf } from "@/components/rebuild/nba/gameday/runs";
 import type { Ent, Ev } from "@/lib/rebuild/nba/play/sim";
 
 const DIR = "public/rebuild-data/athlete";
@@ -193,6 +194,32 @@ describe("what an arcade man feels like doing", () => {
         expect(CLIPS[pickFinish(m, s, true).id]).toBeTruthy();
       }
     expect(seen.size).toBeGreaterThanOrEqual(least);
+  });
+  it("runs its own way, but as long and as quick as anybody, so the strides mix and the feet hold", () => {
+    for (const [man, ways] of Object.entries(GAITS))
+      for (const way of ways) {
+        const p = packs.find((x) => x.moves[`r_${man}_${way}`])!;
+        expect(p.moves[`r_${man}_${way}`], `${man} ${way}`).toMatchObject({ n: ARCADE[`a_${way}`]!.n, v: ARCADE[`a_${way}`]!.v });
+      }
+    const men = Array.from({ length: 80 }, (_, i) => ({ id: `r${i}`, ht: 72 + (i % 13) }));
+    const seen = new Set(men.map((m) => gaitOf(m, false, 0)));
+    expect(seen.size).toBe(6);
+    // His own for good, whatever the play.
+    for (const m of men) for (const stop of [1, 2, 3]) expect(gaitOf(m, false, stop)).toBe(gaitOf(m, false, 0));
+    for (const g of [...seen, "tired"]) expect(g === "" || g in GAITS).toBe(true);
+  });
+  it("steps round when he turns on the spot, and stands still when he doesn't", () => {
+    const lifted = (turn: number) => {
+      const w = new ArcadeWalk(0.3, (out) => void (out[NB * 4 + 3] = out[NB * 4 + 4] = 1));
+      let n = 0;
+      for (let f = 0; f < 60; f++) {
+        const P = w.step({ dt: 1 / 60, vl: 0.3, vf: 0, al: 0, af: 0, low: false, ball: false, snap: f === 0, hand: 1, safe: 1, handle: "hset", stand: "idle", clock: f / 60, seed: 0.3, turn });
+        if (P[NB * 4 + 3]! < 0.5 || P[NB * 4 + 4]! < 0.5) n++;
+      }
+      return n;
+    };
+    expect(lifted(0)).toBe(0);
+    expect(lifted(1)).toBeGreaterThan(20);
   });
   it("has a jump shot for every man, and others for when he is on the move", () => {
     const seen = new Set<string>();

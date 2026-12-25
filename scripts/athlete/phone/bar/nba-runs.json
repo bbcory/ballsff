@@ -1,0 +1,17 @@
+{
+ "r_big_walk": [],
+ "r_big_jog": [],
+ "r_big_run": [],
+ "r_glide_walk": [],
+ "r_glide_jog": [],
+ "r_glide_run": [],
+ "r_pump_jog": [],
+ "r_pump_run": [],
+ "r_loose_walk": [],
+ "r_loose_jog": [],
+ "r_loose_run": [],
+ "r_prowl_jog": [],
+ "r_prowl_run": [],
+ "r_tired_walk": [],
+ "r_tired_jog": []
+}
