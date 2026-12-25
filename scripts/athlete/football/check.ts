@@ -1,5 +1,6 @@
 // Plays a lot of downs quickly and reports: which moves came up, the same one twice running for one man, joints that jump
 // (further in one frame than a body can go), men left floating or sunk, and what drawing 22 players costs. check.html?n=60
+// &rules=1: by the arcade game's own rules, as the real screens play it (&arcade=1 is only the look).
 import * as THREE from "three";
 import { Stage } from "@/components/rebuild/gameday/stage3d";
 import { loadAthletes } from "@/components/rebuild/athlete/athlete";
@@ -26,7 +27,7 @@ const n = N("n", 60), rnd = makeRng(N("seed", 5));
 
 for (let p = 0; p < n; p++) {
   const run = q.get("pass") ? false : p % 3 !== 2, list = run ? RUN_PLAYS : PASS_PLAYS;
-  const los = 20 + ((p * 7) % 60), sim = new PlaySim({ off: L(p % 32), def: L((p * 5 + 3) % 32), play: list[p % list.length]!, look: p % 2 ? "zone" : "man", los, rng: makeRng(100 + p) } as any) as any;
+  const los = 20 + ((p * 7) % 60), sim = new PlaySim({ off: L(p % 32), def: L((p * 5 + 3) % 32), play: list[p % list.length]!, look: p % 2 ? "zone" : "man", los, rng: makeRng(100 + p), ...(q.get("rules") === "1" ? { arcade: { o: 0, d: 0 } } : {}) } as any) as any;
   const was = new Map<string, Float32Array>(); let bw: THREE.Vector3 | null = null; const lastOf = new Map<string, string>();
   const frame = (check: boolean) => {
     const ev = sim.events.splice(0); clock += g; st.events(sim, ev); st.aim({ fx: sim.ball.x, fy: sim.ball.y, back: 9, height: 4, ahead: 2, flip: false, lift: 0, speed: 20, orbit: 0 }, g, false);
