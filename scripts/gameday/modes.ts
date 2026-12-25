@@ -205,6 +205,9 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
     const [a, s] = [await b.page("cory"), await b.page("sam")];
     await start(a, { "bb-gameday-mode": mode });
     await a.eval("localStorage.removeItem('fake-gameday')");
+    // ms=75 lost=0.02: a rough line (mock.ts).
+    const num = (k: string) => Number(more.find((m) => m.startsWith(k + "="))?.split("=")[1] ?? 0);
+    await a.eval(num("ms") || num("lost") ? `localStorage.setItem('fake-line',JSON.stringify({ms:${num("ms")},lost:${num("lost")}}))` : "localStorage.removeItem('fake-line')");
     const two = [a, s] as const;
     await Promise.all(two.map((g) => g.go(`/rebuild?at=gameday&sport=${sport}&as=${g.name}`, 1500)));
     if (mode === "friend") {
@@ -228,7 +231,7 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
     for (const g of two) await g.eval(`window.__team=${m.host === g.name ? 0 : 1}`), await g.eval(sport === "nba" ? HOOP_BOT : BALL_BOT);
     const t0 = Date.now();
     let n = 0;
-    while (Date.now() - t0 < (FULL ? 28 * 60e3 : 40e3)) {
+    while (Date.now() - t0 < (FULL ? num("secs") * 1000 || 240e3 : 40e3)) {
       await sleep(FULL ? 20000 : 9000);
       const st = await a.eval<any>(world);
       await Promise.all(two.map((g) => g.shot(`online-${sport}-${mode}-${arc}-${String(n).padStart(2, "0")}-${g.name}`)));
@@ -241,6 +244,7 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
     await Promise.all(two.map((g) => g.shot(`online-${sport}-${mode}-${arc}-end-${g.name}`)));
     const e = await a.eval<any>(world);
     console.log("ended", e.status, e.why, e.score, "winner", e.winner, "moves", JSON.stringify(e.moves), "| screens:", (await a.text()).slice(-140).replace(/\n+/g, " "), "||", (await s.text()).slice(-140).replace(/\n+/g, " "));
+    for (const g of two) console.log(g.name, "sent", await g.eval("JSON.stringify(window.__sent??{})"), "lost", await g.eval("JSON.stringify(window.__lost??{})"));
     for (const g of two) await report(g, `online ${sport} ${mode}, ${g.name}, arcade ${arc}`);
   },
 
