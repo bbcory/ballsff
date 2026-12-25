@@ -516,11 +516,11 @@ export class HoopSim {
     this.arc = opts.arcade ? new Arc(opts.arcade) : null;
     if (this.arc && this.career) this.arc.wary[this.career.team === 0 ? 1 : 0] = opts.arcade?.wary ?? 0;
     if (this.career) this.cred = this.career.chem;
-    if (this.career?.stops) this.stops = new Stops();
     if (this.career?.tap) {
       this.sigHeat = this.career.tap.heat;
       this.lightFor(this.career.tap.left);
     }
+    if (this.career?.stops) this.stops = new Stops();
     const spots = opts.spots ?? [[CT.rimX, CT.ftY]];
     const fives: [PPlayer[], PPlayer[]] = this.game && opts.teams ? [opts.teams[0].slice(0, 5), opts.teams[1].slice(0, 5)] : [opts.off, opts.def ?? []];
     fives[0].forEach((pl, k) => this.ents.push(this.make(pl, 0, spots[k]?.[0] ?? CT.rimX, spots[k]?.[1] ?? CT.ftY + 4 * k)));

@@ -55,6 +55,8 @@ const SKILL = {
 // (With breakers and posters on, a move costs more than it wins against somebody good: he makes one now and then, not all the time.)
 const MOVE = process.env["MOVE"] ?? ((process.env["RULES"] ?? "").includes("plays") ? "0.04" : "");
 if (MOVE) for (const k of ["good", "agreed", "slower", "late", "silent", "lobber", "swatter", "grabber"] as const) (SKILL[k] as any).move = Number(MOVE);
+/** AFTER=36 : how long he leaves his thumbs alone after a move, in steps (looking for what it opened). */
+const AFTER = Number(process.env["AFTER"] ?? 36);
 const hyp = Math.hypot;
 
 /** FEET=auto: on defense both let the computer play their man's feet, and take the stick only to answer an arrow. */
@@ -275,7 +277,7 @@ class Person {
       const kinds = (READ || NEWER ? (process.env["MOVES"] ?? "burst,inout,spin,hesi,cross,between,burst,inout").split(",") : ["cross", "hesi", "between", "behind", "burst"]) as any[], k = this.level === "crosser" ? kinds.indexOf("cross") : Math.floor(this.rng.next() * kinds.length);
       // (With `read` a move is seen through, and can only be turned into another in its first moment.)
       this.moved = this.c;
-      if (READ || NEWER) this.next = this.c + 36;
+      if (READ || NEWER) this.next = this.c + AFTER;
       this.presses++;
       this.say((s) => s.dribble(this.team, sharp ? kinds[k] : undefined, way));
       // Now and then the first one is a lie: it turns into another, the other way.

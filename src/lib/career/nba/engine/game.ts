@@ -523,7 +523,7 @@ export class CareerGame {
       lift: this.side === 0 ? [0, cpu] : [cpu, 0],
       start: { q: e.per + 1, left: e.left, score, fouls: [Math.min(4, e.sides[0].tf), Math.min(4, e.sides[1].tf)], off: e.ball, pf, energy },
       ...(this.tune.arcade ? { arcade: { clock: this.tune.clock ?? STRETCH_CLOCK, wary: this.wary, ...(this.tune.read ? { read: true } : {}), ...(this.tune.flow ? { flow: true } : {}), ...(this.tune.plays ? { plays: true } : {}), ...(this.tune.stunts ? { stunts: true } : {}) } } : {}),
-      career: { team: this.side, id: this.id, level: this.ask.level, chem: this.ask.chem, trust: this.ask.trust, hot: [this.byHand.pts, this.byHand.sec], ...(this.coach ? { stops: true, par: this.par, key: KEYED[this.ask.level] } : {}), ...(this.tune.arcade ? { tap: { ...this.tap } } : {}) },
+      career: { team: this.side, id: this.id, level: this.ask.level, chem: this.ask.chem, trust: this.ask.trust, hot: [this.byHand.pts, this.byHand.sec], ...(this.tune.arcade ? { tap: { ...this.tap } } : {}), ...(this.coach ? { stops: true, par: this.par, key: KEYED[this.ask.level] } : {}) },
     });
     this.grader.attach(this.hoop);
     return true;
