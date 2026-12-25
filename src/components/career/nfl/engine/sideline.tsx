@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { haptic } from "@/lib/haptics";
 import type { Sat } from "@/lib/career/nfl/engine/session";
+import { WALK } from "@/lib/career/nfl/engine/walkoff";
 import { isPaused } from "@/components/rebuild/gameday/sideways";
 
 /** Seconds: a moment to read why, then the plays, then a breath. */
@@ -26,8 +27,10 @@ export function Sideline({ sat, first, empty, bug, onBack }: {
   bug: (at: Sat["lines"][number] | null) => ReactNode;
   onBack: () => void;
 }) {
-  const [t, setT] = useState(0);
-  const at = useRef(0);
+  // (He comes off first, and only then is he on the sideline. A tap goes straight back in from either.)
+  const wait = sat.walk ? WALK : 0;
+  const [t, setT] = useState(-wait);
+  const at = useRef(-wait);
   const back = useRef(onBack);
   back.current = onBack;
   const T = sidelineSeconds(sat);
@@ -54,7 +57,7 @@ export function Sideline({ sat, first, empty, bug, onBack }: {
   const last = sat.lines[n - 1];
   return (
     <div
-      className={`absolute inset-0 z-30 flex select-none items-end justify-between gap-3 p-3 ${empty ? "bg-background" : "bg-background/45"}`}
+      className={`absolute inset-0 z-30 flex select-none items-end justify-between gap-3 p-3 transition-colors duration-300 ${empty ? "bg-background" : t < 0 ? "" : "bg-background/45"}`}
       role="group"
       aria-label="On the sideline"
       onPointerDown={() => {
@@ -75,9 +78,14 @@ export function Sideline({ sat, first, empty, bug, onBack }: {
       </ul>
       <div className="w-[min(42%,330px)] rounded-xl border border-border bg-background/90 p-3">
         <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-          {first ? "You start on the sideline" : "On the sideline"} · {sat.snaps} {sat.snaps === 1 ? "snap" : "snaps"}
+          {t < 0 ? "Coming off" : `${first ? "You start on the sideline" : "On the sideline"} · ${sat.snaps} ${sat.snaps === 1 ? "snap" : "snaps"}`}
         </div>
         <div className="mt-1 text-[15px] font-bold leading-snug">{sat.why}</div>
+        {t < 0 && sat.relief && (
+          <div className="mt-1.5 text-[13px] leading-snug text-muted-foreground">
+            <b className="text-foreground">{sat.relief.name}</b> is in for you.
+          </div>
+        )}
         {n >= sat.lines.length && sat.relief?.line && (
           <div className="mt-1.5 text-[13px] leading-snug text-muted-foreground">
             <b className="text-foreground">{sat.relief.name}</b> in for you: {sat.relief.line}.

@@ -265,8 +265,10 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   if (stage === "play" || stage === "after") left.current = { down, career, score: [g.score[0], g.score[1]], q: q.q, clock: q.clock };
   // On the sideline the field behind is the play he just came off, never the next one with him already lined up in it.
   const was = stage === "sideline" ? left.current : null;
+  // Coming off: the next snap's line-up, with the man replacing him running on.
+  const walk = stage === "sideline" ? (beat.sat?.walk ?? null) : null;
 
-  const sim = was ? was.down.sim : down.sim;
+  const sim = walk ? walk.sim : was ? was.down.sim : down.sim;
   const r = rep?.result ?? null;
   const play = sim.o.play;
   const tools = sess.tools;
@@ -288,7 +290,8 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
         sound={prefs.sound}
         buzz={prefs.buzz}
         bug={stage === "sideline" ? null : header}
-        career={was ? was.career : career}
+        calling={!!walk}
+        career={walk ? { me: sess.me.id, job, step: () => walk.step(), idle: () => false, anims: sess.anims, gear, looks } : was ? was.career : career}
         busy={atLine && !!tray}
         onLine={redraw}
         onPick={
@@ -395,7 +398,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
           key={sess.reports.length}
           sat={beat.sat}
           first={sess.reports.length === 0}
-          empty={!was}
+          empty={!was && !walk}
           bug={(at) => {
             const s: [number, number] = at ? (ask.home ? [at.us, at.them] : [at.them, at.us]) : (was?.score ?? [0, 0]);
             return <ScoreBug home={asTeam(home)} away={asTeam(away)} score={s} q={at?.q ?? was?.q ?? 1} clock={at?.left ?? was?.clock ?? 900} onClose={onQuit} />;
