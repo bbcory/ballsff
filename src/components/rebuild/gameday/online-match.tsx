@@ -18,10 +18,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { makeRng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
 import { quickChecks, suggestLooks, suggestPlays } from "@/lib/rebuild/play/ai";
+import { graceFor, nextLate } from "@/lib/rebuild/play/arcade";
 import { ALL_LOOKS, ALL_PLAYS, callCode, callFor, readCall, type Call, type DefLook, type Play, type Slot } from "@/lib/rebuild/play/design";
 import type { KickInput } from "@/lib/rebuild/play/kick";
-import { applyDown, applyFourth, DEFAULT_RULES, downSeed, driveLabel, fieldGoal, MATCH_KICKER, rulesLine, styleEase, type FourthChoice, type MatchState } from "@/lib/rebuild/play/match";
-import { acceptInput, applySnapshot, makeMirror, snapshotOf, type NetInput, type Snapshot } from "@/lib/rebuild/play/net";
+import { applyDown, applyFourth, applyTryKick, arcadeOf, DEFAULT_RULES, downSeed, driveLabel, fieldGoal, MATCH_KICKER, rulesLine, styleEase, TRY_AT, tryOptions, type FourthChoice, type MatchState } from "@/lib/rebuild/play/match";
+import { acceptInput, applySnapshot, hostView, makeMirror, snapshotOf, type NetInput, type Snapshot } from "@/lib/rebuild/play/net";
 import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
 import type { Team } from "@/lib/rebuild/types";
 
@@ -53,6 +54,8 @@ interface CallMsg {
   look?: DefLook;
   role?: string;
   fourth?: FourthChoice;
+  /** Arcade, after a touchdown: kick it for 1 (a play instead goes for 2). */
+  one?: true;
   /** The meter for a punt or field goal (the host works out what it does). */
   kick?: KickInput | null;
 }
@@ -67,6 +70,7 @@ interface DownMsg {
 /** Time at the line before the ball is snapped for you. Long enough to read them and check to something else. */
 const SNAP_SECONDS = 20;
 const STICKS = new Set(["moveQb", "steerDir", "steerRun", "moveDef"]);
+const noKicks = (m: MatchState) => (m.rules ?? DEFAULT_RULES).fourth === "go";
 const ord = (n: number) => ["", "1st", "2nd", "3rd", "4th"][n] ?? `${n}th`;
 const spot = (yl: number) => (yl === 50 ? "the 50" : yl < 50 ? `own ${yl}` : `opp ${100 - yl}`);
 
@@ -131,7 +135,7 @@ export function OnlineMatch({
   const [goneFor, setGoneFor] = useState(0);
   const [stage, setStage] = useState<"call" | "play" | "result">("call");
   const [down, setDown] = useState<DownMsg | null>(null);
-  const [last, setLast] = useState<{ r: PlayResult; mine: boolean; def: boolean } | null>(null);
+  const [last, setLast] = useState<{ r: PlayResult; mine: boolean; def: boolean; two?: boolean | undefined } | null>(null);
   const [phase, setPhase] = useState<FieldPhase>("pre");
   const [prefs, setPrefs] = useJumpPrefs();
   /** Who you play on defense: starts as your saved choice, and what you pick here carries from down to down. */
@@ -159,6 +163,9 @@ export function OnlineMatch({
 
   const calls = useRef<Partial<Record<0 | 1, CallMsg>>>({});
   const simRef = useRef<PlaySim | null>(null);
+  /** Arcade, on the host: the down being run, when this phone is shown it a little late (net.ts hostView); and how late, in steps. */
+  const realRef = useRef<PlaySim | null>(null);
+  const late = useRef(0);
   const lastSnap = useRef(0);
   const pending = useRef<string[]>([]);
   const overSent = useRef(false);
@@ -173,6 +180,9 @@ export function OnlineMatch({
 
   // --- sending
   const stickBuf = useRef<Record<string, NetInput>>({});
+  /** Arcade: how far behind the other phone's presses have been lately (seconds there and back), and what was last sent. */
+  const farLag = useRef(0.15);
+  const lastKey = useRef("");
   const sendInput = (i: NetInput) => {
     // Sticks are sent a few times a second (the newest wins); a stop and every button go right away.
     if (STICKS.has(i[0]) && i.slice(1).some((v) => v !== 0)) stickBuf.current[i[0]] = i;
@@ -197,6 +207,12 @@ export function OnlineMatch({
     const oc = calls.current[cur.poss];
     const dc = calls.current[cur.poss === 0 ? 1 : 0];
     calls.current = {};
+    if (cur.tryFor && oc?.one && !noKicks(cur)) {
+      const next = applyTryKick(structuredClone(cur));
+      transport.send("state", { m: next, last: null });
+      setM(next);
+      return;
+    }
     if (cur.down === 4 && oc?.fourth && oc.fourth !== "go" && (cur.rules ?? DEFAULT_RULES).fourth !== "go") {
       const next = applyFourth(structuredClone(cur), oc.fourth, oc.kick ?? undefined);
       transport.send("state", { m: next, last: null });
@@ -228,7 +244,7 @@ export function OnlineMatch({
         const c = payload as CallMsg;
         if (c.n === cur.snap && c.seat === 1) {
           calls.current[1] = c;
-          if (calls.current[0]) resolve();
+          if (calls.current[0] || (c.one && cur.poss === 1)) resolve();
         }
       } else if (type === "down" && !host) {
         const d = payload as DownMsg;
@@ -239,8 +255,9 @@ export function OnlineMatch({
           setStage("play");
         }
       } else if (type === "in" && host) {
-        const s = simRef.current;
+        const s = realRef.current ?? simRef.current;
         if (s && !s.result) acceptInput(s, cur.poss === 1 ? "o" : "d", payload as NetInput);
+        if (s?.farLag != null) (farLag.current += (s.farLag - farLag.current) * 0.3), (s.farLag = null);
       } else if (type === "snap" && !host) {
         const s = simRef.current;
         if (s) applySnapshot(s, payload as Snapshot);
@@ -250,7 +267,7 @@ export function OnlineMatch({
         if (p.m.seed === cur.seed && (host ? p.m.snap > cur.snap : p.m.snap >= cur.snap)) {
           const e = expect.current;
           if (!host && e && e.snap === p.m.snap && (e.score[0] !== p.m.score[0] || e.score[1] !== p.m.score[1])) disputed.current = true;
-          if (!host && p.last && p.m.snap > cur.snap) setLast((x) => x ?? { r: p.last as PlayResult, mine: false, def: cur.poss !== seat });
+          if (!host && p.last && p.m.snap > cur.snap) setLast((x) => x ?? { r: p.last as PlayResult, mine: false, def: cur.poss !== seat, two: cur.tryFor });
           setM(p.m);
         }
       }
@@ -311,7 +328,7 @@ export function OnlineMatch({
     return () => clearTimeout(t);
   }, [stage, last]);
 
-  const lockIn = (kick?: KickInput | null, with_: { play?: Play; look?: DefLook; fourth?: FourthChoice } = {}) => {
+  const lockIn = (kick?: KickInput | null, with_: { play?: Play; look?: DefLook; fourth?: FourthChoice; one?: true } = {}) => {
     if (locked) return;
     const go4 = with_.fourth ?? fourth;
     const kicks = onO && m.down === 4 && go4 !== "go" && rules.fourth !== "go";
@@ -319,10 +336,11 @@ export function OnlineMatch({
     if (kicks && kick === undefined && left > 1) return setKicking(true);
     setKicking(false);
     setLocked(true);
-    const c: CallMsg = onO ? { n: m.snap, seat, play: (with_.play ?? mine).id, fourth: m.down === 4 && rules.fourth !== "go" ? go4 : "go", kick: kicks ? (kick ?? null) : null } : { n: m.snap, seat, look: with_.look ?? look, role: role.current };
+    const c: CallMsg = onO ? { n: m.snap, seat, play: (with_.play ?? mine).id, fourth: m.down === 4 && rules.fourth !== "go" ? go4 : "go", kick: kicks ? (kick ?? null) : null, ...(m.tryFor && with_.one && !noKicks(m) ? { one: true as const } : {}) } : { n: m.snap, seat, look: with_.look ?? look, role: role.current };
     if (host) {
       calls.current[0] = c;
-      if (calls.current[1]) resolve();
+      // (A kick for 1 doesn't wait for their coverage.)
+      if (calls.current[1] || c.one) resolve();
     } else transport.send("call", c);
   };
   const lockRef = useRef(lockIn);
@@ -334,7 +352,8 @@ export function OnlineMatch({
     const t = setInterval(() => {
       const s = CALL_SECONDS - Math.floor((Date.now() - t0) / 1000);
       setLeft(Math.max(0, s));
-      if (s <= 0) lockRef.current(null);
+      // (Out of time after a touchdown: take the one.)
+      if (s <= 0) lockRef.current(null, { one: true });
       // The host doesn't wait forever on a phone that went quiet.
       if (host && s <= -4 && calls.current[0]) resolve();
     }, 500);
@@ -348,11 +367,20 @@ export function OnlineMatch({
     if (stage === "play" && down) {
       // The defense's phone is never told the play: it lines up a plain formation and the first picture from the host puts everyone where they really are.
       const call = readCall(down.play) ?? callFor(ALL_PLAYS[0] as Play);
-      const o = { off, def, play: call.play, call, look: down.look, los: m.yl, rng: makeRng(downSeed(m)), seen: m.recent[m.poss], ...simExtras };
+      const o = { off, def, play: call.play, call, look: down.look, los: m.yl, rng: makeRng(downSeed(m)), seen: m.recent[m.poss], ...tryOptions(m), ...simExtras, ...(m.heat ? { arcade: { ...arcadeOf(m), grace: graceFor(farLag.current), far: m.poss === 1 ? ("o" as const) : ("d" as const) } } : {}) };
       const s = host ? new PlaySim(o) : makeMirror(o, sendInput);
       if (host) takeRole(s, down.role);
       lastSnap.current = 0;
       pending.current = [];
+      realRef.current = null;
+      if (host && m.heat) {
+        // (Between downs is the only time this changes.)
+        late.current = nextLate(late.current, farLag.current);
+        if (late.current > 0) {
+          realRef.current = s;
+          return hostView(s, onO ? "o" : "d", late.current, (events) => pending.current.push(...events));
+        }
+      }
       return s;
     }
     if (stage === "result" && simRef.current) return simRef.current;
@@ -378,9 +406,15 @@ export function OnlineMatch({
   // Host: send the field, and snap it if the offense sits on the ball.
   const onFrame = (s: PlaySim, events: string[]) => {
     if (!host || stage !== "play") return;
-    pending.current.push(...events);
+    // (Shown late, the events come from the down itself: hostView hands them over as they happen.)
+    if (realRef.current) s = realRef.current;
+    else pending.current.push(...events);
     const now = performance.now();
-    if (now - lastSnap.current > 125 || s.result) {
+    // Arcade: a new cue goes at once, not with the next picture (at most twenty a second).
+    const key = s.arc ? `${s.phase}|${s.duel?.id}|${s.duel?.how}|${s.cue}|${s.eyes}|${s.lockedBy?.id}|${!!s.rusher}` : "";
+    const news = key !== lastKey.current && now - lastSnap.current > 50;
+    if (now - lastSnap.current > 125 || s.result || news) {
+      lastKey.current = key;
       lastSnap.current = now;
       transport.send("snap", snapshotOf(s, mRef.current.poss === 1 ? "o" : "d", pending.current.splice(0)));
     }
@@ -388,7 +422,7 @@ export function OnlineMatch({
   useEffect(() => {
     if (!host || stage !== "play") return;
     const t = setTimeout(() => {
-      const s = simRef.current;
+      const s = realRef.current ?? simRef.current;
       if (s && (s.phase === "pre" || s.phase === "motion")) s.snap();
     }, SNAP_SECONDS * 1000);
     return () => clearTimeout(t);
@@ -396,7 +430,8 @@ export function OnlineMatch({
 
   const onResult = (r: PlayResult, s: PlaySim) => {
     if (stage !== "play" && host) return;
-    setLast({ r, mine: !onO && r.by === s.userDef && !r.td, def: !onO });
+    if (host && realRef.current) s = realRef.current;
+    setLast({ r, mine: !onO && r.by === s.userDef && !r.td, def: !onO, two: (host ? mRef.current : (baseM.current ?? mRef.current)).tryFor });
     if (!host && baseM.current) {
       const mine = applyDown(structuredClone(baseM.current), r);
       expect.current = { snap: mine.snap, score: mine.score };
@@ -509,7 +544,7 @@ export function OnlineMatch({
             <DefenseSheet down={m.down} togo={m.togo} yl={m.yl} info={<b className="tabular-nums">{left}s to call it</b>} onPick={callLook} onBack={() => setBook(false)} backLabel="Suggestions" />
           )
         }
-        bug={<ScoreBug bare={book && calling} home={teams[0]} away={teams[1]} score={[m.score[0], m.score[1]]} q={1} clock={0} center={driveLabel(m)} down={m.down} togo={m.togo} yl={m.yl} onClose={onLeave} onSettings={() => setSettings((x) => !x)} />}
+        bug={<ScoreBug bare={book && calling} home={teams[0]} away={teams[1]} score={[m.score[0], m.score[1]]} q={1} clock={0} center={m.tryFor ? "Try for 2" : driveLabel(m)} down={m.down} togo={m.togo} yl={m.yl} onClose={onLeave} onSettings={() => setSettings((x) => !x)} />}
         top={
           settings ? (
             <JumpSettings prefs={prefs} update={setPrefs} onClose={() => setSettings(false)} stars={starsIn(sim, onO ? "o" : "d")} />
@@ -539,14 +574,14 @@ export function OnlineMatch({
             </div>
           ) : stage === "result" && last ? (
             <div className="mx-3 mt-3 flex flex-col items-center gap-1.5">
-              <ResultBanner r={last.r} def={last.def} />
+              <ResultBanner r={last.r} def={last.def} two={last.two} />
               {last.mine && <span className="jp-first-down">Your play</span>}
-              <span className="jp-chip">{last.r.note}</span>
+              {!(last.two && last.r.td) && <span className="jp-chip">{last.r.note}</span>}
             </div>
           ) : (
             <div className="mt-2 flex flex-col items-center gap-1">
               <span className="jp-chip">
-                {peer === "wait" ? `Waiting for ${names[seat === 0 ? 1 : 0]}…` : playing ? (iSnap ? "Your ball" : phase === "pre" ? "They're at the line" : onO ? "Your ball" : "Stop them") : onO ? `Your ball · ${ord(m.down)} & ${m.togo} on ${spot(m.yl)}` : `You're on defense · ${ord(m.down)} & ${m.togo}`}
+                {peer === "wait" ? `Waiting for ${names[seat === 0 ? 1 : 0]}…` : playing ? (iSnap ? "Your ball" : phase === "pre" ? "They're at the line" : onO ? "Your ball" : "Stop them") : m.tryFor ? (onO ? (noKicks(m) ? `Touchdown · go for 2 from the ${100 - TRY_AT}` : `Touchdown · kick for 1, or call a play for 2 from the ${100 - TRY_AT}`) : "They scored · call a coverage in case they go for 2") : onO ? `Your ball · ${ord(m.down)} & ${m.togo} on ${spot(m.yl)}` : `You're on defense · ${ord(m.down)} & ${m.togo}`}
               </span>
               {stage === "call" && peer !== "wait" && <span className="jp-chip tabular-nums">{locked ? "Called. Waiting on them" : `${left}s to call it`}</span>}
               {playing && phase === "pre" && onO && <MotionTell sim={sim} />}
@@ -564,7 +599,11 @@ export function OnlineMatch({
                 onPick={callPlay}
                 onBook={() => setBook(true)}
                 side={
-                  m.down === 4 && rules.fourth !== "go" ? (
+                  m.tryFor && !noKicks(m) ? (
+                    <button type="button" onClick={() => lockIn(null, { one: true })}>
+                      Kick for 1
+                    </button>
+                  ) : m.down === 4 && rules.fourth !== "go" ? (
                     <>
                       <button type="button" disabled={fg.dist > 62} onClick={() => kick("fg")}>
                         Kick, {fg.dist} yd

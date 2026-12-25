@@ -1,0 +1,118 @@
+/**
+ * Arcade football's buttons (docs/arcade-gameplay-football.md). One set for what the person is doing right now, the big
+ * one always the likeliest press. The shape on a move is the shape over the tackler it beats.
+ */
+import type { ReactNode, Ref } from "react";
+import type { PlaySim } from "@/lib/rebuild/play/sim";
+import type { ArcadeNow } from "./arcade-hud";
+import { CareerPad } from "./career-pad";
+
+const round = "pointer-events-auto flex flex-col items-center justify-center rounded-full font-display leading-none active:scale-90 transition-transform duration-75";
+const main = `${round} bg-primary text-primary-foreground`;
+const second = `${round} border-2 border-primary/80 bg-background/80 text-primary`;
+const glass = `${round} jp-glass text-foreground/90`;
+const Sub = ({ children }: { children: ReactNode }) => <span className="mt-0.5 max-w-[64px] text-center font-sans text-[9px] font-bold uppercase leading-[1.1] tracking-wide opacity-85">{children}</span>;
+const Mark = ({ children }: { children: string }) => <span aria-hidden className="mb-0.5 text-[13px] leading-none">{children}</span>;
+
+export function ArcadePad({ now, tell, sim, ring, one }: { /** Career: he plays one man, so there is nobody to switch to. */ one: boolean; now: ArcadeNow; tell: 0 | 1 | 2; sim: () => PlaySim | null; ring: Ref<HTMLSpanElement> }) {
+  const press = (f: (s: PlaySim) => unknown) => () => {
+    const s = sim();
+    if (s) f(s);
+  };
+  const swap = one ? null : (
+    <button type="button" onPointerDown={press((s) => s.switchDef())} className={`${now.swap ? `${main} shadow-[0_0_16px_var(--primary)]` : glass} h-[54px] w-[54px] text-[10px]`}>
+      SWITCH
+      {now.swap && <Sub>closer</Sub>}
+    </button>
+  );
+  if (now.mode === "run")
+    return (
+      <div className="grid grid-cols-3 grid-rows-3 place-items-center" style={{ width: 196, height: 172 }}>
+        <button type="button" onPointerDown={press((s) => s.truck())} className={`${main} col-start-2 row-start-1 h-[60px] w-[60px] text-[13px]`}>
+          <Mark>●</Mark>POWER
+        </button>
+        <button type="button" onPointerDown={press((s) => s.juke(-1))} className={`${main} col-start-1 row-start-2 h-[62px] w-[62px] text-[13px]`} aria-label="Juke left">
+          <Mark>■</Mark>‹ JUKE
+        </button>
+        <button type="button" onPointerDown={press((s) => s.juke(1))} className={`${main} col-start-3 row-start-2 h-[62px] w-[62px] text-[13px]`} aria-label="Juke right">
+          <Mark>■</Mark>JUKE ›
+        </button>
+        <button type="button" onPointerDown={press((s) => s.spin())} className={`${second} col-start-2 row-start-2 h-[52px] w-[52px] text-[13px]`}>
+          SPIN
+        </button>
+        <button type="button" onPointerDown={press((s) => (now.down === "hurdle" ? s.hurdle() : s.dive()))} className={`${main} col-start-2 row-start-3 h-[60px] w-[60px] text-[12px]`}>
+          <Mark>{now.down === "hurdle" ? "▲" : "▼"}</Mark>
+          {now.down.toUpperCase()}
+        </button>
+      </div>
+    );
+  if (now.mode === "catch") return <CareerPad mode="catch" tell={0} sim={sim} ring={ring} />;
+  if (now.mode === "rush") return <CareerPad mode="rush" tell={tell} sim={sim} />;
+  if (now.mode === "cover")
+    return (
+      <div className="flex items-end gap-2">
+        {swap}
+        <button type="button" onPointerDown={press((s) => s.jump())} aria-disabled={!now.jump} className={`${main} h-[92px] w-[92px] text-xl ${now.jump ? "" : "opacity-45"}`}>
+          JUMP
+          <Sub>the route</Sub>
+        </button>
+      </div>
+    );
+  if (now.mode === "ball")
+    return (
+      <div className="flex items-end gap-2">
+        {swap}
+        <button type="button" onPointerDown={press((s) => s.playBall(1))} className={`${second} h-[72px] w-[72px] text-base`}>
+          PICK
+          <Sub>all or nothing</Sub>
+        </button>
+        <button type="button" onPointerDown={press((s) => s.playBall(0))} className={`${main} relative h-[92px] w-[92px] text-xl`}>
+          <span ref={ring} className="pointer-events-none absolute inset-0 rounded-full border-[3px] border-white" />
+          SWAT
+          <Sub>as it lands</Sub>
+        </button>
+      </div>
+    );
+  if (now.mode === "tackle")
+    return (
+      <div className="flex items-end gap-2">
+        {swap}
+        <button type="button" onPointerDown={press((s) => s.wrap())} className={`${second} h-[76px] w-[76px] text-base`}>
+          <Mark>■</Mark>WRAP
+          <Sub>beats a cut</Sub>
+        </button>
+        <button type="button" onPointerDown={press((s) => s.lunge())} className={`${main} h-[92px] w-[92px] text-xl`}>
+          <Mark>●</Mark>HIT
+          <Sub>beats power</Sub>
+        </button>
+      </div>
+    );
+  return null;
+}
+
+/** The meter over the stick, and FIRE when it is full. */
+export function ArcadeMeter({ now, fire }: { now: ArcadeNow; fire: () => void }) {
+  if (now.lit)
+    return <span className="jp-first-down pointer-events-none mb-1.5 w-fit">ON FIRE</span>;
+  if (now.heat >= 10)
+    return (
+      <button type="button" onPointerDown={fire} className="pointer-events-auto mb-1.5 flex h-11 w-[118px] items-center justify-center rounded-full bg-primary font-display text-xl leading-none text-primary-foreground shadow-[0_0_22px_var(--primary)] active:scale-95">
+        FIRE
+      </button>
+    );
+  return (
+    <div className="pointer-events-none mb-1.5 w-[118px]" role="meter" aria-label="Fire" aria-valuemin={0} aria-valuemax={10} aria-valuenow={now.heat}>
+      <div className="flex gap-[2px]">
+        {Array.from({ length: 10 }, (_, i) => (
+          <span key={i} className={`h-[7px] flex-1 -skew-x-12 ${i < now.heat ? "bg-primary" : "bg-foreground/25"}`} />
+        ))}
+      </div>
+    </div>
+  );
+}
+export const DodgeButton = ({ sim }: { sim: () => PlaySim | null }) => (
+  <button type="button" onPointerDown={() => sim()?.dodge()} className={`${main} h-[84px] w-[84px] animate-in zoom-in-75 text-lg duration-100`}>
+    DODGE
+    <Sub>as he gets there</Sub>
+  </button>
+);

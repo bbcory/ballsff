@@ -45,11 +45,32 @@ export const listOpponents = async () => [{ id: "sam", name: "Sam Whitfield", us
 
 export const useAuth = () => (typeof window !== "undefined" && localStorage.getItem("fake-out") ? { ready: true, user: null, profile: null } : { ready: true, user: { id: me() }, profile: null });
 
-/** The realtime channel, tab to tab. */
+/**
+ * The realtime channel, tab to tab. `fake-line` in storage makes it a rough one, for every message of the match, both ways:
+ * {"ms":75,"lost":0.02} = 60 to 140% of 75 ms each way, one in twenty another 150 ms late, never out of order, one in fifty never
+ * sent. What was lost is counted by kind in `window.__lost`, everything sent in `window.__sent`.
+ */
+const count = (w: "__lost" | "__sent", k: string) => {
+  const o = ((window as any)[w] ??= {}) as Record<string, number>;
+  o[k] = (o[k] ?? 0) + 1;
+};
 export const supabase = {
   channel: (name: string) => {
     const b = new BroadcastChannel(name);
-    const ch: any = { b, on: (_: string, __: unknown, fn: (m: any) => void) => ((b.onmessage = (e) => fn({ payload: e.data })), ch), subscribe: () => ch, send: (m: any) => (b.postMessage(JSON.parse(JSON.stringify(m.payload))), Promise.resolve("ok")) };
+    const rough = JSON.parse(localStorage.getItem("fake-line") ?? "null") as { ms: number; lost: number } | null;
+    let last = 0;
+    const send = (m: any) => {
+      const p = JSON.parse(JSON.stringify(m.payload));
+      count("__sent", String(p?.t));
+      if (!rough) b.postMessage(p);
+      else if (Math.random() < rough.lost) count("__lost", String(p?.t));
+      else {
+        last = Math.max(last, Date.now() + rough.ms * (0.6 + Math.random() * 0.8) + (Math.random() < 0.05 ? 150 : 0));
+        setTimeout(() => b.postMessage(p), last - Date.now());
+      }
+      return Promise.resolve("ok");
+    };
+    const ch: any = { b, on: (_: string, __: unknown, fn: (m: any) => void) => ((b.onmessage = (e) => fn({ payload: e.data })), ch), subscribe: () => ch, send };
     return ch;
   },
   removeChannel: (ch: any) => ch.b.close(),

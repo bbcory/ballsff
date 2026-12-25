@@ -325,7 +325,7 @@ def cached(moves, file, part, of, wrap=lambda f: [f()]):
     os.makedirs(d, exist_ok=True)
     src = open(file, encoding="utf8").read()
     # what a move leans on: the shared scripts, and everything in its file that isn't a move itself
-    base = "".join(open(os.path.join(HERE_F, f), encoding="utf8").read() for f in ("kit.py", "phys.py")) + re.sub(r"@move\ndef \w+\(\):\n(?:(?: .*)?\n)*", "", src)
+    base = "".join(open(os.path.join(HERE_F, f), encoding="utf8").read() for f in ("kit.py", "phys.py", "act.py")) + re.sub(r"@move\ndef \w+\(\):\n(?:(?: .*)?\n)*", "", src)
     if not file.endswith("tackle.py"):
         base += "".join(inspect.getsource(f) for f in (pose, into, getup, rises))
     out = {}

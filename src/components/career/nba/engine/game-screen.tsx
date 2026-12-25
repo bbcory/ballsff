@@ -100,6 +100,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
       pad,
       kits,
       quiet: true,
+      opening: ask.mode !== "moments" && game.carried && game.carried.from[0] + game.carried.from[1] === 0 ? { key: `${ask.seed}:${ask.us.ab}:${ask.them.ab}`, quarter: game.plen } : undefined,
       note: ask.stakes ?? (ask.mode === "moments" ? "Moments" : "Career game"),
       final: () => sim.final(),
       career: () => {

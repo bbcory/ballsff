@@ -1,0 +1,58 @@
+/** Every pack of the catalogue, in the order they are fetched (docs/arcade-packs.md). The files beside this one are written by scripts/athlete/pack.py. */
+import nba_handle from "./nba-handle";
+import nba_dribble from "./nba-dribble";
+import nba_runs from "./nba-runs";
+import nba_jumpers from "./nba-jumpers";
+import nba_layups from "./nba-layups";
+import nba_dunks from "./nba-dunks";
+import nba_passes from "./nba-passes";
+import nba_defense from "./nba-defense";
+import nba_offball from "./nba-offball";
+import nba_reads from "./nba-reads";
+import nba_cheer from "./nba-cheer";
+import nba_pregame from "./nba-pregame";
+import nfl_stances from "./nfl-stances";
+import nfl_quarterback from "./nfl-quarterback";
+import nfl_runs from "./nfl-runs";
+import nfl_jukes from "./nfl-jukes";
+import nfl_line from "./nfl-line";
+import nfl_tackles from "./nfl-tackles";
+import nfl_kicks from "./nfl-kicks";
+import nfl_routes from "./nfl-routes";
+import nfl_catches from "./nfl-catches";
+import nfl_coverage from "./nfl-coverage";
+import nfl_cheer from "./nfl-cheer";
+import nfl_pregame from "./nfl-pregame";
+
+export interface Pack {
+  file: string;
+  bytes: number;
+  like: Readonly<Record<string, string>>;
+}
+export const PACKS = {
+  "nba-handle": nba_handle as Pack,
+  "nba-dribble": nba_dribble as Pack,
+  "nba-runs": nba_runs as Pack,
+  "nba-jumpers": nba_jumpers as Pack,
+  "nba-layups": nba_layups as Pack,
+  "nba-dunks": nba_dunks as Pack,
+  "nba-passes": nba_passes as Pack,
+  "nba-defense": nba_defense as Pack,
+  "nba-offball": nba_offball as Pack,
+  "nba-reads": nba_reads as Pack,
+  "nba-cheer": nba_cheer as Pack,
+  "nba-pregame": nba_pregame as Pack,
+  "nfl-stances": nfl_stances as Pack,
+  "nfl-quarterback": nfl_quarterback as Pack,
+  "nfl-runs": nfl_runs as Pack,
+  "nfl-jukes": nfl_jukes as Pack,
+  "nfl-line": nfl_line as Pack,
+  "nfl-tackles": nfl_tackles as Pack,
+  "nfl-kicks": nfl_kicks as Pack,
+  "nfl-routes": nfl_routes as Pack,
+  "nfl-catches": nfl_catches as Pack,
+  "nfl-coverage": nfl_coverage as Pack,
+  "nfl-cheer": nfl_cheer as Pack,
+  "nfl-pregame": nfl_pregame as Pack,
+};
+export type PackId = keyof typeof PACKS;

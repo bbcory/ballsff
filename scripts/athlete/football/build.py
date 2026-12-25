@@ -22,6 +22,8 @@ def bake(m, ground):
     h = rot(y, h)
     if ground:
         h[:, [0, 2]] += m["path"][:, :2]
+    # (The app keeps these in a number that turns over at 3.27: he would be thrown to the other side of the field.)
+    assert np.abs(h).max() < 3.2, f"goes too far: {np.abs(h).max():.2f} heights"
     return same_side(norm(q)), h, m["c"]
 
 
@@ -44,14 +46,16 @@ def thin(q, h, c, a=0.045, d=0.005):
     return keep
 
 
-moves = {k: ([v], False) for k, v in carry.make().items() if k != "run"}
-moves.update({k: (v, True) for k, v in tackle.make().items()})
-moves.update({k: (v, k in receive.GROUND) for k, v in receive.make().items()})
-moves.update({k: (v, False) for k, v in stand.make().items()})
-moves.update({k: (v, k in line.GROUND) for k, v in line.make().items()})
+def ordinary():
+    moves = {k: ([v], False) for k, v in carry.make().items() if k != "run"}
+    moves.update({k: (v, True) for k, v in tackle.make().items()})
+    moves.update({k: (v, k in receive.GROUND) for k, v in receive.make().items()})
+    moves.update({k: (v, False) for k, v in stand.make().items()})
+    moves.update({k: (v, k in line.GROUND) for k, v in line.make().items()})
+    return moves
 
 
-def write():
+def write(moves, kind="football", data_ts=DATA, more=""):
     buf, rows, o, full, kept = [], [], 0, 0, 0
     for k, (men, ground) in moves.items():
         for i, m in enumerate(men):
@@ -67,7 +71,7 @@ def write():
                 for e in x[j] - was:
                     a += struct.pack("b", e) if -128 < e < 128 else struct.pack("<bh", -128, e)
                 was = x[j]
-            rows.append(f"  {k}{'' if i == 0 else 'bc'[i - 1]}: [{len(q)}, {o}{', 1' if m.get('loop') else ''}],")
+            rows.append(f"  {k}{'' if i == 0 else 'bcd'[i - 1]}: [{len(q)}, {o}{', 1' if m.get('loop') else ''}],")
             kept += len(f)
             buf.append(a)
             o += len(a)
@@ -75,17 +79,22 @@ def write():
     data = b"".join(buf)
     name = hashlib.sha1(data).hexdigest()[:8]
     for f in os.listdir(OUT):
-        if f.startswith("football-"):
+        if f.startswith(kind + "-"):
             os.remove(os.path.join(OUT, f))
-    open(f"{OUT}/football-{name}.bin", "wb").write(data)
-    open(DATA, "w", encoding="utf8", newline="\n").write(
-        "// Written by scripts/athlete/football/build.py. Football's own moves: [frames, where in the file, 1 = goes round].\n"
+    open(f"{OUT}/{kind}-{name}.bin", "wb").write(data)
+    up = "FOOTBALL" if kind == "football" else "ARCADE"
+    head = "Football's own moves" if kind == "football" else "Football's arcade moves"
+    by = "build.py" if kind == "football" else "build_arcade.py"
+    open(data_ts, "w", encoding="utf8", newline="\n").write(
+        f"// Written by scripts/athlete/football/{by}. {head}: [frames, where in the file, 1 = goes round].\n"
         "// A two-man move is two of them on the same ground: the runner, then the tackler (b), then a second one (c).\n"
-        f'export const FOOTBALL_FILE = "{name}";\n'
-        f"/** Which joints the file holds. */\nexport const FOOTBALL_KEEP: readonly number[] = {KEEP};\n"
-        "export const FOOTBALL = {\n" + "\n".join(rows) + "\n} as const satisfies Record<string, readonly [number, number, 1?]>;\nexport type FootballMove = keyof typeof FOOTBALL;\n")
+        f'export const {up}_FILE = "{name}";\n'
+        + (f"/** Which joints the file holds. */\nexport const FOOTBALL_KEEP: readonly number[] = {KEEP};\n" if kind == "football" else "")
+        + more
+        + f"export const {up} = {{\n" + "\n".join(rows) + "\n} as const satisfies Record<string, readonly [number, number, 1?]>;\n"
+        + ("export type FootballMove = keyof typeof FOOTBALL;\n" if kind == "football" else "export type ArcadeMove = keyof typeof ARCADE;\n"))
     print("moves", len(rows), "frames", full, "kept", kept, "bytes", len(data), name)
 
 
 if __name__ == "__main__":
-    write()
+    write(ordinary())

@@ -23,6 +23,9 @@ import { GameScreen, isPaused, localDelta, localXY, usePause } from "../../gamed
 import type { Court3D, CourtKit } from "./court3d";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { ArcadeHud, readOn, type ArcadeHudHandle } from "./arcade-hud";
+import { basketballShow, MOVES, type ShowCam } from "./pregame/basketball-show";
+import { useOpening } from "../../gameday/pregame/opening";
+import { has } from "../../athlete/packs";
 import { camPref, HoopSettings, LEVEL_EASE, useHoopPrefs } from "./prefs";
 import { crowdBed, hoopSfx, setGameSound, sfx, unlockGameSound } from "../../gameday/sound";
 
@@ -116,6 +119,8 @@ export interface OnlineGame {
   frame(dt: number): void;
   /** The finished box score (the far phone gets it from the host). */
   final(): ReturnType<HoopSim["final"]>;
+  /** A game nobody has seen anything of yet (its own key, and how long its first quarter is in seconds): the short scene before it may play. Never between two phones. */
+  opening?: { key: string; quarter: number } | undefined;
   /** Part of a longer game: the wrapper shows its own final and between-stretch cards. */
   quiet?: boolean | undefined;
   /** A drill, with nobody watching: the arcade look plays it in the empty building. */
@@ -239,6 +244,11 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const [prefs, setPrefs] = useHoopPrefs();
   const [gear, setGear] = useState(false);
   const lock = !!online || open === "game";
+  // The scene before a game: a franchise or career game's first minute, or a one-off against the computer. Not a practice.
+  const [once] = useState(() => `one:${freshSeed()}`);
+  const intro = useOpening<HoopSim, ShowCam>(online ? online.opening?.key : open === "game" ? once : undefined, "nba", () => sfx.cheer(true));
+  const introRef = useRef(intro);
+  introRef.current = intro;
   const hide = !!online?.quiet;
   const [pack, setPack] = useState<NbaPack | null>(null);
   const [failed, setFailed] = useState(false);
@@ -452,6 +462,9 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     const late = new Promise<void>((ok) => setTimeout(ok, 9000));
     import("./court3d").then(async (m) => {
       await Promise.race([Promise.all([bodies, m.arcadeReady()]), late]);
+      // (The scene before a game asked for its few moves together with the bodies: a moment more for them, never long.)
+      const more = introRef.current.needs();
+      if (more) await Promise.race([more, new Promise<void>((ok) => setTimeout(ok, 600))]);
       if (dead) return;
       if (!m.canCourt()) return setNo3d(true);
       try {
@@ -584,7 +597,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     let readAt = 0;
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
-      const dt = Math.min(0.1, (now - last) / 1000);
+      // (A busy phone can stamp the first frame a hair before the loop began.)
+      const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
       last = now;
       const s = sim.current;
       const box = root.current;
@@ -592,12 +606,20 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       const c = court.current;
       const w = box.clientWidth;
       const h = box.clientHeight;
+      const o = onlineRef.current;
       // Whatever moved the screen around, the court being drawn is the one on it.
       if (canvas.current && host.current && canvas.current.parentNode !== host.current) host.current.appendChild(canvas.current);
       if (c && canvas.current && (canvas.current.dataset["w"] !== String(w) || canvas.current.dataset["h"] !== String(h))) {
         canvas.current.dataset["w"] = String(w);
         canvas.current.dataset["h"] = String(h);
         c.resize(w, h);
+      }
+      // Before the tip: the scene is drawn instead of the game, which hasn't taken a step yet.
+      if (c) {
+        const was = introRef.current.showing();
+        const on = introRef.current.frame(c, isPaused() ? 0 : dt, s.n > 0 || !!gearRef.current || !c.canStage, () => (s.game && MOVES.every((m) => has(m, "nba")) ? basketballShow(s, o?.opening?.quarter) : null), (shot, cam, cut) => c.before(shot, kits, isPaused() ? 0 : dt, cam!, cut));
+        if (on) return;
+        if (was) c.sceneOver();
       }
       if (onlineRef.current) onlineRef.current.frame(dt);
       else if (!isPaused() && !gearRef.current) {
@@ -787,8 +809,9 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
 
   return (
     <GameScreen className={`${arcade ? "nbp-arcade " : ""}select-none overflow-hidden bg-background text-foreground`} style={{ touchAction: "none" }} extra={<SaveGame sim={sim} />}>
-      <div ref={root} onPointerDownCapture={() => (unlockGameSound(), five && crowdBed(true))} className="absolute inset-0" style={{ touchAction: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}>
-        <div ref={host} className="absolute inset-0" />
+      <div ref={root} data-opening={intro.on || undefined} onPointerDownCapture={() => (unlockGameSound(), five && crowdBed(true), intro.touched())} className="absolute inset-0" style={{ touchAction: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}>
+        <div ref={host} data-opening-layer="" className="absolute inset-0" />
+        {intro.layer}
 
         {(!up || no3d) && (
           <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-muted-foreground">

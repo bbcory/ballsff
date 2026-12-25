@@ -11,6 +11,8 @@
  * A snapshot carries only what that side is allowed to see: the open/covered
  * rings go to the offense and never to the defense.
  */
+import { makeRng } from "../../games/rng";
+import type { How } from "./arcade";
 import { callCode, readCall, type DefLook, type Slot } from "./design";
 import { applyInput, type Input, type PlayOptions, type PlayResult, type Phase, type Pose, PlaySim } from "./sim";
 
@@ -18,8 +20,12 @@ const POSES: Pose[] = ["set", "run", "block", "rush", "drop", "throw", "catch", 
 const PHASES: Phase[] = ["pre", "motion", "live", "air", "run", "ret", "done"];
 const ACTS = ["hit", "shed", "swat"] as const;
 
-export const OFF_ACTIONS = ["snap", "audible", "sendMotion", "moveQb", "steerRun", "steerDir", "juke", "truck", "spin", "grab", "dive", "throwAway", "throwTo", "throwAt"] as const;
-export const DEF_ACTIONS = ["control", "coverage", "moveDef", "switchDef", "shed", "lunge", "strip", "swat", "playBall"] as const;
+export const OFF_ACTIONS = ["snap", "audible", "sendMotion", "moveQb", "steerRun", "steerDir", "juke", "truck", "spin", "grab", "dive", "throwAway", "throwTo", "throwAt", "hurdle", "dodge", "igniteO", "look"] as const;
+export const DEF_ACTIONS = ["control", "coverage", "moveDef", "switchDef", "shed", "lunge", "strip", "swat", "playBall", "wrap", "igniteD", "rushMove", "jump"] as const;
+/** Presses that only mean something in the arcade game: refused in any other. */
+const ARC_ACTIONS = new Set<string>(["hurdle", "dodge", "igniteO", "look", "wrap", "igniteD", "rushMove", "jump"]);
+const HOWS: How[] = ["low", "square", "side", "wrap"];
+const CUES = ["cut", "power"] as const;
 const ALL_ACTIONS = new Set<string>([...OFF_ACTIONS, ...DEF_ACTIONS]);
 
 /** One action from the phone that isn't running the down. */
@@ -54,6 +60,16 @@ export interface Snapshot {
   /** The formation is turned around (both sides can see that much). */
   fl?: 1 | undefined;
   res?: PlayResult | undefined;
+  /** Arcade only: both meters ×100, who is on fire (1 offense, 2 defense); then for the offense the tackler and the rusher, for the defense the runner's cue, the blocker who has him, how he is set, and whether there is a route to jump. */
+  ar?: [o: number, d: number, lit: number, ...more: number[]] | undefined;
+}
+function arcOf(sim: PlaySim, to: "o" | "d", idx: (id: string | null | undefined) => number): Snapshot["ar"] {
+  const head = [Math.round(sim.heat.o * 100), Math.round(sim.heat.d * 100), (sim.lit.o ? 1 : 0) + (sim.lit.d ? 2 : 0)] as const;
+  if (to === "o") {
+    const r = sim.rusher;
+    return [...head, idx(sim.duel?.id), sim.duel ? HOWS.indexOf(sim.duel.how) : 0, Math.round((sim.duel?.eta ?? 0) * 100), idx(r?.id), Math.round((r?.eta ?? 0) * 100)];
+  }
+  return [...head, sim.cue ? CUES.indexOf(sim.cue) : -1, idx(sim.lockedBy?.id), sim.tellNow, sim.canJump ? 1 : 0, idx(sim.eyes)];
 }
 
 /** Events that have happened but not been sent yet (the host's screen drains sim.events for itself). */
@@ -91,6 +107,7 @@ export function snapshotOf(sim: PlaySim, to: "o" | "d", events: string[]): Snaps
     lk: to === "d" ? [sim.lookN, sim.o.look] : undefined,
     fl: sim.o.play.flip ? 1 : undefined,
     res: sim.result ?? undefined,
+    ...(sim.arc ? { ar: arcOf(sim, to, idx) } : {}),
   };
 }
 
@@ -103,6 +120,8 @@ interface Target {
   /** Host clock of the last snapshot, and seconds of local time since it arrived. */
   t: number;
   age: number;
+  /** How long a ball in the air had been flying in that picture. */
+  air?: number | undefined;
 }
 /** What this phone's own player is doing right now: drawn at once, before the host has heard about it. */
 interface Local {
@@ -132,7 +151,7 @@ export function applySnapshot(sim: PlaySim, s: Snapshot): boolean {
     v[i] = ((s.e[i] as number) - (prev.e[i] as number)) / 20 / gap;
     v[i + 1] = ((s.e[i + 1] as number) - (prev.e[i + 1] as number)) / 20 / gap;
   }
-  TARGET.set(sim, { k: s.k, e: s.e, v, t: s.t, age: 0 });
+  TARGET.set(sim, { k: s.k, e: s.e, v, t: s.t, age: 0, ...(s.a ? { air: s.a[4] } : {}) });
   // The call first (routes and rings hang off it). At the line this phone may be a tap ahead of the host, so an
   // older call is ignored; once the ball is snapped the host's is the one being played.
   const live = PHASES[s.ph] !== "pre";
@@ -179,6 +198,20 @@ export function applySnapshot(sim: PlaySim, s: Snapshot): boolean {
     sim.ball.air = null;
     if (!sim.ball.held) [sim.ball.x, sim.ball.y] = [s.b[0] / 20, s.b[1] / 20];
   }
+  if (s.ar && sim.arc) {
+    const [o, d, lit, a = -1, b = -1, c = 0, e = -1, f = -1] = s.ar;
+    sim.heat = { o: o / 100, d: d / 100 };
+    sim.lit = { o: !!(lit & 1), d: !!(lit & 2) };
+    const id = (i: number) => sim.ents[i]?.id ?? null;
+    if (s.r) {
+      sim.duel = id(a) ? { id: id(a) as string, how: HOWS[b] ?? "square", eta: c / 100 } : null;
+      sim.mirrorArc = { tell: 0, locked: null, jump: false, rusher: id(e) ? { id: id(e) as string, eta: f / 100 } : null };
+    } else {
+      sim.cue = CUES[a] ?? null;
+      sim.eyes = id(f);
+      sim.mirrorArc = { tell: (c === 1 || c === 2 ? c : 0) as 0 | 1 | 2, locked: id(b), jump: e === 1, rusher: null };
+    }
+  }
   if (s.r) sim.targets.forEach((x, i) => (sim.rings[x.id] = (s.r?.[i] ?? 1) as (typeof sim.rings)[string]));
   sim.events.push(...s.ev);
   if (s.res && !sim.result) sim.result = s.res;
@@ -195,11 +228,18 @@ export function applySnapshot(sim: PlaySim, s: Snapshot): boolean {
  * version, which is hearing about the same stick a moment later. If the two
  * disagree by a lot (he got blocked, or tackled) the host wins quickly.
  */
-export function mirrorStep(sim: PlaySim, dt: number) {
+export function mirrorStep(sim: PlaySim, dt: number, exact?: Float64Array) {
   const tg = TARGET.get(sim);
   if (!tg) return;
   // Once the play is over nobody is running anywhere: stop guessing ahead.
-  tg.age = sim.result ? 0 : Math.min(0.25, tg.age + dt);
+  // (A picture that is exact is not guessed ahead of: it is as old as it says.)
+  tg.age = sim.result || exact ? 0 : Math.min(0.25, tg.age + dt);
+  // Arcade: what is coming keeps coming between pictures.
+  if (sim.arc && !sim.result) {
+    if (sim.duel) sim.duel = { ...sim.duel, eta: Math.max(0, sim.duel.eta - dt) };
+    const r = sim.mirrorArc?.rusher;
+    if (sim.mirrorArc && r) sim.mirrorArc = { ...sim.mirrorArc, rusher: { ...r, eta: Math.max(0, r.eta - dt) } };
+  }
   const loc = net(sim).netLocal;
   const moving = !!loc && Math.hypot(loc.dx, loc.dy) >= 0.1 && !sim.result;
   const mine = !moving || !loc ? undefined : loc.kind === "def" ? (sim.userDef ? sim.byId.get(sim.userDef) : undefined) : loc.kind === "qb" ? (sim.phase === "live" ? sim.qb : undefined) : sim.phase === "run" ? sim.carrier() : undefined;
@@ -222,6 +262,9 @@ export function mirrorStep(sim: PlaySim, dt: number) {
       nx += (tx - nx) * pull;
       ny += (ty - ny) * pull;
       if (loc.kind !== "qb") x.dir = Math.atan2(x.vx, x.vy);
+    } else if (exact) {
+      // The host's own late picture (hostView): every man exactly where he was.
+      [nx, ny, x.vx, x.vy, x.dir] = [exact[i * 5]!, exact[i * 5 + 1]!, exact[i * 5 + 2]!, exact[i * 5 + 3]!, exact[i * 5 + 4]!];
     } else {
       nx = x.x + (tx - x.x) * k;
       ny = x.y + (ty - x.y) * k;
@@ -273,7 +316,11 @@ export function makeMirror(o: PlayOptions, send: (i: NetInput) => void): PlaySim
           // A change at the line shows here at once; the host makes the same change when it hears.
           if (prop === "audible") target.audible(String(args[0]));
           if (prop === "coverage") target.coverage(String(args[0]));
-          send([prop, ...flat]);
+          // Arcade: the moment he was looking at goes with it (see PlaySim.seen).
+          // For a ball in the air that is how far along the ball was on this screen, which keeps its own clock.
+          const seen = TARGET.get(target);
+          const ball = target.ball.air && seen?.air !== undefined && (prop === "grab" || prop === "playBall") ? target.ball.air.t - seen.air : null;
+          send(target.arc && seen && !STICK_KIND[prop] ? [prop, ...flat, `@${Math.max(0, seen.k + Math.round((ball ?? seen.age) * 60))}`] : [prop, ...flat]);
           return true;
         };
       }
@@ -286,11 +333,65 @@ export function makeMirror(o: PlayOptions, send: (i: NetInput) => void): PlaySim
   });
 }
 
+/**
+ * Arcade online: the down as the host's own phone shows it, `late` steps behind the one it is running (arcade.ts SHARE). It is
+ * the far phone's mirror fed from right here: his own man moves the moment he steers, his presses go in at once and are judged
+ * at the moment he was looking at. `late` is fixed for the whole down.
+ */
+export function hostView(real: PlaySim, side: "o" | "d", late: number, onStep: (events: string[]) => void): PlaySim {
+  const film: { s: Snapshot; at: Float64Array }[] = [];
+  const shoot = (events: string[]) => {
+    const at = new Float64Array(real.ents.length * 5);
+    real.ents.forEach((e, i) => at.set([e.x, e.y, e.vx, e.vy, e.dir], i * 5));
+    film.push({ s: snapshotOf(real, side, events), at });
+  };
+  // (Dice of its own: setting the picture up rolls some, and the real down must never notice it is being watched.)
+  const view = makeMirror({ ...real.o, rng: makeRng(1) }, (i) => {
+    acceptInput(real, side, i);
+    // (What the far phone's delay is measured from is the far phone's presses, not these.)
+    real.farLag = null;
+  });
+  shoot([]);
+  applySnapshot(view, film[0]!.s);
+  let own: PlaySim | null = null;
+  const step = (dt = 1 / 60) => {
+    if (!real.result) real.step();
+    const events = real.events.splice(0);
+    onStep(events);
+    shoot([...events]);
+    // Before the snap there is nothing to be late for, and a change at the line shows at once.
+    const behind = real.phase === "pre" && film.length <= late + 1 ? 0 : late;
+    while (film.length > behind + 1) {
+      // A picture that is skipped still hands on what happened in it.
+      const f = film.shift()!;
+      if (film.length > behind) film[0]!.s.ev.unshift(...f.s.ev);
+    }
+    const f = film[0]!;
+    applySnapshot(own!, f.s);
+    f.s.ev = [];
+    mirrorStep(own!, dt, f.at);
+  };
+  return new Proxy(view, {
+    get(target, prop, recv) {
+      if (prop === "step") {
+        own ??= target;
+        return step;
+      }
+      return Reflect.get(target, prop, recv) as unknown;
+    },
+  });
+}
+
 /** The host takes an action from the other phone, if it's one that side may make. */
 export function acceptInput(sim: PlaySim, from: "o" | "d", i: NetInput): boolean {
   const [action, ...args] = i;
+  const last = args[args.length - 1];
+  const seen = typeof last === "string" && /^@\d{1,6}$/.test(last) ? Number(last.slice(1)) : null;
+  if (seen !== null) args.pop();
   if (!(from === "o" ? (OFF_ACTIONS as readonly string[]) : (DEF_ACTIONS as readonly string[])).includes(action)) return false;
+  if (ARC_ACTIONS.has(action) && !sim.arc) return false;
   if (args.length > 6 || args.some((a) => (typeof a === "number" ? !Number.isFinite(a) : typeof a !== "string" || a.length > 40))) return false;
+  if (seen !== null && sim.arc) sim.seen(seen);
   applyInput(sim, [sim.tick, from, action, ...args] as unknown as Input);
   return true;
 }
