@@ -67,7 +67,7 @@ export function lineText(pos: FootballPos, s: Record<string, number>): string {
 
 export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   const [sess] = useState(() => {
-    const s = new CareerSession(ask);
+    const s = new CareerSession(ask, { rotate: arcadeOn() });
     if (arcadeOn()) s.arcade = [0, 0];
     return s;
   });
@@ -310,6 +310,11 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
             <div className="mt-2 flex flex-col items-center gap-1">
               {own && (beat.lit ? <TakeoverCall {...own} /> : <TakeoverMeter {...own} fill={beat.hot ? beat.hotLeft / sess.sig!.downs : beat.heat} on={beat.hot} left={`${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} />)}
               {beat.why && <span className="jp-first-down">{beat.why}</span>}
+              {beat.sat && beat.sat.snaps > 0 && (
+                <span className="jp-chip">
+                  You sat {beat.sat.snaps} {beat.sat.snaps === 1 ? "snap" : "snaps"}. {beat.sat.why}
+                </span>
+              )}
               {beat.since.length > 0 && (
                 <div className="max-w-md border-l-4 border-[var(--tm-ink)] bg-background/90 px-3 py-1.5 text-left text-xs leading-5">
                   {beat.since.map((l, i) => (

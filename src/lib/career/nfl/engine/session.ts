@@ -12,6 +12,7 @@
  *
  * Pure and seeded. No drawing.
  */
+import { Rotation, WHY, type Why } from "./rotation";
 import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
 import { pickOffPlay, quickChecks, suggestPlays, type Pick } from "@/lib/rebuild/play/ai";
@@ -37,6 +38,8 @@ export interface Beat {
   why?: string | undefined;
   /** What happened since his last snap, one line each (the fast-forward). */
   since: string[];
+  /** Rotation on: how many of his side's snaps he sat since his last one, and why, in the coach's words. */
+  sat?: { snaps: number; why: string } | undefined;
   /** His signature ability is hot for this snap; and how full the meter is, 0…1. */
   hot: boolean;
   heat: number;
@@ -179,7 +182,12 @@ export class CareerSession {
   /** What today's calls for the ball have done to the quarterback's trust, on top of the chemistry they came in with. */
   private ear = 0;
 
-  constructor(raw: GameAsk) {
+  /** Who is on the field, snap by snap (rotation.ts), and what he has sat out since his last down. */
+  private rota: Rotation | null = null;
+  private out: { n: number; why: Partial<Record<Why, number>> } = { n: 0, why: {} };
+
+  /** `rotate`: he comes and goes by the snap, for football reasons. Left out he is in or out for whole drives, as it always was. */
+  constructor(raw: GameAsk, opts: { rotate?: boolean } = {}) {
     const { ask, me } = onScale(raw);
     this.ask = ask;
     this.pos = ask.player.pos as FootballPos;
@@ -193,6 +201,7 @@ export class CareerSession {
     this.perks[this.me.id] = perksOf(ask.player);
     this.sig = signatureOf(ask.player);
     this.budget = 4 + (mixSeed(ask.seed, "moments") % 3);
+    if (opts.rotate) this.rota = new Rotation(this.pos, clamp(ask.role.share, 0, 1), mixSeed(ask.seed, "rotation"), ask.trust);
     const [home, away] = this.side === 0 ? [this.mine.inn, this.them] : [this.them, this.mine.inn];
     this.game = new Game(home, away, makeRng(mixSeed(ask.seed, "career-game")), { keepPlays: true, ask: (q) => this.asked(q) });
     this.game.advance();
@@ -226,7 +235,15 @@ export class CareerSession {
       }
     }
     if (q.side !== this.side || (this.job === "def") !== (q.kind === "def")) return null;
-    if (!this.inDrive) return null;
+    if (this.rota) {
+      const why = this.rota.next({ drive: this.drive, q: q.q, clock: q.clock, down: q.down, togo: q.togo, yl: q.yl, margin: q.score[this.side] - q.score[this.side === 0 ? 1 : 0] });
+      this.game.L[this.side] = why ? this.mine.out : this.mine.inn;
+      if (why) {
+        this.out.n++;
+        this.out.why[why] = (this.out.why[why] ?? 0) + 1;
+        return null;
+      }
+    } else if (!this.inDrive) return null;
     if (this.ask.mode !== "full" && !this.moment(q)) {
       this.simSnaps++;
       return null;
@@ -328,7 +345,10 @@ export class CareerSession {
       } else play = this.coachPlay(q);
     }
     const down = this.make(q, off, def, play, look, seed);
-    this.beat = { q, down, options, why: this.ask.mode === "moments" ? this.why : undefined, since, hot: this.hotLeft > 0, heat: this.hotLeft > 0 ? 1 : this.heat, hotLeft: this.hotLeft, lit: this.hotLeft > 0 && this.hotLeft === this.sig?.downs };
+    const most = Object.entries(this.out.why).sort((a, b) => b[1] - a[1])[0]?.[0] as Why | undefined;
+    const sat = most ? { snaps: this.out.n, why: WHY[most] } : undefined;
+    this.out = { n: 0, why: {} };
+    this.beat = { q, down, options, ...(sat ? { sat } : {}), why: this.ask.mode === "moments" ? this.why : undefined, since, hot: this.hotLeft > 0, heat: this.hotLeft > 0 ? 1 : this.heat, hotLeft: this.hotLeft, lit: this.hotLeft > 0 && this.hotLeft === this.sig?.downs };
     return this.beat;
   }
 
@@ -393,6 +413,8 @@ export class CareerSession {
     const r: PlayResult = report.result;
     const s = b.down.sim;
     this.reports.push(report);
+    const his = r.target === this.me.id;
+    this.rota?.did({ drive: this.drive, carried: his && (r.kind === "run" || r.kind === "pass") ? r.yards - (r.kind === "pass" ? r.air : 0) : 0, lost: his && r.kind === "fum" });
     if (this.arcade) this.arcade = bookHeat(this.ball, r.heat, this.arcade);
     if (this.job === "skill") this.ear = clamp(this.ear * 0.97 + report.ear, -25, 25);
     // The signature ability charges from his good plays, burns for a few snaps, then starts again from empty.
