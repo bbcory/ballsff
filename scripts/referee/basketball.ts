@@ -49,6 +49,8 @@ function count(who: string, s: any, d: any, from: number, p: Press) {
   z[0]!++;
   if (gold) z[1]!++;
 }
+/** ONLY=steal|block|arrow|feet : the `late` player is late in that one thing on defense and quick in all the rest. */
+const ONLY = process.env["ONLY"] ?? "";
 /** READY=1: a person warned by green reacts to gold faster than to something out of nowhere. */
 const READY = !!process.env["READY"];
 class Person {
@@ -126,7 +128,17 @@ class Person {
       if (this.off && this.c > this.next && !s.ents[s.ctrl[0]]?.shot) ((this.next = this.c + 40), this.presses++, this.say((s) => s.shootDown(this.team)));
       return;
     }
-    this.off ? this.attack(v) : this.defend(v);
+    const only = this.level === "late" ? ONLY : "";
+    if (!only) return void (this.off ? this.attack(v) : this.defend(v));
+    // As quick as the good one, except in one thing on defense, where he goes by a picture 5 steps older.
+    const at = (d: number) => this.log[this.log.length - 1 - d] ?? v;
+    const [quick, slow] = [at(16), at(21)], [c, old] = [quick.cue, slow.cue];
+    if (this.off) return this.attack(quick);
+    const none = c && { ...c, act: "", steal: 0, big: 0 };
+    if (only === "feet") return this.defend({ ...slow, cue: c });
+    if (only === "arrow") return this.defend({ ...quick, cue: c && { ...c, go: old?.id === c.id ? old.go : null } });
+    const kind = only === "steal" ? "steal" : "contest", mine = c?.act === kind || old?.act === kind;
+    this.defend(mine ? { ...quick, cue: old?.act === kind ? { ...old, go: c?.go ?? null } : none } : quick);
   }
   mash() {
     const s = this.sim, r = this.rng;
@@ -308,7 +320,7 @@ export function pairing(a: Level, b: Level, n: number, seed0: number, far = 0) {
     for (const k in g.what) what[k] = (what[k] ?? 0) + g.what[k]!;
   }
   const p = (w + t / 2) / n, e = 1.96 * Math.sqrt((p * (1 - p)) / n);
-  return `${READY ? "[ready on green] " : ""}${LEND ? `[average borrows: ${LEND}] ` : ""}${FEET === "auto" ? "[feet left to the game] " : ""}${EDGE ? `[${EDGE} places worse] ` : ""}${a}${far || LINK ? ` (far phone, ${far * 1000} ms there and back)` : ""} v ${b}: ${(p * 100).toFixed(1)}% (±${(e * 100).toFixed(1)})  won ${w} lost ${l} tied ${t} | points ${(pts[0]! / n).toFixed(1)}-${(pts[1]! / n).toFixed(1)} | ${(secs / n / 60).toFixed(1)} min, ${(trips / n).toFixed(0)} trips | points a trip: ${(pts[0]! / had[0]!).toFixed(3)} attacking, ${(pts[1]! / had[1]!).toFixed(3)} given up | lead changes ${(swaps / n).toFixed(1)}, within 5: ${((close / n) * 100).toFixed(0)}% | seconds between cues on defense ${(secs / asks[0]!).toFixed(1)} / ${(secs / asks[1]!).toFixed(1)}\n   per game: ${Object.entries(what).sort((x, y) => y[1] - x[1]).slice(0, 14).map(([k, v]) => `${k} ${(v / n).toFixed(1)}`).join(", ")}`;
+  return `${ONLY ? `[late only: ${ONLY}] ` : ""}${READY ? "[ready on green] " : ""}${LEND ? `[average borrows: ${LEND}] ` : ""}${FEET === "auto" ? "[feet left to the game] " : ""}${EDGE ? `[${EDGE} places worse] ` : ""}${a}${far || LINK ? ` (far phone, ${far * 1000} ms there and back)` : ""} v ${b}: ${(p * 100).toFixed(1)}% (±${(e * 100).toFixed(1)})  won ${w} lost ${l} tied ${t} | points ${(pts[0]! / n).toFixed(1)}-${(pts[1]! / n).toFixed(1)} | ${(secs / n / 60).toFixed(1)} min, ${(trips / n).toFixed(0)} trips | points a trip: ${(pts[0]! / had[0]!).toFixed(3)} attacking, ${(pts[1]! / had[1]!).toFixed(3)} given up | lead changes ${(swaps / n).toFixed(1)}, within 5: ${((close / n) * 100).toFixed(0)}% | seconds between cues on defense ${(secs / asks[0]!).toFixed(1)} / ${(secs / asks[1]!).toFixed(1)}\n   per game: ${Object.entries(what).sort((x, y) => y[1] - x[1]).slice(0, 14).map(([k, v]) => `${k} ${(v / n).toFixed(1)}`).join(", ")}`;
 }
 if (import.meta.main) {
   const [a = "good", b = "masher", n = "200", s = "880000", far = "0"] = process.argv.slice(2);
