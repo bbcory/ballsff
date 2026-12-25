@@ -51,7 +51,7 @@ function count(who: string, s: any, d: any, from: number, p: Press) {
 }
 /** SOFT=0…3 : how little a contest, a block or a tip costs the shooter (SimOptions.arcade.soft). */
 const SOFT = Number(process.env["SOFT"] ?? 0);
-/** ONLY=steal|block|arrow|feet : the `late` player is late in that one thing on defense and quick in all the rest. */
+/** ONLY=none|steal|block|arrow|feet : the `late` player is late in that one thing on defense and quick in all the rest. */
 const ONLY = process.env["ONLY"] ?? "";
 /** READY=1: a person warned by green reacts to gold faster than to something out of nowhere. */
 const READY = !!process.env["READY"];
@@ -137,6 +137,8 @@ class Person {
     const [quick, slow] = [at(16), at(21)], [c, old] = [quick.cue, slow.cue];
     if (this.off) return this.attack(quick);
     const none = c && { ...c, act: "", steal: 0, big: 0 };
+    // (none: the control. Late in nothing, so he should be even.)
+    if (only === "none") return this.defend(quick);
     if (only === "feet") return this.defend({ ...slow, cue: c });
     if (only === "arrow") return this.defend({ ...quick, cue: c && { ...c, go: old?.id === c.id ? old.go : null } });
     const kind = only === "steal" ? "steal" : "contest", mine = c?.act === kind || old?.act === kind;
