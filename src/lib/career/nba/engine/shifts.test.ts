@@ -109,6 +109,19 @@ describe("every shift the coach gives him", () => {
     expect(same).toBe(all);
   }, 60_000);
 
+  it("a man at the end of the bench who chooses to play gets in, and nobody loses his minutes at the table", () => {
+    for (let seed = 60; seed < 70; seed++) expect(play(askFor("full", seed, { role: { starter: false, share: 0.07 } })).r.stats["min"]!, `seed ${seed}`).toBeGreaterThan(0);
+    let [got, plan] = [0, 0];
+    for (let seed = 70; seed < 80; seed++) {
+      const ask = askFor("full", seed, { role: { starter: false, share: 0.25 } });
+      plan += new CareerGame(ask, ON).coach!.minutes();
+      got += play(ask).r.stats["min"]!;
+    }
+    // (He waits for a whistle to go in, and for one to come out.)
+    expect(got / plan).toBeGreaterThan(0.8);
+    expect(got / plan).toBeLessThan(1.3);
+  }, 90_000);
+
   it("a shift he hands over is played by the engine, and only that one", () => {
     const { g, r, shifts } = play(starter(31), { skip: [1] });
     expect(shifts[1]!.k).toBe("sim");

@@ -495,11 +495,12 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
     let same = 0;
     const thumb = sport === "nfl" ? BALL_BOT : `(async()=>{const [B,R,S]=await Promise.all([import('/src/lib/rebuild/nba/play/bot.ts'),import('/src/lib/games/rng.ts'),import('/src/lib/rebuild/nba/play/sim.ts')]);const rng=R.makeRng(5),of=new WeakMap(),f=S.HoopSim.prototype.step;S.HoopSim.prototype.step=function(){if(this.career){let t=of.get(this);if(!t)of.set(this,(t=new B.WholeThumb(this,this.career.team,rng,'ordinary','ordinary')));t.press()}return f.call(this)}})()`;
     while (Date.now() - t0 < 200e3) {
-      const st = await g.eval<string>(`(()=>{const q=s=>!!document.querySelector(s);const t=document.body.innerText;return /Your grade/.test(t)||q('.cr-grade')?'grade':q('.cr-story')?'story':/Play the game/i.test(t)&&q('.rx-choice')?'pregame':q('.cr-tour,[class*=tour]')?'tour':q('.rx-page')?'page':q('.cr-next')?'home':'game'})()`);
+      const st = await g.eval<string>(`(()=>{const q=s=>!!document.querySelector(s);const t=document.body.innerText;const game=q('.cr-shell');return /Your grade/.test(t)||q('.cr-grade')?'grade':game?'game':q('.cr-story')?'story':/Play the game/i.test(t)&&q('.rx-choice')?'pregame':q('.cr-tour,[class*=tour]')?'tour':q('.rx-page')?'page':q('.cr-next')?'home':'game'})()`);
       const key = st + (await g.text()).slice(0, 300);
       same = key === last ? same + 1 : 0;
       last = key;
       if (same > 60) return stop(`nothing changes on ${st}`);
+      if (n > 60) return stop("too many screens");
       if (st === "story") {
         if (!seen.has("story")) (seen.add("story"), await look("story"));
         (await g.css(".cr-answers button")) || (await g.css(".cr-story footer button")) || (await g.css(".cr-caption"));

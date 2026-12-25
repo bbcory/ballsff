@@ -292,7 +292,11 @@ export class CareerGame {
         if (v.k === "foul" || v.k === "per" || (v.k === "tov" && v.p2 === undefined)) whistle = true;
       }
       const was2 = [...s.on];
-      const due = !s.on.includes(this.idx) && c.wants(e);
+      let due = !s.on.includes(this.idx) && c.wants(e);
+      if (!due && waited >= e.left && !s.on.includes(this.idx) && !c.decided) {
+        c.keep(e);
+        due = c.wants(e);
+      }
       if (due && waited < 0) waited = e.left;
       if (due && !whistle && waited - e.left > 60 && s.to > 0) (s.to--, (whistle = true));
       c.hold = due && !whistle;
