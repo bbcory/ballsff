@@ -520,6 +520,8 @@ export class Court3D {
   private punch = 0;
   private clockTex: THREE.CanvasTexture | null = null;
   private clockText = "";
+  /** What the screen's own board says, so the one over the rim says the same (null: worked out here). */
+  shotClock: string | null = null;
   private clockFace: THREE.MeshBasicMaterial | null = null;
 
   /** With `away` it is game night in the arena; without, the practice gym. */
@@ -1909,7 +1911,7 @@ export class Court3D {
         const left = Math.max(0, Math.ceil(sim.gclock / 60));
         this.arena.setScore(sim.score[0], sim.score[1], sim.q, `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`);
       }
-      const txt = sim.game ? `${Math.max(0, Math.ceil(sim.clock / 60))}` : `${Math.max(0, Math.ceil(sim.clock / 60))}`;
+      const txt = this.shotClock ?? `${Math.max(0, Math.ceil(sim.clock / 60))}`;
       if (this.clockTex && txt !== this.clockText) {
         this.clockText = txt;
         const c = (this.clockTex.image as HTMLCanvasElement).getContext("2d")!;

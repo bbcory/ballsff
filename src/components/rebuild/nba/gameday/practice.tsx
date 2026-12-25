@@ -179,6 +179,7 @@ function hear(s: HoopSim, ev: Ev, home: number) {
     if (s.offTeam === home && pick === 0) hoopSfx.organ();
     else if (s.offTeam !== home && pick === 2) hoopSfx.chant();
   }
+  else if (ev.k === "clock" && s.arc && !ev.lost) hoopSfx.horn();
   else if (ev.k === "foul" || ev.k === "clock") sfx.whistle();
   else if (ev.k === "period" || ev.k === "final") hoopSfx.horn();
 }
@@ -289,6 +290,10 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const [team, setTeam] = useState(myPick ?? 0);
   const [play, setPlay] = useState<PlayId>("motion");
   const [clock, setClock] = useState(24);
+  /** Arcade: the end of the shot clock, big in the middle (0 = plenty left, or a shot is up). */
+  const [late, setLate] = useState(0);
+  /** What one step of the shot clock is worth on the board this trip: a stretch of a longer game runs its clock faster. */
+  const pace = useRef({ last: 0, rate: 1 });
   const [word, setWord] = useState<{ id: number; text: string; good: boolean } | null>(null);
   const [score, setScore] = useState({ pts: 0, trips: 0 });
   const [who2, setWho2] = useState("");
@@ -716,7 +721,21 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         const cl = onlineRef.current?.career?.() ?? null;
         setLab((was) => (was?.big === cl?.big && was?.top === cl?.top && was?.low === cl?.low && was?.cards === cl?.cards ? was : cl));
         if (s.game) setBoard({ h: s.score[0], a: s.score[1], q: s.q, t: clockText(s.gclock) });
-        setClock(Math.max(0, Math.ceil(s.clock / HZ)));
+        // (Both clocks on the board run at one speed. In a stretch the game clock goes double, so the shot clock counts 24 down as fast.)
+        const P = pace.current;
+        if (s.clock > P.last) P.rate = s.arc?.rules.clock && s.gclock > 24 * HZ ? s.arc.rules.clock : 1;
+        P.last = s.clock;
+        // (With less left in the period than on the shot clock there is only one clock to watch.)
+        const only = s.arc && s.game && s.gclock <= s.clock;
+        setClock(only ? 0 : Math.max(0, Math.ceil((s.clock * P.rate) / HZ)));
+        if (court.current) court.current.shotClock = only ? "" : String(Math.max(0, Math.ceil((s.clock * P.rate) / HZ)));
+        // (The same number as on the board, from about four or five real seconds before the end.)
+        const left5 = s.arc && s.phase === "live" && !s.loose() && s.ball.state !== "shot" && s.ball.state !== "net" ? Math.ceil(Math.min(s.clock * P.rate, s.game ? s.gclock : Infinity) / HZ) : 0;
+        const now5 = left5 > 0 && left5 <= (P.rate > 1 ? 8 : 5) ? left5 : 0;
+        setLate((was) => {
+          if (now5 && now5 !== was) sfx.tick();
+          return now5;
+        });
         setWho2(surname(me.pl.n));
         const a = me.pl.a;
         const nr: [number, number, number] = me.side === 1 ? [a.stl, a.pdf, 0] : [a.pas, a.hnd, 0];
@@ -908,7 +927,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
                 <div className="font-display text-2xl leading-none tabular-nums">{board.a}</div>
                 {heatBar(1)}
               </div>
-              <div className={`font-display text-2xl leading-none tabular-nums ${clock <= 5 ? "text-destructive" : "text-muted-foreground"}`}>{clock}</div>
+              <div className={`font-display text-2xl leading-none tabular-nums ${clock <= 5 ? "text-destructive" : "text-muted-foreground"}`}>{clock || (arcade ? "" : 0)}</div>
             </div>
           )}
           {kits && five && !game && (
@@ -960,6 +979,13 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
             </button>
           </div>
         </div>
+
+        {/* Time is nearly up: nobody should have to look for it. */}
+        {late > 0 && !final && (
+          <div className="pointer-events-none absolute inset-x-0 top-[4%] text-center" aria-hidden>
+            <span key={late} className="nbp-pop inline-block font-display text-6xl leading-none tabular-nums text-destructive drop-shadow">{late}</span>
+          </div>
+        )}
 
         {/* How the trip ended. */}
         {word && (
