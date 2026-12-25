@@ -11,7 +11,7 @@
  * slow connection never turns a perfect release into a late one. The host believes it only within a third of a
  * second, and only for the guest's own team.
  */
-import { ARC, cueFor, type Cue } from "./arcade";
+import { ARC, cueFor, READ, type Cue } from "./arcade";
 import { CT } from "./court";
 import { FEET, FOOT_STEPS, IDEAL, LIFT, SHOT } from "./shot";
 import { COVERS, HZ, IN, MOVES, PLAYS, type MoveKind, type Ent, type Ev, type HoopSim, type ShotKind } from "./sim";
@@ -286,7 +286,7 @@ export class GuestLink {
         const more = foot ? FOOT_STEPS : 0;
         // Keep the shot's own clock running forward on this phone; never wind it back to an older snap.
         if (!p.shot || p.shot.kind !== kind || s.e[o + 8]! !== p.shot.rel) {
-          p.shot = { kind, t, ideal: s.a?.i[i] || IDEAL[kind] + more, lift: LIFT[kind] + more, rel: s.e[o + 8]!, read: { spot: 1, three: false, dist: 0, kind, base: 0 }, pw, gw: pw + SHOT.goodPad, auto: (f & 8) > 0, open: 0, gx: p.x, gy: p.y, ...(foot ? { foot } : {}) };
+          p.shot = { kind, t, ideal: s.a?.i[i] || IDEAL[kind] + more, lift: LIFT[kind] + more + (sim.arc?.rules.read && kind === "jumper" ? READ.feet : 0), rel: s.e[o + 8]!, read: { spot: 1, three: false, dist: 0, kind, base: 0 }, pw, gw: pw + SHOT.goodPad, auto: (f & 8) > 0, open: 0, gx: p.x, gy: p.y, ...(foot ? { foot } : {}) };
         } else p.shot.t = Math.max(p.shot.t, t);
         p.act = "shoot";
       } else {

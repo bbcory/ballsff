@@ -15,7 +15,7 @@ import { makeRng, type Rng } from "@/lib/games/rng";
 import { TUNE } from "../engine";
 import type { NAttrs, NPos, NTend } from "../types";
 import { cpuOffense, crash, defend, offenseSpots, startSpots } from "./ai";
-import { Arc, ARC, arcBlock, arcContest, arcFeet, arcFloor, arcLateStick, arcLob,  arcReach, arcRead, arcSpot, arcStep, arcWait, cpuArcade, heatUp, isGone, onFire, softness, takeBall, type ArcadeRules } from "./arcade";
+import { Arc, ARC, arcBlock, arcContest, arcFeet, arcFloor, arcLateStick, arcLob,  arcReach, arcRead, arcSpot, arcStep, arcWait, cpuArcade, heatUp, isGone, onFire, READ, reading, softness, takeBall, type ArcadeRules } from "./arcade";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
 import { dunkReach, flightSteps, FOOT_AFTER, FOOT_STEPS, FOOT_WINDOW, strideSteps, HOLD_MAX, IDEAL, judge, LIFT, perfectHalf, readFt, readShot, SHOT, shotRating, type Foot, type Grade, type ShotKind, type ShotRead } from "./shot";
 
@@ -1097,8 +1097,11 @@ export class HoopSim {
   doMove(e: Ent, sx: number, sy: number, ask?: MoveKind, lr = 0) {
     const b = this.ball;
     // Arcade, against a person: a move can turn into another part way through. That is the fake.
-    const turn = this.arc !== null && this.human[0] && this.human[1] && e.mv > 0 && e.since2 >= ARC.turnAt;
+    const since0 = e.since2;
+    const turn = this.arc !== null && this.human[0] && this.human[1] && e.mv > 0 && (reading(this) ? e.since2 >= READ.turnFrom && e.since2 <= READ.open : e.since2 >= ARC.turnAt);
     if (e.act !== "idle" || b.state !== "held" || b.holder !== e.i || (e.mv > 0 && !turn)) return;
+    // (`read`: the question he has asked has to be settled before he asks another.)
+    if (!turn && this.human[0] && reading(this) && this.arc?.tell?.k === "move" && this.arc.tell.e === e.i) return;
     const d = this.ents[e.man];
     const near = d ? Math.hypot(d.x - e.x, d.y - e.y) : 99;
     const rd = rimDist(e.x, e.y) || 1;
@@ -1197,10 +1200,11 @@ export class HoopSim {
         const len = Math.hypot(e.mvx, e.mvy);
         if (real) {
           // Two people: the move is under way, and until it is over the other one can answer it.
-          this.arc.tell = len > 1 ? { k: "move", e: e.i, to: -1, dx: e.mvx / len, dy: e.mvy / len, move: kind, t: 0, T: ARC.personT, fake: false, n: this.n, beat } : null;
+          const T = reading(this) ? (turn ? Math.max(20, READ.turned - since0) : READ.T) : ARC.personT;
+          this.arc.tell = len > 1 || reading(this) ? { k: "move", e: e.i, to: -1, dx: e.mvx / (len || 1), dy: e.mvy / (len || 1), move: kind, t: turn && reading(this) ? READ.open - 5 : 0, T, fake: false, n: this.n, beat } : null;
           beat = 0;
         } else {
-          beat = arcRead(this, e, d, e.mvx, e.mvy, beat);
+          beat = arcRead(this, e, d, e.mvx, e.mvy, beat, this.arc.settling);
           if (timed && beat >= 24) heatUp(this, e, "ankles");
         }
       }
@@ -1367,7 +1371,10 @@ export class HoopSim {
     const more = foot ? Math.max(0, FOOT_STEPS - run) : 0;
     // Arcade: lay-ups and dunks hang, which is time to meet them up there.
     const hang = this.arc && !lob && (read.kind === "layup" || read.kind === "dunk") ? ARC.hang : 0;
-    e.shot = { kind: read.kind, t: lob ? LIFT.dunk + 3 : 0, ideal: rel ? rel[0] : style && DUNK_STEPS[style] && !lob ? DUNK_STEPS[style]! + run + hang : IDEAL[read.kind] + run + more + hang, lift: rel ? rel[1] : LIFT[read.kind] + run + more, rel: -1, read, pw: pw + (rel ? rel[2] : 0), gw: pw + (rel ? rel[2] : 0) + SHOT.goodPad, auto, open, gx: e.x, gy: e.y, ...(this.career ? { sp: Math.hypot(e.vx, e.vy) } : {}), ...(style ? { st: style } : {}), ...(foot ? { foot } : {}) };
+    // (Arcade, `read`: his feet stay down longer, so that a pump fake can be held long enough to be believed.)
+    const feet = !ftShot && !lob && reading(this) && read.kind === "jumper" ? READ.feet : 0;
+    const later = feet ? READ.hang : 0;
+    e.shot = { kind: read.kind, t: lob ? LIFT.dunk + 3 : 0, ideal: rel ? rel[0] : style && DUNK_STEPS[style] && !lob ? DUNK_STEPS[style]! + run + hang : IDEAL[read.kind] + run + more + hang + later, lift: (rel ? rel[1] : LIFT[read.kind] + run + more) + feet, rel: -1, read, pw: pw + (rel ? rel[2] : 0), gw: pw + (rel ? rel[2] : 0) + SHOT.goodPad, auto, open, gx: e.x, gy: e.y, ...(this.career ? { sp: Math.hypot(e.vx, e.vy) } : {}), ...(style ? { st: style } : {}), ...(foot ? { foot } : {}) };
     // A fadeaway drifts back off his man.
     if (style === "fade") {
       const d = rimDist(e.x, e.y) || 1;

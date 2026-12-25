@@ -3,7 +3,7 @@
  * person does, so what they measure is what a person gets.
  */
 import type { Rng } from "@/lib/games/rng";
-import { cueFor } from "./arcade";
+import { cueFor, type Cue } from "./arcade";
 import { CT, rimDist } from "./court";
 import type { Ent, HoopSim } from "./sim";
 
@@ -56,8 +56,8 @@ export const thumbErr = (rng: Rng, sigma: number) => rng.normal() * sigma;
  * others are one-trick thumbs that try to break the game: mashing a button, or always doing the same thing.
  */
 export type DefStyle = "lazy" | "ordinary" | "sharp" | "mashSteal" | "mashContest" | "mashBoth" | "sagRim" | "wild" | "timer";
-/** How it attacks: "ordinary" / "sharp" pick a good look ("slower" has the sharp one's habits and the ordinary one's release); the rest do one thing every trip. "still" holds the ball. */
-export type OffStyle = "ordinary" | "sharp" | "rim" | "threes" | "moves" | "lobs" | "still" | "wild" | "slower";
+/** How it attacks: "ordinary" / "sharp" pick a good look ("slower" has the sharp one's habits and the ordinary one's release, "honest" is sharp and never fakes); the rest do one thing every trip. "still" holds the ball. */
+export type OffStyle = "ordinary" | "sharp" | "rim" | "threes" | "moves" | "lobs" | "still" | "wild" | "slower" | "honest";
 
 /** What a person of each kind is like. Steps are sixtieths of a second. */
 export const PERSON = {
@@ -113,6 +113,8 @@ export class WholeThumb {
   /** Since when he has had the ball, by his own count. */
   private got = 0;
   private whose = -1;
+  /** The kind of move he is in. */
+  private did = "";
   private aim: [number, number] = [0, 0];
 
   /** The player these buttons reach right now. */
@@ -170,6 +172,10 @@ export class WholeThumb {
       const wait = () => Math.round(Math.max(who.least, who.react + this.rng.normal() * who.sd));
       const c = cueFor(s, me);
       const light = c.act === "steal" ? c.steal : c.big;
+      if (s.arc?.rules.read && c.ask) {
+        this.answer(me, c, who, wait);
+        return this.act2(me, k);
+      }
       if (c.act && this.saw !== c.id) {
         this.saw = c.id;
         if (this.rng.next() < who.jumpy) this.due = { what: c.act, at: this.now + wait() };
@@ -197,6 +203,32 @@ export class WholeThumb {
       }
       if (s.loose() && near(s.ball.x, s.ball.y) < 3 && s.ball.z < 12 && me.jump === 0) this.act.contest(t);
     }
+    this.act2(me, k);
+  }
+  /** `read`: one decision for each question, made once it can't be a lie any more: the right answer, or the wrong one if he misreads it. */
+  private answer(me: Ent, c: Cue, who: (typeof PERSON)[keyof typeof PERSON], wait: () => number) {
+    const real = c.lit === 2;
+    if (this.saw !== c.id) {
+      this.saw = c.id;
+      // Jumpy: he goes at the first flicker of it.
+      if (this.rng.next() < who.jumpy) this.due = { what: "steal", at: this.now + wait() };
+    }
+    if (!real || this.seenGold === c.id) return;
+    this.seenGold = c.id;
+    if (this.rng.next() >= who.sees) return;
+    const wrong = this.rng.next() < who.wrong;
+    const at = this.now + wait();
+    if (c.ask === "stay") return void (wrong && (this.due = { what: "steal", at }));
+    if ((c.ask === "hands") !== wrong) this.due = { what: "steal", at };
+    else {
+      const way = c.go ? [c.go[2], c.go[3]] : [this.rng.next() - 0.5, this.rng.next() - 0.5];
+      this.lean = { x: way[0]!, y: way[1]!, from: at, to: at + 26 };
+    }
+  }
+  private act2(me: Ent, k: "sharp" | "ordinary") {
+    const s = this.sim;
+    const t = this.team;
+    const arc = s.arcade;
     const due = this.due;
     const l = this.lean;
     if (l && this.now > l.to) this.lean = null;
@@ -248,7 +280,8 @@ export class WholeThumb {
     const s = this.sim;
     const t = this.team;
     const slow = this.off === "slower";
-    const o = slow ? "sharp" : this.off;
+    const straight = this.off === "honest";
+    const o = slow || straight ? "sharp" : this.off;
     if (me.shot && me.shot.rel < 0 && !me.shot.auto) {
       if (this.relAt < 0 && this.pump) this.relAt = 5;
       this.pump = false;
@@ -304,9 +337,13 @@ export class WholeThumb {
     const run = (bend: number) => this.act.stick(t, ux * Math.cos(bend) - uy * Math.sin(bend), ux * Math.sin(bend) + uy * Math.cos(bend));
     // A good player turns one move into another when he feels like it, and shows a shot to a man who is up on him.
     if (s.arcade && o === "sharp") {
-      if (this.now - this.bounced >= 9 && this.now - this.bounced < 20 && this.rng.next() < 0.12) {
+      if (!straight && this.now - this.bounced >= (s.arc?.rules.read ? 4 : 9) && this.now - this.bounced < (s.arc?.rules.read ? 9 : 20) && this.rng.next() < 0.12) {
         this.act.stick(t, uy * side, -ux * side);
-        return this.act.dribble(t, "behind", this.rng.next() < 0.5 ? 1 : -1);
+        // (`read`: into the other kind of question, or there is nothing to get wrong.)
+        const drove = s.arc?.rules.read && ["burst", "inout", "spin"].includes(this.did);
+        const next = s.arc?.rules.read ? (drove ? "cross" : "burst") : "behind";
+        this.did = next;
+        return this.act.dribble(t, next, this.rng.next() < 0.5 ? 1 : -1);
       }
       if (d && this.beat(d) && rim > 5 && rim < 26) {
         if (rim > 14 && read.three && open > 0) return shoot();
@@ -345,7 +382,7 @@ export class WholeThumb {
       return run(blocked ? 0.9 * side : 0);
     }
     const sharp = o === "sharp";
-    if (s.arcade && sharp && read.kind === "jumper" && left > 4 && d && d.stun <= 0 && open < 0.2 && rim < 27 && this.rng.next() < 0.03) {
+    if (s.arcade && sharp && !straight && read.kind === "jumper" && left > 4 && d && d.stun <= 0 && open < 0.2 && rim < 27 && this.rng.next() < (s.arc?.rules.read && !this.bites.includes(1) ? 0.01 : 0.03)) {
       this.pump = true;
       return shoot();
     }
@@ -363,7 +400,10 @@ export class WholeThumb {
     else this.act.stick(t, 0, 0);
     if (blocked && this.ready(me) && this.now - this.bounced > 48 && this.rng.next() < (sharp ? 0.35 : 0.2)) {
       this.bounced = this.now;
-      this.act.dribble(t);
+      // (`read`: half the time he drives and half the time he crosses over, so that neither can be sat on.)
+      this.did = s.arc?.rules.read && this.rng.next() < 0.5 ? (["burst", "inout", "spin"] as const)[Math.floor(this.rng.next() * 3)]! : "cross";
+      if (this.did !== "cross") this.act.dribble(t, this.did as "burst", side);
+      else this.act.dribble(t);
     }
   }
 }

@@ -377,6 +377,90 @@ describe("the arcade game, person against person", () => {
   }, 60_000);
 });
 
+describe("knowing what is coming (`read`)", () => {
+  const face = (seed: number) => {
+    const sim = new HoopSim({ seed, off: five(77, "o"), def: five(77, "d"), mode: "half", human: [true, true], arcade: { read: true } });
+    for (let k = 0; k < 20; k++) sim.step();
+    const h = sim.handler()!;
+    const d = sim.ents[h.man]!;
+    [h.x, h.y, h.vx, h.vy] = [25, 26, 0, 0];
+    [d.x, d.y, d.vx, d.vy] = [25, 22.6, 0, 0];
+    return { sim, h, d };
+  };
+  type Say = "stick" | "steal" | "none";
+  /** How often the defender ends up frozen, walls him off, or gets a hand on it, answering a move at one moment. */
+  const answer = (move: "burst" | "cross", say: Say, at: number, n = 120) => {
+    const r = { beaten: 0, wall: 0, ball: 0 };
+    for (let seed = 1; seed <= n; seed++) {
+      const { sim, d } = face(seed);
+      sim.stick(0, 0.9, -0.4);
+      sim.dribble(0, move);
+      let worst = 0;
+      const from = sim.events.length;
+      for (let k = 0; k < 46; k++) {
+        if (k === at && say === "steal") sim.steal(1);
+        if (k >= at && say === "stick") sim.stick(1, 0.9, -0.4);
+        sim.step();
+        worst = Math.max(worst, d.stun);
+      }
+      const ev = sim.events.slice(from);
+      if (worst >= 22) r.beaten++;
+      if (ev.some((e) => e.k === "wall")) r.wall++;
+      if (ev.some((e) => e.k === "steal" || e.k === "tip")) r.ball++;
+    }
+    return { beaten: r.beaten / n, wall: r.wall / n, ball: r.ball / n };
+  };
+
+  it("the right answer is worth the same early in the light and late in it", () => {
+    const [soon, late] = [answer("burst", "stick", 14).wall, answer("burst", "stick", 29).wall];
+    expect(soon).toBeGreaterThan(0.6);
+    expect(Math.abs(soon - late)).toBeLessThan(0.15);
+    const [a, b] = [answer("cross", "steal", 14).ball, answer("cross", "steal", 29).ball];
+    expect(a).toBeGreaterThan(0.3);
+    expect(Math.abs(a - b)).toBeLessThan(0.15);
+  });
+
+  it("the wrong answer costs more than late, and late costs no more than nothing", () => {
+    const wrong = answer("burst", "steal", 18);
+    const late = answer("cross", "steal", 37);
+    const none = answer("cross", "none", 0);
+    expect(wrong.beaten).toBeGreaterThan(0.7);
+    expect(late.beaten).toBeLessThan(none.beaten + 0.08);
+    expect(wrong.beaten).toBeGreaterThan(late.beaten + 0.4);
+  });
+
+  it("a computer player has a habit that can be learned, and does not always keep it", () => {
+    const seen = new Map<number, [number, number]>();
+    for (let seed = 1; seed <= 6; seed++) {
+      const sim = new HoopSim({ seed, off: five(77, "o"), def: five(77, "d"), mode: "half", human: [false, true], arcade: { read: true } });
+      let last = -1;
+      while (sim.results.length < 60) {
+        sim.step();
+        const t = sim.arc!.tell;
+        if (t?.k !== "move" || t.n === last) continue;
+        last = t.n;
+        const a = seen.get(t.e) ?? [0, 0];
+        a[["burst", "inout", "spin"].includes(t.move) ? 0 : 1]!++;
+        seen.set(t.e, a);
+      }
+    }
+    const lean = [...seen.values()].filter(([a, b]) => a + b >= 30).map(([a, b]) => Math.max(a, b) / (a + b));
+    expect(lean.length).toBeGreaterThan(1);
+    for (const v of lean) {
+      expect(v).toBeGreaterThan(0.52);
+      expect(v).toBeLessThan(0.93);
+    }
+  }, 60_000);
+
+  it("two people's whole game replays from the presses", () => {
+    const o = game(31, { human: [true, true], quarter: 1, arcade: { read: true, soft: 2 } });
+    const sim = new HoopSim(o);
+    const [a, b] = [new WholeThumb(sim, 0, makeRng(1), "sharp", "sharp"), new WholeThumb(sim, 1, makeRng(2), "slower", "ordinary")];
+    while (sim.phase !== "final") (a.press(), b.press(), sim.step());
+    expect(HoopSim.replay(o, sim.inputs, sim.n).print()).toBe(sim.print());
+  }, 60_000);
+});
+
 describe("the arcade game in a career", () => {
   const career = (seed: number) => new HoopSim(game(seed, { career: { team: 0, id: "hSF", chem: 60, trust: 60 } }));
   it("TAKE BALL puts him on the man with the ball, and a teammate takes his", () => {

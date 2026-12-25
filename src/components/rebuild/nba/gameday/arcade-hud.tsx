@@ -39,6 +39,7 @@ export const ArcadeHud = forwardRef<ArcadeHudHandle, { teach: boolean }>(functio
   };
   const arrow = useRef<SVGSVGElement>(null);
   const hint = useRef<HTMLDivElement>(null);
+  const ball = useRef<HTMLDivElement>(null);
   const was = useRef("");
   useImperativeHandle(ref, () => ({
     frame(sim, me, floor, page, tick) {
@@ -53,7 +54,7 @@ export const ArcadeHud = forwardRef<ArcadeHudHandle, { teach: boolean }>(functio
         put(page.small, c.steal);
       } else if (page.small?.dataset["in"]) page.small.dataset["in"] = "";
       // A tick in the thumb the moment it turns gold.
-      const gold = c.big === 2 || c.steal === 2 ? c.id : "";
+      const gold = c.big === 2 || c.steal === 2 || c.lit === 2 ? c.id : "";
       if (gold && gold !== was.current) tick();
       was.current = gold;
       const el = arrow.current;
@@ -64,8 +65,19 @@ export const ArcadeHud = forwardRef<ArcadeHudHandle, { teach: boolean }>(functio
           const ang = (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI;
           el.style.opacity = "1";
           el.style.transform = `translate(${q[0].toFixed(1)}px, ${q[1].toFixed(1)}px) translate(-50%, -50%) rotate(${ang.toFixed(1)}deg)`;
-          el.style.color = c.steal === 2 ? "var(--primary)" : "var(--foreground)";
+          el.style.color = c.steal === 2 || c.lit === 2 ? "var(--primary)" : c.lit ? "var(--success)" : "var(--foreground)";
         } else el.style.opacity = "0";
+      }
+      // The ball lights when it is there to take (`read`: a crossover, or a man who has been shut down).
+      const o = ball.current;
+      if (o) {
+        const b = sim.ball;
+        const p = c.ask === "hands" && me.side === 1 && floor ? floor.project(b.x, b.y, 2) : null;
+        if (p) {
+          o.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) translate(-50%, -50%)`;
+          o.style.borderColor = c.lit === 2 ? "var(--primary)" : "var(--success)";
+        }
+        o.style.opacity = p ? "1" : "0";
       }
       const h = hint.current;
       if (h) {
@@ -87,6 +99,7 @@ export const ArcadeHud = forwardRef<ArcadeHudHandle, { teach: boolean }>(functio
       <svg ref={arrow} viewBox="0 0 64 48" className="pointer-events-none absolute left-0 top-0 h-12 w-16 opacity-0 drop-shadow" aria-hidden>
         <path d="M4 16h28V4l28 20-28 20V32H4z" fill="currentColor" stroke="var(--background)" strokeWidth="4" strokeLinejoin="round" />
       </svg>
+      <div ref={ball} className="pointer-events-none absolute left-0 top-0 h-11 w-11 rounded-full border-[5px] opacity-0" aria-hidden />
       <div ref={hint} className="pointer-events-none absolute inset-x-0 top-[22%] text-center font-display text-3xl leading-none text-primary opacity-0 drop-shadow" />
       {teach && !knows && (
         <button type="button" onClick={learned} className="absolute top-[58px] w-[220px] rounded-lg bg-background/85 px-2.5 py-2 text-left text-[12px] leading-snug" style={{ left: "calc(var(--side-l, 0px) + 140px)" }}>

@@ -7,13 +7,13 @@
 import { readFileSync } from "node:fs";
 import { makeRng } from "../../src/lib/games/rng";
 import { cueFor } from "../../src/lib/rebuild/nba/play/arcade";
-import { WholeThumb, type Buttons, type DefStyle, type OffStyle } from "../../src/lib/rebuild/nba/play/bot";
+import { PERSON, WholeThumb, type Buttons, type DefStyle, type OffStyle } from "../../src/lib/rebuild/nba/play/bot";
 import { GuestLink, HostLink, type NetInput, type Snap } from "../../src/lib/rebuild/nba/play/net";
 import { HoopSim, toPlayer, type PPlayer } from "../../src/lib/rebuild/nba/play/sim";
 import type { NbaPack } from "../../src/lib/rebuild/nba/pack";
 
 const [A = "good", B = "masher", N = "60", MS = "0", EDGE = "0", FROM = "1"] = process.argv.slice(2);
-const KIND: Record<string, [OffStyle, DefStyle]> = { good: ["sharp", "sharp"], average: ["slower", "ordinary"], poor: ["ordinary", "ordinary"], masher: ["wild", "wild"], lazy: ["ordinary", "lazy"], standing: ["slower", "lazy"], goodO: ["sharp", "ordinary"], goodD: ["ordinary", "sharp"], timer: ["ordinary", "timer"] };
+const KIND: Record<string, [OffStyle, DefStyle]> = { good: ["sharp", "sharp"], average: ["slower", "ordinary"], poor: ["ordinary", "ordinary"], masher: ["wild", "wild"], lazy: ["ordinary", "lazy"], standing: ["slower", "lazy"], late: ["sharp", "ordinary"], honest: ["honest", "sharp"], goodO: ["sharp", "ordinary"], goodD: ["ordinary", "sharp"], timer: ["ordinary", "timer"] };
 const pack = JSON.parse(readFileSync("public/rebuild-data/nba.v1.json", "utf8")) as NbaPack;
 const ORDER = ["PG", "SG", "SF", "PF", "C"];
 const roster = (t: number, edge = 0): PPlayer[] => {
@@ -21,6 +21,12 @@ const roster = (t: number, edge = 0): PPlayer[] => {
   const five = ps.slice(0, 5).sort((a, b) => ORDER.indexOf(a.p) - ORDER.indexOf(b.p) || a.ht - b.ht);
   return [...five, ...ps.slice(5, 10)].map(toPlayer).map((p) => (edge ? { ...p, a: Object.fromEntries(Object.entries(p.a).map(([k, v]) => [k, Math.min(99, v + edge)])) as typeof p.a } : p));
 };
+/** One number of the average player changed: NOTICE, MISREAD or REACT (what the referee calls borrowing), or LATE for a good one 83 ms slower. */
+const env = process.env;
+if (env["NOTICE"]) Object.assign(PERSON.ordinary, { sees: PERSON.sharp.sees });
+if (env["MISREAD"]) Object.assign(PERSON.ordinary, { wrong: PERSON.sharp.wrong, jumpy: PERSON.sharp.jumpy });
+if (env["REACT"]) Object.assign(PERSON.ordinary, { react: PERSON.sharp.react, sd: PERSON.sharp.sd, least: PERSON.sharp.least });
+if (env["LATE"]) Object.assign(PERSON.ordinary, PERSON.sharp, { react: PERSON.sharp.react + 5, least: PERSON.sharp.least + 5 });
 const lag = Math.round((parseFloat(MS) / 1000) * 60);
 /** "0L" = through the link, with no delay: what the link itself costs. */
 const link = lag > 0 || MS === "0L";
@@ -34,7 +40,7 @@ for (let g = 0; g < games; g++) {
   const second: 0 | 1 = flip ? 0 : 1;
   const team = (seed * 7) % 30;
   const teams = [roster(team, first === 0 ? 0 : Number(EDGE)), roster(team, first === 1 ? 0 : Number(EDGE))] as [PPlayer[], PPlayer[]];
-  const opts = { seed, off: [], teams, mode: "game" as const, quarter: Number(process.env["QUARTER"] ?? 4), human: [true, true] as [boolean, boolean], arcade: process.env["SOFT"] ? { soft: Number(process.env["SOFT"]) as 0 } : {} };
+  const opts = { seed, off: [], teams, mode: "game" as const, quarter: Number(process.env["QUARTER"] ?? 4), human: [true, true] as [boolean, boolean], arcade: { ...(process.env["SOFT"] ? { soft: Number(process.env["SOFT"]) as 0 } : {}), ...(process.env["READ"] ? { read: true } : {}) } };
   const sim = new HoopSim(opts);
   const a = new WholeThumb(sim, first, makeRng(seed * 31 + 1), ...KIND[A]!);
   let b: WholeThumb;
@@ -109,6 +115,6 @@ const both = (x: number[], per: number[]) => `${p((100 * x[0]!) / per[0]!, 0)}/$
 const T = R.trips;
 const D = [T[1]!, T[0]!];
 const se = Math.sqrt(((R.wins / games) * (1 - R.wins / games)) / games) * 196;
-console.log(`${process.env["SOFT"] ? `soft ${process.env["SOFT"]}: ` : ""}${process.env["STEER"] ? "steering, " : ""}${A} v ${B}${link ? ` (${MS} ms each way)` : ""}${EDGE !== "0" ? ` (his team +${EDGE})` : ""}: ${A} wins ${p((100 * R.wins) / games, 0)}% (±${p(se, 0)}) of ${games} · by ${p(R.margin / games)} · ${p(R.ppt[0]! / games, 0)}-${p(R.ppt[1]! / games, 0)} · a trip ${p(R.ppt[0]! / T[0]!, 2)}/${p(R.ppt[1]! / T[1]!, 2)}, ${p(R.sec / 60 / (T[0]! + T[1]!))}s
+console.log(`${process.env["READ"] ? "read, " : ""}${process.env["SOFT"] ? `soft ${process.env["SOFT"]}: ` : ""}${process.env["STEER"] ? "steering, " : ""}${A} v ${B}${link ? ` (${MS} ms each way)` : ""}${EDGE !== "0" ? ` (his team +${EDGE})` : ""}: ${A} wins ${p((100 * R.wins) / games, 0)}% (±${p(se, 0)}) of ${games} · by ${p(R.margin / games)} · ${p(R.ppt[0]! / games, 0)}-${p(R.ppt[1]! / games, 0)} · a trip ${p(R.ppt[0]! / T[0]!, 2)}/${p(R.ppt[1]! / T[1]!, 2)}, ${p(R.sec / 60 / (T[0]! + T[1]!))}s
    for 100 trips defended: steals ${both(R.stl, D)} blocks ${both(R.blk, D)} walls ${both(R.wall, D)} tips ${both(R.tip, D)} · pump fakes a game ${p(R.fake[0]! / games)}/${p(R.fake[1]! / games)} · passes a trip ${p(R.pass[0]! / T[0]!)}/${p(R.pass[1]! / T[1]!)} moves ${p(R.move[0]! / T[0]!)}/${p(R.move[1]! / T[1]!)} a shot is worth ${p(R.open[0]! / R.shots[0]!, 2)}/${p(R.open[1]! / R.shots[1]!, 2)} · fires ${p(R.fire[0]! / games)}/${p(R.fire[1]! / games)}
    something to answer every ${p(R.defT[0]! / 60 / Math.max(1, R.chances[0]!))}/${p(R.defT[1]! / 60 / Math.max(1, R.chances[1]!))}s · lead changes ${p(R.leads / games)} · within 5 with a minute left ${p((100 * R.late) / games, 0)}% · baskets ${Object.entries(R.how).map(([k, v]) => `${k} ${p((100 * v) / Object.values(R.how).reduce((x, y) => x + y, 0), 0)}%`).join(" ")}`);
