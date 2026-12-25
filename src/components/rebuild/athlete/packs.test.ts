@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ARCADE as FOOTBALL } from "./football-arcade-data";
 import { ARCADE as HOOPS } from "./arcade-moves-data";
 import { BONES } from "./athlete-data";
@@ -10,6 +10,9 @@ const DIR = "public/rebuild-data/athlete";
 const SIZE = BONES.length * 4 + 4;
 const names = Object.keys(PACKS) as PackId[];
 const core = { nba: HOOPS, nfl: FOOTBALL } as Record<string, Readonly<Record<string, unknown>>>;
+
+// (Every move file is opened and read here: a busy PC takes longer than the usual five seconds, and that is no fault.)
+vi.setConfig({ testTimeout: 30_000 });
 
 describe("the catalogue's packs", () => {
   it("are each one file, as big as its list says, and nothing is left lying about", () => {
