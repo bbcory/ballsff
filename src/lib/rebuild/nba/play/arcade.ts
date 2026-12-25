@@ -10,7 +10,7 @@
  * What is here: the tuning, the tell, the cue, what STEAL and CONTEST do, the computer's attack, the HEAT meter. Where
  * they touch the game is one line each in sim.ts, behind `this.arcade`.
  */
-import { clamp, CT, rimDist } from "./court";
+import { clamp, CT, isThree, rimDist } from "./court";
 import { fineOf } from "./career";
 import { CALL_FOR, pickSide, worth } from "./ai";
 import { HZ, type Ent, type HoopSim, type MoveKind } from "./sim";
@@ -98,7 +98,7 @@ export class Arc {
   tries = 0;
   faked = -999;
   /** How hard each team's person is mashing the two defense buttons: up one a press, down one every three quarters of a second. */
-  readonly mash = [{ n: 0, at: 0 }, { n: 0, at: 0 }] as const;
+  readonly mash: [{ n: number; at: number }, { n: number; at: number }] = [{ n: 0, at: 0 }, { n: 0, at: 0 }];
   /** The defender whose pass it was to read when the ball left (a person handed the next man mid-flight has nothing to jump). */
   eye = -1;
   /** The last move settled against a person: when, who, which way (a press that was on its way can still answer it). */
@@ -107,6 +107,10 @@ export class Arc {
   readonly shown: { n: number; d: number; c: Cue }[] = [];
   /** How late the press now being applied is (steps), and the step that is true for. */
   late = { n: -1, side: 0 as 0 | 1, by: 0 };
+  /** Where the man with the ball was, how open, and who he could have thrown a lob to, step by step, for a press that took time to get here. */
+  readonly spots: { n: number; e: number; x: number; y: number; open: number; speed: number; toward: number; lob: number[] }[] = [];
+  /** How open he is and how he is moving for the shot going up on this step, when that was settled earlier. */
+  open = { n: -1, e: -1, v: 0, speed: 0, toward: 0 };
   /** How far behind each team's phone was running at its last press (steps; 0 for the one that runs the game). */
   readonly lag: [number, number] = [0, 0];
   /** A man whose defender lunged at nothing: nobody is home for him until this step. */
@@ -474,11 +478,44 @@ export function arcStep(sim: HoopSim) {
       }
     }
   }
+  if (sim.human[0] && sim.ball.state === "held") {
+    const h = sim.ents[sim.ball.holder]!;
+    a.spots.push({ n: sim.n, e: h.i, x: h.x, y: h.y, open: sim.openness(h), speed: Math.hypot(h.vx, h.vy), toward: sim.toward(h), lob: sim.side(0).filter((m) => m !== h && sim.canLob(h, m)).map((m) => m.i) });
+    if (a.spots.length > 48) a.spots.splice(0, 16);
+  }
   if (!sim.human[1]) return;
   const d = sim.ents[sim.ctrl[1]];
   if (d) a.shown.push({ n: sim.n, d: d.i, c: cueFor(sim, d) });
   if (a.shown.length > 48) a.shown.splice(0, 16);
 }
+
+/** What was in front of the man with the ball when he pressed, if his press took time to get here. */
+function sawThen(sim: HoopSim, e: Ent) {
+  const a = sim.arc!;
+  if (a.late.n !== sim.n || a.late.side !== 0 || a.late.by <= 0 || sim.ball.holder !== e.i || sim.phase !== "live") return null;
+  const at = sim.n - a.late.by;
+  for (let k = a.spots.length - 1; k >= 0; k--) {
+    if (a.spots[k]!.e !== e.i) return null;
+    if (a.spots[k]!.n <= at) return a.spots[k]!;
+  }
+  return null;
+}
+/**
+ * SHOOT that took time to get here counts as he saw it: as open as he was, with the run-up he had (a dunk is a dunk), and from behind the line if that is where he was and
+ * he has run over it since. (Only a step or two: any further and it is a new spot.)
+ */
+export function arcSpot(sim: HoopSim, e: Ent) {
+  const p = sawThen(sim, e);
+  if (!p) return;
+  const far = Math.hypot(p.x - e.x, p.y - e.y);
+  if (far < 6) sim.arc!.open = { n: sim.n, e: e.i, v: Math.max(p.open, sim.openness(e)), speed: p.speed, toward: p.toward };
+  if (far < 6 && isThree(p.x, p.y) && !isThree(e.x, e.y)) {
+    [e.x, e.y] = [p.x, p.y];
+    e.vx = e.vy = 0;
+  }
+}
+/** PASS that took time to get here: the lob was there when he threw it. */
+export const arcLob = (sim: HoopSim, e: Ent, t: Ent) => !!sawThen(sim, e)?.lob.includes(t.i) && rimDist(t.x, t.y) < 19;
 
 /** A stick that was on its way when the move was settled still answers it. */
 export function arcLateStick(sim: HoopSim) {

@@ -95,6 +95,14 @@ export class WholeThumb {
   private bounced = -99;
   /** He presses PASS or SHOOT once and watches what happens. */
   private busy = -99;
+  /** (The far phone draws a man stumbling, but isn't told for how long.) */
+  private beat(d: Ent) {
+    return d.stun > 8 || (d.stun > 0 && this.act !== this.sim);
+  }
+  /** (Nor is it told how long until his next move. He goes by his own rhythm, as a person would.) */
+  private ready(me: Ent) {
+    return me.cd === 0 || this.act !== this.sim;
+  }
   /** Since when he has had the ball, by his own count. */
   private got = 0;
   private whose = -1;
@@ -265,7 +273,7 @@ export class WholeThumb {
         this.act.stick(t, uy * side, -ux * side);
         return this.act.dribble(t, "behind", this.rng.next() < 0.5 ? 1 : -1);
       }
-      if (d && d.stun > 8 && rim > 5 && rim < 26) {
+      if (d && this.beat(d) && rim > 5 && rim < 26) {
         if (rim > 14 && read.three && open > 0) return shoot();
         return run(blocked ? 0.9 * side : 0);
       }
@@ -283,7 +291,7 @@ export class WholeThumb {
         if (c) return this.throwIt(c.i);
       }
       if (rim < 5 || read.kind === "dunk") return shoot();
-      if (o === "moves" && blocked && me.cd === 0 && this.now - this.bounced > 48) {
+      if (o === "moves" && blocked && this.ready(me) && this.now - this.bounced > 48) {
         this.bounced = this.now;
         this.act.stick(t, -uy * side * 0.9 + ux * 0.4, ux * side * 0.9 + uy * 0.4);
         return this.act.dribble(t);
@@ -307,7 +315,7 @@ export class WholeThumb {
     if (best >= 0 && this.now - this.got > 30 && this.rng.next() < (sharp ? 0.45 : 0.3)) return this.throwIt(best);
     if (rim > 24 || left < 8 || this.rng.next() < 0.6) run(blocked ? 0.9 * side : 0);
     else this.act.stick(t, 0, 0);
-    if (blocked && me.cd === 0 && this.now - this.bounced > 48 && this.rng.next() < (sharp ? 0.35 : 0.2)) {
+    if (blocked && this.ready(me) && this.now - this.bounced > 48 && this.rng.next() < (sharp ? 0.35 : 0.2)) {
       this.bounced = this.now;
       this.act.dribble(t);
     }
