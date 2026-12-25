@@ -678,6 +678,7 @@ function falls(
   seed: number,
   band: ReturnType<typeof bandOf>,
   /** Under a helmet: only what comes out below the back of it. */
+  /** (It stops above the name on his back: that is how you know him.) */
   lid = false,
 ) {
   const lk = h.locks!;
@@ -726,7 +727,7 @@ function falls(
       }
       const p = pts[pts.length - 1]!;
       const back = smooth((0.012 - p[2]) / 0.03);
-      const long = (lid ? Math.max(0.05, lk.len * 0.85) : lk.len) * (0.9 + 0.12 * rnd(id, 3)) - (el < 0.6 ? 0.01 : 0) + (tails ? 0 : 0.012);
+      const long = (lid ? clamp(lk.len * 0.85, 0.05, 0.08) : lk.len) * (0.9 + 0.12 * rnd(id, 3)) - (el < 0.6 ? 0.01 : 0) + (tails ? 0 : 0.012);
       // Beside his face it stops above the shoulder; behind him it runs down his back.
       const drop = Math.max(0.018, Math.min(long * (tails ? 1 : 0.8), lerp(p[1] - 0.862 + 0.008 * rnd(id, 5), 9, back)));
       for (let k = 1; k <= steps; k++) {
@@ -932,7 +933,7 @@ interface Paint {
 }
 const GLSL = `
 varying vec4 vK; varying vec4 vR; flat varying int vKind; float isSkin = 0.0;
-uniform sampler2D kitT; uniform vec3 toneC, lipC, hairC, tipC, beardC, browC, irisC, edgeC, bodyC, inkC, shoeC, accentC, soleC, sockC; uniform vec4 browK, markK; uniform vec3 rootK; uniform vec4 lidK, lookK; uniform float cutK, gloveOn, coilK; uniform vec3 gloveC, pantsC, stripeC, cageC; uniform sampler2D shellT; uniform int sideK; uniform int inkOn[6];
+uniform sampler2D kitT; uniform vec3 toneC, lipC, hairC, tipC, beardC, browC, irisC, edgeC, bodyC, inkC, shoeC, accentC, soleC, sockC; uniform vec4 browK, markK; uniform vec3 rootK; uniform vec4 lidK, lookK; uniform float cutK, gloveOn, coilK; uniform vec4 sleeveL, sleeveR; uniform vec3 gloveC, pantsC, stripeC, cageC; uniform sampler2D shellT; uniform int sideK; uniform int inkOn[6];
 ${HAIR_GLSL}${NOISE}
 /** Fine hairs, longer than they are wide. */
 float hairs( vec3 q ) { float a = atan( q.x, q.z - 0.018 ); return vn( vec2( a * 74.0, q.y * 190.0 ) ) * 0.6 + vn( vec2( a * 150.0, q.y * 330.0 ) ) * 0.4; }
@@ -992,6 +993,8 @@ if ( kind == 0 ) {
     col *= mix( 1.0, 0.30, aa( length( fract( c2 ) - 0.5 - ( h2 - 0.5 ) * 0.6 ) - 0.055 ) * step( h2.x, markK.y * 0.30 ) );
   }
   col = mix( col, col * vec3( 0.16, 0.18, 0.24 ), inkAt( vR.xyz ) * 0.92 );
+  // A sleeve goes up inside the jersey and turns into its color there: an arm he lifts shows no edge, and no dark shoulder.
+  { vec4 sl = vR.x > 0.0 ? sleeveL : sleeveR; if ( sl.a > 0.5 && ax > 0.13 && vR.y < 0.86 ) { float wr = downArm( vR.xyz ) + 0.002; float g = aa( wr ); float al = dot( vec3( ax, vR.yz ) - vec3( 0.11455, 0.81148, 0.01148 ), normalize( vec3( 0.10223, -0.11466, 0.00184 ) ) ); vec3 cl = mix( bodyC * 0.8, sl.rgb, smoothstep( 0.058, 0.074, al ) ); col = mix( col, cl * mix( 0.72, 1.0, smoothstep( 0.0, 0.004, - wr ) ) * open, g ); isSkin *= 1.0 - g; } }
   if ( gloveOn > 0.5 && ax > 0.2 && vR.y < 0.75 ) { float gl = downArm( vR.xyz ) + 0.006; float g = aa( - gl ); col = mix( col, mix( gloveC, edgeC, aa( abs( gl - 0.006 ) - 0.0035 ) ), g ); isSkin *= 1.0 - g; }
   float hs = hairAt( q, ear ) * stripAt( q ); float fd = fadeAt( q );
   float wv = patK == 1 ? 0.62 + 0.38 * smoothstep( -0.3, 0.3, sin( distance( q, vec3( 0.0, 1.03, -0.03 ) ) * 640.0 + 1.2 * sin( q.x * 120.0 ) ) ) : 1.0;
@@ -1100,6 +1103,10 @@ else if ( kind == ${KIND.shoe} ) {
 } else { col = vR.rgb * mix( 0.7, 1.0, vK.x ); rough = kind == ${KIND.rubber} ? 0.3 : 0.75; }
 diffuseColor.rgb = col;`;
 const tint = (hex: string) => new THREE.Color(hex);
+const sleeve = (hex: string | undefined) => {
+  const c = tint(hex ?? "#000000");
+  return new THREE.Vector4(c.r, c.g, c.b, hex ? 1 : 0);
+};
 /** Black hair painted black shows no shape at all: the darkest are lifted to a soft warm black. */
 function strandTint(hex: string): THREE.Color {
   const c = tint(hex);
@@ -1189,6 +1196,8 @@ function bodyMat(
     sideK: { value: k.side ?? 0 },
     shellT: { value: shell ?? kitPic },
     gloveOn: { value: l.football && !l.football.bare ? 1 : 0 },
+    sleeveL: { value: sleeve(l.football?.sleeves?.l) },
+    sleeveR: { value: sleeve(l.football?.sleeves?.r) },
     gloveC: { value: tint(l.football?.glove ?? "#ffffff") },
     pantsC: { value: tint(l.football?.pants ?? "#ffffff") },
     stripeC: { value: tint(l.football?.stripe ?? "#ffffff") },
@@ -1526,7 +1535,7 @@ export function makeArcade(
     if (level < 2 && combed) sweep(g, skull, map, h, level, l.seed % 97, band);
     if (h.locks && /hang|ribbon|tails/.test(h.locks.go)) falls(g, skull, map, h, level, l.seed % 97, band);
     else if (h.locks) locks(g, skull, { map, level, seed: l.seed, band }, h.locks.twist ? h : { ...h, pat: "rows" });
-  } else if (lid && level < 2 && /hang|ribbon|tails/.test(map.h.locks?.go ?? "")) {
+  } else if (lid && /hang|ribbon|tails/.test(map.h.locks?.go ?? "")) {
     // Long locks come out from under the helmet.
     g.mode = "hair";
     falls(g, skull, map, { ...map.h, locks: { ...map.h.locks!, n: Math.round(map.h.locks!.n * (map.h.locks!.go === "tails" ? 1 : 0.32)) } }, level, l.seed % 97, null, true);
