@@ -16,9 +16,17 @@ else if(!off){if(n%55===0)k('keydown',' '),k('keyup',' ');if(n%140===0)k('keydow
 /** Plays football: calls the first play offered, snaps, and gives the ball the thumbs of the engine's own bot; chases it on defense. */
 const BALL_BOT = `(async()=>{const M=await import('/src/lib/rebuild/play/sim.ts');let n=0,last=null;const top=(b)=>{const r=b.getBoundingClientRect(),e=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return !!e&&(b===e||b.contains(e))};const vis=(q)=>[...document.querySelectorAll(q)].filter(b=>b.getClientRects().length&&!b.disabled&&top(b));const by=(w)=>vis('button').find(b=>b.innerText.trim().toLowerCase().startsWith(w));
 const step=()=>{const s=window.__play;if(s&&!s.result&&s.phase!=='pre'&&s.phase!=='motion'&&s!==last){if(s.userDef===null){if(s.phase==='run'&&s.o.play.kind!=='run'&&!s.scramble&&s.ball.held!==s.qb.id)M.cpuCarry(s);else M.botStep(s)}else{const me=s.byId.get(s.userDef),b=s.ball;if(me){const dx=b.x-me.x,dy=b.y-me.y,d=Math.hypot(dx,dy)||1;s.moveDef(dx/d,-dy/d);if(d<2&&s.phase==='run'&&Math.random()<.05)s.lunge()}}}requestAnimationFrame(step)};requestAnimationFrame(step);
-window.__plays=0;window.__bot=setInterval(()=>{n++;const next=vis('.rb-cta')[0];if(next){window.__plays++;return next.click()}const snap=vis('.jp-snap')[0];if(snap)return snap.click();const card=vis('.jp-card');if(card.length)return card[(window.__plays+n)%Math.min(3,card.length)].click();
-const fg=by('field goal'),punt=by('punt'),go=by('go for it'),deep=by('kick it deep');if(deep)return deep.click();if(go){const y=+(fg?.innerText.match(/(\\d+) yards/)||[])[1]||99;return (y<50?fg:window.__plays%7===0?go:punt??go).click()}
-const m=document.querySelector('[class*=meter],[aria-label*=kick i]');if(m&&n%9===0)for(const t of ['pointerdown','pointerup'])m.dispatchEvent(new PointerEvent(t,{bubbles:true,pointerId:1,clientX:420,clientY:200}))},150)})()`;
+window.__plays=0;const did=(window.__did={});const pics=new Set();let held=0,rep=0;
+/* The first of each kind of screen: say so and wait for its picture (six seconds at most). */
+const pic=(k)=>{if(!pics.has(k)){pics.add(k);window.__want=k;held=0;return true}return false};
+window.__bot=setInterval(()=>{n++;if(window.__want){if(++held>40)window.__want=null;return}
+const stop=by('■ stop replay');if(stop){if(pic('replay'))return;if(++rep>14){rep=0;stop.click()}return}
+const again=by('▶ replay');if(again&&(did.replay??0)<window.__plays/6+1&&window.__lastRep!==window.__play){window.__lastRep=window.__play;did.replay=(did.replay??0)+1;return again.click()}
+const press=(b)=>b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:1}));
+const aim=by('set aim');if(aim){if(pic('kick-'+window.__kick))return;if(n%4===0)press(aim);return}const boot=by('kick')&&vis('button').find(b=>b.innerText.trim()==='Kick');if(boot){if(n%6===0)press(boot);return}
+const next=vis('.rb-cta')[0];if(next){/* (A second to look at it: Replay comes up a moment after the down ends.) */if(window.__play!==window.__cta){window.__cta=window.__play;window.__ctaN=n}if(n-window.__ctaN<5)return;window.__plays++;return next.click()}const snap=vis('.jp-snap')[0];if(snap)return snap.click();const card=vis('.jp-card');if(card.length)return card[(window.__plays+n)%Math.min(3,card.length)].click();
+const fg=by('field goal'),punt=by('punt'),go=by('go for it'),on=by('onside kick');const choose=(b,k)=>{window.__kick=k;did[k]=(did[k]??0)+1;b.click()};if(on)return choose(on,'onside');if(go){if(pic('fourth'))return;const y=+(fg?.innerText.match(/(\\d+) yards/)||[])[1]||99;return y<58?choose(fg,'fg'):window.__plays%7===0||!punt?choose(go,'go'):choose(punt,'punt')}
+},150)})()`;
 /** A new basketball franchise on the day of his team's next game, written the way the app writes it. */
 export const NBA_SAVE = `(async()=>{await import('/src/lib/rebuild/nba/wire.ts');const S=await import('/src/lib/rebuild/nba/store.ts');const N=await import('/src/lib/rebuild/nba/league.ts');const Z=await import('/src/lib/rebuild/nba/season.ts');const p=await S.loadNbaPack();const s=N.newSave(p,{slot:0,team:13,seed:7,start:'today'});for(let i=0;i<400&&!Z.userGameToday(s);i++)Z.simToNextGame(s);await S.writeNbaSave(s);return JSON.stringify({v:s.v,day:s.day,phase:s.phase,game:Z.userGameToday(s)})})()`;
 /** A football one; `old` takes away what that version of a save did not have yet (as the tests do), so opening it brings it up to date. */
@@ -28,6 +36,21 @@ export async function report(g: Page, label: string) {
   const p = g.problems();
   console.log(`== ${label}\n${JSON.stringify(r)}\n   problems: ${p.length ? p.join("\n     ") : "none"}\n   heap ${await g.heap()} MB`);
   return r;
+}
+/** While a football bot plays: takes the pictures it asks for, says how it goes, and stops at `end` (JS), when stuck, or after `ms`. */
+async function watch(g: Page, tag: string, end: string, ms: number) {
+  const t0 = Date.now();
+  let was = "", since = Date.now(), told = 0;
+  while (Date.now() - t0 < ms) {
+    await sleep(500);
+    const s = await g.eval<{ end: boolean; want: string | null; t: string }>(`({end:!!(${end}),want:window.__want??null,t:__plays+' '+JSON.stringify(__did)+' '+document.body.innerText.replace(/\\s+/g,' ').slice(-110)})`);
+    if (s.want) (await g.shot(`${tag}-${s.want}`), await g.eval("window.__want=null"));
+    if (s.end) return true;
+    if (s.t !== was) (was = s.t), (since = Date.now());
+    if (Date.now() - told > 25000) (told = Date.now()), console.log(Math.round((Date.now() - t0) / 1000) + "s", s.t);
+    if (Date.now() - since > 25000) return console.log("STUCK on:", s.t, g.problems(), await g.shot(`${tag}-stuck`)), false;
+  }
+  return console.log("NOT FINISHED in the time given"), false;
 }
 /** Presses a button until something in the page answers (a page can be drawn a moment before it listens). */
 export async function press(g: Page, words: string, then = "document.querySelector('canvas')", exact = false) {
@@ -59,7 +82,7 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
     const t0 = Date.now();
     let q = 0;
     const mem: number[] = [];
-    while (Date.now() - t0 < (FULL ? 25 * 60e3 : 40e3)) {
+    while (Date.now() - t0 < (FULL ? 245e3 : 40e3)) {
       await sleep(FULL ? 4000 : 9000);
       const s = await g.eval<{ q: number; c: number; sc: number[]; p: string }>("({q:__sim.q,c:__sim.gclock/60|0,sc:__sim.score,p:__sim.phase})");
       if (s.q !== q || !FULL) (q = s.q), mem.push(await g.heap()), console.log(JSON.stringify(s), "heap", mem.at(-1), Math.round((Date.now() - t0) / 1000) + "s", await g.shot(`hoops-${arc}-q${q}-${s.c}`));
@@ -163,19 +186,8 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
         await sleep(1500);
         await g.shot(`fr-nfl-${tag}-start`);
         await g.eval("window.__fast=1");
-        const t0 = Date.now();
-        let ended = false;
-        for (let was = "", same = 0, k = 0; Date.now() - t0 < (FULL ? 210e3 : 25e3); k++) {
-          await sleep(3000);
-          ended = await g.eval<boolean>("[...document.querySelectorAll('button.bg-primary')].some(b=>b.innerText.trim()==='Box score')");
-          if (ended) break;
-          const t = await g.eval<string>("__plays+' '+document.body.innerText.replace(/\\s+/g,' ').slice(-170)");
-          if (k % 7 === 0) console.log(Math.round((Date.now() - t0) / 1000) + "s", t);
-          same = t === was ? same + 1 : 0;
-          was = t;
-          if (same === 6) (console.log("STUCK on:", t, g.problems()), await g.shot(`fr-nfl-${tag}-stuck`));
-        }
-        console.log(ended ? "the final screen came up" : "NOT FINISHED in the time given");
+        const ended = await watch(g, `fr-nfl-${tag}`, "[...document.querySelectorAll('button.bg-primary')].some(b=>b.innerText.trim()==='Box score')", FULL ? 230e3 : 25e3);
+        if (ended) console.log("the final screen came up", await g.eval("JSON.stringify(__did)"));
         await g.eval("window.__fast=0");
         await sleep(1000);
         await g.shot(`fr-nfl-${tag}-end`);
@@ -331,17 +343,10 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
     await g.shot(`ball-${arc}-start`);
     await g.eval(BALL_BOT);
     await g.eval("window.__fast=1");
-    const t0 = Date.now();
-    let n = 0;
-    const mem: number[] = [];
-    while (Date.now() - t0 < (FULL ? 28 * 60e3 : 35e3)) {
-      await sleep(FULL ? 15000 : 4000);
-      const t = (await g.text()).replace(/\n+/g, " | ");
-      mem.push(await g.heap());
-      console.log(Math.round((Date.now() - t0) / 1000) + "s", "plays", await g.eval("__plays"), "heap", mem.at(-1), t.slice(-160));
-      await g.shot(`ball-${arc}-${String(n++).padStart(3, "0")}`);
-      if (/play again/i.test(t)) break;
-    }
+    const m0 = await g.heap();
+    const ended = await watch(g, `ball-${arc}`, "[...document.querySelectorAll('button')].some(b=>b.innerText.trim()==='Play again')", FULL ? 230e3 : 35e3);
+    const mem = [m0, await g.heap()];
+    console.log(ended ? "the final screen came up" : "no final screen", await g.eval("JSON.stringify(__did)"));
     await g.eval("window.__fast=0");
     await sleep(2500);
     await g.shot(`ball-${arc}-end`);

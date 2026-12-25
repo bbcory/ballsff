@@ -64,4 +64,22 @@ Target: nothing measurable up to 75 ms each way; at 150 each way still playable 
 The catch meets the target at 75. At 150 it is as good as with no delay but for 2 presses in 100. At 250 it fails, past what the hold allows.
 Only the catch and the passing game are measured here: not tackles, dodges or who wins a match.
 
-**Basketball, `9e8b24d`**: `lag-hoops.ts`, that branch's own "good" player on both phones. In the queue.
+**Basketball, `9e8b24d`** (`lag-hoops.ts`: whole games, that branch's own "good" player on both phones, real rosters, the same team on
+both sides, the far phone always away as in the app; the same 312 seeds on every line):
+
+| Delay each way | Lost | Far player wins | Points near / far | Release good, near / far | Late | Blocks near / far | Steals near / far |
+|---|---|---|---|---|---|---|---|
+| 0 ms | 0 | 49% ±6 | 95.5 / 94.8 | 63% / 64% | 0% / 0% | 7.4 / 7.5 | 13.3 / 14.7 |
+| 75 ms | 0 | 46% ±6 | 89.1 / 87.6 | 65% / 61% | 0% / 0% | 8.0 / 7.2 | 13.3 / 14.0 |
+| 150 ms | 0 | 43% ±5 | 88.1 / 85.0 | 67% / 60% | 1% / 1% | 6.8 / 4.6 | 13.3 / 13.4 |
+| 250 ms | 0 | 22% ±5 | 86.6 / 74.9 | 63% / 69% | 1% / 1% | 5.7 / 3.2 | 12.4 / 12.8 |
+| 75 ms | 3% | 46% ±6 | 90.6 / 87.4 | 65% / 61% | 0% / 0% | 7.8 / 6.3 | 13.0 / 13.4 |
+
+Against the same games with no delay, the far player's margin moves by −0.8 points (±2.6) at 75 ms, −2.4 (±2.6) at 150, −11.0 (±2.6) at 250,
+and −2.6 (±2.5) at 75 with 3% lost.
+
+- 75 ms: no effect found. An effect smaller than about 3 points a game would not have shown.
+- 150 ms: 43% meets the 40% line, but only just (38 to 48%). What is left is mostly blocks: a third fewer for the far player.
+- 250 ms: not fair, and past the target.
+- Today's rules, for comparison: 9 wins of 40 at 120 ms, none of 40 at 250.
+- Not counted: whether single presses are ever ignored. About 9 messages a second down and 2 up.
