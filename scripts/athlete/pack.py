@@ -33,7 +33,7 @@ ROUND, FAR, BALL = 2047, 2000, 2000
 def core(sport):
     """The sport's core moves: name -> how many marks it has (None: no marks)."""
     out = {}
-    for f in ("arcade-moves-data.ts",) if sport == "nba" else ("arcade-football-data.ts", "football-arcade-data.ts"):
+    for f in ("arcade-moves-data.ts",) if sport == "nba" else ("football-arcade-data.ts", "football-arcade-data.ts"):
         p = os.path.join(SRC, f)
         if os.path.exists(p):
             for m in re.finditer(r"^  (\w+): [{\[](.*)$", open(p, encoding="utf8").read(), re.M):
