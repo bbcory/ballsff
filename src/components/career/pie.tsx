@@ -68,7 +68,9 @@ const Level = ({ n }: { n: number }) => (
 function Effects({ table: t, held, now }: { table: BuilderTable; held: Held; /** The rarity he has now; a new player starts at Bronze. */ now: number }) {
   const top = topTier(held);
   const [a, z] = [t.effects(held.ability.id, now), t.effects(held.ability.id, top)];
-  const grows = a.some((x, i) => x.v !== z[i]?.v);
+  // Everything it does at its best, with what he has of it today (a higher rarity can add something new).
+  const rows = z.map((x) => ({ label: x.label, top: x.v, v: a.find((y) => y.label === x.label)?.v ?? "Not yet" }));
+  const grows = rows.some((x) => x.v !== x.top);
   return (
     <span className="cr-fx">
       {grows && (
@@ -77,11 +79,11 @@ function Effects({ table: t, held, now }: { table: BuilderTable; held: Held; /**
           <span>{RARITIES[top - 1]}</span>
         </span>
       )}
-      {a.map((x, i) => (
+      {rows.map((x) => (
         <span key={x.label} className="cr-fx-row">
           <span>{x.label}</span>
           <b>{x.v}</b>
-          {grows && <b data-top="1">{z[i]?.v}</b>}
+          {grows && <b data-top="1">{x.top}</b>}
         </span>
       ))}
     </span>
