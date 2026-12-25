@@ -21,5 +21,8 @@
  "w_board": [],
  "w_reach": [],
  "w_in": [],
- "w_out": []
+ "w_out": [],
+ "b_sit": [],
+ "b_react": [],
+ "b_up": []
 }
