@@ -425,6 +425,66 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
     await report(g, `career basketball from the bench, ${stage} ${pos}, arcade ${arc}, sat ${sits} times`);
   },
 
+  /**
+   * A takeover earned in a real career game, never set by hand: what he does as it comes on, frame by frame, and the snap after it.
+   * takeover [nfl|nba] [pos=RB]. Football: the first time a person who looks for three seconds, after that one who taps at once.
+   */
+  async takeover(b) {
+    const sport = more.includes("nba") ? "nba" : "nfl";
+    const pos = more.find((m) => m.startsWith("pos="))?.slice(4) ?? (sport === "nba" ? "SG" : "RB");
+    const tag = `takeover-${sport}-${pos}`;
+    const g = await b.page("takeover", 390, 844);
+    await start(g, { "bb-career-sport": sport });
+    console.log("made", await g.eval(`(async()=>{const K=await import('/src/lib/career/kit.ts'),C=await import('/src/lib/career/core.ts'),M=await import('/src/lib/career/math.ts'),P=await import('/src/lib/career/pie.ts'),S=await import('/src/lib/career/store.ts');
+      const kit=await K.loadKit('${sport}');const t=kit.engine.tables['${pos}'];const pie=P.pieOf(t,t.pies.sets.skill[0],t.pies.sets.body.at(-1));const build=M.settle(t,M.blankBuild(t,undefined,pie));
+      const look={skin:'#8d5a3c',head:'a',face:{},hair:{style:'short',color:'#15110f'},beard:{style:'goatee',color:'#15110f'},shape:{},tattoos:{}};
+      let s=C.newCareer(kit,'${sport}',0,{first:'Jay',last:'Rivers',num:'7',town:'Akron',origin:kit.world.origins[0].id,build,look,gear:{home:{}}},2026,7,1);
+      for(let i=0;i<60;i++){while(s.story.queue[0])s=C.reply(kit,s,s.story.queue[0].id,s.story.queue[0].choices?.[0]?.id);const n=kit.world.now(s.world,s.player).todos[0];if(n.kind==='game')break;s=C.act(kit,s,n.id,{...(n.options?.[0]?{option:n.options.find(o=>!o.locked).id}:{}),...(n.kind==='drill'||n.kind==='combine'?{score:60}:{})}).save}
+      await S.writeCareer(s,S.cardOf(kit,s,70));return kit.world.now(s.world,s.player).todos[0].title})()`));
+    await g.go(`/rebuild/${sport === "nba" ? "cb0" : "cf0"}`, 1800);
+    await g.eval("__spy()");
+    for (let i = 0; i < 12 && !(await g.eval("!!document.querySelector('.rx-page')")); i++) (await g.tap("Got it")) || (await g.tap("Next", true)) || (await g.css(".cr-next .rx-cta")), await sleep(700);
+    await g.size(844, 390);
+    await press(g, "Play the game", "!document.querySelector('.rx-page')");
+    await sleep(2500);
+    if (sport === "nfl") for (let i = 0; i < 8 && !(await g.eval("!!document.querySelector('canvas.block')||!!document.querySelector('.jp-snap')")); i++) await g.css(".rb-cta"), await sleep(700);
+    if (!(await scene(g, sport))) return;
+    await g.eval(sport === "nba" ? HOOP_BOT : BALL_BOT);
+    // Every drawn frame from the moment it comes on: what he is doing, where the play is, what is on the screen.
+    await g.eval(sport === "nfl" ? `(()=>{let on=false,t0=0,log=[],was='';window.__took=[];const tick=()=>{const call=!!document.querySelector('.cr-call');
+        if(call&&!on){on=true;t0=performance.now();log=[];was='';window.__fast=0;window.__want='takeover';window.__lit=(window.__lit||0)+1}
+        if(on){const p=window.__play,st=window.__stage;let me=null;for(const [id,r] of st.rigs)if(/^me/.test(id))me=[id,r];const k=(p?.phase??'?')+' | '+(me?me[1].doing||'-':'not drawn')+' | '+(call?'call card up':document.querySelector('.jp-snap')?'play card':'field');if(k!==was){was=k;log.push(((performance.now()-t0)/1000).toFixed(2)+'s '+k)}
+          if(p&&p.phase!=='pre'&&!call&&performance.now()-t0>1000){on=false;window.__took.push(log)}}
+        requestAnimationFrame(tick)};requestAnimationFrame(tick)})()`
+      : `(()=>{let on=false,t0=0,log=[],was='';window.__took=[];const tick=()=>{const s=window.__sim,lit=s&&s.sigUntil>s.n;
+        if(lit&&!on){on=true;t0=performance.now();log=[];was='';window.__fast=0;window.__lit=(window.__lit||0)+1}
+        if(on){const me=s.me?.();const r=me&&__court.rigs[me.i];const k=(r?.ath?.playing||'-')+' | '+s.phase+' | '+(__court.underArt?.mesh.visible?'emblem under him':'no emblem')+' | '+(document.querySelector('.cr-call')?'call':'');if(k!==was){was=k;log.push(((performance.now()-t0)/1000).toFixed(2)+'s '+k)}if(performance.now()-t0>3500){on=false;window.__took.push(log);window.__fast=1}}
+        requestAnimationFrame(tick)};requestAnimationFrame(tick)})()`);
+    await g.eval("window.__fast=1");
+    const t0 = Date.now();
+    let n = 0;
+    while (Date.now() - t0 < 185e3 && n < 3) {
+      const lit = await g.eval<number>("window.__lit||0");
+      if (lit > n) {
+        n = lit;
+        if (sport === "nba" || n === 1) for (const k of [0, 1, 2, 3, 4, 5]) await g.shot(`${tag}-${n}-${k}`), await sleep(420);
+        await g.eval("window.__want=null");
+        for (let k = 0; k < 4; k++) await sleep(300), await g.shot(`${tag}-${n}-snap${k}`);
+        await g.until(`window.__took.length>=${n}`, 15000, 200);
+        console.log(`takeover ${n}, ${Math.round((Date.now() - t0) / 1000)}s in:`, await g.eval(`JSON.stringify(window.__took[${n - 1}]??'no end seen')`));
+        await g.eval("window.__fast=1");
+      }
+      const s = await g.eval<string | null>("window.__want??null");
+      if (s && s !== "takeover") await g.eval("window.__want=null");
+      if (sport === "nba") (await g.tap("Take the floor")) || (await g.tap("Check in")) || (await g.tap("Keep playing")) || (await g.eval("window.__isCut")) || (await g.eval(`document.querySelector('[aria-label$="Tap to go on."]')?.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))`));
+      if (await g.eval("!!document.querySelector('.cr-grade')||/Your grade/.test(document.body.innerText)")) break;
+      await sleep(250);
+    }
+    await g.eval("window.__fast=0");
+    if (!n) console.log("NONE EARNED:", (await g.text()).replace(/\n+/g, " | ").slice(-300), await g.shot(`${tag}-none`));
+    await report(g, `takeover ${sport} ${pos}, ${n} earned`);
+  },
+
   /** Both computers play each other on the real court screen, so there are plenty of finishes: where the ball leaves the hand. */
   async finishes(b) {
     const g = await b.page("finishes");
