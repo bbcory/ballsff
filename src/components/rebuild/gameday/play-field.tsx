@@ -27,7 +27,7 @@ import { arcadeNow, arcadeWord, drawArcade, koSays, NOTHING, nowKey, stageWord, 
 import { ArcadeMeter, ArcadePad, DodgeButton } from "./arcade-pad";
 import { CareerPad, padOf, type PadMode } from "./career-pad";
 import { AIM_KEY, camPref, movesPref, type TapThrow } from "./prefs";
-import { SwipeReader, type Swipe } from "./swipe";
+import { rushFor, SwipeReader, type Swipe } from "./swipe";
 import type { drawOverlay3d } from "./overlay3d";
 import { Tape } from "./replay";
 import { isPaused, isSideways, localDelta, localXY } from "./sideways";
@@ -92,7 +92,7 @@ function react(e: string, s: PlaySim, onD: boolean, buzz: boolean) {
 /** How many times each first-snaps reminder shows on this device. */
 const COACH_TIMES = 3;
 const COACH_KEY = "bb-jumpin-coach";
-type Coach = "pass" | "run" | "swipe";
+type Coach = "pass" | "run" | "swipe" | "rush";
 function coachCount(kind: Coach): number {
   try {
     const v = JSON.parse(localStorage.getItem(COACH_KEY) ?? "{}") as Record<string, unknown>;
@@ -419,17 +419,29 @@ export function PlayField({
         /* private mode: locked */
       }
     }
-    if (phase !== "run" || arcNow.mode !== "run" || !swipesRef.current || !sim || hinted.current === sim) return void (phase !== "run" && setHint(false));
+    const doing = arcNow.mode === "run" && phase === "run" ? ("swipe" as const) : arcNow.mode === "rush" ? ("rush" as const) : null;
+    if (!doing || !swipesRef.current || !sim || hinted.current === sim) return void (!doing && setHint(false));
     hinted.current = sim;
-    if (coachCount("swipe") >= COACH_TIMES) return;
-    bumpCoach("swipe");
+    if (coachCount(doing) >= COACH_TIMES) return;
+    bumpCoach(doing);
     setHint(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, sim, arcNow.mode]);
-  /** The swipe, as the runner's move. */
+  /** On defense: which way on the screen the ball is from your man (the picture is turned round, so left and right are too). */
+  const inward = (s: PlaySim): -1 | 1 => {
+    const me = s.userDef ? s.byId.get(s.userDef) : undefined;
+    return me && me.x < (s.carrier() ?? s.qb).x ? -1 : 1;
+  };
+  /** The swipe, as the runner's move (or, on defense, the way past the man blocking him). */
   const doSwipe = (w: Swipe | null) => {
     const s = simRef.current;
-    if (!w || !s || s.result || s.phase !== "run") return;
+    if (!w || !s || s.result) return;
+    if (cb.current.side === "d") {
+      const k = s.lockedBy ? rushFor(w, inward(s)) : null;
+      if (k !== null) s.rushMove(k);
+      return;
+    }
+    if (s.phase !== "run") return;
     const n = arcadeNow(s, "o", ballMine(s));
     if (n.mode !== "run") return;
     if (w === "left" || w === "right") s.juke(w === "left" ? -1 : 1);
@@ -848,6 +860,11 @@ export function PlayField({
       // During the play the whole right half of the field is the action button, and a quick tap on the left half switches.
       const [lx, ly, lw] = localXY(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
       if (lx > lw * 0.5) {
+        if (s.arc && swipesRef.current && s.lockedBy) {
+          // Held up: the swipe is the way he tries to get past.
+          if (!flick.current) flick.current = { id: e.pointerId, read: new SwipeReader(performance.now(), lx, ly) };
+          return;
+        }
         const a = { id: e.pointerId, at: performance.now(), x: lx, y: ly, fired: false };
         act.current = a;
         // Getting off a block or making the tackle can't wait for the finger to lift. With the ball in the air the
@@ -1174,12 +1191,12 @@ export function PlayField({
         {arc && !(career && padMode && arcNow.mode !== "tackle") && (phase === "live" || phase === "run") && arcNow.mode && arcNow.mode !== "pass" ? (
           <div className="flex items-end justify-between">
             {pad}
-            <ArcadePad swipes={swipes} hint={hint} air={airOpen} one={!!career} now={arcNow} tell={tell} sim={() => simRef.current} ring={catchRing} />
+            <ArcadePad inward={sim ? inward(sim) : 1} swipes={swipes} hint={hint} air={airOpen} one={!!career} now={arcNow} tell={tell} sim={() => simRef.current} ring={catchRing} />
           </div>
         ) : career && padMode && (phase === "live" || phase === "run") ? (
           <div className="flex items-end justify-between">
             {pad}
-            <CareerPad mode={padMode} tell={tell} sim={() => simRef.current} ring={catchRing} />
+            <CareerPad mode={padMode} swipes={arc && swipes && padMode === "rush" ? { hint, inward: sim ? inward(sim) : 1 } : undefined} tell={tell} sim={() => simRef.current} ring={catchRing} />
           </div>
         ) : side === "d" && phase === "live" ? (
           <div className="flex items-end justify-between">

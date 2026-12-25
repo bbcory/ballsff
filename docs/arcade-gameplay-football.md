@@ -47,7 +47,8 @@ runner was never the problem: 5.1 yards a carry, no ground given, out of bounds 
 **What's on the screen (arcade).** At most two things under the right thumb, only what can be used now. Pass: LOB / BULLET, and DODGE or
 THROW AWAY when it's time (aim lock is in the settings). Catch: CATCH and the one other way that fits. Coverage: SWITCH, JUMP when there is
 a route to jump. Ball in the air: SWAT and PICK, or SWITCH when a teammate is closer. Tackle: HIT and WRAP, or SWITCH. The meter shows when
-it's seven tenths full. Still three: getting off a block (BULL, INSIDE, SPEED).
+it's seven tenths full. Getting off a block has no buttons either: swipe up (or tap) = BULL, toward the ball = INSIDE, away from it = SPEED;
+how he is set still shows in words, and nothing lights up the answer.
 
 ## Passing
 Unchanged, plus two things.
