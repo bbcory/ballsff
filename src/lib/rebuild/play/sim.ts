@@ -1210,6 +1210,11 @@ export class PlaySim {
     if (this.dirVec) this.steered = true;
   }
 
+  /** Somebody is steering the man with the ball. */
+  get steering(): boolean {
+    return !!this.dirVec;
+  }
+
   // ---- Career: a person playing one offensive player who isn't the quarterback (never on in any other game)
 
   /**
@@ -1762,7 +1767,8 @@ export class PlaySim {
 
   /** Juke: a hard step left (−1) or right (1). Makes a tackler in front miss more often; agility and elusiveness decide how much. */
   juke(dir: number) {
-    dir = dir < 0 ? -1 : 1;
+    // (Arcade: 0 = he hits the brakes and lets the man run by.)
+    dir = this.arc && dir === 0 ? 0 : dir < 0 ? -1 : 1;
     this.rec("o", "juke", dir);
     if (this.arc) return this.makeMove("juke", dir);
     if (!this.hasBall() || this.moveCd > 0) return false;
@@ -3126,7 +3132,7 @@ export class PlaySim {
         sp *= 0.55;
       }
       // A juke isn't free: he gives up a little speed coming out of it.
-      if (this.jukeT > 0 && this.truckT <= 0) sp *= 0.86;
+      if (this.jukeT > 0 && this.truckT <= 0) sp *= this.arc && this.jukeDir === 0 ? 0.35 : 0.86;
       if (this.spinT > 0) {
         this.spinT -= dt;
         sp *= 0.8;
