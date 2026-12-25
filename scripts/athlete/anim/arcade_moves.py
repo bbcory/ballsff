@@ -257,10 +257,8 @@ def make(C):
     rim.BALL = acts.BALL = BALL
     try:
         o = {**shots(), **passing(), **handles()}
-        try:
-            import arcade_acts
-        except ImportError:
-            return o
+        import arcade_acts
+
         return {**o, **arcade_acts.make(C)}
     finally:
         rim.BALL, acts.BALL = keep

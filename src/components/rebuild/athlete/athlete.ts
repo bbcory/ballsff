@@ -679,7 +679,9 @@ export class Athlete {
       // (On ground of its own, a move stays where it was in the world, not where he is by now.)
       this.cut = { p: this.pose.slice(), t: 0, at: this.spot(), world: !!this.ground };
     }
-    this.one = { id, t: 0, T, from: o.from ?? 0, to: o.to ?? 1, mirror: o.mirror ?? false, k: 0, in: o.in ?? 0.1, out: o.out ?? 0.16, hold: o.hold ?? false, at: -1, top: o.top ?? false, far: o.far ?? 1 };
+    // (Arcade poses are further apart: a little longer from one into the next, or his hands snap across.)
+    const slow = this.arc ? 1.6 : 1;
+    this.one = { id, t: 0, T, from: o.from ?? 0, to: o.to ?? 1, mirror: o.mirror ?? false, k: 0, in: (o.in ?? 0.1) * slow, out: (o.out ?? 0.16) * slow, hold: o.hold ?? false, at: -1, top: o.top ?? false, far: o.far ?? 1 };
   }
   stop() {
     this.one = null;
