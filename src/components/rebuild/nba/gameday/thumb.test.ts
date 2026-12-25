@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { NbaPack } from "@/lib/rebuild/nba/pack";
 import { HoopSim, toPlayer, type Ent } from "@/lib/rebuild/nba/play/sim";
-import { actFor, cutWay, HINT, manAt, REACH, roleOf, SLIDE, slideOver } from "./thumb";
+import { SWIPE, SwipeReader } from "../../gameday/swipe";
+import { actFor, cutWay, HINT, HOLD, HOLD_HINT, holds, manAt, REACH, roleOf, SLIDE, slideOver } from "./thumb";
 
 const pack = JSON.parse(readFileSync("public/rebuild-data/nba.v1.json", "utf8")) as NbaPack;
 const five = (t: number) => pack.players.filter((p) => p.t === t && p.r !== "tw" && !p.out).sort((a, b) => b.mpg - a.mpg).slice(0, 5).map(toPlayer);
@@ -104,6 +105,13 @@ describe("basketball's right thumb", () => {
       return slideOver({ n: n + steps, arc: { tell } } as unknown as HoopSim, n);
     };
     expect([later(5, false), later(SLIDE.least, false), later(SLIDE.least, true), later(SLIDE.most - 1, true), later(SLIDE.most, true)]).toEqual([false, true, false, false, true]);
+  });
+  it("held still it is a screen for him, in career, on offense, and it can't be a tap as well", () => {
+    expect([holds("ball", true), holds("off", true), holds("def", true), holds("ball", false)]).toEqual([true, true, false, false]);
+    expect(HOLD.ms).toBeGreaterThan(SWIPE.tapMs);
+    const r = new SwipeReader(0, 100, 100);
+    expect(r.up(HOLD.ms, 101, 100)).toBeNull();
+    expect(HOLD_HINT.length).toBeLessThan(40);
   });
   it("the hints are short", () => {
     for (const l of Object.values(HINT).flat()) expect(l.length).toBeLessThan(42);

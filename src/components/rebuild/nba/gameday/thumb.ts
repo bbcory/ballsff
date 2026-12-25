@@ -7,6 +7,7 @@
  *                     down: step back, then a hesitation     circle: spin     tap: pass (the man under the thumb, or where the stick points)
  *                     all alone on his way in: a circle throws it off the glass to himself; the other swipes do nothing there
  *   off the ball      (career) tap: call for it     down: set a screen     any other swipe: cut
+ *   on offense        (career) held still: a teammate comes and sets him a screen, with the ball or without it
  *   on defense        with the arrow showing, a swipe goes just the way the thumb did: along it cuts him off
  *                     no arrow: sideways slides him     up: jump     tap: steal, or take over one of your own men
  */
@@ -71,6 +72,11 @@ export function manAt(men: Iterable<Ent>, at: (e: Ent) => [number, number] | nul
   return best;
 }
 
+/** Held still this long (ms) it is a hold, and never was a tap (swipe.ts lets go of those sooner). `slip` = how far a thumb at rest may wander. */
+export const HOLD = { ms: 380, slip: 10 };
+/** Career: does a hold mean anything for him now? */
+export const holds = (role: Role, career: boolean) => career && (role === "ball" || role === "off");
+
 /** What he did last, while another move still strings onto it. */
 const lastMove = (e: Ent): MoveKind | undefined => (e.since2 < 75 ? MOVES[e.mk] : undefined);
 
@@ -105,6 +111,8 @@ export function actFor(w: Swipe, role: Role, s: HoopSim, me: Ent, at: (e: Ent) =
   return null;
 }
 
+/** Career only, under the others. */
+export const HOLD_HINT = "Hold: get a screen";
 /** The few words for the first times. */
 export const HINT: Record<Exclude<Role, "">, readonly string[]> = {
   ball: ["↔ Crossover · ↑ Burst · ↓ Step back", "⟳ Spin · Tap a man: pass"],

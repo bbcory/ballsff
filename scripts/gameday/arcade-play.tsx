@@ -14,6 +14,7 @@ import { CareerHoopGame } from "@/components/career/nba/engine/game-screen";
 import { TABLES as HOOP } from "@/lib/career/nba/engine/tables";
 import { toGame } from "@/lib/career/nba/engine/player";
 import { NbaPractice } from "@/components/rebuild/nba/gameday/practice";
+import { Stage } from "@/components/rebuild/gameday/stage3d";
 import { KickMeter } from "@/components/rebuild/gameday/kick-meter";
 import { kitFor } from "@/components/rebuild/gameday/draw";
 import { autoDepth, lineupFrom } from "@/lib/rebuild/depth";
@@ -36,6 +37,13 @@ HoopSim.prototype.step = function (this: HoopSim) {
   W.__hoop = this;
   if (!W.__hoopHeld) hoop0.call(this);
   if (W.__hoopUntil?.(this)) W.__hoopHeld = true;
+};
+// The picture itself is `__stage`: its men (`rigs`), where they are, what they do.
+const frame0 = Stage.prototype.frame;
+Stage.prototype.frame = function (this: any, ...a: any[]) {
+  W.__stage = this;
+  (frame0 as any).apply(this, a);
+  W.__drawn?.(this, a[0]);
 };
 const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
 W.__btn = (t: string) => [...document.querySelectorAll("button")].find((b) => (b as HTMLElement).innerText.trim().toUpperCase().startsWith(t));
