@@ -1,5 +1,6 @@
 // The scene before a basketball game (nba/gameday/pregame), as strips: /hoops2/tip.html?arcade=1&every=0.25&to=tip&cols=3&w=844&h=390
 // &a=0&b=6 = only from a to b seconds; &off=1 = the road team wins the tip; &team=2 = other colors; &follow=1 = the game's first pictures after it.
+// &top=1 = from straight above. &wt=290 = everybody that heavy. window.tip.gap = how far each man still is from his spot in the game as it ends.
 // Also in window.tip: how near any two men come, how far the ball is from the hand that meets it, and every hand, foot or head that jerks.
 import * as THREE from "three";
 import { arcadeReady, Court3D } from "@/components/rebuild/nba/gameday/court3d";
@@ -14,7 +15,7 @@ type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => Number(q.get(k) ?? d);
 await Promise.all([loadAthletes("nba"), arcadeReady(), loadHero(1), loadHero(2)]);
 await Promise.all((Object.keys(PACKS) as (keyof typeof PACKS)[]).filter((p) => p.startsWith("nba-")).map((p) => want(p)));
-const man = (i: number) => ({ id: "c" + i, n: "M Player", j: String(4 + i * 3), p: ["PG", "SG", "SF", "PF", "C"][i % 5], ht: 74 + (i % 5) * 3 + (i > 9 ? 0 : 0), wt: 190 + (i % 5) * 18, a: new Proxy(Object.fromEntries("rim cls mid thr ft pas hnd orb drb stl blk pdf idf iq spd str vrt dur stm".split(" ").map((k) => [k, 78 + ((i * 7) % 11)])) as Any, { get: (o, k) => o[k] ?? 78 }), td: { u: 20, r: 0.3, m: 0.3, t: 0.3, f: 0.2, h: 0.2 } });
+const man = (i: number) => ({ id: "c" + i, n: "M Player", j: String(4 + i * 3), p: ["PG", "SG", "SF", "PF", "C"][i % 5], ht: 74 + (i % 5) * 3 + (i > 9 ? 0 : 0), wt: num("wt", 0) || 190 + (i % 5) * 18, a: new Proxy(Object.fromEntries("rim cls mid thr ft pas hnd orb drb stl blk pdf idf iq spd str vrt dur stm".split(" ").map((k) => [k, 78 + ((i * 7) % 11)])) as Any, { get: (o, k) => o[k] ?? 78 }), td: { u: 20, r: 0.3, m: 0.3, t: 0.3, f: 0.2, h: 0.2 } });
 const K = [[["#8a1538", "MOR", "Morristown", "Morris"], ["#1d4f91", "HAR", "Harbor", "Harbor"]], [["#0f7a4a", "GRV", "Grove", "Grove"], ["#e0761a", "SUN", "Sunfield", "Suns"]], [["#f2c230", "GLD", "Golden", "Gold"], ["#4a2a86", "VIO", "Violet", "Violet"]]][num("team", 0)]!;
 const kits = K.map(([c, ab, city, name]) => ({ c, c2: "#f4f4f2", ab, city, name })) as Any;
 const off = num("off", 0), part = off || q.get("part") ? { q: 2, left: 300, score: [31, 28], fouls: [0, 0], pf: [[], []], energy: [[], []], off } : undefined;
@@ -24,6 +25,7 @@ const W = num("w", 844), H = num("h", 390), cv = document.getElementById("c") as
 const court = new Court3D(cv, kits[0], kits[1]) as Any; court.resize(W, H);
 const was = JSON.stringify([sim.n, sim.ents.map((e) => [e.x, e.y, e.dir]), sim.ball]);
 const o = new Opening<HoopSim, ShowCam>(true); o.begin(1 / 60, true, () => basketballShow(sim, part ? 720 : undefined));
+if (q.get("top")) { court.view([0, 27, num("tz", 47) + 0.02], [0, 0, num("tz", 47)]); court.cam.fov = num("fov", 88); }
 const every = num("every", 0.25), from = num("a", 0), to = num("b", 9), pics: [string, HTMLCanvasElement][] = [], near: Any = {}, jerks: string[] = [], ballAt: string[] = [], hits: string[] = [];
 const JOIN = [["left hand", BI.handp], ["right hand", BI.handn], ["left foot", BI.footp], ["right foot", BI.footn], ["head", BI.head]] as const, past: THREE.Vector3[][][] = [];
 const grab = (t: number) => { const c = document.createElement("canvas"); c.width = W; c.height = H; c.getContext("2d")!.drawImage(cv, 0, 0, W, H); pics.push([t.toFixed(2), c]); };
@@ -41,8 +43,9 @@ for (let p = o.next(1 / 60); p; p = o.next(1 / 60)) {
 }
 court.sceneOver();
 if (q.get("follow")) for (let k = 0; k < num("follow", 0) * 60; k++) { sim.step(); court.events(sim, sim.events.splice(0)); court.frame(sim, kits, 1 / 60, 0); if (k % Math.round(every * 60) === 0) grab(f / 60 + k / 60); }
+const last = basketballShow(sim, part ? 720 : undefined)[2]!; last.step(last.T); const gap = last.view.ents.map((e, i) => +Math.hypot(e.x - sim.ents[i]!.x, e.y - sim.ents[i]!.y).toFixed(1));
 const cols = num("cols", 3), z = num("z", 1), c = document.createElement("canvas"), x = c.getContext("2d")!; c.width = cols * W * z; c.height = Math.ceil(pics.length / cols) * (H * z + 18); x.fillStyle = "#fff"; x.font = "14px monospace";
 pics.forEach(([t, p], i) => { const X = (i % cols) * W * z, Y = Math.floor(i / cols) * (H * z + 18); x.fillText(`${t} s`, X + 4, Y + 13); x.drawImage(p, X, Y + 18, W * z, H * z); });
 await fetch(`/shot?name=hoops2/${q.get("to") ?? "tip"}`, { method: "POST", body: await new Promise<Blob>((ok) => c.toBlob((b) => ok(b!))) });
-const out = { seconds: +(f / 60).toFixed(2), landed: o.landed, untouched: was === JSON.stringify([sim.n, sim.ents.map((e) => [e.x, e.y, e.dir]), sim.ball]) || !!q.get("follow"), near, jerks, hits, ballAt };
+const out = { seconds: +(f / 60).toFixed(2), landed: o.landed, untouched: was === JSON.stringify([sim.n, sim.ents.map((e) => [e.x, e.y, e.dir]), sim.ball]) || !!q.get("follow"), near, gap, jerks, hits, ballAt };
 (window as Any).tip = out; document.getElementById("o")!.textContent = JSON.stringify(out, null, 1); document.title = "done";
