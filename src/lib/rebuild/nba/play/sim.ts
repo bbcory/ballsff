@@ -1014,7 +1014,7 @@ export class HoopSim {
     // (`plays`: his man is on the floor. He has time to set himself, and it shows while he decides.)
     if (this.arc && playing2(this) && isGone(this, e)) {
       const r = this.readAt(e, Math.max(this.openness(e), 0.1), Math.hypot(e.vx, e.vy) * 0.4, this.toward(e));
-      r.base = clamp(r.base + PLAYS2.free, 0.01, 0.97);
+      r.base = clamp(r.base + (this.arc.gone.by ?? PLAYS2.free), 0.01, 0.97);
       return r;
     }
     return this.readAt(e, this.openness(e), Math.hypot(e.vx, e.vy), this.toward(e));
@@ -1094,9 +1094,10 @@ export class HoopSim {
     const reach = dunkReach(t.pl.a, t.pl.ht, t.pl.cx?.f);
     if (reach < (this.arc ? 3 : 4.4) || r > (this.arc ? 19 : 15) || rimDist(e.x, e.y) < 7) return false;
     // Moving at the rim with his man behind him. A big man parked under it with a body on him is not a lob.
-    const hard = stunting(this);
+    // (Also where `stunts` is off, as between two phones: there every lob goes in by itself, and throwing each one won nine games in ten.)
+    const hard = stunting(this) || (this.arc !== null && playing2(this));
     if (this.toward(t) < (hard ? STUNT.going : this.arc ? 0.4 : 0.55)) return false;
-    // (`stunts`: to a man who has cut for it or is out on the break, not to anybody who happens to be near the rim.)
+    // (To a man who has cut for it or is out on the break, not to anybody who happens to be near the rim.)
     if (hard && t.cut <= 0 && !this.breaking()) return false;
     if (!this.beatHisMan(t) || this.openness(t) < (hard ? STUNT.free : -0.35)) return false;
     // And nobody else home to meet him there.
@@ -1295,7 +1296,7 @@ export class HoopSim {
         } else {
           const said = this.arc.settling?.said;
           beat = arcRead(this, e, d, e.mvx, e.mvy, beat, this.arc.settling);
-          if (playing2(this)) beat = breakHim(this, e, d, beat, reading(this) ? said === "wrong" : leaning(this, d, e.mvx, e.mvy), kind, e.mvx, e.mvy);
+          if (playing2(this)) beat = breakHim(this, e, d, beat, reading(this) ? said === "wrong" : leaning(this, d, e.mvx, e.mvy), kind, e.mvx, e.mvy, reading(this) && said === undefined);
           if (timed && beat >= 24) heatUp(this, e, "ankles");
         }
       }

@@ -86,7 +86,7 @@ What still stops the game: free throws and the end of a quarter.
 ## Breaking somebody down (`ArcadeRules.plays`, plays.ts)
 Cory: "I break someone and they just stay right on me." Measured, he was right: half a second after a break the man was 4.2 feet away and a shot was worth no more than any other. He was frozen for less than half a second, slid along beside the ball, blocked the way past, and the other four came at once.
 
-- **A stumble**: he is off balance for half a second and a step and a half away. Most moves that beat somebody do this.
+- **A stumble**: he is off balance for 0.6 seconds and a step and a half away, and your shot is a little better while it lasts. A move that really beats him does this, and most of those he never answers.
 - **An ankle breaker**: he is on the floor for 1.2 to 1.8 seconds. Only when he went the wrong way or had just reached at nothing, and then by handle against defense. He bothers no shot from there, blocks nobody and isn't handed anybody. The others take most of a second to see it, and whoever then comes leaves his own man.
 - **What it is worth**: your shot reads as open straight away and is really better (about 1.2 points against 0.7), and the lane is there if you drive. When he is up again it is over.
 - **The same move** three times running is expected: it does far less, and he may simply take the ball. A move that broke somebody hardly does it again for 45 seconds.
@@ -156,7 +156,20 @@ Two people, equal teams, `flow plays stunts read` on, `soft` 3 (the default with
 | Never answering, against a good player | wins 22% | wins 25% |
 | The same without `read` (`soft` 2), good against average | 64% | 74% |
 
-The numbers below are from before that: twice as much rode on each answer.
+**A good player who also throws every lob the moment it is there** (the referee's test; good on good, no dribble moves, 60 games a line, points a trip): with `stunts`, as in the app, 1.30 against 1.27 without the habit. Without `stunts` every lob goes in by itself: he scored 1.51 and won nine in ten (10 games) until the rule that a man has to have cut for it held there too; now 1.38 against 1.30.
+
+**What a dribble move is worth** (the referee found that it cost points; 60 games a line, feet left to the game). The good attacker's points a trip:
+
+| | Never a move | His usual moves |
+|---|---|---|
+| Against a good defender, `read` | 1.34 | 1.24 |
+| Against an average defender, `read` | 1.36 | 1.35 |
+| Against a good defender, without `read` | 1.29 | 1.21 |
+| Against an average defender, without `read` | 1.32 | 1.31 |
+
+A move somebody never answers now mostly puts him off balance for 0.6 seconds, his shot reads as open and the others see it half a second late. With these rules: good beats average 72% with feet left to the game and 87% steering (too high), a silent defender wins 27%. Between two good players with `read` that makes 29 stumbles a game, far over the 5 to 8 asked for; the test attackers make a move whenever somebody is in front of them.
+
+The numbers below are from before all of that: twice as much rode on each answer.
 
 **What the rest of a trip is worth after each answer** (40 games): to a drive, right 0.90, none 1.38, wrong 1.52. To a crossover, right 1.03, none 1.37.
 
