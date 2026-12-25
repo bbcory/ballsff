@@ -114,12 +114,15 @@ if __name__ == "__main__":
     t1 = time.time()
     # (A pack that can't be written doesn't keep the rest from being looked at.)
     fine = two([["-one", "report", g] for g in a] + ([["-one", "write", g] for g in a] if "--write" in sys.argv else []))
-    if "--bar" in sys.argv:
+    if any(x.startswith("--bar") for x in sys.argv):
         # The catalog's own bar, on what was just written: its moves dealt out to two at once.
         root = os.path.abspath(os.path.join(HERE, "../../.."))
         for g in a:
-            ids = list(keys(g))
+            pick = next((x[6:].split(",") for x in sys.argv if x.startswith("--bar=")), None)
+            ids = [k for k in keys(g) if not pick or k in pick]
             ps = [subprocess.Popen(["bun", "scripts/athlete/bar.ts", "nfl-" + g, *ids[i::2]], cwd=root, creationflags=low, stdout=subprocess.PIPE, text=True, encoding="utf8") for i in range(2)]
-            print("".join(p.communicate()[0] for p in ps))
+            said = [x for p in ps for x in p.communicate()[0].splitlines() if x[:4] in ("PASS", "FAIL")]
+            print("\n".join(x for x in said if x[:4] == "FAIL"))
+            print(f"the catalog's bar, nfl-{g}: {sum(x[:4] == 'PASS' for x in said)} of {len(said)} pass\n")
     assert fine, "something could not be written"
     print(f"drawn and measured in {t1 - t:.0f} s, held against each other and written in {time.time() - t1:.0f} s")

@@ -1,27 +1,19 @@
 {
- "clChop": [
-  "a joint jumps 0.17 in a frame"
- ],
+ "clChop": [],
  "clTurnPoint": [
-  "2 jerks, worst right hand 379 (slight man frame 18)",
   "a joint jumps 0.16 in a frame"
  ],
  "clGlide": [],
  "clBeat": [],
  "clNoNo": [],
- "clAxe": [
-  "a joint jumps 0.16 in a frame"
- ],
+ "clAxe": [],
  "clBox": [],
  "clSweep": [],
  "clBell": [],
  "clEar": [],
  "clPlane": [],
  "clHush": [],
- "clKneeSlide": [
-  "1 jerks, worst right foot 351 (ordinary man mirrored frame 2)",
-  "a joint jumps 0.18 in a frame"
- ],
+ "clKneeSlide": [],
  "clGuitar": [],
  "clSurf": [],
  "clLift": [],
@@ -36,13 +28,9 @@
  "clBelly": [],
  "clTwoStep": [],
  "clStirring": [],
- "clBump": [
-  "a joint jumps 0.17 in a frame"
- ],
+ "clBump": [],
  "clHighFive": [],
- "clLowFive": [
-  "right hand in thigh, big man frame 13: 1.3 in deep"
- ],
+ "clLowFive": [],
  "clHip": [],
  "clHug": []
 }
