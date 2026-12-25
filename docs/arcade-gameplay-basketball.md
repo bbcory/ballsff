@@ -73,3 +73,44 @@ move, a pass and a shot start the moment he presses. The answer is settled a lit
 A trip now takes half as long, so in a played stretch of a longer game the game clock runs twice as fast as a real one (true
 again for the last 20 seconds of a period). A stretch holds as many trips as it did, so points, rebounds and minutes stay on
 the same scale.
+
+## The numbers (Dec 25, 2026, commit a1c544c)
+From `scripts/gameday/hoops-feel.ts` and `hoops-rivals.ts`. Scripted thumbs, not people: "careful" reacts in about 260 ms to what
+the screen shows and makes mistakes, "hands off" never touches it on defense, "mashing" hits STEAL and BLOCK all the time.
+
+### Waiting on defense, careful player
+| Game | Seconds a computer possession, today | Arcade | Slowest tenth, today | Arcade | Longest quiet spell in a trip, today | Arcade | Trips with nothing to do, today | Arcade |
+|---|---|---|---|---|---|---|---|---|
+| Solo | 11.4 | 8.2 | 17.9 | 12.2 | 5.7 | 3.0 | 4% | 4% |
+| Career, high school | 11.2 | 7.9 | 16.9 | 11.7 | 9.6 | 4.8 | 36% | 12% |
+| Career, pros | 9.3 | 8.3 | 13.8 | 12.3 | 7.3 | 4.8 | 26% | 9% |
+| Franchise | 10.3 | 7.2 | 18.1 | 11.3 | 5.2 | 2.9 | 6% | 6% |
+
+### Defense decides it: points the computer scores a trip
+| Game | Careful, today | Arcade | Hands off, today | Arcade | Mashing, today | Arcade |
+|---|---|---|---|---|---|---|
+| Solo | 0.70 | 0.80 | 0.91 | 1.10 | 1.09 | 1.19 |
+| Career, high school | 0.91 | 0.65 | 1.09 | 0.90 | 1.15 | 1.08 |
+| Career, pros | 1.01 | 0.86 | 1.21 | 1.04 | 1.16 | 1.23 |
+| Franchise | 0.79 | 0.69 | 1.08 | 1.05 | 1.28 | 1.18 |
+
+### Box scores: a played game against one the league's engine plays by itself
+| | Engine | Arcade, careful | Today, careful |
+|---|---|---|---|
+| Franchise: points | 112 to 109 | 117 to 106 | 122 to 113 |
+| Franchise: steals, blocks, turnovers | 9.6, 4.6, 14.0 | 11.9, 5.8, 13.7 | 16.5, 4.8, 15.5 |
+| Franchise: shooting | 46.5% | 46.5% | 45.5% |
+| Career, pros: team points | 118 to 108 | 118 to 106 | 138 to 124 |
+| Career, pros: his steals and blocks | 1.0, 1.1 | 3.4, 1.7 | 2.2, 1.3 |
+
+40 engine games, 12 to 15 played ones a line. Whole seasons have not been played through. A careful defender's 3.4 steals a night would lead any real league.
+
+### Person against person, same team on both sides
+| Pairing | Better one wins | Games |
+|---|---|---|
+| Good against average | 78% (plus or minus 8) | 100 |
+| Good against good, no link | 51% (7) | 200 |
+| Good against good through the link: none, 75, 150 ms each way | near phone 46%, 51%, 52% (7 to 8) | 200, 200, 150 |
+| Average against masher, good against masher | 10 of 10 each, on an earlier commit | 10 |
+
+Only people can say whether it is fun. Nobody has played it on an iPhone.
