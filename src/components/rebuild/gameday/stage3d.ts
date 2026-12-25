@@ -400,6 +400,7 @@ export class Rig {
       const build = padBuild(Math.round(((wt - 190) / 130) * 8) / 8);
       const H = TALL * this.size;
       const ath = (this.ath = new Athlete(H, build));
+      if (arcadeFootball()) ath.pad(build);
       if (!arcadeFootball()) ath.bow = this.big ? -0.03 : e.role === "RB" ? 0.08 : /^(WR|SLOT|CB)/.test(e.role) ? 0.02 : 0.04;
       // (Measured in the scene's own lengths, so it sits outside the scale the old figure is drawn at.)
       ath.root.scale.setScalar(1 / this.size);

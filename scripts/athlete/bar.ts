@@ -50,7 +50,7 @@ interface Lump {
   n: Float32Array;
 }
 const NB = BONES.length;
-function meshOf(sport: Sport, build: Build): Lump[] {
+export function meshOf(sport: Sport, build: Build): Lump[] {
   const put = shaper(build);
   const by: number[][] = Array.from({ length: NB }, () => []);
   const nor: number[][] = Array.from({ length: NB }, () => []);
@@ -136,7 +136,7 @@ const v = new THREE.Vector3();
 const w = new THREE.Vector3();
 const M = new THREE.Matrix4();
 /** Plays it and watches. `cut`: how far through he is told to stop, or to do `then` instead. */
-function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: readonly [number, number]; cut?: number; then?: string; look?: boolean }): Seen {
+function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: readonly [number, number]; cut?: number; then?: string; look?: boolean; down?: boolean }): Seen {
   const { ath } = m;
   const s = nothing();
   const drive = new Drive();
@@ -158,7 +158,7 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
   const total = before + Math.round((o.cut === undefined ? all : all * o.cut) * 60) + 45;
   for (let f = 0; f < total; f++) {
     const t = (f - before) * dt;
-    if (f === before) ath.play(id as never, T, { mirror: o.mirror, hold: o.loop });
+    if (f === before) ath.play(id as never, T, { mirror: o.mirror, hold: o.loop || !!o.down });
     if (f > before && o.loop && !gone) ath.seek((t / T) % 1);
     const end = o.cut === undefined ? o.loop && t >= all : t >= all * o.cut;
     if (f > before && end && !gone) {
@@ -170,7 +170,12 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
     ath.root.updateMatrixWorld(true);
     ath.move({ dt, vf, vl, af: 0, al: 0, low: false, ball: false, snap: f === 0, clock: f * dt, seed: 0.3, ...(arc ? { hoops: true, stand: "idle" as never } : { arcade: "light" as const }) });
     ath.finish(drive, dt, f === 0);
-    ath.flow(dt, f === 0);
+    // (What each game does last with his arms.)
+    if (arc) ath.flow(dt, f === 0);
+    else {
+      ath.quick = ath.playing ? 24 : 15;
+      ath.steady(dt, !ath.playing ? 7.5 : /^(th|sw|cl|kk|rl)/.test(ath.playing) ? 17 : 12, [f < 2, f < 2]);
+    }
     ath.root.updateMatrixWorld(true);
     const inIt = f > before && !gone && ath.inMove > 0.9;
     const u = Math.max(0, Math.min(1, t / T));
@@ -248,9 +253,10 @@ export interface Verdict {
   why: string[];
   got: Record<string, number>;
 }
+const BUILDS = [padBuild(-0.2), padBuild(0.35), padBuild(1.15)];
 const men: Partial<Record<Sport, Man[]>> = {};
 function menOf(sport: Sport): Man[] {
-  return (men[sport] ??= ((sport === "nba" ? [["slight man", buildOf(73, 168)], ["ordinary man", buildOf(79, 215)], ["big man", buildOf(84, 290)]] : [["slight man", padBuild(-0.2)], ["ordinary man", padBuild(0.35)], ["big man", padBuild(1.15)]]) as [string, Build][]).map(([name, build]) => ({ name, sport, ath: new Athlete(H, build, sport === "nba" ? "arcade" : null, sport === "nba"), body: meshOf(sport, build), rest: jointsOf(build) })));
+  return (men[sport] ??= ((sport === "nba" ? [["slight man", buildOf(73, 168)], ["ordinary man", buildOf(79, 215)], ["big man", buildOf(84, 290)]] : [["slight man", padBuild(-0.2)], ["ordinary man", padBuild(0.35)], ["big man", padBuild(1.15)]]) as [string, Build][]).map(([name, build]) => ({ name, sport, ath: new Athlete(H, build, sport === "nba" ? "arcade" : null, sport === "nba"), body: meshOf(sport, build), rest: jointsOf(build) })).map((m, i) => (sport === "nfl" && m.ath.pad(BUILDS[i]!), m)));
 }
 /** Where his joints are, frame by frame, for telling two moves apart. */
 function pictures(m: Man, id: string): Float32Array[] {
@@ -271,6 +277,16 @@ function pictures(m: Man, id: string): Float32Array[] {
     out.push(p);
   }
   return out;
+}
+/** Whether it leaves him lying down. */
+function lies(sport: Sport, id: string): boolean {
+  const { ath } = menOf(sport)[1]!;
+  ath.stop();
+  ath.play(id as never, 1, { hold: true, in: 1e-4 });
+  ath.seek(1);
+  ath.move({ dt: 1, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: true, clock: 0, seed: 0.3, ...(sport === "nba" ? { hoops: true, stand: "idle" as never } : { arcade: "light" as const }) });
+  ath.finish(new Drive(), dt, true);
+  return ath.bones[0]!.position.y < 0.3 * H;
 }
 const SWAP = [0, 1, 3, 2, 5, 4, 7, 6, 9, 8];
 const apart = (a: Float32Array, b: Float32Array, flip: boolean) => {
@@ -300,9 +316,11 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
       if (x.ball.d > s.ball.d) s.ball = x.ball;
       s.still = Math.max(s.still, x.still);
     };
-    const o = { loop: m.loop, ...(m.vel ? { vel: m.vel } : {}) };
+    const down = !m.loop && lies(sport, m.id);
+    const o = { loop: m.loop, down, ...(m.vel ? { vel: m.vel } : {}) };
     for (const man of three) for (const mirror of [false, true]) more(play(man, m.id, { ...o, mirror, look: true }));
-    for (const cut of [0.2, 0.5, 0.8]) {
+    // (Off his feet at the end: he stays there, and nobody cuts a fall short.)
+    if (!down) for (const cut of [0.2, 0.5, 0.8]) {
       more(play(three[1]!, m.id, { ...o, mirror: false, cut }));
       if (!m.two) more(play(three[1]!, m.id, { ...o, mirror: true, cut, then: other }));
     }
