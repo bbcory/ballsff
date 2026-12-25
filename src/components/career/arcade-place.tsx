@@ -18,15 +18,30 @@ const lum = (hex: string) => {
   return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
 };
 /** A team whose first color is nearly black or white stands in its second. */
-const pair = (c: string, c2: string) => ((lum(c) < 0.12 || lum(c) > 0.86) && lum(c2) > 0.12 && lum(c2) < 0.86 ? [c2, c] : [c, c2]);
+const pair = (c: string, c2: string) =>
+  (lum(c) < 0.12 || lum(c) > 0.86) && lum(c2) > 0.12 && lum(c2) < 0.86 ? [c2, c] : [c, c2];
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 const wedge = (cx: number, cy: number, a: number, w: number, r = 900) => {
-  const p = (t: number) => `${(cx + Math.cos(t) * r).toFixed(1)} ${(cy + Math.sin(t) * r).toFixed(1)}`;
+  const p = (t: number) =>
+    `${(cx + Math.cos(t) * r).toFixed(1)} ${(cy + Math.sin(t) * r).toFixed(1)}`;
   return `M${cx} ${cy}L${p(a)}L${p(a + w)}Z`;
 };
-const Rays = ({ x = 195, y = 300, n = 16 }: { x?: number; y?: number; n?: number }) => <path className="ray" d={range(n).map((i) => wedge(x, y, (i / n) * Math.PI * 2, Math.PI / n)).join("")} />;
-const starPath = (x: number, y: number, r: number) => `M${range(10).map((i) => `${(x + Math.cos(-Math.PI / 2 + (i * Math.PI) / 5) * (i % 2 ? r * 0.46 : r)).toFixed(1)} ${(y + Math.sin(-Math.PI / 2 + (i * Math.PI) / 5) * (i % 2 ? r * 0.46 : r)).toFixed(1)}`).join("L")}Z`;
+const Rays = ({ x = 195, y = 300, n = 16 }: { x?: number; y?: number; n?: number }) => (
+  <path
+    className="ray"
+    d={range(n)
+      .map((i) => wedge(x, y, (i / n) * Math.PI * 2, Math.PI / n))
+      .join("")}
+  />
+);
+const starPath = (x: number, y: number, r: number) =>
+  `M${range(10)
+    .map(
+      (i) =>
+        `${(x + Math.cos(-Math.PI / 2 + (i * Math.PI) / 5) * (i % 2 ? r * 0.46 : r)).toFixed(1)} ${(y + Math.sin(-Math.PI / 2 + (i * Math.PI) / 5) * (i % 2 ? r * 0.46 : r)).toFixed(1)}`,
+    )
+    .join("L")}Z`;
 /** Rows of round heads, darker the further up. */
 const Crowd = ({ y, rows, step = 19 }: { y: number; rows: number; step?: number }) => (
   <>
@@ -51,19 +66,59 @@ const Boards = ({ y, wood = true, id }: { y: number; wood?: boolean; id: string 
   <>
     <rect y={y} width={390} height={640 - y} className={wood ? "wood" : "d"} />
     {range(23).map((i) => (
-      <path key={i} d={`M195 ${y - 150}m${(i - 11) * 17} 150L${195 + (i - 11) * 62} 640L${195 + (i - 11) * 62 + 30} 640L${195 + (i - 11) * 17 + 8} ${y}Z`} className={wood ? (i % 2 ? "wood2" : "wood3") : "c"} opacity={wood ? 1 : i % 2 ? 0.5 : 0} />
+      <path
+        key={i}
+        d={`M195 ${y - 150}m${(i - 11) * 17} 150L${195 + (i - 11) * 62} 640L${195 + (i - 11) * 62 + 30} 640L${195 + (i - 11) * 17 + 8} ${y}Z`}
+        className={wood ? (i % 2 ? "wood2" : "wood3") : "c"}
+        opacity={wood ? 1 : i % 2 ? 0.5 : 0}
+      />
     ))}
     <ellipse cx={195} cy={y + 125} rx={215} ry={95} fill={`url(#${id}pool)`} />
     <rect y={y} width={390} height={9} className="edge" />
   </>
 );
-const Beam = ({ x, to, w = 90, id, y = -20, h = 560 }: { x: number; to: number; w?: number; id: string; y?: number; h?: number }) => <path d={`M${x - 7} ${y}L${x + 7} ${y}L${to + w} ${h}L${to - w} ${h}Z`} fill={`url(#${id}beam)`} />;
-const Lamps = ({ x, y, flip = false, id }: { x: number; y: number; flip?: boolean; id: string }) => (
+const Beam = ({
+  x,
+  to,
+  w = 90,
+  id,
+  y = -20,
+  h = 560,
+}: {
+  x: number;
+  to: number;
+  w?: number;
+  id: string;
+  y?: number;
+  h?: number;
+}) => (
+  <path
+    d={`M${x - 7} ${y}L${x + 7} ${y}L${to + w} ${h}L${to - w} ${h}Z`}
+    fill={`url(#${id}beam)`}
+  />
+);
+const Lamps = ({
+  x,
+  y,
+  flip = false,
+  id,
+}: {
+  x: number;
+  y: number;
+  flip?: boolean;
+  id: string;
+}) => (
   <g transform={`translate(${x} ${y}) rotate(${flip ? 9 : -9})`}>
     <circle r={105} cx={48} cy={24} fill={`url(#${id}pool)`} />
     <rect width={98} height={50} rx={9} className="n" />
     {range(8).map((i) => (
-      <circle key={i} cx={15 + (i % 4) * 22.6} cy={15 + Math.floor(i / 4) * 20} r={8} className="lamp" />
+      <circle
+        key={i}
+        cx={15 + (i % 4) * 22.6}
+        cy={15 + Math.floor(i / 4) * 20}
+        r={8}
+        className="lamp"
+      />
     ))}
   </g>
 );
@@ -113,9 +168,20 @@ const SCENES: Record<string, (id: string) => ReactNode> = {
           <rect x={20} y={21} width={82} height={7} rx={3.5} className="lamp" />
           <rect x={11} y={72} width={100} height={9} className="c" />
           {/* What hangs in each: a jersey, a bag, a towel. */}
-          <rect x={18} y={49 - (i % 2) * 4} width={34} height={23 + (i % 2) * 4} rx={6} className="a" />
+          <rect
+            x={18}
+            y={49 - (i % 2) * 4}
+            width={34}
+            height={23 + (i % 2) * 4}
+            rx={6}
+            className="a"
+          />
           <circle cx={78} cy={59} r={13} className={i % 2 ? "ball" : "t"} />
-          <path d="M31 103q13 13 30 0l25 12-6 31-12-5v84H31v-84l-12 5-6-31z" transform="translate(4 0)" className={i % 2 ? "t" : "a"} />
+          <path
+            d="M31 103q13 13 30 0l25 12-6 31-12-5v84H31v-84l-12 5-6-31z"
+            transform="translate(4 0)"
+            className={i % 2 ? "t" : "a"}
+          />
           <path d="M40 160h36v12H40z" transform="translate(-3 -9)" className={i % 2 ? "b" : "t"} />
           <rect x={22} y={318} width={36} height={24} rx={8} className="b" />
           <rect x={62} y={322} width={36} height={20} rx={8} className="t dim" />
@@ -146,7 +212,10 @@ const SCENES: Record<string, (id: string) => ReactNode> = {
         <rect x={-88} y={6} width={176} height={100} rx={6} className="glass" />
         <path d="M-60 106L10 6h34L-26 106z" className="shine" />
         <rect x={-34} y={42} width={68} height={50} rx={3} className="line" />
-        <path d="M-31 105q31 17 62 0l-11 52q-20 10-40 0zM-20 109l31 44M20 109l-31 44M-7 113l22 42M7 113l-22 42" className="net" />
+        <path
+          d="M-31 105q31 17 62 0l-11 52q-20 10-40 0zM-20 109l31 44M20 109l-31 44M-7 113l22 42M7 113l-22 42"
+          className="net"
+        />
         <ellipse cy={105} rx={33} ry={8} className="rim" />
       </g>
       <Boards y={400} id={id} />
@@ -169,8 +238,22 @@ const SCENES: Record<string, (id: string) => ReactNode> = {
                 <rect x={-24} y={-5} width={48} height={10} rx={5} className="steel" />
                 {[-1, 1].map((q) => (
                   <g key={q}>
-                    <rect x={q * 22 - 9} y={-s + 2} width={18} height={s * 2 - 4} rx={7} className={(i + r) % 3 ? "b" : "t"} />
-                    <rect x={q * 22 - 6} y={-s + 5} width={5} height={s * 1.3} rx={2.5} className="shine" />
+                    <rect
+                      x={q * 22 - 9}
+                      y={-s + 2}
+                      width={18}
+                      height={s * 2 - 4}
+                      rx={7}
+                      className={(i + r) % 3 ? "b" : "t"}
+                    />
+                    <rect
+                      x={q * 22 - 6}
+                      y={-s + 5}
+                      width={5}
+                      height={s * 1.3}
+                      rx={2.5}
+                      className="shine"
+                    />
                   </g>
                 ))}
               </g>
@@ -198,7 +281,11 @@ const SCENES: Record<string, (id: string) => ReactNode> = {
       <rect y={364} width={390} height={5} className="a" />
       <rect y={390} width={390} height={250} className="grass" />
       {range(12).map((i) => (
-        <path key={i} d={`M${195 + (i * 2 - 12) * 15} 390L${195 + (i * 2 - 12) * 62} 640h62L${195 + (i * 2 - 11) * 15} 390z`} className="grass2" />
+        <path
+          key={i}
+          d={`M${195 + (i * 2 - 12) * 15} 390L${195 + (i * 2 - 12) * 62} 640h62L${195 + (i * 2 - 11) * 15} 390z`}
+          className="grass2"
+        />
       ))}
       <path d="M0 432h390M0 500h390M0 600h390" className="paint thin" />
       <ellipse cx={195} cy={520} rx={230} ry={95} fill={`url(#${id}pool)`} />
@@ -209,7 +296,13 @@ const SCENES: Record<string, (id: string) => ReactNode> = {
       <rect width={390} height={640} className="n" />
       {range(6).map((i) => {
         const s = 1 - i * 0.135;
-        return <path key={i} d={`M${195 - 215 * s} 640V${250 - 60 * s + 40}Q${195 - 215 * s} ${230 - 230 * s + 20} 195 ${230 - 230 * s + 20}T${195 + 215 * s} ${250 - 60 * s + 40}V640z`} className={i % 2 ? "c" : "d"} />;
+        return (
+          <path
+            key={i}
+            d={`M${195 - 215 * s} 640V${250 - 60 * s + 40}Q${195 - 215 * s} ${230 - 230 * s + 20} 195 ${230 - 230 * s + 20}T${195 + 215 * s} ${250 - 60 * s + 40}V640z`}
+            className={i % 2 ? "c" : "d"}
+          />
+        );
       })}
       <path d="M130 420V268Q130 196 195 196T260 268V420z" className="lamp" />
       <circle cx={195} cy={290} r={270} fill={`url(#${id}pool)`} />
@@ -217,7 +310,20 @@ const SCENES: Record<string, (id: string) => ReactNode> = {
         <Rays y={290} n={20} />
       </g>
       <path d="M130 420L-120 640H510L260 420z" fill={`url(#${id}floor)`} />
-      {[-1, 1].map((s) => range(4).map((i) => <rect key={`${s}${i}`} x={195 + s * (92 + i * 34) - 3} y={250 - i * 34} width={7} height={96 + i * 44} rx={3} className="a" opacity={0.9} />))}
+      {[-1, 1].map((s) =>
+        range(4).map((i) => (
+          <rect
+            key={`${s}${i}`}
+            x={195 + s * (92 + i * 34) - 3}
+            y={250 - i * 34}
+            width={7}
+            height={96 + i * 44}
+            rx={3}
+            className="a"
+            opacity={0.9}
+          />
+        )),
+      )}
     </>
   ),
   office: (id) => (
@@ -226,7 +332,10 @@ const SCENES: Record<string, (id: string) => ReactNode> = {
       <rect width={390} height={640} fill={`url(#${id}dots)`} opacity={0.5} />
       <rect x={26} y={70} width={222} height={158} rx={12} className="n" />
       <rect x={35} y={79} width={204} height={140} rx={6} className="paper" />
-      <path d="M62 112l16 16m0-16l-16 16M112 168l16 16m0-16l-16 16M196 110l16 16m0-16l-16 16" className="ink1" />
+      <path
+        d="M62 112l16 16m0-16l-16 16M112 168l16 16m0-16l-16 16M196 110l16 16m0-16l-16 16"
+        className="ink1"
+      />
       <circle cx={96} cy={176} r={10} className="ink2" />
       <circle cx={150} cy={122} r={10} className="ink2" />
       <path d="M96 164q8-42 42-40M160 122q40 6 34 62l-9-10m9 10l9-10" className="ink2" />
@@ -257,7 +366,14 @@ const SCENES: Record<string, (id: string) => ReactNode> = {
       <circle cx={168} cy={118} r={20} className="moon" />
       <path d="M45 231v-46h28v-24h34v36h30v-18h40v26h36v26z" className="n" />
       {range(10).map((i) => (
-        <rect key={i} x={54 + ((i * 47) % 150)} y={196 + ((i * 19) % 26)} width={6} height={7} className="gold" />
+        <rect
+          key={i}
+          x={54 + ((i * 47) % 150)}
+          y={196 + ((i * 19) % 26)}
+          width={6}
+          height={7}
+          className="gold"
+        />
       ))}
       <path d="M129 77v154M45 154h168" className="bar" />
       <rect x={262} y={92} width={96} height={72} rx={7} className="wood3" />
@@ -274,7 +390,15 @@ const SCENES: Record<string, (id: string) => ReactNode> = {
       <rect x={-20} y={420} width={300} height={74} rx={18} className="a" />
       <path d="M130 424v66" className="crease" />
       <rect x={252} y={388} width={46} height={120} rx={20} className="b" />
-      <rect x={34} y={366} width={66} height={62} rx={15} className="t" transform="rotate(-9 66 396)" />
+      <rect
+        x={34}
+        y={366}
+        width={66}
+        height={62}
+        rx={15}
+        className="t"
+        transform="rotate(-9 66 396)"
+      />
     </>
   ),
   bus: (id) => (
@@ -286,7 +410,16 @@ const SCENES: Record<string, (id: string) => ReactNode> = {
           <rect x={x} y={104} width={126} height={174} rx={26} className="n" />
           <rect x={x + 8} y={112} width={110} height={158} rx={20} className="night" />
           {range(4).map((k) => (
-            <rect key={k} x={x + 16 + ((k * 31 + i * 17) % 60)} y={150 + k * 27} width={34 + ((k * 13) % 26)} height={6} rx={3} className={k % 2 ? "gold" : "lamp"} opacity={0.85} />
+            <rect
+              key={k}
+              x={x + 16 + ((k * 31 + i * 17) % 60)}
+              y={150 + k * 27}
+              width={34 + ((k * 13) % 26)}
+              height={6}
+              rx={3}
+              className={k % 2 ? "gold" : "lamp"}
+              opacity={0.85}
+            />
           ))}
           <path d={`M${x + 24} 266l44-150h22l-44 150z`} className="shine" />
         </g>
@@ -363,15 +496,34 @@ const SCENES: Record<string, (id: string) => ReactNode> = {
         {range(7).map((r) =>
           range(6).map((i) => (
             <g key={`${r}${i}`}>
-              <rect x={i * 78 - 34 + (r % 2) * 39} y={28 + r * 66} width={66} height={50} rx={10} className={(i + r) % 2 ? "b" : "c"} />
-              <path d={starPath(i * 78 - 1 + (r % 2) * 39, 54 + r * 66, 14)} className={(i + r) % 2 ? "t" : "a"} />
+              <rect
+                x={i * 78 - 34 + (r % 2) * 39}
+                y={28 + r * 66}
+                width={66}
+                height={50}
+                rx={10}
+                className={(i + r) % 2 ? "b" : "c"}
+              />
+              <path
+                d={starPath(i * 78 - 1 + (r % 2) * 39, 54 + r * 66, 14)}
+                className={(i + r) % 2 ? "t" : "a"}
+              />
             </g>
           )),
         )}
       </g>
       <circle cx={195} cy={250} r={250} fill={`url(#${id}pool)`} opacity={0.7} />
-      {[[42, 120, 20], [350, 96, 26], [326, 330, 16], [30, 340, 14]].map(([x, y, r]) => (
-        <path key={x} d={`M${x} ${y! - r! * 2}L${x! + r! * 0.3} ${y! - r! * 0.3}L${x! + r! * 2} ${y}L${x! + r! * 0.3} ${y! + r! * 0.3}L${x} ${y! + r! * 2}L${x! - r! * 0.3} ${y! + r! * 0.3}L${x! - r! * 2} ${y}L${x! - r! * 0.3} ${y! - r! * 0.3}Z`} className="lamp" />
+      {[
+        [42, 120, 20],
+        [350, 96, 26],
+        [326, 330, 16],
+        [30, 340, 14],
+      ].map(([x, y, r]) => (
+        <path
+          key={x}
+          d={`M${x} ${y! - r! * 2}L${x! + r! * 0.3} ${y! - r! * 0.3}L${x! + r! * 2} ${y}L${x! + r! * 0.3} ${y! + r! * 0.3}L${x} ${y! + r! * 2}L${x! - r! * 0.3} ${y! + r! * 0.3}L${x! - r! * 2} ${y}L${x! - r! * 0.3} ${y! - r! * 0.3}Z`}
+          className="lamp"
+        />
       ))}
     </>
   ),
@@ -417,12 +569,28 @@ const SCENES: Record<string, (id: string) => ReactNode> = {
   ),
 };
 
-export function ArcadePlace({ place, c, c2, className = "" }: { place: string; c: string; c2: string; className?: string }) {
+export function ArcadePlace({
+  place,
+  c,
+  c2,
+  className = "",
+}: {
+  place: string;
+  c: string;
+  c2: string;
+  className?: string;
+}) {
   const id = useId().replace(/[^a-z0-9]/gi, "");
   const [a, b] = pair(c, c2);
   const draw = SCENES[place] ?? SCENES["rays"]!;
   return (
-    <svg className={`cr-ap ${className}`} viewBox="0 0 390 640" preserveAspectRatio={place === "stall" ? "xMidYMax slice" : "xMidYMin slice"} aria-hidden style={{ "--tc": a, "--tc2": b } as CSSProperties}>
+    <svg
+      className={`cr-ap ${className}`}
+      viewBox="0 0 390 640"
+      preserveAspectRatio={place === "stall" ? "xMidYMax slice" : "xMidYMin slice"}
+      aria-hidden
+      style={{ "--tc": a, "--tc2": b } as CSSProperties}
+    >
       <defs>
         <radialGradient id={`${id}pool`}>
           <stop offset="0" className="s-lit" stopOpacity={0.62} />
