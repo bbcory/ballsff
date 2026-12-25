@@ -13,6 +13,7 @@
 import { clamp, CT, isThree, rimDist } from "./court";
 import { fineOf } from "./career";
 import { CALL_FOR, pickSide, worth } from "./ai";
+import type { Out } from "./flow";
 import { HZ, type Ent, type HoopSim, type MoveKind } from "./sim";
 
 export interface ArcadeRules {
@@ -28,6 +29,8 @@ export interface ArcadeRules {
    * When in it he answers doesn't matter, late is free, wrong is what costs. For whoever defends in person, against anybody.
    */
   read?: boolean;
+  /** The game never stops: the ball comes in on the run after a basket, and a rebound can go straight the other way (flow.ts). A whole game only. */
+  flow?: boolean;
   /** How wary the other team already is of his hands, 0…1 (career, carried from stretch to stretch). */
   wary?: number;
 }
@@ -149,6 +152,8 @@ export interface Tell {
 /** The arcade game's own state, kept on the sim. */
 export class Arc {
   tell: Tell | null = null;
+  /** `flow`: the ball is being taken out after a basket. */
+  out: Out | null = null;
   think = 0;
   on = -1;
   trip = -1;

@@ -318,6 +318,8 @@ export class WholeThumb {
     const rim = rimDist(me.x, me.y);
     const ux = (CT.rimX - me.x) / (rim || 1);
     const uy = (CT.rimY - me.y) / (rim || 1);
+    // (It is being taken out: he runs up the floor by himself until he has it.)
+    if (s.arc?.out) return this.act.stick(t, 0, 0);
     if (!has) {
       if (!s.career) return;
       const d = Math.hypot(me.tx - me.x, me.ty - me.y);

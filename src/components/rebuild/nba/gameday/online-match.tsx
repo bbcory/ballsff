@@ -88,7 +88,7 @@ export function NbaOnlineMatch({ room, pack, transport, onDone, onScore, onClose
     const teams: [PPlayer[], PPlayer[]] = [rosterOf(pack, room.teams[0]), rosterOf(pack, room.teams[1] ?? 0)];
     // The host's phone holds the game. If the app was closed in the middle, pick it up from the last save, next possession.
     const kept = host ? readKept(room.id) : null;
-    const sim = new HoopSim({ seed: kept ? (room.seed ^ kept.n) >>> 0 : room.seed, off: [], teams, mode: "game", quarter: room.quarter, human: [true, true], ...(room.arcade ? { arcade: {} } : {}), ...(kept ? { start: kept.start } : {}) });
+    const sim = new HoopSim({ seed: kept ? (room.seed ^ kept.n) >>> 0 : room.seed, off: [], teams, mode: "game", quarter: room.quarter, human: [true, true], ...(room.arcade ? { arcade: { flow: true } } : {}), ...(kept ? { start: kept.start } : {}) });
     if (kept) {
       // Past anything the other phone has already seen, or it would throw the new pictures away as old ones.
       sim.n = kept.n + 600;

@@ -76,7 +76,7 @@ export interface RigCtx {
   /** The play is over (a basket, a whistle, somebody else at the line), the last step of play before that, and the step it is now. */
   dead?: boolean;
   /** Arcade rules: he is winding up (which way, on the scene's floor; how far in, of how long, in steps; its name). Never whether he means it. */
-  tell?: { k: "move" | "pass"; x: number; z: number; t: number; T: number; n: number } | null;
+  tell?: { k: "move" | "pass"; /** Which move it is: a drive and a crossover ask the man guarding him for different things. */ move?: string; x: number; z: number; t: number; T: number; n: number } | null;
   stop?: number | undefined;
   n?: number;
 }

@@ -51,6 +51,8 @@ export interface GameTune {
   cpu?: number;
   /** The arcade game (rebuild/nba/play/arcade.ts). */
   arcade?: boolean;
+  /** With it: the game never stops (flow.ts). */
+  flow?: boolean;
   /** With it: "knowing what is coming" (arcade.ts `read`). */
   read?: boolean;
 }
@@ -290,7 +292,7 @@ export class CareerGame {
       ease: this.tune.ease ?? 0,
       lift: this.side === 0 ? [0, cpu] : [cpu, 0],
       start: { q: e.per + 1, left: e.left, score, fouls: [Math.min(4, e.sides[0].tf), Math.min(4, e.sides[1].tf)], off: e.ball, pf, energy },
-      ...(this.tune.arcade ? { arcade: { clock: STRETCH_CLOCK, wary: this.wary, ...(this.tune.read ? { read: true } : {}) } } : {}),
+      ...(this.tune.arcade ? { arcade: { clock: STRETCH_CLOCK, wary: this.wary, ...(this.tune.read ? { read: true } : {}), ...(this.tune.flow ? { flow: true } : {}) } } : {}),
       career: { team: this.side, id: this.id, level: this.ask.level, chem: this.ask.chem, trust: this.ask.trust, hot: [this.byHand.pts, this.byHand.sec] },
     });
     this.grader.attach(this.hoop);
@@ -313,7 +315,8 @@ export class CareerGame {
     }
     if (h.phase === "final") return true;
     if (!h.me()) return true;
-    return h.gclock <= w.to * HZ && h.phase === "dead";
+    // (`flow`: nothing stops after a basket, so it is over as the ball goes through.)
+    return h.gclock <= w.to * HZ && (h.phase === "dead" || (!!h.arc?.out && !h.arc.out.taken));
   }
 
   /** The coach, and the moments worth a headline. */

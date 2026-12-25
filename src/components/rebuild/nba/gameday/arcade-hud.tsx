@@ -22,6 +22,9 @@ const LIT: Record<Light, string> = { 0: "", 1: "good", 2: "best" };
 /** Trying out "knowing what is coming" (`ArcadeRules.read`) against the computer: `?read=1`, on a test page only, never in the app. */
 export const readOn = () => import.meta.env.DEV && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("read") === "1";
 
+/** The game never stops (`ArcadeRules.flow`). On wherever the arcade game is; `?flow=0` on a test page shows it without. */
+export const flowOn = () => !(import.meta.env.DEV && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("flow") === "0");
+
 const TAUGHT = "bb-hoop-arcade";
 const taught = () => {
   try {

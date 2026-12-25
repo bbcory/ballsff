@@ -68,6 +68,20 @@ move, a pass and a shot start the moment he presses. The answer is settled a lit
 - **Off online.** `ARCADE_HOOPS_ONLINE` in `src/lib/gameday/core.server.ts` is the one switch, and Cory's. The option is written on the match when
   it is made, so two phones can never disagree about it.
 
+## It never stops (`ArcadeRules.flow`, flow.ts)
+Cory: "I'm not a fan of the game constantly stopping, like after a score or rebound." It did: after every basket all ten men froze for 0.8 seconds and were put in new places. Its own setting, on wherever the arcade game is a whole game; without it everything is as it was. A test page shows the old way with `?flow=0`.
+
+- **After a basket** the nearest man on the other team takes the ball out of the net and throws it in from behind the line, about 1.4 seconds after it went through. The other nine are already running. The game clock waits until somebody has it.
+- **With the ball coming in** you have the man bringing it up, and he runs by himself until you push the stick. PASS throws it in now, to whoever the stick points at. Leave it and it comes to you.
+- **Defending it** the pass in has a green and gold light like any other: jump it. Or run back. Whoever you had when the ball went in is still yours.
+- **After a rebound, a block or a steal** the man with it can go at once, even on his way down. Two teammates run wide, one runs through the middle, one trails.
+- **Getting back**: the first defender home protects the basket, the second stops the ball, the rest find a man. If the ball gets past its defender on the way up, whoever is ahead of it takes it, and that leaves somebody open. On about one shot in five a defender leaves early for a long pass, and the shooting team always keeps a man back.
+- **Whistles**: a bump on the floor is played on (he is behind the play and they get more time). A foul on a shot is one free throw worth all of them, and the box score counts it as two or three.
+- **Subs** come in at the line, between quarters, or far from the ball while the camera turns.
+- **The camera** goes round the players in one swing of about a second, inside the building. A thumb always means what the picture shows, and a held stick never turns round by itself, on a slow phone either: each stick message says which way the floor was when it was sent.
+
+What still stops the game: free throws and the end of a quarter.
+
 ## Knowing what is coming (being built: `ArcadeRules.read`, person against person)
 **Why it is needed.** Measured on 6b2f91c (`why-notice.ts`): of 100 gold lights an average player presses on gold for 14 and after the light has
 gone for 38. A trip where he presses too late gives up 1.40 points, one where he lands on gold 0.95. Noticing more (92% instead of 50%) only makes

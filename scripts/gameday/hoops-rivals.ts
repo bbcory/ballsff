@@ -40,7 +40,7 @@ for (let g = 0; g < games; g++) {
   const second: 0 | 1 = flip ? 0 : 1;
   const team = (seed * 7) % 30;
   const teams = [roster(team, first === 0 ? 0 : Number(EDGE)), roster(team, first === 1 ? 0 : Number(EDGE))] as [PPlayer[], PPlayer[]];
-  const opts = { seed, off: [], teams, mode: "game" as const, quarter: Number(process.env["QUARTER"] ?? 4), human: [true, true] as [boolean, boolean], arcade: { ...(process.env["SOFT"] ? { soft: Number(process.env["SOFT"]) as 0 } : {}), ...(process.env["READ"] ? { read: true } : {}) } };
+  const opts = { seed, off: [], teams, mode: "game" as const, quarter: Number(process.env["QUARTER"] ?? 4), human: [true, true] as [boolean, boolean], arcade: { ...(process.env["SOFT"] ? { soft: Number(process.env["SOFT"]) as 0 } : {}), ...(process.env["READ"] ? { read: true } : {}), ...(process.env["FLOW"] ? { flow: true } : {}) } };
   const sim = new HoopSim(opts);
   const a = new WholeThumb(sim, first, makeRng(seed * 31 + 1), ...KIND[A]!);
   let b: WholeThumb;

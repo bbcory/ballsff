@@ -12,10 +12,13 @@
  * second, and only for the guest's own team.
  */
 import { ARC, cueFor, READ, type Cue } from "./arcade";
+import { flowing } from "./flow";
 import { CT } from "./court";
 import { FEET, FOOT_STEPS, IDEAL, LIFT, SHOT } from "./shot";
 import { COVERS, HZ, IN, MOVES, PLAYS, type MoveKind, type Ent, type Ev, type HoopSim, type ShotKind } from "./sim";
 
+/** `flow`: added to a stick that was pointing while the away team had the ball. */
+const TURNED = 1000;
 const PHASES = ["live", "dead", "ft", "final"] as const;
 const BALL = ["held", "shot", "pass", "loose", "net"] as const;
 const KINDS: ShotKind[] = ["jumper", "layup", "dunk", "ft"];
@@ -172,7 +175,12 @@ export class HostLink {
     if (!ALLOWED.has(code) || !Number.isFinite(a) || !Number.isFinite(b)) return false;
     const sim = this.sim;
     const g = this.guest;
-    if (code === IN.stick) sim.stick(g, Math.max(-1, Math.min(1, a / 127)), Math.max(-1, Math.min(1, b / 127)));
+    if (code === IN.stick) {
+      // `flow`: his thumb was pointing on the floor as his phone had it, and it may have turned round since (or not yet).
+      const his = a > 500 ? 1 : 0;
+      const k = flowing(sim) && his !== sim.offTeam ? -1 : 1;
+      sim.stick(g, k * Math.max(-1, Math.min(1, (a - his * TURNED) / 127)), k * Math.max(-1, Math.min(1, b / 127)));
+    }
     else if (code === IN.shootDown) sim.shootDown(g);
     else if (code === IN.shootUp) sim.shootUp(g, Math.max(0, Math.round(a)));
     else if (code === IN.pass) {
@@ -344,10 +352,11 @@ export class GuestLink {
     const k = m > 1 ? 1 / m : 1;
     const a = Math.round(dx * k * 127);
     const b = Math.round(dy * k * 127);
-    if (`${a},${b}` === this.lastStick) return;
-    this.lastStick = `${a},${b}`;
+    const turned = flowing(this.sim) && this.sim.offTeam === 1 ? TURNED : 0;
+    if (`${a + turned},${b}` === this.lastStick) return;
+    this.lastStick = `${a + turned},${b}`;
     if (this.sim.arc && this.sim.offTeam !== this.me) this.stamp(false);
-    this.out.push([IN.stick, a, b]);
+    this.out.push([IN.stick, a + turned, b]);
   }
   shootDown() {
     this.stamp();
