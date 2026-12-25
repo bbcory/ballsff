@@ -1,9 +1,11 @@
 // A real team side by side, drawn by the games' own players: /roster.html?arcade=1&sport=nba|nfl&team=DEN&name=x
 // &shot=game (default: whole men, at the detail the game uses) | back (from behind) | head (close, football without helmets)
+// | sleeve (football: long sleeves, every other man with his arms up, at the detail the game uses)
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { Athlete, Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { loadHero, makeHero } from "@/components/rebuild/athlete/hero";
+import { BONES } from "@/components/rebuild/athlete/athlete-data";
 import { standTall } from "@/components/rebuild/athlete/hero-stand";
 import { clothBump, padBuild } from "@/components/rebuild/gameday/body3d";
 import { Rig as Football, teamMats } from "@/components/rebuild/gameday/stage3d";
@@ -13,7 +15,7 @@ import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { footballLook } from "@/lib/rebuild/play/looks";
 const q = new URLSearchParams(location.search);
 (globalThis as { ARCADE_STILL?: boolean }).ARCADE_STILL = true;
-const sport = q.get("sport") ?? "nba", shot = q.get("shot") ?? "game", head = shot === "head";
+const sport = q.get("sport") ?? "nba", shot = q.get("shot") ?? "game", arms = shot === "sleeve", head = shot === "head" || arms;
 await Promise.all([loadAthletes("nba"), loadAthletes("nfl"), ...([0, 1, 2] as const).flatMap((l) => [loadHero(l), loadHero(l, true)])]);
 const D = await (await fetch(`/rebuild-data/${sport === "nba" ? "nba.v1" : "nfl.v7"}.json`)).json();
 const T = D.teams.findIndex((t: any) => t.ab === (q.get("team") ?? D.teams[0].ab)), team = D.teams[T];
@@ -63,10 +65,11 @@ men.forEach((p, i) => {
     let h = 2166136261;
     for (const c of p.id) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
     const kit = { ...look, word: nfl ? "" : look.word, num: p.j, name: "", shoe: "#f4f4f2", accent: "#15171c", sole: "#fff", sock: "#fff", side: 0 };
-    const man = makeHero(ath, { ap: ap as never, build, gear: {}, level: 0, seed: h >>> 0, kit, ...(nfl ? { football: { pants: "#e9eaee", stripe: c2, sock: team.c, glove: "#fff", helmet: null, cage: "#333", visor: null, ink: look.ink, outline: c2 } } : {}) });
+    const man = makeHero(ath, { ap: ap as never, build, gear: {}, level: arms ? 2 : 0, seed: h >>> 0, kit, ...(nfl ? { football: { pants: "#e9eaee", stripe: c2, sock: team.c, glove: "#fff", ...(arms ? { sleeves: { l: "#1b1d22", ...(i % 3 ? { r: "#f4f4f2" } : {}) } } : {}), helmet: null, cage: "#333", visor: null, ink: look.ink, outline: c2 } } : {}) });
     ath.move({ dt: 1 / 60, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: true, clock: 0, seed: 0.3 });
     ath.finish(new Drive(), 1 / 60, true);
     standTall(ath);
+    if (arms && i % 2) for (const [n, k] of [["armp", 1], ["armn", -1]] as const) ath.bones[BONES.indexOf(n)]!.rotateOnWorldAxis(new THREE.Vector3(0, 0, 1), k * 2.1);
     root = ath.root;
     off = () => man.dispose();
     root.rotation.y = turn;
@@ -92,7 +95,7 @@ men.forEach((p, i) => {
   root.updateMatrixWorld(true);
   const at = root.position;
   // Everybody from the same distance, so a tall man is tall.
-  const [d, ly] = head ? [1.55 * tall, y + 0.02 * tall] : [3.35 * tall, 0.53 * tall];
+  const [d, ly] = arms ? [2.6 * tall, 0.78 * tall] : head ? [1.55 * tall, y + 0.02 * tall] : [3.35 * tall, 0.53 * tall];
   const face = root.rotation.y + (head ? -root.rotation.y : sport === "nba" ? 0 : 0) + (head ? 0 : turn);
   // (Both games' men face along their own way: found once, by looking.)
   const a = head ? 0 : sport === "nba" ? face : face + Math.PI;

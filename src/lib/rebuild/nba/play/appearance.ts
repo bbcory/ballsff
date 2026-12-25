@@ -99,12 +99,13 @@ function lineOf(id: string): string[] | undefined {
 export const knownLook = (id: string) => !!lineOf(id);
 /**
  * A skin color read off a photo, for the arcade man: his lights and paint make every tone 1.15 (fair) to 1.3 (dark) times
- * brighter than it is written (measured on 22 men), so it is written that much deeper and comes out as it is in the photo.
+ * brighter than it is written (measured), and the colors were read off the lighter half of each face. So it is written that
+ * much deeper and comes out as he looks in the photo.
  */
 export function arcadeSkin(hex: string): string {
   const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   const l = v[0]! * 0.3 + v[1]! * 0.59 + v[2]! * 0.11;
-  const k = 0.77 + 0.1 * clamp((l - 100) / 75, 0, 1);
+  const k = 0.71 + 0.12 * clamp((l - 100) / 75, 0, 1);
   return `#${v.map((c) => Math.round(c * k).toString(16).padStart(2, "0")).join("")}`;
 }
 /** The notes on his line (m strong, s soft, …), or null when he has none. */

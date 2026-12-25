@@ -20,7 +20,7 @@ export function arcadeAppearance(a: Appearance, id: string): Appearance {
   const k = a.build.waist;
   const pick = (l: string) => l.split(" ")[hash(id) % l.split(" ").length]!;
   const frame = note.includes("s")
-    ? "soft"
+    ? (k > 1.12 ? "thick" : "soft")
     : note.includes("m")
       ? k > 1.1
         ? "strong"
