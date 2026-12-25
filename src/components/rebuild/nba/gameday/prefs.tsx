@@ -4,6 +4,7 @@
  */
 import { useCallback, useState } from "react";
 import type { Amount } from "@/lib/rebuild/nba/play/franchise";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { newPicture, setNewPicture } from "./look";
 
 export type CamAngle = "standard" | "zoom" | "wide" | "sky";
@@ -32,9 +33,11 @@ export interface HoopPrefs {
   amount: Amount;
   /** Seen the short how-to. */
   guide: boolean;
+  /** Arcade: swipes for the right thumb, or a button for each thing. */
+  moves: "swipe" | "buttons";
 }
 const KEY = "bb-hoop-prefs";
-const START: HoopPrefs = { cam: "standard", level: "pro", sound: true, buzz: true, quarter: 4, amount: 2, guide: false };
+const START: HoopPrefs = { cam: "standard", level: "pro", sound: true, buzz: true, quarter: 4, amount: 2, guide: false, moves: "swipe" };
 
 export function readHoopPrefs(): HoopPrefs {
   try {
@@ -47,6 +50,7 @@ export function readHoopPrefs(): HoopPrefs {
       quarter: v.quarter === 3 || v.quarter === 5 ? v.quarter : 4,
       amount: ([2, 4, 6, 12, "crunch"] as Amount[]).includes(v.amount as Amount) ? v.amount! : START.amount,
       guide: v.guide === true,
+      moves: v.moves === "buttons" ? "buttons" : "swipe",
     };
   } catch {
     return { ...START };
@@ -91,6 +95,7 @@ function Pick<T extends string | number>({ title, value, options, onPick }: { ti
 /** The settings, for the start screen and the pause button in a game. */
 export function HoopSettings({ prefs, update }: { prefs: HoopPrefs; update: (next: Partial<HoopPrefs>) => void }) {
   const [pic, setPic] = useState(newPicture);
+  const [arcade] = useState(arcadeOn);
   return (
     <div>
       <Pick title="Difficulty (against the computer)" value={prefs.level} options={LEVELS} onPick={(level) => update({ level })} />
@@ -108,10 +113,15 @@ export function HoopSettings({ prefs, update }: { prefs: HoopPrefs; update: (nex
       <p className="mt-1 text-[11px] text-muted-foreground">New adds glowing lights, richer color and a real wood floor. Starts with your next game.</p>
       <Pick title="Sound" value={prefs.sound ? "on" : "off"} options={[{ v: "on", label: "On" }, { v: "off", label: "Off" }]} onPick={(v) => update({ sound: v === "on" })} />
       <Pick title="Vibration" value={prefs.buzz ? "on" : "off"} options={[{ v: "on", label: "On" }, { v: "off", label: "Off" }]} onPick={(v) => update({ buzz: v === "on" })} />
+      {arcade && <Pick title="Right thumb" value={prefs.moves} options={[{ v: "swipe", label: "Swipes" }, { v: "buttons", label: "Buttons" }]} onPick={(moves) => update({ moves })} />}
       <div className="mt-3 text-[11px] font-semibold text-muted-foreground">Dribble moves</div>
-      <p className="mt-1 text-[12px] leading-snug">
+      {arcade && prefs.moves === "swipe" ? (
+        <p className="mt-1 text-[12px] leading-snug">
+          Swipe anywhere on the right half. Sideways is a crossover that way, up is a burst, down is a step back, a circle is a spin. Swipe again right away to string another on. Tap a teammate to pass to him, or tap the floor to pass where the stick points. On defense: sideways cuts him off, a tap reaches for the ball, up is a jump.
+        </p>
+      ) : <p className="mt-1 text-[12px] leading-snug">
         Tap MOVE and the stick picks: across is a crossover, at the rim a blow-by, back a step back, still a hesitation. Flick MOVE up for an in and out, sideways for behind the back, down for a spin. Tap again right away to string another on, like between the legs.
-      </p>
+      </p>}
     </div>
   );
 }
