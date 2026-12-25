@@ -486,9 +486,14 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
     return { id: m.id, name: m.name, pass: !why.length, why, got: { jerks: s.jerks.length, worst: worst?.g ?? 0, jump: +s.jump.toFixed(3), slide: +slide.toFixed(2), deep: +s.deep.d.toFixed(3), legs: +s.legs.d.toFixed(3), ball: +s.ball.d.toFixed(3), still: +s.still.toFixed(2), wIn: Math.round(s.wrist.in.d), wBack: Math.round(s.wrist.back.d), wSide: Math.round(s.wrist.side.d), wTwist: Math.round(s.wrist.twist.d), plank: +s.plank.d.toFixed(2), cocked: +s.cocked.d.toFixed(2), feet: +s.feet.d.toFixed(3), own: +own.toFixed(3) } };
   });
 }
+/** One of two or more men in a move: tkSide1 and tkSide1b, not rxClub. */
+const paired = (id: string, all: object) => {
+  const first = /[bcd]$/.test(id) && id.slice(0, -1) in all ? id.slice(0, -1) : id;
+  return `${first}b` in all;
+};
 export async function movesOf(pack: string): Promise<[Sport, Move[]]> {
   if (pack === "core-nba") return ["nba", Object.entries(HOOPS).map(([id, c]) => ({ id, name: id, loop: c.loop, ...(Math.hypot(...c.v) > 0.05 ? { vel: c.v } : {}), two: false }))];
-  if (pack === "core-nfl") return ["nfl", Object.entries(footballRows()).filter(([id]) => !id.startsWith("go")).map(([id, r]) => ({ id, name: id, loop: !!r[2], two: /^tk/.test(id) }))];
+  if (pack === "core-nfl") return ["nfl", Object.entries(footballRows()).filter(([id]) => !id.startsWith("go")).map(([id, r]) => ({ id, name: id, loop: !!r[2], two: paired(id, footballRows()) }))];
   const p = PACKS[pack as keyof typeof PACKS];
   if (!p) throw new Error(`no such pack: ${pack}. There are: ${Object.keys(PACKS).join(", ")}`);
   if (!p.file) return [pack.slice(0, 3) as Sport, []];
