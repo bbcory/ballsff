@@ -14,11 +14,12 @@ import { BODIES, BONES, CLIPS, FILES, JOINTS, PARENT, type Move as SharedMove } 
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { ARCADE, ARCADE_FILE } from "./arcade-moves-data";
 import { ArcadeWalk } from "./arcade-walk";
-import { FOOTBALL, FOOTBALL_FILE, FOOTBALL_KEEP, type FootballMove } from "./football-data";
+import { FOOTBALL_KEEP } from "./football-data";
+import { arcadeFootball, footballFile, footballRows, gaits, type SetMove } from "./football-set";
 
 /** The shared moves. A sport's own come on top (AnyMove). */
 export type Move = SharedMove;
-export type AnyMove = SharedMove | FootballMove;
+export type AnyMove = SharedMove | SetMove;
 export type Sport = "nba" | "nfl";
 const NB = BONES.length;
 const SIZE = NB * 4 + 4;
@@ -75,14 +76,15 @@ let football = false;
  *  worked out left out (scripts/athlete/football/build.py). */
 function footballMoves(b: ArrayBuffer) {
   const d = new DataView(b);
-  const total = Object.values(FOOTBALL).reduce((s, [n]) => s + n, 0);
+  const rows = footballRows();
+  const total = Object.values(rows).reduce((s, [n]) => s + n, 0);
   const had = moves!;
   const all = new Int16Array(had.length + total * SIZE);
   all.set(had);
   let to = had.length;
   const K = FOOTBALL_KEEP;
   const now = new Int32Array(K.length * 3 + 3);
-  for (const [id, [n, from, round]] of Object.entries(FOOTBALL) as [string, readonly [number, number, 1?]][]) {
+  for (const [id, [n, from, round]] of Object.entries(rows)) {
     let p: number = from;
     const kept = d.getUint8(p++);
     now.fill(0);
@@ -132,9 +134,11 @@ function footballMoves(b: ArrayBuffer) {
 export function loadAthletes(sport: Sport): Promise<void> {
   return (wait[sport] ??= (async () => {
     try {
-      const own = sport === "nfl" && !football ? fetch(`/rebuild-data/athlete/football-${FOOTBALL_FILE}.bin`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`football moves ${r.status}`)))) : null;
+      const own = sport === "nfl" && !football ? fetch(`/rebuild-data/athlete/${footballFile()}.bin`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`football moves ${r.status}`)))) : null;
       const arc = sport === "nba" && arcadeOn();
-      const [b, m, l, f, a] = await Promise.all([bodies[sport] ? null : file(sport), moves || arc ? null : file("moves"), libraryReady() || arc ? null : file("match"), own, arc && !arcade ? fetch(`/rebuild-data/athlete/arcade-moves-${ARCADE_FILE}.bin`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`arcade moves ${r.status}`)))) : null]);
+      // (Neither sport's arcade men use the recordings of real running, the biggest file. Arcade football still falls back on a few shared moves.)
+      const drawn = arc || (sport === "nfl" && arcadeFootball());
+      const [b, m, l, f, a] = await Promise.all([bodies[sport] ? null : file(sport), moves || arc ? null : file("moves"), libraryReady() || drawn ? null : file("match"), own, arc && !arcade ? fetch(`/rebuild-data/athlete/arcade-moves-${ARCADE_FILE}.bin`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`arcade moves ${r.status}`)))) : null]);
       if (b) bodies[sport] = decode(b, sport);
       if (a) arcade = new Int16Array(a);
       if (m && !moves) moves = new Int16Array(m);
@@ -146,7 +150,8 @@ export function loadAthletes(sport: Sport): Promise<void> {
     }
   })());
 }
-export const athletesReady = (sport: Sport) => ((!!moves && libraryReady()) || (sport === "nba" && !!arcade)) && !!bodies[sport] && (sport !== "nfl" || football);
+const movesReady = (sport: Sport) => (sport === "nba" && !!arcade) || (!!moves && (libraryReady() || (sport === "nfl" && arcadeFootball())));
+export const athletesReady = (sport: Sport) => movesReady(sport) && !!bodies[sport] && (sport !== "nfl" || football);
 export const bodyOf = (sport: Sport) => bodies[sport]!;
 
 // ── his build ───────────────────────────────────────────────────────────────
@@ -539,6 +544,8 @@ export interface Going {
   /** He is drawn on ground of his own (two men in a tackle share theirs): where the game has him from there (heights), and
    *  which way he faces. */
   from?: readonly [x: number, z: number, yaw: number] | null;
+  /** Football's arcade set: he gets about by the drawn strides and not the recordings ("heavy" = a lineman's). */
+  arcade?: "light" | "heavy" | null;
   /** Basketball: which standing loop he settles into (or the ordinary one). */
   stand?: Move;
 }
@@ -801,6 +808,24 @@ export class Athlete {
 
   private walk: Matcher | null = null;
   private strides: ArcadeWalk | null = null;
+  /** How far round his stride he is (arcade), and the shape he was in as he set off. */
+  private stride = 0;
+  private ways: { id: AnyMove; mirror: boolean; k: number }[] = [];
+  private gallop(P: Float32Array, g: Going, vf: number, vl: number, w: number) {
+    const { of, rate } = gaits(vf, vl, g.arcade === "heavy", g.low);
+    this.stride = (this.stride + rate * g.dt) % 1;
+    // (From one way of going into another over a few frames: a man being pushed about changes his mind all the time.)
+    const e = g.snap || this.calm >= 1 ? 1 : 1 - Math.exp(-9 * g.dt);
+    for (const m of this.ways) m.k *= 1 - e;
+    for (const [id, k, mirror] of of) {
+      let m = this.ways.find((x) => x.id === id && x.mirror === mirror);
+      if (!m) this.ways.push((m = { id, mirror, k: 0 }));
+      m.k += k * e;
+    }
+    this.ways = this.ways.filter((m) => m.k > 0.004);
+    const sum = this.ways.reduce((s, m) => s + m.k, 0);
+    for (const m of this.ways) add(P, m.id, this.stride, (w * m.k) / sum, m.mirror);
+  }
   /** 0 = moving, 1 = standing where he is. */
   private calm = 1;
   private handsUp = 0;
@@ -833,17 +858,20 @@ export class Athlete {
     if (g.snap) this.rest = v < 0.13 && !(g.ball && g.safe) ? 9 : 0;
     const still = !!walk && this.rest > 0.16;
     if (!still && this.calm > 0) {
-      if (!g.snap) walk?.leave(P);
-      this.calm = 0;
+      if (!g.snap && !g.arcade) walk?.leave(P);
+      if (g.arcade && this.calm >= 1) this.stride = g.seed < 0.5 ? 0.86 : 0.36;
+      if (!g.arcade || g.snap) this.calm = 0;
     }
-    this.calm = g.snap ? (still ? 1 : 0) : still ? Math.min(1, this.calm + g.dt * 2.6) : 0;
+    // (Arcade: he bursts out of his stance over a tenth of a second or so, and pulls up quicker.)
+    this.calm = g.snap ? (still ? 1 : 0) : still ? Math.min(1, this.calm + g.dt * (g.arcade ? 4.5 : 2.6)) : Math.max(0, this.calm - g.dt * 7);
     const k = smooth(this.calm);
     P.fill(0);
     if (!walk) {
       // (The arcade way he stands, goes and stops all in one: arcade-walk.ts.)
       this.strides ??= new ArcadeWalk(g.seed, (o, id, u, w, flip) => add(o, id as AnyMove, u, w, flip, true));
       P.set(this.strides.step({ dt: g.dt, vl: g.vl * c - g.vf * s, vf: g.vl * s + g.vf * c, al: g.al * c - g.af * s, af: g.al * s + g.af * c, low: g.low, ball: g.ball, snap: g.snap, hand: this.hand, safe: g.safe ?? this.hand, stand: g.stand ?? "idle", clock: g.clock, seed: g.seed }));
-    } else if (k < 1) {
+    } else if (k < 1 && g.arcade) this.gallop(P, g, g.vl * s + g.vf * c, g.vl * c - g.vf * s, 1 - k);
+    else if (k < 1) {
       const m = walk.step({ dt: g.dt, vl: g.vl * c - g.vf * s, vf: g.vl * s + g.vf * c, al: g.al * c - g.af * s, af: g.al * s + g.af * c, turn, rate: g.rate ?? 10, hip: g.low ? 0.435 + 0.09 * smooth((-g.vf / Math.max(v, 0.2) - 0.35) / 0.4) : g.ball ? (v < 0.2 ? 0.485 : 0.505) : v > 1.8 ? 0.53 : 0.547, ball: g.ball, snap: g.snap, ...(g.ball && g.safe ? { hand: this.hand, loose: this.flight, safe: g.safe } : {}) });
       for (let i = 0; i < POSE; i++) P[i] = m[i]! * (1 - k);
       // Fingers: loose when he strolls, closed when he runs.
@@ -865,7 +893,10 @@ export class Athlete {
         for (let q = 0; q < 4; q++) P[i + q] = P[i + q]! * (1 - w) + _one[i + q]! * (dot < 0 ? -w : w) * (1 - k);
       }
     }
-    if (k > 0) {
+    if (k > 0 && g.arcade) {
+      const id = g.low ? "stDb1" : "idStand";
+      add(P, id, g.clock / lengthOf(id) + g.seed, k, false);
+    } else if (k > 0) {
       const id = g.ball ? "hset" : g.hoops ? (g.low ? "guard" : (g.stand ?? "idle")) : g.low ? "dset" : "stand";
       // From one way of standing into another over half a second, not all at once.
       if (id !== this.stood) {
