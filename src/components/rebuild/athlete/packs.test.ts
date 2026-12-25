@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ARCADE as FOOTBALL } from "./arcade-football-data";
+import { ARCADE as FOOTBALL } from "./football-arcade-data";
 import { ARCADE as HOOPS } from "./arcade-moves-data";
 import { BONES } from "./athlete-data";
 import { has, likeOf, openMove, packClip, type PackId, readPack, ready } from "./packs";

@@ -74,6 +74,8 @@ export interface Hit {
   sack: boolean;
   /** Somebody else is right there on the other side. */
   help: boolean;
+  /** And another one still (arcade). */
+  more?: boolean;
   /** Against each other: above 0 the tackler is the heavier man (pounds). */
   heavier: number;
 }
@@ -93,6 +95,12 @@ export function tackleMove(h: Hit, m: Man, when: number, last: string | undefine
   const fast = up(h.runner, 3.5, 7.5);
   const charge = up(h.tackler, 3, 7);
   const big = up(h.heavier, 0, 60);
+  if (arcadeFootball()) {
+    // Everybody who is there gets in on it.
+    if (h.more && where !== "back") return "tkGang2";
+    if (h.help && mixed(m.seed + 3, when) < 0.8) return where === "back" ? "tkGang3" : "tkGang1";
+    if (where === "side" && fast * charge > 0.25 && mixed(m.seed + 9, when) < 0.45) return "tkFlip";
+  }
   if (where === "front") return choose([["tkFront1", 1], ["tkFront2", 0.15 + charge * 0.9], ["tkFront3", 0.25 + fast * 0.6 + (1 - big) * 0.3], ["tkFront4", 0.9 * (1 - fast)], ["tkGang1", h.help ? 1.3 : 0]], m.seed, when, last);
   if (where === "side") return choose([["tkSide1", 1], ["tkSide2", 0.3 + fast * 0.8], ["tkSide3", 0.15 + charge * 0.7 + big * 0.3], ["tkSwing", 0.8 - fast * 0.3], ["tkGang1", h.help ? 0.6 : 0]], m.seed, when, last);
   return choose([["tkBack1", 1], ["tkBack2", fast * 1.1], ["tkBack3", 1.1 - fast], ["sack1", h.sack ? 1.6 : 0.2]], m.seed, when, last);
@@ -229,11 +237,14 @@ export function swatMove(m: Man, when: number, last: string | undefined, set: st
 const TD: Record<string, string> = { "": "clSpike", flex: "clFlex", dance: "clShimmy", point: "clSky", salute: "clSalute" };
 export function scoreMove(m: Man, when: number, last: string | undefined, set: string | undefined): string {
   if (set !== undefined) return TD[set] ?? "clSpike";
+  if (arcadeFootball()) return choose([["clSpike", 1.2], ["clLeap", 1.2], ["clHammer", 0.8], ["clFlex", 0.8], ["clSky", 0.8], ["clStomp", 0.7], ["clShimmy", 0.6], ["clKnees", 0.5], ["clBow", 0.4], ["clRoar", 0.6], ["clSalute", 0.3]], m.seed, when, last);
   return choose([["clSpike", 1.2], ["clFlex", 1], ["clShimmy", 0.8], ["clSky", 0.8], ["clSalute", 0.4], ["clBow", 0.5], ["clRoar", 0.8], ["clKnees", 0.6]], m.seed, when, last);
 }
 export function cheer(m: Man, when: number, last: string | undefined, what: "score" | "stop" | "first" | "miss"): string {
   if (what === "first") return choose([["clFirst", 1.4], ["clPump", 0.8], ["clFlex", 0.4]], m.seed, when, last);
   if (what === "miss") return choose([["frArms", 1], ["ctDrop2", 0.7]], m.seed, when, last);
+  if (what === "stop" && arcadeFootball()) return choose([["clStomp", 1.2], ["clHammer", 1.2], ["clRoar", 1], ["clFlex", 0.8], ["clLeap", 0.7]], m.seed, when, last);
+  if (what === "score" && arcadeFootball()) return choose([["clArms", 1.3], ["clLeap", 1.2], ["clPump", 0.8], ["clRoar", 0.6], ["clKnees", 0.3], ["gsClap", 0.5]], m.seed, when, last);
   if (what === "stop") return choose([["clRoar", 1], ["clFlex", 0.8], ["clPump", 1]], m.seed, when, last);
   return choose([["clArms", 1.3], ["clPump", 1], ["clRoar", 0.7], ["clKnees", 0.3], ["gsClap", 0.7]], m.seed, when, last);
 }

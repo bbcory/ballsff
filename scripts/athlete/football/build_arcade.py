@@ -1,4 +1,4 @@
-"""Makes the arcade set's file (public/rebuild-data/athlete/arcade-football-<hash>.bin) and arcade-football-data.ts, in the same
+"""Makes the arcade set's file (public/rebuild-data/athlete/arcade-football-<hash>.bin) and football-arcade-data.ts, in the same
 form as build.py's. Run run.sh astand and run.sh arcade first: they make the moves four at a time. blender -b --python …"""
 import os, sys
 
@@ -13,7 +13,7 @@ import arcade
 moves = {k: (v, False) for k, v in still.items()}
 moves.update({k: (v, k in arcade.GR) for k, v in arcade.make().items()})
 want = {k for k in __import__("re").findall(r"^  (\w+): \[", open(build.DATA, encoding="utf8").read(), 8)}
-have = set(moves) | {k + x for k, (v, _) in moves.items() for x in "bc"[: len(v) - 1]}
+have = set(moves) | {k + x for k, (v, _) in moves.items() for x in "bcd"[: len(v) - 1]}
 assert want <= have, want - have
 S = {}
 for k in still:
@@ -22,4 +22,4 @@ for k in still:
         astand.MOVES[k]()
         S[k] = abs(round(float(astand.STRIDE[k]), 3))
 more = "/** How far a round of each way of getting about takes him (heights). */\nexport const STRIDE = { " + ", ".join(f"{k}: {v}" for k, v in S.items()) + " } as const;\n"
-build.write(moves, "arcade-football", os.path.join(build.REPO, "src/components/rebuild/athlete/arcade-football-data.ts"), more)
+build.write(moves, "arcade-football", os.path.join(build.REPO, "src/components/rebuild/athlete/football-arcade-data.ts"), more)
