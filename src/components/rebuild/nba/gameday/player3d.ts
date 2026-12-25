@@ -2911,8 +2911,8 @@ export class Rig {
         return true;
       }
       this.fell = null;
-      // (A whistle can have him up from the floor.)
-      if (f.k < f.T) ath.quit(0.4);
+      // (A whistle can have him up from the floor. So can a press that was still on its way online: then he may be straight into something else.)
+      if (f.k < f.T) (ath.quit(0.4), (ath.gentle = 0.4));
       else ath.release(0.2);
     }
     const swat = b?.k === "swat" && b.t < 0.1;
