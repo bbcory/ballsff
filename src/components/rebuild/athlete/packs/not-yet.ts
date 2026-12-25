@@ -1,5 +1,6 @@
 // Written by scripts/athlete/bar.ts: moves that do not pass yet. The game plays what each is like instead; the catalogue shows them.
 export default {
+  "nba-layups": ["l_spin2"],
   "nfl-catches": ["ctAbove"],
   "nfl-coverage": ["ctPickLow"],
   "nfl-jukes": ["juke7L", "juke7R", "juke8L", "juke8R", "juke9L", "juke9R", "juke10L", "juke10R", "juke11L", "juke11R", "spin4L", "spin4R", "spin5L", "spin5R", "truck4", "truck5", "stiff3", "hurdle2", "hurdle3"],
