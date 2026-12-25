@@ -11,6 +11,7 @@
  *                     no arrow: sideways slides him     up: jump     tap: steal, or take over one of your own men
  */
 import { cueFor } from "@/lib/rebuild/nba/play/arcade";
+import { CT } from "@/lib/rebuild/nba/play/court";
 import { canGlass } from "@/lib/rebuild/nba/play/stunts";
 import { MOVES, type Ent, type HoopSim, type MoveKind } from "@/lib/rebuild/nba/play/sim";
 import type { Swipe } from "../../gameday/swipe";
@@ -35,6 +36,18 @@ export const REACH = { pass: 64, take: 34, clear: 52 };
  */
 export const SLIDE = { least: 18, most: 36 };
 export const slideOver = (s: HoopSim, since: number) => s.n - since >= SLIDE.most || (s.n - since >= SLIDE.least && s.arc?.tell?.k !== "move");
+
+/**
+ * Career, off the ball: a cut goes to the rim by itself while the other thumb is off the stick (the game only calls it, and he stood
+ * there). The way to go now, on the floor, or null when it is over: he got there, the ball found him, or the thumb has him again.
+ */
+export function cutWay(s: HoopSim, me: Ent, since: number, steered: boolean): [number, number] | null {
+  // (A press reaches the game a step or two later.)
+  if (steered || s.phase !== "live" || me.side !== 0 || (s.ball.state === "held" && s.ball.holder === me.i) || (me.cut <= 0 && s.n - since > 5)) return null;
+  const [dx, dy] = [CT.rimX - me.x, CT.rimY - me.y];
+  const d = Math.hypot(dx, dy);
+  return d < 3 ? null : [dx / d, dy / d];
+}
 
 const WAY: Record<"left" | "right" | "up" | "down", [number, number]> = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
 

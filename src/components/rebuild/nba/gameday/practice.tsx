@@ -28,7 +28,7 @@ import { basketballShow, MOVES, type ShowCam } from "./pregame/basketball-show";
 import { useOpening } from "../../gameday/pregame/opening";
 import { has } from "../../athlete/packs";
 import { SwipeReader, type Swipe } from "../../gameday/swipe";
-import { actFor, HINT, manAt, REACH, roleOf, slideOver, type Role } from "./thumb";
+import { actFor, cutWay, HINT, manAt, REACH, roleOf, slideOver, type Role } from "./thumb";
 import { camPref, HoopSettings, LEVEL_EASE, useHoopPrefs } from "./prefs";
 import { crowdBed, hoopSfx, setGameSound, sfx, unlockGameSound } from "../../gameday/sound";
 
@@ -362,6 +362,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const swung = useRef(false);
   /** Arcade: the right half is swipes (thumb.ts). `slide` = the step a sideways swipe on defense took him (−1 = it isn't on). */
   const slide = useRef(-1);
+  /** Career: the step a cut began (−1 = he isn't on one). */
+  const cutAt = useRef(-1);
   const swipe = useRef<{ id: number; x: number; y: number; read: SwipeReader } | null>(null);
   const [duty, setDuty] = useState<Role>("");
   const chest = (e: Ent) => court.current?.project(e.x, e.y, e.pl.ht / 24) ?? null;
@@ -387,7 +389,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       slide.current = s.n;
     } else if (a.k === "pass") p.pass(a.to);
     else if (a.k === "call") p.pass();
-    else if (a.k === "cut") p.dribble();
+    else if (a.k === "cut") (p.dribble(), (cutAt.current = s.n));
     else if (a.k === "screen") (p.shootDown(), p.shootUp());
     else if (a.k === "steal") p.steal();
     else if (a.k === "take") p.take(a.i);
@@ -773,6 +775,12 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       if (slide.current >= 0 && (slideOver(s, slide.current) || nowRole === 0)) {
         slide.current = -1;
         pointRef.current(...thumb.current);
+      }
+      if (cutAt.current >= 0) {
+        const m = s.ents[s.ctrl[sideRef.current]];
+        const to = m ? cutWay(s, m, cutAt.current, !!(thumb.current[0] || thumb.current[1])) : null;
+        if (to) pad.current.stick(...to);
+        else (cutAt.current = -1), pointRef.current(...thumb.current);
       }
       // The camera is on its way round: keep him going where the thumb points on the screen.
       if (c && (c.swinging || swung.current)) {

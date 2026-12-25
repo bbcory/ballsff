@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { NbaPack } from "@/lib/rebuild/nba/pack";
 import { HoopSim, toPlayer, type Ent } from "@/lib/rebuild/nba/play/sim";
-import { actFor, HINT, manAt, REACH, roleOf, SLIDE, slideOver } from "./thumb";
+import { actFor, cutWay, HINT, manAt, REACH, roleOf, SLIDE, slideOver } from "./thumb";
 
 const pack = JSON.parse(readFileSync("public/rebuild-data/nba.v1.json", "utf8")) as NbaPack;
 const five = (t: number) => pack.players.filter((p) => p.t === t && p.r !== "tw" && !p.out).sort((a, b) => b.mpg - a.mpg).slice(0, 5).map(toPlayer);
@@ -57,6 +57,20 @@ describe("basketball's right thumb", () => {
     expect(roleOf(s, me, true)).toBe("off");
     expect(roleOf(s, me, false)).toBe("");
     expect((["tap", "up", "left", "down"] as const).map((w) => actFor(w, "off", s, me, at, ...far)?.k)).toEqual(["call", "cut", "cut", "screen"]);
+  });
+  it("a cut runs to the rim by itself until he is there, the ball finds him, or the other thumb takes over", () => {
+    const s = game();
+    const me = s.side(0).find((m) => m.i !== s.ball.holder)!;
+    [me.x, me.y, me.cut] = [10, 25, 1];
+    const w = cutWay(s, me, s.n - 30, false)!;
+    expect(w[0]).toBeGreaterThan(0);
+    expect(w[1]).toBeLessThan(0);
+    expect(Math.hypot(...w)).toBeCloseTo(1);
+    expect(cutWay(s, me, s.n - 30, true)).toBeNull();
+    expect(cutWay(s, { ...me, cut: 0 }, s.n, false)).not.toBeNull();
+    expect(cutWay(s, { ...me, cut: 0 }, s.n - 30, false)).toBeNull();
+    expect(cutWay(s, s.ents[s.ball.holder]!, s.n, false)).toBeNull();
+    expect(cutWay(s, { ...me, x: 25, y: 6 }, s.n - 30, false)).toBeNull();
   });
   it("on defense: sideways slides him, a tap reaches, up jumps, and a man is only taken over by a tap right on him away from the ball", () => {
     const s = game([false, true]);
