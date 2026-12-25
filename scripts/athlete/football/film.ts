@@ -14,7 +14,7 @@ const pack = await (await fetch("/rebuild-data/nfl.v7.json")).json();
 await loadAthletes("nfl");
 // (The players session's modelled men, where that code is in.)
 for (const m of Object.values(import.meta.glob("@/components/rebuild/athlete/hero.ts"))) if (q.get("new")) await Promise.all([((await m()) as any).loadHero(1, true), ((await m()) as any).loadHero(2, true)]);
-{ const { want } = await import("@/components/rebuild/athlete/packs"); if (!q.get("nopacks")) for (const p of ["nfl-stances", "nfl-quarterback", "nfl-runs", "nfl-jukes", "nfl-line", "nfl-tackles", "nfl-kicks"] as const) await want(p); }
+{ const { want } = await import("@/components/rebuild/athlete/packs"); if (!q.get("nopacks")) for (const p of ["nfl-stances", "nfl-quarterback", "nfl-runs", "nfl-jukes", "nfl-line", "nfl-tackles", "nfl-knockouts", "nfl-kicks"] as const) await want(p); }
 const save = (newSave as any)(pack, 6, 0, 3), L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
 const cv = document.getElementById("g") as HTMLCanvasElement, W = N("w", 640), H = N("h", 400);
 (globalThis as any).__KEEP = true;
@@ -37,7 +37,16 @@ const draw = (ev: string[], snap = false) => {
 };
 const rnd = { x: makeRng(1) };
 const press = () => { if (!q.get("moves") || sim.phase !== "run" || !(sim.runT > 0.3)) return; const x = rnd.x.next(), y = rnd.x.next(); if (x < 0.028) sim.juke(y < 0.5 ? -1 : 1); else if (x < 0.040) sim.spin(); else if (x < 0.055) sim.truck(); else if (x < 0.058) sim.dive(); };
-const step = () => { if (!sim.result) press(); if (!sim.result) (sim.phase === "run" && sim.qb.id !== sim.ball.held && !N("r", 0) ? cpuCarry(sim) : botStep(sim)); sim.step(); const e = sim.events.splice(0) as string[]; if (e.length) { const R = (st as any).rigs; queueMicrotask(() => { for (const x of sim.ents) { const r = R.get(x.id); if (r?.doing && r.through < 0.03 && r.__l !== r.nth) { r.__l = r.nth; log.push(`   ${x.role} ${r.doing}`); } } }); } log.push(...e.map((x) => `${sim.t?.toFixed(2)} ${x}`)); draw(e); };
+// &ko=koFlat the tackle that ends it is that knockout, whatever the game would have called it (the event is put in here).
+const knock = (e: string[]) => {
+  const at = q.get("ko") ? e.findIndex((x) => x === "run" || x === "pass" || x === "sack" || x === "fumble") : -1, res = sim.result;
+  if (at < 0 || !res?.by) return;
+  const on = sim.byId.get(e[at] === "sack" ? sim.qb.id : res.target), by = sim.byId.get(res.by);
+  if (!on || !by) return;
+  const near = sim.ents.filter((x: any) => x.side !== on.side && x !== by).sort((m: any, n: any) => Math.hypot(m.x - on.x, m.y - on.y) - Math.hypot(n.x - on.x, n.y - on.y))[0];
+  e.splice(at, 0, `ko:${q.get("ko")}:${by.id}:${on.id}:${q.get("ko") === "koPinch" && near ? near.id : "-"}:high`);
+};
+const step = () => { if (!sim.result) press(); if (!sim.result) (sim.phase === "run" && sim.qb.id !== sim.ball.held && !N("r", 0) ? cpuCarry(sim) : botStep(sim)); sim.step(); const e = sim.events.splice(0) as string[]; knock(e); if (e.length) { const R = (st as any).rigs; queueMicrotask(() => { for (const x of sim.ents) { const r = R.get(x.id); if (r?.doing && r.through < 0.03 && r.__l !== r.nth) { r.__l = r.nth; log.push(`   ${x.role} ${r.doing}`); } } }); } log.push(...e.map((x) => `${sim.t?.toFixed(2)} ${x}`)); draw(e); };
 const log: string[] = [];
 (globalThis as any).log = log;
 const plays = (q.get("plays") ?? `${N("r", 0)}.${N("p", 0)}.${N("s", 7)}`).split(",").map((x) => x.split(".").map(Number));
