@@ -1,0 +1,26 @@
+// Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
+export default {
+  file: "c1ea717a",
+  bytes: 49202,
+  like: {
+    cueCut: "juke5L",
+    cuePower: "truck2",
+    spin6L: "spin1L",
+    spin6R: "spin1R",
+    spin7L: "spin1L",
+    spin7R: "spin1R",
+    juke13L: "juke6L",
+    juke13R: "juke6R",
+    spin8L: "spin2L",
+    spin8R: "spin2R",
+    juke12L: "juke3L",
+    juke12R: "juke3R",
+    spin5L: "spin1L",
+    spin5R: "spin1R",
+    stiff5: "stiff2",
+    hurdle4: "hurdle",
+    truck5: "truck3",
+    dive4: "dive1",
+    dive5: "dive2",
+  },
+};

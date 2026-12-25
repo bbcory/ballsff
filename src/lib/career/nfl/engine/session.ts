@@ -12,6 +12,8 @@
  *
  * Pure and seeded. No drawing.
  */
+import { Rotation, WHY, type Why } from "./rotation";
+import { WalkOff, type OffFor } from "./walkoff";
 import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
 import { pickOffPlay, quickChecks, suggestPlays, type Pick } from "@/lib/rebuild/play/ai";
@@ -28,6 +30,17 @@ import { CareerDown, jobOf, type DownReport, type Job } from "./down";
 import { lineupOf, lineups, onScale } from "./me";
 
 /** A down waiting to be played by hand. */
+/** What went on while he sat (rotation on): only plays the engine really ran, oldest first. */
+export interface Sat {
+  snaps: number;
+  why: string;
+  /** `good` = for his team (1), against it (−1), or neither. `his` = the man in for him had the ball. */
+  lines: { q: number; left: number; text: string; us: number; them: number; good: 1 | 0 | -1; his: boolean }[];
+  /** Him coming off and the other man going on, or null (he starts on the sideline, or it is a different personnel group). */
+  walk: WalkOff | null;
+  /** The man in for him, and what he did. */
+  relief: { name: string; line: string } | null;
+}
 export interface Beat {
   q: Question;
   down: CareerDown;
@@ -37,6 +50,8 @@ export interface Beat {
   why?: string | undefined;
   /** What happened since his last snap, one line each (the fast-forward). */
   since: string[];
+  /** Rotation on: how many of his side's snaps he sat since his last one, and why, in the coach's words. */
+  sat?: Sat | undefined;
   /** His signature ability is hot for this snap; and how full the meter is, 0…1. */
   hot: boolean;
   heat: number;
@@ -183,7 +198,12 @@ export class CareerSession {
   /** What today's calls for the ball have done to the quarterback's trust, on top of the chemistry they came in with. */
   private ear = 0;
 
-  constructor(raw: GameAsk) {
+  /** Who is on the field, snap by snap (rotation.ts), and what he has sat out since his last down. */
+  private rota: Rotation | null = null;
+  private out: { n: number; why: Partial<Record<Why, number>>; first?: OffFor } = { n: 0, why: {} };
+
+  /** `rotate`: he comes and goes by the snap, for football reasons. Left out he is in or out for whole drives, as it always was. */
+  constructor(raw: GameAsk, opts: { rotate?: boolean } = {}) {
     const { ask, me } = onScale(raw);
     this.ask = ask;
     this.pos = ask.player.pos as FootballPos;
@@ -197,6 +217,7 @@ export class CareerSession {
     this.perks[this.me.id] = perksOf(ask.player);
     this.sig = signatureOf(ask.player);
     this.budget = 4 + (mixSeed(ask.seed, "moments") % 3);
+    if (opts.rotate) this.rota = new Rotation(this.pos, clamp(ask.role.share, 0, 1), mixSeed(ask.seed, "rotation"), ask.trust);
     const [home, away] = this.side === 0 ? [this.mine.inn, this.them] : [this.them, this.mine.inn];
     this.game = new Game(home, away, makeRng(mixSeed(ask.seed, "career-game")), { keepPlays: true, ask: (q) => this.asked(q) });
     this.game.advance();
@@ -230,7 +251,17 @@ export class CareerSession {
       }
     }
     if (q.side !== this.side || (this.job === "def") !== (q.kind === "def")) return null;
-    if (!this.inDrive) return null;
+    if (this.rota) {
+      const why = this.rota.next({ drive: this.drive, q: q.q, clock: q.clock, down: q.down, togo: q.togo, yl: q.yl, margin: q.score[this.side] - q.score[this.side === 0 ? 1 : 0] });
+      this.game.L[this.side] = why ? this.mine.out : this.mine.inn;
+      if (why) {
+        const d = this.job === "def";
+        if (!this.out.n) this.out.first = { side: d ? "d" : "o", off: d ? this.them : this.mine.out, def: d ? this.mine.out : this.them, los: q.yl, down: q.down, togo: q.togo, seed: mixSeed(this.ask.seed, `off:${this.snapNo}`) };
+        this.out.n++;
+        this.out.why[why] = (this.out.why[why] ?? 0) + 1;
+        return null;
+      }
+    } else if (!this.inDrive) return null;
     if (this.ask.mode !== "full" && !this.moment(q)) {
       this.simSnaps++;
       return null;
@@ -334,7 +365,10 @@ export class CareerSession {
     // One he never used comes on by itself late in the game.
     if (this.waiting && q.q >= 4 && q.clock <= HEAT_LATE) this.light();
     const down = this.make(q, off, def, play, look, seed);
-    this.beat = { q, down, options, why: this.ask.mode === "moments" ? this.why : undefined, since, hot: this.hotLeft > 0, heat: this.hotLeft > 0 ? 1 : this.heat, hotLeft: this.hotLeft, lit: this.hotLeft > 0 && this.hotLeft === this.sig?.downs, ready: this.waiting };
+    const most = Object.entries(this.out.why).sort((a, b) => b[1] - a[1])[0]?.[0] as Why | undefined;
+    const sat = most ? this.satOut(this.out.n, WHY[most], this.out.first) : undefined;
+    this.out = { n: 0, why: {} };
+    this.beat = { q, down, options, ...(sat ? { sat } : {}), why: this.ask.mode === "moments" ? this.why : undefined, since, hot: this.hotLeft > 0, heat: this.hotLeft > 0 ? 1 : this.heat, hotLeft: this.hotLeft, lit: this.hotLeft > 0 && this.hotLeft === this.sig?.downs, ready: this.waiting };
     return this.beat;
   }
 
@@ -421,6 +455,8 @@ export class CareerSession {
     const r: PlayResult = report.result;
     const s = b.down.sim;
     this.reports.push(report);
+    const his = r.target === this.me.id;
+    this.rota?.did({ drive: this.drive, carried: his && (r.kind === "run" || r.kind === "pass") ? r.yards - (r.kind === "pass" ? r.air : 0) : 0, lost: his && r.kind === "fum" });
     if (this.arcade) this.arcade = bookHeat(this.ball, r.heat, this.arcade);
     if (this.job === "skill") this.ear = clamp(this.ear * 0.97 + report.ear, -25, 25);
     // The signature ability charges from his good plays, burns for a few snaps, then starts again from empty.
@@ -444,6 +480,32 @@ export class CareerSession {
     if (!this.game.over && this.game.waiting && this.game.halfLeft > 150 && this.game.clock > TUNE.clock + 20) this.game.clock -= TUNE.clock;
   }
 
+  /** The time he sat, from the engine's own play list. */
+  private satOut(snaps: number, why: string, first?: OffFor): Sat {
+    const plays = this.game.plays;
+    let [h, a] = [0, 0];
+    for (const p of plays.slice(0, this.from)) if (p.s) [h, a] = p.s;
+    const men = (l: Lineup) => new Map(Object.values(l).flatMap((x) => (Array.isArray(x) ? x : [x]) as Player[]).filter(Boolean).map((p) => [p.id, p]));
+    const [inn, out] = [men(this.mine.inn), men(this.mine.out)];
+    const walk = first ? WalkOff.of(first, this.me, this.mine.inn, this.arcade ? { o: 0, d: 0 } : undefined) : null;
+    // (The man seen running on is the man named.)
+    const sub = walk?.sub.p ?? [...out.values()].find((p) => !inn.has(p.id) && p.p === this.me.p) ?? null;
+    let [car, yds, td] = [0, 0, 0];
+    const lines: Sat["lines"] = [];
+    for (const p of plays.slice(this.from)) {
+      if (p.s) [h, a] = p.s;
+      const his = !!sub && p.w === sub.id && p.o === this.side;
+      if (his && (p.k === "run" || p.k === "pass")) (car++, (yds += p.y), (td += +!!p.td));
+      const ours = p.o === this.side;
+      const bad = p.k === "int" || p.k === "fum" || p.k === "sack" || p.k === "turnover" || p.k === "fgx";
+      const big = p.td || p.k === "fg" || ((p.k === "run" || p.k === "pass") && p.y >= 12);
+      const good = p.k === "int" || p.k === "fum" ? (ours ? -1 : 1) : big ? (ours ? 1 : -1) : bad ? (ours ? -1 : 1) : 0;
+      lines.push({ q: p.q, left: p.t, text: p.txt, us: this.side === 0 ? h : a, them: this.side === 0 ? a : h, good, his });
+    }
+    const name = sub ? (sub.n.split(" ").slice(1).join(" ") || sub.n) : "";
+    const line = !car ? "" : this.pos === "RB" ? `${car} ${car === 1 ? "touch" : "touches"}, ${yds} yards${td ? `, ${td === 1 ? "a touchdown" : `${td} touchdowns`}` : ""}` : `${car} ${car === 1 ? "catch" : "catches"}, ${yds} yards${td ? ", and a score" : ""}`;
+    return { snaps, why, walk: this.reports.length ? walk : null, lines: lines.slice(-7), relief: sub ? { name, line: this.job === "def" || this.pos === "QB" ? "" : line } : null };
+  }
   /** What happened while he wasn't playing, one line a drive or a kick. */
   private sideline(): string[] {
     const plays = this.game.plays.slice(this.from);

@@ -84,6 +84,11 @@ export interface CareerRules {
   trust: number;
   /** Points he has scored by hand and seconds he has played by hand earlier in this game (a defense remembers). */
   hot?: [number, number];
+  /** He only leaves and enters while the ball is dead, and timeouts can be called (stops.ts). */
+  stops?: boolean;
+  /** Points a minute he has to score by hand before a defense keys on him (0.75, a star's, when left out), and the make chance each look then costs him. */
+  par?: number;
+  key?: number;
   /** The level of the game: how hard his own shots are (sim.ts RISE). Left out, the pros. */
   level?: "hs" | "college" | "pro" | undefined;
   /** His takeover waits for his tap (sim.takeOver) and lasts for trips, not seconds. How full it was (0…100) and what was left of it when he last sat. */

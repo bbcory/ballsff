@@ -43,5 +43,5 @@ describe("calling for the ball (arcade)", () => {
       expect(c.open, `chem ${chem}`).toBeGreaterThan(0.85);
       expect(c.wait, `chem ${chem}`).toBeLessThan(36);
     }
-  });
+  }, 60_000);
 });

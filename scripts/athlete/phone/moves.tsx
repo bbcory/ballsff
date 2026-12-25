@@ -126,6 +126,7 @@ export class Show {
         ath.play(m.id as never, T, { mirror: this.mirror, hold: true, ...(before ? {} : { in: 1e-4 }) });
       }
       if (loop && u >= 0) ath.seek((u / T) % 1);
+      if (/^(bk|pf)_/.test(m.id)) ath.turning = u > 0;
       ath.root.updateMatrixWorld(true);
       ath.move({ dt, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: !before && u - dt <= 0, clock: this.t, seed: 0.3, ...(nba ? { hoops: true } : { arcade: "light" as const }) });
       const d = new Drive();

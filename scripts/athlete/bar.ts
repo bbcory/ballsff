@@ -207,8 +207,10 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
     if (f > before && end && !gone) {
       gone = true;
       if (o.two) from = stood();
+      if (/^(bk|pf)_/.test(id)) ath.gentle = 0.4;
       if (o.then && !o.go) ath.play(o.then as never, undefined, { mirror: o.mirror });
-      else ath.quit(0.2);
+      // (Off the floor he is given longer, as the game gives him: player3d.ts.)
+      else ath.quit(/^(bk|pf)_/.test(id) ? 0.4 : 0.2);
     }
     let [ml, mf] = [vl, vf];
     if (o.go) {
@@ -236,7 +238,7 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
     else {
       // (player3d.ts: a finish turns him as drawn from a tenth of a second in, and a dribble move whips his arms as drawn.)
       const own = !gone && t > 0 && !!ath.playing;
-      ath.turning = own && /^[dl]_/.test(id) && t > (id.startsWith("l_spin") ? 0 : 0.1);
+      ath.turning = own && (/^(bk|pf)_/.test(id) || (/^[dl]_/.test(id) && t > (id.startsWith("l_spin") ? 0 : 0.1)));
       ath.soft = !(own && (/^m_/.test(id) || (/^[dl]_/.test(id) && t > 0.1)));
     }
     turned = !!ath.playing;
@@ -414,6 +416,9 @@ function lies(sport: Sport, id: string): boolean {
 }
 /** Moves that are meant to be hardly anything: a passer turning his head to look a man off. */
 const SLIGHT = new Set(["qbLookL", "qbLookR"]);
+/** Held, and what begins or ends in it: those have to look like it there, and are not held against it. It must still look like nothing else, and
+ *  they must still be themselves. */
+const HELD_BY: Record<string, readonly string[]> = { b_sit: ["b_react", "b_up"] };
 const SWAP = [0, 1, 3, 2, 5, 4, 7, 6, 9, 8];
 const apart = (a: Float32Array, b: Float32Array, flip: boolean) => {
   let s = 0;
@@ -452,7 +457,10 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
     // (Off his feet at the end: he stays there, and nobody cuts a fall short.)
     if (!down) for (const cut of [0.2, 0.5, 0.8]) {
       take(play(three[1]!, m.id, { ...o, mirror: false, cut }));
-      if (!m.two) take(play(three[1]!, m.id, { ...o, mirror: true, cut, then: other }));
+      // (A fall from a dribble move, bk_, is taken back only in its first moments, by a press that was late online; one from a dunk, pf_, never is.
+      // Later only a whistle ends it, and then he just gets up.)
+      const fell = /^(bk|pf)_/.test(m.id);
+      if (!m.two) take(play(three[1]!, m.id, { ...o, mirror: true, cut, ...(fell && (cut > 0.2 || m.id.startsWith("pf_")) ? {} : { then: other }) }));
     }
     const slide = Math.max(...slides);
     // The moment that is most its own, and the nearest anybody else comes to it.
@@ -462,7 +470,7 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
       let least = 9;
       let who = "";
       for (const [id, l] of shots) {
-        if (id === m.id || (m.two && id.slice(0, -1) === m.id)) continue;
+        if (id === m.id || (m.two && id.slice(0, -1) === m.id) || HELD_BY[m.id]?.includes(id)) continue;
         for (const b of l) for (const flip of [false, true]) {
           const d = apart(a, b, flip);
           if (d < least) [least, who] = [d, id];

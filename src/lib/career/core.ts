@@ -180,9 +180,9 @@ export function followersAfter(s: CareerSave, stage: Stage, ovr: number, grade: 
   return Math.round(f + (near - f) * (near > f ? 0.055 : 0.01) * long);
 }
 
-/** The game behind a todo, with how people feel about him worked in. */
-export function askFor(k: Kit, s: CareerSave, todo: string, mode: GameMode): GameAsk {
-  const a = k.world.ask(s.world, s.player, todo, mode);
+/** The game behind a todo, with how people feel about him worked in. `earn`: his minutes follow how he plays (basketball, the arcade look). */
+export function askFor(k: Kit, s: CareerSave, todo: string, mode: GameMode, o?: { earn?: boolean }): GameAsk {
+  const a = k.world.ask(s.world, s.player, todo, mode, o);
   const room = (relOf(s.story, "friend") + relOf(s.story, "teammate")) / 2;
   const tier = (id: string) => s.player.badges[id]?.tier ?? 0;
   return { ...a, trust: clamp(a.trust + relOf(s.story, "coach") * 0.08 + tier("ice") * 1.5, 0, 100), chem: clamp(a.chem + room * 0.12 + tier("leader") * 2 + tier("mentor"), 0, 100) };
@@ -194,7 +194,7 @@ export function finishGame(k: Kit, s: CareerSave, todo: string, ask: GameAsk, r:
   const grown = growFrom(s.player, { ...r, wear: r.wear * (1 - iron * 0.07) }, k.engine, coachingOf(k, s));
   const b = badgesAfter(grown.player, r.badgeXp, k.engine, now.stage, featsOf(s));
   const mid: CareerSave = { ...s, player: b.player };
-  const step = k.world.played(s.world, b.player, todo, r);
+  const step = k.world.played(s.world, b.player, todo, ask.role.mins === undefined ? r : { ...r, role: ask.role });
   const has = new Set(step.facts.map((f) => f.k));
   // The world files wins, losses and big moments; anything it left out is filed here so the story always has them.
   const extra: Fact[] = [];
@@ -205,8 +205,8 @@ export function finishGame(k: Kit, s: CareerSave, todo: string, ask: GameAsk, r:
   const save = fitLoadouts(k, tell(k, mid2, { stats: r.stats, grade: r.grade, won: r.won, score: r.score, opp: ask.them.name }));
   return { save, gains: grown.gains, badges: b.ups, points: unlocked(k, s.player, save.player), notes: step.notes ?? [], facts: [...extra, ...step.facts] };
 }
-export function simGame(k: Kit, s: CareerSave, todo: string): Out & { result: GameResult; ask: GameAsk } {
-  const ask = askFor(k, s, todo, "sim");
+export function simGame(k: Kit, s: CareerSave, todo: string, o?: { earn?: boolean }): Out & { result: GameResult; ask: GameAsk } {
+  const ask = askFor(k, s, todo, "sim", o);
   const result = k.world.sim(ask);
   return { ...finishGame(k, s, todo, ask, result), result, ask };
 }

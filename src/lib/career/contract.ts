@@ -357,7 +357,16 @@ export interface GameAsk {
   them: Side;
   home: boolean;
   /** His role today: starter or not, and the share of his side's snaps or minutes he gets (0…1). */
-  role: { starter: boolean; share: number };
+  role: {
+    starter: boolean;
+    share: number;
+    /** When minutes are earned: about how many he can expect tonight, of how many, how many a hot night could make it, the share his rating alone gets him, and the man at his spot he is measured against. */
+    mins?: number;
+    of?: number;
+    more?: number;
+    base?: number;
+    rival?: { name: string; ovr: number; mine: number; ahead: boolean };
+  };
   /** 0…100. More trust = more of the game plan, audibles, the ball. */
   trust: number;
   /** How much teammates look for him, 0…100. */
@@ -395,6 +404,8 @@ export interface GameResult {
   injury?: { what: string; weeks: number };
   /** Things worth a headline or a scene, biggest first ("game-winning touchdown with 0:04 left"). `k` is a fact key. */
   moments: { k: string; text: string }[];
+  /** The role he went into the game with, when minutes are earned (the shared core fills it in). */
+  role?: GameAsk["role"];
   /** Did he meet each of `ask.goals`, in order. */
   goals?: boolean[];
 }
@@ -510,7 +521,7 @@ export interface WorldKit<W = unknown> {
   /** Do a todo that is not a game (a choice with its option, a drill with its score 0…100, "advance"). */
   act(w: W, p: CareerPlayer, todo: string, input?: { option?: string; score?: number }): Step<W>;
   /** The game a "game" todo stands for. */
-  ask(w: W, p: CareerPlayer, todo: string, mode: GameMode): GameAsk;
+  ask(w: W, p: CareerPlayer, todo: string, mode: GameMode, o?: { earn?: boolean }): GameAsk;
   /** A game's result from ratings alone (mode "sim"). */
   sim(ask: GameAsk): GameResult;
   /** Take a finished game into the world. */

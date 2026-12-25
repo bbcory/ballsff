@@ -208,7 +208,7 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
     await a.eval("localStorage.removeItem('fake-gameday')");
     // ms=75 lost=0.02: a rough line (mock.ts).
     const num = (k: string) => Number(more.find((m) => m.startsWith(k + "="))?.split("=")[1] ?? 0);
-    await a.eval(num("ms") || num("lost") ? `localStorage.setItem('fake-line',JSON.stringify({ms:${num("ms")},lost:${num("lost")}}))` : "localStorage.removeItem('fake-line')");
+    await a.eval(num("ms") || num("lost") ? `localStorage.setItem('fake-line',JSON.stringify({ms:${num("ms")},lost:${num("lost")},match:${num("match")}}))` : "localStorage.removeItem('fake-line')");
     const two = [a, s] as const;
     await Promise.all(two.map((g) => g.go(`/rebuild?at=gameday&sport=${sport}&as=${g.name}`, 1500)));
     if (mode === "friend") {
@@ -217,7 +217,9 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
       await a.until("JSON.parse(localStorage.getItem('fake-gameday')||'{}').matches?.length", 8000);
       const code = await a.eval<string>("JSON.parse(localStorage.getItem('fake-gameday')).matches.at(-1).code");
       await s.go(`/rebuild/online?code=${code}&as=sam`, 1500);
-      console.log("code", code, "joined:", (await s.tap("Join")) || (await s.tap("Play")));
+      const team = sport === "nba" ? "Celtics" : "Eagles";
+      await press(s, "Join", `document.body.innerText.includes('${team}')`, true);
+      console.log("code", code, "asked for a team, picked:", await s.eval(`(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.innerText.trim().startsWith('${team}'));b?.click();return b?.innerText.replace(/\\s+/g,' ')??null})()`));
     } else for (const g of two)
         for (let i = 0; i < 10 && !(await g.eval("!!document.querySelector('.rx-full')")); i++) {
           await g.eval(`[...document.querySelectorAll('button.rx-cta')].find(b=>/^(find a|play a)/i.test(b.innerText.trim()))?.click()`);
@@ -227,8 +229,12 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
     if (!(await a.until(`${world}?.status==='active'`, 25000))) return void console.log("never paired", await a.eval(`JSON.stringify(${world})`), (await a.text()).slice(-200), await a.shot("online-unpaired"), await s.shot("online-unpaired-s"));
     const m = await a.eval<any>(world);
     console.log("paired", m.sport, m.mode, m.host, m.guest);
+    // `late`: basketball picked up from a save with 40 seconds left, as a closed app does it, so the end comes in good time.
+    if (more.includes("late")) for (const g of two) await g.eval(`localStorage.setItem('bb-hoop-match-${m.id}',JSON.stringify({n:9000,start:{q:4,left:40,score:[50,49],fouls:[2,3],pf:[[],[]],energy:[[],[]],off:0},box:[[],[]]}))`);
     const up = await Promise.all(two.map((g) => scene(g, sport)));
     if (!up.every(Boolean)) return;
+    // Football's own down, on the phone that runs it: what it is doing if the screens stand still.
+    if (sport === "nfl") for (const g of two) await g.eval(`import('/src/lib/rebuild/play/sim.ts').then(({PlaySim})=>{const f=PlaySim.prototype.step,n=PlaySim.prototype.snap;window.__steps=0;window.__log=[];PlaySim.prototype.step=function(...a){window.__real=this;__steps++;return f.apply(this,a)};PlaySim.prototype.snap=function(...a){const w=this.phase;const r=n.apply(this,a);__log.push([Math.round(performance.now()),'snap',w,this.phase]);if(w==='pre'&&this.phase!=='pre')(window.__snaps??=[]).push(Math.round(performance.now()/100)/10);return r}})`);
     for (const g of two) await g.eval(`window.__team=${m.host === g.name ? 0 : 1}`), await g.eval(sport === "nba" ? HOOP_BOT : BALL_BOT);
     const t0 = Date.now();
     let n = 0;
@@ -239,12 +245,14 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
       n++;
       const at = await Promise.all(two.map((g) => g.eval(sport === "nba" ? "JSON.stringify([__sim.q,__sim.gclock/60|0,__sim.score])" : "document.body.innerText.replace(/\\n+/g,' ').slice(-120)")));
       console.log(Math.round((Date.now() - t0) / 1000) + "s", st.status, at.join("  <>  "));
+      if (sport === "nfl") for (const g of two) console.log("     ", g.name, await g.eval("(()=>{const r=window.__real,v=window.__play;return JSON.stringify({steps:__steps,real:r&&{phase:r.phase,t:+r.t.toFixed(2),tick:r.tick,hang:r.hang,hangAt:r.hangAt,held:r.ball.held,qb:r.qb.id,runner:r.runner?.id,res:!!r.result,pose:r.ents.filter(e=>e.pose!=='set').length},view:v&&{phase:v.phase,tick:v.tick,t:v.t},log:__log.slice(-4)})})()"));
       if (st.status !== "active") break;
     }
     await sleep(2500);
     await Promise.all(two.map((g) => g.shot(`online-${sport}-${mode}-${arc}-end-${g.name}`)));
     const e = await a.eval<any>(world);
     console.log("ended", e.status, e.why, e.score, "winner", e.winner, "moves", JSON.stringify(e.moves), "| screens:", (await a.text()).slice(-140).replace(/\n+/g, " "), "||", (await s.text()).slice(-140).replace(/\n+/g, " "));
+    if (sport === "nfl") console.log("seconds from snap to snap:", await a.eval("JSON.stringify((window.__snaps??[]).slice(1).map((x,i)=>Math.round(x-__snaps[i])))"), "| downs seen, near and far:", await a.eval("__s.events.snap??0"), await s.eval("__s.events.snap??0"));
     for (const g of two) console.log(g.name, "sent", await g.eval("JSON.stringify(window.__sent??{})"), "lost", await g.eval("JSON.stringify(window.__lost??{})"));
     for (const g of two) await report(g, `online ${sport} ${mode}, ${g.name}, arcade ${arc}`);
   },
@@ -299,6 +307,8 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
       if (kind === "drill") await press(g, "Start", "!document.querySelector('.rx-page')", true);
       else await press(g, more.includes("full") ? "Play the game" : "moments", "!document.querySelector('.rx-page')");
       await sleep(2500);
+      // Football's game says how it is played first; its button is further down the card. (Its drills have no 3D men.)
+      if (sport === "nfl" && kind === "game") for (let i = 0; i < 8 && !(await g.eval("!!document.querySelector('canvas.block')||!!document.querySelector('.jp-snap')")); i++) await g.css(".rb-cta"), await sleep(700);
       const ok = sport === "nba" || kind === "game" ? await scene(g, sport) : true;
       console.log(kind, got, "scene", ok);
       await g.shot(`${tag}-${kind}-a`);
@@ -312,13 +322,107 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
         await sleep(1500);
         const t = await g.text();
         if (/continue|back to|done/i.test(t.slice(-200)) && (await g.eval("!!document.querySelector('.cr-grade')"))) break;
-        (await g.css(".rb-cta")) || (await g.tap("Next")) || (await g.tap("Take the floor"));
+        (await g.css(".rb-cta")) || (await g.tap("Next")) || (await g.tap("Take the floor")) || (await g.tap("Check in")) || (await g.tap("Keep playing")) || (await g.tap("See your night"));
       }
       await g.eval("window.__fast=0");
       await g.shot(`${tag}-${kind}-c`);
       console.log("  ends with:", (await g.text()).replace(/\n+/g, " | ").slice(-200));
       await report(g, `career ${sport} ${pos} ${kind}, arcade ${arc}${old ? ", an old save" : ""}`);
     }
+  },
+
+  /**
+   * Career basketball's minutes: the card before a game, and every time he sits. bench [hs|college|pro] [pos=SG] [weak]: `weak` = a player
+   * with little to his name, so he comes off the bench. Pictures of each scene as it starts, half way, as he gets up and at the table.
+   */
+  async bench(b) {
+    const stage = more.find((m) => m === "hs" || m === "pro") ?? "college";
+    const pos = more.find((m) => m.startsWith("pos="))?.slice(4) ?? "SG";
+    const tag = `bench-${stage}-${pos}-${arc}${more.includes("weak") ? "-weak" : ""}`;
+    const g = await b.page("bench", 390, 844);
+    await start(g, { "bb-career-sport": "nba" });
+    const title = await g.eval<string>(`(async()=>{const K=await import('/src/lib/career/kit.ts'),C=await import('/src/lib/career/core.ts'),M=await import('/src/lib/career/math.ts'),P=await import('/src/lib/career/pie.ts'),S=await import('/src/lib/career/store.ts');
+      const kit=await K.loadKit('nba');const t=kit.engine.tables['${pos}'];const pie=P.pieOf(t,t.pies.sets.skill[0],t.pies.sets.body.at(-1));const build=M.settle(t,M.blankBuild(t,undefined,pie));
+      const look={skin:'#8d5a3c',head:'a',face:{},hair:{style:'short',color:'#15110f'},beard:{style:'goatee',color:'#15110f'},shape:{},tattoos:{}};
+      let s=C.newCareer(kit,'nba',0,{first:'Jay',last:'Rivers',num:'7',town:'Akron',origin:kit.world.origins[0].id,build,look,gear:{home:{}}},2026,7,1);
+      const earn={earn:${arc === "1"}};
+      if(${more.includes("tall")})s.player.body={...s.player.body,ht:86};
+      for(let i=0;i<900;i++){while(s.story.queue[0])s=C.reply(kit,s,s.story.queue[0].id,s.story.queue[0].choices?.[0]?.id);const w=kit.world.now(s.world,s.player);const n=w.todos[0];if(!n)return 'nothing left';
+        if(w.stage==='${stage}'&&n.kind==='game')break;
+        s=n.kind==='game'?C.simGame(kit,s,n.id,earn).save:C.act(kit,s,n.id,{...(n.options?.[0]?{option:(n.options.find(o=>o.id==='declare')??n.options.find(o=>!o.locked)).id}:{}),...(n.kind==='drill'||n.kind==='combine'?{score:60}:{})}).save;
+        if(!${more.includes("weak")})for(let m=0;s.player.points>=1&&m<20;m++){const k=Object.keys(s.player.now)[m%Object.keys(s.player.now).length];s={...s,player:M.place(s.player,k)}}}
+      if(${more.includes("old")}){delete s.player.pie;delete s.world.mins;s.player.look={skin:'#8d5524',head:'oval',face:{},hair:{style:'fade',color:'#14100e'},beard:{style:'none',color:'#14100e'},shape:{},tattoos:{}};s.player.gear={}}
+      await S.writeCareer(s,S.cardOf(kit,s,70));return kit.world.now(s.world,s.player).todos[0].title})()`);
+    await g.go("/rebuild/cb0", 1800);
+    await g.eval("__spy()");
+    // (The first-time tour lies over it.)
+    for (let i = 0; i < 12 && !(await g.eval("!!document.querySelector('.rx-page')")); i++) (await g.tap("Got it")) || (await g.tap("Next", true)) || (await g.css(".cr-next .rx-cta")), await sleep(700);
+    console.log("next:", title);
+    await sleep(700);
+    await g.shot(`${tag}-card`);
+    console.log("before the game:", (await g.text()).replace(/\n+/g, " | ").slice(0, 700));
+    await g.size(844, 390);
+    await press(g, "Play the game", "!document.querySelector('.rx-page')");
+    if (!(await scene(g, "nba"))) return;
+    await g.eval(HOOP_BOT);
+    // Slow again the moment he sits, so the scene is seen as it is.
+    await g.eval(`window.__sat=false;setInterval(()=>{const on=!!document.querySelector('[aria-label="On the bench"]');const cut=!!document.querySelector('[aria-label$="Tap to go on."]');if((on||cut)&&!window.__sat){window.__fast=0;__court.quality=0;if(cut)window.__cut=(window.__cut||0)+(window.__isCut?0:1)}window.__sat=on;window.__isCut=cut;const w=!on&&!cut&&/checking in for you at the next whistle/.test(document.body.innerText);if(w&&!window.__wait)window.__fast=0;window.__wait=w},30)`);
+    let sits = 0;
+    const t0 = Date.now();
+    while (Date.now() - t0 < 200e3) {
+      if (await g.eval("window.__sat")) {
+        sits++;
+        await sleep(1200);
+        const d = await g.eval("(()=>{const f=[];let n=0,l=performance.now();return new Promise(r=>{const t=x=>{f.push(x-l);l=x;++n<40?requestAnimationFrame(t):r(Math.round(f.reduce((a,b)=>a+b)/f.length))};requestAnimationFrame(t)})})()").catch(String);
+        await g.shot(`${tag}-${sits}a`);
+        // seat: only this, with the words hidden: is there a seat under him, and is he on it?
+        if (more.includes("seat")) {
+          await g.eval(`(()=>{const C=__court.constructor.prototype,f=C.before;C.before=function(shot,kits,dt,cam,cut){const i=window.__sim.ents.findIndex(e=>/^me/.test(e.pl.id));const p=i<0?null:this.spot(i);if(p){const d=p[2]>47?1:-1;cam={...cam,at:[p[0]-3.5+(window.__k||0)*2.5,2.2,p[2]-d*8],look:[p[0]+0.8,2.2,p[2]]}}return f.call(this,shot,kits,dt,cam,cut)};const st=document.createElement('style');st.textContent='[aria-label="On the bench"]{opacity:0!important}';document.head.append(st)})()`);
+          for (let k = 0; k < 4; k++) await g.eval(`window.__k=${k}`), await sleep(250), await g.shot(`${tag}-seat${k}`);
+          console.log("seat:", await g.eval("(()=>{const e=__sim.ents.find(e=>/^me/.test(e.pl.id));return e?e.pl.n+' '+e.pl.ht+' in':'not among the ten'})()"));
+          break;
+        }
+        // The second time, from the side and close: is he on the seat, are his feet flat.
+        if (sits === 2) {
+          await g.eval(`(()=>{const C=__court.constructor.prototype,f=C.before;C.before=function(shot,kits,dt,cam,cut){const i=window.__sim.ents.findIndex(e=>/^me/.test(e.pl.id));const p=i<0?null:this.spot(i);if(p){const d=p[2]>47?1:-1;cam={...cam,at:[p[0]-4,3.2,p[2]-d*11],look:[p[0]+0.3,3,p[2]]}}return f.call(this,shot,kits,dt,cam,cut)}})()`);
+          for (let k = 0; k < 22; k++) await g.shot(`${tag}-side${String(k).padStart(2, "0")}`), await sleep(330);
+        }
+        for (const k of ["b", "c", "d", "e"]) await sleep(2300), await g.shot(`${tag}-${sits}${k}`);
+        await g.until("[...document.querySelectorAll('button')].some(b=>/^(Check in|See your night)/.test(b.innerText.trim()))", 9000);
+        await sleep(500);
+        console.log(`sat ${sits}, ${d} ms a picture:`, (await g.text()).replace(/\n+/g, " | ").slice(0, 620), await g.shot(`${tag}-${sits}z`));
+        if (sits >= (FULL ? 9 : 2)) break;
+      }
+      // His man at the table while play goes on: the picture the player has, and where in it the man is.
+      if (await g.eval("window.__wait")) {
+        for (let k = 0; k < 6 && (await g.eval("window.__wait")); k++) {
+          const at = await g.eval<string>(`(()=>{const c=__court,r=c.guestRig?.rig;if(!r)return 'nobody drawn';const p=r.root.position,v=c.tmp.clone().set(p.x,p.y+3.5,p.z).project(c.cam);const x=Math.round((v.x*.5+.5)*100),y=Math.round((-v.y*.5+.5)*100);return c.guest.pl.n+' at '+[p.x,p.z].map(n=>n.toFixed(1))+', in the picture '+x+'% across, '+y+'% down'+(v.z>1||x<0||x>100||y<0||y>100?' (OUT OF IT)':'')})()`);
+          console.log("waiting:", at, await g.shot(`${tag}-wait${sits}-${k}`).then((x) => x.split("/").at(-1)));
+          await sleep(900);
+        }
+        await g.eval("if(!window.__sat&&!window.__isCut)window.__fast=1");
+        await g.until("!window.__wait", 20000, 200);
+        continue;
+      }
+      if (await g.eval("window.__isCut")) {
+        const n = await g.eval<number>("window.__cut");
+        const w = (await g.eval<string>(`document.querySelector('[aria-label$="Tap to go on."]')?.getAttribute('aria-label')`)) ?? "";
+        for (let k = 0; k < 9 && (await g.eval("window.__isCut")); k++) await g.shot(`${tag}-cut${n}-${k}`), await sleep(300);
+        console.log("cut:", w);
+        // (The bench may have begun meanwhile: that is seen at its own speed.)
+        await g.eval("if(!window.__sat&&!window.__isCut)window.__fast=1");
+        continue;
+      }
+      const went = (await g.tap("Check in")) || (await g.tap("Take the floor")) || (await g.tap("Keep playing")) || (await g.tap("See your night"));
+      if (went) (await sleep(1500), sits < 2 && (await g.shot(`${tag}-in${sits}`)), await g.eval("window.__fast=1"));
+      if (await g.eval("/Your grade/.test(document.body.innerText)")) break;
+      await sleep(700);
+    }
+    await g.eval("window.__fast=0");
+    await g.shot(`${tag}-end`);
+    console.log("ends with:", (await g.text()).replace(/\n+/g, " | ").slice(-420));
+    if (await g.tap("Continue")) await sleep(2500), await g.shot(`${tag}-after`), console.log("after:", (await g.text()).replace(/\n+/g, " | ").slice(0, 500));
+    await report(g, `career basketball from the bench, ${stage} ${pos}, arcade ${arc}, sat ${sits} times`);
   },
 
   /** Both computers play each other on the real court screen, so there are plenty of finishes: where the ball leaves the hand. */
