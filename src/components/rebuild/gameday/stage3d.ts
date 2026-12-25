@@ -2939,7 +2939,7 @@ export class Stage {
 
     // He went up for it and it never got to him (picked off in front of him, tipped away): he comes down all the same.
     // His own clock only starts when the ball lands in his hands, so without this he hangs in the air.
-    if (arcadeFootball()) for (const [id, r] of this.rigs) if (r.grab && r.grab.t < 0 && coming?.to.id !== id) r.grab.t = 0.001;
+    if (arcadeOn()) for (const [id, r] of this.rigs) if (r.grab && r.grab.t < 0 && coming?.to.id !== id) r.grab.t = 0.001;
 
     if (this.real) this.exchange(sim);
 
