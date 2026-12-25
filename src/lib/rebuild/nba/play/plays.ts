@@ -12,17 +12,17 @@ import { type Ent, type HoopSim, type MoveKind } from "./sim";
 
 export const PLAYS2 = {
   /** Off balance: steps, and how fast he slides away (feet a second). */
-  stumble: [30, 10],
+  stumble: [38, 11],
   /** On the floor: steps at least and at most, and how fast he slides. */
   broken: [74, 106],
   slide: 16,
   /** A freeze this long is a stumble even for a man who wasn't fooled. */
   hard: 27,
-  /** And this long for one who was asked and never answered. */
-  missed: 14,
+  /** The chance of one for a man who was asked and never answered. */
+  missed: 0.7,
   /** What a stumble adds to a shot taken while it lasts, and how long the others take to see it (steps). */
-  loose: 0.08,
-  seen: 20,
+  loose: 0.16,
+  seen: 28,
   /** How long the others take to see it (steps): until then nobody comes. */
   help: 44,
   /** What nobody being home for him adds to a shot, on top of being open. */
@@ -87,7 +87,7 @@ function putDown(sim: HoopSim, d: Ent, by: Ent, how: Fell, T: number, ux: number
  */
 export function breakHim(sim: HoopSim, h: Ent, d: Ent, beat: number, wrong: boolean, move: MoveKind, dx: number, dy: number, /** `read`: it was asked of him and he never answered. */ missed = false): number {
   const a = sim.arc!;
-  if (beat < 17 || d.down || (dx === 0 && dy === 0)) return beat;
+  if ((beat < 17 && !missed) || d.down || (dx === 0 && dy === 0)) return beat;
   const was = a.lately.broke[h.team];
   const same = was.move === move && sim.n - was.n < PLAYS2.memory;
   const edge = fineOf(h.pl).hnd - d.pl.a.pdf;
@@ -111,7 +111,8 @@ export function breakHim(sim: HoopSim, h: Ent, d: Ent, beat: number, wrong: bool
     return T;
   }
   // Beaten is beaten; it takes more than that to have him off balance.
-  if (!wrong && beat < (missed ? PLAYS2.missed : PLAYS2.hard)) return beat;
+  // (Asked and never answered, he mostly loses a step, the more often the better the handle is against him.)
+  if (!wrong && !(missed ? sim.rng.next() < clamp(PLAYS2.missed + edge * 0.012, 0.25, 0.95) : beat >= PLAYS2.hard)) return beat;
   const T = Math.max(beat, PLAYS2.stumble[0]);
   putDown(sim, d, h, "stumble", T, on[0]!, on[1]!, PLAYS2.stumble[1]);
   // A step and a half is worth something: a clean look, or the lane, if he takes it now.

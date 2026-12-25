@@ -114,7 +114,7 @@ export const READ = {
   /** How long after it is over an answer does nothing at all. */
   grace: 14,
   /** Shut down, he holds it this long, and the ball is there for all of it but the ends. */
-  lock: 46,
+  lock: 28,
   /** What a wrong answer costs (steps he is frozen; and the lane is open behind him). */
   wrong: 26,
   /**
@@ -132,6 +132,8 @@ export const READ = {
   worse: 0.07,
   /** What the right answer to a crossover adds to the chance the ball is his. */
   hands: 0,
+  /** How often the right answer to a crossover that doesn't take the ball at least gets a finger on it (two people). */
+  finger: 0.6,
 } as const;
 /** Is somebody defending in person, by the rules of `read`? */
 export const reading = (sim: HoopSim) => !!sim.arc?.rules.read && sim.human[1];
@@ -518,7 +520,7 @@ export function arcReach(sim: HoopSim, d: Ent) {
   const p = (1 - a.wary[h.team] * 0.6) * (c.steal === 2 ? clean(sim) * clamp((locked ? 0.17 : 0.27) + (reading(sim) && c.ask === "hands" && !locked ? READ.hands * stakes(sim) : 0) + edge * 0.7, 0.06, 0.55) : c.steal === 1 ? clamp(0.1 + edge * 0.4, 0.03, 0.25) : clamp(0.02 + edge * 0.1, 0.005, 0.05)) * (1 - sim.bx(h.pl, "tight")) * calm;
   const ok = roll < p;
   // (`read`: the right answer always gets at least a finger on it, or there would be nothing in giving it.)
-  const tip = !ok && c.steal === 2 && roll < p + (1 - p) * (reading(sim) && c.ask === "hands" && sim.human[0] && !sim.career ? 1 : finger(sim)) * calm;
+  const tip = !ok && c.steal === 2 && roll < p + (1 - p) * (reading(sim) && c.ask === "hands" && sim.human[0] && !sim.career ? READ.finger : finger(sim)) * calm;
   sim.events.push({ k: "reach", n: sim.n, e: d.i, ok: ok || tip, timed: c.steal === 2 });
   if (tip) {
     // Poked: he gets it back, but he is going nowhere.
