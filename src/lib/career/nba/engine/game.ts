@@ -22,6 +22,7 @@ import { NGameSim, type SideInput } from "@/lib/rebuild/nba/engine";
 import { autoPlan, buildSide, type RotationPlan } from "@/lib/rebuild/nba/rotation";
 import { BX, type NPlayer } from "@/lib/rebuild/nba/types";
 import { clamp } from "@/lib/rebuild/nba/play/court";
+import { STRETCH_CLOCK } from "@/lib/rebuild/nba/play/arcade";
 import { HoopSim, HZ, type PPlayer, type PStat } from "@/lib/rebuild/nba/play/sim";
 import { asLeague, meId, mePlayer, onScale, overall } from "../world/ratings";
 import { LEVELS } from "../world/sim";
@@ -48,6 +49,8 @@ export interface GameTune {
   /** Steps added to his timing windows (difficulty), and make chance given to the other team. */
   ease?: number;
   cpu?: number;
+  /** The arcade game (rebuild/nba/play/arcade.ts). */
+  arcade?: boolean;
 }
 
 const ADD: [number, keyof PStat][] = [
@@ -125,6 +128,8 @@ export class CareerGame {
   private holdUntil = -1;
   private wantOut = false;
   private seenEv = 0;
+  /** Arcade: how careful the other team has become around his hands. */
+  private wary = 0;
 
   constructor(
     readonly ask: GameAsk,
@@ -283,6 +288,7 @@ export class CareerGame {
       ease: this.tune.ease ?? 0,
       lift: this.side === 0 ? [0, cpu] : [cpu, 0],
       start: { q: e.per + 1, left: e.left, score, fouls: [Math.min(4, e.sides[0].tf), Math.min(4, e.sides[1].tf)], off: e.ball, pf, energy },
+      ...(this.tune.arcade ? { arcade: { clock: STRETCH_CLOCK, wary: this.wary } } : {}),
       career: { team: this.side, id: this.id, level: this.ask.level, chem: this.ask.chem, trust: this.ask.trust, hot: [this.byHand.pts, this.byHand.sec] },
     });
     this.grader.attach(this.hoop);
@@ -349,6 +355,7 @@ export class CareerGame {
     const h = this.hoop;
     const from = this.from;
     if (!h || !from) return;
+    if (h.arc) this.wary = h.arc.wary[this.side === 0 ? 1 : 0] * 0.8;
     const e = this.eng;
     const played = Math.max(0, from.left - Math.max(0, h.gclock) / HZ);
     for (const t of [0, 1] as const) {

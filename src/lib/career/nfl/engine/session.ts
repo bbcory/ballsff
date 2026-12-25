@@ -23,6 +23,7 @@ import type { FootballPos, GameAsk, GameResult, GrowthEvent } from "../../contra
 import { animsOf } from "./anims";
 import { alwaysOn, badgeOfPerk, perksOf, perksOfReal, signatureOf, xpFrom } from "./badges";
 import { gainOf, playQuality } from "./growth";
+import { bookHeat, startOf, type Heat } from "@/lib/rebuild/play/arcade";
 import { CareerDown, jobOf, type DownReport, type Job } from "./down";
 import { lineupOf, lineups, onScale } from "./me";
 
@@ -162,6 +163,12 @@ export class CareerSession {
   private beat: Beat | null = null;
   /** Route help (the person's setting): let go of the stick and he runs the called route by himself. */
   help = false;
+  /** The arcade way to play: both teams' meters (his team first), or null for the game as it always was. */
+  arcade: Heat | null = null;
+  /** Who has the ball, his team (0) or theirs (1). */
+  private get ball(): 0 | 1 {
+    return this.job === "def" ? 1 : 0;
+  }
   /** What today's calls for the ball have done to the quarterback's trust, on top of the chemistry they came in with. */
   private ear = 0;
 
@@ -319,7 +326,7 @@ export class CareerSession {
   }
 
   private make(q: Question, off: Lineup, def: Lineup, play: Play, look: DefLook, seed: number): CareerDown {
-    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.trustNow, fed: this.fed(), help: this.help, double: this.doubled(seed), perks: this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
+    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.trustNow, fed: this.fed(), help: this.help, double: this.doubled(seed), perks: this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, ...(this.arcade ? { arcade: startOf(this.arcade, this.ball, 1, q.down, q.yl) } : {}), ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
   }
 
   /**
@@ -379,6 +386,7 @@ export class CareerSession {
     const r: PlayResult = report.result;
     const s = b.down.sim;
     this.reports.push(report);
+    if (this.arcade) this.arcade = bookHeat(this.ball, r.heat, this.arcade);
     if (this.job === "skill") this.ear = clamp(this.ear * 0.97 + report.ear, -25, 25);
     // The signature ability charges from his good plays, burns for a few snaps, then starts again from empty.
     if (this.sig) {

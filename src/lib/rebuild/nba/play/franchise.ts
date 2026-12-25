@@ -16,17 +16,18 @@ import type { GameResult, PlayEvent } from "../engine";
 import type { NbaSave } from "../save";
 import { simDay, userGameToday } from "../season";
 import { BX, type NGame } from "../types";
+import { STRETCH_CLOCK } from "./arcade";
 import { clamp } from "./court";
 import { HoopSim, HZ, toPlayer, type PPlayer, type PStat } from "./sim";
 
 /** Minutes of each quarter you play; "crunch" = only the last five minutes of the fourth. */
 export type Amount = "crunch" | 2 | 4 | 6 | 12;
-export const AMOUNTS: { v: Amount; short: string; note: string }[] = [
-  { v: "crunch", short: "Crunch time", note: "The last 5 minutes of the fourth. About 6 minutes to play." },
-  { v: 2, short: "2 min / qtr", note: "The end of every quarter. About 9 minutes to play." },
-  { v: 4, short: "4 min / qtr", note: "A third of the game, about 18 minutes to play." },
-  { v: 6, short: "6 min / qtr", note: "Half the game, about 27 minutes to play." },
-  { v: 12, short: "All 48", note: "All 48. The better part of an hour." },
+export const AMOUNTS: { v: Amount; short: string; note: string; /** The same in the arcade game, where a trip takes half as long. */ quick: string }[] = [
+  { v: "crunch", short: "Crunch time", note: "The last 5 minutes of the fourth. About 6 minutes to play.", quick: "The last 5 minutes of the fourth. About 3 minutes to play." },
+  { v: 2, short: "2 min / qtr", note: "The end of every quarter. About 9 minutes to play.", quick: "The end of every quarter. About 5 minutes to play." },
+  { v: 4, short: "4 min / qtr", note: "A third of the game, about 18 minutes to play.", quick: "A third of the game, about 9 minutes to play." },
+  { v: 6, short: "6 min / qtr", note: "Half the game, about 27 minutes to play.", quick: "Half the game, about 14 minutes to play." },
+  { v: 12, short: "All 48", note: "All 48. The better part of an hour.", quick: "All 48. About half an hour." },
 ];
 const secondsFor = (a: Amount, per: number) => (per >= 4 ? 300 : a === "crunch" ? (per === 3 ? 300 : 0) : a * 60);
 
@@ -46,6 +47,8 @@ export function startPlayed(save: NbaSave): boolean {
 export interface StretchOptions {
   ease?: number;
   lift?: [number, number];
+  /** The arcade game (arcade.ts), with the clock set so a stretch holds as many trips as it always did. */
+  arcade?: boolean;
 }
 
 export class PlayedGame {
@@ -123,6 +126,7 @@ export class PlayedGame {
       human: this.me === 0 ? [true, false] : [false, true],
       ...(this.opts.ease === undefined ? {} : { ease: this.opts.ease }),
       ...(this.opts.lift === undefined ? {} : { lift: this.opts.lift }),
+      ...(this.opts.arcade ? { arcade: { clock: STRETCH_CLOCK } } : {}),
       start: { q: e.per + 1, left: e.left, score, fouls: [Math.min(4, e.sides[0].tf), Math.min(4, e.sides[1].tf)], off: e.ball, pf, energy },
     });
   }

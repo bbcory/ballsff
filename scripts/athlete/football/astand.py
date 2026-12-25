@@ -276,13 +276,13 @@ def pocket_(high, bow, wide, hits=(), sits=(), leans=(), chop=5, lift=0.10, n=2 
 @loop
 def blSet():
     # patient: slides with him, resets his hands once and pops him
-    return pocket_(0.405, 0.42, 0.235, hits=(2.0,), leans=((0.4, -0.6), (4.3, 0.8)))
+    return pocket_(0.405, 0.42, 0.235, hits=(2.0,), leans=((0.4, -0.95), (4.3, 1.15)))
 
 
 @loop
 def blAnchor():
     # taken back on to his heels, sinks, and heaves himself up under it
-    return pocket_(0.385, 0.56, 0.25, hits=(4.6,), sits=(1.6,), leans=((3.2, 0.4),), chop=4, lift=0.12)
+    return pocket_(0.385, 0.56, 0.25, hits=(4.6,), sits=(1.6,), leans=((3.2, 0.8), (5.8, -0.6)), chop=4, lift=0.12)
 
 
 @loop

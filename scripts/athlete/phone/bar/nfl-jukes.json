@@ -1,98 +1,21 @@
 {
- "juke7L": [
-  "a joint jumps 0.16 in a frame",
-  "planted feet slide 0.39",
-  "right hand in head, big man frame 9: 3.2 in deep"
- ],
- "juke7R": [
-  "9 jerks, worst left hand 520 (ordinary man frame 10)",
-  "a joint jumps 0.18 in a frame",
-  "planted feet slide 0.76",
-  "right wrist in thigh, big man mirrored frame 4: 1.6 in deep"
- ],
- "juke8L": [
-  "37 jerks, worst right hand 521 (ordinary man mirrored frame 5)",
-  "a joint jumps 0.41 in a frame",
-  "planted feet slide 1.46",
-  "right wrist in body, ordinary man mirrored frame 9: 6.8 in deep"
- ],
- "juke8R": [
-  "31 jerks, worst left hand 611 (ordinary man mirrored frame 5)",
-  "a joint jumps 0.39 in a frame",
-  "planted feet slide 1.45",
-  "left forearm in body, ordinary man mirrored frame 10: 5.2 in deep"
- ],
- "juke9L": [
-  "21 jerks, worst right hand 483 (ordinary man mirrored frame 4)",
-  "planted feet slide 0.59",
-  "right hand in body, ordinary man mirrored frame 13: 4.7 in deep"
- ],
- "juke9R": [
-  "12 jerks, worst head 398 (ordinary man mirrored frame 3)",
-  "planted feet slide 0.93"
- ],
- "juke10L": [
-  "planted feet slide 0.60",
-  "left wrist in head, ordinary man mirrored frame 10: 4.7 in deep"
- ],
- "juke10R": [
-  "1 jerks, worst left hand 339 (ordinary man frame 3)",
-  "a joint jumps 0.21 in a frame"
- ],
- "juke11L": [
-  "a joint jumps 0.22 in a frame",
-  "planted feet slide 0.58",
-  "right wrist in thigh, slight man mirrored frame 9: 3.4 in deep"
- ],
- "juke11R": [
-  "planted feet slide 0.63",
-  "right wrist in thigh, big man frame 9: 1.1 in deep"
- ],
- "spin4L": [
-  "2 jerks, worst right hand 397 (big man mirrored frame 14)",
-  "a joint jumps 0.30 in a frame",
-  "planted feet slide 0.32",
-  "right hand in body, ordinary man mirrored frame 13: 5.7 in deep"
- ],
- "spin4R": [
-  "3 jerks, worst right hand 340 (ordinary man mirrored frame 9)",
-  "a joint jumps 0.21 in a frame"
- ],
- "spin5L": [
-  "1 jerks, worst left foot 363 (big man frame 12)",
-  "a joint jumps 0.18 in a frame",
-  "planted feet slide 0.38",
-  "right forearm in thigh, big man mirrored frame 13: 1.1 in deep"
- ],
- "spin5R": [
-  "3 jerks, worst left hand 365 (ordinary man frame 9)",
-  "a joint jumps 0.26 in a frame",
-  "left forearm in thigh, big man frame 13: 4.4 in deep"
- ],
- "truck4": [
-  "4 jerks, worst right hand 505 (big man mirrored frame 14)",
-  "a joint jumps 0.17 in a frame",
-  "right hand in body, big man mirrored frame 14: 6.2 in deep"
- ],
- "truck5": [
-  "39 jerks, worst right hand 777 (ordinary man mirrored frame 4)",
-  "a joint jumps 0.30 in a frame",
-  "left forearm in head, ordinary man frame 10: 3.3 in deep"
- ],
- "stiff3": [
-  "1 jerks, worst right hand 397 (big man frame 7)",
-  "a joint jumps 0.18 in a frame",
-  "right hand in body, big man frame 7: 6.6 in deep"
- ],
+ "juke7L": [],
+ "juke7R": [],
+ "juke8L": [],
+ "juke8R": [],
+ "juke9L": [],
+ "juke9R": [],
+ "juke10L": [],
+ "juke10R": [],
+ "juke11L": [],
+ "juke11R": [],
+ "spin4L": [],
+ "spin4R": [],
+ "truck4": [],
+ "stiff3": [],
  "stiff4": [],
  "hurdle2": [
-  "a joint jumps 0.19 in a frame",
-  "planted feet slide 0.76",
-  "right hand in thigh, ordinary man frame 6: 3.1 in deep"
+  "right fingers in thigh, big man frame 9: 3.0 in deep"
  ],
- "hurdle3": [
-  "a joint jumps 0.28 in a frame",
-  "planted feet slide 1.01",
-  "right wrist in thigh, slight man mirrored frame 6: 3.1 in deep"
- ]
+ "hurdle3": []
 }

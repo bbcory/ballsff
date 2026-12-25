@@ -13,6 +13,7 @@ import type { Note } from "@/lib/career/nba/engine/grade";
 import { CALLS, type HoopSim } from "@/lib/rebuild/nba/play/sim";
 import { GameScreen, isPaused, usePause } from "@/components/rebuild/gameday/sideways";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
 import { LEVEL_EASE, readHoopPrefs } from "@/components/rebuild/nba/gameday/prefs";
 import type { GameScreenProps } from "../../slots";
@@ -45,7 +46,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   useEffect(() => {
     if (ref.current) return;
     const lv = LEVEL_EASE[readHoopPrefs().level];
-    const game = new CareerGame(ask, { ease: lv.ease, cpu: lv.cpu });
+    const game = new CareerGame(ask, { ease: lv.ease, cpu: lv.cpu, ...(arcadeOn() ? { arcade: true } : {}) });
     ref.current = game;
     const on = game.carry();
     if (!on) setResult(game.result());
@@ -82,7 +83,8 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
       callPlay: (p) => sim.callPlay(team, p),
       contest: () => sim.contest(team),
       steal: () => sim.steal(team),
-      swap: () => undefined,
+      // (The arcade game: leave his man and take the one with the ball.)
+      swap: () => (sim.arc ? sim.swap(team) : undefined),
       take: () => undefined,
       callCover: () => undefined,
     };
@@ -102,7 +104,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
       career: () => {
         const { me, has } = mine();
         if (!me) return { big: "", top: "", low: "", cards: false };
-        if (me.side === 1) return { big: "CONTEST", top: "STEAL", low: "", cards: false };
+        if (me.side === 1) return { big: sim.arc ? "BLOCK" : "CONTEST", top: "STEAL", low: sim.arc && sim.handler()?.man !== me.i ? "TAKE BALL" : "", cards: false };
         if (sim.phase === "ft") return { big: "SHOOT", top: "", low: "", cards: false };
         return has ? { big: "SHOOT", top: "PASS", low: "MOVE", cards: ask.trust >= 55 } : { big: "SCREEN", top: "CALL", low: "CUT", cards: false };
       },

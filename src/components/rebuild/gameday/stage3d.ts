@@ -20,7 +20,8 @@ import { CUT_GOOD, freeWindow, type Ent, type PlaySim, type Ring } from "@/lib/r
 import { ABOUT, bodyShapes, capGeometry, clothBump, fontOf, hangers, hangParts, TALL, HEAD_Y, HIP, isShared, makeBones, padBody, padBuild, paintAthlete, paintHelmet, paintPlayer, SHIN, standing, THIGH, type Bones, type Paint, type Stand } from "./body3d";
 import { arcadeFootball, RELEASE } from "@/components/rebuild/athlete/football-set";
 import { catch2, cheer2, COVER_TOP, cut2, drop2, DUO, duo2, lost2, pick2, press2, release2, score2, strip2, swat2, turn2 } from "./football-moves2";
-import { likeOf, packsSoon, ready } from "@/components/rebuild/athlete/packs";
+import { runKind, runOf, stance3, type RunKind } from "./football-moves3";
+import { has, likeOf, packsSoon, ready } from "@/components/rebuild/athlete/packs";
 import { ballMove, beatenMove, bobbles, breakMove, CATCH_AT, catchMove, cheer, dropMove, gesture, idle, isFootballMove, LAID_OUT, lockMove, missMove, ONE_HAND, releaseMove, rushMove, scoreMove, staggerMove, stance, swatMove, tackleMove, throwMove, TUCK, WAIST_UP, type Man } from "./football-moves";
 import type { FootballMove } from "../athlete/football-data";
 import { heroReady, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
@@ -34,6 +35,7 @@ import { Pace, savedTier, saveTier, TIERS } from "./pace";
 import { buildStadium, type Stadium } from "./stadium3d";
 import type { Arena } from "./arcade-stadium";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { footballLook } from "@/lib/rebuild/play/looks";
 
 /** The arcade field and stadium (docs/arcade-style.md). It only comes down for somebody who has that look switched on. */
 let arcade: typeof import("./arcade-stadium") | null = null;
@@ -88,6 +90,8 @@ export interface HeadLook {
 }
 /** Which hair comes out from under a helmet: how many strands, how long, how thick. */
 const LOCKS: Record<string, readonly [number, number, number]> = { dreads: [15, 0.13, 0.015], longdreads: [17, 0.25, 0.015], updreads: [9, 0.07, 0.015], braids: [19, 0.2, 0.01], rowtails: [9, 0.12, 0.011], twists: [13, 0.07, 0.014], long: [23, 0.17, 0.016], wavy: [15, 0.06, 0.016] };
+/** A real player's long sleeve under his jersey. */
+const SLEEVE = "#1b1d22";
 const SKIN = [0x8d5a3b, 0x6b4226, 0xc68e6a, 0x4f2f1c, 0xe0ac86];
 
 const lum = (hex: string) => {
@@ -393,8 +397,9 @@ export class Rig {
     const g = bodyShapes();
     this.big = e.role.startsWith("OL") || e.role.startsWith("DL");
     this.stride = (strHash(e.id) % 628) / 100;
-    // A created player is himself; anybody else keeps a tone of his own.
-    const skin = look ? parseInt(look.skin.slice(1), 16) : (SKIN[strHash(e.p.n) % SKIN.length] as number);
+    // A created player is himself, a real one looks like himself (looks.ts); on the plain model everybody keeps a tone of his own.
+    const his = !look && arcadeOn() ? footballLook(e.p) : null;
+    const skin = look || his ? parseInt((look ?? his!).skin.slice(1), 16) : (SKIN[strHash(e.p.n) % SKIN.length] as number);
     this.seed = strHash(e.id);
     const paint = { ...m.paint, skin: `#${skin.toString(16).padStart(6, "0")}` };
     // His own build: weight picks the body, height scales it.
@@ -420,10 +425,11 @@ export class Rig {
       if (heroReady(level, true)) {
         // The modelled man, helmet and all, in one mesh.
         const c = m.paint;
-        const ap = appearanceOf({ id: e.id, ht: e.p.ht || 73, wt, look: { skin: paint.skin, ...(look?.hair ? { hair: look.hair as never } : {}), ...(look?.hero ? { hero: look.hero } : {}) } });
+        const ap = appearanceOf({ id: e.id, ht: e.p.ht || 73, wt, look: { skin: paint.skin, ...(look?.hair ? { hair: look.hair as never } : {}), ...(look?.hero ? { hero: look.hero } : his ? { hero: his.hero } : {}) } });
         const last = lastOf(e.p.n).toUpperCase();
-        const tint = !look && this.seed % 3 === 0;
-        this.man = makeHero(ath, { ap, build, gear: {}, level, seed: this.seed, kit: { body: c.jersey, edge: c.trim, ink: c.ink, word: "", num: e.p.j ?? "", name: last, shoe: c.shoe, accent: c.trim, sole: "#e4e6ea", sock: c.sock, side: strHash(c.jersey + c.trim) % 5 }, football: { pants: c.pants, stripe: c.stripe, sock: c.sock, glove: c.glove, bare: c.glove === paint.skin, helmet: m.helmet.map!.image as HTMLCanvasElement, cage: `#${(m.cage as THREE.MeshStandardMaterial).color.getHexString()}`, visor: tint ? "#0b0d12" : null, ink: c.ink, outline: c.outline } });
+        const tint = his ? his.visor : !look && this.seed % 3 === 0;
+        const bare = his?.bare || c.glove === paint.skin;
+        this.man = makeHero(ath, { ap, build, gear: {}, level, seed: this.seed, kit: { body: c.jersey, edge: c.trim, ink: c.ink, word: "", num: e.p.j ?? "", name: last, shoe: c.shoe, accent: c.trim, sole: "#e4e6ea", sock: c.sock, side: strHash(c.jersey + c.trim) % 5 }, football: { pants: c.pants, stripe: c.stripe, sock: c.sock, glove: bare ? paint.skin : c.glove, bare, ...(his && his.sleeves !== "none" ? { sleeves: { ...(his.sleeves !== "right" ? { l: SLEEVE } : {}), ...(his.sleeves !== "left" ? { r: SLEEVE } : {}) } } : {}), helmet: m.helmet.map!.image as HTMLCanvasElement, cage: `#${(m.cage as THREE.MeshStandardMaterial).color.getHexString()}`, visor: tint ? "#0b0d12" : null, ink: c.ink, outline: c.outline } });
         this.modelled = true;
         footballCloth(ath.root);
       } else {
@@ -710,7 +716,7 @@ export class Rig {
         const on = Math.hypot(c.vx, c.vy);
         const want = far > 0.9 && on > 0.7 ? Math.atan2(c.vx, c.vy) : Math.atan2(b.lx - e.x - c.x, b.ly - e.y - c.y);
         c.face ??= this.face;
-        c.face += turn(c.face, want) * Math.min(1, dt * 3.2);
+        c.face += arcadeFootball() ? clamp(turn(c.face, want) * Math.min(1, dt * 2.6), -1.7 * dt, 1.7 * dt) : turn(c.face, want) * Math.min(1, dt * 3.2);
         if (far < 0.35 && on < 0.75) c.vx = c.vy = 0;
       }
       const pile = b && !this.own ? 99 : Math.hypot(e.x + c.x - sim.ball.x, e.y + c.y - sim.ball.y);
@@ -1430,6 +1436,16 @@ export class Rig {
     const right = (e.x > HALF) === Math.cos(e.dir) >= 0;
     return hash(this.seed % 9973, Math.round(e.sx * 3)) < 0.75 ? (right ? 1 : 0) : 1;
   }
+  /** How he is running with the ball: what kind of running it is, since when, and the strides that go with it. */
+  runs: { kind: RunKind; at: number; from: number; ways: Readonly<Record<string, string>> } | null = null;
+  /** Asked every frame while he has it. He keeps one way of running for most of a second at least. */
+  runsWith(e: Ent, now: number, when: number, n: { near: number; past: number; goal: number; line: number }) {
+    const was = this.runs;
+    const from = was?.from ?? now;
+    const kind = runKind({ ...n, heavy: this.big, long: now - from }, was?.kind);
+    if (was && (was.kind === kind || now - was.at < 0.7)) return;
+    this.runs = { kind, at: now, from, ways: runOf(kind, this.about(e), this.big, when) };
+  }
   /** What there is to know about him when a move is picked. */
   about(e: Ent): Man {
     const a = (e.p.a ?? {}) as Partial<Record<string, number>>;
@@ -1589,8 +1605,9 @@ export class Rig {
     const al = clamp((vl * on - this.vy) / Math.max(o.dt, 1e-3), -12, 12);
     this.vx += (vf * on - this.vx) * Math.min(1, o.dt * 10);
     this.vy += (vl * on - this.vy) * Math.min(1, o.dt * 10);
-    const low = fight || beaten || (e.side === "d" && !pre && o.speed < 4.5 && !down) || (set && e.side === "d");
-    ath.move({ dt: o.dt, vf: vf * on, vl: vl * on, af: af * 0.8, al: al * 0.8, low, ball: false, snap: this.freshBody, clock: o.clock, seed: (this.seed % 97) / 97, turn: -turn(this.face, e.dir), rate: 12, from: this.from, arcade: arcadeFootball() ? (this.big ? "heavy" : "light") : null });
+    // (Arcade: once it is blown dead he stands up, whatever he was doing.)
+    const low = arcadeFootball() && sim.result ? false : fight || beaten || (e.side === "d" && !pre && o.speed < 4.5 && !down) || (set && e.side === "d");
+    ath.move({ dt: o.dt, vf: vf * on, vl: vl * on, af: af * 0.8, al: al * 0.8, low, ball: false, snap: this.freshBody, clock: o.clock, seed: (this.seed % 97) / 97, turn: -turn(this.face, e.dir), rate: 12, from: this.from, arcade: arcadeFootball() ? (this.big ? "heavy" : "light") : null, ...(this.runs && o.hasBall ? { run: this.runs.ways } : {}) });
     // (Also the frame after: he steps back on to the game's own ground.)
     ath.turning = !!own || this.wasOwn;
     this.wasOwn = !!own;
@@ -2420,6 +2437,11 @@ export class Stage {
 
   /** How he holds himself just now, and the small moves that come out of it. */
   private poise(sim: PlaySim, e: Ent, r: Rig) {
+    if (arcadeFootball() && sim.ball.held === e.id && !sim.ball.air && (sim.phase === "run" || (sim.phase === "live" && e !== sim.qb)) && !sim.result?.td) {
+      let near = 99;
+      for (const x of sim.ents) if (x.side !== e.side && x.pose !== "down") near = Math.min(near, Math.hypot(x.x - e.x, x.y - e.y));
+      r.runsWith(e, this.now, this.when(sim, r), { near, past: e.y, goal: 100 - sim.o.los - e.y, line: Math.min(e.x, HALF * 2 - e.x) });
+    } else if (r.runs && !sim.result?.td) r.runs = null;
     // (Which way round he stood: he stays that way.)
     if (r.held) r.was = r.held;
     r.held = null;
@@ -2430,10 +2452,14 @@ export class Stage {
     if (pre) {
       r.locked = "";
       r.apart = false;
-      if (e.pose !== "set" || r.going) return;
+      // (The front is down as rushing before the ball is snapped. Arcade: it lines up like everybody else.)
+      if ((e.pose !== "set" && !(arcadeFootball() && e.pose === "rush" && e.role.startsWith("DL"))) || r.going) return;
       if (e.id === "H") r.held = { id: "kkHold", flip: false };
       else if (e.role === "K") r.held = { id: sim.byId.has("H") ? "kkReady" : "kkPReady", flip: false };
-      else r.held = stance(e.role, e.side, m, n, { wide: line, deep: Math.abs(e.y), under: e.y > -2.5, left: (e.x < HALF) === Math.cos(e.dir) >= 0 });
+      else {
+        const at = { wide: line, deep: Math.abs(e.y), under: e.y > -2.5, left: (e.x < HALF) === Math.cos(e.dir) >= 0, goal: 100 - sim.o.los };
+        r.held = stance3(e.role, e.side, m, n, at) ?? stance(e.role, e.side, m, n, at);
+      }
       // Now and then somebody has something to say.
       const every = e.role === "QB" ? 5 : 8;
       const beat = Math.floor((this.now + (m.seed % 50) / 10) / every);
@@ -2464,7 +2490,14 @@ export class Stage {
       if (r.mood && this.over > r.moodAt && !r.going) {
         const own = this.anims[e.id] ? (this.anims[e.id]!["td"] ?? "") : undefined;
         const [w, was] = [this.when(sim, r), r.last[r.mood === "td" ? "td" : "cheer"]];
-        const id = r.mood === "td" ? ((own === undefined ? score2(m, w, was) : null) ?? scoreMove(m, w, was, own)) : (cheer2(m, w, was, r.mood, sim.ball.held === e.id) ?? cheer(m, w, was, r.mood));
+        const mood = r.mood;
+        const pick = (at: number, not: string | undefined) => (mood === "td" ? ((own === undefined ? score2(m, at, not) : null) ?? scoreMove(m, at, not, own)) : (cheer2(m, at, not, mood, sim.ball.held === e.id) ?? cheer(m, at, not, mood)));
+        let id = pick(w, was);
+        // (Never what the man beside him is doing.)
+        if (arcadeFootball() && own === undefined) {
+          const near = new Set(sim.ents.flatMap((x) => { const o = x !== e && x.side === e.side ? this.rigs.get(x.id) : undefined; return o?.doing && Math.hypot(o.spot[0] - r.spot[0], o.spot[1] - r.spot[1]) < 7 ? [o.doing] : []; }));
+          for (let k = 1; k < 5 && near.has(id); k++) id = pick(w + k * 389, id);
+        }
         r.last[r.mood === "td" ? "td" : "cheer"] = id;
         r.show(id, { in: 0.2, out: 0.35 });
         // (A score is worth more than one.)
@@ -2646,7 +2679,7 @@ export class Stage {
       if (id && mate) {
         this.paired = true;
         const o = this.rigs.get(mate.id)!;
-        const [gap, side] = DUO[id]!;
+        const [near0, side] = DUO[id]!; const wide = (x: Ent) => clamp((r.about(x).wt - 240) / 90, 0, 1) * 0.07; const gap = near0 + 0.04 + wide(e) + wide(mate); // (room for big men)
         const T = (r.tall + o.tall) / 2;
         const [[ax, ay], [bx, by]] = [r.spot, o.spot];
         const a = Math.atan2(bx - ax, by - ay);
@@ -2700,6 +2733,9 @@ export class Stage {
     const run = car && this.rigs.get(car.id);
     const when = (r: Rig) => this.when(sim, r);
     const set = (id: string, slot: string) => (this.anims[id] ? (this.anims[id]![slot] ?? "") : undefined);
+    // Arcade play (play/arcade.ts): the presses the older game doesn't have, with the moves the pack already holds.
+    if (ev === "hurdle") return !!run && run.show("hurdle", { flip: run.ballArm === 0 });
+    if (ev === "stiff") return !!run && run.show("stiff2", { flip: run.ballArm === 0 });
     if (ev === "juke" || ev === "spin" || ev === "truck" || ev === "dive") {
       if (!car || !run) return false;
       // Laid out already: a button pressed on the way down changes nothing.
@@ -2932,6 +2968,11 @@ export class Stage {
     if (res.kind === "inc" && res.by && luck < 0.5) give(res.target, "miss", 0.9);
   }
 
+  /** A man does one move of the catalogue, if it is here (the scene before a game: pregame/opening.tsx). */
+  cue(id: string, move: string, o: { flip: boolean; top: boolean; in: number }) {
+    if (has(move, "nfl")) this.rigs.get(id)?.show(move, { flip: o.flip, top: o.top, in: o.in, out: 0.3 });
+  }
+
   /** Start a one-off move on one player (the kick scene uses this; plays use `events`). */
   play(id: string, kind: string, dur: number, v = "") {
     const k = this.rigs.get(id);
@@ -2967,6 +3008,8 @@ export class Stage {
     const c = sim.phase === "run" ? sim.carrier() : sim.phase === "live" && sim.ball.held === sim.qb.id && sim.o.play.kind !== "run" ? sim.qb : undefined;
     // Which of his arms is nearer something: left if it is to his left.
     const arm = (x: number, y: number): 0 | 1 => ((x - e.x) * Math.cos(e.dir) - (y - e.y) * Math.sin(e.dir) > 0 ? 1 : 0);
+    // (Arcade: how he uses his hands is drawn, and the two stand where it was drawn for.)
+    if (arcadeFootball() && rig.lock) return;
     if (rig.lock && rig.held && !rig.doing) {
       const foe = this.rigs.get(rig.lock.foe);
       if (foe?.real) {

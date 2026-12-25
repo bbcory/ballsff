@@ -11,10 +11,13 @@
  */
 import * as THREE from "three";
 import { Finishes } from "./finishes";
-import { arcadeMoves } from "@/components/rebuild/athlete/athlete";
+import { arcadeMoves, infoOf } from "@/components/rebuild/athlete/athlete";
+import type { Move } from "@/components/rebuild/athlete/athlete-data";
 import { Room } from "./room";
-import { packsSoon } from "@/components/rebuild/athlete/packs";
-import { celebrates, feel } from "./acts";
+import { has, packsSoon } from "@/components/rebuild/athlete/packs";
+import { celebrates } from "./acts";
+import { endOf, feelOf } from "./acts2";
+import { Duo } from "./duo";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CORNER_Y, CT, clamp, lerp, smooth } from "@/lib/rebuild/nba/play/court";
 import { Arena } from "./arena3d";
@@ -1197,7 +1200,7 @@ export class Court3D {
     for (const ev of evs) {
       if (ev.k === "move" && this.rigs[ev.e]) this.rigs[ev.e]!.movedAt = ev.n;
       this.react(sim, ev);
-      if (arcadeMoves()) for (const f of feel(ev, sim.ents)) this.rigs[f.i]?.feel(f.id, f.wait, ev.n);
+      if (arcadeMoves()) for (const f of feelOf(ev, sim.ents)) this.rigs[f.i]?.feel(f.id, f.wait, ev.n);
       const f = this.finishes.see(ev, sim.ents, (i) => this.rigs[i]?.righty ?? true, arcadeMoves());
       if (f && ev.k === "gather" && this.rigs[ev.e]) this.rigs[ev.e]!.finish = f;
       const rim = this.ctx.rim;
@@ -1232,6 +1235,31 @@ export class Court3D {
     }
   }
 
+  /** Two men sharing it (duo.ts): after a big basket, a block, a foul drawn. */
+  private readonly duo = new Duo();
+  private alone: Bit | null = null;
+  private shared(sim: HoopSim, i: number, n: number, often: number, alone: Bit | null = null): boolean {
+    const a = sim.ents[i];
+    if (!a || !arcadeMoves()) return false;
+    const near = Math.min(...sim.ents.filter((o) => o !== a && o.team === a.team).map((o) => Math.hypot(o.x - a.x, o.y - a.y)));
+    const yes = this.duo.want(i, n, often, a.pl.id, near);
+    if (yes) this.alone = alone;
+    this.duo.onAlone ??= (who, at) => void (this.alone && this.rigs[who]?.act(this.alone, undefined, undefined, at));
+    return yes;
+  }
+  private together(sim: HoopSim, dt: number, holder: number) {
+    const dead = sim.phase === "dead" || sim.phase === "ft";
+    const men = sim.ents.map((e, i) => ({ x: this.wx(e.x), z: this.wz(e.y), tall: e.pl.ht / 12, wt: e.pl.wt ?? 212, free: this.rigs[i]!.idle && holder !== i && !e.shot && e.jump <= 0, going: this.rigs[i]!.pace, team: e.team, id: e.pl.id }));
+    const on = this.duo.step(men, sim.n, dead && !this.snap, dt, (id) => has(id, "nba"), (id) => (infoOf(id as Move).n - 1) / 30 / 1.12, (i, id) => this.rigs[i]!.act("cheer", undefined, id, sim.n));
+    for (const r of this.rigs) r.facing = null;
+    for (const p of on ?? []) {
+      const r = this.rigs[p.i]!;
+      r.aside.x += (p.x - r.aside.x) * p.k;
+      r.aside.z += (p.z - r.aside.z) * p.k;
+      if (p.k > 0.05) r.facing = p.yaw;
+    }
+  }
+
   /** The building and the players answer: boards, crowd, a fist pump, hands on heads. */
   private react(sim: HoopSim, ev: Ev) {
     const a = this.arena;
@@ -1239,7 +1267,7 @@ export class Court3D {
     const home = (i: number) => (sim.ents[i]?.team ?? 0) === 0;
     if (ev.k === "pass") {
       const to = sim.ents[ev.to];
-      this.rigs[ev.e]?.act("pass", to ? this.tmp.set(this.wx(to.x), 4, this.wz(to.y)) : undefined, sim.ents[ev.e]?.pl.cx?.an?.["pass"], ev.n);
+      this.rigs[ev.e]?.act("pass", to ? this.tmp.set(this.wx(to.x), 4, this.wz(to.y)) : undefined, sim.ents[ev.e]?.pl.cx?.an?.["pass"] ?? (ev.lob && arcadeMoves() ? "lob" : undefined), ev.n);
     } else if (ev.k === "reach") this.rigs[ev.e]?.act("reach", this.lastBall, undefined, ev.n);
     else if (ev.k === "release") {
       const hot = !!sim.ents[ev.e]?.hot;
@@ -1256,8 +1284,9 @@ export class Court3D {
       // (Career: after a dunk or a three he does the celebration he picked.)
       const own = big ? CELEBRATE[sim.ents[ev.e]?.pl.cx?.an?.["celebrate"] ?? ""] : undefined;
       const him = sim.ents[ev.e]?.pl.id ?? "";
-      if (own || celebrates(ev.kind, ev.pts, ev.n, him)) this.rigs[ev.e]?.act(own ?? (ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer"), undefined, own ? "own" : undefined, ev.n);
-      if (big) for (const o of sim.ents) if (o.i !== ev.e && o.team === sim.ents[ev.e]?.team && (o.i + ev.n) % 3 === 0) this.rigs[o.i]?.act("clap");
+      if (!own && this.shared(sim, ev.e, ev.n, big ? 0.45 : 0.25, ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer")) void 0;
+      else if (own || celebrates(ev.kind, ev.pts, ev.n, him)) this.rigs[ev.e]?.act(own ?? (ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer"), undefined, own ? "own" : undefined, ev.n);
+      if (big && !arcadeMoves()) for (const o of sim.ents) if (o.i !== ev.e && o.team === sim.ents[ev.e]?.team && (o.i + ev.n) % 3 === 0) this.rigs[o.i]?.act("clap");
       if (ev.kind === "dunk") this.rigs[ev.e]?.hangOn();
       if (ev.kind === "dunk") this.punch = ev.oop || ev.over !== undefined ? 1.7 : 1.25;
       if (big) a?.shout(ev.oop ? "ALLEY-OOP" : ev.kind === "dunk" ? "SLAM DUNK" : "THREE!", home(ev.e));
@@ -1270,11 +1299,14 @@ export class Court3D {
     } else if (ev.k === "steal") {
       a?.shout("STEAL!", home(ev.by));
       if (home(ev.by)) a?.cheer(0.75);
-    } else if (ev.k === "foul") this.rigs[ev.by]?.act((ev.n & 1) === 0 ? "what" : "sad");
+    } else if (ev.k === "foul") {
+      this.rigs[ev.by]?.act((ev.n & 1) === 0 ? "what" : "sad");
+      this.shared(sim, ev.on, ev.n, 0.5);
+    } else if (ev.k === "ft") this.shared(sim, ev.e, ev.n, 0.35);
     else if (ev.k === "final" && !sim.opts.start) {
       if (sim.score[0] > sim.score[1]) this.win();
       const won = sim.score[0] > sim.score[1] ? 0 : 1;
-      for (const o of sim.ents) this.rigs[o.i]?.act(o.team === won ? (o.i % 2 ? "slam" : "cheer") : o.i % 2 ? "sad" : "what");
+      for (const o of sim.ents) if (arcadeMoves()) this.rigs[o.i]?.act("cheer", undefined, endOf(o.i, o.team === won, ev.n), ev.n); else this.rigs[o.i]?.act(o.team === won ? (o.i % 2 ? "slam" : "cheer") : o.i % 2 ? "sad" : "what");
     }
   }
 
@@ -1360,11 +1392,12 @@ export class Court3D {
     if (arcadeMoves()) {
       // (Whoever has it, is shooting it or is about to catch it stays where the game has him.)
       const at = this.room.step(
-        sim.ents.map((e, i) => ({ x: this.wx(e.x), z: this.wz(e.y), w: 2.3 + clamp(((e.pl.wt ?? 212) - 180) / 100, 0, 1) * 0.4, fixed: holder === i || !!e.shot || (b.state === "pass" && b.to === i) || (this.rigs[i]!.up > 0.3 && e.jump <= 0) })),
+        sim.ents.map((e, i) => ({ x: this.wx(e.x), z: this.wz(e.y), w: 2.3 + clamp(((e.pl.wt ?? 212) - 180) / 100, 0, 1) * 0.4, fixed: holder === i || !!e.shot || (b.state === "pass" && b.to === i) || (this.rigs[i]!.up > 0.3 && e.jump <= 0), star: e.shot?.kind === "layup" || e.shot?.kind === "dunk" })),
         dt,
         this.snap || this.swing <= dt,
       );
-      at.forEach((p, i) => ([this.rigs[i]!.aside.x, this.rigs[i]!.aside.z] = [p.x, p.z]));
+      at.forEach((p, i) => Object.assign(this.rigs[i]!.aside, { x: p.x, z: p.z, vx: this.room.by[i]!.x, vz: this.room.by[i]!.z }));
+      this.together(sim, dt, holder);
     }
     for (let i = 0; i < sim.ents.length; i++) {
       const e = sim.ents[i]!;

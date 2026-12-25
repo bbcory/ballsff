@@ -6,7 +6,7 @@ sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(os.path
 import astand
 
 astand.make()
-import arcade, atackle, pack, tackle
+import arcade, atackle, pack, settle, tackle
 from kit import *
 
 CACHE = os.path.join(REPO, "../source/football/cache")
@@ -24,7 +24,7 @@ def kept(k, f, src):
 
 def make(name):
     M = __import__(f"pk_{name}")
-    src = F(f"pk_{name}.py", "kit.py", "phys.py", "act.py", "amoves.py", "arcade.py", "atackle.py", "tackle.py")
+    src = F(f"pk_{name}.py", "kit.py", "phys.py", "act.py", "amoves.py", "astand.py", "arcade.py", "atackle.py", "tackle.py")
     out = {}
     for k, (f, like, title) in M.MOVES.items():
         if f is None or getattr(f, "hit", False):
@@ -35,7 +35,7 @@ def make(name):
             f.__name__ = k
             r = kept(k, lambda: arcade.raw(f)(), src)
             men, ground_ = r if isinstance(r, list) else [r], getattr(f, "ground", False)
-        men = [dict(m) for m in men]
+        men = [settle.settle(m) for m in men]
         men[0].update(like=like, name=title, **({"ground": True} if ground_ else {}))
         for m in men[1:]:
             m["ground"] = ground_
@@ -47,5 +47,5 @@ def make(name):
 
 if __name__ == "__main__":
     a = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
-    for x in a or ["jukes", "tackles"]:
+    for x in a or ["jukes", "line", "tackles"]:
         make(x)

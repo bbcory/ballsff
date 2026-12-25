@@ -5,6 +5,8 @@ from kit import *
 BODY = {
     "slight": dict(hips=(0.083, 0.056, 0.054), spine=(0.084, 0.050, 0.050), chest=(0.104, 0.057, 0.068), thigh=0.046, shin=0.040),
     "big": dict(hips=(0.110, 0.079, 0.100), spine=(0.118, 0.083, 0.098), chest=(0.110, 0.070, 0.076), thigh=0.056, shin=0.044),
+    # (what hands are kept clear of: between the two, about the widest man who runs and catches)
+    "wide": dict(hips=(0.130, 0.095, 0.115), spine=(0.135, 0.095, 0.112), chest=(0.121, 0.081, 0.086), thigh=0.068, shin=0.050),
     "line": dict(hips=(0.150, 0.111, 0.130), spine=(0.152, 0.107, 0.127), chest=(0.134, 0.092, 0.097), thigh=0.080, shin=0.056),
 }
 SPAN = dict(hips=(-0.045, 0.069), spine=(0.0, 0.090), chest=(0.0, 0.125))

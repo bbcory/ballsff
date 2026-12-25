@@ -1,0 +1,3 @@
+#!/bin/bash
+# The packs still being worked on, and nothing else: about half a minute. bash heavy.sh bash scripts/athlete/hoops2/quick.sh nba-cheer nfl-runs …
+cd "$(dirname "$0")/../../.."; for p in "$@"; do bun scripts/athlete/bar.ts $p | grep -E "FAIL|of .* pass"; done

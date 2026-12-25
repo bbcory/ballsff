@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "b0355fa7",
-  bytes: 104880,
+  file: "29d1dcf2",
+  bytes: 104856,
   like: {
     ctPunch: "ctChest",
     ctBelly: "ctChest",

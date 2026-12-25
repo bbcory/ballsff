@@ -3,21 +3,18 @@
  "pgCrowd": [],
  "pgToss": [],
  "pgShag": [],
- "pgQuad": [],
- "pgToes": [
-  "a joint jumps 0.16 in a frame",
-  "right forearm in thigh, ordinary man mirrored frame 60: 3.7 in deep"
+ "pgQuad": [
+  "left elbow in body, big man mirrored frame 14: 1.3 in deep"
  ],
+ "pgToes": [],
  "pgLunge": [],
  "pgCircles": [],
- "pgKnees": [
-  "planted feet slide 0.31"
- ],
+ "pgKnees": [],
  "pgLoose": [],
  "pgRing": [],
  "pgSpeech": [],
  "pgCoin": [
-  "left hand in body, big man frame 87: 1.7 in deep"
+  "left elbow in body, big man frame 11: 1.7 in deep"
  ],
  "pgAnthem": [],
  "pgLine": [],

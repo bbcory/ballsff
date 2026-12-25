@@ -10,7 +10,29 @@ from arcade import BALL
 from arcade_moves import FL, OUT, READY, act, free, held, out
 from bodymath import *
 from hoops import curve
-from rim import AFTER, BOTH, FREE, OUTR, X, Y, Z, flip
+from rim import AFTER, BOTH, OUTR, X, Y, Z, flip
+
+
+# ── what the empty arm does: always bent, always for something. (How high is for a man standing up straight: `finish` lets it
+# come down with him, or in a crouch it would be up by his ears.)
+def _free(place, fingers, palm):
+    def go(x, u, R, N, E):
+        a, b, c = rim._end(x, N, E)
+        f = lambda v: (x * v[0], v[1], v[2])
+        return [(0, f(place[0])), (R, f(place[1])), (N - 1, (x * 0.22, 0.66, 0.15)), *a], [(0, f(fingers)), (R, f(fingers)), *b], [(0, f(palm)), (R, f(palm)), *c]
+
+    return go
+
+
+FREE = {
+    # a forearm up between the ball and his man
+    "shield": _free(((0.18, 0.78, 0.24), (0.18, 0.80, 0.25)), (-0.25, 0.85, 0.45), (0.1, -0.35, 0.95)),
+    # low and in front of his hip, palm down, for balance
+    "out": _free(((0.25, 0.66, 0.19), (0.27, 0.70, 0.14)), (0.15, 0.25, 0.95), (-0.25, -0.95, 0.2)),
+    # open wide, the hand up: look at this
+    "wing": _free(((0.27, 0.74, 0.17), (0.32, 0.86, 0.06)), (0.30, 0.88, 0.30), (0.1, -0.25, 0.95)),
+    "down": rim.FREE["down"],
+}
 
 SLAM = [False]
 big = lambda v, k, most=0.62: float(np.clip(v * k, -most, most))
@@ -44,8 +66,8 @@ def plant(m, s, x, keys, turn, n, L, N):
     m.place(s, rot(axis(Y, turn), at) + m.h * [1, 0, 1], pit, turn, 0.45)
 
 
-def finish(C, base, L, Rl, N, E, ball, right, left, legs, hips=(), spine=(), chest=(), at=(), lead="n", ends="snap", rests=None, off="out", look=(0, 1.35, 0.9), land="soft", low=0.475, two=False, own=False, hold=2, still=False):
-    """Takes what rim.finish takes."""
+def finish(C, base, L, Rl, N, E, ball, right, left, legs, hips=(), spine=(), chest=(), at=(), lead="n", ends="snap", rests=None, off="out", look=(0, 1.35, 0.9), land="soft", low=0.475, two=False, own=False, hold=2, still=False, hop=0):
+    """Takes what rim.finish takes. `hop`: (off both feet) comes in through the air and lands on that frame."""
     n = E + 1
     if SLAM[0]:
         # Cocked early, held there, then all of it at once: what came evenly before the rim comes in the last few frames.
@@ -61,7 +83,9 @@ def finish(C, base, L, Rl, N, E, ball, right, left, legs, hips=(), spine=(), che
     path = curve(at, n) if at else np.zeros((n, 3))
     if two or still:
         ks = [(0, 0.45, 0.28), (L - 7, 0.44, 0.30), (L - 3, 0.335 if 8 < L <= 10 else 0.42, 0.52 if 8 < L <= 10 else 0.3), (L, 0.545, 0.05)]
-    else:
+    if hop:
+        ks = [(0, 0.52, 0.20), (hop * 0.5, 0.70, 0.02), (hop, 0.49, 0.20), (hop + 2.5, 0.37, 0.46), (L, 0.545, 0.05)]
+    elif not (two or still):
         ks = [(0, 0.475, 0.30), (L - 7, 0.46, 0.32), (L - 3, 0.375, 0.42), (L, 0.55, 0.0)]
     ks += [(L + 4, 0.562, 0.0), (N - 1, 0.55, 0.06), (N + 4, 0.385, 0.42), (N + 8, 0.43, 0.32), (E, 0.455, 0.25)]
     body = curve([(k[0], k[1:]) for k in ks], n)
@@ -80,7 +104,7 @@ def finish(C, base, L, Rl, N, E, ball, right, left, legs, hips=(), spine=(), che
     w = 0.215 if land == "wide" else 0.18
     if two or still:
         for s, x, i, zz in (("n", -1, 1, z[0]), ("p", 1, 3, z[1])):
-            plant(m, s, x, [(0, (x * 0.17, FL, 0.03 * x), 0), (L * 0.6, (x * 0.17, FL, 0.03 * x), 0.1), (L, (x * 0.15, FL + 0.07, -0.01), 0.95), *[(a[0], a[i], a[i + 1]) for a in air], (N - 2, (x * (w - 0.01), 0.07, zz), 0.45), (N, (x * w, FL, zz), 0), (E, (x * w, FL, zz), 0)], turn, n, L, N)
+            plant(m, s, x, [*([(0, (x * 0.12, FL + 0.08, -0.12 + 0.04 * x), 0.9), (hop * 0.5, (x * 0.19, FL + 0.24, -0.10), 0.8), (hop - 1.5, (x * 0.25, FL + 0.08, 0.04), 0.1), (hop, (x * 0.25, FL, 0.02 * x), 0), (hop + 3, (x * 0.25, FL, 0.02 * x), 0)] if hop else [(0, (x * 0.17, FL, 0.03 * x), 0), (L * 0.6, (x * 0.17, FL, 0.03 * x), 0.1)]), (L, (x * 0.15, FL + 0.07, -0.01), 0.95), *[(a[0], a[i], a[i + 1]) for a in air], (N - 2, (x * (w - 0.01), 0.07, zz), 0.45), (N, (x * w, FL, zz), 0), (E, (x * w, FL, zz), 0)], turn, n, L, N)
     else:
         strides(m, L, "p" if lead == "n" else "n", air, z, turn, n, N, w)
         G, P = fk(m.q, m.h)
@@ -125,6 +149,10 @@ def finish(C, base, L, Rl, N, E, ball, right, left, legs, hips=(), spine=(), che
         x, fl = (-1, lambda v: v) if s == "n" else (1, flip)
         end = rot(inv(axis(Y, turn[Rl : Rl + 1])), m.ball[Rl][None])[0]
         after = AFTER[ends](end, x, Rl, N, E) if until >= Rl else FREE[off](x, until, Rl, N, E)
+        if until < Rl:
+            pl = curve(after[0], n)
+            pl[:, 1] += np.clip(m.h[:, 1] - 0.55, -0.2, 0.04) * np.clip((N - np.arange(n)) / 4, 0, 1)
+            after = ([(i, tuple(pl[i])) for i in range(n)], *after[1:])
         m.carry(s, [(k[0], fl(k[1][0]), fl(k[1][1]), fl(k[2])) for k in keys], until, after, hold if until >= Rl else 4, axis(Y, turn), own)
     away = np.abs((turn + np.pi) % (2 * np.pi) - np.pi)
     m.head([(0, (0, 1.6, 2.2)), (Rl, look), (N, (0, 1.3, 2)), (E, (0, 1.0, 4))], smooth(0.92 * np.clip((1.9 - away) / 0.8, 0, 1), 1))

@@ -73,6 +73,7 @@ const SHOW = (
     ["d_poster", (p, s) => when(p.a.ath >= 72, 2, 0.4) * when(s.quick, 0.6, 1), 0.45],
     ["d_torch", (p, s) => when(p.a.ath >= 74, 1.8, 0.2) * when(s.fast, 1.8, 1), 0.3],
     ["d_walk", (p, s) => when(p.a.ath >= 80 && !big(p), 1.6) * when(s.fast, 2.2, 0.6) * when(s.quick, 0, 1), 0.25],
+    ["d_360", (p, s) => when(p.a.ath >= 82 && !big(p), 1.6) * when(s.fast, 2.2, 0.5) * when(s.quick, 0, 1), 0.2],
     ["d_legs", (p, s) => when(p.a.ath >= 86 && !big(p), 1.5) * when(s.fast, 2.4, 0.4) * when(s.quick, 0, 1), 0.2],
     ["d_pump", (p, s) => when(p.a.ath >= 74, 1.5, 0.3) * when(s.quick, 0.4, 1), 0.3],
     ["d_switch", (p, s) => when(p.a.hnd >= 66, 1.4, 0.2) * when(s.quick, 0.3, 1), 0.3],
@@ -108,12 +109,30 @@ export const LAYUPS: Row[] = [
   { id: "l_switch", w: (p, s) => when(p.a.hnd >= 66 && !big(p), 1.3, 0.2) * when(s.quick, 0.5, 1), left: true },
 ];
 
+/** The arcade's own layups (pack nba-layups, scripts/athlete/anim/arcade_layups.py). */
+const LAID = (
+  [
+    ["l_sweep", (p, s) => when(big(p), 1.6, 1.2) * when(s.wide > 25, 1.6, 0.8)],
+    ["l_hang", (p, s) => when(p.a.ath >= 74, 1.7, 0.6) * when(s.quick, 0.5, 1)],
+    ["l_offer", (p, s) => when(big(p), 0.5, 1.4) * when(s.fast, 2, 0.8)],
+    ["l_two", (p, s) => when(big(p), 1.8, 0.6) * when(s.quick || s.put, 1.8, 1) * when(s.fast, 0.4, 1)],
+    ["l_drop", (p, s) => when(small(p), 1.5, 0.8) * when(s.fast, 0.3, 1)],
+    ["l_runner", (p, s) => when(small(p), 1.6, when(big(p), 0.4, 1)) * when(s.quick, 0.5, 1)],
+    ["l_duck", (p, s) => when(big(p), 0.4, 1.4) * when(s.fast, 0.7, 1)],
+    ["l_blind", (p, s) => when(s.wide > 30, 2, 0.4) * when(big(p), 0.4, 1)],
+    ["l_rock", (p, s) => when(p.a.hnd >= 68 && !big(p), 1.4, 0.3) * when(s.fast, 1.5, 0.8) * when(s.quick, 0.4, 1)],
+    ["l_inside", () => 1.2, true],
+    ["l_360", (p, s) => when(p.a.ath >= 80 && !big(p), 1.3) * when(s.fast, 1.8, 0.4) * when(s.quick, 0, 1)],
+  ] as [string, Row["w"], true?][]
+).map(([id, w, left]): Row => ({ id: id as Move, w, ...(left ? { left } : {}) }));
 /** The ones with steps in them: only when the game gives him the time on the floor for it (shot.ts FEET). */
 export const STEPS: Row[] = [
   { id: "l_euro", w: () => 1, left: true },
   { id: "l_hop", w: () => 1 },
   { id: "l_spin", w: () => 1, left: true },
 ];
+/** The arcade's own of those: the ball stays in the hand he dribbled it with. */
+const STEPPED = new Map((["l_euro", "l_hop", "l_spin"] as Move[]).map((id) => [id, { id: `${id}2` as Move, w: () => 1 } as Row]));
 /** Career: the set he picked is what shows, every time. A set with room in it still varies inside itself. */
 const CHOSEN: Record<string, Move[]> = {
   one: ["d_one", "d_glide", "d_base"],
@@ -207,7 +226,7 @@ export function roll(...of: (string | number)[]): number {
 export function pickFinish(p: PPlayer, s: Scene, righty: boolean, st = "", not: readonly string[] = [], arcade = false): Finish {
   if (s.kind === "jumper" || s.kind === "ft") return pickShot(p, s, righty, st, not[0], arcade);
   const set = s.foot ? ([`l_${s.foot}`] as Move[]) : CHOSEN[st];
-  const rows = set ? set.map((id) => ROW.get(id)!) : s.kind === "layup" ? (p.cx ? PLAIN_LAY.map((id) => ROW.get(id)!) : LAYUPS) : s.oop ? OOPS : s.put ? PUTS : arcade ? [...DUNKS, ...SHOW] : DUNKS;
+  const rows = set ? set.map((id) => (arcade && STEPPED.get(id)) || ROW.get(id)!) : s.kind === "layup" ? (p.cx ? PLAIN_LAY.map((id) => ROW.get(id)!) : arcade ? [...LAYUPS, ...LAID] : LAYUPS) : s.oop ? OOPS : s.put ? PUTS : arcade ? [...DUNKS, ...SHOW] : DUNKS;
   // Everybody leans to a few of his own.
   const at = rows.map((r) => ({ r, w: (set ? 1 : r.w(p, s)) * (0.45 + 1.4 * roll(p.id, r.id)) }));
   let open = at.filter((x) => x.w > 0);

@@ -22,9 +22,9 @@ void main() {
 }`;
 
 export const GROUND_FRAG = `varying vec2 vP; varying vec3 vW; varying float vFar;
-uniform sampler2D uMarks;
+uniform sampler2D uMarks, uTurf;
 uniform vec3 uWalk, uHome, uHome2, uAway, uNear, uFarC, uGrassA, uGrassB, uFlash, uShade, uPartyCol, uLampCol, uSunCol;
-uniform float uTime, uHype, uTufts, uQuiet, uParty, uMow, uZone, uWet, uSnow;
+uniform float uTime, uHype, uQuiet, uParty, uMow, uZone, uWet, uSnow;
 uniform vec2 uPool, uPlay; uniform vec4 uSpots[ 3 ]; uniform vec3 uTowers[ 8 ];
 #include <common>
 #include <packing>
@@ -39,35 +39,32 @@ float bands( float t, float f ) { return clamp( ( 0.25 - abs( fract( t * 0.5 ) -
 float ink( float a ) { return clamp( ( a - 0.5 ) / max( fwidth( a ), 0.02 ) + 0.5, 0.0, 1.0 ); }
 float hash2( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1130 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.y * 17.0 ); }
 float soft2( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( hash2( i ), hash2( i + vec2( 1.0, 0.0 ) ), f.x ), mix( hash2( i + vec2( 0.0, 1.0 ) ), hash2( i + 1.0 ), f.x ), f.y ); }
-float blade( vec2 p, vec2 b, float w ) { float h = clamp( dot( p, b ) / dot( b, b ), 0.0, 1.0 ); return length( p - b * h ) - w * ( 1.0 - h ); }
 void main() {
   vec2 p = vP, f = max( fwidth( vP ), vec2( 1e-4 ) );
   vec3 V = normalize( cameraPosition - vW );
   float ax = abs( p.x ), W = ${HALF.toFixed(4)}, end = max( - p.y, p.y - 100.0 ), out_ = max( ax - W, end - 10.0 ), fo = max( f.x, f.y * step( ax - W, end - 10.0 ) );
   float inside = step( out_, 0.0 ), calm = clamp( 1.0 - f.y * 0.5, 0.0, 1.0 ), zone = over( end, f.y );
-  // ---- grass. Which way each strip lies: light when it leans away from you, dark when it leans at you, so the field turns as you move.
-  float t = p.y / ( uMow > 0.5 && uMow < 1.5 ? 10.0 : 5.0 ) + 40.0, s = bands( t, f.y / 10.0 );
-  if ( uMow > 1.5 && uMow < 2.5 ) { float c2 = bands( p.x / 5.33 + 40.5, f.x / 10.6 ); s = s * c2 + ( 1.0 - s ) * ( 1.0 - c2 ); }
-  if ( uMow > 2.5 ) s = bands( ( p.y + p.x * 0.42 ) / 5.0 + 40.0, ( f.y + f.x * 0.42 ) / 10.0 );
+  // ---- grass. One small picture of real blades, laid at two sizes and turned so it never shows a pattern; far off it melts into
+  // its own average, so nothing sparkles. r = the light on the blades, g = how thick it grows, b = tone over a yard or two.
+  vec3 t1 = texture2D( uTurf, p / 1.9 ).rgb, t2 = texture2D( uTurf, vec2( p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8 ) / 5.3 + 0.37 ).rgb, t3 = texture2D( uTurf, p / 47.0 + 0.11 ).rgb;
+  float bl = t1.r * 0.72 + t2.r * 0.28 - 0.5, thick = t1.g * 0.6 + t2.g * 0.4, tone = t3.b * 0.65 + t2.b * 0.35 - 0.5;
+  // Everything painted on it, and where one mown strip meets the next, has the blades' own ragged edge.
+  vec2 rag = ( vec2( t1.g, t1.r ) - 0.5 ) * 0.045 * calm; p += rag;
+  // Which way each strip lies: light when it leans away from you, dark when it leans at you, so the field turns as you move.
+  float t = p.y / ( uMow > 0.5 && uMow < 1.5 ? 10.0 : 5.0 ) + 40.0, s = bands( t, f.y / 10.0 + 0.012 );
+  if ( uMow > 1.5 && uMow < 2.5 ) { float c2 = bands( p.x / 5.33 + 40.5, f.x / 10.6 + 0.012 ); s = s * c2 + ( 1.0 - s ) * ( 1.0 - c2 ); }
+  if ( uMow > 2.5 ) s = bands( ( p.y + p.x * 0.42 ) / 5.0 + 40.0, ( f.y + f.x * 0.42 ) / 10.0 + 0.012 );
   float lean = s * 2.0 - 1.0;
-  vec3 grass = mix( uGrassB, uGrassA, s * 0.42 + 0.29 ) * ( 1.0 + lean * V.z * 0.3 );
-  // Clumps, a yard or two across: the light catches them one way and misses them the other.
-  float cl = soft2( p * vec2( 0.62, 0.4 ) + 7.0 ), cl2 = soft2( p * vec2( 0.62, 0.4 ) + 7.0 + vec2( 0.22, 0.3 ) );
-  grass *= 1.0 + ( cl - cl2 ) * 0.42 * calm;
-  // Shine: a wide soft glare where the grass lies toward the lamps, strongest at a low angle.
+  vec3 grass = mix( uGrassB, uGrassA, s * 0.5 + 0.25 ) * ( 1.0 + lean * V.z * 0.2 );
+  // Tone: a little yellower here, a little bluer there; a little worn down the middle, where the game is played.
+  grass *= vec3( 1.0 + tone * 0.62, 1.0 + tone * 0.3, 1.0 - tone * 0.16 );
+  float worn = smoothstep( 0.02, 0.3, tone + 0.1 * exp( - ax * ax / 60.0 ) ) * exp( - ax * ax / 190.0 ) * inside;
+  grass = mix( grass, vec3( 0.155, 0.185, 0.062 ), worn * 0.3 );
+  // The blades: lit tips, dark between them. The strips that lean away show more tip.
+  grass *= ( 0.62 + 0.42 * thick + 0.16 ) * ( 1.0 + bl * ( 1.25 + 0.25 * lean * V.z ) );
+  // Shine: a wide soft glare where the grass lies toward the lamps, strongest at a low angle, broken up by the blades.
   float graze = pow( 1.0 - max( 0.0, V.y ), 3.0 );
-  grass += uLampCol * vec3( 0.36, 0.5, 0.3 ) * graze * ( 0.1 + 0.1 * lean * V.z ) * smoothstep( 40.0, 4.0, ax );
-  // Short grass near the camera: small tufts of three blades, all one shape.
-  float near = uTufts * smoothstep( 0.075, 0.02, f.y ) * inside;
-  if ( near > 0.0 ) {
-    for ( int k = 0; k < 2; k ++ ) {
-      vec2 g = p / vec2( 1.05, 1.5 ) + float( k ) * vec2( 0.5, 0.37 ) + 60.0, id = floor( g ); float h = hash2( id + float( k ) * 91.0 );
-      if ( h > 0.62 ) continue;
-      vec2 q = ( fract( g ) - vec2( 0.3 + 0.4 * fract( h * 57.0 ), 0.22 + 0.2 * fract( h * 91.0 ) ) ) * vec2( 1.05, 1.5 );
-      float d = min( blade( q, vec2( 0.02, 0.62 ), 0.05 ), min( blade( q, vec2( -0.17, 0.42 ), 0.045 ), blade( q, vec2( 0.18, 0.46 ), 0.045 ) ) );
-      grass = mix( grass, grass * ( k == 0 ? vec3( 1.5, 1.32, 1.3 ) : vec3( 0.58, 0.74, 0.78 ) ), clamp( 0.5 - d / max( f.x, f.y * 0.6 ), 0.0, 1.0 ) * near * 0.75 );
-    }
-  }
+  grass += uLampCol * vec3( 0.34, 0.42, 0.24 ) * graze * ( 0.085 + 0.07 * lean * V.z ) * ( 0.75 + bl * 1.6 ) * smoothstep( 40.0, 4.0, ax );
   vec3 c = grass;
   // ---- end zones, each place its own pattern in the team's two tones, over the same clumps.
   vec3 team = p.y > 50.0 ? uFarC : uNear;
@@ -75,15 +72,15 @@ void main() {
     : uZone < 1.5 ? abs( bands( p.x / 2.665 + 60.0, f.x / 5.3 ) - bands( p.y / 2.5 + 60.0, f.y / 5.0 ) )
     : uZone < 2.5 ? bands( ( p.y + ax * 0.55 ) / 2.2 + 60.0, ( f.y + f.x * 0.55 ) / 4.4 )
     : over( min( min( end, 10.0 - end ), W - ax ) - 1.1, max( f.x, f.y ) );
-  c = mix( c, team * mix( 0.56, 0.92, pat ) * ( 1.0 + ( cl - cl2 ) * 0.4 * calm ), zone );
+  c = mix( c, team * mix( 0.64, 0.86, pat ) * ( 0.8 + 0.3 * thick + bl * 0.95 ), zone );
   // ---- paint. Numbers, names and the mark at midfield: a dark edge, white, the home color.
   vec2 uv = vec2( p.x / ( W * 2.0 ) + 0.5, ( p.y + 10.0 ) / 120.0 );
   vec3 m = texture2D( uMarks, uv ).rgb * inside;
   float my = p.y - 50.0, crest = step( ax, 5.4 - max( 0.0, - my - 2.6 ) * 0.55 ) * step( abs( my ), 3.7 );
   c = mix( c, uHome * 0.8, crest );
-  c = mix( c, mix( c * vec3( 0.1, 0.16, 0.24 ), vec3( 0.0, 0.008, 0.04 ), zone ), ink( m.g ) * 0.92 );
+  c = mix( c, mix( c * vec3( 0.1, 0.16, 0.24 ), vec3( 0.0, 0.008, 0.04 ), zone ), ink( m.g ) * mix( 0.62, 0.86, zone ) );
   float white = ink( m.r ), blue = ink( m.b );
-  c = mix( c, mix( vec3( 0.86, 0.9, 0.92 ), grass * 1.25 + 0.17, uQuiet * ( 1.0 - zone ) ), white );
+  c = mix( c, mix( vec3( 0.80, 0.83, 0.82 ), grass * 1.25 + 0.17, uQuiet * ( 1.0 - zone ) ), white );
   c = mix( c, uHome * mix( 1.0, 0.72, step( 0.0, p.x + ( p.y - 50.0 ) * 0.35 ) ), blue );
   // Lines: every five yards, hashes every yard, fat goal lines. The same numbers a hand's width over throw a shadow: the paint is thick.
   float play = over( - end + 0.05, f.y ), hx = min( abs( ax - W * 0.24 ), abs( ax - W + 1.0 ) ), under[ 2 ];
@@ -95,16 +92,19 @@ void main() {
   float taken = ( 1.0 - crest ) * ( 1.0 - max( blue, ink( m.g ) * 0.85 ) ), line = under[ 0 ] * taken * inside;
   vec3 mo = texture2D( uMarks, uv + vec2( -0.05 / ( W * 2.0 ), 0.075 / 120.0 ) ).rgb * inside;
   float lip = clamp( max( under[ 1 ] * taken * inside, ink( mo.r ) * ( 1.0 - ink( mo.b ) ) ) - max( line, white ), 0.0, 1.0 ) * calm;
-  c *= 1.0 - 0.55 * lip;
-  c = mix( c, vec3( 0.88, 0.92, 0.95 ), line );
-  // Paint soaks up the light the blades would throw back: a trace of the grass shows through it, no shine.
-  c *= 1.0 - max( line, white ) * ( 0.07 - ( cl - cl2 ) * 0.25 ) * calm;
+  c *= 1.0 - 0.22 * lip;
+  c = mix( c, vec3( 0.80, 0.83, 0.82 ), line * 0.96 );
+  // Paint is on the blades, not over them: they still catch the light, and here and there the green comes through.
+  float pt = max( max( line, white ), blue * ( 1.0 - white ) );
+  c = mix( c, mix( grass, c, 0.93 ) * ( 0.96 + bl * 0.5 + 0.1 * thick ), pt * ( 0.35 + 0.65 * calm ) );
+  c = mix( c, grass, pt * smoothstep( 0.4, 0.2, thick + bl * 0.5 ) * 0.22 * calm );
   // ---- outside: a fat white border, a stripe of the second color, then the walk round the field.
   float o = over( out_, fo );
   vec3 walk = mix( uWalk, vec3( 0.03, 0.035, 0.13 ), over( out_ - 4.4, fo ) );
   walk *= 1.0 + 0.16 * bands( ( out_ > 4.4 ? ( p.x + p.y ) : p.y * 1.0 ) / 3.0 + 60.0, ( f.x + f.y ) / 6.0 );
+  walk *= 0.88 + bl * 0.35 + 0.12 * thick;
   walk = mix( walk, uHome2 * 0.85, ln( out_ - 4.4, 0.34, fo ) );
-  vec3 rim = mix( vec3( 0.66, 0.72, 0.84 ), uHome2 * 0.8, over( out_ - 1.35, fo ) );
+  vec3 rim = mix( vec3( 0.7, 0.75, 0.82 ) * ( 0.9 + bl * 0.5 + 0.16 * thick ), uHome2 * 0.8 * ( 0.9 + bl * 0.4 + 0.12 * thick ), over( out_ - 1.35, fo ) );
   rim = mix( rim, walk, over( out_ - 1.85, fo ) );
   c = mix( c, rim, o );
   if ( uSnow > 0.0 ) { float drift = soft2( p * 0.33 ) * 0.6 + soft2( p * 0.9 + 3.0 ) * 0.4; c = mix( c, vec3( 0.8, 0.86, 1.0 ), smoothstep( 0.42, 0.62, drift + min( out_ - 2.0, 9.0 ) * 0.05 ) * smoothstep( 1.0, 3.5, out_ ) * 0.9 ); }
@@ -148,17 +148,75 @@ void main() {
   gl_FragColor = vec4( mix( c, haze( c, vFar + 8.0 ), mix( 0.55, 1.0, o ) ), 1.0 );
 }`;
 
+let sod: THREE.DataTexture | null = null;
+/** A small square of turf that repeats: thousands of short blades leaning mostly one way. Made once, the first time it's needed. */
+function turf(): THREE.DataTexture {
+  if (sod) return sod;
+  const N = 256;
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // Soft noise that meets itself at the edges.
+  const cloud = (cells: number) => {
+    const at = Float32Array.from({ length: cells * cells }, rnd);
+    const row = Array.from({ length: N }, (_, i) => {
+      const f = (i / N) * cells;
+      const k = f - Math.floor(f);
+      return [Math.floor(f) % cells, (Math.floor(f) + 1) % cells, k * k * (3 - 2 * k)] as const;
+    });
+    return (x: number, y: number) => {
+      const [x0, x1, u] = row[x]!;
+      const [y0, y1, v] = row[y]!;
+      const a = at[y0 * cells + x0]! * (1 - u) + at[y0 * cells + x1]! * u;
+      const b = at[y1 * cells + x0]! * (1 - u) + at[y1 * cells + x1]! * u;
+      return a * (1 - v) + b * v;
+    };
+  };
+  const [c1, c2, c3, c4] = [cloud(5), cloud(13), cloud(29), cloud(3)];
+  const light = new Float32Array(N * N).fill(0.3);
+  for (let i = 0; i < 4200; i++) {
+    // One blade: dark at the root, bright at the tip, drawn over the ones before it.
+    const [x, y, len] = [rnd() * N, rnd() * N, 9 + rnd() * 14];
+    const lean = (rnd() - 0.5) * 1.5 + (c1(x | 0, y | 0) - 0.5) * 1.6;
+    const [dx, dy] = [Math.sin(lean), Math.cos(lean)];
+    const tip = 0.42 + rnd() * 0.5;
+    const wide = rnd() < 0.25 ? 2 : 1;
+    for (let k = 0; k < len; k++) {
+      const v = 0.2 + (tip - 0.2) * (k / len) ** 0.8;
+      const [px, py] = [Math.floor(x + dx * k) & (N - 1), Math.floor(y + dy * k) & (N - 1)];
+      light[py * N + px] = v;
+      if (wide > 1 && k < len * 0.75) light[py * N + ((px + 1) & (N - 1))] = v * 0.86;
+    }
+  }
+  const mean = light.reduce((a, b) => a + b, 0) / light.length;
+  const d = new Uint8Array(N * N * 4);
+  for (let y = 0, i = 0; y < N; y++)
+    for (let x = 0; x < N; x++, i++) {
+      d[i * 4] = Math.max(0, Math.min(255, (0.5 + (light[i]! - mean) * 1.15) * 255));
+      d[i * 4 + 1] = (c2(x, y) * 0.6 + c3(x, y) * 0.4) * 255;
+      d[i * 4 + 2] = (c4(x, y) * 0.45 + c1(x, y) * 0.35 + c2(x, y) * 0.2) * 255;
+      d[i * 4 + 3] = 255;
+    }
+  sod = new THREE.DataTexture(d, N, N);
+  sod.wrapS = sod.wrapT = THREE.RepeatWrapping;
+  sod.magFilter = THREE.LinearFilter;
+  sod.minFilter = THREE.LinearMipmapLinearFilter;
+  sod.generateMipmaps = true;
+  sod.anisotropy = 4;
+  sod.needsUpdate = true;
+  return sod;
+}
 const c = (h: string) => ({ value: new THREE.Color(h) });
 export const groundUniforms = () => ({
   uMarks: { value: null as THREE.Texture | null },
+  uTurf: { value: turf() },
   uWalk: c("#fff"),
   uHome: c("#fff"),
   uHome2: c("#fff"),
   uAway: c("#fff"),
   uNear: c("#fff"),
   uFarC: c("#fff"),
-  uGrassA: c("#46903f"),
-  uGrassB: c("#2a7139"),
+  uGrassA: c("#5b9440"),
+  uGrassB: c("#3b7430"),
   uShade: { value: new THREE.Color(0.3, 0.42, 0.66) },
   uSnow: { value: 0 },
   uWet: { value: 0 },
@@ -166,7 +224,6 @@ export const groundUniforms = () => ({
   uZone: { value: 0 },
   uPool: { value: new THREE.Vector2(1.1, 0.5) },
   uPlay: { value: new THREE.Vector2(0, 50) },
-  uTufts: { value: 1 },
   uQuiet: { value: 0 },
   uTowers: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) },
 });
