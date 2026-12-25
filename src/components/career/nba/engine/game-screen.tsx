@@ -51,9 +51,9 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
     return s && a ? { ...a, i: slices.indexOf(s) } : null;
   }, [ask]);
   const stretchN = useRef(0);
-  /** How far along the bench scene is, and whether the 3D bench is being drawn behind it. */
+  /** How far along the bench scene is, and whether the 3D bench is being drawn behind it (null: not known yet, so nothing has started). */
   const benchU = useRef(0);
-  const [onBench, setOnBench] = useState(false);
+  const [onBench, setOnBench] = useState<boolean | null>(null);
   const [result, setResult] = useState<GameResult | null>(null);
   const last = useRef<HoopSim | null>(null);
   const kits = useMemo<[CourtKit, CourtKit]>(() => {
@@ -89,7 +89,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
           ? { k: "timeout", title: `Timeout, ${s.ours ? ask.us.name : ask.them.name}`, text: s.text, small: `Timeouts left: ${ask.us.ab} ${s.left[0]}, ${ask.them.ab} ${s.left[1]}` }
           : { k: s.k, title: s.k === "out" ? `${s.name} is in for you` : `You're in for ${s.name}`, text: s.k === "out" ? s.text : `${clock(g.now?.from ?? 0)} left in ${qName(g.now?.per ?? 0)}`, other: s.id };
     cutT.current = 0;
-    setOnBench(false);
+    setOnBench(null);
     setCut({ ...words, n: ++cutN.current });
     setStage("cut");
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -100,7 +100,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
     if (!g) return;
     if (!on) setResult(g.result());
     benchU.current = 0;
-    setOnBench(false);
+    setOnBench(null);
     setStage(g.bench ? "bench" : on ? "ready" : "final");
     setN((v) => v + 1);
   }, []);

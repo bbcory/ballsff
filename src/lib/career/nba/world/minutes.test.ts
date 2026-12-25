@@ -5,7 +5,8 @@ import { EARN, earnedOf, minutesAfter, roleTonight } from "./minutes";
 import { Log, type HoopsWorld } from "./state";
 
 const me = mePlayer(1, 0, 20) as CareerPlayer;
-const world = (s = 3) => ({ stage: "college", col: { s } }) as unknown as HoopsWorld;
+/** (A man who is usually graded 62, by hand.) */
+const world = (s = 3) => ({ stage: "college", col: { s }, mins: { k: "", v: 0, on: true, hand: 62 } }) as unknown as HoopsWorld;
 const depth = [{ name: "A. Starter", ovr: 74 }, { name: "Me", ovr: 68, me: true }, { name: "B. Third", ovr: 60 }];
 const base = { starter: false, share: 0.4 };
 const night = (w: HoopsWorld, grade: number, min = 18, mode: GameResult["mode"] = "full") => {
@@ -33,9 +34,10 @@ describe("earned minutes", () => {
   it("never more than eight either way, and ordinary nights bring it back", () => {
     const w = world();
     for (let i = 0; i < 60; i++) night(w, 99, 36);
-    expect(earnedOf(w)).toBe(EARN.most);
-    for (let i = 0; i < 60; i++) night(w, EARN.par);
-    expect(Math.abs(earnedOf(w))).toBeLessThan(0.6);
+    expect(earnedOf(w)).toBeGreaterThan(5);
+    expect(earnedOf(w)).toBeLessThanOrEqual(EARN.most);
+    for (let i = 0; i < 90; i++) night(w, EARN.par);
+    expect(Math.abs(earnedOf(w))).toBeLessThan(1);
   });
   it("stays behind when he changes teams, and an old career starts at nothing", () => {
     const w = world(3);
@@ -45,8 +47,18 @@ describe("earned minutes", () => {
     expect(earnedOf(w)).toBe(0);
     expect(earnedOf(world())).toBe(0);
   });
+  it("a good night is one better than his own: a weak player isn't bled dry, a star has to stay one", () => {
+    const [weak, star] = [world(), world()];
+    weak.mins!.hand = 50;
+    star.mins!.hand = 84;
+    for (let i = 0; i < 30; i++) (night(weak, 50), night(star, 84));
+    expect(earnedOf(weak)).toBeGreaterThan(-2);
+    expect(earnedOf(star)).toBeLessThan(3);
+    expect(earnedOf(star)).toBeGreaterThan(0);
+  });
   it("a game played without it changes nothing", () => {
     const w = world();
+    delete w.mins;
     minutesAfter(w, { mode: "sim", grade: 95, won: true, stats: { min: 30 } } as unknown as GameResult, new Log());
     expect(w.mins).toBeUndefined();
   });

@@ -311,7 +311,8 @@ export class CareerGame {
         const first = e.per === 0 && e.left === this.plen;
         const ends = c.ends(e);
         const [k, title] = first ? ["tip", "You're starting"] : e.per >= 4 ? ["ot", "Overtime"] : sat || this.rode ? ["in", "You're in"] : ["on", "You're staying in"];
-        const until = ends.left > 0 ? `Out there until about ${clockText(ends.left)}, if it goes to plan.` : e.per === 3 ? "You're closing this one." : "You have it to the horn.";
+        // (Not his turn by the plan: somebody else is in foul trouble.)
+        const until = ends.left >= e.left ? "Somebody's in foul trouble. Coach needs you out there." : ends.left > 0 ? `Out there until about ${clockText(ends.left)}, if it goes to plan.` : e.per === 3 ? "You're closing this one." : "You have it to the horn.";
         opened = this.open({ per: e.per, from: e.left, to: 0, k, title, note: until });
         if (opened) break;
       } else this.rode = true;
@@ -417,6 +418,8 @@ export class CareerGame {
   /** How much of the ball his team gives him tonight. */
   readonly ball: Ball;
   private hisTrip = false;
+  /** (Said once a shift.) */
+  private toldBall = false;
   private lastOff = false;
   private readonly par: number;
 
@@ -480,6 +483,7 @@ export class CareerGame {
     this.now = w;
     this.sat = null;
     this.word = null;
+    this.toldBall = false;
     this.scene = null;
     this.leaving = null;
     this.runs = [0, 0];
@@ -540,7 +544,7 @@ export class CareerGame {
       if (me && ((ev.k === "release" && ev.e === me.i && me.side === 0) || (ev.k === "steal" && ev.e === me.i) || (ev.k === "foul" && ev.shots > 0 && ev.on === me.i))) this.hisTrip = true;
       if (ev.k === "trip") {
         const ours = h.offTeam === this.side;
-        if (this.lastOff && !ours && me && this.ball.trip(this.hisTrip) && !this.leaving) this.word = { n: h.n, text: "You've had most of the shots. Get open, or set somebody up." };
+        if (this.lastOff && !ours && me && this.ball.trip(this.hisTrip) && !this.leaving && !this.toldBall) (this.toldBall = true), (this.word = { n: h.n, text: "You've had most of the shots. Get open, or set somebody up." });
         if (!ours || !this.lastOff) this.hisTrip = false;
         this.lastOff = ours;
         this.stopIt(h);

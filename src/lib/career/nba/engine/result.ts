@@ -21,7 +21,7 @@ import { LEVEL_MINUTES } from "./game";
 export const HAND_GROWTH = 0.34;
 
 /** The same for a game where every minute of his was by hand (about three times as many as in the old Full), and what its badge progress counts for. */
-export const ALL_GROWTH = 0.14;
+export const ALL_GROWTH = 0.27;
 export const ALL_BADGES = 0.42;
 
 export const growthEvents = (by: Record<string, number>, scale: number): GrowthEvent[] =>

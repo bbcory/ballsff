@@ -25,7 +25,7 @@ import { lobLight } from "@/lib/rebuild/nba/play/stunts";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { ArcadeHud, flowOn, playsOn, readOn, stuntsOn, type ArcadeHudHandle } from "./arcade-hud";
 import { basketballShow, MOVES, type HoopShot, type ShowCam } from "./pregame/basketball-show";
-import { atTable, benchShow, cutShow, type Aside, type Cut } from "./bench-show";
+import { askForBench, atTable, benchShow, canSit, cutShow, type Aside, type Cut } from "./bench-show";
 import { useOpening } from "../../gameday/pregame/opening";
 import { has } from "../../athlete/packs";
 import { camPref, HoopSettings, LEVEL_EASE, useHoopPrefs } from "./prefs";
@@ -332,6 +332,12 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     return () => void (live = false);
   }, []);
 
+  const apart = !!(online?.aside ?? online?.cut);
+  const benches = !!online?.waiting;
+  useEffect(() => {
+    if (benches && arcadeOn()) askForBench();
+  }, [benches]);
+
   const shooters = useMemo(() => (pack ? shootersFrom(pack) : []), [pack]);
   const who = shooters[pick % Math.max(1, shooters.length)];
   const teams = pack ? pack.teams.length : 0;
@@ -348,6 +354,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const base = useRef<HTMLDivElement>(null);
   const sim = useRef<HoopSim | null>(null);
   const court = useRef<Court3D | null>(null);
+  /** How long the sitting moves have been waited for (seconds). */
+  const benchWait = useRef(0);
   /** Career: the bench being shown, and how far along it was at the last picture. */
   const bench = useRef<{ key: string; shot: HoopShot | null; t: number } | null>(null);
   const seen = useRef(0);
@@ -678,17 +686,26 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         if (was) c.sceneOver();
       }
       // Career, on the bench.
-      const sat = c?.canStage ? (o?.cut ?? o?.aside) : undefined;
+      const scene = o?.cut ?? o?.aside;
+      const sat = c?.canStage ? scene : undefined;
+      // (No picture for it on this phone: it goes ahead as the plain one.)
+      if (scene && ((c && !sat) || flatRef.current)) scene.seen(false);
       if (c && !sat) {
         const w = o?.waiting?.() ?? null;
         const pl = w ? s.rosters[w.team].find((p) => p.id === w.id) : undefined;
         if (!w || !pl) c.guest = null;
         else if (c.guest?.pl !== pl) c.guest = atTable(w.team, pl);
       }
+      // (The sitting moves may still be on their way: the plain bench is shown until they are here, or for good if they are late.)
+      if (sat && !("k" in sat) && bench.current?.key !== sat.key && !canSit() && (benchWait.current += dt) < 3) {
+        c?.frame(s, kits, dt, s.handler()?.i ?? 0);
+        return;
+      }
       if (c && sat) {
         let b = bench.current;
         if (b?.key !== sat.key) bench.current = b = { key: sat.key, shot: "k" in sat ? cutShow(s, sat, (g) => (c.guest = g)) : (c.guest = null, benchShow(s, sat)), t: -1 };
         const shot = b.shot;
+        if (!shot) sat.seen(false);
         if (shot) {
           const t = "k" in sat ? sat.t() : sat.u() * sat.T;
           const cut = b.t < 0;
@@ -918,9 +935,11 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         <SaveGame sim={sim} />
       </>
     }>
-      <div ref={root} data-opening={intro.on || undefined} onPointerDownCapture={() => (unlockGameSound(), five && crowdBed(true), intro.touched())} className="absolute inset-0" style={{ touchAction: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}>
+      <div ref={root} data-opening={intro.on || apart || undefined} onPointerDownCapture={() => (unlockGameSound(), five && crowdBed(true), intro.touched())} className="absolute inset-0" style={{ touchAction: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}>
         <div ref={host} data-opening-layer="" className="absolute inset-0" />
         {intro.layer}
+        {/* Career, on the bench or with the ball dead: nothing of the game's own buttons and boards is on the screen. */}
+        {apart && !intro.on && <style>{"[data-opening] > :not(canvas):not([data-opening-layer]) { visibility: hidden }"}</style>}
 
         {(!up || no3d) && (
           <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-muted-foreground">
@@ -1187,7 +1206,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
             {loose ? "JUMP" : fin && !side ? fin : lab ? lab.big : side ? (arcade ? "BLOCK" : "CONTEST") : "SHOOT"}
           </button>
         </div>
-        {online?.over}
+        {apart ? <div data-opening-layer="" className="contents">{online?.over}</div> : online?.over}
         {gear && (
           <div className="absolute inset-0 z-30 flex items-center justify-center bg-background/70 p-3" onClick={() => setGear(false)}>
             <div className="max-h-full w-[min(460px,94%)] overflow-y-auto border border-border bg-background p-4" style={{ touchAction: "pan-y" }} onClick={(e) => e.stopPropagation()}>

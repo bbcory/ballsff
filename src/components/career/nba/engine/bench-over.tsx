@@ -51,7 +51,7 @@ export function BenchOver({ bench, plen, us, them, me, live, onGo, onSim, onLeav
   them: string;
   me: { name: string; line: string; next: string };
   /** The 3D bench is behind this, so it leaves the middle of the picture open. */
-  live: boolean;
+  live: boolean | null;
   onGo: () => void;
   onSim: () => void;
   onLeave: () => void;
@@ -62,13 +62,15 @@ export function BenchOver({ bench, plen, us, them, me, live, onGo, onSim, onLeav
   const [u, setU] = useState(0);
   const pause = usePause(onLeave);
   const t = useRef(0);
+  const liveRef = useRef(live);
+  liveRef.current = live;
   const tickRef = useRef(tick);
   tickRef.current = tick;
   useEffect(() => {
     let id = 0;
     let was = performance.now();
     const go = (now: number) => {
-      if (!isPaused()) t.current += Math.min(0.1, Math.max(0, (now - was) / 1000));
+      if (!isPaused() && liveRef.current !== null) t.current += Math.min(0.1, Math.max(0, (now - was) / 1000));
       was = now;
       const v = Math.min(1, t.current / T);
       tickRef.current?.(v);
@@ -89,11 +91,12 @@ export function BenchOver({ bench, plen, us, them, me, live, onGo, onSim, onLeav
   const first = Math.max(0, now.n - 4);
   const lead = now.score[0] - now.score[1];
   const relief = bench.relief;
+  const fresh = !bench.why && bench.from.per === 0 && bench.from.left === plen;
   // His numbers count up as his plays go by, and end on what he really had.
   const pts = done ? (relief?.pts ?? 0) : Math.min(relief?.pts ?? 0, countPts(bench.lines, now.n));
   return (
     <div className="absolute inset-0 z-20 select-none" onPointerDown={skip} role="group" aria-label="On the bench">
-      {!live && <div className="absolute inset-0 bg-background/80" />}
+      {live === false && <div className="absolute inset-0 bg-background/80" />}
       <div className="absolute inset-x-0 top-0 flex flex-col items-center pt-2">
         <div className="flex items-stretch overflow-hidden rounded-lg border border-border bg-background/90">
           <Team ab={us} v={now.score[0]} lead={lead >= 0} />
@@ -124,7 +127,7 @@ export function BenchOver({ bench, plen, us, them, me, live, onGo, onSim, onLeav
 
       <div className="absolute bottom-3 right-3 grid w-[min(44%,350px)] gap-1.5">
         <div className="rounded-lg border border-border bg-background/90 p-3">
-          <div className="text-[14px] font-bold leading-snug">{bench.why?.text ?? "You start tonight on the bench."}</div>
+          <div className="text-[14px] font-bold leading-snug">{bench.why?.text ?? (fresh ? "You start tonight on the bench." : "Your shift was played for you.")}</div>
           {relief && (
             <div className="mt-1.5 text-[13px] leading-snug text-muted-foreground">
               <b className="text-foreground">{relief.name}</b> is in for you: {pts} pts
@@ -132,7 +135,7 @@ export function BenchOver({ bench, plen, us, them, me, live, onGo, onSim, onLeav
             </div>
           )}
           <div className="mt-1.5 text-[13px] font-semibold leading-snug">{me.line}</div>
-          <div className="mt-2 font-display text-[1.35rem] leading-none">{bench.to ? `You go back in at ${clock(bench.to.left)}, ${qShort(bench.to.per)}` : "You don't go back in tonight"}</div>
+          <div className="mt-2 font-display text-[1.35rem] leading-none">{bench.to ? `${fresh ? "You go in" : "You go back in"} at ${clock(bench.to.left)}, ${qShort(bench.to.per)}` : "You don't go back in tonight"}</div>
           {done && bench.to && <div className="mt-1 text-[12px] leading-snug text-muted-foreground">{me.next}</div>}
         </div>
         {done ? (

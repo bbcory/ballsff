@@ -16,7 +16,7 @@ export interface CutWords {
   small?: string | undefined;
 }
 
-export function CutOver({ cut, live, tick, onDone }: { cut: CutWords; live: boolean; tick: (t: number) => void; onDone: () => void }) {
+export function CutOver({ cut, live, tick, onDone }: { cut: CutWords; live: boolean | null; tick: (t: number) => void; onDone: () => void }) {
   const done = useRef(false);
   const end = useRef(onDone);
   end.current = onDone;
@@ -37,7 +37,7 @@ export function CutOver({ cut, live, tick, onDone }: { cut: CutWords; live: bool
     let was = performance.now();
     let t = 0;
     const go = (now: number) => {
-      if (!isPaused()) t += Math.min(0.1, Math.max(0, (now - was) / 1000));
+      if (!isPaused() && seen.current !== null) t += Math.min(0.1, Math.max(0, (now - was) / 1000));
       was = now;
       say.current(t);
       if (t >= (seen.current ? CUT[cut.k] : Math.min(2, CUT[cut.k]))) return over();

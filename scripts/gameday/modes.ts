@@ -364,7 +364,7 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
     if (!(await scene(g, "nba"))) return;
     await g.eval(HOOP_BOT);
     // Slow again the moment he sits, so the scene is seen as it is.
-    await g.eval(`window.__sat=false;setInterval(()=>{const on=!!document.querySelector('[aria-label="On the bench"]');if(on&&!window.__sat)window.__fast=0;window.__sat=on},30)`);
+    await g.eval(`window.__sat=false;setInterval(()=>{const on=!!document.querySelector('[aria-label="On the bench"]');const cut=!!document.querySelector('[aria-label$="Tap to go on."]');if((on||cut)&&!window.__sat){window.__fast=0;__court.quality=0;if(cut)window.__cut=(window.__cut||0)+1}window.__sat=on;window.__isCut=cut},30)`);
     let sits = 0;
     const t0 = Date.now();
     while (Date.now() - t0 < 200e3) {
@@ -373,11 +373,24 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
         await sleep(1200);
         const d = await g.eval("(()=>{const f=[];let n=0,l=performance.now();return new Promise(r=>{const t=x=>{f.push(x-l);l=x;++n<40?requestAnimationFrame(t):r(Math.round(f.reduce((a,b)=>a+b)/f.length))};requestAnimationFrame(t)})})()").catch(String);
         await g.shot(`${tag}-${sits}a`);
+        // The second time, from the side and close: is he on the seat, are his feet flat.
+        if (sits === 2) {
+          await g.eval(`(()=>{const C=__court.constructor.prototype,f=C.before;C.before=function(shot,kits,dt,cam,cut){const i=window.__sim.ents.findIndex(e=>/^me/.test(e.pl.id));const p=i<0?null:this.spot(i);if(p){const d=p[2]>47?1:-1;cam={...cam,at:[p[0]-3,3,p[2]-d*8.5],look:[p[0]+0.4,2.6,p[2]]}}return f.call(this,shot,kits,dt,cam,cut)}})()`);
+          for (let k = 0; k < 22; k++) await g.shot(`${tag}-side${String(k).padStart(2, "0")}`), await sleep(330);
+        }
         for (const k of ["b", "c", "d", "e"]) await sleep(2300), await g.shot(`${tag}-${sits}${k}`);
         await g.until("[...document.querySelectorAll('button')].some(b=>/^(Check in|See your night)/.test(b.innerText.trim()))", 9000);
         await sleep(500);
         console.log(`sat ${sits}, ${d} ms a picture:`, (await g.text()).replace(/\n+/g, " | ").slice(0, 620), await g.shot(`${tag}-${sits}z`));
         if (sits >= (FULL ? 9 : 2)) break;
+      }
+      if (await g.eval("window.__isCut")) {
+        const n = await g.eval<number>("window.__cut");
+        const w = (await g.eval<string>(`document.querySelector('[aria-label$="Tap to go on."]')?.getAttribute('aria-label')`)) ?? "";
+        for (let k = 0; k < 9 && (await g.eval("window.__isCut")); k++) await g.shot(`${tag}-cut${n}-${k}`), await sleep(300);
+        console.log("cut:", w);
+        await g.eval("window.__fast=1");
+        continue;
       }
       const went = (await g.tap("Check in")) || (await g.tap("Take the floor")) || (await g.tap("Keep playing")) || (await g.tap("See your night"));
       if (went) (await sleep(1500), sits < 2 && (await g.shot(`${tag}-in${sits}`)), await g.eval("window.__fast=1"));

@@ -31,7 +31,7 @@ export const EARN = {
   rating: 0.35,
   /** The grade of an ordinary night, and how much of the bar is his own usual one; how fast his usual one follows him. */
   par: 62,
-  own: 0.8,
+  own: 0.9,
   follow: 0.12,
   /** What a point above or below the bar is worth, and the most one night moves. */
   per: 0.07,
@@ -78,7 +78,7 @@ export function minutesAfter(w: HoopsWorld, r: GameResult, log: Log) {
   const min = r.stats["min"] ?? 0;
   const seen = clamp((min * 48) / role.of / 20, 0, 1.1);
   const how = r.mode === "sim" ? "sim" : "hand";
-  const usual = w.mins?.[how] ?? (r.grade + EARN.par) / 2;
+  const usual = w.mins?.[how] ?? r.grade * 0.7 + EARN.par * 0.3;
   const by = clamp((r.grade - (usual * EARN.own + EARN.par * (1 - EARN.own))) * EARN.per, -EARN.night, EARN.night) * seen;
   const v = Math.round(clamp(was * EARN.fade + by, -EARN.most, EARN.most) * 100) / 100;
   w.mins = { ...w.mins, k: keyOf(w), v, on: true, [how]: Math.round((usual + (r.grade - usual) * EARN.follow) * 10) / 10 };

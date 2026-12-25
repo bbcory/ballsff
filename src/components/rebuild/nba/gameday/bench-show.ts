@@ -10,7 +10,7 @@
 import type { Cue } from "@/components/rebuild/gameday/pregame/opening";
 import { CT } from "@/lib/rebuild/nba/play/court";
 import type { Ent, HoopSim } from "@/lib/rebuild/nba/play/sim";
-import { has } from "../../athlete/packs";
+import { has, want } from "../../athlete/packs";
 import type { Guest } from "./court3d";
 import { standIn, type HoopShot } from "./pregame/basketball-show";
 
@@ -40,10 +40,13 @@ const pick = (...ids: string[]) => ids.find((m) => has(m, "nba")) ?? null;
 /** The end of the bench by the table, home and away, and where he checks in (the building's feet). */
 /** (`x` is the middle of the seat. His feet are 0.23 of his height in front of it: how the sitting moves are made.) */
 const SEAT = { x: 32.4, home: 63.6, away: 30.4 } as const;
-const TABLE = { x: 28.6, home: 55.4, away: 38.6 } as const;
+const TABLE = { x: 27, home: 55.4, away: 38.6 } as const;
 /** The last of it: up off the bench and over to the table. */
-const RISE = 1.45;
+const RISE = 1.6;
 const WALK = 1.6;
+/** The moves of the bench, the table, the slap of hands and the huddle: asked for as the game opens, and whether he can sit yet. */
+export const askForBench = () => (["nba-offball", "nba-cheer", "nba-pregame"] as const).forEach((p) => void Promise.resolve(want(p)).catch(() => undefined));
+export const canSit = () => has("b_sit", "nba");
 /** Where the man checking in waits: down in front of the table, on his own team's half of it. */
 export function atTable(team: 0 | 1, pl: Ent["pl"]): Guest {
   return { pl, team, x: 27.4, z: team === 0 ? 51.5 : 42.5, vx: 0, vz: 0, yaw: -Math.PI / 2, move: pick("w_in", "i_hips") ?? "" };
@@ -156,11 +159,13 @@ export function benchShow(sim: HoopSim, a: Aside): HoopShot | null {
   cues.sort((x, y) => x.at - y.at);
 
   const cam = (t: number) => {
-    // Down the bench past him to the basket; a slow push in, and a step back as he comes to the table.
+    // In front of his knees, looking up the bench: his face, and the game at that end past his shoulder. A slow push in; and as he
+    // gets up it backs out onto the floor, so he comes to the table facing it.
     const k = smooth(t / Math.max(1, up));
-    const b = a.back ? smooth((t - up) / (RISE + WALK)) : 0;
-    const at: [number, number, number] = [30.4 + k * 0.5 - b * 2.2, 5.3 - k * 0.7 + b * 0.9, seatZ - way * (10.2 - k * 1.6 + b * 5.4)];
-    const look: [number, number, number] = [seatX - 5.2 + k * 1.2 - b * 1.5, 3.9 + b * 0.5, seatZ + way * (4 - b * 7)];
+    const b = a.back ? smooth((t - up) / (RISE + WALK * 0.8)) : 0;
+    const mix = (p: number, q: number) => p + (q - p) * b;
+    const at: [number, number, number] = [mix(27.3 + k * 0.5, 16.5), mix(4.4 - k * 0.3, 5), mix(seatZ - way * (9 - k * 1.2), tableZ - way * 4)];
+    const look: [number, number, number] = [mix(29, 27.5), mix(1.9, 2.7), mix(seatZ, tableZ + way * 1.5)];
     return { at, look, men: 0.95, down: 0, ball: true };
   };
 
