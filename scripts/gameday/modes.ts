@@ -227,6 +227,8 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
     if (!(await a.until(`${world}?.status==='active'`, 25000))) return void console.log("never paired", await a.eval(`JSON.stringify(${world})`), (await a.text()).slice(-200), await a.shot("online-unpaired"), await s.shot("online-unpaired-s"));
     const m = await a.eval<any>(world);
     console.log("paired", m.sport, m.mode, m.host, m.guest);
+    // `late`: basketball picked up from a save with 40 seconds left, as a closed app does it, so the end comes in good time.
+    if (more.includes("late")) for (const g of two) await g.eval(`localStorage.setItem('bb-hoop-match-${m.id}',JSON.stringify({n:9000,start:{q:4,left:40,score:[50,49],fouls:[2,3],pf:[[],[]],energy:[[],[]],off:0},box:[[],[]]}))`);
     const up = await Promise.all(two.map((g) => scene(g, sport)));
     if (!up.every(Boolean)) return;
     // Football's own down, on the phone that runs it: what it is doing if the screens stand still.

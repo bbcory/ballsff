@@ -7,6 +7,7 @@
  * The far person is seat 1 and plays on the mirror; the near one on the host's own, late picture. Both only see their own screen.
  * Every match is played twice: seats' first possession and people's dice swapped (start from an even number). (Mirrored matches and the
  * calls of `a5dae25` by the football chat.)
+ * ONLY=75,0 plays that line alone.
  */
 import { appendFileSync, readFileSync } from "node:fs";
 import { makeRng, mixSeed } from "../../src/lib/games/rng";
@@ -26,7 +27,7 @@ const [from = "1", secs = "8", file = ""] = process.argv.slice(2);
  *   every step · 2 = and the stick as the app sends it · 3 = and a picture only every 125 ms, as it is.
  */
 const WHY = process.env["WHY"] === "1";
-const LINES: [ms: number, lost: number][] = WHY ? [[0, 0], [1, 0], [2, 0], [3, 0]] : [[0, 0], [75, 0], [75, 0.02], [150, 0], [150, 0.02]];
+const LINES: [ms: number, lost: number][] = WHY ? [[0, 0], [1, 0], [2, 0], [3, 0]] : ([[0, 0], [75, 0], [75, 0.02], [150, 0], [150, 0.02]] as [number, number][]).filter(([ms, lost]) => !process.env["ONLY"] || process.env["ONLY"] === `${ms},${lost}`);
 const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : "-");
 if (from === "show") {
   const all = readFileSync(secs, "utf8").trim().split("\n").map((l) => JSON.parse(l));
