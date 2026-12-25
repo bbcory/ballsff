@@ -9,6 +9,7 @@ import { Vector3 } from "three";
 import { loadHero } from "@/components/rebuild/athlete/hero";
 import { want } from "@/components/rebuild/athlete/packs";
 import { PACKS } from "@/components/rebuild/athlete/packs/index";
+import { Finishes } from "@/components/rebuild/nba/gameday/finishes";
 import { HoopSim, type PPlayer } from "@/lib/rebuild/nba/play/sim";
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => Number(q.get(k) ?? d);
 const port = q.has("port"), big = num("big", 1), W = (port ? 390 : 844) * big, H = (port ? 844 : 390) * big, n = num("n", 8), gap = num("gap", 6), across = num("x", port ? 4 : 2);
@@ -25,6 +26,9 @@ const A = { c: "#8a1538", c2: "#f4f4f2", ab: "MOR", city: "Morrow", name: "Rams"
 const court = new Court3D(cv, A, B); court.resize(W, H);
 const s = make(), out = document.createElement("canvas"); const CR = num("crop", 0) * big, cols = CR ? num("x", 8) : across, cell = big > 1 ? CR : CR * 1.5; out.width = CR ? cols * cell : across * W; out.height = CR ? Math.ceil(n / cols) * cell : Math.ceil(n / across) * H; const g = out.getContext("2d")!;
 const save = async (name: string, c: HTMLCanvasElement) => fetch(`/shot?name=${name}`, { method: "POST", body: await new Promise<Blob>((ok) => c.toBlob((x) => ok(x!))) });
+// (&finish=d_clutch: every one of that kind is that one. &st=two: as the sim's style asks. The ball's distance from each palm, in inches, goes in window.gaps.)
+if (q.has("finish")) { const id = q.get("finish")!, see = Finishes.prototype.see; Finishes.prototype.see = function (...a) { const r = see.apply(this, a); return r && r.id[0] === id[0] ? { ...r, id: id as never, both: q.has("both") } : r; }; }
+const gaps: string[] = ((globalThis as any).gaps = []);
 let seen = 0, f = 0, k = 0; const len = q.has("film") ? num("len", 600) : gap * (n - 1);
 while (s.n <= from + len && s.phase !== "final") {
   s.step(); const fresh = s.events.slice(seen); seen = s.events.length;
@@ -37,7 +41,8 @@ while (s.n <= from + len && s.phase !== "final") {
   court.frame(s, [A, B], 1 / 60, s.handler()?.i ?? 0, pic || film);
   if (pic && CR) {
     const w = q.get("who") === "him" ? him : num("who", -1), h = s.handler(), e = w >= 0 ? w : w === -1 || !h ? (h?.i ?? 0) : s.ents.filter((x) => x.team !== h.team).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0]!.i;
-    const rig = (court as any).rigs[e], p = rig.root.getWorldPosition(new Vector3()); p.y += 3.3; p.project((court as any).cam);
+    const rig = (court as any).rigs[e], p = rig.root.getWorldPosition(new Vector3()); { const V = new Vector3(), b = (court as any).ball.position; gaps.push(`${rig.ath.playing} f${Math.round(rig.shotF)} ${[0, 1].map((h) => (rig.ath.palm(h, V).distanceTo(b) * 12 - 4.7).toFixed(0)).join("/")}`); }
+    p.y += 3.3; p.project((court as any).cam);
     g.drawImage(cv, ((p.x + 1) / 2) * cv.width - (CR / 2) * (cv.width / W), ((1 - p.y) / 2) * cv.height - (CR / 2) * (cv.width / W), CR * (cv.width / W), CR * (cv.width / W), (k % cols) * cell, Math.floor(k / cols) * cell, cell, cell); k++;
   } else if (pic) { g.drawImage(cv, (k % across) * W, Math.floor(k / across) * H, W, H); k++; }
   if (film) await save(`film/${q.get("film")}/${String(f++).padStart(4, "0")}`, cv);

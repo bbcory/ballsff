@@ -10,7 +10,29 @@ from arcade import BALL
 from arcade_moves import FL, OUT, READY, act, free, held, out
 from bodymath import *
 from hoops import curve
-from rim import AFTER, BOTH, FREE, OUTR, X, Y, Z, flip
+from rim import AFTER, BOTH, OUTR, X, Y, Z, flip
+
+
+# ── what the empty arm does: always bent, always for something. (How high is for a man standing up straight: `finish` lets it
+# come down with him, or in a crouch it would be up by his ears.)
+def _free(place, fingers, palm):
+    def go(x, u, R, N, E):
+        a, b, c = rim._end(x, N, E)
+        f = lambda v: (x * v[0], v[1], v[2])
+        return [(0, f(place[0])), (R, f(place[1])), (N - 1, (x * 0.22, 0.66, 0.15)), *a], [(0, f(fingers)), (R, f(fingers)), *b], [(0, f(palm)), (R, f(palm)), *c]
+
+    return go
+
+
+FREE = {
+    # a forearm up between the ball and his man
+    "shield": _free(((0.18, 0.78, 0.24), (0.18, 0.80, 0.25)), (-0.25, 0.85, 0.45), (0.1, -0.35, 0.95)),
+    # low and in front of his hip, palm down, for balance
+    "out": _free(((0.25, 0.66, 0.19), (0.27, 0.70, 0.14)), (0.15, 0.25, 0.95), (-0.25, -0.95, 0.2)),
+    # open wide, the hand up: look at this
+    "wing": _free(((0.27, 0.74, 0.17), (0.32, 0.86, 0.06)), (0.30, 0.88, 0.30), (0.1, -0.25, 0.95)),
+    "down": rim.FREE["down"],
+}
 
 SLAM = [False]
 big = lambda v, k, most=0.62: float(np.clip(v * k, -most, most))
@@ -127,6 +149,10 @@ def finish(C, base, L, Rl, N, E, ball, right, left, legs, hips=(), spine=(), che
         x, fl = (-1, lambda v: v) if s == "n" else (1, flip)
         end = rot(inv(axis(Y, turn[Rl : Rl + 1])), m.ball[Rl][None])[0]
         after = AFTER[ends](end, x, Rl, N, E) if until >= Rl else FREE[off](x, until, Rl, N, E)
+        if until < Rl:
+            pl = curve(after[0], n)
+            pl[:, 1] += np.clip(m.h[:, 1] - 0.55, -0.2, 0.04) * np.clip((N - np.arange(n)) / 4, 0, 1)
+            after = ([(i, tuple(pl[i])) for i in range(n)], *after[1:])
         m.carry(s, [(k[0], fl(k[1][0]), fl(k[1][1]), fl(k[2])) for k in keys], until, after, hold if until >= Rl else 4, axis(Y, turn), own)
     away = np.abs((turn + np.pi) % (2 * np.pi) - np.pi)
     m.head([(0, (0, 1.6, 2.2)), (Rl, look), (N, (0, 1.3, 2)), (E, (0, 1.0, 4))], smooth(0.92 * np.clip((1.9 - away) / 0.8, 0, 1), 1))
