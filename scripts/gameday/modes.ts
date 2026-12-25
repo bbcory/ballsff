@@ -346,6 +346,7 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
       const look={skin:'#8d5a3c',head:'a',face:{},hair:{style:'short',color:'#15110f'},beard:{style:'goatee',color:'#15110f'},shape:{},tattoos:{}};
       let s=C.newCareer(kit,'nba',0,{first:'Jay',last:'Rivers',num:'7',town:'Akron',origin:kit.world.origins[0].id,build,look,gear:{home:{}}},2026,7,1);
       const earn={earn:${arc === "1"}};
+      if(${more.includes("tall")})s.player.body={...s.player.body,ht:86};
       for(let i=0;i<900;i++){while(s.story.queue[0])s=C.reply(kit,s,s.story.queue[0].id,s.story.queue[0].choices?.[0]?.id);const w=kit.world.now(s.world,s.player);const n=w.todos[0];if(!n)return 'nothing left';
         if(w.stage==='${stage}'&&n.kind==='game')break;
         s=n.kind==='game'?C.simGame(kit,s,n.id,earn).save:C.act(kit,s,n.id,{...(n.options?.[0]?{option:(n.options.find(o=>o.id==='declare')??n.options.find(o=>!o.locked)).id}:{}),...(n.kind==='drill'||n.kind==='combine'?{score:60}:{})}).save;
@@ -365,7 +366,7 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
     if (!(await scene(g, "nba"))) return;
     await g.eval(HOOP_BOT);
     // Slow again the moment he sits, so the scene is seen as it is.
-    await g.eval(`window.__sat=false;setInterval(()=>{const on=!!document.querySelector('[aria-label="On the bench"]');const cut=!!document.querySelector('[aria-label$="Tap to go on."]');if((on||cut)&&!window.__sat){window.__fast=0;__court.quality=0;if(cut)window.__cut=(window.__cut||0)+(window.__isCut?0:1)}window.__sat=on;window.__isCut=cut},30)`);
+    await g.eval(`window.__sat=false;setInterval(()=>{const on=!!document.querySelector('[aria-label="On the bench"]');const cut=!!document.querySelector('[aria-label$="Tap to go on."]');if((on||cut)&&!window.__sat){window.__fast=0;__court.quality=0;if(cut)window.__cut=(window.__cut||0)+(window.__isCut?0:1)}window.__sat=on;window.__isCut=cut;const w=!on&&!cut&&/checking in for you at the next whistle/.test(document.body.innerText);if(w&&!window.__wait)window.__fast=0;window.__wait=w},30)`);
     let sits = 0;
     const t0 = Date.now();
     while (Date.now() - t0 < 200e3) {
@@ -374,6 +375,13 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
         await sleep(1200);
         const d = await g.eval("(()=>{const f=[];let n=0,l=performance.now();return new Promise(r=>{const t=x=>{f.push(x-l);l=x;++n<40?requestAnimationFrame(t):r(Math.round(f.reduce((a,b)=>a+b)/f.length))};requestAnimationFrame(t)})})()").catch(String);
         await g.shot(`${tag}-${sits}a`);
+        // seat: only this, with the words hidden: is there a seat under him, and is he on it?
+        if (more.includes("seat")) {
+          await g.eval(`(()=>{const C=__court.constructor.prototype,f=C.before;C.before=function(shot,kits,dt,cam,cut){const i=window.__sim.ents.findIndex(e=>/^me/.test(e.pl.id));const p=i<0?null:this.spot(i);if(p){const d=p[2]>47?1:-1;cam={...cam,at:[p[0]-3.5+(window.__k||0)*2.5,2.2,p[2]-d*8],look:[p[0]+0.8,2.2,p[2]]}}return f.call(this,shot,kits,dt,cam,cut)};const st=document.createElement('style');st.textContent='[aria-label="On the bench"]{opacity:0!important}';document.head.append(st)})()`);
+          for (let k = 0; k < 4; k++) await g.eval(`window.__k=${k}`), await sleep(250), await g.shot(`${tag}-seat${k}`);
+          console.log("seat:", await g.eval("(()=>{const e=__sim.ents.find(e=>/^me/.test(e.pl.id));return e?e.pl.n+' '+e.pl.ht+' in':'not among the ten'})()"));
+          break;
+        }
         // The second time, from the side and close: is he on the seat, are his feet flat.
         if (sits === 2) {
           await g.eval(`(()=>{const C=__court.constructor.prototype,f=C.before;C.before=function(shot,kits,dt,cam,cut){const i=window.__sim.ents.findIndex(e=>/^me/.test(e.pl.id));const p=i<0?null:this.spot(i);if(p){const d=p[2]>47?1:-1;cam={...cam,at:[p[0]-4,3.2,p[2]-d*11],look:[p[0]+0.3,3,p[2]]}}return f.call(this,shot,kits,dt,cam,cut)}})()`);
@@ -384,6 +392,17 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
         await sleep(500);
         console.log(`sat ${sits}, ${d} ms a picture:`, (await g.text()).replace(/\n+/g, " | ").slice(0, 620), await g.shot(`${tag}-${sits}z`));
         if (sits >= (FULL ? 9 : 2)) break;
+      }
+      // His man at the table while play goes on: the picture the player has, and where in it the man is.
+      if (await g.eval("window.__wait")) {
+        for (let k = 0; k < 6 && (await g.eval("window.__wait")); k++) {
+          const at = await g.eval<string>(`(()=>{const c=__court,r=c.guestRig?.rig;if(!r)return 'nobody drawn';const p=r.root.position,v=c.tmp.clone().set(p.x,p.y+3.5,p.z).project(c.cam);const x=Math.round((v.x*.5+.5)*100),y=Math.round((-v.y*.5+.5)*100);return c.guest.pl.n+' at '+[p.x,p.z].map(n=>n.toFixed(1))+', in the picture '+x+'% across, '+y+'% down'+(v.z>1||x<0||x>100||y<0||y>100?' (OUT OF IT)':'')})()`);
+          console.log("waiting:", at, await g.shot(`${tag}-wait${sits}-${k}`).then((x) => x.split("/").at(-1)));
+          await sleep(900);
+        }
+        await g.eval("if(!window.__sat&&!window.__isCut)window.__fast=1");
+        await g.until("!window.__wait", 20000, 200);
+        continue;
       }
       if (await g.eval("window.__isCut")) {
         const n = await g.eval<number>("window.__cut");
