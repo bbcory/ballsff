@@ -6,7 +6,7 @@ import { Log, type HoopsWorld } from "./state";
 
 const me = mePlayer(1, 0, 20) as CareerPlayer;
 /** (A man who is usually graded 62, by hand.) */
-const world = (s = 3) => ({ stage: "college", col: { s }, mins: { k: "", v: 0, on: true, hand: 62 } }) as unknown as HoopsWorld;
+const world = (s = 3) => ({ stage: "college", col: { s }, mins: { k: "", v: 0, on: true, hand: 62, n: 20 } }) as unknown as HoopsWorld;
 const depth = [{ name: "A. Starter", ovr: 74 }, { name: "Me", ovr: 68, me: true }, { name: "B. Third", ovr: 60 }];
 const base = { starter: false, share: 0.4 };
 const night = (w: HoopsWorld, grade: number, min = 18, mode: GameResult["mode"] = "full") => {
@@ -55,6 +55,13 @@ describe("earned minutes", () => {
     expect(earnedOf(weak)).toBeGreaterThan(-2);
     expect(earnedOf(star)).toBeLessThan(3);
     expect(earnedOf(star)).toBeGreaterThan(0);
+  });
+  it("one lucky first night doesn't make ordinary ones bad", () => {
+    const w = world();
+    w.mins = { k: "", v: 0, on: true };
+    night(w, 84);
+    for (let i = 0; i < 8; i++) night(w, 56);
+    expect(earnedOf(w)).toBeGreaterThan(-2);
   });
   it("a game played without it changes nothing", () => {
     const w = world();

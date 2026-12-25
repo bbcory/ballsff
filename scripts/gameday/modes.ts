@@ -350,6 +350,7 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
         if(w.stage==='${stage}'&&n.kind==='game')break;
         s=n.kind==='game'?C.simGame(kit,s,n.id,earn).save:C.act(kit,s,n.id,{...(n.options?.[0]?{option:(n.options.find(o=>o.id==='declare')??n.options.find(o=>!o.locked)).id}:{}),...(n.kind==='drill'||n.kind==='combine'?{score:60}:{})}).save;
         if(!${more.includes("weak")})for(let m=0;s.player.points>=1&&m<20;m++){const k=Object.keys(s.player.now)[m%Object.keys(s.player.now).length];s={...s,player:M.place(s.player,k)}}}
+      if(${more.includes("old")}){delete s.player.pie;delete s.world.mins;s.player.look={skin:'#8d5524',head:'oval',face:{},hair:{style:'fade',color:'#14100e'},beard:{style:'none',color:'#14100e'},shape:{},tattoos:{}};s.player.gear={}}
       await S.writeCareer(s,S.cardOf(kit,s,70));return kit.world.now(s.world,s.player).todos[0].title})()`);
     await g.go("/rebuild/cb0", 1800);
     await g.eval("__spy()");
@@ -375,7 +376,7 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
         await g.shot(`${tag}-${sits}a`);
         // The second time, from the side and close: is he on the seat, are his feet flat.
         if (sits === 2) {
-          await g.eval(`(()=>{const C=__court.constructor.prototype,f=C.before;C.before=function(shot,kits,dt,cam,cut){const i=window.__sim.ents.findIndex(e=>/^me/.test(e.pl.id));const p=i<0?null:this.spot(i);if(p){const d=p[2]>47?1:-1;cam={...cam,at:[p[0]-3,3,p[2]-d*8.5],look:[p[0]+0.4,2.6,p[2]]}}return f.call(this,shot,kits,dt,cam,cut)}})()`);
+          await g.eval(`(()=>{const C=__court.constructor.prototype,f=C.before;C.before=function(shot,kits,dt,cam,cut){const i=window.__sim.ents.findIndex(e=>/^me/.test(e.pl.id));const p=i<0?null:this.spot(i);if(p){const d=p[2]>47?1:-1;cam={...cam,at:[p[0]-4,3.2,p[2]-d*11],look:[p[0]+0.3,3,p[2]]}}return f.call(this,shot,kits,dt,cam,cut)}})()`);
           for (let k = 0; k < 22; k++) await g.shot(`${tag}-side${String(k).padStart(2, "0")}`), await sleep(330);
         }
         for (const k of ["b", "c", "d", "e"]) await sleep(2300), await g.shot(`${tag}-${sits}${k}`);
@@ -389,7 +390,8 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
         const w = (await g.eval<string>(`document.querySelector('[aria-label$="Tap to go on."]')?.getAttribute('aria-label')`)) ?? "";
         for (let k = 0; k < 9 && (await g.eval("window.__isCut")); k++) await g.shot(`${tag}-cut${n}-${k}`), await sleep(300);
         console.log("cut:", w);
-        await g.eval("window.__fast=1");
+        // (The bench may have begun meanwhile: that is seen at its own speed.)
+        await g.eval("if(!window.__sat&&!window.__isCut)window.__fast=1");
         continue;
       }
       const went = (await g.tap("Check in")) || (await g.tap("Take the floor")) || (await g.tap("Keep playing")) || (await g.tap("See your night"));
@@ -399,6 +401,8 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
     }
     await g.eval("window.__fast=0");
     await g.shot(`${tag}-end`);
+    console.log("ends with:", (await g.text()).replace(/\n+/g, " | ").slice(-420));
+    if (await g.tap("Continue")) await sleep(2500), await g.shot(`${tag}-after`), console.log("after:", (await g.text()).replace(/\n+/g, " | ").slice(0, 500));
     await report(g, `career basketball from the bench, ${stage} ${pos}, arcade ${arc}, sat ${sits} times`);
   },
 

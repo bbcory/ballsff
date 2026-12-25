@@ -59,6 +59,11 @@ for (let i = 0; i < 6000 && n < N; i++) {
         game.settle();
       }
       const r = game.result();
+      if (process.env["EACH"]) {
+        const b = askFor(k, s, todo.id, mode).role;
+        const m = (s.world as { mins?: { v: number; sim?: number } }).mins;
+        console.log(`  ${n + 1}: ${ask.role.starter ? "starts" : "bench "} share ${ask.role.share} (by rating ${ask.role.base}, without earning ${b.share} ${b.starter ? "starts" : "bench"}), earned ${m?.v ?? 0}, usual ${m?.sim ?? "-"}, trust ${ask.trust} | sim grade ${o.result.grade} in ${o.result.stats["min"]}, played ${r.stats["min"]} min`);
+      }
       n++;
       share += ask.role.share;
       starts += +ask.role.starter;

@@ -154,7 +154,10 @@ export function benchShow(sim: HoopSim, a: Aside): HoopShot | null {
   const clap = pick("b_react");
   const cue = (i: number, move: string, at: number, o: Partial<Cue> = {}): Cue => ({ id: String(i), move, at, flip: false, top: false, in: 0.25, ...o });
   const cues: Cue[] = [cue(me.i, sit, 0, { in: 0.01 })];
-  if (clap) for (const c of a.cheers) if (c * T > 1 && c * T < up - 1.8) cues.push(cue(me.i, clap, c * T), cue(me.i, sit, c * T + 1.65));
+  if (clap) for (const c of a.cheers) if (c * T > 1 && c * T < up - 1.8) {
+    // (Back to sitting before the clap has run out: a picture too late and he would be standing in between.)
+    cues.push(cue(me.i, clap, c * T), cue(me.i, sit, c * T + 1.3, { in: 0.3 }));
+  }
   if (a.back) {
     if (stand) cues.push(cue(me.i, stand, up, { in: 0.12 }));
     if (wait) cues.push(cue(me.i, wait, T - 0.1, { in: 0.3 }));
@@ -167,8 +170,8 @@ export function benchShow(sim: HoopSim, a: Aside): HoopShot | null {
     const k = smooth(t / Math.max(1, up));
     const b = a.back ? smooth((t - up) / (RISE + WALK * 0.8)) : 0;
     const mix = (p: number, q: number) => p + (q - p) * b;
-    const at: [number, number, number] = [mix(30, 13.5), mix(4.8 - k * 0.3, 4.6), mix(seatZ - way * (10.4 - k * 1.2), tableZ - way * 3)];
-    const look: [number, number, number] = [mix(27.6, 27), mix(3.1, 3.3), mix(seatZ, tableZ + 1.6)];
+    const at: [number, number, number] = [mix(29.6, 11), mix(4.9 - k * 0.3, 4.8), mix(seatZ - way * (11.6 - k * 1.2), tableZ - way * 3)];
+    const look: [number, number, number] = [mix(28.9, 27), mix(3.7, 5.2), mix(seatZ, tableZ + 1.8)];
     return { at, look, men: 0.78, down: 0, ball: true };
   };
 
