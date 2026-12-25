@@ -1,5 +1,5 @@
 // Which of the catalogue's moves really turn up: whole games, computer against computer, nothing drawn. hoops2/seen.html?seeds=3,4&s=150
-// Says how often each move of packs passes, defense, offball and cheer was shown, which never were, when two men celebrated together
+// Says how often each move of packs passes, defense, offball, cheer, dribble and handle was shown, which never were, when two men celebrated together
 // (seed : step, for phone.html), and whether two teammates near each other ever stood alike.
 import { arcadeReady, Court3D } from "@/components/rebuild/nba/gameday/court3d";
 import { loadAthletes } from "@/components/rebuild/athlete/athlete";
@@ -32,6 +32,6 @@ for (const seed of (q.get("seeds") ?? "3,4").split(",").map(Number)) {
     if (f % 30 === 0) for (let i = 0; i < 10; i++) for (let j = i + 1; j < 10; j++) if (s.ents[i].team === s.ents[j].team && stood[i] && stood[i] === stood[j] && !was[i] && !was[j] && court.rigs[i].pace < 1 && court.rigs[j].pace < 1 && s.ball.holder !== i && s.ball.holder !== j && court.rigs[i].root.position.distanceTo(court.rigs[j].root.position) < 15) alike++;
   }
 }
-const mine = ["nba-passes", "nba-defense", "nba-offball", "nba-cheer"].flatMap((p) => Object.keys(PACKS[p as keyof typeof PACKS].like));
+const mine = ["nba-passes", "nba-defense", "nba-offball", "nba-cheer", "nba-dribble", "nba-handle"].flatMap((p) => Object.keys(PACKS[p as keyof typeof PACKS].like));
 (window as any).seen = { shown: Object.fromEntries(mine.filter((m) => n[m]).map((m) => [m, n[m]])), never: mine.filter((m) => !n[m]), duos, big: big.filter((x) => !/clap|point/.test(x)).slice(0, 40), alike, twice, after: trail.map((t) => t.t) };
 document.body.append(Object.assign(document.createElement("pre"), { textContent: JSON.stringify((window as any).seen, null, 1) + "\nSEEN DONE" }));

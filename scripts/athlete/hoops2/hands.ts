@@ -65,7 +65,9 @@ for (const m of list) {
       }
       // The ball as drawn, off the palm of a hand that has all of it (the game puts it there, but only from where it is drawn).
       const has = ath.holding(), b = new THREE.Vector3();
-      if (has && ath.ballIn(b)) for (const s of [0, 1] as const) if (has[s] > 0.95) { ath.palm(s, v); say("ball", Math.abs((v.distanceTo(ath.root.localToWorld(b.clone().multiplyScalar(H))) / H) * IN - 5.2), `${s ? "right" : "left"} ${at}`); }
+      // With one hand on it the ball goes to that palm in the game (player3d.ts), wherever it was drawn: only a long way off would show.
+      const lone = !!has && Math.min(has[0], has[1]) < 0.5;
+      if (has && ath.ballIn(b)) for (const s of [0, 1] as const) if (has[s] > 0.95 && !(lone && Math.abs(ath.palm(s, v).distanceTo(ath.root.localToWorld(new THREE.Vector3().copy(b).multiplyScalar(H))) / H * IN - 5.2) < 7)) { ath.palm(s, v); say("ball", Math.abs((v.distanceTo(ath.root.localToWorld(b.clone().multiplyScalar(H))) / H) * IN - 5.2), `${s ? "right" : "left"} ${at}`); }
       for (const [i, p] of P[0]!.entries()) for (const [j, q] of P[1]!.entries()) if (i > 1 || j > 1) say("hands", (p.distanceTo(q) / H) * IN, at, true);
     }
   }

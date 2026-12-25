@@ -147,7 +147,7 @@ describe("what an arcade man feels like doing", () => {
         was = h;
       }
     }
-    expect(new Set([...seen].map((x) => x.split(">")[1])).size).toBe(8);
+    expect(new Set([...seen].map((x) => x.split(">")[1])).size).toBe(17);
   });
   it("has several of every dribble move, whose ball is always in a hand or on its way to one", () => {
     const seen = new Set<string>();
@@ -160,7 +160,7 @@ describe("what an arcade man feels like doing", () => {
           seen.add((was = m));
         }
       }
-    expect(seen.size).toBeGreaterThanOrEqual(22);
+    expect(seen.size).toBeGreaterThanOrEqual(46);
     for (const id of seen) {
       const c = move(id);
       const at = (f: number, k: number) => c.A[c.b! + f * 5 + k]!;
