@@ -80,15 +80,18 @@ def shot(L=8, R=20, N=31, E=43, air="plain", lean=0.0, low=0.385, top=(-0.06, 1.
     t = curve(turn or [(0, 0)], n)[:, 0]
     T = lambda k: float(t[min(k, n - 1)])
     a, b = AIR[air]
+    # Up there his legs work: knees tucked on the way, shot out straight as he lets it go (or kicked, or swung), then under him.
+    tuck = {"sweep": ((0.12, 0.16, -0.12, 1.0), (0.12, 0.18, -0.14, 1.0)), "kick": ((0.11, 0.20, -0.16, 1.1), (0.11, 0.18, -0.18, 1.1)), "knee": (a, b)}.get(air, ((a[0], a[1] * 1.25 + 0.05, a[2] - 0.07, 1.15), (b[0], b[1] * 1.25 + 0.06, b[2] - 0.07, 1.15)))
+    long_ = (a, b) if air in ("sweep", "kick", "knee") else ((a[0] + 0.01, 0.045, -0.03, 1.15), (b[0] + 0.01, 0.055, 0.0, 1.1))
     if fly:
-        hips = [(0, 0, low + 0.05, -0.06, 0.32), (L * 0.5, 0, low, -0.09, 0.44), (L, 0, 0.545, 0.0, 0.05), (S, 0, 0.562, 0.0, -0.06 - lean), (R, 0, 0.562, 0.0, 0.0 - lean * 1.1), (N - 1, 0, 0.55, 0, 0.08 - lean * 0.3), (N + 4, 0, 0.405, -0.075, 0.40), (N + 8, 0, 0.45, -0.055, 0.3), (E, 0, 0.462, -0.045, 0.24)]
-        foot = lambda x, k: [(0, wide, FL, -x * stag, 0), (L * 0.6, wide, FL, -x * stag, 0.1), (L, wide - 0.01, FL + 0.07, -x * stag - 0.02, 0.95), (S, k[0], k[1] * 0.8, k[2] * 0.8, k[3]), (R + 2, *k), (N - 2, wide, 0.075, land - x * stag, 0.45), (N, wide + 0.02, FL, land - x * stag, 0), (E, wide + 0.02, FL, -x * stag, 0)]
+        hips = [(0, 0, low + 0.05, -0.06, 0.32), (L * 0.5, 0, low, -0.09, 0.44), (L, 0, 0.545, 0.0, 0.05), (S, 0, 0.562, 0.0, -0.06 - lean), (R, 0, 0.562, 0.0, 0.0 - lean * 1.1), (N - 1, 0, 0.55, 0, 0.08 - lean * 0.3), (N + 4, 0, 0.375, -0.085, 0.42), (N + 7, 0, 0.385, -0.08, 0.38), (E, 0, 0.462, -0.045, 0.24)]
+        foot = lambda x, k: [(0, wide, FL, -x * stag, 0), (L * 0.6, wide, FL, -x * stag, 0.1), (L, wide - 0.01, FL + 0.07, -x * stag - 0.02, 0.95), (S - 1, *tuck[0 if x < 0 else 1]), (R - 2, *tuck[0 if x < 0 else 1]), (R + 1, *k), (R + 4, *k), (N - 2, wide, 0.075, land - x * stag, 0.45), (N, wide + 0.02, FL, land - x * stag, 0), (E, wide + 0.02, FL, -x * stag, 0)]
     else:
         hips = [(0, 0, low + 0.05, -0.05, 0.28), (L * 0.6, 0, low, -0.08, 0.38), (S, 0, 0.535, 0.0, 0.04), (R, 0, 0.545, 0.01, 0.02), (N, 0, 0.54, 0.0, 0.03), (E, 0, 0.51, -0.02, 0.12)]
         foot = lambda x, k: [(0, wide, FL, -x * stag, 0), (S, wide, FL, -x * stag, 0.3), (R, wide, FL, -x * stag, 0.75), (N - 3, wide, FL, -x * stag, 0.6), (N + 3, wide, FL, -x * stag, 0), (E, wide, FL, -x * stag, 0)]
     hips = [(*k, T(int(k[0])), tilt * (1 if L < k[0] < N else 0)) for k in hips]
     m = act(n, hips, [(0, 0.22, 0, 0), (L * 0.5, 0.30, 0, 0), (L + 1, -0.02, 0, 0), (S, -0.20 - lean * 0.4, 0.05 + side, 0), (R, -0.05 - lean * 0.5, 0.05 + side, 0), (N, 0.06, 0, 0), (N + 4, 0.26 if fly else 0.06, 0, 0), (E, 0.14, 0, 0)],
-        [(0, 0.05, -0.1, 0), (L, 0.0, 0.05 + side, 0), (S, -0.12, 0.12 + side, 0), (R, -0.02, 0.2 + side, 0), (N, 0.02, 0.1, 0), (E, 0.03, 0, 0)], right=foot(-1, a), left=foot(1, b), up=(L, N) if fly else None)
+        [(0, 0.05, -0.1, 0), (L, 0.0, 0.05 + side, 0), (S, -0.12, 0.12 + side, 0), (R, -0.02, 0.2 + side, 0), (N, 0.02, 0.1, 0), (E, 0.03, 0, 0)], right=foot(-1, long_[0]), left=foot(1, long_[1]), up=(L, N) if fly else None)
     m.ballpath([*(ball or [(0, start), (L * 0.5, (start[0] - 0.03, dip, 0.21)), (L, (start[0], 0.68, 0.24)), (S, sett), (R - 2, (top[0], (sett[1] + top[1]) / 2 + 0.01, (sett[2] + top[2]) / 2))]), (R, top), (E, top)], R)
     e = rot(inv(axis(Y, t[R : R + 1])), m.ball[R][None])[0]
     # the hand stays up there, wrist over, till he has landed
@@ -259,8 +262,8 @@ def make(C):
     rim.BALL = acts.BALL = BALL
     try:
         o = {**shots(), **passing(), **handles()}
-        import arcade_acts, arcade_show
+        import arcade_acts, arcade_handle, arcade_show
 
-        return {**o, **arcade_acts.make(C), **arcade_show.make()}
+        return {**o, **arcade_acts.make(C), **arcade_show.make(), **arcade_handle.core()}
     finally:
         rim.BALL, acts.BALL = keep

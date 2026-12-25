@@ -5,6 +5,7 @@ import { ARCADE, ARCADE_FILE } from "./arcade-moves-data";
 import { type Add, ArcadeWalk } from "./arcade-walk";
 import { arcadeMoves, infoOf } from "./athlete";
 import { contestOf, emoteOf, EMOTES, feel, passOf, stanceOf } from "@/components/rebuild/nba/gameday/acts";
+import { dribbleOf, handleOf } from "@/components/rebuild/nba/gameday/handle";
 import type { Ent, Ev } from "@/lib/rebuild/nba/play/sim";
 
 const DIR = "public/rebuild-data/athlete";
@@ -44,7 +45,7 @@ describe("getting about the arcade way", () => {
     for (let k = 0; k < NB * 4; k++) out[k] = out[k]! + (raw[c.o + i * SIZE + k]! / 32767) * w;
     for (let k = 0; k < 3; k++) out[NB * 4 + k] = out[NB * 4 + k]! + (raw[c.o + i * SIZE + NB * 4 + k]! / 1e4) * w;
   };
-  const still = { dt: 1 / 60, vl: 0, vf: 0, al: 0, af: 0, low: false, ball: false, snap: false, hand: 1, safe: 1, stand: "idle", clock: 0, seed: 0.3 };
+  const still = { dt: 1 / 60, vl: 0, vf: 0, al: 0, af: 0, low: false, ball: false, snap: false, hand: 1, safe: 1, stand: "idle", handle: "hset", clock: 0, seed: 0.3 };
   it("never loses his shape, whichever way and however hard he goes", () => {
     const w = new ArcadeWalk(0.3, add);
     for (let i = 0; i < 1500; i++) {
@@ -109,5 +110,45 @@ describe("what an arcade man feels like doing", () => {
         expect(passOf(e.pl.id, n, 1, 20, 80)?.id).not.toBe("p_nolook");
         for (const k of Object.keys(EMOTES) as (keyof typeof EMOTES)[]) expect(EMOTES[k]).toContain(emoteOf(k, false, n, e.pl.id));
       }
+  });
+  it("has a standing dribble for every few seconds, never the same twice running", () => {
+    const seen = new Set<string>();
+    for (const e of ents) {
+      let was = "";
+      for (let n = 0; n < 6000; n += 20) {
+        const h = handleOf(e.pl.id, n);
+        expect(ARCADE[h]?.b, h).toBeDefined();
+        // (Every one of them bounces in time with the others: 18 frames.)
+        expect(ARCADE[h]!.n % 18, h).toBe(0);
+        if (h !== was) seen.add(`${was}>${h}`);
+        was = h;
+      }
+    }
+    expect(new Set([...seen].map((x) => x.split(">")[1])).size).toBe(8);
+  });
+  it("has several of every dribble move, whose ball is always in a hand or on its way to one", () => {
+    const seen = new Set<string>();
+    for (const k of ["cross", "between", "behind", "inout", "hesi", "back", "burst"] as const)
+      for (const across of [true, false]) {
+        let was = "";
+        for (let n = 0; n < 200; n++) {
+          const m = dribbleOf(k, across, "p1", n * 7, was)!;
+          expect(m).not.toBe(was);
+          seen.add((was = m));
+        }
+      }
+    expect(seen.size).toBeGreaterThanOrEqual(23);
+    for (const id of seen) {
+      const c = ARCADE[id]!;
+      const at = (f: number, k: number) => raw[c.b! + f * 5 + k]!;
+      expect(at(0, 4), id).toBe(1000);
+      expect(Math.max(at(c.n - 1, 3), at(c.n - 1, 4)), id).toBe(1000);
+      // Never out of both for long, and it always comes off the floor.
+      let out = 0;
+      for (let f = 0; f < c.n; f++) {
+        out = Math.max(at(f, 3), at(f, 4)) > 500 ? 0 : out + 1;
+        expect(out, id).toBeLessThan(11);
+      }
+    }
   });
 });

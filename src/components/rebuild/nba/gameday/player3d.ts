@@ -20,6 +20,7 @@ import { arcadeMoves, Athlete, BI, bodyOf, Drive, fromStanding, hostOf, infoOf, 
 import { BONES, type Move } from "@/components/rebuild/athlete/athlete-data";
 import { plainFinish, type Finish } from "./finishes";
 import { boardOf, contestOf, EMOTES, emoteOf, HANDS, passOf, stanceOf } from "./acts";
+import { dribbleOf, handleOf } from "./handle";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { heroReady, makeHero } from "@/components/rebuild/athlete/hero";
 import { gearOf } from "@/components/rebuild/athlete/hero-look";
@@ -2812,6 +2813,10 @@ export class Rig {
   /** How much each hand has come to the ball, and how far the ball has come to them. */
   private onBallK = [0, 0];
   private ballK = 0;
+  /** How far it was from them when he picked it up, and how much each hand has of it. */
+  private readonly stick = new THREE.Vector3();
+  private readonly ballGap = new THREE.Vector3();
+  private readonly ballW = [0.5, 0.5];
   /** How far the ball had each hand from where the move has it, and how much of that is left now it has gone. */
   private readonly pull = [new THREE.Vector3(), new THREE.Vector3()] as const;
   private pullK = [0, 0];
@@ -2830,7 +2835,8 @@ export class Rig {
     // (Arcade hands come from further: until both are there it stays with the nearer one, not in the air between them.)
     const w = [g[0], g[1]];
     if (arcadeMoves() && g[0] > 0 && g[1] > 0) for (const s of [0, 1] as const) w[s] = g[s] / (1 + (ath.palm(s, _bp1, _bn).addScaledVector(_bn, r).distanceToSquared(this.ballWas) / 0.16) ** 2);
-    for (const s of [0, 1] as const) at.addScaledVector(ath.palm(s, _bp1, _bn).addScaledVector(_bn, r), w[s]! / (w[0]! + w[1]!));
+    for (const s of [0, 1] as const) at.addScaledVector(ath.palm(s, _bp1, _bn).addScaledVector(_bn, r), (this.ballW[s] = w[s]! / (w[0]! + w[1]!)));
+    if (this.ballK === 0) this.ballGap.copy(this.ballWas).sub(at);
     const s = e.shot;
     if (s && (s.kind === "dunk" || s.kind === "layup")) {
       // The last of it goes to where the rim really is, as far as his arm does.
@@ -2846,7 +2852,10 @@ export class Rig {
     // (It comes to them over a beat from wherever it was, and they to it.)
     this.ballK = Math.min(1, this.ballK + dt / 0.12);
     // (Handed to him from across the floor, at the line: it is just there.)
-    if (this.ballK < 1 && this.ballWas.distanceTo(at) < 3) at.lerp(this.ballWas, 1 - smooth(this.ballK));
+    // (The arcade way it goes along with his hands meanwhile, and is not left behind where he picked it up.)
+    if (this.ballK < 1 && arcadeMoves()) {
+      if (this.ballGap.length() < 4) at.addScaledVector(this.ballGap, 1 - smooth(this.ballK));
+    } else if (this.ballK < 1 && this.ballWas.distanceTo(at) < 3) at.lerp(this.ballWas, 1 - smooth(this.ballK));
     for (const h of [0, 1] as const)
       if (this.onBallK[h]! > 0.02) {
         const w = ath.bones[h ? BI.handn : BI.handp]!;
@@ -2912,14 +2921,15 @@ export class Rig {
     const v = Math.hypot(vf, vl);
     this.going = v;
     ath.sink = s || this.up > 0.05 || e.stun > 0 ? 0 : ball ? 0.016 + mv + 0.012 * (1 - clamp(v / 14, 0, 1)) : guard && !cx.dead ? 0.012 : live && !cx.dead ? 0.022 * clamp(v / 4, 0, 1) * (1 - clamp(v / 15, 0, 1)) + 0.006 : 0.004;
-    ath.move({ dt, vf: vf / H, vl: vl / H, af: this.acf / H, al: this.acr / H, low: low && !cx.dead, ball, hoops: true, stand: stanceOf(e.pl.id, !!cx.dead, cx.stop ?? 0, arcadeMoves() ? { n: cx.n ?? 0, guard } : undefined), snap, clock, seed: (this.hsh % 97) / 97, turn: this.toTurn, rate: 11, ...(ball ? { safe: this.side > 0 ? -1 : 1 } : {}) });
+    ath.move({ dt, vf: vf / H, vl: vl / H, af: this.acf / H, al: this.acr / H, low: low && !cx.dead, ball, hoops: true, stand: stanceOf(e.pl.id, !!cx.dead, cx.stop ?? 0, arcadeMoves() ? { n: cx.n ?? 0, guard } : undefined), ...(ball && arcadeMoves() ? { handle: handleOf(e.pl.id, cx.n ?? 0) } : {}), snap, clock, seed: (this.hsh % 97) / 97, turn: this.toTurn, rate: 11, ...(ball ? { safe: this.side > 0 ? -1 : 1 } : {}) });
     // (Going behind his back, or into a windmill, an arm really does go that fast: only the way in and out is eased.)
     this.inFinish = whole && s && this.now && !this.rimHold ? this.inFinish + dt : 0;
-    ath.soft = !OVER.has(this.trick?.clip ?? "") && this.inFinish < 0.1;
+    ath.soft = !(arcadeMoves() ? this.trick?.clip : OVER.has(this.trick?.clip ?? "")) && this.inFinish < 0.1;
     ath.turning = this.inFinish > (this.now?.id === "l_spin" ? 0 : 0.1);
     ath.finish(d, dt, snap);
     if (!cx.has) this.ballWas.copy(cx.ball);
     else if (ball || !whole) this.ballWas.copy(this.ballPos);
+    if (!whole || !cx.has) this.stick.set(0, 0, 0);
     if (!whole || !cx.has) this.onBallK[0] = this.onBallK[1] = this.ballK = 0;
     if (snap || this.seen.distanceTo(cx.ball) > 14) this.seen.copy(cx.ball);
     else this.seen.lerp(cx.ball, 1 - Math.exp(-dt * 13));
@@ -2943,14 +2953,22 @@ export class Rig {
       for (const i of [0, 1] as const) if (f.both || i === (f.mirror ? 0 : 1)) ath.stretch(i, _bp2.copy(cx.rim).addScaledVector(_bn.set(this.cos, 0, -this.sin), f.both ? (i ? -x : x) : 0), k);
     }
     // (Last of all: whatever has just been asked of his hands, they get there with some weight.)
-    if (!ball && whole && cx.has && this.onBallK[0]! + this.onBallK[1]! > 0.05) {
+    if (arcadeMoves() && !ball && whole && cx.has && this.onBallK[0]! + this.onBallK[1]! > 0.05) {
       // The ball goes with them.
-      const all = this.onBallK[0]! + this.onBallK[1]!;
       const by = _bs.set(0, 0, 0);
-      for (const h of [0, 1] as const) by.addScaledVector(ath.palm(h, _bp1), -this.onBallK[h]! / all);
+      for (const h of [0, 1] as const) by.addScaledVector(ath.palm(h, _bp1), -this.ballW[h]!);
       ath.flow(dt, snap);
-      for (const h of [0, 1] as const) by.addScaledVector(ath.palm(h, _bp1), this.onBallK[h]! / all);
+      for (const h of [0, 1] as const) by.addScaledVector(ath.palm(h, _bp1), this.ballW[h]!);
       this.ballPos.add(by);
+      // And lies on the nearer palm, whatever is still between them.
+      let near = 9;
+      for (const h of [0, 1] as const) {
+        if (this.ballW[h]! < 0.3) continue;
+        const to = ath.palm(h, _bp1, _bn).addScaledVector(_bn, CT.ballR).sub(this.ballPos);
+        if (to.length() < near) [near] = [to.length(), _bs2.copy(to)];
+      }
+      this.stick.lerp(near < 0.7 ? _bs2 : _bs2.set(0, 0, 0), 1 - Math.exp(-dt * 30));
+      this.ballPos.addScaledVector(this.stick, smooth(this.ballK));
       this.toLocal(this.ballPos, this.bl);
     } else if (!ball) ath.flow(dt, snap);
   }
@@ -2995,6 +3013,11 @@ export class Rig {
   /** How far the ball is off where the move he is playing has it (his body is never exactly the one it was made on). */
   private readonly ballOff = new THREE.Vector3();
   private lastMv = 0;
+  /** The step the game called his last dribble move on, which one it was, whose hand the ball is in during it, and if it is on the floor. */
+  movedAt = 0;
+  private lastMove = "";
+  private inHand: 0 | 1 = 1;
+  private lowBall = false;
   /** Starts and runs the move he is in; what it returns is how much lower he gets for it. */
   private moveOn(ath: Athlete, e: Ent, ball: boolean, dt: number): number {
     const kind = MOVES[e.mk] ?? "cross";
@@ -3003,13 +3026,16 @@ export class Rig {
       this.trick = { k: kind, t: 0, T: Math.max(0.42, T + 0.18), hand: ath.hand, sent: false };
       // Which way he is going against the hand he has it in: a crossover needs the ball on the other side.
       const across = (ath.hand > 0 ? 1 : -1) * this.side > 0;
-      // (The arcade crossover and the one through his legs are made whole too; otherwise they are recordings.)
-      const arc = arcadeMoves() ? (kind === "cross" && across ? "m_cross" : kind === "between" ? "m_between" : null) : null;
+      // (The arcade has several of each, made whole: handle.ts.)
+      const arc = arcadeMoves() ? dribbleOf(kind, across, e.pl.id, this.movedAt, this.lastMove) : null;
+      if (arc) this.lastMove = arc;
       const own = arc ? (arc as Move) : kind === "behind" ? "m_behind" : kind === "inout" || (kind === "cross" && !across) ? "m_inout" : kind === "hesi" ? "m_hesi" : kind === "back" ? "m_back" : null;
       if (own) {
         // Made whole, ball and all (scripts/athlete/anim/acts.py), over whatever his feet are doing.
         this.trick.clip = own;
-        this.trick.T = Math.max(0.5, Math.min(0.68, T + 0.24));
+        this.trick.T = arc ? (infoOf(own).n - 1) / 30 / 1.12 : Math.max(0.5, Math.min(0.68, T + 0.24));
+        this.inHand = ath.hand > 0 ? 1 : 0;
+        this.lowBall = false;
         this.ballOff.set(0, 0, 0);
         ath.play(own, this.trick.T, { in: 0.1, out: 0.14, top: true, mirror: ath.hand < 0 });
       } else if (kind === "between") ath.dribbleMove("between", 0.5);
@@ -3028,7 +3054,7 @@ export class Rig {
     if (u >= 1 || !ball) {
       this.trick = null;
       if (m.clip) {
-        ath.takeBall(OVER.has(m.clip) ? -m.hand : m.hand);
+        ath.takeBall(arcadeMoves() ? (this.inHand ? 1 : -1) : OVER.has(m.clip) ? -m.hand : m.hand);
         if (!ball && ath.playing === m.clip) ath.quit(0.12);
       }
       ath.tip[0] = ath.tip[1] = 0;
@@ -3050,6 +3076,24 @@ export class Rig {
     const u = m ? m.t / m.T : 0;
     if (m?.clip && ath.playing === m.clip && ath.ballIn(_bp1)) {
       const at = this.root.localToWorld(_bp1.multiplyScalar(this.H));
+      if (arcadeMoves()) {
+        // Whoever's hand the move says it is in has it on his palm; in between it goes its own way, easing over to where he really is.
+        const g = ath.holding();
+        const h = g && g[1] > 0.5 ? 1 : g && g[0] > 0.5 ? 0 : -1;
+        if (h >= 0) {
+          this.inHand = h as 0 | 1;
+          const to = ath.palm(this.inHand, _bp2, _bn).addScaledVector(_bn, CT.ballR).sub(at);
+          this.ballOff.lerp(to, 1 - Math.exp(-dt * (this.ballOff.distanceTo(to) < 0.12 ? 90 : 32)));
+        } else this.ballOff.multiplyScalar(Math.exp(-dt * 7));
+        at.add(this.ballOff);
+        at.y = Math.max(at.y, CT.ballR);
+        const low = at.y < CT.ballR + 0.18;
+        if (low && !this.lowBall && h < 0) this.bounces++;
+        this.lowBall = low;
+        this.ballPos.lerp(at, Math.max(smooth(this.dribK), smooth(u / 0.12)));
+        this.toLocal(this.ballPos, this.bl);
+        return;
+      }
       const [, off, floor, land] = marksOf(m.clip);
       const f = u * (infoOf(m.clip).n - 1);
       const palm = (h: 0 | 1) => ath.palm(h, _bp2, _bn).addScaledVector(_bn, CT.ballR).sub(at);
@@ -3116,6 +3160,7 @@ function through(a: number, b: number, v0: number, v1: number, T: number, t: num
   return a + (b - a) * u * u * (3 - 2 * u) + T * u * (1 - u) * (v0 * (1 - u) - v1 * u);
 }
 const _bs = new THREE.Vector3();
+const _bs2 = new THREE.Vector3();
 /** What his hands are in a move: the pack's own word for it, or acts.ts. */
 const handsOf = (id: Move) => HANDS[id] ?? (infoOf(id).hands as HandShape | undefined);
 /** The dribble moves that end in his other hand. */
