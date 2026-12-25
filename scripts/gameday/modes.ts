@@ -217,7 +217,9 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
       await a.until("JSON.parse(localStorage.getItem('fake-gameday')||'{}').matches?.length", 8000);
       const code = await a.eval<string>("JSON.parse(localStorage.getItem('fake-gameday')).matches.at(-1).code");
       await s.go(`/rebuild/online?code=${code}&as=sam`, 1500);
-      console.log("code", code, "joined:", (await s.tap("Join")) || (await s.tap("Play")));
+      const team = sport === "nba" ? "Celtics" : "Eagles";
+      await press(s, "Join", `document.body.innerText.includes('${team}')`, true);
+      console.log("code", code, "asked for a team, picked:", await s.eval(`(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.innerText.trim().startsWith('${team}'));b?.click();return b?.innerText.replace(/\\s+/g,' ')??null})()`));
     } else for (const g of two)
         for (let i = 0; i < 10 && !(await g.eval("!!document.querySelector('.rx-full')")); i++) {
           await g.eval(`[...document.querySelectorAll('button.rx-cta')].find(b=>/^(find a|play a)/i.test(b.innerText.trim()))?.click()`);
