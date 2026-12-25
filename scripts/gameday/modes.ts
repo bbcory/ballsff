@@ -229,6 +229,8 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
     console.log("paired", m.sport, m.mode, m.host, m.guest);
     const up = await Promise.all(two.map((g) => scene(g, sport)));
     if (!up.every(Boolean)) return;
+    // Football's own down, on the phone that runs it: what it is doing if the screens stand still.
+    if (sport === "nfl") for (const g of two) await g.eval(`import('/src/lib/rebuild/play/sim.ts').then(({PlaySim})=>{const f=PlaySim.prototype.step,n=PlaySim.prototype.snap;window.__steps=0;window.__log=[];PlaySim.prototype.step=function(...a){window.__real=this;__steps++;return f.apply(this,a)};PlaySim.prototype.snap=function(...a){const w=this.phase;const r=n.apply(this,a);__log.push([Math.round(performance.now()),'snap',w,this.phase]);return r}})`);
     for (const g of two) await g.eval(`window.__team=${m.host === g.name ? 0 : 1}`), await g.eval(sport === "nba" ? HOOP_BOT : BALL_BOT);
     const t0 = Date.now();
     let n = 0;
@@ -239,6 +241,7 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
       n++;
       const at = await Promise.all(two.map((g) => g.eval(sport === "nba" ? "JSON.stringify([__sim.q,__sim.gclock/60|0,__sim.score])" : "document.body.innerText.replace(/\\n+/g,' ').slice(-120)")));
       console.log(Math.round((Date.now() - t0) / 1000) + "s", st.status, at.join("  <>  "));
+      if (sport === "nfl") for (const g of two) console.log("     ", g.name, await g.eval("(()=>{const r=window.__real,v=window.__play;return JSON.stringify({steps:__steps,real:r&&{phase:r.phase,t:+r.t.toFixed(2),tick:r.tick,hang:r.hang,hangAt:r.hangAt,held:r.ball.held,qb:r.qb.id,runner:r.runner?.id,res:!!r.result,pose:r.ents.filter(e=>e.pose!=='set').length},view:v&&{phase:v.phase,tick:v.tick,t:v.t},log:__log.slice(-4)})})()"));
       if (st.status !== "active") break;
     }
     await sleep(2500);

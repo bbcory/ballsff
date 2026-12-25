@@ -83,3 +83,40 @@ and −2.6 (±2.5) at 75 with 3% lost.
 - 250 ms: not fair, and past the target.
 - Today's rules, for comparison: 9 wins of 40 at 120 ms, none of 40 at 250.
 - Not counted: whether single presses are ever ignored. About 9 messages a second down and 2 up.
+
+## Arcade football on a rough line, `a2667a7`
+`lag-foot.ts`: whole matches between two equal "good" people, through the real messages. A picture every 125 ms and at once for a new cue, sticks
+every 140 ms, each button sent once. Delay 60 to 140% of the figure, one message in twenty another 150 ms late. 595 matches a line, about
+24,000 downs. Lost here: pictures and presses, never the match's own messages.
+
+**Presses that counted** (far / near phone):
+
+| Delay each way | Lost | Catch | Swat | Pick |
+|---|---|---|---|---|
+| 0 | 0 | 99% / 99% | 91% / 92% | 94% / 96% |
+| 75 ms | 0 | 92% / 87% | 80% / 88% | 86% / 91% |
+| 75 ms | 2% | 90% / 87% | 81% / 90% | 77% / 89% |
+| 150 ms | 0 | 84% / 87% | 70% / 87% | 75% / 90% |
+| 150 ms | 2% | 83% / 87% | 66% / 86% | 67% / 85% |
+
+Nearly all the rest came after the ball was down. The near phone's catch drops as soon as its own picture runs late.
+
+**Who wins.** With no delay at all, one difference at a time (544 matches each, ±4):
+
+| | Far person wins |
+|---|---|
+| Both on the down itself, no line (should be 50%) | 56% |
+| He plays on the far phone's copy, a picture and his stick every step | 44% |
+| And his stick goes every 140 ms | 36% |
+| And a picture every 125 ms, as it is | 37% |
+| And he is told who is down, blocked or on whom | 36% |
+
+- The stick every 140 ms costs about 8 points of winning. The picture every 125 ms costs nothing that shows.
+- Playing on the copy at all costs about 12. How much of that is the game and how much is how the modeled person reads the copy is not known.
+- The control is 56%, not 50%: this test leans a few points toward the far seat. Read the steps, not the single numbers.
+- On the rough line the far person wins 41% at 75 ms and 35% at 150 (40% and 33% with 2% lost), against 37% with no line trouble. So the
+  delay itself costs 2 to 4 points at 150 ms; the rest is there before any delay.
+
+**Sticking and jumping.** No down failed to end. A lost snap had to be pressed again on 1 down in 100. The end of a down never reached the far
+screen 7 to 12 times in 24,500 (the app's score message comes after it). Longest gap between pictures 0.58 s. The near phone's own man jumps
+over 0.9 yards about 40 times in 100 downs, mostly at the whistle (7 with no delay).
