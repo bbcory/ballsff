@@ -1,9 +1,10 @@
 // Written by scripts/athlete/bar.ts: moves that do not pass yet. The game plays what each is like instead; the catalogue shows them.
 export default {
-  "nba-falls": ["pf_over"],
   "nfl-catches": ["ctLace", "ctHip", "ctDropIn", "ctThief", "ctAbove", "ctBackHip", "ctSwing"],
   "nfl-cheer": ["clTurnPoint", "clNoNo", "clFan"],
   "nfl-coverage": ["swJab", "cvRide", "ctPickSky", "ctPickLow"],
+  "nfl-jukes2": ["spin6R"],
+  "nfl-knockouts": ["koSpin", "koSpinb", "koWheel", "koWheelb", "koTruck", "koUpSlow"],
   "nfl-pregame": ["pgQuad", "pgCoin"],
   "nfl-routes": ["rlUnder", "rlSell"],
   "nfl-tackles": ["tkGang3", "tkGang3b", "tkGang3c"],
