@@ -143,7 +143,7 @@ downs, not in the thick of one. Core 522 KB, packs 50 and 21 KB.
   clear of the grass otherwise, arms go round a big man's trunk, thighs and helmet, legs go round each other, and only the frames that are
   too sudden are eased. If it makes his legs rougher than they were, they are left as drawn. The strides (`go…`) don't go through it.
 - Pack nfl-line, 14 moves (`pk_line.py`): four more ways to hold a rusher off, two to drive him, four to rush, two ways off a block, two of
-  being beaten. Pack nfl-jukes is now 12 moves (17 with left and right): a spin and a truck failed the bar and were dropped.
+  being beaten. Pack nfl-jukes is now 11 moves (17 with left and right): a spin and a truck failed the bar and were dropped.
 - `bar.ts`: nfl-line 14 of 14, nfl-jukes 17 of 17, nfl-tackles 0 of 5, core-nfl 55 of 192 (35 before `settle.py`). A core move has no path for
   the bar to go by, so sliding is counted against it; and a man lying still after a fall is counted as frozen.
 - In 40 downs (`check.html?new=1&n=40&after=300`): 1.34 jumps, 0.261 sliding (it was 0.249; the bar is 0.25). Linemen now stand up and walk
