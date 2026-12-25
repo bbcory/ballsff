@@ -7,6 +7,7 @@ import { TeamObject } from "@/components/rebuild/app/stage";
 import { useState } from "react";
 import { CalendarDays, ChevronRight, FastForward, Play, Tv, ClipboardList } from "lucide-react";
 import { useHoopPrefs } from "./gameday/prefs";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { AMOUNTS } from "@/lib/rebuild/nba/play/franchise";
 import { toast } from "sonner";
 import { AlertRow, Empty, Flag, Form, Ghost, Plate } from "../ui";
@@ -246,7 +247,7 @@ function PlayTonight({ onPlay, disabled }: { onPlay: () => void; disabled: boole
           </button>
         ))}
       </div>
-      <p className="mt-1 text-[11px] text-muted-foreground">{now.note} Your bench plays the rest, and the box score is a full 48.</p>
+      <p className="mt-1 text-[11px] text-muted-foreground">{arcadeOn() ? now.quick : now.note} Your bench plays the rest, and the box score is a full 48.</p>
     </>
   );
 }

@@ -3460,6 +3460,9 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
 .nbp-shoot[data-in="good"] { background: var(--success); border-color: var(--success); color: var(--background); }
 .nbp-shoot[data-in="best"] { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); transform: scale(1.1); box-shadow: 0 0 26px var(--primary); }
 .nbp-shoot[data-in="late"] { background: var(--destructive); border-color: var(--destructive); color: var(--background); }
+.nbp-heat { margin-top: 3px; width: 44px; height: 5px; border-radius: 3px; overflow: hidden; background: color-mix(in oklab, var(--foreground) 18%, transparent); }
+.nbp-heat > div { width: 0; height: 100%; border-radius: 3px; background: var(--foreground); transition: width .25s linear; }
+.nbp-heat > div[data-lit="1"] { background: var(--primary); box-shadow: 0 0 10px var(--primary); }
 
 /* ---------------------------------------------------------------- Rebuild NHL
    "Ice level": you're at the glass. Boards and a kick plate, the blue-red-blue of the lines, a faceoff
