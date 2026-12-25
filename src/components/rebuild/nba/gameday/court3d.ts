@@ -432,6 +432,7 @@ const GRADE_COLOR: Record<"perfect" | "good" | "ok" | "early" | "late", number> 
 
 /** Who is about to knock this shot away: settled as it leaves the hand, and only told (event `block`) as it is hit. -1: nobody. */
 const knocker = (sim: HoopSim) => (sim as unknown as { blockBy?: number }).blockBy ?? -1;
+const _aim = new THREE.Vector3();
 export class Court3D {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -1202,10 +1203,13 @@ export class Court3D {
   private readonly shown = new THREE.Vector3(0, -99, 0);
   private readonly going = new THREE.Vector3();
   private readonly aimed = new THREE.Vector3();
+  private readonly aimV = new THREE.Vector3();
   private readonly slip = new THREE.Vector3();
   private slipT = 1;
   private slipD = 1;
   private whose = "";
+  /** Seconds it has been his. */
+  private hisT = 9;
   private lastHeld = -1;
   private readonly dodge = new Map<number, number>();
   private readonly at = new THREE.Vector3();
@@ -1268,21 +1272,40 @@ export class Court3D {
     }
     // Somebody else's now, or suddenly somewhere else: on from where it was seen, at the pace it had, and over to there as fast as a ball goes.
     const whose = holder >= 0 ? `${holder}` : b.state === "pass" ? `pass ${b.to}` : b.state;
-    const lost = this.snap || this.shown.y < -50 || this.shown.distanceTo(at) > 14;
+    const hit = b.state === "shot" && blockBy >= 0;
+    const lost = this.snap || this.shown.y < -50 || this.shown.distanceTo(at) > 24;
     if (lost) {
       this.slipT = 1;
       this.slip.set(0, 0, 0);
       this.going.set(0, 0, 0);
-    } else if (whose !== this.whose || at.distanceTo(this.aimed) > 1.0 + this.going.length() * dt) {
+    } else if (whose !== this.whose || (!hit && _aim.copy(at).sub(this.aimed).distanceTo(this.aimV) > 0.9)) {
+      // (Suddenly somewhere else: not where it was going at the pace it was going, however fast that is.)
       this.slip.copy(this.shown).addScaledVector(this.going, dt * 0.8).sub(at);
       this.slipT = 0;
       this.slipD = clamp(this.slip.length() / 26, 0.05, 0.3);
     }
+    this.hisT = whose === this.whose ? this.hisT + dt : 0;
     this.whose = whose;
+    if (lost || this.hisT === 0) this.aimV.set(0, 0, 0);
+    else this.aimV.copy(at).sub(this.aimed);
     this.aimed.copy(at);
     this.slipT = Math.min(1, this.slipT + dt / this.slipD);
     at.addScaledVector(this.slip, 1 - smooth(this.slipT));
     at.y = Math.max(at.y, CT.ballR);
+    // A miss comes off the outside of the ring, whoever has it next: on its way to his hands it never goes down through the hoop.
+    if (b.state === "loose" || (holder >= 0 && !sim.ents[holder]!.shot && this.hisT < 0.3)) {
+      const rim = this.ctx.rim;
+      const rz = Math.abs(at.z - rim.z) < Math.abs(at.z - (CT.len - rim.z)) ? rim.z : CT.len - rim.z;
+      const [ox, oz] = [at.x - rim.x, at.z - rz];
+      const o = Math.hypot(ox, oz);
+      const least = 1.2 * smooth((CT.rimH + 1.1 - at.y) / 0.6) * smooth((at.y - CT.rimH + 1.6) / 0.6);
+      if (o < least) {
+        // (Straight out from the middle of it, or out over the floor if it is right there.)
+        const [ux, uz] = o > 0.05 ? [ox / o, oz / o] : [0, rz < CT.half ? 1 : -1];
+        at.x = rim.x + ux * least;
+        at.z = rz + uz * least;
+      }
+    }
     // (77 feet a second, whatever is asked of it.)
     if (!lost && dt > 0) at.sub(this.shown).clampLength(0, 77 * dt).add(this.shown);
     if (dt > 0) this.going.copy(at).sub(this.shown).divideScalar(dt).clampLength(0, 50);
