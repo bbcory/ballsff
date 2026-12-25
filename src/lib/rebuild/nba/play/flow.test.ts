@@ -157,3 +157,27 @@ describe("the game that never stops", () => {
     expect(play(opts(12, { arcade: {} })).arc!.out).toBe(null);
   });
 });
+
+describe("the real shot clock", () => {
+  it("starts at 24 under the other basket, goes to 14 after an offensive rebound, and runs as fast as the game clock", () => {
+    for (const clock of [1, 2]) {
+      let seen = 0;
+      let most = 0;
+      let boards = 0;
+      let was = { c: 0, g: 0, held: false };
+      play(opts(17, { human: [false, false], arcade: { flow: true, clock } }), (s) => {
+        most = Math.max(most, s.clock);
+        for (; seen < s.events.length; seen++) {
+          const e = s.events[seen]!;
+          if (e.k === "reb" && e.off) boards++, expect(s.clock).toBeGreaterThan(13.9 * 60), expect(s.clock).toBeLessThanOrEqual(14 * 60);
+        }
+        const held = s.phase === "live" && s.ball.state === "held" && !s.arc!.out;
+        // (Not across a new trip, a foul or a finger on the ball, which move it themselves.)
+        if (held && was.held && was.c - s.clock > 0 && was.c - s.clock < 5) expect(was.c - s.clock).toBe(was.g - s.gclock);
+        was = { c: s.clock, g: s.gclock, held };
+      });
+      expect(most).toBe(24 * 60);
+      expect(boards).toBeGreaterThan(0);
+    }
+  });
+});
