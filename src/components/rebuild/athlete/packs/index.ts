@@ -15,6 +15,7 @@ import nfl_stances from "./nfl-stances";
 import nfl_quarterback from "./nfl-quarterback";
 import nfl_runs from "./nfl-runs";
 import nfl_jukes from "./nfl-jukes";
+import nfl_jukes2 from "./nfl-jukes2";
 import nfl_line from "./nfl-line";
 import nfl_tackles from "./nfl-tackles";
 import nfl_kicks from "./nfl-kicks";
@@ -46,6 +47,7 @@ export const PACKS = {
   "nfl-quarterback": nfl_quarterback as Pack,
   "nfl-runs": nfl_runs as Pack,
   "nfl-jukes": nfl_jukes as Pack,
+  "nfl-jukes2": nfl_jukes2 as Pack,
   "nfl-line": nfl_line as Pack,
   "nfl-tackles": nfl_tackles as Pack,
   "nfl-kicks": nfl_kicks as Pack,

@@ -22,6 +22,7 @@ import { arcadeFootball, RELEASE } from "@/components/rebuild/athlete/football-s
 import { catch2, cheer2, COVER_TOP, cut2, drop2, DUO, duo2, lost2, pick2, press2, release2, score2, strip2, swat2, turn2 } from "./football-moves2";
 import { blockers, kickOf, kickWait, runKind, runOf, stance3, type RunKind } from "./football-moves3";
 import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM, passOf, pastHim, pocketOf, pumpOf, slideOf, snapOf, stepOf, whiffOf, type Pocket } from "./quarterback";
+import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
 import { has, likeOf, packsSoon, ready } from "@/components/rebuild/athlete/packs";
 import { ballMove, beatenMove, bobbles, breakMove, CATCH_AT, catchMove, cheer, dropMove, gesture, idle, isFootballMove, LAID_OUT, lockMove, missMove, ONE_HAND, releaseMove, rushMove, scoreMove, staggerMove, stance, swatMove, tackleMove, throwMove, TUCK, WAIST_UP, type Man } from "./football-moves";
 import type { FootballMove } from "../athlete/football-data";
@@ -546,6 +547,7 @@ export class Rig {
     this.coast = null;
     this.route = -1;
     this.nth = 0;
+    this.before = this.cue = null;
     this.hadBall = false;
     this.ath?.stop();
   }
@@ -560,6 +562,10 @@ export class Rig {
   /** The last one of each kind he showed, and how many moves he has made this down. */
   readonly last: Record<string, string> = {};
   nth = 0;
+  /** The last move he made with the ball, and when in the down. */
+  before: { kind: BallKind; at: number } | null = null;
+  /** What he was showing the man in front of him. */
+  cue: "cut" | "power" | null = null;
   /** The arm the ball is in when it is tucked: 1 his right, 0 his left. */
   ballArm: 0 | 1 = 1;
   private hadBall = false;
@@ -1516,7 +1522,7 @@ export class Rig {
     const own = this.own;
     const free = 1 - this.ballArm;
     // A move with the ball has it in the right arm; turned over, in the left. If that isn't the arm it's in, that arm holds on.
-    const withBall = !!own && /^(juke|spin|truck|stiff|stagger|hurdle|dive|slide|tk|sack|ct|rbTake|qb|th)/.test(own.id);
+    const withBall = !!own && /^(juke|spin|truck|stiff|stagger|hurdle|cue|dive|slide|tk|sack|ct|rbTake|qb|th)/.test(own.id);
     const fling = !!own && own.id.startsWith("th");
     const giving = own?.id === "qbHand" || own?.id === "qbPitch" || own?.id === "qbSnap" || (!!own && CRADLE.has(own.id));
     const holds = !!own && o.hasBall && !giving && !fling && own.id !== "clSpike" && (!withBall || own.flip === (this.ballArm === 1));
@@ -2453,6 +2459,12 @@ export class Stage {
       let near = 99;
       for (const x of sim.ents) if (x.side !== e.side && x.pose !== "down") near = Math.min(near, Math.hypot(x.x - e.x, x.y - e.y));
       r.runsWith(e, this.now, this.when(sim, r), { near, past: e.y, goal: 100 - sim.o.los - e.y, line: Math.min(e.x, HALF * 2 - e.x) });
+      // Arcade play: what he means to do to a person in front of him, shown before he does it.
+      if (sim.cue !== r.cue) {
+        r.cue = sim.cue;
+        const id = cueOf(sim.cue, r.doing);
+        if (id) r.show(id, { flip: r.ballArm === 0, in: 0.07, out: 0.18 });
+      }
     } else if (r.runs && !sim.result?.td) r.runs = null;
     // (Which way round he stood: he stays that way.)
     if (r.held) r.was = r.held;
@@ -2791,8 +2803,14 @@ export class Stage {
     const when = (r: Rig) => this.when(sim, r);
     const set = (id: string, slot: string) => (this.anims[id] ? (this.anims[id]![slot] ?? "") : undefined);
     // Arcade play (play/arcade.ts): the presses the older game doesn't have, with the moves the pack already holds.
-    if (ev === "hurdle") return !!run && run.show("hurdle", { flip: run.ballArm === 0 });
-    if (ev === "stiff") return !!run && run.show("stiff2", { flip: run.ballArm === 0 });
+    // (Which one, and what it runs on from: runner.ts.)
+    const more = (kind: BallKind, base: string, r: Rig, of?: string, goal = false) => {
+      const id = runnerMove(kind, base, r.about(car!), when(r), r.last[kind], of, { before: r.before ? { kind: r.before.kind, ago: sim.t - r.before.at } : undefined, goal });
+      r.before = { kind: /^stiff/.test(id) ? "stiff" : kind, at: sim.t };
+      return (r.last[kind] = id);
+    };
+    if (ev === "hurdle") return !!run && run.show(more(ev, "hurdle", run), { flip: run.ballArm === 0 });
+    if (ev === "stiff") return !!run && run.show(more(ev, "stiff2", run), { flip: run.ballArm === 0 });
     if (ev === "juke" || ev === "spin" || ev === "truck" || ev === "dive") {
       if (!car || !run) return false;
       // Laid out already: a button pressed on the way down changes nothing.
@@ -2806,8 +2824,9 @@ export class Stage {
         const a = turn(run.heading, Math.atan2(f.x - car.x, f.y - car.y));
         side = Math.abs(a) > 0.7 && a > 0 === (run.ballArm === 0);
       }
-      const id = ballMove(ev, run.about(car), when(run), run.last[ev], set(car.id, ev === "truck" ? "power" : ev), { side, goal: 100 - sim.o.los - car.y < 4 });
-      run.last[ev] = id;
+      const own = set(car.id, ev === "truck" ? "power" : ev);
+      const goal = 100 - sim.o.los - car.y < 4;
+      const id = more(ev, ballMove(ev, run.about(car), when(run), run.last[ev], own, { side, goal }), run, own, goal);
       const flip = run.ballArm === 0;
       if (ev === "truck") return run.show(id, { flip });
       if (ev === "dive") return run.show(id, { flip, hold: true, ground: { x: run.spot[0], y: run.spot[1], face: run.heading } });
@@ -2936,9 +2955,12 @@ export class Stage {
       const low = !!r && r.doing === "miss1" && r.through < 0.5;
       const a = foe ? turn(run.heading, Math.atan2(foe.x - car.x, foe.y - car.y)) : 0;
       const busy = /^(juke|spin|truck|stiff)/.test(run.doing) && run.through < 0.7;
-      const id = busy ? run.doing : staggerMove(run.about(car), when(run), run.last["stagger"], { low, side: Math.abs(a) > 0.6 && a > 0 === (run.ballArm === 0) });
+      const how = { low, side: Math.abs(a) > 0.6 && a > 0 === (run.ballArm === 0) };
+      const stag = busy ? "" : staggerSpin(staggerMove(run.about(car), when(run), run.last["stagger"], how), run.about(car), when(run), run.last["stagger"], how);
+      // (Hit on the side of his empty hand, that shoulder goes back and the rest of him after it.)
+      const id = busy ? run.doing : stag === "spin5" ? "spin5L" : stag;
       if (!busy) {
-        run.last["stagger"] = id;
+        run.last["stagger"] = stag;
         run.show(id, { flip: run.ballArm === 0 });
       }
       if (foe && r && !low) {
