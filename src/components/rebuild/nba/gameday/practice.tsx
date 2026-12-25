@@ -980,9 +980,9 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           </div>
         </div>
 
-        {/* Time is nearly up: nobody should have to look for it. */}
+        {/* Time is nearly up: nobody should have to look for it. Beside the board, never over the rim. */}
         {late > 0 && !final && (
-          <div className="pointer-events-none absolute inset-x-0 top-[4%] text-center" aria-hidden>
+          <div className="pointer-events-none absolute left-[33%] top-[3%] -translate-x-1/2" aria-hidden>
             <span key={late} className="nbp-pop inline-block font-display text-6xl leading-none tabular-nums text-destructive drop-shadow">{late}</span>
           </div>
         )}
