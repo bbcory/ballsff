@@ -4,7 +4,7 @@ import { ARCADE } from "@/components/rebuild/athlete/arcade-moves-data";
 import { likeOf } from "@/components/rebuild/athlete/packs";
 import { PACKS } from "@/components/rebuild/athlete/packs/index";
 import * as A from "./acts2";
-import { lostTo, RISE, type Rise, riseAt, riseTo, laneOf, moveTell, netAt, passPool, passTell, TELL, tellAt, throwIn } from "./acts2";
+import { DOWN, fallAt, lostTo, RISE, type Rise, riseAt, riseTo, laneOf, moveTell, netAt, passPool, passTell, TELL, tellAt, throwIn } from "./acts2";
 
 const known = new Set([...Object.keys(ARCADE), ...Object.entries(PACKS).flatMap(([p, x]) => (p.startsWith("nba-") ? Object.keys(x.like) : []))]);
 const lists = { WAITS: A.WAITS, OFF_GUARD: A.OFF_GUARD, DEAD: A.DEAD, GUARDS: A.GUARDS } as const;
@@ -66,6 +66,26 @@ describe("up at a shot", () => {
     expect([up(null), up("swat"), up("reject"), up("pin"), up("by"), up("foul")].map(riseTo)).toEqual([null, "chase", "k_reject", "chasePin", "k_by", "k_foul"]);
     expect([up("swat", false), up("reject", false), up("by", false)].map(riseTo)).toEqual(["swatBig", "k_reject", null]);
     expect(["swat", "reject", "pin"].map(lostTo)).toEqual(["v_strip", "v_back", "v_pinned"]);
+  });
+});
+
+describe("on the floor", () => {
+  it("is down early, up in the last of it, and never goes back", () => {
+    for (const T of [DOWN, 62, 84, 106]) {
+      let was = 0;
+      for (let t = 0; t <= T; t++) {
+        const f = fallAt(t, T, 34, 13);
+        expect(f).toBeGreaterThanOrEqual(was);
+        was = f;
+      }
+      expect(fallAt(16, T, 34, 13)).toBeGreaterThanOrEqual(13);
+      // Still down there with 24 steps to go (or half of a short one), and on his feet at the end.
+      expect(fallAt(Math.min(T - 24, T * 0.55), T, 34, 13)).toBeLessThan(22);
+      expect(fallAt(T, T, 34, 13)).toBe(33);
+    }
+  });
+  it("throws behind him what he couldn't throw across himself", () => {
+    expect([passPool(1.7, 15, 50), passPool(2, 15, 50), passPool(-2, 15, 80)]).toEqual(["passSide", "passBack", "passBack"]);
   });
 });
 
