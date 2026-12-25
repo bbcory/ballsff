@@ -1234,6 +1234,7 @@ export class Court3D {
   /** Seconds it has been his. */
   private hisT = 9;
   private lastHeld = -1;
+  private lowPass = false;
   private readonly dodge = new Map<number, number>();
   private readonly at = new THREE.Vector3();
   /** The ball as it is seen. The game has it at a man's middle, or gives it to one who is not touching it yet; here it leaves the hand it was
@@ -1286,8 +1287,10 @@ export class Court3D {
       at.z -= (side * dx) / l;
       at.y += over * smooth(u / 0.2) * (1 - smooth((u - 0.86) / 0.14));
       // (Thrown off the bottom of a dribble: up into his hand first, and away from there.)
-      const by_ = this.lastHeld >= 0 && b.pt < 7 ? palm(this.lastHeld, false) : null;
-      if (by_) at.lerp(by_, 1 - smooth(b.pt / 7));
+      // (Out of his hand already: gone. Only a ball that was down at the floor waits the few steps it takes the two to meet.)
+      const by_ = this.lastHeld >= 0 && b.pt < 9 ? palm(this.lastHeld, false) : null;
+      if (by_ && b.pt <= 1) this.lowPass = this.shown.distanceTo(by_) > 1.1 && b.pT > 17;
+      if (by_) at.lerp(by_, 1 - smooth(this.lowPass ? (b.pt - 2.5) / 5.5 : b.pt / 7));
     } else if (b.state === "shot" && b.fl && blockBy >= 0 && !(sim.arc?.rules as { stunts?: boolean } | undefined)?.stunts) {
       // Knocked away: it is his hand that does it, and the ball is there when it does.
       const to = palm(blockBy, false);

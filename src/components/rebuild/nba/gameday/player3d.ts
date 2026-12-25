@@ -2924,6 +2924,14 @@ export class Rig {
         [x, z] = [(bx / l) * (need + (1 - k) * d), (bz / l) * (need + (1 - k) * d)];
       }
     }
+    // (A finger on another man's ball: he leans in as far as it takes, and is back on his feet a moment later.)
+    const tip = this.bit?.k === "reach" && this.bit.st === "tip" && this.bit.at && this.bit.t < 0.17 && this.ath?.playing?.startsWith("s_") ? this.bit.at : null;
+    if (tip) {
+      const [tx, tz] = [tip.x - (this.root.position.x - this.off.x), tip.z - (this.root.position.z - this.off.z)];
+      const l = Math.hypot(tx, tz) || 1;
+      const lean = clamp(l - 1.9, 0, 2.4);
+      [x, z] = [(tx / l) * lean, (tz / l) * lean];
+    }
     // (Up for a ball off the rim: the game reaches further than his arms are long, so he gets up there that much more.)
     let y = 0;
     if (e.jump > 0 && !cx.has && cx.ballState === "loose" && cx.shown && /^r_/.test(this.ath?.playing ?? "")) {
@@ -2931,7 +2939,7 @@ export class Rig {
       y = clamp(cx.shown.y - (this.root.position.y + this.H * 1.1), 0, 1.5) * (1 - smooth((flat - 2.6) / 1.6));
     }
     this.off.y += (y - this.off.y) * (1 - Math.exp(-dt * (y > this.off.y ? 20 : 7)));
-    const k = 1 - Math.exp(-dt * (x || z ? 16 : 6));
+    const k = 1 - Math.exp(-dt * (tip ? 26 : x || z ? 16 : 6));
     this.off.x += (x - this.off.x) * k;
     this.off.z += (z - this.off.z) * k;
     if (this.off.lengthSq() < 1e-4 && !x && !z && !y) this.off.set(0, 0, 0);
@@ -3364,6 +3372,7 @@ export class Rig {
       for (const i of [0, 1] as const) if (TWO_HANDS.has(on) || i === near) want[i] = k;
     } else if (on.startsWith("s_") && this.bit?.at && !cx.has) want[this.toLocal(this.bit.at, _bp1).x > 0 ? 0 : 1] = (arcadeMoves() && this.bit.st === "tip" ? 1 - smooth((this.bit.t - 0.13) / 0.15) : Math.sin(Math.PI * clamp(this.bit.t / 0.3, 0, 1)) * 0.85);
     let soon = false;
+    let grabs = false;
     if (arcadeMoves() && !cx.has && cx.shown && e.stun <= 0) {
       const b = this.toLocal(cx.shown, _bp1);
       const [side, up, flat] = [b.x > 0 ? 0 : 1, b.y, Math.hypot(b.x, b.z)] as [0 | 1, number, number];
@@ -3373,6 +3382,11 @@ export class Rig {
         want[side] = Math.max(want[side]!, k);
         if (Math.abs(Math.atan2(b.x, b.z)) < 0.8) want[1 - side] = Math.max(want[1 - side]!, k);
         soon = true;
+      } else if (/^p(_|ass)/.test(on) && this.bit?.k === "pass" && this.bit.t < 0.14) {
+        // Thrown off the dribble: the hand on that side goes and gets it first, wherever it is on its way up or down.
+        want[side] = Math.max(want[side]!, (1 - smooth((this.bit.t - 0.06) / 0.08)) * (1 - smooth((flat - 3) / 1.5)));
+        soon = true;
+        grabs = true;
       } else if (cx.ballState === "loose" && !e.shot && (on === "" || /^[rhgd]_/.test(on)) && up > 4.5 && up < this.H + 6) {
         // A ball coming down off the rim: hands up for it before it is there, not after he has jumped.
         const k = 0.95 * (1 - smooth((flat - 2.4) / 1.8)) * (1 - smooth((up - this.H - 3.2) / 2.4));
@@ -3382,7 +3396,7 @@ export class Rig {
       }
     }
     // (A finger on it is told as it happens: his hand is there in a blink, or the ball has gone by.)
-    const quick = arcadeMoves() && on.startsWith("s_") && this.bit?.st === "tip" ? 34 : soon ? 22 : 14;
+    const quick = arcadeMoves() && on.startsWith("s_") && this.bit?.st === "tip" ? 34 : grabs ? 45 : soon ? 22 : 14;
     for (const i of [0, 1] as const) {
       this.goK[i] = lerp(this.goK[i]!, want[i]!, 1 - Math.exp(-dt * quick));
       if (this.goK[i]! > 0.03) {
