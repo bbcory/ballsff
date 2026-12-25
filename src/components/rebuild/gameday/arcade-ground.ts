@@ -137,7 +137,7 @@ void main() {
     float st = 0.0;
     for ( int i = 0; i < 8; i ++ ) { vec3 L = normalize( uTowers[ i ] - vec3( p.x, 0.0, - p.y ) ); vec2 h1 = normalize( Rv.xz ), h2 = normalize( L.xz ); float side = h1.x * h2.y - h1.y * h2.x; st += exp( - side * side * 420.0 ) * step( 0.0, dot( h1, h2 ) ) * exp( - pow( ( Rv.y - L.y ) * 2.6, 2.0 ) ); }
     float puddle = mix( 0.45, 1.0, smoothstep( 0.4, 0.7, soft2( p * vec2( 0.21, 0.13 ) + 5.0 ) ) );
-    c += uLampCol * st * 0.42 * puddle * ( 1.0 - 0.6 * max( line, white ) ) * mix( 0.4, 1.0, shadow );
+    c += uLampCol * st * 0.42 * smoothstep( 0.92, 0.45, V.y ) * puddle * ( 1.0 - 0.6 * max( line, white ) ) * mix( 0.4, 1.0, shadow );
     c += uHome * exp( - max( wall, 0.0 ) / 7.0 ) * 0.12 * puddle;
     vec2 g = p * 0.9; vec2 id = floor( g ); float h = hash2( id ), ph = fract( uTime * 1.6 + h * 7.0 ); float d = length( fract( g ) - vec2( 0.3 + 0.4 * h, 0.3 + 0.4 * fract( h * 9.0 ) ) );
     c += 0.2 * smoothstep( 0.03, 0.0, abs( d - ph * 0.3 ) ) * ( 1.0 - ph ) * calm * step( 0.35, h ) * smoothstep( 0.09, 0.03, f.y );
