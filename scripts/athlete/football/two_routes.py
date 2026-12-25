@@ -13,15 +13,24 @@ def move(f):
 
 # How the game carries him (measured, two-game.html: result.ways): never sideways. It turns him to face the new way in a fifth of
 # a second and he keeps his speed; a release is at two heights a second from the start; one who sits down stops in three frames.
+def turned(n, turn, k, most):
+    """How far round the game has him (measured in real downs, two-game.html result.turns): each sixtieth of a second a share k of what
+    is left, but never more than `most` radians."""
+    y = [0.0]
+    for _ in range(2 * n):
+        y.append(y[-1] + min(k * (turn - y[-1]), most))
+    return np.array(y[: 2 * n : 2])
+
+
 def way(n, kind, turn=0.0):
     f = np.arange(n, dtype=float)
     ahead, left, yaw = [(0, 1.9), (4, 2.25), (9, 2.6), (n - 1, 2.65)], 0.0, 0 * f
     if kind == "sit":
-        ahead, yaw = [(0, 1.2), (3, 0.12), (6, 0.03), (13, 0.05), (20, 0.35), (n - 1, 0.5)], turn * (1 - np.exp(-0.125 * f))
+        ahead, yaw = [(0, 1.2), (3, 0.12), (6, 0.03), (13, 0.05), (20, 0.35), (n - 1, 0.5)], turned(n, turn, 0.10, 0.122)
     elif kind == "go":
         ahead = 2.95
     elif kind == "cut":
-        ahead, left, yaw = [(0, 1.9), (3, 1.4), (6, 1.9), (9, 2.6), (n - 1, 2.75)], [(0, 0.3), (3, 0.4), (7, 0.1), (10, 0)], turn * (1 - np.exp(-0.4 * f))
+        ahead, left, yaw = [(0, 1.9), (3, 1.4), (6, 1.9), (9, 2.6), (n - 1, 2.75)], [(0, 0.3), (3, 0.4), (7, 0.1), (10, 0)], turned(n, turn, 0.20, 0.18)
     # (kit.py goes by the grass, these by the way he faces.)
     a, l = k1(ahead, n), k1(left, n)
     return dict(vel=(a * np.cos(yaw) - l * np.sin(yaw), a * np.sin(yaw) + l * np.cos(yaw)), yaw=yaw)
@@ -159,14 +168,14 @@ def brChop():
 @move
 def brOut():
     # square: throws his hips down, whips the head and near elbow round
-    return cut(25, [(0, P(GONE, **{**MID, "al": (0.35,), "ar": (0.35,)}, h=(0, 0.45, 0.0), t=(0.28, 0, 0))), (7, dict(e="snap", h=(-0.07, 0.36, -0.03), t=(0.36, 0.10, -0.45), b=(0.05, 0.18, -0.10), l=(0.10, 0.70, 0.30), lf=(-0.5, 0.2, 0.8), r=(0.34, 0.68, 0.06), rf=(0.6, -0.4, 0.5), re=(0.8, 0.2, -0.6), eye=(1, 0.85, 4))), (8, dict(e="io")),
-                    (12, dict(e="hit", h=(0.04, 0.41, 0.06), t=(0.46, -0.30, 0.45), b=(0.02, -0.12, 0.45), l=(0.34, 0.80, -0.14), lf=(0.6, 0.3, -0.7), le=(0.7, 0.3, -0.7), r=(0.02, 0.76, 0.33), rf=(-0.3, 0.5, 0.8), eye=(4, 0.95, 3)))], 1.5, [INSIDE(-1, 6.4, 0.15, 0.03), ("p", 9, 13.4, 0.10, 0.02)])
+    return cut(25, [(0, P(GONE, **{**MID, "l": (0.20, 0.72, 0.13), "r": (0.20, 0.72, 0.13), "al": (0.9,), "ar": (0.9,)}, h=(0, 0.45, 0.0), t=(0.30, 0, -0.12))), (7, dict(e="snap", h=(-0.07, 0.36, -0.03), t=(0.36, 0.10, -0.45), b=(0.05, 0.18, -0.10), l=(0.10, 0.70, 0.30), lf=(-0.5, 0.2, 0.8), r=(0.34, 0.68, 0.06), rf=(0.6, -0.4, 0.5), re=(0.8, 0.2, -0.6), eye=(1, 0.85, 4))), (8, dict(e="io")),
+                    (12, dict(e="hit", h=(0.04, 0.41, 0.06), t=(0.46, -0.30, 0.45), b=(0.02, -0.12, 0.45), l=(0.34, 0.80, -0.14), lf=(0.6, 0.3, -0.7), le=(0.7, 0.3, -0.7), r=(0.02, 0.76, 0.33), rf=(-0.3, 0.5, 0.8), eye=(4, 0.95, 3)))], 1.5, [INSIDE(-1, 5.4, 0.13, 0.02), ("p", 8, 12.4, 0.10, 0.02)])
 
 
 @move
 def brLean():
     # never slows: right over on his side like a motorbike, near hand skimming the grass
-    return cut(25, [(0, P(GONE, **{**MID, "al": (0.35,), "ar": (0.35,)}, h=(0, 0.48, 0.02), t=(0.28, 0, 0))), (8, dict(e="snap", h=(0.05, 0.42, 0.03), t=(0.32, -0.52, 0.05), b=(0.05, -0.14, 0.10), l=(0.36, 0.52, 0.08), lf=(0.5, -0.8, 0.2), lp=(-0.2, -0.3, -0.9), le=(0.6, 0.6, -0.5), r=(0.26, 0.76, -0.12), rf=(0.4, 0.2, -0.8), re=(0.9, 0.3, -0.3), eye=(4, 0.9, 5))), (13, dict(e="io", h=(0.05, 0.43, 0.03), t=(0.32, -0.42, 0.05)))], 1.5, [("n", -2, 3.2, 0.07, 0.02, 0.1), ("p", 6, 10.2, 0.05, 0.02, 0.1)])
+    return cut(25, [(0, P(GONE, **{**MID, "l": (0.17, 0.74, 0.17), "r": (0.17, 0.74, 0.17), "al": (1,), "ar": (1,)}, h=(0, 0.48, 0.02), t=(0.30, 0, -0.06))), (8, dict(e="snap", h=(0.05, 0.42, 0.03), t=(0.32, -0.52, 0.05), b=(0.05, -0.14, 0.10), l=(0.36, 0.52, 0.08), lf=(0.5, -0.8, 0.2), lp=(-0.2, -0.3, -0.9), le=(0.6, 0.6, -0.5), r=(0.26, 0.76, -0.12), rf=(0.4, 0.2, -0.8), re=(0.9, 0.3, -0.3), eye=(4, 0.9, 5))), (13, dict(e="io", h=(0.05, 0.43, 0.03), t=(0.32, -0.42, 0.05)))], 1.25, [("n", -2, 3.2, 0.07, 0.02, 0.1), ("p", 6, 10.2, 0.05, 0.02, 0.1)])
 
 
 @move
@@ -272,9 +281,9 @@ def brWhip():
 @move
 def brDuck():
     # whip off a bow: folds nearly to the grass under the man's arms and comes up the other side
-    return out(draw(31, [(0, P(GONE, **{**MID, "al": (0.35,), "ar": (0.35,)}, h=(0, 0.44, 0), t=(0.28, 0, 0))), (8, dict(e="snap", h=(-0.05, 0.34, 0.0), t=(1.10, 0.22, -0.35), b=(0.30, 0.10, -0.1), r=(0.33, 0.62, 0.12), rf=(0.3, -0.7, 0.6), re=(1, 0.3, -0.3), l=(0.31, 0.72, -0.12), lf=(0.4, 0, -0.9), le=(0.8, 0.5, -0.2), eye=(0.8, 0.5, 3))), (10, dict(e="io", h=(0, 0.34, 0.02), t=(1.06, -0.10, 0.1))),
-                         (17, dict(e="hit", h=(0.06, 0.46, 0.05), t=(0.30, -0.30, 0.30), b=(-0.05, -0.08, 0.30), **{**LEAD_ARM, "r": (0.05, 0.98, 0.28)}, eye=(3, 1.0, 4))), (25, P(GONE, e="io", t=(0.36, -0.05, 0))), (30, P(GONE, e="io"))],
-                    feet=[("p", -6, -1.6, 0.06, 0.03), INSIDE(-1, 6.4, 0.14, 0.0, -0.3), ("p", 9, 13.4, 0.11, 0.02)], **way(31, "cut", 1.8), **FAST, tight=1.15))
+    return out(draw(31, [(0, P(GONE, **MID, h=(0, 0.44, 0), t=(0.28, 0, 0))), (8, dict(e="snap", h=(-0.05, 0.34, 0.0), t=(1.10, 0.22, -0.35), b=(0.30, 0.10, -0.1), r=(0.33, 0.62, 0.12), rf=(0.3, -0.7, 0.6), re=(1, 0.3, -0.3), l=(0.31, 0.72, -0.12), lf=(0.4, 0, -0.9), le=(0.8, 0.5, -0.2), eye=(0.8, 0.5, 3))), (10, dict(e="io", h=(0, 0.34, 0.02), t=(1.06, -0.10, 0.1))),
+                         (19, dict(e="snap", h=(0.06, 0.46, 0.05), t=(0.30, -0.30, 0.30), b=(-0.05, -0.08, 0.30), **{**LEAD_ARM, "r": (0.05, 0.98, 0.28)}, eye=(3, 1.0, 4))), (25, P(GONE, e="io", t=(0.36, -0.05, 0))), (30, P(GONE, e="io"))],
+                    feet=[("p", -6, -1.6, 0.06, 0.03), INSIDE(-1, 6.4, 0.14, 0.0, -0.3), ("p", 9, 13.4, 0.11, 0.02)], **way(31, "cut", 1.5), **FAST, tight=1.15))
 
 
 @move

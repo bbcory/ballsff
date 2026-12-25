@@ -16,7 +16,7 @@ Only with the arcade look on. They show what the game has already decided; no re
 
 ## Things worth knowing
 - **How the game carries a man** (measured: `result.ways` in `two-game.html`): never sideways. In a cut it turns him to face the new way in a fifth of a
-  second and he keeps 1.4 to 2.7 heights a second. A route that sits stops in a tenth of a second and turns more slowly. A double move never slows.
+  second and he keeps 1.4 to 2.7 heights a second. The turn is a fifth of what is left each 1/60 s, never over 0.18 radians (`turned()` in `two_routes.py`). A route that sits stops in a tenth of a second and turns more slowly. A double move never slows.
 - `kit.py` takes speeds along the grass, not along the way he faces: turn them (`way()` in `two_routes.py`).
 - A foot is said to be down from the frame after it lands, and not in the first fifth of a second: the game pins it where it is when first said to be.
 - Catches on the run are waist up: the game keeps his legs. The ball is in his hands at frame 11.
@@ -27,4 +27,5 @@ Only with the arcade look on. They show what the game has already decided; no re
 - Before the game: made and checked, shown nowhere. The game has no scene before the kickoff for them.
 - The four downfield blocks (`rc...`) pass the bar but are not picked: tried on ten runs, hands jumped where a block starts straight after another
   move (3.22 jumps per 1,000 against 3.10 without). Worth another try once a move can be started from the end of the last one.
-- Below the bar, so the game never picks them: `brOut brLean brWhip brDuck swJab ctPickLow clTurnPoint pgToes pgKnees`.
+- Below the bar, so the game never picks them (135 of 138 pass): `brLean` (a hand jerks as the turn starts), `ctPickLow` (an arm in a big man's thigh),
+  `pgKnees` (still as drawn, but the game's own foot pin drags his feet between quick steps).

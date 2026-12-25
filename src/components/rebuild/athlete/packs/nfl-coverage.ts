@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "7583f1bc",
-  bytes: 50193,
+  file: "7b818a53",
+  bytes: 50469,
   like: {
     swUp: "swOne",
     swSpike: "swTwo",

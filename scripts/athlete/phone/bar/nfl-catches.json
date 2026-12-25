@@ -20,7 +20,9 @@
  "ctPin": [],
  "ctRise": [],
  "ctSplit": [],
- "ctAbove": [],
+ "ctAbove": [
+  "a joint jumps 0.16 in a frame"
+ ],
  "ctTurnAir": [],
  "ctSpear": [],
  "ctFade": [],
