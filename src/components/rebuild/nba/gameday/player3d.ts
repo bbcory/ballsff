@@ -3381,16 +3381,25 @@ export class Rig {
   /** Where his hands were, from his hips. */
   private readonly handWas = [new THREE.Vector3(), new THREE.Vector3()] as const;
   private handSeen = false;
-  /** Whatever is asked of a hand with nothing in it, it moves no faster than a hand can: a sixth of his height in a sixtieth of a second. */
+  private readonly handBall = new THREE.Vector3();
+  /** Whatever is asked of a hand, it moves no faster than a hand can: a sixth of his height in a sixtieth of a second, a little more with the
+   *  ball (a windmill is quick). The ball in it stays in it. */
   private steady(ath: Athlete, cx: RigCtx, dt: number, snap: boolean) {
     const hips = ath.bones[BI.hips]!.getWorldPosition(_bs);
-    const most = 0.165 * this.H * Math.max(0.5, dt * 60);
+    const most = (cx.has ? 0.185 : 0.165) * this.H * Math.max(0.5, dt * 60);
+    const mine = cx.has ? this.handBall.copy(this.ballPos) : null;
+    let moved = false;
     for (const i of [0, 1] as const) {
       const now = ath.palm(i, _bp1).sub(hips);
       const was = this.handWas[i];
       const d = _bp2.copy(now).sub(was);
       const l = d.length();
-      if (this.handSeen && !snap && !cx.has && dt > 0 && l > most && l < this.H) {
+      if (this.handSeen && !snap && dt > 0 && l > most && l < this.H) {
+        // (Dribbling, the ball is on its own way; it goes with the hand only where the hand has it.)
+        if (mine && !moved && _bp1.copy(now).add(hips).distanceTo(mine) < 0.75) {
+          moved = true;
+          this.ballPos.addScaledVector(d, most / l - 1);
+        }
         const wrist = ath.bones[i ? BI.handn : BI.handp]!.getWorldPosition(_bn).addScaledVector(d, most / l - 1);
         ath.stretch(i, wrist, 1);
         ath.palm(i, now).sub(hips);
