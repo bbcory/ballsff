@@ -415,6 +415,9 @@ function lies(sport: Sport, id: string): boolean {
 }
 /** Moves that are meant to be hardly anything: a passer turning his head to look a man off. */
 const SLIGHT = new Set(["qbLookL", "qbLookR"]);
+/** Held, and what begins or ends in it: those have to look like it there, and are not held against it. It must still look like nothing else, and
+ *  they must still be themselves. */
+const HELD_BY: Record<string, readonly string[]> = { b_sit: ["b_react", "b_up"] };
 const SWAP = [0, 1, 3, 2, 5, 4, 7, 6, 9, 8];
 const apart = (a: Float32Array, b: Float32Array, flip: boolean) => {
   let s = 0;
@@ -465,7 +468,7 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
       let least = 9;
       let who = "";
       for (const [id, l] of shots) {
-        if (id === m.id || (m.two && id.slice(0, -1) === m.id)) continue;
+        if (id === m.id || (m.two && id.slice(0, -1) === m.id) || HELD_BY[m.id]?.includes(id)) continue;
         for (const b of l) for (const flip of [false, true]) {
           const d = apart(a, b, flip);
           if (d < least) [least, who] = [d, id];

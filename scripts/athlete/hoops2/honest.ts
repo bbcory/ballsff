@@ -83,8 +83,8 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
       if (s.holder >= 0 && was.holder !== s.holder && sim.phase === "live") {
         const from = Math.min(...was.palms[s.holder]!.map((p) => p.distanceTo(was.ball))); count("taken"); mine_[s.holder] = n; if (from > 1.5) note("his before it is in his hands", n, s.holder, `${from.toFixed(1)} ft, ${was.state}, ${s.on[s.holder]}`);
       }
-      // Held, and not in a hand (dribbling, it is on its way down or up).
-      if (s.holder >= 0 && was.holder === s.holder && /^(j_|l_|d_|c_|r_|t_|p_|pass|catch)/.test(s.on[s.holder]!)) { const g = Math.min(...s.palms[s.holder]!.map((p) => p.distanceTo(B))), g0 = Math.min(...was.palms[s.holder]!.map((p) => p.distanceTo(was.ball))); if (rigs[s.holder].ath.holding() && g > 1.1 && g0 <= 1.1 && n > (mine_[s.holder] ?? 0) + 14) note("held, but in no hand", n, s.holder, `${g.toFixed(1)} ft ${s.on[s.holder]}`); }
+      // Held, and not in a hand. (Dribbling, it is on its way down or up. So it is as he picks it up into a dunk, and as a catch ends in a dribble.)
+      if (s.holder >= 0 && was.holder === s.holder && /^(j_|l_|d_|c_|r_|t_|p_|pass|catch)/.test(s.on[s.holder]!)) { const g = Math.min(...s.palms[s.holder]!.map((p) => p.distanceTo(B))), g0 = Math.min(...was.palms[s.holder]!.map((p) => p.distanceTo(was.ball))); if (rigs[s.holder].ath.holding() && s.thru[s.holder]! > 0.1 && s.thru[s.holder]! < 0.9 && g > 1.1 && g0 <= 1.1 && n > (mine_[s.holder] ?? 0) + 14) note("held, but in no hand", n, s.holder, `${g.toFixed(1)} ft ${s.on[s.holder]}`); }
     }
 
     // ── one move cut off by another ──
@@ -150,6 +150,8 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
           if (!e.timed && fell) note("falls down for a move that did nothing", N, di);
         });
       }
+      // (Put on the floor by the rules' own word, for so many steps: he is down there well inside it, and up when it is over.)
+      if (e.k === "down") { count("down"); const D = e.e, T = e.T; wait(N + Math.min(T, 60) - 4, () => { const l = past.filter((x) => x.n > N + 12 && x.n < N + T - 26); if (T > 60 && l.length && !l.some((x) => x.hips[D]!.y < 2)) note("knocked down, and he is on his feet", N, D, `${e.how} ${T} ${snap(N + 20)?.on[D] || "nothing"}`); }); }
       if (e.k === "wall") { count("wall"); wait(N + 10, () => { const a = snap(N + 8)?.root; if (a && a[e.by]!.distanceTo(a[e.e]!) > 4.2) note("walled off by a man who isn't there", N, e.by, `${a[e.by]!.distanceTo(a[e.e]!).toFixed(1)} ft`); }); }
     }
 
