@@ -12,6 +12,7 @@
 import * as THREE from "three";
 import { Finishes } from "./finishes";
 import { arcadeMoves } from "@/components/rebuild/athlete/athlete";
+import { packsSoon } from "@/components/rebuild/athlete/packs";
 import { celebrates, feel } from "./acts";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CORNER_Y, CT, clamp, lerp, smooth } from "@/lib/rebuild/nba/play/court";
@@ -512,6 +513,7 @@ export class Court3D {
 
   /** With `away` it is game night in the arena; without, the practice gym. */
   constructor(canvas: HTMLCanvasElement, kit: CourtKit, away?: CourtKit | undefined, private readonly angle: () => string = () => "standard", /** For a phone that ran out of graphics memory: softer edges and shadows, a third of the memory. */ lite = false) {
+    packsSoon("nba");
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !lite, alpha: false, powerPreference: "high-performance" }));
     r.setClearColor(0x07090d);
     r.toneMapping = THREE.ACESFilmicToneMapping;

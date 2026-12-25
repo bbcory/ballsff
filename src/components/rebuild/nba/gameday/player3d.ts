@@ -16,7 +16,7 @@ import { shapeFace } from "@/lib/rebuild/nba/play/face-shape";
 import { dress } from "@/components/career/nba/world/gear3d";
 import { headwear } from "./hair";
 import { lookOf, PLAIN, type Look } from "./looks";
-import { arcadeMoves, Athlete, BI, bodyOf, Drive, fromStanding, hostOf, infoOf, shaper, toStanding, type Build } from "@/components/rebuild/athlete/athlete";
+import { arcadeMoves, Athlete, BI, bodyOf, Drive, fromStanding, hostOf, infoOf, shaper, toStanding, type Build, type HandShape } from "@/components/rebuild/athlete/athlete";
 import { BONES, type Move } from "@/components/rebuild/athlete/athlete-data";
 import { plainFinish, type Finish } from "./finishes";
 import { boardOf, contestOf, EMOTES, emoteOf, HANDS, passOf, stanceOf } from "./acts";
@@ -2905,7 +2905,7 @@ export class Rig {
     }
     const busy = ball ? (ath.flight < 0 ? (ath.hand > 0 ? 1 : 0) : -1) : -1;
     const g = whole ? ath.holding() : null;
-    for (const i of [0, 1] as const) ath.shape[i] = g ? (g[i] > 0.3 ? "ball" : "open") : whole && ath.playing && HANDS[ath.playing] ? HANDS[ath.playing]! : cx.dead && !cx.has ? "easy" : busy === i || (cx.has && !ball) ? "ball" : (low && vf < 7) || e.jump > 0 || e.hands > 0 || cx.incoming >= 0 ? "open" : vf > 11 && !ball ? "fist" : "easy";
+    for (const i of [0, 1] as const) ath.shape[i] = g ? (g[i] > 0.3 ? "ball" : "open") : whole && ath.playing && handsOf(ath.playing) ? handsOf(ath.playing)! : cx.dead && !cx.has ? "easy" : busy === i || (cx.has && !ball) ? "ball" : (low && vf < 7) || e.jump > 0 || e.hands > 0 || cx.incoming >= 0 ? "open" : vf > 11 && !ball ? "fist" : "easy";
     ath.ballBeat = this.drib;
     const mv = this.moveOn(ath, e, ball, dt);
     // Nobody on a basketball floor stands up straight while the ball is live.
@@ -3116,6 +3116,8 @@ function through(a: number, b: number, v0: number, v1: number, T: number, t: num
   return a + (b - a) * u * u * (3 - 2 * u) + T * u * (1 - u) * (v0 * (1 - u) - v1 * u);
 }
 const _bs = new THREE.Vector3();
+/** What his hands are in a move: the pack's own word for it, or acts.ts. */
+const handsOf = (id: Move) => HANDS[id] ?? (infoOf(id).hands as HandShape | undefined);
 /** The dribble moves that end in his other hand. */
 const OVER: ReadonlySet<string> = new Set(["m_behind", "m_cross", "m_between"]);
 const marksOf = (id: Move) => infoOf(id).marks as readonly [number, number, number, number, number];

@@ -14,6 +14,7 @@ import { BODIES, BONES, CLIPS, FILES, JOINTS, PARENT, type Move as SharedMove } 
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { ARCADE, ARCADE_FILE } from "./arcade-moves-data";
 import { ArcadeWalk } from "./arcade-walk";
+import { likeOf, packClip } from "./packs";
 import { FOOTBALL_KEEP } from "./football-data";
 import { arcadeFootball, footballFile, footballRows, gaits, type SetMove } from "./football-set";
 
@@ -66,9 +67,20 @@ function decode(b: ArrayBuffer, sport: Sport): BodyData {
 const table: Record<string, { n: number; o: number; loop: boolean; b?: number }> = { ...CLIPS };
 /** The arcade moves (docs/arcade-style.md), in their own file: basketball loads those or the ones above, never both. */
 let arcade: Int16Array | null = null;
-const clipOf = (id: AnyMove, arc = false) => (arc ? ARCADE[id]! : table[id]!);
+interface Clip {
+  n: number;
+  o: number;
+  loop: boolean;
+  b?: number;
+  marks?: readonly number[];
+  hands?: string;
+  /** Its own frames (a move from a pack: packs.ts). Otherwise they are in the one big file. */
+  A?: Int16Array;
+}
+/** (A pack's move that isn't here is the core move it is like. Whoever picks asks packs.ts `ready` first; this is the net under that.) */
+const clipOf = (id: AnyMove, arc = false): Clip => packClip(id, arc ? "nba" : "nfl") ?? (arc ? (ARCADE[id] ?? ARCADE[likeOf(id, "nba")]!) : (table[id] ?? table[likeOf(id, "nfl")]!));
 /** A basketball move's frames and marks, in whichever set is in use. */
-export const infoOf = (id: Move) => (arcade ? ARCADE[id]! : CLIPS[id]) as { n: number; marks?: readonly number[] };
+export const infoOf = (id: Move) => (arcade ? clipOf(id, true) : CLIPS[id]) as { n: number; marks?: readonly number[]; hands?: string };
 /** Whether basketball's players move the arcade way. */
 export const arcadeMoves = () => !!arcade;
 let football = false;
@@ -434,7 +446,7 @@ const POSE = NB * 4 + 5;
 /** Adds `w` of a move at `u` (0…1) into a pose. `ref` keeps rotations on the same side so they average. */
 function add(out: Float32Array, id: AnyMove, u: number, w: number, mirror: boolean, arc = false) {
   const c = clipOf(id, arc);
-  const A = (arc ? arcade : moves)!;
+  const A = c.A ?? (arc ? arcade : moves)!;
   let i: number;
   let j: number;
   let f: number;
@@ -757,7 +769,7 @@ export class Athlete {
   holding(): [number, number] | null {
     const o = this.one;
     const c = o && clipOf(o.id, this.arc);
-    const A = this.arc ? arcade : moves;
+    const A = c?.A ?? (this.arc ? arcade : moves);
     if (!o || !c || c.b === undefined || !A) return null;
     const f = Math.round((o.at >= 0 ? o.at : mix(o.from, o.to, clamp(o.t / o.T, 0, 1))) * (c.n - 1));
     if (A[c.b + f * 5 + 1]! < 0) return null;
@@ -768,7 +780,7 @@ export class Athlete {
   ballIn(out: THREE.Vector3): boolean {
     const o = this.one;
     const c = o && clipOf(o.id, this.arc);
-    const A = this.arc ? arcade : moves;
+    const A = c?.A ?? (this.arc ? arcade : moves);
     if (!o || !c || c.b === undefined || !A) return false;
     const p = (o.at >= 0 ? o.at : mix(o.from, o.to, clamp(o.t / o.T, 0, 1))) * (c.n - 1);
     const i = Math.min(c.n - 2, Math.floor(p));
@@ -964,7 +976,7 @@ export class Athlete {
         const kb = o.top ? o.k * this.below : o.k;
         _one.fill(0);
         const at = o.at >= 0 ? o.at : mix(o.from, o.to, clamp(u, 0, 1));
-        if (this.arc ? ARCADE[o.id]!.marks : o.id in CLIPS && "marks" in CLIPS[o.id as Move]) addSmooth(_one, o.id, at, o.mirror, this.arc);
+        if (this.arc ? clipOf(o.id, true).marks : o.id in CLIPS && "marks" in CLIPS[o.id as Move]) addSmooth(_one, o.id, at, o.mirror, this.arc);
         else add(_one, o.id, at, 1, o.mirror, this.arc);
         // (The recorded spin travels; here the game moves him.)
         if (o.id === "spin") _one[NB * 4] = _one[NB * 4 + 2] = 0;

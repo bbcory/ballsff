@@ -5,6 +5,7 @@
  * this down), never Math.random. A Career player's chosen set always wins.
  */
 import { arcadeFootball, footballRows, type SetMove } from "../athlete/football-set";
+import { likeOf } from "../athlete/packs";
 
 export type Choice = readonly [move: string, weight: number];
 /** What matters about him here. */
@@ -238,4 +239,4 @@ export function cheer(m: Man, when: number, last: string | undefined, what: "sco
 }
 export const idle = (m: Man, when: number, tired: boolean) => choose([["idHips", arcadeFootball() ? 0.5 : 1.2], ["idStand", 1], ["idWalkOff", 0.6], ["idKnees", tired ? 0.45 : 0.12]], m.seed, when);
 
-export const isFootballMove = (m: string): m is SetMove => m in footballRows();
+export const isFootballMove = (m: string): m is SetMove => m in footballRows() || (arcadeFootball() && likeOf(m, "nfl") !== m);
