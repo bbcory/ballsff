@@ -408,7 +408,9 @@ export class Rig {
     const wt = e.p.wt || (this.big ? 305 : 210);
     this.size = PS * clamp((e.p.ht || 73) / 73, 0.94, 1.07);
     const real = athletesReady("nfl");
-    this.map = real ? paintAthlete(paint, e.p.j ?? "", lastOf(e.p.n), this.seed) : paintPlayer(paint, e.p.j ?? "", lastOf(e.p.n));
+    // (The arcade man is painted by his own shader: a picture of the old uniform is work for nothing.)
+    const plain = real && arcadeFootball() && heroReady(look ? 1 : 2, true);
+    this.map = plain ? new THREE.Texture() : real ? paintAthlete(paint, e.p.j ?? "", lastOf(e.p.n), this.seed) : paintPlayer(paint, e.p.j ?? "", lastOf(e.p.n));
     this.mat = new THREE.MeshStandardMaterial({ map: this.map, vertexColors: true, bumpMap: real ? null : bump, bumpScale: 1.6, roughness: 0.74, metalness: 0, envMapIntensity: 0.55, side: real ? THREE.DoubleSide : THREE.FrontSide });
     this.root.add(this.body);
     this.body.add(this.pelvis);
@@ -517,6 +519,10 @@ export class Rig {
   private hairOwn: { dispose(): void }[] = [];
   private man: { dispose(): void } | null = null;
   private modelled = false;
+  /** One mesh with everything on it: nothing of his belongs to a uniform that may be thrown away. */
+  get whole() {
+    return this.modelled;
+  }
 
   private nx = 0;
   private ny = 0;
@@ -2298,21 +2304,53 @@ export class Stage {
     return true;
   }
 
+  /** Arcade: men who have been on the field stay dressed for the next time they are on it. Making all twenty-two again at every
+   *  change of possession, kick and pick stood the game still for a third of a second. */
+  private closet = new Map<string, Rig>();
+  private keys = new Map<string, string>();
+  /** Men still to be made, a few a picture. */
+  private toMake: Ent[] = [];
+  private keyOf(e: Ent, m: TeamMats): string {
+    return [e.id, e.role, e.p.n, e.p.j, e.p.wt, e.p.ht, JSON.stringify(m.paint), JSON.stringify(this.gear[e.id] ?? 0), JSON.stringify(this.looks[e.id] ?? 0)].join("|");
+  }
+  private matsFor(e: Ent, kit: Kit): TeamMats {
+    return (kit.swap ? e.side === "d" : e.side === "o") ? this.mats!.a : this.mats!.b;
+  }
+  private put(e: Ent, kit: Kit) {
+    const m = this.matsFor(e, kit);
+    const key = arcadeFootball() ? this.keyOf(e, m) : "";
+    const kept = key ? this.closet.get(key) : undefined;
+    if (kept) (this.closet.delete(key), kept.reset());
+    const rig = kept ?? new Rig(e, m, this.shadowMat, this.visor, this.lining, this.bump, this.gear[e.id], this.looks[e.id]);
+    if (key && rig.whole) this.keys.set(e.id, key);
+    this.rigs.set(e.id, rig);
+    this.rigGroup.add(rig.root);
+    this.rigGroup.add(rig.shadow);
+  }
   private rebuildRigs(sim: PlaySim, kit: Kit) {
-    for (const r of this.rigs.values()) {
+    const first = !this.rigs.size && !this.closet.size;
+    const real = bodiesNow();
+    for (const [id, r] of this.rigs) {
       this.rigGroup.remove(r.root);
       this.rigGroup.remove(r.shadow);
-      r.dispose();
+      const key = this.keys.get(id);
+      if (key && real && !this.closet.has(key)) this.closet.set(key, r);
+      else r.dispose();
     }
+    this.keys.clear();
     this.rigs.clear();
-    this.real = bodiesNow();
+    this.toMake = [];
+    this.real = real;
     if (!this.mats) return;
-    for (const e of sim.ents) {
-      const colors = kit.swap ? e.side === "d" : e.side === "o";
-      const rig = new Rig(e, colors ? this.mats.a : this.mats.b, this.shadowMat, this.visor, this.lining, this.bump, this.gear[e.id], this.looks[e.id]);
-      this.rigs.set(e.id, rig);
-      this.rigGroup.add(rig.root);
-      this.rigGroup.add(rig.shadow);
+    // Those already dressed are out at once; the rest follow over the next few pictures (all at once only behind the loading screen).
+    const has = (e: Ent) => this.closet.has(this.keyOf(e, this.matsFor(e, kit)));
+    for (const e of sim.ents) if (first || !arcadeFootball() || !real || has(e)) this.put(e, kit);
+      else this.toMake.push(e);
+    // (Both teams' two units, the kickers and a few spares. The ones longest off the field go first.)
+    for (const [k, r] of this.closet) {
+      if (this.closet.size <= 48) break;
+      this.closet.delete(k);
+      r.dispose();
     }
   }
 
@@ -3383,14 +3421,18 @@ export class Stage {
     return this.project(p.x + HALF, -p.z, p.y);
   }
 
+  /** Where the last screen that used this stadium left its clock: a new screen starts at nought, but the lights and the big
+   *  board go by one time, or a celebration would hang there until the new clock caught up. */
+  private skew = 0;
   frame(sim: PlaySim, kit: Kit, o: Overlay, dt: number) {
+    if (this.skew) o = { ...o, clock: o.clock + this.skew };
     this.toGo = o.toGo;
     this.now = o.clock;
     this.over = sim.result ? this.over + dt : 0;
     if (!sim.result) [this.pair, this.paired, this.ways] = [null, false, null];
     else if (arcadeFootball() && this.real && sim === this.sim) this.room(sim);
     const kitChanged = this.applyKit(kit);
-    if (kitChanged || this.real !== bodiesNow() || sim !== this.sim || this.rigs.size !== sim.ents.length) {
+    if (kitChanged || this.real !== bodiesNow() || sim !== this.sim || this.rigs.size + this.toMake.length !== sim.ents.length) {
       this.sim = sim;
       this.laid.clear();
       this.wasFree.clear();
@@ -3402,6 +3444,9 @@ export class Stage {
       if (!kitChanged && this.real === bodiesNow() && this.rigs.size === sim.ents.length && sim.ents.every((e) => this.rigs.has(e.id))) for (const r of this.rigs.values()) r.reset();
       else this.rebuildRigs(sim, kit);
     }
+    // A few of the men still missing, for as long as this picture can spare. (Once the ball is snapped everybody is there.)
+    const spare = sim.phase === "pre" && !sim.result ? 9 : Infinity;
+    for (const t0 = performance.now(); this.toMake.length && performance.now() - t0 < spare; ) this.put(this.toMake.shift()!, kit);
     this.fieldGroup.position.z = sim.o.los;
     const onD = o.side === "d";
     this.hype = Math.max(0, this.hype - dt * 0.35);
@@ -3944,9 +3989,27 @@ export class Stage {
     }
   }
 
+  /** The next screen is about to use it: nothing left over from the last one but the building, the men and the paint. */
+  rest() {
+    this.skew = this.now;
+    this.sim = null;
+    this.cam.set = false;
+    this.loose = this.hop = this.show = null;
+    this.hype = this.over = this.flash = this.rush = 0;
+    this.judge = 27;
+    this.waves = [];
+    this.hot.clear();
+    this.anims = this.gear = {};
+    this.looks = {};
+    this.dropUnder();
+  }
+  get lost(): boolean {
+    return this.renderer.getContext().isContextLost();
+  }
+
   dispose() {
     this.dropUnder();
-    for (const r of this.rigs.values()) r.dispose();
+    for (const r of [...this.rigs.values(), ...this.closet.values()]) r.dispose();
     this.ribbons.dispose();
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -3962,6 +4025,53 @@ export class Stage {
     // Give the graphics context back now: phones only allow a handful at once, and every down's field and every kick makes one.
     this.renderer.forceContextLoss();
   }
+}
+
+/** A field with its canvas, for one screen. `back` when the screen goes. */
+export interface Lent {
+  stage: Stage;
+  canvas: HTMLCanvasElement;
+  back: () => void;
+}
+let parked: { stage: Stage; canvas: HTMLCanvasElement; gone: ReturnType<typeof setTimeout> } | null = null;
+const clearPark = () => {
+  if (!parked) return;
+  clearTimeout(parked.gone);
+  parked.stage.dispose();
+  parked = null;
+};
+/**
+ * Arcade: the field, the fourth-down choice and the kick are three screens in a row, and each used to build the whole stadium
+ * again (a third to half a second of nothing moving, four times on one fourth down). Now they hand one on. It has a canvas of
+ * its own, put where the screen's is; it is let go a while after the last screen that used it.
+ */
+export function borrowStage(at: HTMLCanvasElement): Lent {
+  if (!arcadeFootball()) {
+    const stage = new Stage(at);
+    return { stage, canvas: at, back: () => stage.dispose() };
+  }
+  if (parked?.stage.lost) clearPark();
+  const p = parked;
+  parked = null;
+  if (p) clearTimeout(p.gone);
+  const canvas = p?.canvas ?? document.createElement("canvas");
+  canvas.className = at.className;
+  at.style.display = "none";
+  at.parentNode?.insertBefore(canvas, at);
+  const stage = p?.stage ?? new Stage(canvas);
+  if (p) stage.rest();
+  let over = false;
+  return {
+    stage,
+    canvas,
+    back: () => {
+      if (over) return;
+      over = true;
+      canvas.remove();
+      clearPark();
+      parked = { stage, canvas, gone: setTimeout(clearPark, 45_000) };
+    },
+  };
 }
 
 /** Can this phone draw the 3D field at all? */

@@ -444,14 +444,14 @@ export function PlayField({
   useEffect(() => {
     if (!use3d) return;
     let dead = false;
-    let made: Stage | null = null;
+    let lent: { stage: Stage; back: () => void } | null = null;
     coming.current = arcadeOn();
     void Promise.all([import("./stage3d").then((m) => m.stageReady().then(() => m)), import("./overlay3d")])
       .then(([m, o]) => {
         coming.current = false;
         if (dead || !glCanvas.current || !m.canStage()) return;
-        made = new m.Stage(glCanvas.current);
-        stage.current = made;
+        lent = m.borrowStage(glCanvas.current);
+        stage.current = lent.stage;
         over.current = o.drawOverlay3d;
         sizeRef.current();
       })
@@ -462,7 +462,7 @@ export function PlayField({
     return () => {
       dead = true;
       stage.current = null;
-      made?.dispose();
+      lent?.back();
     };
   }, [use3d]);
 
