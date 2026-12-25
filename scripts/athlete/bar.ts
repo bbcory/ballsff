@@ -242,7 +242,9 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
     turned = !!ath.playing;
     ath.finish(drive, dt, f === 0);
     // (What each game does last with his arms.)
-    if (arc) ath.flow(dt, f === 0);
+    // (Hands turned to a ball they hold keep their turn, as in player3d.ts.)
+    const on = ath.holding();
+    if (arc) ath.flow(dt, f === 0, [!!on && on[0]! > 0.3, !!on && on[1]! > 0.3]);
     else {
       ath.quick = ath.playing ? 24 : 15;
       ath.steady(dt, !ath.playing ? 7.5 : /^(th|sw|cl|kk|rl)/.test(ath.playing) ? 17 : 12, [f < 2, f < 2]);
