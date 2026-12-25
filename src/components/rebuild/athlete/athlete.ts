@@ -536,6 +536,31 @@ const fists = () => (fist ??= ([["stand"], ["run"]] as const).map(([id]) => {
 /** A thick part of him: on which joint, from where, which way and how far it runs, and how thick it is across and through at
  *  each end (that joint's own space, heights). Measured from the arcade body (scripts/athlete/bar.ts). */
 type Solid = { on: number; at: THREE.Vector3; up: THREE.Vector3; long: number; x: readonly [number, number]; z: readonly [number, number] }[];
+/** Each arm in the standing mesh: along the forearm, out of the palm, across it, and which way round is toward the palm. */
+const WRIST = HANDS.map((h) => {
+  const fore = J[h.hand]!.clone().sub(J[h.hand - 2]!).normalize();
+  const wide = h.along.clone().cross(h.out).normalize();
+  return { fore, palm: h.out, wide, sign: Math.sign(wide.clone().cross(h.along).dot(h.out)) };
+});
+const _wr: [number, number, number] = [0, 0, 0];
+/** How a hand sits on its forearm (radians): twisted, bent (toward the palm is +), and to the side. */
+export function wristOf(s: 0 | 1, q: THREE.Quaternion, out: [number, number, number]) {
+  const W = WRIST[s]!;
+  const tw = 2 * Math.atan2(q.x * W.fore.x + q.y * W.fore.y + q.z * W.fore.z, q.w);
+  out[0] = Math.atan2(Math.sin(tw), Math.cos(tw));
+  // What is left once it is untwisted, as a turn about an axis.
+  _q2.setFromAxisAngle(W.fore, -out[0]).multiply(q);
+  if (_q2.w < 0) _q2.set(-_q2.x, -_q2.y, -_q2.z, -_q2.w);
+  const n = Math.hypot(_q2.x, _q2.y, _q2.z);
+  const a = n < 1e-7 ? 0 : (2 * Math.atan2(n, _q2.w)) / n;
+  out[1] = (_q2.x * W.wide.x + _q2.y * W.wide.y + _q2.z * W.wide.z) * a * W.sign;
+  out[2] = (_q2.x * W.palm.x + _q2.y * W.palm.y + _q2.z * W.palm.z) * a;
+}
+/** Past this many degrees (either way) only a quarter of it counts. */
+const ease2 = (x: number, back: number, on: number) => {
+  const m = ((x < 0 ? back : on) * Math.PI) / 180;
+  return Math.abs(x) <= m ? x : Math.sign(x) * (m + (Math.abs(x) - m) * 0.25);
+};
 /** How far the middle of a hand is from what it lies on. */
 const HAND_IN = 0.012;
 function solidOf(b: Build, pads: boolean): Solid {
@@ -1243,6 +1268,23 @@ export class Athlete {
     this.root.updateMatrixWorld(true);
     if (this.solid) for (const s of [0, 1] as const) if (!free[s]) this.carryOn(s, s ? BI.handn : BI.handp, s ? BI.armn : BI.armp, dt, false, 20);
     this.keepOut(free, dt, false);
+    if (this.solid) this.wrists(free);
+  }
+  /** No wrist bends or twists further than a person's (arcade). A hand that takes hold of a ball after this is turned to it. */
+  private wrists(free: readonly [boolean, boolean]) {
+    for (const s of [0, 1] as const) {
+      if (free[s]) continue;
+      const W = WRIST[s]!;
+      const q = this.bones[s ? BI.handn : BI.handp]!.quaternion;
+      if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w);
+      wristOf(s, q, _wr);
+      const [tw, bend, side] = [ease2(_wr[0]!, 80, 80), ease2(_wr[1]!, 55, 65), ease2(_wr[2]!, 24, 24)];
+      if (tw === _wr[0] && bend === _wr[1] && side === _wr[2]) continue;
+      _k0.copy(W.wide).multiplyScalar(bend * W.sign).addScaledVector(W.palm, side);
+      const a = _k0.length();
+      q.setFromAxisAngle(W.fore, tw);
+      if (a > 1e-6) q.multiply(_q.setFromAxisAngle(_k0.divideScalar(a), a));
+    }
   }
   private outBy = [new THREE.Vector3(), new THREE.Vector3()] as const;
   /** Moves are drawn on bare bones; the arcade man is thick. A hand that would be in his thigh, trunk or head is put on it.
@@ -1477,11 +1519,12 @@ export class Athlete {
   private flows = [0, 1, 2, 3].map(() => ({ raw: new THREE.Vector3(), rv: new THREE.Vector3(), shown: new THREE.Vector3(), v: new THREE.Vector3(), off: new THREE.Vector3(), offV: new THREE.Vector3(), on: false }));
   /** Hands have weight: when what is asked of one changes all at once (one move cutting into another), it keeps the speed it
    *  had and swings into the new one. Call it once his arms are where the game wants them. */
-  flow(dt: number, snap: boolean) {
+  flow(dt: number, snap: boolean, /** Hands turned to a ball they hold, which stay as they are. */ ball: readonly [boolean, boolean] = NO_HANDS) {
     if (!this.solid || dt <= 0) return;
     this.carryOn(0, BI.handp, BI.armp, dt, snap, 20);
     this.carryOn(1, BI.handn, BI.armn, dt, snap, 20);
     this.keepOut(NO_HANDS, dt, snap);
+    this.wrists(ball);
   }
   private carryOn(i: number, end: number, from: number, dt: number, snap: boolean, w: number, low = -9) {
     const h = this.flows[i]!;

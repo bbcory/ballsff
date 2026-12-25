@@ -2964,7 +2964,7 @@ export class Rig {
       // The ball goes with them.
       const by = _bs.set(0, 0, 0);
       for (const h of [0, 1] as const) by.addScaledVector(ath.palm(h, _bp1), -this.ballW[h]!);
-      ath.flow(dt, snap);
+      ath.flow(dt, snap, [this.onBallK[0]! > 0.3, this.onBallK[1]! > 0.3]);
       for (const h of [0, 1] as const) by.addScaledVector(ath.palm(h, _bp1), this.ballW[h]!);
       this.ballPos.add(by);
       // And lies on the nearer palm, whatever is still between them.
