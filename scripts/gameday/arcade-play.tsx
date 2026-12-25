@@ -9,6 +9,8 @@ import { JumpInPractice } from "@/components/rebuild/gameday/practice";
 import { JumpInGame } from "@/components/rebuild/gameday/game";
 import CareerGame from "@/components/career/nfl/engine/game";
 import { tables } from "@/lib/career/nfl/engine/tables";
+import { HoopSim } from "@/lib/rebuild/nba/play/sim";
+import { NbaPractice } from "@/components/rebuild/nba/gameday/practice";
 import { KickMeter } from "@/components/rebuild/gameday/kick-meter";
 import { kitFor } from "@/components/rebuild/gameday/draw";
 import { autoDepth, lineupFrom } from "@/lib/rebuild/depth";
@@ -24,6 +26,13 @@ PlaySim.prototype.step = function (this: PlaySim, dt?: number) {
   step0.call(this, dt);
   W.__each?.(this);
   if (W.__until?.(this)) W.__held = true;
+};
+// Basketball: the game on the floor is `__hoop`; `__hoopHeld = true` stops it where it is.
+const hoop0 = HoopSim.prototype.step;
+HoopSim.prototype.step = function (this: HoopSim) {
+  W.__hoop = this;
+  if (!W.__hoopHeld) hoop0.call(this);
+  if (W.__hoopUntil?.(this)) W.__hoopHeld = true;
 };
 const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
 W.__btn = (t: string) => [...document.querySelectorAll("button")].find((b) => (b as HTMLElement).innerText.trim().toUpperCase().startsWith(t));
@@ -55,7 +64,7 @@ const pos = (q.get("pos") ?? "QB") as "QB";
 const b = tables()[pos].starters[0]!.build;
 const player: any = { id: "me-1", first: "Test", last: "Player", num: "7", town: "", origin: "", sport: "nfl", pos, age: 24, body: b.body, ceil: b.ceil, now: tables()[pos].start(b, 24), part: {}, points: 0, breaks: 0, look: { skin: "#8d5524", head: "a", face: {}, hair: { style: "", color: "" }, beard: { style: "", color: "" }, shape: {}, tattoos: {} }, gear: {}, badges: {}, loadouts: [[], []], loadout: 0, anims: {}, persona: { me: 0, loud: 0, brand: 0 }, wear: 10 };
 const side = (t: number) => ({ name: save0.teams[t]!.nick, ab: save0.teams[t]!.ab, c: save0.teams[t]!.c, c2: save0.teams[t]!.c2, ovr: 80, roster: rosterOf(save0, t) });
-const ask: any = { sport: "nfl", mode: q.get("mode") ?? "full", level: "pro", seed: 11, player, us: side(6), them: side(20), home: true, role: { starter: true, share: 1 }, trust: 70, chem: 70 };
+const ask: any = { sport: "nfl", mode: q.get("mode") ?? "full", level: "pro", seed: 11, player, us: side(6), them: side(20), home: true, role: { starter: !q.get("share"), share: Number(q.get("share") ?? 1) }, trust: 70, chem: 70 };
 function Page() {
   const [save, setSave] = useState(save0);
   const [over, setOver] = useState("");
@@ -66,6 +75,8 @@ function Page() {
     const L = (t: number) => lineupFrom(autoDepth(rosterOf(save0, t)), rosterOf(save0, t));
     return <KickMeter kind={(q.get("kind") ?? "fg") as "fg"} dist={42} kpw={85} kac={85} seconds={600} scene={{ kit: kitFor(save0.teams[6], save0.teams[20], save0.teams[6]), yl: 75, who: { off: L(6), def: L(20) } }} onDone={() => setOver("kicked")} />;
   }
+  // Basketball: go=hoops&mode=half | def | game
+  if (go === "hoops") return <NbaPractice open={(q.get("mode") ?? "half") as "half"} onClose={() => setOver("closed")} />;
   if (go === "career") return <CareerGame ask={ask} onDone={(r: unknown) => setOver(JSON.stringify(r).slice(0, 3000))} onQuit={() => setOver("left")} />;
   if (go === "franchise") return <JumpInGame save={save} update={(fn: any) => setSave((s: any) => { const n = { ...s }; fn(n); return n; })} openBox={() => setOver("box")} onClose={() => setOver("closed")} {...({} as any)} />;
   return <JumpInPractice save={save} onClose={() => setOver("closed")} />;

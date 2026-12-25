@@ -28,6 +28,8 @@ import { basketballShow, MOVES, type HoopShot, type ShowCam } from "./pregame/ba
 import { askForBench, atTable, benchShow, canSit, cutShow, type Aside, type Cut } from "./bench-show";
 import { useOpening } from "../../gameday/pregame/opening";
 import { has } from "../../athlete/packs";
+import { SwipeReader, type Swipe } from "../../gameday/swipe";
+import { actFor, HINT, manAt, REACH, roleOf, slideOver, type Role } from "./thumb";
 import { camPref, HoopSettings, LEVEL_EASE, useHoopPrefs } from "./prefs";
 import { crowdBed, hoopSfx, setGameSound, sfx, unlockGameSound } from "../../gameday/sound";
 
@@ -367,12 +369,64 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const thumb = useRef<[number, number]>([0, 0]);
   const point = (dx: number, dy: number) => {
     thumb.current = [dx, dy];
+    // (A sideways swipe on defense has him for a moment; then the stick has him again, wherever it is by then.)
+    if (slide.current >= 0) return;
     const [a, b] = court.current?.steer(dx, dy) ?? [dx, dy];
     pad.current.stick(a, b);
   };
   const pointRef = useRef(point);
   pointRef.current = point;
   const swung = useRef(false);
+  /** Arcade: the right half is swipes (thumb.ts). `slide` = the step a sideways swipe on defense took him (−1 = it isn't on). */
+  const slide = useRef(-1);
+  const swipe = useRef<{ id: number; x: number; y: number; read: SwipeReader } | null>(null);
+  const [duty, setDuty] = useState<Role>("");
+  const chest = (e: Ent) => court.current?.project(e.x, e.y, e.pl.ht / 24) ?? null;
+  const doSwipe = (w: Swipe | null, x = 0, y = 0) => {
+    const s = onlineRef.current?.sim ?? sim.current;
+    const f = swipe.current;
+    if (!w || !s || !f) return;
+    const me = s.ents[s.ctrl[sideRef.current]];
+    if (!me) return;
+    const p = pad.current;
+    const a = actFor(w, roleOf(s, me, !!onlineRef.current?.career), s, me, chest, f.x, f.y, !!onlineRef.current?.career, [x - f.x, y - f.y]);
+    if (!a) return;
+    const floor = (way: [number, number]) => court.current?.steer(...way) ?? way;
+    buzz("light");
+    if (a.k === "move") {
+      const to = a.way && floor(a.way);
+      // He goes the way he was swiped, and then the stick has him again.
+      if (to) p.stick(...to);
+      p.dribble(a.kind, to?.[0]);
+      if (to) pointRef.current(...thumb.current);
+    } else if (a.k === "slide") {
+      p.stick(...floor(a.way));
+      slide.current = s.n;
+    } else if (a.k === "pass") p.pass(a.to);
+    else if (a.k === "call") p.pass();
+    else if (a.k === "cut") p.dribble();
+    else if (a.k === "screen") (p.shootDown(), p.shootUp());
+    else if (a.k === "steal") p.steal();
+    else if (a.k === "take") p.take(a.i);
+    else p.contest();
+  };
+  const swipeDown = (e: React.PointerEvent) => {
+    if (swipe.current || !root.current) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    const [x, y] = localXY(e.clientX, e.clientY, root.current.getBoundingClientRect());
+    swipe.current = { id: e.pointerId, x, y, read: new SwipeReader(performance.now(), x, y) };
+  };
+  const swipeMove = (e: React.PointerEvent) => {
+    if (swipe.current?.id !== e.pointerId || !root.current) return;
+    const [x, y] = localXY(e.clientX, e.clientY, root.current.getBoundingClientRect());
+    doSwipe(swipe.current.read.move(x, y), x, y);
+  };
+  const swipeUp = (e: React.PointerEvent) => {
+    if (swipe.current?.id !== e.pointerId || !root.current) return;
+    const [x, y] = localXY(e.clientX, e.clientY, root.current.getBoundingClientRect());
+    doSwipe(swipe.current.read.up(performance.now(), x, y), x, y);
+    swipe.current = null;
+  };
   /** The picture is held until then: a big moment, a twelfth of a second at most, and never with another phone in the game. */
   const hold = useRef(0);
   /** MOVE: a tap lets the stick pick the move, a flick asks for one. */
@@ -459,6 +513,25 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
 
   /** Arcade: a clear screen. The score, his name and three buttons; plays behind one, settings in the pause menu, no numbers. */
   const clean = arcade && five;
+  const swipes = clean && prefs.moves === "swipe";
+  /** What to do with the right thumb, the first few times he is each thing. */
+  const [hint, setHint] = useState<Role>("");
+  useEffect(() => {
+    setHint("");
+    if (!swipes || !duty) return;
+    const key = `bb-hoop-swipe-${duty}`;
+    let n = 9;
+    try {
+      n = Number(localStorage.getItem(key) ?? 0);
+      if (n < 3) localStorage.setItem(key, String(n + 1));
+    } catch {
+      /* private mode: no reminders */
+    }
+    if (n >= 3) return;
+    setHint(duty);
+    const t = setTimeout(() => setHint(""), 6000);
+    return () => clearTimeout(t);
+  }, [duty, swipes]);
   const [hand, setHand] = useState(false);
   useEffect(() => {
     if (!hand) return;
@@ -749,6 +822,11 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       const me = s.ents[s.ctrl[nowRole]] ?? s.ents[0]!;
       if (c) c.under = onlineRef.current?.under?.() ?? null;
       c?.frame(s, kits, dt, me.i);
+      // The swipe has had its moment: the stick has him again.
+      if (slide.current >= 0 && (slideOver(s, slide.current) || nowRole === 0)) {
+        slide.current = -1;
+        pointRef.current(...thumb.current);
+      }
       // The camera is on its way round: keep him going where the thumb points on the screen.
       if (c && (c.swinging || swung.current)) {
         if (thumb.current[0] || thumb.current[1]) pointRef.current(...thumb.current);
@@ -800,6 +878,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         setRead(me.side === 1 ? (man ? `Guarding ${surname(man.pl.n)}` : "") : `${spotName(me.x, me.y)} · ${Math.round(r.base * 100)}%`);
         if (s.phase === "ft" && me.side === 0) setRead(`Free throw · ${Math.round((0.474 + (me.pl.a.ft - 35) * 0.00746) * 100)}%`);
         setLoose(s.loose());
+        setDuty(roleOf(s, me, !!onlineRef.current?.career));
         const cl = onlineRef.current?.career?.() ?? null;
         setLab((was) => (was?.big === cl?.big && was?.top === cl?.top && was?.low === cl?.low && was?.cards === cl?.cards ? was : cl));
         if (s.game) setBoard({ h: s.score[0], a: s.score[1], q: s.q, t: clockText(s.gclock) });
@@ -858,13 +937,15 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const R = 52;
   const STICK_DEAD = 5;
   const STICK_FULL = 0.58;
+  /** With swipes on, a quick tap on a teammate over here throws it to him too: told from the stick when the thumb lifts, so it never costs him the stick. */
+  const tapAt = useRef({ t: 0, x: 0, y: 0, far: 0 });
   const stickDown = (e: React.PointerEvent) => {
     if (!root.current) return;
     const [x, y] = localXY(e.clientX, e.clientY, root.current.getBoundingClientRect());
     // A tap on a teammate throws it to him.
     const s = sim.current;
     const c = court.current;
-    if (s && c && s.mode === "half" && stickId.current === null) {
+    if (s && c && !swipes && s.mode === "half" && stickId.current === null) {
       // On defense a tap on one of your own takes him over.
       const d = sideRef.current;
       let best: Ent | null = null;
@@ -882,6 +963,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     }
     if (stickId.current !== null) return;
     stickId.current = e.pointerId;
+    tapAt.current = { t: performance.now(), x, y, far: 0 };
     stickAt.current = [e.clientX, e.clientY];
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     if (base.current) {
@@ -894,6 +976,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     if (stickId.current !== e.pointerId) return;
     let [dx, dy] = localDelta(e.clientX - stickAt.current[0], e.clientY - stickAt.current[1]);
     let m = Math.hypot(dx, dy);
+    tapAt.current.far = Math.max(tapAt.current.far, m);
     // Past the rim of the stick its middle comes along with the thumb, so turning back answers at once
     // instead of after the thumb has travelled all the way home.
     if (m > R && root.current) {
@@ -915,6 +998,17 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     stickId.current = null;
     point(0, 0);
     if (base.current) base.current.style.opacity = "0";
+    const s = onlineRef.current?.sim ?? sim.current;
+    const q = tapAt.current;
+    if (!swipes || !s || e.type === "pointercancel" || q.far > 9 || performance.now() - q.t > 240) return;
+    const d = sideRef.current;
+    const me = s.ents[s.ctrl[d]];
+    const role = me ? roleOf(s, me, !!onlineRef.current?.career) : "";
+    const to = role === "ball" || (role === "def" && !onlineRef.current?.career) ? manAt(s.side(d).filter((m) => m !== me), chest, q.x, q.y, d ? 44 : REACH.pass) : null;
+    if (!to) return;
+    buzz("light");
+    if (d) pad.current.take(to.i);
+    else pad.current.pass(to.i);
   };
 
   useEffect(() => {
@@ -948,7 +1042,9 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         )}
 
         {/* Left half: the stick. */}
-        <div className={`absolute inset-y-0 left-0 ${five ? "w-[62%]" : "w-1/2"}`} onPointerDown={stickDown} onPointerMove={stickMove} onPointerUp={stickUp} onPointerCancel={stickUp} />
+        <div className={`absolute inset-y-0 left-0 ${five && !swipes ? "w-[62%]" : "w-1/2"}`} onPointerDown={stickDown} onPointerMove={stickMove} onPointerUp={stickUp} onPointerCancel={stickUp} />
+        {/* Right half: swipes and taps. The buttons over it keep their own presses. */}
+        {swipes && !final && <div data-swipes="" className="absolute inset-y-0 right-0 w-1/2" onPointerDown={swipeDown} onPointerMove={swipeMove} onPointerUp={swipeUp} onPointerCancel={() => void (swipe.current = null)} />}
         <div ref={base} className="pointer-events-none absolute left-0 top-0 rounded-full border border-foreground/40 bg-background/25 opacity-0 transition-opacity" style={{ width: R * 2, height: R * 2 }}>
           <div ref={knob} className="absolute left-1/2 top-1/2 -ml-6 -mt-6 h-12 w-12 rounded-full bg-foreground/80" />
         </div>
@@ -1078,7 +1174,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           </div>
         )}
 
-        {arcade && five && <ArcadeHud ref={arc} teach={side === 1 && !final} />}
+        {arcade && five && <ArcadeHud ref={arc} teach={side === 1 && !final && !swipes} />}
 
         {clean && kits && !final && (side === 1 ? !online?.career : !online?.career || lab?.cards) && !hand && (
           <button
@@ -1138,7 +1234,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           </div>
         )}
 
-        {teach && five && !side && (lab ? lab.low === "MOVE" : true) && (
+        {teach && !swipes && five && !side && (lab ? lab.low === "MOVE" : true) && (
           <button
             type="button"
             onClick={() => {
@@ -1157,8 +1253,15 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           </button>
         )}
 
+        {hint && !final && (
+          <div className={`pointer-events-none absolute ${hint === "def" ? "bottom-[192px]" : "bottom-[124px]"} text-right font-display text-[15px] uppercase leading-[1.3] text-foreground drop-shadow`} style={{ right: "calc(var(--side-r, 0px) + 26px)" }}>
+            {HINT[hint].map((l) => (
+              <div key={l}>{l}</div>
+            ))}
+          </div>
+        )}
         {/* Right thumb: SHOOT. */}
-        {five && (
+        {five && !(swipes && side === 0) && (
           <>
             <button
               type="button"
@@ -1178,6 +1281,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
               onPointerMove={flickMove}
               onPointerUp={flickUp}
               onPointerCancel={flickUp}
+              hidden={swipes}
               className={`absolute bottom-[26px] h-[68px] w-[68px] rounded-full border-2 border-foreground/60 bg-background/55 text-[12px] font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background ${lab && !lab.low ? "hidden" : ""}`}
               style={{ right: "calc(var(--side-r, 0px) + 138px)", touchAction: "none" }}
             >
@@ -1191,6 +1295,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           <button
             type="button"
             ref={shootBtn}
+            // (Swipes: off the ball there is nothing to shoot, and a screen is a swipe down.)
+            hidden={swipes && duty === "off"}
             aria-label={side ? "Contest" : "Shoot"}
             onPointerDown={(e) => {
               (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);

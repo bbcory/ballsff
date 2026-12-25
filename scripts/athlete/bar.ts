@@ -207,6 +207,7 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
     if (f > before && end && !gone) {
       gone = true;
       if (o.two) from = stood();
+      if (/^(bk|pf)_/.test(id)) ath.gentle = 0.4;
       if (o.then && !o.go) ath.play(o.then as never, undefined, { mirror: o.mirror });
       // (Off the floor he is given longer, as the game gives him: player3d.ts.)
       else ath.quit(/^(bk|pf)_/.test(id) ? 0.4 : 0.2);
@@ -456,9 +457,9 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
     // (Off his feet at the end: he stays there, and nobody cuts a fall short.)
     if (!down) for (const cut of [0.2, 0.5, 0.8]) {
       take(play(three[1]!, m.id, { ...o, mirror: false, cut }));
-      // (Only a whistle ends a fall early, and after one he just gets up: he is never straight into something else from the floor.)
+      // (A fall is only taken back in its first moments, by a press that was late online; later only a whistle ends it, and then he just gets up.)
       const fell = /^(bk|pf)_/.test(m.id);
-      if (!m.two) take(play(three[1]!, m.id, { ...o, mirror: true, cut, ...(fell ? {} : { then: other }) }));
+      if (!m.two) take(play(three[1]!, m.id, { ...o, mirror: true, cut, ...(fell && cut > 0.2 ? {} : { then: other }) }));
     }
     const slide = Math.max(...slides);
     // The moment that is most its own, and the nearest anybody else comes to it.
