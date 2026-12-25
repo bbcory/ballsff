@@ -6,7 +6,22 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { CORNER_Y, CT } from "@/lib/rebuild/nba/play/court";
-import { at, badge, canvas, css, INK, Mass, mixed, NIGHT, roll, speed, TAU, word, type ArcadeKit, type Colors } from "./arcade-kit";
+import {
+  at,
+  badge,
+  canvas,
+  css,
+  INK,
+  Mass,
+  mixed,
+  NIGHT,
+  roll,
+  speed,
+  TAU,
+  word,
+  type ArcadeKit,
+  type Colors,
+} from "./arcade-kit";
 
 const FX0 = -10;
 const FX1 = 60;
@@ -22,7 +37,8 @@ function paintHalf(kit: ArcadeKit, k: Colors): HTMLCanvasElement {
   const [cv, c] = canvas((FX1 - FX0) * PX, (CT.half - FY0) * PX);
   const px = (x: number) => (x - FX0) * PX;
   const py = (y: number) => (y - FY0) * PX;
-  const box = (x0: number, y0: number, x1: number, y1: number) => c.fillRect(px(x0), py(y0), (x1 - x0) * PX, (y1 - y0) * PX);
+  const box = (x0: number, y0: number, x1: number, y1: number) =>
+    c.fillRect(px(x0), py(y0), (x1 - x0) * PX, (y1 - y0) * PX);
   const rnd = roll(11);
   const white = "#fffaf0";
 
@@ -78,14 +94,13 @@ function paintHalf(kit: ArcadeKit, k: Colors): HTMLCanvasElement {
   const L0 = CT.rimX - CT.laneHalf;
   const L1 = CT.rimX + CT.laneHalf;
   const lane = c.createLinearGradient(0, py(0), 0, py(CT.ftY));
-  const under = mixed(k.deep, NIGHT, 0.45);
-  lane.addColorStop(0, css(under));
-  lane.addColorStop(1, css(mixed(k.deep, NIGHT, 0.12)));
+  lane.addColorStop(0, css(mixed(k.lane, NIGHT, 0.25)));
+  lane.addColorStop(1, css(mixed(k.lane, k.main, 0.12)));
   c.fillStyle = lane;
   box(L0, 0, L1, CT.ftY);
   c.beginPath();
   c.arc(px(CT.rimX), py(CT.ftY), 6 * PX, 0, Math.PI);
-  c.fillStyle = css(mixed(k.deep, NIGHT, 0.12));
+  c.fillStyle = css(mixed(k.lane, k.main, 0.12));
   c.fill();
   c.save();
   c.beginPath();
@@ -141,7 +156,14 @@ function paintHalf(kit: ArcadeKit, k: Colors): HTMLCanvasElement {
   c.stroke();
   c.fillStyle = white;
   box(0, CT.half - 0.16, CT.w, CT.half);
-  for (const y of [7, 8, 11, 14, 17]) for (const s of [-1, 1]) box(CT.rimX + s * (CT.laneHalf + 0.45) - 0.45, y - 0.16, CT.rimX + s * (CT.laneHalf + 0.45) + 0.45, y + 0.16);
+  for (const y of [7, 8, 11, 14, 17])
+    for (const s of [-1, 1])
+      box(
+        CT.rimX + s * (CT.laneHalf + 0.45) - 0.45,
+        y - 0.16,
+        CT.rimX + s * (CT.laneHalf + 0.45) + 0.45,
+        y + 0.16,
+      );
 
   // Round the floor: a white line, then one in the trim.
   c.strokeStyle = css(k.trim);
@@ -149,10 +171,21 @@ function paintHalf(kit: ArcadeKit, k: Colors): HTMLCanvasElement {
   c.strokeRect(px(-0.82), py(-0.82), (CT.w + 1.64) * PX, (CT.len + 1.64) * PX);
 
   // Big words on the apron. The basket's foot stands in the middle of the baseline, so they sit either side of it.
-  const ink = css(k.trim);
-  word(c, kit.city.toUpperCase(), px(CT.rimX - 14.6), py(-3.9), 3.5 * PX, ink, { max: 21 * PX, out: INK, outW: 0.2 });
-  word(c, kit.name.toUpperCase(), px(CT.rimX + 14.6), py(-3.9), 3.5 * PX, ink, { max: 21 * PX, out: INK, outW: 0.2 });
-  for (const [x, turn, t] of [[-3.25, -Math.PI / 2, kit.name], [CT.w + 3.25, Math.PI / 2, kit.city]] as const) {
+  const ink = css(k.letter);
+  word(c, kit.city.toUpperCase(), px(CT.rimX - 14.6), py(-3.9), 3.5 * PX, ink, {
+    max: 21 * PX,
+    out: INK,
+    outW: 0.2,
+  });
+  word(c, kit.name.toUpperCase(), px(CT.rimX + 14.6), py(-3.9), 3.5 * PX, ink, {
+    max: 21 * PX,
+    out: INK,
+    outW: 0.2,
+  });
+  for (const [x, turn, t] of [
+    [-3.25, -Math.PI / 2, kit.name],
+    [CT.w + 3.25, Math.PI / 2, kit.city],
+  ] as const) {
     c.save();
     c.translate(px(x), py(27));
     c.rotate(turn);
@@ -183,7 +216,12 @@ export interface Shine {
 function floorPaint(m: THREE.MeshLambertMaterial, light: FloorLight, shine: Shine) {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, light, shine);
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vFl;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvFl = (modelMatrix * vec4(position, 1.0)).xyz;");
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vFl;")
+      .replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nvFl = (modelMatrix * vec4(position, 1.0)).xyz;",
+      );
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
@@ -192,7 +230,10 @@ function floorPaint(m: THREE.MeshLambertMaterial, light: FloorLight, shine: Shin
         uniform vec2 uPlay; uniform vec4 uSpot[4]; uniform vec3 uSpotC[4]; uniform vec3 uSpill; uniform float uLoud;
         uniform sampler2D tRefl; uniform vec2 uRes; uniform float uReflK;`,
       )
-      .replace("#include <shadowmap_pars_fragment>", "#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>")
+      .replace(
+        "#include <shadowmap_pars_fragment>",
+        "#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>",
+      )
       .replace(
         "#include <opaque_fragment>",
         `{
@@ -230,7 +271,15 @@ function floorPaint(m: THREE.MeshLambertMaterial, light: FloorLight, shine: Shin
   m.customProgramCacheKey = () => "nba-arcade-floor";
 }
 
-export function layFloor(scene: THREE.Object3D, kit: ArcadeKit, k: Colors, light: FloorLight, shine: Shine, keep: Keep, aniso: number) {
+export function layFloor(
+  scene: THREE.Object3D,
+  kit: ArcadeKit,
+  k: Colors,
+  light: FloorLight,
+  shine: Shine,
+  keep: Keep,
+  aniso: number,
+) {
   const tex = (cv: HTMLCanvasElement) => {
     const t = keep(new THREE.CanvasTexture(cv));
     t.colorSpace = THREE.SRGBColorSpace;
@@ -251,7 +300,17 @@ export function layFloor(scene: THREE.Object3D, kit: ArcadeKit, k: Colors, light
   const [cv, c] = canvas(1024, 1024);
   c.translate(512, 512);
   badge(c, 500, kit, k);
-  const bm = keep(new THREE.MeshLambertMaterial({ map: tex(cv), transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const bm = keep(
+    new THREE.MeshLambertMaterial({
+      map: tex(cv),
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    }),
+  );
   floorPaint(bm, light, shine);
   const b = new THREE.Mesh(keep(new THREE.PlaneGeometry(18, 18)), bm);
   b.rotation.x = -Math.PI / 2;
@@ -276,13 +335,29 @@ export class ArcadeHoops {
   private edgeC: THREE.Color;
   private hit = new THREE.Color(1, 1, 1);
 
-  constructor(kit: ArcadeKit, private readonly k: Colors, private readonly bright: () => number, clock: THREE.CanvasTexture | null, keep: Keep) {
+  constructor(
+    kit: ArcadeKit,
+    private readonly k: Colors,
+    private readonly bright: () => number,
+    clock: THREE.CanvasTexture | null,
+    keep: Keep,
+  ) {
     this.edgeC = mixed(k.glow, new THREE.Color("#ffffff"), 0.72);
     const hard = new Mass();
     const pad = k.main;
     const dark = new THREE.Color("#26235c");
     const white = new THREE.Color("#f4f3ff");
-    const box = (w: number, h: number, d: number, r: number, c: THREE.Color, x: number, y: number, z: number, rx = 0) => hard.add(new RoundedBoxGeometry(w, h, d, 3, r), c, at(x, y, z, rx));
+    const box = (
+      w: number,
+      h: number,
+      d: number,
+      r: number,
+      c: THREE.Color,
+      x: number,
+      y: number,
+      z: number,
+      rx = 0,
+    ) => hard.add(new RoundedBoxGeometry(w, h, d, 3, r), c, at(x, y, z, rx));
     // The foot, the padded stand with its stripes, the post, the arm.
     box(5.2, 0.7, 6, 0.3, dark, 0, 0.4, -7);
     box(4.2, 4.6, 4.6, 0.75, pad, 0, 2.7, -6.9);
@@ -300,14 +375,24 @@ export class ArcadeHoops {
     // The clock's case.
     box(3.1, 1.9, 0.9, 0.4, dark, 0, 13.85, CT.boardY - 0.25);
     const hardG = keep(hard.build());
-    const hardM = keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0, envMapIntensity: 0.55 }));
+    const hardM = keep(
+      new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.38,
+        metalness: 0,
+        envMapIntensity: 0.55,
+      }),
+    );
 
     const [cv, c] = canvas(512, 320);
     // Glass: a clean tint, two slashes of light, a heavy square.
     c.fillStyle = "rgba(150,205,255,0.17)";
     c.fillRect(0, 0, 512, 320);
     c.fillStyle = "rgba(255,255,255,0.15)";
-    for (const [x, w] of [[70, 74], [168, 22]] as const) {
+    for (const [x, w] of [
+      [70, 74],
+      [168, 22],
+    ] as const) {
       c.beginPath();
       c.moveTo(x, 320);
       c.lineTo(x + 170, 0);
@@ -325,12 +410,25 @@ export class ArcadeHoops {
     const glassT = keep(new THREE.CanvasTexture(cv));
     glassT.colorSpace = THREE.SRGBColorSpace;
     glassT.anisotropy = 4;
-    const glassM = keep(new THREE.MeshBasicMaterial({ map: glassT, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+    const glassM = keep(
+      new THREE.MeshBasicMaterial({
+        map: glassT,
+        transparent: true,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
     const glassG = keep(new THREE.PlaneGeometry(6.1, 3.6));
 
     const edge = new Mass();
     const one = new THREE.Color(1, 1, 1);
-    for (const [w, h, x, y] of [[6.6, 0.3, 0, 12.62], [6.6, 0.3, 0, 9.22], [0.3, 3.6, -3.16, 10.9], [0.3, 3.6, 3.16, 10.9]] as const) edge.add(new RoundedBoxGeometry(w, h, 0.36, 2, 0.14), one, at(x, y, CT.boardY));
+    for (const [w, h, x, y] of [
+      [6.6, 0.3, 0, 12.62],
+      [6.6, 0.3, 0, 9.22],
+      [0.3, 3.6, -3.16, 10.9],
+      [0.3, 3.6, 3.16, 10.9],
+    ] as const)
+      edge.add(new RoundedBoxGeometry(w, h, 0.36, 2, 0.14), one, at(x, y, CT.boardY));
     const edgeG = keep(edge.build());
 
     const [pc, p] = canvas(256, 256);
@@ -345,7 +443,15 @@ export class ArcadeHoops {
 
     const ringG = keep(new THREE.TorusGeometry(CT.rimR + 0.05, 0.1, 10, 36).rotateX(Math.PI / 2));
     const neckG = keep(new RoundedBoxGeometry(0.62, 0.3, 0.75, 2, 0.12));
-    const ringM = keep(new THREE.MeshStandardMaterial({ color: 0xff5a10, emissive: 0xff3c00, emissiveIntensity: 0.55, roughness: 0.35, metalness: 0 }));
+    const ringM = keep(
+      new THREE.MeshStandardMaterial({
+        color: 0xff5a10,
+        emissive: 0xff3c00,
+        emissiveIntensity: 0.55,
+        roughness: 0.35,
+        metalness: 0,
+      }),
+    );
     const netG = keep(new THREE.CylinderGeometry(1, 1, 1, 24, 10, true));
     const netT = keep(new THREE.CanvasTexture(this.cords()));
     netT.colorSpace = THREE.SRGBColorSpace;

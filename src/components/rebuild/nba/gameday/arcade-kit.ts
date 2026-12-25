@@ -37,8 +37,12 @@ export const INK = "#120f33";
 export interface Colors {
   /** The team's color, as strong as paint gets. */
   main: THREE.Color;
-  /** The same, deep: the lane and the padding, so a jersey still stands out on it. */
+  /** The same, deep: the apron and the dark end of every fade. */
   deep: THREE.Color;
+  /** The painted lane: dark enough that a jersey of the same color stands out on it. */
+  lane: THREE.Color;
+  /** Big outlined letters on the team's color. Always light: the outline is dark. */
+  letter: THREE.Color;
   /** The same, as light: tubes, beams, spill. */
   glow: THREE.Color;
   /** What reads on the team's color. */
@@ -54,12 +58,35 @@ export function colorsOf(kit: Pick<ArcadeKit, "c" | "c2">): Colors {
   a.getHSL(h, THREE.SRGBColorSpace);
   const grey = h.s < 0.12;
   const s = grey ? h.s : Math.min(1, h.s * 1.15 + 0.12);
-  const main = new THREE.Color().setHSL(h.h, s, Math.min(0.5, Math.max(0.36, h.l)), THREE.SRGBColorSpace);
-  const deep = new THREE.Color().setHSL(h.h, s * 0.92, Math.min(0.3, Math.max(0.2, h.l * 0.72)), THREE.SRGBColorSpace);
-  const glow = new THREE.Color().setHSL(h.h, grey ? s : Math.min(1, s * 1.1), 0.58, THREE.SRGBColorSpace);
+  const main = new THREE.Color().setHSL(
+    h.h,
+    s,
+    Math.min(0.5, Math.max(0.36, h.l)),
+    THREE.SRGBColorSpace,
+  );
+  // Yellows go to amber as they darken, not to olive.
+  const yellow = !grey && h.h > 0.09 && h.h < 0.2;
+  const deep = new THREE.Color().setHSL(
+    yellow ? 0.085 : h.h,
+    s * 0.92,
+    yellow ? 0.4 : Math.min(0.3, Math.max(0.2, h.l * 0.72)),
+    THREE.SRGBColorSpace,
+  );
+  const glow = new THREE.Color().setHSL(
+    h.h,
+    grey ? s : Math.min(1, s * 1.1),
+    0.58,
+    THREE.SRGBColorSpace,
+  );
   let trim = b;
-  if (Math.abs(lum(main) - lum(trim)) < 0.12) trim = new THREE.Color(lum(main) > 0.35 ? INK : "#ffffff");
-  return { main, deep, glow, trim, haze: mixed(NIGHT, main, 0.14) };
+  if (Math.abs(lum(main) - lum(trim)) < 0.12)
+    trim = new THREE.Color(lum(main) > 0.35 ? INK : "#ffffff");
+  const lane =
+    yellow || lum(main) > 0.42
+      ? mixed(new THREE.Color("#2b2675"), main, 0.04)
+      : mixed(deep, NIGHT, 0.3);
+  const letter = lum(trim) > 0.28 ? trim : new THREE.Color("#ffffff");
+  return { main, deep, lane, letter, glow, trim, haze: mixed(NIGHT, main, 0.14) };
 }
 
 // ── lettering ───────────────────────────────────────────────────────────────
@@ -70,7 +97,9 @@ let faceIn: Promise<void> | null = null;
 export function letters(): Promise<void> {
   return (faceIn ??= (async () => {
     try {
-      const f = await new FontFace(FACE, 'url("/fonts/barlow-condensed-latin-700.woff2")', { weight: "700" }).load();
+      const f = await new FontFace(FACE, 'url("/fonts/barlow-condensed-latin-700.woff2")', {
+        weight: "700",
+      }).load();
       document.fonts.add(f);
     } catch {
       faceIn = null;
@@ -79,7 +108,15 @@ export function letters(): Promise<void> {
 }
 
 /** One word in the arcade hand: heavy, leaning, `h` tall, centered on x, y. `out` is a thick outline behind it. */
-export function word(c: CanvasRenderingContext2D, text: string, x: number, y: number, h: number, ink: string, o: { max?: number; out?: string; outW?: number; lean?: number; drop?: string } = {}) {
+export function word(
+  c: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  h: number,
+  ink: string,
+  o: { max?: number; out?: string; outW?: number; lean?: number; drop?: string } = {},
+) {
   c.save();
   c.translate(x, y);
   c.transform(1, 0, -(o.lean ?? 0.16), 1, 0, 0);
@@ -110,7 +147,16 @@ export function word(c: CanvasRenderingContext2D, text: string, x: number, y: nu
 }
 
 /** Slanted bars, the pattern the building uses wherever a flat color needs some speed in it. */
-export function speed(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, ink: string, step: number, fat = 0.45) {
+export function speed(
+  c: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  ink: string,
+  step: number,
+  fat = 0.45,
+) {
   c.save();
   c.beginPath();
   c.rect(x, y, w, h);
@@ -148,7 +194,7 @@ export function badge(c: CanvasRenderingContext2D, r: number, kit: ArcadeKit, k:
     c.fill();
   };
   disc(r, INK);
-  disc(r * 0.955, css(k.trim));
+  disc(r * 0.955, css(k.letter));
   disc(r * 0.875, INK);
   const g = c.createRadialGradient(0, -r * 0.2, r * 0.05, 0, 0, r * 0.86);
   g.addColorStop(0, css(k.glow));
@@ -193,13 +239,18 @@ export function badge(c: CanvasRenderingContext2D, r: number, kit: ArcadeKit, k:
     c.stroke();
   }
   c.restore();
-  star(c, -r * 0.62, -r * 0.3, r * 0.1, css(k.trim));
-  star(c, r * 0.62, -r * 0.3, r * 0.1, css(k.trim));
-  word(c, kit.ab.toUpperCase(), 0, r * 0.06, r * 0.6, css(k.trim), { max: r * 1.85, out: INK, outW: 0.26, drop: INK });
+  star(c, -r * 0.62, -r * 0.3, r * 0.1, css(k.letter));
+  star(c, r * 0.62, -r * 0.3, r * 0.1, css(k.letter));
+  word(c, kit.ab.toUpperCase(), 0, r * 0.06, r * 0.6, css(k.letter), {
+    max: r * 1.85,
+    out: INK,
+    outW: 0.26,
+    drop: INK,
+  });
   // The banner with the town on it.
   c.save();
   c.translate(0, r * 0.6);
-  c.fillStyle = css(k.trim);
+  c.fillStyle = css(k.letter);
   c.beginPath();
   c.roundRect(-r * 0.7, -r * 0.135, r * 1.4, r * 0.27, r * 0.05);
   c.fill();
@@ -228,7 +279,11 @@ export class Mass {
   private col: number[] = [];
 
   /** `paint` is a color, or a rule from a point and the way it faces to a color. */
-  add(g0: THREE.BufferGeometry, paint: THREE.Color | ((p: THREE.Vector3, n: THREE.Vector3, out: THREE.Color) => void), at?: THREE.Matrix4): this {
+  add(
+    g0: THREE.BufferGeometry,
+    paint: THREE.Color | ((p: THREE.Vector3, n: THREE.Vector3, out: THREE.Color) => void),
+    at?: THREE.Matrix4,
+  ): this {
     const g = g0.index ? g0.toNonIndexed() : g0;
     const p = g.getAttribute("position");
     const n = g.getAttribute("normal");
@@ -251,8 +306,22 @@ export class Mass {
     return this;
   }
 
-  quad(a: THREE.Vector3Like, b: THREE.Vector3Like, c: THREE.Vector3Like, d: THREE.Vector3Like, ca: THREE.Color, cc: THREE.Color = ca): this {
-    for (const [p, k] of [[a, ca], [b, ca], [c, cc], [a, ca], [c, cc], [d, cc]] as const) {
+  quad(
+    a: THREE.Vector3Like,
+    b: THREE.Vector3Like,
+    c: THREE.Vector3Like,
+    d: THREE.Vector3Like,
+    ca: THREE.Color,
+    cc: THREE.Color = ca,
+  ): this {
+    for (const [p, k] of [
+      [a, ca],
+      [b, ca],
+      [c, cc],
+      [a, ca],
+      [c, cc],
+      [d, cc],
+    ] as const) {
       this.pos.push(p.x, p.y, p.z);
       this.nor.push(0, 1, 0);
       this.col.push(k.r, k.g, k.b);
@@ -270,4 +339,8 @@ export class Mass {
 }
 
 export const at = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) =>
-  new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1));
+  new THREE.Matrix4().compose(
+    new THREE.Vector3(x, y, z),
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)),
+    new THREE.Vector3(1, 1, 1),
+  );

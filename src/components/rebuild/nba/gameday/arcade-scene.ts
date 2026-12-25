@@ -47,10 +47,28 @@ export class ArcadeSet {
     return o;
   };
 
-  constructor(scene: THREE.Scene, key: THREE.DirectionalLight, kit: ArcadeKit, away: ArcadeKit | undefined, o: { bright: boolean; aniso: number; shine: Shine; clock: THREE.CanvasTexture; shadow: THREE.MeshBasicMaterial }) {
+  constructor(
+    scene: THREE.Scene,
+    key: THREE.DirectionalLight,
+    kit: ArcadeKit,
+    away: ArcadeKit | undefined,
+    o: {
+      bright: boolean;
+      aniso: number;
+      shine: Shine;
+      clock: THREE.CanvasTexture;
+      shadow: THREE.MeshBasicMaterial;
+    },
+  ) {
     const k = (this.k = colorsOf(kit));
     this.bright = o.bright;
-    this.arena = new ArcadeArena(kit, k, { away: colorsOf(away ?? kit), awayName: away?.name ?? "", awayAb: away?.ab ?? "", quiet: !away, bright: o.bright });
+    this.arena = new ArcadeArena(kit, k, {
+      away: colorsOf(away ?? kit),
+      awayName: away?.name ?? "",
+      awayAb: away?.ab ?? "",
+      quiet: !away,
+      bright: o.bright,
+    });
     const white = new THREE.Color("#ffffff");
     this.light = {
       uPlay: { value: new THREE.Vector2(0, 20) },
@@ -60,7 +78,13 @@ export class ArcadeSet {
       uLoud: { value: 0 },
     };
     layFloor(scene, kit, k, this.light, o.shine, this.keep, o.aniso);
-    this.hoops = new ArcadeHoops(kit, k, () => (this.bright ? 2 : 1), away ? o.clock : null, this.keep);
+    this.hoops = new ArcadeHoops(
+      kit,
+      k,
+      () => (this.bright ? 2 : 1),
+      away ? o.clock : null,
+      this.keep,
+    );
     scene.add(this.arena.group, ...this.hoops.list.map((h) => h.group));
 
     // Lights on the players: one warm key, a violet shade, and two hard edges from behind so they jump off the floor.
@@ -70,7 +94,10 @@ export class ArcadeSet {
     const sky = new THREE.HemisphereLight(0x9aa6ff, 0xffb27a, 1.6);
     sky.layers.enableAll();
     scene.add(sky);
-    for (const [c, i] of [["#bcd0ff", 2.6], ["#ffd2f0", 1.9]] as const) {
+    for (const [c, i] of [
+      ["#bcd0ff", 2.6],
+      ["#ffd2f0", 1.9],
+    ] as const) {
       const l = new THREE.DirectionalLight(mixed(new THREE.Color(c), k.glow, 0.12), i);
       l.layers.enableAll();
       this.back.push(l);
@@ -95,7 +122,11 @@ export class ArcadeSet {
   }
 
   /** Lights hold their place in the picture, not in the building, so both baskets are lit the same. `turn` = the camera's. */
-  frame(dt: number, clock: number, s: { x: number; z: number; end: number; turn: number; netT: number }) {
+  frame(
+    dt: number,
+    clock: number,
+    s: { x: number; z: number; end: number; turn: number; netT: number },
+  ) {
     const cs = Math.cos(s.turn);
     const sn = Math.sin(s.turn);
     const put = (l: THREE.DirectionalLight, x: number, y: number, z: number) => {

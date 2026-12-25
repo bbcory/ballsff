@@ -7,7 +7,24 @@
  */
 import * as THREE from "three";
 import { BOARD_X, BOARD_Z } from "./arcade-floor";
-import { at, badge, canvas, css, INK, Mass, MID, mixed, NIGHT, roll, speed, star, TAU, word, type ArcadeKit, type Colors } from "./arcade-kit";
+import {
+  at,
+  badge,
+  canvas,
+  css,
+  INK,
+  Mass,
+  MID,
+  mixed,
+  NIGHT,
+  roll,
+  speed,
+  star,
+  TAU,
+  word,
+  type ArcadeKit,
+  type Colors,
+} from "./arcade-kit";
 
 const A0 = 37;
 const B0 = 61;
@@ -32,7 +49,8 @@ function along(d: number, a: number, b: number, r: number): Along {
   t -= q;
   if (t < sz) return [a, -b + r + t, -Math.PI / 2];
   t -= sz;
-  if (t < q) return [a - r + Math.cos(t / r) * r, b - r + Math.sin(t / r) * r, -Math.PI / 2 - t / r];
+  if (t < q)
+    return [a - r + Math.cos(t / r) * r, b - r + Math.sin(t / r) * r, -Math.PI / 2 - t / r];
   t -= q;
   if (t < sx) return [a - r - t, b, Math.PI];
   t -= sx;
@@ -43,11 +61,21 @@ function along(d: number, a: number, b: number, r: number): Along {
   return [-a + r - Math.cos(t / r) * r, -b + r - Math.sin(t / r) * r, Math.PI / 2 - t / r];
 }
 const lap = (a: number, b: number, r: number) => 4 * (a - r) + 4 * (b - r) + TAU * r;
-const ringAt = (u: number, o: number): Along => along(u * lap(A0 + o, B0 + o, R0 + o), A0 + o, B0 + o, R0 + o);
+const ringAt = (u: number, o: number): Along =>
+  along(u * lap(A0 + o, B0 + o, R0 + o), A0 + o, B0 + o, R0 + o);
 
 const SKINS = ["#f0b98d", "#d99b6c", "#b57a4c", "#8f5a36", "#6b4027", "#f5c9a4"];
 const HAIRS = ["#1d1730", "#3a2130", "#5b2f22", "#14112a", "#c98a3a", "#8a4a26"];
-const SHIRTS = ["#eef0ff", "#5a63d8", "#2fb4c8", "#f2b63c", "#8a56d6", "#3a3f86", "#e8e4f8", "#4a7be0"];
+const SHIRTS = [
+  "#eef0ff",
+  "#5a63d8",
+  "#2fb4c8",
+  "#f2b63c",
+  "#8a56d6",
+  "#3a3f86",
+  "#e8e4f8",
+  "#4a7be0",
+];
 
 interface Fan {
   x: number;
@@ -76,7 +104,15 @@ export interface ArcadeOpts {
 export class ArcadeArena {
   readonly group = new THREE.Group();
   private trash: { dispose(): void }[] = [];
-  private u = { t: { value: 0 }, loud: { value: 0 }, wave: { value: 9 }, night: { value: NIGHT }, haze: { value: new THREE.Color() }, warm: { value: new THREE.Color("#ffd9ae") }, rim: { value: new THREE.Color() } };
+  private u = {
+    t: { value: 0 },
+    loud: { value: 0 },
+    wave: { value: 9 },
+    night: { value: NIGHT },
+    haze: { value: new THREE.Color() },
+    warm: { value: new THREE.Color("#ffd9ae") },
+    rim: { value: new THREE.Color() },
+  };
   private hype = 0;
   private shoutT = 0;
   private sweep = 0;
@@ -90,7 +126,10 @@ export class ArcadeArena {
   private lit: { m: THREE.MeshBasicMaterial; k: number }[] = [];
   private neon!: THREE.MeshBasicMaterial;
   private beams: THREE.Mesh | null = null;
-  private beamU = { targets: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3()) }, k: { value: 0.2 } };
+  private beamU = {
+    targets: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3()) },
+    k: { value: 0.2 },
+  };
   private paper: THREE.Mesh;
   private paperU = { t0: { value: 99 }, rain: { value: 0 }, end: { value: 0 } };
   private paperLeft = 0;
@@ -99,7 +138,11 @@ export class ArcadeArena {
   readonly spots = [0, 1, 2, 3].map(() => new THREE.Vector4(0, 47, 9, 0));
   readonly spill = new THREE.Color();
 
-  constructor(private readonly kit: ArcadeKit, private readonly k: Colors, private readonly o: ArcadeOpts) {
+  constructor(
+    private readonly kit: ArcadeKit,
+    private readonly k: Colors,
+    private readonly o: ArcadeOpts,
+  ) {
     this.u.haze.value.copy(k.haze);
     this.u.rim.value.copy(mixed(k.glow, new THREE.Color("#8f9bff"), 0.55));
     this.shell();
@@ -147,29 +190,59 @@ export class ArcadeArena {
       const f = Math.max(0, 1 - y / 26);
       return mixed(night, c, 0.16 + 0.5 * f * f);
     };
-    const band = (m: Mass, o0: number, y0: number, o1: number, y1: number, c0: THREE.Color, c1: THREE.Color = c0, n = N) => {
+    const band = (
+      m: Mass,
+      o0: number,
+      y0: number,
+      o1: number,
+      y1: number,
+      c0: THREE.Color,
+      c1: THREE.Color = c0,
+      n = N,
+    ) => {
       for (let i = 0; i < n; i++) {
         const [ax, az] = ringAt(i / n, o0);
         const [bx, bz] = ringAt((i + 1) / n, o0);
         const [cx, cz] = ringAt((i + 1) / n, o1);
         const [dx, dz] = ringAt(i / n, o1);
-        m.quad(v(ax, y0, az + MID), v(bx, y0, bz + MID), v(cx, y1, cz + MID), v(dx, y1, dz + MID), c0, c1);
+        m.quad(
+          v(ax, y0, az + MID),
+          v(bx, y0, bz + MID),
+          v(cx, y1, cz + MID),
+          v(dx, y1, dz + MID),
+          c0,
+          c1,
+        );
       }
     };
     // The slab under everything, dark past the apron.
     const slab = mixed(night, k.deep, 0.35);
-    solid.quad(v(-140, -0.08, 210), v(140, -0.08, 210), v(140, -0.08, -110), v(-140, -0.08, -110), slab);
+    solid.quad(
+      v(-140, -0.08, 210),
+      v(140, -0.08, 210),
+      v(140, -0.08, -110),
+      v(-140, -0.08, -110),
+      slab,
+    );
     // A walkway between the boards and the stands, then the padded wall.
     band(solid, -1, 0, -1, 2.1, reach(k.deep, 0), reach(k.main, 0));
     band(lamp, -1.02, 1.95, -1.02, 2.15, k.glow);
     const step = new THREE.Color("#4b4aa8");
-    const seat = mixed(k.deep, new THREE.Color("#3a3a92"), 0.35);
+    const seat = mixed(new THREE.Color("#3a3a92"), k.deep, 0.2);
     for (const d of [LOW, TOP]) {
       for (let r = 0; r < d.rows; r++) {
         const o = d.o + r * DEEP - 1;
         const y = d.y + r * d.up;
         band(solid, o, y, o + DEEP, y, reach(step, y * 0.8), reach(step, y).multiplyScalar(0.55));
-        band(solid, o + DEEP, y, o + DEEP, y + d.up, reach(seat, y).multiplyScalar(0.6), reach(seat, y));
+        band(
+          solid,
+          o + DEEP,
+          y,
+          o + DEEP,
+          y + d.up,
+          reach(seat, y).multiplyScalar(0.6),
+          reach(seat, y),
+        );
         // A small warm lamp on every aisle step.
         for (let i = 0; i < AISLES; i++) {
           const [x, z, turn] = ringAt((i + 0.095) / AISLES, o + DEEP - 0.06);
@@ -178,8 +251,20 @@ export class ArcadeArena {
           const warm = new THREE.Color("#ffb65c").multiplyScalar(d === LOW ? 0.42 : 0.26);
           const [px, pz] = ringAt((i + 0.095) / AISLES, o + 0.4);
           const tread = reach(new THREE.Color("#8f8ff0"), y);
-          solid.quad(v(px - cx, y + 0.02, pz - cz + MID), v(px + cx, y + 0.02, pz + cz + MID), v(x + cx, y + 0.02, z + cz + MID), v(x - cx, y + 0.02, z - cz + MID), tread);
-          lamp.quad(v(x - cx, y + 0.3, z - cz + MID), v(x + cx, y + 0.3, z + cz + MID), v(x + cx, y + 0.5, z + cz + MID), v(x - cx, y + 0.5, z - cz + MID), warm);
+          solid.quad(
+            v(px - cx, y + 0.02, pz - cz + MID),
+            v(px + cx, y + 0.02, pz + cz + MID),
+            v(x + cx, y + 0.02, z + cz + MID),
+            v(x - cx, y + 0.02, z - cz + MID),
+            tread,
+          );
+          lamp.quad(
+            v(x - cx, y + 0.3, z - cz + MID),
+            v(x + cx, y + 0.3, z + cz + MID),
+            v(x + cx, y + 0.5, z + cz + MID),
+            v(x - cx, y + 0.5, z - cz + MID),
+            warm,
+          );
         }
       }
     }
@@ -198,28 +283,79 @@ export class ArcadeArena {
       if (i % 4 === 3) continue;
       const [ax, az] = ringAt((i + 0.1) / L, hi - 0.05);
       const [bx, bz] = ringAt((i + 0.9) / L, hi - 0.05);
-      const c = (i * 7) % 5 === 0 ? k.glow.clone().multiplyScalar(0.6) : new THREE.Color("#ff9d4a").multiplyScalar(0.34 + ((i * 13) % 7) * 0.05);
-      lamp.quad(v(ax, hiY + 0.9, az + MID), v(bx, hiY + 0.9, bz + MID), v(bx, hiY + 2.9, bz + MID), v(ax, hiY + 2.9, az + MID), c.clone().multiplyScalar(0.5), c);
+      const c =
+        (i * 7) % 5 === 0
+          ? k.glow.clone().multiplyScalar(0.6)
+          : new THREE.Color("#ff9d4a").multiplyScalar(0.34 + ((i * 13) % 7) * 0.05);
+      lamp.quad(
+        v(ax, hiY + 0.9, az + MID),
+        v(bx, hiY + 0.9, bz + MID),
+        v(bx, hiY + 2.9, bz + MID),
+        v(ax, hiY + 2.9, az + MID),
+        c.clone().multiplyScalar(0.5),
+        c,
+      );
     }
     // The roof goes to haze.
     const haze = k.haze.clone().multiplyScalar(0.8);
-    band(solid, hi + 30, hiY + 24, hi + 18, 66, mixed(night, haze, 0.6), night.clone().multiplyScalar(0.55), 48);
-    band(solid, hi + 18, 66, -30, 70, night.clone().multiplyScalar(0.55), night.clone().multiplyScalar(0.3), 48);
+    band(
+      solid,
+      hi + 30,
+      hiY + 24,
+      hi + 18,
+      66,
+      mixed(night, haze, 0.6),
+      night.clone().multiplyScalar(0.55),
+      48,
+    );
+    band(
+      solid,
+      hi + 18,
+      66,
+      -30,
+      70,
+      night.clone().multiplyScalar(0.55),
+      night.clone().multiplyScalar(0.3),
+      48,
+    );
 
     // The rig: chunky trusses with lamps in them, and a lit ring over center court.
     const truss = night.clone().multiplyScalar(0.55);
-    const slim = (w: number, h: number, d: number, x: number, y: number, z: number, c: THREE.Color, m = solid, ry = 0) => m.add(new THREE.BoxGeometry(w, h, d), c, at(x, y, z, 0, ry));
+    const slim = (
+      w: number,
+      h: number,
+      d: number,
+      x: number,
+      y: number,
+      z: number,
+      c: THREE.Color,
+      m = solid,
+      ry = 0,
+    ) => m.add(new THREE.BoxGeometry(w, h, d), c, at(x, y, z, 0, ry));
     for (const z of [-14, 8, 30, 64, 86, 108]) {
       slim(84, 1.5, 1.5, 0, 55, z, truss);
-      for (let x = -36; x <= 36; x += 9) slim(3.4, 0.5, 2, x, 54, z, new THREE.Color("#fff0d4"), lamp);
+      for (let x = -36; x <= 36; x += 9)
+        slim(3.4, 0.5, 2, x, 54, z, new THREE.Color("#fff0d4"), lamp);
     }
     for (const x of [-34, 34]) slim(1.5, 1.5, 130, x, 56.5, MID, truss);
     // The board over center court.
     const cube = new THREE.CylinderGeometry(13.6, 11.4, 1.3, 8).rotateY(Math.PI / 8);
     solid.add(cube, night.clone().multiplyScalar(0.7), at(0, 41, MID));
-    solid.add(new THREE.CylinderGeometry(12.4, 13.4, 1.3, 8).rotateY(Math.PI / 8), night.clone().multiplyScalar(0.7), at(0, 52.6, MID));
-    lamp.add(new THREE.CylinderGeometry(13.8, 13.8, 0.35, 8, 1, true).rotateY(Math.PI / 8), k.glow, at(0, 41.9, MID));
-    lamp.add(new THREE.CylinderGeometry(13.6, 13.6, 0.35, 8, 1, true).rotateY(Math.PI / 8), k.glow, at(0, 51.8, MID));
+    solid.add(
+      new THREE.CylinderGeometry(12.4, 13.4, 1.3, 8).rotateY(Math.PI / 8),
+      night.clone().multiplyScalar(0.7),
+      at(0, 52.6, MID),
+    );
+    lamp.add(
+      new THREE.CylinderGeometry(13.8, 13.8, 0.35, 8, 1, true).rotateY(Math.PI / 8),
+      k.glow,
+      at(0, 41.9, MID),
+    );
+    lamp.add(
+      new THREE.CylinderGeometry(13.6, 13.6, 0.35, 8, 1, true).rotateY(Math.PI / 8),
+      k.glow,
+      at(0, 51.8, MID),
+    );
 
     // Benches either side of the scorer's table, and what the front row sits on.
     for (const z of [19, 75]) {
@@ -232,10 +368,20 @@ export class ArcadeArena {
     for (const z of [MID - 59.3 + 0.6, MID + 59.3 - 0.6]) slim(62, 0.9, 2, 0, 0.45, z, plat);
 
     const g = this.keep(solid.build());
-    const m = new THREE.Mesh(g, this.keep(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })));
+    const m = new THREE.Mesh(
+      g,
+      this.keep(
+        new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }),
+      ),
+    );
     m.frustumCulled = false;
     const g2 = this.keep(lamp.build());
-    this.neon = this.glow(this.keep(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide })), 1.9);
+    this.neon = this.glow(
+      this.keep(
+        new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }),
+      ),
+      1.9,
+    );
     const m2 = new THREE.Mesh(g2, this.neon);
     m2.frustumCulled = false;
     this.group.add(m, m2);
@@ -243,13 +389,18 @@ export class ArcadeArena {
 
   // ── boards ────────────────────────────────────────────────────────────────
 
-  private strip(paths: { a: Along[]; y0: number; y1: number; u0: number; u1: number; lean?: number }[], mat: THREE.Material) {
+  private strip(
+    paths: { a: Along[]; y0: number; y1: number; u0: number; u1: number; lean?: number }[],
+    mat: THREE.Material,
+  ) {
     const pos: number[] = [];
     const uv: number[] = [];
     for (const s of paths) {
       const n = s.a.length - 1;
       let run = 0;
-      const total = s.a.slice(1).reduce((t, p, i) => t + Math.hypot(p[0] - s.a[i]![0], p[1] - s.a[i]![1]), 0);
+      const total = s.a
+        .slice(1)
+        .reduce((t, p, i) => t + Math.hypot(p[0] - s.a[i]![0], p[1] - s.a[i]![1]), 0);
       for (let i = 0; i < n; i++) {
         const [ax, az] = s.a[i]!;
         const [bx, bz] = s.a[i + 1]!;
@@ -257,7 +408,14 @@ export class ArcadeArena {
         const p = s.u0 + ((s.u1 - s.u0) * run) / total;
         const q = s.u0 + ((s.u1 - s.u0) * (run + d)) / total;
         run += d;
-        for (const [x, z, y, uu, vv] of [[ax, az, s.y0, p, 0], [bx, bz, s.y0, q, 0], [bx, bz, s.y1, q, 1], [ax, az, s.y0, p, 0], [bx, bz, s.y1, q, 1], [ax, az, s.y1, p, 1]] as const) {
+        for (const [x, z, y, uu, vv] of [
+          [ax, az, s.y0, p, 0],
+          [bx, bz, s.y0, q, 0],
+          [bx, bz, s.y1, q, 1],
+          [ax, az, s.y0, p, 0],
+          [bx, bz, s.y1, q, 1],
+          [ax, az, s.y1, p, 1],
+        ] as const) {
           pos.push(x, y, z);
           uv.push(uu, vv);
         }
@@ -274,24 +432,59 @@ export class ArcadeArena {
 
   private boards() {
     // Floor level: baselines, the left sideline and the scorer's table. The benches are left open.
-    const low = this.glow(this.keep(new THREE.MeshBasicMaterial({ map: this.low.t, fog: false, side: THREE.DoubleSide })), 1.05);
+    const low = this.glow(
+      this.keep(
+        new THREE.MeshBasicMaterial({ map: this.low.t, fog: false, side: THREE.DoubleSide }),
+      ),
+      1.05,
+    );
     const z0 = -BOARD_Z;
     const z1 = 2 * MID + BOARD_Z;
-    const line = (x0: number, za: number, x1: number, zb: number, n = 1): Along[] => Array.from({ length: n + 1 }, (_, i) => [x0 + ((x1 - x0) * i) / n, za + ((zb - za) * i) / n, 0]);
-    const c = 3;
     const X = BOARD_X;
-    // Feet to a full turn of the words.
-    const T = 92;
-    const put = (a: Along[], u0: number) => {
-      const len = a.slice(1).reduce((t, p, i) => t + Math.hypot(p[0] - a[i]![0], p[1] - a[i]![1]), 0);
-      return { a, y0: 0.25, y1: 2.75, u0, u1: u0 + len / T };
-    };
+    const c = 3;
+    const size = (a: Along[]) =>
+      a.slice(1).reduce((t, p, i) => t + Math.hypot(p[0] - a[i]![0], p[1] - a[i]![1]), 0);
+    // One run from the near right corner round to the far right one, so no word is cut where two boards meet.
+    const near: Along[] = [
+      [X, 92, 0],
+      [X, z1 - c, 0],
+      [X - 0.9, z1 - 0.9, 0],
+      [X - c, z1, 0],
+      [0, z1, 0],
+    ];
+    const side: Along[] = [
+      [0, z1, 0],
+      [-X + c, z1, 0],
+      [-X + 0.9, z1 - 0.9, 0],
+      [-X, z1 - c, 0],
+      [-X, MID, 0],
+      [-X, z0 + c, 0],
+      [-X + 0.9, z0 + 0.9, 0],
+      [-X + c, z0, 0],
+      [0, z0, 0],
+    ];
+    const far: Along[] = [
+      [0, z0, 0],
+      [X - c, z0, 0],
+      [X - 0.9, z0 + 0.9, 0],
+      [X, z0 + c, 0],
+      [X, 3, 0],
+    ];
+    // Two full turns of the words from basket to basket: both baskets stand in the gap between two of them.
+    const T = size(side) / 2;
+    const put = (a: Along[], u0: number) => ({ a, y0: 0.25, y1: 2.75, u0, u1: u0 + size(a) / T });
     const paths = [
-        put([[-X, z0 + c, 0], [-X + 0.9, z0 + 0.9, 0], [-X + c, z0, 0], ...line(-X + c, z0, X - c, z0).slice(1), [X - 0.9, z0 + 0.9, 0], [X, z0 + c, 0]], 0.16),
-        put([[X, z1 - c, 0], [X - 0.9, z1 - 0.9, 0], [X - c, z1, 0], ...line(X - c, z1, -X + c, z1).slice(1), [-X + 0.9, z1 - 0.9, 0], [-X, z1 - c, 0]], 0.16),
-        put(line(-X, z1 - c, -X, z0 + c), 0.05),
-        put(line(X, 35, X, 59), 0.24),
-      ];
+      put(near, 0.5 - size(near) / T),
+      put(side, 0.5),
+      put(far, 0.5),
+      put(
+        [
+          [X, 35, 0],
+          [X, 59, 0],
+        ],
+        0.375 - 12 / T,
+      ),
+    ];
     this.strip(paths, low);
     // Their cases: a lit line along the top edge, and a dark back so nobody reads them from behind.
     const cap = new Mass();
@@ -318,23 +511,66 @@ export class ArcadeArena {
         cap.quad(v(ax, 0, az), v(bx, 0, bz), v(bx, 0.3, bz), v(ax, 0.3, az), dark);
       }
     }
-    this.group.add(new THREE.Mesh(this.keep(cap.build()), this.keep(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }))), new THREE.Mesh(this.keep(top.build()), this.neon));
+    this.group.add(
+      new THREE.Mesh(
+        this.keep(cap.build()),
+        this.keep(
+          new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }),
+        ),
+      ),
+      new THREE.Mesh(this.keep(top.build()), this.neon),
+    );
 
     // The ribbons: one on the lip between the decks, one at the top.
-    const rib = this.glow(this.keep(new THREE.MeshBasicMaterial({ map: this.led.t, fog: false, side: THREE.DoubleSide })), 1.35);
-    const ring = (o: number): Along[] => Array.from({ length: 97 }, (_, i) => {
-      const [x, z] = ringAt(i / 96, o);
-      return [x, z + MID, 0];
-    });
+    const rib = this.glow(
+      this.keep(
+        new THREE.MeshBasicMaterial({ map: this.led.t, fog: false, side: THREE.DoubleSide }),
+      ),
+      1.2,
+    );
+    const ring = (o: number): Along[] =>
+      Array.from({ length: 97 }, (_, i) => {
+        const [x, z] = ringAt(i / 96, o);
+        return [x, z + MID, 0];
+      });
     const hi = TOP.o + TOP.rows * DEEP - 1.1;
     const hiY = TOP.y + TOP.rows * TOP.up;
-    this.strip([{ a: ring(LOW.rows * DEEP - 1.4), y0: 12.9, y1: 15.6, u0: 0, u1: 4 }, { a: ring(hi), y0: hiY + 3.6, y1: hiY + 6.2, u0: 0, u1: 5 }], rib);
+    this.strip(
+      [
+        { a: ring(LOW.rows * DEEP - 1.4), y0: 12.9, y1: 15.6, u0: 0, u1: 4 },
+        { a: ring(hi), y0: hiY + 3.6, y1: hiY + 6.2, u0: 0, u1: 5 },
+      ],
+      rib,
+    );
   }
 
   /** The big screens over both ends, the four faces over center court, and the upper deck behind them. */
   private screens() {
-    const m = this.glow(this.keep(new THREE.MeshBasicMaterial({ map: this.screen.t, fog: false, side: THREE.DoubleSide })), 1.15);
-    const face = (x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, u0 = 0, u1 = 1) => ({ a: [[x0, z0, 0], [x1, z1, 0]] as Along[], y0, y1, u0, u1 });
+    const m = this.glow(
+      this.keep(
+        new THREE.MeshBasicMaterial({ map: this.screen.t, fog: false, side: THREE.DoubleSide }),
+      ),
+      1.15,
+    );
+    const face = (
+      x0: number,
+      z0: number,
+      x1: number,
+      z1: number,
+      y0: number,
+      y1: number,
+      u0 = 0,
+      u1 = 1,
+    ) => ({
+      a: [
+        [x0, z0, 0],
+        [x1, z1, 0],
+      ] as Along[],
+      y0,
+      y1,
+      u0,
+      u1,
+    });
     const zf = MID - B0 - 29;
     const zn = MID + B0 + 29;
     this.strip(
@@ -349,10 +585,18 @@ export class ArcadeArena {
       m,
     );
     const rim = new Mass();
-    for (const [z, d] of [[zf, -0.6], [zn, 0.6]] as const) {
+    for (const [z, d] of [
+      [zf, -0.6],
+      [zn, 0.6],
+    ] as const) {
       rim.add(new THREE.BoxGeometry(43.6, 0.5, 0.8), this.k.glow, at(0, 49.8, z + d * 0.2));
       rim.add(new THREE.BoxGeometry(43.6, 0.5, 0.8), this.k.glow, at(0, 30.6, z + d * 0.2));
-      for (const s of [-1, 1]) rim.add(new THREE.BoxGeometry(0.5, 19.6, 0.8), this.k.glow, at(s * 21.6, 40.2, z + d * 0.2));
+      for (const s of [-1, 1])
+        rim.add(
+          new THREE.BoxGeometry(0.5, 19.6, 0.8),
+          this.k.glow,
+          at(s * 21.6, 40.2, z + d * 0.2),
+        );
     }
     this.group.add(new THREE.Mesh(this.keep(rim.build()), this.neon));
 
@@ -365,35 +609,43 @@ export class ArcadeArena {
     c.fillStyle = base;
     c.fillRect(0, 0, 1024, 512);
     if (!this.o.quiet)
-      for (let r = 11; r >= 0; r--) {
-        const y = 512 - r * 42;
+      for (let r = 7; r >= 0; r--) {
+        const y = 512 - r * 64;
         c.fillStyle = "rgba(10,8,34,0.4)";
         c.fillRect(0, y - 8, 1024, 8);
         for (let i = 0; i < 32; i++) {
           if (i % 16 === 0 || rnd() < 0.06) continue;
           const x = i * 32 + 16 + (rnd() - 0.5) * 8;
-          const f = 0.2 - r * 0.013;
-          const s = rnd() < 0.5 ? this.k.main : new THREE.Color(SHIRTS[Math.floor(rnd() * SHIRTS.length)]!);
+          const f = 0.15 - r * 0.012;
+          const s =
+            rnd() < 0.5 ? this.k.main : new THREE.Color(SHIRTS[Math.floor(rnd() * SHIRTS.length)]!);
           c.fillStyle = css(mixed(NIGHT, s, f));
           c.beginPath();
-          c.roundRect(x - 12, y - 26, 24, 30, 10);
+          c.roundRect(x - 12, y - 40, 24, 46, 10);
           c.fill();
-          c.fillStyle = css(mixed(NIGHT, new THREE.Color(SKINS[Math.floor(rnd() * SKINS.length)]!), f + 0.03));
+          c.fillStyle = css(
+            mixed(NIGHT, new THREE.Color(SKINS[Math.floor(rnd() * SKINS.length)]!), f + 0.03),
+          );
           c.beginPath();
-          c.arc(x, y - 32, 8.5, 0, TAU);
+          c.ellipse(x, y - 48, 9, 13, 0, 0, TAU);
           c.fill();
         }
       }
     const t = this.keep(new THREE.CanvasTexture(cv));
     t.colorSpace = THREE.SRGBColorSpace;
     t.wrapS = THREE.RepeatWrapping;
-    const dm = this.keep(new THREE.MeshBasicMaterial({ map: t, fog: false, side: THREE.DoubleSide }));
+    const dm = this.keep(
+      new THREE.MeshBasicMaterial({ map: t, fog: false, side: THREE.DoubleSide }),
+    );
     dm.onBeforeCompile = (sh) => {
       sh.uniforms["uT"] = this.u.t;
       sh.uniforms["uL"] = this.u.loud;
       sh.fragmentShader = sh.fragmentShader
         .replace("#include <common>", "#include <common>\nuniform float uT;\nuniform float uL;")
-        .replace("#include <map_fragment>", "vec2 q = vMapUv;\nq.y += (0.004 + uL * 0.022) * sin(uT * (2.0 + uL * 7.0) + floor(q.x * 32.0) * 1.7 + floor(q.y * 12.0) * 2.3);\ndiffuseColor *= texture2D(map, q);");
+        .replace(
+          "#include <map_fragment>",
+          "vec2 q = vMapUv;\nq.y += (0.004 + uL * 0.022) * sin(uT * (2.0 + uL * 7.0) + floor(q.x * 32.0) * 1.7 + floor(q.y * 8.0) * 2.3);\ndiffuseColor *= texture2D(map, q);",
+        );
     };
     const pos: number[] = [];
     const uv: number[] = [];
@@ -427,17 +679,24 @@ export class ArcadeArena {
     // Every block of seats has its own crowd: all in the home color, all in white, a mix, the few who travelled.
     const blocks = Array.from({ length: AISLES }, (_, i) => {
       const r = (i * 7 + 3) % 10;
-      return { kind: r < 4 ? "home" : r < 6 ? "trim" : r === 6 ? "away" : "mix", k: 0.55 + rnd() * 0.6 };
+      return {
+        kind: r < 4 ? "home" : r < 6 ? "trim" : r === 6 ? "away" : "mix",
+        k: 0.55 + rnd() * 0.6,
+      };
     });
     const shirt = (b: (typeof blocks)[number]) => {
       const r = rnd();
       if (b.kind === "home" && r < 0.8) return k.main.clone().multiplyScalar(0.8 + rnd() * 0.4);
-      if (b.kind === "trim" && r < 0.72) return mixed(k.trim, new THREE.Color("#ffffff"), rnd() * 0.3);
+      if (b.kind === "trim" && r < 0.72)
+        return mixed(k.trim, new THREE.Color("#ffffff"), rnd() * 0.3);
       if (b.kind === "away" && r < 0.45) return o.away.main.clone();
       if (r < 0.3) return k.main.clone();
       return new THREE.Color(SHIRTS[Math.floor(rnd() * SHIRTS.length)]!);
     };
-    for (const [d, list] of [[LOW, near], [TOP, far]] as const) {
+    for (const [d, list] of [
+      [LOW, near],
+      [TOP, far],
+    ] as const) {
       for (let r = 0; r < d.rows; r++) {
         const off = d.o + r * DEEP + 0.5;
         const y = d.y + r * d.up;
@@ -451,28 +710,76 @@ export class ArcadeArena {
           chairs.push({ x, y, z: z + MID, turn });
           if (o.quiet || rnd() < 0.05) continue;
           const up = rnd() < (b.k > 0.95 ? 0.4 : 0.12) ? 1 : 0;
-          (d === LOW && r > 2 ? far : list).push({ x: x + (rnd() - 0.5) * 0.35, y, z: z + MID + (rnd() - 0.5) * 0.35, turn: turn + (rnd() - 0.5) * 0.5, shirt: shirt(b), k: b.k * (0.7 + rnd() * 0.6), up, size: 0.9 + rnd() * 0.22 });
+          (d === LOW && r > 2 ? far : list).push({
+            x: x + (rnd() - 0.5) * 0.35,
+            y,
+            z: z + MID + (rnd() - 0.5) * 0.35,
+            turn: turn + (rnd() - 0.5) * 0.5,
+            shirt: shirt(b),
+            k: b.k * (0.7 + rnd() * 0.6),
+            up,
+            size: 0.9 + rnd() * 0.22,
+          });
         }
       }
     }
     if (!o.quiet) {
       // The front row, behind the boards so every word shows; the benches in the two gaps.
-      const front = (x: number, z: number, turn: number) => near.push({ x, y: 0.7, z, turn: turn + (rnd() - 0.5) * 0.4, shirt: shirt(blocks[Math.floor(rnd() * AISLES)]!), k: 0.5 + rnd() * 0.5, up: 0, size: 0.95 + rnd() * 0.15, front: true });
+      const front = (x: number, z: number, turn: number) =>
+        near.push({
+          x,
+          y: 0.7,
+          z,
+          turn: turn + (rnd() - 0.5) * 0.4,
+          shirt: shirt(blocks[Math.floor(rnd() * AISLES)]!),
+          k: 0.5 + rnd() * 0.5,
+          up: 0,
+          size: 0.95 + rnd() * 0.15,
+          front: true,
+        });
       for (let z = -4; z <= 98; z += 2.7) front(-33.2, z, Math.PI / 2);
-      for (const [z, turn] of [[-12.3, 0], [2 * MID + 12.3, Math.PI]] as const) for (let x = -26; x <= 26; x += 2.7) front(x, z, turn);
+      for (const [z, turn] of [
+        [-12.3, 0],
+        [2 * MID + 12.3, Math.PI],
+      ] as const)
+        for (let x = -26; x <= 26; x += 2.7) front(x, z, turn);
       const suit = new THREE.Color("#4a4fb0");
-      for (const [z, c] of [[19, mixed(new THREE.Color("#ffffff"), o.away.main, 0.25)], [75, k.main]] as const) {
-        for (let i = 0; i < 9; i++) near.push({ x: 32.3, y: 0.45, z: z - 11.2 + i * 2.8, turn: -Math.PI / 2, shirt: i < 6 ? c : suit, k: 0.7, up: 0, size: 1.12 });
-        near.push({ x: 31.2, y: 0, z: z + 14.6, turn: -Math.PI / 2, shirt: suit, k: 0.15, up: 1, size: 1.1 });
+      for (const [z, c] of [
+        [19, mixed(new THREE.Color("#ffffff"), o.away.main, 0.25)],
+        [75, k.main],
+      ] as const) {
+        for (let i = 0; i < 9; i++)
+          near.push({
+            x: 32.3,
+            y: 0.45,
+            z: z - 11.2 + i * 2.8,
+            turn: -Math.PI / 2,
+            shirt: i < 6 ? c : suit,
+            k: 0.7,
+            up: 0,
+            size: 1.12,
+          });
+        near.push({
+          x: 31.2,
+          y: 0,
+          z: z + 14.6,
+          turn: -Math.PI / 2,
+          shirt: suit,
+          k: 0.15,
+          up: 1,
+          size: 1.1,
+        });
       }
-      for (let z = 38; z <= 56; z += 3.6) near.push({ x: 33.4, y: 0.7, z, turn: -Math.PI / 2, shirt: suit, k: 0.1, up: 0, size: 1 });
+      for (let z = 38; z <= 56; z += 3.6)
+        near.push({ x: 33.4, y: 0.7, z, turn: -Math.PI / 2, shirt: suit, k: 0.1, up: 0, size: 1 });
     }
 
     const mat = this.crowdMat();
     // Three casts, so no two neighbors are cut from the same mold.
     const deal = (all: Fan[], fine: boolean) => {
       const hands: Fan[][] = [[], [], []];
-      for (const f of all) hands[f.front ? Math.floor(rnd() * 1.99) : Math.min(2, Math.floor(rnd() * 2.7))]!.push(f);
+      for (const f of all)
+        hands[f.front ? Math.floor(rnd() * 1.99) : Math.min(2, Math.floor(rnd() * 2.7))]!.push(f);
       hands.forEach((h, i) => {
         // Shuffled: a phone that must draw fewer loses a few from everywhere, not a whole side.
         for (let j = h.length - 1; j > 0; j--) {
@@ -493,14 +800,24 @@ export class ArcadeArena {
     s.lineTo(0.45, 1.85);
     s.quadraticCurveTo(0.98, 1.85, 0.98, 1.3);
     s.lineTo(0.98, 0);
-    const back = new THREE.ExtrudeGeometry(s, { depth: 0.24, curveSegments: 1, bevelEnabled: false }).translate(0, 0.5, -0.95);
-    const seatC = mixed(k.main, new THREE.Color("#4a46b8"), 0.45);
+    const back = new THREE.ExtrudeGeometry(s, {
+      depth: 0.24,
+      curveSegments: 1,
+      bevelEnabled: false,
+    }).translate(0, 0.5, -0.95);
+    const seatC = mixed(new THREE.Color("#4a46b8"), k.main, 0.22);
     const g = this.keep(
       new Mass()
-        .add(back, (_p, n, out) => out.copy(seatC).multiplyScalar(n.y > 0.4 ? 0.75 : n.z > 0.5 ? 0.42 : 0.2))
+        .add(back, (_p, n, out) =>
+          out.copy(seatC).multiplyScalar(n.y > 0.4 ? 0.75 : n.z > 0.5 ? 0.42 : 0.2),
+        )
         .build(),
     );
-    const im = new THREE.InstancedMesh(g, this.keep(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })), chairs.length);
+    const im = new THREE.InstancedMesh(
+      g,
+      this.keep(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })),
+      chairs.length,
+    );
     const m4 = new THREE.Matrix4();
     const c = new THREE.Color();
     chairs.forEach((h, i) => {
@@ -536,23 +853,58 @@ export class ArcadeArena {
     const V = (x: number, y: number) => new THREE.Vector2(x, y);
     const seg = fine ? 8 : 6;
     // Body: narrow at the seat, round shoulders.
-    put(new THREE.LatheGeometry(fine ? [V(0.5, 0), V(0.64, 0.45), V(0.8, 1.15), V(0.66, 1.6), V(0.3, 1.8)] : [V(0.55, 0), V(0.8, 1.1), V(0.3, 1.8)], seg).scale(1.12, 1, 0.8).translate(0, 0.95, 0), 0);
+    put(
+      new THREE.LatheGeometry(
+        fine
+          ? [V(0.5, 0), V(0.64, 0.45), V(0.8, 1.15), V(0.66, 1.6), V(0.3, 1.8)]
+          : [V(0.55, 0), V(0.8, 1.1), V(0.3, 1.8)],
+        seg,
+      )
+        .scale(1.12, 1, 0.8)
+        .translate(0, 0.95, 0),
+      0,
+    );
     const ball = (r: number, w = seg, h = fine ? 6 : 4) => new THREE.SphereGeometry(r, w, h);
     put(ball(0.62).scale(0.95, 1.05, 0.95).translate(0, 3.2, 0.06), 1);
-    if (cast === 0) put(new THREE.SphereGeometry(0.67, seg, fine ? 3 : 2, 0, TAU, 0, Math.PI * 0.5).scale(1, 1.08, 1).rotateX(-0.35).translate(0, 3.27, 0), 2);
+    if (cast === 0)
+      put(
+        new THREE.SphereGeometry(0.67, seg, fine ? 3 : 2, 0, TAU, 0, Math.PI * 0.5)
+          .scale(1, 1.08, 1)
+          .rotateX(-0.35)
+          .translate(0, 3.27, 0),
+        2,
+      );
     else if (cast === 1) {
       // Big hair.
-      put(ball(0.8, seg, fine ? 6 : 4).scale(1.05, 1, 0.85).translate(0, 3.5, -0.24), 2);
+      put(
+        ball(0.8, seg, fine ? 6 : 4)
+          .scale(1.05, 1, 0.85)
+          .translate(0, 3.5, -0.24),
+        2,
+      );
     } else {
       // A cap in the team's color, bill forward.
-      put(new THREE.SphereGeometry(0.67, seg, fine ? 3 : 2, 0, TAU, 0, Math.PI * 0.5).translate(0, 3.32, 0.02), 4);
+      put(
+        new THREE.SphereGeometry(0.67, seg, fine ? 3 : 2, 0, TAU, 0, Math.PI * 0.5).translate(
+          0,
+          3.32,
+          0.02,
+        ),
+        4,
+      );
       put(new THREE.BoxGeometry(0.86, 0.12, 0.6).translate(0, 3.42, 0.8), 4);
     }
-    if (fine) for (const s of [-1, 1]) put(new THREE.CircleGeometry(0.095, 5).scale(1, 1.4, 1).translate(s * 0.22, 3.2, 0.665), 5);
+    if (fine)
+      for (const s of [-1, 1])
+        put(new THREE.CircleGeometry(0.095, 5).scale(1, 1.4, 1).translate(s * 0.22, 3.2, 0.665), 5);
     for (const s of [-1, 1]) {
       const sleeve = new THREE.CapsuleGeometry(0.24, 0.5, 1, fine ? 6 : 4).translate(0, -0.3, 0);
       const fore = new THREE.CapsuleGeometry(0.19, 0.62, 1, fine ? 6 : 4).translate(0, -0.95, 0);
-      const pose = (g: THREE.BufferGeometry) => g.rotateX(-0.75).rotateZ(s * 0.16).translate(s * 0.86, 2.42, 0.08);
+      const pose = (g: THREE.BufferGeometry) =>
+        g
+          .rotateX(-0.75)
+          .rotateZ(s * 0.16)
+          .translate(s * 0.86, 2.42, 0.08);
       put(pose(sleeve), 0, s);
       put(pose(fore), 1, s);
       if (cast === 2 && s === 1) {
@@ -642,7 +994,14 @@ export class ArcadeArena {
     const c = new THREE.Color();
     fans.forEach((f, i) => {
       const wide = f.size * (0.94 + rnd() * 0.2);
-      im.setMatrixAt(i, m4.compose(new THREE.Vector3(f.x, f.y, f.z), q.setFromAxisAngle(up, f.turn), new THREE.Vector3(wide, f.size, wide)));
+      im.setMatrixAt(
+        i,
+        m4.compose(
+          new THREE.Vector3(f.x, f.y, f.z),
+          q.setFromAxisAngle(up, f.turn),
+          new THREE.Vector3(wide, f.size, wide),
+        ),
+      );
       f.shirt.toArray(shirt, i * 3);
       c.set(SKINS[Math.floor(rnd() * SKINS.length)]!).toArray(skin, i * 3);
       c.set(HAIRS[Math.floor(rnd() * HAIRS.length)]!).toArray(hair, i * 3);
@@ -667,11 +1026,27 @@ export class ArcadeArena {
     const g = this.keep(new THREE.InstancedBufferGeometry());
     g.setIndex(cone.getIndex());
     g.setAttribute("position", cone.getAttribute("position"));
-    const from = [[-34, 54, -14], [34, 54, -14], [-34, 54, 108], [34, 54, 108], [-34, 54, 40], [34, 54, 54]];
+    const from = [
+      [-34, 54, -14],
+      [34, 54, -14],
+      [-34, 54, 108],
+      [34, 54, 108],
+      [-34, 54, 40],
+      [34, 54, 54],
+    ];
     g.setAttribute("aFrom", new THREE.InstancedBufferAttribute(new Float32Array(from.flat()), 3));
-    g.setAttribute("aI", new THREE.InstancedBufferAttribute(new Float32Array([0, 1, 2, 3, 4, 5]), 1));
+    g.setAttribute(
+      "aI",
+      new THREE.InstancedBufferAttribute(new Float32Array([0, 1, 2, 3, 4, 5]), 1),
+    );
     const cs = [this.k.glow, mixed(this.k.glow, new THREE.Color("#ffffff"), 0.6)];
-    g.setAttribute("aC", new THREE.InstancedBufferAttribute(new Float32Array([0, 1, 1, 0, 1, 0].flatMap((i) => cs[i]!.toArray())), 3));
+    g.setAttribute(
+      "aC",
+      new THREE.InstancedBufferAttribute(
+        new Float32Array([0, 1, 1, 0, 1, 0].flatMap((i) => cs[i]!.toArray())),
+        3,
+      ),
+    );
     g.instanceCount = 6;
     const m = this.keep(
       new THREE.ShaderMaterial({
@@ -713,11 +1088,12 @@ export class ArcadeArena {
     const info = new Float32Array(N * 2);
     const rnd = roll(31);
     let i = 0;
-    for (const z of [-14, 8, 86, 108]) for (let x = -36; x <= 36; x += 9) {
-      pos.set([x, 53.6, z], i * 3);
-      info.set([9, -1], i * 2);
-      i++;
-    }
+    for (const z of [-14, 8, 86, 108])
+      for (let x = -36; x <= 36; x += 9) {
+        pos.set([x, 53.6, z], i * 3);
+        info.set([9, -1], i * 2);
+        i++;
+      }
     for (; i < N; i++) {
       const high = rnd() < 0.6;
       const d = high ? TOP : LOW;
@@ -760,13 +1136,14 @@ export class ArcadeArena {
     pts.frustumCulled = false;
     pts.renderOrder = 5;
     const size = new THREE.Vector2();
-    pts.onBeforeRender = (r) => void ((pm.uniforms["h"] as THREE.IUniform).value = r.getDrawingBufferSize(size).y * 0.5);
+    pts.onBeforeRender = (r) =>
+      void ((pm.uniforms["h"] as THREE.IUniform).value = r.getDrawingBufferSize(size).y * 0.5);
     this.group.add(pts);
   }
 
   /** Paper: shot from four cannons at the basket for a big one, raining from the roof for a win. Moved on the chip. */
   private confetti() {
-    const N = 420;
+    const N = 600;
     const quad = new THREE.PlaneGeometry(0.5, 0.8);
     const g = this.keep(new THREE.InstancedBufferGeometry());
     g.setIndex(quad.getIndex());
@@ -774,7 +1151,13 @@ export class ArcadeArena {
     const rnd = roll(9);
     const seed = new Float32Array(N * 4);
     const col = new Float32Array(N * 3);
-    const cs = [this.k.main, this.k.trim, new THREE.Color("#ffffff"), new THREE.Color("#ffc531"), this.k.glow];
+    const cs = [
+      this.k.main,
+      this.k.trim,
+      new THREE.Color("#ffffff"),
+      new THREE.Color("#ffc531"),
+      this.k.glow,
+    ];
     for (let i = 0; i < N; i++) {
       seed.set([rnd(), rnd(), rnd(), rnd()], i * 4);
       cs[i % cs.length]!.toArray(col, i * 3);
@@ -790,8 +1173,8 @@ export class ArcadeArena {
         void main() {
           vec3 c; float a;
           if (rain > 0.5) {
-            a = t0 - aS.w * 3.5;
-            c = vec3((aS.x - 0.5) * 78.0, 52.0 - a * (7.5 + aS.z * 4.0), 47.0 + (aS.y - 0.5) * 130.0);
+            a = t0 - aS.w * 3.5 + 1.8;
+            c = vec3((aS.x - 0.5) * 70.0, 54.0 - a * (10.0 + aS.z * 5.0), 47.0 + (aS.y - 0.5) * 112.0);
             c.x += sin(a * 1.6 + aS.z * 20.0) * 1.8;
           } else {
             a = t0 - aS.w * 0.18;
@@ -813,6 +1196,8 @@ export class ArcadeArena {
           p = vec3(p.x * cos(h) + p.z * sin(h), p.y, p.z * cos(h) - p.x * sin(h));
           vC = aC * (0.72 + 0.4 * abs(cos(f)));
           float size = step(0.0, a) * (rain > 0.5 ? 1.0 : 1.0 - smoothstep(2.6, 3.4, a));
+          // Never a big flap of paper across the lens.
+          size *= smoothstep(10.0, 34.0, distance(cameraPosition, c));
           gl_Position = projectionMatrix * viewMatrix * vec4(c + p * size, 1.0);
         }`,
         fragmentShader: `varying vec3 vC;
@@ -848,18 +1233,36 @@ export class ArcadeArena {
     const words: [string, string][] = call
       ? [0, 1, 2, 3].map((i) => [call.text, i % 2 ? "b" : "a"])
       : ribbon
-        ? [[kit.name.toUpperCase(), "a"], ["MAKE SOME NOISE", "b"], [kit.city.toUpperCase(), "a"], ["BB SPORTS", "b"]]
-        : [[kit.city.toUpperCase(), "a"], ["BB SPORTS", "b"], [kit.name.toUpperCase(), "a"], ["GAMEDAY", "b"]];
+        ? [
+            [kit.name.toUpperCase(), "a"],
+            ["MAKE SOME NOISE", "b"],
+            [kit.city.toUpperCase(), "a"],
+            ["BB SPORTS", "b"],
+          ]
+        : [
+            [kit.city.toUpperCase(), "a"],
+            ["BB SPORTS", "b"],
+            [kit.name.toUpperCase(), "a"],
+            ["GAMEDAY", "b"],
+          ];
     const w = W / words.length;
     words.forEach(([t, kind], i) => {
       const x = i * w;
       const g = c.createLinearGradient(0, 0, 0, H);
-      const [a, z, ink] = theirs ? ["#3b3a86", INK, "#ffffff"] : kind === "a" ? [css(k.main), css(k.deep), css(k.trim)] : [css(mixed(NIGHT, k.deep, 0.35)), INK, "#ffffff"];
+      const [a, z, ink] = theirs
+        ? ["#3b3a86", INK, "#ffffff"]
+        : kind === "a"
+          ? [css(k.main), css(k.deep), css(k.trim)]
+          : [css(mixed(NIGHT, k.deep, 0.35)), INK, "#ffffff"];
       g.addColorStop(0, a);
       g.addColorStop(1, z);
       c.fillStyle = g;
       c.fillRect(x, 0, w, H);
-      const bar = theirs ? "rgba(255,255,255,0.14)" : kind === "a" ? "rgba(255,255,255,0.2)" : css(k.main);
+      const bar = theirs
+        ? "rgba(255,255,255,0.14)"
+        : kind === "a"
+          ? "rgba(255,255,255,0.2)"
+          : css(k.main);
       speed(c, x, 0, 78, H, bar, 26);
       speed(c, x + w - 78, 0, 78, H, bar, 26);
       word(c, t, x + w / 2, H / 2, 40, ink, { max: w - 190 });
@@ -894,7 +1297,12 @@ export class ArcadeArena {
         c.fill();
       }
       c.restore();
-      word(c, this.call.text, W / 2, H / 2, 190, mine ? css(k.trim) : "#ffffff", { max: W - 90, out: INK, outW: 0.24, drop: INK });
+      word(c, this.call.text, W / 2, H / 2, 190, mine ? css(k.letter) : "#ffffff", {
+        max: W - 90,
+        out: INK,
+        outW: 0.24,
+        drop: INK,
+      });
     } else {
       back(css(mixed(NIGHT, k.main, 0.55)), INK);
       speed(c, 0, H - 40, W, 40, css(k.main), 34);
@@ -918,7 +1326,9 @@ export class ArcadeArena {
         };
         side(205, k, kit.ab.toUpperCase(), s.home);
         side(W - 205, o.away, o.awayAb.toUpperCase(), s.away);
-        word(c, s.time ? (s.q > 4 ? "OT" : `Q${s.q}`) : "BB", W / 2, 116, 84, "#ffc531", { max: 210 });
+        word(c, s.time ? (s.q > 4 ? "OT" : `Q${s.q}`) : "BB", W / 2, 116, 84, "#ffc531", {
+          max: 210,
+        });
         word(c, s.time || "SPORTS", W / 2, 236, 80, "#ffffff", { max: 215 });
         star(c, W / 2, 338, 34, css(k.trim));
       }
@@ -995,7 +1405,10 @@ export class ArcadeArena {
     if (u.wave.value < 8 && (u.wave.value += dt * 2.6) > 3.6) u.wave.value = 9;
     const L = u.loud.value;
     this.led.t.offset.x = (this.led.t.offset.x + dt * (this.shoutT > 0 ? 0.05 : 0.014)) % 1;
-    this.low.t.offset.x = this.shoutT > 0 ? (this.low.t.offset.x + dt * 0.09) % 1 : Math.max(0, this.low.t.offset.x - dt * 0.6);
+    this.low.t.offset.x =
+      this.shoutT > 0
+        ? (this.low.t.offset.x + dt * 0.09) % 1
+        : Math.max(0, this.low.t.offset.x - dt * 0.6);
     if (this.shoutT > 0 && (this.shoutT -= dt) <= 0) {
       this.call = null;
       this.paintAll();
@@ -1005,7 +1418,9 @@ export class ArcadeArena {
     const s = Math.min(1, this.sweep);
     const pulse = s * (0.5 + 0.5 * Math.sin(clock * 15));
     if (this.o.bright) for (const l of this.lit) l.m.color.setScalar(l.k * (1 + pulse * 0.35));
-    this.spill.copy(this.call && !this.call.mine ? NIGHT : this.k.glow).multiplyScalar(0.55 + pulse * 0.5);
+    this.spill
+      .copy(this.call && !this.call.mine ? NIGHT : this.k.glow)
+      .multiplyScalar(0.55 + pulse * 0.5);
     // The roaming lights: slow figures when it is calm, on the basket and swinging when it is not.
     const rim = this.end ? 88.75 : 5.25;
     const dir = this.end ? -1 : 1;
@@ -1020,8 +1435,13 @@ export class ArcadeArena {
       p.w = this.beams?.visible ? 0.07 + s * 0.28 : 0;
       this.beamU.targets.value[i]!.set(p.x, 0, p.y);
     }
-    for (const i of [4, 5]) this.beamU.targets.value[i]!.set(this.ball.x * 0.4 + (i === 4 ? -10 : 10) + Math.sin(clock * 0.5 + i) * 6, 0, this.ball.y);
-    this.beamU.k.value = 0.13 + L * 0.1 + s * 0.24;
+    for (const i of [4, 5])
+      this.beamU.targets.value[i]!.set(
+        this.ball.x * 0.4 + (i === 4 ? -10 : 10) + Math.sin(clock * 0.5 + i) * 6,
+        0,
+        this.ball.y,
+      );
+    this.beamU.k.value = 0.2 + L * 0.08 + s * 0.2;
     if (this.paperLeft > 0) {
       this.paperLeft -= dt;
       this.paperU.t0.value += dt;
