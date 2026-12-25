@@ -49,4 +49,6 @@ are steered through the same controls a thumb uses. `spy.js` watches the 3D scen
 ## Found, for the owner
 1. **The double clutch dunk has no ball** (`d_clutch`, arcade only). The ball is 9 to 20 inches from the nearest palm until he lets go,
    and can't be seen in the pictures. With the look off the same dunk has it in his hands throughout.
+   **Fixed** in `76c2bcad` (claude/arcade-join), seen in one live game: 0 to 2 inches from the tenth step to letting go. For the first seven
+   steps, as he picks it up, it is still 16, 10, then 5 inches away (8, 4, 0 with the look off). Not in this branch yet.
 2. `athlete.ts`: two calls of `lengthOf` (in `move`, the standing loops) leave out `this.arc`. That is what threw in 3 above.
