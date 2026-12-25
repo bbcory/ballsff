@@ -30,6 +30,14 @@ def make(name):
             g = f or {**tackle.ALL, **atackle.ALL}[k]
             men = kept(k, lambda: atackle.stop(k, tackle.men(*g())), src)
             ground_ = True
+        elif getattr(f, "plain", False):
+            # (Drawn with somebody else's kit, and right as it is.)
+            m = kept(k, f, src + F("two_kit.py", "two_catches.py", "pk_runs.py", "pk_stars_runs.py"))
+            m = {x: m[x] for x in ("q", "h", "c", "path", "v", "loop") if x in m}
+            m.setdefault("path", np.zeros((len(m["q"]), 3)))
+            m.update(like=like, name=title)
+            out[k] = [m]
+            continue
         else:
             f.__name__ = k
             r = kept(k, lambda: arcade.raw(f)(), src)

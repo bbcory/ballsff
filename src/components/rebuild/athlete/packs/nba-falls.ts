@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "5fc99c2c",
-  bytes: 42238,
+  file: "722445a1",
+  bytes: 42234,
   like: {
     bk_sit: "x_slip",
     bk_knees: "x_slip",

@@ -151,9 +151,9 @@ def koSpin():
     a = star(a, [(0, 0), (13, 0), (25, 0.9)])
     # (A little off straight, as a top is that has been knocked.)
     a.q[:, 0] = mul(axis(Z, k1([(0, 0.10), (4, 0.20), (13, 0.14), (18, 0), (n - 1, 0)], n)), a.q[:, 0])
-    thrown(a, 0, 18, 0.40, (Y, -2.6 * np.pi), (-0.98, -0.05), snap=0.88)
+    thrown(a, 0, 19, 0.38, (Y, -2.4 * np.pi), (-0.95, -0.05), snap=0.86)
     b = hitter(n, 3.1, (0.44, 0.04), -PI2 * 0.52, "sweep", 0.38, 0.46)
-    return fight([a, b], [UP(n, 18), STAYS(n)], [FALL, FIRM(n)], shoves=[(0, 17, 21, (-4, -6, -5), ["chest", "neck", "top", "armp", "armn"]), (0, 17, 21, (4, 0, 5), ["footp", "footn", "shinp", "shinn"])], size=[1, 1.4])
+    return fight([a, b], [UP(n, 19), STAYS(n)], [FALL, FIRM(n)], shoves=[(0, 18, 22, (-3, -2, -3), ["chest", "neck", "top", "armp", "armn"]), (0, 17, 21, (4, 0, 5), ["footp", "footn", "shinp", "shinn"])], size=[1, 1.4])
 
 
 # a cartwheel over a low hit
@@ -209,24 +209,24 @@ def koBlind():
 
 
 # the other way round: a big runner flattens the tackler. (The runner's own half is a truck: he goes on running.)
-@one("miss3", "Flattened by the runner: a whole flip backward, and flat on his back out of it", hit=True)
+@one("miss3", "Flattened by the runner: his legs go from under him, right over the top, and flat on his back", hit=True)
 def koTruck():
-    # (He has to be on his feet again 1.3 seconds after the hit if the play goes on.)
+    # (Head first over the man who runs through him: that way round he is never the right way up again before he lands. Backward he was,
+    # for a moment, and seemed to come down on his feet. He has to be up again 1.3 seconds after the hit if the play goes on.)
     n = 32
-    b = star(into(tackler(n, 0.6, (0, 0), 0.0, 0.40, 0.45), ("curl", [(0, 0), (8, 1), (16, 1), (21, 0)])), [(0, 0), (16, 0), (22, 1)], ball=False)
-    thrown(b, 0, 20, 0.46, (X, -2 * np.pi - 1.5), (0, -0.96), low=0.15, snap=0.8, done=0.90)
-    return fight([b], [UP(n, 21)], [FALL])
+    b = star(into(tackler(n, 0.6, (0, 0), 0.0, 0.40, 0.45), ("split", [(0, 0), (11, 0.6), (15, 0.3), (19, 0)])), [(0, 0), (10, 0), (18, 1)], ball=False)
+    thrown(b, 0, 19, 0.42, (X, 2 * np.pi - 1.5), (0, -0.80), low=0.15, snap=0.84)
+    return fight([b], [UP(n, 20)], [FALL])
 
 
 # ── after it ────────────────────────────────────────────────────────────────
 BACK = dict(STAND, h=(0, 0.09, 0), t=(-1.45, 0, 0), b=(0.02, 0, 0), p=(0.23, 0.06, 0.44, 0, 0.4), n=(0.23, 0.06, 0.42, 0, 0.4), l=(0.44, 0.84, 0.02), r=(0.44, 0.84, 0.02), eye=(0, 3, 0.4))
-PROP = ((0.25, 0.055, -0.05), (0.3, 0, -0.9), (0, -1, 0), (0.7, 0.5, -0.5))
 
 
 @one("upBack", "Lies there a beat with his arms out, sits up, shakes his head, and gets up")
 def koUpSlow():
     return act(80, [(0, BACK), (6, dict(e="io", b=(0.08, 0.04, 0.10), l=(0.41, 0.76, 0.05), r=(0.44, 0.88, 0.03), p=(0.23, 0.10, 0.42, 0, 0.4))), (12, dict(e="io", b=(0.05, -0.04, -0.08), l=(0.34, 0.62, 0.05), r=(0.34, 0.62, 0.05), p=(0.21, 0.05, 0.42, 0, 0.35), n=(0.23, 0.09, 0.40, 0, 0.4))),
-                    (24, dict(e="io", h=(0, 0.115, 0.02), t=(-0.40, 0.05, 0.05), b=(0.34, 0, 0), l=(0.33, 0.62, 0.05), r=(0.33, 0.62, 0.05), p=(0.20, ANK, 0.38, 0, 0.35), n=(0.20, ANK, 0.38, 0, 0.35), eye=(0, 0.6, 3), L=(*PROP, 17, 36), R=(*PROP, 17, 39))),
+                    (24, dict(e="io", h=(0, 0.115, 0.02), t=(-0.40, 0.05, 0.05), b=(0.34, 0, 0), l=(0.34, 0.46, -0.06), r=(0.34, 0.46, -0.06), lf=(0.2, -0.3, 0.9), rf=(0.2, -0.3, 0.9), p=(0.20, ANK, 0.38, 0, 0.35), n=(0.20, ANK, 0.38, 0, 0.35), eye=(0, 0.6, 3))),
                     (29, dict(e="io", h=(0.015, 0.115, 0.02), t=(-0.36, 0.09, 0.20), b=(0.38, 0.05, 0.16), eye=(1.6, 0.6, 2.4))), (34, dict(e="io", h=(-0.015, 0.115, 0.02), t=(-0.42, -0.09, -0.20), b=(0.32, -0.05, -0.16), eye=(-1.6, 0.6, 2.4))), (39, dict(e="io", h=(0.01, 0.118, 0.03), t=(-0.34, 0.06, 0.12), b=(0.38, 0.03, 0.1), eye=(1.2, 0.6, 2.6), p=(0.20, ANK, 0.35, 0, 0.35))), (44, dict(e="io", h=(0, 0.13, 0.05), t=(-0.20, 0, 0), b=(0.36, 0, 0), eye=(0, 0.6, 3), n=(0.20, ANK, 0.32, 0, 0.35))),
                     (55, dict(e="io", h=(0, 0.27, 0.20), t=(0.66, 0, 0), b=(0.18, 0, 0), l=(0.33, 0.70, 0.24), r=(0.33, 0.70, 0.24))), (68, dict(e="io", h=(0, 0.45, 0.30), t=(0.24, 0, 0), b=(0.04, 0, 0), l=(0.33, 0.62, 0.12), r=(0.33, 0.62, 0.12), eye=(0, 0.95, 4))),
                     (79, dict(STAND, e="io", h=(0, 0.462, 0.32), p=(0.20, ANK, 0.36, 0, 0.35), n=(0.20, ANK, 0.33, 0, 0.35)))], tight=0.9).out()

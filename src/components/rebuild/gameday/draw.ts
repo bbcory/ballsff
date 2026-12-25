@@ -68,6 +68,8 @@ export interface Overlay {
   under?: { key: string; canvas: HTMLCanvasElement; color: string } | undefined;
   /** It has just come on: the move he makes of it before this snap (comes-on.ts). */
   comes?: string | undefined;
+  /** That move is being shown on its own, between downs, with the camera on him (career/nfl/engine/takeover-on.tsx). */
+  star?: boolean | undefined;
   cut?: { x: number; y: number; eta: number } | null | undefined;
   /** Slingshot: where the throw is aimed (yards), its kind and how settled the aim is (0–1). */
   aim?: { x: number; y: number; kind: "bullet" | "touch" | "lob"; settle: number; /** Free aim: nobody is locked on, the ball goes right here. */ free?: boolean; pull: [number, number, number, number]; /** Receiver the throw is locked onto, if any. */ on?: string | null } | undefined;

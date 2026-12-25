@@ -16,8 +16,10 @@ export const FALLS: Readonly<Record<Fell, readonly string[]>> = {
   spun: ["pf_top", "pf_knee"],
 };
 /** Not the same one twice running for anybody (`last` = the fall before this one). */
-export function fallOf(how: Fell, id: string, n: number, last = ""): string {
-  const all = FALLS[how].filter((x) => x !== last);
+export function fallOf(how: Fell, id: string, n: number, last = "", here: (x: string) => boolean = () => true): string {
+  // (Only from those that are here and pass: the one it is like would do for none of them.)
+  const can = FALLS[how].filter(here);
+  const all = (can.length ? can : FALLS[how]).filter((x) => x !== last || can.length === 1);
   return all[Math.floor(roll("fall", id, n) * all.length)]!;
 }
 /**
@@ -43,7 +45,7 @@ export interface Fall {
 }
 /** `left`: how far to his left he slides, −1 … 1. (Drawn going to his right; straight back, either way round.) */
 export function startFall(how: Fell, id: string, n: number, T: number, left: number, last: string): Fall & { mirror: boolean; own: string } {
-  const own = fallOf(how, id, n, last);
+  const own = fallOf(how, id, n, last, (x) => ready<string>(x, "nba") === x);
   const m = ready<Move>(own, "nba");
   return { id: m, own, k: 0, T, marks: infoOf(m).marks as readonly number[], n: infoOf(m).n, mirror: Math.abs(left) > 0.3 ? left > 0 : roll("fallside", id, n) < 0.5 };
 }

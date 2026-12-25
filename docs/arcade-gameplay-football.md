@@ -203,3 +203,12 @@ phones always play the same rules. It is off there. Turning it on is Cory's deci
 ## Basketball: the right thumb (arcade look)
 
 What each swipe means is in `nba/gameday/thumb.ts`, at the top. In career, off the ball: a tap calls for it, down sets a screen, any other swipe cuts. A cut runs to the rim by itself while the other thumb is off the stick (`cutWay`); before, the game only called it and he stood still.
+On offense in career, a thumb held still (`HOLD`, 0.38 s) gets him a screen, with the ball or without it, so the GET A SCREEN button only shows for people who play with buttons.
+
+## Between downs (arcade look)
+
+The scene after the whistle is short (`moveOn`), so what people look at longest is the next line-up while a play is being picked. Nobody is in his stance then: `waits` in `after.ts` has them walk up, stand about within a yard of their spots, look at somebody and point, and they get down when the play is called.
+
+## Career: turning a takeover on (arcade look)
+
+Full, it waits on the play card beside READY (`beat.ready`); a tap (`sess.takeOver()`) turns it on for the same down and the same play. Then `takeover-on.tsx` has the camera on him for 1.25 seconds with his move, before the card comes back. It starts from `beat.lit`, so the one that comes on by itself late in the fourth quarter has it too. Once per takeover, between downs only; a tap skips the moment and never the takeover.

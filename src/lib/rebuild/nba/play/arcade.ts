@@ -15,7 +15,7 @@ import { fineOf } from "./career";
 import { CALL_FOR, pickSide, worth } from "./ai";
 import type { Out } from "./flow";
 import { chasing, cpuGlass, dive, diveable, STUNT, stunting, chaseOdds, type Stunt } from "./stunts";
-import { breakHim, Lately, leaning as wrongWay, playing2 } from "./plays";
+import { breakHim, Lately, leaning as wrongWay, PLAYS2, playing2 } from "./plays";
 import { HZ, type Ent, type HoopSim, type MoveKind } from "./sim";
 
 export interface ArcadeRules {
@@ -114,7 +114,7 @@ export const READ = {
   /** How long after it is over an answer does nothing at all. */
   grace: 14,
   /** Shut down, he holds it this long, and the ball is there for all of it but the ends. */
-  lock: 46,
+  lock: 22,
   /** What a wrong answer costs (steps he is frozen; and the lane is open behind him). */
   wrong: 26,
   /**
@@ -132,6 +132,11 @@ export const READ = {
   worse: 0.07,
   /** What the right answer to a crossover adds to the chance the ball is his. */
   hands: 0,
+  /** How often the right answer to a crossover that doesn't take the ball at least gets a finger on it (two people). */
+  finger: 0.45,
+  /** Caught leaning: how often the right answer only keeps him there, and what is left of a STEAL. */
+  saved: 0.75,
+  late: 0.4,
 } as const;
 /** Is somebody defending in person, by the rules of `read`? */
 export const reading = (sim: HoopSim) => !!sim.arc?.rules.read && sim.human[1];
@@ -160,6 +165,8 @@ export interface Tell {
   turned?: boolean;
   /** `read`: which way he was steering as it became real. Going on that way he stays with him; only turning to the arrow stops him. */
   held?: [number, number];
+  /** `plays`: he was leaning, or had just reached, as it began. */
+  caught?: boolean;
   /** A person's own move, already under way: the freeze it is worth if nobody answers it. */
   beat?: number;
 }
@@ -174,6 +181,8 @@ export class Arc {
   /** `flow`: how long the man with it (`on2`) has stood there, and the trip in which they stopped running for that. */
   held = 0;
   on2 = -1;
+  /** Who is coming to get it from him. */
+  comes = -1;
   setUp = -1;
   /** `plays`: who went down lately, and to what. */
   readonly lately = new Lately();
@@ -214,7 +223,9 @@ export class Arc {
   /** `read`: a team that has been read right, and until when its shots are worse for it. */
   rushed = { team: -1, until: -1 };
   /** A man whose defender lunged at nothing: nobody is home for him until this step. */
-  gone = { e: -1, until: -1 };
+  /** `plays`: a move that caught his man: nobody gets a clean go at the ball for a moment. */
+  safe = { e: -1, until: -1 };
+  gone: { e: number; until: number; /** `plays`: what it adds to his shot, when it isn't the whole of it. */ by?: number } = { e: -1, until: -1 };
   /** A phone that only draws the game (net.ts): the cue the other phone worked out for it. */
   remote: Cue | null | undefined = undefined;
   /** Career: he called to take the ball handler, until this step. */
@@ -401,6 +412,7 @@ export function cueFor(sim: HoopSim, d: Ent): Cue {
   if (!close) return NONE;
   // Shut down: he has picked it up and the ball is there for a moment.
   const lock = h.lock ?? 0;
+  if (a.safe.e === h.i && sim.n < a.safe.until) return NONE;
   if (reading(sim) && lock > 6) return { ...NONE, steal: lock < READ.lock - 5 ? 2 : 1, what: "strip", act: "steal", wait: Math.max(0, lock - READ.lock + 6), id: `l${sim.n + lock}`, ask: "hands", lit: lock < READ.lock - 5 ? 2 : 1, who: h.i };
   if (lock > 14 && !reading(sim)) return { ...NONE, steal: lock < 30 ? 2 : 1, what: "strip", act: "steal", wait: Math.max(0, lock - 29), id: `l${sim.n + lock}`, who: h.i };
   // A person's dribble move shows the ball at the end of it.
@@ -516,9 +528,11 @@ export function arcReach(sim: HoopSim, d: Ent) {
   const edge = (fineHands(d) - fineOf(h.pl).hnd) * 0.008 + (sim.human[0] ? h.combo * (reading(sim) ? 0.02 : 0.07) : 0) + sim.bx(d.pl, "pickpocket") * 1.5 + sim.sig(d.pl, "sig.lockin") + fire;
   const locked = (h.lock ?? 0) > (reading(sim) ? 6 : 14);
   const p = (1 - a.wary[h.team] * 0.6) * (c.steal === 2 ? clean(sim) * clamp((locked ? 0.17 : 0.27) + (reading(sim) && c.ask === "hands" && !locked ? READ.hands * stakes(sim) : 0) + edge * 0.7, 0.06, 0.55) : c.steal === 1 ? clamp(0.1 + edge * 0.4, 0.03, 0.25) : clamp(0.02 + edge * 0.1, 0.005, 0.05)) * (1 - sim.bx(h.pl, "tight")) * calm;
-  const ok = roll < p;
+  // (A move that caught him: his hand is late too.)
+  const safe = a.safe.e === h.i && sim.n < a.safe.until ? PLAYS2.reachAfter : 1;
+  const ok = roll < p * safe;
   // (`read`: the right answer always gets at least a finger on it, or there would be nothing in giving it.)
-  const tip = !ok && c.steal === 2 && roll < p + (1 - p) * (reading(sim) && c.ask === "hands" && sim.human[0] && !sim.career ? 1 : finger(sim)) * calm;
+  const tip = !ok && c.steal === 2 && roll < p + (1 - p) * (reading(sim) && c.ask === "hands" && sim.human[0] && !sim.career ? READ.finger * (a.tell?.caught ? READ.late : 1) : finger(sim)) * calm * safe;
   sim.events.push({ k: "reach", n: sim.n, e: d.i, ok: ok || tip, timed: c.steal === 2 });
   if (tip) {
     // Poked: he gets it back, but he is going nowhere.
@@ -676,7 +690,7 @@ export function arcStep(sim: HoopSim) {
       if (d && d.side !== h.side && Math.hypot(d.x - h.x, d.y - h.y) < 8) {
         a.last = { n: sim.n, h: h.i, d: d.i, dx: tell.dx, dy: tell.dy, beat: tell.beat };
         let out = arcRead(sim, h, d, tell.dx, tell.dy, tell.beat, tell);
-        if (playing2(sim)) out = breakHim(sim, h, d, out, reading(sim) ? tell.said === "wrong" : wrongWay(sim, d, tell.dx, tell.dy), tell.move, tell.dx, tell.dy);
+        if (playing2(sim)) out = breakHim(sim, h, d, out, reading(sim) ? tell.said === "wrong" : wrongWay(sim, d, tell.dx, tell.dy) || !!tell.caught, tell.move, tell.dx, tell.dy, reading(sim) && tell.said === undefined, !!tell.caught);
         d.stun = Math.max(d.stun, out);
         if (d.stun >= 24) heatUp(sim, h, "ankles");
       }
@@ -799,6 +813,8 @@ export function arcRead(sim: HoopSim, h: Ent, d: Ent, sx: number, sy: number, be
     }
     if (tell.said !== "right" || ask !== "feet") return tell.said === "right" ? 0 : Math.round(beat * 0.85);
     if (sim.rng.next() > clamp(0.82 + (d.pl.a.pdf - fineOf(h.pl).hnd) * 0.007 + sim.bx(d.pl, "clamps") * 2, 0.6, 0.98)) return Math.min(beat, 5);
+    // (Caught leaning he can still be right, but then it is all he can do to stay with him.)
+    if (tell.caught && sim.rng.next() < READ.saved) return 0;
     wall(sim, h, d, sx, sy);
     if (sim.rng.next() < clamp(READ.take + (d.pl.a.pdf - fineOf(h.pl).hnd) * 0.005, 0.06, 0.4) * stakes(sim) * clean(sim)) sim.turnover("steal", h, d, "strip");
     else readRight(sim, h);
