@@ -34,7 +34,14 @@ if (q.has("find")) {
   throw new Error("only looking");
 }
 const s = game(num("seed", 3));
-interface Row { k: string; i: number; f0: number; shots: ImageBitmap[]; say: string }
+// &pair=flat|sat|spun|carried: looks ahead for those, and films both men from &pre=24 steps before he goes down.
+const pairs: { n: number; e: number; by: number; how: string }[] = [];
+if (q.has("pair")) {
+  const g = game(num("seed", 3));
+  while (g.n < num("s", 60) * 60 && g.phase !== "final") g.step();
+  for (const e of g.events as unknown as { k: string; n: number; e: number; by: number; how: string }[]) if (e.k === "down" && new RegExp(q.get("pair")!).test(e.how)) pairs.push(e);
+}
+interface Row { by?: number; k: string; i: number; f0: number; shots: ImageBitmap[]; say: string }
 const made: { f: number; i: number; kind: string; bit: string; fast: number; did: string }[] = [], ends: Record<string, number> = {}, rows: Row[] = [], count: Record<string, number> = {}, secs: Record<string, number> = {}, was: string[] = [];
 let seen = 0;
 for (let f = 0; f < num("s", 60) * 60 && s.phase !== "final"; f++) {
@@ -43,17 +50,18 @@ for (let f = 0; f < num("s", 60) * 60 && s.phase !== "final"; f++) {
   court.events(s, fresh);
   for (const ev of fresh) if (ev.k === "make") made.push({ f, i: ev.e, kind: ev.kind, bit: c3.rigs[ev.e].bit?.k ?? "none", fast: -1, did: "" });
   for (const m of made) if (f - m.f < 130) { const r = c3.rigs[m.i], on: string = r.ath?.playing ?? ""; if (m.fast < 0 && f - m.f > 5 && r.going > 7) m.fast = f - m.f; if (/^er?_/.test(on) && !m.did.includes(on)) m.did += `${on}@${f - m.f} `; }
+  for (const p of pairs) if (s.n === p.n - num("pre", 24)) rows.push({ k: "pair", i: p.e, by: p.by, f0: f, shots: [], say: `${p.how} at ${(p.n / 60).toFixed(1)}s: man ${p.by} over man ${p.e}` });
   const due = rows.filter((r) => r.shots.length < N && (f - r.f0) % GAP === 0);
   court.frame(s, kits as never, 1 / 60, s.handler()?.i ?? 0, due.length > 0);
   for (const r of due) {
     // (Cut out of what the phone shows, round him.)
-    const v = new THREE.Vector3().copy(c3.rigs[r.i].root.position).setY(3.3).project(c3.cam);
+    const v = new THREE.Vector3().copy(c3.rigs[r.i].root.position).setY(3.3).lerp(new THREE.Vector3().copy(c3.rigs[r.by ?? r.i].root.position).setY(4.5), r.by === undefined ? 0 : 0.5).project(c3.cam);
     r.shots.push(await createImageBitmap(cv, Math.round((v.x + 1) / 2 * PW * BIG - W / 2), Math.round((1 - v.y) / 2 * PH * BIG - H / 2), W, H));
   }
   s.ents.forEach((e, i) => {
     const r = c3.rigs[i], on: string = r.ath?.playing ?? "", k: string = r.fell ? r.fell.own : on.startsWith("er_") ? on : r.why?.why ?? "";
     if (k) secs[k] = (secs[k] ?? 0) + 1 / 60;
-    if (k && k !== was[i]) {
+    if (k && k !== was[i] && !pairs.length) {
       count[k] = (count[k] ?? 0) + 1;
       if (f > num("from", 5) * 60 && new RegExp(q.get("re") ?? ".").test(k) && rows.filter((x) => x.k === k).length < EACH) rows.push({ k, i, f0: f, shots: [], say: `${k} ${(f / 60).toFixed(1)}s man ${i} ${r.going.toFixed(0)} ft/s ${r.fell ? (fresh.filter((v) => v.k === "down").map((v: any) => `${v.how} by ${v.by} ${c3.rigs[v.by].now?.id ?? ""}`)[0] ?? "") : ""}` });
     }
