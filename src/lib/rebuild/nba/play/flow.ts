@@ -18,6 +18,8 @@ export const FLOW = {
   windup: 23,
   again: 24,
   /** Steps a beaten offense keeps doing what it was doing before it turns and runs back (smart players less). */
+  /** Career: how keyed on him a defense has to be (0 to 1) before his man leaves the rest to the others. */
+  shadow: 0.3,
   /** Steps he has to stand with it before they stop running and play for him, and how long each of them has a go. */
   look: 22,
   beat: 90,
@@ -175,7 +177,13 @@ export function leak(sim: HoopSim) {
 }
 
 /** Running back, not sliding: a defender this far from where he has to be, with the ball still on its way up. */
-export const hurrying = (sim: HoopSim, e: Ent) => e.side === 1 && flowing(sim) && e.y > 20 && (sim.handler()?.y ?? 0) > 27;
+export const hurrying = (sim: HoopSim, e: Ent) => e.side === 1 && flowing(sim) && ((e.y > 20 && (sim.handler()?.y ?? 0) > 27) || shadow(sim, e));
+
+/** Career: the man on somebody the whole defense is watching. He stays with him, wherever the others are needed. */
+function shadow(sim: HoopSim, d: Ent): boolean {
+  const me = sim.career ? sim.me() : null;
+  return !!me && me.side === 0 && d.man === me.i && sim.attention() > FLOW.shadow && Math.hypot(d.x - me.x, d.y - me.y) > 4;
+}
 
 /** Nobody is running any more: the man with the ball has stopped to look, out beyond the arc. It stays so for the rest of the trip. */
 const isSet = (sim: HoopSim) => sim.arc!.setUp === sim.trips;
@@ -240,7 +248,8 @@ export function getBack(sim: HoopSim) {
   if (!h || h.y < 33 || sim.cover === "press" || isSet(sim)) return;
   const free = sim.side(1).filter((d) => !(sim.human[1] && sim.ctrl[1] === d.i && sim.steering(1)));
   const on = sim.ents[h.man];
-  const deep = free.filter((d) => d !== on).sort((x, y) => rimDist(x.x, x.y) - rimDist(y.x, y.y));
+  const him = sim.career && sim.attention() > FLOW.shadow ? sim.me() : null;
+  const deep = free.filter((d) => d !== on && !(him && him.side === 0 && d.man === him.i)).sort((x, y) => rimDist(x.x, x.y) - rimDist(y.x, y.y));
   deep.forEach((d, k) => {
     if (d.late > 0) return;
     if (k === 0) [d.tx, d.ty] = [CT.rimX, 9];

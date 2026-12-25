@@ -370,6 +370,7 @@ export function defend(sim: HoopSim, side: 0 | 1) {
   // Career: how hard this defense is keying on the person's player (0 when he isn't hurting it).
   const person = sim.career ? sim.me() : null;
   const keyed = person && person.side !== side ? sim.attention() : 0;
+  const deny = sim.arc ? clamp(keyed * 1.6, 0, 1) : 0;
   if ((cover === "double" || (keyed > 0.5 && h === person && hr < 27)) && hr < 32) {
     let best = 1e9;
     for (const d of ds) {
@@ -402,7 +403,8 @@ export function defend(sim: HoopSim, side: 0 | 1) {
     // Arcade: the computer moves his feet when the thumb is off the stick, but his hands are his own.
     const hands = auto && !(mine && sim.arc);
     // Caught watching: he does what he was already doing for a beat.
-    if (d.late > 0 && auto && d !== helper && !(shooter && shooter.man === d.i)) continue;
+    // (Nor does the man on him lose him for a beat when they are all watching him.)
+    if (d.late > 0 && auto && !(deny > 0.5 && person && d.man === person.i) && d !== helper && !(shooter && shooter.man === d.i)) continue;
     const m: Ent | null = cover === "zone" ? (d === zoneOn ? h : null) : (sim.ents[d.man] ?? null);
     if (cover === "zone" && d !== zoneOn) {
       const z = ZONE[k] ?? ZONE[4]!;
@@ -438,6 +440,15 @@ export function defend(sim: HoopSim, side: 0 | 1) {
         // Guarding a big by the rim: front him toward the ball.
         d.tx = m.x + (h.x - m.x) * 0.1;
         d.ty = m.y + 1.6;
+      }
+      // Arcade career: hurt enough by him, they stop helping off him. His man is up on him, a hand between him and the ball: the way out is
+      // to cut behind it, or to use somebody's screen.
+      if (deny > 0 && m === person && r >= 9) {
+        const b = ballDist || 1;
+        const x = m.x + ((h.x - m.x) / b) * 2.3 + ((CT.rimX - m.x) / r) * 1.3;
+        const y = m.y + ((h.y - m.y) / b) * 2.3 + ((CT.rimY - m.y) / r) * 1.3;
+        d.tx += (x - d.tx) * deny;
+        d.ty += (y - d.ty) * deny;
       }
     }
     if (d === doubler) {
