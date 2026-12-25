@@ -67,10 +67,23 @@ export class HostLink {
     readonly every = SNAP_EVERY,
   ) {}
 
+  private at = -99;
+  private lit = "";
   private phase = "";
   private off = -1;
   /** A snap is due every SNAP_EVERY steps, and at once when the ball changes hands or the whistle blows (call after stepping). */
   due(): boolean {
+    if (this.sim.arc) {
+      // Arcade: a light that comes on or changes goes out at once, and the next picture is counted from there, so there are no
+      // more messages than before.
+      const d = this.sim.offTeam !== this.guest ? this.sim.ents[this.sim.ctrl[1]] : undefined;
+      const c = d ? cueFor(this.sim, d) : null;
+      const lit = c?.act ? `${c.id}${c.steal}${c.big}` : "";
+      const gap = this.sim.n - this.at;
+      const go = gap >= this.every || this.sim.phase !== this.phase || this.sim.offTeam !== this.off || (lit !== "" && lit !== this.lit && gap >= 3);
+      if (go) this.lit = lit;
+      return go;
+    }
     return this.sim.n % this.every === 0 || this.sim.phase !== this.phase || this.sim.offTeam !== this.off;
   }
 
@@ -97,6 +110,7 @@ export class HostLink {
         p.man,
       );
     }
+    this.at = sim.n;
     this.phase = sim.phase;
     this.off = sim.offTeam;
     const ev = sim.events.slice(this.sent);
@@ -319,9 +333,10 @@ export class GuestLink {
   // ── the guest's thumbs ──────────────────────────────────────────────────
 
   private since = 0;
-  /** Arcade: say which moment of the game this press answers. A light on a button is as old as the last picture; a shot's own clock runs on here. */
-  private stamp(cue = false) {
-    if (this.sim.arc && this.last >= 0) this.out.push([IN.seen, Math.round(this.last + (cue ? 0 : this.since)), 0]);
+  /** Arcade: say which moment of the game this press answers. What he sees is as old as the last picture (only a shot's own clock runs on here, and a release carries that). */
+  private stamp(now = true) {
+    if (this.sim.arc && now) this.urgent = true;
+    if (this.sim.arc && this.last >= 0) this.out.push([IN.seen, this.last, 0]);
   }
   private lastStick = "";
   stick(dx: number, dy: number) {
@@ -331,7 +346,7 @@ export class GuestLink {
     const b = Math.round(dy * k * 127);
     if (`${a},${b}` === this.lastStick) return;
     this.lastStick = `${a},${b}`;
-    if (this.sim.arc && this.sim.offTeam !== this.me) this.stamp(true);
+    if (this.sim.arc && this.sim.offTeam !== this.me) this.stamp(false);
     this.out.push([IN.stick, a, b]);
   }
   shootDown() {
@@ -340,25 +355,28 @@ export class GuestLink {
   }
   /** Let go: sends the step of the shot this phone was showing, which is what the release is judged on. */
   shootUp() {
+    if (this.sim.arc) this.urgent = true;
     const me = this.mine();
     const t = me && me.shot && me.shot.rel < 0 ? Math.max(1, Math.round(me.shot.t)) : 0;
     this.out.push([IN.shootUp, t, 0]);
   }
   pass(to = -1) {
+    this.stamp();
     this.out.push([IN.pass, to, 0]);
   }
   dribble(kind?: MoveKind, lr = 0) {
+    if (this.sim.arc) this.urgent = true;
     this.out.push([IN.move, kind ? MOVES.indexOf(kind) + 1 : 0, Math.sign(lr)]);
   }
   callPlay(play: (typeof PLAYS)[number]) {
     this.out.push([IN.play, PLAYS.indexOf(play), 0]);
   }
   contest() {
-    this.stamp(true);
+    this.stamp();
     this.out.push([IN.contest, 0, 0]);
   }
   steal() {
-    this.stamp(true);
+    this.stamp();
     this.out.push([IN.steal, 0, 0]);
   }
   swap() {
@@ -380,8 +398,18 @@ export class GuestLink {
   takeEvents(): Ev[] {
     return this.fresh.splice(0);
   }
+  /** A button is waiting (not only the stick). */
+  private urgent = false;
+  /**
+   * Is it time to send, this many milliseconds after the last time? The stick waits its turn (under ten messages a second);
+   * in the arcade game a button doesn't.
+   */
+  ready(since: number): boolean {
+    return this.out.length > 0 && (since >= 130 || (this.urgent && since >= 45));
+  }
   /** Thumbs to send now. */
   flush(): NetInput[] {
+    this.urgent = false;
     return this.out.splice(0);
   }
 }

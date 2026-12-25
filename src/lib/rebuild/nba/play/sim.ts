@@ -15,7 +15,7 @@ import { makeRng, type Rng } from "@/lib/games/rng";
 import { TUNE } from "../engine";
 import type { NAttrs, NPos, NTend } from "../types";
 import { cpuOffense, crash, defend, offenseSpots, startSpots } from "./ai";
-import { Arc, ARC, arcBlock, arcContest, arcFeet, arcFloor, arcLateStick,  arcReach, arcRead, arcStep, cpuArcade, heatUp, isGone, onFire, takeBall, type ArcadeRules } from "./arcade";
+import { Arc, ARC, arcBlock, arcContest, arcFeet, arcFloor, arcLateStick, arcLob,  arcReach, arcRead, arcSpot, arcStep, cpuArcade, heatUp, isGone, onFire, takeBall, type ArcadeRules } from "./arcade";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
 import { dunkReach, flightSteps, FOOT_AFTER, FOOT_STEPS, FOOT_WINDOW, strideSteps, HOLD_MAX, IDEAL, judge, LIFT, perfectHalf, readFt, readShot, SHOT, shotRating, type Foot, type Grade, type ShotKind, type ShotRead } from "./shot";
 
@@ -793,8 +793,10 @@ export class HoopSim {
     if (side !== 0) return;
     if (code === IN.shootDown && this.loose()) return this.doContest(e);
     if (this.phase === "ft" && code !== IN.shootDown && code !== IN.shootUp) return;
-    if (code === IN.shootDown) this.gather(e, false);
-    else if (code === IN.shootUp) {
+    if (code === IN.shootDown) {
+      if (this.arc && e.act === "idle") arcSpot(this, e);
+      this.gather(e, false);
+    } else if (code === IN.shootUp) {
       if (e.shot && e.shot.rel < 0 && !e.shot.auto) this.letGo(e, a);
     } else if (code === IN.pass) this.throwBall(e, a);
     else if (code === IN.move) this.doMove(e, this.sx[side], this.sy[side], MOVES[a - 1], b);
@@ -849,6 +851,8 @@ export class HoopSim {
 
   /** −1 smothered … 1 nobody near. With no defense on the floor every shot is open. */
   openness(e: Ent): number {
+    const as = this.arc?.open;
+    if (as && as.n === this.n && as.e === e.i) return as.v;
     let near = 99;
     for (const d of this.ents) {
       if (d.side === e.side) continue;
@@ -881,7 +885,7 @@ export class HoopSim {
   }
 
   /** How much of his speed is carrying him at the basket (−1…1). */
-  private toward(e: Ent): number {
+  toward(e: Ent): number {
     const d = rimDist(e.x, e.y) || 1;
     const sp = (e.vx * (CT.rimX - e.x) + e.vy * (CT.rimY - e.y)) / d;
     return clamp(sp / 7, -1, 1);
@@ -932,6 +936,8 @@ export class HoopSim {
 
   /** What a shot from where this player stands would be worth right now. */
   peek(e: Ent): ShotRead {
+    const as = this.arc?.open;
+    if (as && as.n === this.n && as.e === e.i) return this.readAt(e, as.v, as.speed, as.toward);
     return this.readAt(e, this.openness(e), Math.hypot(e.vx, e.vy), this.toward(e));
   }
 
@@ -1031,7 +1037,7 @@ export class HoopSim {
     let t = this.ents[to];
     if (!t || t.side !== e.side || t === e) t = this.passTarget(e) ?? undefined;
     if (!t) return;
-    const lob = this.canLob(e, t);
+    const lob = this.canLob(e, t) || (this.arc !== null && arcLob(this, e, t));
     const risk = this.passRisk(e, t);
     // Over the top there are fewer hands in the way; a person's passes along the outside are safe unless he throws
     // one straight at somebody.

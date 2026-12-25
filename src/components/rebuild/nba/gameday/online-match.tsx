@@ -192,7 +192,7 @@ export function NbaOnlineMatch({ room, pack, transport, onDone, onScore, onClose
         } else if (guestLink) {
           guestLink.ease(dt);
           const now = performance.now();
-          if (guestLink.out.length && now - sendAt >= 130) {
+          if (guestLink.ready(now - sendAt)) {
             sendAt = now;
             transport.send("i", guestLink.flush());
           }

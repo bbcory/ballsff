@@ -54,7 +54,7 @@ for (let g = 0; g < games; g++) {
       while (down[0] && down[0][0] <= now) guest.apply(down.shift()![1]);
       guest.ease(1 / 60);
       b.press();
-      if (guest.out.length && now - sent >= 8) (sent = now), up.push([now + lag, guest.flush()]);
+      if (guest.ready(((now - sent) / 60) * 1000)) (sent = now), up.push([now + lag, guest.flush()]);
       while (up[0] && up[0][0] <= now) for (const i of up.shift()![1]) host.take(i);
     };
   } else b = new WholeThumb(sim, second, makeRng(seed * 31 + 2), ...KIND[B]!);
