@@ -165,3 +165,26 @@ export async function guard(o: { every?: number; n?: number; to?: string; secs?:
   await fetch(`/shot?name=hoops2/${o.to ?? "guard"}`, { method: "POST", body: await new Promise<Blob>((ok) => c.toBlob((b) => ok(b!))) });
   return { count, gaps, log };
 }
+
+/** The scene before a real one-off basketball game (?go=playnba, a team picked, on the way to a game): the screen as it is, every `every` frames,
+ * and what a tap does while it is on. `go` presses whatever starts the game. `tap` = seconds in, where SHOOT is. */
+export async function before(o: { go: RegExp[]; every?: number; secs?: number; tap?: number; to?: string; w?: number; cols?: number }) {
+  const w = o.w ?? 420, h = Math.round((w * innerHeight) / innerWidth);
+  for (const re of o.go) { for (let w = 0; w < 80 && !button(re); w++) await wait(100); (button(re) as HTMLElement | undefined)?.click(); await wait(300); }
+  for (let w = 0; w < 200 && !document.querySelector("[data-opening]"); w++) await wait(50);
+  const root = document.querySelector<HTMLElement>("[data-opening]"); if (!root) return { on: false, buttons: [...document.querySelectorAll("button")].map((b) => b.textContent) };
+  clock(); const host = [...root.children].find((c) => c.querySelector("canvas"))!, cv = host.querySelector("canvas")!, seen: string[] = [], pics: HTMLCanvasElement[] = [], t0 = performance.now(); let tapped = "", ended = -1, up = -1;
+  const shown = () => [...root.querySelectorAll<HTMLElement>("button")].filter((b) => getComputedStyle(b).visibility !== "hidden").map((b) => b.getAttribute("aria-label") ?? b.textContent ?? "").join("|");
+  for (let f = 0; f < (o.secs ?? 8) * 60; f++) {
+    await tick(); const t = (performance.now() - t0) / 1000;
+    if (!root.hasAttribute("data-opening") && ended < 0) { ended = t; seen.push(`over at ${t.toFixed(2)}`); }
+    if (f % 30 === 0) seen.push(`${t.toFixed(2)} buttons: ${shown()}`);
+    if (o.tap !== undefined && !tapped && t >= o.tap) { const x = innerWidth - 60, y = innerHeight - 60, el = document.elementFromPoint(x, y)!; tapped = `${el.getAttribute("aria-label") ?? el.tagName}`; send(el, "pointerdown", x, y); up = f + 5; }
+    if (f === up) { const x = innerWidth - 60, y = innerHeight - 60, el = document.elementFromPoint(x, y)!; tapped += ` then ${el.getAttribute("aria-label") ?? el.tagName}`; send(el, "pointerup", x, y); (el as HTMLElement).click(); }
+    if (f % (o.every ?? 20) === (o.every ?? 20) >> 1 && (ended < 0 || !o.cols)) { const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d")!.drawImage(cv, 0, 0, w, h); pics.push(c); }
+  }
+  let sim: Any; for (const b of root.querySelectorAll("button")) { const key = Object.keys(b).find((k) => k.startsWith("__reactFiber")); for (let g = key && (b as Any)[key]; g; g = g.return) for (let h = g.memoizedState; h && typeof h === "object" && "next" in h; h = h.next) { const c = h.memoizedState?.current; if (c?.ents && c.ball && c.inputs) sim ??= c; } }
+  const c = document.createElement("canvas"), x = c.getContext("2d")!, cols = o.cols ?? 5; c.width = (w + 4) * cols; c.height = (h + 4) * Math.ceil(pics.length / cols); pics.forEach((p, i) => x.drawImage(p, (i % cols) * (w + 4), Math.floor(i / cols) * (h + 4)));
+  await fetch(`/shot?name=hoops2/${o.to ?? "before"}`, { method: "POST", body: await new Promise<Blob>((ok) => c.toBlob((b) => ok(b!))) });
+  return { on: true, ended, tapped, seen, steps: sim?.n, inputs: sim?.inputs?.length, phase: sim?.phase };
+}

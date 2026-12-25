@@ -27,6 +27,7 @@ import { arenaEnv, Flames, Picture, WOOD_HEAD, WOOD_VERT } from "./picture";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import type { ArcadeSet } from "./arcade-scene";
 import type { TallCamera } from "./arcade-camera";
+import type { HoopShot, ShowCam } from "./pregame/basketball-show";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { hash, Rig, type Bit, type RigCtx, type TeamLook } from "./player3d";
 
@@ -1367,6 +1368,39 @@ export class Court3D {
   }
   private kitsNow: [CourtKit, CourtKit] | null = null;
 
+  /** The scene before a game (pregame/basketball-show.ts): what its camera and lights want for this picture, or null. */
+  private staged: ShowCam | null = null;
+  /** Whether this phone draws the arcade building well enough for one. */
+  get canStage() {
+    return !!this.arc && !!this.arena && this.quality <= 1;
+  }
+  /** One picture of it, drawn with the scene's own stand-in for the game. */
+  before(shot: HoopShot, kits: [CourtKit, CourtKit], dt: number, cam: ShowCam, cut: boolean) {
+    const view = shot.view;
+    this.staged = cam;
+    if (cut) {
+      // (Everybody is already doing what he does in it on the very first picture.)
+      for (const r of this.rigs) r.cut();
+      this.frame(view, kits, 1 / 60, -1, false);
+      for (const c of shot.cues) if (c.at <= 0) this.cue(c.id, c.move, c);
+      this.frame(view, kits, 1 / 60, -1, false);
+      for (const r of this.rigs) r.settle();
+    }
+    this.frame(view, kits, dt, -1);
+    this.staged = null;
+  }
+  cue(id: string, move: string, o: { flip: boolean; top: boolean; in: number; from?: number }) {
+    if (has(move, "nba")) this.rigs[Number(id)]?.scene(move as Move, o);
+  }
+  /** It is over, seen or skipped: the game opens as it would have without it. */
+  sceneOver() {
+    for (const r of this.rigs) r.cut();
+    this.snap = true;
+    this.intro = -1;
+    this.swing = 9;
+    this.wasUp = [];
+  }
+
   /**
    * A thumb's direction on the screen, as the game's own direction. While the camera swings to the other basket the
    * two differ by however far it still has to go; without this a man changing ends ran the opposite way to the thumb
@@ -1407,7 +1441,8 @@ export class Court3D {
     cx.rim.set(0, CT.rimH, flip ? CT.len - CT.rimY : CT.rimY);
     const holder = b.state === "held" ? b.holder : -1;
     if (holder >= 0) cx.ball.copy(this.lastBall);
-    if (arcadeMoves()) {
+    if (this.staged) for (const r of this.rigs) [r.aside.x, r.aside.z, r.aside.vx, r.aside.vz, r.facing] = [0, 0, 0, 0, null];
+    else if (arcadeMoves()) {
       // (Whoever has it, is shooting it or is about to catch it stays where the game has him.)
       const at = this.room.step(
         sim.ents.map((e, i) => ({ x: this.wx(e.x), z: this.wz(e.y), w: 2.3 + clamp(((e.pl.wt ?? 212) - 180) / 100, 0, 1) * 0.4, fixed: holder === i || !!e.shot || (b.state === "pass" && b.to === i) || (this.rigs[i]!.up > 0.3 && e.jump <= 0), star: e.shot?.kind === "layup" || e.shot?.kind === "dunk" })),
@@ -1669,6 +1704,15 @@ export class Court3D {
     this.cam.updateProjectionMatrix();
     this.cam.lookAt(place(this.camLook));
     if (opening) this.cam.lookAt(this.tmp.copy(place(this.camLook)).lerp(this.tmp2.set(0, 6, CT.half), 1 - inU));
+    if (this.staged) {
+      this.cam.position.set(...this.staged.at);
+      this.cam.zoom = 1;
+      this.cam.updateProjectionMatrix();
+      this.cam.lookAt(...this.staged.look);
+      for (const h of this.hoops) h.visible = true;
+      this.mark.visible = this.job.visible = false;
+    }
+    this.ball.visible = this.ballBlob.visible = !this.staged || this.staged.ball;
     if (this.debugView) {
       this.cam.position.copy(this.debugView[0]);
       this.cam.zoom = 1;
@@ -1686,7 +1730,9 @@ export class Court3D {
     });
 
     if (this.arena) {
-      if (this.arc) this.arc.frame(dt, this.clock, { x: wbx, z: wbz, end: this.end, turn, netT: this.netT, mood: this.moodOf(sim, me) });
+      if (this.arc) this.arc.frame(dt, this.clock, { x: wbx, z: wbz, end: this.end, turn, netT: this.netT, mood: this.staged ? { show: this.staged.down, late: false, hush: false, run: false } : this.moodOf(sim, me) });
+      // (The one light on the men stays up while the building's go down.)
+      if (this.staged) this.sun.intensity = Math.max(this.sun.intensity, 3.1 * this.staged.men);
       else this.arena.tick(dt, this.clock);
       if (sim.game) {
         const left = Math.max(0, Math.ceil(sim.gclock / 60));
