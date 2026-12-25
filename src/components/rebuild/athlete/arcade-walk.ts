@@ -41,6 +41,10 @@ export interface Go {
   stand: string;
   clock: number;
   seed: number;
+  /** How far he still has to turn (radians). */
+  turn?: number;
+  /** Whose way of running he has (GAITS); none = the core's. */
+  gait?: string;
 }
 export type Add = (out: Float32Array, id: string, u: number, w: number, mirror: boolean) => void;
 
@@ -52,6 +56,15 @@ const clip = (id: string): { n: number; b?: number; v?: readonly [number, number
 const secs = (id: string) => clip(id).n / 30;
 /** Seconds a bounce takes on the spot (arcade_handle.py). */
 const BOUNCE = 0.6;
+/** The other ways to run (pack nba-runs, scripts/athlete/anim/arcade_runs.py), and which speeds each has. The rest is the core's. */
+export const GAITS: Readonly<Record<string, readonly string[]>> = {
+  big: ["walk", "jog", "run"],
+  glide: ["walk", "jog", "run"],
+  pump: ["jog", "run"],
+  loose: ["walk", "jog", "run"],
+  prowl: ["jog", "run"],
+  tired: ["walk", "jog"],
+};
 /** A weight on a spring. */
 class Spring {
   x = 0;
@@ -81,6 +94,11 @@ export class ArcadeWalk {
   private vl = 0;
   private vf = 0;
   /** How low he is (a defender), and how much he has the ball. */
+  private round = 0;
+  /** How he runs, how he ran before that, and how far he has come over. */
+  private gait = "";
+  private gaitWas = "";
+  private gaitK = 1;
   private low = 0;
   private ball = 0;
   /** The hand he is dribbling with, and how much of him has come over to it (0 left … 1 right). */
@@ -119,20 +137,28 @@ export class ArcadeWalk {
     this.vf += (g.vf - this.vf) * ease(16);
     this.low += ((g.low ? 1 : 0) - this.low) * ease(9);
     this.ball += ((g.ball ? 1 : 0) - this.ball) * ease(14);
+    this.round += (clamp((Math.abs(g.turn ?? 0) - 0.06) / 0.4, 0, 1) - this.round) * ease(18);
     const { vl, vf } = this;
     const v = Math.hypot(vl, vf);
     // Steps get shorter as he slows, not slower.
     const amp = Math.sqrt(clamp(v / 0.7, 0, 1));
     const [dl, df] = v > 0.02 ? [vl / v, vf / v] : [0, 1];
-    const side = dl * dl;
-    const back = df < 0 ? df * df : 0;
-    const ahead = df > 0 ? df * df : 0;
 
     // ── which strides ──
     let i = 0;
     while (i < 2 && v > SPEED[i + 1]!) i++;
     const f = clamp((v - SPEED[i]!) / (SPEED[i + 1]! - SPEED[i]!), 0, 1);
+    // (By how much ground each covers in one go, or going across the floor at an angle his feet would point somewhere else than he goes.)
+    const span = (id: string, k: 0 | 1) => secs(id) * Math.abs(clip(id).v?.[k] ?? 1);
+    const across = Math.abs(dl) / (span("a_side", 0) * (1 - this.low) + span("g_side", 0) * this.low);
+    const along = Math.abs(df) / (df < 0 ? span("a_back", 1) : span(`a_${AHEAD[i]!}`, 1) * (1 - f) + span(`a_${AHEAD[i + 1]!}`, 1) * f);
+    const side = across / (across + along);
+    const back = df < 0 ? 1 - side : 0;
+    const ahead = df < 0 ? 0 : 1 - side;
     const mix: [string, number, boolean][] = [];
+    if ((g.gait ?? "") !== this.gait) [this.gaitWas, this.gait, this.gaitK] = [this.gait, g.gait ?? "", g.snap ? 1 : 0];
+    this.gaitK = Math.min(1, this.gaitK + dt * 1.5);
+    const turned = smooth(this.gaitK);
     const put = (id: string, w: number, flip = false) => void (w > 0.004 && mix.push([id, w, flip]));
     const B = this.ball;
     const hand = (id: string, w: number, right = id) => {
@@ -141,7 +167,9 @@ export class ArcadeWalk {
       put(right, w * (1 - this.over), true);
     };
     for (const [k, w] of [[AHEAD[i]!, 1 - f], [AHEAD[i + 1]!, f]] as const) {
-      put(`a_${k}`, ahead * w * (1 - B));
+      const way = (gait: string, q: number) => put(GAITS[gait]?.includes(k) ? `r_${gait}_${k}` : `a_${k}`, ahead * w * (1 - B) * q);
+      way(this.gait, turned);
+      if (turned < 1) way(this.gaitWas, 1 - turned);
       hand(`b_${k}`, ahead * w * B);
     }
     put("a_back", back * (1 - B));
@@ -161,9 +189,11 @@ export class ArcadeWalk {
       long += w * secs(id) * (l * (flip ? -dl : dl) + a * df);
     }
     const still = 1 / BOUNCE;
-    let beat = clamp(v / Math.max(0.2, long * amp), 0.75, 3.2);
+    let beat = clamp(v / Math.max(0.2, long * amp), 0.75, 3.6);
     if (v < 0.03) beat = still;
     else if (B > 0) beat += (still - beat) * B * (1 - amp);
+    // (Turning, he picks his feet up and puts them down again: nobody spins on the soles of his shoes.)
+    if (B < 0.5 || amp > 0.5) beat += (Math.max(beat, 3) - beat) * this.round * (1 - 0.6 * amp);
     const was = this.u;
     this.u = wrap(was + dt * beat);
     if (this.u < was) this.beats = (this.beats + 1) % 12;
@@ -197,6 +227,11 @@ export class ArcadeWalk {
     this.even(P);
     // (Feet are down when the stride has them down, however short it is.)
     if (amp > 0.35) [P[H + 3], P[H + 4]] = [pp / amp, pn / amp];
+    if (this.round > 0.3) {
+      const down = 0.5 - 0.22 * this.round;
+      if (wrap(this.u - 0.02) > down) P[H + 4] = 0;
+      if (wrap(this.u - 0.52) > down) P[H + 3] = 0;
+    }
 
     // ── digging in, cutting, taking off ──
     const free = g.snap ? 0 : 1;
@@ -214,8 +249,8 @@ export class ArcadeWalk {
     // (Going fast, his feet have to keep up with him: less of it below the waist.)
     const legs = 1 - 0.5 * smooth((v - 0.8) / 1.4);
     this.lay("a_go", t * 0.8, this.goFlip, g, legs);
-    this.lay("a_stop", s * 0.9, this.stopFlip, g, legs);
-    this.lay("a_cut", Math.abs(c) * 0.85, c < 0, g, legs);
+    this.lay("a_stop", s * 0.9, this.stopFlip, g, legs * 0.4);
+    this.lay("a_cut", Math.abs(c) * 0.85, c < 0, g, legs * 0.6);
 
     this.bounce(g, was);
     return P;

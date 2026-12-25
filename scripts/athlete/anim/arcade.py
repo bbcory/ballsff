@@ -127,8 +127,9 @@ class Arc(Reach):
         self.up = np.zeros(self.n, bool)
         return self
 
-    def feet(self, keys, loop=True, half=0.5, turn=None, knees=0.25):
-        """keys: (when, x out to his right, y of the ankle, z, toes down) for his right foot; the left is `half` a stride later, or its own."""
+    def feet(self, keys, loop=True, half=0.5, turn=None, knees=0.25, near=0.27):
+        """keys: (when, x out to his right, y of the ankle, z, toes down) for his right foot; the left is `half` a stride later, or its own.
+        `near`: an ankle comes no closer to its hip than this, or the knee has to whip round as it goes by."""
         ks = keys if isinstance(keys, dict) else {"n": keys, "p": [((k[0] + half) if loop else k[0], *k[1:]) for k in keys]}
         t = np.zeros(self.n) if turn is None else turn
         for s in "pn":
@@ -138,6 +139,12 @@ class Arc(Reach):
             pit = v[:, 3]
             # a foot on its toes has its ankle up
             at[:, 1] = np.maximum(at[:, 1], 0.0418 + 0.085 * np.sin(np.clip(pit, 0, 1.2)))
+            if near:
+                hip = fk(self.q, self.h)[1][:, ID["thigh" + s]]
+                d = at - hip
+                l = np.linalg.norm(d, axis=1, keepdims=True)
+                at = hip + d / np.maximum(l, 1e-6) * (near + 0.03 * np.log1p(np.exp((l - near) / 0.03)))
+                at[:, 1] = np.maximum(at[:, 1], 0.0418)
             self.place(s, at, pit, t, knees)
         return self
 
@@ -204,7 +211,7 @@ def pump(fwd, back, w=1.0):
     ]
 
 
-def stride(T, v, duty, front, rear, kick, knee, hip, bob, lean, twist, fwd, back, wide=0.098, land=-0.12, push=0.95, roll=0.05):
+def stride(T, v, duty, front, rear, kick, knee, hip, bob, lean, twist, fwd, back, wide=0.098, land=-0.12, push=0.95, roll=0.05, near=0.27):
     """One stride of running. T seconds, v heights a second. front / rear: how far ahead a foot lands and leaves behind.
     kick: how high the heel comes up behind; knee: how high the foot is under the lifted knee."""
     n = int(round(T * 30))
@@ -216,7 +223,7 @@ def stride(T, v, duty, front, rear, kick, knee, hip, bob, lean, twist, fwd, back
     k = v * T * d / (front + rear)
     front, rear = front * k, rear * k
     ft = [(0.0, wide, y, front, land), (d * 0.3, wide, y, front - (front + rear) * 0.3, 0.0), (d * 0.7, wide, y, front - (front + rear) * 0.7, 0.12), (d, wide, y + 0.05, -rear, push),
-          (d + s * 0.28, wide + 0.01, y + kick, -rear * 0.95, 1.25), (d + s * 0.55, wide, y + knee, front * 0.25, 0.55), (d + s * 0.8, wide, y + knee * 0.55, front * 1.02, 0.0)]
+          (d + s * 0.22, wide + 0.01, y + kick, -rear * 0.62, 1.25), (d + s * 0.55, wide, y + knee, -front * 0.2, 0.55), (d + s * 0.8, wide, y + knee * 0.55, front * 1.02, 0.0)]
     dn = d * 0.45
     up = d + s * 0.10
     m.body([(dn, 0.012, hip - bob, 0, lean * 0.55, 0, 0), (dn + 0.5, -0.012, hip - bob, 0, lean * 0.55, 0, 0), (up, 0, hip + bob, 0, lean * 0.55, 0, 0), (up + 0.5, 0, hip + bob, 0, lean * 0.55, 0, 0)], [(0, lean * 0.3, 0, 0)], [(0, lean * 0.15, 0, 0)])
@@ -225,7 +232,7 @@ def stride(T, v, duty, front, rear, kick, knee, hip, bob, lean, twist, fwd, back
     m.q[:, 0] = mul(mul(axis(Y, 0.55 * twist * np.cos(t)), m.q[:, 0]), axis(Z, roll * np.sin(t)))
     m.q[:, ID["spine"]] = mul(axis(Y, -0.95 * twist * np.cos(t - 0.12)), m.q[:, ID["spine"]])
     m.q[:, ID["chest"]] = mul(axis(Y, -0.75 * twist * np.cos(t - 0.2)), m.q[:, ID["chest"]])
-    m.feet(ft)
+    m.feet(ft, near=near)
     m.arms(pump(fwd, back), "same", True, 0.5)
     m.look((0, 1.0, 6))
     return m.out(True, (0.0, v))
@@ -241,7 +248,7 @@ def loops():
     n = 20
     m = Arc(n)
     m.body([(0.2, 0, 0.425, -0.05, 0.28, 0, 0), (0.45, 0, 0.455, -0.05, 0.28, 0, 0), (0.7, 0, 0.425, -0.05, 0.28, 0, 0), (0.95, 0, 0.455, -0.05, 0.28, 0, 0)], [(0, 0.10, 0.1, 0), (0.5, 0.10, -0.1, 0)], [(0, 0.05, 0.1, 0), (0.5, 0.05, -0.1, 0)])
-    m.feet([(0.0, 0.12, 0.05, -0.24, 0.55), (0.25, 0.12, 0.0418, -0.02, 0.15), (0.48, 0.12, 0.0418, 0.19, -0.1), (0.7, 0.13, 0.13, 0.05, 0.4), (0.88, 0.12, 0.10, -0.2, 0.7)])
+    m.feet([(0.0, 0.12, 0.045, -0.24, 0.35), (0.25, 0.12, 0.0418, -0.02, 0.15), (0.48, 0.12, 0.0418, 0.19, -0.1), (0.52, 0.12, 0.052, 0.215, -0.1), (0.7, 0.13, 0.14, 0.0, 0.35), (0.86, 0.12, 0.125, -0.255, 0.4), (0.95, 0.12, 0.075, -0.265, 0.4)])
     m.arms([(0.0, (-0.26, 0.72, 0.18), (-0.2, 0.5, 0.85), (0.3, -0.5, 0.8), (-0.6, -0.75, -0.3)), (0.5, (-0.22, 0.64, 0.24), (-0.1, 0.3, 0.95), (0.3, -0.6, 0.75), (-0.6, -0.75, -0.3))], "same", True, 0.5)
     m.look((0, 1.0, 6))
     o["a_back"] = m.out(True, (0.0, -1.25))
@@ -265,8 +272,8 @@ def side(n, v, hip, lean, wide, right, left):
     # One foot down for each half, like the strides ahead, so the two mix without a foot being asked for two things at once: the right
     # pushes out behind him, the left lands wide and he is drawn over it.
     R = 0.5 * v * n / 30 / 2
-    m.feet({"n": [(0.0, w - R, y, -0.02, 0.0), (0.25, w, y, -0.02, 0.0), (0.5, w + R, y, -0.02, 0.5), (0.66, w + R * 0.5, y + 0.075, -0.02, 0.5), (0.86, w - R * 0.8, y + 0.05, -0.02, 0.1)],
-            "p": [(0.5, w + R, y, 0.02, -0.05), (0.75, w, y, 0.02, 0.0), (0.0, w - R, y, 0.02, 0.3), (0.16, w - R * 0.6, y + 0.075, 0.03, 0.4), (0.36, w + R * 0.85, y + 0.05, 0.02, 0.0)]})
+    m.feet({"n": [(0.0, w - R, y, -0.02, 0.0), (0.25, w, y, -0.02, 0.0), (0.5, w + R, y, -0.02, 0.5), (0.66, w + R * 0.5, y + 0.075, -0.02, 0.5), (0.84, w - R * 1.0, y + 0.07, -0.02, 0.1), (0.94, w - R * 1.12, y + 0.03, -0.02, 0.05)],
+            "p": [(0.5, w + R, y, 0.02, -0.05), (0.75, w, y, 0.02, 0.0), (0.0, w - R, y, 0.02, 0.3), (0.16, w - R * 0.6, y + 0.075, 0.03, 0.4), (0.34, w + R * 1.0, y + 0.07, 0.02, 0.0), (0.44, w + R * 1.12, y + 0.03, 0.02, 0.0)]})
     m.arms(right, left, True)
     m.look((0.5, 0.8, 5))
     return m.out(True, (v, 0.0))
