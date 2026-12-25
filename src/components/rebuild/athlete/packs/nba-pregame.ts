@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "79669b6d",
-  bytes: 42349,
+  file: "2819b9c2",
+  bytes: 41743,
   like: {
     pg_quad: "i_shake",
     pg_toes: "i_bent",

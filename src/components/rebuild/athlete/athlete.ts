@@ -594,6 +594,8 @@ export interface Going {
   from?: readonly [x: number, z: number, yaw: number] | null;
   /** Football's arcade set: he gets about by the drawn strides and not the recordings ("heavy" = a lineman's). */
   arcade?: "light" | "heavy" | null;
+  /** A football runner's own ways of running, by the core stride each stands in for. */
+  run?: Readonly<Record<string, string>> | null;
   /** Basketball: which standing loop he settles into (or the ordinary one). */
   stand?: Move;
   /** The arcade way: which standing dribble, and how he guards and slides. */
@@ -887,9 +889,10 @@ export class Athlete {
     // (From one way of going into another over a few frames: a man being pushed about changes his mind all the time.)
     const e = g.snap || this.calm >= 1 ? 1 : 1 - Math.exp(-9 * g.dt);
     for (const m of this.ways) m.k *= 1 - e;
-    for (const [id, k, mirror] of of) {
+    for (const [gait, k, mirror] of of) {
+      const id = g.run?.[gait] ?? gait;
       let m = this.ways.find((x) => x.id === id && x.mirror === mirror);
-      if (!m) this.ways.push((m = { id, mirror, k: 0 }));
+      if (!m) this.ways.push((m = { id: id as (typeof this.ways)[number]["id"], mirror, k: 0 }));
       m.k += k * e;
     }
     this.ways = this.ways.filter((m) => m.k > 0.004);
