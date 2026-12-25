@@ -1,11 +1,7 @@
 {
  "j_sling": [],
- "j_heave": [
-  "ball 2.4 in between a hand and the ball (big man mirrored frame 5)"
- ],
- "j_pin": [
-  "ball 2.4 in between a hand and the ball (slight man frame 10)"
- ],
+ "j_heave": [],
+ "j_pin": [],
  "j_frog": [],
  "j_star": [],
  "j_heel": [],
@@ -15,8 +11,6 @@
  "j_lean": [],
  "j_oneleg": [],
  "j_apart": [],
- "j_double": [
-  "ball 3.4 in between a hand and the ball (slight man mirrored frame 8)"
- ],
+ "j_double": [],
  "j_logo": []
 }

@@ -20,6 +20,7 @@ import { CUT_GOOD, freeWindow, type Ent, type PlaySim, type Ring } from "@/lib/r
 import { ABOUT, bodyShapes, capGeometry, clothBump, fontOf, hangers, hangParts, TALL, HEAD_Y, HIP, isShared, makeBones, padBody, padBuild, paintAthlete, paintHelmet, paintPlayer, SHIN, standing, THIGH, type Bones, type Paint, type Stand } from "./body3d";
 import { arcadeFootball, RELEASE } from "@/components/rebuild/athlete/football-set";
 import { catch2, cheer2, COVER_TOP, cut2, drop2, DUO, duo2, lost2, pick2, press2, release2, score2, strip2, swat2, turn2 } from "./football-moves2";
+import { runKind, runOf, stance3, type RunKind } from "./football-moves3";
 import { has, likeOf, packsSoon, ready } from "@/components/rebuild/athlete/packs";
 import { ballMove, beatenMove, bobbles, breakMove, CATCH_AT, catchMove, cheer, dropMove, gesture, idle, isFootballMove, LAID_OUT, lockMove, missMove, ONE_HAND, releaseMove, rushMove, scoreMove, staggerMove, stance, swatMove, tackleMove, throwMove, TUCK, WAIST_UP, type Man } from "./football-moves";
 import type { FootballMove } from "../athlete/football-data";
@@ -1426,6 +1427,16 @@ export class Rig {
     const right = (e.x > HALF) === Math.cos(e.dir) >= 0;
     return hash(this.seed % 9973, Math.round(e.sx * 3)) < 0.75 ? (right ? 1 : 0) : 1;
   }
+  /** How he is running with the ball: what kind of running it is, since when, and the strides that go with it. */
+  runs: { kind: RunKind; at: number; from: number; ways: Readonly<Record<string, string>> } | null = null;
+  /** Asked every frame while he has it. He keeps one way of running for most of a second at least. */
+  runsWith(e: Ent, now: number, when: number, n: { near: number; past: number; goal: number; line: number }) {
+    const was = this.runs;
+    const from = was?.from ?? now;
+    const kind = runKind({ ...n, heavy: this.big, long: now - from }, was?.kind);
+    if (was && (was.kind === kind || now - was.at < 0.7)) return;
+    this.runs = { kind, at: now, from, ways: runOf(kind, this.about(e), this.big, when) };
+  }
   /** What there is to know about him when a move is picked. */
   about(e: Ent): Man {
     const a = (e.p.a ?? {}) as Partial<Record<string, number>>;
@@ -1587,7 +1598,7 @@ export class Rig {
     this.vy += (vl * on - this.vy) * Math.min(1, o.dt * 10);
     // (Arcade: once it is blown dead he stands up, whatever he was doing.)
     const low = arcadeFootball() && sim.result ? false : fight || beaten || (e.side === "d" && !pre && o.speed < 4.5 && !down) || (set && e.side === "d");
-    ath.move({ dt: o.dt, vf: vf * on, vl: vl * on, af: af * 0.8, al: al * 0.8, low, ball: false, snap: this.freshBody, clock: o.clock, seed: (this.seed % 97) / 97, turn: -turn(this.face, e.dir), rate: 12, from: this.from, arcade: arcadeFootball() ? (this.big ? "heavy" : "light") : null });
+    ath.move({ dt: o.dt, vf: vf * on, vl: vl * on, af: af * 0.8, al: al * 0.8, low, ball: false, snap: this.freshBody, clock: o.clock, seed: (this.seed % 97) / 97, turn: -turn(this.face, e.dir), rate: 12, from: this.from, arcade: arcadeFootball() ? (this.big ? "heavy" : "light") : null, ...(this.runs && o.hasBall ? { run: this.runs.ways } : {}) });
     // (Also the frame after: he steps back on to the game's own ground.)
     ath.turning = !!own || this.wasOwn;
     this.wasOwn = !!own;
@@ -2417,6 +2428,11 @@ export class Stage {
 
   /** How he holds himself just now, and the small moves that come out of it. */
   private poise(sim: PlaySim, e: Ent, r: Rig) {
+    if (arcadeFootball() && sim.ball.held === e.id && !sim.ball.air && (sim.phase === "run" || (sim.phase === "live" && e !== sim.qb)) && !sim.result?.td) {
+      let near = 99;
+      for (const x of sim.ents) if (x.side !== e.side && x.pose !== "down") near = Math.min(near, Math.hypot(x.x - e.x, x.y - e.y));
+      r.runsWith(e, this.now, this.when(sim, r), { near, past: e.y, goal: 100 - sim.o.los - e.y, line: Math.min(e.x, HALF * 2 - e.x) });
+    } else if (r.runs && !sim.result?.td) r.runs = null;
     // (Which way round he stood: he stays that way.)
     if (r.held) r.was = r.held;
     r.held = null;
@@ -2427,10 +2443,14 @@ export class Stage {
     if (pre) {
       r.locked = "";
       r.apart = false;
-      if (e.pose !== "set" || r.going) return;
+      // (The front is down as rushing before the ball is snapped. Arcade: it lines up like everybody else.)
+      if ((e.pose !== "set" && !(arcadeFootball() && e.pose === "rush" && e.role.startsWith("DL"))) || r.going) return;
       if (e.id === "H") r.held = { id: "kkHold", flip: false };
       else if (e.role === "K") r.held = { id: sim.byId.has("H") ? "kkReady" : "kkPReady", flip: false };
-      else r.held = stance(e.role, e.side, m, n, { wide: line, deep: Math.abs(e.y), under: e.y > -2.5, left: (e.x < HALF) === Math.cos(e.dir) >= 0 });
+      else {
+        const at = { wide: line, deep: Math.abs(e.y), under: e.y > -2.5, left: (e.x < HALF) === Math.cos(e.dir) >= 0, goal: 100 - sim.o.los };
+        r.held = stance3(e.role, e.side, m, n, at) ?? stance(e.role, e.side, m, n, at);
+      }
       // Now and then somebody has something to say.
       const every = e.role === "QB" ? 5 : 8;
       const beat = Math.floor((this.now + (m.seed % 50) / 10) / every);

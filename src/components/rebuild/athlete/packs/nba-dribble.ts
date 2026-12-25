@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "4c28947d",
-  bytes: 34999,
+  file: "6fd92f89",
+  bytes: 34773,
   like: {
     m_xlow: "m_cross",
     m_xwide: "m_cross",
