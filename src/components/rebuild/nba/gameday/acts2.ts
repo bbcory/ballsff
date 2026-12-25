@@ -82,6 +82,9 @@ export const POOLS = {
   passNear: ["p_hand", "p_shovel"],
   passBack: ["p_back", "p_drop"],
   passLob: ["p_lob", "p_over"],
+  // (Pack nba-lobs.) Up off the backboard, and going up for a lob.
+  passGlass: ["p_glass", "p_glass2", "p_glass"],
+  takeLob: ["c_lob", "c_lob1", "c_lob"],
   passOne: ["p_one", "p_push", "p_scoop"],
   passLook: ["p_nolook", "p_back"],
   // Catches: standing, on the run, off to one side, up high, big men, and a ball that is simply there.
@@ -184,6 +187,7 @@ const TO_RIGHT = new Set(["p_bounce1", "p_drop"]);
 export function passPool(side: number, far: number, hands: number, st?: string, going = 0): Pool {
   const a = Math.abs(side);
   if (st === "onehand" && a < 0.7) return "passOne";
+  if (st === "glass") return "passGlass";
   if (st === "nolook") return "passLook";
   // (Further round than he can throw it across himself.)
   if (a > 1.85) return "passBack";
