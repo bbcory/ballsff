@@ -78,7 +78,8 @@ moment (it looks like the hit stopping the picture) so that press can get there,
 after contact doesn't count for either player.
 - A contact holds 0.34 s at most, a landing ball 0.5 s. The length follows the line: its usual delay and how uneven it is, counting presses
   that came after the whistle too. A landing ball stops waiting as soon as the presses it waits for are in.
-- The host's own picture runs a little late too (`SHARE`), so every ball and every hit waits at least that long for his press.
+- The host's own picture runs late too, as late as the far player's line, 150 ms at most (`HOST_LATE_MOST`; 0.075 puts back how it was).
+  Arcade matches only, nothing on a good line. His own man and buttons react at once. Set for testing, not Cory's final word. So every ball and every hit waits at least that long for his press.
 - A turn of the stick goes out at once (at most every 60 ms), a held stick every 140 ms.
 - A defender's phone is told when his own man is about to meet the runner. Without it the CUT / POWER cue never showed on the far phone
   (found Dec 25, 2026).
@@ -88,16 +89,16 @@ No delay (the all-modes chat, 841 matches a line, give or take 3 points): far pl
 With delay (226 matches a line, give or take 6):
 | Each way | Host's picture late by at most | Far player wins |
 |---|---|---|
-| 75 ms | 75 ms, as it is set | 38% |
+| 75 ms | 75 ms, as it was | 38% |
 | 75 ms | 117 ms | 43% |
-| 75 ms | 150 ms (the whole trip) | 51% |
-| 150 ms | 75 ms, as it is set | 30% |
+| 75 ms | 150 ms (the whole trip), as it is set | 51% |
+| 150 ms | 75 ms, as it was | 30% |
 | 150 ms | 117 ms | 40% |
-| 150 ms | 150 ms | 37% |
+| 150 ms | 150 ms, as it is set | 37% |
 
 Of the far player's presses, 97% of catches, 84% of swats and 88% of picks count at 75 ms each way, and 95%, 81% and 86% at 150.
 Every press that was refused with the ball up had been made after the ball landed on his own screen, mostly on short throws.
-**Neither delay target is met as it is set.** A later picture for the host (`SHARE`) meets the first and comes close to the second. The earlier 51.7% and 43.3% came from a model that skipped
+**As it is set the first delay target is met (45 to 55%), the second (40%) not quite.** The earlier 51.7% and 43.3% came from a model that skipped
 the far phone's copy of the down, so don't use them.
 
 ## The meter

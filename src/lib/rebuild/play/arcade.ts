@@ -106,11 +106,17 @@ export const BALL_MORE = 0.09;
 export const graceFor = (roundTrip: number, uneven = 0) => Math.max(0.05, Math.min(GRACE_MAX, (Number.isFinite(roundTrip) ? roundTrip : 0.15) + Math.max(0.035, uneven * 2.5)));
 
 /**
- * Online, the phone that runs the down (the host): it sees the game a little late too, so the far player isn't the only one.
- * `on: false` turns it off. Seconds there and back: none on a line better than `floor`, else `part` of the far phone's delay,
- * never more than `most`.
+ * The latest the host's own picture may run (seconds). THE number to change: 0.15 shares the whole delay of a line up to 150 ms there
+ * and back, 0.075 is how it was before Dec 25, 2026. Set for testing; Cory decides after feeling it.
  */
-export const SHARE = { on: true, floor: 0.04, part: 0.5, most: 0.075 } as const;
+export const HOST_LATE_MOST = 0.15;
+/**
+ * Online, the phone that runs the down (the host): it sees the game a little late too, so the far player isn't the only one.
+ * `on: false` turns it off. Seconds there and back: none on a line better than `floor`, else `part` of the far phone's delay
+ * (all of it at 0.15, half at 0.075),
+ * never more than `most`. Arcade matches only.
+ */
+export const SHARE = { on: true, floor: 0.04, part: HOST_LATE_MOST / 0.15, most: HOST_LATE_MOST } as const;
 /** Steps the host's picture runs late on the next down. Set between downs only, a step or two at a time, and a wobble of one step is ignored. */
 export function nextLate(now: number, roundTrip: number): number {
   if (!SHARE.on || !Number.isFinite(roundTrip)) return 0;

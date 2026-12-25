@@ -6,7 +6,7 @@ import type { RebuildPack } from "../pack";
 import { newSave, rosterOf } from "../season";
 import type { AttrKey, Player } from "../types";
 import { pickOffPlay } from "./ai";
-import { BEATS, bookHeat, cleanHeat, cpuFires, graceFor, hearLag, heatAfter, newLag, nextLate, SHAPE, startOf } from "./arcade";
+import { BEATS, bookHeat, cleanHeat, cpuFires, graceFor, hearLag, HOST_LATE_MOST, heatAfter, newLag, nextLate, SHAPE, startOf } from "./arcade";
 import { DEF_LOOKS, PASS_PLAYS, RUN_PLAYS } from "./design";
 import { applyDown, applyFourth, applyTryKick, cleanRules, DEFAULT_RULES, matchOutcome, newMatch, TRY_AT, tryOptions } from "./match";
 import { acceptInput, applySnapshot, hostView, makeMirror, pingFor, pingSnap, snapshotOf, STICK_EVERY, stickOut, type NetInput } from "./net";
@@ -491,15 +491,15 @@ describe("arcade football over a slow line, with the real messages", () => {
 });
 
 describe("arcade football online: the host sees it a little late too", () => {
-  it("how late: nothing on a good line, half the delay, 75 ms at most, and it never swings", () => {
+  it("how late: nothing on a good line, as late as the far phone, 150 ms at most, and it never swings", () => {
     let n = 0;
     for (let i = 0; i < 9; i++) n = nextLate(n, 0.15);
-    expect(n).toBe(4); // 67 ms: it climbs two steps a down, and the last single step is left alone as a wobble
+    expect(n).toBe(8); // 133 ms: it climbs two steps a down, and the last single step is left alone as a wobble
     for (let i = 0; i < 9; i++) n = nextLate(n, 0.6);
-    expect(n).toBeLessThanOrEqual(5); // never more than 75 ms, however bad the line
+    expect(n).toBeLessThanOrEqual(HOST_LATE_MOST * 60); // never more than the cap, however bad the line
     // A line that jumps about between downs moves it by nothing at all.
     for (const rt of [0.13, 0.16, 0.12, 0.17]) expect(nextLate(n, rt)).toBe(n);
-    expect(nextLate(n, 0.03)).toBe(2);
+    expect(nextLate(n, 0.03)).toBe(6);
     expect(nextLate(0, 0.035)).toBe(0);
     expect(nextLate(3, NaN)).toBe(0);
   });
