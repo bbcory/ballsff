@@ -51,6 +51,9 @@ These only draw: no rating, result or online game reads them. With arcade off bo
   picks his skin. Read by eye off the headshots the app shows (Dec 25, 2026). To fix a man, change his code in
   `scripts/rebuild-nfl/looks/read.txt` and run `make.ts` (or change his line, but the next `make.ts` writes over it).
   Gloves follow his position (quarterbacks and kickers bare); dark visors (`gear.txt`) come from general knowledge, not photos.
+- **Tattoos (both sports):** `src/lib/rebuild/ink-data.ts` says only who has some, where and how much; what is drawn is always our own
+  mix, picked by his id (`inkFor` in `arcade-ink.ts`). Names and codes are in `scripts/rebuild-nfl/looks/ink.txt`, made into the file by
+  `ink.ts`. Shoulders (NBA) and necks were seen on headshots; forearms and every NFL arm are general knowledge. No line = bare arms.
 - **No line:** a real man gets one plain look. A made-up rookie borrows a line by his id, always the same one.
 - **Skin** is written as the photo shows it and made deeper for the arcade man by `arcadeSkin`, because his lights brighten it.
 - **New season:** `sheet.ts` lays out the photos 40 at a time (they are never saved in the repo), somebody writes the codes in

@@ -14,6 +14,7 @@ import { BADGES } from "./nba/engine/badges";
 import { ANIMS as FANIMS } from "./nfl/engine/anims";
 import { BADGES as FBADGES } from "./nfl/engine/badges";
 import { hotOf } from "./nba/engine/slices";
+import { GLYPHS } from "@/components/career/glyphs";
 
 const ALL: BuilderTable[] = [...CAREER_POSITIONS.nba.map((p) => TABLES[p as keyof typeof TABLES]), ...Object.values(tables())];
 const nba = (t: BuilderTable) => (CAREER_POSITIONS.nba as string[]).includes(t.pos);
@@ -317,6 +318,30 @@ describe("building it by hand", () => {
       for (const x of attrsOf(t)) expect(done.ceil[x]!, `${t.pos} ${x}`).toBeGreaterThanOrEqual(mine.ceil[x]!);
       expect(left(t, done), t.pos).toBeGreaterThanOrEqual(0);
       expect(left(t, done), t.pos).toBeLessThan(poolOf(t, blank) * 0.05);
+    }
+  });
+});
+
+describe("telling abilities apart", () => {
+  const every = (t: BuilderTable) => [...t.pies.skill.flatMap((s) => [s.main, s.alt!.main, s.alt!.pure, s.second!, s.alt!.second]), ...t.pies.body.map((s) => s.main)];
+  it("no two at a position share a name or an icon, and every icon can be drawn", () => {
+    for (const t of ALL) {
+      const list = every(t);
+      expect(new Set(list.map((a) => a.name)).size, t.pos).toBe(list.length);
+      expect(new Set(list.map((a) => a.icon)).size, t.pos).toBe(list.length);
+      for (const a of list) expect(GLYPHS[a.icon], `${t.pos} ${a.name}: ${a.icon}`).toMatch(/^M/);
+    }
+  });
+  it("says what each one does, in the game's own numbers, and what fills it", () => {
+    for (const t of ALL) {
+      for (const a of every(t))
+        for (const tier of [1, 5]) {
+          const fx = t.effects(a.id, tier);
+          expect(fx.length, `${t.pos} ${a.id}`).toBeGreaterThan(0);
+          for (const x of fx) expect(x.label.length > 3 && !/NaN|undefined|Infinity/.test(x.v), `${t.pos} ${a.id} ${x.label} ${x.v}`).toBe(true);
+        }
+      for (const s of t.pies.skill) expect(t.fills(s.k).length, `${t.pos} ${s.k}`).toBeGreaterThan(0);
+      expect(t.lasts(5)).toMatch(/snaps|seconds/);
     }
   });
 });

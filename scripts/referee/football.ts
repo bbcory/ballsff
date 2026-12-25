@@ -23,6 +23,9 @@ const hyp = Math.hypot;
 const ONTIME = process.env["ONTIME"] ?? "";
 const STICK = new Set(["moveQb", "steerDir", "moveDef"]);
 const kindOf = (a: string) => (STICK.has(a) ? "steer" : a === "throwAt" || a === "throwAway" ? "throw" : "press");
+/** LEND=react|miss|wrong|timing : the `slower` player has the good one's numbers for these, to see where the gap comes from. */
+const LEND = process.env["LEND"] ?? "";
+for (const k of LEND.split(",").filter(Boolean)) (SKILL.slower as any)[k] = (SKILL.good as any)[k];
 class Person {
   log: Seen[] = [];
   react = 0.25;
@@ -331,7 +334,7 @@ export function pairing(a: Level, b: Level, n: number, seed0: number, far = 0) {
     pts[0]! += me; pts[1]! += he; asks[0]! += g.asks[seat]!; asks[1]! += g.asks[1 - seat]!;
   }
   const p = (w + t / 2) / n, e = 1.96 * Math.sqrt((p * (1 - p)) / n);
-  return `${SHARE ? `[near player ${SHARE * 1000} ms late too] ` : ""}${ONTIME ? `[on time: ${ONTIME}] ` : ""}${EDGE ? `[${EDGE} places worse] ` : ""}${a}${far > 0 ? ` (${far * 1000} ms there and back)` : ""} v ${b}${far < 0 ? ` (${-far * 1000} ms there and back)` : ""}: ${(p * 100).toFixed(1)}% (±${(e * 100).toFixed(1)})  won ${w} lost ${l} tied ${t} | points ${(pts[0]! / n).toFixed(1)}-${(pts[1]! / n).toFixed(1)} | ${(downs / n).toFixed(0)} downs of ${(time / downs).toFixed(1)} s | lead changes ${(swaps / n).toFixed(2)}, within 7: ${((close / n) * 100).toFixed(0)}% | seconds between cues answered or missed ${(time / asks[0]!).toFixed(1)} / ${(time / asks[1]!).toFixed(1)}`;
+  return `${LEND ? `[slower borrows: ${LEND}] ` : ""}${SHARE ? `[near player ${SHARE * 1000} ms late too] ` : ""}${ONTIME ? `[on time: ${ONTIME}] ` : ""}${EDGE ? `[${EDGE} places worse] ` : ""}${a}${far > 0 ? ` (${far * 1000} ms there and back)` : ""} v ${b}${far < 0 ? ` (${-far * 1000} ms there and back)` : ""}: ${(p * 100).toFixed(1)}% (±${(e * 100).toFixed(1)})  won ${w} lost ${l} tied ${t} | points ${(pts[0]! / n).toFixed(1)}-${(pts[1]! / n).toFixed(1)} | ${(downs / n).toFixed(0)} downs of ${(time / downs).toFixed(1)} s | lead changes ${(swaps / n).toFixed(2)}, within 7: ${((close / n) * 100).toFixed(0)}% | seconds between cues answered or missed ${(time / asks[0]!).toFixed(1)} / ${(time / asks[1]!).toFixed(1)}`;
 }
 if (import.meta.main) {
   const [a = "good", b = "masher", n = "200", s = "880000", far = "0"] = process.argv.slice(2);

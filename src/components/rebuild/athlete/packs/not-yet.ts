@@ -3,6 +3,7 @@ export default {
   "nfl-catches": ["ctLace", "ctHip", "ctDropIn", "ctThief", "ctAbove", "ctBackHip", "ctSwing"],
   "nfl-cheer": ["clTurnPoint", "clNoNo", "clFan"],
   "nfl-coverage": ["swJab", "cvRide", "ctPickSky", "ctPickLow"],
+  "nfl-jukes2": ["spin6R"],
   "nfl-knockouts": ["koWheel", "koWheelb", "koPinch", "koPinchb", "koPinchc", "koTruck", "koUpSlow"],
   "nfl-pregame": ["pgQuad", "pgCoin"],
   "nfl-routes": ["rlUnder", "rlSell"],
