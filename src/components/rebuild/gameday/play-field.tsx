@@ -237,7 +237,7 @@ export function PlayField({
    * his own feet and a CUT button, the ball is snapped for him once `ready` is true, and the run controls only
    * appear when the ball is his. Left out, nothing on this screen changes.
    */
-  career?: { me: string; /** Painted on the ground under him while his takeover is on (career/takeover.tsx). */ under?: { key: string; canvas: HTMLCanvasElement; color: string } | undefined; job: "qb" | "skill" | "def"; step: () => void; /** Arcade: nothing the person does matters any more this down, so it is hurried along. */ idle?: (() => boolean) | undefined; /** Which version of each move a player uses (stage3d.ts `anims`). */ anims?: Record<string, Partial<Record<string, string>>> | undefined; /** What players wear beyond the kit, by player id (gear3d.ts). */ gear?: Record<string, Record<string, string>> | undefined; /** Created players' own skin and hair, by player id. */ looks?: Record<string, HeadLook> | undefined } | undefined;
+  career?: { me: string; /** Painted on the ground under him while his takeover is on (career/takeover.tsx). */ under?: { key: string; canvas: HTMLCanvasElement; color: string } | undefined; /** The move he makes of it, on the snap it comes on for (comes-on.ts). */ comes?: string | undefined; job: "qb" | "skill" | "def"; step: () => void; /** Arcade: nothing the person does matters any more this down, so it is hurried along. */ idle?: (() => boolean) | undefined; /** Which version of each move a player uses (stage3d.ts `anims`). */ anims?: Record<string, Partial<Record<string, string>>> | undefined; /** What players wear beyond the kit, by player id (gear3d.ts). */ gear?: Record<string, Record<string, string>> | undefined; /** Created players' own skin and hair, by player id. */ looks?: Record<string, HeadLook> | undefined } | undefined;
   /** The down being played. A new object = a new down. */
   sim: PlaySim | null;
   kit: Kit;
@@ -767,6 +767,7 @@ export function PlayField({
         flip: onD,
         me: cb.current.career?.me,
         under: cb.current.career?.under,
+        comes: cb.current.career?.comes,
         cut: cb.current.career?.job === "skill" && s.phase === "live" && !cb.current.calling ? s.nextBreak() : undefined,
         aim: aim && t?.kind === "aim" ? { x: aim.x, y: aim.y, kind: aim.kind, on: aim.on, free: freeAim.current, settle: Math.min(1, (now - t.dragAt) / 450), pull: [t.x, t.y, t.cx, t.cy] as [number, number, number, number] } : undefined,
       };

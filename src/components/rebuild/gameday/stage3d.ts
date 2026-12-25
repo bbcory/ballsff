@@ -2426,6 +2426,20 @@ export class Stage {
     mat.opacity = alpha;
   }
 
+  /** A Career player's takeover has just come on: he makes something of it, once, before the snap and only if nothing else is going on. */
+  private came: { sim: PlaySim; at: [number, number] } | null = null;
+  private comesOn(sim: PlaySim, me: string, id: string | undefined) {
+    const r = this.rigs.get(me);
+    if (!r || !arcadeFootball() || !this.real) return;
+    if (/^to[A-Z]/.test(r.doing)) {
+      // (The snap, or a thumb that walks him somewhere, ends it there and then.)
+      if (sim.phase !== "pre" || !this.came || Math.hypot(r.spot[0] - this.came.at[0], r.spot[1] - this.came.at[1]) > 0.3) r.quit();
+      return;
+    }
+    // (Not with his hands under the center, not on his way to his spot, and only once it is here to be shown.)
+    if (!id || this.came?.sim === sim || sim.phase !== "pre" || r.going || r.held?.id === "stQbUnder" || !has(id, "nfl")) return;
+    if (r.show(id, { in: 0.22, out: 0.3 })) this.came = { sim, at: [...r.spot] };
+  }
   /** A career player's takeover: its emblem on the grass under him, turning toward the camera's up. */
   private under: { key: string; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; in: number } | null = null;
   private paintUnder(e: Ent | undefined, art: { key: string; canvas: HTMLCanvasElement; color: string } | undefined, clock: number, dt: number) {
@@ -4127,6 +4141,7 @@ export class Stage {
       this.ring(mine.x, mine.y, 1.4, onD ? 0x5ad1ff : 0xffffff, 0.16, true);
     }
     this.paintUnder(own, o.under, o.clock, dt);
+    if (o.me) this.comesOn(sim, o.me, o.plain ? undefined : o.comes);
     // Stars: a thin gold ring at their feet.
     if (sim.phase !== "done") for (const e of sim.ents) if (e.ab && !(o.under && e.id === o.me)) this.ring(e.x, e.y, 1.22, 0xffd21f, 0.7);
     // The slingshot's landing spot.

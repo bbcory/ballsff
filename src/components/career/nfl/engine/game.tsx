@@ -24,6 +24,7 @@ import { alwaysOn, badgeName, badgeOfPerk, PERKS } from "@/lib/career/nfl/engine
 import type { DownReport } from "@/lib/career/nfl/engine/down";
 import { CareerSession, gradeOf, type Beat } from "@/lib/career/nfl/engine/session";
 import { SKILL } from "@/lib/career/nfl/engine/slices";
+import { comesOn } from "@/components/rebuild/gameday/comes-on";
 import type { GameScreenProps } from "../../slots";
 import { groundArt, sliceIndex, TakeoverCall, TakeoverMeter } from "../../takeover";
 
@@ -135,7 +136,8 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   const own = sess.sig?.icon ? { name: sess.sig.name, icon: sess.sig.icon, i: sliceIndex(SKILL[pos], sess.sig.slice), note: sess.sig.note ?? "" } : null;
   const lit = !!beat?.hot;
   const under = useMemo(() => (lit && own ? groundArt(own.icon, own.i) : undefined), [lit, own?.icon, own?.i]);
-  const career = useMemo(() => (down ? { me: sess.me.id, under, job, step: () => down.step(), idle: () => down.idle, anims: sess.anims, gear, looks } : undefined), [down, sess, job, gear, looks, under]);
+  const comes = beat?.lit ? comesOn(pos, sess.sig?.slice) : undefined;
+  const career = useMemo(() => (down ? { me: sess.me.id, under, comes, job, step: () => down.step(), idle: () => down.idle, anims: sess.anims, gear, looks } : undefined), [down, sess, job, gear, looks, under, comes]);
   // After a down, move on by itself if the person doesn't.
   useEffect(() => {
     if (stage !== "after" || !rep) return;
