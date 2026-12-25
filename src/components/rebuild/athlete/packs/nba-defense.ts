@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "db0c3cf9",
-  bytes: 53371,
+  file: "99ef5a8d",
+  bytes: 53377,
   like: {
     gd_high: "guard",
     gd_low: "guard",

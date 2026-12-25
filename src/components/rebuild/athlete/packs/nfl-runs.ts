@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "07317ad9",
-  bytes: 39581,
+  file: "3da8d5cc",
+  bytes: 39194,
   like: {
     rnHigh: "goRun",
     rnLow: "goRun",

@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "284c3a2c",
-  bytes: 24553,
+  file: "420d0d66",
+  bytes: 25697,
   like: {
     stOlRock: "stOl3",
     stOlSit: "stOl2",

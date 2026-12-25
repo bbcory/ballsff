@@ -24,7 +24,9 @@ def st(id_, like, title):
 def rest(m, s, place, fingers, palm, elbow):
     """One hand held somewhere, on a man standing straight (drawn as his left)."""
     x = ON(s)
-    m.hand(s, *[[(0, tuple(np.array(v, float) * x))] for v in (place, fingers, palm, elbow)])
+    # (It goes with him as he shifts: a hand on a hip that stays put while the hip moves is not on it.)
+    p = np.array(place, float) * x + (m.h - m.h.mean(0)) * [1.0, 1.0, 1.0]
+    m.hand(s, p, *[[(0, tuple(np.array(v, float) * x))] for v in (fingers, palm, elbow)])
 
 
 FEET = lambda wide, stag=0.0, back=0.0, out=0.35: dict(p=(wide, ANK, stag, 0.0, out), n=(wide, ANK, -stag, back, out))
@@ -33,16 +35,15 @@ HAND_HIP = ((0.165, 0.60, 0.035), (-0.55, -0.55, 0.6), (-0.75, 0.25, -0.6), (1, 
 
 
 # ── the offensive line ──────────────────────────────────────────────────────
-@st("stOlRock", "stOl3", "Lineman, hand down, rocking")
+@st("stOlRock", "stOl3", "Lineman, hand down, tail high")
 def _():
-    return astand.line("R", 0.41, 1.16, 0.25, 0.034, 1, 54, head=0.7, ph=0.8)
+    return astand.front("n", 0.475, 1.38, 0.215, 0.07, 54, 0.030, (0.32, 0.72, 0.02), 0.6, 0.36)
 
 
-@st("stOlSit", "stOl2", "Lineman, sits back, hands on his knees")
+@st("stOlSit", "stOl2", "Lineman, forearms across his thighs")
 def _():
-    m = loops(58, lambda a: dict(h=(0.016 * s_(a), 0.40 + 0.012 * s_(2 * a), -0.12), t=(0.55, 0.04 * s_(a), 0), b=(0.02, 0, 0), eye=(1.4 * s_(a), 0.95, 5), **FEET(0.26, 0.03)))
-    knee(m, "p", 0.22), knee(m, "n", 0.22)
-    return m.out()
+    # sat back, hands hanging together in the middle
+    return loops(58, lambda a: dict(h=(0.018 * s_(a), 0.385 + 0.012 * s_(2 * a), -0.13), t=(0.86, 0.05 * s_(a), 0), b=(0.10, 0, 0), eye=(1.4 * s_(a), 0.85, 5), **FEET(0.275, 0.03), **BOTH((0.10, 0.675, 0.335), (-0.25, -0.2, 0.95), (-0.5, -0.8, -0.2), (1, 0.15, -0.1)))).out()
 
 
 @st("stOlPoint", "stOl2b", "Lineman, points out his man")
@@ -53,15 +54,17 @@ def _():
     return m.out()
 
 
-@st("stOlLoose", "stOl2", "Lineman, up, arms hanging")
+@st("stOlLoose", "stOl2", "Lineman, up, one hand on a knee, the other back")
 def _():
-    return loops(44, lambda a: dict(h=(0.045 * s_(a), 0.455 + 0.014 * abs(s_(a)), -0.05), t=(0.58, 0.12 * s_(a), 0), b=(0.14, -0.12 * s_(a), 0), eye=(0.6 * s_(a), 0.85, 5), **FEET(0.225, 0.06), **BOTH((0.255, 0.56, 0.17), (0.05, -0.75, 0.65)))).out()
+    m = loops(44, lambda a: dict(h=(0.03 * s_(a), 0.445 + 0.014 * abs(s_(a)), -0.06), t=(0.66, 0.09 * s_(a), -0.12), b=(0.12, -0.09 * s_(a), -0.10), eye=(0.8 + 0.6 * s_(a), 0.85, 5), r=(0.285, 0.665, -0.13 + 0.03 * s_(a)), rf=(0.1, -0.35, 0.93), re=(0.7, 0.25, -0.75), l=(0.25, 0.55, 0.15), **FEET(0.23, 0.10, 0.4)))
+    knee(m, "p", 0.30)
+    return m.out()
 
 
-@st("stTe", "stOl3b", "Tight end, hand down, ready to go")
+@st("stTe", "stOl3b", "Tight end, hand down, arm cocked back")
 def _():
     # a sprinter's stagger, tail up, eyes downfield
-    return astand.front("n", 0.425, 1.02, 0.155, 0.17, 46, 0.026, (0.24, 0.60, 0.16), 0.9, 0.36)
+    return astand.front("n", 0.465, 1.12, 0.135, 0.19, 46, 0.026, (0.27, 0.72, -0.17), 1.0, 0.36)
 
 
 # ── the defensive front ─────────────────────────────────────────────────────
@@ -81,7 +84,7 @@ def _():
 
 @st("stDlGoal", "stDl4", "Goal line, down in the dirt")
 def _():
-    return astand.front("pn", 0.305, 1.12, 0.235, 0.03, 48, 0.014, None, 0.3, 0.38)
+    return astand.front("pn", 0.275, 1.28, 0.30, 0.0, 34, 0.030, None, 0.15, 0.42)
 
 
 @st("stDlUp", "stEdge", "End, standing up, hands ready")
@@ -89,17 +92,17 @@ def _():
     return loops(34, lambda a: dict(h=(0.03 * s_(a), 0.44 + 0.016 * s_(2 * a), 0.0), t=(0.50, 0.08 * s_(a), 0.12), b=(0.14, -0.08 * s_(a), 0), eye=(1.2, 0.85, 4), p=(0.16, ANK, 0.15, 0, 0.1), n=(0.17, ANK, -0.16, 0.7, 0.2), **BOTH((0.19, 0.70 + 0.02 * s_(2 * a), 0.25), (0.0, 0.55, 0.83), (-0.5, -0.3, 0.8), (1, -0.45, -0.3)))).out()
 
 
-@st("stDlTwitch", "stDl3b", "Hand down, the other one twitching")
+@st("stDlTwitch", "stDl3b", "Hand down, the other one up and ready")
 def _():
-    return astand.front("n", 0.39, 1.06, 0.19, 0.12, 30, 0.026, (0.25, 0.68, 0.17), 0.6, 0.34)
+    return astand.front("n", 0.41, 0.98, 0.20, 0.10, 30, 0.026, (0.27, 0.86, 0.20), 0.7, 0.33)
 
 
 # ── linebackers ─────────────────────────────────────────────────────────────
-@st("stLbHips", "stLb2", "Linebacker, hands on hips, reads it")
+@st("stLbHips", "stLb2", "Linebacker, a hand up, makes the call")
 def _():
-    m = loops(70, lambda a: dict(h=(0.030 * s_(a), 0.490 + 0.008 * s_(2 * a), -0.01), t=(0.16, 0.06 * s_(a), 0), b=(0.04, -0.08 * s_(a), 0), eye=(2.2 * s_(a), 0.95, 5), **FEET(0.19, 0.03)))
-    for s in "pn":
-        rest(m, s, *HAND_HIP)
+    m = loops(70, lambda a: dict(h=(0.030 * s_(a), 0.488 + 0.008 * s_(2 * a), -0.01), t=(0.18, 0.06 * s_(a), 0.12), b=(0.04, -0.08 * s_(a), 0), eye=(2.0 + 0.8 * s_(a), 0.95, 5), **FEET(0.19, 0.03)))
+    rest(m, "p", *HAND_HIP)
+    rest(m, "n", (0.205, 0.93, 0.07), (-0.15, 0.97, 0.1), (-0.95, -0.1, 0.2), (1, -0.6, -0.1))
     return m.out()
 
 
@@ -112,12 +115,12 @@ def _():
 @st("stLbBlitz", "stLb3", "Linebacker, showing blitz")
 def _():
     # up on the line, leaning over his front foot, fists going
-    return loops(28, lambda a: dict(h=(0.02 * s_(a), 0.415 + 0.018 * s_(2 * a), 0.05 + 0.025 * s_(a)), t=(0.66, 0.06 * s_(a), 0), b=(0.14, 0, 0.10 * s_(a)), eye=(0.4 * s_(a), 0.8, 4), p=(0.15, ANK, 0.17, 0, 0.1), n=(0.16, ANK, -0.17, 0.9, 0.15), l=(0.20, 0.66, 0.24 - 0.05 * s_(a)), r=(0.23, 0.62, 0.10 + 0.07 * s_(a)), lf=(-0.1, 0.5, 0.85), rf=(-0.1, 0.4, 0.9))).out()
+    return loops(28, lambda a: dict(h=(0.02 * s_(a), 0.415 + 0.018 * s_(2 * a), 0.05 + 0.025 * s_(a)), t=(0.66, 0.06 * s_(a), 0), b=(0.14, 0, 0.10 * s_(a)), eye=(0.4 * s_(a), 0.8, 4), p=(0.15, ANK, 0.17, 0, 0.1), n=(0.16, ANK, -0.17, 0.9, 0.15), l=(0.245, 0.715, 0.25 - 0.05 * s_(a)), r=(0.285, 0.67, 0.09 + 0.07 * s_(a)), lf=(-0.1, 0.5, 0.85), rf=(-0.1, 0.4, 0.9))).out()
 
 
 @st("stLbWide", "stLb1", "Linebacker, wide and low, palms out")
 def _():
-    return loops(36, lambda a: dict(h=(0.05 * s_(a), 0.375 + 0.016 * s_(2 * a), -0.08), t=(0.52, 0.12 * s_(a), 0), b=(0.14, -0.14 * s_(a), 0), eye=(0, 0.85, 5), **FEET(0.265, 0.0), **BOTH((0.27, 0.64, 0.22), (0.05, 0.45, 0.9), (-0.35, -0.25, 0.9), (1, -0.35, -0.4)))).out()
+    return loops(36, lambda a: dict(h=(0.05 * s_(a), 0.405 + 0.016 * s_(2 * a), -0.06), t=(0.34, 0.12 * s_(a), 0), b=(0.14, -0.14 * s_(a), 0), eye=(0, 0.85, 5), **FEET(0.265, 0.0), **BOTH((0.31, 0.79, 0.17), (0.1, 0.75, 0.65), (-0.35, -0.25, 0.9), (1, -0.35, -0.4)))).out()
 
 
 # ── corners and safeties ────────────────────────────────────────────────────
@@ -132,17 +135,17 @@ def _():
     return loops(40, lambda a: dict(h=(0.02 * s_(a), 0.435 + 0.014 * s_(2 * a), -0.02), t=(0.28, 0.05 * s_(a), 0.65), b=(0.10, 0, -0.10), eye=(-0.6, 0.95, 5), p=(0.16, ANK, 0.13, 0.1, 0.9), n=(0.16, ANK, -0.13, 0.35, -0.3), l=(0.22, 0.62, 0.18), r=(0.24, 0.60, 0.08), lf=(0, 0.1, 1), rf=(0, 0.1, 1))).out()
 
 
-@st("stDbKnees", "stSafety", "Safety, bent over his knees")
+@st("stDbKnees", "stSafety", "Safety, one hand on a knee, waves him over")
 def _():
-    m = loops(66, lambda a: dict(h=(0.014 * s_(a), 0.455 + 0.012 * s_(2 * a), -0.10), t=(0.74, 0.04 * s_(a), 0), b=(0.16, 0, 0), eye=(1.8 * s_(a), 1.0, 5), **FEET(0.19, 0.02)))
-    knee(m, "p", 0.34), knee(m, "n", 0.34)
+    m = loops(66, lambda a: dict(h=(0.014 * s_(a), 0.455 + 0.012 * s_(2 * a), -0.09), t=(0.60, 0.04 * s_(a), 0.10), b=(0.12, 0, 0.1), eye=(-1.8, 1.0, 4), r=(0.30 - 0.06 * s_(2 * a), 0.80 + 0.03 * s_(a), 0.20), rf=(0.4 - 0.5 * s_(2 * a), 0.5, 0.75), rp=(-0.3, -0.5, 0.8), re=(0.8, -0.7, -0.2), l=(0.25, 0.55, 0.15), **FEET(0.19, 0.06)))
+    knee(m, "p", 0.42)
     return m.out()
 
 
 @st("stDbCreep", "stSafety", "Safety, creeping up")
 def _():
-    # small steps on the spot, arms easy, never tips which way
-    return loops(38, lambda a: dict(h=(0.030 * s_(a), 0.450 + 0.016 * abs(s_(a)), 0.0), t=(0.38, 0.07 * s_(a), 0.08 * s_(a)), b=(0.12, -0.08 * s_(a), -0.2 * s_(a)), eye=(0.8 * s_(a), 0.9, 5), p=(0.15, ANK + 0.06 * up(a, 1), 0.05, 0.4 * up(a, 1), 0.15), n=(0.15, ANK + 0.06 * up(a, 1, np.pi), -0.03, 0.4 * up(a, 1, np.pi), 0.15), l=(0.245, 0.59, 0.12 - 0.08 * s_(a)), r=(0.245, 0.59, 0.12 + 0.08 * s_(a)))).out()
+    # tall, high slow steps on the spot, hands easy in front of him
+    return loops(44, lambda a: dict(h=(0.034 * s_(a), 0.492 + 0.014 * abs(s_(a)), 0.0), t=(0.20, 0.07 * s_(a), 0.08 * s_(a)), b=(0.08, -0.08 * s_(a), -0.2 * s_(a)), eye=(0.8 * s_(a), 0.95, 5), p=(0.13, ANK + 0.12 * up(a, 1), 0.06, 0.55 * up(a, 1), 0.15), n=(0.13, ANK + 0.12 * up(a, 1, np.pi), 0.0, 0.55 * up(a, 1, np.pi), 0.15), l=(0.20, 0.655, 0.20 - 0.03 * s_(a)), r=(0.20, 0.655, 0.20 + 0.03 * s_(a)), lf=(-0.1, 0.25, 0.95), rf=(-0.1, 0.25, 0.95))).out()
 
 
 # ── backs ───────────────────────────────────────────────────────────────────

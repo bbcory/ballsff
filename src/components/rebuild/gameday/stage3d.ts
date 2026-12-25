@@ -2443,7 +2443,8 @@ export class Stage {
     if (pre) {
       r.locked = "";
       r.apart = false;
-      if (e.pose !== "set" || r.going) return;
+      // (The front is down as rushing before the ball is snapped. Arcade: it lines up like everybody else.)
+      if ((e.pose !== "set" && !(arcadeFootball() && e.pose === "rush" && e.role.startsWith("DL"))) || r.going) return;
       if (e.id === "H") r.held = { id: "kkHold", flip: false };
       else if (e.role === "K") r.held = { id: sim.byId.has("H") ? "kkReady" : "kkPReady", flip: false };
       else {

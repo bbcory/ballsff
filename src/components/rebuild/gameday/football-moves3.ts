@@ -10,7 +10,8 @@ import { choose, type Choice, type Man } from "./football-moves";
 const five = (when: number, by: number) => {
   let h = Math.imul(when ^ 0x5bd1e995, 0x9e3779b1) ^ by;
   h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
-  return (h ^ (h >>> 13)) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 8;
 };
 /** Five men, five ways, dealt out again on every spot of the ball. (The center has his own.) */
 const LINE = ["stOl3", "stOlRock", "stOl2b", "stOlSit", "stOl3b", "stOlLoose", "stOl2", "stOlPoint"] as const;
