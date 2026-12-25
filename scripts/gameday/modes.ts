@@ -346,7 +346,7 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
       const look={skin:'#8d5a3c',head:'a',face:{},hair:{style:'short',color:'#15110f'},beard:{style:'goatee',color:'#15110f'},shape:{},tattoos:{}};
       let s=C.newCareer(kit,'nba',0,{first:'Jay',last:'Rivers',num:'7',town:'Akron',origin:kit.world.origins[0].id,build,look,gear:{home:{}}},2026,7,1);
       const earn={earn:${arc === "1"}};
-      if(${more.includes("tall")})s.player.body={...s.player.body,height:86};
+      if(${more.includes("tall")})s.player.body={...s.player.body,ht:86};
       for(let i=0;i<900;i++){while(s.story.queue[0])s=C.reply(kit,s,s.story.queue[0].id,s.story.queue[0].choices?.[0]?.id);const w=kit.world.now(s.world,s.player);const n=w.todos[0];if(!n)return 'nothing left';
         if(w.stage==='${stage}'&&n.kind==='game')break;
         s=n.kind==='game'?C.simGame(kit,s,n.id,earn).save:C.act(kit,s,n.id,{...(n.options?.[0]?{option:(n.options.find(o=>o.id==='declare')??n.options.find(o=>!o.locked)).id}:{}),...(n.kind==='drill'||n.kind==='combine'?{score:60}:{})}).save;

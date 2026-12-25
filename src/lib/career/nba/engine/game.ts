@@ -223,7 +223,7 @@ export class CareerGame {
     const shifts = !!tune.shifts && ask.mode === "full";
     this.eng = new NGameSim(home, away, ask.seed, { mins: lv.mins, ...(shifts ? { log: true } : {}) });
     // How fast a man of his rating scores among these (the same line the coach's targets come from), and a third more.
-    this.par = Math.round(clamp(((9 + (overall(ask.player) - 60) * 0.55 + star * 0.12) / 32) * 1.3, 0.3, 0.95) * 1000) / 1000;
+    this.par = Math.round(clamp(((9 + (overall(ask.player) - 60) * 0.55 + star * 0.12) / 32) * 0.6, 0.15, 0.95) * 1000) / 1000;
     this.ball = new Ball(ask.level === "pro" ? overall(ask.player) : clamp(68 + gap * 1.4, 60, 92));
     if (shifts) {
       this.coach = new Coach(this.eng, this.side, this.idx, this.plen, ask.trust);
