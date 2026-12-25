@@ -211,8 +211,8 @@ def pump(fwd, back, w=1.0):
     ]
 
 
-def stride(T, v, duty, front, rear, kick, knee, hip, bob, lean, twist, fwd, back, wide=0.098, land=-0.12, push=0.95, roll=0.05, near=0.27):
-    """One stride of running. T seconds, v heights a second. front / rear: how far ahead a foot lands and leaves behind.
+def stride(T, v, duty, front, rear, kick, knee, hip, bob, lean, twist, fwd, back, wide=0.098, land=-0.12, push=0.95, roll=0.05, near=0.27, open=0.0, right=None, left=None, eye=(0, 1.0, 6)):
+    """One stride of running. T seconds, v heights a second. open: his shoulders turned to his left. right / left: what that arm does instead. front / rear: how far ahead a foot lands and leaves behind.
     kick: how high the heel comes up behind; knee: how high the foot is under the lifted knee."""
     n = int(round(T * 30))
     m = Arc(n)
@@ -226,15 +226,16 @@ def stride(T, v, duty, front, rear, kick, knee, hip, bob, lean, twist, fwd, back
           (d + s * 0.22, wide + 0.01, y + kick, -rear * 0.62, 1.25), (d + s * 0.55, wide, y + knee, -front * 0.2, 0.55), (d + s * 0.8, wide, y + knee * 0.55, front * 1.02, 0.0)]
     dn = d * 0.45
     up = d + s * 0.10
-    m.body([(dn, 0.012, hip - bob, 0, lean * 0.55, 0, 0), (dn + 0.5, -0.012, hip - bob, 0, lean * 0.55, 0, 0), (up, 0, hip + bob, 0, lean * 0.55, 0, 0), (up + 0.5, 0, hip + bob, 0, lean * 0.55, 0, 0)], [(0, lean * 0.3, 0, 0)], [(0, lean * 0.15, 0, 0)])
+    m.body([(dn, 0.012, hip - bob, 0, lean * 0.55, 0, 0), (dn + 0.5, -0.012, hip - bob, 0, lean * 0.55, 0, 0), (up, 0, hip + bob, 0, lean * 0.55, 0, 0), (up + 0.5, 0, hip + bob, 0, lean * 0.55, 0, 0)], [(0, lean * 0.3, 0.4 * open, 0)], [(0, lean * 0.15, 0.6 * open, 0)])
     t = np.arange(n) / n * 2 * np.pi
     # hips go with the leg that reaches, shoulders the other way and further
     m.q[:, 0] = mul(mul(axis(Y, 0.55 * twist * np.cos(t)), m.q[:, 0]), axis(Z, roll * np.sin(t)))
     m.q[:, ID["spine"]] = mul(axis(Y, -0.95 * twist * np.cos(t - 0.12)), m.q[:, ID["spine"]])
     m.q[:, ID["chest"]] = mul(axis(Y, -0.75 * twist * np.cos(t - 0.2)), m.q[:, ID["chest"]])
     m.feet(ft, near=near)
-    m.arms(pump(fwd, back), "same", True, 0.5)
-    m.look((0, 1.0, 6))
+    swing = pump(fwd, back)
+    m.arms(right or swing, left or ([((k[0] + 0.5) % 1.0, *k[1:]) for k in swing] if right else "same"), True, 0.5)
+    m.look(eye)
     return m.out(True, (0.0, v))
 
 

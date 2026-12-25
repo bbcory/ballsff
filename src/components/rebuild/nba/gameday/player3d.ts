@@ -20,7 +20,7 @@ import { lookOf, PLAIN, type Look } from "./looks";
 import { arcadeMoves, Athlete, BI, bodyOf, Drive, fromStanding, hostOf, infoOf, shaper, toStanding, type Build, type HandShape } from "@/components/rebuild/athlete/athlete";
 import { BONES, type Move } from "@/components/rebuild/athlete/athlete-data";
 import { plainFinish, type Finish } from "./finishes";
-import { gaitOf } from "./runs";
+import { gaitOf, runCheerOf, whyOf, type Why } from "./runs";
 import { boardOf, contestOf, EMOTES, emoteOf, HANDS, passOf, stanceOf } from "./acts";
 import { ready } from "@/components/rebuild/athlete/packs";
 import { laneOf, moveTell, passTell, tellAt, guardOf, HELD, KIN, LEFTWARD, oneOf, passFlip, passPool, type Pool, slideOf, standOf, takePool, TWO_HANDS } from "./acts2";
@@ -1073,7 +1073,7 @@ export class Rig {
   private glueR = 0;
   private glueL = 0;
   private dribK = 0;
-  private bit: { k: Bit; t: number; T: number; at: THREE.Vector3 | null; st?: string | undefined; n: number; went?: boolean } | null = null;
+  private bit: { k: Bit; t: number; T: number; at: THREE.Vector3 | null; st?: string | undefined; n: number; went?: boolean; ran?: boolean } | null = null;
   /** Smoothed pose: [hipDrop, hipPitch, hipRoll, hipYaw, spinePitch, spineRoll, spineYaw, headYaw, headPitch, wristR, wristL, stance, hipZ]. */
   private ch = new Float32Array(13);
   private handR = new THREE.Vector3();
@@ -2416,7 +2416,9 @@ export class Rig {
     if (lookAt) {
       const t = this.toLocal(lookAt, _a);
       t.y -= H * 0.93;
-      hy = clamp(Math.atan2(t.x, Math.max(0.4, t.z)), -1.1, 1.1) * lookK;
+      // (Running with an eye on it, he looks right back over his shoulder.)
+      const far = this.why.why && !has ? 1.4 : 1.1;
+      hy = clamp(Math.atan2(t.x, Math.max(0.4, t.z)), -far, far) * (far > 1.1 ? 1 : lookK);
       hp = clamp(-Math.atan2(t.y, Math.hypot(t.x, t.z)), -0.7, 0.5) * lookK;
     }
     ch[7] = lerp(ch[7]!, hy - b6 - b3, K(9));
@@ -2865,6 +2867,26 @@ export class Rig {
 
     // Making something of it (not while he runs: that is for standing there).
     const mood = b && b.t >= 0 && b.k in EMOTES ? (b.k as keyof typeof EMOTES) : null;
+    // (On his way back already: waist up, over the run.)
+    const glad = mood === "cheer" || mood === "three" || mood === "slam";
+    const over = () => {
+      b!.went = true;
+      const m = ready<Move>(runCheerOf(id, b!.n), "nba");
+      ath.play(m, (infoOf(m).n - 1) / 30, { in: 0.16, out: 0.24, top: true, mirror: !this.righty });
+      return true;
+    };
+    if (on?.startsWith("er_")) {
+      if (this.going < 4 || cx.has || (cx.guard && cx.onBall && this.toLocal(cx.ball, _bp1).length() < 12)) ath.quit(0.2);
+      return true;
+    }
+    if (on?.startsWith("e_") && arcadeMoves() && glad && b!.st !== "own" && !b!.ran && this.going > 7 && b!.t < 1.1 && !cx.has) {
+      b!.ran = true;
+      return over();
+    }
+    if (glad && arcadeMoves() && !b!.went && !this.rimHold && b!.t < 1.1 && !cx.has && this.going > 7) {
+      b!.ran = true;
+      return over();
+    }
     if (on?.startsWith("e_")) {
       if (this.going > 7 || cx.has || (!cx.dead && cx.guard && cx.onBall)) ath.quit(0.25);
       return true;
@@ -2958,6 +2980,15 @@ export class Rig {
   private pick(pool: Pool, id: string, n: number): Move {
     const kin = KIN(pool);
     return ready<Move>((this.did[kin] = oneOf(pool, id, n, this.did[kin])), "nba");
+  }
+  /** What he is running for, and for how long he has been. */
+  private readonly why: { why: Why; t: number } = { why: "", t: 0 };
+  private running(e: Ent, cx: RigCtx, v: number, dt: number): string {
+    const t = this.toLocal(cx.ball, _bp1);
+    const next = e.shot || e.jump > 0 || e.stun > 0 || cx.dead ? "" : whyOf({ id: e.pl.id, turn: Math.floor((cx.n ?? 0) / 300), speed: v, home: e.vy < 0, guard: cx.guard, has: cx.has, ball: Math.atan2(t.x, t.z), wide: Math.min(e.x, CT.w - e.x), held: cx.ballState === "held" }, this.why);
+    this.why.t = next === this.why.why ? this.why.t + dt : 0;
+    this.why.why = next;
+    return next || gaitOf(e.pl, !!cx.dead, cx.stop ?? 0);
   }
   /** How he waits, or guards, and how he slides: asked again a few times a second, and his slide only between slides. */
   private stood: { at: number; dead: boolean; stand: Move; guard: string; slide: string } | null = null;
@@ -3100,7 +3131,7 @@ export class Rig {
     ath.sink = s || this.up > 0.05 || e.stun > 0 ? 0 : ball ? 0.016 + mv + 0.012 * (1 - clamp(v / 14, 0, 1)) : guard && !cx.dead ? 0.012 : live && !cx.dead ? 0.022 * clamp(v / 4, 0, 1) * (1 - clamp(v / 15, 0, 1)) + 0.006 : 0.004;
     // (Drawn aside, he walks there.)
     const { vx, vz } = this.aside;
-    ath.move({ dt, vf: (vf + vx * this.sin + vz * this.cos) / H, vl: (vl + vx * this.cos - vz * this.sin) / H, af: this.acf / H, al: this.acr / H, low: low && !cx.dead, ball, hoops: true, ...(arcadeMoves() ? this.standing(e, cx, guard, v) : { stand: stanceOf(e.pl.id, !!cx.dead, cx.stop ?? 0) }), ...(arcadeMoves() ? { gait: gaitOf(e.pl, !!cx.dead, cx.stop ?? 0) } : {}), ...(ball && arcadeMoves() ? { handle: this.handleNow(handleOf(e.pl.id, cx.n ?? 0)) } : {}), snap, clock, seed: (this.hsh % 97) / 97, turn: this.toTurn, rate: 11, ...(ball ? { safe: this.side > 0 ? -1 : 1 } : {}) });
+    ath.move({ dt, vf: (vf + vx * this.sin + vz * this.cos) / H, vl: (vl + vx * this.cos - vz * this.sin) / H, af: this.acf / H, al: this.acr / H, low: low && !cx.dead, ball, hoops: true, ...(arcadeMoves() ? this.standing(e, cx, guard, v) : { stand: stanceOf(e.pl.id, !!cx.dead, cx.stop ?? 0) }), ...(arcadeMoves() ? { gait: this.running(e, cx, v, dt) } : {}), ...(ball && arcadeMoves() ? { handle: this.handleNow(handleOf(e.pl.id, cx.n ?? 0)) } : {}), snap, clock, seed: (this.hsh % 97) / 97, turn: this.toTurn, rate: 11, ...(ball ? { safe: this.side > 0 ? -1 : 1 } : {}) });
     // (Going behind his back, or into a windmill, an arm really does go that fast: only the way in and out is eased.)
     this.inFinish = whole && s && this.now && !this.rimHold ? this.inFinish + dt : 0;
     ath.soft = !(arcadeMoves() ? this.trick?.clip : OVER.has(this.trick?.clip ?? "")) && this.inFinish < 0.1;

@@ -67,6 +67,10 @@ export const GAITS: Readonly<Record<string, readonly string[]>> = {
   loose: ["walk", "jog", "run"],
   prowl: ["jog", "run"],
   tired: ["walk", "jog"],
+  // For a reason: getting back with an eye on the ball over one shoulder, and up the sideline with a hand up for it.
+  // (Drawn to his left. "back-" is to his right: the same turned over.)
+  back: ["run", "sprint"],
+  lane: ["run", "sprint"],
 };
 /** A weight on a spring. */
 class Spring {
@@ -175,7 +179,13 @@ export class ArcadeWalk {
       put(right, w * (1 - this.over), true);
     };
     for (const [k, w] of [[AHEAD[i]!, 1 - f], [AHEAD[i + 1]!, f]] as const) {
-      const way = (gait: string, q: number) => put(GAITS[gait]?.includes(k) ? `r_${gait}_${k}` : `a_${k}`, ahead * w * (1 - B) * q);
+      const way = (gait: string, q: number) => {
+        const over = gait.endsWith("-");
+        const own = over ? gait.slice(0, -1) : gait;
+        const x = ahead * w * (1 - B) * q;
+        if (!GAITS[own]?.includes(k)) put(`a_${k}`, x);
+        else put(`r_${own}_${k}`, x, over);
+      };
       way(this.gait, turned);
       if (turned < 1) way(this.gaitWas, 1 - turned);
       hand(`b_${k}`, ahead * w * B);
