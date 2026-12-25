@@ -306,5 +306,17 @@ def rcShield():
     return out(draw(36, [(0, P(STAND, h=(0, 0.46, 0), t=(0.22, 0, 0))), (6, {**f(1), **W_, "e": "hit"}), (12, dict(e="io")), (18, {**f(-1), "e": "hit"}), (23, dict(e="io")), (28, {**f(0.6), "e": "snap"}), (35, P(STAND, e="io", h=(0, 0.46, 0), t=(0.22, 0, 0)))], (0, 0), tight=1.2))
 
 
+# What each stands in for until its pack has come, and what the catalog calls it.
+INFO = dict(
+    rlBlast=("rlFire", "Release: blast off"), rlHop=("rlFire", "Release: split hop"), rlSwipe=("rlSwim", "Release: two-hand chop"), rlOver=("rlSwim", "Release: swim over"),
+    rlUnder=("rlRip", "Release: rip under"), rlSell=("rlJab", "Release: hard jab, cross his face"), rlSkip=("rlFire", "Release: hesitation"), rlStack=("rlJab", "Release: stack him"),
+    brSlant=("brPlant", "Slant: one-step"), brChop=("brStutter", "Slant: fast feet"), brOut=("brPlant", "Out: square cut"), brLean=("brSpeed", "Out: speed lean"),
+    brShake=("brStutter", "In: shoulder shake"), brClub=("brPlant", "In: club through"), brCurl=("brBack", "Curl: sit down"), brPivot=("brBack", "Curl: one-leg pivot"),
+    brBrake=("brBack", "Comeback: slam the brakes"), brTurf=("brBack", "Comeback: hand in the grass"), brPost=("brPlant", "Post: head fake"), brBound=("brSpeed", "Post: long bound"),
+    brCorner=("brPlant", "Corner: stick and wheel"), brCross=("brSpeed", "Out: crossover"), brGo=("brStutter", "Stop and go: show the hands"), brIdle=("brStutter", "Stop and go: fall asleep"),
+    brWhip=("brBack", "Whip: unwind"), brDuck=("brBack", "Whip: duck under"), brRock=("brStutter", "In: rocker step"), brHitch=("brBack", "Hitch: three stabs"),
+    rcStalk=("rlFire", "Downfield block: break down and punch"), rcLock=("blDrive", "Downfield block: locked out"), rcCrack=("rlFire", "Downfield block: crack back"), rcShield=("rlFire", "Downfield block: stay in his way"),
+)
+
 if __name__ == "__main__":
     keep({k: f() for k, f in MOVES.items()}, "routes")

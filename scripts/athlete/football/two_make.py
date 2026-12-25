@@ -15,8 +15,10 @@ def keys(group):
     src = read(f"two_{group}.py")
     tree = ast.parse(src)
     own = {f.name: ast.get_source_segment(src, f) for f in tree.body if isinstance(f, ast.FunctionDef) and any(getattr(d, "id", "") == "move" for d in f.decorator_list)}
+    # (What a move is called changes nothing in how it is drawn.)
+    tree.body = [x for x in tree.body if not (isinstance(x, ast.Assign) and getattr(x.targets[0], "id", "") == "INFO")]
     rest = "\n".join(ast.get_source_segment(src, x) or "" for x in tree.body if not (isinstance(x, ast.FunctionDef) and x.name in own))
-    base = "".join(map(read, KIT)) + rest
+    base = "3" + "".join(map(read, KIT)) + rest  # (the number goes up when what is kept changes)
     return {k: hashlib.sha1((base + v).encode()).hexdigest()[:14] for k, v in own.items()}
 
 
@@ -44,8 +46,8 @@ def made(group):
 
 
 if __name__ == "__main__":
-    a = sys.argv[1:]
-    if a[0] == "-w":
+    a = [x for x in sys.argv[1:] if x != "--write"]
+    if a and a[0] == "-w":
         work(int(a[1]), int(a[2]), a[3:])
         sys.exit()
     os.makedirs(CACHE, exist_ok=True)
@@ -61,4 +63,16 @@ if __name__ == "__main__":
         M = made(g)
         keep(M, g)
         bar.report(M, g)
+    if "--write" in sys.argv:
+        # Into the game's own packs (scripts/athlete/pack.py): nfl-routes and so on.
+        sys.path.insert(0, os.path.join(HERE, ".."))
+        import pack
+        for g in a:
+            src = importlib.import_module("two_" + g)
+            out = {}
+            for k, m in made(g).items():
+                men = [{y: x[y] for y in ("q", "h", "c", "path", "loop", "tags") if y in x} for x in (m if isinstance(m, list) else [m])]
+                men[0].update(like=src.INFO[k][0], name=src.INFO[k][1], ground=k in getattr(src, "GROUND", ()))
+                out[k] = men if len(men) > 1 else men[0]
+            pack.write("nfl-" + g, out)
     print(f"drawn and measured in {t1 - t:.0f} s, held against each other in {time.time() - t1:.0f} s")
