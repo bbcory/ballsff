@@ -72,3 +72,52 @@ a glitch. The ball's trips between hands are `Stage.hop`.
 - Merging it: only import lines conflict in `stage3d.ts` and `player3d.ts` (keep both sides' lines). No joint had to move.
 - To look at at that merge: a blocker's or a side tackler's foot sometimes jumps for one frame (`check.html?new=1`), linemen's
   stances and blocks (still the old drawn ones), and catches with the new hands.
+
+# The arcade set (Dec 25, 2026)
+Same move names, drawn for `docs/arcade-style.md`: wide, low, wound up, hit hard and held. Behind `arcadeOn()`
+(`src/lib/rebuild/arcade.ts`), off for everybody; `?arcade=1` turns it on in one browser. `athlete/football-set.ts` picks the set
+once, and only that one is downloaded: 525 KB, against 400 KB for the ordinary one.
+
+| File (`scripts/athlete/football/`) | What |
+|---|---|
+| `act.py` | The way of drawing: whole-body poses on a clock, every part on a spring, planted feet left alone |
+| `astand.py` | Stances (five ways along the offensive line), blocks, waiting, the pocket, and seven ways of getting about |
+| `acheer.py` | Celebrations and signals |
+| `arcade.py` | Throws, handoffs, kicks; and every other move of the ordinary set made again deeper, wider and harder |
+| `build_arcade.py` | Packs it: `sh run.sh astand`, `sh run.sh arcade`, then this one in Blender |
+| `phone.html` | Whole downs as a phone shows them (844x390); `arcade=0` or `1`, `moves=1`, `to=<folder>` to film |
+
+What differs in the game when it is on:
+- Running is drawn, not recorded: `gaits()` mixes the eight strides by speed and direction (`Athlete.strides`).
+- A throw leaves his hand at frame 8, not 4, up to 0.27 s after the game has thrown it (0.12 s in the ordinary set); the ball then
+  catches up with its flight. Where and when it lands is the game's, unchanged. Lining up a throw winds him up (`pkAim`).
+- Linemen side by side never stand alike. It goes by the spot of the ball, never by the play, so it gives nothing away.
+- Two men of a side in one spot are drawn shoulder to shoulder.
+
+Drawn from nothing: stances, blocks, running, throws, handoffs, jukes, spins, trucks, stiff-arms, celebrations, signals. Made bolder
+from the ordinary set by rule: catches, hurdle, dives, most tackles, rushes, swats, getting up, kicks.
+
+## Round two
+| File | What |
+|---|---|
+| `amoves.py` | Jukes, spins, trucks and stiff-arms drawn from nothing, each with its own outline; the punch and the jolt as two linemen meet |
+| `atackle.py` | Hits by three and four men, a man turned over in the air, the pancake; `STOP` = how long a big hit hangs |
+
+- Two locked linemen keep the same time (`Athlete.beat`): one surges as the other gives. They are drawn as close as their pads let
+  them. Down low they drive (`goDrive`); before, any step stood them up straight.
+- Pancakes (`Stage.finish`) come only after the whistle, so they change nothing that happened. At most two a play.
+- `gaits()`: a foot leaves and meets the grass going back as fast as the grass does, toes clear in between.
+- `Athlete.steady` and the turn in `Rig.update` limit how fast an arm swings and a man faces about.
+- After a score the beaten side walks off, out of the picture.
+- The ball stays in his throwing hand up to 0.27 s after the game has thrown it, so the wind-up shows. It lands when and where it did.
+
+Measured with `check.html?new=1&n=40&after=300`, both on the sculpted bodies, the same 40 plays with the same results:
+| | Ordinary | Arcade |
+|---|---|---|
+| Joints that jump, per 1,000 men and frames | 2.25 | 1.55 |
+| A foot on the grass moving anyway (heights a second) | 0.36 | 0.21 |
+
+(The arcade count is from just before the last change, which only moves where men walk after a touchdown.) File: 525 KB against 400 KB.
+With the switch off, 12 plays give exactly the same report as the code before any of the arcade work.
+
+Not looked at: an iPhone, an online game on two phones, a sack celebration in a whole down.
