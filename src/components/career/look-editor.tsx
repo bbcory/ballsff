@@ -7,9 +7,13 @@ import { BUILD_RANGE } from "@/lib/rebuild/nba/play/appearance";
 import { haptic } from "@/lib/haptics";
 import { Chips, Dots, Slide } from "./bits";
 import { Figure } from "./figure";
-import { TILES } from "./look-tiles";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { TILES as OLD_TILES } from "./look-tiles";
+import { ARCADE_TILES } from "./look-tiles-arcade";
 import type { Shot } from "./player3d-view";
 
+const ARCADE = arcadeOn();
+const TILES = ARCADE ? ARCADE_TILES : OLD_TILES;
 const PAINT = ["#f4f4f2", "#15171c", "#8f959e", "#c8102e", "#1d428a", "#007a33", "#fdb927", "#e56020", "#552583", "#35d0c0", "#ff6fa3", "#d4af37", "#7a1f2b", "#0c2340", "#a7e8bd", "#5b3a21"] as const;
 export const PLAIN_LOOK: CareerLook = { skin: "#a87450", head: "a", face: {}, hair: { style: "short", color: DYES[0] }, beard: { style: "none", color: DYES[0] }, shape: {}, tattoos: {}, brow: { style: 11 }, eye: EYES[0]!.v, marks: {} };
 
@@ -45,7 +49,7 @@ function Tiles<T extends string | number>({ label, sheet, cols = 6, all, options
     <div className="cr-tiles" role="group" aria-label={label}>
       {options.map((o) => {
         const i = all.indexOf(o.v);
-        const pos = sheet && i >= 0 ? { "--t": `url(/rebuild-data/look/${sheet})`, "--s": `${cols * 100}% ${rows * 100}%`, "--p": `${cols > 1 ? ((i % cols) / (cols - 1)) * 100 : 0}% ${rows > 1 ? (Math.floor(i / cols) / (rows - 1)) * 100 : 0}%` } : {};
+        const pos = sheet && i >= 0 ? { "--t": `url(/rebuild-data/${ARCADE ? "look-arcade" : "look"}/${sheet})`, "--s": `${cols * 100}% ${rows * 100}%`, "--p": `${cols > 1 ? ((i % cols) / (cols - 1)) * 100 : 0}% ${rows > 1 ? (Math.floor(i / cols) / (rows - 1)) * 100 : 0}%` } : {};
         return (
           <button key={String(o.v)} type="button" aria-pressed={value === o.v} disabled={!!o.locked} title={o.locked} onClick={() => (haptic("light"), onPick(o.v))}>
             <i style={pos as CSSProperties} aria-hidden />
@@ -108,7 +112,7 @@ export function LookEditor({ player, colors, gear, onLook, onGear }: { player: P
   };
   const hd = hairDef(l.hair.style);
   return (
-    <div className="cr-editor">
+    <div className="cr-editor" data-arcade={ARCADE || undefined} style={{ "--tc": colors.c, "--tc2": colors.c2 } as CSSProperties}>
       <div className="cr-stage">
         <Figure player={player} colors={colors} shot={shot} outfit={fit} className="h-full" />
         <div className="cr-stage-btns">
@@ -185,7 +189,7 @@ export function LookEditor({ player, colors, gear, onLook, onGear }: { player: P
           <>
             <Dots label="Skin" value={l.skin} options={SKINS} onPick={(skin) => set("skin", { ...l, skin })} />
             <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-              {MARKS.map(({ k, name }) => {
+              {MARKS.filter((m) => !ARCADE || m.k !== "rough").map(({ k, name }) => {
                 const v = Math.round((l.marks?.[k] ?? (k === "rough" ? 0.45 : 0)) * 100);
                 return <Slide key={k} label={name} value={v} min={0} max={100} show="" onChange={(n) => set(`m${k}`, { ...l, marks: { ...l.marks, [k]: n / 100 } })} />;
               })}

@@ -558,8 +558,10 @@ function shellPic(art: CanvasImageSource): THREE.CanvasTexture {
 
 // ── the man ─────────────────────────────────────────────────────────────────
 
-/** Under every face: a bit of everybody's strength before a slider is touched. */
-const PUSH = 1;
+/** How much further apart the ready-made heads are than the old man's: at this size a small difference is none. */
+const PUSH = 1.7;
+/** Ones that add up to too much of a good thing. */
+const HELD: Record<string, number> = { "heft+": 0.55, "cheeks+": 0.55, "jaw+": 0.5, square: 0.5, tri: 0.55, "nose+": 0.75, "nlen+": 0.6, "chin+": 0.6, "headl+": 0.7, epi: 0.6, "lids+": 0.6, "age+": 0.7 };
 export function makeArcade(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMesh[]; dispose(): void } {
   const level = (men[l.level] ? l.level : men[1] ? 1 : men[0] ? 0 : 2) as Level;
   const d = men[level]!;
@@ -571,9 +573,10 @@ export function makeArcade(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMe
   const ease = (v: number, k: number) => 1 + (v - 1) * k;
   const put: Put = shaper({ ...l.build, neck: 1, chest: ease(l.build.chest, 0.4) * ease(thick[0], 0.6), arms: ease(l.build.arms, 0.4) * ease(thick[1], 0.6), legs: ease(l.build.legs, 0.4) * ease(thick[2], 0.6) });
   const look = heroOf(l.ap, l.seed);
-  const face = weightsOf(look.head, l.ap.hero || size < 0.5 ? look.face : { ...look.face, heft: (look.face["heft"] ?? 0) + Math.min(0.9, (size - 0.5) * 0.9) });
+  const heavy = l.ap.hero || size < 0.5 ? look.face : { ...look.face, heft: (look.face["heft"] ?? 0) + Math.min(0.9, (size - 0.5) * 0.9) };
   const w: Partial<Record<string, number>> = { ...body };
-  for (const [k, v] of Object.entries(face)) w[k] = v! * PUSH;
+  for (const [k, v] of Object.entries(weightsOf(look.head, undefined))) w[k] = Math.min(2, v! * PUSH) * (HELD[k] ?? 1);
+  for (const [k, v] of Object.entries(weightsOf(undefined, heavy))) w[k] = Math.min(2.3, (w[k] ?? 0) + v! * 1.15);
   const map0 = hairMap(look.hair.style, look.hair.line, look.hair.fade, look.beard.style);
   const map: HairMap = { ...map0, h: bold(map0.h) };
   // Round the ear, not over it.
@@ -602,14 +605,17 @@ export function makeArcade(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMe
       if (!o.keep || o.keep(a) || o.keep(b) || o.keep(c)) g.ix.push(a + base, b + base, c + base);
     }
   };
-  const top = Math.max(0.135, sockTop(l.gear["sock"]) + (l.gear["sock"] === "high" ? 0.012 : 0.022));
+  const top = Math.max(l.gear["cut"] === "high" ? 0.158 : 0.135, sockTop(l.gear["sock"]) + (l.gear["sock"] === "high" ? 0.012 : 0.022));
+  // How high the shoe comes.
+  const collar = { low: 0.5, high: 1.42 }[l.gear["cut"] ?? ""] ?? 1;
+  const boot = (_x: number, y: number, _z: number, out: number[]) => void (out[1] = y > 0.07 ? 0.07 + (y - 0.07) * collar : y);
   // (A skeleton without finger joints keeps the whole hand.)
   const fing = (p: Part): Part => (ath.hasFingers ? p : { ...p, bi: p.bi.map((b) => hostOf(b)) });
   const lid = !!fb?.helmet;
   // Under pads and a helmet only his arms, neck and face are ever seen.
   part(fing(skin), K.skin, { keep: (i) => {
     const [y, z] = [skin.rest[i * 3 + 1]!, skin.rest[i * 3 + 2]!];
-    return fb ? (y > 0.62 || Math.abs(skin.rest[i * 3]!) > 0.17) && !(lid && y > 0.89 && (z < 0.012 || y > 1.012)) : y > top - 0.03;
+    return fb ? (y > 0.62 || Math.abs(skin.rest[i * 3]!) > 0.17) && !(lid && y > 0.89 && (z < 0.012 || y > 1.012)) : y > top - 0.012;
   } });
   part(shaped(d["eyes"]!, w), K.eye);
   if (fb && pd) {
@@ -635,7 +641,7 @@ export function makeArcade(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMe
     part(shaped(d["jersey"]!, w), K.kit);
     part(shorts, K.shorts, { at: (x, y, z, out) => (cut(x, y, z, out), (out[1] = Math.max(out[1]!, 0.33))) });
     part(shaped(d["band"]!, w), K.band);
-    part(d["shoes"]!, K.shoe);
+    part(d["shoes"]!, K.shoe, { at: boot });
     const sock = shaped(d["sock"]!, w);
     // The cuff comes down to where he wears it.
     part(sock, K.sock, { k1: Math.round((top / 0.3) * 255), at: (x, y, z, out) => {
@@ -648,12 +654,12 @@ export function makeArcade(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMe
     } });
     g.mode = "head";
     const { sock: _s, ...gear } = l.gear;
-    wearGear(g, fing(skin), shorts, skull, { ...gear, sock: "no", jersey: "tuck" }, { righty: l.ap.hand !== "left", level, hair: map.h.len, jersey: (s, t) => [s, t] });
+    wearGear(g, fing(skin), shorts, skull, { ...gear, sock: "no", jersey: "tuck" }, { righty: l.ap.hand !== "left", level, hair: map.h.len, jersey: (s, t) => [s, t], arcade: true });
   }
   // (The shortest cuts are paint.)
   if (map.h.len > 0.0026 && !lid) {
     g.mode = "hair";
-    const band = l.bust ? null : bandOf(l.gear);
+    const band = l.bust ? null : bandOf(l.gear, 0.0245, 1.25);
     mop(g, skull, plain, map, map.h, level, l.seed % 97, band);
     if (map.h.locks) locks(g, skull, { map, level, seed: l.seed, band }, map.h);
   }
