@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "82c53cbb",
-  bytes: 57591,
+  file: "2bc79bff",
+  bytes: 57569,
   like: {
     l_sweep: "l_high",
     l_hang: "l_under",

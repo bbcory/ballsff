@@ -1343,7 +1343,7 @@ export class Court3D {
         dt,
         this.snap || this.swing <= dt,
       );
-      at.forEach((p, i) => ([this.rigs[i]!.aside.x, this.rigs[i]!.aside.z] = [p.x, p.z]));
+      at.forEach((p, i) => Object.assign(this.rigs[i]!.aside, { x: p.x, z: p.z, vx: this.room.by[i]!.x, vz: this.room.by[i]!.z }));
     }
     for (let i = 0; i < sim.ents.length; i++) {
       const e = sim.ents[i]!;
