@@ -504,6 +504,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     take: (i) => sim.current?.take(tmRef.current, i),
     callCover: (c) => sim.current?.callCover(tmRef.current, c),
   };
+  const flatRef = useRef(false);
+  flatRef.current = no3d;
   const gearRef = useRef(false);
   gearRef.current = gear;
   const onlineRef = useRef(online);
@@ -622,7 +624,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         if (was) c.sceneOver();
       }
       if (onlineRef.current) onlineRef.current.frame(dt);
-      else if (!isPaused() && !gearRef.current) {
+      // (Arcade: nothing is played behind the loading screen. The scene before a game needs a game that hasn't begun.)
+      else if (!isPaused() && !gearRef.current && (c || !arcade || flatRef.current)) {
         // Keyboard, for a desk.
         if (stickId.current === null && keys.current.size) {
           const k = keys.current;

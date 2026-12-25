@@ -23,7 +23,7 @@ import { plainFinish, type Finish } from "./finishes";
 import { gaitOf } from "./runs";
 import { boardOf, contestOf, EMOTES, emoteOf, HANDS, passOf, stanceOf } from "./acts";
 import { ready } from "@/components/rebuild/athlete/packs";
-import { laneOf, moveTell, passTell, tellAt, guardOf, HELD, KIN, LEFTWARD, oneOf, passFlip, passPool, type Pool, slideOf, standOf, takePool, TWO_HANDS } from "./acts2";
+import { laneOf, moveTell, netAt, passTell, throwIn, tellAt, guardOf, HELD, KIN, LEFTWARD, oneOf, passFlip, passPool, type Pool, slideOf, standOf, takePool, TWO_HANDS } from "./acts2";
 import { DUO } from "./duo";
 import { dribbleOf, handleOf } from "./handle";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -76,7 +76,9 @@ export interface RigCtx {
   /** The play is over (a basket, a whistle, somebody else at the line), the last step of play before that, and the step it is now. */
   dead?: boolean;
   /** Arcade rules: he is winding up (which way, on the scene's floor; how far in, of how long, in steps; its name). Never whether he means it. */
-  tell?: { k: "move" | "pass"; x: number; z: number; t: number; T: number; n: number } | null;
+  tell?: { k: "move" | "pass"; /** Which move it is: a drive and a crossover ask the man guarding him for different things. */ move?: string; x: number; z: number; t: number; T: number; n: number } | null;
+  /** Arcade rules: he is the one taking it out of the net and throwing it in (steps since the basket, or since he had it). */
+  out?: { t: number; taken: boolean } | null;
   stop?: number | undefined;
   n?: number;
 }
@@ -1002,6 +1004,8 @@ function settle(geo: THREE.BufferGeometry, u: number, build: Build) {
 const LOOPS: ClipId[] = ["ready", "walk", "jog", "run", "back", "side", "side", "dset", "dwalk", "drun", "gset", "slide", "slide"];
 const LOOP_FLIP = [6, 12];
 
+/** How quickly a turn may get going (radians a second, a second). */
+const TURN_UP = 180;
 export class Rig {
   readonly root = new THREE.Group();
   /** The new man: made again when his photo says more about him. */
@@ -1049,6 +1053,8 @@ export class Rig {
   private yaw = 0;
   /** How far round he still has to go. */
   private toTurn = 0;
+  /** How fast he is turning (radians a second). */
+  private turnV = 0;
   private px = 0;
   private pz = 0;
   private pvf = 0;
@@ -1486,7 +1492,15 @@ export class Rig {
     this.turnT = off === this.wasOff ? this.turnT + dt : 0;
     this.wasOff = off;
     const most = arcadeMoves() && !has && !e.shot && high < 0.05 ? 6.5 : 11 - 8 * (1 - smooth(this.turnT / 0.16));
-    const swing = this.real ? clamp(dy * K(most), -most * dt - (snap ? 9 : 0), most * dt + (snap ? 9 : 0)) : dy * K(16);
+    let swing = this.real ? clamp(dy * K(most), -most * dt - (snap ? 9 : 0), most * dt + (snap ? 9 : 0)) : dy * K(16);
+    // (Arcade: as a shot starts he may turn faster, and gets up to that over three or four frames: all at once, it would whip his hands
+    // round with him.)
+    if (arcadeMoves() && dt > 0) {
+      const was = snap ? swing / dt : this.turnV;
+      const v = swing / dt;
+      if (e.shot && (Math.abs(v) > Math.abs(was) || v * was < 0)) swing = (was + clamp(v - was, -TURN_UP * dt, TURN_UP * dt)) * dt;
+      this.turnV = swing / dt;
+    }
     this.yaw += swing;
     this.toTurn = dy - swing;
     this.root.position.set(wx + this.slipX + this.aside.x, high, wz + this.slipZ + this.aside.z);
@@ -2653,10 +2667,11 @@ export class Rig {
     if (this.part?.id === "catch") this.part = null;
     if (this.part) {
       // (The ball is on its way to him: he is his own again.)
-      if (on === this.part.id && (cx.has || cx.incoming > 0.3)) ath.quit(0.15);
+      // (And so is a man who stood waiting, once he runs.)
+      if (on === this.part.id && (cx.has || cx.incoming > 0.3 || (this.part.waits && Math.hypot(e.vx, e.vy) > 3))) ath.quit(0.2);
       else if (on === this.part.id) {
         this.part.t += dt;
-        if (this.part.loop) ath.seek((this.part.t / this.part.loop) % 1);
+        if (this.part.loop) ath.seek((this.part.from + this.part.t / this.part.loop) % 1);
         ath.grounded = this.up > 0;
         return true;
       }
@@ -2746,6 +2761,17 @@ export class Rig {
     const b = this.bit;
     const swat = b?.k === "swat" && b.t < 0.1;
 
+    // Out of the net after a basket: his hands are there as it drops, and shut on it until he winds up to throw it in.
+    if (cx.out && !cx.tell && e.act === "idle" && e.jump <= 0 && arcadeMoves()) {
+      const get = ready<Move>("n_get", "nba");
+      const far = Math.hypot(cx.ball.x - this.root.position.x, cx.ball.z - this.root.position.z);
+      if (cx.out.taken ? cx.has : cx.out.t >= 4 && far < 6) {
+        if (on !== get) ath.play(get, 1, { hold: true, in: 0.14, out: 0.12, top: true });
+        const [, , c2, , c4] = marksOf(get);
+        ath.seek((cx.out.taken ? lerp(c2, c4, clamp(cx.out.t / 14, 0, 1)) : c2 * netAt(cx.out.t)) / (infoOf(get).n - 1));
+        return true;
+      }
+    } else if (on === ("n_get" as string) && !cx.tell) ath.release(0.16);
     // Arcade rules: winding up, shut down, or only showing it.
     if (cx.has && arcadeMoves()) {
       const r = this.reads(ath, e, cx);
@@ -2820,7 +2846,7 @@ export class Rig {
         const side = way(b.at);
         const far = b.at.distanceTo(this.root.position);
         // (A Career player who throws them behind his back always does.)
-        const own = arcadeMoves() && b.st !== "behind" ? this.pick(passPool(side, far, e.pl.a.hnd, b.st), id, b.n) : null;
+        const own = arcadeMoves() && b.st !== "behind" ? ((ath.playing as string) === "t_inover" ? ready<Move>("p_over", "nba") : (ath.playing as string) === "t_in" ? ("pass" as Move) : this.pick(passPool(side, far, e.pl.a.hnd, b.st, this.going), id, b.n)) : null;
         const p = own ? { id: own, mirror: passFlip(own, side) } : passOf(id, b.n, side, far, e.pl.a.hnd, b.st, arcadeMoves());
         if (p) {
           const [, , out, , end] = marksOf(p.id);
@@ -2880,7 +2906,7 @@ export class Rig {
   /** The ball is in his hands and not on the floor (arcade rules): winding up, shut down, or bringing down a shot he only showed. */
   private holding(e: Ent, cx: RigCtx): boolean {
     if (!cx.has || e.shot) return false;
-    if (cx.tell && e.act === "idle" && e.mv <= 0) return true;
+    if ((cx.tell || cx.out) && e.act === "idle" && e.mv <= 0) return true;
     const b = this.bit;
     if (b?.k === "stop") return b.t < 0.05 || (!!e.lock && b.t < 0.62);
     return b?.k === "show" && b.t < 0.3 && e.mv <= 0;
@@ -2902,7 +2928,7 @@ export class Rig {
         // (From the way he is about to face, not from wherever he was looking as it began.)
         const y = this.rimward(e, cx.flip);
         const a = Math.atan2(t.x * Math.cos(y) - t.z * Math.sin(y), t.x * Math.sin(y) + t.z * Math.cos(y));
-        const m = t.k === "move" ? moveTell(a, right) : passTell(a);
+        const m = t.k === "move" ? moveTell(a, right, t.move) : cx.out ? throwIn(a, (t.n & 1) === 1) : passTell(a);
         this.telling = { n: t.n, id: ready<Move>(m.id, "nba") };
         this.softT = 0.24;
         // (All of him says it, his feet too, unless he is really on the run.)
@@ -3015,11 +3041,11 @@ export class Rig {
       at.addScaledVector(d, s.kind === "dunk" ? k : k * 0.4);
     }
     // (It comes to them over a beat from wherever it was, and they to it.)
-    this.ballK = Math.min(1, this.ballK + dt / 0.12);
+    this.ballK = Math.min(1, this.ballK + dt / (cx.out ? 0.2 : 0.12));
     // (Handed to him from across the floor, at the line: it is just there.)
     // (The arcade way it goes along with his hands meanwhile, and is not left behind where he picked it up.)
     if (this.ballK < 1 && arcadeMoves()) {
-      if (this.ballGap.length() < 4) at.addScaledVector(this.ballGap, 1 - smooth(this.ballK));
+      if (this.ballGap.length() < (cx.out ? 7 : 4)) at.addScaledVector(this.ballGap, 1 - smooth(this.ballK));
     } else if (this.ballK < 1 && this.ballWas.distanceTo(at) < 3) at.lerp(this.ballWas, 1 - smooth(this.ballK));
     for (const h of [0, 1] as const)
       if (this.onBallK[h]! > 0.02) {
@@ -3112,6 +3138,8 @@ export class Rig {
     if (ball) {
       ath.flow(dt, snap, undefined, w);
       this.realBall(ath, dt);
+      // (Picked up out of a dribble it starts from where it was seen last.)
+      if (arcadeMoves()) this.ballWas.copy(this.ballPos);
     } else if (whole && cx.has) this.holdBall(ath, e, cx, dt);
     else if (whole && this.now && this.up > 0.05 && (this.rimHold || (s?.kind === "dunk" && s.rel >= 0))) {
       // His hand is on the rim for a moment before he lets go of it, or for as long as he hangs there.
@@ -3324,12 +3352,12 @@ export class Rig {
   }
 
   /** The scene before a game: one move of the catalogue, by name. A loop goes round until he is given another. */
-  private part: { id: string; t: number; loop: number } | null = null;
+  private part: { id: string; t: number; loop: number; from: number; waits: boolean } | null = null;
   scene(id: Move, o: { flip: boolean; top: boolean; in: number; from?: number }) {
     const { n, loop } = infoOf(id);
     // (Asked for as the shot was cut to, and again by its first moment.)
     if (this.part?.id === id && this.part.t < 0.12) return;
-    this.part = { id, t: 0, loop: loop ? n / 30 : 0 };
+    this.part = { id, t: 0, loop: loop ? n / 30 : 0, from: o.from ?? 0, waits: !!loop && !o.top };
     this.ath?.play(id, loop ? 1 : ((n - 1) / 30) * (1 - (o.from ?? 0)), { in: o.in, out: 0.25, top: o.top, mirror: o.flip, from: o.from ?? 0, hold: !!loop || id === "catch" });
   }
   /** His arms are where they belong at once, not on their way there. */

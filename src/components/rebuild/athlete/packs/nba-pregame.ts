@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "e9f41788",
-  bytes: 45175,
+  file: "02c15c61",
+  bytes: 49255,
   like: {
     pg_quad: "i_shake",
     pg_toes: "i_bent",
@@ -19,6 +19,10 @@ export default {
     pg_huddle: "i_bent",
     pg_hands: "e_clap",
     pg_tipwait: "i_ready",
+    pg_set: "i_ready",
+    pg_lean: "i_bent",
+    pg_half: "i_ready",
+    pg_hold: "i_deny",
     pg_tip: "r_one",
   },
 };

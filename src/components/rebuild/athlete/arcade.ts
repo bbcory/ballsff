@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { type Athlete, BI, fingerSkin, hostOf, shaper } from "./athlete";
 import { ARCADE_FILES, ARCADE_LEVELS, ARCADE_SHAPES, ARCADE_UP as UP } from "./arcade-data";
+import { FLASH, FLASH_COLS, INK_AT, inkFor, inkSpec } from "./arcade-ink";
 import type { FootballKit } from "./hero-football";
 import type { HeroSpec, Kit } from "./hero";
 import { bandOf, sockTop, tailor, wearGear } from "./hero-gear";
@@ -27,6 +28,48 @@ import {
 } from "./hero-mesh";
 
 type Level = 0 | 1 | 2;
+/** The sheet of tattoo drawings: one small picture for everybody, fetched the first time someone with ink stands there. */
+const INK_FILE = "ink-14703d14.webp";
+const blank = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+let sheet: THREE.DataTexture | undefined;
+let inkReady: Promise<void> = Promise.resolve();
+/** For pictures: the drawings are there when this is done. */
+export const loadInk = (): Promise<void> => (flashSheet(), inkReady);
+function flashSheet(): THREE.DataTexture {
+  if (sheet) return sheet;
+  // Bare skin until it is there.
+  const t = (sheet = new THREE.DataTexture(new Uint8Array(2), 1, 1, THREE.RGFormat));
+  t.needsUpdate = true;
+  if (typeof Image === "undefined" || typeof document === "undefined") return t;
+  const im = new Image();
+  im.src = `/rebuild-data/arcade/${INK_FILE}`;
+  inkReady = im
+    .decode()
+    .then(() => {
+      const [w, h] = [im.width, im.height / 2];
+      const cv = document.createElement("canvas");
+      cv.width = w;
+      cv.height = im.height;
+      const c = cv.getContext("2d", { willReadFrequently: true })!;
+      c.drawImage(im, 0, 0);
+      const px = c.getImageData(0, 0, w, im.height).data;
+      const two = new Uint8Array(w * h * 2);
+      for (let i = 0, n = w * h; i < n; i++) {
+        two[i * 2] = px[i * 4]!;
+        two[i * 2 + 1] = px[(i + n) * 4]!;
+      }
+      // (A new size needs a new place on the graphics chip.)
+      t.dispose();
+      t.image = { data: two, width: w, height: h };
+      t.generateMipmaps = true;
+      t.minFilter = THREE.LinearMipmapLinearFilter;
+      t.magFilter = THREE.LinearFilter;
+      t.unpackAlignment = 1;
+      t.needsUpdate = true;
+    })
+    .catch(() => void (sheet = undefined));
+  return t;
+}
 interface Shaped extends Part {
   shapes: { at: Uint16Array; d: Int8Array; k: number }[];
 }
@@ -914,7 +957,6 @@ const SOFT = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
    vec3 soft = mix( max( vec3( 0.0 ), vec3( nl ) ), smoothstep( vec3( -0.03 ) - wrap, vec3( 0.26 ), vec3( nl ) ) * 0.88, 0.74 );
    reflectedLight.directDiffuse += soft * directLight.color * BRDF_Lambert( material.diffuseContribution ) * ( 1.0 - F );`,
 );
-const PLACES = ["armL", "armR", "legL", "legR", "neck", "chest"] as const;
 interface Paint {
   /** Eye: height over and under its middle, and where a heavy lid cuts it off. */
   lid: [number, number, number];
@@ -950,25 +992,86 @@ float tat( int k, float u, float v ) {
   if ( k == 3 ) { vec2 c = vec2( w + 0.5 * mod( floor( r * 0.9 ), 2.0 ), r * 0.9 ); vec2 f = abs( fract( c ) - 0.5 ); float d = f.x + f.y; return max( aa( abs( d - 0.38 ) - 0.07 ), aa( d - 0.14 ) ); }
   if ( k == 4 ) { vec2 c = vec2( w * 0.7, r * 0.45 + 0.25 * mod( floor( w * 0.7 ), 2.0 ) ); vec2 f = fract( c ) - 0.5; float q = abs( f.x ) - 0.30 * ( 0.5 - abs( f.y ) ) * 2.0; return aa( q ) * ( 1.0 - 0.8 * aa( abs( abs( f.x ) - 0.4 * fract( f.y * 6.0 ) * 0.4 ) - 0.03 ) ); }
   if ( k == 5 ) { vec2 c = vec2( w * 0.75, r * 0.6 ); vec2 f = fract( c ) - 0.5; float a = atan( f.y, f.x ); float d = length( f ); return max( aa( abs( d - 0.32 - 0.05 * cos( a * 6.0 ) ) - 0.05 ), aa( abs( fract( d * 5.0 + a / 6.283 ) - 0.5 ) - 0.13 ) * step( d, 0.26 ) ); }
+  if ( k == 6 ) { float d = 9.0; float i = floor( r * 1.6 ); for ( int j = 0; j < 2; j++ ) { float y = i + float( j ); vec2 f = vec2( fract( w * 1.5 + 0.5 * mod( y, 2.0 ) ) - 0.5, ( r * 1.6 - y ) * 0.62 ); float l = length( f ); if ( l < 0.62 ) d = min( d, abs( fract( l * 5.0 ) - 0.5 ) * 0.2 - 0.045 ); } return aa( d ); }
+  if ( k == 7 ) { float y = mod( r, 3.4 ); return max( aa( abs( y - 0.8 ) - 0.52 ), max( aa( abs( y - 1.62 ) - 0.09 ), aa( abs( y - 1.95 ) - 0.05 ) ) ); }
+  if ( k == 8 ) { float i = floor( r * 1.1 ); float y = fract( r * 1.1 ); int t = int( mod( i, 5.0 ) ); float bar = aa( 0.44 - abs( y - 0.5 ) ); float x = fract( w * 2.0 ); float q = 0.0;
+    if ( t == 0 ) q = aa( abs( x - 0.5 ) - 0.5 * y ); else if ( t == 1 ) q = aa( abs( fract( w * 1.5 ) - 0.5 ) * 0.9 + abs( y - 0.5 ) - 0.32 ) - aa( abs( fract( w * 1.5 ) - 0.5 ) * 0.9 + abs( y - 0.5 ) - 0.13 );
+    else if ( t == 2 ) q = aa( abs( y - 0.5 + 0.5 * ( abs( x - 0.5 ) - 0.25 ) ) - 0.13 ); else if ( t == 3 ) q = aa( abs( x - 0.5 ) - 0.5 * ( 1.0 - y ) ); else q = 1.0 - aa( abs( fract( w * 3.0 ) - 0.5 ) - 0.13 ) * aa( abs( y - 0.5 ) - 0.26 );
+    return max( bar, q ); }
+  if ( k == 9 ) { vec2 c = vec2( w * 1.5, r * 1.3 ); vec2 a = vec2( fract( c.x ) - 0.5, ( fract( c.y * 0.5 ) - 0.5 ) * 2.0 ), b = vec2( fract( c.x + 0.5 ) - 0.5, ( fract( c.y * 0.5 + 0.5 ) - 0.5 ) * 2.0 ); a.y *= 0.866; b.y *= 0.866; vec2 n = dot( a, a ) < dot( b, b ) ? a : b; vec2 id = floor( dot( a, a ) < dot( b, b ) ? c : c + 0.5 ); n = abs( n ); float d = max( n.x, n.x * 0.5 + n.y * 0.866 ); return max( aa( 0.43 - d ), aa( d - 0.30 ) * step( 0.72, h1( mod( id, 24.0 ) ) ) ); }
+  if ( k == 10 ) { float y = fract( r * 0.75 + abs( fract( w ) - 0.5 ) * 1.3 ); return max( aa( abs( y - 0.35 ) - 0.20 ), aa( abs( y - 0.75 ) - 0.05 ) ); }
+  if ( k == 11 ) { float y = r * 1.5 + 0.55 * sin( w * 3.1416 ) + 0.28 * sin( w * 6.2832 + r * 0.7 ); return aa( abs( fract( y ) - 0.5 ) - 0.10 - 0.13 * ( 0.5 + 0.5 * sin( w * 3.1416 + r * 0.8 ) ) ); }
+  if ( k == 12 ) { float y = r * 0.9 + 0.8 * abs( sin( w * 1.5708 ) ) + 0.25 * sin( w * 6.2832 + r ); float i = floor( y ); return aa( abs( fract( y ) - 0.5 ) - 0.30 * smoothstep( 0.05, 0.75, abs( sin( w * 1.5708 + 0.9 * mod( i, 2.0 ) ) ) ) ); }
+  if ( k == 13 ) { return 1.0; }
+  if ( k == 14 ) { float y = mod( r, 3.0 ); vec2 a = vec2( fract( w * 1.5 ) - 0.5, ( y - 1.5 ) * 0.9 ), b = vec2( fract( w * 1.5 + 0.5 ) - 0.5, ( y - 1.5 ) * 0.9 ); float d = abs( length( a * vec2( 1.0, 1.25 ) ) - 0.30 ) - 0.085; return max( aa( d ), aa( max( abs( b.x ) - 0.26, abs( b.y ) - 0.075 ) ) ); }
+  if ( k == 15 ) { float y = mod( r, 2.6 ) - 1.3; float a = 0.13 * sin( w * 12.566 ); float x = fract( w * 1.5 ) - 0.5; return max( max( aa( abs( y - a ) - 0.065 ), aa( abs( y + a ) - 0.065 ) ), max( aa( abs( y - x * 3.4 ) * 0.4 - 0.05 ) * step( abs( x ), 0.15 ), aa( abs( y + x * 3.4 ) * 0.4 - 0.05 ) * step( abs( x ), 0.15 ) ) ); }
   float m = sin( w * 6.283 / 6.0 * 2.0 + sin( r * 0.9 ) * 1.6 ) + sin( r * 1.3 + w ); return aa( abs( m ) - 0.42 );
 }
+uniform vec4 inkA[6], inkB[6]; uniform sampler2D flashT; float inkPx = 0.0;
+/** One drawing of the sheet: p from -0.5 to 0.5, h how tall it is on him. x: its ink, y: 1 where the background keeps off. */
+vec2 flash( int i, vec2 p, float h ) {
+  if ( abs( p.x ) > 0.49 || abs( p.y ) > 0.49 ) return vec2( 0.0 );
+  float per = inkPx / h; vec2 g = vec2( ${FLASH_COLS}.0, ${Math.ceil(FLASH.length / FLASH_COLS)}.0 );
+  vec2 t = textureLod( flashT, ( vec2( float( i % ${FLASH_COLS} ), float( i / ${FLASH_COLS} ) ) + 0.5 + p ) / g, clamp( log2( per * 160.0 ), 0.0, 4.0 ) ).rg;
+  float e = per * 5.6;
+  // (From further off his lines get a little bolder, or they would wash out.)
+  float mid = 0.5 - min( 0.12, e * 0.55 ); float line = smoothstep( mid - e, mid + e, t.x );
+  return vec2( mix( max( line, t.y * 0.92 ), min( 1.0, t.y * 1.75 ), smoothstep( 0.14, 0.40, e ) ), smoothstep( 0.20, 0.30, t.x ) );
+}
+/** What lies between the drawings of a sleeve. */
+float backOf( int k, float u, float v ) {
+  float a = u * 6.2832;
+  if ( k == 0 ) { float m = sin( a * 2.0 + 1.7 * sin( v * 52.0 ) ) + sin( v * 88.0 + 1.5 * sin( a * 3.0 ) ); return 0.38 + 0.42 * smoothstep( -0.7, 1.1, m ); }
+  if ( k == 1 ) { vec2 c = vec2( u * 26.0, v * 150.0 ); float d = length( fract( c ) - 0.5 ); return aa( d - 0.12 - 0.24 * ( 0.5 + 0.5 * sin( v * 60.0 + a ) ) ) * 0.8; }
+  if ( k == 2 ) { return tat( 6, u, v ) * 0.66; }
+  if ( k == 3 ) { float y = v * 70.0 + 0.55 * sin( a * 2.0 ) + 0.3 * sin( a * 5.0 ); return aa( abs( fract( y ) - 0.5 ) - 0.17 ) * 0.7; }
+  if ( k == 4 ) { return 0.97; }
+  return 0.0;
+}
+/** One layer of drawings round him. lay 0: the big ones. 1: smaller ones in the gaps between those, half a step over. */
+vec2 piece( int n, vec4 A, vec4 B, float u, float v, float wide, bool down, int lay ) {
+  float y = ( v - B.x ) / B.w - ( lay == 1 ? 0.5 : 0.0 ); float row = floor( y );
+  if ( lay == 1 && ( row < 0.0 || ( row + 1.6 ) * B.w > B.y - B.x ) ) return vec2( 0.0 );
+  // (The number of drawings round him may not change along a row.)
+  float at = B.x + ( row + 0.5 ) * B.w; float cols = 3.0; if ( n < 2 && at > 0.142 ) cols = 2.0; if ( n == 4 ) cols = 5.0; if ( n == 5 ) cols = 4.0;
+  float x = u * cols + 0.5 * mod( row, 2.0 ) + ( lay == 1 ? 0.0 : 0.25 ); float col = mod( floor( x ), cols ); float id = row * 5.0 + col + ( lay == 1 ? 41.0 : 0.0 );
+  float r1 = h1( vec2( id + 3.0, A.y + 1.0 ) ), r2 = h1( vec2( id + 11.0, A.y + 5.0 ) );
+  vec2 p = vec2( ( fract( x ) - 0.5 ) * wide / cols / B.w, down ? fract( y ) - 0.5 : 0.5 - fract( y ) );
+  if ( A.x == 4.0 && r2 < 0.42 ) return vec2( 0.0 );
+  float t = ( r1 - 0.5 ) * ( lay == 1 ? 1.6 : 0.42 ); p = mat2( cos( t ), - sin( t ), sin( t ), cos( t ) ) * p / ( lay == 1 ? 0.60 : A.x == 4.0 ? 0.88 + 0.2 * r2 : 1.10 + 0.08 * r2 );
+  return flash( int( A.w ) + int( mod( id * 13.0 + A.y, B.z ) ), p, B.w * ( lay == 1 ? 0.6 : 1.0 ) );
+}
+/** u round him (0..1), v along, wide: how far it is round him there. Up is where the drawings point. */
+float inkOf( int n, float u, float v, float wide, bool down ) {
+  vec4 A = inkA[ n ], B = inkB[ n ]; int k = int( A.x );
+  if ( k == 1 ) return v < B.x || v > B.y ? 0.0 : tat( int( A.w ), u, v );
+  if ( k == 3 ) { vec2 p = vec2( ( fract( u + 0.5 ) - 0.5 ) * wide, down ? v - B.x : B.x - v ) / B.w; return flash( int( A.w ), p, B.w ).x; }
+  if ( v < B.x || v > B.y ) return 0.0;
+  vec2 f = piece( n, A, B, u, v, wide, down, 0 ); if ( k == 4 ) return f.x;
+  // A sleeve is full: big drawings, small ones between them, and shading in whatever skin is left, right down to the cuff.
+  vec2 g = piece( n, A, B, u, v, wide, down, 1 ); int bg = int( A.z );
+  float end = min( v - B.x, B.y - v ) - 0.003 - 0.0025 * sin( u * 25.13 + A.y ) - 0.0015 * sin( u * 43.98 );
+  float shade = bg == 5 ? 0.0 : max( backOf( bg, u, v ), bg == 4 ? 0.0 : 0.38 + 0.18 * smoothstep( 0.02, 0.30, max( f.y, g.y ) ) ) * smoothstep( 0.0, 0.0025, end );
+  return max( f.x, ( 1.0 - f.y ) * max( g.x, shade * ( 1.0 - g.y ) ) );
+}
 float downArm( vec3 r ) { vec3 q = vec3( abs( r.x ), r.yz ); vec3 W = vec3( 0.29351, 0.62271, 0.12442 ), E = vec3( 0.21678, 0.69682, 0.01332 ); return dot( q - W, normalize( W - E ) ); }
+#define ARMU 0.25
 float inkAt( vec3 r ) {
   vec3 q = vec3( abs( r.x ), r.yz ); int s = r.x > 0.0 ? 0 : 1;
-  if ( q.y < 0.40 && q.x < 0.2 ) { int k = inkOn[ 2 + s ]; return k < 0 ? 0.0 : tat( k, atan( r.z - 0.012, q.x - mix( 0.110, 0.080, ( q.y - 0.042 ) / 0.26 ) ) / 6.283 + 0.5, q.y ); }
+  if ( q.y < 0.40 && q.x < 0.2 ) { if ( inkOn[ 2 + s ] < 1 ) return 0.0; vec2 o = vec2( r.z - 0.012, q.x - mix( 0.110, 0.080, ( q.y - 0.042 ) / 0.26 ) ); float a = atan( o.x, o.y ) / 6.2832; return inkOf( 2 + s, ( r.x > 0.0 ? - 1.0 : 1.0 ) * ( a - 0.10 ), q.y, 6.2832 * length( o ), false ); }
   vec3 S = vec3( 0.11455, 0.81148, 0.01148 ), W = vec3( 0.29351, 0.62271, 0.12442 ), E = vec3( 0.21678, 0.69682, 0.01332 );
   float along = dot( q - S, normalize( E - S ) );
   if ( q.x > 0.118 && along > 0.0 && q.y < 0.86 ) {
-    int k = inkOn[ s ]; if ( k < 0 ) return 0.0;
+    if ( inkOn[ s ] < 1 ) return 0.0;
     vec3 u = normalize( E - S ), v = normalize( W - E ); float t = smoothstep( -0.02, 0.02, dot( q - E, normalize( u + v ) ) ); vec3 ax = normalize( mix( u, v, t ) ); vec3 o = q - mix( S + u * along, E + v * dot( q - E, v ), t );
-    vec3 a1 = normalize( cross( ax, vec3( 0.0, 0.0, 1.0 ) ) ), a2 = cross( ax, a1 ); float d = mix( along, 0.1535 + dot( q - E, v ), t ); return d > 0.272 ? 0.0 : tat( k, atan( dot( o, a2 ), dot( o, a1 ) ) / 6.283 + 0.5, d );
+    vec3 a1 = normalize( cross( ax, vec3( 0.0, 0.0, 1.0 ) ) ), a2 = cross( ax, a1 ); float d = mix( along, 0.1535 + dot( q - E, v ), t ); if ( d > 0.316 ) return 0.0; float a = atan( dot( o, a2 ), dot( o, a1 ) ) / 6.2832; return inkOf( s, ( r.x > 0.0 ? - 1.0 : 1.0 ) * ( a + ARMU ), d, 6.2832 * length( o ), true );
   }
-  if ( q.y > 0.848 && q.y < 0.886 ) { int k = inkOn[ 4 ]; return k < 0 ? 0.0 : tat( k, atan( r.x, r.z + 0.01 ) / 6.283 + 0.5, r.y ); }
-  if ( q.y <= 0.848 && q.y > 0.6 ) { int k = inkOn[ 5 ]; return k < 0 ? 0.0 : tat( k, r.x * 1.6 + 0.5, r.y ); }
+  if ( q.y > 0.848 && q.y < 0.886 ) { if ( inkOn[ 4 ] < 1 ) return 0.0; float a = atan( r.x, r.z + 0.01 ) / 6.2832; return inkOf( 4, inkA[ 4 ].x == 3.0 ? a - 0.19 : a, r.y, 6.2832 * length( r.xz + vec2( 0.0, 0.01 ) ), false ); }
+  if ( q.y <= 0.848 && q.y > 0.6 ) { if ( inkOn[ 5 ] < 1 ) return 0.0; float x = r.z > 0.0 ? r.x : - r.x; return inkOf( 5, inkA[ 5 ].x == 3.0 ? ( r.z > 0.0 ? x - 0.052 : x ) / 0.34 : x / 0.34 + 0.5, r.y, 0.34, false ); }
   return 0.0;
 }`;
 const PAINT = `
-int kind = vKind; float rough = 0.62; vec3 col; float rimK = 1.0; vec3 q = vec3( vR.x, vR.y - ${UP.toFixed(4)}, vR.z ); float ax = abs( vR.x );
+int kind = vKind; float rough = 0.62; vec3 col; float rimK = 1.0; vec3 q = vec3( vR.x, vR.y - ${UP.toFixed(4)}, vR.z ); float ax = abs( vR.x ); inkPx = max( length( dFdx( vR.xyz ) ), length( dFdy( vR.xyz ) ) );
 float open = mix( kind == 0 ? 0.86 : 0.74, 1.0, smoothstep( 0.15, 0.95, vK.x ) );
 if ( kind == 0 ) {
   isSkin = 1.0; float ear = vK.z; float front = step( 0.028, q.z );
@@ -993,7 +1096,7 @@ if ( kind == 0 ) {
     vec2 c2 = q.xy * 42.0; vec2 h2 = vec2( h1( floor( c2 ) + 3.0 ), h1( floor( c2 ) + 11.0 ) );
     col *= mix( 1.0, 0.30, aa( length( fract( c2 ) - 0.5 - ( h2 - 0.5 ) * 0.6 ) - 0.055 ) * step( h2.x, markK.y * 0.30 ) );
   }
-  col = mix( col, col * vec3( 0.16, 0.18, 0.24 ), inkAt( vR.xyz ) * 0.92 );
+  { float ink = inkAt( vR.xyz ); col = mix( col, col * 0.06 + vec3( 0.006, 0.008, 0.011 ), ink * 0.96 ); isSkin *= 1.0 - 0.85 * ink; }
   // A sleeve goes up inside the jersey and turns into its color there: an arm he lifts shows no edge, and no dark shoulder.
   { vec4 sl = vR.x > 0.0 ? sleeveL : sleeveR; if ( sl.a > 0.5 && ax > 0.13 && vR.y < 0.86 ) { float wr = downArm( vR.xyz ) + 0.002; float g = aa( wr ); float al = dot( vec3( ax, vR.yz ) - vec3( 0.11455, 0.81148, 0.01148 ), normalize( vec3( 0.10223, -0.11466, 0.00184 ) ) ); vec3 cl = mix( bodyC * 0.8, sl.rgb, smoothstep( 0.058, 0.074, al ) ); col = mix( col, cl * mix( 0.72, 1.0, smoothstep( 0.0, 0.004, - wr ) ) * open, g ); isSkin *= 1.0 - g; } }
   if ( gloveOn > 0.5 && ax > 0.2 && vR.y < 0.75 ) { float gl = downArm( vR.xyz ) + 0.006; float g = aa( - gl ); col = mix( col, mix( gloveC, edgeC, aa( abs( gl - 0.006 ) - 0.0035 ) ), g ); isSkin *= 1.0 - g; }
@@ -1155,6 +1258,7 @@ function bodyMat(
   const b = BROW[clamp(Math.round(l.brow.style), 0, 11)]!;
   const natural = tint(l.beard).getHSL({ h: 0, s: 0, l: 0 });
   const k = l.kit;
+  const inks = INK_AT.map((p) => inkSpec(l.ink[p], p));
   const u = {
     ...mapUniforms(l.map),
     kitT: { value: kitPic },
@@ -1186,7 +1290,10 @@ function bodyMat(
       ),
     },
     rootK: { value: new THREE.Vector3(l.map.h.len ? 0.92 : 0.06, l.map.b.root, 0) },
-    inkOn: { value: PLACES.map((p) => "abcdef".indexOf(l.ink[p] ?? "-")) },
+    inkOn: { value: inks.map((i) => i[0]) },
+    inkA: { value: inks.map((i) => new THREE.Vector4(i[0], i[1], i[2], i[3])) },
+    inkB: { value: inks.map((i) => new THREE.Vector4(i[4], i[5], i[6], i[7])) },
+    flashT: { value: inks.some((i) => i[0] > 1) ? flashSheet() : blank },
     edgeC: { value: tint(k.edge) },
     bodyC: { value: tint(k.body) },
     inkC: { value: tint(k.ink) },
@@ -1226,7 +1333,7 @@ function bodyMat(
         "{ float rim = smoothstep( 0.58, 0.84, 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ) ) * ( 0.3 + 0.7 * saturate( normal.y + 0.25 ) ); outgoingLight += ( diffuseColor.rgb * 0.75 + 0.07 ) * rim * 0.6 * rimK; }\n#include <opaque_fragment>",
       );
   };
-  m.customProgramCacheKey = () => "arcade-2";
+  m.customProgramCacheKey = () => "arcade-4";
   return m;
 }
 /** Two colors too close to tell apart at the edge of a letter. */
@@ -1569,7 +1676,7 @@ export function makeArcade(
       brow: look.brow,
       eye: look.eye,
       marks: look.marks,
-      ink: look.ink,
+      ink: l.ap.hero?.ink ?? inkFor(l.ap.tattoos, l.seed),
       kit: l.kit,
     },
     pic,
