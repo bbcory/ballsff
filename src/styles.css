@@ -4255,7 +4255,7 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .cr-mk-side { display: flex; min-height: 0; flex: 1 1 auto; flex-direction: column; gap: .5rem; }
 .cr-mk[data-step="build"] .cr-mk-side { flex: 0 0 auto; height: min(28rem, 66dvh); }
 /* A small phone: the same rows a little lower, so nothing ends under the button. */
-@media (max-height: 760px) and (orientation: portrait) { .cr-mk { gap: .4rem; } .cr-mk-side { gap: .35rem; } .cr-mk-scroll { gap: .3rem; } .cr-mk-bars button { min-height: 2.75rem; } .cr-mk-stand { min-height: 6.5rem; } .cr-mk[data-step="build"] .cr-mk-side { flex: 0 1 auto; height: auto; max-height: calc(100dvh - 15.5rem); } .cr-mk[data-step="build"] .rx-cta { min-height: 3rem; } .cr-mk-pie { display: none; } .cr-mk-scroll .cr-mk-sides { padding: .45rem .7rem; font-size: .875rem; } .cr-mk-moves li:nth-child(n + 4) { display: none; } }
+@media (max-height: 760px) and (orientation: portrait) { .cr-mk { gap: .4rem; } .cr-mk-side { gap: .35rem; } .cr-mk-scroll { gap: .3rem; } .cr-mk-bars button { min-height: 2.75rem; } .cr-mk-stand { min-height: 6.5rem; } .cr-mk[data-step="build"] .cr-mk-side { height: min(27rem, 100dvh - 14.7rem); } .cr-mk[data-step="build"] .rx-cta { min-height: 3rem; } .cr-mk-pie { display: none; } .cr-mk-scroll .cr-mk-sides { padding: .45rem .7rem; font-size: .875rem; } .cr-mk-moves li:nth-child(n + 4) { display: none; } }
 .cr-mk-sides { font-size: .9375rem; line-height: 1.35; }
 .cr-mk-scroll .cr-mk-sides { padding: .65rem .8rem; border-radius: 1rem; background: color-mix(in oklab, var(--foreground) 6%, transparent); }
 .cr-mk-foot { display: grid; gap: .5rem; padding-bottom: var(--safe-bottom, 0px); }
@@ -4269,11 +4269,12 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .cr-mk-tabs { display: grid; flex: none; grid-template-columns: repeat(4, 1fr); gap: .35rem; }
 .cr-mk-tabs button { min-height: 2.75rem; border-radius: .9rem; background: color-mix(in oklab, var(--foreground) 6%, transparent); font-size: .875rem; font-weight: 650; }
 .cr-mk-tabs button[aria-selected="true"] { background: var(--foreground); color: var(--background); }
-.cr-mk-scroll { display: grid; min-height: 0; flex: 1; align-content: start; gap: .55rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.cr-mk-scroll { display: grid; grid-auto-rows: max-content; min-height: 0; flex: 1; align-content: start; gap: .55rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .cr-mk-scroll::-webkit-scrollbar { display: none; }
 .cr-mk-bars { display: grid; gap: .35rem; }
 .cr-mk-bars li { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; gap: .45rem; }
 .cr-mk-bars button, .cr-mk-fine li > button:not(.cr-mk-name) { display: grid; min-height: 2.9rem; place-items: center; border-radius: .9rem; background: color-mix(in oklab, var(--foreground) 7%, transparent); }
+.cr-mk-who h2 span { white-space: nowrap; }
 .cr-mk-bars button svg, .cr-mk-fine li > button svg { width: 1.15rem; height: 1.15rem; }
 .cr-mk-bars button:active:not(:disabled), .cr-mk-fine li > button:active:not(:disabled) { background: color-mix(in oklab, var(--foreground) 16%, transparent); }
 .cr-mk-bars button:disabled, .cr-mk-fine li > button:disabled:not(.cr-mk-name) { opacity: .32; }
@@ -4342,6 +4343,14 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
   .cr-mk-pie { right: auto; left: .9rem; }
   .cr-mk[data-step="style"] .cr-mk-foot button { font-size: .8125rem; line-height: 1.15; }
   .cr-mk-scroll { gap: .35rem; }
+  .cr-mk-name { display: flex; min-height: 2.75rem; align-items: center; justify-content: space-between; gap: .4rem; padding: 0 .75rem .35rem; }
+  .cr-mk-name small { flex: none; }
+  .cr-editor { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 5fr) minmax(0, 7fr); column-gap: 1rem; }
+  .cr-editor .cr-stage, .cr-editor[data-arcade] .cr-stage { grid-area: 1 / 1 / 3 / 2; margin: 0 0 0 -.9rem; }
+  .cr-editor > :nth-child(2) { min-width: 0; }
+  .cr-editor .cr-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .4rem; }
+  .rx-page:has(.cr-editor) .rx-cta { min-height: 2.75rem; }
+  .cr-editor .cr-tray-tall { height: auto; margin: .3rem 0 0; padding-left: .2rem; padding-right: .2rem; }
   .cr-mk-styles { flex: 1; flex-wrap: wrap; margin: 0; padding: .15rem; overflow: hidden auto; }
   .cr-mk-styles button { width: calc(50% - .3rem); }
 }

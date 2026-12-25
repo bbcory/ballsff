@@ -2,7 +2,7 @@
  * Career — making him: pick a style (a finished player already), or change one with bars that push each other down. He stands there the whole
  * time and changes as he's changed. The rules are lib/career/build.ts; the drawings it follows are in docs/career/builder-plan.md.
  */
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, Info, Lock, Minus, Plus, Undo2 } from "lucide-react";
 import { RARITIES, type Build, type BuilderTable, type CareerPlayer, type CareerSport, type EngineKit, type Pie, type Tier } from "@/lib/career/contract";
 import { movesOf, push, rebuild, sides, sliceNow, wordFor, type Style } from "@/lib/career/build";
@@ -47,7 +47,14 @@ export function Stand({ table: t, build: b, who, colors, turn, best, children }:
           <b>{ovr}</b>
           <span> / {best}</span>
         </p>
-        <h2>{t.archetype(b).name}</h2>
+        <h2>
+          {t.archetype(b).name.split(" ").map((w, i) => (
+            <Fragment key={i}>
+              {i > 0 && " "}
+              <span>{w}</span>
+            </Fragment>
+          ))}
+        </h2>
       </div>
       {children}
     </div>
