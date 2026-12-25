@@ -208,7 +208,7 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
     await a.eval("localStorage.removeItem('fake-gameday')");
     // ms=75 lost=0.02: a rough line (mock.ts).
     const num = (k: string) => Number(more.find((m) => m.startsWith(k + "="))?.split("=")[1] ?? 0);
-    await a.eval(num("ms") || num("lost") ? `localStorage.setItem('fake-line',JSON.stringify({ms:${num("ms")},lost:${num("lost")}}))` : "localStorage.removeItem('fake-line')");
+    await a.eval(num("ms") || num("lost") ? `localStorage.setItem('fake-line',JSON.stringify({ms:${num("ms")},lost:${num("lost")},match:${num("match")}}))` : "localStorage.removeItem('fake-line')");
     const two = [a, s] as const;
     await Promise.all(two.map((g) => g.go(`/rebuild?at=gameday&sport=${sport}&as=${g.name}`, 1500)));
     if (mode === "friend") {
@@ -230,7 +230,7 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
     const up = await Promise.all(two.map((g) => scene(g, sport)));
     if (!up.every(Boolean)) return;
     // Football's own down, on the phone that runs it: what it is doing if the screens stand still.
-    if (sport === "nfl") for (const g of two) await g.eval(`import('/src/lib/rebuild/play/sim.ts').then(({PlaySim})=>{const f=PlaySim.prototype.step,n=PlaySim.prototype.snap;window.__steps=0;window.__log=[];PlaySim.prototype.step=function(...a){window.__real=this;__steps++;return f.apply(this,a)};PlaySim.prototype.snap=function(...a){const w=this.phase;const r=n.apply(this,a);__log.push([Math.round(performance.now()),'snap',w,this.phase]);return r}})`);
+    if (sport === "nfl") for (const g of two) await g.eval(`import('/src/lib/rebuild/play/sim.ts').then(({PlaySim})=>{const f=PlaySim.prototype.step,n=PlaySim.prototype.snap;window.__steps=0;window.__log=[];PlaySim.prototype.step=function(...a){window.__real=this;__steps++;return f.apply(this,a)};PlaySim.prototype.snap=function(...a){const w=this.phase;const r=n.apply(this,a);__log.push([Math.round(performance.now()),'snap',w,this.phase]);if(w==='pre'&&this.phase!=='pre')(window.__snaps??=[]).push(Math.round(performance.now()/100)/10);return r}})`);
     for (const g of two) await g.eval(`window.__team=${m.host === g.name ? 0 : 1}`), await g.eval(sport === "nba" ? HOOP_BOT : BALL_BOT);
     const t0 = Date.now();
     let n = 0;
@@ -248,6 +248,7 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
     await Promise.all(two.map((g) => g.shot(`online-${sport}-${mode}-${arc}-end-${g.name}`)));
     const e = await a.eval<any>(world);
     console.log("ended", e.status, e.why, e.score, "winner", e.winner, "moves", JSON.stringify(e.moves), "| screens:", (await a.text()).slice(-140).replace(/\n+/g, " "), "||", (await s.text()).slice(-140).replace(/\n+/g, " "));
+    if (sport === "nfl") console.log("seconds from snap to snap:", await a.eval("JSON.stringify((window.__snaps??[]).slice(1).map((x,i)=>Math.round(x-__snaps[i])))"), "| downs seen, near and far:", await a.eval("__s.events.snap??0"), await s.eval("__s.events.snap??0"));
     for (const g of two) console.log(g.name, "sent", await g.eval("JSON.stringify(window.__sent??{})"), "lost", await g.eval("JSON.stringify(window.__lost??{})"));
     for (const g of two) await report(g, `online ${sport} ${mode}, ${g.name}, arcade ${arc}`);
   },
