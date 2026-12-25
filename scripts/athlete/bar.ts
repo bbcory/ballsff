@@ -148,12 +148,14 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
   const all = o.loop ? Math.max(1, Math.min(3, T * 1.5)) : T;
   const flip = o.mirror ? -1 : 1;
   const [vl, vf] = o.loop && o.vel ? [o.vel[0] * flip, o.vel[1]] : [0, 0];
+  let turned = false;
   const past = WATCH.map(() => [] as THREE.Vector3[]);
   const was = Array.from({ length: NB }, () => new THREE.Vector3());
   const toe = [new THREE.Vector3(), new THREE.Vector3()];
   const quiet = [0, 0, 0, 0, 0];
   const calm = [BI.hips, BI.chest, BI.head, BI.handp, BI.handn].map((b) => [b, new THREE.Vector3()] as const);
   let gone = false;
+  let [goL, goF] = [0, 0];
   let had: [number, number] | null = null;
   const before = 40;
   const total = before + Math.round((o.cut === undefined ? all : all * o.cut) * 60) + 45;
@@ -164,22 +166,28 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
     const end = o.cut === undefined ? o.loop && t >= all : t >= all * o.cut;
     if (f > before && end && !gone) {
       gone = true;
-      if (o.then) ath.play(o.then as never, undefined, { mirror: o.mirror });
+      if (o.then && !o.go) ath.play(o.then as never, undefined, { mirror: o.mirror });
       else ath.quit(0.2);
     }
-    ath.root.position.addScaledVector(v.set(vl, 0, vf), dt * H);
-    if (o.go && !gone) {
-      // Carried along as the game would.
-      const last = o.go.length / 2 - 1;
+    let [ml, mf] = [vl, vf];
+    if (o.go) {
+      // Carried along as the game would: he comes into it at the speed it starts with, and goes on at the speed he has when it ends.
       const n = Math.round(T * 30);
-      const x = Math.max(0, Math.min(n, t * 30));
-      const i = Math.min(last - 1, Math.floor(x / 3));
-      const k = Math.min(1, (x - i * 3) / (Math.min(n, i * 3 + 3) - i * 3));
-      const at = (c: number) => (o.go![i * 2 + c]! * (1 - k) + o.go![i * 2 + 2 + c]! * k) * H;
-      ath.root.position.set(at(0) * flip, 0, at(1));
+      const last = o.go.length / 2 - 1;
+      const pace = (x: number): [number, number] => {
+        const i = Math.max(0, Math.min(last - 1, Math.floor(x / 3)));
+        const l = Math.max(1, Math.min(n, i * 3 + 3) - i * 3) / 30;
+        return [((o.go![i * 2 + 2]! - o.go![i * 2]!) / l) * flip, (o.go![i * 2 + 3]! - o.go![i * 2 + 1]!) / l];
+      };
+      if (!gone) [goL, goF] = pace(Math.min(n - 0.01, t * 30));
+      [ml, mf] = [goL, goF];
     }
+    ath.root.position.addScaledVector(v.set(ml, 0, mf), dt * H);
     ath.root.updateMatrixWorld(true);
-    ath.move({ dt, vf, vl, af: 0, al: 0, low: false, ball: false, snap: f === 0, clock: f * dt, seed: 0.3, ...(arc ? { hoops: true, stand: "idle" as never } : { arcade: "light" as const }) });
+    ath.move({ dt, vf: mf, vl: ml, af: 0, al: 0, low: false, ball: false, snap: f === 0, clock: f * dt, seed: 0.3, ...(arc ? { hoops: true, stand: "idle" as never } : { arcade: "light" as const }) });
+    // (The game does the same: a made move turns his hips as it was drawn.)
+    if (!arc) ath.turning = !!ath.playing || turned;
+    turned = !!ath.playing;
     ath.finish(drive, dt, f === 0);
     // (What each game does last with his arms.)
     if (arc) ath.flow(dt, f === 0);
