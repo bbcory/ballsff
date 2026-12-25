@@ -1421,7 +1421,7 @@ export function makeArcade(
   mesh.layers.enable(1);
   ath.bindHeights(mesh);
   // He blinks, and glances about a little: only a number the paint reads.
-  if (level < 2) {
+  if (level < 2 && !(globalThis as { ARCADE_STILL?: boolean }).ARCADE_STILL) {
     const off = (l.seed % 997) / 97;
     mesh.onBeforeRender = () => {
       const t = performance.now() / 1000 + off;

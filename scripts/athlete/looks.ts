@@ -12,6 +12,8 @@ import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 const q = new URLSearchParams(location.search);
 const AR = arcadeOn();
+// (Nobody blinks in a picture.)
+(globalThis as { ARCADE_STILL?: boolean }).ARCADE_STILL = !q.get("alive");
 const what = q.get("what") ?? "hair";
 const level = Number(q.get("level") ?? 0) as Level;
 const shot = q.get("shot") ?? (what.startsWith("gear") || what === "ink" || what === "frame" ? "full" : "head");

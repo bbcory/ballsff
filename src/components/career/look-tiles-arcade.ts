@@ -1,16 +1,16 @@
 // Written by scripts/athlete/tiles.ts: the creator's pictures, one sheet a list, in public/rebuild-data/look-arcade/.
 export const ARCADE_TILES: Record<string, string> = {
-  "beard": "beard-e421487e.webp",
-  "brow": "brow-8898cecc.webp",
-  "fade": "fade-459c9c6f.webp",
-  "frame": "frame-585bbf8d.webp",
-  "band": "band-622b2dae.webp",
+  "beard": "beard-dc901fb1.webp",
+  "brow": "brow-f8d3705c.webp",
+  "fade": "fade-3765adf1.webp",
+  "frame": "frame-c9683070.webp",
+  "band": "band-40fecf3d.webp",
   "calf": "calf-743d5897.webp",
   "cut": "cut-33ea3f3e.webp",
   "elbow": "elbow-57886334.webp",
   "fit": "fit-7e66f2e7.webp",
-  "goggles": "goggles-27678a6e.webp",
-  "guard": "guard-1404ed9d.webp",
+  "goggles": "goggles-de482e46.webp",
+  "guard": "guard-5ba54c59.webp",
   "jersey": "jersey-a1823cf7.webp",
   "knee": "knee-53ba82e8.webp",
   "kneeK": "kneeK-f07448ed.webp",
@@ -22,8 +22,8 @@ export const ARCADE_TILES: Record<string, string> = {
   "under": "under-92ce4885.webp",
   "wide": "wide-3cf0f53d.webp",
   "wrist": "wrist-16db7729.webp",
-  "hair": "hair-be970d7f.webp",
-  "head": "head-b990245e.webp",
+  "hair": "hair-188d6d50.webp",
+  "head": "head-ab8abf7c.webp",
   "ink": "ink-2ff5a959.webp",
-  "line": "line-d4447311.webp"
+  "line": "line-4bc81dca.webp"
 };
