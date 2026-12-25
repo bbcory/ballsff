@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { Athlete, Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
+import { loadInk } from "@/components/rebuild/athlete/arcade";
 import { loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import { BONES } from "@/components/rebuild/athlete/athlete-data";
 import { standTall } from "@/components/rebuild/athlete/hero-stand";
@@ -16,7 +17,8 @@ import { footballLook } from "@/lib/rebuild/play/looks";
 const q = new URLSearchParams(location.search);
 (globalThis as { ARCADE_STILL?: boolean }).ARCADE_STILL = true;
 const sport = q.get("sport") ?? "nba", shot = q.get("shot") ?? "game", arms = shot === "sleeve", head = shot === "head" || arms;
-await Promise.all([loadAthletes("nba"), loadAthletes("nfl"), ...([0, 1, 2] as const).flatMap((l) => [loadHero(l), loadHero(l, true)])]);
+// (The tattoo drawings too: a picture taken before they are there shows only smudges.)
+await Promise.all([loadInk(), loadAthletes("nba"), loadAthletes("nfl"), ...([0, 1, 2] as const).flatMap((l) => [loadHero(l), loadHero(l, true)])]);
 const D = await (await fetch(`/rebuild-data/${sport === "nba" ? "nba.v1" : "nfl.v7"}.json`)).json();
 const T = D.teams.findIndex((t: any) => t.ab === (q.get("team") ?? D.teams[0].ab)), team = D.teams[T];
 let men: any[] = D.players.filter((p: any) => p.t === T);
