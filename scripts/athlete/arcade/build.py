@@ -5,7 +5,7 @@ sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from man import *
 ROOT=HERE+'/../../../'; OUT=ROOT+'public/rebuild-data/arcade/'; os.makedirs(OUT,exist_ok=True); T0=time.time(); ID={n:i for i,n in enumerate(BONES)}
 def say(*a): print('%4.0fs'%(time.time()-T0),*a,flush=True)
-sm=lambda t:np.clip(t,0,1)**2*(3-2*np.clip(t,0,1)); PARTS=dict(skin=body,jersey=jersey,shorts=shorts,band=band,shoes=shoe,sock=sock)
+sm=lambda t:np.clip(t,0,1)**2*(3-2*np.clip(t,0,1)); PARTS=dict(skin=body,jersey=jersey,shorts=shorts,band=band,shoes=shoe,sock=sock); PADS=dict(fjersey=fjersey,fpants=fpants,helmet=helmet,cage=cage,strap=strap,visor=visor); RIGID=('helmet','cage','strap','visor')
 # ---- which joints each place goes with
 def seg(p,a,b): d=b-a; t=((p-a)@d)/(d@d); return t,np.linalg.norm(p-a-np.clip(t,0,1)[:,None]*d,axis=1)
 def weights(p,part):
@@ -17,11 +17,12 @@ def weights(p,part):
     c=np.zeros((n,5)); lv=[.600,.672,.838,.892+UP*.4]; wd=[.035,.045,.022,.020]; up=[sm((y-(a-b))/(2*b)) for a,b in zip(lv,wd)]
     c[:,0]=1-up[0]
     for k in range(1,5): c[:,k]=up[k-1]*(1-(up[k] if k<4 else 0))
-    if part=='head': c[:]=0; c[:,4]=1
+    if part in RIGID+('head',): W[:,ID['head']]=1; return W
     # arms
     ts,ds=seg(q,S,E); tf,df=seg(q,E,W_); th,dh=seg(q,W_,G); arm=np.minimum(np.minimum(ds,df),dh); outx=(q-S)@unit(E-S)
     a=sm((outx+.030)/.070)*(y<.90)*(arm<.13); a=np.where((q[:,0]<.10)&(y<.70)&(ds>.075),0,a)
     if part=='jersey': a=a*.30
+    if part=='fjersey': a=a*(.30+.70*sm(outx/.055))
     elb=sm((((q-E)@unit(unit(E-S)+unit(W_-E)))+.022)/.044); wr=sm((((q-W_)@AL)+.010)/.026); fi=sm((((q-W_)@AL)-.050)/.030); tw=sm((tf-.35)/.5)
     cl=sm((q[:,0]-.020)/.060)*sm((y-.770)/.050)*(1-sm((y-.880)/.02))*.65*(1-a); 
     if part in('shoes','sock','shorts','band'): a=a*0; cl=cl*0
@@ -32,7 +33,7 @@ def weights(p,part):
     side=sm((q[:,0]+.012)/.030); kn=sm((K[1]+.022-y)/.044); an=sm((A[1]+.030-y)/.030); toe=sm((q[:,2]-.055)/.045)
     if part in('shoes',): hip[:]=1; kn[:]=1; an=sm((.108-y)/.030)
     if part=='shorts': kn=kn*.35
-    if part!='skin' and part!='sock' and part!='shoes': an=an*0
+    if part not in('skin','sock','shoes'): an=an*0
     core=(1-a)*(1-cl); leg=hip*(y<.62)*core; core=core-leg
     for k,nm in enumerate(('hips','spine','chest','neck','head')): give(nm,c[:,k]*core)
     give('clav',cl); give('arm',a*(1-elb)); f=a*elb; give('fore',f*(1-wr)*(1-tw)); give('twist',f*(1-wr)*tw); give('hand',f*wr*(1-fi)); give('fing',f*wr*fi)
@@ -139,10 +140,11 @@ def moves(p,nr,W,part):
                 n=k[:-1]; d[h]=face(k,c,True)*0+np.linalg.norm(0) ; d[h]=((u[h]-EYE0)*V3(1,1,.45)*(.20 if k[-1]=='+' else -.17)) if n=='eyes' else face(k,c,True)
             else: d[h]=face(k,u[h])
             out[k]=flip(d,p)
-    if part not in('eyes','shoes'):
+    if part not in('eyes','shoes')+RIGID:
         for k in FL:
             d=flesh(k,q,nq,W); d=np.array(d); d[:,0]*=sm(q[:,0]/.030)
             if part=='skin': d=d*(1-sm((p[:,1:2]-.855)/.03))
+            if part=='fjersey': d=d*(.45 if k!='belly' else .8)
             if part=='shorts' : d=d*np.where(q[:,1:2]<.50,.75,1)
             if part=='shorts': d=d*np.clip(nq[:,:1]*2+.6,0,1)
             out[k]=flip(d.astype(F),p)
@@ -167,26 +169,26 @@ def ball(R,Sg):
         for i in range(R):
             for j in range(Sg): a,b,c,d=o+i*Sg+j,o+i*Sg+(j+1)%Sg,o+(i+1)*Sg+(j+1)%Sg,o+(i+1)*Sg+j; TT+=[[a,d,c]]+([[a,c,b]] if i else [])
     return np.concatenate(XX).astype(F),np.array(TT),np.concatenate(UU).astype(F)
-LO=dict(skin=((-.37,.085,-.14),(.37,1.08,.31),.0034),jersey=((-.21,.54,-.13),(.21,.90,.13),.0042),shorts=((-.22,.33,-.16),(.22,.60,.16),.0042),band=((-.16,.54,-.13),(.16,.61,.13),.0040),shoes=((-.18,-.01,-.11),(.18,.17,.18),.0036),sock=((-.17,.08,-.08),(.17,.28,.09),.0040))
-WANT=dict(skin=(23000,8200,2500),jersey=(5000,2100,700),shorts=(4200,1900,700),band=(900,420,170),shoes=(5000,2300,800),sock=(1500,700,260))
+LO=dict(skin=((-.37,.085,-.14),(.37,1.08,.31),.0034),jersey=((-.21,.54,-.13),(.21,.90,.13),.0042),shorts=((-.22,.33,-.16),(.22,.60,.16),.0042),band=((-.16,.54,-.13),(.16,.61,.13),.0040),shoes=((-.18,-.01,-.11),(.18,.17,.18),.0036),sock=((-.17,.08,-.08),(.17,.28,.09),.0040),fjersey=((-.27,.54,-.15),(.27,.90,.15),.0044),fpants=((-.19,.24,-.13),(.19,.61,.13),.0042),helmet=((-.13,.85,-.13),(.13,1.09,.13),.0034),cage=((-.12,.85,.02),(.12,1.02,.16),.0030),strap=((-.10,.86,.02),(.10,.94,.11),.0030),visor=((-.12,.92,.01),(.12,1.0,.14),.0030))
+WANT=dict(skin=(23000,8200,2500),jersey=(5000,2100,700),shorts=(4200,1900,700),band=(900,420,170),shoes=(5000,2300,800),sock=(1500,700,260),fjersey=(5600,2100,700),fpants=(4000,1500,540),helmet=(3200,1300,460),cage=(3000,1300,460),strap=(500,220,90),visor=(500,200,90))
 CLOTH=[jersey,shorts,shoe]
-def everything(p): 
+def everything(p,more=CLOTH):
     d=body(p)
-    for f in CLOTH: d=np.minimum(d,f(p))
+    for f in more: d=np.minimum(d,f(p))
     return d
 RAW={}
-for k,f in PARTS.items():
+for k,f in {**PARTS,**PADS}.items():
     lo,hi,h=LO[k]; V,Q=skin(f,lo,hi,h); V=seat(f,V,2)
     if k=='skin':
         out=np.minimum(np.minimum(jersey(V),shorts(V)),np.minimum(band(V),np.where(V[:,1]<.105,shoe(V),9))); keep=(out[Q]>-.0045).any(1); Q=Q[keep]; u=np.unique(Q); m=np.zeros(len(V),int); m[u]=np.arange(len(u)); V=V[u]; Q=m[Q]
     RAW[k]=(V,Q); say(k,len(V))
 META=[]
-for lod in range(3):
+for lod,pads in[(l,False) for l in range(3)]+[(l,True) for l in range(3)]:
     raw=b''; meta={}
-    for k in [*PARTS,'eyes']:
+    for k in(PADS if pads else [*PARTS,'eyes']):
         if k=='eyes': X,T,UV=ball(*[(8,18),(6,12),(4,8)][lod]); f=eyeball; N=unit((X-EYE*np.where(X[:,:1]<0,[-1,1,1],1))/ER**2)
         else:
-            f=PARTS[k]; V,Q=RAW[k]; g=None
+            f={**PARTS,**PADS}[k]; V,Q=RAW[k]; g=None
             if k=='skin':
                 q=mir(V)-[0,UP,0]; e=near(q,EYE0+V3(-.004,-.012,.015),(.055,.062,.060),.55)[:,0]*sm((q[:,1]-.868)/.01); hd=((q-W_-[0,-UP,0])@AL>-.01)*(q[:,1]<.75)*(q[:,0]>.2); g=1-.86*e-.50*hd*(lod<2)
             X,T=thin(V,Q,WANT[k][lod],g); X=seat(f,X,3); N=slope(f,X); UV=np.zeros((len(X),2),F)
@@ -195,13 +197,16 @@ for lod in range(3):
         X=X.astype(F); W=weights(X,'head' if k=='eyes' else k); ao=np.ones(len(X))
         if k!='eyes':
             ao=np.zeros(len(X))
-            for h,w in((.012,.4),(.028,.35),(.055,.25)): ao+=w*np.clip(everything((X+N*h).astype(F))/h,0,1)
+            for h,w in((.012,.4),(.028,.35),(.055,.25)): ao+=w*np.clip(everything((X+N*h).astype(F),[fjersey,fpants,shoe]+([helmet] if k in('helmet','cage') else []) if pads else CLOTH)/h,0,1)
             if k=='sock': ao=np.maximum(ao,.8)
         a=np.zeros(len(X)); b=np.zeros(len(X))
         if k=='skin':
             q=mir(X)-V3(0,UP,0); y0=.8985+.0021*np.clip(q[:,0]/.026,0,1); inlip=np.clip((np.minimum(.0092*(1-(q[:,0]/.0275)**2)-np.abs(q[:,1]-y0+.0004),.0275-q[:,0]))/.0022+.5,0,1); a=inlip*(q[:,2]>.055); b=sm((q[:,0]-.0665)/.004)*(np.abs(q[:,1]-.931)<.03)*(np.abs(q[:,2]+.008)<.026)
         if k=='jersey':
             q=mir(X); a=np.clip(np.minimum(np.minimum(np.abs(ell(q,(0,.880,.030),(.0600,.0700,.0750))),np.abs(ell(q,(0,.892,-.020),(.0600,.0550,.0700)))),np.abs(ell(q,S+[.040,-.006,0],(.0600,.0830,.1200))))/.03,0,1)
+        if k=='fjersey':
+            q=mir(X); ua=unit(E-S); a=np.clip(np.minimum(np.minimum(np.abs(ell(q,(0,.892,.026),(.0590,.0560,.0700))),np.abs(ell(q,(0,.900,-.016),(.0590,.0500,.0680)))),np.where(q[:,0]>.12,np.abs(((q-S)@ua)-.092),1))/.03,0,1)
+        if k=='helmet': q=mir(X); a=(np.linalg.norm((q-HC)/(HR-.0055),axis=1)<1).astype(float)   # 1 = the lining
         D=moves(X,N,W,k); n=len(X); assert n<65536
         i=np.argsort(-W,1)[:,:4]; w=np.take_along_axis(W,i,1); w/=w.sum(1,keepdims=True); wi=np.round(w*255).astype(int); wi[:,0]+=255-wi.sum(1); by=lambda v:np.round(np.clip(v,0,1)*255).astype('u1').tobytes()
         s=b''.join([np.round(X*30000).astype('<i2').tobytes(),np.round(UV*20000).astype('<i2').tobytes(),T.astype('<u2').tobytes(),np.round(N*127).astype('i1').tobytes(),i.astype('u1').tobytes(),wi.astype('u1').tobytes(),by(ao),by(a),by(b)]); s+=b'\0'*(-len(s)%4); meta[k]=dict(v=n,t=len(T),at=len(raw)); raw+=s
@@ -209,7 +214,8 @@ for lod in range(3):
             meta[k]['m']=len(raw)
             for key in KEYS:
                 d=D.get(key); d=np.zeros((n,3)) if d is None else d; s=np.abs(d).max()+1e-9; hit=np.nonzero(np.abs(d).max(1)>(6e-5,1e-4,2e-4)[lod])[0]; z=np.array([len(hit)],'<u4').tobytes()+np.array([s],'<f4').tobytes()+hit.astype('<u2').tobytes()+np.round(d[hit]/s*127).astype('i1').tobytes(); raw+=z+b'\0'*(-len(z)%4)
-    for f in glob.glob(OUT+'man%d-*'%lod): os.remove(f)
-    name='man%d-%s.bin'%(lod,hashlib.sha1(raw).hexdigest()[:8]); open(OUT+name,'wb').write(raw); META.append((name,meta)); say('level',lod,len(raw)//1024,'KB',{k:m['t'] for k,m in meta.items()},sum(m['t'] for m in meta.values()))
+    nm=('pads%d' if pads else 'man%d')%lod
+    for f in glob.glob(OUT+nm+'-*'): os.remove(f)
+    name='%s-%s.bin'%(nm,hashlib.sha1(raw).hexdigest()[:8]); open(OUT+name,'wb').write(raw); META.append((name,meta)); say('level',lod,len(raw)//1024,'KB',{k:m['t'] for k,m in meta.items()},sum(m['t'] for m in meta.values()))
 open(ROOT+'src/components/rebuild/athlete/arcade-data.ts','w',newline='\n',encoding='utf-8').write('// Written by scripts/athlete/arcade/build.py: what is where in public/rebuild-data/arcade/.\nimport type { HeroPart } from "./hero-data";\nexport const ARCADE_FILES = %s as const;\n/** The shapes a face and body can take, in file order. */\nexport const ARCADE_SHAPES: readonly string[] = %s;\nexport const ARCADE_LEVELS: Record<string, HeroPart>[] = %s;\n/** How far his head sits above the old one, and the middle of an eye. */\nexport const ARCADE_UP = %s;\nexport const ARCADE_EYE = %s as const;\n'%(json.dumps([m[0] for m in META]),json.dumps(KEYS),json.dumps([m[1] for m in META]),UP,json.dumps([round(float(v),5) for v in EYE])))
 say('done')

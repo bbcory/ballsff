@@ -44,9 +44,9 @@ let lashPic: THREE.Texture | null = null;
 const FILES = HERO_FILES as Record<string, string>;
 const url = (k: string) => `/rebuild-data/hero/${FILES[k]}`;
 
-export const heroReady = (level: Level = 1) => (arcadeOn() ? arcadeReady(level) : !!men[level] && !!pics[level ? 1 : 0]);
-export function loadHero(level: Level = 1): Promise<void> {
-  if (arcadeOn()) return loadArcade(level);
+export const heroReady = (level: Level = 1, football = false) => (arcadeOn() ? arcadeReady(level, football) : !!men[level] && !!pics[level ? 1 : 0]);
+export function loadHero(level: Level = 1, football = false): Promise<void> {
+  if (arcadeOn()) return loadArcade(level, football);
   const big = level ? 1 : 0;
   picWait[big] ??= (async () => {
     const tl = new THREE.TextureLoader();

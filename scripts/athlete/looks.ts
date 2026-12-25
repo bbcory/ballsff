@@ -16,7 +16,7 @@ const what = q.get("what") ?? "hair";
 const level = Number(q.get("level") ?? 0) as Level;
 const shot = q.get("shot") ?? (what.startsWith("gear") || what === "ink" || what === "frame" ? "full" : "head");
 const turn = Number(q.get("turn") ?? 0.45);
-await Promise.all([loadAthletes("nba"), loadHero(level)]);
+await Promise.all([loadAthletes("nba"), loadHero(level, !!q.get("fb"))]);
 type One = { hero: HeroLook; skin?: string; gear?: Record<string, string>; label: string };
 const base: HeroLook = { head: "a", face: {}, hair: { style: "short", color: "#15110f" }, beard: { style: "none", color: "#15110f" }, brow: { style: 11 }, eye: "#2a1509" };
 const [w0, slot] = what.split(":");
