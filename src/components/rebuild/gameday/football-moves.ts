@@ -81,9 +81,6 @@ export function bigHit(from: number, flipped: boolean): string {
   const a = Math.abs(from);
   return flipped ? "tkFlipOver" : a < 0.85 ? "tkHit" : a > 2.25 ? "sack1" : "tkHitSide";
 }
-/** Over a man at his legs, and an arm in the face of one beside him. */
-export const hurdleMove = (m: Man, when: number, last: string | undefined) => choose([["hurdle", 1], ["hurdle2", 0.9], ["hurdle3", 0.8]], m.seed, when, last);
-export const stiffMove = (m: Man, when: number, last: string | undefined) => choose([["stiff2", 1], ["stiff4", 0.9]], m.seed, when, last);
 
 export interface Hit {
   /** Where the tackler is from the runner's own point of view: 0 straight in front, ±π behind. */

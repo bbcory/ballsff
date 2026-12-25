@@ -14,14 +14,14 @@ interface Ko {
   stands: boolean;
 }
 export const KNOCKOUTS: Readonly<Record<string, Ko>> = {
-  koFlat: { from: 0, go: [0, -0.5], stands: false },
-  koBlast: { from: 0, go: [0, -0.6], stands: true },
-  koFold: { from: 0, go: [0, -0.7], stands: true },
-  koSpin: { from: 1.33, go: [-0.5, 0], stands: true },
-  koWheel: { from: 1.5, go: [0.55, 0.05], stands: false },
-  koPinch: { from: 1.52, go: [0, -0.2], stands: false },
-  koCatch: { from: 0.67, go: [-0.4, -0.35], stands: true },
-  koBlind: { from: 1.34, go: [-0.5, 0], stands: true },
+  koFlat: { from: 0, go: [0, -0.52], stands: true },
+  koBlast: { from: 0, go: [0, -0.68], stands: true },
+  koFold: { from: 0, go: [0, -0.65], stands: true },
+  koSpin: { from: 1.48, go: [-0.62, -0.05], stands: true },
+  koWheel: { from: 1.57, go: [0.65, 0], stands: false },
+  koPinch: { from: 1.52, go: [0, -0.25], stands: false },
+  koCatch: { from: 0.67, go: [-0.52, -0.42], stands: true },
+  koBlind: { from: 1.39, go: [-0.66, 0], stands: true },
 };
 export interface KoEvent {
   name: string;

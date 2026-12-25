@@ -2717,7 +2717,7 @@ export class Stage {
             return;
           }
           if (ko && !ko[1] && !r.doing.endsWith("c")) {
-            if (this.over > 1.3 + (m.seed % 97) / 160) r.rise(m.seed % 2 === 0, e, 1, m.seed % 2 === 0 ? "koUpPop" : "koUpSlow");
+            if (this.over > 0.95 + (m.seed % 97) / 400) r.rise(m.seed % 2 === 0, e, 1.3, m.seed % 3 ? "koUpPop" : "koUpSlow");
             return;
           }
           // (Whoever made the hit is up first; the man he hit takes a moment.)
@@ -2780,7 +2780,7 @@ export class Stage {
     }
     if (sim.arc) {
       // Beaten and on the grass: up again by the time the game wants him on his feet.
-      if (r.lying && /^(tkWh|koTruck)/.test(r.doing) && e.stun < (r.doing === "koTruck" ? 0.7 : 0.55)) {
+      if (r.doing === "koTruck" ? r.through > 0.66 && e.stun < 0.65 : r.lying && r.doing.startsWith("tkWh") && e.stun < 0.55) {
         r.rise(true, e, 1.7, r.doing === "koTruck" ? "koUpPop" : undefined);
         this.laid.delete(e.id);
         return;
@@ -3409,9 +3409,9 @@ export class Stage {
     const g = koGround(id, { ...at, x, y, los: sim.o.los, tall: him.tall });
     const o = { flip: g.flip, hold: true, ground: { x, y, face: g.face } };
     him.last["down"] = foe.last["tackle"] = id;
-    him.show(id, { ...o, in: 0.08, far: g.far });
+    him.show(id, { ...o, in: 0.045, far: g.far });
     // (The further the game has a man from where the move starts him, the longer he takes to get into it.)
-    const into = (r: Rig) => clamp(0.1 + 0.1 * Math.abs(Math.hypot(r.spot[0] - x, r.spot[1] - y) - 1.3), 0.12, 0.28);
+    const into = (r: Rig) => clamp(0.05 + 0.08 * Math.abs(Math.hypot(r.spot[0] - x, r.spot[1] - y) - 1.3), 0.05, 0.16);
     foe.show(`${id}b`, { ...o, in: into(foe), far: him.tall / foe.tall });
     this.laid.add(k.by);
     if (third && id === "koPinch") {
