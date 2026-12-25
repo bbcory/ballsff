@@ -5,7 +5,7 @@
  */
 import type { Move } from "@/components/rebuild/athlete/athlete-data";
 import { ready } from "@/components/rebuild/athlete/packs";
-import type { Ent, PPlayer } from "@/lib/rebuild/nba/play/sim";
+import type { Ent, Ev, PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { roll } from "./finishes";
 
 const big = (p: PPlayer) => p.ht >= 81;
@@ -19,16 +19,18 @@ export const GUARDS = ["guard", "gd_wide", "gd_high", "gd_back", "gd_low", "gd_c
 
 /** Which of a list a man is in. Everyone goes back through it one at a time, a fifth of a turn after the man before him, into the
  *  shape that has just come free: nobody does the same one twice running, and no two of the five are ever in the same one. */
-export function turn(list: readonly string[], place: number, n: number, every: number, from = 0): string {
-  const at = place - Math.floor(n / every - place / 5) + from;
+export function turn(list: readonly string[], place: number, n: number, every: number): string {
+  const at = place - Math.floor(n / every - place / 5);
   return list[((at % list.length) + list.length) % list.length]!;
 }
 
-/** `near`: feet from the rim his team is after. `trip`: something that is the same all the way down the floor. */
-export function standOf(e: Ent, n: number, o: { dead: boolean; guard: boolean; near: number; from: number }): Move {
+/** `near`: feet from the rim his team is after; `ball`: from the ball, while a teammate has it. */
+export function standOf(e: Ent, n: number, o: { dead: boolean; guard: boolean; near: number; ball: number }): Move {
   const place = e.i % 5;
-  if (o.dead) return ready<Move>(turn(DEAD, place, n, 260, o.from), "nba");
-  const id = turn(o.guard ? OFF_GUARD : WAITS, place, n, o.guard ? 200 : 230, o.from);
+  if (o.dead) return ready<Move>(turn(DEAD, place, n, 260), "nba");
+  const id = turn(o.guard ? OFF_GUARD : WAITS, place, n, o.guard ? 200 : 230);
+  // (Standing right by the man with the ball, he is there to be run into.)
+  if (!o.guard && o.ball < 6.5) return ready<Move>("w_screen", "nba");
   // (A big man near the rim backs in and shows a hand, or wants it thrown up there; nobody stands about in there.)
   if (!o.guard && o.near < 13 && big(e.pl)) return ready<Move>(id === "w_hand" || id === "w_target" || id === "w_clapfor" ? "w_lob" : "w_post", "nba");
   return ready<Move>(id, "nba");
@@ -75,14 +77,56 @@ export const POOLS = {
   takeSide: ["c_side", "c_wide", "c_back"],
   takeUp: ["c_high", "c_snag"],
   got: ["catch", "c_shield", "c_pop"],
+  // What he makes of it himself: an ordinary basket, a three, a dunk. (No real player's own.)
+  cheer: ["e_dust", "e_tap", "e_pump", "e_brush", "e_guns", "e_fist", "e_smart", "e_hype"],
+  three: ["e_wrist", "e_three", "e_guns", "e_bow", "e_ear", "e_smart", "e_guitar", "e_slide", "e_tap", "e_plane"],
+  slam: ["e_flex", "e_beat", "e_roar", "e_hammer", "e_muscle", "e_stomp", "e_pull", "e_row", "e_kick", "e_spin", "e_drum", "e_robot", "e_chest", "e_hype", "e_leap"],
 } as const satisfies Record<string, readonly string[]>;
 export type Pool = keyof typeof POOLS;
+/** Pools that share moves: the last one counts for all of them. */
+export const KIN = (p: Pool) => (/^pass/.test(p) ? "pass" : /^(take|got)/.test(p) ? "take" : /^board/.test(p) ? "board" : p === "wide" ? "contest" : p === "three" || p === "slam" ? "cheer" : p);
 /** One of a pool, by the step it happened on, and never the one he did last. (Its own name, whether or not its pack is here yet: two
  *  phones must agree on what came before. `ready` turns it into what can be shown.) */
 export function oneOf(pool: Pool, id: string, n: number, last = ""): string {
   const l = (POOLS[pool] as readonly string[]).filter((m) => m !== last);
   return l[Math.floor(roll(pool, n, id) * l.length)]!;
 }
+/** What everybody else makes of what has just happened: who, which move, and how long it takes him (seconds). As acts.ts's `feel`, with
+ *  the catalogue's, and no two teammates doing the same. */
+export function feelOf(ev: Ev, ents: readonly Ent[]): { i: number; id: Move; wait: number }[] {
+  const out: { i: number; id: Move; wait: number }[] = [];
+  const used = new Set<string>();
+  const one = (i: number, often: number, ...of: string[]) => {
+    const e = ents[i];
+    if (!e || roll("feel", ev.n, e.pl.id) >= often) return;
+    const l = of.filter((m) => !used.has(e.team + m));
+    if (!l.length) return;
+    const id = l[Math.floor(roll("which", ev.n, e.pl.id) * l.length)]!;
+    used.add(e.team + id);
+    out.push({ i, id: ready<Move>(id, "nba"), wait: 0.1 + 0.5 * roll("wait", ev.n, e.pl.id) });
+  };
+  if (ev.k === "make" && ev.kind !== "ft") {
+    const loud = ev.kind === "dunk" || ev.pts === 3;
+    const us = ents[ev.e]?.team;
+    for (const o of ents)
+      if (o.i !== ev.e) {
+        if (o.team === us) one(o.i, loud ? 0.7 : 0.35, ...(loud ? ["e_leap", "e_jumps", "e_fist", "e_hype", "e_towel", "e_clap", "e_point", "e_drum"] : ["e_clap", "e_point", "e_tap", "e_guns", "e_dust"]));
+        else one(o.i, loud ? 0.6 : 0.3, "e_down", "e_sad", "e_what", "e_shrug");
+      }
+  } else if (ev.k === "miss" && ev.kind !== "ft") one(ev.e, 0.45, "e_argh", "e_sad");
+  else if (ev.k === "block") {
+    one(ev.by, 0.75, "e_roar", "e_stomp", "e_hammer", "e_muscle", "e_ear", "e_beat");
+    one(ev.e, 0.5, "e_what", "e_argh");
+  } else if (ev.k === "steal") one(ev.e, 0.6, "e_down", "e_sad");
+  return out;
+}
+const WON = ["e_knee", "e_jumps", "e_towel", "e_knees", "e_bowl", "e_leap", "e_spin"] as const;
+const LOST = ["e_down", "e_sad", "e_what", "e_argh", "e_shrug"] as const;
+/** The last horn: five men, five ways to take it. */
+export const endOf = (i: number, won: boolean, n: number): Move => {
+  const l = won ? WON : LOST;
+  return ready<Move>(l[(Math.floor(roll("end", n) * l.length) + (i % 5)) % l.length]!, "nba");
+};
 /** The ones made for a man on his right: all the rest that go sideways go to his left. */
 const TO_RIGHT = new Set(["p_bounce1", "p_drop"]);
 /** Which pass, from acts.ts's `passOf`: `side` = how far round from the way he faces (radians, + to his left), `far` in feet, `st` =

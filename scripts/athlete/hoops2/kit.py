@@ -121,7 +121,9 @@ def draw(n, keys, right=None, left=None, up=None, wide=0.18, stag=0.05, knees=0.
     for s, x, ks in (("n", -1, right), ("p", 1, left)):
         ks = ks or [(0, wide, FL, x * stag, 0)]
         if loop:
-            v = ring([(k[0] / n, k[1:]) for k in ks], n)
+            # (Round three times and the middle one kept: through every key and never past one, or a planted shoe tips.)
+            ks = sorted(dict((k[0] % n, k[1:]) for k in ks).items())
+            v = curve([(a + r * n, y) for r in range(3) for a, y in ks], 3 * n)[n : 2 * n]
         else:
             v = curve([(k[0], k[1:]) for k in ks], n)
         p = np.stack([x * v[:, 0], v[:, 1], v[:, 2]], 1)

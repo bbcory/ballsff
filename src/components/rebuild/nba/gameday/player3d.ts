@@ -21,7 +21,8 @@ import { BONES, type Move } from "@/components/rebuild/athlete/athlete-data";
 import { plainFinish, type Finish } from "./finishes";
 import { boardOf, contestOf, EMOTES, emoteOf, HANDS, passOf, stanceOf } from "./acts";
 import { ready } from "@/components/rebuild/athlete/packs";
-import { guardOf, HELD, LEFTWARD, oneOf, passFlip, passPool, type Pool, slideOf, standOf, takePool, TWO_HANDS } from "./acts2";
+import { guardOf, HELD, KIN, LEFTWARD, oneOf, passFlip, passPool, type Pool, slideOf, standOf, takePool, TWO_HANDS } from "./acts2";
+import { DUO } from "./duo";
 import { dribbleOf, handleOf } from "./handle";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { heroReady, makeHero } from "@/components/rebuild/athlete/hero";
@@ -1464,7 +1465,7 @@ export class Rig {
     const K = (rate: number) => (snap ? 1 : ease(rate, dt));
 
     // Facing turns quickly, never instantly.
-    const want = this.rimHold ? this.rimHold.yaw : Math.PI / 2 - e.dir + (flip ? Math.PI : 0);
+    const want = this.rimHold ? this.rimHold.yaw : (this.facing ?? Math.PI / 2 - e.dir + (flip ? Math.PI : 0));
     let dy = (want - this.yaw) % TAU;
     if (dy > Math.PI) dy -= TAU;
     if (dy < -Math.PI) dy += TAU;
@@ -2105,7 +2106,9 @@ export class Rig {
     const bit = this.bit;
     if (bit) {
       // (He does his dance when he is back on the floor.)
-      bit.t += this.rimHold ? 0 : dt;
+      // (Arcade: what he feels about his shot waits till he is through with it, or a dunker never gets to it.)
+      const still = arcadeMoves() && !bit.went && bit.t >= 0 && bit.k in EMOTES && (!!e.shot || /^[dljf]_/.test(this.ath?.playing ?? ""));
+      bit.t += this.rimHold || still ? 0 : dt;
       const uu = bit.t / bit.T;
       if (uu >= 1) this.bit = null;
       else {
@@ -2577,6 +2580,15 @@ export class Rig {
   up = 0;
   /** How far aside he is drawn, so wide men don't stand inside each other (room.ts; feet). */
   readonly aside = { x: 0, z: 0 };
+  /** Turned to a teammate (duo.ts), whatever the game says. */
+  facing: number | null = null;
+  /** Nothing has him: he can be asked into something. */
+  get idle() {
+    return !!this.ath && !this.ath.playing && !this.bit && !this.rimHold && this.up < 0.05;
+  }
+  get pace() {
+    return this.going;
+  }
   private slipX = 0;
   private slipZ = 0;
   private rimHold: { t: number; T: number; x: number; z: number; yaw: number; low: number; v: number; from: number } | null = null;
@@ -2793,8 +2805,8 @@ export class Rig {
     }
     if (mood && !b!.went && !this.rimHold && b!.t < 0.7 && !cx.has && this.going < 7) {
       b!.went = true;
-      const m = b!.st?.startsWith("e_") ? (b!.st as Move) : emoteOf(mood, b!.st === "own", b!.n, id, arcadeMoves());
-      ath.play(m, (infoOf(m).n - 1) / 30 / 1.12, { in: 0.2, out: 0.3, top: true, mirror: !this.righty });
+      const m = b!.st?.startsWith("e_") ? (b!.st as Move) : arcadeMoves() && b!.st !== "own" && (mood === "cheer" || mood === "three" || mood === "slam") ? this.pick(mood, id, b!.n) : emoteOf(mood, b!.st === "own", b!.n, id, arcadeMoves());
+      ath.play(m, (infoOf(m).n - 1) / 30 / 1.12, { in: 0.2, out: 0.3, top: true, mirror: !this.righty && !(m in DUO) });
       return true;
     }
 
@@ -2815,9 +2827,10 @@ export class Rig {
   /** The held stance he is in: what for, and which. */
   private holds: [string, string] = ["", ""];
   /** The last of each kind he did: never twice running. */
-  private readonly did: Partial<Record<Pool, string>> = {};
+  private readonly did: Record<string, string> = {};
   private pick(pool: Pool, id: string, n: number): Move {
-    return ready<Move>((this.did[pool] = oneOf(pool, id, n, this.did[pool])), "nba");
+    const kin = KIN(pool);
+    return ready<Move>((this.did[kin] = oneOf(pool, id, n, this.did[kin])), "nba");
   }
   /** How he waits, or guards, and how he slides: asked again a few times a second, and his slide only between slides. */
   private stood: { at: number; dead: boolean; stand: Move; guard: string; slide: string } | null = null;
@@ -2827,7 +2840,7 @@ export class Rig {
     if (!this.stood || dead !== this.stood.dead || Math.abs(n - this.stood.at) >= 12) {
       const near = Math.hypot(cx.rim.x - this.root.position.x, cx.rim.z - this.root.position.z);
       const away = Math.hypot(cx.ball.x - this.root.position.x, cx.ball.z - this.root.position.z);
-      this.stood = { at: n, dead, stand: standOf(e, n, { dead, guard, near, from: 0 }), guard: guardOf(e, n, cx.onBall, away), slide: this.stood && v > 1 ? this.stood.slide : slideOf(e.pl.id) };
+      this.stood = { at: n, dead, stand: standOf(e, n, { dead, guard, near, ball: cx.ballState === "held" && !cx.has ? away : 99 }), guard: guardOf(e, n, cx.onBall, away), slide: this.stood && v > 1 ? this.stood.slide : slideOf(e.pl.id) };
     }
     return { stand: this.stood.stand, guard: this.stood.guard, slide: this.stood.slide };
   }
