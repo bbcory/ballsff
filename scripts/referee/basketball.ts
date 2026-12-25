@@ -10,11 +10,11 @@ const from = (f: string) => import(/^[A-Z]:|^\//i.test(G) ? `${G}/${f}` : `${pro
 const [{ HoopSim, toPlayer, HZ }, { cueFor }, { CT }, { HostLink, GuestLink }] = await Promise.all(["sim", "arcade", "court", "net"].map(from));
 
 /**
- * `plain`: good, and he never makes a dribble move. The others are good in every way, but with one idea: `lobber` throws it up whenever the game lets him, `driver` puts his head down and goes to the rim,
+ * `plain`: good, and he never makes a dribble move; `dribbler`: good, and he makes one whenever a man is on him. The others are good in every way, but with one idea: `lobber` throws it up whenever the game lets him, `driver` puts his head down and goes to the rim,
  * `crosser` does the same dribble move again and again before he goes, `chucker` lets it fly at once, `passer` never keeps it. `swatter` and
  * `grabber` play offense like the good one and on defense only ever press BLOCK or STEAL, at everything, as fast as is worth it.
  */
-type Trick = "plain" | "lobber" | "driver" | "crosser" | "chucker" | "passer" | "swatter" | "grabber";
+type Trick = "plain" | "dribbler" | "lobber" | "driver" | "crosser" | "chucker" | "passer" | "swatter" | "grabber";
 /** `average` is slower, misses half the cues and also has poorer habits. `slower` has the good player's habits. */
 /** `cpu`: nobody, the game's own computer plays that team. */
 export type Level = "good" | "cpu" | Trick | "blind" | "honest" | "silent" | "agreed" | "theirgood" | "theiraverage" | "late" | "slower" | "average" | "masher";
@@ -40,6 +40,7 @@ const SKILL = {
   theirgood: { react: [0.26, 0.033, 0.2, 0.36], miss: 0.15, wrong: 0.05, green: 0.03, release: 2.4, taste: 1.08, pump: 0.05, pass: 0.5, move: 0.4 },
   theiraverage: { react: [0.34, 0.067, 0.24, 0.52], miss: 0.5, wrong: 0.2, green: 0.16, release: 4.5, taste: 0.98, pump: 0, pass: 0.35, move: 0.28 },
   plain: { react: [0.26, 0.025, 0.22, 0.3], miss: 0.08, wrong: 0.07, green: 0.05, release: 2.2, taste: 1.12, pump: 0.05, pass: 0.5, move: 0 },
+  dribbler: { react: [0.26, 0.025, 0.22, 0.3], miss: 0.08, wrong: 0.07, green: 0.05, release: 2.2, taste: 1.12, pump: 0.05, pass: 0.5, move: 0.3 },
   lobber: { react: [0.26, 0.025, 0.22, 0.3], miss: 0.08, wrong: 0.07, green: 0.05, release: 2.2, taste: 1.12, pump: 0.05, pass: 0.5, move: 0.4 },
   driver: { react: [0.26, 0.025, 0.22, 0.3], miss: 0.08, wrong: 0.07, green: 0.05, release: 2.2, taste: 1.12, pump: 0, pass: 0, move: 0 },
   crosser: { react: [0.26, 0.025, 0.22, 0.3], miss: 0.08, wrong: 0.07, green: 0.05, release: 2.2, taste: 1.12, pump: 0, pass: 0.5, move: 1 },
@@ -50,7 +51,7 @@ const SKILL = {
 } as const;
 /** MOVE=0.1 : how readily every good-handed player makes a dribble move (for finding out how somebody good would play it). */
 // (With breakers and posters on, a move costs more than it wins against somebody good: he makes one now and then, not all the time.)
-const MOVE = process.env["MOVE"] ?? ((process.env["RULES"] ?? "").includes("plays") && !process.env["READ"] ? "0.04" : "");
+const MOVE = process.env["MOVE"] ?? ((process.env["RULES"] ?? "").includes("plays") ? "0.04" : "");
 if (MOVE) for (const k of ["good", "agreed", "slower", "late", "silent", "lobber", "swatter", "grabber"] as const) (SKILL[k] as any).move = Number(MOVE);
 const hyp = Math.hypot;
 
