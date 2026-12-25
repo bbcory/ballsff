@@ -1384,7 +1384,12 @@ export class Court3D {
     // (Words of the arcade game's own, that not every copy of it says yet: a jump at a shot, and a dive on the floor.)
     const own = ev as unknown as { k: string; n: number; e: number; on?: number; how?: string; hit?: number; early?: boolean; ok?: boolean; T?: number; dx?: number; dy?: number };
     if (own.k === "up") this.rigs[own.e]?.rises(own.how === "chase", own.hit ?? 12, !!own.early, this.rigs[own.on ?? -1]?.root.position, this.ctx.rim);
-    else if (own.k === "down") this.rigs[own.e]?.falls(own.T ?? 60, this.flip ? -(own.dx ?? 0) : (own.dx ?? 0), this.flip ? -(own.dy ?? 0) : (own.dy ?? 0));
+    else if (own.k === "down") {
+      // (Which way he slides is on the game's floor: turned round for the away team, as a wind-up is. The falls drawn for it once they are here.)
+      const [x, z] = this.flip ? [-(own.dx ?? 0), -(own.dy ?? 0)] : [own.dx ?? 0, own.dy ?? 0];
+      if (ev.k === "down" && has("bk_sit", "nba")) this.rigs[ev.e]?.fall(ev.how, x, z, ev.T, ev.n);
+      else this.rigs[own.e]?.falls(own.T ?? 60, x, z);
+    }
     else if (own.k === "dive") this.rigs[own.e]?.act("dive", undefined, own.ok ? "ok" : "lost", own.n);
     if (ev.k === "pass") {
       const to = sim.ents[ev.to];
