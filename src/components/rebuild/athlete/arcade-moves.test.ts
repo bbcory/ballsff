@@ -4,6 +4,8 @@ import { BONES, CLIPS } from "./athlete-data";
 import { ARCADE, ARCADE_FILE } from "./arcade-moves-data";
 import { type Add, ArcadeWalk } from "./arcade-walk";
 import { arcadeMoves, infoOf } from "./athlete";
+import { contestOf, emoteOf, EMOTES, feel, passOf, stanceOf } from "@/components/rebuild/nba/gameday/acts";
+import type { Ent, Ev } from "@/lib/rebuild/nba/play/sim";
 
 const DIR = "public/rebuild-data/athlete";
 const NB = BONES.length;
@@ -70,5 +72,42 @@ describe("getting about the arcade way", () => {
     expect(bounces).toBeLessThanOrEqual(6);
     for (let i = 0; i < 90; i++) w.step({ ...still, ball: true, vf: 2.3, safe: -1, hand: w.ballCode < 0 ? -1 : 1 });
     expect(w.ballCode).toBeLessThan(0);
+  });
+});
+
+describe("what an arcade man feels like doing", () => {
+  const ents = Array.from({ length: 10 }, (_, i) => ({ i, team: i < 5 ? 0 : 1, pl: { id: `p${i}` } })) as unknown as Ent[];
+  const evs = Array.from({ length: 300 }, (_, n) => [
+    { k: "make", n, e: n % 5, pts: n % 2 ? 3 : 2, kind: n % 3 ? "jumper" : "dunk" },
+    { k: "miss", n, e: n % 5, kind: "jumper" },
+    { k: "block", n, e: n % 5, by: 5 + (n % 5) },
+    { k: "steal", n, e: n % 5, by: 5 + (n % 5) },
+  ]).flat() as unknown as Ev[];
+  it("is always a move the set has", () => {
+    const asked = new Set<string>();
+    for (const ev of evs) for (const f of feel(ev, ents)) asked.add(f.id);
+    for (let n = 0; n < 4000; n += 37)
+      for (const e of ents) {
+        for (const dead of [true, false]) for (const guard of [true, false]) asked.add(stanceOf(e.pl.id, dead, 5, { n, guard }));
+        for (const k of Object.keys(EMOTES) as (keyof typeof EMOTES)[]) asked.add(emoteOf(k, false, n, e.pl.id, true));
+        for (const a of [0, 1, -2]) asked.add(passOf(e.pl.id, n, a, 20, 80, undefined, true)?.id ?? "pass");
+        asked.add(contestOf(e.pl.id, n, true, true));
+      }
+    for (const id of [...asked, "h_rim", "h_rim1", "m_between"]) expect(ARCADE[id], id).toBeTruthy();
+    expect(asked.size).toBeGreaterThan(25);
+  });
+  it("is the same on both phones, and not the same for everybody", () => {
+    for (const ev of evs.slice(0, 40)) expect(feel(ev, ents)).toEqual(feel(ev, ents));
+    let mixed = 0;
+    for (let n = 0; n < 3000; n += 100) if (new Set(ents.slice(0, 5).map((e) => stanceOf(e.pl.id, false, 0, { n, guard: false }))).size > 1) mixed++;
+    expect(mixed).toBeGreaterThan(27);
+  });
+  it("leaves today's picks alone with the switch off", () => {
+    for (let n = 0; n < 200; n++)
+      for (const e of ents) {
+        expect(["i_ready", "idle"]).toContain(stanceOf(e.pl.id, false, n));
+        expect(passOf(e.pl.id, n, 1, 20, 80)?.id).not.toBe("p_nolook");
+        for (const k of Object.keys(EMOTES) as (keyof typeof EMOTES)[]) expect(EMOTES[k]).toContain(emoteOf(k, false, n, e.pl.id));
+      }
   });
 });

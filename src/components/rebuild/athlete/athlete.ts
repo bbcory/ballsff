@@ -291,6 +291,7 @@ const SHAPES = {
   easy: [0.1, 0.15, 0.26, 0.36, 0.34, 0.44, 0.42, 0.5, 0.48, 0.55, 0],
   fist: [0.45, 0.5, 0.75, 0.95, 0.85, 1.05, 0.95, 1.1, 1, 1.1, 0],
   open: [-0.15, 0, 0.02, 0.08, 0.03, 0.08, 0.04, 0.1, 0.06, 0.12, 0.6],
+  point: [0.45, 0.5, 0.02, 0.05, 1, 1.1, 1, 1.1, 1, 1.1, 0],
   ball: [-0.25, 0.1, 0.04, 0.2, 0.02, 0.2, 0.05, 0.2, 0.1, 0.2, 1],
 } as const;
 export type HandShape = keyof typeof SHAPES;
@@ -625,6 +626,7 @@ export class Athlete {
   private held = [false, false];
   /** A small step to catch his feet up (0 = none, else how far through it), and where it began. */
   private hop = [0, 0];
+  private clear = [0, 0];
   private hopOff = [new THREE.Vector3(), new THREE.Vector3()];
   private going = 0;
   private off = [new THREE.Vector3(), new THREE.Vector3()];
@@ -1115,9 +1117,9 @@ export class Athlete {
       if (snap) off.set(0, (this.hop[s] = 0), 0);
       if (this.hop[s]! > 0 && planted) {
         // Catching up: the foot comes off the floor and lands a little past where it belongs.
-        const u = Math.min(1, this.hop[s]! + dt / 0.25);
+        const u = Math.min(1, this.hop[s]! + dt / (this.arc ? 0.2 : 0.25));
         off.copy(this.hopOff[s]!).multiplyScalar(1 - 1.4 * smooth(u));
-        rise = Math.sin(Math.PI * u) * 0.03 * H;
+        rise = Math.sin(Math.PI * u) * (this.arc ? 0.055 : 0.03) * H;
         this.hop[s] = u >= 1 ? 0 : u;
         this.plant[s]!.set(toe.x + off.x, 0, toe.z + off.z);
       } else if (down && !snap) {
@@ -1126,7 +1128,7 @@ export class Athlete {
         // Too far to hold: he steps.
         const m = off.length();
         const most = 0.11 * H;
-        if (m > (this.going < 0.1 ? 0.022 : 0.055) * H && this.going < 1.1 && !this.hop[1 - s]) {
+        if (m > (this.going < 0.1 ? 0.022 : 0.055) * H && (this.going < 1.1 || (this.arc && m > most * 0.8)) && !this.hop[1 - s]) {
           this.hop[s] = 0.001;
           this.hopOff[s]!.copy(off);
         }
@@ -1139,9 +1141,14 @@ export class Athlete {
       const an = sank ? _t.copy(_ank[s]) : bones[l + 2]!.getWorldPosition(_t);
       // Nothing goes through the floor either.
       const low = Math.min(an.y - 0.036 * H, toe.y - 0.012 * H) - floorY;
-      const up = Math.max(rise, low < 0 ? -low : 0);
+      // (Arcade shoes are big: a foot on its way somewhere is picked up, not scuffed along.)
+      const swing = this.arc && !down && planted && this.going > 0.12 && !this.grounded ? 1 : 0;
+      this.clear[s] = snap ? 0 : this.clear[s]! + (swing - this.clear[s]!) * (1 - Math.exp(-(swing ? 34 : 26) * dt));
+      const up = Math.max(rise, low < 0 ? -low : 0, this.clear[s]! * 0.034 * H - (toe.y - floorY));
       if (sank || off.lengthSq() > 1e-6 || up > 0) this.bend(l, _t.copy(an).add(off).setY(an.y + up), true);
     }
+    // (Feet have weight too, and stay above the floor.)
+    if (this.arc && dt > 0) for (const s of [0, 1] as const) this.carryOn(2 + s, s ? BI.footn : BI.footp, s ? BI.thighn : BI.thighp, dt, snap, 28, 0.04);
     // Hands: on what they hold.
     for (const s of [0, 1] as const) {
       const k = d.reachK[s]!;
@@ -1325,6 +1332,43 @@ export class Athlete {
     const apart = 1 - wrist.dot(_p3) / (wrist.length() * _p3.length() || 1);
     _p3.lerp(wrist, 1 - k).add(_v3.set(s ? -0.35 : 0.35, 0, 1).applyQuaternion(this.root.quaternion).multiplyScalar(Math.sin(Math.PI * k) * 0.3 * this.H * clamp(apart - 0.3, 0, 1)));
     this.bend(s ? BI.armn : BI.armp, _p3.setLength(long).add(sh), true, 3);
+  }
+  /** Each hand (0, 1) and foot (2, 3): what was asked of it last and how fast that went, what was shown, and what is left between. */
+  private flows = [0, 1, 2, 3].map(() => ({ raw: new THREE.Vector3(), rv: new THREE.Vector3(), shown: new THREE.Vector3(), v: new THREE.Vector3(), off: new THREE.Vector3(), offV: new THREE.Vector3(), on: false }));
+  /** Hands have weight: when what is asked of one changes all at once (one move cutting into another), it keeps the speed it
+   *  had and swings into the new one. Call it once his arms are where the game wants them. */
+  flow(dt: number, snap: boolean) {
+    if (!this.arc || dt <= 0) return;
+    this.carryOn(0, BI.handp, BI.armp, dt, snap, 20);
+    this.carryOn(1, BI.handn, BI.armn, dt, snap, 20);
+  }
+  private carryOn(i: number, end: number, from: number, dt: number, snap: boolean, w: number, low = -9) {
+    const h = this.flows[i]!;
+    const at = this.root.worldToLocal(this.bones[end]!.getWorldPosition(_p1)).divideScalar(this.H);
+    if (snap || !h.on) {
+      h.raw.copy(at), h.shown.copy(at);
+      for (const v of [h.rv, h.v, h.off, h.offV]) v.set(0, 0, 0);
+      h.on = true;
+      return;
+    }
+    const rv = _p2.copy(at).sub(h.raw).divideScalar(dt);
+    if (_p3.copy(rv).sub(h.rv).length() > 190 * dt) {
+      // From where he is and how fast it is going, to where it ought to be and how fast that goes.
+      h.off.copy(h.shown).addScaledVector(h.v, dt).sub(at);
+      h.offV.copy(h.v).sub(rv);
+    } else {
+      const e = Math.exp(-w * dt);
+      _p3.copy(h.offV).addScaledVector(h.off, w);
+      h.off.addScaledVector(_p3, dt).multiplyScalar(e);
+      h.offV.addScaledVector(_p3, -w * dt).multiplyScalar(e);
+    }
+    h.raw.copy(at);
+    h.rv.copy(rv);
+    const to = _v3.copy(at).add(h.off);
+    to.y = Math.max(to.y, Math.min(low, at.y));
+    h.v.copy(to).sub(h.shown).divideScalar(dt);
+    h.shown.copy(to);
+    if (h.off.lengthSq() > 1e-6) this.bend(from, this.root.localToWorld(_p1.copy(to).multiplyScalar(this.H)), true, i < 2 ? 3 : 2);
   }
   /** Puts a hand on a ball: the palm turned to its middle (`at`, scene) and lying on its skin, `r` away. */
   hug(s: 0 | 1, at: THREE.Vector3, r: number, k: number) {

@@ -11,7 +11,8 @@
  */
 import * as THREE from "three";
 import { Finishes } from "./finishes";
-import { celebrates } from "./acts";
+import { arcadeMoves } from "@/components/rebuild/athlete/athlete";
+import { celebrates, feel } from "./acts";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { CORNER_Y, CT, clamp, lerp, smooth } from "@/lib/rebuild/nba/play/court";
 import { Arena } from "./arena3d";
@@ -1170,6 +1171,7 @@ export class Court3D {
   events(sim: HoopSim, evs: readonly Ev[]) {
     for (const ev of evs) {
       this.react(sim, ev);
+      if (arcadeMoves()) for (const f of feel(ev, sim.ents)) this.rigs[f.i]?.feel(f.id, f.wait, ev.n);
       const f = this.finishes.see(ev, sim.ents, (i) => this.rigs[i]?.righty ?? true);
       if (f && ev.k === "gather" && this.rigs[ev.e]) this.rigs[ev.e]!.finish = f;
       const rim = this.ctx.rim;
