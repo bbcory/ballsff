@@ -64,6 +64,56 @@ class Arc(Reach):
             self.arm(s, c + rot(g, at - JP[ID["chest"]]), mul(g, t), rot(g, po))
         return self
 
+    # His head: its middle (standing) and how far it reaches across, up and forward.
+    HEAD, WIDE = np.array([0, 0.955, 0.008]), np.array([0.088, 0.112, 0.10])
+
+    def into(self, p, r):
+        """How deep something `r` thick at p is in his head, and the way out of it."""
+        G, P = fk(self.q, self.h)
+        h = ID["head"]
+        l = rot(inv(G[:, h]), p - P[:, h]) + JP[h] - self.HEAD
+        d = np.maximum(np.linalg.norm(l / self.WIDE, axis=1), 1e-3)
+        out = norm(l / self.WIDE**2 + np.array([0, 0, 1e-4]))
+        return (1 - d) * 0.095 + r, rot(G[:, h], out)
+
+    def carry(self, s, keys, until, free, ease, body, own=False):
+        # The ball goes round his face, hands and all, and is let go exactly where it was.
+        if not getattr(self, "clear", False):
+            self.clear = True
+            u = min(getattr(self, "until", self.n - 1), self.n - 1)
+            hold = np.clip((u - np.arange(self.n)) / 3, 0, 1)
+            was = self.ball.copy()
+            for _ in range(4):
+                deep, way = self.into(self.ball, 0.098)
+                way = norm(way * [1, 0.6, 1] + [0, 0, 0.25])
+                k = smooth(np.maximum(deep, 0), 1.2) * hold
+                self.ball = self.ball + way * k[:, None] * 1.15
+            # (Never further than his arms go.)
+            d = self.ball - was
+            l = np.linalg.norm(d, axis=1, keepdims=True)
+            self.ball = was + d * np.minimum(1, 0.13 / np.maximum(l, 1e-6))
+        return super().carry(s, keys, until, free, ease, body, own)
+
+    def arm(self, s, at, turn, pole):
+        """Elbows out of the way of his face, and a free hand round it."""
+        x = 1 if s == "p" else -1
+        at, pole = np.array(at, float), norm(np.array(np.broadcast_to(pole, at.shape), float))
+        held = getattr(self, "clear", False)
+        super().arm(s, at, turn, pole)
+        for _ in range(5):
+            _, P = fk(self.q, self.h)
+            a, b = P[:, ID["fore" + s]], P[:, ID["hand" + s]]
+            deep = np.max([self.into(a + (b - a) * u, 0.034)[0] for u in (0.35, 0.6, 0.85)], 0)
+            hand, way = self.into(b, 0.036)
+            if max(deep.max(), hand.max()) <= 0.002:
+                break
+            k = np.clip(smooth(np.maximum(deep, 0), 1.2) / 0.03, 0, 1)[:, None]
+            pole = norm(pole + np.array([x * 1.0, -0.1, 0.1]) * k * 0.7)
+            free = 1 - self.grip[:, 0 if s == "p" else 1] if held else np.ones(self.n)
+            at = at + norm(way + [x * 0.3, 0, 0.1]) * (smooth(np.maximum(hand, 0), 1.0) * free)[:, None]
+            super().arm(s, at, turn, pole)
+        return self
+
     def body(self, hips, spine, chest, loop=True):
         """hips: (when, x, y, z, bows, turns left, tips right). spine, chest: (when, bows, turns left, tips right)."""
         c = ring if loop else curve

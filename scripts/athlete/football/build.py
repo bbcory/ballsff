@@ -69,7 +69,7 @@ def write(moves, kind="football", data_ts=DATA, more=""):
                 for e in x[j] - was:
                     a += struct.pack("b", e) if -128 < e < 128 else struct.pack("<bh", -128, e)
                 was = x[j]
-            rows.append(f"  {k}{'' if i == 0 else 'bc'[i - 1]}: [{len(q)}, {o}{', 1' if m.get('loop') else ''}],")
+            rows.append(f"  {k}{'' if i == 0 else 'bcd'[i - 1]}: [{len(q)}, {o}{', 1' if m.get('loop') else ''}],")
             kept += len(f)
             buf.append(a)
             o += len(a)
