@@ -21,6 +21,7 @@ def weights(p,part):
     # arms
     ts,ds=seg(q,S,E); tf,df=seg(q,E,W_); th,dh=seg(q,W_,G); arm=np.minimum(np.minimum(ds,df),dh); outx=(q-S)@unit(E-S)
     a=sm((outx+.030)/.070)*(y<.90)*(arm<.13); a=np.where((q[:,0]<.10)&(y<.70)&(ds>.075),0,a)
+    if part in('jersey','fjersey'): a=a*sm((q[:,0]-.100-.045*np.clip((.79-y)/.06,0,1))/.030)   # (his side is not his sleeve)
     if part=='jersey': a=a*.30
     if part=='fjersey': a=a*(.30+.70*sm(outx/.055))
     elb=sm((((q-E)@unit(unit(E-S)+unit(W_-E)))+.022)/.044); wr=sm((((q-W_)@AL)+.010)/.026); fi=sm((((q-W_)@AL)-.050)/.030); tw=sm((tf-.35)/.5)
@@ -130,8 +131,8 @@ FACES=[k+e for k in 'jaw chin chinp cleft under cheeks bones bonesy nose bridge 
 def flip(d,p): d=d.copy(); d[p[:,0]<0,0]*=-1; return d
 def moves(p,nr,W,part):
     q=mir(p).astype(F); nq=nr.copy(); nq[p[:,0]<0,0]*=-1; out={}
-    if part in('shorts','sock'):   # both sides of the cloth go the same way: straight out from the leg
-        a,b=(J['thighp'],J['shinp']) if part=='shorts' else (J['shinp'],J['footp']); t=np.clip((a[1]-q[:,1])/(a[1]-b[1]),0,1)[:,None]; r=q-(a+(b-a)*t)-V3(.004,0,0)*(part=='shorts'); r[:,1]=0; r=unit(r); k=sm((.53-q[:,1:2])/.05) if part=='shorts' else 1; nq=unit(nq*(1-k)+r*k).astype(F)
+    if part in('shorts','sock','fpants'):   # both sides of the cloth go the same way: straight out from the leg
+        a,b=(J['shinp'],J['footp']) if part=='sock' else (J['thighp'],J['shinp']); t=np.clip((a[1]-q[:,1])/(a[1]-b[1]),0,1.3)[:,None]; r=q-(a+(b-a)*t)-V3(.004,0,0)*(part=='shorts'); r[:,1]=0; r=unit(r); k=sm((.53-q[:,1:2])/.05) if part!='sock' else 1; nq=unit(nq*(1-k)+r*k).astype(F)
     if part in('skin','eyes'):
         u=q-V3(0,UP,0); h=np.nonzero(p[:,1]>.862+UP*.5)[0]; c=np.repeat(EYE0[None],len(h),0) if part=='eyes' else None
         for k in FACES:
