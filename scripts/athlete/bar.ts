@@ -2,7 +2,7 @@
 // slight, an ordinary and a big man, both ways round, all the way through and cut off part of the way.
 //   bun scripts/athlete/bar.ts nba-dribble            a whole pack          bun scripts/athlete/bar.ts nba-dribble m_snatch   one move
 //   bun scripts/athlete/bar.ts core-nba | core-nfl    the core              bun scripts/athlete/bar.ts all                    every pack there is
-// One line a move, PASS or FAIL and why; ends with an error if any fails. Also writes source/bar/<pack>.json for the catalogue page.
+// One line a move, PASS or FAIL and why; ends with an error if any fails. Also writes phone/bar/<pack>.json for the catalogue page.
 // What it cannot see: whether a move reads, or looks good. Look at it in a real game too.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import * as THREE from "three";
@@ -395,9 +395,9 @@ if (import.meta.main) {
     bad += no;
     console.log(`${pack}: ${r.length - no} of ${r.length} pass (${((performance.now() - t) / 1000).toFixed(0)} s)`);
     if (!ids.length) {
-      const dir = `${ROOT}../source/bar`;
+      const dir = `${ROOT}scripts/athlete/phone/bar`;
       mkdirSync(dir, { recursive: true });
-      writeFileSync(`${dir}/${pack}.json`, JSON.stringify(r));
+      if (!pack.startsWith("core")) writeFileSync(`${dir}/${pack}.json`, `${JSON.stringify(Object.fromEntries(r.map((x) => [x.id, x.why])), null, 1)}\n`);
     }
   }
   process.exit(bad ? 1 : 0);
