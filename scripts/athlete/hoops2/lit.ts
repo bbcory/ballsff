@@ -38,9 +38,11 @@ for (const [ki, kind] of ["fin", "sht", "ply", "def", "reb"].entries()) {
     while (left-- > 0) {
       const i = sim.ents.findIndex((e: Any) => e.pl.id === sim.career?.id), cx = i >= 0 ? sim.ents[i].pl.cx : null;
       if (cx) { cx.kind = kind; cx.sig = "test-takeover"; cx.hot ??= {}; if (sim.sigHeat < 85 && sim.n > sim.sigUntil) sim.sigHeat = 85; }
+      // (It waits for his tap now: he taps the moment it is full.)
+      const had = sim.ball.state === "held" && sim.ball.holder === i, tapped = !!sim.sigReady && sim.takeOver();
       t.press(); const over = game.tick(), fresh = sim.events.slice(seen); seen = sim.events.length;
       const lit = fresh.find((e: Any) => e.k === "badge" && e.id === "test-takeover");
-      if (lit) { done(); now = { n: sim.n, why: fresh.filter((e: Any) => e.k !== "badge").map((e: Any) => (e.k === "make" ? `${e.kind} make` : e.k)).join("+") || "a play", from: 0, on: "", frames: 0, worst: 0, pics: [] }; }
+      if (lit) { done(); now = { n: sim.n, why: (tapped ? `tapped ${had ? "with the ball" : "without it"}, ` : "") + (fresh.filter((e: Any) => e.k !== "badge").map((e: Any) => (e.k === "make" ? `${e.kind} make` : e.k)).join("+") || "in play"), from: 0, on: "", frames: 0, worst: 0, pics: [] }; }
       court.events(sim, fresh); court.frame(sim, kits, 1 / 60, -1, !!shoot && !!now);
       if (i >= 0) {
         const r = court.rigs[i], on = r.ath?.playing ?? "", hip = r.ath.bones[BI.hips].getWorldPosition(V()) as THREE.Vector3;
