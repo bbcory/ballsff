@@ -16,9 +16,9 @@ interface Ko {
 export const KNOCKOUTS: Readonly<Record<string, Ko>> = {
   koFlat: { from: 0, go: [0, -0.52], stands: true },
   koBlast: { from: 0, go: [0, -0.68], stands: true },
-  koFold: { from: 0, go: [0, -0.65], stands: true },
-  koSpin: { from: 1.48, go: [-0.62, -0.05], stands: true },
-  koWheel: { from: 1.57, go: [0.65, 0], stands: false },
+  koFold: { from: 0, go: [0, -0.72], stands: true },
+  koSpin: { from: 1.48, go: [-0.52, -0.37], stands: true },
+  koWheel: { from: 1.78, go: [0.7, -0.07], stands: false },
   koPinch: { from: 1.52, go: [0, -0.25], stands: false },
   koCatch: { from: 0.67, go: [-0.52, -0.42], stands: true },
   koBlind: { from: 1.39, go: [-0.66, 0], stands: true },
