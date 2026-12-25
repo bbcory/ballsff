@@ -29,7 +29,7 @@ stays green and never turns gold.
 - Hands off, the computer still plays your man for you. It is an ordinary defender. It never reads him the way you can.
 
 ## Offense
-- 12 seconds to shoot, 8 after an offensive rebound. The computer attacks within about two seconds of having it.
+- The shot clock is a real 24, and 14 after an offensive rebound, counted at the speed of the game clock (in a franchise or career stretch that is twice the wall's). The computer still means to be done in about 12 seconds of play. The computer attacks within about two seconds of having it.
 - A steal leaves the man who lost it standing. You are quicker on the break and two teammates run with you.
 - Dunks from further out, lay-ups and dunks hang, and lobs are there more often.
 - A well-timed dribble move freezes your man longer.

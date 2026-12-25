@@ -805,7 +805,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         if (s.game) setBoard({ h: s.score[0], a: s.score[1], q: s.q, t: clockText(s.gclock) });
         // (Both clocks on the board run at one speed. In a stretch the game clock goes double, so the shot clock counts 24 down as fast.)
         const P = pace.current;
-        if (s.clock > P.last) P.rate = s.arc?.rules.clock && s.gclock > 24 * HZ ? s.arc.rules.clock : 1;
+        if (s.clock > P.last) P.rate = s.arc?.rules.clock && !s.arc.rules.flow && s.gclock > 24 * HZ ? s.arc.rules.clock : 1;
         P.last = s.clock;
         // (With less left in the period than on the shot clock there is only one clock to watch.)
         const only = s.arc && s.game && s.gclock <= s.clock;
@@ -813,7 +813,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         if (court.current) court.current.shotClock = only ? "" : String(Math.max(0, Math.ceil((s.clock * P.rate) / HZ)));
         // (The same number as on the board, from about four or five real seconds before the end.)
         const left5 = s.arc && s.phase === "live" && !s.loose() && s.ball.state !== "shot" && s.ball.state !== "net" ? Math.ceil(Math.min(s.clock * P.rate, s.game ? s.gclock : Infinity) / HZ) : 0;
-        const now5 = left5 > 0 && left5 <= (P.rate > 1 ? 8 : 5) ? left5 : 0;
+        const now5 = left5 > 0 && left5 <= (s.clockRate() > 1 ? 8 : 5) ? left5 : 0;
         setLate((was) => {
           if (now5 && now5 !== was) sfx.tick();
           return now5;
@@ -1064,9 +1064,9 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           </div>
         </div>
 
-        {/* Time is nearly up: nobody should have to look for it. */}
+        {/* Time is nearly up: nobody should have to look for it. Beside the board, never over the rim. */}
         {late > 0 && !final && (
-          <div className="pointer-events-none absolute inset-x-0 top-[4%] text-center" aria-hidden>
+          <div className="pointer-events-none absolute left-[33%] top-[3%] -translate-x-1/2" aria-hidden>
             <span key={late} className="nbp-pop inline-block font-display text-6xl leading-none tabular-nums text-destructive drop-shadow">{late}</span>
           </div>
         )}

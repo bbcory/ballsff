@@ -143,6 +143,7 @@ export function NbaOnlineMatch({ room, pack, transport, onDone, onScore, onClose
     const { sim, hostLink, guestLink } = game;
     let acc = 0;
     let sendAt = 0;
+    let overAt = -1e9;
     let points = -1;
     const finish = () => {
       if (done.current) return;
@@ -178,10 +179,15 @@ export function NbaOnlineMatch({ room, pack, transport, onDone, onScore, onClose
           while (acc >= STEP && n++ < 6) {
             sim.step();
             acc -= STEP;
-            if (hostLink.due()) {
-              if (sim.phase === "final") transport.send("f", sim.final());
-              transport.send("s", hostLink.snap());
-            }
+            if (sim.phase === "final") {
+              // Over: the final box and the last picture at once, and again every second or so in case one was lost.
+              const now = performance.now();
+              if (now - overAt >= 1000) {
+                overAt = now;
+                transport.send("f", sim.final());
+                transport.send("s", hostLink.snap());
+              }
+            } else if (hostLink.due()) transport.send("s", hostLink.snap());
           }
           if (acc > STEP) acc = 0;
           // A basket is saved the moment it counts, so a phone that dies right after never loses it.
