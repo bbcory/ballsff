@@ -85,6 +85,9 @@ export function drawArcade(c: CanvasRenderingContext2D, st: Stage, sim: PlaySim,
       const p = over(w.id);
       // (A person on defense shows nothing until he commits.)
       const s = w.how === "wrap" ? { mark: "●", word: "WRAP" } : SHAPE[w.how];
+      // Off the runner's own head and name: out to the side the tackler is on.
+      const run = sim.ball.held ? st.headOf(sim.ball.held) : null;
+      if (p && run?.[3] && Math.abs(p[0] - run[0]) < 92 && p[1] > run[1] - 40 && p[1] < run[1] + 34) p[0] = Math.max(52, Math.min(o.w - 52, run[0] + (p[0] < run[0] ? -92 : 92)));
       if (p) tag(c, p[0], p[1], s.mark, s.word, w.eta / 0.62, w.eta < 0.24);
     }
     const r = sim.rusher;
@@ -118,7 +121,8 @@ export function drawArcade(c: CanvasRenderingContext2D, st: Stage, sim: PlaySim,
   }
   const run = sim.phase === "run" ? sim.carrier() : undefined;
   if (run && sim.cue && sim.duel?.id === me.id) {
-    const p = over(run.id);
+    // (Above his name, which stays over his helmet while he runs.)
+    const p = over(run.id, 46);
     if (p) tag(c, p[0], p[1], sim.cue === "cut" ? "■" : "●", sim.cue === "cut" ? "CUT" : "POWER", sim.duel.eta / 0.62, sim.duel.eta < 0.24);
   }
 }

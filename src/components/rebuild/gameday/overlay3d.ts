@@ -63,6 +63,9 @@ export function drawOverlay3d(c: CanvasRenderingContext2D, st: Stage, w: number,
     } else if (sim.phase === "pre" && (sim.skill.includes(e) || e === sim.qb)) tag(e.id, 11, !!e.ab);
     else if (isT && sim.phase === "live") tag(e.id, 10, !!e.ab, "rgba(8,14,10,0.5)");
   }
+  // Whoever is running with it, and the man you play on defense, keep their names after the snap.
+  if (st.arcade && !o.plain && sim.phase === "run" && sim.ball.held) tag(sim.ball.held, 14, !!sim.byId.get(sim.ball.held)?.ab);
+  if (st.arcade && !o.plain && onD && sim.userDef && sim.userDef !== sim.ball.held && (sim.phase === "live" || sim.phase === "air" || sim.phase === "run")) tag(sim.userDef, 12, false);
   // Career: a pointer over the one man the person is playing, on offense too.
   if (o.me && !onD && sim.phase !== "done") {
     const p = st.headOf(o.me);
@@ -81,7 +84,8 @@ export function drawOverlay3d(c: CanvasRenderingContext2D, st: Stage, w: number,
   if (onD && sim.userDef && sim.phase !== "done" && sim.phase !== "pre") {
     const p = st.headOf(sim.userDef);
     if (p?.[3]) {
-      const y = p[1] - 14 - Math.sin(o.clock * 6) * 3;
+      // (His name sits right over the helmet in the arcade look, so the pointer goes above it.)
+      const y = p[1] - (st.arcade ? 32 : 14) - Math.sin(o.clock * 6) * 3;
       c.fillStyle = "#5ad1ff";
       c.beginPath();
       c.moveTo(p[0], y + 9);
