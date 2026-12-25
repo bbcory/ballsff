@@ -141,7 +141,11 @@ export class Crowd {
           float lamp = step( fract( vR * 77.0 ), uPhones ) + step( 0.985, fract( vR * 53.0 + floor( uTime * 9.0 + vR * 40.0 ) * 0.377 ) ) * uSnap;
           float dot_ = lamp > 0.0 ? smoothstep( 1.0, 0.2, length( ( vQ - vec2( 0.27, 0.86 ) ) * vec2( 1.0, 1.5 ) ) / ( 0.055 + vFar * 0.0011 ) ) * min( lamp, 1.0 ) : 0.0;
           if ( max( a, dot_ ) < 0.3 ) discard;
-          vec3 c = vA * t.r + vB * t.g + vC * t.b + vec3( 0.03, 0.036, 0.12 ) * max( 0.0, 1.0 - t.r - t.g - t.b );
+          vec3 c = vA * t.r + vB * t.g + vC * t.b + ( vA * 0.16 + vec3( 0.012, 0.014, 0.03 ) ) * max( 0.0, 1.0 - t.r - t.g - t.b );
+          // A person, not a cut-out: rounder toward the lamps, a bright line on hair and shoulders, less color the deeper he sits.
+          c *= 0.70 + 0.42 * smoothstep( - 0.42, 0.34, vQ.x + 0.25 * vQ.y );
+          c += vec3( 0.10, 0.11, 0.14 ) * smoothstep( 0.62, 0.98, vQ.y ) * ( 0.4 + t.g );
+          c = mix( vec3( dot( c, vec3( 0.3, 0.59, 0.11 ) ) ), c, 0.94 ) * 1.16;
           // The nearest rows are the biggest thing on the screen, so they sit back: closer to one color, and darker.
           float close = smoothstep( 58.0, 16.0, vFar );
           c = mix( c, vec3( dot( c, vec3( 0.3, 0.59, 0.11 ) ) ) * vec3( 0.85, 0.9, 1.2 ), close * 0.4 ) * ( 1.0 - 0.45 * close );
@@ -159,7 +163,11 @@ export class Crowd {
   dress(t: Teams) {
     const r = scatter(77);
     const white = new THREE.Color("#dfe4f2");
-    const night = new THREE.Color("#3a4376");
+    const night = new THREE.Color("#2c3350");
+    // (Not everybody owns a shirt: jackets, hoodies, denim.)
+    const plain = ["#2a2b30", "#565b66", "#6f6252", "#37475f", "#8b8f98"].map(
+      (h) => new THREE.Color(h),
+    );
     const deep = t.home.clone().multiplyScalar(0.5);
     const shirts: THREE.Color[] = [];
     const extras: THREE.Color[] = [];
@@ -168,8 +176,17 @@ export class Crowd {
       const kind = s.who === "wild" ? 0 : s.block % 4;
       const main = s.who === "away" ? t.away : [t.home, t.home, t.home2, deep][kind]!;
       const second = s.who === "away" ? white : [t.home2, white, t.home, t.home][kind]!;
-      const c = u < 0.72 ? main : u < 0.86 ? second : u < 0.94 ? white : night;
-      shirts.push(c.clone().multiplyScalar(0.8 + r() * 0.35));
+      const c =
+        u < 0.62
+          ? main
+          : u < 0.74
+            ? second
+            : u < 0.82
+              ? white
+              : u < 0.86
+                ? night
+                : plain[Math.floor(r() * plain.length)]!;
+      shirts.push(c.clone().multiplyScalar(0.55 + r() * 0.55));
       extras.push(
         (r() < 0.55
           ? c === t.home2

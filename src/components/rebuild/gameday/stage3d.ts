@@ -21,7 +21,7 @@ import { ABOUT, bodyShapes, capGeometry, clothBump, fontOf, hangers, hangParts, 
 import { arcadeFootball, RELEASE } from "@/components/rebuild/athlete/football-set";
 import { catch2, cheer2, COVER_TOP, cut2, drop2, DUO, duo2, lost2, pick2, press2, release2, score2, strip2, swat2, turn2 } from "./football-moves2";
 import { blockers, kickOf, kickWait, runKind, runOf, stance3, type RunKind } from "./football-moves3";
-import { CRADLE, dodgeOf, DRIVEN, dropOf, fakeOf, holdOf, lookOf, PALM, passOf, pocketOf, pumpOf, slideOf, snapOf, stepOf, whiffOf, type Pocket } from "./quarterback";
+import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM, passOf, pastHim, pocketOf, pumpOf, slideOf, snapOf, stepOf, whiffOf, type Pocket } from "./quarterback";
 import { has, likeOf, packsSoon, ready } from "@/components/rebuild/athlete/packs";
 import { ballMove, beatenMove, bobbles, breakMove, CATCH_AT, catchMove, cheer, dropMove, gesture, idle, isFootballMove, LAID_OUT, lockMove, missMove, ONE_HAND, releaseMove, rushMove, scoreMove, staggerMove, stance, swatMove, tackleMove, throwMove, TUCK, WAIST_UP, type Man } from "./football-moves";
 import type { FootballMove } from "../athlete/football-data";
@@ -36,12 +36,17 @@ import { Pace, savedTier, saveTier, TIERS } from "./pace";
 import { buildStadium, type Stadium } from "./stadium3d";
 import type { Arena } from "./arcade-stadium";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { footballLook } from "@/lib/rebuild/play/looks";
 
 /** The arcade field and stadium (docs/arcade-style.md). It only comes down for somebody who has that look switched on. */
 let arcade: typeof import("./arcade-stadium") | null = null;
-/** Wait for this before making a stage: without it an arcade player's first field could be the plain one. */
+/** Wait for this before making a stage: without it an arcade player's first field could be the plain one, with the old
+ *  figures on it until the men had come down. (Nobody waits longer than nine seconds for them, as in basketball.) */
 export const stageReady = async (): Promise<void> => {
-  if (arcadeOn() && !arcade) arcade = await import("./arcade-stadium").catch(() => null);
+  if (!arcadeOn()) return;
+  const men = Promise.all([loadAthletes("nfl"), loadHero(2, true), loadHero(1, true)]).catch(() => undefined);
+  arcade ??= await import("./arcade-stadium").catch(() => null);
+  await Promise.race([men, new Promise((ok) => setTimeout(ok, 9000))]);
 };
 void stageReady();
 
@@ -86,6 +91,8 @@ export interface HeadLook {
 }
 /** Which hair comes out from under a helmet: how many strands, how long, how thick. */
 const LOCKS: Record<string, readonly [number, number, number]> = { dreads: [15, 0.13, 0.015], longdreads: [17, 0.25, 0.015], updreads: [9, 0.07, 0.015], braids: [19, 0.2, 0.01], rowtails: [9, 0.12, 0.011], twists: [13, 0.07, 0.014], long: [23, 0.17, 0.016], wavy: [15, 0.06, 0.016] };
+/** A real player's long sleeve under his jersey. */
+const SLEEVE = "#1b1d22";
 const SKIN = [0x8d5a3b, 0x6b4226, 0xc68e6a, 0x4f2f1c, 0xe0ac86];
 
 const lum = (hex: string) => {
@@ -391,8 +398,9 @@ export class Rig {
     const g = bodyShapes();
     this.big = e.role.startsWith("OL") || e.role.startsWith("DL");
     this.stride = (strHash(e.id) % 628) / 100;
-    // A created player is himself; anybody else keeps a tone of his own.
-    const skin = look ? parseInt(look.skin.slice(1), 16) : (SKIN[strHash(e.p.n) % SKIN.length] as number);
+    // A created player is himself, a real one looks like himself (looks.ts); on the plain model everybody keeps a tone of his own.
+    const his = !look && arcadeOn() ? footballLook(e.p) : null;
+    const skin = look || his ? parseInt((look ?? his!).skin.slice(1), 16) : (SKIN[strHash(e.p.n) % SKIN.length] as number);
     this.seed = strHash(e.id);
     const paint = { ...m.paint, skin: `#${skin.toString(16).padStart(6, "0")}` };
     // His own build: weight picks the body, height scales it.
@@ -418,10 +426,11 @@ export class Rig {
       if (heroReady(level, true)) {
         // The modelled man, helmet and all, in one mesh.
         const c = m.paint;
-        const ap = appearanceOf({ id: e.id, ht: e.p.ht || 73, wt, look: { skin: paint.skin, ...(look?.hair ? { hair: look.hair as never } : {}), ...(look?.hero ? { hero: look.hero } : {}) } });
+        const ap = appearanceOf({ id: e.id, ht: e.p.ht || 73, wt, look: { skin: paint.skin, ...(look?.hair ? { hair: look.hair as never } : {}), ...(look?.hero ? { hero: look.hero } : his ? { hero: his.hero } : {}) } });
         const last = lastOf(e.p.n).toUpperCase();
-        const tint = !look && this.seed % 3 === 0;
-        this.man = makeHero(ath, { ap, build, gear: {}, level, seed: this.seed, kit: { body: c.jersey, edge: c.trim, ink: c.ink, word: "", num: e.p.j ?? "", name: last, shoe: c.shoe, accent: c.trim, sole: "#e4e6ea", sock: c.sock, side: strHash(c.jersey + c.trim) % 5 }, football: { pants: c.pants, stripe: c.stripe, sock: c.sock, glove: c.glove, bare: c.glove === paint.skin, helmet: m.helmet.map!.image as HTMLCanvasElement, cage: `#${(m.cage as THREE.MeshStandardMaterial).color.getHexString()}`, visor: tint ? "#0b0d12" : null, ink: c.ink, outline: c.outline } });
+        const tint = his ? his.visor : !look && this.seed % 3 === 0;
+        const bare = his?.bare || c.glove === paint.skin;
+        this.man = makeHero(ath, { ap, build, gear: {}, level, seed: this.seed, kit: { body: c.jersey, edge: c.trim, ink: c.ink, word: "", num: e.p.j ?? "", name: last, shoe: c.shoe, accent: c.trim, sole: "#e4e6ea", sock: c.sock, side: strHash(c.jersey + c.trim) % 5 }, football: { pants: c.pants, stripe: c.stripe, sock: c.sock, glove: bare ? paint.skin : c.glove, bare, ...(his && his.sleeves !== "none" ? { sleeves: { ...(his.sleeves !== "right" ? { l: SLEEVE } : {}), ...(his.sleeves !== "left" ? { r: SLEEVE } : {}) } } : {}), helmet: m.helmet.map!.image as HTMLCanvasElement, cage: `#${(m.cage as THREE.MeshStandardMaterial).color.getHexString()}`, visor: tint ? "#0b0d12" : null, ink: c.ink, outline: c.outline } });
         this.modelled = true;
         footballCloth(ath.root);
       } else {
@@ -625,6 +634,9 @@ export class Rig {
   /** Since when, and how he stands in the pocket this down (arcade): how hot it is, his hold, his drop. */
   aimedAt = 0;
   stepped = -9;
+  looked = -9;
+  /** Which way he last slipped a man (1 = right on the field). */
+  slid = 1;
   pocket: { at: Pocket; hold: string; ways: Readonly<Record<string, string>> } | null = null;
   /** Whom his eyes were on, and where from him that was (radians from straight ahead). */
   eyed: { id: string; way: number } | null = null;
@@ -823,7 +835,8 @@ export class Rig {
       // Alive before the snap: everybody breathes, and the quarterback looks the defense over.
       lift = Math.sin(clock * 1.9 + this.stride) * 0.012;
       if (e.role === "QB" && e.side === "o") this.head.rotation.y = Math.sin(clock * 0.9) * 0.55;
-    } else if (this.head.rotation.y !== 0) this.head.rotation.y *= 0.8;
+    } else if (this.eyed && !down && arcadeFootball()) this.head.rotation.y += (clamp(-turn(this.heading, this.eyed.way), -1.1, 1.1) - this.head.rotation.y) * 0.2;
+    else if (this.head.rotation.y !== 0) this.head.rotation.y *= 0.8;
     if (down) {
       // Tackled: he goes over and stays there.
     } else if (beaten) {
@@ -1507,7 +1520,8 @@ export class Rig {
     const fling = !!own && own.id.startsWith("th");
     const giving = own?.id === "qbHand" || own?.id === "qbPitch" || own?.id === "qbSnap" || (!!own && CRADLE.has(own.id));
     const holds = !!own && o.hasBall && !giving && !fling && own.id !== "clSpike" && (!withBall || own.flip === (this.ballArm === 1));
-    const held = !own && !down ? (passer ? { id: this.aiming && arcadeFootball() ? "pkAim" : this.pocket && arcadeFootball() ? this.pocket.hold : this.seed & 1 ? "pkHold1" : "pkHold2", flip: false } : this.held) : null;
+    // (Under one of the passer's own moves his pocket pose stays on: as the move lets go of him the ball is still up where it was.)
+    const held = (!own || (passer && CRADLE.has(own.id))) && !down ? (passer ? { id: this.aiming && arcadeFootball() ? "pkAim" : this.pocket && arcadeFootball() ? this.pocket.hold : this.seed & 1 ? "pkHold1" : "pkHold2", flip: false } : this.held) : null;
     ath.base(held && isFootballMove(held.id) ? held.id : null, held?.flip, (this.seed % 89) / 89, 0.94 + (this.seed % 13) / 100);
     // (Arcade: a pair who are locked up keep the same time: one surges, the other gives.)
     if (arcadeFootball()) {
@@ -2655,20 +2669,21 @@ export class Stage {
     if (aims && !r.aiming) r.aimedAt = this.now;
     const top = Math.hypot(q.vx, q.vy) > 1;
     // (Only when he is doing nothing else: it must never be in the way of a throw or a dodge.)
-    const pump = !aims && r.aiming && !r.doing ? pumpOf(this.now - r.aimedAt) : null;
+    const pump = !aims && r.aiming && (!r.doing || r.doing.startsWith("qbLook")) ? pumpOf(this.now - r.aimedAt) : null;
     if (pump) r.show(pump, { top, in: 0.06, out: 0.2 });
     const step = !aims && !r.doing && q.y < -2.5 && this.now - r.stepped > 1.6 ? stepOf(at, q.vy) : null;
     if (step) {
       r.stepped = this.now;
       r.show(step, { top: true, in: 0.1, out: 0.22 });
     }
-    const eyes = (sim as unknown as { eyes?: string | null }).eyes;
-    const man = eyes ? sim.byId.get(eyes) : undefined;
+    const man = sim.eyes ? sim.byId.get(sim.eyes) : undefined;
     if (!man) return;
     const way = Math.atan2(man.x - q.x, man.y - q.y);
-    if (r.eyed && r.eyed.id !== man.id && !r.doing && !aims) {
-      const id = lookOf(r.eyed.way, way);
-      if (id) r.show(id, { top, in: 0.1, out: 0.2 });
+    // (A finger looks about while it aims, so this has to show then too; pulled across three men in a row it is one look, not three.)
+    const id = r.eyed && r.eyed.id !== man.id && !r.doing && this.now - r.looked > 1 ? lookOf(r.eyed.way, way) : null;
+    if (id) {
+      r.looked = this.now;
+      r.show(id, { top, in: 0.1, out: 0.2, speed: 1.35 });
     }
     r.eyed = { id: man.id, way };
   }
@@ -2775,6 +2790,9 @@ export class Stage {
     const run = car && this.rigs.get(car.id);
     const when = (r: Rig) => this.when(sim, r);
     const set = (id: string, slot: string) => (this.anims[id] ? (this.anims[id]![slot] ?? "") : undefined);
+    // Arcade play (play/arcade.ts): the presses the older game doesn't have, with the moves the pack already holds.
+    if (ev === "hurdle") return !!run && run.show("hurdle", { flip: run.ballArm === 0 });
+    if (ev === "stiff") return !!run && run.show("stiff2", { flip: run.ballArm === 0 });
     if (ev === "juke" || ev === "spin" || ev === "truck" || ev === "dive") {
       if (!car || !run) return false;
       // Laid out already: a button pressed on the way down changes nothing.
@@ -2817,10 +2835,13 @@ export class Stage {
       // (It has to read in a tenth of a second: straight in, no blend to speak of.)
       const q = this.rigs.get(sim.qb.id);
       if (!q || q.doing.startsWith("th")) return false;
-      const to = (sim as unknown as { dodgeDir?: number }).dodgeDir || Math.sign(sim.qb.vx) || 1;
+      const by = sim.rusher && sim.byId.get(sim.rusher.id);
+      const to = dodgeWay(sim.mirrorArc ? null : sim.dodgeDir, sim.qb.vx, by ? by.x - sim.qb.x : null, sim.qb.x - HALF);
       const { id, flip } = dodgeOf(q.about(sim.qb), when(q), q.last["dodge"], to * Math.cos(q.heading) < 0);
       q.last["dodge"] = id;
-      return q.show(id, { flip, in: 0.04, out: 0.2 });
+      q.slid = to;
+      // (On the move already: his legs keep running under it.)
+      return q.show(id, { flip, in: 0.04, out: 0.2, top: Math.hypot(sim.qb.vx, sim.qb.vy) > 3 });
     }
     if (ev.startsWith("beat:dodge:")) {
       const [, , , by, how] = ev.split(":");
@@ -3350,6 +3371,8 @@ export class Stage {
         this.hands(sim, e, rig, has);
       }
       if (this.real && e.side === "o" && !has && sim.phase === "live" && !sim.mirrorAct && /^(WR|SLOT|TE|RB)/.test(e.role)) this.corners(sim, e, rig);
+      // A rusher the quarterback has slipped: the game holds him where he missed. He is drawn going on by, wide of him, and then back.
+      if (arcadeFootball() && /^wh/.test(rig.doing) && sim.phase === "live") [ox, oy] = pastHim(e.x - sim.qb.x, e.y - sim.qb.y, rig.through, (this.rigs.get(sim.qb.id)?.slid ?? 1) < 0);
       rig.nudge(ox, oy, dt);
       rig.update(e, sim, dt, o.clock, has, party && e.side === partySide && !this.real, this.laid.has(e.id));
     }

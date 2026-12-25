@@ -5,7 +5,7 @@ const arcade = vi.hoisted(() => ({ on: true }));
 import { ARCADE } from "../athlete/football-arcade-data";
 import { RELEASE } from "../athlete/football-set";
 import { PACKS } from "../athlete/packs/index";
-import { CRADLE, dodgeOf, dropOf, fakeOf, holdOf, lookOf, passOf, pocketOf, pumpOf, slideOf, snapOf, stepOf, whiffOf, type Pass } from "./quarterback";
+import { CRADLE, dodgeOf, dodgeWay, dropOf, fakeOf, holdOf, lookOf, passOf, pastHim, pocketOf, pumpOf, slideOf, snapOf, stepOf, whiffOf, type Pass } from "./quarterback";
 
 const pack = PACKS["nfl-quarterback"];
 const known = (id: string) => id in ARCADE || id in pack.like;
@@ -31,6 +31,24 @@ describe("how he throws it", () => {
   it("lets every throw go long after its first frames and before its end", () => {
     for (const [id, like] of Object.entries(pack.like)) if (id.startsWith("th")) expect(like.startsWith("th"), id).toBe(true);
     expect(RELEASE).toBe(8);
+  });
+});
+
+describe("a rusher he has slipped", () => {
+  it("is drawn going by, never through him, and ends where the game has him", () => {
+    for (const [dx, dy] of [[0.1, 0.9], [-0.7, 0.6], [0.9, 0.2], [0, 0.95]] as const) {
+      expect(pastHim(dx, dy, 0, true).map((v) => Math.abs(v))).toEqual([0, 0]);
+      expect(Math.hypot(...pastHim(dx, dy, 1, true))).toBeLessThan(0.01);
+      for (let u = 0; u <= 1; u += 0.02) {
+        const [ox, oy] = pastHim(dx, dy, u, true);
+        expect(Math.hypot(dx + ox, dy + oy)).toBeGreaterThan(Math.min(0.8, Math.hypot(dx, dy) - 0.01));
+      }
+      const [mx, my] = pastHim(dx, dy, 0.6, true);
+      expect(Math.hypot(dx + mx, dy + my)).toBeGreaterThan(1.6);
+    }
+  });
+  it("goes the way the game says, and by its rule where the game can't", () => {
+    expect([dodgeWay(-1, 5, 0, 0), dodgeWay(null, 5, 1, 0), dodgeWay(null, 0, 1, 0), dodgeWay(null, 0, -1, 0), dodgeWay(null, 0, null, 3)]).toEqual([-1, 1, -1, 1, -1]);
   });
 });
 

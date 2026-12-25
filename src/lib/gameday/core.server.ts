@@ -145,6 +145,8 @@ export interface Settings {
   rules: MatchRules;
   /** Basketball: minutes a quarter. */
   quarter: number;
+  /** Basketball: this match is the arcade game (written on the match when it is made, so both phones always agree). */
+  arcade?: true;
 }
 export interface RoomView extends Settings {
   id: string;
@@ -186,9 +188,13 @@ const CODE = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => CODE[b % CODE.length]).join("");
 export const cleanCode = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
 
+/** New online basketball matches are the arcade game. Off until Cory says so: ranked is what it changes. */
+export const ARCADE_HOOPS_ONLINE = false;
+
 const settingsOf = (row: Pick<MatchRow, "mode" | "settings">): Settings => {
   const q = Number(row.settings["quarter"]);
-  return row.mode === "friend" ? { rules: cleanRules(row.settings["rules"]), quarter: q === 3 || q === 5 ? q : 4 } : { rules: DEFAULT_RULES, quarter: 4 };
+  const arcade = row.settings["arcade"] === true ? { arcade: true as const } : {};
+  return row.mode === "friend" ? { rules: cleanRules(row.settings["rules"]), quarter: q === 3 || q === 5 ? q : 4, ...arcade } : { rules: DEFAULT_RULES, quarter: 4, ...arcade };
 };
 
 export function gamedayCore(db: GamedayStore, clock: () => number = Date.now) {
@@ -282,7 +288,7 @@ export function gamedayCore(db: GamedayStore, clock: () => number = Date.now) {
   };
   async function open(me: string, sport: RankedSport, mode: Mode, team: number, settings: Record<string, unknown>, seek: number): Promise<MatchRow> {
     for (let i = 0; i < 4; i++) {
-      const row = await db.add({ sport, mode, code: newCode(), status: "lobby", host: me, guest: null, host_team: team, guest_team: null, seed: crypto.getRandomValues(new Uint32Array(1))[0]!, seek, season: seasonKey(clock()), settings, host_beat: null, guest_beat: null, host_report: null, guest_report: null, score: null, winner: null, why: null, rated: false, moves: null, paid: null, started_at: null });
+      const row = await db.add({ sport, mode, code: newCode(), status: "lobby", host: me, guest: null, host_team: team, guest_team: null, seed: crypto.getRandomValues(new Uint32Array(1))[0]!, seek, season: seasonKey(clock()), settings: ARCADE_HOOPS_ONLINE && sport === "nba" ? { ...settings, arcade: true } : settings, host_beat: null, guest_beat: null, host_report: null, guest_report: null, score: null, winner: null, why: null, rated: false, moves: null, paid: null, started_at: null });
       if (row) return row;
     }
     throw new Error("Couldn't make the game. Try again.");
@@ -404,7 +410,7 @@ export function gamedayCore(db: GamedayStore, clock: () => number = Date.now) {
       const row = await db.match(id);
       if (!row || row.host !== me || row.mode !== "friend") throw new Error("That game isn't yours to change.");
       const was = settingsOf(row);
-      const got = await db.change(id, "lobby", { settings: { rules: next.rules === undefined ? was.rules : cleanRules(next.rules), quarter: next.quarter ?? was.quarter } }, true);
+      const got = await db.change(id, "lobby", { settings: { rules: next.rules === undefined ? was.rules : cleanRules(next.rules), quarter: next.quarter ?? was.quarter, ...(was.arcade ? { arcade: true } : {}) } }, true);
       if (!got) throw new Error("The game already started.");
       return view(got, me);
     },

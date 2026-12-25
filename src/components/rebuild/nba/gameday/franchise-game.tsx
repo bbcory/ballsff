@@ -12,6 +12,7 @@ import { lastOf } from "@/lib/rebuild/nba/live";
 import { GameScreen, isPaused, usePause } from "../../gameday/sideways";
 import type { NbaUpdate } from "../use-nba-save";
 import type { CourtKit } from "./court3d";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { NbaPractice, type OnlineGame } from "./practice";
 import { LEVEL_EASE, readHoopPrefs } from "./prefs";
 
@@ -42,7 +43,7 @@ export function NbaFranchiseGame({ save, update, onClose, openBox }: { save: Nba
     const prefs = readHoopPrefs();
     const lv = LEVEL_EASE[prefs.level];
     const home = g.h === save.team;
-    const game = new PlayedGame(save, g, prefs.amount, { ease: lv.ease, lift: home ? [0, lv.cpu] : [lv.cpu, 0] });
+    const game = new PlayedGame(save, g, prefs.amount, { ease: lv.ease, lift: home ? [0, lv.cpu] : [lv.cpu, 0], ...(arcadeOn() ? { arcade: true } : {}) });
     kits.current = [kit(save, g.h), kit(save, g.a)];
     ref.current = game;
     setStage(game.carry() ? "ready" : "final");

@@ -20,13 +20,15 @@ import type { Player } from "@/lib/rebuild/types";
 import { answerCall, completeCall, drives, finishCall, startCall, type CallSession } from "@/lib/rebuild/live";
 import { ALL_PLAYS, callFor, LOOK_NAME, type DefLook, type Play, type Slot } from "@/lib/rebuild/play/design";
 import { pickOffPlay, quickChecks, suggestLooks, suggestPlays, type Situation } from "@/lib/rebuild/play/ai";
+import { bookHeat, cleanHeat, startOf } from "@/lib/rebuild/play/arcade";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { fgGood, onsideGood, puntNet } from "@/lib/rebuild/play/kick";
 import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
 import { depthOf, rosterOf, ROUND_NAME, weekLabel, type RebuildSave } from "@/lib/rebuild/season";
 import { encodePlayed, type Answer, type DefPlay, type PlayLog } from "@/lib/rebuild/sim";
 import { kitFor, kitForDefense } from "./draw";
 import { PlayField, type FieldPhase } from "./play-field";
-import { easeFor, JumpSettings, sidesMode, starsIn, useJumpPrefs } from "./prefs";
+import { easeFor, JumpSettings, moveOn, sidesMode, starsIn, startRole, useJumpPrefs } from "./prefs";
 import { KickMeter } from "./kick-meter";
 import { ScoreBug } from "./hud";
 import { CallSheet, DefenseSheet, LookStrip, PlayStrip, SUGGESTED, type Calling } from "./call-sheet";
@@ -108,7 +110,10 @@ export function JumpInGame({
 
   const [prefs, setPrefs] = useJumpPrefs();
   /** Who you play on defense: starts as your saved choice, and what you pick here carries from down to down. */
-  const dRole = useRef<string>(prefs.defRole);
+  /** The arcade way to play, asked once when the game opens. */
+  const [arcade] = useState(arcadeOn);
+  const [replaying, setReplaying] = useState(false);
+  const dRole = useRef<string>(startRole(prefs.defRole, arcade));
   const [settings, setSettings] = useState(false);
   const [phase, setPhase] = useState<FieldPhase>("pre");
   /** After a down: the result banner and what happened before your next snap. */
@@ -173,12 +178,13 @@ export function JumpInGame({
     const spot = !!game && spotlightMoment({ q: game.q, margin: game.score[0] - game.score[1], playoff: save.week >= 19 && save.week <= 22 });
     const off = spot ? litLineup(off0) : off0;
     const def = spot ? litLineup(def0) : def0;
-    if (w.kind === "off") s = new PlaySim({ off, def, play, call: callFor(play), look: real, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jump:${snapNo}:${play.id}`)), seen: called, ease: easeFor(prefs.level, true) });
+    const arc = arcade ? { arcade: startOf(cleanHeat(save.call?.heat), w.kind === "off" ? 0 : 1, 1, w.down, w.yl) } : {};
+    if (w.kind === "off") s = new PlaySim({ ...arc, off, def, play, call: callFor(play), look: real, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jump:${snapNo}:${play.id}`)), seen: called, ease: easeFor(prefs.level, true) });
     else {
       // Their offense against your defense. Their play comes from the situation (seeded by the snap, so changing
       // your coverage doesn't change what they run); you start as the free safety until you tap someone else.
       const their = pickOffPlay(w.down, w.togo, w.yl, makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}`)));
-      s = new PlaySim({ off: def, def: off, play: their, look: dLook, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}:${dLook}`)), ease: easeFor(prefs.level, false) });
+      s = new PlaySim({ ...arc, off: def, def: off, play: their, look: dLook, los: w.yl, rng: makeRng(mixSeed(save.seed, `${sess.g.id}:jumpd:${snapNo}:${dLook}`)), ease: easeFor(prefs.level, false) });
       takeRole(s, dRole.current);
     }
     shownSim.current = s;
@@ -191,6 +197,13 @@ export function JumpInGame({
   useEffect(() => setSheet("strip"), [downKey, after === null]);
   const checks = useMemo(() => (sit && sim && !sheet && w?.kind === "off" ? quickChecks(sit, sim.call.play, makeRng(mixSeed(save.seed, `${downKey}:checks`))) : []), [downKey, sheet, sim, lineN]); // eslint-disable-line react-hooks/exhaustive-deps
   const bump = () => setLineN((n) => n + 1);
+  // Arcade: the result stays up for a beat, then the next call comes by itself. (A replay is watched to the end.)
+  useEffect(() => {
+    if (!arcade || !after || replaying || settings || done) return;
+    const r = after.r;
+    const t = setTimeout(() => setAfter(null), moveOn(!!r && (r.td || r.kind === "int" || r.kind === "fum"), after.lines.length));
+    return () => clearTimeout(t);
+  }, [arcade, after, replaying, settings, done]);
   /** The down a play was last called on. */
   const [made, setMade] = useState("");
 
@@ -200,10 +213,12 @@ export function JumpInGame({
 
   /** Give the engine an answer (saved first), and collect what happened before the next question. */
   const answer = (a: Answer | null, shown: { r: PlayResult | null; who?: string | undefined; def?: boolean; mine?: boolean } | null, wholeDrive = false) => {
+    const heat = shown?.r?.heat;
     const from = game.plays.length;
     const driveSide = game.off;
     const wasDef = game.waiting?.kind === "def";
     update((s) => {
+      if (heat && s.call) s.call.heat = bookHeat(shown?.def ? 1 : 0, heat, cleanHeat(s.call.heat));
       let over = answerCall(s, sess, a);
       // "Sim the drive": the coordinator keeps calling until the ball changes hands (a turnover counts: the next
       // thing asked is for the other unit, and that one is yours to play).
@@ -402,6 +417,7 @@ export function JumpInGame({
         sound={prefs.sound}
         buzz={prefs.buzz}
         autoSwitch={prefs.autoSwitch}
+        onReplay={setReplaying}
         bug={header}
         shownN={lineN}
         onLine={bump}

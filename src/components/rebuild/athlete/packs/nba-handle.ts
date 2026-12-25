@@ -1,6 +1,6 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "d379fe55",
+  file: "9d90acf3",
   bytes: 67749,
   like: {
     o_low: "hset",

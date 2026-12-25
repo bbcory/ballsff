@@ -41,6 +41,9 @@ export function passOf(m: Man, when: number, last: string | undefined, set: stri
   return pick([["thBullet", p.far > 10 ? 1.2 : 0.4], ["thOver", 0.8], ["thQuick", p.far < 12 ? 1 : 0.2], ["thNoLook", p.way > 0.35 && p.far < 18 ? 0.5 : 0], ["thJump", 0.12]]);
 }
 
+/** Which way he slips him on the field (1 = right). On the far phone of an online game (`told` null) it goes by the rule sim.ts has. */
+export const dodgeWay = (told: number | null, vx: number, fromMe: number | null, fromMiddle: number): number =>
+  told ?? (Math.abs(vx) > 2 ? Math.sign(vx) : fromMe !== null && Math.abs(fromMe) > 0.3 ? -Math.sign(fromMe) : fromMiddle > 0 ? -1 : 1);
 /** Slipping a man, `left` as he sees it. He has a third of a second, so it is the one that reads at once; now and then he ducks as he goes. */
 export function dodgeOf(m: Man, when: number, last: string | undefined, left: boolean): { id: string; flip: boolean } {
   const id = choose([[left ? "qbDodgeL" : "qbDodgeR", 1], ["qbDuck", 0.4], ["qbSpinOut", 0.15 + Math.max(0, m.agi - 78) * 0.03]], m.seed, when, last);
@@ -49,6 +52,16 @@ export function dodgeOf(m: Man, when: number, last: string | undefined, left: bo
 }
 /** The rusher he slipped. `clean` = pressed right as he came. */
 export const whiffOf = (m: Man, when: number, clean: boolean) => ready(clean ? choose([["whQb", 1], ["whQbLow", 1]], m.seed, when) : "whQb", "nfl");
+
+/** How far off his real spot a beaten rusher is drawn, yards: from (dx, dy) off the quarterback out to his side and a step behind him, and home again. */
+export function pastHim(dx: number, dy: number, through: number, right: boolean): [number, number] {
+  // (The side he did not go to, unless the man is plainly on the other.)
+  const side = Math.abs(dx) > 0.3 ? Math.sign(dx) : right ? 1 : -1;
+  const u = Math.max(0, Math.min(1, through / 0.4)) * Math.max(0, Math.min(1, (0.98 - through) / 0.2));
+  const k = u * u * (3 - 2 * u);
+  // (Round him, not through him: out first, then by.)
+  return [(side * Math.max(1.7, Math.abs(dx)) - dx) * Math.min(1, k * 1.6), (-0.7 - dy) * k];
+}
 
 /** He had it lined up for `long` seconds and didn't let go. */
 export const pumpOf = (long: number): string | null => (!arcadeFootball() || long < 0.22 ? null : ready(long > 0.7 ? "qbPumpBig" : "qbPumpShort", "nfl"));
