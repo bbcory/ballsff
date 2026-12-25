@@ -6,6 +6,7 @@
  * Three levels of detail: 0 the menus, 1 the man you play, 2 everybody else. Colors in here are paint, not app theme, so
  * they are fixed values. Lengths are heights.
  */
+import { oldInk } from "./arcade-ink";
 import * as THREE from "three";
 import type { GearPick } from "@/lib/career/contract";
 import type { Appearance } from "@/lib/rebuild/nba/play/appearance";
@@ -213,7 +214,7 @@ function bodyMat(level: Level, l: Paint, kit: THREE.Texture) {
   const P = pics[level ? 1 : 0]!;
   const m = new THREE.MeshStandardMaterial({ map: P.skin, normalMap: P.relief, color: "#ffffff", roughness: 0.6, metalness: 0, envMapIntensity: 0.7, side: THREE.DoubleSide });
   const picks = PLACES.map((p) => {
-    const i = "abcdef".indexOf(l.ink[p] ?? "-");
+    const i = "abcdef".indexOf(oldInk(l.ink[p]) ?? "-");
     return new THREE.Vector4(i < 0 ? 0 : 1, i < 3 ? 0 : 1, i < 0 ? 0 : i % 3, 0);
   });
   // The palest skins would wash out under arena lights.
