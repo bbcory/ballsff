@@ -21,6 +21,7 @@ import { BONES, type Move } from "@/components/rebuild/athlete/athlete-data";
 import { plainFinish, type Finish } from "./finishes";
 import { boardOf, contestOf, EMOTES, emoteOf, HANDS, passOf, stanceOf } from "./acts";
 import { ready } from "@/components/rebuild/athlete/packs";
+import { guardOf, HELD, oneOf, type Pool, slideOf, standOf, TWO_HANDS } from "./acts2";
 import { dribbleOf, handleOf } from "./handle";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { heroReady, makeHero } from "@/components/rebuild/athlete/hero";
@@ -2709,12 +2710,14 @@ export class Rig {
         this.actT = 0;
         this.swat = false;
         const a = way(cx.ball);
-        ath.play(board ? boardOf(id, n) : contestOf(id, n, Math.abs(a) > 0.7, arcadeMoves() && this.going > 11), 1, { hold: true, in: 0.09, mirror: a > 0.1 || (Math.abs(a) <= 0.1 && !this.righty) });
+        const run = arcadeMoves() && this.going > 11;
+        const own = arcadeMoves() ? (board ? (run ? "boardRun" : e.pl.ht >= 81 ? "boardBig" : "board") : run ? null : Math.abs(a) > 0.7 ? "wide" : "contest") : null;
+        ath.play(own ? this.pick(own, id, n) : board ? boardOf(id, n) : contestOf(id, n, Math.abs(a) > 0.7, run), 1, { hold: true, in: 0.09, mirror: a > 0.1 || (Math.abs(a) <= 0.1 && !this.righty) });
       } else if (swat && !this.swat) {
         // (His arm is up there already: it comes down through the ball, it isn't wound up again.)
         this.swat = true;
         this.swatU = this.actT;
-        ath.play("g_block", 1, { hold: true, in: 0.1, mirror: way(cx.ball) > 0 });
+        ath.play(arcadeMoves() ? this.pick("block", id, n) : "g_block", 1, { hold: true, in: 0.1, mirror: way(cx.ball) > 0 });
       }
       this.wasUp = true;
       this.actT = Math.min(1, this.actT + (dt * 60) / 28);
@@ -2736,14 +2739,14 @@ export class Rig {
     // Beaten by the move.
     if (e.stun > 7 && e.stun > this.wasStun && cx.guard && e.jump <= 0) {
       const bad = e.stun >= 18;
-      const m = bad ? "x_slip" : "x_back";
+      const m = arcadeMoves() ? this.pick(bad ? "fallen" : "beaten", id, n) : bad ? "x_slip" : "x_back";
       ath.play(m, Math.max(0.55, e.stun / 60 + 0.35), { in: 0.12, out: 0.22, top: !bad, mirror: way(cx.ball) < 0 });
     }
     this.wasStun = e.stun;
     if (ath.playing?.startsWith("x_")) return true;
 
     // A hand at the ball.
-    if ((b?.k === "reach" || b?.k === "swat") && b.at && b.t < 0.05 && !on?.startsWith("s_")) ath.play(b.k === "swat" || (b.n & 1) === 1 ? "s_swipe" : "s_poke", 0.42, { in: 0.05, out: 0.14, top: true, mirror: way(b.at) > 0 });
+    if ((b?.k === "reach" || b?.k === "swat") && b.at && b.t < 0.05 && !on?.startsWith("s_")) ath.play(arcadeMoves() ? this.pick(b.k === "swat" ? "swat" : "reach", id, b.n) : b.k === "swat" || (b.n & 1) === 1 ? "s_swipe" : "s_poke", 0.42, { in: 0.05, out: 0.14, top: true, mirror: way(b.at) > 0 });
     if (ath.playing?.startsWith("s_")) return true;
 
     // Throwing it.
@@ -2791,16 +2794,37 @@ export class Rig {
 
     // Held stances: hands up in front of a shooter, and a body on somebody when a shot goes up.
     const box = !cx.has && !cx.dead && cx.ballState === "shot" && e.stun <= 0 && this.toLocal(cx.rim, _bp1).length() < 17 && this.going < 6;
-    const hold = e.hands > 0 && !cx.has && !cx.dead ? "h_up" : box ? "h_box" : null;
-    if (hold) {
+    const kind = e.hands > 0 && !cx.has && !cx.dead ? "h_up" : box ? "h_box" : null;
+    if (kind) {
+      if (kind !== this.holds[0] || !on || !HELD.has(on)) this.holds = [kind, arcadeMoves() ? this.pick(kind === "h_up" ? "up" : "box", id, n) : kind];
+      const hold = this.holds[1] as Move;
       if (on !== hold) ath.play(hold, 1, { hold: true, in: 0.18, top: true });
       ath.seek((cx.clock / (infoOf(hold).n / 30)) % 1);
       return true;
     }
-    if (on === "h_up" || on === "h_box") ath.release(0.22);
+    if (on && HELD.has(on)) ath.release(0.22);
     return !!ath.playing && ath.playing !== "spin";
   }
   private going = 0;
+  /** The held stance he is in: what for, and which. */
+  private holds: [string, string] = ["", ""];
+  /** The last of each kind he did: never twice running. */
+  private readonly did: Partial<Record<Pool, string>> = {};
+  private pick(pool: Pool, id: string, n: number): Move {
+    return ready<Move>((this.did[pool] = oneOf(pool, id, n, this.did[pool])), "nba");
+  }
+  /** How he waits, or guards, and how he slides: asked again a few times a second, and his slide only between slides. */
+  private stood: { at: number; dead: boolean; stand: Move; guard: string; slide: string } | null = null;
+  private standing(e: Ent, cx: RigCtx, guard: boolean, v: number) {
+    const n = cx.n ?? 0;
+    const dead = !!cx.dead;
+    if (!this.stood || dead !== this.stood.dead || Math.abs(n - this.stood.at) >= 12) {
+      const near = Math.hypot(cx.rim.x - this.root.position.x, cx.rim.z - this.root.position.z);
+      const away = Math.hypot(cx.ball.x - this.root.position.x, cx.ball.z - this.root.position.z);
+      this.stood = { at: n, dead, stand: standOf(e, n, { dead, guard, near, from: 0 }), guard: guardOf(e, n, cx.onBall, away), slide: this.stood && v > 1 ? this.stood.slide : slideOf(e.pl.id) };
+    }
+    return { stand: this.stood.stand, guard: this.stood.guard, slide: this.stood.slide };
+  }
   /** In the air, and reaching: the clip has the shape of it, this puts the hand where the ball is. */
   private toBall(ath: Athlete, e: Ent, cx: RigCtx, dt: number) {
     const on = ath.playing ?? "";
@@ -2810,7 +2834,7 @@ export class Rig {
       const far = this.seen.distanceTo(_bp1.copy(this.root.position).setY(this.root.position.y + this.H * 1.05));
       const k = Math.sin(Math.PI * clamp(u, 0, 1)) * (1 - smooth((far - 1.6) / 2.2)) * (on[0] === "r" ? 0.85 : 0.65);
       const near = this.toLocal(this.seen, _bp1).x > 0 ? 0 : 1;
-      for (const i of [0, 1] as const) if (on === "r_two" || i === near) want[i] = k;
+      for (const i of [0, 1] as const) if (TWO_HANDS.has(on) || i === near) want[i] = k;
     } else if (on.startsWith("s_") && this.bit?.at && !cx.has) want[this.toLocal(this.bit.at, _bp1).x > 0 ? 0 : 1] = Math.sin(Math.PI * clamp(this.bit.t / 0.3, 0, 1)) * 0.85;
     for (const i of [0, 1] as const) {
       this.goK[i] = lerp(this.goK[i]!, want[i]!, 1 - Math.exp(-dt * 14));
@@ -2928,7 +2952,7 @@ export class Rig {
     const v = Math.hypot(vf, vl);
     this.going = v;
     ath.sink = s || this.up > 0.05 || e.stun > 0 ? 0 : ball ? 0.016 + mv + 0.012 * (1 - clamp(v / 14, 0, 1)) : guard && !cx.dead ? 0.012 : live && !cx.dead ? 0.022 * clamp(v / 4, 0, 1) * (1 - clamp(v / 15, 0, 1)) + 0.006 : 0.004;
-    ath.move({ dt, vf: vf / H, vl: vl / H, af: this.acf / H, al: this.acr / H, low: low && !cx.dead, ball, hoops: true, stand: stanceOf(e.pl.id, !!cx.dead, cx.stop ?? 0, arcadeMoves() ? { n: cx.n ?? 0, guard } : undefined), ...(ball && arcadeMoves() ? { handle: this.handleNow(handleOf(e.pl.id, cx.n ?? 0)) } : {}), snap, clock, seed: (this.hsh % 97) / 97, turn: this.toTurn, rate: 11, ...(ball ? { safe: this.side > 0 ? -1 : 1 } : {}) });
+    ath.move({ dt, vf: vf / H, vl: vl / H, af: this.acf / H, al: this.acr / H, low: low && !cx.dead, ball, hoops: true, ...(arcadeMoves() ? this.standing(e, cx, guard, v) : { stand: stanceOf(e.pl.id, !!cx.dead, cx.stop ?? 0) }), ...(ball && arcadeMoves() ? { handle: this.handleNow(handleOf(e.pl.id, cx.n ?? 0)) } : {}), snap, clock, seed: (this.hsh % 97) / 97, turn: this.toTurn, rate: 11, ...(ball ? { safe: this.side > 0 ? -1 : 1 } : {}) });
     // (Going behind his back, or into a windmill, an arm really does go that fast: only the way in and out is eased.)
     this.inFinish = whole && s && this.now && !this.rimHold ? this.inFinish + dt : 0;
     ath.soft = !(arcadeMoves() ? this.trick?.clip : OVER.has(this.trick?.clip ?? "")) && this.inFinish < 0.1;
