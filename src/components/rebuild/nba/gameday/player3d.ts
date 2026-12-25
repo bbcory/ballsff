@@ -2908,8 +2908,10 @@ export class Rig {
         this.pullK[h] = snap ? 0 : Math.max(0, this.pullK[h]! - dt / 0.22);
         if (this.pullK[h]! > 0) ath.stretch(h, ath.bones[h ? BI.handn : BI.handp]!.getWorldPosition(_bp2).addScaledVector(this.pull[h], smooth(this.pullK[h]!)), 1);
       }
-    if (ball) this.realBall(ath, dt);
-    else if (whole && cx.has) this.holdBall(ath, e, cx, dt);
+    if (ball) {
+      ath.flow(dt, snap);
+      this.realBall(ath, dt);
+    } else if (whole && cx.has) this.holdBall(ath, e, cx, dt);
     else if (whole && this.now && this.up > 0.05 && (this.rimHold || (s?.kind === "dunk" && s.rel >= 0))) {
       // His hand is on the rim for a moment before he lets go of it, or for as long as he hangs there.
       const g = this.rimHold;
@@ -2919,6 +2921,17 @@ export class Rig {
       const x = f.id === "d_rev" ? -0.4 : 0.4;
       for (const i of [0, 1] as const) if (f.both || i === (f.mirror ? 0 : 1)) ath.stretch(i, _bp2.copy(cx.rim).addScaledVector(_bn.set(this.cos, 0, -this.sin), f.both ? (i ? -x : x) : 0), k);
     }
+    // (Last of all: whatever has just been asked of his hands, they get there with some weight.)
+    if (!ball && whole && cx.has && this.onBallK[0]! + this.onBallK[1]! > 0.05) {
+      // The ball goes with them.
+      const all = this.onBallK[0]! + this.onBallK[1]!;
+      const by = _bs.set(0, 0, 0);
+      for (const h of [0, 1] as const) by.addScaledVector(ath.palm(h, _bp1), -this.onBallK[h]! / all);
+      ath.flow(dt, snap);
+      for (const h of [0, 1] as const) by.addScaledVector(ath.palm(h, _bp1), this.onBallK[h]! / all);
+      this.ballPos.add(by);
+      this.toLocal(this.ballPos, this.bl);
+    } else if (!ball) ath.flow(dt, snap);
   }
 
   /** Seconds he has been in a dunk or layup. */
@@ -3075,6 +3088,7 @@ function through(a: number, b: number, v0: number, v1: number, T: number, t: num
   const u = clamp(t / T, 0, 1);
   return a + (b - a) * u * u * (3 - 2 * u) + T * u * (1 - u) * (v0 * (1 - u) - v1 * u);
 }
+const _bs = new THREE.Vector3();
 /** The dribble moves that end in his other hand. */
 const OVER: ReadonlySet<string> = new Set(["m_behind", "m_cross", "m_between"]);
 const marksOf = (id: Move) => infoOf(id).marks as readonly [number, number, number, number, number];
