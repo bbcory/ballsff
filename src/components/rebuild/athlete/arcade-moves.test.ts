@@ -5,7 +5,7 @@ import { ARCADE, ARCADE_FILE } from "./arcade-moves-data";
 import { type Add, ArcadeWalk } from "./arcade-walk";
 import { arcadeMoves, infoOf } from "./athlete";
 import { contestOf, emoteOf, EMOTES, feel, passOf, stanceOf } from "@/components/rebuild/nba/gameday/acts";
-import { handleOf } from "@/components/rebuild/nba/gameday/handle";
+import { dribbleOf, handleOf } from "@/components/rebuild/nba/gameday/handle";
 import type { Ent, Ev } from "@/lib/rebuild/nba/play/sim";
 
 const DIR = "public/rebuild-data/athlete";
@@ -125,5 +125,30 @@ describe("what an arcade man feels like doing", () => {
       }
     }
     expect(new Set([...seen].map((x) => x.split(">")[1])).size).toBe(8);
+  });
+  it("has several of every dribble move, whose ball is always in a hand or on its way to one", () => {
+    const seen = new Set<string>();
+    for (const k of ["cross", "between", "behind", "inout", "hesi", "back", "burst"] as const)
+      for (const across of [true, false]) {
+        let was = "";
+        for (let n = 0; n < 200; n++) {
+          const m = dribbleOf(k, across, "p1", n * 7, was)!;
+          expect(m).not.toBe(was);
+          seen.add((was = m));
+        }
+      }
+    expect(seen.size).toBeGreaterThanOrEqual(23);
+    for (const id of seen) {
+      const c = ARCADE[id]!;
+      const at = (f: number, k: number) => raw[c.b! + f * 5 + k]!;
+      expect(at(0, 4), id).toBe(1000);
+      expect(Math.max(at(c.n - 1, 3), at(c.n - 1, 4)), id).toBe(1000);
+      // Never out of both for long, and it always comes off the floor.
+      let out = 0;
+      for (let f = 0; f < c.n; f++) {
+        out = Math.max(at(f, 3), at(f, 4)) > 500 ? 0 : out + 1;
+        expect(out, id).toBeLessThan(11);
+      }
+    }
   });
 });

@@ -1170,6 +1170,7 @@ export class Court3D {
   /** React to what just happened in the game (net, rim, release flash). */
   events(sim: HoopSim, evs: readonly Ev[]) {
     for (const ev of evs) {
+      if (ev.k === "move" && this.rigs[ev.e]) this.rigs[ev.e]!.movedAt = ev.n;
       this.react(sim, ev);
       if (arcadeMoves()) for (const f of feel(ev, sim.ents)) this.rigs[f.i]?.feel(f.id, f.wait, ev.n);
       const f = this.finishes.see(ev, sim.ents, (i) => this.rigs[i]?.righty ?? true);

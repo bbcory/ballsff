@@ -1,5 +1,5 @@
 // Written by scripts/athlete/anim/arcade_build.py. The arcade moves (docs/arcade-style.md): today's names and marks, new shapes.
-export const ARCADE_FILE = "4a41d780";
+export const ARCADE_FILE = "f1580d07";
 export interface ArcadeClip { n: number; o: number; v: readonly [number, number]; loop: boolean; b?: number; marks?: readonly number[] }
 export const ARCADE: Readonly<Record<string, ArcadeClip>> = {
   a_walk: { n: 28, o: 0, v: [0.0, 0.8], loop: true },
@@ -135,4 +135,21 @@ export const ARCADE: Readonly<Record<string, ArcadeClip>> = {
   o_shake: { n: 36, o: 507891, v: [0.0, 0.0], loop: true, b: 511635 },
   o_jab: { n: 36, o: 511815, v: [0.0, 0.0], loop: true, b: 515559 },
   o_wipe: { n: 72, o: 515739, v: [0.0, 0.0], loop: true, b: 523227 },
+  m_xlow: { n: 15, o: 523587, v: [0.0, 0.0], loop: false, b: 525147, marks: [0, 3, 5, 8, 14] },
+  m_xwide: { n: 21, o: 525222, v: [0.0, 0.0], loop: false, b: 527406, marks: [0, 6, 9, 13, 20] },
+  m_xdouble: { n: 25, o: 527511, v: [0.0, 0.0], loop: false, b: 530111, marks: [0, 4, 6, 9, 24] },
+  m_shammy: { n: 22, o: 530236, v: [0.0, 0.0], loop: false, b: 532524, marks: [0, 6, 9, 12, 21] },
+  m_xtween: { n: 26, o: 532634, v: [0.0, 0.0], loop: false, b: 535338, marks: [0, 4, 6, 9, 25] },
+  m_tweenlow: { n: 21, o: 535468, v: [0.0, 0.0], loop: false, b: 537652, marks: [0, 7, 9, 13, 20] },
+  m_tween3: { n: 31, o: 537757, v: [0.0, 0.0], loop: false, b: 540981, marks: [0, 4, 6, 9, 30] },
+  m_behindlow: { n: 19, o: 541136, v: [0.0, 0.0], loop: false, b: 543112, marks: [0, 6, 9, 13, 18] },
+  m_btbcross: { n: 30, o: 543207, v: [0.0, 0.0], loop: false, b: 546327, marks: [0, 7, 10, 14, 29] },
+  m_inoutlow: { n: 17, o: 546477, v: [0.0, 0.0], loop: false, b: 548245, marks: [0, 9, 11, 14, 16] },
+  m_inoutcross: { n: 28, o: 548330, v: [0.0, 0.0], loop: false, b: 551242, marks: [0, 10, 12, 15, 27] },
+  m_stutter: { n: 23, o: 551382, v: [0.0, 0.0], loop: false, b: 553774, marks: [0, 13, 16, 19, 22] },
+  m_lookoff: { n: 24, o: 553889, v: [0.0, 0.0], loop: false, b: 556385, marks: [0, 14, 17, 20, 23] },
+  m_snatch: { n: 22, o: 556505, v: [0.0, 0.0], loop: false, b: 558793, marks: [0, 6, 8, 11, 21] },
+  m_backtween: { n: 23, o: 558903, v: [0.0, 0.0], loop: false, b: 561295, marks: [0, 6, 8, 12, 22] },
+  m_jab: { n: 22, o: 561410, v: [0.0, 0.0], loop: false, b: 563698, marks: [0, 12, 15, 18, 21] },
+  m_push: { n: 18, o: 563808, v: [0.0, 0.0], loop: false, b: 565680, marks: [0, 6, 9, 13, 17] },
 };
