@@ -9,10 +9,12 @@ const G = `${process.env["GAME"] ?? "../foot-play"}/src/lib/rebuild`.replace(/\\
 const from = (f: string) => import(/^[A-Z]:|^\//i.test(G) ? `${G}/${f}` : `${process.cwd()}/${G}/${f}`);
 const [{ PlaySim, applyInput }, match, { PASS_PLAYS, RUN_PLAYS, ALL_LOOKS }, { startOf }, { autoDepth, lineupFrom }, { newSave, rosterOf }] = await Promise.all(["play/sim", "play/match", "play/design", "play/arcade", "depth", "season"].map(from));
 
-export type Level = "good" | "average" | "masher";
+/** `average` is slower, misses half the cues and also has poorer habits (steers less often, finds the open man later). `slower` has the good player's habits. */
+export type Level = "good" | "slower" | "average" | "masher";
 const SKILL = {
   /** Reaction (seconds: middle, spread, least, most), share of cues missed, share misread, how far off a timed press is. */
   good: { react: [0.26, 0.025, 0.22, 0.3], miss: 0.08, wrong: 0.07, timing: 0.045 },
+  slower: { react: [0.37, 0.05, 0.28, 0.5], miss: 0.5, wrong: 0.15, timing: 0.1 },
   average: { react: [0.37, 0.05, 0.28, 0.5], miss: 0.5, wrong: 0.15, timing: 0.1 },
 } as const;
 interface Seen { t: number; phase: string; ents: { id: string; side: string; role: string; x: number; y: number; vx: number; vy: number; down: boolean; blk: boolean }[]; duel: any; rusher: any; cue: any; locked: string | null; tell: number; jump: boolean; rings: Record<string, number>; air: any; eyes: string | null; held: string | null; me: string | null; pressure: number; open: boolean }
@@ -47,7 +49,7 @@ class Person {
     this.lag ? this.mail.push({ at: this.log.length + this.lag, go }) : go();
   }
   /** The clock as his own screen shows it. */
-  get now() { return this.sim.t - this.lag / 60; }
+  get now() { return this.lag ? this.log[Math.max(0, this.log.length - 1 - this.lag)]!.t : this.sim.t; }
   look() {
     const s = this.sim, o = this.side === "o";
     this.log.push({
@@ -63,13 +65,13 @@ class Person {
     if (this.done.has(key)) return null;
     this.done.add(key);
     this.asks++;
-    const s = SKILL[this.level as "good" | "average"];
+    const s = SKILL[this.level as Exclude<Level, "masher">];
     if (this.rng.next() < s.miss) return null;
     return this.rng.next() < s.wrong ? "wrong" : "right";
   }
   /** Press so it lands `lead` seconds before the moment, as well as his thumb can. */
   timed(moment: number, lead: number, go: () => void) {
-    this.plan.push({ at: Math.max(this.now, moment - lead + this.bell() * SKILL[this.level as "good" | "average"].timing), go });
+    this.plan.push({ at: Math.max(this.now, moment - lead + this.bell() * SKILL[this.level as Exclude<Level, "masher">].timing), go });
   }
   step() {
     this.look();
@@ -114,7 +116,7 @@ class Person {
   }
   // ── with the ball ──
   attack(v: Seen) {
-    const s = this.sim, sharp = this.level === "good";
+    const s = this.sim, sharp = this.level !== "average";
     if (s.heat.o >= 1 && !s.lit.o && !this.done.has("fire") && (!sharp || this.sit.down >= 3 || this.sit.yl >= 70 || this.sit.down === 1)) (this.done.add("fire"), this.do("igniteO"));
     const qb = v.ents.find((e) => e.role === "QB")!;
     if (v.phase === "live" && s.phase === "live") {
@@ -177,9 +179,9 @@ class Person {
         const a = k * 0.36, [ux, uy] = [Math.sin(a), Math.cos(a)];
         let w = uy * 3.2 + (sharp ? 0 : this.bell() * 0.7);
         for (const T of [0.35, 0.8]) {
-          const [x, y] = [c.x + ux * 7 * T, c.y + uy * 7 * T];
+          const L = this.lag / 30, [x, y] = [c.x + c.vx * L + ux * 7 * T, c.y + c.vy * L + uy * 7 * T];
           if (x < 1.5 || x > 38.5) w -= 4;
-          for (const e of v.ents) if (e.side === "d" && !e.down && !e.blk) w -= 5 * Math.exp(-((hyp(e.x + e.vx * T - x, e.y + e.vy * T - y) / 2.6) ** 2));
+          for (const e of v.ents) if (e.side === "d" && !e.down && !e.blk) w -= 5 * Math.exp(-((hyp(e.x + e.vx * (T + L) - x, e.y + e.vy * (T + L) - y) / 2.6) ** 2));
         }
         if (w > best) [best, way] = [w, [ux, uy]];
       }
@@ -189,12 +191,12 @@ class Person {
   sit = { down: 1, togo: 10, yl: 25 };
   // ── without it ──
   defend(v: Seen) {
-    const s = this.sim, sharp = this.level === "good";
+    const s = this.sim, sharp = this.level !== "average";
     if (s.heat.d >= 1 && !s.lit.d && !this.done.has("fire") && (!sharp || this.sit.down >= 2 || this.sit.yl >= 70)) (this.done.add("fire"), this.do("igniteD"));
     const me = v.ents.find((e) => e.id === v.me);
     if (!me || s.phase === "done") return;
     const go = (x: number, y: number) => {
-      const [dx, dy] = [x - me.x - me.vx * this.react, y - me.y - me.vy * this.react], m = hyp(dx, dy);
+      const ahead = this.react + this.lag / 30, [dx, dy] = [x - me.x - me.vx * ahead, y - me.y - me.vy * ahead], m = hyp(dx, dy);
       this.do("moveDef", m < 0.4 ? 0 : dx / m, m < 0.4 ? 0 : dy / m);
     };
     if (v.locked && (v.phase === "live" || v.phase === "run")) {
@@ -232,7 +234,7 @@ class Person {
         if (this.answers(`sw${this.log.length}`)) return this.do("switchDef");
       }
       const T = Math.min(1.2, d / 9);
-      if (this.log.length % (sharp ? 4 : 10) === 0) go(c.x + c.vx * (T + this.react), c.y + c.vy * (T + this.react));
+      if (this.log.length % (sharp ? 4 : 10) === 0) go(c.x + c.vx * (T + this.react + this.lag / 30), c.y + c.vy * (T + this.react + this.lag / 30));
       // A HIT needs a fifth of a second to load, a WRAP is there at once. What he shows (CUT or POWER) says which; with nothing
       // shown he guesses, and a good one now and then shows HIT and wraps.
       if (d > 5.5) return;
@@ -306,7 +308,8 @@ export function pairing(a: Level, b: Level, n: number, seed0: number, far = 0) {
   let [w, l, t, downs, time, swaps, close] = [0, 0, 0, 0, 0, 0, 0];
   const asks = [0, 0], pts = [0, 0];
   for (let i = 0; i < n; i++) {
-    const seat = i % 2, T = (i >> 1) % 32;
+    // (The seed decides who starts with the ball: seats and starts take turns separately.)
+    const seat = (i >> 1) & 1, T = (i >> 2) % 32;
     // EDGE=6: the first player has a team six places worse than the other's, out of 32.
     const X = RANK[(T % (32 - EDGE)) + EDGE]!, Y = RANK[T % (32 - EDGE)]!;
     const g = game(seat ? [b, a] : [a, b], EDGE ? (seat ? [Y, X] : [X, Y]) : [T, T], seed0 + i, ((far > 0) === (seat === 0) ? [Math.abs(far), 0] : [0, Math.abs(far)]) as [number, number]);

@@ -182,7 +182,7 @@ export function pairing(a: Level, b: Level, n: number, seed0: number) {
   let [w, l, t, swaps, close, secs, trips] = [0, 0, 0, 0, 0, 0, 0];
   const pts = [0, 0], asks = [0, 0], what: Record<string, number> = {};
   for (let i = 0; i < n; i++) {
-    const seat = i % 2, T = (i >> 1) % 30, g = game(seat ? [b, a] : [a, b], [T, T], seed0 + i);
+    const seat = (i >> 1) & 1, T = (i >> 2) % 30, g = game(seat ? [b, a] : [a, b], [T, T], seed0 + i);
     const [me, he] = seat ? [g.score[1], g.score[0]] : g.score;
     me > he ? w++ : me < he ? l++ : t++;
     pts[0]! += me; pts[1]! += he; swaps += g.swaps; close += Math.abs(me - he) <= 5 ? 1 : 0; secs += g.secs; trips += g.trips;
