@@ -1277,7 +1277,7 @@ export class Court3D {
     const home = (i: number) => (sim.ents[i]?.team ?? 0) === 0;
     // (Words of the arcade game's own, that not every copy of it says yet: a jump at a shot, and a dive on the floor.)
     const own = ev as unknown as { k: string; n: number; e: number; on?: number; how?: string; hit?: number; early?: boolean; ok?: boolean };
-    if (own.k === "up") this.rigs[own.e]?.rises(own.how === "chase", own.hit ?? 12, !!own.early, this.rigs[own.on ?? -1]?.root.position);
+    if (own.k === "up") this.rigs[own.e]?.rises(own.how === "chase", own.hit ?? 12, !!own.early, this.rigs[own.on ?? -1]?.root.position, this.ctx.rim);
     else if (own.k === "dive") this.rigs[own.e]?.act("dive", undefined, own.ok ? "ok" : "lost", own.n);
     if (ev.k === "pass") {
       const to = sim.ents[ev.to];
@@ -1456,7 +1456,8 @@ export class Court3D {
       const at = this.room.step(
         sim.ents.map((e, i) => ({ x: this.wx(e.x), z: this.wz(e.y), w: 2.3 + clamp(((e.pl.wt ?? 212) - 180) / 100, 0, 1) * 0.4, fixed: holder === i || !!e.shot || (b.state === "pass" && b.to === i) || (this.rigs[i]!.up > 0.3 && e.jump <= 0), star: e.shot?.kind === "layup" || e.shot?.kind === "dunk" })),
         dt,
-        this.snap || this.swing <= dt,
+        // (Where the game goes on without a stop the ball changes hands and nobody is put anywhere: they keep the room they had.)
+        this.snap || (this.swing <= dt && !(sim.arc?.rules as { flow?: boolean } | undefined)?.flow),
       );
       at.forEach((p, i) => Object.assign(this.rigs[i]!.aside, { x: p.x, z: p.z, vx: this.room.by[i]!.x, vz: this.room.by[i]!.z }));
       this.together(sim, dt, holder);

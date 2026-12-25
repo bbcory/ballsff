@@ -2756,8 +2756,9 @@ export class Rig {
   private lost = false;
   private owes: { n: number; t: number } | null = null;
   /** He is off the floor at a shot. `hit`: steps until his hand is where the ball will be. `by`: he will be past before there is one. */
-  rises(chase: boolean, hit: number, by = false, on: THREE.Vector3 | null = null) {
+  rises(chase: boolean, hit: number, by = false, on: THREE.Vector3 | null = null, rim: THREE.Vector3 | null = null) {
     if (!arcadeMoves()) return;
+    this.shortBy = 1;
     this.rise = { chase, hit, t: 0, res: by ? "by" : null, shown: false };
     const x = this.toLocal(this.seen, _bp1).x;
     this.riseL = Math.abs(x) > 0.25 ? x > 0 : !this.righty;
@@ -2765,7 +2766,9 @@ export class Rig {
     this.riseOn = chase ? on : null;
     if (this.riseOn) {
       const man = this.toLocal(this.riseOn, _bp1).x;
-      this.riseL = Math.abs(x - 1.15 - man) > Math.abs(x + 1.15 - man);
+      // (Between where the ball is now and the glass on that side of the rim, where it is going.)
+      const aim = rim ? (x + clamp(this.toLocal(rim, _bp1).x, man - 1.6, man + 1.6)) / 2 : x;
+      this.riseL = Math.abs(aim - 1.15 - man) > Math.abs(aim + 1.15 - man);
     }
   }
   /** How far the drawing takes him past where the game has him, so that hand, ball and glass meet: up beside the man in front, on the side of
@@ -2774,6 +2777,8 @@ export class Rig {
   private readonly reached = new THREE.Vector3();
   private readonly reachTo = new THREE.Vector3();
   private riseOn: THREE.Vector3 | null = null;
+  /** How much of the last bit his hand keeps back: all of it until the ball is really his, so that a miss never has a hand on it. */
+  private shortBy = 1;
   private reachK = 0;
   private reachOut(cx: RigCtx, dt: number): THREE.Vector3 {
     const r = this.rise;
@@ -2781,9 +2786,12 @@ export class Rig {
     const over = r ? r.t - r.hit - (r.res === "pin" ? RISE.pin : 2) : 99;
     if (!r?.chase || over > 0) {
       this.reachK = 0;
-      // (Down quicker than back.)
-      const back = Math.exp(-dt * 7);
-      this.reached.set(this.reached.x * back, this.reached.y * Math.exp(-dt * 13), this.reached.z * back);
+      // (Down and back at once; over to where he was only after that, or he comes down through the man.)
+      const [c, s] = [Math.cos(this.yaw), Math.sin(this.yaw)];
+      const v = this.reached;
+      const x = (v.x * c - v.z * s) * Math.exp(-dt * 3.5);
+      const z = (v.x * s + v.z * c) * Math.exp(-dt * 12);
+      v.set(x * c + z * s, v.y * Math.exp(-dt * 13), -x * s + z * c);
       if (this.reached.lengthSq() < 1e-4) this.reached.set(0, 0, 0);
       return this.reached;
     }
@@ -2801,7 +2809,7 @@ export class Rig {
       this.reachTo.set(x * c + z * s, clamp(cx.ball.y - at.y - this.H * 0.8 - 1.7, 0, 2.6), -x * s + z * c);
     }
     const k = got && r.t >= r.hit - 0.5 ? 1 : 0.72 * smooth(r.t / Math.max(4, r.hit));
-    this.reachK = Math.max(this.reachK, Math.min(k, this.reachK + dt * 11));
+    this.reachK = Math.max(this.reachK, Math.min(k, this.reachK + dt * 15));
     return this.reached.copy(this.reachTo).multiplyScalar(this.reachK);
   }
   /** What came of it. False: there was no such jump. */
@@ -2871,6 +2879,8 @@ export class Rig {
     if (rise && (e.jump <= 0 || cx.has)) this.rise = null;
     if (rise && this.wasUp && rise.shown) {
       this.wasUp = false;
+      // (Straight back to him, before he is down: his hands are where they are, and go to it from there.)
+      if (cx.has && rise.res !== "pin") this.softT = 0.3;
       ath.runOut(rise.res === "pin" ? 0.2 : 0.16);
       return true;
     }
@@ -3129,7 +3139,9 @@ export class Rig {
       const held = res === "pin" && t > hit ? Math.max(0, t - hit - RISE.pin) : t - hit;
       const k = 0.92 * Math.exp(-((held / (held < 0 ? 5 : res === "pin" ? 3 : 1.8)) ** 2)) * (1 - smooth((this.seen.distanceTo(_bp1.copy(this.root.position).setY(this.root.position.y + this.H * 1.05)) - 2.4) / 2));
       const near = this.toLocal(this.seen, _bp1).x > 0 ? 0 : 1;
-      for (const i of [0, 1] as const) if ((TWO_HANDS.has(on) && t > hit - 2) || i === near) want[i] = k;
+      const got = res === "swat" || res === "reject" || res === "pin";
+      if (got && t >= hit - 0.5) this.shortBy = Math.max(0, this.shortBy - dt * 30);
+      for (const i of [0, 1] as const) if ((TWO_HANDS.has(on) && t > hit - 2) || i === near) want[i] = got || t <= hit ? k : 0;
     } else if (/^[gr]_/.test(on) && e.jump > 0 && !cx.has) {
       const far = this.seen.distanceTo(_bp1.copy(this.root.position).setY(this.root.position.y + this.H * 1.05));
       const k = Math.sin(Math.PI * clamp(u, 0, 1)) * (1 - smooth((far - 1.6) / 2.2)) * (on[0] === "r" ? 0.85 : 0.65);
@@ -3138,7 +3150,12 @@ export class Rig {
     } else if (on.startsWith("s_") && this.bit?.at && !cx.has) want[this.toLocal(this.bit.at, _bp1).x > 0 ? 0 : 1] = Math.sin(Math.PI * clamp(this.bit.t / 0.3, 0, 1)) * 0.85;
     for (const i of [0, 1] as const) {
       this.goK[i] = lerp(this.goK[i]!, want[i]!, 1 - Math.exp(-dt * 14));
-      if (this.goK[i]! > 0.03) ath.stretch(i, _bp2.copy(on.startsWith("s_") && this.bit?.at ? this.bit.at : this.seen), this.goK[i]!);
+      if (this.goK[i]! > 0.03) {
+        _bp2.copy(on.startsWith("s_") && this.bit?.at ? this.bit.at : this.seen);
+        // (Behind it and under it by most of a foot.)
+        if (this.rise?.chase && e.jump > 0) _bp2.addScaledVector(_bp1.set(-this.sin * 0.8, -0.65, -this.cos * 0.8), this.shortBy);
+        ath.stretch(i, _bp2, this.goK[i]!);
+      }
     }
   }
   /** How much each hand has come to the ball, and how far the ball has come to them. */

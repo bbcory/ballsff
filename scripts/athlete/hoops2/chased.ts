@@ -21,6 +21,7 @@ const kit = (t: number) => ({ c: data.teams[t].c, c2: data.teams[t].c2, ab: data
 const cv = document.createElement("canvas"); document.body.append(cv);
 const kits = [kit(12), kit(7)] as Any, show = (q.get("show") ?? "swat,reject,pin,short,by,foul").split(","), G = num("g", 1), every = num("every", 3), lefts = (q.get("left") ?? "16").split(",").map(Number);
 const eye = new THREE.PerspectiveCamera(40, 1, 0.5, 400), rows: { t: string; pics: HTMLCanvasElement[] }[] = [], had: Record<string, number> = {}, how: Record<string, number> = {}, meet: Record<string, string[]> = {}, jump: string[] = [], played: Record<string, number> = {};
+const closest: Record<string, string[]> = {};
 const court = new Court3D(cv, kits[0], kits[1]) as Any; court.resize(400, 400);
 for (const left of lefts) for (let seed = 1; seed <= num("seeds", 40); seed++) {
   const s = new HoopSim({ seed, off: [], teams: [ros(12), ros(7)], mode: "game", quarter: 2, human: [true, true], arcade: { flow: true, plays: true, stunts: true } } as Any) as Any;
@@ -33,7 +34,7 @@ for (const left of lefts) for (let seed = 1; seed <= num("seeds", 40); seed++) {
   const { dive } = floor ? ((await import("@/lib/rebuild/nba/play/stunts")) as Any) : { dive: null };
   const drop = () => { const far = seed % 2 ? 7 : 8; for (const e of s.ents) if (e !== d) [e.x, e.y] = [e.i % 2 ? 4 : 46, 60 + e.i]; [d.x, d.y, d.vx, d.vy] = [CT.rimX, 32, 0, -13]; Object.assign(s.ball, { state: "loose", holder: -1, x: CT.rimX + 0.4, y: 31 - far, z: 0.5, vx: seed % 2 ? 0 : 16, vy: 0, vz: 0, fl: null }); s.reb = true; };
   if (!floor) { s.stick(0, 0, -1); s.stick(1, 0, -1); s.shootDown(0); if (!h.shot) continue; }
-  let done = floor, seen = 0, end = floor ? 74 : -1, up = floor ? 1 : -1, met = -1, was: Any = {}; const pics: HTMLCanvasElement[] = [], ids = new Set<string>(); let res = "";
+  let near = 99, men = 99, done = floor, seen = 0, end = floor ? 74 : -1, up = floor ? 1 : -1, met = -1, was: Any = {}; const pics: HTMLCanvasElement[] = [], ids = new Set<string>(); let res = "";
   for (let k = 0; k < 150; k++) {
     if (!done && h.shot && h.shot.ideal - h.shot.t <= left) (done = true), s.contest(1);
     if (h.shot && h.shot.t === h.shot.ideal && h.shot.kind !== "dunk") s.shootUp(0);
@@ -46,6 +47,8 @@ for (const left of lefts) for (let seed = 1; seed <= num("seeds", 40); seed++) {
     }
     const R = court.rigs[d.i], V = court.rigs[h.i], B = court.ball.position as THREE.Vector3;
     const gap = Math.min(...[0, 1].map((i) => R.ath.palm(i, new THREE.Vector3()).distanceTo(B)));
+    // (The nearest his hand came to it in the four steps from then on; and the nearest the two men were from there until he was down.)
+    if (met > 0 && s.n >= met && s.n <= met + 3) near = Math.min(near, gap); if (met > 0 && s.n >= met && s.n <= met + 20) men = Math.min(men, Math.hypot(R.root.position.x - V.root.position.x, R.root.position.z - V.root.position.z)); if (met > 0 && s.n === met + 20) (closest[res] ??= []).push(`${near.toFixed(1)}/${men.toFixed(1)}`);
     if (s.n === met || s.n === met + 5) {
       // (Ahead of him and to his right, and up, from his nearer palm to the ball; then how far the two men are apart.)
       const i = R.ath.palm(0, new THREE.Vector3()).distanceTo(B) < R.ath.palm(1, new THREE.Vector3()).distanceTo(B) ? 0 : 1, v = B.clone().sub(R.ath.palm(i, new THREE.Vector3())).applyAxisAngle(new THREE.Vector3(0, 1, 0), -R.root.rotation.y);
@@ -67,4 +70,4 @@ const W = Math.max(1, ...rows.map((r) => r.pics.length)), sheet = Object.assign(
 g.fillStyle = "#000"; g.fillRect(0, 0, sheet.width, sheet.height); g.font = "12px sans-serif"; g.fillStyle = "#fff";
 rows.forEach((r, k) => { g.fillText(r.t, 4, k * 194 + 11); r.pics.forEach((p, i) => g.drawImage(p, i * 180, k * 194 + 14)); });
 if (q.get("to")) await fetch(`/shot?name=hoops2/${q.get("to")}`, { method: "POST", body: await new Promise<Blob>((r) => sheet.toBlob((b) => r(b!), "image/png")) });
-(window as Any).chased = { how, meet: Object.fromEntries(Object.entries(meet).map(([k, v]) => [k, v.slice(0, 5)])), jumps: jump.length, jump: jump.slice(0, 16), played }; document.title = "done";
+(window as Any).chased = { how, meet: Object.fromEntries(Object.entries(meet).map(([k, v]) => [k, v.slice(0, 5)])), closest, jumps: jump.length, jump: jump.slice(0, 16), played }; document.title = "done";
