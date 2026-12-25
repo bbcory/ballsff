@@ -214,7 +214,7 @@ export class Arc {
   /** `read`: a team that has been read right, and until when its shots are worse for it. */
   rushed = { team: -1, until: -1 };
   /** A man whose defender lunged at nothing: nobody is home for him until this step. */
-  gone = { e: -1, until: -1 };
+  gone: { e: number; until: number; /** `plays`: what it adds to his shot, when it isn't the whole of it. */ by?: number } = { e: -1, until: -1 };
   /** A phone that only draws the game (net.ts): the cue the other phone worked out for it. */
   remote: Cue | null | undefined = undefined;
   /** Career: he called to take the ball handler, until this step. */
@@ -676,7 +676,7 @@ export function arcStep(sim: HoopSim) {
       if (d && d.side !== h.side && Math.hypot(d.x - h.x, d.y - h.y) < 8) {
         a.last = { n: sim.n, h: h.i, d: d.i, dx: tell.dx, dy: tell.dy, beat: tell.beat };
         let out = arcRead(sim, h, d, tell.dx, tell.dy, tell.beat, tell);
-        if (playing2(sim)) out = breakHim(sim, h, d, out, reading(sim) ? tell.said === "wrong" : wrongWay(sim, d, tell.dx, tell.dy), tell.move, tell.dx, tell.dy);
+        if (playing2(sim)) out = breakHim(sim, h, d, out, reading(sim) ? tell.said === "wrong" : wrongWay(sim, d, tell.dx, tell.dy), tell.move, tell.dx, tell.dy, reading(sim) && tell.said === undefined);
         d.stun = Math.max(d.stun, out);
         if (d.stun >= 24) heatUp(sim, h, "ankles");
       }

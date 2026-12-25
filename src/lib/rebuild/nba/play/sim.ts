@@ -1014,7 +1014,7 @@ export class HoopSim {
     // (`plays`: his man is on the floor. He has time to set himself, and it shows while he decides.)
     if (this.arc && playing2(this) && isGone(this, e)) {
       const r = this.readAt(e, Math.max(this.openness(e), 0.1), Math.hypot(e.vx, e.vy) * 0.4, this.toward(e));
-      r.base = clamp(r.base + PLAYS2.free, 0.01, 0.97);
+      r.base = clamp(r.base + (this.arc.gone.by ?? PLAYS2.free), 0.01, 0.97);
       return r;
     }
     return this.readAt(e, this.openness(e), Math.hypot(e.vx, e.vy), this.toward(e));
@@ -1295,7 +1295,7 @@ export class HoopSim {
         } else {
           const said = this.arc.settling?.said;
           beat = arcRead(this, e, d, e.mvx, e.mvy, beat, this.arc.settling);
-          if (playing2(this)) beat = breakHim(this, e, d, beat, reading(this) ? said === "wrong" : leaning(this, d, e.mvx, e.mvy), kind, e.mvx, e.mvy);
+          if (playing2(this)) beat = breakHim(this, e, d, beat, reading(this) ? said === "wrong" : leaning(this, d, e.mvx, e.mvy), kind, e.mvx, e.mvy, reading(this) && said === undefined);
           if (timed && beat >= 24) heatUp(this, e, "ankles");
         }
       }

@@ -117,6 +117,8 @@ export class WholeThumb {
   private blind = -99;
   /** `read`: never answers a move, but still blocks and jumps passes. If he does as well as somebody who answers, the questions are worth nothing. */
   silent = false;
+  /** How often he puts a move on his man, against how often his kind does (0 = never). */
+  moves = 1;
   private up = false;
   private lobAt = 0;
   private away = 0;
@@ -439,7 +441,7 @@ export class WholeThumb {
     if (best >= 0 && this.now - this.got > 30 && this.rng.next() < (sharp ? 0.45 : 0.3)) return this.throwIt(best);
     if (rim > 24 || left < 8 || this.rng.next() < 0.6) run(blocked ? 0.9 * side : 0);
     else this.act.stick(t, 0, 0);
-    if (blocked && this.ready(me) && this.now - this.bounced > 48 && this.rng.next() < (sharp ? 0.35 : 0.2)) {
+    if (blocked && this.ready(me) && this.now - this.bounced > 48 && this.rng.next() < (sharp ? 0.35 : 0.2) * this.moves) {
       this.bounced = this.now;
       // (`read`: half the time he drives and half the time he crosses over, so that neither can be sat on.)
       this.did = s.arc?.rules.read && this.rng.next() < 0.5 ? (["burst", "inout", "spin"] as const)[Math.floor(this.rng.next() * 3)]! : "cross";
