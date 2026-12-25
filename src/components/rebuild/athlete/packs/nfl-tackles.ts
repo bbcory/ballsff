@@ -1,6 +1,12 @@
-// Written by scripts/athlete/pack.py. Nothing in it yet.
+// Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "",
-  bytes: 0,
-  like: {},
+  file: "a2b99480",
+  bytes: 21038,
+  like: {
+    tkGang3: "tkGang1",
+    tkGang3b: "tkGang1b",
+    tkGang3c: "tkGang1c",
+    tkFlip: "tkSide3",
+    tkFlipb: "tkSide3b",
+  },
 };

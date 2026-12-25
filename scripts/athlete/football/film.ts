@@ -14,6 +14,7 @@ const pack = await (await fetch("/rebuild-data/nfl.v7.json")).json();
 await loadAthletes("nfl");
 // (The players session's modelled men, where that code is in.)
 for (const m of Object.values(import.meta.glob("@/components/rebuild/athlete/hero.ts"))) if (q.get("new")) await Promise.all([((await m()) as any).loadHero(1, true), ((await m()) as any).loadHero(2, true)]);
+{ const { want } = await import("@/components/rebuild/athlete/packs"); if (!q.get("nopacks")) for (const p of ["nfl-stances", "nfl-quarterback", "nfl-runs", "nfl-jukes", "nfl-line", "nfl-tackles", "nfl-kicks"] as const) await want(p); }
 const save = (newSave as any)(pack, 6, 0, 3), L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
 const cv = document.getElementById("g") as HTMLCanvasElement, W = N("w", 640), H = N("h", 400);
 (globalThis as any).__KEEP = true;

@@ -1,42 +1,21 @@
 {
- "m_xlow": [
-  "looks like m_xtween"
- ],
+ "m_xlow": [],
  "m_xwide": [],
- "m_shammy": [
-  "planted feet slide 0.38"
- ],
- "m_inoutcross": [
-  "looks like m_xwide"
- ],
- "m_xdouble": [
-  "looks like m_inoutcross"
- ],
- "m_xtween": [
-  "planted feet slide 0.33",
-  "looks like m_tween3"
- ],
+ "m_shammy": [],
+ "m_hop": [],
+ "m_xdouble": [],
+ "m_half": [],
  "m_inoutlow": [],
- "m_tweenlow": [
-  "planted feet slide 0.48"
- ],
+ "m_tweenlow": [],
  "m_tween3": [
-  "planted feet slide 0.50"
- ],
- "m_behindlow": [],
- "m_btbcross": [
   "planted feet slide 0.27"
  ],
- "m_stutter": [
-  "looks like m_hesi"
- ],
+ "m_behindlow": [],
+ "m_btbcross": [],
+ "m_stutter": [],
  "m_lookoff": [],
  "m_snatch": [],
  "m_backtween": [],
- "m_jab": [
-  "planted feet slide 0.47"
- ],
- "m_push": [
-  "planted feet slide 0.41"
- ]
+ "m_jab": [],
+ "m_push": []
 }

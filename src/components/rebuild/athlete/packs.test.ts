@@ -76,3 +76,10 @@ describe("the catalogue's packs", () => {
     expect([...m.A.subarray(m.b! + 10, m.b! + 15)]).toEqual([10, 10, 15, 0, 1000]);
   });
 });
+
+describe("moves the bar turned down", () => {
+  it("are all in the pack they are listed under", async () => {
+    const { default: NOT_YET } = await import("./packs/not-yet");
+    for (const [p, ids] of Object.entries(NOT_YET)) for (const id of ids) expect(id in PACKS[p as PackId].like, `${p} ${id}`).toBe(true);
+  });
+});

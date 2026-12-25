@@ -6,7 +6,6 @@
  */
 import { arcadeFootball, footballRows, type SetMove } from "../athlete/football-set";
 import { likeOf } from "../athlete/packs";
-
 export type Choice = readonly [move: string, weight: number];
 /** What matters about him here. */
 export interface Man {
@@ -44,6 +43,12 @@ export function ballMove(kind: "juke" | "spin" | "truck" | "dive", m: Man, when:
   const quick = up(m.agi, 66, 92);
   const strong = up(m.pow, 62, 90);
   const light = 1 - up(m.wt, 205, 245);
+  // (Arcade: a lot more of each. Which one goes by who he is: the shifty have the footwork, the strong the rest.)
+  if (arcadeFootball() && set === undefined) {
+    if (kind === "juke") return choose([["juke1", 1], ["juke2", 0.8 + quick * 0.5], ["juke3", 0.35 + quick * 0.5], ["juke4", 0.7 + light * 0.4], ["juke5", 0.5 + quick * 0.4], ["juke6", 0.6 + quick * 0.7], ["juke7", 0.3 + quick * 0.6], ["juke8", 0.9], ["juke9", 0.3 + quick * 0.8], ["juke10", 0.3 + quick * 0.5], ["juke11", 0.25 + light * 0.6]], m.seed, when, last);
+    if (kind === "spin") return choose([["spin1", 1], ["spin2", 0.8 + strong * 0.4], ["spin3", 0.15 + light * quick * 0.8], ["spin4", 0.4 + quick * 0.5], ["spin5", 0.3 + quick * 0.7]], m.seed, when, last);
+    if (kind === "truck") return choose([["truck1", 1], ["truck2", 0.4 + strong * 0.6], ["truck3", 0.4 + strong * 0.6], ["truck4", 0.6 + light * 0.4], ["truck5", 0.6], ["stiff1", near.side ? 0.1 : 0.6], ["stiff3", near.side ? 0.1 : 0.6], ["stiff2", near.side ? 1 : 0], ["stiff4", near.side ? 1 : 0]], m.seed, when, last);
+  }
   if (kind === "juke") return set !== undefined ? (JUKE[set] ?? "juke1") : choose([["juke1", 1], ["juke2", 0.8 + quick * 0.5], ["juke3", 0.35 + quick * 0.7], ["juke4", 0.7 + light * 0.4], ["juke5", 0.5 + quick * 0.4], ["juke6", 0.6 + quick * 0.7]], m.seed, when, last);
   if (kind === "spin") return set !== undefined ? (SPIN[set] ?? "spin1") : choose([["spin1", 1], ["spin2", 0.8 + strong * 0.4], ["spin3", 0.15 + light * quick * 0.8]], m.seed, when, last);
   if (kind === "dive") return set !== undefined ? (DIVE[set] ?? "dive1") : choose([["dive1", 1], ["dive2", near.goal ? 1.4 : 0.35], ["dive3", near.goal ? 0.2 : 0.8]], m.seed, when, last);
@@ -53,7 +58,7 @@ export function ballMove(kind: "juke" | "spin" | "truck" | "dive", m: Man, when:
 
 /** Hit and still going. */
 export function staggerMove(m: Man, when: number, last: string | undefined, by: { low: boolean; side: boolean }): string {
-  if (by.low) return "hurdle";
+  if (by.low) return arcadeFootball() ? choose([["hurdle", 1], ["hurdle2", 0.9], ["hurdle3", 0.8]], m.seed, when, last) : "hurdle";
   return choose([["stagger1", 1], ["stagger2", 0.9], ["stagger3", 0.7], ["stagger4", 0.9], ["stiff2", by.side ? 1.1 : 0], ["stiff1", by.side ? 0 : 0.6]], m.seed, when, last);
 }
 
@@ -250,4 +255,5 @@ export function cheer(m: Man, when: number, last: string | undefined, what: "sco
 }
 export const idle = (m: Man, when: number, tired: boolean) => choose([["idHips", arcadeFootball() ? 0.5 : 1.2], ["idStand", 1], ["idWalkOff", 0.6], ["idKnees", tired ? 0.45 : 0.12]], m.seed, when);
 
+/** A move he can be shown in: the set's own, or one from a pack (which stands in for itself until it has come: ready()). */
 export const isFootballMove = (m: string): m is SetMove => m in footballRows() || (arcadeFootball() && likeOf(m, "nfl") !== m);
