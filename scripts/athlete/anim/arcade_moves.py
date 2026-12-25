@@ -16,7 +16,7 @@ READY = ((-0.25, 0.62, 0.22), (0.0, 0.4, 0.9), (0.6, 0.0, 0.7), (-0.75, -0.65, -
 OUT = ((-0.36, 0.70, 0.05), (-0.8, 0.2, 0.55), (0.2, -0.9, 0.3), (-0.4, -0.7, -0.55))
 
 
-def act(n, hips, spine=((0, 0.15, 0, 0),), chest=((0, 0.05, 0, 0),), wide=0.18, stag=0.04, right=None, left=None, up=None, knees=0.5):
+def act(n, hips, spine=((0, 0.15, 0, 0),), chest=((0, 0.05, 0, 0),), wide=0.18, stag=0.04, right=None, left=None, up=None, knees=0.5, toes=False):
     """hips: (frame, across, height, forward, bows, turns left, tips right). Feet: planted `wide` apart, or their own keys
     (frame, out to his side, ankle height, forward, toes down), which go round with his hips. up: first and last frame in the air."""
     m = Arc(n)
@@ -31,6 +31,10 @@ def act(n, hips, spine=((0, 0.15, 0, 0),), chest=((0, 0.05, 0, 0),), wide=0.18, 
             air[up[0] + 1 : up[1]] = 1
         at[:, 1] = np.maximum(at[:, 1], (FL + 0.085 * np.sin(np.clip(v[:, 3], 0, 1.2))) * (1 - air))
         t = turn if up or keys else turn * 0.35
+        if toes:
+            # (His feet stay on the floor they are on, whatever his hips do over them.)
+            t = np.zeros(n)
+            at = m.pivot(s, np.stack([x * v[:, 0], v[:, 1], v[:, 2]], 1), v[:, 3], t * 0)
         m.place(s, rot(axis(Y, t), at) + m.h * [1, 0, 1] * (1 if up else 0), v[:, 3], t, knees)
     m.up = np.zeros(n, bool)
     m.c[:] = 3
@@ -74,29 +78,32 @@ AIR = {
 HIP = (-0.7, -0.3, -0.7)
 
 
-def shot(L=8, R=20, N=31, E=43, air="plain", lean=0.0, low=0.385, top=(-0.06, 1.175, 0.18), sett=(-0.075, 1.10, 0.135), start=(-0.07, 0.47, 0.22), dip=0.36, turn=(), tilt=0.0, wide=0.165, stag=0.045, ball=None, right=None, left=None, guide=None, fly=True, land=0.0, late=0, side=0.0):
+def shot(L=8, R=20, N=31, E=43, air="plain", lean=0.0, low=0.385, top=(-0.06, 1.175, 0.18), sett=(-0.075, 1.10, 0.135), start=(-0.07, 0.47, 0.22), dip=0.36, turn=(), tilt=0.0, wide=0.165, stag=0.045, ball=None, right=None, left=None, guide=None, fly=True, land=0.0, late=0, side=0.0, off=2):
     n = E + 1
     S = R - 6
     t = curve(turn or [(0, 0)], n)[:, 0]
     T = lambda k: float(t[min(k, n - 1)])
     a, b = AIR[air]
+    # Up there his legs work: knees tucked on the way, shot out straight as he lets it go (or kicked, or swung), then under him.
+    tuck = {"sweep": ((0.12, 0.16, -0.12, 1.0), (0.12, 0.18, -0.14, 1.0)), "kick": ((0.11, 0.20, -0.16, 1.1), (0.11, 0.18, -0.18, 1.1)), "knee": (a, b)}.get(air, ((a[0], a[1] * 1.25 + 0.05, a[2] - 0.07, 1.15), (b[0], b[1] * 1.25 + 0.06, b[2] - 0.07, 1.15)))
+    long_ = (a, b) if air in ("sweep", "kick", "knee") else ((a[0] + 0.01, 0.045, -0.03, 1.15), (b[0] + 0.01, 0.055, 0.0, 1.1))
     if fly:
-        hips = [(0, 0, low + 0.05, -0.06, 0.32), (L * 0.5, 0, low, -0.09, 0.44), (L, 0, 0.545, 0.0, 0.05), (S, 0, 0.562, 0.0, -0.06 - lean), (R, 0, 0.562, 0.0, 0.0 - lean * 1.1), (N - 1, 0, 0.55, 0, 0.08 - lean * 0.3), (N + 4, 0, 0.405, -0.075, 0.40), (N + 8, 0, 0.45, -0.055, 0.3), (E, 0, 0.462, -0.045, 0.24)]
-        foot = lambda x, k: [(0, wide, FL, -x * stag, 0), (L * 0.6, wide, FL, -x * stag, 0.1), (L, wide - 0.01, FL + 0.07, -x * stag - 0.02, 0.95), (S, k[0], k[1] * 0.8, k[2] * 0.8, k[3]), (R + 2, *k), (N - 2, wide, 0.075, land - x * stag, 0.45), (N, wide + 0.02, FL, land - x * stag, 0), (E, wide + 0.02, FL, -x * stag, 0)]
+        hips = [(0, 0, low + 0.05, -0.06, 0.32), (L * 0.5, 0, low, -0.09, 0.44), (L, 0, 0.545, 0.0, 0.05), (S, 0, 0.562, 0.0, -0.06 - lean), (R, 0, 0.562, 0.0, 0.0 - lean * 1.1), (N - 1, 0, 0.55, 0, 0.08 - lean * 0.3), (N + 4, 0, 0.375, -0.085, 0.42), (N + 7, 0, 0.385, -0.08, 0.38), (E, 0, 0.462, -0.045, 0.24)]
+        foot = lambda x, k: [(0, wide, FL, -x * stag, 0), (L * 0.6, wide, FL, -x * stag, 0.1), (L, wide - 0.01, FL + 0.07, -x * stag - 0.02, 0.95), (S - 1, *tuck[0 if x < 0 else 1]), (R - 2, *tuck[0 if x < 0 else 1]), (R + 1, *k), (R + 4, *k), (N - 2, wide, 0.075, land - x * stag, 0.45), (N, wide + 0.02, FL, land - x * stag, 0), (E, wide + 0.02, FL, -x * stag, 0)]
     else:
         hips = [(0, 0, low + 0.05, -0.05, 0.28), (L * 0.6, 0, low, -0.08, 0.38), (S, 0, 0.535, 0.0, 0.04), (R, 0, 0.545, 0.01, 0.02), (N, 0, 0.54, 0.0, 0.03), (E, 0, 0.51, -0.02, 0.12)]
         foot = lambda x, k: [(0, wide, FL, -x * stag, 0), (S, wide, FL, -x * stag, 0.3), (R, wide, FL, -x * stag, 0.75), (N - 3, wide, FL, -x * stag, 0.6), (N + 3, wide, FL, -x * stag, 0), (E, wide, FL, -x * stag, 0)]
     hips = [(*k, T(int(k[0])), tilt * (1 if L < k[0] < N else 0)) for k in hips]
     m = act(n, hips, [(0, 0.22, 0, 0), (L * 0.5, 0.30, 0, 0), (L + 1, -0.02, 0, 0), (S, -0.20 - lean * 0.4, 0.05 + side, 0), (R, -0.05 - lean * 0.5, 0.05 + side, 0), (N, 0.06, 0, 0), (N + 4, 0.26 if fly else 0.06, 0, 0), (E, 0.14, 0, 0)],
-        [(0, 0.05, -0.1, 0), (L, 0.0, 0.05 + side, 0), (S, -0.12, 0.12 + side, 0), (R, -0.02, 0.2 + side, 0), (N, 0.02, 0.1, 0), (E, 0.03, 0, 0)], right=foot(-1, a), left=foot(1, b), up=(L, N) if fly else None)
+        [(0, 0.05, -0.1, 0), (L, 0.0, 0.05 + side, 0), (S, -0.12, 0.12 + side, 0), (R, -0.02, 0.2 + side, 0), (N, 0.02, 0.1, 0), (E, 0.03, 0, 0)], right=foot(-1, long_[0]), left=foot(1, long_[1]), up=(L, N) if fly else None)
     m.ballpath([*(ball or [(0, start), (L * 0.5, (start[0] - 0.03, dip, 0.21)), (L, (start[0], 0.68, 0.24)), (S, sett), (R - 2, (top[0], (sett[1] + top[1]) / 2 + 0.01, (sett[2] + top[2]) / 2))]), (R, top), (E, top)], R)
     e = rot(inv(axis(Y, t[R : R + 1])), m.ball[R][None])[0]
     # the hand stays up there, wrist over, till he has landed
     x, y, z = e
     held(m, "n", right or [(0, SIDE, HIP), (L * 0.6, LOAD, HIP), (L + 2, ((-0.25, -0.8, -0.55), (0.05, 0.95, 0.1)), (-0.7, -0.6, 0.3)), (S, WAITER, (-0.45, -0.3, 0.85)), (R, PUSH, (-0.4, -0.3, 0.85))], R,
-        [(0, (x, y - 0.03, z - 0.02), (0, -0.45, 0.9), (0, -0.9, -0.45)), (N, (x - 0.01, y - 0.04, z + 0.0), (0, -0.72, 0.7), (0, -0.7, -0.72)), (N + 5 + late, (x - 0.04, y - 0.18, z + 0.05), (0, -0.7, 0.7), (0, -0.7, -0.7)), (E, *READY[:3])], 2, t)
+        [(0, (x, y - 0.03, z - 0.02), (0, -0.45, 0.9), (0, -0.9, -0.45)), (N, (x - 0.06, y - 0.05, z + 0.03), (0, -0.72, 0.7), (0, -0.7, -0.72)), (N + 5 + late, (x - 0.13, y - 0.2, z + 0.1), (0, -0.7, 0.7), (0, -0.7, -0.7)), (E, *READY[:3])], 2, t)
     g = (0.0, 0.75, 0.65)
-    held(m, "p", left if left is not None else [(0, BOTH, HIP), (L, ((-0.95, -0.2, -0.1), g), (-0.9, -0.5, 0.1)), (S, ((-0.98, -0.05, 0.05), (0, 0.95, 0.2)), (-0.95, -0.3, 0.2))], R - 2,
+    held(m, "p", left if left is not None else [(0, BOTH, HIP), (L, ((-0.95, -0.2, -0.1), g), (-0.9, -0.5, 0.1)), (S, ((-0.98, -0.05, 0.05), (0, 0.95, 0.2)), (-0.95, -0.3, 0.2))], R - off,
         guide or [(0, (-0.17, 1.04, 0.13), (0, 0.95, 0.3), (1, 0, 0)), (R + 5, (-0.25, 0.99, 0.14), (-0.3, 0.8, 0.5), (0.9, -0.2, 0.3)), (N + 3, (-0.36, 0.76, 0.05), (-0.8, 0.2, 0.55), (0.2, -0.9, 0.3)), (E, *READY[:3])], 4, t)
     m.head([(0, (0, 1.55, 3.2))], smooth(0.92 * np.clip((1.9 - np.abs((t + np.pi) % (2 * np.pi) - np.pi)) / 0.8, 0, 1), 1))
     m.steady()
@@ -115,7 +122,7 @@ def shots():
     o["j_sweep"] = shot(air="sweep", lean=0.2, low=0.365, dip=0.33, land=0.07)
     o["j_tuck"] = shot(air="tuck", low=0.37, sett=(-0.075, 1.12, 0.115))
     o["j_push"] = shot(air="wide", low=0.42, dip=0.44, sett=(-0.08, 1.0, 0.18), top=(-0.07, 1.15, 0.22), wide=0.19)
-    o["j_side"] = shot(sett=(-0.18, 1.09, 0.10), top=(-0.12, 1.175, 0.17), side=0.28, tilt=-0.10, stag=0.09)
+    o["j_side"] = shot(sett=(-0.15, 1.12, 0.17), top=(-0.10, 1.175, 0.2), side=0.2, off=8, tilt=-0.10, stag=0.09)
     o["j_kick"] = shot(air="kick", lean=0.12)
     o["j_catch"] = shot(start=(-0.01, 0.68, 0.20), dip=0.60, low=0.41, air="plain")
     pull = [(0, (-0.24, 0.36, 0.18)), (4, (-0.16, 0.44, 0.23)), (9, (-0.08, 0.80, 0.23)), (15, (-0.075, 1.11, 0.125)), (19, (-0.065, 1.145, 0.155))]
@@ -126,11 +133,13 @@ def shots():
         ball=[(0, (0.12, 0.60, -0.17)), (3, (0.16, 0.56, -0.12)), (7, (0.03, 0.66, 0.21)), (10, (-0.04, 0.84, 0.22)), (16, (-0.06, 1.12, 0.02)), (20, (-0.06, 1.15, 0.07))],
         right=[(0, ((0.55, -0.2, 0.8), (0.6, 0.1, -0.8)), (-0.3, -0.7, 0.6)), (3, ((0.45, -0.3, 0.8), (0.8, 0.1, -0.5)), (-0.6, -0.7, 0.2)), (7, LOAD, HIP), (11, ((-0.25, -0.8, -0.55), (0.05, 0.95, 0.1)), (-0.45, -0.75, 0.3)), (16, WAITER, (-0.45, -0.3, 0.85)), (22, PUSH, (-0.4, -0.3, 0.85))],
         left=[(0, ((-0.8, -0.1, -0.5), (0.2, 0.1, -0.95)), (-0.3, -0.7, -0.6)), (3, ((-0.75, -0.1, 0.5), (-0.2, 0.1, -0.95)), (-0.8, -0.6, 0)), (8, ((-0.95, -0.2, -0.1), (0, 0.65, 0.7)), (-0.85, -0.6, 0.1)), (17, ((-0.98, -0.05, 0.05), (0, 0.95, 0.2)), (-0.9, -0.45, 0.35))], guide=swing(22, 33, 45))
-    wall = [(0, (-0.20, 0.88, 0.22), (0.3, 0.75, 0.5), (0.5, -0.3, 0.8)), (31, (-0.27, 0.86, 0.18), (0.1, 0.7, 0.6), (0.4, -0.4, 0.8)), (43, *READY[:3])]
-    o["j_hook"] = shot(L=9, low=0.40, air="knee", tilt=-0.22, turn=[(0, 0.5), (6, 1.35), (18, 1.25), (24, 0.8), (33, 0.15), (43, 0)], top=(-0.03, 1.2, 0.14),
-        ball=[(0, (0.08, 0.60, 0.2)), (4, (0.2, 0.62, 0.1)), (7, (0.2, 0.62, -0.12)), (10, (0.05, 0.70, -0.32)), (13, (-0.1, 0.94, -0.37)), (17, (-0.12, 1.18, -0.17))],
-        right=[(0, BOTH, OUTR), (5, BOTH, OUTR), (9, ((-0.1, -0.9, -0.3), (0.1, 0.1, -0.95)), (-0.6, -0.7, -0.2)), (13, ((-0.1, -0.85, -0.5), (-0.1, 0.5, -0.85)), (-0.7, -0.5, -0.3)), (17, ((0, -0.5, -0.86), (0, 0.86, -0.5)), (-0.8, -0.2, -0.3)), (20, ((0, -0.2, -0.98), (0, 0.98, -0.1)), (-0.8, 0, -0.2))], left=[(0, BOTH, OUTR), (8, BOTH, OUTR)], guide=wall)
-    o["j_run"] = shot(low=0.42, dip=0.56, start=(-0.08, 0.60, 0.21), air="knee", sett=(-0.1, 1.05, 0.12), top=(-0.09, 1.19, 0.14), guide=wall)
+    wall = [(0, (-0.24, 0.86, 0.24), (0.3, 0.75, 0.5), (0.5, -0.3, 0.8)), (31, (-0.27, 0.86, 0.18), (0.1, 0.7, 0.6), (0.4, -0.4, 0.8)), (43, *READY[:3])]
+    # (Left shoulder to the rim, the ball swung up on the far side of him.)
+    o["j_hook"] = shot(L=9, low=0.40, air="knee", tilt=-0.2, turn=[(0, -0.5), (6, -1.35), (18, -1.2), (24, -0.8), (33, -0.15), (43, 0)], top=(-0.05, 1.2, 0.08),
+        ball=[(0, (-0.10, 0.60, 0.2)), (4, (-0.24, 0.60, 0.06)), (7, (-0.22, 0.60, -0.10)), (10, (-0.12, 0.70, -0.30)), (13, (-0.04, 0.92, -0.38)), (17, (-0.02, 1.16, -0.21))],
+        right=[(0, BOTH, OUTR), (5, ((-0.15, -0.3, -0.94), (-0.9, 0.1, 0.1)), (-0.2, -0.6, -0.8)), (9, ((0.1, -0.95, -0.3), (-0.4, -0.2, -0.9)), (-0.2, -0.7, -0.7)), (13, ((0, -0.75, -0.65), (0, 0.6, -0.8)), (0.3, -0.7, -0.6)), (17, ((0, -0.45, -0.9), (0, 0.9, -0.45)), (0.4, -0.3, -0.85)), (20, ((0, -0.2, -0.98), (0, 0.98, -0.1)), (0.4, 0.0, -0.8))],
+        left=[(0, BOTH, OUTR), (5, ((-0.15, -0.3, 0.94), (0.9, 0.1, 0.1)), (-0.2, -0.7, 0.6)), (8, ((-0.15, -0.3, 0.94), (0.9, 0.1, 0.1)), (-0.2, -0.7, 0.6))], guide=wall, off=12)
+    o["j_run"] = shot(low=0.42, dip=0.56, start=(-0.08, 0.60, 0.21), air="knee", sett=(-0.1, 1.05, 0.12), top=(-0.09, 1.19, 0.14), guide=wall, off=6)
     ft = dict(L=9, R=21, N=33, E=47, fly=False)
     o["f_pure"] = shot(**ft, low=0.44, dip=0.44, wide=0.13)
     o["f_deep"] = shot(**ft, low=0.385, dip=0.35, wide=0.165)
@@ -257,8 +266,8 @@ def make(C):
     rim.BALL = acts.BALL = BALL
     try:
         o = {**shots(), **passing(), **handles()}
-        import arcade_acts
+        import arcade_acts, arcade_handle, arcade_show
 
-        return {**o, **arcade_acts.make(C)}
+        return {**o, **arcade_acts.make(C), **arcade_show.make(), **arcade_handle.core()}
     finally:
         rim.BALL, acts.BALL = keep

@@ -22,6 +22,8 @@ def bake(m, ground):
     h = rot(y, h)
     if ground:
         h[:, [0, 2]] += m["path"][:, :2]
+    # (The app keeps these in a number that turns over at 3.27: he would be thrown to the other side of the field.)
+    assert np.abs(h).max() < 3.2, f"goes too far: {np.abs(h).max():.2f} heights"
     return same_side(norm(q)), h, m["c"]
 
 
@@ -69,7 +71,7 @@ def write(moves, kind="football", data_ts=DATA, more=""):
                 for e in x[j] - was:
                     a += struct.pack("b", e) if -128 < e < 128 else struct.pack("<bh", -128, e)
                 was = x[j]
-            rows.append(f"  {k}{'' if i == 0 else 'bc'[i - 1]}: [{len(q)}, {o}{', 1' if m.get('loop') else ''}],")
+            rows.append(f"  {k}{'' if i == 0 else 'bcd'[i - 1]}: [{len(q)}, {o}{', 1' if m.get('loop') else ''}],")
             kept += len(f)
             buf.append(a)
             o += len(a)

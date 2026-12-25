@@ -25,5 +25,5 @@ export default defineConfig({
   root: fileURLToPath(new URL(".", import.meta.url)),
   publicDir: fileURLToPath(new URL("../../public", import.meta.url)),
   resolve: { alias: { "@": fileURLToPath(new URL("../../src", import.meta.url)) } },
-  server: { watch: { ignored: ["**/node_modules/**", "**/public/**", "**/source/**", "**/.git/**"] }, fs: { strict: false }, host: "127.0.0.1", port: 5311, strictPort: true },
+  server: { watch: { ignored: (f: string) => /[\\/](node_modules|\.git|source)([\\/]|$)/.test(f) || (/[\\/]public[\\/]./.test(f) && !/public[\\/]rebuild-data([\\/]athlete.*)?$/.test(f)) }, fs: { strict: false }, host: "127.0.0.1", port: 5311, strictPort: true },
 });

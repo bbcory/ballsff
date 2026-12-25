@@ -26,13 +26,14 @@ def up(a, k, ph=0.0):
 
 
 # ── the offensive line: five men, five ways, and none of them quite still ───────────────────────────────────────────────
-def line(hand, high, bow, wide, back, rock, k=1, n=48, elbow=0.30, heel=0.7, head=0.55, w2=0.0, ph=0.0):
+def line(hand, high, bow, wide, rock, k=1, n=48, head=0.55, w2=0.0, ph=0.0, far=0.40):
+    """Weight forward on the hand, back flat, so from behind you see his number and his helmet and not his seat."""
     x = 1 if hand == "R" else -1
-    f = lambda a: dict(h=(0.012 * s_(a + ph) + w2, high + 0.010 * s_(2 * k * a + ph), -0.075 + rock * s_(k * a + ph)), t=(bow, 0.03 * s_(a + ph) * 2, 0.0), b=(0.24, 0.05 * s_(a + ph + 0.6), 0.10 * x),
-                       p=(wide, ANK, 0.06 if x > 0 else -0.10, 0 if x > 0 else heel, 0.35), n=(wide, ANK, -0.10 if x > 0 else 0.06, heel if x > 0 else 0, 0.35), eye=(0.8 * s_(a + ph), head, 5),
-                       l=(elbow, 0.66, 0.10), r=(elbow, 0.66, 0.10), le=(1, 0.1, -0.3), re=(1, 0.1, -0.3))
+    f = lambda a: dict(h=(0.014 * s_(a + ph) + w2, high + 0.012 * s_(2 * k * a + ph), -0.02 + rock * s_(k * a + ph)), t=(bow + 0.03 * s_(k * a + ph), 0.05 * s_(a + ph), 0.0), b=(0.10, 0.05 * s_(a + ph + 0.6), 0.10 * x),
+                       p=(wide, ANK, 0.02 if x > 0 else -0.16, 0.15 if x > 0 else 0.75, 0.35), n=(wide, ANK, -0.16 if x > 0 else 0.02, 0.75 if x > 0 else 0.15, 0.35), eye=(0.9 * s_(a + ph), head, 5),
+                       l=(0.30, 0.66, 0.10), r=(0.30, 0.66, 0.10), le=(1, 0.1, -0.3), re=(1, 0.1, -0.3))
     m = loops(n, f)
-    d = ground(0.25 + 0.05, 0.075)
+    d = ground(far, 0.075)
     x_ = np.array([SGN["n" if x > 0 else "p"], 1, 1])
     m.hand("n" if x > 0 else "p", *[[(0, tuple(np.array(v, float) * x_))] for v in d[:4]])
     knee(m, "p" if x > 0 else "n", 0.30)
@@ -41,36 +42,35 @@ def line(hand, high, bow, wide, back, rock, k=1, n=48, elbow=0.30, heel=0.7, hea
 
 @loop
 def stOl3():
-    return line("R", 0.375, 0.92, 0.205, 0.2, 0.012)
+    return line("R", 0.395, 1.22, 0.205, 0.014)
 
 
 @loop
 def stOl3b():
-    return line("L", 0.40, 0.80, 0.23, 0.2, 0.02, 2, 60, heel=0.5, head=0.8, ph=1.4)
+    return line("L", 0.43, 1.10, 0.23, 0.02, 2, 60, head=0.8, ph=1.4)
 
 
 @loop
 def stOlC():
     # the center: both hands down over the ball, tail high
-    m = loops(54, lambda a: dict(h=(0.008 * s_(a), 0.43 + 0.008 * s_(2 * a), -0.10), t=(1.12, 0, 0), b=(0.22, 0.03 * s_(a), 0), p=(0.225, ANK, 0.0, 0, 0.35), n=(0.225, ANK, 0.0, 0, 0.35), eye=(0.6 * s_(a), 0.45, 4)))
+    m = loops(54, lambda a: dict(h=(0.010 * s_(a), 0.445 + 0.010 * s_(2 * a), -0.05), t=(1.30, 0.03 * s_(a), 0), b=(0.10, 0.03 * s_(a), 0), p=(0.225, ANK, -0.05, 0.1, 0.35), n=(0.225, ANK, -0.05, 0.1, 0.35), eye=(0.9 * s_(a), 0.5, 4)))
     for s, x in (("p", 1), ("n", -1)):
-        m.hand(s, [(0, (x * 0.075, 0.115, 0.29))], [(0, (0, -0.8, 0.5))], [(0, (-x * 0.9, 0, -0.1))], [(0, (x * 0.9, 0.2, -0.3))])
+        m.hand(s, [(0, (x * 0.075, 0.115, 0.34))], [(0, (0, -0.8, 0.5))], [(0, (-x * 0.9, 0, -0.1))], [(0, (x * 0.9, 0.2, -0.3))])
     return m.out()
 
 
 @loop
 def stOl2():
-    # up in a two-point, forearms on his thighs, bouncing
-    m = loops(40, lambda a: dict(h=(0.014 * s_(a), 0.40 + 0.016 * s_(2 * a), -0.085), t=(0.62, 0.05 * s_(a), 0), b=(0.18, -0.05 * s_(a), 0), p=(0.235, ANK, 0.05, 0, 0.4), n=(0.235, ANK, -0.05, 0, 0.4), eye=(1.2 * s_(a), 0.85, 5)))
-    knee(m, "p", 0.42), knee(m, "n", 0.42)
+    # up in a two-point, forearms on his thighs, bouncing, looking from man to man
+    m = loops(40, lambda a: dict(h=(0.022 * s_(a), 0.455 + 0.020 * s_(2 * a), -0.06), t=(0.78, 0.07 * s_(a), 0), b=(0.12, -0.05 * s_(a), 0.08 * s_(a)), p=(0.235, ANK, 0.05, 0, 0.4), n=(0.235, ANK, -0.08, 0.2, 0.4), eye=(2.2 * s_(a), 0.85, 5)))
+    knee(m, "p", 0.36), knee(m, "n", 0.36)
     return m.out()
 
 
 @loop
 def stOl2b():
     # hands out in front of him already, weight going side to side
-    m = loops(56, lambda a: dict(h=(0.035 * s_(a), 0.395 + 0.010 * s_(2 * a), -0.07), t=(0.46, 0.10 * s_(a), 0), b=(0.14, -0.12 * s_(a), 0), p=(0.24, ANK, 0.08, 0, 0.35), n=(0.24, ANK, -0.06, 0.35, 0.35), l=(0.26, 0.60, 0.22), r=(0.26, 0.60, 0.22), lf=(-0.1, 0.5, 0.85), rf=(-0.1, 0.5, 0.85), le=(1, -0.3, -0.2), re=(1, -0.3, -0.2), eye=(1.6 * s_(a), 0.85, 5)))
-    return m.out()
+    return loops(56, lambda a: dict(h=(0.05 * s_(a), 0.435 + 0.014 * s_(2 * a), -0.05), t=(0.66, 0.13 * s_(a), 0), b=(0.10, -0.14 * s_(a), 0), p=(0.24, ANK, 0.08, 0, 0.35), n=(0.24, ANK, -0.10, 0.4, 0.35), l=(0.27, 0.58, 0.24), r=(0.27, 0.58, 0.24), lf=(-0.1, 0.5, 0.85), rf=(-0.1, 0.5, 0.85), le=(1, -0.3, -0.2), re=(1, -0.3, -0.2), eye=(1.6 * s_(a), 0.85, 5))).out()
 
 
 # ── the defensive front ─────────────────────────────────────────────────────
@@ -205,23 +205,32 @@ def two(m, ball, w=((0, 1),)):
     return m
 
 
-def pocket(n, k, high, turn, wide, sway, by):
-    # up on his toes, ball cocked, feet never still
-    f = lambda a: dict(h=(sway * s_(a), high + 0.022 * abs(s_(k * a)), -0.01), t=(0.10, 0.07 * s_(a), turn), b=(0.06, -0.06 * s_(a), 0.12 + 0.06 * s_(a)),
-                       p=(wide, ANK + 0.055 * up(a, k), 0.07, 0.55 * up(a, k) + 0.1, 0.1), n=(wide, ANK + 0.055 * up(a, k, np.pi), -0.07, 0.55 * up(a, k, np.pi) + 0.1, 0.4), eye=(2.0 * s_(a), 0.95, 6))
-    m = loops(n, f)
+def pocket(n, k, high, turn, wide, sway, by, pats, looks, hitch):
+    """Up on his toes and never still: he looks from man to man and his shoulders go with him, pats the ball, hitches up a step."""
+    def f(a):
+        P = sum(bump(a, x, 0.16) for x in pats)
+        G = sum(bump(a, x, 0.36) for x in hitch)
+        K = sum(v * bump(a, x, 0.80) for x, v in looks)
+        return dict(h=(sway * s_(a), high + 0.034 * abs(s_(k * a)) - 0.045 * G, -0.01 + 0.07 * G), t=(0.10 + 0.10 * G, 0.09 * s_(a) - 0.06 * K, turn + 0.42 * K), b=(0.06 + 0.05 * P, -0.08 * s_(a), 0.12 + 0.12 * K),
+                    p=(wide, ANK + 0.075 * up(a, k), 0.07 + 0.10 * G, 0.6 * up(a, k) + 0.15, 0.1), n=(wide, ANK + 0.075 * up(a, k, np.pi), -0.07 + 0.03 * G, 0.6 * up(a, k, np.pi) + 0.15, 0.4), eye=(5.5 * K, 0.95, 5))
+    m = loops(n, f, tight=2.0)
     t = np.arange(n) / n * 2 * np.pi
-    return two(m, np.stack([-0.10 + 0.012 * s_(t), by - 0.05 + 0.016 * s_(2 * k * t), np.full(n, 0.20)], 1)).out()
+    P = np.array([sum(bump(x, y, 0.16) for y in pats) for x in t])
+    G = np.array([sum(bump(x, y, 0.36) for y in hitch) for x in t])
+    m = two(m, np.stack([-0.10 + 0.02 * np.sin(t), by - 0.05 + 0.022 * np.sin(2 * k * t) - 0.05 * G, np.full(n, 0.20) + 0.02 * P], 1))
+    # (The pat: his left hand comes off it and back.)
+    w = [(i, float(v)) for i, v in enumerate(np.array([sum(bump(x, y - 0.13, 0.11) for y in pats) for x in t]))]
+    return m.arm("p", [(0, (0.09, by - 0.02, 0.30))], [(0, (-0.2, 0.75, 0.6))], [(0, (-0.85, 0, -0.45))], [(0, (1, -0.4, 0.1))], w).out()
 
 
 @loop
 def pkHold1():
-    return pocket(32, 2, 0.45, -0.70, 0.185, 0.03, 0.85)
+    return pocket(96, 7, 0.45, -0.62, 0.185, 0.035, 0.85, (0.9, 4.0), ((1.0, -0.8), (3.0, 0.9), (5.2, 0.2)), (2.2,))
 
 
 @loop
 def pkHold2():
-    return pocket(44, 2, 0.43, -0.85, 0.215, 0.045, 0.90)
+    return pocket(110, 8, 0.435, -0.78, 0.21, 0.045, 0.88, (2.6, 2.95, 5.6), ((0.8, 1.0), (2.9, -0.6), (4.6, 0.8)), (1.6, 4.9))
 
 
 @loop
@@ -237,51 +246,81 @@ def pkAim():
 PAD = dict(l=(0.15, 0.78, 0.27), r=(0.15, 0.78, 0.27), lf=(0, 0.8, 0.55), rf=(0, 0.8, 0.55), lp=(-0.15, 0, 1), rp=(-0.15, 0, 1), le=(1, -0.25, 0.0), re=(1, -0.25, 0.0))
 
 
-def lock(n, k, high, bow, wide, lift, drive, sway, surge, tip=0.0, turn=0.0, heel=0.4, back=0.10, eye=0.85, ph=0.0):
-    f = lambda a: dict(PAD, h=(sway * s_(a), high + 0.03 * abs(s_(k * a)), 0.02 + surge * s_(a + ph)), t=(bow + 0.16 * s_(a + ph), tip + 0.14 * s_(a), turn + 0.12 * s_(a)), b=(back, -0.14 * s_(a), -0.22 * s_(a)),
-                       p=(wide, ANK + lift * up(a, k), drive * c_(k * a), heel + 0.5 * up(a, k), 0.25), n=(wide, ANK + lift * up(a, k, np.pi), -drive * c_(k * a), heel + 0.5 * up(a, k, np.pi), 0.25), eye=(0, eye, 2))
-    return loops(n, f, tight=2.0).out()
+BEAT = 28
+bump = lambda a, at_, w: float(np.exp(-(((a - at_ + np.pi) % (2 * np.pi) - np.pi) / w) ** 2))
+
+
+def lock(k, high, bow, wide, lift, drive, sway, surge, rusher=False, tip=0.0, turn=0.0, heel=0.4, back=0.10, eye=0.85):
+    """Every one of these keeps the same time, and the two men of a pair are always in step: as one surges the other gives.
+    Each has his head outside the other's, to his own right, so they fit shoulder to shoulder."""
+    q = np.pi if rusher else 0.0
+    f = lambda a: dict({k_: v_ for k_, v_ in PAD.items() if k_ not in "lr"}, h=(-0.055 + sway * s_(a), high + 0.026 * abs(s_(k * a)) - 0.02 * s_(a + q), 0.02 + surge * s_(a + q)), t=(bow + 0.20 * s_(a + q), tip + 0.13 * s_(a) * (-1 if rusher else 1), turn + 0.14 * s_(a)), b=(back - 0.10 * s_(a + q), -0.12 * s_(a), -0.24 * s_(a)),
+                       l=(0.15, 0.80 + 0.03 * s_(a + q), 0.255 + 0.045 * s_(a + q)), r=(0.15, 0.80 - 0.03 * s_(a + q), 0.255 + 0.045 * s_(a + q)),
+                       p=(wide, ANK + lift * up(a, k), drive * c_(k * a), heel + 0.5 * up(a, k), 0.25), n=(wide, ANK + lift * up(a, k, np.pi), -drive * c_(k * a), heel + 0.5 * up(a, k, np.pi), 0.25), eye=(0.35, eye, 2))
+    return loops(BEAT, f, tight=2.0).out()
+
+
+def pocket_(high, bow, wide, hits=(), sits=(), leans=(), chop=5, lift=0.10, n=2 * BEAT):
+    """Holding his ground: feet chopping all the time, and in one round his hands come off and are shot back in (`hits`), he is
+    rocked back on his heels and heaves up again (`sits`), and he is pulled over one way or the other (`leans`: when, how far)."""
+    def f(a):
+        H, S = sum(bump(a, x, 0.32) for x in hits), sum(bump(a, x, 0.60) for x in sits)
+        W = sum(bump(a, x - 0.62, 0.30) for x in hits)
+        L = sum(v * bump(a, x, 0.75) for x, v in leans)
+        z, y = 0.255 + 0.11 * H - 0.20 * W - 0.04 * S, 0.80 + 0.12 * H - 0.24 * W
+        return dict({k_: v_ for k_, v_ in PAD.items() if k_ not in "lr"}, h=(-0.055 + 0.11 * L, high + 0.05 * H - 0.055 * S - 0.03 * W + 0.014 * abs(s_(chop * a)), 0.02 + 0.07 * H - 0.09 * S), t=(bow + 0.16 * W - 0.10 * H - 0.34 * S, -0.42 * L, 0.32 * L), b=(0.06 - 0.12 * H + 0.10 * S, -0.22 * L, 0.10 * s_(a) + 0.2 * L),
+                    l=(0.17 + 0.09 * W, y, z), r=(0.17 + 0.09 * W, y, z), p=(wide, ANK + lift * up(a, chop), 0.03, 0.1 + 0.6 * up(a, chop), 0.3), n=(wide, ANK + lift * up(a, chop, np.pi), -0.04 - 0.05 * S, 0.15 + 0.6 * up(a, chop, np.pi), 0.3), eye=(0.35 + 0.8 * L, 0.85 + 0.2 * S, 2))
+    return loops(n, f, tight=2.2, soft=0.7).out()
 
 
 @loop
 def blSet():
-    return lock(28, 2, 0.375, 0.26, 0.245, 0.06, 0.02, 0.055, 0.02, heel=0.05, back=0.06)
+    # patient: slides with him, resets his hands once and pops him
+    return pocket_(0.405, 0.42, 0.235, hits=(2.0,), leans=((0.4, -0.6), (4.3, 0.8)))
 
 
 @loop
 def blAnchor():
-    return lock(34, 1, 0.345, 0.44, 0.25, 0.05, 0.05, 0.03, 0.045, heel=0.1)
+    # taken back on to his heels, sinks, and heaves himself up under it
+    return pocket_(0.385, 0.56, 0.25, hits=(4.6,), sits=(1.6,), leans=((3.2, 0.4),), chop=4, lift=0.12)
+
+
+@loop
+def blBack():
+    # a back who stays in: elbows in, hands up, small steps, looking for somebody to hit
+    return loops(44, lambda a: dict(h=(0.04 * s_(a), 0.425 + 0.022 * abs(s_(3 * a)), -0.03), t=(0.40, 0.08 * s_(a), 0.25 * s_(a)), b=(0.08, 0, 0.12 * s_(a)), p=(0.20, ANK + 0.09 * up(a, 3), 0.05, 0.6 * up(a, 3), 0.25), n=(0.20, ANK + 0.09 * up(a, 3, np.pi), -0.05, 0.6 * up(a, 3, np.pi), 0.25),
+                                    l=(0.15, 0.80, 0.20), r=(0.15, 0.80 + 0.03 * s_(2 * a), 0.20), lf=(-0.15, 0.9, 0.35), rf=(-0.15, 0.9, 0.35), lp=(-0.4, 0, 0.9), rp=(-0.4, 0, 0.9), le=(0.7, -0.7, 0), re=(0.7, -0.7, 0), eye=(3.2 * s_(a), 0.85, 4)), tight=2.0).out()
 
 
 @loop
 def blDrive():
-    return lock(20, 1, 0.40, 0.88, 0.17, 0.12, 0.17, 0.03, 0.05, heel=0.6)
+    return lock(2, 0.385, 0.86, 0.18, 0.12, 0.13, 0.03, 0.06, heel=0.6)
 
 
 @loop
 def blReach():
-    return lock(26, 1, 0.39, 0.62, 0.25, 0.09, 0.08, 0.06, 0.03, tip=-0.12, turn=0.35, heel=0.3)
+    return lock(1, 0.39, 0.62, 0.25, 0.09, 0.08, 0.06, 0.04, tip=-0.12, turn=0.35, heel=0.3)
 
 
 @loop
 def ruBull():
-    return lock(18, 1, 0.40, 0.95, 0.16, 0.12, 0.19, 0.025, 0.055, heel=0.7, ph=1.2)
+    return lock(2, 0.385, 0.88, 0.17, 0.12, 0.14, 0.025, 0.06, True, heel=0.7)
 
 
 @loop
 def ruFight():
-    return lock(30, 1, 0.42, 0.50, 0.20, 0.09, 0.07, 0.09, 0.03, turn=0.0, heel=0.3, ph=0.8)
+    return lock(1, 0.40, 0.56, 0.21, 0.09, 0.07, 0.08, 0.04, True, heel=0.3)
 
 
 @loop
 def ruEdge():
-    return lock(24, 1, 0.375, 0.66, 0.19, 0.10, 0.12, 0.04, 0.03, tip=0.34, turn=0.45, heel=0.5)
+    return lock(1, 0.375, 0.66, 0.19, 0.10, 0.12, 0.04, 0.04, True, tip=0.30, turn=0.40, heel=0.5)
 
 
 # ── waiting around ──────────────────────────────────────────────────────────
 @loop
 def idHips():
-    return loops(64, lambda a: dict(h=(0.035 * s_(a), 0.505 + 0.010 * s_(2 * a), 0), t=(0.02, 0.10 * s_(a), 0), b=(-0.02 + 0.03 * s_(2 * a), -0.15 * s_(a), 0.12 * s_(a)), p=(0.19, ANK, 0.05, 0, 0.45), n=(0.17, ANK, -0.03, 0, 0.35), l=(0.145, 0.60, 0.03), r=(0.145, 0.60, 0.03), lf=(-0.7, -0.4, -0.4), rf=(-0.7, -0.4, -0.4), lp=(-0.3, -0.2, -0.9), rp=(-0.3, -0.2, -0.9), le=(1, 0.25, -0.3), re=(1, 0.25, -0.3), eye=(2 * s_(a), 0.85, 4))).out()
+    return loops(64, lambda a: dict(h=(0.055 * s_(a), 0.468 + 0.014 * s_(2 * a), -0.02), t=(0.20, 0.17 * s_(a), 0.10 * s_(a)), b=(0.04 + 0.08 * s_(2 * a), -0.20 * s_(a), 0.16 * s_(a)), p=(0.22, ANK, 0.09, 0, 0.45), n=(0.20, ANK, -0.03, 0, 0.35), l=(0.145, 0.60, 0.03), r=(0.145, 0.60, 0.03), lf=(-0.7, -0.4, -0.4), rf=(-0.7, -0.4, -0.4), lp=(-0.3, -0.2, -0.9), rp=(-0.3, -0.2, -0.9), le=(1, 0.25, -0.3), re=(1, 0.25, -0.3), eye=(2 * s_(a), 0.85, 4))).out()
 
 
 @loop
@@ -300,7 +339,7 @@ def idStand():
 @loop
 def idWalkOff():
     # rolling his shoulders and neck, one fist in his palm
-    return loops(52, lambda a: dict(h=(0.03 * s_(a), 0.50 + 0.012 * s_(2 * a), 0), t=(0.06, 0.09 * s_(a), 0), b=(0.10 + 0.08 * c_(2 * a), -0.12 * s_(a), 0.22 * s_(a)), p=(0.20, ANK, 0.05, 0, 0.35), n=(0.18, ANK, -0.05, 0.1, 0.35), l=(0.03, 0.70, 0.25 + 0.03 * s_(4 * a)), r=(0.05, 0.70, 0.25 - 0.03 * s_(4 * a)), lf=(-0.6, 0.4, 0.6), rf=(-0.6, 0.4, 0.6), lp=(-0.7, 0, -0.6), rp=(-0.7, 0, -0.6), le=(1, -0.1, 0), re=(1, -0.1, 0), eye=(1.4 * s_(a), 0.7 + 0.3 * c_(a), 4))).out()
+    return loops(52, lambda a: dict(h=(0.045 * s_(a), 0.465 + 0.014 * s_(2 * a), 0), t=(0.20, 0.14 * s_(a), 0), b=(0.10 + 0.12 * c_(2 * a), -0.12 * s_(a), 0.22 * s_(a)), p=(0.20, ANK, 0.05, 0, 0.35), n=(0.18, ANK, -0.05, 0.1, 0.35), l=(0.03, 0.70, 0.25 + 0.03 * s_(4 * a)), r=(0.05, 0.70, 0.25 - 0.03 * s_(4 * a)), lf=(-0.6, 0.4, 0.6), rf=(-0.6, 0.4, 0.6), lp=(-0.7, 0, -0.6), rp=(-0.7, 0, -0.6), le=(1, -0.1, 0), re=(1, -0.1, 0), eye=(1.4 * s_(a), 0.7 + 0.3 * c_(a), 4))).out()
 
 
 # ── getting about. Left foot lands at the start; what a round covers is in STRIDE (heights) ─────────────────────────────
@@ -308,10 +347,15 @@ STRIDE = {}
 
 
 # how high the knee drives and how far it folds on the way through (radians)
-SWING = dict(goWalk=(0.62, 1.15), goJog=(1.0, 1.75), goRun=(1.28, 2.0), goSprint=(1.45, 2.1), goPound=(1.1, 1.6), goBack=(0.75, 1.25))
+# … and how far his toes clear the grass (heights)
+SWING = dict(goWalk=(0.62, 1.15, 0.03), goJog=(1.0, 1.75, 0.06), goRun=(1.28, 2.0, 0.085), goSprint=(1.45, 2.1, 0.10), goPound=(1.1, 1.6, 0.06), goBack=(0.75, 1.25, 0.045), goDrive=(0.72, 1.2, 0.045))
 
 
-def swing(m, t, stance, knee_up, fold):
+# when in the swing the knee is highest and the leg most folded, and how sharply
+HUMP = [(0.55, 1.5), (0.55, 1.5)]
+
+
+def swing(m, t, stance, knee_up, fold, clear):
     """The leg in the air by its joints: it folds, the knee drives through high, and it reaches for the grass."""
     h0, q0 = m.h.copy(), m.q.copy()
     m.legs(0.1, 0.992)
@@ -333,14 +377,20 @@ def swing(m, t, stance, knee_up, fold):
 
         (A0, F0), (A1, F1) = bend(i0), bend(i1)
         k = len(air) + 1
+        # (It leaves the grass and comes down on it going back as fast as the grass does: it never skids.)
+        (a_, f_), (a__, f__) = bend((i0 - 1) % m.n), bend((i1 + 1) % m.n)
+        s0, s1 = ((A0 - a_) * k, (F0 - f_) * k), ((a__ - A1) * k, (f__ - F1) * k)
         for j, i in enumerate(air):
             w = (j + 1) / k
             e = w * w * (3 - 2 * w)
             hump = lambda c, p: np.sin(np.pi * w ** (np.log(0.5) / np.log(c))) ** p
-            A = A0 + (A1 - A0) * e + max(0, knee_up - (A0 + (A1 - A0) * 0.8)) * hump(0.66, 1.7)
-            F = F0 + (F1 - F0) * e + max(0, fold - (F0 + F1) / 2) * hump(0.42, 1.6)
+            h1, h2 = w * (1 - w) ** 2, w * w * (w - 1)
+            A = A0 + (A1 - A0) * e + s0[0] * h1 + s1[0] * h2 + max(0, knee_up - (A0 + (A1 - A0) * 0.8)) * hump(*HUMP[0])
+            F = F0 + (F1 - F0) * e + s1[1] * h2 + max(0, fold - (F0 + F1) / 2) * hump(*HUMP[1])
             L[i, 2] = hip[i, 2] + a * np.sin(A) + b * np.sin(A - F)
-            L[i, 1] = max(ANK, hip[i, 1] - a * np.cos(A) - b * np.cos(A - F))
+            y = hip[i, 1] - a * np.cos(A) - b * np.cos(A - F)
+            least = 0.014 - rot(axis(X, np.array(m.pit[s][i])), TOE)[1] + clear * np.sin(np.pi * w) ** 0.7
+            L[i, 1] = 0.5 * (y + least + np.hypot(y - least, 0.02 * np.sin(np.pi * w)))
         m.ank[s] = rot(axis(Y, m.yaw), L) + np.stack([m.P[:, 0], 0 * m.yaw, m.P[:, 1]], 1)
 
 
@@ -363,7 +413,7 @@ def gait(name, n, far, stance, high, bounce, bow, wide, lift, heel, tuck, arm, s
                 p = c + np.array([v[0], 0, v[1]]) * g
                 rise = ease((w - 0.45) / 0.55)
                 pit[i] = land * (1 - ease(w / 0.25)) + push * rise * (1 if far > 0 else 0.5)
-                a[i] = p + [0, ANK + 0.075 * np.sin(min(pit[i], 1.2)) * (1 if pit[i] > 0 else 0), 0.02 * rise]
+                a[i] = p + [0, ANK, 0] + (TOE - rot(axis(X, np.array(max(pit[i], 0.0))), TOE))
                 m.c[i] |= 1 << k
             else:
                 w = (u - stance) / (1 - stance)
@@ -409,7 +459,7 @@ def gait(name, n, far, stance, high, bounce, bow, wide, lift, heel, tuck, arm, s
 @loop
 def goWalk():
     # a strut: shoulders rolling, heels first
-    return gait("goWalk", 30, 0.74, 0.60, 0.515, 0.012, 0.05, 0.11, 0.045, 0.05, 0.5, 0.42, coil=0.42, sway=0.030, tip=0.09, back=0.02, land=-0.25, push=0.7, out=0.18, split=0.04)
+    return gait("goWalk", 30, 0.74, 0.60, 0.495, 0.012, 0.05, 0.11, 0.045, 0.05, 0.5, 0.42, coil=0.42, sway=0.030, tip=0.09, back=0.02, land=-0.25, push=0.7, out=0.18, split=0.04)
 
 
 @loop
@@ -419,18 +469,24 @@ def goJog():
 
 @loop
 def goRun():
-    return gait("goRun", 18, 1.28, 0.34, 0.470, 0.036, 0.42, 0.095, 0.16, 0.24, 1.15, 1.0, coil=0.56, tip=0.07, back=0.10, split=0.17)
+    return gait("goRun", 18, 1.28, 0.34, 0.470, 0.036, 0.42, 0.095, 0.16, 0.24, 1.15, 0.9, coil=0.56, tip=0.07, back=0.10, split=0.17)
 
 
 @loop
 def goSprint():
-    return gait("goSprint", 16, 1.52, 0.28, 0.468, 0.034, 0.56, 0.09, 0.21, 0.29, 1.25, 1.0, coil=0.64, tip=0.06, back=0.08, split=0.21)
+    return gait("goSprint", 16, 1.52, 0.28, 0.468, 0.034, 0.56, 0.09, 0.21, 0.29, 1.25, 0.88, coil=0.64, tip=0.06, back=0.08, split=0.21)
 
 
 @loop
 def goPound():
     # a big man: wide, heavy, the whole field shakes
     return gait("goPound", 20, 1.16, 0.42, 0.455, 0.040, 0.34, 0.155, 0.12, 0.15, 0.9, 0.85, coil=0.42, sway=0.045, tip=0.15, back=0.12, out=0.2, split=0.12)
+
+
+@loop
+def goDrive():
+    # driving a man: short hard steps, hips low, never standing up
+    return gait("goDrive", 20, 0.52, 0.58, 0.405, 0.016, 0.66, 0.17, 0.09, 0.05, 0.5, 0.6, coil=0.25, sway=0.03, tip=0.08, back=0.12, land=0.15, push=0.8, out=0.2, split=0.05)
 
 
 @loop

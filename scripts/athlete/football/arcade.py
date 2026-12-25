@@ -63,8 +63,16 @@ def legs(self, out=0.10, reach=0.985):
 
 def fight(men, free, hold=0.10, loose=None, grips=(), shoves=(), size=None, ground_mu=0.8, sub=8, body_mu=0.35):
     """Harder, higher, and they hang there a moment."""
-    s = [(m, a, b, (v[0] * 1.45, v[1] * (1.6 if v[1] > 0 else 1.1), v[2] * 1.45), j) for m, a, b, v, j in shoves]
-    g, phys.G9 = phys.G9, 4.3
+    # (Whoever is doing the hitting runs on through it for a step.)
+    if len(men) > 1:
+        free = [free[0]] + [[(0, 1)] + [(t + 2, v) for t, v in f[1:]] for f in free[1:]]
+    # (A man by himself needs none of this: he would leave the picture.)
+    one = len(men) == 1
+    s = [(m, a, b, (v[0] * 1.25, v[1] * (1.5 if v[1] > 0 else 1.1), v[2] * 1.25), j) for m, a, b, v, j in shoves] if not one else shoves
+    # (Nobody goes quite limp: a man on the grass still has his knees and elbows bent.)
+    if isinstance(hold, (list, tuple)):
+        hold = [[(t, max(v, 0.022)) for t, v in h] if isinstance(h, (list, tuple)) else h for h in hold]
+    g, phys.G9 = phys.G9, 5.3 if one else 4.3
     try:
         return _fight(men, free, hold, loose, grips, s, size, ground_mu, sub, body_mu)
     finally:
@@ -132,7 +140,8 @@ def throw(n=34, coil=1.0, leg=1.0, slot=1.0, out=0.0, bow=0.42, kick=1.0, low=0.
 
 @raw
 def thOver():
-    return throw().out()
+    # the bullet: a long step, three-quarter arm, chest right down over his front knee, back leg flying
+    return throw(36, 1.2, 1.15, 0.80, 0.07, 0.62, 1.5, 0.03, 1.2).out()
 
 
 @raw
@@ -142,12 +151,15 @@ def thQuick():
 
 @raw
 def thDeep():
-    return throw(40, 1.35, 1.45, 1.05, 0.0, 0.62, 1.35, 0.02, 1.4).out()
+    # everything he has: the ball down by his hip behind him, off the grass as it goes
+    m = throw(42, 1.45, 1.6, 1.12, 0.0, 0.66, 1.7, -0.04, 1.4)
+    return m.out()
 
 
 @raw
 def thTouch():
-    return throw(34, 0.9, 1.0, 1.05, 0.0, 0.12, 0.7, stay=1.2, hold=1.0).out()
+    # up on his toes and leaning back, arm straight over the top, and it stays up there
+    return throw(38, 0.85, 1.3, 1.22, -0.03, -0.04, 0.35, low=-0.055, stay=1.7, hold=1.35, lean=-0.10).out()
 
 
 @raw
@@ -166,15 +178,17 @@ def on_the_run(way):
     """Legs of a run, that throw from the waist up."""
     m = astand.goRun()
     n = 26
-    b = throw(n, 0.85, 0, 0.95, 0.05, 0.25, 0, hold=0.3)
+    b = throw(n, 1.15, 0, 0.92, 0.10, 0.34, 0, hold=0.25)
     q, h = m["q"], m["h"]
     i = np.arange(n) % len(q)
     o = Man(n, 0.0)
     o.q, o.h = b.q.copy(), h[i].copy()
     low = [0] + [I(x + s) for x in ("thigh", "shin", "foot", "toe") for s in "pn"]
     o.q[:, low] = q[i][:, low]
+    # (Off the grass as he lets it go.)
+    o.h[:, 1] += 0.075 * np.exp(-((np.arange(n) - 7.5) / 3.0) ** 2)
     # shoulders have further to come round when he is going away from his arm
-    o.lean("spine", Y, [(0, 0.35 * way), (8, 0.1 * way), (n - 1, 0)])
+    o.lean("spine", Y, [(0, 0.45 * way), (8, 0.1 * way), (n - 1, 0)]).lean("spine", Z, [(0, 0), (4, -0.16 * way), (12, -0.10 * way), (n - 1, 0)])
     return o.out()
 
 
@@ -219,10 +233,15 @@ def qbPitch():
                    (14, dict(e="io")), (27, dict(e="io", h=(0, 0.50, 0), t=(0.06, 0, -0.2), b=(0.02, 0, 0), n=(0.18, ANK, -0.02, 0, 0.3), l=(0.27, 0.57, 0.05), r=(0.27, 0.57, 0.05)))], tight=1.4).out()
 
 
-import acheer  # noqa: E402
+import acheer, amoves  # noqa: E402
 
-for f_ in acheer.MOVES.values():
-    raw(f_)
+for M_ in (acheer, amoves):
+    for k_, f_ in M_.MOVES.items():
+        f_.__name__ = k_
+        raw(f_)
+import atackle  # noqa: E402
+
+atackle.fight = fight
 
 
 # ── kicks: a long last step, thrown right back, and the leg up past his face mask. The ball leaves at frame 7 ───────────
@@ -241,7 +260,7 @@ def kkPunt():
     return stand.kick(42, 0.48, 1.0, True)
 
 
-GR = {"slide", *line.GROUND, *receive.GROUND, *tackle.ALL}
+GR = {"slide", *atackle.ALL, *line.GROUND, *receive.GROUND, *tackle.ALL}
 
 
 def make(part=0, of=1):
@@ -255,10 +274,10 @@ def make(part=0, of=1):
         for k, f in M.MOVES.items():
             if k not in astand.MOVES:
                 jobs[k] = (lambda f=f: [f()], open(M.__file__, encoding="utf8").read())
-    for k, f in tackle.ALL.items():
-        jobs[k] = (lambda f=f: tackle.men(*f()), open(tackle.__file__, encoding="utf8").read())
+    for k, f in {**tackle.ALL, **atackle.ALL}.items():
+        jobs[k] = (lambda f=f, k=k: atackle.stop(k, tackle.men(*f())), open(tackle.__file__, encoding="utf8").read() + open(atackle.__file__, encoding="utf8").read())
     for k, f in MOVES.items():
-        jobs[k] = (lambda f=f: (lambda r: r if isinstance(r, list) else [r])(f()), src + "".join(open(os.path.join(HERE_F, x), encoding="utf8").read() for x in ("act.py", "astand.py", "acheer.py", "stand.py")))
+        jobs[k] = (lambda f=f: (lambda r: r if isinstance(r, list) else [r])(f()), src + "".join(open(os.path.join(HERE_F, x), encoding="utf8").read() for x in ("act.py", "astand.py", "acheer.py", "stand.py", "amoves.py")))
     out = {}
     for i, (k, (f, s)) in enumerate(jobs.items()):
         if i % of != part:

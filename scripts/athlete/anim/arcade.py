@@ -64,6 +64,56 @@ class Arc(Reach):
             self.arm(s, c + rot(g, at - JP[ID["chest"]]), mul(g, t), rot(g, po))
         return self
 
+    # His head: its middle (standing) and how far it reaches across, up and forward.
+    HEAD, WIDE = np.array([0, 0.955, 0.008]), np.array([0.088, 0.112, 0.10])
+
+    def into(self, p, r):
+        """How deep something `r` thick at p is in his head, and the way out of it."""
+        G, P = fk(self.q, self.h)
+        h = ID["head"]
+        l = rot(inv(G[:, h]), p - P[:, h]) + JP[h] - self.HEAD
+        d = np.maximum(np.linalg.norm(l / self.WIDE, axis=1), 1e-3)
+        out = norm(l / self.WIDE**2 + np.array([0, 0, 1e-4]))
+        return (1 - d) * 0.095 + r, rot(G[:, h], out)
+
+    def carry(self, s, keys, until, free, ease, body, own=False):
+        # The ball goes round his face, hands and all, and is let go exactly where it was.
+        if not getattr(self, "clear", False):
+            self.clear = True
+            u = min(getattr(self, "until", self.n - 1), self.n - 1)
+            hold = np.clip((u - np.arange(self.n)) / 3, 0, 1)
+            was = self.ball.copy()
+            for _ in range(4):
+                deep, way = self.into(self.ball, 0.098)
+                way = norm(way * [1, 0.6, 1] + [0, 0, 0.25])
+                k = smooth(np.maximum(deep, 0), 1.2) * hold
+                self.ball = self.ball + way * k[:, None] * 1.15
+            # (Never further than his arms go.)
+            d = self.ball - was
+            l = np.linalg.norm(d, axis=1, keepdims=True)
+            self.ball = was + d * np.minimum(1, 0.13 / np.maximum(l, 1e-6))
+        return super().carry(s, keys, until, free, ease, body, own)
+
+    def arm(self, s, at, turn, pole):
+        """Elbows out of the way of his face, and a free hand round it."""
+        x = 1 if s == "p" else -1
+        at, pole = np.array(at, float), norm(np.array(np.broadcast_to(pole, at.shape), float))
+        held = getattr(self, "clear", False)
+        super().arm(s, at, turn, pole)
+        for _ in range(5):
+            _, P = fk(self.q, self.h)
+            a, b = P[:, ID["fore" + s]], P[:, ID["hand" + s]]
+            deep = np.max([self.into(a + (b - a) * u, 0.034)[0] for u in (0.35, 0.6, 0.85)], 0)
+            hand, way = self.into(b, 0.036)
+            if max(deep.max(), hand.max()) <= 0.002:
+                break
+            k = np.clip(smooth(np.maximum(deep, 0), 1.2) / 0.03, 0, 1)[:, None]
+            pole = norm(pole + np.array([x * 1.0, -0.1, 0.1]) * k * 0.7)
+            free = 1 - self.grip[:, 0 if s == "p" else 1] if held else np.ones(self.n)
+            at = at + norm(way + [x * 0.3, 0, 0.1]) * (smooth(np.maximum(hand, 0), 1.0) * free)[:, None]
+            super().arm(s, at, turn, pole)
+        return self
+
     def body(self, hips, spine, chest, loop=True):
         """hips: (when, x, y, z, bows, turns left, tips right). spine, chest: (when, bows, turns left, tips right)."""
         c = ring if loop else curve
@@ -103,6 +153,25 @@ class Arc(Reach):
         q[:, f] = mul(inv(g[:, ID["shin" + s]]), want)
         q[:, ID["toe" + s]] = axis(np.cross(norm(np.array([fwd[0], 0, fwd[2]])), Y), np.clip(pit - 0.35, 0, 0.6))
         self.q = q
+
+    def pivot(self, s, at, pit, turn):
+        """The ankle of a foot that comes up on its toes: the toes stay where the flat foot has them. at: where it would be flat."""
+        x = 1 if s == "p" else -1
+        v = JP[ID["toe" + s]] - JP[ID["foot" + s]]
+        yaw = axis(Y, np.asarray(turn) + x * 0.22 - np.arctan2(v[0], v[2]))
+        on = rot(axis(Y, np.asarray(turn) + x * 0.22), rot(axis(X, pit), np.tile([0, v[1], np.hypot(v[0], v[2])], (self.n, 1))))
+        k = np.clip(1 - (at[:, 1] - 0.0418) / 0.03, 0, 1)[:, None]
+        return at + (rot(yaw, np.tile(v, (self.n, 1))) - on) * k
+
+    def footing(self, most=0.12):
+        """Which feet are down: toes on the floor and not going anywhere."""
+        _, P = fk(self.q, self.h)
+        self.c[:] = 0
+        for k, s in enumerate("pn"):
+            t = P[:, ID["toe" + s]]
+            v = np.linalg.norm(np.gradient(t[:, [0, 2]], axis=0), axis=1) * 30
+            self.c |= ((t[:, 1] < t[:, 1].min() + 0.012) & (v < most)).astype(self.c.dtype) << k
+        return self
 
     def look(self, at, w=0.95):
         self.head([(0, at)], w)
@@ -164,10 +233,10 @@ def stride(T, v, duty, front, rear, kick, knee, hip, bob, lean, twist, fwd, back
 
 def loops():
     o = {}
-    o["a_walk"] = stride(0.92, 0.80, 0.60, 0.23, 0.25, 0.10, 0.08, 0.505, 0.014, 0.20, 0.26, (-0.15, 0.62, 0.22), (-0.21, 0.55, -0.12), roll=0.07)
-    o["a_jog"] = stride(0.70, 1.45, 0.45, 0.20, 0.27, 0.17, 0.13, 0.485, 0.024, 0.36, 0.36, (-0.15, 0.80, 0.21), (-0.26, 0.60, -0.15))
-    o["a_run"] = stride(0.60, 2.3, 0.39, 0.21, 0.33, 0.27, 0.20, 0.475, 0.030, 0.54, 0.46, (-0.12, 0.90, 0.21), (-0.28, 0.62, -0.22))
-    o["a_sprint"] = stride(0.54, 3.2, 0.36, 0.25, 0.40, 0.36, 0.28, 0.465, 0.034, 0.74, 0.52, (-0.11, 0.95, 0.20), (-0.28, 0.66, -0.26))
+    o["a_walk"] = stride(0.92, 0.80, 0.53, 0.23, 0.25, 0.10, 0.08, 0.505, 0.014, 0.20, 0.26, (-0.15, 0.62, 0.22), (-0.21, 0.55, -0.12), roll=0.07)
+    o["a_jog"] = stride(0.70, 1.45, 0.48, 0.20, 0.27, 0.17, 0.13, 0.485, 0.024, 0.36, 0.36, (-0.15, 0.80, 0.21), (-0.26, 0.60, -0.15))
+    o["a_run"] = stride(0.60, 2.3, 0.42, 0.21, 0.33, 0.27, 0.20, 0.475, 0.030, 0.54, 0.46, (-0.12, 0.90, 0.21), (-0.28, 0.62, -0.22))
+    o["a_sprint"] = stride(0.54, 3.2, 0.37, 0.25, 0.40, 0.36, 0.28, 0.465, 0.034, 0.74, 0.52, (-0.11, 0.95, 0.20), (-0.28, 0.66, -0.26))
     # backing up: on his toes, seat down, hands out in front
     n = 20
     m = Arc(n)
@@ -193,15 +262,14 @@ def side(n, v, hip, lean, wide, right, left):
     m.body([(0.0, 0.02, hip + 0.012, -0.06, lean, 0, -0.05), (0.3, 0.0, hip - 0.012, -0.06, lean, 0, 0.05), (0.6, -0.02, hip + 0.016, -0.06, lean, 0, 0.03), (0.85, 0.0, hip + 0.006, -0.06, lean, 0, -0.02)], [(0, lean * 0.35, 0, 0.02), (0.5, lean * 0.35, 0, -0.04)], [(0, 0.03, 0, 0)])
     w = wide
     y = 0.0418
-    R = 0.55 * v * n / 30 / 2
-    m.feet({"p": [(0.0, w + R, y, 0.02, 0.0), (0.28, w, y, 0.02, 0.0), (0.55, w - R, y, 0.02, 0.3), (0.76, w + R * 0.35, y + 0.07, 0.03, 0.2), (0.9, w + R * 1.05, y + 0.04, 0.02, -0.1)],
-            "n": [(0.08, w - R * 0.4, y + 0.06, -0.02, 0.3), (0.22, w - R * 1.05, y + 0.03, -0.02, 0.1), (0.3, w - R, y, -0.02, 0.0), (0.58, w, y, -0.02, 0.0), (0.85, w + R, y, -0.02, 0.55)]})
+    # One foot down for each half, like the strides ahead, so the two mix without a foot being asked for two things at once: the right
+    # pushes out behind him, the left lands wide and he is drawn over it.
+    R = 0.5 * v * n / 30 / 2
+    m.feet({"n": [(0.0, w - R, y, -0.02, 0.0), (0.25, w, y, -0.02, 0.0), (0.5, w + R, y, -0.02, 0.5), (0.66, w + R * 0.5, y + 0.075, -0.02, 0.5), (0.86, w - R * 0.8, y + 0.05, -0.02, 0.1)],
+            "p": [(0.5, w + R, y, 0.02, -0.05), (0.75, w, y, 0.02, 0.0), (0.0, w - R, y, 0.02, 0.3), (0.16, w - R * 0.6, y + 0.075, 0.03, 0.4), (0.36, w + R * 0.85, y + 0.05, 0.02, 0.0)]})
     m.arms(right, left, True)
     m.look((0.5, 0.8, 5))
-    # (Started where his right foot lands, like the strides ahead, so the two mix.)
-    o = m.out(True, (v, 0.0))
-    k = round(n * 0.3)
-    return dict(o, **{a: np.roll(o[a], -k, 0) for a in "qhc"})
+    return m.out(True, (v, 0.0))
 
 
 # ── standing ────────────────────────────────────────────────────────────────
@@ -338,7 +406,7 @@ def balls(L):
     o["hset"] = dribble(base, 18, (0.12, 0.42, 0.72), (-0.36, 0.43, 0.16), 0.09, SHIELD, tilt=0.10)
     n = lambda k: len(L[k]["q"])
     # (With the ball he walks and jogs down in a crouch, not up on his toes.)
-    L = {**L, "a_walk": stride(0.92, 0.80, 0.60, 0.23, 0.25, 0.08, 0.06, 0.455, 0.012, 0.34, 0.20, GUARD_R[0][1], GUARD_R[0][1], wide=0.12), "a_jog": stride(0.70, 1.45, 0.45, 0.23, 0.29, 0.17, 0.13, 0.45, 0.02, 0.44, 0.28, GUARD_R[0][1], GUARD_R[0][1], wide=0.105)}
+    L = {**L, "a_walk": stride(0.92, 0.80, 0.53, 0.23, 0.25, 0.08, 0.06, 0.455, 0.012, 0.34, 0.20, GUARD_R[0][1], GUARD_R[0][1], wide=0.12), "a_jog": stride(0.70, 1.45, 0.48, 0.23, 0.29, 0.17, 0.13, 0.45, 0.02, 0.44, 0.28, GUARD_R[0][1], GUARD_R[0][1], wide=0.105)}
     o["b_walk"] = dribble(L["a_walk"], n("a_walk"), (0.05, 0.30, 0.55), (-0.31, 0.46, 0.19), 0.09, SHIELD, tilt=0.08)
     o["b_jog"] = dribble(L["a_jog"], n("a_jog"), (0.02, 0.34, 0.66), (-0.30, 0.48, 0.27), 0.09, SHIELD, tilt=0.08)
     run = [(0.0, (-0.13, 0.78, 0.29), (0.25, 0.8, 0.5), (0.9, -0.2, 0.2), (-0.75, -0.7, -0.2)), (0.5, (-0.27, 0.64, -0.10), (0.1, -0.2, 0.95), (0.95, 0.1, 0.1), (-0.6, 0.1, -0.95))]

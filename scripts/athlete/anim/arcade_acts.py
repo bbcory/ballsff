@@ -12,6 +12,7 @@ from bodymath import *
 from hoops import curve
 from rim import AFTER, BOTH, FREE, OUTR, X, Y, Z, flip
 
+SLAM = [False]
 big = lambda v, k, most=0.62: float(np.clip(v * k, -most, most))
 LEGS = {k: ((a[0] * 1.45, a[1] * 1.22 + 0.02, a[2] * 1.45), pa, (b[0] * 1.45, b[1] * 1.22 + 0.02, b[2] * 1.45), pb, o) for k, (a, pa, b, pb, o) in rim.LEGS.items()}
 
@@ -46,15 +47,22 @@ def plant(m, s, x, keys, turn, n, L, N):
 def finish(C, base, L, Rl, N, E, ball, right, left, legs, hips=(), spine=(), chest=(), at=(), lead="n", ends="snap", rests=None, off="out", look=(0, 1.35, 0.9), land="soft", low=0.475, two=False, own=False, hold=2, still=False):
     """Takes what rim.finish takes."""
     n = E + 1
+    if SLAM[0]:
+        # Cocked early, held there, then all of it at once: what came evenly before the rim comes in the last few frames.
+        u = lambda g: (g - L) / (Rl - L)
+        late = lambda g: g if not L < g < Rl else L + (Rl - L) * (u(g) * 0.86 if u(g) < 0.56 else 0.48 + 0.52 * ((u(g) - 0.56) / 0.44) ** 0.62)
+        ball = [(late(g), (p[0], p[1], p[2] * (1.4 if p[2] < 0 else 1))) for g, p in ball]
+        spine, chest = [[(late(k[0]), *k[1:]) for k in ks] for ks in (spine, chest)]
+        right, left = [(([(late(k[0]), *k[1:]) for k in v[0]], v[1]) if v else v) for v in (right, left)]
     yaw = [(k[0], k[2]) for k in hips] or [(0, 0)]
     turn = curve(yaw, n)[:, 0]
     bow = curve([(k[0], big(k[1], 1.4)) for k in hips] or [(0, 0)], n)[:, 0]
     tip = curve([(k[0], big(k[3], 1.7)) for k in hips] or [(0, 0)], n)[:, 0]
     path = curve(at, n) if at else np.zeros((n, 3))
     if two or still:
-        ks = [(0, 0.44, 0.30), (L * 0.55, 0.375, 0.42), (L, 0.545, 0.05)]
+        ks = [(0, 0.45, 0.28), (L - 7, 0.44, 0.30), (L - 3, 0.335 if 8 < L <= 10 else 0.42, 0.52 if 8 < L <= 10 else 0.3), (L, 0.545, 0.05)]
     else:
-        ks = [(0, 0.475, 0.30), (L - 5, 0.455, 0.34), (L - 3, 0.445, 0.24), (L, 0.55, 0.02)]
+        ks = [(0, 0.475, 0.30), (L - 7, 0.46, 0.32), (L - 3, 0.375, 0.42), (L, 0.55, 0.0)]
     ks += [(L + 4, 0.562, 0.0), (N - 1, 0.55, 0.06), (N + 4, 0.385, 0.42), (N + 8, 0.43, 0.32), (E, 0.455, 0.25)]
     body = curve([(k[0], k[1:]) for k in ks], n)
     back = curve([(0, -0.03), (L, 0), (N, 0), (N + 4, -0.085), (E, -0.05)], n)[:, 0]
@@ -84,9 +92,30 @@ def finish(C, base, L, Rl, N, E, ball, right, left, legs, hips=(), spine=(), che
     if abs(turn[N:]).max() > 0.05:
         done = [g for g in range(N, n) if abs(turn[g:] - turn[-1]).max() < 0.03]
         m.c[N : done[0] if done else n] = 0
+    # The wind-up: the ball swung down past his knee as he sinks, and up with him. (The ones with steps have their own.)
+    if L <= 10 and L > 8:
+        # (Down in front of him if both hands go up with it; by his knee if one does, and the other lets go of it first.)
+        side = 0.0 if left and right and min(left[1], right[1]) > L else -0.17
+        if side and left:
+            left = (left[0], 0)
+        first = ball[0][1]
+        rest_ = [(g, p_) for g, p_ in ball if g >= L]
+        go_ = np.array(rest_[0][1], float)
+        low_ = np.array([side * 1.25, 0.45, 0.16]) if side else np.array([0, 0.47, 0.33])
+        way_ = low_ + (go_ - low_) * 0.36
+        ball = [(0, first), (L - 8, (first[0] + side * 0.5, min(first[1], 0.52), 0.20)), (L - 5, tuple(low_)), (L - 3, (way_[0], way_[1] - 0.04, max(way_[2], 0.22))), *rest_]
+        if not side:
+            left, right = [([(0, BOTH, rim.HIPR), (L - 4, BOTH, OUTR), *[k for k in v[0] if k[0] >= L - 1]], v[1]) for v in (left, right)]
+        spine = [(0, 0.12, 0, 0), (L - 4, 0.24, side * 1.2, -side * 0.6), *[k for k in spine if k[0] >= L]]
+        m.q[:, ID["spine"]] = mul(axis(Y, curve([(0, 0), (L - 4, side * 1.6), (L, 0), (n - 1, 0)], n)[:, 0]), m.q[:, ID["spine"]])
     # the ball swung wider on its way, and let go exactly where it was
     far = lambda g: 1 + 0.12 * np.clip(min(g, Rl - g) / 4, 0, 1)
-    m.ballpath([*[(g, (p[0] * far(g), p[1], p[2] * far(g))) for g, p in ball], (E, ball[-1][1])], Rl)
+    # (Bent over it to load, he has it under his chin and not in it.)
+    if two or still:
+        ball = [(g, (p[0], p[1] - 0.17 if g < L * 0.75 and 0.64 < p[1] < 0.78 else p[1], p[2])) for g, p in ball]
+    # (Past his face it is held well out in front of it.)
+    out_ = lambda g, p: max(p[2] * far(g), 0.27) if 0.8 < p[1] < 1.12 and p[2] > 0.1 and abs(p[0]) < 0.14 and g < Rl - 3 and abs(turn).max() < 1 else p[2] * far(g)
+    m.ballpath([*[(g, (p[0] * far(g), p[1], out_(g, p))) for g, p in ball], (E, ball[-1][1])], Rl)
     if own:
         m.ball = rot(axis(Y, turn), m.ball)
     for s, spec in (("n", right), ("p", left)):
@@ -213,8 +242,12 @@ def make(C):
     rim.rest = lambda x: (flip(READY[0]) if x > 0 else READY[0], flip(READY[1]) if x > 0 else READY[1], flip(READY[2]) if x > 0 else READY[2])
     acts.REST = ((-0.21, 0.62, 0.17), *READY[1:])
     try:
-        o = {**rim.dunks(C), **rim.layups(C), **acts.air(C), **acts.floor_d(C), **acts.cheers(C)}
+        SLAM[0] = True
+        o = rim.dunks(C)
+        SLAM[0] = False
+        o = {**o, **rim.layups(C), **acts.air(C), **acts.floor_d(C), **acts.cheers(C)}
     finally:
+        SLAM[0] = False
         rim.finish, rim.rest, acts.body, acts.leap, acts.hands, acts.READY, acts.REST = keep
     was = {k: o[k].get("marks") for k in o}
     o.update(cheers())

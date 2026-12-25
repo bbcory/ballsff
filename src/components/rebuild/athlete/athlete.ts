@@ -14,8 +14,9 @@ import { BODIES, BONES, CLIPS, FILES, JOINTS, PARENT, type Move as SharedMove } 
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { ARCADE, ARCADE_FILE } from "./arcade-moves-data";
 import { ArcadeWalk } from "./arcade-walk";
+import { likeOf, packClip } from "./packs";
 import { FOOTBALL_KEEP } from "./football-data";
-import { arcadeFootball, footballFile, footballRows, gaits, type SetMove } from "./football-set";
+import { arcadeFootball, footballFile, footballRows, gaits, strideOf, strideRate, type SetMove } from "./football-set";
 
 /** The shared moves. A sport's own come on top (AnyMove). */
 export type Move = SharedMove;
@@ -66,9 +67,20 @@ function decode(b: ArrayBuffer, sport: Sport): BodyData {
 const table: Record<string, { n: number; o: number; loop: boolean; b?: number }> = { ...CLIPS };
 /** The arcade moves (docs/arcade-style.md), in their own file: basketball loads those or the ones above, never both. */
 let arcade: Int16Array | null = null;
-const clipOf = (id: AnyMove, arc = false) => (arc ? ARCADE[id]! : table[id]!);
+interface Clip {
+  n: number;
+  o: number;
+  loop: boolean;
+  b?: number;
+  marks?: readonly number[];
+  hands?: string;
+  /** Its own frames (a move from a pack: packs.ts). Otherwise they are in the one big file. */
+  A?: Int16Array;
+}
+/** (A pack's move that isn't here is the core move it is like. Whoever picks asks packs.ts `ready` first; this is the net under that.) */
+const clipOf = (id: AnyMove, arc = false): Clip => packClip(id, arc ? "nba" : "nfl") ?? (arc ? (ARCADE[id] ?? ARCADE[likeOf(id, "nba")]!) : (table[id] ?? table[likeOf(id, "nfl")]!));
 /** A basketball move's frames and marks, in whichever set is in use. */
-export const infoOf = (id: Move) => (arcade ? ARCADE[id]! : CLIPS[id]) as { n: number; marks?: readonly number[] };
+export const infoOf = (id: Move) => (arcade ? clipOf(id, true) : CLIPS[id]) as { n: number; marks?: readonly number[]; hands?: string };
 /** Whether basketball's players move the arcade way. */
 export const arcadeMoves = () => !!arcade;
 let football = false;
@@ -104,7 +116,8 @@ function footballMoves(b: ArrayBuffer) {
         const [x, y, z] = [now[j * 3]! / 2047, now[j * 3 + 1]! / 2047, now[j * 3 + 2]! / 2047];
         all.set([x * 32767, y * 32767, z * 32767, Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z)) * 32767], o + bone * 4);
       });
-      for (let k = 0; k < 3; k++) all[o + NB * 4 + k] = now[K.length * 3 + k]! * 5;
+      // (A long dive goes a little further than these numbers can: past the end they would come out on the other side of him.)
+      for (let k = 0; k < 3; k++) all[o + NB * 4 + k] = clamp(now[K.length * 3 + k]! * 5, -32767, 32767);
       all[o + NB * 4 + 3] = feet;
       // The frames between.
       const a = to + was * SIZE;
@@ -291,6 +304,7 @@ const SHAPES = {
   easy: [0.1, 0.15, 0.26, 0.36, 0.34, 0.44, 0.42, 0.5, 0.48, 0.55, 0],
   fist: [0.45, 0.5, 0.75, 0.95, 0.85, 1.05, 0.95, 1.1, 1, 1.1, 0],
   open: [-0.15, 0, 0.02, 0.08, 0.03, 0.08, 0.04, 0.1, 0.06, 0.12, 0.6],
+  point: [0.45, 0.5, 0.02, 0.05, 1, 1.1, 1, 1.1, 1, 1.1, 0],
   ball: [-0.25, 0.1, 0.04, 0.2, 0.02, 0.2, 0.05, 0.2, 0.1, 0.2, 1],
 } as const;
 export type HandShape = keyof typeof SHAPES;
@@ -433,7 +447,7 @@ const POSE = NB * 4 + 5;
 /** Adds `w` of a move at `u` (0…1) into a pose. `ref` keeps rotations on the same side so they average. */
 function add(out: Float32Array, id: AnyMove, u: number, w: number, mirror: boolean, arc = false) {
   const c = clipOf(id, arc);
-  const A = (arc ? arcade : moves)!;
+  const A = c.A ?? (arc ? arcade : moves)!;
   let i: number;
   let j: number;
   let f: number;
@@ -519,6 +533,40 @@ const fists = () => (fist ??= ([["stand"], ["run"]] as const).map(([id]) => {
   return p;
 }) as [Float32Array, Float32Array]);
 
+/** A thick part of him: on which joint, from where, which way and how far it runs, and how thick it is across and through at
+ *  each end (that joint's own space, heights). Measured from the arcade body (scripts/athlete/bar.ts). */
+type Solid = { on: number; at: THREE.Vector3; up: THREE.Vector3; long: number; x: readonly [number, number]; z: readonly [number, number] }[];
+/** How far the middle of a hand is from what it lies on. */
+const HAND_IN = 0.012;
+function solidOf(b: Build, pads: boolean): Solid {
+  const at = jointsOf(b);
+  const leg = pads ? ([0.078, 0.06] as const) : ([0.083, 0.088] as const);
+  const [w, d] = pads ? [0.142, 0.088] : [0.132, 0.086];
+  const thighs = [BI.thighp, BI.thighn].map((on) => {
+    const up = at[on + 1]!.clone().sub(at[on]!);
+    const long = up.length();
+    const r = [leg[0] * b.legs, leg[1] * b.legs] as const;
+    return { on, at: new THREE.Vector3(), up: up.divideScalar(long), long, x: r, z: r };
+  });
+  const Y = new THREE.Vector3(0, 1, 0);
+  return [
+    ...thighs,
+    { on: BI.hips, at: new THREE.Vector3(0, 0, 0), up: Y, long: 0.09, x: [0.128 * b.waist, 0.122 * b.waist], z: [0.08 * b.waist, 0.076 * b.waist] },
+    { on: BI.chest, at: new THREE.Vector3(0, -0.03, 0.005), up: Y, long: 0.12, x: [w * 0.92 * b.chest, w * b.chest], z: [d * 0.95 * b.chest, d * b.chest] },
+    pads ? { on: BI.head, at: new THREE.Vector3(0, 0.055, 0.004), up: Y, long: 0.02, x: [0.083, 0.083], z: [0.086, 0.086] } : { on: BI.head, at: new THREE.Vector3(0, 0.04, 0.014), up: Y, long: 0.035, x: [0.064, 0.064], z: [0.072, 0.072] },
+  ];
+}
+const _k0 = new THREE.Vector3();
+const _k1 = new THREE.Vector3();
+const _k2 = new THREE.Vector3();
+const _k3 = new THREE.Vector3();
+const _k4 = new THREE.Vector3();
+const _k5 = new THREE.Vector3();
+/** How quickly a hand is eased out of him (a second). */
+const OUT_FAST = 20;
+const _km = new THREE.Matrix4();
+const NO_HANDS = [false, false] as const;
+
 export interface Going {
   dt: number;
   /** Speed forward and to his left, heights a second, and how hard he is speeding up either way. */
@@ -548,6 +596,8 @@ export interface Going {
   arcade?: "light" | "heavy" | null;
   /** Basketball: which standing loop he settles into (or the ordinary one). */
   stand?: Move;
+  /** The arcade way: which standing dribble. */
+  handle?: string;
 }
 
 // ── a figure of the pose a sport wants ──────────────────────────────────────
@@ -625,6 +675,7 @@ export class Athlete {
   private held = [false, false];
   /** A small step to catch his feet up (0 = none, else how far through it), and where it began. */
   private hop = [0, 0];
+  private clear = [0, 0];
   private hopOff = [new THREE.Vector3(), new THREE.Vector3()];
   private going = 0;
   private off = [new THREE.Vector3(), new THREE.Vector3()];
@@ -636,6 +687,12 @@ export class Athlete {
   private sunk = 0;
   /** How high the ground is under his shoes, against the recording (cleats, thicker soles). */
   lift = 0;
+  /** How thick he is, for keeping his hands out of himself (arcade). */
+  private solid: Solid | null = null;
+  /** The same for an arcade football player: pads, pants and a helmet. */
+  pad(build: Build) {
+    this.solid = solidOf(build, true);
+  }
 
   constructor(
     readonly H: number,
@@ -646,6 +703,7 @@ export class Athlete {
     private readonly arc = false,
   ) {
     this.at = jointsOf(build);
+    this.solid = arc ? solidOf(build, false) : null;
     BONES.forEach((_, i) => {
       const b = new THREE.Bone();
       const pa = PARENT[i]!;
@@ -695,7 +753,7 @@ export class Athlete {
       this.cut = { p: this.pose.slice(), t: 0, at: this.spot(), world: !!this.ground };
     }
     // (Arcade poses are further apart: a little longer from one into the next, or his hands snap across.)
-    const slow = this.arc ? 1.6 : 1;
+    const slow = this.solid ? 1.6 : 1;
     this.one = { id, t: 0, T, from: o.from ?? 0, to: o.to ?? 1, mirror: o.mirror ?? false, k: 0, in: (o.in ?? 0.1) * slow, out: (o.out ?? 0.16) * slow, hold: o.hold ?? false, at: -1, top: o.top ?? false, far: o.far ?? 1 };
   }
   stop() {
@@ -755,7 +813,7 @@ export class Athlete {
   holding(): [number, number] | null {
     const o = this.one;
     const c = o && clipOf(o.id, this.arc);
-    const A = this.arc ? arcade : moves;
+    const A = c?.A ?? (this.arc ? arcade : moves);
     if (!o || !c || c.b === undefined || !A) return null;
     const f = Math.round((o.at >= 0 ? o.at : mix(o.from, o.to, clamp(o.t / o.T, 0, 1))) * (c.n - 1));
     if (A[c.b + f * 5 + 1]! < 0) return null;
@@ -766,7 +824,7 @@ export class Athlete {
   ballIn(out: THREE.Vector3): boolean {
     const o = this.one;
     const c = o && clipOf(o.id, this.arc);
-    const A = this.arc ? arcade : moves;
+    const A = c?.A ?? (this.arc ? arcade : moves);
     if (!o || !c || c.b === undefined || !A) return false;
     const p = (o.at >= 0 ? o.at : mix(o.from, o.to, clamp(o.t / o.T, 0, 1))) * (c.n - 1);
     const i = Math.min(c.n - 2, Math.floor(p));
@@ -801,6 +859,10 @@ export class Athlete {
       this.bases.push({ id, mirror, u: phase, k: 0, rate, out: false });
     }
   }
+  /** Puts the pose he holds at a spot of its own (0…1): two men locked together keep the same time. */
+  beat(u: number) {
+    for (const b of this.bases) b.u = u;
+  }
   /** How much his legs are walking and not standing in that pose. */
   private afoot = 0;
   /** Bows him further forward when he runs (radians): a back runs lower than a lineman. */
@@ -812,8 +874,7 @@ export class Athlete {
   private stride = 0;
   private ways: { id: AnyMove; mirror: boolean; k: number }[] = [];
   private gallop(P: Float32Array, g: Going, vf: number, vl: number, w: number) {
-    const { of, rate } = gaits(vf, vl, g.arcade === "heavy", g.low);
-    this.stride = (this.stride + rate * g.dt) % 1;
+    const { of, v } = gaits(vf, vl, g.arcade === "heavy", g.low);
     // (From one way of going into another over a few frames: a man being pushed about changes his mind all the time.)
     const e = g.snap || this.calm >= 1 ? 1 : 1 - Math.exp(-9 * g.dt);
     for (const m of this.ways) m.k *= 1 - e;
@@ -824,6 +885,7 @@ export class Athlete {
     }
     this.ways = this.ways.filter((m) => m.k > 0.004);
     const sum = this.ways.reduce((s, m) => s + m.k, 0);
+    this.stride = (this.stride + strideRate(v, this.ways.reduce((s, m) => s + strideOf(m.id) * m.k, 0) / sum) * g.dt) % 1;
     for (const m of this.ways) add(P, m.id, this.stride, (w * m.k) / sum, m.mirror);
   }
   /** 0 = moving, 1 = standing where he is. */
@@ -849,8 +911,8 @@ export class Athlete {
     let ang = v > 0.05 ? Math.atan2(g.vl, g.vf) : 0;
     if (Math.abs(ang) > 1.95) ang = ang > 0 ? ang - Math.PI : ang + Math.PI;
     const open = g.low ? smooth((v - 1.7) / 0.5) : smooth((v - 0.55) / 0.5);
-    const want = clamp(ang, -1.15, 1.15) * 0.88 * open;
-    this.twist += (want - this.twist) * ease(10);
+    const want = clamp(ang, -1.15, 1.15) * (g.arcade ? 1 : 0.88) * open;
+    this.twist += (want - this.twist) * ease(g.arcade ? 15 : 10);
     const [c, s] = [Math.cos(this.twist), Math.sin(this.twist)];
 
     // Standing still for a moment: he settles. Anything else and he goes, from exactly the pose he is in.
@@ -869,7 +931,7 @@ export class Athlete {
     if (!walk) {
       // (The arcade way he stands, goes and stops all in one: arcade-walk.ts.)
       this.strides ??= new ArcadeWalk(g.seed, (o, id, u, w, flip) => add(o, id as AnyMove, u, w, flip, true));
-      P.set(this.strides.step({ dt: g.dt, vl: g.vl * c - g.vf * s, vf: g.vl * s + g.vf * c, al: g.al * c - g.af * s, af: g.al * s + g.af * c, low: g.low, ball: g.ball, snap: g.snap, hand: this.hand, safe: g.safe ?? this.hand, stand: g.stand ?? "idle", clock: g.clock, seed: g.seed }));
+      P.set(this.strides.step({ dt: g.dt, vl: g.vl * c - g.vf * s, vf: g.vl * s + g.vf * c, al: g.al * c - g.af * s, af: g.al * s + g.af * c, low: g.low, ball: g.ball, snap: g.snap, hand: this.hand, safe: g.safe ?? this.hand, stand: g.stand ?? "idle", handle: g.handle ?? "hset", clock: g.clock, seed: g.seed }));
     } else if (k < 1 && g.arcade) this.gallop(P, g, g.vl * s + g.vf * c, g.vl * c - g.vf * s, 1 - k);
     else if (k < 1) {
       const m = walk.step({ dt: g.dt, vl: g.vl * c - g.vf * s, vf: g.vl * s + g.vf * c, al: g.al * c - g.af * s, af: g.al * s + g.af * c, turn, rate: g.rate ?? 10, hip: g.low ? 0.435 + 0.09 * smooth((-g.vf / Math.max(v, 0.2) - 0.35) / 0.4) : g.ball ? (v < 0.2 ? 0.485 : 0.505) : v > 1.8 ? 0.53 : 0.547, ball: g.ball, snap: g.snap, ...(g.ball && g.safe ? { hand: this.hand, loose: this.flight, safe: g.safe } : {}) });
@@ -917,11 +979,11 @@ export class Athlete {
     if (this.bases.length) {
       // Legs only while he is on the spot: moving, his feet are the recording's.
       // (Eased, or a man being pushed about would have two pairs of feet.)
-      this.afoot += (smooth((v - 0.14) / 0.34) - this.afoot) * ease(5);
+      this.afoot += (smooth(g.arcade ? (v - 0.06) / 0.16 : (v - 0.14) / 0.34) - this.afoot) * ease(g.arcade ? 9 : 5);
       const feet = 1 - this.afoot;
       for (const b of this.bases) {
         b.u += (g.dt * b.rate) / lengthOf(b.id, this.arc);
-        b.k = g.snap && !b.out ? 1 : clamp(b.k + (b.out ? -g.dt / 0.22 : g.dt / 0.26), 0, 1);
+        b.k = g.snap && !b.out ? 1 : clamp(b.k + (b.out ? -g.dt / 0.22 : g.dt / (g.arcade ? 0.4 : 0.26)), 0, 1);
         _one.fill(0);
         add(_one, b.id, b.u, 1, b.mirror, this.arc);
         blendPose(P, _one, smooth(b.k), smooth(b.k) * feet);
@@ -962,7 +1024,7 @@ export class Athlete {
         const kb = o.top ? o.k * this.below : o.k;
         _one.fill(0);
         const at = o.at >= 0 ? o.at : mix(o.from, o.to, clamp(u, 0, 1));
-        if (this.arc ? ARCADE[o.id]!.marks : o.id in CLIPS && "marks" in CLIPS[o.id as Move]) addSmooth(_one, o.id, at, o.mirror, this.arc);
+        if (this.arc ? clipOf(o.id, true).marks : o.id in CLIPS && "marks" in CLIPS[o.id as Move]) addSmooth(_one, o.id, at, o.mirror, this.arc);
         else add(_one, o.id, at, 1, o.mirror, this.arc);
         // (The recorded spin travels; here the game moves him.)
         if (o.id === "spin") _one[NB * 4] = _one[NB * 4 + 2] = 0;
@@ -1115,9 +1177,9 @@ export class Athlete {
       if (snap) off.set(0, (this.hop[s] = 0), 0);
       if (this.hop[s]! > 0 && planted) {
         // Catching up: the foot comes off the floor and lands a little past where it belongs.
-        const u = Math.min(1, this.hop[s]! + dt / 0.25);
+        const u = Math.min(1, this.hop[s]! + dt / (this.arc ? 0.2 : 0.25));
         off.copy(this.hopOff[s]!).multiplyScalar(1 - 1.4 * smooth(u));
-        rise = Math.sin(Math.PI * u) * 0.03 * H;
+        rise = Math.sin(Math.PI * u) * (this.arc ? 0.055 : 0.03) * H;
         this.hop[s] = u >= 1 ? 0 : u;
         this.plant[s]!.set(toe.x + off.x, 0, toe.z + off.z);
       } else if (down && !snap) {
@@ -1126,7 +1188,7 @@ export class Athlete {
         // Too far to hold: he steps.
         const m = off.length();
         const most = 0.11 * H;
-        if (m > (this.going < 0.1 ? 0.022 : 0.055) * H && this.going < 1.1 && !this.hop[1 - s]) {
+        if (m > (this.going < 0.1 ? 0.022 : 0.055) * H && (this.going < 1.1 || (this.arc && m > most * 0.8)) && !this.hop[1 - s]) {
           this.hop[s] = 0.001;
           this.hopOff[s]!.copy(off);
         }
@@ -1139,9 +1201,14 @@ export class Athlete {
       const an = sank ? _t.copy(_ank[s]) : bones[l + 2]!.getWorldPosition(_t);
       // Nothing goes through the floor either.
       const low = Math.min(an.y - 0.036 * H, toe.y - 0.012 * H) - floorY;
-      const up = Math.max(rise, low < 0 ? -low : 0);
+      // (Arcade shoes are big: a foot on its way somewhere is picked up, not scuffed along.)
+      const swing = this.arc && !down && planted && this.going > 0.12 && !this.grounded ? 1 : 0;
+      this.clear[s] = snap ? 0 : this.clear[s]! + (swing - this.clear[s]!) * (1 - Math.exp(-(swing ? 34 : 26) * dt));
+      const up = Math.max(rise, low < 0 ? -low : 0, this.clear[s]! * 0.034 * H - (toe.y - floorY));
       if (sank || off.lengthSq() > 1e-6 || up > 0) this.bend(l, _t.copy(an).add(off).setY(an.y + up), true);
     }
+    // (Feet have weight too, and stay above the floor.)
+    if (this.solid && dt > 0) for (const s of [0, 1] as const) this.carryOn(2 + s, s ? BI.footn : BI.footp, s ? BI.thighn : BI.thighp, dt, snap, 28, 0.04);
     // Hands: on what they hold.
     for (const s of [0, 1] as const) {
       const k = d.reachK[s]!;
@@ -1156,6 +1223,77 @@ export class Athlete {
     this.bones[BI.chest]!.updateWorldMatrix(false, true);
   }
 
+  /** Arcade: no arm goes round faster than this (radians a second), whoever asked for it. Last thing in a
+   *  frame. `free` = his left, his right arm is left alone (it has the ball). */
+  private armWas: THREE.Quaternion[] = [];
+  steady(dt: number, most: number, free: readonly [boolean, boolean]) {
+    for (let i = BI.clavp as number; i < BI.thighp; i++) {
+      const q = this.bones[i]!.quaternion;
+      const was = (this.armWas[i] ??= q.clone());
+      if (!free[i < BI.clavn ? 0 : 1]) q.copy(was.rotateTowards(q, most * Math.max(dt, 1 / 120)));
+      was.copy(q);
+    }
+    this.root.updateMatrixWorld(true);
+    if (this.solid) for (const s of [0, 1] as const) if (!free[s]) this.carryOn(s, s ? BI.handn : BI.handp, s ? BI.armn : BI.armp, dt, false, 20);
+    this.keepOut(free, dt, false);
+  }
+  private outBy = [new THREE.Vector3(), new THREE.Vector3()] as const;
+  /** Moves are drawn on bare bones; the arcade man is thick. A hand that would be in his thigh, trunk or head is put on it.
+   *  The very last thing done to his arms: whatever eases them afterwards would only take them back in. */
+  private keepOut(free: readonly [boolean, boolean], dt: number, snap: boolean) {
+    const S = this.solid;
+    if (!S) return;
+    const H = this.H;
+    for (const s of [0, 1] as const) {
+      const a = s ? BI.armn : BI.armp;
+      const hand = this.bones[a + 3]!;
+      const was = hand.getWorldPosition(_k5);
+      const by = this.outBy[s]!;
+      if (free[s]) {
+        by.set(0, 0, 0);
+        continue;
+      }
+      for (let go = 0; go < 3; go++) {
+        // His wrist, the middle of his hand and the middle of his forearm, whichever is deepest in.
+        hand.getWorldPosition(_k0);
+        this.bones[a + 4]!.getWorldPosition(_k1).lerp(_k0, 0.2);
+        this.bones[a + 1]!.getWorldPosition(_k4).lerp(_k0, 0.55);
+        let most = 0;
+        for (const p of [_k0, _k1, _k4]) {
+          for (const b of S) {
+            const at = this.bones[b.on]!;
+            _k2.copy(p).applyMatrix4(_km.copy(at.matrixWorld).invert()).divideScalar(H).sub(b.at);
+            const up = _k2.dot(b.up);
+            // Across it, in shares of how thick it is there.
+            const u = clamp(up / b.long, 0, 1);
+            const off = up - u * b.long;
+            _k2.addScaledVector(b.up, off - up);
+            const [wx, wz] = [mix(b.x[0], b.x[1], u) + HAND_IN, mix(b.z[0], b.z[1], u) + HAND_IN];
+            const r = Math.sqrt((_k2.x / wx) ** 2 + (_k2.y / Math.min(wx, wz)) ** 2 + (_k2.z / wz) ** 2);
+            if (r >= 1) continue;
+            const l = _k2.length();
+            if (l < 1e-5) _k2.set(0, 0, 1);
+            else _k2.divideScalar(l);
+            // (His hand has further to go to get his forearm out.)
+            const d = (r < 1e-4 ? wz : l / r - l) * (p === _k4 ? 1.6 : 1);
+            if (d > most) {
+              most = d;
+              _k3.copy(_k2).transformDirection(at.matrixWorld);
+            }
+          }
+        }
+        if (most < 0.0005) break;
+        this.bend(a, _k0.addScaledVector(_k3, Math.min(most, 0.1) * H), true, 3);
+      }
+      // (Over a few frames, there and back, or a hand passing his hip would be flicked aside.)
+      const want = hand.getWorldPosition(_k0).sub(was);
+      if (want.lengthSq() < 1e-8 && by.lengthSq() < 1e-8) continue;
+      if (snap) by.copy(want);
+      else by.lerp(want, 1 - Math.exp(-(want.lengthSq() > by.lengthSq() ? OUT_FAST : 12) * dt));
+      this.bend(a, _k0.copy(was).add(by), true, 3);
+    }
+  }
+
   /** Every joint as it was asked for last frame, as it was shown, and what is still left of a jump between the two. */
   private asked: Float32Array | null = null;
   private shown = new Float32Array(NB * 4);
@@ -1164,6 +1302,8 @@ export class Athlete {
   private newborn = true;
   /** Off for a move that really does whip an arm round (behind the back). */
   soft = true;
+  /** How fast an arm may turn (radians a second) before it is eased. */
+  quick = 24;
   /** He really is turning fast (a spin, a tackle), or his ground has changed under him: the hips and trunk are left as asked. */
   turning = false;
   /** Nobody's joint turns a quarter of the way round in a sixtieth of a second. When two poses that don't meet follow each
@@ -1174,7 +1314,7 @@ export class Athlete {
     const whip = from > 0 ? !this.soft : this.turning;
     const A = (this.asked ??= new Float32Array(NB * 4));
     // (How far a joint may honestly turn in this frame: a shooter's wrist and a sprinter's shin are the quickest.)
-    const most = 24 * Math.max(dt, 1 / 120);
+    const most = (from > 0 ? this.quick : 24) * Math.max(dt, 1 / 120);
     // (Not his legs: his feet have their own way of staying where they are.)
     for (let i = from; i < to; i++) {
       const q = this.bones[i]!.quaternion;
@@ -1325,6 +1465,44 @@ export class Athlete {
     const apart = 1 - wrist.dot(_p3) / (wrist.length() * _p3.length() || 1);
     _p3.lerp(wrist, 1 - k).add(_v3.set(s ? -0.35 : 0.35, 0, 1).applyQuaternion(this.root.quaternion).multiplyScalar(Math.sin(Math.PI * k) * 0.3 * this.H * clamp(apart - 0.3, 0, 1)));
     this.bend(s ? BI.armn : BI.armp, _p3.setLength(long).add(sh), true, 3);
+  }
+  /** Each hand (0, 1) and foot (2, 3): what was asked of it last and how fast that went, what was shown, and what is left between. */
+  private flows = [0, 1, 2, 3].map(() => ({ raw: new THREE.Vector3(), rv: new THREE.Vector3(), shown: new THREE.Vector3(), v: new THREE.Vector3(), off: new THREE.Vector3(), offV: new THREE.Vector3(), on: false }));
+  /** Hands have weight: when what is asked of one changes all at once (one move cutting into another), it keeps the speed it
+   *  had and swings into the new one. Call it once his arms are where the game wants them. */
+  flow(dt: number, snap: boolean) {
+    if (!this.solid || dt <= 0) return;
+    this.carryOn(0, BI.handp, BI.armp, dt, snap, 20);
+    this.carryOn(1, BI.handn, BI.armn, dt, snap, 20);
+    this.keepOut(NO_HANDS, dt, snap);
+  }
+  private carryOn(i: number, end: number, from: number, dt: number, snap: boolean, w: number, low = -9) {
+    const h = this.flows[i]!;
+    const at = this.root.worldToLocal(this.bones[end]!.getWorldPosition(_p1)).divideScalar(this.H);
+    if (snap || !h.on) {
+      h.raw.copy(at), h.shown.copy(at);
+      for (const v of [h.rv, h.v, h.off, h.offV]) v.set(0, 0, 0);
+      h.on = true;
+      return;
+    }
+    const rv = _p2.copy(at).sub(h.raw).divideScalar(dt);
+    if (_p3.copy(rv).sub(h.rv).length() > 190 * dt) {
+      // From where he is and how fast it is going, to where it ought to be and how fast that goes.
+      h.off.copy(h.shown).addScaledVector(h.v, dt).sub(at);
+      h.offV.copy(h.v).sub(rv);
+    } else {
+      const e = Math.exp(-w * dt);
+      _p3.copy(h.offV).addScaledVector(h.off, w);
+      h.off.addScaledVector(_p3, dt).multiplyScalar(e);
+      h.offV.addScaledVector(_p3, -w * dt).multiplyScalar(e);
+    }
+    h.raw.copy(at);
+    h.rv.copy(rv);
+    const to = _v3.copy(at).add(h.off);
+    to.y = Math.max(to.y, Math.min(low, at.y));
+    h.v.copy(to).sub(h.shown).divideScalar(dt);
+    h.shown.copy(to);
+    if (h.off.lengthSq() > 1e-6) this.bend(from, this.root.localToWorld(_p1.copy(to).multiplyScalar(this.H)), true, i < 2 ? 3 : 2);
   }
   /** Puts a hand on a ball: the palm turned to its middle (`at`, scene) and lying on its skin, `r` away. */
   hug(s: 0 | 1, at: THREE.Vector3, r: number, k: number) {
