@@ -12,6 +12,7 @@
  */
 import { makeRng, mixSeed } from "../../games/rng";
 import { autoKick, fgGood, puntNet, type KickInput } from "./kick";
+import { bookHeat, type Heat } from "./arcade";
 import type { PlayResult } from "./sim";
 
 export const MATCH_DRIVES = 3;
@@ -36,6 +37,8 @@ export interface MatchRules {
   turbo: boolean;
   /** Tied after regulation: overtime drives, or call it a draw. */
   overtime: boolean;
+  /** The arcade way to play (arcade.ts), the same on both phones. Only there when it's on: ranked games are played without it. */
+  arcade?: true;
 }
 export const DEFAULT_RULES: MatchRules = { drives: MATCH_DRIVES, pick: 20, start: "own25", fourth: "normal", style: "normal", turbo: false, overtime: true };
 export function cleanRules(r: unknown): MatchRules {
@@ -50,6 +53,7 @@ export function cleanRules(r: unknown): MatchRules {
     style: pickOf(x["style"], ["normal", "shootout", "defense"] as const, "normal"),
     turbo: x["turbo"] === true,
     overtime: x["overtime"] !== false,
+    ...(x["arcade"] === true ? { arcade: true as const } : {}),
   };
 }
 /** The yard line a fresh drive starts on. */
@@ -64,6 +68,7 @@ export function rulesLine(r: MatchRules): string {
   if (r.fourth === "go") out.push("no kicking");
   if (r.style !== "normal") out.push(r.style === "shootout" ? "shootout" : "defense wins");
   if (r.turbo) out.push("turbo speed");
+  if (r.arcade) out.push("arcade");
   if (!r.overtime) out.push("no overtime");
   if (r.pick !== DEFAULT_RULES.pick) out.push(`${r.pick}s to pick`);
   return out.join(" · ");
@@ -92,6 +97,8 @@ export interface MatchState {
   recent: [string[], string[]];
   /** The settings this match is played under (older saved matches have none: defaults). */
   rules?: MatchRules;
+  /** Arcade: how full each seat's meter is. */
+  heat?: Heat;
 }
 
 const rulesOf = (m: MatchState): MatchRules => m.rules ?? { ...DEFAULT_RULES, drives: m.drives };
@@ -103,7 +110,7 @@ const other = (s: 0 | 1): 0 | 1 => (s === 0 ? 1 : 0);
 export function newMatch(seed: number, drivesOrRules: number | MatchRules = MATCH_DRIVES): MatchState {
   const rules = typeof drivesOrRules === "number" ? { ...DEFAULT_RULES, drives: drivesOrRules } : cleanRules(drivesOrRules);
   const yl = startYl(rules);
-  return { seed, score: [0, 0], poss: (seed & 1) as 0 | 1, yl, down: 1, togo: Math.min(10, 100 - yl), drive: 0, snap: 0, drives: rules.drives, over: false, log: [], recent: [[], []], rules };
+  return { seed, score: [0, 0], poss: (seed & 1) as 0 | 1, yl, down: 1, togo: Math.min(10, 100 - yl), drive: 0, snap: 0, drives: rules.drives, over: false, log: [], recent: [[], []], rules, ...(rules.arcade ? { heat: [0, 0] as Heat } : {}) };
 }
 
 /** Overtime round (0 in regulation). */
@@ -140,6 +147,7 @@ export function applyDown(m: MatchState, r: PlayResult, playId?: string): MatchS
   const o = m.poss;
   const d = other(o);
   m.snap++;
+  if (m.heat) m.heat = bookHeat(o, r.heat, m.heat);
   if (playId) m.recent[o] = [playId, ...m.recent[o]].slice(0, 10);
   if (r.kind === "int") {
     const spot = Math.max(1, Math.min(99, m.yl + Math.max(0, r.air)));

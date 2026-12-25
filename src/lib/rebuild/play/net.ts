@@ -11,6 +11,7 @@
  * A snapshot carries only what that side is allowed to see: the open/covered
  * rings go to the offense and never to the defense.
  */
+import type { How } from "./arcade";
 import { callCode, readCall, type DefLook, type Slot } from "./design";
 import { applyInput, type Input, type PlayOptions, type PlayResult, type Phase, type Pose, PlaySim } from "./sim";
 
@@ -18,8 +19,12 @@ const POSES: Pose[] = ["set", "run", "block", "rush", "drop", "throw", "catch", 
 const PHASES: Phase[] = ["pre", "motion", "live", "air", "run", "ret", "done"];
 const ACTS = ["hit", "shed", "swat"] as const;
 
-export const OFF_ACTIONS = ["snap", "audible", "sendMotion", "moveQb", "steerRun", "steerDir", "juke", "truck", "spin", "grab", "dive", "throwAway", "throwTo", "throwAt"] as const;
-export const DEF_ACTIONS = ["control", "coverage", "moveDef", "switchDef", "shed", "lunge", "strip", "swat", "playBall"] as const;
+export const OFF_ACTIONS = ["snap", "audible", "sendMotion", "moveQb", "steerRun", "steerDir", "juke", "truck", "spin", "grab", "dive", "throwAway", "throwTo", "throwAt", "hurdle", "dodge", "igniteO"] as const;
+export const DEF_ACTIONS = ["control", "coverage", "moveDef", "switchDef", "shed", "lunge", "strip", "swat", "playBall", "wrap", "igniteD", "rushMove", "jump"] as const;
+/** Presses that only mean something in the arcade game: refused in any other. */
+const ARC_ACTIONS = new Set<string>(["hurdle", "dodge", "igniteO", "wrap", "igniteD", "rushMove", "jump"]);
+const HOWS: How[] = ["low", "square", "side", "wrap"];
+const CUES = ["cut", "power"] as const;
 const ALL_ACTIONS = new Set<string>([...OFF_ACTIONS, ...DEF_ACTIONS]);
 
 /** One action from the phone that isn't running the down. */
@@ -54,6 +59,16 @@ export interface Snapshot {
   /** The formation is turned around (both sides can see that much). */
   fl?: 1 | undefined;
   res?: PlayResult | undefined;
+  /** Arcade only: both meters ×100, who is on fire (1 offense, 2 defense); then for the offense the tackler and the rusher, for the defense the runner's cue, the blocker who has him, how he is set, and whether there is a route to jump. */
+  ar?: [o: number, d: number, lit: number, ...more: number[]] | undefined;
+}
+function arcOf(sim: PlaySim, to: "o" | "d", idx: (id: string | null | undefined) => number): Snapshot["ar"] {
+  const head = [Math.round(sim.heat.o * 100), Math.round(sim.heat.d * 100), (sim.lit.o ? 1 : 0) + (sim.lit.d ? 2 : 0)] as const;
+  if (to === "o") {
+    const r = sim.rusher;
+    return [...head, idx(sim.duel?.id), sim.duel ? HOWS.indexOf(sim.duel.how) : 0, Math.round((sim.duel?.eta ?? 0) * 100), idx(r?.id), Math.round((r?.eta ?? 0) * 100)];
+  }
+  return [...head, sim.cue ? CUES.indexOf(sim.cue) : -1, idx(sim.lockedBy?.id), sim.tellNow, sim.canJump ? 1 : 0];
 }
 
 /** Events that have happened but not been sent yet (the host's screen drains sim.events for itself). */
@@ -91,6 +106,7 @@ export function snapshotOf(sim: PlaySim, to: "o" | "d", events: string[]): Snaps
     lk: to === "d" ? [sim.lookN, sim.o.look] : undefined,
     fl: sim.o.play.flip ? 1 : undefined,
     res: sim.result ?? undefined,
+    ...(sim.arc ? { ar: arcOf(sim, to, idx) } : {}),
   };
 }
 
@@ -178,6 +194,19 @@ export function applySnapshot(sim: PlaySim, s: Snapshot): boolean {
   } else {
     sim.ball.air = null;
     if (!sim.ball.held) [sim.ball.x, sim.ball.y] = [s.b[0] / 20, s.b[1] / 20];
+  }
+  if (s.ar && sim.arc) {
+    const [o, d, lit, a = -1, b = -1, c = 0, e = -1, f = 0] = s.ar;
+    sim.heat = { o: o / 100, d: d / 100 };
+    sim.lit = { o: !!(lit & 1), d: !!(lit & 2) };
+    const id = (i: number) => sim.ents[i]?.id ?? null;
+    if (s.r) {
+      sim.duel = id(a) ? { id: id(a) as string, how: HOWS[b] ?? "square", eta: c / 100 } : null;
+      sim.mirrorArc = { tell: 0, locked: null, jump: false, rusher: id(e) ? { id: id(e) as string, eta: f / 100 } : null };
+    } else {
+      sim.cue = CUES[a] ?? null;
+      sim.mirrorArc = { tell: (c === 1 || c === 2 ? c : 0) as 0 | 1 | 2, locked: id(b), jump: e === 1, rusher: null };
+    }
   }
   if (s.r) sim.targets.forEach((x, i) => (sim.rings[x.id] = (s.r?.[i] ?? 1) as (typeof sim.rings)[string]));
   sim.events.push(...s.ev);
@@ -290,6 +319,7 @@ export function makeMirror(o: PlayOptions, send: (i: NetInput) => void): PlaySim
 export function acceptInput(sim: PlaySim, from: "o" | "d", i: NetInput): boolean {
   const [action, ...args] = i;
   if (!(from === "o" ? (OFF_ACTIONS as readonly string[]) : (DEF_ACTIONS as readonly string[])).includes(action)) return false;
+  if (ARC_ACTIONS.has(action) && !sim.arc) return false;
   if (args.length > 6 || args.some((a) => (typeof a === "number" ? !Number.isFinite(a) : typeof a !== "string" || a.length > 40))) return false;
   applyInput(sim, [sim.tick, from, action, ...args] as unknown as Input);
   return true;

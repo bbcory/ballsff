@@ -1,0 +1,123 @@
+/**
+ * Arcade football: the rules and every number of `PlayOptions.arcade` (docs/arcade-gameplay-football.md says how each
+ * thing is played). Pure. The down itself lives in sim.ts, which only reads this file when the option is on.
+ */
+import type { PlayResult } from "./sim";
+
+/** What a down starts with: how full each side's meter is (0 to 1), and whether that side is already on fire. */
+export interface ArcadeStart {
+  o: number;
+  d: number;
+  fireO?: boolean | undefined;
+  fireD?: boolean | undefined;
+}
+
+/** How a tackler is coming: diving at the legs, squared up in front, or from the side (or behind). */
+export type How = "low" | "square" | "side" | "wrap";
+export type Move = "juke" | "spin" | "power" | "hurdle";
+/** What a move is worth against each: 2 = the answer, 1 = helps, 0 = the wrong thing. (`wrap` is a person's own WRAP.) */
+export const BEATS: Record<Move, Record<How, 0 | 1 | 2>> = {
+  juke: { low: 1, square: 2, side: 0, wrap: 0 },
+  spin: { low: 1, square: 1, side: 1, wrap: 1 },
+  power: { low: 0, square: 1, side: 2, wrap: 2 },
+  hurdle: { low: 2, square: 0, side: 0, wrap: 0 },
+};
+/** The answer to each, and the shape both the man and the button carry. */
+export const SHAPE: Record<Exclude<How, "wrap">, { mark: string; word: string; move: Move }> = {
+  low: { mark: "▲", word: "LOW", move: "hurdle" },
+  square: { mark: "■", word: "SQUARE", move: "juke" },
+  side: { mark: "●", word: "SIDE", move: "power" },
+};
+
+export const ARC = {
+  /** Seconds before contact that a tackler shows how he is coming. */
+  tell: 0.62,
+  /** A press this close to contact is perfect; up to `active` seconds is good, after that he is running again. */
+  perfect: 0.2,
+  active: { juke: 0.36, spin: 0.42, power: 0.42, hurdle: 0.42 } as Record<Move, number>,
+  /** What comes off the tackle: the right move timed and early, a helping move timed and early; and what the wrong one adds. */
+  right: [0.42, 0.62] as const,
+  help: [0.1, 0.22] as const,
+  wrong: 0.05,
+  /** Per rating point of the runner's move over the tackler. */
+  edge: 0.007,
+  /** Each move just made takes this share off the next one, the same move again this much more; and how fast it comes back a second. */
+  tired: 0.4,
+  again: 0.55,
+  rest: 0.42,
+  /** A move pressed this long before he has come down with a catch is kept for when he has. */
+  early: 0.22,
+  /** Seconds before another move. */
+  wait: 0.5,
+  /** A tackle in the arcade game before anybody presses anything, against today's. */
+  base: 0.03,
+  /** What a person's defender gives up on a tackle he never pressed for. */
+  arm: 0.07,
+  /** Turned over a man who was standing up: the ball comes loose this often. */
+  flip: 0.06,
+  /** A person's HIT: how far away it can start, and when it is timed (seconds to contact). */
+  hitPerfect: 0.24,
+  /** WRAP: seconds he is squared up, and how much slower he is while he is. */
+  wrap: 0.55,
+  wrapSlow: 0.72,
+  /** DODGE: seconds it lasts, and how close a free rusher has to be for the button to show (seconds away). */
+  dodge: 0.34,
+  dodgeSee: 0.62,
+} as const;
+
+/** What fills a meter. */
+export const EARN = {
+  beat: [0.12, 0.2] as const, // good, perfect
+  dodge: 0.18,
+  snag: 0.14,
+  placed: 0.12,
+  big: 0.14, // a gain of 15 or more
+  td: 0.18,
+  hit: [0.1, 0.24] as const,
+  play: [0.1, 0.26] as const, // a swat that worked, early and timed
+  take: 0.4, // an interception or a fumble
+  sack: 0.24,
+  rush: 0.06,
+  jump: 0.14,
+  stop: 0.07, // no gain
+  /** What the side that gave it up loses. */
+  lost: 0.35,
+  scored: 0.15,
+} as const;
+
+/** What being on fire is worth. */
+export const FIRE = { speed: 1.045, tackle: 0.09, move: 0.08, catch: 0.07, spray: 0.88, shed: 0.35, react: 0.82, hit: 0.07, rush: 0.5 } as const;
+
+export const NO_HEAT = { o: 0, d: 0 } as const;
+const clamp01 = (x: number) => Math.max(0, Math.min(1, Math.round(x * 1000) / 1000));
+
+/** The meters after a down: what each side did during it (`o`, `d`: as the sim left them), plus how it ended. */
+export function heatAfter(h: { o: number; d: number }, r: PlayResult): { o: number; d: number } {
+  let { o, d } = h;
+  const gain = r.kind === "run" || r.kind === "pass" ? r.yards : 0;
+  if (r.td) (o += EARN.td, d -= EARN.scored);
+  else if (gain >= 15) o += EARN.big;
+  if (r.kind === "int" || r.kind === "fum") (d += EARN.take, o -= EARN.lost);
+  else if (r.kind === "sack") d += EARN.sack;
+  else if ((r.kind === "run" || r.kind === "pass") && gain <= 0) d += EARN.stop;
+  return { o: clamp01(o), d: clamp01(d) };
+}
+
+/** Does the computer spend a full meter on this down? */
+export const cpuFires = (heat: number, down: number, yl: number, defense = false) => heat >= 1 && (down >= 3 || yl >= 80 || (defense && down >= 2));
+
+/** The two meters over a game, by side (0 and 1), with a down's worth of either side having the ball. */
+export type Heat = [number, number];
+export function startOf(heat: Heat, off: 0 | 1, cpu: 0 | 1 | null, down: number, yl: number): ArcadeStart {
+  const [o, d] = [heat[off], heat[off === 0 ? 1 : 0]];
+  return { o, d, ...(cpu === off && cpuFires(o, down, yl) ? { fireO: true } : {}), ...(cpu !== null && cpu !== off && cpuFires(d, down, yl, true) ? { fireD: true } : {}) };
+}
+export function bookHeat(off: 0 | 1, after: { o: number; d: number } | undefined, was: Heat): Heat {
+  if (!after) return was;
+  return off === 0 ? [after.o, after.d] : [after.d, after.o];
+}
+/** A meter read from a save or another phone: always two numbers from 0 to 1. */
+export const cleanHeat = (h: unknown): Heat => {
+  const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? clamp01(v) : 0);
+  return Array.isArray(h) ? [n(h[0]), n(h[1])] : [0, 0];
+};
