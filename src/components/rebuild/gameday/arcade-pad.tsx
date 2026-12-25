@@ -24,7 +24,7 @@ function SwipeHint() {
   );
 }
 
-export function ArcadePad({ now, tell, sim, ring, one, swipes, hint, air }: { /** The runner is played with swipes: no buttons. */ swipes: boolean; hint: boolean; /** The man the ball is going to is open. */ air: boolean; /** Career: he plays one man, so there is nobody to switch to. */ one: boolean; now: ArcadeNow; tell: 0 | 1 | 2; sim: () => PlaySim | null; ring: Ref<HTMLSpanElement> }) {
+export function ArcadePad({ now, tell, sim, ring, one, swipes, hint, air, inward }: { /** On defense: which way on the screen the ball is. */ inward: -1 | 1; /** The runner is played with swipes: no buttons. */ swipes: boolean; hint: boolean; /** The man the ball is going to is open. */ air: boolean; /** Career: he plays one man, so there is nobody to switch to. */ one: boolean; now: ArcadeNow; tell: 0 | 1 | 2; sim: () => PlaySim | null; ring: Ref<HTMLSpanElement> }) {
   const press = (f: (s: PlaySim) => unknown) => () => {
     const s = sim();
     if (s) f(s);
@@ -58,7 +58,7 @@ export function ArcadePad({ now, tell, sim, ring, one, swipes, hint, air }: { /*
       </div>
     );
   if (now.mode === "catch") return <CareerPad mode="catch" tell={0} sim={sim} ring={ring} two={air ? 2 : 1} />;
-  if (now.mode === "rush") return <CareerPad mode="rush" tell={tell} sim={sim} />;
+  if (now.mode === "rush") return <CareerPad mode="rush" swipes={swipes ? { hint, inward } : undefined} tell={tell} sim={sim} />;
   if (now.mode === "cover")
     return (
       <div className="flex items-end gap-2">
