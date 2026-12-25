@@ -6,7 +6,7 @@
 import { makeRng, mixSeed, type Rng } from "../../games/rng";
 import type { Lineup } from "../depth";
 import { pickOffPlay, suggestLooks, suggestPlays, type Situation } from "./ai";
-import { startOf } from "./arcade";
+import { graceFor, startOf } from "./arcade";
 import { ALL_LOOKS, ALL_PLAYS, callFor, type DefLook, type Play } from "./design";
 import { applyDown, applyFourth, DEFAULT_RULES, downSeed, fieldGoal, newMatch, type MatchState } from "./match";
 import { applyInput, botStep, PlaySim, type Ent, type Input, type PlayResult, type Ring } from "./sim";
@@ -116,7 +116,7 @@ export class Person {
     if (sim.result) return;
     // What he can act on: what was on his screen one reaction ago.
     const old = this.film[this.film.length - 1 - this.delay - Math.floor(this.lag / 2)];
-    // What is in front of him now, for the timing of a thing he has already seen coming.
+    // What is in front of him now, for the timing of a thing he has already seen coming (and all he knows of the play's state).
     const now = this.film[this.film.length - 1 - Math.floor(this.lag / 2)];
     if (!now) return;
     if (this.kind === "masher" || this.kind === "clicker") return side === "o" ? this.mashOffense(sim, now) : this.mashDefense(sim, now);
@@ -128,7 +128,7 @@ export class Person {
 
   private offense(sim: PlaySim, old: Seen | undefined, now: Seen) {
     const r = this.rng;
-    if (sim.phase === "live") {
+    if (now.phase === "live") {
       if (sim.o.play.kind === "screen") return botStep(sim);
       if (!old) return;
       if (this.kind === "lazy") {
@@ -236,7 +236,7 @@ export class Person {
       const n = Math.hypot(x - me.x, y - me.y) || 1;
       this.do(sim, "d", "moveDef", (x - me.x) / n, (y - me.y) / n);
     };
-    if (sim.phase === "live") {
+    if (now.phase === "live") {
       if (sim.rushes(me)) {
         if (!old.locked && sim.tick % 8 === 0) go(sim.qb.x, sim.qb.y);
         return;
@@ -381,13 +381,13 @@ export function playMatch(a: Kind, b: Kind, n: number, teams: readonly [Lineup, 
     pd.newDown();
     const at = { down: m.down, togo: m.togo, yl: m.yl, off: team(off) };
     const play = po.callPlay({ ...at, history: m.recent[off], look: null, def: team(def) });
-    const sim = new PlaySim({ off: team(off), def: team(def), play, call: callFor(play), look: pd.callLook(at), los: m.yl, rng: makeRng(downSeed(m)), seen: m.recent[off], arcade: { ...startOf(m.heat ?? [0, 0], off, null, m.down, m.yl), ...(lag ? { grace: 0.15 } : {}) } });
+    const sim = new PlaySim({ off: team(off), def: team(def), play, call: callFor(play), look: pd.callLook(at), los: m.yl, rng: makeRng(downSeed(m)), seen: m.recent[off], arcade: { ...startOf(m.heat ?? [0, 0], off, null, m.down, m.yl), ...(lag ? { grace: graceFor(o.lag ?? 0), far: off === seat ? ("o" as const) : ("d" as const) } : {}) } });
     sim.control(sim.at("d", "LB1").id);
     if (sim.heat.o >= 1 && po.fires(m.down, m.yl) && sim.igniteO()) o.onFire?.();
     if (sim.heat.d >= 1 && pd.fires(m.down, m.yl) && sim.igniteD()) o.onFire?.();
     sim.snap();
     for (let i = 0; i < 1500 && !sim.result; i++) {
-      // (Whoever acts first in a step has no edge: they take turns.)
+      // (Whoever acts first in a step has no edge: they take turns.) `lag` is the round trip.
       if (i & 1) (po.play(sim, "o"), pd.play(sim, "d"));
       else (pd.play(sim, "d"), po.play(sim, "o"));
       sim.step();

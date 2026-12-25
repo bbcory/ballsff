@@ -119,6 +119,8 @@ interface Target {
   /** Host clock of the last snapshot, and seconds of local time since it arrived. */
   t: number;
   age: number;
+  /** How long a ball in the air had been flying in that picture. */
+  air?: number | undefined;
 }
 /** What this phone's own player is doing right now: drawn at once, before the host has heard about it. */
 interface Local {
@@ -148,7 +150,7 @@ export function applySnapshot(sim: PlaySim, s: Snapshot): boolean {
     v[i] = ((s.e[i] as number) - (prev.e[i] as number)) / 20 / gap;
     v[i + 1] = ((s.e[i + 1] as number) - (prev.e[i + 1] as number)) / 20 / gap;
   }
-  TARGET.set(sim, { k: s.k, e: s.e, v, t: s.t, age: 0 });
+  TARGET.set(sim, { k: s.k, e: s.e, v, t: s.t, age: 0, ...(s.a ? { air: s.a[4] } : {}) });
   // The call first (routes and rings hang off it). At the line this phone may be a tap ahead of the host, so an
   // older call is ignored; once the ball is snapped the host's is the one being played.
   const live = PHASES[s.ph] !== "pre";
@@ -230,6 +232,12 @@ export function mirrorStep(sim: PlaySim, dt: number) {
   if (!tg) return;
   // Once the play is over nobody is running anywhere: stop guessing ahead.
   tg.age = sim.result ? 0 : Math.min(0.25, tg.age + dt);
+  // Arcade: what is coming keeps coming between pictures.
+  if (sim.arc && !sim.result) {
+    if (sim.duel) sim.duel = { ...sim.duel, eta: Math.max(0, sim.duel.eta - dt) };
+    const r = sim.mirrorArc?.rusher;
+    if (sim.mirrorArc && r) sim.mirrorArc = { ...sim.mirrorArc, rusher: { ...r, eta: Math.max(0, r.eta - dt) } };
+  }
   const loc = net(sim).netLocal;
   const moving = !!loc && Math.hypot(loc.dx, loc.dy) >= 0.1 && !sim.result;
   const mine = !moving || !loc ? undefined : loc.kind === "def" ? (sim.userDef ? sim.byId.get(sim.userDef) : undefined) : loc.kind === "qb" ? (sim.phase === "live" ? sim.qb : undefined) : sim.phase === "run" ? sim.carrier() : undefined;
@@ -304,8 +312,10 @@ export function makeMirror(o: PlayOptions, send: (i: NetInput) => void): PlaySim
           if (prop === "audible") target.audible(String(args[0]));
           if (prop === "coverage") target.coverage(String(args[0]));
           // Arcade: the moment he was looking at goes with it (see PlaySim.seen).
+          // For a ball in the air that is how far along the ball was on this screen, which keeps its own clock.
           const seen = TARGET.get(target);
-          send(target.arc && seen && !STICK_KIND[prop] ? [prop, ...flat, `@${seen.k + Math.round(seen.age * 60)}`] : [prop, ...flat]);
+          const ball = target.ball.air && seen?.air !== undefined && (prop === "grab" || prop === "playBall") ? target.ball.air.t - seen.air : null;
+          send(target.arc && seen && !STICK_KIND[prop] ? [prop, ...flat, `@${Math.max(0, seen.k + Math.round((ball ?? seen.age) * 60))}`] : [prop, ...flat]);
           return true;
         };
       }

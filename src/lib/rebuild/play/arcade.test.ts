@@ -6,7 +6,7 @@ import type { RebuildPack } from "../pack";
 import { newSave, rosterOf } from "../season";
 import type { AttrKey, Player } from "../types";
 import { pickOffPlay } from "./ai";
-import { BEATS, bookHeat, cleanHeat, cpuFires, heatAfter, SHAPE, startOf } from "./arcade";
+import { BEATS, bookHeat, cleanHeat, cpuFires, graceFor, heatAfter, SHAPE, startOf } from "./arcade";
 import { DEF_LOOKS, PASS_PLAYS, RUN_PLAYS } from "./design";
 import { applyDown, cleanRules, DEFAULT_RULES, newMatch } from "./match";
 import { acceptInput, applySnapshot, makeMirror, snapshotOf, type NetInput } from "./net";
@@ -149,7 +149,7 @@ describe("arcade football: a down", () => {
   }, 60_000);
 
   it("a dodge buys the quarterback time: a press as the rusher arrives works, an early one and a second one much less", () => {
-    /** Still standing 0.8 s after the first free rusher was `when` seconds away. */
+    /** Still standing 0.6 s (time to look and throw) after the first free rusher was `when` seconds away. */
     const stands = (when: number, press: boolean, before = false) => {
       let [up, all] = [0, 0];
       for (let k = 0; k < 220; k++) {
@@ -157,7 +157,7 @@ describe("arcade football: a down", () => {
         s.snap();
         if (before) s.dodge();
         let at = -1;
-        for (let i = 0; i < 400 && !s.result && (at < 0 || s.t < at + 0.8); i++) {
+        for (let i = 0; i < 400 && !s.result && (at < 0 || s.t < at + 0.6); i++) {
           if (at < 0 && s.rusher && s.rusher.eta <= when) {
             at = s.t;
             if (press) s.dodge();
@@ -374,4 +374,57 @@ describe("arcade football: person against person", () => {
     expect(saved).toBeGreaterThan(5);
     expect(late).toBe(0);
   });
+});
+
+describe("arcade football over a slow line, with the real messages", () => {
+  /**
+   * The far phone catches (or swats) by its own screen: it presses when its picture shows `left` seconds. `ms` is each way.
+   * Pictures go eight times a second, as in the game.
+   */
+  const far = (ms: number, side: "o" | "d", left = 0.12, n = 70) => {
+    let [perfect, any, all] = [0, 0, 0];
+    for (let k = 0; all < n && k < n * 12; k++) {
+      const o = (): PlayOptions => spot(k, { o: 0, d: 0, grace: graceFor((ms * 2) / 1000), far: side }, { play: PASS_PLAYS[k % PASS_PLAYS.length]! });
+      const host = new PlaySim(o());
+      host.control(host.at("d", "CB1").id);
+      const box: { at: number; m: string }[] = [];
+      const pics: { at: number; m: string }[] = [];
+      let now = 0;
+      const wait = (ms / 1000) * 60;
+      const guest = makeMirror(o(), (i) => box.push({ at: now + wait, m: JSON.stringify(i) }));
+      host.snap();
+      let pressed = false;
+      let ev: string[] = [];
+      let near = false;
+      for (; now < 1500 && !host.result && host.phase !== "run"; now++) {
+        botStep(host);
+        while (box[0] && box[0].at <= now) acceptInput(host, side, JSON.parse(box.shift()!.m) as NetInput);
+        host.step();
+        ev.push(...host.events.splice(0));
+        const a = host.ball.air;
+        const me = host.byId.get(host.userDef!)!;
+        if (a) near = Math.hypot(me.x - a.x1, me.y - a.y1) < 1.6;
+        if (now % 7 === 0) pics.push({ at: now + wait, m: JSON.stringify(snapshotOf(host, side, [])) });
+        while (pics[0] && pics[0].at <= now) applySnapshot(guest, JSON.parse(pics.shift()!.m));
+        guest.step();
+        const b = guest.ball.air;
+        if (b && !pressed && b.dur - b.t <= left) (pressed = true), side === "o" ? guest.grab() : guest.playBall(0);
+      }
+      // (On defense only the balls that came down at his man say anything.)
+      if (!pressed || (side === "d" && !near)) continue;
+      all++;
+      const word = side === "o" ? "snag" : "play";
+      any += +ev.some((e) => e === `${word}:perfect` || e === `${word}:good`);
+      perfect += +ev.includes(`${word}:perfect`);
+    }
+    return { perfect: perfect / all, any: any / all, all };
+  };
+  it("a catch and a swat count at 0, 50, 75 and 150 ms each way, and a well-timed one is still perfect", () => {
+    for (const side of ["o", "d"] as const) for (const ms of [0, 50, 75, 150]) {
+      const r = far(ms, side);
+      expect(r.all, `${side} ${ms}`).toBeGreaterThan(20);
+      expect(r.any, `${side} ${ms} counted`).toBeGreaterThan(0.95);
+      expect(r.perfect, `${side} ${ms} perfect`).toBeGreaterThan(ms > 75 ? 0.75 : 0.88);
+    }
+  }, 120_000);
 });

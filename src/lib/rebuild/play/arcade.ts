@@ -10,8 +10,9 @@ export interface ArcadeStart {
   d: number;
   fireO?: boolean | undefined;
   fireD?: boolean | undefined;
-  /** Online: seconds the down holds still at contact and as a ball lands, so the far player's press can arrive (up to 0.15). */
+  /** Online: seconds the down holds still at contact and as a ball lands, so the far player's press can arrive (graceFor), and which side he is on. */
   grace?: number | undefined;
+  far?: "o" | "d" | undefined;
 }
 
 /** How a tackler is coming: diving at the legs, squared up in front, or from the side (or behind). */
@@ -72,7 +73,13 @@ export const ARC = {
   /** DODGE: seconds it lasts, and how close a free rusher has to be for the button to show (seconds away). */
   dodge: 0.34,
   dodgeSee: 0.62,
+  /** After a clean one, how long the other rushers keep going to where he was. */
+  fooled: 0.5,
 } as const;
+
+/** The hold a line needs: its delay there and back (seconds) and a little for unevenness, never more than a third of a second. */
+export const GRACE_MAX = 0.34;
+export const graceFor = (roundTrip: number) => Math.max(0.05, Math.min(GRACE_MAX, (Number.isFinite(roundTrip) ? roundTrip : 0.15) + 0.035));
 
 /** What fills a meter. */
 export const EARN = {

@@ -424,6 +424,8 @@ export class PlaySim {
   private shownRings: { t: number; r: Record<string, Ring> }[] = [];
   private thrownAt = -9;
   private seenT: number | null = null;
+  /** How far behind the far player's last press was made (seconds): what the next down's hold is set from. */
+  farLag: number | null = null;
   private wrapT = 0;
   private ballAt = -1;
   private dodgeT = 0;
@@ -431,6 +433,8 @@ export class PlaySim {
   private dodgeCd = 0;
   private dodgeDir = 1;
   private dodges = 0;
+  /** Where he was when he slipped a man, and until when the other rushers are still going there. */
+  private ghost: { x: number; y: number; until: number } | null = null;
   /** Online, on the phone that only watches: what the host says about the things worked out here. */
   mirrorArc: { tell: 0 | 1 | 2; locked: string | null; jump: boolean; rusher: { id: string; eta: number } | null } | null = null;
   /** Online: the next press was made looking at this step of the down. Never further back than the grace the match gives. */
@@ -438,9 +442,13 @@ export class PlaySim {
     this.rec("o", "seen", k);
     const g = Math.round((this.o.arcade?.grace ?? 0) * 60);
     if (!g || !Number.isFinite(k)) return;
-    // (Something he pressed after he saw the contact is too late, whoever he is.)
-    const at = clamp(Math.round(k), this.tick - g, this.tick);
-    this.seenT = this.hangAt >= 0 && at >= this.hangAt ? null : (this.clock[at] ?? this.t);
+    k = Math.round(k);
+    this.farLag = clamp((this.tick - k) / 60, 0, 1);
+    // Something he pressed after he saw the contact is too late, whoever he is.
+    if (this.hangAt >= 0 && k >= this.hangAt) return;
+    // Older than the limit: judged at the limit, never thrown away.
+    const at = clamp(k, this.tick - g - 6, this.hangAt >= 0 ? this.hangAt - 1 : this.tick);
+    this.seenT = this.clock[at] ?? this.t;
   }
   clearSeen() {
     this.seenT = null;
@@ -1041,7 +1049,7 @@ export class PlaySim {
   }
   /** A rusher has got to the quarterback: does he slip him? */
   private slips(e: Ent): boolean {
-    if (this.holdFor(`s${e.id}`)) return true;
+    if (this.o.arcade?.far !== "d" && this.holdFor(`s${e.id}`)) return true;
     if (this.dodgeT <= 0 && this.t - this.dodgeAt > ARC.dodge) return false;
     const q = this.qb.p;
     const timed = this.t - this.dodgeAt <= ARC.perfect;
@@ -1049,6 +1057,7 @@ export class PlaySim {
     if (this.o.rng.next() >= clamp((timed ? 0.78 : 0.5) + edge * 0.007 + (this.qb.ab === "escape" ? 0.1 : 0) + (this.lit.o ? 0.1 : 0), 0.15, 0.95) * (this.dodges > 1 ? 0.5 : 1)) return false;
     e.stun = 1.1;
     this.dodgeT = 0;
+    this.ghost = { x: this.qb.x - this.dodgeDir * 1.2, y: this.qb.y, until: this.t + (timed ? ARC.fooled : ARC.fooled / 2) };
     this.earn("o", EARN.dodge);
     this.say(`beat:dodge:${this.qb.id}:${e.id}:${timed ? 2 : 1}`);
     return true;
@@ -2755,6 +2764,10 @@ export class PlaySim {
           this.go(e, qb.x, qb.y, e.top * 0.3, dt);
         } else if (e.free || !b) {
           // Free: run to where the quarterback is going, not where he is, at full speed.
+          if (this.ghost && this.t < this.ghost.until) {
+            this.go(e, this.ghost.x, this.ghost.y, e.top * 0.45, dt);
+            continue;
+          }
           let lead = dist(e.x, e.y, qb.x, qb.y) / e.top;
           for (let i = 0; i < 2; i++) lead = Math.min(1.2, dist(e.x, e.y, qb.x + qb.vx * lead, qb.y + qb.vy * lead) / e.top);
           this.go(e, qb.x + qb.vx * lead, qb.y + qb.vy * lead, e.top * (e.bailed ? 0.97 : 0.92), dt);
@@ -2993,7 +3006,8 @@ export class PlaySim {
         }
       }
       if (u >= 1) {
-        if (this.holdFor("ball")) return;
+        const mine = this.userDef ? this.byId.get(this.userDef) : undefined;
+        if ((this.o.arcade?.far !== "d" || (mine && dist(mine.x, mine.y, air.x1, air.y1) < 4)) && this.holdFor("ball")) return;
         return this.arrive();
       }
     }
@@ -3108,7 +3122,8 @@ export class PlaySim {
           if (e.side !== "d" || e.stun > 0) continue;
           const me = e.id === this.userDef;
           if (dist(e.x, e.y, carrier.x, carrier.y) < (e.blk ? 0.8 : me && this.lungeT > 0 ? 1.5 : me && this.wrapT > 0 ? 1.15 : 0.95)) {
-            if (this.holdFor(`t${e.id}`)) return;
+            // (Only a contact the far player has a say in: any tackle when he's the runner, his own man's when he's defending.)
+            if ((this.o.arcade?.far !== "d" || me) && this.holdFor(`t${e.id}`)) return;
             this.hung.delete(`t${e.id}`);
             if (this.collide(e, carrier, { kind, air, gain })) return;
           }
