@@ -22,7 +22,7 @@ are steered through the same controls a thumb uses. `spy.js` watches the 3D scen
 | Practice: shoot, offense, defense | Basketball | `practice` | **Works** |
 | Practice: offense, defense | Football | `gameday/practice` → `play-field` | **Works** |
 | Franchise, played by hand | Basketball | `franchise-game` → `practice` | **Works.** Away game, all four stretches, 57 different moves, 102-104 booked in the save, box score opens |
-| Franchise, played by hand | Football | `game` → `play-field` | Leaving early works and is booked; whole game pending |
+| Franchise, played by hand | Football | `game` → `play-field` | **Works.** Whole game, 80 plays, 140 different moves, 63-27 booked in the save. Leaving early is booked too |
 | Franchise, watched or coached | Basketball | `nba-live` + `court-view` | No 3D men: a flat court with dots. The look doesn't apply |
 | Franchise, watched or called | Football | `WatchGame`, `CallGame` | No 3D men. The look doesn't apply |
 | Franchise with friends | Basketball | `nba-friends` | Never opens a 3D game. Needs the live server: not checked |
@@ -49,4 +49,6 @@ are steered through the same controls a thumb uses. `spy.js` watches the 3D scen
 ## Found, for the owner
 1. **The double clutch dunk has no ball** (`d_clutch`, arcade only). The ball is 9 to 20 inches from the nearest palm until he lets go,
    and can't be seen in the pictures. With the look off the same dunk has it in his hands throughout.
+   **Fixed** in `76c2bcad` (claude/arcade-join), seen in one live game: 0 to 2 inches from the tenth step to letting go. For the first seven
+   steps, as he picks it up, it is still 16, 10, then 5 inches away (8, 4, 0 with the look off). Not in this branch yet.
 2. `athlete.ts`: two calls of `lengthOf` (in `move`, the standing loops) leave out `this.arc`. That is what threw in 3 above.

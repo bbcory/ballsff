@@ -5,6 +5,7 @@
 //  jerks  a hand, foot or head changing speed impossibly fast, for each player and minute, by what he was doing
 //  gap    from his nearest palm to the ball's skin while he holds it (inches)
 // The answer is in window.meter and on the page.
+// &rules=1: by the arcade game's own rules, as the real screens play it (&arcade=1 is only the look).
 import * as THREE from "three";
 import { arcadeReady, Court3D } from "@/components/rebuild/nba/gameday/court3d";
 import { BI, loadAthletes } from "@/components/rebuild/athlete/athlete";
@@ -49,7 +50,7 @@ const guardIt = (sim: any, f: number, last: string) => {
   if (f % 240 === 0) sim.swap(1); return last;
 };
 for (const seed of seeds) {
-  const sim = new HoopSim({ seed, off: [0, 1, 2, 3, 4].map(man), def: [5, 6, 7, 8, 9].map(man), mode: "half", human: [false, thumb], ...(thumb ? { arcade: {} } : {}) } as never) as any; let seenId = "";
+  const sim = new HoopSim({ seed, off: [0, 1, 2, 3, 4].map(man), def: [5, 6, 7, 8, 9].map(man), mode: "half", human: [false, thumb], ...(thumb || q.get("rules") === "1" ? { arcade: {} } : {}) } as never) as any; let seenId = "";
   const past = sim.ents.map(() => WATCH.map(() => [] as THREE.Vector3[])), toes = sim.ents.map(() => FEET.map(() => new THREE.Vector3())), was: string[] = [], had: string[] = [];
   let quiet = 30;
   for (let f = 0; f < secs * 60; f++) {

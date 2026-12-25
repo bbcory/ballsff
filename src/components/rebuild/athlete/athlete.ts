@@ -707,6 +707,8 @@ export class Athlete {
   /** A small step to catch his feet up (0 = none, else how far through it), and where it began. */
   private hop = [0, 0];
   private clear = [0, 0];
+  /** Where each foot was asked to be a frame ago (scene). */
+  private trod = [new THREE.Vector3(), new THREE.Vector3()];
   private hopOff = [new THREE.Vector3(), new THREE.Vector3()];
   private going = 0;
   private off = [new THREE.Vector3(), new THREE.Vector3()];
@@ -1245,7 +1247,11 @@ export class Athlete {
       // Nothing goes through the floor either.
       const low = Math.min(an.y - 0.036 * H, toe.y - 0.012 * H) - floorY;
       // (Arcade shoes are big: a foot on its way somewhere is picked up, not scuffed along.)
-      const swing = this.arc && !down && planted && this.going > 0.12 && !this.grounded ? 1 : 0;
+      // (Also when he only shuffles or turns on the spot: what counts is that the foot is going somewhere.)
+      const trod = this.trod[s]!;
+      const moves = !snap && dt > 0 && Math.hypot(toe.x - trod.x, toe.z - trod.z) > 0.3 * H * dt;
+      trod.copy(toe);
+      const swing = this.arc && !down && planted && (this.going > 0.12 || moves) && !this.grounded ? 1 : 0;
       this.clear[s] = snap ? 0 : this.clear[s]! + (swing - this.clear[s]!) * (1 - Math.exp(-(swing ? 34 : 26) * dt));
       const up = Math.max(rise, low < 0 ? -low : 0, this.clear[s]! * 0.034 * H - (toe.y - floorY));
       if (sank || off.lengthSq() > 1e-6 || up > 0) this.bend(l, _t.copy(an).add(off).setY(an.y + up), true);

@@ -244,6 +244,8 @@ export interface PlayOptions {
   double?: boolean | undefined;
   /** Set how keyed-in the defense is (0–3) and how much a run fake is worth (0–1) by hand: tests and balance runs. */
   key?: number | undefined;
+  /** The defense is at least this dug in, whatever is called (a two-point try: match.ts). */
+  dug?: number | undefined;
   runThreat?: number | undefined;
   /** Slower rush and more forgiving windows (assists / difficulty). */
   ease?: number;
@@ -547,7 +549,7 @@ export class PlaySim {
    */
   private lineUp(offense = true) {
     const { look, play } = this.o;
-    this.keyed = this.o.key ?? keyOn(this.o.seen ?? [], play);
+    this.keyed = this.o.key ?? Math.max(this.o.dug ?? 0, keyOn(this.o.seen ?? [], play));
     const spots = spotsOf(play);
     const run = play.run;
     const turned = (x: number) => (play.flip ? FIELD_W - x : x);
