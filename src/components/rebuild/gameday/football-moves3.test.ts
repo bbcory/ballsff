@@ -5,7 +5,7 @@ import { ARCADE, STRIDE } from "../athlete/football-arcade-data";
 import { strideOf } from "../athlete/football-set";
 import { likeOf } from "../athlete/packs";
 import { PACKS } from "../athlete/packs/index";
-import { runKind, runOf, stance3, type RunKind } from "./football-moves3";
+import { blockers, kickOf, kickWait, runKind, runOf, stance3, type RunKind } from "./football-moves3";
 
 const man = (i: number) => ({ seed: 1000 + i * 7919, wt: 180 + (i % 8) * 20, agi: 60 + (i % 5) * 8, pow: 60 + (i % 6) * 6 });
 const known = (id: string) => id in ARCADE || Object.entries(PACKS).some(([p, x]) => p.startsWith("nfl") && id in x.like);
@@ -49,5 +49,20 @@ describe("how a runner runs", () => {
     expect(a).toBe("away");
     expect(runKind({ ...n, near: 5 }, a)).toBe("away");
     expect(runKind({ ...n, near: 1.5 }, a)).toBe("crowd");
+  });
+});
+
+describe("kicks", () => {
+  it("fits the distance, and is always a move there is", () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 200; i++) {
+      expect(kickOf(55, man(i % 9), i)).toBe("kkLong");
+      expect(kickOf(22, man(i % 9), i)).toBe("kkChip");
+      for (const x of [kickOf(null, man(i % 9), i), kickOf(37, man(i % 9), i), kickWait("kkReady", man(i % 9), i), kickWait("kkHold", man(i % 9), i)]) seen.add(x);
+      expect(blockers(i)).toHaveLength(2);
+    }
+    expect([...seen].filter((x) => !known(x))).toEqual([]);
+    expect(["kkPuntHang", "kkAim", "kkSpot"].every((x) => seen.has(x))).toBe(true);
+    expect(kickWait("kkPReady", man(1), 1)).toBe("kkPReady");
   });
 });
