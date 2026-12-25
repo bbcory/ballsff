@@ -9,6 +9,7 @@ import nba_passes from "./nba-passes";
 import nba_defense from "./nba-defense";
 import nba_offball from "./nba-offball";
 import nba_reads from "./nba-reads";
+import nba_falls from "./nba-falls";
 import nba_cheer from "./nba-cheer";
 import nba_pregame from "./nba-pregame";
 import nfl_stances from "./nfl-stances";
@@ -40,6 +41,7 @@ export const PACKS = {
   "nba-defense": nba_defense as Pack,
   "nba-offball": nba_offball as Pack,
   "nba-reads": nba_reads as Pack,
+  "nba-falls": nba_falls as Pack,
   "nba-cheer": nba_cheer as Pack,
   "nba-pregame": nba_pregame as Pack,
   "nfl-stances": nfl_stances as Pack,

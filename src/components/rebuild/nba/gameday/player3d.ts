@@ -20,6 +20,7 @@ import { lookOf, PLAIN, type Look } from "./looks";
 import { arcadeMoves, Athlete, BI, bodyOf, Drive, fromStanding, hostOf, infoOf, shaper, toStanding, type Build, type HandShape } from "@/components/rebuild/athlete/athlete";
 import { BONES, type Move } from "@/components/rebuild/athlete/athlete-data";
 import { plainFinish, type Finish } from "./finishes";
+import { type Fall, fallAt, type Fell, startFall } from "./falls";
 import { gaitOf, runCheerOf, whyOf, type Why } from "./runs";
 import { boardOf, contestOf, EMOTES, emoteOf, HANDS, passOf, stanceOf } from "./acts";
 import { ready } from "@/components/rebuild/athlete/packs";
@@ -1088,7 +1089,7 @@ export class Rig {
 
   constructor(e: Ent, team: TeamLook, shadowMat: THREE.Material, blobGeo: THREE.BufferGeometry, maxAniso: number, standing = false, /** The new modelled man (hero.ts); football's menu player keeps the old head in his pads. */ modelled = true) {
     const H = (this.H = e.pl.ht / 12);
-    const h = (this.hsh = hash(e.pl.id));
+    const h = (this.hsh = hash((this.who = e.pl.id)));
     const ap = (this.ap = this.real ? appearanceOf(e.pl) : null);
     this.righty = ap ? ap.hand === "right" : (h >>> 27) % 10 !== 0;
     const hip = ap ? lerp(1, ap.build.waist, 0.7) : 1;
@@ -1501,7 +1502,9 @@ export class Rig {
     }
     this.yaw += swing;
     this.toTurn = dy - swing;
-    this.root.position.set(wx + this.slipX + this.aside.x, high, wz + this.slipZ + this.aside.z);
+    // (Dunked on in the air: the game has him on the floor at once, he comes down the last of it.)
+    this.dropY = snap ? 0 : Math.max(0, this.dropY - dt * 15);
+    this.root.position.set(wx + this.slipX + this.aside.x, Math.max(high, this.dropY), wz + this.slipZ + this.aside.z);
     this.root.rotation.y = this.yaw;
     this.cos = Math.cos(this.yaw);
     this.sin = Math.sin(this.yaw);
@@ -2758,6 +2761,22 @@ export class Rig {
       return Math.atan2(t.x, t.z);
     };
     const b = this.bit;
+    // Broken, or dunked on: on the floor until the game has him up again.
+    const f = this.fell;
+    if (f) {
+      f.k += dt * 60;
+      if (f.k < f.T && (e.stun > 0 || f.k < 4) && !e.shot && !cx.has) {
+        if (on !== f.id) ath.play(f.id, 1, { hold: true, in: 0.07, mirror: f.mirror });
+        ath.seek(fallAt(f.marks, f.k, f.T) / (f.n - 1));
+        this.wasStun = Math.max(this.wasStun, e.stun);
+        this.wasUp = false;
+        return true;
+      }
+      this.fell = null;
+      // (A whistle can have him up from the floor.)
+      if (f.k < f.T) ath.quit(0.4);
+      else ath.release(0.2);
+    }
     const swat = b?.k === "swat" && b.t < 0.1;
 
     // Arcade rules: winding up, shut down, or only showing it.
@@ -3111,7 +3130,7 @@ export class Rig {
     d.reachK[1] = d.arms[1]!;
     if (whole) {
       d.body = d.legs = d.arms[0] = d.arms[1] = d.reachK[0] = d.reachK[1] = 0;
-      d.look = s ? 0.35 : ath.playing && /^[eg]_/.test(ath.playing) ? 0.25 : 0.9;
+      d.look = s || this.fell ? 0.35 : ath.playing && /^[eg]_/.test(ath.playing) ? 0.25 : 0.9;
     }
     this.wholeK = whole ? 1 : snap ? 0 : Math.max(0, this.wholeK - dt / 0.4);
     if (!whole && this.wholeK > 0) {
@@ -3138,7 +3157,7 @@ export class Rig {
     // (Going behind his back, or into a windmill, an arm really does go that fast: only the way in and out is eased.)
     this.inFinish = whole && s && this.now && !this.rimHold ? this.inFinish + dt : 0;
     ath.soft = !(arcadeMoves() ? this.trick?.clip : OVER.has(this.trick?.clip ?? "")) && this.inFinish < 0.1;
-    ath.turning = this.inFinish > (this.now?.id.startsWith("l_spin") ? 0 : 0.1);
+    ath.turning = !!this.fell || this.inFinish > (this.now?.id.startsWith("l_spin") ? 0 : 0.1);
     ath.finish(d, dt, snap);
     if (!cx.has) this.ballWas.copy(cx.ball);
     else if (ball || !whole) this.ballWas.copy(this.ballPos);
@@ -3364,6 +3383,19 @@ export class Rig {
     if (!arcadeMoves() || this.bit || this.ath?.playing) return;
     this.act("cheer", undefined, id, n);
     this.bit!.t = -wait;
+  }
+  private fell: (Fall & { mirror: boolean }) | null = null;
+  private fellLast = "";
+  private who = "";
+  private dropY = 0;
+  /** He is put down (arcade: `down`): how, which way he slides on the scene's floor, and for how many steps in all. */
+  fall(how: Fell, x: number, z: number, T: number, n: number) {
+    if (!this.ath || !arcadeMoves()) return;
+    const f = startFall(how, this.who, n, T, (x * this.cos - z * this.sin) / (Math.hypot(x, z) || 1), this.fellLast);
+    this.fellLast = f.own;
+    this.fell = f;
+    this.bit = null;
+    this.dropY = this.root.position.y;
   }
   act(k: Bit, at?: THREE.Vector3, st?: string, n = 0) {
     this.bit = { k, t: 0, T: BIT_T[k], at: at ? at.clone() : null, st, n };
