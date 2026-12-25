@@ -4,7 +4,7 @@ import { ARCADE } from "@/components/rebuild/athlete/arcade-moves-data";
 import { likeOf } from "@/components/rebuild/athlete/packs";
 import { PACKS } from "@/components/rebuild/athlete/packs/index";
 import * as A from "./acts2";
-import { laneOf, moveTell, netAt, passPool, passTell, TELL, tellAt, throwIn } from "./acts2";
+import { lostTo, RISE, type Rise, riseAt, riseTo, laneOf, moveTell, netAt, passPool, passTell, TELL, tellAt, throwIn } from "./acts2";
 
 const known = new Set([...Object.keys(ARCADE), ...Object.entries(PACKS).flatMap(([p, x]) => (p.startsWith("nba-") ? Object.keys(x.like) : []))]);
 const lists = { WAITS: A.WAITS, OFF_GUARD: A.OFF_GUARD, DEAD: A.DEAD, GUARDS: A.GUARDS } as const;
@@ -41,6 +41,31 @@ describe("the catalogue's other moves", () => {
         last = m;
       }
     }
+  });
+});
+
+describe("up at a shot", () => {
+  const up = (res: string | null, chase = true): Rise => ({ chase, hit: 16, t: 0, res, shown: false });
+  it("has his hand on the ball when the game says, whenever that is, and never goes back", () => {
+    for (const hit of [6, 12, 17, 24])
+      for (const pin of [false, true]) {
+        let was = 0;
+        for (let t = 0; t <= 40; t++) {
+          const f = riseAt(t, hit, 2, 17, pin);
+          expect(f).toBeGreaterThanOrEqual(was);
+          expect(f).toBeLessThan(24);
+          was = f;
+        }
+        expect(riseAt(hit, hit, 2, 17, pin)).toBe(RISE.hand);
+        if (!pin) expect(riseAt(RISE.steps, hit, 2, 17)).toBe(17);
+      }
+    // Held on the glass: his arm is still up there ten steps later.
+    expect(riseAt(26, 16, 2, 17, true)).toBe(14);
+  });
+  it("is the same picture until then, and its own after", () => {
+    expect([up(null), up("swat"), up("reject"), up("pin"), up("by"), up("foul")].map(riseTo)).toEqual([null, "chase", "k_reject", "chasePin", "k_by", "k_foul"]);
+    expect([up("swat", false), up("reject", false), up("by", false)].map(riseTo)).toEqual(["swatBig", "k_reject", null]);
+    expect(["swat", "reject", "pin"].map(lostTo)).toEqual(["v_strip", "v_back", "v_pinned"]);
   });
 });
 
