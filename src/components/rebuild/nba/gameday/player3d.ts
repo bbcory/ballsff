@@ -3130,7 +3130,7 @@ export class Rig {
     d.reachK[1] = d.arms[1]!;
     if (whole) {
       d.body = d.legs = d.arms[0] = d.arms[1] = d.reachK[0] = d.reachK[1] = 0;
-      d.look = s || this.fell ? 0.35 : ath.playing && /^[eg]_/.test(ath.playing) ? 0.25 : 0.9;
+      d.look = this.fell?.id.startsWith("pf_") ? 0.1 : s || this.fell ? 0.35 : ath.playing && /^[eg]_/.test(ath.playing) ? 0.25 : 0.9;
     }
     this.wholeK = whole ? 1 : snap ? 0 : Math.max(0, this.wholeK - dt / 0.4);
     if (!whole && this.wholeK > 0) {

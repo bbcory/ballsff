@@ -55,7 +55,7 @@ for (let f = 0; f < num("s", 60) * 60 && s.phase !== "final"; f++) {
     if (k) secs[k] = (secs[k] ?? 0) + 1 / 60;
     if (k && k !== was[i]) {
       count[k] = (count[k] ?? 0) + 1;
-      if (f > num("from", 5) * 60 && new RegExp(q.get("re") ?? ".").test(k) && rows.filter((x) => x.k === k).length < EACH) rows.push({ k, i, f0: f, shots: [], say: `${k} ${(f / 60).toFixed(1)}s man ${i} ${r.going.toFixed(0)} ft/s` });
+      if (f > num("from", 5) * 60 && new RegExp(q.get("re") ?? ".").test(k) && rows.filter((x) => x.k === k).length < EACH) rows.push({ k, i, f0: f, shots: [], say: `${k} ${(f / 60).toFixed(1)}s man ${i} ${r.going.toFixed(0)} ft/s ${r.fell ? (fresh.filter((v) => v.k === "down").map((v: any) => `${v.how} by ${v.by} ${c3.rigs[v.by].now?.id ?? ""}`)[0] ?? "") : ""}` });
     }
     if (was[i] && !k) { const b = r.toLocal(c3.ctx.ball, new THREE.Vector3()); const why = r.going < 10.5 ? "slow" : e.shot || e.jump > 0 || e.stun > 0 ? "busy" : Math.abs(Math.atan2(b.x, b.z)) < 0.6 ? "faces it" : s.ball.holder === i ? "has it" : c3.ctx.dead ? "dead" : s.ball.state !== "held" ? s.ball.state : "other"; ends[why] = (ends[why] ?? 0) + 1; }
     was[i] = k;
