@@ -88,6 +88,12 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
       if (s.holder >= 0 && was.holder === s.holder && /^(j_|l_|d_|c_|r_|t_|p_|pass|catch)/.test(s.on[s.holder]!)) { const g = Math.min(...s.palms[s.holder]!.map((p) => p.distanceTo(B))), g0 = Math.min(...was.palms[s.holder]!.map((p) => p.distanceTo(was.ball))); if (rigs[s.holder].ath.holding() && s.thru[s.holder]! > 0.1 && s.thru[s.holder]! < 0.9 && g > 1.1 && g0 <= 1.1 && n > (mine_[s.holder] ?? 0) + 14) note("held, but in no hand", n, s.holder, `${g.toFixed(1)} ft ${s.on[s.holder]}`); }
     }
 
+    // ── a hand thrown further in one step than a man can (a fifth of his height, against his own hips: Checking moves' count) ──
+    if (was && quiet === 0 && was.n === n - 1) for (let i = 0; i < 10; i++) {
+      const m = Math.max(...[0, 1].map((k) => s.palms[i]![k]!.clone().sub(s.hips[i]!).distanceTo(was.palms[i]![k]!.clone().sub(was.hips[i]!)))) / rigs[i].H;
+      if (m > 0.2 && m < 1.5) note("a hand jerks", n, i, `${m.toFixed(2)} ${was.on[i] || "nothing"}>${s.on[i] || "nothing"}${s.holder === i ? " with the ball" : ""}`);
+    }
+
     // ── one move cut off by another ──
     for (let i = 0; i < 10; i++) {
       const a = was?.on[i] ?? "", b = s.on[i]!; if (a === b) continue;
