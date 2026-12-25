@@ -46,7 +46,8 @@ PASS or FAIL and why, for each move, and an error at the end if any failed. It p
 and a big man, both ways round, all the way through and cut off part way. The limits are at the top of the file (`BAR`). It uses the real arcade body, so
 "right hand in thigh, big man frame 14" is what you would see.
 
-- **It decides.** A move that fails is not joined, however good it looks. If you think the check is wrong about one, say so; don't work round it.
+- **It decides.** A move that fails is never picked in a game: the core move it is `like` plays instead (`packs/not-yet.ts`, which checking a whole pack
+  rewrites). The catalogue page still shows it, marked "Needs work". If you think the check is wrong about one, say so; don't work round it.
 - **It can't see** whether a move reads, has a wind-up, or looks good. Watch it in a real game at 844x390 too.
 - **looks like X** means that even at its most different moment it is within 3.5 inches a joint of X, or X mirrored.
 - Give `go` for a move during which the game carries him (a layup, a juke), or his planted feet will be said to slide.

@@ -1,5 +1,5 @@
 // Written by scripts/athlete/anim/arcade_build.py. The arcade moves (docs/arcade-style.md): today's names and marks, new shapes.
-export const ARCADE_FILE = "ecfc58d1";
+export const ARCADE_FILE = "a525f4ce";
 export interface ArcadeClip { n: number; o: number; v: readonly [number, number]; loop: boolean; b?: number; marks?: readonly number[] }
 export const ARCADE: Readonly<Record<string, ArcadeClip>> = {
   a_walk: { n: 28, o: 0, v: [0.0, 0.8], loop: true },

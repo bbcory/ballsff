@@ -121,3 +121,19 @@ Measured with `check.html?new=1&n=40&after=300`, both on the sculpted bodies, th
 With the switch off, 12 plays give exactly the same report as the code before any of the arcade work.
 
 Not looked at: an iPhone, an online game on two phones, a sack celebration in a whole down.
+
+## Round three and the first pack
+The joined branch (`claude/arcade-moves`) is in. The switch is `arcadeFootball()`. New moves go in packs (`docs/arcade-packs.md`):
+`pk_jukes.py` and `pk_tackles.py`, built by `build_packs.py` after the core. `Rig.show` asks `ready()` once, as a move starts.
+
+- A dive used to go over 3.27 heights, where the number that holds his place turns over: he was thrown 19 yards. The build refuses that now.
+- Pass blocking: feet chop, hands come off and are shot back in, he is rocked back and leans, each pair on its own beat. A back who stays in
+  has his hands up and looks for somebody (`blBack`). The quarterback looks round, pats the ball and hitches up (`pkHold1`, `pkHold2`).
+- After the whistle the big men shove off, step apart and out of the way of the ball. Everybody makes room for everybody, both teams.
+  Whoever made the hit is up first.
+- Pack nfl-jukes: 13 more moves (5 jukes and 2 spins, each to both sides, 2 trucks, 2 stiff-arms, 2 hurdles). Two more were dropped: from
+  behind they looked like ones we have. The hurdles have not come up in a measured down yet.
+
+`check.html?new=1&n=40&after=300`: 1.65 jumps, 0.249 sliding. With moves pressed four times as often and no quiet time
+(`n=45&after=20&moves=4&pre=5&seed=9`): 4.58 and 0.56, where the ordinary set has 5.12 and 0.60. So the bar of 0.25 is met over whole
+downs, not in the thick of one. Core 522 KB, packs 50 and 21 KB.

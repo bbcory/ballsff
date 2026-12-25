@@ -19,7 +19,7 @@ const CROSS = ["m_cross", "m_xlow", "m_xwide", "m_shammy"] as const;
 const MOVES: Record<Exclude<MoveKind, "spin">, readonly string[]> = {
   // (Going the way of the hand he has it in, there is nothing to cross: he sells it and stays.)
   cross: ["m_inout", "m_inoutlow", "m_xdouble", "m_half"],
-  between: ["m_between", "m_tweenlow", "m_tween3"],
+  between: ["m_between", "m_tweenlow"],
   behind: ["m_behind", "m_behindlow", "m_btbcross"],
   inout: ["m_inout", "m_inoutlow", "m_half"],
   hesi: ["m_hesi", "m_stutter", "m_lookoff", "m_hop"],

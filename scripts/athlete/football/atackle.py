@@ -48,6 +48,21 @@ def tkFlip():
                  shoves=[(0, 2, 6, (-13, 11, 0), ["footp", "footn", "shinp", "shinn", "thighp", "thighn"]), (0, 2, 6, (9, 4, 3), ["chest", "neck", "top", "armp", "armn"])], size=[1, 1.25])
 
 
+# laid out for the line, ball reaching: a yard off the grass and no more
+@move
+def dive1():
+    a = into(tackle.leap(38, 2.2, "long"), ("long", [(0, 0), (1, 0), (7, 1)]))
+    a.arm("n", [(0, (-0.128, 0.735, 0.15)), (5, (-0.128, 0.735, 0.15)), (11, (-0.10, 1.02, 0.26))], [(0, (0.1, 0.9, 0.4))], [(0, (0.3, -0.5, 0.8))], [(0, (-0.7, -0.2, -0.5))], [(0, 0), (4, 0), (9, 1), (37, 1)])
+    return fight([a], [OFF(2, 1)], [[(0, 0.4), (18, 0.25), (28, 0.06), (36, 0.02)]], shoves=[(0, 2, 6, (0, 13, 3), None), (0, 2, 6, (0, -5, 10), ["chest", "neck", "top", "armp", "armn"])])
+
+
+# up and over the pile: knees tucked, over, and down on his shoulder. Half a second in the air
+@move
+def dive2():
+    a = into(tackle.leap(40, 1.9, "split"), ("split", [(0, 0), (1, 0), (6, 1), (13, 1), (20, 0.2)]), ("long", [(0, 0), (11, 0), (19, 0.8)]))
+    return fight([a], [OFF(2, 1)], [[(0, 0.4), (18, 0.25), (28, 0.05), (38, 0.02)]], shoves=[(0, 2, 6, (0, 17, 2), None), (0, 3, 7, (0, -4, 7), ["chest", "neck", "top", "armp", "armn"])])
+
+
 # the pancake: the blocker (first) runs his man over backwards and lands on him
 @move
 def pnCake():
