@@ -22,6 +22,8 @@ def bake(m, ground):
     h = rot(y, h)
     if ground:
         h[:, [0, 2]] += m["path"][:, :2]
+    # (The app keeps these in a number that turns over at 3.27: he would be thrown to the other side of the field.)
+    assert np.abs(h).max() < 3.2, f"goes too far: {np.abs(h).max():.2f} heights"
     return same_side(norm(q)), h, m["c"]
 
 

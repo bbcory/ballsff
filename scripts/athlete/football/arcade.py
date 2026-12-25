@@ -66,8 +66,13 @@ def fight(men, free, hold=0.10, loose=None, grips=(), shoves=(), size=None, grou
     # (Whoever is doing the hitting runs on through it for a step.)
     if len(men) > 1:
         free = [free[0]] + [[(0, 1)] + [(t + 2, v) for t, v in f[1:]] for f in free[1:]]
-    s = [(m, a, b, (v[0] * 1.45, v[1] * (1.6 if v[1] > 0 else 1.1), v[2] * 1.45), j) for m, a, b, v, j in shoves]
-    g, phys.G9 = phys.G9, 4.3
+    # (A man by himself needs none of this: he would leave the picture.)
+    one = len(men) == 1
+    s = [(m, a, b, (v[0] * 1.25, v[1] * (1.5 if v[1] > 0 else 1.1), v[2] * 1.25), j) for m, a, b, v, j in shoves] if not one else shoves
+    # (Nobody goes quite limp: a man on the grass still has his knees and elbows bent.)
+    if isinstance(hold, (list, tuple)):
+        hold = [[(t, max(v, 0.022)) for t, v in h] if isinstance(h, (list, tuple)) else h for h in hold]
+    g, phys.G9 = phys.G9, 5.3 if one else 4.3
     try:
         return _fight(men, free, hold, loose, grips, s, size, ground_mu, sub, body_mu)
     finally:
