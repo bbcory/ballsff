@@ -169,6 +169,8 @@ export class Arc {
   tell: Tell | null = null;
   /** `flow`: the ball is being taken out after a basket. */
   out: Out | null = null;
+  /** `flow`: steps left of the time a trip is meant to take (`HoopSim.hurry`). */
+  pace: number = ARC.shot * 60;
   /** `plays`: who went down lately, and to what. */
   readonly lately = new Lately();
   /** `stunts`: a lob or a ball off the glass on its way, who tipped it, and a man on his way to a ball on the floor. */
@@ -226,7 +228,7 @@ const stakes = (sim: HoopSim) => (sim.human[0] && !sim.career ? 1 : 0.3);
 /** He was read right: their clock runs and the defense is set. */
 function readRight(sim: HoopSim, h: Ent) {
   const k = stakes(sim);
-  sim.clock = Math.max(Math.min(sim.clock, 2 * HZ), sim.clock - Math.round(READ.hurry * HZ * k));
+  sim.runOff(Math.round(READ.hurry * HZ * k));
   sim.arc!.rushed = { team: h.team, until: sim.n + READ.set };
 }
 /** What that takes off a shot. */
@@ -558,7 +560,7 @@ export function arcReach(sim: HoopSim, d: Ent) {
 
 /** A finger on the ball: no steal, but it costs them time. */
 function tipped(sim: HoopSim, d: Ent, h: Ent) {
-  sim.clock = Math.max(Math.min(sim.clock, 2 * HZ), sim.clock - Math.round(HZ * softness(sim)));
+  sim.runOff(Math.round(HZ * softness(sim)));
   heatUp(sim, d, "tip");
   if (reading(sim) && sim.arc!.settled !== sim.n) {
     sim.arc!.settled = sim.n;
@@ -917,7 +919,7 @@ export function cpuArcade(sim: HoopSim, side: 0 | 1) {
     a.think = sim.n + 8 + rng.int(8);
     sim.drive = 0;
   }
-  const real = sim.clock / HZ;
+  const real = sim.hurry();
   const rim = rimDist(h.x, h.y);
   const ux = (CT.rimX - h.x) / (rim || 1);
   const uy = (CT.rimY - h.y) / (rim || 1);

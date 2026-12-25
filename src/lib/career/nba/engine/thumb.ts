@@ -71,7 +71,7 @@ export class Thumb {
       if (me.cut > 0) sim.stick(t, (CT.rimX - me.x) / (rim || 1), (CT.rimY - me.y) / (rim || 1));
       return;
     }
-    const left = sim.clock / HZ;
+    const left = sim.hurry();
     const read = sim.peek(me);
     const worth = read.base * (read.three ? 3 : 2);
     const open = sim.openness(me);

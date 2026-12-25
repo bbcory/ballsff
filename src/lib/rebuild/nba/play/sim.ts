@@ -470,7 +470,24 @@ export class HoopSim {
   get arcade(): boolean {
     return this.arc !== null;
   }
+  /** How fast the game clock runs right now (a stretch of a longer game runs it quicker, until the end of a period). */
+  clockRate(): number {
+    return this.arc?.rules.clock && this.gclock > ARC.honest * HZ ? this.arc.rules.clock : 1;
+  }
+  /** `flow`: seconds left of the time a trip is meant to take. The clock on the board is the real one, 24; the computer still gets on with it. */
+  hurry(): number {
+    return this.arc && flowing(this) ? this.arc.pace / HZ : this.clock / HZ;
+  }
+  /** Time off the shot clock, in steps somebody lives through. */
+  runOff(steps: number) {
+    this.clock = Math.max(Math.min(this.clock, 2 * HZ), this.clock - Math.round(steps * (flowing(this) ? this.clockRate() : 1)));
+    if (this.arc) this.arc.pace = Math.max(Math.min(this.arc.pace, 2 * HZ), this.arc.pace - steps);
+  }
   private shotClock(again = false) {
+    if (this.arc && flowing(this)) {
+      this.arc.pace = again ? Math.max(this.arc.pace, ARC.again * HZ) : ARC.shot * HZ;
+      return (again ? 14 : 24) * HZ;
+    }
     return this.arc ? (again ? ARC.again : ARC.shot) * HZ : again ? 14 * HZ : SHOT_CLOCK;
   }
   /** Out on the break. */
@@ -1069,6 +1086,8 @@ export class HoopSim {
     // Moving at the rim with his man behind him. A big man parked under it with a body on him is not a lob.
     const hard = stunting(this);
     if (this.toward(t) < (hard ? STUNT.going : this.arc ? 0.4 : 0.55)) return false;
+    // (`stunts`: to a man who has cut for it or is out on the break, not to anybody who happens to be near the rim.)
+    if (hard && t.cut <= 0 && !this.breaking()) return false;
     if (!this.beatHisMan(t) || this.openness(t) < (hard ? STUNT.free : -0.35)) return false;
     // And nobody else home to meet him there.
     return !this.ents.some((d) => d.side !== t.side && d.i !== t.man && d.stun <= 0 && d.late <= 0 && rimDist(d.x, d.y) < (hard ? 6 : this.arc ? 2.4 : 3.2));
@@ -1969,7 +1988,10 @@ export class HoopSim {
         // (Arcade: it runs while a pass is on its way too, like a real one: it used to stand still for every pass. Only a shot stops
         // it, and it goes off once somebody has the ball.)
         if (this.arc) {
-          if (this.ball.state === "held" || this.ball.state === "pass") this.clock--;
+          if (this.ball.state === "held" || this.ball.state === "pass") {
+            this.clock -= flowing(this) ? this.clockRate() : 1;
+            this.arc.pace--;
+          }
           if (this.clock <= 0 && this.ball.state === "held") this.turnover("clock", null, null);
         } else if (this.ball.state === "held" && --this.clock <= 0) this.turnover("clock", null, null);
       }
@@ -1983,7 +2005,7 @@ export class HoopSim {
     if (this.game && this.phase === "live" && !this.arc?.out) {
       // Arcade, in a stretch of a longer game: the clock runs quicker than the wall's until the end of a period, so a
       // stretch holds as many trips as it does in the ordinary game.
-      const rate = this.arc?.rules.clock && this.gclock > ARC.honest * HZ ? this.arc.rules.clock : 1;
+      const rate = this.clockRate();
       if (rate !== 1) {
         this.gclock -= rate - 1;
         if (this.career && this.me()) this.handSec += DT * (rate - 1);

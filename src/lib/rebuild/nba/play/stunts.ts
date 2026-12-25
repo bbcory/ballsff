@@ -19,6 +19,8 @@ export const STUNT = {
   run: 9,
   /** SHOOT on a lob is right when this many steps at most are left until it gets there. */
   lob: 18,
+  /** What a man just being near it does to one: the chance he gets a hand on it, right beside him. */
+  near: 0.3,
   /** A man worth throwing one to: how hard he is going at the rim, and how free. */
   going: 0.85,
   free: 0.3,
@@ -124,10 +126,9 @@ export function caughtHow(sim: HoopSim, e: Ent): Caught {
   // Somebody up there with him, on time, gets a hand on it.
   for (const d of sim.ents) {
     const r = Math.hypot(d.x - e.x, d.y - e.y);
-    if (d.side === e.side || d.down || d.stun > 0 || r > 5.5) continue;
+    if (d.side === e.side || d.down || d.stun > 0 || r > 6) continue;
     const up = d.jump > 0 && d.big === 2;
-    if (!up && r > 3.4) continue;
-    if (sim.rng.next() < (up ? clamp(0.42 + (d.pl.a.ath - e.pl.a.ath) * 0.008 + (d.pl.ht - e.pl.ht) * 0.02 - r * 0.03, 0.1, 0.65) : 0.05)) {
+    if (sim.rng.next() < (up ? clamp(0.42 + (d.pl.a.ath - e.pl.a.ath) * 0.008 + (d.pl.ht - e.pl.ht) * 0.02 - r * 0.03, 0.1, 0.65) : STUNT.near * (1 - r / 7))) {
       sim.arc!.tipBy = d.i;
       return "tipped";
     }

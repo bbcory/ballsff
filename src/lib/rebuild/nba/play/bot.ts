@@ -359,7 +359,7 @@ export class WholeThumb {
       return;
     }
     const d = s.ents[me.man];
-    const left = s.clock / 60;
+    const left = s.hurry();
     const read = s.peek(me);
     const worth = read.base * (read.three ? 3 : 2);
     const open = s.openness(me);
