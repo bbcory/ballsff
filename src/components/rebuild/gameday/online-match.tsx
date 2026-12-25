@@ -18,6 +18,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { makeRng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
 import { quickChecks, suggestLooks, suggestPlays } from "@/lib/rebuild/play/ai";
+import { graceFor, startOf } from "@/lib/rebuild/play/arcade";
 import { ALL_LOOKS, ALL_PLAYS, callCode, callFor, readCall, type Call, type DefLook, type Play, type Slot } from "@/lib/rebuild/play/design";
 import type { KickInput } from "@/lib/rebuild/play/kick";
 import { applyDown, applyFourth, DEFAULT_RULES, downSeed, driveLabel, fieldGoal, MATCH_KICKER, rulesLine, styleEase, type FourthChoice, type MatchState } from "@/lib/rebuild/play/match";
@@ -173,6 +174,9 @@ export function OnlineMatch({
 
   // --- sending
   const stickBuf = useRef<Record<string, NetInput>>({});
+  /** Arcade: how far behind the other phone's presses have been lately (seconds there and back), and what was last sent. */
+  const farLag = useRef(0.15);
+  const lastKey = useRef("");
   const sendInput = (i: NetInput) => {
     // Sticks are sent a few times a second (the newest wins); a stop and every button go right away.
     if (STICKS.has(i[0]) && i.slice(1).some((v) => v !== 0)) stickBuf.current[i[0]] = i;
@@ -241,6 +245,7 @@ export function OnlineMatch({
       } else if (type === "in" && host) {
         const s = simRef.current;
         if (s && !s.result) acceptInput(s, cur.poss === 1 ? "o" : "d", payload as NetInput);
+        if (s?.farLag != null) (farLag.current += (s.farLag - farLag.current) * 0.3), (s.farLag = null);
       } else if (type === "snap" && !host) {
         const s = simRef.current;
         if (s) applySnapshot(s, payload as Snapshot);
@@ -348,7 +353,7 @@ export function OnlineMatch({
     if (stage === "play" && down) {
       // The defense's phone is never told the play: it lines up a plain formation and the first picture from the host puts everyone where they really are.
       const call = readCall(down.play) ?? callFor(ALL_PLAYS[0] as Play);
-      const o = { off, def, play: call.play, call, look: down.look, los: m.yl, rng: makeRng(downSeed(m)), seen: m.recent[m.poss], ...simExtras };
+      const o = { off, def, play: call.play, call, look: down.look, los: m.yl, rng: makeRng(downSeed(m)), seen: m.recent[m.poss], ...simExtras, ...(m.heat ? { arcade: { ...startOf(m.heat, m.poss, null, m.down, m.yl), grace: graceFor(farLag.current), far: m.poss === 1 ? ("o" as const) : ("d" as const) } } : {}) };
       const s = host ? new PlaySim(o) : makeMirror(o, sendInput);
       if (host) takeRole(s, down.role);
       lastSnap.current = 0;
@@ -380,7 +385,11 @@ export function OnlineMatch({
     if (!host || stage !== "play") return;
     pending.current.push(...events);
     const now = performance.now();
-    if (now - lastSnap.current > 125 || s.result) {
+    // Arcade: a new cue goes at once, not with the next picture (at most twenty a second).
+    const key = s.arc ? `${s.phase}|${s.duel?.id}|${s.duel?.how}|${s.cue}|${s.eyes}|${s.lockedBy?.id}|${!!s.rusher}` : "";
+    const news = key !== lastKey.current && now - lastSnap.current > 50;
+    if (now - lastSnap.current > 125 || s.result || news) {
+      lastKey.current = key;
       lastSnap.current = now;
       transport.send("snap", snapshotOf(s, mRef.current.poss === 1 ? "o" : "d", pending.current.splice(0)));
     }

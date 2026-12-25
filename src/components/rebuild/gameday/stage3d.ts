@@ -2729,6 +2729,9 @@ export class Stage {
     const run = car && this.rigs.get(car.id);
     const when = (r: Rig) => this.when(sim, r);
     const set = (id: string, slot: string) => (this.anims[id] ? (this.anims[id]![slot] ?? "") : undefined);
+    // Arcade play (play/arcade.ts): the presses the older game doesn't have, with the moves the pack already holds.
+    if (ev === "hurdle") return !!run && run.show("hurdle", { flip: run.ballArm === 0 });
+    if (ev === "stiff") return !!run && run.show("stiff2", { flip: run.ballArm === 0 });
     if (ev === "juke" || ev === "spin" || ev === "truck" || ev === "dive") {
       if (!car || !run) return false;
       // Laid out already: a button pressed on the way down changes nothing.
