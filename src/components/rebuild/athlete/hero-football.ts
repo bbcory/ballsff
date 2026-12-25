@@ -15,6 +15,8 @@ export interface FootballKit {
   glove: string;
   /** Glove color is his skin: bare hands. */
   bare?: boolean;
+  /** Arcade man: a long tight sleeve under the jersey, a color for his own left and right arm. */
+  sleeves?: { l?: string; r?: string };
   /** Team paint for the shell (body3d.ts paintHelmet), or null when he holds it: a bare head. */
   helmet: CanvasImageSource | null;
   cage: string;
