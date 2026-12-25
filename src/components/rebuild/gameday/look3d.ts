@@ -412,6 +412,13 @@ export class Finish {
     // Bright lights need more than the usual 0 to 1 of a picture. (A phone that can't store that still gets the rest.)
     this.kind = renderer.extensions.has("EXT_color_buffer_float") || renderer.extensions.has("EXT_color_buffer_half_float") ? THREE.HalfFloatType : THREE.UnsignedByteType;
   }
+  /** Another finish for the picture (the arcade look's): GLSL that takes the light in `c` to the color on the screen. */
+  regrade(finish: string) {
+    const f = this.grade.fragmentShader;
+    const [a, b] = [f.indexOf("vec2 q = vUv - 0.5;"), f.indexOf("c += ( fract( sin(")];
+    this.grade.fragmentShader = f.slice(0, a) + finish + "\n" + f.slice(b);
+    this.grade.needsUpdate = true;
+  }
   private target(w: number, h: number, o: THREE.RenderTargetOptions = {}) {
     const t = new THREE.WebGLRenderTarget(Math.max(1, Math.round(w)), Math.max(1, Math.round(h)), { type: this.kind, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false, ...o });
     return t;
