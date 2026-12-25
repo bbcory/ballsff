@@ -18,7 +18,7 @@ const pack = await (await fetch("/rebuild-data/nfl.v7.json")).json();
 await Promise.all([loadAthletes("nfl"), loadHero(1, true), loadHero(2, true)]);
 const more = q.get("more") !== "0";
 const hasMove = (id: string) => likeOf(id, "nfl") !== id && has(id, "nfl");
-if (more) await Promise.all(["routes", "catches", "coverage", "cheer", "pregame"].map((p) => want(`nfl-${p}` as PackId))); else (globalThis as any).fetch = () => Promise.reject(new Error("no packs in this run"));
+if (more) await Promise.all(["routes", "catches", "coverage", "cheer", "pregame", "line"].map((p) => want(`nfl-${p}` as PackId))); else (globalThis as any).fetch = () => Promise.reject(new Error("no packs in this run"));
 await stageReady();
 const save = (newSave as any)(pack, 6, 0, 3), L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
 const show = q.get("show")?.split(",") ?? [], pics = show.length > 0;
@@ -46,13 +46,16 @@ for (let p = from; p < from + n; p++) {
     const over = { clock, shake: 0, toGo: 10, side: "o", plain: !pics };
     const t = performance.now(); st.frame(sim, kit, over, g); cost += performance.now() - t; frames++;
     for (const e of sim.ents) {
-      const r = st.rigs.get(e.id), A = r.ath, id: string = r.doing ?? "";
+      const r = st.rigs.get(e.id), A = r.ath, own: string = r.doing ?? "";
+      // (Pictures of a hold two men stay in, too: a second and a half of it.)
+      const hold: string = pics && !own && show.includes(r.held?.id) ? r.held.id : "", id = own || hold;
+      const thr: number = hold ? (r[`t${id}`] = (r[`t${id}`] ?? 0) + 1 / 90) : r.through;
       if (id && last.get(e.id) !== id + r.nth) { last.set(e.id, id + r.nth); seen[id] = (seen[id] ?? 0) + 1; if (before.get(e.id) === id && hasMove(id)) twice++; before.set(e.id, id); }
       if (pics) {
         // Three moments of it: from the game's camera, then close.
         const k = show.indexOf(id);
         if (k >= 0 && !found.has(id)) {
-          const at = [0.22, 0.42, 0.64], i = at.findIndex((x, j) => r.through >= x && !r[`pic${j}${id}`]);
+          const at = [0.22, 0.42, 0.64], i = at.findIndex((x, j) => thr >= x && !r[`pic${j}${id}`]);
           if (i >= 0) {
             r[`pic${i}${id}`] = true;
             const put = (x: number) => cx.drawImage(st.renderer.domElement, x * CW, k * CH, CW, CH);
@@ -61,7 +64,7 @@ for (let p = from; p < from + n; p++) {
             st.frame(sim, kit, over, 0); put(i * 2);
             aim({ fx: x, fy: y, back: 7.5, height: 2.6, ahead: 0, lookUp: 1.15, speed: 99, orbit: N("orbit", Math.PI - 0.9) }, true); st.frame(sim, kit, over, 0); put(i * 2 + 1);
             eye.render = () => undefined; aim(camOf(sim), true);
-            cx.fillStyle = "#fff"; cx.fillText(`${id} ${r.through.toFixed(2)} ${e.role} ${e.p.ht}in ${e.p.wt}lb`, i * 2 * CW + 6, k * CH + 16);
+            cx.fillStyle = "#fff"; cx.fillText(`${id} ${thr.toFixed(2)} ${e.role} ${e.p.ht}in ${e.p.wt}lb`, i * 2 * CW + 6, k * CH + 16);
             if (i === 2) found.add(id);
           }
         }
