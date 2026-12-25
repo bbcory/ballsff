@@ -34,10 +34,14 @@ export class Duo {
   private wanted: { who: number; n: number; until: number } | null = null;
   private now: { a: number; b: number; id: string; t: number; T: number; left: number; k: number } | null = null;
   private last = "";
+  /** He looked round for somebody and nobody came: he may do something by himself. Called once. */
+  onAlone: ((who: number, n: number) => void) | null = null;
+  private looked = 0;
   /** Something happened worth sharing: who did it, and how far his nearest teammate is. True if they mean to. */
   want(who: number, n: number, often: number, id: string, near: number) {
     if (near > NEAR || roll("together", n, id) >= often) return false;
     this.wanted = { who, n, until: n + 260 };
+    this.looked = 0;
     return true;
   }
   /** Whether he is in one now. */
@@ -66,6 +70,9 @@ export class Duo {
         this.now = { a: w.who, b: mate, id, t: 0, T: secs(id), left: 0, k: 0 };
         this.last = id;
         this.wanted = null;
+      } else if (a.free && (this.looked += dt) > 0.12) {
+        this.wanted = null;
+        this.onAlone?.(w.who, w.n);
       }
     }
     const p = this.now;

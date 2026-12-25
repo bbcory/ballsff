@@ -32,6 +32,14 @@ describe("two men celebrating together", () => {
     expect(run([man(0, 0, 0), man(12, 0, 0), man(3, 0, 1)], () => true).began).toEqual([]);
     expect(run([man(0, 0, 0), man(5, 0, 0, { free: false })], () => true).began).toEqual([]);
   });
+  it("leave him to it when nobody comes, once", () => {
+    const d = new Duo();
+    const alone: number[] = [];
+    d.onAlone = (who) => alone.push(who);
+    d.want(0, 10, 2, "a", 5);
+    for (let f = 0; f < 60; f++) d.step([man(0, 0, 0), man(5, 0, 0, { free: false })], 11 + f, true, 1 / 60, () => true, () => 1, () => undefined);
+    expect(alone).toEqual([0]);
+  });
   it("part smoothly as soon as play starts again, and are never moved far", () => {
     const { seen, over } = run([man(0, 0, 0), man(7, 0, 0)], (f) => f < 50);
     expect(over).toBe(true);

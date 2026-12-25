@@ -1237,11 +1237,15 @@ export class Court3D {
 
   /** Two men sharing it (duo.ts): after a big basket, a block, a foul drawn. */
   private readonly duo = new Duo();
-  private shared(sim: HoopSim, i: number, n: number, often: number): boolean {
+  private alone: Bit | null = null;
+  private shared(sim: HoopSim, i: number, n: number, often: number, alone: Bit | null = null): boolean {
     const a = sim.ents[i];
     if (!a || !arcadeMoves()) return false;
     const near = Math.min(...sim.ents.filter((o) => o !== a && o.team === a.team).map((o) => Math.hypot(o.x - a.x, o.y - a.y)));
-    return this.duo.want(i, n, often, a.pl.id, near);
+    const yes = this.duo.want(i, n, often, a.pl.id, near);
+    if (yes) this.alone = alone;
+    this.duo.onAlone ??= (who, at) => void (this.alone && this.rigs[who]?.act(this.alone, undefined, undefined, at));
+    return yes;
   }
   private together(sim: HoopSim, dt: number, holder: number) {
     const dead = sim.phase === "dead" || sim.phase === "ft";
@@ -1280,7 +1284,7 @@ export class Court3D {
       // (Career: after a dunk or a three he does the celebration he picked.)
       const own = big ? CELEBRATE[sim.ents[ev.e]?.pl.cx?.an?.["celebrate"] ?? ""] : undefined;
       const him = sim.ents[ev.e]?.pl.id ?? "";
-      if (!own && this.shared(sim, ev.e, ev.n, big ? 0.45 : 0.25)) void 0;
+      if (!own && this.shared(sim, ev.e, ev.n, big ? 0.45 : 0.25, ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer")) void 0;
       else if (own || celebrates(ev.kind, ev.pts, ev.n, him)) this.rigs[ev.e]?.act(own ?? (ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer"), undefined, own ? "own" : undefined, ev.n);
       if (big && !arcadeMoves()) for (const o of sim.ents) if (o.i !== ev.e && o.team === sim.ents[ev.e]?.team && (o.i + ev.n) % 3 === 0) this.rigs[o.i]?.act("clap");
       if (ev.kind === "dunk") this.rigs[ev.e]?.hangOn();
