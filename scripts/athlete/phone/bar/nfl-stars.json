@@ -1,14 +1,20 @@
 {
  "rbDrag": [],
  "rbDragb": [
-  "right hand in thigh, big man frame 4: 2.8 in deep"
+  "right wrist in thigh, big man frame 6: 1.1 in deep"
  ],
  "tkFwd": [],
- "tkFwdb": [
-  "left fingers in thigh, big man frame 6: 2.9 in deep"
+ "tkFwdb": [],
+ "clFlat": [],
+ "ctMoss": [],
+ "ctPickOne": [],
+ "thRocket": [
+  "a joint jumps 0.19 in a frame",
+  "left forearm in thigh, big man mirrored frame 17: 3.3 in deep"
  ],
- "clFlat": [
-  "part of him frozen for 0.6 s"
+ "rnVault": [],
+ "rnHighStep": [
+  "right fingers in thigh, big man frame 14: 1.9 in deep"
  ],
  "toRun": [],
  "toPass": [],
