@@ -2619,7 +2619,7 @@ export class Stage {
         // (Whoever is on his feet and free; failing that, anybody of theirs but the man who lost it.)
         for (const e of sim.ents) {
           const r = this.rigs.get(e.id);
-          if (!r || e.side !== side || e.id === res.target || (calm && (e.pose === "down" || r.lying || /^(tk|sack|pn|bx|miss)/.test(r.doing)))) continue;
+          if (!r || e.side !== side || e.id === res.target || (calm && (e.pose === "down" || r.lying || /^(tk|sack|ko|pn|bx|miss)/.test(r.doing)))) continue;
           const d = Math.hypot(r.spot[0] - bx, r.spot[1] - by);
           if (d < near) [f.who, near] = [e.id, d];
         }
