@@ -18,7 +18,7 @@ const path = ([tag, a]) => {
   if (tag === "circle") return `M${n(a.cx) - n(a.r)} ${a.cy}a${a.r} ${a.r} 0 1 0 ${2 * a.r} 0a${a.r} ${a.r} 0 1 0 ${-2 * a.r} 0`;
   if (tag === "ellipse") return `M${n(a.cx) - n(a.rx)} ${a.cy}a${a.rx} ${a.ry} 0 1 0 ${2 * a.rx} 0a${a.rx} ${a.ry} 0 1 0 ${-2 * a.rx} 0`;
   if (tag === "line") return `M${a.x1} ${a.y1}L${a.x2} ${a.y2}`;
-  if (tag === "polyline" || tag === "polygon") return `M${a.points.trim().split(/\s+/).join("L")}${tag === "polygon" ? "Z" : ""}`;
+  if (tag === "polyline" || tag === "polygon") return `M${a.points.trim().split(/[\s,]+/).reduce((o, v, i) => o + (i ? (i % 2 ? " " : "L") : "") + v, "")}${tag === "polygon" ? "Z" : ""}`;
   if (tag === "rect") {
     const [x, y, w, h] = [n(a.x ?? 0), n(a.y ?? 0), n(a.width), n(a.height)];
     const r = n(a.rx ?? a.ry ?? 0);

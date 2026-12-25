@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Ending, type Fellow, giveWay, plans, toneOf } from "./after";
+import { type Ending, type Fellow, giveWay, plans, toneOf, waits } from "./after";
 
 const ROLES = ["QB", "RB", "WR1", "WR2", "SLOT", "TE", "OL0", "OL1", "OL2", "OL3", "OL4"];
 const DEF = ["DL1", "DL2", "DL3", "DL4", "LB1", "LB2", "LB3", "CB1", "CB2", "S1", "S2"];
@@ -70,5 +70,28 @@ describe("life after the whistle", () => {
     const [over, on] = go({ down: true, vx: 0 });
     expect(over).toBeGreaterThan(0.7);
     expect(on).toBeGreaterThan(7);
+  });
+});
+
+describe("while a play is being picked", () => {
+  const roles: ["o" | "d", string][] = [["o", "OL0"], ["o", "OL2"], ["o", "QB"], ["o", "WR1"], ["o", "RB"], ["d", "DL1"], ["d", "LB1"], ["d", "CB1"], ["d", "S1"]];
+  it("everybody stands within a yard of where he lines up, on his own side of the ball, and keeps finding something else to do", () => {
+    for (const [side, role] of roles)
+      for (let seed = 1; seed < 400; seed += 37) {
+        const steps = new Set<string>();
+        for (let t = 0; t < 40; t += 0.5) {
+          const w = waits({ seed, side, role }, 77, t);
+          expect(Math.hypot(w.x, w.y)).toBeLessThan(1);
+          expect(side === "o" ? w.y : -w.y).toBeLessThanOrEqual(0);
+          expect(side === "o" ? w.back : -w.back).toBeLessThan(-2);
+          steps.add(`${w.step}|${w.at}|${w.x.toFixed(2)}`);
+        }
+        expect(steps.size, role).toBeGreaterThanOrEqual(4);
+      }
+  });
+  it("they don't all move at once, and it is the same every time it is asked", () => {
+    const turns = Array.from({ length: 11 }, (_, i) => waits({ seed: 100 + i * 913, side: "o", role: "WR1" }, 5, 20).step);
+    expect(new Set(turns).size).toBeGreaterThan(1);
+    expect(waits({ seed: 9, side: "d", role: "S1" }, 5, 12)).toEqual(waits({ seed: 9, side: "d", role: "S1" }, 5, 12));
   });
 });

@@ -12,12 +12,17 @@ import { type Ent, type HoopSim, type MoveKind } from "./sim";
 
 export const PLAYS2 = {
   /** Off balance: steps, and how fast he slides away (feet a second). */
-  stumble: [30, 10],
+  stumble: [38, 11],
   /** On the floor: steps at least and at most, and how fast he slides. */
   broken: [74, 106],
   slide: 16,
   /** A freeze this long is a stumble even for a man who wasn't fooled. */
-  hard: 31,
+  hard: 27,
+  /** The chance of one for a man who was asked and never answered. */
+  missed: 0.7,
+  /** What a stumble adds to a shot taken while it lasts, and how long the others take to see it (steps). */
+  loose: 0.16,
+  seen: 28,
   /** How long the others take to see it (steps): until then nobody comes. */
   help: 44,
   /** What nobody being home for him adds to a shot, on top of being open. */
@@ -28,11 +33,20 @@ export const PLAYS2 = {
   /** Nobody goes down twice in this many steps. */
   rest: 10 * 60,
   /** Poster: how near a man has to be, and how long he is down by how it went. */
-  reach: 4.3,
+  reach: 4.6,
+  /** Steps before the top of his jump that they meet (the ball goes through six after it). */
+  contact: 10,
+  /** How near a man who is set has to be then to take the charge. */
+  stood: 5.5,
   /** What each man who is home takes off going up through him (the second a little less, and no more than two). */
   through: 0.21,
+  /** Room a man on the floor takes up (feet from the middle of him). */
+  room: 3.4,
   /** Most men dunked on keep their feet. */
-  laid: 0.24,
+  laid: 0.36,
+  /** How far to the side of his path counts as beside him (0 to 1), and how long a run-up is a fast one (feet). */
+  beside: 0.8,
+  long: 9,
   flat: 84,
   sat: 62,
   spun: 40,
@@ -71,9 +85,9 @@ function putDown(sim: HoopSim, d: Ent, by: Ent, how: Fell, T: number, ux: number
  * A move has beaten his man by `beat` steps. How far he is really gone: a stumble, or on the floor when he was going the wrong way (or
  * had just gone for a ball that wasn't there). Returns the steps he is out of it.
  */
-export function breakHim(sim: HoopSim, h: Ent, d: Ent, beat: number, wrong: boolean, move: MoveKind, dx: number, dy: number): number {
+export function breakHim(sim: HoopSim, h: Ent, d: Ent, beat: number, wrong: boolean, move: MoveKind, dx: number, dy: number, /** `read`: it was asked of him and he never answered. */ missed = false): number {
   const a = sim.arc!;
-  if (beat < 17 || d.down || (dx === 0 && dy === 0)) return beat;
+  if ((beat < 17 && !missed) || d.down || (dx === 0 && dy === 0)) return beat;
   const was = a.lately.broke[h.team];
   const same = was.move === move && sim.n - was.n < PLAYS2.memory;
   const edge = fineOf(h.pl).hnd - d.pl.a.pdf;
@@ -97,9 +111,13 @@ export function breakHim(sim: HoopSim, h: Ent, d: Ent, beat: number, wrong: bool
     return T;
   }
   // Beaten is beaten; it takes more than that to have him off balance.
-  if (!wrong && beat < PLAYS2.hard) return beat;
+  // (Asked and never answered, he mostly loses a step, the more often the better the handle is against him.)
+  if (!wrong && !(missed ? sim.rng.next() < clamp(PLAYS2.missed + edge * 0.012, 0.25, 0.95) : beat >= PLAYS2.hard)) return beat;
   const T = Math.max(beat, PLAYS2.stumble[0]);
   putDown(sim, d, h, "stumble", T, on[0]!, on[1]!, PLAYS2.stumble[1]);
+  // A step and a half is worth something: a clean look, or the lane, if he takes it now.
+  a.gone = { e: h.i, until: sim.n + T + 8, by: PLAYS2.loose };
+  for (const o of sim.ents) if (o.side === d.side && o !== d) o.late = Math.max(o.late, PLAYS2.seen);
   return T;
 }
 
@@ -130,14 +148,14 @@ export function charged(sim: HoopSim, e: Ent): Ent | null {
     if (d.side === e.side || d.down || d.stun > 0 || d.jump > 0 || d.load || (d.still ?? 0) < 14) continue;
     const r = Math.hypot(d.x - e.x, d.y - e.y);
     const ahead = (d.x - e.shot!.gx) * (CT.rimX - e.shot!.gx) + (d.y - e.shot!.gy) * (CT.rimY - e.shot!.gy) > 0;
-    if (r > 3.4 || !ahead || rimDist(d.x, d.y) < CT.restricted - 1) continue;
+    if (r > PLAYS2.stood || !ahead || rimDist(d.x, d.y) < CT.restricted - 1) continue;
     if (sim.rng.next() < clamp(0.2 + (d.pl.a.iq - 70) * 0.008, 0.06, 0.42)) return d;
   }
   return null;
 }
 
-/** A dunk has gone in: whoever was in the way, late or badly placed, pays for it. Returns who was dunked on. */
-export function poster(sim: HoopSim, e: Ent): number | undefined {
+/** A dunk on its way up meets whoever is in the way, late or badly placed. `over`: who; `laid`: he is put down, and then it is good. */
+export function poster(sim: HoopSim, e: Ent): { over: number | undefined; laid: boolean } {
   let who: Ent | null = null;
   let near: number = PLAYS2.reach;
   for (const d of sim.ents) {
@@ -145,20 +163,26 @@ export function poster(sim: HoopSim, e: Ent): number | undefined {
     const r = Math.hypot(d.x - e.x, d.y - e.y);
     if (r < near) [near, who] = [r, d];
   }
-  if (!who) return undefined;
+  if (!who) return { over: undefined, laid: false };
   const d = who;
   // The stronger, higher man wins it, and a man in the air has nothing under him.
   const might = (p: Ent) => (p.pl.wt ?? 212) * 0.12 + p.pl.a.ath * 0.5 + p.pl.ht * 0.3;
   const p = clamp(0.14 + (might(e) - might(d)) * 0.012 + (d.jump > 0 ? 0.2 : 0) - (d.big === 2 ? 0.15 : 0) - Math.max(0, near - 2.6) * 0.14, 0.03, 0.7);
-  if (sim.rng.next() >= p * PLAYS2.laid) return d.jump > 0 && near < 3.2 ? d.i : undefined;
+  // (Only as often as it would have gone in anyway.)
+  if (sim.rng.next() >= p * PLAYS2.laid * clamp(e.shot?.read.base ?? 0.6, 0.2, 0.95)) return { over: d.jump > 0 && near < 3.2 ? d.i : undefined, laid: false };
   const [ux, uy] = [d.x - e.x, d.y - e.y];
   const l = Math.hypot(ux, uy) || 1;
   const rx = CT.rimX - d.x;
   const ry = CT.rimY - d.y;
-  const under = (ux * rx + uy * ry) / (l * (Math.hypot(rx, ry) || 1));
-  const how: Fell = d.jump > 0 ? (under > 0.35 ? "carried" : "flat") : Math.abs(ux) / l > 0.75 ? "spun" : "sat";
-  putDown(sim, d, e, how, PLAYS2[how as "flat"], how === "carried" ? rx : ux, how === "carried" ? ry - 2 : uy, how === "flat" ? 10 : how === "carried" ? 8 : 6);
-  return d.i;
+  // How it goes is where he was against the way the dunker came, and how fast that was: beside him he is spun off; in front of a man at full
+  // speed he is carried along under the rim; up there with him he comes down flat; standing there he is sat down.
+  const [gx, gy] = [CT.rimX - (e.shot?.gx ?? e.x), CT.rimY - (e.shot?.gy ?? e.y)];
+  const run = Math.hypot(gx, gy) || 1;
+  const beside = Math.abs(ux * gy - uy * gx) / (l * run);
+  const ahead = (ux * gx + uy * gy) / (l * run);
+  const how: Fell = beside > PLAYS2.beside ? (d.jump > 0 && run > PLAYS2.long ? "flat" : "spun") : ahead > 0 && run > PLAYS2.long ? "carried" : d.jump > 0 ? "flat" : "sat";
+  putDown(sim, d, e, how, PLAYS2[how as "flat"] + PLAYS2.contact + 6, how === "carried" ? rx : ux, how === "carried" ? ry - 2 : uy, how === "flat" ? 10 : how === "carried" ? 8 : 6);
+  return { over: d.i, laid: true };
 }
 
 /** How many of them are home: up on their feet, near him, and between him and the basket. */

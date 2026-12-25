@@ -90,9 +90,9 @@ export const ARC = {
 /** What is left of a good defensive play's cost to the shooter at each `soft` setting. */
 export const SOFT = [1, 0.7, 0.45, 0.2] as const;
 /** The setting when a match doesn't say. */
-export const SOFT_DEFAULT = 0;
+export const SOFT_DEFAULT = 2;
 /** 1 against the computer, always: there defense keeps everything it takes. */
-export const softness = (sim: HoopSim): number => (sim.arc && sim.human[0] && sim.human[1] ? SOFT[sim.arc.rules.soft ?? SOFT_DEFAULT] : 1);
+export const softness = (sim: HoopSim): number => (sim.arc && sim.human[0] && sim.human[1] ? SOFT[sim.arc.rules.soft ?? (sim.arc.rules.read ? 3 : SOFT_DEFAULT)] : 1);
 
 /** The game clock's speed in a stretch of a longer game: a trip there is worth the same time off the clock it always was. */
 export const STRETCH_CLOCK = 2;
@@ -114,7 +114,7 @@ export const READ = {
   /** How long after it is over an answer does nothing at all. */
   grace: 14,
   /** Shut down, he holds it this long, and the ball is there for all of it but the ends. */
-  lock: 46,
+  lock: 28,
   /** What a wrong answer costs (steps he is frozen; and the lane is open behind him). */
   wrong: 26,
   /**
@@ -126,12 +126,14 @@ export const READ = {
   /** How far off he can still answer from (feet). */
   far: 9,
   help: 0.7,
-  take: 0.24,
-  hurry: 2.5,
+  take: 0.1,
+  hurry: 1.2,
   set: 150,
-  worse: 0.17,
+  worse: 0.07,
   /** What the right answer to a crossover adds to the chance the ball is his. */
-  hands: 0.13,
+  hands: 0,
+  /** How often the right answer to a crossover that doesn't take the ball at least gets a finger on it (two people). */
+  finger: 0.6,
 } as const;
 /** Is somebody defending in person, by the rules of `read`? */
 export const reading = (sim: HoopSim) => !!sim.arc?.rules.read && sim.human[1];
@@ -171,6 +173,10 @@ export class Arc {
   out: Out | null = null;
   /** `flow`: steps left of the time a trip is meant to take (`HoopSim.hurry`). */
   pace: number = ARC.shot * 60;
+  /** `flow`: how long the man with it (`on2`) has stood there, and the trip in which they stopped running for that. */
+  held = 0;
+  on2 = -1;
+  setUp = -1;
   /** `plays`: who went down lately, and to what. */
   readonly lately = new Lately();
   /** `stunts`: a lob or a ball off the glass on its way, who tipped it, and a man on his way to a ball on the floor. */
@@ -210,7 +216,7 @@ export class Arc {
   /** `read`: a team that has been read right, and until when its shots are worse for it. */
   rushed = { team: -1, until: -1 };
   /** A man whose defender lunged at nothing: nobody is home for him until this step. */
-  gone = { e: -1, until: -1 };
+  gone: { e: number; until: number; /** `plays`: what it adds to his shot, when it isn't the whole of it. */ by?: number } = { e: -1, until: -1 };
   /** A phone that only draws the game (net.ts): the cue the other phone worked out for it. */
   remote: Cue | null | undefined = undefined;
   /** Career: he called to take the ball handler, until this step. */
@@ -514,7 +520,7 @@ export function arcReach(sim: HoopSim, d: Ent) {
   const p = (1 - a.wary[h.team] * 0.6) * (c.steal === 2 ? clean(sim) * clamp((locked ? 0.17 : 0.27) + (reading(sim) && c.ask === "hands" && !locked ? READ.hands * stakes(sim) : 0) + edge * 0.7, 0.06, 0.55) : c.steal === 1 ? clamp(0.1 + edge * 0.4, 0.03, 0.25) : clamp(0.02 + edge * 0.1, 0.005, 0.05)) * (1 - sim.bx(h.pl, "tight")) * calm;
   const ok = roll < p;
   // (`read`: the right answer always gets at least a finger on it, or there would be nothing in giving it.)
-  const tip = !ok && c.steal === 2 && roll < p + (1 - p) * (reading(sim) && c.ask === "hands" && sim.human[0] && !sim.career ? 1 : finger(sim)) * calm;
+  const tip = !ok && c.steal === 2 && roll < p + (1 - p) * (reading(sim) && c.ask === "hands" && sim.human[0] && !sim.career ? READ.finger : finger(sim)) * calm;
   sim.events.push({ k: "reach", n: sim.n, e: d.i, ok: ok || tip, timed: c.steal === 2 });
   if (tip) {
     // Poked: he gets it back, but he is going nowhere.
@@ -672,7 +678,7 @@ export function arcStep(sim: HoopSim) {
       if (d && d.side !== h.side && Math.hypot(d.x - h.x, d.y - h.y) < 8) {
         a.last = { n: sim.n, h: h.i, d: d.i, dx: tell.dx, dy: tell.dy, beat: tell.beat };
         let out = arcRead(sim, h, d, tell.dx, tell.dy, tell.beat, tell);
-        if (playing2(sim)) out = breakHim(sim, h, d, out, reading(sim) ? tell.said === "wrong" : wrongWay(sim, d, tell.dx, tell.dy), tell.move, tell.dx, tell.dy);
+        if (playing2(sim)) out = breakHim(sim, h, d, out, reading(sim) ? tell.said === "wrong" : wrongWay(sim, d, tell.dx, tell.dy), tell.move, tell.dx, tell.dy, reading(sim) && tell.said === undefined);
         d.stun = Math.max(d.stun, out);
         if (d.stun >= 24) heatUp(sim, h, "ankles");
       }

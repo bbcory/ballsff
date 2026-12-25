@@ -10,7 +10,11 @@ import { JumpInGame } from "@/components/rebuild/gameday/game";
 import CareerGame from "@/components/career/nfl/engine/game";
 import { tables } from "@/lib/career/nfl/engine/tables";
 import { HoopSim } from "@/lib/rebuild/nba/play/sim";
+import { CareerHoopGame } from "@/components/career/nba/engine/game-screen";
+import { TABLES as HOOP } from "@/lib/career/nba/engine/tables";
+import { toGame } from "@/lib/career/nba/engine/player";
 import { NbaPractice } from "@/components/rebuild/nba/gameday/practice";
+import { Stage } from "@/components/rebuild/gameday/stage3d";
 import { KickMeter } from "@/components/rebuild/gameday/kick-meter";
 import { kitFor } from "@/components/rebuild/gameday/draw";
 import { autoDepth, lineupFrom } from "@/lib/rebuild/depth";
@@ -33,6 +37,13 @@ HoopSim.prototype.step = function (this: HoopSim) {
   W.__hoop = this;
   if (!W.__hoopHeld) hoop0.call(this);
   if (W.__hoopUntil?.(this)) W.__hoopHeld = true;
+};
+// The picture itself is `__stage`: its men (`rigs`), where they are, what they do.
+const frame0 = Stage.prototype.frame;
+Stage.prototype.frame = function (this: any, ...a: any[]) {
+  W.__stage = this;
+  (frame0 as any).apply(this, a);
+  W.__drawn?.(this, a[0]);
 };
 const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
 W.__btn = (t: string) => [...document.querySelectorAll("button")].find((b) => (b as HTMLElement).innerText.trim().toUpperCase().startsWith(t));
@@ -65,6 +76,21 @@ const b = tables()[pos].starters[0]!.build;
 const player: any = { id: "me-1", first: "Test", last: "Player", num: "7", town: "", origin: "", sport: "nfl", pos, age: 24, body: b.body, ceil: b.ceil, now: tables()[pos].start(b, 24), part: {}, points: 0, breaks: 0, look: { skin: "#8d5524", head: "a", face: {}, hair: { style: "", color: "" }, beard: { style: "", color: "" }, shape: {}, tattoos: {} }, gear: {}, badges: {}, loadouts: [[], []], loadout: 0, anims: {}, persona: { me: 0, loud: 0, brand: 0 }, wear: 10 };
 const side = (t: number) => ({ name: save0.teams[t]!.nick, ab: save0.teams[t]!.ab, c: save0.teams[t]!.c, c2: save0.teams[t]!.c2, ovr: 80, roster: rosterOf(save0, t) });
 const ask: any = { sport: "nfl", mode: q.get("mode") ?? "full", level: "pro", seed: 11, player, us: side(6), them: side(20), home: true, role: { starter: !q.get("share"), share: Number(q.get("share") ?? 1) }, trust: 70, chem: 70 };
+function hoopAsk(): any {
+  const five = ["PG", "SG", "SF", "PF", "C"];
+  const squad = (tag: string) =>
+    Array.from({ length: 10 }, (_, k) => {
+      const [big, v] = [k % 5, 76 - (k >= 5 ? 6 : 0)];
+      return { id: `${tag}${k}`, n: `${tag.toUpperCase()} Player${k}`, j: String(k + 10), p: five[big], ht: 74 + big * 2.5, wt: 190 + big * 16, a: { ins: v + big * 2, mid: v, tp: v - big * 3, ft: v, hnd: v - big * 4, pas: v - big * 3, orb: v - 12 + big * 6, drb: v - 8 + big * 5, idf: v - 10 + big * 5, pdf: v - big * 2, stl: v - 5, blk: v - 16 + big * 6, ath: v, iq: v }, td: { us: 50, t3: 40 - big * 6, rim: 45 + big * 6, fd: 40 } };
+    });
+  const t: any = (HOOP as any).SG;
+  const hb = t.starters[0].build;
+  const me = { ...player, sport: "nba", pos: "SG", body: hb.body, ceil: hb.ceil, now: t.start(hb, 24), wear: 0 };
+  const us = squad("u");
+  us[1] = toGame(me) as any;
+  const s2 = (name: string, ab: string, c: string, roster: any) => ({ name, ab, c, c2: "#ffffff", ovr: 78, roster });
+  return { sport: "nba", mode: q.get("mode") ?? "full", level: "pro", seed: 11, player: me, us: s2("Us", "US", "#123a7a", us), them: s2("Them", "THM", "#7a1220", squad("t")), home: true, role: { starter: true, share: 0.7 }, trust: 60, chem: 60 };
+}
 function Page() {
   const [save, setSave] = useState(save0);
   const [over, setOver] = useState("");
@@ -77,6 +103,8 @@ function Page() {
   }
   // Basketball: go=hoops&mode=half | def | game
   if (go === "hoops") return <NbaPractice open={(q.get("mode") ?? "half") as "half"} onClose={() => setOver("closed")} />;
+  // His basketball career: go=hoopcareer&mode=full
+  if (go === "hoopcareer") return <CareerHoopGame ask={hoopAsk()} onDone={() => setOver("done")} onQuit={() => setOver("left")} />;
   if (go === "career") return <CareerGame ask={ask} onDone={(r: unknown) => setOver(JSON.stringify(r).slice(0, 3000))} onQuit={() => setOver("left")} />;
   if (go === "franchise") return <JumpInGame save={save} update={(fn: any) => setSave((s: any) => { const n = { ...s }; fn(n); return n; })} openBox={() => setOver("box")} onClose={() => setOver("closed")} {...({} as any)} />;
   return <JumpInPractice save={save} onClose={() => setOver("closed")} />;

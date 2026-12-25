@@ -272,6 +272,11 @@ describe("the pies", () => {
   });
 });
 
+it("every ability's icon is a drawing a phone can draw", () => {
+  // A move with one number, or a line from nowhere, and the whole icon comes out blank.
+  for (const [k, d] of Object.entries(GLYPHS)) expect(/[ML]-?[\d.]+(?=[A-Za-z]|$)/.test(d), k).toBe(false);
+});
+
 describe("building it by hand", () => {
   it("a new build starts at its minimums with every point still to spend", () => {
     for (const t of ALL) {
@@ -296,14 +301,15 @@ describe("building it by hand", () => {
       }
   }, 60_000);
 
+  // (Somebody patient uses every tie, which lifts ratings for nothing: "Best" counts that since Dec 25, 2026.)
   it("the best a build can be is close to the ready-made one: worth the work, never broken", () => {
     for (const t of ALL)
       for (const c of t.pies.sets.skill) {
         const b = blankBuild(t, undefined, skillPie(t, c));
         const [auto, best] = [t.overall(t.fill(b).ceil), bestOverall(t, b)];
         expect(best, `${t.pos} ${c}`).toBeGreaterThanOrEqual(auto);
-        expect(best - auto, `${t.pos} ${c}`).toBeLessThanOrEqual(5);
-        expect(best, `${t.pos} ${c}`).toBeLessThanOrEqual(96);
+        expect(best - auto, `${t.pos} ${c}`).toBeLessThanOrEqual(7);
+        expect(best, `${t.pos} ${c}`).toBeLessThanOrEqual(95);
       }
   }, 60_000);
 

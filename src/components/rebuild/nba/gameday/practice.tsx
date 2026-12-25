@@ -14,7 +14,7 @@ import { freshSeed } from "@/lib/games/rng";
 import { haptic } from "@/lib/haptics";
 import { spotName } from "@/lib/rebuild/nba/play/court";
 import { tapeOf } from "@/lib/rebuild/nba/play/tape";
-import { COVER_HINT, COVER_NAME, FLICKS, HoopSim, HZ, MOVE_NAME, PLAY_HINT, PLAY_NAME, toPlayer, type Cover, type Ent, type Ev, type Grade, type MoveKind, type PlayId, type PPlayer } from "@/lib/rebuild/nba/play/sim";
+import { CALLS, COVER_HINT, COVER_NAME, FLICKS, HoopSim, HZ, MOVE_NAME, PLAY_HINT, PLAY_NAME, toPlayer, type Cover, type Ent, type Ev, type Grade, type MoveKind, type PlayId, type PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { loadNbaPack } from "@/lib/rebuild/nba/store";
 import type { NbaPack } from "@/lib/rebuild/nba/pack";
 import { loadAthletes } from "../../athlete/athlete";
@@ -24,11 +24,12 @@ import type { Court3D, CourtKit } from "./court3d";
 import { lobLight } from "@/lib/rebuild/nba/play/stunts";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { ArcadeHud, flowOn, playsOn, readOn, stuntsOn, type ArcadeHudHandle } from "./arcade-hud";
-import { basketballShow, MOVES, type ShowCam } from "./pregame/basketball-show";
+import { basketballShow, MOVES, type HoopShot, type ShowCam } from "./pregame/basketball-show";
+import { askForBench, atTable, benchShow, canSit, cutShow, type Aside, type Cut } from "./bench-show";
 import { useOpening } from "../../gameday/pregame/opening";
 import { has } from "../../athlete/packs";
 import { SwipeReader, type Swipe } from "../../gameday/swipe";
-import { actFor, HINT, manAt, REACH, roleOf, slideOver, type Role } from "./thumb";
+import { actFor, cutWay, HINT, HOLD, HOLD_HINT, holds, manAt, REACH, roleOf, slideOver, type Role } from "./thumb";
 import { camPref, HoopSettings, LEVEL_EASE, useHoopPrefs } from "./prefs";
 import { crowdBed, hoopSfx, setGameSound, sfx, unlockGameSound } from "../../gameday/sound";
 
@@ -128,6 +129,12 @@ export interface OnlineGame {
   quiet?: boolean | undefined;
   /** A drill, with nobody watching: the arcade look plays it in the empty building. */
   gym?: boolean | undefined;
+  /** Career: he is on the bench. The court shows him there in place of the game, where it can (bench-show.ts); `seen` says whether it does. */
+  aside?: (Aside & { seen: (on: boolean) => void }) | undefined;
+  /** Career: something to see while the ball is dead. */
+  cut?: (Cut & { seen: (on: boolean) => void }) | undefined;
+  /** Career: the man at the scorer's table waiting to go in, while play goes on. */
+  waiting?: (() => { team: 0 | 1; id: string } | null) | undefined;
   /** Drawn over the floor (the card between stretches). */
   over?: React.ReactNode;
   /** The home team won it for good (confetti). */
@@ -327,6 +334,12 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     return () => void (live = false);
   }, []);
 
+  const apart = !!(online?.aside ?? online?.cut);
+  const benches = !!online?.waiting;
+  useEffect(() => {
+    if (benches && arcadeOn()) askForBench();
+  }, [benches]);
+
   const shooters = useMemo(() => (pack ? shootersFrom(pack) : []), [pack]);
   const who = shooters[pick % Math.max(1, shooters.length)];
   const teams = pack ? pack.teams.length : 0;
@@ -343,6 +356,10 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const base = useRef<HTMLDivElement>(null);
   const sim = useRef<HoopSim | null>(null);
   const court = useRef<Court3D | null>(null);
+  /** How long the sitting moves have been waited for (seconds). */
+  const benchWait = useRef(0);
+  /** Career: the bench being shown, and how far along it was at the last picture. */
+  const bench = useRef<{ key: string; shot: HoopShot | null; t: number } | null>(null);
   const seen = useRef(0);
   const keys = useRef(new Set<string>());
   const buzzOn = useRef(true);
@@ -362,7 +379,10 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const swung = useRef(false);
   /** Arcade: the right half is swipes (thumb.ts). `slide` = the step a sideways swipe on defense took him (−1 = it isn't on). */
   const slide = useRef(-1);
-  const swipe = useRef<{ id: number; x: number; y: number; read: SwipeReader } | null>(null);
+  /** Career: the step a cut began (−1 = he isn't on one). */
+  const cutAt = useRef(-1);
+  const swipe = useRef<{ id: number; x: number; y: number; read: SwipeReader; wait?: ReturnType<typeof setTimeout> } | null>(null);
+  useEffect(() => () => clearTimeout(swipe.current?.wait), []);
   const [duty, setDuty] = useState<Role>("");
   const chest = (e: Ent) => court.current?.project(e.x, e.y, e.pl.ht / 24) ?? null;
   const doSwipe = (w: Swipe | null, x = 0, y = 0) => {
@@ -387,7 +407,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       slide.current = s.n;
     } else if (a.k === "pass") p.pass(a.to);
     else if (a.k === "call") p.pass();
-    else if (a.k === "cut") p.dribble();
+    else if (a.k === "cut") (p.dribble(), (cutAt.current = s.n));
     else if (a.k === "screen") (p.shootDown(), p.shootUp());
     else if (a.k === "steal") p.steal();
     else if (a.k === "take") p.take(a.i);
@@ -397,16 +417,29 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     if (swipe.current || !root.current) return;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     const [x, y] = localXY(e.clientX, e.clientY, root.current.getBoundingClientRect());
-    swipe.current = { id: e.pointerId, x, y, read: new SwipeReader(performance.now(), x, y) };
+    const f: NonNullable<(typeof swipe)["current"]> = { id: e.pointerId, x, y, read: new SwipeReader(performance.now(), x, y) };
+    swipe.current = f;
+    // Career: held still, somebody comes and screens for him. (Whatever the thumb does after that is nothing.)
+    const call = () => {
+      const [g, s] = [onlineRef.current, onlineRef.current?.sim];
+      const me = s?.ents[s.ctrl[sideRef.current]];
+      if (swipe.current !== f || !g || !s || !me || s.phase !== "live" || !holds(roleOf(s, me, true), !!g.career)) return;
+      swipe.current = null;
+      buzz("light");
+      s.call(g.team, CALLS.screen);
+    };
+    if (onlineRef.current?.career) f.wait = setTimeout(call, HOLD.ms);
   };
   const swipeMove = (e: React.PointerEvent) => {
     if (swipe.current?.id !== e.pointerId || !root.current) return;
     const [x, y] = localXY(e.clientX, e.clientY, root.current.getBoundingClientRect());
+    if (Math.hypot(x - swipe.current.x, y - swipe.current.y) > HOLD.slip) clearTimeout(swipe.current.wait);
     doSwipe(swipe.current.read.move(x, y), x, y);
   };
   const swipeUp = (e: React.PointerEvent) => {
     if (swipe.current?.id !== e.pointerId || !root.current) return;
     const [x, y] = localXY(e.clientX, e.clientY, root.current.getBoundingClientRect());
+    clearTimeout(swipe.current.wait);
     doSwipe(swipe.current.read.up(performance.now(), x, y), x, y);
     swipe.current = null;
   };
@@ -741,6 +774,45 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         if (on) return;
         if (was) c.sceneOver();
       }
+      // Career, on the bench.
+      const scene = o?.cut ?? o?.aside;
+      const sat = c?.canStage ? scene : undefined;
+      // (No picture for it on this phone: it goes ahead as the plain one.)
+      if (scene && ((c && !sat) || flatRef.current)) scene.seen(false);
+      if (c && !sat) {
+        const w = o?.waiting?.() ?? null;
+        const pl = w ? s.rosters[w.team].find((p) => p.id === w.id) : undefined;
+        if (!w || !pl) c.guest = null;
+        else {
+          const g = atTable(w.team, pl, s.offTeam === 1);
+          if (c.guest?.pl !== pl || c.guest.z !== g.z) c.guest = g;
+        }
+      }
+      // (The sitting moves may still be on their way: the plain bench is shown until they are here, or for good if they are late.)
+      if (sat && !("k" in sat) && bench.current?.key !== sat.key && !canSit() && (benchWait.current += dt) < 3) {
+        c?.frame(s, kits, dt, s.handler()?.i ?? 0);
+        return;
+      }
+      if (c && sat) {
+        let b = bench.current;
+        if (b?.key !== sat.key) bench.current = b = { key: sat.key, shot: "k" in sat ? cutShow(s, sat, (g) => (c.guest = g)) : (c.guest = null, benchShow(s, sat)), t: -1 };
+        const shot = b.shot;
+        if (!shot) sat.seen(false);
+        if (shot) {
+          const t = "k" in sat ? sat.t() : sat.u() * sat.T;
+          const cut = b.t < 0;
+          // (Skipped ahead: he is picked up at the table, not run there.)
+          shot.step(t);
+          c.before(shot, kits, isPaused() ? 0 : dt, shot.cam(t)!, cut);
+          if (!cut) for (const q of shot.cues) if (q.at > b.t && q.at <= t && (t - b.t < 0.5 || q === shot.cues.at(-1))) c.cue(q.id, q.move, q);
+          b.t = t;
+          if (cut) sat.seen(true);
+          return;
+        }
+      } else if (bench.current) {
+        if (bench.current.shot) c?.sceneOver();
+        bench.current = null;
+      }
       if (onlineRef.current) onlineRef.current.frame(dt);
       // (Arcade: nothing is played behind the loading screen. The scene before a game needs a game that hasn't begun.)
       else if (!isPaused() && !gearRef.current && (c || !arcade || flatRef.current)) {
@@ -773,6 +845,12 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       if (slide.current >= 0 && (slideOver(s, slide.current) || nowRole === 0)) {
         slide.current = -1;
         pointRef.current(...thumb.current);
+      }
+      if (cutAt.current >= 0) {
+        const m = s.ents[s.ctrl[sideRef.current]];
+        const to = m ? cutWay(s, m, cutAt.current, !!(thumb.current[0] || thumb.current[1])) : null;
+        if (to) pad.current.stick(...to);
+        else (cutAt.current = -1), pointRef.current(...thumb.current);
       }
       // The camera is on its way round: keep him going where the thumb points on the screen.
       if (c && (c.swinging || swung.current)) {
@@ -976,9 +1054,11 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         <SaveGame sim={sim} />
       </>
     }>
-      <div ref={root} data-opening={intro.on || undefined} onPointerDownCapture={() => (unlockGameSound(), five && crowdBed(true), intro.touched())} className="absolute inset-0" style={{ touchAction: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}>
+      <div ref={root} data-opening={intro.on || apart || undefined} onPointerDownCapture={() => (unlockGameSound(), five && crowdBed(true), intro.touched())} className="absolute inset-0" style={{ touchAction: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}>
         <div ref={host} data-opening-layer="" className="absolute inset-0" />
         {intro.layer}
+        {/* Career, on the bench or with the ball dead: nothing of the game's own buttons and boards is on the screen. */}
+        {apart && !intro.on && <style>{"[data-opening] > :not(canvas):not([data-opening-layer]) { visibility: hidden }"}</style>}
 
         {(!up || no3d) && (
           <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-muted-foreground">
@@ -989,7 +1069,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         {/* Left half: the stick. */}
         <div className={`absolute inset-y-0 left-0 ${five && !swipes ? "w-[62%]" : "w-1/2"}`} onPointerDown={stickDown} onPointerMove={stickMove} onPointerUp={stickUp} onPointerCancel={stickUp} />
         {/* Right half: swipes and taps. The buttons over it keep their own presses. */}
-        {swipes && !final && <div data-swipes="" className="absolute inset-y-0 right-0 w-1/2" onPointerDown={swipeDown} onPointerMove={swipeMove} onPointerUp={swipeUp} onPointerCancel={() => void (swipe.current = null)} />}
+        {swipes && !final && <div data-swipes="" className="absolute inset-y-0 right-0 w-1/2" onPointerDown={swipeDown} onPointerMove={swipeMove} onPointerUp={swipeUp} onPointerCancel={() => (clearTimeout(swipe.current?.wait), void (swipe.current = null))} />}
         <div ref={base} className="pointer-events-none absolute left-0 top-0 rounded-full border border-foreground/40 bg-background/25 opacity-0 transition-opacity" style={{ width: R * 2, height: R * 2 }}>
           <div ref={knob} className="absolute left-1/2 top-1/2 -ml-6 -mt-6 h-12 w-12 rounded-full bg-foreground/80" />
         </div>
@@ -1200,7 +1280,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
 
         {hint && !final && (
           <div className={`pointer-events-none absolute ${hint === "def" ? "bottom-[192px]" : "bottom-[124px]"} text-right font-display text-[15px] uppercase leading-[1.3] text-foreground drop-shadow`} style={{ right: "calc(var(--side-r, 0px) + 26px)" }}>
-            {HINT[hint].map((l) => (
+            {[...HINT[hint], ...(online?.career && hint !== "def" ? [HOLD_HINT] : [])].map((l) => (
               <div key={l}>{l}</div>
             ))}
           </div>
@@ -1257,7 +1337,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
             {loose ? "JUMP" : fin && !side ? fin : lab ? lab.big : side ? (arcade ? "BLOCK" : "CONTEST") : "SHOOT"}
           </button>
         </div>
-        {online?.over}
+        {apart && !intro.on ? <div data-opening-layer="" className="contents">{online?.over}</div> : online?.over}
         {gear && (
           <div className="absolute inset-0 z-30 flex items-center justify-center bg-background/70 p-3" onClick={() => setGear(false)}>
             <div className="max-h-full w-[min(460px,94%)] overflow-y-auto border border-border bg-background p-4" style={{ touchAction: "pan-y" }} onClick={(e) => e.stopPropagation()}>

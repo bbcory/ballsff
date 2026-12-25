@@ -44,7 +44,7 @@ const smooth = (u: number) => {
 const worth = (e: Ent) => Object.values(e.pl.a as unknown as Record<string, number>).reduce((n, v) => n + (typeof v === "number" ? v : 0), 0);
 
 /** The game's stand-in: the same men, in places of its own, nobody doing anything of the game's. */
-function standIn(sim: HoopSim, quarter: number | undefined) {
+export function standIn(sim: HoopSim, quarter: number | undefined) {
   const ents = sim.ents.map((e) => Object.assign(Object.create(e) as Ent, { vx: 0, vy: 0, z: 0, act: "idle", shot: null, stun: 0, mv: 0, jump: 0, hands: 0, cut: 0, caught: 999, since: 999, hot: false, dash: null, lock: 0 }));
   const own = (value: unknown) => ({ value, writable: true });
   const ball = { ...sim.ball, state: "held" as HoopSim["ball"]["state"], holder: -1, to: -1, fl: null, pt: 0, pT: 0, z: 0 };
