@@ -148,15 +148,13 @@ export interface OpeningHook<V = PlaySim, C = CamWant> {
   layer: ReactNode;
 }
 /** `key` = the game about to start (undefined: never). `sport` = whose men and pack. `onStart` = its sound, if any. */
-/** Basketball's scene waits for the men to stand in their real places round the jump ball (Cory, Dec 25). Then take this out. */
-const TIP_READY = false;
 export function useOpening<V = PlaySim, C = CamWant>(key: string | undefined, sport: "nfl" | "nba", onStart?: () => void): OpeningHook<V, C> {
   const [on, setOn] = useState(false);
   const [guard, setGuard] = useState(false);
   const run = useRef<Opening<V, C> | null>(null);
   // (Basketball's court keeps its own picture level, and says so itself.)
   const level = () => (sport === "nfl" ? savedTier() : 0);
-  run.current ??= new Opening<V, C>(allowed(sport === "nba" && !TIP_READY ? undefined : key, level()));
+  run.current ??= new Opening<V, C>(allowed(key, level()));
   /** The game it was asked for as the screen opened. */
   const mine = useRef(key).current;
   /** When the last picture of it was drawn. */
