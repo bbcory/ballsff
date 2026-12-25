@@ -32,8 +32,6 @@ export interface PackRow {
   marks?: number[];
   hands?: string;
   tags?: string[];
-  /** How the game is expected to carry him, every third frame (left, ahead): for scripts/athlete/bar.ts. */
-  go?: number[];
 }
 export interface PackFile {
   keep: number[];
@@ -133,6 +131,8 @@ export function packClip(id: string, sport: Sport): PackClip | undefined {
   open[sport].set(id, made);
   return made;
 }
+/** Every move of a pack that is here, with its plain name (the second and third men of a tackle have none). */
+export const packNames = (p: PackId): [id: string, name: string][] => Object.entries(files.get(p)?.moves ?? {}).map(([id, r]) => [id, r.name]);
 /** The core move it stands in for (itself, if it is one). */
 export function likeOf(id: string, sport: Sport): string {
   const p = home[sport].get(id);

@@ -4,7 +4,7 @@ import { BONES, CLIPS } from "./athlete-data";
 import { ARCADE, ARCADE_FILE } from "./arcade-moves-data";
 import { type Add, ArcadeWalk } from "./arcade-walk";
 import { arcadeMoves, infoOf } from "./athlete";
-import { openMove, readPack } from "./packs";
+import { likeOf, openMove, readPack } from "./packs";
 import { PACKS } from "./packs/index";
 import { contestOf, emoteOf, EMOTES, feel, passOf, stanceOf } from "@/components/rebuild/nba/gameday/acts";
 import { pickFinish } from "@/components/rebuild/nba/gameday/finishes";
@@ -54,7 +54,7 @@ describe("the arcade moves", () => {
 describe("getting about the arcade way", () => {
   // (athlete.ts has the real one, which also goes between frames.)
   const add: Add = (out, id, u, w, flip) => {
-    const c = ARCADE[id]!;
+    const c = ARCADE[id] ?? ARCADE[likeOf(id, "nba")]!;
     const i = Math.floor((((u + (flip ? 0.5 : 0)) % 1) + 1) % 1 * c.n) % c.n;
     for (let k = 0; k < NB * 4; k++) out[k] = out[k]! + (raw[c.o + i * SIZE + k]! / 32767) * w;
     for (let k = 0; k < 3; k++) out[NB * 4 + k] = out[NB * 4 + k]! + (raw[c.o + i * SIZE + NB * 4 + k]! / 1e4) * w;
@@ -71,6 +71,14 @@ describe("getting about the arcade way", () => {
       expect(P[NB * 4 + 1]!).toBeGreaterThan(0.33);
       expect(P[NB * 4 + 1]!).toBeLessThan(0.6);
     }
+  });
+  it("stands any way a pack has, before that pack has come", () => {
+    for (const [p, { like }] of Object.entries(PACKS))
+      if (p.startsWith("nba"))
+        for (const id of Object.keys(like)) for (const ball of [false, true]) {
+          const w = new ArcadeWalk(0.3, add);
+          for (let i = 0; i < 40; i++) for (const x of w.step({ ...still, clock: i / 60, stand: id, ball, snap: i === 0 })) expect(Number.isFinite(x), id).toBe(true);
+        }
   });
   it("bounces the ball about once a stride, and takes it over to the safe hand by himself", () => {
     const w = new ArcadeWalk(0, add);
@@ -178,5 +186,22 @@ describe("what an arcade man feels like doing", () => {
         expect(CLIPS[pickFinish(m, s, true).id]).toBeTruthy();
       }
     expect(seen.size).toBeGreaterThanOrEqual(20);
+  });
+  it("has a jump shot for every man, and others for when he is on the move", () => {
+    const seen = new Set<string>();
+    const man = (i: number) => ({ id: `s${i}`, ht: 73 + (i % 12), a: { ath: 80, hnd: 75 } }) as unknown as Parameters<typeof pickFinish>[0];
+    const scene = (n: number, move: string | null) => ({ kind: "jumper", n, wide: 0, right: true, oop: false, put: false, quick: false, fast: false, move, far: n % 9 === 0 }) as unknown as Parameters<typeof pickFinish>[1];
+    for (let i = 0; i < 60; i++)
+      for (const m of [null, "back", "spin", "cross"]) {
+        let last = "";
+        for (let n = 1; n < 40; n++) {
+          const id = pickFinish(man(i), scene(n, m), true, "", [last], true).id;
+          if (m === "back" || m === "spin") expect(id).not.toBe(last);
+          expect(move(id).n, id).toBeGreaterThan(20);
+          seen.add((last = id));
+          expect(CLIPS[pickFinish(man(i), scene(n, m), true).id]).toBeTruthy();
+        }
+      }
+    expect(seen.size).toBeGreaterThanOrEqual(24);
   });
 });

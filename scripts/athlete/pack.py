@@ -13,8 +13,9 @@ A move is a dict, 30 frames a second, lengths in heights:
   loop   goes round (default no)          v  how fast it carries him, (left, ahead) heights a second (loops for getting about)
   marks  the frames the game steers by    ball, grip  frames x 3 and frames x 2: the ball, and how much each hand has it
   hands  a hand shape (athlete.ts SHAPES)  tags  words for whoever picks: ["big", "guard", ...]
-  go     frames x 2 (left, ahead): how the game carries him while he does it, if it does, so the bar can judge his feet.
-         Football's comes from path by itself, unless ground.
+  go     frames x 2 (left, ahead) or x 3 (and how far the game has turned him): how the game carries him while he does it, if it
+         does, so the bar can judge his feet. Football's comes from path by itself, unless ground. (Kept in scripts/athlete/go/:
+         phones don't get it.) If the game turns him, the turn goes here and not into path, or he turns twice.
   path, ground   as football has them: path (left, ahead, turn) goes into his hips; ground = he moves over the grass by himself
 Two or three men on the same ground: a list of them, the first with like and name. The others become <id>b and <id>c.
 """
@@ -33,7 +34,7 @@ ROUND, FAR, BALL = 2047, 2000, 2000
 def core(sport):
     """The sport's core moves: name -> how many marks it has (None: no marks)."""
     out = {}
-    for f in ("arcade-moves-data.ts",) if sport == "nba" else ("arcade-football-data.ts", "football-arcade-data.ts"):
+    for f in ("arcade-moves-data.ts",) if sport == "nba" else ("football-arcade-data.ts", "football-arcade-data.ts"):
         p = os.path.join(SRC, f)
         if os.path.exists(p):
             for m in re.finditer(r"^  (\w+): [{\[](.*)$", open(p, encoding="utf8").read(), re.M):
@@ -122,7 +123,7 @@ def write(pack, moves):
         raise SystemExit("pack " + pack + ": not written\n  " + "\n  ".join(bad))
     # Joints nobody in the pack moves (football's fingers) are left out.
     keep = [j for j in range(NB) if any((1 - np.abs(b[0][:, j, 3]) > 1e-7).any() for *_, b in men)]
-    data, head, like = bytearray(), {}, []
+    data, head, like, ways = bytearray(), {}, [], {}
     for k, f, m, (q, h, c) in men:
         fr = thin(q, h, c)
         v = q[fr][:, keep]
@@ -139,8 +140,8 @@ def write(pack, moves):
             data += b"".join(steps(b))
         go = m.get("go", np.asarray(m["path"])[:, :2] if "path" in m and not f.get("ground") else None)
         if go is not None and np.abs(go).max() > 0.02:
-            # (Every third frame is enough to walk him along.)
-            r["go"] = [round(float(y), 3) for y in np.asarray(go, float)[sorted({*range(0, len(q), 3), len(q) - 1})].ravel()]
+            go = np.asarray(go, float)
+            ways[k] = np.round(go if go.shape[1] > 2 else np.c_[go, 0 * go[:, 0]], 4).tolist()
         if m.get("loop"):
             r["loop"] = 1
         if "v" in m:
@@ -160,4 +161,7 @@ def write(pack, moves):
     open(ts, "w", encoding="utf8", newline="\n").write(
         "// Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.\n"
         f'export default {{\n  file: "{name}",\n  bytes: {len(raw)},\n  like: {{\n' + "".join(f'    {k}: "{v}",\n' for k, v in like) + "  },\n};\n")
+    d = os.path.join(HERE, "go")
+    os.makedirs(d, exist_ok=True)
+    open(os.path.join(d, pack + ".json"), "w", newline="\n").write("{\n" + ",\n".join(f'"{k}": {json.dumps(v, separators=(",", ":"))}' for k, v in ways.items()) + "\n}\n")
     print(f"pack {pack}: {len(moves)} moves, {len(raw)} bytes ({len(raw) // max(1, len(moves))} each), {name}")

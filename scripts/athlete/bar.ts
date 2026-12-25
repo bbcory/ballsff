@@ -2,9 +2,9 @@
 // slight, an ordinary and a big man, both ways round, all the way through and cut off part of the way.
 //   bun scripts/athlete/bar.ts nba-dribble            a whole pack          bun scripts/athlete/bar.ts nba-dribble m_snatch   one move
 //   bun scripts/athlete/bar.ts core-nba | core-nfl    the core              bun scripts/athlete/bar.ts all                    every pack there is
-// One line a move, PASS or FAIL and why; ends with an error if any fails. Also writes source/bar/<pack>.json for the catalogue page.
+// One line a move, PASS or FAIL and why; ends with an error if any fails. Also writes phone/bar/<pack>.json for the catalogue page.
 // What it cannot see: whether a move reads, or looks good. Look at it in a real game too.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import * as THREE from "three";
 const ROOT = new URL("../../", import.meta.url).pathname.replace(/^\/(\w:)/, "$1").replace(/%20/g, " ");
 const store = new Map<string, string>();
@@ -36,7 +36,7 @@ export const BAR = {
   deep: 0.008,
   /** The middle of one shin or foot from the middle of the other. */
   legs: 0.045,
-  /** From his palm to the ball's skin, while a hand has it. */
+  /** From either palm to the ball's skin, while both hands have it. */
   ball: 0.03,
   /** Hips, chest, head or either hand dead still for this long (seconds). */
   still: 0.45,
@@ -122,6 +122,8 @@ interface Man {
   body: Lump[];
   rest: THREE.Vector3[];
 }
+/** How the game carries him, frame by frame: left, ahead, and how far it has turned him. */
+type Go = readonly (readonly number[])[];
 interface Seen {
   jerks: { part: string; g: number; at: string }[];
   jump: number;
@@ -136,24 +138,28 @@ const v = new THREE.Vector3();
 const w = new THREE.Vector3();
 const M = new THREE.Matrix4();
 /** Plays it and watches. `cut`: how far through he is told to stop, or to do `then` instead. */
-function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: readonly [number, number]; cut?: number; then?: string; look?: boolean; down?: boolean; go?: readonly number[] }): Seen {
+function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: readonly [number, number]; cut?: number; then?: string; look?: boolean; down?: boolean; go?: Go }): Seen {
   const { ath } = m;
   const s = nothing();
   const drive = new Drive();
   drive.look = 0;
   ath.stop();
   ath.root.position.set(0, 0, 0);
+  ath.root.rotation.y = 0;
   const arc = m.sport === "nba";
   const T = lengthOf(id as never, arc);
   const all = o.loop ? Math.max(1, Math.min(3, T * 1.5)) : T;
   const flip = o.mirror ? -1 : 1;
   const [vl, vf] = o.loop && o.vel ? [o.vel[0] * flip, o.vel[1]] : [0, 0];
+  let turned = false;
+  const mine = [!o.go, !o.go];
   const past = WATCH.map(() => [] as THREE.Vector3[]);
   const was = Array.from({ length: NB }, () => new THREE.Vector3());
   const toe = [new THREE.Vector3(), new THREE.Vector3()];
   const quiet = [0, 0, 0, 0, 0];
   const calm = [BI.hips, BI.chest, BI.head, BI.handp, BI.handn].map((b) => [b, new THREE.Vector3()] as const);
   let gone = false;
+  let [goL, goF] = [0, 0];
   let had: [number, number] | null = null;
   const before = 40;
   const total = before + Math.round((o.cut === undefined ? all : all * o.cut) * 60) + 45;
@@ -164,22 +170,33 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
     const end = o.cut === undefined ? o.loop && t >= all : t >= all * o.cut;
     if (f > before && end && !gone) {
       gone = true;
-      if (o.then) ath.play(o.then as never, undefined, { mirror: o.mirror });
+      if (o.then && !o.go) ath.play(o.then as never, undefined, { mirror: o.mirror });
       else ath.quit(0.2);
     }
-    ath.root.position.addScaledVector(v.set(vl, 0, vf), dt * H);
-    if (o.go && !gone) {
-      // Carried along as the game would.
-      const last = o.go.length / 2 - 1;
-      const n = Math.round(T * 30);
-      const x = Math.max(0, Math.min(n, t * 30));
-      const i = Math.min(last - 1, Math.floor(x / 3));
-      const k = Math.min(1, (x - i * 3) / (Math.min(n, i * 3 + 3) - i * 3));
-      const at = (c: number) => (o.go![i * 2 + c]! * (1 - k) + o.go![i * 2 + 2 + c]! * k) * H;
-      ath.root.position.set(at(0) * flip, 0, at(1));
-    }
+    let [ml, mf] = [vl, vf];
+    if (o.go) {
+      // Carried and turned as the game would: he comes into it at the speed it starts with, and goes on at the speed he has when it ends.
+      const G = o.go;
+      const last = G.length - 1;
+      const at = (x: number, k: number) => {
+        const i = Math.max(0, Math.min(last - 1, Math.floor(x)));
+        return G[i]![k]! + (G[i + 1]![k]! - G[i]![k]!) * (x - i) * (k === 2 ? Number(x > 0 && x < last) : 1);
+      };
+      const x = t * 30;
+      const i = Math.max(0, Math.min(last - 1, Math.floor(x)));
+      if (!gone) {
+        [goL, goF] = [(G[i + 1]![0]! - G[i]![0]!) * 30 * flip, (G[i + 1]![1]! - G[i]![1]!) * 30];
+        ath.root.rotation.y = (x >= last ? G[last]![2]! : at(x, 2)) * flip;
+        ath.root.position.set(at(x, 0) * flip * H, 0, at(x, 1) * H);
+      } else ath.root.position.addScaledVector(v.set(goL, 0, goF), dt * H);
+      const y = ath.root.rotation.y;
+      [ml, mf] = [goL * Math.cos(y) - goF * Math.sin(y), goL * Math.sin(y) + goF * Math.cos(y)];
+    } else ath.root.position.addScaledVector(v.set(ml, 0, mf), dt * H);
     ath.root.updateMatrixWorld(true);
-    ath.move({ dt, vf, vl, af: 0, al: 0, low: false, ball: false, snap: f === 0, clock: f * dt, seed: 0.3, ...(arc ? { hoops: true, stand: "idle" as never } : { arcade: "light" as const }) });
+    ath.move({ dt, vf: mf, vl: ml, af: 0, al: 0, low: false, ball: false, snap: f === 0, clock: f * dt, seed: 0.3, ...(arc ? { hoops: true, stand: "idle" as never } : { arcade: "light" as const }) });
+    // (The game does the same: a made move turns his hips as it was drawn.)
+    if (!arc) ath.turning = !!ath.playing || turned;
+    turned = !!ath.playing;
     ath.finish(drive, dt, f === 0);
     // (What each game does last with his arms.)
     if (arc) ath.flow(dt, f === 0);
@@ -206,7 +223,10 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
     }
     [BI.toep, BI.toen].forEach((b, i) => {
       ath.bones[b]!.getWorldPosition(v).divideScalar(H);
-      if (f > before && ath.held[i] && v.y < 0.03 && toe[i]!.y < 0.03) s.slide.push(Math.hypot(v.x - toe[i]!.x, v.z - toe[i]!.z) * 60);
+      // (Only in the move itself: how he runs before and after is not its doing.)
+      // (On the run, the foot he comes in on was put down by the stride before.)
+      if (f > before && !ath.held[i]) mine[i] = true;
+      if (inIt && mine[i] && ath.held[i] && v.y < 0.03 && toe[i]!.y < 0.03) s.slide.push(Math.hypot(v.x - toe[i]!.x, v.z - toe[i]!.z) * 60);
       toe[i]!.copy(v);
     });
     if (!o.look || !inIt) continue;
@@ -237,15 +257,19 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
       const d = a.distanceTo(b) / H;
       if (d < s.legs.d) s.legs = { d, at: where };
     }
-    // (Not the frame it leaves him, nor a loop: the game bounces that ball itself.)
-    const grip = o.loop ? null : ath.holding();
-    const kept = grip && had && (grip[0] > 0.7 ? had[0] > 0.7 : had[1] > 0.7);
+    // The game puts the ball where his palms are, not where it was drawn. So: with both hands on it, do both really touch it?
+    const grip = ath.holding();
+    const kept = grip && had && Math.min(...grip, ...had) > 0.7;
     had = grip;
-    if (grip && kept && ath.ballIn(v)) {
-      const at = ath.root.localToWorld(v.multiplyScalar(H)).clone();
-      let d = 9;
-      for (const i of [0, 1] as const) if (grip[i] > 0.7) d = Math.min(d, Math.abs(ath.palm(i, w).distanceTo(at) / H - BALL_R));
-      if (d < 9 && d > s.ball.d) s.ball = { d, at: where };
+    if (kept) {
+      const c = new THREE.Vector3();
+      const at = [0, 1].map((i) => {
+        const p = ath.palm(i as 0 | 1, new THREE.Vector3(), w).divideScalar(H);
+        c.addScaledVector(p, 0.5).addScaledVector(w, BALL_R / 2);
+        return p;
+      });
+      const d = Math.max(...at.map((p) => Math.abs(p.distanceTo(c) - BALL_R)));
+      if (d > s.ball.d) s.ball = { d, at: where };
     }
   }
   return s;
@@ -259,7 +283,7 @@ interface Move {
   vel?: readonly [number, number];
   like?: string;
   two: boolean;
-  go?: readonly number[];
+  go?: Go;
 }
 export interface Verdict {
   id: string;
@@ -280,6 +304,7 @@ function pictures(m: Man, id: string): Float32Array[] {
   d.look = 0;
   m.ath.stop();
   m.ath.root.position.set(0, 0, 0);
+  m.ath.root.rotation.y = 0;
   m.ath.play(id as never, 1, { hold: true, in: 1e-4 });
   for (let i = 0; i <= 14; i++) {
     m.ath.seek(i / 14);
@@ -361,7 +386,7 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
     if (slide > BAR.slide) why.push(`planted feet slide ${slide.toFixed(2)}`);
     if (s.deep.d > BAR.deep) why.push(`${s.deep.at}: ${(s.deep.d * 78).toFixed(1)} in deep`);
     if (s.legs.d < BAR.legs) why.push(`legs through each other (${s.legs.at})`);
-    if (s.ball.d > BAR.ball) why.push(`ball ${(s.ball.d * 78).toFixed(1)} in off his hand (${s.ball.at})`);
+    if (s.ball.d > BAR.ball) why.push(`ball ${(s.ball.d * 78).toFixed(1)} in between a hand and the ball (${s.ball.at})`);
     if (s.still > BAR.still) why.push(`part of him frozen for ${s.still.toFixed(1)} s`);
     if (own < BAR.alike && list.length > 1) why.push(`looks like ${near}`);
     return { id: m.id, name: m.name, pass: !why.length, why, got: { jerks: s.jerks.length, worst: worst?.g ?? 0, jump: +s.jump.toFixed(3), slide: +slide.toFixed(2), deep: +s.deep.d.toFixed(3), legs: +s.legs.d.toFixed(3), ball: +s.ball.d.toFixed(3), still: +s.still.toFixed(2), own: +own.toFixed(3) } };
@@ -377,7 +402,9 @@ export async function movesOf(pack: string): Promise<[Sport, Move[]]> {
   const b = readFileSync(`${ROOT}public/rebuild-data/athlete/pack-${pack}-${p.file}.bin`);
   const f = readPack(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer);
   const sport = pack.slice(0, 3) as Sport;
-  return [sport, Object.entries(f.moves).map(([id, r]) => ({ id, name: r.name || id, loop: !!packClip(id, sport)!.loop, ...(r.v ? { vel: r.v } : {}), ...(r.go ? { go: r.go } : {}), like: p.like[id]!, two: !r.name || f.moves[`${id}b`] !== undefined }))];
+  const way = `${ROOT}scripts/athlete/go/${pack}.json`;
+  const go = (existsSync(way) ? JSON.parse(readFileSync(way, "utf8")) : {}) as Record<string, Go>;
+  return [sport, Object.entries(f.moves).map(([id, r]) => ({ id, name: r.name || id, loop: !!packClip(id, sport)!.loop, ...(r.v ? { vel: r.v } : {}), ...(go[id] ? { go: go[id]! } : {}), like: p.like[id]!, two: !r.name || f.moves[`${id}b`] !== undefined }))];
 }
 
 if (import.meta.main) {
@@ -395,9 +422,9 @@ if (import.meta.main) {
     bad += no;
     console.log(`${pack}: ${r.length - no} of ${r.length} pass (${((performance.now() - t) / 1000).toFixed(0)} s)`);
     if (!ids.length) {
-      const dir = `${ROOT}../source/bar`;
+      const dir = `${ROOT}scripts/athlete/phone/bar`;
       mkdirSync(dir, { recursive: true });
-      writeFileSync(`${dir}/${pack}.json`, JSON.stringify(r));
+      if (!pack.startsWith("core")) writeFileSync(`${dir}/${pack}.json`, `${JSON.stringify(Object.fromEntries(r.map((x) => [x.id, x.why])), null, 1)}\n`);
     }
   }
   process.exit(bad ? 1 : 0);

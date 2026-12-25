@@ -19,7 +19,8 @@ import { CUT_GOOD, freeWindow, type Ent, type PlaySim, type Ring } from "@/lib/r
 
 import { ABOUT, bodyShapes, capGeometry, clothBump, fontOf, hangers, hangParts, TALL, HEAD_Y, HIP, isShared, makeBones, padBody, padBuild, paintAthlete, paintHelmet, paintPlayer, SHIN, standing, THIGH, type Bones, type Paint, type Stand } from "./body3d";
 import { arcadeFootball, RELEASE } from "@/components/rebuild/athlete/football-set";
-import { packsSoon } from "@/components/rebuild/athlete/packs";
+import { cut2, release2 } from "./football-moves2";
+import { likeOf, packsSoon } from "@/components/rebuild/athlete/packs";
 import { ballMove, beatenMove, bobbles, breakMove, CATCH_AT, catchMove, cheer, dropMove, gesture, idle, isFootballMove, LAID_OUT, lockMove, missMove, ONE_HAND, releaseMove, rushMove, scoreMove, staggerMove, stance, swatMove, tackleMove, throwMove, TUCK, WAIST_UP, type Man } from "./football-moves";
 import type { FootballMove } from "../athlete/football-data";
 import { heroReady, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
@@ -1983,7 +1984,6 @@ export class Stage {
       this.stadium = this.arena.stadium;
       this.fieldGroup.add(this.stadium.group);
       this.scene.add(this.arena.over);
-      this.look.regrade(arcade.ARCADE_GRADE);
     } else this.buildStadium();
     this.ribbons = this.arena?.ribbons ?? new Ribbons();
     this.scene.add(this.ribbons.mesh);
@@ -2158,7 +2158,7 @@ export class Stage {
     this.renderer.setSize(w, h, false);
     const px = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     this.look.resize(px.x, px.y, this.tier);
-    this.arena?.level(this.pace.level, px.y);
+    this.arena?.level(this.pace.level, px.y, px.x);
   }
   private get tier() {
     return TIERS[this.pace.level] ?? TIERS[0]!;
@@ -2202,6 +2202,7 @@ export class Stage {
       this.fieldMat.needsUpdate = true;
     }
     this.stadium.setKit(kit);
+    if (this.arena) this.look.regrade(this.arena.finish);
     // Uniforms. "a" wears the colors, "b" wears white with a helmet that can't be mistaken for a's.
     const letters = (name: string | undefined, ab?: string) => ab ?? (name ?? "").slice(0, 3).toUpperCase();
     const mine = kit.own?.name;
@@ -2548,10 +2549,11 @@ export class Stage {
     if (!to || Math.hypot(to[0] - e.x, to[1] - e.y) < 0.5) return;
     const a = turn(Math.atan2(e.vx, e.vy), Math.atan2(to[0] - e.x, to[1] - e.y));
     if (Math.abs(a) < 0.45) return;
-    const id = breakMove(r.about(e), this.when(sim, r), r.last["break"], a);
+    const sits = !path[e.wp + 2] && sim.routes[e.role as keyof typeof sim.routes]?.end === "sit";
+    const id = cut2(r.about(e), this.when(sim, r), r.last["break"], { turn: a, deep: e.y, sits, again: e.wp > 1 }) ?? breakMove(r.about(e), this.when(sim, r), r.last["break"], a);
     r.last["break"] = id;
     // (Made going to his left.)
-    r.show(id, { flip: a > 0, out: 0.22 });
+    r.show(id, { flip: a > 0, out: 0.22, ...(likeOf(id, "nfl") === id ? {} : { in: 0.17 }) });
   }
 
   /** The moves made whole (football-moves.ts picks which). True if this event has been drawn. */
@@ -2648,9 +2650,10 @@ export class Stage {
         if (!one && (!sim.targets.includes(e) || !sim.ents.some((d) => d.side === "d" && !d.role.startsWith("DL") && Math.hypot(d.x - e.x, d.y - e.y) < 5))) continue;
         const r = this.rigs.get(e.id);
         if (!r) continue;
-        const id = releaseMove(r.about(e), when(r), r.last["release"], !one ? "free" : ev.startsWith("jam") ? "held" : "won");
+        const how = !one ? "free" : ev.startsWith("jam") ? "held" : "won";
+        const id = release2(r.about(e), when(r), r.last["release"], how) ?? releaseMove(r.about(e), when(r), r.last["release"], how);
         r.last["release"] = id;
-        r.show(id, { flip: hash(strHash(e.id) % 977, sim.o.los) < 0.5, in: 0.1, out: 0.25 });
+        r.show(id, { flip: hash(strHash(e.id) % 977, sim.o.los) < 0.5, in: likeOf(id, "nfl") === id ? 0.1 : 0.2, out: 0.25 });
       }
       return false;
     }
@@ -2789,6 +2792,7 @@ export class Stage {
   /** Start a one-off move on one player (the kick scene uses this; plays use `events`). */
   play(id: string, kind: string, dur: number, v = "") {
     const k = this.rigs.get(id);
+    if (kind === "kick") this.arena?.kick();
     if (kind === "kick" && k?.real && this.sim) {
       const fg = this.sim.byId.has("H");
       if (!fg) this.punt = 0;
@@ -2869,7 +2873,7 @@ export class Stage {
     c.fx = ease(c.fx, want.fx, k);
     c.fy = ease(c.fy, want.fy, k);
     c.back = ease(c.back, want.back, snap ? 1 : dt * 2.6);
-    c.height = ease(c.height, want.height, snap ? 1 : dt * 2.6);
+    c.height = ease(c.height, want.height + (want.orbit === undefined ? (this.arena?.pile ?? 0) : 0), snap ? 1 : dt * 2.6);
     c.ahead = ease(c.ahead, want.ahead, snap ? 1 : dt * 2.6);
     c.lift = ease(c.lift, want.lift, snap ? 1 : dt * 6);
     c.side = want.flip ? -1 : 1;
@@ -2927,15 +2931,15 @@ export class Stage {
     this.fieldGroup.position.z = sim.o.los;
     const onD = o.side === "d";
     this.hype = Math.max(0, this.hype - dt * 0.35);
-    if (this.arena) this.arena.focus = this.cam.fy + this.cam.side * 6 + sim.o.los;
+    if (this.arena) (this.arena.focus = this.cam.fy + this.cam.side * 6 + sim.o.los), (this.arena.across = (this.cam.fx - HALF) * 0.6);
     this.stadium.tick(o.clock, this.hype);
     // The floodlight (and its shadows) follows the play.
     // (In whole steps of the shadow picture, or its edges crawl as the camera moves.)
     const cell = 60 / Math.max(512, this.tier.shadow);
     const at = _b1.set(this.cam.fx - HALF, 0, -this.cam.fy);
-    for (const a of SUN_AXES) at.addScaledVector(a, Math.round(at.dot(a) / cell) * cell - at.dot(a));
+    for (const a of this.arena?.sunAxes ?? SUN_AXES) at.addScaledVector(a, Math.round(at.dot(a) / cell) * cell - at.dot(a));
     this.sun.target.position.copy(at);
-    this.sun.position.copy(at).add(SUN_AT);
+    this.sun.position.copy(at).add(this.arena?.sunAt ?? SUN_AT);
     // A phone that can't keep up gets a lighter picture (pace.ts), and starts there next time.
     if ((globalThis as { __LOOK?: number }).__LOOK === undefined && this.pace.tick(performance.now()) !== null) {
       saveTier(this.pace.level);
@@ -3348,6 +3352,19 @@ export class Stage {
     this.rimLight.target.position.set(this.cam.fx - HALF, 1, -this.cam.fy);
     this.rimLight.position.set(this.cam.fx - HALF + 14, 26, -(this.cam.fy + this.cam.side * 46));
 
+    if (this.arena) {
+      // Past the line (never while he is picking his hole), nobody hides the man with the ball.
+      const c = (sim.phase === "run" || sim.phase === "ret" || sim.phase === "done") && sim.ball.held ? this.rigs.get(sim.ball.held) : undefined;
+      const on = c && this.real && !sim.result?.td && (sim.phase !== "run" || (sim.byId.get(sim.ball.held!)?.y ?? 0) > 1.5);
+      this.arena.pile = on && sim.phase === "done" ? 2.6 : 0;
+      // Cold evenings: one man's breath at a time, before the snap.
+      if (this.arena.cold && this.real && sim.phase === "pre" && Math.floor(o.clock * 9) !== Math.floor((o.clock - dt) * 9)) {
+        const all = [...this.rigs.values()];
+        this.arena.breathe(all[Math.floor(o.clock * 9) % all.length]!.headTop(_b1));
+      }
+      this.arena.seeThrough(this.rigGroup);
+      this.arena.watch(on ? c.root : null, on ? c.chest(_b1) : null, on ? c.headTop(_b2).y : 0, this.camera, dt);
+    }
     this.arena?.shine({ sun: this.sun, hemi: this.hemi, rim: this.rimLight }, this.scene, this.flash, this.flashColor);
 
     // Close-ups only (the shot after a score, or a camera right on top of a man): the lens settles on him.
@@ -3356,7 +3373,7 @@ export class Stage {
     const man = b.held ? this.rigs.get(b.held)?.root.position : undefined;
     const focus = { at: _b1.copy(man ?? this.ball.position).setY(1.8).sub(this.camera.position).dot(this.camera.getWorldDirection(_b2)), k: this.near };
     if (this.tier.shadow && this.drawn++ % this.tier.every === 0) this.renderer.shadowMap.needsUpdate = true;
-    this.look.render(this.scene, this.camera, focus, 1.2, 0.6 + this.flash * 0.5 + this.hype * 0.15, o.clock);
+    this.look.render(this.scene, this.camera, focus, 1.2, (this.arena?.glow ?? 1) * (0.6 + this.flash * 0.5 + this.hype * 0.15), o.clock);
   }
 
   /** Career: what the man he is playing needs to see on the grass. His route, his block, the quarterback's eyes, the end he reads. */

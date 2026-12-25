@@ -671,7 +671,10 @@ export function star(c: Ctx, x: number, y: number, r: number, inner = 0.46, poin
 const [ONE, TWO, THREE_] = ["#ff0000", "#00ff00", "#0000ff"] as const;
 
 /** Paint on the grass that isn't a plain line: numbers, end-zone names, the mark at midfield. Red = white paint, green = its dark edge, blue = the home color. */
-export function paintMarks(t: Teams): HTMLCanvasElement {
+export function paintMarks(
+  t: Teams,
+  crest: "shield" | "ring" | "diamond" | "star" = "shield",
+): HTMLCanvasElement {
   const P = 24; // dots per yard
   const [cv, c] = canvasOf(FIELD_W * P, 120 * P);
   c.fillStyle = "#000";
@@ -733,6 +736,22 @@ export function paintMarks(t: Teams): HTMLCanvasElement {
   const [mx, my] = [cv.width / 2, yOf(50)];
   const shield = (r: number) => {
     c.beginPath();
+    if (crest === "ring") return void c.ellipse(mx, my, r * 1.14, r * 1.02, 0, 0, Math.PI * 2);
+    if (crest === "diamond") {
+      for (const [x, y] of [
+        [-1.72, 0],
+        [-1.45, -0.24],
+        [0, -1.12],
+        [1.45, -0.24],
+        [1.72, 0],
+        [1.45, 0.24],
+        [0, 1.12],
+        [-1.45, 0.24],
+      ] as const)
+        c.lineTo(mx + x * r, my + y * r);
+      return c.closePath();
+    }
+    if (crest === "star") return star(c, mx, my, r * 1.62, 0.66);
     for (const [x, y] of [
       [-1, -0.62],
       [-0.72, -0.9],
@@ -1108,10 +1127,10 @@ export function paintScreens(t: Teams): HTMLCanvasElement {
     );
     c.restore();
   }
-  // One screen for each side: its letters on a burst of rays.
+  // One screen for each side, the home team's and the visitors': letters on a burst of rays.
   for (const [box, bg, mark, edge] of [
     [LED.left, t.home, t.mark, t.home2],
-    [LED.right, t.home, t.mark, t.home2],
+    [LED.right, t.away, t.awayMark, new THREE.Color("#ffffff")],
   ] as const) {
     const [x, y, w, h] = box;
     c.save();
