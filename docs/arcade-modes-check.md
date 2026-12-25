@@ -8,7 +8,7 @@ Not tested on an iPhone, and frame rates here say nothing about one (the PC was 
 **Pending** = its run hasn't finished.
 
 ## How to run it
-`bash scripts/gameday/modes-server.sh`, then `bun scripts/gameday/modes.ts <check> <1 look on|0 off> [more]`. Checks: `hoops`, `ball`
+`bash ../../heavy.sh bash scripts/gameday/modes-job.sh "<check> <1 look on|0 off> [more]"`: starts the app, runs the check, stops everything. Checks: `hoops`, `ball`
 (`full` plays to the whistle), `practice`, `franchise [nba|nfl] [old=1..4]`, `online [nba|nfl] [ranked|casual|friend]`,
 `career [nba|nfl] [pos=QB] [old] [moments|full]`, `finishes`. `onemove.ts d_clutch 1` lays one dunk out frame by frame. The players
 are steered through the same controls a thumb uses. `spy.js` watches the 3D scene itself.
@@ -21,13 +21,15 @@ are steered through the same controls a thumb uses. `spy.js` watches the 3D scen
 | Play Now, against the computer | Football | `exhibition` → `game` → `play-field` → `stage3d` | **Works.** Whole game, 85 plays, 132 different moves, final screen shown |
 | Practice: shoot, offense, defense | Basketball | `practice` | **Works** |
 | Practice: offense, defense | Football | `gameday/practice` → `play-field` | **Works** |
-| Franchise, played by hand | Basketball | `franchise-game` → `practice` | Pending |
+| Franchise, played by hand | Basketball | `franchise-game` → `practice` | **Works.** Away game, all four stretches, 57 different moves, 102-104 booked in the save, box score opens |
 | Franchise, played by hand | Football | `game` → `play-field` | Leaving early works and is booked; whole game pending |
 | Franchise, watched or coached | Basketball | `nba-live` + `court-view` | No 3D men: a flat court with dots. The look doesn't apply |
 | Franchise, watched or called | Football | `WatchGame`, `CallGame` | No 3D men. The look doesn't apply |
 | Franchise with friends | Basketball | `nba-friends` | Never opens a 3D game. Needs the live server: not checked |
-| Ranked | Both | same screen as online | Pending |
-| Online and against a friend | Both | `online-match` | Pending. Two pages stayed in step for more than two quarters |
+| Ranked | Basketball | same screen as online | Two pages in step into the third quarter; not yet to the end |
+| Ranked | Football | same screen as online | Not run as ranked; the online game below is the same screen |
+| Online | Football | `online-match` | **Works.** To the end, 7-0 on both pages, 48 different moves |
+| Online, against a friend (code) | Both | `online-match` | Pending |
 | Career front, home, player, look editor | Both | `figure` → `player3d-view` | Basketball **works**; football pending |
 | Career scenes | Both | `story-view`, `arcade-place` | Basketball **works**; football pending |
 | Career drills | Both | `drill-screen` → `practice`; football `world/drill` | Pending |

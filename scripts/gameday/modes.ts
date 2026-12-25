@@ -125,7 +125,7 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
         await g.eval(HOOP_BOT);
         let floors = 0;
         const t0 = Date.now();
-        while (Date.now() - t0 < 12 * 60e3) {
+        while (Date.now() - t0 < 200e3) {
           if (await g.tap("Take the floor")) {
             floors++;
             if (floors === 1 && !(await scene(g, "nba"))) return;
