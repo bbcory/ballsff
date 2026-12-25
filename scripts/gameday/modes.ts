@@ -21,6 +21,7 @@ window.__plays=0;const did=(window.__did={});const pics=new Set();let held=0,rep
 const pic=(k)=>{if(!pics.has(k)){pics.add(k);window.__want=k;held=0;return true}return false};
 window.__bot=setInterval(()=>{n++;if(window.__want){if(++held>40)window.__want=null;return}
 const stop=by('■ stop replay');if(stop){if(pic('replay'))return;if(++rep>14){rep=0;stop.click()}return}
+if(window.__play?.result)for(const b of document.querySelectorAll('button')){const t=b.innerText.trim();if(/replay/i.test(t)){const r=b.getBoundingClientRect(),e=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);(window.__rep??=[]).length<4&&window.__rep.push([t,Math.round(r.x),Math.round(r.y),e?.tagName+'.'+String(e?.className).slice(0,60)])}}
 const again=by('▶ replay');if(again&&(did.replay??0)<window.__plays/6+1&&window.__lastRep!==window.__play){window.__lastRep=window.__play;did.replay=(did.replay??0)+1;return again.click()}
 const press=(b)=>b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:1}));
 const aim=by('set aim');if(aim){if(pic('kick-'+window.__kick))return;if(n%4===0)press(aim);return}const boot=by('kick')&&vis('button').find(b=>b.innerText.trim()==='Kick');if(boot){if(n%6===0)press(boot);return}
@@ -187,7 +188,7 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
         await g.shot(`fr-nfl-${tag}-start`);
         await g.eval("window.__fast=1");
         const ended = await watch(g, `fr-nfl-${tag}`, "[...document.querySelectorAll('button.bg-primary')].some(b=>b.innerText.trim()==='Box score')", FULL ? 230e3 : 25e3);
-        if (ended) console.log("the final screen came up", await g.eval("JSON.stringify(__did)"));
+        if (ended) console.log("the final screen came up", await g.eval("JSON.stringify([__did,window.__rep??'no replay button seen'])"));
         await g.eval("window.__fast=0");
         await sleep(1000);
         await g.shot(`fr-nfl-${tag}-end`);
@@ -295,7 +296,7 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
       const open = "document.querySelector('.rx-page')";
       if (!(await press(g, got, open))) await press(g, kind === "game" ? "Play" : "Start", open);
       await sleep(500);
-      if (kind === "drill") await press(g, "Start", "document.querySelector('canvas:not(.cr-fig canvas)')||document.body.innerText.includes('Leave')");
+      if (kind === "drill") await press(g, "Start", "!document.querySelector('.rx-page')", true);
       else await press(g, more.includes("full") ? "Play the game" : "moments", "!document.querySelector('.rx-page')");
       await sleep(2500);
       const ok = sport === "nba" || kind === "game" ? await scene(g, sport) : true;
@@ -336,6 +337,35 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
     await g.eval("window.__fast=0");
     console.log("ball to palm, inches, from the fifth step of the finish to letting go [times seen, middle, worst]:", await g.eval("JSON.stringify(Object.fromEntries(Object.entries(__each).map(([k,o])=>{const a=o.g.sort((x,y)=>x-y);return [k,[o.n,+(a[a.length>>1]??0).toFixed(1),+(a.at(-1)??0).toFixed(1)]]}).sort((a,b)=>b[1][1]-a[1][1])))"));
     await report(g, `finishes, arcade ${arc}`);
+  },
+
+  /** Is there a Replay after a big play? Says what the button waits for, at the first three. */
+  async replay(b) {
+    const g = await b.page("replay");
+    await start(g);
+    if (more.includes("franchise")) {
+      await g.eval(NFL_SAVE(0));
+      await g.go("/rebuild/0?tab=hub&call=jump", 1200);
+    } else {
+      await g.go("/rebuild?at=gameday&sport=nfl", 600);
+      await press(g, "Kick off");
+    }
+    if (!(await scene(g, "nfl"))) return;
+    // Nothing is pressed after a down from here on, and the game runs at its real speed from the end of it: from the result to the
+    // next call, how long the button is there (looked for every drawn frame), and what else is on the screen when it goes.
+    await g.eval(BALL_BOT);
+    await g.eval(`(()=>{window.__tapes=[];let on=null,last=null;const vis=(b)=>b.getClientRects().length>0;const look=()=>{const s=window.__play,r=s?.result;if(r&&s!==last){last=s;on={kind:r.kind,yards:r.yards,td:r.td,at:performance.now(),first:null,gone:null,next:null,n:0};window.__want='hold';window.__fast=0}
+      if(on){const t=Math.round(performance.now()-on.at);const b=[...document.querySelectorAll('button')].filter(vis).find(b=>/▶ replay/i.test(b.innerText));if(b){on.first??=t;on.n++;const q=b.getBoundingClientRect(),e=document.elementFromPoint(q.x+q.width/2,q.y+q.height/2);on.free=e===b||b.contains(e)}else if(on.first!==null&&on.gone===null)on.gone=t;
+        const over=window.__play!==last||![...document.querySelectorAll('.rb-cta')].some(b=>vis(b)&&/next|down|kickoff/i.test(b.innerText));if((t>600&&over)||t>7000){on.next=t;on.big=on.td||['int','fum','sack'].includes(on.kind)||Math.abs(on.yards)>=12;delete on.at;__tapes.push(on);on=null;window.__want=null;window.__fast=1}}
+      requestAnimationFrame(look)};requestAnimationFrame(look);window.__fast=1})()`);
+    // (The bot waits while a picture is wanted, but only six seconds: long enough here.)
+    await g.until("__tapes.filter(t=>t.big).length>=5", 95000, 500);
+    await g.eval("window.__fast=0");
+    await g.shot(`replay-${arc}`);
+    const l = await g.eval<any[]>("__tapes");
+    console.log(`after ${l.length} downs, arcade ${arc}${more.includes("franchise") ? ", franchise" : ""}. big ones (times in ms from the result):`);
+    for (const t of l.filter((x) => x.big)) console.log("  ", JSON.stringify(t));
+    console.log("   small ones with a button:", l.filter((x) => !x.big && x.n).length, "of", l.filter((x) => !x.big).length, g.problems().filter((x) => !x.startsWith("warning")));
   },
   async ball(b) {
     const g = await b.page("ball");
