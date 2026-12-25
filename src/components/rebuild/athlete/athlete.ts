@@ -1543,15 +1543,15 @@ export class Athlete {
     }
     const rv = _p2.copy(at).sub(h.raw).divideScalar(dt);
     if (_p3.copy(rv).sub(h.rv).length() > 190 * dt) {
-      // From where he is and how fast it is going, to where it ought to be and how fast that goes.
-      h.off.copy(h.shown).addScaledVector(h.v, dt).sub(at);
+      // From where he was and how fast it was going, to where it ought to be and how fast that goes.
+      h.off.copy(h.shown).sub(h.raw);
       h.offV.copy(h.v).sub(rv);
-    } else {
-      const e = Math.exp(-w * dt);
-      _p3.copy(h.offV).addScaledVector(h.off, w);
-      h.off.addScaledVector(_p3, dt).multiplyScalar(e);
-      h.offV.addScaledVector(_p3, -w * dt).multiplyScalar(e);
     }
+    // (Every frame, that one too: asked for something new again and again, as in a double clutch, a hand would never get back.)
+    const e = Math.exp(-w * dt);
+    _p3.copy(h.offV).addScaledVector(h.off, w);
+    h.off.addScaledVector(_p3, dt).multiplyScalar(e);
+    h.offV.addScaledVector(_p3, -w * dt).multiplyScalar(e);
     h.raw.copy(at);
     h.rv.copy(rv);
     const to = _v3.copy(at).add(h.off);

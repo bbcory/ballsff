@@ -4,20 +4,25 @@
  "swTip": [],
  "swHack": [],
  "swHook": [],
- "swJab": [],
+ "swJab": [
+  "a joint jumps 0.16 in a frame"
+ ],
  "swFly": [],
  "cvJam": [],
  "cvStab": [],
- "cvRide": [],
+ "cvRide": [
+  "a joint jumps 0.17 in a frame"
+ ],
  "cvFlip": [],
  "cvWhip": [],
  "cvBreak": [],
  "cvPointBall": [],
- "ctPickSky": [],
+ "ctPickSky": [
+  "a joint jumps 0.16 in a frame"
+ ],
  "ctPickCut": [],
  "ctPickLow": [
-  "planted feet slide 0.39",
-  "left wrist in thigh, big man frame 6: 2.9 in deep"
+  "left forearm in thigh, big man frame 7: 2.9 in deep"
  ],
  "cvPunch": [],
  "cvClaw": [],

@@ -1,9 +1,13 @@
 {
  "clChop": [],
- "clTurnPoint": [],
+ "clTurnPoint": [
+  "right fingers in body, big man mirrored frame 24: 2.1 in deep"
+ ],
  "clGlide": [],
  "clBeat": [],
- "clNoNo": [],
+ "clNoNo": [
+  "right fingers in body, big man mirrored frame 6: 1.9 in deep"
+ ],
  "clAxe": [],
  "clBox": [],
  "clSweep": [],
@@ -20,7 +24,9 @@
  "clDust": [],
  "clHeel": [],
  "clStar": [],
- "clFan": [],
+ "clFan": [
+  "right fingers in thigh, big man mirrored frame 42: 2.2 in deep"
+ ],
  "clDrum": [],
  "clPose": [],
  "clBelly": [],
