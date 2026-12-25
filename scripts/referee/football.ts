@@ -20,6 +20,7 @@ const SKILL = {
 interface Seen { t: number; phase: string; ents: { id: string; side: string; role: string; x: number; y: number; vx: number; vy: number; down: boolean; blk: boolean }[]; duel: any; rusher: any; cue: any; locked: string | null; tell: number; jump: boolean; rings: Record<string, number>; air: any; eyes: string | null; held: string | null; me: string | null; pressure: number; open: boolean }
 const hyp = Math.hypot;
 
+const ONTIME = process.env["ONTIME"] ?? "";
 const STICK = new Set(["moveQb", "steerDir", "moveDef", "look"]);
 class Person {
   log: Seen[] = [];
@@ -43,10 +44,11 @@ class Person {
     const s = this.sim, saw = s.tick - this.lag;
     if (!STICK.has(action)) this.presses++;
     const go = () => {
-      if (this.lag && !STICK.has(action)) applyInput(s, [s.tick, this.side, "seen", saw]);
+      if (this.lag && !STICK.has(action) && !ONTIME.includes("press")) applyInput(s, [s.tick, this.side, "seen", saw]);
       applyInput(s, [s.tick, this.side, action, ...args]);
     };
-    this.lag ? this.mail.push({ at: this.log.length + this.lag, go }) : go();
+    // ONTIME=steer,press : those arrive at once, to see what a delay really costs.
+    this.lag && !ONTIME.includes(STICK.has(action) ? "steer" : "press") ? this.mail.push({ at: this.log.length + this.lag, go }) : go();
   }
   /** The clock as his own screen shows it. */
   get now() { return this.lag ? this.log[Math.max(0, this.log.length - 1 - this.lag)]!.t : this.sim.t; }
@@ -319,7 +321,7 @@ export function pairing(a: Level, b: Level, n: number, seed0: number, far = 0) {
     pts[0]! += me; pts[1]! += he; asks[0]! += g.asks[seat]!; asks[1]! += g.asks[1 - seat]!;
   }
   const p = (w + t / 2) / n, e = 1.96 * Math.sqrt((p * (1 - p)) / n);
-  return `${EDGE ? `[${EDGE} places worse] ` : ""}${a}${far > 0 ? ` (${far * 1000} ms)` : ""} v ${b}${far < 0 ? ` (${-far * 1000} ms)` : ""}: ${(p * 100).toFixed(1)}% (±${(e * 100).toFixed(1)})  won ${w} lost ${l} tied ${t} | points ${(pts[0]! / n).toFixed(1)}-${(pts[1]! / n).toFixed(1)} | ${(downs / n).toFixed(0)} downs of ${(time / downs).toFixed(1)} s | lead changes ${(swaps / n).toFixed(2)}, within 7: ${((close / n) * 100).toFixed(0)}% | seconds between cues answered or missed ${(time / asks[0]!).toFixed(1)} / ${(time / asks[1]!).toFixed(1)}`;
+  return `${ONTIME ? `[on time: ${ONTIME}] ` : ""}${EDGE ? `[${EDGE} places worse] ` : ""}${a}${far > 0 ? ` (${far * 1000} ms)` : ""} v ${b}${far < 0 ? ` (${-far * 1000} ms)` : ""}: ${(p * 100).toFixed(1)}% (±${(e * 100).toFixed(1)})  won ${w} lost ${l} tied ${t} | points ${(pts[0]! / n).toFixed(1)}-${(pts[1]! / n).toFixed(1)} | ${(downs / n).toFixed(0)} downs of ${(time / downs).toFixed(1)} s | lead changes ${(swaps / n).toFixed(2)}, within 7: ${((close / n) * 100).toFixed(0)}% | seconds between cues answered or missed ${(time / asks[0]!).toFixed(1)} / ${(time / asks[1]!).toFixed(1)}`;
 }
 if (import.meta.main) {
   const [a = "good", b = "masher", n = "200", s = "880000", far = "0"] = process.argv.slice(2);
