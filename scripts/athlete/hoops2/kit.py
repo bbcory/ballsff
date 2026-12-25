@@ -13,13 +13,55 @@ import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, "../anim"), os.path.join(HERE, "..")]
 import numpy as np
-import acts, rim
+import acts, arcade, rim
 from arcade import BALL, Arc, flip, ring, spin
 from bodymath import *
-from hoops import curve
+from hoops import curve, frame, quat
 from rim import BOTH, BOTHUP, X, Y, Z, turns
 
 rim.BALL = acts.BALL = BALL
+
+
+class Man(Arc):
+    """An arm whose wrist only goes as far as a real one: sideways about 20 degrees, up or down about 60. A hand asked for further round
+    than that turns until it can be: about its own palm, or, with a ball in it, round the ball."""
+
+    SIDE, BEND, PALM = np.radians(20), np.radians(58), 0.05
+
+    def arm(self, s, at, turn, pole):
+        n = self.n
+        at = np.array(np.broadcast_to(at, (n, 3)), float)
+        turn = np.array(np.broadcast_to(turn, (n, 4)), float)
+        super().arm(s, at, turn, pole)
+        for _ in range(6):
+            _, P = fk(self.q, self.h)
+            fore = norm(P[:, ID["hand" + s]] - P[:, ID["fore" + s]])
+            f, p = rot(turn, np.array([1.0, 0, 0])), rot(turn, np.array([0, 1.0, 0]))
+            f0, p0 = f.copy(), p.copy()
+            a = np.cross(p, f)
+            # sideways: about the palm
+            x = np.arctan2((fore * a).sum(1), (fore * f).sum(1))
+            # (Bent right up, sideways means nothing: there is no line left to be off.)
+            x = x * np.clip(np.hypot((fore * a).sum(1), (fore * f).sum(1)) / 0.3, 0, 1)
+            d = smooth(x - np.clip(x, -self.SIDE, self.SIDE), 0.8)
+            f = norm(f * np.cos(d)[:, None] + a * np.sin(d)[:, None])
+            a = np.cross(p, f)
+            # up or down: about the line across it
+            y = np.arctan2((fore * p).sum(1), (fore * f).sum(1))
+            e = smooth(y - np.clip(y, -self.BEND, self.BEND), 0.8)
+            f, p = norm(f * np.cos(e)[:, None] + p * np.sin(e)[:, None]), norm(p * np.cos(e)[:, None] - f * np.sin(e)[:, None])
+            if max(np.abs(d).max(), np.abs(e).max()) < 0.02:
+                break
+            q = quat(frame(f, p))
+            turn = same_side(q[:, None])[:, 0]
+            on = self.grip[:, 0 if s == "p" else 1][:, None]
+            at = at + (f0 - f) * self.PALM + (p0 - p) * (BALL + 0.012) * on
+            super().arm(s, at, turn, pole)
+        return self
+
+
+# (Slides and strides are drawn in arcade.py; made from here, they get the same wrists.)
+arcade.Arc = Man
 FL = 0.0418
 ARMS = ("clav", "arm", "fore", "twist", "hand")
 
@@ -43,7 +85,7 @@ POCKET = arm(-0.15, 0.68, 0.25, (0.15, 0.75, 0.62), (0.75, 0.1, 0.6), (-0.85, -0
 MITT = arm(-0.24, 0.73, 0.31, (0.0, 0.75, 0.6), (0.2, -0.5, 0.85), (-0.8, -0.5, -0.1))
 UP = arm(-0.23, 1.12, 0.06, (-0.05, 1.0, 0.05), (0.2, 0.0, 0.95), (-0.85, -0.3, 0.0))
 STAR = arm(-0.34, 1.06, 0.02, (-0.7, 0.7, 0.05), (0, 0, 1), (-0.5, -0.5, -0.5))
-WING = arm(-0.42, 0.82, 0.0, (-0.98, 0.05, 0.1), (0, -1, 0), (-0.3, -0.5, -0.8))
+WING = arm(-0.385, 0.84, 0.05, (-0.98, 0.05, 0.1), (0, -1, 0), (-0.3, -0.5, -0.8))
 POINT = arm(-0.17, 0.86, 0.33, (0.05, 0.1, 1.0), (0.1, -1.0, 0.1), (-0.75, -0.6, 0.0))
 MOUTH = arm(-0.115, 0.89, 0.19, (0.35, 0.9, 0.15), (0.75, -0.1, -0.6), (-0.9, -0.4, 0.1))
 BEHIND = arm(-0.135, 1.00, -0.07, (0.85, 0.35, -0.35), (0.45, -0.2, 0.85), (-0.95, 0.1, 0.25))
@@ -94,7 +136,7 @@ def draw(n, keys, right=None, left=None, up=None, wide=0.18, stag=0.05, knees=0.
     # (said twice at one moment, the last one counts)
     ch = {k: sorted(dict(v).items()) for k, v in ch.items()}
     C = (lambda ks: ring([(f / n, v) for f, v in ks], n)) if loop else (lambda ks: curve(ks, n))
-    m = Arc(n)
+    m = Man(n)
     f = np.arange(n, dtype=float)
     # breathing: whole rounds in a loop, and gone at both ends of a move
     if loop:
