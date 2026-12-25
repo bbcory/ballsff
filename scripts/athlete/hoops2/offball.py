@@ -212,5 +212,68 @@ def _():
     return draw(n, sway(n, 0.54, 0.0, -0.02, 0.028, 0.008, 0.05) + [(0, dict(s=(-0.04, 0, -0.10), c=(-0.06, 0, -0.05), L=HIPS, R=w, e=(0.7, 0.9, 3))), (n / 2, dict(s=(-0.10, 0, 0.05), c=(-0.08, 0, 0.03), R=at(w, 0.01, 0.01), L=at(HIPS, -0.01, 0.01), e=(-0.4, 1.4, 3)))], loop=True, wide=0.14, stag=0.05)
 
 
+# ── on the bench (career, All modes' scene) ──────────────────────────────────
+# (He is where his feet are: the seat is a quarter of his height up, its middle 0.23 of it behind them. Standing up, he is where he will walk from.)
+SEAT = 0.305
+BENT = dict(B=T(SEAT, -0.225, 0.42), s=(0.32, 0, 0), c=(0.15, 0, 0), e=(0, 0.75, 4))
+FOOT = (0.145, FL, 0.0, 0)
+
+
+def bench(n, keys, right, left, feet=(None, None), loop=False, **k):
+    """keys: his body. right, left: his hands where they are in the room, not against his chest: (frame, place, fingers, palm, elbow towards)."""
+    def do(m):
+        for s, ks in (("n", right), ("p", left)):
+            f = flip if s == "p" else (lambda v: v)
+            ks = sorted(((a[0] / n if loop else a[0]), *[f(v) for v in a[1:]]) for a in ks)
+            c, t = (ring, spin) if loop else (curve, turns)
+            m.arm(s, c([(a[0], a[1]) for a in ks], n), t([(a[0], a[2], a[3]) for a in ks], n), c([(a[0], a[4]) for a in ks], n))
+    o = draw(n, keys, right=feet[0] or [(0, *FOOT)], left=feet[1] or [(0, *FOOT)], loop=loop, balls=do, start=None, end=None, knees=0.25, **k)
+    # (No ball in it.)
+    return {a: b for a, b in o.items() if a not in ("ball", "grip")}
+
+
+# a hand hung between his knees, its forearm along his thigh
+OUTW = (-0.95, 0.42, -0.25)
+hung = lambda f, x=-0.050, y=0.322, z=0.105, fw=(0.30, -0.45, 0.84): (f, (x, y, z), fw, (0.90, -0.05, -0.35), OUTW)
+
+
+@P("b_sit", "i_hips", "On the bench, elbows on his knees", tags=["bench"])
+def _():
+    # watching it go up and down the floor: his head follows, his hands rub, one knee can't keep still
+    n = 150
+    look = [(0, (-1.8, 0.8, 4)), (32, (-0.6, 0.85, 4)), (62, (1.9, 0.8, 3.6)), (92, (2.1, 0.75, 3.6)), (122, (0.2, 0.85, 4))]
+    body = [(0, dict(BENT, e=look[0][1])), (38, dict(B=T(SEAT, -0.225, 0.44, 0.03, 0.01, 0.010), s=(0.33, 0.02, 0.01), c=(0.14, 0.02, 0), e=look[1][1])), (74, dict(B=T(SEAT + 0.003, -0.225, 0.43, -0.04, -0.02, -0.010), s=(0.31, -0.03, 0), c=(0.12, -0.03, 0), e=look[2][1])), (112, dict(B=T(SEAT, -0.225, 0.42, 0, 0.01, 0.006), s=(0.32, 0, -0.01), c=(0.14, 0, 0), e=look[4][1]))]
+    rub = [(0, 0), (8, 1), (16, -1), (24, 1), (32, -1), (42, 0), (56, 0.45), (70, -0.3), (84, 0.4), (98, -0.35), (112, 0.4), (125, -0.3), (138, 0.3)]
+    r = [hung(f, y=0.322 + 0.003 * v, z=0.105 + 0.020 * v) for f, v in rub]
+    l = [hung(f, x=-0.050, y=0.306 - 0.003 * v, z=0.108 - 0.020 * v) for f, v in rub]
+    tap = [(0, *FOOT), (52, *FOOT)] + [(f, 0.145, FL, 0.0, 0.26 if (f // 4) % 2 else 0.03) for f in range(56, 105, 4)] + [(110, *FOOT)]
+    return bench(n, body, r, l, feet=(None, tap), loop=True, live=1.0)
+
+
+SIT0 = dict(BENT, e=(-1.0, 0.8, 4))
+
+
+@P("b_react", "i_hips", "On the bench: claps for a basket", tags=["bench"])
+def _():
+    # up off his knees, three claps in front of his chest, and down on them again
+    n = 50
+    o = lambda f, x=-0.13, y=0.555, z=0.09: (f, (x, y, z), (0.30, 0.62, 0.72), (0.92, 0.10, -0.38), (-0.8, -0.5, -0.2))
+    c = lambda f: (f, (-0.022, 0.555, 0.105), (0.10, 0.70, 0.70), (0.99, 0.0, -0.10), (-0.85, -0.5, -0.1))
+    keys = [(0, SIT0), (7, dict(B=T(SEAT, -0.225, 0.02, 0, 0, 0.014), s=(0.0, 0, 0), c=(-0.06, 0, 0), e=(0, 0.95, 4))), (18, dict(B=T(SEAT, -0.225, -0.05, 0, 0, -0.014), s=(-0.06, 0, 0), c=(-0.10, 0, 0), e=(0.4, 1.0, 4))), (32, dict(B=T(SEAT, -0.225, 0.03, 0, 0, 0.012), s=(0.0, 0, 0), c=(-0.05, 0, 0), e=(0, 0.95, 4))), (n - 1, SIT0)]
+    mid = [o(7), c(12), o(17), c(22), o(27), c(32), o(37, -0.10, 0.50, 0.12)]
+    return bench(n, keys, [hung(0), *mid, hung(46), hung(n - 1)], [hung(0, -0.050, 0.306, 0.108), *mid, hung(46, -0.050, 0.306, 0.108), hung(n - 1, -0.050, 0.306, 0.108)], feet=([(0, *FOOT), (9, 0.145, FL, 0.0, 0.18), (36, 0.145, FL, 0.0, 0.14), (45, *FOOT)], [(0, *FOOT), (14, 0.145, FL, 0.0, 0.20), (24, 0.145, FL, 0.0, 0.05), (34, 0.145, FL, 0.0, 0.20), (43, *FOOT)]), live=1.0)
+
+
+@P("b_up", "i_hips", "Gets up off the bench", tags=["bench"])
+def _():
+    # hands on his knees, his weight goes forward over his feet, he pushes, and is standing there with his arms down
+    n = 48
+    knee = lambda f, y=0.325, z=-0.005: (f, (-0.150, y, z), (0.25, -0.35, 0.90), (0.15, -0.93, -0.33), (-0.85, 0.2, -0.5))
+    down = lambda f, y=0.475, z=0.02: (f, (-0.215, y, z), (0.0, -0.98, 0.18), (0.95, 0, 0.15), (-0.6, 0.0, -0.8))
+    keys = [(0, SIT0), (9, dict(B=T(SEAT, -0.215, 0.62), s=(0.26, 0, 0), c=(0.06, 0, 0), e=(0, 0.6, 3))), (17, dict(B=T(0.355, -0.150, 0.70, 0.10), s=(0.20, 0, 0), c=(0.03, 0, 0), e=(0, 0.7, 3))), (27, dict(B=T(0.470, -0.050, 0.34, 0.20), s=(0.12, 0, 0), c=(0.02, 0, 0), e=(0, 0.9, 4))), (37, dict(B=T(0.532, -0.008, 0.04, 0.12), s=(0.04, 0, 0), c=(0.02, 0, 0), e=(0, 1.0, 4))), (n - 1, dict(B=T(0.535, -0.008, 0.02), s=(0.03, 0, 0), c=(0.02, 0, 0), e=(0, 1.0, 4)))]
+    arm_ = [knee(8), knee(16), (24, (-0.195, 0.43, 0.06), (0.05, -0.75, 0.66), (0.75, -0.45, -0.4), (-0.8, 0.1, -0.6)), down(34), down(n - 1)]
+    return bench(n, keys, [hung(0), *arm_], [hung(0, -0.050, 0.306, 0.108), *arm_], feet=([(0, *FOOT)], [(0, *FOOT), (11, *FOOT), (16, 0.14, 0.075, 0.03, 0), (21, 0.13, FL, 0.07, 0), (n - 1, 0.13, FL, 0.07, 0)]), live=0.6)
+
+
 if __name__ == "__main__":
     P.write()
