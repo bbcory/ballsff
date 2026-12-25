@@ -1061,6 +1061,11 @@ function bodyMat(
   m.customProgramCacheKey = () => "arcade-2";
   return m;
 }
+/** Two colors too close to tell apart at the edge of a letter. */
+const alike = (a: string, b: string) => {
+  const [p, q] = [tint(a), tint(b)];
+  return Math.hypot(p.r - q.r, p.g - q.g, p.b - q.b) < 0.32;
+};
 /** The front and back of his shirt, side by side. */
 function letters(k: Kit, size: number, fb?: FootballKit): THREE.CanvasTexture {
   const cv = document.createElement("canvas");
@@ -1076,7 +1081,7 @@ function letters(k: Kit, size: number, fb?: FootballKit): THREE.CanvasTexture {
   c.lineJoin = "round";
   const out = fb
     ? fb.outline
-    : k.edge === k.ink
+    : alike(k.edge, k.ink)
       ? `#${tint(k.body).multiplyScalar(0.3).getHexString()}`
       : k.edge;
   const put = (t: string, x: number, y: number, px: number, max: number, line: number) => {
