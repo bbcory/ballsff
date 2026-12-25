@@ -19,7 +19,7 @@ import { Arc, ARC, arcBlock, arcContest, arcFeet, arcFloor, arcLateStick, arcLob
 import { breakHim, charged, crowd, layThere, leaning, playing2, PLAYS2, poster, seenIt, type Fell } from "./plays";
 import { canGlass, caughtHow, type Caught, chaserOf, cpuChase, dived, glassAt, leapAt, lobHang, offGlass, reachFor, STUNT, stunting, trailer } from "./stunts";
 import { askStep, goesOut, STOP, stopFor, Stops, type StopWhy } from "./stops";
-import { FLOW, flowing, getBack, giveOver, hurrying, leak, outPass, outStep, runOut, stopBall, takeOut } from "./flow";
+import { FLOW, flowing, getBack, giveOver, hurrying, leak, outPass, outStep, runOut, stopBall, takeOut, workIt } from "./flow";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
 import { dunkReach, flightSteps, FOOT_AFTER, FOOT_STEPS, FOOT_WINDOW, strideSteps, HOLD_MAX, IDEAL, judge, LIFT, perfectHalf, readFt, readShot, SHOT, shotRating, type Foot, type Grade, type ShotKind, type ShotRead } from "./shot";
 
@@ -47,6 +47,10 @@ export interface PPlayer {
 export const toPlayer = (p: { id: string; n: string; j: string; p: NPos; ht: number; wt?: number; look?: LookPatch; a: NAttrs; td: NTend; cx?: CareerExt }): PPlayer => ({ id: p.id, n: p.n, j: p.j, p: p.p, ht: p.ht, ...(p.wt ? { wt: p.wt } : {}), ...(p.look ? { look: p.look } : {}), a: p.a, td: p.td, ...(p.cx ? { cx: p.cx } : {}) });
 
 export interface ShotState {
+  /** `plays`: this dunk has come to the men in its way; who it went over; and he went through him, so it is good. */
+  met?: boolean;
+  over?: number | undefined;
+  sure?: boolean;
   kind: ShotKind;
   /** Steps since SHOOT went down; the top of the jump; when the feet leave the floor. */
   t: number;
@@ -1570,24 +1574,33 @@ export class HoopSim {
     this.events.push({ k: "show", n: this.n, e: e.i });
   }
 
+  /** `plays`: a dunk and a man in its way come together. True = it is a charge, and that was the shot. */
+  private meets(e: Ent): boolean {
+    const s = e.shot!;
+    s.met = true;
+    const by = !this.oop && flowing(this) ? charged(this, e) : null;
+    if (by) {
+      e.act = "idle";
+      e.shot = null;
+      e.z = 0;
+      e.st.pf++;
+      e.stun = 24;
+      this.events.push({ k: "charge", n: this.n, e: e.i, by: by.i });
+      heatUp(this, by, "wall");
+      this.turnover("clock", null, null);
+      return true;
+    }
+    const p = poster(this, e);
+    s.over = p.over;
+    s.sure = p.laid;
+    return false;
+  }
+
   /** The ball leaves his hand. Everything about the shot is decided here. */
   private release(e: Ent, at = 0) {
     const s = e.shot!;
     // (Once, whatever comes of it.)
     s.rel = s.t;
-    if (playing2(this) && s.kind === "dunk" && !this.oop && flowing(this)) {
-      const by = charged(this, e);
-      if (by) {
-        e.act = "idle";
-        e.shot = null;
-        e.z = 0;
-        e.st.pf++;
-        e.stun = 24;
-        this.events.push({ k: "charge", n: this.n, e: e.i, by: by.i });
-        heatUp(this, by, "wall");
-        return this.turnover("clock", null, null);
-      }
-    }
     // The step the release is judged on: now, or the step a far phone saw (never the future, never long ago).
     const seen = at > 0 ? clamp(at, s.t - (this.arc ? ARC.late : 20), s.t) : s.t;
     e.since = 0;
@@ -1610,17 +1623,18 @@ export class HoopSim {
     const fed = isFt || e.caught >= 150 ? 0 : s.auto || open < -0.15 ? 0.012 : 0.03 + Math.min(this.swing, 3) * 0.014;
     const hot = (e.hot && !isFt ? 0.04 : 0) + (!isFt && onFire(this, e.team) ? ARC.fireMake : 0) + (!isFt && isGone(this, e) && !playing2(this) ? 0.14 : 0);
     // Arcade: a jump timed right takes a piece out of any shot, and can send back one that was going in.
-    const hand = this.arc && !isFt && !this.oop ? arcBlock(this, e, read.spot, s.kind === "dunk", s.t - seen) : null;
+    const hand = this.arc && !isFt && !this.oop && !s.sure ? arcBlock(this, e, read.spot, s.kind === "dunk", s.t - seen) : null;
     const badges = this.career ? this.shotBadges(e, s, read, open) : 0;
     const mine = this.career && !isFt && !s.auto && e.team === this.career.team && e.pl.id === this.career.id ? this.rise(s, tm.grade, open, shotRating(e.pl.a, read.spot, read.kind, e.pl.cx?.f)) : 0;
     const chance = clamp(read.base + tm.delta + fed + hot + badges + mine + (this.opts.lift?.[e.team] ?? 0) - (hand?.off ?? 0) - (isFt ? 0 : rushed(this, e)), 0.005, 0.995);
     // Always the same six draws a shot, so a replay never drifts.
     const r = [this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next()] as const;
-    let make = r[0] < chance;
+    // (He has gone through somebody already: it counts.)
+    let make = !!s.sure || r[0] < chance;
     // A defender on his body as he shoots can foul him: more at the rim, more against players who draw them, and
     // more when the defender jumped at the wrong time.
     this.fouled = null;
-    if (!isFt && this.mode === "half") {
+    if (!isFt && !s.sure && this.mode === "half") {
       for (const d of this.ents) {
         if (d.side === e.side) continue;
         const dist = Math.hypot(d.x - e.x, d.y - e.y);
@@ -1990,7 +2004,10 @@ export class HoopSim {
         }
         offenseSpots(this, 0);
         if (this.arc) arcFloor(this);
-        if (flowing(this)) runOut(this);
+        if (flowing(this)) {
+          runOut(this);
+          workIt(this);
+        }
         if (!this.human[0] || this.matesBall()) (this.arc ? cpuArcade : cpuOffense)(this, 0);
         if (flowing(this)) stopBall(this);
         defend(this, 1);
@@ -2382,6 +2399,8 @@ export class HoopSim {
       // (The floor can turn while he is still coming down from it: he goes on looking at the basket he shot at.)
       e.dir = e.side === 1 && flowing(this) ? Math.atan2(CT.len - CT.rimY - e.y, CT.rimX - e.x) : Math.atan2(CT.rimY - e.y, CT.rimX - e.x);
       if (s.show && s.t >= s.lift - 2) return this.showed(e);
+      // (`plays`: a dunk meets whoever is in its way on the way up, not as the ball goes through.)
+      if (this.arc && s.kind === "dunk" && s.rel < 0 && !s.met && s.t >= s.ideal - PLAYS2.contact && playing2(this) && this.meets(e)) return;
       if (s.rel < 0 && (s.auto ? s.t >= s.ideal : s.plan !== undefined && s.t >= s.plan)) this.release(e);
       // (Arcade: a dunk goes down at the top, held or not. Holding on used to carry him past everybody who had jumped with him.)
       if (this.arc && s.rel < 0 && s.kind === "dunk" && s.t >= s.ideal) this.release(e);
@@ -2733,7 +2752,7 @@ export class HoopSim {
       }
       // Somebody was in the way of that dunk.
       const over = f.kind === "dunk" ? this.ents.find((d) => d.side !== e.side && rimDist(d.x, d.y) < 6 && d.jump > 0 && Math.hypot(d.x - e.x, d.y - e.y) < 3.2)?.i : undefined;
-      const laid = f.kind === "dunk" && playing2(this) ? poster(this, e) : undefined;
+      const laid = f.kind === "dunk" ? e.shot?.over : undefined;
       this.events.push({ k: "make", n: this.n, e: e.i, pts, swish: f.swish, kind: f.kind, grade: this.lastGrade, ...(f.kind === "dunk" && this.oop ? { oop: true, ...(this.offGlass ? { glass: true } : {}) } : {}), ...((laid ?? over) !== undefined ? { over: (laid ?? over)! } : {}) });
       this.heat(e, true);
       if (this.arc) {

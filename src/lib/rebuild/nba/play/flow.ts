@@ -18,6 +18,9 @@ export const FLOW = {
   windup: 23,
   again: 24,
   /** Steps a beaten offense keeps doing what it was doing before it turns and runs back (smart players less). */
+  /** Steps he has to stand with it before they stop running and play for him, and how long each of them has a go. */
+  look: 22,
+  beat: 90,
   asleep: 14,
   /** Steps the men right on top of a rebound or a steal take to get going again. */
   beaten: 18,
@@ -174,10 +177,52 @@ export function leak(sim: HoopSim) {
 /** Running back, not sliding: a defender this far from where he has to be, with the ball still on its way up. */
 export const hurrying = (sim: HoopSim, e: Ent) => e.side === 1 && flowing(sim) && e.y > 20 && (sim.handler()?.y ?? 0) > 27;
 
+/** Nobody is running any more: the man with the ball has stopped to look, out beyond the arc. It stays so for the rest of the trip. */
+const isSet = (sim: HoopSim) => sim.arc!.setUp === sim.trips;
+
+/**
+ * He stands there with it, so the others don't: every second and a half somebody does something for him. One comes to get it, the big man
+ * screens his man, one cuts; and nobody stands on top of him. (Before `defend`, so that their men go with them.)
+ */
+export function workIt(sim: HoopSim) {
+  const a = sim.arc!;
+  const h = sim.handler();
+  if (!h || sim.ball.state !== "held") return;
+  const slow = Math.hypot(h.vx, h.vy) < 4;
+  a.held = a.on2 === h.i && slow ? a.held + 1 : 0;
+  a.on2 = h.i;
+  if (h.y > 29 && a.held > FLOW.look) a.setUp = sim.trips;
+  if (!isSet(sim) || h.y < 25) return;
+  const mates = sim.side(0).filter((e) => e !== h && !(sim.human[0] && sim.ctrl[0] === e.i && sim.steering(0)) && e !== (sim.career ? sim.me() : null));
+  if (!mates.length) return;
+  const beat = Math.floor(a.held / FLOW.beat);
+  const what = beat % 3;
+  const guards = mates.filter((e) => e.cut === 0).sort((x, y) => Math.hypot(x.x - h.x, x.y - h.y) - Math.hypot(y.x - h.x, y.y - h.y));
+  const d = sim.ents[h.man];
+  if (a.held > 40 && what === 0 && guards[0]) {
+    // Comes and gets it, on the side he is on already.
+    const g = guards[Math.floor(beat / 3) % Math.min(2, guards.length)]!;
+    g.tx = clamp(h.x + (g.x < h.x ? -13 : 13), 4, CT.w - 4);
+    g.ty = Math.max(24, h.y - 8);
+  } else if (what === 1 && d) {
+    const big = mates.reduce((x, y) => (y.pl.ht > x.pl.ht ? y : x));
+    big.tx = d.x + (h.x < CT.rimX ? 2.6 : -2.6);
+    big.ty = d.y + 0.6;
+  } else if (what === 2 && a.held % FLOW.beat === 20 && guards.length) sim.startCut(guards[(beat + sim.trips) % guards.length]!);
+  // He has given it up, or it was never his: out of the way.
+  for (const e of mates) {
+    const r = Math.hypot(e.x - h.x, e.y - h.y);
+    if (e.cut > 0 || r > 6 || (what === 1 && d && Math.hypot(e.tx - d.x, e.ty - d.y) < 4)) continue;
+    const s = e.x < h.x || (e.x === h.x && e.i % 2) ? -1 : 1;
+    e.tx = clamp(h.x + s * 13, 4, CT.w - 4);
+    e.ty = Math.max(20, h.y - 9);
+  }
+}
+
 /** Running out: one wide on each side, one through the middle, the last man behind the ball. They spread first and then they fly. */
 export function runOut(sim: HoopSim) {
   const h = sim.handler();
-  if (!h || h.y < 34) return;
+  if (!h || h.y < 34 || isSet(sim)) return;
   const mates = sim.side(0).filter((e) => e !== h && !(sim.human[0] && sim.ctrl[0] === e.i && sim.steering(0))).sort((x, y) => x.y - y.y);
   const wide = (h.i + sim.trips) % 2 ? [5, 45] : [45, 5];
   if (mates.length > 1 && (mates[0]!.x - mates[1]!.x) * (wide[0]! - wide[1]!) < 0) wide.reverse();
@@ -192,7 +237,7 @@ export function runOut(sim: HoopSim) {
 /** Getting back: the basket first, then the ball, then a man each. (After `defend`, which only knows who has whom.) */
 export function getBack(sim: HoopSim) {
   const h = sim.handler();
-  if (!h || h.y < 33 || sim.cover === "press") return;
+  if (!h || h.y < 33 || sim.cover === "press" || isSet(sim)) return;
   const free = sim.side(1).filter((d) => !(sim.human[1] && sim.ctrl[1] === d.i && sim.steering(1)));
   const on = sim.ents[h.man];
   const deep = free.filter((d) => d !== on).sort((x, y) => rimDist(x.x, x.y) - rimDist(y.x, y.y));
