@@ -100,12 +100,15 @@ const court = async (cv: HTMLCanvasElement) => {
   addEventListener("resize", fit);
   let acc = 0;
   let age = 0;
+  let on = 0;
   return (dt: number) => {
     acc += dt;
     age += dt;
     while (acc >= 1 / 60) (sim.step(), (acc -= 1 / 60));
     if (age > 240) ((age = 0), (sim = make()));
-    c.frame(sim, kits, dt, sim.handler()?.i ?? 0);
+    // The man on the ball, kept while a pass or a shot is up, the way a thumb would have him.
+    on = sim.handler()?.i ?? on;
+    c.frame(sim, kits, dt, on);
   };
 };
 const field = async (cv: HTMLCanvasElement) => {

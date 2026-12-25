@@ -7,6 +7,7 @@ import { BEARDS, BROWS, EYES, FACE_KEYS, FADES, FRAMES, LINES, HAIRS, HEADS, INK
 import { padBuild, paintHelmet } from "@/components/rebuild/gameday/body3d";
 import { standTall } from "@/components/rebuild/athlete/hero-stand";
 import { HEAD_SET } from "@/components/rebuild/athlete/hero-mesh";
+import { BONES } from "@/components/rebuild/athlete/athlete-data";
 import { GEAR, GEAR_DEFAULT } from "@/lib/career/nba/world/gear";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -91,6 +92,8 @@ list.forEach((o, i) => {
   ath.move({ dt: 1 / 60, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: true, clock: 0, seed: 0.3 });
   ath.finish(d, 1 / 60, true);
   if (!q.get("raw")) standTall(ath);
+  // up=1: arms overhead, to see what a shirt does.
+  if (q.get("up")) for (const [n, k] of [["armp", 1], ["armn", -1]] as const) ath.bones[BONES.indexOf(n)]!.rotateOnWorldAxis(new THREE.Vector3(0, 0, 1), k * 2.1);
   ath.root.rotation.y = q.get("spin") ? (i / Math.max(1, list.length - 1)) * Math.PI : turn;
   ath.root.updateMatrixWorld(true);
   const [x, y] = [(i % cols) * W, (rows - 1 - Math.floor(i / cols)) * H];

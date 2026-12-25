@@ -6,7 +6,7 @@
 //  gap    from his nearest palm to the ball's skin while he holds it (inches)
 // The answer is in window.meter and on the page.
 import * as THREE from "three";
-import { Court3D } from "@/components/rebuild/nba/gameday/court3d";
+import { arcadeReady, Court3D } from "@/components/rebuild/nba/gameday/court3d";
 import { BI, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { JOINTS } from "@/components/rebuild/athlete/athlete-data";
 import { want } from "@/components/rebuild/athlete/packs";
@@ -14,7 +14,7 @@ import { PACKS } from "@/components/rebuild/athlete/packs/index";
 import { HoopSim, MOVES } from "@/lib/rebuild/nba/play/sim";
 import { CT } from "@/lib/rebuild/nba/play/court";
 const q = new URLSearchParams(location.search), secs = Number(q.get("s") ?? 60), seeds = (q.get("seeds") ?? "1,2,3").split(",").map(Number);
-await loadAthletes("nba");
+await Promise.all([loadAthletes("nba"), arcadeReady()]);
 if (q.get("new")) { const { loadHero } = await import("@/components/rebuild/athlete/hero"); await Promise.all([loadHero(1), loadHero(2)]); }
 // (The catalogue from the start, not five seconds in; &packs=0 leaves it out.)
 if (q.get("packs") !== "0") await Promise.all((Object.keys(PACKS) as (keyof typeof PACKS)[]).filter((p) => p.startsWith("nba-")).map((p) => want(p)));

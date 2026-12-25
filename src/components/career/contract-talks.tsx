@@ -7,6 +7,7 @@ import { agentSays, dealOf, dollars } from "@/lib/career/deal";
 import { Page } from "@/components/rebuild/app/frame";
 import { haptic } from "@/lib/haptics";
 import { clean } from "./bits";
+import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure } from "./figure";
 import { Face } from "./story-view";
 
@@ -18,6 +19,7 @@ export function ContractTalks({ todo, me, agent, team, onPick, onBack }: { todo:
   const deals = all.map((o) => ({ o, d: dealOf(o) })).filter((x): x is { o: Option; d: NonNullable<ReturnType<typeof dealOf>> } => !!x.d);
   const rest = all.filter((o) => !deals.some((x) => x.o.id === o.id));
   const most = Math.max(1, ...deals.map((x) => x.d.total));
+  const arcade = useArcade();
   const color = (o: Option) => clean(o.c ?? team?.c ?? "#3a3f4b");
   return (
     <Page title={todo.title} onBack={onBack}>
@@ -31,7 +33,7 @@ export function ContractTalks({ todo, me, agent, team, onPick, onBack }: { todo:
         </div>
       )}
       {todo.note && deals.length > 0 && <p className="mb-3 text-[14px] text-muted-foreground">{todo.note}</p>}
-      <div className="grid gap-3">
+      <div className="cr-offers grid gap-3" data-arcade={arcade}>
         {deals.map(({ o, d }) => (
           <button key={o.id} type="button" disabled={!!o.locked} onClick={() => (haptic("light"), setSign(o))} className="cr-offer" style={{ "--cr-o": color(o) } as React.CSSProperties}>
             <span className="cr-offer-top">
@@ -76,6 +78,7 @@ export function ContractTalks({ todo, me, agent, team, onPick, onBack }: { todo:
 /** The pen. He signs with his finger; a few strokes are enough. */
 function Signing({ option, color, me, onBack, onSign }: { option: Option; color: string; me: CareerPlayer; onBack: () => void; onSign: () => void }) {
   const d = dealOf(option)!;
+  const arcade = useArcade();
   const pad = useRef<HTMLCanvasElement>(null);
   const pen = useRef<{ x: number; y: number } | null>(null);
   const far = useRef(0);
@@ -118,7 +121,8 @@ function Signing({ option, color, me, onBack, onSign }: { option: Option; color:
     setOk(false);
   };
   return createPortal(
-    <div className="rebuild gmd cr-draft cr-sign" role="dialog" aria-modal="true" aria-label={`Sign with ${option.label}`} style={{ "--cr-a": color } as React.CSSProperties} data-no-pull data-no-swipe-back>
+    <div className="rebuild gmd cr-draft cr-sign" data-arcade={arcade} role="dialog" aria-modal="true" aria-label={`Sign with ${option.label}`} style={{ "--cr-a": color } as React.CSSProperties} data-no-pull data-no-swipe-back>
+      {arcade && <ArcadePlace place="press" c={color} c2="#f4f4f2" />}
       <Figure player={me} colors={{ c: color, c2: "#f4f4f2", word: "" }} shot="body" className="cr-sign-fig" />
       <div className="cr-sign-text">
         <h2>{option.label.replace(/^Re-sign with the /, "")}</h2>

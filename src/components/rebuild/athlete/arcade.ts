@@ -906,6 +906,8 @@ else if ( kind == ${KIND.kit} ) {
   float st = sideK == 0 ? aa( sd - 0.0165 ) : sideK == 1 ? aa( abs( sd - 0.012 ) - 0.0042 ) : sideK == 2 ? aa( sd - 0.008 ) : sideK == 3 ? max( aa( sd - 0.0045 ), aa( abs( sd - 0.0135 ) - 0.0028 ) ) : 0.0; st *= on;
   col = mix( col, edgeC, st ); float ed = vK.y * 0.03; col = mix( col, edgeC, aa( ed - 0.0088 ) ); if ( sideK == 1 || sideK == 3 ) col = mix( col, bodyC, aa( abs( ed - 0.0062 ) - 0.0011 ) );
   rough = 0.72; col *= open;
+  // Through the armhole it is him you see, not cloth.
+  { float in1 = smoothstep( 0.35, 0.65, vK.z ); col = mix( col, toneC * 0.86, in1 ); isSkin = in1; }
 } else if ( kind == ${K.shorts} ) {
   col = bodyC; float on = step( 0.108, ax ); float sd = abs( vR.z - 0.004 ) - 0.05 * max( 0.0, 0.50 - vR.y );
   float st = sideK == 0 ? aa( sd - 0.0165 ) : sideK == 1 ? aa( abs( sd - 0.012 ) - 0.0042 ) : sideK == 2 ? aa( sd - 0.008 ) : sideK == 3 ? max( aa( sd - 0.0045 ), aa( abs( sd - 0.0135 ) - 0.0028 ) ) : 0.0; st *= on;
@@ -917,9 +919,9 @@ else if ( kind == ${K.fshirt} ) {
   col = uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0 ? texture2D( kitT, vec2( uv.x * 0.5 + ( front ? 0.0 : 0.5 ), uv.y ) ).rgb : bodyC;
   // Sleeve bands and the collar.
   vec3 S = vec3( 0.11455, 0.81148, 0.01148 ); float al = dot( vec3( ax, vR.yz ) - S, normalize( vec3( 0.10223, -0.11466, 0.00184 ) ) );
-  float sl = step( 0.125, ax ); float bands = sideK == 2 ? aa( abs( al - 0.070 ) - 0.010 ) : sideK == 0 ? max( aa( abs( al - 0.078 ) - 0.0055 ), aa( abs( al - 0.060 ) - 0.0055 ) ) : sideK == 1 ? aa( 0.066 - al ) : sideK == 3 ? max( aa( abs( al - 0.069 ) - 0.0075 ), max( aa( abs( al - 0.084 ) - 0.0028 ), aa( abs( al - 0.054 ) - 0.0028 ) ) ) : aa( 0.082 - al );
+  float sl = step( 0.125 + 0.050 * clamp( ( 0.775 - vR.y ) / 0.06, 0.0, 1.0 ), ax ); float bands = sideK == 2 ? aa( abs( al - 0.070 ) - 0.010 ) : sideK == 0 ? max( aa( abs( al - 0.078 ) - 0.0055 ), aa( abs( al - 0.060 ) - 0.0055 ) ) : sideK == 1 ? aa( 0.066 - al ) : sideK == 3 ? max( aa( abs( al - 0.069 ) - 0.0075 ), max( aa( abs( al - 0.084 ) - 0.0028 ), aa( abs( al - 0.054 ) - 0.0028 ) ) ) : aa( 0.082 - al );
   col = mix( col, edgeC, bands * sl ); if ( ax < 0.09 && vR.y > 0.80 ) col = mix( col, edgeC, aa( vK.y * 0.03 - 0.0085 ) );
-  rough = 0.6; col *= open;
+  rough = 0.6; col *= open; col = mix( col, bodyC * 0.34, smoothstep( 0.35, 0.65, vK.z ) );
 } else if ( kind == ${K.fpants} ) {
   col = pantsC; float on = step( 0.072, ax ); float sd = abs( vR.z - 0.004 );
   col = mix( col, stripeC, on * ( sideK == 4 ? 0.0 : sideK == 0 || sideK == 3 ? max( aa( sd - 0.0045 ), aa( abs( sd - 0.0135 ) - 0.0032 ) ) : aa( sd - 0.0125 ) ) );
@@ -1061,6 +1063,11 @@ function bodyMat(
   m.customProgramCacheKey = () => "arcade-2";
   return m;
 }
+/** Two colors too close to tell apart at the edge of a letter. */
+const alike = (a: string, b: string) => {
+  const [p, q] = [tint(a), tint(b)];
+  return Math.hypot(p.r - q.r, p.g - q.g, p.b - q.b) < 0.32;
+};
 /** The front and back of his shirt, side by side. */
 function letters(k: Kit, size: number, fb?: FootballKit): THREE.CanvasTexture {
   const cv = document.createElement("canvas");
@@ -1076,7 +1083,7 @@ function letters(k: Kit, size: number, fb?: FootballKit): THREE.CanvasTexture {
   c.lineJoin = "round";
   const out = fb
     ? fb.outline
-    : k.edge === k.ink
+    : alike(k.edge, k.ink)
       ? `#${tint(k.body).multiplyScalar(0.3).getHexString()}`
       : k.edge;
   const put = (t: string, x: number, y: number, px: number, max: number, line: number) => {

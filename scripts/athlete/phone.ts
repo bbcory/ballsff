@@ -27,7 +27,11 @@ const s = make(), out = document.createElement("canvas"); const CR = num("crop",
 const save = async (name: string, c: HTMLCanvasElement) => fetch(`/shot?name=${name}`, { method: "POST", body: await new Promise<Blob>((ok) => c.toBlob((x) => ok(x!))) });
 let seen = 0, f = 0, k = 0; const len = q.has("film") ? num("len", 600) : gap * (n - 1);
 while (s.n <= from + len && s.phase !== "final") {
-  s.step(); const fresh = s.events.slice(seen); seen = s.events.length; court.events(s, fresh);
+  s.step(); const fresh = s.events.slice(seen); seen = s.events.length;
+  // (&foot=hop|spin: the computer only ever does the Euro step; only a thumb asks for the others. They take as long.)
+  if (q.has("foot")) for (const e of fresh as any[]) { const sh = e.k === "gather" ? (s.ents[e.e] as any).shot : null; if (sh?.foot) sh.foot = q.get("foot"); }
+  // (Which finishes were chosen, for whoever looks in from outside.)
+  for (const e of fresh as any[]) if (e.k === "gather") ((globalThis as any).chosen ??= []).push([e.n, e.kind, (s.ents[e.e] as any).shot?.foot, e.e]); court.events(s, fresh);
   if (s.n < from - 120) continue;
   const at = s.n - from, pic = at >= 0 && at % gap === 0 && k < n, film = q.has("film") && at >= 0 && at % 2 === 0;
   court.frame(s, [A, B], 1 / 60, s.handler()?.i ?? 0, pic || film);
