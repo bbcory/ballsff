@@ -12,10 +12,10 @@ const port = Number(process.env.PORT ?? 5340);
 const shots = {
   name: "shots",
   configureServer(s: { middlewares: { use(p: string, f: (q: IncomingMessage, r: ServerResponse) => void): void } }) {
-    // (Packs just written: vite only knows the files that were there when it started.)
+    // (Moves just written: vite only knows the files that were there when it started.)
     s.middlewares.use("/rebuild-data/athlete", (q, r, next?: () => void) => {
       const f = `${app}public/rebuild-data/athlete/${(q.url ?? "").split("?")[0]!.replace(/[^\w.-]/g, "")}`;
-      if (/pack-/.test(f) && existsSync(f)) r.end(readFileSync(f));
+      if (/\.bin$/.test(f) && existsSync(f)) r.end(readFileSync(f));
       else next?.();
     });
     s.middlewares.use("/shot", (q, r) => {

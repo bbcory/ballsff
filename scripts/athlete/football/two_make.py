@@ -46,7 +46,7 @@ def made(group):
 
 
 if __name__ == "__main__":
-    a = [x for x in sys.argv[1:] if x != "--write"]
+    a = [x for x in sys.argv[1:] if not x.startswith("--")]
     if a and a[0] == "-w":
         work(int(a[1]), int(a[2]), a[3:])
         sys.exit()
@@ -75,4 +75,11 @@ if __name__ == "__main__":
                 men[0].update(like=src.INFO[k][0], name=src.INFO[k][1], ground=k in getattr(src, "GROUND", ()))
                 out[k] = men if len(men) > 1 else men[0]
             pack.write("nfl-" + g, out)
+    if "--bar" in sys.argv:
+        # The catalog's own bar, on what was just written: its moves dealt out to two at once.
+        root = os.path.abspath(os.path.join(HERE, "../../.."))
+        for g in a:
+            ids = list(keys(g))
+            ps = [subprocess.Popen(["bun", "scripts/athlete/bar.ts", "nfl-" + g, *ids[i::2]], cwd=root, creationflags=low, stdout=subprocess.PIPE, text=True, encoding="utf8") for i in range(2)]
+            print("".join(p.communicate()[0] for p in ps))
     print(f"drawn and measured in {t1 - t:.0f} s, held against each other in {time.time() - t1:.0f} s")

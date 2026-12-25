@@ -38,6 +38,17 @@ def push(G, W, p, r, body="big", soft=0.0):
         v = rot(G[:, i], o * dep[:, None])
         m = on & (dep > np.linalg.norm(best, axis=1))
         best[m] = v[m]
+    for t in "pn":
+        # his thighs, when he is down low
+        A, Z_ = W[:, I("thigh" + t)], W[:, I("shin" + t)]
+        d = Z_ - A
+        u = np.clip(((p - A) * d).sum(1) / (d**2).sum(1), 0.12, 1)[:, None]
+        o = p - A - d * u
+        far = np.linalg.norm(o, axis=1)
+        dep = B["thigh"] + r - soft - far
+        v = o / np.maximum(far, 1e-6)[:, None] * np.maximum(dep, 0)[:, None]
+        m = dep > np.maximum(np.linalg.norm(best, axis=1), 0)
+        best[m] = v[m]
     i = I("head")
     l = rot(inv(G[:, i]), p - W[:, i]) - HEAD[0]
     R = HEAD[1] + r - soft

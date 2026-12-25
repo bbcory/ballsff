@@ -28,6 +28,8 @@ const kit = { oc: "#1d3f8f", oc2: "#f2c230", dc: "#7a1230", ez: "#7a1230", ezNam
 const eye = st.look ?? st.composer, draw = eye.render.bind(eye); eye.render = () => undefined;
 const JOINTS = [0, 2, 4, 7, 9, 13, 15, 18, 19, 22, 23], v = new THREE.Vector3(), g = 1 / 60;
 const seen: Record<string, number> = {}, pops: Record<string, number> = {}, slides: Record<string, [number, number]> = {}, worst: string[] = [];
+// How the game carries a man through each move: (left, ahead) as he faces, heights a second, the way the move was drawn.
+const ways: Record<string, number[][]> = {}, going = new Map<string, { id: string; f: number }>();
 let frames = 0, clock = 0, cost = 0, twice = 0;
 const out = document.getElementById("o") as HTMLCanvasElement, cx = out.getContext("2d")!; const found = new Set<string>(); const CW = 422, CH = 195;
 if (pics) { out.width = CW * 6; out.height = CH * show.length; cx.font = "14px sans-serif"; }
@@ -66,6 +68,13 @@ for (let p = from; p < from + n; p++) {
         continue;
       }
       r.root.updateMatrixWorld(true);
+      const tag = id + r.nth, go = going.get(e.id);
+      if (id && /^(rl|br|ct|sw|db|cv)/.test(id)) {
+        const c: any = go?.id === tag ? go : { id: tag, f: 0, h: r.heading, turn: 0 }; going.set(e.id, c);
+        const pos = [r.spot[0] / A.H, r.spot[1] / A.H] as const, p0 = (r as any).was2 as readonly [number, number] | undefined, s = Math.sin(r.heading), co = Math.cos(r.heading), m = r.own.flip ? -1 : 1;
+        if (p0 && c.f > 0) { const [dx, dy] = [(pos[0] - p0[0]) * 60, (pos[1] - p0[1]) * 60]; const w = ((ways[id] ??= [])[Math.floor(c.f / 2)] ??= [0, 0, 0, 0]); c.turn += Math.atan2(Math.sin(c.h - r.heading), Math.cos(c.h - r.heading)); c.h = r.heading; w[3]! += c.turn * m; w[0]! += (-dx * co + dy * s) * m; w[1]! += dx * s + dy * co; w[2]!++; }
+        c.f++; (r as any).was2 = pos;
+      }
       const key = id || r.held?.id || e.pose;
       for (const b of [20, 24]) { A.bones[b].getWorldPosition(v).divideScalar(A.H); const o = toes.get(e.id + b); if (o && check && v.y < 0.02 && o[1]! < 0.02) { const s = (slides[key] ??= [0, 0]); s[0] += Math.hypot(v.x - o[0]!, v.z - o[2]!) * 60; s[1]++; } toes.set(e.id + b, [v.x, v.y, v.z]); }
       const now = new Float32Array(33); JOINTS.forEach((b, i) => { A.bones[b].getWorldPosition(v).divideScalar(A.H).toArray(now, i * 3); });
@@ -86,6 +95,6 @@ for (let p = from; p < from + n; p++) {
 if (pics) await fetch(`/shot?name=${q.get("save") ?? "game"}`, { method: "POST", body: await new Promise<Blob>((ok) => out.toBlob((x) => ok(x!))) });
 const total = Object.values(pops).reduce((a, x) => a + x, 0), all = Object.values(slides).reduce((a, x) => [a[0] + x[0], a[1] + x[1]], [0, 0]);
 const mine = (o: Record<string, any>) => Object.fromEntries(Object.entries(o).filter(([k]) => hasMove(k) || /^(rl|br|rc|ct|sw|db|cl|fr)[A-Z]/.test(k)).sort());
-(window as any).result = { downs: n, frames, jumpsPer1000: +((total / (frames * 22)) * 1000).toFixed(2), slide: +(all[0]! / all[1]!).toFixed(3), msPerFrame: +(cost / frames).toFixed(2), twice, minePops: mine(pops), mineSeen: mine(seen), mineSlide: Object.fromEntries(Object.entries(mine(slides)).map(([k, [a, b]]: any) => [k, +(a / b).toFixed(2)])), pops: Object.fromEntries(Object.entries(pops).sort((a, b) => b[1] - a[1]).slice(0, 16)), worst, missing: show.filter((x) => !found.has(x)) };
+(window as any).result = { downs: n, frames, jumpsPer1000: +((total / (frames * 22)) * 1000).toFixed(2), slide: +(all[0]! / all[1]!).toFixed(3), msPerFrame: +(cost / frames).toFixed(2), twice, minePops: mine(pops), mineSeen: mine(seen), mineSlide: Object.fromEntries(Object.entries(mine(slides)).map(([k, [a, b]]: any) => [k, +(a / b).toFixed(2)])), pops: Object.fromEntries(Object.entries(pops).sort((a, b) => b[1] - a[1]).slice(0, 16)), worst, ways: Object.fromEntries(Object.entries(ways).map(([k, l]) => [k, [l[0]?.[2] ?? 0, ...l.filter((_, i) => i % 3 === 0).map((w) => `${(w[0]! / w[2]!).toFixed(1)},${(w[1]! / w[2]!).toFixed(1)},${(w[3]! / w[2]!).toFixed(1)}`)].join(" ")])), missing: show.filter((x) => !found.has(x)) };
 document.getElementById("t")!.textContent = "sheet ready " + JSON.stringify((window as any).result, null, 1);
 document.title = "done";

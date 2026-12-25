@@ -12,12 +12,15 @@ FAST, SLIDE, IN, LEGS, UNDER, ALIKE = 0.155, 0.25, 0.016, 0.050, -0.012, 0.060
 def measure(m, two_hands=True):
     q, h, n = norm(m["q"]), m["h"], m["n"]
     G, W = fk(q, h)
-    y = axis(Y, m["path"][:, 2])
-    w = rot(y[:, None], W) + np.stack([m["path"][:, 0], 0 * h[:, 0], m["path"][:, 1]], 1)[:, None]
+    way = np.asarray(m.get("drawn", m["path"]))  # (where he goes and turns, though the game does it and not the move)
+    w = rot(axis(Y, way[:, 2])[:, None], W) + np.stack([way[:, 0], 0 * h[:, 0], way[:, 1]], 1)[:, None]
     r = {}
-    v = np.linalg.norm(np.diff(W[:, GAME], axis=0), axis=2) / 2
+    v = np.linalg.norm(np.diff(w[:, GAME], axis=0), axis=2) / 2
     i, j = np.unravel_index(v.argmax(), v.shape)
     r["fast"], r["fast_at"] = v.max(), f"{NM[GAME[j]]}@{i}"
+    a = np.linalg.norm(np.diff(W[:, GAME], n=2, axis=0), axis=2) / 4 * 3600
+    i, j = np.unravel_index(a.argmax(), a.shape)
+    r["jerk"], r["jerk_at"] = a.max(), f"{NM[GAME[j]]}@{i + 1}"
     s = []
     for k, sd in enumerate("pn"):
         t = w[:, I("toe" + sd)]
@@ -63,6 +66,7 @@ def measure(m, two_hands=True):
 def fails(r):
     f = []
     if r["fast"] > FAST: f.append(f"fast {r['fast']:.3f} {r['fast_at']}")
+    if r["jerk"] > 300: f.append(f"jerk {r['jerk']:.0f} {r['jerk_at']}")
     if r["slide"] > SLIDE: f.append(f"slide {r['slide']:.2f}")
     for b in ("slight", "big"):
         if r["in_" + b] > IN: f.append(f"in {b} {r['in_' + b]:.3f} {r['at_' + b]}")
@@ -86,7 +90,8 @@ def report(M, group):
     for k, r in R.items():
         rest = np.flatnonzero(who != k)
         # (a frame at a time: all at once would not fit in the processor's own memory and be slower)
-        d = [np.sqrt(((every[rest] - x) ** 2).sum(2)).mean(1) for x in X[k]] if len(rest) else [np.array([9.0])] * len(X[k])
+        others = every[rest]
+        d = [np.sqrt(((others - x) ** 2).sum(2)).mean(1) for x in X[k]] if len(rest) else [np.array([9.0])] * len(X[k])
         own = np.array([e.min() for e in d])
         pk = int(own.argmax())
         near = who[rest[d[pk].argmin()]] if len(rest) else "-"
@@ -95,5 +100,5 @@ def report(M, group):
             f.append(f"like {near} {own[pk]:.3f}")
         bad += bool(f)
         ball = f" ball {r['ball']:.3f}/{r['ball_in']:.3f}" if "ball" in r else ""
-        print(f"{k:10s} n{len(X[k]):3d} fast {r['fast']:.3f} slide {r['slide']:.2f} in {r['in_slight']:.3f}/{r['in_big']:.3f}/{r['in_line']:.3f} legs {min(r['legs'], r['cross']):.3f}{ball} still {r['still']:2d} best {pk:2d} own {own[pk]:.3f} {near:9s} {'OK' if not f else 'FAIL ' + '; '.join(f)}")
+        print(f"{k:10s} n{len(X[k]):3d} fast {r['fast']:.3f} jerk {r['jerk']:3.0f} slide {r['slide']:.2f} in {r['in_slight']:.3f}/{r['in_big']:.3f}/{r['in_line']:.3f} legs {min(r['legs'], r['cross']):.3f}{ball} still {r['still']:2d} best {pk:2d} own {own[pk]:.3f} {near:9s} {'OK' if not f else 'FAIL ' + '; '.join(f)}")
     print(f"{group}: {len(R) - bad} of {len(R)} pass")

@@ -13,7 +13,7 @@ from kit import flip
 from solid import clear
 
 OUT2 = os.path.join(REPO, "../source/football2/work")
-EASE.setdefault("set", lambda u: u * u * (3 - 2 * u))
+EASE["whip"] = lambda u: 0.45 * (1 - (1 - u) ** 2) + 0.55 * u * u * (3 - 2 * u)
 RUN = dict(h=(0, 0.50, 0.02), t=(0.26, 0, 0), b=(0.10, 0, 0), al=(0,), ar=(0,))
 XD = dict(al=(1,), ar=(1,))
 XS = dict(al=(4.0, 0.9), ar=(4.0, 0.9))
@@ -49,11 +49,14 @@ def draw(n, keys, vel=(2.4, 0.0), feet=None, tight=1.0, soft=1.0, knees=0.17, ev
                 x[i] = a[1]
             else:
                 c = ks[j + 1]
-                x[i] = a[1] + (c[1] - a[1]) * EASE[c[2]](np.clip((i - a[0]) / (c[0] - a[0]), 0, 1))
+                how = c[2]
+                if feet is not None and k in ("t", "b") and how in ("hit", "snap"):
+                    how = "whip"  # (on the run his turning comes on top: the chest is a shade slower to start)
+                x[i] = a[1] + (c[1] - a[1]) * EASE[how](np.clip((i - a[0]) / (c[0] - a[0]), 0, 1))
         f, z = {**SPRING, **XS}[k]
-        T[k] = spring(x, f * tight, 1 - (1 - z) * soft, loop)
+        T[k] = spring(x, f * tight * (0.8 if feet is not None and k in ("t", "b") else 1), 1 - (1 - z) * soft, loop)
     if feet is None:
-        base = act(n, [(f, {k: v for k, v in p.items() if k in ("p", "n", "e")}) for f, p in keys], vel if vel != (0, 0) else None, loop, soft, yaw, knees, tight, start=start)
+        base = act(n, [(f, {k: v for k, v in p.items() if k in ("p", "n", "e")}) for f, p in keys], None if isinstance(vel[0], (int, float)) and tuple(vel) == (0, 0) else vel, loop, soft, yaw, knees, tight, start=start)
         m.ank, m.pit, m.fyaw, m.c = base.ank, base.pit, base.fyaw, base.c
         for s in "pn":
             # up on his toes: the heel rises, the toes don't go under
@@ -61,6 +64,7 @@ def draw(n, keys, vel=(2.4, 0.0), feet=None, tight=1.0, soft=1.0, knees=0.17, ev
             m.ank[s][:, 1] = np.maximum(m.ank[s][:, 1], ANK - TOE[1] * (np.cos(a) - 1) + TOE[2] * np.sin(a))
     else:
         m.steps(feet, stance, every, wide, lift, push)
+        soft_step(m)
     # hips turn with the leading leg, the chest against it
     hy = np.zeros(n)
     if feet is not None:
@@ -93,7 +97,7 @@ def draw(n, keys, vel=(2.4, 0.0), feet=None, tight=1.0, soft=1.0, knees=0.17, ev
                 m.hand(s, [(0, tuple(np.array(at_) * x))], [(0, tuple(np.array(fi, float) * x))], [(0, tuple(np.array(pa, float) * x))], [(0, tuple(np.array(el, float) * x))], w)
     m.head([(i, tuple(T["eye"][i])) for i in range(n)], eyes)
     for j in range(6):
-        calm(m, loop, 0.140 - 0.006 * j)
+        calm(m, loop, (0.122 if feet is None else 0.138) - 0.003 * j, 0.062 - 0.002 * j)
         if solid and j < 5:
             clear(m, solid, touch=touch)
     return m
@@ -102,23 +106,66 @@ def draw(n, keys, vel=(2.4, 0.0), feet=None, tight=1.0, soft=1.0, knees=0.17, ev
 HANDS = [[I(b + s) for b in ("clav", "arm", "fore", "twist", "hand")] for s in "pn"]
 
 
-def calm(m, loop=False, most=0.140, tries=24):
-    """No hand quicker than the eye can follow: where one is, that arm is eased over the frames round it (heights a frame at 60 a
-    second; the game calls 0.16 a jump)."""
+def reach(m, s, C):
+    """Where that elbow, hand and fingertips are, given his chest (turn, place): only the arm is worked out."""
+    g, w = C
+    p, out = I("chest"), []
+    for i in HANDS["pn".index(s)] + [I("fing" + s)]:
+        if NM[i][:-1] in ("twist",):
+            continue
+        host = I("fore" + s) if NM[i].startswith("hand") else p
+        w = w + rot(g, JP[i] - JP[host])
+        g = mul(g, m.q[:, i])
+        p = i
+        if NM[i][:4] in ("fore", "hand", "fing"):
+            out.append(w)
+    return np.stack(out, 1)
+
+
+def calm(m, loop=False, most=0.112, turn=0.058, tries=60):
+    """No hand quicker than the eye can follow, and none that starts or stops dead: where one does, that arm is eased over the
+    frames round it. `most` = heights a frame at 60 a second (the bar calls 0.16 a jump), `turn` = how much that may change from
+    one such frame to the next (0.094 is a jerk)."""
     n = m.n
+    G, W = fk(m.q, m.h)
+    C = G[:, I("chest")], W[:, I("chest")]
+    f = np.arange(n)
+    face, at_ = axis(Y, m.yaw)[:, None], np.stack([m.P[:, 0], 0 * m.yaw, m.P[:, 1]], 1)[:, None]
     for c, s in zip(HANDS, "pn"):
         for _ in range(tries):
-            _, W = fk(m.q, m.h)
-            v = np.linalg.norm(np.diff(W[:, [I("hand" + s), I("fore" + s)]], axis=0), axis=2).max(1) / 2
-            if v.max() <= most:
+            X = rot(face, reach(m, s, C)) + at_  # (as the grass sees it: his running and turning count)
+            v = np.linalg.norm(np.diff(X, axis=0), axis=2).max(1) / 2
+            a = np.linalg.norm(np.diff(X, n=2, axis=0), axis=2).max(1) / 4
+            hot = [i + 0.5 for i in np.flatnonzero(v > most)] + [i + 1.0 for i in np.flatnonzero(a > turn)]
+            if not hot:
                 break
-            w = np.zeros(n)
-            for i in np.flatnonzero(v > most):
-                w = np.maximum(w, np.exp(-0.5 * ((np.arange(n) - i - 0.5) / 2.2) ** 2))
+            w = np.exp(-0.5 * ((f[:, None] - np.array(hot)[None]) / 2.0) ** 2).max(1)
             q = m.q[:, c]
-            a = np.concatenate([q[-1:] if loop else q[:1], q[:-1]])
-            b = np.concatenate([q[1:], q[:1] if loop else q[-1:]])
-            m.q[:, c] = slerp(q, slerp(a, b, 0.5), np.repeat((w * 0.55)[:, None], len(c), 1))
+            p = np.concatenate([q[-1:] if loop else q[:1], q[:-1]])
+            z = np.concatenate([q[1:], q[:1] if loop else q[-1:]])
+            m.q[:, c] = slerp(q, slerp(p, z, 0.5), np.repeat((w * 0.6)[:, None], len(c), 1))
+    return m
+
+
+def soft_step(m):
+    """A foot in the air leaves slowly, hurries in the middle and comes down slowly (kit.py's goes at one speed)."""
+    for k, s in enumerate("pn"):
+        on = (m.c >> k & 1) > 0
+        i = 0
+        while i < m.n:
+            if on[i]:
+                i += 1
+                continue
+            j = i
+            while j < m.n and not on[j]:
+                j += 1
+            if i > 0 and j < m.n and j - i > 2:
+                a, b = m.ank[s][i - 1].copy(), m.ank[s][j].copy()
+                u = (np.arange(i, j) - i + 1) / (j - i + 1)
+                e = u + 0.55 * (ease(u) - u)
+                for x in (0, 2):
+                    m.ank[s][i:j, x] = m.ank[s][i:j, x] * 0.25 + (a[x] + (b[x] - a[x]) * e) * 0.75
+            i = j
     return m
 
 
