@@ -236,6 +236,6 @@ describe("what an arcade man feels like doing", () => {
           expect(CLIPS[pickFinish(man(i), scene(n, m), true).id]).toBeTruthy();
         }
       }
-    expect(seen.size).toBeGreaterThanOrEqual(24);
+    expect(seen.size).toBeGreaterThanOrEqual(42);
   });
 });

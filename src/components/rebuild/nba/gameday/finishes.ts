@@ -197,15 +197,27 @@ const MOREFORMS = (
     ["j_star", (p) => when(big(p), 1, 0.7)],
     ["j_heel", () => 1],
     ["j_onehand", (p) => when(small(p), 1.1, 0.6)],
+    ["j_flick", (p) => when(small(p), 1.2, 0.5)],
+    ["j_behind", (p) => when(p.ht >= 79, 1.1, 0.6)],
+    ["j_cellar", (p) => when(big(p), 1.2, 0.6)],
+    ["j_ankles", (p) => when(big(p), 0.3, 1)],
+    ["j_knees", (p) => when(big(p), 0.4, 1)],
+    ["j_archer", (p) => when(small(p), 1, 0.7)],
+    ["j_split", (p) => when(big(p), 0.4, 1)],
+    ["j_flare", () => 0.9],
+    ["j_twist", (p) => when(big(p), 0.4, 0.9)],
+    ["j_pose", () => 1],
+    ["j_rainbow", (p) => when(small(p), 1.4, 0.4)],
   ] as [string, (p: PPlayer) => number][]
 ).map(([id, w]) => ({ id: id as Move, w }));
 const own = (...ids: string[]) => ids as Move[];
 /** What an arcade man does instead of his form when he is on the move: never what he did the last time. */
 const FANCY = {
-  back: own("j_step", "j_apart"),
-  spin: own("j_turn", "j_fade", "j_oneleg", "j_left", "j_right"),
-  move: own("j_pull", "j_left", "j_right", "j_lean", "j_double", "j_apart"),
-  far: own("j_logo"),
+  back: own("j_step", "j_apart", "j_away", "j_sidestep"),
+  spin: own("j_turn", "j_spinaway", "j_fade", "j_fadeup", "j_oneleg", "j_onelegl", "j_onelegr", "j_left", "j_right"),
+  move: own("j_pull", "j_left", "j_right", "j_lean", "j_double", "j_apart", "j_into", "j_hang", "j_under", "j_sidestep", "j_onelegl", "j_onelegr"),
+  far: own("j_logo", "j_heave2"),
+  quick: own("j_catch", "j_snap"),
 };
 const LINE: Move[] = ["f_pure", "f_deep", "f_still"];
 /** Career's special jump shots, and what his release does to his form. */
@@ -230,6 +242,7 @@ function pickShot(p: PPlayer, s: Scene, righty: boolean, st: string, last = "", 
     const of = s.move === "back" ? FANCY.back : s.move === "spin" ? FANCY.spin : s.move && h < 0.7 ? FANCY.move : s.far ? FANCY.far : null;
     const left = of?.filter((x) => x !== last || of.length === 1);
     if (left) return me(left[Math.floor(roll("fancy", s.n, p.id) * left.length)]!);
+    if (s.quick && h < 0.5) return me(FANCY.quick[Math.floor(roll("fancy", s.n, p.id) * FANCY.quick.length)]!);
     if (!s.quick && h > 0.2) return me(bornWith(p, [...FORMS, ...MOREFORMS]));
   }
   if (s.move === "back") return me("j_step");
