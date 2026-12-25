@@ -1275,7 +1275,8 @@ export class Athlete {
       was.copy(q);
     }
     this.root.updateMatrixWorld(true);
-    if (this.solid) for (const s of [0, 1] as const) if (!free[s]) this.carryOn(s, s ? BI.handn : BI.handp, s ? BI.armn : BI.armp, dt, false, 20);
+    // (A hand that has hold of something is only watched, so that it lets go from where it is and not from where it was before.)
+    if (this.solid) for (const s of [0, 1] as const) if (free[s]) this.watch(s, s ? BI.handn : BI.handp, dt); else this.carryOn(s, s ? BI.handn : BI.handp, s ? BI.armn : BI.armp, dt, false, 20);
     this.keepOut(free, dt, false);
     if (this.solid) this.wrists(free);
   }
@@ -1534,6 +1535,18 @@ export class Athlete {
     this.carryOn(1, BI.handn, BI.armn, dt, snap, 20);
     this.keepOut(NO_HANDS, dt, snap);
     this.wrists(ball);
+  }
+  private watch(i: number, end: number, dt: number) {
+    const h = this.flows[i]!;
+    const at = this.root.worldToLocal(this.bones[end]!.getWorldPosition(_p1)).divideScalar(this.H);
+    if (h.on && dt > 0) h.v.copy(at).sub(h.shown).divideScalar(dt);
+    else h.v.set(0, 0, 0);
+    h.rv.copy(h.v);
+    h.raw.copy(at);
+    h.shown.copy(at);
+    h.off.set(0, 0, 0);
+    h.offV.set(0, 0, 0);
+    h.on = true;
   }
   private carryOn(i: number, end: number, from: number, dt: number, snap: boolean, w: number, low = -9) {
     const h = this.flows[i]!;
