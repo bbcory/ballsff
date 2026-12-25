@@ -353,7 +353,9 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
       await S.writeCareer(s,S.cardOf(kit,s,70));return kit.world.now(s.world,s.player).todos[0].title})()`);
     await g.go("/rebuild/cb0", 1800);
     await g.eval("__spy()");
-    if (!(await press(g, title, "document.querySelector('.rx-page')"))) await press(g, "Play", "document.querySelector('.rx-page')");
+    // (The first-time tour lies over it.)
+    for (let i = 0; i < 12 && !(await g.eval("!!document.querySelector('.rx-page')")); i++) (await g.tap("Got it")) || (await g.tap("Next", true)) || (await g.css(".cr-next .rx-cta")), await sleep(700);
+    console.log("next:", title);
     await sleep(700);
     await g.shot(`${tag}-card`);
     console.log("before the game:", (await g.text()).replace(/\n+/g, " | ").slice(0, 700));

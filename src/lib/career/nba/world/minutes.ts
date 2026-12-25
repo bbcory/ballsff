@@ -21,13 +21,19 @@ export interface Minutes {
   k: string;
   v: number;
   on: boolean;
+  /** What he is usually graded, simmed and by hand: a good night is one better than his own. */
+  sim?: number;
+  hand?: number;
 }
 export const EARN = {
   most: 8,
   /** Rating points an earned minute counts for in the pecking order. */
   rating: 0.35,
-  /** The grade of an ordinary night, simmed and by hand, what a point above or below it is worth, and the most one night moves. */
-  par: { sim: 64, hand: 66 },
+  /** The grade of an ordinary night, and how much of the bar is his own usual one; how fast his usual one follows him. */
+  par: 62,
+  own: 0.8,
+  follow: 0.12,
+  /** What a point above or below the bar is worth, and the most one night moves. */
   per: 0.07,
   night: 1.8,
   fade: 0.95,
@@ -44,7 +50,7 @@ export const earning = (w: HoopsWorld) => w.mins?.on === true;
 
 export type RoleNow = GameAsk["role"];
 /** The role he takes into a game: `base` is what his rating gets him, with the men at his spot in the coach's order. */
-export function roleFor(w: HoopsWorld, p: CareerPlayer, level: Level, base: { starter: boolean; share: number }, depth: { name: string; ovr: number; me?: boolean }[], least = 0): RoleNow {
+export function roleTonight(w: HoopsWorld, p: CareerPlayer, level: Level, base: { starter: boolean; share: number }, depth: { name: string; ovr: number; me?: boolean }[], least = 0): RoleNow {
   const of = LEVELS[level].mins;
   const up = earnedOf(w);
   const share = Math.round(clamp(base.share + up / 48, least, Math.max(base.share, EARN.top)) * 1000) / 1000;
@@ -71,9 +77,11 @@ export function minutesAfter(w: HoopsWorld, r: GameResult, log: Log) {
   const was = earnedOf(w);
   const min = r.stats["min"] ?? 0;
   const seen = clamp((min * 48) / role.of / 20, 0, 1.1);
-  const by = clamp((r.grade - (r.mode === "sim" ? EARN.par.sim : EARN.par.hand)) * EARN.per, -EARN.night, EARN.night) * seen;
+  const how = r.mode === "sim" ? "sim" : "hand";
+  const usual = w.mins?.[how] ?? (r.grade + EARN.par) / 2;
+  const by = clamp((r.grade - (usual * EARN.own + EARN.par * (1 - EARN.own))) * EARN.per, -EARN.night, EARN.night) * seen;
   const v = Math.round(clamp(was * EARN.fade + by, -EARN.most, EARN.most) * 100) / 100;
-  w.mins = { k: keyOf(w), v, on: true };
+  w.mins = { ...w.mins, k: keyOf(w), v, on: true, [how]: Math.round((usual + (r.grade - usual) * EARN.follow) * 10) / 10 };
   const next = Math.max(1, Math.round(clamp(role.base + v / 48, 0, Math.max(role.base, EARN.top)) * role.of));
   if (next > role.mins) log.note(`Coach liked that. About ${next} minutes next game, up from ${role.mins}.`);
   else if (next < role.mins) log.note(r.grade < 55 ? `Coach is cutting you back. About ${next} minutes next game, down from ${role.mins}.` : `About ${next} minutes next game, down from ${role.mins}.`);

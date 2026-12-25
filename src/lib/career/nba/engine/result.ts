@@ -20,6 +20,10 @@ import { LEVEL_MINUTES } from "./game";
  */
 export const HAND_GROWTH = 0.34;
 
+/** The same for a game where every minute of his was by hand (about three times as many as in the old Full), and what its badge progress counts for. */
+export const ALL_GROWTH = 0.14;
+export const ALL_BADGES = 0.42;
+
 export const growthEvents = (by: Record<string, number>, scale: number): GrowthEvent[] =>
   Object.entries(by)
     .filter(([, a]) => a > 0.004)
@@ -35,6 +39,8 @@ export function wearOf(stats: Record<string, number>, level: Level, contact = 0)
   return Math.round(clamp((min48 / 36) * 4.2 + g("fta") * 0.12 + g("reb") * 0.05 + contact * 0.08, 0, 10) * 10) / 10;
 }
 
+const scaled = (by: Record<string, number>, k: number) => (k === 1 ? by : Object.fromEntries(Object.entries(by).map(([id, v]) => [id, Math.round(v * k * 100) / 100])));
+
 export function finish(game: CareerGame): GameResult {
   const e = game.eng;
   const ask = game.ask;
@@ -49,7 +55,7 @@ export function finish(game: CareerGame): GameResult {
   // ones; Moments sit in between.
   const rest: SimLine = { ...stats, min: Math.max(0, stats.min - h.sec / 60), pts: stats.pts - h.pts, reb: stats.reb - h.orb - h.drb, orb: stats.orb - h.orb, ast: stats.ast - h.ast, stl: stats.stl - h.stl, blk: stats.blk - h.blk, tov: stats.tov - h.tov, fgm: stats.fgm - h.fgm, fga: stats.fga - h.fga, tpm: stats.tpm - h.tpm, tpa: stats.tpa - h.tpa, ftm: stats.ftm - h.ftm, fta: stats.fta - h.fta, pf: Math.max(0, stats.pf - h.pf) };
   const by: Record<string, number> = {};
-  for (const [k, v] of Object.entries(game.grader.grow)) by[k] = v * HAND_GROWTH;
+  for (const [k, v] of Object.entries(game.grader.grow)) by[k] = v * (game.coach ? ALL_GROWTH : HAND_GROWTH);
   for (const ev of growthOf(rest, 0.7)) by[ev.group] = (by[ev.group] ?? 0) + ev.amount;
   const g = game.grader;
   const said = momentsOf(stats, won, [us, them], Math.max(0, e.per - 3 - (e.done ? 0 : 1)));
@@ -63,7 +69,7 @@ export function finish(game: CareerGame): GameResult {
     grade: g.plays > 0 ? g.grade() : 60,
     plays: g.plays,
     growth: growthEvents(by, GROWTH[level]),
-    badgeXp: atLevel(badgeXp(g.did, { ...stats, min48 }, won, ask.player.sig), level),
+    badgeXp: scaled(atLevel(badgeXp(g.did, { ...stats, min48 }, won, ask.player.sig), level), game.coach ? ALL_BADGES : 1),
     fired: Object.fromEntries(Object.entries(g.did).filter(([k]) => k.startsWith("badge:")).map(([k, v]) => [k.slice(6), v])),
     wear: wearOf(stats, level, (g.did["drew"] ?? 0) + (g.did["dunk"] ?? 0) * 0.5),
     moments,

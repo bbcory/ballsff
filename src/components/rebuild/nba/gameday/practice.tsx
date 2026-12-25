@@ -25,7 +25,7 @@ import { lobLight } from "@/lib/rebuild/nba/play/stunts";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { ArcadeHud, flowOn, playsOn, readOn, stuntsOn, type ArcadeHudHandle } from "./arcade-hud";
 import { basketballShow, MOVES, type HoopShot, type ShowCam } from "./pregame/basketball-show";
-import { benchShow, type Aside } from "./bench-show";
+import { atTable, benchShow, cutShow, type Aside, type Cut } from "./bench-show";
 import { useOpening } from "../../gameday/pregame/opening";
 import { has } from "../../athlete/packs";
 import { camPref, HoopSettings, LEVEL_EASE, useHoopPrefs } from "./prefs";
@@ -129,6 +129,10 @@ export interface OnlineGame {
   gym?: boolean | undefined;
   /** Career: he is on the bench. The court shows him there in place of the game, where it can (bench-show.ts); `seen` says whether it does. */
   aside?: (Aside & { seen: (on: boolean) => void }) | undefined;
+  /** Career: something to see while the ball is dead. */
+  cut?: (Cut & { seen: (on: boolean) => void }) | undefined;
+  /** Career: the man at the scorer's table waiting to go in, while play goes on. */
+  waiting?: (() => { team: 0 | 1; id: string } | null) | undefined;
   /** Drawn over the floor (the card between stretches). */
   over?: React.ReactNode;
   /** The home team won it for good (confetti). */
@@ -674,13 +678,19 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         if (was) c.sceneOver();
       }
       // Career, on the bench.
-      const sat = c?.canStage ? o?.aside : undefined;
+      const sat = c?.canStage ? (o?.cut ?? o?.aside) : undefined;
+      if (c && !sat) {
+        const w = o?.waiting?.() ?? null;
+        const pl = w ? s.rosters[w.team].find((p) => p.id === w.id) : undefined;
+        if (!w || !pl) c.guest = null;
+        else if (c.guest?.pl !== pl) c.guest = atTable(w.team, pl);
+      }
       if (c && sat) {
         let b = bench.current;
-        if (b?.key !== sat.key) bench.current = b = { key: sat.key, shot: benchShow(s, sat), t: -1 };
+        if (b?.key !== sat.key) bench.current = b = { key: sat.key, shot: "k" in sat ? cutShow(s, sat, (g) => (c.guest = g)) : (c.guest = null, benchShow(s, sat)), t: -1 };
         const shot = b.shot;
         if (shot) {
-          const t = sat.u() * sat.T;
+          const t = "k" in sat ? sat.t() : sat.u() * sat.T;
           const cut = b.t < 0;
           // (Skipped ahead: he is picked up at the table, not run there.)
           shot.step(t);

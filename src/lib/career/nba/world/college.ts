@@ -3,7 +3,7 @@
  * a 64-team national tournament); his team's games run on the engine, the rest on the same margins the engine gives.
  * He has to win minutes from the men in front of him, and the coach who recruited him may not be there next year.
  */
-import { EARN, earnedOf, earning, roleFor, skipped } from "./minutes";
+import { EARN, earnedOf, earning, roleTonight, skipped } from "./minutes";
 import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
 import { prod } from "@/lib/rebuild/nba/awards";
 import { toPlayer, type PPlayer } from "@/lib/rebuild/nba/play/sim";
@@ -269,7 +269,7 @@ export function collegeAsk(w: HoopsWorld, p: CareerPlayer, i: number, mode: Game
   const g = c.games[i]!;
   const [a, b] = [SCHOOLS[c.s]!, SCHOOLS[g.opp]!];
   const base = collegeRole(w, p, earn);
-  const role = earn ? roleFor(w, p, "college", base, base.depth, 0.1) : { starter: base.starter, share: base.share };
+  const role = earn ? roleTonight(w, p, "college", base, base.depth, 0.1) : { starter: base.starter, share: base.share };
   const us = side(a.name, a.ab, a.c, a.c2, [mePlayer(p), ...squadPlayers(w)]);
   const them = side(b.name, b.ab, b.c, b.c2, rosterAt(w, g.opp));
   const seed = mixSeed(w.seed, `cg:${w.season}:${i}`);

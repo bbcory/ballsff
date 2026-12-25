@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CareerPlayer, GameResult } from "../../contract";
 import { mePlayer } from "../engine/made-up";
-import { EARN, earnedOf, minutesAfter, roleFor } from "./minutes";
+import { EARN, earnedOf, minutesAfter, roleTonight } from "./minutes";
 import { Log, type HoopsWorld } from "./state";
 
 const me = mePlayer(1, 0, 20) as CareerPlayer;
@@ -10,14 +10,14 @@ const depth = [{ name: "A. Starter", ovr: 74 }, { name: "Me", ovr: 68, me: true 
 const base = { starter: false, share: 0.4 };
 const night = (w: HoopsWorld, grade: number, min = 18, mode: GameResult["mode"] = "full") => {
   const log = new Log();
-  const role = roleFor(w, me, "college", base, depth);
+  const role = roleTonight(w, me, "college", base, depth);
   minutesAfter(w, { mode, grade, won: true, stats: { min }, role } as unknown as GameResult, log);
-  return { role, notes: log.notes, next: roleFor(w, me, "college", base, depth) };
+  return { role, notes: log.notes, next: roleTonight(w, me, "college", base, depth) };
 };
 
 describe("earned minutes", () => {
   it("start from his rating, and say who he is measured against", () => {
-    const r = roleFor(world(), me, "college", base, depth);
+    const r = roleTonight(world(), me, "college", base, depth);
     expect(r).toMatchObject({ share: 0.4, mins: 16, of: 40, base: 0.4 });
     expect(r.rival).toMatchObject({ name: "A. Starter", ovr: 74, ahead: true });
     expect(r.more).toBeGreaterThan(r.mins!);
@@ -34,7 +34,7 @@ describe("earned minutes", () => {
     const w = world();
     for (let i = 0; i < 60; i++) night(w, 99, 36);
     expect(earnedOf(w)).toBe(EARN.most);
-    for (let i = 0; i < 60; i++) night(w, EARN.par.hand);
+    for (let i = 0; i < 60; i++) night(w, EARN.par);
     expect(Math.abs(earnedOf(w))).toBeLessThan(0.6);
   });
   it("stays behind when he changes teams, and an old career starts at nothing", () => {

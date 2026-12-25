@@ -3,7 +3,7 @@
  * rotation decides his minutes, his team can trade him, send him down or waive him, and his contract runs under the
  * league's own cap rules. What the one-player story does for a franchise save, this does for a whole career.
  */
-import { EARN, earnedOf, earning, roleFor, skipped } from "./minutes";
+import { EARN, earnedOf, earning, roleTonight, skipped } from "./minutes";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import { DAY, dateText, minSalary, twoWaySalary } from "@/lib/rebuild/nba/cba";
 import { applyResult, available, standings } from "@/lib/rebuild/nba/league";
@@ -356,7 +356,7 @@ export function proAsk(w: HoopsWorld, p: CareerPlayer, todo: string, mode: GameM
   // Even the last man on the bench gets in once it's decided.
   const least = Math.max(role.share, 0.07);
   const mates = role.list.filter((x) => x.p === me.p || x.id === me.id).sort((x, y) => (role.mins[y.id] ?? 0) - (role.mins[x.id] ?? 0) || y.ovr - x.ovr).map((x) => ({ name: x.n, ovr: x.ovr, ...(x.id === me.id ? { me: true } : {}) }));
-  const now = earn ? roleFor(w, p, "pro", { starter: role.starter, share: least }, mates, 0.07) : { starter: role.starter, share: least };
+  const now = earn ? roleTonight(w, p, "pro", { starter: role.starter, share: least }, mates, 0.07) : { starter: role.starter, share: least };
   const share = now.share;
   return { ...base, seed, us: side(a.name, a.ab, a.c, a.c2, role.list.map((x) => (x.id === me.id ? mine : toPlayer(x)))), them: side(b.name, b.ab, b.c, b.c2, available(save, opp).map(toPlayer)), home, role: now, stakes: text.note, goals: goalsFor(p, share, 48, seed) };
 }

@@ -11,6 +11,7 @@ import type { Cue } from "@/components/rebuild/gameday/pregame/opening";
 import { CT } from "@/lib/rebuild/nba/play/court";
 import type { Ent, HoopSim } from "@/lib/rebuild/nba/play/sim";
 import { has } from "../../athlete/packs";
+import type { Guest } from "./court3d";
 import { standIn, type HoopShot } from "./pregame/basketball-show";
 
 /** A basket that went in while he sat: which team, how many points, and when in the scene (0…1). */
@@ -37,11 +38,16 @@ export interface Aside {
 /** His moves, best first. Whatever has not come yet is stood in for by one that has. */
 const pick = (...ids: string[]) => ids.find((m) => has(m, "nba")) ?? null;
 /** The end of the bench by the table, home and away, and where he checks in (the building's feet). */
-const SEAT = { x: 32.1, home: 62.2, away: 31.8 } as const;
+/** (`x` is the middle of the seat. His feet are 0.23 of his height in front of it: how the sitting moves are made.) */
+const SEAT = { x: 32.4, home: 63.6, away: 30.4 } as const;
 const TABLE = { x: 28.6, home: 55.4, away: 38.6 } as const;
 /** The last of it: up off the bench and over to the table. */
-const RISE = 0.75;
+const RISE = 1.45;
 const WALK = 1.6;
+/** Where the man checking in waits: down in front of the table, on his own team's half of it. */
+export function atTable(team: 0 | 1, pl: Ent["pl"]): Guest {
+  return { pl, team, x: 27.4, z: team === 0 ? 51.5 : 42.5, vx: 0, vz: 0, yaw: -Math.PI / 2, move: pick("w_in", "i_hips") ?? "" };
+}
 /** Seconds between two baskets behind him: as long as men need to get to the other end. */
 const GAP = 2.3;
 
@@ -88,7 +94,7 @@ export function benchShow(sim: HoopSim, a: Aside): HoopShot | null {
   const way = home ? 1 : -1;
   const [seatZ, tableZ] = home ? [SEAT.home, TABLE.home] : [SEAT.away, TABLE.away];
   const seated = has("b_sit", "nba");
-  const seatX = seated ? SEAT.x : SEAT.x - 2.2;
+  const seatX = SEAT.x - (seated ? 0.23 * (me.pl.ht / 12) : 2.5);
 
   // ── the four and four behind him ─────────────────────────────────────────
   const men = ([0, 1] as const).map((t) => ents.filter((e) => e.team === t && e.i !== me.i).slice(0, 4));
@@ -142,7 +148,7 @@ export function benchShow(sim: HoopSim, a: Aside): HoopShot | null {
   const clap = pick("b_react");
   const cue = (i: number, move: string, at: number, o: Partial<Cue> = {}): Cue => ({ id: String(i), move, at, flip: false, top: false, in: 0.25, ...o });
   const cues: Cue[] = [cue(me.i, sit, 0, { in: 0.01 })];
-  if (clap) for (const c of a.cheers) if (c * T > 1 && c * T < up - 1.2) cues.push(cue(me.i, clap, c * T), cue(me.i, sit, c * T + 1.1));
+  if (clap) for (const c of a.cheers) if (c * T > 1 && c * T < up - 1.8) cues.push(cue(me.i, clap, c * T), cue(me.i, sit, c * T + 1.65));
   if (a.back) {
     if (stand) cues.push(cue(me.i, stand, up, { in: 0.12 }));
     if (wait) cues.push(cue(me.i, wait, T - 0.1, { in: 0.3 }));
@@ -207,6 +213,155 @@ export function benchShow(sim: HoopSim, a: Aside): HoopShot | null {
       const k = Math.min(1, 1 - left / fly);
       const drop = Math.max(0, -left);
       setBall(o.x * (1 - k), k < 1 ? 7 + 3 * k + 4 * (plays[n]!.pts >= 3 ? 6 : 1.6) * k * (1 - k) : Math.max(0.4, 10 - 16 * drop * drop), o.z + (rim - o.z) * k);
+    },
+  };
+}
+
+// ---------------------------------------------------------------- while the ball is dead
+
+/** A few seconds between two plays: he and his man change places, or both teams go to their benches. */
+export interface Cut {
+  key: string;
+  k: "out" | "in" | "timeout" | "break";
+  /** His team and id, and the man he changes places with. */
+  team: 0 | 1;
+  id: string;
+  other?: Ent["pl"] | undefined;
+  /** How far along it is, in seconds. */
+  t: () => number;
+}
+export const CUT = { out: 2.8, in: 2.8, timeout: 3.8, break: 3.4 } as const;
+
+/** Up to speed, along, and down again: 0…1 after `t` of `T` seconds. */
+const along = (t: number, T: number) => {
+  const R = Math.min(0.35, T / 2);
+  if (t <= 0) return 0;
+  if (t >= T) return 1;
+  const v = 1 / (T - R);
+  return t < R ? (v * t * t) / (2 * R) : t > T - R ? 1 - (v * (T - t) ** 2) / (2 * R) : v * (t - R / 2);
+};
+interface Leg {
+  at: number;
+  T: number;
+  x: number;
+  z: number;
+}
+/** Where a man is on a walk of several legs, how fast, and which way he looks when he stands. */
+function walk(from: [number, number], legs: Leg[], t: number): { x: number; z: number; vx: number; vz: number } {
+  const go = (s: number) => {
+    let [x, z] = from;
+    for (const l of legs) {
+      const k = along(s - l.at, l.T);
+      x += (l.x - x) * k;
+      z += (l.z - z) * k;
+    }
+    return [x, z] as const;
+  };
+  const [x, z] = go(t);
+  const [x2, z2] = go(t + 0.02);
+  return { x, z, vx: (x2 - x) / 0.02, vz: (z2 - z) / 0.02 };
+}
+
+/** `guest` is told where the man off the floor is. */
+export function cutShow(sim: HoopSim, c: Cut, guest: (g: Guest | null) => void): HoopShot | null {
+  const flip = sim.game && sim.offTeam === 1;
+  const s = flip ? -1 : 1;
+  const { view, ents, ball } = standIn(sim, undefined);
+  const put = (e: Ent, x: number, z: number, vx: number, vz: number, yaw: number) => {
+    e.x = CT.rimX + s * x;
+    e.y = flip ? CT.len - z : z;
+    e.vx = s * vx;
+    e.vy = s * vz;
+    e.dir = Math.PI / 2 - yaw + (flip ? Math.PI : 0);
+  };
+  const real = (e: Ent): [number, number] => [s * (e.x - CT.rimX), flip ? CT.len - e.y : e.y];
+  const faceOf = (p: { vx: number; vz: number }, still: number) => (Math.hypot(p.vx, p.vz) > 1.2 ? Math.atan2(p.vx, p.vz) : still);
+  const way = c.team === 0 ? 1 : -1;
+  const bench = c.team === 0 ? 72 : 22;
+  const table = c.team === 0 ? 51.5 : 42.5;
+  const cue = (i: number, move: string, at: number, o: Partial<Cue> = {}): Cue => ({ id: String(i), move, at, flip: false, top: false, in: 0.2, ...o });
+  // (The ball is with the referee.)
+  Object.assign(ball, { state: "loose", holder: -1, x: CT.rimX, y: CT.half, z: 0.4 });
+
+  if (c.k === "timeout" || c.k === "break") {
+    // Everybody walks to his own bench, and his five put their heads together.
+    const mine = ents.filter((e) => e.team === c.team);
+    const theirs = ents.filter((e) => e.team !== c.team);
+    const spot = (k: number, z: number): [number, number, number] => {
+      const a = (k / 5) * Math.PI * 2 + 0.4;
+      return [21.5 + Math.sin(a) * 2.95, z + Math.cos(a) * 2.95, a + Math.PI];
+    };
+    const zs = [bench - way * 6, (c.team === 0 ? 22 : 72) + way * 6] as const;
+    // (They are already most of the way there: four seconds is the whole of it.)
+    const from = (e: Ent, to: readonly [number, number, number]): [number, number] => {
+      const [x, z] = real(e);
+      const d = Math.hypot(to[0] - x, to[1] - z) || 1;
+      const k = Math.max(0, 1 - 9 / d);
+      return [x + (to[0] - x) * k, z + (to[1] - z) * k];
+    };
+    const men = [mine, theirs].flatMap((team, n) =>
+      team.map((e, k) => {
+        const to = spot(k, zs[n]!);
+        return { e, to, from: from(sim.ents[e.i]!, to), at: 0.05 * ((k * 3) % 5) };
+      }),
+    );
+    const huddle = has("pg_huddle", "nba");
+    return {
+      T: Infinity,
+      view,
+      cues: huddle ? men.map((m) => cue(m.e.i, "pg_huddle", 1.35 + m.at, { in: 0.35 })) : [],
+      cam: (t) => {
+        const a = 0.35 + t * 0.09;
+        const r = 17 - t * 1.1;
+        return { at: [21.5 - Math.cos(a) * r, 6.6 - t * 0.5, zs[0] - way * Math.sin(a) * r], look: [22.5, 4.1, zs[0]], men: 0.95, down: 0.25, ball: false };
+      },
+      step(t) {
+        guest(null);
+        for (const m of men) {
+          const p = walk(m.from, [{ at: m.at, T: 1.35, x: m.to[0], z: m.to[1] }], t);
+          put(m.e, p.x, p.z, p.vx, p.vz, faceOf(p, m.to[2]));
+        }
+      },
+    };
+  }
+
+  // ── he and his man change places ──────────────────────────────────────────
+  // The one who is among the ten: going out it is his man (already in the game), coming in it is he.
+  const inn = ents.find((e) => e.pl.id === (c.k === "out" ? c.other?.id : c.id));
+  const off = c.k === "out" ? [...sim.rosters[0], ...sim.rosters[1]].find((p) => p.id === c.id) : c.other;
+  if (!inn || !off) return null;
+  const MEET: [number, number] = [21.5, table];
+  const five = has("e_low", "nba") ? "e_low" : has("e_five", "nba") ? "e_five" : null;
+  const tall = (inn.pl.ht + off.ht) / 24;
+  const gap = tall * 0.6;
+  const HIT = 0.75;
+  const DONE = five ? 1.45 : 0.95;
+  const T = CUT[c.k];
+  const seat: [number, number] = [30.4, c.team === 0 ? SEAT.home : SEAT.away];
+  let moved = "";
+  return {
+    T: Infinity,
+    view,
+    cues: five ? [cue(inn.i, five, HIT - 0.42, { in: 0.16 })] : [],
+    // From out on the floor, low, looking at the table: they come together in the middle of it.
+    cam: (t) => {
+      const k = smooth(t / T);
+      return { at: [10.5 + k * 1.5, 5.4 - k * 0.6, table - way * (8.5 - k * 2)], look: [23 + k * 1.5, 4.2, table + way * k * 4], men: 0.95, down: 0, ball: false };
+    },
+    step(t) {
+      // The nine others stand where the whistle found them.
+      for (const e of ents) {
+        if (e === inn) continue;
+        const o = sim.ents[e.i]!;
+        const [x, z] = real(o);
+        put(e, x, z, 0, 0, Math.atan2(-x, CT.half - z));
+      }
+      const a = walk([27.2, table], [{ at: 0, T: HIT, x: MEET[0] + gap / 2, z: MEET[1] }, { at: DONE, T: 1.5, x: 9, z: table - way * 6 }], t);
+      put(inn, a.x, a.z, a.vx, a.vz, faceOf(a, -Math.PI / 2));
+      const b = walk([15, table - way * 3], [{ at: 0, T: HIT, x: MEET[0] - gap / 2, z: MEET[1] }, { at: DONE, T: 1.7, x: seat[0] - 3.5, z: seat[1] - way * 2.5 }], t);
+      if (five && t >= HIT - 0.42 && t < DONE) moved = five;
+      else if (t >= DONE) moved = "";
+      guest({ pl: off, team: c.team, x: b.x, z: b.z, vx: b.vx, vz: b.vz, yaw: faceOf(b, Math.PI / 2), move: moved });
     },
   };
 }

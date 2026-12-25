@@ -2,7 +2,7 @@
  * Career · Basketball world — senior year of high school: five games with scouts in the gym, a star rating that moves
  * with how he plays, offers from real schools that need his position, visits, a top three and signing day.
  */
-import { EARN, earnedOf, roleFor } from "./minutes";
+import { EARN, earnedOf, roleTonight } from "./minutes";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import { clamp, NPOS, type NPos } from "@/lib/rebuild/nba/types";
 import type { CareerPlayer, GameAsk, GameMode, GameResult, Todo } from "../../contract";
@@ -175,7 +175,7 @@ export function hsAsk(w: HoopsWorld, p: CareerPlayer, i: number, mode: GameMode,
   const share = clamp(0.72 + (hs.trust - 50) * 0.003, 0.6, 0.88);
   // (Earned minutes: his rating against the others at his spot, not only what the coach thinks of him.)
   const base = earn ? roleOn(p, mates.map((m) => fullMate(w.seed, m)), { trust: hs.trust, edge: earnedOf(w) * EARN.rating, floor: 0.25 }) : null;
-  const role = base ? roleFor(w, p, "hs", base, base.depth, 0.25) : { starter: true, share };
+  const role = base ? roleTonight(w, p, "hs", base, base.depth, 0.25) : { starter: true, share };
   const us = side(hs.school, hs.school.slice(0, 4).toUpperCase(), hs.c, hs.c2, [mePlayer(p), ...mates.map((m) => fullMate(w.seed, m))]);
   const seed = mixSeed(w.seed, `hsg:${i}`);
   return { sport: "nba", mode, level: "hs", seed, player: p, us, them: side(g.opp, g.ab, g.c, g.c2, them.map((m) => fullMate(w.seed, m))), home: g.home, role, trust: hs.trust, chem: 55, stakes: g.note, goals: goalsFor(p, share, 32, seed) };

@@ -6,7 +6,7 @@ import { CareerGame, type GameTune } from "./game";
 import { askFor } from "./made-up";
 import type { Bench } from "./shifts";
 
-const ON: GameTune = { arcade: true, shifts: true, flow: true, plays: true, stunts: true, read: true };
+const ON: GameTune = { arcade: true, shifts: true, flow: true, plays: true, stunts: true };
 /** A whole game by a scripted thumb. `sim` = which shifts (by number) are handed over. */
 function play(ask: GameAsk, o: { tune?: GameTune; skip?: number[] } = {}) {
   const g = new CareerGame(ask, o.tune ?? ON);

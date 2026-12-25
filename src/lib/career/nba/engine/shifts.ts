@@ -28,7 +28,7 @@ export interface When {
 export const LEASH = {
   /** Plays he has to have been in on before the coach makes up his mind. */
   plays: 7,
-  hot: 74,
+  hot: 82,
   extra: 2,
   /** Too low for a man the coach trusts, and for one he doesn't yet. */
   cold: 34,
@@ -42,6 +42,42 @@ export const LEASH = {
 const Q_NAME = ["first", "second", "third", "fourth"];
 export const clockText = (s: number) => `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 60).padStart(2, "0")}`;
 export const whenText = (w: When) => (w.per >= 4 ? `${clockText(w.left)} of overtime` : `${clockText(w.left)} of the ${Q_NAME[w.per]}`);
+
+/**
+ * How much of the ball he gets. Teammates answer when he calls for it, as they always do, until he has finished more of the
+ * team's trips lately than a man of his rating does and a good deal on top. From there they look for somebody else unless he
+ * is standing open, until it has evened out: nobody feeds a role player who shoots every time down.
+ */
+export const BALL = {
+  /** Trips it looks back over. */
+  back: 10,
+  /** The share of trips a man rated 60 finishes, what a rating point adds, and how far past his share they still go along with it. */
+  at60: 0.12,
+  point: 0.0075,
+  more: 0.08,
+  /** How open he has to be to get it anyway. */
+  open: 0.55,
+} as const;
+export class Ball {
+  private trips: boolean[] = [];
+  /** They are looking for somebody else. */
+  off = false;
+  readonly most: number;
+  constructor(ovr: number) {
+    this.most = Math.min(0.42, BALL.at60 + Math.max(0, ovr - 60) * BALL.point) + BALL.more;
+  }
+  /** A trip of his team's is over: did he finish it (a shot, the line, a turnover)? True = they have just had enough. */
+  trip(his: boolean): boolean {
+    this.trips.push(his);
+    if (this.trips.length > BALL.back) this.trips.shift();
+    const n = this.trips.filter(Boolean).length;
+    const was = this.off;
+    // (A few in a row to start a game is nothing yet.)
+    const share = n / Math.max(6, this.trips.length);
+    this.off = was ? share > this.most - 0.06 : share > this.most;
+    return this.off && !was;
+  }
+}
 
 export class Coach {
   /** Slots added for playing well, and times he was pulled for playing badly. */
@@ -73,6 +109,36 @@ export class Coach {
   private on(s: number) {
     return (this.grid[s] ?? []).includes(this.i);
   }
+
+  /** The game was out of reach when he came out: he stays out unless it gets close again. */
+  decided = false;
+  /** He is due in and still waiting for a whistle. */
+  hold = false;
+  /** Does the plan have him out there right now? */
+  wants(e: NGameSim): boolean {
+    const [a, b] = [e.sides[this.side].score, e.sides[1 - this.side]!.score];
+    if (this.decided) {
+      if (Math.abs(a - b) > 10) return false;
+      this.decided = false;
+    }
+    return e.planned(this.side, e.left, a - b).on.includes(this.i);
+  }
+  /** Everybody else goes in and out as the plan says; he only when he may. */
+  send() {
+    const s = this.e.sides[this.side];
+    // (Free to go in at last: the plan is read again.)
+    if (this.kept && !this.hold && !this.decided) s.slot = -1;
+    this.kept = false;
+    this.e.sendOn();
+    if (s.on.includes(this.i) && !this.was && (this.hold || this.decided)) {
+      const rest = s.inp.order.filter((x) => !s.on.includes(x) && s.st[x]![BX.pf]! < 6);
+      if (rest.length) this.e.trade(this.side, this.i, this.like(rest));
+      this.kept = true;
+    }
+    this.was = s.on.includes(this.i);
+  }
+  private was = false;
+  private kept = false;
 
   /** Minutes the plan gives him from here to the end, on the game's own clock. */
   minutes(from = 0): number {
@@ -129,6 +195,7 @@ export class Coach {
     const plan = this.e.planned(this.side, left, lead, { i: this.i, n: pf });
     if (!plan.on.includes(this.i)) {
       if (this.e.planned(this.side, left, lead, { i: this.i, n: 0 }).on.includes(this.i)) return { k: "fouls", text: `${pf} fouls. Coach is saving you for later.` };
+      if (plan.why === "garbage") this.decided = true;
       if (plan.why === "garbage") return { k: "garbage", text: lead > 0 ? "It's won. Coach is clearing his bench." : "It's gone. Coach is clearing his bench." };
       if (plan.why === "closing") return { k: "closing", text: "Coach is going with his closers. Earn his trust and you're one of them." };
       if (this.extra < LEASH.extra && now.plays >= LEASH.plays && now.shift >= LEASH.hot && now.legs >= LEASH.fresh) {

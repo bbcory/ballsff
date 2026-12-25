@@ -489,6 +489,12 @@ export class NGameSim {
     this.rotate();
   }
 
+  /** Career: one man stays off for another a little longer (he is waiting at the table). */
+  trade(side: 0 | 1, out: number, inn: number) {
+    const s = this.sides[side];
+    if (s.on.includes(out) && !s.on.includes(inn)) this.swap(s, s.on.map((i) => (i === out ? inn : i)));
+  }
+
   /**
    * Career: who the rotation would have on the floor at another moment (seconds left, own lead), and why, moving nobody.
    * `pf` stands in for one player's fouls while a stretch is being played by hand.

@@ -48,7 +48,7 @@ for (let i = 0; i < 6000 && n < N; i++) {
     if (there) {
       const ask = askFor(k, s, todo.id, mode, earn);
       const o = simGame(k, s, todo.id, earn);
-      const game = new CareerGame(ask, { ...(arcade ? { arcade: true, flow: true, plays: true, stunts: true, read: true } : {}), ...(arcade && shifts ? { shifts: true } : {}) } as never);
+      const game = new CareerGame(ask, { ...(arcade ? { arcade: true, flow: true, plays: true, stunts: true } : {}), ...(arcade && shifts ? { shifts: true } : {}) } as never);
       let steps = 0;
       const rng = makeRng(ask.seed + 5);
       while (game.carry()) {
