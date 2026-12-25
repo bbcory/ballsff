@@ -645,7 +645,9 @@ function skinTone(hex: string): THREE.Color {
   const c = tint(hex);
   const h = c.getHSL({ h: 0, s: 0, l: 0 });
   // His own tone, clean and a little richer; the palest held back from the lights.
-  c.setHSL(h.h, Math.min(1, h.s * 1.1 + 0.03), Math.min(0.66, h.l * 1.12));
+  // (Warm lamps add a lot of orange of their own to light skin.)
+  const light = clamp((h.l - 0.3) / 0.35);
+  c.setHSL(h.h + 0.006 * light, Math.min(1, h.s * lerp(1.1, 0.72, light) + 0.02), Math.min(0.68, h.l * 1.12));
   return c;
 }
 function bodyMat(
@@ -927,6 +929,8 @@ export function makeArcade(
   part(fing(skin), K.skin, {
     keep: (i) => {
       const [y, z] = [skin.rest[i * 3 + 1]!, skin.rest[i * 3 + 2]!];
+      // His waist is always under cloth; a deep crouch must not push it out.
+      if (!l.bust && y > 0.45 && y < 0.7 && Math.abs(skin.rest[i * 3]!) < 0.16) return false;
       return fb
         ? (y > 0.62 || Math.abs(skin.rest[i * 3]!) > 0.17) &&
             !(lid && y > 0.89 && (z < 0.012 || y > 1.012))
