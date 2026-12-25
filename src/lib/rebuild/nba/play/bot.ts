@@ -93,6 +93,11 @@ export class WholeThumb {
   private pump = false;
   /** When he last made a dribble move: he keeps his own rhythm. */
   private bounced = -99;
+  /** He presses PASS or SHOOT once and watches what happens. */
+  private busy = -99;
+  /** Since when he has had the ball, by his own count. */
+  private got = 0;
+  private whose = -1;
   private aim: [number, number] = [0, 0];
 
   /** The player these buttons reach right now. */
@@ -195,6 +200,11 @@ export class WholeThumb {
     else if (x < 0.8) this.act.pass(t);
   }
 
+  private throwIt(to: number) {
+    this.busy = this.now + 26;
+    this.act.pass(this.team, to);
+  }
+
   private attack(me: Ent) {
     const s = this.sim;
     const t = this.team;
@@ -211,6 +221,8 @@ export class WholeThumb {
     }
     this.relAt = -1;
     const has = s.ball.state === "held" && s.ball.holder === me.i;
+    if (!has) this.whose = -1;
+    else if (this.whose !== me.i) (this.whose = me.i), (this.got = this.now);
     if (s.phase === "ft") {
       if (has && s.ft && s.ft.wait === 0 && me.act === "idle") this.act.shootDown(t);
       return;
@@ -223,6 +235,7 @@ export class WholeThumb {
     }
     if (this.now - this.last < 6) return;
     this.last = this.now;
+    if (s.arcade && this.now < this.busy) return;
     const rim = rimDist(me.x, me.y);
     const ux = (CT.rimX - me.x) / (rim || 1);
     const uy = (CT.rimY - me.y) / (rim || 1);
@@ -239,6 +252,7 @@ export class WholeThumb {
     const worth = read.base * (read.three ? 3 : 2);
     const open = s.openness(me);
     const shoot = () => {
+      this.busy = this.now + 30;
       this.act.stick(t, 0, 0);
       this.act.shootDown(t);
     };
@@ -264,9 +278,9 @@ export class WholeThumb {
     if (o === "rim" || o === "moves" || o === "lobs") {
       if (o === "lobs") {
         const l = s.side(0).find((m) => m !== me && s.canLob(me, m));
-        if (l) return this.act.pass(t, l.i);
+        if (l) return this.throwIt(l.i);
         const c = s.side(0).find((m) => m !== me && m.cut > 0 && s.beatHisMan(m));
-        if (c) return this.act.pass(t, c.i);
+        if (c) return this.throwIt(c.i);
       }
       if (rim < 5 || read.kind === "dunk") return shoot();
       if (o === "moves" && blocked && me.cd === 0 && this.now - this.bounced > 48) {
@@ -290,7 +304,7 @@ export class WholeThumb {
       const w = r.base * (r.three ? 3 : 2) - s.passRisk(me, m).p * 1.5;
       if (w > top) [top, best] = [w, m.i];
     }
-    if (best >= 0 && me.caught > 30 && this.rng.next() < (sharp ? 0.45 : 0.3)) return this.act.pass(t, best);
+    if (best >= 0 && this.now - this.got > 30 && this.rng.next() < (sharp ? 0.45 : 0.3)) return this.throwIt(best);
     if (rim > 24 || left < 8 || this.rng.next() < 0.6) run(blocked ? 0.9 * side : 0);
     else this.act.stick(t, 0, 0);
     if (blocked && me.cd === 0 && this.now - this.bounced > 48 && this.rng.next() < (sharp ? 0.35 : 0.2)) {

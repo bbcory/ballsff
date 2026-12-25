@@ -1408,6 +1408,18 @@ export class HoopSim {
     d.good = d.big === 2;
   }
 
+  /** Arcade: a hand on a ball that has already left (a press that was on its way). */
+  swat(e: Ent, by: Ent) {
+    if (this.blockBy >= 0) return;
+    this.blockBy = by.i;
+    this.fouled = null;
+    by.st.blk++;
+    this.credit(by, 2);
+    this.charge(by, "block");
+    heatUp(this, by, "block");
+    if (this.arc) this.arc.wary[e.team] = clamp(this.arc.wary[e.team] + 0.12, 0, 1);
+  }
+
   /** SHOOT comes up. Arcade: before his feet leave the floor that is a pump fake, not a wild shot. */
   private letGo(e: Ent, at: number) {
     const s = e.shot!;

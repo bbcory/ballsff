@@ -21,8 +21,10 @@ const roster = (t: number, edge = 0): PPlayer[] => {
   const five = ps.slice(0, 5).sort((a, b) => ORDER.indexOf(a.p) - ORDER.indexOf(b.p) || a.ht - b.ht);
   return [...five, ...ps.slice(5, 10)].map(toPlayer).map((p) => (edge ? { ...p, a: Object.fromEntries(Object.entries(p.a).map(([k, v]) => [k, Math.min(99, v + edge)])) as typeof p.a } : p));
 };
-const lag = Math.round((Number(MS) / 1000) * 60);
-const R = { wins: 0, margin: 0, leads: 0, close: 0, late: 0, ppt: [0, 0], trips: [0, 0], stl: [0, 0], blk: [0, 0], wall: [0, 0], tip: [0, 0], fire: [0, 0], fake: [0, 0], sec: 0, n: 0, chances: [0, 0], defT: [0, 0], how: {} as Record<string, number> };
+const lag = Math.round((parseFloat(MS) / 1000) * 60);
+/** "0L" = through the link, with no delay: what the link itself costs. */
+const link = lag > 0 || MS === "0L";
+const R = { wins: 0, margin: 0, leads: 0, close: 0, late: 0, ppt: [0, 0], trips: [0, 0], stl: [0, 0], blk: [0, 0], wall: [0, 0], tip: [0, 0], fire: [0, 0], fake: [0, 0], pass: [0, 0], move: [0, 0], open: [0, 0], shots: [0, 0], sec: 0, n: 0, chances: [0, 0], defT: [0, 0], how: {} as Record<string, number> };
 const games = Number(N);
 for (let g = 0; g < games; g++) {
   const seed = Number(FROM) + g;
@@ -37,7 +39,7 @@ for (let g = 0; g < games; g++) {
   const a = new WholeThumb(sim, first, makeRng(seed * 31 + 1), ...KIND[A]!);
   let b: WholeThumb;
   let far = () => {};
-  if (lag) {
+  if (link) {
     const host = new HostLink(sim, second, 7);
     const view = new HoopSim(opts);
     const guest = new GuestLink(view, second);
@@ -62,7 +64,7 @@ for (let g = 0; g < games; g++) {
   const was = ["", ""];
   while (sim.phase !== "final" && sim.n < 60 * 60 * 40) {
     a.press();
-    if (lag) far();
+    if (link) far();
     else b.press();
     sim.step();
     R.n++;
@@ -85,6 +87,9 @@ for (let g = 0; g < games; g++) {
       else if (e.k === "wall") R.wall[w(e.by)]++;
       else if (e.k === "tip") R.tip[w(e.by)]++;
       else if (e.k === "show") R.fake[w(e.e)]++;
+      else if (e.k === "pass") R.pass[w(e.e)]++;
+      else if (e.k === "move") R.move[w(e.e)]++;
+      else if (e.k === "release" && e.kind !== "ft") (R.shots[w(e.e)]++, (R.open[w(e.e)] += e.chance));
       else if (e.k === "fire") R.fire[e.team === first ? 0 : 1]++;
       const m = Math.sign(sim.score[0] - sim.score[1]);
       if (m && lead && m !== lead) R.leads++;
@@ -103,6 +108,6 @@ const both = (x: number[], per: number[]) => `${p((100 * x[0]!) / per[0]!, 0)}/$
 const T = R.trips;
 const D = [T[1]!, T[0]!];
 const se = Math.sqrt(((R.wins / games) * (1 - R.wins / games)) / games) * 196;
-console.log(`${A} v ${B}${lag ? ` (${MS} ms each way)` : ""}${EDGE !== "0" ? ` (his team +${EDGE})` : ""}: ${A} wins ${p((100 * R.wins) / games, 0)}% (±${p(se, 0)}) of ${games} · by ${p(R.margin / games)} · ${p(R.ppt[0]! / games, 0)}-${p(R.ppt[1]! / games, 0)} · a trip ${p(R.ppt[0]! / T[0]!, 2)}/${p(R.ppt[1]! / T[1]!, 2)}, ${p(R.sec / 60 / (T[0]! + T[1]!))}s
-   for 100 trips defended: steals ${both(R.stl, D)} blocks ${both(R.blk, D)} walls ${both(R.wall, D)} tips ${both(R.tip, D)} · pump fakes a game ${p(R.fake[0]! / games)}/${p(R.fake[1]! / games)} · fires ${p(R.fire[0]! / games)}/${p(R.fire[1]! / games)}
+console.log(`${A} v ${B}${link ? ` (${MS} ms each way)` : ""}${EDGE !== "0" ? ` (his team +${EDGE})` : ""}: ${A} wins ${p((100 * R.wins) / games, 0)}% (±${p(se, 0)}) of ${games} · by ${p(R.margin / games)} · ${p(R.ppt[0]! / games, 0)}-${p(R.ppt[1]! / games, 0)} · a trip ${p(R.ppt[0]! / T[0]!, 2)}/${p(R.ppt[1]! / T[1]!, 2)}, ${p(R.sec / 60 / (T[0]! + T[1]!))}s
+   for 100 trips defended: steals ${both(R.stl, D)} blocks ${both(R.blk, D)} walls ${both(R.wall, D)} tips ${both(R.tip, D)} · pump fakes a game ${p(R.fake[0]! / games)}/${p(R.fake[1]! / games)} · passes a trip ${p(R.pass[0]! / T[0]!)}/${p(R.pass[1]! / T[1]!)} moves ${p(R.move[0]! / T[0]!)}/${p(R.move[1]! / T[1]!)} a shot is worth ${p(R.open[0]! / R.shots[0]!, 2)}/${p(R.open[1]! / R.shots[1]!, 2)} · fires ${p(R.fire[0]! / games)}/${p(R.fire[1]! / games)}
    something to answer every ${p(R.defT[0]! / 60 / Math.max(1, R.chances[0]!))}/${p(R.defT[1]! / 60 / Math.max(1, R.chances[1]!))}s · lead changes ${p(R.leads / games)} · within 5 with a minute left ${p((100 * R.late) / games, 0)}% · baskets ${Object.entries(R.how).map(([k, v]) => `${k} ${p((100 * v) / Object.values(R.how).reduce((x, y) => x + y, 0), 0)}%`).join(" ")}`);

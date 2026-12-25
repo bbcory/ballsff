@@ -47,7 +47,7 @@ export const ARC = {
   jumpHi: 28,
   top: 17,
   /** The most a slow connection is believed, in steps. */
-  late: 28,
+  late: 34,
   /** How far he can go for a pass and for a shot, in feet. */
   lane: 7.5,
   leap: 9.5,
@@ -275,7 +275,8 @@ const dash = (e: Ent, x: number, y: number, n: number) => {
 /** STEAL: jump the pass if there is one to jump, otherwise go for the ball. A reach at nothing gets him beaten. */
 export function arcReach(sim: HoopSim, d: Ent) {
   const a = sim.arc!;
-  const calm = 1 / (1 + Math.max(0, press(a, sim.n, d.team) - 1.6) * 0.8);
+  const hard = press(a, sim.n, d.team);
+  const calm = 1 / (1 + Math.max(0, hard - 1.6) * 0.8);
   const seen = asSeen(sim, d);
   // The move was settled while his press was still on its way: he had answered it.
   if (seen && a.last && a.last.d === d.i && sim.n - a.last.n <= a.late.by && seen.steal === 2) d.stun = 0;
@@ -310,7 +311,7 @@ export function arcReach(sim: HoopSim, d: Ent) {
         sim.throwBall(from, to);
       }
       b.lob = false;
-      b.pT += 16;
+      b.pT += 9;
       dash(d, d.x + (lane.x - d.x) * 0.6, d.y + (lane.y - d.y) * 0.6, 9);
       tipped(sim, d, from);
       return;
@@ -335,7 +336,7 @@ export function arcReach(sim: HoopSim, d: Ent) {
       return;
     }
     // Jumped at it and it isn't there: his man is loose behind him.
-    d.stun = lane.light === 2 ? 20 : 26;
+    d.stun = lane.light === 2 ? 14 : hard > 2 ? 26 : 18;
     if (lane.light === 1 && tell?.k === "pass" && !tell.fake) {
       // Too soon: the passer saw him go. He keeps it, and the man it was for cuts behind him.
       a.tell = null;
@@ -373,13 +374,17 @@ export function arcReach(sim: HoopSim, d: Ent) {
     return;
   }
   // On time and he hung on to it: no harm done. Anything else and he goes by.
-  d.stun = c.steal === 2 ? 6 : c.steal === 1 ? 20 : 26;
+  // (One honest mistake costs a step. Throwing his hands at it costs the whole defense.)
+  const wild = hard > 2;
+  d.stun = c.steal === 2 ? 6 : wild ? 26 : c.steal === 1 ? 13 : 16;
   if (c.steal !== 2) {
     // Gone by him before anybody can get across.
     if (h.man === d.i) {
-      h.burst = Math.max(h.burst, 45);
-      a.gone = { e: h.i, until: sim.n + 170 };
-      for (const o of sim.ents) if (o.side === d.side && o !== d) o.late = Math.max(o.late, 24);
+      h.burst = Math.max(h.burst, wild ? 45 : 25);
+      if (wild) {
+        a.gone = { e: h.i, until: sim.n + 170 };
+        for (const o of sim.ents) if (o.side === d.side && o !== d) o.late = Math.max(o.late, 24);
+      }
     }
     if (!sim.human[0]) {
       a.tell = null;
@@ -391,7 +396,7 @@ export function arcReach(sim: HoopSim, d: Ent) {
 
 /** A finger on the ball: no steal, but it costs them time. */
 function tipped(sim: HoopSim, d: Ent, h: Ent) {
-  sim.clock = Math.max(Math.min(sim.clock, 2 * HZ), sim.clock - 1.5 * HZ);
+  sim.clock = Math.max(Math.min(sim.clock, 2 * HZ), sim.clock - HZ);
   heatUp(sim, d, "tip");
   sim.arc!.wary[h.team] = Math.min(1, sim.arc!.wary[h.team] + 0.06);
   sim.events.push({ k: "tip", n: sim.n, e: h.i, by: d.i });
@@ -412,11 +417,34 @@ export function arcContest(sim: HoopSim, d: Ent) {
     d.hands = 30;
     return;
   }
+  if (seen?.what === "block" && seen.big === 2 && d.big === 2 && lateBlock(sim, d, seen)) return;
   const sh = c.what === "block" ? sim.ents[c.who]?.shot : null;
   const wait = sh && d.big === 2 ? sh.ideal - sh.t - ARC.top : 0;
   if (wait > 0) d.load = wait;
   // (A press that was late getting here has him already on his way up.)
   else sim.takeOff(d, sh && d.big === 2 ? Math.min(a.late.n === sim.n ? a.late.by : 0, 10) : 0);
+}
+
+/** He went up on gold, but the ball had left by the time his press got here: it still gets a hand on it while it is on its way. */
+function lateBlock(sim: HoopSim, d: Ent, c: Cue): boolean {
+  const f = sim.ball.fl;
+  const e = sim.ents[c.who];
+  if (sim.ball.state !== "shot" || !f || !e || f.shooter !== e.i || f.kind === "ft" || e.since > sim.arc!.late.by) return false;
+  d.jump = Math.max(1, 28 - ARC.top - e.since);
+  const spot = f.three ? 2 : f.kind === "jumper" ? 1 : 0;
+  const q = blockOdds(sim, d, e, spot, f.kind === "dunk");
+  const roll = sim.rng.next();
+  if (f.make && roll < q + (1 - q) * 0.2) {
+    f.make = f.swish = false;
+    f.x1 += CT.rimR * 0.9 * (d.x < e.x ? 1 : -1);
+  }
+  if (roll < q) sim.swat(e, d);
+  return true;
+}
+
+/** The chance a jump timed right sends this shot back. */
+function blockOdds(sim: HoopSim, d: Ent, e: Ent, spot: 0 | 1 | 2, dunk: boolean): number {
+  return clamp([0.25, 0.14, 0.09][spot]! * (1 + (d.pl.a.blk - 62) * 0.013 + (d.pl.ht - e.pl.ht) * 0.02) * (dunk ? 0.8 : 1) * (1 + sim.bx(d.pl, "rimprot") * 0.5) + (onFire(sim, d.team) ? ARC.fireHands : 0), 0.06, 0.6);
 }
 
 /** What the person guarding was looking at when he pressed, if his press took a while to get here. */
@@ -483,8 +511,8 @@ export function arcBlock(sim: HoopSim, e: Ent, spot: 0 | 1 | 2, dunk: boolean, l
     if (r > reach) continue;
     const mine = sim.human[1] && sim.ctrl[1] === d.i;
     // (A helper coming over late bothers it less than the man who stayed with him.)
-    off = Math.max(off, (mine || d.i === e.man ? 0.14 : 0.08) * clamp(1.35 - r / reach, 0.35, 1));
-    const q = clamp([0.3, 0.17, 0.11][spot]! * (1 + (d.pl.a.blk - 62) * 0.013 + (d.pl.ht - e.pl.ht) * 0.02) * (dunk ? 0.8 : 1) * (1 + sim.bx(d.pl, "rimprot") * 0.5) + (onFire(sim, d.team) ? ARC.fireHands : 0), 0.06, 0.6) * (mine ? 1 : d.i === e.man ? 0.7 : 0.4);
+    off = Math.max(off, (mine || d.i === e.man ? 0.07 : 0.05) * clamp(1.35 - r / reach, 0.35, 1));
+    const q = blockOdds(sim, d, e, spot, dunk) * (mine ? 1 : d.i === e.man ? 0.7 : 0.4);
     if (q > p) [p, by] = [q, d];
   }
   return { by, p, off };
@@ -499,7 +527,7 @@ export function arcRead(sim: HoopSim, h: Ent, d: Ent, sx: number, sy: number, be
   if (!sim.steering(1)) return Math.round(beat * 0.85);
   const m = Math.hypot(sim.sx[1], sim.sy[1]) * (Math.hypot(sx, sy) || 1);
   const dot = (sim.sx[1] * sx + sim.sy[1] * sy) / m;
-  if (dot < -0.25) return Math.max(24, Math.round(beat * 1.3));
+  if (dot < -0.25) return Math.max(20, Math.round(beat * 1.15));
   if (dot < 0.5) return beat;
   if (sim.rng.next() > clamp(0.62 + (d.pl.a.pdf - fineOf(h.pl).hnd) * 0.009 + sim.bx(d.pl, "clamps") * 2, 0.45, 0.97)) return Math.min(beat, 5);
   wall(sim, h, d, sx, sy);

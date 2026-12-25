@@ -286,6 +286,24 @@ describe("the arcade game, person against person", () => {
     expect(Math.abs(now - far)).toBeLessThan(0.12);
   });
 
+  it("a phone can't claim an older moment than it has already answered, or suddenly be much further behind", () => {
+    const sim = new HoopSim(game(3, { human: [true, true] }));
+    const link = new HostLink(sim, 1, 7);
+    const late = (k: number) => {
+      const from = sim.inputs.length;
+      link.take([14, k, 0]);
+      return sim.inputs.slice(from).find((i) => i[2] === 14)?.[3] ?? 0;
+    };
+    for (let k = 0; k < 200; k++) sim.step();
+    expect(late(sim.n - 10)).toBe(10);
+    // He has just answered that moment: an older one is taken as that one.
+    expect(late(sim.n - 30)).toBe(10);
+    for (let k = 0; k < 100; k++) sim.step();
+    expect(late(sim.n - 34)).toBe(27);
+    // Nobody is ahead of the game.
+    expect(late(sim.n + 50)).toBe(0);
+  });
+
   it("two people's whole game replays from the recorded presses, late ones and all", () => {
     const o = game(21, { human: [true, true], quarter: 1 });
     const sim = new HoopSim(o);

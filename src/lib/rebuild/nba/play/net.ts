@@ -11,7 +11,7 @@
  * slow connection never turns a perfect release into a late one. The host believes it only within a third of a
  * second, and only for the guest's own team.
  */
-import { cueFor, type Cue } from "./arcade";
+import { ARC, cueFor, type Cue } from "./arcade";
 import { CT } from "./court";
 import { FEET, FOOT_STEPS, IDEAL, LIFT, SHOT } from "./shot";
 import { COVERS, HZ, IN, MOVES, PLAYS, type MoveKind, type Ent, type Ev, type HoopSim, type ShotKind } from "./sim";
@@ -133,6 +133,25 @@ export class HostLink {
     };
   }
 
+  /** The newest moment his phone has said it was showing, and how far behind his last few presses were. */
+  private newest = 0;
+  private readonly behind: number[] = [];
+  /**
+   * How late a press really is, from the moment he says he was looking at. A phone can't go back to an older picture than one it
+   * has already answered, can't be ahead of the game, and can't suddenly be far further behind than it has just been: a claim like
+   * that is cut down to what is possible, so the press still counts, for now and not for then.
+   */
+  private believe(k: number): number {
+    const n = this.sim.n;
+    const at = Math.min(n, Math.max(Math.round(k), this.newest));
+    this.newest = at;
+    const usual = this.behind.length ? Math.min(...this.behind) : ARC.late;
+    const late = Math.min(n - at, usual + this.every + 10, ARC.late);
+    this.behind.push(n - at);
+    if (this.behind.length > 12) this.behind.shift();
+    return late;
+  }
+
   /** A thumb from the far phone. Anything that isn't a known action is dropped; it only ever moves its own team. */
   take(inp: NetInput): boolean {
     const [code, a, b] = inp;
@@ -149,7 +168,7 @@ export class HostLink {
     } else if (code === IN.move) sim.dribble(g, MOVES[Math.round(a) - 1], Math.sign(b));
     else if (code === IN.play && PLAYS[a]) sim.callPlay(g, PLAYS[a]!);
     // What he was looking at when he pressed, by this phone's count (believed only so far back).
-    else if (code === IN.seen) sim.seen(g, Math.max(0, sim.n - a));
+    else if (code === IN.seen) sim.seen(g, this.believe(a));
     else if (code === IN.contest) sim.contest(g);
     else if (code === IN.steal) sim.steal(g);
     else if (code === IN.swap) sim.swap(g);
@@ -300,9 +319,9 @@ export class GuestLink {
   // ── the guest's thumbs ──────────────────────────────────────────────────
 
   private since = 0;
-  /** Arcade: say which moment of the game this press answers. */
-  private stamp() {
-    if (this.sim.arc && this.last >= 0) this.out.push([IN.seen, Math.round(this.last + this.since), 0]);
+  /** Arcade: say which moment of the game this press answers. A light on a button is as old as the last picture; a shot's own clock runs on here. */
+  private stamp(cue = false) {
+    if (this.sim.arc && this.last >= 0) this.out.push([IN.seen, Math.round(this.last + (cue ? 0 : this.since)), 0]);
   }
   private lastStick = "";
   stick(dx: number, dy: number) {
@@ -312,7 +331,7 @@ export class GuestLink {
     const b = Math.round(dy * k * 127);
     if (`${a},${b}` === this.lastStick) return;
     this.lastStick = `${a},${b}`;
-    if (this.sim.arc && this.sim.offTeam !== this.me) this.stamp();
+    if (this.sim.arc && this.sim.offTeam !== this.me) this.stamp(true);
     this.out.push([IN.stick, a, b]);
   }
   shootDown() {
@@ -335,11 +354,11 @@ export class GuestLink {
     this.out.push([IN.play, PLAYS.indexOf(play), 0]);
   }
   contest() {
-    this.stamp();
+    this.stamp(true);
     this.out.push([IN.contest, 0, 0]);
   }
   steal() {
-    this.stamp();
+    this.stamp(true);
     this.out.push([IN.steal, 0, 0]);
   }
   swap() {
