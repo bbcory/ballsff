@@ -3,16 +3,16 @@
  "rlHop": [],
  "rlSwipe": [],
  "rlOver": [],
- "rlUnder": [],
+ "rlUnder": [
+  "a joint jumps 0.17 in a frame"
+ ],
  "rlSell": [],
  "rlSkip": [],
  "rlStack": [],
  "brSlant": [],
  "brChop": [],
  "brOut": [],
- "brLean": [
-  "2 jerks, worst left hand 377 (big man frame 1)"
- ],
+ "brLean": [],
  "brShake": [],
  "brClub": [],
  "brCurl": [],
