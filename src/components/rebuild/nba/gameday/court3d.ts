@@ -1346,6 +1346,11 @@ export class Court3D {
   headOf(e: Ent): [number, number] | null {
     return this.project(e.x, e.y, e.z + e.pl.ht / 12 + 0.5);
   }
+  /** Where the ball is drawn on the screen: null when it is behind the camera. */
+  ballOn(): [number, number] | null {
+    this.tmp.copy(this.ball.position).project(this.cam);
+    return this.tmp.z > 1 ? null : [(this.tmp.x * 0.5 + 0.5) * this.w, (-this.tmp.y * 0.5 + 0.5) * this.h];
+  }
 
   private debugView: [THREE.Vector3, THREE.Vector3] | null = null;
   /** Test renders: put the camera somewhere exact (scene feet), or hand it back with no arguments. */

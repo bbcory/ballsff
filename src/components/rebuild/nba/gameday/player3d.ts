@@ -2653,10 +2653,11 @@ export class Rig {
     if (this.part?.id === "catch") this.part = null;
     if (this.part) {
       // (The ball is on its way to him: he is his own again.)
-      if (on === this.part.id && (cx.has || cx.incoming > 0.3)) ath.quit(0.15);
+      // (And so is a man who stood waiting, once he runs.)
+      if (on === this.part.id && (cx.has || cx.incoming > 0.3 || (this.part.waits && Math.hypot(e.vx, e.vy) > 3))) ath.quit(0.2);
       else if (on === this.part.id) {
         this.part.t += dt;
-        if (this.part.loop) ath.seek((this.part.t / this.part.loop) % 1);
+        if (this.part.loop) ath.seek((this.part.from + this.part.t / this.part.loop) % 1);
         ath.grounded = this.up > 0;
         return true;
       }
@@ -3324,12 +3325,12 @@ export class Rig {
   }
 
   /** The scene before a game: one move of the catalogue, by name. A loop goes round until he is given another. */
-  private part: { id: string; t: number; loop: number } | null = null;
+  private part: { id: string; t: number; loop: number; from: number; waits: boolean } | null = null;
   scene(id: Move, o: { flip: boolean; top: boolean; in: number; from?: number }) {
     const { n, loop } = infoOf(id);
     // (Asked for as the shot was cut to, and again by its first moment.)
     if (this.part?.id === id && this.part.t < 0.12) return;
-    this.part = { id, t: 0, loop: loop ? n / 30 : 0 };
+    this.part = { id, t: 0, loop: loop ? n / 30 : 0, from: o.from ?? 0, waits: !!loop && !o.top };
     this.ath?.play(id, loop ? 1 : ((n - 1) / 30) * (1 - (o.from ?? 0)), { in: o.in, out: 0.25, top: o.top, mirror: o.flip, from: o.from ?? 0, hold: !!loop || id === "catch" });
   }
   /** His arms are where they belong at once, not on their way there. */

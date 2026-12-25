@@ -1021,12 +1021,25 @@ vec2 flash( int i, vec2 p, float h ) {
 /** What lies between the drawings of a sleeve. */
 float backOf( int k, float u, float v ) {
   float a = u * 6.2832;
-  if ( k == 0 ) { float m = sin( a * 2.0 + 1.7 * sin( v * 52.0 ) ) + sin( v * 88.0 + 1.5 * sin( a * 3.0 ) ); return 0.12 + 0.50 * smoothstep( -0.5, 1.3, m ); }
+  if ( k == 0 ) { float m = sin( a * 2.0 + 1.7 * sin( v * 52.0 ) ) + sin( v * 88.0 + 1.5 * sin( a * 3.0 ) ); return 0.38 + 0.42 * smoothstep( -0.7, 1.1, m ); }
   if ( k == 1 ) { vec2 c = vec2( u * 26.0, v * 150.0 ); float d = length( fract( c ) - 0.5 ); return aa( d - 0.12 - 0.24 * ( 0.5 + 0.5 * sin( v * 60.0 + a ) ) ) * 0.8; }
   if ( k == 2 ) { return tat( 6, u, v ) * 0.66; }
   if ( k == 3 ) { float y = v * 70.0 + 0.55 * sin( a * 2.0 ) + 0.3 * sin( a * 5.0 ); return aa( abs( fract( y ) - 0.5 ) - 0.17 ) * 0.7; }
   if ( k == 4 ) { return 0.97; }
   return 0.0;
+}
+/** One layer of drawings round him. lay 0: the big ones. 1: smaller ones in the gaps between those, half a step over. */
+vec2 piece( int n, vec4 A, vec4 B, float u, float v, float wide, bool down, int lay ) {
+  float y = ( v - B.x ) / B.w - ( lay == 1 ? 0.5 : 0.0 ); float row = floor( y );
+  if ( lay == 1 && ( row < 0.0 || ( row + 1.6 ) * B.w > B.y - B.x ) ) return vec2( 0.0 );
+  // (The number of drawings round him may not change along a row.)
+  float at = B.x + ( row + 0.5 ) * B.w; float cols = 3.0; if ( n < 2 && at > 0.142 ) cols = 2.0; if ( n == 4 ) cols = 5.0; if ( n == 5 ) cols = 4.0;
+  float x = u * cols + 0.5 * mod( row, 2.0 ) + ( lay == 1 ? 0.0 : 0.25 ); float col = mod( floor( x ), cols ); float id = row * 5.0 + col + ( lay == 1 ? 41.0 : 0.0 );
+  float r1 = h1( vec2( id + 3.0, A.y + 1.0 ) ), r2 = h1( vec2( id + 11.0, A.y + 5.0 ) );
+  vec2 p = vec2( ( fract( x ) - 0.5 ) * wide / cols / B.w, down ? fract( y ) - 0.5 : 0.5 - fract( y ) );
+  if ( A.x == 4.0 && r2 < 0.42 ) return vec2( 0.0 );
+  float t = ( r1 - 0.5 ) * ( lay == 1 ? 1.6 : 0.42 ); p = mat2( cos( t ), - sin( t ), sin( t ), cos( t ) ) * p / ( lay == 1 ? 0.60 : A.x == 4.0 ? 0.88 + 0.2 * r2 : 1.10 + 0.08 * r2 );
+  return flash( int( A.w ) + int( mod( id * 13.0 + A.y, B.z ) ), p, B.w * ( lay == 1 ? 0.6 : 1.0 ) );
 }
 /** u round him (0..1), v along, wide: how far it is round him there. Up is where the drawings point. */
 float inkOf( int n, float u, float v, float wide, bool down ) {
@@ -1034,17 +1047,12 @@ float inkOf( int n, float u, float v, float wide, bool down ) {
   if ( k == 1 ) return v < B.x || v > B.y ? 0.0 : tat( int( A.w ), u, v );
   if ( k == 3 ) { vec2 p = vec2( ( fract( u + 0.5 ) - 0.5 ) * wide, down ? v - B.x : B.x - v ) / B.w; return flash( int( A.w ), p, B.w ).x; }
   if ( v < B.x || v > B.y ) return 0.0;
-  // (The number of drawings round him may not change along a row.)
-  float y = ( v - B.x ) / B.w; float row = floor( y ); float cols = 3.0; if ( n < 2 && v > 0.142 ) cols = 2.0; if ( n == 4 ) cols = 5.0; if ( n == 5 ) cols = 4.0;
-  float x = u * cols + 0.5 * mod( row, 2.0 ) + 0.25; float col = mod( floor( x ), cols ); float id = row * 5.0 + col;
-  float r1 = h1( vec2( id + 3.0, A.y + 1.0 ) ), r2 = h1( vec2( id + 11.0, A.y + 5.0 ) );
-  vec2 p = vec2( ( fract( x ) - 0.5 ) * wide / cols / B.w, down ? fract( y ) - 0.5 : 0.5 - fract( y ) );
-  if ( k == 4 && r2 < 0.42 ) return 0.0;
-  float t = ( r1 - 0.5 ) * 0.42; p = mat2( cos( t ), - sin( t ), sin( t ), cos( t ) ) * p / ( k == 4 ? 0.88 + 0.2 * r2 : 0.98 + 0.12 * r2 );
-  vec2 f = flash( int( A.w ) + int( mod( id * 13.0 + A.y, B.z ) ), p, B.w );
-  // (The background runs out in soft waves at both ends, not in a straight cut.)
-  float end = min( v - B.x, B.y - v ) - 0.007 - 0.005 * sin( u * 25.13 + A.y ) - 0.003 * sin( u * 43.98 );
-  return max( f.x, ( k == 4 ? 0.0 : backOf( int( A.z ), u, v ) * smoothstep( 0.0, int( A.z ) == 4 ? 0.0015 : 0.012, end ) ) * ( 1.0 - f.y ) );
+  vec2 f = piece( n, A, B, u, v, wide, down, 0 ); if ( k == 4 ) return f.x;
+  // A sleeve is full: big drawings, small ones between them, and shading in whatever skin is left, right down to the cuff.
+  vec2 g = piece( n, A, B, u, v, wide, down, 1 ); int bg = int( A.z );
+  float end = min( v - B.x, B.y - v ) - 0.003 - 0.0025 * sin( u * 25.13 + A.y ) - 0.0015 * sin( u * 43.98 );
+  float shade = bg == 5 ? 0.0 : max( backOf( bg, u, v ), bg == 4 ? 0.0 : 0.38 + 0.18 * smoothstep( 0.02, 0.30, max( f.y, g.y ) ) ) * smoothstep( 0.0, 0.0025, end );
+  return max( f.x, ( 1.0 - f.y ) * max( g.x, shade * ( 1.0 - g.y ) ) );
 }
 float downArm( vec3 r ) { vec3 q = vec3( abs( r.x ), r.yz ); vec3 W = vec3( 0.29351, 0.62271, 0.12442 ), E = vec3( 0.21678, 0.69682, 0.01332 ); return dot( q - W, normalize( W - E ) ); }
 #define ARMU 0.25
@@ -1056,7 +1064,7 @@ float inkAt( vec3 r ) {
   if ( q.x > 0.118 && along > 0.0 && q.y < 0.86 ) {
     if ( inkOn[ s ] < 1 ) return 0.0;
     vec3 u = normalize( E - S ), v = normalize( W - E ); float t = smoothstep( -0.02, 0.02, dot( q - E, normalize( u + v ) ) ); vec3 ax = normalize( mix( u, v, t ) ); vec3 o = q - mix( S + u * along, E + v * dot( q - E, v ), t );
-    vec3 a1 = normalize( cross( ax, vec3( 0.0, 0.0, 1.0 ) ) ), a2 = cross( ax, a1 ); float d = mix( along, 0.1535 + dot( q - E, v ), t ); if ( d > 0.298 ) return 0.0; float a = atan( dot( o, a2 ), dot( o, a1 ) ) / 6.2832; return inkOf( s, ( r.x > 0.0 ? - 1.0 : 1.0 ) * ( a + ARMU ), d, 6.2832 * length( o ), true );
+    vec3 a1 = normalize( cross( ax, vec3( 0.0, 0.0, 1.0 ) ) ), a2 = cross( ax, a1 ); float d = mix( along, 0.1535 + dot( q - E, v ), t ); if ( d > 0.316 ) return 0.0; float a = atan( dot( o, a2 ), dot( o, a1 ) ) / 6.2832; return inkOf( s, ( r.x > 0.0 ? - 1.0 : 1.0 ) * ( a + ARMU ), d, 6.2832 * length( o ), true );
   }
   if ( q.y > 0.848 && q.y < 0.886 ) { if ( inkOn[ 4 ] < 1 ) return 0.0; float a = atan( r.x, r.z + 0.01 ) / 6.2832; return inkOf( 4, inkA[ 4 ].x == 3.0 ? a - 0.19 : a, r.y, 6.2832 * length( r.xz + vec2( 0.0, 0.01 ) ), false ); }
   if ( q.y <= 0.848 && q.y > 0.6 ) { if ( inkOn[ 5 ] < 1 ) return 0.0; float x = r.z > 0.0 ? r.x : - r.x; return inkOf( 5, inkA[ 5 ].x == 3.0 ? ( r.z > 0.0 ? x - 0.052 : x ) / 0.34 : x / 0.34 + 0.5, r.y, 0.34, false ); }
@@ -1325,7 +1333,7 @@ function bodyMat(
         "{ float rim = smoothstep( 0.58, 0.84, 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ) ) * ( 0.3 + 0.7 * saturate( normal.y + 0.25 ) ); outgoingLight += ( diffuseColor.rgb * 0.75 + 0.07 ) * rim * 0.6 * rimK; }\n#include <opaque_fragment>",
       );
   };
-  m.customProgramCacheKey = () => "arcade-3";
+  m.customProgramCacheKey = () => "arcade-4";
   return m;
 }
 /** Two colors too close to tell apart at the edge of a letter. */
