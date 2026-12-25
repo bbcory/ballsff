@@ -9,6 +9,7 @@ import acts, arcade_acts, rim
 from arcade import BALL
 from arcade_acts import LEGS, finish
 from arcade_dunks_more import MORE, MOREFEET, more
+from arcade_lands import LAND_OF
 from arcade_moves import READY
 from bodymath import *
 from hoops import ALONG, PALM, R as HOOP
@@ -60,7 +61,7 @@ def held(m, two, air=1.5, hop=0):
 
 def dunks(C):
     o = {}
-    F = lambda **k: finish(C, None, **k)
+    F = lambda **k: k  # (drawn in make(), once it has a name)
     # all the way round in the air, one hand
     o["d_360"] = F(L=10, Rl=20, N=31, E=42, lead="n", ball=[(0, (-0.08, 0.55, 0.19)), (10, (-0.12, 0.84, 0.17)), (14, (-0.20, 1.06, 0.10)), (17, (-0.14, 1.17, 0.08)), (20, (-0.06, 1.12, 0.215))],
         right=([(0, SIDE, HIPR), (10, LOAD, OUTR), (14, COCK, UPR), (17, OVER, UPR), (20, SLAM, FARR)], 20), left=GUIDE, own=True, off="wing", legs=[(13, "eagle"), (17, "bent"), (20, "trail"), (25, "long")],
@@ -133,7 +134,7 @@ def make():
     rim.rest = lambda x: tuple(flip(v) if x > 0 else v for v in READY[:3])
     arcade_acts.SLAM[0] = True
     try:
-        return {k: held(m, k in BOTHFEET) for k, m in {**dunks(None), **more(None)}.items()}
+        return {k: held(finish(None, None, down=LAND_OF.get(k), **v), k in BOTHFEET) for k, v in {**dunks(None), **more(None)}.items()}
     finally:
         rim.BALL, acts.BALL, rim.rest, arcade_acts.SLAM[0] = was
 

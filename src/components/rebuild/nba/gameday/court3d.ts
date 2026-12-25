@@ -1498,7 +1498,10 @@ export class Court3D {
       cx.n = sim.n;
       const tell = sim.arc?.tell;
       // (A person's own move is on its way already: that one is its own picture.)
-      cx.tell = tell && tell.e === i && tell.beat === undefined ? { k: tell.k, x: flip ? -tell.dx : tell.dx, z: flip ? -tell.dy : tell.dy, t: tell.t, T: tell.T, n: tell.n } : null;
+      cx.tell = tell && tell.e === i && tell.beat === undefined ? { k: tell.k, move: tell.move, x: flip ? -tell.dx : tell.dx, z: flip ? -tell.dy : tell.dy, t: tell.t, T: tell.T, n: tell.n } : null;
+      // (After a basket, where the game doesn't stop for one: the man taking it out of the net.)
+      const out = (sim.arc as { out?: { t: number; taken: boolean; by: number } | null } | undefined)?.out;
+      cx.out = out && out.by === i ? { t: out.t, taken: out.taken } : null;
       cx.onBall = cx.guard && holder >= 0 && e.man === holder;
       cx.incoming = b.state === "pass" && b.to === i && b.pT > 0 ? clamp(b.pt / b.pT, 0, 1) : -1;
       cx.threat = null;
