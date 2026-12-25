@@ -384,7 +384,7 @@ export function arcReach(sim: HoopSim, d: Ent) {
   if (c.steal !== 2) {
     // Gone by him before anybody can get across.
     if (h.man === d.i) {
-      h.burst = Math.max(h.burst, wild ? 45 : 25);
+      h.burst = Math.max(h.burst, wild ? 45 : 12);
       if (wild) {
         a.gone = { e: h.i, until: sim.n + 170 };
         for (const o of sim.ents) if (o.side === d.side && o !== d) o.late = Math.max(o.late, 24);
@@ -548,7 +548,7 @@ export function arcBlock(sim: HoopSim, e: Ent, spot: 0 | 1 | 2, dunk: boolean, l
     if (r > reach) continue;
     const mine = sim.human[1] && sim.ctrl[1] === d.i;
     // (A helper coming over late bothers it less than the man who stayed with him.)
-    off = Math.max(off, (mine || d.i === e.man ? 0.07 : 0.05) * clamp(1.35 - r / reach, 0.35, 1));
+    off = Math.max(off, (mine || d.i === e.man ? 0.055 : 0.04) * clamp(1.35 - r / reach, 0.35, 1));
     const q = blockOdds(sim, d, e, spot, dunk) * (mine ? 1 : d.i === e.man ? 0.7 : 0.4);
     if (q > p) [p, by] = [q, d];
   }
@@ -564,7 +564,7 @@ export function arcRead(sim: HoopSim, h: Ent, d: Ent, sx: number, sy: number, be
   if (!sim.steering(1)) return Math.round(beat * 0.85);
   const m = Math.hypot(sim.sx[1], sim.sy[1]) * (Math.hypot(sx, sy) || 1);
   const dot = (sim.sx[1] * sx + sim.sy[1] * sy) / m;
-  if (dot < -0.25) return Math.max(20, Math.round(beat * 1.15));
+  if (dot < -0.25) return Math.max(16, Math.round(beat));
   if (dot < 0.5) return beat;
   if (sim.rng.next() > clamp(0.62 + (d.pl.a.pdf - fineOf(h.pl).hnd) * 0.009 + sim.bx(d.pl, "clamps") * 2, 0.45, 0.97)) return Math.min(beat, 5);
   wall(sim, h, d, sx, sy);

@@ -112,7 +112,7 @@ describe("the arcade game", () => {
         if (!ev.some((e) => e.k === "move")) continue;
         n++;
         if (way === 1 && ev.some((e) => e.k === "wall" && e.by === d.i)) walls++;
-        if (way === -1 && d.stun >= 20) lost++;
+        if (way === -1 && d.stun >= 14) lost++;
       }
     }
     expect(n).toBeGreaterThan(60);
@@ -245,7 +245,7 @@ describe("the arcade game, person against person", () => {
             walls++;
             break;
           }
-          if (turn && d.stun >= 20 && sim.ball.holder === h.i) {
+          if (turn && d.stun >= 14 && sim.ball.holder === h.i) {
             fooled++;
             break;
           }
