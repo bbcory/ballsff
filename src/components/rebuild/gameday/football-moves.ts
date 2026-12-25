@@ -46,8 +46,8 @@ export function ballMove(kind: "juke" | "spin" | "truck" | "dive", m: Man, when:
   // (Arcade: a lot more of each. Which one goes by who he is: the shifty have the footwork, the strong the rest.)
   if (arcadeFootball() && set === undefined) {
     if (kind === "juke") return choose([["juke1", 1], ["juke2", 0.8 + quick * 0.5], ["juke3", 0.35 + quick * 0.5], ["juke4", 0.7 + light * 0.4], ["juke5", 0.5 + quick * 0.4], ["juke6", 0.6 + quick * 0.7], ["juke7", 0.3 + quick * 0.6], ["juke8", 0.9], ["juke9", 0.3 + quick * 0.8], ["juke10", 0.3 + quick * 0.5], ["juke11", 0.25 + light * 0.6]], m.seed, when, last);
-    if (kind === "spin") return choose([["spin1", 1], ["spin2", 0.8 + strong * 0.4], ["spin3", 0.15 + light * quick * 0.8], ["spin4", 0.4 + quick * 0.5], ["spin5", 0.3 + quick * 0.7]], m.seed, when, last);
-    if (kind === "truck") return choose([["truck1", 1], ["truck2", 0.4 + strong * 0.6], ["truck3", 0.4 + strong * 0.6], ["truck4", 0.6 + light * 0.4], ["truck5", 0.6], ["stiff1", near.side ? 0.1 : 0.6], ["stiff3", near.side ? 0.1 : 0.6], ["stiff2", near.side ? 1 : 0], ["stiff4", near.side ? 1 : 0]], m.seed, when, last);
+    if (kind === "spin") return choose([["spin1", 1], ["spin2", 0.8 + strong * 0.4], ["spin3", 0.15 + light * quick * 0.8], ["spin4", 0.4 + quick * 0.5]], m.seed, when, last);
+    if (kind === "truck") return choose([["truck1", 1], ["truck2", 0.4 + strong * 0.6], ["truck3", 0.4 + strong * 0.6], ["truck4", 0.6], ["stiff1", near.side ? 0.1 : 0.6], ["stiff3", near.side ? 0.1 : 0.6], ["stiff2", near.side ? 1 : 0], ["stiff4", near.side ? 1 : 0]], m.seed, when, last);
   }
   if (kind === "juke") return set !== undefined ? (JUKE[set] ?? "juke1") : choose([["juke1", 1], ["juke2", 0.8 + quick * 0.5], ["juke3", 0.35 + quick * 0.7], ["juke4", 0.7 + light * 0.4], ["juke5", 0.5 + quick * 0.4], ["juke6", 0.6 + quick * 0.7]], m.seed, when, last);
   if (kind === "spin") return set !== undefined ? (SPIN[set] ?? "spin1") : choose([["spin1", 1], ["spin2", 0.8 + strong * 0.4], ["spin3", 0.15 + light * quick * 0.8]], m.seed, when, last);
@@ -203,6 +203,11 @@ export function gesture(role: string, side: "o" | "d", m: Man, when: number): st
 }
 /** Locked up with a man: how he fights him. */
 export function lockMove(blocker: boolean, run: boolean, m: Man, when: number, set?: string): string {
+  // (Arcade: each stays in one way of doing it for as long as he has this man, and men side by side seldom pick the same.)
+  if (arcadeFootball() && !set) {
+    if (blocker) return choose(run ? [["blDrive", 1], ["blReach", 0.7], ["blDown", 0.9], ["blClimb", 0.9]] : [["blSet", 1], ["blAnchor", 0.9], ["blHands", 1], ["blSink", 0.8], ["blRide", 0.8], ["blSnatch", 0.8]], m.seed, when);
+    return choose([["ruBull", 0.3 + up(m.pow, 65, 90) * 0.6], ["ruFight", 0.8], ["ruEdge", 0.3 + up(m.agi, 65, 88) * 0.6], ["ruLong", 0.9], ["ruPush", 0.3 + up(m.pow, 65, 90) * 0.7], ["ruDip", 0.3 + up(m.agi, 65, 88) * 0.7], ["ruSlap", 0.8]], m.seed, when);
+  }
   if (blocker) return choose(run ? [["blDrive", 1], ["blReach", 0.8], ["blAnchor", 0.2]] : [["blSet", 1], ["blAnchor", 0.8]], m.seed, when);
   if (set === "bull") return "ruBull";
   return choose([["ruBull", 0.4 + up(m.pow, 65, 90) * 0.8], ["ruFight", 1], ["ruEdge", 0.4 + up(m.agi, 65, 88) * 0.8]], m.seed, when);
@@ -213,9 +218,9 @@ export function rushMove(m: Man, when: number, last: string | undefined, set: st
   if (set !== undefined) return RUSH[set] ?? "rxRip";
   const quick = up(m.agi, 62, 86);
   const strong = up(m.pow, 62, 88);
-  return choose([["rxRip", 1], ["rxSwim", 0.5 + quick * 0.6], ["rxClub", 0.8], ["rxPull", 0.6], ["rxBull", 0.3 + strong * 0.8], ["rxSpin", 0.15 + quick * 0.6]], m.seed, when, last);
+  return choose([["rxRip", 1], ["rxSwim", 0.5 + quick * 0.6], ["rxClub", 0.8], ["rxPull", 0.6], ["rxBull", 0.3 + strong * 0.8], ["rxSpin", 0.15 + quick * 0.6], ["rxHump", arcadeFootball() ? 0.4 + strong * 0.6 : 0], ["rxGhost", arcadeFootball() ? 0.3 + quick * 0.7 : 0]], m.seed, when, last);
 }
-export const beatenMove = (m: Man, when: number, by: string) => (by === "rxBull" ? "bxBack" : choose([["bxTurned", 1], ["bxBack", 0.4]], m.seed, when));
+export const beatenMove = (m: Man, when: number, by: string) => (by === "rxBull" ? "bxBack" : choose([["bxTurned", 1], ["bxBack", 0.4], ["bxKnee", arcadeFootball() ? 0.7 : 0], ["bxLunge", arcadeFootball() ? 0.8 : 0]], m.seed, when));
 
 // ── throwing ────────────────────────────────────────────────────────────────
 const THROW: Record<string, string> = { "": "thOver", quick: "thQuick", sidearm: "thSide", cannon: "thDeep" };
