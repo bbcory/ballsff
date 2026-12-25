@@ -68,6 +68,8 @@ for (let g = 0; g < games; g++) {
   } else b = new WholeThumb(sim, second, makeRng(seed * 31 + 2), ...KIND[B]!);
   if (A === "silent") a.silent = true;
   // (MOVES=0 or 3: how often A makes a dribble move, against how often a good player does.)
+  // (LOBS=1: A throws every lob the moment it is there.)
+  if (process.env["LOBS"]) a.lobs = true;
   if (process.env["MOVES"]) a.moves = Number(process.env["MOVES"]);
   if (B === "silent") b.silent = true;
   if (process.env["STEER"]) a.steers = b.steers = true;

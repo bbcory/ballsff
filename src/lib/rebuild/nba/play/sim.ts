@@ -1094,9 +1094,10 @@ export class HoopSim {
     const reach = dunkReach(t.pl.a, t.pl.ht, t.pl.cx?.f);
     if (reach < (this.arc ? 3 : 4.4) || r > (this.arc ? 19 : 15) || rimDist(e.x, e.y) < 7) return false;
     // Moving at the rim with his man behind him. A big man parked under it with a body on him is not a lob.
-    const hard = stunting(this);
+    // (Also where `stunts` is off, as between two phones: there every lob goes in by itself, and throwing each one won nine games in ten.)
+    const hard = stunting(this) || (this.arc !== null && playing2(this));
     if (this.toward(t) < (hard ? STUNT.going : this.arc ? 0.4 : 0.55)) return false;
-    // (`stunts`: to a man who has cut for it or is out on the break, not to anybody who happens to be near the rim.)
+    // (To a man who has cut for it or is out on the break, not to anybody who happens to be near the rim.)
     if (hard && t.cut <= 0 && !this.breaking()) return false;
     if (!this.beatHisMan(t) || this.openness(t) < (hard ? STUNT.free : -0.35)) return false;
     // And nobody else home to meet him there.

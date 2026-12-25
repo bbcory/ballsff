@@ -119,6 +119,8 @@ export class WholeThumb {
   silent = false;
   /** How often he puts a move on his man, against how often his kind does (0 = never). */
   moves = 1;
+  /** Throws a lob whenever one is on. */
+  lobs = false;
   private up = false;
   private lobAt = 0;
   private away = 0;
@@ -338,6 +340,11 @@ export class WholeThumb {
     // (`read`: he has started a move and sees what comes of it before he does anything else, unless he turns it into another.)
     const mid = s.arc?.rules.read && has && s.arc.tell?.k === "move" && s.arc.tell.e === me.i && !(o === "sharp" && this.now - this.bounced < 9);
     if (mid && !(me.since2 > 40)) return;
+    // (Good at everything, and he throws every lob the moment it is there: the referee's.)
+    if (this.lobs && has && me.act === "idle") {
+      const l = s.side(0).find((m) => m !== me && s.canLob(me, m));
+      if (l) return this.throwIt(l.i);
+    }
     if (s.arcade && this.now < this.busy) return;
     const rim = rimDist(me.x, me.y);
     const ux = (CT.rimX - me.x) / (rim || 1);

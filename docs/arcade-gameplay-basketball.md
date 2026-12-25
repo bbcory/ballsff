@@ -156,6 +156,8 @@ Two people, equal teams, `flow plays stunts read` on, `soft` 3 (the default with
 | Never answering, against a good player | wins 22% | wins 25% |
 | The same without `read` (`soft` 2), good against average | 64% | 74% |
 
+**A good player who also throws every lob the moment it is there** (the referee's test; good on good, no dribble moves, 60 games a line, points a trip): with `stunts`, as in the app, 1.30 against 1.27 without the habit. Without `stunts` every lob goes in by itself: he scored 1.51 and won nine in ten (10 games) until the rule that a man has to have cut for it held there too; now 1.38 against 1.30.
+
 **What a dribble move is worth** (the referee found that it cost points; 60 games a line, feet left to the game). The good attacker's points a trip:
 
 | | Never a move | His usual moves |
