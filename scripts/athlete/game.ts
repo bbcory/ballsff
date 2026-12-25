@@ -2,7 +2,7 @@
 // game.html?kind=dunk&seed=3&to=play-dunks saves 30 frames a second to BB Players/animations/source/shots/film/<to>/.
 // &cam=game uses the game's own camera; &first=5 starts at the sixth. Says how long a frame takes to work out (no drawing).
 import * as THREE from "three";
-import { Court3D } from "@/components/rebuild/nba/gameday/court3d";
+import { arcadeReady, Court3D } from "@/components/rebuild/nba/gameday/court3d";
 import { loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { CT } from "@/lib/rebuild/nba/play/court";
 import { HoopSim, type PPlayer } from "@/lib/rebuild/nba/play/sim";
@@ -14,7 +14,7 @@ const make = () => new HoopSim({ seed: num("seed", 3), off: [], teams: [roster("
 const at: number[] = [];
 { const s = make(); for (let i = 0; s.phase !== "final" && at.length < N + num("first", 0); s.step()) for (; i < s.events.length; i++) { const e = s.events[i]!; if (e.k === "gather" && e.kind === kind) at.push(e.n); } }
 at.splice(0, num("first", 0));
-await loadAthletes("nba");
+await Promise.all([loadAthletes("nba"), arcadeReady()]);
 const cv = document.getElementById("c") as HTMLCanvasElement;
 const court = new Court3D(cv, { c: "#8a1538", c2: "#f4f4f2", ab: "MOR", city: "Morrow", name: "Rams" }, { c: "#1d4f91", c2: "#f4f4f2", ab: "BAY", city: "Bay", name: "Pilots" });
 court.resize(W, H);

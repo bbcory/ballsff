@@ -81,6 +81,10 @@ function Screen({ kit, save }: { kit: Kit; save: CareerSave }): ReactNode {
     return <ContractTalks todo={todo as never} me={me} agent="Dana Cole" team={team} onPick={nothing} onBack={nothing} />;
   }
   if (go === "bye") return <Farewell kit={kit} save={save} vote={{ k: "hof", v: true, n: 91 } as never} colors={colors} onDone={nothing} />;
+  if (go === "drills") {
+    setTimeout(() => [...document.querySelectorAll("button")].find((b) => /^Start$/.test(b.textContent ?? ""))?.click(), 1500);
+    return <CareerApp sport={sport} slot={0} view="home" go={nothing} onExit={nothing} />;
+  }
   if (go === "drill") return <Load<DrillScreenProps> get={drillOf} props={{ id: q.get("id") ?? "spot", player: me, onDone: nothing, onQuit: nothing }} />;
   if (ask) return <Load<GameScreenProps> get={gameOf} props={{ ask, onDone: nothing, onQuit: nothing }} />;
   if (go === "shoot") return <NbaPractice team={6} onClose={nothing} />;

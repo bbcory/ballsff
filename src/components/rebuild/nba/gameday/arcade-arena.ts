@@ -1408,7 +1408,7 @@ export class ArcadeArena {
       : ribbon
         ? [
             [kit.name.toUpperCase(), "a"],
-            ["MAKE SOME NOISE", "b"],
+            [this.o.quiet ? "PUT IN THE WORK" : "MAKE SOME NOISE", "b"],
             [kit.city.toUpperCase(), "a"],
             ["BB SPORTS", "b"],
           ]
