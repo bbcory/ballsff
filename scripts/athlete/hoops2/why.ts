@@ -22,10 +22,11 @@ for (const [seed, list] of by) {
   const last = Math.max(...list.map((l) => l[0])) * 60 + 6;
   for (let f = 0; f < last; f++) {
     sim.step(); court.events(sim, sim.events.splice(0)); court.frame(sim, kits, 1 / 60, 0, false);
-    for (const [t, w] of list) if (Math.abs(f - t * 60) <= 4) {
+    for (const [t, w] of list) if (Math.abs(f - t * 60) <= Number(q.get("n") ?? 4)) {
       const rig = court.rigs[w], ath = rig.ath, e = sim.ents[w], st = ath.strides; ath.root.updateMatrixWorld(true);
       const h = [BI.handp, BI.handn].map((b) => ath.root.worldToLocal(ath.bones[b].getWorldPosition(new THREE.Vector3())).toArray().map((x: number) => x.toFixed(2)).join(" "));
-      lines.push(`${seed}:${t}:${w} f${f} L ${h[0]} | R ${h[1]} | raw L ${raw(ath.pose)[0]} R ${raw(ath.pose)[1]} arm ${Array.from(ath.pose.slice(BI.armp * 4, BI.armp * 4 + 4) as Float32Array).map((x) => x.toFixed(2)).join(" ")} | playing ${ath.playing} k ${ath.one?.k?.toFixed(2)} cut ${!!ath.cut} | stood ${st?.stood} was ${st?.stoodWas} k ${st?.stoodK?.toFixed(2)} | v ${ath.going.toFixed(2)} low ${st?.low?.toFixed(2)} up ${ath.handsUp.toFixed(2)} | want ${JSON.stringify(rig.stood)}`);
+      const hd = ath.bones[BI.head].getWorldPosition(new THREE.Vector3()), hp = ath.bones[0].getWorldPosition(new THREE.Vector3());
+      lines.push(`${seed}:${t}:${w} f${f} head ${hd.toArray().map((x: number) => x.toFixed(2)).join(" ")} hips ${hp.toArray().map((x: number) => x.toFixed(2)).join(" ")} yaw ${rig.yaw.toFixed(2)} bit ${rig.bit?.k} ${(ath.inMove ?? 0).toFixed(2)} ${ath.through.toFixed(2)} | L ${h[0]} | R ${h[1]} | raw L ${raw(ath.pose)[0]} R ${raw(ath.pose)[1]} arm ${Array.from(ath.pose.slice(BI.armp * 4, BI.armp * 4 + 4) as Float32Array).map((x) => x.toFixed(2)).join(" ")} | playing ${ath.playing} k ${ath.one?.k?.toFixed(2)} cut ${!!ath.cut} | stood ${st?.stood} was ${st?.stoodWas} k ${st?.stoodK?.toFixed(2)} | v ${ath.going.toFixed(2)} low ${st?.low?.toFixed(2)} up ${ath.handsUp.toFixed(2)} | want ${JSON.stringify(rig.stood)}`);
     }
   }
 }

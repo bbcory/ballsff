@@ -431,7 +431,8 @@ export class PlaySim {
   private dodgeT = 0;
   private dodgeAt = -9;
   private dodgeCd = 0;
-  private dodgeDir = 1;
+  /** Which way the last one went (the far screen of an online game is not told: quarterback.ts dodgeWay). */
+  dodgeDir = 1;
   private dodges = 0;
   /** Where he was when he slipped a man, and until when the other rushers are still going there. */
   private ghost: { x: number; y: number; until: number } | null = null;

@@ -21,7 +21,7 @@ import { ABOUT, bodyShapes, capGeometry, clothBump, fontOf, hangers, hangParts, 
 import { arcadeFootball, RELEASE } from "@/components/rebuild/athlete/football-set";
 import { catch2, cheer2, COVER_TOP, cut2, drop2, DUO, duo2, lost2, pick2, press2, release2, score2, strip2, swat2, turn2 } from "./football-moves2";
 import { blockers, kickOf, kickWait, runKind, runOf, stance3, type RunKind } from "./football-moves3";
-import { CRADLE, dodgeOf, DRIVEN, dropOf, fakeOf, holdOf, lookOf, PALM, passOf, pocketOf, pumpOf, slideOf, snapOf, stepOf, whiffOf, type Pocket } from "./quarterback";
+import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM, passOf, pastHim, pocketOf, pumpOf, slideOf, snapOf, stepOf, whiffOf, type Pocket } from "./quarterback";
 import { has, likeOf, packsSoon, ready } from "@/components/rebuild/athlete/packs";
 import { ballMove, beatenMove, bobbles, breakMove, CATCH_AT, catchMove, cheer, dropMove, gesture, idle, isFootballMove, LAID_OUT, lockMove, missMove, ONE_HAND, releaseMove, rushMove, scoreMove, staggerMove, stance, swatMove, tackleMove, throwMove, TUCK, WAIST_UP, type Man } from "./football-moves";
 import type { FootballMove } from "../athlete/football-data";
@@ -634,6 +634,9 @@ export class Rig {
   /** Since when, and how he stands in the pocket this down (arcade): how hot it is, his hold, his drop. */
   aimedAt = 0;
   stepped = -9;
+  looked = -9;
+  /** Which way he last slipped a man (1 = right on the field). */
+  slid = 1;
   pocket: { at: Pocket; hold: string; ways: Readonly<Record<string, string>> } | null = null;
   /** Whom his eyes were on, and where from him that was (radians from straight ahead). */
   eyed: { id: string; way: number } | null = null;
@@ -832,7 +835,8 @@ export class Rig {
       // Alive before the snap: everybody breathes, and the quarterback looks the defense over.
       lift = Math.sin(clock * 1.9 + this.stride) * 0.012;
       if (e.role === "QB" && e.side === "o") this.head.rotation.y = Math.sin(clock * 0.9) * 0.55;
-    } else if (this.head.rotation.y !== 0) this.head.rotation.y *= 0.8;
+    } else if (this.eyed && !down && arcadeFootball()) this.head.rotation.y += (clamp(-turn(this.heading, this.eyed.way), -1.1, 1.1) - this.head.rotation.y) * 0.2;
+    else if (this.head.rotation.y !== 0) this.head.rotation.y *= 0.8;
     if (down) {
       // Tackled: he goes over and stays there.
     } else if (beaten) {
@@ -1516,7 +1520,8 @@ export class Rig {
     const fling = !!own && own.id.startsWith("th");
     const giving = own?.id === "qbHand" || own?.id === "qbPitch" || own?.id === "qbSnap" || (!!own && CRADLE.has(own.id));
     const holds = !!own && o.hasBall && !giving && !fling && own.id !== "clSpike" && (!withBall || own.flip === (this.ballArm === 1));
-    const held = !own && !down ? (passer ? { id: this.aiming && arcadeFootball() ? "pkAim" : this.pocket && arcadeFootball() ? this.pocket.hold : this.seed & 1 ? "pkHold1" : "pkHold2", flip: false } : this.held) : null;
+    // (Under one of the passer's own moves his pocket pose stays on: as the move lets go of him the ball is still up where it was.)
+    const held = (!own || (passer && CRADLE.has(own.id))) && !down ? (passer ? { id: this.aiming && arcadeFootball() ? "pkAim" : this.pocket && arcadeFootball() ? this.pocket.hold : this.seed & 1 ? "pkHold1" : "pkHold2", flip: false } : this.held) : null;
     ath.base(held && isFootballMove(held.id) ? held.id : null, held?.flip, (this.seed % 89) / 89, 0.94 + (this.seed % 13) / 100);
     // (Arcade: a pair who are locked up keep the same time: one surges, the other gives.)
     if (arcadeFootball()) {
@@ -2664,20 +2669,21 @@ export class Stage {
     if (aims && !r.aiming) r.aimedAt = this.now;
     const top = Math.hypot(q.vx, q.vy) > 1;
     // (Only when he is doing nothing else: it must never be in the way of a throw or a dodge.)
-    const pump = !aims && r.aiming && !r.doing ? pumpOf(this.now - r.aimedAt) : null;
+    const pump = !aims && r.aiming && (!r.doing || r.doing.startsWith("qbLook")) ? pumpOf(this.now - r.aimedAt) : null;
     if (pump) r.show(pump, { top, in: 0.06, out: 0.2 });
     const step = !aims && !r.doing && q.y < -2.5 && this.now - r.stepped > 1.6 ? stepOf(at, q.vy) : null;
     if (step) {
       r.stepped = this.now;
       r.show(step, { top: true, in: 0.1, out: 0.22 });
     }
-    const eyes = (sim as unknown as { eyes?: string | null }).eyes;
-    const man = eyes ? sim.byId.get(eyes) : undefined;
+    const man = sim.eyes ? sim.byId.get(sim.eyes) : undefined;
     if (!man) return;
     const way = Math.atan2(man.x - q.x, man.y - q.y);
-    if (r.eyed && r.eyed.id !== man.id && !r.doing && !aims) {
-      const id = lookOf(r.eyed.way, way);
-      if (id) r.show(id, { top, in: 0.1, out: 0.2 });
+    // (A finger looks about while it aims, so this has to show then too; pulled across three men in a row it is one look, not three.)
+    const id = r.eyed && r.eyed.id !== man.id && !r.doing && this.now - r.looked > 1 ? lookOf(r.eyed.way, way) : null;
+    if (id) {
+      r.looked = this.now;
+      r.show(id, { top, in: 0.1, out: 0.2, speed: 1.35 });
     }
     r.eyed = { id: man.id, way };
   }
@@ -2829,10 +2835,13 @@ export class Stage {
       // (It has to read in a tenth of a second: straight in, no blend to speak of.)
       const q = this.rigs.get(sim.qb.id);
       if (!q || q.doing.startsWith("th")) return false;
-      const to = (sim as unknown as { dodgeDir?: number }).dodgeDir || Math.sign(sim.qb.vx) || 1;
+      const by = sim.rusher && sim.byId.get(sim.rusher.id);
+      const to = dodgeWay(sim.mirrorArc ? null : sim.dodgeDir, sim.qb.vx, by ? by.x - sim.qb.x : null, sim.qb.x - HALF);
       const { id, flip } = dodgeOf(q.about(sim.qb), when(q), q.last["dodge"], to * Math.cos(q.heading) < 0);
       q.last["dodge"] = id;
-      return q.show(id, { flip, in: 0.04, out: 0.2 });
+      q.slid = to;
+      // (On the move already: his legs keep running under it.)
+      return q.show(id, { flip, in: 0.04, out: 0.2, top: Math.hypot(sim.qb.vx, sim.qb.vy) > 3 });
     }
     if (ev.startsWith("beat:dodge:")) {
       const [, , , by, how] = ev.split(":");
@@ -3362,6 +3371,8 @@ export class Stage {
         this.hands(sim, e, rig, has);
       }
       if (this.real && e.side === "o" && !has && sim.phase === "live" && !sim.mirrorAct && /^(WR|SLOT|TE|RB)/.test(e.role)) this.corners(sim, e, rig);
+      // A rusher the quarterback has slipped: the game holds him where he missed. He is drawn going on by, wide of him, and then back.
+      if (arcadeFootball() && /^wh/.test(rig.doing) && sim.phase === "live") [ox, oy] = pastHim(e.x - sim.qb.x, e.y - sim.qb.y, rig.through, (this.rigs.get(sim.qb.id)?.slid ?? 1) < 0);
       rig.nudge(ox, oy, dt);
       rig.update(e, sim, dt, o.clock, has, party && e.side === partySide && !this.real, this.laid.has(e.id));
     }

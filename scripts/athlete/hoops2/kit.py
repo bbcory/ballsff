@@ -16,7 +16,7 @@ import numpy as np
 import acts, arcade, rim
 from arcade import BALL, Arc, flip, ring, spin
 from bodymath import *
-from hoops import curve, frame, quat
+from hoops import ALONG, PALM, curve, frame, quat
 from rim import BOTH, BOTHUP, X, Y, Z, turns
 
 rim.BALL = acts.BALL = BALL
@@ -200,10 +200,39 @@ def draw(n, keys, right=None, left=None, up=None, wide=0.18, stag=0.05, knees=0.
         m.footing(0.16)
     else:
         m.c[:] = 3
+    if balls:
+        settle(m)
     o = m.done(loop=loop, marks=marks)
     if not marks:
         o.pop("marks", None)
     return o
+
+
+def settle(m):
+    """The ball goes to the hands that have it: a wrist that would not turn as far as it was asked leaves its palm short of the ball."""
+    G, P = fk(m.q, m.h)
+    off, w = np.zeros((m.n, 3)), np.zeros((m.n, 1))
+    for i, s in enumerate("pn"):
+        g, k = G[:, ID["hand" + s]], m.grip[:, i : i + 1]
+        # (As the game has it, athlete.ts palm(): an arcade hand is long and thick.)
+        off += k * (P[:, ID["hand" + s]] + rot(g, ALONG[s] * 0.064 + PALM[s] * (0.024 + 5.2 / 78)) - m.ball)
+        w += k
+    off = off / np.maximum(w, 1e-6) * np.minimum(1, w)
+    m.ball = m.ball + smooth(off, 0.35)
+    # and what is still between them, each hand goes: as it is turned, its elbow on the side it was
+    for i, s in enumerate("pn"):
+        k = smooth(m.grip[:, i : i + 1], 0.35)
+        if k.max() < 0.01:
+            continue
+        f, p = rot(G[:, ID["hand" + s]], ALONG[s]), rot(G[:, ID["hand" + s]], PALM[s])
+        now, sh, el = P[:, ID["hand" + s]], P[:, ID["arm" + s]], P[:, ID["fore" + s]]
+        to = now + (m.ball - f * 0.064 - p * (0.024 + 5.2 / 78) - now) * k
+        # (Never the very end of his reach: that is a plank.)
+        r = to - sh
+        l = np.linalg.norm(r, axis=1, keepdims=True)
+        most = 0.975 * (np.linalg.norm(el - sh, axis=1, keepdims=True) + np.linalg.norm(now - el, axis=1, keepdims=True))
+        to = sh + r * np.minimum(1, np.maximum(most, np.linalg.norm(now - sh, axis=1, keepdims=True)) / np.maximum(l, 1e-6))
+        Arc.arm(m, s, to, same_side(quat(frame(f, p))[:, None])[:, 0], norm(el - (sh + now) / 2))
 
 
 def free(m, s, keys):
