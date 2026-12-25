@@ -1,3 +1,5 @@
+import type { InkWhere } from "@/lib/rebuild/ink";
+
 /**
  * The arcade look's tattoos, as data: a sheet of small drawings (scripts/athlete/flash.ts draws them, all made up here) and
  * how they are laid on an arm, a leg, his neck or his chest. A sleeve is many drawings with a soft background round them,
@@ -76,24 +78,36 @@ export function inkSpec(id: string | undefined, place: (typeof INK_AT)[number]):
 }
 export const inkFills = FILLS;
 
-/** A real player's ink when all that is known is which arms have some: his own mix, always the same for him. Made up, nobody's real tattoos. */
-export function inkFor(sides: "none" | "left" | "right" | "both", seed: number): Record<string, string> {
-  if (sides === "none") return {};
+/**
+ * A real player's ink: his own mix, always the same for him. Made up, nobody's real tattoos. `where` says how much is known: which
+ * arms have some, or (ink.ts) how much is on each place, and then nothing is put anywhere else.
+ */
+export function inkFor(where: "none" | "left" | "right" | "both" | InkWhere, seed: number): Record<string, string> {
+  if (where === "none") return {};
   const r = (k: number) => (hash(`${seed}/${k}`) % 1000) / 1000;
   const of = (k: number) => (r(k) < 0.45 ? "mix" : KINDS[1 + Math.floor(r(k + 40) * (KINDS.length - 1))]!.k);
-  const fill = r(1) < 0.4 ? 0 : r(1) < 0.55 ? 1 : r(1) < 0.7 ? 3 : r(1) < 0.82 ? 2 : r(1) < 0.9 ? 4 : 5;
+  // (Mostly shaded behind the drawings. Never the dark one, 4: at game distance it is a black arm, not a tattooed one.)
+  const fill = r(1) < 0.7 ? 0 : r(1) < 0.83 ? 3 : r(1) < 0.94 ? 2 : 1;
   const own = (k: number) => `#${hash(`${seed}:${k}`) % 997}`;
   const arm = (k: number) => {
     const t = r(k);
-    if (t < 0.42) return `s-${of(k + 1)}-${fill}${own(k)}`;
-    if (t < 0.56) return `u-${of(k + 1)}-${fill}${own(k)}`;
-    if (t < 0.7) return `l-${of(k + 1)}-${fill}${own(k)}`;
-    if (t < 0.93) return `m-${of(k + 1)}-5${own(k)}`;
+    if (t < 0.6) return `s-${of(k + 1)}-${fill}${own(k)}`;
+    if (t < 0.7) return `u-${of(k + 1)}-${fill}${own(k)}`;
+    if (t < 0.8) return `l-${of(k + 1)}-${fill}${own(k)}`;
+    if (t < 0.95) return `m-${of(k + 1)}-5${own(k)}`;
     return PATTERNS[6 + Math.floor(r(k + 2) * 10)]!.v;
   };
   const out: Record<string, string> = {};
-  if (sides !== "right") out["armL"] = arm(10);
-  if (sides !== "left") out["armR"] = arm(20);
+  if (typeof where !== "string") {
+    const kinds = { full: "s", upper: "u", lower: "l", few: "m" } as const;
+    INK_AT.forEach((at, i) => {
+      const much = where[at as keyof InkWhere];
+      if (much) out[at] = `${kinds[much]}-${of(50 + i)}-${much === "few" ? 5 : fill}${own(50 + i)}`;
+    });
+    return out;
+  }
+  if (where !== "right") out["armL"] = arm(10);
+  if (where !== "left") out["armR"] = arm(20);
   if (r(2) < 0.16) out["neck"] = `m-${of(30)}-5${own(3)}`;
   if (r(4) < 0.2) out[r(5) < 0.5 ? "legL" : "legR"] = r(6) < 0.5 ? `m-${of(31)}-5${own(4)}` : `x-${FLASH[Math.floor(r(7) * 112)]!.v}`;
   if (r(8) < 0.3) out["chest"] = `m-${of(32)}-5${own(5)}`;
