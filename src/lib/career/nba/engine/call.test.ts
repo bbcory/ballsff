@@ -38,8 +38,8 @@ describe("calling for the ball (arcade)", () => {
   it("an open man who calls for it gets it, whatever his teammate is doing, and at once", () => {
     // (Before this, 1 call in 56 was answered.)
     for (const chem of [15, 60, 95]) {
-      const c = calls(chem, 6);
-      expect(c.n).toBeGreaterThan(12);
+      const c = calls(chem, 12);
+      expect(c.n).toBeGreaterThan(20);
       expect(c.open, `chem ${chem}`).toBeGreaterThan(0.85);
       expect(c.wait, `chem ${chem}`).toBeLessThan(36);
     }
