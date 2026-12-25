@@ -208,7 +208,8 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
       gone = true;
       if (o.two) from = stood();
       if (o.then && !o.go) ath.play(o.then as never, undefined, { mirror: o.mirror });
-      else ath.quit(0.2);
+      // (Off the floor he is given longer, as the game gives him: player3d.ts.)
+      else ath.quit(/^(bk|pf)_/.test(id) ? 0.4 : 0.2);
     }
     let [ml, mf] = [vl, vf];
     if (o.go) {
@@ -236,7 +237,7 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
     else {
       // (player3d.ts: a finish turns him as drawn from a tenth of a second in, and a dribble move whips his arms as drawn.)
       const own = !gone && t > 0 && !!ath.playing;
-      ath.turning = own && /^[dl]_/.test(id) && t > (id.startsWith("l_spin") ? 0 : 0.1);
+      ath.turning = own && (/^(bk|pf)_/.test(id) || (/^[dl]_/.test(id) && t > (id.startsWith("l_spin") ? 0 : 0.1)));
       ath.soft = !(own && (/^m_/.test(id) || (/^[dl]_/.test(id) && t > 0.1)));
     }
     turned = !!ath.playing;
@@ -452,7 +453,9 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
     // (Off his feet at the end: he stays there, and nobody cuts a fall short.)
     if (!down) for (const cut of [0.2, 0.5, 0.8]) {
       take(play(three[1]!, m.id, { ...o, mirror: false, cut }));
-      if (!m.two) take(play(three[1]!, m.id, { ...o, mirror: true, cut, then: other }));
+      // (Only a whistle ends a fall early, and after one he just gets up: he is never straight into something else from the floor.)
+      const fell = /^(bk|pf)_/.test(m.id);
+      if (!m.two) take(play(three[1]!, m.id, { ...o, mirror: true, cut, ...(fell ? {} : { then: other }) }));
     }
     const slide = Math.max(...slides);
     // The moment that is most its own, and the nearest anybody else comes to it.
