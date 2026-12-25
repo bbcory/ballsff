@@ -1,6 +1,6 @@
 /**
  * Which real players have tattoos anybody can see: league id · where and how much, never what they are (Dec 25, 2026).
- *   left arm, right arm (s full sleeve, u upper, l lower, m a few, 0 none), then n neck, c top of the chest, L/R that leg.
+ *   left arm, right arm (d full and dark, s full sleeve, u upper, l lower, m a few, 0 none), then n neck, c top of the chest, L/R that leg.
  * Made by scripts/rebuild-nfl/looks/ink.ts from ink.txt, where the names are. Change it there. No line = no tattoos.
  */
 export const NBA_INK = `
@@ -15,7 +15,7 @@ export const NBA_INK = `
 3032979 ss
 3064290 us
 3133603 ss
-3134907 ssnc
+3134907 ddnc
 3136193 mm
 3155526 mm
 3155535 m0
@@ -23,7 +23,7 @@ export const NBA_INK = `
 3442 ss
 3907497 ss
 3907823 uu
-3908845 ss
+3908845 dd
 3913176 ssnc
 3978 ss
 4065648 uu
@@ -52,7 +52,7 @@ export const NBA_INK = `
 4396818 ss
 4396971 mm
 4397040 mm
-4397136 ss
+4397136 dd
 4397140 ss
 4397882 ss
 4431671 mm
@@ -121,7 +121,7 @@ export const NFL_INK = `
 33055 mm
 33077 0scR
 33288 ll
-33307 ssnc
+33307 ddnc
 33676 00n
 33872 ss
 33874 ss
@@ -132,7 +132,7 @@ export const NFL_INK = `
 34796 00c
 34837 ssnc
 34844 00c
-34973 ssnc
+34973 ddnc
 35133 ssn
 35237 00n
 35253 ss
