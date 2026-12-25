@@ -284,8 +284,10 @@ def make(part=0, of=1):
             continue
         p = os.path.join(d, f"arc-{k}-{hashlib.sha1((base + s).encode()).hexdigest()[:12]}.pkl")
         if not os.path.exists(p):
-            with open(p, "wb") as o:
-                pickle.dump(f(), o)
+            v = f()
+            with open(p + ".part", "wb") as o:
+                pickle.dump(v, o)
+            os.replace(p + ".part", p)
         out[k] = pickle.load(open(p, "rb"))
     if part == 0 or of == 1:
         out = {**{k: [v] for k, v in carry.make().items() if k not in MOVES and k != "run"}, **out}

@@ -108,7 +108,7 @@ def act(n, keys, vel=None, loop=False, soft=1.0, yaw=0.0, knees=0.16, tight=1.0,
             if K_ in p:  # (place, fingers, palm, elbow, from, to) in his own space
                 at_, fi, pa, el, a, b = p[K_]
                 x = np.array([SGN[s], 1, 1])
-                w = [(a - 3, 0), (a, 1), (b, 1), (b + 4, 0)] if a > 0 else ([(0, 1), (b, 1), (b + 4, 0)] if b < n else [(0, 1)])
+                w = [(a - min(6, a), 0), (a, 1), (b, 1), (b + 6, 0)] if a > 0 else ([(0, 1), (b, 1), (b + 4, 0)] if b < n else [(0, 1)])
                 m.hand(s, [(0, tuple(np.array(at_) * x))], [(0, tuple(np.array(fi, float) * x))], [(0, tuple(np.array(pa, float) * x))], [(0, tuple(np.array(el, float) * x))], w)
     m.head([(i, tuple(T["eye"][i])) for i in range(n)], 0.9)
     return m
