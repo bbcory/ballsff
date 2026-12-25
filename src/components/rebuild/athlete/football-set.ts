@@ -9,7 +9,7 @@ import { FOOTBALL, FOOTBALL_FILE, type FootballMove } from "./football-data";
 export type SetMove = FootballMove | ArcadeMove;
 type Rows = Readonly<Record<string, readonly [number, number, 1?]>>;
 let on: boolean | null = null;
-export const arcadeFootball = () => (on ??= arcadeOn() && new URLSearchParams(location.search).get("newmoves") === "1");
+export const arcadeFootball = () => (on ??= arcadeOn());
 export const footballRows = (): Rows => (arcadeFootball() ? ARCADE : FOOTBALL);
 export const footballFile = () => (arcadeFootball() ? `arcade-football-${ARCADE_FILE}` : `football-${FOOTBALL_FILE}`);
 /** The frame the ball leaves his hand in a throw. */
