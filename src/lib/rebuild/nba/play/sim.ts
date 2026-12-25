@@ -2521,7 +2521,19 @@ export class HoopSim {
       for (let j = i + 1; j < es.length; j++) {
         const a = es[i]!;
         const b = es[j]!;
-        if (a.down || b.down) continue;
+        if (a.down || b.down) {
+          // A man on the floor takes up room: the others go round him, all but the one with the ball, whose lane is open.
+          const up = a.down ? b : a;
+          const him = a.down ? a : b;
+          if (up.down || up.shot || this.ball.holder === up.i || (this.ball.state === "pass" && this.ball.to === up.i)) continue;
+          const [gx, gy] = [up.x - him.x, up.y - him.y];
+          const r = Math.hypot(gx, gy);
+          if (r >= PLAYS2.room || r < 0.001) continue;
+          const out = Math.min(PLAYS2.room - r, 0.3);
+          up.x += (gx / r) * out;
+          up.y += (gy / r) * out;
+          continue;
+        }
         // (`flow`: nobody is in the way of the man going for the ball in the net.)
         const out = this.arc?.out;
         if (out && !out.taken && (out.by === a.i || out.by === b.i)) continue;

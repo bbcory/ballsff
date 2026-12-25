@@ -31,8 +31,13 @@ export const PLAYS2 = {
   reach: 4.3,
   /** What each man who is home takes off going up through him (the second a little less, and no more than two). */
   through: 0.21,
+  /** Room a man on the floor takes up (feet from the middle of him). */
+  room: 3.4,
   /** Most men dunked on keep their feet. */
-  laid: 0.24,
+  laid: 0.36,
+  /** How far to the side of his path counts as beside him (0 to 1), and how long a run-up is a fast one (feet). */
+  beside: 0.8,
+  long: 9,
   flat: 84,
   sat: 62,
   spun: 40,
@@ -155,8 +160,13 @@ export function poster(sim: HoopSim, e: Ent): number | undefined {
   const l = Math.hypot(ux, uy) || 1;
   const rx = CT.rimX - d.x;
   const ry = CT.rimY - d.y;
-  const under = (ux * rx + uy * ry) / (l * (Math.hypot(rx, ry) || 1));
-  const how: Fell = d.jump > 0 ? (under > 0.35 ? "carried" : "flat") : Math.abs(ux) / l > 0.75 ? "spun" : "sat";
+  // How it goes is where he was against the way the dunker came, and how fast that was: beside him he is spun off; in front of a man at full
+  // speed he is carried along under the rim; up there with him he comes down flat; standing there he is sat down.
+  const [gx, gy] = [CT.rimX - (e.shot?.gx ?? e.x), CT.rimY - (e.shot?.gy ?? e.y)];
+  const run = Math.hypot(gx, gy) || 1;
+  const beside = Math.abs(ux * gy - uy * gx) / (l * run);
+  const ahead = (ux * gx + uy * gy) / (l * run);
+  const how: Fell = beside > PLAYS2.beside ? (d.jump > 0 && run > PLAYS2.long ? "flat" : "spun") : ahead > 0 && run > PLAYS2.long ? "carried" : d.jump > 0 ? "flat" : "sat";
   putDown(sim, d, e, how, PLAYS2[how as "flat"], how === "carried" ? rx : ux, how === "carried" ? ry - 2 : uy, how === "flat" ? 10 : how === "carried" ? 8 : 6);
   return d.i;
 }
