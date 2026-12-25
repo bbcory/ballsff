@@ -97,6 +97,8 @@ function lineOf(id: string): string[] | undefined {
 }
 /** His look was read by eye, so his photo has nothing to add. */
 export const knownLook = (id: string) => !!lineOf(id);
+/** The notes on his line (m strong, s soft, …), or null when he has none. */
+export const lineNote = (id: string) => (lineOf(id) ? (lineOf(id)![3] ?? "") : null);
 
 /** What a photo can tell about somebody who has no line (looks.ts reads it). */
 export interface PhotoLook {

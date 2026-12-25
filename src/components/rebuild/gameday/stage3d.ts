@@ -31,6 +31,7 @@ import { Pace, savedTier, saveTier, TIERS } from "./pace";
 import { buildStadium, type Stadium } from "./stadium3d";
 import type { Arena } from "./arcade-stadium";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { footballLook } from "@/lib/rebuild/play/looks";
 
 /** The arcade field and stadium (docs/arcade-style.md). It only comes down for somebody who has that look switched on. */
 let arcade: typeof import("./arcade-stadium") | null = null;
@@ -379,8 +380,9 @@ export class Rig {
     const g = bodyShapes();
     this.big = e.role.startsWith("OL") || e.role.startsWith("DL");
     this.stride = (strHash(e.id) % 628) / 100;
-    // A created player is himself; anybody else keeps a tone of his own.
-    const skin = look ? parseInt(look.skin.slice(1), 16) : (SKIN[strHash(e.p.n) % SKIN.length] as number);
+    // A created player is himself, a real one looks like himself (looks.ts); on the plain model everybody keeps a tone of his own.
+    const his = !look && arcadeOn() ? footballLook(e.p) : null;
+    const skin = look || his ? parseInt((look ?? his!).skin.slice(1), 16) : (SKIN[strHash(e.p.n) % SKIN.length] as number);
     this.seed = strHash(e.id);
     const paint = { ...m.paint, skin: `#${skin.toString(16).padStart(6, "0")}` };
     // His own build: weight picks the body, height scales it.
@@ -405,10 +407,11 @@ export class Rig {
       if (heroReady(level, true)) {
         // The modelled man, helmet and all, in one mesh.
         const c = m.paint;
-        const ap = appearanceOf({ id: e.id, ht: e.p.ht || 73, wt, look: { skin: paint.skin, ...(look?.hair ? { hair: look.hair as never } : {}), ...(look?.hero ? { hero: look.hero } : {}) } });
+        const ap = appearanceOf({ id: e.id, ht: e.p.ht || 73, wt, look: { skin: paint.skin, ...(look?.hair ? { hair: look.hair as never } : {}), ...(look?.hero ? { hero: look.hero } : his ? { hero: his.hero } : {}) } });
         const last = lastOf(e.p.n).toUpperCase();
-        const tint = !look && this.seed % 3 === 0;
-        this.man = makeHero(ath, { ap, build, gear: {}, level, seed: this.seed, kit: { body: c.jersey, edge: c.trim, ink: c.ink, word: "", num: e.p.j ?? "", name: last, shoe: c.shoe, accent: c.trim, sole: "#e4e6ea", sock: c.sock, side: strHash(c.jersey + c.trim) % 5 }, football: { pants: c.pants, stripe: c.stripe, sock: c.sock, glove: c.glove, bare: c.glove === paint.skin, helmet: m.helmet.map!.image as HTMLCanvasElement, cage: `#${(m.cage as THREE.MeshStandardMaterial).color.getHexString()}`, visor: tint ? "#0b0d12" : null, ink: c.ink, outline: c.outline } });
+        const tint = his ? his.visor : !look && this.seed % 3 === 0;
+        const bare = his?.bare || c.glove === paint.skin;
+        this.man = makeHero(ath, { ap, build, gear: {}, level, seed: this.seed, kit: { body: c.jersey, edge: c.trim, ink: c.ink, word: "", num: e.p.j ?? "", name: last, shoe: c.shoe, accent: c.trim, sole: "#e4e6ea", sock: c.sock, side: strHash(c.jersey + c.trim) % 5 }, football: { pants: c.pants, stripe: c.stripe, sock: c.sock, glove: bare ? paint.skin : c.glove, bare, helmet: m.helmet.map!.image as HTMLCanvasElement, cage: `#${(m.cage as THREE.MeshStandardMaterial).color.getHexString()}`, visor: tint ? "#0b0d12" : null, ink: c.ink, outline: c.outline } });
         this.modelled = true;
         footballCloth(ath.root);
       } else {
