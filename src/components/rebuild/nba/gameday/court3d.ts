@@ -1395,6 +1395,10 @@ export class Court3D {
     if (ev.k === "pass") {
       const to = sim.ents[ev.to];
       this.rigs[ev.e]?.act("pass", to ? this.tmp.set(this.wx(to.x), 4, this.wz(to.y)) : undefined, sim.ents[ev.e]?.pl.cx?.an?.["pass"] ?? (ev.lob && arcadeMoves() ? "lob" : undefined), ev.n);
+    } else if (ev.k === "glass") {
+      this.rigs[ev.e]?.act("pass", this.tmp.set(this.wx(ev.x), ev.z, this.wz(ev.y)), "glass", ev.n);
+    } else if (ev.k === "lob") {
+      if (ev.how === "blown" || ev.how === "tipped") this.rigs[ev.e]?.blows();
     } else if (ev.k === "reach") {
       // (Arcade rules: with a spot to throw himself at, it is the lane he goes for and not the ball in a hand.)
       const go = sim.arc ? sim.ents[ev.e]?.dash : null;
@@ -1650,6 +1654,7 @@ export class Court3D {
       cx.out = out && out.by === i ? { t: out.t, taken: out.taken } : null;
       cx.onBall = cx.guard && holder >= 0 && e.man === holder;
       cx.incoming = b.state === "pass" && b.to === i && b.pT > 0 ? clamp(b.pt / b.pT, 0, 1) : -1;
+      cx.lob = b.lob;
       // (A man who is going to pick it off has his hands out for it too, in the last of it.)
       if (arcadeMoves() && b.state === "pass" && b.pick === i && b.pT > 0) {
         const u = b.pt / b.pT / Math.max(0.05, b.pickAt);
