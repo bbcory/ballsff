@@ -1,4 +1,5 @@
 // The game that never stops, and the ways men run in it: every time somebody starts one of them (runs.ts), eight pictures of him.
+// &re=^(bk|pf) only those (the falls are in here too).
 // flow.html?s=60&seed=3&each=2&gap=6&save=x : `each` of every kind, one row each. Then the counts in window.runs. Cut out of what the phone shows, &big=2 times as fine.
 import * as THREE from "three";
 import { arcadeReady, Court3D } from "@/components/rebuild/nba/gameday/court3d";
@@ -13,12 +14,26 @@ const roster = (tag: string): PPlayer[] => [0, 1].flatMap((b) => POS.map((p, k) 
 const { loadHero } = await import("@/components/rebuild/athlete/hero");
 await Promise.all([loadAthletes("nba"), arcadeReady(), loadHero(1), loadHero(2)]);
 const { want } = await import("@/components/rebuild/athlete/packs");
-await Promise.all(["runs", "defense", "reads", "offball", "cheer", "dunks", "layups", "jumpers", "passes", "dribble", "handle"].map((p) => want(`nba-${p}` as never)));
+await Promise.all(["falls", "runs", "defense", "reads", "offball", "cheer", "dunks", "layups", "jumpers", "passes", "dribble", "handle"].map((p) => want(`nba-${p}` as never)));
 const kits = [{ c: "#8a1538", c2: "#f4f4f2", ab: "MOR", city: "Morrow", name: "Rams" }, { c: "#1d4f91", c2: "#f4f4f2", ab: "BAY", city: "Bay", name: "Pilots" }] as const;
 const cv = document.getElementById("c") as HTMLCanvasElement, court = new Court3D(cv, kits[0], kits[1]);
 court.resize(PW * BIG, PH * BIG);
 const c3 = court as any;
-const s = new HoopSim({ seed: num("seed", 3), off: [], teams: [roster("h"), roster("a")], mode: "game", quarter: num("q", 4), human: [false, false], arcade: { flow: true } } as never);
+const game = (seed: number) => new HoopSim({ seed, off: [], teams: [roster("h"), roster("a")], mode: "game", quarter: num("q", 4), human: [false, false], arcade: { flow: true, plays: true, stunts: true } } as never);
+// &find=20: looks through that many games without drawing them for somebody put on the floor -> window.found (seed, second, how).
+if (q.has("find")) {
+  const found: string[] = [];
+  for (let seed = num("seed", 1); seed < num("seed", 1) + num("find", 20); seed++) {
+    const g = game(seed);
+    while (g.n < num("s", 300) * 60 && g.phase !== "final") g.step();
+    for (const e of g.events as { k: string; n: number; how?: string }[]) if (e.k === "down" && e.how !== "stumble") found.push(`${seed}:${Math.round(e.n / 60)}:${e.how}`);
+    await new Promise((ok) => setTimeout(ok));
+  }
+  (window as any).found = found;
+  document.title = "done";
+  throw new Error("only looking");
+}
+const s = game(num("seed", 3));
 interface Row { k: string; i: number; f0: number; shots: ImageBitmap[]; say: string }
 const made: { f: number; i: number; kind: string; bit: string; fast: number; did: string }[] = [], ends: Record<string, number> = {}, rows: Row[] = [], count: Record<string, number> = {}, secs: Record<string, number> = {}, was: string[] = [];
 let seen = 0;
@@ -36,11 +51,11 @@ for (let f = 0; f < num("s", 60) * 60 && s.phase !== "final"; f++) {
     r.shots.push(await createImageBitmap(cv, Math.round((v.x + 1) / 2 * PW * BIG - W / 2), Math.round((1 - v.y) / 2 * PH * BIG - H / 2), W, H));
   }
   s.ents.forEach((e, i) => {
-    const r = c3.rigs[i], on: string = r.ath?.playing ?? "", k: string = on.startsWith("er_") ? on : r.why?.why ?? "";
+    const r = c3.rigs[i], on: string = r.ath?.playing ?? "", k: string = r.fell ? r.fell.own : on.startsWith("er_") ? on : r.why?.why ?? "";
     if (k) secs[k] = (secs[k] ?? 0) + 1 / 60;
     if (k && k !== was[i]) {
       count[k] = (count[k] ?? 0) + 1;
-      if (f > num("from", 5) * 60 && rows.filter((x) => x.k === k).length < EACH) rows.push({ k, i, f0: f, shots: [], say: `${k} ${(f / 60).toFixed(1)}s man ${i} ${r.going.toFixed(0)} ft/s` });
+      if (f > num("from", 5) * 60 && new RegExp(q.get("re") ?? ".").test(k) && rows.filter((x) => x.k === k).length < EACH) rows.push({ k, i, f0: f, shots: [], say: `${k} ${(f / 60).toFixed(1)}s man ${i} ${r.going.toFixed(0)} ft/s` });
     }
     if (was[i] && !k) { const b = r.toLocal(c3.ctx.ball, new THREE.Vector3()); const why = r.going < 10.5 ? "slow" : e.shot || e.jump > 0 || e.stun > 0 ? "busy" : Math.abs(Math.atan2(b.x, b.z)) < 0.6 ? "faces it" : s.ball.holder === i ? "has it" : c3.ctx.dead ? "dead" : s.ball.state !== "held" ? s.ball.state : "other"; ends[why] = (ends[why] ?? 0) + 1; }
     was[i] = k;
