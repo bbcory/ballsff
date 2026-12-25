@@ -5,7 +5,7 @@ from act import *
 from atackle import GROUNDED, PI2, carrier, fight, into, tackler
 from tackle import OFF
 
-MOVES = dict(tkGang3=(None, "tkGang1", "Caught from behind, finished from the side"))
+MOVES = {}
 RUNNING = dict(t=(0.55, 0, 0), b=(0.15, 0, 0), l=(0.25, 0.70, 0.24), r=(0.25, 0.70, 0.24), eye=(0, 0.7, 4))
 FLAT = dict(p=(0.12, 0.06, -0.48, 1.40, 0.1), n=(0.12, 0.06, -0.48, 1.40, 0.1))
 
@@ -109,6 +109,21 @@ def tkFlipOver():
     b = into(tackler(54, 1.6, (0.02, 0.44), PI2, 0.80, 0.36, "waist"), ("wrap", [(0, 0), (4, 0), (12, 0.6)]))
     return fight([a, b], [OFF(1, 1), OFF(7, 3)], [[(0, 0.25), (8, 0.14), (26, 0.05), (38, 0.006)], [(0, 0.4), (14, 0.2), (32, 0.04), (42, 0.006)]],
                  shoves=[(0, 1, 6, (0, 15, 5), ["footp", "footn", "shinp", "shinn", "thighp", "thighn"]), (0, 1, 6, (0, -2, 7), ["chest", "neck", "top", "armp", "armn"])], size=[1, 1.3])
+
+
+@one("tkGang1", "Caught from behind, finished from the side", hit=True)
+def tkGang3():
+    n = 54
+    a = into(carrier(n, 2.2), ("long", [(0, 0), (7, 0), (17, 1)]))
+    b = into(tackler(n, 2.7, (0.03, -0.35), 0.0, 0.45, 0.45, "waist"), ("waist", [(0, 0), (4, 0), (9, 1)]))
+    # (The second one comes in tall, arms up and well off his own knees.)
+    c = into(tackler(n, 2.4, (-0.46, 0.10), PI2 * 0.52, 0.20, 0.49, up=0.10), ("wrap", [(0, 0), (6, 0), (10, 0.5)]), ("long", [(0, 0), (9, 0), (17, 1)]))
+    # (He goes down stretched out over the two of them, arms on in front of him.)
+    for sd, x in (("p", 1), ("n", -1)):
+        c.arm(sd, [(0, (x * 0.20, 0.92, 0.26))], [(0, (0, 0.6, 0.8))], [(0, (-x * 0.3, -0.7, 0.6))], [(0, (x * 0.8, -0.4, -0.4))], [(0, 0), (10, 0), (18, 1), (n - 1, 1)])
+    return fight([a, b, c], [OFF(4), OFF(3), OFF(6)], [[(0, 0.2), (10, 0.07), (32, 0.03), (40, 0.006)]] + [GROUNDED] * 2,
+                 grips=[(1, "handp", 0, "hips", 0.125, 2, 34), (1, "handn", 0, "hips", 0.125, 2, 34), (2, "handp", 0, "chest", 0.14, 7, 16), (2, "handn", 0, "chest", 0.14, 7, 16)],
+                 shoves=[(1, 3, 12, (0, -4, 3), None), (2, 7, 14, (5, -4, 1), None)], size=[1, 1.1, 1.05])
 
 
 # ── more ways down ──────────────────────────────────────────────────────────
