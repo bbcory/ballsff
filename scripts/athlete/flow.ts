@@ -34,6 +34,7 @@ if (q.has("find")) {
   throw new Error("only looking");
 }
 const s = game(num("seed", 3));
+const pin: Record<number, [number, number]> = {};
 // &pair=flat|sat|spun|carried: looks ahead for those, and films both men from &pre=24 steps before he goes down.
 const pairs: { n: number; e: number; by: number; how: string }[] = [];
 if (q.has("pair")) {
@@ -41,7 +42,7 @@ if (q.has("pair")) {
   while (g.n < num("s", 60) * 60 && g.phase !== "final") g.step();
   for (const e of g.events as unknown as { k: string; n: number; e: number; by: number; how: string }[]) {
     // (&pair=glass, or lob-slam, lob-lay, lob-blown, lob-tipped: one man, whoever takes it.)
-    const how = e.k === "down" ? e.how : e.k === "glass" ? "glass" : e.k === "lob" ? `lob-${e.how}` : "";
+    const how = e.k === "down" ? String(e.how) : e.k === "glass" ? "glass" : e.k === "lob" ? `lob-${e.how}` : "";
     if (how && new RegExp(`^(${q.get("pair")!})$`).test(how)) pairs.push({ n: e.n, e: e.e, by: e.k === "down" ? e.by : e.e, how });
   }
 }
@@ -50,6 +51,8 @@ const made: { f: number; i: number; kind: string; bit: string; fast: number; did
 let seen = 0;
 for (let f = 0; f < num("s", 60) * 60 && s.phase !== "final"; f++) {
   s.step();
+  // (&hold=1: the man who did it stays where he is for a moment, as a person might. Only the first of them is the real game after that.)
+  if (q.has("hold")) for (const p of pairs) if (s.n >= p.n && s.n < p.n + 45) { const e = s.ents[p.by]!; [e.x, e.y] = pin[p.n] ??= [e.x, e.y]; e.vx = e.vy = 0; }
   const fresh = s.events.slice(seen); seen = s.events.length;
   court.events(s, fresh);
   for (const ev of fresh) if (ev.k === "make") made.push({ f, i: ev.e, kind: ev.kind, bit: c3.rigs[ev.e].bit?.k ?? "none", fast: -1, did: "" });
