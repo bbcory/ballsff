@@ -15,14 +15,14 @@ export function handleOf(id: string, n: number): string {
 }
 
 /** The dribble moves for each thing the game can call for. `cross`: the ones that take the ball to his other hand. */
-const CROSS = ["m_cross", "m_xlow", "m_xwide", "m_shammy", "m_inoutcross"] as const;
+const CROSS = ["m_cross", "m_xlow", "m_xwide", "m_shammy"] as const;
 const MOVES: Record<Exclude<MoveKind, "spin">, readonly string[]> = {
   // (Going the way of the hand he has it in, there is nothing to cross: he sells it and stays.)
-  cross: ["m_inout", "m_inoutlow", "m_xdouble", "m_xtween"],
+  cross: ["m_inout", "m_inoutlow", "m_xdouble", "m_half"],
   between: ["m_between", "m_tweenlow", "m_tween3"],
   behind: ["m_behind", "m_behindlow", "m_btbcross"],
-  inout: ["m_inout", "m_inoutlow", "m_inoutcross"],
-  hesi: ["m_hesi", "m_stutter", "m_lookoff"],
+  inout: ["m_inout", "m_inoutlow", "m_half"],
+  hesi: ["m_hesi", "m_stutter", "m_lookoff", "m_hop"],
   back: ["m_back", "m_snatch", "m_backtween"],
   burst: ["m_push", "m_jab"],
 };

@@ -20,6 +20,7 @@ import { arcadeMoves, Athlete, BI, bodyOf, Drive, fromStanding, hostOf, infoOf, 
 import { BONES, type Move } from "@/components/rebuild/athlete/athlete-data";
 import { plainFinish, type Finish } from "./finishes";
 import { boardOf, contestOf, EMOTES, emoteOf, HANDS, passOf, stanceOf } from "./acts";
+import { ready } from "@/components/rebuild/athlete/packs";
 import { dribbleOf, handleOf } from "./handle";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { heroReady, makeHero } from "@/components/rebuild/athlete/hero";
@@ -1470,7 +1471,7 @@ export class Rig {
     const swing = this.real ? clamp(dy * K(11), -11 * dt - (snap ? 9 : 0), 11 * dt + (snap ? 9 : 0)) : dy * K(16);
     this.yaw += swing;
     this.toTurn = dy - swing;
-    this.root.position.set(wx + this.slipX, high, wz + this.slipZ);
+    this.root.position.set(wx + this.slipX + this.aside.x, high, wz + this.slipZ + this.aside.z);
     this.root.rotation.y = this.yaw;
     this.cos = Math.cos(this.yaw);
     this.sin = Math.sin(this.yaw);
@@ -2572,6 +2573,8 @@ export class Rig {
   private now: Finish | null = null;
   /** How high he is, which is what the game says except while he hangs on the rim, and how far off his spot that has him. */
   up = 0;
+  /** How far aside he is drawn, so wide men don't stand inside each other (room.ts; feet). */
+  readonly aside = { x: 0, z: 0 };
   private slipX = 0;
   private slipZ = 0;
   private rimHold: { t: number; T: number; x: number; z: number; yaw: number; low: number; v: number; from: number } | null = null;
@@ -2921,7 +2924,7 @@ export class Rig {
     const v = Math.hypot(vf, vl);
     this.going = v;
     ath.sink = s || this.up > 0.05 || e.stun > 0 ? 0 : ball ? 0.016 + mv + 0.012 * (1 - clamp(v / 14, 0, 1)) : guard && !cx.dead ? 0.012 : live && !cx.dead ? 0.022 * clamp(v / 4, 0, 1) * (1 - clamp(v / 15, 0, 1)) + 0.006 : 0.004;
-    ath.move({ dt, vf: vf / H, vl: vl / H, af: this.acf / H, al: this.acr / H, low: low && !cx.dead, ball, hoops: true, stand: stanceOf(e.pl.id, !!cx.dead, cx.stop ?? 0, arcadeMoves() ? { n: cx.n ?? 0, guard } : undefined), ...(ball && arcadeMoves() ? { handle: handleOf(e.pl.id, cx.n ?? 0) } : {}), snap, clock, seed: (this.hsh % 97) / 97, turn: this.toTurn, rate: 11, ...(ball ? { safe: this.side > 0 ? -1 : 1 } : {}) });
+    ath.move({ dt, vf: vf / H, vl: vl / H, af: this.acf / H, al: this.acr / H, low: low && !cx.dead, ball, hoops: true, stand: stanceOf(e.pl.id, !!cx.dead, cx.stop ?? 0, arcadeMoves() ? { n: cx.n ?? 0, guard } : undefined), ...(ball && arcadeMoves() ? { handle: ready(handleOf(e.pl.id, cx.n ?? 0), "nba") } : {}), snap, clock, seed: (this.hsh % 97) / 97, turn: this.toTurn, rate: 11, ...(ball ? { safe: this.side > 0 ? -1 : 1 } : {}) });
     // (Going behind his back, or into a windmill, an arm really does go that fast: only the way in and out is eased.)
     this.inFinish = whole && s && this.now && !this.rimHold ? this.inFinish + dt : 0;
     ath.soft = !(arcadeMoves() ? this.trick?.clip : OVER.has(this.trick?.clip ?? "")) && this.inFinish < 0.1;
@@ -3029,7 +3032,7 @@ export class Rig {
       // (The arcade has several of each, made whole: handle.ts.)
       const arc = arcadeMoves() ? dribbleOf(kind, across, e.pl.id, this.movedAt, this.lastMove) : null;
       if (arc) this.lastMove = arc;
-      const own = arc ? (arc as Move) : kind === "behind" ? "m_behind" : kind === "inout" || (kind === "cross" && !across) ? "m_inout" : kind === "hesi" ? "m_hesi" : kind === "back" ? "m_back" : null;
+      const own = arc ? ready<Move>(arc, "nba") : kind === "behind" ? "m_behind" : kind === "inout" || (kind === "cross" && !across) ? "m_inout" : kind === "hesi" ? "m_hesi" : kind === "back" ? "m_back" : null;
       if (own) {
         // Made whole, ball and all (scripts/athlete/anim/acts.py), over whatever his feet are doing.
         this.trick.clip = own;

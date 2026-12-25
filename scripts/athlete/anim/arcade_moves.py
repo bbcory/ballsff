@@ -16,7 +16,7 @@ READY = ((-0.25, 0.62, 0.22), (0.0, 0.4, 0.9), (0.6, 0.0, 0.7), (-0.75, -0.65, -
 OUT = ((-0.36, 0.70, 0.05), (-0.8, 0.2, 0.55), (0.2, -0.9, 0.3), (-0.4, -0.7, -0.55))
 
 
-def act(n, hips, spine=((0, 0.15, 0, 0),), chest=((0, 0.05, 0, 0),), wide=0.18, stag=0.04, right=None, left=None, up=None, knees=0.5):
+def act(n, hips, spine=((0, 0.15, 0, 0),), chest=((0, 0.05, 0, 0),), wide=0.18, stag=0.04, right=None, left=None, up=None, knees=0.5, toes=False):
     """hips: (frame, across, height, forward, bows, turns left, tips right). Feet: planted `wide` apart, or their own keys
     (frame, out to his side, ankle height, forward, toes down), which go round with his hips. up: first and last frame in the air."""
     m = Arc(n)
@@ -31,6 +31,10 @@ def act(n, hips, spine=((0, 0.15, 0, 0),), chest=((0, 0.05, 0, 0),), wide=0.18, 
             air[up[0] + 1 : up[1]] = 1
         at[:, 1] = np.maximum(at[:, 1], (FL + 0.085 * np.sin(np.clip(v[:, 3], 0, 1.2))) * (1 - air))
         t = turn if up or keys else turn * 0.35
+        if toes:
+            # (His feet stay on the floor they are on, whatever his hips do over them.)
+            t = np.zeros(n)
+            at = m.pivot(s, np.stack([x * v[:, 0], v[:, 1], v[:, 2]], 1), v[:, 3], t * 0)
         m.place(s, rot(axis(Y, t), at) + m.h * [1, 0, 1] * (1 if up else 0), v[:, 3], t, knees)
     m.up = np.zeros(n, bool)
     m.c[:] = 3

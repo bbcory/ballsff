@@ -154,6 +154,25 @@ class Arc(Reach):
         q[:, ID["toe" + s]] = axis(np.cross(norm(np.array([fwd[0], 0, fwd[2]])), Y), np.clip(pit - 0.35, 0, 0.6))
         self.q = q
 
+    def pivot(self, s, at, pit, turn):
+        """The ankle of a foot that comes up on its toes: the toes stay where the flat foot has them. at: where it would be flat."""
+        x = 1 if s == "p" else -1
+        v = JP[ID["toe" + s]] - JP[ID["foot" + s]]
+        yaw = axis(Y, np.asarray(turn) + x * 0.22 - np.arctan2(v[0], v[2]))
+        on = rot(axis(Y, np.asarray(turn) + x * 0.22), rot(axis(X, pit), np.tile([0, v[1], np.hypot(v[0], v[2])], (self.n, 1))))
+        k = np.clip(1 - (at[:, 1] - 0.0418) / 0.03, 0, 1)[:, None]
+        return at + (rot(yaw, np.tile(v, (self.n, 1))) - on) * k
+
+    def footing(self, most=0.12):
+        """Which feet are down: toes on the floor and not going anywhere."""
+        _, P = fk(self.q, self.h)
+        self.c[:] = 0
+        for k, s in enumerate("pn"):
+            t = P[:, ID["toe" + s]]
+            v = np.linalg.norm(np.gradient(t[:, [0, 2]], axis=0), axis=1) * 30
+            self.c |= ((t[:, 1] < t[:, 1].min() + 0.012) & (v < most)).astype(self.c.dtype) << k
+        return self
+
     def look(self, at, w=0.95):
         self.head([(0, at)], w)
         return self

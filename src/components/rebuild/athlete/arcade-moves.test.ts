@@ -4,7 +4,7 @@ import { BONES, CLIPS } from "./athlete-data";
 import { ARCADE, ARCADE_FILE } from "./arcade-moves-data";
 import { type Add, ArcadeWalk } from "./arcade-walk";
 import { arcadeMoves, infoOf } from "./athlete";
-import { likeOf } from "./packs";
+import { likeOf, openMove, readPack } from "./packs";
 import { PACKS } from "./packs/index";
 import { contestOf, emoteOf, EMOTES, feel, passOf, stanceOf } from "@/components/rebuild/nba/gameday/acts";
 import { dribbleOf, handleOf } from "@/components/rebuild/nba/gameday/handle";
@@ -15,6 +15,17 @@ const NB = BONES.length;
 const SIZE = NB * 4 + 4;
 const b = readFileSync(`${DIR}/arcade-moves-${ARCADE_FILE}.bin`);
 const raw = new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+/** A move from the core or from its pack, as the game opens it. */
+const packs = Object.entries(PACKS).filter(([p, x]) => p.startsWith("nba-") && x.file).map(([p, x]) => {
+  const f = readFileSync(`${DIR}/pack-${p}-${x.file}.bin`);
+  return readPack(f.buffer.slice(f.byteOffset, f.byteOffset + f.byteLength) as ArrayBuffer);
+});
+const move = (id: string): { n: number; b?: number; A: Int16Array } => {
+  const p = packs.find((x) => x.moves[id]);
+  if (p) return openMove(p, p.moves[id]!);
+  expect(ARCADE[id], id).toBeTruthy();
+  return { ...ARCADE[id]!, A: raw };
+};
 /** What only football or the recordings use. */
 const NOT_OURS = new Set(["stand", "walk", "jog", "run", "sprint", "back", "dset", "slide", "hwalk", "throw", "fallB", "dive"]);
 
@@ -127,9 +138,9 @@ describe("what an arcade man feels like doing", () => {
       let was = "";
       for (let n = 0; n < 6000; n += 20) {
         const h = handleOf(e.pl.id, n);
-        expect(ARCADE[h]?.b, h).toBeDefined();
+        expect(move(h).b, h).toBeDefined();
         // (Every one of them bounces in time with the others: 18 frames.)
-        expect(ARCADE[h]!.n % 18, h).toBe(0);
+        expect(move(h).n % 18, h).toBe(0);
         if (h !== was) seen.add(`${was}>${h}`);
         was = h;
       }
@@ -149,8 +160,8 @@ describe("what an arcade man feels like doing", () => {
       }
     expect(seen.size).toBeGreaterThanOrEqual(23);
     for (const id of seen) {
-      const c = ARCADE[id]!;
-      const at = (f: number, k: number) => raw[c.b! + f * 5 + k]!;
+      const c = move(id);
+      const at = (f: number, k: number) => c.A[c.b! + f * 5 + k]!;
       expect(at(0, 4), id).toBe(1000);
       expect(Math.max(at(c.n - 1, 3), at(c.n - 1, 4)), id).toBe(1000);
       // Never out of both for long, and it always comes off the floor.
