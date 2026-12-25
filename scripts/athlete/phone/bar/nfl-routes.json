@@ -3,19 +3,18 @@
  "rlHop": [],
  "rlSwipe": [],
  "rlOver": [],
- "rlUnder": [],
+ "rlUnder": [
+  "a joint jumps 0.17 in a frame"
+ ],
  "rlSell": [],
  "rlSkip": [],
  "rlStack": [],
  "brSlant": [],
  "brChop": [],
  "brOut": [
-  "2 jerks, worst left hand 354 (ordinary man frame 1)",
-  "planted feet slide 0.35"
+  "planted feet slide 0.39"
  ],
- "brLean": [
-  "5 jerks, worst left hand 417 (big man frame 1)"
- ],
+ "brLean": [],
  "brShake": [],
  "brClub": [],
  "brCurl": [],
@@ -28,11 +27,9 @@
  "brCross": [],
  "brGo": [],
  "brIdle": [],
- "brWhip": [
-  "3 jerks, worst right hand 351 (big man frame 1)"
- ],
+ "brWhip": [],
  "brDuck": [
-  "3 jerks, worst left hand 428 (big man frame 1)"
+  "a joint jumps 0.16 in a frame"
  ],
  "brRock": [],
  "brHitch": [],

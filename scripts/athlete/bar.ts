@@ -119,6 +119,8 @@ interface Man {
   name: string;
   sport: Sport;
   ath: InstanceType<typeof Athlete>;
+  /** Another just like him who has done nothing yet: what one move leaves on him must not decide how the next one does. */
+  fresh: () => InstanceType<typeof Athlete>;
   body: Lump[];
   rest: THREE.Vector3[];
 }
@@ -139,7 +141,7 @@ const w = new THREE.Vector3();
 const M = new THREE.Matrix4();
 /** Plays it and watches. `cut`: how far through he is told to stop, or to do `then` instead. */
 function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: readonly [number, number]; cut?: number; then?: string; look?: boolean; down?: boolean; go?: Go }): Seen {
-  const { ath } = m;
+  const ath = m.fresh();
   const s = nothing();
   const drive = new Drive();
   drive.look = 0;
@@ -301,7 +303,14 @@ export interface Verdict {
 const BUILDS = [padBuild(-0.2), padBuild(0.35), padBuild(1.15)];
 const men: Partial<Record<Sport, Man[]>> = {};
 function menOf(sport: Sport): Man[] {
-  return (men[sport] ??= ((sport === "nba" ? [["slight man", buildOf(73, 168)], ["ordinary man", buildOf(79, 215)], ["big man", buildOf(84, 290)]] : [["slight man", padBuild(-0.2)], ["ordinary man", padBuild(0.35)], ["big man", padBuild(1.15)]]) as [string, Build][]).map(([name, build]) => ({ name, sport, ath: new Athlete(H, build, sport === "nba" ? "arcade" : null, sport === "nba"), body: meshOf(sport, build), rest: jointsOf(build) })).map((m, i) => (sport === "nfl" && m.ath.pad(BUILDS[i]!), m)));
+  return (men[sport] ??= ((sport === "nba" ? [["slight man", buildOf(73, 168)], ["ordinary man", buildOf(79, 215)], ["big man", buildOf(84, 290)]] : [["slight man", padBuild(-0.2)], ["ordinary man", padBuild(0.35)], ["big man", padBuild(1.15)]]) as [string, Build][]).map(([name, build], i) => {
+    const fresh = () => {
+      const ath = new Athlete(H, build, sport === "nba" ? "arcade" : null, sport === "nba");
+      if (sport === "nfl") ath.pad(BUILDS[i]!);
+      return ath;
+    };
+    return { name, sport, fresh, ath: fresh(), body: meshOf(sport, build), rest: jointsOf(build) };
+  }));
 }
 /** Where his joints are, frame by frame, for telling two moves apart. */
 function pictures(m: Man, id: string): Float32Array[] {
