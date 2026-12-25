@@ -178,6 +178,12 @@ const NONE: Cue = { steal: 0, big: 0, what: "", act: "", wait: 0, id: "", go: nu
 
 /** How many steps of a wind-up are gold for this pair of hands against that handle. */
 const goldOf = (sim: HoopSim, d: Ent, h: Ent) => clamp(ARC.gold + (fineHands(d) - fineOf(h.pl).hnd) * 0.09 + sim.easeFor(1) * 1.6 + (onFire(sim, d.team) ? 2 : 0), 18, 30);
+/**
+ * How often a press on gold takes the ball clean, and how often it only gets a finger on it. In a career he is one man on defense all
+ * night, and his steals go in a real box score: more of his good reads are tips.
+ */
+const clean = (sim: HoopSim) => (sim.career ? 0.45 : 1);
+const finger = (sim: HoopSim) => (sim.career ? 0.55 : 0.34);
 const fineHands = (d: Ent) => d.pl.a.stl;
 
 /** Where on its way he could meet a pass from (x0, y0) to the man at (x1, y1): how far along, and how far from him. */
@@ -303,9 +309,9 @@ export function arcReach(sim: HoopSim, d: Ent) {
     const from = got === null ? sim.ents[tell!.e]! : got && got.side !== d.side ? sim.ents[got.from] : undefined;
     if (!from || from.side === d.side) return;
     // Up on the passer he has a hand in his face, not a jump on it.
-    const p = clamp(0.24 + (fineHands(d) - (fineOf(from.pl).pac + fineOf(from.pl).vsn) / 2) * 0.005 - lane.d * 0.02 + sim.bx(d.pl, "interceptor") * 0.2 + fire, 0.06, 0.45) * (from.man === d.i ? 0.35 : 1) * calm * (1 - a.wary[from.team] * 0.7);
+    const p = clamp(0.24 + (fineHands(d) - (fineOf(from.pl).pac + fineOf(from.pl).vsn) / 2) * 0.005 - lane.d * 0.02 + sim.bx(d.pl, "interceptor") * 0.2 + fire, 0.06, 0.45) * (from.man === d.i ? 0.35 : 1) * clean(sim) * calm * (1 - a.wary[from.team] * 0.7);
     const ok = lane.light === 2 && roll < p;
-    const tip = !ok && lane.light === 2 && roll < p + (1 - p) * 0.34 * calm;
+    const tip = !ok && lane.light === 2 && roll < p + (1 - p) * finger(sim) * calm;
     sim.events.push({ k: "reach", n: sim.n, e: d.i, ok: ok || tip, timed: lane.light === 2 });
     if (tip) {
       // A finger on it: it gets there late and spoiled, and the clock has run.
@@ -358,9 +364,9 @@ export function arcReach(sim: HoopSim, d: Ent) {
   }
   const edge = (fineHands(d) - fineOf(h.pl).hnd) * 0.008 + (sim.human[0] ? h.combo * 0.07 : 0) + sim.bx(d.pl, "pickpocket") * 1.5 + sim.sig(d.pl, "sig.lockin") + fire;
   const locked = (h.lock ?? 0) > 14;
-  const p = (1 - a.wary[h.team] * 0.6) * (c.steal === 2 ? clamp((locked ? 0.17 : 0.27) + edge * 0.7, 0.06, 0.5) : c.steal === 1 ? clamp(0.1 + edge * 0.4, 0.03, 0.25) : clamp(0.02 + edge * 0.1, 0.005, 0.05)) * (1 - sim.bx(h.pl, "tight")) * calm;
+  const p = (1 - a.wary[h.team] * 0.6) * (c.steal === 2 ? clean(sim) * clamp((locked ? 0.17 : 0.27) + edge * 0.7, 0.06, 0.5) : c.steal === 1 ? clamp(0.1 + edge * 0.4, 0.03, 0.25) : clamp(0.02 + edge * 0.1, 0.005, 0.05)) * (1 - sim.bx(h.pl, "tight")) * calm;
   const ok = roll < p;
-  const tip = !ok && c.steal === 2 && roll < p + (1 - p) * 0.34 * calm;
+  const tip = !ok && c.steal === 2 && roll < p + (1 - p) * finger(sim) * calm;
   sim.events.push({ k: "reach", n: sim.n, e: d.i, ok: ok || tip, timed: c.steal === 2 });
   if (tip) {
     // Poked: he gets it back, but he is going nowhere.

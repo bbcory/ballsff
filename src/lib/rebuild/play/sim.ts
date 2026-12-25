@@ -723,6 +723,11 @@ export class PlaySim {
   /** How much the defense is sitting on this play (0–3). Worked out again whenever the call changes. */
   keyed = 0;
 
+  /** Arcade: the same, for everything beyond the first read (0 in any other game, and the first times a play is called). */
+  private get known() {
+    return this.arc ? this.keyed : 0;
+  }
+
   /** The quarterback takes this snap from under center. */
   private get under() {
     return !!formOf(this.o.play).under;
@@ -1968,7 +1973,7 @@ export class PlaySim {
 
   /** How long a defender takes to see a throw and break on it. A corner sitting on the route is already going. */
   private reactOf(e: Ent, to: Ent) {
-    return this.reactBase(e, to) * (to.role === this.o.play.read ? 1 - this.keyed * 0.2 : 1);
+    return this.reactBase(e, to) * (to.role === this.o.play.read ? 1 - this.keyed * 0.2 : 1) * (1 - this.known * ARC.known.react);
   }
   private reactBase(e: Ent, to: Ent) {
     // The man covering the receiver is already running with him. Everyone else is reading the quarterback and has to
@@ -2181,7 +2186,7 @@ export class PlaySim {
   private battle(e: Ent, d: Ent, turn: number, sx: number, sy: number, cutUp: number) {
     const edge = A(e.p, "rte", 65) * 0.6 + A(e.p, "agi", 70) * 0.25 + A(e.p, "acc", 70) * 0.15 - (A(d.p, "man", 65) * 0.65 + A(d.p, "agi", 70) * 0.2 + A(d.p, "awr", 68) * 0.15);
     // A corner who jumped the last break is leaning the wrong way for the next one: that's the double move.
-    const x = edge * BREAK.perPoint + this.o.rng.normal() * BREAK.noise + (turn - 0.6) * 0.5 + this.ease * 0.3 + (e.ab === "route" ? 0.45 : 0) - (d.ab === "lockdown" ? 0.45 : 0) + (d.jumpT > 0 ? 1.3 : 0) - (e.role === this.o.play.read ? this.keyed * 0.6 : 0) + cutUp + this.pk(e, "route") - this.pk(d, "cover");
+    const x = edge * BREAK.perPoint + this.o.rng.normal() * BREAK.noise + (turn - 0.6) * 0.5 + this.ease * 0.3 + (e.ab === "route" ? 0.45 : 0) - (d.ab === "lockdown" ? 0.45 : 0) + (d.jumpT > 0 ? 1.3 : 0) - (e.role === this.o.play.read ? this.keyed * 0.6 : this.known * ARC.known.route) + cutUp + this.pk(e, "route") - this.pk(d, "cover");
     d.jumpT = 0;
     let beat = 0;
     if (x > BREAK.big) beat = 0.55 + Math.min(0.25, (x - BREAK.big) * 0.25);
@@ -2883,7 +2888,7 @@ export class PlaySim {
           // Deep zone: stay over the top of the deepest man in the area.
           const deepest = mine.sort((a, b) => b.y - a.y)[0];
           if (deepest) {
-            zy = Math.max(zy, deepest.y + 2.2 - (A(e.p, "zon", 65) - 70) * 0.02);
+            zy = Math.max(zy, deepest.y + 2.2 + this.known * ARC.known.deep - (A(e.p, "zon", 65) - 70) * 0.02);
             zx = zx * 0.45 + deepest.x * 0.55;
           } else zy = Math.max(zy, this.t * 2 + 11);
         } else {
@@ -2891,7 +2896,7 @@ export class PlaySim {
           if (close) {
             // Better zone defenders match the man in their area tighter instead of guarding grass.
             // (On a play they've seen over and over they stop guarding grass and go find the first read.)
-            const w = clamp(0.5 + (A(e.p, "zon", 65) - 78) * 0.009, 0.32, 0.66) + (close.role === this.o.play.read ? this.keyed * 0.13 : 0) + (this.o.double && close.id === this.userOff ? 0.25 : 0);
+            const w = clamp(0.5 + (A(e.p, "zon", 65) - 78) * 0.009, 0.32, 0.66) + (close.role === this.o.play.read ? this.keyed * 0.13 : this.known * ARC.known.zone) + (this.o.double && close.id === this.userOff ? 0.25 : 0);
             zx = zx * (1 - w) + close.x * w;
             zy = zy * (1 - w) + (close.y + 1) * w;
           }
@@ -2923,9 +2928,9 @@ export class PlaySim {
       }
       else if (e.role === "S1" && deepest) {
         const lean = clamp((deepest.y - 10) / 10, 0, 0.45);
-        this.go(e, MID * (1 - lean) + deepest.x * lean, Math.max(15, deepest.y + 6), e.top * 0.9, dt);
+        this.go(e, MID * (1 - lean) + deepest.x * lean, Math.max(15, deepest.y + 6 + this.known * ARC.known.deep), e.top * 0.9, dt);
       }
-      else if (second) this.go(e, MID * 0.35 + second.x * 0.65, second.y + 2.5, e.top * 0.92, dt);
+      else if (second) this.go(e, MID * 0.35 + second.x * 0.65, second.y + 2.5 + this.known * ARC.known.deep, e.top * 0.92, dt);
       else this.go(e, MID, 8, e.top * 0.6, dt);
       e.pose = "cover";
     }
@@ -3455,6 +3460,7 @@ export class PlaySim {
     // Deep: a ball that hangs is harder with anyone near; a defender on top of the route (not chasing it) makes it a
     // jump ball into his chest; a second defender arriving is a bracket.
     p += tight * (this.pk(r, "contest") + (short ? this.pk(r, "possession") : 0) + this.pk(this.qb, "window") + (r.x < 3.5 || r.x > FIELD_W - 3.5 ? this.pk(r, "sideline") : 0) - this.pk(d, "breakup"));
+    p -= this.known * (deep ? ARC.known.ball : ARC.known.short);
     p -= help * 0.13 + (deep ? 0.1 : 0) + (deep && d.y >= r.y - 1 ? 0.14 : 0);
     return { p, contested: true, pos, reach };
   }
@@ -3600,7 +3606,7 @@ export class PlaySim {
         p -= 0.25;
       } else if ((air.promise ?? 0) >= PROMISE[2]) {
         // He was open when it left: nobody takes this one away from him.
-      } else if (air.y1 >= 18 && d.y >= r.y - 1 && rng.next() < clamp((0.045 + (A(d.p, "bsk", 62) - 70) * 0.005 + (d.ab === "hawk" ? 0.05 : 0) + help * 0.035) * (dD < dR + 0.6 ? 1 : 0.45) - ease * 0.03, 0.015, 0.3) * gk * (1 + this.pk(d, "picks"))) {
+      } else if (air.y1 >= 18 && d.y >= r.y - 1 && rng.next() < clamp((0.045 + (A(d.p, "bsk", 62) - 70) * 0.005 + (d.ab === "hawk" ? 0.05 : 0) + help * 0.035 + this.known * ARC.known.pick) * (dD < dR + 0.6 ? 1 : 0.45) - ease * 0.03, 0.015, 0.3) * gk * (1 + this.pk(d, "picks"))) {
         // Deep ball, and the defender is on top of the route, not chasing it: he plays it like a receiver.
         return this.pickedOff(d, base);
       } else if (odds.pos > 0.55 && rng.next() < clamp((short ? 0.02 : 0.03) + (odds.pos - 0.55) * 0.3 + (A(d.p, "bsk", 62) - 70) * 0.004 - ease * 0.03, 0.015, 0.35) * (d.ab === "hawk" ? 1.5 : 1) * gk * (place ? 0.5 : 1) * (1 + this.pk(d, "picks"))) {

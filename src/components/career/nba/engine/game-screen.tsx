@@ -104,7 +104,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
       career: () => {
         const { me, has } = mine();
         if (!me) return { big: "", top: "", low: "", cards: false };
-        if (me.side === 1) return { big: sim.arc ? "BLOCK" : "CONTEST", top: "STEAL", low: sim.arc && sim.handler()?.man !== me.i ? "TAKE BALL" : "", cards: false };
+        if (me.side === 1) return { big: sim.arc ? "BLOCK" : "CONTEST", top: "STEAL", low: sim.arc && sim.handler()?.man !== me.i ? "TAKE" : "", cards: false };
         if (sim.phase === "ft") return { big: "SHOOT", top: "", low: "", cards: false };
         return has ? { big: "SHOOT", top: "PASS", low: "MOVE", cards: ask.trust >= 55 } : { big: "SCREEN", top: "CALL", low: "CUT", cards: false };
       },
