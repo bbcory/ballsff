@@ -257,6 +257,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
         locked={stage === "huddle" || (stage === "after" && !sim.result)}
         ready={ready}
         toGo={stage === "after" ? 0 : q.togo}
+        opening={sess.reports.length === 0 && g.q === 1 && stage === "huddle" ? `${ask.seed}:${ask.us.ab}:${ask.them.ab}` : undefined}
         onPhase={setPhase}
         onResult={onResult}
         tap={prefs.tap}

@@ -16,11 +16,14 @@ export interface Spot {
 /** How far in front of him or behind (feet, the way the camera looks) a man still hides him. */
 const DEEP = 5;
 const MOST = 3;
+const PULL = 9;
 export class Room {
   private at: { x: number; z: number }[] = [];
+  /** How fast each is being moved over: he walks it (player3d.ts), so it starts and ends gently. */
+  readonly by: { x: number; z: number }[] = [];
   /** Works out how far aside each man is drawn, a little nearer to it every frame. */
   step(men: readonly Spot[], dt: number, snap: boolean): readonly { x: number; z: number }[] {
-    while (this.at.length < men.length) this.at.push({ x: 0, z: 0 });
+    while (this.at.length < men.length) this.at.push({ x: 0, z: 0 }), this.by.push({ x: 0, z: 0 });
     const to = men.map(() => [0, 0] as [number, number]);
     for (let go = 0; go < 4; go++)
       for (let i = 0; i < men.length; i++)
@@ -54,13 +57,23 @@ export class Room {
         if (Math.abs(dx) < need) to[i]![0] += (Math.abs(dx) > 0.15 ? Math.sign(dx) : i % 2 ? 1 : -1) * (need - Math.abs(dx));
       });
     }
-    const k = snap ? 1 : 1 - Math.exp(-7 * dt);
     men.forEach((_, i) => {
       const l = Math.hypot(...to[i]!);
       const m = l > MOST ? MOST / l : 1;
       const p = this.at[i]!;
-      p.x += (to[i]![0] * m - p.x) * k;
-      p.z += (to[i]![1] * m - p.z) * k;
+      const v = this.by[i]!;
+      for (const [q, c] of [["x", 0], ["z", 1]] as const) {
+        const goal = to[i]![c] * m;
+        if (snap) [p[q], v[q]] = [goal, 0];
+        else {
+          // (On a spring that never overshoots.)
+          const a = p[q] - goal;
+          const b = v[q] + PULL * a;
+          const e = Math.exp(-PULL * dt);
+          p[q] = goal + (a + b * dt) * e;
+          v[q] = (v[q] - PULL * b * dt) * e;
+        }
+      }
     });
     return this.at;
   }
