@@ -12,7 +12,13 @@ Against the chat's own "good" player unless it says otherwise. 40 games a line i
 | Both together | **68%** (78% on fbe24f2) | 40 | 5928c6e |
 | Both together, against "average" | 88% | 40 | fbe24f2 |
 
-## Trick 1, the repeated fake: it works, and the cause is NOT found
+## Trick 1, the repeated fake: the cause is the tap, not the fake (found by the basketball gameplay chat)
+My faker lets go after 5 steps. When a dunk happens to be on at that moment there is no fake: a dunk is released at once, and an early dunk
+release costs nothing. So it was an instant dunk from about 8 ft, before anybody could jump: his man was in the air on 7% of those dunks,
+against 82% on the plain drive. My dunk-only player released by the meter, so he could not show it.
+Their fix, being tested: with arcade on a dunk is always thrown down at the top, however early he lets go.
+
+What I had measured before that:
 What it needs: fakes from 5 to 13 ft (38%; from 13 to 25 ft 5%), again and again (one a trip 0%), on a curve (straight at the rim 0%).
 Ruled out, each by changing the rule or the player and running it again:
 | Idea | Test | Result |
@@ -26,12 +32,7 @@ Ruled out, each by changing the rule or the player and running it again:
 | SHOOT is a free question: dunk if it's on, fake if not | drives until a dunk is on, never fakes | 0 to 8% |
 He makes 35 to 39 dunks a game with it and 25 to 34 without.
 
-**The one lead left, untested:** the computer's help defenders move toward a shooter (`ai.ts`, the `shooter` lines near 352 and 456). A fake may
-pull them off their spots and then leave them there. It fits needing it close in, needing it often, and needing room to curve into.
-Try it by ignoring a shot in those lines until it is past `lift - 2`.
-
-**A fix that needs no cause:** a fake near the rim could cost something real, such as the dribble (pass or shoot next). One lay-up fake a
-trip was not enough, because the ones just outside that range still work.
+My last lead (help defenders pulled off their spots, `ai.ts` shooter lines) was tested by them and ruled out: 43% both ways.
 
 ## Trick 2, jump at everything: it has a cheap answer
 Fake every shot, wait 11 steps, shoot while he is still up. Ordinary offense against the jumper wins 10%; with that habit 68% (40 games).
@@ -45,4 +46,4 @@ seconds, switching all the time (0%), standing between (5%), hugging (5%), swatt
 
 ## If long dunks are looked at anyway
 The lead's suggestion: a dunk from further out needs a clear lane, a full run-up and the ratings for it, rather than a different number.
-Dunks being on is not what makes trick 1 work, so this would be for feel.
+That is separate from trick 1's cause above.

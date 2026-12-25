@@ -18,11 +18,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { makeRng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
 import { quickChecks, suggestLooks, suggestPlays } from "@/lib/rebuild/play/ai";
-import { graceFor, startOf } from "@/lib/rebuild/play/arcade";
+import { graceFor, nextLate, startOf } from "@/lib/rebuild/play/arcade";
 import { ALL_LOOKS, ALL_PLAYS, callCode, callFor, readCall, type Call, type DefLook, type Play, type Slot } from "@/lib/rebuild/play/design";
 import type { KickInput } from "@/lib/rebuild/play/kick";
 import { applyDown, applyFourth, DEFAULT_RULES, downSeed, driveLabel, fieldGoal, MATCH_KICKER, rulesLine, styleEase, type FourthChoice, type MatchState } from "@/lib/rebuild/play/match";
-import { acceptInput, applySnapshot, makeMirror, snapshotOf, type NetInput, type Snapshot } from "@/lib/rebuild/play/net";
+import { acceptInput, applySnapshot, hostView, makeMirror, snapshotOf, type NetInput, type Snapshot } from "@/lib/rebuild/play/net";
 import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
 import type { Team } from "@/lib/rebuild/types";
 
@@ -160,6 +160,9 @@ export function OnlineMatch({
 
   const calls = useRef<Partial<Record<0 | 1, CallMsg>>>({});
   const simRef = useRef<PlaySim | null>(null);
+  /** Arcade, on the host: the down being run, when this phone is shown it a little late (net.ts hostView); and how late, in steps. */
+  const realRef = useRef<PlaySim | null>(null);
+  const late = useRef(0);
   const lastSnap = useRef(0);
   const pending = useRef<string[]>([]);
   const overSent = useRef(false);
@@ -243,7 +246,7 @@ export function OnlineMatch({
           setStage("play");
         }
       } else if (type === "in" && host) {
-        const s = simRef.current;
+        const s = realRef.current ?? simRef.current;
         if (s && !s.result) acceptInput(s, cur.poss === 1 ? "o" : "d", payload as NetInput);
         if (s?.farLag != null) (farLag.current += (s.farLag - farLag.current) * 0.3), (s.farLag = null);
       } else if (type === "snap" && !host) {
@@ -358,6 +361,15 @@ export function OnlineMatch({
       if (host) takeRole(s, down.role);
       lastSnap.current = 0;
       pending.current = [];
+      realRef.current = null;
+      if (host && m.heat) {
+        // (Between downs is the only time this changes.)
+        late.current = nextLate(late.current, farLag.current);
+        if (late.current > 0) {
+          realRef.current = s;
+          return hostView(s, onO ? "o" : "d", late.current, (events) => pending.current.push(...events));
+        }
+      }
       return s;
     }
     if (stage === "result" && simRef.current) return simRef.current;
@@ -383,7 +395,9 @@ export function OnlineMatch({
   // Host: send the field, and snap it if the offense sits on the ball.
   const onFrame = (s: PlaySim, events: string[]) => {
     if (!host || stage !== "play") return;
-    pending.current.push(...events);
+    // (Shown late, the events come from the down itself: hostView hands them over as they happen.)
+    if (realRef.current) s = realRef.current;
+    else pending.current.push(...events);
     const now = performance.now();
     // Arcade: a new cue goes at once, not with the next picture (at most twenty a second).
     const key = s.arc ? `${s.phase}|${s.duel?.id}|${s.duel?.how}|${s.cue}|${s.eyes}|${s.lockedBy?.id}|${!!s.rusher}` : "";
@@ -397,7 +411,7 @@ export function OnlineMatch({
   useEffect(() => {
     if (!host || stage !== "play") return;
     const t = setTimeout(() => {
-      const s = simRef.current;
+      const s = realRef.current ?? simRef.current;
       if (s && (s.phase === "pre" || s.phase === "motion")) s.snap();
     }, SNAP_SECONDS * 1000);
     return () => clearTimeout(t);
@@ -405,6 +419,7 @@ export function OnlineMatch({
 
   const onResult = (r: PlayResult, s: PlaySim) => {
     if (stage !== "play" && host) return;
+    if (host && realRef.current) s = realRef.current;
     setLast({ r, mine: !onO && r.by === s.userDef && !r.td, def: !onO });
     if (!host && baseM.current) {
       const mine = applyDown(structuredClone(baseM.current), r);
