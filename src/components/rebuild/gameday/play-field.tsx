@@ -318,10 +318,11 @@ export function PlayField({
     }
   }, []);
   /** Camera feel: shake, a beat of slow motion, a held frame on a big hit, a zoom punch, and a color wash on a score or a turnover. */
-  const fx = useRef({ shake: 0, clock: 0, slow: 0, freeze: 0, punch: 0, wash: 0, washColor: "#ffffff" });
+  const fx = useRef({ shake: 0, clock: 0, slow: 0, freeze: 0, /** A knockout's held frame is on its way: seconds until it starts. */ koIn: 0, punch: 0, wash: 0, washColor: "#ffffff" });
   const bits = useRef(new Fx());
   const calm = useRef(false);
   /** A knockout's word, up for just under a second and gone with its down. */
+  const koOn = useRef<{ of: PlaySim; on: string } | null>(null);
   const [ko, setKo] = useState<{ text: string; of: PlaySim } | null>(null);
   useEffect(() => {
     if (!ko) return;
@@ -581,6 +582,7 @@ export function PlayField({
       fx.current.slow = Math.max(0, fx.current.slow - dt);
       // A held frame on the big hits: the play stops dead for a few hundredths of a second, then carries on.
       fx.current.freeze = Math.max(0, fx.current.freeze - dt);
+      if (fx.current.koIn > 0 && (fx.current.koIn -= dt) <= 0) fx.current.freeze = 0.1;
       // A solo game stops while the pause menu is up. (The catch is never slowed down: it has to play the same online.)
       const held = isPaused() && !cb.current.human;
       acc += fx.current.freeze > 0 || held ? 0 : dt * (fx.current.slow > 0 ? 0.35 : s.arc && cb.current.career?.idle?.() ? 1.5 : 1);
@@ -627,10 +629,10 @@ export function PlayField({
         // The hit lands: hold the frame (never online, where both phones share one clock) and punch the camera in.
         const solo = !cb.current.human;
         if (e === "sack" || e === "pick" || e === "fumble" || e === "truck" || e === "broken") {
-          if (solo) fx.current.freeze = 0.09;
+          if (solo && fx.current.koIn <= 0) fx.current.freeze = 0.09;
           fx.current.punch = 1;
         } else if (e === "pass" || e === "run") {
-          if (solo) fx.current.freeze = 0.045;
+          if (solo && fx.current.koIn <= 0) fx.current.freeze = 0.045;
           fx.current.punch = Math.max(fx.current.punch, 0.45);
         } else if (e === "td") {
           fx.current.punch = 1;
@@ -659,7 +661,8 @@ export function PlayField({
           }
           if (e.startsWith("ko:")) {
             // (Never held online, where both phones share one clock, or with motion turned down.)
-            if (!cb.current.human && !calm.current) fx.current.freeze = 0.1;
+            // It starts a few frames in, when both men are in the pose: held on the first one he would still be running.
+            if (!cb.current.human && !calm.current) fx.current.koIn = 0.07;
             fx.current.punch = 1;
             fx.current.shake = 12;
             // One big word, in place of the small ones over the two men.
@@ -667,6 +670,8 @@ export function PlayField({
             bits.current.tags = bits.current.tags.filter((t) => t.id !== by && t.id !== on);
             const says = koSays(e);
             if (says) setKo({ text: says, of: s });
+            // (Not the tackler a runner flattened: that play goes on without him.)
+            if (!e.startsWith("ko:koTruck")) koOn.current = { of: s, on: on ?? "" };
           }
           if (e.startsWith("fire:")) {
             fx.current.wash = 0.6;
@@ -800,6 +805,9 @@ export function PlayField({
         o3.gear = cb.current.career?.gear ?? NO_ANIMS;
         o3.looks = cb.current.career?.looks ?? NO_LOOKS;
         const want = camFor(s, onD, cover, v.h, v.w > v.h);
+        // A knockout that ended the down: in low and close on the man it happened to, so it can be seen through a pile.
+        const hit = koOn.current?.of === s && s.result && !calm.current ? s.byId.get(koOn.current.on) : undefined;
+        if (hit) Object.assign(want, { fx: hit.x, fy: hit.y, back: 7.4, height: 3.1, ahead: 0, pan: 0.9, speed: 9, lift: Math.max(want.lift, 18) });
         // Career, a back or receiver: the camera is on him until the ball is somebody's.
         const cm = cb.current.career?.job === "skill" ? s.byId.get(cb.current.career.me) : undefined;
         if (cm && (s.phase === "pre" || s.phase === "motion")) want.fx = (want.fx + cm.x) / 2;
