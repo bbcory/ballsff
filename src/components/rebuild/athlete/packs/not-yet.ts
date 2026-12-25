@@ -5,5 +5,5 @@ export default {
   "nfl-coverage": ["swJab", "cvRide", "ctPickSky", "ctPickLow"],
   "nfl-pregame": ["pgQuad", "pgCoin"],
   "nfl-routes": ["rlUnder", "rlSell"],
-  "nfl-tackles": ["tkGang3", "tkGang3b", "tkGang3c", "tkWhSquare"],
+  "nfl-tackles": ["tkGang3", "tkGang3b", "tkGang3c"],
 } as Readonly<Record<string, readonly string[]>>;
