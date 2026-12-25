@@ -9,14 +9,14 @@ export function Figure(p: FigureProps) {
   return useContext(FiguresOff) ? <div className={`cr-figure ${p.className ?? ""}`} aria-hidden /> : <LiveFigure {...p} />;
 }
 type FigureProps = Parameters<typeof LiveFigure>[0];
-function LiveFigure({ player, colors, shot = "full", outfit = "home", className = "" }: { player: Pick<CareerPlayer, "id" | "last" | "num" | "body" | "look" | "gear" | "sport">; colors: { c: string; c2: string; word: string }; shot?: Shot; outfit?: string; className?: string }) {
+function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = false, className = "" }: { player: Pick<CareerPlayer, "id" | "last" | "num" | "body" | "look" | "gear" | "sport">; colors: { c: string; c2: string; word: string }; shot?: Shot; outfit?: string; /** Football, arcade look: he has his helmet on. */ helmet?: boolean; className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<PlayerView | null>(null);
   const [state, setState] = useState<"wait" | "on" | "off">("wait");
   const drag = useRef<number | null>(null);
   const gear = player.gear[outfit] ?? {};
   // Everything his looks depend on, so he's only rebuilt when one of them changes.
-  const key = JSON.stringify([player.id, player.sport, player.last, player.num, player.body, player.look, gear, colors]);
+  const key = JSON.stringify([player.id, player.sport, player.last, player.num, player.body, player.look, gear, colors, helmet]);
 
   useEffect(() => {
     const el = canvas.current;
@@ -43,7 +43,7 @@ function LiveFigure({ player, colors, shot = "full", outfit = "home", className 
     if (state !== "on") return;
     let gone = false;
     void import("./player3d-view").then(({ lookPatch }) => {
-      if (!gone) void view.current?.show({ id: player.id, last: player.last || "", num: player.num || "", ht: player.body.ht, wt: player.body.wt, look: lookPatch(player, gear), colors, sport: player.sport, wear: gear }).catch(() => setState("off"));
+      if (!gone) void view.current?.show({ id: player.id, last: player.last || "", num: player.num || "", ht: player.body.ht, wt: player.body.wt, look: lookPatch(player, gear), colors, sport: player.sport, wear: gear, helmet }).catch(() => setState("off"));
     });
     return () => void (gone = true);
     // eslint-disable-next-line react-hooks/exhaustive-deps

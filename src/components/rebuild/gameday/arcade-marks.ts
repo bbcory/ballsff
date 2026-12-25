@@ -7,10 +7,11 @@ import * as THREE from "three";
 import { HALF, scatter } from "./arcade-paint";
 
 /** What every arcade shader shares: the clock, how loud the place is, the haze, the flash of a big play. */
-export type Shared = Record<
-  "uTime" | "uHype" | "uFlash" | "uHaze" | "uDim",
-  { value: number | THREE.Color }
->;
+export type Shared = Record<string, { value: unknown }> & {
+  uTime: { value: number };
+  uHype: { value: number };
+  uFlash: { value: THREE.Color };
+};
 
 const quad = () => {
   const g = new THREE.InstancedBufferGeometry();
@@ -53,7 +54,7 @@ const _c = new THREE.Color();
 
 const RING_VERT = `attribute vec4 iAt; attribute vec4 iCol; attribute vec2 iKind; varying vec2 vP; varying vec4 vCol; varying vec3 vR;
 void main() { float grow = iAt.w + 0.5; vP = position.xz * grow; vCol = iCol; vR = vec3( iAt.w, iKind );
-  gl_Position = projectionMatrix * viewMatrix * vec4( iAt.x + vP.x, iAt.y, iAt.z + vP.y, 1.0 ); }`;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4( iAt.x + vP.x, iAt.y, iAt.z + vP.y, 1.0 ); }`;
 const RING_FRAG = `varying vec2 vP; varying vec4 vCol; varying vec3 vR; uniform float uTime;
 void main() {
   float r = length( vP ), R = vR.x, px = fwidth( r );
@@ -148,6 +149,36 @@ export class Rings {
   }
 }
 
+/** The soft dark under everything that stands still on the ground: benches, people, tents, posts. Laid once. */
+export class Contact {
+  mesh: THREE.Mesh;
+  private g = quad();
+  private rows: Rows;
+  constructor(shared: Shared) {
+    this.rows = new Rows(this.g, 260, 10, { iAt: [0, 4], iCol: [4, 4], iKind: [8, 2] }, false);
+    this.mesh = new THREE.Mesh(
+      this.g,
+      new THREE.ShaderMaterial({
+        vertexShader: RING_VERT,
+        fragmentShader: RING_FRAG,
+        uniforms: shared,
+        transparent: true,
+        depthWrite: false,
+      }),
+    );
+    still(this.mesh, 2);
+  }
+  set(spots: readonly (readonly [x: number, z: number, r: number, dark?: number])[]) {
+    const n = Math.min(spots.length, this.rows.max);
+    for (let i = 0; i < n; i++) {
+      const [x, z, r, dark = 0.6] = spots[i]!;
+      this.rows.data.set([x, 0.03 + i * 0.0001, z, r, 0.004, 0.008, 0.03, dark, 2, 0], i * 10);
+    }
+    this.g.instanceCount = n;
+    this.rows.send();
+  }
+}
+
 // ---------------------------------------------------------------- routes and lines
 
 const LINE_VERT = `attribute vec4 iAB; attribute vec4 iCol; attribute vec3 iWay; varying vec2 vP; varying vec4 vCol; varying vec3 vWay; varying float vAcross;
@@ -185,6 +216,8 @@ export class ArcadeRibbons {
   mesh: THREE.Mesh;
   /** For dashes that march the way the play is going. */
   clock = 0;
+  /** Routes are up this frame (not only the two lines): the numbers under them step back. */
+  busy = false;
   private g = quad();
   private rows: Rows;
   private n = 0;
@@ -205,6 +238,7 @@ export class ArcadeRibbons {
   }
   begin() {
     this.n = 0;
+    this.busy = false;
   }
   private put(
     x0: number,
@@ -237,6 +271,7 @@ export class ArcadeRibbons {
   path(pts: [number, number][], w: number, color: number, alpha = 1, dash = 0) {
     // (Solid lines are solid: two see-through pieces would show a darker spot at every bend.)
     const a = !dash && alpha > 0.7 ? 1 : alpha;
+    if (a === 1) this.busy = true;
     const pieces: [number, number, number, number][] = [];
     for (let i = 1; i < pts.length; i++) {
       const [x0, y0] = pts[i - 1] as [number, number];
@@ -522,6 +557,7 @@ export class Party {
     clods = 0,
     way: readonly [number, number] = [0, 0],
     tint = 0xf3e3b4,
+    high = 0,
   ) {
     const r = this.r;
     for (let i = 0; i < count + clods; i++) {
@@ -532,7 +568,7 @@ export class Party {
       this.puffs.data.set(
         [
           x + Math.cos(a) * 0.3,
-          clod ? 0.1 : 0.3,
+          clod ? 0.1 : high || 0.3,
           z + Math.sin(a) * 0.3,
           now + r() * 0.05,
           Math.cos(a) * sp + way[0],
@@ -542,7 +578,7 @@ export class Party {
           _c.r,
           _c.g,
           _c.b,
-          0.82,
+          high ? 0.3 : 0.82,
           clod ? 0.6 + r() * 0.25 : 0.4 + r() * 0.25,
           clod ? 0.09 + r() * 0.09 : size * (0.26 + r() * 0.24),
           clod ? 1 : 0,

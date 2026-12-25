@@ -59,7 +59,7 @@ def face(k,q,eye=False):
     if n=='cheeks': return G((X*.8+Z*.35)*near(q,(.047,.906,.040),(.034,.030,.045),.3)*(.0125 if sg>0 else -.0095))
     if n=='bones': return G((X*.8+Z*.5)*near(q,(.047,.926,.044),(.026,.020,.034),.3)*.0075*sg)
     if n=='bonesy': return G(Y*near(q,(.047,.924,.044),(.030,.024,.034),.4)*.0080*sg)
-    if n=='nose': return G(X*x*nose*(.62 if sg>0 else -.36))
+    if n=='nose': return G(X*x*nose*(.42 if sg>0 else -.32))
     if n=='bridge': return G(Z*nose*(.0110 if sg>0 else -.0085))
     if n=='nlen': return G(Y*tip*-.0090*sg)
     if n=='ntip': return G((Y*.8+Z*.2)*near(q,(0,.923,.096),(.016,.016,.022),.3)*.0085*sg)
@@ -74,10 +74,10 @@ def face(k,q,eye=False):
     if n=='gap': return G(X*e_*.0055*sg)
     if n=='eyey': return G(Y*e_*.0055*sg)
     if n=='eyea': return G(Y*e_*(x-EYE0[0])*.32*sg)
-    if n in('open','lids'):
-        if eye: return o
+    if n in('open','lids'): return o   # (painted)
+    if False:
         u=near(q,EYE0+V3(0,.0105,.018),(.026,.0105,.022),.35); l=near(q,EYE0+V3(0,-.0125,.018),(.026,.008,.022),.3); s_=sg if n=='open' else -sg*.8; return G(Y*u*.0058*s_-Y*l*(.0022*s_ if n=='open' else 0))
-    if n=='bags': return o if eye else G(Z*near(q,EYE0+V3(0,-.0195,.015),(.024,.009,.02),.2)*.0042*sg)
+    if n=='bags': return G(Z*near(q,EYE0+V3(0,-.0195,.015),(.024,.009,.02),.2)*.0042*sg)
     if n=='mouth': return G(X*x*mo*(.30 if sg>0 else -.24))
     if n=='mouthy': return G(Y*mo*.0048*sg)
     lipm=near(q,(0,.898,.082),(.030,.013,.022),.35)
@@ -102,9 +102,10 @@ def face(k,q,eye=False):
     if n=='diamond': return G(X*x*mid*.12-X*x*low*.13-X*x*top*.07)
     if n=='tri': return G(X*x*low*.24-X*x*top*.09)
     if n=='heart': return G(X*x*top*.07-X*x*low*.20)
-    if n=='epi': return o if eye else G(-Y*near(q,EYE0+V3(-.012,.010,.016),(.018,.010,.022),.3)*.0040+Z*near(q,EYE0+V3(0,.013,.016),(.028,.010,.02),.3)*.0016)
+    if n=='epi': return o
+    if n=='epi_': return G(-Y*near(q,EYE0+V3(-.012,.010,.016),(.018,.010,.022),.3)*.0040+Z*near(q,EYE0+V3(0,.013,.016),(.028,.010,.02),.3)*.0016)
     if n=='euro': return G(-X*x*tip*.16+Z*nose*.0030-Z*lipm*.0022+X*x*low*.02)
-    if n=='asia': return G(X*x*mid*.05-Z*near(q,(0,.948,.080),(.022,.020,.03),.3)*.0040+X*x*nose*.12-Y*e_*0+(o if eye else -Y*near(q,EYE0+V3(0,.0105,.018),(.026,.0105,.022),.35)*.0022))
+    if n=='asia': return G(X*x*mid*.05-Z*near(q,(0,.948,.080),(.022,.020,.03),.3)*.0040+X*x*nose*.12-Y*e_*0)
     if n=='afro': return G(X*x*tip*.26-Z*near(q,(0,.948,.080),(.020,.018,.03),.3)*.0018+(Z*.0024+Y*(y-.898)*.22)*lipm)
     raise KeyError(k)
 def flesh(k,q,nr,W):
@@ -172,7 +173,7 @@ def ball(R,Sg):
             for j in range(Sg): a,b,c,d=o+i*Sg+j,o+i*Sg+(j+1)%Sg,o+(i+1)*Sg+(j+1)%Sg,o+(i+1)*Sg+j; TT+=[[a,d,c]]+([[a,c,b]] if i else [])
     return np.concatenate(XX).astype(F),np.array(TT),np.concatenate(UU).astype(F)
 LO=dict(skin=((-.37,.085,-.14),(.37,1.08,.31),.0034),jersey=((-.21,.54,-.13),(.21,.90,.13),.0042),shorts=((-.22,.33,-.16),(.22,.60,.16),.0042),band=((-.16,.54,-.13),(.16,.61,.13),.0040),shoes=((-.18,-.01,-.11),(.18,.17,.18),.0036),sock=((-.17,.08,-.08),(.17,.28,.09),.0040),fjersey=((-.27,.54,-.15),(.27,.90,.15),.0044),fpants=((-.19,.24,-.13),(.19,.61,.13),.0042),helmet=((-.13,.85,-.13),(.13,1.09,.13),.0034),cage=((-.12,.85,.02),(.12,1.02,.16),.0030),strap=((-.10,.86,.02),(.10,.94,.11),.0030),visor=((-.12,.92,.01),(.12,1.0,.14),.0030))
-WANT=dict(skin=(23000,8200,2500),jersey=(5000,2100,700),shorts=(4200,1900,700),band=(900,420,170),shoes=(5000,2300,800),sock=(1500,700,260),fjersey=(5600,2100,700),fpants=(4000,1500,540),helmet=(3200,1300,460),cage=(3000,1300,460),strap=(500,220,90),visor=(500,200,90))
+WANT=dict(skin=(22000,8000,2500),jersey=(5000,2100,700),shorts=(4200,1900,700),band=(900,420,170),shoes=(5000,2300,800),sock=(1500,700,260),fjersey=(5600,2100,700),fpants=(4000,1500,540),helmet=(3200,1300,460),cage=(3000,1300,460),strap=(500,220,90),visor=(500,200,90))
 CLOTH=[jersey,shorts,shoe]
 def everything(p,more=CLOTH):
     d=body(p)
@@ -187,7 +188,7 @@ for k,f in {**PARTS,**PADS}.items():
 META=[]
 for lod,pads in[(l,False) for l in range(3)]+[(l,True) for l in range(3)]:
     raw=b''; meta={}
-    for k in(PADS if pads else [*PARTS,'eyes']):
+    for k in(PADS if pads else PARTS):
         if k=='eyes': X,T,UV=ball(*[(8,18),(6,12),(4,8)][lod]); f=eyeball; N=unit((X-EYE*np.where(X[:,:1]<0,[-1,1,1],1))/ER**2)
         else:
             f={**PARTS,**PADS}[k]; V,Q=RAW[k]; g=None
