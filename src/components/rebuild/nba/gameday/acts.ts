@@ -30,7 +30,7 @@ export const emoteOf = (k: keyof typeof EMOTES, picked: boolean, n: number, id: 
   return picked ? l[0]! : l[Math.floor(roll("emote", n, id) * l.length)]!;
 };
 /** What his hands are while he does it. */
-export const HANDS: Partial<Record<string, HandShape>> = { e_wag: "point", i_point: "point", e_argh: "fist", e_stomp: "fist", h_rim: "fist", h_rim1: "fist", e_flex: "fist", e_pump: "fist", e_fist: "fist", e_chest: "fist", e_point: "easy", e_quiet: "easy", e_salute: "easy", e_ice: "easy", i_hips: "easy" };
+export const HANDS: Partial<Record<string, HandShape>> = { e_wag: "point", i_point: "point", e_argh: "fist", e_stomp: "fist", h_rim: "fist", h_rim1: "fist", e_flex: "fist", e_pump: "fist", e_fist: "fist", e_chest: "fist", e_point: "easy", e_quiet: "easy", e_salute: "easy", e_ice: "easy", i_hips: "easy", er_fist: "fist", er_point: "point", er_tap: "fist", er_arms: "open", er_ear: "easy" };
 
 /** After a basket: does he make anything of it? An ordinary two is mostly just the next trip. */
 export const celebrates = (kind: string, pts: number, n: number, id: string) => roll("glad", n, id) < (kind === "dunk" ? 0.85 : pts === 3 ? 0.75 : 0.22);
