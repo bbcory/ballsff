@@ -7,7 +7,6 @@ from atackle import GROUNDED, PI2, carrier, fight, into, tackler
 from pk_knockouts import UP, thrown
 from tackle import OFF
 import os, pickle, subprocess, sys, tempfile
-import arcade
 import two_catches as C
 
 MOVES = {}
@@ -32,12 +31,21 @@ def rbDrag():
     a.look([(0, (0, 0.7, 4))])
     a = into(a, ("long", [(0, 0), (25, 0), (34, 0.9)]))
     a.arm("p", [(0, (0.34, 0.92, 0.16))], [(0, (0.4, 0.8, 0.4))], [(0, (0, -0.5, 0.8))], [(0, (0.8, -0.4, -0.4))], [(0, 0), (27, 0), (36, 1), (n - 1, 1)])
-    b = into(tackler(n, 1.4, (0.10, 0.42), PI2 * 0.96, 0.74, 0.34, "low", up=0.21), ("low", [(0, 0.1), (15, 1)]))
-    # (Reaching for the leg from the start, elbows up and out: bent this low they would be in his own knees.)
+    # (Drawn, not left to the bodies: he gets the near leg from in front, is swung round it to the outside, and from then on is towed along flat on
+    # his front behind him, both hands on the ankle.)
+    i = np.arange(n)
+    th = k1([(0, 0.30), (3, 0.45), (15, 2.70), (n - 1, 2.75)], n)
+    r = k1([(0, 0.40), (4, 0.42), (15, 0.66), (n - 1, 0.66)], n)
+    b = into(tackler(n, 1.4, (0.10, 0.42), PI2 * 0.96, 0.92, 0.30, "low", up=0.10), ("long", [(0, 0.1), (9, 1)]))
+    b.P = a.P + np.stack([0.09 + r * np.sin(th), r * np.cos(th)], 1)
+    b.v = np.gradient(b.P, axis=0) * 30
+    b.yaw = th + np.pi
+    b.h[:, 1] = b.h[:, 1] * (1 - k1([(0, 0), (9, 1), (n - 1, 1)], n)) + 0.13 * k1([(0, 0), (9, 1), (n - 1, 1)], n)
+    b.q[:, 0] = mul(axis(X, k1([(0, 0), (9, 1.50), (n - 1, 1.50)], n)), b.q[:, 0])
     for sd, x in (("p", 1), ("n", -1)):
-        b.arm(sd, [(0, (x * 0.20, 0.98, 0.30)), (8, (x * 0.12, 1.00, 0.26))], [(0, (-x * 0.3, 0.7, 0.6))], [(0, (-x * 0.7, -0.4, 0.4))], [(0, (x * 0.95, 0.35, 0.1))], [(0, 1), (12, 1), (18, 0), (n - 1, 0)])
-    return fight([a, b], [[(0, 1), (22, 1), (27, 0), (n - 1, 0)], OFF(1, 2)], [[(0, 0.3), (28, 0.14), (42, 0.04), (52, 0.006)], [(0, 0.35), (28, 0.14), (42, 0.03), (52, 0.006)]],
-                 grips=[(1, "handp", 0, "shinp", 0.09, 3, 40), (1, "handn", 0, "shinp", 0.09, 3, 40)], shoves=[(0, 24, 30, (0, -2, 5), ["chest", "neck", "top"])], size=[1.2, 0.9])
+        b.arm(sd, [(0, (x * 0.20, 0.96, 0.30)), (8, (x * 0.09, 1.12, 0.12))], [(0, (0, 0.7, 0.6)), (8, (-x * 0.2, 0.95, 0.1))], [(0, (-x * 0.7, -0.4, 0.4))], [(0, (x * 0.95, 0.3, 0.1))], [(0, 1), (n - 1, 1)])
+    return fight([a, b], [[(0, 1), (22, 1), (27, 0), (n - 1, 0)], [(0, 1), (26, 1), (32, 0), (n - 1, 0)]], [[(0, 0.3), (28, 0.14), (42, 0.04), (52, 0.006)], [(0, 0.5), (30, 0.2), (42, 0.05), (52, 0.006)]],
+                 shoves=[(0, 24, 30, (0, -2, 5), ["chest", "neck", "top"])], size=[1.2, 0.9])
 
 
 # hit, and still falls the right way: over the man, ball out for the yard
@@ -86,9 +94,21 @@ def ctPickOne():
 # ── the arm, and two ways to run ────────────────────────────────────────────
 @one("thDeep", "The rocket: a huge step, all of him behind it, and he follows it down the field")
 def thRocket():
-    # (Let go at frame 8, as every throw. After it he is carried on over his front foot, back leg right round, and lands facing where it went.)
-    m = arcade.throw(42, 1.08, 1.55, 0.90, 0.09, 0.54, 1.7, -0.02, 1.0, hold=0.46, vel=([(0, 0.1), (6, 0.9), (12, 0.8), (22, 0.3), (41, 0)], 0.0))
-    return m.out()
+    # (Let go at frame 8, as every throw. Drawn by itself and not with arcade.py's `throw`: that one keeps all of the arm's speed for the last
+    # moment, and this far a swing was too fast to see. Hips first, then chest, then the arm, right over the top; and he is carried on over his
+    # front foot with his back leg up behind him.)
+    A = lambda *a: dict(zip(("r", "rf", "rp", "re"), a))
+    keys = [
+        (0, dict(h=(0, 0.45, -0.03), t=(0.02, 0.10, -0.85), b=(0, 0, -0.10), p=(0.12, ANK + 0.05, 0.08, 0.15, 0.1), n=(0.17, ANK, -0.08, 0.1, 0.5), l=(0.10, 0.84, 0.28), lf=(-0.1, 0.5, 0.8), lp=(-0.6, -0.7, 0), le=(0.8, -0.5, 0), **A((0.22, 0.86, 0.04), (0.2, 0.8, 0.1), (-0.2, 0.5, 0.8), (1, 0, 0)), eye=(-1, 0.9, 6))),
+        (3, dict(e="io", h=(-0.05, 0.42, -0.10), t=(-0.12, 0.24, -1.05), b=(-0.14, 0.08, -0.30), p=(0.10, ANK + 0.26, 0.16, 0.35, 0.2), l=(0.12, 0.98, 0.30), **A((0.28, 0.90, -0.12), (0.3, 0.8, -0.4), (0.1, 0.4, 0.9), (1, 0.05, -0.2)))),
+        (5, dict(e="io", h=(-0.01, 0.43, 0.0), t=(-0.04, 0.10, -0.60), b=(-0.06, 0.04, -0.10), p=(0.13, ANK, 0.34, 0.0, 0.1), **A((0.27, 0.96, -0.03), (0.2, 0.9, -0.2), (0.1, 0.0, 1), (1, 0.15, -0.1)))),
+        (8, dict(e="lin", h=(0.02, 0.475, 0.08), t=(0.24, -0.12, 0.0), b=(0.06, -0.08, 0.28), n=(0.16, ANK + 0.03, -0.12, 0.9, 0.2), l=(0.34, 0.74, 0.08), lf=(0, 0, 1), le=(0.9, 0, -0.6), **A((0.21, 1.10, 0.17), (0, 0.8, 0.55), (0, -0.45, 0.9), (1, 0.25, 0.1)), eye=(0, 1.1, 6))),
+        (14, dict(e="io", h=(0.03, 0.43, 0.13), t=(0.80, -0.10, 0.42), b=(0.20, -0.08, 0.36), n=(0.15, ANK + 0.40, -0.30, 1.30, 0.2), l=(0.38, 0.74, -0.04), **A((0.16, 0.80, 0.38), (-0.3, -0.2, 0.9), (0.1, -0.9, -0.2), (1, 0.1, 0.3)), eye=(0, 0.9, 6))),
+        (20, dict(e="io", h=(0.02, 0.44, 0.12), t=(0.66, -0.06, 0.36), n=(0.15, ANK + 0.24, -0.20, 1.1, 0.2), **A((0.22, 0.68, 0.32), (-0.2, -0.4, 0.8), (-0.2, -0.8, -0.4), (1, 0.1, 0.1)))),
+        (29, dict(e="io", h=(0, 0.46, 0.06), t=(0.18, 0, 0.12), b=(0.10, 0, 0.05), n=(0.17, ANK, 0.02, 0.1, 0.2), l=(0.28, 0.60, 0.08), **A((0.28, 0.60, 0.12), (0, -0.1, 1), (-0.9, -0.2, 0), (0.8, 0, -0.5)))),
+        (41, dict(e="io", h=(0, 0.49, 0.03))),
+    ]
+    return act(42, keys, tight=1.2).out()
 
 
 def by_runs(k):

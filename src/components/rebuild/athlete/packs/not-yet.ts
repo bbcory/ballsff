@@ -7,5 +7,5 @@ export default {
   "nfl-jukes2": ["spin6R"],
   "nfl-pregame": ["pgQuad", "pgCoin"],
   "nfl-routes": ["rlUnder", "rlSell"],
-  "nfl-stars": ["rbDrag", "rbDragb", "thRocket"],
+  "nfl-stars": ["rbDrag", "rbDragb"],
 } as Readonly<Record<string, readonly string[]>>;

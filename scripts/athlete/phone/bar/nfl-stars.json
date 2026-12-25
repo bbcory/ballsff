@@ -1,16 +1,14 @@
 {
  "rbDrag": [],
  "rbDragb": [
-  "right elbow in thigh, ordinary man frame 6: 3.0 in deep"
+  "right forearm in head, slight man frame 17: 2.5 in deep"
  ],
  "tkFwd": [],
  "tkFwdb": [],
  "clFlat": [],
  "ctMoss": [],
  "ctPickOne": [],
- "thRocket": [
-  "a joint jumps 0.19 in a frame"
- ],
+ "thRocket": [],
  "rnVault": [],
  "rnHighStep": [],
  "toRun": [],
