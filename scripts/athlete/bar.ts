@@ -36,7 +36,7 @@ export const BAR = {
   deep: 0.008,
   /** The middle of one shin or foot from the middle of the other. */
   legs: 0.045,
-  /** From his palm to the ball's skin, while a hand has it. */
+  /** From either palm to the ball's skin, while both hands have it. */
   ball: 0.03,
   /** Hips, chest, head or either hand dead still for this long (seconds). */
   still: 0.45,
@@ -237,15 +237,19 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
       const d = a.distanceTo(b) / H;
       if (d < s.legs.d) s.legs = { d, at: where };
     }
-    // (Not the frame it leaves him, nor a loop: the game bounces that ball itself.)
-    const grip = o.loop ? null : ath.holding();
-    const kept = grip && had && (grip[0] > 0.7 ? had[0] > 0.7 : had[1] > 0.7);
+    // The game puts the ball where his palms are, not where it was drawn. So: with both hands on it, do both really touch it?
+    const grip = ath.holding();
+    const kept = grip && had && Math.min(...grip, ...had) > 0.7;
     had = grip;
-    if (grip && kept && ath.ballIn(v)) {
-      const at = ath.root.localToWorld(v.multiplyScalar(H)).clone();
-      let d = 9;
-      for (const i of [0, 1] as const) if (grip[i] > 0.7) d = Math.min(d, Math.abs(ath.palm(i, w).distanceTo(at) / H - BALL_R));
-      if (d < 9 && d > s.ball.d) s.ball = { d, at: where };
+    if (kept) {
+      const c = new THREE.Vector3();
+      const at = [0, 1].map((i) => {
+        const p = ath.palm(i as 0 | 1, new THREE.Vector3(), w).divideScalar(H);
+        c.addScaledVector(p, 0.5).addScaledVector(w, BALL_R / 2);
+        return p;
+      });
+      const d = Math.max(...at.map((p) => Math.abs(p.distanceTo(c) - BALL_R)));
+      if (d > s.ball.d) s.ball = { d, at: where };
     }
   }
   return s;
@@ -361,7 +365,7 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
     if (slide > BAR.slide) why.push(`planted feet slide ${slide.toFixed(2)}`);
     if (s.deep.d > BAR.deep) why.push(`${s.deep.at}: ${(s.deep.d * 78).toFixed(1)} in deep`);
     if (s.legs.d < BAR.legs) why.push(`legs through each other (${s.legs.at})`);
-    if (s.ball.d > BAR.ball) why.push(`ball ${(s.ball.d * 78).toFixed(1)} in off his hand (${s.ball.at})`);
+    if (s.ball.d > BAR.ball) why.push(`ball ${(s.ball.d * 78).toFixed(1)} in between a hand and the ball (${s.ball.at})`);
     if (s.still > BAR.still) why.push(`part of him frozen for ${s.still.toFixed(1)} s`);
     if (own < BAR.alike && list.length > 1) why.push(`looks like ${near}`);
     return { id: m.id, name: m.name, pass: !why.length, why, got: { jerks: s.jerks.length, worst: worst?.g ?? 0, jump: +s.jump.toFixed(3), slide: +slide.toFixed(2), deep: +s.deep.d.toFixed(3), legs: +s.legs.d.toFixed(3), ball: +s.ball.d.toFixed(3), still: +s.still.toFixed(2), own: +own.toFixed(3) } };

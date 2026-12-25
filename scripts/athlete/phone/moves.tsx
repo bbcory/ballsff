@@ -33,7 +33,8 @@ const CORE: Record<Sport, [RegExp, string][]> = {
   nba: [[/^d_/, "Dunks"], [/^l_/, "Layups"], [/^[jf]_/, "Jump shots"], [/^m_/, "Dribble moves"], [/^(p_|pass|c_|catch)/, "Passes and catches"], [/^([gxrs]_|h_|guard)/, "Defense and rebounds"], [/^e_/, "Celebrations"], [/^(i_|idle)/, "Standing"], [/./, "Running and dribbling"]],
   nfl: [[/^st[A-Z]/, "Stances"], [/^(pk|th|qb)/, "Quarterback"], [/^(bl|ru|rx|bx|pn)/, "Linemen"], [/^(juke|spin|truck|stiff|hurdle|dive|slide|st[a-z])/, "Runner"], [/^(ct|rl|cu|db|sw|lk|drop)/, "Routes, catches and coverage"], [/^(tk|sack|miss|up)/, "Tackles and falls"], [/^(cl|gs|id)/, "Celebrations and signals"], [/^kk/, "Kicks"], [/./, "Other"]],
 };
-const plain = (id: string) => id.replace(/^[a-z]_/, "").replace(/([A-Z0-9]+)/g, " $1").trim().toLowerCase().replace(/^./, (c) => c.toUpperCase());
+const WORDS: Record<string, string> = { tk: "Tackle", th: "Throw", ct: "Catch", cl: "Cheer", gs: "Signal", id: "Standing", st: "Stance", pk: "Pocket", qb: "Quarterback", bl: "Block", ru: "Rush", rx: "Off the line", bx: "Blocker beaten", pn: "Pancake", rl: "Release", cu: "Cut", db: "Defender", sw: "Swat", kk: "Kick", up: "Getting up", rb: "Runner", wv: "Wave", dr: "Drop", go: "Running" };
+const plain = (id: string) => id.replace(/^([a-z]{2})(?=[A-Z])/, (p) => (WORDS[p] ? `${WORDS[p]}: ` : p)).replace(/^[a-z]_/, "").replace(/([A-Z0-9]+)/g, " $1").replace(/ +/g, " ").trim().toLowerCase().replace(/^./, (c) => c.toUpperCase());
 
 async function groupsOf(sport: Sport): Promise<Group[]> {
   await Promise.all([loadAthletes(sport), loadHero(1, sport === "nfl")]);
@@ -110,18 +111,22 @@ class Show {
     const c = nba ? infoOf(this.id as never) : (packClip(this.id, "nfl") ?? { n: footballRows()[this.id]![0], loop: !!footballRows()[this.id]![2] });
     const loop = !!(c as { loop?: boolean }).loop;
     const T = lengthOf(this.id as never, nba);
-    const before = 0.35;
+    // (Men who start on the same ground start at once: standing about, they would be in one spot.)
+    const before = this.men.length > 1 ? 0 : 0.35;
     this.t += dt;
     const u = this.t - before;
     for (const m of this.men) {
       const { ath } = m;
-      if (u >= 0 && u - dt < 0) ath.play(m.id as never, T, { mirror: this.mirror, hold: true });
+      if (u >= 0 && u - dt <= 0) {
+        if (!before) ath.stop();
+        ath.play(m.id as never, T, { mirror: this.mirror, hold: true, ...(before ? {} : { in: 1e-4 }) });
+      }
       if (loop && u >= 0) ath.seek((u / T) % 1);
       ath.root.updateMatrixWorld(true);
-      ath.move({ dt, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: false, clock: this.t, seed: 0.3, ...(nba ? { hoops: true } : { arcade: "light" as const }) });
+      ath.move({ dt, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: !before && u - dt <= 0, clock: this.t, seed: 0.3, ...(nba ? { hoops: true } : { arcade: "light" as const }) });
       const d = new Drive();
       d.look = 0;
-      ath.finish(d, dt, false);
+      ath.finish(d, dt, !before && u - dt <= 0);
       if (nba) ath.flow(dt, false);
       else ath.steady(dt, 17, [false, false]);
       ath.root.updateMatrixWorld(true);
@@ -129,7 +134,7 @@ class Show {
     const lead = this.men[0]!.ath;
     if (!loop && u > T + 0.8) {
       this.t = 0;
-      for (const m of this.men) m.ath.quit(0.25);
+      if (before) for (const m of this.men) m.ath.quit(0.25);
     }
     const p = new THREE.Vector3();
     this.ball.visible = u >= 0 && lead.inMove > 0.5 && !!lead.holding() && lead.ballIn(p);
@@ -144,6 +149,11 @@ class Show {
     this.cam.position.set(this.look.x + Math.sin(this.turn) * far, this.look.y + far * 0.16, this.look.z + Math.cos(this.turn) * far);
     this.cam.lookAt(this.look);
     this.r.render(this.scene, this.cam);
+  }
+  /** For looking into it from outside. */
+  get now() {
+    const a = this.men[0]!.ath;
+    return { t: this.t, in: a.inMove, held: a.holding(), ball: this.ball.visible, at: this.ball.position.toArray() };
   }
   end() {
     for (const m of this.men) m.gone();
@@ -168,6 +178,7 @@ function Watch({ sport, row, back, next }: { sport: Sport; row: Row; back: () =>
     try {
       show.current = new Show(cv, sport, row.id, size, mirror);
       show.current.slow = slow;
+      (globalThis as { show?: Show }).show = show.current;
     } catch (e) {
       setBad(String(e));
       return;
