@@ -1248,7 +1248,8 @@ export class Court3D {
       const u = b.pt / b.pT / (b.pick >= 0 ? Math.max(0.05, b.pickAt) : 1);
       const to = palm(him, b.pick < 0);
       const end = smooth((u - 0.15) / 0.85);
-      // Round a man in the way, on the side it was going to go by him on already.
+      if (to) at.lerp(to, end);
+      // Round a man in the way (of where it is drawn), on the side it was going to go by him on already.
       if (b.pt <= 1) this.dodge.clear();
       const [dx, dz] = [this.wx(sim.ents[b.to]!.x) - this.wx(b.px), this.wz(sim.ents[b.to]!.y) - this.wz(b.py)];
       const l = Math.hypot(dx, dz) || 1;
@@ -1270,12 +1271,11 @@ export class Court3D {
         }
         const s = this.dodge.get(i) ?? (lat > 0 ? -1 : 1);
         this.dodge.set(i, s);
-        const need = (1.35 + s * lat) * (i === him ? 1 - smooth((u - 0.35) / 0.35) : 1);
+        const need = (1.35 + s * lat) * (1 - smooth((u - (i === him ? 0.62 : 0.8)) / (i === him ? 0.3 : 0.2)));
         // (The man it is for as well, until it is right at him: it doesn't come to his hands through his back.)
         if (need > 0) side += s * need * (1 - (long / 3.2) ** 2) ** 2;
       });
-      side = clamp(side, -1.7, 1.7) * (1 - smooth((u - 0.66) / 0.3)) * smooth(u / 0.2);
-      if (to) at.lerp(to, end);
+      side = clamp(side, -1.7, 1.7) * smooth(u / 0.2);
       at.x += (side * dz) / l;
       at.z -= (side * dx) / l;
       at.y += over * smooth(u / 0.2) * (1 - smooth((u - 0.8) / 0.2));
