@@ -13,6 +13,8 @@ export interface ArcadeStart {
   /** Online: seconds the down holds still at contact and as a ball lands, so the far player's press can arrive (graceFor), and which side he is on. */
   grace?: number | undefined;
   far?: "o" | "d" | undefined;
+  /** Online: how late the host's own picture runs (seconds, SHARE). His presses get at least that long too. */
+  near?: number | undefined;
 }
 
 /** How a tackler is coming: diving at the legs, squared up in front, or from the side (or behind). */
@@ -83,9 +85,25 @@ export const ARC = {
   fooled: 0.5,
 } as const;
 
-/** The hold a line needs: its delay there and back (seconds) and a little for unevenness, never more than a third of a second. */
-export const GRACE_MAX = 0.34;
-export const graceFor = (roundTrip: number) => Math.max(0.05, Math.min(GRACE_MAX, (Number.isFinite(roundTrip) ? roundTrip : 0.15) + 0.035));
+/** What the host has measured of the far phone's presses: how far behind they are (seconds there and back), and how much that varies. */
+export interface Lag {
+  avg: number;
+  dev: number;
+}
+export const newLag = (): Lag => ({ avg: 0.15, dev: 0 });
+export function hearLag(l: Lag, sample: number): Lag {
+  if (!Number.isFinite(sample)) return l;
+  return { avg: l.avg + (sample - l.avg) * 0.3, dev: l.dev + (Math.abs(sample - l.avg) - l.dev) * 0.2 };
+}
+/**
+ * The hold a line needs: its delay there and back (seconds) and room for how uneven it is, never more than half a second. That long
+ * only as a ball lands, where it ends as soon as his press is in; a contact holds HIT_MAX at most.
+ */
+export const GRACE_MAX = 0.5;
+export const HIT_MAX = 0.34;
+/** A landing ball waits this much longer than the line usually needs: it costs nothing when his press is already in. */
+export const BALL_MORE = 0.09;
+export const graceFor = (roundTrip: number, uneven = 0) => Math.max(0.05, Math.min(GRACE_MAX, (Number.isFinite(roundTrip) ? roundTrip : 0.15) + Math.max(0.035, uneven * 2.5)));
 
 /**
  * Online, the phone that runs the down (the host): it sees the game a little late too, so the far player isn't the only one.

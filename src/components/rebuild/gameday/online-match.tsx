@@ -18,11 +18,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { makeRng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
 import { quickChecks, suggestLooks, suggestPlays } from "@/lib/rebuild/play/ai";
-import { graceFor, nextLate } from "@/lib/rebuild/play/arcade";
+import { graceFor, hearLag, newLag, nextLate } from "@/lib/rebuild/play/arcade";
 import { ALL_LOOKS, ALL_PLAYS, callCode, callFor, readCall, type Call, type DefLook, type Play, type Slot } from "@/lib/rebuild/play/design";
 import type { KickInput } from "@/lib/rebuild/play/kick";
 import { applyDown, applyFourth, applyTryKick, arcadeOf, DEFAULT_RULES, downSeed, driveLabel, fieldGoal, MATCH_KICKER, rulesLine, styleEase, TRY_AT, tryOptions, type FourthChoice, type MatchState } from "@/lib/rebuild/play/match";
-import { acceptInput, applySnapshot, hostView, makeMirror, snapshotOf, type NetInput, type Snapshot } from "@/lib/rebuild/play/net";
+import { acceptInput, applySnapshot, hostView, lateBy, makeMirror, snapshotOf, STICK_EVERY, stickOut, type NetInput, type Snapshot } from "@/lib/rebuild/play/net";
 import { PlaySim, type PlayResult } from "@/lib/rebuild/play/sim";
 import type { Team } from "@/lib/rebuild/types";
 
@@ -69,7 +69,6 @@ interface DownMsg {
 
 /** Time at the line before the ball is snapped for you. Long enough to read them and check to something else. */
 const SNAP_SECONDS = 20;
-const STICKS = new Set(["moveQb", "steerDir", "steerRun", "moveDef"]);
 const noKicks = (m: MatchState) => (m.rules ?? DEFAULT_RULES).fourth === "go";
 const ord = (n: number) => ["", "1st", "2nd", "3rd", "4th"][n] ?? `${n}th`;
 const spot = (yl: number) => (yl === 50 ? "the 50" : yl < 50 ? `own ${yl}` : `opp ${100 - yl}`);
@@ -166,6 +165,8 @@ export function OnlineMatch({
   /** Arcade, on the host: the down being run, when this phone is shown it a little late (net.ts hostView); and how late, in steps. */
   const realRef = useRef<PlaySim | null>(null);
   const late = useRef(0);
+  /** The down `late` was last set for: once a down, however often React runs the memo below. */
+  const lateFor = useRef(-1);
   const lastSnap = useRef(0);
   const pending = useRef<string[]>([]);
   const overSent = useRef(false);
@@ -179,27 +180,18 @@ export function OnlineMatch({
   const mine: Play = pick ?? (suggested[0]?.play as Play);
 
   // --- sending
-  const stickBuf = useRef<Record<string, NetInput>>({});
   /** Arcade: how far behind the other phone's presses have been lately (seconds there and back), and what was last sent. */
-  const farLag = useRef(0.15);
+  const farLag = useRef(newLag());
   const lastKey = useRef("");
-  const sendInput = (i: NetInput) => {
-    // Sticks are sent a few times a second (the newest wins); a stop and every button go right away.
-    if (STICKS.has(i[0]) && i.slice(1).some((v) => v !== 0)) stickBuf.current[i[0]] = i;
-    else {
-      delete stickBuf.current[i[0]];
-      transport.send("in", i);
-    }
-  };
+  /** When the down being run ended (0 = it hasn't). */
+  const whistle = useRef(0);
+  const quick = !!m.heat;
+  const sticks = useMemo(() => stickOut((i) => transport.send("in", i)), [transport]);
+  const sendInput = (i: NetInput) => sticks.push(i, performance.now(), quick);
   useEffect(() => {
-    const t = setInterval(() => {
-      for (const k of Object.keys(stickBuf.current)) {
-        transport.send("in", stickBuf.current[k]);
-        delete stickBuf.current[k];
-      }
-    }, 140);
+    const t = setInterval(() => sticks.tick(performance.now(), quick), quick ? 30 : STICK_EVERY);
     return () => clearInterval(t);
-  }, [transport]);
+  }, [sticks, quick]);
 
   /** Host: both calls are in (or time is up): punt/kick, or line them up. */
   const resolve = () => {
@@ -257,7 +249,11 @@ export function OnlineMatch({
       } else if (type === "in" && host) {
         const s = realRef.current ?? simRef.current;
         if (s && !s.result) acceptInput(s, cur.poss === 1 ? "o" : "d", payload as NetInput);
-        if (s?.farLag != null) (farLag.current += (s.farLag - farLag.current) * 0.3), (s.farLag = null);
+        if (s?.farLag != null) (farLag.current = hearLag(farLag.current, s.farLag)), (s.farLag = null);
+        // One that came after the whistle still says how slow the line is.
+        const since = s?.result && whistle.current ? (performance.now() - whistle.current) / 1000 : 9;
+        const by = s && since < 1 ? lateBy(s, payload as NetInput, since) : null;
+        if (by !== null) farLag.current = hearLag(farLag.current, by);
       } else if (type === "snap" && !host) {
         const s = simRef.current;
         if (s) applySnapshot(s, payload as Snapshot);
@@ -362,37 +358,37 @@ export function OnlineMatch({
   }, [stage, m.snap, m.over]);
 
   // --- the down on this phone
-  const sim = useMemo(() => {
+  // (Both are made together and handed back together: React may run this twice and keep only one, and they have to match.)
+  const made = useMemo((): { sim: PlaySim; real: PlaySim | null } => {
     const kO = m.poss;
     if (stage === "play" && down) {
       // The defense's phone is never told the play: it lines up a plain formation and the first picture from the host puts everyone where they really are.
       const call = readCall(down.play) ?? callFor(ALL_PLAYS[0] as Play);
-      const o = { off, def, play: call.play, call, look: down.look, los: m.yl, rng: makeRng(downSeed(m)), seen: m.recent[m.poss], ...tryOptions(m), ...simExtras, ...(m.heat ? { arcade: { ...arcadeOf(m), grace: graceFor(farLag.current), far: m.poss === 1 ? ("o" as const) : ("d" as const) } } : {}) };
+      // (Between downs is the only time this changes.)
+      if (host && m.heat && lateFor.current !== m.snap) {
+        late.current = nextLate(late.current, farLag.current.avg);
+        lateFor.current = m.snap;
+      }
+      const o = { off, def, play: call.play, call, look: down.look, los: m.yl, rng: makeRng(downSeed(m)), seen: m.recent[m.poss], ...tryOptions(m), ...simExtras, ...(m.heat ? { arcade: { ...arcadeOf(m), grace: graceFor(farLag.current.avg, farLag.current.dev), near: late.current / 60, far: m.poss === 1 ? ("o" as const) : ("d" as const) } } : {}) };
       const s = host ? new PlaySim(o) : makeMirror(o, sendInput);
       if (host) takeRole(s, down.role);
       lastSnap.current = 0;
       pending.current = [];
-      realRef.current = null;
-      if (host && m.heat) {
-        // (Between downs is the only time this changes.)
-        late.current = nextLate(late.current, farLag.current);
-        if (late.current > 0) {
-          realRef.current = s;
-          return hostView(s, onO ? "o" : "d", late.current, (events) => pending.current.push(...events));
-        }
-      }
-      return s;
+      if (host && m.heat && late.current > 0) return { sim: hostView(s, onO ? "o" : "d", late.current, (events) => pending.current.push(...events)), real: s };
+      return { sim: s, real: null };
     }
-    if (stage === "result" && simRef.current) return simRef.current;
+    if (stage === "result" && simRef.current) return { sim: simRef.current, real: realRef.current };
     // Still choosing: a picture of the formation. The offense sees its own play against a plain look; the defense
     // sees a plain formation (never the real play) with its own coverage and player marked.
     const s = new PlaySim({ off, def, play: onO ? mine : (ALL_PLAYS[0] as Play), look: onO ? "zone" : look, los: m.yl, rng: makeRng(downSeed(m, "pre")), ...simExtras });
     if (!onO) takeRole(s, role.current);
     void kO;
-    return s;
+    return { sim: s, real: null };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage, down, m.snap, m.poss, onO ? mine.id : look]);
+  const sim = made.sim;
   simRef.current = sim;
+  realRef.current = made.real;
   const checks = useMemo(() => (stage === "play" && onO ? quickChecks(sitOf(m), sim.call.play, makeRng(downSeed(m, "checks"))) : []), [stage, sim, lineN]); // eslint-disable-line react-hooks/exhaustive-deps
   // The clock at the line, on both phones (the host's own timer below is the one that snaps it).
   useEffect(() => {
@@ -410,6 +406,8 @@ export function OnlineMatch({
     if (realRef.current) s = realRef.current;
     else pending.current.push(...events);
     const now = performance.now();
+    if (!s.result) whistle.current = 0;
+    else if (!whistle.current) whistle.current = now;
     // Arcade: a new cue goes at once, not with the next picture (at most twenty a second).
     const key = s.arc ? `${s.phase}|${s.duel?.id}|${s.duel?.how}|${s.cue}|${s.eyes}|${s.lockedBy?.id}|${!!s.rusher}` : "";
     const news = key !== lastKey.current && now - lastSnap.current > 50;

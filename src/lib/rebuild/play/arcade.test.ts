@@ -6,10 +6,10 @@ import type { RebuildPack } from "../pack";
 import { newSave, rosterOf } from "../season";
 import type { AttrKey, Player } from "../types";
 import { pickOffPlay } from "./ai";
-import { BEATS, bookHeat, cleanHeat, cpuFires, graceFor, heatAfter, nextLate, SHAPE, startOf } from "./arcade";
+import { BEATS, bookHeat, cleanHeat, cpuFires, graceFor, hearLag, heatAfter, newLag, nextLate, SHAPE, startOf } from "./arcade";
 import { DEF_LOOKS, PASS_PLAYS, RUN_PLAYS } from "./design";
 import { applyDown, applyFourth, applyTryKick, cleanRules, DEFAULT_RULES, matchOutcome, newMatch, TRY_AT, tryOptions } from "./match";
-import { acceptInput, applySnapshot, hostView, makeMirror, snapshotOf, type NetInput } from "./net";
+import { acceptInput, applySnapshot, hostView, makeMirror, snapshotOf, STICK_EVERY, stickOut, type NetInput } from "./net";
 import { botStep, PlaySim, replayDown, type PlayOptions, type PlayResult } from "./sim";
 import { defenseThumb, offenseThumb, theirOffense, use, type Thumb } from "./thumbs";
 
@@ -245,7 +245,7 @@ describe("arcade football: the meter", () => {
 
 describe("arcade football online", () => {
   it("the watching phone is told what it has to read, and only its own side's", () => {
-    let [duels, cues, locks] = [0, 0, 0];
+    let [duels, cues, locks, meets] = [0, 0, 0, 0];
     for (let k = 0; k < 40; k++) {
       const host = new PlaySim(spot(k));
       host.control(host.at("d", k % 2 ? "LB1" : "DL3").id);
@@ -263,7 +263,9 @@ describe("arcade football online", () => {
         applySnapshot(def, JSON.parse(JSON.stringify(snapshotOf(host, "d", []))));
         expect(off.duel?.id).toBe(host.duel?.id);
         expect(off.cue).toBeNull();
-        expect(def.duel).toBeNull();
+        // The defense is told when its own man is next to meet the runner (his cue shows then), never how anybody else is coming.
+        expect(def.duel?.id).toBe(host.duel?.id === host.userDef ? host.userDef : undefined);
+        meets += +!!(def.duel && def.cue);
         expect(def.cue).toBe(host.cue);
         expect(def.lockedBy?.id).toBe(host.lockedBy?.id);
         expect(Math.abs(def.heat.d - host.heat.d)).toBeLessThan(0.006);
@@ -275,7 +277,7 @@ describe("arcade football online", () => {
       def.wrap();
       expect(sent.map((x) => x[0])).toEqual(["hurdle", "wrap"]);
     }
-    expect(Math.min(duels, cues, locks)).toBeGreaterThan(0);
+    expect(Math.min(duels, cues, locks, meets)).toBeGreaterThan(0);
   });
   it("both phones book the same meters from the same result", () => {
     const s = offense(11, 0.9);
@@ -547,5 +549,80 @@ describe("arcade football online: the host sees it a little late too", () => {
     const said = real.inputs.filter((i) => i[2] === "seen").pop()!;
     expect(Number(said[0]) - Number(said[3])).toBe(4);
     expect(real.farLag).toBeNull();
+  });
+  it("his own catch counts by his own late picture, whoever is on defense and wherever that man is", () => {
+    let [ok, all] = [0, 0];
+    for (let k = 0; k < 400 && all < 40; k++) {
+      const real = new PlaySim(spot(k, { o: 0, d: 0, grace: 0.18, near: 4 / 60, far: "d" }, { play: PASS_PLAYS[k % PASS_PLAYS.length]! }));
+      real.control(real.at("d", "DL1").id); // nowhere near the ball
+      const ev: string[] = [];
+      const view = hostView(real, "o", 4, (e) => ev.push(...e));
+      real.snap();
+      let pressed = false;
+      for (let i = 0; i < 1500 && !real.result && real.phase !== "run"; i++) {
+        botStep(real);
+        view.step();
+        const a = view.ball.air;
+        // The very end of the flight on his screen: on the real field the ball is already there.
+        if (a && !pressed && a.dur - a.t <= 0.03) (pressed = true), view.grab();
+      }
+      for (let i = 0; i < 3 && !real.result; i++) view.step();
+      if (!pressed) continue;
+      all++;
+      ok += +ev.some((e) => e === "snag:perfect");
+    }
+    expect(all).toBeGreaterThan(20);
+    expect(ok / all).toBeGreaterThan(0.95);
+  });
+  it("his man is eased back at the whistle, not moved in one jump", () => {
+    let whistles = 0;
+    for (let k = 0; k < 40; k++) {
+      const real = new PlaySim(spot(k, { o: 0, d: 0, grace: 0.18, near: 5 / 60, far: "o" }));
+      real.control(real.at("d", "LB1").id);
+      const view = hostView(real, "d", 5, () => {});
+      real.snap();
+      for (let i = 0; i < 1500 && !view.result; i++) {
+        botStep(real);
+        const c = view.carrier();
+        const me = view.byId.get(view.userDef!)!;
+        if (c) view.moveDef((c.x - me.x) / 6, (c.y - me.y) / 6);
+        view.step();
+      }
+      const me = view.byId.get(view.userDef!)!;
+      for (let i = 0; i < 60; i++) {
+        const [x, y] = [me.x, me.y];
+        view.step();
+        expect(Math.hypot(me.x - x, me.y - y)).toBeLessThan(0.6);
+      }
+      const at = real.byId.get(me.id)!;
+      expect(Math.hypot(me.x - at.x, me.y - at.y)).toBeLessThan(0.1);
+      whistles++;
+    }
+    expect(whistles).toBe(40);
+  });
+  it("the hold follows how uneven the line is, up to half a second", () => {
+    let [even, rough] = [newLag(), newLag()];
+    for (let i = 0; i < 40; i++) (even = hearLag(even, 0.15)), (rough = hearLag(rough, i % 2 ? 0.08 : 0.22));
+    expect(graceFor(even.avg, even.dev)).toBeCloseTo(0.185, 2);
+    expect(graceFor(rough.avg, rough.dev)).toBeGreaterThan(0.25);
+    expect(graceFor(0.9, 0.3)).toBe(0.5);
+    expect(hearLag(even, NaN)).toEqual(even);
+  });
+  it("a turn of the stick goes out at once, a held one no more often than before, a let-go one always", () => {
+    const run = (quick: boolean, at: (t: number) => NetInput) => {
+      const out: { t: number; i: NetInput }[] = [];
+      let now = 0;
+      const s = stickOut((i) => out.push({ t: now, i }));
+      for (; now < 1400; now += 10) (s.push(at(now), now, quick), s.tick(now, quick));
+      return out;
+    };
+    const held = run(true, () => ["steerDir", 0, 1]);
+    expect(held.length).toBeLessThanOrEqual(1400 / STICK_EVERY + 1);
+    const turn = run(true, (t) => (t < 750 ? ["steerDir", 0, 1] : ["steerDir", 1, 0]));
+    expect(turn.find((x) => x.i[1] === 1)!.t).toBeLessThanOrEqual(810);
+    // Wiggling it can't flood the line.
+    expect(run(true, (t) => ["steerDir", Math.sin(t / 30), Math.cos(t / 30)]).length).toBeLessThanOrEqual(1400 / 60 + 1);
+    const stop = run(true, (t) => (t < 700 ? ["steerDir", 0, 1] : ["steerDir", 0, 0]));
+    expect(stop.find((x) => x.i[2] === 0)!.t).toBe(700);
   });
 });

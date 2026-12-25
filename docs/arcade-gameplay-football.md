@@ -73,9 +73,27 @@ uses up your jump, or your timing, for that ball.
 **Nobody wins by waiting.** Pressing nothing on offense is an ordinary tackle. On defense it is an arm tackle, worse than either real
 one. A passer who holds the ball meets a free rusher in about three and a half seconds.
 
-**Delay.** The far player's presses carry the moment he was looking at. At contact, and as a ball arrives, the down holds still for up
-to 150 ms (it looks like the hit stopping the picture) so that press can get there, and it is judged against that moment. A press made
-after contact doesn't count for either player, so the hold is no use to the one with no delay. Off unless the match sets it.
+**Delay.** The far player's presses carry the moment he was looking at. At contact, and as a ball arrives, the down holds still for a
+moment (it looks like the hit stopping the picture) so that press can get there, and it is judged against that moment. A press made
+after contact doesn't count for either player.
+- A contact holds 0.34 s at most, a landing ball 0.5 s. The length follows the line: its usual delay and how uneven it is, counting presses
+  that came after the whistle too. A landing ball stops waiting as soon as the presses it waits for are in.
+- The host's own picture runs a little late too (`SHARE`), so every ball and every hit waits at least that long for his press.
+- A turn of the stick goes out at once (at most every 60 ms), a held stick every 140 ms.
+- A defender's phone is told when his own man is about to meet the runner. Without it the CUT / POWER cue never showed on the far phone
+  (found Dec 25, 2026).
+
+Whole matches between equals over the real messages, uneven delay, all delays EACH WAY (520 matches a line, give or take 4 points):
+| | Far player wins |
+|---|---|
+| both on the real down (the test's own control) | 46% |
+| no delay | 46% |
+| 75 ms each way | 40% |
+| 75 ms each way, host's picture not late | 33% |
+
+Of the far player's presses, 97% of catches, 84% of swats and 88% of picks count at 75 ms each way, and 95%, 81% and 86% at 150.
+150 ms each way won 32% (230 matches). **Neither delay target is met yet.** The earlier 51.7% and 43.3% came from a model that skipped
+the far phone's copy of the down, so don't use them.
 
 ## The meter
 Both sides have one, and it fills only by doing things: beating a tackler, a timed catch, a perfect ball, a big hit, a swat, a
@@ -116,8 +134,7 @@ Measured with the modeled people (300 matches a line, give or take 3 points):
 
 A two-point play was good 54% of the time between good players and 52% between average ones when tried often, so neither choice is a
 gift. Average players still see few lead changes, because they rarely go for 2.
-These matches use a tidy delay model or none. A rougher line (pictures 8 times a second, uneven delay) is being measured separately, and
-its first results are worse for the far player.
+These matches have no delay. For delay see "Person against person".
 
 ## Moves this could use
 The stage gets these events. Hurdle and stiff arm already use moves in the pack; for the rest an older move stands in.

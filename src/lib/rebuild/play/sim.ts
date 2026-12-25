@@ -15,7 +15,7 @@ import type { AttrKey, Player } from "../types";
 import { ALIGN, ALL_LOOKS, ALL_PLAYS, callFor, FIELD_W, formOf, LOOKS, MID, motionTo, MOTIONS, OL_X, readCall, routesOf, spotsOf, ZONES, type Call, type DefLook, type Motion, type Play, type Route, type Slot } from "./design";
 import { keyOn, runThreat } from "./ai";
 import { catchLook, SECURE } from "./catch-look";
-import { ARC, BEATS, EARN, FIRE, heatAfter, SHAPE, type ArcadeStart, type How, type Move } from "./arcade";
+import { ARC, BALL_MORE, BEATS, EARN, FIRE, GRACE_MAX, HIT_MAX, heatAfter, SHAPE, type ArcadeStart, type How, type Move } from "./arcade";
 import { abilityOf, type Ability } from "./stars";
 
 export const DT = 1 / 60;
@@ -420,6 +420,9 @@ export class PlaySim {
   /** Online: steps the down is holding still so a press can arrive, what it is holding for, and the clock at each recent step. */
   private hang = 0;
   private hangAt = -1;
+  /** The hold may end early once this many steps are left, and it is for a ball landing. */
+  private hangLeast = 0;
+  private hangBall = false;
   private hung = new Set<string>();
   private clock: number[] = [];
   /** And what the passer's rings were showing, so a throw keeps the ring he let go on. */
@@ -449,7 +452,7 @@ export class PlaySim {
     // Something he pressed after he saw the contact is too late, whoever he is.
     if (this.hangAt >= 0 && k >= this.hangAt) return;
     // Older than the limit: judged at the limit, never thrown away.
-    const at = clamp(k, this.tick - g - 6, this.hangAt >= 0 ? this.hangAt - 1 : this.tick);
+    const at = clamp(k, this.tick - g - 6 - Math.round(BALL_MORE * 60), this.hangAt >= 0 ? this.hangAt - 1 : this.tick);
     this.seenT = this.clock[at] ?? this.t;
   }
   clearSeen() {
@@ -460,13 +463,25 @@ export class PlaySim {
     return this.seenT ?? (this.hang > 0 ? null : this.t);
   }
   /** Hold the down still once for this moment. True = still holding. */
-  private holdFor(key: string): boolean {
-    const g = Math.round((this.o.arcade?.grace ?? 0) * 60);
-    if (!g || this.hung.has(key)) return false;
+  private holdFor(key: string, farSay = true): boolean {
+    const a = this.o.arcade;
+    if (!a?.grace || this.hung.has(key)) return false;
+    // The far player's press needs the whole trip. The host's own picture is a little late too: his needs that much.
+    const near = a.near ? Math.round(a.near * 60) + 2 : 0;
+    const far = Math.round((key === "ball" ? Math.min(GRACE_MAX, a.grace + BALL_MORE) : Math.min(a.grace, HIT_MAX)) * 60);
+    const g = farSay && !(key === "ball" && this.ballSettled()) ? Math.max(far, near) : near;
+    if (!g) return false;
     this.hung.add(key);
     this.hang = g;
+    this.hangLeast = g - near;
+    this.hangBall = key === "ball";
     this.hangAt = this.tick;
     return true;
+  }
+  /** Everyone whose press the landing waits for has made it (or used it up): nothing left to wait for. */
+  private ballSettled(): boolean {
+    const far = this.o.arcade?.far;
+    return (far === "d" || this.grabAt >= 0) && (far === "o" || !this.userDef || this.ballAt >= 0 || this.early.d > 1);
   }
   /** Who the passer is really pulling toward. The defense sees it, so it can be a lie. */
   look(id: string) {
@@ -1056,7 +1071,7 @@ export class PlaySim {
   }
   /** A rusher has got to the quarterback: does he slip him? */
   private slips(e: Ent): boolean {
-    if (this.o.arcade?.far !== "d" && this.holdFor(`s${e.id}`)) return true;
+    if (this.holdFor(`s${e.id}`, this.o.arcade?.far !== "d")) return true;
     if (this.dodgeT <= 0 && this.t - this.dodgeAt > ARC.dodge) return false;
     const q = this.qb.p;
     const timed = this.t - this.dodgeAt <= ARC.perfect;
@@ -2440,7 +2455,8 @@ export class PlaySim {
       // Online: the picture holds at contact while the far player's press gets here.
       this.tick++;
       this.clock[this.tick] = this.t;
-      if (--this.hang > 0) return;
+      if (--this.hang > 0 && !(this.hangBall && this.hang <= this.hangLeast && this.ballSettled())) return;
+      this.hang = 0;
       this.hangAt = -1;
       this.tick--;
     }
@@ -3014,7 +3030,7 @@ export class PlaySim {
       }
       if (u >= 1) {
         const mine = this.userDef ? this.byId.get(this.userDef) : undefined;
-        if ((this.o.arcade?.far !== "d" || (mine && dist(mine.x, mine.y, air.x1, air.y1) < 4)) && this.holdFor("ball")) return;
+        if (this.holdFor("ball", this.o.arcade?.far !== "d" || (!!mine && dist(mine.x, mine.y, air.x1, air.y1) < 5))) return;
         return this.arrive();
       }
     }
@@ -3130,7 +3146,7 @@ export class PlaySim {
           const me = e.id === this.userDef;
           if (dist(e.x, e.y, carrier.x, carrier.y) < (e.blk ? 0.8 : me && this.lungeT > 0 ? 1.5 : me && this.wrapT > 0 ? 1.15 : 0.95)) {
             // (Only a contact the far player has a say in: any tackle when he's the runner, his own man's when he's defending.)
-            if ((this.o.arcade?.far !== "d" || me) && this.holdFor(`t${e.id}`)) return;
+            if (this.holdFor(`t${e.id}`, this.o.arcade?.far !== "d" || me)) return;
             this.hung.delete(`t${e.id}`);
             if (this.collide(e, carrier, { kind, air, gain })) return;
           }

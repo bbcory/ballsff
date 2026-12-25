@@ -60,7 +60,7 @@ export interface Snapshot {
   /** The formation is turned around (both sides can see that much). */
   fl?: 1 | undefined;
   res?: PlayResult | undefined;
-  /** Arcade only: both meters ×100, who is on fire (1 offense, 2 defense); then for the offense the tackler and the rusher, for the defense the runner's cue, the blocker who has him, how he is set, and whether there is a route to jump. */
+  /** Arcade only: both meters ×100, who is on fire (1 offense, 2 defense); then for the offense the tackler and the rusher, for the defense the runner's cue, the blocker who has him, how he is set, whether there is a route to jump, the passer's eyes, and how soon his own man meets the runner (−1: he isn't next). */
   ar?: [o: number, d: number, lit: number, ...more: number[]] | undefined;
 }
 function arcOf(sim: PlaySim, to: "o" | "d", idx: (id: string | null | undefined) => number): Snapshot["ar"] {
@@ -69,7 +69,7 @@ function arcOf(sim: PlaySim, to: "o" | "d", idx: (id: string | null | undefined)
     const r = sim.rusher;
     return [...head, idx(sim.duel?.id), sim.duel ? HOWS.indexOf(sim.duel.how) : 0, Math.round((sim.duel?.eta ?? 0) * 100), idx(r?.id), Math.round((r?.eta ?? 0) * 100)];
   }
-  return [...head, sim.cue ? CUES.indexOf(sim.cue) : -1, idx(sim.lockedBy?.id), sim.tellNow, sim.canJump ? 1 : 0, idx(sim.eyes)];
+  return [...head, sim.cue ? CUES.indexOf(sim.cue) : -1, idx(sim.lockedBy?.id), sim.tellNow, sim.canJump ? 1 : 0, idx(sim.eyes), sim.duel && sim.duel.id === sim.userDef ? Math.round(sim.duel.eta * 100) : -1];
 }
 
 /** Events that have happened but not been sent yet (the host's screen drains sim.events for itself). */
@@ -132,6 +132,8 @@ interface Local {
 interface NetState {
   netTarget?: Target;
   netLocal?: Local;
+  /** Men this phone was drawing for itself, on their way back to the exact picture (hostView): how far off they still are. */
+  netOff?: Map<string, [x: number, y: number] | null>;
 }
 // Kept on the down itself (not in a side table): the mirror is handed around as a proxy, and a proxy is a different key.
 const net = (sim: PlaySim) => sim as unknown as NetState;
@@ -199,7 +201,7 @@ export function applySnapshot(sim: PlaySim, s: Snapshot): boolean {
     if (!sim.ball.held) [sim.ball.x, sim.ball.y] = [s.b[0] / 20, s.b[1] / 20];
   }
   if (s.ar && sim.arc) {
-    const [o, d, lit, a = -1, b = -1, c = 0, e = -1, f = -1] = s.ar;
+    const [o, d, lit, a = -1, b = -1, c = 0, e = -1, f = -1, g = -1] = s.ar;
     sim.heat = { o: o / 100, d: d / 100 };
     sim.lit = { o: !!(lit & 1), d: !!(lit & 2) };
     const id = (i: number) => sim.ents[i]?.id ?? null;
@@ -209,6 +211,8 @@ export function applySnapshot(sim: PlaySim, s: Snapshot): boolean {
     } else {
       sim.cue = CUES[a] ?? null;
       sim.eyes = id(f);
+      // His own man is about to meet the runner: that is when the runner's cue shows.
+      sim.duel = g >= 0 && sim.userDef ? { id: sim.userDef, how: "square", eta: g / 100 } : null;
       sim.mirrorArc = { tell: (c === 1 || c === 2 ? c : 0) as 0 | 1 | 2, locked: id(b), jump: e === 1, rusher: null };
     }
   }
@@ -262,9 +266,19 @@ export function mirrorStep(sim: PlaySim, dt: number, exact?: Float64Array) {
       nx += (tx - nx) * pull;
       ny += (ty - ny) * pull;
       if (loc.kind !== "qb") x.dir = Math.atan2(x.vx, x.vy);
+      if (exact) (net(sim).netOff ??= new Map()).set(x.id, null);
     } else if (exact) {
       // The host's own late picture (hostView): every man exactly where he was.
       [nx, ny, x.vx, x.vy, x.dir] = [exact[i * 5]!, exact[i * 5 + 1]!, exact[i * 5 + 2]!, exact[i * 5 + 3]!, exact[i * 5 + 4]!];
+      // His own man, no longer steered (a whistle, a let-go stick): from where he was drawn, not in one jump.
+      const offs = net(sim).netOff;
+      const was = offs?.get(x.id);
+      if (offs && was !== undefined) {
+        const keep = Math.exp(-dt * 9);
+        const o: [number, number] = [(was ? was[0] : x.x - nx) * keep, (was ? was[1] : x.y - ny) * keep];
+        if (Math.hypot(o[0], o[1]) < 0.03) offs.delete(x.id);
+        else (offs.set(x.id, o), (nx += o[0]), (ny += o[1]));
+      }
     } else {
       nx = x.x + (tx - x.x) * k;
       ny = x.y + (ty - x.y) * k;
@@ -289,6 +303,42 @@ export function mirrorStep(sim: PlaySim, dt: number, exact?: Float64Array) {
     sim.ball.y = air.y0 + (air.y1 - air.y0) * u;
     sim.ball.z = air.peak * 4 * u * (1 - u);
   }
+}
+
+/** How often a stick that is held the same way is sent (ms), and how soon after the last one a new direction may go (arcade). */
+export const STICK_EVERY = 140;
+export const STICK_TURN = 60;
+const STICKS = new Set(["moveQb", "steerDir", "steerRun", "moveDef"]);
+/**
+ * What the far phone sends. Buttons and a let-go stick go at once. A stick goes a few times a second, the newest wins; in the
+ * arcade game (`quick`) a real change of direction doesn't wait for its turn. Call `tick` often, with the same clock (ms).
+ */
+export function stickOut(send: (i: NetInput) => void) {
+  const wait: Record<string, NetInput> = {};
+  const sent: Record<string, { at: number; i: NetInput }> = {};
+  const flush = (now: number, quick: boolean) => {
+    for (const [k, i] of Object.entries(wait)) {
+      const was = sent[k];
+      const turned = quick && (!was || Math.hypot(...[1, 2].map((n) => Number(i[n] ?? 0) - Number(was.i[n] ?? 0))) > 0.12);
+      if (quick && was && now - was.at < (turned ? STICK_TURN : STICK_EVERY)) continue;
+      delete wait[k];
+      sent[k] = { at: now, i };
+      send(i);
+    }
+  };
+  return {
+    push(i: NetInput, now: number, quick: boolean) {
+      if (STICKS.has(i[0]) && i.slice(1).some((v) => v !== 0)) {
+        wait[i[0]] = i;
+        if (quick) flush(now, true);
+        return;
+      }
+      delete wait[i[0]];
+      if (STICKS.has(i[0])) sent[i[0]] = { at: now, i };
+      send(i);
+    },
+    tick: flush,
+  };
 }
 
 const STICK_KIND: Record<string, Local["kind"]> = { moveQb: "qb", steerDir: "car", moveDef: "def" };
@@ -380,6 +430,15 @@ export function hostView(real: PlaySim, side: "o" | "d", late: number, onStep: (
       return Reflect.get(target, prop, recv) as unknown;
     },
   });
+}
+
+/**
+ * How late a press was that came after the whistle (seconds there and back), `since` seconds after it. Those are the slowest ones:
+ * leave them out and every hold comes out too short.
+ */
+export function lateBy(sim: PlaySim, i: NetInput, since: number): number | null {
+  const last = i[i.length - 1];
+  return sim.arc && typeof last === "string" && /^@\d{1,6}$/.test(last) ? Math.max(0, Math.min(1, (sim.tick - Number(last.slice(1))) / 60 + since)) : null;
 }
 
 /** The host takes an action from the other phone, if it's one that side may make. */
