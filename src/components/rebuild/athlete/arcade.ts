@@ -220,20 +220,65 @@ function bold(h: HairDef): HairDef {
     o.side = 0.9;
     o.comb = 1;
     o.way = pony || h.v === "swept" ? "back" : "side";
-    if (pony) o.locks = { n: 12, len: 0.12, r: 0.0085, go: "pony" };
-    else if (h.v === "long") o.locks = { n: 30, len: 0.13, r: 0.0105, go: "ribbon" };
+    if (pony) o.locks = { n: 14, len: 0.12, r: 0.0085, go: "pony" };
+    else if (h.v === "long") o.locks = { n: 46, len: 0.13, r: 0.0098, go: "ribbon" };
     else {
-      [o.len, o.tuft, o.side] = [h.v === "messy" ? 0.022 : 0.02, 1, 1.25];
-      if (h.v === "messy") o.comb = 0;
+      [o.len, o.tuft, o.side] = [h.v === "messy" ? 0.02 : 0.019, 0.5, 1.15];
+      if (h.v === "messy") [o.comb, o.tuft, o.way] = [0, 1, "front"];
     }
     delete o.card;
   } else if (l)
     o.locks = {
       ...l,
-      n: Math.round(l.n * (l.go === "stand" ? 0.95 : l.go === "hang" ? 0.55 : 0.75)),
-      r: l.r * (l.go === "stand" ? 1.35 : 1.6),
+      n: Math.round(l.n * (l.go === "stand" ? 1.45 : l.go === "hang" ? 1.05 : 0.8)),
+      r: l.r * (l.go === "stand" ? 1.4 : l.go === "hang" ? 1.55 : 1.6),
     };
+  if (h.v === "mohawk") [o.way, o.len] = ["back", 0.028];
   return o;
+}
+const isCurly = (h: HairDef) =>
+  (h.curl ?? 0) >= 0.8 && h.len > 0.0075 && !h.flat && !h.locks && !h.pat;
+const isAfro = (h: HairDef) => isCurly(h) && (h.tuft ?? 0) < 0.6 && !h.strip;
+/** How far down from the crown reaches a height, going that way. */
+function downTo(sk: Skull, az: number, y: number): number {
+  let [a, b] = [0.05, 2.4];
+  for (let n = 0; n < 14; n++) {
+    const el = (a + b) / 2;
+    if (sk.spot(az, el)[1] > y) a = el;
+    else b = el;
+  }
+  return a;
+}
+/** Which way hair runs at a place: across the clumps, and along them (one clump is 1 wide). */
+function flow(h: HairDef, x: number, y: number, z: number): [number, number] {
+  const up = Math.max(0.004, y - 0.915);
+  if (h.way === "side") return [z * 46 + (y - 0.95) * 10, x * 40];
+  if (h.way === "back" || h.way === "front" || h.locks)
+    return [Math.atan2(x, up) * 3.5, Math.atan2(-z, up) * 2.4];
+  return [(Math.atan2(x, z - HC[2]) / Math.PI) * 11, Math.acos(clamp((y - 0.93) / 0.1, -1, 1)) * 2.4];
+}
+/** 1 on the back of a clump, 0 in the groove beside it (the paint draws the very same clumps). */
+function clump(u: number, v: number): number {
+  const f = u + 0.13 * Math.sin(v * 1.7 + Math.sin(u * 0.9) * 2);
+  return Math.sqrt(Math.max(0, 1 - (Math.abs(f - Math.floor(f) - 0.5) * 2) ** 2));
+}
+/** How far his hair stands off his head at a place, before clumps and curls: round on top, coming in to nothing at its edge. */
+function stand(h: HairDef, m: HairMap, sk: Skull, L0: number, az: number, el: number, s: V3, d: number) {
+  const yy = s[1] + 0.012 * smooth(-s[2] / 0.05);
+  const high = smooth((s[1] - 0.942) / 0.036);
+  let L = L0;
+  // An afro is round whatever head is under it.
+  if (isAfro(h)) L = Math.max(L0 * 0.72, Math.min(L0 * 1.5, sk.at(0, 0) * 0.985 + L0 - sk.at(az, el)));
+  else if (m.fade.x <= 0) L *= lerp((h.side ?? 1) * 0.76, 1, high);
+  if (m.fade.x > 0) L *= lerp(0.06, 1, smooth((yy - m.fade.x) / (m.fade.y - m.fade.x)));
+  const front = smooth((Math.cos(az) - 0.35) / 0.5);
+  if (h.way === "front") L *= 1 + 0.45 * front * smooth((el - 0.5) / 0.5);
+  if (h.way === "back") L *= 1 + 0.3 * front * smooth((1.3 - el) / 0.5);
+  if (h.way === "side") L *= 1 + 0.45 * smooth((s[0] + 0.02) / 0.05) * high;
+  if (h.strip || h.flat) return L;
+  // The edge rolls in: tighter at the front, longer down the back of his neck.
+  const w = Math.min(0.06, 0.006 + L * 1.3);
+  return L * lerp(isCurly(h) ? 0.1 : 0.28, 1, Math.sqrt(1 - (1 - clamp(d / w)) ** 2));
 }
 function mop(
   g: Pile,
@@ -244,10 +289,11 @@ function mop(
   level: Level,
   seed: number,
   band: ReturnType<typeof bandOf>,
+  deepen: number,
 ) {
   const [A, E] = [
-    [84, 40],
-    [52, 24],
+    [96, 44],
+    [56, 26],
     [26, 13],
   ][level]!;
   const L0 = h.locks
@@ -257,24 +303,21 @@ function mop(
       : h.len < 0.0075
         ? 0.0052
         : h.len * 0.92 + 0.0035;
-  const curly = (h.curl ?? 0) >= 0.8 && h.len > 0.0075 && !h.flat && !h.locks && !h.pat;
-  // Curls are round lumps spread evenly over his head.
-  const lumps: V3[] = [];
-  const big = clamp(0.2 + L0 * 5, 0.22, 0.36) * (0.8 + 0.5 * (h.tuft ?? 0.4));
-  if (curly)
-    for (let i = 0, n = Math.round(9 / (big * big)); i < n; i++) {
-      const y = 1 - (2 * (i + 0.5)) / n;
-      const r = Math.sqrt(1 - y * y);
-      lumps.push([Math.cos(i * 2.39996 + seed) * r, y, Math.sin(i * 2.39996 + seed) * r]);
-    }
+  const curly = isCurly(h);
+  const combed = !curly && !h.flat && !h.pat && h.len > 0.0038;
   const P: (V3 | null)[] = [];
   const grown: number[] = [];
   const S0: V3[] = [];
+  const run: [number, number][] = [];
   // Every column ends exactly on the hairline, so its edge is as clean as the paint's.
   const ends: number[] = [];
   for (let a = 0; a <= A!; a++) {
     const az = (a / A!) * Math.PI * 2 - Math.PI;
-    ends.push(h.strip ? 2.2 : Math.min(1.98, rest.down(az, lineAt(m, Math.abs(az) / rad, "x"))));
+    // (A fade is paint below the place it thickens.)
+    const low = m.fade.x > 0 ? lerp(m.fade.x, m.fade.y, 0.2) - 0.012 * smooth(-Math.cos(az) * 1.6) : 0;
+    ends.push(
+      h.strip ? 2.2 : Math.min(2.15, downTo(rest, az, Math.max(low, lineAt(m, Math.abs(az) / rad, "x")))),
+    );
   }
   // (Behind the ears the neck starts: no column may drop far below its neighbours.)
   if (!h.strip)
@@ -294,49 +337,30 @@ function mop(
       const el = ends[a]! * (1 - (1 - t) ** 1.35);
       const s = sk.spot(az, el);
       const s1 = rest.spot(az, el);
-      const deg = Math.abs(az) / rad;
-      const d = s1[1] - lineAt(m, deg, "x");
+      const d = s1[1] - lineAt(m, Math.abs(az) / rad, "x");
       const dir: V3 = [Math.sin(az) * Math.sin(el), Math.cos(el), Math.cos(az) * Math.sin(el)];
-      const yy = s[1] + 0.012 * smooth(-s[2] / 0.05);
-      const high = smooth((s[1] - 0.942) / 0.036);
-      let L =
-        L0 *
-        (m.fade.x > 0
-          ? lerp(0.14, 1, smooth((yy - m.fade.x) / (m.fade.y - m.fade.x)))
-          : lerp((h.side ?? 1) * 0.72, 1, high));
+      let L = stand(h, m, sk, L0, az, el, s, d);
       let deep = 1;
+      const fl = flow(h, s1[0], s1[1], s1[2]);
       if (curly) {
-        let best = -1;
-        for (const q of lumps) best = Math.max(best, q[0] * dir[0] + q[1] * dir[1] + q[2] * dir[2]);
-        const x = Math.acos(clamp(best, -1, 1)) / big;
-        const c = Math.sqrt(Math.max(0, 1 - Math.min(1, x * x * 1.05)));
-        L = L * (0.62 + 0.46 * c) + 0.0035 * c;
-        deep = 0.35 + 0.65 * c;
-      } else if (h.comb && h.len > 0.006) {
-        // Combed: broad ridges running the way it goes, and more of it where it ends.
-        const across = h.way === "side" ? s[2] * 62 + s[1] * 18 : s[0] * 72;
-        const c = Math.abs(Math.cos(across)) ** 0.7;
-        L *= 0.78 + 0.34 * c;
+        // (Seen between his curls.)
+        L = Math.max(0.0022, L - deepen);
+        deep = 0.5;
+      } else if (combed) {
+        const c = clump(fl[0], fl[1]);
+        L *= 1 + (0.42 * c - 0.26) * smooth((el - 0.12) / 0.4) * (h.locks ? 0.4 : 1);
         deep = 0.45 + 0.55 * c;
-        if (h.way === "front")
-          L *= 1 + 0.55 * smooth((Math.cos(az) - 0.35) / 0.5) * smooth((el - 0.5) / 0.5);
-        if (h.way === "back")
-          L *= 1 + 0.3 * smooth((Math.cos(az) - 0.3) / 0.5) * smooth((1.3 - el) / 0.5);
-        if (h.way === "side") L *= 1 + 0.55 * smooth((s[0] + 0.02) / 0.05) * high;
-      } else if ((h.tuft ?? 0) > 0.8)
-        L *= 0.75 + 0.45 * Math.abs(Math.sin(az * 5 + el * 3)) * Math.abs(Math.cos(el * 6));
-      L = lerp(L0, L, smooth((el - 0.05) / 0.4));
-      if (h.flat) L = Math.min(L, 0.0085);
+      }
       if (h.pat === "rows") {
-        const c = Math.abs(Math.sin(Math.atan2(s[0], Math.max(0.004, s[1] - 0.915)) * 9));
-        L = 0.0012 + 0.0068 * Math.sqrt(c);
-        deep = 0.3 + 0.7 * c;
+        const c = Math.abs(Math.sin(Math.atan2(s1[0], Math.max(0.004, s1[1] - 0.9)) * 8));
+        L = 0.0016 + 0.0074 * Math.sqrt(c) * smooth((d + 0.001) / 0.008);
+        deep = 1;
       }
       let [dx, dy, dz] = dir;
       if (h.flat) {
         const k = smooth((s[1] - 0.945) / 0.03);
+        L = lerp(Math.min(L, 0.0085), Math.max(0.002, h.flat + 0.012 - s[1]), k);
         [dx, dy, dz] = [dx * lerp(1, 0.1, k), lerp(dy, 1, k), dz * lerp(1, 0.1, k)];
-        if (k > 0.05) L = lerp(L, Math.max(0.002, h.flat + 0.012 - s[1]), k);
       }
       if (band) {
         const by = s[1] - band.y(az);
@@ -344,16 +368,17 @@ function mop(
         else L *= 0.45 + 0.55 * smooth((Math.abs(by) - band.half) / 0.016);
       }
       if (h.strip) L *= Math.sqrt(clamp(1 - (s1[0] / (h.strip * 1.35)) ** 2));
-      // A thick round edge at the hairline, then straight down into the skin.
+      // A round edge at the hairline, then straight down into the skin.
       const k = clamp(((ends[a]! - el) * 0.08) / Math.min(0.012, 0.004 + L * 0.35));
       const out =
         e === E! || (h.strip && (L < 0.0012 || d < 0.004))
           ? h.strip
             ? -0.008
             : -0.0025
-          : Math.max(0.0012, (L + 0.0006) * (0.5 + 0.5 * Math.sqrt(1 - (1 - k) * (1 - k))));
+          : Math.max(band ? 0.0012 : 0.0034, (L + 0.0006) * (0.6 + 0.4 * Math.sqrt(1 - (1 - k) * (1 - k))));
       grown.push(out > 0 ? deep : e === E! && !h.strip ? 0.5 : 0);
       S0.push(s1);
+      run.push(fl);
       P.push([s[0] + dx * out, s[1] + dy * out, s[2] + dz * out]);
     }
   const W = A! + 1;
@@ -394,14 +419,14 @@ function mop(
       N[i * 3]! / l,
       N[i * 3 + 1]! / l,
       N[i * 3 + 2]! / l,
-      0,
-      0,
+      run[i]![0],
+      run[i]![1],
       HEAD4,
       ONE4,
       0,
       clamp(smooth((r - 0.078) / 0.03)) * 200,
       Math.round(grown[i]! * 255),
-      255,
+      combed ? 255 : 0,
       K.hair,
       S0[i]![0],
       S0[i]![1],
@@ -414,7 +439,17 @@ function mop(
 /** Marks a corner of a sculpted lock or a curl for the paint. */
 const LOCK = 2;
 const CURL = 3;
-/** Sculpted locks laid over his head like shingles, each a flat tapered sweep the way it is combed. */
+/** Shading turned part of the way toward the shape of the whole head of hair, so it reads as one mass. */
+function calm(g: Pile, from: number, k: number) {
+  for (let i = from * 3; i < g.n.length; i += 3) {
+    const d = [g.p[i]! - HC[0], g.p[i + 1]! - HC[1] - UP, g.p[i + 2]! - HC[2]];
+    const l = Math.hypot(d[0]!, d[1]!, d[2]!) || 1;
+    const q = d.map((v, x) => lerp(g.n[i + x]!, v / l, k));
+    const ql = Math.hypot(q[0]!, q[1]!, q[2]!) || 1;
+    for (let x = 0; x < 3; x++) g.n[i + x] = q[x]! / ql;
+  }
+}
+/** Long tapered locks lying in the mass of his hair, the way it is combed: they give it its outline. */
 function sweep(
   g: Pile,
   sk: Skull,
@@ -424,45 +459,44 @@ function sweep(
   seed: number,
   band: ReturnType<typeof bandOf>,
 ) {
-  const spiky = (h.tuft ?? 0) >= 0.95 && !(h.comb && h.comb > 0.5);
+  // Combed hair is one mass with grooves in it; only loose hair has locks of its own.
+  if (!((h.tuft ?? 0) >= 0.95 && !(h.comb && h.comb > 0.5))) return;
+  const spiky = true;
   const L = h.len * 0.92 + 0.0035;
-  const n = Math.round((spiky ? 120 : h.strip ? 260 : 150) * [1, 0.6, 0][level]!);
+  const short = h.len < 0.0105;
+  const n = Math.round((spiky ? 110 : h.strip ? 260 : short ? 84 : 72) * [1, 0.62, 0][level]!);
   const [steps, sides] = [
-    [5, 7],
-    [4, 5],
+    [7, 7],
+    [5, 5],
     [3, 4],
   ][level] as [number, number];
+  const from = g.size;
   const rnd = (i: number, k: number) =>
     (((Math.imul((i + 1) * 31 + k * 977 + seed, 2654435761) >>> 14) & 1023) / 1023) * 2 - 1;
   for (let i = 0; i < n; i++) {
-    const el0 = Math.acos(1 - ((i + 0.5) / n) * 1.32);
+    const el0 = Math.acos(1 - ((i + 0.5) / n) * 1.25);
     const az0 = i * 2.39996 + rnd(i, 1) * 0.12;
     const p0 = sk.spot(az0, el0);
-    const d0 = p0[1] - lineAt(m, Math.abs(Math.atan2(Math.sin(az0), Math.cos(az0))) / rad, "x");
-    const yy = p0[1] + 0.012 * smooth(-p0[2] / 0.05);
-    const full =
-      m.fade.x > 0
-        ? smooth((yy - m.fade.x) / (m.fade.y - m.fade.x))
-        : lerp(h.side ?? 1, 1, smooth((p0[1] - 0.942) / 0.036));
+    const deg = (a: number) => Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) / rad;
+    const d0 = p0[1] - lineAt(m, deg(az0), "x");
+    const full = stand(h, m, sk, L, az0, el0, p0, d0) / L;
     if (
-      d0 < 0.004 ||
-      full < 0.3 ||
-      (h.strip && Math.abs(p0[0]) > h.strip * 1.2) ||
+      d0 < (Math.cos(az0) > 0.3 ? 0.012 : 0.007) ||
+      full < 0.42 ||
+      (h.strip && Math.abs(p0[0]) > h.strip * 1.1) ||
       (band && Math.abs(p0[1] - band.y(az0)) < band.half + 0.006)
     )
       continue;
-    const way: V3 =
-      h.way === "front"
-        ? [rnd(i, 2) * 0.25, 0, 1]
+    const way: V3 = spiky
+      ? [p0[0] * 5 + rnd(i, 2) * 0.35, 0.1, h.way === "front" ? 0.75 : p0[2] * 5]
+      : h.way === "front"
+        ? [rnd(i, 2) * 0.14, 0, 1]
         : h.way === "back"
-          ? [p0[0] * 4, 0, -1]
+          ? [p0[0] * 3, 0, -1]
           : h.way === "side"
-            ? [p0[0] > -0.022 ? 1 : -1, 0, 0.35]
+            ? [p0[0] > -0.022 ? 1 : -1, 0, 0.12]
             : [Math.sin(az0), -0.4, Math.cos(az0) * 0.8];
-    const len =
-      ((h.len < 0.0105 ? 0.022 : 0.046) + L * 1.1) *
-      (0.8 + 0.3 * rnd(i, 3) ** 2) *
-      (0.6 + 0.4 * full);
+    const len = (spiky ? 0.034 : short ? 0.042 : 0.07) * (0.85 + 0.3 * rnd(i, 3)) + L * 0.6;
     const u = [p0[0] - HC[0], p0[1] - HC[1], p0[2] - HC[2]];
     const R = Math.hypot(u[0]!, u[1]!, u[2]!);
     const q = u.map((v) => v / R);
@@ -480,31 +514,37 @@ function sweep(
           (q[0]! * tan[1]! - q[1]! * tan[0]!) / tl,
         ];
       const [az, el] = [Math.atan2(q[0]!, q[2]!), Math.acos(clamp(q[1]!, -1, 1))];
+      const s = sk.spot(az, el);
+      const here = stand(h, m, sk, L, az, el, s, s[1] - lineAt(m, deg(az), "x"));
+      // Half sunk in the mass, its tip just lifting out of it.
       const off = spiky
-        ? L * full * (0.45 + 0.85 * t ** 0.8)
-        : L * full * (0.5 + 0.34 * Math.sin(Math.min(1, t * 1.1) * Math.PI) + 0.05 * rnd(i, 6)) -
-          0.0012 * t;
-      const s = sk.spot(az, el, off);
-      pts.push(s);
-      const step = ((len * (spiky ? 0.55 : 1)) / steps / R) * 1;
+        ? here * (0.55 + 0.75 * t ** 1.2)
+        : here * (0.8 + 0.2 * Math.sin(t * Math.PI)) + 0.0012 * rnd(i, 6) + 0.0016 * t;
+      pts.push(sk.spot(az, el, off));
+      // At the hairline it stops: no lock lies on his forehead or his ear.
+      const step = (len / steps / R) * (s[1] < lineAt(m, deg(az), "x") + (spiky ? 0.008 : 0.004) ? 0.15 : 1);
       const l = Math.hypot(...q.map((v, x) => v + (tan[x]! / tl) * step));
       for (let x = 0; x < 3; x++) q[x] = (q[x]! + (tan[x]! / tl) * step) / l;
     }
     const r =
-      (spiky ? 0.0088 : h.len < 0.0105 ? 0.0072 : 0.0092) *
-      (0.85 + 0.25 * rnd(i, 4)) *
-      [1, 1.2, 1.4][level]!;
+      (spiky ? 0.0074 : short ? 0.0076 : 0.0098) * (0.9 + 0.2 * rnd(i, 4)) * [1, 1.2, 1.4][level]!;
     tube(
       g,
       pts,
-      (t) => r * (t < 0.25 ? 0.6 + 1.6 * t : 1 - 0.88 * ((t - 0.25) / 0.75) ** (spiky ? 1.35 : 2)),
+      (t) =>
+        r *
+        (t < 0.4 ? 0.35 + 0.65 * Math.sin((t / 0.4) * 1.57) : 1 - 0.93 * ((t - 0.4) / 0.6) ** 1.7),
       sides,
       [0, 255, Math.round((rnd(i, 5) + 1) * 127), K.hair],
       [0, 0, 0, LOCK],
-      { flat: spiky ? 1.35 : 2.1, side },
+      { flat: spiky ? 1.5 : 2.6, side },
     );
   }
+  calm(g, from, 0.15);
 }
+const curlSize = (h: HairDef, level: Level) =>
+  (isAfro(h) ? 0.0098 + h.len * 0.05 : h.strip ? 0.0105 : 0.0098 + h.len * 0.13) *
+  [1, 1.32, 1.5][level]!;
 /** Round curls packed over his head: a few big ones or a lot of small ones. */
 function curls(
   g: Pile,
@@ -516,43 +556,64 @@ function curls(
   band: ReturnType<typeof bandOf>,
 ) {
   const L = h.len * 0.92 + 0.0035;
-  const afro = (h.tuft ?? 0) < 0.6;
-  const r0 = (afro ? 0.0088 + L * 0.05 : 0.01 + L * 0.09) * [1, 1.3, 1.4][level]!;
-  const n = Math.round((afro ? 430 : 300) * (1 + L * 5) * [1, 0.5, 0][level]!);
+  const r0 = curlSize(h, level);
+  const R = 0.095 + L;
+  // As many as it takes to cover the hair with a little overlap.
+  const n = level === 2 ? 0 : Math.round((1.72 * 2 * R * R) / (r0 * r0 * 0.98));
   const [U, V] = [
-    [7, 4],
-    [6, 2],
+    [7, 3],
+    [5, 2],
     [5, 2],
   ][level] as [number, number];
+  const from = g.size;
   const rnd = (i: number, k: number) =>
     (((Math.imul((i + 1) * 17 + k * 613 + seed, 2654435761) >>> 14) & 1023) / 1023) * 2 - 1;
-  for (let i = 0; i < n; i++) {
-    const el = Math.acos(1 - ((i + 0.5) / n) * 1.62);
-    const az = i * 2.39996 + rnd(i, 1) * 0.1;
+  const look = (az: number, el: number) => {
     const p = sk.spot(az, el);
     const d = p[1] - lineAt(m, Math.abs(Math.atan2(Math.sin(az), Math.cos(az))) / rad, "x");
-    const yy = p[1] + 0.012 * smooth(-p[2] / 0.05);
-    const full =
-      m.fade.x > 0
-        ? smooth((yy - m.fade.x) / (m.fade.y - m.fade.x))
-        : lerp(h.side ?? 1, 1, smooth((p[1] - 0.942) / 0.036));
+    return { p, d, here: stand(h, m, sk, L, az, el, p, d) };
+  };
+  const at: [az: number, el: number][] = [];
+  const steep = 0.8;
+  for (let i = 0; i < n; i++) {
+    const [az, el] = [i * 2.39996 + rnd(i, 1) * 0.06, Math.acos(1 - ((i + 0.5) / n) * 1.72)];
+    const { here } = look(az, el);
+    const down = look(az, el + 0.06).here;
+    if (h.strip || (here - down) / (0.06 * R) < steep) at.push([az, el]);
+  }
+  // Where it rolls in to his hairline it is steep: there curls are laid row over row up the slope.
+  if (!h.strip && level < 2) {
+    const cols = Math.round((Math.PI * 2 * 0.1) / (r0 * 1.5));
+    for (let c = 0; c < cols; c++) {
+      const az = (c / cols) * Math.PI * 2;
+      let went = r0 * (c % 2 ? 0.4 : 1.2);
+      let last: V3 | null = null;
+      for (let el = 2.1; el > 0.3; el -= 0.02) {
+        const { d, here } = look(az, el);
+        if (d < 0.001) continue;
+        const q = sk.spot(az, el, here);
+        if (last) went += Math.hypot(q[0] - last[0], q[1] - last[1], q[2] - last[2]);
+        last = q;
+        if ((here - look(az, el + 0.06).here) / (0.06 * R) < steep) continue;
+        if (went > r0 * 1.55) (at.push([az, el]), (went = 0));
+      }
+    }
+  }
+  for (let i = 0; i < at.length; i++) {
+    const [az, el] = at[i]!;
+    const { p, d, here } = look(az, el);
+    const full = here / L;
+    const side = Math.abs(Math.atan2(Math.sin(az), Math.cos(az))) / rad;
     if (
-      d < 0.002 ||
+      // (None hangs on the point of his sideburn.)
+      d < (side > 46 && side < 80 ? 0.013 : 0.001) ||
       full < 0.16 ||
-      (h.strip && Math.abs(p[0]) > h.strip * 1.15) ||
+      (h.strip && Math.abs(p[0]) > h.strip * 1.1) ||
       (band && Math.abs(p[1] - band.y(az)) < band.half + 0.005)
     )
       continue;
-    const front =
-      h.way === "front"
-        ? 1 + 0.5 * smooth((Math.cos(az) - 0.35) / 0.5) * smooth((el - 0.5) / 0.5)
-        : 1;
-    const r = r0 * (0.9 + 0.26 * rnd(i, 2)) * (0.6 + 0.4 * full) * Math.min(1, 0.55 + d / 0.02);
-    const c = sk.spot(
-      az,
-      el,
-      Math.max(0.0005, L * full * front * (1 + 0.06 * rnd(i, 4)) - r * (afro ? 0.5 : 0.62)),
-    );
+    const r = r0 * (0.92 + 0.2 * rnd(i, 2)) * Math.min(1, 0.45 + 0.6 * full);
+    const c = sk.spot(az, el, Math.max(0.0005, here * (1 + 0.05 * rnd(i, 4)) - r * 0.6));
     const nr: V3 = [Math.sin(az) * Math.sin(el), Math.cos(el), Math.cos(az) * Math.sin(el)];
     // Its own sideways directions.
     const a1: V3 = Math.abs(nr[1]) < 0.9 ? [nr[2], 0, -nr[0]] : [1, 0, 0];
@@ -565,9 +626,10 @@ function curls(
     ];
     const base = g.size;
     const shade = Math.round((rnd(i, 3) + 1) * 127);
+    const turn = rnd(i, 7) * 3;
     for (let v = 0; v <= V; v++)
-      for (let u = 0; u < U; u++) {
-        const [th, ph] = [(v / V) * 1.75, (u / U) * Math.PI * 2 + v * 0.5];
+      for (let u = 0; u <= U; u++) {
+        const [th, ph] = [(v / V) * 1.65, (u / U) * Math.PI * 2 + turn];
         const [x, y, z] = [Math.sin(th) * Math.cos(ph), Math.sin(th) * Math.sin(ph), Math.cos(th)];
         const e: V3 = [
           A[0] * x + B[0] * y + nr[0] * z,
@@ -575,9 +637,9 @@ function curls(
           A[2] * x + B[2] * y + nr[2] * z,
         ];
         g.add(
-          c[0] + e[0] * r,
-          c[1] + e[1] * r,
-          c[2] + e[2] * r,
+          c[0] + (e[0] - nr[0] * z * 0.12) * r,
+          c[1] + (e[1] - nr[1] * z * 0.12) * r,
+          c[2] + (e[2] - nr[2] * z * 0.12) * r,
           e[0],
           e[1],
           e[2],
@@ -596,11 +658,99 @@ function curls(
           CURL,
         );
       }
+    const W = U + 1;
     for (let v = 0; v < V; v++)
       for (let u = 0; u < U; u++) {
-        const [q, w] = [base + v * U + u, base + v * U + ((u + 1) % U)];
-        g.ix.push(q, q + U, w + U, q, w + U, w);
+        const q = base + v * W + u;
+        if (v) g.ix.push(q, q + W + 1, q + 1);
+        g.ix.push(q, q + W, q + W + 1);
       }
+  }
+  calm(g, from, 0.2);
+}
+/** Braids, dreads and long straight hair: they fall from all over his head, over one another, and hang. */
+function falls(
+  g: Pile,
+  sk: Skull,
+  m: HairMap,
+  h: HairDef,
+  level: Level,
+  seed: number,
+  band: ReturnType<typeof bandOf>,
+  /** Under a helmet: only what comes out below the back of it. */
+  lid = false,
+) {
+  const lk = h.locks!;
+  const ribbon = lk.go === "ribbon";
+  const tails = lid || lk.go === "tails";
+  const n = Math.round(lk.n * [1, 0.72, 0.42][level]!);
+  const r = lk.r * [1, 1.22, 1.7][level]!;
+  const [steps, sides, over] = [
+    [8, 6, 6],
+    [5, 5, 4],
+    [3, 3, 2],
+  ][level] as [number, number, number];
+  const rnd = (i: number, k: number) =>
+    (((Math.imul((i + 1) * 23 + k * 389 + seed, 2654435761) >>> 14) & 1023) / 1023) * 2 - 1;
+  // Three rings of roots: the lowest covers his neck, the highest falls over them all.
+  const rings: [el: number, share: number, lift: number][] = tails
+    ? [[1.75, 1, 0.001]]
+    : [
+        [1.66, 0.2, 0],
+        [1.3, 0.3, r * 0.3],
+        [0.8, 0.28, r * 0.8],
+        [0.26, 0.22, r * 1.4],
+      ];
+  let id = 0;
+  for (const [el, share, lift] of rings) {
+    const c = Math.max(3, Math.round(n * share));
+    for (let i = 0; i < c; i++, id++) {
+      // From one temple round the back to the other: nothing hangs over his face.
+      const f = (i + 0.5) / c;
+      const span = tails ? 1.2 : 2.02;
+      const a0 = Math.PI + (f * 2 - 1) * (el < 0.6 ? 3 : tails ? span : 2.35) + rnd(id, 1) * 0.05;
+      const a1 = Math.PI + (f * 2 - 1) * span + rnd(id, 2) * 0.04;
+      const root = sk.spot(a0, el);
+      const line = (a: number) => lineAt(m, Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) / rad, "x");
+      const yy = root[1] + 0.012 * smooth(-root[2] / 0.05);
+      if (!tails && (root[1] < line(a0) + 0.002 || (m.fade.x > 0 && yy < lerp(m.fade.x, m.fade.y, 0.6)))) continue;
+      const pts: V3[] = [];
+      const low = tails || el > 1.6 ? 1.86 : 1.62;
+      for (let k = 0; k <= over; k++) {
+        const t = k / over;
+        const [a, e] = [lerp(a0, a1, smooth(t * 1.1)), lerp(el, low, t)];
+        let off = 0.0015 + (lift + r * 0.7) * smooth(t * 1.5) + 0.0015 * Math.sin(t * 3.1);
+        const s = sk.spot(a, e);
+        if (band && Math.abs(s[1] - band.y(a)) < band.half + 0.012) off = Math.max(off, 0.0055);
+        pts.push(sk.spot(a, e, off));
+      }
+      const p = pts[pts.length - 1]!;
+      const back = smooth((0.012 - p[2]) / 0.03);
+      const long = (lid ? Math.max(0.05, lk.len * 0.85) : lk.len) * (0.9 + 0.12 * rnd(id, 3)) - (el < 0.6 ? 0.01 : 0) + (tails ? 0 : 0.012);
+      // Beside his face it stops above the shoulder; behind him it runs down his back.
+      const drop = Math.max(0.018, Math.min(long * (tails ? 1 : 0.8), lerp(p[1] - 0.862 + 0.008 * rnd(id, 5), 9, back)));
+      for (let k = 1; k <= steps; k++) {
+        const t = k / steps;
+        const y = p[1] - drop * t;
+        const past = smooth((0.9 - y) / 0.06);
+        pts.push([
+          p[0] * (1 + 0.05 * Math.sin(t * 2.2) - 0.1 * back * past) + 0.004 * rnd(id, 4) * t,
+          y,
+          p[2] - back * (0.012 * past + 0.03 * smooth((0.868 - y) / 0.04)) + (1 - back) * 0.004 * t,
+        ]);
+      }
+      const at = g.size;
+      tube(
+        g,
+        pts,
+        (t) => r * Math.min(1, 0.6 + t * 4) * (ribbon ? 1 - 0.6 * t ** 2.5 : (1 - 0.16 * t) * (t > 0.95 ? 0.6 : 1)),
+        sides,
+        [0, Math.round((lk.twist ?? 0) * 80), Math.round((rnd(id, 6) + 1) * 127), K.hair],
+        [0, 0, 0, 0],
+        { loose: true, ...(ribbon ? { flat: 2.3, side: [Math.cos(a1), 0, -Math.sin(a1)] as V3 } : {}) },
+      );
+      if (ribbon) calm(g, at, 0.15);
+    }
   }
 }
 /** How much beard grows at a place on the resting head (the paint's `beardAt`, for shapes). */
@@ -885,20 +1035,26 @@ if ( kind == 0 ) {
 } else if ( kind == ${K.hair} || kind == ${K.beard} ) {
   if ( kind == ${K.beard} && vR.w < 1.5 && beardAt( vR.xyz, 0.0, 0.0 ) < 0.5 ) discard;
   vec3 base = kind == ${K.beard} ? beardC : mix( hairC, tipC, smoothstep( 0.45, 0.62, vK.x ) ); float lit;
-  if ( vR.w > 2.5 ) { lit = mix( 0.30, 1.42, smoothstep( 0.35, 1.0, vK.x ) ) * ( 0.86 + 0.28 * vK.z ); }
+  if ( vR.w > 2.5 ) { float sw = sin( 6.2832 * vMapUv.x + vMapUv.y * 6.5 + vK.z * 6.0 ); lit = mix( 0.34, 1.22, smoothstep( 0.42, 0.95, vK.x ) ) * mix( 0.80, 1.14, smoothstep( -0.5, 0.6, sw ) ) * ( 0.90 + 0.20 * vK.z ); }
   else if ( vR.w > 1.5 ) {
     // A sculpted lock: grooves along it, dark where it starts, light where it turns.
-    float gr = 0.5 + 0.5 * sin( vMapUv.x * 6.2832 * 3.0 + vK.z * 9.0 ); lit = mix( 0.52, 1.18, smoothstep( 0.0, 0.45, vK.x ) ) * mix( 0.76, 1.14, gr ) * ( 0.82 + 0.36 * vK.z );
-  } else if ( vR.w > 0.5 ) { vec2 k = vec2( atan( vR.x, vR.z - 0.018 ) * 23.0, acos( clamp( ( vR.y - 0.938 ) / 0.09, -1.0, 1.0 ) ) * 26.0 ); vec2 ci = floor( k ); float cd = 1.0;
+    float gr = 0.5 + 0.5 * sin( vMapUv.x * 6.2832 * 4.0 + vK.z * 9.0 ); lit = mix( 0.72, 1.12, smoothstep( 0.0, 0.5, vK.x ) ) * mix( 0.91, 1.06, gr ) * ( 0.90 + 0.20 * vK.z );
+  } else if ( vR.w > 0.5 ) { vec2 k = vec2( atan( vR.x, vR.z - 0.018 ) * 30.0, acos( clamp( ( vR.y - 0.938 ) / 0.09, -1.0, 1.0 ) ) * 34.0 ); vec2 ci = floor( k ); float cd = 1.0;
     for ( int j = -1; j <= 1; j++ ) for ( int i = -1; i <= 1; i++ ) { vec2 o = vec2( float( i ), float( j ) ); vec2 w = o + h22( ci + o ) - fract( k ); cd = min( cd, dot( w, w ) ); }
-    lit = mix( 0.46, 1.06, vK.y ) * mix( 0.70 + 0.55 * hairs( vR.xyz ), mix( 1.34, 0.44, smoothstep( 0.0, 0.62, cd ) ), coilK ); }
+    float coil = mix( 1.12, 0.72, smoothstep( 0.05, 0.62, cd ) );
+    // Combed hair: the same clumps its shape has, with fine strands in them.
+    float fu = vMapUv.x + 0.13 * sin( vMapUv.y * 1.7 + sin( vMapUv.x * 0.9 ) * 2.0 ); float ed = abs( fract( fu ) - 0.5 ) * 2.0;
+    float comb = mix( 1.06, 0.62, smoothstep( 0.66, 1.0, ed ) ) * ( 0.97 + 0.055 * sin( fu * 44.0 ) );
+    lit = mix( 0.62, 1.04, vK.y ) * mix( mix( 0.80 + 0.36 * hairs( vR.xyz ), coil, coilK ), comb, vK.z );
+    if ( patK == 2 ) { float ra = atan( vR.x, max( 0.004, vR.y - 0.900 ) ) * 8.0; float c = abs( sin( ra ) ); float al = atan( vR.z, vR.y - 0.900 ) * 17.0; float sd = cos( ra ) * sin( ra ) > 0.0 ? 1.0 : -1.0;
+      lit = mix( 0.70, 1.14, abs( sin( al + sd * acos( c ) * 1.3 ) ) ) * mix( 0.6, 1.0, c ); base = mix( toneC * 0.62 / max( lit, 0.2 ), base, max( smoothstep( 0.05, 0.13, c ), smoothstep( 0.922, 0.912, vR.y ) ) ); } }
   else if ( kind == ${K.beard} ) { lit = 0.60 + 0.62 * hairs( vR.xyz ); }
   else {
     // Braids and locs: wound round.
-    float tw = vK.y * 3.19; float ro = tw > 1.5 ? abs( sin( vMapUv.y * 1.25 + ( vMapUv.x < 0.5 ? 1.0 : -1.0 ) * vMapUv.x * 6.283 ) ) : 0.5 + 0.5 * sin( vMapUv.y * 1.7 + vMapUv.x * 6.283 ); lit = mix( 0.50, 1.20, ro ) * ( 0.84 + 0.32 * vK.z );
+    float tw = vK.y * 3.19; float ro = tw < 0.1 ? 0.66 + 0.20 * sin( vMapUv.x * 25.0 + vK.z * 9.0 ) : tw < 0.9 ? 0.35 + 0.5 * vn( vec2( vMapUv.x * 5.0, vMapUv.y * 0.9 + vK.z * 30.0 ) ) : tw > 1.5 ? abs( sin( vMapUv.y * 1.25 + ( vMapUv.x < 0.5 ? 1.0 : -1.0 ) * vMapUv.x * 6.283 ) ) : 0.5 + 0.5 * sin( vMapUv.y * 1.7 + vMapUv.x * 6.283 ); lit = mix( 0.50, 1.20, ro ) * ( 0.84 + 0.32 * vK.z );
   }
   col = base * lit; rough = 0.74; rimK = 1.5;
-} else if ( kind == ${K.tie} ) { col = edgeC; }
+} else if ( kind == ${K.tie} ) { col = vec3( 0.022 ); }
 else if ( kind == ${KIND.kit} ) {
   bool front = vR.z > -0.004; vec2 uv = vec2( ( front ? vR.x : - vR.x ) / 0.30 + 0.5, ( vR.y - 0.575 ) / 0.30 );
   col = uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0 ? texture2D( kitT, vec2( uv.x * 0.5 + ( front ? 0.0 : 0.5 ), uv.y ) ).rgb : bodyC;
@@ -1194,6 +1350,8 @@ export function makeArcade(
     // His brows sit higher than the old man's, so the front of his hair starts higher too.
     if (v.x < 1.5) v.x += 0.0215 * (1 - smooth((az - 44) / 26));
     if (v.x < 1.5 && az >= 75 && az <= 110) v.x = Math.max(v.x, 0.9545);
+    // His hair ends where his neck starts.
+    if (v.x < 1.5 && az >= 120) v.x = Math.max(v.x, 0.9);
   });
   const skin = shaped(d["skin"]!, w);
   const low: Part = { ...skin, pos: skin.pos.map((v, i) => (i % 3 === 1 ? v - UP : v)) };
@@ -1354,38 +1512,24 @@ export function makeArcade(
     g.mode = "hair";
     const band = l.bust ? null : bandOf(l.gear, 0.0245, 1.25);
     const h = map.h;
-    const curly = (h.curl ?? 0) >= 0.8 && h.len > 0.0075 && !h.flat && !h.locks && !h.pat;
+    const curly = isCurly(h);
     const combed =
       !curly &&
       !h.flat &&
       !h.pat &&
       h.len > 0.0068 &&
       !(h.locks && h.locks.go !== "bun" && h.locks.go !== "pony");
-    // What shows between locks and curls is lower and darker.
-    mop(
-      g,
-      skull,
-      plain,
-      map,
-      level < 2 && (curly || combed)
-        ? { ...h, len: h.len * (h.strip ? 0.9 : curly ? ((h.tuft ?? 0) < 0.6 ? 0.86 : 0.55) : 0.6) }
-        : h,
-      level,
-      l.seed % 97,
-      band,
-    );
+    // What shows between curls is lower and darker.
+    const under = curly && level < 2 ? curlSize(h, level) * 0.75 : 0;
+    mop(g, skull, plain, map, h, level, l.seed % 97, band, under);
     if (level < 2 && curly) curls(g, skull, map, h, level, l.seed % 97, band);
     if (level < 2 && combed) sweep(g, skull, map, h, level, l.seed % 97, band);
-    if (map.h.locks) locks(g, skull, { map, level, seed: l.seed, band }, map.h);
+    if (h.locks && /hang|ribbon|tails/.test(h.locks.go)) falls(g, skull, map, h, level, l.seed % 97, band);
+    else if (h.locks) locks(g, skull, { map, level, seed: l.seed, band }, h.locks.twist ? h : { ...h, pat: "rows" });
   } else if (lid && level < 2 && /hang|ribbon|tails/.test(map.h.locks?.go ?? "")) {
     // Long locks come out from under the helmet.
     g.mode = "hair";
-    locks(
-      g,
-      skull,
-      { map, level, seed: l.seed, band: null },
-      { ...map.h, locks: { ...map.h.locks!, n: Math.round(map.h.locks!.n * 0.6) } },
-    );
+    falls(g, skull, map, { ...map.h, locks: { ...map.h.locks!, n: Math.round(map.h.locks!.n * (map.h.locks!.go === "tails" ? 1 : 0.32)) } }, level, l.seed % 97, null, true);
   }
   g.mode = "raw";
   if (map.b.len > 0.0016 && (level < 2 || map.b.len > 0.003)) whiskers(g, skin, map, level);
