@@ -2,6 +2,18 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-12-24 — Nightly check: 12-24 changes not logged below
+
+- Already logged below: the basketball New picture (test) (`089a7c1`).
+- Cards 4 for the site admin (`61a5d0a`, `5f54f38`, `5f32e19`, merged in PR #2): sculpted, rendered cards, foil packs, boxes, a new opening stage and a proper burst; the tear's glow clears before the cards slide by. Site admin only; regular Player Cards unchanged.
+- New players in the games (about 25 commits, `b2c1af2` … `d9b8836`): modelled bodies with body types, fingers and gear for football and basketball; football stances, snap, pocket, throws, handoffs, blocks, rush moves, catches/drops, tackles, get-ups, celebrations and kicks; basketball shooting forms, dribble moves, lay-up steps and real movement between plays; men walk back to the huddle after a play; graphics memory released with each man. Basketball online: a dribble move no longer sets a man on fire on the other phone (`5e49ba9`).
+- Football look (`acdba22`): real field surfaces, soft shadows, glow and color finish, with an automatic step-down on slow phones.
+- Career (admin only, `5d1008b`, `166a59b`, `5288dda`, `7d3ae72`, `f8f7515`, `4ef930e`, `d265364`): skill and body pies decide abilities, badge points and moves; height changes keep weight and reach in proportion; basketball shots scale with the level; football receivers run their own routes and the ball comes when called; the builder now starts at minimums and you spend the points, with a new attribute board.
+- iPhone back swipe is blocked inside game screens (`f8f7515`, `lockEdges` in `sideways.tsx`), so a thumb at the left edge no longer leaves the game. Games only.
+- Prospect boards refreshed by the scheduled job (`0836c43`).
+- Review: no edits to `.env`, `src/routeTree.gen.ts` or the protected Supabase client files. No migrations, no new tables, no server or route changes. No secrets, no Node-only code in the app (`node:fs` only in tests and dev scripts), no auto sign-out, no name matching, no new notifications, no betting wording. One more fixed `bg-white text-black` button in the admin-only cards look lab, matching that screen.
+- Tests (469 files, 4,006 tests) and the type check pass.
+
 ## 2026-12-23 — Nightly check: 12-23 changes not logged below
 
 - Already logged below: basketball rounds 2–4, the new basketball players behind a switch and their second and third passes.
