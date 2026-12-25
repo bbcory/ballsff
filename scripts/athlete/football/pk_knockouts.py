@@ -35,7 +35,7 @@ def star(m, keys, wide=0.44, ball=True):
     return m
 
 
-def thrown(m, on, off, high, turn=None, go=(0, 0), low=None):
+def thrown(m, on, off, high, turn=None, go=(0, 0), low=None, snap=1.35):
     """Off the grass from frame `on` to `off`, `high` heights up at the top, turning about an axis through his hips, and going `go`
     (left, forward) heights a second meanwhile. `low` = how high his hips are as he comes down (lying: he lands flat, never on his head)."""
     i = np.arange(m.n)
@@ -49,7 +49,7 @@ def thrown(m, on, off, high, turn=None, go=(0, 0), low=None):
     if turn:
         ax, a = turn
         # (Fast off the hit and easing toward the landing.)
-        m.q[:, 0] = mul(axis(np.array(ax, float), a * (1 - (1 - u) ** 1.35)), m.q[:, 0])
+        m.q[:, 0] = mul(axis(np.array(ax, float), a * (1 - (1 - u) ** snap)), m.q[:, 0])
     return m
 
 
@@ -143,8 +143,8 @@ def koWheel():
     # (His legs are taken to his right, so his head goes to his left, over the top of the man.)
     thrown(a, 1, 24, 0.42, (Z, -2.0 * np.pi * 0.93), (0.70, 0.05))
     b = into(tackler(n, 2.4, (0.40, 0.0), -PI2 * 0.46, 1.05, 0.25, "low"), ("low", [(0, 0), (2, 0), (6, 1)]), ("long", [(0, 0), (9, 0), (17, 0.8)]))
-    b.P = np.array([0.40, 0.03]) + np.outer(np.interp(np.arange(n), [0, 3, 14, n - 1], [0, 0.18, 0.40, 0.40]), [-1, 0])
-    return fight([a, b], [UP(n, 25), [(0, 1), (8, 0.9), (16, 0), (n - 1, 0)]], [FALL, [(0, 0.4), (16, 0.16), (32, 0.04), (44, 0.006)]], shoves=[(0, 24, 29, (3, -1, -5), ["chest", "neck", "top", "armp", "armn"]), (0, 24, 29, (-2, 0, 4), ["footp", "footn", "shinp", "shinn"])], size=[1, 1.2])
+    b.P = np.array([0.40, 0.0]) + np.outer(np.minimum(np.arange(n) / 30 * 2.4, 0.16 + 0.30 * (1 - np.exp(-np.maximum(np.arange(n) / 30 - 0.067, 0) * 8))), [-1, 0.12])
+    return fight([a, b], [UP(n, 25), OFF(4, 5)], [FALL, [(0, 0.4), (16, 0.16), (32, 0.04), (44, 0.006)]], shoves=[(0, 24, 29, (3, -1, -5), ["chest", "neck", "top", "armp", "armn"]), (0, 24, 29, (-2, 0, 4), ["footp", "footn", "shinp", "shinn"])], size=[1, 1.2])
 
 
 # two of them, from both sides at once: up he goes like a cork
@@ -154,7 +154,7 @@ def koPinch():
     a = star(into(carrier(n, 1.0), ("curl", [(0, 0), (2, 0), (7, 0.7), (14, 0)])), [(0, 0), (8, 0), (15, 1)])
     thrown(a, 3, 27, 0.68, (X, -1.50), (0, -0.25), low=0.17)
     b = star(into(tackler(n, 2.6, (0.40, 0.02), -PI2 * 0.5, 0.36, 0.46, wide=0.2), ("sit", [(0, 0), (5, 0), (12, 0.8)])), [(0, 0), (9, 0), (18, 1)], ball=False)
-    c = star(into(tackler(n, 2.6, (-0.40, 0.02), PI2 * 0.5, 0.36, 0.46, wide=0.2), ("sit", [(0, 0), (6, 0), (13, 0.5)])), [(0, 0), (6, 0), (15, 1)], ball=False)
+    c = star(into(tackler(n, 2.6, (-0.40, 0.02), PI2 * 0.5, 0.36, 0.46, wide=0.2), ("curl", [(0, 0), (6, 0), (13, 0.25)])), [(0, 0), (4, 0), (12, 1)], ball=False)
     return fight([a, b, c], [UP(n, 28), OFF(3, 2), OFF(3, 2)], [FALL, GROUNDED, GROUNDED],
                  shoves=[(1, 4, 8, (12, 4, 0), ["chest", "neck", "armp", "armn"]), (1, 4, 8, (14, 3, 0), None), (2, 4, 8, (-12, 4, 0), ["chest", "neck", "armp", "armn"]), (2, 4, 8, (-14, 3, 0), None)], size=[1, 1.2, 1.2])
 
@@ -191,19 +191,19 @@ def koTruck():
     # (He has to be on his feet again 1.3 seconds after the hit if the play goes on: down by half a second.)
     n = 42
     b = star(into(tackler(n, 0.6, (0, 0), 0.0, 0.40, 0.45), ("curl", [(0, 0), (1, 0), (5, 1), (14, 0.6)])), [(0, 0), (14, 0), (23, 1)])
-    thrown(b, 0, 21, 0.30, (X, -2 * np.pi * 0.96), (0, -0.85))
+    thrown(b, 0, 21, 0.30, (X, -2 * np.pi * 0.96), (0, -0.80), snap=1.12)
     return fight([b], [[(0, 1), (18, 1), (22, 0), (n - 1, 0)]], [[(0, 0.5), (18, 0.2), (26, 0.05), (38, 0.006)]])
 
 
 # ── after it ────────────────────────────────────────────────────────────────
 BACK = dict(STAND, h=(0, 0.09, 0), t=(-1.45, 0, 0), b=(0.02, 0, 0), p=(0.23, 0.06, 0.44, 0, 0.4), n=(0.23, 0.06, 0.42, 0, 0.4), l=(0.44, 0.84, 0.02), r=(0.44, 0.84, 0.02), eye=(0, 3, 0.4))
-PROP = ((0.28, 0.045, -0.20), (0.3, 0, -0.9), (0, -1, 0), (0.7, 0.5, -0.5))
+PROP = ((0.27, 0.05, -0.15), (0.3, 0, -0.9), (0, -1, 0), (0.7, 0.5, -0.5))
 
 
 @one("upBack", "Lies there a beat with his arms out, sits up, shakes his head, and gets up")
 def koUpSlow():
     return act(80, [(0, BACK), (6, dict(e="io", b=(0.08, 0.04, 0.10), l=(0.41, 0.76, 0.05), r=(0.44, 0.88, 0.03), p=(0.23, 0.10, 0.42, 0, 0.4))), (12, dict(e="io", b=(0.05, -0.04, -0.08), l=(0.34, 0.62, 0.05), r=(0.34, 0.62, 0.05), p=(0.21, 0.05, 0.42, 0, 0.35), n=(0.23, 0.09, 0.40, 0, 0.4))),
-                    (24, dict(e="io", h=(0, 0.115, 0.02), t=(-0.40, 0.05, 0.05), b=(0.34, 0, 0), l=(0.33, 0.62, 0.05), r=(0.33, 0.62, 0.05), p=(0.20, ANK, 0.38, 0, 0.35), n=(0.20, ANK, 0.38, 0, 0.35), eye=(0, 0.6, 3), L=(*PROP, 17, 42), R=(*PROP, 17, 45))),
+                    (24, dict(e="io", h=(0, 0.115, 0.02), t=(-0.40, 0.05, 0.05), b=(0.34, 0, 0), l=(0.33, 0.62, 0.05), r=(0.33, 0.62, 0.05), p=(0.20, ANK, 0.38, 0, 0.35), n=(0.20, ANK, 0.38, 0, 0.35), eye=(0, 0.6, 3), L=(*PROP, 17, 36), R=(*PROP, 17, 39))),
                     (29, dict(e="io", h=(0.015, 0.115, 0.02), t=(-0.36, 0.09, 0.20), b=(0.38, 0.05, 0.16), eye=(1.6, 0.6, 2.4))), (34, dict(e="io", h=(-0.015, 0.115, 0.02), t=(-0.42, -0.09, -0.20), b=(0.32, -0.05, -0.16), eye=(-1.6, 0.6, 2.4))), (39, dict(e="io", h=(0.01, 0.118, 0.03), t=(-0.34, 0.06, 0.12), b=(0.38, 0.03, 0.1), eye=(1.2, 0.6, 2.6), p=(0.20, ANK, 0.35, 0, 0.35))), (44, dict(e="io", h=(0, 0.13, 0.05), t=(-0.20, 0, 0), b=(0.36, 0, 0), eye=(0, 0.6, 3), n=(0.20, ANK, 0.32, 0, 0.35))),
                     (55, dict(e="io", h=(0, 0.27, 0.20), t=(0.66, 0, 0), b=(0.18, 0, 0), l=(0.33, 0.70, 0.24), r=(0.33, 0.70, 0.24))), (68, dict(e="io", h=(0, 0.45, 0.30), t=(0.24, 0, 0), b=(0.04, 0, 0), l=(0.33, 0.62, 0.12), r=(0.33, 0.62, 0.12), eye=(0, 0.95, 4))),
                     (79, dict(STAND, e="io", h=(0, 0.462, 0.32), p=(0.20, ANK, 0.36, 0, 0.35), n=(0.20, ANK, 0.33, 0, 0.35)))], tight=0.9).out()
