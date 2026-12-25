@@ -2853,12 +2853,12 @@ export class Rig {
   get reaching() {
     return !!this.ath?.playing?.startsWith("s_");
   }
-  /** For the ball: where one of his palms has it (its middle), and where his chest is. */
+  /** For the ball: where one of his palms has it (its middle), and where his head is. */
   palmAt(h: 0 | 1, out: THREE.Vector3): THREE.Vector3 {
     return this.ath ? this.ath.palm(h, out, _bs).addScaledVector(_bs, CT.ballR) : out.copy(this.root.position).setY(4);
   }
-  chestAt(out: THREE.Vector3): THREE.Vector3 {
-    return this.ath ? this.ath.bones[BI.chest]!.getWorldPosition(out) : out.copy(this.root.position);
+  headAt(out: THREE.Vector3): THREE.Vector3 {
+    return this.ath ? this.ath.bones[BI.head]!.getWorldPosition(out) : out.copy(this.root.position).setY(this.root.position.y + this.H * 0.87);
   }
   /** Does the hand he has out really get to the ball? */
   private touched = false;
@@ -3298,6 +3298,10 @@ export class Rig {
         ath.stretch(i, _bp2, this.goK[i]!);
       }
     }
+  }
+  /** The last word on his hands, after everything that moves them. */
+  private keepOff(ath: Athlete, cx: RigCtx) {
+    const on = ath.playing ?? "";
     // Only what touched it, by the game's own word, touches it: everybody else's hand stays a hand's breadth off the ball.
     if (arcadeMoves() && cx.shown && !cx.has && /^[sgk]_/.test(on) && !this.touches(on))
       for (const i of [0, 1] as const) {
@@ -3482,6 +3486,7 @@ export class Rig {
       this.heldAt.copy(this.ballPos);
       this.toLocal(this.ballPos, this.bl);
     } else if (!ball) ath.flow(dt, snap);
+    this.keepOff(ath, cx);
   }
 
   /** Seconds he has been in a dunk or layup. */
