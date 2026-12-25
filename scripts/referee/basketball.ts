@@ -49,6 +49,8 @@ function count(who: string, s: any, d: any, from: number, p: Press) {
   z[0]!++;
   if (gold) z[1]!++;
 }
+/** READ=1 : every light asks one question: follow him (feet), go for the ball (hands) or leave it alone (stay). */
+const READ = !!process.env["READ"];
 /** SOFT=0…3 : how little a contest, a block or a tip costs the shooter (SimOptions.arcade.soft). */
 const SOFT = Number(process.env["SOFT"] ?? 0);
 /** ONLY=none|steal|block|arrow|feet : the `late` player is late in that one thing on defense and quick in all the rest. */
@@ -207,6 +209,30 @@ class Person {
       if (sharp && this.level !== "honest" && this.rng.next() < 0.25) this.mail.push({ at: this.c + 12, go: () => { if (this.off) this.say((s) => s.dribble(this.team, kinds[(k + 2) % 5], -side)); } });
     }
   }
+  /** The question he has answered with his feet, and which way: he keeps going until it is over. */
+  held: { id: string; way: [number, number] } | null = null;
+  /** One light, one question. He can miss it, or take it for another one; a misread is the wrong answer, given in earnest. */
+  question(c: any, me: any, h: any): boolean {
+    if (this.held && this.held.id !== c.id) this.held = null;
+    if (!this.done.has(`q${c.id}`)) {
+      const k = SKILL[this.level as Exclude<Level, "masher">];
+      let go = c.lit === 2;
+      // He might still turn it into something else: only the impatient answer now.
+      if (c.lit === 1 && !this.done.has(`g${c.id}`)) (this.done.add(`g${c.id}`), (go = this.rng.next() < k.green));
+      const a = go ? this.answers(`q${c.id}`) : null;
+      if (a) {
+        const ask = a === "right" ? c.ask : c.ask === "feet" ? "hands" : c.ask === "hands" ? "feet" : "hands";
+        if (ask === "hands") (this.presses++, this.say((s) => s.steal(this.team)));
+        else if (ask === "feet") {
+          // (Taking it for a drive that isn't there, he slides across to where he thinks it goes.)
+          const side = h && h.x > me.x ? 1 : -1;
+          this.held = { id: c.id, way: c.go && a === "right" ? [c.go[2], c.go[3]] : [side, 0] };
+        }
+      }
+    }
+    if (this.held) this.push(...this.held.way);
+    return !!this.held;
+  }
   defend(v: any) {
     const s = this.sim, sharp = this.level !== "average", me = v.ents[v.me], h = v.ents[v.holder];
     if (!me) return;
@@ -218,7 +244,9 @@ class Person {
         this.next = this.c + 50;
         if (sharp || this.rng.next() < 0.6) (this.presses++, this.say((s) => s.swap(this.team)));
       }
-      if (v.cue?.go && this.level !== "blind") {
+      if (v.cue?.ask && this.level !== "blind" && this.question(v.cue, me, h)) {
+        // (His feet are spoken for.)
+      } else if (v.cue?.go && !v.cue.ask && this.level !== "blind") {
         const a = this.answers(`go${v.cue.id}`);
         if (a) return this.push(...((a === "right" ? [v.cue.go[2], v.cue.go[3]] : [-v.cue.go[2], -v.cue.go[3]]) as [number, number]));
       } else if (FEET === "auto") {
@@ -237,7 +265,7 @@ class Person {
       return;
     }
     const c = v.cue;
-    if (!c || !c.act) return;
+    if (!c || !c.act || c.ask) return;
     let light = c.act === "steal" ? c.steal : c.big;
     if (READY && light === 1) {
       // Green has warned him: he is waiting for the color to change, and that takes two thirds of a full reaction.
@@ -269,7 +297,7 @@ const EDGE = Number(process.env["EDGE"] ?? 0);
 const RANK = Array.from({ length: 30 }, (_, t) => ({ t, v: roster(t, "").slice(0, 8).reduce((q, p) => q + (pack.players.find((x) => x.id === p.id)?.ovr ?? 0), 0) })).sort((x, y) => y.v - x.v).map((x) => x.t);
 /** `lag`: delay there and back in seconds for the first and second team. Whoever has any plays on a far phone: the app's own far copy of the game. */
 export function game(levels: [Level, Level], teams: [number, number], seed: number, lag: [number, number] = [0, 0]) {
-  const opts = () => ({ seed, off: [], teams: [roster(teams[0], "h"), roster(teams[1], "a")], mode: "game", quarter: Number(process.env["QUARTER"] ?? 4), human: [true, true], arcade: SOFT ? { soft: SOFT } : {} });
+  const opts = () => ({ seed, off: [], teams: [roster(teams[0], "h"), roster(teams[1], "a")], mode: "game", quarter: Number(process.env["QUARTER"] ?? 4), human: [true, true], arcade: { ...(SOFT ? { soft: SOFT } : {}), ...(READ ? { read: true } : {}) } });
   const s = new HoopSim(opts());
   if (!s.arcade) throw new Error("this copy has no arcade basketball");
   const far = LINK || lag[0] || lag[1] ? (lag[0] ? 0 : 1) : -1, there = Math.round(Math.max(...lag) * 30);
@@ -324,7 +352,7 @@ export function pairing(a: Level, b: Level, n: number, seed0: number, far = 0) {
     for (const k in g.what) what[k] = (what[k] ?? 0) + g.what[k]!;
   }
   const p = (w + t / 2) / n, e = 1.96 * Math.sqrt((p * (1 - p)) / n);
-  return `${SOFT ? `[soft ${SOFT}] ` : ""}${ONLY ? `[late only: ${ONLY}] ` : ""}${READY ? "[ready on green] " : ""}${LEND ? `[average borrows: ${LEND}] ` : ""}${FEET === "auto" ? "[feet left to the game] " : ""}${EDGE ? `[${EDGE} places worse] ` : ""}${a}${far || LINK ? ` (far phone, ${far * 1000} ms there and back)` : ""} v ${b}: ${(p * 100).toFixed(1)}% (±${(e * 100).toFixed(1)})  won ${w} lost ${l} tied ${t} | points ${(pts[0]! / n).toFixed(1)}-${(pts[1]! / n).toFixed(1)} | ${(secs / n / 60).toFixed(1)} min, ${(trips / n).toFixed(0)} trips | points a trip: ${(pts[0]! / had[0]!).toFixed(3)} attacking, ${(pts[1]! / had[1]!).toFixed(3)} given up | lead changes ${(swaps / n).toFixed(1)}, within 5: ${((close / n) * 100).toFixed(0)}% | seconds between cues on defense ${(secs / asks[0]!).toFixed(1)} / ${(secs / asks[1]!).toFixed(1)}\n   per game: ${Object.entries(what).sort((x, y) => y[1] - x[1]).slice(0, 14).map(([k, v]) => `${k} ${(v / n).toFixed(1)}`).join(", ")}`;
+  return `${READ ? "[read] " : ""}${SOFT ? `[soft ${SOFT}] ` : ""}${ONLY ? `[late only: ${ONLY}] ` : ""}${READY ? "[ready on green] " : ""}${LEND ? `[average borrows: ${LEND}] ` : ""}${FEET === "auto" ? "[feet left to the game] " : ""}${EDGE ? `[${EDGE} places worse] ` : ""}${a}${far || LINK ? ` (far phone, ${far * 1000} ms there and back)` : ""} v ${b}: ${(p * 100).toFixed(1)}% (±${(e * 100).toFixed(1)})  won ${w} lost ${l} tied ${t} | points ${(pts[0]! / n).toFixed(1)}-${(pts[1]! / n).toFixed(1)} | ${(secs / n / 60).toFixed(1)} min, ${(trips / n).toFixed(0)} trips | points a trip: ${(pts[0]! / had[0]!).toFixed(3)} attacking, ${(pts[1]! / had[1]!).toFixed(3)} given up | lead changes ${(swaps / n).toFixed(1)}, within 5: ${((close / n) * 100).toFixed(0)}% | seconds between cues on defense ${(secs / asks[0]!).toFixed(1)} / ${(secs / asks[1]!).toFixed(1)}\n   per game: ${Object.entries(what).sort((x, y) => y[1] - x[1]).slice(0, 14).map(([k, v]) => `${k} ${(v / n).toFixed(1)}`).join(", ")}`;
 }
 if (import.meta.main) {
   const [a = "good", b = "masher", n = "200", s = "880000", far = "0"] = process.argv.slice(2);
