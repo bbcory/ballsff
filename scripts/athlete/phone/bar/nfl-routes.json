@@ -9,12 +9,9 @@
  "rlStack": [],
  "brSlant": [],
  "brChop": [],
- "brOut": [
-  "2 jerks, worst left hand 354 (ordinary man frame 1)",
-  "planted feet slide 0.35"
- ],
+ "brOut": [],
  "brLean": [
-  "5 jerks, worst left hand 417 (big man frame 1)"
+  "2 jerks, worst left hand 377 (big man frame 1)"
  ],
  "brShake": [],
  "brClub": [],
@@ -28,12 +25,8 @@
  "brCross": [],
  "brGo": [],
  "brIdle": [],
- "brWhip": [
-  "3 jerks, worst right hand 351 (big man frame 1)"
- ],
- "brDuck": [
-  "3 jerks, worst left hand 428 (big man frame 1)"
- ],
+ "brWhip": [],
+ "brDuck": [],
  "brRock": [],
  "brHitch": [],
  "rcStalk": [],

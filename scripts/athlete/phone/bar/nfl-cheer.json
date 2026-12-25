@@ -1,8 +1,6 @@
 {
  "clChop": [],
- "clTurnPoint": [
-  "a joint jumps 0.16 in a frame"
- ],
+ "clTurnPoint": [],
  "clGlide": [],
  "clBeat": [],
  "clNoNo": [],

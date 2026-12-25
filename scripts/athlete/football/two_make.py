@@ -120,7 +120,7 @@ if __name__ == "__main__":
         for g in a:
             pick = next((x[6:].split(",") for x in sys.argv if x.startswith("--bar=")), None)
             ids = [k for k in keys(g) if not pick or k in pick]
-            ps = [subprocess.Popen(["bun", "scripts/athlete/bar.ts", "nfl-" + g, *ids[i::2]], cwd=root, creationflags=low, stdout=subprocess.PIPE, text=True, encoding="utf8") for i in range(2)]
+            ps = [subprocess.Popen(["bun", "scripts/athlete/bar.ts", "nfl-" + g, *ids[i::2]], cwd=root, creationflags=low, stdout=subprocess.PIPE, text=True, encoding="utf8") for i in range(min(2, len(ids)))]  # (with no names it would do the whole pack)
             said = [x for p in ps for x in p.communicate()[0].splitlines() if x[:4] in ("PASS", "FAIL")]
             print("\n".join(x for x in said if x[:4] == "FAIL"))
             print(f"the catalog's bar, nfl-{g}: {sum(x[:4] == 'PASS' for x in said)} of {len(said)} pass\n")
