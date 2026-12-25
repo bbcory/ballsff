@@ -6,13 +6,13 @@
 //  gap    from his nearest palm to the ball's skin while he holds it (inches)
 // The answer is in window.meter and on the page.
 import * as THREE from "three";
-import { Court3D } from "@/components/rebuild/nba/gameday/court3d";
+import { arcadeReady, Court3D } from "@/components/rebuild/nba/gameday/court3d";
 import { BI, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { JOINTS } from "@/components/rebuild/athlete/athlete-data";
 import { HoopSim, MOVES } from "@/lib/rebuild/nba/play/sim";
 import { CT } from "@/lib/rebuild/nba/play/court";
 const q = new URLSearchParams(location.search), secs = Number(q.get("s") ?? 60), seeds = (q.get("seeds") ?? "1,2,3").split(",").map(Number);
-await loadAthletes("nba");
+await Promise.all([loadAthletes("nba"), arcadeReady()]);
 if (q.get("new")) { const { loadHero } = await import("@/components/rebuild/athlete/hero"); await Promise.all([loadHero(1), loadHero(2)]); }
 const man = (i: number) => ({ id: "c" + i, n: "M Player", j: String(4 + i * 3), p: ["PG", "SG", "SF", "PF", "C"][i % 5], ht: 74 + (i % 5) * 3, wt: 190 + (i % 5) * 18, a: new Proxy({}, { get: () => Number(q.get("r") ?? 78), has: () => true }), td: { us: 50, t3: 40, rim: Number(q.get("rim") ?? 60), fd: 50 } });
 const kits = [{ c: "#8a1538", c2: "#f4f4f2", ab: "MOR", city: "Morristown", name: "Morris" }, { c: "#1d4f91", c2: "#f4f4f2", ab: "HAR", city: "Harbor", name: "Harbor" }] as [never, never];

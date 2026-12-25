@@ -277,6 +277,9 @@ export class Mass {
   private pos: number[] = [];
   private nor: number[] = [];
   private col: number[] = [];
+  private kinds: number[] = [];
+  /** What the next shapes are made of (read by the material: arcade-floor.ts). */
+  kind = 0;
 
   /** `paint` is a color, or a rule from a point and the way it faces to a color. */
   add(
@@ -300,6 +303,7 @@ export class Mass {
       this.pos.push(_v.x, _v.y, _v.z);
       this.nor.push(_n.x, _n.y, _n.z);
       this.col.push(_c.r, _c.g, _c.b);
+      this.kinds.push(this.kind);
     }
     if (g !== g0) g.dispose();
     g0.dispose();
@@ -314,6 +318,11 @@ export class Mass {
     ca: THREE.Color,
     cc: THREE.Color = ca,
   ): this {
+    // Facing the middle of the floor, whichever way round its corners were given.
+    _v.set(b.x - a.x, b.y - a.y, b.z - a.z)
+      .cross(_n.set(c.x - a.x, c.y - a.y, c.z - a.z))
+      .normalize();
+    if (_v.x * -a.x + _v.y * (30 - a.y) + _v.z * (MID - a.z) < 0) _v.negate();
     for (const [p, k] of [
       [a, ca],
       [b, ca],
@@ -323,7 +332,7 @@ export class Mass {
       [d, cc],
     ] as const) {
       this.pos.push(p.x, p.y, p.z);
-      this.nor.push(0, 1, 0);
+      this.nor.push(_v.x, _v.y, _v.z);
       this.col.push(k.r, k.g, k.b);
     }
     return this;
@@ -334,6 +343,7 @@ export class Mass {
     g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute("normal", new THREE.Float32BufferAttribute(this.nor, 3));
     g.setAttribute("color", new THREE.Float32BufferAttribute(this.col, 3));
+    if (this.kind) g.setAttribute("aKind", new THREE.Float32BufferAttribute(this.kinds, 1));
     return g;
   }
 }
