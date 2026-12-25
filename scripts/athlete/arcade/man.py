@@ -15,7 +15,7 @@ def hp(a,w,o): return W_+(AL*a+WD*w+OUT*o)*HB
 mir=lambda p:np.concatenate([np.abs(p[:,:1]),p[:,1:]],1)
 # ---- head (made round the old place, then set higher so there is a neck)
 UP=.016
-EYE0=np.array([.0315,.9430,.0585],F); EYE=EYE0+[0,UP,0]; ER=np.array([.0200,.0220,.0215],F)
+EYE0=np.array([.0312,.9430,.0572],F); EYE=EYE0+[0,UP,0]; ER=np.array([.0200,.0220,.0215],F)
 def eyeball(p): return ell(p,EYE,ER)
 def head(q):
     q=q-np.array([0,UP,0],F)
@@ -33,7 +33,7 @@ def head(q):
     d=add(d,up,.003); d=add(d,lo,.003)
     e=ell(q,(.0740,.931,-.008),(.0085,.0215,.0150),turn(12,-22,-8)); e=cut(e,ell(q,(.0830,.9325,-.0035),(.0070,.0135,.0088),turn(12,-22,-8)),.004); d=add(d,e,.007)
     # lids: a thick upper one, a thin lower one, over the ball
-    a=q-EYE0; upper=-(a[:,1]-.0092-.13*a[:,0]+7.*np.maximum(a[:,0]-.006,0)**2+3.*np.minimum(a[:,0]+.004,0)**2); lower=a[:,1]+.0128-4.0*a[:,0]**2
+    a=q-EYE0; upper=-(a[:,1]-.0092-.13*a[:,0]+7.*np.maximum(a[:,0]-.006,0)**2+3.*np.minimum(a[:,0]+.004,0)**2); lower=a[:,1]+.0118-9.0*a[:,0]**2
     lid=np.minimum(both(ell(q,EYE0,ER+.0036),upper,.003),both(ell(q,EYE0,ER+.0011),lower,.003)); d=add(d,lid,.004)
     return d
 # ---- hand: a thick palm, four fat fingers a little curled, a fat thumb. [along, away from the thumb, out of the palm]

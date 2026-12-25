@@ -86,7 +86,7 @@ def face(k,q,eye=False):
     if n=='fold': return G(-Z*near(q,(.027,.908,.073),(.006,.018,.02),.1)*.0032*sg)
     if n=='headw': return G(X*x*(.13 if sg>0 else -.11)*sm((y-.868)/.02))
     if n=='headl': return G(Y*(y-.930)*(.13 if sg>0 else -.11))
-    if n=='heft': return G(X*(x*.10+low*x*.22+near(q,(.047,.900,.030),(.040,.040,.055),.3)*.0085)*sg+Z*chin*.0010*sg+(-Y)*near(q,(0,.872,.030),(.050,.024,.05),.3)*.0085*max(sg,0))
+    if n=='heft': return G(X*(x*.10+low*x*.22+near(q,(.047,.900,.030),(.040,.040,.055),.3)*.0060)*sg+Z*chin*.0010*sg+(-Y)*near(q,(0,.872,.030),(.050,.024,.05),.3)*.0085*max(sg,0))
     if n=='age': return G((-Z*near(q,(.050,.905,.040),(.026,.022,.034),.2)*.0050-Y*near(q,(.040,.888,.045),(.030,.020,.034),.3)*.0030+Z*br*.0022)*sg)
     if n=='fore': return G(Y*top*.0110*sg)
     if n=='slope': return G(Z*near(q,(0,.990,.060),(.070,.030,.055),.3)*.0085*sg)
@@ -129,6 +129,8 @@ FACES=[k+e for k in 'jaw chin chinp cleft under cheeks bones bonesy nose bridge 
 def flip(d,p): d=d.copy(); d[p[:,0]<0,0]*=-1; return d
 def moves(p,nr,W,part):
     q=mir(p).astype(F); nq=nr.copy(); nq[p[:,0]<0,0]*=-1; out={}
+    if part in('shorts','sock'):   # both sides of the cloth go the same way: straight out from the leg
+        a,b=(J['thighp'],J['shinp']) if part=='shorts' else (J['shinp'],J['footp']); t=np.clip((a[1]-q[:,1])/(a[1]-b[1]),0,1)[:,None]; r=q-(a+(b-a)*t)-V3(.004,0,0)*(part=='shorts'); r[:,1]=0; r=unit(r); k=sm((.53-q[:,1:2])/.05) if part=='shorts' else 1; nq=unit(nq*(1-k)+r*k).astype(F)
     if part in('skin','eyes'):
         u=q-V3(0,UP,0); h=np.nonzero(p[:,1]>.862+UP*.5)[0]; c=np.repeat(EYE0[None],len(h),0) if part=='eyes' else None
         for k in FACES:
@@ -139,7 +141,7 @@ def moves(p,nr,W,part):
             out[k]=flip(d,p)
     if part not in('eyes','shoes'):
         for k in FL:
-            d=flesh(k,q,nq,W)
+            d=flesh(k,q,nq,W); d=np.array(d); d[:,0]*=sm(q[:,0]/.030)
             if part=='skin': d=d*(1-sm((p[:,1:2]-.855)/.03))
             if part=='shorts' : d=d*np.where(q[:,1:2]<.50,.75,1)
             if part=='shorts': d=d*np.clip(nq[:,:1]*2+.6,0,1)
@@ -165,7 +167,7 @@ def ball(R,Sg):
         for i in range(R):
             for j in range(Sg): a,b,c,d=o+i*Sg+j,o+i*Sg+(j+1)%Sg,o+(i+1)*Sg+(j+1)%Sg,o+(i+1)*Sg+j; TT+=[[a,d,c]]+([[a,c,b]] if i else [])
     return np.concatenate(XX).astype(F),np.array(TT),np.concatenate(UU).astype(F)
-LO=dict(skin=((-.37,.085,-.14),(.37,1.08,.24),.0034),jersey=((-.21,.54,-.13),(.21,.90,.13),.0042),shorts=((-.22,.33,-.16),(.22,.60,.16),.0042),band=((-.16,.54,-.13),(.16,.61,.13),.0040),shoes=((-.18,-.01,-.11),(.18,.17,.18),.0036),sock=((-.17,.08,-.08),(.17,.28,.09),.0040))
+LO=dict(skin=((-.37,.085,-.14),(.37,1.08,.31),.0034),jersey=((-.21,.54,-.13),(.21,.90,.13),.0042),shorts=((-.22,.33,-.16),(.22,.60,.16),.0042),band=((-.16,.54,-.13),(.16,.61,.13),.0040),shoes=((-.18,-.01,-.11),(.18,.17,.18),.0036),sock=((-.17,.08,-.08),(.17,.28,.09),.0040))
 WANT=dict(skin=(23000,8200,2500),jersey=(5000,2100,700),shorts=(4200,1900,700),band=(900,420,170),shoes=(5000,2300,800),sock=(1500,700,260))
 CLOTH=[jersey,shorts,shoe]
 def everything(p): 

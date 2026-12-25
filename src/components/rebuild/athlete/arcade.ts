@@ -142,13 +142,17 @@ function bold(h: HairDef): HairDef {
     o.side = 0.9;
     o.comb = 1;
     o.way = pony || h.v === "swept" ? "back" : "side";
-    if (h.v !== "messy") o.locks = pony ? { n: 12, len: 0.12, r: 0.0085, go: "pony" } : { n: h.v === "long" ? 40 : 34, len: h.v === "long" ? 0.13 : 0.062, r: 0.0082, go: "ribbon" };
-    else [o.len, o.tuft] = [0.02, 1];
+    if (pony) o.locks = { n: 12, len: 0.12, r: 0.0085, go: "pony" };
+    else if (h.v === "long") o.locks = { n: 30, len: 0.13, r: 0.0105, go: "ribbon" };
+    else {
+      [o.len, o.tuft, o.side] = [h.v === "messy" ? 0.022 : 0.02, 1, 1.25];
+      if (h.v === "messy") o.comb = 0;
+    }
     delete o.card;
   } else if (l) o.locks = { ...l, n: Math.round(l.n * (l.go === "stand" ? 0.5 : l.go === "hang" ? 0.55 : 0.75)), r: l.r * (l.go === "stand" ? 1.75 : 1.6) };
   return o;
 }
-function mop(g: Pile, sk: Skull, m: HairMap, h: HairDef, level: Level, seed: number, band: ReturnType<typeof bandOf>) {
+function mop(g: Pile, sk: Skull, rest: Skull, m: HairMap, h: HairDef, level: Level, seed: number, band: ReturnType<typeof bandOf>) {
   const [A, E] = [[84, 40], [52, 24], [26, 13]][level]!;
   const L0 = h.locks ? 0.0045 : h.len < 0.003 ? 0.0018 : h.len < 0.0075 ? 0.0052 : h.len * 0.92 + 0.0035;
   const curly = (h.curl ?? 0) >= 0.8 && h.len > 0.0075 && !h.flat && !h.locks && !h.pat;
@@ -163,28 +167,39 @@ function mop(g: Pile, sk: Skull, m: HairMap, h: HairDef, level: Level, seed: num
   const P: (V3 | null)[] = [];
   const grown: number[] = [];
   const S0: V3[] = [];
-  const emax = 2.35;
+  // Every column ends exactly on the hairline, so its edge is as clean as the paint's.
+  const ends: number[] = [];
+  for (let a = 0; a <= A!; a++) {
+    const az = (a / A!) * Math.PI * 2 - Math.PI;
+    ends.push(h.strip ? 2.2 : rest.down(az, lineAt(m, Math.abs(az) / rad, "x")));
+  }
   for (let e = 0; e <= E!; e++)
     for (let a = 0; a <= A!; a++) {
       const az = (a / A!) * Math.PI * 2 - Math.PI;
-      const el = (e / E!) * emax;
+      const t = Math.min(1, e / (E! - 1));
+      const el = ends[a]! * (1 - (1 - t) ** 1.35);
       const s = sk.spot(az, el);
+      const s1 = rest.spot(az, el);
       const deg = Math.abs(az) / rad;
-      let d = s[1] - lineAt(m, deg, "x");
-      if (h.strip) d = Math.min(d, (h.strip - Math.abs(s[0])) * 0.9 + 0.004);
+      const d = s1[1] - lineAt(m, deg, "x");
       const dir: V3 = [Math.sin(az) * Math.sin(el), Math.cos(el), Math.cos(az) * Math.sin(el)];
       const yy = s[1] + 0.012 * smooth(-s[2] / 0.05);
       const high = smooth((s[1] - 0.942) / 0.036);
       let L = L0 * (m.fade.x > 0 ? lerp(0.14, 1, smooth((yy - m.fade.x) / (m.fade.y - m.fade.x))) : lerp((h.side ?? 1) * 0.72, 1, high));
+      let deep = 1;
       if (curly) {
         let best = -1;
         for (const q of lumps) best = Math.max(best, q[0] * dir[0] + q[1] * dir[1] + q[2] * dir[2]);
         const x = Math.acos(clamp(best, -1, 1)) / big;
-        L *= 0.74 + 0.34 * Math.sqrt(Math.max(0, 1 - Math.min(1, x * x * 0.9)));
+        const c = Math.sqrt(Math.max(0, 1 - Math.min(1, x * x * 1.05)));
+        L = L * (0.62 + 0.46 * c) + 0.0035 * c;
+        deep = 0.35 + 0.65 * c;
       } else if (h.comb && h.len > 0.006) {
         // Combed: broad ridges running the way it goes, and more of it where it ends.
         const across = h.way === "side" ? s[2] * 62 + s[1] * 18 : s[0] * 72;
-        L *= 0.86 + 0.2 * Math.abs(Math.cos(across));
+        const c = Math.abs(Math.cos(across)) ** 0.7;
+        L *= 0.78 + 0.34 * c;
+        deep = 0.45 + 0.55 * c;
         if (h.way === "front") L *= 1 + 0.55 * smooth((Math.cos(az) - 0.35) / 0.5) * smooth((el - 0.5) / 0.5);
         if (h.way === "back") L *= 1 + 0.3 * smooth((Math.cos(az) - 0.3) / 0.5) * smooth((1.3 - el) / 0.5);
         if (h.way === "side") L *= 1 + 0.55 * smooth((s[0] + 0.02) / 0.05) * high;
@@ -192,7 +207,8 @@ function mop(g: Pile, sk: Skull, m: HairMap, h: HairDef, level: Level, seed: num
       L = lerp(L0, L, smooth((el - 0.05) / 0.4));
       if (h.pat === "rows") {
         const c = Math.abs(Math.sin(Math.atan2(s[0], Math.max(0.004, s[1] - 0.915)) * 9));
-        L = 0.0012 + 0.0062 * Math.sqrt(c);
+        L = 0.0012 + 0.0068 * Math.sqrt(c);
+        deep = 0.3 + 0.7 * c;
       }
       let [dx, dy, dz] = dir;
       if (h.flat) {
@@ -205,11 +221,12 @@ function mop(g: Pile, sk: Skull, m: HairMap, h: HairDef, level: Level, seed: num
         if (Math.abs(by) < band.half + 0.003) L = Math.min(L, 0.0012);
         else L *= 0.45 + 0.55 * smooth((Math.abs(by) - band.half) / 0.016);
       }
-      // A thick round edge at the hairline; under the skin where there is none.
-      const k = clamp(d / 0.0085);
-      const out = d <= 0 ? -0.0022 : (L + 0.0006) * Math.sqrt(1 - (1 - k) * (1 - k));
-      grown.push(d);
-      S0.push(s);
+      if (h.strip) L *= Math.sqrt(clamp(1 - (s1[0] / (h.strip * 1.35)) ** 2));
+      // A thick round edge at the hairline, then straight down into the skin.
+      const k = clamp(((ends[a]! - el) * 0.08) / Math.min(0.012, 0.004 + L * 0.35));
+      const out = e === E! || (h.strip && (L < 0.0012 || d < 0.004)) ? (h.strip ? -0.008 : -0.0025) : Math.max(0.0012, (L + 0.0006) * (0.5 + 0.5 * Math.sqrt(1 - (1 - k) * (1 - k))));
+      grown.push(out > 0 ? deep : e === E! && !h.strip ? 0.5 : 0);
+      S0.push(s1);
       P.push([s[0] + dx * out, s[1] + dy * out, s[2] + dz * out]);
     }
   const W = A! + 1;
@@ -219,7 +236,7 @@ function mop(g: Pile, sk: Skull, m: HairMap, h: HairDef, level: Level, seed: num
   for (let e = 0; e < E!; e++)
     for (let a = 0; a < A!; a++) {
       const [i, j, k, l] = [e * W + a, e * W + a + 1, (e + 1) * W + a + 1, (e + 1) * W + a];
-      if (Math.max(grown[i]!, grown[j]!, grown[k]!, grown[l]!) < -0.001) continue;
+      if (h.strip && !grown[i] && !grown[j] && !grown[k] && !grown[l]) continue;
       tri.push(i, l, k, i, k, j);
     }
   for (let t = 0; t < tri.length; t += 3) {
@@ -234,7 +251,7 @@ function mop(g: Pile, sk: Skull, m: HairMap, h: HairDef, level: Level, seed: num
   P.forEach((p, i) => {
     const l = Math.hypot(N[i * 3]!, N[i * 3 + 1]!, N[i * 3 + 2]!) || 1;
     const r = Math.hypot(p![0] - HC[0], p![1] - HC[1], p![2] - HC[2]);
-    g.add(p![0], p![1], p![2], N[i * 3]! / l, N[i * 3 + 1]! / l, N[i * 3 + 2]! / l, 0, 0, HEAD4, ONE4, 0, clamp(smooth((r - 0.078) / 0.03)) * 200, 255, 255, K.hair, S0[i]![0], S0[i]![1], S0[i]![2], 1);
+    g.add(p![0], p![1], p![2], N[i * 3]! / l, N[i * 3 + 1]! / l, N[i * 3 + 2]! / l, 0, 0, HEAD4, ONE4, 0, clamp(smooth((r - 0.078) / 0.03)) * 200, Math.round(grown[i]! * 255), 255, K.hair, S0[i]![0], S0[i]![1], S0[i]![2], 1);
   });
   for (const i of tri) g.ix.push(base + i);
 }
@@ -345,7 +362,8 @@ if ( kind == 0 ) {
   }
   col = mix( col, col * vec3( 0.16, 0.18, 0.24 ), inkAt( vR.xyz ) * 0.92 );
   float hs = hairAt( q, ear ) * stripAt( q ); float fd = fadeAt( q );
-  col = mix( col, hairC, hs * mix( fadeK.z, 1.0, fd ) * rootK.x );
+  float wv = patK == 1 ? 0.62 + 0.38 * smoothstep( -0.3, 0.3, sin( distance( q, vec3( 0.0, 1.03, -0.03 ) ) * 640.0 + 1.2 * sin( q.x * 120.0 ) ) ) : 1.0;
+  col = mix( col, hairC, hs * mix( fadeK.z, 1.0, fd ) * rootK.x * wv );
   col = mix( col, beardC, beardAt( q, lip, ear ) * rootK.y );
   // Brows: one bold stroke each, thick by the nose and tapering out.
   float bx = ( ax - 0.0305 ) / browK.z; float mid = 0.9735 + browK.y * ( 1.0 - ( bx - 0.25 ) * ( bx - 0.25 ) ) + browK.w * ( ax - 0.0305 );
@@ -365,9 +383,10 @@ if ( kind == 0 ) {
   col = mix( vec3( 1.5 ), col, smoothstep( 0.115 - w, 0.115 + w, length( e - vec2( -0.17, 0.19 ) ) ) );
   rough = 0.16; rimK = 0.0;
 } else if ( kind == ${K.hair} || kind == ${K.beard} ) {
-  if ( kind == ${K.beard} ? beardAt( vR.xyz, 0.0, 0.0 ) < 0.5 : vR.w > 0.5 && hairAt( vR.xyz, 0.0 ) * stripAt( vR.xyz ) < 0.5 ) discard;
+  if ( kind == ${K.beard} && beardAt( vR.xyz, 0.0, 0.0 ) < 0.5 ) discard;
   col = kind == ${K.beard} ? beardC : mix( hairC, tipC, smoothstep( 0.45, 0.62, vK.x ) );
-  col *= mix( 0.72, 1.06, smoothstep( 0.0, 0.8, vK.x ) ) * ( vR.w > 0.5 ? mix( 0.74, 1.0, smoothstep( 0.0, 0.012, vR.y - lineAt( azOf( vR.xyz ) ).x ) ) : 1.0 ); rough = 0.86; rimK = 1.5;
+  if ( vR.w > 0.5 ) col = mix( col * 0.42, col * 1.12 + 0.012, vK.y );
+  col *= mix( 0.78, 1.06, smoothstep( 0.0, 0.8, vK.x ) ) * ( vR.w > 0.5 ? mix( 0.8, 1.0, smoothstep( 0.0, 0.012, vR.y - lineAt( azOf( vR.xyz ) ).x ) ) : 1.0 ); rough = 0.86; rimK = 1.5;
 } else if ( kind == ${K.tie} ) { col = edgeC; }
 else if ( kind == ${KIND.kit} ) {
   bool front = vR.z > -0.004; vec2 uv = vec2( ( front ? vR.x : - vR.x ) / 0.30 + 0.5, ( vR.y - 0.575 ) / 0.30 );
@@ -465,6 +484,7 @@ function letters(k: Kit, size: number): THREE.CanvasTexture {
   const put = (t: string, x: number, y: number, px: number, max: number, line: number) => {
     c.font = `700 ${px}px "Barlow Condensed", "Arial Narrow", system-ui, sans-serif`;
     // Fattened, then outlined: heavy block letters.
+    c.letterSpacing = `${Math.round(px * 0.05)}px`;
     const w = Math.min(1, max / Math.max(1, c.measureText(t).width));
     c.save();
     c.translate(x, y);
@@ -475,7 +495,7 @@ function letters(k: Kit, size: number): THREE.CanvasTexture {
       c.strokeText(t, 0, 0);
     }
     c.strokeStyle = c.fillStyle = k.ink;
-    c.lineWidth = px * 0.055;
+    c.lineWidth = px * 0.03;
     c.strokeText(t, 0, 0);
     c.fillText(t, 0, 0);
     c.restore();
@@ -517,7 +537,9 @@ export function makeArcade(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMe
   });
   const skin = shaped(d["skin"]!, w);
   const low: Part = { ...skin, pos: skin.pos.map((v, i) => (i % 3 === 1 ? v - UP : v)) };
-  const skull = new Skull(low);
+  const skull = new Skull(low, true);
+  // Where a place was before his own face: the paint's hairline is drawn there.
+  const plain = skin === d["skin"] ? skull : new Skull({ ...low, pos: skin.rest.map((v, i) => (i % 3 === 1 ? v - UP : v)) }, true);
   const g = new Pile(put);
   const part = (p: Part, kind: number, o: { at?: (x: number, y: number, z: number, out: number[]) => void; keep?: (i: number) => boolean; k1?: number } = {}) => {
     const base = g.size;
@@ -558,10 +580,11 @@ export function makeArcade(ath: Athlete, l: HeroSpec): { meshes: THREE.SkinnedMe
     const { sock: _s, ...gear } = l.gear;
     wearGear(g, fing(skin), shorts, skull, { ...gear, sock: "no", jersey: "tuck" }, { righty: l.ap.hand !== "left", level, hair: map.h.len, jersey: (s, t) => [s, t] });
   }
-  if (map.h.len && map.h.v !== "bald") {
+  // (The shortest cuts are paint.)
+  if (map.h.len > 0.0026) {
     g.mode = "hair";
     const band = l.bust ? null : bandOf(l.gear);
-    mop(g, skull, map, map.h, level, l.seed % 97, band);
+    mop(g, skull, plain, map, map.h, level, l.seed % 97, band);
     if (map.h.locks) locks(g, skull, { map, level, seed: l.seed, band }, map.h);
   }
   g.mode = "raw";
