@@ -33,6 +33,7 @@ stays green and never turns gold.
 - A steal leaves the man who lost it standing. You are quicker on the break and two teammates run with you.
 - Dunks from further out, lay-ups and dunks hang, and lobs are there more often.
 - A well-timed dribble move freezes your man longer.
+- Tap SHOOT for a pump fake. Hold it to shoot. The computer's defenders bite on it sometimes, the smart ones less.
 - Whistles: no reaching fouls for the person, fewer on shots. Free throws and dead balls take about half as long.
 
 ## HEAT
@@ -40,8 +41,31 @@ Each team has a bar under its score. Steals, blocks, dunks, threes, stops and re
 seconds: a little quicker, a better touch, better hands. A steal or a block against a team that is on fire puts most of it out.
 A team that is behind fills it up to twice as fast. That is the comeback, and it has to be earned: nothing is given.
 
+## Person against person
+There is no computer to announce anything, so **what the other person really does is the cue.** Nothing is added to his thumb: a
+move, a pass and a shot start the moment he presses. The answer is settled a little later, and that gap is the game.
+
+| He does | You are shown | You answer | He can fool you |
+|---|---|---|---|
+| A dribble move | An arrow the way he is really going, STEAL green, then gold | The stick with the arrow (a wall), or STEAL on gold. It is settled 0.43 seconds after he starts | He turns it into a different move part way through. Whatever you did about the first one is now wrong |
+| Holds SHOOT | BLOCK green, gold as his feet leave the floor | BLOCK on gold. He goes up on time for you if you were early in it | He taps SHOOT: a pump fake. Go on green and you are in the air while he drives |
+| A pass | STEAL green for a blink, then gold until it is past you | STEAL while it is on its way | Quick short passes are gone before anyone can react. Long lazy ones are not |
+
+- **Gold lasts longer than a person needs to react** (about a third of a second against a quarter). Winning is reading it and not
+  being fooled, not having the fastest thumb.
+- Every extra move in a string leaves the ball showing more, so a string of fakes is a risk.
+- Reaching or jumping at nothing leaves the whole defense a step behind, not only you.
+- Nobody can wait it out: 12 seconds to shoot, and a pump fake or a dribble does not stop the clock.
+- The computer plays your man's feet when your thumb is off the stick, for both people alike. It never presses a button for you.
+- **Two phones:** the far phone sends which moment it was looking at with every STEAL, BLOCK and defensive stick, and the press is judged at
+  that moment, up to a third of a second back, the way releases already are. The press and the moment are both in the recorded inputs, so a
+  finished game still replays.
+- HEAT works the same for both, with the help for the team that is behind.
+- **Off online.** `ARCADE_HOOPS_ONLINE` in `src/lib/gameday/core.server.ts` is the one switch, and Cory's. The option is written on the match when
+  it is made, so two phones can never disagree about it.
+
 ## What keeps one trick from winning
-- Mashing STEAL or BLOCK leaves you leaning, and he goes by you. Each extra press makes it a little longer.
+- Mashing STEAL or BLOCK leaves you leaning, he goes by you, and your teammates are late to help. Each extra press makes it worse.
 - They remember. After you take it from them they fake more, until it fades.
 - Ratings decide how likely each answer is to work and how wide gold is. A big man blocks more, a guard strips more.
 

@@ -161,7 +161,7 @@ describe("the arcade game", () => {
       const d = me();
       const from = sim.events.length;
       sim.contest(1);
-      expect(d.jump).toBeGreaterThan(0);
+      expect(d.jump + (d.load ?? 0)).toBeGreaterThan(0);
       until(sim, () => sim.events.slice(from).some((e) => e.k === "release" || e.k === "show"), 90);
       if (!sim.events.slice(from).some((e) => e.k === "release")) continue;
       until(sim, () => sim.phase !== "live" || sim.reb, 90);
@@ -204,6 +204,102 @@ describe("the arcade game", () => {
       expect(pts / 400, off).toBeLessThan(1.35);
     }
   }, 120_000);
+});
+
+describe("the arcade game, person against person", () => {
+  const two = (seed: number) => new HoopSim({ seed, off: five(77, "o"), def: five(77, "d"), mode: "half", human: [true, true], arcade: {} });
+  /** The man with the ball up on his defender, about to cross him over. */
+  const face = (seed: number) => {
+    const sim = two(seed);
+    for (let k = 0; k < 20; k++) sim.step();
+    const h = sim.handler()!;
+    const d = sim.ents[h.man]!;
+    [h.x, h.y, h.vx, h.vy] = [25, 26, 0, 0];
+    [d.x, d.y, d.vx, d.vy] = [25, 22.6, 0, 0];
+    return { sim, h, d };
+  };
+  const cross = (sim: HoopSim, way: number) => (sim.stick(0, way, -0.2), sim.dribble(0, "cross"));
+
+  it("the move starts at once, and is settled later than a person needs to react", () => {
+    const { sim, h, d } = face(1);
+    cross(sim, 1);
+    expect(h.mv).toBeGreaterThan(0);
+    expect(cueFor(sim, d).go?.[2]).toBeGreaterThan(0.5);
+    let gold = 0;
+    for (let k = 0; k < ARC.personT - 1; k++) (sim.step(), cueFor(sim, d).steal === 2 && gold++);
+    expect(d.stun).toBe(0);
+    expect(gold).toBeGreaterThanOrEqual(16);
+  });
+
+  it("going with him stops him; turning it into another move beats the one who went", () => {
+    let [walls, fooled] = [0, 0];
+    for (let seed = 1; seed <= 60; seed++) {
+      for (const turn of [false, true]) {
+        const { sim, h, d } = face(seed);
+        cross(sim, 1);
+        for (let k = 0; k < 48; k++) {
+          if (k >= 14) sim.stick(1, 1, -0.1);
+          if (turn && k === 15) (sim.stick(0, -1, -0.2), sim.dribble(0, "behind"));
+          sim.step();
+          if (!turn && sim.events.some((e) => e.k === "wall" && e.by === d.i)) {
+            walls++;
+            break;
+          }
+          if (turn && d.stun >= 20 && sim.ball.holder === h.i) {
+            fooled++;
+            break;
+          }
+        }
+      }
+    }
+    expect(walls).toBeGreaterThan(24);
+    expect(fooled).toBeGreaterThan(30);
+  });
+
+  it("a tap on SHOOT is a pump fake: the ball stays in his hands and it is no shot", () => {
+    const { sim, h } = face(2);
+    sim.shootDown(0);
+    for (let k = 0; k < 4; k++) sim.step();
+    sim.shootUp(0);
+    for (let k = 0; k < 10; k++) sim.step();
+    expect(sim.events.some((e) => e.k === "show" && e.e === h.i)).toBe(true);
+    expect(sim.events.some((e) => e.k === "release")).toBe(false);
+    expect(sim.ball.holder).toBe(h.i);
+  });
+
+  it("a press that took 150 ms to arrive is judged at the moment he saw, and the game still replays", () => {
+    const rate = (late: number) => {
+      let ok = 0;
+      for (let seed = 1; seed <= 300; seed++) {
+        const { sim } = face(seed);
+        cross(sim, 1);
+        for (let k = 0; k < 19 + late; k++) sim.step();
+        const from = sim.events.length;
+        sim.seen(1, late);
+        sim.steal(1);
+        if (sim.events.slice(from).some((e) => e.k === "steal" || e.k === "tip")) ok++;
+      }
+      return ok / 300;
+    };
+    const [now, far] = [rate(0), rate(9)];
+    expect(now).toBeGreaterThan(0.3);
+    expect(Math.abs(now - far)).toBeLessThan(0.12);
+  });
+
+  it("two people's whole game replays from the recorded presses, late ones and all", () => {
+    const o = game(21, { human: [true, true], quarter: 1 });
+    const sim = new HoopSim(o);
+    const [a, b] = [new WholeThumb(sim, 0, makeRng(1), "sharp", "sharp"), new WholeThumb(sim, 1, makeRng(2), "wild", "wild")];
+    while (sim.phase !== "final") {
+      a.press();
+      if (sim.n % 7 === 0) sim.seen(1, 9);
+      b.press();
+      sim.step();
+    }
+    const again = HoopSim.replay(o, sim.inputs, sim.n);
+    expect(again.print()).toBe(sim.print());
+    expect(again.final()).toEqual(sim.final());
+  }, 60_000);
 });
 
 describe("the arcade game in a career", () => {

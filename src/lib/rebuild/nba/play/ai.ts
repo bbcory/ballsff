@@ -462,7 +462,10 @@ export function defend(sim: HoopSim, side: 0 | 1) {
         if ((hands || (d.hands > 0 && !sim.arc)) && d.react === 0 && d.jump === 0 && d.stun <= 0 && near < 5.2) {
           d.jump = 28;
           d.react = -1;
-          if (sim.arc) d.big = arcTime(sim, d);
+          if (sim.arc) {
+            d.big = arcTime(sim, d);
+            sim.takeOff(d);
+          }
         }
       }
     }

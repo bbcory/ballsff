@@ -148,6 +148,8 @@ export class HostLink {
       sim.pass(g, t && t.team === g ? t.i : -1);
     } else if (code === IN.move) sim.dribble(g, MOVES[Math.round(a) - 1], Math.sign(b));
     else if (code === IN.play && PLAYS[a]) sim.callPlay(g, PLAYS[a]!);
+    // What he was looking at when he pressed, by this phone's count (believed only so far back).
+    else if (code === IN.seen) sim.seen(g, Math.max(0, sim.n - a));
     else if (code === IN.contest) sim.contest(g);
     else if (code === IN.steal) sim.steal(g);
     else if (code === IN.swap) sim.swap(g);
@@ -182,6 +184,7 @@ export class GuestLink {
     const sim = this.sim;
     const turned = sim.offTeam !== s.off;
     this.last = s.k;
+    this.since = 0;
     sim.n = s.k;
     sim.phase = PHASES[s.ph] ?? "live";
     sim.offTeam = s.off;
@@ -277,6 +280,7 @@ export class GuestLink {
   /** Between snaps: players glide toward where the host last said they were, and a shot's clock keeps counting. */
   ease(dt: number) {
     const sim = this.sim;
+    this.since = Math.min(10, this.since + dt * HZ);
     const k = 1 - Math.exp(-dt * 14);
     for (let i = 0; i < sim.ents.length; i++) {
       const p = sim.ents[i]!;
@@ -295,6 +299,11 @@ export class GuestLink {
 
   // ── the guest's thumbs ──────────────────────────────────────────────────
 
+  private since = 0;
+  /** Arcade: say which moment of the game this press answers. */
+  private stamp() {
+    if (this.sim.arc && this.last >= 0) this.out.push([IN.seen, Math.round(this.last + this.since), 0]);
+  }
   private lastStick = "";
   stick(dx: number, dy: number) {
     const m = Math.hypot(dx, dy);
@@ -303,9 +312,11 @@ export class GuestLink {
     const b = Math.round(dy * k * 127);
     if (`${a},${b}` === this.lastStick) return;
     this.lastStick = `${a},${b}`;
+    if (this.sim.arc && this.sim.offTeam !== this.me) this.stamp();
     this.out.push([IN.stick, a, b]);
   }
   shootDown() {
+    this.stamp();
     this.out.push([IN.shootDown, 0, 0]);
   }
   /** Let go: sends the step of the shot this phone was showing, which is what the release is judged on. */
@@ -324,9 +335,11 @@ export class GuestLink {
     this.out.push([IN.play, PLAYS.indexOf(play), 0]);
   }
   contest() {
+    this.stamp();
     this.out.push([IN.contest, 0, 0]);
   }
   steal() {
+    this.stamp();
     this.out.push([IN.steal, 0, 0]);
   }
   swap() {

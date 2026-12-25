@@ -32,13 +32,22 @@ export const ARC = {
   dead: 48,
   line: 36,
   /** How long a wind-up lasts before a dribble move and a pass, and how much of the end of it is gold (steps). */
-  moveT: 26,
-  passT: 22,
-  gold: 12,
-  laneGold: 11,
-  /** A jump is best this many steps before the ball leaves his hand. */
-  jumpLo: 8,
-  jumpHi: 19,
+  /** (Gold has to outlast a person's reaction, 13 to 18 steps, or nobody could answer it by seeing it.) */
+  moveT: 37,
+  passT: 33,
+  gold: 23,
+  laneGold: 21,
+  /** Against a person: how long after his move begins it is settled, and how much of that is green. The move itself starts at once. */
+  personT: 26,
+  personGreen: 7,
+  /** A person can turn one move into another from this step on. */
+  turnAt: 9,
+  /** BLOCK is gold this many steps before the ball leaves his hand. Early in it he loads up first and is at the top on time. */
+  jumpLo: 6,
+  jumpHi: 28,
+  top: 17,
+  /** The most a slow connection is believed, in steps. */
+  late: 28,
   /** How far he can go for a pass and for a shot, in feet. */
   lane: 7.5,
   leap: 9.5,
@@ -75,6 +84,8 @@ export interface Tell {
   fake: boolean;
   /** The step it began (its name). */
   n: number;
+  /** A person's own move, already under way: the freeze it is worth if nobody answers it. */
+  beat?: number;
 }
 
 /** The arcade game's own state, kept on the sim. */
@@ -86,10 +97,20 @@ export class Arc {
   /** Moves tried this time he has had it, and the last fake. */
   tries = 0;
   faked = -999;
-  /** How hard a person is mashing the two defense buttons: up one a press, down one every three quarters of a second. */
-  readonly mash = { n: 0, at: 0 };
+  /** How hard each team's person is mashing the two defense buttons: up one a press, down one every three quarters of a second. */
+  readonly mash = [{ n: 0, at: 0 }, { n: 0, at: 0 }] as const;
   /** The defender whose pass it was to read when the ball left (a person handed the next man mid-flight has nothing to jump). */
   eye = -1;
+  /** The last move settled against a person: when, who, which way (a press that was on its way can still answer it). */
+  last: { n: number; h: number; d: number; dx: number; dy: number; beat: number } | null = null;
+  /** What the defending person was shown, step by step, for a press that took time to get here. */
+  readonly shown: { n: number; d: number; c: Cue }[] = [];
+  /** How late the press now being applied is (steps), and the step that is true for. */
+  late = { n: -1, side: 0 as 0 | 1, by: 0 };
+  /** How far behind each team's phone was running at its last press (steps; 0 for the one that runs the game). */
+  readonly lag: [number, number] = [0, 0];
+  /** A man whose defender lunged at nothing: nobody is home for him until this step. */
+  gone = { e: -1, until: -1 };
   /** A phone that only draws the game (net.ts): the cue the other phone worked out for it. */
   remote: Cue | null | undefined = undefined;
   /** Career: he called to take the ball handler, until this step. */
@@ -102,6 +123,8 @@ export class Arc {
   constructor(readonly rules: ArcadeRules) {}
 }
 
+/** Loose behind a defense that lunged at nothing. */
+export const isGone = (sim: HoopSim, e: Ent) => !!sim.arc && sim.arc.gone.e === e.i && sim.n < sim.arc.gone.until;
 export const onFire = (sim: HoopSim, team: 0 | 1) => !!sim.arc && sim.n < sim.arc.fire[team];
 
 /** What good plays are worth to the meter. */
@@ -150,7 +173,7 @@ export interface Cue {
 const NONE: Cue = { steal: 0, big: 0, what: "", act: "", wait: 0, id: "", go: null, who: -1 };
 
 /** How many steps of a wind-up are gold for this pair of hands against that handle. */
-const goldOf = (sim: HoopSim, d: Ent, h: Ent) => clamp(ARC.gold + (fineHands(d) - fineOf(h.pl).hnd) * 0.09 + sim.easeFor(1) * 1.6 + (onFire(sim, d.team) ? 2 : 0), 8, 18);
+const goldOf = (sim: HoopSim, d: Ent, h: Ent) => clamp(ARC.gold + (fineHands(d) - fineOf(h.pl).hnd) * 0.09 + sim.easeFor(1) * 1.6 + (onFire(sim, d.team) ? 2 : 0), 18, 30);
 const fineHands = (d: Ent) => d.pl.a.stl;
 
 /** Where on its way he could meet a pass from (x0, y0) to the man at (x1, y1): how far along, and how far from him. */
@@ -168,11 +191,12 @@ function laneFor(sim: HoopSim, d: Ent): { u: number; x: number; y: number; d: nu
   const tell = sim.arc?.tell;
   if (b.state === "pass" && b.pick < 0 && !b.lob) {
     const to = sim.ents[b.to]!;
-    if (to.side === d.side || (sim.human[1] && sim.arc!.eye !== d.i)) return null;
+    if (to.side === d.side || (sim.human[1] && !sim.human[0] && sim.arc!.eye !== d.i)) return null;
     const m = meet(d, b.px, b.py, to.x, to.y);
     const at = b.pt / b.pT;
-    if (m.d > ARC.lane || at > m.u - 0.12 || at > 0.4) return null;
-    return { ...m, light: 2, wait: 0, id: `p${sim.n - b.pt}` };
+    if (m.d > ARC.lane || at > m.u - 0.12 || (!sim.human[0] && at > 0.6)) return null;
+    // (A person's pass has no wind-up: the first moment of its flight is the warning.)
+    return { ...m, light: b.pt < 5 && sim.human[0] ? 1 : 2, wait: Math.max(0, 5 - b.pt), id: `p${sim.n - b.pt}` };
   }
   if (tell?.k !== "pass" || b.state !== "held") return null;
   const h = sim.ents[tell.e]!;
@@ -187,7 +211,7 @@ function laneFor(sim: HoopSim, d: Ent): { u: number; x: number; y: number; d: nu
 export function cueFor(sim: HoopSim, d: Ent): Cue {
   const a = sim.arc;
   if (a?.remote !== undefined) return a.remote && d.side === 1 ? a.remote : NONE;
-  if (!a || d.side !== 1 || sim.phase !== "live" || d.stun > 0 || d.jump > 0) return NONE;
+  if (!a || d.side !== 1 || sim.phase !== "live" || d.stun > 0 || d.jump > 0 || d.load) return NONE;
   // A shot going up near him.
   let sh: Ent | null = null;
   let near: number = ARC.leap;
@@ -198,7 +222,7 @@ export function cueFor(sim: HoopSim, d: Ent): Cue {
   }
   if (sh?.shot) {
     const left = sh.shot.ideal - sh.shot.t;
-    if (left >= ARC.jumpLo - 2) {
+    if (left >= ARC.jumpLo) {
       const wait = Math.max(0, left - ARC.jumpHi);
       // (He might only be showing it: gold waits until his feet are leaving the floor.)
       return { ...NONE, big: wait === 0 && sh.shot.t >= sh.shot.lift - 2 ? 2 : 1, what: "block", act: "contest", wait, id: `s${sim.n - sh.shot.t}:${sh.i}`, who: sh.i };
@@ -220,7 +244,7 @@ export function cueFor(sim: HoopSim, d: Ent): Cue {
   const close = Math.hypot(h.x - d.x, h.y - d.y) < 6;
   const tell = a.tell;
   if (tell && tell.k === "move" && tell.e === h.i) {
-    const wait = tell.T - goldOf(sim, d, h) - tell.t;
+    const wait = (tell.beat === undefined ? tell.T - goldOf(sim, d, h) : ARC.personGreen) - tell.t;
     const mine = close && h.man === d.i;
     return { ...NONE, steal: !close ? 0 : wait <= 0 && !tell.fake ? 2 : 1, what: close ? "strip" : "", act: close ? "steal" : "", wait: Math.max(0, Math.ceil(wait)), id: `m${tell.n}`, go: mine ? [h.x, h.y, tell.dx, tell.dy] : null, who: h.i };
   }
@@ -229,15 +253,15 @@ export function cueFor(sim: HoopSim, d: Ent): Cue {
   const lock = h.lock ?? 0;
   if (lock > 14) return { ...NONE, steal: lock < 30 ? 2 : 1, what: "strip", act: "steal", wait: Math.max(0, lock - 29), id: `l${sim.n + lock}`, who: h.i };
   // A person's dribble move shows the ball at the end of it.
-  if (sim.human[0] && h.mv > 0) return { ...NONE, steal: h.mv < 11 ? 2 : 1, what: "strip", act: "steal", wait: Math.max(0, h.mv - 10), id: `v${sim.n + h.mv}`, who: h.i };
+  if (sim.human[0] && !tell && h.mv > 0) return { ...NONE, steal: h.mv < 11 ? 2 : 1, what: "strip", act: "steal", wait: Math.max(0, h.mv - 10), id: `v${sim.n + h.mv}`, who: h.i };
   return NONE;
 }
 
 // ── what the two buttons do ─────────────────────────────────────────────────
 
 /** A press counts for less the more of them there have been (whoever's hands it is: switching men doesn't wash it off). */
-function press(a: Arc, n: number): number {
-  const m = a.mash;
+function press(a: Arc, n: number, team: 0 | 1): number {
+  const m = a.mash[team];
   m.n = Math.min(6, Math.max(0, m.n - (n - m.at) / 45) + 1);
   m.at = n;
   return m.n;
@@ -251,21 +275,28 @@ const dash = (e: Ent, x: number, y: number, n: number) => {
 /** STEAL: jump the pass if there is one to jump, otherwise go for the ball. A reach at nothing gets him beaten. */
 export function arcReach(sim: HoopSim, d: Ent) {
   const a = sim.arc!;
-  const calm = 1 / (1 + Math.max(0, press(a, sim.n) - 1.6) * 0.8);
+  const calm = 1 / (1 + Math.max(0, press(a, sim.n, d.team) - 1.6) * 0.8);
+  const seen = asSeen(sim, d);
+  // The move was settled while his press was still on its way: he had answered it.
+  if (seen && a.last && a.last.d === d.i && sim.n - a.last.n <= a.late.by && seen.steal === 2) d.stun = 0;
   if (d.rcd > 0 || d.stun > 0 || d.jump > 0) {
     // Mashing: every extra press leaves him leaning a little longer.
     if (d.rcd > 12 && d.stun < 20) d.stun += 3;
     return;
   }
   d.rcd = 46;
-  const c = cueFor(sim, d);
+  const c = seen ?? cueFor(sim, d);
   const b = sim.ball;
   const roll = sim.rng.next();
   const fire = onFire(sim, d.team) ? ARC.fireHands : 0;
-  const lane = c.what === "lane" ? laneFor(sim, d) : null;
+  // (A pass he had read that is past him by now: judged as it was when he pressed.)
+  const missed = seen?.what === "lane" && seen.steal === 2;
+  const lane = c.what === "lane" ? (laneFor(sim, d) ?? (missed ? { u: 0.9, x: sim.ball.x, y: sim.ball.y, d: 3, light: 2 as Light, wait: 0, id: c.id } : null)) : null;
   if (lane) {
     const tell = a.tell;
-    const from = b.state === "pass" ? sim.ents[sim.ents[b.to]!.from]! : sim.ents[tell!.e]!;
+    const got = b.state === "pass" ? sim.ents[b.to] : tell?.k === "pass" ? null : sim.ents[b.holder];
+    const from = got === null ? sim.ents[tell!.e]! : got && got.side !== d.side ? sim.ents[got.from] : undefined;
+    if (!from || from.side === d.side) return;
     // Up on the passer he has a hand in his face, not a jump on it.
     const p = clamp(0.24 + (fineHands(d) - (fineOf(from.pl).pac + fineOf(from.pl).vsn) / 2) * 0.005 - lane.d * 0.02 + sim.bx(d.pl, "interceptor") * 0.2 + fire, 0.06, 0.45) * (from.man === d.i ? 0.35 : 1) * calm * (1 - a.wary[from.team] * 0.7);
     const ok = lane.light === 2 && roll < p;
@@ -273,7 +304,7 @@ export function arcReach(sim: HoopSim, d: Ent) {
     sim.events.push({ k: "reach", n: sim.n, e: d.i, ok: ok || tip, timed: lane.light === 2 });
     if (tip) {
       // A finger on it: it gets there late and spoiled, and the clock has run.
-      if (b.state === "held") {
+      if (b.state === "held" && got === null) {
         const to = tell!.to;
         a.tell = null;
         sim.throwBall(from, to);
@@ -282,6 +313,10 @@ export function arcReach(sim: HoopSim, d: Ent) {
       b.pT += 16;
       dash(d, d.x + (lane.x - d.x) * 0.6, d.y + (lane.y - d.y) * 0.6, 9);
       tipped(sim, d, from);
+      return;
+    }
+    if (ok && b.state === "held" && got) {
+      sim.turnover("steal", from, d, "pass");
       return;
     }
     if (ok) {
@@ -301,7 +336,7 @@ export function arcReach(sim: HoopSim, d: Ent) {
     }
     // Jumped at it and it isn't there: his man is loose behind him.
     d.stun = lane.light === 2 ? 20 : 26;
-    if (lane.light === 1 && tell && !tell.fake) {
+    if (lane.light === 1 && tell?.k === "pass" && !tell.fake) {
       // Too soon: the passer saw him go. He keeps it, and the man it was for cuts behind him.
       a.tell = null;
       a.think = sim.n + 8;
@@ -311,12 +346,12 @@ export function arcReach(sim: HoopSim, d: Ent) {
     return;
   }
   const h = b.state === "held" ? sim.ents[b.holder]! : null;
-  if (!h || h.side === d.side || h.act !== "idle" || Math.hypot(d.x - h.x, d.y - h.y) > 5.2) {
+  if (!h || h.side === d.side || h.act !== "idle" || Math.hypot(d.x - h.x, d.y - h.y) > 5.2 + (seen ? a.late.by * 0.3 : 0)) {
     d.stun = 9;
     sim.events.push({ k: "reach", n: sim.n, e: d.i, ok: false, timed: false });
     return;
   }
-  const edge = (fineHands(d) - fineOf(h.pl).hnd) * 0.008 + sim.bx(d.pl, "pickpocket") * 1.5 + sim.sig(d.pl, "sig.lockin") + fire;
+  const edge = (fineHands(d) - fineOf(h.pl).hnd) * 0.008 + (sim.human[0] ? h.combo * 0.07 : 0) + sim.bx(d.pl, "pickpocket") * 1.5 + sim.sig(d.pl, "sig.lockin") + fire;
   const locked = (h.lock ?? 0) > 14;
   const p = (1 - a.wary[h.team] * 0.6) * (c.steal === 2 ? clamp((locked ? 0.17 : 0.27) + edge * 0.7, 0.06, 0.5) : c.steal === 1 ? clamp(0.1 + edge * 0.4, 0.03, 0.25) : clamp(0.02 + edge * 0.1, 0.005, 0.05)) * (1 - sim.bx(h.pl, "tight")) * calm;
   const ok = roll < p;
@@ -339,12 +374,18 @@ export function arcReach(sim: HoopSim, d: Ent) {
   }
   // On time and he hung on to it: no harm done. Anything else and he goes by.
   d.stun = c.steal === 2 ? 6 : c.steal === 1 ? 20 : 26;
-  if (c.steal !== 2 && !sim.human[0]) {
-    a.tell = null;
-    a.think = sim.n;
-    sim.drive = sim.n + 80;
+  if (c.steal !== 2) {
     // Gone by him before anybody can get across.
-    if (h.man === d.i) h.burst = 45;
+    if (h.man === d.i) {
+      h.burst = Math.max(h.burst, 45);
+      a.gone = { e: h.i, until: sim.n + 170 };
+      for (const o of sim.ents) if (o.side === d.side && o !== d) o.late = Math.max(o.late, 24);
+    }
+    if (!sim.human[0]) {
+      a.tell = null;
+      a.think = sim.n;
+      sim.drive = sim.n + 80;
+    }
   }
 }
 
@@ -356,29 +397,87 @@ function tipped(sim: HoopSim, d: Ent, h: Ent) {
   sim.events.push({ k: "tip", n: sim.n, e: h.i, by: d.i });
 }
 
-/** CONTEST: up at the shot, or at the rebound. Returns false when there is nothing to go up for (hands up instead). */
-export function arcContest(sim: HoopSim, d: Ent): boolean {
-  if (d.side !== 1) return false;
-  const hard = press(sim.arc!, sim.n);
-  const c = cueFor(sim, d);
-  if (c.act !== "contest") return false;
-  d.jump = 28;
+/** BLOCK: up at the shot, or at the rebound. With nothing to go up for he goes up anyway, and pays for it coming down. */
+export function arcContest(sim: HoopSim, d: Ent) {
+  const a = sim.arc!;
+  if (d.load) return;
+  const hard = press(a, sim.n, d.team);
+  const seen = asSeen(sim, d);
+  const c = seen?.act === "contest" ? seen : cueFor(sim, d);
   d.react = -1;
   d.hands = 0;
-  d.big = hard > 3 ? 1 : c.big;
-  return true;
+  d.big = c.act === "contest" && hard <= 3 ? c.big : 1;
+  if (c.act !== "contest" && !sim.ents.some((o) => o.side !== d.side && Math.hypot(o.x - d.x, o.y - d.y) < 11)) {
+    d.big = 0;
+    d.hands = 30;
+    return;
+  }
+  const sh = c.what === "block" ? sim.ents[c.who]?.shot : null;
+  const wait = sh && d.big === 2 ? sh.ideal - sh.t - ARC.top : 0;
+  if (wait > 0) d.load = wait;
+  // (A press that was late getting here has him already on his way up.)
+  else sim.takeOff(d, sh && d.big === 2 ? Math.min(a.late.n === sim.n ? a.late.by : 0, 10) : 0);
+}
+
+/** What the person guarding was looking at when he pressed, if his press took a while to get here. */
+function asSeen(sim: HoopSim, d: Ent): Cue | null {
+  const a = sim.arc!;
+  if (a.late.n !== sim.n || a.late.side !== 1 || a.late.by <= 0) return null;
+  const at = sim.n - a.late.by;
+  for (let k = a.shown.length - 1; k >= 0; k--) if (a.shown[k]!.n <= at) return a.shown[k]!.d === d.i ? a.shown[k]!.c : null;
+  return null;
+}
+
+/** Once a step: a person's move against a person comes to its end, and what the defender is being shown is written down. */
+export function arcStep(sim: HoopSim) {
+  const a = sim.arc!;
+  const tell = a.tell;
+  if (tell?.beat !== undefined) {
+    const h = sim.ents[tell.e]!;
+    const has = sim.ball.state === "held" && sim.ball.holder === h.i && sim.phase === "live";
+    if (!has || (h.act !== "idle" && tell.t < 14)) a.tell = null;
+    else if (++tell.t >= tell.T || h.act !== "idle") {
+      a.tell = null;
+      const d = sim.ents[h.man];
+      if (d && d.side !== h.side && Math.hypot(d.x - h.x, d.y - h.y) < 8) {
+        a.last = { n: sim.n, h: h.i, d: d.i, dx: tell.dx, dy: tell.dy, beat: tell.beat };
+        d.stun = Math.max(d.stun, arcRead(sim, h, d, tell.dx, tell.dy, tell.beat));
+        if (d.stun >= 24) heatUp(sim, h, "ankles");
+      }
+    }
+  }
+  if (!sim.human[1]) return;
+  const d = sim.ents[sim.ctrl[1]];
+  if (d) a.shown.push({ n: sim.n, d: d.i, c: cueFor(sim, d) });
+  if (a.shown.length > 48) a.shown.splice(0, 16);
+}
+
+/** A stick that was on its way when the move was settled still answers it. */
+export function arcLateStick(sim: HoopSim) {
+  const a = sim.arc!;
+  const l = a.last;
+  if (!l || a.late.n !== sim.n || a.late.side !== 1 || sim.n - l.n > a.late.by || sim.phase !== "live") return;
+  const [h, d] = [sim.ents[l.h]!, sim.ents[l.d]!];
+  if (sim.ctrl[1] !== d.i || sim.ball.state !== "held" || sim.ball.holder !== h.i || h.act !== "idle") return;
+  if (sim.sx[1] * l.dx + sim.sy[1] * l.dy <= 0.5 * Math.hypot(sim.sx[1], sim.sy[1]) || !sim.steering(1)) return;
+  a.last = null;
+  if (arcRead(sim, h, d, l.dx, l.dy, l.beat) === 0) d.stun = 0;
 }
 
 /** A computer defender's jump: did he time it? The better he is up there, the more often. */
 export const arcTime = (sim: HoopSim, d: Ent): 0 | 2 => (sim.rng.next() < clamp(0.22 + (d.pl.a.idf * 0.5 + d.pl.a.blk * 0.5 - 60) * 0.007 + (onFire(sim, d.team) ? 0.1 : 0), 0.08, 0.5) ? 2 : 0);
 
-/** What a hand in his face at the right moment takes off a shot, and the chance it is sent back, make or miss. */
-export function arcBlock(sim: HoopSim, e: Ent, spot: 0 | 1 | 2, dunk: boolean): { by: Ent | null; p: number; off: number } {
+/**
+ * What a hand in his face at the right moment takes off a shot, and the chance it is sent back, make or miss. `late` = the
+ * release took this long to get here: the jump is judged where it was when he let go.
+ */
+export function arcBlock(sim: HoopSim, e: Ent, spot: 0 | 1 | 2, dunk: boolean, late = 0): { by: Ent | null; p: number; off: number } {
   let by: Ent | null = null;
   let p = 0;
   let off = 0;
   for (const d of sim.ents) {
-    if (d.side === e.side || d.jump <= 0 || d.big !== 2) continue;
+    const up = sim.n - late - (d.took ?? -999);
+    if (d.side === e.side || up <= 0 || up >= 28 || (d.jump <= 0 && late === 0) || (d.big !== 2 && !(late > 0 && d.good)) || (d.i !== e.man && isGone(sim, e))) continue;
     const r = Math.hypot(d.x - e.x, d.y - e.y);
     const reach = 4.4 + (d.pl.ht - 78) * 0.05;
     if (r > reach) continue;
@@ -396,7 +495,7 @@ export function arcBlock(sim: HoopSim, e: Ent, spot: 0 | 1 | 2, dunk: boolean): 
  * is stopped cold), against him = broken ankles, nowhere = the ratings settle it. Returns the freeze, in steps.
  */
 export function arcRead(sim: HoopSim, h: Ent, d: Ent, sx: number, sy: number, beat: number): number {
-  if (!(sim.human[1] && sim.ctrl[1] === d.i) || sim.human[0] && !sim.career) return beat;
+  if (!(sim.human[1] && sim.ctrl[1] === d.i)) return beat;
   if (!sim.steering(1)) return Math.round(beat * 0.85);
   const m = Math.hypot(sim.sx[1], sim.sy[1]) * (Math.hypot(sx, sy) || 1);
   const dot = (sim.sx[1] * sx + sim.sy[1] * sy) / m;
