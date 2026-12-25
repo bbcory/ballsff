@@ -56,15 +56,15 @@ export const thumbErr = (rng: Rng, sigma: number) => rng.normal() * sigma;
  * others are one-trick thumbs that try to break the game: mashing a button, or always doing the same thing.
  */
 export type DefStyle = "lazy" | "ordinary" | "sharp" | "mashSteal" | "mashContest" | "mashBoth" | "sagRim" | "wild" | "timer";
-/** How it attacks: "ordinary" / "sharp" pick a good look; the rest do one thing every trip. "still" holds the ball. */
-export type OffStyle = "ordinary" | "sharp" | "rim" | "threes" | "moves" | "lobs" | "still" | "wild";
+/** How it attacks: "ordinary" / "sharp" pick a good look ("slower" has the sharp one's habits and the ordinary one's release); the rest do one thing every trip. "still" holds the ball. */
+export type OffStyle = "ordinary" | "sharp" | "rim" | "threes" | "moves" | "lobs" | "still" | "wild" | "slower";
 
 /** What a person of each kind is like. Steps are sixtieths of a second. */
 export const PERSON = {
-  /** 260 ms to react, sees 85 of 100. */
-  sharp: { react: 15.6, sd: 2, sees: 0.85, jumpy: 0.03, wrong: 0.05, aim: 2.4 },
-  /** 340 ms, sees half, and one time in six goes on green. */
-  ordinary: { react: 20.4, sd: 4, sees: 0.5, jumpy: 0.16, wrong: 0.2, aim: 4.5 },
+  /** 260 ms to react (never under 220), acts on 92 of 100. Both agreed with the referee (Dec 25, 2026): change them together or not at all. */
+  sharp: { react: 15.6, sd: 1.5, least: 13.2, sees: 0.92, jumpy: 0.05, wrong: 0.07, aim: 2.2 },
+  /** 340 ms, acts on half, goes on green one time in ten. */
+  ordinary: { react: 20.4, sd: 3.6, least: 15, sees: 0.5, jumpy: 0.1, wrong: 0.15, aim: 4 },
 } as const;
 
 /** What a thumb presses: the game itself, or a phone that sends it on (net.ts GuestLink). */
@@ -164,20 +164,19 @@ export class WholeThumb {
     const see = sharp ? 0.92 : 0.5;
     if (arc) {
       const who = PERSON[k];
-      const wait = () => Math.max(9, Math.round(who.react + this.rng.normal() * who.sd));
+      const wait = () => Math.round(Math.max(who.least, who.react + this.rng.normal() * who.sd));
       const c = cueFor(s, me);
       const light = c.act === "steal" ? c.steal : c.big;
       if (c.act && this.saw !== c.id) {
         this.saw = c.id;
         if (this.rng.next() < who.jumpy) this.due = { what: c.act, at: this.now + wait() };
       }
-      // An arrow: about half the time he answers with his feet.
+      // An arrow: he answers with his feet, and with his hands as well when it turns gold.
       if (c.go && this.seenArrow !== c.id) {
         this.seenArrow = c.id;
-        if (this.rng.next() < who.sees && this.rng.next() < 0.55) {
+        if (this.rng.next() < who.sees) {
           const way = this.rng.next() < who.wrong ? -1 : 1;
           this.lean = { x: c.go[2] * way, y: c.go[3] * way, from: this.now + wait(), to: this.now + 60 };
-          this.seenGold = c.id;
         }
       }
       if (this.lean && !c.go && this.now > this.lean.from) this.lean.to = Math.min(this.lean.to, this.now + 6);
@@ -228,11 +227,12 @@ export class WholeThumb {
   private attack(me: Ent) {
     const s = this.sim;
     const t = this.team;
-    const o = this.off;
+    const slow = this.off === "slower";
+    const o = slow ? "sharp" : this.off;
     if (me.shot && me.shot.rel < 0 && !me.shot.auto) {
       if (this.relAt < 0 && this.pump) this.relAt = 5;
       this.pump = false;
-      if (this.relAt < 0) this.relAt = Math.max(2, me.shot.ideal + Math.round(this.rng.normal() * (s.arcade ? (o === "sharp" ? PERSON.sharp.aim : o === "wild" ? 9 : PERSON.ordinary.aim) : o === "sharp" ? 1.8 : 3.5)));
+      if (this.relAt < 0) this.relAt = Math.max(2, me.shot.ideal + Math.round(this.rng.normal() * (s.arcade ? (o === "sharp" && !slow ? PERSON.sharp.aim : o === "wild" ? 9 : PERSON.ordinary.aim) : o === "sharp" ? 1.8 : 3.5)));
       if (me.shot.t >= this.relAt) {
         this.act.shootUp(t);
         this.relAt = -1;
