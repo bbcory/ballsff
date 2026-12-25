@@ -68,6 +68,20 @@ def layups(C):
     o["l_360"] = F(L=10, Rl=20, N=31, E=42, lead="n", ball=[(0, (-0.08, 0.55, 0.19)), (10, (-0.10, 0.74, 0.20)), (15, (-0.12, 0.78, 0.22)), (18, (-0.12, 1.00, 0.20)), (20, (-0.10, 1.14, 0.22))],
         right=([(0, SIDE, HIPR), (10, LOAD, OUTR), (15, LOAD, OUTR), (18, WAITER, SOFT), (20, PUSH, (-0.4, -0.4, 0.8))], 20), left=GUIDE, own=True, off="wing", legs=[(13, "ball"), (17, "ball"), (21, "trail"), (26, "long")],
         hips=[(0, 0, 0, 0), (8, 0, -0.1, 0), (13, 0, -2.4, 0.05), (17, 0, -5.0, 0), (20, 0, -6.1, 0), (23, 0, -6.283, 0), (42, 0, -6.283, 0)], spine=[(0, 0.05, 0, 0), (15, 0.12, -0.1, 0), (20, -0.06, 0, 0)], land="wide")
+    # The ones with steps in them (the game gives him the longer time on the floor).
+    # one long step out wide, the ball swung round in one hand, and back across the man
+    o["l_euro2"] = F(L=16, Rl=24, N=35, E=46, lead="n", ball=[(0, (-0.09, 0.58, 0.20)), (4, (-0.22, 0.64, 0.18)), (8, (-0.27, 0.78, 0.18)), (12, (-0.12, 0.76, 0.32)), (16, (-0.08, 0.84, 0.31)), (20, (-0.13, 1.02, 0.22)), (24, (-0.10, 1.16, 0.20))],
+        right=([(0, SIDE, HIPR), (8, LOAD, OUTR), (16, LOAD, OUTR), (20, WAITER, SOFT), (24, PUSH, (-0.4, -0.4, 0.8))], 24), left=([(0, SIDE, (-0.8, -0.5, -0.2))], 0), off="wing",
+        legs=[(19, "stride"), (24, "knee"), (30, "long")], at=[(0, (0, 0, 0)), (6, (-0.10, 0, 0)), (10, (-0.05, 0, 0)), (15, (0.10, 0, 0)), (20, (0.04, 0, 0)), (35, (0, 0, 0)), (46, (0, 0, 0))],
+        hips=[(0, 0, 0, 0), (6, 0.04, -0.22, 0.14), (11, 0.04, 0.05, 0), (16, 0.02, 0.25, -0.15), (22, 0, 0.1, -0.06), (35, 0, 0, 0), (46, 0, 0, 0)], spine=[(0, 0.1, 0, 0), (6, 0.12, -0.10, 0.1), (15, 0.08, 0.14, -0.1), (24, -0.06, 0, -0.06)], chest=[(0, 0, 0, 0), (6, 0.05, -0.18, 0.05), (15, 0, 0.2, -0.05), (24, 0, 0.25, -0.08)], land="stag")
+    # a hop in off one, down on both, and straight up strong
+    o["l_hop2"] = F(L=14, Rl=22, N=33, E=44, two=True, hop=8, ball=[(0, (-0.08, 0.60, 0.20)), (4, (-0.10, 0.74, 0.26)), (8, (0, 0.62, 0.32)), (11, (0, 0.62, 0.32)), (14, (-0.05, 0.88, 0.26)), (18, (-0.10, 1.06, 0.16)), (22, (-0.10, 1.16, 0.19))],
+        right=([(0, SIDE, HIPR), (4, BOTH, OUTR), (11, BOTH, OUTR), (14, LOAD, OUTR), (18, WAITER, SOFT), (22, PUSH, (-0.4, -0.4, 0.8))], 22), left=([(0, SIDE, OUTR), (4, BOTH, OUTR), (11, BOTH, OUTR), (14, BOTHUP, OUTR)], 14), off="wing",
+        legs=[(18, "frogup"), (22, "bent"), (27, "long")], hips=[(0, 0, 0.1, 0), (5, 0, 0.15, -0.06), (10, 0.06, 0, 0), (14, 0, 0, 0), (44, 0, 0, 0)], spine=[(0, 0.05, 0, 0), (4, 0.02, 0, 0), (10, 0.22, 0, 0), (14, 0.05, 0, 0), (22, -0.08, 0, -0.08)], chest=[(0, 0, 0, 0), (10, 0.06, 0, 0), (22, 0, 0.25, -0.1)], land="wide")
+    # his back rolled round the man, ball held tight in both hands, and up
+    o["l_spin2"] = F(L=14, Rl=22, N=33, E=44, lead="n", own=True, ball=[(0, (-0.10, 0.60, 0.22)), (5, (-0.16, 0.66, 0.22)), (10, (-0.18, 0.72, 0.20)), (14, (-0.18, 0.88, 0.20)), (18, (-0.14, 1.04, 0.18)), (22, (-0.10, 1.16, 0.20))],
+        right=([(0, SIDE, HIPR), (6, LOAD, HIPR), (14, LOAD, OUTR), (18, WAITER, SOFT), (22, PUSH, (-0.4, -0.4, 0.8))], 22), left=([(0, SIDE, (-0.8, -0.5, -0.2))], 0), off="out",
+        legs=[(17, "ball"), (22, "knee"), (28, "long")], hips=[(0, 0.02, -6.283, 0), (4, 0.03, -5.65, 0), (8, 0.05, -4.2, 0), (12, 0.05, -2.2, 0.03), (16, 0.02, -0.75, 0.05), (19, 0, -0.1, 0), (22, 0, 0, 0), (44, 0, 0, 0)], spine=[(0, 0.10, 0, 0), (8, 0.12, 0.1, 0), (14, 0.05, 0, 0), (22, -0.08, 0, -0.08)], chest=[(0, 0, 0, 0), (14, 0, 0, 0), (22, 0, 0.25, -0.08)], land="stag")
     return o
 
 
@@ -83,9 +97,12 @@ NAMES = {
     "l_blind": ("l_rev", "Over the shoulder"),
     "l_rock": ("l_roll", "Rocks it across"),
     "l_inside": ("l_quick", "Inside hand"),
+    "l_euro2": ("l_euro", "Wide Euro step"),
+    "l_hop2": ("l_hop", "Hop step"),
+    "l_spin2": ("l_spin", "Spin and up"),
     "l_360": ("l_over", "Three-sixty layup"),
 }
-BOTHFEET = {"l_two", "l_drop"}
+BOTHFEET = {"l_two", "l_drop", "l_hop2"}
 
 
 def make():
@@ -93,7 +110,7 @@ def make():
     rim.BALL = acts.BALL = BALL
     rim.rest = lambda x: tuple(flip(v) if x > 0 else v for v in READY[:3])
     try:
-        return {k: held(m, k in BOTHFEET) for k, m in layups(None).items()}
+        return {k: held(m, k in BOTHFEET, hop=8 if k == "l_hop2" else 0) for k, m in layups(None).items()}
     finally:
         rim.BALL, acts.BALL, rim.rest = was
 

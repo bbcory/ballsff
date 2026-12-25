@@ -20,7 +20,7 @@ import { CUT_GOOD, freeWindow, type Ent, type PlaySim, type Ring } from "@/lib/r
 import { ABOUT, bodyShapes, capGeometry, clothBump, fontOf, hangers, hangParts, TALL, HEAD_Y, HIP, isShared, makeBones, padBody, padBuild, paintAthlete, paintHelmet, paintPlayer, SHIN, standing, THIGH, type Bones, type Paint, type Stand } from "./body3d";
 import { arcadeFootball, RELEASE } from "@/components/rebuild/athlete/football-set";
 import { catch2, cheer2, COVER_TOP, cut2, drop2, DUO, duo2, lost2, pick2, press2, release2, score2, strip2, swat2, turn2 } from "./football-moves2";
-import { likeOf, packsSoon, ready } from "@/components/rebuild/athlete/packs";
+import { has, likeOf, packsSoon, ready } from "@/components/rebuild/athlete/packs";
 import { ballMove, beatenMove, bobbles, breakMove, CATCH_AT, catchMove, cheer, dropMove, gesture, idle, isFootballMove, LAID_OUT, lockMove, missMove, ONE_HAND, releaseMove, rushMove, scoreMove, staggerMove, stance, swatMove, tackleMove, throwMove, TUCK, WAIST_UP, type Man } from "./football-moves";
 import type { FootballMove } from "../athlete/football-data";
 import { heroReady, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
@@ -706,7 +706,7 @@ export class Rig {
         const on = Math.hypot(c.vx, c.vy);
         const want = far > 0.9 && on > 0.7 ? Math.atan2(c.vx, c.vy) : Math.atan2(b.lx - e.x - c.x, b.ly - e.y - c.y);
         c.face ??= this.face;
-        c.face += turn(c.face, want) * Math.min(1, dt * 3.2);
+        c.face += arcadeFootball() ? clamp(turn(c.face, want) * Math.min(1, dt * 2.6), -1.7 * dt, 1.7 * dt) : turn(c.face, want) * Math.min(1, dt * 3.2);
         if (far < 0.35 && on < 0.75) c.vx = c.vy = 0;
       }
       const pile = b && !this.own ? 99 : Math.hypot(e.x + c.x - sim.ball.x, e.y + c.y - sim.ball.y);
@@ -1585,7 +1585,8 @@ export class Rig {
     const al = clamp((vl * on - this.vy) / Math.max(o.dt, 1e-3), -12, 12);
     this.vx += (vf * on - this.vx) * Math.min(1, o.dt * 10);
     this.vy += (vl * on - this.vy) * Math.min(1, o.dt * 10);
-    const low = fight || beaten || (e.side === "d" && !pre && o.speed < 4.5 && !down) || (set && e.side === "d");
+    // (Arcade: once it is blown dead he stands up, whatever he was doing.)
+    const low = arcadeFootball() && sim.result ? false : fight || beaten || (e.side === "d" && !pre && o.speed < 4.5 && !down) || (set && e.side === "d");
     ath.move({ dt: o.dt, vf: vf * on, vl: vl * on, af: af * 0.8, al: al * 0.8, low, ball: false, snap: this.freshBody, clock: o.clock, seed: (this.seed % 97) / 97, turn: -turn(this.face, e.dir), rate: 12, from: this.from, arcade: arcadeFootball() ? (this.big ? "heavy" : "light") : null });
     // (Also the frame after: he steps back on to the game's own ground.)
     ath.turning = !!own || this.wasOwn;
@@ -2935,6 +2936,11 @@ export class Stage {
     if (res.kind === "inc" && res.by && luck < 0.5) give(res.target, "miss", 0.9);
   }
 
+  /** A man does one move of the catalogue, if it is here (the scene before a game: pregame/opening.tsx). */
+  cue(id: string, move: string, o: { flip: boolean; top: boolean; in: number }) {
+    if (has(move, "nfl")) this.rigs.get(id)?.show(move, { flip: o.flip, top: o.top, in: o.in, out: 0.3 });
+  }
+
   /** Start a one-off move on one player (the kick scene uses this; plays use `events`). */
   play(id: string, kind: string, dur: number, v = "") {
     const k = this.rigs.get(id);
@@ -2970,6 +2976,8 @@ export class Stage {
     const c = sim.phase === "run" ? sim.carrier() : sim.phase === "live" && sim.ball.held === sim.qb.id && sim.o.play.kind !== "run" ? sim.qb : undefined;
     // Which of his arms is nearer something: left if it is to his left.
     const arm = (x: number, y: number): 0 | 1 => ((x - e.x) * Math.cos(e.dir) - (y - e.y) * Math.sin(e.dir) > 0 ? 1 : 0);
+    // (Arcade: how he uses his hands is drawn, and the two stand where it was drawn for.)
+    if (arcadeFootball() && rig.lock) return;
     if (rig.lock && rig.held && !rig.doing) {
       const foe = this.rigs.get(rig.lock.foe);
       if (foe?.real) {

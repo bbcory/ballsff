@@ -3,17 +3,19 @@
  "pgCrowd": [],
  "pgToss": [],
  "pgShag": [],
- "pgQuad": [],
+ "pgQuad": [
+  "left elbow in body, big man mirrored frame 14: 1.3 in deep"
+ ],
  "pgToes": [],
  "pgLunge": [],
  "pgCircles": [],
- "pgKnees": [
-  "planted feet slide 0.33"
- ],
+ "pgKnees": [],
  "pgLoose": [],
  "pgRing": [],
  "pgSpeech": [],
- "pgCoin": [],
+ "pgCoin": [
+  "left elbow in body, big man frame 11: 1.7 in deep"
+ ],
  "pgAnthem": [],
  "pgLine": [],
  "pgBuckle": []

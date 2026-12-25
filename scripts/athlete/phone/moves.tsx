@@ -56,10 +56,10 @@ async function groupsOf(sport: Sport): Promise<Group[]> {
 
 const MEN = ["Slight", "Ordinary", "Big"] as const;
 /** One man (or the two or three in a tackle) doing one move, over and over. */
-class Show {
+export class Show {
   private r: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
-  private cam = new THREE.PerspectiveCamera(26, 1, 0.1, 100);
+  readonly cam = new THREE.PerspectiveCamera(26, 1, 0.1, 100);
   private men: { ath: Athlete; id: string; gone: () => void }[] = [];
   private ball = new THREE.Mesh(new THREE.SphereGeometry(0.39 * 1.12, 20, 14), new THREE.MeshStandardMaterial({ color: "#e8702a", roughness: 0.7 }));
   private t = 0;
@@ -103,6 +103,10 @@ class Show {
     ath.move({ dt: 1 / 60, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: true, clock: 0, seed: 0.3, ...(nba ? { hoops: true } : { arcade: "light" as const }) });
     ath.finish(new Drive(), 1 / 60, true);
     return { ath, id, gone: () => (this.scene.remove(ath.root), made.dispose()) };
+  }
+  /** How long the move takes (seconds). */
+  secs() {
+    return lengthOf(this.id as never, this.sport === "nba");
   }
   frame(real: number) {
     const dt = Math.min(0.05, real) * (this.slow ? 0.2 : 1);

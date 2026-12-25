@@ -9,7 +9,7 @@ import * as THREE from "three";
 const ROOT = new URL("../../", import.meta.url).pathname.replace(/^\/(\w:)/, "$1").replace(/%20/g, " ");
 const store = new Map<string, string>();
 Object.assign(globalThis, { window: { location: { search: "?arcade=1" }, localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) } }, fetch: async (u: string) => new Response(readFileSync(`${ROOT}public${u}`)) });
-const { Athlete, BI, Drive, hostOf, jointsOf, lengthOf, loadAthletes, shaper } = await import("../../src/components/rebuild/athlete/athlete");
+const { Athlete, BI, Drive, hostOf, jointsOf, lengthOf, loadAthletes, shaper, wristOf } = await import("../../src/components/rebuild/athlete/athlete");
 const { BONES, JOINTS } = await import("../../src/components/rebuild/athlete/athlete-data");
 const { packClip, readPack, want } = await import("../../src/components/rebuild/athlete/packs");
 const { PACKS } = await import("../../src/components/rebuild/athlete/packs/index");
@@ -40,6 +40,10 @@ export const BAR = {
   ball: 0.03,
   /** Hips, chest, head or either hand dead still for this long (seconds). */
   still: 0.45,
+  /** The most a wrist may bend toward the palm, back, sideways, and twist (degrees). */
+  wrist: { in: 90, back: 85, side: 60, twist: 110 },
+  /** The middle of one shoe from the middle of the other, at one height. */
+  feet: 0.05,
   /** Nearer than this to another move at its strongest moment (heights, a joint, on average): the same picture. */
   alike: 0.045,
 };
@@ -127,6 +131,13 @@ interface Man {
 /** How the game carries him, frame by frame: left, ahead, and how far it has turned him. */
 type Go = readonly (readonly number[])[];
 interface Seen {
+  /** The most a wrist is bent toward and away from the palm, sideways, and twisted (degrees), and when. */
+  wrist: Record<"in" | "back" | "side" | "twist", { d: number; at: string }>;
+  /** The longest an empty arm is held out straight and still, and an empty hand bent back (seconds). */
+  plank: { d: number; at: string };
+  cocked: { d: number; at: string };
+  /** The nearest his feet come to each other, and his shins. */
+  feet: { d: number; at: string };
   jerks: { part: string; g: number; at: string }[];
   jump: number;
   slide: number[];
@@ -135,12 +146,17 @@ interface Seen {
   ball: { d: number; at: string };
   still: number;
 }
-const nothing = (): Seen => ({ jerks: [], jump: 0, slide: [], deep: { d: 0, at: "" }, legs: { d: 1, at: "" }, ball: { d: 0, at: "" }, still: 0 });
+const none = () => ({ d: 0, at: "" });
+const nothing = (): Seen => ({ wrist: { in: none(), back: none(), side: none(), twist: none() }, plank: none(), cocked: none(), feet: { d: 9, at: "" }, jerks: [], jump: 0, slide: [], deep: { d: 0, at: "" }, legs: { d: 1, at: "" }, ball: { d: 0, at: "" }, still: 0 });
 const v = new THREE.Vector3();
 const w = new THREE.Vector3();
 const M = new THREE.Matrix4();
+const ARMS = [{ side: "left", a: BI.armp, s: 0 }, { side: "right", a: BI.armn, s: 1 }] as const;
+const wristNow: [number, number, number] = [0, 0, 0];
+const deg = THREE.MathUtils.radToDeg;
+const more = (x: { d: number; at: string }, d: number, at: string) => void (d > x.d && ((x.d = d), (x.at = at)));
 /** Plays it and watches. `cut`: how far through he is told to stop, or to do `then` instead. */
-function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: readonly [number, number]; cut?: number; then?: string; look?: boolean; down?: boolean; go?: Go }): Seen {
+function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: readonly [number, number]; cut?: number; then?: string; look?: boolean; down?: boolean; go?: Go; two?: boolean }): Seen {
   const ath = m.fresh();
   const s = nothing();
   const drive = new Drive();
@@ -154,6 +170,7 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
   const flip = o.mirror ? -1 : 1;
   const [vl, vf] = o.loop && o.vel ? [o.vel[0] * flip, o.vel[1]] : [0, 0];
   let turned = false;
+  const held = [0, 1].map(() => ({ p: new THREE.Vector3(), plank: 0, cocked: 0 }));
   const mine = [!o.go, !o.go];
   const past = WATCH.map(() => [] as THREE.Vector3[]);
   const was = Array.from({ length: NB }, () => new THREE.Vector3());
@@ -163,6 +180,23 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
   let gone = false;
   let [goL, goF] = [0, 0];
   let had: [number, number] | null = null;
+  // Two men share the ground they are drawn on, and the game says where on it each of them is and which way he faces (Going.from).
+  const stood = (): [number, number, number] => {
+    const h = ath.bones[0]!;
+    ath.root.updateMatrixWorld(true);
+    const p = h.getWorldPosition(new THREE.Vector3()).sub(ath.root.position).divideScalar(H);
+    const d = new THREE.Vector3(0, 0, 1).applyQuaternion(h.getWorldQuaternion(new THREE.Quaternion()));
+    return [p.x, p.z, Math.atan2(d.x, d.z)];
+  };
+  let from: [number, number, number] | null = null;
+  if (o.two) {
+    ath.play(id as never, T, { mirror: o.mirror, hold: true, in: 1e-4 });
+    ath.seek(0);
+    ath.move({ dt: 1, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: true, clock: 0, seed: 0.3, arcade: "light" });
+    ath.finish(drive, dt, true);
+    from = stood();
+    ath.stop();
+  }
   const before = 40;
   const total = before + Math.round((o.cut === undefined ? all : all * o.cut) * 60) + 45;
   for (let f = 0; f < total; f++) {
@@ -172,6 +206,7 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
     const end = o.cut === undefined ? o.loop && t >= all : t >= all * o.cut;
     if (f > before && end && !gone) {
       gone = true;
+      if (o.two) from = stood();
       if (o.then && !o.go) ath.play(o.then as never, undefined, { mirror: o.mirror });
       else ath.quit(0.2);
     }
@@ -195,13 +230,13 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
       [ml, mf] = [goL * Math.cos(y) - goF * Math.sin(y), goL * Math.sin(y) + goF * Math.cos(y)];
     } else ath.root.position.addScaledVector(v.set(ml, 0, mf), dt * H);
     ath.root.updateMatrixWorld(true);
-    ath.move({ dt, vf: mf, vl: ml, af: 0, al: 0, low: false, ball: false, snap: f === 0, clock: f * dt, seed: 0.3, ...(arc ? { hoops: true, stand: "idle" as never } : { arcade: "light" as const }) });
+    ath.move({ dt, vf: mf, vl: ml, af: 0, al: 0, low: false, ball: false, snap: f === 0, clock: f * dt, seed: 0.3, ...(arc ? { hoops: true, stand: "idle" as never } : { arcade: "light" as const }), ...(from ? { from } : {}) });
     // (The game does the same: a made move turns his hips as it was drawn.)
     if (!arc) ath.turning = !!ath.playing || turned;
     else {
       // (player3d.ts: a finish turns him as drawn from a tenth of a second in, and a dribble move whips his arms as drawn.)
       const own = !gone && t > 0 && !!ath.playing;
-      ath.turning = own && /^[dl]_/.test(id) && t > (id === "l_spin" ? 0 : 0.1);
+      ath.turning = own && /^[dl]_/.test(id) && t > (id.startsWith("l_spin") ? 0 : 0.1);
       ath.soft = !(own && (/^m_/.test(id) || (/^[dl]_/.test(id) && t > 0.1)));
     }
     turned = !!ath.playing;
@@ -240,7 +275,8 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
     if (!o.look || !inIt) continue;
     calm.forEach(([b, p], i) => {
       ath.bones[b]!.getWorldPosition(v).sub(ath.root.position).divideScalar(H);
-      quiet[i] = v.distanceTo(p) < 0.0004 ? quiet[i]! + dt : 0;
+      // (Lying where the move left him is not frozen.)
+      quiet[i] = v.distanceTo(p) < 0.0004 && t < T ? quiet[i]! + dt : 0;
       s.still = Math.max(s.still, quiet[i]!);
       p.copy(v);
     });
@@ -248,7 +284,7 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
     // Limbs against the rest of him, in the standing mesh each part belongs to.
     for (const [side, a] of [["left", BI.armp], ["right", BI.armn]] as const) {
       const [fore, hand, fing] = [a + 1, a + 3, a + 4].map((b) => ath.bones[b]!.getWorldPosition(new THREE.Vector3())) as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
-      const pts = [["forearm", v.copy(fore).lerp(hand, 0.55).clone()], ["wrist", hand], ["hand", v.copy(hand).lerp(fing, 0.8).clone()]] as const;
+      const pts = [["elbow", v.copy(fore).lerp(hand, 0.05).clone()], ["forearm", v.copy(fore).lerp(hand, 0.3).clone()], ["forearm", v.copy(fore).lerp(hand, 0.6).clone()], ["wrist", hand], ["hand", v.copy(hand).lerp(fing, 0.8).clone()], ["fingers", v.copy(hand).lerp(fing, 1.55).clone()]] as const;
       for (const [part, bones] of PARTS)
         for (const b of bones) {
           M.copy(ath.bones[b]!.matrixWorld).invert();
@@ -258,6 +294,34 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
             if (d > s.deep.d) s.deep = { d, at: `${side} ${n} in ${part}, ${where}` };
           }
         }
+    }
+    // His wrists, and what an empty arm is doing.
+    const gripNow = ath.holding();
+    for (const A of ARMS) {
+      wristOf(A.s as 0 | 1, ath.bones[A.a + 3]!.quaternion, wristNow);
+      const [tw, bend, side] = wristNow.map(deg) as [number, number, number];
+      more(s.wrist.twist, Math.abs(tw), `${A.side} wrist, ${where}`);
+      more(s.wrist[bend > 0 ? "in" : "back"], Math.abs(bend), `${A.side} wrist, ${where}`);
+      more(s.wrist.side, Math.abs(side), `${A.side} wrist, ${where}`);
+      const [sh, el, wr] = [A.a, A.a + 1, A.a + 3].map((b) => ath.bones[b]!.getWorldPosition(new THREE.Vector3())) as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
+      const up = el.clone().sub(sh).normalize();
+      const fo = wr.clone().sub(el).normalize();
+      const now = wr.clone().sub(ath.root.position).divideScalar(H);
+      const fast = held[A.s]!.p.distanceTo(now) / (2 * dt);
+      held[A.s]!.p.copy(now);
+      const empty = !gripNow || gripNow[A.s]! < 0.3;
+      // Out from the shoulder by most of its length, whether or not it is moving.
+      const arm = el.distanceTo(sh) + wr.distanceTo(el);
+      const out = empty && Math.hypot(wr.x - sh.x, wr.z - sh.z) > 0.8 * arm && up.dot(fo) > 0.8;
+      held[A.s]!.plank = out ? held[A.s]!.plank + 2 * dt : 0;
+      more(s.plank, held[A.s]!.plank, `${A.side} arm, ${where}`);
+      held[A.s]!.cocked = empty && bend < -50 && fast < 0.6 ? held[A.s]!.cocked + 2 * dt : 0;
+      more(s.cocked, held[A.s]!.cocked, `${A.side} hand, ${where}`);
+    }
+    {
+      // Wide shoes: the middle and the front of each, when they are at one height.
+      const F = [[BI.footp, BI.toep], [BI.footn, BI.toen]].map(([a, b]) => [0.25, 0.7, 1.15].map((k) => { const p = ath.bones[a!]!.getWorldPosition(new THREE.Vector3()); p.y -= 0.02 * H; const t = ath.bones[b!]!.getWorldPosition(new THREE.Vector3()); return p.lerp(t, k); })) as [THREE.Vector3[], THREE.Vector3[]];
+      for (const a of F[0]) for (const b of F[1]) if (Math.abs(a.y - b.y) < 0.035 * H) { const d = a.distanceTo(b) / H; if (d < s.feet.d) s.feet = { d, at: where }; }
     }
     const seg = (b: number, c: number, k: number) => ath.bones[b]!.getWorldPosition(new THREE.Vector3()).lerp(ath.bones[c]!.getWorldPosition(v), k);
     const [L, R] = [[BI.shinp, BI.footp, BI.toep], [BI.shinn, BI.footn, BI.toen]].map(([x, y, z]) => [seg(x!, y!, 0.35), seg(x!, y!, 0.7), seg(x!, y!, 1), seg(y!, z!, 0.6), seg(y!, z!, 1)]) as [THREE.Vector3[], THREE.Vector3[]];
@@ -362,7 +426,7 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
     const why: string[] = [];
     const s = nothing();
     const slides: number[] = [];
-    const more = (x: Seen) => {
+    const take = (x: Seen) => {
       s.jerks.push(...x.jerks);
       s.jump = Math.max(s.jump, x.jump);
       slides.push(x.slide.length > 5 ? x.slide.reduce((a, b) => a + b, 0) / x.slide.length : 0);
@@ -370,14 +434,18 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
       if (x.legs.d < s.legs.d) s.legs = x.legs;
       if (x.ball.d > s.ball.d) s.ball = x.ball;
       s.still = Math.max(s.still, x.still);
+      for (const k of ['in', 'back', 'side', 'twist'] as const) more(s.wrist[k], x.wrist[k].d, x.wrist[k].at);
+      more(s.plank, x.plank.d, x.plank.at);
+      more(s.cocked, x.cocked.d, x.cocked.at);
+      if (x.feet.d < s.feet.d) s.feet = x.feet;
     };
     const down = !m.loop && lies(sport, m.id);
-    const o = { loop: m.loop, down, ...(m.go ? { go: m.go } : {}), ...(m.vel ? { vel: m.vel } : {}) };
-    for (const man of three) for (const mirror of [false, true]) more(play(man, m.id, { ...o, mirror, look: true }));
+    const o = { loop: m.loop, down, ...(m.go ? { go: m.go } : {}), ...(m.two && sport === "nfl" ? { two: true } : {}), ...(m.vel ? { vel: m.vel } : {}) };
+    for (const man of three) for (const mirror of [false, true]) take(play(man, m.id, { ...o, mirror, look: true }));
     // (Off his feet at the end: he stays there, and nobody cuts a fall short.)
     if (!down) for (const cut of [0.2, 0.5, 0.8]) {
-      more(play(three[1]!, m.id, { ...o, mirror: false, cut }));
-      if (!m.two) more(play(three[1]!, m.id, { ...o, mirror: true, cut, then: other }));
+      take(play(three[1]!, m.id, { ...o, mirror: false, cut }));
+      if (!m.two) take(play(three[1]!, m.id, { ...o, mirror: true, cut, then: other }));
     }
     const slide = Math.max(...slides);
     // The moment that is most its own, and the nearest anybody else comes to it.
@@ -403,8 +471,14 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
     if (s.legs.d < BAR.legs) why.push(`legs through each other (${s.legs.at})`);
     if (s.ball.d > BAR.ball) why.push(`ball ${(s.ball.d * 78).toFixed(1)} in between a hand and the ball (${s.ball.at})`);
     if (!down && s.still > BAR.still) why.push(`part of him frozen for ${s.still.toFixed(1)} s`);
+    const w = s.wrist;
+    if (w.in.d > BAR.wrist.in) why.push(`${w.in.at}: folded ${Math.round(w.in.d)} degrees`);
+    if (w.back.d > BAR.wrist.back) why.push(`${w.back.at}: bent back ${Math.round(w.back.d)} degrees`);
+    if (w.side.d > BAR.wrist.side) why.push(`${w.side.at}: bent sideways ${Math.round(w.side.d)} degrees`);
+    if (w.twist.d > BAR.wrist.twist) why.push(`${w.twist.at}: twisted ${Math.round(w.twist.d)} degrees`);
+    if (!down && s.feet.d < BAR.feet) why.push(`shoes through each other (${s.feet.at})`);
     if (own < BAR.alike && list.length > 1) why.push(`looks like ${near}`);
-    return { id: m.id, name: m.name, pass: !why.length, why, got: { jerks: s.jerks.length, worst: worst?.g ?? 0, jump: +s.jump.toFixed(3), slide: +slide.toFixed(2), deep: +s.deep.d.toFixed(3), legs: +s.legs.d.toFixed(3), ball: +s.ball.d.toFixed(3), still: +s.still.toFixed(2), own: +own.toFixed(3) } };
+    return { id: m.id, name: m.name, pass: !why.length, why, got: { jerks: s.jerks.length, worst: worst?.g ?? 0, jump: +s.jump.toFixed(3), slide: +slide.toFixed(2), deep: +s.deep.d.toFixed(3), legs: +s.legs.d.toFixed(3), ball: +s.ball.d.toFixed(3), still: +s.still.toFixed(2), wIn: Math.round(s.wrist.in.d), wBack: Math.round(s.wrist.back.d), wSide: Math.round(s.wrist.side.d), wTwist: Math.round(s.wrist.twist.d), plank: +s.plank.d.toFixed(2), cocked: +s.cocked.d.toFixed(2), feet: +s.feet.d.toFixed(3), own: +own.toFixed(3) } };
   });
 }
 export async function movesOf(pack: string): Promise<[Sport, Move[]]> {
@@ -427,15 +501,18 @@ if (import.meta.main) {
   await loadAthletes("nba");
   await loadAthletes("nfl");
   let bad = 0;
-  for (const pack of what === "all" ? Object.keys(PACKS) : [what]) {
+  for (const pack of what === "all" ? Object.keys(PACKS) : what === "nba" || what === "nfl" ? Object.keys(PACKS).filter((p) => p.startsWith(what)) : [what]) {
     const [sport, list] = await movesOf(pack);
     if (!list.length) continue;
     const t = performance.now();
     const r = judge(sport, list, ids.length ? new Set(ids) : undefined);
     for (const x of r) console.log(`${x.pass ? "PASS" : "FAIL"}  ${x.id.padEnd(12)} ${x.why.join("; ")}`);
+    if (process.env.STATS) for (const x of r) console.log('STAT', pack, x.id, JSON.stringify(x.got));
     const no = r.filter((x) => !x.pass).length;
     bad += no;
     console.log(`${pack}: ${r.length - no} of ${r.length} pass (${((performance.now() - t) / 1000).toFixed(0)} s)`);
+    // (Only measuring: nothing is written.)
+    if (process.env.STATS) continue;
     if (!ids.length && !pack.startsWith("core")) {
       // The game leaves out what fails (all the men of a tackle, if one of them does).
       const f = `${ROOT}src/components/rebuild/athlete/packs/not-yet.ts`;
