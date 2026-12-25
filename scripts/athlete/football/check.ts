@@ -14,7 +14,7 @@ const pack = await (await fetch("/rebuild-data/nfl.v7.json")).json();
 await loadAthletes("nfl");
 // (The players session's modelled men, where that code is in.)
 for (const m of Object.values(import.meta.glob("@/components/rebuild/athlete/hero.ts"))) if (q.get("new")) await Promise.all([((await m()) as any).loadHero(1, true), ((await m()) as any).loadHero(2, true)]);
-{ const { want } = await import("@/components/rebuild/athlete/packs"); if (!q.get("nopacks")) for (const p of ["nfl-stances", "nfl-quarterback", "nfl-runs", "nfl-jukes", "nfl-line", "nfl-tackles", "nfl-kicks"] as const) await want(p); }
+{ const { want } = await import("@/components/rebuild/athlete/packs"); if (!q.get("nopacks")) for (const p of ["nfl-stances", "nfl-quarterback", "nfl-runs", "nfl-jukes", "nfl-line", "nfl-tackles", "nfl-knockouts", "nfl-kicks"] as const) await want(p); }
 const save = (newSave as any)(pack, 6, 0, 3), L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
 const st = new Stage(document.getElementById("g") as HTMLCanvasElement) as any; st.resize(96, 64, 1);
 const kit = { oc: "#1d3f8f", oc2: "#f2c230", dc: "#7a1230", ez: "#1d3f8f", ezName: "HOME" } as any;
@@ -35,7 +35,7 @@ for (let p = 0; p < n; p++) {
     // The ball may not jump either (yards in a frame).
     if (bw && check) { const d = bw.distanceTo(st.ball.position); if (d > 0.75) { const k = `ball ${sim.ball.air ? "in the air" : sim.ball.held ? "held" : "loose"}`; pops[k] = (pops[k] ?? 0) + 1; { const r = st.rigs.get(sim.ball.held); ballWorst.push(`${k} ${d.toFixed(2)} play ${p} t ${sim.t.toFixed(2)} ${ev.join(",")}${r ? ` ${sim.phase} doing ${r.doing || "-"} ${r.through?.toFixed(2)} gather ${r.gather?.toFixed(2)} ball ${[st.ball.position, r.hand, r.hands, r.root.position].map((v: any) => v.toArray().map((x: number) => x.toFixed(1)).join(" ")).join(" | ")}${st.hop ? " hop" : ""}${st.freed ? " freed" : ""}` : ""}`); }; } } bw = st.ball.position.clone();
     for (const e of sim.ents) {
-      const r = st.rigs.get(e.id), A = r.ath; r.root.updateMatrixWorld(true);
+      const r = st.rigs.get(e.id); if (!r) continue; const A = r.ath; r.root.updateMatrixWorld(true); // (They are made a few a picture.)
       const id = r.doing ?? "";
       if (id && lastOf.get(e.id) !== id + r.nth) { lastOf.set(e.id, id + r.nth); seen[id] = (seen[id] ?? 0) + 1; }
       if (!id) lastOf.delete(e.id);
