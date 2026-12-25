@@ -165,7 +165,9 @@ export class Crowd {
     const white = new THREE.Color("#dfe4f2");
     const night = new THREE.Color("#2c3350");
     // (Not everybody owns a shirt: jackets, hoodies, denim.)
-    const plain = ["#2a2b30", "#565b66", "#6f6252", "#37475f", "#8b8f98"].map((h) => new THREE.Color(h));
+    const plain = ["#2a2b30", "#565b66", "#6f6252", "#37475f", "#8b8f98"].map(
+      (h) => new THREE.Color(h),
+    );
     const deep = t.home.clone().multiplyScalar(0.5);
     const shirts: THREE.Color[] = [];
     const extras: THREE.Color[] = [];
