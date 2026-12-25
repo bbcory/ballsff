@@ -5,6 +5,7 @@
  * Most of these pictures are masks, not colors: red, green and blue each say "how much of paint one, two and three goes
  * here", and the shader picks the paints. That keeps one picture good for every team, and edges stay sharp at any size.
  */
+/* eslint-disable @typescript-eslint/no-unused-expressions -- short one-line drawing steps, as in the other painters here */
 import * as THREE from "three";
 
 import { FIELD_W } from "@/lib/rebuild/play/design";
@@ -31,12 +32,18 @@ export const scatter = (seed: number) => () => {
 // ---------------------------------------------------------------- team colors
 
 /** A team's color as arcade paint: the same hue, pushed to where it reads as a color under the lights. Greys stay grey. */
-export function punch(hex: string, lo = 0.4, hi = 0.58): THREE.Color {
+export function punch(hex: string, lo = 0.34, hi = 0.58): THREE.Color {
   const c = new THREE.Color(hex);
   const h = { h: 0, s: 0, l: 0 };
   c.getHSL(h, THREE.SRGBColorSpace);
-  if (h.s < 0.14) return c.setHSL(h.h, h.s, Math.max(0.16, Math.min(0.94, h.l)), THREE.SRGBColorSpace);
-  return c.setHSL(h.h, Math.min(0.96, h.s * 1.12 + 0.08), Math.max(lo, Math.min(hi, h.l)), THREE.SRGBColorSpace);
+  if (h.s < 0.14)
+    return c.setHSL(h.h, h.s, Math.max(0.16, Math.min(0.94, h.l)), THREE.SRGBColorSpace);
+  return c.setHSL(
+    h.h,
+    Math.min(0.96, h.s * 1.12 + 0.08),
+    Math.max(lo, Math.min(hi, h.l)),
+    THREE.SRGBColorSpace,
+  );
 }
 export const css = (c: THREE.Color) => `#${c.getHexString(THREE.SRGBColorSpace)}`;
 export const lumOf = (c: THREE.Color) => {
@@ -62,68 +69,536 @@ export function teamsOf(kit: Kit): Teams {
   const own = kit.own?.c ?? kit.oc;
   const home = kit.mid?.c ?? own;
   const mineHome = home === own;
-  const [nearName, farName] = [(kit.own?.name ?? "Home").toUpperCase(), (kit.ezName || "Visitors").toUpperCase()];
+  const [nearName, farName] = [
+    (kit.own?.name ?? "Home").toUpperCase(),
+    (kit.ezName || "Visitors").toUpperCase(),
+  ];
   const away = mineHome ? (kit.ez === home ? kit.dc : kit.ez) : own;
   const accent = kit.oc2 && mineHome && !kit.swap ? kit.oc2 : "#ffd21f";
   let home2 = punch(accent, 0.5, 0.97);
   if (Math.abs(lumOf(home2) - lumOf(punch(home))) < 0.18) home2 = new THREE.Color("#ffffff");
-  const ab = (n: string) => n.replace(/[^A-Z ]/g, "").split(" ").map((w) => w[0] ?? "").join("").slice(0, 3) || "BB";
+  const ab = (n: string) =>
+    n
+      .replace(/[^A-Z ]/g, "")
+      .split(" ")
+      .map((w) => w[0] ?? "")
+      .join("")
+      .slice(0, 3) || "BB";
   const [mine, theirs] = [kit.abs?.[0] ?? ab(nearName), kit.abs?.[1] ?? ab(farName)];
-  return { home: punch(home), home2, away: punch(away), near: punch(own), far: punch(kit.ez), nearName, farName, homeName: mineHome ? nearName : farName, awayName: mineHome ? farName : nearName, mark: (kit.mid?.ab ?? "BB").toUpperCase(), awayMark: (mineHome ? theirs : mine).toUpperCase() };
+  return {
+    home: punch(home),
+    home2,
+    away: punch(away),
+    near: punch(own),
+    far: punch(kit.ez),
+    nearName,
+    farName,
+    homeName: mineHome ? nearName : farName,
+    awayName: mineHome ? farName : nearName,
+    mark: (kit.mid?.ab ?? "BB").toUpperCase(),
+    awayMark: (mineHome ? theirs : mine).toUpperCase(),
+  };
 }
 
 // ---------------------------------------------------------------- block letters
 
 type Line = readonly (readonly [number, number])[];
 /** Block letters, as strokes on a grid six high (cut corners, like a painted jersey number). First number: how wide. */
-const O: Line = [[1, 0], [3, 0], [4, 1], [4, 5], [3, 6], [1, 6], [0, 5], [0, 1], [1, 0], [2, 0]];
+const O: Line = [
+  [1, 0],
+  [3, 0],
+  [4, 1],
+  [4, 5],
+  [3, 6],
+  [1, 6],
+  [0, 5],
+  [0, 1],
+  [1, 0],
+  [2, 0],
+];
 const GLYPHS: Record<string, readonly [number, ...Line[]]> = {
-  A: [4, [[0, 6], [0, 1], [1, 0], [3, 0], [4, 1], [4, 6]], [[0, 3.7], [4, 3.7]]],
-  B: [4, [[1, 0], [3, 0], [4, 1], [4, 2.1], [3.1, 3], [4, 3.9], [4, 5], [3, 6], [0, 6], [0, 0], [1, 0]], [[0, 3], [3.1, 3]]],
-  C: [4, [[4, 1.7], [4, 1], [3, 0], [1, 0], [0, 1], [0, 5], [1, 6], [3, 6], [4, 5], [4, 4.3]]],
-  D: [4, [[1, 0], [3, 0], [4, 1], [4, 5], [3, 6], [0, 6], [0, 0], [1, 0]]],
-  E: [3.7, [[3.7, 0], [0, 0], [0, 6], [3.7, 6]], [[0, 3], [3, 3]]],
-  F: [3.7, [[3.7, 0], [0, 0], [0, 6]], [[0, 3], [3, 3]]],
-  G: [4, [[4, 1.6], [4, 1], [3, 0], [1, 0], [0, 1], [0, 5], [1, 6], [3, 6], [4, 5], [4, 3.4], [2.5, 3.4]]],
-  H: [4, [[0, 0], [0, 6]], [[4, 0], [4, 6]], [[0, 3], [4, 3]]],
-  I: [0, [[0, 0], [0, 6]]],
-  J: [3.6, [[3.6, 0], [3.6, 5], [2.6, 6], [1, 6], [0, 5], [0, 4.2]]],
-  K: [4, [[0, 0], [0, 6]], [[4, 0], [0.7, 3.3]], [[1.6, 2.6], [4, 6]]],
-  L: [3.6, [[0, 0], [0, 6], [3.6, 6]]],
-  M: [5.2, [[0, 6], [0, 0], [2.6, 3.6], [5.2, 0], [5.2, 6]]],
-  N: [4.2, [[0, 6], [0, 0], [4.2, 6], [4.2, 0]]],
+  A: [
+    4,
+    [
+      [0, 6],
+      [0, 1],
+      [1, 0],
+      [3, 0],
+      [4, 1],
+      [4, 6],
+    ],
+    [
+      [0, 3.7],
+      [4, 3.7],
+    ],
+  ],
+  B: [
+    4,
+    [
+      [1, 0],
+      [3, 0],
+      [4, 1],
+      [4, 2.1],
+      [3.1, 3],
+      [4, 3.9],
+      [4, 5],
+      [3, 6],
+      [0, 6],
+      [0, 0],
+      [1, 0],
+    ],
+    [
+      [0, 3],
+      [3.1, 3],
+    ],
+  ],
+  C: [
+    4,
+    [
+      [4, 1.7],
+      [4, 1],
+      [3, 0],
+      [1, 0],
+      [0, 1],
+      [0, 5],
+      [1, 6],
+      [3, 6],
+      [4, 5],
+      [4, 4.3],
+    ],
+  ],
+  D: [
+    4,
+    [
+      [1, 0],
+      [3, 0],
+      [4, 1],
+      [4, 5],
+      [3, 6],
+      [0, 6],
+      [0, 0],
+      [1, 0],
+    ],
+  ],
+  E: [
+    3.7,
+    [
+      [3.7, 0],
+      [0, 0],
+      [0, 6],
+      [3.7, 6],
+    ],
+    [
+      [0, 3],
+      [3, 3],
+    ],
+  ],
+  F: [
+    3.7,
+    [
+      [3.7, 0],
+      [0, 0],
+      [0, 6],
+    ],
+    [
+      [0, 3],
+      [3, 3],
+    ],
+  ],
+  G: [
+    4,
+    [
+      [4, 1.6],
+      [4, 1],
+      [3, 0],
+      [1, 0],
+      [0, 1],
+      [0, 5],
+      [1, 6],
+      [3, 6],
+      [4, 5],
+      [4, 3.4],
+      [2.5, 3.4],
+    ],
+  ],
+  H: [
+    4,
+    [
+      [0, 0],
+      [0, 6],
+    ],
+    [
+      [4, 0],
+      [4, 6],
+    ],
+    [
+      [0, 3],
+      [4, 3],
+    ],
+  ],
+  I: [
+    0,
+    [
+      [0, 0],
+      [0, 6],
+    ],
+  ],
+  J: [
+    3.6,
+    [
+      [3.6, 0],
+      [3.6, 5],
+      [2.6, 6],
+      [1, 6],
+      [0, 5],
+      [0, 4.2],
+    ],
+  ],
+  K: [
+    4,
+    [
+      [0, 0],
+      [0, 6],
+    ],
+    [
+      [4, 0],
+      [0.7, 3.3],
+    ],
+    [
+      [1.6, 2.6],
+      [4, 6],
+    ],
+  ],
+  L: [
+    3.6,
+    [
+      [0, 0],
+      [0, 6],
+      [3.6, 6],
+    ],
+  ],
+  M: [
+    5.2,
+    [
+      [0, 6],
+      [0, 0],
+      [2.6, 3.6],
+      [5.2, 0],
+      [5.2, 6],
+    ],
+  ],
+  N: [
+    4.2,
+    [
+      [0, 6],
+      [0, 0],
+      [4.2, 6],
+      [4.2, 0],
+    ],
+  ],
   O: [4, O],
-  P: [4, [[0, 6], [0, 0], [3, 0], [4, 1], [4, 2.6], [3, 3.6], [0, 3.6]]],
-  Q: [4, O, [[2.5, 4.3], [4.2, 6.3]]],
-  R: [4, [[0, 6], [0, 0], [3, 0], [4, 1], [4, 2.4], [3, 3.4], [0, 3.4]], [[2.1, 3.4], [4, 6]]],
-  S: [4, [[4, 1.5], [4, 1], [3, 0], [1, 0], [0, 1], [0, 2], [1, 3], [3, 3], [4, 4], [4, 5], [3, 6], [1, 6], [0, 5], [0, 4.5]]],
-  T: [4.2, [[0, 0], [4.2, 0]], [[2.1, 0], [2.1, 6]]],
-  U: [4, [[0, 0], [0, 5], [1, 6], [3, 6], [4, 5], [4, 0]]],
-  V: [4.4, [[0, 0], [2.2, 6], [4.4, 0]]],
-  W: [6.2, [[0, 0], [1.4, 6], [3.1, 1.6], [4.8, 6], [6.2, 0]]],
-  X: [4.2, [[0, 0], [4.2, 6]], [[4.2, 0], [0, 6]]],
-  Y: [4.2, [[0, 0], [2.1, 3], [4.2, 0]], [[2.1, 3], [2.1, 6]]],
-  Z: [4, [[0, 0], [4, 0], [0, 6], [4, 6]]],
+  P: [
+    4,
+    [
+      [0, 6],
+      [0, 0],
+      [3, 0],
+      [4, 1],
+      [4, 2.6],
+      [3, 3.6],
+      [0, 3.6],
+    ],
+  ],
+  Q: [
+    4,
+    O,
+    [
+      [2.5, 4.3],
+      [4.2, 6.3],
+    ],
+  ],
+  R: [
+    4,
+    [
+      [0, 6],
+      [0, 0],
+      [3, 0],
+      [4, 1],
+      [4, 2.4],
+      [3, 3.4],
+      [0, 3.4],
+    ],
+    [
+      [2.1, 3.4],
+      [4, 6],
+    ],
+  ],
+  S: [
+    4,
+    [
+      [4, 1.5],
+      [4, 1],
+      [3, 0],
+      [1, 0],
+      [0, 1],
+      [0, 2],
+      [1, 3],
+      [3, 3],
+      [4, 4],
+      [4, 5],
+      [3, 6],
+      [1, 6],
+      [0, 5],
+      [0, 4.5],
+    ],
+  ],
+  T: [
+    4.2,
+    [
+      [0, 0],
+      [4.2, 0],
+    ],
+    [
+      [2.1, 0],
+      [2.1, 6],
+    ],
+  ],
+  U: [
+    4,
+    [
+      [0, 0],
+      [0, 5],
+      [1, 6],
+      [3, 6],
+      [4, 5],
+      [4, 0],
+    ],
+  ],
+  V: [
+    4.4,
+    [
+      [0, 0],
+      [2.2, 6],
+      [4.4, 0],
+    ],
+  ],
+  W: [
+    6.2,
+    [
+      [0, 0],
+      [1.4, 6],
+      [3.1, 1.6],
+      [4.8, 6],
+      [6.2, 0],
+    ],
+  ],
+  X: [
+    4.2,
+    [
+      [0, 0],
+      [4.2, 6],
+    ],
+    [
+      [4.2, 0],
+      [0, 6],
+    ],
+  ],
+  Y: [
+    4.2,
+    [
+      [0, 0],
+      [2.1, 3],
+      [4.2, 0],
+    ],
+    [
+      [2.1, 3],
+      [2.1, 6],
+    ],
+  ],
+  Z: [
+    4,
+    [
+      [0, 0],
+      [4, 0],
+      [0, 6],
+      [4, 6],
+    ],
+  ],
   "0": [4, O],
-  "1": [2.6, [[0, 0.9], [1.3, 0], [1.3, 6]], [[0, 6], [2.6, 6]]],
-  "2": [4, [[0, 1.6], [0, 1], [1, 0], [3, 0], [4, 1], [4, 2.3], [0, 6], [4, 6]]],
-  "3": [4, [[0, 1.4], [0, 1], [1, 0], [3, 0], [4, 1], [4, 2.1], [3.1, 3], [4, 3.9], [4, 5], [3, 6], [1, 6], [0, 5], [0, 4.6]], [[1.4, 3], [3.1, 3]]],
-  "4": [4, [[3.1, 6], [3.1, 0], [0, 4.1], [4, 4.1]]],
-  "5": [4, [[4, 0], [0, 0], [0, 2.6], [3, 2.6], [4, 3.6], [4, 5], [3, 6], [1, 6], [0, 5], [0, 4.6]]],
-  "6": [4, [[4, 1.4], [4, 1], [3, 0], [1, 0], [0, 1], [0, 5], [1, 6], [3, 6], [4, 5], [4, 3.7], [3, 2.7], [0, 2.7]]],
-  "7": [4, [[0, 0], [4, 0], [1.6, 6]]],
-  "8": [4, [[1, 0], [3, 0], [4, 1], [4, 2.1], [3.1, 3], [4, 3.9], [4, 5], [3, 6], [1, 6], [0, 5], [0, 3.9], [0.9, 3], [0, 2.1], [0, 1], [1, 0], [2, 0]], [[0.9, 3], [3.1, 3]]],
-  "9": [4, [[0, 4.6], [0, 5], [1, 6], [3, 6], [4, 5], [4, 1], [3, 0], [1, 0], [0, 1], [0, 2.3], [1, 3.3], [4, 3.3]]],
-  "-": [2.4, [[0, 3], [2.4, 3]]],
-  "'": [0, [[0, 0], [0, 1]]],
-  ".": [0, [[0, 5.9], [0, 6]]],
-  "!": [0, [[0, 0], [0, 3.8]], [[0, 5.9], [0, 6]]],
+  "1": [
+    2.6,
+    [
+      [0, 0.9],
+      [1.3, 0],
+      [1.3, 6],
+    ],
+    [
+      [0, 6],
+      [2.6, 6],
+    ],
+  ],
+  "2": [
+    4,
+    [
+      [0, 1.6],
+      [0, 1],
+      [1, 0],
+      [3, 0],
+      [4, 1],
+      [4, 2.3],
+      [0, 6],
+      [4, 6],
+    ],
+  ],
+  "3": [
+    4,
+    [
+      [0, 0],
+      [3, 0],
+      [4, 1],
+      [4, 2.1],
+      [3.1, 3],
+      [4, 3.9],
+      [4, 5],
+      [3, 6],
+      [0, 6],
+    ],
+    [
+      [1.5, 3],
+      [3.1, 3],
+    ],
+  ],
+  "4": [
+    4,
+    [
+      [3.1, 6],
+      [3.1, 0],
+      [0, 4.1],
+      [4, 4.1],
+    ],
+  ],
+  "5": [
+    4,
+    [
+      [4, 0],
+      [0, 0],
+      [0, 2.6],
+      [3, 2.6],
+      [4, 3.6],
+      [4, 5],
+      [3, 6],
+      [1, 6],
+      [0, 5],
+      [0, 4.6],
+    ],
+  ],
+  "6": [
+    4,
+    [
+      [4, 1.4],
+      [4, 1],
+      [3, 0],
+      [1, 0],
+      [0, 1],
+      [0, 5],
+      [1, 6],
+      [3, 6],
+      [4, 5],
+      [4, 3.7],
+      [3, 2.7],
+      [0, 2.7],
+    ],
+  ],
+  "7": [
+    4,
+    [
+      [0, 0],
+      [4, 0],
+      [1.6, 6],
+    ],
+  ],
+  "8": [
+    4,
+    [
+      [1, 0],
+      [3, 0],
+      [4, 1],
+      [4, 2.1],
+      [3.1, 3],
+      [4, 3.9],
+      [4, 5],
+      [3, 6],
+      [1, 6],
+      [0, 5],
+      [0, 3.9],
+      [0.9, 3],
+      [0, 2.1],
+      [0, 1],
+      [1, 0],
+      [2, 0],
+    ],
+    [
+      [0.9, 3],
+      [3.1, 3],
+    ],
+  ],
+  "9": [
+    4,
+    [
+      [0, 4.6],
+      [0, 5],
+      [1, 6],
+      [3, 6],
+      [4, 5],
+      [4, 1],
+      [3, 0],
+      [1, 0],
+      [0, 1],
+      [0, 2.3],
+      [1, 3.3],
+      [4, 3.3],
+    ],
+  ],
+  "-": [
+    2.4,
+    [
+      [0, 3],
+      [2.4, 3],
+    ],
+  ],
+  "'": [
+    0,
+    [
+      [0, 0],
+      [0, 1],
+    ],
+  ],
+  ".": [
+    0,
+    [
+      [0, 5.9],
+      [0, 6],
+    ],
+  ],
+  "!": [
+    0,
+    [
+      [0, 0],
+      [0, 3.8],
+    ],
+    [
+      [0, 5.9],
+      [0, 6],
+    ],
+  ],
 };
 export interface Block {
   /** From the top of a letter to its foot. */
   tall: number;
   /** Squeezed to fit inside this. */
   max?: number;
+  /** And stretched out to it, up to a half wider. */
+  fill?: boolean;
   /** Stroke, on the grid of six (1.45 = heavy). */
   heavy?: number;
   /** Leaning forward (0.16 = like speed lettering). */
@@ -137,12 +612,19 @@ function widthOf(text: string, heavy: number, gap: number) {
   return Math.max(0.1, w - gap);
 }
 /** A word in block letters, centred on x, y. Each layer is a color and how far it reaches past the letters (in the canvas's own units). */
-export function blockText(c: Ctx, text: string, x: number, y: number, o: Block, layers: readonly (readonly [string, number, number?, number?])[]) {
+export function blockText(
+  c: Ctx,
+  text: string,
+  x: number,
+  y: number,
+  o: Block,
+  layers: readonly (readonly [string, number, number?, number?])[],
+) {
   const heavy = o.heavy ?? 1.45;
   const gap = o.gap ?? 0.55;
   const k = o.tall / (6 + heavy);
   const w = widthOf(text, heavy, gap) * k;
-  const squeeze = o.max && w > o.max ? o.max / w : 1;
+  const squeeze = o.max && (o.fill || w > o.max) ? Math.min(1.5, o.max / w) : 1;
   for (const [color, out, dx = 0, dy = 0] of layers) {
     c.save();
     c.translate(x + dx, y + dy);
@@ -164,7 +646,8 @@ export function blockText(c: Ctx, text: string, x: number, y: number, o: Block, 
       if (!g) continue;
       const [gw, ...lines] = g;
       c.beginPath();
-      for (const l of lines as Line[]) l.forEach(([px, py], i) => (i ? c.lineTo(at + px, py) : c.moveTo(at + px, py)));
+      for (const l of lines as Line[])
+        l.forEach(([px, py], i) => (i ? c.lineTo(at + px, py) : c.moveTo(at + px, py)));
       c.stroke();
       at += gw + heavy + gap;
     }
@@ -212,7 +695,10 @@ export function paintMarks(t: Teams): HTMLCanvasElement {
       digit(text[1] as string, 1.8);
       if (yd !== 50) {
         const s = (yd > 50 ? -1 : 1) * (left ? 1 : -1);
-        for (const [col, o] of [[TWO, 0.14], [ONE, 0]] as const) {
+        for (const [col, o] of [
+          [TWO, 0.14],
+          [ONE, 0],
+        ] as const) {
           c.fillStyle = c.strokeStyle = col;
           c.lineWidth = o * 2 * P;
           c.lineJoin = "bevel";
@@ -231,16 +717,34 @@ export function paintMarks(t: Teams): HTMLCanvasElement {
   // End-zone names, wall to wall.
   for (const far of [true, false]) {
     const word = far ? t.farName : t.nearName;
-    blockText(c, word, cv.width / 2, yOf(far ? 105 : -5), { tall: 6.9 * P, max: cv.width * 0.9, heavy: 1.75, gap: word.length > 9 ? 0.6 : 1 }, [
-      [TWO, 0.42 * P, 0, 0.3 * P],
-      [ONE, 0],
-    ]);
+    blockText(
+      c,
+      word,
+      cv.width / 2,
+      yOf(far ? 105 : -5),
+      { tall: 6.9 * P, max: cv.width * 0.9, heavy: 1.75, gap: word.length > 9 ? 0.6 : 1 },
+      [
+        [TWO, 0.42 * P, 0, 0.3 * P],
+        [ONE, 0],
+      ],
+    );
   }
   // Midfield: a shield, and the home side's letters across it.
   const [mx, my] = [cv.width / 2, yOf(50)];
   const shield = (r: number) => {
     c.beginPath();
-    for (const [x, y] of [[-1, -0.62], [-0.72, -0.9], [0.72, -0.9], [1, -0.62], [1, 0.2], [0.62, 0.72], [0, 1.02], [-0.62, 0.72], [-1, 0.2]] as const) c.lineTo(mx + x * r * 1.08, my + y * r);
+    for (const [x, y] of [
+      [-1, -0.62],
+      [-0.72, -0.9],
+      [0.72, -0.9],
+      [1, -0.62],
+      [1, 0.2],
+      [0.62, 0.72],
+      [0, 1.02],
+      [-0.62, 0.72],
+      [-1, 0.2],
+    ] as const)
+      c.lineTo(mx + x * r * 1.08, my + y * r);
     c.closePath();
   };
   c.fillStyle = TWO;
@@ -272,7 +776,11 @@ export const FAN_KINDS = 10;
  */
 export function paintFans(): HTMLCanvasElement {
   const [cv, c] = canvasOf(FAN_W * FAN_KINDS, FAN_H * 2);
-  const [S, K, A] = [(v: number) => `rgb(${v * 255},0,0)`, (v: number) => `rgb(0,${v * 255},0)`, (v: number) => `rgb(0,0,${v * 255})`];
+  const [S, K, A] = [
+    (v: number) => `rgb(${v * 255},0,0)`,
+    (v: number) => `rgb(0,${v * 255},0)`,
+    (v: number) => `rgb(0,0,${v * 255})`,
+  ];
   const INK = "#000000";
   c.lineCap = c.lineJoin = "round";
   for (let k = 0; k < FAN_KINDS; k++)
@@ -286,7 +794,10 @@ export function paintFans(): HTMLCanvasElement {
       const bare = k === 5;
       const [lit, dim] = bare ? [K(1), K(0.6)] : [S(1), S(0.52)];
       const limb = (pts: readonly (readonly [number, number])[], w: number, col: string) => {
-        for (const [style, width] of [[INK, w + 7], [col, w]] as const) {
+        for (const [style, width] of [
+          [INK, w + 7],
+          [col, w],
+        ] as const) {
           c.strokeStyle = style;
           c.lineWidth = width;
           c.beginPath();
@@ -310,12 +821,42 @@ export function paintFans(): HTMLCanvasElement {
           const mine = raised && !(k % 4 === 1 && s < 0);
           if (mine) {
             const reach = k % 3 === 0 ? 40 : 34;
-            limb([[s * 21, sh + 9], [s * 33, sh - 6], [s * reach, sh - 32]], 12, s < 0 ? K(1) : K(0.66));
-            limb([[s * 21, sh + 9], [s * 30, sh - 1]], 16, s < 0 ? lit : dim);
+            limb(
+              [
+                [s * 21, sh + 9],
+                [s * 33, sh - 6],
+                [s * reach, sh - 32],
+              ],
+              12,
+              s < 0 ? K(1) : K(0.66),
+            );
+            limb(
+              [
+                [s * 21, sh + 9],
+                [s * 30, sh - 1],
+              ],
+              16,
+              s < 0 ? lit : dim,
+            );
             ball(s * reach, sh - 36, 8, s < 0 ? K(1) : K(0.8));
           } else {
-            limb([[s * 24, sh + 10], [s * 31, sh + 34], [s * 14, sh + 47]], 12, s < 0 ? K(1) : K(0.66));
-            limb([[s * 24, sh + 10], [s * 30, sh + 26]], 16, s < 0 ? lit : dim);
+            limb(
+              [
+                [s * 24, sh + 10],
+                [s * 31, sh + 34],
+                [s * 14, sh + 47],
+              ],
+              12,
+              s < 0 ? K(1) : K(0.66),
+            );
+            limb(
+              [
+                [s * 24, sh + 10],
+                [s * 30, sh + 26],
+              ],
+              16,
+              s < 0 ? lit : dim,
+            );
           }
         }
       };
@@ -343,8 +884,16 @@ export function paintFans(): HTMLCanvasElement {
       c.fillStyle = c.strokeStyle = bare ? S(1) : A(0.95);
       c.lineWidth = 8;
       if (k % 5 === 0) c.fillRect(-30, sh + 26, 60, 12);
-      else if (k % 5 === 1) blockText(c, String([12, 7, 88, 24][k % 4]), 0, sh + 30, { tall: 27, heavy: 1.7 }, [[A(0.95), 0]]);
-      else if (k % 5 === 3) (c.beginPath(), c.moveTo(-32, sh + 14), c.lineTo(0, sh + 36), c.lineTo(32, sh + 14), c.stroke());
+      else if (k % 5 === 1)
+        blockText(c, String([12, 7, 88, 24][k % 4]), 0, sh + 30, { tall: 27, heavy: 1.7 }, [
+          [A(0.95), 0],
+        ]);
+      else if (k % 5 === 3)
+        (c.beginPath(),
+          c.moveTo(-32, sh + 14),
+          c.lineTo(0, sh + 36),
+          c.lineTo(32, sh + 14),
+          c.stroke());
       c.restore();
       if (!up) arms(false);
       // Head, big, with the shade side and a grin when he's on his feet.
@@ -358,10 +907,16 @@ export function paintFans(): HTMLCanvasElement {
       c.arc(26, top + 6, 24, 0, 7);
       c.fill();
       c.fillStyle = INK;
-      for (const s of [-1, 1]) (c.beginPath(), c.ellipse(s * 6, top + 1, 2.4, 3.6, 0, 0, 7), c.fill());
+      for (const s of [-1, 1])
+        (c.beginPath(), c.ellipse(s * 6, top + 1, 2.4, 3.6, 0, 0, 7), c.fill());
       c.beginPath();
       if (up) (c.ellipse(0, top + 9, 6.5, 5.5, 0, 0, 7), c.fill());
-      else (c.lineWidth = 2.6, (c.strokeStyle = INK), c.moveTo(-4, top + 9), c.lineTo(4, top + 9), c.stroke());
+      else
+        ((c.lineWidth = 2.6),
+          (c.strokeStyle = INK),
+          c.moveTo(-4, top + 9),
+          c.lineTo(4, top + 9),
+          c.stroke());
       c.restore();
       // Hair, caps and the rest.
       c.fillStyle = INK;
@@ -399,7 +954,8 @@ export function paintFans(): HTMLCanvasElement {
         c.lineTo(-15, top - 8);
         c.fill();
       }
-      if (k === 4) (c.fillStyle = A(0.9), c.beginPath(), c.roundRect(-22, sh - 9, 44, 12, 6), c.fill());
+      if (k === 4)
+        ((c.fillStyle = A(0.9)), c.beginPath(), c.roundRect(-22, sh - 9, 44, 12, 6), c.fill());
       // What he's holding up.
       if (up && k === 3) {
         // A foam finger.
@@ -422,7 +978,16 @@ export function paintFans(): HTMLCanvasElement {
         c.fillRect(-42, 4, 84, 26);
         c.fillStyle = S(0.8);
         for (const x of [-26, 0, 26]) (star(c, x, 17, 10), c.fill());
-      } else if (up && k === 7) limb([[-34, sh - 36], [0, sh - 44], [34, sh - 36]], 11, A(1));
+      } else if (up && k === 7)
+        limb(
+          [
+            [-34, sh - 36],
+            [0, sh - 44],
+            [34, sh - 36],
+          ],
+          11,
+          A(1),
+        );
       c.restore();
     }
   return cv;
@@ -431,7 +996,15 @@ export function paintFans(): HTMLCanvasElement {
 // ---------------------------------------------------------------- the screens
 
 /** Where each thing sits in the screens' one picture (2048 × 1024). */
-export const LED = { w: 2048, h: 1024, wall: [0, 0, 2048, 120], deck: [0, 128, 2048, 120], main: [0, 256, 1200, 440], left: [0, 704, 600, 316], right: [608, 704, 600, 316] } as const;
+export const LED = {
+  w: 2048,
+  h: 1024,
+  wall: [0, 0, 2048, 120],
+  deck: [0, 128, 2048, 120],
+  main: [0, 256, 1200, 440],
+  left: [0, 704, 600, 316],
+  right: [608, 704, 600, 316],
+} as const;
 export const WORDS = ["TOUCHDOWN", "INTERCEPTION", "FUMBLE", "SACK"] as const;
 
 /** Team colors in full: names on the walls, the big board, a mark for each side. */
@@ -452,8 +1025,24 @@ export function paintScreens(t: Teams): HTMLCanvasElement {
   };
   // Two strips: long slanted slabs, few words, lots of color.
   for (const [strip, words] of [
-    [LED.wall, [[t.homeName, t.home], ["BB SPORTS", null], [t.homeName, t.home], ["GAMEDAY", null]]],
-    [LED.deck, [["GAMEDAY", null], [t.homeName, t.home], ["BB SPORTS", null], [t.awayName, t.away]]],
+    [
+      LED.wall,
+      [
+        [t.homeName, t.home],
+        ["BB SPORTS", null],
+        [t.homeName, t.home],
+        ["GAMEDAY", null],
+      ],
+    ],
+    [
+      LED.deck,
+      [
+        ["GAMEDAY", null],
+        [t.homeName, t.home],
+        ["BB SPORTS", null],
+        [t.awayName, t.away],
+      ],
+    ],
   ] as const) {
     const [, y, w, h] = strip;
     c.save();
@@ -465,10 +1054,21 @@ export function paintScreens(t: Teams): HTMLCanvasElement {
     const seg = w / words.length;
     words.forEach(([word, bg], i) => {
       if (bg) {
-        for (const wrap of [0, -w, w]) (slab(i * seg - 26 + wrap, (i + 1) * seg + 26 + wrap, y, h, 26, accent), slab(i * seg - 8 + wrap, (i + 1) * seg + 8 + wrap, y, h, 26, css(bg)));
+        for (const wrap of [0, -w, w])
+          (slab(i * seg - 26 + wrap, (i + 1) * seg + 26 + wrap, y, h, 26, accent),
+            slab(i * seg - 8 + wrap, (i + 1) * seg + 8 + wrap, y, h, 26, css(bg)));
       }
     });
-    words.forEach(([word, bg], i) => blockText(c, word, (i + 0.5) * seg, y + h / 2 + 2, { tall: h * 0.62, max: seg * 0.8, lean: 0.16, heavy: 1.65 }, [[bg ? ink(bg) : accent, 0]]));
+    words.forEach(([word, bg], i) =>
+      blockText(
+        c,
+        word,
+        (i + 0.5) * seg,
+        y + h / 2 + 2,
+        { tall: h * 0.62, max: seg * 0.8, lean: 0.16, heavy: 1.65 },
+        [[bg ? ink(bg) : accent, 0]],
+      ),
+    );
     c.restore();
   }
   // The big board: both names in slanted slabs, one over the other.
@@ -484,12 +1084,35 @@ export function paintScreens(t: Teams): HTMLCanvasElement {
     slab(x - 60, x + w * 0.915, y + 22, h * 0.4, 34, home);
     slab(x + w * 0.07, x + w + 60, y + h * 0.56, h * 0.4, 34, "#ffffff");
     slab(x + w * 0.085, x + w + 60, y + h * 0.56, h * 0.4, 34, away);
-    blockText(c, t.homeName, x + w * 0.45, y + 26 + h * 0.2, { tall: h * 0.29, max: w * 0.76, lean: 0.16, heavy: 1.7 }, [[DARK, 9, 6, 7], [ink(t.home), 0]]);
-    blockText(c, t.awayName, x + w * 0.56, y + h * 0.765, { tall: h * 0.29, max: w * 0.76, lean: 0.16, heavy: 1.7 }, [[DARK, 9, 6, 7], [ink(t.away), 0]]);
+    blockText(
+      c,
+      t.homeName,
+      x + w * 0.45,
+      y + 26 + h * 0.2,
+      { tall: h * 0.29, max: w * 0.76, lean: 0.16, heavy: 1.7 },
+      [
+        [DARK, 9, 6, 7],
+        [ink(t.home), 0],
+      ],
+    );
+    blockText(
+      c,
+      t.awayName,
+      x + w * 0.56,
+      y + h * 0.765,
+      { tall: h * 0.29, max: w * 0.76, lean: 0.16, heavy: 1.7 },
+      [
+        [DARK, 9, 6, 7],
+        [ink(t.away), 0],
+      ],
+    );
     c.restore();
   }
   // One screen for each side: its letters on a burst of rays.
-  for (const [box, bg, mark, edge] of [[LED.left, t.home, t.mark, t.home2], [LED.right, t.home, t.mark, t.home2]] as const) {
+  for (const [box, bg, mark, edge] of [
+    [LED.left, t.home, t.mark, t.home2],
+    [LED.right, t.home, t.mark, t.home2],
+  ] as const) {
     const [x, y, w, h] = box;
     c.save();
     c.beginPath();
@@ -507,7 +1130,18 @@ export function paintScreens(t: Teams): HTMLCanvasElement {
       c.fill();
     }
     const e = lumOf(edge) > 0.9 ? DARK : css(edge);
-    blockText(c, mark, x + w / 2, y + h / 2, { tall: h * 0.62, max: w * 0.72, heavy: 1.8, lean: 0.1 }, [[DARK, 26, 8, 10], [e, 14], [ink(bg), 0]]);
+    blockText(
+      c,
+      mark,
+      x + w / 2,
+      y + h / 2,
+      { tall: h * 0.62, max: w * 0.72, heavy: 1.8, lean: 0.1 },
+      [
+        [DARK, 26, 8, 10],
+        [e, 14],
+        [ink(bg), 0],
+      ],
+    );
     c.restore();
   }
   return cv;
@@ -519,6 +1153,19 @@ export function paintWords(): HTMLCanvasElement {
   c.fillStyle = "#000";
   c.fillRect(0, 0, 1024, 512);
   c.globalCompositeOperation = "lighter";
-  WORDS.forEach((w, i) => blockText(c, `${w}!`, 512, i * 128 + 62, { tall: 84, max: 900, lean: 0.16, heavy: 1.75 }, [[TWO, 9, 5, 6], [ONE, 0]]));
+  // Every word fills its row from end to end.
+  WORDS.forEach((w, i) =>
+    blockText(
+      c,
+      `${w}!`,
+      512,
+      i * 128 + 62,
+      { tall: 88, max: 930, fill: true, lean: 0.16, heavy: 1.75 },
+      [
+        [TWO, 9, 5, 6],
+        [ONE, 0],
+      ],
+    ),
+  );
   return cv;
 }

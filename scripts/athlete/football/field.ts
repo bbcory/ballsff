@@ -1,6 +1,7 @@
 // The field and stadium from the game's own cameras (play-field.tsx: camWide and camFor), words on top as in the game.
 // football/field.html?arcade=1&w=844&h=390&d=2&tag=x&shots=pre,pocket  Pictures go to source/shots/field-<shot>-<wide|tall>-<tag>.png
 import { drawOverlay3d } from "@/components/rebuild/gameday/overlay3d";
+import { kickUnit } from "@/components/rebuild/gameday/kick-unit";
 import { Fx } from "@/components/rebuild/gameday/draw";
 import { Stage, stageReady } from "@/components/rebuild/gameday/stage3d";
 import { loadAthletes } from "@/components/rebuild/athlete/athlete";
@@ -84,6 +85,8 @@ const shots: Record<string, Shot> = {
   tackle: { sim: () => find(45, (s) => s.result.yards > 3 && !s.result.td), until: (s) => !!s.result, extra: 12 },
   def: { sim: () => make(false, 0, 7, 40), until: (s) => s.t > 1.2, onD: true },
   side: { sim: () => find(40, (s) => s.result.yards > 14), until: (s) => s.phase === "run" && s.ball.y > 6, cam: { back: 11, height: 4.2, ahead: 0, orbit: 0.9, lift: 0, pan: 0.8 } },
+  kick: { sim: () => ({ ...kickUnit("fg", 72).sim, events: [], ents: kickUnit("fg", 72).sim.ents }), cam: { fx: 20, fy: -10, back: 11, height: 8, ahead: 40, lift: tall ? 170 : 0, orbit: 0 }, toGo: 0 },
+  punt: { sim: () => ({ ...kickUnit("punt", 30).sim, events: [] }), cam: { fx: 20, fy: -6, back: 17, height: 6.5, ahead: 6, lift: 0, orbit: 0.6 }, toGo: 0 },
   intro: { sim: () => make(false, 0, 7, 30), cam: { fx: 26.65, fy: -5, back: 19.6, height: 14.6, ahead: 13, lift: 0, orbit: 0.22 } },
   bowl: { sim: () => make(false, 0, 7, 50), cam: { fx: 26.65, fy: -20, back: 44, height: 17, ahead: 40, lift: 0, orbit: 0.35, lookUp: 6 } },
 };

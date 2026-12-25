@@ -7,11 +7,17 @@ import * as THREE from "three";
 import { HALF, scatter } from "./arcade-paint";
 
 /** What every arcade shader shares: the clock, how loud the place is, the haze, the flash of a big play. */
-export type Shared = Record<"uTime" | "uHype" | "uFlash" | "uHaze" | "uDim", { value: number | THREE.Color }>;
+export type Shared = Record<
+  "uTime" | "uHype" | "uFlash" | "uHaze" | "uDim",
+  { value: number | THREE.Color }
+>;
 
 const quad = () => {
   const g = new THREE.InstancedBufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3));
+  g.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3),
+  );
   g.setIndex([0, 2, 1, 0, 3, 2]);
   return g;
 };
@@ -19,11 +25,18 @@ const quad = () => {
 class Rows {
   data: Float32Array;
   private attrs: THREE.InterleavedBuffer;
-  constructor(g: THREE.InstancedBufferGeometry, readonly max: number, readonly wide: number, names: Record<string, readonly [number, number]>, live = true) {
+  constructor(
+    g: THREE.InstancedBufferGeometry,
+    readonly max: number,
+    readonly wide: number,
+    names: Record<string, readonly [number, number]>,
+    live = true,
+  ) {
     this.data = new Float32Array(max * wide);
     this.attrs = new THREE.InstancedInterleavedBuffer(this.data, wide, 1);
     if (live) this.attrs.setUsage(THREE.DynamicDrawUsage);
-    for (const [name, [at, size]] of Object.entries(names)) g.setAttribute(name, new THREE.InterleavedBufferAttribute(this.attrs, size, at));
+    for (const [name, [at, size]] of Object.entries(names))
+      g.setAttribute(name, new THREE.InterleavedBufferAttribute(this.attrs, size, at));
   }
   send() {
     this.attrs.needsUpdate = true;
@@ -74,7 +87,13 @@ export class Rings {
   constructor(shared: Shared) {
     const at = { iAt: [0, 4], iCol: [4, 4], iKind: [8, 2] } as const;
     this.rows = new Rows(this.g, 96, 10, at);
-    const flat = new THREE.ShaderMaterial({ vertexShader: RING_VERT, fragmentShader: RING_FRAG, uniforms: shared, transparent: true, depthWrite: false });
+    const flat = new THREE.ShaderMaterial({
+      vertexShader: RING_VERT,
+      fragmentShader: RING_FRAG,
+      uniforms: shared,
+      transparent: true,
+      depthWrite: false,
+    });
     this.group.add(still(new THREE.Mesh(this.g, flat), 3));
     // A low curtain of light standing on a bright ring: it is what makes the ring look lit and not painted.
     const pos: number[] = [];
@@ -87,19 +106,39 @@ export class Rings {
     this.wg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     this.wg.setIndex(idx);
     this.walls = new Rows(this.wg, 24, 8, { iAt: [0, 4], iCol: [4, 4] });
-    const up = new THREE.ShaderMaterial({ vertexShader: WALL_VERT, fragmentShader: WALL_FRAG, uniforms: shared, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const up = new THREE.ShaderMaterial({
+      vertexShader: WALL_VERT,
+      fragmentShader: WALL_FRAG,
+      uniforms: shared,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+    });
     this.group.add(still(new THREE.Mesh(this.wg, up), 4));
   }
   begin() {
     this.n = this.m = 0;
   }
-  /** x, y in yards from the left sideline and the line of scrimmage. kind 2 = the soft dark under somebody's feet. */
+  /** (Lines are drawn firmer than asked: a covered man's red ring got lost on bright grass.) x, y in yards from the left sideline and the line of scrimmage. kind 2 = the soft dark under somebody's feet. */
   add(x: number, y: number, r: number, color: number, alpha: number, kind = 0) {
     if (this.n >= this.rows.max) return;
     _c.setHex(color, THREE.SRGBColorSpace);
-    const row = [x - HALF, 0.06 + this.n * 0.0008, -y, r, _c.r, _c.g, _c.b, Math.min(1, alpha), kind, 0];
+    const row = [
+      x - HALF,
+      0.06 + this.n * 0.0008,
+      -y,
+      r,
+      _c.r,
+      _c.g,
+      _c.b,
+      kind ? Math.min(1, alpha) : Math.min(1, alpha * 1.5),
+      kind,
+      0,
+    ];
     this.rows.data.set(row, this.n++ * this.rows.wide);
-    if (!kind && alpha >= 0.9 && r > 1 && r < 3 && this.m < this.walls.max) this.walls.data.set(row.slice(0, 8), this.m++ * this.walls.wide);
+    if (!kind && alpha >= 0.9 && r > 1 && r < 3 && this.m < this.walls.max)
+      this.walls.data.set(row.slice(0, 8), this.m++ * this.walls.wide);
   }
   end() {
     this.g.instanceCount = this.n;
@@ -151,19 +190,49 @@ export class ArcadeRibbons {
   private n = 0;
   constructor(shared: Shared) {
     this.rows = new Rows(this.g, 700, 11, { iAB: [0, 4], iCol: [4, 4], iWay: [8, 3] });
-    this.mesh = new THREE.Mesh(this.g, new THREE.ShaderMaterial({ vertexShader: LINE_VERT, fragmentShader: LINE_FRAG, uniforms: shared, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    this.mesh = new THREE.Mesh(
+      this.g,
+      new THREE.ShaderMaterial({
+        vertexShader: LINE_VERT,
+        fragmentShader: LINE_FRAG,
+        uniforms: shared,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    );
     still(this.mesh, 2);
   }
   begin() {
     this.n = 0;
   }
-  private put(x0: number, y0: number, x1: number, y1: number, w: number, color: number, alpha: number, kind: number) {
+  private put(
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    w: number,
+    color: number,
+    alpha: number,
+    kind: number,
+  ) {
     if (this.n >= this.rows.max) return;
     _c.setHex(color, THREE.SRGBColorSpace);
-    this.rows.data.set([x0 - HALF, -y0, x1 - HALF, -y1, _c.r, _c.g, _c.b, alpha, w, kind, 0.045 + this.n * 0.00001], this.n++ * 11);
+    this.rows.data.set(
+      [x0 - HALF, -y0, x1 - HALF, -y1, _c.r, _c.g, _c.b, alpha, w, kind, 0.045 + this.n * 0.00001],
+      this.n++ * 11,
+    );
   }
   seg(x0: number, y0: number, x1: number, y1: number, w: number, color: number, alpha = 1) {
-    this.path([[x0, y0], [x1, y1]], w, color, alpha);
+    this.path(
+      [
+        [x0, y0],
+        [x1, y1],
+      ],
+      w,
+      color,
+      alpha,
+    );
   }
   path(pts: [number, number][], w: number, color: number, alpha = 1, dash = 0) {
     // (Solid lines are solid: two see-through pieces would show a darker spot at every bend.)
@@ -191,7 +260,17 @@ export class ArcadeRibbons {
     const len = Math.hypot(x1 - x0, y1 - y0) || 1;
     const [ux, uy] = [(x1 - x0) / len, (y1 - y0) / len];
     const a = alpha > 0.7 ? 1 : alpha;
-    for (const s of [-a, a]) this.put(x1 - ux * size * 0.15, y1 - uy * size * 0.15, x1 + ux * size * 1.05, y1 + uy * size * 1.05, size * 1.55, color, s, 1);
+    for (const s of [-a, a])
+      this.put(
+        x1 - ux * size * 0.15,
+        y1 - uy * size * 0.15,
+        x1 + ux * size * 1.05,
+        y1 + uy * size * 1.05,
+        size * 1.55,
+        color,
+        s,
+        1,
+      );
   }
   /** The line of scrimmage or the line to gain, sideline to sideline. */
   across(y: number, color: number) {
@@ -222,9 +301,18 @@ export class ArcadeSparks {
   private next = 0;
   private r = scatter(41);
   private g = new THREE.BufferGeometry();
-  constructor(shared: Shared, private high: { value: number }) {
-    this.g.setAttribute("position", new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
-    this.g.setAttribute("aLook", new THREE.BufferAttribute(this.look, 4).setUsage(THREE.DynamicDrawUsage));
+  constructor(
+    shared: Shared,
+    private high: { value: number },
+  ) {
+    this.g.setAttribute(
+      "position",
+      new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage),
+    );
+    this.g.setAttribute(
+      "aLook",
+      new THREE.BufferAttribute(this.look, 4).setUsage(THREE.DynamicDrawUsage),
+    );
     this.points = new THREE.Points(
       this.g,
       new THREE.ShaderMaterial({
@@ -241,7 +329,17 @@ export class ArcadeSparks {
     );
     still(this.points, 5);
   }
-  emit(x: number, y: number, z: number, vx: number, vy: number, vz: number, color: number, life: number, grav: number) {
+  emit(
+    x: number,
+    y: number,
+    z: number,
+    vx: number,
+    vy: number,
+    vz: number,
+    color: number,
+    life: number,
+    grav: number,
+  ) {
     const i = this.next;
     this.next = (this.next + 1) % this.N;
     this.pos.set([x, y, z], i * 3);
@@ -251,13 +349,32 @@ export class ArcadeSparks {
     this.life[i] = this.max[i] = life;
     this.grav[i] = grav;
   }
-  burst(x: number, y: number, z: number, count: number, speed: number, color: number, life: number, grav: number) {
+  burst(
+    x: number,
+    y: number,
+    z: number,
+    count: number,
+    speed: number,
+    color: number,
+    life: number,
+    grav: number,
+  ) {
     for (let k = 0; k < count; k++) {
       const a = this.r() * Math.PI * 2;
       const u = this.r() * 2 - 1;
       const q = Math.sqrt(1 - u * u);
       const sp = speed * (0.45 + this.r() * 0.75);
-      this.emit(x, y, z, Math.cos(a) * q * sp, u * sp, Math.sin(a) * q * sp, color, life * (0.6 + this.r() * 0.6), grav);
+      this.emit(
+        x,
+        y,
+        z,
+        Math.cos(a) * q * sp,
+        u * sp,
+        Math.sin(a) * q * sp,
+        color,
+        life * (0.6 + this.r() * 0.6),
+        grav,
+      );
     }
   }
   step(dt: number) {
@@ -278,7 +395,8 @@ export class ArcadeSparks {
         this.pos[o + k] = this.pos[o + k]! + this.vel[o + k]! * dt;
       }
       // They shrink away; they don't fade.
-      if (nl < this.max[i]! * 0.5) this.look[i * 4 + 3] = this.look[i * 4 + 3]! * (1 - Math.min(0.5, dt * 5));
+      if (nl < this.max[i]! * 0.5)
+        this.look[i * 4 + 3] = this.look[i * 4 + 3]! * (1 - Math.min(0.5, dt * 5));
     }
     (this.g.getAttribute("position") as THREE.BufferAttribute).needsUpdate = true;
     (this.g.getAttribute("aLook") as THREE.BufferAttribute).needsUpdate = true;
@@ -327,35 +445,110 @@ export class Party {
   private meshes: THREE.Mesh[];
   constructor(shared: Shared) {
     this.paper = new Rows(this.cg, 520, 11, { iAt: [0, 4], iVel: [4, 4], iCol: [8, 3] });
-    this.puffs = new Rows(this.pg, 160, 15, { iAt: [0, 4], iVel: [4, 4], iCol: [8, 4], iLife: [12, 3] });
+    this.puffs = new Rows(this.pg, 160, 15, {
+      iAt: [0, 4],
+      iVel: [4, 4],
+      iCol: [8, 4],
+      iLife: [12, 3],
+    });
     this.paper.data.fill(-999);
     this.puffs.data.fill(-999);
-    const c = new THREE.Mesh(this.cg, new THREE.ShaderMaterial({ vertexShader: CONFETTI_VERT, fragmentShader: "varying vec3 vCol; void main() { gl_FragColor = vec4( vCol, 1.0 ); }", uniforms: shared, side: THREE.DoubleSide }));
-    const p = new THREE.Mesh(this.pg, new THREE.ShaderMaterial({ vertexShader: PUFF_VERT, fragmentShader: PUFF_FRAG, uniforms: shared, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    const c = new THREE.Mesh(
+      this.cg,
+      new THREE.ShaderMaterial({
+        vertexShader: CONFETTI_VERT,
+        fragmentShader: "varying vec3 vCol; void main() { gl_FragColor = vec4( vCol, 1.0 ); }",
+        uniforms: shared,
+        side: THREE.DoubleSide,
+      }),
+    );
+    const p = new THREE.Mesh(
+      this.pg,
+      new THREE.ShaderMaterial({
+        vertexShader: PUFF_VERT,
+        fragmentShader: PUFF_FRAG,
+        uniforms: shared,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    );
     this.meshes = [still(c, 0) as THREE.Mesh, still(p, 4) as THREE.Mesh];
     this.group.add(...this.meshes);
   }
   /** `count` bits of paper thrown from x, y, z (scene yards) toward vx, vy, vz, `wide` apart, over `over` seconds. */
-  confetti(now: number, count: number, at: readonly [number, number, number], vel: readonly [number, number, number], wide: number, colors: readonly THREE.Color[], over = 0.25, spread = 5) {
+  confetti(
+    now: number,
+    count: number,
+    at: readonly [number, number, number],
+    vel: readonly [number, number, number],
+    wide: number,
+    colors: readonly THREE.Color[],
+    over = 0.25,
+    spread = 5,
+  ) {
     const r = this.r;
     for (let i = 0; i < count; i++) {
       const c = colors[Math.floor(r() * colors.length)]!;
       const j = () => (r() - 0.5) * 2;
-      this.paper.data.set([at[0] + j() * wide, at[1] + j() * wide * 0.25, at[2] + j() * wide, now + r() * over, vel[0] + j() * spread, vel[1] + j() * spread * 0.8, vel[2] + j() * spread, r(), c.r, c.g, c.b], this.nc * 11);
+      this.paper.data.set(
+        [
+          at[0] + j() * wide,
+          at[1] + j() * wide * 0.25,
+          at[2] + j() * wide,
+          now + r() * over,
+          vel[0] + j() * spread,
+          vel[1] + j() * spread * 0.8,
+          vel[2] + j() * spread,
+          r(),
+          c.r,
+          c.g,
+          c.b,
+        ],
+        this.nc * 11,
+      );
       this.nc = (this.nc + 1) % this.paper.max;
     }
     this.until[0] = now + over + 7.6;
     this.paper.send();
   }
   /** Dust off the grass, and clods of it when `clods` is more than zero. */
-  dust(now: number, x: number, z: number, count: number, size: number, clods = 0, way: readonly [number, number] = [0, 0], tint = 0xf3e3b4) {
+  dust(
+    now: number,
+    x: number,
+    z: number,
+    count: number,
+    size: number,
+    clods = 0,
+    way: readonly [number, number] = [0, 0],
+    tint = 0xf3e3b4,
+  ) {
     const r = this.r;
     for (let i = 0; i < count + clods; i++) {
       const clod = i >= count;
       const a = r() * Math.PI * 2;
       const sp = (clod ? 2.2 : 3) * size * (0.5 + r());
       _c.setHex(clod ? (r() > 0.4 ? 0x3fbf52 : 0x8a5a2c) : tint, THREE.SRGBColorSpace);
-      this.puffs.data.set([x + Math.cos(a) * 0.3, clod ? 0.1 : 0.3, z + Math.sin(a) * 0.3, now + r() * 0.05, Math.cos(a) * sp + way[0], clod ? 3.5 + r() * 4 : 0.6 + r() * 1.1, Math.sin(a) * sp + way[1], r(), _c.r, _c.g, _c.b, 0.82, clod ? 0.6 + r() * 0.25 : 0.4 + r() * 0.25, clod ? 0.09 + r() * 0.09 : size * (0.26 + r() * 0.24), clod ? 1 : 0], this.np * 15);
+      this.puffs.data.set(
+        [
+          x + Math.cos(a) * 0.3,
+          clod ? 0.1 : 0.3,
+          z + Math.sin(a) * 0.3,
+          now + r() * 0.05,
+          Math.cos(a) * sp + way[0],
+          clod ? 3.5 + r() * 4 : 0.6 + r() * 1.1,
+          Math.sin(a) * sp + way[1],
+          r(),
+          _c.r,
+          _c.g,
+          _c.b,
+          0.82,
+          clod ? 0.6 + r() * 0.25 : 0.4 + r() * 0.25,
+          clod ? 0.09 + r() * 0.09 : size * (0.26 + r() * 0.24),
+          clod ? 1 : 0,
+        ],
+        this.np * 15,
+      );
       this.np = (this.np + 1) % this.puffs.max;
     }
     this.until[1] = now + 1;
