@@ -11,11 +11,14 @@ import { autoDepth, lineupFrom } from "@/lib/rebuild/depth";
 import { newSave, rosterOf } from "@/lib/rebuild/season";
 import { PASS_PLAYS, RUN_PLAYS } from "@/lib/rebuild/play/design";
 import { botStep, cpuCarry, PlaySim } from "@/lib/rebuild/play/sim";
+// @ts-expect-error made by vite.lab.config.ts out of play-field.tsx
+import { camFor } from "virtual:football-cam";
 const q = new URLSearchParams(location.search);
 const [W, H, D] = [Number(q.get("w") ?? 844), Number(q.get("h") ?? 390), Number(q.get("d") ?? 2)];
 const tall = H > W;
 const tag = q.get("tag") ?? "x";
 (globalThis as any).__KEEP = true;
+(globalThis as any).__HOUR = q.get("hour") ?? undefined;
 (globalThis as any).__LOOK = Number(q.get("tier") ?? 0);
 const pack = await (await fetch("/rebuild-data/nfl.v7.json")).json();
 await Promise.all([loadAthletes("nfl"), loadHero(1, true), loadHero(2, true)]);
@@ -34,6 +37,8 @@ const KITS: Record<string, any> = {
   blue: { oc: "#1d3f8f", oc2: "#f2c230", dc: "#7a1230", ez: "#7a1230", ezName: "Washington", own: { c: "#1d3f8f", name: "Los Angeles" }, mid: { c: "#1d3f8f", ab: "LA" }, abs: ["LA", "WAS"] },
   green: { oc: "#0b5c3b", oc2: "#ffffff", dc: "#e2661a", ez: "#e2661a", ezName: "Denver", own: { c: "#0b5c3b", name: "New York" }, mid: { c: "#0b5c3b", ab: "NY" }, abs: ["NY", "DEN"] },
   black: { oc: "#15171c", oc2: "#c9ced6", dc: "#0f7f8c", ez: "#15171c", ezName: "Las Vegas", own: { c: "#0f7f8c", name: "Miami" }, mid: { c: "#15171c", ab: "LV" }, abs: ["LV", "MIA"], swap: false },
+  sea: { oc: "#1c2b4a", oc2: "#69be28", dc: "#c8102e", ez: "#c8102e", ezName: "Kansas", own: { c: "#1c2b4a", name: "Seattle" }, mid: { c: "#1c2b4a", ab: "SEA" }, abs: ["SEA", "KAN"] },
+  red: { oc: "#c8102e", oc2: "#ffb612", dc: "#1d3f8f", ez: "#1d3f8f", ezName: "Buffalo", own: { c: "#c8102e", name: "Kansas" }, mid: { c: "#c8102e", ab: "KAN" }, abs: ["KAN", "BUF"] },
   bare: { oc: "#1d3f8f", oc2: "#f2c230", dc: "#7a1230", ez: "#1d3f8f", ezName: "HOME" },
 };
 const kit = KITS[q.get("kit") ?? "blue"];
@@ -147,5 +152,69 @@ sheet.width = cols * W;
 sheet.height = Math.ceil(small.length / cols) * H;
 small.forEach((b, i) => sheet.getContext("2d")!.drawImage(b, (i % cols) * W, Math.floor(i / cols) * H));
 await fetch(`/shot?name=field-sheet-${tall ? "tall" : "wide"}-${tag}`, { method: "POST", body: await new Promise<Blob>((ok) => sheet.toBlob((x) => ok(x!))) });
-(window as any).bench = { st, shoot, time, costs, shots };
+/**
+ * Runs to the end from the game's own camera: how much of the man with the ball other men cover, worst moment first.
+ * bench.runs(n, onD) -> [{ run, frame, cover, phase }]; then bench.still(run, frame, name, onD) draws that moment.
+ */
+const playOut = (k: number, onD: boolean, each: (s: any, f: number) => boolean | void, draws = false) => {
+  const los = [20, 35, 45, 60, 75, 30][k % 6]!, sim = make(k % 4 !== 3, k % (k % 4 === 3 ? 8 : 12), k * 7 + 3, los);
+  const eye = st.look, draw = eye.render.bind(eye);
+  eye.render = () => undefined;
+  let f = 0, over: any;
+  const step = (snap = false) => {
+    clock += 1 / 60;
+    st.events(sim, sim.events.splice(0));
+    const want = camFor(sim, onD, 0, H, !tall);
+    st.aim(want, 1 / 60, snap);
+    over = { clock, shake: 0, toGo: 10, side: onD ? "d" : "o" };
+    st.frame(sim, kit, over, 1 / 60);
+  };
+  for (let i = 0; i < 20; i++) step(i === 0);
+  sim.snap();
+  for (let i = 0, end = 0; i < 1500 && end < 75; i++) {
+    sim.phase === "run" && sim.o.play.kind === "pass" ? cpuCarry(sim) : botStep(sim);
+    sim.step();
+    if (sim.result) end++;
+    step();
+    if (each(sim, f++)) break;
+  }
+  eye.render = draw;
+  if (draws) step();
+  return over;
+};
+const covered = (s: any) => {
+  const c = s.byId.get(s.ball.held);
+  if (!c || !(s.phase === "run" || s.phase === "done" || s.phase === "ret") || s.result?.td) return -1;
+  const eye = st.camera.position, V = eye.constructor, me = st.rigs.get(c.id).root.position;
+  const lie = c.pose === "down";
+  let hid = 0;
+  const pts = [0.5, 1.2, 1.9, 2.6].flatMap((h) => [-0.5, 0, 0.5].map((x) => new V(me.x + x, lie ? Math.min(h, 0.9) : h, me.z)));
+  for (const p of pts) {
+    const d = p.clone().sub(eye), L = d.length();
+    d.normalize();
+    for (const e of s.ents) {
+      if (e === c) continue;
+      const r = st.rigs.get(e.id).root.position, tallNow = e.pose === "down" ? 0.8 : 2.9, big = /^(OL|DL)/.test(e.role) ? 0.95 : 0.7;
+      // Closest the line of sight comes to him, on the ground, and how high it is there.
+      const t = ((r.x - eye.x) * d.x + (r.z - eye.z) * d.z) / (d.x * d.x + d.z * d.z), y = eye.y + d.y * t;
+      if (t > 0.5 && t < L - 0.9 && Math.hypot(eye.x + d.x * t - r.x, eye.z + d.z * t - r.z) < big && y < tallNow && y > 0) { hid++; break; }
+    }
+  }
+  return hid / pts.length;
+};
+const runs = (n = 12, onD = false) => Array.from({ length: n }, (_, k) => {
+  let best = { run: k, frame: -1, cover: -1, phase: "", y: 0 }, sum = 0, m = 0, bad = 0;
+  playOut(k, onD, (s, f) => { const c = covered(s); if (c < 0 || (s.phase === "run" && s.ball.y < 1.5)) return; sum += c; m++; if (c > 0.5) bad++; if (c > best.cover) best = { run: k, frame: f, cover: +c.toFixed(2), phase: s.phase, y: +s.ball.y.toFixed(1) }; });
+  return { ...best, play: k % 4 === 3 ? "pass" : "run", mean: +(sum / Math.max(1, m)).toFixed(2), badFrames: bad };
+});
+const still = async (k: number, frame: number, name: string, onD = false) => {
+  let sim: any;
+  const over = playOut(k, onD, (s, f) => ((sim = s), f >= frame), true);
+  oc.setTransform(D, 0, 0, D, 0, 0);
+  drawOverlay3d(oc, st, W, H, sim, kit, over);
+  g.drawImage(cv, 0, 0, W * D, H * D);
+  g.drawImage(ov, 0, 0);
+  await fetch(`/shot?name=${name}`, { method: "POST", body: await new Promise<Blob>((ok) => out.toBlob((x) => ok(x!))) });
+};
+(window as any).bench = { st, runs, still, shoot, time, costs, shots };
 document.title = "done";
