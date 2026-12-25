@@ -19,7 +19,7 @@ UPS = (-0.9, -0.5, 0.1)
 
 def more(C):
     o = {}
-    F = lambda **k: finish(C, None, **k)
+    F = lambda **k: k  # (drawn in make(), once it has a name)
     two = lambda *keys, until: dict(right=(list(keys), until), left=(list(keys), until))
     flat = lambda E, *k: [(0, 0, 0, 0), *k, (E, 0, 0, 0)]
     # both hands, one knee driven up into whoever is there
