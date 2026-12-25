@@ -1046,7 +1046,8 @@ float inkOf( int n, float u, float v, float wide, bool down ) {
   vec4 A = inkA[ n ], B = inkB[ n ]; int k = int( A.x );
   if ( k == 1 ) return v < B.x || v > B.y ? 0.0 : tat( int( A.w ), u, v );
   if ( k == 3 ) { vec2 p = vec2( ( fract( u + 0.5 ) - 0.5 ) * wide, down ? v - B.x : B.x - v ) / B.w; return flash( int( A.w ), p, B.w ).x; }
-  if ( v < B.x || v > B.y ) return 0.0;
+  // (Bare skin until the sheet of drawings is there: shading alone is only a smudge.)
+  if ( v < B.x || v > B.y || textureSize( flashT, 0 ).x < 2 ) return 0.0;
   vec2 f = piece( n, A, B, u, v, wide, down, 0 ); if ( k == 4 ) return f.x;
   // A sleeve is full: big drawings, small ones between them, and shading in whatever skin is left, right down to the cuff.
   vec2 g = piece( n, A, B, u, v, wide, down, 1 ); int bg = int( A.z );
@@ -1333,7 +1334,7 @@ function bodyMat(
         "{ float rim = smoothstep( 0.58, 0.84, 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ) ) * ( 0.3 + 0.7 * saturate( normal.y + 0.25 ) ); outgoingLight += ( diffuseColor.rgb * 0.75 + 0.07 ) * rim * 0.6 * rimK; }\n#include <opaque_fragment>",
       );
   };
-  m.customProgramCacheKey = () => "arcade-4";
+  m.customProgramCacheKey = () => "arcade-5";
   return m;
 }
 /** Two colors too close to tell apart at the edge of a letter. */
