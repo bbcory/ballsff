@@ -35,7 +35,7 @@ for (let p = 0; p < n; p++) {
     // The ball may not jump either (yards in a frame).
     if (bw && check) { const d = bw.distanceTo(st.ball.position); if (d > 0.75) { const k = `ball ${sim.ball.air ? "in the air" : sim.ball.held ? "held" : "loose"}`; pops[k] = (pops[k] ?? 0) + 1; { const r = st.rigs.get(sim.ball.held); ballWorst.push(`${k} ${d.toFixed(2)} play ${p} t ${sim.t.toFixed(2)} ${ev.join(",")}${r ? ` ${sim.phase} doing ${r.doing || "-"} ${r.through?.toFixed(2)} gather ${r.gather?.toFixed(2)} ball ${[st.ball.position, r.hand, r.hands, r.root.position].map((v: any) => v.toArray().map((x: number) => x.toFixed(1)).join(" ")).join(" | ")}${st.hop ? " hop" : ""}${st.freed ? " freed" : ""}` : ""}`); }; } } bw = st.ball.position.clone();
     for (const e of sim.ents) {
-      const r = st.rigs.get(e.id), A = r.ath; r.root.updateMatrixWorld(true);
+      const r = st.rigs.get(e.id); if (!r) continue; const A = r.ath; r.root.updateMatrixWorld(true); // (They are made a few a picture.)
       const id = r.doing ?? "";
       if (id && lastOf.get(e.id) !== id + r.nth) { lastOf.set(e.id, id + r.nth); seen[id] = (seen[id] ?? 0) + 1; }
       if (!id) lastOf.delete(e.id);

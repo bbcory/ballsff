@@ -2,6 +2,7 @@
 // BB Players/animations/source/football/shots/<to>/. Without `to` it lays pictures out in one sheet (&sheet=name saves it).
 // &post=1 only from the whistle on. &catch=1 only from just before the ball gets there.
 // &who=qb|ball|<role>, &a= round him, &b= back, &y= height, &from=/&len= seconds after the snap, &g= frames between pictures.
+import * as THREE from "three";
 import { Stage } from "@/components/rebuild/gameday/stage3d";
 import { loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { makeRng } from "@/lib/games/rng";
@@ -49,6 +50,24 @@ const knock = (e: string[]) => {
 const step = () => { if (!sim.result) press(); if (!sim.result) (sim.phase === "run" && sim.qb.id !== sim.ball.held && !N("r", 0) ? cpuCarry(sim) : botStep(sim)); sim.step(); const e = sim.events.splice(0) as string[]; knock(e); if (e.length) { const R = (st as any).rigs; queueMicrotask(() => { for (const x of sim.ents) { const r = R.get(x.id); if (r?.doing && r.through < 0.03 && r.__l !== r.nth) { r.__l = r.nth; log.push(`   ${x.role} ${r.doing}`); } } }); } log.push(...e.map((x) => `${sim.t?.toFixed(2)} ${x}`)); draw(e); };
 const log: string[] = [];
 (globalThis as any).log = log;
+// &measure=1 from the whistle on, in the log: how low the skin of the man who was hit comes (yards over the grass), how low his hitter's, and
+// where the ball is: how far from each hand and from his chest (yards).
+const at = new THREE.Vector3(), to3 = new THREE.Vector3();
+const lowest = (r: any) => {
+  let y = 9, part = "";
+  r.root.traverse((m: any) => {
+    if (!m.isSkinnedMesh || !m.visible) return;
+    for (let i = 0; i < m.geometry.attributes.position.count; i += 3) { m.getVertexPosition(i, at); at.applyMatrix4(m.matrixWorld); if (at.y < y) { y = at.y; part = m.name || m.type; } }
+  });
+  return `${y.toFixed(3)} ${part}`;
+};
+const measure = (n: number) => {
+  const res = sim.result, r = (st as any).rigs.get(res?.target ?? sim.ball.held) ?? (st as any).rigs.get(sim.qb.id), b = res?.by && (st as any).rigs.get(res.by);
+  if (!r) return;
+  r.root.updateMatrixWorld(true);
+  const ball = (st as any).ball, B = ball.getWorldPosition(new THREE.Vector3()), off = (k: number) => r.ath.bones[k].getWorldPosition(to3).distanceTo(B).toFixed(2);
+  log.push(`M ${(n / 60).toFixed(2)}s ${r.doing || "-"} ${r.through?.toFixed(2)} | low ${lowest(r)} hips ${r.ath.bones[0].getWorldPosition(to3).y.toFixed(2)} | hitter ${b ? `${b.doing} low ${lowest(b)}` : "-"} | ball ${ball.visible ? "seen" : "HIDDEN"} held ${sim.ball.held ?? "-"} arm ${r.ballArm} flip ${r.own?.flip ?? "-"} left hand ${off(9)} right hand ${off(15)} chest ${off(2)} high ${B.y.toFixed(2)} H ${r.ath.H.toFixed(2)}`);
+};
 const plays = (q.get("plays") ?? `${N("r", 0)}.${N("p", 0)}.${N("s", 7)}`).split(",").map((x) => x.split(".").map(Number));
 const to = q.get("to"), from = N("from", -0.3), len = N("len", 5);
 let k = 0; const pics: ImageBitmap[] = [];
@@ -58,7 +77,7 @@ for (const [r, p, s] of plays) {
   if (from < 0) for (let i = 0; i < -from * 60; i++) { draw([]); if (to && i % 2) await post(cv, `${to}/${String(k++).padStart(5, "0")}`); }
   sim.snap();
   let end = 0;
-  for (let i = 0; i < len * 60 && end < N("after", 1.6) * 60; i++) { step(); if (sim.result) end++; if (i / 60 < from || (q.get("post") && !sim.result)) continue; if (q.get("catch") && !(sim.result || (sim.ball.air ? sim.ball.air.dur - sim.ball.air.t < 0.75 : sim.phase === "run"))) continue; if (to ? i % 2 : i % N("g", 8) === 0) { if (to) await post(cv, `${to}/${String(k++).padStart(5, "0")}`); else pics.push(await createImageBitmap(cv)); } }
+  for (let i = 0; i < len * 60 && end < N("after", 1.6) * 60; i++) { step(); if (sim.result) { end++; if (q.get("measure") && end % 4 === 1) measure(end); } if (i / 60 < from || (q.get("post") && !sim.result)) continue; if (q.get("catch") && !(sim.result || (sim.ball.air ? sim.ball.air.dur - sim.ball.air.t < 0.75 : sim.phase === "run"))) continue; if (to ? i % 2 : i % N("g", 8) === 0) { if (to) await post(cv, `${to}/${String(k++).padStart(5, "0")}`); else pics.push(await createImageBitmap(cv)); } }
 }
 if (!to) { const c = N("c", 6), n = N("n", 24), o = document.createElement("canvas"); o.width = c * W; o.height = Math.ceil(Math.min(n, pics.length) / c) * H; const x = o.getContext("2d")!; pics.slice(0, n).forEach((m, i) => x.drawImage(m, (i % c) * W, Math.floor(i / c) * H)); cv.style.display = "none"; document.body.append(o); if (q.get("sheet")) await post(o, q.get("sheet")!); }
 document.title = `done ${k}`;

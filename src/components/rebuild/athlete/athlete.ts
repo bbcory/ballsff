@@ -591,6 +591,8 @@ const _k5 = new THREE.Vector3();
 const OUT_FAST = 20;
 const _km = new THREE.Matrix4();
 const _m3 = new THREE.Matrix3();
+/** How high the arcade man's hips are when he lies on the grass and his back just touches it (heights). */
+const LYING = 0.113;
 const NO_HANDS = [false, false] as const;
 
 export interface Going {
@@ -1103,6 +1105,8 @@ export class Athlete {
     for (const s of [0, 1] as const) if (this.grip[s]! > 0.01) q(s ? BI.fingn : BI.fingp).slerp(_q.setFromAxisAngle(CURL[s], 0.85), this.grip[s]!);
     if (this.digits.length) this.fingers(snap ? 1 : 1 - Math.exp(-16 * dt));
     const hip = bones[0]!.position.set(P[h]!, (this.grounded ? Math.min(P[h + 1]!, 0.562) : P[h + 1]!) + this.lift, P[h + 2]!);
+    // (Falls are worked out on bare bones: the arcade man is thicker, and lying down he would be a hand deep in the grass.)
+    if (this.solid && this.ground) hip.y = Math.max(hip.y, LYING);
     const free = 1 - (this.one?.k ?? 0) * (this.one?.top ? this.below : 1);
     // Hips turn the way he runs; the trunk turns back.
     if (Math.abs(this.twist) > 0.01) {

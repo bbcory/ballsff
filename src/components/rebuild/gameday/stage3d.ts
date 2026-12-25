@@ -752,7 +752,8 @@ export class Rig {
     this.face = heading;
     this.risen = true;
     this.fall = 0;
-    this.show(face ? (quick ? "upQuick" : "upFront") : (after ?? "upBack"), { ground: { x, y, face: heading }, in: arcadeFootball() ? (speed > 1 ? 0.24 : quick && face ? 0.36 : 0.48) : 0.32, out: 0.3, speed: speed * (quick ? 1 : 0.95 + (this.seed % 7) * 0.04) });
+    // (Arcade: as quick as the shape he lay in is let go of (Athlete.play), or for a moment he is half standing: his hips hopped off the grass.)
+    this.show(face ? (quick ? "upQuick" : "upFront") : (after ?? "upBack"), { ground: { x, y, face: heading }, in: arcadeFootball() ? 0.12 : 0.32, out: 0.3, speed: speed * (quick ? 1 : 0.95 + (this.seed % 7) * 0.04) });
   }
   /** Where his chest is (scene). */
   chest(out: THREE.Vector3) {
