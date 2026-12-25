@@ -25,5 +25,5 @@ export default defineConfig({
   root: fileURLToPath(new URL(".", import.meta.url)),
   publicDir: fileURLToPath(new URL("../../public", import.meta.url)),
   resolve: { alias: { "@": fileURLToPath(new URL("../../src", import.meta.url)) } },
-  server: { fs: { strict: false }, host: "127.0.0.1" },
+  server: { fs: { strict: false }, host: "127.0.0.1", watch: { ignored: (f: string) => /node_modules|[\/]\.git|[\/](source|places)[\/]/.test(f) || /[\/]public[\/](?!rebuild-data($|[\/](look-)?arcade))/.test(f.replace(/$/, "")) } },
 });

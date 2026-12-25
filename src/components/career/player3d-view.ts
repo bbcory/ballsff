@@ -4,6 +4,7 @@
  * it's on screen, thrown away when it isn't.
  */
 import * as THREE from "three";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { CareerPlayer, CareerSport } from "@/lib/career/contract";
 import type { LookPatch } from "@/lib/rebuild/nba/play/appearance";
@@ -74,6 +75,8 @@ function entOf(v: ViewOf): Ent {
 /** Where the camera looks and how close, by what is being edited: height as a share of his, distance in heights. */
 const SHOTS: Record<Shot, [number, number]> = { full: [0.53, 2.75], head: [0.905, 0.62], face: [0.915, 0.46], body: [0.7, 1.5], feet: [0.2, 1.35] };
 
+/** The arcade man's head is bigger and higher. */
+const ARCADE_SHOTS: Record<Shot, [number, number]> = { full: [0.555, 2.78], head: [0.952, 1.02], face: [0.955, 0.82], body: [0.76, 1.62], feet: [0.17, 1.35] };
 const _hd = new THREE.Vector3();
 
 export class PlayerView {
@@ -97,6 +100,9 @@ export class PlayerView {
   private seq = 0;
   private midX = 0;
   private dead = false;
+  private readonly arcade = arcadeOn();
+  /** Just changed: he gives a little hop (arcade). */
+  private pop = 1;
   /** Football: the body in pads under his own head. */
   private pads: { own: { dispose(): void }[]; undress?: void | (() => void) } | null = null;
 
@@ -122,7 +128,13 @@ export class PlayerView {
     this.key.target.position.set(0, 3.4, 0);
     this.sideA.position.set(-7, 6, -6);
     this.sideB.position.set(7, 5, -6);
-    const front = new THREE.DirectionalLight(0xfff6ea, 0.5);
+    if (this.arcade) {
+      // Bright and simple: a strong warm key and hard color on both shoulders.
+      this.key.intensity = 205;
+      this.sideA.intensity = 3.4;
+      this.sideB.intensity = 2.8;
+    }
+    const front = new THREE.DirectionalLight(0xfff6ea, this.arcade ? 0.8 : 0.5);
     front.position.set(-2, 6, 10);
     this.scene.add(this.key, this.key.target, this.sideA, this.sideB, front);
     const floor = new THREE.Mesh(new THREE.CircleGeometry(5, 48), new THREE.ShadowMaterial({ opacity: 0.5 }));
@@ -138,7 +150,7 @@ export class PlayerView {
     const n = ++this.seq;
     if (this.rig) await new Promise((ok) => requestAnimationFrame(ok));
     if (this.dead || n !== this.seq) return;
-    await Promise.all([loadAthletes("nba"), v.sport === "nfl" ? loadAthletes("nfl") : null, loadHero(0).catch(() => undefined)]);
+    await Promise.all([loadAthletes("nba"), v.sport === "nfl" ? loadAthletes("nfl") : null, loadHero(0, v.sport === "nfl").catch(() => undefined)]);
     if (this.dead || n !== this.seq) return;
     const team: TeamLook = { body: v.colors.c, edge: v.colors.c2, ink: ink(v.colors.c), word: v.colors.word };
     const ent = entOf(v);
@@ -156,6 +168,7 @@ export class PlayerView {
       if (!modern) dress(rig.skin.geometry, v.wear ?? {}, { H: rig.H, reach: 1, righty: v.look.hand !== "left" });
       rig.finishStanding();
     }
+    if (this.arcade && this.clock > 0.5) this.pop = 0;
     this.fresh = true;
     rig.root.traverse((o) => ((o.castShadow = true), (o.frustumCulled = false)));
     this.scene.add(holder);
@@ -257,7 +270,7 @@ export class PlayerView {
     this.fresh = false;
   }
   look(at: Shot) {
-    this.to = SHOTS[at];
+    this.to = (this.arcade ? ARCADE_SHOTS : SHOTS)[at];
     if (at === "head") this.turnTo = 0.42;
     if (at === "face") this.turnTo = 0.22;
   }
@@ -282,12 +295,17 @@ export class PlayerView {
     this.turn += (this.turnTo - this.turn) * k;
     this.at = [this.at[0] + (this.to[0] - this.at[0]) * k, this.at[1] + (this.to[1] - this.at[1]) * k];
     this.stand(dt);
+    if (this.pop < 1) {
+      this.pop = Math.min(1, this.pop + dt * 3.2);
+      const p = Math.sin(this.pop * Math.PI * 2) * (1 - this.pop) * 0.05;
+      this.rig.root.scale.set(1 - p * 0.6, 1 + p, 1 - p * 0.6);
+    }
     const H = this.rig.H;
     // Tall and narrow screens need more room to fit his shoulders than his height.
     const wide = Math.max(1, 0.62 / this.cam.aspect);
     const d = this.at[1] * H * (this.at[1] > 2 ? Math.max(1, wide * 0.86) : wide);
     // Close up, the camera stays on his face as he shifts about.
-    const near = Math.max(0, Math.min(1, (0.95 - this.at[1]) / 0.3));
+    const near = Math.max(0, Math.min(1, ((this.arcade ? 1.3 : 0.95) - this.at[1]) / 0.3));
     const x = near && this.rig.body ? this.rig.body.headAnchor.getWorldPosition(_hd).x * near : 0;
     this.midX += (x - this.midX) * Math.min(1, dt * 5);
     this.cam.position.set(this.midX, this.at[0] * H + (this.at[1] > 2 ? H * 0.06 : 0), d);

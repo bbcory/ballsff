@@ -17,7 +17,7 @@ export function FourthBackdrop({ kit, yl }: { kit: Kit; yl: number }) {
     let st: Stage | null = null;
     let raf = 0;
     const { sim } = kickUnit("punt", yl);
-    void import("./stage3d").then((m) => {
+    void import("./stage3d").then((m) => m.stageReady().then(() => m)).then((m) => {
       if (dead || !m.canStage()) return;
       st = new m.Stage(cv);
       let prev = performance.now();

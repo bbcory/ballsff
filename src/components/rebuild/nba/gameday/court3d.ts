@@ -18,6 +18,8 @@ import { Arena } from "./arena3d";
 import { Fx } from "./fx3d";
 import { newPicture } from "./look";
 import { arenaEnv, Flames, Picture, WOOD_HEAD, WOOD_VERT } from "./picture";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import type { ArcadeSet } from "./arcade-scene";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { hash, Rig, type Bit, type RigCtx, type TeamLook } from "./player3d";
 
@@ -401,6 +403,23 @@ const lerpN = (a: number, b: number, t: number) => a + (b - a) * t;
 
 // ── the whole scene ─────────────────────────────────────────────────────────
 
+/** The arcade look's own code, once it is asked for. Empty = the court looks the way it always has. */
+let arcade: typeof import("./arcade-scene") | null = null;
+/** Before a court is made: brings the arcade look in if it is switched on. Not finding it is no reason not to play. */
+export async function arcadeReady(): Promise<void> {
+  if (!arcadeOn()) {
+    arcade = null;
+    return;
+  }
+  try {
+    const m = await import("./arcade-scene");
+    await m.ready();
+    arcade = m;
+  } catch {
+    arcade = null;
+  }
+}
+
 const GRADE_COLOR: Record<"perfect" | "good" | "ok" | "early" | "late", number> = { perfect: 0x35e08a, good: 0xb9e84a, ok: 0xffffff, early: 0xff8a3d, late: 0xff5a4d };
 
 export class Court3D {
@@ -447,7 +466,7 @@ export class Court3D {
   private flashT = 9;
   private flashColor = 0xffffff;
   private flashAt = new THREE.Vector3();
-  private sun: THREE.DirectionalLight;
+  private sun!: THREE.DirectionalLight;
   private clock = 0;
   private camPos = new THREE.Vector3(0, 21, 70);
   private camLook = new THREE.Vector3(0, 4, 14);
@@ -464,7 +483,7 @@ export class Court3D {
   private tmp = new THREE.Vector3();
   private tmp2 = new THREE.Vector3();
 
-  private arena: Arena | null = null;
+  private arena: Arena | ArcadeSet["arena"] | null = null;
   /** The shine on the floor: the scene drawn again from under it, at part size, and laid over the wood. */
   private refl = { tRefl: { value: null as THREE.Texture | null }, uRes: { value: new THREE.Vector2(1, 1) }, uReflK: { value: 0 } };
   private reflRT: THREE.WebGLRenderTarget | null = null;
@@ -480,6 +499,8 @@ export class Court3D {
   /** The New picture (settings): glow, color, wood detail, better surfaces. Decided once, when the floor is built. */
   private readonly rich: boolean;
   private picture: Picture | null = null;
+  /** The arcade look (arcade-scene.ts), when it is on. */
+  private arc: ArcadeSet | null = null;
   private flames: Flames | null = null;
   private trail: THREE.Mesh[] = [];
   private trailOn = 0;
@@ -498,59 +519,12 @@ export class Court3D {
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     this.pr = Math.min(lite ? 1.25 : 2, typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1);
     r.setPixelRatio(this.pr);
-    this.rich = !!away && newPicture();
-    if (this.rich && Picture.can(r)) this.picture = new Picture(lite ? 0 : 4);
-    this.scene.fog = new THREE.Fog(0x07090d, away ? 130 : 90, away ? 260 : 190);
-
-    const pm = new THREE.PMREMGenerator(r);
-    const env = this.rich ? arenaEnv(r, paints(kit).main) : pm.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environment = env;
-    this.scene.environmentIntensity = this.rich ? 0.72 : 0.32;
-    pm.dispose();
-    this.disposables.push(env);
-
-    const hemi = new THREE.HemisphereLight(0xdfe8ff, 0x4a3520, away ? 0.5 : 0.66);
-    hemi.layers.enableAll();
-    this.scene.add(hemi);
-    const sun = (this.sun = new THREE.DirectionalLight(0xfff0d8, away ? 2.15 : 1.8));
-    sun.layers.enableAll();
-    sun.position.set(9, 46, 34);
-    sun.target.position.set(0, 0, 20);
-    sun.castShadow = true;
-    sun.shadow.mapSize.setScalar(lite ? 1024 : 2048);
-    sun.shadow.radius = 3;
-    const sc = sun.shadow.camera;
-    sc.left = -34;
-    sc.right = 34;
-    sc.top = 34;
-    sc.bottom = -34;
-    sc.near = 5;
-    sc.far = 110;
-    sc.updateProjectionMatrix();
-    sun.shadow.bias = -0.0006;
-    sun.shadow.normalBias = 0.04;
-    this.scene.add(sun, sun.target);
-    const rim = new THREE.DirectionalLight(0xa9c4ff, 0.42);
-    rim.position.set(-26, 44, -6);
-    rim.layers.enableAll();
-    this.scene.add(rim);
-    // A warm kick from the other side, so faces away from the key light still read.
-    const fill = new THREE.DirectionalLight(0xffd9b0, 0.32);
-    fill.position.set(24, 18, 60);
-    fill.layers.enableAll();
-    this.scene.add(fill);
-    r.shadowMap.autoUpdate = false;
-
-    if (away) {
-      const { main, trim, mainCss, trimCss } = paints(kit);
-      this.arena = new Arena({ main, trim, mainCss, trimCss, name: kit.name, city: kit.city, ab: kit.ab, away: paints(away).main, awayName: away.name, awayAb: away.ab, awayCss: paints(away).mainCss, rich: this.rich });
-      this.scene.add(this.arena.group);
-      this.disposables.push(this.arena);
-    }
-    this.build(kit);
+    this.rich = !arcade && !!away && newPicture();
+    if (arcade) this.buildArcade(arcade, kit, away, lite);
+    else this.buildClassic(kit, away, lite);
     this.scene.add(this.fx.group);
     if (this.picture) this.fx.bright = 1.9;
-    if (this.rich) {
+    if (this.rich || this.arc) {
       this.flames = new Flames();
       this.scene.add(this.flames.group);
     }
@@ -653,6 +627,102 @@ export class Court3D {
     this.disposables.push(jobMat, jobGeo);
     this.disposables.push(this.ringMat, this.ringInMat, outGeo, inGeo, this.shadowMat, this.markMat, markGeo);
 
+  }
+
+  /** The look the court has always had: its lights and building. */
+  private buildClassic(kit: CourtKit, away: CourtKit | undefined, lite: boolean) {
+    const r = this.renderer;
+    if (this.rich && Picture.can(r)) this.picture = new Picture(lite ? 0 : 4);
+    this.scene.fog = new THREE.Fog(0x07090d, away ? 130 : 90, away ? 260 : 190);
+
+    const pm = new THREE.PMREMGenerator(r);
+    const env = this.rich ? arenaEnv(r, paints(kit).main) : pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environment = env;
+    this.scene.environmentIntensity = this.rich ? 0.72 : 0.32;
+    pm.dispose();
+    this.disposables.push(env);
+
+    const hemi = new THREE.HemisphereLight(0xdfe8ff, 0x4a3520, away ? 0.5 : 0.66);
+    hemi.layers.enableAll();
+    this.scene.add(hemi);
+    const sun = (this.sun = new THREE.DirectionalLight(0xfff0d8, away ? 2.15 : 1.8));
+    sun.layers.enableAll();
+    sun.position.set(9, 46, 34);
+    sun.target.position.set(0, 0, 20);
+    sun.castShadow = true;
+    sun.shadow.mapSize.setScalar(lite ? 1024 : 2048);
+    sun.shadow.radius = 3;
+    const sc = sun.shadow.camera;
+    sc.left = -34;
+    sc.right = 34;
+    sc.top = 34;
+    sc.bottom = -34;
+    sc.near = 5;
+    sc.far = 110;
+    sc.updateProjectionMatrix();
+    sun.shadow.bias = -0.0006;
+    sun.shadow.normalBias = 0.04;
+    this.scene.add(sun, sun.target);
+    const rim = new THREE.DirectionalLight(0xa9c4ff, 0.42);
+    rim.position.set(-26, 44, -6);
+    rim.layers.enableAll();
+    this.scene.add(rim);
+    // A warm kick from the other side, so faces away from the key light still read.
+    const fill = new THREE.DirectionalLight(0xffd9b0, 0.32);
+    fill.position.set(24, 18, 60);
+    fill.layers.enableAll();
+    this.scene.add(fill);
+    r.shadowMap.autoUpdate = false;
+
+    if (away) {
+      const { main, trim, mainCss, trimCss } = paints(kit);
+      this.arena = new Arena({ main, trim, mainCss, trimCss, name: kit.name, city: kit.city, ab: kit.ab, away: paints(away).main, awayName: away.name, awayAb: away.ab, awayCss: paints(away).mainCss, rich: this.rich });
+      this.scene.add(this.arena.group);
+      this.disposables.push(this.arena);
+    }
+    this.build(kit);
+  }
+
+  /** The arcade look: its own building, floor, hoops, light and finish (arcade-scene.ts). The game on it is the same. */
+  private buildArcade(m: NonNullable<typeof arcade>, kit: CourtKit, away: CourtKit | undefined, lite: boolean) {
+    const r = this.renderer;
+    r.setClearColor(0x0b0a24);
+    r.shadowMap.type = THREE.PCFShadowMap;
+    r.toneMapping = THREE.NeutralToneMapping;
+    r.toneMappingExposure = 1;
+    if (Picture.can(r)) this.picture = new Picture(lite ? 0 : 4, m.ARCADE_FINISH);
+    const env = arenaEnv(r, paints(kit).main);
+    this.scene.environment = env;
+    this.scene.environmentIntensity = 0.3;
+    this.disposables.push(env);
+    const sun = (this.sun = new THREE.DirectionalLight());
+    sun.layers.enableAll();
+    sun.castShadow = true;
+    sun.shadow.mapSize.setScalar(lite ? 1024 : 2048);
+    sun.shadow.radius = 2.5;
+    const sc = sun.shadow.camera;
+    sc.left = sc.bottom = -36;
+    sc.right = sc.top = 36;
+    sc.near = 5;
+    sc.far = 110;
+    sun.shadow.bias = -0.0006;
+    sun.shadow.normalBias = 0.05;
+    this.scene.add(sun, sun.target);
+    r.shadowMap.autoUpdate = false;
+    const cv = document.createElement("canvas");
+    cv.width = 128;
+    cv.height = 72;
+    const clock = new THREE.CanvasTexture(cv);
+    clock.colorSpace = THREE.SRGBColorSpace;
+    this.disposables.push(clock);
+    this.arc = new m.ArcadeSet(this.scene, sun, kit, away, { bright: !!this.picture, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), shine: this.refl, clock, shadow: this.shadowMat });
+    this.disposables.push(this.arc);
+    this.arena = this.arc.arena;
+    if (away) this.clockTex = clock;
+    for (const h of this.arc.hoops.list) {
+      this.hoops.push(h.group);
+      this.rims.push(h.rim);
+    }
   }
 
   /** The practice gym: painted block walls, banners, rafters and a rack of balls. */
@@ -1002,16 +1072,22 @@ export class Court3D {
 
   /** Each picture remembers what this phone could carry on its own. */
   private qKey() {
-    return this.rich ? `${QUALITY_KEY}-new` : QUALITY_KEY;
+    return this.arc ? `${QUALITY_KEY}-arcade` : this.rich ? `${QUALITY_KEY}-new` : QUALITY_KEY;
   }
 
   private sizeRefl() {
     const b = this.renderer.getDrawingBufferSize(this.refl.uRes.value);
-    const w = Math.max(64, Math.round(b.x * 0.5));
-    const h = Math.max(32, Math.round(b.y * 0.5));
+    // The arcade floor only wants a soft hint of who stands on it: a small picture, blurred by its own smaller copies.
+    const part = this.arc ? 0.3 : 0.5;
+    const w = Math.max(64, Math.round(b.x * part));
+    const h = Math.max(32, Math.round(b.y * part));
     if (!this.reflRT) {
       this.reflRT = new THREE.WebGLRenderTarget(w, h, { depthBuffer: true, ...(this.picture ? { type: THREE.HalfFloatType } : {}) });
       this.reflRT.texture.minFilter = this.reflRT.texture.magFilter = THREE.LinearFilter;
+      if (this.arc) {
+        this.reflRT.texture.generateMipmaps = true;
+        this.reflRT.texture.minFilter = THREE.LinearMipmapLinearFilter;
+      }
       this.refl.tRefl.value = this.reflRT.texture;
       this.reflCam.layers.set(1);
       this.disposables.push(this.reflRT);
@@ -1043,7 +1119,7 @@ export class Court3D {
     r.clear();
     r.render(this.scene, c);
     r.setRenderTarget(null);
-    r.setClearColor(0x07090d);
+    r.setClearColor(this.arc ? 0x0b0a24 : 0x07090d);
     this.scene.fog = fog;
   }
 
@@ -1322,9 +1398,12 @@ export class Court3D {
     this.netT += dt;
     this.rimT += dt;
     const nk = this.netT < 0.5 ? Math.sin(this.netT * 22) * (1 - this.netT / 0.5) : 0;
-    const net = this.nets[this.end]!;
-    net.scale.set(1 + nk * 0.12, 1 + Math.abs(nk) * 0.34, 1 + nk * 0.12);
-    net.position.y = -0.74 - Math.abs(nk) * 0.24;
+    // (The arcade net moves on the graphics chip.)
+    const net = this.nets[this.end];
+    if (net) {
+      net.scale.set(1 + nk * 0.12, 1 + Math.abs(nk) * 0.34, 1 + nk * 0.12);
+      net.position.y = -0.74 - Math.abs(nk) * 0.24;
+    }
     const rk = this.rimT < 0.4 ? Math.sin(this.rimT * 46) * (1 - this.rimT / 0.4) : 0;
     this.rims[this.end]!.rotation.x = rk * 0.045;
 
@@ -1446,8 +1525,9 @@ export class Court3D {
     const upK = five ? smooth((back - 44) / 26) : 0;
     const lookZ = (five ? lerp(deep * 0.62 + 4 - far * 0.02, back - 15, upK) : clamp(f.y * 0.62 + 2, 6, 30)) + (pick === "sky" ? 3 : 0);
     const k = this.snap ? 1 : 1 - Math.exp(-dt * (this.swing < 1.2 ? 4.5 : 3));
-    this.camPos.lerp(this.tmp.set(X(f.x) * 0.36, cy, cz), k);
-    this.camLook.lerp(this.tmp.set(X(f.x) * 0.55, 3.6, lookZ), k);
+    // The arcade building is worth seeing: a touch lower and flatter, so the basket and the stands behind it are in the picture.
+    this.camPos.lerp(this.tmp.set(X(f.x) * 0.36, this.arc ? cy * 0.94 : cy, cz), k);
+    this.camLook.lerp(this.tmp.set(X(f.x) * 0.55, this.arc ? 4.5 : 3.6, lookZ), k);
     this.snap = false;
     // Bringing the ball up, the camera is behind the basket he just left: that basket and its stand come out of the
     // picture so they don't sit on top of the man with the ball.
@@ -1500,7 +1580,8 @@ export class Court3D {
     });
 
     if (this.arena) {
-      this.arena.tick(dt, this.clock);
+      if (this.arc) this.arc.frame(dt, this.clock, { x: wbx, z: wbz, end: this.end, turn, netT: this.netT });
+      else this.arena.tick(dt, this.clock);
       if (sim.game) {
         const left = Math.max(0, Math.ceil(sim.gclock / 60));
         this.arena.setScore(sim.score[0], sim.score[1], sim.q, `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`);
@@ -1551,6 +1632,7 @@ export class Court3D {
 
   private stepDown() {
     this.quality++;
+    if (this.arc) return this.stepArcade(this.arc);
     if (this.quality === 1) {
       this.renderer.setPixelRatio(Math.min(this.pr, 1.5));
       this.sun.shadow.mapSize.set(1024, 1024);
@@ -1582,6 +1664,38 @@ export class Court3D {
     this.renderer.setSize(this.w, this.h, false);
     this.sizeRefl();
     this.picture?.resize(this.renderer);
+  }
+
+  /** The arcade look lets go of its dearest things first: beams and shine, then glow, then half the crowd and shadows. */
+  private stepArcade(a: ArcadeSet) {
+    const r = this.renderer;
+    if (this.quality === 1) {
+      a.arena.noBeams();
+      this.reflOn = false;
+      r.setPixelRatio(Math.min(this.pr, 1.6));
+      this.sun.shadow.mapSize.set(1024, 1024);
+      this.sun.shadow.map?.dispose();
+      this.sun.shadow.map = null;
+    } else if (this.quality === 2) {
+      this.picture?.dispose();
+      this.picture = null;
+      if (this.vig) this.vig.visible = true;
+      a.plain();
+      this.fx.bright = 1;
+      r.setPixelRatio(Math.min(this.pr, 1.3));
+    } else {
+      a.arena.thin(0.55);
+      this.sun.castShadow = false;
+      r.shadowMap.enabled = false;
+      r.setPixelRatio(1);
+      this.scene.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+        if (m) m.needsUpdate = true;
+      });
+    }
+    r.setSize(this.w, this.h, false);
+    this.sizeRefl();
+    this.picture?.resize(r);
   }
 
   dispose() {

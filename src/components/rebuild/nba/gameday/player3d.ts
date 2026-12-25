@@ -20,6 +20,7 @@ import { Athlete, BI, bodyOf, Drive, fromStanding, hostOf, shaper, toStanding, t
 import { BONES, CLIPS, type Move } from "@/components/rebuild/athlete/athlete-data";
 import { plainFinish, type Finish } from "./finishes";
 import { boardOf, contestOf, EMOTES, emoteOf, HANDS, passOf, stanceOf } from "./acts";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { heroReady, makeHero } from "@/components/rebuild/athlete/hero";
 import { gearOf } from "@/components/rebuild/athlete/hero-look";
 import { addClip, M, MO_N, realReady, strideOf, type ClipId } from "./mocap";
@@ -1312,7 +1313,7 @@ export class Rig {
     mesh.frustumCulled = false;
     mesh.layers.enable(1);
     if (this.fit) {
-      this.ath = new Athlete(H, this.fit, isNew ? "eased" : "flat");
+      this.ath = new Athlete(H, this.fit, isNew ? (arcadeOn() ? "arcade" : "eased") : "flat");
       this.root.add(this.ath.root);
       if (!standing) this.ath.bind(mesh);
     } else {

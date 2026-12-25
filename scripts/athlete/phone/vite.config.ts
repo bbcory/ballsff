@@ -9,7 +9,7 @@ const out = at("../../../../source/phone");
 /** Only what these pages load, not the whole public folder. */
 const files = { name: "files", closeBundle() {
   mkdirSync(`${out}/rebuild-data`, { recursive: true });
-  for (const d of ["athlete", "hero", "look"]) cpSync(at(`../../../public/rebuild-data/${d}`), `${out}/rebuild-data/${d}`, { recursive: true });
+  for (const d of ["athlete", "hero", "look", "arcade", "look-arcade"]) cpSync(at(`../../../public/rebuild-data/${d}`), `${out}/rebuild-data/${d}`, { recursive: true });
   cpSync(at("../../../public/rebuild-data/nfl.v7.json"), `${out}/rebuild-data/nfl.v7.json`);
   mkdirSync(`${out}/fonts`, { recursive: true });
   for (const f of readdirSync(at("../../../public/fonts"))) if (f.endsWith(".woff2")) cpSync(at(`../../../public/fonts/${f}`), `${out}/fonts/${f}`);

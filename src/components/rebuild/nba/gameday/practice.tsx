@@ -434,7 +434,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     const bodies = Promise.all([loadAthletes("nba").catch(() => undefined), loadHero(2).catch(() => undefined), online?.sim.ents.some((e) => e.pl.look) ? loadHero(1).catch(() => undefined) : null]);
     const late = new Promise<void>((ok) => setTimeout(ok, 9000));
     import("./court3d").then(async (m) => {
-      await Promise.race([bodies, late]);
+      await Promise.race([Promise.all([bodies, m.arcadeReady()]), late]);
       if (dead) return;
       if (!m.canCourt()) return setNo3d(true);
       try {

@@ -30,7 +30,8 @@ export class Picture {
     return r.capabilities.isWebGL2 && (r.extensions.has("EXT_color_buffer_half_float") || r.extensions.has("EXT_color_buffer_float"));
   }
 
-  constructor(samples: number) {
+  /** `finish` = another last pass (same inputs) in place of the film one below. */
+  constructor(samples: number, finish?: string) {
     const rt = (depth: boolean, s = 0) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: depth, samples: s, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     this.full = rt(true, samples);
     for (let i = 0; i < 3; i++) this.small.push([rt(false), rt(false)]);
@@ -53,7 +54,8 @@ export class Picture {
       { t: { value: null }, d: { value: new THREE.Vector2() } },
     );
     this.last = mat(
-      `varying vec2 vUv; uniform sampler2D t; uniform sampler2D a; uniform sampler2D b; uniform sampler2D c; uniform float k; uniform float e; uniform float n;
+      finish ??
+        `varying vec2 vUv; uniform sampler2D t; uniform sampler2D a; uniform sampler2D b; uniform sampler2D c; uniform float k; uniform float e; uniform float n;
       vec3 fit(vec3 v) { vec3 x = v * (v + 0.0245786) - 0.000090537; vec3 y = v * (0.983729 * v + 0.4329510) + 0.238081; return x / y; }
       vec3 film(vec3 v) {
         const mat3 i = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777));

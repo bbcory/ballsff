@@ -4056,6 +4056,16 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .cr-stage { position: relative; min-height: 0; flex: 1 1 46%; }
 .cr-stage-btns { position: absolute; right: .1rem; bottom: .6rem; display: grid; gap: .5rem; }
 .cr-stage-btns button:disabled { opacity: .35; }
+/* The arcade creator: he stands in his team's colors, and every picture is a sticker. */
+.cr-editor[data-arcade] .cr-figure { width: calc(100% + 1.8rem); background: radial-gradient(54% 42% at 50% 46%, color-mix(in oklab, var(--tc2) 62%, var(--tc)), color-mix(in oklab, var(--tc) 62%, transparent) 52%, transparent 82%), repeating-conic-gradient(from 4deg at 50% 48%, color-mix(in oklab, var(--tc) 74%, black) 0 9deg, color-mix(in oklab, var(--tc) 50%, black) 9deg 18deg); -webkit-mask-image: linear-gradient(#000 90%, transparent); mask-image: linear-gradient(#000 90%, transparent); }
+.cr-editor[data-arcade] .cr-figure::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, rgb(255 255 255 / .22) 22%, transparent 24%) 0 0 / .72rem .72rem; -webkit-mask-image: linear-gradient(200deg, #000, transparent 46%); mask-image: linear-gradient(200deg, #000, transparent 46%); }
+.cr-editor[data-arcade] .cr-figure canvas { position: relative; }
+.cr-editor[data-arcade] .cr-tiles { gap: .6rem; }
+.cr-editor[data-arcade] .cr-tiles button { border-radius: 1.15rem; background: linear-gradient(color-mix(in oklab, var(--tc) 34%, var(--card)), color-mix(in oklab, var(--tc) 14%, var(--card))); box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--foreground) 9%, transparent), 0 .2rem 0 color-mix(in oklab, var(--background) 60%, black); transition: transform .16s cubic-bezier(.3, 1.6, .5, 1); }
+.cr-editor[data-arcade] .cr-tiles span { font-weight: 700; color: var(--foreground); }
+.cr-editor[data-arcade] .cr-tiles button[aria-pressed="true"] { transform: scale(1.04); background: linear-gradient(color-mix(in oklab, var(--tc) 78%, white 22%), var(--tc)); box-shadow: inset 0 0 0 3px var(--foreground), 0 .2rem 0 color-mix(in oklab, var(--tc) 60%, black); }
+.cr-editor[data-arcade] .cr-stage-btns button { background: color-mix(in oklab, var(--background) 72%, transparent); }
+@media (prefers-reduced-motion: reduce) { .cr-editor[data-arcade] .cr-tiles button { transition: none; } }
 .cr-tray-tall .cr-dots { flex-wrap: nowrap; gap: .55rem; margin: 0 -.9rem; padding: .35rem .9rem; overflow-x: auto; scrollbar-width: none; }
 .cr-tray-tall .cr-dots::-webkit-scrollbar { display: none; }
 .cr-tray-tall .cr-dots button { flex: none; }
