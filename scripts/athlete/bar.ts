@@ -40,6 +40,10 @@ export const BAR = {
   ball: 0.03,
   /** Hips, chest, head or either hand dead still for this long (seconds). */
   still: 0.45,
+  /** The most a wrist may bend toward the palm, back, sideways, and twist (degrees). */
+  wrist: { in: 90, back: 85, side: 60, twist: 110 },
+  /** The middle of one shoe from the middle of the other, at one height. */
+  feet: 0.05,
   /** Nearer than this to another move at its strongest moment (heights, a joint, on average): the same picture. */
   alike: 0.045,
 };
@@ -152,7 +156,7 @@ const wristNow: [number, number, number] = [0, 0, 0];
 const deg = THREE.MathUtils.radToDeg;
 const more = (x: { d: number; at: string }, d: number, at: string) => void (d > x.d && ((x.d = d), (x.at = at)));
 /** Plays it and watches. `cut`: how far through he is told to stop, or to do `then` instead. */
-function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: readonly [number, number]; cut?: number; then?: string; look?: boolean; down?: boolean; go?: Go }): Seen {
+function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: readonly [number, number]; cut?: number; then?: string; look?: boolean; down?: boolean; go?: Go; two?: boolean }): Seen {
   const ath = m.fresh();
   const s = nothing();
   const drive = new Drive();
@@ -176,6 +180,23 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
   let gone = false;
   let [goL, goF] = [0, 0];
   let had: [number, number] | null = null;
+  // Two men share the ground they are drawn on, and the game says where on it each of them is and which way he faces (Going.from).
+  const stood = (): [number, number, number] => {
+    const h = ath.bones[0]!;
+    ath.root.updateMatrixWorld(true);
+    const p = h.getWorldPosition(new THREE.Vector3()).sub(ath.root.position).divideScalar(H);
+    const d = new THREE.Vector3(0, 0, 1).applyQuaternion(h.getWorldQuaternion(new THREE.Quaternion()));
+    return [p.x, p.z, Math.atan2(d.x, d.z)];
+  };
+  let from: [number, number, number] | null = null;
+  if (o.two) {
+    ath.play(id as never, T, { mirror: o.mirror, hold: true, in: 1e-4 });
+    ath.seek(0);
+    ath.move({ dt: 1, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: true, clock: 0, seed: 0.3, arcade: "light" });
+    ath.finish(drive, dt, true);
+    from = stood();
+    ath.stop();
+  }
   const before = 40;
   const total = before + Math.round((o.cut === undefined ? all : all * o.cut) * 60) + 45;
   for (let f = 0; f < total; f++) {
@@ -185,6 +206,7 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
     const end = o.cut === undefined ? o.loop && t >= all : t >= all * o.cut;
     if (f > before && end && !gone) {
       gone = true;
+      if (o.two) from = stood();
       if (o.then && !o.go) ath.play(o.then as never, undefined, { mirror: o.mirror });
       else ath.quit(0.2);
     }
@@ -208,7 +230,7 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
       [ml, mf] = [goL * Math.cos(y) - goF * Math.sin(y), goL * Math.sin(y) + goF * Math.cos(y)];
     } else ath.root.position.addScaledVector(v.set(ml, 0, mf), dt * H);
     ath.root.updateMatrixWorld(true);
-    ath.move({ dt, vf: mf, vl: ml, af: 0, al: 0, low: false, ball: false, snap: f === 0, clock: f * dt, seed: 0.3, ...(arc ? { hoops: true, stand: "idle" as never } : { arcade: "light" as const }) });
+    ath.move({ dt, vf: mf, vl: ml, af: 0, al: 0, low: false, ball: false, snap: f === 0, clock: f * dt, seed: 0.3, ...(arc ? { hoops: true, stand: "idle" as never } : { arcade: "light" as const }), ...(from ? { from } : {}) });
     // (The game does the same: a made move turns his hips as it was drawn.)
     if (!arc) ath.turning = !!ath.playing || turned;
     else {
@@ -253,7 +275,8 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
     if (!o.look || !inIt) continue;
     calm.forEach(([b, p], i) => {
       ath.bones[b]!.getWorldPosition(v).sub(ath.root.position).divideScalar(H);
-      quiet[i] = v.distanceTo(p) < 0.0004 ? quiet[i]! + dt : 0;
+      // (Lying where the move left him is not frozen.)
+      quiet[i] = v.distanceTo(p) < 0.0004 && t < T ? quiet[i]! + dt : 0;
       s.still = Math.max(s.still, quiet[i]!);
       p.copy(v);
     });
@@ -417,7 +440,7 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
       if (x.feet.d < s.feet.d) s.feet = x.feet;
     };
     const down = !m.loop && lies(sport, m.id);
-    const o = { loop: m.loop, down, ...(m.go ? { go: m.go } : {}), ...(m.vel ? { vel: m.vel } : {}) };
+    const o = { loop: m.loop, down, ...(m.go ? { go: m.go } : {}), ...(m.two && sport === "nfl" ? { two: true } : {}), ...(m.vel ? { vel: m.vel } : {}) };
     for (const man of three) for (const mirror of [false, true]) take(play(man, m.id, { ...o, mirror, look: true }));
     // (Off his feet at the end: he stays there, and nobody cuts a fall short.)
     if (!down) for (const cut of [0.2, 0.5, 0.8]) {
@@ -448,6 +471,12 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
     if (s.legs.d < BAR.legs) why.push(`legs through each other (${s.legs.at})`);
     if (s.ball.d > BAR.ball) why.push(`ball ${(s.ball.d * 78).toFixed(1)} in between a hand and the ball (${s.ball.at})`);
     if (!down && s.still > BAR.still) why.push(`part of him frozen for ${s.still.toFixed(1)} s`);
+    const w = s.wrist;
+    if (w.in.d > BAR.wrist.in) why.push(`${w.in.at}: folded ${Math.round(w.in.d)} degrees`);
+    if (w.back.d > BAR.wrist.back) why.push(`${w.back.at}: bent back ${Math.round(w.back.d)} degrees`);
+    if (w.side.d > BAR.wrist.side) why.push(`${w.side.at}: bent sideways ${Math.round(w.side.d)} degrees`);
+    if (w.twist.d > BAR.wrist.twist) why.push(`${w.twist.at}: twisted ${Math.round(w.twist.d)} degrees`);
+    if (!down && s.feet.d < BAR.feet) why.push(`shoes through each other (${s.feet.at})`);
     if (own < BAR.alike && list.length > 1) why.push(`looks like ${near}`);
     return { id: m.id, name: m.name, pass: !why.length, why, got: { jerks: s.jerks.length, worst: worst?.g ?? 0, jump: +s.jump.toFixed(3), slide: +slide.toFixed(2), deep: +s.deep.d.toFixed(3), legs: +s.legs.d.toFixed(3), ball: +s.ball.d.toFixed(3), still: +s.still.toFixed(2), wIn: Math.round(s.wrist.in.d), wBack: Math.round(s.wrist.back.d), wSide: Math.round(s.wrist.side.d), wTwist: Math.round(s.wrist.twist.d), plank: +s.plank.d.toFixed(2), cocked: +s.cocked.d.toFixed(2), feet: +s.feet.d.toFixed(3), own: +own.toFixed(3) } };
   });

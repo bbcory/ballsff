@@ -37,6 +37,9 @@ export interface Go {
   safe: number;
   /** Which of the standing dribbles he does when he has the ball and goes nowhere. */
   handle: string;
+  /** Down on defense: how he sits in it, and how he slides. */
+  guard?: string;
+  slide?: string;
   /** How he stands when he isn't going anywhere, and where in that he is. */
   stand: string;
   clock: number;
@@ -176,7 +179,7 @@ export class ArcadeWalk {
     hand("b_back", back * B);
     const right = vl < 0;
     put("a_side", side * (1 - B) * (1 - this.low), right);
-    put("g_side", side * (1 - B) * this.low, right);
+    put(g.slide ?? "g_side", side * (1 - B) * this.low, right);
     if (B > 0.004) {
       put(right ? "b_away" : "b_side", side * B * this.over);
       put(right ? "b_side" : "b_away", side * B * (1 - this.over), true);
@@ -204,7 +207,7 @@ export class ArcadeWalk {
     for (const [id, w, flip] of mix) this.add(P, id, this.u, w * amp, flip);
     const [pp, pn] = [P[H + 3]!, P[H + 4]!];
     if (amp < 1) {
-      const id = g.ball ? g.handle : g.low ? "guard" : g.stand;
+      const id = g.ball ? g.handle : g.low ? (g.guard ?? "guard") : g.stand;
       if (id !== this.stood) {
         this.stoodWas = this.stoodK > 0.5 ? this.stood : this.stoodWas;
         this.stood = id;

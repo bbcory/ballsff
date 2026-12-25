@@ -621,8 +621,12 @@ export interface Going {
   arcade?: "light" | "heavy" | null;
   /** Basketball: which standing loop he settles into (or the ordinary one). */
   stand?: Move;
-  /** The arcade way: which standing dribble. */
+  /** The arcade way: which standing dribble, and how he guards and slides. */
   handle?: string;
+  /** The arcade way: whose way of running (arcade-walk.ts GAITS). */
+  gait?: string;
+  guard?: string;
+  slide?: string;
 }
 
 // ── a figure of the pose a sport wants ──────────────────────────────────────
@@ -963,7 +967,7 @@ export class Athlete {
     if (!walk) {
       // (The arcade way he stands, goes and stops all in one: arcade-walk.ts.)
       this.strides ??= new ArcadeWalk(g.seed, (o, id, u, w, flip) => add(o, id as AnyMove, u, w, flip, true));
-      P.set(this.strides.step({ dt: g.dt, vl: g.vl * c - g.vf * s, vf: g.vl * s + g.vf * c, al: g.al * c - g.af * s, af: g.al * s + g.af * c, low: g.low, ball: g.ball, snap: g.snap, hand: this.hand, safe: g.safe ?? this.hand, stand: g.stand ?? "idle", handle: g.handle ?? "hset", clock: g.clock, seed: g.seed }));
+      P.set(this.strides.step({ dt: g.dt, vl: g.vl * c - g.vf * s, vf: g.vl * s + g.vf * c, al: g.al * c - g.af * s, af: g.al * s + g.af * c, low: g.low, ball: g.ball, snap: g.snap, hand: this.hand, safe: g.safe ?? this.hand, stand: g.stand ?? "idle", handle: g.handle ?? "hset", ...(g.guard ? { guard: g.guard } : {}), ...(g.slide ? { slide: g.slide } : {}), clock: g.clock, seed: g.seed, turn, ...(g.gait ? { gait: g.gait } : {}) }));
     } else if (k < 1 && g.arcade) this.gallop(P, g, g.vl * s + g.vf * c, g.vl * c - g.vf * s, 1 - k);
     else if (k < 1) {
       const m = walk.step({ dt: g.dt, vl: g.vl * c - g.vf * s, vf: g.vl * s + g.vf * c, al: g.al * c - g.af * s, af: g.al * s + g.af * c, turn, rate: g.rate ?? 10, hip: g.low ? 0.435 + 0.09 * smooth((-g.vf / Math.max(v, 0.2) - 0.35) / 0.4) : g.ball ? (v < 0.2 ? 0.485 : 0.505) : v > 1.8 ? 0.53 : 0.547, ball: g.ball, snap: g.snap, ...(g.ball && g.safe ? { hand: this.hand, loose: this.flight, safe: g.safe } : {}) });
@@ -976,14 +980,16 @@ export class Athlete {
     // On defense his hands stay up and busy whatever his feet do, until it is a run.
     const busy = g.low && g.hoops && !g.ball ? 0.85 * (1 - smooth((v - 1.3) / 0.7)) : 0;
     this.handsUp += (busy - this.handsUp) * ease(7);
-    const hw = this.handsUp * (1 - k);
-    if (hw > 0.01) {
+    // (The arcade ones have arms of their own while he stands: only his feet going need them kept up.)
+    const up = this.handsUp * (this.arc && g.slide ? smooth(v / 0.35) : 1);
+    if (up * (1 - k) > 0.01) {
+      const arms = ((this.arc && g.slide) || "guard") as AnyMove;
       _one.fill(0);
-      add(_one, "guard", g.clock / lengthOf("guard", this.arc) + g.seed, 1, !this.arc && g.seed > 0.5, this.arc);
+      add(_one, arms, g.clock / lengthOf(arms, this.arc) + g.seed, 1, !this.arc && g.seed > 0.5, this.arc);
       for (let i = BI.clavp * 4; i < BI.thighp * 4; i += 4) {
         let dot = 0;
         for (let q = 0; q < 4; q++) dot += P[i + q]! * _one[i + q]!;
-        const w = this.handsUp;
+        const w = up;
         for (let q = 0; q < 4; q++) P[i + q] = P[i + q]! * (1 - w) + _one[i + q]! * (dot < 0 ? -w : w) * (1 - k);
       }
     }
