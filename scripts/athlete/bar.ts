@@ -196,6 +196,12 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
     ath.move({ dt, vf: mf, vl: ml, af: 0, al: 0, low: false, ball: false, snap: f === 0, clock: f * dt, seed: 0.3, ...(arc ? { hoops: true, stand: "idle" as never } : { arcade: "light" as const }) });
     // (The game does the same: a made move turns his hips as it was drawn.)
     if (!arc) ath.turning = !!ath.playing || turned;
+    else {
+      // (player3d.ts: a finish turns him as drawn from a tenth of a second in, and a dribble move whips his arms as drawn.)
+      const own = !gone && t > 0 && !!ath.playing;
+      ath.turning = own && /^[dl]_/.test(id) && t > (id === "l_spin" ? 0 : 0.1);
+      ath.soft = !(own && (/^m_/.test(id) || (/^[dl]_/.test(id) && t > 0.1)));
+    }
     turned = !!ath.playing;
     ath.finish(drive, dt, f === 0);
     // (What each game does last with his arms.)

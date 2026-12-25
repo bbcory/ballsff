@@ -96,7 +96,7 @@ def finish(C, base, L, Rl, N, E, ball, right, left, legs, hips=(), spine=(), che
     if L <= 10 and L > 8:
         side = 0.0 if left and right and left[1] == right[1] and two else -0.17
         first = ball[0][1]
-        ball = [(0, first), (L - 7, (first[0] + side * 0.6, min(first[1], 0.52), 0.20)), (L - 4, (side, 0.36, 0.13)), (L - 2, (side * 0.9, 0.46, 0.20)), *[(g, p_) for g, p_ in ball if g >= L]]
+        ball = [(0, first), (L - 7, (first[0] + side * 0.6, min(first[1], 0.52), 0.20)), (L - 4, (side, 0.36, 0.13 if side else 0.26)), (L - 2, (side * 0.9, 0.46, 0.20 if side else 0.26)), *[(g, p_) for g, p_ in ball if g >= L]]
         spine = [(0, 0.12, 0, 0), (L - 4, 0.24, side * 1.2, -side * 0.6), *[k for k in spine if k[0] >= L]]
         m.q[:, ID["spine"]] = mul(axis(Y, curve([(0, 0), (L - 4, side * 1.6), (L, 0), (n - 1, 0)], n)[:, 0]), m.q[:, ID["spine"]])
     # the ball swung wider on its way, and let go exactly where it was

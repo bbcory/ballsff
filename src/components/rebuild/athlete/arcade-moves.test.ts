@@ -7,6 +7,7 @@ import { arcadeMoves, infoOf } from "./athlete";
 import { likeOf, openMove, readPack } from "./packs";
 import { PACKS } from "./packs/index";
 import { contestOf, emoteOf, EMOTES, feel, passOf, stanceOf } from "@/components/rebuild/nba/gameday/acts";
+import { pickFinish } from "@/components/rebuild/nba/gameday/finishes";
 import { dribbleOf, handleOf } from "@/components/rebuild/nba/gameday/handle";
 import type { Ent, Ev } from "@/lib/rebuild/nba/play/sim";
 
@@ -158,7 +159,7 @@ describe("what an arcade man feels like doing", () => {
           seen.add((was = m));
         }
       }
-    expect(seen.size).toBeGreaterThanOrEqual(23);
+    expect(seen.size).toBeGreaterThanOrEqual(22);
     for (const id of seen) {
       const c = move(id);
       const at = (f: number, k: number) => c.A[c.b! + f * 5 + k]!;
@@ -171,5 +172,19 @@ describe("what an arcade man feels like doing", () => {
         expect(out, id).toBeLessThan(11);
       }
     }
+  });
+  it("dunks a good many ways, every one of them here", () => {
+    const seen = new Set<string>();
+    const p = (ath: number, ht: number) => ({ id: `d${ath}${ht}`, ht, a: { ath, hnd: 75 } }) as unknown as Parameters<typeof pickFinish>[0];
+    for (const m of [p(92, 78), p(80, 83), p(74, 76)])
+      for (let n = 0; n < 900; n += 3) {
+        const s = { kind: "dunk", n, wide: n % 60, right: true, oop: false, put: false, quick: n % 5 === 0, fast: n % 2 === 0, move: null } as unknown as Parameters<typeof pickFinish>[1];
+        const id = pickFinish(m, s, true, "", [], true).id;
+        seen.add(id);
+        expect(move(id).n, id).toBeGreaterThan(20);
+        // With the switch off, only today's.
+        expect(CLIPS[pickFinish(m, s, true).id]).toBeTruthy();
+      }
+    expect(seen.size).toBeGreaterThanOrEqual(20);
   });
 });
