@@ -187,4 +187,21 @@ describe("what an arcade man feels like doing", () => {
       }
     expect(seen.size).toBeGreaterThanOrEqual(20);
   });
+  it("has a jump shot for every man, and others for when he is on the move", () => {
+    const seen = new Set<string>();
+    const man = (i: number) => ({ id: `s${i}`, ht: 73 + (i % 12), a: { ath: 80, hnd: 75 } }) as unknown as Parameters<typeof pickFinish>[0];
+    const scene = (n: number, move: string | null) => ({ kind: "jumper", n, wide: 0, right: true, oop: false, put: false, quick: false, fast: false, move, far: n % 9 === 0 }) as unknown as Parameters<typeof pickFinish>[1];
+    for (let i = 0; i < 60; i++)
+      for (const m of [null, "back", "spin", "cross"]) {
+        let last = "";
+        for (let n = 1; n < 40; n++) {
+          const id = pickFinish(man(i), scene(n, m), true, "", [last], true).id;
+          if (m === "back" || m === "spin") expect(id).not.toBe(last);
+          expect(move(id).n, id).toBeGreaterThan(20);
+          seen.add((last = id));
+          expect(CLIPS[pickFinish(man(i), scene(n, m), true).id]).toBeTruthy();
+        }
+      }
+    expect(seen.size).toBeGreaterThanOrEqual(24);
+  });
 });

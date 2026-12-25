@@ -94,9 +94,18 @@ def finish(C, base, L, Rl, N, E, ball, right, left, legs, hips=(), spine=(), che
         m.c[N : done[0] if done else n] = 0
     # The wind-up: the ball swung down past his knee as he sinks, and up with him. (The ones with steps have their own.)
     if L <= 10 and L > 8:
-        side = 0.0 if left and right and left[1] == right[1] and two else -0.17
+        # (Down in front of him if both hands go up with it; by his knee if one does, and the other lets go of it first.)
+        side = 0.0 if left and right and min(left[1], right[1]) > L else -0.17
+        if side and left:
+            left = (left[0], 0)
         first = ball[0][1]
-        ball = [(0, first), (L - 7, (first[0] + side * 0.6, min(first[1], 0.52), 0.20)), (L - 4, (side, 0.36, 0.13 if side else 0.26)), (L - 2, (side * 0.9, 0.46, 0.20 if side else 0.26)), *[(g, p_) for g, p_ in ball if g >= L]]
+        rest_ = [(g, p_) for g, p_ in ball if g >= L]
+        go_ = np.array(rest_[0][1], float)
+        low_ = np.array([side * 1.25, 0.45, 0.16]) if side else np.array([0, 0.47, 0.33])
+        way_ = low_ + (go_ - low_) * 0.36
+        ball = [(0, first), (L - 8, (first[0] + side * 0.5, min(first[1], 0.52), 0.20)), (L - 5, tuple(low_)), (L - 3, (way_[0], way_[1] - 0.04, max(way_[2], 0.22))), *rest_]
+        if not side:
+            left, right = [([(0, BOTH, rim.HIPR), (L - 4, BOTH, OUTR), *[k for k in v[0] if k[0] >= L - 1]], v[1]) for v in (left, right)]
         spine = [(0, 0.12, 0, 0), (L - 4, 0.24, side * 1.2, -side * 0.6), *[k for k in spine if k[0] >= L]]
         m.q[:, ID["spine"]] = mul(axis(Y, curve([(0, 0), (L - 4, side * 1.6), (L, 0), (n - 1, 0)], n)[:, 0]), m.q[:, ID["spine"]])
     # the ball swung wider on its way, and let go exactly where it was

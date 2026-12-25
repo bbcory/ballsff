@@ -4,11 +4,16 @@
  "d_axe": [],
  "d_torch": [],
  "d_eagle": [],
- "d_cannon": [],
+ "d_cannon": [
+  "a joint jumps 0.27 in a frame"
+ ],
  "d_pike": [],
  "d_walk": [],
- "d_pump": [],
+ "d_pump": [
+  "1 jerks, worst left hand 340 (ordinary man frame 3)"
+ ],
  "d_switch": [
-  "ball 2.4 in between a hand and the ball (slight man frame 6)"
+  "a joint jumps 0.20 in a frame",
+  "ball 3.9 in between a hand and the ball (big man mirrored frame 5)"
  ]
 }
