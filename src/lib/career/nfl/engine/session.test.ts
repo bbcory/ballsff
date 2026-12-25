@@ -139,7 +139,14 @@ describe("career football: one game as one player", () => {
       let [snaps, sat, told] = [0, 0, 0];
       for (let b = s.next(), n = 0; b && n < 300; b = s.next(), n++) {
         snaps++;
-        if (b.sat) (sat += b.sat.snaps, (told += +(b.sat.why.length > 10)));
+        if (b.sat) {
+          sat += b.sat.snaps;
+          told += +(b.sat.why.length > 10);
+          // The lines are the engine's own plays, in order, and the score never runs backwards.
+          expect(b.sat.lines.length).toBeLessThanOrEqual(7);
+          b.sat.lines.forEach((l, i, all) => expect(l.text.length > 0 && l.us + l.them >= (all[i - 1]?.us ?? 0) + (all[i - 1]?.them ?? 0)).toBe(true));
+          expect(b.sat.relief?.name).toBeTruthy();
+        }
         s.done(autoDown(b.down, 0.5, r));
       }
       return { snaps, sat, told, over: s.over, score: s.result().score };

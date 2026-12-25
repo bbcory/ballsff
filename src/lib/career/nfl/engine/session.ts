@@ -29,6 +29,15 @@ import { CareerDown, jobOf, type DownReport, type Job } from "./down";
 import { lineupOf, lineups, onScale } from "./me";
 
 /** A down waiting to be played by hand. */
+/** What went on while he sat (rotation on): only plays the engine really ran, oldest first. */
+export interface Sat {
+  snaps: number;
+  why: string;
+  /** `good` = for his team (1), against it (−1), or neither. `his` = the man in for him had the ball. */
+  lines: { q: number; left: number; text: string; us: number; them: number; good: 1 | 0 | -1; his: boolean }[];
+  /** The man in for him, and what he did. */
+  relief: { name: string; line: string } | null;
+}
 export interface Beat {
   q: Question;
   down: CareerDown;
@@ -39,7 +48,7 @@ export interface Beat {
   /** What happened since his last snap, one line each (the fast-forward). */
   since: string[];
   /** Rotation on: how many of his side's snaps he sat since his last one, and why, in the coach's words. */
-  sat?: { snaps: number; why: string } | undefined;
+  sat?: Sat | undefined;
   /** His signature ability is hot for this snap; and how full the meter is, 0…1. */
   hot: boolean;
   heat: number;
@@ -346,7 +355,7 @@ export class CareerSession {
     }
     const down = this.make(q, off, def, play, look, seed);
     const most = Object.entries(this.out.why).sort((a, b) => b[1] - a[1])[0]?.[0] as Why | undefined;
-    const sat = most ? { snaps: this.out.n, why: WHY[most] } : undefined;
+    const sat = most ? this.satOut(this.out.n, WHY[most]) : undefined;
     this.out = { n: 0, why: {} };
     this.beat = { q, down, options, ...(sat ? { sat } : {}), why: this.ask.mode === "moments" ? this.why : undefined, since, hot: this.hotLeft > 0, heat: this.hotLeft > 0 ? 1 : this.heat, hotLeft: this.hotLeft, lit: this.hotLeft > 0 && this.hotLeft === this.sig?.downs };
     return this.beat;
@@ -438,6 +447,30 @@ export class CareerSession {
     if (!this.game.over && this.game.waiting && this.game.halfLeft > 150 && this.game.clock > TUNE.clock + 20) this.game.clock -= TUNE.clock;
   }
 
+  /** The time he sat, from the engine's own play list. */
+  private satOut(snaps: number, why: string): Sat {
+    const plays = this.game.plays;
+    let [h, a] = [0, 0];
+    for (const p of plays.slice(0, this.from)) if (p.s) [h, a] = p.s;
+    const men = (l: Lineup) => new Map(Object.values(l).flatMap((x) => (Array.isArray(x) ? x : [x]) as Player[]).filter(Boolean).map((p) => [p.id, p]));
+    const [inn, out] = [men(this.mine.inn), men(this.mine.out)];
+    const sub = [...out.values()].find((p) => !inn.has(p.id) && p.p === this.me.p) ?? null;
+    let [car, yds, td] = [0, 0, 0];
+    const lines: Sat["lines"] = [];
+    for (const p of plays.slice(this.from)) {
+      if (p.s) [h, a] = p.s;
+      const his = !!sub && p.w === sub.id && p.o === this.side;
+      if (his && (p.k === "run" || p.k === "pass")) (car++, (yds += p.y), (td += +!!p.td));
+      const ours = p.o === this.side;
+      const bad = p.k === "int" || p.k === "fum" || p.k === "sack" || p.k === "turnover" || p.k === "fgx";
+      const big = p.td || p.k === "fg" || ((p.k === "run" || p.k === "pass") && p.y >= 12);
+      const good = p.k === "int" || p.k === "fum" ? (ours ? -1 : 1) : big ? (ours ? 1 : -1) : bad ? (ours ? -1 : 1) : 0;
+      lines.push({ q: p.q, left: p.t, text: p.txt, us: this.side === 0 ? h : a, them: this.side === 0 ? a : h, good, his });
+    }
+    const name = sub ? (sub.n.split(" ").slice(1).join(" ") || sub.n) : "";
+    const line = !car ? "" : this.pos === "RB" ? `${car} ${car === 1 ? "touch" : "touches"}, ${yds} yards${td ? `, ${td === 1 ? "a touchdown" : `${td} touchdowns`}` : ""}` : `${car} ${car === 1 ? "catch" : "catches"}, ${yds} yards${td ? ", and a score" : ""}`;
+    return { snaps, why, lines: lines.slice(-7), relief: sub ? { name, line: this.job === "def" || this.pos === "QB" ? "" : line } : null };
+  }
   /** What happened while he wasn't playing, one line a drive or a kick. */
   private sideline(): string[] {
     const plays = this.game.plays.slice(this.from);

@@ -11,6 +11,7 @@ import { ResultBanner } from "@/components/rebuild/gameday/banner";
 import { kitFor, kitForDefense, PERK_TAGS } from "@/components/rebuild/gameday/draw";
 import { LineBar, MotionTell, type Tray } from "@/components/rebuild/gameday/line-bar";
 import { PlayField, type FieldPhase } from "@/components/rebuild/gameday/play-field";
+import { Sideline } from "./sideline";
 import { MovesPicker, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
 import { GameScreen as Screen } from "@/components/rebuild/gameday/sideways";
 import { POS_LABEL } from "@/lib/rebuild/positions";
@@ -72,7 +73,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
     return s;
   });
   const [beat, setBeat] = useState<Beat | null>(null);
-  const [stage, setStage] = useState<"intro" | "huddle" | "play" | "after" | "final">("intro");
+  const [stage, setStage] = useState<"intro" | "sideline" | "huddle" | "play" | "after" | "final">("intro");
   const [rep, setRep] = useState<DownReport | null>(null);
   const [ready, setReady] = useState(false);
   const [phase, setPhase] = useState<FieldPhase>("pre");
@@ -116,7 +117,8 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
       setStage("final");
     } else {
       setBeat(b);
-      setStage("huddle");
+      // (Arcade: he came off for a few snaps. A moment on the sideline before he goes back in.)
+      setStage(b.sat && b.sat.snaps > 0 && b.sat.lines.length > 0 ? "sideline" : "huddle");
     }
   };
   // What he wears today, for the gear's owner to draw (rebuild/gameday/gear3d.ts). The world side registers its
@@ -271,7 +273,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
         sim={sim}
         kit={kit}
         side={onD ? "d" : "o"}
-        locked={stage === "huddle" || (stage === "after" && !sim.result)}
+        locked={stage === "huddle" || stage === "sideline" || (stage === "after" && !sim.result)}
         ready={ready}
         toGo={stage === "after" ? 0 : q.togo}
         opening={sess.reports.length === 0 && g.q === 1 && stage === "huddle" ? `${ask.seed}:${ask.us.ab}:${ask.them.ab}` : undefined}
@@ -310,12 +312,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
             <div className="mt-2 flex flex-col items-center gap-1">
               {own && (beat.lit ? <TakeoverCall {...own} /> : <TakeoverMeter {...own} fill={beat.hot ? beat.hotLeft / sess.sig!.downs : beat.heat} on={beat.hot} left={`${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} />)}
               {beat.why && <span className="jp-first-down">{beat.why}</span>}
-              {beat.sat && beat.sat.snaps > 0 && (
-                <span className="jp-chip">
-                  You sat {beat.sat.snaps} {beat.sat.snaps === 1 ? "snap" : "snaps"}. {beat.sat.why}
-                </span>
-              )}
-              {beat.since.length > 0 && (
+              {beat.since.length > 0 && !beat.sat && (
                 <div className="max-w-md border-l-4 border-[var(--tm-ink)] bg-background/90 px-3 py-1.5 text-left text-xs leading-5">
                   {beat.since.map((l, i) => (
                     <div key={i}>{l}</div>
@@ -389,6 +386,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
           ) : null
         }
       />
+      {stage === "sideline" && beat.sat && <Sideline key={sess.reports.length} sat={beat.sat} us={ask.us.ab} them={ask.them.ab} onBack={() => setStage("huddle")} />}
     </Screen>
   );
 }
