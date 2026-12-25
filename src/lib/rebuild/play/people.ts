@@ -6,9 +6,9 @@
 import { makeRng, mixSeed, type Rng } from "../../games/rng";
 import type { Lineup } from "../depth";
 import { pickOffPlay, suggestLooks, suggestPlays, type Situation } from "./ai";
-import { graceFor, startOf } from "./arcade";
+import { graceFor } from "./arcade";
 import { ALL_LOOKS, ALL_PLAYS, callFor, type DefLook, type Play } from "./design";
-import { applyDown, applyFourth, DEFAULT_RULES, downSeed, fieldGoal, newMatch, type MatchState } from "./match";
+import { applyDown, applyTryKick, arcadeOf, applyFourth, DEFAULT_RULES, downSeed, fieldGoal, newMatch, tryOptions, type MatchState } from "./match";
 import { applyInput, botStep, PlaySim, type Ent, type Input, type PlayResult, type Ring } from "./sim";
 
 /** `clicker` throws to the first man on the drawing about when he should, and mashes everything else. */
@@ -115,6 +115,15 @@ export class Person {
     };
     const top = [...new Set(ideas)].slice(0, 3);
     return (good ? top.map((l, i) => ({ l, v: cost(l) + i * 0.8 })).sort((a, b) => a.v - b.v)[0]?.l : top[r.int(top.length)]) ?? "zone";
+  }
+  /** After a touchdown (6 already on the board, `lead` points up): kick for 1, or go for 2? */
+  goesForTwo(lead: number, late: boolean, how: "yes" | "never" | "always") {
+    if (how === "always") return true;
+    if (how === "never") return false;
+    if (this.kind === "masher" || this.kind === "clicker") return this.rng.next() < 0.5;
+    // Down one, or two, or up five or one late: two is worth more than one. A good player knows it, an average one half the time.
+    const should = lead === -2 || lead === -5 || lead === -10 || (late && (lead === -1 || lead === 1 || lead === 5));
+    return this.kind === "good" ? should || (lead === -1 && this.rng.next() < 0.5) : should && this.rng.next() < 0.5;
   }
   fires(down: number, yl: number) {
     return this.kind === "good" ? down >= 3 || yl >= 75 : this.kind !== "lazy";
@@ -387,7 +396,7 @@ export interface DownSeen {
  * One whole match, the online rules with the arcade option on. `n` picks the match: 2k and 2k+1 are the same match with the
  * seats swapped. `lag` = the first person's delay there and back, in seconds.
  */
-export function playMatch(a: Kind, b: Kind, n: number, teams: readonly [Lineup, Lineup], o: { lag?: number; /** The delay the near player is given as well, there and back (seconds). */ share?: number; salt?: string; onDown?: (d: DownSeen) => void; onFire?: () => void } = {}): { m: MatchState; seat: 0 | 1 } {
+export function playMatch(a: Kind, b: Kind, n: number, teams: readonly [Lineup, Lineup], o: { two?: "yes" | "never" | "always"; lag?: number; /** The delay the near player is given as well, there and back (seconds). */ share?: number; salt?: string; onDown?: (d: DownSeen) => void; onFire?: () => void } = {}): { m: MatchState; seat: 0 | 1 } {
   const salt = o.salt ?? "";
   const seat = (n & 1) as 0 | 1;
   const m = newMatch(mixSeed(5, `m${n >> 1}${salt}`), { ...DEFAULT_RULES, arcade: true });
@@ -397,7 +406,11 @@ export function playMatch(a: Kind, b: Kind, n: number, teams: readonly [Lineup, 
   while (!m.over) {
     const off = m.poss;
     const def = off === 0 ? 1 : 0;
-    if (m.down === 4 && !(m.togo <= 1 && m.yl > 45)) {
+    if (m.tryFor && !who[off].goesForTwo(m.score[off] - m.score[def], m.drive >= m.drives * 2 - 2, o.two ?? "yes")) {
+      applyTryKick(m);
+      continue;
+    }
+    if (!m.tryFor && m.down === 4 && !(m.togo <= 1 && m.yl > 45)) {
       applyFourth(m, fieldGoal(m.yl).dist <= 52 ? "fg" : "punt");
       continue;
     }
@@ -406,7 +419,7 @@ export function playMatch(a: Kind, b: Kind, n: number, teams: readonly [Lineup, 
     pd.newDown();
     const at = { down: m.down, togo: m.togo, yl: m.yl, off: team(off) };
     const play = po.callPlay({ ...at, history: m.recent[off], look: null, def: team(def) });
-    const sim = new PlaySim({ off: team(off), def: team(def), play, call: callFor(play), look: pd.callLook(at), los: m.yl, rng: makeRng(downSeed(m)), seen: m.recent[off], arcade: { ...startOf(m.heat ?? [0, 0], off, null, m.down, m.yl), ...(lag ? { grace: graceFor(o.lag ?? 0), ...(o.share ? {} : { far: off === seat ? ("o" as const) : ("d" as const) }) } : {}) } });
+    const sim = new PlaySim({ off: team(off), def: team(def), play, call: callFor(play), look: pd.callLook(at), los: m.yl, rng: makeRng(downSeed(m)), seen: m.recent[off], ...tryOptions(m), arcade: { ...arcadeOf(m), ...(lag ? { grace: graceFor(o.lag ?? 0), ...(o.share ? {} : { far: off === seat ? ("o" as const) : ("d" as const) }) } : {}) } });
     sim.control(sim.at("d", "LB1").id);
     if (sim.heat.o >= 1 && po.fires(m.down, m.yl) && sim.igniteO()) o.onFire?.();
     if (sim.heat.d >= 1 && pd.fires(m.down, m.yl) && sim.igniteD()) o.onFire?.();
