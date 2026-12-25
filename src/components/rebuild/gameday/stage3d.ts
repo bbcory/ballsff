@@ -383,7 +383,7 @@ export class Rig {
     this.big = e.role.startsWith("OL") || e.role.startsWith("DL");
     this.stride = (strHash(e.id) % 628) / 100;
     // A created player is himself, a real one looks like himself (looks.ts); on the plain model everybody keeps a tone of his own.
-    const his = !look && arcadeOn() ? footballLook(e.p) : null;
+    const his = !look && arcadeOn() ? footballLook(e.p, e.role) : null;
     const skin = look || his ? parseInt((look ?? his!).skin.slice(1), 16) : (SKIN[strHash(e.p.n) % SKIN.length] as number);
     this.seed = strHash(e.id);
     const paint = { ...m.paint, skin: `#${skin.toString(16).padStart(6, "0")}` };

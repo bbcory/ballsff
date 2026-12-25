@@ -4,6 +4,7 @@ import { beardDef, FRAMES, hairDef } from "@/components/rebuild/athlete/hero-loo
 import type { Player } from "../types";
 import { FACE_CODE, footballLook, HAIR_CODE, knownFootballLook } from "./looks";
 import { LOOKS } from "./looks-data";
+import { kickUnit } from "@/components/rebuild/gameday/kick-unit";
 
 const players = (
   JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")) as { players: Player[] }
@@ -42,6 +43,19 @@ describe("what a football player looks like", () => {
     expect(footballLook(who("Keenan Allen")).hero.hair?.style).toBe("bald");
     expect(footballLook(who("Patrick Mahomes")).bare).toBe(true);
     expect(footballLook(who("Saquon Barkley")).visor).toBe(true);
+  });
+  it("gives the men on a kick a look, with only a name and a number", () => {
+    const bare = { n: "OL3", j: "69" } as Partial<Player>;
+    expect(footballLook(bare).skin).toMatch(/^#[0-9a-f]{6}$/);
+    for (const kind of ["fg", "punt"] as const) {
+      const men = kickUnit(kind, 60).sim.ents.map((e) => footballLook(e.p, e.role));
+      for (const l of men) {
+        expect(l.skin).toMatch(/^#[0-9a-f]{6}$/);
+        expect(FRAMES.some((f) => f.v === l.hero.frame)).toBe(true);
+      }
+      expect(new Set(men.map((l) => l.skin + JSON.stringify(l.hero.hair))).size).toBeGreaterThan(8);
+      expect(men[0]!.bare).toBe(true);
+    }
   });
   it("is steady, plain for a man nobody has read, and varied for made-up ones", () => {
     const p = { id: "00-0099999", p: "WR" as const, ht: 73, wt: 200 };
