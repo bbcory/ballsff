@@ -320,6 +320,8 @@ export class CareerGame {
     }
     this.carried = { per: from.per, left: from.left, from: was, to: [e.sides[0].score, e.sides[1].score] };
     const mine = (x: [number, number]): [number, number] => [x[this.side], x[1 - this.side]!];
+    // (The plan has others finish it: he is told so, not that he is resting.)
+    if (!opened && this.outWhy?.k === "rest") this.outWhy = { k: "rest", text: "That's your night. Others finish this one. Earn more minutes and it's you." };
     this.bench = sat || this.rode ? benchOf(e, e.log!.slice(start), this.side, this.idx, relief, { why: this.outWhy, from, to: opened ? { per: e.per, left: e.left } : null, before: mine(was) }) : null;
     this.outWhy = null;
     this.rode = false;
