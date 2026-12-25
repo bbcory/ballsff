@@ -11,9 +11,7 @@
  "rlStack": [],
  "brSlant": [],
  "brChop": [],
- "brOut": [
-  "planted feet slide 0.39"
- ],
+ "brOut": [],
  "brLean": [],
  "brShake": [],
  "brClub": [],
@@ -28,9 +26,7 @@
  "brGo": [],
  "brIdle": [],
  "brWhip": [],
- "brDuck": [
-  "a joint jumps 0.16 in a frame"
- ],
+ "brDuck": [],
  "brRock": [],
  "brHitch": [],
  "rcStalk": [],
