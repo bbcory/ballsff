@@ -1,5 +1,6 @@
 // Written by scripts/athlete/bar.ts: moves that do not pass yet. The game plays what each is like instead; the catalogue shows them.
 export default {
+  "nba-dunks": ["d_split", "d_ooptwo"],
   "nba-layups": ["l_spin2"],
   "nfl-catches": ["ctAbove"],
   "nfl-coverage": ["ctPickLow"],
