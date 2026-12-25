@@ -1235,6 +1235,8 @@ export class Court3D {
     }
   }
 
+  /** A team that has just caught fire, until play stops and there is time to show it. */
+  private lit: { team: 0 | 1; n: number } | null = null;
   /** Two men sharing it (duo.ts): after a big basket, a block, a foul drawn. */
   private readonly duo = new Duo();
   private alone: Bit | null = null;
@@ -1249,6 +1251,11 @@ export class Court3D {
   }
   private together(sim: HoopSim, dt: number, holder: number) {
     const dead = sim.phase === "dead" || sim.phase === "ft";
+    if (this.lit && (dead || sim.n - this.lit.n > 420)) {
+      const { team, n } = this.lit;
+      this.lit = null;
+      if (dead) sim.ents.forEach((e, i) => e.team === team && holder !== i && this.rigs[i]!.act("cheer", undefined, (i + n) % 2 ? "e_fire" : "e_firetap", sim.n));
+    }
     const men = sim.ents.map((e, i) => ({ x: this.wx(e.x), z: this.wz(e.y), tall: e.pl.ht / 12, wt: e.pl.wt ?? 212, free: this.rigs[i]!.idle && holder !== i && !e.shot && e.jump <= 0, going: this.rigs[i]!.pace, team: e.team, id: e.pl.id }));
     const on = this.duo.step(men, sim.n, dead && !this.snap, dt, (id) => has(id, "nba"), (id) => (infoOf(id as Move).n - 1) / 30 / 1.12, (i, id) => this.rigs[i]!.act("cheer", undefined, id, sim.n));
     for (const r of this.rigs) r.facing = null;
@@ -1268,7 +1275,17 @@ export class Court3D {
     if (ev.k === "pass") {
       const to = sim.ents[ev.to];
       this.rigs[ev.e]?.act("pass", to ? this.tmp.set(this.wx(to.x), 4, this.wz(to.y)) : undefined, sim.ents[ev.e]?.pl.cx?.an?.["pass"] ?? (ev.lob && arcadeMoves() ? "lob" : undefined), ev.n);
-    } else if (ev.k === "reach") this.rigs[ev.e]?.act("reach", this.lastBall, undefined, ev.n);
+    } else if (ev.k === "reach") {
+      // (Arcade rules: with a spot to throw himself at, it is the lane he goes for and not the ball in a hand.)
+      const go = sim.arc ? sim.ents[ev.e]?.dash : null;
+      this.rigs[ev.e]?.act(go ? "lane" : "reach", go ? this.tmp.set(this.wx(go[0]), 4, this.wz(go[1])) : this.lastBall, sim.arc && !ev.ok && !ev.timed ? "miss" : undefined, ev.n);
+    } else if (ev.k === "tip") this.rigs[ev.by]?.act("reach", this.lastBall, "tip", ev.n);
+    else if (ev.k === "wall") {
+      const go = sim.ents[ev.by]?.dash;
+      this.rigs[ev.by]?.act("wall", go ? this.tmp.set(this.wx(go[0]), 4, this.wz(go[1])) : this.lastBall, undefined, ev.n);
+      this.rigs[ev.e]?.act("stop", undefined, undefined, ev.n);
+    } else if (ev.k === "show") this.rigs[ev.e]?.showed(ev.n);
+    else if (ev.k === "fire") this.lit = { team: ev.team, n: ev.n };
     else if (ev.k === "release") {
       const hot = !!sim.ents[ev.e]?.hot;
       this.trailOn = (hot || ev.grade === "perfect") && ev.kind !== "ft" ? 1 : 0;
@@ -1295,9 +1312,10 @@ export class Court3D {
       this.punch = 0.7;
       a?.shout("BLOCKED!", home(ev.by));
       if (home(ev.by)) a?.cheer(0.9);
-      this.rigs[ev.by]?.act("swat", this.ball.position);
+      this.rigs[ev.by]?.act("swat", this.ball.position, sim.arc && sim.ents[ev.by]?.big === 2 ? "big" : undefined, ev.n);
     } else if (ev.k === "steal") {
       a?.shout("STEAL!", home(ev.by));
+      if (sim.arc && ev.how === "pass") this.rigs[ev.by]?.act("pick", undefined, undefined, ev.n);
       if (home(ev.by)) a?.cheer(0.75);
     } else if (ev.k === "foul") {
       this.rigs[ev.by]?.act((ev.n & 1) === 0 ? "what" : "sad");
@@ -1406,6 +1424,9 @@ export class Court3D {
       cx.dead = sim.phase === "dead" || sim.phase === "final" || (sim.phase === "ft" && holder !== i);
       cx.stop = sim.phase === "live" ? sim.n : cx.stop;
       cx.n = sim.n;
+      const tell = sim.arc?.tell;
+      // (A person's own move is on its way already: that one is its own picture.)
+      cx.tell = tell && tell.e === i && tell.beat === undefined ? { k: tell.k, x: flip ? -tell.dx : tell.dx, z: flip ? -tell.dy : tell.dy, t: tell.t, T: tell.T, n: tell.n } : null;
       cx.onBall = cx.guard && holder >= 0 && e.man === holder;
       cx.incoming = b.state === "pass" && b.to === i && b.pT > 0 ? clamp(b.pt / b.pT, 0, 1) : -1;
       cx.threat = null;
