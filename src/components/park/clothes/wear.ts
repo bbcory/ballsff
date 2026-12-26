@@ -11,11 +11,11 @@ import { arcadeOn } from "@/lib/rebuild/arcade";
 import { BI } from "@/components/rebuild/athlete/athlete";
 import { decode, type Pile, type Shaped, type Street, street } from "@/components/rebuild/athlete/arcade";
 import { clamp, downArm, HC, KIND, lerp, type Part, type Skull, smooth, tube, type V3 } from "@/components/rebuild/athlete/hero-mesh";
+import { LOW_GLSL, LOW_PATTERNS, type LowPattern, PATTERNS, type Pattern, TOP_GLSL } from "./patterns";
 import { STREET_FILES, STREET_LEVELS } from "./street-data";
 
 type Level = 0 | 1 | 2;
-export const PATTERNS = ["plain", "block", "stripes", "slash", "patches"] as const;
-export type Pattern = (typeof PATTERNS)[number];
+export { PATTERNS, type Pattern } from "./patterns";
 /** One set of clothes, as the closet and saves know it. Colors are hex. */
 export interface Outfit {
   top: "hoodie" | "tee" | "tank" | "jacket" | "vest";
@@ -23,6 +23,8 @@ export interface Outfit {
   topB: string;
   topP: Pattern;
   low: "joggers" | "shorts" | "jeans" | "longs";
+  /** A pattern or a wash on his pants. */
+  lowP?: LowPattern;
   lowA: string;
   lowB: string;
   hat: "none" | "cap" | "capback" | "beanie" | "bucket" | "wrap" | "phones";
@@ -58,6 +60,7 @@ const ONE_OF = {
   low: ["joggers", "shorts", "jeans", "longs"],
   hat: ["none", "cap", "capback", "beanie", "bucket", "wrap", "phones"],
   topP: PATTERNS,
+  lowP: LOW_PATTERNS,
   chain: ["none", "gold", "silver"],
   wrist: ["none", "left", "right", "both"],
   shoes: ["plain", "runner", "hightop", "boots"],
@@ -86,13 +89,13 @@ export function readOutfit(text: string | undefined): Outfit | undefined {
   if (!COLORS.every((k) => hex(o[k])) || !(["top", "low", "hat", "topP"] as const).every(known)) return undefined;
   const out: Record<string, unknown> = {};
   for (const k of [...COLORS, "top", "low", "hat", "topP"]) out[k] = o[k];
-  for (const k of ["chain", "wrist", "shoes", "band", "glasses", "socks", "sleeve", "bag"] as const) if (known(k)) out[k] = o[k];
+  for (const k of ["chain", "wrist", "shoes", "band", "glasses", "socks", "sleeve", "bag", "lowP"] as const) if (known(k)) out[k] = o[k];
   for (const k of ["wristC", "bandC", "glassC", "sockC", "sleeveC", "bagC"]) if (hex(o[k])) out[k] = o[k];
   if (typeof o["number"] === "boolean") out["number"] = o["number"];
   return out as unknown as Outfit;
 }
 /** The outfit as his gear, which every scene already hands to him. */
-export const gearOfOutfit = (o: Outfit): GearPick => ({ clTop: o.top, clTopA: o.topA, clTopB: o.topB, clTopP: o.topP, clLow: o.low, clLowA: o.lowA, clLowB: o.lowB, clHat: o.hat, clHatA: o.hatA, clHatB: o.hatB, shoeC: o.shoe, trimC: o.shoeB, soleC: o.sole, clNum: o.number ? "yes" : "no", clChain: o.chain ?? "none", clWrist: o.wrist ?? "none", clWristC: o.wristC ?? o.topB, clShoes: o.shoes ?? "plain", band: o.band ?? "none", bandC: o.bandC ?? o.topB, clGlass: o.glasses ?? "none", clGlassC: o.glassC ?? "#15171c", clSleeve: o.sleeve ?? "none", clSleeveC: o.sleeveC ?? o.topB, clBag: o.bag === "yes" && o.top !== "vest" ? "yes" : "none", clBagC: o.bagC ?? "#1b1e26", clSockC: o.sockC ?? "#f4f4f2", ...(o.socks === "high" && o.low === "shorts" ? { sock: "high" } : {}) });
+export const gearOfOutfit = (o: Outfit): GearPick => ({ clTop: o.top, clTopA: o.topA, clTopB: o.topB, clTopP: o.topP, clLow: o.low, clLowA: o.lowA, clLowB: o.lowB, clLowP: o.lowP ?? "plain", clHat: o.hat, clHatA: o.hatA, clHatB: o.hatB, shoeC: o.shoe, trimC: o.shoeB, soleC: o.sole, clNum: o.number ? "yes" : "no", clChain: o.chain ?? "none", clWrist: o.wrist ?? "none", clWristC: o.wristC ?? o.topB, clShoes: o.shoes ?? "plain", band: o.band ?? "none", bandC: o.bandC ?? o.topB, clGlass: o.glasses ?? "none", clGlassC: o.glassC ?? "#15171c", clSleeve: o.sleeve ?? "none", clSleeveC: o.sleeveC ?? o.topB, clBag: o.bag === "yes" && o.top !== "vest" ? "yes" : "none", clBagC: o.bagC ?? "#1b1e26", clSockC: o.sockC ?? "#f4f4f2", ...(o.socks === "high" && o.low === "shorts" ? { sock: "high" } : {}) });
 
 /** The pieces that are here, by size of player. Each is a small file of its own. */
 const packs: Record<string, Shaped>[] = [{}, {}, {}];
@@ -391,7 +394,7 @@ const tuckUnder = (kind: string) => (sk: Skull) => {
 
 const KINDS = { top: 30, low: 31, hat: 32, tee: 33, shorts: 34, chain: 35, runner: 36, hightop: 37, tank: 38, jeans: 39, jacket: 40, vest: 41, sock: 42, longs: 43, boots: 44, bag: 45 } as const;
 const HEAD_GLSL = `
-uniform vec3 bagC, longA, longB, topA, topB, lowA, lowB, hatA, hatB, chainC; uniform float printOn; uniform int topP;
+uniform vec3 bagC, longA, longB, topA, topB, lowA, lowB, hatA, hatB, chainC; uniform float printOn; uniform int topP, lowP;
 /**
  * An edge a pixel soft, from the size of a pixel on him (inkPx, worked out once): asking for it anew at every edge, inside a branch, makes
  * some computers prepare all the clothes there are as one piece, for ten seconds. soft: a distance in other units, so many to a height.
@@ -409,16 +412,8 @@ vec3 coatNumber( vec3 col, vec3 r, float ax ) {
   if ( uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 ) return col;
   vec3 t = numberAt( uv, front, front ? 0.195 : 0.30 ); return mix( col, t, smoothstep( 0.02, 0.10, distance( t, topA ) ) );
 }
-/** Where the second color goes on a top: the same on every size of man, because it is drawn on the resting one. */
-float topMark( vec3 r ) {
-  float ax = abs( r.x ); float al = dot( vec3( ax, r.yz ) - vec3( 0.11455, 0.81148, 0.01148 ), normalize( vec3( 0.10223, -0.11466, 0.00184 ) ) );
-  bool arm = ax > 0.135 + 0.30 * max( 0.0, 0.70 - r.y ) && al > 0.0;
-  if ( topP == 1 ) return arm ? 1.0 : ca( 0.752 - r.y );
-  if ( topP == 2 ) { float v = arm ? al - 0.062 : 0.742 - r.y; return max( ca( abs( v ) - 0.011 ), ca( abs( v - 0.026 ) - 0.0052 ) ); }
-  if ( topP == 3 ) { float v = ( r.z > 0.0 ? r.x : - r.x ) * 0.72 + r.y - 0.700; return arm ? ( r.x > 0.0 ? 0.0 : 1.0 ) : ca( - v ); }
-  if ( topP == 4 ) { vec2 c = vec2( ( r.z > 0.0 ? r.x : 0.7 - r.x ), r.y ) * 17.0; float n = vn( c ) * 0.65 + vn( c * 2.1 + 9.0 ) * 0.35; return smoothstep( 0.52, 0.535, n ); }
-  return 0.0;
-}`;
+${TOP_GLSL}
+${LOW_GLSL}`;
 const BODY_GLSL = `else if ( kind == ${KINDS.top} ) {
   vec3 r = vR.xyz; col = mix( topA, topB, topMark( r ) ); float wr = downArm( r ); bool arm = ax > 0.2;
   if ( ! arm && r.y > 0.55 && r.y < 0.72 && r.z > 0.02 ) { float pk = max( ax - 0.074 + 0.55 * max( r.y - 0.612, 0.0 ), abs( r.y - 0.6250 ) - 0.0390 ); col *= 1.0 - 0.34 * ca( abs( pk + 0.0014 ) - 0.0016 ); }
@@ -454,7 +449,7 @@ const BODY_GLSL = `else if ( kind == ${KINDS.top} ) {
   if ( r.z > 0.02 ) col = mix( col, topB, ca( ax - 0.0036 ) ); col = mix( col, topB * 0.8, smoothstep( 0.4, 0.6, vK.z ) );
   rough = 0.42; col *= mix( 0.62, 1.0, vK.x );
 } else if ( kind == ${KINDS.longs} ) {
-  vec3 r = vR.xyz; col = lowA; col = mix( col, lowB, max( ca( r.y - 0.2660 ), ca( abs( r.y - 0.2760 ) - 0.0028 ) ) );
+  vec3 r = vR.xyz; col = mix( lowA, lowB, lowMark( r ) ); col = mix( col, lowB, max( ca( r.y - 0.2660 ), ca( abs( r.y - 0.2760 ) - 0.0028 ) ) );
   col = mix( col, lowA * 0.42, smoothstep( 0.4, 0.6, vK.z ) ); rough = 0.82; col *= mix( 0.62, 1.0, vK.x );
 } else if ( kind == ${KINDS.boots} ) {
   float x = ax - 0.113, y = vR.y, z = vR.z; col = shoeC; col *= 1.0 - 0.30 * ca( abs( length( vec2( x * 1.1, z - 0.098 ) ) - 0.047 ) - 0.0013 ) * step( z, 0.092 ) * step( y, 0.10 );
@@ -469,10 +464,10 @@ const BODY_GLSL = `else if ( kind == ${KINDS.top} ) {
 } else if ( kind == ${KINDS.jeans} ) {
   // Denim: worn lighter down the front of the leg, a seam down the side, a turned-up hem that shows its pale inside.
   vec3 r = vR.xyz; float cx = mix( 0.110, 0.082, clamp( ( r.y - 0.10 ) / 0.42, 0.0, 1.0 ) ); float worn = smoothstep( 0.02, 0.06, r.z ) * exp( - pow( ( ax - cx ) / 0.034, 2.0 ) ) * smoothstep( 0.16, 0.30, r.y ) * ( 1.0 - smoothstep( 0.44, 0.54, r.y ) );
-  col = mix( lowA, lowA * 1.5 + 0.05, worn * 0.6 ); col = mix( col, lowB, ca( abs( r.z - 0.006 ) - 0.0016 ) * step( 0.02, ax - cx ) * 0.85 ); col = mix( col, lowA * 0.4 + 0.42, ca( r.y - 0.1525 ) );
+  vec3 base = mix( lowA, lowB, lowMark( r ) ); col = mix( base, base * 1.5 + 0.05, worn * 0.6 ); col = mix( col, lowB, ca( abs( r.z - 0.006 ) - 0.0016 ) * step( 0.02, ax - cx ) * 0.85 ); col = mix( col, lowA * 0.4 + 0.42, ca( r.y - 0.1525 ) );
   rough = 0.9; col *= mix( 0.60, 1.0, vK.x );
 } else if ( kind == ${KINDS.shorts} ) {
-  vec3 r = vR.xyz; col = lowA; float out1 = ax - mix( 0.095, 0.080, clamp( ( r.y - 0.32 ) / 0.20, 0.0, 1.0 ) );
+  vec3 r = vR.xyz; col = mix( lowA, lowB, lowMark( r ) ); float out1 = ax - mix( 0.095, 0.080, clamp( ( r.y - 0.32 ) / 0.20, 0.0, 1.0 ) );
   col = mix( col, lowB, ca( abs( r.z - 0.006 ) - 0.0150 ) * step( 0.025, out1 ) ); col = mix( col, lowB, ca( r.y - 0.3320 ) );
   col = mix( col, lowA * 0.42, smoothstep( 0.4, 0.6, vK.z ) ); rough = 0.78; col *= mix( 0.62, 1.0, vK.x );
 } else if ( kind == ${KINDS.runner} || kind == ${KINDS.hightop} ) {
@@ -485,7 +480,7 @@ const BODY_GLSL = `else if ( kind == ${KINDS.top} ) {
 } else if ( kind == ${KINDS.chain} ) {
   col = chainC * mix( 0.72, 1.25, smoothstep( -0.4, 0.8, sin( ( vR.y + ax * 0.35 - vR.z * 0.4 ) * 620.0 ) ) ); rough = 0.28; rimK = 1.6; col *= mix( 0.7, 1.0, vK.x );
 } else if ( kind == ${KINDS.low} ) {
-  vec3 r = vR.xyz; col = lowA; float out1 = ax - mix( 0.110, 0.082, clamp( ( r.y - 0.10 ) / 0.42, 0.0, 1.0 ) );
+  vec3 r = vR.xyz; col = mix( lowA, lowB, lowMark( r ) ); float out1 = ax - mix( 0.110, 0.082, clamp( ( r.y - 0.10 ) / 0.42, 0.0, 1.0 ) );
   col = mix( col, lowB, ca( abs( r.z - 0.006 ) - 0.0135 ) * step( 0.02, out1 ) * step( r.y, 0.62 ) );
   float a = atan( r.z - 0.008, out1 ); col = mix( col, lowB * ribs( a * 20.0, 640.0 ), ca( r.y - 0.1465 ) );
   rough = 0.84; col *= mix( 0.62, 1.0, vK.x );
@@ -573,13 +568,14 @@ function wear(gear: GearPick, level: Level): Street | null {
     },
     tuck: kind === "phones" ? pressed : hats ? tuckUnder(kind) : undefined,
     paint: {
-      key: "street-9",
+      key: "street-10",
       head: `${HEAD_GLSL}\nuniform float hatSeam;`,
       body: BODY_GLSL,
       uniforms: {
         topA: { value: color(gear["clTopA"], "#2b2f38") },
         topB: { value: color(gear["clTopB"], "#e8e4da") },
         topP: { value: Math.max(0, PATTERNS.indexOf((gear["clTopP"] ?? "plain") as Pattern)) },
+        lowP: { value: Math.max(0, LOW_PATTERNS.indexOf((gear["clLowP"] ?? "plain") as LowPattern)) },
         lowA: { value: color(gear["clLowA"], "#23262e") },
         lowB: { value: color(gear["clLowB"], "#e8e4da") },
         hatA: { value: color(gear["clHatA"], "#2b2f38") },

@@ -1,0 +1,3 @@
+#!/bin/bash
+# The closet's new format, both phone shapes. bash ../../pics-first.sh bash scripts/athlete/park/closet3.sh
+timeout 220 bun scripts/athlete/park/shoot.ts "park/closet.html?career=0&tap=Shoes,Runner=>844x390@2=>new-side-shoes" "park/closet.html?career=1&tap=Shoes,Boots=>390x844@2=>new-up-shoes" "park/closet.html?career=0&tap=Tops,White=>390x844@2=>new-up-tops" "park/closet.html?career=1&tap=Chains,Silver=>844x390@2=>new-side-chains" "park/closet.html?career=0&tap=Face,Shades=>390x844@2=>new-up-face" "park/closet.html?career=0&tap=Pants,Jeans=>844x390@2=>new-side-pants" "park/closet.html?fits=2&tap=Save mine,Friday night=>844x390@2=>new-side-over" "park/closet.html?career=0&tap=Tops,Vest,Chains=>390x844@1=>new-up-empty"
