@@ -816,7 +816,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       } else if (ev.k === "move" && s.arc && sideRef.current === 1 && ev.beat >= 24 && !s.arc.rules.plays && s.ents[s.ctrl[1]]?.i === s.ents[ev.e]?.man) {
         setWord({ id: ev.n, text: "HE LOST YOU", good: false });
       } else if (ev.k === "reach" && !ev.ok && ev.e === s.ctrl[1] && (sideRef.current === 1)) {
-        setWord({ id: ev.n, text: s.arc ? (ev.timed ? "HE HUNG ON" : "TOO SOON") : "REACHED", good: false });
+        setWord({ id: ev.n, text: s.arc ? (ev.timed ? "HE HUNG ON" : s.park ? "EARLY" : "TOO SOON") : "REACHED", good: false });
       } else if (ev.k === "reb" && ev.off) {
         setWord({ id: ev.n, text: `OFFENSIVE REBOUND · ${surname(s.ents[ev.e]!.pl.n)}`, good: !(sideRef.current === 1) });
       } else if (ev.k === "foul") {

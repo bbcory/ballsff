@@ -28,6 +28,8 @@ export const LESSON: Record<Lesson, { say: string; go: "up" | "side" | "down" | 
   block: { say: "Swipe up: block", go: "up" },
   glass: { say: "Circle: off the glass", go: "round" },
 };
+/** Park has one word for one thing: "stay in front of him" is the left thumb's there (guard), so the swipe is called what it does. */
+export const sayOf = (k: Lesson, park: boolean): string => (park && k === "stay" ? "Swipe: cut him off" : LESSON[k].say);
 /** Done this often he knows it. A name of a move shows this often. Shown this often and never done, he doesn't want it. */
 export const TEACH = { done: 2, names: 5, most: 10, showMs: 4500, restMs: 5000 };
 export type Learned = Record<string, number>;
@@ -59,7 +61,7 @@ export function lessonFor(s: HoopSim, me: Ent, role: Role, l: Learned, mark: Ent
   if (alone || s.park) {
     if (!knows(l, "walk")) return "walk";
     // The first time he defends: what wins, then what to watch for. (Not "tap" in the moment the ball is within reach: that is 0.6 s, gold 0.4, over 30 games;
-    // whoever still has to read taps when it is gone, and gets "TOO SOON".)
+    // whoever still has to read taps when it is gone, and is told he was early.)
     if (role === "def" && !defends(l)) {
       const h = s.ents[s.ball.holder];
       if (!l["guard"]) return h?.man === me.i ? "guard" : null;
@@ -72,7 +74,8 @@ export function lessonFor(s: HoopSim, me: Ent, role: Role, l: Learned, mark: Ent
   if (role !== "ball" && !basics) return null;
   if (role === "def") {
     const c = cueFor(s, me);
-    return first(!!c.go && "stay", c.big > 0 && "block", c.steal > 0 && "steal");
+    // (Park has said "When STEAL turns gold, tap it" by now: not a second time without the gold.)
+    return first(!!c.go && "stay", c.big > 0 && "block", c.steal > 0 && !s.park && "steal");
   }
   const rim = rimDist(me.x, me.y);
   if (role === "off") return first(s.openness(me) > 0.1 && "call", rim > 14 && rim < 32 && "cut");

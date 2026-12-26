@@ -271,7 +271,7 @@ function Hud({ game, hold, asking, ended, against, tells, onAway, onLeave, onSta
       >
         <div className="w-[min(420px,92%)] rounded-2xl border border-border bg-background p-5 text-center">
           <p className="font-display text-4xl leading-none">Leave?</p>
-          <p className="mt-2 text-[15px] leading-snug">Walking out is a loss. Your row ends here.</p>
+          <p className="mt-2 text-[15px] leading-snug">Walking out is a loss. Your streak ends here.</p>
           <div className="mt-4 grid grid-cols-2 gap-3">
             <button type="button" onClick={onWalk} className="min-h-12 rounded-2xl border border-border bg-surface px-4 font-bold">
               Leave
