@@ -4829,7 +4829,7 @@ export class Stage {
     if (way && !this.laneLight) this.scene.add((this.laneLight = new LaneLight()).mesh);
     this.laneLight?.tick(way, (o.me && this.rigs.get(o.me)?.spot) || null, HALF, dt);
     // Open / contested / covered under each receiver while the quarterback has it.
-    if (sim.phase === "live" && !onD) {
+    if (sim.phase === "live" && !onD && !sim.free) {
       for (const r of sim.targets) {
         // (Career, as a receiver: only his own ring. Whether the others are open is the quarterback's business.)
         if (o.me && o.me !== sim.qb.id && r.id !== o.me) continue;

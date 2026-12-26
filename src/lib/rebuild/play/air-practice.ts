@@ -63,7 +63,7 @@ export class AirPractice extends PlaySim {
     const x = FIELD_W / 2 + side * 15.5;
     Object.assign(qb, { x: FIELD_W / 2, y: -6, sx: FIELD_W / 2, sy: -6 });
     Object.assign(wr, { x, y: 0, sx: x, sy: 0 });
-    Object.assign(cb, { x: x - side * 0.6, y: 5, sx: x, sy: 5, man: wr.id });
+    Object.assign(cb, { x: x - side * 0.6, y: 5.5, sx: x, sy: 5.5, man: wr.id });
     const three = mode === "alone" ? [qb, wr] : [qb, wr, cb];
     self.ents = three;
     [self.targets, self.skill] = [[wr], [wr]];
@@ -166,7 +166,7 @@ export class AirPractice extends PlaySim {
     const was = this.past.find((p) => p.t >= this.t - this.react) ?? this.past[0]!;
     // On top of him he gives ground early and then runs with him, a step inside; passed, he chases.
     const gap = m.y - was.y, up = was.vy > 3, inside = r.x < FIELD_W / 2 ? 0.8 : -0.8;
-    const easy = gap > 4.2 && !up ? 0.3 : gap > 5.5 ? 0.6 : 1;
+    const easy = up || gap < 4.2 ? 1 : 0.3;
     m.stick = toward(m, was.x + inside + was.vx * 0.35, was.y + was.vy * (up ? 0.55 : 0.3) + (gap > 0 ? 1.4 : 0.2), easy);
   }
 }

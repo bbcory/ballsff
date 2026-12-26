@@ -21,8 +21,9 @@ function shot(s: AirPractice): CamWant {
   const m = s.me, w = s.free, b = w.ball, up = b && !w.held && !w.dead ? b : null;
   const flip = s.mode === "corner";
   if (!up) return { fx: m.x, fy: m.y, back: 8.6, height: 4.8, ahead: 7, flip, lift: 0, speed: 7, pan: 1 };
-  const left = Math.max(0, up.aim.t - w.t), far = Math.max(0, Math.min(1, left / 1.2));
-  return { fx: m.x * 0.75 + up.aim.x * 0.25, fy: m.y, back: 9.2 + far * 5, height: 5.4 + far * 3.2, ahead: 6, flip, lift: 0, speed: 7, pan: 1, lookUp: 0.6 + (1 - far) * 0.9 };
+  // Behind the ball as far as it goes, and looking up at it: he runs in the lower half of the picture, it comes down through the upper one.
+  const face = flip ? -1 : 1, behind = (m.y - up.y) * face, high = Math.max(0, up.z - 3);
+  return { fx: m.x * 0.7 + up.x * 0.3, fy: m.y, back: Math.max(9, Math.min(14.5, flip ? 10.5 : behind + 6)), height: 5.2 + Math.min(1.4, high * 0.2), ahead: 6, flip, lift: 0, speed: 7, pan: 1, lookUp: Math.min(4.6, 0.6 + high * 0.55) };
 }
 
 /** The ball's light and tail, and the ring where the passer meant it to be met. */
@@ -47,7 +48,16 @@ function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w: number
     c.stroke();
   }
   const at = st.ballAt();
-  if (!at[3]) return void (tail.length = 0);
+  if (!at[3] || at[1] < 0 || at[0] < 0 || at[0] > w) {
+    // Not in the picture yet: a light at the edge, where it will come in.
+    tail.length = 0;
+    const p = at[3] ? at : st.project(b.x, b.aim.y, 3), x = Math.max(24, Math.min(w - 24, p[0])), g = c.createRadialGradient(x, 74, 2, x, 74, 26);
+    g.addColorStop(0, "rgba(255, 236, 150, 0.95)");
+    g.addColorStop(1, "rgba(255, 212, 71, 0)");
+    c.fillStyle = g;
+    c.fillRect(x - 26, 48, 52, 52);
+    return;
+  }
   tail.push([at[0], at[1]]);
   if (tail.length > 18) tail.shift();
   c.lineCap = "round";
