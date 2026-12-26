@@ -217,3 +217,14 @@ were 12, and the same twice running 0 times where it was 59 (in 40 games, 519 mo
 - After a break he has read: `cbHip`, a hand on his hip as they run on, at most every two seconds. Drawn, not used: `cbWhiff`, `cbOver`.
 - See them with the real rules and camera: `duel-film.html?arcade=1&only=jam,held,gone,swat,swat0,pick,pop,pop0`.
 - `badge.html?…&jam=1` and `&hit=1` make these happen on the test page.
+
+## Two men up for one ball (Dec 26, BB Players/FREE-FOOTBALL.md)
+`pk_bump.py`, pack nfl-bump; which one is `bumps.ts` (tested), shown by `Stage.jostled()` on the words of play/air.ts.
+- **In the air nobody shares a clock.** `air:bump:<one>:<other>:<1|2>` gives each man the piece for the side he was hit on, in his own jump: `abSide` (his left as drawn),
+  `abBack`, `abFront`. Hips stay at half his height: how high he is, is the game's. Frame 0 is the touch; the grass may cut it off at any frame.
+- **After it, on the grass:** `air:land:<who>:stumble` → `adStumble`, `:fall` → `adSide` or (hit from the front) `adBack`, up again before the game lets him run.
+  A clean landing, or one after no bump, is the jump's own (nfl-air).
+- Drawn, no word for it yet: `ldHit` (hit as he lands, with `ldHitb`), `adOn` (comes down on a man, `adOnb`): pairs, one frame and one ground as in a tackle.
+- Steered, not drawn (`up-together.ts`, tested; not called by anything yet): `follow` = what a hand does after it has knocked the ball away (spike, tip or slap, by where the
+  ball goes); `beside` = two up side by side with no bump: the higher leans over with a hand on the other's shoulder, the lower is bent away under him, level they go shoulder
+  to shoulder. Both give a trunk and a hand for `Rig.toBall`; a hand that is after the ball stays with it.

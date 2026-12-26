@@ -26,6 +26,7 @@ import nfl_tackles from "./nfl-tackles";
 import nfl_knockouts from "./nfl-knockouts";
 import nfl_after from "./nfl-after";
 import nfl_big from "./nfl-big";
+import nfl_bump from "./nfl-bump";
 import nfl_contact from "./nfl-contact";
 import nfl_fpark from "./nfl-fpark";
 import nfl_stars from "./nfl-stars";
@@ -72,6 +73,7 @@ export const PACKS = {
   "nfl-knockouts": nfl_knockouts as Pack,
   "nfl-after": nfl_after as Pack,
   "nfl-big": nfl_big as Pack,
+  "nfl-bump": nfl_bump as Pack,
   "nfl-contact": nfl_contact as Pack,
   "nfl-fpark": nfl_fpark as Pack,
   "nfl-stars": nfl_stars as Pack,
