@@ -5,16 +5,21 @@
  */
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { haptic } from "@/lib/haptics";
+import { MOST, shortOf } from "@/lib/park/football/one/go";
 
 /** Milliseconds: from one ball's number to the next, until the word under it, and until a tap counts (a thumb still on JUMP is no answer). */
 export const END = { ball: 105, word: 520, armed: 280 } as const;
 
-/** What stands under the number: how near it was, never what went wrong. */
+/** So near to his best is worth saying. */
+export const NEAR = 5;
+/**
+ * What stands under the number: how near it was, never what went wrong. Far off it is nothing: after one great go, "Best 35" under five
+ * ordinary ones pulled nobody (tried with ten goes). Which ball cost it he sees in the four above.
+ */
 export function endWord(score: number, was: number): string {
   if (score > was) return "New best";
-  if (score === was) return score ? "Even with your best" : "Four more";
-  const short = was - score;
-  return short <= 6 ? `${short} short of your best` : `Best ${was}`;
+  const short = shortOf(score, was);
+  return short ? (short <= NEAR ? `${short} short of your best` : "") : score ? "Even with your best" : "";
 }
 
 const CSS = `
@@ -57,7 +62,7 @@ export function OneEnd({ balls, score, was, onAgain, onLeave }: {
   const all = n >= balls.length;
   const shown = all ? score : balls.slice(0, n).reduce((a, b) => a + b, 0);
   return (
-    <div className="pointer-events-auto absolute inset-0 select-none overflow-hidden" role="group" aria-label={`${score} points. ${endWord(score, was)}.`}>
+    <div className="pointer-events-auto absolute inset-0 select-none overflow-hidden" role="group" aria-label={`${score} points.${endWord(score, was) && ` ${endWord(score, was)}.`}`}>
       <style>{CSS}</style>
       {/* (The picture stays: dark at the edges and behind the number, him in between.) */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,color-mix(in_oklab,var(--background)_62%,transparent),color-mix(in_oklab,var(--background)_84%,transparent))]" aria-hidden />
@@ -69,7 +74,7 @@ export function OneEnd({ balls, score, was, onAgain, onLeave }: {
       }} className="absolute inset-0 flex flex-col items-center justify-center gap-[clamp(.35rem,2dvh,1rem)] pb-[max(.5rem,env(safe-area-inset-bottom))] pt-[max(.5rem,env(safe-area-inset-top))]">
         <span className="flex h-11 items-center gap-2" aria-hidden>
           {balls.map((b, i) => (
-            <span key={i} className={`grid h-11 w-11 place-items-center rounded-full font-display text-2xl leading-none ${i < n ? "one-ball" : "invisible"} ${b ? "bg-foreground text-background" : "border-2 border-foreground/35 text-foreground/55"}`}>
+            <span key={i} className={`grid h-11 w-11 place-items-center rounded-full font-display text-2xl leading-none ${i < n ? "one-ball" : "invisible"} ${b >= MOST.ball ? "bg-warning text-warning-foreground" : b ? "bg-foreground text-background" : "border-2 border-foreground/35 text-foreground/55"}`}>
               {b}
             </span>
           ))}
