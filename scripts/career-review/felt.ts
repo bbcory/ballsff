@@ -215,8 +215,8 @@ for (const k of attrs) {
   // For every game its own tally, so the spread between games says how sure the change is.
   const at = LEVELS.map((v) => Array.from({ length: G }, (_, i) => { const T = new Tally(); (nba ? hoops : football)(man({ ...AROUND, ...(k === "lay" || k === "cls" ? { dnk: 50 } : {}), [k]: v }), 1 + i, T, k); return T; }));
   const rows = [...(own[k] ?? []), nba ? "Points" : G8].map((m) => {
-    const v = at.map((l) => { const [s, n] = l.reduce(([a, b], T) => { const x = T.m.get(m) ?? [0, 0]; return [a + x[0], b + x[1]] as [number, number]; }, [0, 0] as [number, number]); return n >= G ? s / n : NaN; });
-    // (Fewer than one a game is not a measurement.) Ratio's error from game to game, low against high.
+    const v = at.map((l) => { const [s, n] = l.reduce(([a, b], T) => { const x = T.m.get(m) ?? [0, 0]; return [a + x[0], b + x[1]] as [number, number]; }, [0, 0] as [number, number]); return n >= G / 5 ? s / n : NaN; });
+    // (Fewer than one in five games is not a measurement.) Ratio's error from game to game, low against high.
     const err = [0, 2].map((j) => { const l = at[j]!.map((T) => T.m.get(m) ?? [0, 0]), n = l.reduce((a, x) => a + x[1], 0), q = v[j]!; return n ? Math.sqrt(l.reduce((a, x) => a + (x[0] - q * x[1]) ** 2, 0)) / n : NaN; });
     return { m, v: v.map((x) => Math.round(x * 10) / 10), z: Math.abs(v[2]! - v[0]!) / (Math.hypot(err[0]!, err[1]!) || (v[2] === v[0] ? 1e9 : 0.01)) };
   }).filter((x) => x.v.every((y) => !Number.isNaN(y)));
