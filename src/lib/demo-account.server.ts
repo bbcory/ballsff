@@ -1,4 +1,5 @@
 import { DEMO_USERNAME } from "./account.functions";
+import { isShowcase } from "./showcase";
 
 /**
  * The App Store review login has a public password, so it must not be able to
@@ -6,6 +7,7 @@ import { DEMO_USERNAME } from "./account.functions";
  * `ensureDemoAccount`, which resets the password every time the demo link is used.
  */
 export async function isDemoUser(userId: string): Promise<boolean> {
+  if (isShowcase(userId)) return true;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data } = await supabaseAdmin
     .from("profiles")

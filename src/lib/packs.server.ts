@@ -6,6 +6,7 @@
  * Rolls use crypto randomness from the same odds table the app shows. Players
  * are matched by athlete ID, never names.
  */
+import { isShowcase } from "./showcase";
 import { pagedQuery } from "@/lib/paged-read";
 import {
   BOUGHT_PACKS_PER_DAY,
@@ -1359,6 +1360,15 @@ export async function openPack(
     _dupe: DUPE_POINTS,
   };
   if (opts.hold) await opts.hold.catch(() => null);
+  // The promo videos' account (showcase.ts): a real roll at the real odds, shown and not kept, so no numbered card is used up.
+  if (isShowcase(userId)) {
+    const setMap = new Map(sets.map((x) => [x.id, x]));
+    const shown: OpenedCard[] = cards.map((c, i) => ({
+      ...toSetCard({ ...c, id: crypto.randomUUID(), set_id: set.id, external_game_id: c.game_id, print_run: PRINT_RUN[picked[i]!.finish as keyof typeof PRINT_RUN] ?? null }, { id: crypto.randomUUID(), serial: null, acquired_at: new Date().toISOString(), source: "pack" }, setMap),
+      duplicate: false, setPointsEarned: 0, downgraded: false,
+    }));
+    return { packId: crypto.randomUUID(), set, sport, kind, type, target, cards: shown, multiplier: { id: crypto.randomUUID(), sport, stat: mult.stat, finish: mult.finish, strength: mult.strength } as OpenedMultiplier, setPoints: 0, pity, balance: 0 };
+  }
   const { data: res, error } = gift
     ? await db.rpc("pack_commit_gift", {
         _uid: userId,

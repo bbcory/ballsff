@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
+import { beforePick,
   buildPool, draftWindowSports, inDraftWindow, landingRead, parseDraftFeed, projectPicks, pulseOf, rookieBoard, rookieScore, rookieSlotLabel,
   type Incumbent, type PoolPlayer,
 } from "../src/lib/pro-draft";
@@ -80,6 +80,18 @@ describe("projectPicks", () => {
     const d = parseDraftFeed(feed(2), "nfl")!;
     const pool = buildPool(d, [{ id: "100", name: "Gone", pos: "QB", school: "", rank: 1 }, { id: "4000101", name: "Gone too", pos: "DE", school: "", rank: 2 }, { id: "r3", name: "Pasted", pos: "WR", school: "", rank: 3 }, ...board]);
     expect(pool.some((p) => ["100", "4000101", "r3"].includes(p.id))).toBe(false);
+  });
+});
+
+describe("beforePick", () => {
+  const pick = (overall: number, altId: string) => ({ overall, player: { altId } }) as never;
+  const man = (id: string, feedId: string | undefined, posRank: number): Incumbent => ({ id, name: id, pos: "RB", posRank, ...(feedId ? { feedId } : {}) });
+  it("a rookie never sits behind himself or anyone taken after him", () => {
+    const picks = [pick(3, "11"), pick(40, "22"), pick(90, "33")];
+    const team = [man("rookie", "11", 6), man("later", "22", 20), man("veteran", "99", 25), man("no-id", undefined, 50)];
+    expect(beforePick(picks, { overall: 3 }, team).map((r) => r.id)).toEqual(["veteran", "no-id"]);
+    expect(beforePick(picks, { overall: 40 }, team).map((r) => r.id)).toEqual(["rookie", "veteran", "no-id"]);
+    expect(landingRead("nfl", { pos: "RB", overall: 3, round: 1 }, "Team", beforePick(picks, { overall: 3 }, team)).label).toBe("Competition");
   });
 });
 
