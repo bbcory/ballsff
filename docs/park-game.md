@@ -4,7 +4,7 @@ Three on three at one basket against the computer's teams. You are one man of a 
 computer's, later they can be friends. It is its own mode, apart from online. Everything is in `src/lib/park/game/`, and none of
 it exists unless a game is started with the park option, so every other mode plays exactly as before (`same.test.ts`).
 
-Try it: `bun --bun node_modules/vite/bin/vite.js --config scripts/park/vite.config.ts`, then `http://127.0.0.1:5291/play.html`.
+Try it: `bun --bun node_modules/vite/bin/vite.js --config scripts/park/vite.config.ts`, then `http://127.0.0.1:5292/play.html`.
 
 ## The rules of the court
 - **One basket.** Nothing turns round when the ball changes hands.
