@@ -228,7 +228,8 @@ export class LotDoor {
       const waits = k !== -1 && this.on[k];
       if (!waits && this.left > LOT_CLOCK.beat) this.left = LOT_CLOCK.beat;
       if (this.left > 0) this.left--;
-      if (this.left <= 0 && (!this.screen || !waits)) this.go();
+      // (With the game's own screen in front, the screen snaps it: it may hold the ball a moment longer, for him to read who he is against.)
+      if (this.left <= 0 && !this.screen) this.go();
       return;
     }
     if (this.stage === "after") {
