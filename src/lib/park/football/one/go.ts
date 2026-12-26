@@ -23,6 +23,8 @@ export const ONE = {
   level: { first: 0.2, point: 0.04, most: 0.9 },
   /** Where the balls start at the Lot (its yard line) and how far the ground goes on from there, in yards (two short of the fence behind the far end zone at 110). The one place for it: the way to the end zone decides how many touchdowns there are. */
   ground: { los: 52, far: 56 },
+  /** Seconds each ball comes sooner than in the practice, as Football gameplay counts it: else he is at the end zone with it. */
+  sooner: 0.6,
 } as const;
 
 /** What the rules say of one ball when it is over (the run after the catch too). */
