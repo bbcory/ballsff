@@ -80,7 +80,9 @@ export class FootEar extends Ear {
       this.say("line", 0.26, ball, 0.2);
       this.yards = 0;
       this.aloft.clear();
-    } else if (AIR.has(word)) this.air(e, (id) => s.byId.get(id), s.ball);
+    } else if (AIR.has(word) || word === "air")
+      // (A down passes them on as "air:…".)
+      this.air(word === "air" ? e.slice(4) : e, (id) => s.byId.get(id), s.ball);
     else if (word === "catch" && a === undefined) {
       // (Caught in the air it has its own sound.)
       if (this.now - this.snapped > 0.25) this.say("leather", 0.34, ball);
@@ -142,6 +144,11 @@ export class FootEar extends Ear {
     } else if (what === "trip") this.say(slide, 0.2, him);
     // (Caught, it is the catch itself that is heard.)
     else if (what === "catch" && says === "0") this.say("hands", 0.22, him);
+  }
+
+  /** Everybody has his feet on the ground: the next ball. */
+  grounded() {
+    this.aloft.clear();
   }
 
   /**

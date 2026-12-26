@@ -194,6 +194,7 @@ export class HoopHearing extends Hearing<HoopEar> {
 }
 
 export class FootHearing extends Hearing<FootEar> {
+  private world: object | null = null;
   constructor() {
     super(new FootEar(parkField() ? "lot" : "stadium"), "foot");
   }
@@ -225,6 +226,9 @@ export class FootHearing extends Hearing<FootEar> {
     o: { seen?: Seen | undefined; w: number; paused: boolean },
   ) {
     this.begin();
+    // (A new ball: nobody is still in the air from the last one.)
+    if (this.world !== w) this.ear.grounded();
+    this.world = w;
     const man = (id: string) => w.men.find((m) => m.id === id);
     const m = man(me);
     if (o.seen && m) this.ear.see = whereBy(o.seen, o.w, 2, [m.x, m.y]);

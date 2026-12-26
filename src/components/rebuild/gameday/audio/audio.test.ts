@@ -402,6 +402,9 @@ describe("football", () => {
       for (const e of ["up:wr:jump", "catch", "hands:wr:snap", "catch"])
         ear.event(e, down({}), false, "wr");
       expect(ids(ear.take())).toEqual(["upStone", "snapIn"]);
+      const other = new FootEar("lot", dice(2));
+      for (const e of ["air:up:wr:jump", "air:hands:wr:snap"]) other.event(e, down({}), false, "wr");
+      expect(ids(other.take())).toEqual(["upStone", "snapIn"]);
     });
   });
 });
