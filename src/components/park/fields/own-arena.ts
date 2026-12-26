@@ -330,8 +330,13 @@ export function ownArena(
     seeThrough(bodies: THREE.Object3D) {
       for (const root of bodies.children) if (!this.solid.has(root)) this.learn(root);
     }
+    /** And whoever is in the hit with him: nobody looks through the two men of a tackle. */
+    private also: readonly THREE.Object3D[] = [];
     private learn(root: THREE.Object3D) {
-      const own = { value: 0 };
+      // (His for good: the stage keeps a man's body from one down to the next, and his paint goes on listening to the
+      // first one it was given.)
+      const own = (root.userData["solid"] ??= { value: 0 }) as { value: number };
+      own.value = root === this.watched || this.also.includes(root) ? 1 : 0;
       root.traverse((o) => {
         const m = (o as THREE.SkinnedMesh).isSkinnedMesh
           ? ((o as THREE.SkinnedMesh).material as THREE.MeshStandardMaterial)
@@ -362,13 +367,19 @@ export function ownArena(
       top: number,
       camera: THREE.PerspectiveCamera,
       dt: number,
+      also: readonly THREE.Object3D[] = [],
     ) {
       const k = this.see.uSeeK.value;
       k.y += ((chest ? 0.93 : 0) - k.y) * (1 - Math.exp(-dt * (chest ? 6 : 5)));
       if (!chest) return;
-      if (who !== this.watched) {
-        this.watched = who;
-        for (const [root, own] of this.solid) own.value = root === who ? 1 : 0;
+      if (
+        who !== this.watched ||
+        also.length !== this.also.length ||
+        also.some((r, i) => r !== this.also[i])
+      ) {
+        [this.watched, this.also] = [who, also];
+        for (const [root, own] of this.solid)
+          own.value = root === who || also.includes(root) ? 1 : 0;
       }
       const tall = Math.max(1, top);
       const v = chest

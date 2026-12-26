@@ -178,7 +178,9 @@ export class Hoops {
     for (const far of [false, true]) {
       const g = new THREE.Group();
       const body = new THREE.Mesh(hardG, hardMs[far ? 1 : 0]);
-      body.castShadow = true;
+      // (A board off a wall throws no shadow of its own: its four struts lay on the floor behind the basket as a
+      // scribble of dark lines. The rim still throws its ring.)
+      body.castShadow = look.kind !== "wall";
       body.receiveShadow = true;
       const face = new THREE.Mesh(faceG, faceM);
       face.position.set(0, 10.9, CT.boardY + 0.002);

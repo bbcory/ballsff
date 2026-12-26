@@ -1,19 +1,20 @@
 /** Career's front door: your careers in each sport, or starting one. Admin only while it's being built (lib/career/access.ts). */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { Ellipsis, Plus, Trash2 } from "lucide-react";
-import type { CareerSport } from "@/lib/career/contract";
+import type { CareerSave, CareerSport } from "@/lib/career/contract";
 import { CAREER_SPORTS } from "@/lib/career/contract";
 import { SLOTS, type Kit } from "@/lib/career/core";
 import { loadKit } from "@/lib/career/kit";
-import { deleteCareer, listCareers, type CareerCard } from "@/lib/career/store";
+import { deleteCareer, listCareers, spotFor, type CareerCard } from "@/lib/career/store";
 import { askConfirm } from "@/components/confirm-host";
 import { SportRail } from "@/components/rebuild/app/frame";
 import { Sheet } from "@/components/rebuild/app/sheet";
 import { SPORTS, type SportKey } from "@/lib/rebuild/app";
 import { teamVars } from "./bits";
 import { CreatePlayer } from "./create";
-import { OpenCreate } from "./open-create";
+import { OpenCreate, writeDraft } from "./open-create";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure } from "./figure";
 import { PLAIN_LOOK } from "./look-editor";
@@ -49,6 +50,25 @@ export function CareerTab() {
     return () => void (gone = true);
   }, [sport, n]);
   const open = (slot: number) => void navigate({ to: "/rebuild/$slot", params: { slot: slotParam(sport, slot) }, search: { tab: "hub" } });
+  /** Keeps a new player. The spots are read again first, so he never lands on somebody kept since this page opened. */
+  const starting = useRef(false);
+  const startHim = async (k: Kit, s: CareerSave) => {
+    if (starting.current) return;
+    starting.current = true;
+    try {
+      const slot = spotFor(await listCareers(s.sport), s.slot);
+      if (slot < 0) return void toast.error("All three spots are full. Delete a career first, then start him.");
+      await keep(k, { ...s, slot });
+      writeDraft(s.sport, null);
+      setMaking(null);
+      setN((x) => x + 1);
+      open(slot);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't save your player.");
+    } finally {
+      starting.current = false;
+    }
+  };
   const pick = (k: SportKey) => {
     setSport(k as CareerSport);
     try {
@@ -114,12 +134,7 @@ export function CareerTab() {
           sport={sport}
           slot={making}
           onBack={() => setMaking(null)}
-          onDone={(s) =>
-            void keep(kit, s).then(() => {
-              setMaking(null);
-              open(s.slot);
-            })
-          }
+          onDone={(s) => void startHim(kit, s)}
         />
       )}
       {menu && (

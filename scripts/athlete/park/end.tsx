@@ -12,7 +12,7 @@ const seat = (name: string, o: Partial<RoomSeatView> = {}): RoomSeatView => ({ n
 const room: RoomView = {
   at: "in", code: "KWRTB", host: !guest, by: guest ? "Tommy K" : "Cory", team: "rattlers", playedOne: true, make: no, join: no, pick: no, ready: no, start: no, leave: no, again: no, nextTeam: no, closeAfter: no,
   seats: [seat("Cory", { you: true, host: !guest }), seat("Tommy K", { host: guest, outfit: outfitText(TEAM_OUTFITS["light"]![1]!) }), seat("Maximilian the Second")],
-  after: { won: s !== "lost", score: s === "lost" ? [18, 21] : [22, 20], team: "rattlers", next: s === "lost" || s === "versus" ? null : "deep", mine: s === "guest" || s === "wait" ? "in" : "ask", waitingFor: s === "wait" ? ["Tommy K", "Maximilian the Second"] : [], versus: s === "versus", people: s === "versus" ? [...three, f("Dre", false, false, 12, 6, 1, 0, 0, 1), f("Big Mo", false, false, 8, 1, 0, 0, 0, 0), f("Sam", false, false, 0, 0, 0, 0, 0, 0)] : three },
+  after: { won: s !== "lost", score: s === "lost" ? [18, 21] : [22, 20], team: "rattlers", next: s === "lost" || s === "versus" ? null : "deep", mine: s === "guest" || s === "wait" ? "in" : "ask", waitingFor: s === "wait" ? ["Maximilian the Second"] : [], versus: s === "versus", people: s === "versus" ? [...three, f("Dre", false, false, 12, 6, 1, 0, 0, 1), f("Big Mo", false, false, 8, 1, 0, 0, 0, 0), f("Sam", false, false, 0, 0, 0, 0, 0, 0)] : three.map((p, k) => ({ ...p, inNext: s === "wait" && k < 2 })) },
 };
 createRoot(document.getElementById("root")!).render(<div className="rebuild gmd"><RoomLook room={room} onClose={no} /></div>);
 setTimeout(() => { const t = q.get("tap"); if (t) [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === t)?.click(); }, 2600);
