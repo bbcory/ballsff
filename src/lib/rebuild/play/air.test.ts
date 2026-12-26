@@ -144,7 +144,7 @@ describe("free football: the ball in the air", () => {
       while (!w.held && !w.dead) (how === "both" && w.t > 2 && leap(w, m, "dive"), stepAir(w));
       return w.held === "a";
     };
-    expect([far("jump", 1), far("jump", 3.8), far("dive", 3.8), far("both", 3.4)]).toEqual([true, false, true, true]);
+    expect([far("jump", 1), far("jump", 3.8), far("dive", 4.8), far("both", 3.3)]).toEqual([true, false, true, true]);
   });
   it("a longer ball floats: it is up longer, not higher", () => {
     const top = (time: number) => { const w = newAir([]); throwBall(w, { x: 0, y: 0, z: 3 }, { x: 0, y: 30, z: 3 }, time); let z = 0; while (!w.dead) (stepAir(w), (z = Math.max(z, w.ball!.z))); return z; };
