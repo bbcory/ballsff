@@ -24,9 +24,9 @@ export interface Dive {
 
 export const DIVES: Readonly<Record<string, Dive>> = {
   dvSide: { frames: 29, flat: 4.5, contact: 9, down: 18, angle: 80, left: [0.711, 0.247, 0.001], right: [0.694, 0.36, 0.077], hands: "both", stay: "dgSide", up: "duSide", pop: "dqSide" },
-  dvAhead: { frames: 29, flat: 4.5, contact: 9, down: 18, angle: 0, left: [0.074, 0.445, 0.675], right: [-0.068, 0.433, 0.679], hands: "both", stay: "dgAhead", up: "duAhead", pop: "dqAhead" },
+  dvAhead: { frames: 29, flat: 4.5, contact: 9, down: 18, angle: 0, left: [0.287, 0.352, 0.645], right: [0.137, 0.385, 0.631], hands: "both", stay: "dgAhead", up: "duAhead", pop: "dqAhead" },
   dvDiag: { frames: 29, flat: 4.5, contact: 9, down: 18, angle: 42, left: [0.547, 0.355, 0.419], right: [0.452, 0.417, 0.5], hands: "both", stay: "dgDiag", up: "duDiag", pop: "dqDiag" },
-  dvScoop: { frames: 29, flat: 4.5, contact: 8, down: 13, angle: 0, left: [0.042, 0.211, 0.702], right: [-0.037, 0.196, 0.7], hands: "both", stay: "dgAhead", up: "duAhead", pop: "dqAhead" },
+  dvScoop: { frames: 29, flat: 4.5, contact: 8, down: 13, angle: 0, left: [-0.1, 0.114, 0.595], right: [-0.249, 0.067, 0.637], hands: "both", stay: "dgAhead", up: "duAhead", pop: "dqAhead" },
   dvOver: { frames: 29, flat: 4.5, contact: 9, down: 18, angle: 0, left: [-0.023, 0.394, 0.669], right: [-0.058, 0.349, 0.672], hands: "both", stay: "dgAhead", up: "duAhead", pop: "dqAhead" },
   dvOne: { frames: 29, flat: 4.5, contact: 9, down: 18, angle: 80, left: [0.699, 0.253, -0.049], right: [0.02, 0.627, 0.029], hands: "left", stay: "dgSide", up: "duSide", pop: "dqSide" },
   dvBack: { frames: 29, flat: 4.5, contact: 9, down: 18, angle: 125, left: [0.574, 0.188, -0.405], right: [0.577, 0.325, -0.39], hands: "both", stay: "dgBack", up: "duBack", pop: "dqBack" },

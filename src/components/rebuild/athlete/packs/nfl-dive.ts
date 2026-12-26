@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "325a80ba",
-  bytes: 45168,
+  file: "92a632bd",
+  bytes: 45212,
   like: {
     dvSide: "ctDive",
     dvAhead: "ctDive",

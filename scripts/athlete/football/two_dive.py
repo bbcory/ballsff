@@ -235,8 +235,13 @@ def dvSide():
 
 @move
 def dvAhead():
-    # flat out after one that is too long: chest and forearms, his heels come up behind him
-    return dive(0)
+    # flat out after one that is too long. (From right behind only what is wide is seen: he goes at it past his left ear, that shoulder up, his legs wide.)
+    return dive(0, air=tweak(AIR_FRONT,
+        dict(roll=-0.14, b=(-0.20, -0.06, -0.10), p=(0.13, 0.36, 0.05, 1.1), n=(0.13, 0.44, -0.10, 1.2), l=hand(0.20, 1.12, 0.22), r=hand(0.17, 0.92, 0.30)),
+        dict(roll=-0.28, b=(-0.34, -0.12, -0.20), p=(0.17, 0.42, -0.06, 1.25), n=(0.17, 0.40, -0.19, 1.35), l=hand(0.24, 1.20, 0.13), r=hand(0.05, 1.05, 0.26)),
+        dict(roll=-0.34, b=(-0.40, -0.14, -0.24), p=(0.20, 0.42, -0.10, 1.35), n=(0.20, 0.35, -0.26, 1.45), eye=(0.35, 1.8, 1.5), l=hand(0.25, 1.23, 0.10), r=hand(-0.10, 1.17, 0.15)),
+        dict(roll=-0.24, b=(-0.34, -0.10, -0.16), p=(0.19, 0.42, -0.14, 1.4), n=(0.19, 0.32, -0.27, 1.5), eye=(0.25, 1.7, 1.6), l=hand(0.21, 1.12, 0.14), r=hand(-0.05, 1.06, 0.18)),
+        dict(roll=-0.08, b=(-0.30, -0.04, -0.06), p=(0.14, 0.43, -0.14, 1.4), n=(0.15, 0.40, -0.19, 1.45), l=hand(0.15, 1.02, 0.18), r=hand(0.03, 1.00, 0.19))))
 
 
 @move
@@ -249,10 +254,11 @@ def dvDiag():
 def dvScoop():
     # under a low one: he stays down there, skims the grass, and the backs of his hands get under it
     up = dict(f=(-0.25, 0.85, 0.45), p=(-0.15, 0.25, -0.95), e=(1, -0.1, 0.3))
+    # (His right shoulder leads and goes in first, so the ball is seen beside him from behind.)
     air = [
-        (4.5, dict(h=(0, 0.255, 0.06), lay=1.16, roll=0.05, bow=0.10, b=(-0.10, 0, 0.0), p=(0.11, 0.33, 0.05, 1.1), n=(0.09, 0.45, -0.10, 1.2), eye=(0, 1.5, 1.0), l=hand(0.09, 1.06, 0.30, **up), r=hand(0.10, 0.98, 0.32, **up))),
-        (8, dict(h=(0, 0.190, 0.05), lay=1.42, roll=0.05, bow=0.0, b=(-0.24, 0, 0.0), p=(0.11, 0.44, -0.06, 1.3), n=(0.11, 0.40, -0.20, 1.4), eye=(0, 1.5, 0.9), l=hand(0.045, 1.17, 0.24, **up), r=hand(0.05, 1.16, 0.25, **up))),
-        (11, dict(h=(0, 0.165, 0.03), lay=1.53, roll=0.03, bow=0.02, b=(-0.30, 0, 0.0), p=(0.11, 0.44, -0.12, 1.4), n=(0.12, 0.36, -0.25, 1.45), eye=(0, 1.4, 1.1), l=hand(0.05, 1.06, 0.21, **up), r=hand(0.055, 1.05, 0.21, **up)))]
+        (4.5, dict(h=(0, 0.255, 0.06), lay=1.16, roll=0.16, bow=0.10, b=(-0.10, 0.06, 0.12), p=(0.15, 0.33, 0.05, 1.1), n=(0.13, 0.44, -0.10, 1.2), eye=(-0.3, 1.5, 1.0), l=hand(0.05, 1.00, 0.32, **up), r=hand(0.19, 1.02, 0.29, **up))),
+        (8, dict(h=(0, 0.195, 0.05), lay=1.42, roll=0.32, bow=0.0, b=(-0.24, 0.13, 0.22), p=(0.19, 0.40, -0.08, 1.3), n=(0.19, 0.40, -0.18, 1.4), eye=(-0.4, 1.5, 0.9), l=hand(-0.17, 1.05, 0.23, **up), r=hand(0.31, 1.08, 0.17, **up))),
+        (11, dict(h=(0, 0.168, 0.03), lay=1.53, roll=0.22, bow=0.02, b=(-0.30, 0.10, 0.14), p=(0.17, 0.41, -0.14, 1.4), n=(0.18, 0.35, -0.25, 1.45), eye=(-0.2, 1.4, 1.1), l=hand(-0.06, 1.04, 0.21, **up), r=hand(0.18, 1.05, 0.19, **up)))]
     return dive(0, at=lambda f: f if f < 13 else {18: 13, 20: 15.5, 22.5: 19, 28: 28}[f], air=air)
 
 
