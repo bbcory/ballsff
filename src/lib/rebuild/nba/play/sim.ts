@@ -10,7 +10,7 @@
  * decides inside them. Tuning numbers that touch make chances live in shot.ts next to the engine's own.
  */
 import type { LookPatch } from "./appearance";
-import { anOf, DOWNHILL_SPEED, DUNK_STEPS, EURO_OPEN, FADE_DRIFT, FADE_OPEN, fineOf, FLOATER_BLOCK, fxOf, SHARES, HANDLES, HOOK_BLOCK, RELEASE, REVERSE_BLOCK, CHARGE_BY, CHARGE_OWN, SIG_CHARGE, SIG_FAST, SIG_LATE, SIG_STEPS, SIG_TRIPS, type BadgeId, type CareerExt, type CareerRules } from "./career";
+import { anOf, DOWNHILL_SPEED, DUNK_STEPS, EURO_OPEN, FADE_DRIFT, FADE_OPEN, fineOf, FLOATER_BLOCK, fxOf, SHARES, HANDLES, HOOK_BLOCK, RELEASE, REVERSE_BLOCK, CHARGE_BY, CHARGE_OWN, SIG_CHARGE, SIG_FAST, TO_SHOOT, SIG_LATE, SIG_STEPS, SIG_TRIPS, type BadgeId, type CareerExt, type CareerRules } from "./career";
 import { makeRng, type Rng } from "@/lib/games/rng";
 import { TUNE } from "../engine";
 import type { NAttrs, NPos, NTend } from "../types";
@@ -503,7 +503,7 @@ export class HoopSim {
   clockRate(): number {
     return this.arc?.rules.clock && this.gclock > ARC.honest * HZ ? this.arc.rules.clock : 1;
   }
-  /** `flow`: seconds left of the time a trip is meant to take. The clock on the board is the real one, 24; the computer still gets on with it. */
+  /** `flow`: seconds left of the time a trip is meant to take. The clock on the board is the real one (24, or its level's in a career); the computer still gets on with it. */
   hurry(): number {
     return this.arc && flowing(this) ? this.arc.pace / HZ : this.clock / HZ;
   }
@@ -515,7 +515,7 @@ export class HoopSim {
   private shotClock(again = false) {
     if (this.arc && flowing(this)) {
       this.arc.pace = again ? Math.max(this.arc.pace, ARC.again * HZ) : ARC.shot * HZ;
-      return (again ? 14 : 24) * HZ;
+      return TO_SHOOT[this.career?.level ?? "pro"][again ? 1 : 0] * HZ;
     }
     return this.arc ? (again ? ARC.again : ARC.shot) * HZ : again ? 14 * HZ : SHOT_CLOCK;
   }
@@ -2153,7 +2153,7 @@ export class HoopSim {
         e.st.sec++;
         const en = this.energy[e.team];
         // Legs tire on the game's own scale: a four-minute quarter wears a player as a twelve-minute one would.
-        en[e.ri] = Math.max(0, en[e.ri]! - rate * ((12 / (this.opts.quarter ?? 4)) / (HZ * 60 * 13)) * (isHim(this, e) ? tiring(e) : e.pl.cx ? clamp(1 - (e.pl.cx.f.sta - 75) * 0.014, 0.6, 1.5) : 1) * (1 - this.bx(e.pl, "motor")));
+        en[e.ri] = Math.max(0, en[e.ri]! - rate * ((12 / (this.opts.quarter ?? 4)) / (HZ * 60 * 13)) * (isHim(this, e) ? tiring(this, e) : e.pl.cx ? clamp(1 - (e.pl.cx.f.sta - 75) * 0.014, 0.6, 1.5) : 1) * (1 - this.bx(e.pl, "motor")));
       }
       // The horn: the period ends unless a shot is already in the air.
       if (--this.gclock <= 0 && this.ball.state !== "shot" && this.phase === "live") this.endPeriod();
