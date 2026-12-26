@@ -1,4 +1,5 @@
 /** Football: which moments of a down are heard, from where, and how hard (ear.ts says how often). It only reads the game. */
+import { FIELD_W } from "@/lib/rebuild/play/design";
 import type { Ent, PlaySim } from "@/lib/rebuild/play/sim";
 import type { Rand } from "./bodies";
 import { Ear, STREET, type Venue } from "./ear";
@@ -73,6 +74,7 @@ export class FootEar extends Ear {
     else if (word === "ko") {
       const on = this.man(s, e.split(":")[3]);
       this.say("padsHard", 0.8, this.at(on) ?? ball);
+      if (this.stone && on && Math.min(on.x, FIELD_W - on.x) < 6) this.say("chainFence", 0.2, this.at(on), 0.3);
       this.ground(this.at(on) ?? ball, 0.42, 0.45);
       this.crowd("ooh", 1.1, 0.18);
     } else if (word === "bighit") this.say("padsHard", 0.66, this.at(this.man(s, b)) ?? ball);
@@ -127,6 +129,7 @@ export class FootEar extends Ear {
       // Everybody can see it: the ball hits the ground, and that is all.
       if (r.note !== "Out of bounds")
         this.say(this.stone ? "stoneSoft" : "ballTurf", 0.24, ball, 0.08);
+      else if (this.stone) this.say("chainFence", 0.16, ball, 0.1);
       return;
     }
     if (word === "td") {
@@ -141,6 +144,8 @@ export class FootEar extends Ear {
           ? s.qb
           : (this.man(s, s.ball.held) ?? this.man(s, r.target));
     const out = r.note === "Out of bounds";
+    // (The lot's fence stands right on the sideline: out of bounds there is into the chain link.)
+    if (out && this.stone) this.say("chainFence", 0.42, ball, 0.05);
     if (!out) {
       this.hit(s, by, on, word === "sack" ? 0.6 : 0);
       this.ground(this.at(on) ?? ball, 0.3);

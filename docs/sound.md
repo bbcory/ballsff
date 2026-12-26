@@ -15,3 +15,16 @@ Only CC0 or public domain, only with Cory's yes. The originals stay outside the 
 2. A plan (`{ "sport", "takes": [{ "id", "file", "from", "long" }] }`), then `bun scripts/sound/pack.ts pack plan.json <folder>`: one m4a a sport into
    `public/sounds/`, at most 1.5 MB (about two minutes), and its list into `tapes.ts`. Windows' own encoder does it (`convert.ps1`), nothing is installed.
 3. `scripts/sound/pack-check.ts <folder>` tries it on made sounds: every take comes back in its place, 99.8% the same or more.
+
+## An iPhone's rules (read Dec 26, 2026; none of it tried on one)
+What `audio/keeper.ts` is built on, and where it was read:
+- The ring switch mutes Web Audio as long as the page's audio session is "ambient" (the default, said out loud since iOS 16.4) and no `<audio>` or
+  `<video>` plays: WebKit bugs 237322 and 264473. A page can't read the switch.
+- A call, an alarm, another app or a locked screen makes the engine "interrupted". Often it is given back by itself, not always: WebKit's
+  AudioContext.cpp, MDN `BaseAudioContext.state`.
+- It can say "running" while its clock stands still, and `resume()` then does nothing. `suspend()`, a quarter of a second, `resume()` wakes it:
+  bugs 263627, 276016, 283419, and WebKit's own open fix (pull 82056, not in as of Dec 2). Now and then even the clock moves and nothing is heard
+  (276687), so this is done at every return.
+- `resume()` may never answer (281566): nobody waits for it.
+- A new engine starts only for a finger that is lifted (`touchend`, `pointerup`, a click), not one that lands (HTML standard, user activation).
+- Not known: Siri, what headphones going in or out tell a page, whether anything helps a home-screen app on iOS 26.0 (291892: probably nothing).

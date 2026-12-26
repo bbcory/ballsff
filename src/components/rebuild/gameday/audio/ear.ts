@@ -43,7 +43,7 @@ const GAP = {
   hands: 0.16,
   hoop: 0.07,
   floor: 0.17,
-  squeak: 1.5,
+  squeak: 8,
   hit: 0.13,
   down: 0.22,
   grass: 0.4,
@@ -51,6 +51,7 @@ const GAP = {
   horn: 3,
   crowd: 0,
   small: 0.4,
+  fence: 0.9,
 } as const;
 type Family = keyof typeof GAP;
 const FAMILY: Record<SoundId, Family> = {
@@ -67,6 +68,8 @@ const FAMILY: Record<SoundId, Family> = {
   swish: "hoop",
   rimNet: "hoop",
   rim: "hoop",
+  chainNet: "hoop",
+  chainFence: "fence",
   glass: "hoop",
   dunk: "hoop",
   shoe: "floor",

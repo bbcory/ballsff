@@ -1,7 +1,7 @@
 /**
  * The two real screens with their real sound: what comes out of the audio engine is kept as a file, with how loud it was, whether
  * anything clipped, how many voices played, and what it cost. One browser, one server of its own, about a minute.
- *   bash pics.sh bun scripts/sound/live.ts <folder> [arcade: 1 or 0] [hoops foot]
+ *   bash pics.sh bun scripts/sound/live.ts <folder> [arcade: 1 or 0] [hoops foot duel away]
  */
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -31,7 +31,7 @@ for (let i = 0; i < 80; i++) if (await fetch(`http://127.0.0.1:${dbg}/json/versi
 
 /** Before the page's own code: everything that goes to the speaker goes to a tape too. */
 const SPY = `(() => {
-  const S = (window.__snd = { voices: 0, live: 0, most: 0, tape: [], early: 0, touched: false, frames: [], ctx: 0 });
+  window.__heard = []; const S = (window.__snd = { voices: 0, live: 0, most: 0, tape: [], early: 0, touched: false, frames: [], ctx: 0 });
   const C = window.AudioContext;
   window.AudioContext = function (...a) { const c = new C(...a); S.ctx++; S.c = c; S.rate = c.sampleRate;
     const p = c.createScriptProcessor(4096, 2, 2); p.__tape = true;
@@ -74,10 +74,13 @@ async function run(name: string, query: string, play: string, secs: number) {
   const early = await ask("__snd.voices");
   for (const type of ["touchStart", "touchEnd"]) await call("Input.dispatchTouchEvent", { type, touchPoints: type === "touchStart" ? [{ x: 420, y: 150 }] : [] });
   void ask(play);
-  await Bun.sleep(secs * 1000);
+  for (let i = 0; i < secs * 2; i++) {
+    await Bun.sleep(500);
+    if (await ask("window.__wantTap === true && !(window.__wantTap = false)")) for (const type of ["touchStart", "touchEnd"]) await call("Input.dispatchTouchEvent", { type, touchPoints: type === "touchStart" ? [{ x: 420, y: 150 }] : [] });
+  }
   const said = await ask(`(() => { const S = __snd; const f = S.frames.slice(-900).sort((a, b) => a - b); const T = S.tape; const n = T.reduce((a, t) => a + t.length, 0);
     let top = 0, sum = 0, clip = 0; for (const t of T) for (const v of t) { const a = Math.abs(v); if (a > top) top = a; if (a >= 0.999) clip++; sum += v * v; }
-    return JSON.stringify({ ctx: S.ctx, state: S.c && S.c.state, voices: S.voices, most: S.most, seconds: +(n / (S.rate || 1)).toFixed(1), top: +top.toFixed(3), clipped: clip, rmsDb: +(10 * Math.log10(sum / Math.max(1, n) + 1e-12)).toFixed(1), frameHalf: +f[f.length >> 1]?.toFixed(1), frame99: +f[Math.floor(f.length * 0.99)]?.toFixed(1) }); })()`);
+    return JSON.stringify({ ctx: S.ctx, state: S.c && S.c.state, voices: S.voices, most: S.most, seconds: +(n / (S.rate || 1)).toFixed(1), top: +top.toFixed(3), clipped: clip, rmsDb: +(10 * Math.log10(sum / Math.max(1, n) + 1e-12)).toFixed(1), frameHalf: +f[f.length >> 1]?.toFixed(1), frame99: +f[Math.floor(f.length * 0.99)]?.toFixed(1), more: window.__more ?? null }); })()`);
   const b64 = await ask(`(() => { const S = __snd, k = Math.round(S.rate / 24000); const n = S.tape.reduce((a, t) => a + t.length, 0); const o = new Int16Array(Math.floor(n / k)); let i = 0, acc = 0, m = 0; for (const t of S.tape) for (const v of t) { acc += v; if (++m === k) { o[i++] = Math.max(-32767, Math.min(32767, (acc / k) * 32767)); acc = m = 0; } } let s = ""; const u = new Uint8Array(o.buffer); for (let j = 0; j < u.length; j += 32768) s += String.fromCharCode(...u.subarray(j, j + 32768)); return btoa(s); })()`);
   if (typeof b64 === "string" && !b64.startsWith("failed")) {
     const raw = Buffer.from(b64, "base64");
@@ -93,5 +96,23 @@ const tag = arcade === "1" ? "real" : "before";
 const both: Promise<void>[] = [];
 if (!only.length || only.includes("hoops")) both.push(run(`${tag}-basketball`, "go=hoops&mode=game", "(async () => { for (;;) { const h = window.__hoop; if (h) h.human[0] = h.human[1] = false; await new Promise((r) => setTimeout(r, 200)); } })()", 40));
 if (!only.length || only.includes("foot")) both.push(run(`${tag}-football`, "go=franchise", "window.__go(() => false, 9)", 45));
+// Receiver against corner on the career screen: he flicks away from where the corner stands, then away from his hips. What the game
+// said and what was heard for it, with when.
+const DUEL = `(async () => { const M = window.__more = { said: [], heard: [] }; const F = {};
+  const mark = (x) => { const o = x.oo; if (!o) return; const f = (F[x.__id ??= Math.random()] ??= {}); if (x.phase !== "live") return;
+    if (!f.line && x.t > 0.3) { f.line = 1; x.flick(o.stance.side === 1 ? "left" : "right"); }
+    if (o.hips && x.t > 1.3 && x.t - o.since > 0.2 && !f.br) { f.br = 1; x.flick(o.hips === 1 ? "left" : "right"); }
+    for (let i = f.n ?? 0; i < x.events.length; i++) {} };
+  let had = 0; const P = Array.prototype.push;
+  const each = (x) => { mark(x); if (!x.__tap) { x.__tap = 1; const e = x.events; e.push = function (...a) { for (const w of a) if (/^(oo:|catch$|snap|inc|pass|td)/.test(w)) M.said.push([+(performance.now() / 1000).toFixed(2), w]); return P.apply(this, a); }; } };
+  const t = setInterval(() => { for (; had < __heard.length; had++) { const c = __heard[had]; M.heard.push([+c.at.toFixed(2), c.id, +c.vol.toFixed(2)]); } }, 50);
+  await window.__go(() => false, 6, "", each); clearInterval(t); })()`;
+if (only.includes("duel")) both.push(run(`${tag}-duel`, "go=career&pos=WR", DUEL, 50));
+// The engine taken away in a real browser, twice: put to sleep behind the game's back, then closed. Is it heard again?
+const AWAY = `(async () => { const nap = (n) => new Promise((r) => setTimeout(r, n)); (async () => { for (;;) { const h = window.__hoop; if (h) h.human[0] = h.human[1] = false; await nap(200); } })();
+  const M = window.__more = {}; const S = __snd; await nap(9000); let v = S.voices; await S.c.suspend(); await nap(6000); M.asleep = { state: S.c.state, voicesAfter: S.voices - v };
+  const was = S.c; await S.c.close(); await nap(3000); v = S.voices; M.closedFor3s = { engines: S.ctx, state: S.c.state };
+  window.__wantTap = true; await nap(9000); M.afterTap = { engines: S.ctx, isNew: S.c !== was, state: S.c.state, voicesAfter: S.voices - v }; })()`;
+if (only.includes("away")) both.push(run(`${tag}-away`, "go=hoops&mode=game", AWAY, 32));
 await Promise.all(both);
 await stop();
