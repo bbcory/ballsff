@@ -507,7 +507,8 @@ export class AirPractice extends PlaySim {
     const c = this.carry, m = this.hasIt, w = this.free, d = this.afterHim;
     if (!c || c.over) return;
     c.yards = (m.y - c.y) * this.goesFor;
-    const ends = (how: NonNullable<AirRun["over"]>) => ((c.over = how), (c.overAt = this.t), void w.events.push(`ran:${m.id}:${how}`));
+    // (After a touchdown nobody lunges any more: he runs out no faster than he runs.)
+    const ends = (how: NonNullable<AirRun["over"]>) => (how === "touchdown" && d && delete d.rush, (c.over = how), (c.overAt = this.t), void w.events.push(`ran:${m.id}:${how}`));
     // (Over the line counts in the air as well.)
     if ((m.y - this.goal) * this.goesFor >= 0) return w.events.push(`td:${m.id}`), ends("touchdown");
     if (m.down > 0) return ends("down");

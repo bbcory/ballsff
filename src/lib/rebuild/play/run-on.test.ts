@@ -133,6 +133,8 @@ describe("the catch is his own, and he runs on with it (B and C)", () => {
       // (Five yards off on the outside he may stay.)
       expect(o.end, f).toBeGreaterThan(4.5);
       expect(o.step, f).toBeLessThan(0.3);
+      // (Nor does the lunge's speed stay in his legs.)
+      expect(o.fast, f).toBeLessThan(1);
     }
   });
 });
