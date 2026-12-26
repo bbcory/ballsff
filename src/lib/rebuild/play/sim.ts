@@ -2156,7 +2156,7 @@ export class PlaySim {
     // The man covering the receiver is already running with him. Everyone else is reading the quarterback and has to
     // see it, plant and drive: that takes a zone defender's rating, and it is what opens the windows between zones.
     const quick = (1 - this.pk(e, "react")) * (this.lit.d ? FIRE.react : 1);
-    if (e.man === to.id) return quick * clamp(0.29 - (A(e.p, "man") - 75) * 0.011 + this.ease * 0.08, 0.1, 0.6) * (e.ab === "hawk" ? 0.75 : 1) * (e.jumpT > 0 ? (e.jumpD > 0.6 ? 0.4 : 0.7) : 1);
+    if (e.man === to.id) return (this.mine(to) ? 1 - SHADOWED.tight(this.mine(to)!) : 1) * quick * clamp(0.29 - (A(e.p, "man") - 75) * 0.011 + this.ease * 0.08, 0.1, 0.6) * (e.ab === "hawk" ? 0.75 : 1) * (e.jumpT > 0 ? (e.jumpD > 0.6 ? 0.4 : 0.7) : 1);
     const own = this.mine(e);
     return quick * (own ? 1 - COVER.sooner(own) : 1) * clamp(0.37 - (A(e.p, "zon") - 75) * 0.011 + this.ease * 0.08, 0.16, 0.7) * (e.ab === "hawk" ? 0.75 : 1);
   }
@@ -3036,7 +3036,7 @@ export class PlaySim {
         const r = this.byId.get(e.man);
         if (r) {
           // Trail where he was a beat ago; better route runners gain a bigger beat.
-          const delay = clamp(0.06 + (A(r.p, "rte", 65) - A(e.p, "man", 65)) * 0.009 + this.ease * 0.05 + (r.ab === "route" ? 0.035 : 0) - (e.ab === "lockdown" ? 0.03 : 0), 0.03, 0.32) + (this.o.play.kind === "screen" && r.role === this.o.play.read ? 0.4 * (1 - this.keyed * 0.3) : 0); // a screen sells something else first
+          const delay = (this.mine(r) ? 1 - SHADOWED.tight(this.mine(r)!) : 1) * (clamp(0.06 + (A(r.p, "rte", 65) - A(e.p, "man", 65)) * 0.009 + this.ease * 0.05 + (r.ab === "route" ? 0.035 : 0) - (e.ab === "lockdown" ? 0.03 : 0), 0.03, 0.32) + (this.o.play.kind === "screen" && r.role === this.o.play.read ? 0.4 * (1 - this.keyed * 0.3) : 0)); // a screen sells something else first
           // Running with him deep, the defender is in phase: less of a trail.
           const h0 = this.hist.find((x) => x.t >= this.t - delay * (r.y > 12 ? 0.45 : 1))?.pos[r.id] ?? [r.x, r.y];
           const h: [number, number] = [h0[0], h0[1]];
@@ -3085,6 +3085,16 @@ export class PlaySim {
           }
           e.pose = "cover";
         }
+        continue;
+      }
+      // Arcade career: they have two on him whatever the coverage. The spare safety leaves his grass for it.
+      const his = this.o.double && this.userOff ? this.byId.get(this.userOff) : undefined;
+      if (his && e.role === "S2" && this.mine(his) && this.routeOf(his)) {
+        const m = Math.hypot(qb.x - his.x, qb.y - his.y) || 1;
+        // Over the top once he is going deep, under and inside before.
+        const k = his.y > 11 ? -2.2 : 1.6;
+        this.go(e, his.x + ((qb.x - his.x) / m) * k, his.y + ((qb.y - his.y) / m) * k, e.top, dt);
+        e.pose = "cover";
         continue;
       }
       const z = this.zoneOf(e);

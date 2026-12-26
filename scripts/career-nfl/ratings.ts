@@ -126,6 +126,7 @@ function game(r: Ratings, k: string, seed: number): Tally {
     const down = new Map<string, number>();
     let [beat, first, hold, got] = [0, 0, 0, -1];
     let [cuts, cutAt, before] = [0, -9, 0];
+    let [open, seen2] = [0, 0];
     duel.id = dodge.id = "";
     let [hot, onMove, near] = [false, false, 99];
     for (let i = 0; i < 2400 && !s.result; i++) {
@@ -134,6 +135,7 @@ function game(r: Ratings, k: string, seed: number): Tally {
       if (s.ball.air) near = Math.hypot(d.me.x - s.ball.air.x1, d.me.y - s.ball.air.y1);
       d.step();
       const v = Math.hypot(d.me.vx, d.me.vy);
+      if (s.phase === "live" && s.t > 1) (seen2++, (open += +((s.rings[d.me.id] ?? 0) === 2)));
       if (v > top) top = v;
       if (!to10 && v > 5.5) to10 = s.t;
       if (d.mine) for (const e of s.ents) {
@@ -163,6 +165,8 @@ function game(r: Ratings, k: string, seed: number): Tally {
     if (d.job === "def") { const got = x.by === me && ["run", "pass", "fum"].includes(x.kind) ? 1 : 0; if (miss || got) add(T, "tackles he misses %", 100 * miss, miss + got); }
     if (x.by === me && (x.kind === "run" || x.kind === "pass")) add(T, "yards on his tackles", x.yards);
     if (d.job === "skill" && d.me.y !== undefined && s.o.play.kind === "pass") { const ev = s.events as string[], jam = ev.includes(`jam:${me}`); if (jam || ev.includes(`release:${me}`)) add(T, "jammed at the line %", jam ? 100 : 0); }
+    if (process.env["WHY"] && x.target === me && (x.kind === "pass" || x.kind === "run")) { add(T, `WHY played ${x.kind} yards a game`, x.yards, 0); add(T, `WHY played ${x.kind}s a game`, 1, 0); }
+    if (process.env["WHY"] && s.o.play.kind === "pass" && d.job === "skill") { const w = `${s.o.double ? "two on him" : "one"} v ${s.o.look}`; add(T, `WHY ${w}: his`, x.target === me ? 100 : 0); add(T, `WHY ${w}: open %`, 100 * open / Math.max(1, seen2)); if (x.target === me) { add(T, `WHY ${w}: caught %`, x.kind === "pass" ? 100 : 0); add(T, `WHY ${w}: yards`, x.kind === "pass" ? x.yards : 0); add(T, `WHY ${w}: in the air`, x.air); } add(T, "WHY minded", s.o.keen ?? 0); }
     if (d.job === "skill") for (const e of new Set(s.events as string[])) if (e.startsWith("pancake:")) add(T, "men he puts on their back a game", 1, 0);
     if (d.job === "def") {
       const ev = s.events as string[], his = d.me.man;
@@ -241,7 +245,9 @@ if (process.env["SEASON"]) {
     hotSlice = k;
     for (const how of process.env["NEVER"] ? ["never"] : ["never", "real"]) {
       real = how === "real";
-      const l = Array.from({ length: G }, (_, i) => game(r, main, 1 + i)), sum = (m: string) => l.reduce((x, T) => x + (T.get(m)?.[0] ?? 0), 0) / G;
+      const l = Array.from({ length: G }, (_, i) => game(r, main, 1 + i));
+      if (process.env["WHY"]) for (const m of [...new Set(l.flatMap((T) => [...T.keys()]))].filter((m) => m.startsWith("WHY")).sort()) { const [x, n] = l.reduce((q, T) => { const y = T.get(m) ?? [0, 0]; return [q[0] + y[0], q[1] + y[1]]; }, [0, 0]); console.log(`   ${m.slice(4)} ${(x / (n || G)).toFixed(1)}${n ? ` of ${n}` : ""}`); }
+      const sum = (m: string) => l.reduce((x, T) => x + (T.get(m)?.[0] ?? 0), 0) / G;
       console.log(`${pos} ${t.overall(r)} ${sigName}, ${how === "real" ? "as it really is" : "never on"}: a season of 17 ${S17[pos]!.map((m) => `${m} ${(17 * sum(`${m} a game`)).toFixed(0)}`).join(", ")} ${pos === "RB" ? `, ${(sum("yards a run") / Math.max(1, l.reduce((x, T) => x + (T.get("yards a run")?.[1] ?? 0), 0) / G)).toFixed(1)} a run, a run of 20 or more every ${(1 / Math.max(0.01, sum("runs of 20 a game"))).toFixed(1)} games, best ${Math.max(...l.map((T) => T.get("best run")?.[0] ?? 0))}` : ""} | grade ${sum("his grade").toFixed(1)} | his plays ${sum("his plays a game").toFixed(0)} a game, with it on ${sum("plays with it on a game").toFixed(1)}, lit ${sum("takeovers a game").toFixed(1)} times`);
     }
   }

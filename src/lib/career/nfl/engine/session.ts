@@ -24,6 +24,7 @@ import type { Player, StatLine } from "@/lib/rebuild/types";
 import { footballBox } from "../../box";
 import type { FootballPos, GameAsk, GameResult, GrowthEvent } from "../../contract";
 import { animsOf } from "./anims";
+import { RATED } from "@/lib/rebuild/play/rated";
 import { keenOf } from "./keen";
 import { alwaysOn, badgeOfPerk, perksOf, perksOfReal, signatureOf, xpFrom } from "./badges";
 import { gainOf, playQuality } from "./growth";
@@ -327,6 +328,11 @@ export class CareerSession {
     const feature = clamp(0.1 + this.ask.chem / 400 + this.ask.trust / 600 + (this.ask.mode === "moments" ? 0.25 : 0), 0, 0.8);
     let play = pickOffPlay(q.down, q.togo, q.yl, this.rng);
     if (!slot || this.rng.next() > feature) return play;
+    // (Arcade career: a receiver who has had his share already isn't fed screens and first reads on top of it. Another play, if this one was his.)
+    if (this.arcade && this.pos !== "RB" && RATED.has(this.pos) && this.fed() > 1.1) {
+      for (let i = 0; i < 4 && (play.read === slot || play.run?.carrier === slot); i++) play = pickOffPlay(q.down, q.togo, q.yl, this.rng);
+      return play;
+    }
     for (let i = 0; i < 5; i++) {
       const his = play.kind === "run" ? play.run?.carrier === slot : play.read === slot || (play.kind === "pass" && !!play.routes[slot] && i >= 3);
       if (his) break;
@@ -412,7 +418,7 @@ export class CareerSession {
   }
 
   private make(q: Question, off: Lineup, def: Lineup, play: Play, look: DefLook, seed: number): CareerDown {
-    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.trustNow, fed: this.fed(), help: this.help, double: this.doubled(seed), perks: this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, keen: this.arcade ? keenOf(this.pos, this.me.id, this.reports) : undefined, ...(this.arcade ? { arcade: startOf(this.arcade, this.ball, 1, q.down, q.yl) } : {}), ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
+    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.trustNow, fed: this.fed(), help: this.help, double: this.doubled(seed), perks: this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, keen: this.arcade ? keenOf(this.pos, this.me.id, this.reports, this.me.ovr) : undefined, ...(this.arcade ? { arcade: startOf(this.arcade, this.ball, 1, q.down, q.yl) } : {}), ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
   }
 
   /**
@@ -423,7 +429,8 @@ export class CareerSession {
     if (this.job !== "skill") return 0;
     const thrown = this.reports.filter((r) => r.result.kind !== "run" && r.result.kind !== "sack").length;
     const his = this.reports.reduce((t, r) => t + (r.extra["tgt"] ?? 0), 0);
-    const due = (this.pos === "RB" ? 0.07 : this.pos === "TE" ? 0.11 : 0.15) + this.ask.chem * 0.001;
+    // (Arcade career: a better man has a bigger share coming to him, and it counts for more: down.ts.)
+    const due = (this.pos === "RB" ? 0.07 : this.pos === "TE" ? 0.11 : 0.15) + this.ask.chem * 0.001 + (this.arcade && RATED.has(this.pos) ? (this.me.ovr - 85) * 0.001 - (this.pos === "WR" ? 0.05 : this.pos === "TE" ? 0.045 : 0) : 0);
     return thrown < 5 ? 0 : his / thrown / due;
   }
 
@@ -438,7 +445,9 @@ export class CareerSession {
   private doubled(seed: number): boolean {
     if (this.job !== "skill" || this.pos === "RB") return false;
     const got = this.reports.slice(-14).reduce((t, r) => t + (r.extra["tgt"] ? (r.result.kind === "pass" ? 1 + (r.result.yards >= 15 ? 0.6 : 0) + (r.result.td ? 0.8 : 0) : 0.3) : 0), 0);
-    return (mixSeed(seed, "double") % 1000) / 1000 < clamp((got - 1.6) * 0.17, 0, 0.6);
+    // (Arcade career: the more they mind him for what he has done, the more often he sees two.)
+    const minds = this.arcade && RATED.has(this.pos) ? keenOf(this.pos, this.me.id, this.reports, this.me.ovr) : 0;
+    return (mixSeed(seed, "double") % 1000) / 1000 < Math.max(clamp((got - 1.6) * 0.17, 0, 0.6), Math.min(0.92, minds * 0.35 + (minds || this.arcade && RATED.has(this.pos) ? Math.max(0, this.me.ovr - 84) * 0.03 : 0)));
   }
 
   /** Every play his offense has called, newest first. */

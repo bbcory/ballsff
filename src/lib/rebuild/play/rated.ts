@@ -11,7 +11,7 @@ import type { AttrKey, Player } from "../types";
  */
 // (Off for now, Dec 26, 2026: a 92 running back had 3,410 yards and 61 touchdowns in a season. All eight go back in with the mend:
 // "EDGE", "RB", "WR", "TE", "QB", "LB", "CB", "S".)
-export const RATED = new Set<string>(["RB"]);
+export const RATED = new Set<string>(["RB", "WR", "TE"]);
 
 /**
  * A takeover: the ratings it is named after count this many points higher while it is on. (Only here, on top of what the game's own formulas and his
@@ -180,7 +180,14 @@ export const FEET = {
   keep: (p: Player) => up(p, "agi", 0.008),
 };
 /** The corner knows him as well: every break is that much harder to win, every catch with a man on him, and the first yards after it. */
-export const SHADOWED = { cut: (p: Player) => known2(p) * 1.5, ball: (p: Player) => known2(p) * 0.2, after: (p: Player) => known2(p) * 0.14 };
+const upTo = (p: Player) => Math.min(1.3, known2(p));
+export const SHADOWED = {
+  cut: (p: Player) => upTo(p) * 1.5,
+  ball: (p: Player) => upTo(p) * 0.2,
+  after: (p: Player) => upTo(p) * 0.14 + Math.max(0, known2(p) - 1.3) * 0.035,
+  /** Past that it is men again: his corner sees the throw sooner and stays nearer (shares of the time and of the trail), and a second man is there (session.ts `doubled`). */
+  tight: (p: Player) => Math.min(0.7, Math.max(0, known2(p) - 1) * 0.28),
+};
 /** A break won by more (Route running), and seconds longer on a man he blocks (Pass blocking, Run blocking). */
 export const ROUTE = (p: Player) => up(p, "rte", 0.045);
 /** `flat`: how often a man he gets to in time goes on his back there and then. */
@@ -190,11 +197,11 @@ export const HOLD = { pass: (p: Player) => up(p, "pbk", 0.05), run: (p: Player) 
  * men, not magic, and he can see all of it: the front gets off its blocks sooner, everybody reads the run sooner and is quicker to the ball, and the
  * safeties stand closer before the snap (which leaves the grass behind them to somebody else).
  */
-export const KEYED = (p: Player) => Math.min(1.1, known2(p)) * 0.5 + Math.max(0, known2(p) - 1.1) * 0.065;
+export const KEYED = (p: Player) => Math.min(1.1, known2(p)) * 0.5 + Math.max(0, known2(p) - 1.1) * (p.p === "RB" ? 0.065 : 0.01);
 const men = (p: Player) => known2(p);
 export const STACKED = (p: Player) => Math.min(0.85, men(p) * 0.3);
 export const CROWD = {
   reads: (p: Player) => Math.min(0.75, men(p) * 0.22),
-  quick: (p: Player) => Math.max(0, men(p) - 1) * 0.068,
+  quick: (p: Player) => Math.max(0, men(p) - 1) * (p.p === "RB" ? 0.068 : 0.13),
   down: (p: Player) => Math.min(6, Math.max(0, men(p) - 1) * 3.2),
 };

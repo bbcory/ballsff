@@ -600,7 +600,9 @@ export function cpuQuarterback(sim: PlaySim, me: Ent, chem: number, fed = 0) {
   const order = [...sim.targets].sort((a, b) => (a.role === play.read ? -1 : b.role === play.read ? 1 : 0));
   const i = order.findIndex((e) => e.id === me.id);
   // He has had more than his share today: the quarterback goes through the others first.
-  if (i >= 0 && fed > 1.3) order.push(...order.splice(i, 1));
+  // (Arcade career: with two men on him, or far more than his share already, he looks at the others first, and answers a call only if he is really open.)
+  const two = (!!sim.o.double || fed > 1.5) && sim.o.rated === me.id && (sim.rings[me.id] ?? 0) < 2;
+  if (i >= 0 && (fed > 1.3 || two)) order.push(...order.splice(i, 1));
   else if (i >= 0) {
     // 80 and up: he's the first look. 45 to 80: second. Under 45: wherever the play has him.
     const want = chem >= 80 ? 0 : chem >= 45 ? Math.min(i, 1) : i;
@@ -616,7 +618,7 @@ export function cpuQuarterback(sim: PlaySim, me: Ent, chem: number, fed = 0) {
   // He asked for it. With a window he gets it (a tight one gets a beat to open up first). Blanketed, the quarterback
   // holds the ball for him a moment, and one who trusts him gives him a chance at it anyway.
   // (A back or a tight end is open underneath on nearly every snap: once he has had plenty he waits his turn.)
-  const plenty = !/^(WR|SLOT)/.test(me.role) && fed > 1.5;
+  const plenty = two || (!/^(WR|SLOT)/.test(me.role) && fed > 1.5);
   if (since < CALL_LASTS && i >= 0 && !plenty && sim.pressure < 0.8) {
     const p = sim.open[me.id] ?? 0;
     // He had a step when the arm went up: the ball comes out, even if the gap is closing. Otherwise wait for one.
@@ -642,13 +644,13 @@ export function cpuQuarterback(sim: PlaySim, me: Ent, chem: number, fed = 0) {
     const need = play.cat === "deep" ? 22 : 13;
     const gain = clamp(r.y + 2, 0, need) + Math.max(0, r.y + 2 - need) * 0.3;
     let v = p * (5.5 + gain * 0.5) - (1 - p) * 9 - (r.y < 1 ? 1.6 : 0);
-    if (mine) v += (chem - 50) * 0.035 + (heard ? 3.2 : 0) + (sim.t - sim.onTimeAt < 0.7 ? 1.4 : 0) - Math.max(0, fed - (heard ? 1.25 : 1.1)) * (heard ? 6 : 7);
+    if (mine) v += (chem - 50) * 0.035 + (heard ? 3.2 : 0) + (sim.t - sim.onTimeAt < 0.7 ? 1.4 : 0) - (sim.o.rated === me.id ? Math.max(0, fed - 1) * 30 : Math.max(0, fed - (heard ? 1.25 : 1.1)) * (heard ? 6 : 7));
     if (r.role === play.read) v += 0.8;
     if (v > top) [best, top] = [r, v];
   }
   if (best && top >= ask) return void sim.throwTo(best.id, best.y > 16 ? 0.5 : best.y > 8 ? 0.25 : 0.05);
   if (hot || sim.t > 3.3) {
-    const safe = sim.targets.filter((r) => r.y < 12 && sim.rings[r.id] === 2).sort((a, b) => b.y - a.y)[0];
+    const safe = sim.targets.filter((r) => r.y < 12 && sim.rings[r.id] === 2 && !(sim.o.rated === me.id && r.id === me.id && fed > 1.3)).sort((a, b) => b.y - a.y)[0];
     if (safe) sim.throwTo(safe.id, safe.y > 8 ? 0.25 : 0.05);
     else if (sim.t > 5 || (sim.t > 3.6 && sim.pressure > 0.85)) sim.throwAway();
   }
