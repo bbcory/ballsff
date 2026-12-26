@@ -3,6 +3,7 @@
  * the sport's own (football-show.ts gives shots). Rules, all of them here:
  *  - only with the arcade look on, only when a screen passes a key (a real game about to start: never online, a drill or practice),
  *    and once for that key: a game picked up again later does not show it again;
+ *  - while it waits for the men, a plain dark screen is up: the game's own menus and field are not seen first, then hidden again;
  *  - it never keeps anybody waiting: it only starts if everything it needs is there as the field appears and nobody has touched the
  *    screen, it is over in six seconds at most, and any tap ends it at once. That tap reaches nothing underneath;
  *  - not with reduced motion on, and not on a phone that has had to turn its picture down.
@@ -44,6 +45,8 @@ export type Show<V = PlaySim, C = CamWant> = Shot<V, C>[];
 export const LONGEST = 6;
 /** How long after the field appears the men may still be on their way before it is left out. */
 const PATIENCE = 2.5;
+/** Whatever happens (no field at all, say), the dark screen before it is gone by then (ms). Basketball loads its court under it. */
+const CURTAIN = { nfl: 6000, nba: 11000 } as const;
 /** A finger that skipped it is kept off the game for this long after it lifts (the click a phone makes up comes late). */
 const SWALLOW = 380;
 /** The lowest picture level (pace.ts) it still plays on. */
@@ -133,6 +136,9 @@ export class Opening<V = PlaySim, C = CamWant> {
   }
 }
 
+/** The game's own things, out of sight. */
+const HIDE = "[data-opening] > :not(canvas):not([data-opening-layer]) { visibility: hidden }";
+
 export interface OpeningHook<V = PlaySim, C = CamWant> {
   /** Draws it if it is on. True when it has drawn this picture. */
   frame: (stage: { cue: (id: string, move: string, c: Cue) => void }, dt: number, busy: boolean, make: () => Show<V, C> | null, draw: (shot: Shot<V, C>, cam: C | null, cut: boolean) => void) => boolean;
@@ -144,6 +150,9 @@ export interface OpeningHook<V = PlaySim, C = CamWant> {
   needs: () => Promise<void> | null;
   /** Its last picture is still on the screen (a tap may have ended it since). */
   showing: () => boolean;
+  /** It isn't going to happen after all (nothing to draw it with): away with the dark screen. */
+  drop: () => void;
+  /** It is on, or about to be: the game's own things are out of sight. */
   on: boolean;
   layer: ReactNode;
 }
@@ -155,20 +164,45 @@ export function useOpening<V = PlaySim, C = CamWant>(key: string | undefined, sp
   // (Basketball's court keeps its own picture level, and says so itself.)
   const level = () => (sport === "nfl" ? savedTier() : 0);
   run.current ??= new Opening<V, C>(allowed(key, level()));
+  const [due, setDue] = useState(() => run.current?.state === "waiting");
+  const dueRef = useRef(due);
+  /** The dark screen goes as soon as it is no longer waiting. */
+  const settle = () => {
+    if (!dueRef.current || run.current?.state === "waiting") return;
+    dueRef.current = false;
+    setDue(false);
+  };
+  const drop = () => {
+    if (run.current?.state !== "waiting") return;
+    run.current.stop();
+    settle();
+  };
   /** The game it was asked for as the screen opened. */
   const mine = useRef(key).current;
   /** When the last picture of it was drawn. */
   const clock = useRef(0);
   const shown = useRef(false);
   const needs = useRef<Promise<void> | null>(null);
+  /** All of it has come (or failed to: then what is missing decides). */
+  const came = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     if (run.current?.state === "waiting") {
       // Everything it needs, asked for as the screen opens (the field asks for the men too: they only come once).
       const all = [want(`${sport}-pregame` as PackId), loadAthletes(sport), loadHero(2, sport === "nfl"), loadHero(1, sport === "nfl")];
-      needs.current = Promise.all(all.map((p) => Promise.resolve(p).catch(() => undefined))).then(() => undefined);
+      needs.current = Promise.all(all.map((p) => Promise.resolve(p).catch(() => undefined))).then(() => void (came.current = true));
     }
-    return () => void (timer.current && clearTimeout(timer.current));
+    const late = setTimeout(() => {
+      if (run.current?.state === "waiting") run.current.stop();
+      if (dueRef.current && run.current?.state !== "waiting") {
+        dueRef.current = false;
+        setDue(false);
+      }
+    }, CURTAIN[sport]);
+    return () => {
+      clearTimeout(late);
+      if (timer.current) clearTimeout(timer.current);
+    };
   }, [sport]);
   const skip = () => {
     if (!run.current?.stop()) return;
@@ -180,24 +214,36 @@ export function useOpening<V = PlaySim, C = CamWant>(key: string | undefined, sp
     timer.current = setTimeout(() => setGuard(false), SWALLOW);
   };
   return {
-    on,
-    touched: () => void (run.current?.state === "waiting" && run.current.stop()),
+    on: on || due,
+    // (Behind the dark screen there is nothing to be busy with: a finger there doesn't cost him the scene.)
+    touched: () => void (!dueRef.current && run.current?.state === "waiting" && run.current.stop()),
+    drop,
     landed: () => !!run.current?.landed,
     showing: () => shown.current,
     needs: () => needs.current,
     frame(stage, dt, busy, make, draw) {
       const o = run.current!;
       shown.current = false;
-      if (o.state === "over") return false;
+      if (o.state === "over") {
+        settle();
+        return false;
+      }
       if (busy || level() > LEVEL) {
         if (o.stop()) setOn(false);
+        settle();
         return false;
       }
       if (o.state === "waiting") {
-        const ready = athletesReady(sport) && heroReady(2, sport === "nfl") && heroReady(1, sport === "nfl");
-        if (!o.begin(dt, ready, make)) return false;
+        // (Its own moves too: the men alone used to be enough, and then it was left out for want of a moment more.)
+        const ready = came.current && athletesReady(sport) && heroReady(2, sport === "nfl") && heroReady(1, sport === "nfl");
+        if (!o.begin(dt, ready, make)) {
+          settle();
+          // (Basketball's game runs from its first picture, and one step of it is too late for this: hold it behind the dark screen.)
+          return sport === "nba" && dueRef.current;
+        }
         remember(mine!);
         setOn(true);
+        settle();
         onStart?.();
       }
       const now = performance.now();
@@ -215,10 +261,17 @@ export function useOpening<V = PlaySim, C = CamWant>(key: string | undefined, sp
       return true;
     },
     layer:
-      on || guard ? (
+      due && !on ? (
+        <>
+          <style>{HIDE}</style>
+          <div data-opening-layer="" role="status" className="absolute inset-0 z-[70] flex items-center justify-center bg-background" style={{ touchAction: "none" }} onPointerDown={(e) => e.stopPropagation()}>
+            <span className="animate-pulse text-sm font-semibold text-muted-foreground">Taking the {sport === "nfl" ? "field" : "floor"}…</span>
+          </div>
+        </>
+      ) : on || guard ? (
         <>
           {/* Nothing of the game's own is seen, read out or reached while it is on. */}
-          {on && <style>{"[data-opening] > :not(canvas):not([data-opening-layer]) { visibility: hidden }"}</style>}
+          {on && <style>{HIDE}</style>}
           <button
             type="button"
             data-opening-layer=""

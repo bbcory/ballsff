@@ -16,7 +16,16 @@ describe("park places", () => {
 });
 
 /** The squad mode's teams (lib/park/game/teams.ts), as a court is named for them. */
-const BOSSES = ["Sunday Shift", "Rim Rattlers", "Deep End", "Quick Hands", "The Lighthouse", "Screen Door", "Night Watch", "The Regulars"].map((n) => "Home Court" + n);
+const BOSSES = [
+  "Sunday Shift",
+  "Rim Rattlers",
+  "Deep End",
+  "Quick Hands",
+  "The Lighthouse",
+  "Screen Door",
+  "Night Watch",
+  "The Regulars",
+].map((n) => "Home Court" + n);
 
 describe("a boss team's corner of the city", () => {
   it("is the same corner every time for the same team", () => {
@@ -38,7 +47,13 @@ describe("a boss team's corner of the city", () => {
 
 describe("light worked into paint", () => {
   const white = new THREE.Color(1, 1, 1);
-  const bk = new Baker({ shade: new THREE.Color(0.1, 0.1, 0.1), lamps: [{ at: [0, 10, 47], c: new THREE.Color(1, 1, 1), r: 20 }], haze: new THREE.Color(0, 0, 1), thick: 0.01, clear: 60 });
+  const bk = new Baker({
+    shade: new THREE.Color(0.1, 0.1, 0.1),
+    lamps: [{ at: [0, 10, 47], c: new THREE.Color(1, 1, 1), r: 20 }],
+    haze: new THREE.Color(0, 0, 1),
+    thick: 0.01,
+    clear: 60,
+  });
   it("lights what faces a lamp more than what faces away, and near more than far", () => {
     const up = bk.at(white, 0, 0, 47, 0, 1, 0);
     const down = bk.at(white, 0, 0, 47, 0, -1, 0);
@@ -60,7 +75,11 @@ describe("whose court it is", () => {
   it("carries the owner with the court, and forgets both together", async () => {
     const { parkCourt, setParkCourt } = await import("@/lib/park/court");
     setParkCourt("cage", false, { name: "Rim Rattlers", ab: "RIM", c: "#b3261e", c2: "#1b1b1b" });
-    expect(parkCourt()).toEqual({ id: "cage", lite: false, owner: { name: "Rim Rattlers", ab: "RIM", c: "#b3261e", c2: "#1b1b1b" } });
+    expect(parkCourt()).toEqual({
+      id: "cage",
+      lite: false,
+      owner: { name: "Rim Rattlers", ab: "RIM", c: "#b3261e", c2: "#1b1b1b" },
+    });
     setParkCourt("cage", true);
     expect(parkCourt()).toEqual({ id: "cage", lite: true });
     setParkCourt(null);
