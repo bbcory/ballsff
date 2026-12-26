@@ -359,7 +359,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
                 </div>
               )}
             </div>
-          ) : (
+          ) : sim?.oo && stage === "play" && phase !== "pre" ? null : (
             <div className="mt-2 flex flex-col items-center gap-1">
               {atLine && <MotionTell sim={sim} />}
               {!tray && <span className="jp-chip">{down.task}</span>}

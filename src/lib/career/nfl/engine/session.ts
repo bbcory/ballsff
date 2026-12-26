@@ -338,7 +338,8 @@ export class CareerSession {
     const feature = clamp(0.1 + this.ask.chem / 400 + this.ask.trust / 600 + (this.ask.mode === "moments" ? 0.25 : 0), 0, 0.8);
     let play = pickOffPlay(q.down, q.togo, q.yl, this.rng);
     if (this.duels && slot) {
-      for (let i = 0; i < 30 && !(play.kind === "pass" && play.routes[slot]); i++) play = pickOffPlay(q.down, q.togo, q.yl, this.rng);
+      // (Out wide with his man, not in a bunch with two of his own.)
+      for (let i = 0; i < 40 && !(play.kind === "pass" && play.routes[slot] && (!play.form || play.form === "spread" || play.form === "empty" || (play.form === "trips" && slot === "WR1"))); i++) play = pickOffPlay(q.down, q.togo, q.yl, this.rng);
       return play;
     }
     if (!slot || this.rng.next() > feature) return play;
