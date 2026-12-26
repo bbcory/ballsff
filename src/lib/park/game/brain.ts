@@ -211,7 +211,7 @@ export function parkBall(sim: HoopSim, side: 0 | 1) {
   }
   if (!p.clear) return takeBack(sim, h);
   if (p.rules.run && plays(sim, h)) {
-    if (h.act === "shoot") waits(sim, h, br);
+    if ((h.act as string) === "shoot") waits(sim, h, br);
     return;
   }
   if (p.since <= 1) callSet(sim, h, br);

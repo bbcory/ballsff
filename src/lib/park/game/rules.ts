@@ -208,8 +208,12 @@ export function parkAfter(sim: HoopSim, r: TripResult): boolean {
   if (p.rules.full) return false;
   sim.phase = "live";
   if (p.rules.run && r.k === "make") {
-    const made = sim.events.findLast((ev) => ev.k === "make");
-    if (made?.k === "make") p.off[sim.ents[made.e]!.team === 0 ? 1 : 0] = made.kind !== "jumper";
+    for (let k = sim.events.length - 1; k >= 0; k--) {
+      const ev = sim.events[k]!;
+      if (ev.k !== "make") continue;
+      p.off[sim.ents[ev.e]!.team === 0 ? 1 : 0] = ev.kind !== "jumper";
+      break;
+    }
   }
   if (p.rules.run) startRun(sim, p.rules.run === "winner");
   else startCheck(sim);
