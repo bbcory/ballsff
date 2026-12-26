@@ -55,7 +55,7 @@ export const FULL: readonly FullPerson[] = [
         hair: { style: "buzz", color: "#77726c", line: "back" }, beard: { style: "stubble", color: "#77726c" }, brow: { style: 8, color: "#35231a" }, eye: "#4a2a16", marks: { blush: 0.6, rough: 0.5 },
       },
     },
-    day: LOU, night: { ...LOU, top: "ltee", topA: CREAM, topB: CORAL }, pose: "i_tall", holds: "spatula", apron: TEAL, walrus: "#5b4a3e", head: 1.08,
+    day: LOU, night: { ...LOU, top: "ltee", topA: CREAM, topB: CORAL }, pose: "i_tall", holds: "spatula", apron: TEAL, walrus: "#8d867d", head: 1.08,
   },
   {
     id: "city-amos", name: "Coach Amos", age: 71, doing: "Watches, says little", story: "The court keeper, who coached half the town. Remembers every year you came back; can be the one who hands it on.",
@@ -87,8 +87,8 @@ export const FULL: readonly FullPerson[] = [
     look: {
       skin: "#bd8157", build: { shoulders: 1.02, chest: 0.98, waist: 1.02, arms: 0.98, legs: 0.96, neck: 1 },
       hero: {
-        head: "p", face: { age: 0.5, bags: 0.35, fold: 0.5, jaw: 0.3, nhump: 0.6, nlen: 0.2, brow: 0.2, smile: 0.35, eyea: -0.3, browa: -0.4, chinp: 0.2 }, frame: "natural", flesh: { belly: 0.2 },
-        hair: { style: "straight", color: "#35231a" }, beard: { style: "stubble", color: "#4a413b" }, brow: { style: 11, color: "#241812" }, eye: "#7b6a35", marks: { rough: 0.6 },
+        head: "p", face: { age: 0.9, bags: 0.5, fold: 0.7, jaw: 0.3, nhump: 0.6, nlen: 0.2, brow: 0.2, smile: 0.35, eyea: -0.3, browa: -0.4, chinp: 0.2 }, frame: "natural", flesh: { belly: 0.2 },
+        hair: { style: "straight", color: "#77726c" }, beard: { style: "stubble", color: "#77726c" }, brow: { style: 11, color: "#241812" }, eye: "#7b6a35", marks: { rough: 0.6 },
       },
     },
     day: DAD, night: { ...DAD, top: "jacket", topA: BRICK, topB: CREAM }, pose: "i_hips", holds: "toolbox", head: 1.06,
@@ -134,12 +134,12 @@ export const FIGURES: readonly FigureLook[] = [
   f("runner", 34, "Catches her breath", [0.96, 0.82], "rail", "tail", ["#c78d63", "#35231a", CORAL, NAVY, INK, SEA], { shirt: SEA }, { bare: true, shorts: true }),
   f("big-man", 41, "Laughs at everything", [1.03, 1.18], "fold", "bald", ["#533121", "#15110f", SEA, DENIM, WHITE, BROWN], { shirt: NAVY }, { bare: true }),
   f("student", 20, "Studies on steps", [0.94, 0.9], "sitA", "long", ["#ecc9b0", "#8a4526", OLIVE, DENIM, CREAM, WHITE], { shirt: SUN }),
-  f("fisher", 58, "Minds two rods", [0.97, 1.12], "rail", "beanie", ["#ce9770", "#c9c6c0", NAVY, OLIVE, BRICK, INK], { shirt: SUN }, { stern: true }),
+  f("fisher", 58, "Minds two rods", [0.97, 1.12], "rail", "beanie", ["#ce9770", "#c9c6c0", NAVY, OLIVE, CREAM, INK], { shirt: SUN }, { stern: true }),
   f("nurse", 45, "Off night shift", [0.9, 1.04], "sitB", "bun", ["#9a6845", "#15110f", TEAL, TEAL, WHITE, WHITE], { shirt: CREAM }, { bare: true }),
-  f("hooper", 24, "Got next game", [1.09, 0.92], "fence", "short", ["#46281b", "#15110f", BRICK, INK, CREAM, CORAL], { shirt: SLATE, head: "hood" }, { bare: true, shorts: true }),
+  f("hooper", 24, "Got next game", [1.09, 0.92], "pocket", "short", ["#46281b", "#15110f", BRICK, INK, CREAM, CORAL], { shirt: SUN }, { bare: true, shorts: true }),
   f("painter", 29, "Sizes up walls", [0.98, 0.88], "fold", "back", ["#d5a27c", "#4f3322", CREAM, SLATE, TEAL, BRICK], { shirt: ROSE }, { bare: true }),
   f("mother", 37, "Counts the kids", [0.91, 0.98], "fold", "long", ["#7d4e34", "#241812", CREAM, BRICK, TEAL, SAND], { shirt: DENIM }, { bare: true }),
   f("busker", 50, "Between two songs", [0.99, 0.95], "sitB", "sun", ["#bd8157", "#77726c", INK, SAND, BROWN, BRICK], { shirt: CORAL }),
-  f("teen", 14, "Pretends not looking", [0.87, 0.86], "pocket", "hood", ["#ecc9b0", "#d9b878", ROSE, SLATE, WHITE, WHITE], { shirt: TEAL }, { stern: true }),
+  f("teen", 14, "Pretends not looking", [0.87, 0.86], "pocket", "short", ["#ecc9b0", "#d9b878", ROSE, SLATE, WHITE, WHITE], { shirt: TEAL, head: "hood" }, { stern: true }),
   f("shopkeeper", 66, "Airs his shop", [0.89, 1.16], "pocket", "bald", ["#c78d63", "#c9c6c0", BRICK, SAND, CREAM, INK], { shirt: OLIVE }),
 ];

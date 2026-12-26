@@ -78,7 +78,7 @@ export function person(p: FullPerson, night: boolean, bench = false): { ath: Ath
   }
   const seat = p.pack ? Math.max(0.68, ath.bones[BI.hips]!.getWorldPosition(new THREE.Vector3()).y - 0.54) : 0;
   if (seat && bench) {
-    const plank = thing(new THREE.BoxGeometry(2.6, 0.16, 1.2), "#a5533c", new THREE.Vector3(0, seat - 0.08, -0.25));
+    const plank = thing(new THREE.BoxGeometry(2.6, 0.16, 1.0), "#a5533c", new THREE.Vector3(0, seat - 0.14, -0.4));
     for (const x of [-1.1, 1.1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.5, 0.9), new THREE.MeshStandardMaterial({ color: "#4a4f58" })); leg.position.set(x, -0.8, 0); plank.add(leg); }
   }
   ath.root.updateMatrixWorld(true);

@@ -2,9 +2,9 @@
 import * as THREE from "three";
 import { type Athlete, BI } from "@/components/rebuild/athlete/athlete";
 
-const [COLS, ROWS] = [22, 26];
+const [COLS, ROWS] = [22, 30];
 /** From his collar bone to over his knees; how far round (radians from the front) at the bib and at the waist down. */
-const [TOP, WAIST, LOW, BIB, SKIRT] = [0.735, 0.6, 0.35, 0.5, 1.5];
+const [TOP, EDGE, WAIST, LOW, BIB, SKIRT] = [0.81, 0.735, 0.6, 0.35, 0.5, 1.5];
 export function apron(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: string): () => void {
   ath.root.updateMatrixWorld(true);
   const inv = ath.root.matrixWorld.clone().invert();
@@ -63,7 +63,10 @@ export function apron(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: s
   };
   const width = (y: number) => (y > WAIST ? BIB + (SKIRT * 0.72 - BIB) * Math.max(0, 1 - (y - WAIST) / 0.05) ** 2 : SKIRT * 0.72);
   sheet(LOW, WAIST, width, BI.hips, 0.008);
-  sheet(WAIST - 0.004, TOP, width, BI.spine, 0.008);
+  sheet(WAIST - 0.004, EDGE, width, BI.spine, 0.008);
+  // Its straps, up over the shoulders, and a hem along the top.
+  for (const [a, b] of [[0.7, 0.98], [-0.98, -0.7]] as const) sheet(EDGE - 0.012, TOP, () => BIB, BI.chest, 0.011, a, b);
+  sheet(EDGE - 0.012, EDGE + 0.002, () => BIB, BI.spine, 0.011);
   // A pocket across the lap, and the string round him.
   sheet(0.47, 0.545, () => 0.5, BI.hips, 0.013);
   sheet(WAIST - 0.007, WAIST + 0.007, () => SKIRT, BI.hips, 0.012);

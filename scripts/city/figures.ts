@@ -25,7 +25,7 @@ function one(l: FigureLook, night: boolean, m: THREE.Matrix4, out: { p: number[]
   const sh = 4.72 - pose.drop;
   const [hy, hz] = [sh + 1.02, pose.lean + 0.06];
   const second = (night && l.night.second) || l.second;
-  const paint = [night ? l.night.shirt : l.shirt, l.skin, l.hair, l.legs, l.shoes, DARK, "#ffffff", second].map((c) => new THREE.Color(c));
+  const paint = [night ? l.night.shirt : l.shirt, l.skin, l.hair, l.legs, l.shoes, DARK, "#f6efe6", second].map((c) => new THREE.Color(c));
   // A child's head is big for the rest.
   const big = 1 + Math.max(0, 0.9 - l.size) * 0.75;
   const v = new THREE.Vector3();
@@ -52,6 +52,8 @@ function one(l: FigureLook, night: boolean, m: THREE.Matrix4, out: { p: number[]
     const kind = !l.stern && part === 5 && A.getX(t) === 0;
     if (kind && y < hy - 0.2) continue;
     const brow = kind && y > hy + 0.14;
+    // (Under a hat they would come through it.)
+    if (part === 5 && A.getX(t) === 0 && y > hy + 0.14 && ["cap", "back", "sun", "beanie"].includes(head)) continue;
     if (part === 1 && A.getX(t) !== 0 && !bare) {
       // A long sleeve, down to his hand.
       const s = Math.sign(A.getX(t));
@@ -73,7 +75,24 @@ function one(l: FigureLook, night: boolean, m: THREE.Matrix4, out: { p: number[]
     for (let i = 0; i < p.count; i++) put(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), part);
   };
   const ball = (r: number, x: number, y: number, z: number, s: [number, number, number] = [1, 1, 1]) => add(new THREE.SphereGeometry(r, 12, 9).scale(...s).translate(x, y, z));
-  if (!l.stern) add(new THREE.TorusGeometry(0.15, 0.024, 6, 12, Math.PI * 0.8).rotateZ(Math.PI * 1.1).rotateX(0.2).translate(0, hy - 0.2, hz + 0.56), 5);
+  // The whites of the eyes, so that a face can be read from across the street, whatever its color. A dark face smiles with its teeth.
+  for (const s of [-1, 1]) add(new THREE.CircleGeometry(0.135, 14).scale(1, 1.22, 1).rotateY(s * 0.3).translate(s * 0.24, hy + 0.02, hz + 0.57), 6);
+  const dark = new THREE.Color(l.skin).getHSL({ h: 0, s: 0, l: 0 }).l < 0.12;
+  // Hems: a clean edge where cloth ends on skin, and round the waist.
+  const hem = (a: THREE.Vector3, b: THREE.Vector3, at: number, r: number, long: number, part: number) => {
+    const d = b.clone().sub(a);
+    add(new THREE.CylinderGeometry(r, r, long, 16).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())).translate(a.x + d.x * at, a.y + d.y * at, a.z + d.z * at), part);
+  };
+  const hip = 3.05 - pose.drop;
+  add(new THREE.CylinderGeometry(0.72, 0.74, 0.34, 20).scale(1.12, 1, 0.8).translate(0, hip + 0.08, 0), 0);
+  for (const s of [-1, 1]) {
+    if (l.shorts) hem(new THREE.Vector3(s * 0.36, hip, 0), new THREE.Vector3(s * pose.knee[0], pose.knee[1] - pose.drop, pose.knee[2]), 1.08, 0.37, 0.42, 3);
+    if (!bare) continue;
+    const e = (s > 0 ? pose.right : (pose.left ?? pose.right)).elbow;
+    const vest = head === "big" || head === "back";
+    hem(new THREE.Vector3(s * 0.94, sh, pose.lean * 0.82), new THREE.Vector3(s * e[0], e[1] - pose.drop, e[2] + (e[1] > 4 ? pose.lean * 0.5 : 0)), vest ? 0.28 : 0.92, vest ? 0.385 : 0.33, vest ? 0.3 : 0.4, 0);
+  }
+  if (!l.stern) add(new THREE.TorusGeometry(0.15, 0.024, 6, 12, Math.PI * 0.8).rotateZ(Math.PI * 1.1).rotateX(0.2).translate(0, hy - 0.2, hz + 0.56), dark ? 6 : 5);
   // (The crown of the courts' sun hat is lower than a head.)
   if (head === "sun") add(new THREE.SphereGeometry(0.7, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.42).scale(1, 1.08, 1).translate(0, hy + 0.1, hz - 0.02), 7);
   if (head === "bun") (ball(0.3, 0, hy + 0.66, hz - 0.42), ball(0.64, 0, hy + 0.05, hz - 0.12, [1, 1, 0.98]));
