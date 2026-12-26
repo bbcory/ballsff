@@ -124,8 +124,8 @@ export interface OnlineGame {
   team: 0 | 1;
   pad: Pad | null;
   kits: [CourtKit, CourtKit];
-  /** Called every drawn frame in place of stepping the game here. */
-  frame(dt: number): void;
+  /** Called every drawn frame in place of stepping the game here. `there`: the floor is really on the screen, not still loading. */
+  frame(dt: number, there?: boolean): void;
   /** The finished box score (the far phone gets it from the host). */
   final(): ReturnType<HoopSim["final"]>;
   /** A game nobody has seen anything of yet (its own key, and how long its first quarter is in seconds): the short scene before it may play. Never between two phones. */
@@ -864,7 +864,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         if (bench.current.shot) c?.sceneOver();
         bench.current = null;
       }
-      if (onlineRef.current) onlineRef.current.frame(dt);
+      if (onlineRef.current) onlineRef.current.frame(dt, !!c || flatRef.current);
       // (Arcade: nothing is played behind the loading screen. The scene before a game needs a game that hasn't begun.)
       else if (!isPaused() && !gearRef.current && (c || !arcade || flatRef.current)) {
         // Keyboard, for a desk.
@@ -1367,7 +1367,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           </div>
         )}
 
-        {teach && !swipes && five && !side && (lab ? lab.low === "MOVE" : true) && (
+        {/* (Not in a practice of the arcade career: what to do has just been said there.) */}
+        {teach && !swipes && five && !side && !(online?.gym && arcadeOn()) && (lab ? lab.low === "MOVE" : true) && (
           <button
             type="button"
             onClick={() => {

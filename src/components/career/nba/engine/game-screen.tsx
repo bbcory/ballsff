@@ -108,6 +108,11 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
     setN((v) => v + 1);
   }, []);
 
+  /** The opening tip (arcade): its words are read while the floor stands ready, then the night begins by itself. */
+  const goNow = useRef<(() => void) | null>(null);
+  const read = useRef(0);
+  /** The floor has been drawn, and the scene before the game (if there is one) is over. */
+  const [floor, setFloor] = useState(false);
   const shown = useMemo<OnlineGame | null>(() => {
     const sim = last.current;
     if (!game || !sim) return null;
@@ -153,7 +158,9 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         if (sim.phase === "ft") return { big: "SHOOT", top: "", low: "", cards: false };
         return has ? { big: "SHOOT", top: "PASS", low: "MOVE", cards: ask.trust >= 55 } : { big: "SCREEN", top: "CALL", low: "CUT", cards: false };
       },
-      frame(dt) {
+      frame(dt, there) {
+        if (there) setFloor(true);
+        if (goNow.current && there && !isPaused() && (read.current -= Math.min(dt, 0.1)) <= 0) return goNow.current();
         if (stage !== "play" || isPaused() || game.hoop !== sim) return;
         if (after >= 0) {
           // The stretch is over: let the last play breathe, then hand the game back to the engine.
@@ -228,6 +235,10 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
       move(game.carry());
     } else setStage("play");
   };
+  const tip = stage === "ready" && !!w && arcadeOn() && stretchN.current === 0 && us + them === 0 && !!shown;
+  const tipText = w ? `${w.note}${game.coach ? ` ${planLine(ask, game.coach.minutes())}` : ""}${game.coach && own ? ` The meter at the top right is your takeover, ${own.name}: tap it when it is full.` : ""}` : "";
+  if (tip && !goNow.current) read.current = Math.min(6, 1.6 + tipText.length * 0.028);
+  goNow.current = tip ? go : null;
   const checkIn = () => {
     go();
     if (game.scene?.k === "in") show(game.scene);
@@ -254,7 +265,12 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         onSim={simShift}
         onLeave={onQuit}
       />
-    ) : stage === "ready" && w && game.coach ? (
+    ) : tip ? (!floor ? null : (
+      <button type="button" onClick={go} className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-background/55 p-6 text-center" style={{ clipPath: "inset(56px 0 0 0)" }}>
+        <span className="font-display text-6xl leading-none">{w!.title}</span>
+        <span className="mt-3 block max-w-[46ch] text-[16px] font-semibold leading-snug">{tipText}</span>
+      </button>
+    )) : stage === "ready" && w && game.coach ? (
       <Card title={w.title} note={stretchN.current || !own ? w.note : `${w.note} The meter at the top right is your takeover, ${own.name}. It fills as you play well: tap it when it is full.`} us={ask.us.ab} them={ask.them.ab} score={[us, them]} line={stretchN.current ? stats : planLine(ask, game.coach.minutes())} go={stretchN.current ? "Keep playing" : "Take the floor"} onGo={go} alt="Sim my shift" onAlt={simShift} onLeave={onQuit} />
     ) : stage === "ready" && w ? (
       <Card

@@ -76,13 +76,18 @@ async function minutes(g: Page) {
       continue;
     }
     if (!named && (await g.eval("!!document.querySelector('.cr-input')"))) await type(g, "First", "Danny"), await type(g, "Last", "Okafor"), (named = true), await sleep(250);
-    // A practice: what it says, how long it takes to come, and out again (his thumb here can't shoot free throws).
-    if (await g.eval("[...document.querySelectorAll('button')].filter(b=>b.getClientRects().length).some(b=>b.innerText.trim()==='Leave')&&[...document.querySelectorAll('button')].some(b=>b.innerText.trim()==='Start')&&document.querySelectorAll('canvas').length")) {
-      await g.tap("Leave", true);
-      await sleep(900);
-      await g.tap("Leave game");
+    // A practice: one press brought him here; how long until it begins by itself, then out again (his thumb here can't shoot).
+    if (await g.eval("!!document.querySelector('canvas')&&/\\bSTAFF\\b/.test(document.body.innerText)&&!document.querySelector('.rx-page')")) {
+      const s0 = Date.now();
+      const begun = await g.until("[...document.querySelectorAll('div')].some(d=>/^1 of \\d+$/.test(d.innerText?.trim()??''))", 15000, 60);
+      console.log(begun ? `  practice begins by itself after ${((Date.now() - s0) / 1000).toFixed(1)} s` : "  !! practice never began by itself");
+      await sleep(400);
+      await g.shot(`practice-${n}`);
+      await g.css("[aria-label=Pause]");
       await sleep(600);
-      if (!(await g.tap("Skip practice"))) await g.css(".cr-next .rx-cta"), await sleep(800), await g.tap("Skip practice");
+      await g.tap("Leave game");
+      await sleep(700);
+      if (!(await g.tap("Skip practice"))) bad("no way to skip a practice from his home page");
       await sleep(300);
       last = "";
       continue;
