@@ -1,6 +1,6 @@
 /**
- * City — one of the four full people, built, dressed, standing (or sitting) as people.ts says, with what they hold: `await fetchPeople()` once,
- * then `const m = stand(person, night)`, put `m.root` where they belong and turn it. A player of the game is 6.5 high. For pictures.
+ * City — one of the four full people, built, dressed, standing (or sitting) as people.ts says, with what they hold: `await loadFull()` once,
+ * then `const m = person(p, night)`, put `m.ath.root` where they belong and turn it. `m.seat`: how high they sit (feet), if they do. A player of the game is 6.5 high. For pictures.
  */
 import * as THREE from "three";
 import { gearOfOutfit, loadPrints, loadStreet, withPaint } from "@/components/park/clothes/wear";
@@ -14,10 +14,11 @@ import type { FullPerson } from "./people";
 
 const HT = 6.5;
 const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: "", name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
-export const fetchPeople = () => Promise.all([loadAthletes("nba"), loadHero(0), loadInk(), loadStreet(0).then(loadPrints), want("nba-offball")]);
+export const loadFull = (): Promise<void> => Promise.all([loadAthletes("nba"), loadHero(0), loadInk(), loadStreet(0).then(loadPrints), want("nba-offball")]).then(() => undefined);
 
 /** Somebody of the corner, standing as they stand there. */
-export function stand(p: FullPerson, night: boolean) {
+/** `bench`: something under whoever sits, where the place has nothing of its own. */
+export function person(p: FullPerson, night: boolean, bench = false): { ath: Athlete; seat: number; gone(): void } {
   const o = night ? p.night : p.day;
   const ap = appearanceOf({ id: p.id, ht: 78, wt: 212, look: p.look });
   const ath = new Athlete(HT * p.size, ap.build, "arcade", true);
@@ -75,10 +76,11 @@ export function stand(p: FullPerson, night: boolean) {
       rod.add(flat);
     }
   }
-  if (p.pack) {
-    const seat = thing(new THREE.BoxGeometry(2.6, 0.16, 1.2), "#a5533c", new THREE.Vector3(0, Math.max(0.6, ath.bones[BI.hips]!.getWorldPosition(new THREE.Vector3()).y - 0.62), -0.25));
-    for (const x of [-1.1, 1.1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.5, 0.9), new THREE.MeshStandardMaterial({ color: "#4a4f58" })); leg.position.set(x, -0.8, 0); seat.add(leg); }
+  const seat = p.pack ? Math.max(0.68, ath.bones[BI.hips]!.getWorldPosition(new THREE.Vector3()).y - 0.54) : 0;
+  if (seat && bench) {
+    const plank = thing(new THREE.BoxGeometry(2.6, 0.16, 1.2), "#a5533c", new THREE.Vector3(0, seat - 0.08, -0.25));
+    for (const x of [-1.1, 1.1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.5, 0.9), new THREE.MeshStandardMaterial({ color: "#4a4f58" })); leg.position.set(x, -0.8, 0); plank.add(leg); }
   }
   ath.root.updateMatrixWorld(true);
-  return { ath, root: ath.root, gone: () => bits.forEach((b) => b()) };
+  return { ath, seat, gone: () => bits.forEach((b) => b()) };
 }

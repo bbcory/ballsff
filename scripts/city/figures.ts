@@ -88,19 +88,26 @@ function one(l: FigureLook, night: boolean, m: THREE.Matrix4, out: { p: number[]
     for (const s of [-1, 1]) ball(0.22, s * 0.56, hy - 0.38, hz + 0.02, [0.8, 2.3, 1.1]);
   } else if (head === "bald" && l.age > 60) for (const s of [-1, 1]) ball(0.3, s * 0.42, hy - 0.02, hz - 0.3, [0.75, 0.8, 1]);
 }
-export function figures(spots: readonly Spot[], night: boolean): { mesh: THREE.Mesh; gone(): void } {
-  const out = { p: [] as number[], n: [] as number[], c: [] as number[] };
-  const up = new THREE.Vector3(0, 1, 0);
-  for (const s of spots) {
-    const [h, w] = [s.look.size, s.look.size * s.look.wide];
-    one(s.look, night, new THREE.Matrix4().compose(new THREE.Vector3(s.x, s.y ?? 0, s.z), new THREE.Quaternion().setFromAxisAngle(up, s.turn), new THREE.Vector3(w, h, w)), out);
+/**
+ * All of them, one draw. The same shape as the courts' `People`, so it drops into its place; the scene's own lights light them, so the
+ * light handed over isn't used. They stand still: it is for pictures. (The page's vite needs the plugin of crowd-plugin.ts.)
+ */
+export class CityFigures {
+  readonly group = new THREE.Group();
+  constructor(list: readonly Spot[], _light: unknown, keep: <T extends { dispose(): void }>(o: T) => T, night: boolean) {
+    const out = { p: [] as number[], n: [] as number[], c: [] as number[] };
+    const up = new THREE.Vector3(0, 1, 0);
+    for (const s of list) {
+      const [h, w] = [s.look.size, s.look.size * s.look.wide];
+      one(s.look, night, new THREE.Matrix4().compose(new THREE.Vector3(s.x, s.y ?? 0, s.z), new THREE.Quaternion().setFromAxisAngle(up, s.turn), new THREE.Vector3(w, h, w)), out);
+    }
+    const g = keep(new THREE.BufferGeometry());
+    g.setAttribute("position", new THREE.Float32BufferAttribute(out.p, 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(out.n, 3));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(out.c, 3));
+    const mesh = new THREE.Mesh(g, keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })));
+    mesh.castShadow = mesh.receiveShadow = true;
+    this.group.add(mesh);
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(out.p, 3));
-  g.setAttribute("normal", new THREE.Float32BufferAttribute(out.n, 3));
-  g.setAttribute("color", new THREE.Float32BufferAttribute(out.c, 3));
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
-  const mesh = new THREE.Mesh(g, mat);
-  mesh.castShadow = mesh.receiveShadow = true;
-  return { mesh, gone: () => (g.dispose(), mat.dispose()) };
+  tick(_t: number, _loud: number, _hush: number) {}
 }

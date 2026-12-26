@@ -1,13 +1,13 @@
 // The four full people of the corner by day, by night, and close up: /people-sheet.html?arcade=1 (people-shot.ts opens it).
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { fetchPeople, stand } from "./full";
-import { figures } from "./figures";
+import { loadFull, person } from "./full";
+import { CityFigures } from "./figures";
 import { FIGURES, FULL } from "./people";
 
 (globalThis as { ARCADE_STILL?: boolean }).ARCADE_STILL = true;
 const [W, ROWS] = [360, [540, 540, 380]];
-await fetchPeople();
+await loadFull();
 
 const cv = document.getElementById("c") as HTMLCanvasElement;
 const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
@@ -52,7 +52,7 @@ const shoot = (s: THREE.Scene, col: number, row: number, y: number, dist: number
 FULL.forEach((p, col) => {
   for (const night of [false, true]) {
     const s = scenes[night ? 1 : 0]!;
-    const m = stand(p, night);
+    const m = person(p, night, true);
     m.ath.root.rotation.y = 0.42;
     s.add(m.ath.root);
     m.ath.root.updateMatrixWorld(true);
@@ -94,14 +94,13 @@ flat.updateProjectionMatrix();
 for (const night of [false, true])
   for (const row of [0, 1]) {
     const s = scenes[night ? 1 : 0]!;
-    const f = figures(FIGURES.slice(row * 8, row * 8 + 8).map((look, i) => ({ look, x: (i - 3.5) * 3.3, z: 0, turn: 0.35 })), night);
-    s.add(f.mesh);
+    const f = new CityFigures(FIGURES.slice(row * 8, row * 8 + 8).map((look, i) => ({ look, x: (i - 3.5) * 3.3, y: 0, z: 0, turn: 0.35 })), null, (o) => o, night);
+    s.add(f.group);
     const y = FH * (3 - row - (night ? 2 : 0));
     r.setViewport(0, y, FW, FH);
     r.setScissor(0, y, FW, FH);
     r.render(s, flat);
-    s.remove(f.mesh);
-    f.gone();
+    s.remove(f.group);
   }
 [out.width, out.height] = [cv.width, cv.height];
 x.drawImage(cv, 0, 0);
