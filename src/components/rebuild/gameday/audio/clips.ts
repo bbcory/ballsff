@@ -5,16 +5,9 @@
  * nobody waits and nothing is missing.
  */
 import { TAKES, type SoundId } from "./bodies";
+import { TAPES, type Cut, type Sport, type Tape } from "./tapes";
 
-export type Sport = "hoops" | "foot";
-/** Where a take is on the tape, in seconds: from, how long. `vol` brings a recording to the height the made one has. */
-export type Cut = readonly [from: number, long: number];
-export interface Tape {
-  file: string;
-  cuts: Partial<Record<SoundId, readonly Cut[]>>;
-}
-/** Empty until Cory has said yes to the recordings: then nothing is fetched at all. */
-export const TAPES: Partial<Record<Sport, Tape>> = {};
+export { TAPES, type Cut, type Sport, type Tape };
 
 /** How long after a game is up the tape is asked for (ms). */
 const LATER = 2500;

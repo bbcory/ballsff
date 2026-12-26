@@ -181,12 +181,16 @@ export class Mix {
     this.live = this.live.filter((x) => x !== l);
   }
 
-  /** The people's murmur: how stirred they are, 0 to 1, or −1 for nobody (a pause, the end). */
+  /**
+   * The people's murmur, from a recording only: the made one was no better than silence by any number to be had (docs/sound.md),
+   * so until then it is quiet between plays, and the crowd is heard when it has something to say.
+   * How stirred they are, 0 to 1, or −1 for nobody (a pause, the end).
+   */
   murmur(stir: number) {
     const v = this.venue ? ROOM[this.venue].murmur : 0;
     const to = stir < 0 ? 0 : v * (0.55 + 1.45 * stir);
     if (!this.bed) {
-      const b = to > 0 ? this.buffer("murmur", 0) : null;
+      const b = to > 0 ? clip("murmur", 0) : null;
       if (!b) return;
       const gain = this.ctx.createGain();
       gain.gain.value = 0;

@@ -46,8 +46,8 @@ const FOOT: readonly SoundId[] = [
   "tap",
   "kick",
 ];
-const FULL: readonly SoundId[] = ["cheer", "ooh", "groan", "roar", "murmur"];
-const FEW: readonly SoundId[] = ["fence", "fenceOoh", "murmur"];
+const FULL: readonly SoundId[] = ["cheer", "ooh", "groan", "roar"];
+const FEW: readonly SoundId[] = ["fence", "fenceOoh"];
 /** What each place needs, the first heard first. */
 function needs(v: Venue): SoundId[] {
   const people =
@@ -56,7 +56,7 @@ function needs(v: Venue): SoundId[] {
       : v === "arena" || v === "stadium"
         ? FULL
         : v === "gym"
-          ? (["cheer", "fenceOoh", "murmur"] as const)
+          ? (["cheer", "fenceOoh"] as const)
           : FEW;
   const play =
     v === "stadium"

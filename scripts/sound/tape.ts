@@ -78,7 +78,8 @@ export function mixdown(cues: readonly Cue[], T: number, sound: (id: SoundId, ta
     const w = echoed(dry, e);
     for (let i = 0; i < o.length; i++) o[i]! += w[i]! * room.wet;
   }
-  if (room.murmur) {
+  // (Silence between plays until there is a recorded murmur, as in the app. MURMUR=1 puts the made one in, to compare.)
+  if (room.murmur && process.env["MURMUR"]) {
     const m = get("murmur", 0);
     for (let i = 0; i < o.length; i++) o[i]! += m[i % m.length]! * room.murmur * 2;
   }

@@ -181,8 +181,12 @@ describe("basketball", () => {
     expect(one(18, "arena", 0).vol).toBeGreaterThan(one(18, "arena", 3).vol * 1.4);
   });
   it("a man put down is heard on the boards, one who only gets spun round isn't", () => {
-    expect(hear({ k: "down", e: 5, by: 0, how: "flat", dx: 0, dy: 1, T: 60 })).toContain("fallWood");
-    expect(hear({ k: "down", e: 5, by: 0, how: "spun", dx: 0, dy: 1, T: 60 })).not.toContain("fallWood");
+    expect(hear({ k: "down", e: 5, by: 0, how: "flat", dx: 0, dy: 1, T: 60 })).toContain(
+      "fallWood",
+    );
+    expect(hear({ k: "down", e: 5, by: 0, how: "spun", dx: 0, dy: 1, T: 60 })).not.toContain(
+      "fallWood",
+    );
   });
   it("a free throw is heard once, even when two words come for it", () => {
     const ear = new HoopEar("arena", dice(2));
@@ -253,5 +257,35 @@ describe("football", () => {
       "throw:touch",
     ])
       expect(ids(hear(e, down({}))), e).toEqual([]);
+  });
+  it("receiver against corner: hands at the line, the plant, a drop; never a chime", () => {
+    const one = (e: string) => ids(hear(e, down({})));
+    expect(one("oo:line:by:1:2")).toEqual(["hands", "scuff"]);
+    expect(one("oo:line:jammed:0:0")).toEqual(["padsSoft"]);
+    expect(one("oo:break:open:-1:2")).toEqual(["cleat", "scuff"]);
+    expect(one("oo:break:covered:1:0")).toEqual(["cleat"]);
+    expect(one("oo:trip:1")).toEqual(["scuff"]);
+    expect(one("oo:catch:0:1:0")).toEqual(["hands"]);
+    const ear = new FootEar("stadium", dice(2));
+    for (const e of ["oo:catch:1:1:2", "catch"]) ear.event(e, down({}), false, "rb");
+    expect(ids(ear.take())).toEqual(["leather"]);
+    expect(hear("oo:break:open:-1:2", down({}))[0]!.vol).toBeGreaterThan(
+      hear("oo:break:covered:1:0", down({}))[0]!.vol,
+    );
+  });
+  it("his steps are heard only flat out, away with the ball", () => {
+    const run = (vy: number, gap = 8) => {
+      const s = down({});
+      Object.assign(s, { phase: "run", result: null });
+      for (const e of s.ents) Object.assign(e, { side: e.id === "lb" ? "d" : "o" });
+      Object.assign(s.byId.get("lb")!, { y: 5 - gap });
+      Object.assign(s.byId.get("rb")!, { top: 9, vy });
+      const ear = new FootEar("stadium", dice(2));
+      return from(ear, (t) => ear.frame(s, "rb", Math.floor(t * 7) % 2 ? 1 : 2, 1 / 60), 2).length;
+    };
+    expect(run(6)).toBe(0);
+    expect(run(9)).toBeGreaterThan(5);
+    // (Somebody on his heels: that is a chase, and full of other things to hear.)
+    expect(run(9, 2)).toBe(0);
   });
 });
