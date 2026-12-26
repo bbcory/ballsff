@@ -2955,7 +2955,16 @@ export class Rig {
       const flat = Math.hypot(cx.shown.x - this.root.position.x, cx.shown.z - this.root.position.z);
       y = clamp(cx.shown.y - (this.root.position.y + this.H * 1.1), 0, 1.5) * (1 - smooth((flat - 2.6) / 1.6));
     }
-    this.off.y += (y - this.off.y) * (1 - Math.exp(-dt * (y > this.off.y ? 20 : 7)));
+    // (A block is a hand on the ball however short he is: what his own jump and his arm leave between them he gets up there, most of it before it is
+    //  known whether he has it, the last of it when he does.)
+    const r = this.rise;
+    if (r && !r.chase && e.jump > 0 && !cx.has && cx.shown && arcadeMoves() && r.t > r.hit - 8 && r.res !== "by" && r.res !== "foul") {
+      const own = this.root.position.y - this.off.y;
+      const flat = Math.hypot(cx.shown.x - (this.root.position.x - this.off.x), cx.shown.z - (this.root.position.z - this.off.z));
+      const got = r.res === "swat" || r.res === "reject" || r.res === "pin";
+      y = clamp(cx.shown.y - 0.3 - (own + this.H * 1.17), 0, 2.2) * (got ? 1 : 0.6) * (1 - smooth((flat - 2.4) / 1.4)) * (1 - smooth((r.t - r.hit - 5) / 8));
+    }
+    this.off.y += (y - this.off.y) * (1 - Math.exp(-dt * (y > this.off.y ? (r && !r.chase ? 30 : 20) : 7)));
     const k = 1 - Math.exp(-dt * (tip ? 26 : x || z ? 16 : 6));
     this.off.x += (x - this.off.x) * k;
     this.off.z += (z - this.off.z) * k;
