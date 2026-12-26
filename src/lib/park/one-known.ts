@@ -13,7 +13,7 @@ export const HABIT_SAYS: Readonly<Record<Habit, string>> = {
   shadesLeft: "always leaves your right open",
   shadesRight: "always leaves your left open",
   jumps: "jumps at every fake",
-  reaches: "always reaches for the ball",
+  reaches: "always goes for the steal",
   left: "always goes left",
   right: "always goes right",
   shoots: "never drives",
