@@ -50,15 +50,18 @@ export const slideOf = (id: string): string => ready(SLIDES[Math.floor(roll("sli
 
 // ── one-offs ────────────────────────────────────────────────────────────────
 export const POOLS = {
+  // (By how tall he is: a small man stretches for it, a big one goes straight up. Pack nba-again.)
   contest: ["g_high", "g_late", "g_wall", "g_turn"],
-  wide: ["g_fly", "g_long", "g_late"],
+  contestSmall: ["g_stretch", "g_high", "g_late", "g_turn"],
+  contestBig: ["g_tree", "g_high", "g_wall", "g_late"],
+  wide: ["g_fly", "g_long", "g_late", "g_peel"],
   block: ["g_block", "g_spike", "g_pin"],
   board: ["r_two", "r_one", "r_snatch", "r_tip", "r_wide"],
   boardBig: ["r_snatch", "r_two", "r_wide"],
   boardRun: ["r_fly", "r_one", "r_fly", "r_tip"],
   reach: ["s_poke", "s_rip", "s_lunge", "s_rip"],
   swat: ["s_swipe", "s_two"],
-  beaten: ["x_back", "x_grab", "x_skate"],
+  beaten: ["x_back", "x_grab", "x_skate", "x_whip", "x_heel"],
   fallen: ["x_slip", "x_plant", "x_slip"],
   // Arcade rules (pack nba-reads): beaten badly by a move, a wild miss at the ball, a pass picked off, a shot sent back on time.
   ankles: ["x_trip", "x_spill", "x_plant"],
@@ -102,8 +105,10 @@ export const POOLS = {
   slam: ["e_flex", "e_beat", "e_roar", "e_hammer", "e_muscle", "e_stomp", "e_pull", "e_row", "e_kick", "e_spin", "e_drum", "e_robot", "e_chest", "e_hype", "e_leap"],
 } as const satisfies Record<string, readonly string[]>;
 export type Pool = keyof typeof POOLS;
+/** Straight at the shot, by how tall he is. */
+export const contestBy = (p: PPlayer): Pool => (big(p) ? "contestBig" : p.ht <= 76 ? "contestSmall" : "contest");
 /** Pools that share moves: the last one counts for all of them. */
-export const KIN = (p: Pool) => (/^pass/.test(p) ? "pass" : /^(take|got)/.test(p) ? "take" : /^board/.test(p) ? "board" : p === "wide" ? "contest" : p === "nearly" ? "beaten" : p === "three" || p === "slam" ? "cheer" : p);
+export const KIN = (p: Pool) => (/^pass/.test(p) ? "pass" : /^(take|got)/.test(p) ? "take" : /^board/.test(p) ? "board" : p === "wide" || /^contest/.test(p) ? "contest" : p === "nearly" ? "beaten" : p === "three" || p === "slam" ? "cheer" : p);
 /** One of a pool, by the step it happened on, and never the one he did last. (Its own name, whether or not its pack is here yet: two
  *  phones must agree on what came before. `ready` turns it into what can be shown.) */
 export function oneOf(pool: Pool, id: string, n: number, last = "", sk?: Skills): string {
@@ -146,17 +151,22 @@ export function tellAt(t: number, T: number): number {
   return f / (TELL.frames - 1);
 }
 
+/** What a miss does to a man, by who he is: one shakes his head, one claps for the next play, one looks up at the board. */
+export const DOWNS = ["e_nah", "e_next", "e_board"] as const;
 /** What everybody else makes of what has just happened: who, which move, and how long it takes him (seconds). As acts.ts's `feel`, with
  *  the catalogue's, and no two teammates doing the same. */
-export function feelOf(ev: Ev, ents: readonly Ent[]): { i: number; id: Move; wait: number }[] {
+export function feelOf(ev: Ev, ents: readonly Ent[], /** What each man did last: never the same twice running. */ last = new Map<string, string>()): { i: number; id: Move; wait: number }[] {
   const out: { i: number; id: Move; wait: number }[] = [];
   const used = new Set<string>();
   const one = (i: number, often: number, ...of: string[]) => {
     const e = ents[i];
     if (!e || roll("feel", ev.n, e.pl.id) >= often) return;
-    const l = of.filter((m) => !used.has(e.team + m));
+    const l = of.filter((m) => !used.has(e.team + m) && last.get(e.pl.id) !== m);
     if (!l.length) return;
-    const id = l[Math.floor(roll("which", ev.n, e.pl.id) * l.length)]!;
+    // (Every second time or so a let-down is his own way with it, if that one is open.)
+    const mine = DOWNS[Math.floor(roll("takes", e.pl.id) * DOWNS.length)]!;
+    const id = l.includes(mine) && roll("own", ev.n, e.pl.id) < 0.4 ? mine : l[Math.floor(roll("which", ev.n, e.pl.id) * l.length)]!;
+    last.set(e.pl.id, id);
     used.add(e.team + id);
     out.push({ i, id: ready<Move>(id, "nba"), wait: 0.1 + 0.5 * roll("wait", ev.n, e.pl.id) });
   };
@@ -166,13 +176,13 @@ export function feelOf(ev: Ev, ents: readonly Ent[]): { i: number; id: Move; wai
     for (const o of ents)
       if (o.i !== ev.e) {
         if (o.team === us) one(o.i, loud ? 0.7 : 0.35, ...(loud ? ["e_leap", "e_jumps", "e_fist", "e_hype", "e_towel", "e_clap", "e_point", "e_drum"] : ["e_clap", "e_point", "e_tap", "e_guns", "e_dust"]));
-        else one(o.i, loud ? 0.6 : 0.3, "e_down", "e_sad", "e_what", "e_shrug");
+        else one(o.i, loud ? 0.6 : 0.3, "e_down", "e_sad", "e_what", "e_shrug", "e_nah", "e_next");
       }
-  } else if (ev.k === "miss" && ev.kind !== "ft") one(ev.e, 0.45, "e_argh", "e_sad");
+  } else if (ev.k === "miss" && ev.kind !== "ft") one(ev.e, 0.45, "e_argh", "e_sad", ...DOWNS);
   else if (ev.k === "block") {
     one(ev.by, 0.75, "e_roar", "e_stomp", "e_hammer", "e_muscle", "e_ear", "e_beat");
-    one(ev.e, 0.5, "e_what", "e_argh");
-  } else if (ev.k === "steal") one(ev.e, 0.6, "e_down", "e_sad");
+    one(ev.e, 0.5, "e_what", "e_argh", "e_board", "e_nah");
+  } else if (ev.k === "steal") one(ev.e, 0.6, "e_down", "e_sad", "e_nah", "e_next");
   return out;
 }
 const WON = ["e_knee", "e_jumps", "e_towel", "e_knees", "e_bowl", "e_leap", "e_spin"] as const;

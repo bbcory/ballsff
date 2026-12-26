@@ -24,7 +24,7 @@ import { type Fall, fallAt, type Falls, startFall } from "./falls";
 import { gaitOf, runCheerOf, whyOf, type Why } from "./runs";
 import { boardOf, contestOf, EMOTES, emoteOf, HANDS, passOf, stanceOf } from "./acts";
 import { ready } from "@/components/rebuild/athlete/packs";
-import { DOWN, fallAt as lieAt, lostTo, RISE, type Rise, riseAt, riseTo, laneOf, moveTell, netAt, passTell, throwIn, tellAt, guardOf, HELD, KIN, LEFTWARD, oneOf, passFlip, passPool, type Pool, slideOf, standOf, takePool, TWO_HANDS } from "./acts2";
+import { contestBy, DOWN, fallAt as lieAt, lostTo, RISE, type Rise, riseAt, riseTo, laneOf, moveTell, netAt, passTell, throwIn, tellAt, guardOf, HELD, KIN, LEFTWARD, oneOf, passFlip, passPool, type Pool, slideOf, standOf, takePool, TWO_HANDS } from "./acts2";
 import { DUO } from "./duo";
 import type { Skills } from "../../gameday/fit";
 import { fineOf } from "@/lib/rebuild/nba/play/career";
@@ -3142,7 +3142,7 @@ export class Rig {
       if (rise.t === 0 || !/^[gk]_/.test(ath.playing ?? "")) {
         rise.shown = false;
         const a = way(cx.ball);
-        ath.play(rise.chase ? ready<Move>("k_up", "nba") : this.pick(Math.abs(a) > 0.7 ? "wide" : "contest", id, n), 1, { hold: true, in: 0.09, mirror: this.riseL });
+        ath.play(rise.chase ? ready<Move>("k_up", "nba") : this.pick(Math.abs(a) > 0.7 ? "wide" : contestBy(e.pl), id, n), 1, { hold: true, in: 0.09, mirror: this.riseL });
       }
       rise.t += dt * 60;
       if (rise.res && !rise.shown && rise.t >= Math.min(rise.hit, RISE.steps - 4) - (rise.knock ? 9 : 0.5)) {
@@ -3173,7 +3173,7 @@ export class Rig {
         this.swat = false;
         const a = way(cx.ball);
         const run = arcadeMoves() && this.going > 11;
-        const own = arcadeMoves() ? (board ? (run ? "boardRun" : e.pl.ht >= 81 ? "boardBig" : "board") : run ? null : Math.abs(a) > 0.7 ? "wide" : "contest") : null;
+        const own = arcadeMoves() ? (board ? (run ? "boardRun" : e.pl.ht >= 81 ? "boardBig" : "board") : run ? null : Math.abs(a) > 0.7 ? "wide" : contestBy(e.pl)) : null;
         ath.play(own ? this.pick(own, id, n) : board ? boardOf(id, n) : contestOf(id, n, Math.abs(a) > 0.7, run), 1, { hold: true, in: 0.09, mirror: a > 0.1 || (Math.abs(a) <= 0.1 && !this.righty) });
       } else if (swat && !this.swat) {
         // (His arm is up there already: it comes down through the ball, it isn't wound up again.)

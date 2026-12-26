@@ -482,6 +482,7 @@ export class Court3D {
   private rigs: Rig[] = [];
   private readonly room = new Room();
   private finishes = new Finishes();
+  private felt = new Map<string, string>();
   /** Another phone is showing this same game: what the players do must match it. */
   set twoPhones(on: boolean) {
     this.finishes.twoPhones = on;
@@ -1674,8 +1675,8 @@ export class Court3D {
         this.check = new Check(ck.e, ck.by, this.checked, ck.T ?? 84, this.ball.position.toArray() as [number, number, number]);
         for (const [i, w] of [[ck.e, "a"], [ck.by, "b"]] as const) this.rigs[i]!.scene(`k_${this.checked}_${w}` as Move, { flip: false, top: false, in: 0.13, secs: (ck.T ?? 84) / 60 });
       }
-      if (arcadeMoves()) for (const f of feelOf(ev, sim.ents)) if (f.i !== this.comes?.i) this.rigs[f.i]?.feel(f.id, f.wait, ev.n);
-      const f = this.finishes.see(ev, sim.ents, (i) => this.rigs[i]?.righty ?? true, arcadeMoves(), !!this.park(sim) && ev.k === "gather" && this.burning(sim, ev.e));
+      if (arcadeMoves()) for (const f of feelOf(ev, sim.ents, this.felt)) if (f.i !== this.comes?.i) this.rigs[f.i]?.feel(f.id, f.wait, ev.n);
+      const f = this.finishes.see(ev, sim.ents, (i) => this.rigs[i]?.righty ?? true, arcadeMoves(), !!this.park(sim) && ev.k === "gather" && this.burning(sim, ev.e), !!sim.game && sim.q >= 4 && sim.gclock < 24 * 60 && Math.abs(sim.score[0] - sim.score[1]) <= 3);
       if (f && ev.k === "gather" && this.rigs[ev.e]) this.rigs[ev.e]!.finish = f;
       const rim = this.ctx.rim;
       if (ev.k === "make") {
