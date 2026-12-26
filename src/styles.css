@@ -4364,7 +4364,8 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .cr-op-why { flex: none; padding: 0 .2rem; font-size: .875rem; line-height: 1.35; text-align: center; color: var(--muted-foreground); }
 .cr-op-left { display: flex; flex: none; align-items: center; gap: .55rem; font-size: .9375rem; }
 .cr-op-left > b { font-family: var(--font-display); font-size: 2rem; font-weight: 400; line-height: 1; color: var(--primary); font-variant-numeric: tabular-nums; }
-.cr-op-left button { display: flex; min-height: 2.75rem; align-items: center; gap: .3rem; margin-left: auto; padding: 0 .9rem; border-radius: .9rem; background: color-mix(in oklab, var(--foreground) 6%, transparent); font-size: .875rem; font-weight: 650; }
+.cr-op-left button:last-child { margin-left: auto; }
+.cr-op-left button { display: flex; white-space: nowrap; min-height: 2.75rem; align-items: center; gap: .3rem; padding: 0 .9rem; border-radius: .9rem; background: color-mix(in oklab, var(--foreground) 6%, transparent); font-size: .875rem; font-weight: 650; }
 .cr-op-left button svg { width: 1rem; height: 1rem; }
 .cr-op-rows { display: grid; gap: .35rem; }
 .cr-op-group { display: flex; align-items: center; gap: .45rem; padding: .5rem .2rem .1rem; font-size: .9375rem; font-weight: 700; scroll-margin-top: 0; }
@@ -4381,8 +4382,9 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .cr-op-track { position: relative; height: 2.75rem; margin: 0 .5rem; }
 .cr-op-track > i { position: absolute; left: -.3rem; right: -.3rem; top: 1.65rem; height: .45rem; border-radius: .25rem; background: linear-gradient(90deg, var(--c) var(--v), color-mix(in oklab, var(--foreground) 14%, transparent) var(--v)); }
 .cr-op-track > i::after { content: ""; position: absolute; left: var(--max); right: 0; top: 0; bottom: 0; border-radius: inherit; background: repeating-linear-gradient(135deg, var(--background) 0 .2rem, transparent .2rem .4rem); }
-.cr-op-track > .cr-gem { position: absolute; top: .3rem; width: .95rem; height: 1.08rem; margin-left: -.475rem; pointer-events: none; }
-.cr-op-track > .cr-gem[data-off] { opacity: .5; }
+.cr-op-slide .cr-op-gem { position: absolute; z-index: 1; top: -.35rem; display: grid; width: 1.7rem; height: 1.75rem; margin-left: -.85rem; place-items: end center; border-radius: .5rem; background: none; }
+.cr-op-gem .cr-gem { width: .95rem; height: 1.08rem; }
+.cr-op-gem .cr-gem[data-off] { opacity: .5; }
 .cr-op-track input, .cr-op-size-bar input { position: absolute; left: -.7rem; width: calc(100% + 1.4rem); height: 100%; margin: 0; appearance: none; -webkit-appearance: none; background: none; touch-action: pan-y; cursor: pointer; }
 .cr-op-track input { top: .5rem; }
 .cr-op-track input::-webkit-slider-thumb, .cr-op-size-bar input::-webkit-slider-thumb { -webkit-appearance: none; width: 1.4rem; height: 1.4rem; border: 0; border-radius: 50%; background: var(--foreground); box-shadow: 0 1px .4rem rgb(0 0 0 / .5); }
@@ -4500,16 +4502,17 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
   .cr-op-name small { display: none; }
   .cr-op-next { justify-content: flex-end; font-size: .75rem; }
   .cr-op-next i { display: none; }
-  .cr-op-next span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cr-op-next span:first-child { display: -webkit-box; overflow: hidden; line-height: 1.1; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .cr-op-slide { grid-column: 1 / -1; grid-row: 2; }
   .cr-op-slide button, .cr-op-track { height: 2.5rem; }
   .cr-op-track > i { top: 1.5rem; }
-  .cr-op-track > .cr-gem { top: .2rem; }
   .cr-op-track input { top: .47rem; }
   .cr-op-size-bar { height: 2.2rem; }
   .cr-mk[data-at="done"] .cr-mk-who { width: 40%; }
   .cr-mk[data-at="done"] .cr-mk-who p b { font-size: 4rem; }
   .cr-mk[data-at="done"] .cr-mk-who h2 { font-size: 1.45rem; }
+  .cr-mk[data-at="done"] .cr-mk-who h2[data-long] { font-size: 1.15rem; }
+  .cr-op-card h3[data-long] { font-size: .95rem; }
 }
 .cr-emblem { --c: var(--foreground); display: block; width: 3rem; height: 3rem; flex: none; overflow: visible; }
 .cr-emblem-frame { fill: color-mix(in oklab, var(--c) 16%, var(--background)); stroke: color-mix(in oklab, var(--c) 72%, transparent); stroke-width: 2; }
@@ -4756,6 +4759,20 @@ button.cr-meter::before { content: ""; position: absolute; inset: -.5rem; }
 .cr-feed article div > span { display: flex; align-items: center; gap: .3rem; margin-top: .6rem; font-size: .8125rem; color: var(--muted-foreground); }
 .cr-feed footer { margin-top: auto; }
 
+/* Box scores and team stats: a name on the left, numbers in columns that line up down the page. */
+.cr-box { margin-top: .75rem; padding: .35rem 0 .2rem; }
+.cr-box > * { display: grid; grid-template-columns: var(--cr-cols); align-items: center; column-gap: .15rem; padding: 0 .95rem; }
+.cr-box header { min-height: 2.4rem; font-size: .6875rem; font-weight: 700; letter-spacing: .02em; color: var(--muted-foreground); }
+.cr-box header h3 { font-family: var(--font-display); font-size: 1.25rem; font-weight: 400; letter-spacing: 0; line-height: 1; color: var(--foreground); }
+.cr-box > div { min-height: 3rem; border-top: 1px solid color-mix(in oklab, var(--foreground) 6%, transparent); font-size: .9375rem; font-variant-numeric: tabular-nums; }
+.cr-box > * > span:not(.cr-box-who) { text-align: right; white-space: nowrap; }
+.cr-box-who { min-width: 0; padding: .35rem .4rem .35rem 0; }
+.cr-box-who b, .cr-box-who small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cr-box-who b { font-weight: 600; line-height: 1.2; }
+.cr-box-who small { font-size: .75rem; line-height: 1.25; color: var(--muted-foreground); }
+.cr-box > div[data-me] { background: color-mix(in oklab, var(--primary) 12%, transparent); }
+.cr-box > div[data-me] b { font-weight: 800; }
+
 /* Before and after a game. */
 .cr-versus { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .6rem; margin: -.8rem -.9rem 0; padding: 2.4rem 1.1rem 1.7rem; text-align: center; background: radial-gradient(60% 100% at 8% 40%, color-mix(in oklab, color-mix(in oklab, var(--cr-a) 88%, white) 72%, transparent), transparent 80%), radial-gradient(60% 100% at 92% 40%, color-mix(in oklab, color-mix(in oklab, var(--cr-b) 88%, white) 72%, transparent), transparent 80%); -webkit-mask-image: linear-gradient(#000 78%, transparent); mask-image: linear-gradient(#000 78%, transparent); }
 .cr-versus span { min-width: 0; font-size: .875rem; font-weight: 600; line-height: 1.2; }
@@ -4993,3 +5010,6 @@ button.cr-meter::before { content: ""; position: absolute; inset: -.5rem; }
 .rebuild .fixed > button.bg-primary:not([class*="rounded"]), .rebuild .fixed div > button.bg-primary:not([class*="rounded"]) { border-radius: 1.05rem; }
 .rebuild :is(main, [role="dialog"]) :is(div, section, button, a, ul, ol, li, form).border.border-border:not([class*="rounded"], [class*="rb-"], [class*="divide-"]) { border-radius: .95rem; }
 .rebuild main :is(ul, ol, div).divide-y.border.border-border:not([class*="rounded"]) { border-radius: 1.05rem; overflow: hidden; }
+
+.cr-mk-fx b i { font-style: normal; font-weight: 500; color: var(--muted-foreground); }
+.cr-mk-fx small { font-size: .8125rem; color: var(--muted-foreground); }

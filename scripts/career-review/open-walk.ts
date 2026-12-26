@@ -118,7 +118,13 @@ const want = sport === "nba" ? { "Three-point": 93, "Mid-range": 88, "Free throw
 for (const [k, v] of Object.entries(want)) { const got = await slide(k, v); if (String(got) !== String(v)) console.log(`  ${k}: wanted ${v}, got ${got}`); }
 await p.js("document.querySelector('.cr-mk-scroll').scrollTo({ top: 0 })");
 await p.shot("6-ratings-spent", 900);
+await p.js("document.querySelectorAll('.cr-op-gem')[3]?.click()");
+await p.shot("6-gem");
+// Minus takes back exactly what plus did, on every row, and plus after minus the same.
+console.log("plus then minus:", await p.js(`(async () => { const nap = () => new Promise((r) => setTimeout(r, 60)); let n = 0, bad = []; for (const row of [...document.querySelectorAll('.cr-op-row')]) { const v = () => row.querySelector('input').value, b = [...row.querySelectorAll('.cr-op-slide > button')], name = row.querySelector('.cr-op-name').textContent.slice(0, 18); for (const [x, y] of [[b.at(-1), b[0]], [b[0], b.at(-1)]]) { const from = v(); let k = 0; for (let i = 0; i < 3 && !x.disabled; i++) { const u = v(); x.click(); await nap(); if (v() !== u) k++; } for (let i = 0; i < k; i++) { y.click(); await nap(); } n++; if (v() !== from) bad.push(name + ' ' + from + '>' + v()); } } return n + ' tries, wrong: ' + (bad.join(', ') || 'none'); })()`));
 await p.go();
+await p.shot("6-left", 900);
+await p.tap("Spend them for me", 0, 900);
 await p.shot("7-moves");
 await p.go();
 await p.shot("8-takeovers");
@@ -128,6 +134,13 @@ await p.go();
 await p.shot("9-done", 1200);
 await p.go();
 await p.shot("10-look", 1500);
+// The app is closed in the middle, and opened again: he is still there.
+await p.js("location.assign(location.href.replace(/&pos=[A-Z]+/, ''))");
+await Bun.sleep(2500);
+for (let i = 0; i < 100 && !(await p.js("[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Go on')")); i++) await Bun.sleep(300);
+await p.shot("10-again", 900);
+await p.tap("Go on$", 0, 1200);
+await p.shot("10-back", 900);
 await p.go();
 await p.type("First name", "Jay");
 await p.type("Last name", "Rivers");

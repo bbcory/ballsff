@@ -5,7 +5,7 @@
 import type { AnimSet, BadgeDef, Build, BuilderTable, CareerPos, EngineKit, Ratings } from "./contract";
 import { RARITIES } from "./contract";
 import { canHave } from "./math";
-import { BOTTOM, openMax, openSet, priceOf } from "./open";
+import { BOTTOM, onePoint, openMax, openSet, pointsLeft, tapUp } from "./open";
 
 /** What each rating does in a game, in a few plain words. */
 const DOES: Record<string, string> = {
@@ -64,11 +64,14 @@ export function gemsOf(t: BuilderTable, kit: Parts, b: Build, k: string): { name
   const d = [...(own.length ? own : all)].sort((x, y) => wait(x) - wait(y))[0];
   return d ? { name: d.name, tiers: d.tiers.map((x) => x.need[k]!) } : null;
 }
-/** What the next point costs him, and what it would without his pies. */
-export const nextPrice = (t: BuilderTable, b: Build, k: string): { now: number; usual: number } => {
-  const v = Math.min(99, (b.ceil[k] ?? BOTTOM) + 1);
-  return { now: priceOf(t, k, v, b.pie), usual: priceOf(t, k, v) };
+/** What one point buys here, and what it would buy without his pies. */
+export const nextBuy = (t: BuilderTable, b: Build, k: string): { now: number; usual: number } => {
+  const [mine, usual] = [onePoint(t, b, k), onePoint(t, { ...b, pie: EVEN }, k, EVEN)];
+  // (What the next tap really does; what it would be without his pies is that much more or less.)
+  const now = pointsLeft(t, b) > 0 ? Math.max(1, tapUp(t, b, k) - (b.ceil[k] ?? BOTTOM)) : mine;
+  return { now, usual: Math.max(1, now + usual - mine) };
 };
+const EVEN = { skill: {}, body: {}, open: true as const };
 /** How far this rating could go right now: his body, his points and the builder's top. */
 export const reachable = (t: BuilderTable, b: Build, k: string): number => openSet(t, b, k, openMax(t, b.body, k)).ceil[k]!;
 
@@ -77,10 +80,11 @@ export interface MoveSlot {
   name: string;
   /** Free ones change nothing in a game. */
   looks: boolean;
-  moves: { a: AnimSet; open: boolean; short: Ratings }[];
+  /** `later`: open for the man he grows into, not on day one: the rating it waits for, where that starts and where it opens. */
+  moves: { a: AnimSet; open: boolean; short: Ratings; later?: { k: string; from: number; at: number } }[];
 }
 /** His moves by kind: the ones his ratings open, then the ones they don't yet, nearest first. A pie never closes one. */
-export function moveSlots(t: BuilderTable, kit: Parts, b: Build): MoveSlot[] {
+export function moveSlots(t: BuilderTable, kit: Parts, b: Build, young?: Ratings): MoveSlot[] {
   const by = new Map<string, MoveSlot>();
   for (const a of kit.anims) {
     if (!forPos(a, b.pos) || !fits(b.body, a.body)) continue;
@@ -88,7 +92,8 @@ export function moveSlots(t: BuilderTable, kit: Parts, b: Build): MoveSlot[] {
     by.set(a.slot, s);
     const miss = short(b.ceil, a.need, "");
     s.looks &&= !!a.free;
-    s.moves.push({ a, open: !Object.keys(miss).length, short: miss });
+    const wait = young && !Object.keys(miss).length ? Object.entries(short(young, a.need, "")).sort((x, y) => y[1] - (young[y[0]] ?? 0) - (x[1] - (young[x[0]] ?? 0)))[0] : undefined;
+    s.moves.push({ a, open: !Object.keys(miss).length, short: miss, ...(wait ? { later: { k: wait[0], from: young![wait[0]] ?? 0, at: wait[1] } } : {}) });
   }
   const far = (m: MoveSlot["moves"][number]) => Object.entries(m.short).reduce((n, [k, v]) => n + v - (b.ceil[k] ?? 0), 0);
   const hard = (m: MoveSlot["moves"][number]) => Object.values(m.a.need).reduce((n, v) => n + v, 0);

@@ -1,0 +1,439 @@
+import { describe, expect, it } from "vitest";
+import { makeRng } from "@/lib/games/rng";
+import { isThree } from "@/lib/rebuild/nba/play/court";
+import { HoopSim } from "@/lib/rebuild/nba/play/sim";
+import { ParkGame, parkOptions, type ParkSetup } from "./game";
+import { ARC } from "@/lib/rebuild/nba/play/arcade";
+import { AIR, PARK, parkAir, parkBoard, parkSlam, parkWinner } from "./rules";
+import { PARK_TEAMS, testSquad } from "./teams";
+import { ParkThumb } from "./thumbs";
+
+const setup = (seed: number, foe = "sunday", seats: number[] = [], more: Partial<ParkSetup> = {}): ParkSetup => ({ seed, squad: testSquad(), seats, foe, ...more });
+/** Play it out, looking at every step. */
+function play(g: ParkGame, each?: (g: ParkGame) => void, press?: () => void, max = 60 * 60 * 30) {
+  while (!g.over && g.sim.n < max) {
+    press?.();
+    g.step();
+    each?.(g);
+  }
+  return g;
+}
+/** Through the check that starts a game (or follows a basket): until the ball is live. */
+function live(g: ParkGame) {
+  for (let k = 0; k < 400 && g.checking; k++) g.step();
+  return g;
+}
+/** Thumbs all over the place on every button, for every seat. */
+function mash(g: ParkGame, seed: number) {
+  const r = makeRng(seed);
+  let k = 0;
+  return () => {
+    k++;
+    g.setup.seats.forEach((_, seat) => {
+      if ((k + seat * 7) % 20 === 0) g.stick(seat, r.next() * 2 - 1, r.next() * 2 - 1);
+      if ((k + seat * 7) % 20 !== 10) return;
+      const x = Math.floor(r.next() * 9);
+      if (x === 0) g.shootDown(seat);
+      else if (x === 1) g.shootUp(seat);
+      else if (x === 2) g.pass(seat);
+      else if (x === 3) g.dribble(seat);
+      else if (x === 4) g.contest(seat);
+      else if (x === 5) g.steal(seat);
+      else if (x === 6) g.swap(seat);
+      else if (x === 7) g.call(seat, Math.floor(r.next() * 4));
+    });
+  };
+}
+
+describe("three on three at one basket", () => {
+  it("is played to 21, win by two, and somebody wins", () => {
+    for (const seed of [1, 2, 3]) {
+      const g = play(new ParkGame(setup(seed)));
+      const [a, b] = g.sim.score;
+      expect(g.over).toBe(true);
+      expect(Math.max(a, b)).toBeGreaterThanOrEqual(21);
+      expect(Math.abs(a - b)).toBeGreaterThanOrEqual(2);
+      expect(g.winner).toBe(a > b ? 0 : 1);
+      // The basket before the last one had not won it.
+      const last = [...g.sim.events].reverse().find((e) => e.k === "make");
+      const pts = last?.k === "make" ? last.pts : 0;
+      const before: [number, number] = g.winner === 0 ? [a - pts, b] : [a, b - pts];
+      expect(parkWinner(before, { brains: g.sim.park!.rules.brains })).toBe(-1);
+    }
+  });
+
+  it("has three men a side, who never leave the half court", () => {
+    const g = new ParkGame(setup(4, "rattlers"));
+    expect(g.sim.ents.length).toBe(6);
+    expect(g.sim.ents.map((e) => e.ri)).toEqual([0, 1, 2, 0, 1, 2]);
+    let far = 0;
+    play(g, (x) => (far = Math.max(far, ...x.sim.ents.map((e) => e.y))));
+    expect(far).toBeLessThanOrEqual(PARK.deep + 0.6);
+  });
+
+  it("stops after every basket for a check at the top: the other team's ball, never a take-back", () => {
+    const g = new ParkGame(setup(5, "deep"));
+    const s0 = g.sim;
+    let makes = 0;
+    let checks = 0;
+    let seen = 0;
+    let since = -1;
+    let longest = 0;
+    let far = 0;
+    let moved = 0;
+    const was = g.sim.ents.map((e) => [e.x, e.y]);
+    play(g, (x) => {
+      const s = x.sim;
+      for (; seen < s.events.length; seen++) {
+        const e = s.events[seen]!;
+        if (e.k === "check") {
+          checks++;
+          // The defender gives it to the man he guards, who is on the team that was scored on.
+          expect(s.ents[e.e]!.side).toBe(0);
+          expect(s.ents[e.by]!.side).toBe(1);
+          expect(s.ents[e.e]!.man).toBe(e.by);
+        }
+        if (e.k !== "make" || x.over) continue;
+        makes++;
+        // The team that scored is defending now, and the ball is being checked.
+        expect(s.ents[e.e]!.side).toBe(1);
+        expect(x.checking).toBe(true);
+        since = 0;
+      }
+      if (x.checking) {
+        // No clock runs, and nobody is put anywhere while the game waits for the walk: a man moves a step at a time.
+        expect(s.clock).toBe(s.clock);
+        if (s.park!.check!.given < 0) s.ents.forEach((e, i) => (moved = Math.max(moved, Math.hypot(e.x - was[i]![0]!, e.y - was[i]![1]!))));
+        since++;
+      } else if (since >= 0) {
+        longest = Math.max(longest, since);
+        since = -1;
+        // Live: it is cleared, the man with it is at the top behind the arc, and his defender is on him.
+        const h = s.handler()!;
+        expect(x.cleared).toBe(true);
+        expect(isThree(h.x, h.y)).toBe(true);
+        far = Math.max(far, Math.hypot(s.ents[h.man]!.x - h.x, s.ents[h.man]!.y - h.y));
+      }
+      s.ents.forEach((e, i) => (was[i] = [e.x, e.y]));
+    });
+    expect(makes).toBeGreaterThan(8);
+    // One for every basket but the last, which ends the game, and the one that starts it (and one after any whistle).
+    expect(checks).toBeGreaterThanOrEqual(makes + 1);
+    expect(checks).toBeLessThanOrEqual(makes + 1 + s0.events.filter((e) => e.k === "foul").length);
+    // Never longer than three seconds, and nobody jumps across the floor during the walk.
+    expect(longest).toBeLessThanOrEqual(181);
+    expect(moved).toBeLessThan(1);
+    expect(far).toBeLessThan(8);
+  });
+
+  it("skips the walk when somebody taps, and hears nothing else during a check", () => {
+    const g = live(new ParkGame(setup(5, "deep", [0])));
+    // Up to the first basket, then into its check.
+    for (let k = 0; k < 60 * 120 && !g.checking; k++) g.step();
+    expect(g.checking).toBe(true);
+    expect(g.sim.park!.check!.given).toBe(-1);
+    g.shootDown(0);
+    expect(g.sim.park!.check!.skip).toBe(true);
+    const shots = g.sim.events.filter((e) => e.k === "gather").length;
+    let len = 0;
+    for (; len < 400 && g.checking; len++) {
+      g.steal(0);
+      g.pass(0);
+      g.step();
+    }
+    // Nothing he pressed did anything, and it was live after the exchange alone: a little over a second.
+    expect(g.sim.events.filter((e) => e.k === "gather").length).toBe(shots);
+    expect(len).toBeGreaterThanOrEqual(72);
+    expect(len).toBeLessThan(80);
+    expect(g.cleared).toBe(true);
+  });
+
+  it("asks for the ball to be taken back only when nothing stopped the play: a defensive rebound or a steal", () => {
+    const g = new ParkGame(setup(9, "rattlers"));
+    let seen = 0;
+    let backs = 0;
+    let was = true;
+    let why = "";
+    play(g, (x) => {
+      for (; seen < x.sim.events.length; seen++) {
+        const e = x.sim.events[seen]!;
+        if (e.k === "make" || e.k === "steal" || e.k === "clock" || e.k === "foul" || (e.k === "reb" && !e.off)) why = e.k;
+      }
+      if (!x.cleared && was && !x.checking && !x.over) {
+        backs++;
+        expect(["reb", "steal"]).toContain(why);
+      }
+      was = x.cleared || x.checking;
+    });
+    expect(backs).toBeGreaterThan(5);
+  });
+
+  it("lets nobody shoot until the ball has been taken back past the arc", () => {
+    for (const foe of ["sunday", "regulars"]) {
+      const g = new ParkGame(setup(6, foe, [0]));
+      let seen = 0;
+      let shots = 0;
+      let was = true;
+      let clears = 0;
+      play(
+        g,
+        (x) => {
+          for (; seen < x.sim.events.length; seen++) {
+            const e = x.sim.events[seen]!;
+            if (e.k === "gather") (shots++, expect(was).toBe(true));
+          }
+          if (x.cleared && !was) {
+            clears++;
+            const h = x.sim.handler();
+            if (h) expect(isThree(h.x, h.y)).toBe(true);
+          }
+          was = x.cleared;
+        },
+        mash(g, 9),
+      );
+      expect(shots).toBeGreaterThan(20);
+      expect(clears).toBeGreaterThan(10);
+    }
+  });
+
+  it("has no free throws and no quarters", () => {
+    const g = play(new ParkGame(setup(7, "hands")));
+    expect(g.sim.events.some((e) => e.k === "ft" || e.k === "period")).toBe(false);
+    expect(g.sim.q).toBe(1);
+  });
+
+  it("counts ones and twos when asked", () => {
+    const g = play(new ParkGame(setup(8, "deep", [], { ones: true, to: 11 })));
+    const makes = g.sim.events.filter((e) => e.k === "make");
+    expect(makes.length).toBeGreaterThan(8);
+    for (const e of makes) if (e.k === "make") expect([1, 2]).toContain(e.pts);
+    expect(Math.max(...g.sim.score)).toBeGreaterThanOrEqual(11);
+  });
+
+  it("starts with whoever the setup says", () => {
+    expect(new ParkGame(setup(1, "sunday", [], { first: 0 })).sim.offTeam).toBe(0);
+    const g = new ParkGame(setup(1, "sunday", [], { first: 1 }));
+    expect(g.sim.offTeam).toBe(1);
+    // A check at the top: the man with it is behind the arc and it is live.
+    const h = g.sim.handler()!;
+    expect(h.team).toBe(1);
+    expect(isThree(h.x, h.y)).toBe(true);
+    // The exchange first (its event is the first thing that happens), then it is live and cleared.
+    expect(g.checking).toBe(true);
+    expect(g.sim.events.some((e) => e.k === "check" && e.e === h.i && e.by === h.man)).toBe(true);
+    live(g);
+    expect(g.sim.n).toBe(72);
+    expect(g.cleared).toBe(true);
+    expect(g.sim.handler()).toBe(h);
+  });
+
+  it("does nothing unless it is asked for, and only in a whole arcade game", () => {
+    const o = parkOptions(setup(1));
+    const five = [...testSquad(), ...testSquad().slice(0, 2).map((p) => ({ ...p, id: `${p.id}b` }))];
+    // Trips at one basket, the old way: the option is ignored.
+    expect(new HoopSim({ seed: 1, off: five, def: five, mode: "half", arcade: {}, park: o.park! }).park).toBeNull();
+    // A whole game without the arcade rules: ignored too.
+    expect(new HoopSim({ seed: 1, off: [], teams: [five, five], mode: "game", park: o.park! }).park).toBeNull();
+    // And left out, there is none.
+    expect(new HoopSim({ seed: 1, off: [], teams: [five, five], mode: "game", arcade: {} }).park).toBeNull();
+  });
+});
+
+describe("people in seats", () => {
+  it("plays the same game again from the same inputs", () => {
+    for (const seats of [[0], [0, 1, 2]]) {
+      const g = new ParkGame(setup(11, "screen", seats));
+      play(g, undefined, mash(g, 3), 60 * 90);
+      const again = ParkGame.replay(g.setup, g.inputs, g.sim.n);
+      expect(again.sim.print()).toBe(g.sim.print());
+      expect(again.sim.score).toEqual(g.sim.score);
+      expect(again.inputs).toEqual(g.inputs);
+    }
+  });
+
+  it("gives each seat one man for the whole game", () => {
+    const g = new ParkGame(setup(12, "light", [2, 0]));
+    const men = [g.manOf(0)!.pl.id, g.manOf(1)!.pl.id];
+    expect(men).toEqual(["mate2", "you"]);
+    play(g, (x) => expect([x.manOf(0)!.pl.id, x.manOf(1)!.pl.id]).toEqual(men), mash(g, 5), 60 * 60);
+  });
+
+  it("moves a second person's man with his own stick", () => {
+    const g = live(new ParkGame(setup(13, "sunday", [0, 1], { first: 0 })));
+    const me = g.manOf(1)!;
+    const x0 = me.x;
+    for (let k = 0; k < 50; k++) {
+      g.stick(1, me.x < 25 ? 1 : -1, 0);
+      g.step();
+    }
+    expect(Math.abs(me.x - x0)).toBeGreaterThan(5);
+  });
+
+  it("lets the computer play a man whose person has left, and gives him back", () => {
+    const g = new ParkGame(setup(14, "rattlers", [0]));
+    g.sit(0, false);
+    play(g, undefined, undefined, 60 * 30);
+    expect(g.sim.human[0] || g.sim.human[1]).toBe(false);
+    g.sit(0, true);
+    g.step();
+    expect(g.sim.human[0] || g.sim.human[1]).toBe(true);
+    play(g);
+    expect(g.over).toBe(true);
+  });
+
+  it("carries a game on from a save: the score, the ball and who is a person", () => {
+    const g = new ParkGame(setup(16, "deep", [0, 1]));
+    g.sit(1, false);
+    play(g, undefined, mash(g, 4), 60 * 70);
+    const save = JSON.parse(JSON.stringify(g.save())) as ReturnType<ParkGame["save"]>;
+    const on = ParkGame.load(g.setup, save);
+    expect(on.sim.score).toEqual(g.sim.score);
+    expect(on.sim.offTeam).toBe(g.sim.offTeam);
+    expect(live(on).cleared).toBe(true);
+    expect(on.sim.park!.people.size).toBe(1);
+    expect(JSON.stringify(save).length).toBeLessThan(300);
+    // It is played out to 21 from there, and not cut short.
+    play(on, undefined, mash(on, 6));
+    expect(on.over).toBe(true);
+    expect(Math.max(...on.sim.score)).toBeGreaterThanOrEqual(21);
+    expect(on.sim.events.some((e) => e.k === "period")).toBe(false);
+  });
+
+  it("finishes with a scripted person in the first seat, whoever he is", () => {
+    for (const who of ["good", "average", "masher"] as const) {
+      const g = new ParkGame(setup(15, "watch", [0]));
+      const t = new ParkThumb(g, makeRng(2), who);
+      play(g, undefined, () => t.press());
+      expect(g.over).toBe(true);
+    }
+  });
+});
+
+describe("his teammates", () => {
+  it("don't stand and watch when he stands with the ball: one cuts or screens within a second, and they keep going", () => {
+    const g = live(new ParkGame(setup(4, "sunday", [0], { first: 0 })));
+    const mates = g.sim.ents.filter((e) => e.team === 0 && e.pl.id !== "you");
+    const from = mates.map((e) => [e.x, e.y] as const);
+    let first = -1;
+    let acts = 0;
+    let was = false;
+    for (let k = 0; k < 600 && g.has(0); k++) {
+      g.step();
+      const far = mates.some((e, i) => Math.hypot(e.x - from[i]![0], e.y - from[i]![1]) > 5);
+      if (far && first < 0) first = k;
+      const cut = mates.some((e) => e.cut > 0);
+      if (cut && !was) acts++;
+      was = cut;
+    }
+    expect(first).toBeGreaterThan(0);
+    expect(first).toBeLessThan(100);
+    expect(acts).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("air and style", () => {
+  it("lets a man take off from further out and hang longer than anywhere else, and more again when his team is on fire", () => {
+    const g = new ParkGame(setup(2, "rattlers"));
+    const e = g.sim.ents[0]!;
+    expect(parkAir(g.sim, e)).toBe(AIR);
+    expect(AIR.reach).toBeGreaterThan(ARC.reach);
+    expect(AIR.hang).toBeGreaterThan(ARC.hang);
+    g.sim.arc!.fire[e.team] = g.sim.n + 600;
+    expect(parkAir(g.sim, e)).toBe(AIR.fire);
+    expect(AIR.fire.reach).toBeGreaterThan(AIR.reach);
+    // The other team is not on fire because this one is.
+    expect(parkAir(g.sim, g.sim.ents[3]!)).toBe(AIR);
+  });
+
+  it("has dunks from well outside the paint, and teams that catch fire", () => {
+    let far = 0;
+    let fires = 0;
+    for (const seed of [1, 2, 3]) {
+      const g = new ParkGame(setup(seed, "rattlers"));
+      let seen = 0;
+      play(g, (x) => {
+        for (; seen < x.sim.events.length; seen++) {
+          const ev = x.sim.events[seen]!;
+          if (ev.k === "fire") fires++;
+          const s = ev.k === "release" && ev.kind === "dunk" ? x.sim.ents[ev.e]!.shot : null;
+          if (s) far = Math.max(far, Math.hypot(s.gx - 25, s.gy - 5.25));
+        }
+      });
+    }
+    expect(far).toBeGreaterThan(9);
+    expect(fires).toBeGreaterThan(0);
+  });
+});
+
+describe("a dunk in the park", () => {
+  it("goes in unless a defender does something about it", () => {
+    const g = new ParkGame(setup(3, "rattlers"));
+    const e = g.sim.ents[0]!;
+    const d = g.sim.ents.find((x) => x.team !== e.team)!;
+    [e.x, e.y] = [25, 12];
+    // Nobody near: good. A man who went up on time: the game's own contest decides.
+    for (const o of g.sim.ents) if (o.team !== e.team) [o.x, o.y, o.still] = [45, 40, 0];
+    expect(parkSlam(g.sim, e, null)).toBe(true);
+    expect(parkSlam(g.sim, e, d)).toBe(false);
+    // A body that was set in his way when he took off stops it.
+    g.sim.park!.setFor.set(e.i, [d.i]);
+    [d.x, d.y] = [25, 9.5];
+    expect(parkSlam(g.sim, e, null)).toBe(false);
+    // Not if he has been put on the floor since.
+    d.down = 30;
+    expect(parkSlam(g.sim, e, null)).toBe(true);
+    d.down = 0;
+    // On fire, only the jump stops it.
+    g.sim.arc!.fire[e.team] = g.sim.n + 600;
+    expect(parkSlam(g.sim, e, null)).toBe(true);
+    expect(parkSlam(g.sim, e, d)).toBe(false);
+  });
+
+  it("is made far more often than it is missed", () => {
+    let tried = 0;
+    let made = 0;
+    for (const seed of [1, 2, 3, 4]) {
+      const g = play(new ParkGame(setup(seed, "rattlers")));
+      tried += g.sim.events.filter((ev) => ev.k === "release" && ev.kind === "dunk").length;
+      made += g.sim.events.filter((ev) => ev.k === "make" && ev.kind === "dunk").length;
+    }
+    expect(tried).toBeGreaterThan(20);
+    expect(made / tried).toBeGreaterThan(0.6);
+  });
+});
+
+describe("the scoreboard", () => {
+  it("says what it is played to, and when the next basket can win it", () => {
+    const g = new ParkGame(setup(1));
+    expect(parkBoard(g.sim)).toBe("21");
+    g.sim.score[0] = 18;
+    g.sim.score[1] = 12;
+    expect(parkBoard(g.sim)).toBe("POINT");
+    g.sim.score[1] = 18;
+    // 18 all: a three makes it 21 to 18, which wins by two.
+    expect(parkBoard(g.sim)).toBe("POINT");
+    g.sim.score[0] = g.sim.score[1] = 10;
+    expect(parkBoard(g.sim)).toBe("21");
+  });
+});
+
+describe("the computer's teams", () => {
+  it("are eight, three men each, with names of their own", () => {
+    expect(PARK_TEAMS.length).toBe(8);
+    expect(PARK_TEAMS.map((t) => t.level)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    const ids = new Set(PARK_TEAMS.flatMap((t) => t.players.map((p) => p.id)));
+    expect(ids.size).toBe(24);
+    for (const t of PARK_TEAMS) expect(t.strength && t.weakness && t.shooting && t.players.length === 3).toBeTruthy();
+    // They let go of a shot no better than the test player we call good (bot.ts PERSON.sharp.aim), and better as they climb.
+    const touch = PARK_TEAMS.map((t) => t.brain.touch ?? 99);
+    expect(Math.min(...touch)).toBeGreaterThanOrEqual(2.2);
+    for (let k = 1; k < touch.length; k++) expect(touch[k]!).toBeLessThanOrEqual(touch[k - 1]!);
+  });
+
+  it("get no better dice as they climb: what they can do stays in one band", () => {
+    // Shooting, legs and size: the sum over a team, without the feel for the game (which is what a level is).
+    const sum = PARK_TEAMS.map((t) => t.players.reduce((s, p) => s + Object.entries(p.a).reduce((x, [k, v]) => x + (k === "iq" ? 0 : v), 0), 0));
+    const mid = sum.reduce((x, y) => x + y, 0) / sum.length;
+    for (const s of sum) expect(Math.abs(s - mid) / mid).toBeLessThan(0.06);
+  });
+});

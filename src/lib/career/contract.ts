@@ -411,6 +411,37 @@ export interface GrowthEvent {
   amount: number;
 }
 
+/** One player's line in a box score, by the sport's stat keys (CONTRACT.md; kickers add `fgm`, `fga`, `xpm`, `xpa`). */
+export interface BoxLine {
+  id: string;
+  name: string;
+  pos: string;
+  num?: string;
+  me?: boolean;
+  stats: Record<string, number>;
+}
+/** A game's box score: everyone on each side who did something. Whichever way the game was played, the lines add up. */
+export interface BoxScore {
+  us: BoxLine[];
+  them: BoxLine[];
+}
+/** A teammate's season so far (or a finished one). */
+export interface MateLine extends BoxLine {
+  gp: number;
+  /** Class year in school ("JR"), seasons in the league as a pro. */
+  year?: string;
+  ovr?: number;
+}
+/** One finished season's team, for looking back. */
+export interface Squad {
+  season: number;
+  stage: Stage;
+  team: string;
+  ab: string;
+  record: string;
+  mates: MateLine[];
+}
+
 /** What comes back from a game, however it was played. */
 export interface GameResult {
   mode: GameMode;
@@ -436,6 +467,8 @@ export interface GameResult {
   role?: GameAsk["role"];
   /** Did he meet each of `ask.goals`, in order. */
   goals?: boolean[];
+  /** Both teams' box score. The world keeps it for the season and adds his teammates' lines to their totals. */
+  box?: BoxScore;
 }
 
 // ---------------------------------------------------------------- what the WORLD side supplies
@@ -557,6 +590,8 @@ export interface WorldKit<W = unknown> {
   season(w: W, p: CareerPlayer): SeasonView;
   history(w: W): SeasonLine[];
   people(w: W): Person[];
+  /** His teams in finished seasons, oldest first: who he played with and what they did. */
+  squads?(w: W): Squad[];
   draft(w: W, p: CareerPlayer): DraftView | null;
   /** Draft night, pick by pick, once it has happened. */
   draftNight(w: W): DraftPick[] | null;
@@ -584,7 +619,9 @@ export interface Step<W> {
 }
 
 export interface SeasonView {
-  schedule: { when: string; vs: string; ab: string; home: boolean; result?: string; won?: boolean; next?: boolean }[];
+  schedule: { when: string; vs: string; ab: string; home: boolean; result?: string; won?: boolean; next?: boolean; /** The box score of a finished game he was in. */ box?: BoxScore }[];
+  /** Everyone on his team with a stat this season, him included. */
+  team?: MateLine[];
   /** His totals this season by stat key. */
   stats: Record<string, number>;
   /** Where the team stands, in a line, and a short table if there is one. */

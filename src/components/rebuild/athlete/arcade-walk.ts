@@ -71,6 +71,11 @@ export const GAITS: Readonly<Record<string, readonly string[]>> = {
   // (Drawn to his left. "back-" is to his right: the same turned over.)
   back: ["jog", "run", "sprint"],
   lane: ["jog", "run", "sprint"],
+  // Walking off a park court (pack nba-street): two ways when he has won, two when he hasn't. (Two of them for the way back up top after a basket, too.)
+  strut: ["walk", "jog"],
+  arms: ["walk"],
+  gutted: ["walk", "jog"],
+  hands: ["walk"],
 };
 /** A weight on a spring. */
 class Spring {

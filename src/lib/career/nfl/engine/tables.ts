@@ -20,6 +20,7 @@ import { fill } from "../../math";
 import { animUnlocks } from "./anims";
 import { badgeSlices, badgeUnlocks, effectsOf, fillsFrom, HEAT_DOWNS } from "./badges";
 import { LIKE } from "./like-data";
+import { shapedStart } from "../../open";
 import { openName } from "../../open-names";
 import { BODY_SETS, skillSets } from "../../pie";
 import { bodyOf, nameOf, SETS, SKILL } from "./slices";
@@ -475,7 +476,7 @@ function makeTable(s: Spec): BuilderTable {
     unlocks: (k) => [...badgeUnlocks(s.pos, k), ...animUnlocks(s.pos, k), ...(UNLOCKS[s.pos]?.[k] ?? [])].sort((a, b) => a.at - b.at),
     like,
     starters: [],
-    start,
+    start: (b, age) => (b.pie?.open ? shapedStart(table, b, start(b, age)) : start(b, age)),
   };
   let made: BuilderTable["starters"] | null = null;
   Object.defineProperty(table, "starters", {

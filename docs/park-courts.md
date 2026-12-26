@@ -1,0 +1,191 @@
+# Park courts: the places (started Dec 25, 2026)
+
+Park mode's modes each get their own place and look (PARK.md, decided by Cory). This is where they are made.
+Everything is drawn from code: nothing bought or downloaded, no brands, no real places or murals copied, no league or
+team logos. Shop names, slogans and banners are invented.
+
+## The places
+| Place | Mode | What makes it its own | State |
+|---|---|---|---|
+| **The Cage** (`cage.ts`) | Squad against the computer's boss teams | Night. Chain-link all round, wet blacktop under four floodlights, a street with lit shops running away behind each basket, people on the fence and in three rows of bleachers, a chain net. It is the boss team's: their color in the lane, their name on the board and banner on the fence, their mural across the street. | Built, playable on the test page, measured |
+| **The Shore** (`shore.ts`) | 3 on 3 against people, winner stays | Full sun. Sea-green court with a coral border and sand drifted into its corners, shade of palm fronds across one side, a low rail people lean on, sunshades, its own board on two posts, open water with light on the waves, floats, sails, a pier, a town across the bay. | Third pass, measured (82 draws, 534k triangles, 47.6 MB, 5.1 ms; lighter build stepped down 42 draws, 103k, 38.7 MB). People in beach clothes in groups at the rail and on towels; gulls go up on a dunk; a warm glow on the players when on fire. Left: the sky |
+| **The Old Gym** (`gym.ts`) | 5 on 5 pickup | Brick, a padded end wall, banners, a bulb scoreboard that shows the score and the calls, wooden bleachers right by the line, afternoon sun through tall windows lying in gold on a worn floor with other sports' lines on it. Old brick held darker than the players. | At the standard, waiting on the lead (86 draws, 542k triangles, 50.9 MB, 4.6 ms; the lighter build was last measured before the standing row: 43 draws, 93k, 41.7 MB) |
+| Your team's arena, the stage, football's street, beach and rooftop | | | Not started |
+
+## Where things are (`src/components/park/courts/`)
+- `park-scene.ts`: a Park place in the game's own drawing. It stands exactly where the arena's set does
+  (`nba/gameday/arcade-scene.ts`: same names, same calls), so the game on it is today's game. `choose(place, lite)` then
+  `ready()` brings in that one place's file and no other: a place costs nothing until it is picked.
+- `spot.ts`: what a place is. It is scenery: it is told what happened (`shout`, `cheer`, `setScore`, `win`, the mood) and
+  never reads the game.
+- `kit.ts`: what places are built from. Paint with its light worked in once (`Baker`), so a whole block of city is one
+  draw; the people round a court (`People`: three casts, three draws however many there are, moved on the graphics chip,
+  on their toes with their arms up when it gets loud); cones of lit haze, soft dots (halos, steam, bulbs), the sky, and
+  each place's last color pass.
+- `ground.ts`: the ground. Half a court is painted once and laid twice on a sheet much bigger than the paint; each place
+  adds a few lines of light for what is past the paint (street, water, a gym's dark edge). Puddles are written into the
+  paint's see-through.
+- `hoop.ts`: three baskets, so a place is known by its hoop alone: street post with a steel board, double rim and chain
+  net; white gooseneck; a board hung off a gym wall.
+
+## The Cage and its boss
+`cornerOf(city + name)` gives each boss team its own corner, the same one every time: which four shops are on the
+corners, the second neon color, what is overhead (a train line, a water tower and roof sign, or both), and the slogan
+on the wall. The team's two colors do the rest (lane, half circle, board, banner, mural, pole wrap, fence bulbs).
+What reacts, and only this (Cory: a few strong answers, then calm again):
+- every call goes up on the board on the fence, and the lamps pulse with it;
+- a dunk or an alley-oop: the chain net is whipped about (`Hoops.whip`), the fence behind that basket rings out from the
+  middle and settles in about a second, the people go off and the ones on the fence pull themselves up it;
+- a block: the fence rattles, half as hard;
+- a squad on fire: the pools of light on the court and the light on the players go to embers and breathe. The place is
+  only told when it starts ("ON FIRE"), so it holds ten seconds and fades; a call for when it ends would be better.
+
+The people (`people.ts`) are built from poses: fingers in the fence, arms folded, filming with the phone's light on,
+hands in a pocket, two ways of sitting; hoods, caps, a beanie, big hair; every one a different height and build. Seven
+casts near the court and two plain ones further back: nine draws.
+
+## Numbers (this PC, same page, same game, phone picture 844x390 at 2x; whole frame with ten players)
+Measured the way the arena was (`renderer.info` after a frame), plus the time of 300 frames of play with the page
+waiting for the graphics chip after each one. A PC is not a phone: these compare the two, they don't promise 60 on an iPhone.
+
+| | Draws | Triangles | Pictures in memory | Frame (median) |
+|---|---|---|---|---|
+| Arcade arena, full | 90 | 665,000 | 59.3 MB | 6.4 ms |
+| **The Cage, full** | **90** | **626,000** | **58.4 MB** | **6.7 ms** |
+| Arcade arena, stepped all the way down | 55 | 339,000 | 59.3 MB | 5.4 ms |
+| **The Cage, lighter build, stepped all the way down** | **48** | **97,000** | **41.4 MB** | **4.8 ms** |
+
+These are with the arcade players on (Park is arcade only), measured Dec 25 late evening. Other chats' jobs were
+running on the PC, so the times move by a millisecond or so; draws, triangles and memory are exact. The Shore and the
+Gym (roughs) were last measured with the old players: 84 and 88 draws, 40.5 and 43.5 MB. The weak-phone row is the
+closest this PC gets to one: it is the build a weak phone is given, not a measurement on a weak phone.
+
+Quality rules it keeps: nothing blurred during play; the fence is not drawn close to the lens so it never crosses the
+play; anybody right in front of the camera isn't drawn; the middle behind each basket is kept dark and calm (a street
+running away) so the ball and rim read; people behind the fence are dimmer than players.
+
+Lighter build (`choose(place, true)`): half-size paint for the ground and the city's pictures, half the people, no
+haze cones, steam, bulbs or train, a shorter ground shader. On top of that the game's own step-downs work as on the
+arena (`noBeams`, `plain`, `thin`).
+
+## Seeing it
+```
+bun --bun node_modules/vite/bin/vite.js --config scripts/park/vite.park.config.ts
+http://127.0.0.1:5333/court.html?place=cage&arcade=1&at=3      (shore, gym; no place = the arena)
+```
+`scripts/park/court.ts` lists the rest (`kit`, `game=1`, `lite=1`, `q`, `w`, `h`, `dpr`, `at=dunk`, `bench=300`).
+Pictures go to `BB Players/source/park-shots`, outside the repository.
+
+## In the real game (joined by the lead, Dec 25: "Park is played on the Cage")
+`src/lib/park/court.ts` holds which court the next game is on: `setParkCourt("cage")` (or `null` for the arena), with
+`lite` for the lighter build. `court3d.ts` asks it in `arcadeReady()` and brings in `park-scene` instead of the arena's
+set; a phone that lost its picture once is given the lighter build. With the arcade switch off none of this is reached.
+The test page (`scripts/park/`) still swaps the set in by itself, so a place can be looked at without the Park game.
+
+On a phone the game's own score sits over the top left of the picture, so on the fence the banner (which needn't be
+read) hangs left of the basket and the board that shows the score and the calls hangs right of it.
+
+## Not done yet
+- Sound (the chain net, the street, the train).
+- Three a side: the pictures have today's five. The court is full length with two baskets so both work.
+- The Shore and the Gym finished to the Cage's standard, with their own boards that react and lighter builds checked.
+- Nothing has been seen on an iPhone.
+
+## Carrying on (written Dec 25, late; read this first after a break)
+
+### What Cory asked for
+"each different mode in park should be on its own style ... i wanna have variety and the stuff look different based on
+that and i also want the park and every court and field and background stuff to be high quality and work well."
+Taste: "almost realistic but arcadey"; dislikes anything that looks like a cheap mobile game. Saw the first three
+pictures and said "Yes, keep going". On effects: "dont do too much just make sure its really cool": three reactions a
+place, loud for a second, then calm. Cory only tests in the app on a phone, from the game camera. Nothing bought or
+downloaded, no brands, no real places or people, no league or team logos; every name made up.
+The lead (Jarvis) passes everything on; questions go there, never to Cory. Other chats: Park game (rules, teams), Park
+menu and outfits (wants empty stills, later a "place by itself" maker and its street clothes for the people).
+
+### How a place is built (copy `shore.ts`, it is the shortest whole one)
+1. `paintHalf(ctx)`: one half court on a canvas with `halfPaint` and `lines` (ground.ts). Its edge color carries on
+   past the paint. See-through in the paint = wet (the Cage's puddles).
+2. A ground body: a few lines of GLSL given `paint`, `wet`, `sun`, `v`, `vFl`, `mirror()`; it must set `outgoingLight`.
+   Never name a variable `patch` (reserved), and write numbers as `${x.toFixed(1)}`, not `${x}.0`, unless x is whole.
+3. `built()`: everything standing, in one `Mass`, painted with a `Baker` (light worked in once). Glowing things in a
+   second Mass so they can be turned down. Pictures on a `Sheet`. Both ends are made by one loop (`end` 0 and 1).
+4. `crowd()`: a list of `Person` (pose 0 standing, 1 sitting, 2 hands up on a fence; `far` for plainer ones) given to
+   `People`. Call `people.tick(...)` every frame or they don't move.
+5. A `Board` (board.ts) where it can be read: right of the basket, never top left (the phone's score panel is there).
+6. `make(ctx)`: the spot, the `Hoops` look, and the `Lights` for the players (key with shadow, sky, two from behind).
+   `spot.onBig = (end) => hoops.whip(end)` for the net on a dunk. `FINISH` = the place's color pass.
+7. Add it to `PLACES` in park-scene.ts and to `ParkCourt["id"]` in src/lib/park/court.ts.
+What the game camera sees held sideways: from 20 ft up looking down, so nothing above about 15 ft behind the baseline
+and no sky. What counts is the ground, the first 15 ft of whatever stands behind the basket, and the people. Upright
+sees the horizon and the sky. Keep the middle behind the rim calm and darker than the ball.
+
+### Numbers to stay under (arena, arcade players, 844x390 at 2x, ten players)
+90 draws, 665k triangles, 59.3 MB of pictures; stepped all the way down 55 draws, 339k. A place may equal the draws and
+must be under the rest. The lighter build (`lite=1`) plus `q=3` is what a weak phone gets.
+
+### Taking pictures and measuring
+Start the page (one server per chat, stop it after looking; another chat once stopped it by mistake):
+`bun --bun node_modules/vite/bin/vite.js --config scripts/park/vite.park.config.ts`, then
+`http://127.0.0.1:5333/court.html?place=shore&arcade=1&at=3.4,dunk&after=16&dpr=2&w=844&h=390&kit=2&name=x`
+(`w=390&h=844` upright; `kit=0..7` the squad mode's teams; `game=1` both baskets; `lite=1&q=3`; `bench=200` prints the
+numbers into `window.lab.stats.bench`; `empty=name` a still with nobody on the floor). In the page,
+`lab.court.view([x,y,z],[x,y,z]); lab.step(true); await lab.shot("name")` looks from anywhere. Pictures land in
+`BB Players/source/park-shots`; the ones for Cory are copied by hand into the shared notes folder. Wait for the page's
+title to say "done" before reading a picture, or the old one is read.
+Checks go through the PC's queue (`heavy.sh`), which can take half an hour: lint with `eslint --fix` on this folder,
+`vitest run src/components/park`, typecheck. On this Windows PC a Python edit writes Windows line ends: open files with
+`newline=''` or run `sed -i 's/\r$//'` after.
+
+### Left on the Shore
+Done Dec 25 night: beach clothes (`People(..., beach = true)`, `dress(..., beach)`), groups at the rail, people on
+towels on a strip of sand, two young palms low enough to show sideways, real hulls, gulls on a dunk, warm glow when on
+fire, the far basket's end looked at, the lighter build measured. Left: the sky (hardly seen while playing), and the
+far end's people have the sun behind them and are dim.
+
+### Left on the Old Gym
+Done Dec 25 night, second half: a standing row along each end wall in front of the pads with a gap under the basket,
+the bleachers 2 ft closer to the line (the scorer's table went), the board moved in beside the basket with two banners
+beyond it over the door, the letter in the middle circle as one whole picture (two painted halves made a Q an O), wear
+on pads (scuffed low band, tape) and doors (kick plates, push bars). Left: the middle letter does not turn with the
+camera, so from the far basket it is upside down (the arena turns its badge: `ParkSet.frame` has the turn); the lighter
+build measured again; whatever the lead and Cory see.
+
+### The check after a score (Cory, Dec 25, after playing the Cage)
+Park stops after every score and the ball is checked at the top: two or three seconds in which the people may talk and
+settle. Nothing new is built for it. Off a defensive rebound the three-point line is to light up until the ball is past
+it: the Park game chat will ask for that if it needs the floor to do it (the ground's light is where it would go).
+
+### Later
+The team's own arena that grows, the stage, football's street, beach and rooftop. Sound for every place. The people
+from the player's own body once the menu chat's street clothes are joined.
+
+## The line to clear, and what must face the camera (Dec 25, late)
+`Mood.clear` (spot.ts): while it is true the three-point line is lit gold at both baskets, on every place, and breathes;
+false and it is gone in a tenth of a second. The ground does it (`uArc`, added by `layGround`; a place only has to hand
+over `uArc: this.arcU` with its ground's other numbers). The courts are ready; what is missing is the game saying so:
+`court3d.ts` builds the mood in `moodOf` and has to add `clear: <the ball must go out past the arc>` there.
+`Spot.turn` is the camera's turn (park-scene.ts sets it every frame): anything that must read the right way up from
+both baskets turns by it, as the Gym's middle letter does.
+
+## What carries over to football's places
+- **The way in.** A place stands exactly where the arcade look's own set stands, with the same names and calls, so
+  today's game is played on it untouched and nothing shared changes until the lead joins it. For basketball that was
+  `arcade-scene.ts` (`ArcadeSet`: `arena`, `hoops`, `frame`, `plain`, `dispose`). Football's is the arcade stadium beside
+  `gameday/stage3d.ts` (`arcade-stadium.ts`, `arcade-ground.ts`, `arcade-air.ts`, `arcade-people.ts`, `arcade-paint.ts`,
+  `arcade-marks.ts`, `arcade-hours.ts`): read how `stage3d.ts` makes and calls it first, and copy that surface.
+- **A test page that swaps it in** by sending the one import somewhere else (`scripts/park/vite.park.config.ts`,
+  `stand-in.ts`), with `at=`, `bench=`, `empty=` and a `/shot` saver. The arena on the same page is the measure.
+- **The kit** (`kit.ts`, `people.ts`, `board.ts`, `ground.ts`' idea): `Baker` (light worked into paint, one draw for a
+  block of city), `Sheet` (pictures), `People` (poses, street or beach clothes, near and far), `cones`, `dots`, `sky`,
+  `finish`, `Board`. All of it is sport-free except `ground.ts` (a basketball half court laid twice) and `hoop.ts`.
+  A field needs its own ground: one sheet with the yard lines and the place's surface, and the same `paint / wet / sun /
+  mirror` body idea.
+- **What the camera sees decides where the work goes.** Find out first what football's camera shows (how high, how
+  much sky, which side of the field) with a debug view, before modelling anything.
+- **Rules that held:** the middle behind the play calm and darker than the ball; people dimmer than players; a board
+  where the game's own panel doesn't cover it; three reactions a place and then calm; every name made up; each place
+  its own file, loaded only when chosen, with a lighter build; stay under the arena's (here: the stadium's) draws,
+  triangles and picture memory, measured on the same page; people in detail only where the camera is close.
+- **What cost time:** shader words (`patch` is reserved; `35.5.0`), Python writing Windows line ends, a queue that can
+  take half an hour (light.sh for lint and one test file), reading a picture before the page said "done".
