@@ -151,12 +151,13 @@ export const streetReady = (level: Level = 1, pieces: readonly string[] = PIECES
  */
 export const gearForGame = (o: Outfit | undefined, levels: Level[] = [1, 2]): GearPick => (o && levels.every((l) => streetReady(l, piecesOf(o))) ? gearOfOutfit(o) : {});
 
-/** Decides, once, who wears what in the game about to start. `on` puts it in force, `off` takes it back when the game is over. */
-export function dressGame(who: Record<string, Outfit | undefined>): { on(): void; off(): void } {
+/** Decides, once, who wears what in the game about to start. `on` puts it in force, `off` takes it back when the game is over. A real game passes `roundUp`. */
+export function dressGame(who: Record<string, Outfit | undefined>, round: (needs: readonly string[]) => string[] = (n) => [...n]): { on(): void; off(): void } {
   const has = new Map(Object.entries(who).map(([id, o]) => [id, gearForGame(o)]));
   const of = (id: string) => has.get(id);
   // (What all of them wear between them: known before the first one is made.)
-  const needs = [...has.values()].flatMap(needsOf);
+  // (`round`: up to one of a few fixed wardrobes, so the same paints come back against every team: wardrobes.ts.)
+  const needs = round([...has.values()].flatMap(needsOf));
   return {
     on: () => {
       if (street.of === of) return;
@@ -793,7 +794,7 @@ export function paintFor(needs: Iterable<string> | "all"): Paint {
 /** What the men being made now have between them. Null: nobody has said, and each has his own. */
 let asked: { needs: ReadonlySet<string> | "all"; paint: Paint } | null = null;
 const ask = (needs: Iterable<string> | "all") => {
-  const set = needs === "all" ? needs : new Set(needs);
+  const set: ReadonlySet<string> | "all" = needs === "all" ? "all" : new Set(needs);
   return (asked = set !== "all" && !set.size ? null : { needs: set, paint: paintFor(set) });
 };
 /** (arcade.ts's side of it: what every man's paint has, dressed or not.) */

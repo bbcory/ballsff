@@ -40,7 +40,7 @@ export function waitForHim<S extends Waited>(o: {
   const start = () => {
     if (now) leave();
     tries++;
-    const mine = (now = { stage: null as S | null, quiet: 0, gone: 0, good: 0, failed: false });
+    const mine = (now = { stage: null as S | null, quiet: 0, gone: 0, good: 0, failed: false as boolean });
     void Promise.resolve()
       .then(o.open)
       .then(

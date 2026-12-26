@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef } from "react";
 import { gameOutfits, myOutfit } from "./mine";
+import { roundUp } from "./wardrobes";
 import { dressGame, loadStreet, type Outfit } from "./wear";
 
 export function useParkClothes(): void {
@@ -19,7 +20,7 @@ export function useDressed(who: () => Record<string, Outfit | undefined>, game: 
   // (As the game is made, not after: the players are dressed as they are made.)
   if (worn.current?.game !== game) {
     worn.current?.d.off();
-    worn.current = { game, d: dressGame(who()) };
+    worn.current = { game, d: dressGame(who(), roundUp) };
     worn.current.d.on();
   }
   useEffect(() => {
