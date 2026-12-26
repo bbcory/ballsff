@@ -3577,6 +3577,7 @@ export class PlaySim {
     const way = (f === "left" ? -1 : f === "right" ? 1 : 0) as Way | 0;
     const told = (k: NonNullable<typeof oo.said>["k"], grade: 0 | 1 | 2) => ((oo.said = { k, grade, at: this.t }), this.say(`oo:d:${k}:${way}:${grade}`));
     if (!oo.line) {
+      this.say(`jam:${me.id}:${foe.id}:go`);
       const off = Math.abs(this.t + GUARD.contact - oo.off.at), grade = off <= GUARD.hands[0] ? 2 : off <= GUARD.hands[1] ? 1 : 0;
       if (grade && way === oo.off.way) {
         oo.line = { says: "jammed", way: oo.off.way, at: this.t };
@@ -3779,6 +3780,11 @@ export class PlaySim {
       oo.line = { says: "jammed", way: 0, at: this.t };
       this.ooSlow = DUEL.jam;
       this.say("oo:line:jammed:0:0", `jam:${e.id}:${foe.id}:hit`);
+    }
+    // Held up: the hands knock him sideways, off his path.
+    if (oo.line?.says === "jammed" && this.t - oo.line.at - (oo.guard ? GUARD.contact : 0) < DUEL.knock[1] && this.t - oo.line.at >= (oo.guard ? GUARD.contact : 0)) {
+      const to = Math.abs(e.x - foe.x) > 0.15 ? Math.sign(e.x - foe.x) : oo.line.way || (e.x < MID ? 1 : -1);
+      e.x = clamp(e.x + (to * DUEL.knock[0] * dt) / DUEL.knock[1], 1.6, FIELD_W - 1.6);
     }
     this.ooSlow = Math.max(0, this.ooSlow - dt);
     this.ooQuick = Math.max(0, this.ooQuick - dt);

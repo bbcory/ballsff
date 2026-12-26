@@ -3491,8 +3491,9 @@ export class Stage {
 
   /** The computer's corner is about to jam the person's receiver: his hands start back 0.24 seconds before, so there is something to time a move to. */
   private punch(sim: PlaySim) {
-    const oo = (sim as unknown as { oo?: { foe?: string; punch?: number } | null }).oo;
-    if (!oo?.foe || !oo.punch || this.punched === oo || sim.phase !== "live" || sim.t < oo.punch - 0.24 || sim.t > oo.punch) return;
+    const oo = sim.oo;
+    // (Only a man square in his face punches: shaded or off, `punch` means nothing. And a person's corner has his own.)
+    if (!oo?.foe || !oo.punch || oo.guard || !oo.stance.up || oo.stance.side !== 0 || oo.line || this.punched === oo || sim.phase !== "live" || sim.t < oo.punch - 0.24 || sim.t > oo.punch) return;
     this.punched = oo;
     const c = this.rigs.get(oo.foe);
     if (c?.real && ready("cbJam", "nfl") === "cbJam") c.show("cbJam", { in: 0.08, out: 0.25, from: Math.max(0, (sim.t - oo.punch + 0.24) * 30) / 33 });
@@ -3507,6 +3508,8 @@ export class Stage {
     // (Off his path is away from the man who has his hands on him: as drawn, to his own left.)
     const at = turn(r.heading, Math.atan2(d.x - e.x, d.y - e.y));
     const left = Math.abs(at) > 0.12 ? at > 0 : hash(strHash(e.id) % 977, sim.o.los) < 0.5;
+    // (A person's corner has just pressed: his hands go out, and are there in a tenth of a second.)
+    if (how === "go") return c.show("cbJam", { flip: left, in: 0.05, out: 0.25, from: 3.3 / 33 }), true;
     if (how === "miss") return c.show("cbStumble", { flip: left, in: 0.07, out: 0.25 });
     // (The word comes as his hands arrive. Where the game knows it beforehand they have been on their way for a while: `punch`.)
     if (c.doing !== "cbJam") c.show("cbJam", { flip: left, in: 0.07, out: 0.25, from: 6 / 33 });
@@ -3765,17 +3768,17 @@ export class Stage {
   private chased: PlaySim | null = null;
   /** A person's corner: what the receiver shows him before he goes. Off the line it is his head; on the way the head comes with its word (`dueled`), real or not, and
    *  only the real one has the hips after it. */
-  private leanTold: { of: object } | null = null;
+  private shown: { of: object } | null = null;
   private tells(sim: PlaySim, r: Rig) {
     const oo = sim.oo!;
     if (!arcadeFootball() || sim.phase !== "live" || sim.result || r.taking || !has("dlHead", "nfl")) return;
-    if (!oo.line && sim.t >= oo.off.at - GUARD.lean && this.leanTold?.of !== oo.off) {
-      this.leanTold = { of: oo.off };
+    if (!oo.line && sim.t >= oo.off.at - GUARD.lean && this.shown?.of !== oo.off) {
+      this.shown = { of: oo.off };
       r.show("dlHead", { flip: oo.off.way > 0, top: true, in: 0.09, out: 0.2 });
     }
     const l = oo.lean;
-    if (l?.real && sim.t >= l.sinks && this.leanTold?.of !== l) {
-      this.leanTold = { of: l };
+    if (l?.real && sim.t >= l.sinks && this.shown?.of !== l) {
+      this.shown = { of: l };
       r.show("dlSink", { flip: l.way > 0, in: 0.1, out: 0.2 });
     }
   }
@@ -3999,6 +4002,7 @@ export class Stage {
     if (ev.startsWith("jam:") && this.jam(sim, ev)) return false;
     if (ev.startsWith("oo:ball:hit:")) return this.arrives(sim, ev.split(":")[3] === "1");
     if (ev.startsWith("oo:ball:") || ev.startsWith("oo:d:held:") || ev.startsWith("oo:break:covered:")) return this.reaches(sim, ev);
+    if (ev.endsWith(":go") && ev.startsWith("jam:")) return false;
     if (ev === "snap" || ev.startsWith("release:") || ev.startsWith("jam:")) {
       if (sim.t > 0.6) return false;
       const one = ev.split(":")[1];
@@ -4911,7 +4915,7 @@ export class Stage {
 
     // Close-ups only (the shot after a score, or a camera right on top of a man): the lens settles on him.
     // (Receiver against corner: close too, but the two of them are what he has to read, and the ball is far behind them. All of it stays sharp.)
-    const tight = !duel && ((c.lookUp > 1 && c.height < 3.4) || c.back < 6.5);
+    const tight = !duel && !!sim.result && ((c.lookUp > 1 && c.height < 3.4) || c.back < 6.5);
     this.near = ease(this.near, tight ? 1 : 0, dt * 3);
     const man = b.held ? this.rigs.get(b.held)?.root.position : undefined;
     const focus = { at: _b1.copy(man ?? this.ball.position).setY(1.8).sub(this.camera.position).dot(this.camera.getWorldDirection(_b2)), k: this.near };
