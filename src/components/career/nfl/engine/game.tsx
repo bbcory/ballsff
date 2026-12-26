@@ -50,10 +50,28 @@ const HOW: Record<FootballPos, string[]> = {
 };
 
 /** The arcade way to play adds these (docs/arcade-gameplay-football.md). */
-const HOW_ARCADE: Record<"ball" | "def", string> = {
+const HOW_ARCADE: Record<"ball" | "buttons" | "def", string> = {
   ball: "With the ball, the left thumb steers and the right thumb moves him: swipe sideways to juke, up to hurdle, down to brake, circle to spin, tap for power. The tackler shows which one beats him. Go just before he gets there.",
+  buttons: "With the ball, the left thumb steers and every move has its own button. The tackler shows which one beats him. Go just before he gets there.",
   def: "A runner shows what he'll do next. CUT: WRAP him. POWER: HIT him.",
 };
+
+/** Arcade, a receiver or tight end: he against the man on him (rebuild/play/duel.ts), instead of the route by hand. */
+const HOW_DUEL: string[] = [
+  "At the line: look which side he's on. Flick the other way with your right thumb.",
+  "On your route: watch his hips. Fake him one way, then flick the other. The ring turns green when you're open.",
+  "Ball coming: tap for a safe catch, flick up to go over him, down to catch it on the run, sideways for your toes at the line.",
+  "Runs: get to the ringed man and tap BLOCK as he reaches you.",
+];
+/** The same from the corner. */
+const HOW_GUARD: string[] = [
+  "Before the snap: flick to pick your side of him. Up is right in his face, down gives ground.",
+  "Off the line: flick with him as he goes.",
+  "On his route: only his head moves? A fake, leave it. His hips go too? Flick with him.",
+  "Ball coming: tap to swat it, up for the pick, down to hit him as it gets there.",
+];
+const duels = (pos: FootballPos) => pos === "WR" || pos === "TE" || pos === "CB";
+const howDuel = (pos: FootballPos) => (pos === "CB" ? HOW_GUARD : HOW_DUEL);
 
 /** The stat line a person reads after a game, from the contract's stat keys. */
 export function lineText(pos: FootballPos, s: Record<string, number>): string {
@@ -87,7 +105,18 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   const [prefs, setPrefs] = useJumpPrefs();
   // Swipes or buttons is asked before his first game only; after that it is in the pause menu.
   const [askThumb] = useState(() => !!sess.arcade && sess.job !== "def" && !thumbPicked());
-  const thumb = sess.arcade && sess.job !== "def" ? <MovesPicker value={prefs.moves ?? "swipe"} onChange={(moves) => setPrefs({ moves })} /> : undefined;
+  const picker = sess.arcade && sess.job !== "def" ? <MovesPicker value={prefs.moves ?? "swipe"} onChange={(moves) => setPrefs({ moves })} /> : undefined;
+  // (Receiver against corner: everything the right thumb does, where he can read it with the game stopped.)
+  const thumb = sess.arcade && duels(sess.pos) ? (
+    <>
+      <ul className="space-y-1 text-left text-[13px] leading-snug">
+        {howDuel(sess.pos).map((x) => (
+          <li key={x}>{x}</li>
+        ))}
+      </ul>
+      {picker}
+    </>
+  ) : picker;
   /** The last play he was on the field for. */
   const left = useRef<{ down: Beat["down"]; career: React.ComponentProps<typeof PlayField>["career"]; score: [number, number]; q: number; clock: number } | null>(null);
   const final = useRef<GameResult | null>(null);
@@ -200,13 +229,14 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
             <p className="mt-2 text-[13px] leading-snug text-muted-foreground">
               {ask.mode === "moments" ? "You play the snaps that decide it. The rest runs with you in the lineup." : ask.role.share >= 0.95 ? "You play every snap you're on the field for. The rest fast-forwards." : "You play the drives the coach gives you. The rest fast-forwards."}
             </p>
+            {/* (Asked this once, so above the reading: under it nobody would see it before Kick off.) */}
+            {askThumb && <MovesPicker value={prefs.moves ?? "swipe"} onChange={(moves) => setPrefs({ moves })} />}
             <ul className="mt-2 space-y-1.5 text-[13px] leading-snug">
-              {[...HOW[pos].filter((x) => !sess.arcade || !x.startsWith("With the ball")), ...(sess.arcade ? [onD ? HOW_ARCADE.def : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : [])] : [])].map((x) => (
+              {[...(sess.arcade && duels(pos) ? howDuel(pos) : HOW[pos]).filter((x) => !sess.arcade || !x.startsWith("With the ball")), ...(sess.arcade ? [onD ? HOW_ARCADE.def : prefs.moves === "buttons" ? HOW_ARCADE.buttons : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : [])] : [])].map((x) => (
                 <li key={x}>{x}</li>
               ))}
             </ul>
-            {askThumb && <MovesPicker value={prefs.moves ?? "swipe"} onChange={(moves) => setPrefs({ moves })} />}
-            {job === "skill" && (
+            {job === "skill" && !(sess.arcade && duels(pos)) && (
               <button type="button" role="switch" aria-checked={!!prefs.routeHelp} onClick={() => setPrefs({ routeHelp: !prefs.routeHelp })} className="mt-3 flex min-h-11 w-full items-center justify-between gap-3 rounded-lg bg-secondary px-3 py-2 text-left">
                 <span>
                   <span className="block text-[13px] font-bold">Route help</span>
@@ -347,8 +377,8 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
               )}
             </div>
           ) : stage === "huddle" ? (
-            <div className="mt-2 flex flex-col items-center gap-1">
-              {own && !beat.ready && (beat.lit && starred.current !== sess.reports.length ? <TakeoverCall {...own} /> : <TakeoverMeter {...own} fill={beat.hot ? beat.hotLeft / sess.sig!.downs : beat.heat} on={beat.hot} left={`${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} />)}
+            <div className={`mt-2 flex flex-col gap-1 ${sim.oo ? "items-start pl-3" : "items-center"}`}>
+              {own && !beat.ready && (beat.lit && starred.current !== sess.reports.length ? <TakeoverCall {...own} /> : <TakeoverMeter {...own} fill={beat.hot ? beat.hotLeft / sess.lasts : beat.heat} on={beat.hot} left={`${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} />)}
               {own?.note && starred.current === sess.reports.length && <span className="jp-chip">{own.note}</span>}
               {beat.why && <span className="jp-first-down">{beat.why}</span>}
               {beat.since.length > 0 && !beat.sat && (
@@ -359,13 +389,13 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
                 </div>
               )}
             </div>
-          ) : (
+          ) : sim?.oo && stage === "play" && phase !== "pre" ? null : (
             <div className="mt-2 flex flex-col items-center gap-1">
               {atLine && <MotionTell sim={sim} />}
               {!tray && <span className="jp-chip">{down.task}</span>}
               {atLine && tools.length === 0 && <span className="jp-chip">Tap the field to snap</span>}
               {atLine && !tray && tools.length > 0 && <span className="jp-chip">They&apos;re showing {LOOK_NAME[sim.o.look].toLowerCase()}</span>}
-              {own ? beat.hot && phase === "pre" && <TakeoverMeter {...own} fill={beat.hotLeft / sess.sig!.downs} on left={`${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} /> : beat.hot && sess.sig && <span className="jp-first-down">{sess.sig.name} is on</span>}
+              {own ? beat.hot && phase === "pre" && <TakeoverMeter {...own} fill={beat.hotLeft / sess.lasts} on left={`${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} /> : beat.hot && sess.sig && <span className="jp-first-down">{sess.sig.name} is on</span>}
             </div>
           )
         }
@@ -378,12 +408,13 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
             <div className="flex items-stretch gap-2 rounded-xl border border-white/15 bg-background/85 p-2 backdrop-blur-md">
               <div className="min-w-0 flex-1 px-1">
                 <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-                  {ord(q.down)} &amp; {q.togo} on {spot(q.yl)} · {onD ? `Coach calls ${LOOK_NAME[sim.o.look].toLowerCase()}` : `Coach calls ${play.name}`}
+                  {ord(q.down)} &amp; {q.togo} on {spot(q.yl)} · {onD ? sim.oo?.guard ? "You and him" : `Coach calls ${LOOK_NAME[sim.o.look].toLowerCase()}` : `Coach calls ${play.name}`}
                   {grade != null && <span className="ml-2 text-foreground">Grade {letter(grade)}</span>}
                   {job === "skill" && <span className="ml-2 text-foreground">QB trust {Math.round(sess.trustNow)}</span>}
                   {sess.sig && !own && <span className="ml-2 text-[var(--tm-ink)]">{beat.hot ? `${sess.sig.name} is on` : `${sess.sig.name} ${Math.round(beat.heat * 100)}%`}</span>}
                 </div>
                 <div className="mt-0.5 text-[15px] font-semibold leading-snug">{down.task}</div>
+                {sim?.oo?.guard && <div className="text-xs text-muted-foreground">Flick the field to pick your side of him. Up: right in his face. Down: give ground.</div>}
                 {beat.options.length > 1 && (
                   <div className="mt-1.5 flex gap-1.5">
                     {beat.options.map((o, i) => (

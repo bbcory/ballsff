@@ -4,7 +4,9 @@
  * random numbers, never the down's.
  */
 import type { Rng } from "@/lib/games/rng";
-import { botRun, botStep } from "@/lib/rebuild/play/sim";
+import { FIELD_W } from "@/lib/rebuild/play/design";
+import { DUEL, EDGE } from "@/lib/rebuild/play/duel";
+import { botRun, botStep, type PlaySim } from "@/lib/rebuild/play/sim";
 import type { CareerDown } from "./down";
 
 export function autoStep(d: CareerDown, skill: number, rng: Rng) {
@@ -27,6 +29,7 @@ export function autoStep(d: CareerDown, skill: number, rng: Rng) {
     return;
   }
   if (d.job === "skill") return d.mine ? void botRun(sim) : skillStep(d, skill, rng, look);
+  if (guardStep(sim, me.id, skill, rng)) return;
   // Defense. Held up: read how the blocker is set and make the move.
   if (sim.lockedBy && look && rng.next() < 0.3 + skill * 0.4) {
     const right = sim.tellNow;
@@ -56,9 +59,83 @@ export function autoStep(d: CareerDown, skill: number, rng: Rng) {
   if (c && Math.hypot(me.x - c.x, me.y - c.y) < 1.4 && rng.next() < skill * 0.2) sim.lunge();
 }
 
+interface Film {
+  seen: { hips: -1 | 0 | 1; since: number; line: boolean }[];
+  line: number;
+  acted: number;
+  press: number;
+}
+const films = new WeakMap<PlaySim, Film>();
+const guards = new WeakMap<PlaySim, { line: number; lean: number; when: number; press: number; plan: 0 | 1 | 2 }>();
+/** The corner's side of it: hands as he goes, waits to see whether the hips follow the head (a poorer eye goes with the head), and plays the ball. */
+export function guardStep(sim: PlaySim, me: string, skill: number, rng: Rng): boolean {
+  const o = sim.oo;
+  if (!o?.guard || o.foe !== me || sim.result) return false;
+  const react = 0.44 - skill * 0.2, sd = 0.17 - skill * 0.13, read = 0.35 + skill * 0.57;
+  let g = guards.get(sim);
+  if (!g) guards.set(sim, (g = { line: o.off.at - 0.2 + react * 0.75 - 0.05 + rng.normal() * sd, lean: -1, when: 9, press: Math.max(0.02, 0.12 + rng.normal() * sd), plan: 0 }));
+  const go = (w: number) => void sim.answer(w < 0 ? "left" : "right");
+  if (sim.phase === "live") {
+    if (!o.line) {
+      if (sim.t >= g.line) (g.line = 99), go(rng.next() < read ? o.off.way : -o.off.way);
+      return true;
+    }
+    const l = o.lean;
+    if (l && g.lean !== l.at) {
+      g.lean = l.at;
+      // Sees the hips (or that they didn't follow) and knows; or goes with the head.
+      const knows = rng.next() < read;
+      g.when = knows ? (l.real ? Math.max(l.sinks + react * 0.75, l.at + react) + rng.normal() * sd * 0.6 : 99) : rng.next() < 0.85 ? l.at + react + rng.normal() * sd : 99;
+    }
+    if (l && !l.answered && sim.t >= g.when) (g.when = 99), go(l.way);
+    return true;
+  }
+  const air = sim.ball.air;
+  if (air?.to !== o.me) return false;
+  if (air.dur - air.t <= g.press) {
+    const f = sim.byId.get(me)!, room = Math.hypot(f.x - air.x1, f.y - air.y1);
+    sim.onBall(room < 0.9 && rng.next() < 0.35 ? 1 : room < 1.6 && rng.next() < 0.3 ? 2 : 0);
+  }
+  return true;
+}
+/**
+ * Receiver against corner (rebuild/play/duel.ts), as a person plays it: he saw before the snap which side the man stands on, sees the hands and the hips a
+ * reaction late, reads them wrong now and then, and is off by a little when he presses. Everything it presses is `flick`, `grab` and `grabAs`. True: his step.
+ */
+export function duelStep(sim: PlaySim, me: string, skill: number, rng: Rng): boolean {
+  const o = sim.oo;
+  if (!o || o.guard || o.me !== me || sim.result) return false;
+  const react = 0.46 - skill * 0.22, sd = 0.2 - skill * 0.15, read = 0.4 + skill * 0.52;
+  let f = films.get(sim);
+  if (!f) films.set(sim, (f = { seen: [], line: -1, acted: -1, press: Math.max(0.02, 0.11 + rng.normal() * sd) }));
+  if (sim.phase === "live") {
+    f.seen.push({ hips: o.hips, since: o.since, line: !!o.line });
+    const go = (w: number) => void sim.flick(w < 0 ? "left" : "right");
+    if (!o.line) {
+      if (f.line < 0) f.line = o.stance.side === 0 ? o.punch - DUEL.tell + react * 0.95 + rng.normal() * sd : 0.12 + react * 0.6 + Math.abs(rng.normal()) * sd;
+      if (sim.t >= f.line) go(o.stance.side === 0 ? (rng.next() < 0.5 ? -1 : 1) : rng.next() < read ? -o.stance.side : o.stance.side);
+      return true;
+    }
+    const old = f.seen[f.seen.length - 1 - Math.round(react * 60)];
+    if (old?.line && old.hips && f.acted !== old.since && sim.t > (o.last?.at ?? o.line.at) + DUEL.gap + 0.02) {
+      f.acted = old.since;
+      go(rng.next() < read ? -old.hips : old.hips);
+    }
+    return true;
+  }
+  const air = sim.ball.air;
+  if (air?.to !== me) return false;
+  if (air.dur - air.t <= f.press) {
+    const [a, b] = [sim.byId.get(me)!, sim.byId.get(o.foe)!], close = Math.hypot(a.x - b.x, a.y - b.y) < 1.6;
+    sim.grab(Math.min(air.x1, FIELD_W - air.x1) < EDGE ? 3 : close && rng.next() < read ? 1 : close ? 0 : 2);
+  }
+  return true;
+}
+
 /** A receiver, tight end or back without the ball: runs his route by hand, sells it, cuts, calls, catches, blocks. */
 function skillStep(d: CareerDown, skill: number, rng: Rng, look: boolean) {
   const { sim, me } = d;
+  if (duelStep(sim, me.id, skill, rng)) return;
   const air = sim.ball.air;
   if (air) {
     sim.moveMe(0, 0);

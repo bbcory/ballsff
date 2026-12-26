@@ -15,7 +15,7 @@ import { lotYou, type LotYou } from "@/lib/park/football/you";
 const game = () => import("./game");
 const LotFootball = lazy(() => game().then((m) => ({ default: m.LotFootball })));
 const Closet = lazy(() => import("@/components/park/menu/closet").then((m) => ({ default: m.Closet })));
-const closetMan = (p: LotYou): Me => ({ id: p.id, ht: p.ht, wt: p.wt, num: p.j, ...(p.look ? { look: { skin: p.look.skin, hair: p.look.hair, hero: heroLook(p.look) } } : {}) });
+const closetMan = (p: LotYou): Me => ({ id: p.id, ht: p.ht, wt: p.wt, num: p.j, ...(p.look ? { look: { skin: p.look.skin, hair: p.look.hair, hero: heroLook(p.look) } as NonNullable<Me["look"]> } : {}) });
 
 export function FootballPark({ onClose }: { onClose: () => void }) {
   const [on, setOn] = useState<{ team: string; seed: number; me: LotYou } | null>(null);

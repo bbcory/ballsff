@@ -7,7 +7,7 @@
  * misses are the modeled person's (rebuild/play/people.ts) and career's scripted receiver (career/nfl/engine/auto.ts), each with
  * its own random numbers, never the down's.
  */
-import { autoStep } from "@/lib/career/nfl/engine/auto";
+import { autoStep, guardStep } from "@/lib/career/nfl/engine/auto";
 import type { CareerDown } from "@/lib/career/nfl/engine/down";
 import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
 import { PEOPLE, Person, type Kind } from "@/lib/rebuild/play/people";
@@ -20,18 +20,21 @@ export type LotWho = "me" | "mate" | "mix";
 const PLAYS = ["cross", "deep", "flood", "pitch"] as const satisfies readonly ParkPlay["id"][];
 
 /** One step of his thumbs. Call before `game.step()`. */
-export function lotThumb(game: LotGame, person: Person, rng: Rng) {
+export function lotThumb(game: LotGame, person: Person, rng: Rng, seat: 0 | 1 = 0) {
   const d = game.now;
   if (!d) return;
   const { sim } = d.down;
   if (sim.result || sim.phase === "pre") return;
-  if (d.theirs) return person.play(sim, "d");
-  const me = sim.byId.get(game.me.id);
+  const [who, job] = seat === 0 ? [game.me, d.job] : [game.other, d.job1];
+  if (!who || !job) return;
+  // (Covering a man one on one, career's modeled corner plays it; anything it leaves, the person's own defense.)
+  if (job === "def") return guardStep(sim, who.id, PEOPLE[person.kind].read, rng) ? undefined : person.play(sim, "d");
+  const me = sim.byId.get(who.id);
   if (!me) return;
   const his = sim.ball.held === me.id;
   // The ball is his: the passer before he throws, or the runner after the catch or the pitch.
   if (his) return person.play(sim, "o");
-  if (d.job === "qb") return;
+  if (job === "qb") return;
   // A receiver without it: the route, the call and the catch.
   autoStep({ sim, me, job: "skill", mine: false } as unknown as CareerDown, PEOPLE[person.kind].read, rng);
 }
@@ -73,6 +76,16 @@ export function playLot(teamId: string, kind: Kind, n: number, who: LotWho = "me
     out.secs += d.down.sim.t;
     const k = d.theirs ? "def" : d.job;
     add(k);
+    // By play, for looking into one team: his plays against their coverage, their plays against his five.
+    {
+      const p = `${d.theirs ? "their" : "his"} ${d.play.id}${d.theirs ? "" : ` v ${d.look}`}`;
+      add(`#${p}`);
+      if (r?.td) add(`#${p}:td`);
+      if (r && ["pass", "run", "sack"].includes(r.kind)) add(`#${p}:yards`, r.yards);
+      if (r?.kind === "int") add(`#${p}:int`);
+      if (r?.kind === "inc") add(`#${p}:inc`);
+      if (r?.kind === "sack") add(`#${p}:sack`);
+    }
     if (r?.td) add(`${k}:td`);
     if (r && ["pass", "run"].includes(r.kind)) add(`${k}:yards`, r.yards);
     if (r?.kind === "pass") add(`${k}:caught`);

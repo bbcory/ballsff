@@ -12,6 +12,7 @@
  *
  * Pure and seeded. No drawing.
  */
+import type { Stance } from "@/lib/rebuild/play/duel";
 import { Rotation, WHY, type Why } from "./rotation";
 import { WalkOff, type OffFor } from "./walkoff";
 import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
@@ -24,6 +25,8 @@ import type { Player, StatLine } from "@/lib/rebuild/types";
 import { footballBox } from "../../box";
 import type { FootballPos, GameAsk, GameResult, GrowthEvent } from "../../contract";
 import { animsOf } from "./anims";
+import { RATED } from "@/lib/rebuild/play/rated";
+import { keenOf } from "./keen";
 import { alwaysOn, badgeOfPerk, perksOf, perksOfReal, signatureOf, xpFrom } from "./badges";
 import { gainOf, playQuality } from "./growth";
 import { bookHeat, startOf, type Heat } from "@/lib/rebuild/play/arcade";
@@ -104,8 +107,15 @@ export const HEAT_OTHER = 0.8;
 const HEAT_LOSS = 0.1;
 /** With the tap: this much of the last quarter left (seconds), and one he never used comes on by itself. */
 const HEAT_LATE = 240;
+/** Receiver against corner: he plays a dozen downs, and in some games none of them in the last four minutes. His whole last quarter, or it would be lost. */
+const HEAT_LATE_DUEL = 900;
+/** Receiver against corner: of a hundred snaps, how many look for him, usually and when it matters. */
+const HIS = [10, 30] as const;
+const LATE_IDLE = 5;
 /** A defender has fewer plays that are his to make, so each good one charges it more: about three times a game, like everyone else's. */
 const HEAT_DEF = 2.6;
+/** And a receiver who only plays the downs that look for him has as few. */
+const HEAT_DUEL = 2.4;
 const SCRIM = new Set(["run", "pass", "inc", "sack", "int", "fum"]);
 
 /** The league's stat line in the contract's stat keys. */
@@ -242,6 +252,14 @@ export class CareerSession {
   }
 
   /** The engine is about to snap it: is this one his to play? */
+  /** Receiver against corner: every down he plays is his business, so the others are counted, not played. Which way he broke lately, newest first. */
+  private get duels(): boolean {
+    return !!this.arcade && (this.pos === "WR" || this.pos === "TE" || this.pos === "CB");
+  }
+  private lateIdle = 0;
+  private broke: (-1 | 1)[] = [];
+  /** How the corners stood on him, newest first. */
+  private stood: Stance[] = [];
   private asked(q: Question): string | null | undefined {
     if (q.kind !== "off" && q.kind !== "def") return null;
     if (q.off !== this.lastOff) {
@@ -276,6 +294,19 @@ export class CareerSession {
         return null;
       }
     } else if (!this.inDrive) return null;
+    // (Most of his offense's snaps are runs, or go to somebody else: over in no time, and nothing of his happens on them. The ones he plays are the ones
+    // that look for him: about a dozen a game, more of them when it matters.)
+    if (this.duels && this.ask.mode === "full") {
+      const matters = (q.down >= 3 && q.togo > 2) || (q.q >= 4 && q.clock < 180);
+      const counted = mixSeed(this.ask.seed, `his:${q.off}:${q.q}:${q.clock}:${q.down}:${q.yl}`) % 100 >= (matters ? HIS[1] : HIS[0]) && !(q.q >= 4 && this.lateIdle >= LATE_IDLE);
+      // (Never a last quarter without him: a few snaps there with nothing for him, and the next one is his.)
+      if (q.q >= 4) this.lateIdle = counted ? this.lateIdle + 1 : 0;
+      this.game.L[this.side] = counted ? this.mine.out : this.mine.inn;
+      if (counted) {
+        this.simSnaps++;
+        return null;
+      }
+    }
     if (this.ask.mode !== "full" && !this.moment(q)) {
       this.simSnaps++;
       return null;
@@ -325,7 +356,17 @@ export class CareerSession {
     const slot = this.slot();
     const feature = clamp(0.1 + this.ask.chem / 400 + this.ask.trust / 600 + (this.ask.mode === "moments" ? 0.25 : 0), 0, 0.8);
     let play = pickOffPlay(q.down, q.togo, q.yl, this.rng);
+    if (this.duels && slot) {
+      // (Out wide with his man, not in a bunch with two of his own.)
+      for (let i = 0; i < 40 && !(play.kind === "pass" && play.routes[slot] && (!play.form || play.form === "spread" || play.form === "empty" || (play.form === "trips" && slot === "WR1"))); i++) play = pickOffPlay(q.down, q.togo, q.yl, this.rng);
+      return play;
+    }
     if (!slot || this.rng.next() > feature) return play;
+    // (Arcade career: a receiver who has had his share already isn't fed screens and first reads on top of it. Another play, if this one was his.)
+    if (this.arcade && this.pos !== "RB" && RATED.has(this.pos) && this.fed() > 1.1) {
+      for (let i = 0; i < 4 && (play.read === slot || play.run?.carrier === slot); i++) play = pickOffPlay(q.down, q.togo, q.yl, this.rng);
+      return play;
+    }
     for (let i = 0; i < 5; i++) {
       const his = play.kind === "run" ? play.run?.carrier === slot : play.read === slot || (play.kind === "pass" && !!play.routes[slot] && i >= 3);
       if (his) break;
@@ -364,7 +405,10 @@ export class CareerSession {
     const look = this.look(q);
     if (this.job === "def") {
       [off, def] = [this.them, this.mine.inn];
-      play = pickOffPlay(q.down, q.togo, q.yl, makeRng(mixSeed(seed, "their-play")));
+      const theirs = makeRng(mixSeed(seed, "their-play"));
+      play = pickOffPlay(q.down, q.togo, q.yl, theirs);
+      // (Corner against receiver: every down he plays is a pass he has a man on.)
+      for (let i = 0; this.duels && i < 40 && !(play.kind === "pass" && (!play.form || play.form === "spread" || play.form === "empty")); i++) play = pickOffPlay(q.down, q.togo, q.yl, theirs);
     } else {
       [off, def] = [this.mine.inn, this.them];
       if (this.job === "qb") {
@@ -379,12 +423,12 @@ export class CareerSession {
       } else play = this.coachPlay(q);
     }
     // One he never used comes on by itself late in the game.
-    if (this.waiting && q.q >= 4 && q.clock <= HEAT_LATE) this.light();
+    if (this.waiting && q.q >= 4 && q.clock <= (this.duels ? HEAT_LATE_DUEL : HEAT_LATE)) this.light();
     const down = this.make(q, off, def, play, look, seed);
     const most = Object.entries(this.out.why).sort((a, b) => b[1] - a[1])[0]?.[0] as Why | undefined;
     const sat = most ? this.satOut(this.out.n, WHY[most], this.out.first) : undefined;
     this.out = { n: 0, why: {} };
-    this.beat = { q, down, options, ...(sat ? { sat } : {}), why: this.ask.mode === "moments" ? this.why : undefined, since, hot: this.hotLeft > 0, heat: this.hotLeft > 0 ? 1 : this.heat, hotLeft: this.hotLeft, lit: this.hotLeft > 0 && this.hotLeft === this.sig?.downs, ready: this.waiting };
+    this.beat = { q, down, options, ...(sat ? { sat } : {}), why: this.ask.mode === "moments" ? this.why : undefined, since, hot: this.hotLeft > 0, heat: this.hotLeft > 0 ? 1 : this.heat, hotLeft: this.hotLeft, lit: this.hotLeft > 0 && this.hotLeft === this.lasts, ready: this.waiting };
     return this.beat;
   }
 
@@ -392,8 +436,12 @@ export class CareerSession {
   private get waiting(): boolean {
     return !!this.arcade && !!this.sig && this.heat >= 1 && this.hotLeft <= 0;
   }
+  /** How many of his downs it is on for. (Receiver against corner: he plays a dozen, and three of those are a moment.) */
+  get lasts(): number {
+    return this.sig ? (this.duels ? Math.min(3, this.sig.downs) : this.sig.downs) : 0;
+  }
   private light() {
-    if (this.sig) [this.hotLeft, this.heat] = [this.sig.downs, 0];
+    if (this.sig) [this.hotLeft, this.heat] = [this.lasts, 0];
   }
 
   /**
@@ -411,7 +459,7 @@ export class CareerSession {
   }
 
   private make(q: Question, off: Lineup, def: Lineup, play: Play, look: DefLook, seed: number): CareerDown {
-    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.trustNow, fed: this.fed(), help: this.help, double: this.doubled(seed), perks: this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, ...(this.arcade ? { arcade: startOf(this.arcade, this.ball, 1, q.down, q.yl) } : {}), ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
+    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.trustNow, fed: this.fed(), help: this.help, double: this.doubled(seed), perks: this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, duel: this.duels ? { seen: this.broke, ...(this.job === "def" ? { guard: true } : { stood: this.stood }) } : undefined, keen: this.arcade ? keenOf(this.pos, this.me.id, this.reports, this.me.ovr) : undefined, ...(this.arcade ? { arcade: startOf(this.arcade, this.ball, 1, q.down, q.yl) } : {}), ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
   }
 
   /**
@@ -422,7 +470,8 @@ export class CareerSession {
     if (this.job !== "skill") return 0;
     const thrown = this.reports.filter((r) => r.result.kind !== "run" && r.result.kind !== "sack").length;
     const his = this.reports.reduce((t, r) => t + (r.extra["tgt"] ?? 0), 0);
-    const due = (this.pos === "RB" ? 0.07 : this.pos === "TE" ? 0.11 : 0.15) + this.ask.chem * 0.001;
+    // (Arcade career: a better man has a bigger share coming to him, and it counts for more: down.ts.)
+    const due = (this.pos === "RB" ? 0.07 : this.pos === "TE" ? 0.11 : 0.15) + this.ask.chem * 0.001 + (this.arcade && RATED.has(this.pos) ? (this.me.ovr - 85) * 0.001 - (this.pos === "WR" ? 0.05 : this.pos === "TE" ? 0.045 : 0) : 0);
     return thrown < 5 ? 0 : his / thrown / due;
   }
 
@@ -437,7 +486,9 @@ export class CareerSession {
   private doubled(seed: number): boolean {
     if (this.job !== "skill" || this.pos === "RB") return false;
     const got = this.reports.slice(-14).reduce((t, r) => t + (r.extra["tgt"] ? (r.result.kind === "pass" ? 1 + (r.result.yards >= 15 ? 0.6 : 0) + (r.result.td ? 0.8 : 0) : 0.3) : 0), 0);
-    return (mixSeed(seed, "double") % 1000) / 1000 < clamp((got - 1.6) * 0.17, 0, 0.6);
+    // (Arcade career: the more they mind him for what he has done, the more often he sees two.)
+    const minds = this.arcade && RATED.has(this.pos) ? keenOf(this.pos, this.me.id, this.reports, this.me.ovr) : 0;
+    return (mixSeed(seed, "double") % 1000) / 1000 < Math.max(clamp((got - 1.6) * 0.17, 0, 0.6), Math.min(0.92, minds * 0.35 + (minds || this.arcade && RATED.has(this.pos) ? Math.max(0, this.me.ovr - 84) * 0.03 : 0)));
   }
 
   /** Every play his offense has called, newest first. */
@@ -484,13 +535,15 @@ export class CareerSession {
       else {
         // A good play of his own kind (the slice the ability comes from) counts for more, any other for a little less.
         const mine = !this.sig.own || Object.keys(report.feats).some((k) => this.sig!.own!.has(k));
-        this.heat = clamp(this.heat + Math.max(0, report.score) * HEAT_PER_POINT * (mine ? HEAT_OWN : HEAT_OTHER) * (this.job === "def" ? HEAT_DEF : 1) - (report.score < -1 && !this.waiting ? HEAT_LOSS : 0), 0, 1);
+        this.heat = clamp(this.heat + Math.max(0, report.score) * HEAT_PER_POINT * (mine ? HEAT_OWN : HEAT_OTHER) * (this.job === "def" ? HEAT_DEF : 1) * (this.duels ? HEAT_DUEL : 1) - (report.score < -1 && !this.waiting ? HEAT_LOSS : 0), 0, 1);
         if (this.heat >= 1 && !this.arcade) this.light();
       }
     }
     if (this.job !== "def") this.called.unshift(s.o.play.id);
     this.from = this.game.plays.length;
     this.snapNo++;
+    if (s.oo && !s.oo.guard) this.stood = [{ ...s.oo.stance }, ...this.stood].slice(0, 3);
+    if (s.oo?.breaks.length && !s.oo.guard) this.broke = [...s.oo.breaks, ...this.broke].slice(0, 4);
     this.beat = null;
     this.game.answer(encodePlayed({ k: r.kind, y: r.yards, air: r.air, who: r.kind === "sack" || r.kind === "away" ? undefined : r.target, by: r.by, td: r.td, oob: r.note === "Out of bounds", pid: s.o.play.id, ret: r.kind === "int" ? (r.defTd ? 100 : (r.ret ?? 0)) : undefined }));
     this.game.advance();

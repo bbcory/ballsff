@@ -42,6 +42,8 @@ export function drawOverlay3d(c: CanvasRenderingContext2D, st: Stage, w: number,
     const e = sim.byId.get(id);
     const p = st.headOf(id);
     if (!e || !p || !p[3]) return;
+    // (Out of the picture he needs no name there: a close camera piled them all up at the edge.)
+    if (sim.oo && (p[0] < 4 || p[0] > w - 4)) return;
     const text = star ? `★ ${last(e.p.n)}` : last(e.p.n);
     void bg;
     // Plain type with a dark edge, the way a broadcast tags a player: a dozen pills hid the field.
@@ -142,7 +144,8 @@ export function drawOverlay3d(c: CanvasRenderingContext2D, st: Stage, w: number,
     const left = up.dur - up.t;
     const [tx, ty, tp, ok] = st.project(up.x1, up.y1, 0);
     // An open man just catches it. The prompt is only for a ball somebody is going to fight him for.
-    if (ok && !sim.catchIsOpen) label(c, left <= 0.5 ? "TAP!" : "CONTESTED: tap as it gets there", clampN(tx, 90, w - 90), ty - tp * 2.6 - 14, left <= 0.5 ? 18 : 11, left <= 0.5 ? "rgba(20,120,60,0.92)" : "rgba(8,14,10,0.7)");
+    // (Receiver against corner says it in its own words.)
+    if (ok && !sim.catchIsOpen && up.to !== sim.oo?.me) label(c, left <= 0.5 ? "TAP!" : "CONTESTED: tap as it gets there", clampN(tx, 90, w - 90), ty - tp * 2.6 - 14, left <= 0.5 ? 18 : 11, left <= 0.5 ? "rgba(20,120,60,0.92)" : "rgba(8,14,10,0.7)");
   }
 
   // Effects: streaks behind a sprinter, turf, sparks, confetti, catch rings, camera flashes.

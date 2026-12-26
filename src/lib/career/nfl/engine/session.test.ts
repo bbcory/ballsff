@@ -459,7 +459,7 @@ describe("career football: one down, graded on his own job", () => {
     const thumb = makeRng(5);
     s.done(autoDown(first.down, 0.7, thumb));
     // Full: it stays his, down after down.
-    for (let k = 0; k < 5; k++) {
+    for (let k = 0; k < 2; k++) {
       const w = s.next()!;
       expect([w.ready, w.hot, w.heat], `down ${k}`).toEqual([true, false, 1]);
       s.done(autoDown(w.down, 0.7, thumb));
@@ -467,21 +467,54 @@ describe("career football: one down, graded on his own job", () => {
     const was = s.next()!;
     expect(s.takeOver()).toBe(true);
     const now = s.next()!;
-    expect([now.ready, now.hot, now.lit, now.hotLeft]).toEqual([false, true, true, s.sig!.downs]);
+    expect([now.ready, now.hot, now.lit, now.hotLeft]).toEqual([false, true, true, s.lasts]);
     expect(now.down).not.toBe(was.down);
     expect([now.down.sim.o.play.id, now.down.sim.o.look, now.q]).toEqual([was.down.sim.o.play.id, was.down.sim.o.look, was.q]);
     expect(s.takeOver()).toBe(false);
     s.done(autoDown(now.down, 0.7, thumb));
-    expect(s.hotLeft).toBe(s.sig!.downs - 1);
-    // Never tapped again: it comes on by itself in the last four minutes.
+    expect(s.hotLeft).toBe(s.lasts - 1);
+    // Never tapped again: it comes on by itself in the last quarter (a receiver has few downs left by then).
     [s.heat, s.hotLeft] = [1, 0];
     let on = 0;
     for (let w = s.next(), n = 0; w && n < 200; w = s.next(), n++) {
-      if (w.lit) on = w.q.q >= 4 && w.q.clock <= 240 ? 1 : -1;
+      if (w.lit) on = w.q.q >= 4 && w.q.clock <= 900 ? 1 : -1;
       if (on) break;
       s.done(autoDown(w.down, 0.7, thumb));
     }
     expect(on).toBe(1);
+  }, 60_000);
+
+  it("a receiver's full takeover is not lost because he had no down late: ten games, never tapped", () => {
+    const b = T.WR.starters[0]!.build;
+    const p = { ...player("WR"), now: b.ceil, pie: b.pie, sig: T.WR.pies.skill[0]!.main.id } as CareerPlayer;
+    let lost = 0;
+    for (let g = 0; g < 10; g++) {
+      const s = new CareerSession(ask("WR", "full", 100 + g, { player: p })), thumb = makeRng(g + 1);
+      s.arcade = [0, 0];
+      let on = false;
+      for (let w = s.next(); w && !on; w = s.next()) {
+        if (w.q.q < 4) s.heat = 1;
+        on = w.lit;
+        s.done(autoDown(w.down, 0.7, thumb));
+      }
+      if (!on) lost++;
+    }
+    expect(lost).toBe(0);
+  }, 60_000);
+
+  it("what a receiver and a corner win in the one-on-one counts for them, and losing at the line never does", () => {
+    for (const [pos, wins] of [["WR", ["cut:perfect", "shook"]], ["CB", ["jumped.route", "jam"]]] as const) {
+      const s = new CareerSession(ask(pos, "full", 21)), thumb = makeRng(3), got: Record<string, number> = {};
+      s.arcade = [0, 0];
+      for (let w = s.next(); w; w = s.next()) {
+        const r = autoDown(w.down, 0.9, thumb);
+        for (const k of wins) got[k] = (got[k] ?? 0) + (r.feats[k] ?? 0);
+        s.done(r);
+      }
+      for (const k of wins) expect(got[k], `${pos} ${k}`).toBeGreaterThan(0);
+      // (In parts: a game of it is worth a few of the old ones, not a dozen.)
+      expect(got[wins[1]]).toBeLessThan(5);
+    }
   }, 60_000);
 
   it("a quarterback who picked another play before he taps his takeover keeps the play he picked", () => {
