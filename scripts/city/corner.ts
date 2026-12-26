@@ -3,7 +3,9 @@
 //   says "done" and window.STATS has the draws, triangles and memory of the last picture.
 //   live=1: the page then keeps drawing, with the hour going on (the tram comes, stands and goes, the wind is in the
 //   palms and flags), and `live.hold(seconds)` and `live.one(pictures)` measure it (corner-live.md says how). pr=2 sets
-//   how many dots a point of the screen has; t=40 the moment of the still picture.
+//   how many dots a point of the screen has; t=40 the moment of the still picture. fit=1&meter=1: for a phone, as large
+//   as its screen, with a small badge in the corner: pictures a second, the page's own time for one, the longest wait
+//   between two in the last ten seconds and since the start. Tap the badge to copy the numbers; "day"/"night" changes the hour.
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { finish, letters } from "@/components/park/courts/kit";
@@ -21,7 +23,9 @@ import { FULL, NEAR } from "./people";
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
 const night = q.get("hour") === "night";
-const [W, Ht] = [num("w", 844), num("h", 390)];
+// (fit=1: as large as the screen it is opened on, for a phone.)
+const FIT = q.get("fit") === "1";
+const [W, Ht] = FIT ? [window.innerWidth, window.innerHeight] : [num("w", 844), num("h", 390)];
 const said: string[] = [];
 const stats: Record<string, unknown> = { hour: night ? "night" : "day", w: W, h: Ht };
 (window as unknown as { STATS: unknown }).STATS = stats;
@@ -37,7 +41,7 @@ try {
 
 const cv = document.getElementById("c") as HTMLCanvasElement;
 const r = new THREE.WebGLRenderer({ canvas: cv, antialias: false, preserveDrawingBuffer: true });
-r.setPixelRatio(num("pr", window.devicePixelRatio || 1));
+r.setPixelRatio(num("pr", FIT ? Math.min(2, window.devicePixelRatio || 1) : window.devicePixelRatio || 1));
 r.setSize(W, Ht);
 r.toneMappingExposure = night ? 1.12 : 1.0;
 const trash: { dispose(): void }[] = [];
@@ -202,6 +206,8 @@ if (q.get("live") === "1") {
   const start = performance.now();
   const hour = () => num("t", 40) + (performance.now() - start) / 1000;
   let [gaps, work, last, on] = [[] as number[], [] as number[], 0, false];
+  /** The late ones: when in the hour, how long since the picture before, and the page's own share of it (ms). */
+  let late: [number, number, number][] = [];
   let was = hour();
   /** Everything that moves, moved on to this moment. */
   const move = (t: number) => {
@@ -214,13 +220,52 @@ if (q.get("live") === "1") {
     move(hour());
     draw();
     if (on) {
+      const w = performance.now() - a;
       if (last) gaps.push(now - last);
-      work.push(performance.now() - a);
+      work.push(w);
+      if (last && now - last > 25 && late.length < 40) late.push([+hour().toFixed(2), +(now - last).toFixed(1), +w.toFixed(1)]);
     }
     last = now;
     requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
+  if (q.get("meter") === "1") {
+    const badge = document.createElement("div");
+    badge.style.cssText = "position:fixed;left:max(8px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));z-index:9;font:600 11px/1.35 ui-monospace,Menlo,monospace;color:#fff;background:rgba(0,0,0,.62);padding:6px 8px;border-radius:8px;white-space:pre;-webkit-user-select:none;user-select:none";
+    const other = document.createElement("a");
+    other.textContent = night ? "day" : "night";
+    const to = new URLSearchParams(q);
+    to.set("hour", night ? "day" : "night");
+    other.href = "?" + to.toString();
+    other.style.cssText = "position:fixed;right:max(8px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));z-index:9;font:600 12px ui-monospace,Menlo,monospace;color:#fff;background:rgba(0,0,0,.62);padding:8px 12px;border-radius:8px;text-decoration:none";
+    document.body.append(badge, other);
+    /** The last ten seconds: [when, how long since the picture before, the page's own share]. */
+    let recent: [number, number, number][] = [];
+    let [seen, worstEver, before] = [0, 0, 0];
+    const count = (now: number) => {
+      if (before && seen > 30) {
+        recent.push([now, now - before, 0]);
+        worstEver = Math.max(worstEver, now - before);
+      }
+      before = now;
+      seen++;
+      requestAnimationFrame(count);
+    };
+    requestAnimationFrame(count);
+    let text = "";
+    setInterval(() => {
+      const now = performance.now();
+      recent = recent.filter((x) => now - x[0] < 10000);
+      if (recent.length < 5) return;
+      const gaps2 = recent.map((x) => x[1]).sort((a, b) => a - b);
+      const span = (recent[recent.length - 1]![0] - recent[0]![0]) / 1000 || 1;
+      text = `${night ? "night" : "day"} ${W}x${Ht} x${r.getPixelRatio()}\n${(recent.length / span).toFixed(0)} a second\nbetween two: ${gaps2[Math.floor(gaps2.length / 2)]!.toFixed(1)} ms, 95 of 100 under ${gaps2[Math.floor(gaps2.length * 0.95)]!.toFixed(1)}\nlongest, 10 s: ${gaps2[gaps2.length - 1]!.toFixed(0)} ms, ever: ${worstEver.toFixed(0)} ms\n${r.info.render.calls} draws, ${Math.round(r.info.render.triangles / 1000)}k triangles, ${stats["MB"]} MB\nready after ${(start / 1000).toFixed(1)} s`;
+      badge.textContent = text;
+    }, 500);
+    badge.onclick = () => void navigator.clipboard?.writeText(text).then(() => (badge.style.background = "rgba(20,110,60,.8)"), () => undefined);
+    // (Turned on its side, the phone gets the other view: built again.)
+    if (FIT) window.addEventListener("orientationchange", () => setTimeout(() => location.reload(), 300));
+  }
   const geometry = () => {
     const done = new Set<string>();
     let bytes = 0;
@@ -238,10 +283,11 @@ if (q.get("live") === "1") {
     async hold(seconds = 60) {
       const before = heap();
       [gaps, work, last, on] = [[], [], 0, true];
+      late = [];
       await new Promise((ok) => setTimeout(ok, seconds * 1000));
       on = false;
       const total = gaps.reduce((a, b) => a + b, 0);
-      return { hour: stats["hour"], size: `${W}x${Ht} x${r.getPixelRatio()}`, seconds, pictures: gaps.length, aSecond: +((gaps.length / total) * 1000).toFixed(1), apart: cut(gaps), pageWork: cut(work), draws: r.info.render.calls, triangles: r.info.render.triangles, picturesMB: stats["MB"], shapesMB: geometry(), pageMB: [before, heap()], builtMs: stats["builtMs"] };
+      return { hour: stats["hour"], size: `${W}x${Ht} x${r.getPixelRatio()}`, seconds, pictures: gaps.length, aSecond: +((gaps.length / total) * 1000).toFixed(1), apart: cut(gaps), pageWork: cut(work), draws: r.info.render.calls, triangles: r.info.render.triangles, picturesMB: stats["MB"], shapesMB: geometry(), pageMB: [before, heap()], builtMs: stats["builtMs"], late };
     },
     /** One picture with the chip's share in it: drawn, then waited for (one dot is read back), so many times in a row. */
     one(pictures = 200) {
