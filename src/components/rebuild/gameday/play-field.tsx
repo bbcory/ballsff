@@ -260,6 +260,7 @@ export function PlayField({
   sheet,
   board,
   calling = false,
+  onShown,
   busy = false,
   shownN = 0,
   onLine,
@@ -295,6 +296,8 @@ export function PlayField({
   buzz?: boolean | undefined;
   /** On defense: switch to the defender nearest the ball by itself. Off unless the setting is on. */
   autoSwitch?: boolean | undefined;
+  /** Called once, when the first picture of the field is there (at once with the classic look; with the arcade look, when the men's paints are built). */
+  onShown?: (() => void) | undefined;
   /** The other side is a person on another phone: no computer offense, no auto-snap. */
   human?: boolean | undefined;
   /** Called every frame after the down has been stepped (online: the host sends the field from here). */
@@ -399,8 +402,8 @@ export function PlayField({
   tellReplay.current = onReplay;
   useEffect(() => tellReplay.current?.(replaying), [replaying]);
   const covered = !!sheet;
-  const cb = useRef({ onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound });
-  cb.current = { onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound };
+  const cb = useRef({ onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound, onShown });
+  cb.current = { onPhase, onResult, onPick, tap, side, ready, buzz, autoSwitch, human, onFrame, locked, busy, covered, calling, onLine, career, sound, onShown };
   /** Career: is the ball in the person's own hands? (Always true outside Career: every ball carrier is yours.) */
   const ballMine = (s: PlaySim) => !cb.current.career || (s.carrier()?.id === cb.current.career.me && s.ball.held === cb.current.career.me);
   /** What the action button does. A career pass rusher is only offered SWAT / PICK on a ball that is coming down near him. */
@@ -573,6 +576,7 @@ export function PlayField({
   const sizeRef = useRef<() => void>(() => {});
   /** The arcade field is on its way down. */
   const coming = useRef(false);
+  const upSaid = useRef(false);
   useEffect(() => {
     if (!use3d) return;
     let dead = false;
@@ -655,6 +659,7 @@ export function PlayField({
       prev = now;
       const s = simRef.current;
       const c = canvas.current?.getContext("2d");
+      if (!upSaid.current && !coming.current && (stage.current?.up ?? true)) ((upSaid.current = true), cb.current.onShown?.());
       if (!s || !c) return;
       const v = view.current;
       fx.current.clock += dt;

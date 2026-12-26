@@ -2461,6 +2461,10 @@ export class Stage {
   /** A build is going on; and the first one is through (no picture is drawn before that). */
   private painting = false;
   private ready = false;
+  /** His first picture is there, or nothing holds it back: the paints are built (or their 20 seconds are over). Online, a pick counts from here. */
+  get up(): boolean {
+    return !this.ahead || !arcadeFootball() || this.ready;
+  }
   private readonly late: THREE.Object3D[] = [];
   private readonly fresh: [THREE.Material, string][] = [];
   private toMake: Ent[] = [];
