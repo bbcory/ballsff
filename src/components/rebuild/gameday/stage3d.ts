@@ -3685,17 +3685,17 @@ export class Stage {
   private chased: PlaySim | null = null;
   /** A person's corner: what the receiver shows him before he goes. Off the line it is his head; on the way the head comes with its word (`dueled`), real or not, and
    *  only the real one has the hips after it. */
-  private told: { of: object } | null = null;
+  private leanTold: { of: object } | null = null;
   private tells(sim: PlaySim, r: Rig) {
     const oo = sim.oo!;
     if (!arcadeFootball() || sim.phase !== "live" || sim.result || r.taking || !has("dlHead", "nfl")) return;
-    if (!oo.line && sim.t >= oo.off.at - GUARD.lean && this.told?.of !== oo.off) {
-      this.told = { of: oo.off };
+    if (!oo.line && sim.t >= oo.off.at - GUARD.lean && this.leanTold?.of !== oo.off) {
+      this.leanTold = { of: oo.off };
       r.show("dlHead", { flip: oo.off.way > 0, top: true, in: 0.09, out: 0.2 });
     }
     const l = oo.lean;
-    if (l?.real && sim.t >= l.sinks && this.told?.of !== l) {
-      this.told = { of: l };
+    if (l?.real && sim.t >= l.sinks && this.leanTold?.of !== l) {
+      this.leanTold = { of: l };
       r.show("dlSink", { flip: l.way > 0, in: 0.1, out: 0.2 });
     }
   }
@@ -4251,6 +4251,12 @@ export class Stage {
     return [hit.x + HALF, -hit.z];
   }
 
+  /** The ball itself on screen. */
+  ballAt(): [number, number, number, boolean] {
+    const p = this.ball.position;
+    return this.project(p.x + HALF, -p.z, p.y);
+  }
+
   /** Top of a player's helmet on screen (for his name). */
   headOf(id: string): [number, number, number, boolean] | null {
     const r = this.rigs.get(id);
@@ -4682,14 +4688,16 @@ export class Stage {
       else {
         // The catch: a gold target where the ball comes down and a white ring closing onto it. Tap as they meet.
         const left = Math.max(0, b.air.dur - b.air.t);
-        const now = left <= 0.5;
+        // (Receiver against corner: green is the moment itself, not the half second before it.)
+        const now = left <= (sim.oo?.me === b.air.to ? 0.22 : 0.5);
         this.ring(b.air.x1, b.air.y1, 1.6, now ? 0x3ddc84 : 0xffd21f, 1);
         this.ring(b.air.x1, b.air.y1, 1.5, now ? 0x3ddc84 : 0xffd21f, now ? 0.45 : 0.15, true);
         this.ring(b.air.x1, b.air.y1, 1.6 + left * 4.2, 0xffffff, 0.95);
       }
       if (onD) {
-        this.ring(b.air.x1, b.air.y1, 2.3 + k * 2.2, 0xffd21f, 0.95);
-        this.ring(b.air.x1, b.air.y1, 2.2 + k * 2.2, 0xffd21f, 0.18, true);
+        const mine = !!sim.oo?.guard && sim.oo.me === b.air.to, now = mine && b.air.dur - b.air.t <= 0.16, col = now ? 0x3ddc84 : 0xffd21f;
+        this.ring(b.air.x1, b.air.y1, 2.3 + k * 2.2, col, 0.95);
+        this.ring(b.air.x1, b.air.y1, 2.2 + k * 2.2, col, now ? 0.45 : 0.18, true);
         if (me) rb.path([[me.x, me.y], [b.air.x1, b.air.y1]], 0.22, 0xffd21f, 0.9, 0.8);
       }
     }
@@ -4742,7 +4750,8 @@ export class Stage {
     else rb.end();
 
     // Effects in the air: the ball's glow, sparks, fireworks.
-    if (b.air && (!arcadeFootball() || b.air.t > letGo(b.air.dur) * 1.4)) this.sparks.emit(b.x - HALF + (hash(Math.floor(o.clock * 240), 3) - 0.5) * 0.2, this.ball.position.y, -b.y, 0, 0, 0, b.air.place === 2 ? 0xffd21f : b.air.kind === "bullet" ? 0xffc84a : 0xcfe4ff, b.air.place === 2 ? 0.5 : 0.32, 0);
+    // (Receiver against corner: that ball has a light and a tail of its own, duel-hud.ts.)
+    if (b.air && b.air.to !== sim.oo?.me && (!arcadeFootball() || b.air.t > letGo(b.air.dur) * 1.4)) this.sparks.emit(b.x - HALF + (hash(Math.floor(o.clock * 240), 3) - 0.5) * 0.2, this.ball.position.y, -b.y, 0, 0, 0, b.air.place === 2 ? 0xffd21f : b.air.kind === "bullet" ? 0xffc84a : 0xcfe4ff, b.air.place === 2 ? 0.5 : 0.32, 0);
     const run = (sim.phase === "run" || sim.phase === "ret") && !sim.result ? sim.carrier() : undefined;
     if (run && this.arena) this.arena.runner(run.x, run.y, Math.hypot(run.vx, run.vy), dt);
     else if (run && Math.hypot(run.vx, run.vy) > 6.4 && hash(Math.floor(o.clock * 60), 9) > 0.45) this.sparks.emit(run.x - HALF, 0.4, -run.y, 0, 0.6, 0, 0xffffff, 0.3, 0);
