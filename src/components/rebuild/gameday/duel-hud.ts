@@ -97,10 +97,10 @@ export function drawHole(c: CanvasRenderingContext2D, st: Stage, s: PlaySim, w: 
     }
   }
   const age = g.said ? s.t - g.said.at : 9;
-  if (g.said && age < 0.75) {
+  if (g.said && age < 0.5) {
     const [word, color] = AT_HOLE[g.said.k]!, head = st.headOf(me.id), size = Math.round(Math.min(34, h * 0.07)) * (1 + Math.max(0, 0.12 - age) * 2.5);
     const x = Math.max(90, Math.min(w - 90, head?.[3] ? head[0] : w / 2)), y = Math.max(84, (head?.[3] ? head[1] : h * 0.4) - 22 - age * 16);
-    c.globalAlpha = Math.min(1, (0.75 - age) * 4);
+    c.globalAlpha = Math.min(1, (0.5 - age) * 5);
     c.font = `800 ${size}px "Barlow Condensed", "Arial Narrow", sans-serif`;
     c.textAlign = "center";
     c.lineJoin = "round";

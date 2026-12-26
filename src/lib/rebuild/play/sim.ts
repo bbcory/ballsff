@@ -940,6 +940,8 @@ export class PlaySim {
   /** Who is about to reach the runner, and how he is coming. A tackler makes up his mind once and sticks to it: what you were shown is what you get. */
   private seeTacklers(c: Ent) {
     this.duel = null;
+    // (The man in the hole has his own way of telling, and nobody else is near before that is done.)
+    if (this.holeOn) return;
     const own = this.mine(c), sooner = own ? CARRY.sees(own) : 0;
     for (const e of this.ents) {
       if (e.side !== "d") continue;
@@ -3587,7 +3589,7 @@ export class PlaySim {
     g.said = { k: says, way, grade, at: this.t };
     foe.immune = this.t + 1.5;
     // (Everybody has seen where he goes: whoever is free comes.)
-    for (const e of this.ents) if (e.side === "d" && !e.blk) e.readAt = Math.min(e.readAt, this.t + 0.05);
+    for (const e of this.ents) if (e.side === "d" && !e.blk) e.readAt = says === "through" && e !== foe ? this.t + HOLE.breath : Math.min(e.readAt, this.t + 0.05);
     this.say(`hole:${says}:${way}:${grade}:${g.foe}`);
     if (says === "through") {
       foe.beat = HOLE.beat[grade === 2 ? 0 : 1] + holeMore(me.p, foe.p);

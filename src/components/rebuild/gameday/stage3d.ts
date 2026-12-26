@@ -4757,7 +4757,7 @@ export class Stage {
     }
     if (o.me && !sim.result) this.careerMarks(sim, o.me, o.clock);
     // The lane he sees (his Vision), as light on the grass.
-    const way = o.me && !sim.result && arcadeFootball() && this.real ? (sim.lane?.path ?? null) : null;
+    const way = o.me && !sim.result && !sim.holeOn && !(sim.gap?.said && sim.t - sim.gap.said.at < 0.5) && arcadeFootball() && this.real ? (sim.lane?.path ?? null) : null;
     if (way && !this.laneLight) this.scene.add((this.laneLight = new LaneLight()).mesh);
     this.laneLight?.tick(way, (o.me && this.rigs.get(o.me)?.spot) || null, HALF, dt);
     // Open / contested / covered under each receiver while the quarterback has it.
@@ -4814,7 +4814,10 @@ export class Stage {
     }
     this.paintUnder(own, o.under, o.clock, dt);
     const duel = !!sim.oo && !sim.result && (sim.phase === "pre" || sim.phase === "live" || (sim.phase === "air" && sim.ball.air?.to === sim.oo.me));
-    this.clear(o.star ? o.me : duel ? sim.oo!.me : undefined, duel && !o.star ? sim.oo!.foe : undefined, duel && !o.star && b.air && b.air.to === sim.oo!.me ? [b.air.x1, b.air.y1] : undefined);
+    // (The back at the hole: nobody between the camera and him either, his own passer first.)
+    const hole = !duel && !o.star && !!sim.gap && !sim.result && sim.phase === "run" && sim.gap.from >= 0 && (!sim.gap.said || sim.t - sim.gap.said.at < 0.6);
+    if (hole) this.clear(sim.gap!.me, sim.gap!.foe);
+    else this.clear(o.star ? o.me : duel ? sim.oo!.me : undefined, duel && !o.star ? sim.oo!.foe : undefined, duel && !o.star && b.air && b.air.to === sim.oo!.me ? [b.air.x1, b.air.y1] : undefined);
     if (o.me) this.comesOn(sim, o.me, o.plain && !o.star ? undefined : o.comes, !!o.star);
     // Stars: a thin gold ring at their feet.
     if (sim.phase !== "done") for (const e of sim.ents) if (e.ab && !(o.under && e.id === o.me)) this.ring(e.x, e.y, 1.22, 0xffd21f, 0.7);
