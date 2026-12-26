@@ -21,3 +21,5 @@ export const DANCES = ["clArms", "clLeap", "clRoar", "clFlex"] as const;
 export const danceOf = (seed: number): string => DANCES[Math.abs(Math.trunc(seed)) % DANCES.length]!;
 /** Nobody does it for longer than this (seconds). */
 export const DANCE = 1.45;
+/** Brought down: he and his man lie there until so long after it (seconds). The fall takes about 0.8, and the next ball may come after 1.4. */
+export const LIES = 0.85;
