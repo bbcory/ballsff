@@ -59,7 +59,10 @@ export function ParkFriends({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [versus, host, at, on]);
   if (room.game) return <FriendsGame key={room.game.go.seed} {...room.game} onDone={room.done} />;
-  return <RoomLook room={room} onClose={onClose} />;
+  // ("Each other" is not offered until it has been seen working on two screens.)
+  if (versus) return <RoomLook room={room} onClose={onClose} />;
+  const { setVersus: _hidden, ...plain } = room;
+  return <RoomLook room={plain} onClose={onClose} />;
 }
 
 /** One game, played through the link. Every phone draws the same copy; one of them runs the game (phone.ts). */
