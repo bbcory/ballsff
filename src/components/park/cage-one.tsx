@@ -27,10 +27,10 @@ const OVER =
 const newSeed = () => Math.floor(Math.random() * 1e6);
 type Ended = ReturnType<typeof endOne>;
 
-/** The Cage, as this man's team's own. */
+/** The Cage, in his team's colors and under his own name. */
 function hisCourt(number: number) {
-  const t = oneMan(number).team;
-  setParkCourt("cage", false, { name: t.name, ab: t.ab, c: t.c, c2: t.c2 });
+  const m = oneMan(number), t = m.team;
+  setParkCourt("cage", false, { name: m.player.n, ab: t.ab, c: t.c, c2: t.c2 });
 }
 
 /** `me`: his player. `you`: which of his career players that is (null = the stand-in). */
