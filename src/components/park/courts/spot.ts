@@ -14,6 +14,8 @@ export interface Mood {
   late: boolean;
   hush: boolean;
   run: boolean;
+  /** The ball has to be taken out past the three-point line (Park, off a defensive rebound): the line lights up. */
+  clear?: boolean;
 }
 
 /** Who a place belongs to: the boss team's colors, name and corner of the city change it. */
@@ -56,6 +58,9 @@ export abstract class Spot {
   protected readonly u = { t: { value: 0 }, loud: { value: 0 }, hush: { value: 0 } };
   /** 0 to 1: a squad is on fire and the place glows with it (park-scene.ts turns the lights on the players too). */
   heat = 0;
+  /** How brightly the three-point line is lit (the ground reads it), and the camera's turn (for what must face it). */
+  readonly arcU = { value: 0 };
+  turn = 0;
   protected hype = 0;
   protected winning = 0;
   protected end = 0;
@@ -93,6 +98,9 @@ export abstract class Spot {
     this.hype = Math.max(0, this.hype - dt * 0.34);
     u.loud.value += (Math.min(1, this.hype * 1.3) - u.loud.value) * Math.min(1, dt * 6);
     u.hush.value += ((this.mood.hush ? 1 : 0) - u.hush.value) * Math.min(1, dt * 2.2);
+    // The line to clear: up fast, breathing while it is wanted, gone the moment the ball is past it.
+    const lit = this.mood.clear ? 0.78 + 0.22 * Math.sin(clock * 7) : 0;
+    this.arcU.value += (lit - this.arcU.value) * Math.min(1, dt * 9);
     this.live(dt, clock);
   }
   protected abstract live(dt: number, clock: number): void;
