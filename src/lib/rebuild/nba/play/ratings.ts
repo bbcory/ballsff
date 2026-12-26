@@ -9,6 +9,8 @@ import { clamp, rimDist } from "./court";
 import { crowd } from "./plays";
 import { readShot, type ShotRead } from "./shot";
 import type { Ent, HoopSim } from "./sim";
+import { FULL, taking } from "./takeover";
+import { ARC } from "./arcade";
 
 export const FEEL = {
   /** Stamina: how much quicker or slower he tires for each point away from 78, and the least and most of it. */
@@ -70,6 +72,15 @@ const over = (sim: HoopSim, e: Ent, v: number) => (full(sim, e) ? v - FEEL.mid :
 
 /** What kind of shot it is for him, and what his own finishing and shooting make of it. */
 export function hisShot(sim: HoopSim, e: Ent, r: ShotRead, open: number, speed: number, toward: number, lob: boolean): ShotRead {
+  const take = lob ? null : taking(sim, e);
+  if (take === "fin" || (take === "sht" && r.kind === "jumper")) {
+    // (A takeover at full power, takeover.ts: he goes up from further out whoever is there; a hand in his face is nothing.)
+    const f = fineOf(e.pl);
+    const T = FULL.fin.legs;
+    const x = readShot(e.pl.a, e.pl.ht, e.x, e.y, take === "fin" ? Math.max(open, 0) : Math.max(open, FULL.sht.open), speed, toward, false, take === "fin" ? { ...f, dnk: Math.min(99, f.dnk + T), vrt: Math.min(99, f.vrt + T) } : e.pl.cx?.f, ARC.reach);
+    if (take === "fin" ? x.spot === 0 : x.kind === "jumper") x.base = clamp(x.base + FULL[take].make, 0.01, 0.985);
+    return x;
+  }
   if (!full(sim, e)) return r;
   const f = fineOf(e.pl);
   const home = r.spot === 0 && !lob ? crowd(sim, e) : 0;
