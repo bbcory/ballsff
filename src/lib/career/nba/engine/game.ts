@@ -225,8 +225,10 @@ export class CareerGame {
     const shifts = !!tune.shifts && ask.mode === "full";
     this.eng = new NGameSim(home, away, ask.seed, { mins: lv.mins, ...(shifts ? { log: true } : {}) });
     // How fast a man of his rating scores among these (the same line the coach's targets come from), and a third more.
-    this.par = Math.round(clamp(((9 + (overall(ask.player) - 60) * 0.55 + star * 0.12) / 32) * 0.6, 0.15, 0.95) * 1000) / 1000;
-    this.ball = new Ball(ask.level === "pro" ? overall(ask.player) : clamp(68 + gap * 1.4, 60, 92));
+    // (In college, and for a center, his man is up on him sooner.)
+    const tight = ask.level === "college" || ask.player.pos === "C";
+    this.par = Math.round(clamp(((9 + (overall(ask.player) - 60) * 0.55 + star * 0.12) / 32) * (tight ? 0.35 : 0.6), tight ? 0.08 : 0.15, 0.95) * 1000) / 1000;
+    this.ball = new Ball(ask.level === "pro" ? overall(ask.player) : clamp(68 + gap * 1.4, 60, 92), tight);
     if (shifts) {
       this.coach = new Coach(this.eng, this.side, this.idx, this.plen, ask.trust);
       for (const s of this.eng.sides) s.to = TIMEOUTS[ask.level];
@@ -547,7 +549,7 @@ export class CareerGame {
       if (me && me.side === 0) {
         if (this.warm === null) this.warm = h.cred;
         h.cred = BALL.cold;
-        if ((mixSeed(this.ask.seed, `ball:${this.eng.n}:${h.trips}`) >>> 0) % 100 >= BALL.anyway * 100) h.asked.ball = -999;
+        if ((mixSeed(this.ask.seed, `ball:${this.eng.n}:${h.trips}`) >>> 0) % 100 >= this.ball.anyway * 100) h.asked.ball = -999;
       }
     } else if (this.warm !== null) [h.cred, this.warm] = [this.warm, null];
     h.step();

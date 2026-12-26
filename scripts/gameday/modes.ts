@@ -466,7 +466,7 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
     await look("position");
     // Every position's first page: does any of them not fit?
     const all = await g.eval<string[]>("[...document.querySelectorAll('.cr-posgrid button b')].map(b=>b.innerText)");
-    for (const p of [...all.filter((x) => x !== pos), pos]) {
+    for (const p of [...(more.includes("full") ? [] : all.filter((x) => x !== pos)), pos]) {
       await g.eval(`[...document.querySelectorAll('.cr-posgrid button')].find(b=>b.querySelector('b').innerText===${JSON.stringify(p)}).click()`);
       if (!(await g.until("document.querySelector('[role=radio]')", 8000))) return stop(`${p} never opened`);
       await sleep(p === pos ? 2500 : 900);
@@ -494,8 +494,8 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
     let last = "";
     let same = 0;
     const thumb = sport === "nfl" ? BALL_BOT : `(async()=>{const [B,R,S]=await Promise.all([import('/src/lib/rebuild/nba/play/bot.ts'),import('/src/lib/games/rng.ts'),import('/src/lib/rebuild/nba/play/sim.ts')]);const rng=R.makeRng(5),of=new WeakMap(),f=S.HoopSim.prototype.step;S.HoopSim.prototype.step=function(){if(this.career){let t=of.get(this);if(!t)of.set(this,(t=new B.WholeThumb(this,this.career.team,rng,'ordinary','ordinary')));t.press()}return f.call(this)}})()`;
-    while (Date.now() - t0 < 200e3) {
-      const st = await g.eval<string>(`(()=>{const q=s=>!!document.querySelector(s);const t=document.body.innerText;const game=q('.cr-shell');return /Your grade/.test(t)||q('.cr-grade')?'grade':game?'game':q('.cr-story')?'story':/Play the game/i.test(t)&&q('.rx-choice')?'pregame':q('.cr-tour,[class*=tour]')?'tour':q('.rx-page')?'page':q('.cr-next')?'home':'game'})()`);
+    while (Date.now() - t0 < (more.includes("full") ? 330e3 : 200e3)) {
+      const st = await g.eval<string>(`(()=>{const q=s=>!!document.querySelector(s);const t=document.body.innerText;const top=s=>{const e=document.querySelector(s);if(!e)return false;const r=e.getBoundingClientRect(),y=Math.min(innerHeight-90,Math.max(5,r.y+r.height/2)),h=document.elementFromPoint(r.x+r.width/2,y);return !!h&&(e===h||e.contains(h)||h.closest('.cr-next,main,.rx-hub')?.contains(e))};return /Your grade/.test(t)||q('.cr-grade')?'grade':q('.cr-story')?'story':q('.rx-page')&&q('.rx-choice')&&/Play the game/i.test(t)?'pregame':/\\b[1-5] of 5\\b/.test(t.replace(/Game [1-5] of 5/gi,''))?'tour':q('.rx-page')?'page':q('.cr-next')&&top('.cr-next .rx-cta')?'home':'game'})()`);
       const key = st + (await g.text()).slice(0, 300);
       same = key === last ? same + 1 : 0;
       last = key;
