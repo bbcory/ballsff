@@ -41,7 +41,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
     { at: [11.2, 12.4, -46], c: WARM.clone().multiplyScalar(1.1), r: 15 },
     { at: [-11.2, 12.4, -130], c: WARM.clone(), r: 15 },
     { at: [11.2, 12.4, -165], c: WARM.clone(), r: 15 },
-    { at: [20, 8, 1], c: c3(2.6, 1.6, 0.7), r: 10 },
+    { at: [18, 9, 7], c: c3(2.6, 1.6, 0.7), r: 18 },
     { at: [34, 25, -18], c: COOL.clone(), r: 30 },
     { at: [34, 25, -58], c: COOL.clone(), r: 30 },
     { at: [0, 13.5, 6], c: c3(1.3, 0.85, 0.4), r: 12 },
@@ -419,6 +419,15 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
     const birds: [number, number, number, number][] = [[22, 34, -150, 3], [34, 40, -190, 2.6], [8, 46, -260, 2.4], [60, 52, -330, 2.4], [-14, 38, -230, 2.2], [48, 30, -120, 3.2], [90, 44, -260, 2.6]];
     birds.forEach(([x, y, z, s], i) => C.wall([x - s, y, z], [x + s, y, z], s, K.gull[i % 2]!, { cell: 99, flat: c3(1.25, 1.1, 0.95), sway: [0.25, 0.25] }));
   } else for (let i = 0; i < 26; i++) halos.push({ at: [-1900 + rnd() * 3600, 8 + rnd() * 70, -2700 - rnd() * 300], size: 9, kind: 2, c: c3(1.0, 0.75, 0.4) });
+  if (night) {
+    // The moon over the water, and stars that wink.
+    ball(MOON[0] * 6000, MOON[1] * 6000, MOON[2] * 6000, 150, col("#ffffff"), { glow: c3(2.3, 2.4, 2.5) }, 2);
+    halos.push({ at: [MOON[0] * 5900, MOON[1] * 5900, MOON[2] * 5900], size: 900, kind: 0, c: c3(0.16, 0.19, 0.26) });
+    for (let i = 0; i < 140; i++) {
+      const [a, e] = [rnd() * TAU, 0.12 + rnd() * 1.2];
+      halos.push({ at: [Math.cos(a) * Math.cos(e) * 5200, Math.sin(e) * 5200, Math.sin(a) * Math.cos(e) * 5200], size: 14 + rnd() * 16, kind: 2, c: c3(0.9, 0.95, 1.1) });
+    }
+  }
   // Downtown: the tower, and lower blocks round it and behind the cream one.
   const far = (x0: number, x1: number, z: number, h: number, k: number, deep = 40) => {
     F.wall([x0, 0, z], [x1, 0, z], h, sub(L.farBlock[k % 2]!, 0, 1, 0, 1), { cell: 40, glow: c3(2.4, 2.0, 1.4) });
@@ -567,7 +576,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   group.add(
     sky(
       night
-        ? { low: c3(0.05, 0.075, 0.15), mid: c3(0.02, 0.035, 0.09), high: c3(0.006, 0.012, 0.04), orb: MOON, orbC: c3(1.2, 1.3, 1.55), orbSize: 0.0009, stars: 1, band: 0.2 }
+        ? { low: c3(0.05, 0.075, 0.15), mid: c3(0.02, 0.035, 0.09), high: c3(0.006, 0.012, 0.04), orb: MOON, orbC: c3(0.4, 0.45, 0.58), orbSize: 0.0009, stars: 0, band: 0.2 }
         : { low: c3(1.55, 1.02, 0.62), mid: c3(0.8, 0.74, 0.78), high: c3(0.2, 0.4, 0.82), orb: SUN, orbC: c3(7, 4.4, 2.2), orbSize: 0.0011, stars: 0, band: 0.2 },
       keep,
     ),
