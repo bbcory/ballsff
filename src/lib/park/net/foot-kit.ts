@@ -149,6 +149,11 @@ export interface FootSent<P extends FootPic = FootPic> {
   p: P;
   h: number;
   c?: readonly FootCast[];
+  /**
+   * Between plays only: the door's own save, the game at the top of the down about to be played. A phone that only
+   * draws can line the same ten men up from it (a door that shows and never plays) before the snap.
+   */
+  d?: unknown;
 }
 interface FootSave {
   v: 1;
@@ -240,7 +245,12 @@ export class FootGame<P extends FootPic = FootPic> implements LinkGame {
     this.sent = p.stage;
     // The names take room, so they go when little else does: between plays and as a play begins.
     const names = p.stage !== "play" || this.playing <= FOOT.castFor;
-    return { p, h: this.mark, ...(names ? { c: this.door.cast() } : {}) };
+    return {
+      p,
+      h: this.mark,
+      ...(names ? { c: this.door.cast() } : {}),
+      ...(p.stage !== "play" ? { d: this.door.save() } : {}),
+    };
   }
   look(): FootSent<P> {
     return { p: this.now(), h: this.mark, c: this.door.cast() };
@@ -271,6 +281,8 @@ export class FootCopy<P extends FootPic = FootPic> implements LinkCopy {
   ball: number[] | null = null;
   /** What happened lately, newest last: [stage, the last down's line or null]. */
   heard: unknown[] = [];
+  /** The game at the top of the down being chosen, lined up or just played, as the door saved it. Null until one came. */
+  top: unknown | null = null;
   private names: readonly FootCast[] = [];
   private mark = -1;
 
@@ -278,6 +290,9 @@ export class FootCopy<P extends FootPic = FootPic> implements LinkCopy {
     const s = picture as FootSent<P> | null;
     if (!s || typeof s !== "object" || !s.p || !Array.isArray(s.p.men)) return;
     if (s.c) [this.names, this.mark] = [s.c, s.h];
+    // (Kept through the play: a save taken in the middle of a down is the same one, the game as that down began.)
+    if (s.d !== undefined && (s.p.stage === "call" || s.p.stage === "try" || s.p.stage === "line"))
+      this.top = s.d;
     this.cast = s.h === this.mark ? this.names : [];
     // A new down, or men this phone hasn't drawn yet: they stand where they are, no gliding in from the last play.
     const jump = !this.pic || this.pic.stage !== s.p.stage || this.men.length !== s.p.men.length;

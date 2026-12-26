@@ -141,6 +141,10 @@ describe("football Park through the link", () => {
       expect(him.made.call).toBeGreaterThanOrEqual(2);
       expect(him.made.snap).toBeGreaterThanOrEqual(2);
       expect(copyOf(far).heard.length).toBeGreaterThan(8);
+      // The far phone has the game as the last down began: a door loaded from it is at that down, with that score or the one before it.
+      const top = LotDoor.load(copyOf(far).top as never, undefined, guest());
+      expect(top.game.g.snaps).toBeGreaterThanOrEqual(door.game.g.snaps - 1);
+      expect(top.game.g.snaps).toBeLessThanOrEqual(door.game.g.snaps);
       // The same score and the same stage on the phone that only draws.
       f.run(1);
       expect(far.state().score).toEqual(door.picture().score);
