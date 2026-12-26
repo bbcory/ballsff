@@ -47,6 +47,15 @@ export const FELT: Record<string, Record<string, Felt>> = {
         51.1
       ]
     },
+    "ft": {
+      "label": "Free throws that go in",
+      "unit": "%",
+      "at": [
+        70.7,
+        82,
+        93.6
+      ]
+    },
     "hnd": {
       "label": "Dribble moves that beat his man",
       "unit": "%",
@@ -87,8 +96,8 @@ export const FELT: Record<string, Record<string, Felt>> = {
       "label": "Shots at the rim against him",
       "unit": "%",
       "at": [
-        57.3,
-        53.4,
+        56.9,
+        52.4,
         45.8
       ],
       "less": true
@@ -97,9 +106,9 @@ export const FELT: Record<string, Record<string, Felt>> = {
       "label": "Jump shots against him",
       "unit": "%",
       "at": [
-        40.8,
-        34.1,
-        26.2
+        40.2,
+        33,
+        25.9
       ],
       "less": true
     },
@@ -125,18 +134,9 @@ export const FELT: Record<string, Record<string, Felt>> = {
       "label": "Offensive rebounds",
       "unit": "",
       "at": [
-        0.9,
-        2.3,
-        4.4
-      ]
-    },
-    "drb": {
-      "label": "Defensive rebounds",
-      "unit": "",
-      "at": [
-        5.6,
-        9.6,
-        11.2
+        1.8,
+        2.5,
+        2.8
       ]
     },
     "spd": {
@@ -161,9 +161,18 @@ export const FELT: Record<string, Record<string, Felt>> = {
       "label": "Shots at the rim that are dunks",
       "unit": "%",
       "at": [
-        33.3,
-        47,
-        67.1
+        34.6,
+        48.2,
+        68.5
+      ]
+    },
+    "str": {
+      "label": "Lay-ups that go in",
+      "unit": "%",
+      "at": [
+        19,
+        21.5,
+        24.2
       ]
     },
     "sta": {
@@ -232,6 +241,15 @@ export const FELT: Record<string, Record<string, Felt>> = {
         48.4
       ]
     },
+    "ft": {
+      "label": "Free throws that go in",
+      "unit": "%",
+      "at": [
+        71.5,
+        82.9,
+        93.9
+      ]
+    },
     "hnd": {
       "label": "Dribble moves that beat his man",
       "unit": "%",
@@ -272,9 +290,9 @@ export const FELT: Record<string, Record<string, Felt>> = {
       "label": "Shots at the rim against him",
       "unit": "%",
       "at": [
-        55.8,
-        46.1,
-        40.5
+        54.5,
+        46.7,
+        40.1
       ],
       "less": true
     },
@@ -282,9 +300,9 @@ export const FELT: Record<string, Record<string, Felt>> = {
       "label": "Dribble moves that beat him",
       "unit": "%",
       "at": [
+        90.5,
         89.9,
-        87.4,
-        37.2
+        34.8
       ],
       "less": true
     },
@@ -310,18 +328,9 @@ export const FELT: Record<string, Record<string, Felt>> = {
       "label": "Offensive rebounds",
       "unit": "",
       "at": [
-        0.9,
-        1.7,
-        3.2
-      ]
-    },
-    "drb": {
-      "label": "Defensive rebounds",
-      "unit": "",
-      "at": [
-        6.3,
-        9.2,
-        11.4
+        1.6,
+        3.1,
+        3.1
       ]
     },
     "spd": {
@@ -346,9 +355,9 @@ export const FELT: Record<string, Record<string, Felt>> = {
       "label": "Shots at the rim that are dunks",
       "unit": "%",
       "at": [
-        3.8,
-        9.4,
-        33.2
+        3.9,
+        9.5,
+        34.9
       ]
     },
     "str": {
@@ -426,6 +435,15 @@ export const FELT: Record<string, Record<string, Felt>> = {
         43.1
       ]
     },
+    "ft": {
+      "label": "Free throws that go in",
+      "unit": "%",
+      "at": [
+        71.9,
+        83,
+        94.1
+      ]
+    },
     "hnd": {
       "label": "Dribble moves that beat his man",
       "unit": "%",
@@ -466,8 +484,8 @@ export const FELT: Record<string, Record<string, Felt>> = {
       "label": "Shots at the rim against him",
       "unit": "%",
       "at": [
-        53.8,
-        46.9,
+        53.9,
+        47.2,
         42.1
       ],
       "less": true
@@ -476,9 +494,9 @@ export const FELT: Record<string, Record<string, Felt>> = {
       "label": "Jump shots against him",
       "unit": "%",
       "at": [
-        39.5,
-        29.8,
-        24.3
+        38.9,
+        29.9,
+        25.4
       ],
       "less": true
     },
@@ -500,24 +518,6 @@ export const FELT: Record<string, Record<string, Felt>> = {
         1.4
       ]
     },
-    "orb": {
-      "label": "Offensive rebounds",
-      "unit": "",
-      "at": [
-        0.2,
-        0.4,
-        0.8
-      ]
-    },
-    "drb": {
-      "label": "Defensive rebounds",
-      "unit": "",
-      "at": [
-        3.4,
-        5.2,
-        7.3
-      ]
-    },
     "spd": {
       "label": "Running speed",
       "unit": " mph",
@@ -534,6 +534,15 @@ export const FELT: Record<string, Record<string, Felt>> = {
         9.9,
         13.1,
         20.5
+      ]
+    },
+    "vrt": {
+      "label": "Shots at the rim that are dunks",
+      "unit": "%",
+      "at": [
+        30.1,
+        60.6,
+        83.9
       ]
     },
     "str": {
@@ -557,6 +566,15 @@ export const FELT: Record<string, Record<string, Felt>> = {
     }
   },
   "SF": {
+    "ft": {
+      "label": "Free throws that go in",
+      "unit": "%",
+      "at": [
+        71.9,
+        83.2,
+        93.8
+      ]
+    },
     "hnd": {
       "label": "Dribble moves that beat his man",
       "unit": "%",
@@ -597,19 +615,19 @@ export const FELT: Record<string, Record<string, Felt>> = {
       "label": "Shots at the rim against him",
       "unit": "%",
       "at": [
-        52.1,
-        46.7,
-        40.5
+        51.5,
+        46,
+        39.7
       ],
       "less": true
     },
     "pdf": {
-      "label": "Dribble moves that beat him",
+      "label": "Jump shots against him",
       "unit": "%",
       "at": [
-        94.6,
-        90.4,
-        61.5
+        38.8,
+        28.9,
+        23.1
       ],
       "less": true
     },
@@ -635,18 +653,9 @@ export const FELT: Record<string, Record<string, Felt>> = {
       "label": "Offensive rebounds",
       "unit": "",
       "at": [
-        0.2,
-        0.4,
-        1.7
-      ]
-    },
-    "drb": {
-      "label": "Defensive rebounds",
-      "unit": "",
-      "at": [
-        4.5,
-        6.6,
-        8.6
+        0.3,
+        0.5,
+        0.6
       ]
     },
     "spd": {
@@ -671,9 +680,9 @@ export const FELT: Record<string, Record<string, Felt>> = {
       "label": "Shots at the rim that are dunks",
       "unit": "%",
       "at": [
-        0.8,
+        0.9,
         3,
-        16.5
+        14.4
       ]
     },
     "str": {
@@ -805,6 +814,15 @@ export const FELT: Record<string, Record<string, Felt>> = {
         44.5
       ]
     },
+    "ft": {
+      "label": "Free throws that go in",
+      "unit": "%",
+      "at": [
+        72.2,
+        83.2,
+        95
+      ]
+    },
     "hnd": {
       "label": "Dribble moves that beat his man",
       "unit": "%",
@@ -845,9 +863,9 @@ export const FELT: Record<string, Record<string, Felt>> = {
       "label": "Shots at the rim against him",
       "unit": "%",
       "at": [
-        52.9,
-        46.6,
-        42.2
+        52.7,
+        46.9,
+        40.4
       ],
       "less": true
     },
@@ -855,9 +873,9 @@ export const FELT: Record<string, Record<string, Felt>> = {
       "label": "Jump shots against him",
       "unit": "%",
       "at": [
-        38.5,
-        29.6,
-        23.7
+        38.2,
+        29.7,
+        23.5
       ],
       "less": true
     },
@@ -884,17 +902,8 @@ export const FELT: Record<string, Record<string, Felt>> = {
       "unit": "",
       "at": [
         0.2,
-        0.4,
-        1.2
-      ]
-    },
-    "drb": {
-      "label": "Defensive rebounds",
-      "unit": "",
-      "at": [
-        3.7,
-        5.9,
-        7.6
+        0.3,
+        0.5
       ]
     },
     "spd": {
@@ -920,8 +929,8 @@ export const FELT: Record<string, Record<string, Felt>> = {
       "unit": "%",
       "at": [
         0,
-        6.8,
-        17.9
+        7,
+        18.2
       ]
     },
     "sta": {
