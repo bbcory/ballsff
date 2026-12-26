@@ -939,7 +939,7 @@ export class Rig {
     const down = e.pose === "down" && !beaten && !this.risen;
     // (Arcade: with his arms out wide he goes round no faster than a man can, quicker when he is running.)
     const round = turn(this.face, head) * Math.min(1, dt * 12);
-    const most = arcadeFootball() && !hasBall ? (e.pose === "cover" ? 5.5 : this.airy && /^(au|ld)/.test(this.doing) ? 5 : 6.5 + speed * 1.2) * dt : 9;
+    const most = arcadeFootball() && !hasBall ? (e.pose === "cover" ? 5.5 : this.airy ? (/^(au|ld|tw|df|ab|ad|ln)/.test(this.doing) ? 5 : Math.min(12, 6.5 + speed * 1.2)) : 6.5 + speed * 1.2) * dt : 9;
     this.face += clamp(round, -most, most);
     this.root.position.set(nx + this.nx + this.lx - HALF, 0, -(ny + this.ny + this.ly));
     this.root.rotation.y = -this.face;

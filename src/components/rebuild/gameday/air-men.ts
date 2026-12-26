@@ -204,7 +204,7 @@ export class AirMan {
     if (kind === "dive") {
       // (Set to his own time in the air, held until he is down. Out of a jump he only tips over: no push off the grass.)
       const over = l.from > 0 ? 2 / DIVE : 0;
-      r.show("auDive", { in: over ? 0.12 : m.side === "d" ? 0.075 : 0.05, out: 0.25, hold: true, from: over, speed: Math.max(0.7, Math.min(2, ((DIVE / 30) * (1 - over)) / Math.max(0.2, l.len))) });
+      r.show("auDive", { in: over ? 0.12 : m.side === "d" ? 0.09 : 0.05, out: 0.25, hold: true, from: over, speed: Math.max(0.7, Math.min(2, ((DIVE / 30) * (1 - over)) / Math.max(0.2, l.len))) });
       return;
     }
     this.jump = jumpFor(m.leap?.speed ?? v, turned(Math.atan2(m.vx, m.vy) - m.dir), this.nth);

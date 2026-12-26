@@ -19,6 +19,8 @@ export interface Played {
 const BOTH = new Set(["twOver", "twBack", "dfWall", "dfPick"]);
 /** He has it at the end of these; in all the others he hasn't. The picture must never say the other thing. */
 const GOT = (id: string) => /^(twOver|twBack|dfPick)/.test(id);
+/** Frames of a drawing in one picture, at the most. */
+const MOST = 1;
 /** On the grass he is his own again this many frames after his feet are down, if he wants on: his knees have given by then. */
 const GIVES = 4;
 
@@ -41,6 +43,8 @@ export class PairMan {
   private plan: Plan | null = null;
   private key = "";
   private brought = -1;
+  /** The frame he was at. */
+  private at = 0;
   private last: string[] = [];
   /** What a defender makes of the contact he is in, when it isn't a pair: one of these, or (its id begins with "ct") a catch for air-men.ts to make. */
   alone: DefendChosen | null = null;
@@ -68,8 +72,9 @@ export class PairMan {
     const p = this.plan;
     this.key = "";
     if (!p?.on || r.doing !== p.id) return void (this.plan = null);
-    const f = p.press === null ? p.at + (now - p.t) * 30 : frameAt(p.t - now, p.t - p.press, p.id, p.lands - p.t);
-    if (r.frame(Math.max(0, f))) (this.plan = null), r.quit();
+    const told = p.press === null ? p.at + (now - p.t) * 30 : frameAt(p.t - now, p.t - p.press, p.id, p.lands - p.t);
+    this.at = Math.max(this.at, Math.min(this.at + MOST, told));
+    if (r.frame(this.at)) (this.plan = null), r.quit();
   }
 
   /** Once a picture. `foe` = the other man, if there is one near. `bring` = has the rules move him. True: he is in one of these. */
@@ -79,17 +84,20 @@ export class PairMan {
     if (!p) return false;
     // (Something else has him: a bump, a fall. What comes after that is settled anew.)
     if (p.on && r.doing !== p.id) return (this.plan = null), false;
-    const f = p.press === null ? p.at + (now - p.t) * 30 : frameAt(p.t - now, p.t - p.press, p.id, p.lands - p.t);
+    const told = p.press === null ? p.at + (now - p.t) * 30 : frameAt(p.t - now, p.t - p.press, p.id, p.lands - p.t);
+    // (It never goes back, and never on faster than an arm: the ball may be settled anew while he is up there.)
+    const f = p.on ? Math.max(this.at, Math.min(this.at + MOST, told)) : told;
     if (!p.on) {
       if (f < 0) return false;
       // (Late into it: the less there is left, the quicker, but never at once.)
-      r.show(p.id, { flip: p.flip, in: f > 1 ? 0.06 : 0.05, out: 0.2, hold: true });
+      r.show(p.id, { flip: p.flip, in: p.press === null ? 0.11 : f > 1.5 ? 0.1 : 0.05, out: 0.2, hold: true });
       if (r.doing !== p.id) return (this.plan = null), false;
       p.on = true;
       this.last.unshift(p.id);
       this.last.length = Math.min(this.last.length, 6);
     }
-    const over = r.frame(Math.max(0, f)), wants = Math.hypot(m.vx, m.vy) > 1.8 || Math.hypot(...m.stick) > 0.15;
+    this.at = Math.max(0, f);
+    const over = r.frame(this.at), wants = Math.hypot(m.vx, m.vy) > 1.8 || Math.hypot(...m.stick) > 0.15;
     if (over || (!m.leap && wants && f > (p.press === null ? p.at + 6 : DOWN + GIVES))) {
       this.plan = null;
       r.quit();
@@ -111,6 +119,8 @@ export class PairMan {
       return;
     }
     if (now >= c.t) return;
+    // (That ball comes down when he is on the grass again: this jump goes on as it was.)
+    if (this.plan?.on && this.plan.press !== null && (c.t > this.plan.lands || now > this.plan.t) && GOT(this.plan.id) === (c.ends === "caught")) return;
     const two = fc && twoFor(c, fc, m.tall), mine = two && two.find((x) => x.who === m.id);
     const alone = (this.alone = !mine && m.side === "d" ? chooseDefend(c, this.last) : null), id = mine?.id ?? alone?.id;
     // (A catch on his feet is a catch, a defender's too: air-men.ts.)
