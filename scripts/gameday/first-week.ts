@@ -6,7 +6,13 @@ import { CareerGame } from "@/lib/career/nba/engine/game";
 import { Thumb } from "@/lib/career/nba/engine/thumb";
 import { hsAsk } from "@/lib/career/nba/world/hs";
 import { simGame } from "@/lib/career/nba/world/sim";
-import { begin, testKit } from "@/lib/career/nba/world/testkit";
+import { collegeAsk } from "@/lib/career/nba/world/college";
+import { begin, run, stageOf, testKit } from "@/lib/career/nba/world/testkit";
+import { readFileSync } from "node:fs";
+import { toGame } from "@/lib/career/nba/engine/player";
+import { toPlayer } from "@/lib/rebuild/nba/play/sim";
+import { FEEL } from "@/lib/rebuild/nba/play/ratings";
+import { KEY } from "@/lib/rebuild/nba/play/keyed";
 import { makeRng } from "@/lib/games/rng";
 import { WholeThumb } from "@/lib/rebuild/nba/play/bot";
 /** Somebody's very first game: looks for half a second before he does anything, runs at his man, mashes moves, throws it to nobody in particular, and lets go of the ball when he lets go. */
@@ -29,14 +35,30 @@ class Beginner {
   }
 }
 const [pos = "SG", N = "20", only = ""] = process.argv.slice(2), k = testKit();
+/** LEVEL=pro: not his first week but a real pro game, with him moved to OVR overall (90 when left out) on a real team. */
+const PRO = process.env["LEVEL"] === "pro", data = JSON.parse(readFileSync("public/rebuild-data/nba.v1.json", "utf8")), P5 = ["PG", "SG", "SF", "PF", "C"];
+const ros = (t: number) => data.players.filter((x: any) => x.t === t && x.r !== "tw" && !x.out).sort((a: any, b: any) => b.mpg - a.mpg).slice(0, 10).sort((a: any, b: any) => P5.indexOf(a.p) - P5.indexOf(b.p)).map(toPlayer);
+function proGame(p: any, seed: number, mode: string): any {
+  const [u, v] = [(seed * 7) % 30, (seed * 7 + 11) % 30], us = ros(u); us[P5.indexOf(p.pos)] = toGame(p);
+  const side = (t: number, roster: any) => ({ name: data.teams[t].ab, ab: data.teams[t].ab, c: data.teams[t].c, c2: data.teams[t].c2, ovr: 78, roster });
+  return { sport: "nba", mode, level: "pro", seed, player: p, us: side(u, us), them: side(v, ros(v)), home: seed % 2 === 0, role: { starter: true, share: 0.72 }, trust: 60, chem: 60 };
+}
+// (TAP=1: he turns his takeover on the moment it is full.)
+// (KEYS='{"cost":0.3}': other numbers for how the defense keys on him, on trial.)
+// (FEELS='{"board":0}': other numbers for his ratings' jobs.)
+Object.assign(FEEL as any, JSON.parse(process.env["FEELS"] ?? "{}"));
+Object.assign(KEY, JSON.parse(process.env["KEYS"] ?? "{}"));
 const WAYS = (only || "sim,moments,beginner,poor,average,good,slow,ordinary,sharp").split(",");
 const T: Record<string, Record<string, number>> = {}; const add = (w: string, m: string, v: number) => ((T[w] ??= {})[m] = (T[w]![m] ?? 0) + v);
 let ovr = 0, sta = 0;
 for (let seed = 1; seed <= Number(N); seed++) {
-  const s = begin(k, { seed: seed * 31, pos: pos as any, build: seed % 6 });
-  (s.player as any).open = true; if (process.env["STA"]) s.player.now["sta"] = Number(process.env["STA"]); ovr += overall(s.player); sta += s.player.now["sta"]!;
+  let s = begin(k, { seed: seed * 31, pos: pos as any, build: seed % 6 });
+  if (!process.env["OLD"]) (s.player as any).open = true;
+  if (PRO) { const b = k.engine.tables[pos]!.starters[seed % 6]!.build; s.player.age = 27; s.player.ceil = { ...s.player.ceil, ...b.ceil }; s.player.now = { ...k.engine.tables[pos]!.start(b, 27) } as any; for (let q = 0; q < 40 && Math.round(overall(s.player)) !== Number(process.env["OVR"] ?? 90); q++) { const by = overall(s.player) < Number(process.env["OVR"] ?? 90) ? 1 : -1; for (const a of Object.keys(s.player.now)) s.player.now[a as "sta"] = Math.min(99, Math.max(30, s.player.now[a as "sta"]! + by)); } } if (process.env["STA"]) s.player.now["sta"] = Number(process.env["STA"]); ovr += overall(s.player); sta += s.player.now["sta"]!;
+  // (LEVEL=college: his career simmed up to his first college game.)
+  if (process.env["LEVEL"] === "college") s = run(k, s, (x) => stageOf(k, x) === "college", { stay: 2 });
   for (const w of WAYS) {
-    const ask = hsAsk(s.world as any, s.player, 0, w === "sim" ? "sim" : w === "moments" ? "moments" : "full", true);
+    const how = w === "sim" ? "sim" : w === "moments" ? "moments" : "full"; const ask = PRO ? proGame(s.player, seed * 31, how) : process.env["LEVEL"] === "college" ? collegeAsk(s.world as any, s.player, 0, how as any, true) : hsAsk(s.world as any, s.player, 0, w === "sim" ? "sim" : w === "moments" ? "moments" : "full", true);
     let r: any;
     if (w === "sim") r = simGame(ask);
     else {
@@ -44,18 +66,19 @@ for (let seed = 1; seed <= Number(N); seed++) {
       const own = { poor: 0.25, average: 0.6, moments: 0.6, good: 0.9 }[w];
       while (g.carry()) {
         const h = g.hoop as any, t: any = w === "beginner" ? new Beginner(h, rng) : w === "stands" ? new Beginner(h, rng, 150) : w === "stands3" ? new Beginner(h, rng, 90) : own !== undefined ? new Thumb(h, rng, own) : new WholeThumb(h, h.career.team, rng, (w === "slow" ? "slower" : w) as any, "ordinary");
-        let from = h.gclock, q = h.q, seen = 0, on = 0; add(w, "shifts", 1);
+        let from = h.gclock, q = h.q, seen = 0, on = 0; add(w, "shifts", 1); if (process.env["NOKEY"]) h.attention = () => 0; if (process.env["BEFORE"]) h.career.usual = undefined; /* (BEFORE=1: the defense keys on points alone, as it was.) */ const own0 = [...h.score];
         for (let i = 0; i < 60 * 60 * 9; i++) {
-          const c0 = h.gclock; t.press(); const over = g.tick(); const me = h.me(); if (h.q === q) on += Math.max(0, c0 - h.gclock); q = h.q;
+          const c0 = h.gclock; t.press(); if (process.env["TAP"]) { if (h.sigReady && h.phase === "live" && h.takeOver()) add(w, "taken", 1); if (h.n < h.sigUntil) add(w, "litSteps", 1); add(w, "allSteps", 1); } const over = g.tick(); const me = h.me(); if (h.q === q) on += Math.max(0, c0 - h.gclock); q = h.q;
           for (; seen < h.events.length; seen++) { const e = h.events[seen]; if (e.k === "tired") add(w, "tiredShifts", 1), add(w, "tiredAt", on / 3600); if (me && e.k === "steal" && e.e === me.i) add(w, e.how === "pass" ? "passed away" : "stripped", 1); if (me && e.k === "charge" && e.e === me.i) add(w, "charged", 1); if (e.k === "clock") add(w, "clock", 1); }
           if (over) break;
         }
-        add(w, "shiftMin", on / 3600); void from; g.settle();
+        add(w, "shiftMin", on / 3600); { const c = h.career.team; add(w, "on+", h.score[c] - own0[c] - (h.score[1 - c] - own0[1 - c])); add(w, "raw", 0); } void from; g.settle();
       }
-      r = g.result();
+      r = g.result(); add(w, "gt", g.grader.total); add(w, "gp", g.grader.plays); for (const [k, v] of Object.entries(g.grader.did)) add(w, `did:${k}`, v as number); { const by: Record<string, number> = {}; for (const n of g.grader.notes) by[n.t] = (by[n.t] ?? 0) + n.v; for (const [k, v] of Object.entries(by)) add(w, `note:${k}`, v); }
     }
     add(w, "n", 1); for (const m of ["min", "pts", "fga", "fgm", "ast", "tov", "reb", "stl"]) add(w, m, r.stats[m] ?? 0); add(w, "grade", r.grade); add(w, "won", r.won ? 1 : 0); add(w, "us", r.score[0]); add(w, "them", r.score[1]);
   }
 }
 console.log(`${pos}, overall ${(ovr / +N).toFixed(0)}, stamina ${(sta / +N).toFixed(0)}, ${N} careers`);
-for (const [w, x] of Object.entries(T)) { const a = (m: string, d = 1) => ((x[m] ?? 0) / x["n"]!).toFixed(d); console.log(`${w.padEnd(9)} ${a("min", 0)} min  ${a("pts")} pts on ${a("fga")} (${Math.round((100 * x["fgm"]!) / (x["fga"] || 1))}%)  ${a("ast")} ast  ${a("reb")} reb  ${a("tov")} tov [stripped ${a("stripped")}, passed away ${a("passed away")}, charged ${a("charged")}, team's clock and out of bounds ${a("clock")}]  grade ${a("grade", 0)}  won ${Math.round(100 * x["won"]! / x["n"]!)}%  ${a("us", 0)}-${a("them", 0)}${x["shifts"] ? `  · ${a("shifts")} shifts of ${(x["shiftMin"]! / x["shifts"]!).toFixed(1)} min, legs gone in ${x["tiredShifts"] ?? 0} of ${x["shifts"]}, after ${((x["tiredAt"] ?? 0) / (x["tiredShifts"] || 1)).toFixed(1)} min` : ""}`); }
+for (const [w, x] of Object.entries(T)) { const a = (m: string, d = 1) => ((x[m] ?? 0) / x["n"]!).toFixed(d); console.log(`${w.padEnd(9)} ${a("min", 0)} min  ${a("pts")} pts on ${a("fga")} (${Math.round((100 * x["fgm"]!) / (x["fga"] || 1))}%)  ${a("ast")} ast  ${a("reb")} reb  ${a("tov")} tov [stripped ${a("stripped")}, passed away ${a("passed away")}, charged ${a("charged")}, team's clock and out of bounds ${a("clock")}]  grade ${a("grade", 0)}  ${process.env["TAP"] ? `takeovers ${a("taken")}, on ${Math.round((100 * (x["litSteps"] ?? 0)) / (x["allSteps"] || 1))}% of his time` : ""}  +/- with him on ${a("on+")}  won ${Math.round(100 * x["won"]! / x["n"]!)}%  ${a("us", 0)}-${a("them", 0)}${x["shifts"] ? `  · ${a("shifts")} shifts of ${(x["shiftMin"]! / x["shifts"]!).toFixed(1)} min, legs gone in ${x["tiredShifts"] ?? 0} of ${x["shifts"]}, after ${((x["tiredAt"] ?? 0) / (x["tiredShifts"] || 1)).toFixed(1)} min` : ""}`); }
+if (process.env["WHY"]) { const ks = [...new Set(Object.values(T).flatMap((x) => Object.keys(x)))].filter((k) => k.startsWith("note:")); console.log("what the grade is made of, points a game:"); for (const k of ks.sort()) console.log(`  ${k.slice(5).padEnd(26)} ` + Object.entries(T).map(([w, x]) => `${w} ${((x[k] ?? 0) / x["n"]!).toFixed(1)}`).join("   ")); console.log("  all of it, for each possession  " + Object.entries(T).map(([w, x]) => `${w} ${((x["gt"] ?? 0) / (x["gp"] || 1)).toFixed(3)}`).join("   ")); }
