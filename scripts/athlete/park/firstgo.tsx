@@ -19,7 +19,7 @@ AirPractice.prototype.step = function (this: AirPractice) {
 };
 const root = createRootRoute({ component: () => <LotFootball team="night" seed={7} practice onLeave={() => undefined} /> }), router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
 createRoot(document.getElementById("root")!).render(<div className="rebuild gmd"><RouterProvider router={router as never} /></div>);
-const names: Record<string, string> = { run: "Run here", jump: "Jump now", take: "Run it in" }, t0 = performance.now();
+const names: Record<string, string> = { run: "Run here", jump: "Jump now", take: "Caught! Run" }, t0 = performance.now();
 for (;;) { await new Promise((ok) => setTimeout(ok, 16)); const over = [...document.querySelectorAll("button")].some((x) => x.getAttribute("aria-label") === "Again"); if ((stop !== "none" && text() === names[stop]) || over || performance.now() - t0 > 80000) break; }
 await new Promise((ok) => setTimeout(ok, stop === "jump" ? 90 : 220)); frozen = true; await new Promise((ok) => setTimeout(ok, 200));
 console.log(`FIRST ${stop}: ball ${balls}; words in order: ${order.join(", ") || "none"}; seconds: ${Object.entries(stood).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(", ")}; kept ${localStorage.getItem("bb.park.one.first")}; buttons: ${[...document.querySelectorAll("button")].map((x) => (x.textContent || x.getAttribute("aria-label") || "").trim()).join(" | ")}`); document.title = "done";

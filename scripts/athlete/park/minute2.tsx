@@ -18,7 +18,7 @@ const sent: Record<string, number> = {};
 AirPractice.prototype.step = function (this: AirPractice) {
   if (frozen) return; if (air !== this) (air = this), balls++, (sent["run"] = sent["jump"] = sent["take"] = 0);
   // (Football's thumb goes to the engine: he reads the word, and 0.7 s later he does it; the first time it takes him 1.2.)
-  const w = word(), k = /^Run it/.test(w) ? "take" : /^Run/.test(w) ? "run" : /^Jump/.test(w) ? "jump" : ""; if (k) sent[k] = (sent[k] ?? 0) + 1 / 60;
+  const w = word(), k = /^Caught/.test(w) ? "take" : /^Run/.test(w) ? "run" : /^Jump/.test(w) ? "jump" : ""; if (k) sent[k] = (sent[k] ?? 0) + 1 / 60;
   const b = this.free.ball as { aim: { x: number; y: number; t: number } } | null, m = this.me;
   if ((sent["take"] ?? 0) > 0.5 && this.carry) this.thumb(0, 1);
   else if (b && (sent["run"] ?? 0) > (balls > 1 ? 0.5 : 1.0)) { const [dx, dy] = [b.aim.x - m.x, b.aim.y - m.y], d = Math.hypot(dx, dy); this.thumb(...(d > 0.5 ? [dx / d, dy / d] : [0, 0]) as [number, number]); }

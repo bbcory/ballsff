@@ -1,13 +1,13 @@
 /**
  * The words of somebody's first go of ONE ON ONE (lib/park/football/one/first.ts says when). "Run here" stands on the field where the ball comes
  * down, the other two over the thumb they are for. ("Run under it", "JUMP" and "Take it in" were shown to three people new to it: under what, now,
- * and pull it in or run it in?)
+ * and pull it in or run it in? And "Run it in" left five of six unsure whether they had it.)
  */
 import { ArrowUp } from "lucide-react";
 import type { RefObject } from "react";
 import type { FirstWord } from "@/lib/park/football/one/first";
 
-const TEXT: Record<FirstWord, string> = { run: "Run here", jump: "Jump now", take: "Run it in" };
+const TEXT: Record<FirstWord, string> = { run: "Run here", jump: "Jump now", take: "Caught! Run" };
 const AT: Record<FirstWord, string> = { run: "left-0 top-0", jump: "bottom-[152px] right-6", take: "bottom-[152px] left-6" };
 /** Room for it at the edges of the picture (pixels): beside it, over it, under it. */
 const EDGE = { side: 84, top: 170, foot: 24 };

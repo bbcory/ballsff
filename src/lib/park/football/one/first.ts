@@ -1,5 +1,5 @@
 /**
- * ONE ON ONE, somebody's very first go: three short words as they are needed, "Run here", "Jump now", "Run it in". Each is gone as soon as he
+ * ONE ON ONE, somebody's very first go: three short words as they are needed, "Run here", "Jump now", "Caught! Run". Each is gone as soon as he
  * has done it, and after that go they never come again. Pure: which word is due in this picture. Where they stand: components/park/football/first-words.tsx.
  */
 import { LEAP } from "@/lib/rebuild/play/air";
