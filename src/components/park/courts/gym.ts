@@ -203,7 +203,12 @@ class Gym extends Spot {
   private fire = 0;
   /** The net answers a big one too: set by whoever made the hoops. */
   onBig: ((end: number) => void) | null = null;
-  readonly ground = { uPlay: { value: new THREE.Vector2(0, 20) }, uCourt: { value: 1 } };
+  readonly ground = {
+    uArc: this.arcU,
+    uPlay: { value: new THREE.Vector2(0, 20) },
+    uCourt: { value: 1 },
+  };
+  private letter: THREE.Mesh | null = null;
 
   constructor(private readonly ctx: PlaceCtx) {
     super();
@@ -253,7 +258,7 @@ class Gym extends Spot {
     });
     const lt = this.keep(new THREE.CanvasTexture(lc));
     lt.colorSpace = THREE.SRGBColorSpace;
-    const letter = new THREE.Mesh(
+    const letter = (this.letter = new THREE.Mesh(
       this.keep(new THREE.PlaneGeometry(11, 11)),
       this.keep(
         new THREE.MeshBasicMaterial({
@@ -267,7 +272,7 @@ class Gym extends Spot {
           polygonOffsetUnits: -2,
         }),
       ),
-    );
+    ));
     letter.rotation.x = -Math.PI / 2;
     letter.position.set(0, 0.014, CT.half);
     letter.renderOrder = -1;
@@ -780,6 +785,8 @@ class Gym extends Spot {
     this.ground.uPlay.value.set(this.ball.x * 0.5, this.ball.y);
     this.people.tick(this.u.t.value, this.u.loud.value, this.u.hush.value);
     this.board.tick(dt);
+    // The middle letter turns with the camera, so it reads the right way up from both baskets.
+    if (this.letter) this.letter.rotation.z = this.turn;
     this.slam = Math.max(0, this.slam - dt * 0.7);
     this.fire = Math.max(0, this.fire - dt);
     this.heat += (Math.min(1, this.fire) - this.heat) * Math.min(1, dt * 2.5);
