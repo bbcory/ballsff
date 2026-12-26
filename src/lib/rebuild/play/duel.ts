@@ -19,6 +19,8 @@ export type Flick = "left" | "right" | "up" | "down" | "tap";
 export type Grade = 2 | 1 | 0;
 
 export const DUEL = {
+  /** The ball to him is at least this long in the air: time to see where, choose, and press. */
+  air: 0.95,
   /** Beaten off the line he runs him down this much faster than his legs, until he is a step or two behind. */
   chase: 1.28,
   /** At the line: the flick counts until here (seconds after the snap); up to `quick` it is a perfect one. */

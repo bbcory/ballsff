@@ -52,33 +52,24 @@ export function drawDuel(c: CanvasRenderingContext2D, st: Stage, s: PlaySim, w: 
   if (!foe || !me) return;
   c.save();
   if (oo.guard && s.phase === "live") {
-    // What the receiver shows. His head first: a small arrow over it, real or not. If it is real his hips follow, and that is under him, gold.
-    const l = oo.lean, t = s.t, side = (w: number) => -w; // (The picture is turned round.)
-    const off = !oo.line && t > oo.off.at - GUARD.lean ? oo.off.way : 0;
-    const head = st.headOf(me.id), way = l && !l.answered ? l.way : off;
-    if (way && head?.[3]) {
-      const k = side(way), [x, y] = [head[0] + k * 30, head[1]];
-      c.globalAlpha = 0.95;
-      c.beginPath();
-      c.moveTo(x - k * 7, y - 9), c.lineTo(x + k * 8, y), c.lineTo(x - k * 7, y + 9);
-      c.closePath();
-      c.fillStyle = WHITE;
-      c.fill();
-      c.lineWidth = 2;
-      c.strokeStyle = INK;
-      c.stroke();
-    }
-    if ((l && l.real && !l.answered && t >= l.sinks) || off) {
-      const p = [st.project(me.x + way * 0.5, me.y - 0.6, 0), st.project(me.x + way * 1.7, me.y, 0), st.project(me.x + way * 0.5, me.y + 0.6, 0)];
+    // What the receiver shows, on the grass beside him on the side he looks to: an open arrow while it is only his head, real or not; filled in gold as
+    // his hips go too, and then it is real. (Off the line there is no fake: gold at once.)
+    const l = oo.lean, t = s.t, off = !oo.line && t > oo.off.at - GUARD.lean ? oo.off.way : 0;
+    const way = l && !l.answered ? l.way : off, real = off !== 0 || (!!l && l.real && t >= l.sinks);
+    if (way) {
+      const p = [[1.7, -1], [3.5, 0], [1.7, 1], [2.2, 0]].map(([x, y]) => st.project(me.x + way * x!, me.y + 0.2 + y!, 0));
       if (p.every((q) => q[3])) {
-        c.globalAlpha = 0.95;
+        c.globalAlpha = 1;
+        c.lineJoin = "round";
         c.beginPath();
         p.forEach((q, i) => (i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])));
         c.closePath();
-        c.fillStyle = GOLD;
-        c.fill();
-        c.lineWidth = 2;
+        c.lineWidth = 8;
         c.strokeStyle = INK;
+        c.stroke();
+        if (real) (c.fillStyle = GOLD), c.fill();
+        c.lineWidth = 4;
+        c.strokeStyle = real ? GOLD : WHITE;
         c.stroke();
       }
     }

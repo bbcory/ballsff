@@ -2025,7 +2025,7 @@ export class PlaySim {
     let aim: [number, number] = [r.x, r.y];
     for (let i = 0; i < 4; i++) {
       aim = this.future(r, T + 0.12);
-      T = dist(qb.x, qb.y, aim[0], aim[1]) / v;
+      T = Math.max(this.oo?.me === r.id ? DUEL.air : 0, dist(qb.x, qb.y, aim[0], aim[1]) / v);
     }
     aim = this.place(aim[0], aim[1]);
     return this.launch(r, aim[0] + clamp(lead[0], -4, 4), aim[1] + clamp(lead[1], -4, 4), k, 1);
@@ -2224,7 +2224,8 @@ export class PlaySim {
       place = miss <= 1 ? 2 : miss <= 2 ? 1 : 0;
     }
     const promise = free ? (place ? (PLACED[place] as readonly [number, number])[place === 2 ? 1 : 0] : 0) : Math.max(shown === 2 ? PROMISE[2] : shown === 1 ? PROMISE[1] : 0, fresh >= RING_OPEN ? PROMISE[2] : fresh >= RING_TIGHT ? PROMISE[1] : 0);
-    this.ball.air = { x0: qb.x, y0: qb.y, x1: tx, y1: ty, t: 0, dur: Math.max(0.25, d2 / v), peak, to: r.id, kind, promise, ...(free ? { place } : {}) };
+    const hang = this.oo?.me === r.id ? DUEL.air : 0.25;
+    this.ball.air = { x0: qb.x, y0: qb.y, x1: tx, y1: ty, t: 0, dur: Math.max(hang, d2 / v), peak: peak + Math.max(0, hang - Math.max(0.25, d2 / v)) * 3, to: r.id, kind, promise, ...(free ? { place } : {}) };
     this.ball.held = null;
     this.early = { o: 0, d: 0 };
     this.phase = "air";
@@ -3226,7 +3227,7 @@ export class PlaySim {
           void free;
           const odds = p;
           // (Receiver against corner: he has just beaten him. The passer sees that.)
-          const ring: Ring = this.oo && !this.oo.guard && r.id === this.oo.me && this.t < this.oo.won ? 2 : odds >= RING_OPEN ? 2 : odds >= RING_TIGHT ? 1 : 0;
+          const ring: Ring = this.oo && !this.oo.guard && r.id === this.oo.me && this.t < this.oo.won ? 2 : odds >= RING_OPEN ? 2 : odds >= RING_TIGHT || (this.oo && !this.oo.guard && r.id === this.oo.me && this.oo.line?.says === "by" && !this.oo.last) ? 1 : 0;
           this.rings[r.id] = ring;
         }
       }
@@ -3794,6 +3795,13 @@ export class PlaySim {
       if (oo.hips !== this.ooTo) this.say(`oo:hips:${this.ooTo}`);
       [oo.hips, oo.since, this.ooTo] = [this.ooTo, this.t, 0];
       oo.until = this.t + holdsFor(e.p, rng.next());
+    }
+    // (Two men, not one: he is never inside him.)
+    const [ax, ay] = [e.x - r.x, e.y - r.y], close = Math.hypot(ax, ay);
+    if (close < 0.85) {
+      const side = close > 0.05 ? ax / close : -(oo.line?.way || 1), up = close > 0.05 ? ay / close : 0;
+      const by = Math.min(0.85 - close, dt * 7);
+      [e.x, e.y] = [clamp(e.x + side * by, 0.6, FIELD_W - 0.6), e.y + up * by];
     }
     e.pose = "cover";
     if (e.beat > 0) {
