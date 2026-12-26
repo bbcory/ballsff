@@ -112,6 +112,8 @@ const HEAT_LATE_DUEL = 900;
 /** Receiver against corner: of a hundred snaps, how many look for him, usually and when it matters. */
 const HIS = [10, 30] as const;
 const LATE_IDLE = 5;
+/** The back: his carries, and a route now and then. */
+const HIS_BACK = [16, 36] as const;
 /** A defender has fewer plays that are his to make, so each good one charges it more: about three times a game, like everyone else's. */
 const HEAT_DEF = 2.6;
 /** And a receiver who only plays the downs that look for him has as few. */
@@ -253,6 +255,14 @@ export class CareerSession {
 
   /** The engine is about to snap it: is this one his to play? */
   /** Receiver against corner: every down he plays is his business, so the others are counted, not played. Which way he broke lately, newest first. */
+  /** The back at the hole (rebuild/play/hole.ts): the downs he plays are his runs, and a few routes. */
+  private get carries(): boolean {
+    return !!this.arcade && this.pos === "RB";
+  }
+  /** He plays a dozen or so downs that are his; the rest are counted. */
+  private get few(): boolean {
+    return this.duels || this.carries;
+  }
   private get duels(): boolean {
     return !!this.arcade && (this.pos === "WR" || this.pos === "TE" || this.pos === "CB");
   }
@@ -296,9 +306,9 @@ export class CareerSession {
     } else if (!this.inDrive) return null;
     // (Most of his offense's snaps are runs, or go to somebody else: over in no time, and nothing of his happens on them. The ones he plays are the ones
     // that look for him: about a dozen a game, more of them when it matters.)
-    if (this.duels && this.ask.mode === "full") {
+    if (this.few && this.ask.mode === "full") {
       const matters = (q.down >= 3 && q.togo > 2) || (q.q >= 4 && q.clock < 180);
-      const counted = mixSeed(this.ask.seed, `his:${q.off}:${q.q}:${q.clock}:${q.down}:${q.yl}`) % 100 >= (matters ? HIS[1] : HIS[0]) && !(q.q >= 4 && this.lateIdle >= LATE_IDLE);
+      const counted = mixSeed(this.ask.seed, `his:${q.off}:${q.q}:${q.clock}:${q.down}:${q.yl}`) % 100 >= (this.pos === "RB" ? HIS_BACK : HIS)[matters ? 1 : 0] && !(q.q >= 4 && this.lateIdle >= LATE_IDLE);
       // (Never a last quarter without him: a few snaps there with nothing for him, and the next one is his.)
       if (q.q >= 4) this.lateIdle = counted ? this.lateIdle + 1 : 0;
       this.game.L[this.side] = counted ? this.mine.out : this.mine.inn;
@@ -359,6 +369,11 @@ export class CareerSession {
     if (this.duels && slot) {
       // (Out wide with his man, not in a bunch with two of his own.)
       for (let i = 0; i < 40 && !(play.kind === "pass" && play.routes[slot] && (!play.form || play.form === "spread" || play.form === "empty" || (play.form === "trips" && slot === "WR1"))); i++) play = pickOffPlay(q.down, q.togo, q.yl, this.rng);
+      return play;
+    }
+    if (this.carries && slot) {
+      const run = this.rng.next() < (q.down >= 3 && q.togo > 5 ? 0.45 : 0.86);
+      for (let i = 0; i < 40 && !(run ? play.kind === "run" && play.run?.carrier === slot : play.kind !== "run" && (play.kind === "screen" || !!play.routes[slot])); i++) play = pickOffPlay(q.down, q.togo, q.yl, this.rng);
       return play;
     }
     if (!slot || this.rng.next() > feature) return play;
@@ -423,7 +438,7 @@ export class CareerSession {
       } else play = this.coachPlay(q);
     }
     // One he never used comes on by itself late in the game.
-    if (this.waiting && q.q >= 4 && q.clock <= (this.duels ? HEAT_LATE_DUEL : HEAT_LATE)) this.light();
+    if (this.waiting && q.q >= 4 && q.clock <= (this.few ? HEAT_LATE_DUEL : HEAT_LATE)) this.light();
     const down = this.make(q, off, def, play, look, seed);
     const most = Object.entries(this.out.why).sort((a, b) => b[1] - a[1])[0]?.[0] as Why | undefined;
     const sat = most ? this.satOut(this.out.n, WHY[most], this.out.first) : undefined;
@@ -459,7 +474,7 @@ export class CareerSession {
   }
 
   private make(q: Question, off: Lineup, def: Lineup, play: Play, look: DefLook, seed: number): CareerDown {
-    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.trustNow, fed: this.fed(), help: this.help, double: this.doubled(seed), perks: this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, duel: this.duels ? { seen: this.broke, ...(this.job === "def" ? { guard: true } : { stood: this.stood }) } : undefined, keen: this.arcade ? keenOf(this.pos, this.me.id, this.reports, this.me.ovr) : undefined, ...(this.arcade ? { arcade: startOf(this.arcade, this.ball, 1, q.down, q.yl) } : {}), ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
+    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.trustNow, fed: this.fed(), help: this.help, double: this.doubled(seed), perks: this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, hole: this.carries, duel: this.duels ? { seen: this.broke, ...(this.job === "def" ? { guard: true } : { stood: this.stood }) } : undefined, keen: this.arcade ? keenOf(this.pos, this.me.id, this.reports, this.me.ovr) : undefined, ...(this.arcade ? { arcade: startOf(this.arcade, this.ball, 1, q.down, q.yl) } : {}), ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
   }
 
   /**
@@ -535,7 +550,7 @@ export class CareerSession {
       else {
         // A good play of his own kind (the slice the ability comes from) counts for more, any other for a little less.
         const mine = !this.sig.own || Object.keys(report.feats).some((k) => this.sig!.own!.has(k));
-        this.heat = clamp(this.heat + Math.max(0, report.score) * HEAT_PER_POINT * (mine ? HEAT_OWN : HEAT_OTHER) * (this.job === "def" ? HEAT_DEF : 1) * (this.duels ? HEAT_DUEL : 1) - (report.score < -1 && !this.waiting ? HEAT_LOSS : 0), 0, 1);
+        this.heat = clamp(this.heat + Math.max(0, report.score) * HEAT_PER_POINT * (mine ? HEAT_OWN : HEAT_OTHER) * (this.job === "def" ? HEAT_DEF : 1) * (this.few ? HEAT_DUEL : 1) - (report.score < -1 && !this.waiting ? HEAT_LOSS : 0), 0, 1);
         if (this.heat >= 1 && !this.arcade) this.light();
       }
     }
