@@ -50,7 +50,7 @@ export interface DownSetup {
   /** The engine's difficulty lean for this down (+ helps the offense, − the defense). See session.ts TUNE.ease. */
   ease?: number | undefined;
   /** Receiver against corner (rebuild/play/duel.ts): which way his last breaks went. Arcade only. */
-  duel?: { seen: readonly (-1 | 1)[] } | undefined;
+  duel?: { seen: readonly (-1 | 1)[]; guard?: boolean } | undefined;
   /** The arcade way to play (rebuild/play/arcade.ts), with both meters as they stand. */
   arcade?: ArcadeStart | undefined;
 }
@@ -128,7 +128,7 @@ export class CareerDown {
   constructor(s: DownSetup) {
     this.s = s;
     this.job = jobOf(s.pos);
-    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.double ? { double: true } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}), ...(s.arcade && s.duel ? { oneOnOne: { me: s.me, seen: s.duel.seen } } : {}), ...(s.arcade ? { arcade: s.arcade, ...(RATED.has(s.pos) ? { rated: s.me, ...(s.keen ? { keen: s.keen } : {}) } : {}) } : {}) });
+    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.double ? { double: true } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}), ...(s.arcade && s.duel ? { oneOnOne: { me: s.me, seen: s.duel.seen, ...(s.duel.guard ? { guard: true } : {}) } } : {}), ...(s.arcade ? { arcade: s.arcade, ...(RATED.has(s.pos) ? { rated: s.me, ...(s.keen ? { keen: s.keen } : {}) } : {}) } : {}) });
     const me = this.sim.byId.get(s.me);
     if (!me) throw new Error("career: he is not on the field for this down");
     this.me = me;
@@ -194,6 +194,8 @@ export class CareerDown {
     // (After a catch the computer's man steers with that same stick: cpuCarry.)
     if (this.job === "qb" && sim.o.play.kind === "run" && sim.phase === "run" && !this.mine && sim.steering) sim.steerDir(0, 0);
     if (caught && !this.mine) cpuCarry(sim);
+    // (Receiver against corner, he the corner: the passer looks at the man he has, and tries him.)
+    else if (this.job === "def" && sim.oo?.guard && sim.phase === "live") cpuQuarterback(sim, sim.byId.get(sim.oo.me)!, 70);
     else if (this.job === "def") botStep(sim);
     else if (sim.phase === "live" && this.job === "skill") cpuQuarterback(sim, me, this.s.chem, this.s.fed ?? 0);
     else if (sim.phase === "run" && !this.mine) {
@@ -600,12 +602,14 @@ export function cpuQuarterback(sim: PlaySim, me: Ent, chem: number, fed = 0) {
   const oo = sim.oo?.me === me.id ? sim.oo : null;
   if (oo) {
     // A break won is the moment. By him at the line is only the start: he waits for the break, or takes him running free up the field.
-    const won = sim.t < oo.won || (oo.line?.says === "by" && sim.t > 1.75 && sim.t < 2.4 && !oo.last);
+    const won = sim.t < oo.won || (oo.line?.says === "by" && sim.t > 1.75 && sim.t < 2.4 && !oo.last && Math.hypot(...((f) => (f ? [f.x - me.x, f.y - me.y] : [9, 0]) as [number, number])(sim.byId.get(oo.foe))) > 2.3);
     const p = sim.open[me.id] ?? 0;
     sim.eyes = me.id;
-    // (He has beaten his man: it is coming, into a tight window too. Only a man who isn't there at all gets nothing.)
+    // (He has beaten his man: it is coming, always. That is what the break was for.)
     const broke = !!oo.last && oo.last.says === "open" && sim.t - oo.last.at > 0.16;
-    if (sim.t > 0.9 && won && (p >= (broke ? 0.3 : 0.6) || (sim.rings[me.id] ?? 0) === 2)) return void sim.throwTo(me.id, 0.2, [0, 0], me.y > 17 ? "lob" : me.y > 5 ? "touch" : "bullet");
+    if (sim.t > 0.9 && won && (broke || p >= 0.6 || (sim.rings[me.id] ?? 0) === 2)) return void sim.throwTo(me.id, 0.2, [0, 0], me.y > 17 ? "lob" : me.y > 5 ? "touch" : "bullet");
+    // (Against a person's corner he tries his man late even covered, now and then: it is his down.)
+    if (oo.guard && sim.t > 2.5 && oo.stance.side + Math.round(oo.off.at * 100) % 3 !== 0) return void sim.throwTo(me.id, 0.2, [0, 0], me.y > 17 ? "lob" : "touch");
     if (sim.t < 3 && sim.pressure < 0.82) return;
   }
   // He sees the arm go up a beat after it does, sooner when they know each other.

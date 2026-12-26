@@ -8,8 +8,8 @@ const CROSS = new Set(["cross", "between", "behind", "spin"]);
 /** Feet a second: a run, flat out. */
 const RUN = 14;
 const SPRINT = 18;
-/** From being knocked over to the floor, in seconds. */
-const TO_FLOOR = 0.32;
+/** From being knocked over to the floor, in seconds: the falls are drawn with it 7 to 10 frames of 30 in (arcade_falls.py). */
+const TO_FLOOR = 0.28;
 
 export class HoopEar extends Ear {
   private vel = new Map<number, [number, number]>();
@@ -90,7 +90,9 @@ export class HoopEar extends Ear {
     } else if (ev.k === "down") {
       if (ev.how === "stumble") this.say("squeak", 0.09, this.at(s.ents[ev.e]));
       else {
-        this.say("fallWood", 0.4, this.at(s.ents[ev.e]), TO_FLOOR);
+        // (Spun round, he stays on his feet: his shoes, not his back.)
+        if (ev.how === "spun") this.say("shoe", 0.2, this.at(s.ents[ev.e]), 0.1);
+        else this.say("fallWood", 0.4, this.at(s.ents[ev.e]), TO_FLOOR);
         if (people)
           this.crowd(ours(ev.by) ? (ev.how === "ankles" ? "ooh" : "roar") : "ooh", 1, 0.3);
       }

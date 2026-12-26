@@ -9,6 +9,7 @@ import type { PlaySim } from "@/lib/rebuild/play/sim";
 import { parkCourt } from "@/lib/park/court";
 import { parkField } from "@/lib/park/field";
 import type { SoundId } from "./bodies";
+import { fetchTape, type Sport } from "./clips";
 import { Ear, type Answer, type Venue, type Where } from "./ear";
 import { FootEar } from "./foot";
 import { HoopEar } from "./hoops";
@@ -45,8 +46,8 @@ const FOOT: readonly SoundId[] = [
   "tap",
   "kick",
 ];
-const FULL: readonly SoundId[] = ["cheer", "ooh", "groan", "roar", "murmur"];
-const FEW: readonly SoundId[] = ["fence", "fenceOoh", "murmur"];
+const FULL: readonly SoundId[] = ["cheer", "ooh", "groan", "roar"];
+const FEW: readonly SoundId[] = ["fence", "fenceOoh"];
 /** What each place needs, the first heard first. */
 function needs(v: Venue): SoundId[] {
   const people =
@@ -55,7 +56,7 @@ function needs(v: Venue): SoundId[] {
       : v === "arena" || v === "stadium"
         ? FULL
         : v === "gym"
-          ? (["cheer", "fenceOoh", "murmur"] as const)
+          ? (["cheer", "fenceOoh"] as const)
           : FEW;
   const play =
     v === "stadium"
@@ -109,7 +110,10 @@ export function playCrowd(a: Answer, k = 1) {
 }
 
 abstract class Hearing<E extends Ear> {
-  protected constructor(protected readonly ear: E) {
+  protected constructor(
+    protected readonly ear: E,
+    private readonly sport: Sport,
+  ) {
     venue = ear.venue;
     prepare(needs(venue));
   }
@@ -121,6 +125,8 @@ abstract class Hearing<E extends Ear> {
     const cues = this.ear.take();
     const d = desk();
     if (!d) return;
+    // (Asked for once a game is being drawn, a few seconds in.)
+    fetchTape(this.sport, d.ctx);
     if (cues.length && !paused) d.play(cues, this.ear.now);
     d.murmur(paused ? -1 : this.ear.stir);
   }
@@ -149,7 +155,7 @@ function whereBy(seen: Seen, w: number, tall: number, mine: readonly [number, nu
 
 export class HoopHearing extends Hearing<HoopEar> {
   constructor(o: { crowd: boolean }) {
-    super(new HoopEar(parkCourt()?.id ?? (o.crowd ? "arena" : "empty")));
+    super(new HoopEar(parkCourt()?.id ?? (o.crowd ? "arena" : "empty")), "hoops");
   }
   events(s: HoopSim, evs: readonly Ev[]) {
     this.begin();
@@ -177,7 +183,7 @@ export class HoopHearing extends Hearing<HoopEar> {
 
 export class FootHearing extends Hearing<FootEar> {
   constructor() {
-    super(new FootEar(parkField() ? "lot" : "stadium"));
+    super(new FootEar(parkField() ? "lot" : "stadium"), "foot");
   }
   event(e: string, s: PlaySim, onD: boolean, me: string | null) {
     this.begin();
