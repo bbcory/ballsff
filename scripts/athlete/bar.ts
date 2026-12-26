@@ -156,7 +156,7 @@ const wristNow: [number, number, number] = [0, 0, 0];
 const deg = THREE.MathUtils.radToDeg;
 const more = (x: { d: number; at: string }, d: number, at: string) => void (d > x.d && ((x.d = d), (x.at = at)));
 /** Plays it and watches. `cut`: how far through he is told to stop, or to do `then` instead. */
-function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: readonly [number, number]; cut?: number; then?: string; look?: boolean; down?: boolean; go?: Go; two?: boolean }): Seen {
+function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: readonly [number, number]; cut?: number; then?: string; look?: boolean; down?: boolean; rest?: boolean; go?: Go; two?: boolean }): Seen {
   const ath = m.fresh();
   const s = nothing();
   const drive = new Drive();
@@ -201,7 +201,7 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
   const total = before + Math.round((o.cut === undefined ? all : all * o.cut) * 60) + 45;
   for (let f = 0; f < total; f++) {
     const t = (f - before) * dt;
-    if (f === before) ath.play(id as never, T, { mirror: o.mirror, hold: o.loop || !!o.down });
+    if (f === before) ath.play(id as never, T, { mirror: o.mirror, hold: o.loop || !!o.down, ...(o.rest ? { in: 0.3 } : {}) });
     if (f > before && o.loop && !gone) ath.seek((t / T) % 1);
     const end = o.cut === undefined ? o.loop && t >= all : t >= all * o.cut;
     if (f > before && end && !gone) {
@@ -451,8 +451,9 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
       more(s.cocked, x.cocked.d, x.cocked.at);
       if (x.feet.d < s.feet.d) s.feet = x.feet;
     };
-    const down = !m.loop && lies(sport, m.id);
-    const o = { loop: m.loop, down, ...(m.go ? { go: m.go } : {}), ...(m.two && sport === "nfl" ? { two: true } : {}), ...(m.vel ? { vel: m.vel } : {}) };
+    // (Also one that goes round while he lies there: out of that he gets up by a move of its own, never straight to his feet; and lying he may be still.)
+    const down = lies(sport, m.id);
+    const o = { loop: m.loop && !down, down, rest: m.loop && down, ...(m.go ? { go: m.go } : {}), ...(m.two && sport === "nfl" ? { two: true } : {}), ...(m.vel ? { vel: m.vel } : {}) };
     for (const man of three) for (const mirror of [false, true]) take(play(man, m.id, { ...o, mirror, look: true }));
     // (Off his feet at the end: he stays there, and nobody cuts a fall short.)
     if (!down) for (const cut of [0.2, 0.5, 0.8]) {
