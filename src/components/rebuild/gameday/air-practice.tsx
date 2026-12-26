@@ -178,7 +178,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   }, [done]);
   const [hits] = useState(() => new CatchHits());
   /** A new world: the picture starts sharp. */
-  const cut = useRef(true);
+  const cut = useRef(true), goEnds = useRef(true);
   /** The field has been drawn: until then a plain cover, never its first unfinished pictures. */
   const [ready, setReady] = useState(false);
   /** It still isn't there after half a minute: say so, and a way back. (Should it come after all, he plays.) */
@@ -193,7 +193,8 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
 
   const next = useCallback(() => {
     const { off, def, flow, room, mode, balls, one } = props.current, was = sim.current, asked = one ? one.next() : null;
-    if (one && !asked && was) return;
+    // (The go is over: the next touchdown is the first again.)
+    if (one && !asked && was) return void (goEnds.current = true);
     const k = n.current++;
     const set = mode === "corner" ? undefined : balls, at = (k: number): AirMode => (set ? set[k % set.length]![1] : flow && mode !== "corner" ? runMode(k, flow.alone, mode) : mode);
     const what = (k: number): Throw => (set ? set[k % set.length]![0] : orderOf(at(k))[k % orderOf(at(k)).length]!);
@@ -295,6 +296,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       // (A place with a board of its own shows his points and his best on it.)
       const bd = props.current.board;
       if (bd && shown !== bd.join()) (shown = bd.join()), stage.score(bd[0], bd[1], 0, 0);
+      if (goEnds.current && props.current.one) (goEnds.current = false), stage.newGo();
       stage.aim(eye.shot(now2, held ? 0 : dt, cut.current, !!props.current.one), dt, cut.current);
       cut.current = false;
       stage.frame(now2, props.current.kit, { clock, shake: 0, toGo: 0, side: now2.mode === "corner" ? "d" : "o", me: now2.me.id, plain: true, ...(tight ? { punch: hits.punch, squeeze: hits.squeeze, wall: held ? 0 : dt } : {}) }, go);
