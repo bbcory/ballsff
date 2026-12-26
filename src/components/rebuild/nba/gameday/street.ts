@@ -79,6 +79,17 @@ export class Check {
   get k() {
     return ease(this.f / 7) * ease((CHECK_LONG - this.f) / 5);
   }
+  /** How much the man up top goes and gets it out of his dribble, 1 as they begin. */
+  get picks() {
+    return 1 - ease((this.f - 4) / 4);
+  }
+  /** Handed over, not thrown: 1 while all four hands are there, for a tall man and a short one to meet half way. */
+  get meets() {
+    const c = CHECKS[this.id]!;
+    if (c.how !== "hand") return 0;
+    const at = (a: number, b: number) => ease((this.f - a + 5) / 4) * (1 - ease((this.f - b - 1) / 4));
+    return Math.max(at(c.give, c.got), at(c.back, c.has));
+  }
   on(dt: number) {
     this.f = Math.min(CHECK_LONG, this.f + (dt * 60 * CHECK_LONG) / this.T);
   }
@@ -149,7 +160,7 @@ export interface Drawn {
 const RING = 0.5;
 /** As far to the side, and to this end and the other, as anybody walks (scene feet; the basket is at the low end). */
 const WIDE = 20;
-const LOW = 9;
+const LOW = 13;
 const HIGH = 36;
 const WALK = 4.6;
 /** How far the others keep from the middle of the three (feet). */

@@ -101,7 +101,10 @@ export function ParkFriends({
         onDone={room.done}
       />
     );
-  return <RoomLook room={room} onClose={onClose} />;
+  // ("Each other" is not offered until it has been seen working on two screens.)
+  if (versus) return <RoomLook room={room} onClose={onClose} />;
+  const { setVersus: _hidden, ...plain } = room;
+  return <RoomLook room={plain} onClose={onClose} />;
 }
 
 /**
