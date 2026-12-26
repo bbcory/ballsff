@@ -28,6 +28,7 @@ import { parkAfter, parkCatch, parkPass } from "./park-moves";
 import { bumpOf, landOf, type Side } from "./bumps";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
 import { CLOSE, duelMoves, loads, missOf, OPENED, stanceOf, STILL } from "./duel-moves";
+import { bring } from "@/lib/rebuild/play/contact";
 import { AirBall, AirMan } from "./air-men";
 import { Arm, type ToBall } from "./in-the-air";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
@@ -191,8 +192,8 @@ export interface CamWant {
   orbit?: number | undefined;
   /** All of it at this pace (per second) instead: a camera that moves by its own clock. */
   rate?: number | undefined;
-  /** The point it looks at swings round with it, so that it always looks past him. */
-  round?: boolean | undefined;
+  /** The point it looks at swings round with it, so that it always looks past him. A number: `orbit` alone gets there this fast (per second). */
+  round?: boolean | number | undefined;
   /** Look at a point this high above the grass instead of at the grass (a low shot of a standing player). */
   lookUp?: number | undefined;
 }
@@ -2812,8 +2813,6 @@ export class Stage {
   /** Free football: each man of it as he is seen (air-men.ts). What becomes of him is read off him, not told in words. */
   private airMen = new Map<string, AirMan>();
   private airBall = new AirBall();
-  /** Has the rules move a man this much farther until the ball is at him (play/contact.ts): set by whoever runs them. */
-  bring: ((id: string, dx: number, dy: number) => void) | null = null;
   private airborne(sim: PlaySim, e: Ent, r: Rig, dt: number) {
     const w = sim.free!, m = w.men.find((x) => x.id === e.id);
     // (Down after a bump: up again so that he is on his feet when the game lets him run.)
@@ -2825,7 +2824,7 @@ export class Stage {
     const o = m.leap ? w.men.find((x) => x !== m && x.leap?.kind === "jump" && Math.hypot(x.x - m.x, x.y - m.y) < 0.6 * m.tall) : undefined, or = o && this.rigs.get(o.id);
     // (A new jump: what touched him in the last one is over. The word "up" of a thumb between two steps never gets here.)
     if (m.leap && !m.leap.from && !m.bumped && r.touchedOn && w.t - m.leap.at < 0.1) r.touchedOn = null;
-    man.step(r, m, w, dt, o && or ? { ...or.joints(), up: o.up } : null, this.bring ? ((dx, dy) => this.bring!(e.id, dx, dy)) : undefined);
+    man.step(r, m, w, dt, o && or ? { ...or.joints(), up: o.up } : null, (dx, dy) => void bring(w, m, dx, dy));
   }
   private reach(sim: PlaySim, e: Ent, r: Rig, look: string, left: number, sure = false) {
     if (r.taking && (r.taking.look === look || left < 0.2)) return;
@@ -4457,7 +4456,7 @@ export class Stage {
     c.side = want.flip ? -1 : 1;
     // (Until it is all the way back.)
     c.round = !!want.round || (c.round && Math.abs(c.orbit) > 0.002);
-    c.orbit = ease(c.orbit, want.orbit ?? 0, snap ? 1 : dt * (r ?? 2.2));
+    c.orbit = ease(c.orbit, want.orbit ?? 0, snap ? 1 : dt * (typeof want.round === "number" ? want.round : (r ?? 2.2)));
     c.pan = ease(c.pan, want.pan ?? 0.55, snap ? 1 : dt * 3);
     c.lookUp = ease(c.lookUp, want.lookUp ?? 0, snap ? 1 : dt * (r ?? 3));
   }
@@ -4812,7 +4811,7 @@ export class Stage {
     } else if (sim.free?.ball && !b.held && sim.phase !== "pre") {
       // Free football: the ball is where it is, at the height it is.
       // (Half as big again while it is up, so that the eye keeps it.)
-      size = 1.5;
+      size = sim.free.dead ? 1 : 1.5;
       const f = sim.free.ball, flat = Math.hypot(f.vx, f.vy);
       this.loose = this.hop = null;
       this.fum = this.meet = null;

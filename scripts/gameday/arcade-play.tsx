@@ -9,6 +9,7 @@ import { JumpInPractice } from "@/components/rebuild/gameday/practice";
 import { JumpInGame } from "@/components/rebuild/gameday/game";
 import { setParkField } from "@/lib/park/field";
 import { AirPracticeScreen } from "@/components/rebuild/gameday/air-practice";
+import { FOUR } from "@/lib/rebuild/play/air-practice";
 import CareerGame from "@/components/career/nfl/engine/game";
 import { tables } from "@/lib/career/nfl/engine/tables";
 import { openStyles, takeovers } from "@/lib/career/open";
@@ -124,7 +125,7 @@ function Page() {
   // Free football, one ball after another: go=air&mode=alone | covered | corner (place=lot: on Park's lot)
   if (go === "air") {
     const L = (t: number) => lineupFrom(autoDepth(rosterOf(save0, t)), rosterOf(save0, t));
-    return <AirPracticeScreen off={L(6)} def={L(20)} kit={kitFor(save0.teams[6], save0.teams[20], save0.teams[6])} start={(q.get("mode") ?? "alone") as "alone"} {...(q.get("flow") ? { flow: { alone: 6 } } : {})} onClose={() => setOver("closed")} />;
+    return <AirPracticeScreen off={L(6)} def={L(20)} kit={kitFor(save0.teams[6], save0.teams[20], save0.teams[6])} start={(q.get("mode") ?? "alone") as "alone"} {...(q.get("flow") ? { flow: { alone: 6 } } : {})} {...(q.get("balls") === "four" ? { balls: FOUR } : {})} onClose={() => setOver("closed")} />;
   }
   if (go === "career") return <CareerGame ask={ask} onDone={(r: unknown) => setOver(JSON.stringify(r).slice(0, 3000))} onQuit={() => setOver("left")} />;
   if (go === "franchise") return <JumpInGame save={save} update={(fn: any) => setSave((s: any) => { const n = { ...s }; fn(n); return n; })} openBox={() => setOver("box")} onClose={() => setOver("closed")} {...({} as any)} />;

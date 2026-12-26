@@ -8,7 +8,7 @@ const ALONE: Throw[] = ["chest", "deep", "fade", "short", "low", "shoulder", "de
 export function ball(n: number, m: AirMode, thumb: { sd: number; short: number; off: number }, level: number, list = m === "alone" ? ALONE : FOUGHT, each?: (s: AirPractice) => void) {
   const k = list[n % list.length]!, r = makeRng(n * 31 + 5), lay = DIVES.includes(k);
   const s = new AirPractice({ off: L[0]!, def: L[1]!, play, los: 25, rng: makeRng(n + 1) }, m, k, n % 4 < 2 ? 1 : -1, level), me = s.me;
-  const press = (k === "low" ? 0.26 : lay ? 0.3 : 0.35) + r.normal() * thumb.sd, short = thumb.short + r.normal() * thumb.off, side = r.normal() * thumb.off;
+  const press = (k === "low" ? 0.22 : lay ? 0.27 : 0.26) + r.normal() * thumb.sd, short = thumb.short + r.normal() * thumb.off, side = r.normal() * thumb.off;
   let up = false;
   s.snap();
   for (let i = 0; i < 620 && !s.end; i++) {

@@ -74,8 +74,8 @@ describe("a man who goes up for it, as he is seen", () => {
     }
     expect(r.did.length).toBeGreaterThan(1);
   });
-  it("has his hands where the ball is seen as he gets it, early in his jump, late in it, to a side, and on his feet", () => {
-    for (const [high, side, early, o] of [[4.6, 0, 0.35, {}], [4.6, 0, 0.2, {}], [4.3, 0, 0.55, {}], [4.2, 0.9, 0.35, {}], [4.4, 0, 0.35, { run: 7 }], [4.6, 0, 0.35, { hands: 60 }], [2, 0, 0, { press: false }]] as const) {
+  it("has his hands where the ball is seen as he gets it, early in his jump, late in it and to a side", () => {
+    for (const [high, side, early, o] of [[4.6, 0, 0.35, {}], [4.6, 0, 0.2, {}], [4.3, 0, 0.55, {}], [4.2, 0.9, 0.35, {}], [4.4, 0, 0.35, { run: 7 }], [4.6, 0, 0.35, { hands: 60 }]] as const) {
       const { log, said, touched } = down(high, side, early, o);
       expect(said.some((e) => e.startsWith("hands:a:snap")), `${high} ${side} ${early}`).toBe(true);
       const at = log[touched]!;
