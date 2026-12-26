@@ -26,7 +26,7 @@ if (q.has("find")) {
   for (let seed = num("seed", 1); seed < num("seed", 1) + num("find", 20); seed++) {
     const g = game(seed);
     while (g.n < num("s", 300) * 60 && g.phase !== "final") g.step();
-    for (const e of g.events as { k: string; n: number; how?: string }[]) if (e.k === "glass" || e.k === "lob" || (e.k === "down" && e.how !== "stumble")) found.push(`${seed}:${Math.round(e.n / 60)}:${e.k === "down" ? "" : e.k}${e.how ?? ""}`);
+    for (const e of g.events as { k: string; n: number; how?: string }[]) if (e.k === "glass" || e.k === "lob" || e.k === "charge" || (e.k === "down" && e.how !== "stumble")) found.push(`${seed}:${Math.round(e.n / 60)}:${e.k === "down" ? "" : e.k}${e.how ?? ""}`);
     await new Promise((ok) => setTimeout(ok));
   }
   (window as any).found = found;
@@ -42,8 +42,8 @@ if (q.has("pair")) {
   while (g.n < num("s", 60) * 60 && g.phase !== "final") g.step();
   for (const e of g.events as unknown as { k: string; n: number; e: number; by: number; how: string }[]) {
     // (&pair=glass, or lob-slam, lob-lay, lob-blown, lob-tipped: one man, whoever takes it.)
-    const how = e.k === "down" ? String(e.how) : e.k === "glass" ? "glass" : e.k === "lob" ? `lob-${e.how}` : "";
-    if (how && new RegExp(`^(${q.get("pair")!})$`).test(how)) pairs.push({ n: e.n, e: e.e, by: e.k === "down" ? e.by : e.e, how });
+    const how = e.k === "down" ? String(e.how) : e.k === "glass" ? "glass" : e.k === "lob" ? `lob-${e.how}` : e.k === "charge" ? "charge" : "";
+    if (how && new RegExp(`^(${q.get("pair")!})$`).test(how)) pairs.push({ n: e.n, e: e.e, by: e.k === "down" || e.k === "charge" ? e.by : e.e, how });
   }
 }
 interface Row { by?: number; k: string; i: number; f0: number; shots: ImageBitmap[]; say: string; on?: string[] }
