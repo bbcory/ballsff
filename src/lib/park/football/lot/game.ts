@@ -62,7 +62,11 @@ export interface LotKept {
   d: [string, [number, number]][];
   choosing: boolean;
   last: LotLine | null;
+  opened?: [boolean, boolean];
 }
+
+/** Yards past the usual start that each team's first drive of a game begins. */
+export const FIRST_OUT = 6;
 
 export class LotGame {
   readonly g: FootGame;
@@ -82,6 +86,8 @@ export class LotGame {
   private dice: Rng;
   /** The game as the down being played began, for a save asked for in the middle of it. */
   private top: LotKept | null = null;
+  /** Which teams have had their first drive from their own end. */
+  private opened: [boolean, boolean] = [false, false];
   private passer: FootPasser | null = null;
   private free: FootFree | null = null;
 
@@ -91,6 +97,7 @@ export class LotGame {
     this.raw = seed;
     this.seed = mixSeed(seed, `lot:${teamId}`);
     this.g = newFoot(first, rules);
+    this.open();
     this.dice = makeRng(mixSeed(this.seed, "brain0"));
     // (The head keeps one set of dice for the game; these hand it the down's own.)
     this.brain = new FootBrain(this.team, new Proxy({} as Rng, { get: (_, k) => this.dice[k as keyof Rng] }));
@@ -99,7 +106,7 @@ export class LotGame {
 
   /** The game between downs, small and plain: the score and the spot, and what the computer's team remembers of what was called. */
   keep(): LotKept {
-    return this.top ?? { team: this.team.id, seed: this.raw, g: structuredClone(this.g), o: [...this.brain.o], d: [...this.brain.d], choosing: this.choosing, last: this.last };
+    return this.top ?? { team: this.team.id, seed: this.raw, g: structuredClone(this.g), o: [...this.brain.o], d: [...this.brain.d], opened: [...this.opened], choosing: this.choosing, last: this.last };
   }
   /** A kept game, picked up at the top of the down it was kept at. */
   static from(k: LotKept, me?: Player): LotGame {
@@ -108,7 +115,16 @@ export class LotGame {
     for (const [key, v] of k.o) game.brain.o.set(key, [v[0], v[1]]);
     for (const [key, v] of k.d) game.brain.d.set(key, [v[0], v[1]]);
     [game.choosing, game.last] = [k.choosing, k.last];
+    game.opened = [!!k.opened?.[0], !!k.opened?.[1]];
     return game;
+  }
+
+  /** The first time a team starts from its own 6 in a game it starts six yards further out (the 12): a sack on the very first snap is not a safety. */
+  private open() {
+    const { g } = this;
+    if (g.won !== null || g.tryFor || this.opened[g.poss] || g.yl !== LOT.start || g.down !== 1) return;
+    this.opened[g.poss] = true;
+    g.yl = LOT.start + FIRST_OUT;
   }
 
   get ours(): boolean {
@@ -201,9 +217,10 @@ export class LotGame {
     this.choosing = td && !d.theirs;
     this.now = null;
     this.top = null;
+    this.open();
     return (this.last = lineOf(r, d.theirs, was, g));
   }
-  /** After his team's touchdown: one from the 3, or two from the 10. */
+  /** After his team's touchdown: one or two, from where the rules say (TRY). */
   tryFor(n: 1 | 2) {
     if (!this.choosing) return;
     this.choosing = false;

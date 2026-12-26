@@ -12,6 +12,7 @@ import { kitFor, kitForDefense } from "@/components/rebuild/gameday/draw";
 import { footballOutfits } from "@/components/park/clothes/football-outfits";
 import { useDressed } from "@/components/park/clothes/in-game";
 import { myOutfit } from "@/components/park/clothes/mine";
+import { PlayPicker } from "@/components/park/menu/play-pic";
 import { loadStreet } from "@/components/park/clothes/wear";
 import { PlayField } from "@/components/rebuild/gameday/play-field";
 import { GameScreen as Screen, usePause } from "@/components/rebuild/gameday/sideways";
@@ -20,7 +21,7 @@ import { setParkField } from "@/lib/park/field";
 import { LotGame, type LotCall, type LotDown } from "@/lib/park/football/lot/game";
 import { countLot, nextLotTeam, phone } from "@/lib/park/football/lot/kept";
 import type { ParkPlay } from "@/lib/park/football/plays";
-import type { FootRules } from "@/lib/park/football/rules";
+import { TRY, type FootRules } from "@/lib/park/football/rules";
 import type { LotYou } from "@/lib/park/football/you";
 import type { Team } from "@/lib/rebuild/types";
 
@@ -44,9 +45,32 @@ export function LotFootball({ team, seed, me, onLeave, lite, rules }: { /** The 
     void Promise.race([Promise.all([loadStreet(1), loadStreet(2)]), new Promise((ok) => setTimeout(ok, 5000))]).then(done, done);
     return () => void (on = false);
   }, []);
+  // Until the field is there the screen says so (it was plain black), and offers the way back when it takes too long.
+  const [field, setField] = useState<"wait" | "late" | "there">("wait");
+  useEffect(() => {
+    if (!dressed) return;
+    let on = true;
+    const there = () => window.setTimeout(() => on && setField("there"), 500);
+    void import("@/components/rebuild/gameday/stage3d").then((m) => m.stageReady()).then(there, there);
+    const late = window.setTimeout(() => on && setField((f) => (f === "wait" ? "late" : f)), 12_000);
+    return () => (window.clearTimeout(late), void (on = false));
+  }, [dressed]);
   return (
     <Screen team={US as unknown as Team} leaveNote="This game isn't kept." className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
       {dressed && <Game key={`${at.team}:${at.n}`} team={at.team} seed={seed + at.n * 7919} me={me} rules={rules} onLeave={onLeave} onAgain={() => setAt((a) => ({ ...a, n: a.n + 1 }))} onNext={(id) => setAt((a) => ({ team: id, n: a.n + 1 }))} />}
+      {field !== "there" && (
+        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-background text-center" role="status">
+          <p className="animate-pulse font-display text-3xl">Loading the field…</p>
+          {field === "late" && (
+            <>
+              <p className="max-w-xs text-[13px] text-muted-foreground">This is taking longer than it should.</p>
+              <button type="button" onClick={onLeave} className="min-h-11 rounded-2xl border border-border px-5 font-bold">
+                Go back
+              </button>
+            </>
+          )}
+        </div>
+      )}
     </Screen>
   );
 }
@@ -57,6 +81,7 @@ function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: strin
   useDressed(() => footballOutfits(team, [game.me, ...game.mates].map((p) => ({ id: p.id })), myOutfit(), game.me.id), seed);
   /** His career face and hair, where he has them (the stand-in has none). */
   const looks = useMemo(() => (me?.look ? { [me.id]: { skin: me.look.skin, hair: me.look.hair, hero: heroLook(me.look) } } : undefined), [me]);
+  const ink = useMemo(() => myOutfit().topA, []);
   const [stage, setStage] = useState<Stage>("call");
   const [now, setNow] = useState<LotDown | null>(null);
   /** Who throws when it is his team's ball: kept from play to play, his to change. */
@@ -167,7 +192,7 @@ function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: strin
           {([1, 2] as const).map((n) => (
             <button key={n} type="button" onClick={() => (game.tryFor(n), setStage("call"))} className="h-14 border border-border bg-background px-3 text-left active:bg-muted">
               <b className="block text-[15px]">{n === 1 ? "One more" : "Two more"}</b>
-              <span className="text-[12px] text-muted-foreground">{n === 1 ? "From the 3" : "From the 10"}</span>
+              <span className="text-[12px] text-muted-foreground">From the {TRY[n]}</span>
             </button>
           ))}
         </div>
@@ -175,16 +200,12 @@ function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: strin
     ) : stage === "call" && game.ours ? (
       <Card>
         {/* One row, low: his own man stands just above it. */}
-        <div className="grid grid-cols-[repeat(4,1fr)_auto] gap-2">
-          {game.plays.map((p) => (
-            <button key={p.id} type="button" onClick={() => lineUp({ play: p.id, mine })} aria-label={p.name} className="flex h-16 items-center gap-2 border border-border bg-background px-2 text-left active:bg-muted">
-              <Routes id={p.id} />
-              <b className="font-display text-2xl leading-none">{p.name}</b>
-            </button>
-          ))}
-          <div className="flex h-16 flex-col justify-between text-[12px]">
+        <div className="grid grid-cols-[1fr_auto] gap-2">
+          {/* Park menu's: four small fields drawn from the plays themselves, his own line in his outfit's color. */}
+          <PlayPicker plays={game.plays} me={(p) => (mine && p.id !== "pitch" ? "QB" : "SLOT")} color={ink} onPick={(id) => lineUp({ play: id, mine })} />
+          <div className="flex h-[70px] flex-col justify-between text-[12px]">
             {([true, false] as const).map((v) => (
-              <button key={String(v)} type="button" onClick={() => setMine(v)} aria-pressed={mine === v} className={`h-[30px] border px-2 text-left font-semibold ${mine === v ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}>
+              <button key={String(v)} type="button" onClick={() => setMine(v)} aria-pressed={mine === v} className={`h-[33px] border px-2 text-left font-semibold ${mine === v ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}>
                 {v ? "You throw" : `${game.mates[0]!.n} throws`}
               </button>
             ))}
@@ -235,19 +256,3 @@ function Card({ children }: { children: React.ReactNode }) {
   return <div className="pointer-events-auto mx-auto mb-1 w-[min(700px,97%)] border border-border bg-background/90 p-2">{children}</div>;
 }
 
-/** A play as its three lines, the way it would be drawn in the dirt (lib/park/football/plays.ts): the line at the bottom, the goal up. */
-const DRAWN: Record<ParkPlay["id"], string[]> = {
-  cross: ["M6 30 V21 L26 17", "M34 30 V14 L14 10", "M28 30 V26 L20 23"],
-  deep: ["M5 30 V5", "M35 30 V10 L28 3", "M28 30 V14"],
-  flood: ["M28 30 V14 L37 12", "M33 30 V5", "M8 30 V21 L30 18"],
-  pitch: ["M23 34 Q30 34 36 26 V8", "M9 30 V20", "M33 30 V22"],
-};
-function Routes({ id }: { id: ParkPlay["id"] }) {
-  return (
-    <svg viewBox="0 0 40 36" className="h-11 w-11 shrink-0 text-foreground" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      {DRAWN[id].map((d, i) => (
-        <path key={d} d={d} opacity={i === 0 ? 1 : 0.5} />
-      ))}
-    </svg>
-  );
-}
