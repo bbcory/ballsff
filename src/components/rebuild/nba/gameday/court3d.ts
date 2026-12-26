@@ -17,6 +17,7 @@ import { Room } from "./room";
 import { has, packsSoon } from "@/components/rebuild/athlete/packs";
 import { celebrates } from "./acts";
 import { beatenMan, endOf, feelOf } from "./acts2";
+import { habitBody } from "./habits";
 import { Duo } from "./duo";
 import { Landing } from "./landing";
 import { Check, CHECK_GAP, CHECK_LONG, checkOf, showsOff, standAcross, talkOf, WalkOff, wayBack } from "./street";
@@ -2275,6 +2276,7 @@ export class Court3D {
       cx.stop = sim.phase === "live" ? sim.n : cx.stop;
       cx.n = sim.n;
       cx.park = !!this.park(sim);
+      cx.habit = cx.park ? habitBody(sim, e) : null;
       this.rigs[i]!.wild = cx.park && (e.pl.a.blk >= 80 || this.burning(sim, i));
       const tell = sim.arc?.tell;
       // (A person's own move is on its way already: that one is its own picture.)
