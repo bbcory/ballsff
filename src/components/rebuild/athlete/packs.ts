@@ -188,7 +188,7 @@ const begun = new Set<Sport>();
 export function packsSoon(sport: Sport, after = 5000) {
   if (begun.has(sport) || !arcadeOn() || typeof window === "undefined") return;
   begun.add(sport);
-  const list = (Object.keys(PACKS) as PackId[]).filter((p) => sportOf(p) === sport && PACKS[p].file && !p.endsWith("-pregame"));
+  const list = (Object.keys(PACKS) as PackId[]).filter((p) => sportOf(p) === sport && PACKS[p].file && !/-(pregame|park)$/.test(p));
   // (Moves for before the game come only when a screen that shows them asks: `want`.)
   const wait = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
   void (async () => {
