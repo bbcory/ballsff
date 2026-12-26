@@ -102,7 +102,7 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
       if (b) began[i] = { id: b, n };
       if (!a || !was || quiet) continue;
       // (Wind-ups, waiting stances and reactions are there to be cut off. A move with a result in it is not, unless it was only shown.)
-      if (/^(j_|l_|d_|k_|g_|r_|s_|x_|v_|p_|pass|c_|catch|m_)/.test(a) && was.thru[i]! < 0.55 && was.thru[i]! > 0.04 && !(/^(c_|catch|r_)/.test(a) && /^(j_|l_|d_|m_|p_|pass|t_)/.test(b))) { const key = `${a[0] === "p" ? "p_" : a.slice(0, 2)} by ${b ? (b[0] === "p" ? "p_" : b.slice(0, 2)) : "nothing"}`; cuts[key] = (cuts[key] ?? 0) + 1; if (/^(j_|l_|d_|k_|x_)/.test(a) && !/^t_pump/.test(b) && !(a[0] === "k" && /^[gk]_/.test(b)) && !(b === "v_strip" && sim.events.some((e: Any) => e.k === "block" && e.e === i && n - e.n < 14))) note("cut off halfway", n, i, `${a} at ${was.thru[i]!.toFixed(2)} by ${b || "nothing"}`); }
+      if (/^(j_|l_|d_|k_|g_|r_|s_|x_|v_|p_|pass|c_|catch|m_)/.test(a) && was.thru[i]! < 0.55 && was.thru[i]! > 0.04 && !(/^(c_|catch|r_)/.test(a) && /^(j_|l_|d_|m_|p_|pass|t_)/.test(b))) { const key = `${a[0] === "p" ? "p_" : a.slice(0, 2)} by ${b ? (b[0] === "p" ? "p_" : b.slice(0, 2)) : "nothing"}`; cuts[key] = (cuts[key] ?? 0) + 1; if (/^(j_|l_|d_|k_|x_)/.test(a) && !/^t_pump/.test(b) && !(a[0] === "k" && /^[gk]_/.test(b)) && !(/^v_(strip|back|pinned)$/.test(b) && sim.events.some((e: Any) => e.k === "block" && e.e === i && n - e.n < 14))) note("cut off halfway", n, i, `${a} at ${was.thru[i]!.toFixed(2)} by ${b || "nothing"}`); }
     }
 
     // ── what each thing that happened looks like ──
