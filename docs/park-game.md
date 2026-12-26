@@ -163,7 +163,8 @@ worked out here; nothing is saved yet.
 - **A dunk is for a man who has left the other one standing** (`leftStanding`): from no more than 8.5 feet, with him down, frozen or 5 feet away.
   On fire, a throw off the glass to himself still goes.
 - **Each of the 24 men always does one thing** (`Habit`), every time, and each has an answer:
-  - goes left / goes right: stand on that side and he is stopped. Stopped twice, he throws up a bad one.
+  - goes left / goes right: he stands with it for nine tenths of a second first, in that hand. Stand on that side and he is stopped. Stopped twice,
+    he throws up a bad one.
   - never drives / shoots at once / always stops for the short one: be right up on him and little is left of the shot.
   - only wants the rim: stay off him out there and wait for him; he is stopped.
   - holds it until the clock is low: be right up on him as he goes; he is stopped.
@@ -175,18 +176,19 @@ Counted with the scripted good thumb and the test squad's first man, 150 games a
 
 | Man | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Wins in 100 | 96 | 97 | 98 | 81 | 67 | 73 | 59 | 66 | 59 | 60 | 61 | 49 |
+| Wins in 100 | 96 | 97 | 98 | 76 | 67 | 73 | 59 | 66 | 65 | 61 | 70 | 49 |
 
 | Man | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Wins in 100 | 44 | 43 | 43 | 41 | 41 | 35 | 38 | 37 | 33 | 25 | 9 | 8 |
 
-The average thumb: 83, 87, 69, 40, 36, 59, 35, 46 against the first eight. Without a second chance about half of a good thumb's rows are over by the
+The average thumb: 83, 87, 69, 46, 36, 59, 35, 46 against the first eight. Without a second chance about half of a good thumb's rows are over by the
 fifth man, about half of an average one's by the third. A game is 1.0 to 2.0 minutes with the good thumb. Dunks are at most 17 in 100 baskets
 for it, 24 for the average one against the first eight.
 
-**What finding out is worth** (`KNOW=1`: a thumb that uses what he always does; average thumb, 120 games against 100, counted when who scored still kept the ball and with
-somewhat other points): Jet 33 to 68, Lantern 10 to 59, Slip 22 to 47, Lefty 20 to 45, Pops 82 to 98, Doc 34 to 48, Hammer 17 to 27, Magpie 8 to 18.
+**What finding out is worth** (`KNOW=1`: a thumb that uses what he always does). The men who always go one way, 200 games each, average thumb: Jet 46
+to 66, Slip 40 to 66, Lantern 34 to 71, Lefty 42 to 64; good thumb: 76 to 88, 65 to 80, 61 to 84, 70 to 79. The others, average thumb, counted when who
+scored still kept the ball and with somewhat other points: Pops 82 to 98, Doc 34 to 48, Hammer 17 to 27, Magpie 8 to 18.
 Within chance: Net, Owl, Rain, Knock. Not counted: stands off, up on you, goes up at fakes, reaches, shows it first (the script has no answer to them).
 
 ## Not done yet
