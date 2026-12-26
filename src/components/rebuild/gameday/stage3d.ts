@@ -20,7 +20,7 @@ import { CUT_GOOD, freeWindow, type Ent, type PlaySim, type Ring } from "@/lib/r
 
 import { ABOUT, bodyShapes, capGeometry, clothBump, fontOf, hangers, hangParts, TALL, HEAD_Y, HIP, isShared, makeBones, padBody, padBuild, paintAthlete, paintHelmet, paintPlayer, SHIN, standing, THIGH, type Bones, type Paint, type Stand } from "./body3d";
 import { arcadeFootball, RELEASE } from "@/components/rebuild/athlete/football-set";
-import { catch2, catchFor, HANDS_AT, SWAT_AT, swatFor, swung, cheer2, COVER_TOP, cut2, drop2, DUO, duo2, lost2, pick2, press2, release2, score2, strip2, swat2, turn2, waitsOpen } from "./football-moves2";
+import { catch2, catchFor, HANDS_AT, SWAT_AT, swatFor, swung, cheer2, COVER_TOP, CUT_TOP, cut2, drop2, DUO, duo2, lost2, pick2, press2, release2, score2, strip2, swat2, turn2, waitsOpen } from "./football-moves2";
 import { blockers, kickOf, kickWait, runKind, runOf, stance3, type RunKind } from "./football-moves3";
 import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM, passOf, pastHim, pocketOf, pumpOf, slideOf, snapOf, stepOf, whiffOf, type Pocket } from "./quarterback";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
@@ -3506,7 +3506,7 @@ export class Stage {
     const id = cut2(r.about(e), this.when(sim, r), r.last["break"], { turn: a, deep: e.y, sits, again: e.wp > 1 }) ?? breakMove(r.about(e), this.when(sim, r), r.last["break"], a);
     r.last["break"] = id;
     // (Made going to his left.)
-    r.show(id, { flip: a > 0, out: 0.22, ...(likeOf(id, "nfl") === id ? {} : { in: 0.17 }) });
+    r.show(id, { flip: a > 0, out: 0.22, top: CUT_TOP.has(id), ...(likeOf(id, "nfl") === id ? {} : { in: 0.17 }) });
   }
 
   /** The moves made whole (football-moves.ts picks which). True if this event has been drawn. */
