@@ -571,6 +571,52 @@ describe("football", () => {
             "ohh",
           ]);
         });
+        describe("his running", () => {
+          // Runs up the field at full speed; at `at` the thumb goes `deg` round and he is turned `takes` seconds later. A step every 0.13 s of the picture.
+          const run = (feel: "A" | "B" | "C", deg: number, takes: number, speed = 1) => {
+            const ear = new FootEar("stadium", dice(5));
+            [ear.practice, ear.feel] = ["wr", feel];
+            const w = { t: 0, held: null, dead: false, ball: null };
+            const [sx, sy] = [Math.sin((deg * Math.PI) / 180), Math.cos((deg * Math.PI) / 180)];
+            return from(
+              ear,
+              (t) => {
+                const k = Math.max(0, Math.min(1, (t - 1) / takes));
+                ear.coming(
+                  w,
+                  {
+                    id: "wr",
+                    top: 9,
+                    up: 0,
+                    down: 0,
+                    vx: 9 * speed * sx * k,
+                    vy: 9 * speed * (1 - k + sy * k),
+                    stick: t >= 1 ? [sx, sy] : [0, 1],
+                  },
+                  Math.floor(t / 0.26) % 2 ? 1 : 2,
+                );
+              },
+              2.5,
+            );
+          };
+          it("he plants once for a hard turn, in the very picture the thumb asks for it, and not for a bend", () => {
+            for (const [feel, takes] of [
+              ["B", 0.22],
+              ["C", 0.1],
+            ] as const) {
+              const c = run(feel, 120, takes).filter((x) => x.id === "plantGrass");
+              expect(c.length).toBe(1);
+              expect(c[0]!.at - 1).toBeLessThan(0.02);
+            }
+            expect(ids(run("B", 30, 0.2))).not.toContain("plantGrass");
+            expect(ids(run("A", 120, 0.2))).toEqual([]);
+          });
+          it("steps at full speed, none at a jog, and all of it far under the catch", () => {
+            expect(ids(run("B", 0, 0.2)).filter((x) => x === "stride").length).toBeGreaterThan(7);
+            expect(ids(run("B", 0, 0.2, 0.6))).toEqual([]);
+            for (const c of run("C", 170, 0.1)) expect(c.vol).toBeLessThan(0.22);
+          });
+        });
         it("a touchdown is heard also right after a catch over somebody", () =>
           expect(ids(play("C", over, { td: 2.2 }))).toEqual([
             "upGrass",

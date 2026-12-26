@@ -10,8 +10,8 @@ import { parkCourt } from "@/lib/park/court";
 import { parkField } from "@/lib/park/field";
 import type { SoundId } from "./bodies";
 import { fetchTape, type Sport } from "./clips";
-import { Ear, type Answer, type Venue, type Where } from "./ear";
-import { FootEar, type Coming, type Feel, type Flyer, type Hit } from "./foot";
+import { Ear, type Answer, type Cue, type Venue, type Where } from "./ear";
+import { FootEar, type Coming, type Feel, type Flyer, type Hit, type Mover } from "./foot";
 import { HoopEar } from "./hoops";
 import { Mix, prepare } from "./mix";
 
@@ -87,6 +87,13 @@ function needs(v: Venue): SoundId[] {
             "slideStone",
             "landStone",
             "getUpStone",
+            // (ONE ON ONE's end, so that its first go has them.)
+            "oneBall",
+            "oneGold",
+            "oneNone",
+            "oneTotal",
+            "oneBest",
+            "fenceRoar",
           ] as const)
         : v === "cage" || v === "shore"
           ? [...STONE, ...(v === "cage" ? (["chainNet", "chainFence"] as const) : []), ...HOOPS]
@@ -127,6 +134,16 @@ export function playOne(id: SoundId, vol: number) {
   ear.say(id, vol);
   let1(ear);
 }
+/** Ready beforehand, so that the first of them is heard too. */
+export const readyMade = (ids: readonly SoundId[]) => prepare(ids);
+/** For a screen that knows exactly what it wants, and when (one-end.ts). */
+export function playCues(of: (now: number) => Cue[]) {
+  const now = secs();
+  const cues = of(now);
+  desk()?.play(cues, now);
+}
+/** These, and only these, fade away at once. */
+export const stopMade = (ids: readonly SoundId[]) => mix?.stop(ids);
 export function playCrowd(a: Answer, k = 1) {
   prepare(needs(venue).filter((id) => FULL.includes(id) || FEW.includes(id)));
   const ear = spare();
@@ -225,7 +242,13 @@ export class FootHearing extends Hearing<FootEar> {
   set feel(f: Feel) {
     if (f === this.ear.feel) return;
     this.ear.feel = f;
-    if (f !== "A") prepare([...HITS, this.ear.venue === "lot" ? "fenceRoar" : "roar"]);
+    const lot = this.ear.venue === "lot";
+    if (f !== "A")
+      prepare([
+        ...HITS,
+        ...(lot ? (["plantStone", "strideStone"] as const) : (["plantGrass", "stride"] as const)),
+        this.ear.venue === "lot" ? "fenceRoar" : "roar",
+      ]);
   }
   /** He is in the end zone with it: once, at the moment he crosses the line. */
   touchdown() {
@@ -257,16 +280,7 @@ export class FootHearing extends Hearing<FootEar> {
    */
   jumpBall(
     words: readonly string[],
-    w: Coming & {
-      men: readonly (Flyer & {
-        id: string;
-        vx: number;
-        vy: number;
-        top: number;
-        up: number;
-        down: number;
-      })[];
-    },
+    w: Coming & { men: readonly (Flyer & Mover)[] },
     me: string,
     dt: number,
     o: {

@@ -59,6 +59,7 @@ const GAP = {
   bump: 0.3,
   rush: 0.6,
   rise: 0.4,
+  plant: 0.28,
 } as const;
 type Family = keyof typeof GAP;
 const FAMILY: Record<SoundId, Family> = {
@@ -88,6 +89,15 @@ const FAMILY: Record<SoundId, Family> = {
   padsHard: "hit",
   line: "lines",
   snapIn: "snap",
+  oneBall: "small",
+  oneGold: "small",
+  oneNone: "small",
+  oneTotal: "hit",
+  oneBest: "snap",
+  plantGrass: "plant",
+  plantStone: "plant",
+  stride: "floor",
+  strideStone: "floor",
   thump: "snap",
   thumpBest: "snap",
   bodies: "hit",

@@ -3,6 +3,8 @@
  *   bun scripts/sound/catches.ts when          is the rush of the ball fullest when it is best to press? (caught, and clean, by when he pressed)
  *   bun scripts/sound/catches.ts heard [balls] what is heard, ball by ball, and how many sounds that is
  *   bun scripts/sound/catches.ts hits <wav>    the catch that hits (feels B and C), one after another, for the ear
+ *   bun scripts/sound/catches.ts runs <wav>    his running in B and C: planting for a hard turn, steps at full speed
+ *   bun scripts/sound/catches.ts end <wav>     the second after the fourth ball of ONE ON ONE
  */
 import { writeFileSync } from "node:fs";
 import { makeRng } from "../../src/lib/games/rng";
@@ -11,7 +13,8 @@ import { lineupOf } from "../../src/lib/park/football/down";
 import { LotGame } from "../../src/lib/park/football/lot/game";
 import { AirPractice, orderOf, THROWS, type AirMode, type Throw } from "../../src/lib/rebuild/play/air-practice";
 import { ALL_PLAYS } from "../../src/lib/rebuild/play/design";
-import { dice, make, RUSH } from "../../src/components/rebuild/gameday/audio/bodies";
+import { oneEndCues } from "../../src/components/rebuild/gameday/audio/one-end";
+import { dice, make, RATE, RUSH } from "../../src/components/rebuild/gameday/audio/bodies";
 import type { Cue, Venue } from "../../src/components/rebuild/gameday/audio/ear";
 import { mixdown, wav } from "./tape";
 import { FootEar } from "../../src/components/rebuild/gameday/audio/foot";
@@ -50,7 +53,47 @@ export function ball(mode: AirMode, kind: Throw, seed: number, before: number, e
   return { end: s.end?.kind, at, clean: s.free.events.some((e) => /:(snap|pick):2$/.test(e)), heard };
 }
 const [what = "when", many = "12"] = process.argv.slice(2);
-if (what === "hits") {
+if (what === "end") {
+  // ONE ON ONE's end, at the screen's own times (park/menu/one-end.tsx): balls, best or not, and in the last one he taps AGAIN while it rings.
+  const cues: Cue[] = [];
+  let at = 0.3;
+  const cut: [number, number][] = [];
+  for (const [balls, best, tap] of [[[1, 2, 0, 4], false, 0], [[2, 5, 1, 4], false, 0], [[2, 5, 4, 10], true, 0], [[0, 0, 0, 0], false, 0], [[5, 8, 10, 5], true, 0.75]] as [number[], boolean, number][]) {
+    const from = cues.length;
+    balls.forEach((p, i) => cues.push(...oneEndCues("ball", p, at + i * 0.105)));
+    cues.push(...oneEndCues("total", balls.reduce((a, b) => a + b, 0), at + 0.315));
+    if (best) cues.push(...oneEndCues("best", 1, at + 0.52));
+    console.log(`${at.toFixed(1)} s ${balls.join(" ")}${best ? ", new best" : ""}${tap ? `, AGAIN at ${tap}` : ""}: ${cues.slice(from).map((c) => `${(c.at - at).toFixed(2)} ${c.id} ${c.vol.toFixed(2)}`).join(" | ")}`);
+    if (tap) cut.push([at + tap, at + tap + 1.4]);
+    at += best ? 3.4 : 1.9;
+  }
+  const o = mixdown(cues, Math.ceil(at), make, "lot");
+  // (As mix.ts ends them: a fade of about a hundredth of a second, then nothing.)
+  for (const [a, b] of cut) for (let i = Math.round(a * RATE); i < Math.min(o.length, b * RATE + 3 * RATE); i++) o[i]! *= i / RATE - a > 0.06 ? 0 : Math.exp(-(i / RATE - a) / 0.012);
+  writeFileSync(many, wav(o));
+} else if (what === "runs") {
+  // Six seconds in each of B and C, on grass and at the lot: full speed, a hard turn every second or so, a stop, off again. A man by the feel's own numbers (FEEL.md).
+  const cues: Cue[] = [];
+  let at = 0;
+  for (const [feel, venue, full] of [["B", "stadium", 0.12], ["C", "stadium", 0.05], ["C", "lot", 0.05]] as const) {
+    const ear = new FootEar(venue, dice(21)), way: [number, number, number][] = [[0, 0, 1], [1.2, 1, 0.1], [2, -1, 0.1], [2.7, 0, 1], [3.6, 0.9, -0.5], [4.3, 0, 0], [4.7, -0.7, 0.7]];
+    [ear.practice, ear.feel] = ["wr", feel];
+    let [vx, vy, gone] = [0, 0, 0];
+    for (let t = 0; t < 6; t += 1 / 60) {
+      const [, sx, sy] = [...way].reverse().find(([k]) => t >= k)!, n = Math.hypot(sx, sy) || 1, on = Math.hypot(sx, sy) > 0;
+      const [dx, dy] = [(on ? (sx / n) * 9 : 0) - vx, (on ? (sy / n) * 9 : 0) - vy], d = Math.hypot(dx, dy), k = Math.min(1, 9 / full / 60 / (d || 1));
+      ear.now = at + t;
+      // (A step every 2.35 yards, as his stride is drawn at full speed.)
+      ear.coming({ t, held: null, dead: false, ball: null }, { id: "wr", vx, vy, top: 9, up: 0, down: 0, stick: [on ? sx / n : 0, on ? sy / n : 0] }, Math.floor(gone / 2.35) % 2 ? 1 : 2);
+      (vx += dx * k), (vy += dy * k), (gone += Math.hypot(vx, vy) / 60);
+      cues.push(...ear.take());
+      ear.stops();
+    }
+    console.log(`${at.toFixed(0)} s ${feel} ${venue}: ${cues.filter((c) => c.at >= at).map((c) => `${(c.at - at).toFixed(2)} ${c.id} ${c.vol.toFixed(2)}`).join(" | ")}`);
+    at += 6.5;
+  }
+  writeFileSync(many, wav(mixdown(cues, Math.ceil(at), make, "stadium")));
+} else if (what === "hits") {
   // Each scene: where, and what the game says, seconds after the touch.
   const up: [number, string][] = [[-0.26, "up:wr:jump"], [0.3, "land:wr:clean"]], two: [number, string][] = [...up, [-0.24, "up:cb:jump"]];
   const scenes: [string, Venue, [number, string][]][] = [

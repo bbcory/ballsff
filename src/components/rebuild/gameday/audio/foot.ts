@@ -10,6 +10,8 @@ const FLAT_OUT = 0.93;
 const TO_GROUND = 0.34;
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
+/** From this much of a turn he plants for it (1 − the cosine: about 55 degrees). */
+const HARD = 0.43;
 /** Seconds between two "ohh"s, at the least. */
 const GASP = 14;
 /** The words of play/air.ts. */
@@ -22,6 +24,17 @@ export interface Flyer {
   /** With which hands he has it (play/contact.ts), and when he starts to get up. */
   contact?: { readonly hands: "both" | "left" | "right" } | null;
   ground?: { readonly from: number } | null;
+}
+/** His own man, as far as his feet go. */
+export interface Mover {
+  id: string;
+  vx: number;
+  vy: number;
+  top: number;
+  up: number;
+  down: number;
+  /** Where the thumb wants him: a direction, 0 to 1 long. */
+  stick?: readonly [number, number] | undefined;
 }
 /** The ball on its way (play/air.ts), and the clock it goes by. */
 export interface Coming {
@@ -208,11 +221,7 @@ export class FootEar extends Ear {
    * Catch practice, once a drawn frame: the ball's last half second, so that he can hear when to go up (fullest when it is time to jump),
    * and his first steps when he runs on with it. `down` = which of his feet are on the ground in the picture (−1: it doesn't say).
    */
-  coming(
-    w: Coming,
-    m: { id: string; vx: number; vy: number; top: number; up: number; down: number } | undefined,
-    down: number,
-  ) {
+  coming(w: Coming, m: Mover | undefined, down: number) {
     const b = w.ball;
     if (b && !w.held && !w.dead && !b.loose && this.rushed !== b) {
       const left = b.aim.t - w.t - RUSH.len;
@@ -230,6 +239,7 @@ export class FootEar extends Ear {
           );
       }
     }
+    if (m && this.hits) return this.runs(m, down);
     if (!m || down < 0) return;
     if (
       this.steps > 0 &&
@@ -243,6 +253,32 @@ export class FootEar extends Ear {
         this.steps--;
     }
     this.feetWas = down;
+  }
+  /** He is in a hard turn he has been heard to plant for: the same one is not planted for twice. */
+  private turning = false;
+  /**
+   * His running in feels B and C. A hard turn is heard the moment the thumb asks for it, while he still goes the old way: that is what tight sounds like.
+   * And at speed his steps, as the picture's feet come down, a little more of them the faster he is.
+   */
+  private runs(m: Mover, down: number) {
+    const v = Math.hypot(m.vx, m.vy);
+    const [sx, sy] = m.stick ?? [0, 0];
+    const n = Math.hypot(sx, sy);
+    const on = m.up <= 0 && m.down <= 0;
+    // How much of his speed is the wrong way: 0 straight on, 1 all of it, 2 back where he came from. Letting go at a run is a stop.
+    const off = v < 0.5 ? 0 : n > 0.4 ? 1 - (m.vx * sx + m.vy * sy) / (v * n) : 0;
+    if (!on || off < 0.2) this.turning = false;
+    else if (!this.turning && off > HARD && v > m.top * 0.5) {
+      this.turning = true;
+      this.say(
+        this.stone ? "plantStone" : "plantGrass",
+        (0.12 + 0.05 * Math.min(1, off - HARD)) * Math.min(1, v / (m.top * 0.85)),
+      );
+    }
+    const k = clamp01((v / m.top - 0.7) / 0.3);
+    if (on && down > 0 && down & ~this.feetWas && k > 0 && !this.turning)
+      this.say(this.stone ? "strideStone" : "stride", 0.035 + 0.03 * k);
+    if (down >= 0) this.feetWas = down;
   }
   /** The game stands still: what is on its way stops with it. */
   held() {

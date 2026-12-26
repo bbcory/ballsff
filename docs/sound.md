@@ -18,6 +18,16 @@ Only his own man, the ball and whoever is up in the air with him; no people, no 
 - Perfect and over are read from the rules' words, or said by the picture: `jumpBall(..., { hit: { perfect, over } })` on the frame of the touch.
 - `ears.touchdown()` when he crosses the line. `bun scripts/sound/catches.ts hits <wav>` puts them in a row.
 
+- His running (B and C): `plantGrass` / `plantStone` the moment the thumb asks for more than about 55 degrees while he is at half speed or over, once a turn;
+  `stride` / `strideStone` from 70% of his top speed on, as the picture's feet come down (`catches.ts runs <wav>`).
+
+## ONE ON ONE's end
+`audio/one-end.ts`: `oneEndSound("ball", points)`, `("total", sum)`, `("best")` as they happen, `oneEndQuiet()` at the tap or when the screen goes. The balls climb C D E G and
+stay open there; only a new best closes on the chord. `catches.ts end <wav>`.
+
+## The City's corner (a try, scripts only)
+`bun scripts/sound/corner.ts <folder> [day|night] [one layer]`: a minute each, nothing in it goes round. In the town it would be the same single things, played from where they are.
+
 ## The murmur (Dec 26, 2026)
 Silence between plays until there is a recording. By numbers the made one was better than the old hiss (its loudness moves 2.6 dB from one tenth of a
 second to the next, the hiss 0.2), but against silence nothing speaks for it: set low enough not to annoy it is some 35 dB under a hit, about what a
