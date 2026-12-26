@@ -2814,6 +2814,8 @@ export class Stage {
     if (!man) this.airMen.set(e.id, (man = new AirMan(e.id, strHash(e.id) % 4)));
     // The other man, if he is up there too.
     const o = m.leap ? w.men.find((x) => x !== m && x.leap?.kind === "jump" && Math.hypot(x.x - m.x, x.y - m.y) < 0.6 * m.tall) : undefined, or = o && this.rigs.get(o.id);
+    // (A new jump: what touched him in the last one is over. The word "up" of a thumb between two steps never gets here.)
+    if (m.leap && !m.leap.from && !m.bumped && r.touchedOn && w.t - m.leap.at < 0.1) r.touchedOn = null;
     man.step(r, m, w, this.airWords, dt, o && or ? { ...or.joints(), up: o.up } : null);
   }
   private reach(sim: PlaySim, e: Ent, r: Rig, look: string, left: number, sure = false) {
