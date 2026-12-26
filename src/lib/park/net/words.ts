@@ -19,6 +19,9 @@ export class ParkWords {
   private news = "";
   private newsAt = -1e9;
   private everPlayed = false;
+  /** The host that was just replaced: his seat going quiet a moment later is the same news, not a second one. */
+  private left = -1;
+  private leftAt = -1e9;
 
   constructor(
     /** This phone's seat. */
@@ -42,6 +45,8 @@ export class ParkWords {
     if (was && !s.over) {
       if (s.round !== was.round && s.round > 1) {
         const old = this.name(was.host);
+        this.left = was.host;
+        this.leftAt = now;
         this.tell(
           s.host === this.seat
             ? was.host === this.seat
@@ -55,6 +60,7 @@ export class ParkWords {
       } else
         for (let k = 0; k < this.names.length; k++) {
           if (k === this.seat || k === s.host || s.here[k] === was.here[k]) continue;
+          if (!s.here[k] && k === this.left && now - this.leftAt < 8000) continue;
           this.tell(
             s.here[k]
               ? `${this.name(k)} is back.`
