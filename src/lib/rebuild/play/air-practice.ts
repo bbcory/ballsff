@@ -89,8 +89,8 @@ export class AirPractice extends PlaySim {
   private bobbled = false;
   private gone = -1;
   private route: { at: number; way: number }[] = [];
-  private err: number;
-  private react: number;
+  private err = 0;
+  private react = 0;
   private past: { t: number; x: number; y: number; vx: number; vy: number }[] = [];
 
   constructor(o: Omit<PlayOptions, "play" | "look"> & { play: Play }, mode: AirMode, kind: Throw, side: -1 | 1, /** 0 to 1: how good the computer's man is at it. */ public level = 0.5, room?: Room | undefined, both = false) {
