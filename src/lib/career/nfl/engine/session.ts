@@ -107,8 +107,11 @@ export const HEAT_OTHER = 0.8;
 const HEAT_LOSS = 0.1;
 /** With the tap: this much of the last quarter left (seconds), and one he never used comes on by itself. */
 const HEAT_LATE = 240;
+/** Receiver against corner: he plays a dozen downs, and in some games none of them in the last four minutes. His whole last quarter, or it would be lost. */
+const HEAT_LATE_DUEL = 900;
 /** Receiver against corner: of a hundred snaps, how many look for him, usually and when it matters. */
 const HIS = [10, 30] as const;
+const LATE_IDLE = 5;
 /** A defender has fewer plays that are his to make, so each good one charges it more: about three times a game, like everyone else's. */
 const HEAT_DEF = 2.6;
 /** And a receiver who only plays the downs that look for him has as few. */
@@ -253,6 +256,7 @@ export class CareerSession {
   private get duels(): boolean {
     return !!this.arcade && (this.pos === "WR" || this.pos === "TE" || this.pos === "CB");
   }
+  private lateIdle = 0;
   private broke: (-1 | 1)[] = [];
   /** How the corners stood on him, newest first. */
   private stood: Stance[] = [];
@@ -294,7 +298,9 @@ export class CareerSession {
     // that look for him: about a dozen a game, more of them when it matters.)
     if (this.duels && this.ask.mode === "full") {
       const matters = (q.down >= 3 && q.togo > 2) || (q.q >= 4 && q.clock < 180);
-      const counted = mixSeed(this.ask.seed, `his:${q.off}:${q.q}:${q.clock}:${q.down}:${q.yl}`) % 100 >= (matters ? HIS[1] : HIS[0]);
+      const counted = mixSeed(this.ask.seed, `his:${q.off}:${q.q}:${q.clock}:${q.down}:${q.yl}`) % 100 >= (matters ? HIS[1] : HIS[0]) && !(q.q >= 4 && this.lateIdle >= LATE_IDLE);
+      // (Never a last quarter without him: a few snaps there with nothing for him, and the next one is his.)
+      if (q.q >= 4) this.lateIdle = counted ? this.lateIdle + 1 : 0;
       this.game.L[this.side] = counted ? this.mine.out : this.mine.inn;
       if (counted) {
         this.simSnaps++;
@@ -417,7 +423,7 @@ export class CareerSession {
       } else play = this.coachPlay(q);
     }
     // One he never used comes on by itself late in the game.
-    if (this.waiting && q.q >= 4 && q.clock <= HEAT_LATE) this.light();
+    if (this.waiting && q.q >= 4 && q.clock <= (this.duels ? HEAT_LATE_DUEL : HEAT_LATE)) this.light();
     const down = this.make(q, off, def, play, look, seed);
     const most = Object.entries(this.out.why).sort((a, b) => b[1] - a[1])[0]?.[0] as Why | undefined;
     const sat = most ? this.satOut(this.out.n, WHY[most], this.out.first) : undefined;
