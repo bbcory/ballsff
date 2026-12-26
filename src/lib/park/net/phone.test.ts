@@ -478,7 +478,7 @@ describe("a far phone's own man", () => {
   const setup = { seed: 5, squad: testSquad(), seats: [0, 1, 2], foe: "sunday" };
   const live = () => {
     const g = new SquadGame(setup, null);
-    for (let n = 0; n < 3000 && !(g.g.sim.phase === "live" && g.g.manOf(1)!.act === "idle"); n++)
+    for (let n = 0; n < 3000 && !(g.g.sim.phase === "live" && !g.g.checking && g.g.manOf(1)!.act === "idle"); n++)
       g.step();
     expect(g.g.sim.phase).toBe("live");
     return g;
