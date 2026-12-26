@@ -134,6 +134,51 @@ const until = async (what: string, expression: string, secs: number) => {
   return false;
 };
 
+/** Everybody as himself: two phones with players of their own, the room and the game; then what Sam's phone says, bent. */
+async function men(bent: string) {
+  const tag = `men-${bent || "plain"}-`;
+  await call("Emulation.setDeviceMetricsOverride", {
+    width: 830,
+    height: 880,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await call("Page.navigate", {
+    url: `http://127.0.0.1:${port}/friends.html?phones=2&ms=${MS}&lost=${LOST}&men=1${bent ? `&bent=${bent}` : ""}`,
+  });
+  await Bun.sleep(1500);
+  await js(HELP);
+  if (
+    !(await until(
+      "the first screen",
+      "[0,1].every((k) => window.F && F(k) && [...F(k).querySelectorAll('button')].some((b) => b.textContent.includes('Make a game')))",
+      90,
+    ))
+  )
+    return;
+  await js("tap(0, 'Make a game')");
+  await js("tap(1, 'Join with a code')");
+  await until("the code", "!!F(0).querySelector('[aria-label^=\"Code\"]')", 10);
+  await Bun.sleep(400);
+  const code = await js("F(0).querySelector('[aria-label^=\"Code\"]').textContent.trim()");
+  await js(`type(1, ${JSON.stringify(String(code).toLowerCase())})`);
+  await js("tap(1, 'Join')");
+  await until("both in the room", "says(0).includes('Sam')", 12);
+  await Bun.sleep(3500);
+  await shot(`${tag}1-room`);
+  console.log("start:", await js("tap(0, 'Play')"));
+  await until("the game on both", "[0,1].every((k) => says(k).includes('SCREEN'))", 30);
+  await Bun.sleep(3000);
+  await shot(`${tag}2-game`);
+  console.log(
+    bent || "plain",
+    "| phone 1:",
+    String(await js("says(0)")).slice(0, 90),
+    "| phone 2:",
+    String(await js("says(1)")).slice(0, 90),
+  );
+}
+
 async function play(tag: string, sideways: boolean) {
   const [w, h] = sideways ? [890, 830] : [830, 880];
   await call("Emulation.setDeviceMetricsOverride", {
@@ -246,6 +291,9 @@ async function play(tag: string, sideways: boolean) {
   console.log("10.7 s after:", await js("says(0)"));
 }
 console.log(`park-online friends, ${MS} ms each way, ${LOST} lost`);
-if (WHICH !== "wide") await play("tall-", false);
-if (WHICH !== "tall") await play("wide-", true);
+if (WHICH === "men") for (const bent of ["", "high", "long", "nolook"]) await men(bent);
+else {
+  if (WHICH !== "wide") await play("tall-", false);
+  if (WHICH !== "tall") await play("wide-", true);
+}
 await stop();
