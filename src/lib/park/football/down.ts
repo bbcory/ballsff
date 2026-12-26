@@ -15,6 +15,7 @@ import type { Man, ParkPlay } from "./plays";
 /** Man coverage starts this many yards off, and the defense is this much sharper than in the big game (its `ease`): there is no line to buy anybody time. */
 const [OFF, LEAN] = [3, -4];
 const LATE = 0.35;
+const AT_BALL: [number, number, boolean] = [20.8, 1.2, false];
 /** On a blitz he starts this far off the ball: long enough to be seen coming, and thrown over. */
 const BLITZ = 1.5;
 /** The Lot is about the man with the ball and the man in front of him: just running into each other is a tackle, a move at the right moment is worth more. */
@@ -48,6 +49,8 @@ export interface ParkDownOptions {
   los: number;
   rng: Rng;
   heat: ArcadeStart;
+  /** A try for one: until the count is over the free man stands at the ball and guards nothing. */
+  easy?: boolean;
   /** How hard the defense sits on the short throw (rules.ts `sitsOn`). A person can see it: they stand closer. */
   sits?: 0 | 1 | 2;
   /** How far off his man a man in man coverage lines up, and how the engine leans (under 0: the defense is sharper). */
@@ -87,7 +90,7 @@ export class ParkDown {
     for (const e of sim.ents) {
       if (e.side !== "d") continue;
       const his = COVERS[e.role] && sim.ents.find((x) => x.side === "o" && x.role === COVERS[e.role]);
-      if (e === this.rusher) put(e, 20.8, o.look === "blitz" ? BLITZ : 4);
+      if (e === this.rusher) put(e, 20.8, o.look === "blitz" ? BLITZ : o.easy ? 1.2 : 4);
       else if (wide && his) (put(e, his.x + (his.x < 20 ? 0.6 : -0.6), his === this.snapper ? 3.5 : Math.max(2.5, his.y + (o.off5 ?? OFF)) - sits * 0.6), (e.man = his.id));
       else {
         const z = ZONE[e.role]!;
@@ -98,7 +101,7 @@ export class ParkDown {
       if (o.play.play.kind === "run") e.readAt = (e.readAt || 0.4) + LATE;
     }
     // Sitting on it, everybody in a zone plays it closer too.
-    const spot = (role: string) => { const z = ZONE[role]; return z && sits ? ([z[0], z[1] - sits * (z[2] ? 1.5 : 1), z[2]] as [number, number, boolean]) : z; };
+    const spot = (role: string) => { const z = o.easy && role === this.rusher.role ? AT_BALL : ZONE[role]; return z && sits ? ([z[0], z[1] - sits * (z[2] ? 1.5 : 1), z[2]] as [number, number, boolean]) : z; };
     sim.zoneOf = (e) => (wide && e.role !== "S1" && e.role !== this.rusher.role ? undefined : spot(e.role));
     // Who is coming, for the men who block and for the one who throws: he, and only from the count on.
     sim.rushes = (e) => e.role === this.rusher.role && this.left <= 0;

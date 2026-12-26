@@ -14,6 +14,7 @@ import { PlayField, type FieldPhase } from "@/components/rebuild/gameday/play-fi
 import { TakeoverOn } from "./takeover-on";
 import { Sideline } from "./sideline";
 import { MovesPicker, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
+import { thumbPicked } from "@/lib/rebuild/thumb-pref";
 import { GameScreen as Screen } from "@/components/rebuild/gameday/sideways";
 import { POS_LABEL } from "@/lib/rebuild/positions";
 import { LOOK_NAME, type Slot } from "@/lib/rebuild/play/design";
@@ -84,6 +85,9 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   const [picked, setPicked] = useState<Slot | null>(null);
   const [, bump] = useState(0);
   const [prefs, setPrefs] = useJumpPrefs();
+  // Swipes or buttons is asked before his first game only; after that it is in the pause menu.
+  const [askThumb] = useState(() => !!sess.arcade && sess.job !== "def" && !thumbPicked());
+  const thumb = sess.arcade && sess.job !== "def" ? <MovesPicker value={prefs.moves ?? "swipe"} onChange={(moves) => setPrefs({ moves })} /> : undefined;
   /** The last play he was on the field for. */
   const left = useRef<{ down: Beat["down"]; career: React.ComponentProps<typeof PlayField>["career"]; score: [number, number]; q: number; clock: number } | null>(null);
   const final = useRef<GameResult | null>(null);
@@ -201,7 +205,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
                 <li key={x}>{x}</li>
               ))}
             </ul>
-            {sess.arcade && !onD && <MovesPicker value={prefs.moves ?? "swipe"} onChange={(moves) => setPrefs({ moves })} />}
+            {askThumb && <MovesPicker value={prefs.moves ?? "swipe"} onChange={(moves) => setPrefs({ moves })} />}
             {job === "skill" && (
               <button type="button" role="switch" aria-checked={!!prefs.routeHelp} onClick={() => setPrefs({ routeHelp: !prefs.routeHelp })} className="mt-3 flex min-h-11 w-full items-center justify-between gap-3 rounded-lg bg-secondary px-3 py-2 text-left">
                 <span>
@@ -219,7 +223,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
               </ul>
             )}
             <div className="sticky -bottom-4 -mx-4 -mb-4 bg-surface px-4 pb-4 pt-3">
-              <button type="button" onClick={toNext} className="rb-cta w-full">
+              <button type="button" onClick={() => (askThumb && setPrefs({ moves: prefs.moves ?? "swipe" }), toNext())} className="rb-cta w-full">
                 Kick off
               </button>
             </div>
@@ -300,7 +304,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   const atLine = job === "qb" && stage === "play" && !sim.result && (sim.phase === "pre" || sim.phase === "motion");
   const redraw = () => bump((n) => n + 1);
   return (
-    <Screen team={us} leaveNote={leaveNote} className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
+    <Screen team={us} leaveNote={leaveNote} extra={thumb} className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
       <PlayField
         sim={sim}
         kit={kit}
@@ -308,6 +312,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
         locked={stage === "huddle" || stage === "sideline" || stage === "takeover" || (stage === "after" && !sim.result)}
         ready={ready}
         toGo={stage === "after" ? 0 : q.togo}
+        board={stage === "after" ? undefined : [q.score[0], q.score[1], q.down, q.togo]}
         opening={sess.reports.length === 0 && g.q === 1 && stage === "huddle" ? `${ask.seed}:${ask.us.ab}:${ask.them.ab}` : undefined}
         onPhase={setPhase}
         onResult={onResult}

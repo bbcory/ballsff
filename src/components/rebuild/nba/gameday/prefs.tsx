@@ -5,6 +5,7 @@
 import { useCallback, useState } from "react";
 import type { Amount } from "@/lib/rebuild/nba/play/franchise";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { keepThumb, thumbPref } from "@/lib/rebuild/thumb-pref";
 import { newPicture, setNewPicture } from "./look";
 import { startOver } from "./teach";
 import { SwipePicture } from "./thumb-help";
@@ -52,7 +53,7 @@ export function readHoopPrefs(): HoopPrefs {
       quarter: v.quarter === 3 || v.quarter === 5 ? v.quarter : 4,
       amount: ([2, 4, 6, 12, "crunch"] as Amount[]).includes(v.amount as Amount) ? v.amount! : START.amount,
       guide: v.guide === true,
-      moves: v.moves === "buttons" ? "buttons" : "swipe",
+      moves: thumbPref(v.moves),
     };
   } catch {
     return { ...START };
@@ -65,6 +66,7 @@ export const camPref = (): CamAngle => (cam ??= readHoopPrefs().cam);
 export function useHoopPrefs(): [HoopPrefs, (next: Partial<HoopPrefs>) => void] {
   const [p, setP] = useState(readHoopPrefs);
   const set = useCallback((next: Partial<HoopPrefs>) => {
+    if (next.moves) keepThumb(next.moves);
     setP((old) => {
       const v = { ...old, ...next };
       cam = v.cam;

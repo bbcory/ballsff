@@ -49,6 +49,8 @@ const kitOf = (pack: NbaPack, t: number): CourtKit => {
 const STEP = 1 / 60;
 /** Quiet this long and the other phone is treated as away (the computer plays for it on the host). */
 const AWAY_MS = 4000;
+/** A phone whose game hasn't moved for this long doesn't say it is here: its court is still being built. */
+const RUNS_MS = 1000;
 /** Quiet this long and you may take the win. */
 const GONE_MS = 30000;
 
@@ -104,6 +106,8 @@ export function NbaOnlineMatch({ room, pack, transport, onDone, onScore, onClose
   say.current = onScore;
   const heard = useRef(Date.now());
   const quietRef = useRef(0);
+  /** When this phone's game last moved. */
+  const ran = useRef(0);
 
   useEffect(() => {
     const { sim, hostLink, guestLink } = game;
@@ -122,7 +126,9 @@ export function NbaOnlineMatch({ room, pack, transport, onDone, onScore, onClose
     });
     transport.send("hello", 0);
     const beat = window.setInterval(() => {
-      transport.send("p", 0);
+      // (The court is built off the frame, so the page is awake long before anybody can play on it: until then the far
+      // phone has the computer play for him. A page put away has no frames either, and says what it always said.)
+      if (document.visibilityState !== "visible" || Date.now() - ran.current < RUNS_MS) transport.send("p", 0);
       say.current?.([sim.score[0], sim.score[1]]);
       if (hostLink) keep(room.id, sim);
       const gap = Date.now() - heard.current;
@@ -172,6 +178,7 @@ export function NbaOnlineMatch({ room, pack, transport, onDone, onScore, onClose
       kits: [kitOf(pack, room.teams[0]), kitOf(pack, room.teams[1] ?? 0)],
       final: () => finalBox.current ?? sim.final(),
       frame(dt) {
+        ran.current = Date.now();
         if (hostLink) {
           acc += dt;
           let n = 0;

@@ -6,16 +6,24 @@
  * `LotFootball` is the part a page mounts (behind its own switch): it sets the Lot as the field, plays one team after another and
  * remembers who he has beaten (lib/park/football/lot/kept.ts).
  */
+import { X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { kitFor, kitForDefense } from "@/components/rebuild/gameday/draw";
+import { footballOutfits } from "@/components/park/clothes/football-outfits";
+import { useDressed } from "@/components/park/clothes/in-game";
+import { myOutfit } from "@/components/park/clothes/mine";
+import { PlayPicker } from "@/components/park/menu/play-pic";
+import { loadStreet } from "@/components/park/clothes/wear";
 import { PlayField } from "@/components/rebuild/gameday/play-field";
 import { GameScreen as Screen, usePause } from "@/components/rebuild/gameday/sideways";
+import { heroLook } from "@/lib/career/hero-look";
 import { setParkField } from "@/lib/park/field";
 import { LotGame, type LotCall, type LotDown } from "@/lib/park/football/lot/game";
 import { countLot, nextLotTeam, phone } from "@/lib/park/football/lot/kept";
 import type { ParkPlay } from "@/lib/park/football/plays";
-import type { FootRules } from "@/lib/park/football/rules";
-import type { Player, Team } from "@/lib/rebuild/types";
+import { TRY, type FootRules } from "@/lib/park/football/rules";
+import type { LotYou } from "@/lib/park/football/you";
+import type { Team } from "@/lib/rebuild/types";
 
 const US = { name: "Your five", nick: "You", ab: "YOU", c: "#1d5fd0", c2: "#f4f5f7" };
 type Stage = "call" | "play" | "after" | "try" | "over";
@@ -23,20 +31,57 @@ type Stage = "call" | "play" | "after" | "try" | "over";
 const BEAT = 1000;
 const HINT = 2000;
 
-export function LotFootball({ team, seed, me, onLeave, lite, rules }: { /** The team he starts against. */ team: string; seed: number; /** His own football player; left out, a stand-in. */ me?: Player | undefined; /** Out of the game: back to the teams. */ onLeave: () => void; lite?: boolean | undefined; /** Left out: the Lot's own (first to 26). */ rules?: FootRules | undefined }) {
+export function LotFootball({ team, seed, me, onLeave, lite, rules }: { /** The team he starts against. */ team: string; seed: number; /** His own football player; left out, a stand-in. */ me?: LotYou | undefined; /** Out of the game: back to the teams. */ onLeave: () => void; lite?: boolean | undefined; /** Left out: the Lot's own (first to 26). */ rules?: FootRules | undefined }) {
   const [at, setAt] = useState({ team, n: 0 });
   // The football stage asks which field when it makes its arena; with none it builds the stadium.
   useMemo(() => setParkField("lot", !!lite), [lite]);
   useEffect(() => () => setParkField(null), []);
+  // The clothes come down while he picks a team (useParkClothes on that page). If they aren't there yet, wait for them a moment:
+  // a game that starts without them is played in pads and helmets to its end.
+  const [dressed, setDressed] = useState(false);
+  useEffect(() => {
+    let on = true;
+    const done = () => on && setDressed(true);
+    void Promise.race([Promise.all([loadStreet(1), loadStreet(2)]), new Promise((ok) => setTimeout(ok, 5000))]).then(done, done);
+    return () => void (on = false);
+  }, []);
+  // Until the field is there the screen says so (it was plain black), and offers the way back when it takes too long.
+  const [field, setField] = useState<"wait" | "late" | "there">("wait");
+  useEffect(() => {
+    if (!dressed) return;
+    let on = true;
+    const there = () => window.setTimeout(() => on && setField("there"), 500);
+    void import("@/components/rebuild/gameday/stage3d").then((m) => m.stageReady()).then(there, there);
+    const late = window.setTimeout(() => on && setField((f) => (f === "wait" ? "late" : f)), 12_000);
+    return () => (window.clearTimeout(late), void (on = false));
+  }, [dressed]);
   return (
     <Screen team={US as unknown as Team} leaveNote="This game isn't kept." className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
-      <Game key={`${at.team}:${at.n}`} team={at.team} seed={seed + at.n * 7919} me={me} rules={rules} onLeave={onLeave} onAgain={() => setAt((a) => ({ ...a, n: a.n + 1 }))} onNext={(id) => setAt((a) => ({ team: id, n: a.n + 1 }))} />
+      {dressed && <Game key={`${at.team}:${at.n}`} team={at.team} seed={seed + at.n * 7919} me={me} rules={rules} onLeave={onLeave} onAgain={() => setAt((a) => ({ ...a, n: a.n + 1 }))} onNext={(id) => setAt((a) => ({ team: id, n: a.n + 1 }))} />}
+      {field !== "there" && (
+        <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-background text-center" role="status">
+          <p className="animate-pulse font-display text-3xl">Loading the field…</p>
+          {field === "late" && (
+            <>
+              <p className="max-w-xs text-[13px] text-muted-foreground">This is taking longer than it should.</p>
+              <button type="button" onClick={onLeave} className="min-h-11 rounded-2xl border border-border px-5 font-bold">
+                Go back
+              </button>
+            </>
+          )}
+        </div>
+      )}
     </Screen>
   );
 }
 
-function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: string; seed: number; me?: Player | undefined; rules?: FootRules | undefined; onLeave: () => void; onAgain: () => void; onNext: (team: string) => void }) {
+function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: string; seed: number; me?: LotYou | undefined; rules?: FootRules | undefined; onLeave: () => void; onAgain: () => void; onNext: (team: string) => void }) {
   const game = useMemo(() => new LotGame(team, seed, me, 0, rules), [team, seed, me, rules]);
+  // Street clothes (Park menu's): his own outfit, his four in his color, the other five in theirs. Late clothes mean pads all game.
+  useDressed(() => footballOutfits(team, [game.me, ...game.mates].map((p) => ({ id: p.id })), myOutfit(), game.me.id), seed);
+  /** His career face and hair, where he has them (the stand-in has none). */
+  const looks = useMemo(() => (me?.look ? { [me.id]: { skin: me.look.skin, hair: me.look.hair, hero: heroLook(me.look) } } : undefined), [me]);
+  const ink = useMemo(() => myOutfit().topA, []);
   const [stage, setStage] = useState<Stage>("call");
   const [now, setNow] = useState<LotDown | null>(null);
   /** Who throws when it is his team's ball: kept from play to play, his to change. */
@@ -107,6 +152,12 @@ function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: strin
         <i className="h-2.5 w-2.5 rounded-full bg-primary" />
         <i className="h-2.5 w-2.5 rounded-full bg-primary" />
       </span>
+      {/* (Where football's other screens have it: the right end of the score.) */}
+      {stage !== "over" && (
+        <button type="button" onClick={pause} aria-label="Pause" className="pointer-events-auto -my-1 -mr-3 flex h-8 w-9 items-center justify-center border-l border-border text-muted-foreground">
+          <X className="h-4 w-4" />
+        </button>
+      )}
     </div>
   );
   const big = "min-h-12 rounded-2xl px-6 font-bold";
@@ -141,7 +192,7 @@ function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: strin
           {([1, 2] as const).map((n) => (
             <button key={n} type="button" onClick={() => (game.tryFor(n), setStage("call"))} className="h-14 border border-border bg-background px-3 text-left active:bg-muted">
               <b className="block text-[15px]">{n === 1 ? "One more" : "Two more"}</b>
-              <span className="text-[12px] text-muted-foreground">{n === 1 ? "From the 3" : "From the 10"}</span>
+              <span className="text-[12px] text-muted-foreground">From the {TRY[n]}</span>
             </button>
           ))}
         </div>
@@ -149,16 +200,12 @@ function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: strin
     ) : stage === "call" && game.ours ? (
       <Card>
         {/* One row, low: his own man stands just above it. */}
-        <div className="grid grid-cols-[repeat(4,1fr)_auto] gap-2">
-          {game.plays.map((p) => (
-            <button key={p.id} type="button" onClick={() => lineUp({ play: p.id, mine })} aria-label={p.name} className="flex h-16 items-center gap-2 border border-border bg-background px-2 text-left active:bg-muted">
-              <Routes id={p.id} />
-              <b className="font-display text-2xl leading-none">{p.name}</b>
-            </button>
-          ))}
-          <div className="flex h-16 flex-col justify-between text-[12px]">
+        <div className="grid grid-cols-[1fr_auto] gap-2">
+          {/* Park menu's: four small fields drawn from the plays themselves, his own line in his outfit's color. */}
+          <PlayPicker plays={game.plays} me={(p) => (mine && p.id !== "pitch" ? "QB" : "SLOT")} color={ink} onPick={(id) => lineUp({ play: id, mine })} />
+          <div className="flex h-[70px] flex-col justify-between text-[12px]">
             {([true, false] as const).map((v) => (
-              <button key={String(v)} type="button" onClick={() => setMine(v)} aria-pressed={mine === v} className={`h-[30px] border px-2 text-left font-semibold ${mine === v ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}>
+              <button key={String(v)} type="button" onClick={() => setMine(v)} aria-pressed={mine === v} className={`h-[33px] border px-2 text-left font-semibold ${mine === v ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}>
                 {v ? "You throw" : `${game.mates[0]!.n} throws`}
               </button>
             ))}
@@ -183,7 +230,7 @@ function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: strin
         top={null}
         panel={null}
         board={[g.score[0], g.score[1], stage === "play" && !g.tryFor ? g.down : 0, stage === "play" ? game.need : 0]}
-        career={calling ? { me: game.me.id, job: mine ? "qb" : "skill", step: () => peek?.step(), idle: () => false } : now ? { me: game.me.id, job: now.job, step: () => game.step(), idle: () => false } : undefined}
+        career={calling ? { me: game.me.id, job: mine ? "qb" : "skill", step: () => peek?.step(), idle: () => false, looks } : now ? { me: game.me.id, job: now.job, step: () => game.step(), idle: () => false, looks } : undefined}
         onFrame={() => {
           // The count: two lights over the ball. When both are out he may come (and the passer may run).
           const el = lights.current, d = game.now?.down;
@@ -201,11 +248,6 @@ function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: strin
       )}
       {/* (Not in the field's own bottom slot: the camera lifts the line clear of whatever is there, and a card this tall lifts it off the field.) */}
       {panel && <div className={`pointer-events-none absolute inset-x-0 bottom-0 z-20 ${stage === "over" ? "top-0" : ""}`}>{panel}</div>}
-      {stage !== "over" && (
-        <button type="button" onClick={pause} className="absolute left-2 top-2 z-30 h-9 rounded-full border border-border bg-background/80 px-3 text-[12px] font-semibold">
-          Leave
-        </button>
-      )}
     </>
   );
 }
@@ -214,19 +256,3 @@ function Card({ children }: { children: React.ReactNode }) {
   return <div className="pointer-events-auto mx-auto mb-1 w-[min(700px,97%)] border border-border bg-background/90 p-2">{children}</div>;
 }
 
-/** A play as its three lines, the way it would be drawn in the dirt (lib/park/football/plays.ts): the line at the bottom, the goal up. */
-const DRAWN: Record<ParkPlay["id"], string[]> = {
-  cross: ["M6 30 V21 L26 17", "M34 30 V14 L14 10", "M28 30 V26 L20 23"],
-  deep: ["M5 30 V5", "M35 30 V10 L28 3", "M28 30 V14"],
-  flood: ["M28 30 V14 L37 12", "M33 30 V5", "M8 30 V21 L30 18"],
-  pitch: ["M23 34 Q30 34 36 26 V8", "M9 30 V20", "M33 30 V22"],
-};
-function Routes({ id }: { id: ParkPlay["id"] }) {
-  return (
-    <svg viewBox="0 0 40 36" className="h-11 w-11 shrink-0 text-foreground" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      {DRAWN[id].map((d, i) => (
-        <path key={d} d={d} opacity={i === 0 ? 1 : 0.5} />
-      ))}
-    </svg>
-  );
-}
