@@ -247,7 +247,7 @@ export function PlayField({
    * his own feet and a CUT button, the ball is snapped for him once `ready` is true, and the run controls only
    * appear when the ball is his. Left out, nothing on this screen changes.
    */
-  career?: { me: string; /** Painted on the ground under him while his takeover is on (career/takeover.tsx). */ under?: { key: string; canvas: HTMLCanvasElement; color: string } | undefined; /** The move he makes of it, on the snap it comes on for (comes-on.ts). */ comes?: string | undefined; /** That move on its own, the camera on him, before the play card comes up. */ star?: boolean | undefined; job: "qb" | "skill" | "def"; step: () => void; /** Arcade: nothing the person does matters any more this down, so it is hurried along. */ idle?: (() => boolean) | undefined; /** Which version of each move a player uses (stage3d.ts `anims`). */ anims?: Record<string, Partial<Record<string, string>>> | undefined; /** What players wear beyond the kit, by player id (gear3d.ts). */ gear?: Record<string, Record<string, string>> | undefined; /** Created players' own skin and hair, by player id. */ looks?: Record<string, HeadLook> | undefined } | undefined;
+  career?: { me: string; /** Painted on the ground under him while his takeover is on (career/takeover.tsx). */ under?: { key: string; canvas: HTMLCanvasElement; color: string } | undefined; /** The move he makes of it, on the snap it comes on for (comes-on.ts). */ comes?: string | undefined; /** That move on its own, the camera on him, before the play card comes up. */ star?: boolean | undefined; job: "qb" | "skill" | "def"; step: () => void; /** Arcade: nothing the person does matters any more this down, so it is hurried along. */ idle?: (() => boolean) | undefined; /** Which version of each move a player uses (stage3d.ts `anims`). */ anims?: Record<string, Partial<Record<string, string>>> | undefined; /** What players wear beyond the kit, by player id (gear3d.ts). */ gear?: Record<string, Record<string, string>> | undefined; /** Created players' own skin and hair, by player id. */ looks?: Record<string, HeadLook> | undefined; /** His own camera, laid over the field's (Park: close behind him, the man he is against in front). */ cam?: ((sim: PlaySim, want: CamWant) => Partial<CamWant> | undefined) | undefined } | undefined;
   /** The down being played. A new object = a new down. */
   sim: PlaySim | null;
   kit: Kit;
@@ -837,6 +837,7 @@ export function PlayField({
         else if (cm && s.phase === "live") Object.assign(want, { fx: cm.x, fy: Math.max(s.qb.y + 3, cm.y - 2), pan: 0.8 });
         // Somebody else has it: he has a block to throw, so keep him and the man he's after in the picture.
         else if (cm && s.phase === "run" && !ballMine(s)) Object.assign(want, { fx: cm.x * 0.6 + s.ball.x * 0.4, fy: Math.min(cm.y - 1, s.ball.y + 6), back: want.back + 3, height: want.height + 5, pan: 0.8 });
+        Object.assign(want, cb.current.career?.cam?.(s, want));
         // A new down opens on a high, wide shot off to one side and settles in behind your team.
         // (Not when the play on the same down changed: that flew the camera in from the stands on every tap of the sheet.)
         const was = camSim.current;

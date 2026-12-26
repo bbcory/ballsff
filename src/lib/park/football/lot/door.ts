@@ -156,6 +156,10 @@ export class LotDoor {
     // (Their ball and nobody lined up yet: the wait is his to choose in, or the computer's short one.)
     if (k === 1 && this.stage === "call" && !this.game.ours) this.left = this.two ? LOT_CLOCK.choose : Math.min(this.left, LOT_CLOCK.theirs);
   }
+  /** Without the ball: cover a man (the usual), or `rush` true, guard the middle and go after the count. From the next down. */
+  guard(k: number, rush: boolean) {
+    if (k === 0 || k === 1) this.game.rush[k] = rush;
+  }
   /** Between plays, his team's ball: the play and who throws. */
   call(k: number, play: ParkPlay["id"], mine: boolean) {
     if (this.stage !== "call" || k !== this.caller || (k !== 0 && k !== 1) || !this.on[k] || !PLAYS.includes(play)) return false;
