@@ -59,9 +59,9 @@ export const FEEL = {
    * At the far end each point over the first number is worth less: this much of what it gives him anyway (0.45 a point, sim.ts rebound) comes off. Never
    * as much as that, or a better rebounder would get fewer (he did, Dec 26).
    */
-  crowded: [80, 0.25],
+  crowded: [80, 0.05],
   /** How high he gets for one, above the first number (feet), counts this much: what kept the best season on the boards near eighteen a game is his legs, not his rating. */
-  hang: [2.2, 0.3],
+  hang: [1.5, 0.15],
   /** And what going up in time for one is worth, for everybody in such a game (it was made for a game nobody has a career in). */
   up: 0.45,
   /**
