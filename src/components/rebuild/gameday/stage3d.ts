@@ -4670,8 +4670,12 @@ export class Stage {
         // (Career, as a receiver: only his own ring. Whether the others are open is the quarterback's business.)
         if (o.me && o.me !== sim.qb.id && r.id !== o.me) continue;
         const ring = sim.rings[r.id] ?? 1;
-        const R = 1.9 + (ring === 2 ? Math.sin(o.clock * 7) * 0.12 : 0);
-        if (ring === 2) this.ring(r.x, r.y, R * 0.95, RING_COL[ring], 0.28, true);
+        // (The passer's windows: a man who has just won his cut. The ring bursts out for a beat and stays full while it is open.)
+        const won = ring === 2 ? sim.field?.cuts.get(r.id) : undefined;
+        const pop = won ? Math.max(0, 1 - (sim.t - won.at) / 0.3) : 0;
+        const R = 1.9 + (ring === 2 ? Math.sin(o.clock * 7) * 0.12 : 0) + (won ? 0.5 + pop * 1.6 : 0);
+        if (won) this.ring(r.x, r.y, R + 0.7 + pop, 0xffffff, 0.5 + pop * 0.45);
+        if (ring === 2) this.ring(r.x, r.y, R * 0.95, RING_COL[ring], won ? 0.5 : 0.28, true);
         this.ring(r.x, r.y, R, RING_COL[ring], ring === 0 ? 0.6 : 0.95);
       }
     }

@@ -187,6 +187,8 @@ export interface Ball {
      * there and plays the ball can still take it away).
      */
     promise?: number;
+    /** The passer's windows (duel-field.ts): the most this ball can be worth, and how often the nearest defender takes it. */
+    lid?: readonly [number, number];
     /** Free aim only: how well it was placed (2 = perfect, 1 = good, 0 = not). */
     place?: number;
   };
@@ -2228,6 +2230,8 @@ export class PlaySim {
     const promise = this.field ? this.field.promise(r.id, this.t, promise0, this.ents.some((d) => d.man === r.id)) : promise0;
     const hang = this.oo?.me === r.id ? DUEL.air : 0.25;
     this.ball.air = { x0: qb.x, y0: qb.y, x1: tx, y1: ty, t: 0, dur: Math.max(hang, d2 / v), peak: peak + Math.max(0, hang - Math.max(0.25, d2 / v)) * 3, to: r.id, kind, promise, ...(free ? { place } : {}) };
+    const lid = this.field?.lid(r.id, this.t, this.ents.some((d) => d.man === r.id));
+    if (lid) this.ball.air.lid = lid;
     this.ball.held = null;
     this.early = { o: 0, d: 0 };
     this.phase = "air";
@@ -2392,6 +2396,7 @@ export class PlaySim {
     if (this.field) {
       const fx = (said = x + this.field.lean(d.id, e.y, this.t));
       read = this.field.cut(e.id, d.id, fx > BREAK.big ? 2 : fx > BREAK.win ? 1 : fx > BREAK.even ? 0 : -1, this.t, this.o.rng.next());
+      if (read > 0) this.events.push("window");
     }
     if (x > BREAK.big) beat = 0.55 + Math.min(0.25, (x - BREAK.big) * 0.25);
     else if (x > BREAK.win) beat = 0.3 + ((x - BREAK.win) / (BREAK.big - BREAK.win)) * 0.2;
@@ -4292,6 +4297,11 @@ export class PlaySim {
     // (Only for a throw that gets there quickly. A ball that hangs for two seconds was let go on a guess.)
     const promise = mine || sat ? 0 : air.place !== undefined ? Math.min((PLACED[place] as readonly [number, number])[contested ? 0 : 1], this.field ? (air.promise ?? 1) : 1) : dR > 1.6 ? 0 : (air.promise ?? 0) * clamp((2.3 - air.dur) / 0.4, 0, 1);
     p = Math.max(p, promise);
+    // (The passer's windows: a ball that left outside one is held down, and now and then it is the corner's.)
+    if (this.field && air.lid && !mine) {
+      if (d && dD < 2.5 && !gd && rng.next() < air.lid[1]) return this.pickedOff(d, base);
+      p = Math.min(p, air.lid[0]);
+    }
     if (way === 1 && contested) p += clamp(0.12 + (A(r.p, "cit", 68) - 75) * 0.005, 0.04, 0.24);
     if (way === 2) p -= (contested ? 0.16 : 0.03) * (perfect ? 0.5 : 1);
     // Receiver against corner: the catch is his thumb's too. Read right and in time it is one, whatever the dice would say (duel.ts).

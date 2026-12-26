@@ -11,8 +11,9 @@ import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
 import { botRun, botStep, cpuCarry, type PlayResult } from "@/lib/rebuild/play/sim";
 import type { Player } from "@/lib/rebuild/types";
 import { FootFree } from "../brain/free";
-import { footballCrew, footballLineup } from "../brain/men";
-import { cornerLine, receiverLine } from "./against";
+import { CORNERS, footballCrew, footballLineup } from "../brain/men";
+import { HABITS } from "@/lib/rebuild/play/duel-field";
+import { CORNER_SAYS, cornerLine, receiverLine } from "./against";
 import { deuceThrows } from "./deuce";
 import { callLook, FootBrain, matters, mindOf } from "../brain/mind";
 import { FootPasser } from "../brain/passer";
@@ -25,6 +26,11 @@ import { footballTeam, type FootballTeam } from "../teams";
 /** What he is this down. (The field screen's own three: components/rebuild/gameday/play-field `career.job`.) */
 /** How often one of his receivers wins his cut when he throws (duel-field.ts `base`): set so that about one window opens a down. */
 const CUTS = 1.5;
+/**
+ * The one switch for both: receiver against corner (the engine's oneOnOne) and the passer's windows (duel-field.ts). False, a down at the
+ * Lot is free football again: everybody runs, covers and throws as before either was there, and neither rolls any dice.
+ */
+export const LOT_DUELS = true;
 export type LotJob = "qb" | "skill" | "def";
 export interface LotCall {
   play: ParkPlay["id"];
@@ -214,11 +220,13 @@ export class LotGame {
     // And a person who covers a man has that man to stop, one on one (the corner's side of the same thing).
     const holds = covers ? (theirs ? me : him) : undefined;
     // (Person against person: until the engine's one-on-one takes a person at both ends, the two play it as plain cover.)
-    const duel = two ? undefined : meets ? { me: meets[0].id, seen: this.seen[meets[1]] } : holds && play.id !== "pitch" ? { me: holds.id, seen: [], guard: true } : undefined;
+    const duel = two || !LOT_DUELS ? undefined : meets ? { me: meets[0].id, seen: this.seen[meets[1]] } : holds && play.id !== "pitch" ? { me: holds.id, seen: [], guard: true } : undefined;
     const down = new ParkDown({ off: lineups[theirs ? 1 : 0], def: lineups[theirs ? 0 : 1], play, look, men: g.rules.men, count: g.rules.count, los: g.yl, rng: makeRng(mixSeed(this.seed, `d${g.snaps}`)), heat: { o: g.heat[g.poss], d: g.heat[theirs ? 0 : 1] }, sits: sitsOn(g), easy: g.tryFor === 1, duel });
     const { sim } = down;
     // He throws: every receiver's cut is a window he has to hit, and the free man goes with his eyes (rebuild/play/duel-field.ts).
-    if (mine) sim.readBreaks({ base: CUTS });
+    // (Their corners have a way of their own, the same all game: it is said before the snap.)
+    const way = CORNERS[this.team.id];
+    if (mine && LOT_DUELS) sim.readBreaks({ base: CUTS, ...(way ? { habits: Object.fromEntries(sim.ents.filter((e) => e.side === "d").map((e) => [e.id, HABITS[way]])) } : {}) });
     const job: LotJob = theirs ? "def" : mine ? "qb" : "skill";
     // Whoever defends has one man of the five: a person his own (a corner, or the free man if he chose that), the computer's head the free man.
     const guard = theirs ? me : him;
@@ -242,7 +250,7 @@ export class LotGame {
     this.free = theirs || him ? null : new FootFree(this.brain.mind, eyes);
     const [against, against1] = [facing(me, job), facing(him, job1)];
     const versus = against ? `${against.n} ${against.j}. ${against.line}` : "";
-    const task = theirs ? (against ? `You have ${versus}` : look === "blitz" ? "You're coming. Go and get him." : "Guard the middle. After two lights, go and get him.") : against ? `${TASK[play.id]} On you: ${versus}` : mine ? `${play.name}. Find the open man.` : TASK[play.id];
+    const task = theirs ? (against ? `You have ${versus}` : look === "blitz" ? "You're coming. Go and get him." : "Guard the middle. After two lights, go and get him.") : against ? `${TASK[play.id]} On you: ${versus}` : mine ? (way && LOT_DUELS ? CORNER_SAYS[way] : `${play.name}. Find the open man.`) : TASK[play.id];
     const v1 = against1 ? `${against1.n} ${against1.j}. ${against1.line}` : "";
     const task1 = !job1 ? undefined : job1 === "def" ? (v1 ? `You have ${v1}` : "Cover your man.") : v1 ? `${TASK[play.id]} On you: ${v1}` : job1 === "qb" ? `${play.name}. Find the open man.` : TASK[play.id];
     return (this.now = { down, job, theirs, play, look, task, task1, job1, against, against1 });
