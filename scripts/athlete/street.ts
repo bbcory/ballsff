@@ -34,7 +34,7 @@ if (KIND === "clip" && q.has("find")) {
     let saw = 0;
     while (!g.over && s.n < 36000) {
       th.press(); g.step();
-      for (const e of s.events.slice(saw)) { if (new RegExp(q.get("re")!).test(e.k === "down" && e.slide ? "slide" : e.k === "block" && (s.ents[e.by].pl.a.blk >= 80 || s.n < s.arc.fire[s.ents[e.by].team]) && e.how === "swat" ? "fence" : "-")) found.push(`seed=${sd}&foe=${foe} ${(e.n / 60).toFixed(0)}s ${e.k}`); const f = fin.see(e, s.ents, () => true, true, e.k === "gather" && s.n < s.arc.fire[s.ents[e.e].team]); if (f && new RegExp(q.get("re")!).test(f.id)) found.push(`seed=${sd}&foe=${foe} ${(e.n / 60).toFixed(0)}s ${f.id} ${s.ents[e.e].shot.read.dist.toFixed(0)}ft`); }
+      for (const e of s.events.slice(saw)) { if (new RegExp(q.get("re")!).test(e.k === "down" && e.slide ? "slide" : e.k === "block" && (s.ents[e.by].pl.a.blk >= 80 || s.n < s.arc.fire[s.ents[e.by].team]) && e.how === "swat" ? "fence" : "-")) found.push(`seed=${sd}&foe=${foe} ${(e.n / 60).toFixed(0)}s ${e.k}`); const f = fin.see(e, s.ents, () => true, true, e.k === "gather" && s.n < s.arc.fire[s.ents[e.e].team]); if (f && new RegExp(q.get("re")!).test(f.id)) found.push(`seed=${sd}&foe=${foe} ${(e.n / 60).toFixed(0)}s ${f.id} ${(s.ents[e.e].shot?.read.dist ?? 0).toFixed(0)}ft`); }
       saw = s.events.length;
     }
     await new Promise((ok) => setTimeout(ok));
@@ -113,6 +113,9 @@ for (let f = 0; f < num("s", 600) * 60 && over < N * GAP + 2; f++) {
   const due = rows.filter((r) => r.shots.length < N && (f - r.f0) % GAP === 0);
   if (KIND !== "off" || over || f < 5 || s.score.some((x) => x >= 17)) court.frame(s, kits as never, 1 / 60, s.handler()?.i ?? 0, due.length > 0);
   { const b = c3.ball?.position, p = (window as any).at_; if (b && p && s.n > 60) { const d = b.distanceTo(p) * 12; if (d > ((window as any).most_?.in ?? 0) && (s as any).park.check) (window as any).most_ = { in: +d.toFixed(1), sec: +(s.n / 60).toFixed(2), given: (s as any).park.check.given, t: (s as any).park.check.t, st: s.ball.state }; } (window as any).at_ = b?.clone(); }
+  // (How far the ball is from his nearer hand, inches, on every step from when he starts until it is through.)
+  if (KIND === "clip") for (const r of rows) if (r.i >= 0 && f - r.f0 < 60 && s.ball.state === "held" && s.ball.holder === r.i) ((window as any).inHand ??= []).push(+(Math.min(...[0, 1].map((h) => c3.rigs[r.i].palmAt(h, new THREE.Vector3()).distanceTo(c3.ball.position))) * 12).toFixed(0));
+  if (KIND === "clip") for (const r of rows) if (r.i >= 0 && f - r.f0 < 14) { const e = s.ents[r.i]!, g = c3.rigs[r.i]; ((window as any).rise ??= []).push([f - r.f0, "z", e.z.toFixed(2), "up", g.up.toFixed(2), "hand", g.palmAt(1, new THREE.Vector3()).y.toFixed(2), g.palmAt(0, new THREE.Vector3()).y.toFixed(2), "ball", c3.ball.position.y.toFixed(2), "his", g.ballPos.y.toFixed(2), "K", g.ballK.toFixed(2), "clip", (g.shotF ?? 0).toFixed(1), "t", e.shot ? `${e.shot.t}/${e.shot.lift.toFixed(0)}/${e.shot.ideal}` : "-", "hold", String(g.ath.holding())].join(" ")); }
   for (const r of due) {
     if (r.i < 0) { r.shots.push(KIND === "ck" && q.has("close") ? await createImageBitmap(cv, PW * BIG / 2 - 320, PH * BIG - 480, 640, 480, { resizeWidth: 640, resizeHeight: 296 }) : await createImageBitmap(cv, 0, 0, PW * BIG, PH * BIG, { resizeWidth: 640, resizeHeight: 296 })); r.on.push(s.ents.map((_, i) => c3.rigs[i].ath?.playing || c3.rigs[i].walks || "-").join(" ")); continue; }
     const v = new THREE.Vector3().copy(c3.rigs[r.i].root.position).setY(KIND === "clip" || KIND === "block" || KIND === "five" ? c3.rigs[r.i].root.position.y + 4 : 3.4).project(c3.cam);
@@ -141,5 +144,5 @@ for (const r of rows) {
   y += Math.ceil(r.shots.length / per) * h;
 }
 if (q.get("save")) await fetch(`/shot?name=work/${q.get("save")}`, { method: "POST", body: await new Promise<Blob>((ok) => out.toBlob((x) => ok(x!))) });
-(window as any).street = { most: (window as any).most_, ball: [s.ball.state, s.ball.holder], going: s.ents.map((e, i) => [Math.round(c3.rigs[i].going), +e.vx.toFixed(1), +e.vy.toFixed(1), e.jump, e.z]), count, secs: s.n / 60, score: s.score, over: g.over, rows: rows.length };
+(window as any).street = { inHand: (window as any).inHand, most: (window as any).most_, ball: [s.ball.state, s.ball.holder], going: s.ents.map((e, i) => [Math.round(c3.rigs[i].going), +e.vx.toFixed(1), +e.vy.toFixed(1), e.jump, e.z]), count, secs: s.n / 60, score: s.score, over: g.over, rows: rows.length };
 document.title = "done";

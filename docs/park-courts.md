@@ -349,3 +349,11 @@ roof with its trusses, lamps and their halos. `leaveOut(material, cut)` in kit.t
 already has (no draws added: 85 in one picture, 88 in play, as before), `People.between(lo, hi)` does it for the
 crowd, `Hoops.noStruts(end, on)` for the boards. The room asks where the camera is once a frame (`Gym.seen`). Seen:
 from behind each end wall and from above the trusses, full and lighter build. Not seen: a change of ends moving.
+
+### The Sand's second pass (Dec 26)
+The field between the goal lines is darker and damp (watered so it holds), so the men stand out against it; a pennant
+on every net post, red and blue turn about; three more palms close to the sea-side net, whose shade lies out on the
+field; the boat is drawn in to a point at both ends with a pale rail and its keel, and it and the log throw shade.
+Whole frame with 22 men: 99 draws, 419k triangles (7k more than before; about 266k with 14 men in one plain picture,
+worked out, not measured again). Seen: the short-field picture, from the side, the boat close up. Not seen: the
+touchdown picture, upright, lighter build, anything moving.

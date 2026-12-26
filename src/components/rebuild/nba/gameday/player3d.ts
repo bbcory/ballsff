@@ -2695,10 +2695,13 @@ export class Rig {
       if (snap || !arcadeMoves()) this.airLeft = 0;
       else {
         if (fell > 0.6) this.airLeft += fell;
+        // (And the other way: a lob becomes his in the middle of a jump, so the game has him a foot and a half higher from one step to the next, and
+        // the ball, still where it was, would be left behind under his hands. He is seen to get up there.)
+        else if (fell < -0.6 && e.shot) this.airLeft += fell + 0.25;
         this.airLeft *= Math.exp(-dt * 14);
-        if (this.airLeft < 0.02) this.airLeft = 0;
+        if (Math.abs(this.airLeft) < 0.02) this.airLeft = 0;
       }
-      this.up = e.z + this.airLeft;
+      this.up = Math.max(0, e.z + this.airLeft);
       this.rimHold = null;
       const k = snap ? 0 : Math.exp(-dt * 5);
       this.slipX *= k;
