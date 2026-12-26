@@ -24,6 +24,7 @@ import { boards, bursts, FEEL, firstStep, handles, hisDefense, hisShot, hangs, n
 import { roomy } from "./glass";
 import { canGlass, caughtHow, type Caught, chaserOf, cpuChase, dived, glassAt, leapAt, lobHang, offGlass, reachFor, STUNT, stunting, trailer } from "./stunts";
 import { askStep, goesOut, STOP, stopFor, Stops, type StopWhy } from "./stops";
+import { callOf, isPerfect, type Call } from "./call";
 import { FLOW, flowing, getBack, giveOver, hurrying, leak, outPass, outStep, runOut, stopBall, takeOut, workIt } from "./flow";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
 import { Park, parkAfter, parkAir, parkBall, parkCheck, parkSlam, parkDefense, parkIn, parkOffense, parkPin, parkPts, parkSteer, parkUnturn, type ParkRules } from "@/lib/park/game/rules";
@@ -193,6 +194,8 @@ export interface Flight {
   swish: boolean;
   /** An air ball never touches the rim. */
   air: boolean;
+  /** Arcade: let go on the very step (call.ts). */
+  perfect?: boolean;
   shooter: number;
   three: boolean;
   kind: ShotKind;
@@ -230,8 +233,8 @@ export interface Ball {
 
 export type Ev =
   | { k: "gather"; n: number; e: number; kind: ShotKind }
-  | { k: "release"; n: number; e: number; grade: Grade; err: number; delta: number; chance: number; base: number; kind: ShotKind; three: boolean; dist: number; auto: boolean }
-  | { k: "make"; n: number; e: number; pts: number; swish: boolean; kind: ShotKind; grade: Grade; oop?: boolean; glass?: boolean; over?: number }
+  | { k: "release"; n: number; e: number; grade: Grade; err: number; delta: number; chance: number; base: number; kind: ShotKind; three: boolean; dist: number; auto: boolean; /** Park: let go on the very step. It goes in. */ perfect?: boolean }
+  | { k: "make"; n: number; e: number; pts: number; swish: boolean; kind: ShotKind; grade: Grade; oop?: boolean; glass?: boolean; over?: number; /** Arcade: what kind it was, and over whom a dunk went down (call.ts). */ call?: Call; under?: number }
   | { k: "miss"; n: number; e: number; air: boolean; kind: ShotKind }
   | { k: "bounce"; n: number; v: number }
   | { k: "pass"; n: number; e: number; to: number; lob?: boolean }
@@ -1691,6 +1694,9 @@ export class HoopSim {
     let make = !!s.sure || r[0] < chance;
     // (Park: a dunk nobody does anything about goes in.)
     if (this.park && s.kind === "dunk" && parkSlam(this, e, hand?.by ?? null)) make = true;
+    // (And a jump shot let go on the very step: the word means something there.)
+    const perfect = !!this.arc && isPerfect(s.kind, s.auto, tm.err, read.dist);
+    if (this.park && perfect) make = true;
     // A defender on his body as he shoots can foul him: more at the rim, more against players who draw them, and
     // more when the defender jumped at the wrong time.
     this.fouled = null;
@@ -1766,6 +1772,7 @@ export class HoopSim {
       make,
       swish: make && (tm.grade === "perfect" || r[1] < 0.5),
       air,
+      ...(perfect ? { perfect } : {}),
       shooter: e.i,
       three: read.three,
       kind: s.kind,
@@ -1795,7 +1802,7 @@ export class HoopSim {
     const on = this.ents[e.man];
     const gap = on && on.side !== e.side ? Math.hypot(on.x - e.x, on.y - e.y) : 99;
     this.stopBy = !isFt && (gap < 3.6 || (gap < 5.2 && (on!.jump > 0 || on!.hands > 0))) ? on!.i : -1;
-    this.events.push({ k: "release", n: this.n, e: e.i, grade: tm.grade, err: tm.err, delta: tm.delta, chance, base: read.base, kind: s.kind, three: read.three, dist: read.dist, auto: s.auto });
+    this.events.push({ k: "release", n: this.n, e: e.i, grade: tm.grade, err: tm.err, delta: tm.delta, chance, base: read.base, kind: s.kind, three: read.three, dist: read.dist, auto: s.auto, ...(perfect && this.park ? { perfect } : {}) });
     if (blocker) {
       // Swatted: the ball is knocked away a few steps out of his hand.
       fl.T = 5;
@@ -2902,7 +2909,7 @@ export class HoopSim {
       // Somebody was in the way of that dunk.
       const over = f.kind === "dunk" ? this.ents.find((d) => d.side !== e.side && rimDist(d.x, d.y) < 6 && d.jump > 0 && Math.hypot(d.x - e.x, d.y - e.y) < 3.2)?.i : undefined;
       const laid = f.kind === "dunk" ? e.shot?.over : undefined;
-      this.events.push({ k: "make", n: this.n, e: e.i, pts, swish: f.swish, kind: f.kind, grade: this.lastGrade, ...(f.kind === "dunk" && this.oop ? { oop: true, ...(this.offGlass ? { glass: true } : {}) } : {}), ...((laid ?? over) !== undefined ? { over: (laid ?? over)! } : {}) });
+      this.events.push({ k: "make", n: this.n, e: e.i, pts, swish: f.swish, kind: f.kind, grade: this.lastGrade, ...(f.kind === "dunk" && this.oop ? { oop: true, ...(this.offGlass ? { glass: true } : {}) } : {}), ...((laid ?? over) !== undefined ? { over: (laid ?? over)! } : {}), ...(this.arc ? callOf(this, e, f) : {}) });
       this.heat(e, true);
       if (this.arc) {
         heatUp(this, e, f.kind === "dunk" ? (this.oop ? "oop" : (laid ?? over) !== undefined ? "poster" : "dunk") : f.three ? "three" : "two");

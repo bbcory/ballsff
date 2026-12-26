@@ -126,6 +126,8 @@ export interface OnlineGame {
   kits: [CourtKit, CourtKit];
   /** Called every drawn frame in place of stepping the game here. `there`: the floor is really on the screen, not still loading. */
   frame(dt: number, there?: boolean): void;
+  /** One phone, one person: the picture may be held for a twelfth of a second at a big moment. */
+  alone?: boolean | undefined;
   /** The finished box score (the far phone gets it from the host). */
   final(): ReturnType<HoopSim["final"]>;
   /** A game nobody has seen anything of yet (its own key, and how long its first quarter is in seconds): the short scene before it may play. Never between two phones. */
@@ -715,15 +717,27 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         const e = s.ents[ev.e]!;
         buzz(ev.grade === "perfect" ? "medium" : "light");
         setTip(false);
+        if (ev.perfect && e.team === myTeamRef.current) setWord({ id: ev.n, text: "PERFECT", good: true });
         if (meter.current && ev.e === s.ctrl[0]) meter.current.dataset["grade"] = ev.grade;
         setCall({ id: ev.n, grade: ev.grade, made: null, line: `${spotName(e.x, e.y)} · ${Math.round(ev.chance * 100)}% look` });
       } else if (ev.k === "make" || ev.k === "miss") {
         const made = ev.k === "make";
-        if (made) buzz("success");
+        const call = ev.k === "make" ? ev.call : undefined;
+        const ours = s.ents[ev.e]?.team === myTeamRef.current;
+        // (Arcade: as strong as it was, and only his own team's.)
+        if (made && !call) buzz("success");
+        else if (made && ours) buzz(call === "layup" || call === "roll" ? "light" : call === "jumper" ? "medium" : "heavy");
+        // The picture is held for a twelfth of a second at the most: never with another phone in the game.
+        if (ours && (call === "perfect" || call === "over") && (!onlineRef.current || onlineRef.current.alone)) hold.current = performance.now() + (call === "over" ? 90 : 75);
         const all = s.side(0).reduce((a, e) => ({ fga: a.fga + e.st.fga, fgm: a.fgm + e.st.fgm, tpa: a.tpa + e.st.tpa, tpm: a.tpm + e.st.tpm }), { fga: 0, fgm: 0, tpa: 0, tpm: 0 });
         setTally((t) => ({ ...all, run: made ? t.run + 1 : 0 }));
         setCall((c) => (c ? { ...c, made } : c));
-        if (s.mode === "half") setWord({ id: ev.n, text: made ? (ev.over !== undefined ? `POSTERIZED ${surname(s.ents[ev.over]!.pl.n).toUpperCase()}` : ev.glass ? "OFF THE GLASS" : ev.oop ? "ALLEY-OOP" : ev.kind === "dunk" ? "SLAM DUNK" : ev.pts === 3 ? "FOR THREE" : `${ev.pts} POINTS`) : (sideRef.current === 1) ? "STOP" : "NO GOOD", good: made !== (sideRef.current === 1) });
+        // (Arcade: a word only for what is rare. A basket is seen, heard and felt.)
+        if (s.arc) {
+          const under = ev.k === "make" && call === "over" ? surname(s.ents[ev.under!]!.pl.n).toUpperCase() : "";
+          const said = ev.k !== "make" ? "" : ev.glass ? "OFF THE GLASS" : ev.oop ? "ALLEY-OOP" : under ? (under === "YOU" ? "HE DUNKED ON YOU" : `POSTERIZED ${under}`) : call === "perfect" && !s.park ? "PERFECT" : "";
+          if (said && s.mode === "half") setWord({ id: ev.n, text: said, good: ours });
+        } else if (s.mode === "half") setWord({ id: ev.n, text: made ? (ev.over !== undefined ? `POSTERIZED ${surname(s.ents[ev.over]!.pl.n).toUpperCase()}` : ev.glass ? "OFF THE GLASS" : ev.oop ? "ALLEY-OOP" : ev.kind === "dunk" ? "SLAM DUNK" : ev.pts === 3 ? "FOR THREE" : `${ev.pts} POINTS`) : (sideRef.current === 1) ? "STOP" : "NO GOOD", good: made !== (sideRef.current === 1) });
       } else if (ev.k === "hot") {
         if (!ev.on) continue;
         buzz("success");
@@ -757,7 +771,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         const by = s.ents[ev.by]?.team === myTeamRef.current;
         if (ev.how === "stumble") continue;
         buzz(by ? "success" : "warning");
-        if (!onlineRef.current) hold.current = performance.now() + 80;
+        if (!onlineRef.current || onlineRef.current.alone) hold.current = performance.now() + 80;
         const who = surname(s.ents[ev.e]!.pl.n).toUpperCase();
         setWord({ id: ev.n, text: ev.how === "ankles" ? (by ? `BROKE ${who}'S ANKLES` : ev.e === s.ctrl[1] ? "HE DROPPED YOU" : `${who} IS DOWN`) : by ? `LAID ${who} OUT` : `${who} GOT DUNKED ON`, good: by });
       } else if (ev.k === "chase") {
@@ -891,7 +905,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         if (bench.current.shot) c?.sceneOver();
         bench.current = null;
       }
-      if (onlineRef.current) onlineRef.current.frame(dt, !!c || flatRef.current);
+      if (onlineRef.current) onlineRef.current.frame(now < hold.current && onlineRef.current.alone ? 0 : dt, !!c || flatRef.current);
       // (Arcade: nothing is played behind the loading screen. The scene before a game needs a game that hasn't begun.)
       else if (!isPaused() && !gearRef.current && (c || !arcade || flatRef.current)) {
         // Keyboard, for a desk.
@@ -918,7 +932,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       if (s.game && nowRole !== sideRef.current) setRole(nowRole);
       const me = s.ents[s.ctrl[nowRole]] ?? s.ents[0]!;
       if (c) c.under = onlineRef.current?.under?.() ?? null;
-      c?.frame(s, kits, dt, me.i);
+      c?.frame(s, kits, now < hold.current ? 0.0001 : dt, me.i);
       // The swipe has had its moment: the stick has him again.
       if (slide.current >= 0 && (slideOver(s, slide.current) || nowRole === 0)) {
         slide.current = -1;
@@ -1214,7 +1228,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         {/* Over the shooter: his name, and the call on his last release. */}
         {who && (
           <div ref={tag} className="pointer-events-none absolute left-0 top-0 flex flex-col items-center gap-0.5 whitespace-nowrap">
-            {call && GRADE_WORD[call.grade] && (
+            {call && GRADE_WORD[call.grade] && !(arcade && (call.grade === "perfect" || call.grade === "good")) && (
               <div key={call.id} className={`nbp-pop font-display text-3xl leading-none drop-shadow ${GRADE_CLASS[call.grade]}`}>
                 {GRADE_WORD[call.grade]}
               </div>
