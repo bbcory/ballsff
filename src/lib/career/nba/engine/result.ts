@@ -33,6 +33,13 @@ export const growthEvents = (by: Record<string, number>, scale: number): GrowthE
  * Wear from one game, 0…10, on the world's own scale (world/sim.ts): mostly minutes, then free throws and rebounds,
  * plus the contact the grader saw him take by hand (fouls drawn, dunks in traffic).
  */
+/**
+ * A player from the open builder, arcade: a night teaches by how it went, as a simmed one does (world/sim.ts). An ordinary thumb's night is one, a poor
+ * one's about eight tenths, a very good one's a fifth more. It used to count plays alone, and a poor thumb grew the fastest.
+ */
+export const learnedAt = (grade: number, level: Level = "pro"): number => clamp(1 + (grade - (level === "pro" ? 61.5 : 66)) * 0.022, 0.7, 1.22);
+const learned = (game: CareerGame) => (game.grader.wide && game.grader.plays > 0 ? learnedAt(game.grader.grade(), game.ask.level) : 1);
+
 export function wearOf(stats: Record<string, number>, level: Level, contact = 0): number {
   const g = (k: string) => stats[k] ?? 0;
   const min48 = (g("min") * 48) / LEVEL_MINUTES[level];
@@ -55,7 +62,7 @@ export function finish(game: CareerGame): GameResult {
   // ones; Moments sit in between.
   const rest: SimLine = { ...stats, min: Math.max(0, stats.min - h.sec / 60), pts: stats.pts - h.pts, reb: stats.reb - h.orb - h.drb, orb: stats.orb - h.orb, ast: stats.ast - h.ast, stl: stats.stl - h.stl, blk: stats.blk - h.blk, tov: stats.tov - h.tov, fgm: stats.fgm - h.fgm, fga: stats.fga - h.fga, tpm: stats.tpm - h.tpm, tpa: stats.tpa - h.tpa, ftm: stats.ftm - h.ftm, fta: stats.fta - h.fta, pf: Math.max(0, stats.pf - h.pf) };
   const by: Record<string, number> = {};
-  for (const [k, v] of Object.entries(game.grader.grow)) by[k] = v * (game.coach ? ALL_GROWTH : HAND_GROWTH);
+  for (const [k, v] of Object.entries(game.grader.grow)) by[k] = v * (game.coach ? ALL_GROWTH : HAND_GROWTH) * learned(game);
   for (const ev of growthOf(rest, 0.7)) by[ev.group] = (by[ev.group] ?? 0) + ev.amount;
   const g = game.grader;
   const said = momentsOf(stats, won, [us, them], Math.max(0, e.per - 3 - (e.done ? 0 : 1)));

@@ -371,7 +371,7 @@ const meanOf = (total: number, graded: number) => (total + 5 * 0.35) / (graded +
  * A player from the open builder, arcade: the same marks, further apart. What a good thumb does with a possession is worth twice what a poor one's is,
  * and that came out as 68 against 61. A true beginner's night stays about where it was.
  */
-export const ORDINARY: Record<"hs" | "college" | "pro", number> = { hs: 0.44, college: 0.48, pro: 0.37 };
+export const ORDINARY: Record<"hs" | "college" | "pro", number> = { hs: 0.44, college: 0.48, pro: 0.42 };
 export function spreadOf(ordinary: number, total: number, plays: number, graded = plays): number {
   if (plays <= 0) return 60;
   const at = (m: number) => 38 * Math.tanh((m - ordinary) * 2.4);

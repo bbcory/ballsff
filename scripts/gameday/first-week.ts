@@ -62,7 +62,7 @@ for (let seed = 1; seed <= Number(N); seed++) {
       const own = { poor: 0.25, average: 0.6, moments: 0.6, good: 0.9 }[w];
       while (g.carry()) {
         const h = g.hoop as any, t: any = w === "beginner" ? new Beginner(h, rng) : w === "stands" ? new Beginner(h, rng, 150) : w === "stands3" ? new Beginner(h, rng, 90) : own !== undefined ? new Thumb(h, rng, own) : new WholeThumb(h, h.career.team, rng, (w === "slow" ? "slower" : w) as any, "ordinary");
-        let from = h.gclock, q = h.q, seen = 0, on = 0; add(w, "shifts", 1); if (process.env["NOKEY"]) h.attention = () => 0; const own0 = [...h.score];
+        let from = h.gclock, q = h.q, seen = 0, on = 0; add(w, "shifts", 1); if (process.env["NOKEY"]) h.attention = () => 0; if (process.env["BEFORE"]) h.career.usual = undefined; /* (BEFORE=1: the defense keys on points alone, as it was.) */ const own0 = [...h.score];
         for (let i = 0; i < 60 * 60 * 9; i++) {
           const c0 = h.gclock; t.press(); const over = g.tick(); const me = h.me(); if (h.q === q) on += Math.max(0, c0 - h.gclock); q = h.q;
           for (; seen < h.events.length; seen++) { const e = h.events[seen]; if (e.k === "tired") add(w, "tiredShifts", 1), add(w, "tiredAt", on / 3600); if (me && e.k === "steal" && e.e === me.i) add(w, e.how === "pass" ? "passed away" : "stripped", 1); if (me && e.k === "charge" && e.e === me.i) add(w, "charged", 1); if (e.k === "clock") add(w, "clock", 1); }

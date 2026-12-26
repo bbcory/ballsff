@@ -23,7 +23,9 @@ function night(s: any, id: string): any {
     last = g.result();
   }
   note(s.player.age, last);
-  return finishGame(k, s, id, ask, last).save;
+  // (The nights between: his line and what it taught him are the last one's, who won is the simmed game's. A won playoff game mustn't be won over and over.)
+  const sim = since ? simGame(k, s, id, { earn: true }).result : last;
+  return finishGame(k, s, id, ask, { ...last, won: sim.won, score: sim.score, moments: sim.moments }).save;
 }
 function note(age: number, r: any) { const b = (by[age] ??= { n: 0, pts: 0, min: 0, grade: 0 }); b.n++; b.pts += r.stats.pts ?? 0; b.min += r.stats.min ?? 0; b.grade += r.grade; }
 {

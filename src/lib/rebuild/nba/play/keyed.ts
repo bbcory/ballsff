@@ -23,7 +23,7 @@ export const KEY = {
   how: 1.2,
   most: 6,
   /** All of it on him: what a look costs (make chance), by how open it is: this much with a man near him, more covered, less open. */
-  cost: 0.4,
+  cost: 0.44,
   even: 0.8,
   open: 0.9,
   least: 0.2,
@@ -33,7 +33,7 @@ export const KEY = {
   pass: 0.15,
 };
 /** Points a game at each rating in the pros for an ordinary thumb, 32 minutes: a 97 is one of the best seasons anybody has had. */
-const PRO: readonly (readonly [number, number])[] = [[60, 9], [70, 14], [80, 20.5], [88, 25.5], [92, 29], [97, 33], [99, 34]];
+const PRO: readonly (readonly [number, number])[] = [[60, 9], [70, 14], [80, 20], [88, 22.5], [92, 25.5], [97, 30], [99, 31]];
 export function usualPro(ovr: number): Usual {
   let i = 1;
   while (i < PRO.length - 1 && ovr > PRO[i]![0]) i++;
