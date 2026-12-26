@@ -126,6 +126,7 @@ export class ParkRoom {
   private foe: string;
   private go: Go | null = null;
   private versus = false;
+  private lateSaid = -1e9;
   /** The team this phone's person would like to be on (people on both teams). */
   private wish: 0 | 1 | null = null;
   /** How many more times it is asked: a "no" (that team is full) is not kept waiting to come true much later. */
@@ -376,6 +377,11 @@ export class ParkRoom {
       if (this.go || this.members.length >= this.room) {
         // Somebody the list has no room for still gets an answer at once, so his phone can tell him why.
         this.said = Math.min(this.said, this.now - ROOM.beat + 250);
+        // During a game the room is silent, so that answer is said here: "this game has started", not "no such game".
+        if (this.go && this.now - this.lateSaid >= ROOM.beat) {
+          this.lateSaid = this.now;
+          this.sayList();
+        }
         return;
       }
       // People on both teams: a new one goes where fewer are (the other team first, so two phones are one a side).

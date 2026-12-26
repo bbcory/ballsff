@@ -376,4 +376,16 @@ describe("the room before a game", () => {
     t.run(2);
     expect(b.state().go).toEqual({ seed: 8, ids: ["id0", "id1"], foe: "sunday" });
   });
+
+  it("a code typed after the game has begun says so, even long after the start", () => {
+    const t = table(75, 0);
+    const a = t.open(0, "A", true);
+    t.open(1, "B", false);
+    t.run(3);
+    a.start(9);
+    t.run(30);
+    const late = t.open(2, "Late", false);
+    t.run(4);
+    expect(late.state().at).toBe("started");
+  });
 });

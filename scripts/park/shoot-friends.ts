@@ -118,6 +118,12 @@ const until = async (what: string, expression: string, secs: number) => {
     await Bun.sleep(250);
   }
   console.log("NEVER:", what);
+  console.log(
+    "the page says:",
+    await js(
+      "(document.body.innerText || '').slice(0, 200) + ' | frames ' + document.querySelectorAll('iframe').length + ' | ' + [0, 1].map((k) => { try { return window.says ? says(k) : 'no helper'; } catch (e) { return 'frame ' + k + ': ' + e; } }).join(' | ')",
+    ),
+  );
   return false;
 };
 
@@ -138,7 +144,7 @@ async function play(tag: string, sideways: boolean) {
     !(await until(
       "the first screen",
       "[0,1].every((k) => window.F && F(k) && [...F(k).querySelectorAll('button')].some((b) => b.textContent.includes('Make a game')))",
-      150,
+      60,
     ))
   )
     return;

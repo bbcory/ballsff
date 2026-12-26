@@ -196,11 +196,14 @@ export class SquadCopy implements LinkCopy {
     this.asking = typeof p.a === "number" ? p.a : 0;
     // The game's own note of who called (rules.ts `calls`), kept the same here: what the game screen lights a caller from.
     const calls = this.sim.park?.calls;
+    // (The step is the one this phone first saw him calling at, so the screen's short sound comes once a call, not
+    // once a picture.)
     if (calls) {
+      const was = new Map(calls);
       calls.clear();
       for (const k of this.calling()) {
         const m = this.view.manOf(k);
-        if (m) calls.set(m.i, this.sim.n);
+        if (m) calls.set(m.i, was.get(m.i) ?? this.sim.n);
       }
     }
   }
