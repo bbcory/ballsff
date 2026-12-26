@@ -89,6 +89,8 @@ export interface ToBall {
   /** Each hand, left and right, 0 to 1; and how much the palm turns to that point. */
   k: readonly [number, number];
   palm: number;
+  /** How long his hands have to get there, from when they set off (seconds). */
+  into?: number;
   /** One hand has something else to do: the stroke of a swat, the man beside him. */
   other?: { s: 0 | 1; at: V3; k: number; palm: number } | null;
   /** His trunk helps: leaned to his right, turned to his left (radians). */
@@ -107,7 +109,7 @@ export function helps(m: Man3, h: Hands): [number, number] {
 }
 
 /** How soon an arm has left what the drawing had it do, how soon it is back; and how quickly a hand gets where it is sent (a spring, one a second). */
-const INTO = 0.15, OUT = 0.22, QUICK = 24;
+const INTO = 0.18, OUT = 0.22, QUICK = 24;
 /** One arm: it never whips to a ball. It sets off, gets faster, slows down as it is there, and stays with it. */
 export class Arm {
   k = 0;
@@ -115,12 +117,12 @@ export class Arm {
   private at: [number, number, number] | null = null;
   private v: [number, number, number] = [0, 0, 0];
   /** `to` = from his shoulder to the ball (yards), `want` = how much of the arm it should have. Gives where the hand is sent now. */
-  step(to: V3 | null, want: number, dt: number, /** How far he has turned since the last picture (radians, + = to his left): his arm goes round with him. */ turned = 0): V3 | null {
+  step(to: V3 | null, want: number, dt: number, /** How far he has turned since the last picture (radians, + = to his left): his arm goes round with him. */ turned = 0, /** How long he has for it (seconds): no hurry when there is none. */ into = INTO): V3 | null {
     if (this.at && turned) {
       const [c, s] = [Math.cos(turned), Math.sin(turned)];
       for (const a of [this.at, this.v]) [a[0], a[2]] = [a[0] * c + a[2] * s, a[2] * c - a[0] * s];
     }
-    this.line = Math.max(0, Math.min(1, this.line + Math.max(-dt / OUT, Math.min(dt / INTO, (to ? want : 0) - this.line))));
+    this.line = Math.max(0, Math.min(1, this.line + Math.max(-dt / OUT, Math.min(dt / into, (to ? want : 0) - this.line))));
     this.k = smooth(this.line);
     if (this.k <= 0.001) return (this.at = null);
     if (to) {

@@ -13,7 +13,7 @@ function thrown(n: number): Asked[] {
   return Array.from({ length: n }, (_, i) => {
     const stance = r.next() < 0.7 ? "run" : "stand", way = stance === "stand" ? "still" : (["away", "away", "across", "toward"] as const)[r.int(4)]!;
     const right = r.normal() * 0.22, far = Math.abs(right) > 0.35;
-    return ball({ n: i, stance, way, at: [0.24 + r.normal() * 0.13, right, 0.58 + r.normal() * 0.2], hands: far ? (right > 0 ? "right" : "left") : "both", foe: r.next() < 0.3 ? { id: "d", far: 1, hands: false, up: false } : null });
+    return ball({ n: i, stance, way, at: [0.24 + r.normal() * 0.13, right, 0.58 + r.normal() * 0.2], hands: far ? (right > 0 ? "right" : "left") : "both", foe: r.next() < 0.3 ? { id: "d", far: 1, ahead: 0, right: 0.3, side: "right" as const, hands: false, up: false, feet: 0, press: null, ends: null } : null });
   });
 }
 

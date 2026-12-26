@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { ball, THUMBS } from "../../../../scripts/air/goals";
 
-/** How many of 60 a good thumb catches, and where the corner is as the ball leaves the hand. */
+/** How many of 150 a good thumb catches, and where the corner is as the ball leaves the hand. */
 const with_ = (level: number, thumb = THUMBS.good) => {
   let got = 0, picks = 0, ahead = 0;
-  for (let n = 0; n < 60; n++) {
+  for (let n = 0; n < 150; n++) {
     let first = true;
     const s = ball(n, "covered", thumb, level, undefined, (s) => {
-      if (first && s.free.ball) (first = false), (ahead += (s.cb!.y - s.wr.y) / 60);
+      if (first && s.free.ball) (first = false), (ahead += (s.cb!.y - s.wr.y) / 150);
     });
     if (s.end?.kind === "caught" || s.end?.kind === "saved") got++;
     if (s.end?.kind === "picked") picks++;
@@ -22,11 +22,11 @@ describe("the computer's corner", () => {
   it("takes more the better he is, and mostly by knocking it away", () => {
     expect(easy.got).toBeGreaterThan(mid.got);
     expect(mid.got).toBeGreaterThan(best.got);
-    expect(easy.got).toBeGreaterThan(48);
-    expect(best.got).toBeLessThan(42);
-    expect(best.picks).toBeLessThan((60 - best.got) / 3);
+    expect(easy.got).toBeGreaterThan(120);
+    expect(best.got).toBeLessThan(105);
+    expect(best.picks).toBeLessThan((150 - best.got) / 3);
   });
   it("a perfect press is worth it against the best one too", () => {
-    expect(with_(0.9, THUMBS.perfect).got).toBeGreaterThan(best.got + 8);
+    expect(with_(0.9, THUMBS.perfect).got).toBeGreaterThan(best.got + 20);
   });
 });
