@@ -1654,7 +1654,7 @@ export class PlaySim {
     }
     if (!e || this.phase !== "live" || this.jumpCd > 0 || this.rushes(e) || e.stun > 0) return false;
     this.jumpCd = 1.8;
-    const r = e.man ? this.byId.get(e.man) : this.targets.filter((x) => dist(x.x, x.y, e.x, e.y) < (x.id === this.eyes ? 15 : 10)).sort((a, b) => dist(a.x, a.y, e.x, e.y) - (a.id === this.eyes ? 6 : 0) - (dist(b.x, b.y, e.x, e.y) - (b.id === this.eyes ? 6 : 0)))[0];
+    const r = e.man ? this.byId.get(e.man) : this.targets.filter((x) => dist(x.x, x.y, e.x, e.y) < (x.id === this.eyes ? 15 : 10) + (this.mine(e) && e.role.startsWith("S") ? COVER.range(e.p) : 0)).sort((a, b) => dist(a.x, a.y, e.x, e.y) - (a.id === this.eyes ? 6 : 0) - (dist(b.x, b.y, e.x, e.y) - (b.id === this.eyes ? 6 : 0)))[0];
     if (!r) return false;
     if (e.man) {
       const ok = this.toBreak(r) < 0.42 || (r.slow > 0 && r.wp > 0);
@@ -3066,15 +3066,16 @@ export class PlaySim {
           // Deep zone: stay over the top of the deepest man in the area.
           const deepest = mine.sort((a, b) => b.y - a.y)[0];
           if (deepest) {
-            zy = Math.max(zy, deepest.y + 2.2 + this.known * ARC.known.deep - (A(e.p, "zon", 65) - 70) * 0.02);
-            zx = zx * 0.45 + deepest.x * 0.55;
+            const near = this.mine(e) ? COVER.match(e.p) : 0;
+            zy = Math.max(zy, deepest.y + 2.2 - near * 4 + this.known * ARC.known.deep - (A(e.p, "zon", 65) - 70) * 0.02);
+            zx = zx * (0.45 - near) + deepest.x * (0.55 + near);
           } else zy = Math.max(zy, this.t * 2 + 11);
         } else {
           const close = mine.sort((a, b) => dist(a.x, a.y, zx, zy) - dist(b.x, b.y, zx, zy))[0];
           if (close) {
             // Better zone defenders match the man in their area tighter instead of guarding grass.
             // (On a play they've seen over and over they stop guarding grass and go find the first read.)
-            const w = clamp(0.5 + (A(e.p, "zon", 65) - 78) * 0.009, 0.32, 0.66) + (close.role === this.o.play.read ? this.keyed * 0.13 : this.known * ARC.known.zone) + (this.o.double && close.id === this.userOff ? 0.25 : 0);
+            const w = clamp(0.5 + (A(e.p, "zon", 65) - 78) * 0.009, 0.32, 0.66) + (this.mine(e) ? COVER.match(e.p) : 0) + (close.role === this.o.play.read ? this.keyed * 0.13 : this.known * ARC.known.zone) + (this.o.double && close.id === this.userOff ? 0.25 : 0);
             zx = zx * (1 - w) + close.x * w;
             zy = zy * (1 - w) + (close.y + 1) * w;
           }
@@ -3192,7 +3193,8 @@ export class PlaySim {
           if (e.side !== "d" || e.stun > 0 || e.pose === "rush" || e.blk) continue;
           // (A throw to an open man isn't batted by someone who wandered into the lane after it left, unless a person put him there.)
           if ((air.promise ?? 0) >= PROMISE[2] && e.id !== this.userDef) continue;
-          if (dist(e.x, e.y, this.ball.x, this.ball.y) < 0.6) {
+          const own = this.mine(e);
+          if (dist(e.x, e.y, this.ball.x, this.ball.y) < 0.6 + (own ? COVER.arms(own) : 0)) {
             const pick = this.o.rng.next() < clamp(0.05 + (A(e.p, "bsk", 62) - 70) * 0.005, 0.02, 0.25) * (e.ab === "hawk" ? 1.5 : 1) * (1 + this.pk(e, "picks"));
             const tgt = this.byId.get(air.to);
             if (pick) return this.pickedOff(e, { yards: 0, air: Math.round(air.y1), target: air.to, td: false });
@@ -3387,7 +3389,8 @@ export class PlaySim {
     const air = this.ball.air;
     if (!air || e.id !== this.userDef || e.beat > 0 || this.lungeT > 0 || this.t < this.stallT || this.rushes(e)) return false;
     const m = dist(e.x, e.y, air.x1, air.y1);
-    if (m > (e.man === air.to ? 14 : helpRange(air.dur))) return false;
+    const his = this.mine(e);
+    if (m > (e.man === air.to ? 14 : helpRange(air.dur) + (his && e.role.startsWith("S") ? COVER.range(his) : 0))) return false;
     const [mx, my] = this.defMove;
     const s = Math.hypot(mx, my);
     if (s >= 0.1 && m > 0.5 && (mx * (air.x1 - e.x) + my * (air.y1 - e.y)) / (m * s) < -0.35) return false;
