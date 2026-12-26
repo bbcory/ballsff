@@ -100,6 +100,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone" }: {
   useEffect(() => {
     let dead = false, raf = 0, stage: Stage | null = null, back: (() => void) | null = null, last = performance.now(), clock = 0, acc = 0, fresh = true, told: AirPractice | null = null, lined: AirPractice | null = null, wait = 0;
     let tail: [number, number][] = [];
+    let heard: { of: AirPractice | null; n: number } = { of: null, n: 0 };
     const size = () => {
       const el = box.current, g = gl.current, o = over.current;
       if (!el || !g || !o || !stage) return;
@@ -120,7 +121,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone" }: {
       last = now;
       const s = sim.current;
       if (!s || !stage) return;
-      const held = isPaused(), words: string[] = [];
+      const held = isPaused();
       if (!held) {
         clock += dt;
         acc += dt;
@@ -133,7 +134,6 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone" }: {
           const n0 = s.free.events.length;
           s.step();
           for (const e of s.free.events.slice(n0)) {
-            words.push(e);
             if (e.includes(`:${s.me.id}:snap`) || e.includes(`:${s.me.id}:pick`)) haptic("success");
             else if (e.startsWith("hands:") || e.startsWith("bump:")) haptic("light");
           }
@@ -152,6 +152,10 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone" }: {
       stage.frame(now2, props.current.kit, { clock, shake: 0, toGo: 0, side: now2.mode === "corner" ? "d" : "o", me: now2.me.id, plain: true }, dt);
       const st = stage;
       // (Told with the down they were said in: the next ball may be lined up already.)
+      // (All of them since the last frame: a press comes between two steps, and its word with it.)
+      if (heard.of !== s) heard = { of: s, n: 0 };
+      const words = s.free.events.slice(heard.n);
+      heard.n = s.free.events.length;
       ears?.jumpBall(words, s.free, s.me.id, dt, { seen: (x, y, z) => ((p) => (p[3] ? [p[0], p[1]] : null))(st.project(x, y, z)), w: box.current?.clientWidth ?? 1, paused: held });
       const o = over.current, c = o?.getContext("2d");
       if (o && c) paint(c, stage, now2, box.current!.clientWidth, box.current!.clientHeight, tail);
