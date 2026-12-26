@@ -115,6 +115,34 @@ def ck90x():
 
 
 @move
+def ckWheelx():
+    # three quarters round off the inner foot: he sits down on it, swings round over it like a gate, and the outer leg comes past and drives him
+    w = real(16, TOP, 135)
+    z = np.cumsum(w["vel"][0])[5] / 30
+    return cut(16, [
+        (0, P(RUNS, h=(0, 0.45, 0.0), t=(0.20, 0.02, -0.10))),
+        (3.2, dict(e="snap", h=(0.02, 0.380, -0.05), t=(0.10, -0.16, -0.05), b=(0.10, -0.04, 0.05), eye=(3, 0.8, 2.5), l=(0.30, 0.62, 0.10), lf=(0.4, -0.5, 0.75), lp=(-0.5, -0.5, -0.5), le=(0.8, 0.3, -0.5), r=(0.34, 0.76, 0.06), rf=(0.7, 0.1, 0.6), rp=(-0.1, -0.95, 0.2), re=(0.5, 0.2, -0.85))),
+        (7, dict(e="snap", h=(0.02, 0.365, 0.0), t=(0.32, -0.40, 0.22), b=(0.12, -0.12, 0.35), eye=(3.5, 0.75, 1.5), l=(0.36, 0.60, -0.02), lf=(0.5, -0.7, -0.2), lp=(-0.3, 0.2, -0.9), le=(0.7, 0.5, -0.5), r=(0.20, 0.78, 0.26), rf=(-0.3, 0.45, 0.8), rp=(-0.8, -0.3, 0.2), re=(1, 0.1, 0))),
+        (11, dict(e="snap", h=(0.02, 0.40, 0.05), t=(0.54, -0.22, 0.02), b=(0.10, -0.05, 0.05), eye=(1, 0.85, 5), **LEAD)),
+        (15, OFF())],
+        [("n", -1.4, 1.4, 0.10, 0.06), ("p", 2.1, 7.6, *spot(w, 0.06, z + 0.04, 0.7)), ("n", 7.4, 11.4, 0.05, 0.05)], w)
+
+
+@move
+def ckBackx():
+    # right back off the inner foot: it stops him, his body folds round over it, and he pushes off the other the way he came
+    w = real(17, TOP, 176)
+    z = np.cumsum(w["vel"][0])[6] / 30
+    return cut(17, [
+        (0, P(RUNS, h=(0, 0.44, -0.02), t=(0.12, 0.02, -0.05))),
+        (3.5, dict(e="snap", h=(0.03, 0.380, -0.08), t=(-0.10, -0.06, 0.16), b=(0.12, -0.02, 0.20), eye=(2.5, 0.75, 2), **WIDE)),
+        (7, dict(e="snap", h=(0.02, 0.345, -0.04), t=(0.20, -0.22, 0.32), b=(0.24, -0.08, 0.45), eye=(4, 0.7, -0.5), l=(0.32, 0.62, -0.06), lf=(0.4, -0.4, -0.8), lp=(-0.6, 0.6, 0), le=(0.8, 0.3, -0.4), r=(0.22, 0.70, 0.24), rf=(-0.2, 0.35, 0.9), rp=(-0.8, -0.3, 0), re=(1, 0, -0.1))),
+        (11, dict(e="snap", h=(0.02, 0.385, 0.05), t=(0.54, -0.20, 0.10), b=(0.14, -0.05, 0.15), eye=(1.5, 0.8, 4), **LEAD)),
+        (16, OFF())],
+        [("n", -1.4, 1.6, 0.04, 0.08), ("p", 2.3, 8.6, *spot(w, 0.12, z + 0.07, 1.0)), ("n", 5.4, 11.0, *spot(w, -0.15, z - 0.10, 1.6)), ("p", 12.6, 16.2, 0.03, 0.02)], w)
+
+
+@move
 def ckStop():
     # stops dead out of full speed: three stabs, chest back, arms out wide; it throws him up on his toes, and he stands ready on both feet
     w = real(20, TOP, 0, 0.0)
@@ -196,4 +224,5 @@ def goFullBig():
 
 
 INFO = dict(goFull=("goSprint", "Flat out, tall"), goFullBig=("goPound", "A big man flat out"), ckBack=("brBack", "Right back the way he came, running"), ckWheel=("brBack", "Three quarters round, running"), ck45=("brPlant", "Slant at full speed, outer foot"), ck45x=("brPlant", "Slant at full speed, inner foot"), ck90=("brPlant", "Square cut at full speed, outer foot"), ck90x=("brSpeed", "Square cut at full speed, inner foot"),
+            ckWheelx=("brBack", "Three quarters round off the inner foot"), ckBackx=("brBack", "Right back off the inner foot"),
             ckStop=("brStutter", "Stops dead, and is ready"), ckOff=("rlFire", "Off to the side out of standing"))

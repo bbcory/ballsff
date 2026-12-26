@@ -88,7 +88,9 @@ const TURNS: readonly Drawn[] = [
   { id: "ck90", n: 15, from: 60, to: 100, map: carried(15, FAST, 90, FAST), step: { foot: "outer", lands: 2.4, latest: 5, on: 9.2, next: "inner", in: 2 } },
   { id: "ck90x", n: 15, from: 60, to: 114, map: carried(15, FAST, 90, FAST), step: { foot: "inner", lands: 2.8, latest: 5, on: 11.2, next: "outer", in: 0.4 } },
   { id: "ckWheel", n: 16, from: 108, to: 166, map: carried(16, FAST, 135, FAST), step: { foot: "outer", lands: 2.5, latest: 5, on: 13.2, next: "outer", in: 4.8 } },
-  { id: "ckBack", n: 17, from: 138, to: 181, map: carried(17, FAST, 176, FAST), step: { foot: "outer", lands: 0.3, latest: 8, early: -8, on: 15.3, next: "outer", in: 1.7 } },
+  { id: "ckBack", n: 17, from: 138, to: 181, map: carried(17, FAST, 176, FAST), step: { foot: "outer", lands: 0.3, latest: 5.5, on: 15.3, next: "outer", in: 1.7 } },
+  { id: "ckWheelx", n: 16, from: 108, to: 166, map: carried(16, FAST, 135, FAST), step: { foot: "inner", lands: 2.1, latest: 6, on: 13.2, next: "inner", in: 4.8 } },
+  { id: "ckBackx", n: 17, from: 138, to: 181, map: carried(17, FAST, 176, FAST), step: { foot: "inner", lands: 3.1, latest: 6, on: 15.3, next: "outer", in: 5 } },
 ];
 /** For the meter that finds the numbers in `step` (scripts/athlete/football/slip.ts). */
 export const drawnOf = (id: string) => TURNS.find((d) => d.id === id);
@@ -189,7 +191,8 @@ export class Cuts {
     this.nth++;
     // (Stopping there is no side to it: either will do, and he takes turns.)
     const flip = w.of === STOPS ? this.nth % 2 === 0 : w.turn > 0;
-    const whole = this.forced !== null || (this.on ? !this.on.play.top : v >= CUT.full * m.top), loose = w.of !== TURNS;
+    // (In the middle of a cut his legs go into another only for a big turn: into a small one his own steps are quicker.)
+    const whole = this.forced !== null || (this.on ? !this.on.play.top && deg > 140 : v >= CUT.full * m.top), loose = w.of !== TURNS;
     const firm = loose ? fit : whole ? fit.filter((x) => this.inStep(x, m.stride, flip) !== null) : [];
     const ago = (x: Drawn) => this.made.get(x.id) ?? -1 - ((TURNS.indexOf(x) * 5 + this.seed) % 11);
     const d = (firm.length ? firm : fit).reduce((a, b) => (ago(b) < ago(a) ? b : a)), all = firm.length > 0;
