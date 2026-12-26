@@ -1886,11 +1886,24 @@ export class HoopSim {
     this.sigBall = this.offTeam;
     this.sigUntil = left > 0 ? Number.MAX_SAFE_INTEGER : -1;
   }
+  /** His takeover went out: his other one is next. Kept on him, so it is still that one's turn after he has sat. */
+  private nextSig() {
+    const cx = this.career ? this.rosters[this.career.team].find((p) => p.id === this.career!.id)?.cx : undefined;
+    if (!cx?.also || !cx.sig || !cx.kind) return;
+    const was = { sig: cx.sig, kind: cx.kind, ...(cx.hot ? { hot: cx.hot } : {}) };
+    [cx.sig, cx.kind] = [cx.also.sig, cx.also.kind];
+    if (cx.also.hot) cx.hot = cx.also.hot;
+    else delete cx.hot;
+    cx.also = was;
+  }
   /** With the tap: trips go by, and one he never used comes on by itself late in the game. */
   private sigStep() {
     if (this.sigLeft > 0 && this.offTeam !== this.sigBall) {
       this.sigBall = this.offTeam;
-      if (--this.sigLeft <= 0) this.sigUntil = this.n;
+      if (--this.sigLeft <= 0) {
+        this.sigUntil = this.n;
+        this.nextSig();
+      }
     }
     if (this.sigReady && this.q >= 4 && this.gclock < SIG_LATE && this.phase === "live") this.takeOver();
   }
