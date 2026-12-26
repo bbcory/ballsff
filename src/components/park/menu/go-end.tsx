@@ -43,10 +43,12 @@ const LOOK: Record<Ball["look"], string> = {
   goal: "border-2 border-dashed border-warning text-warning",
 };
 
-export function GoEnd({ balls, count, small = false, room, total, best, word, says, button, onNext, onLeave }: {
+export function GoEnd({ balls, count, unit, small = false, room, total, best, word, says, button, onNext, onLeave }: {
   balls: readonly Ball[];
   /** The big number when so many of the counted balls are in. */
   count: (n: number) => ReactNode;
+  /** What the big number counts, small under it. */
+  unit?: string | undefined;
   /** More than a number on a ball: a little smaller. */
   small?: boolean;
   /** There is a word under one of the balls. */
@@ -111,6 +113,7 @@ export function GoEnd({ balls, count, small = false, room, total, best, word, sa
         <span className="relative" aria-hidden>
           {told && best && [0, 90].map((ms) => <i key={ms} className="one-ring absolute left-1/2 top-1/2 aspect-square w-[min(92vw,34rem)] rounded-full border-[6px] border-warning" style={{ animationDelay: `${ms}ms`, opacity: 0 } as CSSProperties} />)}
           <span key={told && best ? "best" : n} className={`relative block font-display text-[clamp(8rem,46dvh,13rem)] leading-[.82] tabular-nums ${told && best ? "one-slam text-warning" : `one-hit ${best && all ? "text-warning" : "text-foreground"}`}`}>{count(n)}</span>
+          {unit && <span className="relative mt-1.5 block text-center text-[15px] font-bold leading-none text-foreground/85">{unit}</span>}
         </span>
         <span className={`h-8 font-display text-3xl leading-none ${told ? "one-word" : "invisible"} ${best ? "text-warning" : "text-foreground/85"}`} aria-hidden>
           {word}
