@@ -57,6 +57,8 @@ const GAP = {
   snap: 0.3,
   up: 0.12,
   bump: 0.3,
+  rush: 0.6,
+  rise: 0.4,
 } as const;
 type Family = keyof typeof GAP;
 const FAMILY: Record<SoundId, Family> = {
@@ -86,6 +88,13 @@ const FAMILY: Record<SoundId, Family> = {
   padsHard: "hit",
   line: "lines",
   snapIn: "snap",
+  catchTwo: "snap",
+  catchOne: "snap",
+  ballIn: "rush",
+  landGrass: "floor",
+  landStone: "floor",
+  getUpGrass: "rise",
+  getUpStone: "rise",
   bobble: "hands",
   swatAway: "hands",
   upGrass: "up",
@@ -213,7 +222,7 @@ export class Ear {
     let take = Math.floor(this.roll() * takes);
     if (takes > 1 && take === this.lastTake[id]) take = (take + 1) % takes;
     this.lastTake[id] = take;
-    const flat = id === "horn" || f === "crowd" ? 0.015 : 0.05;
+    const flat = id === "horn" || f === "crowd" || f === "rush" ? 0.015 : 0.05;
     this.out.push({
       id,
       take,
@@ -249,6 +258,18 @@ export class Ear {
   /** Takes back what was let through this very moment and hasn't been played yet: something better has come for it. */
   protected unsay(...ids: SoundId[]) {
     this.out = this.out.filter((c) => !(ids.includes(c.id) && Math.abs(c.at - this.now) < 0.02));
+  }
+
+  /** What is to stop now though it hasn't run out (mix.ts), since last asked. */
+  private ends: SoundId[] = [];
+  protected stop(id: SoundId) {
+    this.unsay(id);
+    this.ends.push(id);
+  }
+  stops(): SoundId[] {
+    const e = this.ends;
+    this.ends = [];
+    return e;
   }
 
   /** Time goes by for the crowd. */

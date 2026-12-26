@@ -4,6 +4,14 @@
   `clips.ts` and `tapes.ts` (recordings, in place of made ones), `mix.ts` (the one way out), `play.ts` (what the screens use). Arcade look only.
 - Count a change before and after: `bun scripts/sound/count.ts hoops|foot|park 1 <game>`, one game a process. Every sound needs a reason on the screen.
 
+## Catch practice (Dec 26, 2026)
+Only his own man, the ball and whoever is up in the air with him; no people, no echo. A ball is about three to seven short sounds, and one of them is the catch.
+- `ballIn`: the ball's last half second. Fullest 0.26 s before it is there, which is when to press JUMP: pressed 0.20 to 0.38 s before, all 90 catches were
+  clean, at 0.14 and 0.44 none (`bun scripts/sound/catches.ts when`). It stops the moment a hand is on the ball. Change `LEAP.jump.peak` and `RUSH` goes with it.
+- `catchTwo` on his feet, `snapIn` in the air, `catchOne` for one hand, which is what the rules say (`contact.hands`), on his feet or not.
+- `landGrass`, `slideGrass` after a dive, `getUpGrass` when he starts to rise; each has its `...Stone` for the Lot. Four steps after a catch, no more.
+- `bun scripts/sound/catches.ts heard` lists what is heard ball by ball, without a picture.
+
 ## The murmur (Dec 26, 2026)
 Silence between plays until there is a recording. By numbers the made one was better than the old hiss (its loudness moves 2.6 dB from one tenth of a
 second to the next, the hiss 0.2), but against silence nothing speaks for it: set low enough not to annoy it is some 35 dB under a hit, about what a

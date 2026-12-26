@@ -427,6 +427,9 @@ const murmur = (T: number, people: number): Maker =>
     return o;
   };
 
+/** The ball's last stretch, in seconds: how long it is heard, and when in it to jump (`LEAP.jump.peak` before it is in his hands). */
+export const RUSH = { len: 0.5, top: 0.24 } as const;
+
 /** Everything the two games can sound like. How many different takes there are of each: `TAKES`. */
 export const MAKERS = {
   // ── basketball ──
@@ -591,6 +594,82 @@ export const MAKERS = {
     ring(o, two, near(r, 420, 0.05), 0.04, 0.3, 0.001);
     // (The grip closing on it: a short creak of glove, far under the rest.)
     rush(o, r, 0.035, 0.09, 1500, 1050, 2.2, 0.05, 0.3, 1.5);
+  }),
+  /** On his feet, into two hands: palms and leather, the second hand a hair behind the first. Short and dry. */
+  catchTwo: whole(0.16, (o, r) => {
+    const two = between(r, 0.009, 0.022);
+    for (const [t, a] of [
+      [0.001, 1],
+      [two, between(r, 0.5, 0.8)],
+    ] as const) {
+      ring(o, t, near(r, 305, 0.08), 0.045, 0.6 * a, 0.0016);
+      ring(o, t, near(r, 610, 0.07), 0.032, 0.36 * a, 0.0014);
+      slap(o, r, t, 11, near(r, 1500, 0.12), 0.6 * a);
+    }
+  }),
+  /** One hand: a single flat smack, higher and thinner, and the fingers closing on it. */
+  catchOne: whole(0.2, (o, r) => {
+    slap(o, r, 0.001, 8, near(r, 2300, 0.1), 0.9);
+    ring(o, 0.001, near(r, 430, 0.07), 0.04, 0.5, 0.001);
+    ring(o, 0.001, near(r, 905, 0.07), 0.028, 0.34, 0.001);
+    rush(o, r, between(r, 0.03, 0.05), near(r, 0.08, 0.2), 1700, 1150, 2, 0.09, 0.35, 1.6);
+  }),
+  /**
+   * The ball coming, its last half second: air over leather. It swells for the first half of it and is fullest `RUSH.top` seconds in,
+   * the moment to jump; from there it dies away into the hands, so that the catch has the silence to itself.
+   */
+  ballIn: whole(0.52, (o, r) => {
+    const [N, top] = [Math.round(RUSH.len * RATE), RUSH.top / RUSH.len];
+    const [low, high] = [new Band(500, 0.9), new Band(1200, 1.3)];
+    const [f, turn] = [near(r, 1, 0.08), near(r, 13, 0.1)];
+    for (let i = 0; i < N; i++) {
+      const u = i / N;
+      const k = Math.min(1, u / top);
+      if (!(i & 15)) (low.set((430 + 420 * k) * f, 0.9), high.set((900 + 1000 * k) * f, 1.3));
+      const e = u < top ? k * k * (3 - 2 * k) : Math.pow(1 - (u - top) / (1 - top), 1.6);
+      // (It turns in the air: a flutter, no tone.)
+      const spin = 0.84 + 0.16 * Math.sin((2 * Math.PI * turn * i) / RATE);
+      const x = r() * 2 - 1;
+      o[i]! += (low.run(x) + high.run(x) * 0.7) * e * spin;
+    }
+  }),
+  /** Down on his feet after a jump: one foot, then the other, the ground giving under them. */
+  landGrass: whole(0.24, (o, r) => {
+    const two = between(r, 0.02, 0.05);
+    for (const [t, a] of [
+      [0.001, 1],
+      [two, between(r, 0.55, 0.85)],
+    ] as const) {
+      ring(o, t, near(r, 290, 0.1), 0.05, 0.75 * a, 0.004, 0.1);
+      ring(o, t, near(r, 425, 0.1), 0.035, 0.5 * a, 0.004, 0.1);
+      grass(o, r, t, near(r, 0.1, 0.2), 0.34 * a);
+    }
+  }),
+  landStone: whole(0.2, (o, r) => {
+    const two = between(r, 0.02, 0.05);
+    for (const [t, a] of [
+      [0.001, 1],
+      [two, between(r, 0.55, 0.85)],
+    ] as const) {
+      ring(o, t, near(r, 245, 0.1), 0.045, 0.7 * a, 0.0025);
+      ring(o, t, near(r, 405, 0.1), 0.032, 0.45 * a, 0.0025);
+      slap(o, r, t, 12, near(r, 1200, 0.15), 0.32 * a);
+    }
+  }),
+  /** Getting up: hands into the ground, cloth and pads moving, then a foot under him. */
+  getUpGrass: whole(0.4, (o, r) => {
+    grass(o, r, 0.002, near(r, 0.2, 0.15), 0.4);
+    rush(o, r, 0.06, 0.16, 800, 1300, 0.9, 0.2, 0.4, 1.6);
+    const foot = near(r, 0.24, 0.1);
+    ring(o, foot, near(r, 235, 0.1), 0.045, 0.5, 0.005);
+    grass(o, r, foot, 0.09, 0.34);
+  }),
+  getUpStone: whole(0.38, (o, r) => {
+    rush(o, r, 0.002, near(r, 0.17, 0.15), 2300, 1700, 0.8, 0.36, 0.25, 1.7);
+    rush(o, r, 0.06, 0.15, 850, 1300, 0.9, 0.2, 0.4, 1.6);
+    const foot = near(r, 0.23, 0.1);
+    ring(o, foot, near(r, 250, 0.1), 0.04, 0.55, 0.003);
+    slap(o, r, foot, 12, near(r, 1150, 0.15), 0.3);
   }),
   /** Off one hand, then the other: soft pats that don't agree. */
   bobble: whole(0.42, (o, r) => {
@@ -796,6 +875,13 @@ export type SoundId = keyof typeof MAKERS;
 /** Different takes of each. */
 export const TAKES: Record<SoundId, number> = {
   snapIn: 4,
+  catchTwo: 4,
+  catchOne: 4,
+  ballIn: 4,
+  landGrass: 4,
+  landStone: 4,
+  getUpGrass: 3,
+  getUpStone: 3,
   bobble: 3,
   swatAway: 3,
   upGrass: 3,

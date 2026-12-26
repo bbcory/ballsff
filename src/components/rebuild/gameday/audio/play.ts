@@ -11,7 +11,7 @@ import { parkField } from "@/lib/park/field";
 import type { SoundId } from "./bodies";
 import { fetchTape, type Sport } from "./clips";
 import { Ear, type Answer, type Venue, type Where } from "./ear";
-import { FootEar, type Flyer } from "./foot";
+import { FootEar, type Coming, type Flyer } from "./foot";
 import { HoopEar } from "./hoops";
 import { Mix, prepare } from "./mix";
 
@@ -41,6 +41,9 @@ const FOOT: readonly SoundId[] = [
   "leather",
   "snapIn",
   "swatAway",
+  "catchTwo",
+  "catchOne",
+  "ballIn",
   "bobble",
   "bump",
   "line",
@@ -70,7 +73,7 @@ function needs(v: Venue): SoundId[] {
           : FEW;
   const play =
     v === "stadium"
-      ? ([...FOOT, "upGrass", "slideGrass"] as const)
+      ? ([...FOOT, "upGrass", "slideGrass", "landGrass", "getUpGrass"] as const)
       : v === "lot"
         ? ([
             ...FOOT,
@@ -80,6 +83,8 @@ function needs(v: Venue): SoundId[] {
             "chainFence",
             "upStone",
             "slideStone",
+            "landStone",
+            "getUpStone",
           ] as const)
         : v === "cage" || v === "shore"
           ? [...STONE, ...(v === "cage" ? (["chainNet", "chainFence"] as const) : []), ...HOOPS]
@@ -135,14 +140,19 @@ abstract class Hearing<E extends Ear> {
     venue = ear.venue;
     prepare(needs(venue));
   }
+  /** Without the building's echo. */
+  protected dry = false;
   protected begin() {
     this.ear.now = secs();
   }
   /** Sends off what was let through. With no engine (not touched yet, sound off) it is thrown away, never saved up. */
   protected send(paused: boolean) {
     const cues = this.ear.take();
+    const stops = this.ear.stops();
     const d = desk();
     if (!d) return;
+    d.echoes(this.dry);
+    d.stop(stops);
     // (Asked for once a game is being drawn, a few seconds in.)
     fetchTape(this.sport, d.ctx);
     if (cues.length && !paused) d.play(cues, this.ear.now);
@@ -231,19 +241,32 @@ export class FootHearing extends Hearing<FootEar> {
    */
   jumpBall(
     words: readonly string[],
-    w: { men: readonly (Flyer & { id: string })[]; ball: { x: number; y: number } | null },
+    w: Coming & {
+      men: readonly (Flyer & {
+        id: string;
+        vx: number;
+        vy: number;
+        top: number;
+        up: number;
+        down: number;
+      })[];
+    },
     me: string,
     dt: number,
-    o: { seen?: Seen | undefined; w: number; paused: boolean },
+    o: { seen?: Seen | undefined; w: number; feet?: number; paused: boolean },
   ) {
     this.begin();
+    this.dry = true;
+    this.ear.practice = me;
     // (A new ball: nobody is still in the air from the last one.)
     if (this.world !== w) this.ear.grounded();
     this.world = w;
     const man = (id: string) => w.men.find((m) => m.id === id);
     const m = man(me);
     if (o.seen && m) this.ear.see = whereBy(o.seen, o.w, 2, [m.x, m.y]);
-    for (const e of words) this.ear.air(e, man, w.ball);
+    for (const e of words) this.ear.air(e, man, w.ball, w.t);
+    if (o.paused) this.ear.held();
+    else this.ear.coming(w, m, o.feet ?? -1);
     this.ear.calm(o.paused ? 0 : dt);
     this.send(o.paused);
   }
