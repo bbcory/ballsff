@@ -42,4 +42,11 @@ describe("the catch is his own, and he runs on with it (B and C)", () => {
       expect(bobbles, f).toBe(0);
     }
   });
+  it("runs on when he is alone too, and nobody stops him", () => {
+    for (const f of ["B", "C"] as const) {
+      const o = runOn(f, 0.5, false, 12, [1, 2], 1);
+      expect(o.runs.length, f).toBeGreaterThan(12);
+      expect(o.runs.some((r) => r.over === "tackled"), f).toBe(false);
+    }
+  });
 });

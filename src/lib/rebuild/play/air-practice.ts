@@ -277,7 +277,7 @@ export class AirPractice extends PlaySim {
     // (The third one runs on ahead for the ball after that one: he stops to catch, they don't, so they get past him.)
     const later = Math.max(w.near + 14, Math.min(w.far - 14, spot + on * 34)), wide = at.x + aside * 2.4;
     // (He runs with the ball: the nearest one in front of him comes to meet him.)
-    const meets = this.carry && !this.carry.over ? [...idle].filter((c) => (c.y - m.y) * W > 1.5 || c === this.stops).sort((p, q) => Math.abs(p.y - m.y) - Math.abs(q.y - m.y))[0] : null;
+    const meets = this.carry && !this.carry.over && this.mode === "covered" ? [...idle].filter((c) => (c.y - m.y) * W > 1.5 || c === this.stops).sort((p, q) => Math.abs(p.y - m.y) - Math.abs(q.y - m.y))[0] : null;
     if (meets && !this.stops) this.stops = meets;
     for (const c of idle) {
       if (this.carry && !this.carry.over && c === this.stops) {
@@ -361,6 +361,12 @@ export class AirPractice extends PlaySim {
       const b = w.ball, q = this.qb;
       Object.assign(b, { x: q.x, y: q.y, z: TALL * 0.6, vx: 0, vy: 0, vz: 0, loose: false });
       [w.held, w.dead] = [null, true];
+    }
+    // (Where he was a moment ago: that is what a corner goes by.)
+    const r = this.wr;
+    if (this.mode === "covered" || this.carry) {
+      this.past.push({ t: this.t, x: r.x, y: r.y, vx: r.vx, vy: r.vy });
+      if (this.past.length > 90) this.past.shift();
     }
     if (this.mode !== "corner") this.others(dt);
     if (this.mode === "corner") this.runs(this.wr);
@@ -513,8 +519,6 @@ export class AirPractice extends PlaySim {
   }
   private covers(m: Man) {
     const w = this.free, r = this.wr;
-    this.past.push({ t: this.t, x: r.x, y: r.y, vx: r.vx, vy: r.vy });
-    if (this.past.length > 90) this.past.shift();
     if (this.end) {
       const c = w.men.find((x) => x.id === w.held);
       // Beaten, or the ball is gone: he stumbles back and out of the way first, then he turns after him, a few steps behind.
