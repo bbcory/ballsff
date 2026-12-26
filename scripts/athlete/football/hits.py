@@ -160,6 +160,44 @@ def tkHit():
 FAR = 0.42
 
 
+def sack2():
+    """The passer, from in front: arms round his thighs, picked right up, and planted on his back under the man."""
+    n = 48
+    b = comer(n, [(0, 2.6), (3, 1.2), (12, 0.8), (18, 0.6), (24, 0)], (0.06, 0.46), PI2, [(0, 0.40), (5, 0.44), (11, 0.485), (19, 0.29)], [(0, 0.66), (5, 0.40), (11, 0.12), (19, 1.34)], arms="waist", at=(12, 19))
+    a = limbs(runner(n, 0.2), "sit", [(0, 0), (6, 0.5), (12, 0.7), (18, 0.3), (n - 1, 0.1)])
+    on, off = k1([(0, 0), (8, 1), (n - 1, 1)], n), k1([(0, 0), (11, 0), (18, 1), (n - 1, 1)], n)
+    # (Up against the man's chest, hips as high as his shoulders; then over backwards, off him and down.)
+    a.P = a.P * (1 - on)[:, None] + (b.P + [-0.03, -0.17] + np.outer(off, [0, -0.20])) * on[:, None]
+    a.h[:, 1] = (a.h[:, 1] * (1 - on) + 0.70 * on) * (1 - off**1.7) + 0.16 * off**1.7
+    a.q[:, 0] = mul(axis(X, k1([(0, 0), (8, -0.10), (12, -0.45), (18, -1.48), (n - 1, -1.48)], n)), a.q[:, 0])
+    a, b = fight([a, b], [PIN(n, 18, 2), PIN(n, 19, 2)], [DOWN, DOWN], size=[1, 1.35])
+    return [apart(a, 0.26, [(0, 0), (4, 0), (12, 1)]), apart(b, 0.12, [(0, 0), (16, 0), (26, 1)])]
+
+
+def tkToss():
+    """Picked up from the side by a big man, swung round, and thrown away on to his back. The big man keeps his feet."""
+    n = 48
+    b = comer(n, [(0, 1.7), (4, 0.4), (8, 0), (n - 1, 0)], (0.31, 0.03), -PI2 * 0.52, [(0, 0.42), (5, 0.43), (11, 0.485), (17, 0.44), (28, 0.45), (n - 1, 0.465)], [(0, 0.50), (5, 0.42), (11, 0.05), (17, 0.52), (28, 0.36), (n - 1, 0.20)], turn=[(0, 0), (5, -0.10), (11, 0.25), (17, 0.60), (28, 0.30), (n - 1, 0.1)], arms="waist", at=(n + 1, n + 2))
+    a = limbs(runner(n, [(0, 1.5), (5, 0.4), (n - 1, 0)]), "split", [(0, 0), (5, 0.5), (12, 0.5), (18, 0), (n - 1, 0)])
+    lift = k1([(0, 0), (9, 1), (n - 1, 1)], n)
+    a.h[:, 1] += 0.20 * lift
+    # (On his hip, legs swinging up; then he lets go of him.)
+    a.q[:, 0] = mul(axis(norm(np.array([-0.35, 0, 0.94])), k1([(0, 0), (10, 0.50), (n - 1, 0.50)], n)), a.q[:, 0])
+    flung(a, 10, 21, 0.10, ((-0.55, 0, 0.84), 1.05), (-1.15, -0.10), low=0.16, snap=1.2)
+    a, b = fight([a, b], [PIN(n, 21, 2), [(0, 1), (n - 1, 1)]], [DOWN, [(0, 0.5), (n - 1, 0.5)]], size=[1, 1.5])
+    return [apart(a, 0.24, [(0, 0), (10, 0), (20, 1)]), b]
+
+
+def tkTrip():
+    """By one hand: a man at full stretch gets hold of a foot, he stumbles on over it, arm out, and goes down full length."""
+    n = 50
+    a = limbs(runner(n, [(0, 2.3), (6, 1.7), (14, 1.2), (22, 0.6), (30, 0), (n - 1, 0)], [(0, 0.22), (7, 0.55), (13, 0.85), (n - 1, 1.0)], [(0, 0.52), (7, 0.47), (13, 0.42), (n - 1, 0.42)]), "long", [(0, 0), (8, 0), (15, 1), (n - 1, 1)])
+    flung(a, 13, 22, 0.03, (X, 0.72), (0, 0.85), low=0.15, snap=1.2)
+    b = comer(n, [(0, 1.5), (4, 0.5), (8, 0), (n - 1, 0)], (0.50, 0.22), -PI2 * 0.60, [(0, 0.31), (7, 0.19), (13, 0.135)], [(0, 0.98), (7, 1.32), (13, 1.50)], arms="low", shape="long", at=(1, 9), up=0.12)
+    a, b = fight([a, b], [PIN(n, 21, 3), PIN(n, 12, 3)], [[(0, 0.4), (22, 0.12), (34, 0.04), (44, 0.006)], DOWN], grips=[(1, "handn", 0, "footp", 0.07, 3, 8)], size=[1, 1.0], ground_mu=0.6)
+    return [apart(a, 0.22, [(0, 0), (12, 0), (22, 1)]), apart(b, 0.22, [(0, 0), (3, 0), (12, 1)])]
+
+
 # (These come out worse drawn in as far as that.)
 LOOSE = dict(tkGang2=0.55, tkDrive=0.60)
 
