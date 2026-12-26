@@ -1,0 +1,2 @@
+bun --bun node_modules/vitest/vitest.mjs run --testTimeout=60000 src/components/rebuild/athlete/football-set.test.ts src/components/rebuild/gameday/cuts.test.ts
+bun run typecheck
