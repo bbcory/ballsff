@@ -9,9 +9,9 @@ import { THUMBS } from "./goals";
 /** When he cuts: so long after the corner lunges (seconds, a person's eye and hand and a phone's delay in it), and how exact that is. `once`: right as he lands. `start`: that, and then the next lunge. `twice`: to every lunge of his, not only the first. `straight`: he doesn't. */
 export const CUTS = { straight: null, good: { at: 0.3, sd: 0.05 }, first: { at: 0.4, sd: 0.12 }, once: { at: 9, sd: 0 }, quick: { at: 0.22, sd: 0.03 }, start: { at: 0.3, sd: 0.05 }, twice: { at: 0.3, sd: 0.05 } } as const;
 export interface Duel { end: AirEnd; run: AirRun | null; gap: number; far: number; cuts: number; jump: number; moss: boolean; still: number }
-export function duel(f: Feel, level: number, who: "good" | "first", cut: keyof typeof CUTS, balls: number, mode: AirMode = "covered"): Duel[] {
+export function duel(f: Feel, level: number, who: "good" | "first", cut: keyof typeof CUTS, balls: number, mode: AirMode = "covered", /** This moment instead. */ moment?: { at: number; sd: number }): Duel[] {
   setParkField("lot");
-  const out: Duel[] = [], O = orderOf(mode), K = CUTS[cut], T = THUMBS[who];
+  const out: Duel[] = [], O = orderOf(mode), K = moment ?? CUTS[cut], T = THUMBS[who];
   for (let n = 0; n < balls; n++) {
     const r = makeRng(n * 31 + 7), kind = O[n % O.length]!, turned = n % 2 ? 1 : -1, who1 = { off: L[0]!, def: L[1]!, play, rng: makeRng(n + 1) };
     const s = mode === "covered" ? oneOnOne(who1, kind, turned, level, f) : new AirPractice({ ...who1, los: ONE.los }, mode, kind, turned, level, { left: 0, right: FIELD_W, far: ONE.far });
