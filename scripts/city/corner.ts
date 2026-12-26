@@ -106,7 +106,8 @@ if (q.get("four") !== "0")
       const dark = !one.seat && p.id !== "city-lou" ? shadowOf(x, z, night, keep, y) : null;
       if (dark) scene.add(dark);
       if (goes) {
-        const [pace, long, r, side] = [p.id === "city-dad" ? 4.2 : 3.6, 34, 8, p.id === "city-dad" ? 1 : -1];
+        // (The loop stays on the road, short of you and of the kerbs, and turns toward the middle of the street.)
+        const [pace, long, r, side] = p.id === "city-dad" ? [4.2, 10, 5, -x * Math.cos(turn) >= 0 ? 1 : -1] : [3.6, 20, 7, -x * Math.cos(turn) >= 0 ? 1 : -1];
         const [fx, fz, nx, nz] = [Math.sin(turn), Math.cos(turn), Math.cos(turn) * side, -Math.sin(turn) * side];
         const round = 2 * long + 2 * Math.PI * r;
         movers.push((t, dt) => {
