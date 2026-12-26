@@ -573,9 +573,19 @@ describe("football", () => {
         });
         describe("his running", () => {
           // Runs up the field at full speed; at `at` the thumb goes `deg` round and he is turned `takes` seconds later. A step every 0.13 s of the picture.
-          const run = (feel: "A" | "B" | "C", deg: number, takes: number, speed = 1) => {
+          const run = (
+            feel: "A" | "B" | "C",
+            deg: number,
+            takes: number,
+            speed = 1,
+            before = ["hands:wr:snap:1"],
+          ) => {
             const ear = new FootEar("stadium", dice(5));
             [ear.practice, ear.feel] = ["wr", feel];
+            // (He has it already, unless it is said otherwise.)
+            ear.now = -1;
+            for (const e of before) ear.air(e, (id) => men[id], null);
+            ear.take();
             const w = { t: 0, held: null, dead: false, ball: null };
             const [sx, sy] = [Math.sin((deg * Math.PI) / 180), Math.cos((deg * Math.PI) / 180)];
             return from(
@@ -616,6 +626,13 @@ describe("football", () => {
             expect(ids(run("B", 0, 0.2, 0.6))).toEqual([]);
             for (const c of run("C", 170, 0.1)) expect(c.vol).toBeLessThan(0.22);
           });
+          it("only while he runs with the ball: not before he has it, nor when his run is over", () => {
+            expect(ids(run("B", 0, 0.2, 1, []))).toEqual([]);
+            expect(ids(run("B", 0, 0.2, 1, ["hands:cb:pick:2"]))).toEqual([]);
+            expect(ids(run("B", 0, 0.2, 1, ["hands:wr:snap:1", "ran:wr:tackled"]))).toEqual([]);
+            // (A hard turn is his thumb's, ball or no ball.)
+            expect(ids(run("B", 120, 0.2, 1, []))).toEqual(["plantGrass"]);
+          });
         });
         it("a touchdown is heard also right after a catch over somebody", () =>
           expect(ids(play("C", over, { td: 2.2 }))).toEqual([
@@ -625,6 +642,27 @@ describe("football", () => {
             "ohh",
             "roar",
           ]));
+        it("a touchdown with the catch still in the air: they finish their ohh first, and go up with the word", () => {
+          const c = play("B", over, { td: 1.05 });
+          expect(ids(c)).toEqual(["upGrass", "thumpBest", "bodies", "ohh", "roar"]);
+          expect(c[4]!.at - c[1]!.at).toBeCloseTo(0.5, 1);
+          expect(c[4]!.at).toBeGreaterThan(c[3]!.at + 0.25);
+          // (A plain catch has no word: then nothing is waited for.)
+          const plain = play("B", [[1, "hands:wr:snap:1"]], { td: 1.05 });
+          expect(ids(plain)).toEqual(["thump", "roar"]);
+          expect(plain[1]!.at).toBeLessThan(1.2);
+        });
+        it("a ball that is still in the air off somebody's hands isn't missed yet", () => {
+          const ear = new FootEar("stadium", dice(5));
+          [ear.practice, ear.feel, ear.now] = ["wr", "B", 5];
+          const b = { x: 20, y: 20, loose: true };
+          ear.air("hands:cb:swat", (id) => men[id], b, 5);
+          ear.now = 5.3;
+          ear.air("hands:wr:nothing", (id) => men[id], b, 5.3);
+          ear.now = 5.8;
+          ear.air("hands:wr:snap:1", (id) => men[id], b, 5.8);
+          expect(ids(ear.take())).toEqual(["swatAway", "thump"]);
+        });
         it("not his: one dull nothing a ball, however it went", () => {
           expect(
             ids(

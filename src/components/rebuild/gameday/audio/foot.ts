@@ -43,6 +43,8 @@ export interface Coming {
   dead: boolean;
   ball: { x: number; y: number; loose: boolean; aim: { x: number; y: number; t: number } } | null;
 }
+/** From the touch to the word TOUCHDOWN, when it comes right after (catch-hits.ts `HIT.word`), in seconds. */
+const AFTER = 0.5;
 /** How a catch feels (BB Players/FEEL.md). A: quiet and dry. B and C: it hits. */
 export type Feel = "A" | "B" | "C";
 /** What the picture calls this catch, when it knows better than the words do. */
@@ -199,6 +201,7 @@ export class FootEar extends Ear {
   /** His catch, so that it is felt: the blow, two bodies under it if there was one to beat, and the people behind it. */
   private lands(best: boolean, over: boolean, w: Where | undefined) {
     const at = { pan: (w?.pan ?? 0) * 0.5, near: 1 };
+    if (best || over) this.worded = this.now;
     this.say(best ? "thumpBest" : "thump", best ? 1 : 0.9, at);
     if (over) {
       this.say("bodies", 0.55, at, 0.045);
@@ -212,8 +215,14 @@ export class FootEar extends Ear {
   }
   /** He is in the end zone with it. */
   touchdown() {
-    this.crowd("up", 1, 0.06);
+    this.running = false;
+    // (Right after a catch that had a word of its own: what they say to that first, then this, as TOUCHDOWN on the screen waits for the other one.)
+    this.crowd("up", 1, Math.max(0.06, this.worded + AFTER - this.now));
   }
+  /** When he last made a catch the screen has a word for (PERFECT, MOSSED). */
+  private worded = -9;
+  /** He has it and is on his way with it: only then are his steps heard. While the ball is up there is the ball. */
+  private running = false;
   /** The ball whose last half second has been heard, and the steps that may still be. */
   private rushed: object | null = null;
   private steps = 0;
@@ -228,7 +237,7 @@ export class FootEar extends Ear {
       // (Asked for a moment ahead, so that it starts on time and not on the next picture.)
       if (left < 0.05) {
         this.rushed = b;
-        this.lost = false;
+        this.lost = this.running = false;
         this.due = b.aim.t;
         if (left > -0.1)
           this.say(
@@ -276,7 +285,7 @@ export class FootEar extends Ear {
       );
     }
     const k = clamp01((v / m.top - 0.7) / 0.3);
-    if (on && down > 0 && down & ~this.feetWas && k > 0 && !this.turning)
+    if (this.running && on && down > 0 && down & ~this.feetWas && k > 0 && !this.turning)
       this.say(this.stone ? "strideStone" : "stride", 0.035 + 0.03 * k);
     if (down >= 0) this.feetWas = down;
   }
@@ -298,7 +307,8 @@ export class FootEar extends Ear {
   air(
     e: string,
     man: (id: string) => Flyer | undefined,
-    ball: { x: number; y: number } | null,
+    /** `loose`: off somebody's hands, and still anybody's. */
+    ball: { x: number; y: number; loose?: boolean } | null,
     /** The game's own clock (seconds). */
     t = 0,
   ): boolean {
@@ -307,6 +317,11 @@ export class FootEar extends Ear {
     const w = m ? this.see(m.x, m.y) : ball ? this.see(ball.x, ball.y) : undefined;
     const up = this.stone ? "upStone" : "upGrass";
     const his = this.practice === null || this.practice === who;
+    if (word === "ran") {
+      // (His run is over, however it ended.)
+      if (his) this.running = false;
+      return true;
+    }
     if (word === "up") {
       this.aloft.set(who, how);
       // (Into a dive it is only a push; there the landing is loud.)
@@ -326,6 +341,7 @@ export class FootEar extends Ear {
         this.snapped = this.now;
         this.unsay("leather");
         this.steps = STEPS;
+        this.running = his;
         if (this.hits && his) {
           // Right on him when he took it, both of them off the grass.
           const over =
@@ -375,6 +391,7 @@ export class FootEar extends Ear {
       else if (how === "swat") this.say("swatAway", 0.42, w);
       else if (
         how === "nothing" &&
+        !ball?.loose &&
         his &&
         this.hits &&
         t > this.due &&
