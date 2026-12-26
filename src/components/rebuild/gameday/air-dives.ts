@@ -71,7 +71,7 @@ export class DiveShow {
     this.face = facing(this.d, flip, way);
   }
   begin(r: DiveRig, out: boolean) {
-    r.show(this.id, { flip: this.flip, in: 0.06, out: 0.2, hold: true });
+    r.show(this.id, { flip: this.flip, in: 0.08, out: 0.2, hold: true });
     r.seek?.(0);
   }
   /** Once a picture. False: it is over, or something else has him. */
@@ -90,7 +90,7 @@ export class DiveShow {
       const left = g.up - t;
       this.part = "up";
       // (Up in the time the rules give him: quickly for one who jumps up.)
-      if (left > 0.02) r.show(left < 0.26 ? d.pop : d.up, { flip: this.flip, in: Math.min(this.id === "dvMiss" ? 0.16 : 0.08, left / 2), out: 0.07, secs: left + 0.05 });
+      if (left > 0.02) r.show(left < 0.26 ? d.pop : d.up, { flip: this.flip, in: Math.min(this.id === "dvMiss" ? 0.16 : 0.08, left / 2), out: 0.13, secs: left + 0.05 });
       return true;
     }
     if (this.part === "fly" && this.f >= d.frames - 1.01) {
