@@ -22,7 +22,7 @@ import { canGlass, caughtHow, type Caught, chaserOf, cpuChase, dived, glassAt, l
 import { askStep, goesOut, STOP, stopFor, Stops, type StopWhy } from "./stops";
 import { FLOW, flowing, getBack, giveOver, hurrying, leak, outPass, outStep, runOut, stopBall, takeOut, workIt } from "./flow";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
-import { Park, parkAfter, parkAir, parkBall, parkSlam, parkDefense, parkIn, parkOffense, parkPts, parkSteer, parkUnturn, type ParkRules } from "@/lib/park/game/rules";
+import { Park, parkAfter, parkAir, parkBall, parkCheck, parkSlam, parkDefense, parkIn, parkOffense, parkPts, parkSteer, parkUnturn, type ParkRules } from "@/lib/park/game/rules";
 import { dunkReach, flightSteps, FOOT_AFTER, FOOT_STEPS, FOOT_WINDOW, strideSteps, HOLD_MAX, IDEAL, judge, LIFT, perfectHalf, readFt, readShot, SHOT, shotRating, type Foot, type Grade, type ShotKind, type ShotRead } from "./shot";
 
 export type { Grade, ShotKind, ShotRead } from "./shot";
@@ -272,7 +272,9 @@ export type Ev =
   | { k: "wall"; n: number; e: number; by: number }
   | { k: "tip"; n: number; e: number; by: number }
   | { k: "show"; n: number; e: number }
-  | { k: "fire"; n: number; team: 0 | 1; e: number };
+  | { k: "fire"; n: number; team: 0 | 1; e: number }
+  /** Park: the ball is checked at the top. `by` (the defender) gives it to `e`, and it is live `T` steps later. */
+  | { k: "check"; n: number; e: number; by: number; T: number };
 
 /**
  * One recorded input: [step, side, code, a, b]. Codes: 0 stick (a, b = −127…127), 1 SHOOT down, 2 SHOOT up,
@@ -2062,6 +2064,8 @@ export class HoopSim {
         }
       } else if (this.stops && askStep(this)) {
         // A timeout: nothing more this step.
+      } else if (this.park?.check) {
+        parkCheck(this);
       } else if (this.arc?.out) {
         outStep(this);
       } else if (this.loose()) {

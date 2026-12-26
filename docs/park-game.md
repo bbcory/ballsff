@@ -9,19 +9,22 @@ Try it: `bun --bun node_modules/vite/bin/vite.js --config scripts/park/vite.conf
 ## The rules of the court
 - **One basket.** Nothing turns round when the ball changes hands.
 - **First to 21, win by two. Twos and threes.** No clock, no quarters. A game takes about four minutes.
-- **Loser's out.** After a basket the other team takes it from under the rim. Nothing stops.
-- **Take it back.** After a basket, a defensive rebound or a steal the ball has to go past the arc (on the dribble or with a
-  pass) before that team can shoot. An offensive rebound can go straight back up.
+- **Loser's out, and a check after every basket.** The play stops: the basket has its moment, everybody walks to his spot,
+  the defender at the top gives the ball to the man he guards, and it is live. About two and a half seconds, never more than
+  three; a tap skips the walk. No clock runs. The person on defense is walked to his man too, so he starts on him.
+- **Take it back** only when nothing stopped the play: after a defensive rebound or a steal the ball has to go past the arc
+  (on the dribble or with a pass) before that team can shoot. An offensive rebound can go straight back up.
 - **12 seconds to shoot**, counted from the moment it is cleared.
-- **A check at the top** starts the game and follows the few whistles there are.
+- The game starts with a check too, and so does play after the few whistles there are (there the men are placed, not walked).
 - **No free throws.** Nothing is called on a shot. A bump on the floor gives the ball back at the top.
 - The arcade game's own rules are all on: wind-ups you can read, gold lights, ankle breakers, posters, lobs, HEAT.
 
 Why these, where there was a choice:
 - *Loser's out, not make it take it.* The computer can't go on a run you never get to answer, and neither can you. It keeps
   games close without anything being given to the team that is behind.
-- *Out from under the rim, not a check after every basket.* A check stops the game twenty times a game. This way it never stops,
-  and taking it back is something to do (and something to defend).
+- *A check after every basket.* The first version took the ball straight out from under the rim so the game never stopped.
+  Cory played it and wanted the stop: "after a score we should check and the only time we just clear it past the 3 pt line
+  is off defensive rebounds". So that is the rule.
 - *Twos and threes, not ones and twos.* The game is built around a three being worth one and a half twos. Counted as ones and
   twos a three is worth double, and shooting threes is all anybody should do. It is a setting (`ones`), and a game to 21 that
   way takes about twice as long.

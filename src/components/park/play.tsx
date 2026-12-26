@@ -28,8 +28,8 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="Park: 3 on 3" onClose={onClose}>
       <p className="text-[15px] leading-snug">
-        You and two teammates. First to 21, win by two. After a basket, a rebound or a steal, take
-        it back past the arc before you score.
+        You and two teammates. First to 21, win by two. After a basket the ball is checked at the
+        top. After a rebound or a steal on defense, take it back past the arc before you score.
       </p>
       <div className="mt-4 grid gap-3">
         {PARK_TEAMS.map((t) => (
@@ -103,7 +103,7 @@ function Game({ foe, onDone }: { foe: string; onDone: () => void }) {
             cards: false,
           };
         return has
-          ? { big: game.cleared ? "SHOOT" : "TAKE IT BACK", top: "PASS", low: "MOVE", cards: false }
+          ? { big: game.checking ? "CHECK" : game.cleared ? "SHOOT" : "TAKE IT BACK", top: "PASS", low: "MOVE", cards: false }
           : { big: "SCREEN", top: "CALL", low: "CUT", cards: false };
       },
       frame(dt) {
@@ -156,7 +156,7 @@ function Hud({
         </button>
       </div>
     );
-  if (game.cleared || sim.phase !== "live") return null;
+  if (game.cleared || game.checking || sim.phase !== "live") return null;
   return (
     <div className="pointer-events-none absolute left-3 top-[66px] z-20 rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-bold tracking-wide">
       {sim.offTeam === 0 ? "TAKE IT BACK PAST THE ARC" : "THEY HAVE TO TAKE IT BACK"}

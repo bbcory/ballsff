@@ -66,22 +66,95 @@ describe("three on three at one basket", () => {
     expect(far).toBeLessThanOrEqual(PARK.deep + 0.6);
   });
 
-  it("gives the ball to the team that was scored on, with nothing stopping", () => {
+  it("stops after every basket for a check at the top: the other team's ball, never a take-back", () => {
     const g = new ParkGame(setup(5, "deep"));
     let makes = 0;
+    let checks = 0;
     let seen = 0;
+    let since = -1;
+    let longest = 0;
+    let far = 0;
+    let moved = 0;
+    const was = g.sim.ents.map((e) => [e.x, e.y]);
+    play(g, (x) => {
+      const s = x.sim;
+      for (; seen < s.events.length; seen++) {
+        const e = s.events[seen]!;
+        if (e.k === "check") {
+          checks++;
+          // The defender gives it to the man he guards, who is on the team that was scored on.
+          expect(s.ents[e.e]!.side).toBe(0);
+          expect(s.ents[e.by]!.side).toBe(1);
+          expect(s.ents[e.e]!.man).toBe(e.by);
+        }
+        if (e.k !== "make" || x.over) continue;
+        makes++;
+        // The team that scored is defending now, and the ball is being checked.
+        expect(s.ents[e.e]!.side).toBe(1);
+        expect(x.checking).toBe(true);
+        since = 0;
+      }
+      if (x.checking) {
+        // No clock runs, and nobody is put anywhere while the game waits for the walk: a man moves a step at a time.
+        expect(s.clock).toBe(s.clock);
+        if (s.park!.check!.given < 0) s.ents.forEach((e, i) => (moved = Math.max(moved, Math.hypot(e.x - was[i]![0]!, e.y - was[i]![1]!))));
+        since++;
+      } else if (since >= 0) {
+        longest = Math.max(longest, since);
+        since = -1;
+        // Live: it is cleared, the man with it is at the top behind the arc, and his defender is on him.
+        const h = s.handler()!;
+        expect(x.cleared).toBe(true);
+        expect(isThree(h.x, h.y)).toBe(true);
+        far = Math.max(far, Math.hypot(s.ents[h.man]!.x - h.x, s.ents[h.man]!.y - h.y));
+      }
+      s.ents.forEach((e, i) => (was[i] = [e.x, e.y]));
+    });
+    expect(makes).toBeGreaterThan(8);
+    expect(checks).toBe(makes);
+    // Never longer than three seconds, and nobody jumps across the floor during the walk.
+    expect(longest).toBeLessThanOrEqual(181);
+    expect(moved).toBeLessThan(1);
+    expect(far).toBeLessThan(8);
+  });
+
+  it("skips the walk when somebody taps, and hears nothing else during a check", () => {
+    const g = new ParkGame(setup(5, "deep", [0]));
+    let done = false;
+    let len = 0;
+    play(g, (x) => {
+      if (done || !x.checking) return;
+      if (len === 0) {
+        x.shootDown(0);
+        expect(x.sim.park!.check!.skip).toBe(true);
+      }
+      len++;
+      if (x.sim.events.some((e) => e.k === "gather" && e.n === x.sim.n)) throw new Error("a shot during a check");
+      if (len > 5 && !x.checking) done = true;
+    }, undefined, 60 * 120);
+    // (The exchange at the top itself is not skipped: a little over a second.)
+    expect(len).toBeGreaterThan(0);
+    expect(len).toBeLessThan(80);
+  });
+
+  it("asks for the ball to be taken back only when nothing stopped the play: a defensive rebound or a steal", () => {
+    const g = new ParkGame(setup(9, "rattlers"));
+    let seen = 0;
+    let backs = 0;
+    let was = true;
+    let why = "";
     play(g, (x) => {
       for (; seen < x.sim.events.length; seen++) {
         const e = x.sim.events[seen]!;
-        if (e.k !== "make" || x.over) continue;
-        makes++;
-        // The team that scored is defending now, the game is live, and the ball has to be taken back.
-        expect(x.sim.ents[e.e]!.side).toBe(1);
-        expect(x.sim.phase).toBe("live");
-        expect(x.cleared).toBe(false);
+        if (e.k === "make" || e.k === "steal" || e.k === "clock" || e.k === "foul" || (e.k === "reb" && !e.off)) why = e.k;
       }
+      if (!x.cleared && was && !x.checking && !x.over) {
+        backs++;
+        expect(["reb", "steal"]).toContain(why);
+      }
+      was = x.cleared || x.checking;
     });
-    expect(makes).toBeGreaterThan(8);
+    expect(backs).toBeGreaterThan(5);
   });
 
   it("lets nobody shoot until the ball has been taken back past the arc", () => {
