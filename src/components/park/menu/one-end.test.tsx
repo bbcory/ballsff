@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { oneEndCues } from "@/components/rebuild/gameday/audio/one-end";
 import { ONE } from "@/lib/park/football/one/go";
+import { manOf } from "@/lib/park/today";
 import { END } from "./go-end";
 import { endWord, OneEnd } from "./one-end";
 
@@ -35,5 +36,12 @@ describe("the moment after the fourth ball", () => {
     const rates = [5, 5, 5, 5].map((p) => oneEndCues("ball", p, (t += END.ball / 1000))[0]!.rate!);
     expect(rates).toEqual([...rates].sort((a, b) => a - b));
     expect(new Set(rates).size).toBe(ONE.balls);
+  });
+  it("is about today's man while he stands there, and about his own best again once he is beaten", () => {
+    const man = { man: { ...manOf(20000), n: "Overtime" }, num: 14, beaten: false, now: false };
+    expect(endWord(15, 20, { ...man, now: true })).toBe("Overtime beaten");
+    expect([endWord(14, 20, man), endWord(11, 20, man), endWord(2, 20, man)]).toEqual(["1 short of Overtime", "4 short of Overtime", ""]);
+    expect(endWord(12, 9, man)).toBe("New best");
+    expect(endWord(17, 20, { ...man, beaten: true })).toBe("3 short of your best");
   });
 });

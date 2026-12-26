@@ -35,6 +35,8 @@ export interface Feature {
   short: string;
   under?: string | undefined;
   tap?: string | undefined;
+  /** Whose number it is, when it isn't his own: that man's picture. He is there in the first place, so the line says what the game is only to somebody new. */
+  face?: string | undefined;
   /** Something that is only got here, by a score. */
   prize?: { name: string; at: number } | undefined;
 }
@@ -51,7 +53,7 @@ export const times = (n: number, word: string) => `${word} ${n === 1 ? "once" : 
 
 const Dot = ({ c }: { c: string }) => <span className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-foreground/50" style={{ background: c }} aria-hidden />;
 
-function FeatureCard({ name, line, best, short, under = "Your best", tap = "Beat it", onOpen, prize }: Feature) {
+function FeatureCard({ name, line, best, short, under = "Your best", tap = "Beat it", face, onOpen, prize }: Feature) {
   const won = !!prize && best >= prize.at;
   return (
     <button type="button" onClick={onOpen} aria-label={`${name}. ${best ? `${under}: ${best}` : line}${prize ? `. ${prize.name} ${won ? "won" : `at ${prize.at}`}` : ""}`} className="relative flex w-full items-stretch gap-3 overflow-hidden rounded-2xl border border-border bg-surface p-3.5 text-left active:scale-[.985] landscape:h-full">
@@ -69,7 +71,8 @@ function FeatureCard({ name, line, best, short, under = "Your best", tap = "Beat
         </span>
       </span>
       {best > 0 && (
-        <span className="flex shrink-0 flex-col items-center justify-center rounded-xl bg-background px-3" aria-hidden>
+        <span className="flex shrink-0 flex-col items-center justify-center rounded-xl bg-background px-3 py-1" aria-hidden>
+          {face && <img src={face} alt="" width={64} height={64} className="-mb-1 h-16 w-16" draggable={false} />}
           <span className="font-display text-[4.5rem] leading-[.85] tabular-nums text-warning">{best}</span>
           <span className="mt-1.5 text-[13px] font-bold leading-none text-muted-foreground">{under}</span>
         </span>

@@ -1,9 +1,11 @@
 /**
- * ONE ON ONE at the Lot: the moment after the fourth ball. What it says; how it goes off is both sports' (go-end.tsx). It holds nothing: the go is
- * Park game's (football/one-on-one.tsx).
+ * ONE ON ONE at the Lot: the moment after the fourth ball. What it says; how it goes off is both sports' (go-end.tsx). The go is Park game's
+ * (football/one-on-one.tsx); this only tells today's man of it (lib/park/today.ts), once.
  */
+import { useEffect, useRef, useState } from "react";
 import { type BallFacts, MOST, shortOf } from "@/lib/park/football/one/go";
 import { GOLD, goldNow } from "@/lib/park/gold-gloves";
+import { countGo, type Today, todayAfter } from "@/lib/park/today";
 import { type Ball, GoEnd } from "./go-end";
 
 /** So near to his best is worth saying. */
@@ -12,9 +14,12 @@ export const NEAR = 5;
  * What stands under the number: how near it was, never what went wrong. Far off it is nothing: after one great go, "Best 35" under five
  * ordinary ones pulled nobody (tried with ten goes). Which ball cost it he sees in the four above.
  */
-export function endWord(score: number, was: number): string {
+export function endWord(score: number, was: number, man: (Today & { now: boolean }) | null = null): string {
   // (Once: the go that got them. A better one later is a new best again.)
   if (goldNow(score, was)) return GOLD.name;
+  // (Today's man comes before his own best while he stands there: he is who this go was for.)
+  if (man?.now) return `${man.man.n} beaten`;
+  if (man && !man.beaten && score <= was) return man.num + 1 - score <= NEAR ? `${man.num + 1 - score} short of ${man.man.n}` : "";
   if (score > was) return "New best";
   const short = shortOf(score, was);
   return short ? (short <= NEAR ? `${short} short of your best` : "") : score ? "Even with your best" : "";
@@ -34,7 +39,15 @@ export function OneEnd({ balls, kinds, score, was, onAgain, onLeave }: {
   onAgain: () => void;
   onLeave: () => void;
 }) {
-  const best = score > was;
+  // (What it did to today's man is looked up once, before it counts as one of his goes.)
+  const [man] = useState(() => todayAfter(score));
+  const counted = useRef(false);
+  useEffect(() => {
+    if (!counted.current) countGo(score);
+    counted.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const best = score > was || !!man?.now;
   return (
     <GoEnd
       balls={balls.map((b, i): Ball => ({ text: String(b), look: b >= MOST.ball ? "gold" : b ? "full" : "ring", points: b, under: !b && kinds?.[i] ? LOST[kinds[i]] : "" }))}
@@ -42,7 +55,7 @@ export function OneEnd({ balls, kinds, score, was, onAgain, onLeave }: {
       room={!!kinds && balls.includes(0)}
       total={score}
       best={best}
-      word={endWord(score, was)}
+      word={endWord(score, was, man)}
       says={`${score} points.`}
       button="Again"
       onNext={onAgain}
