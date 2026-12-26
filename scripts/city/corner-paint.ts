@@ -834,12 +834,13 @@ export function cuts(a: Atlas): Cuts {
       const x = 8 + u * (w - 20);
       const len = h * 0.47 * Math.sin(Math.PI * Math.min(1, u * 1.15 + 0.12)) * (1 - u * 0.35);
       for (const s of [-1, 1]) {
-        c.strokeStyle = ["#3f7a3a", "#4f9444", "#2f6634", "#5fa24c"][(i + (s > 0 ? 1 : 0)) % 4]!;
-        c.lineWidth = 4.2;
+        // (Each blade a wedge: wide where it leaves the spine, so the leaf is whole there, and a point at its end.)
+        c.fillStyle = ["#3f7a3a", "#4f9444", "#2f6634", "#5fa24c"][(i + (s > 0 ? 1 : 0)) % 4]!;
         c.beginPath();
-        c.moveTo(x, h / 2);
-        c.quadraticCurveTo(x + 10, h / 2 + s * len * 0.55, x + 22 + u * 10, h / 2 + s * len);
-        c.stroke();
+        c.moveTo(x - 6.5, h / 2);
+        c.quadraticCurveTo(x + 6, h / 2 + s * len * 0.55, x + 22 + u * 10, h / 2 + s * len);
+        c.quadraticCurveTo(x + 14, h / 2 + s * len * 0.5, x + 6.5, h / 2);
+        c.fill();
       }
     }
     c.strokeStyle = "#6f8a3a";
