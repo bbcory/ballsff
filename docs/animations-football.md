@@ -262,3 +262,4 @@ press (`frameAt`), never at more than twice its speed: pressed later than 0.13 s
 - **Over the line** (`pk_over.py`, pack nfl-over): `air:td` with the corner within 1.2 yards, on his feet: `tkOver` (from in front `tkFwd`), laid out over it with the ball in his palm. About one catch in a hundred.
 - `clRound`: up, once right round in the air, the fist high; one of the six dances. To see one of those: `&over=tackled&where=side`, `&over=touchdown&yard=1&los=58&tries=400`.
 - **The lunge**: the word `air:lunge:<corner>`: `ovLunge`, one long low bound with both arms out, laid out flat about 0.15 s after the word (he can grab from 0.3 s on). Then the tackle, or `air:cut`. To see it: `&feel=C&lunge=1`, with `&over=tackled` or `&cut=1`. (A name that begins with `df` is a jump: air-men.ts ends it on the grass.)
+- Is it drawn the same to a hair? `asame.html?arcade=1&feel=A&n=14` on two versions: one number a ball. Feel A has to come out the same as on main.
