@@ -8,6 +8,7 @@
  * Pure: no drawing, no clock. The screen calls `step()` where it would have called `sim.step()`; tests and the
  * simulated-careers script drive it with `auto.ts`.
  */
+import type { Stance } from "@/lib/rebuild/play/duel";
 import type { Rng } from "@/lib/games/rng";
 import { RATED } from "@/lib/rebuild/play/rated";
 import type { Lineup } from "@/lib/rebuild/depth";
@@ -50,7 +51,7 @@ export interface DownSetup {
   /** The engine's difficulty lean for this down (+ helps the offense, − the defense). See session.ts TUNE.ease. */
   ease?: number | undefined;
   /** Receiver against corner (rebuild/play/duel.ts): which way his last breaks went. Arcade only. */
-  duel?: { seen: readonly (-1 | 1)[]; guard?: boolean } | undefined;
+  duel?: { seen: readonly (-1 | 1)[]; guard?: boolean; stood?: readonly Stance[] } | undefined;
   /** The arcade way to play (rebuild/play/arcade.ts), with both meters as they stand. */
   arcade?: ArcadeStart | undefined;
 }
@@ -128,7 +129,7 @@ export class CareerDown {
   constructor(s: DownSetup) {
     this.s = s;
     this.job = jobOf(s.pos);
-    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.double ? { double: true } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}), ...(s.arcade && s.duel ? { oneOnOne: { me: s.me, seen: s.duel.seen, ...(s.duel.guard ? { guard: true } : {}) } } : {}), ...(s.arcade ? { arcade: s.arcade, ...(RATED.has(s.pos) ? { rated: s.me, ...(s.keen ? { keen: s.keen } : {}) } : {}) } : {}) });
+    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.double ? { double: true } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}), ...(s.arcade && s.duel ? { oneOnOne: { me: s.me, seen: s.duel.seen, ...(s.duel.guard ? { guard: true } : { both: true }), ...(s.duel.stood ? { stood: s.duel.stood } : {}) } } : {}), ...(s.arcade ? { arcade: s.arcade, ...(RATED.has(s.pos) ? { rated: s.me, ...(s.keen ? { keen: s.keen } : {}) } : {}) } : {}) });
     const me = this.sim.byId.get(s.me);
     if (!me) throw new Error("career: he is not on the field for this down");
     this.me = me;
@@ -161,6 +162,7 @@ export class CareerDown {
       return "Stay in and pick up the rusher who comes free.";
     }
     const man = me.man ? sim.byId.get(me.man) : undefined;
+    if (sim.oo?.guard && man) return `${man.p.n.split(" ").slice(-1)[0]} is yours, all the way.`;
     if (me.role.startsWith("DL")) return "Beat your blocker.";
     if (sim.rushes(me)) return "You're blitzing. Get to the quarterback.";
     if (man) return `Man coverage on ${man.p.n.split(" ").slice(-1)[0]}.`;
@@ -168,6 +170,16 @@ export class CareerDown {
     return z ? (z[2] ? "Deep zone. Keep everything in front of you." : "Short zone. Break on the throw.") : "Help over the top.";
   }
 
+  private duelWin(e: string) {
+    const [, what, a, , grade] = e.split(":"), oo = this.sim.oo!;
+    if (oo.me === this.me.id && !oo.guard) {
+      if (what === "break" && a === "open" && Number(grade) > 0) (this.bump(grade === "2" ? "cut:perfect" : "cut:good", 0.6), grade === "2" && this.bump("shook", 0.15));
+      else if (what === "line" && a === "by") this.bump("shook", grade === "2" ? 0.1 : 0.05);
+    } else if (oo.guard && oo.foe === this.me.id && what === "d") {
+      if (a === "read") this.bump("jumped.route", grade === "2" ? 0.3 : 0.2);
+      else if (a === "held") this.bump("jam", grade === "2" ? 0.15 : 0.1);
+    }
+  }
   private bump(k: string, n = 1) {
     this.feats[k] = (this.feats[k] ?? 0) + n;
   }
@@ -277,7 +289,9 @@ export class CareerDown {
       else if (e.startsWith("shook:") && e.split(":")[1] === me.id) this.bump("shook");
       else if (e.startsWith("jumped:") && e.split(":")[2] === me.id) this.bump("jumped.route");
       else if (e.startsWith("shook:") && e.split(":")[2] === me.id) this.bump("got.shook");
-      else if (e.startsWith("jam:") && me.man === e.split(":")[1]) this.bump("jam");
+      // Receiver against corner: what he wins there, in parts of the old ones, since it happens on nearly every down and those once or twice a game.
+      else if (e.startsWith("oo:") && sim.oo) this.duelWin(e);
+      else if (e.startsWith("jam:") && !sim.oo && me.man === e.split(":")[1]) this.bump("jam");
       else if (e.startsWith("catch:") && e.split(":")[2] === me.id) this.bump(`catch.${e.split(":")[1]}`);
       else if (e.startsWith("snag:") && this.thrownTo === me.id) this.bump(e.replace(":", "."));
       else if (e.startsWith("placed:") && this.job === "qb") this.bump(`placed.${e.split(":")[1]}`);
@@ -584,6 +598,18 @@ const CALL_HOLD = 1.1;
 const STEP = 0.02;
 const LATE = 0.2;
 /**
+ * Receiver against corner, a person's receiver (rebuild/play/duel.ts): is this the moment the ball comes? A break he won, always: that is what it was
+ * for. By him at the line is only the start; without a break it comes when he is running free up the field. One rule, for the career's passer and Park's.
+ */
+export function duelWon(sim: PlaySim): boolean {
+  const oo = sim.oo, me = oo && sim.byId.get(oo.me), foe = oo && sim.byId.get(oo.foe);
+  if (!oo || !me || sim.phase !== "live" || sim.t <= 0.9) return false;
+  if (oo.last?.says === "open" && sim.t < oo.won && sim.t - oo.last.at > 0.16) return true;
+  const free = oo.line?.says === "by" && !oo.last && sim.t > 1.75 && sim.t < 2.4 && (!foe || Math.hypot(foe.x - me.x, foe.y - me.y) > 2.3);
+  return (free || sim.t < oo.won) && ((sim.open[me.id] ?? 0) >= 0.6 || sim.rings[me.id] === 2);
+}
+
+/**
  * The computer's quarterback when the person is a receiver or a back. He works through his reads, remembers the ones he
  * has already seen, and throws to the best thing he has found: how sure the catch is, what it gains against what they
  * need, and how much he trusts the man. The longer he holds it the less he asks for. Where the career player sits in
@@ -601,13 +627,10 @@ export function cpuQuarterback(sim: PlaySim, me: Ent, chem: number, fed = 0) {
   // Receiver against corner (duel.ts): he looks at him first and gives him time to win it. Won, it comes, at once.
   const oo = sim.oo?.me === me.id ? sim.oo : null;
   if (oo) {
-    // A break won is the moment. By him at the line is only the start: he waits for the break, or takes him running free up the field.
-    const won = sim.t < oo.won || (oo.line?.says === "by" && sim.t > 1.75 && sim.t < 2.4 && !oo.last && Math.hypot(...((f) => (f ? [f.x - me.x, f.y - me.y] : [9, 0]) as [number, number])(sim.byId.get(oo.foe))) > 2.3);
-    const p = sim.open[me.id] ?? 0;
     sim.eyes = me.id;
-    // (He has beaten his man: it is coming, always. That is what the break was for.)
-    const broke = !!oo.last && oo.last.says === "open" && sim.t - oo.last.at > 0.16;
-    if (sim.t > 0.9 && won && (broke || p >= 0.6 || (sim.rings[me.id] ?? 0) === 2)) return void sim.throwTo(me.id, 0.2, [0, 0], me.y > 17 ? "lob" : me.y > 5 ? "touch" : "bullet");
+    if (duelWon(sim)) return void sim.throwTo(me.id, 0.2, [0, 0], me.y > 17 ? "lob" : me.y > 5 ? "touch" : "bullet");
+    // (Never in the middle of a read: what the corner is being shown he gets to answer. Only a man about to be hit can't wait.)
+    if (oo.guard && oo.lean && !oo.lean.answered && sim.pressure < 0.9) return;
     // (Against a person's corner he tries his man late even covered, now and then: it is his down.)
     if (oo.guard && sim.t > 2.5 && oo.stance.side + Math.round(oo.off.at * 100) % 3 !== 0) return void sim.throwTo(me.id, 0.2, [0, 0], me.y > 17 ? "lob" : "touch");
     if (sim.t < 3 && sim.pressure < 0.82) return;

@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><title>...</title><style>html,body,iframe{margin:0;width:100%;height:100%;border:0;display:block}</style><body><iframe id="f"></iframe><script>
+// Career's own page, and "Street clothes" tapped on it: careertap.html?sport=nba|nfl
+const f = document.getElementById("f"), wait = (ms) => new Promise((ok) => setTimeout(ok, ms)); localStorage.setItem("bb-arcade", "1");
+f.src = "/career.html?arcade=1&go=player&sport=" + (new URLSearchParams(location.search).get("sport") ?? "nba");
+(async () => { let b; for (let i = 0; i < 300 && !b; i++) { await wait(100); b = [...(f.contentDocument?.querySelectorAll("button") ?? [])].find((x) => x.textContent.includes("Street clothes")); }
+  console.log(b ? "tapped" : "NO ROW"); b?.click(); await wait(1500); for (let i = 0; i < 300 && (f.contentDocument.body.textContent.includes("Getting your player") || f.contentDocument.querySelectorAll("button img").length < 4); i++) await wait(100); await wait(1500); document.title = "done"; })();
+</script></body>

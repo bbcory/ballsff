@@ -64,7 +64,10 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
     };
   }, [canvas]);
   useEffect(() => stage?.show([{ ...who, outfit: mine }]), [stage, who, mine]);
-  useEffect(() => (whole ? stage?.look("full") : stage?.look(kind.part, kind.turn)), [stage, kind, whole]);
+  // (Come to the prints with one on his back only, he stands with his back to you: from the front it looked as if nothing was on him.)
+  const behind = useRef(false);
+  behind.current = kind.id === "prints" && (mine.back ?? "none") !== "none" && (mine.front ?? "none") === "none" && !mine.number;
+  useEffect(() => (whole ? stage?.look("full") : stage?.look(kind.part, behind.current ? 3.1 : kind.turn)), [stage, kind, whole]);
   // He is there once the stage has drawn him (his first picture is the long one: the screen says so meanwhile).
   const [shown, setShown] = useState(false);
   useEffect(() => {
@@ -81,7 +84,11 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
     setMine(next);
     keepOutfit(next);
   };
-  const put = (change: Partial<Outfit>) => wear({ ...mine, ...change });
+  const put = (change: Partial<Outfit>, turn?: number) => {
+    // (Something for his back: he shows it.)
+    if (turn !== undefined) stage?.look(whole ? "full" : kind.part, turn);
+    wear({ ...mine, ...change });
+  };
   const undo = () => {
     const was = past.at(-1);
     if (!was) return;
@@ -151,11 +158,12 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
           <div className="grid gap-2.5">
             {things.map((t) => (
               <div key={t.what} role="group" aria-label={t.what} className="flex min-w-0 items-stretch gap-2">
-                {t.toggle && (t.toggle.when?.(mine) ?? true) && <Switch t={t.toggle} on={wearing(mine, t.toggle)} num={who.num ?? "1"} onPick={put} />}
+                {t.toggle && (t.toggle.when?.(mine) ?? true) && <Switch t={t.toggle} on={wearing(mine, t.toggle)} num={who.num ?? "1"} onPick={(change) => put(change, t.turn)} />}
+                {t.side && <span className="flex w-[3.6rem] shrink-0 items-center justify-center border-r border-foreground/20 pr-2 font-display text-[1.35rem] leading-none" aria-hidden>{t.side}</span>}
                 {t.cloth && t.items.length > 0 && (
-                  <Pieces row={t.row} name={t.what}>
+                  <Pieces row={t.row} rows={t.rows ?? 2} name={t.what}>
                     {t.items.map((i) => (
-                      <button key={i.label} type="button" aria-label={i.label} aria-pressed={wearing(mine, i)} onClick={() => put(i.put)} className={`overflow-hidden rounded-xl border border-foreground/25 ${t.row < 7 ? "aspect-square landscape:aspect-[5/4]" : "h-[2.75rem]"} ${wearing(mine, i) ? "ring-2 ring-foreground ring-offset-2 ring-offset-background" : ""}`}>
+                      <button key={i.label} type="button" aria-label={i.label} aria-pressed={wearing(mine, i)} onClick={() => put(i.put, t.turn)} className={`overflow-hidden rounded-xl border border-foreground/25 ${t.row < 7 ? "aspect-square landscape:aspect-[5/4]" : "h-[2.75rem]"} ${wearing(mine, i) ? "ring-2 ring-foreground ring-offset-2 ring-offset-background" : ""}`}>
                         <PrintTile id={i.art ?? "plain"} num={who.num ?? "1"} {...clothOf(mine, t.cloth!)} />
                       </button>
                     ))}
@@ -225,14 +233,14 @@ function clothOf(o: Outfit, of: "top" | "low" | "hat" | "shoe" | "print"): { a: 
   return { a: o.topA, b: o.topB, c };
 }
 /** Little pieces of cloth: two rows that go on to the side, or a block of big ones. */
-function Pieces({ row, name, children }: { row: number; name: string; children: ReactNode }) {
+function Pieces({ row, rows, name, children }: { row: number; rows: number; name: string; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = box.current?.querySelector<HTMLElement>("[aria-pressed=true]");
     if (box.current && el && row > 6) box.current.scrollLeft = el.offsetLeft - box.current.clientWidth / 2;
   }, [row]);
   return row > 6 ? (
-    <div ref={box} role="group" aria-label={name} className="relative grid min-w-0 flex-1 auto-cols-[2.75rem] grid-flow-col grid-rows-2 gap-1.5 overflow-x-auto overscroll-x-contain p-1 [mask-image:linear-gradient(to_right,black_calc(100%-1.6rem),transparent)] [scrollbar-width:none]">
+    <div ref={box} role="group" aria-label={name} style={{ gridTemplateRows: `repeat(${rows}, auto)` }} className="relative grid min-w-0 flex-1 auto-cols-[2.75rem] grid-flow-col gap-1.5 overflow-x-auto overscroll-x-contain p-1 [mask-image:linear-gradient(to_right,black_calc(100%-1.6rem),transparent)] [scrollbar-width:none]">
       {children}
       <span className="w-4" aria-hidden />
     </div>
@@ -286,7 +294,7 @@ function Palette({ c, has, slim, onPick }: { c: Colors; has: string; /** One row
 }
 const light = (hex: string) => [1, 3, 5].reduce((n, i, k) => n + parseInt(hex.slice(i, i + 2), 16) * [0.3, 0.59, 0.11][k]!, 0) > 140;
 
-/** Whole outfits: his own three when he has any, then the ready-made ones, then a place to put away what he has on. */
+/** Whole outfits: his own three when he has any, a place to put away what he has on, then the ready-made ones. */
 function FitWall({ mine, who, stage, onWear }: { mine: Outfit; who: Me; stage: Stage | null; onWear: (o: Outfit) => void }) {
   const [fits, setFits] = useState<(Fit | null)[]>(myFits);
   /** Asked where to put it; then, when something is there already, whether to put it over that. */
@@ -356,15 +364,16 @@ function FitWall({ mine, who, stage, onWear }: { mine: Outfit; who: Me; stage: S
           </div>
         );
       })}
+      {/* (Before the ready-made ones: under all of them nobody found it.) */}
+      <button type="button" onClick={() => (setNaming(null), setSaving(saving === null ? "where" : null))} className="flex min-h-[4.5rem] flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-foreground/40 text-[13px] font-bold leading-tight">
+        <Plus className="h-6 w-6" aria-hidden />
+        Save this fit
+      </button>
       {READY_FITS.map((f) => (
         <Tile key={f.name} label={f.name} on={sameOutfit(f.outfit, mine)} onPick={() => onWear(f.outfit)} shape="aspect-[4/5]">
           <Shot stage={stage} who={who} outfit={f.outfit} part="full" />
         </Tile>
       ))}
-      <button type="button" onClick={() => (setNaming(null), setSaving(saving === null ? "where" : null))} className="flex min-h-[4.5rem] flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-foreground/40 text-[13px] font-bold leading-tight">
-        <Plus className="h-6 w-6" aria-hidden />
-        Save mine
-      </button>
     </div>
   );
 }

@@ -24,8 +24,8 @@ describe("the closet", () => {
   });
   it("shows a kind without a long list: a phone's thumb scrolls once at the most", () => {
     for (const k of KINDS) {
-      const rows = k.things.reduce((n, t) => n + (t.swipe ? 1 : t.cloth && t.row > 6 ? 2 : Math.ceil(t.items.length / t.row)), 0);
-      expect(rows, k.label).toBeLessThanOrEqual(k.id === "front" || k.id === "back" ? 8 : 7);
+      const rows = k.things.reduce((n, t) => n + (t.swipe ? 1 : t.cloth && t.row > 6 ? (t.rows ?? 2) : Math.ceil(t.items.length / t.row)), 0);
+      expect(rows, k.label).toBeLessThanOrEqual(7);
       expect(k.colors.length, k.label).toBeLessThanOrEqual(4);
     }
     expect(SWATCHES.length).toBeLessThanOrEqual(26);
@@ -57,7 +57,7 @@ describe("the closet", () => {
     for (const top of ["tee", "tank", "hoodie", "jacket", "vest"] as const) for (const k of KINDS) if (k.id !== "fits" && !now({ ...start, top }, k.id).length) expect(WHY_EMPTY[k.id], k.label).toBeTruthy();
   });
   it("turns his number on and off", () => {
-    const t = KINDS.find((k) => k.id === "front")!.things.find((x) => x.toggle)!.toggle!;
+    const t = KINDS.find((k) => k.id === "prints")!.things.find((x) => x.toggle)!.toggle!;
     expect([wearing({ ...start, ...t.put }, t), wearing({ ...start, ...t.off }, t)]).toEqual([true, false]);
   });
   it("turns two colors round instead of making them one", () => {
