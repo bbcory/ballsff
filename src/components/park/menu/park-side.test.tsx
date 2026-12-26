@@ -40,7 +40,7 @@ describe("Park's page", () => {
     expect(played).toContain("Your best: 22");
     expect(played).toContain("Beat it");
     expect(played).toContain("Gold gloves at 30");
-    expect(played).not.toContain("Catch it over him.");
+    expect(played).toContain(">points<");
     expect(page(FOOTBALL_TEAMS, { feature: { ...one, best: 31, prize: { name: "Gold gloves", at: 30 } } })).not.toContain("at 30<");
   });
   it("stays short: what has to be read is under 190 words", () => {
