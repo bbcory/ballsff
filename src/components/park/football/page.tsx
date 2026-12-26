@@ -12,6 +12,7 @@ import { FootFriendsDoor } from "@/components/park/foot-friends-door";
 import { useYou, YouCard } from "@/components/park/you";
 import { heroLook } from "@/lib/career/hero-look";
 import { lastLotTeam, lotRecord, phone } from "@/lib/park/football/lot/kept";
+import { bestOne } from "@/lib/park/football/one/kept";
 import { FOOTBALL_TEAMS, footballTeam } from "@/lib/park/football/teams";
 import { lotYou, type LotYou } from "@/lib/park/football/you";
 import { footFriendsOn } from "@/lib/park/net/foot-on";
@@ -74,6 +75,7 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
         <Closet me={closet} onClose={() => setCloset(null)} />
       </Suspense>
     );
+  const best = on ? 0 : bestOne();
   const next = footballNext(last ?? "", record);
   const team = footballTeam(next.id);
   const seed = () => Math.floor(Math.random() * 1e6);
@@ -83,10 +85,10 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
       <ParkSide
         next={{ why: next.why, name: team.name, c: team.c, line: team.weakness, button: next.why === "Last time you played" ? "Play them again" : "Play", onPlay: () => play(next.id) }}
         first={Object.keys(record).length ? null : FOOTBALL_FIRST}
-        who={<YouCard sport="nfl" picks={picks} you={you} onPick={choose} onCloset={() => as((me) => setCloset(closetMan(me)))} />}
+        who={<YouCard slim sport="nfl" picks={picks} you={you} onPick={choose} onCloset={() => as((me) => setCloset(closetMan(me)))} />}
+        // (Park game's: him against one corner at the Lot, four balls a go. The warm-up without a corner is inside it.)
+        feature={{ name: "One on one", line: "One corner, four balls. Catch it over him and take it in.", best, onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true })) }}
         doors={[
-          // (Free football's first piece, Park game's: him and a ball machine at the Lot.)
-          { name: "Catch practice", line: "Run under it. Catch it.", onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true })) },
           // (Park online's: two phones, one person a side. Behind its own switch, off until the lead turns it: lib/park/net/foot-on.ts.)
           ...(footFriendsOn() ? [{ name: "With a friend", line: "Against each other, two phones", onOpen: () => as((me) => setFriend(me)) }] : []),
         ]}
