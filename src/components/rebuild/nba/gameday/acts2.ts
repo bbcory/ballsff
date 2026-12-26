@@ -50,15 +50,15 @@ export const slideOf = (id: string): string => ready(SLIDES[Math.floor(roll("sli
 
 // ── one-offs ────────────────────────────────────────────────────────────────
 export const POOLS = {
-  contest: ["g_high", "g_late", "g_wall", "g_turn", "g_late", "g_high"],
-  wide: ["g_fly", "g_long", "g_late", "g_long"],
+  contest: ["g_high", "g_late", "g_wall", "g_turn"],
+  wide: ["g_fly", "g_long", "g_late"],
   block: ["g_block", "g_spike", "g_pin"],
   board: ["r_two", "r_one", "r_snatch", "r_tip", "r_wide"],
   boardBig: ["r_snatch", "r_two", "r_wide"],
   boardRun: ["r_fly", "r_one", "r_fly", "r_tip"],
   reach: ["s_poke", "s_rip", "s_lunge", "s_rip"],
   swat: ["s_swipe", "s_two"],
-  beaten: ["x_back", "x_grab", "x_skate", "x_grab"],
+  beaten: ["x_back", "x_grab", "x_skate"],
   fallen: ["x_slip", "x_plant", "x_slip"],
   // Arcade rules (pack nba-reads): beaten badly by a move, a wild miss at the ball, a pass picked off, a shot sent back on time.
   ankles: ["x_trip", "x_spill", "x_plant"],
@@ -103,7 +103,7 @@ export const POOLS = {
 } as const satisfies Record<string, readonly string[]>;
 export type Pool = keyof typeof POOLS;
 /** Pools that share moves: the last one counts for all of them. */
-export const KIN = (p: Pool) => (/^pass/.test(p) ? "pass" : /^(take|got)/.test(p) ? "take" : /^board/.test(p) ? "board" : p === "wide" ? "contest" : p === "three" || p === "slam" ? "cheer" : p);
+export const KIN = (p: Pool) => (/^pass/.test(p) ? "pass" : /^(take|got)/.test(p) ? "take" : /^board/.test(p) ? "board" : p === "wide" ? "contest" : p === "nearly" ? "beaten" : p === "three" || p === "slam" ? "cheer" : p);
 /** One of a pool, by the step it happened on, and never the one he did last. (Its own name, whether or not its pack is here yet: two
  *  phones must agree on what came before. `ready` turns it into what can be shown.) */
 export function oneOf(pool: Pool, id: string, n: number, last = "", sk?: Skills): string {
