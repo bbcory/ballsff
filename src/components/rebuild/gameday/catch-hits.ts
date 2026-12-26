@@ -20,6 +20,24 @@ export const HIT = {
 } as const;
 const smooth = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 
+/**
+ * The corner throws himself forward: "cut now". A ring in the grass round his feet that closes until he can grab (`tells` seconds). `at` = his feet on the picture
+ * (x, y, pixels a yard, in sight), `t` = seconds into it.
+ */
+export function lungeRing(c: CanvasRenderingContext2D, at: readonly [number, number, number, boolean], t: number, tells: number) {
+  if (!at[3] || t < 0 || t > tells + 0.12) return;
+  const u = Math.min(1, t / tells), r = Math.max(26, at[2] * (2.1 - 1.2 * u));
+  c.save();
+  c.globalAlpha = t > tells ? 1 - (t - tells) / 0.12 : 1;
+  for (const [wide, col] of [[8, "rgba(5, 9, 20, 0.6)"], [4.5, "#ff5a3c"]] as const) {
+    c.beginPath();
+    [c.lineWidth, c.strokeStyle] = [wide, col];
+    c.ellipse(at[0], at[1], r, r * 0.36, 0, 0, Math.PI * 2);
+    c.stroke();
+  }
+  c.restore();
+}
+
 export class CatchHits {
   private t = 99;
   private hit: Hit | null = null;

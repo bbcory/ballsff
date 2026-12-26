@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { haptic } from "@/lib/haptics";
 import { freshSeed, makeRng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
-import { AirPractice, orderOf, practiceLos, THROWS, type AirEnd, type AirMode, type AirRun, type Room, type Throw } from "@/lib/rebuild/play/air-practice";
+import { AirPractice, orderOf, practiceLos, RUNS, THROWS, type AirEnd, type AirMode, type AirRun, type Room, type Throw } from "@/lib/rebuild/play/air-practice";
 import { runCount, runGood, runLevel, runMode } from "@/lib/rebuild/play/air-run";
 import { ALL_PLAYS } from "@/lib/rebuild/play/design";
 import { type Feel, PAD, pushed } from "@/lib/rebuild/play/feel";
@@ -17,7 +17,7 @@ import { crowdBed, setGameSound, unlockGameSound } from "./sound";
 import type { Kit } from "./draw";
 import { GameScreen, isPaused, localDelta, localXY } from "./sideways";
 import { AirCam } from "./air-shot";
-import { CatchHits, type Hit } from "./catch-hits";
+import { CatchHits, lungeRing, type Hit } from "./catch-hits";
 import { askedFeel } from "./feel";
 import type { Stage } from "./stage3d";
 
@@ -138,8 +138,8 @@ export interface OneHooks {
   next(): { mode: AirMode; kind: Throw; level: number; side: 1 | -1 } | null;
   /** Where his balls start, and the ground he has, if not the practice's own. */
   los?: number | undefined;
-  /** Every ball of his comes so many seconds sooner than in the practice. */
-  sooner?: number | undefined;
+  /** Every ball of his comes so many seconds sooner than in the practice: one number, or one for each feel (the button for it is in here). */
+  sooner?: number | ((feel: Feel) => number) | undefined;
   room?: Room | undefined;
   /** Told in every picture from the ball's end on. */
   ended(s: { end: AirEnd | null; ran?: { td?: boolean } | null | undefined; ready?: boolean | undefined }): void;
@@ -208,7 +208,8 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     if (!one && was && k > 0 && m !== "corner" && was.mode !== "corner") return was.again(kind, { mode: m, level, soon: at(k + 1) === "covered" ? what(k + 1) : null, luck: set && makeRng(500 + (k % set.length)) });
     const play = ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!;
     sim.current = new AirPractice({ off, def, play, los: one?.los ?? practiceLos(), rng: makeRng(set ? 500 : freshSeed()) }, m, kind, asked?.side ?? (k % 2 ? 1 : -1), level, one?.room ?? room, !!flow || !!set);
-    if (one?.sooner) sim.current.sooner(one.sooner);
+    const sooner = typeof one?.sooner === "function" ? one.sooner(props.current.feel) : one?.sooner;
+    if (sooner) sim.current.sooner(sooner);
     if (was) sim.current.takes(was);
     sim.current.feel = props.current.feel;
     cut.current = true;
@@ -226,6 +227,8 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     let shown = "";
     let tail: [number, number][] = [];
     let heard: { of: AirPractice | null; n: number } = { of: null, n: 0 };
+    /** When the corner began his lunge. */
+    let lunge: number | null = null;
     const size = () => {
       const el = box.current, g = gl.current, o = over.current;
       if (!el || !g || !o || !stage) return;
@@ -315,6 +318,12 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         const [w, h] = [box.current!.clientWidth, box.current!.clientHeight];
         paint(c, stage, now2, w, h, tail);
         // (Over the JUMP button: 24 from the edges, 116 across.)
+        const lunger = tight && !now2.carry?.over ? now2.free.men.find((x) => x.rush === RUNS.lunge.times) : undefined;
+        if (!lunger) lunge = null;
+        else {
+          lunge ??= now2.t;
+          lungeRing(c, stage.project(lunger.x, lunger.y, 0), now2.t - lunge, RUNS.lunge.tells);
+        }
         if (tight) hits.draw(c, w, h, stage.ballAt(), [w - 82, h - 158]);
       }
     };

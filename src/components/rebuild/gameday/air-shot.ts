@@ -38,6 +38,8 @@ export function airShot(s: AirPractice): CamWant {
 
 /** Mossed: so long after the touch the camera stays with both (seconds), this share of the way to the one who lost it, so much farther off, and only while he is this near (yards). */
 const BESIDE = { for: 0.6, toHim: 0.6, back: 1.5, far: 7 } as const;
+/** He runs with it and the corner is after him, this near (yards): so much farther off, at this pace, so that the one behind him is in the picture down to his feet. */
+const AFTER = { near: 6, back: 1.8, pace: 5 } as const;
 /** Whatever asks for it, the look from the side never swings faster than this (radians a second). */
 const SWING = (80 * Math.PI) / 180;
 /**
@@ -48,6 +50,7 @@ export class AirCam {
   private lean = 0;
   /** Tight feels: what the shot wants besides being where he is (yards), as far as it has come. */
   private aside: [number, number] = [0, 0];
+  private room = 0;
   shot(s: AirPractice, dt: number, cut = false): CamWant {
     const base = airShot(s), slow = base.round ?? 2.2, look = LOOKS[feelOf(s)];
     let want = leapShot(s, base);
@@ -56,6 +59,9 @@ export class AirCam {
       // (Taken over a corner who goes down for it: for a moment the camera waits between the two, a little farther off, so that he is seen falling away.)
       const lost = s.end?.over && s.cb && (s.cb.down > 0 || s.cb.contact?.after === "down") && s.t - s.endAt < BESIDE.for && Math.hypot(s.cb.x - s.me.x, s.cb.y - s.me.y) < BESIDE.far ? s.cb : null;
       if (lost) want = { ...want, fx: want.fx + (lost.x - s.me.x) * BESIDE.toHim, fy: want.fy + (lost.y - s.me.y) * BESIDE.toHim, back: want.back + BESIDE.back };
+      const chased = s.carry && !s.carry.over && s.cb && Math.hypot(s.cb.x - s.me.x, s.cb.y - s.me.y) < AFTER.near;
+      this.room = cut ? 0 : this.room + ((chased ? AFTER.back : 0) - this.room) * (1 - Math.exp(-AFTER.pace * dt));
+      want = { ...want, back: want.back + this.room };
       const m = s.me, to = [want.fx - m.x, want.fy - m.y] as const, k = cut ? 1 : 1 - Math.exp(-base.speed * dt);
       this.aside = [this.aside[0] + (to[0] - this.aside[0]) * k, this.aside[1] + (to[1] - this.aside[1]) * k];
       want = { ...want, fx: m.x + this.aside[0], fy: m.y + this.aside[1], speed: look.follow, orbit: want.orbit === undefined ? undefined : (base.orbit ?? 0) + (want.orbit - (base.orbit ?? 0)) * look.swing } as CamWant;
