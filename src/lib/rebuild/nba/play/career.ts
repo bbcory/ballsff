@@ -216,6 +216,9 @@ export type BadgeId = keyof typeof FX;
 export const SHARES: ReadonlySet<string> = new Set(["deadeye", "limitless", "pullup", "acrobat", "tight", "needle", "lobpass", "braces", "motor"]);
 export const SIGS: BadgeId[] = ["sig.zone", "sig.downhill", "sig.lockin", "sig.maestro", "sig.glass"];
 
+/** Arcade career: seconds to shoot, and after an offensive rebound or a foul, as each level really has it. */
+export const TO_SHOOT: Record<"hs" | "college" | "pro", readonly [full: number, again: number]> = { hs: [35, 20], college: [30, 20], pro: [24, 14] };
+
 /** How long a signature ability stays lit, in steps (25 seconds), and what charges it (points toward 100). */
 export const SIG_STEPS = 25 * 60;
 /** With the tap: three trips each way, counted as times the ball changes hands. */
