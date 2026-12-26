@@ -1010,7 +1010,7 @@ export class PlaySim {
       if (held || how === "side") p -= CARRY.arms(own);
       // The first man to get to him on this run.
       p -= this.met ? CARRY.next(own) : CARRY.first(own);
-      if (end.kind === "pass") p -= CARRY.loose(own);
+      if (end.kind === "pass") p += SHADOWED.after(own) - CARRY.loose(own);
       this.met = true;
     }
     const stripping = me && this.stripT > 0 && !hit;
