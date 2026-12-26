@@ -73,20 +73,40 @@ function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w: number
   c.globalAlpha = 1;
 }
 
-export function AirPracticeScreen({ off, def, kit, onClose, start = "alone" }: { off: Lineup; def: Lineup; kit: Kit; onClose: () => void; start?: AirMode }) {
+/**
+ * `flow` (Park's catch practice): one run of balls instead of three modes. He keeps his place on the field from ball to ball and his feet
+ * are his own between them; after `alone` balls the corner is there by himself; the count is catches in a row and his best.
+ */
+export interface AirFlow {
+  alone: number;
+  best?: number;
+  onBest?: (n: number) => void;
+}
+export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flow }: { off: Lineup; def: Lineup; kit: Kit; onClose: () => void; start?: AirMode; flow?: AirFlow | undefined }) {
+  const [row, setRow] = useState(0);
+  const [best, setBest] = useState(flow?.best ?? 0);
+  const run = useRef({ row: 0, best: flow?.best ?? 0 });
   const [mode, setMode] = useState<AirMode>(start);
   const [says, setSays] = useState<string | null>(null);
   const [tally, setTally] = useState({ good: 0, all: 0 });
   const [knob, setKnob] = useState<[number, number]>([0, 0]);
   const gl = useRef<HTMLCanvasElement | null>(null), over = useRef<HTMLCanvasElement | null>(null), box = useRef<HTMLDivElement | null>(null);
   const sim = useRef<AirPractice | null>(null), n = useRef(0), thumb = useRef<{ id: number; x: number; y: number } | null>(null), keys = useRef(new Set<string>());
-  const props = useRef({ off, def, kit, mode });
-  props.current = { off, def, kit, mode };
+  const props = useRef({ off, def, kit, mode, flow });
+  props.current = { off, def, kit, mode, flow };
 
   const next = useCallback(() => {
-    const k = n.current++, { off, def, mode } = props.current, was = sim.current?.me.stick;
+    const k = n.current++, { off, def, flow } = props.current, was = sim.current?.me.stick, before = sim.current;
+    const mode = flow && props.current.mode !== "corner" ? (k < flow.alone ? "alone" : "covered") : props.current.mode;
     const play = ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!;
     sim.current = new AirPractice({ off, def, play, los: 25, rng: makeRng(freshSeed()) }, mode, orderOf(mode)[k % orderOf(mode).length]!, k % 2 ? 1 : -1, 0.5);
+    // (Park's practice: he is where he was, still moving as he was, and the corner comes in beside him.)
+    if (flow && before && mode !== "corner" && before.mode !== "corner") {
+      const s = sim.current, [x, y] = [Math.max(2, Math.min(38, before.me.x)), Math.max(0, Math.min(34, before.me.y))];
+      const [dx, dy] = [x - s.wr.x, y - s.wr.y];
+      Object.assign(s.wr, { x, y, vx: before.me.vx, vy: before.me.vy, dir: before.me.dir });
+      if (s.cb) Object.assign(s.cb, { x: Math.max(1, Math.min(39, s.cb.x + dx)), y: s.cb.y + dy });
+    }
     // (A thumb that is still down keeps running him.)
     if (was && thumb.current) sim.current.run(was[0], was[1]);
     setSays(null);
@@ -94,6 +114,8 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone" }: {
   useEffect(() => {
     n.current = 0;
     setTally({ good: 0, all: 0 });
+    run.current.row = 0;
+    setRow(0);
     next();
   }, [mode, next]);
 
@@ -126,7 +148,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone" }: {
         acc += dt;
         // A breath before he goes: where the man is, where the passer is.
         if (lined !== s) [lined, wait] = [s, 0];
-        if (s.phase === "pre" && (wait += dt) > 0.55) s.snap();
+        if (s.phase === "pre" && ((wait += dt) > 0.55 || (props.current.flow && n.current > 1))) s.snap();
         for (; acc >= 1 / 60; acc -= 1 / 60) {
           const k = keys.current, x = (k.has("d") ? 1 : 0) - (k.has("a") ? 1 : 0), y = (k.has("w") ? 1 : 0) - (k.has("s") ? 1 : 0);
           if (k.size) turned(s, x / (Math.hypot(x, y) || 1), -y / (Math.hypot(x, y) || 1));
@@ -142,6 +164,10 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone" }: {
           setSays(SAYS[s.end.kind]);
           const good = s.mode === "corner" ? s.end.kind === "picked" || s.end.kind === "knocked" : s.end.kind === "caught" || s.end.kind === "saved";
           setTally((t) => ({ good: t.good + (good ? 1 : 0), all: t.all + 1 }));
+          const r = run.current;
+          r.row = good ? r.row + 1 : 0;
+          setRow(r.row);
+          if (r.row > r.best) (r.best = r.row), setBest(r.best), props.current.flow?.onBest?.(r.best);
         }
         if (s.end && s.t - s.endAt > 1.25) (tail = []), (fresh = true), next();
       }
@@ -222,7 +248,12 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone" }: {
         <canvas ref={over} className="pointer-events-none absolute inset-0 h-full w-full" />
         <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3" onPointerDown={(e) => e.stopPropagation()}>
           <div className="flex gap-1 rounded-xl bg-background/85 p-1">
-            {MODES.map(([m, name]) => (
+            {flow && (
+              <button type="button" onClick={() => (mode === "alone" ? ((n.current = 0), (run.current.row = 0), setRow(0), next()) : setMode("alone"))} className="h-11 rounded-lg px-3 text-[13px] font-bold text-foreground">
+                Again
+              </button>
+            )}
+            {MODES.filter(([m]) => !flow || m === "corner").map(([m, name]) => (
               <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)} className={`h-11 rounded-lg px-3 text-[13px] font-bold ${mode === m ? "bg-primary text-primary-foreground" : "text-foreground"}`}>
                 {name}
               </button>
@@ -230,7 +261,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone" }: {
           </div>
           <div className="pointer-events-none rounded-xl bg-background/85 px-4 py-2 text-center">
             <div className="font-display text-xl leading-none text-foreground">{says ?? THROWS[orderOf(mode)[Math.max(0, n.current - 1) % orderOf(mode).length]!].name}</div>
-            <div className="mt-1 text-[12px] font-semibold text-muted-foreground">{mode === "corner" ? `${tally.good} of ${tally.all} stopped` : `${tally.good} of ${tally.all} caught`}</div>
+            <div className="mt-1 text-[12px] font-semibold text-muted-foreground">{mode === "corner" ? `${tally.good} of ${tally.all} stopped` : flow ? `In a row ${row} · Best ${best}` : `${tally.good} of ${tally.all} caught`}</div>
           </div>
           <button type="button" onClick={onClose} className="h-11 rounded-xl bg-background/85 px-4 text-[13px] font-bold text-foreground">
             Done

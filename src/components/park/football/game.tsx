@@ -20,7 +20,10 @@ import { heroLook } from "@/lib/career/hero-look";
 import { setParkField } from "@/lib/park/field";
 import { ENGINE_PRESSES, LOT_CLOCK, LOT_PRESSES, LotDoor } from "@/lib/park/football/lot/door";
 import type { LotCall, LotDown } from "@/lib/park/football/lot/game";
-import { LotPractice } from "@/lib/park/football/lot/practice";
+import { LotGame } from "@/lib/park/football/lot/game";
+import { footballLineup } from "@/lib/park/football/brain/men";
+import { lineupOf } from "@/lib/park/football/down";
+import { AirPracticeScreen } from "@/components/rebuild/gameday/air-practice";
 import { countLot, nextLotTeam, phone } from "@/lib/park/football/lot/kept";
 import type { ParkPlay } from "@/lib/park/football/plays";
 import { TRY, type FootRules } from "@/lib/park/football/rules";
@@ -140,10 +143,11 @@ export function LotFootball({ team, seed, me, onLeave, lite, rules, drive, pract
     const late = window.setTimeout(() => on && setField((f) => (f === "wait" ? "late" : f)), 12_000);
     return () => (window.clearTimeout(late), void (on = false));
   }, [dressed]);
+  // (Practice has a screen of its own; this one only makes sure the Lot and his clothes are there first.)
+  if (practice) return dressed ? <Practice seed={seed} me={me} onLeave={onLeave} /> : <p className="absolute inset-0 z-50 flex animate-pulse items-center justify-center bg-background font-display text-3xl" role="status">Loading the field…</p>;
   return (
     <Screen team={US as unknown as Team} leaveNote="This game isn't kept." className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
-      {dressed && practice && <Practice seed={seed} me={me} onLeave={onLeave} />}
-      {dressed && !practice && <Game key={`${at.team}:${at.n}`} team={at.team} seed={seed + at.n * 7919} me={me} rules={rules} drive={drive} onLeave={onLeave} onAgain={() => setAt((a) => ({ ...a, n: a.n + 1 }))} onNext={(id) => setAt((a) => ({ team: id, n: a.n + 1 }))} />}
+      {dressed && <Game key={`${at.team}:${at.n}`} team={at.team} seed={seed + at.n * 7919} me={me} rules={rules} drive={drive} onLeave={onLeave} onAgain={() => setAt((a) => ({ ...a, n: a.n + 1 }))} onNext={(id) => setAt((a) => ({ team: id, n: a.n + 1 }))} />}
       {field !== "there" && (
         <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-background text-center" role="status">
           <p className="animate-pulse font-display text-3xl">Loading the field…</p>
@@ -170,56 +174,29 @@ const bestKept = () => {
     return 0;
   }
 };
-/** Catch practice (lib/park/football/lot/practice.ts): no down, no score, no menu. A ball every few seconds; catches in a row and his best. */
+/** Balls alone before the corner comes by himself. */
+const ALONE = 6;
+/**
+ * Catch practice: Football gameplay's ball in the air (rebuild/play/air.ts and its screen: JUMP, DIVE, the tail, the ring) at the Lot, with
+ * him as his own man in his street clothes. One run of balls, his place kept from ball to ball; catches in a row and his best.
+ */
 function Practice({ seed, me, onLeave }: { seed: number; me?: LotYou | undefined; onLeave: () => void }) {
-  const [n, setN] = useState(0);
-  const p = useMemo(() => new LotPractice(seed + n * 7919, me, bestKept()), [seed, me, n]);
-  useDressed(() => footballOutfits("night", [p.me].map((x) => ({ id: x.id })), myOutfit(), p.me.id), seed);
-  const looks = useMemo(() => (me?.look ? { [me.id]: { skin: me.look.skin, hair: me.look.hair, hero: heroLook(me.look) } } : undefined), [me]);
-  const [, redraw] = useState(0);
-  const seen = useRef("");
-  const pause = usePause(onLeave);
-  const step = () => {
-    p.step();
-    const key = `${p.n}:${p.row}:${p.best}:${p.last}`;
-    if (key === seen.current) return;
-    seen.current = key;
+  const game = useMemo(() => new LotGame("night", seed, me), [seed, me]);
+  useDressed(() => footballOutfits("night", [game.me].map((x) => ({ id: x.id })), myOutfit(), game.me.id), seed);
+  // (His practice wants its receiver third of the five, and a corner of the Lot's on him.)
+  const [off, def] = useMemo(() => {
+    const [thrower, snapper, a, b] = game.mates as [typeof game.me, typeof game.me, typeof game.me, typeof game.me];
+    return [lineupOf([thrower, snapper, game.me, a, b]), footballLineup(game.team, 5)];
+  }, [game]);
+  const them = { name: "Practice", nick: "Practice", ab: "PRA", c: game.team.c, c2: game.team.c2 };
+  const kept = (n: number) => {
     try {
-      if (p.best > bestKept()) localStorage.setItem(BEST, String(p.best));
+      if (n > bestKept()) localStorage.setItem(BEST, String(n));
     } catch {
       // (A phone that keeps nothing: the best is this visit's.)
     }
-    redraw((k) => k + 1);
   };
-  const them = { name: "Practice", nick: "Practice", ab: "PRA", c: "#7a2230", c2: "#f4f5f7" };
-  const bug = (
-    <div className="pointer-events-none mx-auto mt-1 flex w-fit items-center gap-3 rounded-xl border border-border bg-background/85 px-3 py-1 text-[13px] font-bold tabular-nums">
-      <span>In a row {p.row}</span>
-      <span className="text-muted-foreground">Best {p.best}</span>
-      <button type="button" onClick={() => setN((k) => k + 1)} className="pointer-events-auto -my-1 flex h-8 items-center border-l border-border px-3 text-muted-foreground">
-        Again
-      </button>
-      <button type="button" onClick={pause} aria-label="Pause" className="pointer-events-auto -my-1 -mr-3 flex h-8 w-9 items-center justify-center border-l border-border text-muted-foreground">
-        <X className="h-4 w-4" />
-      </button>
-    </div>
-  );
-  return (
-    <PlayField
-      sim={p.sim}
-      kit={kitFor(US, them)}
-      side="o"
-      locked={false}
-      ready={false}
-      toGo={0}
-      onResult={() => {}}
-      bug={bug}
-      top={null}
-      panel={null}
-      board={[p.row, p.best, 0, 0]}
-      career={{ me: p.me.id, job: "skill", step, idle: () => false, looks, cam: (s: PlaySim) => freeCam(s, p.me.id, false, true) }}
-    />
-  );
+  return <AirPracticeScreen off={off} def={def} kit={kitFor(US, them)} onClose={onLeave} flow={{ alone: ALONE, best: bestKept(), onBest: kept }} />;
 }
 
 function Game({ team, seed, me, rules, drive, onLeave, onAgain, onNext }: { team: string; seed: number; me?: LotYou | undefined; rules?: FootRules | undefined; drive?: LotDrive | undefined; onLeave: () => void; onAgain: () => void; onNext: (team: string) => void }) {
