@@ -336,47 +336,72 @@ describe("football", () => {
     expect(ids(hear("shed", down({}), true))).toEqual(["padsSoft"]);
   });
   describe("the ball in the air", () => {
+    const men: Record<string, { x: number; y: number; side: "o" | "d" }> = {
+      wr: { x: 20, y: 20, side: "o" },
+      cb: { x: 20.5, y: 20, side: "d" },
+      far: { x: 5, y: 2, side: "d" },
+    };
     const at = (venue: "lot" | "stadium", ...es: string[]) => {
       const ear = new FootEar(venue, dice(2));
-      for (const e of es) ear.event(e, down({}), false, "wr");
-      return ear.take();
+      return from(
+        ear,
+        (t) => {
+          const e = es[Math.round(t / 0.4)];
+          if (e && Math.abs(t - Math.round(t / 0.4) * 0.4) < 0.001)
+            for (const x of e.split(" ")) ear.air(x, (id) => men[id], men["wr"]!);
+        },
+        es.length * 0.4,
+        0.4,
+      );
     };
-    it("timed right it snaps into his hands: one sound, louder than anything else up there, whichever word comes first", () => {
-      for (const es of [
-        ["air:catch:wr:2", "catch"],
-        ["catch", "air:catch:wr:2"],
-      ])
-        expect(ids(at("lot", ...es))).toEqual(["snapIn"]);
-      const [snap] = at("lot", "air:catch:wr:2");
+    it("he goes up and it snaps into his hands: louder than anything else up there; at his chest it is only a catch", () => {
+      const c = at("lot", "up:wr:jump", "hands:wr:snap");
+      expect(ids(c)).toEqual(["upStone", "snapIn"]);
+      expect(ids(at("lot", "hands:wr:snap"))).toEqual(["leather"]);
       for (const e of [
-        "air:up:wr",
-        "air:swat:lb",
-        "air:bobble:wr",
-        "air:bump:wr:lb",
-        "air:catch:wr:1",
-        "air:land:wr:down",
+        "up:cb:jump",
+        "hands:cb:swat",
+        "hands:wr:bobble",
+        "bump:wr:cb:2",
+        "hands:cb:snap",
+        "land:wr:fall",
       ])
-        expect(at("lot", e)[0]!.vol, e).toBeLessThan(snap!.vol * 0.75);
+        expect(at("lot", e)[0]!.vol, e).toBeLessThan(c[1]!.vol * 0.8);
     });
-    it("nothing small plays beside the snap, and the people come after it", () => {
-      const c = at("stadium", "air:catch:wr:2", "air:moss:wr:lb", "air:land:lb:feet");
-      expect(ids(c)).toEqual(["snapIn", "ohh"]);
-      expect(c[1]!.at - c[0]!.at).toBeGreaterThan(0.15);
-      expect(ids(at("lot", "air:moss:wr:lb"))).toEqual(["fenceOhh"]);
+    it("taken over a man who went up too: ohh, a breath after the ball; nobody there, nobody says it", () => {
+      const c = at("stadium", "up:wr:jump up:cb:jump", "hands:wr:snap");
+      expect(ids(c)).toContain("ohh");
+      expect(
+        c.find((x) => x.id === "ohh")!.at - c.find((x) => x.id === "snapIn")!.at,
+      ).toBeGreaterThan(0.15);
+      expect(ids(at("lot", "up:wr:jump up:cb:jump", "hands:wr:snap"))).toContain("fenceOhh");
+      expect(ids(at("stadium", "up:wr:jump up:far:jump", "hands:wr:snap"))).not.toContain("ohh");
+      expect(
+        ids(at("stadium", "up:wr:jump up:cb:jump", "land:cb:clean", "hands:wr:snap")),
+      ).not.toContain("ohh");
     });
-    it("not quite: soft hands, a bobble or a swat, never the snap", () => {
-      expect(ids(at("lot", "air:catch:wr:1", "catch"))).toEqual(["leather"]);
-      expect(ids(at("lot", "air:bobble:wr"))).toEqual(["bobble"]);
-      expect(ids(at("lot", "air:swat:lb"))).toEqual(["swatAway"]);
+    it("nothing small plays beside the snap", () =>
+      expect(ids(at("stadium", "up:wr:jump", "hands:wr:snap land:cb:clean"))).toEqual([
+        "upGrass",
+        "snapIn",
+      ]));
+    it("not quite: a bobble, fingertips, a swat, through his hands", () => {
+      expect(ids(at("lot", "hands:wr:bobble"))).toEqual(["bobble"]);
+      expect(ids(at("lot", "hands:wr:off"))).toEqual(["hands"]);
+      expect(ids(at("lot", "hands:cb:swat"))).toEqual(["swatAway"]);
+      expect(ids(at("lot", "hands:wr:through"))).toEqual([]);
     });
     it("a dive slides on what is under him, a jump comes down on feet or on his back", () => {
-      expect(ids(at("stadium", "air:dive:wr", "air:land:wr:down"))).toEqual([
-        "upGrass",
-        "slideGrass",
-      ]);
-      expect(ids(at("lot", "air:dive:wr", "air:land:wr:down"))).toEqual(["upStone", "slideStone"]);
-      expect(ids(at("lot", "air:up:wr", "air:land:wr:feet"))).toEqual(["upStone", "shoe"]);
-      expect(ids(at("lot", "air:land:wr:down"))).toEqual(["fallStone"]);
+      expect(ids(at("stadium", "up:wr:dive", "land:wr:fall"))).toEqual(["upGrass", "slideGrass"]);
+      expect(ids(at("lot", "up:wr:dive", "land:wr:fall"))).toEqual(["upStone", "slideStone"]);
+      expect(ids(at("lot", "up:wr:jump", "land:wr:clean"))).toEqual(["upStone", "shoe"]);
+      expect(ids(at("lot", "up:wr:jump", "land:wr:fall"))).toEqual(["upStone", "fallStone"]);
+    });
+    it("in a down the words are the same, and the old catch doesn't double it", () => {
+      const ear = new FootEar("lot", dice(2));
+      for (const e of ["up:wr:jump", "catch", "hands:wr:snap", "catch"])
+        ear.event(e, down({}), false, "wr");
+      expect(ids(ear.take())).toEqual(["upStone", "snapIn"]);
     });
   });
 });

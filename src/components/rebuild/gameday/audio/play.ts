@@ -11,7 +11,7 @@ import { parkField } from "@/lib/park/field";
 import type { SoundId } from "./bodies";
 import { fetchTape, type Sport } from "./clips";
 import { Ear, type Answer, type Venue, type Where } from "./ear";
-import { FootEar } from "./foot";
+import { FootEar, type Flyer } from "./foot";
 import { HoopEar } from "./hoops";
 import { Mix, prepare } from "./mix";
 
@@ -211,6 +211,25 @@ export class FootHearing extends Hearing<FootEar> {
     const m = (me ? s.byId.get(me) : undefined) ?? s.ball;
     if (o.seen) this.ear.see = whereBy(o.seen, o.w, 2, [m.x, m.y]);
     this.ear.frame(s, me, o.feet, o.paused ? 0 : dt);
+    this.send(o.paused);
+  }
+  /**
+   * For a screen with only men and a ball in the air (play/air.ts), no down: once a drawn frame, with the words since the last
+   * one. `me` = the man the person has.
+   */
+  jumpBall(
+    words: readonly string[],
+    w: { men: readonly (Flyer & { id: string })[]; ball: { x: number; y: number } | null },
+    me: string,
+    dt: number,
+    o: { seen?: Seen | undefined; w: number; paused: boolean },
+  ) {
+    this.begin();
+    const man = (id: string) => w.men.find((m) => m.id === id);
+    const m = man(me);
+    if (o.seen && m) this.ear.see = whereBy(o.seen, o.w, 2, [m.x, m.y]);
+    for (const e of words) this.ear.air(e, man, w.ball);
+    this.ear.calm(o.paused ? 0 : dt);
     this.send(o.paused);
   }
 }
