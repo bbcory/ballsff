@@ -17,7 +17,7 @@ import { keyOn, runThreat } from "./ai";
 import { catchLook, SECURE } from "./catch-look";
 import { ARC, BALL_MORE, BEATS, EARN, FIRE, GRACE_MAX, HIT_MAX, heatAfter, SHAPE, type ArcadeStart, type How, type Move } from "./arcade";
 import { koOf, koWord, trucked, type KoMan } from "./ko";
-import { BAT, CARRY, CHASE, FEET, HANDS, HOLD, KEYED, RESPECT, ROUTE, RUSH, SHADOWED, STACKED, TACKLE } from "./rated";
+import { BAT, CARRY, CHASE, FEET, HANDS, HOLD, KEYED, PASS, RESPECT, ROUTE, RUSH, SHADOWED, STACKED, TACKLE } from "./rated";
 import { LANE_ENDS, laneAfter, LaneFinder, laneHold, type Lane } from "./sight";
 import { abilityOf, type Ability } from "./stars";
 
@@ -805,7 +805,7 @@ export class PlaySim {
         // (Dec 22, 2026: the base was 2.85 s, which with four rushers meant the first one was home at about 2.4 s
         // on a quarterback who hadn't moved: sacked by 2.5 s on half of all dropbacks. A thumb on a phone needs
         // longer than that to read the rings and pull a throw. Now about 3.4 s against four and 2.7 s against a blitz.)
-        r.winAt = clamp(3.85 - (LOOKS[look].rush.length ? 0.75 : 0) - (this.o.play.pa ? 0.2 : 0) + (A(b.p, "pbk") - rush) * 0.07 + rng.normal() * 0.7 + ease + (b.ab === "anchor" ? 0.6 : 0) - (r.ab === "wrecker" ? 0.45 : 0) - this.pk(r, "rushWin") + this.pk(b, "pblock"), 1.7, 8);
+        r.winAt = clamp(3.85 - (LOOKS[look].rush.length ? 0.75 : 0) - (this.o.play.pa ? 0.2 : 0) + (A(b.p, "pbk") - rush) * 0.07 + rng.normal() * 0.7 + ease + (b.ab === "anchor" ? 0.6 : 0) - (r.ab === "wrecker" ? 0.45 : 0) - this.pk(r, "rushWin") + this.pk(b, "pblock") - (this.mine(this.qb) ? PASS.rushed(this.qb.p) : 0), 1.7, 8);
         const known = this.mine(r);
         if (known) r.winAt = rng.next() < RUSH.jump(known) ? RUSH.jumpAt : r.winAt + RESPECT.pass(known);
       } else {
@@ -982,7 +982,7 @@ export class PlaySim {
     const timed = !!mv && this.t - mv.at <= ARC.perfect;
     const own = this.mine(c);
     let fits = mv ? BEATS[mv.kind][how] : 0;
-    if (own && mv && fits === 0 && this.o.rng.next() < CARRY.fix(own)) fits = 2;
+    if (own && mv && fits === 0 && this.luck(CARRY.fix(own))) fits = 2;
     const elude = Math.max(A(c.p, "elu", 60), A(c.p, "pow", 60), A(c.p, "yac", 60)) + (c.ab === "yac" ? 6 : 0);
     const slowed = 1 - clamp(Math.hypot(c.vx, c.vy) / c.top, 0, 1);
     let p = 0.86 + ARC.base + slowed * 0.12 + (A(e.p, "tak", 68) - 74) * 0.013 - (elude - 80) * 0.012 + this.pk(e, "tackle") - this.pk(c, "stiff") + (e.ab === "enforcer" ? 0.07 : 0) + (this.scramble ? 0.1 : 0);
@@ -1109,11 +1109,20 @@ export class PlaySim {
   /** A rusher has got to the quarterback: does he slip him? */
   private slips(e: Ent): boolean {
     if (this.holdFor(`s${e.id}`, this.o.arcade?.far !== "d")) return true;
+    const own = this.mine(this.qb);
+    if (own && !this.shrugged && this.luck(PASS.shrug(own))) {
+      // Once a play: it runs off him.
+      this.shrugged = true;
+      e.stun = 1;
+      this.events.push("broken", "shrug");
+      return true;
+    }
+    this.shrugged ||= !!own;
     if (this.dodgeT <= 0 && this.t - this.dodgeAt > ARC.dodge) return false;
     const q = this.qb.p;
     const timed = this.t - this.dodgeAt <= ARC.perfect;
     const edge = A(q, "agi", 68) * 0.6 + A(q, "awr", 70) * 0.4 - (A(e.p, "tak", 70) * 0.5 + A(e.p, "agi", 65) * 0.5);
-    if (this.o.rng.next() >= clamp((timed ? 0.78 : 0.5) + edge * 0.007 + (this.qb.ab === "escape" ? 0.1 : 0) + (this.lit.o ? 0.1 : 0), 0.15, 0.95) * (this.dodges > 1 ? 0.5 : 1)) return false;
+    if (this.o.rng.next() >= clamp((timed ? 0.78 : 0.5) + edge * 0.007 + (this.qb.ab === "escape" ? 0.1 : 0) + (this.lit.o ? 0.1 : 0) + (own ? PASS.slip(own) : 0), 0.15, 0.95) * (this.dodges > 1 ? 0.5 : 1)) return false;
     e.stun = 1.1;
     this.dodgeT = 0;
     this.ghost = { x: this.qb.x - this.dodgeDir * 1.2, y: this.qb.y, until: this.t + (timed ? ARC.fooled : ARC.fooled / 2) };
@@ -1243,6 +1252,12 @@ export class PlaySim {
   private burstTo = -1;
   /** And how long he is still quicker than usual out of his cut. */
   private outTo = -1;
+  /** His ratings' own dice: not thrown at all for a man they give nothing, so his down is the one it always was. */
+  private luck(odds: number): boolean {
+    return odds > 0 && this.o.rng.next() < odds;
+  }
+  /** He has had his one chance to shrug a rusher off. */
+  private shrugged = false;
   /** Somebody has got to him already on this run. */
   private met = false;
   /** He has had his one go at this throw. */
@@ -1505,7 +1520,7 @@ export class PlaySim {
   }
   /** Arcade career: he puts the man he got to on his back (his blocking). */
   private flatten(e: Ent, d: Ent, pass: boolean) {
-    if (!this.mine(e) || this.o.rng.next() >= HOLD.flat(e.p, pass)) return;
+    if (!this.mine(e) || !this.luck(HOLD.flat(e.p, pass))) return;
     [d.blk, d.stun, e.eng] = [undefined, 1.7, undefined];
     this.say(`pancake:${d.id}`);
   }
@@ -2060,6 +2075,8 @@ export class PlaySim {
     const P = qb.p;
     const accKey: AttrKey = depth < 10 ? "ths" : depth < 20 ? "thm" : "thd";
     let sigma = (0.3 + (92 - A(P, accKey, 75)) * 0.045 + depth * 0.022 + (qb.ab === "cannon" ? 0 : Math.max(0, depth - 20) * 0.03)) * (kind === "lob" ? 1.1 : 1) * spray * (qb.ab === "dime" ? 0.78 : 1);
+    const own = this.mine(qb);
+    if (own) sigma *= (1 - PASS.true(own, depth)) * (this.pressure > 0.55 ? 1 - PASS.calm(own) : 1) * (Math.hypot(qb.vx, qb.vy) > 2 ? 1 - PASS.move(own) : 1);
     if (this.pressure > 0.55) sigma *= 1 + (0.7 - (A(P, "tup", 70) - 70) * 0.015) * (1 - this.pk(qb, "pressAcc"));
     const moving = Math.hypot(qb.vx, qb.vy) > 2;
     if (moving && qb.ab !== "escape") sigma *= 1 + (0.3 - (A(P, "tor", 70) - 70) * 0.01) * (1 - this.pk(qb, "moveAcc"));
@@ -2470,6 +2487,8 @@ export class PlaySim {
 
   /** Intercepted: the play keeps going. The defender runs it back and the offense has to get him down. */
   private pickedOff(e: Ent, base: { yards: number; air: number; target?: string | undefined; td: boolean }) {
+    const own = this.mine(this.qb);
+    if (own && this.luck(PASS.saved(own))) return this.finish({ ...base, kind: "inc", by: e.id, note: `Thrown where ${e.p.n} can't get it` });
     this.ret = { id: e.id, y0: e.y, t: 0, base: { yards: 0, air: base.air, target: base.target, td: false } };
     this.phase = "ret";
     this.ball.air = null;
@@ -2653,7 +2672,8 @@ export class PlaySim {
         if (this.phase === "live") {
           // Pocket movement: his speed, quicker with good awareness (he feels it and goes).
           const feel = 1 + (A(e.p, "awr", 70) - 70) * 0.006;
-          const sp = e.top * 0.9 * feel * (e.ab === "escape" ? 1.08 : 1);
+          const own = this.mine(e);
+          const sp = e.top * 0.9 * feel * (e.ab === "escape" ? 1.08 : 1) * (own ? 1 + PASS.feet(own) : 1);
           e.accel = (15 + (A(e.p, "acc", 65) - 60) * 0.3) * 1.5 * feel;
           const tx = clamp(e.x + this.qbMove[0] * 4, 1.5, FIELD_W - 1.5);
           const ty = clamp(e.y + this.qbMove[1] * 4, -14, 2);
@@ -3612,6 +3632,8 @@ export class PlaySim {
     // long one over the shoulder a little harder still. (It was 0.975 less up to a quarter for depth alone.)
     let p = 0.995 + Math.min(0, A(r.p, "cth", 70) - 82) * 0.004 - Math.max(0, dR - 1) * 0.13 - Math.max(0, depth - 22) * 0.003 + this.pk(r, "hands") + this.ease * 0.02;
     // A throw behind the line is a hand-off through the air: only a defender right on him bothers it.
+    const his = this.mine(this.qb);
+    if (his) p += PASS.soft(his, depth) + (this.pressure > 0.55 ? PASS.steady(his) : 0) + (Math.hypot(this.qb.vx, this.qb.vy) > 2 ? PASS.moveSoft(his) : 0) - PASS.known(his);
     const reach = depth < 0.5 ? 0.9 : deep ? 2.3 : 1.9;
     if (!d || dD >= reach) return { p: p + (dR > 1 && this.mine(r) ? HANDS.hard(r.p) : 0), contested: false, pos: 0, reach };
     const tight = (reach - dD) / reach;

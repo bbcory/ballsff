@@ -9,7 +9,7 @@ import type { AttrKey, Player } from "../types";
  * The positions this has been measured and balanced for. A receiver runs with the ball as a back does, so without this he would have half of it, and be
  * far too good. A position goes in when it is finished. (The script that measures them adds the one it is working on.)
  */
-export const RATED = new Set<string>(["EDGE", "RB", "WR", "TE"]);
+export const RATED = new Set<string>(["EDGE", "RB", "WR", "TE", "QB"]);
 
 /** Points over 60, each worth `k`. */
 export const up = (p: Player, key: AttrKey, k: number) => Math.max(0, (p.a[key] ?? 60) - 60) * k;
@@ -87,6 +87,29 @@ export const HANDS = {
   /** On a ball he has to go and get, or with a man on him (Catching; Contested catch only with a man on him). */
   hard: (p: Player) => up(p, "cth", 0.0065),
   crowd: (p: Player) => up(p, "cit", 0.006),
+};
+/** Throwing. */
+const DEPTH = (yards: number): AttrKey => (yards < 10 ? "ths" : yards < 20 ? "thm" : "thd");
+export const PASS = {
+  /** This share of how far he misses by is gone, and the ball is that much easier to catch: his accuracy at that depth. */
+  true: (p: Player, yards: number) => Math.min(0.6, up(p, DEPTH(yards), 0.012)),
+  soft: (p: Player, yards: number) => up(p, DEPTH(yards), 0.0042),
+  /** The same with a man in his face (Under pressure), and on the move (On the run). */
+  calm: (p: Player) => Math.min(0.75, up(p, "tup", 0.022)),
+  steady: (p: Player) => up(p, "tup", 0.0055),
+  move: (p: Player) => Math.min(0.75, up(p, "tor", 0.022)),
+  moveSoft: (p: Player) => up(p, "tor", 0.004),
+  /** A rusher gets to him: he shrugs him off (Strength), or slips him when he dodges (Agility). */
+  shrug: (p: Player) => up(p, "str", 0.012),
+  slip: (p: Player) => up(p, "agi", 0.013),
+  /** Moving in the pocket (Acceleration): speed over his own. */
+  feet: (p: Player) => up(p, "acc", 0.007),
+  /** A ball about to be picked: he saw that man too, and put it where only his own could get it (Awareness). */
+  saved: (p: Player) => Math.min(0.85, up(p, "awr", 0.024)),
+  /** They play a good one tighter: off every catch. */
+  known: (p: Player) => known(p) ** 2 * 0.1,
+  /** And they come after him sooner: seconds off what his line gives him. */
+  rushed: (p: Player) => known(p) ** 2 * 0.9,
 };
 /** Running a route with his own feet. */
 export const FEET = {
