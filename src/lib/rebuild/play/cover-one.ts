@@ -56,7 +56,7 @@ export class CoverOne extends AirPractice {
   /** He jabs the wrong way first. */
   readonly jabs: boolean;
   /** To which side he breaks: 1 to the right of the field, -1 to the left. */
-  private readonly aside: 1 | -1;
+  private readonly breaksTo: 1 | -1;
   private readonly breakAt: number;
   private readonly throwT: number;
   /** As the ball was thrown he was right on him: he has read it. Null: not thrown yet. */
@@ -79,7 +79,7 @@ export class CoverOne extends AirPractice {
     for (const [m, mx, my, dir] of [[wr, x, y, Math.PI], [me, x - side * 0.5, y + W * COVERS.off, 0]] as const) Object.assign(m, { x: mx, y: my, dir, vx: 0, vy: 0 }), put(this.byId.get(m.id)!, mx, my, dir);
     this.jabs = rng.next() < mix(COVERS.jabs, level);
     this.breakAt = COVERS.stem[0] + rng.next() * COVERS.stem[1];
-    this.aside = ((breaks === "in" ? -side : side) * (breaks === "back" || breaks === "go" ? (rng.next() < 0.5 ? 1 : -1) : 1)) as 1 | -1;
+    this.breaksTo = ((breaks === "in" ? -side : side) * (breaks === "back" || breaks === "go" ? (rng.next() < 0.5 ? 1 : -1) : 1)) as 1 | -1;
     this.throwT = this.breakAt + (this.jabs ? COVERS.jab : 0) + (breaks === "go" ? 0.08 : COVERS.plants) + mix(COVERS.throws, level) + (breaks === "back" ? COVERS.late : 0);
     this.throwAt0 = Infinity;
     // (Until he has read it he only gets a hand on it.)
@@ -89,7 +89,7 @@ export class CoverOne extends AirPractice {
   get close(): boolean {
     if (this.on !== null) return this.on;
     const m = this.wr, c = this.me, v = Math.hypot(c.vx, c.vy), u = Math.hypot(m.vx, m.vy);
-    return Math.hypot(c.x - m.x, c.y - m.y) <= COVERS.on.near && (this.breaks === "back" || v < 1 || u < 1 || (c.vx * m.vx + c.vy * m.vy) / (v * u) > 0.3);
+    return Math.hypot(c.x - m.x, c.y - m.y) <= COVERS.on.near && (this.breaks === "back" || v < 1 || u < 1 || (c.vx * m.vx + c.vy * m.vy) / (v * u) > -0.4);
   }
   protected override get hasIt(): Man {
     return this.end?.kind === "picked" || this.free.held === this.me.id ? this.me : this.wr;
@@ -139,9 +139,9 @@ export class CoverOne extends AirPractice {
     const t = this.t - this.breakAt, jab = this.jabs ? COVERS.jab : 0, plant = this.breaks === "go" ? 0.08 : COVERS.plants, k = this.effort, q = mix(COVERS.runs, this.level) + (this.feel === "C" ? COVERS.instant.runs : 0);
     if (t < 0) m.stick = [0, W * k];
     // (The jab is flatter and shorter than the real one, and he doesn't sink for it: that is how it can be told.)
-    else if (t < jab) m.stick = [-this.aside * 0.75 * k, W * 0.6 * k];
-    else if (t < jab + plant) m.stick = this.breaks === "go" ? [this.aside * 0.5 * k, W * 0.8 * k] : [0, W * 0.12];
-    else m.stick = this.breaks === "go" ? [this.aside * 0.12 * k, W * k] : this.breaks === "back" ? [this.aside * 0.4 * q, -W * 0.7 * q] : [this.aside * q, W * 0.12 * q];
+    else if (t < jab) m.stick = [-this.breaksTo * 0.75 * k, W * 0.6 * k];
+    else if (t < jab + plant) m.stick = this.breaks === "go" ? [this.breaksTo * 0.5 * k, W * 0.8 * k] : [0, W * 0.12];
+    else m.stick = this.breaks === "go" ? [this.breaksTo * 0.12 * k, W * k] : this.breaks === "back" ? [this.breaksTo * 0.4 * q, -W * 0.7 * q] : [this.breaksTo * q, W * 0.12 * q];
     if (this.gone < 0 && this.t >= this.throwT + (this.feel === "C" ? COVERS.instant.throws : 0)) this.toss();
   }
   protected override toss() {
