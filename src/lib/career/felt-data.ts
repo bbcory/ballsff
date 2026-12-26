@@ -194,13 +194,14 @@ export const FELT: Record<string, Record<string, Felt>> = {
       ]
     },
     "sta": {
-      "label": "Running speed",
-      "unit": " mph",
+      "label": "Time on the floor he is tired",
+      "unit": "%",
       "at": [
-        9.3,
-        9.3,
-        9.5
-      ]
+        38.4,
+        35.6,
+        17.7
+      ],
+      "less": true
     }
   },
   "PF": {
@@ -378,13 +379,14 @@ export const FELT: Record<string, Record<string, Felt>> = {
       ]
     },
     "sta": {
-      "label": "Running speed",
-      "unit": " mph",
+      "label": "Time on the floor he is tired",
+      "unit": "%",
       "at": [
-        10.2,
-        10.1,
-        10.5
-      ]
+        45.1,
+        44.6,
+        24
+      ],
+      "less": true
     }
   },
   "PG": {
@@ -553,13 +555,14 @@ export const FELT: Record<string, Record<string, Felt>> = {
       ]
     },
     "sta": {
-      "label": "Running speed",
-      "unit": " mph",
+      "label": "Time on the floor he is tired",
+      "unit": "%",
       "at": [
-        9.5,
-        9.5,
-        9.7
-      ]
+        45.9,
+        42,
+        23.8
+      ],
+      "less": true
     }
   },
   "SF": {
@@ -746,13 +749,14 @@ export const FELT: Record<string, Record<string, Felt>> = {
       ]
     },
     "sta": {
-      "label": "Running speed",
-      "unit": " mph",
+      "label": "Time on the floor he is tired",
+      "unit": "%",
       "at": [
-        10.3,
-        10.3,
-        10.5
-      ]
+        44.8,
+        39.3,
+        24.4
+      ],
+      "less": true
     }
   },
   "SG": {
@@ -930,13 +934,14 @@ export const FELT: Record<string, Record<string, Felt>> = {
       ]
     },
     "sta": {
-      "label": "Running speed",
-      "unit": " mph",
+      "label": "Time on the floor he is tired",
+      "unit": "%",
       "at": [
-        10.3,
-        10.3,
-        10.6
-      ]
+        44,
+        40.7,
+        24.3
+      ],
+      "less": true
     }
   }
 };
