@@ -1,7 +1,7 @@
 /**
  * What a defender makes of a ball (CATCH.md, slice D), in the way of catch-choice.ts: the rules have settled where on him it will be and how it ends for him, and of all
  * there is this finds the one whose hand is there anyway. Two men up beside each other come first and are a pair of their own (two-up.ts). Nothing by chance, and nothing
- * here decides anything about the ball. Null: a catch like anybody's (catch-choice.ts), or nothing drawn that comes near it.
+ * here decides anything about the ball. Null: like anybody else, on his feet (catch-choice.ts) or laid out (dives.ts).
  */
 import type { Contact } from "@/lib/rebuild/play/contact";
 import { DEFEND_AT } from "./defend-at";
@@ -20,8 +20,8 @@ export interface DefendChosen {
 }
 type At = readonly [ahead: number, right: number, up: number];
 interface One {
-  /** Off his feet the height is the game's; laid out; or on the grass. */
-  feet: "jump" | "dive" | "grass";
+  /** Off his feet, the height is the game's; or on the grass. */
+  feet: "jump" | "grass";
   end: "caught" | "knocked";
   at: At;
   frame: number;
@@ -45,14 +45,12 @@ export const DEFENDS: Readonly<Record<string, One>> = {
   swJab: swat("swJab", "grass", { one: true }),
   swHack: swat("swHack", "grass", { one: true }),
   swHook: swat("swHook", "grass", { one: true, behind: true }),
-  swDive: swat("swDive", "dive", { one: true }),
-  swFly: swat("swFly", "dive", { one: true }),
   ctPickCut: { feet: "grass", end: "caught", at: HANDS_AT["ctPickCut"]!, frame: 11 },
   ctPickLow: { feet: "grass", end: "caught", at: HANDS_AT["ctPickLow"]!, frame: 11 },
 };
-/** How far his body may be brought and his arm go from where it is drawn (shares of his height). Laid out he has more of both: the dive is stretched to it. */
-const BODY = { grass: 0.24, jump: 0.3, dive: 0.6 } as const;
-const ARM = { grass: 0.24, jump: 0.34, dive: 0.6 } as const;
+/** How far his body may be brought and his arm go from where it is drawn (shares of his height). */
+const BODY = { grass: 0.24, jump: 0.3 } as const;
+const ARM = { grass: 0.24, jump: 0.34 } as const;
 /** His shoulder over his soles, and as far from it as a hand comes (shares of his height). */
 const SHOULDER = 0.82, REACH = 0.4;
 /** A ball he doesn't get to: the place his hand goes instead, towards it as far as it comes. */
@@ -65,7 +63,9 @@ const AS_GOOD = 0.16;
 
 /** `more` = how much further than it should be, when nothing is nearer: his hand has to be on it, his arm does the rest. */
 export function defends(c: AskedD, more = 1): (DefendChosen & { score: number })[] {
-  const feet = c.stance === "jump" ? "jump" : c.stance === "stand" || c.stance === "run" ? "grass" : "dive";
+  // (Laid out he is like anybody: dives.ts. The older swats in a dive, swDive and swFly, have the yards he flies drawn into them; the game carries him now.)
+  if (c.stance === "dive" || c.stance === "stretch") return [];
+  const feet = c.stance === "jump" ? "jump" : "grass";
   // (Too late, or somebody was there first: he goes for it all the same, and his hand is short of it.)
   const end = c.ends === "caught" ? "caught" : "knocked";
   const gets = c.ends === "caught" || c.ends === "knocked", want = gets ? c.at3 : within(c.at3);

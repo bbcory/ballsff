@@ -51,6 +51,17 @@ export function twoFor(a: TwoEnd, b: TwoEnd, tall: number, most = 0.6): [TwoShow
   ];
 }
 
+/** How near (middle to middle, heights) and how high somebody has to come over a man for him to duck. */
+const OVER = { near: 0.5, high: 0.3 } as const;
+/** A man on his feet with somebody going over him for the ball: he ducks, arms over his head, and looks round after him (lnUnder, pack nfl-land; lowest at the contact).
+ *  `over` = the one in the air at his contact, `him` = where the other stands then and how fast he is. Null: not over him, or he is running (nobody ducks in a sprint). */
+export function ducks(over: { body: { x: number; y: number; up: number }; stance: string }, him: { x: number; y: number; dir: number; speed: number }, tall: number): { id: "lnUnder"; flip: boolean; frame: number } | null {
+  const [dx, dy] = [over.body.x - him.x, over.body.y - him.y];
+  if (over.stance !== "jump" || over.body.up < OVER.high * tall || Math.hypot(dx, dy) > OVER.near * tall || him.speed > 3) return null;
+  // (Drawn looking up to his left.)
+  return { id: "lnUnder", flip: dx * Math.cos(him.dir) - dy * Math.sin(him.dir) > 0, frame: CONTACT };
+}
+
 /** How much faster than drawn the way up may be played before a hand goes further in one picture than a hand can (measured: under 0.46 yards at 60 a second). */
 const FASTEST = 2, SLOWER: Readonly<Record<string, number>> = { dfCross: 1.4, twKnock: 1.9 };
 /** The way down may be hurried less: the ball is being torn in then. */

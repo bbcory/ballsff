@@ -238,5 +238,7 @@ press (`frameAt`), never at more than twice its speed: pressed later than 0.13 s
   On the real rules (3 times 70 covered balls) 102 of 112 balls that one of two jumping men gets have a pair; in the other 10 they are too far apart.
 - **The defender alone** (`pk_defend.py`, pack nfl-defend; `chooseDefend` in defend-choice.ts): `dfSpike`, `dfWall`, `dfCross`, `dfBehind`, `dfBack` (over his own head), `dfPick`, `dfPickOne`, with the older swats
   and picks for balls on his feet or laid out. Where each hand is: defend-at.ts, written by `bun scripts/athlete/football/defend-at.ts`; run it after new ones.
-- One he doesn't get: `within` puts his hand at the end of his arm towards it, and nobody is brought to it. Balls in a dive that he gets are not chosen here yet (Basketball's dives).
+- One he doesn't get: `within` puts his hand at the end of his arm towards it, and nobody is brought to it. Laid out he is like anybody (dives.ts): a diving pick is `dvSide`.
+  `swDive` and `swFly` are not for this: the yards he flies are drawn into them, and the game carries him now.
+- On his feet with somebody going over him: `ducks` in two-up.ts → `lnUnder` (pack nfl-land).
 - Nothing calls these yet. Football catch animations places the moves.

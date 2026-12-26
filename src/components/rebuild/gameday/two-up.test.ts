@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AHEAD, CONTACT, DOWN, frameAt, GAP, twoFor, type TwoEnd } from "./two-up";
+import { AHEAD, CONTACT, DOWN, ducks, frameAt, GAP, twoFor, type TwoEnd } from "./two-up";
 
 const H = 3;
 const end = (who: string, foe: string, x: number, y: number, ends: string, more: Partial<TwoEnd> = {}): TwoEnd => ({ who, t: 1, body: { x, y, dir: 0 }, stance: "jump", ends, foe: { id: foe, far: 1, hands: true, up: true }, by: null, ...more });
@@ -43,6 +43,11 @@ describe("two men up for one ball", () => {
   it("is nothing for a man on his feet, or when nobody takes it", () => {
     expect(twoFor(end("wr", "cb", 0, 0, "caught"), end("cb", "wr", -0.9, 0, "robbed", { stance: "run" }), H)).toBeNull();
     expect(twoFor(end("wr", "cb", 0, 0, "short"), end("cb", "wr", -0.9, 0, "short"), H)).toBeNull();
+  });
+  it("a man on his feet ducks under one who goes over him, and looks after him to the side he is on", () => {
+    const up = (x: number, h = 1.2) => ({ body: { x, y: 0.3, up: h }, stance: "jump" }), him = { x: 0, y: 0, dir: 0, speed: 1 };
+    expect([ducks(up(0.5), him, H)?.flip, ducks(up(-0.5), him, H)?.flip]).toEqual([true, false]);
+    expect([ducks(up(2), him, H), ducks(up(0.5, 0.4), him, H), ducks(up(0.5), { ...him, speed: 6 }, H)]).toEqual([null, null, null]);
   });
   it("pressed very late, he comes in partway and is never hurried past what an arm can do", () => {
     for (const lead of [0.02, 0.06, 0.1, 0.2]) {

@@ -35,6 +35,9 @@ describe("what a defender makes of a ball", () => {
     const w = within({ ahead: 2, right: 0, high: 0.82 });
     expect(w.ahead).toBeCloseTo(0.4);
   });
+  it("laid out he is like anybody", () => {
+    for (const st of ["dive", "stretch"] as const) for (const e of ["caught", "knocked", "short"] as const) expect(chooseDefend(ask(st, e, 0.3, -0.3, 0.6), [])).toBeNull();
+  });
   it("has nothing for a ball he is nowhere near", () => {
     expect(chooseDefend(ask("stand", "knocked", 1.5, 0, 2.2), [])).toBeNull();
   });
