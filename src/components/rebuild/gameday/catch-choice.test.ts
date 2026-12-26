@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeRng } from "@/lib/games/rng";
-import { type Asked, BROUGHT, chooseCatch, fits } from "./catch-choice";
+import { ASIDE, type Asked, BESIDE, BROUGHT, chooseCatch, fits } from "./catch-choice";
 import { HANDS_AT } from "./hands-at";
 
 const ball = (o: Partial<Asked> & { at?: [number, number, number] } = {}): Asked => {
@@ -18,12 +18,21 @@ function thrown(n: number): Asked[] {
 }
 
 describe("which catch for which ball", () => {
+  it("takes the deep one over the shoulder beside his helmet, where it is seen from behind, and not twice the same", () => {
+    let last: string[] = [];
+    for (let n = 0; n < 12; n++) {
+      const one = chooseCatch(ball({ n, stance: "run", way: "away", at: [0.26, 0, 0.76], hands: "both", foe: null }), last)!;
+      expect(Math.abs(HANDS_AT[one.id]![1])).toBeGreaterThanOrEqual(BESIDE);
+      expect(one.id).not.toBe(last[0]);
+      last = [one.id, ...last].slice(0, 8);
+    }
+  });
   it("has its hands where the ball is, within what a body can be brought", () => {
     for (const c of thrown(300)) {
       const x = chooseCatch(c, []);
       if (!x) continue;
       const [a, r, u] = HANDS_AT[x.id]!;
-      expect(Math.hypot(c.at3.ahead - a, c.at3.right - (x.flip ? -r : r))).toBeLessThanOrEqual(BROUGHT + 1e-9);
+      expect(Math.hypot(c.at3.ahead - a, c.at3.right - (x.flip ? -r : r))).toBeLessThanOrEqual((c.way === "away" && Math.abs(r) >= BESIDE ? ASIDE : BROUGHT) + 1e-9);
       expect(Math.abs(c.at3.high - u)).toBeLessThanOrEqual(0.2 + 1e-9);
     }
   });

@@ -33,6 +33,9 @@ const FOUGHT = new Set(["ctTraffic", "ctBrace", "ctRipAway", "ctThread"]);
 const ONE = new Set(["ctStab", "ctRake", "ctScoop1", "ctPin", "ctOneRun", "ctFarOne"]);
 /** How far he may be brought (yards of the rules' 0.6, on a man of 2.9), and how far his arms can go up or down from where they are drawn. */
 export const BROUGHT = 0.2;
+/** A ball from behind him: hands this far to one side have it beside his helmet, where it is seen from behind; in front of his face it never is. For those he may be brought
+ *  a little more (the arms do what is left of it). */
+export const BESIDE = 0.2, ASIDE = 0.25;
 const ARMS = 0.2;
 
 /** Every catch that can be had for it, best first; `score` = how far off it is and how little it suits, in shares of his height. */
@@ -48,9 +51,10 @@ export function fits(c: Asked): (Chosen & { score: number })[] {
     for (const flip of [false, true]) {
       const left = { ahead: c.at3.ahead - ahead, right: c.at3.right - (flip ? -right : right), up: c.at3.high - up };
       const slide = Math.hypot(left.ahead, left.right);
-      if (slide > BROUGHT || Math.abs(left.up) > ARMS) continue;
+      const behind = c.way === "away", beside = AWAY.has(id) && Math.abs(right) >= BESIDE;
+      if (slide > (behind && beside ? ASIDE : BROUGHT) || Math.abs(left.up) > ARMS) continue;
       // (One hand for a ball both could have is showing off: seldom. With one on him he holds it with everything he has.)
-      const odd = (ONE.has(id) && c.hands === "both" ? 0.09 : 0) + (!ONE.has(id) && c.hands !== "both" ? 0.05 : 0) - (near && FOUGHT.has(id) ? 0.06 : 0);
+      const odd = (ONE.has(id) && c.hands === "both" ? 0.09 : 0) + (!ONE.has(id) && c.hands !== "both" ? 0.05 : 0) - (near && FOUGHT.has(id) ? 0.06 : 0) + (!behind || (!beside && Math.abs(right) >= 0.12) ? 0 : beside ? -0.2 : 0.2);
       all.push({ id, flip, left, frame: CATCH_AT, score: slide + Math.abs(left.up) * 0.8 + odd });
     }
   }
