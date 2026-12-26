@@ -29,7 +29,7 @@ const touched = (e: AirEnd) => (e.kind !== "caught" && e.kind !== "saved" ? (e.t
 const ran = (r: AirRun) => (r.over === "touchdown" ? "Touchdown" : `${r.over === "out" ? "Out of bounds" : r.over === "free" ? "Got away" : r.over === "tackled" ? "Tackled" : SAYS.caught}${r.yards >= 1 ? `, ${Math.round(r.yards)} yards` : ""}`);
 /** The feel of his running (play/feel.ts), one of three; the choice stays on this phone. */
 const FEEL_KEY = "bb-foot-feel";
-/** What its button calls the three. ("Feel A": of eight people new to it nobody knew what that changes.) */
+/** What its button calls the three. ("Feel A": of three people new to it none knew what that changes.) */
 const RUNS_LIKE: Record<Feel, string> = { A: "smooth", B: "quick", C: "instant" };
 function keptFeel(): Feel {
   const asked = arcadeOn() ? askedFeel() : null;
@@ -146,6 +146,8 @@ export interface OneHooks {
   room?: Room | undefined;
   /** Told in every picture from the ball's end on. */
   ended(s: { end: AirEnd | null; ran?: { td?: boolean } | null | undefined; ready?: boolean | undefined }): void;
+  /** Shown the ball in every picture, from its line-up on. */
+  sees?(s: AirPractice): void;
 }
 export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flow, room, balls, one, done, board, top }: { one?: OneHooks | undefined; /** Drawn over the picture, inside this screen (it turns with the phone); a touch on it never reaches the stick. */ top?: ReactNode; /** The go is over: nothing for the thumbs on the screen, and the camera stays on him. */ done?: boolean | undefined; /** His points and his best, for a place that has a board of its own. */ board?: readonly [number, number] | undefined; off: Lineup; def: Lineup; kit: Kit; onClose: () => void; start?: AirMode; flow?: AirFlow | undefined; /** The ground he has: its two sides and its far end (yards). The big field when not given. */ room?: Room | undefined; /** These balls, over and over, and no others. */ balls?: readonly [Throw, AirMode][] | undefined }) {
   const [row, setRow] = useState(0);
@@ -296,6 +298,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         if (s.end && (s.mode === "corner" ? s.t - s.endAt > 0.8 && s.me.down <= 0 : s.ready)) (tail = []), next();
       }
       const now2 = sim.current!;
+      if (!held) props.current.one?.sees?.(now2);
       // (A place with a board of its own shows his points and his best on it.)
       const bd = props.current.board;
       if (bd && shown !== bd.join()) (shown = bd.join()), stage.score(bd[0], bd[1], 0, 0);
