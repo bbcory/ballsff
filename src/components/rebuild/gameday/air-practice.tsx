@@ -38,7 +38,7 @@ function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w: number
     c.fill();
   };
   if (!s.free.dead) {
-    if (!b.loose) for (let k = 1; k < 9; k++) dot(b.x + ((b.aim.x - b.x) * k) / 9, b.y + ((b.aim.y - b.y) * k) / 9, 0.13, "rgba(255,255,255,0.55)");
+    if (!b.loose) for (let k = 1; k < 9; k++) dot(b.x + ((b.aim.x - b.x) * k) / 9, b.y + ((b.aim.y - b.y) * k) / 9, 0.22, "rgba(255,255,255,0.8)");
     dot(b.x, b.y, 0.62, "rgba(4,8,18,0.7)");
     dot(b.x, b.y, 0.3, "rgba(255,212,71,0.95)");
   }

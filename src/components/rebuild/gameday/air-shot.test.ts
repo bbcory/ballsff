@@ -31,6 +31,13 @@ describe("LOOK", () => {
     expect(run(e, s, 0.6).w.orbit ?? 0).toBe(0);
     expect(e.stay).toBe(false);
   });
+  it("near the end of a small field it stays on this side of the fence", () => {
+    const e = new Looking(), s = down();
+    e.held = true;
+    s.room = { left: 0, right: 40, far: 26 };
+    const w = run(e, s, 0.8).w;
+    expect(w.fy + w.back).toBeLessThanOrEqual(27.01);
+  });
   it("he covers: he looks at the ball already", () => {
     const e = new Looking();
     e.held = true;

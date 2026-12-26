@@ -57,12 +57,14 @@ export class Looking {
     }
     this.k = Math.max(0, Math.min(1, this.k + (on ? dt : -dt) / LOOK.turn));
     if (this.k === 0) return a;
+    // (Not through the fence at the end of a small field: nearer to him then.)
+    const back = Math.max(5, Math.min(LOOK.back, s.room.far + 1 - m.y));
     if (up) {
       // Halfway between his feet and the ball: both in the picture.
-      const far = Math.hypot(b!.x - m.x, b!.y - m.y), feet = Math.atan2(LOOK.height, LOOK.back), ball = Math.atan2(b!.z - LOOK.height, LOOK.back + far);
-      this.rise = Math.tan((ball - feet) / 2) * (LOOK.back + LOOK.past);
+      const far = Math.hypot(b!.x - m.x, b!.y - m.y), feet = Math.atan2(LOOK.height, back), ball = Math.atan2(b!.z - LOOK.height, back + far);
+      this.rise = Math.tan((ball - feet) / 2) * (back + LOOK.past);
     }
     const t = this.k * this.k * (3 - 2 * this.k), mix = (p: number, q: number) => p + (q - p) * t;
-    return { ...a, fx: mix(a.fx, m.x), fy: mix(a.fy, m.y), back: mix(a.back, LOOK.back), height: mix(a.height, LOOK.height), ahead: mix(a.ahead, LOOK.past), orbit: this.angle * t, lookUp: mix(a.lookUp ?? 0, LOOK.height + this.rise), rate: 16, round: true };
+    return { ...a, fx: mix(a.fx, m.x), fy: mix(a.fy, m.y), back: mix(a.back, back), height: mix(a.height, LOOK.height), ahead: mix(a.ahead, LOOK.past), orbit: this.angle * t, lookUp: mix(a.lookUp ?? 0, LOOK.height + this.rise), rate: 16, round: true };
   }
 }
