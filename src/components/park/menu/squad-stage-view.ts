@@ -1,4 +1,5 @@
 /** What draws the squad (squad-stage.tsx). Loaded only when a squad is shown. Colors here are light and paint, not app theme. */
+import type { Move } from "@/components/rebuild/athlete/athlete-data";
 import * as THREE from "three";
 import { Athlete, Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { loadHero, makeHero } from "@/components/rebuild/athlete/hero";
@@ -9,7 +10,8 @@ import type { StageMan } from "./squad-stage";
 
 const LEVEL = 1;
 /** How each spot stands, so three men never stand alike. */
-const POSES = ["i_hips", "i_tall", "i_shake"] as const;
+// (Basketball's own standing moves: the shared list of names only knows the ones both sports have.)
+const POSES = ["i_hips", "i_tall", "i_shake"] as string[] as Move[];
 interface Up {
   key: string;
   ath: Athlete;
