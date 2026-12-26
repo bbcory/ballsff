@@ -52,6 +52,18 @@ const TASK: Record<ParkPlay["id"], string> = {
   pitch: "The pitch is yours. Get outside.",
 };
 
+/** A game between downs, as it is saved or handed to another phone. */
+export interface LotKept {
+  team: string;
+  seed: number;
+  g: FootGame;
+  /** What the computer's team remembers of his calls and its own. */
+  o: [string, [number, number]][];
+  d: [string, [number, number]][];
+  choosing: boolean;
+  last: LotLine | null;
+}
+
 export class LotGame {
   readonly g: FootGame;
   readonly team: FootballTeam;
@@ -63,17 +75,40 @@ export class LotGame {
   last: LotLine | null = null;
   /** A touchdown of his team's: 1 or 2 is still to be chosen (`tryFor`). */
   choosing = false;
-  private readonly seed: number;
+  /** The game's own seed (the one given, mixed with the team). */
+  readonly seed: number;
+  private readonly raw: number;
+  /** The computer team's dice, started again at the top of every down (and so the same on a phone that picks the game up there). */
+  private dice: Rng;
+  /** The game as the down being played began, for a save asked for in the middle of it. */
+  private top: LotKept | null = null;
   private passer: FootPasser | null = null;
   private free: FootFree | null = null;
 
   /** `me`: his own football player, or left out a stand-in. `first`: who has the ball first (0: he does). */
   constructor(teamId: string, seed: number, readonly me: Player = stand(), first: 0 | 1 = 0, rules: FootRules = FOOT_RULES) {
     this.team = footballTeam(teamId);
+    this.raw = seed;
     this.seed = mixSeed(seed, `lot:${teamId}`);
     this.g = newFoot(first, rules);
-    this.brain = new FootBrain(this.team, makeRng(mixSeed(this.seed, "brain")));
+    this.dice = makeRng(mixSeed(this.seed, "brain0"));
+    // (The head keeps one set of dice for the game; these hand it the down's own.)
+    this.brain = new FootBrain(this.team, new Proxy({} as Rng, { get: (_, k) => this.dice[k as keyof Rng] }));
     this.mates = crew("Mate", 5).slice(0, 4).map((p, i) => ({ ...p, n: MATES[i]![0], j: MATES[i]![1] }));
+  }
+
+  /** The game between downs, small and plain: the score and the spot, and what the computer's team remembers of what was called. */
+  keep(): LotKept {
+    return this.top ?? { team: this.team.id, seed: this.raw, g: structuredClone(this.g), o: [...this.brain.o], d: [...this.brain.d], choosing: this.choosing, last: this.last };
+  }
+  /** A kept game, picked up at the top of the down it was kept at. */
+  static from(k: LotKept, me?: Player): LotGame {
+    const game = new LotGame(k.team, k.seed, me, k.g.poss, k.g.rules);
+    Object.assign(game.g, structuredClone(k.g));
+    for (const [key, v] of k.o) game.brain.o.set(key, [v[0], v[1]]);
+    for (const [key, v] of k.d) game.brain.d.set(key, [v[0], v[1]]);
+    [game.choosing, game.last] = [k.choosing, k.last];
+    return game;
   }
 
   get ours(): boolean {
@@ -94,6 +129,9 @@ export class LotGame {
   /** Line up the next down. With his team's ball `call` is his choice; with theirs it is left out. */
   start(call?: LotCall): LotDown {
     const { g, mates, me } = this;
+    this.top = null;
+    this.top = this.keep();
+    this.dice = makeRng(mixSeed(this.seed, `brain${g.snaps}`));
     const theirs = g.poss === 1;
     // Fresh at the top of every down, from the seed and the count of snaps: a phone that takes the game over there plays the same down.
     const [calls, eyes]: [Rng, Rng] = [makeRng(mixSeed(this.seed, `calls${g.snaps}`)), makeRng(mixSeed(this.seed, `eyes${g.snaps}`))];
@@ -162,6 +200,7 @@ export class LotGame {
     if (td && d.theirs) chooseTry(g, this.brain.tryFor(g, g.score[1] - g.score[0]));
     this.choosing = td && !d.theirs;
     this.now = null;
+    this.top = null;
     return (this.last = lineOf(r, d.theirs, was, g));
   }
   /** After his team's touchdown: one from the 3, or two from the 10. */
