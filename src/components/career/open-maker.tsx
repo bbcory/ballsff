@@ -5,14 +5,14 @@
  */
 import { Fragment, memo, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, ChevronDown, Lock, Minus, Plus } from "lucide-react";
-import type { Build, BuilderTable, CareerPlayer, EngineKit } from "@/lib/career/contract";
+import { CAREER_POSITIONS, type Build, type BuilderTable, type CareerPlayer, type CareerPos, type EngineKit } from "@/lib/career/contract";
 import { push } from "@/lib/career/build";
 import { maxPoints } from "@/lib/career/badge-points";
 import { pieOf, ranked } from "@/lib/career/pie";
-import { BOTTOM, limitsMoved, openBest, openBody, openLeft, openMax, openOverall, openPie, openSet, pieFrom, sliceFactor, takeovers, type Open } from "@/lib/career/open";
+import { BOTTOM, limitsMoved, openBest, openBody, openLeft, openMax, openOverall, openPie, openSet, openStyles, pieFrom, skillsOf, sliceFactor, takeovers, twoOf, type Open } from "@/lib/career/open";
 import { openName } from "@/lib/career/open-names";
 import { doesWhat, gemsOf, marksOf, moveSlots, nextMark, nextPrice } from "@/lib/career/open-view";
-import { feet } from "@/lib/career/stats";
+import { feet, POS_LONG } from "@/lib/career/stats";
 import { Sheet } from "@/components/rebuild/app/sheet";
 import { haptic } from "@/lib/haptics";
 import { Figure } from "./figure";
@@ -81,6 +81,60 @@ export const NextButton = ({ onClick, children }: { onClick: () => void; childre
     {children}
   </button>
 );
+
+// ---------------------------------------------------------------- position and hand
+
+export function PositionStep({ tables, sport, build: b, who, colors, onPos, onHand, onStyle, foot }: { tables: EngineKit["tables"]; sport: "nfl" | "nba"; build: Build; who: Look; colors: Colors; onPos: (p: CareerPos) => void; onHand: (h: "left" | "right") => void; onStyle: (b: Build) => void; foot: ReactNode }) {
+  const [pick, setPick] = useState(false);
+  const t = tables[b.pos]!;
+  return (
+    <Step
+      at="pos"
+      tall
+      why="Where he plays sets his job and how tall he can be."
+      him={<Him table={t} build={b} who={who} colors={colors} plain />}
+      foot={
+        <>
+          {foot}
+          <button type="button" className="cr-op-quick" aria-haspopup="dialog" onClick={() => setPick(true)}>
+            In a hurry? <b>Start from a style</b>
+          </button>
+        </>
+      }
+    >
+      <div className="cr-op-ticks" data-n={CAREER_POSITIONS[sport].length > 5 ? "4" : "3"} role="radiogroup" aria-label="Position">
+        {CAREER_POSITIONS[sport].map((p) => (
+          <button key={p} type="button" role="radio" aria-checked={p === b.pos} aria-label={POS_LONG[p]} disabled={!tables[p]} onClick={() => (haptic("light"), onPos(p))}>
+            {p}
+            {sport === "nba" && <small>{POS_LONG[p]}</small>}
+          </button>
+        ))}
+      </div>
+      <h3 className="cr-op-h">{POS_LONG[b.pos]}, which hand?</h3>
+      <div className="cr-op-ticks" data-n="2" role="radiogroup" aria-label="Hand">
+        {(["left", "right"] as const).map((h) => (
+          <button key={h} type="button" role="radio" aria-checked={b.body.hand === h} onClick={() => (haptic("light"), onHand(h))}>
+            {h === "left" ? "Left" : "Right"}
+          </button>
+        ))}
+      </div>
+      {pick && (
+        <Sheet title="Start from a style" onClose={() => setPick(false)}>
+          <p className="cr-op-why">He's filled in for you. Anything can still be changed.</p>
+          <div className="cr-op-jump">
+            {openStyles(t).map((s, i) => (
+              <button key={i} type="button" className="cr-op-style" onClick={() => (haptic("medium"), setPick(false), onStyle({ ...s.build, body: { ...s.build.body, hand: b.body.hand } }))}>
+                <PieChart slices={t.pies.skill} cut={s.build.pie!.skill} label="His skills" />
+                {openName(t, s.build).name}
+                <small>{s.note}</small>
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
+    </Step>
+  );
+}
 
 // ---------------------------------------------------------------- size: the only thing that limits him
 
@@ -314,7 +368,7 @@ export function PieStep({ table: t, engine, build: b, onBuild, kind, foot }: Ste
         <PieChart slices={list} cut={pie[kind]} lead={rows.slice(0, 2).map((x) => x.slice.k)} label={kind === "skill" ? "His skill pie" : "His physical pie"} />
       </div>
       <div className="cr-mk-side">
-        <p className="cr-op-why">{kind === "skill" ? "A big slice makes those ratings cheaper and gives more badge points there. Nothing gets locked." : "The same for his body: a big slice is cheap to raise, a small one costs more."}</p>
+        <p className="cr-op-why">{kind === "skill" ? "A big slice makes those ratings cheaper and gives more badge points there. Nothing gets locked." : "The same for his body: big slices are cheap to raise."}</p>
         <div className="cr-mk-scroll">
           <ul className="cr-op-slices">
             {rows.map(({ slice: s, pct }, n) => {
@@ -330,7 +384,7 @@ export function PieStep({ table: t, engine, build: b, onBuild, kind, foot }: Ste
                     <b>{pct}%</b>
                     <small>
                       {kind === "skill" && n < 2 && (n ? "Second, " : "Main, ")}
-                      {kind === "skill" ? `${points[s.k] ?? 0} badge points` : list.length && s.attrs.map((k) => low(t.attrName[k] ?? k)).join(", ")}
+                      {kind === "skill" ? `${points[s.k] ?? 0} badge points` : s.attrs.map((k, i) => (i ? low(doesWhat(t, k)) : doesWhat(t, k))).join(", ")}
                     </small>
                     <small data-cheap={off < 0 ? "1" : undefined}>{off === 0 ? "Usual price" : off < 0 ? `${-off}% cheaper` : `${off}% dearer`}</small>
                   </span>
@@ -393,13 +447,6 @@ export function MovesStep({ table: t, engine, build: b, who, colors, picked, onP
 
 // ---------------------------------------------------------------- takeovers: two, any his ratings open
 
-/** The two he has: what he picked, or the two he is best at (from two sides of his game when he can). */
-export function twoOf(all: Open[], picked: string[]): Open[] {
-  const open = all.filter((x) => x.tier);
-  const mine = picked.map((id) => open.find((x) => x.ability.id === id)).filter((x): x is Open => !!x);
-  for (const x of [...open.filter((o) => !mine.some((m) => m.slice === o.slice)), ...open]) if (mine.length < 2 && !mine.includes(x) && !(mine.length && mine[0]!.slice === x.slice && open.some((o) => o.slice !== x.slice))) mine.push(x);
-  return mine;
-}
 export function TakeoverStep({ table: t, build: b, who, colors, picked, onPick, foot }: StepProps & { picked: string[]; onPick: (ids: string[]) => void; foot: ReactNode }) {
   const all = useMemo(() => takeovers(t, b.ceil), [t, b.ceil]);
   const two = twoOf(all, picked);
@@ -480,7 +527,7 @@ export function DoneStep({ table: t, engine, sport, build: b, who, colors, picke
   const two = twoOf(takeovers(t, b.ceil), picked);
   // What he became, not only what he set out to be: his pies made things cheap, his points decided.
   const became = useMemo(() => pieFrom(t, b.ceil), [t, b.ceil]);
-  const [main, second] = ranked(t, became, "skill");
+  const [main, second] = skillsOf(t, b.ceil, b.pie);
   const { name } = openName(t, b);
   /** The best badges his ratings and size allow: what he is built for, not what he has yet. */
   const badges = useMemo(

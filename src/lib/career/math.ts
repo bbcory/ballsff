@@ -3,6 +3,7 @@
  * Works for both sports from what each engine side supplies (EngineKit). Pure.
  */
 import type { AnimSet, BadgeDef, Body, Build, BuilderTable, CareerPlayer, EngineKit, FiledFact, GameResult, Level, Pie, Ratings, SeasonLine, Stage, Tier } from "./contract";
+import { BOTTOM, openBest, openMax, openOverall, openPool, openSpent, rolesOf, spendFor } from "./open";
 import { evenPie, openOf, sliceOf, sliceOk } from "./pie";
 
 export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -17,7 +18,8 @@ export const BUILDER_TOP = 95;
 export const capOf = (p: Pick<CareerPlayer, "marks">) => (p.marks ? Math.min(99, BUILDER_TOP + new Set(p.marks).size) : 99);
 const topOf = (b: Pick<Build, "cap">) => b.cap ?? BUILDER_TOP;
 /** Overall of what the builder sets (a rating nobody buys, like basketball's feel, counts as the table assumes it). */
-const built = (t: BuilderTable, ceil: Ratings) => t.overall(Object.fromEntries(attrsOf(t).map((k) => [k, ceil[k] ?? 0])));
+const built = (t: BuilderTable, ceil: Ratings, pie?: Pie) => (pie?.open ? openOverall(t, ceil) : plain(t, ceil));
+const plain = (t: BuilderTable, ceil: Ratings) => t.overall(Object.fromEntries(attrsOf(t).map((k) => [k, ceil[k] ?? 0])));
 
 const soft = new Map<string, number>();
 /** How soft this cut's weaknesses are (contract.ts `pies.soft`). Worked out once per cut and body. */
@@ -53,6 +55,7 @@ export const ROOM = { share: 0.3, most: 6 };
  * room past that. The room is where a build becomes his own: there are never enough points to use it everywhere.
  */
 export function maxOf(t: BuilderTable, body: Body, k: string, pie?: Pie): number {
+  if (pie?.open) return openMax(t, body, k);
   const top = Math.round(t.max(k, body));
   if (!pie) return top;
   const cap = sliceMax(t, body, k, pie);
@@ -60,12 +63,14 @@ export function maxOf(t: BuilderTable, body: Body, k: string, pie?: Pie): number
 }
 /** The lowest each ceiling can be right now: the table's floor, lifted by anything linked to it. */
 export function floorOf(t: BuilderTable, body: Body, ceil: Ratings, k: string, pie?: Pie): number {
+  if (pie?.open) return BOTTOM;
   let lo = t.floor(k, body);
   for (const l of t.links) if (l.b === k) lo = Math.max(lo, Math.round(t.floor(k, body) + Math.max(0, (ceil[l.a] ?? t.floor(l.a, body)) - t.floor(l.a, body)) * l.ratio));
   return Math.min(Math.round(lo), maxOf(t, body, k, pie));
 }
 /** Points a build has used. What a link raised is free: that's what the link is. */
 export function spent(t: BuilderTable, b: Build): number {
+  if (b.pie?.open) return openSpent(t, b.ceil, b.pie);
   return attrsOf(t).reduce((n, k) => n + Math.max(0, t.cost(k, floorOf(t, b.body, b.ceil, k, b.pie), b.ceil[k] ?? 0, b.body)), 0);
 }
 /** Share of a full pie's cost a build may spend: he can't fill every slice to its limit, so where it goes still matters. */
@@ -73,6 +78,7 @@ export const POOL_SHARE = 0.76;
 /** Points this build has to spend. With a pie it follows how the pie is cut, so no cut is short of points and none has them to burn. */
 export function poolOf(t: BuilderTable, b: Pick<Build, "body" | "pie">): number {
   if (!b.pie) return t.pool;
+  if (b.pie.open) return openPool(t);
   const pie = b.pie;
   return Math.round(attrsOf(t).reduce((n, k) => n + t.cost(k, Math.round(t.floor(k, b.body)), sliceMax(t, b.body, k, pie), b.body), 0) * (t.pies.share ?? POOL_SHARE));
 }
@@ -91,13 +97,13 @@ export function settle(t: BuilderTable, b: Build, keep?: string): Build {
   const ht = clamp(b.body.ht, ...t.height);
   const body: Body = { ...b.body, ht, wt: clamp(b.body.wt, ...t.weight(ht)), arm: clamp(b.body.arm, ...t.arm(ht)) };
   const ceil: Ratings = {};
-  for (const k of attrsOf(t)) ceil[k] = clamp(Math.round(b.ceil[k] ?? 0), Math.round(t.floor(k, body)), maxOf(t, body, k, b.pie));
+  for (const k of attrsOf(t)) ceil[k] = clamp(Math.round(b.ceil[k] ?? 0), b.pie?.open ? BOTTOM : Math.round(t.floor(k, body)), maxOf(t, body, k, b.pie));
   // Ties chain (handle lifts speed with ball, which lifts speed), so it takes a few passes.
   for (let i = 0; i < 5; i++) for (const k of attrsOf(t)) ceil[k] = Math.max(ceil[k]!, floorOf(t, body, ceil, k, b.pie));
   const out: Build = { pos: t.pos, body, ceil, ...(b.pie ? { pie: b.pie } : {}), ...(b.cap !== undefined ? { cap: b.cap } : {}) };
   // A new body can cost more, or make him better than the builder goes. Take points off the dearest ceilings first, and off the one he's holding last.
   let guard = 3000;
-  while ((left(t, out) < 0 || (b.pie && built(t, ceil) > topOf(b))) && guard--) {
+  while ((left(t, out) < 0 || (b.pie && built(t, ceil, b.pie) > topOf(b))) && guard--) {
     const can = attrsOf(t).filter((k) => ceil[k]! > floorOf(t, body, ceil, k, b.pie));
     if (!can.length) break;
     const top = can.filter((k) => k !== keep).sort((x, y) => ceil[y]! - ceil[x]!)[0] ?? can[0]!;
@@ -140,7 +146,11 @@ export function fill(t: BuilderTable, b: Build, lean: Record<string, number> = {
 }
 
 /** Spends what he has left for him and keeps everything he raised himself. */
-export const fillRest = (t: BuilderTable, b: Build): Build => fill(t, b, {}, true);
+export function fillRest(t: BuilderTable, b: Build): Build {
+  if (!b.pie?.open) return fill(t, b, {}, true);
+  // The role that makes the most of what he already bought.
+  return rolesOf(t).map((r) => spendFor(t, b, r)).reduce((x, y) => (openOverall(t, y.ceil) > openOverall(t, x.ceil) ? y : x));
+}
 
 /**
  * Points spent so the overall comes out as high as they can take it. Raising one rating can lift the floor of another for nothing, and what
@@ -223,6 +233,7 @@ export function spendBest(t: BuilderTable, b: Pick<Build, "body" | "pie" | "cap"
 const bests = new Map<string, number>();
 /** The best overall this body and pie can be built to. */
 export function bestOverall(t: BuilderTable, b: Pick<Build, "body" | "pie" | "cap">): number {
+  if (b.pie?.open) return openBest(t, b.body, b.cap, b.pie);
   const key = `${t.pos}|${b.body.ht}|${b.body.wt}|${b.body.arm}|${b.cap ?? ""}|${b.pie ? `${Object.values(b.pie.skill).join()}|${Object.values(b.pie.body).join()}` : ""}`;
   const had = bests.get(key);
   if (had !== undefined) return had;
@@ -238,15 +249,15 @@ export function setCeil(t: BuilderTable, b: Build, k: string, to: number): Build
   const at = (v: number) => {
     const ceil = { ...b.ceil, [k]: v };
     // Whatever was only being held up by a tie moves with it, up or down, all the way along the chain.
-    const held = new Set(t.links.map((l) => l.b).filter((x) => x !== k && (b.ceil[x] ?? 0) <= floorOf(t, b.body, b.ceil, x, b.pie)));
+    const held = new Set((b.pie?.open ? [] : t.links).map((l) => l.b).filter((x) => x !== k && (b.ceil[x] ?? 0) <= floorOf(t, b.body, b.ceil, x, b.pie)));
     for (const x of held) ceil[x] = Math.round(t.floor(x, b.body));
-    for (let i = 0; i < 6; i++) for (const l of t.links) if (l.b !== k) ceil[l.b] = Math.max(ceil[l.b] ?? 0, floorOf(t, b.body, ceil, l.b, b.pie));
+    for (let i = 0; i < 6; i++) for (const l of b.pie?.open ? [] : t.links) if (l.b !== k) ceil[l.b] = Math.max(ceil[l.b] ?? 0, floorOf(t, b.body, ceil, l.b, b.pie));
     return { ...b, ceil };
   };
   let v = goal;
   // (Already past the top, a rating that doesn't lift him further may still move.)
-  const top = b.pie ? Math.max(topOf(b), built(t, b.ceil)) : 99;
-  while (v > (b.ceil[k] ?? 0) && (left(t, at(v)) < 0 || built(t, at(v).ceil) > top)) v--;
+  const top = b.pie ? Math.max(topOf(b), built(t, b.ceil, b.pie)) : 99;
+  while (v > (b.ceil[k] ?? 0) && (left(t, at(v)) < 0 || built(t, at(v).ceil, b.pie) > top)) v--;
   return at(v);
 }
 
@@ -329,16 +340,16 @@ export function place(p: CareerPlayer, k: string): CareerPlayer {
 export const breakWorth = (ceil: number) => (ceil >= 95 ? 1 : ceil >= 88 ? 2 : ceil >= 80 ? 3 : 4);
 /** How far past what his pie allows a raise can take a skill: a weak slice gets a little better, it never becomes a strength. */
 export const RAISE_PAST = 5;
-export const buildOf = (p: Pick<CareerPlayer, "pos" | "body" | "ceil" | "pie" | "marks">): Build => ({ pos: p.pos, body: p.body, ceil: p.ceil, ...(p.pie ? { pie: p.pie } : {}), cap: capOf(p) });
+export const buildOf = (p: Pick<CareerPlayer, "pos" | "body" | "ceil" | "pie" | "marks">): Build => ({ pos: p.pos, body: p.body, ceil: p.ceil, ...(p.pie ? { pie: p.pie, ...(p.pie.open ? { open: true as const } : {}) } : {}), cap: capOf(p) });
 /** The highest feats can ever take a ceiling. */
-export const raiseMax = (t: BuilderTable | undefined, p: Pick<CareerPlayer, "body" | "pie">, k: string) => (t && p.pie && sliceOf(t, k) ? Math.min(99, maxOf(t, p.body, k, p.pie) + RAISE_PAST) : 99);
+export const raiseMax = (t: BuilderTable | undefined, p: Pick<CareerPlayer, "body" | "pie">, k: string) => (t && p.pie && sliceOf(t, k) ? Math.min(99, maxOf(t, p.body, k, p.pie) + (p.pie.open ? 0 : RAISE_PAST)) : 99);
 export function breakthrough(p: CareerPlayer, k: string, t?: BuilderTable): CareerPlayer {
   const c = p.ceil[k];
   const top = raiseMax(t, p, k);
   if (p.breaks < 1 || c === undefined || c >= top) return p;
   // As far as it goes without passing the most his overall can be.
   let to = Math.min(top, c + breakWorth(c));
-  if (t && p.marks) while (to > c && built(t, { ...p.ceil, [k]: to }) > Math.max(capOf(p), built(t, p.ceil))) to--;
+  if (t && p.marks) while (to > c && built(t, { ...p.ceil, [k]: to }, p.pie) > Math.max(capOf(p), built(t, p.ceil, p.pie))) to--;
   return to > c ? { ...p, breaks: p.breaks - 1, ceil: { ...p.ceil, [k]: to } } : p;
 }
 /** What a raise would take this ceiling to: the same as now when it can't go up. */
@@ -349,7 +360,7 @@ export const retoolPoints = (t: BuilderTable, b?: Pick<Build, "body" | "pie">) =
 /** Is this new set of ceilings an allowed re-tool? Same body, same pie, no more points than before, and no more than a tenth of the pool moved. */
 export function retoolOk(t: BuilderTable, was: Build, to: Build): boolean {
   const down = attrsOf(t).reduce((n, k) => n + Math.max(0, t.cost(k, to.ceil[k] ?? 0, was.ceil[k] ?? 0, was.body)), 0);
-  return down <= retoolPoints(t, was) && (!was.pie || built(t, to.ceil) <= Math.max(topOf(was), built(t, was.ceil))) && spent(t, to) <= Math.max(poolOf(t, was), spent(t, was)) + 0.001 && attrsOf(t).every((k) => (to.ceil[k] ?? 0) <= Math.max(was.ceil[k] ?? 0, maxOf(t, was.body, k, was.pie)));
+  return down <= retoolPoints(t, was) && (!was.pie || built(t, to.ceil, was.pie) <= Math.max(topOf(was), built(t, was.ceil, was.pie))) && spent(t, to) <= Math.max(poolOf(t, was), spent(t, was)) + 0.001 && attrsOf(t).every((k) => (to.ceil[k] ?? 0) <= Math.max(was.ceil[k] ?? 0, maxOf(t, was.body, k, was.pie)));
 }
 
 // ---------------------------------------------------------------- badges

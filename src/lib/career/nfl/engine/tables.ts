@@ -20,6 +20,7 @@ import { fill } from "../../math";
 import { animUnlocks } from "./anims";
 import { badgeSlices, badgeUnlocks, effectsOf, fillsFrom, HEAT_DOWNS } from "./badges";
 import { LIKE } from "./like-data";
+import { openName } from "../../open-names";
 import { BODY_SETS, skillSets } from "../../pie";
 import { bodyOf, nameOf, SETS, SKILL } from "./slices";
 
@@ -392,6 +393,7 @@ function makeTable(s: Spec): BuilderTable {
       return { f, v: t / f.keys.length };
     });
   const archetype = (b: Build) => {
+    if (b.pie?.open) return openName(table, b);
     if (b.pie) return nameOf(b);
     // A player made before pies: named from where his points went.
     const p = pushes(b).sort((x, y) => y.v - x.v);
@@ -432,7 +434,7 @@ function makeTable(s: Spec): BuilderTable {
     const t = clamp((age - 18) / 8, 0, 1);
     const out: Ratings = {};
     for (const k of attrs) {
-      const lo = floor(k, b.body);
+      const lo = b.open ? Math.min(floor(k, b.body), b.ceil[k] ?? 45) : floor(k, b.body);
       const hi = Math.max(lo, b.ceil[k] ?? lo);
       const phys = k === "spd" || k === "acc" || k === "agi" || k === "str";
       const f = phys ? lerp(0.5, 1, Math.min(1, t * 1.6)) : lerp(0.2, 1, t);

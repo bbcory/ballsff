@@ -1,63 +1,139 @@
 /**
- * Career — making him in the open builder: the steps in order, one Undo for all of them, and what each hands to the next.
+ * Career — making him in the open builder: the steps in order, one Undo for all of them, and what each hands to the next. What comes out is a
+ * career like any other (core.ts newCareer), with `open` on him.
  * Not in the app yet (open-maker.tsx says when).
  */
-import { useMemo, useState } from "react";
-import type { Build, CareerPos, CareerSport } from "@/lib/career/contract";
-import type { Kit } from "@/lib/career/core";
+import { useEffect, useMemo, useState } from "react";
+import { CAREER_POSITIONS, nextDraft, startYear, type Build, type CareerPos, type CareerSave, type CareerSport } from "@/lib/career/contract";
+import { newCareer, newSeed, type Kit } from "@/lib/career/core";
 import { blankBuild } from "@/lib/career/math";
-import { scratch } from "@/lib/career/open";
+import { openBody, openSpent, scratch, takeovers, twoOf } from "@/lib/career/open";
+import { moveSlots } from "@/lib/career/open-view";
 import { pieOf } from "@/lib/career/pie";
 import { Page } from "@/components/rebuild/app/frame";
 import { haptic } from "@/lib/haptics";
-import { randomLook } from "./look-editor";
-import { DoneStep, MovesStep, NextButton, PieStep, RatingsStep, SizeStep, TakeoverStep } from "./open-maker";
+import { LookEditor, randomLook } from "./look-editor";
+import { NameStep, newWho } from "./name-step";
+import { DoneStep, MovesStep, NextButton, PieStep, PositionStep, RatingsStep, SizeStep, TakeoverStep } from "./open-maker";
 
-export const OPEN_STEPS = ["skill", "body", "size", "ratings", "moves", "take", "done"] as const;
+export const OPEN_STEPS = ["pos", "skill", "body", "size", "ratings", "moves", "take", "done", "look", "name"] as const;
 export type OpenStep = (typeof OPEN_STEPS)[number];
-const TITLE: Record<OpenStep, string> = { skill: "Skill pie", body: "Physical pie", size: "Size", ratings: "Ratings", moves: "Moves", take: "Takeovers", done: "Your player" };
-const NEXT: Partial<Record<OpenStep, string>> = { skill: "Next: his body", body: "Next: his size", size: "Next: his ratings", ratings: "Next: his moves", moves: "Next: his takeovers", take: "Next: see him finished", done: "That's him" };
+const TITLE: Record<OpenStep, string> = { pos: "Position", skill: "Skill pie", body: "Physical pie", size: "Size", ratings: "Ratings", moves: "Moves", take: "Takeovers", done: "Your player", look: "Your look", name: "Your name" };
+const NEXT: Record<OpenStep, string> = { pos: "Next: his skills", skill: "Next: his body", body: "Next: his size", size: "Next: his ratings", ratings: "Next: his moves", moves: "Next: his takeovers", take: "Next: see him finished", done: "That's him", look: "Next: his name", name: "Start senior year" };
 const COLORS = { c: "#22201d", c2: "#d9b45b", word: "CAREER" };
 
-export function OpenCreate({ kit, sport, onBack, onDone, first = "skill", from }: { kit: Kit; sport: CareerSport; onBack: () => void; onDone: (b: Build) => void; first?: OpenStep; /** A position to start at (the walk-through). */ from?: CareerPos }) {
-  const pos = from ?? (sport === "nba" ? "SG" : "WR");
-  const t = kit.engine.tables[pos]!;
-  const [way, setWay] = useState<OpenStep[]>([first]);
+export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Kit; sport: CareerSport; slot: number; onBack: () => void; onDone: (s: CareerSave) => void; /** The walk-through starts at this position. */ from?: CareerPos }) {
+  const fresh = (pos: CareerPos, hand: "left" | "right" = "right"): Build => {
+    const t = kit.engine.tables[pos]!;
+    const body = { ...blankBuild(t).body, hand };
+    return scratch(t, body, pieOf(t, t.pies.sets.skill[1]!, t.pies.sets.body.at(-1)!));
+  };
+  const [way, setWay] = useState<OpenStep[]>(["pos"]);
   const step = way.at(-1)!;
   /** Every build he has been, the last one now. Moving one slider is one step back, however far it went. */
-  const [past, setPast] = useState<Build[]>(() => [scratch(t, blankBuild(t).body, pieOf(t, t.pies.sets.skill[0]!, t.pies.sets.body[0]!))]);
+  const [past, setPast] = useState<Build[]>(() => [fresh(from ?? CAREER_POSITIONS[sport].find((p) => kit.engine.tables[p])!)]);
   const build = past.at(-1)!;
-  const [look] = useState(randomLook);
+  const t = kit.engine.tables[build.pos]!;
+  const [look, setLook] = useState(randomLook);
+  const [gear, setGear] = useState<Record<string, Record<string, string>>>({ home: {} });
   const [moves, setMoves] = useState<Record<string, string>>({});
   const [two, setTwo] = useState<string[]>([]);
-  const who = useMemo(() => ({ id: "me-new", last: "Player", num: "7", sport, body: build.body, look, gear: { home: {} } }), [sport, build.body, look]);
+  const [who, setWho] = useState(() => newWho(sport));
+  const [origin, setOrigin] = useState(kit.world.origins[0]!.id);
+  const [err, setErr] = useState<string | null>(null);
+  const man = useMemo(() => ({ id: "me-new", last: who.last || "Player", num: who.num || "0", sport, body: build.body, look, gear }), [who.last, who.num, sport, build.body, look, gear]);
+  // A new step starts at its top.
+  useEffect(() => void document.querySelector(".rx-page-body")?.scrollTo({ top: 0 }), [step]);
+
   /** What moved last: while it's the same thing, it's the same step back. */
-  const moved = (a: Build, b: Build) => (a.body !== b.body ? "body" : a.pie !== b.pie ? "pie" : Object.keys(a.ceil).filter((k) => a.ceil[k] !== b.ceil[k]).join());
-  const set = (b: Build) => setPast((p) => (p.length > 1 && moved(p.at(-2)!, p.at(-1)!) === moved(p.at(-1)!, b) ? [...p.slice(0, -1), b] : [...p.slice(-60), b]));
-  const go = () => {
-    haptic("light");
-    const i = OPEN_STEPS.indexOf(step);
-    if (i === OPEN_STEPS.length - 1) onDone(build);
-    else setWay([...way, OPEN_STEPS[i + 1]!]);
+  const moved = (a: Build, b: Build) => (a.pos !== b.pos ? "pos" : a.body !== b.body ? "body" : a.pie !== b.pie ? "pie" : Object.keys(a.ceil).filter((k) => a.ceil[k] !== b.ceil[k]).join());
+  const set = (b: Build) => setPast((p) => (p.length > 1 && moved(p.at(-2)!, p.at(-1)!) === moved(p.at(-1)!, b) && moved(p.at(-1)!, b) !== "pie" ? [...p.slice(0, -1), b] : [...p.slice(-60), b]));
+  const go = (to: OpenStep) => (haptic("light"), setErr(null), setWay((w) => [...w, to]));
+  const next = () => go(OPEN_STEPS[OPEN_STEPS.indexOf(step) + 1]!);
+  const start = () => {
+    haptic("medium");
+    try {
+      const [main, also] = twoOf(takeovers(t, build.ceil), two).map((x) => x.ability.id);
+      const made: Build = { ...build, pie: { ...build.pie!, ...(main ? { main } : {}), ...(also ? { also } : {}) } };
+      const save = newCareer(kit, sport, slot, { first: who.first.trim(), last: who.last.trim(), num: who.num, town: who.town.trim(), origin, build: made, look, gear }, startYear(sport, nextDraft(sport, new Date())), newSeed(Math.random()), Date.now());
+      // The moves he picked are his from the day his ratings of the day open them; until then he does the plain one.
+      const anims = Object.fromEntries(moveSlots(t, kit.engine, made).map((s) => [s.slot, moves[s.slot] ?? s.moves[0]!.a.id]));
+      onDone({ ...save, player: { ...save.player, anims } });
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "That didn't work. Try again.");
+    }
   };
-  const props = { table: t, engine: kit.engine, sport, build, who, colors: COLORS, onBuild: set, foot: <NextButton onClick={go}>{NEXT[step] ?? "Next"}</NextButton> };
+  const named = who.first.trim() && who.last.trim() && who.num !== "" && who.town.trim();
+  const button = <NextButton onClick={next}>{NEXT[step]}</NextButton>;
+  const props = { table: t, engine: kit.engine, sport, build, who: man, colors: COLORS, onBuild: set, foot: button };
+  /** Came here from a style, with nothing changed: the way into the builder. */
+  const quick = way.at(-2) === "pos";
+  const undo = past.length > 1 && step !== "look" && step !== "name";
   return (
     <Page
       title={TITLE[step]}
-      onBack={() => (way.length === 1 ? onBack() : setWay(way.slice(0, -1)))}
+      onBack={() => (setErr(null), way.length === 1 ? onBack() : setWay(way.slice(0, -1)))}
       right={
-        <button type="button" disabled={past.length < 2} onClick={() => (haptic("light"), setPast((p) => p.slice(0, -1)))} className="min-h-11 w-[2.6rem] text-right text-[14px] font-semibold text-muted-foreground disabled:opacity-40">
-          Undo
-        </button>
+        undo ? (
+          <button type="button" onClick={() => (haptic("light"), setPast((p) => p.slice(0, -1)))} className="min-h-11 w-[2.6rem] text-right text-[14px] font-semibold text-muted-foreground">
+            Undo
+          </button>
+        ) : (
+          <span className="w-[2.6rem]" />
+        )
       }
-      fill
+      foot={
+        step === "look" ? (
+          button
+        ) : step === "name" ? (
+          <>
+            {err && <p className="mb-2 text-center text-[13px] text-muted-foreground">{err}</p>}
+            <button type="button" disabled={!named} onClick={start} className="rx-cta">
+              {NEXT.name}
+            </button>
+          </>
+        ) : undefined
+      }
+      fill={step !== "name"}
     >
+      {step === "pos" && (
+        <PositionStep
+          tables={kit.engine.tables}
+          sport={sport}
+          build={build}
+          who={man}
+          colors={COLORS}
+          onPos={(p) => p !== build.pos && (setMoves({}), setTwo([]), setPast([fresh(p, build.body.hand)]))}
+          onHand={(hand) => setPast([...past.slice(0, -1), openSpent(t, build.ceil, build.pie) ? openBody(t, build, { ...build.body, hand }) : { ...build, body: { ...build.body, hand } }])}
+          onStyle={(b) => (setMoves({}), setTwo([]), setPast([b]), go("done"))}
+          foot={button}
+        />
+      )}
       {(step === "skill" || step === "body") && <PieStep key={step} {...props} kind={step} />}
       {step === "size" && <SizeStep {...props} />}
       {step === "ratings" && <RatingsStep {...props} />}
-      {step === "moves" && <MovesStep {...props} picked={moves} onPick={(slot, id) => setMoves({ ...moves, [slot]: id })} />}
+      {step === "moves" && <MovesStep {...props} picked={moves} onPick={(s, id) => setMoves({ ...moves, [s]: id })} />}
       {step === "take" && <TakeoverStep {...props} picked={two} onPick={setTwo} />}
-      {step === "done" && <DoneStep {...props} picked={two} />}
+      {step === "done" && (
+        <DoneStep
+          {...props}
+          picked={two}
+          foot={
+            quick ? (
+              <>
+                {button}
+                <button type="button" onClick={() => go("skill")} className="rx-alt">
+                  Change him first
+                </button>
+              </>
+            ) : (
+              button
+            )
+          }
+        />
+      )}
+      {step === "look" && <LookEditor player={man} colors={COLORS} gear={kit.world.gear} onLook={setLook} onGear={setGear} />}
+      {step === "name" && <NameStep kit={kit} table={t} build={build} preview={man} colors={COLORS} who={who} onWho={setWho} origin={origin} onOrigin={setOrigin} />}
     </Page>
   );
 }
