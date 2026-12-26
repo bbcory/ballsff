@@ -7,12 +7,44 @@ import type { PlayerView, Shot } from "./player3d-view";
 export const FiguresOff = createContext(false);
 /** The last picture of him, by who he is: the next screen shows it until its own is lit, so he never goes dark in between. */
 const lastOf = new Map<string, string>();
+/**
+ * One man handed on from screen to screen. Building him takes most of a second, on a phone more, and each screen used to build its own: he was
+ * dark at the start of every one. When a screen goes, its man waits a moment for the next to take him; if none does, he is thrown away.
+ */
+let waiting: { view: PlayerView; canvas: HTMLCanvasElement; sport: string; timer: number } | null = null;
+function drop() {
+  if (!waiting) return;
+  window.clearTimeout(waiting.timer);
+  waiting.view.dispose();
+  waiting = null;
+}
+function hand(view: PlayerView, canvas: HTMLCanvasElement, sport: string) {
+  drop();
+  view.rest();
+  canvas.remove();
+  // (He is there already: no fading in on the next screen.)
+  canvas.style.animation = "none";
+  waiting = { view, canvas, sport, timer: window.setTimeout(drop, 1500) };
+}
+function take(sport: string) {
+  if (!waiting || waiting.sport !== sport) return null;
+  const { view, canvas, timer } = waiting;
+  window.clearTimeout(timer);
+  waiting = null;
+  return { view, canvas };
+}
 export function Figure(p: FigureProps) {
-  return useContext(FiguresOff) ? <div className={`cr-figure ${p.className ?? ""}`} aria-hidden /> : <LiveFigure {...p} />;
+  const off = useContext(FiguresOff);
+  // A game needs the phone's graphics now, not in a moment.
+  useEffect(() => {
+    if (off) drop();
+  }, [off]);
+  return off ? <div className={`cr-figure ${p.className ?? ""}`} aria-hidden /> : <LiveFigure {...p} />;
 }
 type FigureProps = Parameters<typeof LiveFigure>[0];
 function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = false, turn, stage = 0, className = "" }: { player: Pick<CareerPlayer, "id" | "last" | "num" | "body" | "look" | "gear" | "sport">; colors: { c: string; c2: string; word: string }; shot?: Shot; outfit?: string; /** Football, arcade look: he has his helmet on. */ helmet?: boolean; /** Goes up by one: he turns round once. */ turn?: number | undefined; /** Inches: the camera keeps room for somebody this tall, so his height shows. */ stage?: number; className?: string }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
+  /** The canvas is put in by hand, so that it can move to the next screen with him on it. */
+  const box = useRef<HTMLDivElement>(null);
   const view = useRef<PlayerView | null>(null);
   const [state, setState] = useState<"wait" | "on" | "off">("wait");
   const slot = `${player.sport}|${player.id}|${shot}`;
@@ -25,32 +57,55 @@ function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = f
   const key = JSON.stringify([player.id, player.sport, player.last, player.num, player.body, player.look, gear, colors, helmet]);
 
   useEffect(() => {
-    const el = canvas.current;
+    const el = box.current;
     if (!el) return;
     let gone = false;
     let ro: ResizeObserver | undefined;
-    void import("./player3d-view")
-      .then(({ PlayerView }) => {
-        if (gone) return;
-        view.current = new PlayerView(el);
-        // (Two frames after he is drawn, so the swap is never to an empty one.)
-        view.current.onDrawn = () => requestAnimationFrame(() => requestAnimationFrame(() => !gone && setBefore(null)));
-        ro = new ResizeObserver(() => view.current?.size());
-        ro.observe(el);
-        setState("on");
-      })
-      .catch(() => !gone && setState("off"));
+    let canvas: HTMLCanvasElement | null = null;
+    const sport = player.sport;
+    const on = (v: PlayerView, c: HTMLCanvasElement) => {
+      canvas = c;
+      view.current = v;
+      ro = new ResizeObserver(() => v.size());
+      ro.observe(c);
+      setState("on");
+    };
+    const had = take(sport);
+    if (had) {
+      el.prepend(had.canvas);
+      on(had.view, had.canvas);
+      setBefore(null);
+      had.view.look(shot);
+      had.view.wake();
+    } else
+      void import("./player3d-view")
+        .then(({ PlayerView }) => {
+          if (gone) return;
+          const c = document.createElement("canvas");
+          el.prepend(c);
+          const v = new PlayerView(c);
+          // (Two frames after he is drawn, so the swap is never to an empty one.)
+          v.onDrawn = () => requestAnimationFrame(() => requestAnimationFrame(() => !gone && setBefore(null)));
+          on(v, c);
+        })
+        .catch(() => !gone && setState("off"));
     return () => {
       gone = true;
       ro?.disconnect();
-      const pic = view.current?.keep();
+      const v = view.current;
+      view.current = null;
+      if (!v || !canvas) return;
+      const pic = v.keep();
       if (pic) {
         if (lastOf.size > 6) lastOf.clear();
         lastOf.set(slotNow.current, pic);
+        hand(v, canvas, sport);
+      } else {
+        v.dispose();
+        canvas.remove();
       }
-      view.current?.dispose();
-      view.current = null;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     if (view.current) view.current.stageHt = stage;
@@ -58,7 +113,10 @@ function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = f
   useEffect(() => {
     if (state !== "on") return;
     let gone = false;
+    // The man handed on is this very one: nothing to build.
+    if (view.current?.shown === key) return;
     void import("./player3d-view").then(({ lookPatch }) => {
+      if (!gone && view.current) view.current.shown = key;
       if (!gone) void view.current?.show({ id: player.id, last: player.last || "", num: player.num || "", ht: player.body.ht, wt: player.body.wt, look: lookPatch(player, gear), colors, sport: player.sport, wear: gear, helmet }).catch(() => setState("off"));
     });
     return () => void (gone = true);
@@ -87,6 +145,8 @@ function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = f
   if (state === "off") return <div className={`cr-figure cr-figure-off ${className}`} aria-hidden>{player.num}</div>;
   return (
     <div
+      ref={box}
+      data-before={before ? "1" : undefined}
       className={`cr-figure ${className}`}
       data-no-swipe-back
       data-no-pull
@@ -104,7 +164,6 @@ function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = f
       onPointerUp={() => (drag.current = null)}
       onPointerCancel={() => (drag.current = null)}
     >
-      <canvas ref={canvas} style={before ? { opacity: 0, animation: "none" } : undefined} />
       {before && <img src={before} alt="" className="cr-figure-before" draggable={false} />}
     </div>
   );

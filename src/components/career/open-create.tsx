@@ -17,7 +17,7 @@ import { openName } from "@/lib/career/open-names";
 import { Sheet } from "@/components/rebuild/app/sheet";
 import { haptic } from "@/lib/haptics";
 import { LookEditor, randomLook } from "./look-editor";
-import { NameStep, newWho } from "./name-step";
+import { NameStep, newWho, numberFor } from "./name-step";
 import { CompareStep, Did, DoneStep, MovesStep, NextButton, PieStep, PositionStep, RatingsStep, SizeStep, TakeoverStep } from "./open-maker";
 
 export const OPEN_STEPS = ["pos", "skill", "body", "size", "ratings", "moves", "take", "compare", "done", "look", "name"] as const;
@@ -82,9 +82,21 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   const [gear, setGear] = useState<Record<string, Record<string, string>>>({ home: {} });
   const [moves, setMoves] = useState<Record<string, string>>({});
   const [two, setTwo] = useState<string[]>([]);
+  /** What he had picked before each pick, on Moves and on Takeovers. */
+  const [picks, setPicks] = useState<{ moves: Record<string, string>[]; take: string[][] }>({ moves: [], take: [] });
+  const back = () => {
+    haptic("light");
+    if (step === "moves" && picks.moves.length) {
+      setMoves(picks.moves.at(-1)!);
+      setPicks({ ...picks, moves: picks.moves.slice(0, -1) });
+    } else if (step === "take" && picks.take.length) {
+      setTwo(picks.take.at(-1)!);
+      setPicks({ ...picks, take: picks.take.slice(0, -1) });
+    } else setPast((p) => p.slice(0, -1));
+  };
   /** The style he started from, if he did. */
   const [base, setBase] = useState<Build | null>(null);
-  const [who, setWho] = useState(() => newWho(sport));
+  const [who, setWho] = useState(() => newWho(sport, build.pos));
   const [origin, setOrigin] = useState(kit.world.origins[0]!.id);
   const [err, setErr] = useState<string | null>(null);
   const man = useMemo(() => ({ id: "me-new", last: who.last || "Player", num: who.num || "0", sport, body: build.body, look, gear }), [who.last, who.num, sport, build.body, look, gear]);
@@ -160,14 +172,15 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   // was raised there: his ratings before it, all spent in one press perhaps, are taken back on their own screen.)
   const came = useRef<{ step: OpenStep; n: number } | null>(null);
   if (came.current?.step !== step) came.current = { step, n: past.length };
-  const undo = !!last && (step === "skill" ? last === "skill" : step === "body" ? last === "legs" : step === "size" ? ["ht", "wt", "arm"].includes(last) : (step === "ratings" || (step === "moves" && past.length > came.current.n)) && !["pos", "skill", "legs", "ht", "wt", "arm"].includes(last));
+  // A move or a takeover he picked is a step of its own.
+  const undo = (step === "moves" && picks.moves.length > 0) || (step === "take" && picks.take.length > 0) || !!last && (step === "skill" ? last === "skill" : step === "body" ? last === "legs" : step === "size" ? ["ht", "wt", "arm"].includes(last) : (step === "ratings" || (step === "moves" && past.length > came.current.n)) && !["pos", "skill", "legs", "ht", "wt", "arm"].includes(last));
   return (
     <Page
       title={TITLE[step]}
       onBack={() => (setErr(null), way.length === 1 ? onBack() : setWay(way.slice(0, -1)))}
       right={
         undo ? (
-          <button type="button" onClick={() => (haptic("light"), setPast((p) => p.slice(0, -1)))} className="min-h-11 w-[2.6rem] text-right text-[14px] font-semibold text-muted-foreground">
+          <button type="button" onClick={back} className="min-h-11 w-[2.6rem] text-right text-[14px] font-semibold text-muted-foreground">
             Undo
           </button>
         ) : (
@@ -210,9 +223,9 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
           build={build}
           who={man}
           colors={COLORS}
-          onPos={(p) => p !== build.pos && replace(`${/^[aeiou]/i.test(POS_LONG[p]) ? "an" : "a"} ${POS_LONG[p].toLowerCase()}`, () => (setMoves({}), setTwo([]), setBase(null), (far.current = ["pos"]), setPast([fresh(p, build.body.hand)])))}
+          onPos={(p) => p !== build.pos && replace(`${/^[aeiou]/i.test(POS_LONG[p]) ? "an" : "a"} ${POS_LONG[p].toLowerCase()}`, () => (setMoves({}), setTwo([]), setPicks({ moves: [], take: [] }), setBase(null), setWho({ ...who, num: numberFor(sport, p) }), (far.current = ["pos"]), setPast([fresh(p, build.body.hand)])))}
           onHand={(hand) => setPast([...past.slice(0, -1), openSpent(t, build.ceil, build.pie) ? openBody(t, build, { ...build.body, hand }) : { ...build, body: { ...build.body, hand } }])}
-          onStyle={(b) => replace("this style", () => (setMoves({}), setTwo([]), setBase(b), setPast([b]), go("done")))}
+          onStyle={(b) => replace("this style", () => (setMoves({}), setTwo([]), setPicks({ moves: [], take: [] }), setBase(b), setPast([b]), go("done")))}
           foot={button}
         />
       )}
@@ -235,8 +248,8 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
           </div>
         </Sheet>
       )}
-      {step === "moves" && <MovesStep {...props} picked={moves} onPick={(s, id) => setMoves({ ...moves, [s]: id })} />}
-      {step === "take" && <TakeoverStep {...props} picked={two} onPick={setTwo} />}
+      {step === "moves" && <MovesStep {...props} picked={moves} onPick={(s, id) => moves[s] !== id && (setPicks({ ...picks, moves: [...picks.moves, moves] }), setMoves({ ...moves, [s]: id }))} />}
+      {step === "take" && <TakeoverStep {...props} picked={two} onPick={(ids) => (setPicks({ ...picks, take: [...picks.take, two] }), setTwo(ids))} />}
       {step === "compare" && <CompareStep {...props} others={others} />}
       {step === "done" && (
         <DoneStep

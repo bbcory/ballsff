@@ -10,7 +10,7 @@ import { push } from "@/lib/career/build";
 import { maxPoints } from "@/lib/career/badge-points";
 import { blankBuild, fillRest } from "@/lib/career/math";
 import { pieOf, ranked } from "@/lib/career/pie";
-import { BOTTOM, canSpend, limitsMoved, openBest, openBody, openMax, openOverall, openPie, openSet, pointsLeft, tapDown, tapUp, openStyles, pieFrom, skillsOf, sliceFactor, takeovers, takeoversFor, twoOf, type Open } from "@/lib/career/open";
+import { BOTTOM, canSpend, limitsMoved, openBest, openBody, openMax, openOverall, openPie, openSet, pointsLeft, tapDown, tapUp, openStyles, pieShown, skillsOf, sliceFactor, takeovers, takeoversFor, twoOf, type Open } from "@/lib/career/open";
 import { changes, measured, type Change } from "@/lib/career/felt";
 import { openName } from "@/lib/career/open-names";
 import { doesWhat, gemsOf, marksOf, moveSlots, nextBuy, nextMark } from "@/lib/career/open-view";
@@ -480,7 +480,7 @@ const Shift = ({ change: c }: { change: Change }) => (
 // ---------------------------------------------------------------- compare: beside who he could have been
 
 /** A name with a word too wide for the big letters. */
-const long = (name: string) => (name.split(/[\s-]/).some((w) => w.length > 10) ? "1" : undefined);
+const long = (name: string) => (name.split(/[\s-]/).some((w) => w.length > 10) || name.length > 30 ? "1" : undefined);
 export interface Other {
   name: string;
   build: Build;
@@ -501,7 +501,7 @@ export function CompareStep({ table: t, build: b, who, colors, others, foot }: S
       <small>{label}</small>
       <p>
         <b>{openOverall(t, x.ceil)}</b>
-        <PieChart slices={t.pies.skill} cut={pieFrom(t, x.ceil, x.pie).skill} label="His skills" />
+        <PieChart slices={t.pies.skill} cut={pieShown(t, x).skill} label="His skills" />
       </p>
       <Figure player={{ ...who, body: x.body }} colors={colors} className="cr-op-card-man" />
       <h3 data-long={long(openName(t, x).name)}>{openName(t, x).name}</h3>
@@ -699,7 +699,7 @@ export function TakeoverStep({ table: t, build: b, who, colors, picked, onPick, 
 export function DoneStep({ table: t, engine, sport, build: b, who, colors, picked, foot }: StepProps & { picked: string[]; foot: ReactNode }) {
   const two = twoOf(takeoversFor(t, b), picked, true);
   // What he became, not only what he set out to be: his pies made things cheap, his points decided.
-  const became = useMemo(() => pieFrom(t, b.ceil, b.pie), [t, b.ceil, b.pie]);
+  const became = useMemo(() => pieShown(t, b), [t, b]);
   const [main, second] = skillsOf(t, b.ceil, b.pie);
   const { name } = openName(t, b);
   /** The best badges his ratings and size allow: what he is built for, not what he has yet. */

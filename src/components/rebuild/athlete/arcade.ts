@@ -1049,14 +1049,13 @@ vec2 flash( int i, vec2 p, float h ) {
   float mid = 0.5 - min( 0.12, e * 0.55 ); float line = smoothstep( mid - e, mid + e, t.x );
   return vec2( mix( max( line, t.y * 0.92 ), min( 1.0, t.y * 1.75 ), smoothstep( 0.14, 0.40, e ) ), smoothstep( 0.20, 0.30, t.x ) );
 }
-/** What lies between the drawings of a sleeve. */
+/** What lies between the drawings of a sleeve: a little shading, with his own skin showing through it. The drawings are the dark part. (4: a heavy one.) */
 float backOf( int k, float u, float v ) {
   float a = u * 6.2832;
-  if ( k == 0 ) { float m = sin( a * 2.0 + 1.7 * sin( v * 52.0 ) ) + sin( v * 88.0 + 1.5 * sin( a * 3.0 ) ); return 0.38 + 0.42 * smoothstep( -0.7, 1.1, m ); }
-  if ( k == 1 ) { vec2 c = vec2( u * 26.0, v * 150.0 ); float d = length( fract( c ) - 0.5 ); return aa( d - 0.12 - 0.24 * ( 0.5 + 0.5 * sin( v * 60.0 + a ) ) ) * 0.8; }
-  if ( k == 2 ) { return tat( 6, u, v ) * 0.66; }
-  if ( k == 3 ) { float y = v * 70.0 + 0.55 * sin( a * 2.0 ) + 0.3 * sin( a * 5.0 ); return aa( abs( fract( y ) - 0.5 ) - 0.17 ) * 0.7; }
-  if ( k == 4 ) { return 0.97; }
+  if ( k == 0 || k == 4 ) { float m = sin( a * 2.0 + 1.7 * sin( v * 52.0 ) ) + sin( v * 88.0 + 1.5 * sin( a * 3.0 ) ); return k == 4 ? 0.10 + 0.44 * smoothstep( -0.2, 1.4, m ) : 0.26 * smoothstep( 0.1, 1.6, m ); }
+  if ( k == 1 ) { vec2 c = vec2( u * 26.0, v * 150.0 ); float d = length( fract( c ) - 0.5 ); return aa( d - 0.12 - 0.24 * ( 0.5 + 0.5 * sin( v * 60.0 + a ) ) ) * 0.5; }
+  if ( k == 2 ) { return tat( 6, u, v ) * 0.42; }
+  if ( k == 3 ) { float y = v * 70.0 + 0.55 * sin( a * 2.0 ) + 0.3 * sin( a * 5.0 ); return aa( abs( fract( y ) - 0.5 ) - 0.17 ) * 0.42; }
   return 0.0;
 }
 /** One layer of drawings round him. lay 0: the big ones. 1: smaller ones in the gaps between those, half a step over. */
@@ -1083,8 +1082,10 @@ float inkOf( int n, float u, float v, float wide, bool down ) {
   // A sleeve is full: big drawings, small ones between them, and shading in whatever skin is left, right down to the cuff.
   vec2 g = piece( n, A, B, u, v, wide, down, 1 ); int bg = int( A.z );
   float end = min( v - B.x, B.y - v ) - 0.003 - 0.0025 * sin( u * 25.13 + A.y ) - 0.0015 * sin( u * 43.98 );
-  float shade = bg == 5 ? 0.0 : max( backOf( bg, u, v ), bg == 4 ? 0.0 : 0.38 + 0.18 * smoothstep( 0.02, 0.30, max( f.y, g.y ) ) ) * smoothstep( 0.0, 0.0025, end );
-  return max( f.x, ( 1.0 - f.y ) * max( g.x, shade * ( 1.0 - g.y ) ) );
+  float shade = bg == 5 ? 0.0 : max( backOf( bg, u, v ), 0.05 + 0.13 * smoothstep( 0.02, 0.30, max( f.y, g.y ) ) ) * smoothstep( 0.0, 0.0025, end );
+  // (Light round a drawing sets it off from light shading. Round heavy shading it would be the light lines one sees, not the drawing.)
+  float off = bg == 4 ? 0.45 : 1.0;
+  return max( f.x, max( ( 1.0 - f.y ) * g.x, shade * ( 1.0 - off * max( f.y, g.y ) ) ) );
 }
 float downArm( vec3 r ) { vec3 q = vec3( abs( r.x ), r.yz ); vec3 W = vec3( 0.29351, 0.62271, 0.12442 ), E = vec3( 0.21678, 0.69682, 0.01332 ); return dot( q - W, normalize( W - E ) ); }
 #define ARMU 0.25
@@ -1128,7 +1129,7 @@ if ( kind == 0 ) {
     vec2 c2 = q.xy * 42.0; vec2 h2 = vec2( h1( floor( c2 ) + 3.0 ), h1( floor( c2 ) + 11.0 ) );
     col *= mix( 1.0, 0.30, aa( length( fract( c2 ) - 0.5 - ( h2 - 0.5 ) * 0.6 ) - 0.055 ) * step( h2.x, markK.y * 0.30 ) );
   }
-  { float ink = inkAt( vR.xyz ); col = mix( col, col * 0.06 + vec3( 0.006, 0.008, 0.011 ), ink * 0.96 ); isSkin *= 1.0 - 0.85 * ink; }
+  { float ink = inkAt( vR.xyz ); col = mix( col, col * 0.012 + vec3( 0.007, 0.008, 0.011 ), ink ); isSkin *= 1.0 - 0.85 * ink; }
   // A sleeve goes up inside the jersey and turns into its color there: an arm he lifts shows no edge, and no dark shoulder.
   { vec4 sl = vR.x > 0.0 ? sleeveL : sleeveR; if ( sl.a > 0.5 && ax > 0.13 && vR.y < 0.86 ) { float wr = downArm( vR.xyz ) + 0.002; float g = aa( wr ); float al = dot( vec3( ax, vR.yz ) - vec3( 0.11455, 0.81148, 0.01148 ), normalize( vec3( 0.10223, -0.11466, 0.00184 ) ) ); vec3 cl = mix( bodyC * 0.8, sl.rgb, smoothstep( 0.058, 0.074, al ) ); col = mix( col, cl * mix( 0.72, 1.0, smoothstep( 0.0, 0.004, - wr ) ) * open, g ); isSkin *= 1.0 - g; } }
   if ( gloveOn > 0.5 && ax > 0.2 && vR.y < 0.75 ) { float gl = downArm( vR.xyz ) + 0.006; float g = aa( - gl ); col = mix( col, mix( gloveC, edgeC, aa( abs( gl - 0.006 ) - 0.0035 ) ), g ); isSkin *= 1.0 - g; }
