@@ -235,6 +235,17 @@ describe("basketball's right thumb", () => {
     expect(lessonFor(s, me, "ball", { walk: 1, shoot: 1 }, null)).toBe("attack");
     expect(lessonFor(s, me, "ball", { walk: 1, shoot: 1, attack: 2, cross: 2 }, null)).not.toBe("pass");
   });
+  it("Park with teammates: walking and shooting come first there too, in the full-court game they don't", () => {
+    const s = game();
+    const me = s.ents[s.ctrl[0]]!;
+    [me.x, me.y, me.act] = [25, 28, "idle"];
+    expect(lessonFor(s, me, "ball", {}, null)).toBe("attack");
+    Object.assign(s, { park: { clear: true, check: null } });
+    expect(lessonFor(s, me, "ball", {}, null)).toBe("walk");
+    expect(lessonFor(s, me, "ball", { walk: 1 }, null)).toBe("shoot");
+    expect(lessonFor(s, me, "def", { walk: 1 }, null)).toBeNull();
+    expect(lessonFor(s, me, "ball", { walk: 1, shoot: 1 }, null)).toBe("attack");
+  });
   it("counts what he did as the lesson it was", () => {
     expect(lessonOf({ k: "move", kind: "spin", way: null, rim: true }, "ball")).toBe("attack");
     expect(lessonOf({ k: "move", kind: "behind", way: [1, 0] }, "ball")).toBe("cross");

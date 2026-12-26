@@ -1,0 +1,67 @@
+// The first minute as somebody new has it, for the other two games: park/minute2.html?door=three|foot&name=m3 : Park's page with nothing kept, the game tapped, and a person
+// who does only what the screen tells him, a moment after it is there (nothing is said: he drags and taps what he sees, after &lost=8 seconds). A picture of every moment something new
+// is there; until his first basket or catch. (The Cage's: minute.tsx.)
+import "@/styles.css";
+import { createRoot } from "react-dom/client";
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
+import { ParkPlay } from "@/components/park/play";
+import { FootballPark } from "@/components/park/football/page";
+import { ParkGame } from "@/lib/park/game/game";
+import { AirPractice } from "@/lib/rebuild/play/air-practice";
+const q = new URLSearchParams(location.search), foot = q.get("door") === "foot", name = q.get("name") ?? "m2", upTo = Number(q.get("for") ?? 40), lost = Number(q.get("lost") ?? 8);
+if (sessionStorage.getItem("once") !== location.search) { sessionStorage.setItem("once", location.search); for (const k of Object.keys(localStorage)) localStorage.removeItem(k); localStorage.setItem("bb-arcade", "1"); location.reload(); await new Promise(() => undefined); }
+let sim: ParkGame["sim"] | null = null, air: AirPractice | null = null, balls = 0, lastEnd = ""; const step0 = ParkGame.prototype.step, air0 = AirPractice.prototype.step;
+ParkGame.prototype.step = function (this: ParkGame) { sim = this.sim; step0.call(this); };
+const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms)); let n = 0, paused = 0, t0 = 0, frozen = false;
+const word = () => document.querySelector("[role=status].absolute .font-display")?.textContent ?? "";
+const sent: Record<string, number> = {};
+AirPractice.prototype.step = function (this: AirPractice) {
+  if (frozen) return; if (air !== this) (air = this), balls++, (sent["run"] = sent["jump"] = sent["take"] = 0);
+  // (Football's thumb goes to the engine: he reads the word, and 0.7 s later he does it; the first time it takes him 1.2.)
+  const w = word(), k = /^Caught/.test(w) ? "take" : /^Run/.test(w) ? "run" : /^Jump/.test(w) ? "jump" : ""; if (k) sent[k] = (sent[k] ?? 0) + 1 / 60;
+  const b = this.free.ball as { aim: { x: number; y: number; t: number } } | null, m = this.me;
+  if ((sent["take"] ?? 0) > 0.5 && this.carry) this.thumb(0, 1);
+  else if (b && (sent["run"] ?? 0) > (balls > 1 ? 0.5 : 1.0)) { const [dx, dy] = [b.aim.x - m.x, b.aim.y - m.y], d = Math.hypot(dx, dy); this.thumb(...(d > 0.5 ? [dx / d, dy / d] : [0, 0]) as [number, number]); }
+  if (k === "jump" && (sent["jump"] ?? 0) > 0.3 && !m.leap) this.press("jump");
+  air0.call(this);
+  const e = this.end ? `${balls}: ${this.end.kind}` : ""; if (e && e !== lastEnd) (lastEnd = e), console.log("BALL", e, "at", sec());
+};
+const sec = () => ((performance.now() - t0 - paused) / 1000).toFixed(1);
+const snap = async (why: string) => { const t = performance.now(); frozen = true; document.title = `snap:${name}-${String(++n).padStart(2, "0")}`; while (document.title !== "snapped") await wait(20); frozen = false; paused += performance.now() - t; console.log(`PIC ${n} at ${sec()} s: ${why}`); };
+Element.prototype.setPointerCapture = () => undefined;
+const send = (el: Element, type: string, x: number, y: number, id: number) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: id, clientX: x, clientY: y, pointerType: "touch", isPrimary: true }));
+const drag = async (x: number, y: number, dx: number, dy: number, id: number, hold = 0) => { const el = document.elementFromPoint(x, y)!; send(el, "pointerdown", x, y, id); for (let i = 1; i <= 6; i++) (send(el, "pointermove", x + (dx * i) / 6, y + (dy * i) / 6, id), await wait(16)); if (hold) await wait(hold); send(el, "pointerup", x + dx, y + dy, id); };
+const button = (re: RegExp) => [...document.querySelectorAll("button")].find((b) => re.test(b.getAttribute("aria-label") ?? b.textContent ?? "") && b.getBoundingClientRect().width > 60);
+if (!foot) {
+  let busy = false, held = false, idle = performance.now(), turn = 0;
+  setInterval(() => void (async () => {
+    if (busy || !sim || !t0 || /Loading the court/.test(document.body.textContent ?? "")) return void (idle = performance.now() * (busy ? 0 : 1) || idle); const k = document.querySelector<HTMLElement>("[data-lesson]")?.dataset["lesson"];
+    if (!k && performance.now() - idle < lost * 1000) return; busy = true; await wait(k ? 1200 : 0); const W = innerWidth, H = innerHeight;
+    if (k === "attack" || k === "block" || k === "cut") await drag(W * 0.7, H * 0.7, 0, -90, 7);
+    else if (k === "cross" || k === "stay") await drag(W * 0.7, H * 0.6, 90, 0, 7);
+    else if (k === "back") await drag(W * 0.7, H * 0.5, 0, 90, 7);
+    else if (k === "pass" || k === "call" || k === "steal") await drag(W * 0.7, H * 0.55, 0, 0, 7);
+    else if (k === "walk") await drag(140, H * 0.65, 50, -20, 5, 500);
+    // (He holds it, and lets go when the light is in the gold: near enough.)
+    else if (k === "shoot") { const b = button(/^Shoot$/i); if (b) { const r = b.getBoundingClientRect(); send(b, "pointerdown", r.x + 40, r.y + 40, 6); await wait(400); if (!held) (held = true), await snap("he holds SHOOT"); await wait(220); send(b, "pointerup", r.x + 40, r.y + 40, 6); } }
+    // (Nothing said: a drag on the left, then a tap on the biggest button.)
+    else if (turn++ % 2 === 0) await drag(140, H * 0.65, 50, -20, 5, 700);
+    else { const b = button(/^(Shoot|Block|Steal)$/i); if (b) { const r = b.getBoundingClientRect(); send(b, "pointerdown", r.x + 40, r.y + 40, 6); await wait(120); send(b, "pointerup", r.x + 40, r.y + 40, 6); } }
+    console.log("DID", k ?? "something of his own", "at", sec()); await wait(700); idle = performance.now() - (k ? 0 : lost * 1000 - 1500); busy = false;
+  })(), 100);
+}
+const root = createRootRoute({ component: () => (foot ? <FootballPark onClose={() => undefined} /> : <ParkPlay onClose={() => undefined} />) }), router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
+createRoot(document.getElementById("root")!).render(<div className="rebuild gmd"><RouterProvider router={router as never} /></div>);
+const card = () => [...document.querySelectorAll("button")].find((b) => (foot ? /^One on one/i.test(b.getAttribute("aria-label") ?? "") : /^Play$/.test((b.textContent ?? "").trim()))); for (let i = 0; !card() && i < 200; i++) await wait(50); await wait(1500); if (!card()) console.log("BUTTONS", [...document.querySelectorAll("button")].map((b) => b.textContent).join(" | "));
+t0 = performance.now(); await snap("Park's page, never played"); paused = 0; t0 = performance.now(); card()!.click();
+const read = () => new Set([...document.querySelectorAll<HTMLElement>("#root *, body > div *")].filter((e) => [...e.children].every((x) => x.tagName === "svg") && e.textContent?.trim() && !e.closest("style,script")).filter((e) => { const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (r.width < 2 || x < 0 || y < 0 || x > innerWidth || y > innerHeight) return false; for (let p: HTMLElement | null = e; p; p = p.parentElement) { const c = getComputedStyle(p); if (c.visibility === "hidden" || c.display === "none" || Number(c.opacity) < 0.15) return false; } return true; }).map((e) => e.textContent!.trim().replace(/\s+/g, " ").slice(0, 60)));
+const since = new Map<string, string>(), seen = new Set<string>(); let last = 0, over = false;
+while (Number(sec()) < upTo && !over) {
+  const now = read(), fresh = [...now].filter((w) => !since.has(w)); for (const w of fresh) since.set(w, sec());
+  for (const [w, at] of since) if (!now.has(w)) { if (!/^\d+(\.\d)?$/.test(w)) console.log(`READ ${at} to ${sec()} s: ${w}`); since.delete(w); }
+  const fresh2 = fresh.filter((w) => !/^\d+(\.\d)?$/.test(w) && !seen.has(w)); fresh2.forEach((w) => seen.add(w));
+  if (fresh2.length || Number(sec()) - last > 4) { await wait(120); last = Number(sec()); await snap(fresh2.join(" | ").slice(0, 160) || "as before"); }
+  over = foot ? !!air?.carry?.over : !!sim && sim.score[0] > 0; await wait(60);
+}
+await wait(500); await snap(foot ? `ball ${lastEnd}` : `score ${sim?.score.join(" to ")}`); for (const [w, at] of since) console.log(`READ ${at} on: ${w}`);
+console.log(`MINUTE: ${over ? "first basket or catch" : "nothing yet"} at ${sec()} s, ${n} pictures`); document.title = "done";

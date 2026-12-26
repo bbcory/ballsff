@@ -247,7 +247,7 @@ function One({ cover = false, off, def, kit, onLeave, onSide, onAlone }: { cover
       one={one.hooks}
       done={one.closed}
       board={[goScore(one.go), one.best]}
-      top={<OneOver cover={cover} onSide={onSide} word={one.word} spot={one.spot} quiet={one.quiet} closed={one.closed} go={one.go} best={one.best} was={one.was} got={one.got} onAgain={one.again} onLeave={onLeave} {...(onAlone ? { onAlone } : {})} />}
+      top={<OneOver cover={cover} onSide={onSide} word={one.word} spot={one.spot} push={one.push} quiet={one.quiet} closed={one.closed} go={one.go} best={one.best} was={one.was} got={one.got} onAgain={one.again} onLeave={onLeave} {...(onAlone ? { onAlone } : {})} />}
     />
   );
 }
