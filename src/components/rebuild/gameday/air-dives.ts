@@ -25,7 +25,10 @@ export function diveFor(off: number, from: number, c: Contact | null, last: read
   if (from > 0) return { id: "dvTop", flip: last[0] === "dvTop" };
   if (late && a < 65 && last[0] !== "dvMiss") return { id: "dvMiss", flip: right };
   if (a > 104) return { id: "dvBack", flip: right };
-  if (a > 60) return { id: c && c.hands === (right ? "right" : "left") && c.at3.high < 0.75 ? "dvOne" : "dvSide", flip: right };
+  if (a > 60) {
+    const one = !!c && c.hands === (right ? "right" : "left") && c.at3.high < 0.75;
+    return { id: (one && last[0] !== "dvOne") || last[0] === "dvSide" ? "dvOne" : "dvSide", flip: right };
+  }
   if (last[0] !== "dvDiag" && (a > 14 || (c && a > 6 && Math.abs(c.at3.right) > 0.22))) return { id: "dvDiag", flip: right };
   // (These two go past one shoulder: the side takes turns.)
   const turn = last.filter((x) => x === "dvAhead" || x === "dvScoop").length % 2 === 1;

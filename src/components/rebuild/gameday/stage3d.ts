@@ -769,6 +769,10 @@ export class Rig {
   quit(out = 0.2) {
     this.ath?.quit(out);
   }
+  /** His legs are his own from here on, his arms go on with what he does. */
+  waist() {
+    this.ath?.waist();
+  }
   /** Where in a held move he is (0 to 1). */
   seek(u: number) {
     this.ath?.seek(u);
@@ -1895,7 +1899,7 @@ export class Rig {
     if (g && !down) {
       // Both hands on it from when it lands in them until it is put away.
       const on = clamp((g.t + 0.1) / 0.1, 0, 1);
-      _b1.copy(this.hands).lerp(this.hand, this.gather);
+      this.inward(_b1);
       const off = clamp((1 - this.gather) / 0.25, 0, 1);
       const last = this.ballArm;
       if (both) ath.hug(free as 0 | 1, _b1, R, on * (o.hasBall ? off : 1 - this.gather));
@@ -1969,6 +1973,15 @@ export class Rig {
   /** Which foot is down: 1 the left, 2 the right, 3 both, 0 none. */
   footing() {
     return this.ath?.feet ?? 0;
+  }
+  /** Where the ball is on its way from his hands to his arm. Free football: past the outside of his shoulder, where it is seen from behind, and not in front of his chest. */
+  inward(out: THREE.Vector3) {
+    out.copy(this.hands).lerp(this.hand, this.gather);
+    if (!this.airy) return out;
+    const by = Math.sin(Math.PI * this.gather) * 0.15 * this.tall * (this.ballArm ? 1 : -1);
+    out.x += Math.cos(this.face) * by;
+    out.z += Math.sin(this.face) * by;
+    return out;
   }
   /** The middle of a ball in his hands as they are drawn: between his palms, or on the one that has it. */
   inPalms(one: 0 | 1 | null, aim: readonly [number, number, number]): [number, number, number] {
@@ -4973,7 +4986,7 @@ export class Stage {
       this.ballShadow.visible = false;
     } else if (holder && sim.phase !== "pre" && sim.phase !== "motion") {
       // Caught in his hands first, then brought in.
-      this.ball.position.copy(holder.hands).lerp(holder.hand, holder.gather);
+      holder.inward(this.ball.position);
       // (Free football: out of the air and in to his chest, as his hands bring it.)
       if (sim.free) this.airMen.get(b.held!)?.settle(holder);
       const his = sim.free && this.airMen.get(b.held!)?.ball();

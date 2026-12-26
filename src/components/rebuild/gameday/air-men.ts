@@ -31,6 +31,8 @@ export interface Shown {
   tuck?(s: 0 | 1): void;
   /** Out of whatever he is doing, on his way again. */
   quit(out?: number): void;
+  /** His legs are his own from here on, his arms go on with what he does. */
+  waist?(): void;
   /** What he is doing, put at this frame of it; true = its end (air-pair.ts). */
   frame(f: number): boolean;
   /** A catch made whole (football-moves.ts): it is held to the ball's own clock, `grab.t` = seconds since it is in his hands (before: less than 0). */
@@ -131,6 +133,7 @@ export class AirMan {
     // (Seen in him, not heard: a press between two steps has no word that gets this far.)
     if (m.leap && m.leap !== this.left) this.leaves(r, m, m.leap.kind);
     this.left = m.leap;
+    this.pair.avoid = this.caught[0] ?? "";
     const paired = this.pair.step(r, m, foe, w.t, bring);
     // What has become of him, seen in him and in the ball: no word can get lost on its way here. (A landing after a bump is another drawing's.)
     if (this.wasUp && !m.leap) this.lands(r, m);
@@ -141,7 +144,11 @@ export class AirMan {
     // (Out of a stumble as soon as he has caught himself and his thumb wants to go on.)
     if (r.doing === "ldTrip" && !m.leap && (this.tripped += dt) > 0.2 && Math.hypot(...m.stick) > 0.3) r.quit(0.14);
     else if (r.doing !== "ldTrip") this.tripped = 0;
-    if (w.held === this.id && this.had !== this.id && w.ball) this.touches(r, w, "snap");
+    if (w.held === this.id && this.had !== this.id && w.ball) {
+      this.touches(r, w, "snap");
+      this.caught.unshift(r.doing);
+      this.caught.length = Math.min(this.caught.length, 3);
+    }
     if (m.side === "d" && m.spent > this.spent + 0.2 && w.ball?.loose) this.touches(r, w, "swat");
     // (Seen in the ball: it was his, and now it is with the thrower.)
     if (this.flick && (this.flick.t += dt) > THROWN) this.flick = null;
@@ -156,7 +163,8 @@ export class AirMan {
     if (this.dive && !this.dive.step(r, m, w.t, dt)) this.dive = null;
     // One at the top of his jump, nobody up there with him: it has a drawing of its own.
     const top = !paired && !this.high && m.leap?.kind === "jump" && m.contact && m.contact.t - w.t > 0.07 ? highFor(m.contact, this.side) : null;
-    if (top) (this.side = top.flip), (this.high = new HighShow(top.id, top.flip, m.leap!.at, m.leap!.len, m.contact!, w.t)), this.high.begin(r), (this.leapt = top.id);
+    // (Not twice running: then it is one of his other jumps.)
+    if (top && top.id !== this.caught[0]) (this.side = top.flip), (this.high = new HighShow(top.id, top.flip, m.leap!.at, m.leap!.len, m.contact!, w.t)), this.high.begin(r), (this.leapt = top.id);
     if (this.high && !this.high.step(r, m, w.t, w.held === this.id)) this.high = null;
     this.has = w.held === this.id ? this.has + dt : 0;
     if (bring && !paired) this.into3(m, bring);
@@ -206,6 +214,8 @@ export class AirMan {
   /** The high one he is catching, and on which side the last one was. */
   private high: HighShow | null = null;
   private side = false;
+  /** What he caught his last balls with, newest first. */
+  private caught: string[] = [];
   /** Off his feet: his body to where his hands will be on it. In a jump the ball should be in front of his forehead, not behind his ear; two men up are placed as a pair. */
   private into3(m: Man, bring: (dx: number, dy: number) => void) {
     const c = m.contact;
@@ -268,6 +278,11 @@ export class AirMan {
       if (p.on && left > 0) r.grab = { kind: "hands", t: -left };
       else if (p.on && r.grab && r.grab.t < 0) r.grab.t = 0.001 - left;
     }
+    // He has it and wants on: his legs are his at once, his arms bring it in. And it ends with the ball's clock: nothing else would end it.
+    if (p.on && r.taking && this.has > 0) {
+      if (Math.hypot(m.vx, m.vy) > 1.8 || Math.hypot(...m.stick) > 0.15) r.waist?.();
+      if (!r.grab || this.has > 0.9) (r.grab = null), (this.plan = null), r.quit();
+    }
     return p.on;
   }
 
@@ -277,7 +292,7 @@ export class AirMan {
     const v = Math.hypot(m.vx, m.vy), l = m.leap!;
     if (kind === "dive") {
       // (Air-dives.ts: on the clock of the rules, until he runs again.)
-      const to = stretches(l.way, m.contact), one = diveFor(turned(to - m.dir), l.from, m.contact, this.last);
+      const to = stretches(l.way, m.contact), one = diveFor(turned(to - m.dir), l.from, m.contact, /^dv/.test(this.caught[0] ?? "") ? [this.caught[0]!, ...this.last] : this.last);
       this.last.unshift(one.id);
       this.last.length = Math.min(this.last.length, 8);
       this.dive = new DiveShow(one.id, one.flip, l.at, l.len, to);
@@ -285,7 +300,7 @@ export class AirMan {
       return;
     }
     this.dive = null;
-    this.jump = jumpFor(m.leap?.speed ?? v, turned(Math.atan2(m.vx, m.vy) - m.dir), this.nth, m.contact?.at3 ?? null, this.leapt);
+    this.jump = jumpFor(m.leap?.speed ?? v, turned(Math.atan2(m.vx, m.vy) - m.dir), this.nth, m.contact?.at3 ?? null, /^au/.test(this.caught[0] ?? "") ? this.caught[0] : this.leapt);
     this.leapt = this.jump.id;
     // (Drawn with 0.75 s from the press to the grass; the rules say how long it is, and its top moves along.)
     r.show(this.jump.id, { flip: this.jump.flip, in: m.side === "d" ? 0.07 : 0.04, out: 0.22, speed: DOWN / l.len });

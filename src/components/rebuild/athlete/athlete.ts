@@ -830,6 +830,10 @@ export class Athlete {
     o.out = out;
     o.T = 1 + out;
   }
+  /** What he is doing has him from the waist up only from here on: his legs are his own, over a few pictures, and his arms go on with it. */
+  waist() {
+    if (this.one) this.one.top = true;
+  }
   /** Ends whatever he is doing, held or not, easing back to running. */
   quit(out = 0.2) {
     const o = this.one;
