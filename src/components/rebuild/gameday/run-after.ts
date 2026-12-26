@@ -20,8 +20,8 @@ export function bringDown(from: number, last: string | undefined, n = 0, over = 
   return { ...one, flip: from > 0 };
 }
 
-/** In the end zone: big ones, seen from far behind him, on the spot, the ball in his arm. Everybody has his own and keeps it. */
-export const DANCES = ["clArms", "clLeap", "clRound", "clFlex", "clRoar"] as const;
+/** In the end zone: big ones, on the spot; the camera comes round to his front, the ball in his arm. Everybody has his own and keeps it. */
+export const DANCES = ["clArms", "clLeap", "clRound", "clFlex", "clRoar", "clSky"] as const;
 export const danceOf = (seed: number): string => DANCES[Math.abs(Math.trunc(seed)) % DANCES.length]!;
 /** Nobody does it for longer than this (seconds). */
 export const DANCE = 1.45;

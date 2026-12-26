@@ -2919,7 +2919,7 @@ export class Stage {
       return b === sim.free!.held ? this.broughtDown(b, a, sim.free!.t) : this.broughtDown(a, b, sim.free!.t);
     }
     // (He throws himself at him: that is what a cut answers, so it is to be seen at once.)
-    if (ev.startsWith("air:lunge:")) return !!this.rigs.get(ev.split(":")[2] ?? "")?.show("ovLunge", { in: 0.04, out: 0.16, from: 0.1, speed: 1.3 });
+    if (ev.startsWith("air:lunge:")) return !!this.rigs.get(ev.split(":")[2] ?? "")?.show("ovLunge", { in: 0.04, out: 0.16, from: 0.1 });
     // (A cut has lost the corner: his feet go on the way he was going.)
     if (ev.startsWith("air:cut:")) {
       const [, , a = "", b = ""] = ev.split(":"), him = this.rigs.get(a), foe = this.rigs.get(b);

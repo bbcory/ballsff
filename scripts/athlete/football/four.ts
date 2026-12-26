@@ -9,8 +9,6 @@ import { type PackId, want } from "@/components/rebuild/athlete/packs";
 import { PACKS } from "@/components/rebuild/athlete/packs/index";
 import { AirCam } from "@/components/rebuild/gameday/air-shot";
 import { makeRng } from "@/lib/games/rng";
-import { fightsOf } from "@/components/rebuild/gameday/air-pair";
-import { FIGHTS } from "@/components/rebuild/gameday/two-up";
 import { AirPractice, FOUR } from "@/lib/rebuild/play/air-practice";
 import { autoDepth, lineupFrom } from "@/lib/rebuild/depth";
 import { PASS_PLAYS } from "@/lib/rebuild/play/design";
@@ -32,8 +30,6 @@ const said: Any[] = [], use = Object.keys(BALLS).filter((k) => !q.get("only") ||
 async function ball(name: string, seed: number, see?: (s: Any, i: number, before: () => void) => Promise<void> | void) {
   const [kind, mode] = BALLS[name]!, s = new AirPractice({ off: L(6), def: L(20), play: PASS_PLAYS[0]!, los: N("los", 25), rng: makeRng(500 + Object.keys(BALLS).indexOf(name) + (seed - 1) * 10) } as Any, mode, kind, N("side", 1) as 1, 0.5) as Any; if (q.get("feel")) s.feel = q.get("feel"); s.snap();
   let c: Any = null, went = false, moss = false, told = false, cutAt = 0, lungeAt = 0, where = "", yard = false; const all: string[] = [];
-  // (&fight=twOne : that one of the fights for one ball, as if all the others had just been.)
-  if (q.get("fight")) fightsOf(s.free).last = Object.values(FIGHTS).flatMap((k) => Object.values(k).flat()).map((x: Any) => x.join()).filter((x: string) => !x.startsWith(q.get("fight")!));
   for (let i = 0; i < 700 && !(s.endAt > 0 && s.t > (s.carry ? (s.carry.over ? s.carry.overAt : 1e9) : s.endAt) + 1.9); i++) {
     // (A right thumb, the same as scripts/air/four.ts.)
     const b = s.free.ball, m = s.wr;
