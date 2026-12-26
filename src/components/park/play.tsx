@@ -4,6 +4,7 @@
  */
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Sheet } from "@/components/gameday/parts";
+import { useGameClothes, useParkClothes } from "@/components/park/clothes/in-game";
 import { isPaused } from "@/components/rebuild/gameday/sideways";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
@@ -61,6 +62,7 @@ const lastCourt = (): Place => {
 
 export function ParkPlay({ onClose }: { onClose: () => void }) {
   const [foe, setFoe] = useState("");
+  useParkClothes();
   const [court, setCourt] = useState(lastCourt);
   const pick = (id: Place) => {
     setCourt(id);
@@ -144,6 +146,7 @@ function theirCourt(foe: string, court: Place) {
 }
 
 function Game({ foe, court, onDone }: { foe: string; court: Place; onDone: () => void }) {
+  useGameClothes(foe);
   // The court is asked for as the game opens, so it has to be named before anything below is drawn.
   // (It is the other team's court: the place wears their name and colors.)
   const [seed, setSeed] = useState(() => (theirCourt(foe, court), newSeed()));
