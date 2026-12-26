@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { oneEndCues } from "@/components/rebuild/gameday/audio/one-end";
 import { ONE } from "@/lib/park/football/one/go";
 import { END, endWord, OneEnd } from "./one-end";
 
@@ -27,5 +28,11 @@ describe("the moment after the fourth ball", () => {
     expect(html.match(/<small/g)).toHaveLength(2);
     expect(html).toContain(">Dropped<");
     expect(html).toContain(">Picked<");
+  });
+  it("counts its balls close enough together to be heard as one climb", () => {
+    let t = 10;
+    const rates = [5, 5, 5, 5].map((p) => oneEndCues("ball", p, (t += END.ball / 1000))[0]!.rate!);
+    expect(rates).toEqual([...rates].sort((a, b) => a - b));
+    expect(new Set(rates).size).toBe(ONE.balls);
   });
 });
