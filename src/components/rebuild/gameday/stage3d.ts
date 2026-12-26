@@ -600,7 +600,7 @@ export class Rig {
     this.lost = this.risen = this.set = false;
     this.back = null;
     this.lap = this.lapAt = 0;
-    this.said = this.amble = this.halt = false;
+    this.said = this.amble = this.halt = this.letGo = false;
     this.give = [0, 0];
     this.beat = -1;
     this.ath?.base(null);
@@ -639,6 +639,8 @@ export class Rig {
   amble = false;
   /** Something is coming that he does standing: he pulls up for it. */
   halt = false;
+  /** It was blown dead with him in a block, a moment ago: he lets go, turns, and only then walks off. */
+  letGo = false;
   /** Out of somebody's way (yards a second). */
   give: readonly [number, number] = [0, 0];
   /** How fast he is going after the whistle. */
@@ -845,17 +847,21 @@ export class Rig {
         // Back to his side: a walk, quicker if it is a long way.
         const [dx, dy] = [b.x - e.x - c.x, b.y - e.y - c.y];
         const far = Math.hypot(dx, dy);
-        const v = far < 0.35 ? 0 : lively ? Math.min(b.pace!, 0.6 + far * 1.3) : clamp(far * 0.5, 1.5, 4.6);
-        const k = 1 - Math.exp(-dt * (lively ? 3.4 : 2.6));
+        // (Out of a block he goes only as far as he has turned: not off sideways with the man still in front of him.)
+        const free = this.letGo && lively;
+        const facing = free ? clamp((Math.cos(turn(c.face ?? this.face, Math.atan2(dx, dy))) - 0.3) / 0.5, 0.3, 1) : 1;
+        const v = (far < 0.35 ? 0 : lively ? Math.min(b.pace!, 0.6 + far * 1.3) : clamp(far * 0.5, 1.5, 4.6)) * facing;
+        const k = 1 - Math.exp(-dt * (free ? 7 : lively ? 3.4 : 2.6));
         [c.vx, c.vy] = [c.vx + ((dx / (far || 1)) * v - c.vx) * k, c.vy + ((dy / (far || 1)) * v - c.vy) * k];
         const on = Math.hypot(c.vx, c.vy);
-        const want = far > 0.9 && on > 0.7 ? Math.atan2(c.vx, c.vy) : Math.atan2(b.lx - e.x - c.x, b.ly - e.y - c.y);
+        const want = far > 0.9 && (on > 0.7 || free) ? (free ? Math.atan2(dx, dy) : Math.atan2(c.vx, c.vy)) : Math.atan2(b.lx - e.x - c.x, b.ly - e.y - c.y);
         c.face ??= this.face;
-        c.face += arcadeFootball() ? clamp(turn(c.face, want) * Math.min(1, dt * (lively ? 4.5 : 2.6)), -(lively ? 3.4 : 1.7) * dt, (lively ? 3.4 : 1.7) * dt) : turn(c.face, want) * Math.min(1, dt * 3.2);
+        const most = (free ? 5.5 : lively ? 3.4 : 1.7) * dt;
+        c.face += arcadeFootball() ? clamp(turn(c.face, want) * Math.min(1, dt * (free ? 9 : lively ? 4.5 : 2.6)), -most, most) : turn(c.face, want) * Math.min(1, dt * 3.2);
         if (far < 0.35 && on < 0.75) c.vx = c.vy = 0;
       }
       const pile = goes ? 99 : Math.hypot(e.x + c.x - sim.ball.x, e.y + c.y - sim.ball.y);
-      const slow = goes ? 1 : Math.exp(-dt * (pile < 2.6 || this.halt ? 6.5 : 2.4));
+      const slow = goes ? 1 : Math.exp(-dt * (pile < 2.6 || this.halt || this.letGo ? 6.5 : 2.4));
       [c.vx, c.vy] = [c.vx * slow, c.vy * slow];
       if (!goes && Math.hypot(c.vx, c.vy) < 0.7) c.vx = c.vy = 0;
       const [gx, gy] = goes || !this.own ? this.give : [0, 0];
@@ -2985,6 +2991,7 @@ export class Stage {
     }
     if (sim.phase === "done" || sim.result) {
       r.lock = null;
+      r.letGo = arcadeFootball() && !!r.locked && !r.lying && this.over < 1.3 && this.fum?.who !== e.id;
       if (r.lying) {
         if (arcadeFootball()) {
           // After a knockout: a hitter who kept his feet lets everybody know, and the man he hit is fine.
