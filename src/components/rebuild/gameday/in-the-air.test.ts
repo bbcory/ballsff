@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { broughtIn, type Flying, from, handsTo, IN, later, letGo, type Man3, REACH, short } from "./in-the-air";
+import { Arm, atHand, broughtIn, from, type Hands, IN, letGo, type Man3, short, shortOf, sideOf, type V3 } from "./in-the-air";
 
 const H = 2;
-/** Standing at 0, facing away from the camera (up the field is minus z), feet `up` yards off the grass. */
-const man = (up = 0, v: Man3["v"] = [0, 0, 0]): Man3 => ({ shoulders: [[-0.2, 1.64 + up, 0], [0.2, 1.64 + up, 0]], v, ahead: [0, -1], H });
-const still = (x: number, y: number, z: number): Flying => ({ at: [x, y, z], v: [0, 0, 0], falls: false });
+/** Standing at 0, facing away from the camera (up the field is minus z). */
+const man = (): Man3 => ({ shoulders: [[-0.2, 1.64, 0], [0.2, 1.64, 0]], v: [0, 0, 0], ahead: [0, -1], H });
+const with1 = (one: 0 | 1 | null): Hands => ({ at: [0, 0, 0], k: [1, 1], one, left: 0 });
 
 describe("hands that go to the ball", () => {
   it("knows his right from his left, whichever way he faces", () => {
@@ -12,54 +12,54 @@ describe("hands that go to the ball", () => {
     expect(from({ ...man(), ahead: [0, 1] }, [0.5, 1.64, 0]).right).toBeCloseTo(-0.25);
     expect(from(man(), [0, 1.64, -1]).ahead).toBeCloseTo(0.5);
   });
-  it("takes one over his head with both, one far to a side with the hand on that side", () => {
-    const over = handsTo(man(), still(0, 2.3, -0.2), null)!;
-    expect([over.one, over.k[0], over.k[1]]).toEqual([null, 1, 1]);
-    const side = handsTo(man(), still(0.85, 1.9, -0.1), null)!;
-    expect([side.one, side.k[0], side.k[1]]).toEqual([1, 0, 1]);
-    expect(handsTo(man(), still(-0.85, 1.9, -0.1), null)!.one).toBe(0);
-  });
-  it("goes behind him with one hand, and not as far", () => {
-    expect(handsTo(man(), still(0.2, 1.9, 0.35), null)!.one).toBe(1);
+  it("takes one over his head with both, one far to a side or behind him with the hand on that side", () => {
+    expect(sideOf(man(), [0, 2.3, -0.2], null)).toBeNull();
+    expect(sideOf(man(), [0.85, 1.9, -0.1], null)).toBe(1);
+    expect(sideOf(man(), [-0.85, 1.9, -0.1], null)).toBe(0);
+    expect(sideOf(man(), [0.2, 1.9, 0.35], null)).toBe(1);
     expect(short(man(), 1, [0.2, 1.64, 0.7])).toBeGreaterThan(0);
     expect(short(man(), 1, [0.2, 1.64, -0.7])).toBeLessThan(0);
   });
   it("keeps the hand he has begun with while the ball wanders", () => {
-    let h = handsTo(man(), still(0.7, 1.9, -0.1), null)!;
-    expect(h.one).toBe(1);
-    h = handsTo(man(), still(0.5, 1.9, -0.1), h)!;
-    expect(h.one).toBe(1);
-    expect(handsTo(man(), still(0.2, 1.9, -0.1), h)!.one).toBeNull();
+    expect(sideOf(man(), [0.5, 1.9, -0.1], with1(1))).toBe(1);
+    expect(sideOf(man(), [0.5, 1.9, -0.1], null)).toBeNull();
+    expect(sideOf(man(), [0.2, 1.9, -0.1], with1(1))).toBeNull();
   });
-  it("starts before the ball is there and never jumps to it", () => {
-    let was = null as ReturnType<typeof handsTo>, k = 0, most = 0;
-    const ball: Flying = { at: [0, 2.6, -14], v: [0, 1.2, 18], falls: true };
-    for (let t = 0; t < 0.74; t += 1 / 60) {
-      const p = later(ball, t);
-      was = handsTo(man(), { at: p, v: [0, 1.2 - 10.7 * t, 18], falls: true }, was);
-      const now = was?.k[0] ?? 0;
-      most = Math.max(most, now - k);
-      k = now;
+  it("has a ball that snaps in from past his fingertips where his hands really get to", () => {
+    for (const p of [[0, 2.9, -0.3], [0.9, 2.3, -0.3], [0.5, 2.2, 0.6]] as const) for (const one of [null, 1] as const) {
+      const h = atHand(man(), p, one);
+      for (const s of one === null ? ([0, 1] as const) : [one]) expect(short(man(), s, h)).toBeLessThan(0.03);
     }
-    expect(k).toBe(1);
-    expect(most).toBeLessThan(0.16);
+    // (One he has already is left where it is.)
+    expect(atHand(man(), [0, 2.2, -0.2], null)).toEqual([0, 2.2, -0.2]);
   });
-  it("leaves a ball alone that he can't get to, and tries for one that is nearly his", () => {
-    expect(handsTo(man(), still(0, 4, 0), null)).toBeNull();
-    const nearly = handsTo(man(), still(0, 1.64 + REACH * H + 0.2, -0.05), null)!;
-    expect(nearly.k[0]).toBeGreaterThan(0.8);
-    // (The same ball, half a yard off the grass.)
-    expect(handsTo(man(0.5), still(0, 1.64 + REACH * H + 0.2, -0.05), null)!.left).toBe(0);
+  it("falls visibly short of one that won't be his", () => {
+    for (const p of [[0, 2.75, -0.2], [1.1, 1.9, 0]] as const) {
+      const one = sideOf(man(), p, null), h = shortOf(man(), p, one);
+      expect(Math.hypot(h[0] - p[0], h[1] - p[1], h[2] - p[2]) / H).toBeGreaterThan(0.12);
+    }
   });
-  it("brings it in from where it met his hands to his chest without a jump", () => {
+  it("holds it up there for a moment, then brings it in to his chest without a jump", () => {
     const met = [0, 2.4, -0.2] as const, chest = [0.1, 1.4, -0.3] as const;
-    expect(broughtIn(met, [0, 0, 18], chest, 0)[1]).toBeCloseTo(2.4);
-    broughtIn(met, [0, 0, 18], chest, IN).forEach((x, i) => expect(x).toBeCloseTo(chest[i]!));
+    expect(broughtIn(met, chest, 0.12, true)[1]).toBeCloseTo(2.4);
+    broughtIn(met, chest, IN, true).forEach((x, i) => expect(x).toBeCloseTo(chest[i]!));
     for (let t = 0, was = 2.4; t < IN; t += 1 / 60) {
-      const y = broughtIn(met, [0, 0, 18], chest, t)[1];
-      expect(Math.abs(y - was)).toBeLessThan(0.12);
+      const y = broughtIn(met, chest, t, true)[1];
+      expect(Math.abs(y - was)).toBeLessThan(0.09);
       was = y;
     }
     expect([letGo(0), letGo(0.3)]).toEqual([1, 0]);
+  });
+});
+describe("an arm", () => {
+  it("never whips to a ball, and gets there", () => {
+    const a = new Arm();
+    let was: V3 = [0, 0, 0];
+    for (let i = 0; i < 40; i++) {
+      const now = a.step(i < 15 ? [0.5, 0.2, 0] : [-0.5, 0.4, -0.2], 1, 1 / 60)!;
+      if (i) expect(Math.hypot(now[0] - was[0], now[1] - was[1], now[2] - was[2])).toBeLessThan(0.22);
+      was = [...now] as unknown as V3;
+    }
+    expect(was[0]).toBeCloseTo(-0.5, 1);
   });
 });

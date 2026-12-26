@@ -12,7 +12,8 @@ class Engine {
   stuck: "" | "nap" | "ever" = "";
   resume() {
     this.asked++;
-    if (this.how === "refused" || (this.how === "finger" && !finger)) return Promise.reject(new Error("not allowed"));
+    if (this.how === "refused" || (this.how === "finger" && !finger))
+      return Promise.reject(new Error("not allowed"));
     if (this.how === "silent") return new Promise<void>(() => undefined);
     this.state = "running";
     return Promise.resolve();

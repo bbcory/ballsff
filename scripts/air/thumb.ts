@@ -8,7 +8,7 @@ for (const mode of ["alone", "covered", "corner"] as AirMode[]) for (const [who,
   for (const kind of Object.keys(THROWS) as Throw[]) {
     if (kind === "chest" || (mode !== "alone" && kind === "low")) continue;
     const seen = watch(mode, kind, 1).first, n = 60, got: Record<string, number> = {};
-    for (let i = 0; i < n; i++) { const r = makeRng(i * 7 + 1), s = one(mode, kind, i + 1, Math.max(0.01, Math.min(seen - 0.25, (kind === "low" ? 0.24 : 0.36) + r.normal() * sd)), 0.35 + r.normal() * off * 0.6); const k = s.end?.kind ?? "missed"; got[k] = (got[k] ?? 0) + 1; }
+    for (let i = 0; i < n; i++) { const r = makeRng(i * 7 + 1), s = one(mode, kind, i + 1, Math.max(0.01, Math.min(seen - 0.25, (kind === "low" ? 0.24 : kind === "over" || kind === "wide" ? 0.32 : 0.36) + r.normal() * sd)), 0.35 + r.normal() * off * 0.6); const k = s.end?.kind ?? "missed"; got[k] = (got[k] ?? 0) + 1; }
     const pc = (...k: string[]) => Math.round((100 * k.reduce((t, x) => t + (got[x] ?? 0), 0)) / n);
     line.push(mode === "corner" ? `${kind} picked ${pc("picked")} away ${pc("knocked", "dropped", "missed")}` : `${kind} ${pc("caught")}+${pc("saved")} juggled${mode === "covered" ? `, theirs ${pc("picked")}` : ""}`);
   }

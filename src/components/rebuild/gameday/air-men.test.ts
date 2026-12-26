@@ -1,0 +1,104 @@
+import { describe, expect, it } from "vitest";
+import { leap, type LeapKind, newAir, newMan, stepAir, throwBall } from "@/lib/rebuild/play/air";
+import { FIELD_W } from "@/lib/rebuild/play/design";
+import nfl_air from "../athlete/packs/nfl-air";
+import { AirBall, AirMan, coming, jumpFor, type Shown } from "./air-men";
+import type { V3 } from "./in-the-air";
+
+const HALF = FIELD_W / 2, T = 3;
+/** A man in the picture who only stands where the rules had him a step ago (as the stage has him). */
+function dummy() {
+  const did: string[] = [], at = { x: 0, y: 0, up: 0 };
+  const r: Shown & { did: string[]; drawn(m: { x: number; y: number; up: number }): void } = {
+    up: 0, toBall: null, heading: 0, tall: T, doing: "", did, hand: { x: 0, y: 1.3, z: -20 },
+    drawn: (m) => {
+      Object.assign(at, { x: m.x, y: m.y, up: m.up });
+      Object.assign(r.hand, { x: m.x - HALF + 0.3, y: 1.6 + m.up, z: -m.y - 0.3 });
+    },
+    show: (id) => (did.push(id), true),
+    joints: () => {
+      const s = (o: number): V3 => [at.x - HALF + o, 0.82 * T + at.up, -at.y];
+      return { shoulders: [s(-0.3), s(0.3)], chest: [at.x - HALF, 0.72 * T + at.up, -at.y] };
+    },
+  };
+  return r;
+}
+/** A ball thrown at a man, `side` to his right of where he will be and `high` over the grass; he presses `early` seconds before it is there. */
+function down(high: number, side: number, early: number, o: { kind?: LeapKind; hands?: number; run?: number; press?: boolean } = {}) {
+  const m = newMan({ id: "a", side: "o", tall: T, x: 20, y: 5, spd: 80, acc: 80, agi: 80, spring: 97, hands: o.hands ?? 97, hold: 80 }), w = newAir([m]), man = new AirMan("a"), r = dummy(), air = new AirBall();
+  const run = o.run ?? 0;
+  Object.assign(m, { vy: run, stick: [0, run ? 1 : 0], top: run || m.top, dir: 0 });
+  throwBall(w, { x: 20, y: -9, z: 2 }, { x: 20 + side, y: 5 + run + 0.3, z: high }, 1);
+  const log: { t: number; at: V3 | null; k: number; ball: V3 }[] = [], said: string[] = [];
+  let touched = -1;
+  for (let i = 0; i < 160; i++) {
+    r.drawn(m);
+    if (o.press !== false && Math.abs(w.t - (1 - early)) < 1 / 121) leap(w, m, o.kind ?? "jump");
+    stepAir(w);
+    // (As it is in the game: the word of the press itself doesn't come through.)
+    const ev = w.events.splice(0).filter((e) => !e.startsWith("up:"));
+    if (touched < 0 && ev.some((e) => /^hands:a:(snap|bobble|off)/.test(e))) touched = i;
+    said.push(...ev);
+    man.step(r, m, w, ev);
+    log.push({ t: w.t, at: r.toBall?.at ?? null, k: Math.max(...(r.toBall?.k ?? [0, 0])), ball: man.ball() ?? air.step(w, [man], 1 / 60) ?? [r.hand.x, r.hand.y, r.hand.z] });
+  }
+  return { r, log, said, touched };
+}
+const far = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+describe("a man who goes up for it, as he is seen", () => {
+  it("only names moves that are drawn, and picks by how he was going", () => {
+    for (const v of [0, 5]) for (const a of [-3, -1.5, 0, 1.5, 3]) for (const n of [0, 1, 2, 3]) expect(nfl_air.like).toHaveProperty(jumpFor(v, a, n).id);
+    expect(jumpFor(0, 2, 1).id).toMatch(/^auUp/);
+    expect(jumpFor(6, 0.2, 1).id).toMatch(/^auRun/);
+    expect(jumpFor(6, 1.5, 1)).toEqual({ id: "auSide", flip: true });
+    expect(jumpFor(6, 3, 1).id).toBe("auBack");
+  });
+  it("jumps again for the next ball, also when he presses at the very same moment", () => {
+    const man = new AirMan("a"), r = dummy();
+    for (const n of [1, 2]) {
+      const m = newMan({ id: "a", side: "o", tall: T, x: 20, y: 5, spd: 80, acc: 80, agi: 80, spring: 80, hands: 80, hold: 80 }), w = newAir([m]);
+      throwBall(w, { x: 20, y: -9, z: 2 }, { x: 20, y: 5, z: 4.5 }, 1);
+      for (let i = 0; i < 50; i++) {
+        r.drawn(m);
+        if (i === 30) leap(w, m, "jump");
+        stepAir(w);
+        man.step(r, m, w, w.events.splice(0).filter((e) => !e.startsWith("up:")));
+      }
+      expect(r.did.length).toBeGreaterThanOrEqual(n);
+      r.did.length = n === 1 ? 1 : r.did.length;
+    }
+    expect(r.did.length).toBeGreaterThan(1);
+  });
+  it("has his hands where the ball is seen as he gets it, early in his jump, late in it, to a side, and on his feet", () => {
+    for (const [high, side, early, o] of [[4.6, 0, 0.35, {}], [4.6, 0, 0.2, {}], [4.3, 0, 0.55, {}], [4.2, 0.9, 0.35, {}], [4.4, 0, 0.35, { run: 7 }], [4.6, 0, 0.35, { hands: 60 }], [2, 0, 0, { press: false }]] as const) {
+      const { log, said, touched } = down(high, side, early, o);
+      expect(said.some((e) => e.startsWith("hands:a:snap")), `${high} ${side} ${early}`).toBe(true);
+      const at = log[touched]!;
+      expect(at.k).toBeGreaterThan(0.9);
+      expect(far(at.at!, at.ball) / T, `${high} ${side} ${early}`).toBeLessThan(0.045);
+    }
+  });
+  it("never lets the ball jump: not into his hands, not down to his chest", () => {
+    const { log, touched } = down(4.8, 0.2, 0.35);
+    for (let i = touched - 15; i < touched + 40; i++) expect(far(log[i]!.ball, log[i - 1]!.ball)).toBeLessThan(0.5);
+    for (let i = touched + 6; i < touched + 30; i++) expect(far(log[i]!.ball, log[i - 1]!.ball)).toBeLessThan(0.2);
+  });
+  it("doesn't get there when it isn't his, and lets his hands fall again", () => {
+    const { r, log, said } = down(5.6, 0, 0.35);
+    expect(said.some((e) => e.startsWith("hands:a:snap"))).toBe(false);
+    expect(r.did.length).toBeGreaterThan(0);
+    const tried = log.filter((x) => x.k > 0.5 && x.at);
+    expect(tried.length).toBeGreaterThan(0);
+    for (const x of tried) expect(far(x.at!, x.ball) / T).toBeGreaterThan(0.1);
+    expect(log[159]!.k).toBe(0);
+  });
+  it("knows as the rules do whether it will be his", () => {
+    const m = newMan({ id: "a", side: "o", tall: T, x: 20, y: 5, spd: 80, acc: 80, agi: 80, spring: 80, hands: 80, hold: 80 }), w = newAir([m]);
+    throwBall(w, { x: 20, y: -9, z: 2 }, { x: 20, y: 5, z: 2 }, 1);
+    while (w.t < 0.7) stepAir(w);
+    expect(coming(m, w)?.his).toBe(true);
+    m.x = 22;
+    expect(coming(m, w)?.his ?? false).toBe(false);
+  });
+});

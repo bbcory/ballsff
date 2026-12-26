@@ -189,6 +189,8 @@ export interface Ball {
      * there and plays the ball can still take it away).
      */
     promise?: number;
+    /** The passer's windows (duel-field.ts): the most this ball can be worth, and how often the nearest defender takes it. */
+    lid?: readonly [number, number];
     /** Free aim only: how well it was placed (2 = perfect, 1 = good, 0 = not). */
     place?: number;
   };
@@ -2241,6 +2243,8 @@ export class PlaySim {
     const promise = this.field ? this.field.promise(r.id, this.t, promise0, this.ents.some((d) => d.man === r.id)) : promise0;
     const hang = this.oo?.me === r.id ? DUEL.air : 0.25;
     this.ball.air = { x0: qb.x, y0: qb.y, x1: tx, y1: ty, t: 0, dur: Math.max(hang, d2 / v), peak: peak + Math.max(0, hang - Math.max(0.25, d2 / v)) * 3, to: r.id, kind, promise, ...(free ? { place } : {}) };
+    const lid = this.field?.lid(r.id, this.t, this.ents.some((d) => d.man === r.id));
+    if (lid) this.ball.air.lid = lid;
     this.ball.held = null;
     this.early = { o: 0, d: 0 };
     this.phase = "air";
@@ -2401,10 +2405,11 @@ export class PlaySim {
     d.jumpT = 0;
     let beat = 0;
     // (For the man who throws: the cut as he reads it, with this corner's habit. Won, the corner is beaten for as long as the window is open.)
-    let read = 0;
+    let [read, said] = [0, x];
     if (this.field) {
-      const fx = x + this.field.lean(d.id, e.y, this.t);
+      const fx = (said = x + this.field.lean(d.id, e.y, this.t));
       read = this.field.cut(e.id, d.id, fx > BREAK.big ? 2 : fx > BREAK.win ? 1 : fx > BREAK.even ? 0 : -1, this.t, this.o.rng.next());
+      if (read > 0) this.events.push("window");
     }
     if (x > BREAK.big) beat = 0.55 + Math.min(0.25, (x - BREAK.big) * 0.25);
     else if (x > BREAK.win) beat = 0.3 + ((x - BREAK.win) / (BREAK.big - BREAK.win)) * 0.2;
@@ -2414,8 +2419,9 @@ export class PlaySim {
     // Won the break: he's in trail for a while, even after his feet are back under him.
     [d.trailT, d.trailD] = x > BREAK.big ? [BREAK.trailBig, 2.3] : x > BREAK.win ? [BREAK.trail, 1.4] : [0, 0];
     beat *= (0.6 + 0.4 * turn) * (1 - this.pk(d, "recover")) * (this.mine(d) ? 1 - COVER.back(this.mine(d)!) : 1);
-    if (x > BREAK.win) this.fire(e, "route");
-    else if (x <= BREAK.even) this.fire(d, "cover");
+    // (What is said about the cut is what the passer was shown of it.)
+    if (said > BREAK.win) this.fire(e, "route");
+    else if (said <= BREAK.even) this.fire(d, "cover");
     if (read > 0) [beat, d.trailT, d.trailD, d.jumpT] = [Math.max(beat, read), Math.max(d.trailT, BREAK.trail), Math.max(d.trailD, 1.4), 0];
     if (beat > d.beat) {
       d.beat = beat;
@@ -3710,7 +3716,8 @@ export class PlaySim {
     const { rng } = this.o;
     const [r1, r2, r3] = [rng.next(), rng.next(), rng.next()];
     const stance = stands(clamp(0.66 + (A(foe.p, "prs", 70) - 76) * 0.012, 0.4, 0.9), o.stood ?? [], r3), { side, up } = stance;
-    Object.assign(foe, { x: clamp(me.x + side * 0.95, 1.5, FIELD_W - 1.5), y: up ? 1.1 : 5.2 });
+    // (A step wider and a little farther off than a real corner would stand: from behind and from the side the two must never be one shape.)
+    Object.assign(foe, { x: clamp(me.x + side * 1.5, 1.5, FIELD_W - 1.5), y: up ? 1.5 : 5.2 });
     [foe.sx, foe.sy] = [foe.x, foe.y];
     const seenOff = side !== 0 ? (-side as Way) : r2 < 0.5 ? -1 : 1;
     this.oo = { guard: !!o.guard, lean: null, off: { way: o.guard && rng.next() < 0.2 && side !== 0 ? side : seenOff, at: GUARD.off[0] + (GUARD.off[1] - GUARD.off[0]) * r1 }, said: null, me: me.id, foe: foe.id, stance, punch: DUEL.punch[0] + (DUEL.punch[1] - DUEL.punch[0]) * rng.next(), line: up ? null : { says: "even", way: 0, at: 0 }, hips: 0, since: 0, until: 0, last: null, won: 0, breaks: [] };
@@ -4454,8 +4461,13 @@ export class PlaySim {
     }
     // The ring's promise: a throw that's on him is worth at least what he was showing when it left.
     // (Only for a throw that gets there quickly. A ball that hangs for two seconds was let go on a guess.)
-    const promise = mine || sat ? 0 : air.place !== undefined ? (PLACED[place] as readonly [number, number])[contested ? 0 : 1] : dR > 1.6 ? 0 : (air.promise ?? 0) * clamp((2.3 - air.dur) / 0.4, 0, 1);
+    const promise = mine || sat ? 0 : air.place !== undefined ? Math.min((PLACED[place] as readonly [number, number])[contested ? 0 : 1], this.field ? (air.promise ?? 1) : 1) : dR > 1.6 ? 0 : (air.promise ?? 0) * clamp((2.3 - air.dur) / 0.4, 0, 1);
     p = Math.max(p, promise);
+    // (The passer's windows: a ball that left outside one is held down, and now and then it is the corner's.)
+    if (this.field && air.lid && !mine) {
+      if (d && dD < 2.5 && !gd && rng.next() < air.lid[1]) return this.pickedOff(d, base);
+      p = Math.min(p, air.lid[0]);
+    }
     if (way === 1 && contested) p += clamp(0.12 + (A(r.p, "cit", 68) - 75) * 0.005, 0.04, 0.24);
     if (way === 2) p -= (contested ? 0.16 : 0.03) * (perfect ? 0.5 : 1);
     // Receiver against corner: the catch is his thumb's too. Read right and in time it is one, whatever the dice would say (duel.ts).

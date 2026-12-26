@@ -45,6 +45,14 @@ const MAY: Record<LotJob, ReadonlySet<string>> = {
   skill: new Set(["moveMe", "cut", "callBall", "grab", "block", "chop", "steerDir", "steerRun", "juke", "spin", "truck", "hurdle", "dive", "igniteO"]),
   def: new Set(["moveDef", "lunge", "wrap", "strip", "swat", "playBall", "jump", "shed", "rushMove", "dive", "igniteD"]),
 };
+/** Everything a person can press, by the engine's names. */
+export const LOT_PRESSES: ReadonlySet<string> = new Set([...MAY.qb, ...MAY.skill, ...MAY.def]);
+/**
+ * Every press the engine knows (sim.ts, whatever it records). A screen that shows a door it does not own (two phones) must let none of them
+ * reach the sim directly: those in LOT_PRESSES go through the link, the rest are dropped. (door.test.ts reads sim.ts and fails when a
+ * press is added there and not here.)
+ */
+export const ENGINE_PRESSES: ReadonlySet<string> = new Set("answer audible block callBall chop control coverage cut dive dodge flick grab grabAs hit hurdle igniteD igniteO juke jump keep look lunge moveDef moveMe moveQb onBall onBallAs own playBall rushMove seen sendMotion shade shed snap spin steerDir steerRun strip swat switchDef takeOff throwAt throwAway throwTo truck wrap".split(" "));
 /** What only the man with the ball presses. */
 const CARRY: ReadonlySet<string> = new Set(["steerDir", "steerRun", "juke", "spin", "truck", "hurdle"]);
 const POSES: readonly Pose[] = ["set", "run", "block", "rush", "drop", "throw", "catch", "down", "cover"];
@@ -136,6 +144,10 @@ export class LotDoor {
   }
   static load(save: LotSave, me?: Player, other?: Player): LotDoor {
     return new LotDoor(save.game.team, save.game.seed, me, 0, save.game.g.rules, save, false, other);
+  }
+  /** Two people are in it: one against the other every down, and nobody chooses who throws. */
+  get pair(): boolean {
+    return this.two;
   }
   /** Who throws on seat 0's downs. */
   get mine(): boolean {

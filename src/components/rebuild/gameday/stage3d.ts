@@ -15,7 +15,6 @@ import { Athlete, athletesReady, BI, Drive, lengthOf, loadAthletes } from "@/com
 
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import { foresee, guess, type Fate } from "@/lib/rebuild/play/ahead";
-import { LEAP } from "@/lib/rebuild/play/air";
 import { CATCH_LEAD, comingCatch, type CatchLook } from "@/lib/rebuild/play/catch-look";
 import { CUT_GOOD, freeWindow, type Ent, type PlaySim, type Ring } from "@/lib/rebuild/play/sim";
 
@@ -29,6 +28,8 @@ import { parkAfter, parkCatch, parkPass } from "./park-moves";
 import { bumpOf, landOf, type Side } from "./bumps";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
 import { CLOSE, duelMoves, loads, missOf, OPENED, stanceOf, STILL } from "./duel-moves";
+import { AirBall, AirMan } from "./air-men";
+import { Arm, type ToBall } from "./in-the-air";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
 import { has, likeOf, packsSoon, ready, want } from "@/components/rebuild/athlete/packs";
 import { LaneLight } from "./lane-light";
@@ -188,6 +189,10 @@ export interface CamWant {
   speed: number;
   /** Swing the camera round the point by this much (radians): the hero shot after a score. */
   orbit?: number | undefined;
+  /** All of it at this pace (per second) instead: a camera that moves by its own clock. */
+  rate?: number | undefined;
+  /** The point it looks at swings round with it, so that it always looks past him. */
+  round?: boolean | undefined;
   /** Look at a point this high above the grass instead of at the grass (a low shot of a standing player). */
   lookUp?: number | undefined;
 }
@@ -1797,7 +1802,13 @@ export class Rig {
     // (Also the frame after: he steps back on to the game's own ground.)
     ath.turning = !!own || this.wasOwn;
     this.wasOwn = !!own;
+    // Free football: how high the game has him just now (yards), and his trunk going after the ball with his arms.
+    const soles = ath.lift, tb = this.toBall;
+    if (this.up > 0) (ath.lift = soles + this.up / H), (ath.grounded = true);
+    const [lean, round] = tb ? tb.trunk : [0, 0], soon = 1 - Math.exp(-o.dt * 11);
+    if (tb || ath.tip[0] || ath.tip[1]) for (const [i, x] of [lean, round].entries()) ath.tip[i] = Math.abs(ath.tip[i]! - x) < 0.002 ? x : ath.tip[i]! + (x - ath.tip[i]!) * soon;
     ath.finish(d, o.dt, this.freshBody);
+    if (this.up > 0) (ath.lift = soles), (ath.grounded = false);
     const wasFresh = this.freshBody;
     this.freshBody = false;
     // The ball, and his hands on it. Tucked: along the inside of his forearm, against his ribs. Passing: between his
@@ -1884,8 +1895,9 @@ export class Rig {
       ath.palm(this.ballArm, this.hand);
       this.ballTurn.setFromUnitVectors(ZA, _b3.set(0, 0, 1).applyQuaternion(_bq));
     }
+    if (tb || this.arms[0].k || this.arms[1].k) this.goForIt(tb, R, o.dt);
     // (Not with his hands on the ball: they stay on it.)
-    const held2 = (i: 0 | 1) => wasFresh || !!g || !!tk || (o.hasBall && (passer || fling || giving || i === this.ballArm));
+    const held2 = (i: 0 | 1) => wasFresh || this.arms[i].k > 0.02 || !!g || !!tk || (o.hasBall && (passer || fling || giving || i === this.ballArm));
     if (arcadeFootball()) ath.steady(o.dt, !own ? 7.5 : /^(th|sw|cl|kk|rl)/.test(own.id) ? 17 : 12, [held2(0), held2(1)]);
     const e2 = 1 - Math.exp(-o.dt * 16);
     const has = carry || (!!own && o.hasBall);
@@ -1895,6 +1907,48 @@ export class Rig {
     }
   }
   private freshBody = true;
+  /** Free football (in-the-air.ts, air-men.ts): how high his feet are off the grass (yards), and where his hands go, set anew every frame by whoever has a say in it.
+   *  Null: his arms are the drawing's. */
+  up = 0;
+  toBall: ToBall | null = null;
+  /** His shoulders (left, right) and chest as they were drawn last (scene). */
+  joints(): { shoulders: [[number, number, number], [number, number, number]]; chest: [number, number, number] } {
+    const at = (b: number): [number, number, number] => (this.ath ? this.ath.bones[b]!.getWorldPosition(_b1) : _b1.copy(this.root.position).setY(0.8 * this.tall)).toArray() as [number, number, number];
+    return { shoulders: [at(BI.armp), at(BI.armn)], chest: at(BI.chest) };
+  }
+  private arms = [new Arm(), new Arm()] as const;
+  private faced = 0;
+  /** His hands to a point, laid over whatever he is doing, at the speed of an arm; and his eyes on it. */
+  private goForIt(to: ToBall | null, r: number, dt: number) {
+    const ath = this.ath!;
+    if (to && to.eyes > 0.01) {
+      // (Neck and head share it, and no neck goes further than a neck.)
+      for (const [b, w] of [[BI.neck, 0.45], [BI.head, 1]] as const) {
+        const q = ath.bones[b]!;
+        q.getWorldPosition(_b1);
+        _b2.set(to.look[0], to.look[1], to.look[2]).sub(_b1).normalize();
+        q.getWorldQuaternion(_bq);
+        _b3.set(0, 0, 1).applyQuaternion(_bq);
+        _d3.setFromUnitVectors(_b3, _b2);
+        const a = 2 * Math.acos(Math.min(1, Math.abs(_d3.w)));
+        _d1.identity().slerp(_d3, Math.min(1, 0.7 / Math.max(a, 0.01)) * w * to.eyes);
+        q.parent!.getWorldQuaternion(_d2);
+        q.quaternion.premultiply(_d3.copy(_d2).invert().multiply(_d1).multiply(_d2));
+        q.updateWorldMatrix(false, true);
+      }
+    }
+    const face = this.root.rotation.y, round = turn(this.faced, face);
+    this.faced = face;
+    for (const s of [0, 1] as const) {
+      const sh = ath.bones[s ? BI.armn : BI.armp]!.getWorldPosition(_b1);
+      const own = to?.other?.s === s ? to.other : null, at = own?.at ?? to?.at;
+      const go = this.arms[s].step(at ? [at[0] - sh.x, at[1] - sh.y, at[2] - sh.z] : null, own?.k ?? to?.k[s] ?? 0, dt, round);
+      if (!go) continue;
+      _b2.set(go[0], go[1], go[2]).add(sh);
+      ath.stretch(s, _b3.copy(_b2), this.arms[s].k);
+      ath.hug(s, _b2, r, this.arms[s].k * (own?.palm ?? to?.palm ?? 0.3));
+    }
+  }
   /** What his hands are after this frame (scene), set by the stage: the runner he is chasing, the tackler he is holding off, a pass. */
   want: { kind: "one" | "both" | "stiff" | "wave" | "pads"; arm: 0 | 1; x: number; y: number; z: number; k: number } | null = null;
   private wantK = 0;
@@ -2153,7 +2207,7 @@ export class Stage {
   private ringN = 0;
   private w = 390;
   private h = 700;
-  private cam = { fx: HALF, fy: 0, back: 26, height: 18, ahead: 12, lift: 0, side: 1, set: false, orbit: 0, pan: 0.55, lookUp: 0 };
+  private cam = { fx: HALF, fy: 0, back: 26, height: 18, ahead: 12, lift: 0, side: 1, set: false, orbit: 0, round: false, pan: 0.55, lookUp: 0 };
   private v = new THREE.Vector3();
   private v2 = new THREE.Vector3();
   private ray = new THREE.Raycaster();
@@ -2755,16 +2809,22 @@ export class Stage {
     const falls = l.id !== "adStumble";
     return who.show(l.id, { flip: l.flip, in: 0.07, out: 0.28, ...(falls ? { hold: true, ground: { x: who.spot[0], y: who.spot[1], face: who.heading } } : {}) });
   }
-  /** Free football: a man who has left the ground. (Until the moves made for it are here: the catches that go up and lay out, set to his own clock.) */
-  private airborne(sim: PlaySim, e: Ent, r: Rig) {
-    const m = sim.free!.men.find((x) => x.id === e.id), l = m?.leap;
+  /** Free football: each man of it as he is seen (air-men.ts), and the words since the last picture that nobody else has drawn. */
+  private airMen = new Map<string, AirMan>();
+  private airWords: string[] = [];
+  private airBall = new AirBall();
+  private airborne(sim: PlaySim, e: Ent, r: Rig, dt: number) {
+    const w = sim.free!, m = w.men.find((x) => x.id === e.id);
     // (Down after a bump: up again so that he is on his feet when the game lets him run.)
-    if (m && /^ad(Side|Back)$/.test(r.doing) && m.down < 0.45 && r.through > 0.4) return r.rise(true, e, 1.6);
-    // (Bumped: that first, and then on down.)
-    if (!m || !l || /^ab/.test(r.doing)) return;
-    const s = sim.free!.t - l.at, top = LEAP[l.kind].peak;
-    r.grab = { kind: l.kind === "dive" ? "dive" : "jump", t: s - top };
-    if (s < top) this.reach(sim, e, r, l.kind === "dive" ? "dive" : "jump", Math.max(0.21, top - s));
+    if (m && /^ad(Side|Back)$/.test(r.doing) && m.down < 0.45 && r.through > 0.4) r.rise(true, e, 1.6);
+    if (!m || !has("auUp", "nfl")) return;
+    let man = this.airMen.get(e.id);
+    if (!man) this.airMen.set(e.id, (man = new AirMan(e.id, strHash(e.id) % 4)));
+    // The other man, if he is up there too.
+    const o = m.leap ? w.men.find((x) => x !== m && x.leap?.kind === "jump" && Math.hypot(x.x - m.x, x.y - m.y) < 0.6 * m.tall) : undefined, or = o && this.rigs.get(o.id);
+    // (A new jump: what touched him in the last one is over. The word "up" of a thumb between two steps never gets here.)
+    if (m.leap && !m.leap.from && !m.bumped && r.touchedOn && w.t - m.leap.at < 0.1) r.touchedOn = null;
+    man.step(r, m, w, this.airWords, dt, o && or ? { ...or.joints(), up: o.up } : null);
   }
   private reach(sim: PlaySim, e: Ent, r: Rig, look: string, left: number, sure = false) {
     if (r.taking && (r.taking.look === look || left < 0.2)) return;
@@ -3925,7 +3985,12 @@ export class Stage {
     const when = (r: Rig) => this.when(sim, r);
     const set = (id: string, slot: string) => (this.anims[id] ? (this.anims[id]![slot] ?? "") : undefined);
     if (ev.startsWith("oo:")) return this.dueled(sim, ev);
-    if (ev.startsWith("air:")) return this.jostled(sim, ev);
+    if (ev.startsWith("air:")) {
+      // (A landing after a bump is that drawing's: the man himself hears nothing of it.)
+      const theirs = this.jostled(sim, ev);
+      if (!theirs) this.airWords.push(ev.slice(4));
+      return theirs;
+    }
     if (ev.startsWith("snag:") && sim.oo) this.pressed = sim;
     // Arcade play (play/arcade.ts): the presses the older game doesn't have, with the moves the pack already holds.
     // (Which one, and what it runs on from: runner.ts.)
@@ -4383,20 +4448,22 @@ export class Stage {
   /** Move the camera toward where PlayField wants it. */
   aim(want: CamWant, dt: number, snap = false) {
     const c = this.cam;
-    const k = snap || !c.set ? 1 : dt * want.speed;
+    const k = snap || !c.set ? 1 : dt * (want.rate ?? want.speed), r = want.rate;
     c.set = true;
     // (A cut to another shot starts sharp.)
     if (snap) this.near = 0;
     c.fx = ease(c.fx, want.fx, k);
     c.fy = ease(c.fy, want.fy, k);
-    c.back = ease(c.back, want.back, snap ? 1 : dt * 2.6);
-    c.height = ease(c.height, want.height + (want.orbit === undefined ? (this.arena?.pile ?? 0) : 0), snap ? 1 : dt * 2.6);
-    c.ahead = ease(c.ahead, want.ahead, snap ? 1 : dt * 2.6);
+    c.back = ease(c.back, want.back, snap ? 1 : dt * (r ?? 2.6));
+    c.height = ease(c.height, want.height + (want.orbit === undefined ? (this.arena?.pile ?? 0) : 0), snap ? 1 : dt * (r ?? 2.6));
+    c.ahead = ease(c.ahead, want.ahead, snap ? 1 : dt * (r ?? 2.6));
     c.lift = ease(c.lift, want.lift, snap ? 1 : dt * 6);
     c.side = want.flip ? -1 : 1;
-    c.orbit = ease(c.orbit, want.orbit ?? 0, snap ? 1 : dt * 2.2);
+    // (Until it is all the way back.)
+    c.round = !!want.round || (c.round && Math.abs(c.orbit) > 0.002);
+    c.orbit = ease(c.orbit, want.orbit ?? 0, snap ? 1 : dt * (r ?? 2.2));
     c.pan = ease(c.pan, want.pan ?? 0.55, snap ? 1 : dt * 3);
-    c.lookUp = ease(c.lookUp, want.lookUp ?? 0, snap ? 1 : dt * 3);
+    c.lookUp = ease(c.lookUp, want.lookUp ?? 0, snap ? 1 : dt * (r ?? 3));
   }
 
   /** Which of a man's feet are on the grass in the picture: 1 the right, 2 the left; −1 = it doesn't say (for the sound). */
@@ -4511,7 +4578,8 @@ export class Stage {
     const sy = o.shake > 0.2 ? Math.cos(o.clock * 70) * o.shake * 0.03 : 0;
     this.camera.position.set(panX + sx + Math.sin(c.orbit) * c.back, c.height + sy, -(c.fy - c.side * Math.cos(c.orbit) * c.back));
     this.camera.up.set(0, 1, 0);
-    this.camera.lookAt(panX * 1.0, c.lookUp, -(c.fy + c.side * c.ahead));
+    if (c.round) this.camera.lookAt(panX - Math.sin(c.orbit) * c.ahead, c.lookUp, -(c.fy + c.side * Math.cos(c.orbit) * c.ahead));
+    else this.camera.lookAt(panX * 1.0, c.lookUp, -(c.fy + c.side * c.ahead));
     if (Math.abs(c.lift) > 0.5) this.camera.setViewOffset(this.w, this.h, 0, c.lift, this.w, this.h);
     else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
@@ -4693,10 +4761,12 @@ export class Stage {
       if (arcadeFootball() && /^wh/.test(rig.doing) && sim.phase === "live") [ox, oy] = pastHim(e.x - sim.qb.x, e.y - sim.qb.y, rig.through, (this.rigs.get(sim.qb.id)?.slid ?? 1) < 0);
       rig.nudge(ox, oy, dt);
       rig.lean2(this.leans.get(e.id));
-      if (sim.free) this.airborne(sim, e, rig);
+      if (sim.free) this.airborne(sim, e, rig, dt);
+      else if (rig.up || rig.toBall) (rig.up = 0), (rig.toBall = null);
       rig.update(e, sim, dt, o.clock, has, party && e.side === partySide && !this.real, this.laid.has(e.id));
     }
 
+    this.airWords.length = 0;
     // Ball.
     const b = sim.ball;
     let size = 1;
@@ -4727,6 +4797,9 @@ export class Stage {
     } else if (holder && sim.phase !== "pre" && sim.phase !== "motion") {
       // Caught in his hands first, then brought in.
       this.ball.position.copy(holder.hands).lerp(holder.hand, holder.gather);
+      // (Free football: out of the air and in to his chest, as his hands bring it.)
+      const his = sim.free && this.airMen.get(b.held!)?.ball();
+      if (his) this.ball.position.set(...his);
       if (this.real) this.ball.quaternion.slerp(holder.ballTurn, 1 - Math.exp(-dt * 22));
       else this.ball.rotation.set(0.3, holder.root.rotation.y, 0);
       size = this.real ? HELD : 1;
@@ -4743,10 +4816,14 @@ export class Stage {
       this.ballShadow.visible = false;
     } else if (sim.free?.ball && !b.held && sim.phase !== "pre") {
       // Free football: the ball is where it is, at the height it is.
+      // (Half as big again while it is up, so that the eye keeps it.)
+      size = 1.5;
       const f = sim.free.ball, flat = Math.hypot(f.vx, f.vy);
       this.loose = this.hop = null;
       this.fum = this.meet = null;
-      this.ball.position.set(f.x - HALF, Math.max(0.17 * PS, f.z), -f.y);
+      // (The last bit of its way into the hands that will have it: air-men.ts.)
+      const seen = this.airBall.step(sim.free, this.airMen.values(), dt)!;
+      this.ball.position.set(seen[0], Math.max(0.17 * PS, seen[1]), seen[2]);
       this.ball.rotation.order = "YXZ";
       this.ball.rotation.set(Math.atan2(f.vz, Math.max(2, flat)) * 0.8, -Math.atan2(f.vx, f.vy), this.spin);
       this.ballShadow.visible = true;
@@ -4868,8 +4945,12 @@ export class Stage {
         // (Career, as a receiver: only his own ring. Whether the others are open is the quarterback's business.)
         if (o.me && o.me !== sim.qb.id && r.id !== o.me) continue;
         const ring = sim.rings[r.id] ?? 1;
-        const R = 1.9 + (ring === 2 ? Math.sin(o.clock * 7) * 0.12 : 0);
-        if (ring === 2) this.ring(r.x, r.y, R * 0.95, RING_COL[ring], 0.28, true);
+        // (The passer's windows: a man who has just won his cut. The ring bursts out for a beat and stays full while it is open.)
+        const won = ring === 2 ? sim.field?.cuts.get(r.id) : undefined;
+        const pop = won ? Math.max(0, 1 - (sim.t - won.at) / 0.3) : 0;
+        const R = 1.9 + (ring === 2 ? Math.sin(o.clock * 7) * 0.12 : 0) + (won ? 0.5 + pop * 1.6 : 0);
+        if (won) this.ring(r.x, r.y, R + 0.7 + pop, 0xffffff, 0.5 + pop * 0.45);
+        if (ring === 2) this.ring(r.x, r.y, R * 0.95, RING_COL[ring], won ? 0.5 : 0.28, true);
         this.ring(r.x, r.y, R, RING_COL[ring], ring === 0 ? 0.6 : 0.95);
       }
     }

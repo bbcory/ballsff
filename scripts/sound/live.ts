@@ -109,6 +109,16 @@ const DUEL = `(async () => { const M = window.__more = { said: [], heard: [] }; 
   setTimeout(() => (window.__wantTap = true), 4000);
   await window.__go(() => false, 6, "", each); clearInterval(t); })()`;
 if (only.includes("duel")) both.push(run(`${tag}-duel`, "go=career&pos=WR", DUEL, 50));
+// Free football's practice, played by a thumb that runs under the ball and jumps at about the right moment (now and then not quite).
+const AIR = `(async () => { const M = window.__more = { said: [], heard: [] }; let S0 = null, n = 0, off = 0.35, short = 0.35, had = 0; const now = () => +(performance.now() / 1000).toFixed(2);
+  const frame = (st, s) => { if (!s || !s.free || !s.me) return; const w = s.free, m = s.me, b = w.ball;
+    if (s !== S0) { S0 = s; [off, short] = (s.mode === "corner" ? [[0.42, 0], [0.28, 0], [0.35, 0]] : [[0.38, 0.35], [0.2, 1.2], [0.2, 1.2], [0.38, 0.35]])[n++ % (s.mode === "corner" ? 3 : 4)]; M.said.push([now(), "ball " + n + " " + s.kind]); const P = w.events.push; w.events.push = function (...a) { for (const e of a) M.said.push([now(), e]); return P.apply(this, a); }; }
+    if (!s.end) { if (!b) { if (s.mode === "corner") { const x = s.wr.x - m.x, y = s.wr.y + 2.2 - m.y, d = Math.hypot(x, y) || 1; s.run((x / d) * Math.min(1, d), (y / d) * Math.min(1, d)); } else s.run(0, 1); } else { const left = b.aim.t - w.t, dx = b.aim.x - m.x, dy = b.aim.y - short - m.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / Math.max(0.1, left) / m.top + 0.03);
+      if (!m.leap) s.run(d < 0.12 ? 0 : (dx / d) * k, d < 0.12 ? 0 : (dy / d) * k); if (left <= off && !s.__p) { s.__p = 1; s.press(s.kind === "low" ? "dive" : "jump"); } } }
+    for (; had < __heard.length; had++) { const c = __heard[had]; M.heard.push([+c.at.toFixed(2), c.id, +c.vol.toFixed(2), __snd.c ? __snd.c.state : "none"]); } };
+  window.__drawn = frame; setTimeout(() => (window.__wantTap = true), 500); })()`;
+if (only.includes("air")) for (const m of ["alone", "covered"]) both.push(run(`${tag}-air-${m}`, `go=air&mode=${m}`, AIR, 42));
+if (only.includes("lot")) for (const m of ["covered", "corner"]) both.push(run(`${tag}-lot-${m}`, `go=air&place=lot&mode=${m}`, AIR, 50));
 // The engine taken away in a real browser, twice: put to sleep behind the game's back, then closed. Is it heard again?
 const AWAY = `(async () => { const nap = (n) => new Promise((r) => setTimeout(r, n)); (async () => { for (;;) { const h = window.__hoop; if (h) h.human[0] = h.human[1] = false; await nap(200); } })();
   const M = window.__more = {}; const S = __snd; await nap(9000); let v = S.voices; await S.c.suspend(); await nap(6000); M.asleep = { state: S.c.state, voicesAfter: S.voices - v };
