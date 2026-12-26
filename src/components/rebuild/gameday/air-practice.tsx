@@ -138,8 +138,8 @@ export interface OneHooks {
   next(): { mode: AirMode; kind: Throw; level: number; side: 1 | -1 } | null;
   /** Where his balls start, and the ground he has, if not the practice's own. */
   los?: number | undefined;
-  /** Every ball of his comes so many seconds sooner than in the practice. */
-  sooner?: number | undefined;
+  /** Every ball of his comes so many seconds sooner than in the practice: one number, or one for each feel (the button for it is in here). */
+  sooner?: number | ((feel: Feel) => number) | undefined;
   room?: Room | undefined;
   /** Told in every picture from the ball's end on. */
   ended(s: { end: AirEnd | null; ran?: { td?: boolean } | null | undefined; ready?: boolean | undefined }): void;
@@ -208,7 +208,8 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     if (!one && was && k > 0 && m !== "corner" && was.mode !== "corner") return was.again(kind, { mode: m, level, soon: at(k + 1) === "covered" ? what(k + 1) : null, luck: set && makeRng(500 + (k % set.length)) });
     const play = ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!;
     sim.current = new AirPractice({ off, def, play, los: one?.los ?? practiceLos(), rng: makeRng(set ? 500 : freshSeed()) }, m, kind, asked?.side ?? (k % 2 ? 1 : -1), level, one?.room ?? room, !!flow || !!set);
-    if (one?.sooner) sim.current.sooner(one.sooner);
+    const sooner = typeof one?.sooner === "function" ? one.sooner(props.current.feel) : one?.sooner;
+    if (sooner) sim.current.sooner(sooner);
     if (was) sim.current.takes(was);
     sim.current.feel = props.current.feel;
     cut.current = true;
