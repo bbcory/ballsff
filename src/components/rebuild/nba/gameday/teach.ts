@@ -10,12 +10,13 @@ import { circles } from "@/lib/rebuild/nba/play/glass";
 import { canGlass } from "@/lib/rebuild/nba/play/stunts";
 import { glassSoon, type Act, type Role } from "./thumb";
 
-export type Lesson = "walk" | "shoot" | "guard" | "attack" | "cross" | "back" | "pass" | "call" | "cut" | "stay" | "steal" | "block" | "glass";
+export type Lesson = "walk" | "shoot" | "guard" | "take" | "attack" | "cross" | "back" | "pass" | "call" | "cut" | "stay" | "steal" | "block" | "glass";
 /** Four words at the most (but for the two that stay, STAYS), and how the drawn thumb goes. */
 export const LESSON: Record<Lesson, { say: string; go: "up" | "side" | "down" | "tap" | "round" }> = {
   walk: { say: "Drag here: walk", go: "side" },
   shoot: { say: "Hold. Let go when the bar is gold", go: "tap" },
   guard: { say: "Stay in front of him", go: "side" },
+  take: { say: "Tap STEAL when it's gold", go: "tap" },
   attack: { say: "Swipe up: attack", go: "up" },
   cross: { say: "Swipe sideways: crossover", go: "side" },
   back: { say: "Swipe down: step back", go: "down" },
@@ -41,8 +42,8 @@ const knows = (l: Learned, k: Lesson) => (l[k] ?? 0) >= (STAYS.includes(k) ? 1 :
 
 /** Park, once: his team is on fire and he is alone on his way in. Until he has done it, or been shown it three times. */
 export const glassTime = (s: HoopSim, me: Ent, l: Learned): boolean => !!s.park && s.park.clear !== false && onFire(s, me.team) && !l["glass"] && (l["saw_glass"] ?? 0) < 3 && (glassSoon(s, me) || circles(s, me));
-/** The ball can be taken from the man who has it, right now or in a moment. */
-export const within = (s: HoopSim, me: Ent): boolean => ((c) => c.steal > 0 && c.what === "strip")(cueFor(s, me));
+/** The ball can be taken from the man who has it, right now: STEAL is gold. */
+export const goldSteal = (s: HoopSim, me: Ent): boolean => ((c) => c.steal === 2 && c.what === "strip")(cueFor(s, me));
 /** What everybody has to know before anything else is said, in this order. */
 const FIRST: readonly Lesson[] = ["attack", "pass", "cross"];
 /** The lesson for this very moment, or null. `mark` = who a tap would go to. (One a possession at the most: thumb-help.tsx.) */
@@ -54,11 +55,12 @@ export function lessonFor(s: HoopSim, me: Ent, role: Role, l: Learned, mark: Ent
   // (In Park with teammates too: whoever only heard "attack" and "pass" there had no basket in his first minute.)
   if (alone || s.park) {
     if (!knows(l, "walk")) return "walk";
-    // The first time he defends: what wins, and once what the button is for, when the ball really is within reach (a tap at nothing is "TOO SOON").
+    // The first time he defends: what wins, then what to watch for. (Not "tap" in the moment the ball is within reach: that is 0.6 s, gold 0.4, over 30 games;
+    // whoever still has to read taps when it is gone, and gets "TOO SOON".)
     if (role === "def") {
       const h = s.ents[s.ball.holder];
-      if (!l["saw_guard"]) return h?.man === me.i ? "guard" : null;
-      if (!l["steal"] && !l["saw_steal"] && within(s, me)) return "steal";
+      if (!l["guard"]) return h?.man === me.i ? "guard" : null;
+      if (!l["take"] && (l["saw_take"] ?? 0) < 3 && h?.man === me.i && Math.hypot(h.x - me.x, h.y - me.y) < 9) return "take";
     }
     // (Not while he has to take it back: SHOOT is something else then.)
     if (!knows(l, "shoot")) return role === "ball" && s.ball.holder === me.i && me.act === "idle" && s.park?.clear !== false ? "shoot" : null;

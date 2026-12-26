@@ -4,7 +4,7 @@
  */
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { Ent, HoopSim, MoveKind } from "@/lib/rebuild/nba/play/sim";
-import { CALLED, glassTime, learn, LEFT, LESSON, lessonFor, readLearned, STAYS, TEACH, type Learned, type Lesson, within } from "./teach";
+import { CALLED, glassTime, learn, LEFT, LESSON, lessonFor, readLearned, STAYS, TEACH, type Learned, type Lesson, goldSteal } from "./teach";
 import type { Role } from "./thumb";
 
 interface Floor {
@@ -26,7 +26,7 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
   const spot = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState<Lesson | null>(null);
   const [name, setName] = useState<{ id: number; text: string } | null>(null);
-  const st = useRef<{ l: Learned | null; on: Lesson | null; until: number; rest: number; look: number; who: number; since: number; n: number; trip: string; near: number }>({ l: null, on: null, until: 0, rest: 0, look: 0, who: -1, since: 0, n: -1, trip: "", near: 0 });
+  const st = useRef<{ l: Learned | null; on: Lesson | null; until: number; rest: number; look: number; who: number; since: number; n: number; trip: string }>({ l: null, on: null, until: 0, rest: 0, look: 0, who: -1, since: 0, n: -1, trip: "" });
   // (Taken away, not only faded: with motion turned down there is no fade.)
   useEffect(() => {
     if (!name) return;
@@ -70,16 +70,23 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
         // (Not behind a card, a pause or the loading screen: the game has to be moving.)
         const going = q.n >= 0 && s.n > q.n;
         q.n = s.n;
-        if (teach && !going && q.on) stop(t, 1000);
+        // (A pause in the middle of it: what has to be said once is said again when it goes on.)
+        if (teach && !going && q.on) {
+          const again = STAYS.includes(q.on) || q.on === "guard" || q.on === "take";
+          stop(t, again ? 300 : 1000);
+          if (again) q.trip = "";
+        }
         if (teach && going) {
           q.l ??= readLearned();
           // (One new line a possession, whatever came of it; and it goes when the ball does.)
           const trip = `${s.trips} ${s.offTeam}`;
           const stays = !!q.on && STAYS.includes(q.on);
-          if (q.on === "steal" && within(s, me)) q.near = t;
-          // (Staying in front of him doesn't use up the turn: the ball may be within reach a moment later. Whoever taps when it is gone again gets nothing for it, so that line goes with it.)
-          if (q.on === "guard" && (t > q.until || (t > q.until - TEACH.showMs + 1500 && within(s, me)))) (stop(t, 0), (q.trip = ""));
-          else if (q.on === "steal" && s.park && t > q.near + 700) stop(t);
+          // (Said once means read once: it counts from when it has stood there long enough.)
+          if (q.on === "guard" && !q.l["guard"] && t > q.until - TEACH.showMs + 1200) (learn("guard"), (q.l = readLearned()));
+          // (And this one from when it has been gold while he had it before his eyes.)
+          if (q.on === "take" && !q.l["take"] && t > q.until - TEACH.showMs + 900 && goldSteal(s, me)) (learn("take"), (q.l = readLearned()));
+          // (Staying in front of him doesn't use up the turn: what to do there comes right after it.)
+          if (q.on === "guard" && t > q.until - TEACH.showMs + 2200) (stop(t, 0), (q.trip = ""));
           else if (q.on && !stays && (t > q.until || trip !== q.trip || b.state !== "held")) stop(t);
           // (SHOOT is only his while he has the ball; it is said again the next time. While he holds it stays: the bar is only there then.)
           else if (q.on === "shoot" && b.state === "held" && !(b.holder === me.i && me.act !== "idle") && lessonFor(s, me, role, q.l, null) !== "shoot") (stop(t, 300), (q.trip = ""));
@@ -91,11 +98,10 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
               q.on = k;
               q.trip = trip;
               q.until = t + TEACH.showMs;
-              q.near = t;
               q.l[`saw_${k}`] = learn(`saw_${k}`);
               setNow(k);
             }
-          } else if (q.on && !stays && (role === "def") !== ["stay", "steal", "block", "guard"].includes(q.on)) stop(t, 1500);
+          } else if (q.on && !stays && (role === "def") !== ["stay", "steal", "block", "guard", "take"].includes(q.on)) stop(t, 1500);
         }
       }
       const m = q.who >= 0 ? s.ents[q.who] : null;
