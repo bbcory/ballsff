@@ -126,14 +126,15 @@ export const NEAR: readonly FullPerson[] = [
     id: "city-renata", from: "nurse", name: "Renata", age: 45, doing: "Tells it again", story: "The nurse from the night shift. Has seen everything, and can tell it so that you laugh.",
     size: 0.89,
     look: {
-      skin: "#9a6845", build: { ...HERS.build, waist: 0.92, legs: 0.92 },
+      skin: "#9a6845", build: { ...HERS.build, shoulders: 0.76, waist: 0.88, legs: 0.88 },
       hero: {
-        head: "a", face: { ...HERS.face, smile: 0.3, open: -0.35, cheeks: 0.2 }, frame: "lean", flesh: { seat: 0.35, guns: -0.6 },
-        hair: { style: "locbun", color: "#15110f" }, beard: { style: "none", color: "#15110f" }, brow: { style: 5, color: "#15110f" }, eye: "#2a1509", marks: { blush: 0.2 },
+        head: "a", face: { ...HERS.face, smile: 0.3, open: -0.1, lids: -0.4, eyea: -0.35, browa: -0.4, cheeks: 0.3 }, frame: "lean", flesh: { seat: 0.35, guns: -0.6 },
+        hair: { style: "locbun", color: "#15110f" }, beard: { style: "none", color: "#15110f" }, brow: { style: 7, color: "#15110f" }, eye: "#2a1509", marks: { blush: 0.2 },
       },
     },
     day: NURSE, night: { ...NURSE, top: "zipped", topA: CREAM, topB: TEAL }, pose: "i_tall", holds: null, head: 1.1, hands: 0.8, feet: 0.84, close: 0.07, earrings: SUN,
-    reach: [[0.08, 0.755, 0.19], null], tilt: [0.16, -0.12, 0.1], laughs: true,
+    skirt: { color: TEAL, low: 0.485 },
+    reach: [[0.15, 0.73, 0.2], null], tilt: [0.16, -0.12, 0.1], laughs: true,
   },
   {
     id: "city-moe", from: "big-man", name: "Moe", age: 41, doing: "Laughs at everything", story: "Loudest laugh on the street. Never heard to say no, or to be on time.",
@@ -141,7 +142,7 @@ export const NEAR: readonly FullPerson[] = [
     look: {
       skin: "#7a4a33", build: { shoulders: 1.02, chest: 1.06, waist: 1.12, arms: 1, legs: 1, neck: 1.05 },
       hero: {
-        head: "n", face: { smile: 0.3, cheeks: 0.2, brow: -0.6, browy: 0.6, fold: 0.4, open: -0.7, eyea: -0.3 }, frame: "soft", flesh: { belly: 0.5 },
+        head: "n", face: { smile: 0.3, cheeks: 0.2, brow: -0.6, browy: 0.6, fold: 0.4, open: -0.6, eyea: -0.5, browa: -0.3 }, frame: "soft", flesh: { belly: 0.5 },
         hair: { style: "bald", color: "#15110f" }, beard: { style: "beard", color: "#241812" }, brow: { style: 6, color: "#15110f" }, eye: "#2a1509", marks: { blush: 0.3 },
       },
     },
@@ -154,8 +155,8 @@ export const NEAR: readonly FullPerson[] = [
     look: {
       skin: "#8d5a3c", build: HERS.build,
       hero: {
-        head: "a", face: { ...HERS.face, smile: 0.35, bones: 0.2, cheeks: 0.1, eyea: 0.2 }, frame: "lean", flesh: { seat: 0.35, guns: -0.6 },
-        hair: { style: "long", color: "#241812" }, beard: { style: "none", color: "#241812" }, brow: { style: 3, color: "#241812" }, eye: "#4a2a16", marks: {},
+        head: "a", face: { ...HERS.face, smile: 0.6, bones: 0.2, cheeks: 0.25, open: 0.4, lids: -0.5, eyea: -0.1, browa: -0.4 }, frame: "lean", flesh: { seat: 0.35, guns: -0.6 },
+        hair: { style: "long", color: "#241812" }, beard: { style: "none", color: "#241812" }, brow: { style: 7, color: "#241812" }, eye: "#4a2a16", marks: {},
       },
     },
     day: MOTHER, night: { ...MOTHER, top: "ltee", topA: DENIM, topB: CREAM, topX: "bars" }, pose: "i_tall", holds: "fish", head: 1.1, hands: 0.8, feet: 0.84, close: 0.09, skirt: { color: BRICK, low: 0.2 }, earrings: SUN,
