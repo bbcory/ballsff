@@ -421,8 +421,8 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   } else for (let i = 0; i < 26; i++) halos.push({ at: [-1900 + rnd() * 3600, 8 + rnd() * 70, -2700 - rnd() * 300], size: 9, kind: 2, c: c3(1.0, 0.75, 0.4) });
   if (night) {
     // The moon over the water, and stars that wink.
-    ball(MOON[0] * 6000, MOON[1] * 6000, MOON[2] * 6000, 150, col("#ffffff"), { glow: c3(2.3, 2.4, 2.5) }, 2);
-    halos.push({ at: [MOON[0] * 5900, MOON[1] * 5900, MOON[2] * 5900], size: 900, kind: 0, c: c3(0.16, 0.19, 0.26) });
+    ball(MOON[0] * 6000, MOON[1] * 6000, MOON[2] * 6000, 105, col("#ffffff"), { glow: c3(2.3, 2.4, 2.5) }, 2);
+    halos.push({ at: [MOON[0] * 5900, MOON[1] * 5900, MOON[2] * 5900], size: 520, kind: 0, c: c3(0.14, 0.17, 0.24) });
     for (let i = 0; i < 140; i++) {
       const [a, e] = [rnd() * TAU, 0.12 + rnd() * 1.2];
       halos.push({ at: [Math.cos(a) * Math.cos(e) * 5200, Math.sin(e) * 5200, Math.sin(a) * Math.cos(e) * 5200], size: 14 + rnd() * 16, kind: 2, c: c3(0.9, 0.95, 1.1) });

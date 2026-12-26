@@ -100,8 +100,8 @@ if (q.get("four") !== "0")
 // The camera: behind the player and a little above, down the street to the sea. Upright it stands further back and looks up more.
 const wide = W > Ht;
 const cam = new THREE.PerspectiveCamera(num("fov", wide ? 38 : 72), W / Ht, 0.5, 9000);
-cam.position.set(num("cx", wide ? 3.6 : 3.4), num("cy", wide ? 6.3 : 4.8), num("cz", wide ? 35 : 34));
-cam.lookAt(num("lx", wide ? -0.5 : -1.5), num("ly", wide ? 6.4 : 15), num("lz", -60));
+cam.position.set(num("cx", wide ? 3.6 : 0.4), num("cy", wide ? 6.3 : 4.8), num("cz", wide ? 35 : 37));
+cam.lookAt(num("lx", wide ? -0.5 : -1.5), num("ly", wide ? 6.4 : 31), num("lz", -60));
 
 const grade = night ? { cool: "-0.012, 0.0, 0.03", warm: "0.02, 0.008, -0.004", edge: "0.3, 0.34, 0.55", edgeK: 0.5, sat: 1.14, punch: 0.2 } : { cool: "0.0, 0.008, 0.028", warm: "0.03, 0.014, -0.012", edge: "0.62, 0.5, 0.5", edgeK: 0.32, sat: 1.12, punch: 0.16 };
 const picture = Picture.can(r) ? new Picture(4, finish(grade)) : null;
