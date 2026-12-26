@@ -27,7 +27,8 @@ const whole = (v: unknown, lo: number, hi: number): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
 const WORD = /^[A-Za-z0-9_-]{1,24}$/;
 const HEX = /^#[0-9a-f]{6}$/i;
-const word = (v: unknown) => (typeof v === "string" && (WORD.test(v) || HEX.test(v)) ? v : undefined);
+const word = (v: unknown) =>
+  typeof v === "string" && (WORD.test(v) || HEX.test(v)) ? v : undefined;
 
 /** His man, ready to be said. (His name travels with the room; his career stays at home.) */
 export function footOut(p: LotYou): FootCard {
@@ -68,7 +69,8 @@ function cleanLook(v: unknown): CareerLook | undefined {
     const h = obj(out[k]);
     return !!h && typeof h["style"] === "string" && typeof h["color"] === "string";
   };
-  if (!has("skin", "string") || !HEX.test(out["skin"] as string) || !has("head", "string")) return undefined;
+  if (!has("skin", "string") || !HEX.test(out["skin"] as string) || !has("head", "string"))
+    return undefined;
   if (!has("face", "object") || !styled("hair") || !styled("beard")) return undefined;
   if (!has("shape", "object") || !has("tattoos", "object")) return undefined;
   return out as unknown as CareerLook;

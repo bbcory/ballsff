@@ -392,9 +392,19 @@ describe("the room before a game", () => {
   });
   it("football: the start names the player each person brought, and both phones hold the very same ones", () => {
     const line = new PretendLine(makeRng(4), { ms: 75, lost: 0.1 });
-    const cards = [{ j: "7", a: { spd: 90 } }, { j: "88", a: { spd: 81 } }];
+    const cards = [
+      { j: "7", a: { spd: 90 } },
+      { j: "88", a: { spd: 81 } },
+    ];
     const rooms = [0, 1].map(
-      (k) => new ParkRoom({ wire: line.wire(k), code: "HOOPS", me: { id: `id${k}`, name: `P${k}`, card: cards[k] }, make: k === 0, foe: "lot-night" }),
+      (k) =>
+        new ParkRoom({
+          wire: line.wire(k),
+          code: "HOOPS",
+          me: { id: `id${k}`, name: `P${k}`, card: cards[k] },
+          make: k === 0,
+          foe: "lot-night",
+        }),
     );
     let now = 0;
     const run = (seconds: number) => {
@@ -404,7 +414,8 @@ describe("the room before a game", () => {
       }
     };
     run(6);
-    const marks = (r: ParkRoom) => [0, 1].map((side) => cardMark(r.state().members.find((m) => (m.side ?? 0) === side)?.card));
+    const marks = (r: ParkRoom) =>
+      [0, 1].map((side) => cardMark(r.state().members.find((m) => (m.side ?? 0) === side)?.card));
     expect(marks(rooms[0]!)).toEqual([cardMark(cards[0]), cardMark(cards[1])]);
     expect(marks(rooms[1]!)).toEqual(marks(rooms[0]!));
     expect(marks(rooms[0]!).every((m) => m > 0)).toBe(true);

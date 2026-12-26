@@ -139,7 +139,7 @@ function cleanCard(v: unknown): { tag: string; card: unknown } | null {
  */
 export const cardMark = (v: unknown): number => {
   const c = cleanCard(v);
-  return c ? (parseInt(c.tag, 36) >>> 1) || 1 : 0;
+  return c ? parseInt(c.tag, 36) >>> 1 || 1 : 0;
 };
 const cleanName = (v: unknown): string =>
   (typeof v === "string"

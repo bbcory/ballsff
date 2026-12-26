@@ -94,7 +94,7 @@ export function record(team: string, seed: number, downs: number): SameDown[] {
       call([d.steps, "call", k, rng.pick(PLAYS), rng.next() < 0.5]);
     else if (p.stage === "try" && k >= 0 && rng.next() < 0.04)
       call([d.steps, "tryFor", k, rng.next() < 0.5 ? 1 : 2]);
-    else if (p.stage === "line" && k >= 0 && p.job[k] === "qb" && rng.next() < 0.03)
+    else if (p.stage === "line" && k >= 0 && p.job[k as 0 | 1] === "qb" && rng.next() < 0.03)
       call([d.steps, "snap", k]);
     else if (p.stage === "play")
       for (const s of [0, 1] as const) {

@@ -86,7 +86,13 @@ function Phones({ n }: { n: number }) {
 function footMan(name: string) {
   const p = stand();
   const sam = name === "Sam";
-  return { ...p, j: sam ? "88" : "7", ht: sam ? 77 : 71, wt: sam ? 228 : 188, a: { ...p.a, cth: p.a.cth + (sam ? 6 : -2), spd: p.a.spd + (sam ? -3 : 5) } };
+  return {
+    ...p,
+    j: sam ? "88" : "7",
+    ht: sam ? 77 : 71,
+    wt: sam ? 228 : 188,
+    a: { ...p.a, cth: (p.a.cth ?? 0) + (sam ? 6 : -2), spd: (p.a.spd ?? 0) + (sam ? -3 : 5) },
+  };
 }
 
 function Page() {

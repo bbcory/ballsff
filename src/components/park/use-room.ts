@@ -20,7 +20,10 @@ import {
   shownNames,
   type Go,
   type Member,
-  type RoomState, cardMark, FOOT_ROOM } from "@/lib/park/net/room";
+  type RoomState,
+  cardMark,
+  FOOT_ROOM,
+} from "@/lib/park/net/room";
 import type { Wire } from "@/lib/park/net/types";
 
 export type ParkWire = Wire & { close: () => void };

@@ -306,7 +306,11 @@ function FootGameOn({
     // on both phones (both check the same words).
     const first = () => (marks[0] ? footIn(cards[0], "you", names[0]) : null) ?? undefined;
     const other = () =>
-      (marks[1] ? footIn(cards[1], "guest", names[1]) : null) ?? { ...crew("Guest", 5)[4]!, id: "guest", n: names[1] };
+      (marks[1] ? footIn(cards[1], "guest", names[1]) : null) ?? {
+        ...crew("Guest", 5)[4]!,
+        id: "guest",
+        n: names[1],
+      };
     const id = footballTeam(team).id;
     return new ParkPhone({
       room: `${code}-${seed}`,

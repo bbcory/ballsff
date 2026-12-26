@@ -14,7 +14,14 @@ const LOOK = {
 };
 const mine = () => {
   const p = stand();
-  return { ...p, j: "17", ht: 74, wt: 205, a: { ...p.a, cth: p.a.cth + 6, spd: p.a.spd - 3 }, look: LOOK };
+  return {
+    ...p,
+    j: "17",
+    ht: 74,
+    wt: 205,
+    a: { ...p.a, cth: (p.a.cth ?? 0) + 6, spd: (p.a.spd ?? 0) - 3 },
+    look: LOOK,
+  };
 };
 
 describe("a person's own football player over the line", () => {
@@ -56,7 +63,13 @@ describe("a person's own football player over the line", () => {
     const got = footIn(
       {
         ...footOut(mine() as never),
-        look: { ...LOOK, hair: { style: "fade", color: "#111111", tips: "javascript:alert(1)" }, face: { jaw: 50 }, "bad key": 1, deep: { a: { b: 1 } } },
+        look: {
+          ...LOOK,
+          hair: { style: "fade", color: "#111111", tips: "javascript:alert(1)" },
+          face: { jaw: 50 },
+          "bad key": 1,
+          deep: { a: { b: 1 } },
+        },
       },
       "guest",
       "Sam",
