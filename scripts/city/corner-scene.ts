@@ -472,11 +472,11 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   stand(-15.4, 0.5, -36, 0.15, night ? "#5d6673" : "#f0b84a", "#27324f", 0, 0.97);
   stand(24.7, 0.5, -52, R, "#f3e6cc", "#3c4466", 2, 1.02);
   stand(24.6, 0.5, -24.5, R, "#e7a79a", "#27324f", 2, 0.9);
-  stand(-18, 0.5, -106, 1.2, "#e8735a", "#3a3a4a", 0, 0.95, { far: true });
-  stand(-16, 0.5, -104.5, -1.8, "#f3e6cc", "#27324f", 0, 1.0, { far: true });
-  stand(15, 0.5, -98, -0.6, "#1f8f95", "#d8c39a", 0, 0.96, { far: true });
-  stand(17.5, 0.5, -99, 2.6, "#f0b84a", "#3c4466", 0, 0.9, { far: true });
-  stand(-5, 0.5, -196, 0.4, "#f4f4f0", "#4a6f9e", 0, 0.96, { far: true });
+  stand(-18, 0.5, -106, 1.2, "#e8735a", "#3a3a4a", 0, 0.95);
+  stand(-16, 0.5, -104.5, -1.8, "#f3e6cc", "#27324f", 0, 1.0);
+  stand(15, 0.5, -98, -0.6, "#1f8f95", "#d8c39a", 0, 0.96);
+  stand(17.5, 0.5, -99, 2.6, "#f0b84a", "#3c4466", 0, 0.9);
+  stand(-5, 0.5, -196, 0.4, "#f4f4f0", "#4a6f9e", 0, 0.96);
   // The dog: a small tan one, on a lead.
   const tan = col("#c9925a");
   box(-17.9, -17.2, 1.25, 2.0, -34.2, -32.4, tan);
@@ -491,7 +491,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   const mx = (cx0 + cx1) / 2;
   const TEAMS = [col("#f08a2c"), col("#f4f4f0")];
   [[-3, cz0 + 13, 0.3, 0], [4, cz0 + 16, -0.5, 1], [-11, cz0 + 21, 0.9, 1], [9, cz0 + 25, -0.9, 0], [-1, cz0 + 28, 0.1, 1], [13, cz0 + 12, -1.2, 0]].forEach(([dx, z, turn, team], i) => {
-    game.push({ x: mx + dx!, y: 0, z: z!, turn: Math.PI + turn!, shirt: TEAMS[team!]!, legs: col(team ? "#27324f" : "#20242c"), k: 0.7 + (i % 3) * 0.15, pose: 0, size: 1.04 + (i % 3) * 0.04, far: true });
+    game.push({ x: mx + dx!, y: 0, z: z!, turn: Math.PI + turn!, shirt: TEAMS[team!]!, legs: col(team ? "#27324f" : "#20242c"), k: 0.7 + (i % 3) * 0.15, pose: 0, size: 1.04 + (i % 3) * 0.04 });
     casters.push({ pole: [mx + dx!, z!], h: 6, r: 0.8 });
   });
   stand(28.2, 0.5, -38, R, "#f08a2c", "#20242c", 1, 1.0);
