@@ -13,7 +13,7 @@ import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { faces } from "./corner-paint";
 import { corner, shadowOf } from "./corner-scene";
 import { loadFull, person } from "./full";
-import { FULL } from "./people";
+import { FULL, NEAR } from "./people";
 
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
@@ -82,7 +82,7 @@ if (q.get("four") !== "0")
     const where = place.spots;
     // (The two furthest off take the lightest build.)
     const far: Record<string, 1 | 2> = { "city-amos": 2, "city-dad": 2 };
-    for (const p of FULL) {
+    for (const p of [...FULL, ...NEAR]) {
       const spot = where[p.id];
       if (!spot) continue;
       const one = person(p, night, false, far[p.id] ?? 1);

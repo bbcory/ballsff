@@ -464,7 +464,6 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
     if (!f.pose.startsWith("sit")) casters.push({ pole: [x, z], h: 5.6 * f.size, r: 0.75 });
   }
   // More of the street: a friend who talks with his hands, somebody out with the dog, people on the far corner.
-  stand(-15.4, 0.5, -36, 0.15, night ? "#5d6673" : "#f0b84a", "#27324f", 0, 0.97);
   stand(24.7, 0.5, -52, R, "#f3e6cc", "#3c4466", 2, 1.02);
   stand(24.6, 0.5, -24.5, R, "#e7a79a", "#27324f", 2, 0.9);
   stand(-18, 0.5, -106, 1.2, "#e8735a", "#3a3a4a", 0, 0.95);
@@ -472,15 +471,6 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   stand(15, 0.5, -98, -0.6, "#1f8f95", "#d8c39a", 0, 0.96);
   stand(17.5, 0.5, -99, 2.6, "#f0b84a", "#3c4466", 0, 0.9);
   stand(-5, 0.5, -196, 0.4, "#f4f4f0", "#4a6f9e", 0, 0.96);
-  // The dog: a small tan one, on a lead.
-  const tan = col("#c9925a");
-  box(-17.9, -17.2, 1.25, 2.0, -34.2, -32.4, tan);
-  box(-17.85, -17.25, 1.7, 2.5, -32.6, -31.7, tan);
-  box(-17.75, -17.35, 1.75, 2.05, -31.8, -31.3, col("#8a5a34"));
-  for (const z of [-34, -32.7]) for (const x of [-17.8, -17.4]) box(x, x + 0.18, 0.5, 1.3, z, z + 0.2, tan);
-  bar([-17.55, 1.9, -34.1], [-17.55, 2.7, -34.6], 0.06, tan);
-  bar([-17.5, 2.3, -32.6], [-15.9, 3.3, -35.6], 0.025, col("#c8423a"));
-  casters.push({ box: { x0: -17.9, x1: -17.2, z0: -34.2, z1: -31.6 }, h: 2.2, y0: 0.8, a: 0.8 });
   // The game: six on the court, two waiting on the bench.
   const game: Person[] = [];
   const mx = 33;
