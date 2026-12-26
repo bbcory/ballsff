@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { PARK_TEAMS } from "@/lib/park/game/teams";
 import { gymSides } from "@/lib/park/game/squad";
-import { apart, CLOSE, gameOutfits, gymOutfits, keepOutfit, myOutfit, sideOutfits } from "./mine";
+import { apart, CLOSE, fitName, gameOutfits, gymOutfits, keepFit, keepOutfit, myFits, myOutfit, sameOutfit, sideOutfits } from "./mine";
 import { SQUAD_NOW } from "./park-outfits";
 import type { Outfit } from "./wear";
 
@@ -21,6 +21,30 @@ describe("what you wear", () => {
   it("shrugs at anything else it finds there", () => {
     store.set("bb-park-outfit", '{"top":"cape"}');
     expect(myOutfit()).toEqual(start);
+  });
+  it("puts three outfits away under names, and what he wears stays what it was", () => {
+    expect(myFits()).toEqual([null, null, null]);
+    const a: Outfit = { ...start, top: "hoodie" };
+    keepFit(1, { name: "  Friday   night ", outfit: a });
+    expect(myFits()).toEqual([null, { name: "Friday night", outfit: a }, null]);
+    keepFit(1, { name: "", outfit: start });
+    keepFit(0, { name: "x".repeat(40), outfit: a });
+    expect(myFits().map((f) => f?.name ?? null)).toEqual(["x".repeat(16), "Fit 2", null]);
+    expect(myOutfit()).toEqual(start);
+    keepFit(0, null);
+    expect(myFits()[0]).toBeNull();
+    expect(fitName("\u{1F3C0}".repeat(20), 0)).toBe("\u{1F3C0}".repeat(16));
+  });
+  it("leaves a place empty when what is kept there is no outfit", () => {
+    for (const bad of ["nonsense", "{}", "[1, null, 3, 4]", '[{"name":"A"},{"name":"B","outfit":"{\\"top\\":\\"cape\\"}"},{"outfit":7}]']) {
+      store.set("bb-park-fits", bad);
+      expect(myFits(), bad).toEqual([null, null, null]);
+    }
+  });
+  it("knows the same clothes again in another order", () => {
+    const turned = Object.fromEntries(Object.entries(start).reverse()) as unknown as Outfit;
+    expect(sameOutfit(start, turned)).toBe(true);
+    expect(sameOutfit(start, { ...start, topA: "#2f6b4f" })).toBe(false);
   });
   it("dresses you, your side in your color, and all three of theirs", () => {
     const o = gameOutfits("rattlers", { ...start, topA: "#2f6b4f" }, "career-7");
