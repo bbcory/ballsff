@@ -3157,7 +3157,9 @@ export class Stage {
       // (What is left of a catch, a drop or a ball knocked away, on his feet: a moment of it, then he is off. A man on his knees gets up in his own time.)
       if (arcadeFootball() && this.over > 0.8 + (m.seed % 23) / 60 && !r.amble && /^(ct|sw|cv)/.test(r.doing) && r.doing !== "ctKneel" && !LAID_OUT.has(r.doing) && !/Dive|Slide/.test(r.doing)) r.quit();
       if (r.going && !r.amble && /^(cl|fr|gs)/.test(r.doing)) r.quit();
-      if (r.doing && !r.amble) return;
+      // (A big moment to be glad about: out of getting up and straight into it, as soon as he is on his feet.)
+      const eager = arcadeFootball() && r.mood === "stop" && !!r.moment && /^up/.test(r.doing) && r.through > 0.75 && r.upright;
+      if (r.doing && !r.amble && !eager) return;
       // (At the Lot: the man who made it, if he is still on his feet. There the next play comes in under two seconds: a man who has to get up first is not seen.)
       if (parkField() && !r.bragged && this.over > 0.3 && this.over < 1.2 && sim.result?.kind === "pass" && !sim.result.td && sim.result.target === e.id && e.pose !== "down") {
         r.bragged = true;
