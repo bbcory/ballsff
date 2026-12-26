@@ -15,6 +15,7 @@ import nba_lobs from "./nba-lobs";
 import nba_stars from "./nba-stars";
 import nba_cheer from "./nba-cheer";
 import nba_pregame from "./nba-pregame";
+import nba_street from "./nba-street";
 import nfl_stances from "./nfl-stances";
 import nfl_quarterback from "./nfl-quarterback";
 import nfl_runs from "./nfl-runs";
@@ -53,6 +54,7 @@ export const PACKS = {
   "nba-stars": nba_stars as Pack,
   "nba-cheer": nba_cheer as Pack,
   "nba-pregame": nba_pregame as Pack,
+  "nba-street": nba_street as Pack,
   "nfl-stances": nfl_stances as Pack,
   "nfl-quarterback": nfl_quarterback as Pack,
   "nfl-runs": nfl_runs as Pack,
