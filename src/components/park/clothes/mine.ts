@@ -1,0 +1,69 @@
+/**
+ * What you wear in Park, and what everybody has on in a game with you. Your outfit is kept on this phone until closets are saved for real
+ * (docs/park-data.md); whatever is in there comes back only through `readOutfit`.
+ */
+import { parkTeam } from "@/lib/park/game/teams";
+import { SQUAD_NOW } from "./park-outfits";
+import { TEAM_OUTFITS } from "./team-outfits";
+import { type Outfit, outfitText, readOutfit } from "./wear";
+
+const KEY = "bb-park-outfit";
+/** Yours, or the one you start with. */
+export function myOutfit(): Outfit {
+  try {
+    return readOutfit(window.localStorage.getItem(KEY) ?? undefined) ?? SQUAD_NOW["you"]!;
+  } catch {
+    return SQUAD_NOW["you"]!;
+  }
+}
+export function keepOutfit(o: Outfit): void {
+  try {
+    window.localStorage.setItem(KEY, outfitText(o));
+  } catch {
+    /* private mode: it lasts until the page is closed */
+  }
+}
+
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+/** How far apart two colors look, 0 to about 440. Under `CLOSE` you can't tell two men apart in a fast play. */
+export const apart = (a: string, b: string): number => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]!));
+export const CLOSE = 105;
+
+/**
+ * People on both teams: everybody in what they picked, but each side in one color on top, its first person's. When the two are too near each
+ * other, the second side turns its colors round. Somebody without an outfit gets one of the stand-ins.
+ */
+export function sideOutfits(ours: readonly { id: string; outfit?: Outfit | undefined }[], theirs: readonly { id: string; outfit?: Outfit | undefined }[]): Record<string, Outfit> {
+  const plain = [SQUAD_NOW["you"]!, SQUAD_NOW["mate1"]!, SQUAD_NOW["mate2"]!];
+  const lead = (s: typeof ours, other: string) => s.find((m) => m.outfit)?.outfit ?? { topA: other, topB: "#f8fafc" };
+  const a = lead(ours, "#1d4ed8").topA;
+  const b = lead(theirs, "#c22f2f");
+  const c = apart(b.topA, a) >= CLOSE ? b.topA : apart(b.topB, a) >= CLOSE ? b.topB : apart("#f4f4f2", a) >= CLOSE ? "#f4f4f2" : "#1b1e26";
+  const wear = (s: typeof ours, main: string) =>
+    s.map((m, i) => {
+      const o = m.outfit ?? plain[i % 3]!;
+      const second = [o.topB, o.topA, "#1b1e26", "#f4f4f2"].find((x) => apart(x, main) >= CLOSE)!;
+      return [m.id, { ...o, topA: main, topB: second }] as const;
+    });
+  return Object.fromEntries([...wear(ours, a), ...wear(theirs, c)]);
+}
+
+/**
+ * Everybody in a three on three. Your teammates wear your main color, so your side reads as one. When that is too near the other team's, they
+ * turn their two colors round for this game, the way a team has a second jersey.
+ */
+export function gameOutfits(foe: string, mine: Outfit, you = "you"): Record<string, Outfit | undefined> {
+  const t = parkTeam(foe);
+  const theirs = TEAM_OUTFITS[t.id];
+  const near = !!theirs && apart(theirs[0].topA, mine.topA) < CLOSE && apart(theirs[0].topB, mine.topA) > apart(theirs[0].topA, mine.topA);
+  const mates = (["mate1", "mate2"] as const).map((id) => {
+    const o = SQUAD_NOW[id]!;
+    const topB = apart(o.topB, mine.topA) < CLOSE ? "#1b1e26" : o.topB;
+    return [id, { ...o, topA: mine.topA, topB, ...(o.hat === "none" ? {} : { hatB: mine.topA }) }] as const;
+  });
+  return {
+    [you]: mine,
+    ...Object.fromEntries(mates),
+    ...Object.fromEntries(t.players.map((p, i) => [p.id, theirs && (near ? { ...theirs[i]!, topA: theirs[i]!.topB, topB: theirs[i]!.topA } : theirs[i])])),
+  };
+}
