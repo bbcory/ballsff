@@ -9,7 +9,7 @@
 import type { Cue } from "@/lib/rebuild/nba/play/arcade";
 import { GuestLink, HostLink, type Snap } from "@/lib/rebuild/nba/play/net";
 import { IN, topOf, type Ent, type Ev, type HoopSim } from "@/lib/rebuild/nba/play/sim";
-import { ParkGame, type ParkSave, type ParkSetup } from "@/lib/park/game/game";
+import { AWAY, ParkGame, type ParkSave, type ParkSetup } from "@/lib/park/game/game";
 import type { LinkCopy, LinkGame, LinkKit, Press } from "./types";
 
 export interface SquadPicture {
@@ -89,8 +89,13 @@ export class SquadGame implements LinkGame {
   seat(seat: number, person: boolean) {
     if (!this.over()) this.g.seat(seat, person);
   }
+  /** How many seats there are to light: the squad's, and with people on both teams the other team's (seats 3 to 5) too. */
+  private get seats(): number {
+    const away = this.setup.away?.seats.length ?? 0;
+    return away ? AWAY + away : this.setup.seats.length;
+  }
   private lights(): (Cue | null)[] {
-    return this.setup.seats.map((_, k) => this.g.cue(k));
+    return Array.from({ length: this.seats }, (_, k) => this.g.cue(k));
   }
   urgent() {
     const sim = this.g.sim;
@@ -102,7 +107,7 @@ export class SquadGame implements LinkGame {
       this.g.checking !== this.checked ||
       sim.phase !== this.phase ||
       sim.offTeam !== this.off ||
-      (lit.length > this.setup.seats.length - 1 && lit !== this.lit && sim.n - this.at >= 3);
+      (lit.length > this.seats - 1 && lit !== this.lit && sim.n - this.at >= 3);
     if (go) this.lit = lit;
     return go;
   }
@@ -158,7 +163,8 @@ export class SquadCopy implements LinkCopy {
     this.view = new ParkGame(setup);
     this.sim = this.view.sim;
     // On this phone the game's one player is always this seat's own man.
-    const mine = setup.squad[setup.seats[seat] ?? -1];
+    // (A seat of the other team, 3 to 5, is found by its own man in `apply`: the game's one player is a squad man.)
+    const mine = seat < AWAY ? setup.squad[setup.seats[seat] ?? -1] : undefined;
     if (this.sim.career && mine) this.sim.career.id = mine.id;
     this.link = new GuestLink(this.sim, 0);
   }

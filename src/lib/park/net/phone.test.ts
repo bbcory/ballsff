@@ -550,3 +550,50 @@ describe("a far phone's own man", () => {
     expect(c.checking).toBe(false);
   });
 });
+
+// ── people on both teams: one person a side, each on his own phone (a first, rough version) ──
+
+describe("people on both teams through the link", () => {
+  const versus = (seed: number, ms: number, lost: number) =>
+    new Table({
+      seed,
+      people: [0, 3],
+      bench: parkBench({
+        seed,
+        squad: testSquad(),
+        seats: [0],
+        foe: "sunday",
+        away: { squad: testSquad().map((p, k) => ({ ...p, id: `away${k}` })), seats: [0] },
+      }),
+      ms,
+      lost,
+    });
+
+  it("one person a side plays to 21 with both screens agreeing, at 75 ms and one message in twenty lost", () => {
+    const t = versus(33, 75, 0.05);
+    expect(t.run(1500)).toBe(true);
+    const r = t.results();
+    expect(r.map((x) => x.over)).toEqual([true, true]);
+    expect(new Set(r.map((x) => x.score.join("-"))).size).toBe(1);
+    expect(r.every((x) => !x.disputed)).toBe(true);
+    expect(Math.max(...r[0]!.score)).toBeGreaterThanOrEqual(21);
+    // Both people scored for their own team.
+    expect(r[0]!.score[0]).toBeGreaterThan(0);
+    expect(r[0]!.score[1]).toBeGreaterThan(0);
+    expect(t.wrong).toBe(0);
+  });
+
+  it("the phone running the game closes: the other team's phone takes over and the game is finished", () => {
+    const t = versus(34, 75, 0.05);
+    t.run(40);
+    const far = () => t.results().find((x) => x.seat === 3)!;
+    const before = far().score;
+    t.close(0);
+    expect(t.run(1500)).toBe(true);
+    const r = far();
+    expect(r.over).toBe(true);
+    expect(r.round).toBeGreaterThan(1);
+    expect(r.score[0]).toBeGreaterThanOrEqual(before[0]);
+    expect(r.score[1]).toBeGreaterThanOrEqual(before[1]);
+  });
+});

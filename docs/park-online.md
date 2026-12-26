@@ -176,6 +176,42 @@ If everybody else leaves, the last phone finishes the game against the computer 
 - a picture of the floor for a given seat, and a copy that can be overwritten with one
 - save the whole game as plain data, and load it again exactly
 
+## The way in: a game with friends (built Dec 25, admin only, not yet on a real phone)
+
+On the Park page: **With friends**. One person taps **Make a game** and gets five letters; the others tap **Join with a code**
+and type them. Everybody sees who is in. The one who made the game picks the computer team and starts. A spot nobody takes is
+the computer's. Try it with the steps in `docs/park-try.md`.
+
+- **No tables.** The room before a game is the phones talking to each other on a channel named after the code. The one who
+  made the game keeps the list and says it once a second; the others say "I'm here" once a second. A phone silent for
+  4 seconds is off the list; if the maker is silent for 6 seconds the room is closed for everybody. A code somebody else is
+  already using is noticed and a new one taken. Nothing is stored anywhere, so a room is gone when its maker leaves.
+- **Codes**: five letters, never I or O. Typing is tidied (small letters, spaces).
+- **During a game the room is silent** (nothing counted), and it comes back for "run it back".
+- **One line of text, never a freeze without a word** (`words.ts`): "Joining the game…", "Bad line. Catching up…" after
+  1 second without a picture, "No word from Sam's phone. Taking over in a moment…", "Sam's phone dropped. Your phone runs
+  the game now.", "Jo's phone dropped. The computer plays for them.", "Jo is back.".
+- **The check at the top** (the game now stops after every basket and at the start): the picture says a check is on, the far
+  phone's big button says CHECK, its own man is not led by the thumb during it, and the start and end of a check are sent
+  at once.
+- **The real wire** (`supabase-wire.ts`) has never been run against the service. It is checked against a stand-in that is
+  shaped like the service's own client: one channel a name, never hears itself, sends nothing before the service says it
+  has joined or while the line is down.
+- The look of these pages is being drawn by "Park: menu and outfits"; the plain ones here stand in until then.
+
+## People on both teams (first, rough version: one person a side)
+
+Seats 0 to 2 are the squad, seats 3 to 5 the other team. The game underneath knew one person's buttons for one team; the
+other team now has the same (one man at a time holds his team's buttons, the others are steered by their sticks), through one
+small hook in the game. A seat nobody is on is the computer's, on either team, at any moment.
+
+What stands: both people move and press with their own thumbs, a whole game is played, a person can leave and come back, a
+save carries who is on which seat, and the same inputs replay to the same score. Through the link: two phones, one a side.
+
+What does not stand yet: the extra rules the game gives its "one player" (how defenders pay attention to him, his hot hand)
+only exist for the squad's man, so the two sides are **not yet equal** and nothing about fairness has been measured. Six
+people, and a screen for the other team's phone, come after.
+
 ## Cheating
 A changed host phone can lie: no way of running the game on a phone prevents that. What limits it:
 

@@ -32,6 +32,11 @@ export interface ParkSetup {
   mates?: Brain;
   /** The arcade game's "knowing what is coming" rules for whoever defends in person. */
   read?: boolean;
+  /**
+   * People on the other team too: its three men, and which of them people play (seats 3, 4 and 5, in that order). Left out,
+   * the other team is the computer's team `foe`. (With it, `foe` only names the look, and both teams' computer men think alike.)
+   */
+  away?: { squad: PPlayer[]; seats: number[] };
   /** A game carried on from a save (another phone has taken over running it). */
   from?: ParkSave;
 }
@@ -56,25 +61,28 @@ export interface ParkSave {
 /** One recorded input: [step, seat, code, a, b]. Codes are the game's own (`IN`), and 20 = a seat is handed to the computer (a = 0) or back (1). */
 export type ParkInput = [number, number, number, number, number];
 export const SIT = 20;
+/** The first seat of the other team. */
+export const AWAY = 3;
 
 /** The options of the game underneath. */
 export function parkOptions(s: ParkSetup): SimOptions {
   const foe = parkTeam(s.foe);
   const ids = s.seats.map((k) => s.squad[k]!.id);
+  const ids1 = s.away ? s.away.seats.map((k) => s.away!.squad[k]!.id) : [];
   const from = s.from;
   return {
     seed: from ? (s.seed ^ from.n) >>> 0 : s.seed,
     // (Carried on: the score and the ball. "left" is the clock that never runs out here.)
     ...(from ? { start: { q: 1, left: 36000, score: [from.score[0], from.score[1]] as [number, number], fouls: [0, 0] as [number, number], off: from.off, pf: [[], []] as [number[], number[]], energy: [[], []] as [number[], number[]] } } : {}),
     off: [],
-    teams: [s.squad.slice(0, 3), foe.players],
+    teams: [s.squad.slice(0, 3), s.away ? s.away.squad.slice(0, 3) : foe.players],
     mode: "game",
     // (No clock: a "quarter" long enough that it never ends, and that nobody's legs go.)
     quarter: 600,
-    human: [ids.length > 0, false],
+    human: [ids.length > 0, ids1.length > 0],
     arcade: { plays: true, stunts: true, ...(s.read ? { read: true } : {}) },
-    ...(ids.length ? { career: { team: 0 as const, id: ids[0]!, chem: 75, trust: 40, key: 0, par: Math.max(0, 6 * (1 - foe.brain.adapt * 1.1)) } } : {}),
-    park: { to: s.to ?? 21, by: s.by ?? 2, ...(s.ones ? { ones: true } : {}), first: from ? from.off : (s.first ?? ((s.seed & 1) as 0 | 1)), brains: [s.mates ?? MATES, foe.brain], persons: ids },
+    ...(ids.length || ids1.length ? { career: { team: 0 as const, id: ids[0] ?? s.squad[0]!.id, chem: 75, trust: 40, key: 0, par: Math.max(0, 6 * (1 - foe.brain.adapt * 1.1)) } } : {}),
+    park: { to: s.to ?? 21, by: s.by ?? 2, ...(s.ones ? { ones: true } : {}), first: from ? from.off : (s.first ?? ((s.seed & 1) as 0 | 1)), brains: [s.mates ?? MATES, s.away ? (s.mates ?? MATES) : foe.brain], persons: ids, ...(ids1.length ? { persons1: ids1 } : {}) },
   };
 }
 
@@ -82,14 +90,20 @@ export class ParkGame {
   readonly sim: HoopSim;
   readonly foe: ParkTeam;
   readonly inputs: ParkInput[] = [];
-  /** Each seat: the man it plays, whether a person is on it, and where its stick points. */
-  private readonly seats: { id: string; on: boolean; x: number; y: number; called: number }[];
-  private lead = 0;
+  /** Each seat: its team and the man it plays, whether a person is on it, and where its stick points. Seats 0 to 2 are the squad's, 3 to 5 the other team's; a seat nobody has is null. */
+  private readonly seats: ({ team: 0 | 1; id: string; on: boolean; x: number; y: number; called: number } | null)[];
+  /** The seat that has each team's buttons. */
+  private readonly lead: [number, number] = [0, AWAY];
 
   constructor(readonly setup: ParkSetup) {
     this.foe = parkTeam(setup.foe);
     this.sim = new HoopSim(parkOptions(setup));
-    this.seats = setup.seats.map((k) => ({ id: setup.squad[k]!.id, on: true, x: 0, y: 0, called: -999 }));
+    this.seats = setup.seats.map((k) => ({ team: 0 as const, id: setup.squad[k]!.id, on: true, x: 0, y: 0, called: -999 }));
+    if (setup.away?.seats.length) {
+      while (this.seats.length < AWAY) this.seats.push(null);
+      for (const k of setup.away.seats) this.seats.push({ team: 1, id: setup.away.squad[k]!.id, on: true, x: 0, y: 0, called: -999 });
+      this.sim.park!.lead1 = this.seats[AWAY]!.id;
+    }
     // Carried on from a save: the seats nobody was on are still the computer's. (Not inputs: they are part of the setup.)
     setup.from?.on.forEach((on, k) => {
       const s = this.seats[k];
@@ -98,22 +112,34 @@ export class ParkGame {
       s.on = false;
       this.sim.park!.people.delete(me.i);
     });
-    if (this.seats.length && !this.seats.some((s) => s.on)) this.sim.seat(0, false);
-    else if (this.seats.length && !this.seats[0]!.on) this.route1();
+    for (const t of [0, 1] as const) {
+      const mine = this.of(t);
+      if (!mine.length) continue;
+      if (!mine.some((k) => this.seats[k]!.on)) this.sim.seat(t, false);
+      else if (!this.seats[mine[0]!]!.on) this.route1(t);
+    }
+  }
+  /** The seats of one team. */
+  private of(team: 0 | 1): number[] {
+    const ks: number[] = [];
+    this.seats.forEach((s, k) => {
+      if (s && s.team === team) ks.push(k);
+    });
+    return ks;
   }
 
   /** What a new host needs to carry this game on (`new ParkGame({ ...setup, from: save })`). Plain data, cheap, any time. */
   save(): ParkSave {
-    return { v: 1, n: this.sim.n, score: [this.sim.score[0], this.sim.score[1]], off: this.sim.offTeam, on: this.seats.map((s) => s.on) };
+    return { v: 1, n: this.sim.n, score: [this.sim.score[0], this.sim.score[1]], off: this.sim.offTeam, on: this.seats.map((s) => !!s && s.on) };
   }
   /** A game carried on from a save, on any machine. */
   static load(setup: ParkSetup, save: ParkSave): ParkGame {
     return new ParkGame({ ...setup, from: save });
   }
-  /** The first seat somebody is on gets the game's one-player controls. */
-  private route1() {
-    const k = this.seats.findIndex((s) => s.on);
-    if (k >= 0) this.lead0(k);
+  /** The first seat of this team somebody is on gets its buttons. */
+  private route1(team: 0 | 1) {
+    const k = this.of(team).find((x) => this.seats[x]!.on);
+    if (k !== undefined) this.lead0(k);
   }
 
   get over(): boolean {
@@ -126,7 +152,7 @@ export class ParkGame {
   /** The man a seat plays. */
   manOf(seat: number): Ent | null {
     const s = this.seats[seat];
-    return s ? (this.sim.ents.find((e) => e.team === 0 && e.pl.id === s.id) ?? null) : null;
+    return s ? (this.sim.ents.find((e) => e.team === s.team && e.pl.id === s.id) ?? null) : null;
   }
   /** What his two defense buttons should show right now. */
   cue(seat: number): Cue | null {
@@ -210,13 +236,14 @@ export class ParkGame {
     if (!s || sim.phase === "final") return;
     this.inputs.push(inp);
     const p = sim.park!;
+    const t = s.team;
     if (code === SIT) {
       s.on = a === 1;
       const me = this.manOf(seat);
       if (me) (s.on ? p.people.add(me.i) : (p.people.delete(me.i), p.sticks.delete(me.i)));
-      const any = this.seats.some((x) => x.on);
-      sim.seat(0, any);
-      if (any && !this.seats[this.lead]?.on) this.lead = -1;
+      const any = this.of(t).some((k) => this.seats[k]!.on);
+      sim.seat(t, any);
+      if (any && !this.seats[this.lead[t]]?.on) this.lead[t] = -1;
       this.route();
       return;
     }
@@ -228,7 +255,7 @@ export class ParkGame {
     }
     if (code === IN.stick) {
       [s.x, s.y] = [a / 127, b / 127];
-      if (seat === this.lead) sim.stick(0, s.x, s.y);
+      if (seat === this.lead[t]) sim.stick(t, s.x, s.y);
       else {
         const me = this.manOf(seat);
         if (me) p.sticks.set(me.i, [s.x, s.y]);
@@ -238,15 +265,15 @@ export class ParkGame {
     // A button: his seat has the game's one-player controls for it.
     if (code === IN.call && a === 0) s.called = sim.n;
     this.lead0(seat);
-    if (code === IN.shootDown) sim.shootDown(0);
-    else if (code === IN.shootUp) sim.shootUp(0, a);
-    else if (code === IN.pass) sim.pass(0, a);
-    else if (code === IN.move) sim.dribble(0, MOVES[a - 1], b);
-    else if (code === IN.contest) sim.contest(0);
-    else if (code === IN.steal) sim.steal(0);
-    else if (code === IN.swap) sim.swap(0);
-    else if (code === IN.call) sim.call(0, a);
-    else if (code === IN.seen) sim.seen(0, a);
+    if (code === IN.shootDown) sim.shootDown(t);
+    else if (code === IN.shootUp) sim.shootUp(t, a);
+    else if (code === IN.pass) sim.pass(t, a);
+    else if (code === IN.move) sim.dribble(t, MOVES[a - 1], b);
+    else if (code === IN.contest) sim.contest(t);
+    else if (code === IN.steal) sim.steal(t);
+    else if (code === IN.swap) sim.swap(t);
+    else if (code === IN.call) sim.call(t, a);
+    else if (code === IN.seen) sim.seen(t, a);
   }
 
   /** One step of the game. */
@@ -255,49 +282,56 @@ export class ParkGame {
     this.sim.step();
   }
 
-  /** Who is the lead right now: the seat on the ball, or guarding it, or who called for it; otherwise whoever it was. */
+  /** Who is each team's lead right now: the seat on the ball, or guarding it, or who called for it; otherwise whoever it was. */
   private route() {
     const sim = this.sim;
-    if (this.seats.length < 2) return;
     const h = sim.handler();
-    let want = -1;
-    this.seats.forEach((s, k) => {
-      if (!s.on || want >= 0) return;
-      const me = this.manOf(k);
-      if (me && h && (h === me || h.man === me.i)) want = k;
-    });
-    if (want < 0 && h && h.side === 0) {
-      // A teammate has it: whoever asked for it last is the one it is looking for.
-      let at = sim.n - CALL_FOR;
-      this.seats.forEach((s, k) => {
-        if (s.on && s.called > at) [at, want] = [s.called, k];
-      });
+    for (const t of [0, 1] as const) {
+      const mine = this.of(t);
+      if (mine.length < 2) continue;
+      let want = -1;
+      for (const k of mine) {
+        if (!this.seats[k]!.on || want >= 0) continue;
+        const me = this.manOf(k);
+        if (me && h && (h === me || h.man === me.i)) want = k;
+      }
+      if (want < 0 && h && h.side === 0) {
+        // A teammate has it: whoever asked for it last is the one it is looking for.
+        let at = sim.n - CALL_FOR;
+        for (const k of mine) {
+          const s = this.seats[k]!;
+          if (s.on && s.called > at) [at, want] = [s.called, k];
+        }
+      }
+      if (want < 0) want = this.seats[this.lead[t]]?.on ? this.lead[t] : (mine.find((k) => this.seats[k]!.on) ?? -1);
+      if (want >= 0) this.lead0(want);
     }
-    if (want < 0) want = this.seats[this.lead]?.on ? this.lead : this.seats.findIndex((s) => s.on);
-    if (want >= 0) this.lead0(want);
   }
   /** The finished (or unfinished) game's box score, as plain data. */
   final() {
     return this.sim.final();
   }
 
-  /** Hand the game's one-player controls to this seat. */
+  /** Hand his team's buttons to this seat. */
   private lead0(seat: number) {
     const sim = this.sim;
     const s = this.seats[seat];
-    if (!s || !s.on || !sim.career || (seat === this.lead && sim.career.id === s.id)) return;
+    if (!s || !s.on || !sim.career) return;
     const p = sim.park!;
-    const old = this.seats[this.lead];
-    const was = old ? this.manOf(this.lead) : null;
+    const t = s.team;
+    if (seat === this.lead[t] && (t === 0 ? sim.career.id : p.lead1) === s.id) return;
+    const old = this.seats[this.lead[t]];
+    const was = old ? this.manOf(this.lead[t]) : null;
     if (old && was && old.on) p.sticks.set(was.i, [old.x, old.y]);
-    this.lead = seat;
-    sim.career.id = s.id;
+    this.lead[t] = seat;
+    if (t === 0) sim.career.id = s.id;
+    else p.lead1 = s.id;
     const me = this.manOf(seat);
     if (me) p.sticks.delete(me.i);
     // (What the last lead asked his teammates for was his, not this man's.)
     if (sim.n - s.called >= CALL_FOR) sim.asked.ball = -999;
     sim.asked.screen = sim.asked.pick = -999;
-    sim.stick(0, s.x, s.y);
+    sim.stick(t, s.x, s.y);
   }
 
   /** Play a recorded game again from the start: the same game, step for step. */

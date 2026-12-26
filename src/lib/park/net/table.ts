@@ -11,7 +11,7 @@ import { WholeThumb, type Buttons, type DefStyle, type OffStyle } from "@/lib/re
 import { CT, rimDist } from "@/lib/rebuild/nba/play/court";
 import type { ArcadeRules } from "@/lib/rebuild/nba/play/arcade";
 import { IN, MOVES, type HoopSim, type PPlayer } from "@/lib/rebuild/nba/play/sim";
-import type { ParkSetup } from "@/lib/park/game/game";
+import { AWAY, type ParkSetup } from "@/lib/park/game/game";
 import { HoopCopy, HoopGame, hoopKit, manOf, teamOf } from "./hoop-kit";
 import { PretendLine } from "./line";
 import { SquadCopy, SquadGame, squadKit } from "./park-kit";
@@ -236,17 +236,15 @@ export function parkBench(
       const hosting = view instanceof SquadGame;
       const real = hosting ? view.g.sim : (view as SquadCopy).sim;
       const man = () => (hosting ? view.g.manOf(seat) : (view as SquadCopy).man());
-      // On the host's phone the game's "one player" is whoever has the lead; this thumb only ever looks at its own man.
-      const sim = hosting
-        ? (new Proxy(real, {
-            get: (t, k) =>
-              k === "me"
-                ? man
-                : typeof (t as never)[k] === "function"
-                  ? ((t as never)[k] as () => unknown).bind(t)
-                  : (t as never)[k],
-          }) as HoopSim)
-        : real;
+      // Whoever the game underneath calls its "one player", this thumb only ever looks at its own man.
+      const sim = new Proxy(real, {
+        get: (t, k) =>
+          k === "me"
+            ? man
+            : typeof (t as never)[k] === "function"
+              ? ((t as never)[k] as () => unknown).bind(t)
+              : (t as never)[k],
+      }) as HoopSim;
       const press = (code: number, a = 0, b = 0) => {
         if (!hosting) count();
         phone.press([code, a, b]);
@@ -270,7 +268,7 @@ export function parkBench(
         },
         call: (_, what) => press(IN.call, what),
       };
-      const inner = new WholeThumb(sim, 0, rng, off, def, hands);
+      const inner = new WholeThumb(sim, seat >= AWAY ? 1 : 0, rng, off, def, hands);
       return () => {
         const me = man();
         if (
