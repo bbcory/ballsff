@@ -1548,6 +1548,7 @@ export class Rig {
     if (this.rise || this.reached.lengthSq() > 0) this.root.position.add(this.reachOut(cx, dt));
     if (arcadeMoves()) this.root.position.add(this.standOff(e, cx, dt, snap));
     this.root.rotation.y = this.yaw;
+    if (arcadeMoves()) this.leanOut(e, cx, dt, snap);
     this.cos = Math.cos(this.yaw);
     this.sin = Math.sin(this.yaw);
 
@@ -3044,6 +3045,23 @@ export class Rig {
   /** Higher than the game has him, for a block. */
   private lifted = false;
   private carried = 0;
+  /** One on one: what he always does, with all of him (habits.ts). Only while he stands or slides, and gone before he does anything. */
+  private readonly leaned = { back: 0, side: 0, hop: 0, on: false };
+  private leanOut(e: Ent, cx: RigCtx, dt: number, snap: boolean) {
+    const [l, b] = [this.leaned, cx.habit];
+    if (!l.on && !(b && (b.back || b.side || b.toBall || b.hop))) return;
+    if (!l.on) (l.on = true), (this.root.rotation.order = "YXZ");
+    const free = !!b && !cx.dead && !e.shot && !e.down && e.jump <= 0 && e.mv <= 0 && e.act === "idle" && (cx.has || cx.onBall) && !this.rimHold;
+    const k = free ? 1 - smooth((Math.hypot(e.vx, e.vy) - 4) / 5) : 0;
+    const out = b?.toBall && cx.onBall ? b.toBall * clamp(this.toLocal(cx.ball, _bp1).x / 0.8, -1, 1) : 0;
+    const ease = snap ? 1 : 1 - Math.exp(-dt * (free ? 7 : 16));
+    l.back += (k * (b?.back ?? 0) - l.back) * ease;
+    l.side += (k * ((b?.side ?? 0) + out) - l.side) * ease;
+    l.hop += (k * (b?.hop ?? 0) - l.hop) * ease;
+    this.root.rotation.x = -l.back;
+    this.root.rotation.z = -l.side;
+    this.root.position.y += l.hop * Math.abs(Math.sin((cx.n ?? 0) * 0.13));
+  }
   private standOff(e: Ent, cx: RigCtx, dt: number, snap: boolean): THREE.Vector3 {
     // (Holding on to it, he hangs where he was: that has it in already.)
     if (snap || this.rimHold) return this.off.set(0, 0, 0);
@@ -3441,10 +3459,13 @@ export class Rig {
     // (Down off the glass with it, or up off the floor with it.)
     if (/^(k_pin|n_dive)/.test(this.ath?.playing ?? "")) return true;
     if ((cx.tell || cx.out) && e.act === "idle" && e.mv <= 0) return true;
+    if (this.shows(e, cx)) return true;
     const b = this.bit;
     if (b?.k === "stop") return b.t < 0.05 || (!!e.lock && b.t < 0.62);
     return b?.k === "show" && b.t < 0.3 && e.mv <= 0;
   }
+  /** One on one: he stands there with it in both hands, up where he is going to shoot it from (habits.ts). */
+  private shows = (e: Ent, cx: RigCtx) => !!cx.habit?.hold && cx.has && !cx.dead && e.act === "idle" && e.mv <= 0 && !e.shot && Math.hypot(e.vx, e.vy) < 2.5;
   /** Which way he faces the rim from here, as `yaw` has it. */
   private rimward(e: Ent, flip: boolean) {
     return Math.PI / 2 - Math.atan2(CT.rimY - e.y, CT.rimX - e.x) + (flip ? Math.PI : 0);
@@ -3482,6 +3503,13 @@ export class Rig {
     }
     if (b?.k === "stop" && b.t < 0.05) ath.play(ready<Move>("t_stop", "nba"), 0.72, { in: 0.06, out: 0.18, mirror: !right });
     else if (b?.k === "show" && b.t < 0.05) ath.play(ready<Move>(b.st === "go" ? "t_pumpgo" : "t_pump", "nba"), 0.4, { in: 0.09, out: 0.12, top: b.st !== "go", mirror: !right });
+    const up = cx.habit?.hold;
+    if (up && b?.k !== "stop" && this.shows(e, cx)) {
+      const id = ready<Move>(up[0], "nba");
+      if (ath.playing !== id) ath.play(id, 1, { hold: true, in: 0.2, out: 0.12, from: up[1], mirror: !right });
+      ath.seek(up[1] + 0.02 * Math.sin((cx.n ?? 0) * 0.09));
+      return true;
+    }
     const now = ath.playing;
     if (!now?.startsWith("t_")) return null;
     if (this.holding(e, cx)) return true;

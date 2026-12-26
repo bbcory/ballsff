@@ -5,35 +5,41 @@ import { bodyOf, habitBody } from "./habits";
 
 const me = oneMan(4).player;
 describe("one on one: his habit in his body", () => {
-  it("the first three can't be mixed up, and keep it all game", () => {
-    const seen = [1, 2, 3].map((n) => {
+  it("can't be mixed up, and he keeps it all game", () => {
+    const seen = (["shoots", "back", "reaches"] as const).map((habit) => {
+      const n = Array.from({ length: 24 }, (_, k) => k + 1).find((k) => oneMan(k).habit === habit)!;
       const game = new ParkGame(oneSetup({ ...me, id: "me" }, n, 5));
       const his = game.sim.ents.find((e) => e.team === 1)!, mine = game.sim.ents.find((e) => e.team === 0)!;
       const all = new Set<string>();
       for (let k = 0; k < 900; k++) {
         game.step();
         expect(habitBody(game.sim, mine)).toBeNull();
-        const b = habitBody(game.sim, his)!;
-        all.add(n === 2 ? `on ${b.guard}` : `with ${b.handle}`);
+        const b = habitBody(game.sim, his)!, has = game.sim.handler()?.i === his.i;
+        if (has === (habit === "shoots")) all.add(has ? `holds it ${b.hold?.[0]}` : `on him ${b.guard}`);
       }
       return [...all].sort();
     });
     // (Deacon only says it where he really gives room.)
-    expect(seen).toEqual([["with o_tall"], ["on gd_back", "on guard"], ["with o_jab"]]);
+    expect(seen).toEqual([["holds it t_pump"], ["on him guard", "on him i_hips"], ["on him gd_low"]]);
   });
   it("a man without a way of guarding of his own shows whether he is up on you or off you", () => {
-    expect(bodyOf("shoots", true, 7)!.guard).toBe("gd_back");
-    expect(bodyOf("shoots", false, 2.7)!.guard).toBe("gd_chest");
-    expect(bodyOf("back", true, 7)!.guard).toBe("gd_back");
-    expect(bodyOf(null, true, 7)).toBeNull();
+    expect(bodyOf("shoots", true, 7, false)!.guard).toBe("i_hips");
+    expect(bodyOf("shoots", false, 2.7, false)!.guard).toBe("gd_chest");
+    expect(bodyOf("back", true, 7, false)!.guard).toBe("i_hips");
+    expect(bodyOf(null, true, 7, false)).toBeNull();
     // Never room that isn't there, nor a wall he isn't.
-    expect(bodyOf("back", true, 3.5)!.guard).toBe("guard");
-    expect(bodyOf("up", false, 6)!.guard).toBe("guard");
+    expect(bodyOf("back", true, 3.5, false)).toEqual({ guard: "guard" });
+    expect(bodyOf("up", false, 6, false)).toEqual({ guard: "guard" });
   });
-  it("where nothing drawn says it, nothing is promised; left and right are hands", () => {
-    expect(bodyOf("shadesLeft", false, 2.7)).toEqual({ guard: "guard" });
-    expect(bodyOf("pulls", true, 7)).toEqual({ guard: "gd_back" });
-    expect(bodyOf("left", true, 7)!.hand).toBe(1);
-    expect(bodyOf("right", true, 7)!.hand).toBe(-1);
+  it("where nothing drawn says it, nothing is promised", () => {
+    expect(bodyOf("shadesLeft", false, 2.7, false)).toEqual({ guard: "guard" });
+    expect(bodyOf("pulls", true, 7, true)).toEqual({});
+    expect(bodyOf("back", true, 7, true)).toEqual({});
+  });
+  it("left and right are a hand and his weight, only with the ball", () => {
+    const [l, r] = [bodyOf("left", true, 7, true)!, bodyOf("right", true, 7, true)!];
+    expect([l.hand, r.hand]).toEqual([1, -1]);
+    expect(l.side! > 0 && r.side! < 0).toBe(true);
+    expect(bodyOf("left", true, 7, false)!.side).toBeUndefined();
   });
 });
