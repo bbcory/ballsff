@@ -42,6 +42,17 @@ describe("free football: the ball in the air", () => {
     expect(drop(0).held).toBeNull();
     expect(drop(null).held).toBeNull();
   });
+  it("every jump ends in one word: how good the snap was, or that there was nothing", () => {
+    expect(drop(0.36).events.some((e) => e === "hands:a:snap:2")).toBe(true);
+    const w = newAir([newMan(body("a", "o"))]);
+    leap(w, w.men[0]!, "jump");
+    for (let i = 0; i < 60; i++) stepAir(w);
+    expect(w.events).toEqual(["up:a:jump", "hands:a:nothing", "land:a:clean"]);
+  });
+  it("from a standstill he gets less high than on the run", () => {
+    const top = (vy: number) => { const m = newMan(body("a", "o")), w = newAir([m]); m.vy = vy; leap(w, m, "jump"); return m.leap!.top; };
+    expect(top(0) / top(8)).toBeCloseTo(LEAP.still, 2);
+  });
   it("two men up for it: the better timed one has it, on either side", () => {
     const two = () => [newMan(body("a", "o", 20, 0)), newMan(body("b", "d", 20.8, 0.2))];
     expect(drop(0.35, two(), 0.02).held).toBe("a");

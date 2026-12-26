@@ -14,8 +14,8 @@ export const THROWS: Record<Throw, { air: number; lead: number; high: number; ou
   deep: { air: 2, lead: 1, high: 1.35, out: 0, name: "Deep" },
   fade: { air: 1.75, lead: 0.92, high: 1.5, out: 1.6, name: "Fade" },
   shoulder: { air: 2.15, lead: 1.06, high: 1.05, out: 0.4, name: "Over the shoulder" },
-  short: { air: 1.35, lead: 0.5, high: 1.3, out: 0, name: "Short" },
-  low: { air: 1.05, lead: 0.98, high: 0.22, out: 0.6, name: "Low" },
+  short: { air: 1.55, lead: 0.5, high: 1.3, out: 0, name: "Short" },
+  low: { air: 1.3, lead: 1.12, high: 0.22, out: 0.6, name: "Low" },
   chest: { air: 1.05, lead: 0.96, high: 0.68, out: 0, name: "On his numbers" },
 };
 export const ORDER: readonly Throw[] = ["chest", "deep", "fade", "short", "low", "shoulder", "deep", "fade"];
@@ -82,7 +82,7 @@ export class AirPractice extends PlaySim {
     // The computer's receiver: up the field, then a change of mind or two.
     const turn = () => (rng.next() < 0.5 ? -1 : 1) * (0.35 + rng.next() * 0.7);
     this.route = [{ at: 0, way: 0 }, { at: 0.6 + rng.next() * 0.35, way: turn() }, { at: 1.15 + rng.next() * 0.3, way: kind === "short" ? Math.PI * 0.8 : turn() * 0.5 }];
-    this.throwAt0 = 1.05 + rng.next() * 0.25;
+    this.throwAt0 = (mode === "alone" ? 0.8 : 1.05) + rng.next() * 0.2;
     this.o.rng = rng;
   }
   private throwAt0: number;
