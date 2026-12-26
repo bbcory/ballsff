@@ -41,9 +41,12 @@ const KIND: Record<FootballKind | "receiver2" | "extra1" | "extra2", Partial<Rec
 const clamp = (v: number) => Math.max(40, Math.min(99, Math.round(v)));
 /**
  * How good each team's five are, as points on every rating of every man: fixed before the game like everything else about a team.
- * (Filled in from games where the person plays one man, scripts/park/lot-thumbs.ts.)
+ * Set so the eight fall in order for a person playing one man and nobody is out of reach (120 games a team, scripts/park/lot-thumbs.ts,
+ * docs: the shared note park-football-one-man-thumbs). A word's worth of speed turned out to be worth far more than a word's worth of
+ * hands or aim, so "the leans add up to nothing" did not make the teams equal: Last Bus was all but unbeatable. This is the mend until
+ * the leans themselves are weighed; it is not fine tuning, and it is measured again when the one-on-one play is in.
  */
-export const FORM: Record<string, number> = {};
+export const FORM: Record<string, number> = { night: 1, moving: 0, cold: 1, double: -3, bus: -3, cross: -1, fuse: -1, keys: 0 };
 /** For trying numbers out (scripts/park/lot-thumbs.ts): how much of a lean counts, and points on every rating of a team's men. */
 export const menTune: { lean: number; form: Record<string, number> } = { lean: 1, form: {} };
 
