@@ -2388,9 +2388,9 @@ export class PlaySim {
     d.jumpT = 0;
     let beat = 0;
     // (For the man who throws: the cut as he reads it, with this corner's habit. Won, the corner is beaten for as long as the window is open.)
-    let read = 0;
+    let [read, said] = [0, x];
     if (this.field) {
-      const fx = x + this.field.lean(d.id, e.y, this.t);
+      const fx = (said = x + this.field.lean(d.id, e.y, this.t));
       read = this.field.cut(e.id, d.id, fx > BREAK.big ? 2 : fx > BREAK.win ? 1 : fx > BREAK.even ? 0 : -1, this.t, this.o.rng.next());
     }
     if (x > BREAK.big) beat = 0.55 + Math.min(0.25, (x - BREAK.big) * 0.25);
@@ -2401,8 +2401,9 @@ export class PlaySim {
     // Won the break: he's in trail for a while, even after his feet are back under him.
     [d.trailT, d.trailD] = x > BREAK.big ? [BREAK.trailBig, 2.3] : x > BREAK.win ? [BREAK.trail, 1.4] : [0, 0];
     beat *= (0.6 + 0.4 * turn) * (1 - this.pk(d, "recover")) * (this.mine(d) ? 1 - COVER.back(this.mine(d)!) : 1);
-    if (x > BREAK.win) this.fire(e, "route");
-    else if (x <= BREAK.even) this.fire(d, "cover");
+    // (What is said about the cut is what the passer was shown of it.)
+    if (said > BREAK.win) this.fire(e, "route");
+    else if (said <= BREAK.even) this.fire(d, "cover");
     if (read > 0) [beat, d.trailT, d.trailD, d.jumpT] = [Math.max(beat, read), Math.max(d.trailT, BREAK.trail), Math.max(d.trailD, 1.4), 0];
     if (beat > d.beat) {
       d.beat = beat;
@@ -4289,7 +4290,7 @@ export class PlaySim {
     }
     // The ring's promise: a throw that's on him is worth at least what he was showing when it left.
     // (Only for a throw that gets there quickly. A ball that hangs for two seconds was let go on a guess.)
-    const promise = mine || sat ? 0 : air.place !== undefined ? (PLACED[place] as readonly [number, number])[contested ? 0 : 1] : dR > 1.6 ? 0 : (air.promise ?? 0) * clamp((2.3 - air.dur) / 0.4, 0, 1);
+    const promise = mine || sat ? 0 : air.place !== undefined ? Math.min((PLACED[place] as readonly [number, number])[contested ? 0 : 1], this.field ? (air.promise ?? 1) : 1) : dR > 1.6 ? 0 : (air.promise ?? 0) * clamp((2.3 - air.dur) / 0.4, 0, 1);
     p = Math.max(p, promise);
     if (way === 1 && contested) p += clamp(0.12 + (A(r.p, "cit", 68) - 75) * 0.005, 0.04, 0.24);
     if (way === 2) p -= (contested ? 0.16 : 0.03) * (perfect ? 0.5 : 1);

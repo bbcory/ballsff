@@ -137,7 +137,9 @@ export class DuelField {
    */
   ring(me: string, t: number, was: Ring, manned: boolean): Ring {
     const s = this.says(me, t);
-    return s === "open" ? 2 : s === "lost" ? 0 : manned || s === "late" ? (Math.min(was, 1) as Ring) : was;
+    // (One truth: green is his. Stared down, the ball is only one to fight for, and the ring says so.)
+    if (s === "open") return this.stared(me, t) ? 1 : 2;
+    return s === "lost" ? 0 : manned || s === "late" ? (Math.min(was, 1) as Ring) : was;
   }
   /** What the ball is worth as it leaves for him (`was`: what the sim would have given it). */
   promise(me: string, t: number, was: number, manned: boolean): number {
