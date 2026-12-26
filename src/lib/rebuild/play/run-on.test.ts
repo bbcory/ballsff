@@ -13,6 +13,7 @@ describe("the catch is his own, and he runs on with it (B and C)", () => {
       const [cut, straight, all] = (["good", "straight", "twice"] as const).map((c) => duel(f, 0.5, "good", c, 120).filter((d) => d.run)), td = (d: Duel) => d.run!.over === "touchdown";
       expect(cut!.length, f).toBeGreaterThan(70);
       expect([...cut!, ...straight!, ...all!].every((d) => d.run!.over !== null), f).toBe(true);
+      // (Most of these are over a corner who lies on his back.)
       expect(share(straight!, td), f).toBeLessThan(0.27);
       expect(share(cut!, td), f).toBeGreaterThan(0.33);
       expect(share(cut!, td), f).toBeLessThan(0.62);
@@ -100,6 +101,13 @@ describe("the catch is his own, and he runs on with it (B and C)", () => {
       const o = duel(f, 0.5, "good", "straight", 16, "alone").filter((d) => d.run);
       expect(o.length, f).toBeGreaterThan(12);
       expect(o.some((d) => d.run!.over === "tackled"), f).toBe(false);
+    }
+  });
+  it("every ball of ONE ON ONE is made in one place, and he has it 20 to 30 yards from the end zone, about", () => {
+    for (const f of ["B", "C"] as const) {
+      const far = duel(f, 0.5, "good", "straight", 120).filter((d) => d.run).map((d) => d.far).sort((a, b) => a - b);
+      expect(far[far.length >> 1], f).toBeGreaterThan(18);
+      expect(far[far.length >> 1], f).toBeLessThan(28);
     }
   });
 });
