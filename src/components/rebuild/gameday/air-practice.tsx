@@ -172,7 +172,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
           setRow(r.row);
           if (r.row > r.best) (r.best = r.row), setBest(r.best), props.current.flow?.onBest?.(r.best);
         }
-        if (s.end && s.t - s.endAt > 0.8) (tail = []), next(), (fresh = sim.current?.cut ?? true);
+        if (s.end && s.t - s.endAt > 0.8) (tail = []), next(), (fresh = sim.current?.anew ?? true);
       }
       const now2 = sim.current!;
       stage.aim(airShot(now2), dt, fresh);
