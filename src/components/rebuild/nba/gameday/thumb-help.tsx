@@ -2,7 +2,7 @@
  * Arcade basketball: everything on the screen that explains the right thumb. The ring at the feet of the man a tap goes to, one lesson
  * with a moving thumb, the name of the move he just made, and the same swipes as one small picture. What to say when: teach.ts.
  */
-import { forwardRef, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { Ent, HoopSim, MoveKind } from "@/lib/rebuild/nba/play/sim";
 import { CALLED, learn, LESSON, lessonFor, readLearned, TEACH, type Learned, type Lesson } from "./teach";
 import type { Role } from "./thumb";
@@ -26,6 +26,12 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
   const [now, setNow] = useState<Lesson | null>(null);
   const [name, setName] = useState<{ id: number; text: string } | null>(null);
   const st = useRef<{ l: Learned | null; on: Lesson | null; until: number; rest: number; look: number; who: number; since: number; n: number; trip: string }>({ l: null, on: null, until: 0, rest: 0, look: 0, who: -1, since: 0, n: -1, trip: "" });
+  // (Taken away, not only faded: with motion turned down there is no fade.)
+  useEffect(() => {
+    if (!name) return;
+    const t = setTimeout(() => setName(null), 1000);
+    return () => clearTimeout(t);
+  }, [name]);
   const stop = (t: number, rest = TEACH.restMs) => {
     st.current.on = null;
     st.current.rest = t + rest;
