@@ -476,3 +476,6 @@ Jump In stays behind the same gate as the rest of Rebuild; the mode's name in th
 
 ### Career football: honest recruiting, real gaps, backups (Dec 25, 2026)
 - College strengths spread 19 points worst to best (`league.ts`). A recruiting promise comes from the school's real room (`college.ts` `spotAt`, `promisedAt`, `holdPromise`), never from a random number. A deep backup only plays a decided game, played or simmed; a few snaps are graded as a few snaps. Details: `career/nfl/world/HANDOFF.md`, tests in `real.test.ts`.
+
+### Career football: his guys (Dec 25, 2026)
+- `career/nfl/world/guys.ts` follows teammates and the rival for the whole career (`WorldKit.guys`). Anything that makes a new college roster must call `seatGuys` after `collegeYear`, and anything that ends a college season must call `guysCollegeSeason` first, or his guys vanish from the roster or lose a year. His guys and rival enter the real draft class (the owner's call; CONTRACT.md "His guys").
