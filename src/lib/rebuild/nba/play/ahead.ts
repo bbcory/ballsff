@@ -29,6 +29,8 @@ export const AHEAD = {
   run: [6, 4],
   /** How far a beaten man is shouldered aside in a step (feet). */
   shoulder: 0.32,
+  /** The person's own man faces the new way this fast (radians a step): right round in 0.12 s. His legs are as in A (arcade.ts `round`). */
+  face: 0.44,
 } as const;
 
 /** Where the man on the ball guards him from: `old` is where he was a moment ago. */

@@ -566,6 +566,8 @@ export class Court3D {
   private tall: TallCamera | null = null;
   private flames: Flames | null = null;
   private trail: THREE.Mesh[] = [];
+  /** The last shot anybody let go of was a three (the park counts it as fewer points). */
+  private wasThree = false;
   private trailOn = 0;
   private punch = 0;
   /** The same without the shake: a jump shot has gone in. */
@@ -1278,6 +1280,8 @@ export class Court3D {
       rig.did = this.did;
       this.scene.add(rig.root, rig.blob);
       this.rigs[i] = rig;
+      // (A gesture after every three of his: feel.ts.)
+      rig.proud = true;
     });
     this.rigFor = key;
   }
@@ -1940,6 +1944,7 @@ export class Court3D {
     } else if (ev.k === "show") this.rigs[ev.e]?.showed(ev.n);
     else if (ev.k === "fire") this.lit = { team: ev.team, n: ev.n };
     else if (ev.k === "release") {
+      this.wasThree = ev.three;
       const hot = !!sim.ents[ev.e]?.hot;
       this.trailOn = (hot || (sim.arc ? sim.ball.fl?.perfect : ev.grade === "perfect")) && ev.kind !== "ft" ? 1 : 0;
       for (const t of this.trail) (t.material as THREE.MeshBasicMaterial).color.setHex(hot ? 0xff7a1a : 0x35e08a).multiplyScalar(this.picture ? (hot ? 3.2 : 1.9) : 1);
@@ -1957,7 +1962,8 @@ export class Court3D {
       // (His takeover came on with it: he makes something of that instead.)
       const beat = this.park(sim) && sim.ents[sim.ents[ev.e]?.man ?? -1];
       const says = beat ? talkOf(him, ev.n, Math.hypot(beat.x - sim.ents[ev.e]!.x, beat.y - sim.ents[ev.e]!.y)) : null;
-      if (this.comes?.i === ev.e) void 0;
+      if (this.wasThree && this.rigs[ev.e]?.dropped(ev.call ? ev.call === "perfect" : ev.grade === "perfect", him)) void 0;
+      else if (this.comes?.i === ev.e) void 0;
       else if (beat && says && has(says, "nba")) this.told = { i: ev.e, to: beat.i, n: ev.n, says };
       else if (!own && this.shared(sim, ev.e, ev.n, big ? 0.45 : 0.25, ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer")) void 0;
       else if (own || celebrates(ev.kind, ev.pts, ev.n, him, !!sim.arc?.rules.flow)) this.rigs[ev.e]?.act(own ?? (ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer"), undefined, own ? "own" : undefined, ev.n);
