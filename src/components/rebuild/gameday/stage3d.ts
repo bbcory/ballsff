@@ -3685,17 +3685,17 @@ export class Stage {
   private chased: PlaySim | null = null;
   /** A person's corner: what the receiver shows him before he goes. Off the line it is his head; on the way the head comes with its word (`dueled`), real or not, and
    *  only the real one has the hips after it. */
-  private told: { of: object } | null = null;
+  private leanTold: { of: object } | null = null;
   private tells(sim: PlaySim, r: Rig) {
     const oo = sim.oo!;
     if (!arcadeFootball() || sim.phase !== "live" || sim.result || r.taking || !has("dlHead", "nfl")) return;
-    if (!oo.line && sim.t >= oo.off.at - GUARD.lean && this.told?.of !== oo.off) {
-      this.told = { of: oo.off };
+    if (!oo.line && sim.t >= oo.off.at - GUARD.lean && this.leanTold?.of !== oo.off) {
+      this.leanTold = { of: oo.off };
       r.show("dlHead", { flip: oo.off.way > 0, top: true, in: 0.09, out: 0.2 });
     }
     const l = oo.lean;
-    if (l?.real && sim.t >= l.sinks && this.told?.of !== l) {
-      this.told = { of: l };
+    if (l?.real && sim.t >= l.sinks && this.leanTold?.of !== l) {
+      this.leanTold = { of: l };
       r.show("dlSink", { flip: l.way > 0, in: 0.1, out: 0.2 });
     }
   }

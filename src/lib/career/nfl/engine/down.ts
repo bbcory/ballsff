@@ -629,6 +629,8 @@ export function cpuQuarterback(sim: PlaySim, me: Ent, chem: number, fed = 0) {
   if (oo) {
     sim.eyes = me.id;
     if (duelWon(sim)) return void sim.throwTo(me.id, 0.2, [0, 0], me.y > 17 ? "lob" : me.y > 5 ? "touch" : "bullet");
+    // (Never in the middle of a read: what the corner is being shown he gets to answer. Only a man about to be hit can't wait.)
+    if (oo.guard && oo.lean && !oo.lean.answered && sim.pressure < 0.9) return;
     // (Against a person's corner he tries his man late even covered, now and then: it is his down.)
     if (oo.guard && sim.t > 2.5 && oo.stance.side + Math.round(oo.off.at * 100) % 3 !== 0) return void sim.throwTo(me.id, 0.2, [0, 0], me.y > 17 ? "lob" : "touch");
     if (sim.t < 3 && sim.pressure < 0.82) return;
