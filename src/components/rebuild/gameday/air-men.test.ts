@@ -58,6 +58,20 @@ describe("a man who goes up for it, as he is seen", () => {
     expect(jumpFor(6, 1.5, 1)).toEqual({ id: "auSide", flip: true });
     expect(jumpFor(6, 3, 1).id).toBe("auBack");
   });
+  it("never leaves him held in a catch: his legs are his once he has it, and one that nobody plays any more ends", () => {
+    const m = newMan({ id: "a", side: "o", tall: T, x: 20, y: 5, spd: 80, acc: 80, agi: 80, spring: 80, hands: 80, hold: 80 }), w = newAir([m]), man = new AirMan("a"), r = dummy();
+    let free = 0;
+    r.waist = () => void free++;
+    man.step(r, m, w);
+    // (Begun for a ball that was settled anew since: no plan knows of it.)
+    r.take("ctPin", "hands", false, false);
+    r.grab = { kind: "hands", t: 0.1 };
+    w.held = "a";
+    for (let i = 0; i < 30; i++) man.step(r, m, w);
+    expect(free).toBeGreaterThan(5);
+    for (let i = 0; i < 60; i++) man.step(r, m, w);
+    expect(r.did).toContain("quit");
+  });
   it("never jumps the same way twice running out of a run, wherever the ball is", () => {
     let was = "";
     for (let n = 0; n < 60; n++) {

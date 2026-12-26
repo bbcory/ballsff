@@ -169,6 +169,13 @@ export class AirMan {
     this.has = w.held === this.id ? this.has + dt : 0;
     if (bring && !paired) this.into3(m, bring);
     const c = (m as Man & { contact?: Contact | null }).contact ?? null, whole = !paired && this.catches(r, m, w, c, bring);
+    // Whatever catch he is in on his feet, by this plan or by one that has been settled anew since: he has it and wants on, and his legs are his at once, his arms bring it
+    // in; and it ends with the ball's clock, or when it isn't his. Nothing else would end it.
+    if (r.taking) {
+      const his = w.held === this.id;
+      if (his && (this.has > 0.3 || Math.hypot(m.vx, m.vy) > 1.8 || Math.hypot(...m.stick) > 0.15)) r.waist?.();
+      if (his ? this.has > 0.9 || (this.has > 0.1 && !r.grab) : !this.plan?.on) (r.grab = null), (this.plan = null), r.quit();
+    }
     this.hands(r, m, w, rising, other, dt, c, whole);
   }
   /** The way he is to be turned (map): two men up for one ball fit together only like that. */
@@ -279,11 +286,6 @@ export class AirMan {
       // (From the moment it is there this clock runs by itself.)
       if (p.on && left > 0) r.grab = { kind: "hands", t: -left };
       else if (p.on && r.grab && r.grab.t < 0) r.grab.t = 0.001 - left;
-    }
-    // He has it and wants on: his legs are his at once, his arms bring it in. And it ends with the ball's clock: nothing else would end it.
-    if (p.on && r.taking && this.has > 0) {
-      if (this.has > 0.3 || Math.hypot(m.vx, m.vy) > 1.8 || Math.hypot(...m.stick) > 0.15) r.waist?.();
-      if (!r.grab || this.has > 0.9) (r.grab = null), (this.plan = null), r.quit();
     }
     return p.on;
   }
