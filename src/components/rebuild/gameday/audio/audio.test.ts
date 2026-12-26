@@ -284,6 +284,16 @@ describe("basketball", () => {
       expect(at("cage", make(100, { pts: 3 }))[0]!.vol).toBeGreaterThan(
         at("cage", make(100, {}))[0]!.vol * 1.1,
       ));
+    it("from far out a perfect one is as strong as from near, an ordinary one isn't", () => {
+      const far = (call: string, near: number) => {
+        const ear = new HoopEar("cage", dice(4));
+        ear.see = () => ({ pan: 0, near });
+        ear.events(sim({ park: {} }), [make(100, { pts: 3, call }) as unknown as Ev]);
+        return ear.take()[0]!.vol;
+      };
+      expect(far("perfect", 0.6)).toBeCloseTo(far("perfect", 1), 5);
+      expect(far("jumper", 0.6)).toBeLessThan(far("jumper", 1) * 0.7);
+    });
     it("the fence goes wild only for a man put on the floor, whatever the game calls it", () => {
       expect(ids(at("cage", dunk(200)))).toEqual(["jam", "chainNet", "chainFence"]);
       expect(ids(at("cage", put(185, "stumble"), dunk(200)))).not.toContain("wild");

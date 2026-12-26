@@ -43,10 +43,13 @@ export class HoopEar extends Ear {
     return ev.grade === "perfect" && (this.let.get(ev.e) ?? 9) <= EXACT ? "perfect" : "jumper";
   }
   /** The ball going in, and who has something to say about it. */
-  private goes(ev: Extract<Ev, { k: "make" }>, hoop: Where | undefined) {
+  private goes(ev: Extract<Ev, { k: "make" }>, at: Where | undefined) {
     const chain = this.venue === "cage";
     const net = chain ? "chainNet" : "swish";
     const b = this.basket(ev);
+    // (What is rare is heard as if he stood under it: from far out, where a perfect three comes from, it would be the quietest of all.)
+    const least = b === "perfect" || b === "over" ? 1 : b === "dunk" ? 0.85 : 0;
+    const hoop = at && { pan: at.pan, near: Math.max(least, at.near) };
     const three = ev.pts === 3 ? 1.15 : 1;
     if (b === "layup") {
       this.say("glass", 0.16, hoop);
