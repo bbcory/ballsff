@@ -1504,6 +1504,9 @@ export class Court3D {
   }
   private landing: Landing | null = null;
   private trailAt = 0;
+  /** The park: a blocked shot on its way into the fence with fire behind it, and how fast it was going a step ago. */
+  private sent = false;
+  private flew: [number, number] = [0, 0];
   /** The park: his team is on fire. */
   private burning(sim: HoopSim, i: number) {
     const f = (sim.arc as { fire?: readonly number[] } | null | undefined)?.fire;
@@ -1687,6 +1690,10 @@ export class Court3D {
       if (home(ev.e)) a?.cheer(big ? 0.95 : 0.5);
     } else if (ev.k === "block") {
       this.punch = 0.7;
+      if (this.rigs[ev.by]?.wild && ev.how !== "pin") {
+        this.sent = true;
+        this.punch = 1.2;
+      }
       a?.shout("BLOCKED!", home(ev.by));
       if (home(ev.by)) a?.cheer(0.9);
       // (Told what it was, and to a man who was told he was going up for it: his own jump has the rest of it, and so has the man he did it to.)
@@ -1943,6 +1950,7 @@ export class Court3D {
       cx.stop = sim.phase === "live" ? sim.n : cx.stop;
       cx.n = sim.n;
       cx.park = !!this.park(sim);
+      this.rigs[i]!.wild = cx.park && (e.pl.a.blk >= 80 || this.burning(sim, i));
       const tell = sim.arc?.tell;
       // (A person's own move is on its way already: that one is its own picture.)
       cx.tell = tell && tell.e === i && tell.beat === undefined ? { k: tell.k, move: tell.move, x: flip ? -tell.dx : tell.dx, z: flip ? -tell.dy : tell.dy, t: tell.t, T: tell.T, n: tell.n } : null;
@@ -2010,10 +2018,29 @@ export class Court3D {
     this.ball.position.set(wbx, by, wbz);
     this.ball.rotation.x = this.spin;
     this.ballBlob.position.set(wbx, 0.03, wbz);
+    // (The park: a block that goes into the fence. The fence feels it.)
+    const fence = !!(this.park(sim) as { swat?: boolean } | null)?.swat;
+    if (fence && b.state === "loose") {
+      const turned = this.flew[0] * b.vx < -4 || this.flew[1] * b.vy < -4;
+      if (turned && Math.hypot(...this.flew) > 12 && (b.x < 5 || b.x > CT.w - 5 || b.y > 41)) {
+        this.fx.spawn("star", wbx, by, wbz, this.sent ? 0xffc23a : 0xffffff, 1.6, this.sent ? 11 : 6, 0.45, 1);
+        this.fx.spawn("glow", wbx, by, wbz, this.sent ? 0xff7a1a : 0xffffff, 2, this.sent ? 13 : 7, 0.5, 0.8);
+        this.punch = Math.max(this.punch, this.sent ? 1.6 : 0.8);
+        this.sent = false;
+      }
+      this.flew = [b.vx, b.vy];
+    } else {
+      this.flew = [0, 0];
+      if (b.state === "held" || b.state === "pass") this.sent = false;
+    }
     // (The park's own dunks leave a trail: off the ball, and off his feet.)
     this.trailAt += dt;
     if (this.trailAt > 0.022) {
       this.trailAt = 0;
+      if (this.sent && b.state === "loose") {
+        this.fx.spawn("glow", wbx, by, wbz, 0xffa31a, 2.4, 0.5, 0.5, 0.8);
+        this.fx.spawn("glow", wbx, by, wbz, 0xff5a1a, 1.4, 2.2, 0.32, 0.4);
+      }
       for (const r of this.rigs) {
         if (!r.burns) continue;
         const { x, y, z } = r.root.position;

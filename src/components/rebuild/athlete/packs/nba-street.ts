@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "5b0bcd1c",
-  bytes: 74505,
+  file: "9765f88c",
+  bytes: 77010,
   like: {
     o_beckon: "hset",
     o_where: "hset",
@@ -23,6 +23,7 @@ export default {
     e_stack: "e_clap",
     e_yap: "e_quiet",
     e_shoo: "e_quiet",
+    g_fence: "g_block",
     d_line: "d_glide",
     d_wild: "d_glide",
   },
