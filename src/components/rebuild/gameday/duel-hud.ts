@@ -3,6 +3,7 @@
  * the grass under him, the hands coming when he is square in your face, and one word when something was won or lost.
  */
 import type { PlaySim } from "@/lib/rebuild/play/sim";
+import { FIELD_W } from "@/lib/rebuild/play/design";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
 import type { CamWant } from "./stage3d";
 
@@ -16,19 +17,28 @@ const WHITE = "#ffffff", GOLD = "#ffd447", RED = "#ff5a4f", GREEN = "#5dff9b", I
 export const inDuel = (s: PlaySim | null | undefined): boolean => !!s?.oo && !s.result && (s.phase === "pre" || s.phase === "motion" || s.phase === "live" || (s.phase === "air" && s.ball.air?.to === s.oo.me));
 
 /** Close behind him, his man big in front of him; a little farther back and up when the ball is coming, so he sees where. */
+/**
+ * The camera stands a step to the side the field is wider on, looking across the two of them, so neither stands behind the other and his
+ * hips can be read: further round the closer they stand, less while the ball is up. (Park game's; one camera for career and Park.)
+ */
+const SIDE = { least: 0.42, near: 0.4, over: 1.4, reach: 6, air: 0.5, middle: FIELD_W / 2 };
+function swing(s: PlaySim, a: { x: number; y: number }, b: { x: number; y: number } | undefined): number {
+  const far = b ? Math.min(SIDE.reach, Math.hypot(a.x - b.x, a.y - b.y)) : SIDE.reach;
+  return (a.x < SIDE.middle ? 1 : -1) * (SIDE.least + SIDE.near * (1 - far / SIDE.reach)) * (s.phase === "air" ? SIDE.air : 1);
+}
 export function duelShot(s: PlaySim, wide: boolean): CamWant {
   if (s.oo!.guard) {
     // The corner: behind him, looking at the man he has and the passer past him. Whoever is deeper is the one the camera stays behind; never in the stands.
     const c = s.byId.get(s.oo!.foe)!, r = s.byId.get(s.oo!.me)!, up = s.phase === "air";
     const deep = Math.max(c.y, r.y), room = 113 - s.o.los - deep;
     const want = (wide ? 5.4 : 6.8) + (up ? 1.6 : 0), back = Math.max(3.2, Math.min(want, room));
-    return { fx: (c.x + r.x) / 2, fy: deep, back, height: (wide ? 2.7 : 3.5) + (up ? 0.9 : 0) + (want - back) * 0.6, ahead: 6, flip: true, lift: 0, speed: s.phase === "pre" ? 5 : 9, pan: 1 };
+    return { fx: (c.x + r.x) / 2, fy: deep, back, height: (wide ? 2.7 : 3.5) + (up ? 0.9 : 0) + (want - back) * 0.6 + (s.phase === "pre" || s.phase === "motion" ? SIDE.over : 0), ahead: 6, flip: true, lift: 0, speed: s.phase === "pre" ? 5 : 9, pan: 1, orbit: swing(s, c, r) };
   }
   const me = s.byId.get(s.oo!.me)!, foe = s.byId.get(s.oo!.foe), air = s.phase === "air";
   // (A man he has left behind him stays in the picture: his hips are what comes next.)
   const left = foe && s.phase === "live" ? Math.max(0, Math.min(4.2, me.y - foe.y + 1.6)) : 0;
   const [near, height] = air ? [wide ? 7.6 : 9, wide ? 3.6 : 4.6] : [wide ? 5.6 : 7, wide ? 2.7 : 3.5];
-  return { fx: me.x, fy: me.y, back: near + left, height: height + left * 0.28, ahead: air ? 7 : 6.5, flip: false, lift: 0, speed: s.phase === "pre" ? 5 : 9, pan: 1 };
+  return { fx: me.x, fy: me.y, back: near + left, height: height + left * 0.28, ahead: air ? 7 : 6.5, flip: false, lift: 0, speed: s.phase === "pre" ? 5 : 9, pan: 1, orbit: swing(s, me, foe) };
 }
 
 const WORD: Record<string, [string, string]> = { by: ["BY HIM", GREEN], jammed: ["HELD UP", RED], even: ["EVEN", WHITE], open: ["OPEN", GREEN], step: ["HALF A STEP", WHITE], covered: ["HE'S ON YOU", RED], trip: ["TOO SOON", RED] };
