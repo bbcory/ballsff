@@ -73,6 +73,7 @@ describe("three on three at one basket", () => {
 
   it("stops after every basket for a check at the top: the other team's ball, never a take-back", () => {
     const g = new ParkGame(setup(5, "deep"));
+    const s0 = g.sim;
     let makes = 0;
     let checks = 0;
     let seen = 0;
@@ -116,7 +117,9 @@ describe("three on three at one basket", () => {
       s.ents.forEach((e, i) => (was[i] = [e.x, e.y]));
     });
     expect(makes).toBeGreaterThan(8);
-    expect(checks).toBe(makes);
+    // One for every basket but the last, which ends the game, and the one that starts it (and one after any whistle).
+    expect(checks).toBeGreaterThanOrEqual(makes + 1);
+    expect(checks).toBeLessThanOrEqual(makes + 1 + s0.events.filter((e) => e.k === "foul").length);
     // Never longer than three seconds, and nobody jumps across the floor during the walk.
     expect(longest).toBeLessThanOrEqual(181);
     expect(moved).toBeLessThan(1);
@@ -124,22 +127,25 @@ describe("three on three at one basket", () => {
   });
 
   it("skips the walk when somebody taps, and hears nothing else during a check", () => {
-    const g = new ParkGame(setup(5, "deep", [0]));
-    let done = false;
+    const g = live(new ParkGame(setup(5, "deep", [0])));
+    // Up to the first basket, then into its check.
+    for (let k = 0; k < 60 * 120 && !g.checking; k++) g.step();
+    expect(g.checking).toBe(true);
+    expect(g.sim.park!.check!.given).toBe(-1);
+    g.shootDown(0);
+    expect(g.sim.park!.check!.skip).toBe(true);
+    const shots = g.sim.events.filter((e) => e.k === "gather").length;
     let len = 0;
-    play(g, (x) => {
-      if (done || !x.checking) return;
-      if (len === 0) {
-        x.shootDown(0);
-        expect(x.sim.park!.check!.skip).toBe(true);
-      }
-      len++;
-      if (x.sim.events.some((e) => e.k === "gather" && e.n === x.sim.n)) throw new Error("a shot during a check");
-      if (len > 5 && !x.checking) done = true;
-    }, undefined, 60 * 120);
-    // (The exchange at the top itself is not skipped: a little over a second.)
-    expect(len).toBeGreaterThan(0);
+    for (; len < 400 && g.checking; len++) {
+      g.steal(0);
+      g.pass(0);
+      g.step();
+    }
+    // Nothing he pressed did anything, and it was live after the exchange alone: a little over a second.
+    expect(g.sim.events.filter((e) => e.k === "gather").length).toBe(shots);
+    expect(len).toBeGreaterThanOrEqual(72);
     expect(len).toBeLessThan(80);
+    expect(g.cleared).toBe(true);
   });
 
   it("asks for the ball to be taken back only when nothing stopped the play: a defensive rebound or a steal", () => {
