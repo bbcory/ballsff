@@ -322,6 +322,10 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const [fin, setFin] = useState("");
   const [lab, setLab] = useState<{ big: string; top: string; low: string; cards: boolean } | null>(null);
   const [no3d, setNo3d] = useState(false);
+  // No court to show it on: whatever the screen has to say must be seen.
+  useEffect(() => {
+    if (no3d || failed) introRef.current.drop();
+  }, [no3d, failed]);
   /** How many times the phone took the graphics away: the court comes back lighter twice, the third time the screen says so. */
   const [lost, setLost] = useState(0);
   const [up, setUp] = useState(false);
