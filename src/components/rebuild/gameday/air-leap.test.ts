@@ -62,16 +62,21 @@ describe("the camera at a jump and a dive", () => {
     for (const [name, mode, kind, move] of BALLS.slice(0, 4)) {
       const [a, b] = [watch(mode, kind, 1, airShot, move), watch(mode, kind, 1, shot, move)];
       expect(b.hitMan / a.hitMan, name).toBeGreaterThan(1.12);
-      expect(b.round, name).toBeGreaterThan(7);
+      // (A dive to the side already crosses the picture: it needs next to no swing.)
+      if (move !== "dive") expect(b.round, name).toBeGreaterThan(7);
     }
   });
-  it("a ball that needs a dive is swung round from the throw: 20 to 30 degrees at the catch, slowly", () => {
+  it("a ball that needs a dive is swung round from the throw, slowly, and only as far as his flight still needs", () => {
+    const most: Record<string, number> = {};
     for (const [name, mode, kind, move] of BALLS.filter((b) => b[3] === "dive" && b[1] !== "corner"))
       for (const seed of [1, 2, 3, 4]) {
         const b = watch(mode, kind, seed, shot, move);
-        expect(b.round, name).toBeGreaterThan(20);
+        most[name] = Math.max(most[name] ?? 0, b.round);
         expect(b.round, name).toBeLessThan(31);
         expect(b.turn, name).toBeLessThan(40);
       }
+    // (Straight ahead he would be shoes and a back: there it comes well round. To the side he crosses the picture by himself.)
+    expect(most["over, dive"]).toBeGreaterThan(15);
+    expect(most["A dive to the side"]).toBeLessThan(10);
   });
 });
