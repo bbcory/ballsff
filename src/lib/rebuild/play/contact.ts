@@ -19,11 +19,14 @@
  * farther at `t`. At most BRING yards in all and PULLS yards a second, spread over the time that is left; it works for both men of a pair. Never more, never after `t`.
  */
 
+import { GRABS } from "./feel";
 import { BODY, lifted, reach, snapOf, stepAir, type Air, type Man } from "./air";
 
 /** Seconds before the ball is at a man on his feet when it is settled; and how far the drawing may have him moved, yards. */
 export const AHEAD = 0.35;
 export const BRING = 0.6;
+/** In B and C less of it, or nothing (feel.ts). */
+const most0 = (w: Air) => (w.feel && w.feel !== "A" ? GRABS[w.feel].push : BRING);
 
 /** How he gets to it. `stretch`: DIVE pressed in the middle of a jump. */
 export type Stance = "stand" | "run" | "jump" | "dive" | "stretch";
@@ -265,13 +268,15 @@ const word = (ahead: number, right: number) => (Math.abs(right) > Math.abs(ahead
 /** Nobody would touch it, but it passes a man so near that a short step gets his hands there, and nobody else is at it: then he takes that step. */
 function pulled(w: Air, trace: Map<string, Trace[]>): Plan | null {
   let best: { m: Man; x: Trace; far: number; dx: number; dy: number } | null = null;
+  const cap = most0(w);
+  if (cap <= 0) return null;
   for (const m of w.men) {
     // (Not the computer's man, and not a ball that is off somebody's hands already: that one he has to get by himself.)
     if (m.plain || w.ball!.loose || (m.bumped && m.bumped.hard > 0 && w.t - m.bumped.at < 0.3)) continue;
     for (const x of trace.get(m.id)!) {
       // (On his feet a small one, and not to a ball over his head: that one is what JUMP is for.)
-      if (x.gap > BRING + 0.2 || x.t > w.t + LOOK || (!m.leap && x.ball.z > BODY.chest.hi * m.tall)) continue;
-      const time = x.t - w.t, dx = x.ball.x - x.body.x, dy = x.ball.y - x.body.y, flat = Math.hypot(dx, dy) || 1, most = Math.min(m.leap ? BRING : STEP, time * PULLS, flat);
+      if (x.gap > cap + 0.2 || x.t > w.t + LOOK || (!m.leap && x.ball.z > BODY.chest.hi * m.tall)) continue;
+      const time = x.t - w.t, dx = x.ball.x - x.body.x, dy = x.ball.y - x.body.y, flat = Math.hypot(dx, dy) || 1, most = Math.min(m.leap ? cap : Math.min(cap, STEP), time * PULLS, flat);
       const at = (far: number) => reach({ ...m, spent: 0, dir: x.body.dir }, x.ball, x.t, x.body.up, x.body.x + (dx / flat) * far, x.body.y + (dy / flat) * far);
       let far = 0.1;
       while (far < most && (at(far) ?? 9) > 0) far += 0.1;
@@ -297,7 +302,7 @@ export function bring(w: Air, m: Man, dx: number, dy: number): [number, number] 
   if (!c || time < 1 / 60 || far < 0.01) return [0, 0];
   // (No faster than PULLS in all: asked for at the last moment he gets less of it, never a jerk.)
   const had = m.slide && m.slide.until > w.t ? m.slide : { vx: 0, vy: 0 }, spare = Math.max(0, PULLS - Math.hypot(had.vx, had.vy)) * time;
-  const k = Math.min(1, Math.max(0, BRING - m.brought) / far, spare / far);
+  const k = Math.min(1, Math.max(0, most0(w) - m.brought) / far, spare / far);
   m.slide = { vx: had.vx + (dx * k) / time, vy: had.vy + (dy * k) / time, until: c.t };
   m.brought += far * k;
   return [dx * k, dy * k];
