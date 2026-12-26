@@ -22,7 +22,7 @@ export const ONE = {
   /** How good the corner is on the first ball of a go, how much better for every point he has, and at most (0 to 1). */
   level: { first: 0.2, point: 0.04, most: 0.9 },
   /** Where the balls start at the Lot (its yard line) and how far the ground goes on from there, in yards (two short of the fence behind the far end zone at 110). The one place for it: the way to the end zone decides how many touchdowns there are. */
-  ground: { los: 52, far: 58 - 2 },
+  ground: { los: 52, far: 56 },
 } as const;
 
 /** What the rules say of one ball when it is over (the run after the catch too). */
