@@ -3,9 +3,7 @@
  "wrJam": [],
  "cbWhiff": [],
  "cbPop": [],
- "cbPopOff": [
-  "a joint jumps 0.17 in a frame"
- ],
+ "cbPopOff": [],
  "wrPopDrop": [],
  "wrPopHold": [],
  "cbLate": [],
