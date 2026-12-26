@@ -87,7 +87,7 @@ describe("the one line about the line", () => {
     const v = new ParkWords(0, NAMES);
     v.say(st({ role: "host", k: 1, here: [true, true, false] }), 100);
     expect(v.say(st({ role: "host", k: 2, here: [true, true, false] }), 3000)).toBe("");
-    expect(v.say(st({ role: "host", k: 3, here: [true, true, false] }), 6500)).toBe(
+    expect(v.say(st({ role: "host", k: 3, here: [true, true, false] }), 10_500)).toBe(
       "The computer plays for Jo.",
     );
   });

@@ -188,7 +188,7 @@ async function gym() {
     mobile: false,
   });
   await call("Page.navigate", {
-    url: `http://127.0.0.1:${port}/friends.html?phones=2&ms=${MS}&lost=${LOST}&men=1&gym=1&to=3`,
+    url: `http://127.0.0.1:${port}/friends.html?phones=2&ms=${MS}&lost=${LOST}&men=1&gym=1&to=1`,
   });
   await Bun.sleep(1500);
   await js(HELP);
