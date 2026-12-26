@@ -27,7 +27,8 @@ const [pos = "SG", games = "12", only = ""] = process.argv.slice(2), G = Number(
 const t = { ...TABLES, ...tables() }[pos as "SG"] as unknown as BuilderTable, attrs = t.groups.flatMap((g) => g.attrs), mid = blankBuild(t).body, want = only.split(",").filter(Boolean);
 const look: any = { skin: "#7a4f35", hair: { style: "twists", color: "#17120f" }, beard: { style: "goatee", color: "#17120f" }, face: {}, shape: {}, tattoos: {} };
 const man = (r: Ratings): CareerPlayer => ({ id: "me-1", first: "A", last: "B", num: "1", town: "", origin: "", sport: nba ? "nba" : "nfl", open: true, pos: pos as any, age: 26, body: mid, ceil: { ...r, ...(nba ? { [FEEL]: 86 } : {}) }, now: { ...r, ...(nba ? { [FEEL]: 86 } : {}) }, part: {}, points: 0, breaks: 0, look, gear: {}, badges: {}, loadouts: [[], []], loadout: 0, anims: {}, persona: { me: 0, loud: 0, brand: 0 }, wear: 0 });
-const AROUND: Ratings = t.start(spendFor(t, scratch(t, mid), rolesOf(t)[0]!), 23);
+// (WITH=dnk:88,lay:80 : somebody who already has those, for a rating that only counts together with another.)
+const AROUND: Ratings = { ...t.start(spendFor(t, scratch(t, mid), rolesOf(t)[0]!), 23), ...Object.fromEntries((process.env["WITH"] ?? "").split(",").filter(Boolean).map((x) => [x.split(":")[0]!, Number(x.split(":")[1])])) };
 /** What the thumb is after with the ball: to the rim, a short stop, a man on his back. Everything else as the scripted thumb does it. */
 const AIM: Record<string, "rim" | "short" | "post" | "hands"> = { stl: "hands", blk: "hands", lay: "rim", dnk: "rim", str: "rim", vrt: "rim", swb: "rim", cls: "short", pst: "post" };
 class Purpose {
@@ -171,7 +172,9 @@ if (MODE) {
   } else for (const st of openStyles(t).slice(0, 3)) {
     const { open: _, ...pie } = st.build.pie!;
     const old = t.fill({ ...st.build, pie, ceil: blankBuild(t, st.build.body, pie as never).ceil } as Build);
-    people.push([`before ${Math.round(t.overall(old.ceil))} ${openName(t, st.build).name}`, whole(old, false)], [`open   ${openOverall(t, st.build.ceil)} ${openName(t, st.build).name}`, whole(st.build, true)]);
+    // Both at the same number on the card, or it says nothing.
+    const n = Math.round(t.overall(old.ceil)), now = openRest(t, { ...scratch(t, st.build.body, st.build.pie), cap: n });
+    people.push([`before ${n} ${openName(t, st.build).name}`, whole(old, false)], [`open   ${openOverall(t, now.ceil)} ${openName(t, now).name}`, whole(now, true)]);
   }
   const seen = people.map(([, p], n) => { const T = Array.from({ length: G }, (_, i) => { const T = new Tally(); (nba ? hoops : football)(p, 1 + i, T, aims[n] ?? ""); return T; }); return T; });
   for (const [n] of people) console.log(n);

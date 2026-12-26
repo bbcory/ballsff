@@ -351,4 +351,16 @@ describe("the open builder", () => {
         expect(Math.abs(t.start(b, 17)[k]! - mates.reduce((n, m) => n + t.start(b, 17)[m]!, 0) / mates.length)).toBeLessThanOrEqual(1);
       }
   });
+
+  it("a point guard is never sold jumping he can't use: spent for him only when he can dunk", () => {
+    const t = TABLES.PG as BuilderTable;
+    for (const cut of t.pies.sets.skill)
+      for (const body of t.pies.sets.body) {
+        const x = openRest(t, scratch(t, mid(t), pieOf(t, cut, body)));
+        if (x.ceil["dnk"]! < 75) expect(x.ceil["vrt"], openName(t, x).name).toBe(BOTTOM);
+      }
+    const small = scratch(t, mid(t, 70), pieOf(t, t.pies.sets.skill[0]!, t.pies.sets.body[0]!));
+    const jet = openRest(t, openSet(t, small, "dnk", 88));
+    expect(jet.ceil["vrt"]!, JSON.stringify(jet.ceil)).toBeGreaterThanOrEqual(75);
+  }, 60_000);
 });
