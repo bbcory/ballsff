@@ -21,7 +21,8 @@ import { arcadeMoves, Athlete, BI, bodyOf, Drive, fromStanding, hostOf, infoOf, 
 import { BONES, type Move } from "@/components/rebuild/athlete/athlete-data";
 import { EARNED, plainFinish, roll, type Finish } from "./finishes";
 import { type Fall, fallAt, type Falls, startFall } from "./falls";
-import { Feel, threeOf } from "./feel";
+import { Feel, HANGS, slamOf, threeOf } from "./feel";
+import { Keen } from "./keen";
 import { gaitOf, runCheerOf, whyOf, type Why } from "./runs";
 import { boardOf, contestOf, EMOTES, emoteOf, HANDS, passOf, stanceOf } from "./acts";
 import { has as here, ready } from "@/components/rebuild/athlete/packs";
@@ -1507,7 +1508,7 @@ export class Rig {
     this.toldK = told ? 0.28 : Math.max(0, Math.min(this.toldK, e.mv > 0 ? 0.034 : 1) - dt);
     const off = arcadeMoves() && has && !e.shot && ((this.trick?.k === "back" && !!this.trick.clip) || told || this.toldK > 0);
     const dir = off ? Math.atan2(CT.rimY - e.y, CT.rimX - e.x) : e.dir;
-    let want = this.rimHold ? this.rimHold.yaw : (this.facing ?? Math.PI / 2 - dir + (flip ? Math.PI : 0));
+    let want = this.rimHold ? this.rimHold.yaw : this.downAt ? this.downAt.yaw : (this.facing ?? Math.PI / 2 - dir + (flip ? Math.PI : 0));
     // (Arcade: a pass on its way to him has his chest turned to it, as far round as he can and still run. It isn't caught through his back.)
     const meets = arcadeMoves() && !has && !e.shot && !this.rimHold && this.facing === null && cx.incoming > 0.05;
     if (meets) {
@@ -1525,12 +1526,9 @@ export class Rig {
     this.turnT = off === this.wasOff ? this.turnT + dt : 0;
     this.wasOff = off;
     const most = arcadeMoves() && !has && !e.shot && high < 0.05 ? (meets ? 9 : 6.5) : 11 - 8 * (1 - smooth(this.turnT / 0.16));
-    // (The park, the man under the thumb: the rules turn him faster than anybody else (ARC.face), and the picture keeps up. At the ordinary pace his chest came round a sixth of
-    // a second after his legs had gone, and he was seen running backwards for that long.)
-    const spun = Math.abs(Math.atan2(Math.sin(e.dir - this.dirWas), Math.cos(e.dir - this.dirWas)));
-    this.dirWas = e.dir;
-    this.keen = !snap && cx.park && arcadeMoves() && !off && !e.shot && spun > 0.24 && spun < 0.6 ? 0.2 : Math.max(0, this.keen - dt);
-    let swing = this.keen > 0 && this.real ? clamp(dy * K(60), -24 * dt, 24 * dt) : this.real ? clamp(dy * K(most), -most * dt - (snap ? 9 : 0), most * dt + (snap ? 9 : 0)) : dy * K(16);
+    // (The park, the man under the thumb: the rules turn him faster than anybody else, and the picture keeps up: keen.ts.)
+    const keen = this.keen.step(e.dir, cx.n, dt, !snap && !!cx.park && arcadeMoves() && !off && !e.shot);
+    let swing = keen && this.real ? clamp(dy * K(60), -24 * dt, 24 * dt) : this.real ? clamp(dy * K(most), -most * dt - (snap ? 9 : 0), most * dt + (snap ? 9 : 0)) : dy * K(16);
     // (Arcade: as a shot starts he may turn faster, and gets up to that over three or four frames: all at once, it would whip his hands
     // round with him.)
     if (arcadeMoves() && dt > 0) {
@@ -2695,10 +2693,37 @@ export class Rig {
   private slipZ = 0;
   private rimHold: { t: number; T: number; x: number; z: number; yaw: number; low: number; v: number; from: number } | null = null;
   /** It went in: he keeps hold of the rim for a moment. Only how it looks; the game has him down already. */
-  hangOn() {
+  hangOn(over = false) {
     const f = this.now;
+    if (this.quick && arcadeMoves() && this.ath) this.slam = true;
     if (!f?.hang || !this.ath || this.ath.playing !== f.id || this.rimHold) return;
-    this.rimHold = { t: 0, T: arcadeMoves() ? Math.max(0.75, f.hang * 1.8) : f.hang, x: this.root.position.x, z: this.root.position.z, yaw: this.yaw, low: CT.rimH - 1.13 * this.H, v: 0, from: 1 };
+    this.rimHold = { t: 0, T: this.quick && arcadeMoves() ? (over ? HANGS.over : HANGS.rule) : arcadeMoves() ? Math.max(0.75, f.hang * 1.8) : f.hang, x: this.root.position.x, z: this.root.position.z, yaw: this.yaw, low: CT.rimH - 1.13 * this.H, v: 0, from: 1 };
+  }
+  /** The park: a short hang, and a landing that hits. `slam` = he has dunked and isn't down yet. */
+  quick = false;
+  private slam = false;
+  private slams = -1;
+  /** Where he came down and how he was turned: he stays so while the landing has him. Only drawn, and never further than a stride from where the game has him. */
+  private downAt: { x: number; z: number; yaw: number } | null = null;
+  /** The last foot of the way down: the landing has all of him from here, so that his feet go apart in the air and not over the floor. */
+  private lands(ath: Athlete, e: Ent, cx: RigCtx): boolean {
+    const g = this.rimHold;
+    if (this.up <= 0.02 && !this.downAt && ath.playing?.startsWith("ef_slam")) this.downAt = { x: this.root.position.x, z: this.root.position.z, yaw: this.yaw };
+    if (!this.slam || (g && g.t < g.T) || this.up > 1.1) return false;
+    this.slam = false;
+    if (this.slams < 0) this.slams = [...e.pl.id].reduce((n, c) => n + c.charCodeAt(0), 0);
+    const id = slamOf(this.slams);
+    // (A dunk with his back to it has him turned the other way than the game does: the landing would spin him round on his feet. He comes down as he was.)
+    const hips = _bp1.set(0, 0, 1).applyQuaternion(ath.bones[BI.hips]!.getWorldQuaternion(new THREE.Quaternion())), off = Math.atan2(hips.x, hips.z) - this.yaw;
+    if (this.fell || cx.has || !here(id, "nba") || Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > 0.9) return false;
+    this.slams++;
+    this.now = null;
+    this.bit = null;
+    // (The shot is over for him, whatever the game still counts of it.)
+    this.lost = !!e.shot;
+    ath.play(id as Move, (infoOf(id as Move).n - 1) / 30, { in: 0.07, out: 0.2, mirror: !this.righty });
+    ath.grounded = this.up > 0;
+    return true;
   }
   private hanging(e: Ent, wx: number, wz: number, dt: number, snap: boolean) {
     const g = this.rimHold;
@@ -2717,6 +2742,13 @@ export class Rig {
       }
       this.up = Math.max(0, e.z + this.airLeft);
       this.rimHold = null;
+      const d = this.downAt;
+      if (d && !snap && this.ath?.playing?.startsWith("ef_slam") && Math.hypot(d.x - wx, d.z - wz) < 5) {
+        this.slipX = d.x - wx;
+        this.slipZ = d.z - wz;
+        return;
+      }
+      this.downAt = null;
       const k = snap ? 0 : Math.exp(-dt * 5);
       this.slipX *= k;
       this.slipZ *= k;
@@ -2785,6 +2817,7 @@ export class Rig {
       this.part = null;
     }
     const g = this.rimHold;
+    if (this.lands(ath, e, cx)) return true;
     const f0 = this.now;
     const rim = (f0?.both ? "h_rim" : "h_rim1") as Move;
     if (g && f0 && arcadeMoves() && (on === f0.id || on === rim)) {
@@ -3319,7 +3352,9 @@ export class Rig {
     // (Down to the floor with it already: his hand goes with the ball, not after it.)
     // (Feel B, his three: over whatever his legs do, until it is done or he has the ball again.)
     if (on?.startsWith("ef_")) {
-      if (cx.has) ath.quit(0.1);
+      ath.grounded = this.up > 0;
+      // (A landing has his legs: once he runs they are his own.)
+      if (cx.has || (on.startsWith("ef_slam") && this.going > 7)) ath.quit(0.12);
       return true;
     }
     if (on === "catch" || on?.startsWith("c_")) ath.release(arcadeMoves() && cx.has ? 0.09 : 0.18);
@@ -3443,9 +3478,7 @@ export class Rig {
   private going = 0;
   private toldK = 0;
   private wasOff = false;
-  /** Which way the game had him looking a picture ago, and for how much longer the picture turns him as fast as the rules do (seconds). */
-  private dirWas = 0;
-  private keen = 0;
+  private readonly keen = new Keen();
   private turnT = 9;
   /** Seconds left of a start his arms take more gently. */
   private softT = 0;
