@@ -131,6 +131,10 @@ export class AirMan {
     const c = (m as Man & { contact?: Contact | null }).contact ?? null, whole = !paired && this.catches(r, m, w, c, bring);
     this.hands(r, m, w, rising, other, dt, c, whole);
   }
+  /** The way he is to be turned (map): two men up for one ball fit together only like that. */
+  get faces(): number | null {
+    return this.pair.face;
+  }
   /** The rules have done with him: he waits at the side, or runs to where he is wanted next. */
   away(r: Shown, now: number) {
     this.pair.away(r, now);

@@ -939,7 +939,7 @@ export class Rig {
     const down = e.pose === "down" && !beaten && !this.risen;
     // (Arcade: with his arms out wide he goes round no faster than a man can, quicker when he is running.)
     const round = turn(this.face, head) * Math.min(1, dt * 12);
-    const most = arcadeFootball() && (!hasBall || this.airy) ? (e.pose === "cover" ? 5.5 : this.airy ? (/^(au|ld|tw|df|ab|ad|ln)/.test(this.doing) ? 5 : Math.min(12, 6.5 + speed * 1.2)) : 6.5 + speed * 1.2) * dt : 9;
+    const most = arcadeFootball() && (!hasBall || this.airy) ? (e.pose === "cover" ? 5.5 : this.airy ? (/^(au|ld|tw|df|ab|ad|ln)/.test(this.doing) ? (/^tw/.test(this.doing) ? 7 : 5) : Math.min(12, 6.5 + speed * 1.2)) : 6.5 + speed * 1.2) * dt : 9;
     this.face += clamp(round, -most, most);
     this.root.position.set(nx + this.nx + this.lx - HALF, 0, -(ny + this.ny + this.ly));
     this.root.rotation.y = -this.face;
@@ -2875,6 +2875,7 @@ export class Stage {
     // (A new jump: what touched him in the last one is over. The word "up" of a thumb between two steps never gets here.)
     if (m.leap && !m.leap.from && !m.bumped && r.touchedOn && w.t - m.leap.at < 0.1) r.touchedOn = null;
     man.step(r, m, w, dt, o && or ? { ...or.joints(), up: o.up } : null, (dx, dy) => void bring(w, m, dx, dy), w.men.find((x) => x.side !== m.side && Math.hypot(x.x - m.x, x.y - m.y) < 2 * m.tall) ?? null);
+    if (man.faces !== null) r.watch = man.faces;
     // (Laid out straight: he lies the way he flies.)
     if (m.leap?.kind === "dive" && r.doing === "auDive") r.watch = m.leap.way;
   }

@@ -23,6 +23,8 @@ export interface TwoShown {
   id: "twOver" | "twKnock" | "twUnder" | "twBack" | "twFront" | "dfBehind";
   /** Made with the other man on the winner's left; turned over for his right. */
   flip: boolean;
+  /** Which way he is turned as it is drawn (map, as `dir`). */
+  face: number;
   /** Yards his feet should be brought by the contact (never more than `most`). */
   bring: [number, number];
 }
@@ -45,9 +47,9 @@ export function twoFor(a: TwoEnd, b: TwoEnd, tall: number, most = 0.6): [TwoShow
   // The loser goes most of the way, the winner the rest: his hands have a ball to be at.
   const his = far > most ? most / far : 1, rest = 1 - his, caught = win.ends === "caught";
   return [
-    { who: win.who, id: over ? (caught ? "twBack" : "dfBehind") : caught ? "twOver" : "twKnock", flip: right, bring: [-want[0] * rest, -want[1] * rest] },
+    { who: win.who, id: over ? (caught ? "twBack" : "dfBehind") : caught ? "twOver" : "twKnock", flip: right, face: dir, bring: [-want[0] * rest, -want[1] * rest] },
     // (Facing the other way, his near side is the other one. In front of him, only which arm he throws up.)
-    { who: lose.who, id: over ? "twFront" : "twUnder", flip: over ? right : right !== faces, bring: [want[0] * his, want[1] * his] },
+    { who: lose.who, id: over ? "twFront" : "twUnder", flip: over ? right : right !== faces, face: dir + (faces ? Math.PI : 0), bring: [want[0] * his, want[1] * his] },
   ];
 }
 

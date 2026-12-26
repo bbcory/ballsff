@@ -29,8 +29,9 @@ interface Plan {
   key: string;
   id: string;
   flip: boolean;
-  /** One of a pair. */
+  /** One of a pair, and the way he is turned in it. */
   two: boolean;
+  face: number | null;
   t: number;
   press: number | null;
   lands: number;
@@ -58,6 +59,10 @@ export class PairMan {
   /** With the other man: they have each other already. */
   get two(): boolean {
     return !!this.plan?.on && this.plan.two;
+  }
+  /** The way he has to be turned for the two of them to fit, until they are down. */
+  get face(): number | null {
+    return this.plan?.on && this.at < DOWN ? this.plan.face : null;
   }
   /** The hand that goes for the ball in it (0 left, 1 right, null both); undefined: he is in none, whatever the rules say. */
   get one(): 0 | 1 | null | undefined {
@@ -117,7 +122,7 @@ export class PairMan {
       if (this.plan?.on || !fc || !foe || m.leap || m.down > 0 || now >= fc.t) return;
       // Somebody goes over the top of him.
       const left = fc.t - now, d = ducks(fc, { x: m.x + m.vx * left, y: m.y + m.vy * left, dir: m.dir, speed: Math.hypot(m.vx, m.vy) }, m.tall);
-      this.plan = d && { key, id: d.id, flip: d.flip, two: false, t: fc.t, press: null, lands: fc.t, at: d.frame, on: false, hand: false };
+      this.plan = d && { key, id: d.id, flip: d.flip, two: false, face: null, t: fc.t, press: null, lands: fc.t, at: d.frame, on: false, hand: false };
       return;
     }
     if (now >= c.t) return;
@@ -140,7 +145,7 @@ export class PairMan {
       if ((like && (late || (!mine && !was.two))) || (mine && was.two && was.id === id)) return void (this.plan = { ...was, key, t: c.t, lands: c.lands ?? was.lands });
     }
     const same = was?.on && was.id === id && was.flip === (mine ?? alone)!.flip;
-    this.plan = { key, id, flip: (mine ?? alone)!.flip, two: !!mine, t: c.t, press: up ? (c.press ?? c.at) : null, lands: c.lands ?? c.t + (DOWN - CONTACT) / 30, at: alone?.frame ?? CONTACT, on: !!same, hand: onIt(c) };
+    this.plan = { key, id, flip: (mine ?? alone)!.flip, two: !!mine, face: mine ? mine.face : null, t: c.t, press: up ? (c.press ?? c.at) : null, lands: c.lands ?? c.t + (DOWN - CONTACT) / 30, at: alone?.frame ?? CONTACT, on: !!same, hand: onIt(c) };
     if (!bring || this.brought === c.n) return;
     this.brought = c.n;
     if (mine) bring(...mine.bring);
