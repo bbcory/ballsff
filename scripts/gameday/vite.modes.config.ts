@@ -29,4 +29,15 @@ const strict = {
     return out;
   },
 };
-export default async (env: ConfigEnv) => mergeConfig(typeof base === "function" ? await (base as (e: ConfigEnv) => unknown)(env) as object : await base as object, { plugins: [rules, strict], cacheDir: `${tmpdir()}/bb-modes`, server: { host: "127.0.0.1", port: 5261, strictPort: true, hmr: false } });
+/** OPEN=1: Career's "New career" opens the open builder (career/open-create.tsx), which no screen offers yet. */
+const openBuilder = {
+  name: "open-builder",
+  enforce: "pre" as const,
+  transform(code: string, id: string) {
+    if (process.env["OPEN"] !== "1" || !/components\/career\/tab\.tsx/.test(id.replace(/\\/g, "/"))) return;
+    const out = code.replace('import { CreatePlayer } from "./create";', 'import { OpenCreate as CreatePlayer } from "./open-create";');
+    if (out === code) throw new Error("career/tab.tsx: the way to a new career has changed");
+    return out;
+  },
+};
+export default async (env: ConfigEnv) => mergeConfig(typeof base === "function" ? await (base as (e: ConfigEnv) => unknown)(env) as object : await base as object, { plugins: [rules, strict, openBuilder], cacheDir: `${tmpdir()}/bb-modes`, server: { host: "127.0.0.1", port: 5261, strictPort: true, hmr: false } });
