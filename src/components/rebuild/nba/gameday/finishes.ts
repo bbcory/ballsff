@@ -18,6 +18,9 @@ export const skillsOf = (p: PPlayer): Skills => hoopSkills(p, fineOf(p) as unkno
 
 /** What was going on when he went up. */
 export interface Scene {
+  /** The park: his team is on fire, and how far out he went up from (feet). */
+  fire?: boolean;
+  from?: number;
   kind: ShotKind;
   /** The game step he went up on. */
   n: number;
@@ -299,9 +302,17 @@ export function roll(...of: (string | number)[]): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
+/**
+ * What nobody could really do (pack nba-street): in the park, with his team on fire, and only from as far out as each needs. Nothing else is
+ * ever picked for those, so they are seen about as often as a man gets there on fire.
+ */
+export const EARNED: readonly { id: string; from: number; hang: number }[] = [{ id: "d_line", from: 12.5, hang: 0.45 }];
+
 /** The pick. `not` = what he, and the game, did last (newest first): not again if there is anything else. */
 export function pickFinish(p: PPlayer, s: Scene, righty: boolean, st = "", not: readonly string[] = [], arcade = false): Finish {
   if (s.kind === "jumper" || s.kind === "ft") return pickShot(p, s, righty, st, not[0], arcade);
+  const earned = arcade && s.fire && s.kind === "dunk" && !p.cx?.an?.["dunk"] && !s.oop ? EARNED.find((x) => s.from! >= x.from) : undefined;
+  if (earned) return { id: earned.id as Move, mirror: !righty, hang: earned.hang * (big(p) ? 1.15 : 1), both: false };
   const set = s.foot ? ([`l_${s.foot}`] as Move[]) : CHOSEN[st];
   const rows = set ? set.map((id) => (arcade && STEPPED.get(id)) || ROW.get(id)!) : s.kind === "layup" && s.oop && arcade ? LOBLAYS : s.kind === "layup" ? (p.cx ? [...PLAIN_LAY.map((id) => ROW.get(id)!), ...(arcade ? LAID.filter((r) => FREE_LAY.has(r.id)) : [])] : arcade ? [...LAYUPS, ...LAID] : LAYUPS) : s.oop ? (arcade ? (s.high ? HIGH : [...OOPS, ...LOBS]) : OOPS) : s.put ? (arcade ? [...PUTS, ...BACKS] : PUTS) : arcade ? [...DUNKS, ...SHOW] : DUNKS;
   // (A lay-up shows what kind of finisher he is; and a poor one has only a few, so he may do one again.)
@@ -343,7 +354,7 @@ export class Finishes {
   private shot = new Map<string, string>();
   private all: string[] = [];
 
-  see(ev: Ev, ents: readonly Ent[], righty: (i: number) => boolean, arcade = false): Finish | null {
+  see(ev: Ev, ents: readonly Ent[], righty: (i: number) => boolean, arcade = false, fire = false): Finish | null {
     if (ev.k === "pass") {
       this.got[ev.to] = ev.n;
       this.lob[ev.to] = ev.lob ? ev.n : -9999;
@@ -376,6 +387,8 @@ export class Finishes {
       fast: ev.n - this.stop < 330,
       move: mv && ev.n - mv.n < 75 ? mv.k : null,
       foot: e.shot?.foot,
+      fire,
+      from: two ? 0 : (e.shot?.read.dist ?? 0),
     };
     if (ev.kind === "jumper" || ev.kind === "ft") {
       const f = pickFinish(e.pl, { ...s, far: !two && (e.shot?.read.dist ?? 0) > 27 }, righty(ev.e), e.shot?.st, [this.shot.get(e.pl.id) ?? ""], arcade);

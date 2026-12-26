@@ -1428,7 +1428,7 @@ export class Court3D {
         for (const [i, w] of [[ck.e, "a"], [ck.by, "b"]] as const) this.rigs[i]!.scene(`k_${this.checked}_${w}` as Move, { flip: false, top: false, in: 0.13, secs: (ck.T ?? 84) / 60 });
       }
       if (arcadeMoves()) for (const f of feelOf(ev, sim.ents)) if (f.i !== this.comes?.i) this.rigs[f.i]?.feel(f.id, f.wait, ev.n);
-      const f = this.finishes.see(ev, sim.ents, (i) => this.rigs[i]?.righty ?? true, arcadeMoves());
+      const f = this.finishes.see(ev, sim.ents, (i) => this.rigs[i]?.righty ?? true, arcadeMoves(), !!this.park(sim) && ev.k === "gather" && this.burning(sim, ev.e));
       if (f && ev.k === "gather" && this.rigs[ev.e]) this.rigs[ev.e]!.finish = f;
       const rim = this.ctx.rim;
       if (ev.k === "make") {
@@ -1503,6 +1503,12 @@ export class Court3D {
     return arcadeMoves() ? (sim as { park?: { still?: number; check?: { given: number; top: number; by: number; spots: [number, number][] } | null } | null }).park ?? null : null;
   }
   private landing: Landing | null = null;
+  private trailAt = 0;
+  /** The park: his team is on fire. */
+  private burning(sim: HoopSim, i: number) {
+    const f = (sim.arc as { fire?: readonly number[] } | null | undefined)?.fire;
+    return !!f && sim.n < (f[sim.ents[i]?.team ?? 0] ?? 0);
+  }
   /** The park's check up top, while it goes on; which one was last; and who scored, for the way back to it. */
   private check: Check | null = null;
   private checked = "";
@@ -1936,6 +1942,7 @@ export class Court3D {
       cx.dead = sim.phase === "dead" || !!this.park(sim)?.check || sim.phase === "final" || (sim.phase === "ft" && holder !== i);
       cx.stop = sim.phase === "live" ? sim.n : cx.stop;
       cx.n = sim.n;
+      cx.park = !!this.park(sim);
       const tell = sim.arc?.tell;
       // (A person's own move is on its way already: that one is its own picture.)
       cx.tell = tell && tell.e === i && tell.beat === undefined ? { k: tell.k, move: tell.move, x: flip ? -tell.dx : tell.dx, z: flip ? -tell.dy : tell.dy, t: tell.t, T: tell.T, n: tell.n } : null;
@@ -2003,6 +2010,17 @@ export class Court3D {
     this.ball.position.set(wbx, by, wbz);
     this.ball.rotation.x = this.spin;
     this.ballBlob.position.set(wbx, 0.03, wbz);
+    // (The park's own dunks leave a trail: off the ball, and off his feet.)
+    this.trailAt += dt;
+    if (this.trailAt > 0.022) {
+      this.trailAt = 0;
+      for (const r of this.rigs) {
+        if (!r.burns) continue;
+        const { x, y, z } = r.root.position;
+        this.fx.spawn("glow", wbx, by, wbz, 0xffa31a, 2.0, 0.5, 0.42, 0.75);
+        for (const s of [-0.35, 0.35]) this.fx.spawn("glow", x + s, y + 0.3, z, 0xff5a1a, 1.5, 0.3, 0.36, 0.55);
+      }
+    }
     // The one shadow light travels with the ball so both ends are lit the same.
     this.sun.position.set(9, 46, wbz + 14);
     this.sun.target.position.set(0, 0, wbz);
