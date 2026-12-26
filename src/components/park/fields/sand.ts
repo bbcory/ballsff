@@ -388,6 +388,11 @@ export function make(
             float at2 = 46.0 * (1.0 - ph) + lap;
             foam += smoothstep(2.2, 0.0, abs(d - at2)) * (1.0 - ph) * ph * 3.0 * (0.5 + 0.5 * h(floor(vP.xz * 0.6)));
           }
+          // The swell: long bands lying along the shore and coming in, so the water is seen to move from across the field.
+          float swell = sin(d * 0.07 + uT * 1.1 + sin(vP.z * 0.02 + uT * 0.07) * 1.6);
+          float near2 = smoothstep(900.0, 30.0, d) * smoothstep(0.0, 30.0, d);
+          c += vec3(0.1, 0.13, 0.11) * smoothstep(0.5, 1.0, swell) * near2;
+          c -= vec3(0.05, 0.05, 0.03) * smoothstep(-0.3, -1.0, swell) * near2;
           // The sun on the water, in winking specks, thickest out toward it.
           vec2 cell = floor(vP.xz * vec2(0.18, 0.5));
           float wink = step(0.93, h(cell)) * (0.5 + 0.5 * sin(uT * (2.0 + 5.0 * h(cell + 3.1)) + 40.0 * h(cell)));
