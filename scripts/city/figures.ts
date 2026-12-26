@@ -46,6 +46,12 @@ function one(l: FigureLook, night: boolean, m: THREE.Matrix4, out: { p: number[]
     // (Nobody here wears dark glasses: the bar across both eyes stays off. Its short ends are the only narrow ones that far out.)
     if (part === 5 && A.getX(t) === 0 && y > hy - 0.12 && xs.some((x) => Math.abs(x) > 0.42)) continue;
     if (head === "bald" && part === 2) continue;
+    // (The strip of a shirt under an open top looks like a tie this near.)
+    if (part === 7 && y < sh + 0.3) continue;
+    // A straight mouth and brows drawn together: only on whoever isn't in the mood. The others' brows lean the other way, their mouth curves.
+    const kind = !l.stern && part === 5 && A.getX(t) === 0;
+    if (kind && y < hy - 0.2) continue;
+    const brow = kind && y > hy + 0.14;
     if (part === 1 && A.getX(t) !== 0 && !bare) {
       // A long sleeve, down to his hand.
       const s = Math.sign(A.getX(t));
@@ -55,15 +61,21 @@ function one(l: FigureLook, night: boolean, m: THREE.Matrix4, out: { p: number[]
       if (mid > 0.3) part = 0;
     }
     if (part === 1 && A.getX(t) === 0 && !l.shorts && y < sh) part = 3;
-    for (let i = 0; i < 3; i++) put(P.getX(t + i), P.getY(t + i), P.getZ(t + i), N.getX(t + i), N.getY(t + i), N.getZ(t + i), part);
+    for (let i = 0; i < 3; i++) {
+      const j = brow ? t + 2 - i : t + i;
+      put(P.getX(j), brow ? 2 * (hy + 0.25) - P.getY(j) : P.getY(j), P.getZ(j), N.getX(j), brow ? -N.getY(j) : N.getY(j), N.getZ(j), part);
+    }
   }
   g.dispose();
-  const add = (b0: THREE.BufferGeometry) => {
+  const add = (b0: THREE.BufferGeometry, part = 2) => {
     const b = b0.index ? b0.toNonIndexed() : b0;
     const [p, n] = [b.getAttribute("position"), b.getAttribute("normal")];
-    for (let i = 0; i < p.count; i++) put(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), 2);
+    for (let i = 0; i < p.count; i++) put(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), part);
   };
   const ball = (r: number, x: number, y: number, z: number, s: [number, number, number] = [1, 1, 1]) => add(new THREE.SphereGeometry(r, 12, 9).scale(...s).translate(x, y, z));
+  if (!l.stern) add(new THREE.TorusGeometry(0.15, 0.024, 6, 12, Math.PI * 0.8).rotateZ(Math.PI * 1.1).rotateX(0.2).translate(0, hy - 0.2, hz + 0.56), 5);
+  // (The crown of the courts' sun hat is lower than a head.)
+  if (head === "sun") add(new THREE.SphereGeometry(0.7, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.42).scale(1, 1.08, 1).translate(0, hy + 0.1, hz - 0.02), 7);
   if (head === "bun") (ball(0.3, 0, hy + 0.66, hz - 0.42), ball(0.64, 0, hy + 0.05, hz - 0.12, [1, 1, 0.98]));
   else if (head === "tail") {
     ball(0.64, 0, hy + 0.05, hz - 0.12);

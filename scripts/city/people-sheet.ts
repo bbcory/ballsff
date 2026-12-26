@@ -82,12 +82,12 @@ FULL.forEach((p, i) => {
 const pictures = [out.toDataURL("image/jpeg", 0.88)];
 
 // The sixteen, eight to a row, by day and by night.
-const [FW, FH] = [1480, 390];
+const [FW, FH] = [1480, 460];
 r.setSize(FW, FH * 4);
 r.setScissorTest(true);
 const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
 const [span, high] = [27, (27 * FH) / FW];
-Object.assign(flat, { left: -span / 2, right: span / 2, top: high * 0.93, bottom: -high * 0.07 });
+Object.assign(flat, { left: -span / 2, right: span / 2, top: high * 0.96, bottom: -high * 0.04 });
 flat.position.set(0, 2.2, 30);
 flat.lookAt(0, 0, 0);
 flat.updateProjectionMatrix();
@@ -107,7 +107,7 @@ for (const night of [false, true])
 x.drawImage(cv, 0, 0);
 x.font = "14px sans-serif";
 x.fillStyle = "#20242c";
-FIGURES.forEach((l, i) => x.fillText(`${l.id}, ${l.age}: ${l.doing}`, 740 + ((i % 8) - 3.5) * 181 - 86, Math.floor(i / 8) * FH + 18));
+FIGURES.forEach((l, i) => [`${l.id}, ${l.age}`, l.doing].forEach((t, k) => x.fillText(t, 740 + ((i % 8) - 3.5) * 181 - 70, Math.floor(i / 8) * FH + 18 + k * 17)));
 pictures.push(out.toDataURL("image/jpeg", 0.88));
 (window as unknown as { SHEETS: string }).SHEETS = pictures.join("|");
 document.title = "done";

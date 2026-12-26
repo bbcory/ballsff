@@ -75,7 +75,7 @@ export const FULL: readonly FullPerson[] = [
     look: {
       skin: "#a87450", build: { shoulders: 0.8, chest: 0.86, waist: 0.94, arms: 0.9, legs: 0.92, neck: 0.8 },
       hero: {
-        head: "q", face: { age: -1, eyes: 0.5, open: 0.35, jaw: -0.6, chin: -0.5, brow: -1, browy: 0.4, browa: -0.35, eyea: -0.1, nose: -0.5, nlen: -0.5, bridge: -0.5, lips: -0.3, cheeks: 0.6, smile: 0.7, fold: -0.6, headl: -0.3 }, frame: "soft", flesh: { belly: -0.4 },
+        head: "q", face: { age: -1, eyes: 0.5, open: 0.35, jaw: -0.6, chin: -0.5, brow: -1, browy: 0.4, browa: -0.35, eyea: -0.1, nose: -0.5, nlen: -0.5, bridge: -0.5, lips: -0.3, cheeks: 0.15, bones: -0.6, smile: 0.35, headl: -0.3 }, frame: "soft", flesh: { belly: -0.4 },
         hair: { style: "longbraids", color: "#241812" }, beard: { style: "none", color: "#241812" }, brow: { style: 7, color: "#35231a" }, eye: "#7a4a1e", marks: { freckles: 0.8, blush: 0.4 },
       },
     },
@@ -87,7 +87,7 @@ export const FULL: readonly FullPerson[] = [
     look: {
       skin: "#bd8157", build: { shoulders: 1.02, chest: 0.98, waist: 1.02, arms: 0.98, legs: 0.96, neck: 1 },
       hero: {
-        head: "p", face: { age: 0.5, bags: 0.35, fold: 0.5, jaw: 0.3, nhump: 0.6, nlen: 0.2, brow: 0.2, smile: 0.25, eyea: -0.2, chinp: 0.2 }, frame: "natural", flesh: { belly: 0.2 },
+        head: "p", face: { age: 0.5, bags: 0.35, fold: 0.5, jaw: 0.3, nhump: 0.6, nlen: 0.2, brow: 0.2, smile: 0.35, eyea: -0.3, browa: -0.4, chinp: 0.2 }, frame: "natural", flesh: { belly: 0.2 },
         hair: { style: "straight", color: "#35231a" }, beard: { style: "stubble", color: "#4a413b" }, brow: { style: 11, color: "#241812" }, eye: "#7b6a35", marks: { rough: 0.6 },
       },
     },
@@ -113,31 +113,33 @@ export interface FigureLook {
   hair: string;
   shirt: string;
   legs: string;
-  /** The second cloth: a hat, or the shirt under an open top. */
+  /** The second cloth: a hat. */
   second: string;
   shoes: string;
   /** Bare arms by day; shorts. */
   bare?: boolean;
+  /** Not in the mood. */
+  stern?: boolean;
   shorts?: boolean;
   night: { shirt: string; second?: string; head?: FigureHead };
 }
-const f = (id: string, age: number, doing: string, body: [size: number, wide: number], pose: FigurePose, head: FigureHead, [skin, hair, shirt, legs, second, shoes]: readonly [string, string, string, string, string, string], night: FigureLook["night"], more: Pick<FigureLook, "bare" | "shorts"> = {}): FigureLook => ({ id, age, doing, size: body[0], wide: body[1], pose, head, skin, hair, shirt, legs, second, shoes, night, ...more });
+const f = (id: string, age: number, doing: string, body: [size: number, wide: number], pose: FigurePose, head: FigureHead, [skin, hair, shirt, legs, second, shoes]: readonly [string, string, string, string, string, string], night: FigureLook["night"], more: Pick<FigureLook, "bare" | "shorts" | "stern"> = {}): FigureLook => ({ id, age, doing, size: body[0], wide: body[1], pose, head, skin, hair, shirt, legs, second, shoes, night, ...more });
 
 export const FIGURES: readonly FigureLook[] = [
-  f("grandpa", 74, "Reads the menu", [0.93, 1.02], "pocket", "cap", ["#e5bb9d", "#c9c6c0", SAND, BROWN, CREAM, BROWN], { shirt: BRICK }),
+  f("grandpa", 74, "Reads the menu", [0.93, 1.02], "pocket", "cap", ["#e5bb9d", "#c9c6c0", SAND, BROWN, TEAL, BROWN], { shirt: BRICK }),
   f("sunhat", 63, "Feeds the gulls", [0.88, 1.08], "rail", "sun", ["#8d5a3c", "#77726c", ROSE, CREAM, SUN, WHITE], { shirt: TEAL, head: "bun" }, { bare: true }),
   f("skater", 16, "Films a trick", [0.95, 0.84], "film", "beanie", ["#ddae8d", "#94693a", WHITE, INK, CORAL, SUN], { shirt: OLIVE }, { bare: true }),
   f("twin-a", 8, "Drips ice cream", [0.66, 0.96], "fold", "big", ["#7d4e34", "#241812", SUN, TEAL, WHITE, CORAL], { shirt: CORAL }, { bare: true, shorts: true }),
   f("twin-b", 8, "Wants another one", [0.65, 0.92], "pocket", "tail", ["#7d4e34", "#241812", TEAL, CORAL, WHITE, SUN], { shirt: CREAM }, { bare: true, shorts: true }),
   f("runner", 34, "Catches her breath", [0.96, 0.82], "rail", "tail", ["#c78d63", "#35231a", CORAL, NAVY, INK, SEA], { shirt: SEA }, { bare: true, shorts: true }),
-  f("big-man", 41, "Laughs at everything", [1.05, 1.26], "fold", "bald", ["#533121", "#15110f", SEA, DENIM, WHITE, BROWN], { shirt: NAVY }, { bare: true }),
+  f("big-man", 41, "Laughs at everything", [1.03, 1.18], "fold", "bald", ["#533121", "#15110f", SEA, DENIM, WHITE, BROWN], { shirt: NAVY }, { bare: true }),
   f("student", 20, "Studies on steps", [0.94, 0.9], "sitA", "long", ["#ecc9b0", "#8a4526", OLIVE, DENIM, CREAM, WHITE], { shirt: SUN }),
-  f("fisher", 58, "Minds two rods", [0.97, 1.12], "rail", "beanie", ["#ce9770", "#c9c6c0", NAVY, OLIVE, BRICK, INK], { shirt: SUN }),
+  f("fisher", 58, "Minds two rods", [0.97, 1.12], "rail", "beanie", ["#ce9770", "#c9c6c0", NAVY, OLIVE, BRICK, INK], { shirt: SUN }, { stern: true }),
   f("nurse", 45, "Off night shift", [0.9, 1.04], "sitB", "bun", ["#9a6845", "#15110f", TEAL, TEAL, WHITE, WHITE], { shirt: CREAM }, { bare: true }),
   f("hooper", 24, "Got next game", [1.09, 0.92], "fence", "short", ["#46281b", "#15110f", BRICK, INK, CREAM, CORAL], { shirt: SLATE, head: "hood" }, { bare: true, shorts: true }),
   f("painter", 29, "Sizes up walls", [0.98, 0.88], "fold", "back", ["#d5a27c", "#4f3322", CREAM, SLATE, TEAL, BRICK], { shirt: ROSE }, { bare: true }),
   f("mother", 37, "Counts the kids", [0.91, 0.98], "fold", "long", ["#7d4e34", "#241812", CREAM, BRICK, TEAL, SAND], { shirt: DENIM }, { bare: true }),
   f("busker", 50, "Between two songs", [0.99, 0.95], "sitB", "sun", ["#bd8157", "#77726c", INK, SAND, BROWN, BRICK], { shirt: CORAL }),
-  f("teen", 14, "Pretends not looking", [0.87, 0.86], "pocket", "hood", ["#ecc9b0", "#d9b878", ROSE, SLATE, WHITE, WHITE], { shirt: TEAL }),
+  f("teen", 14, "Pretends not looking", [0.87, 0.86], "pocket", "hood", ["#ecc9b0", "#d9b878", ROSE, SLATE, WHITE, WHITE], { shirt: TEAL }, { stern: true }),
   f("shopkeeper", 66, "Airs his shop", [0.89, 1.16], "pocket", "bald", ["#c78d63", "#c9c6c0", BRICK, SAND, CREAM, INK], { shirt: OLIVE }),
 ];
