@@ -31,7 +31,7 @@ const said: Any[] = [], use = Object.keys(BALLS).filter((k) => !q.get("only") ||
 /** One ball, the computer's thumb. The same seed is the same ball. */
 async function ball(name: string, seed: number, see?: (s: Any, i: number, before: () => void) => Promise<void> | void) {
   const [kind, mode] = BALLS[name]!, s = new AirPractice({ off: L(6), def: L(20), play: PASS_PLAYS[0]!, los: N("los", 25), rng: makeRng(500 + Object.keys(BALLS).indexOf(name) + (seed - 1) * 10) } as Any, mode, kind, N("side", 1) as 1, 0.5) as Any; if (q.get("feel")) s.feel = q.get("feel"); s.snap();
-  let c: Any = null, went = false, moss = false, told = false, cutAt = 0; const all: string[] = [];
+  let c: Any = null, went = false, moss = false, told = false, cutAt = 0, where = "", yard = false; const all: string[] = [];
   // (&fight=twOne : that one of the fights for one ball, as if all the others had just been.)
   if (q.get("fight")) fightsOf(s.free).last = Object.values(FIGHTS).flatMap((k) => Object.values(k).flat()).map((x: Any) => x.join()).filter((x: string) => !x.startsWith(q.get("fight")!));
   for (let i = 0; i < 700 && !(s.endAt > 0 && s.t > (s.carry ? (s.carry.over ? s.carry.overAt : 1e9) : s.endAt) + 1.9); i++) {
@@ -42,7 +42,7 @@ async function ball(name: string, seed: number, see?: (s: Any, i: number, before
       if (!m.leap) s.run(d < 0.12 ? 0 : (dx / d) * k, d < 0.12 ? 0 : (dy / d) * k);
       if (s.kind !== "shoulder" && left <= 0.27 && !went) (went = true), s.press(s.kind === "wide" ? "dive" : "jump");
     } else if (!s.end) s.thumb(0, 1); else if (q.get("cut") && s.carry && !s.carry.over && (cutAt > 0 || (s.chases && Math.hypot(s.cb.x - m.x, s.cb.y - m.y) < 1.8))) (cutAt ||= s.free.t), s.thumb(s.free.t - cutAt < 0.7 ? -1 : -0.3, s.free.t - cutAt < 0.7 ? 0.1 : 1); else s.wr.stick = [0, s.wr.vy < 0 ? -0.8 : 0.8];
-    s.step(g); const ev = s.events.splice(0) as string[]; if (N("lie", 0) && ev.some((e) => e.startsWith("air:tackle:"))) for (const m of [s.wr, s.cb, s.stops]) if (m?.ground) m.ground.at += N("lie", 0);
+    s.step(g); const ev = s.events.splice(0) as string[]; for (const e of ev) if (/^air:(tackle|td):/.test(e) && s.cb) { const a = Math.abs(Math.atan2(Math.sin(Math.atan2(s.cb.x - s.wr.x, s.cb.y - s.wr.y) - s.wr.dir), Math.cos(Math.atan2(s.cb.x - s.wr.x, s.cb.y - s.wr.y) - s.wr.dir))); where = a > 2.2 ? "behind" : a < 0.8 ? "front" : "side"; yard = e.startsWith("air:td") && !s.wr.leap && Math.hypot(s.cb.x - s.wr.x, s.cb.y - s.wr.y) < 1.2; } if (N("lie", 0) && ev.some((e) => e.startsWith("air:tackle:"))) for (const m of [s.wr, s.cb, s.stops]) if (m?.ground) m.ground.at += N("lie", 0);
     // (&moss=1: as if the rules laid the beaten corner down, 1.5 seconds. &then=tackle or td: 0.7 seconds after the catch that word is said.)
     const cb = s.cb, won = s.wr.contact?.ends === "caught" || s.free.held === s.wr.id;
     if (q.get("moss") && cb?.contact && won) { cb.contact.after = "down"; if (cb.leap) moss = true; else if (moss) (moss = false), (cb.down = 1.5); }
@@ -51,11 +51,11 @@ async function ball(name: string, seed: number, see?: (s: Any, i: number, before
     if (s.wr.contact) c = s.wr.contact;
     if (see) await see(s, i, () => st.events(s, ev));
   }
-  return { s, c, all, cutAt, end: s.end?.kind };
+  return { s, c, all, cutAt, where, yard, end: s.end?.kind };
 }
 for (const name of use) {
   // The first ball of its kind that he catches.
-  let seed = N("seed", 1), hit = await ball(name, seed); for (; seed < N("seed", 1) + 40 && (hit.end !== "caught" || (q.get("cut") && !hit.all.some((e) => e.startsWith("cut"))) || (q.get("over") && !q.get("over")!.split(",").includes(hit.s.carry?.over))); ) hit = await ball(name, ++seed);
+  let seed = N("seed", 1), hit = await ball(name, seed); for (; seed < N("seed", 1) + N("tries", 40) && (hit.end !== "caught" || (q.get("yard") && !hit.yard) || (q.get("where") && hit.where !== q.get("where")) || (q.get("cut") && !hit.all.some((e) => e.startsWith("cut"))) || (q.get("over") && !q.get("over")!.split(",").includes(hit.s.carry?.over))); ) hit = await ball(name, ++seed);
   const T0 = q.get("cut") ? hit.cutAt : q.get("over") && hit.s.carry?.over ? hit.s.free.t - (hit.s.t - hit.s.carry.overAt) : (hit.c?.t ?? hit.s.endAt), sheet = Object.assign(document.createElement("canvas"), { width: 6 * W * 0.4, height: 4 * H * 0.4 }), x2 = sheet.getContext("2d")!;
   for (const [ci, cam] of (["game", "side"] as const).entries()) {
     st.airMen.clear(); const cams = new AirCam(); let n = 0, sn = 0, snap = 0, where = "", palm = [9, 9], bs = 0; const shown: string[] = [], was: (THREE.Vector3 | null)[] = BONES.map(() => null), v = new THREE.Vector3(); let bw: THREE.Vector3 | null = null;

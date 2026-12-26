@@ -13,6 +13,15 @@ describe("after the catch", () => {
       last = id;
     }
   });
+  it("has four for the side, where most come from, and shows them all", () => {
+    const seen = new Set<string>();
+    let last: string | undefined;
+    for (let i = 0; i < 12; i++) seen.add((last = bringDown(1.4, last, i).id));
+    expect(seen.size).toBe(SHORT.side.length);
+  });
+  it("falls over the line with the ball out in front of him", () => {
+    expect([bringDown(2.8, "tkOver", 3, true).id, bringDown(-1.4, undefined, 0, true).id, bringDown(0.2, undefined, 0, true).id]).toEqual(["tkOver", "tkOver", "tkFwd"]);
+  });
   it("is turned over for the other side", () => {
     expect([bringDown(1.3, undefined).flip, bringDown(-1.3, undefined).flip]).toEqual([true, false]);
   });

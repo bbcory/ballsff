@@ -27,7 +27,7 @@ import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM
 import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
 import { fenceHold, fenceShot, fenceSwing, swingPan } from "./fence-cam";
 import { bumpOf, landOf, type Side } from "./bumps";
-import { bringDown, DANCE, danceOf, LIES } from "./run-after";
+import { bringDown, DANCE, danceOf, GOT_HIM, LIES } from "./run-after";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
 import { CLOSE, duelMoves, loads, missOf, OPENED, stanceOf, STILL } from "./duel-moves";
 import { AirBall, AirMan } from "./air-men";
@@ -1928,7 +1928,7 @@ export class Rig {
       else for (const i of [0, 1] as const) if (i === w.arm || w.kind === "both") ath.stretch(i, at, this.wantK * (i === w.arm ? 1 : 0.8));
     }
     // Going down with it near the marker or the line: he puts the ball as far out in front of him as he can.
-    if (o.hasBall && own?.id === "dive1" && ath.through > 0.16) {
+    if (o.hasBall && ((own?.id === "dive1" && ath.through > 0.16) || (own?.id === "tkOver" && ath.through > 0.2))) {
       // Laid out for it: the ball in his palm, not his elbow.
       const s = own.flip ? 0 : 1;
       ath.palm(s, this.hand, _b2);
@@ -2247,7 +2247,7 @@ class Sparks {
 /** What free football is played with. */
 const AIR_PACKS = ["nfl-air", "nfl-catches", "nfl-dive", "nfl-land", "nfl-two", "nfl-defend", "nfl-coverage", "nfl-cut", "nfl-high"] as const;
 /** Those of ONE ON ONE (feels B and C): mossed, brought down, over the line. In A nobody asks for them. */
-const ONE_PACKS = ["nfl-moss", "nfl-tackles"] as const;
+const ONE_PACKS = ["nfl-moss", "nfl-tackles", "nfl-over", "nfl-stars"] as const;
 export class Stage {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -2899,10 +2899,10 @@ export class Stage {
   }
   /** A man goes for the ball: picks how, once (again only if it turns into another kind of catch in time). */
   /** Free football, after the catch (run-after.ts): one corner has him, `air:tackle:<one>:<other>`; the runner is the one with the ball. Both on one spot of the grass from here on, as in every tackle. */
-  private broughtDown(runner: string, tackler: string, now: number): boolean {
+  private broughtDown(runner: string, tackler: string, now: number, over = false): boolean {
     const [him, foe] = [this.rigs.get(runner), this.rigs.get(tackler)];
     if (!him || !foe) return false;
-    const [x, y] = him.spot, from = turn(him.heading, Math.atan2(foe.spot[0] - x, foe.spot[1] - y)), t = bringDown(from, him.last["down"]);
+    const [x, y] = him.spot, from = turn(him.heading, Math.atan2(foe.spot[0] - x, foe.spot[1] - y)), t = bringDown(from, him.last["down"], this.tackles++, over);
     him.last["down"] = foe.last["tackle"] = t.id;
     this.fellAt = now;
     const o = { flip: t.flip, hold: true, speed: t.speed, ground: { x, y, face: him.heading } };
@@ -2924,7 +2924,10 @@ export class Stage {
       return !!him && !!foe && foe.show("adStumble", { flip: turn(foe.heading, Math.atan2(him.spot[0] - foe.spot[0], him.spot[1] - foe.spot[1])) > 0, in: 0.07, out: 0.22 });
     }
     if (ev.startsWith("air:ran:") && ev.endsWith(":touchdown")) {
-      this.scored = ev.split(":")[2] ?? null;
+      const id = ev.split(":")[2] ?? "", m = men.find((x) => x.id === id), foe = m && men.find((x) => x.side !== m.side && x.down <= 0 && !x.leap && Math.hypot(x.x - m.x, x.y - m.y) < GOT_HIM);
+      // (With his man on him, on his feet: he is brought down, and falls over the line with it. No dance then: he is glad of it down there.)
+      if (m && foe && !m.leap && this.broughtDown(id, foe.id, sim.free!.t, true)) return true;
+      this.scored = id;
       return true;
     }
     if (ev.startsWith("air:up:")) {
@@ -2976,13 +2979,14 @@ export class Stage {
   private scored: string | null = null;
   /** When the last tackle was (the clock of free football). */
   private fellAt = -9;
+  private tackles = 0;
   private airBall = new AirBall();
   private airborne(sim: PlaySim, e: Ent, r: Rig, dt: number) {
     const w = sim.free!, m = w.men.find((x) => x.id === e.id);
     // (Down after a bump: up again so that he is on his feet when the game lets him run.)
     if (m && /^(ad(Side|Back)|moss)/.test(r.doing) && !m.leap && m.down < 0.45 && r.through > 0.4) r.rise(true, e, r.doing.startsWith("moss") ? 2.8 : 1.6);
     // (After a tackle by the time since: he is on his feet as the next ball may come, run-after.ts.)
-    else if (m && r.doing.startsWith("tk") && w.t - this.fellAt > LIES) r.rise(true, e, /^tk(Side3|Front)/.test(r.doing) && !r.doing.endsWith("b") ? 2.4 : 1.6, undefined, false, /^tk(Trip|Back1)$/.test(r.doing));
+    else if (m && r.doing.startsWith("tk") && w.t - this.fellAt > LIES) r.rise(true, e, /^tk(Side3|Swing|Side1|Front)/.test(r.doing) && !r.doing.endsWith("b") ? 2.4 : 1.6, undefined, false, /^tk(Trip|Back1|Over|Fwd)$/.test(r.doing));
     // (Mossed, and the next ball is another corner's: he gets up in his own time.)
     else if (!m && /^(moss|tk)/.test(r.doing) && r.through > 0.9) r.rise(false, e, 1.3);
     // (These first, before all the other packs: his very first ball is caught with them. Asked again only if it could not be had.)
