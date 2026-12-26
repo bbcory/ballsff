@@ -247,3 +247,21 @@ press (`frameAt`), never at more than twice its speed: pressed later than 0.13 s
 - **The ball decided** (`man.yields`): the corner is off the man at once, `twLetGo` or `twMissed` by turns, from the waist up while the game takes him aside. They are apart about
   0.3 to 0.4 seconds after they land.
 - Measured on 400 balls (Dec 26, with the ten dives in): the corner's leaps 86 without this part, 39 with it, none of them in these moves; picture and result disagree 13 and 10 times.
+
+## Feel first: mossed, and after the catch (BB Players/FEEL.md)
+- **Mossed** (`pk_moss.py`, pack nfl-moss): when the loser of a fight goes down for it (`contact.after` "down", the other one has it) he gets `mossBack` or `mossSit` by turns instead of his
+  half of the pair: over backwards in the air, on his back at frame 17. He lies there as long as the rules say (`man.down`), and gets up in the last 0.45 seconds of it.
+- **Brought down** (`run-after.ts`): the word `air:tackle:<one>:<other>`; the runner is the one with the ball. They lie until 0.85 s after it. From in front `tkFront2` or `tkFront1`, from behind `tkTrip` or `tkBack1`, from the side `tkSide3` or `tkTrip`, a little faster than in the big game. Both are
+  on one spot of the grass from then on: the rules have to stop them both.
+- **In the end zone**: the word `air:ran:<who>:touchdown`. Six big ones (`clArms`, `clThrice`, `clRound`, `clFlex`, `clRoar`, `clSky`), everybody keeps his own, 1.45 seconds.
+- To see them without the rules: `four.html?arcade=1&only=over&moss=1`, `&then=tackle`, `&then=td`.
+- With the rules (feels B and C): `&feel=C&over=tackled`, or `&feel=C&over=touchdown&los=70`; `&lie=0.45` keeps them down that much longer.
+- **A cut loses the corner**: the word `air:cut:<runner>:<corner>`; he stumbles on the way he was going (`adStumble`). To see it: `&feel=C&cut=1`.
+- Where the tackles of ONE ON ONE come from (3000 balls by its rules): two in three from the side, one in three from behind, none from in front. So the side has four (`tkSide3`, `tkSwing`,
+  `tkTrip`, `tkSide1`), each in its turn.
+- **Over the line** (`pk_over.py`, pack nfl-over): `air:td` with the corner within 1.2 yards, on his feet: `tkOver` (from in front `tkFwd`), laid out over it with the ball in his palm. About one catch in a hundred.
+- `clRound`: up, once right round in the air, the fist high; one of the six dances. To see one of those: `&over=tackled&where=side`, `&over=touchdown&yard=1&los=58&tries=400`.
+- **The lunge**: the word `air:lunge:<corner>`: `ovLunge`, one long low bound with both arms out, laid out flat about 0.15 s after the word (he can grab from 0.3 s on). Then the tackle, or `air:cut`. To see it: `&feel=C&lunge=1`, with `&over=tackled` or `&cut=1`. (A name that begins with `df` is a jump: air-men.ts ends it on the grass.)
+- Is it drawn the same to a hair? `asame.html?arcade=1&feel=A&n=14` on two versions: one number a ball. Feel A has to come out the same as on main.
+- **A lunge that got nothing** and the run is over (`air:ran` touchdown, out or free): `ovSlide`, flat on the grass and on, down for a second. After a tackle the corner gets up 0.4 s after the man.
+- **Up again** in B and C (`Rig.goOn`): from the moment the rules let him run he goes on from where he is seen and makes up the rest at 7 yards a second. `asame.html?arcade=1&on=1&feel=C&n=3` plays balls one after the other and lists everybody who goes farther in one picture than he runs (`leaps`: none).
