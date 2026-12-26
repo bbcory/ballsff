@@ -5,7 +5,8 @@ import { autoDepth, lineupFrom } from "../depth";
 import type { RebuildPack } from "../pack";
 import { newSave, rosterOf } from "../season";
 import { feetAt, leap, LEAP, newAir, newMan, stepAir, throwBall, type Body } from "./air";
-import { AirPractice, ORDER } from "./air-practice";
+import { AirPractice, ORDER, practiceLos } from "./air-practice";
+import { setParkField } from "@/lib/park/field";
 import { ALL_PLAYS } from "./design";
 
 const body = (id: string, side: "o" | "d", x = 20, y = 0, v = 80): Body => ({ id, side, tall: 3, x, y, spd: v, acc: v, agi: v, spring: v, hands: v, hold: v });
@@ -57,6 +58,36 @@ describe("free football: the ball in the air", () => {
     const two = () => [newMan(body("a", "o", 20, 0)), newMan(body("b", "d", 20.8, 0.2))];
     expect(drop(0.35, two(), 0.02).held).toBe("a");
     expect(drop(0.02, two(), 0.36).held).toBe("b");
+  });
+  it("with a corner on him, the right moment is what gets him the ball, and a Park field holds the practice", () => {
+    setParkField("lot");
+    const save = newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")) as RebuildPack, 6, 0, 3), L = [6, 20].map((t) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t)));
+    const play = ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!;
+    expect(practiceLos()).toBeGreaterThan(50);
+    const caught = (late: number) => {
+      let n = 0;
+      for (let i = 0; i < 30; i++) {
+        const s = new AirPractice({ off: L[0]!, def: L[1]!, play, los: practiceLos(), rng: makeRng(i + 1) }, "covered", (["deep", "fade", "shoulder"] as const)[i % 3]!, i % 2 ? 1 : -1);
+        s.snap();
+        for (let k = 0, up = false; k < 900 && !s.end; k++) {
+          const b = s.free.ball, m = s.me;
+          if (!b) s.run(0, 0.7);
+          else {
+            const dx = b.aim.x - m.x, dy = b.aim.y - m.y, d = Math.hypot(dx, dy), g = d < 0.2 ? 0 : Math.min(1, d / 1.2) / d;
+            s.run(dx * g, dy * g);
+            if (!up && b.aim.t - s.free.t <= 0.35 - late) (up = true), s.press("jump");
+          }
+          s.step();
+        }
+        if (s.end?.kind === "caught" || s.end?.kind === "saved") n++;
+      }
+      return n / 30;
+    };
+    const [right, early, much] = [caught(0), caught(-0.1), caught(-0.3)];
+    setParkField(null);
+    expect(right).toBeGreaterThan(0.75);
+    expect(early).toBeLessThan(right - 0.2);
+    expect(much).toBeLessThan(0.25);
   });
   it("his legs are his: any way at any time, and he is at speed in under a second", () => {
     const m = newMan(body("a", "o")), w = newAir([m]);

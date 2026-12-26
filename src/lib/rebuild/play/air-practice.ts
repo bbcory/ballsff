@@ -4,6 +4,7 @@
  */
 import type { Rng } from "@/lib/games/rng";
 import { fallsTo, leap, newAir, newMan, stepAir, throwBall, type Air, type LeapKind, type Man } from "./air";
+import { parkField } from "@/lib/park/field";
 import { FIELD_W, type Play } from "./design";
 import { PlaySim, type Ent, type PlayOptions } from "./sim";
 
@@ -33,6 +34,9 @@ export interface AirEnd {
   /** The ball had been off somebody's hands first. */
   bobbled: boolean;
 }
+
+/** Where the balls are thrown from: the 25 in a stadium. A Park field is a piece of the yards (field.ts), so from inside of it. */
+export const practiceLos = () => ((f) => (f ? f.from + 12 : 25))(parkField());
 
 const A = (e: Ent, k: string, d = 70) => (e.p.a as Partial<Record<string, number>>)[k] ?? d;
 /** How tall a man is as he is drawn (stage3d.ts), in yards. */
@@ -97,6 +101,8 @@ export class AirPractice extends PlaySim {
     this.o.rng = rng;
   }
   private throwAt0: number;
+  /** A Park field begins at its near goal line: no farther back than that. */
+  private back = ((f) => (f ? f.from + 2 - this.o.los : -30))(parkField());
 
   /** One ball after another in one run: he starts where that man is, at this depth, still going as he was; the passer is behind him, the corner beside him. */
   stands(was: Man, y: number) {
@@ -127,6 +133,7 @@ export class AirPractice extends PlaySim {
     if (this.mode === "corner") this.runs(this.wr);
     if (this.cb && this.mode === "covered") this.covers(this.cb);
     stepAir(w, dt);
+    for (const m of w.men) if (m.y < this.back) [m.y, m.vy] = [this.back, 0];
     for (const e of w.events.slice(n0)) {
       if (/:(bobble|off)$/.test(e)) this.bobbled = true;
       this.events.push(`air:${e}`);
