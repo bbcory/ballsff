@@ -436,10 +436,13 @@ async function wayIn() {
   console.log(
     `friend in the room ${((Date.now() - t1) / 1000).toFixed(1)} s after opening the link, no tap`,
   );
+  await Bun.sleep(1500);
   await shot("way-2-both");
-  await both("both in the room");
-  await js('tap(1, "I\'m ready")');
-  await Bun.sleep(1200);
+  await both("both in the room (the friend ready by himself)");
+  console.log(
+    "the friend's address afterwards:",
+    await js("document.querySelectorAll('iframe')[1].contentWindow.location.search"),
+  );
   await js("tap(0, 'Play')");
   const FIELD =
     "[0,1].every((k) => !!F(k).querySelector('canvas') && !says(k).includes('Joining'))";
