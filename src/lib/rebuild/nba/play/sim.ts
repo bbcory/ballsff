@@ -20,7 +20,7 @@ import { breakHim, charged, crowd, layThere, leaning, playing2, PLAYS2, poster, 
 import { KEY, keyedCost, keying } from "./keyed";
 import { overHim, stopped, thumbSays, yields } from "./rim";
 import { FULL, runs, smothers, taking } from "./takeover";
-import { boards, bursts, FEEL, firstStep, handles, hisDefense, hisShot, grabs, inTheAir, isHim, leaves, onTheMoney, seesIt, springs, starts, tired, tiring, zips } from "./ratings";
+import { boards, bursts, FEEL, firstStep, handles, hisDefense, hisShot, grabs, hangs, inTheAir, isHim, leaves, onTheMoney, seesIt, springs, starts, tired, tiring, zips } from "./ratings";
 import { roomy } from "./glass";
 import { canGlass, caughtHow, type Caught, chaserOf, cpuChase, dived, glassAt, leapAt, lobHang, offGlass, reachFor, STUNT, stunting, trailer } from "./stunts";
 import { askStep, goesOut, STOP, stopFor, Stops, type StopWhy } from "./stops";
@@ -3102,7 +3102,7 @@ export class HoopSim {
       const all = taking(this, e) === "reb";
       if (d > (this.arc ? (all ? FULL.reb.reach : Math.max(3.5, reachy)) : 7)) continue;
       const rate = e.side === 0 ? e.pl.a.orb : e.pl.a.drb;
-      const reach = (e.pl.ht / 12) * 1.3 + e.z + (grabs(this, e, rate) - 70) * 0.012;
+      const reach = (e.pl.ht / 12) * 1.3 + hangs(this, e.z) + (grabs(this, e, rate) - 70) * 0.012;
       // The fight starts when the first hand can get there; everyone around the ball is in it.
       // (`flow`: a ball that has got away from everybody is picked up from further off the longer it lies there.)
       if (d <= reachy && b.z <= reach) ready = true;

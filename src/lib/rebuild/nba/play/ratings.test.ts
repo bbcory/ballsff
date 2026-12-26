@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { NAttrs } from "../types";
 import { fineOf } from "./career";
-import { FEEL, leaves, onTheMoney, tired } from "./ratings";
+import { boards, FEEL, leaves, onTheMoney, tired } from "./ratings";
 import { HoopSim, type PPlayer, type SimOptions } from "./sim";
 
 const man = (tag: string, k: number, v: number): PPlayer => ({ id: `${tag}${k}`, n: `${tag} ${k}`, j: String(k), p: (["PG", "SG", "SF", "PF", "C"] as const)[k % 5]!, ht: 75 + (k % 5) * 2, wt: 205, a: { ins: v, mid: v, tp: v, ft: v, hnd: v, pas: v, orb: v, drb: v, idf: v, pdf: v, stl: v, blk: v, ath: v, iq: v } as NAttrs, td: { us: 50, t3: 50, rim: 50, fd: 45 } });
@@ -144,6 +144,19 @@ describe("no rating does nothing (arcade career, 68 and 88)", () => {
     };
     expect(at("acc", 88)[0] - at("acc", 68)[0]).toBeGreaterThan(6);
     expect(at("vsn", 88)[1] - at("vsn", 68)[1]).toBeGreaterThan(0.1);
+  });
+  it("a better rebounder never gets worse at it, from 40 to 99, at either end", () => {
+    for (const k of ["orb", "drb"] as const) {
+      let last = -Infinity;
+      for (let v = 40; v <= 99; v++) {
+        const { s, me } = spot(k, v, 25, 12, 0);
+        me.side = k === "orb" ? 0 : 1;
+        // (What the fight for the ball gives him: sim.ts rebound.)
+        const pull = me.pl.a[k] * 0.45 + boards(s, me);
+        expect(pull, `${k} ${v}`).toBeGreaterThan(last);
+        last = pull;
+      }
+    }
   });
   it("and all of it is his alone: with no career, or without the arcade rules, a look is what it was", () => {
     const { s, me } = spot("lay", 88, 25, 12, -12, 3, 74);
