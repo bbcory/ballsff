@@ -5,8 +5,8 @@
  * before the video is made (scripts/post-render/capture.mjs), so every round shown is a new, real one. It plays like a
  * game, not an ad: each question stops long enough to answer before the tap.
  *
- * Dec 26, 2026: 17 features instead of 4 on a weekly loop. SPOT_ORDER is walked a day at a time, so a feature comes
- * back only after every other one has had its day, and in its next sport. Look (background, colors, ending) changes
+ * Dec 26, 2026: walked a day at a time through SPOT_ORDER (12 features) instead of 4 on a weekly loop. A feature that
+ * comes back does it in its next sport. Look (background, colors, ending) changes
  * on its own cycles, so a feature that returns doesn't look the same either.
  *
  * Only what anyone can open without signing in. Never anything behind a switch (Rebuild and Gameday aren't
@@ -78,7 +78,7 @@ export const SPOTS: Record<SpotFeature, Spot> = {
     hooks: ["Can you go undefeated?", "Draft a team. Don't lose a game.", "One player per team. Go unbeaten."],
     ask: ["What record would you get?", "Could you go undefeated?"],
     lines: ["Spin a real team, take one player, fill the board. Then see if you can go undefeated.", "Real teams, real years, one player from each. Then you play the season."],
-    sports: ["nfl", "nba", "mlb"], colors: [["#15803d", "#052e16"], ["#b45309", "#14532d"]],
+    sports: ["nba", "nfl"], colors: [["#15803d", "#052e16"], ["#b45309", "#14532d"]],
   },
   path: {
     name: "CAREER PATH", what: "Career Path, a game in the app: you see every team a player was on, in order, and have to name him",
@@ -160,12 +160,20 @@ export const SPOTS: Record<SpotFeature, Spot> = {
   },
 };
 
-/** One a day, games and tools taking turns; back to the top after the last. */
+/**
+ * One a day, back to the top after the last. Picked Dec 26, 2026 from what the account's own TikToks did in their
+ * first ten days: ones with a random draw and a result at the end (Perfect Season, Blind Rank, the bracket, birthday
+ * picks) averaged 500 views and 10 seconds watched; the ones that read out information (start/sit, intel, waivers,
+ * game breakdowns) averaged 175 and 4. So: things you can play along with or argue about. The two strongest go twice
+ * a round, in a different sport each time.
+ */
 export const SPOT_ORDER: readonly SpotFeature[] = [
-  "builder", "trade", "path", "body", "higher", "compare", "perfect", "bbscore", "mystery", "mock", "spin", "injuries", "match", "game", "rank", "prospects", "leaders",
+  "perfect", "compare", "builder", "path", "trade", "rank", "bbscore", "perfect", "mystery", "body", "higher", "spin", "rank", "match",
 ];
-/** Fantasy football tools make no sense once the season is over: the game that goes out instead. */
-const OFF_SEASON: Partial<Record<SpotFeature, SpotFeature>> = { trade: "higher", leaders: "match", injuries: "path" };
+/** Can be recorded, but a list on a screen: left out of the rotation. Add one to SPOT_ORDER to bring it back. */
+export const SPOT_BENCH: readonly SpotFeature[] = ["prospects", "injuries", "mock", "leaders", "game"];
+/** A fantasy football tool makes no sense once the season is over: the game that goes out instead. */
+const OFF_SEASON: Partial<Record<SpotFeature, SpotFeature>> = { trade: "higher" };
 const START = Date.UTC(2026, 11, 27);
 /** How many looks build.py has. */
 export const BACKDROPS = 5, ENDINGS = 3;
@@ -174,7 +182,10 @@ export const BACKDROPS = 5, ENDINGS = 3;
 export function spotFor(day: string, ahead = 0): { feature: SpotFeature; sport: SpotSport } {
   const n = Math.max(0, Math.round((Date.parse(`${day}T00:00:00Z`) - START) / 86_400_000)) + ahead;
   const month = Number(day.slice(5, 7));
-  let feature = SPOT_ORDER[n % SPOT_ORDER.length]!, turn = Math.floor(n / SPOT_ORDER.length);
+  const at = n % SPOT_ORDER.length, feature0 = SPOT_ORDER[at]!;
+  // How many times it has been up before, so each time is the next sport.
+  const each = SPOT_ORDER.filter((f) => f === feature0).length;
+  let feature = feature0, turn = Math.floor(n / SPOT_ORDER.length) * each + SPOT_ORDER.slice(0, at).filter((f) => f === feature0).length;
   // The NFL's own numbers stand still from mid-January to September.
   if (month >= 2 && month <= 8 && OFF_SEASON[feature]) { feature = OFF_SEASON[feature]!; turn++; }
   const sports = SPOTS[feature].sports.filter((s) => !(feature === "body" || feature === "injuries" || feature === "game") || s !== "nfl" || month >= 9 || month === 1);

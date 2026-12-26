@@ -3418,3 +3418,6 @@ Checked on Big Balls and Big Balls Dynasty; Cory approved all three. `goat-ladde
 - Its league is the site admin's dynasty league copied with made-up team names (`makePracticeLeague(..., { showcase })`), marked is_test_league, copied again when it's ten hours old.
 - `scripts/post-render/look.json` + the `look` job: change the id to photograph those screens onto the `showcase-look` branch. Public repo: no screens with real members on them.
 - Never record a signed-in screen that shows other members (leaderboards, trades, chat, open rooms).
+
+### App Spotlight: which features (Dec 26, 2026)
+- Rotation cut to the 12 that people play along with or argue about, 14 days a round; Perfect Season and Blind Ladder go twice. On the bench (`SPOT_BENCH`): Prospect Board, Injury Report, Mock Draft, Stat Leaders, Game Page. Why, with numbers, is in the comment on `SPOT_ORDER`. Small sample (32 videos, none over 900 views): check again after two weeks.
