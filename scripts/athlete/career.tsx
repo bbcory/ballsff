@@ -41,7 +41,8 @@ const LOOK = { skin: "#8d5a3c", head: "a", face: {}, hair: { style: "short", col
 // (&dressed=1, football: things nobody can miss, to see that his gear is there.)
 const DRESSED: Record<string, string> = sport === "nfl" && new URLSearchParams(location.search).has("dressed") ? { helmetFinish: "chrome", visor: "gold", mask: "robot", gloves: "qb", towel: "front", towelColor: "#ff2d9b" } : {};
 function make(kit: Kit): CareerSave {
-  const pos = sport === "nba" ? "SG" : "WR";
+  // (&pos=C: another position than the usual guard, to see a big man's night.)
+  const pos = q.get("pos") ?? (sport === "nba" ? "SG" : "WR");
   const t = kit.engine.tables[pos]!;
   const pie = t.pies.sets.skill[0] ? pieOf(t, t.pies.sets.skill[0], t.pies.sets.body.at(-1)!) : undefined;
   const build = settle(t, blankBuild(t, undefined, pie));
