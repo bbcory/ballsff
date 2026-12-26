@@ -101,7 +101,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     const k = n.current++, { off, def, flow, room } = props.current, was = sim.current?.me.stick, before = sim.current;
     const mode = flow && props.current.mode !== "corner" ? (k < flow.alone ? "alone" : "covered") : props.current.mode;
     const play = ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!;
-    sim.current = new AirPractice({ off, def, play, los: practiceLos(), rng: makeRng(freshSeed()) }, mode, orderOf(mode)[k % orderOf(mode).length]!, k % 2 ? 1 : -1, 0.5, room);
+    sim.current = new AirPractice({ off, def, play, los: practiceLos(), rng: makeRng(freshSeed()) }, mode, orderOf(mode)[k % orderOf(mode).length]!, k % 2 ? 1 : -1, flow ? Math.min(0.9, 0.1 + run.current.row * 0.05) : 0.5, room);
     // (Park's practice: he is where he was, still moving as he was; the passer comes along, and the corner is there beside him.)
     if (flow && before && mode !== "corner" && before.mode !== "corner") {
       // The field has no end for him: past the middle everything goes back by ten yards, line on line, so nothing is seen of it.

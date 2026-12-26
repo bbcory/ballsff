@@ -341,6 +341,11 @@ function hands(w: Air) {
     m.near = Math.min(m.near, gap);
     tries.push({ m, gap, snap, time, took, close: past && m.near <= snap });
   }
+  // The man who times it best gets it. A receiver whose hands will be on it at the top of his jump goes over a defender who is farther from the top of his own,
+  // also when the ball passes the defender first. Beaten to it by better timing, he has it knocked away, never picked.
+  const over = w.men.find((m) => m.side === "o" && m.leap?.kind === "jump" && m.leap.meets && m.leap.meets.gap <= snapOf(m) && timing(m.leap, m.leap.meets.t - m.leap.at) === 2 && w.t <= m.leap.meets.t + 0.05);
+  const off = (m: Man, t: number) => (m.leap?.kind === "jump" ? Math.abs(t - m.leap.at - LEAP.jump.peak) : 9);
+  if (over) for (const t of tries) if (t.m.side === "d" && off(t.m, w.t) > off(over, over.leap!.meets!.t) - 0.02) t.took = t.close = false;
   const took = tries.filter((t) => t.took);
   if (took.length) {
     const worth = (t: Try) => t.time * 0.5 + (t.m.up / t.m.tall) * 0.9 - (t.gap / t.m.tall) * 1.1 + t.m.hands * 0.2 + (t.m.leap ? 0 : -0.35);
@@ -349,8 +354,9 @@ function hands(w: Air) {
     const lead = foe ? worth(best) - worth(foe) : 9;
     // Two pairs of hands on it at once and nobody clearly better: up it goes again.
     // (Once. The second time the better of the two has it, however little better.)
-    if (lead < 0.16 && !b.shared) return (b.shared = true), pop(w, best.m, "bobble", foe?.m);
-    if (best.m.side === "d" && best.time < 2 && best.m.leap) return away(w, best.m);
+    if (lead < 0.16 && !b.shared && !(over && best.m === over)) return (b.shared = true), pop(w, best.m, "bobble", foe?.m);
+    // With a receiver at his side a defender only gets a hand on it, unless he is right at the very top of his jump.
+    if (best.m.side === "d" && (over || best.time < 2 || (off(best.m, best.m.leap?.meets?.t ?? w.t) > 0.04 && w.men.some((m) => m.side === "o" && hyp(m.x - best.m.x, m.y - best.m.y) < 2.2))) && (best.m.leap || w.men.some((m) => m.side === "o" && hyp(m.x - best.m.x, m.y - best.m.y) < 2.2))) return away(w, best.m);
     w.held = best.m.id;
     b.loose = false;
     best.m.told = true;
