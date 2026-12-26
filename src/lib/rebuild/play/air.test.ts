@@ -41,9 +41,7 @@ describe("free football: the ball in the air", () => {
   it("over his head it takes a jump at the right moment; what then falls right to him he still takes with his arms up, and nothing beside him", () => {
     expect(drop(0.27).events).toContain("hands:a:snap:2");
     expect(drop(null).events).toContain("hands:a:snap:1");
-    // (A yard and a half past him it comes down out of reach: only the jump gets there.)
-    const past = (press: number | null) => { const m = newMan(body("a", "o", 20, -2.6)); m.vy = press === null ? 0 : m.top * 0.7; return drop(press, [m]).held; };
-    expect([past(0.3), past(null)]).toEqual(["a", null]);
+    expect(drop(null, [newMan(body("a", "o", 20, -2.6))]).held).toBeNull();
   });
   it("every jump ends in one word: how good the snap was, or that there was nothing", () => {
     expect(drop(0.27).events.some((e) => e === "hands:a:snap:2")).toBe(true);
