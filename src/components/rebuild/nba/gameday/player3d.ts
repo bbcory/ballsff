@@ -1666,6 +1666,8 @@ export class Rig {
       const t = this.toLocal(cx.threat, _a);
       if (t.length() < 9 && Math.abs(t.x) > 0.7) this.side = t.x > 0 ? -1 : 1;
     }
+    // (One on one, the man who always goes one way has it in that hand, whoever stands where.)
+    if (has && cx.habit?.hand && e.mv <= 0) this.side = cx.habit.hand;
     if (has && e.mv > 0) {
       // A dribble move takes the ball the way he is going.
       const lx = (flip ? -e.mvx : e.mvx) * this.cos - (flip ? -e.mvy : e.mvy) * this.sin;
@@ -2476,7 +2478,7 @@ export class Rig {
     // ── the ball in his hands ─────────────────────────────────────────────
     if (has) {
       if (!this.hadBall || snap) {
-        this.ath?.takeBall(this.toLocal(cx.ball, _a).x > 0 ? -1 : 1);
+        this.ath?.takeBall(cx.habit?.hand ? -cx.habit.hand : this.toLocal(cx.ball, _a).x > 0 ? -1 : 1);
         this.toLocal(cx.ball, this.bl);
         this.dribK = 0;
       }
