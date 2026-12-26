@@ -18,6 +18,7 @@ import { CutOff } from "./cutoff";
 import { has, packsSoon } from "@/components/rebuild/athlete/packs";
 import { celebrates } from "./acts";
 import { beatenMan, endOf, feelOf } from "./acts2";
+import { ComesIn } from "./comes-in";
 import { habitBody } from "./habits";
 import { Duo } from "./duo";
 import { Landing } from "./landing";
@@ -1911,6 +1912,9 @@ export class Court3D {
         r.lift = this.check ? (c.meets * 0.7 * (sim.ents[c.a]!.pl.ht + sim.ents[c.b]!.pl.ht - 2 * sim.ents[i]!.pl.ht)) / 24 : 0;
       }
   }
+  /** One on one: how far the next man is into coming in (0…1), or null (comes-in.ts). The game stands still for it. */
+  nextIn: number | null = null;
+  private readonly nextMan = new ComesIn();
   /** The park: whoever has the ball is showing off with it. */
   private shows = false;
   /** The park: who is telling whom something. */
@@ -2404,14 +2408,18 @@ export class Court3D {
     if (!arcadeMoves() || sim.phase !== "final") this.landing = null;
     else (this.landing ??= new Landing(sim.ents)).step(dt);
     for (let i = 0; i < sim.ents.length; i++) {
-      const e = this.landing?.men[i] ?? sim.ents[i]!;
+      const own = this.landing?.men[i] ?? sim.ents[i]!;
+      const coming = own.team === 1 && arcadeMoves() ? this.nextMan.step(this.nextIn, own, dt, sim.handler()?.i === own.i) : null;
+      const e = coming ?? own;
       cx.has = holder === i;
       cx.guard = sim.mode === "half" && e.side === 1;
       cx.dead = sim.phase === "dead" || !!this.park(sim)?.check || sim.phase === "final" || (sim.phase === "ft" && holder !== i);
+      cx.habit = this.park(sim) ? habitBody(sim, own) : null;
+      // (Before the first ball, coming in or already there, he stands the way he always does and not as if it were over.)
+      if (cx.habit && (coming || sim.n < 90) && sim.phase !== "final") cx.dead = false;
       cx.stop = sim.phase === "live" ? sim.n : cx.stop;
       cx.n = sim.n;
       cx.park = !!this.park(sim);
-      cx.habit = cx.park ? habitBody(sim, e) : null;
       this.rigs[i]!.wild = cx.park && (e.pl.a.blk >= 80 || this.burning(sim, i));
       const tell = sim.arc?.tell;
       // (A person's own move is on its way already: that one is its own picture.)
