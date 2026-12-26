@@ -173,7 +173,7 @@ function FriendsGame({
     const s = phone.state();
     const mine = seat >= AWAY ? 1 : 0;
     return {
-      won: s.score[mine] > s.score[1 - mine],
+      won: s.score[mine]! > s.score[1 - mine]!,
       score: [s.score[mine], s.score[1 - mine]] as [number, number],
       makerGone: seat !== 0 && s.here[0] === false,
       // (Numbers from a game that changed phones would not add up to the score: none then.)

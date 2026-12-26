@@ -45,7 +45,8 @@ export class FootPasser {
       // Pulled back on a man: when the moment comes it goes, unless he sees him covered in time.
       if (sim.t < this.aim.at) return;
       const e = sim.byId.get(this.aim.id)!;
-      if (this.mind.checks && (old.rings[e.id] ?? 0) === 0 && sim.t < 3) return void (this.aim = null);
+      // (An impatient team has made up its mind: it goes, covered by then or not.)
+      if (this.mind.checks && this.style.hold >= 0 && (old.rings[e.id] ?? 0) === 0 && sim.t < 3) return void (this.aim = null);
       return void sim.throwTo(e.id, 0, [0, 0], e.y > 20 ? "lob" : e.y > 6 ? "touch" : "bullet");
     }
     if (sim.t < this.mind.start + this.style.hold) return;
@@ -70,14 +71,15 @@ export class FootPasser {
     // (Sometimes he sees a ring wrong.)
     const ring = this.rng.next() < (1 - m.read) * 0.25 ? (this.rng.int(3) as Ring) : (old.rings[e.id] ?? 0);
     if (ring === 0) return -1;
-    // Contested: never for a team that only throws to the open man, never far, and a patient passer waits for better first.
-    if (ring === 1 && (this.style.safe ? !(late && this.big) : e.y > 18 || (!late && m.far > 0.4))) return -1;
+    // Contested: never for a team that only throws to the open man, never far, and a patient passer waits for better first
+    // (a team whose whole game is the quick throw doesn't wait).
+    if (ring === 1 && (this.style.safe ? !(late && this.big) : e.y > 18 || (!late && m.far > 0.4 && this.style.hold >= 0))) return -1;
     if (e.y > this.style.deep && !(late && this.big)) return -1;
     const first = this.style.goTo && this.big ? GO_TO : sim.o.play.read;
     // Past what is needed a yard is worth less: the line is what the down is for.
     const gain = Math.min(18, Math.max(0, e.y));
     const enough = e.y >= this.need ? 2 * m.far * 4 : 0;
-    return ring * 6 + gain * m.far + enough + (e.role === first ? (this.style.goTo && this.big ? 6 : m.cling) : 0);
+    return ring * 6 + gain * m.far + enough + (e.role === first ? (this.style.goTo && this.big ? 6 : m.cling + (this.style.hold < 0 ? 5 : 0)) : 0);
   }
   /** The man who comes after the count: seen a reaction late, slipped if he reads it, on time if he is good. */
   private slip(sim: PlaySim, old: Frame) {

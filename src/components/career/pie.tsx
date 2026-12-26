@@ -2,7 +2,8 @@
 import { useId, type CSSProperties } from "react";
 import { Check } from "lucide-react";
 import { RARITIES, type BuilderTable, type CareerPlayer, type Pie, type Ratings, type Slice } from "@/lib/career/contract";
-import { abilitiesOf, choicesOf, ranked, tierNow, topTier, type Held, type PieKind } from "@/lib/career/pie";
+import { alwaysOn, takeovers } from "@/lib/career/open";
+import { abilitiesOf, carried, type Carried, choicesOf, ranked, tierNow, topTier, type Held, type PieKind } from "@/lib/career/pie";
 import { haptic } from "@/lib/haptics";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { Emblem } from "./takeover";
@@ -216,15 +217,8 @@ export function AbilityPicker({ table: t, pie, now, onPie }: { table: BuilderTab
     <div className="cr-abilities">
       <HowTakeovers table={t} held={has.main} now={at(has.main)} />
       <h2 className="rx-h !mb-1">Pick your takeover</h2>
-      <p className="cr-fine !mb-3 !mt-0">{pie.open ? "You carry two. This is the first. Tap one to see its numbers." : "You carry one. Tap one to see its numbers."}</p>
-      {group(choices.main, true, has.main.ability.id, (main) => onPie({ ...pie, main, ...(pie.also === main ? { also: has.main.ability.id } : {}) }))}
-      {pie.open && (
-        <>
-          <h2 className="rx-h !mb-1">Pick your second takeover</h2>
-          <p className="cr-fine !mb-3 !mt-0">Any other one.</p>
-          {group(choices.main.filter((h) => h.ability.id !== has.main.ability.id), true, pie.also ?? "", (also) => onPie({ ...pie, also }))}
-        </>
-      )}
+      <p className="cr-fine !mb-3 !mt-0">You carry one. Tap one to see its numbers.</p>
+      {group(choices.main, true, has.main.ability.id, (main) => onPie({ ...pie, main }))}
       <h2 className="rx-h !mb-1">Pick your always-on ability</h2>
       <p className="cr-fine !mb-3 !mt-0">Smaller than a takeover, but it works on every play. Nothing to fill.</p>
       {group(choices.second, false, has.second.ability.id, (second) => onPie({ ...pie, second }))}
@@ -234,6 +228,81 @@ export function AbilityPicker({ table: t, pie, now, onPie }: { table: BuilderTab
           <p className="cr-fine !mb-3 !mt-0">This one comes with your body pie, and it's always on.</p>
           <Ability table={t} held={has.edge} kind="body" now={at(has.edge)} fresh={!now} label open />
         </>
+      )}
+    </div>
+  );
+}
+
+/** Somebody from the open builder: his two takeovers and what is always on, by his ratings alone. */
+export function OpenAbilities({ table: t, player: p, onChange }: { table: BuilderTable; player: CareerPlayer & { pie: Pie }; /** Only between seasons. */ onChange?: () => void }) {
+  const has = carried(t, p)!;
+  const grown = [...takeovers(t, p.ceil), ...alwaysOn(t, p.ceil)];
+  const card = (x: Carried, takeover: boolean, label: string, kind: PieKind = "skill") => {
+    const i = t.pies[kind].indexOf(x.slice);
+    const top = Math.max(x.tier, grown.find((o) => o.ability.id === x.ability.id)?.tier ?? 0);
+    const [now, best] = [t.effects(x.ability.id, x.tier), t.effects(x.ability.id, top)];
+    return (
+      <div className="cr-ability" style={{ "--c": color(i) } as CSSProperties}>
+        <span className="cr-ability-top">
+          <Emblem icon={x.ability.icon} i={i} kind={kind} {...(takeover ? { solid: true } : {})} />
+          <span className="min-w-0 flex-1">
+            <span className="cr-ability-kind">{label}</span>
+            <b>{x.ability.name}</b>
+          </span>
+        </span>
+        <span className="cr-ability-note">{x.ability.note}</span>
+        <span className="cr-ability-more">
+          <ul className="cr-mk-fx !mb-0">
+            {best.map((e) => {
+              const was = now.find((y) => y.label === e.label);
+              return (
+                <li key={e.label}>
+                  {e.label.replace(/, more$/, "")}{" "}
+                  <b>
+                    {!was && <i>{e.label.endsWith(", more") ? "later, another " : "later, "}</i>}
+                    {was && was.v !== e.v ? `${was.v} ` : ""}
+                    {was && was.v !== e.v && <i>up to </i>}
+                    {e.v}
+                  </b>
+                </li>
+              );
+            })}
+            {takeover && (
+              <li>
+                Stays on <b>{t.lasts(x.tier)}</b>
+              </li>
+            )}
+          </ul>
+          {takeover && (
+            <span className="cr-ability-facts">
+              <span>
+                <small>Fills fastest when you</small>
+                {t.fills(x.slice.k).map((y) => y.charAt(0).toLowerCase() + y.slice(1)).join(", ")}
+              </span>
+            </span>
+          )}
+          <span className="cr-ability-note">
+            {RARITIES[x.tier - 1]} now{top > x.tier ? `. Better ${x.slice.name.toLowerCase()} ratings take it to ${RARITIES[top - 1]}` : ", as far as his build goes"}.
+          </span>
+        </span>
+      </div>
+    );
+  };
+  return (
+    <div className="grid gap-2.5">
+      <h3 className="cr-ability-label">Takeovers</h3>
+      <p className="cr-fine !m-0">Good plays fill the meter, a tap turns one on. They take turns.</p>
+      {card(has.main, true, "First")}
+      {has.also && card(has.also, true, "Second")}
+      <h3 className="cr-ability-label">Always on</h3>
+      {card(has.second, false, has.second.slice.name)}
+      {has.edge && card(has.edge, false, "Body", "body")}
+      {onChange ? (
+        <button type="button" onClick={onChange} className="rx-alt mt-1">
+          Choose other takeovers
+        </button>
+      ) : (
+        <p className="cr-fine">You can choose other takeovers between seasons.</p>
       )}
     </div>
   );
@@ -277,7 +346,7 @@ export function PieView({ table: t, player: p, onChange }: { table: BuilderTable
         {pie("skill", "Skills")}
         {pie("body", "Body")}
       </div>
-      <p className="mt-5 text-[13px] leading-snug text-muted-foreground">Your pies are who you are, so they don't change. {p.pie.open ? "They set what was cheap to build. Only your size sets the limits." : "Ceiling raises can push a skill a few points past its slice."}</p>
+      <p className="mt-5 text-[13px] leading-snug text-muted-foreground">Your pies are who you are, so they don't change. Ceiling raises can push a skill a few points past its slice.</p>
     </>
   );
 }

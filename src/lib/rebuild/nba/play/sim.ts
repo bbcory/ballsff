@@ -19,6 +19,7 @@ import { Arc, ARC, arcBlock, arcContest, arcFeet, arcFloor, arcLateStick, arcLob
 import { breakHim, charged, crowd, layThere, leaning, playing2, PLAYS2, poster, seenIt, type Fell } from "./plays";
 import { FULL, runs, smothers, taking } from "./takeover";
 import { boards, bursts, FEEL, firstStep, handles, hisDefense, hisShot, isHim, leaves, onTheMoney, seesIt, springs, starts, tired, tiring, zips } from "./ratings";
+import { roomy } from "./glass";
 import { canGlass, caughtHow, type Caught, chaserOf, cpuChase, dived, glassAt, leapAt, lobHang, offGlass, reachFor, STUNT, stunting, trailer } from "./stunts";
 import { askStep, goesOut, STOP, stopFor, Stops, type StopWhy } from "./stops";
 import { FLOW, flowing, getBack, giveOver, hurrying, leak, outPass, outStep, runOut, stopBall, takeOut, workIt } from "./flow";
@@ -879,7 +880,7 @@ export class HoopSim {
     } else if (code === IN.shootUp) {
       if (e.shot && e.shot.rel < 0 && !e.shot.auto) this.letGo(e, a);
     } else if (code === IN.pass) this.passes(e, a);
-    else if (code === IN.move && stunting(this) && canGlass(this, e)) offGlass(this, e, e);
+    else if (code === IN.move && stunting(this) && (canGlass(this, e) || (MOVES[a - 1] === "spin" && roomy(this, e)))) offGlass(this, e, e);
     else if (code === IN.move) this.doMove(e, this.sx[side], this.sy[side], MOVES[a - 1], b);
     else if (code === IN.play && PLAYS[a]) this.setPlay(PLAYS[a]!);
   }
@@ -902,7 +903,7 @@ export class HoopSim {
     else if (code === IN.shootUp) {
       if (e.shot && e.shot.rel < 0 && !e.shot.auto) this.letGo(e, a);
     } else if (code === IN.pass) this.passes(e, a);
-    else if (code === IN.move && stunting(this) && canGlass(this, e)) offGlass(this, e, e);
+    else if (code === IN.move && stunting(this) && (canGlass(this, e) || (MOVES[a - 1] === "spin" && roomy(this, e)))) offGlass(this, e, e);
     else if (code === IN.move) this.doMove(e, this.sx[side], this.sy[side], MOVES[a - 1], b);
     else if (code === IN.play && PLAYS[a]) {
       if (has && this.career!.trust >= 55) this.setPlay(PLAYS[a]!);

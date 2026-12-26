@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pause, RefreshCw, Settings2 } from "lucide-react";
 import { freshSeed } from "@/lib/games/rng";
 import { haptic } from "@/lib/haptics";
+import { circles } from "@/lib/rebuild/nba/play/glass";
 import { CT, spotName } from "@/lib/rebuild/nba/play/court";
 import { tapeOf } from "@/lib/rebuild/nba/play/tape";
 import { CALLS, COVER_HINT, COVER_NAME, FLICKS, HoopSim, HZ, MOVE_NAME, PLAY_HINT, PLAY_NAME, toPlayer, type Cover, type Ent, type Ev, type Grade, type MoveKind, type PlayId, type PPlayer } from "@/lib/rebuild/nba/play/sim";
@@ -30,7 +31,7 @@ import { askForBench, atTable, benchShow, canSit, cutShow, type Aside, type Cut 
 import { useOpening } from "../../gameday/pregame/opening";
 import { has } from "../../athlete/packs";
 import { SwipeReader, type Swipe } from "../../gameday/swipe";
-import { actFor, canScreen, coming, cutWay, finishing, manAt, moveFor, REACH, roleOf, slideOver, type Act, type Role } from "./thumb";
+import { actFor, canScreen, coming, cutWay, finishing, glassSoon, manAt, moveFor, REACH, roleOf, slideOver, type Act, type Role } from "./thumb";
 import { lessonOf } from "./teach";
 import { ThumbHelp, type ThumbHelpHandle } from "./thumb-help";
 import { camPref, HoopSettings, LEVEL_EASE, useHoopPrefs } from "./prefs";
@@ -393,7 +394,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const help = useRef<ThumbHelpHandle>(null);
   const moved = useRef(-9999);
   /** A swipe that waits for the catch. And a finish all alone: the step it was asked for, and whether SHOOT is down (thumb.ts `finishing`). */
-  const later = useRef<{ w: Swipe; until: number } | null>(null);
+  const later = useRef<{ w: Swipe; until: number; /** A circle for the throw off the glass, kept until he is near enough. */ glass?: true } | null>(null);
   const finish = useRef<{ n: number; down: boolean } | null>(null);
   const toRim = (me: Ent): [number, number] => {
     const [x, y] = [CT.rimX - me.x, CT.rimY - me.y];
@@ -412,13 +413,14 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     const role = roleOf(s, me, !!onlineRef.current?.career);
     const a = actFor(w, role, s, me, chest, f.x, f.y, !!onlineRef.current?.career, [x - f.x, y - f.y]);
     // (On its way to him: what he swipes now is for when he has it.)
-    if (w !== "tap" && coming(s, me)) (later.current = { w, until: performance.now() + 600 }), buzz("light");
+    if (w === "spin" && role === "ball" && glassSoon(s, me)) (later.current = { w, until: performance.now() + 1500, glass: true }), buzz("light");
+    else if (w !== "tap" && coming(s, me)) (later.current = { w, until: performance.now() + 600 }), buzz("light");
     else if (a) doAct(a, role, s, me);
   };
   /** Presses what a swipe, a tap or a flick of MOVE meant. */
   const doAct = (a: Act, role: Role, s: HoopSim, me: Ent) => {
     const p = pad.current;
-    const l = lessonOf(a, role);
+    const l = a.k === "move" && a.kind === "spin" && s.arc?.rules.stunts && circles(s, me) ? "glass" : lessonOf(a, role);
     if (l) help.current?.did(l);
     if (a.k === "move") moved.current = performance.now();
     const floor = (way: [number, number]) => court.current?.steer(...way) ?? way;
@@ -724,7 +726,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         setWord({ id: ev.n, text: ev.ok ? `${surname(s.ents[ev.e]!.pl.n).toUpperCase()} DIVES FOR IT` : "COULDN'T GET IT", good: ev.ok === (s.ents[ev.e]?.team === myTeamRef.current) });
       } else if (ev.k === "tired") {
         buzz("warning");
-        setWord({ id: ev.n, text: "HEAVY LEGS", good: false });
+        // (By him, small: across the middle it was over the men under the basket.)
+        help.current?.note("Heavy legs");
       } else if (ev.k === "charge") {
         buzz("warning");
         setWord({ id: ev.n, text: `CHARGE · ${surname(s.ents[ev.by]!.pl.n)}`, good: s.ents[ev.by]?.team === myTeamRef.current });
@@ -878,8 +881,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         else (cutAt.current = -1), pointRef.current(...thumb.current);
       }
       const wait = later.current;
-      if (wait && now > wait.until) later.current = null;
-      else if (wait && roleOf(s, me, !!onlineRef.current?.career) === "ball" && s.ball.holder === me.i && me.act === "idle") {
+      if (wait && (now > wait.until || (wait.glass && !glassSoon(s, me) && !circles(s, me)))) later.current = null;
+      else if (wait && roleOf(s, me, !!onlineRef.current?.career) === "ball" && s.ball.holder === me.i && me.act === "idle" && (!wait.glass || circles(s, me))) {
         later.current = null;
         const a = wait.w === "tap" ? null : moveFor(wait.w, s, me);
         if (a) act.current(a, "ball", s, me);
@@ -1112,7 +1115,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         {clean && (
           <details className="text-left">
             <summary className="flex h-11 cursor-pointer items-center justify-center text-sm font-semibold">Settings</summary>
-            <HoopSettings prefs={prefs} update={setPrefs} />
+            <HoopSettings prefs={prefs} update={setPrefs} set={!!online?.sim.park} />
           </details>
         )}
         <SaveGame sim={sim} />
@@ -1420,7 +1423,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         {gear && (
           <div className="absolute inset-0 z-30 flex items-center justify-center bg-background/70 p-3" onClick={() => setGear(false)}>
             <div className="max-h-full w-[min(460px,94%)] overflow-y-auto border border-border bg-background p-4" style={{ touchAction: "pan-y" }} onClick={(e) => e.stopPropagation()}>
-              <HoopSettings prefs={prefs} update={setPrefs} />
+              <HoopSettings prefs={prefs} update={setPrefs} set={!!online?.sim.park} />
               <button type="button" onClick={() => setGear(false)} className="mt-4 h-11 w-full bg-primary text-sm font-semibold text-primary-foreground">
                 Done
               </button>

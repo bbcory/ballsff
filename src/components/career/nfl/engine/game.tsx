@@ -183,8 +183,9 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
     return (
       <Screen team={us} leaveNote={leaveNote} className="flex flex-col bg-background">
         {header}
-        <div className="flex min-h-0 flex-1 items-center justify-center px-6">
-          <div className="max-h-full w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-surface p-4">
+        <div className="flex min-h-0 flex-1 items-center justify-center px-6 pb-2">
+          {/* (Kick off is always on the screen: what doesn't fit scrolls under it.) */}
+          <div className="max-h-full w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl border border-border bg-surface p-4" style={{ touchAction: "pan-y" }}>
             <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
               {ask.mode === "moments" ? "Moments" : "Full game"} · {POS_LABEL[pos]}
             </div>
@@ -217,9 +218,11 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
                 ))}
               </ul>
             )}
-            <button type="button" onClick={toNext} className="rb-cta mt-3 w-full">
-              Kick off
-            </button>
+            <div className="sticky -bottom-4 -mx-4 -mb-4 bg-surface px-4 pb-4 pt-3">
+              <button type="button" onClick={toNext} className="rb-cta w-full">
+                Kick off
+              </button>
+            </div>
           </div>
         </div>
       </Screen>
@@ -233,7 +236,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
       <Screen team={us} leaveNote={leaveNote} className="flex flex-col bg-background">
         {header}
         <div className="flex min-h-0 flex-1 items-center justify-center px-6">
-          <div className="flex w-full max-w-2xl items-stretch gap-3">
+          <div className="flex max-h-full w-full max-w-2xl items-stretch gap-3">
             <div className="flex w-[150px] shrink-0 flex-col items-center justify-center rounded-2xl border border-border bg-surface p-3 text-center">
               <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Your grade</div>
               <div className="font-display text-6xl leading-none text-[var(--tm-ink)]">{letter(r.grade)}</div>
@@ -242,7 +245,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
                 {r.won ? "Won" : r.score[0] === r.score[1] ? "Tied" : "Lost"} {r.score[0]}-{r.score[1]}
               </div>
             </div>
-            <div className="min-w-0 flex-1 rounded-2xl border border-border bg-surface p-3">
+            <div className="min-w-0 flex-1 overflow-y-auto overscroll-contain rounded-2xl border border-border bg-surface p-3" style={{ touchAction: "pan-y" }}>
               <div className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Your line</div>
               <div className="mt-0.5 text-sm font-semibold leading-snug">{lineText(pos, r.stats)}</div>
               {r.moments.length > 0 && (
@@ -272,9 +275,11 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
                 </div>
               )}
               {r.injury && <div className="mt-2 text-[13px] font-semibold text-destructive">{r.injury.what}. Out about {r.injury.weeks} {r.injury.weeks === 1 ? "week" : "weeks"}.</div>}
-              <button type="button" onClick={() => onDone(r)} className="rb-cta mt-3 w-full">
-                Done
-              </button>
+              <div className="sticky -bottom-3 -mx-3 -mb-3 bg-surface px-3 pb-3 pt-3">
+                <button type="button" onClick={() => onDone(r)} className="rb-cta w-full">
+                  Done
+                </button>
+              </div>
             </div>
           </div>
         </div>

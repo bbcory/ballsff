@@ -49,7 +49,7 @@ export function BadgeBoard({ table: t, defs, p, stage, feats, put, onBack }: { t
       </div>
       <p className="cr-fine !mb-3">
         {!cat ? "Earned by how you carry yourself. They cost nothing." : free > 0 ? `${free} ${free === 1 ? "point" : "points"} to use. ` : ""}
-        {cat && (cat.have < cat.max ? `Playing unlocks more, up to ${cat.max} for your archetype.` : `That's all ${cat.max} your archetype has here. Move them whenever you like.`)}
+        {cat && (cat.have < cat.max ? `Playing unlocks more, up to ${cat.max} for your ${p.open ? "build" : "archetype"}.` : `That's all ${cat.max} your ${p.open ? "build" : "archetype"} has here. Move them whenever you like.`)}
       </p>
       <div className="cr-badges">
         {list.map((d) => {

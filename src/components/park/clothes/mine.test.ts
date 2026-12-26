@@ -31,12 +31,15 @@ describe("what you wear", () => {
   it("puts each side in one color when people play each other", () => {
     const pick = ["#1d4ed8", "#1f2a5c", "#f4f4f2", "#c22f2f", "#8b92a3"];
     for (const x of pick) for (const y of pick) for (const second of pick) {
-      const o = sideOutfits([{ id: "a", outfit: { ...start, topA: x, topB: second } }, { id: "b", outfit: { ...start, topA: "#f0b429" } }, { id: "c" }], [{ id: "d", outfit: { ...start, topA: y, topB: second } }, { id: "e" }, { id: "f" }]);
+      const o = sideOutfits([{ id: "a", outfit: { ...start, topP: "slash", topA: x, topB: second } }, { id: "b", outfit: { ...start, topA: "#f0b429" } }, { id: "c" }], [{ id: "d", outfit: { ...start, topA: y, topB: second } }, { id: "e" }, { id: "f" }]);
       expect(o["a"]!.topA).toBe(x);
       expect(new Set(["a", "b", "c"].map((i) => o[i]!.topA)).size).toBe(1);
       expect(new Set(["d", "e", "f"].map((i) => o[i]!.topA)).size).toBe(1);
       expect(apart(o["a"]!.topA, o["d"]!.topA), `${x} and ${y}`).toBeGreaterThanOrEqual(CLOSE);
       for (const v of Object.values(o)) expect(apart(v.topA, v.topB)).toBeGreaterThanOrEqual(CLOSE);
+      // Nobody's chest is half another color, and nobody's jacket has the other side's sleeves.
+      for (const v of Object.values(o)) expect(["plain", "stripes"]).toContain(v.topP);
+      for (const [i, foe] of [["a", "d"], ["b", "d"], ["c", "d"], ["d", "a"], ["e", "a"], ["f", "a"]] as const) expect(apart(o[i]!.topB, o[foe]!.topA), `${x}, ${y}, ${second}`).toBeGreaterThanOrEqual(CLOSE);
     }
     expect(Object.keys(sideOutfits([{ id: "a" }], [{ id: "d" }]))).toEqual(["a", "d"]);
   });
@@ -48,6 +51,8 @@ describe("what you wear", () => {
       expect(Object.keys(o).sort()).toEqual([...squad, ...them].map((p) => p.id).sort());
       expect(o["you"]).toEqual(mine);
       expect(new Set(squad.map((p) => o[p.id]!.topA))).toEqual(new Set([mine.topA]));
+      // (Halves and patches would show the second color as much as the side's own.)
+      for (const p of [...squad, ...them]) if (p.id !== "you") expect(["plain", "stripes"]).toContain(o[p.id]!.topP);
       const theirs = new Set(them.map((p) => o[p.id]!.topA));
       expect(theirs.size).toBe(1);
       expect(apart([...theirs][0]!, mine.topA)).toBeGreaterThanOrEqual(CLOSE);

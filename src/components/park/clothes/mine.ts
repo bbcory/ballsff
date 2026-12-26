@@ -32,6 +32,10 @@ export const CLOSE = 105;
 /**
  * People on both teams: everybody in what they picked, but each side in one color on top, its first person's. When the two are too near each
  * other, the second side turns its colors round. Somebody without an outfit gets one of the stand-ins.
+ *
+ * Whatever covers most of the chest is the side's color: a top in halves or patches is as much its second color as its side's, and on a full
+ * floor that is somebody from nowhere. So it is one color, with a stripe at the most. And nobody's second color (a jacket's whole sleeves) is
+ * the other side's.
  */
 export function sideOutfits(ours: readonly { id: string; outfit?: Outfit | undefined }[], theirs: readonly { id: string; outfit?: Outfit | undefined }[]): Record<string, Outfit> {
   const plain = [SQUAD_NOW["you"]!, SQUAD_NOW["mate1"]!, SQUAD_NOW["mate2"]!];
@@ -39,13 +43,14 @@ export function sideOutfits(ours: readonly { id: string; outfit?: Outfit | undef
   const a = lead(ours, "#1d4ed8").topA;
   const b = lead(theirs, "#c22f2f");
   const c = apart(b.topA, a) >= CLOSE ? b.topA : apart(b.topB, a) >= CLOSE ? b.topB : apart("#f4f4f2", a) >= CLOSE ? "#f4f4f2" : "#1b1e26";
-  const wear = (s: typeof ours, main: string) =>
+  const wear = (s: typeof ours, main: string, other: string) =>
     s.map((m, i) => {
       const o = m.outfit ?? plain[i % 3]!;
-      const second = [o.topB, o.topA, "#1b1e26", "#f4f4f2"].find((x) => apart(x, main) >= CLOSE)!;
-      return [m.id, { ...o, topA: main, topB: second }] as const;
+      const seconds = [o.topB, o.topA, "#1b1e26", "#f4f4f2", "#8b92a3"].filter((x) => apart(x, main) >= CLOSE);
+      const second = seconds.find((x) => apart(x, other) >= CLOSE) ?? seconds[0]!;
+      return [m.id, { ...o, topA: main, topB: second, topP: o.topP === "stripes" ? "stripes" : "plain" } as Outfit] as const;
     });
-  return Object.fromEntries([...wear(ours, a), ...wear(theirs, c)]);
+  return Object.fromEntries([...wear(ours, a, c), ...wear(theirs, c, a)]);
 }
 
 /** The Old Gym, five on five: men from different teams on one side, so everybody keeps his own clothes and takes his side's color. You lead yours. */

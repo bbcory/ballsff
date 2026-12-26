@@ -26,7 +26,8 @@ export class FootFree {
   private rushAt = 0;
   private act = "";
 
-  constructor(private mind: Mind, private rng: Rng) {
+  /** `sit`: he never rushes. He stays under the short throws and goes where the passer looks (for measuring what that is worth). */
+  constructor(private mind: Mind, private rng: Rng, private sit = false) {
     this.delay = Math.round(Math.max(0.2, mind.react + rng.normal() * 0.03) * 60);
     this.miss = (1 - mind.read) * 0.35;
   }
@@ -52,7 +53,10 @@ export class FootFree {
       sim.rushMove(r.next() < this.mind.read ? old.tell : r.int(3));
     }
     if (sim.phase === "live") {
-      if (sim.rushes(me)) {
+      if (this.sit) {
+        const at = old.eyes ? sim.byId.get(old.eyes) : undefined;
+        if (sim.tick % 8 === 0) at && at.y < 12 ? go(at.x + at.vx * 0.3, at.y + at.vy * 0.3) : go(20, 5);
+      } else if (sim.rushes(me)) {
         if (!old.locked && sim.tick % 8 === 0) go(sim.qb.x, sim.qb.y);
         return;
       }
