@@ -3,12 +3,12 @@ import type { Felt } from "./felt";
 export const FELT: Record<string, Record<string, Felt>> = {
   "C": {
     "cls": {
-      "label": "Close shots that go in",
+      "label": "Covered shots near the basket",
       "unit": "%",
       "at": [
-        21.3,
-        32.7,
-        37.2
+        21.4,
+        29.2,
+        35
       ]
     },
     "lay": {
@@ -21,21 +21,21 @@ export const FELT: Record<string, Record<string, Felt>> = {
       ]
     },
     "dnk": {
-      "label": "Dunks",
-      "unit": "",
+      "label": "Shots at the rim that are dunks",
+      "unit": "%",
       "at": [
-        1.8,
-        1.9,
-        11.5
+        14.7,
+        13.6,
+        90
       ]
     },
     "pst": {
-      "label": "Short shots that go in",
+      "label": "Covered shots near the basket",
       "unit": "%",
       "at": [
-        32.7,
-        40,
-        48.2
+        33.6,
+        38.8,
+        45.9
       ]
     },
     "mid": {
@@ -149,12 +149,12 @@ export const FELT: Record<string, Record<string, Felt>> = {
       ]
     },
     "vrt": {
-      "label": "Dunks",
-      "unit": "",
+      "label": "Shots at the rim that are dunks",
+      "unit": "%",
       "at": [
-        2.3,
-        1.9,
-        8.1
+        18.3,
+        16.8,
+        80.6
       ]
     },
     "sta": {
@@ -169,12 +169,12 @@ export const FELT: Record<string, Record<string, Felt>> = {
   },
   "PF": {
     "cls": {
-      "label": "Close shots that go in",
+      "label": "Covered shots near the basket",
       "unit": "%",
       "at": [
-        12,
-        20,
-        27.3
+        12.7,
+        20.1,
+        27.9
       ]
     },
     "lay": {
@@ -187,21 +187,21 @@ export const FELT: Record<string, Record<string, Felt>> = {
       ]
     },
     "dnk": {
-      "label": "Dunks",
-      "unit": "",
+      "label": "Shots at the rim that are dunks",
+      "unit": "%",
       "at": [
-        2,
-        1.1,
-        12.7
+        9.8,
+        13.3,
+        95.4
       ]
     },
     "pst": {
-      "label": "Short shots that go in",
+      "label": "Covered shots near the basket",
       "unit": "%",
       "at": [
-        32.5,
-        39.6,
-        47.1
+        31.7,
+        37.4,
+        45.7
       ]
     },
     "mid": {
@@ -333,12 +333,12 @@ export const FELT: Record<string, Record<string, Felt>> = {
       ]
     },
     "vrt": {
-      "label": "Offensive rebounds",
-      "unit": "",
+      "label": "Shots at the rim that are dunks",
+      "unit": "%",
       "at": [
-        2.1,
-        1.3,
-        5.1
+        1.1,
+        11.2,
+        14.9
       ]
     },
     "str": {
@@ -362,12 +362,12 @@ export const FELT: Record<string, Record<string, Felt>> = {
   },
   "PG": {
     "cls": {
-      "label": "Close shots that go in",
+      "label": "Covered shots near the basket",
       "unit": "%",
       "at": [
-        9.3,
-        11.3,
-        17.5
+        7.7,
+        10.1,
+        15.3
       ]
     },
     "lay": {
@@ -380,21 +380,21 @@ export const FELT: Record<string, Record<string, Felt>> = {
       ]
     },
     "dnk": {
-      "label": "Dunks",
-      "unit": "",
+      "label": "Shots at the rim that are dunks",
+      "unit": "%",
       "at": [
         0,
         0,
-        17.5
+        100
       ]
     },
     "pst": {
-      "label": "Short shots that go in",
+      "label": "Covered shots near the basket",
       "unit": "%",
       "at": [
         29.9,
-        35.3,
-        43.6
+        36.6,
+        44.2
       ]
     },
     "mid": {
@@ -499,12 +499,12 @@ export const FELT: Record<string, Record<string, Felt>> = {
       ]
     },
     "vrt": {
-      "label": "Dunks",
-      "unit": "",
+      "label": "Shots at the rim that are dunks",
+      "unit": "%",
       "at": [
         0,
         0,
-        5.2
+        32.2
       ]
     },
     "str": {
@@ -528,12 +528,12 @@ export const FELT: Record<string, Record<string, Felt>> = {
   },
   "SF": {
     "cls": {
-      "label": "Close shots that go in",
+      "label": "Covered shots near the basket",
       "unit": "%",
       "at": [
-        11.5,
-        20.4,
-        29.2
+        12.6,
+        20.7,
+        25.9
       ]
     },
     "lay": {
@@ -546,21 +546,21 @@ export const FELT: Record<string, Record<string, Felt>> = {
       ]
     },
     "dnk": {
-      "label": "Dunks",
-      "unit": "",
+      "label": "Shots at the rim that are dunks",
+      "unit": "%",
       "at": [
-        2.9,
-        2.1,
-        17.1
+        9.8,
+        16,
+        99.2
       ]
     },
     "pst": {
-      "label": "Short shots that go in",
+      "label": "Covered shots near the basket",
       "unit": "%",
       "at": [
-        29.9,
-        38.5,
-        46.7
+        31,
+        38.3,
+        47.7
       ]
     },
     "mid": {
@@ -683,12 +683,12 @@ export const FELT: Record<string, Record<string, Felt>> = {
       ]
     },
     "vrt": {
-      "label": "Dunks",
-      "unit": "",
+      "label": "Shots at the rim that are dunks",
+      "unit": "%",
       "at": [
-        0,
-        1.8,
-        2.4
+        0.3,
+        9.5,
+        10.8
       ]
     },
     "sta": {
@@ -703,12 +703,12 @@ export const FELT: Record<string, Record<string, Felt>> = {
   },
   "SG": {
     "cls": {
-      "label": "Close shots that go in",
+      "label": "Covered shots near the basket",
       "unit": "%",
       "at": [
-        17.9,
-        25.9,
-        33.6
+        15,
+        22.5,
+        29.3
       ]
     },
     "lay": {
@@ -721,21 +721,21 @@ export const FELT: Record<string, Record<string, Felt>> = {
       ]
     },
     "dnk": {
-      "label": "Dunks",
-      "unit": "",
+      "label": "Shots at the rim that are dunks",
+      "unit": "%",
       "at": [
-        0.1,
-        7.4,
-        15.4
+        0.3,
+        42.9,
+        99
       ]
     },
     "pst": {
-      "label": "Short shots that go in",
+      "label": "Covered shots near the basket",
       "unit": "%",
       "at": [
-        30.7,
-        39.1,
-        47.1
+        30.4,
+        37.7,
+        45
       ]
     },
     "mid": {
@@ -840,12 +840,12 @@ export const FELT: Record<string, Record<string, Felt>> = {
       ]
     },
     "vrt": {
-      "label": "Dunks",
-      "unit": "",
+      "label": "Shots at the rim that are dunks",
+      "unit": "%",
       "at": [
         0,
-        7.9,
-        6.2
+        41,
+        38.1
       ]
     },
     "sta": {

@@ -50,7 +50,7 @@ class Purpose {
     const team = s.career.team, rim = rimDist(me.x, me.y) || 1, [ux, uy] = [(CT.rimX - me.x) / rim, (CT.rimY - me.y) / rim], v = Math.hypot(me.vx, me.vy), d = s.ents[me.man], open = s.openness(me), read = s.peek(me);
     if (s.hurry() < 1.5) { s.shootDown(team); return; }
     if (this.aim === "rim") { if (read.kind === "dunk" || (rim < 8.5 && read.kind === "layup")) { s.shootDown(team); return; } }
-    if (this.aim === "short" && rim < 4.8) { s.stick(team, 0, 0); if (v < 3) s.shootDown(team); return; }
+    if (this.aim === "short" && rim < 4.8) { s.stick(team, 0, 0); if (v < 3 && (open > 0 || s.hurry() < 6)) s.shootDown(team); return; }
     // (A post move is a slow one close in with a body on him.)
     if (this.aim === "post" && rim < 6.5) { s.stick(team, 0, 0); if (v < 2.5 && (open < 0 || s.hurry() < 6)) s.shootDown(team); return; }
     const blocked = !!d && Math.hypot(d.x - me.x, d.y - me.y) < 4.2 && (d.x - me.x) * ux + (d.y - me.y) * uy > 0, side = d && (d.x - me.x) * uy - (d.y - me.y) * ux > 0 ? 1 : -1, bend = blocked && this.aim !== "post" ? 0.8 * side : 0;
@@ -80,7 +80,12 @@ function hoops(p: CareerPlayer, seed: number, T: Tally, k: string) {
         const mine = e.e === me.i, who = e.e !== undefined ? h.ents[e.e] : null, theirs = who && who.team !== me.team;
         if (e.k === "release") {
           const what = e.kind === "dunk" ? "Dunks that go in" : e.kind === "layup" ? (Math.hypot(who.vx, who.vy) < 4 ? (mine && h.openness(who) < 0 && AIM[k] === "post" ? "Post shots that go in" : "Lay-ups from a stop that go in") : "Lay-ups that go in") : e.kind === "ft" ? "Free throws that go in" : e.three ? "Threes that go in" : e.dist < 9 ? "Short shots that go in" : "Mid-range shots that go in";
-          if (mine) T.add(what, 100 * e.chance);
+          if (mine) {
+            T.add(what, 100 * e.chance);
+            if (e.kind === "dunk" || e.kind === "layup") T.add("Shots at the rim that are dunks", e.kind === "dunk" ? 100 : 0);
+            // The same shots, by whether somebody was on him.
+            if (e.kind !== "ft" && Math.hypot(who.x - CT.rimX, who.y - CT.rimY) < 8 && e.kind !== "dunk") T.add(h.openness(who) > 0 ? "Open shots near the basket" : "Covered shots near the basket", 100 * e.chance);
+          }
           else if (!theirs && e.e === to && e.n - passed < 200) T.add("A teammate's shot off his pass", 100 * e.chance);
           if (theirs) { const near = Math.hypot(who.x - me.x, who.y - me.y); if ((e.kind === "layup" || e.kind === "dunk") && near < 8) T.add("Shots at the rim against him", 100 * e.chance); if (e.kind === "jumper" && near < 7) T.add("Jump shots against him", 100 * e.chance); }
         }
@@ -100,9 +105,9 @@ function hoops(p: CareerPlayer, seed: number, T: Tally, k: string) {
   for (const [k, v] of Object.entries(c)) if (k !== "Times his man gets past him") T.add(k, v);
 }
 const HOOP: Record<string, string[]> = {
-  cls: ["Lay-ups from a stop that go in", "Short shots that go in"], lay: ["Lay-ups that go in"], dnk: ["Dunks", "Dunks that go in"], pst: ["Post shots that go in", "Lay-ups from a stop that go in", "Short shots that go in"], mid: ["Mid-range shots that go in"], tp: ["Threes that go in"], ft: ["Free throws that go in"],
+  cls: ["Lay-ups from a stop that go in", "Short shots that go in", "Open shots near the basket", "Covered shots near the basket"], lay: ["Lay-ups that go in"], dnk: ["Shots at the rim that are dunks", "Dunks", "Dunks that go in"], pst: ["Covered shots near the basket", "Open shots near the basket", "Post shots that go in", "Lay-ups from a stop that go in", "Short shots that go in"], mid: ["Mid-range shots that go in"], tp: ["Threes that go in"], ft: ["Free throws that go in"],
   hnd: ["Dribble moves that beat his man", "Times he gets past his man", "Times he loses the ball"], swb: ["Speed with the ball", "Times he gets past his man"], pac: ["Passes picked off", "A teammate's shot off his pass", "Assists"], vsn: ["A teammate's shot off his pass", "Assists", "Passes picked off"],
-  idf: ["Shots at the rim against him"], pdf: ["Jump shots against him", "Dribble moves that beat him"], stl: ["Steals"], blk: ["Blocks"], orb: ["Offensive rebounds"], drb: ["Defensive rebounds"], spd: ["Running speed", "Speed with the ball"], acc: ["Running speed", "Times he gets past his man"], vrt: ["Dunks", "Blocks", "Offensive rebounds"], str: ["Lay-ups that go in", "Offensive rebounds", "Points"], sta: ["Running speed", "Threes that go in", "Mid-range shots that go in", "Points"],
+  idf: ["Shots at the rim against him"], pdf: ["Jump shots against him", "Dribble moves that beat him"], stl: ["Steals"], blk: ["Blocks"], orb: ["Offensive rebounds"], drb: ["Defensive rebounds"], spd: ["Running speed", "Speed with the ball"], acc: ["Running speed", "Times he gets past his man"], vrt: ["Shots at the rim that are dunks", "Dunks", "Blocks", "Offensive rebounds"], str: ["Lay-ups that go in", "Offensive rebounds", "Points"], sta: ["Running speed", "Threes that go in", "Mid-range shots that go in", "Points"],
 };
 const save = nba ? null : newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")), 6, 0, 3), team = (x: number) => ({ name: "", ab: save!.teams[x]!.ab, c: "", c2: "", ovr: 80, roster: rosterOf(save!, x) });
 function football(p: CareerPlayer, seed: number, T: Tally, _k: string) {
@@ -177,10 +182,10 @@ for (const k of attrs) {
   // For every game its own tally, so the spread between games says how sure the change is.
   const at = LEVELS.map((v) => Array.from({ length: G }, (_, i) => { const T = new Tally(); (nba ? hoops : football)(man({ ...AROUND, ...(k === "lay" || k === "cls" ? { dnk: 50 } : {}), [k]: v }), 1 + i, T, k); return T; }));
   const rows = [...(own[k] ?? []), nba ? "Points" : G8].map((m) => {
-    const v = at.map((l) => { const [s, n] = l.reduce(([a, b], T) => { const x = T.m.get(m) ?? [0, 0]; return [a + x[0], b + x[1]] as [number, number]; }, [0, 0] as [number, number]); return n ? s / n : NaN; });
-    // Ratio's error from game to game, low against high.
+    const v = at.map((l) => { const [s, n] = l.reduce(([a, b], T) => { const x = T.m.get(m) ?? [0, 0]; return [a + x[0], b + x[1]] as [number, number]; }, [0, 0] as [number, number]); return n >= G ? s / n : NaN; });
+    // (Fewer than one a game is not a measurement.) Ratio's error from game to game, low against high.
     const err = [0, 2].map((j) => { const l = at[j]!.map((T) => T.m.get(m) ?? [0, 0]), n = l.reduce((a, x) => a + x[1], 0), q = v[j]!; return n ? Math.sqrt(l.reduce((a, x) => a + (x[0] - q * x[1]) ** 2, 0)) / n : NaN; });
-    return { m, v: v.map((x) => Math.round(x * 10) / 10), z: Math.abs(v[2]! - v[0]!) / (Math.hypot(err[0]!, err[1]!) || 1e9) };
+    return { m, v: v.map((x) => Math.round(x * 10) / 10), z: Math.abs(v[2]! - v[0]!) / (Math.hypot(err[0]!, err[1]!) || (v[2] === v[0] ? 1e9 : 0.01)) };
   }).filter((x) => x.v.every((y) => !Number.isNaN(y)));
   const mine = rows.slice(0, -1).sort((a, b) => b.z - a.z);
   console.log(JSON.stringify({ pos, k, name: t.attrName[k], best: mine[0] ?? null, sure: (mine[0]?.z ?? 0) > 2.2, all: rows.map((x) => `${x.m} ${x.v.join("/")} (z ${x.z.toFixed(1)})`) }));

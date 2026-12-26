@@ -78,7 +78,8 @@ async function open(query: string) {
   void cta;
   const down = (px: number) => js(`(() => { const e = [...document.querySelectorAll('.rx-page-body, .cr-sliders')].filter((x) => x.scrollHeight > x.clientHeight + 4)[0]; if (e) e.scrollTop = ${px}; })()`);
   const type = (label: string, v: string) => js(`(() => { const l = [...document.querySelectorAll('label')].find((x) => x.textContent.includes(${JSON.stringify(label)})); const i = l?.querySelector('input'); if (!i) return false; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ${JSON.stringify(v)}); i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
-  return { js, shot, tap, go, down, type, taps: () => taps };
+  const slow = (rate: number) => call("Emulation.setCPUThrottlingRate", { rate });
+  return { slow, js, shot, tap, go, down, type, taps: () => taps };
 }
 console.log(`== ${sport} ${size}: the open builder`);
 const p = await open(`&open=1&pos=${process.argv[4] ?? (sport === "nba" ? "SG" : "WR")}`);
@@ -137,8 +138,13 @@ await p.go();
 await p.shot("9-done", 1200);
 await p.go();
 await p.shot("10-look", 1500);
-for (let i = 0; i < 80 && (await p.js("[...document.querySelectorAll('.cr-tiles i')].filter((e) => e.style.getPropertyValue('--t').includes('data:')).length")) < 6; i++) await Bun.sleep(250);
-console.log("his own faces:", await p.js("[...document.querySelectorAll('.cr-tiles i')].filter((e) => e.style.getPropertyValue('--t').includes('data:')).length"), "of", await p.js("document.querySelectorAll('.cr-tiles i').length"));
+// How long the ready-made faces stay, on a processor six times slower (a phone of some years ago; the graphics stay this PC's).
+const drawn = () => p.js("[...document.querySelectorAll('.cr-tiles i')].filter((e) => e.style.getPropertyValue('--t').includes('data:')).length");
+if (process.env["SLOW"]) { await p.slow(6); await p.tap("^\\s*Hair", 0, 400); await p.js("document.querySelectorAll('.cr-tiles button')[4]?.click()"); await Bun.sleep(1500); await p.tap("^\\s*Face\\s*$", 0, 0); }
+const at0 = Date.now(), marks: string[] = [];
+for (let n = 0; n < 20 && Date.now() - at0 < 45000; ) { const d = Number(await drawn()); if (d > n && (d === 1 || (n < 8 && d >= 8) || d === 20)) marks.push(`${d} after ${((Date.now() - at0) / 1000).toFixed(1)} s`); n = Math.max(n, d); await Bun.sleep(100); }
+console.log("his own faces:", marks.join(", "));
+await p.slow(1);
 await p.shot("10-faces", 300);
 // The app is closed in the middle, and opened again: he is still there.
 // (He had backed out a few screens first: he still goes on from the furthest one.)

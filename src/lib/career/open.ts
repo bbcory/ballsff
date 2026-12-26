@@ -448,6 +448,12 @@ export function pieFrom(t: BuilderTable, ceil: Ratings, pie?: Pie): Pie {
   return { skill: Object.fromEntries(t.pies.skill.map((s, i) => [s.k, skill[i]!])), body: cut(t.pies.body) };
 }
 
+/** The skill pie to show beside his name: the one he picked, as long as he turned out that way. By hand against it, the one he became. */
+export function pieShown(t: BuilderTable, b: Build): Pie {
+  const want = chosen(t, b.pie);
+  return b.pie && (!want || skillsOf(t, b.ceil, b.pie)[0]!.slice === want) ? b.pie : pieFrom(t, b.ceil, b.pie);
+}
+
 // ---------------------------------------------------------------- takeovers and always-on abilities, by ratings alone
 
 /** Average of a slice's ratings for each rarity, Bronze first. One that used to be for specialists asks for more to begin with. */
