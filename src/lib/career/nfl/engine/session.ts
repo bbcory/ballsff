@@ -21,6 +21,7 @@ import { DEF_LOOKS, type DefLook, type Play, type Slot } from "@/lib/rebuild/pla
 import type { PlayResult } from "@/lib/rebuild/play/sim";
 import { encodePlayed, Game, type PlayLog, type Question } from "@/lib/rebuild/sim";
 import type { Player, StatLine } from "@/lib/rebuild/types";
+import { footballBox } from "../../box";
 import type { FootballPos, GameAsk, GameResult, GrowthEvent } from "../../contract";
 import { animsOf } from "./anims";
 import { alwaysOn, badgeOfPerk, perksOf, perksOfReal, signatureOf, xpFrom } from "./badges";
@@ -595,6 +596,13 @@ export class CareerSession {
     const [us, them] = this.score;
     const out: GameResult = { mode: this.ask.mode, won: us > them, score: [us, them], stats, grade, plays: this.reports.length + this.simSnaps, growth, badgeXp: xpFrom(this.pos, feats), fired, wear, moments: this.momentsOf(res.plays ?? []) };
     (out as GameResult & { feats?: Record<string, number> }).feats = feats;
+    // The box score: the engine played every snap of this game, his included, so everyone's line is already true.
+    const named = new Map([...(this.ask.us.roster as Player[]), ...(this.ask.them.roster as Player[]), this.me].map((p) => [p.id, { id: p.id, n: p.n, p: p.p, j: p.j }]));
+    out.box = footballBox(res.players, { ...res.side, [this.me.id]: this.side }, this.side, (id) => named.get(id), this.me.id);
+    const mine = out.box.us.find((l) => l.me);
+    const kept = Object.fromEntries(Object.entries(stats).filter(([, x]) => x));
+    if (mine) mine.stats = kept;
+    else if (Object.keys(kept).length > 1) out.box.us.push({ id: this.me.id, name: this.me.n, pos: this.me.p, num: this.me.j, me: true, stats: kept });
     // A real injury is rare and comes from the hits he took, never from the story.
     const roll = makeRng(mixSeed(this.ask.seed, "career-hurt"));
     if (roll.next() < clamp(hits * 0.0016 * (1 + this.ask.player.wear / 60), 0, 0.06)) {

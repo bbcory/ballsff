@@ -33,9 +33,9 @@ import {
 } from "./league";
 import { DRILLS_ON, drillsFor } from "./drills";
 import { makeRoster, meId, overallNow } from "./roster";
-import { addGame, addGameWithout, avgGrade, castName, newRun, record, seasonLine, setPerson, weekOptions } from "./run";
+import { addGame, addGameWithout, avgGrade, castName, newRun, record, seasonLine, setPerson, squadOf, weekOptions } from "./run";
 import { CONFERENCES, SCHOOLS, confAt, rivalOf, school, schoolsIn, type ConfId, type School } from "./schools";
-import { quickScore } from "./sim";
+import { quickScore, simWithout } from "./sim";
 import type { ColState, NflWorld, SchedGame, TeamTag } from "./state";
 import { clamp, madeUpName, ord, rngFor } from "./util";
 
@@ -240,10 +240,11 @@ export function collegePlayed(w: NflWorld, p: CareerPlayer, todo: string, r: Gam
 /** A week he didn't play in (hurt or redshirt): the team plays on. */
 export function collegeWithout(w: NflWorld, p: CareerPlayer, g: SchedGame, facts: Fact[], notes: string[]) {
   const col = w.col as ColState;
-  const [h, a] = quickScore(w.seed, `${g.id}:without`, g.home ? col.str : g.str, g.home ? g.str : col.str, "college", !!g.neutral);
-  const us = g.home ? h : a;
-  const them = g.home ? a : h;
-  addGameWithout(g, us, them);
+  // The team plays it for real, so there is a box score to read from the sideline (Dec 25, 2026; it was a score alone).
+  const meIs = meId(p);
+  const out = simWithout(rngFor(w.seed, "without", g.id).int(2 ** 31), col.roster.filter((x) => x.id !== meIs), makeRoster(w.seed, `${g.vs.ab}:${col.run.year}`, g.str, "college", col.run.year), g.neutral ? true : g.home, "college");
+  const [us, them] = out.score;
+  addGameWithout(g, us, them, col.run, out.box);
   finishWeekWith(w, p, g, us, them, facts, notes);
   if (col.run.hurt > 0) {
     col.run.hurt--;
@@ -522,6 +523,13 @@ export function closeSeason(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: 
   const place = confTable(cid, col.table, col.strength, col.run.year).indexOf(col.ab) + 1;
   const finish = col.champion === col.ab ? "National champions" : col.champs.includes(col.ab) ? `${confName} champions` : col.field?.includes(col.ab) ? "Playoff" : rank ? `Finished No. ${rank}` : cid === "ind" ? "Independent" : `${ord(place)} in the ${confName}`;
   w.hist.push(seasonLine("college", col.run, tagOf(s), col.redshirt ? "Redshirt year" : finish, ids.map((id) => COLLEGE_AWARDS[id] ?? id), overallNow(p)));
+  const classes = ["FR", "SO", "JR", "SR", "5Y"];
+  const squad = squadOf("college", col.run, tagOf(s), meId(p), (id) => {
+    if (id === meId(p)) return { year: classes[col.years] ?? "SR", ovr: overallNow(p) };
+    const x = col.roster.find((r) => r.id === id);
+    return x ? { year: classes[Math.min(4, x.exp)] ?? "SR", ovr: x.ovr } : undefined;
+  });
+  if (squad) (w.squads ??= []).push(squad);
   coachMoves(w, facts, notes);
   if (!col.redshirt && col.run.gp > 0) col.played++;
   if (col.redshirt) col.usedRedshirt = true;
