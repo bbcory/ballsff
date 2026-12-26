@@ -16,8 +16,12 @@ export const CALL = {
   floor: 90,
 } as const;
 
-/** A jump shot let go on the very step, by a thumb. In the Park it goes in, unless somebody gets a hand on it. */
-export const isPerfect = (kind: string, auto: boolean, err: number, dist: number) => kind === "jumper" && !auto && err === 0 && dist <= CALL.range;
+/**
+ * A jump shot let go on the very step, by a thumb. In the Park it goes in, unless somebody gets a hand on it. `rhythm`: his last one was perfect,
+ * so this one may be a step off. (A step is the narrowest there is, and with it alone a good thumb got only 1.7 times as many as an ordinary one.
+ * Rhythm is what a steady thumb has: twice as many, one in four against one in eight.)
+ */
+export const isPerfect = (kind: string, auto: boolean, err: number, dist: number, rhythm = false) => kind === "jumper" && !auto && Math.abs(err) <= (rhythm ? 1 : 0) && dist <= CALL.range;
 
 /** Who that dunk went down over, or null. */
 export function overWhom(sim: HoopSim, e: Ent): Ent | null {

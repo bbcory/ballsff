@@ -23,7 +23,8 @@ import type { LotCall, LotDown } from "@/lib/park/football/lot/game";
 import { LotGame } from "@/lib/park/football/lot/game";
 import { overWords } from "@/lib/park/football/lot/over";
 import { FIELD_W } from "@/lib/rebuild/play/design";
-import { footballLineup } from "@/lib/park/football/brain/men";
+import { footballCrew } from "@/lib/park/football/brain/men";
+import { today } from "@/lib/park/today";
 import { lineupOf } from "@/lib/park/football/down";
 import { AirPracticeScreen } from "@/components/rebuild/gameday/air-practice";
 import { OneOver, useOne } from "./one-on-one";
@@ -187,6 +188,12 @@ const bestKept = () => {
 };
 /** The Lot as the practice's ground, in yards from its line (the Lot's 62): sideline to sideline, and two yards short of the fence behind the far end zone. */
 const ROOM = { left: 0, right: FIELD_W, far: 46 };
+/** A team's five with this man third, which is the corner on him (`on`), or anywhere but third. Nobody named: as they stand. */
+function cornerIs(crew: ReturnType<typeof footballCrew>, id: string | undefined, on: boolean) {
+  const at = id ? crew.findIndex((p) => p.id === id) : -1, to = on ? 2 : 3;
+  if (at >= 0 && (at === 2) !== on) [crew[to], crew[at]] = [crew[at]!, crew[to]!];
+  return lineupOf(crew);
+}
 /** Balls alone before the corner comes by himself. */
 const ALONE = 6;
 /**
@@ -194,13 +201,16 @@ const ALONE = 6;
  * him as his own man in his street clothes. One run of balls, his place kept from ball to ball; catches in a row and his best.
  */
 function Practice({ seed, me, onLeave }: { seed: number; me?: LotYou | undefined; onLeave: () => void }) {
-  const game = useMemo(() => new LotGame("night", seed, me), [seed, me]);
-  useDressed(() => footballOutfits("night", [game.me].map((x) => ({ id: x.id })), myOutfit(), game.me.id), seed);
+  // (Today's man, where he is switched on, is the corner: his team comes in place of the Lot's own. Read once, when the practice opens.)
+  const man = useMemo(() => today()?.man ?? null, []);
+  const foe = man?.team.id ?? "night";
+  const game = useMemo(() => new LotGame(foe, seed, me), [foe, seed, me]);
+  useDressed(() => footballOutfits(foe, [game.me].map((x) => ({ id: x.id })), myOutfit(), game.me.id), seed);
   // (His practice wants its receiver third of the five, and a corner of the Lot's on him.)
-  const [off, def] = useMemo(() => {
+  const [off, his, others] = useMemo(() => {
     const [thrower, snapper, a, b] = game.mates as [typeof game.me, typeof game.me, typeof game.me, typeof game.me];
-    return [lineupOf([thrower, snapper, game.me, a, b]), footballLineup(game.team, 5)];
-  }, [game]);
+    return [lineupOf([thrower, snapper, game.me, a, b]), cornerIs(footballCrew(game.team, 5), man?.id, true), cornerIs(footballCrew(game.team, 5), man?.id, false)];
+  }, [game, man]);
   const them = { name: "Practice", nick: "Practice", ab: "PRA", c: game.team.c, c2: game.team.c2 };
   const kept = (n: number) => {
     try {
@@ -212,6 +222,8 @@ function Practice({ seed, me, onLeave }: { seed: number; me?: LotYou | undefined
   // ONE ON ONE (BB Players/FEEL.md) is what opens: him against one corner, four balls a go. The old run of balls is the warm-up behind its small button.
   const one = useOne();
   const [alone, setAlone] = useState(false);
+  // (Today's man has the first ball of a go and the last; a teammate of his the two between. The screen asks for the defense as it makes each ball.)
+  const ball = one.go.balls.length, def = !man || ball === 0 || ball >= 3 ? his : others;
   if (alone) return <AirPracticeScreen off={off} def={def} kit={kitFor(US, them)} onClose={onLeave} flow={{ alone: ALONE, best: bestKept(), onBest: kept }} room={ROOM} />;
   return (
     <AirPracticeScreen
@@ -224,7 +236,7 @@ function Practice({ seed, me, onLeave }: { seed: number; me?: LotYou | undefined
       one={one.hooks}
       done={one.closed}
       board={[goScore(one.go), one.best]}
-      top={<OneOver closed={one.closed} go={one.go} best={one.best} was={one.was} got={one.got} onAgain={one.again} onLeave={onLeave} onAlone={() => setAlone(true)} />}
+      top={<OneOver word={one.word} spot={one.spot} quiet={one.quiet} closed={one.closed} go={one.go} best={one.best} was={one.was} got={one.got} onAgain={one.again} onLeave={onLeave} onAlone={() => setAlone(true)} />}
     />
   );
 }

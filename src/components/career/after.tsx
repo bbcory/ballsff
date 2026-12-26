@@ -1,10 +1,12 @@
 /** Career — after a game: the score, his night, what it taught him. */
 import { useState } from "react";
-import { ArrowUp, Sparkles } from "lucide-react";
+import { ArrowUp, Mail, Sparkles, Star } from "lucide-react";
 import type { CareerSport, GameAsk, GameResult } from "@/lib/career/contract";
 import { RARITIES } from "@/lib/career/contract";
 import type { Kit, Out } from "@/lib/career/core";
 import { followers, gameLine } from "@/lib/career/stats";
+import { isOffer, newsOf } from "@/lib/career/week";
+import { useArcade } from "./arcade-place";
 import { clean, letter } from "./bits";
 import { BoxPage } from "./box-score";
 import { Page } from "@/components/rebuild/app/frame";
@@ -23,7 +25,10 @@ export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, onD
   const [box, setBox] = useState(false);
   // (After a beating a school's offer comes last and quietly: story/chapter-nba.ts and nfl/world/scenes-hs.ts have somebody speak first.)
   const badly = result.score[1] - result.score[0] >= (ask.sport === "nba" ? 25 : 30);
-  const offer = (t: string) => /^(New offers?|A college wants you|Colleges want you):/.test(t);
+  const offer = isOffer;
+  // A new star and the schools that called are what a senior year is about: first, not last (arcade).
+  const arcade = useArcade();
+  const { news, rest } = arcade ? newsOf(out.notes, badly) : { news: [], rest: out.notes };
   return (
     <Page title={result.won ? "Win" : "Loss"} onBack={onDone} foot={<button type="button" onClick={onDone} className="rx-cta">Done</button>}>
       <div className="cr-score" style={{ "--cr-a": clean(ask.us.c), "--cr-b": clean(ask.them.c) } as React.CSSProperties}>
@@ -36,6 +41,22 @@ export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, onD
           <b>{result.score[1]}</b>
         </span>
       </div>
+      {news.map((x, i) => (
+        <div key={x.title} className={`rx-panel flex items-center gap-3 p-4 ${i ? "mt-3" : "mt-4"} ${i === news.length - 1 ? "mb-5" : ""}`}>
+          {x.k === "offer" && <Mail className="h-7 w-7 shrink-0 text-primary" aria-hidden />}
+          <span className="min-w-0 flex-1">
+            {x.k === "stars" && (
+              <span className="mb-1.5 flex gap-1" aria-hidden>
+                {[1, 2, 3, 4, 5].map((i) => (
+                  <Star key={i} className={i <= (x.stars ?? 0) ? "h-7 w-7 fill-primary text-primary" : "h-7 w-7 text-muted-foreground/40"} />
+                ))}
+              </span>
+            )}
+            <b className="block font-display text-[1.7rem] leading-none">{x.title}</b>
+            {x.text && <span className="mt-1.5 block text-[16px] leading-snug">{x.text}</span>}
+          </span>
+        </div>
+      ))}
       <div className="cr-grade">
         <span className="cr-grade-l">{letter(result.grade)}</span>
         <dl>
@@ -126,7 +147,7 @@ export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, onD
         </p>
       )}
       {fired.length > 0 && <p className="mt-4 text-[14px] text-muted-foreground">Badges that showed up: {fired.map(([id, n]) => `${badge(id)}${n > 1 ? ` (${n})` : ""}`).join(", ")}.</p>}
-      {[...out.notes].sort((a, b) => Number(offer(a)) - Number(offer(b))).map((n) => (
+      {[...rest].sort((a, b) => Number(offer(a)) - Number(offer(b))).map((n) => (
         <p key={n} className={badly && offer(n) ? "mt-8 border-t border-border pt-4 text-[14px] leading-snug text-muted-foreground" : "mt-3 text-[15px] leading-snug"}>
           {badly && offer(n) ? `Meanwhile. ${n}` : n}
         </p>

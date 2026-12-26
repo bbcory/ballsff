@@ -3,10 +3,11 @@ import { askOnTap } from "@/components/rebuild/gameday/turn";
 import { useEffect, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
-import { CalendarDays, ChevronRight, House, MessageCircle, Settings2, Trophy, UserRound } from "lucide-react";
+import { ArrowUp, CalendarDays, ChevronRight, House, MessageCircle, Settings2, Trophy, UserRound } from "lucide-react";
 import type { CareerSport, Fact, GameAsk, GameResult, Todo } from "@/lib/career/contract";
-import { act, askFor, badgeBudget, finishGame, ovrOf, reply, simGame, tableOf, type Out } from "@/lib/career/core";
+import { act, askFor, badgeBudget, badgesFree, finishGame, ovrOf, reply, simGame, tableOf, type Out } from "@/lib/career/core";
 import { loadCost } from "@/lib/career/math";
+import { worthAsking } from "@/lib/career/week";
 import { castOf } from "@/lib/career/story/engine";
 import { followers } from "@/lib/career/stats";
 import { toast } from "sonner";
@@ -77,6 +78,11 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const [reading, setReading] = useState(false);
   const [notes, setNotes] = useState<string[]>([]);
   const [menu, setMenu] = useState(false);
+  /** The page of the player to open at once, when his home page sent somebody there. */
+  const [first, setFirst] = useState<"badges" | "skills" | null>(null);
+  useEffect(() => {
+    if (view !== "player") setFirst(null);
+  }, [view]);
   useEffect(askOnTap, []);
   const [busy, setBusy] = useState(false);
   const [bye, setBye] = useState<{ vote: Fact; colors: { c: string; c2: string; word: string } } | null>(null);
@@ -126,7 +132,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const scene = save.story.queue[0];
   const next = now.todos[0];
   /** Badge points he has and hasn't placed (none where the sport has no badges yet). */
-  const freeBadges = kit.engine.badges.length ? Math.max(0, badgeBudget(kit, save) - loadCost(p.loadouts[p.loadout] ?? [], p, kit.engine.badges)) : 0;
+  const freeBadges = arcade ? badgesFree(kit, save) : kit.engine.badges.length ? Math.max(0, badgeBudget(kit, save) - loadCost(p.loadouts[p.loadout] ?? [], p, kit.engine.badges)) : 0;
 
   const settle = (out: Out) => {
     set(out.save);
@@ -156,14 +162,14 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   };
   /** Basketball's arcade game: the coach's minutes follow how he plays (lib/career/nba/world/minutes.ts). */
   const earn = { earn: sport === "nba" && !!arcade };
-  const doTodo = (t: Todo, input?: { option?: string; score?: number }) => work(() => settle(act(kit, save, t.id, input)));
+  const doTodo = (t: Todo, input?: { option?: string; score?: number }) => work(() => settle(act(kit, save, t.id, input, { show: !!arcade })));
   /** Starring a teammate or letting one go (components/career/guys.tsx). */
   const guyAct = (todo: "guy:star" | "guy:drop", option: string) => work(() => settle(act(kit, save, todo, { option })));
   const start = (t: Todo) => {
     haptic("light");
     if (t.kind === "advance") return doTodo(t);
     if (t.kind === "draft") return work(() => (settle(act(kit, save, t.id)), setDraft(true)));
-    setTodo(t);
+    setTodo(arcade ? worthAsking(t, now.stage, p.wear) : t);
   };
   /** Straight onto the floor: what to do is said there, and it begins by itself (arcade: one press from his home page to the practice). */
   const practise = async (t: Todo) => {
@@ -249,11 +255,20 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
               </button>
             )}
             {freeBadges > 0 && (
-              <button type="button" onClick={() => go("player")} className="cr-ping">
+              <button type="button" onClick={() => (arcade && setFirst("badges"), go("player"))} className="cr-ping">
                 <i className="cr-gem" data-tier={3} aria-hidden />
                 <span className="min-w-0 flex-1">
                   <b>{freeBadges === 1 ? "1 badge point to use" : `${freeBadges} badge points to use`}</b>
-                  <span>Pick badges under Player</span>
+                  <span>{arcade ? "Pick your badges" : "Pick badges under Player"}</span>
+                </span>
+              </button>
+            )}
+            {arcade && p.points > 0 && (
+              <button type="button" onClick={() => (setFirst("skills"), go("player"))} className="cr-ping">
+                <ArrowUp className="h-6 w-6 shrink-0 text-success" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <b>{p.points === 1 ? "1 training point to use" : `${p.points} training points to use`}</b>
+                  <span>Make one of your ratings better</span>
                 </span>
               </button>
             )}
@@ -290,7 +305,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
             )}
           </>
         )}
-        {view === "player" && <PlayerTab kit={kit} save={save} set={set} colors={colors} />}
+        {view === "player" && <PlayerTab kit={kit} save={save} set={set} colors={colors} first={first} />}
         {view === "phone" && <PhoneTab save={save} onRead={() => setReading(true)} />}
         {view === "season" && <SeasonTab kit={kit} save={save} onDraft={kit.world.draftNight(save.world) ? () => setDraft(true) : undefined} onGuy={guyAct} />}
         {view === "legacy" && <LegacyTab kit={kit} save={save} colors={colors} onGuy={guyAct} />}

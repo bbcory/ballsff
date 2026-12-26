@@ -10,6 +10,9 @@ import { blankBuild, settle } from "@/lib/career/math";
 import { pieOf } from "@/lib/career/pie";
 import { cardOf, writeCareer } from "@/lib/career/store";
 import { GOLD } from "@/lib/park/gold-gloves";
+import { dayOf, today, TODAY } from "@/lib/park/today";
+// (&man=12.8.15: today's man switched on, here only, with these as his last goes; &beaten=1: he has beaten him already.)
+{ const g = new URLSearchParams(location.search).get("man"); localStorage.removeItem("bb.park.today"); if (g !== null) { TODAY.on = true; localStorage.setItem("bb.park.today", JSON.stringify({ goes: g.split(".").filter(Boolean).map(Number) })); const t = today()!; if (new URLSearchParams(location.search).has("beaten")) localStorage.setItem("bb.park.today", JSON.stringify({ goes: [], day: dayOf(), num: t.num, beaten: true })); console.log(`TODAY ${t.man.n} of ${t.man.team.name}, ${t.num}`); } }
 if (new URLSearchParams(location.search).has("gold")) GOLD.on = true; // (&gold=1: the gold gloves switched on, here only.)
 localStorage.setItem("bb-arcade", "1");
 const q = new URLSearchParams(location.search), sport = (q.get("sport") ?? "nba") as CareerSport, on = q.get("s") === "on", want = q.get("want") ?? "play";
@@ -38,4 +41,6 @@ if (want === "gym") await tap(find(/^(Play f|F)ive on five/), false);
 if (want === "friends") await tap(find(/With friends|^Friends/), false);
 if (want === "last") await tap(find(/8\. /, /The Regulars/, /The Keyholders/), false);
 console.log(`WANT ${want} (${sport}, ${on ? "has played" : "new"}, ${innerWidth}x${H}): ${taps} taps, ${scrolled} px to scroll; the page is ${((box?.scrollHeight ?? H) / H).toFixed(1)} screens long, ${words} words`);
+// (&go=18: the game is opened after all, and the picture is of it, so many seconds in. &tapin=^Defense: that button is tapped in it.)
+if (q.has("go")) { find(/^Play( them again| there again)?$/)?.click(); await wait(Number(q.get("go")) * 1000); if (q.has("tapin")) { find(new RegExp(q.get("tapin")!))?.click(); await wait(400); } console.log("IN THE GAME:", [...document.querySelectorAll("button")].map((b) => say(b).trim().slice(0, 60)).join(" | ")); document.title = "done"; await wait(1e6); }
 if (!q.has("stay")) box?.scrollTo(0, 0); await wait(300); document.title = "done";

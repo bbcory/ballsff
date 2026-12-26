@@ -26,6 +26,7 @@ import { Arena } from "./arena3d";
 import { Fx } from "./fx3d";
 import { newPicture } from "./look";
 import { arenaEnv, Flames, Picture, WOOD_HEAD, WOOD_VERT } from "./picture";
+import { alike, spareFor } from "@/lib/park/colors";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import type { ArcadeSet } from "./arcade-scene";
 import { parkCourt } from "@/lib/park/court";
@@ -464,6 +465,9 @@ export interface Guest {
   top?: boolean;
 }
 
+/** Seconds the mark takes to the man who is you now. */
+const GOES = 0.3;
+
 const _aim = new THREE.Vector3();
 const _hipsAt = new THREE.Vector3();
 const _fp = new THREE.Vector3();
@@ -520,6 +524,10 @@ export class Court3D {
   private wasMe = -1;
   private openRings: THREE.Mesh[] = [];
   /** Park, several people in a squad: a friend who has called for the ball (a ring at his feet, an arrow over him). */
+  private loud = false;
+  /** Arcade: where the mark was when it had to go to another man, and how far along it is. */
+  private readonly markFrom = new THREE.Vector3();
+  private markGo = 1;
   private callMarks: { ring: THREE.Mesh; arrow: THREE.Mesh }[] = [];
   private fireAt = 0;
   private hoops: THREE.Group[] = [];
@@ -566,6 +574,8 @@ export class Court3D {
   private tall: TallCamera | null = null;
   private flames: Flames | null = null;
   private trail: THREE.Mesh[] = [];
+  /** The last shot anybody let go of was a three (the park counts it as fewer points). */
+  private wasThree = false;
   private trailOn = 0;
   private punch = 0;
   /** The same without the shake: a jump shot has gone in. */
@@ -699,6 +709,25 @@ export class Court3D {
     this.mark.renderOrder = 2;
     this.mark.visible = false;
     this.scene.add(this.mark);
+    // Arcade: the one strong mark in the picture, and nobody else's. Gold with a dark edge, on any floor, and through whoever stands in front of it.
+    if (arcadeOn()) {
+      const edge = new THREE.RingGeometry(1.32, 2.34, 56);
+      const gold = new THREE.RingGeometry(1.5, 2.16, 56);
+      this.mark.geometry = gold;
+      const dark = new THREE.MeshBasicMaterial({ color: 0x0b0d14, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
+      const through = new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.38, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
+      const [under, over] = [new THREE.Mesh(edge, dark), new THREE.Mesh(gold, through)];
+      under.position.z = -0.012;
+      under.renderOrder = 1;
+      over.renderOrder = 6;
+      this.mark.add(under, over);
+      this.disposables.push(edge, gold, dark, through);
+      // (Who is open, and a friend who calls: there to be seen by somebody who looks for it.)
+      openMat.opacity = 0.36;
+      callMat.color.setHex(0xffffff);
+      callMat.opacity = 0.7;
+      this.loud = true;
+    }
     const jobMat = (this.jobMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }));
     const jobGeo = new THREE.RingGeometry(0.75, 0.95, 28);
     this.job = new THREE.Mesh(jobGeo, jobMat);
@@ -1245,8 +1274,10 @@ export class Court3D {
     if (key.length === this.rigFor.length && key.every((k, i) => k === this.rigFor[i])) return;
     if (!this.looks.length) {
       this.teamHex = [paints(kits[0]).main.getHex(), paints(kits[1]).main.getHex()];
+      // (Park, in uniform because the clothes haven't come: not in the other side's color either. Real teams keep their own.)
+      const spare = arcadeOn() && (sim as { park?: unknown }).park && alike(kits[0].c, kits[1].c) ? spareFor(kits[0].c) : "";
       this.looks = kits.map((kit, side) => {
-        const { main, trim } = paints(kit);
+        const { main, trim } = paints(side && spare ? { ...kit, c: spare } : kit);
         // Home wears the color, visitors wear white. A home team whose color IS white (Brooklyn, San Antonio) wears
         // its dark one, or both teams would be in white.
         const pale = side === 0 && lumOf(main) > 0.5;
@@ -1278,6 +1309,10 @@ export class Court3D {
       rig.did = this.did;
       this.scene.add(rig.root, rig.blob);
       this.rigs[i] = rig;
+      // (A gesture after every three of his: feel.ts.)
+      rig.proud = true;
+      // (A dunk lands: a short hang, the floor hits him, and he makes something of it. Arcade's moves only, feels A and B.)
+      rig.quick = true;
     });
     this.rigFor = key;
   }
@@ -1940,6 +1975,7 @@ export class Court3D {
     } else if (ev.k === "show") this.rigs[ev.e]?.showed(ev.n);
     else if (ev.k === "fire") this.lit = { team: ev.team, n: ev.n };
     else if (ev.k === "release") {
+      this.wasThree = ev.three;
       const hot = !!sim.ents[ev.e]?.hot;
       this.trailOn = (hot || (sim.arc ? sim.ball.fl?.perfect : ev.grade === "perfect")) && ev.kind !== "ft" ? 1 : 0;
       for (const t of this.trail) (t.material as THREE.MeshBasicMaterial).color.setHex(hot ? 0xff7a1a : 0x35e08a).multiplyScalar(this.picture ? (hot ? 3.2 : 1.9) : 1);
@@ -1957,12 +1993,13 @@ export class Court3D {
       // (His takeover came on with it: he makes something of that instead.)
       const beat = this.park(sim) && sim.ents[sim.ents[ev.e]?.man ?? -1];
       const says = beat ? talkOf(him, ev.n, Math.hypot(beat.x - sim.ents[ev.e]!.x, beat.y - sim.ents[ev.e]!.y)) : null;
-      if (this.comes?.i === ev.e) void 0;
+      if (this.wasThree && this.rigs[ev.e]?.dropped(ev.call ? ev.call === "perfect" : ev.grade === "perfect", him)) void 0;
+      else if (this.comes?.i === ev.e) void 0;
       else if (beat && says && has(says, "nba")) this.told = { i: ev.e, to: beat.i, n: ev.n, says };
       else if (!own && this.shared(sim, ev.e, ev.n, big ? 0.45 : 0.25, ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer")) void 0;
       else if (own || celebrates(ev.kind, ev.pts, ev.n, him, !!sim.arc?.rules.flow)) this.rigs[ev.e]?.act(own ?? (ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer"), undefined, own ? "own" : undefined, ev.n);
       if (big && !arcadeMoves()) for (const o of sim.ents) if (o.i !== ev.e && o.team === sim.ents[ev.e]?.team && (o.i + ev.n) % 3 === 0) this.rigs[o.i]?.act("clap");
-      if (ev.kind === "dunk") this.rigs[ev.e]?.hangOn();
+      if (ev.kind === "dunk") this.rigs[ev.e]?.hangOn(ev.over !== undefined && !!sim.ents[ev.over]?.down); // (somebody is jumped over in most dunks; put on the floor by it, one in seventeen)
       if (ev.kind === "dunk") this.punch = ev.call ? (ev.call === "over" ? 1.9 : ev.oop ? 1.6 : 1.25) : ev.oop || ev.over !== undefined ? 1.7 : 1.25;
       // (By kind: a lay-up a little, a jump shot more, a three more than a two, a perfect one the most of them.)
       else if (ev.call) this.lean = Math.max(this.lean, (ev.call === "perfect" ? 0.95 : ev.call === "jumper" ? 0.5 : 0.25) + (ev.pts === 3 ? 0.2 : 0)) * (home(ev.e) ? 1 : 0.5);
@@ -2029,6 +2066,24 @@ export class Court3D {
     return [(this.tmp.x * 0.5 + 0.5) * this.w, (-this.tmp.y * 0.5 + 0.5) * this.h];
   }
 
+  /** Arcade: where "YOU" is written: over his head, and on its way there just after he has become you. */
+  youAt(e: Ent): [number, number] | null {
+    // (His head as he is drawn: in a check he stands a step to the side of where the game has him.)
+    this.tmp.set(this.wx(e.x) + this.stepped(e.i, "x"), e.z + e.pl.ht / 12 + 0.5, this.wz(e.y) + this.stepped(e.i, "z")).project(this.cam);
+    const p: [number, number] | null = this.tmp.z > 1 ? null : [(this.tmp.x * 0.5 + 0.5) * this.w, (-this.tmp.y * 0.5 + 0.5) * this.h];
+    if (!p) return null;
+    if (e.i !== this.saidOf) {
+      if (this.saidOf >= 0) (this.saidFrom = this.saidAt), (this.saidGo = this.clock);
+      this.saidOf = e.i;
+    }
+    const k = smooth(clamp((this.clock - this.saidGo) / GOES, 0, 1));
+    this.saidAt = this.saidFrom && k < 1 ? [lerp(this.saidFrom[0], p[0], k), lerp(this.saidFrom[1], p[1], k)] : p;
+    return this.saidAt;
+  }
+  private saidOf = -1;
+  private saidGo = -9;
+  private saidFrom: [number, number] | null = null;
+  private saidAt: [number, number] | null = null;
   /** Top of a player's head on the screen. */
   headOf(e: Ent): [number, number] | null {
     return this.project(e.x, e.y, e.z + e.pl.ht / 12 + 0.5);
@@ -2454,7 +2509,8 @@ export class Court3D {
     }
     // With the ball: a ring under the teammate PASS would go to right now.
     if (me && !guarding && sim.mode === "half" && sim.phase === "live" && sim.ball.state === "held" && sim.ball.holder === me.i && me.act === "idle" && sim.human[0]) {
-      const to = sim.passTarget(me);
+      // (Arcade: that ring is thumb-help.tsx's.)
+      const to = this.loud ? null : sim.passTarget(me);
       if (to) {
         this.job.visible = true;
         this.job.position.set(this.wx(to.x), 0.03, this.wz(to.y));
@@ -2474,7 +2530,7 @@ export class Court3D {
         const r = this.openRings[used++]!;
         r.visible = true;
         r.position.set(this.wx(m.x), 0.04, this.wz(m.y));
-        r.scale.setScalar(1.05 + Math.sin(this.clock * 9) * 0.1);
+        r.scale.setScalar(this.loud ? 0.72 : 1.05 + Math.sin(this.clock * 9) * 0.1);
       }
     }
     for (let i = used; i < this.openRings.length; i++) this.openRings[i]!.visible = false;
@@ -2506,6 +2562,8 @@ export class Court3D {
     }
     // A new player under your thumb: a gold flash at his feet so the eye finds him.
     if (me && me.i !== this.wasMe) {
+      // (Arcade: the mark itself goes over to him, across the floor, and the eye goes with it.)
+      if (this.loud && this.wasMe >= 0 && this.mark.position.lengthSq() > 0) (this.markFrom.copy(this.mark.position), (this.markGo = 0));
       if (this.wasMe >= 0 && sim.mode === "half") this.fx.spawn("ring", this.wx(me.x), 0.05, this.wz(me.y), 0xffc83a, 1.4, 6.5, 0.45, 0.9);
       this.wasMe = me.i;
     }
@@ -2516,7 +2574,16 @@ export class Court3D {
       // (In a check he is drawn a step to the side.)
       this.mark.position.x += this.stepped(me.i, "x");
       this.mark.position.z += this.stepped(me.i, "z");
-      this.markMat.opacity = 0.82 + Math.sin(this.clock * 5) * 0.14;
+      this.markMat.opacity = this.loud ? 1 : 0.82 + Math.sin(this.clock * 5) * 0.14;
+      if (this.loud) {
+        this.markGo = Math.min(1, this.markGo + dt / GOES);
+        const k = smooth(this.markGo);
+        this.mark.position.lerpVectors(this.markFrom, this.tmp2.copy(this.mark.position), k);
+        this.mark.position.y = 0.05;
+        // (A little bigger the further off he is: at the other end of the floor it is still the first thing you see.)
+        const off = clamp(this.cam.position.distanceTo(this.mark.position) / 60, 1, 1.5);
+        this.mark.scale.setScalar(off * (1 + 0.55 * Math.sin(Math.PI * this.markGo) + Math.sin(this.clock * 5) * 0.03));
+      }
     }
 
     // Camera: behind the play, backing off as he moves out, sliding a little with him. Five on five it stays wider
