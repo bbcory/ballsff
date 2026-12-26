@@ -72,13 +72,15 @@ function down(p: number, film?: Hit): HTMLCanvasElement[] {
 }
 // (&favor=1: only here, the rare ones are made likely, and every other pass is a long throw.)
 if (q.get("favor")) for (const [m, s] of [["tkFwd", "tackle"], ["rbDrag", "tackle"], ["ctPickOne", "ball"], ["thRocket", "arm"], ["ctMoss", "contest"]] as const) (FOOTBALL as Map<string, unknown>).set(m, [s, 9]);
-for (let p = N("from", 0); p < N("from", 0) + N("n", 240); p++) { down(p); document.title = `down ${p}`; if (p % 3 === 0) await new Promise((ok) => setTimeout(ok)); }
+// (&downs=7,42: only those, instead of all of them from the first one on. &to=name: its own picture.)
+const THESE = (q.get("downs") ?? "").split(",").filter(Boolean).map(Number);
+for (const p of THESE.length ? THESE : Array.from({ length: N("n", 240) }, (_, i) => N("from", 0) + i)) { down(p); document.title = `down ${p}`; if (p % 3 === 0) await new Promise((ok) => setTimeout(ok)); }
 const of = (m: string) => hits.filter((h) => h.move === m), rows: [string, HTMLCanvasElement[]][] = [];
 for (const m of ALL) for (const h of of(m).filter((x) => x.frames > 12).slice(0, N("each", 2))) rows.push([`${m}, down ${h.down}, ${h.who}: ${h.past || h.end}`, down(h.down, h)]);
 if (rows.length) {
   const c = Object.assign(document.createElement("canvas"), { width: 10 * 190, height: rows.length * 186 }), g = c.getContext("2d")!; g.fillStyle = "#000"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#fff"; g.font = "12px sans-serif";
   rows.forEach(([t, l], k) => { g.fillText(t, 4, k * 186 + 12); l.forEach((x, i) => g.drawImage(x, i * 190, k * 186 + 16)); });
-  await fetch(`/shot?name=critic/badge`, { method: "POST", body: await new Promise<Blob>((ok) => c.toBlob((b) => ok(b!))) });
+  await fetch(`/shot?name=critic/${q.get("to") ?? "badge"}`, { method: "POST", body: await new Promise<Blob>((ok) => c.toBlob((b) => ok(b!))) });
 }
 (window as Any).badge = Object.fromEntries(ALL.map((m) => [m, { times: of(m).length, "worst in a frame": +Math.max(0, ...of(m).map((h) => h.worst)).toFixed(3), "ball off his hands, ft": +Math.max(0, ...of(m).map((h) => h.off)).toFixed(2), seen: of(m).slice(0, 6).map((h) => `down ${h.down} ${h.who} ${h.frames} frames, ${h.worst.toFixed(2)} at ${h.when}, ${h.past || h.end}`) }]));
 document.title = "done";
