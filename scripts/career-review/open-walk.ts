@@ -141,6 +141,15 @@ for (let i = 0; i < 100 && !(await p.js("[...document.querySelectorAll('button')
 await p.shot("10-again", 900);
 await p.tap("Go on$", 0, 1200);
 await p.shot("10-back", 900);
+// Back to the first step, and a stray tap on another position: he is asked, and keeps him.
+const title = () => p.js("document.querySelector('.rx-page h1, .rx-page header')?.textContent ?? document.body.innerText.slice(0, 40)");
+const who = () => p.js("(document.querySelector('.cr-mk-who')?.textContent ?? '').slice(0, 60)");
+for (let i = 0; i < 14 && !(await p.js("!!document.querySelector('.cr-op-ticks button')")); i++) { await p.js("document.querySelector('.rx-page button[aria-label=Back]')?.click()"); await Bun.sleep(500); }
+await p.js("[...document.querySelectorAll('.cr-op-ticks button')].filter((b) => b.getAttribute('aria-checked') === 'false').at(-3)?.click()");
+await p.shot("10-stray", 900);
+await p.tap("^\\s*Keep him", 0, 700);
+for (let i = 0; i < 12 && !/Your look/.test(String(await title())); i++) await p.go();
+console.log("after a stray tap:", await title(), "|", await who());
 await p.go();
 await p.type("First name", "Jay");
 await p.type("Last name", "Rivers");

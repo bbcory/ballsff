@@ -16,7 +16,7 @@ import type { Move } from "@/components/rebuild/athlete/athlete-data";
 import { Room } from "./room";
 import { has, packsSoon } from "@/components/rebuild/athlete/packs";
 import { celebrates } from "./acts";
-import { endOf, feelOf } from "./acts2";
+import { beatenMan, endOf, feelOf } from "./acts2";
 import { Duo } from "./duo";
 import { Landing } from "./landing";
 import { Check, CHECK_GAP, CHECK_LONG, checkOf, showsOff, standAcross, talkOf, WalkOff, wayBack } from "./street";
@@ -1444,7 +1444,7 @@ export class Court3D {
   events(sim: HoopSim, evs: readonly Ev[]) {
     for (const ev of evs) {
       if (ev.k === "move" && this.rigs[ev.e]) this.rigs[ev.e]!.movedAt = ev.n;
-      if (ev.k === "move") this.rigs[sim.ents[ev.e]?.man ?? -1]?.beat(ev.timed ? ev.beat : 0, ev.n);
+      if (ev.k === "move" && sim.ents[ev.e]) this.rigs[arcadeMoves() ? beatenMan(sim.ents[ev.e]!, ev.beat, sim.ents) : sim.ents[ev.e]!.man]?.beat(ev.timed ? ev.beat : 0, ev.n);
       this.react(sim, ev);
       if (this.park(sim) && ev.k === "make") this.back = { team: sim.ents[ev.e]?.team ?? 0, n: ev.n };
       const ck = ev as unknown as { k: string; n: number; e: number; by: number; T?: number };
@@ -1454,7 +1454,7 @@ export class Court3D {
         for (const [i, w] of [[ck.e, "a"], [ck.by, "b"]] as const) this.rigs[i]!.scene(`k_${this.checked}_${w}` as Move, { flip: false, top: false, in: 0.13, secs: (ck.T ?? 84) / 60 });
       }
       if (arcadeMoves()) for (const f of feelOf(ev, sim.ents)) if (f.i !== this.comes?.i) this.rigs[f.i]?.feel(f.id, f.wait, ev.n);
-      const f = this.finishes.see(ev, sim.ents, (i) => this.rigs[i]?.righty ?? true, arcadeMoves());
+      const f = this.finishes.see(ev, sim.ents, (i) => this.rigs[i]?.righty ?? true, arcadeMoves(), !!this.park(sim) && ev.k === "gather" && this.burning(sim, ev.e));
       if (f && ev.k === "gather" && this.rigs[ev.e]) this.rigs[ev.e]!.finish = f;
       const rim = this.ctx.rim;
       if (ev.k === "make") {
@@ -1529,14 +1529,20 @@ export class Court3D {
     return arcadeMoves() ? (sim as { park?: { still?: number; check?: { given: number; top: number; by: number; spots: [number, number][] } | null } | null }).park ?? null : null;
   }
   private landing: Landing | null = null;
+  private trailAt = 0;
+  /** The park: his team is on fire. */
+  private burning(sim: HoopSim, i: number) {
+    const f = (sim.arc as { fire?: readonly number[] } | null | undefined)?.fire;
+    return !!f && sim.n < (f[sim.ents[i]?.team ?? 0] ?? 0);
+  }
   /** The park's check up top, while it goes on; which one was last; and who scored, for the way back to it. */
   private check: Check | null = null;
   private checked = "";
   private across: { a: number; b: number; off: readonly [readonly [number, number], readonly [number, number]]; at: readonly [readonly [number, number], readonly [number, number]]; k: number } | null = null;
   private back: { team: number; n: number } | null = null;
-  /** How far a man in a check is drawn from where the game has him: what is painted round his feet goes with him. */
+  /** How far a man in a check, or walking off, is drawn from where the game has him: what is painted round his feet goes with him. */
   private stepped(i: number, way: "x" | "z") {
-    return this.across && (this.across.a === i || this.across.b === i) ? (this.rigs[i]?.aside[way] ?? 0) : 0;
+    return this.off || (this.across && (this.across.a === i || this.across.b === i)) ? (this.rigs[i]?.aside[way] ?? 0) : 0;
   }
   private checks(sim: HoopSim, dt: number) {
     // (From the basket until the two of them have the ball between them.)
@@ -1740,7 +1746,7 @@ export class Court3D {
       if (!this.rigs[ev.by]?.risen("foul", ev.n)) this.rigs[ev.by]?.act((ev.n & 1) === 0 ? "what" : "sad");
       this.shared(sim, ev.on, ev.n, 0.5);
     } else if (ev.k === "ft") this.shared(sim, ev.e, ev.n, 0.35);
-    else if (ev.k === "final" && !sim.opts.start) {
+    else if (ev.k === "final" && (!sim.opts.start || this.park(sim))) {
       if (sim.score[0] > sim.score[1]) this.win();
       const won = sim.score[0] > sim.score[1] ? 0 : 1;
       if (this.park(sim) && has("e_stack", "nba")) this.off = new WalkOff(sim.ents.map((o) => ({ id: o.pl.id, won: o.team === won })), (infoOf("e_stack" as Move).n - 1) / 30 / 1.12, (i) => this.rigs[i]?.act("cheer", undefined, "e_stack", ev.n));
@@ -1962,6 +1968,7 @@ export class Court3D {
       cx.dead = sim.phase === "dead" || !!this.park(sim)?.check || sim.phase === "final" || (sim.phase === "ft" && holder !== i);
       cx.stop = sim.phase === "live" ? sim.n : cx.stop;
       cx.n = sim.n;
+      cx.park = !!this.park(sim);
       const tell = sim.arc?.tell;
       // (A person's own move is on its way already: that one is its own picture.)
       cx.tell = tell && tell.e === i && tell.beat === undefined ? { k: tell.k, move: tell.move, x: flip ? -tell.dx : tell.dx, z: flip ? -tell.dy : tell.dy, t: tell.t, T: tell.T, n: tell.n } : null;
@@ -2029,6 +2036,17 @@ export class Court3D {
     this.ball.position.set(wbx, by, wbz);
     this.ball.rotation.x = this.spin;
     this.ballBlob.position.set(wbx, 0.03, wbz);
+    // (The park's own dunks leave a trail: off the ball, and off his feet.)
+    this.trailAt += dt;
+    if (this.trailAt > 0.022) {
+      this.trailAt = 0;
+      for (const r of this.rigs) {
+        if (!r.burns) continue;
+        const { x, y, z } = r.root.position;
+        this.fx.spawn("glow", wbx, by, wbz, 0xffa31a, 2.0, 0.5, 0.42, 0.75);
+        for (const s of [-0.35, 0.35]) this.fx.spawn("glow", x + s, y + 0.3, z, 0xff5a1a, 1.5, 0.3, 0.36, 0.55);
+      }
+    }
     // The one shadow light travels with the ball so both ends are lit the same.
     this.sun.position.set(9, 46, wbz + 14);
     this.sun.target.position.set(0, 0, wbz);

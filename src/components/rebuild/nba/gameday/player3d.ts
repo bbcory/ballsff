@@ -19,7 +19,7 @@ import { headwear } from "./hair";
 import { lookOf, PLAIN, type Look } from "./looks";
 import { arcadeMoves, Athlete, BI, bodyOf, Drive, fromStanding, hostOf, infoOf, shaper, toStanding, type Build, type HandShape } from "@/components/rebuild/athlete/athlete";
 import { BONES, type Move } from "@/components/rebuild/athlete/athlete-data";
-import { plainFinish, roll, type Finish } from "./finishes";
+import { EARNED, plainFinish, roll, type Finish } from "./finishes";
 import { type Fall, fallAt, type Falls, startFall } from "./falls";
 import { gaitOf, runCheerOf, whyOf, type Why } from "./runs";
 import { boardOf, contestOf, EMOTES, emoteOf, HANDS, passOf, stanceOf } from "./acts";
@@ -91,6 +91,8 @@ export interface RigCtx {
   out?: { t: number; taken: boolean } | null;
   stop?: number | undefined;
   n?: number;
+  /** This is the park. */
+  park?: boolean;
   /** The park: he stands there with the ball and nobody presses him. */
   show?: boolean;
 }
@@ -1484,6 +1486,7 @@ export class Rig {
       this.bit = null;
     }
     this.hanging(e, wx, wz, dt, snap);
+    if (cx.park) this.hammers(e, dt, snap);
     const high = this.up;
     const K = (rate: number) => (snap ? 1 : ease(rate, dt));
 
@@ -2655,6 +2658,10 @@ export class Rig {
   get idle() {
     return !!this.ath && !this.ath.playing && !this.bit && !this.rimHold && this.up < 0.05;
   }
+  /** Up there in one of the park's own (finishes.ts EARNED), until it is through. */
+  get burns() {
+    return this.up > 0.5 && !this.rimHold && !!this.now && EARNED.some((x) => x.id === this.now!.id);
+  }
   /** Both feet on the floor and his hands off the rim: he can be walked somewhere, whatever his arms are doing. */
   get down() {
     return !this.rimHold && this.up < 0.05;
@@ -2662,6 +2669,9 @@ export class Rig {
   get pace() {
     return this.going;
   }
+  /** How high the game had him a step ago, and what is left of a height it took from him all at once (feet). */
+  private zWas = 0;
+  private airLeft = 0;
   private slipX = 0;
   private slipZ = 0;
   private rimHold: { t: number; T: number; x: number; z: number; yaw: number; low: number; v: number; from: number } | null = null;
@@ -2674,7 +2684,16 @@ export class Rig {
   private hanging(e: Ent, wx: number, wz: number, dt: number, snap: boolean) {
     const g = this.rimHold;
     if (snap || !g) {
-      this.up = e.z;
+      // (Arcade: straight from one jump into the next the game has him on the floor from one step to the next. He is seen to come down to it.)
+      const fell = this.zWas - e.z;
+      this.zWas = e.z;
+      if (snap || !arcadeMoves()) this.airLeft = 0;
+      else {
+        if (fell > 0.6) this.airLeft += fell;
+        this.airLeft *= Math.exp(-dt * 14);
+        if (this.airLeft < 0.02) this.airLeft = 0;
+      }
+      this.up = e.z + this.airLeft;
       this.rimHold = null;
       const k = snap ? 0 : Math.exp(-dt * 5);
       this.slipX *= k;
@@ -2696,9 +2715,32 @@ export class Rig {
     this.slipX *= Math.exp(-dt * 5);
     this.slipZ *= Math.exp(-dt * 5);
     if (this.up <= e.z) {
-      this.up = e.z;
+      this.up = this.zWas = e.z;
+      this.airLeft = 0;
       this.rimHold = null;
     }
+  }
+  /** The park sends a man so high that the rim is down by his knees at the top of it. So he comes down with the ball: in the last of the way
+   *  there his hand is brought to the rim, and he falls on from where that was. Only drawn. */
+  private hammer: { up: number; v: number } | null = null;
+  private hammers(e: Ent, dt: number, snap: boolean) {
+    const s = e.shot;
+    if (this.rimHold || snap) return void (this.hammer = null);
+    if (s?.kind === "dunk" && s.t <= s.ideal && this.now?.id.startsWith("d_")) {
+      const u = (s.t - s.lift) / Math.max(1, s.ideal - s.lift);
+      const to = CT.rimH + 0.35 - 1.12 * this.H;
+      const from = this.up;
+      if (u > 0.6 && from > to) this.up = lerp(from, to, smooth((u - 0.6) / 0.4));
+      this.hammer = { up: this.up, v: 0 };
+      return;
+    }
+    const h = this.hammer;
+    if (!h) return;
+    h.v += 32 * dt;
+    h.up = Math.max(0, h.up - h.v * dt);
+    if (h.up >= this.up) this.hammer = null;
+    else this.up = h.up;
+    if (this.up <= 0) this.hammer = null;
   }
   /** The moves made whole (scripts/athlete/anim/hoops.py, rim.py): body, hands and ball together, steered by the game's own
    *  clock. Returns true while one of them has him. */

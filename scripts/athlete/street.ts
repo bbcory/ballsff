@@ -18,6 +18,20 @@ const kits = [{ c: "#8a1538", c2: "#f4f4f2", ab: "MOR", city: "Morrow", name: "R
 const cv = document.getElementById("c") as HTMLCanvasElement, court = new Court3D(cv, kits[0], kits[1]), c3 = court as any;
 court.resize(PW * BIG, PH * BIG);
 const who = q.get("who") ?? "good", seed = num("seed", 1);
+if (KIND === "clip" && q.has("find")) {
+  const { Finishes } = await import("@/components/rebuild/nba/gameday/finishes"), found: string[] = [];
+  for (let sd = seed; sd < seed + num("find", 12); sd++) for (const foe of [(sd - 1) % 8]) {
+    const g = new ParkGame({ seed: sd, squad: testSquad(), seats: [0], foe: PARK_TEAMS[foe]!.id }), s = g.sim as any, th = new ParkThumb(g, makeRng(sd * 31 + 1), who as never, false), fin = new Finishes();
+    let saw = 0;
+    while (!g.over && s.n < 36000) {
+      th.press(); g.step();
+      for (const e of s.events.slice(saw)) { const f = fin.see(e, s.ents, () => true, true, e.k === "gather" && s.n < s.arc.fire[s.ents[e.e].team]); if (f && new RegExp(q.get("re")!).test(f.id)) found.push(`seed=${sd}&foe=${foe} ${(e.n / 60).toFixed(0)}s ${f.id} ${s.ents[e.e].shot.read.dist.toFixed(0)}ft`); }
+      saw = s.events.length;
+    }
+    await new Promise((ok) => setTimeout(ok));
+  }
+  (window as any).found = found; document.title = "done"; throw new Error("only looking");
+}
 const g = new ParkGame({ seed, squad: testSquad(), seats: who === "none" ? [] : [0], foe: PARK_TEAMS[num("foe", 0)]!.id });
 const s = g.sim, thumb = who === "none" ? null : new ParkThumb(g, makeRng(seed * 31 + 1), who as never, false);
 const rows: { i: number; f0: number; say: string; shots: ImageBitmap[]; on: string[] }[] = [], count: Record<string, number> = {}, was: string[] = [];
@@ -68,6 +82,8 @@ for (let f = 0; f < num("s", 600) * 60 && over < N * GAP + 2; f++) {
   court.events(s, fresh);
   // (&kind=ck: the whole floor from a basket until it is live again, &each= of them from &from= on.)
   if (KIND === "ck" && fresh.some((e) => e.k === "make") && s.n > num("from", 0) * 60 && rows.length < EACH && !g.over) rows.push({ i: -1, f0: f, say: `${(s.n / 60).toFixed(0)}s`, shots: [], on: [] });
+  // (&kind=clip&re=d_line : from the moment anybody starts it, &w= &h= round him. With &find=12 : in how many games, and where, without drawing.)
+  if (KIND === "clip") for (const e of fresh as any[]) if (e.k === "gather" && rows.length < EACH && new RegExp(q.get("re")!).test(c3.rigs[e.e].finish?.id ?? "") && s.n > num("from", 0) * 60) rows.push({ i: q.has("floor") ? -1 : e.e, f0: f, say: `${c3.rigs[e.e].finish.id} ${(s.n / 60).toFixed(0)}s from ${s.ents[e.e]!.shot!.read.dist.toFixed(0)} ft`, shots: [], on: [] });
   const all = KIND === "off" && over > 0;
   if (all && !rows.length) rows.push({ i: -1, f0: f, say: `over ${s.score.join("-")}`, shots: [], on: [] });
   const due = rows.filter((r) => r.shots.length < N && (f - r.f0) % GAP === 0);
@@ -75,7 +91,7 @@ for (let f = 0; f < num("s", 600) * 60 && over < N * GAP + 2; f++) {
   { const b = c3.ball?.position, p = (window as any).at_; if (b && p && s.n > 60) { const d = b.distanceTo(p) * 12; if (d > ((window as any).most_?.in ?? 0) && (s as any).park.check) (window as any).most_ = { in: +d.toFixed(1), sec: +(s.n / 60).toFixed(2), given: (s as any).park.check.given, t: (s as any).park.check.t, st: s.ball.state }; } (window as any).at_ = b?.clone(); }
   for (const r of due) {
     if (r.i < 0) { r.shots.push(KIND === "ck" && q.has("close") ? await createImageBitmap(cv, PW * BIG / 2 - 320, PH * BIG - 480, 640, 480, { resizeWidth: 640, resizeHeight: 296 }) : await createImageBitmap(cv, 0, 0, PW * BIG, PH * BIG, { resizeWidth: 640, resizeHeight: 296 })); r.on.push(s.ents.map((_, i) => c3.rigs[i].ath?.playing || c3.rigs[i].walks || "-").join(" ")); continue; }
-    const v = new THREE.Vector3().copy(c3.rigs[r.i].root.position).setY(3.4).project(c3.cam);
+    const v = new THREE.Vector3().copy(c3.rigs[r.i].root.position).setY(KIND === "clip" ? c3.rigs[r.i].root.position.y + 4 : 3.4).project(c3.cam);
     r.on.push(c3.rigs[r.i].ath?.playing || c3.rigs[r.i].handle[1]);
     r.shots.push(await createImageBitmap(cv, Math.round((v.x + 1) / 2 * PW * BIG - W / 2), Math.round((1 - v.y) / 2 * PH * BIG - H / 2), W, H));
   }
@@ -84,12 +100,12 @@ for (let f = 0; f < num("s", 600) * 60 && over < N * GAP + 2; f++) {
     const k = /^er?_(yap|shoo)$/.test(p) ? p : !p && /^o_(beckon|where|yawn|ankle|sway)$/.test(h) ? h : "";
     if (k && k !== was[i] && (!q.has("re") || new RegExp(q.get("re")!).test(k))) {
       count[k] = (count[k] ?? 0) + 1;
-      if (KIND !== "off" && KIND !== "ck" && (KIND === "talk") === /^er?_/.test(k) && rows.filter((x) => x.say.startsWith(k)).length < EACH) rows.push({ i, f0: f, say: `${k} ${(s.n / 60).toFixed(0)}s man ${i}`, shots: [], on: [] });
+      if (KIND !== "off" && KIND !== "ck" && KIND !== "clip" && (KIND === "talk") === /^er?_/.test(k) && rows.filter((x) => x.say.startsWith(k)).length < EACH) rows.push({ i, f0: f, say: `${k} ${(s.n / 60).toFixed(0)}s man ${i}`, shots: [], on: [] });
     }
     was[i] = k;
   });
 }
-const [w, h, per] = KIND === "off" || KIND === "ck" ? [640, 296, 3] : [W, H, N];
+const [w, h, per] = KIND === "off" || KIND === "ck" || q.has("floor") ? [640, 296, 3] : [W, H, num("per", N)];
 const out = document.createElement("canvas"); out.width = per * w; out.height = rows.reduce((t, r) => t + Math.ceil(r.shots.length / per) * h, 0) || 1;
 const c = out.getContext("2d")!; c.font = "14px sans-serif"; c.fillStyle = "#fff";
 let y = 0;

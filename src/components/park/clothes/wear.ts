@@ -10,7 +10,7 @@ import type { GearPick } from "@/lib/career/contract";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { BI } from "@/components/rebuild/athlete/athlete";
 import { decode, type Pile, type Shaped, type Street, street } from "@/components/rebuild/athlete/arcade";
-import { clamp, downArm, HC, lerp, type Skull, smooth, type V3 } from "@/components/rebuild/athlete/hero-mesh";
+import { clamp, downArm, HC, KIND, lerp, type Skull, smooth, tube, type V3 } from "@/components/rebuild/athlete/hero-mesh";
 import { STREET_FILES, STREET_LEVELS } from "./street-data";
 
 type Level = 0 | 1 | 2;
@@ -34,6 +34,12 @@ export interface Outfit {
   /** His number on the shirt (T-shirt only). */
   number?: boolean;
   chain?: "none" | "gold" | "silver";
+  shoes?: "plain" | "runner" | "hightop";
+  /** Without a hat. */
+  band?: "none" | "thin" | "wide" | "low" | "tie";
+  bandC?: string;
+  glasses?: "none" | "round" | "square" | "shades" | "visor";
+  glassC?: string;
   /** Wristbands, with bare arms. */
   wrist?: "none" | "left" | "right" | "both";
   wristC?: string;
@@ -45,6 +51,9 @@ const ONE_OF = {
   topP: PATTERNS,
   chain: ["none", "gold", "silver"],
   wrist: ["none", "left", "right", "both"],
+  shoes: ["plain", "runner", "hightop"],
+  band: ["none", "thin", "wide", "low", "tie"],
+  glasses: ["none", "round", "square", "shades", "visor"],
 } as const;
 const COLORS = ["topA", "topB", "lowA", "lowB", "hatA", "hatB", "shoe", "shoeB", "sole"] as const;
 /** An outfit as text, to save it or send it to the other phones of a game. */
@@ -65,13 +74,13 @@ export function readOutfit(text: string | undefined): Outfit | undefined {
   if (!COLORS.every((k) => hex(o[k])) || !(["top", "low", "hat", "topP"] as const).every(known)) return undefined;
   const out: Record<string, unknown> = {};
   for (const k of [...COLORS, "top", "low", "hat", "topP"]) out[k] = o[k];
-  for (const k of ["chain", "wrist"] as const) if (known(k)) out[k] = o[k];
-  if (hex(o["wristC"])) out["wristC"] = o["wristC"];
+  for (const k of ["chain", "wrist", "shoes", "band", "glasses"] as const) if (known(k)) out[k] = o[k];
+  for (const k of ["wristC", "bandC", "glassC"]) if (hex(o[k])) out[k] = o[k];
   if (typeof o["number"] === "boolean") out["number"] = o["number"];
   return out as unknown as Outfit;
 }
 /** The outfit as his gear, which every scene already hands to him. */
-export const gearOfOutfit = (o: Outfit): GearPick => ({ clTop: o.top, clTopA: o.topA, clTopB: o.topB, clTopP: o.topP, clLow: o.low, clLowA: o.lowA, clLowB: o.lowB, clHat: o.hat, clHatA: o.hatA, clHatB: o.hatB, shoeC: o.shoe, trimC: o.shoeB, soleC: o.sole, clNum: o.number ? "yes" : "no", clChain: o.chain ?? "none", clWrist: o.wrist ?? "none", clWristC: o.wristC ?? o.topB });
+export const gearOfOutfit = (o: Outfit): GearPick => ({ clTop: o.top, clTopA: o.topA, clTopB: o.topB, clTopP: o.topP, clLow: o.low, clLowA: o.lowA, clLowB: o.lowB, clHat: o.hat, clHatA: o.hatA, clHatB: o.hatB, shoeC: o.shoe, trimC: o.shoeB, soleC: o.sole, clNum: o.number ? "yes" : "no", clChain: o.chain ?? "none", clWrist: o.wrist ?? "none", clWristC: o.wristC ?? o.topB, clShoes: o.shoes ?? "plain", band: o.band ?? "none", bandC: o.bandC ?? o.topB, clGlass: o.glasses ?? "none", clGlassC: o.glassC ?? "#15171c" });
 
 /** The pieces that are here, by size of player. Each is a small file of its own. */
 const packs: Record<string, Shaped>[] = [{}, {}, {}];
@@ -79,7 +88,7 @@ const waits: Record<string, Promise<void> | undefined> = {};
 /** Every piece of clothing there is. */
 export const PIECES: readonly string[] = Object.keys(STREET_FILES[1]!);
 /** The pieces an outfit is made of. */
-export const piecesOf = (o: Pick<Outfit, "top" | "low" | "chain">): string[] => [o.top, o.low, ...((o.chain ?? "none") === "none" ? [] : [o.top === "tee" ? "chain" : "chainh"])];
+export const piecesOf = (o: Pick<Outfit, "top" | "low" | "chain" | "shoes">): string[] => [o.top, o.low, ...((o.shoes ?? "plain") === "plain" ? [] : [o.shoes!]), ...((o.chain ?? "none") === "none" ? [] : [o.top === "tee" ? "chain" : "chainh"])];
 function piece(level: Level, k: string): Promise<void> {
   const id = `${level}${k}`;
   return (waits[id] ??= fetch(`/rebuild-data/arcade/${STREET_FILES[level]![k]}`)
@@ -200,6 +209,51 @@ function hat(g: Pile, sk: Skull, kind: string, level: Level) {
   const over = L - (M + 1) * (N + 1) - (N + 1);
   for (let j = 0; j < N; j++) g.ix.push(over + j, under + j, under + j + 1, over + j, under + j + 1, over + j + 1);
 }
+/** Glasses: thick frames that sit on his own nose and ears. */
+function glasses(g: Pile, sk: Skull, kind: string, hex: string, level: Level) {
+  const c = new THREE.Color(hex);
+  const frame = [c.r, c.g, c.b, 0] as [number, number, number, number];
+  const at = (az: number, h: number, off: number): V3 => {
+    const r = Math.max(sk.clear(az, 0.931, 0.962), Math.abs(az) < 0.75 ? 0.0635 : 0) + off;
+    return [HC[0] + Math.sin(az) * r, h, HC[2] + Math.cos(az) * r];
+  };
+  const [n, sides] = level === 2 ? [10, 4] : [22, 6];
+  const [wide, tall, pow] = ({ round: [0.27, 0.021, 1], square: [0.31, 0.0185, 0.5], shades: [0.33, 0.0175, 0.62] } as Record<string, [number, number, number]>)[kind] ?? [0.31, 0.019, 0.5];
+  const soft = (v: number) => Math.sign(v) * Math.abs(v) ** pow;
+  const glass = kind === "shades" || kind === "visor";
+  const lens = (pts: V3[], mid: V3, face: V3) => {
+    const o = [0.014, 0.016, 0.024, 0] as const;
+    const m = g.add(...mid, ...face, 0, 0, HEAD, ONE, 0, 255, 255, 128, KIND.rubber, ...o);
+    const ring = pts.map((p) => g.add(...p, ...face, 0, 0, HEAD, ONE, 0, 255, 255, 128, KIND.rubber, ...o));
+    // (Seen from both sides: he can look up or down.)
+    for (let i = 0; i + 1 < ring.length; i++) g.ix.push(m, ring[i]!, ring[i + 1]!, m, ring[i + 1]!, ring[i]!);
+  };
+  if (kind === "visor") {
+    // One bent piece from temple to temple.
+    const [top, low]: [V3[], V3[]] = [[], []];
+    for (let i = 0; i <= n; i++) {
+      const az = lerp(-0.86, 0.86, i / n);
+      top.push(at(az, 0.9635 - 0.004 * az * az, 0.0085));
+      low.push(at(az, 0.9285 + 0.011 * Math.exp(-((az / 0.12) ** 2)) + 0.006 * az * az, 0.0085));
+    }
+    const base = g.size;
+    [top, low].forEach((row) => row.forEach((p, i) => g.add(...p, Math.sin(lerp(-0.86, 0.86, i / n)), 0.1, Math.cos(lerp(-0.86, 0.86, i / n)), 0, 0, HEAD, ONE, 0, 255, 255, 128, KIND.rubber, 0.014, 0.016, 0.024, 0)));
+    for (let i = 0; i < n; i++) g.ix.push(base + i, base + n + 1 + i, base + n + 2 + i, base + i, base + n + 2 + i, base + i + 1);
+    tube(g, top, () => 0.0034, sides, [0, 255, 128, KIND.rubber], frame);
+  } else {
+    for (const sd of [-1, 1]) {
+      const rim: V3[] = [];
+      for (let i = 0; i <= n; i++) {
+        const q = (i / n) * Math.PI * 2;
+        rim.push(at(sd * (0.43 + wide * soft(Math.cos(q))), 0.9445 + tall * soft(Math.sin(q)), 0.0095));
+      }
+      if (glass) lens(rim, at(sd * 0.43, 0.9445, 0.0112), [sd * 0.36, 0, 0.93]);
+      tube(g, rim, () => (glass ? 0.0032 : 0.0027), sides, [0, 255, 128, KIND.rubber], frame, { cap: false });
+    }
+    tube(g, [at(-0.14, 0.9485, 0.0085), at(0, 0.9505, 0.006), at(0.14, 0.9485, 0.0085)], () => 0.0027, sides, [0, 255, 128, KIND.rubber], frame);
+  }
+  for (const sd of [-1, 1]) tube(g, [0.76, 0.95, 1.2, 1.45, 1.62].map((az, i) => at(sd * az, 0.951 + 0.001 * i, 0.0065)), () => 0.0026, sides, [0, 255, 128, KIND.rubber], frame, { flat: 0.7 });
+}
 /** Hair under a hat lies flat on his head and comes out below it, whatever style it is. */
 const tuckUnder = (kind: string) => (sk: Skull) => (x: number, y: number, z: number): V3 => {
   const d = [x - HC[0], y - HC[1], z - HC[2]] as const;
@@ -215,7 +269,7 @@ const tuckUnder = (kind: string) => (sk: Skull) => (x: number, y: number, z: num
 
 // ── the paint ───────────────────────────────────────────────────────────────
 
-const KINDS = { top: 30, low: 31, hat: 32, tee: 33, shorts: 34, chain: 35 } as const;
+const KINDS = { top: 30, low: 31, hat: 32, tee: 33, shorts: 34, chain: 35, runner: 36, hightop: 37 } as const;
 const HEAD_GLSL = `
 uniform vec3 topA, topB, lowA, lowB, hatA, hatB, chainC; uniform float printOn; uniform int topP;
 /** Knitted cuffs and hems: soft ribs, gone before they could shimmer. */
@@ -246,6 +300,13 @@ const BODY_GLSL = `else if ( kind == ${KINDS.top} ) {
   vec3 r = vR.xyz; col = lowA; float out1 = ax - mix( 0.095, 0.080, clamp( ( r.y - 0.32 ) / 0.20, 0.0, 1.0 ) );
   col = mix( col, lowB, aa( abs( r.z - 0.006 ) - 0.0150 ) * step( 0.025, out1 ) ); col = mix( col, lowB, aa( r.y - 0.3320 ) );
   col = mix( col, lowA * 0.42, smoothstep( 0.4, 0.6, vK.z ) ); rough = 0.78; col *= mix( 0.62, 1.0, vK.x );
+} else if ( kind == ${KINDS.runner} || kind == ${KINDS.hightop} ) {
+  bool high = kind == ${KINDS.hightop}; float x = ax - 0.113, y = vR.y, z = vR.z; float side = step( 0.014, abs( x ) ); col = shoeC;
+  if ( high ) { col = mix( col, accentC, aa( length( vec2( z + 0.002, y - 0.112 ) ) - 0.0175 ) * side ); col = mix( col, soleC, aa( length( vec2( z + 0.002, y - 0.112 ) ) - 0.0085 ) * side ); col = mix( col, accentC, aa( z + 0.036 ) * step( 0.04, y ) ); col = mix( col, soleC, aa( - ( z - 0.108 ) - 0.2 * ( y - 0.04 ) ) ); }
+  else { col = mix( col, accentC, aa( abs( y - 0.060 - 0.010 * sin( z * 46.0 + 1.0 ) ) - 0.0085 ) * side ); col = mix( col, accentC, aa( z + 0.034 ) * step( 0.05, y ) ); }
+  float lace = step( abs( x ), 0.0160 ) * step( 0.060, y ) * step( z, 0.096 ) * step( 0.014, z ); col = mix( col, mix( shoeC * 0.55, soleC, aa( abs( fract( ( high ? y + z * -0.6 : z ) * 78.0 ) - 0.5 ) - 0.27 ) ), lace );
+  float s = y - ( high ? 0.0325 : 0.0425 ) - 0.010 * smoothstep( 0.10, 0.15, z ); col = mix( col, soleC, aa( s ) ); col = mix( col, accentC, aa( y - ( high ? 0.0085 : 0.0135 ) ) );
+  col = mix( col, accentC * 0.22, step( high ? 0.158 : 0.084, y ) * aa( length( vec2( x, z + 0.005 ) ) - 0.0400 ) ); rough = y < 0.036 ? 0.55 : 0.38; col *= mix( 0.62, 1.0, vK.x );
 } else if ( kind == ${KINDS.chain} ) {
   col = chainC * mix( 0.72, 1.25, smoothstep( -0.4, 0.8, sin( ( vR.y + ax * 0.35 - vR.z * 0.4 ) * 620.0 ) ) ); rough = 0.28; rimK = 1.6; col *= mix( 0.7, 1.0, vK.x );
 } else if ( kind == ${KINDS.low} ) {
@@ -277,18 +338,41 @@ function wear(gear: GearPick, level: Level): Street | null {
   const legs = gear["clLow"] === "shorts";
   const metal = gear["clChain"] ?? "none";
   const links = metal === "none" ? undefined : files[bare ? "chain" : "chainh"];
+  const shape = gear["clShoes"] ?? "plain";
+  const feet = shape === "plain" ? undefined : files[shape];
   const kind = gear["clHat"] ?? "none";
   const hats = kind === "cap" || kind === "capback" || kind === "beanie";
   return {
     hat: hats,
+    shod: !!feet,
     also: bare ? { wrist: gear["clWrist"] ?? "none", wristC: gear["clWristC"] ?? "" } : undefined,
     print: bare && gear["clNum"] === "yes" ? { body: hexOf(gear["clTopA"], "#2b2f38"), ink: hexOf(gear["clTopB"], "#e8e4da") } : undefined,
-    keep: (x, y, z, sock) => (legs && y > sock - 0.012 && y < 0.35 && Math.abs(x) < 0.2) || (bare ? (Math.abs(x) < 0.1 && y > 0.872) || (Math.abs(x) < 0.07 && y > 0.815) || (Math.abs(x) > 0.15 && y > 0.46 && downArm(x, y, z) > 0.08) : false) || (Math.abs(x) < 0.1 && y > 0.872) || (Math.abs(x) < 0.058 && y > 0.838) || (y < 0.75 && Math.abs(x) > 0.2 && downArm(x, y, z) > 0.3),
+    keep: (x, y, z, sock) => (legs && y > (shape === "hightop" ? 0.15 : sock - 0.012) && y < 0.322 && Math.abs(x) < 0.2) || (bare ? (Math.abs(x) < 0.1 && y > 0.872) || (Math.abs(x) < 0.07 && y > 0.815) || (Math.abs(x) > 0.15 && y > 0.46 && downArm(x, y, z) > 0.08) : false) || (Math.abs(x) < 0.1 && y > 0.872) || (Math.abs(x) < 0.058 && y > 0.838) || (y < 0.75 && Math.abs(x) > 0.2 && downArm(x, y, z) > 0.3),
+    slim: legs
+      ? (x, y, z, out, sock) => {
+          if (y > 0.42 || Math.abs(x) > 0.2) return;
+          const t = (y - 0.042) / 0.26;
+          const [cx, cz] = [Math.sign(x) * lerp(0.1105, 0.0799, t), lerp(0.0054, 0.0168, t)];
+          const rim = shape === "hightop" ? 0.186 : sock;
+          // Into the sock (or the high shoe) below, up into the shorts above.
+          const k = lerp(0.68, 1, smooth((y - rim + 0.016) / 0.02)) * lerp(1, 0.66, smooth((y - 0.304) / 0.026));
+          out[0] = cx + (x - cx) * k;
+          out[2] = cz + (z - cz) * k;
+        }
+      : undefined,
     dress({ g, part, fit, socks, skull, level }) {
       part(fit(top), bare ? KINDS.tee : KINDS.top);
       part(fit(low), legs ? KINDS.shorts : KINDS.low);
-      if (legs) socks();
+      // (A high-top hides his sock; a low shoe needs one that goes down into it.)
+      if (shape === "runner") socks(legs ? { low: 0.062 } : { low: 0.062, top: 0.116 });
+      else if (legs && shape !== "hightop") socks();
       if (links) part(fit(links), KINDS.chain);
+      if (feet) part(feet, shape === "runner" ? KINDS.runner : KINDS.hightop);
+      if ((gear["clGlass"] ?? "none") !== "none") {
+        g.mode = "head";
+        glasses(g, skull, gear["clGlass"]!, hexOf(gear["clGlassC"], "#15171c"), level);
+        g.mode = "raw";
+      }
       if (!hats) return;
       g.mode = "head";
       // (`head` mode keeps the paint's number as it is.)
@@ -297,7 +381,7 @@ function wear(gear: GearPick, level: Level): Street | null {
     },
     tuck: hats ? tuckUnder(kind) : undefined,
     paint: {
-      key: "street-2",
+      key: "street-3",
       head: `${HEAD_GLSL}\nuniform float hatSeam;`,
       body: BODY_GLSL,
       uniforms: {
