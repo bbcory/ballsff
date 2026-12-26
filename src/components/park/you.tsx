@@ -36,7 +36,7 @@ export function useYou(sport: CareerSport) {
   };
 }
 
-/** Him: his face, his name, who else he could be, and what he wears. */
+/** Him: his face, his name, who else he could be, and what he wears. (Choosing takes the place of the two buttons: nothing below it moves away.) */
 export function YouCard({
   sport,
   picks,
@@ -65,7 +65,7 @@ export function YouCard({
   }, [sport, you]);
   const all = [...picks.map((p) => p.slot), null];
   return (
-    <div className="mt-4 rounded-2xl border border-border bg-surface p-3">
+    <section className="flex flex-col rounded-2xl border border-border bg-surface p-3.5" aria-label="Who you are">
       <div className="flex items-center gap-3">
         <span className="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-background font-display text-2xl">
           {man ? (
@@ -94,27 +94,20 @@ export function YouCard({
           </span>
         </span>
       </div>
-      <div className={`mt-3 grid gap-2 ${picks.length ? "grid-cols-2" : ""}`}>
-        <button
-          type="button"
-          onClick={onCloset}
-          className="min-h-11 rounded-xl border border-border px-3 text-[15px] font-bold"
-        >
-          Closet
-        </button>
-        {picks.length > 0 && (
-          <button
-            type="button"
-            aria-expanded={open}
-            onClick={() => setOpen(!open)}
-            className="min-h-11 rounded-xl border border-border px-3 text-[15px] font-bold"
-          >
-            Change player
+      {!open && (
+        <div className={`mt-auto grid gap-2 pt-3 ${picks.length ? "grid-cols-2" : ""}`}>
+          <button type="button" onClick={onCloset} className="min-h-12 rounded-xl bg-surface-2 px-2 text-[15px] font-bold">
+            Closet
           </button>
-        )}
-      </div>
+          {picks.length > 0 && (
+            <button type="button" onClick={() => setOpen(true)} className="min-h-12 rounded-xl bg-surface-2 px-2 text-[15px] font-bold">
+              Change player
+            </button>
+          )}
+        </div>
+      )}
       {open && (
-        <div className="mt-3 grid gap-2" role="radiogroup" aria-label="Who you are">
+        <div className="mt-3 grid gap-1.5" role="radiogroup" aria-label="Who you are">
           {all.map((slot) => {
             const p = picks.find((x) => x.slot === slot);
             return (
@@ -127,17 +120,15 @@ export function YouCard({
                   onPick(slot);
                   setOpen(false);
                 }}
-                className={`flex min-h-12 items-center justify-between gap-3 rounded-xl border px-3 text-left ${slot === you ? "border-primary bg-primary/15" : "border-border bg-background"}`}
+                className={`flex min-h-11 items-center justify-between gap-3 rounded-xl px-3 text-left ${slot === you ? "bg-foreground text-background" : "bg-surface-2"}`}
               >
                 <span className="min-w-0 truncate text-[15px] font-bold">{p?.name ?? "You"}</span>
-                <span className="shrink-0 text-[13px] text-muted-foreground">
-                  {p ? `${p.pos}, ${p.team}` : "A player to try it with"}
-                </span>
+                <span className="shrink-0 text-[13px] opacity-75">{p ? p.pos : "To try it with"}</span>
               </button>
             );
           })}
         </div>
       )}
-    </div>
+    </section>
   );
 }
