@@ -42,7 +42,9 @@ import {
   dropCutOff,
   GYM,
   keepCutOff,
+  keepGuard,
   keepLast,
+  keptGuard,
   lastTeam,
   phone,
   recordOf,
@@ -330,6 +332,8 @@ function Game({
       // (A gym game still wants a team's id; it isn't used.)
       foe: five ? PARK_TEAMS[0]!.id : foe,
       ...(five ? { gym: { them: five.them } } : {}),
+      // (The button in the corner, as he left it. Not in the gym.)
+      ...(!five && keptGuard(phone()) === "B" ? { ahead: true } : {}),
       // (His five's run so far, for the drawing only: no rule reads it.)
       ...(five ? { wins: gym.wins } : {}),
       ...(start
@@ -548,17 +552,41 @@ function Hud({
         </div>
       </Card>
     );
+  const guard = foe === GYM ? null : <GuardButton game={game} />;
   const back = !game.cleared && !game.checking && sim.phase === "live";
   const rules = sim.park!.rules;
   const two = winByTwo(sim.score, rules.to, rules.by);
-  if (!back && !two) return null;
+  if (!back && !two) return guard;
   return (
+    <>
+    {guard}
     <div className="pointer-events-none absolute left-3 top-[66px] z-20 flex flex-col items-start gap-1.5">
       {two && <Note>WIN BY TWO</Note>}
       {back && (
         <Note>{sim.offTeam === 0 ? "TAKE IT BACK PAST THE ARC" : "THEY HAVE TO TAKE IT BACK"}</Note>
       )}
     </div>
+    </>
+  );
+}
+
+/** A or B, by the score: how the man on the ball guards, for both teams, from the next step on. (Park is the site admin's alone for now, and so is this.) */
+function GuardButton({ game }: { game: ParkGame }) {
+  const [on, setOn] = useState(() => !!game.sim.arc?.rules.ahead);
+  return (
+    <button
+      type="button"
+      aria-label={`Defense ${on ? "B" : "A"}. Tap for ${on ? "A" : "B"}`}
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={() => {
+        game.guard(!on);
+        keepGuard(phone(), on ? "A" : "B");
+        setOn(!on);
+      }}
+      className="absolute left-[268px] top-2.5 z-30 flex h-11 w-11 items-center justify-center rounded-full border border-border bg-background/80 font-display text-2xl leading-none"
+    >
+      {on ? "B" : "A"}
+    </button>
   );
 }
 

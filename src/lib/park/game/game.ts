@@ -33,6 +33,8 @@ export interface ParkSetup {
   mates?: Brain;
   /** The arcade game's "knowing what is coming" rules for whoever defends in person. */
   read?: boolean;
+  /** Park's button on B: the man on the ball slides with him and cuts him off (ahead.ts). Left out: as it always was. */
+  ahead?: boolean;
   /**
    * People on the other team too: its three men, and which of them people play (seats 3, 4 and 5, in that order). Left out,
    * the other team is the computer's team `foe`. (With it, `foe` only names the look, and both teams' computer men think alike.)
@@ -68,6 +70,8 @@ export interface ParkSave {
 /** One recorded input: [step, seat, code, a, b]. Codes are the game's own (`IN`), and 20 = a seat is handed to the computer (a = 0) or back (1). */
 export type ParkInput = [number, number, number, number, number];
 export const SIT = 20;
+/** 21 = how they guard from here on: `a` 1 = B, 0 = A (`ParkSetup.ahead`). */
+export const GUARD = 21;
 /** The first seat of the other team. */
 export const AWAY = 3;
 
@@ -106,7 +110,7 @@ export function parkOptions(s: ParkSetup): SimOptions {
     // (No clock: a "quarter" long enough that it never ends, and that nobody's legs go.)
     quarter: 600,
     human: [ids.length > 0, ids1.length > 0],
-    arcade: { plays: true, stunts: true, ...(s.read ? { read: true } : {}) },
+    arcade: { plays: true, stunts: true, ...(s.read ? { read: true } : {}), ...(s.ahead ? { ahead: true } : {}) },
     ...(ids.length || ids1.length ? { career: { team: 0 as const, id: ids[0] ?? s.squad[0]!.id, chem: 75, trust: 40, key: 0, par: Math.max(0, 6 * (1 - foe.brain.adapt * 1.1)) } } : {}),
     park: { to: s.to ?? 21, by: s.by ?? 2, ...(s.ones ? { ones: true } : {}), first: from ? from.off : (s.first ?? ((s.seed & 1) as 0 | 1)), ...(from?.tops ? { tops: from.tops } : {}), brains: [s.mates ?? MATES, s.away ? (s.mates ?? MATES) : foe.brain], persons: ids, ...(ids1.length ? { persons1: ids1 } : {}), ...(s.wins && s.wins > 0 ? { wins: s.wins } : {}) },
   };
@@ -264,6 +268,11 @@ export class ParkGame {
     if (s && s.on !== person) this.apply([this.sim.n, seat, SIT, person ? 1 : 0, 0]);
   }
 
+  /** The button in the corner: how they guard, A (false) or B (true). For both teams, from the next step on, and part of the recording. */
+  guard(ahead: boolean) {
+    if (!!this.sim.arc?.rules.ahead !== ahead) this.apply([this.sim.n, this.setup.seats.length ? 0 : -1, GUARD, ahead ? 1 : 0, 0]);
+  }
+
   /** One button as it comes off the wire: `[code, a, b]` (the game's own codes), seen `late` steps ago on that phone. */
   press(seat: number, [code, a, b]: readonly [number, number, number], late = 0) {
     this.seen(seat, late);
@@ -283,6 +292,10 @@ export class ParkGame {
     this.inputs.push(inp);
     const p = sim.park!;
     const t = s.team;
+    if (code === GUARD) {
+      sim.arc!.rules.ahead = a === 1;
+      return;
+    }
     if (code === SIT) {
       s.on = a === 1;
       const me = this.manOf(seat);

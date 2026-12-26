@@ -40,6 +40,8 @@ export interface ArcadeRules {
   plays?: boolean;
   /** Chase-down blocks, lobs finished in the air, off the glass, dives (stunts.ts). */
   stunts?: boolean;
+  /** The man on the ball slides with him and cuts him off, and a dunk needs a lane (ahead.ts). Left out: nothing of it exists. */
+  ahead?: boolean;
   /** How wary the other team already is of his hands, 0…1 (career, carried from stretch to stretch). */
   wary?: number;
 }
