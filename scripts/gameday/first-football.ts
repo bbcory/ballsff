@@ -15,7 +15,7 @@ const TOP = "[...document.querySelectorAll('.rx-sheet,[role=dialog],.rx-page,.cr
 const words = (g: Page) => g.eval<string>(`(${TOP}).innerText.replace(/\\n+/g,' | ')`);
 async function look(g: Page, name: string) {
   await g.shot(`${String(++n).padStart(2, "0")}-${name}`);
-  const t = await words(g);
+  const t = name.startsWith("game") ? (await g.text()).replace(/\n+/g, " | ").slice(-900) : await words(g);
   console.log(`[${n}] ${name}: ${t.slice(0, 1300)}`);
   if (/undefined|NaN|\[object|\bnull\b/.test(t)) bad(`${name}: a code or a blank in the words`);
   for (const x of await g.eval<string[]>(`(()=>{const out=[];const top=${TOP};for(const e of top.querySelectorAll('*')){const r=e.getBoundingClientRect();if(!r.width||r.bottom<0||r.top>innerHeight)continue;const own=[...e.childNodes].filter(x=>x.nodeType===3).map(x=>x.data).join(' ').trim();if(!own||r.width<3)continue;const c=getComputedStyle(e);if(e.scrollWidth>e.clientWidth+3&&c.overflowX==='hidden'&&e.clientWidth>0)out.push('cut off: '+own.slice(0,60));if(r.right>innerWidth+3&&r.left<innerWidth&&!e.closest('[data-no-swipe-back],[class*=scroll],[role=tablist],[role=radiogroup]'))out.push('runs off the side: '+own.slice(0,60))}return [...new Set(out)].slice(0,6)})()`)) bad(`${name}: ${x}`);
@@ -39,7 +39,7 @@ async function first(g: Page) {
   while (Date.now() - t0 < end && n < 75) {
     const st = await g.eval<string>(`(()=>{const q=s=>document.querySelector(s);const t=document.body.innerText;const c=q('.cr-next .rx-cta');const free=(()=>{if(!c)return false;const r=c.getBoundingClientRect(),h=document.elementFromPoint(r.x+r.width/2,Math.min(innerHeight-90,Math.max(5,r.y+r.height/2)));return !!h&&(c===h||c.contains(h)||!!h.closest('main,.rx-hub'))})();
       return /Your grade/.test(t)||q('.cr-grade')?'grade':q('.cr-story')?'story':/\\b[1-9] of [1-9]\\b/.test(t.replace(/(Game|Week|Loadout|level) [0-9]+ of [0-9]+/gi,''))&&/Next|Got it/.test(t)&&!q('.rx-page')?'tour':q('.rx-page')&&/Play the game/i.test(t)&&q('.rx-choice')?'pregame':q('.rx-sheet')?'sheet':q('.rx-page')?'page':free?'home':'game'})()`);
-    const key = st + (await words(g)).slice(0, 260);
+    const key = st + (st === "game" ? (await g.text()).slice(-400) : (await words(g)).slice(0, 260));
     same = key === last ? same + 1 : 0;
     if (same === 60) return bad(`a newcomer is stuck on: ${st}`), void (await look(g, "stuck"));
     const fresh = key !== last;
