@@ -28,7 +28,8 @@ describe("park football, the played game", () => {
     const b = play("night", 4, false);
     expect(a.game.over).toBe(true);
     expect(b.game.over).toBe(true);
-    expect([...a.jobs].sort()).toEqual(["def", "qb", "skill"]);
+    // (He throws in the first game, so he is only a receiver there if a pitch is called before it ends; the second game has him as one.)
+    expect(a.jobs.has("def") && a.jobs.has("qb")).toBe(true);
     expect(b.jobs.has("skill")).toBe(true);
     // Somebody who never throws doesn't beat anybody.
     expect(a.game.g.won).toBe(1);

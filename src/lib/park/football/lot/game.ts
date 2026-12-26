@@ -202,7 +202,9 @@ export class LotGame {
     const lineups = [lineupOf(us), them] as const;
     // A person who is the receiver on a pass has his man to beat, one on one. (Never the pitch: he is handed that.)
     const meets = play.id === "pitch" ? null : !theirs && !mine ? ([me, 0] as const) : theirs && him && !mine1 ? ([him, 1] as const) : null;
-    const duel = meets ? { me: meets[0].id, seen: this.seen[meets[1]] } : undefined;
+    // And a person who covers a man has that man to stop, one on one (the corner's side of the same thing).
+    const holds = covers ? (theirs ? me : him) : undefined;
+    const duel = meets ? { me: meets[0].id, seen: this.seen[meets[1]] } : holds && play.id !== "pitch" ? { me: holds.id, seen: [], guard: true } : undefined;
     const down = new ParkDown({ off: lineups[theirs ? 1 : 0], def: lineups[theirs ? 0 : 1], play, look, men: g.rules.men, count: g.rules.count, los: g.yl, rng: makeRng(mixSeed(this.seed, `d${g.snaps}`)), heat: { o: g.heat[g.poss], d: g.heat[theirs ? 0 : 1] }, sits: sitsOn(g), easy: g.tryFor === 1, duel });
     const { sim } = down;
     const job: LotJob = theirs ? "def" : mine ? "qb" : "skill";
