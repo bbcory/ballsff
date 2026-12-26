@@ -744,6 +744,27 @@ describe("friends in the Old Gym, five on five", () => {
     expect(runIn(runOut(g3), 3)).toEqual(g3);
   });
 
+  it("the wins in a row before this game reach the game, the same on every phone, and a new phone running it keeps them", () => {
+    const ids = ["a", "b"];
+    // Three games won: the room's run says 3 before the fourth.
+    let run = runOut(gymNext(null, false, ids, 5));
+    for (let g = 0; g < 3; g++) run = runOut(gymNext({ ids, run }, true, ids, 6 + g));
+    const go = { seed: 9, ids, run };
+    const [one, two] = [gymFromRoom(go), gymFromRoom(JSON.parse(JSON.stringify(go)))];
+    expect(one.wins).toBe(3);
+    expect(two.wins).toBe(3);
+    // In the game itself, and in the game another phone starts from a save of it.
+    const game = new SquadGame(one, null);
+    expect(game.g.sim.park?.wins).toBe(3);
+    for (let i = 0; i < 300; i++) game.step();
+    expect(new SquadGame(two, game.save() as never).g.sim.park?.wins).toBe(3);
+    // And on a phone that only draws.
+    expect(new SquadCopy(two, 0).sim.park?.wins).toBe(3);
+    // A fresh run, or one just lost: nothing.
+    expect(gymFromRoom({ seed: 9, ids }).wins).toBeUndefined();
+    expect(gymSetup(9, gymNext({ ids, run }, false, ids, 12)).wins).toBeUndefined();
+  });
+
   it("numbers that are not a run are refused, and the game then starts a fresh run instead of falling over", () => {
     const bad = [
       [0, 9, -1, 0, 1, 2],
