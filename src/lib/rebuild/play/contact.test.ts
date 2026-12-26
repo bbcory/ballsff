@@ -129,6 +129,19 @@ describe("the thumb on his feet", () => {
     expect(go([0, -1], 0.08).same).toBe(true);
   });
 });
+describe("at the end of the field", () => {
+  it("a thumb pushed toward the end still gets him up at once after a dive", () => {
+    const ups: number[] = [];
+    let last: number | null = null;
+    run(24, 3, 24, THUMBS.good, 0.5, undefined, (s) => {
+      const g = s.me.ground;
+      if (g) last = g.at;
+      else if (last !== null) ups.push(s.free.t - last), (last = null);
+    });
+    expect(ups.length).toBeGreaterThan(4);
+    expect(Math.max(...ups)).toBeLessThan(0.55);
+  });
+});
 describe("a dive and a pair in the air", () => {
   it("he keeps facing as he did, flies where the thumb points, and slides on a little on the grass", () => {
     const m = man(), w = newAir([m]);

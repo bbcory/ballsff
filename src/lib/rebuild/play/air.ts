@@ -109,6 +109,8 @@ export interface Man {
   hold: number;
   /** The thumb: a direction, length 0 to 1. */
   stick: [number, number];
+  /** How far the thumb itself is pushed, where the way it points has been cut short (at the end of the field): enough to get him up. */
+  asks?: number;
   up: number;
   leap: Leap | null;
   /** Seconds he still lies there, or can't run flat out. */
@@ -447,7 +449,7 @@ export function legs(w: Air, m: Man, dt: number) {
     const g = m.ground;
     if (g) {
       const least = g.at + (g.why === "dive" ? LEAP.lies : LEAP.knocked);
-      if (g.up === null && (hyp(...m.stick) > 0.25 || w.t > g.at + LEAP.rests)) (g.from = Math.max(w.t, least)), (g.up = g.from + LEAP.rises), w.events.push(`rise:${m.id}`);
+      if (g.up === null && (Math.max(hyp(...m.stick), m.asks ?? 0) > 0.25 || w.t > g.at + LEAP.rests)) (g.from = Math.max(w.t, least)), (g.up = g.from + LEAP.rises), w.events.push(`rise:${m.id}`);
       m.down = g.up === null ? 9 : Math.max(0, g.up - w.t);
       if (m.down <= 0.001) {
         // Up, and on his way already.

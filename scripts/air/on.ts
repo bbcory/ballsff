@@ -1,11 +1,11 @@
 /** The practice as it goes on, ball after ball in one world: does anybody jump from one place to another, how long is it between balls, does everybody get to where he should be.
  *  bun scripts/air/on.ts [show] */
 import { makeRng } from "../../src/lib/games/rng";
-import { AirPractice, orderOf, THROWS, type Room } from "../../src/lib/rebuild/play/air-practice";
+import { AirPractice, orderOf, practiceLos, THROWS, type Room } from "../../src/lib/rebuild/play/air-practice";
 import { L, play } from "./feel";
 import { THUMBS } from "./goals";
 export function run(balls: number, seed: number, alone: number, thumb = THUMBS.good, level = 0.5, room?: Room, each?: (s: AirPractice, k: number) => void) {
-  const s = new AirPractice({ off: L[0]!, def: L[1]!, play, los: 25, rng: makeRng(seed) }, alone ? "alone" : "covered", orderOf(alone ? "alone" : "covered")[0]!, 1, level, room, true), r = makeRng(seed + 99);
+  const s = new AirPractice({ off: L[0]!, def: L[1]!, play, los: practiceLos(), rng: makeRng(seed) }, alone ? "alone" : "covered", orderOf(alone ? "alone" : "covered")[0]!, 1, level, room, true), r = makeRng(seed + 99);
   const got: Record<string, number> = {}, gaps: number[] = [], leads: number[] = [];
   let k = 0, jump = 0, worst = "", up = false, press = 0, short = 0, side = 0, was = 0, first = true;
   const roll = () => { const dive = THROWS[s.kind].past || s.kind === "low"; [press, short, side, up, first] = [(dive ? 0.27 : 0.27) + r.normal() * thumb.sd, thumb.short + r.normal() * thumb.off, r.normal() * thumb.off, false, true]; };
