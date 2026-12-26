@@ -42,14 +42,16 @@ the whole app at once, chat and live scores included.
 If all six phones sat on one channel, as the two do today: (9 + 5 × 2) messages × 6 listeners = **114 counted a second**. More than the
 whole Free plan allows for one game.
 
-So the presses get their own small channel per player, heard only by the host and the next in line. Nobody else pays for them:
+So the presses get their own small channel per player, heard only by the host. Nobody else pays for them:
 
-| Game | Pictures (host to all) | Presses (each player to the host and the next in line) | Saves | Counted a second | A 7-minute game |
+| Game | Pictures (host to all) | Presses (each player to the host) | Saves | Counted a second | A 7-minute game |
 |---|---|---|---|---|---|
 | Today, 2 phones | 9 × 2 = 18 | 2 × 2 = 4 | - | about 25 with heartbeats | about 10,000 |
 | Park, 1 person against the computer | none: no network | | | 0 | 0 |
-| Park, 3 friends against the computer | 9 × 3 = 27 | 2 others × 2 × 3 = 12 | 1 | **about 40** | **about 17,000** |
-| Park, 6 phones, 3 on 3 | 9 × 6 = 54 | 5 others × 2 × 3 = 30 | 2 | **about 86** | **about 36,000** |
+| Park, 3 friends against the computer | 9 × 3 = 27 | 2 others × 2 × 2 = 8 | 1 | **about 36** | **about 15,000** |
+| Park, 6 phones, 3 on 3 | 9 × 6 = 54 | 5 others × 2 × 2 = 20 | 2 | **about 76** | **about 32,000** |
+
+(First draft had the next in line listening to the presses too: 40 and 86. It doesn't need to; it starts listening when it takes over.)
 
 No separate "I'm here" or "got it" messages: both ride on the pictures and the presses.
 
@@ -57,19 +59,21 @@ No separate "I'm here" or "got it" messages: both ride on the pictures and the p
 
 | | Free | Pro |
 |---|---|---|
-| Six-phone games at the same moment (if the app used realtime for nothing else) | 1 | about 29 |
-| Three-friend squad games at the same moment | 2 | about 62 |
-| Six-phone games a month inside the plan | about 55 | about 140 |
-| Squad games a month inside the plan | about 115 | about 290 |
-| Each six-phone game after that | not possible | about 9 cents |
+| Six-phone games at the same moment (if the app used realtime for nothing else) | 1 | about 32 |
+| Three-friend squad games at the same moment | 2 | about 69 |
+| Six-phone games a month inside the plan | about 60 | about 155 |
+| Squad games a month inside the plan | about 130 | about 330 |
+| Each six-phone game after that | not possible | about 8 cents |
 | Each squad game after that | not possible | about 4 cents |
 
-In plain words: on Pro, 1,000 six-phone games a day would cost about $90 a day in messages. That is fine for an admin-only trial and for
+In plain words: on Pro, 1,000 six-phone games a day would cost about $80 a day in messages. That is fine for an admin-only trial and for
 friends' squads, and too dear for a busy public park. When Park opens to everybody, way C (about a hundredth of a cent a game) or D is
 the answer; A gets us playing now with nothing new.
 
-**Size.** A picture is about 0.6 KB for ten players (being measured exactly; six players is less), far under the 256 KB limit. Data
-out: about 11 MB for a six-phone game, about the same as two minutes of video.
+**Size, measured on today's game** (whole games, c704ebf7): a picture is 540 bytes on average (615 in the arcade game, never over
+1,200) for ten players, 8.6 a second. The whole game written out as text is 15,000 to 19,000 characters, so a full save fits in one
+message with room to spare (limit 256 KB). The game itself takes about a hundredth of a millisecond a step, so saving and loading cost
+nothing that shows. Data out: about 11 MB for a six-phone game, about the same as two minutes of video.
 
 **Speed kept inside the phone's own limit:** each phone sends at most 10 messages a second, as today.
 
@@ -109,7 +113,12 @@ the rest of the game unless he comes back; the game never waits for anybody.
    man is played by the computer.
 4. If the old host comes back it hears "round 2", stops hosting and plays on as an ordinary player.
 5. Two phones that both claim: the higher round wins; in the same round, the one earlier in line. The other stands down.
-6. A host that hears nobody for 2.5 seconds while others should be there knows it is the one cut off: it stops and waits.
+6. **A phone can't tell "the host is gone" from "my own connection is gone".** So a phone that was only cut off will, alone, decide it
+   is host. When it gets its connection back there are two hosts. The one more phones are following wins, the other goes back to being
+   a player. One bad connection never takes the game from the rest, and the rest lose nothing. (With equal numbers, such as two phones
+   that each played on alone, the later round wins.)
+7. A host that is cut off keeps playing by itself against the computer rather than freezing, and rejoins the others' game when it
+   hears them again. What it played alone meanwhile is dropped.
 
 What is lost: at most the few seconds since the last save, never a basket (a basket is saved the moment it counts). Screens show
 "Reconnecting" for 3 to 4 seconds. Today the same thing ends the match.
@@ -139,6 +148,12 @@ A changed host phone can lie: no way of running the game on a phone prevents tha
 
 Not solved by this: a host that quietly makes its own team shoot a little better. Only way C solves it. That is why ranked 3 on 3
 should wait for C.
+
+## Found on the way (not mine to fix)
+Today's two-phone basketball match: if the host closes the app and reopens it, the game is picked up from the save, but a picked-up
+game ends at the next quarter's horn whatever the quarter (`sim.ts` endPeriod: `this.opts.start ||`, used by `online-match.tsx`
+through `start: kept.start`). So after a host's app restart the match likely ends early. Read from the code, not played. For the
+basketball gameplay chat.
 
 ## What needs Cory
 1. **Which Supabase plan does the app's backend have (Free or Pro limits)?** It decides whether more than one six-phone game can run
