@@ -4,8 +4,9 @@
  * the ball, the feel and the hit are the engine's and the practice's screen's.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { factsOf, type BallSeen } from "@/lib/park/football/one/facts";
-import { goAfter, goOver, goPoints, goScore, lights, MOST, newGo, nextBall, ONE, pointsOf, type Go, type Light } from "@/lib/park/football/one/go";
+import { countAgain, countBall, newCount } from "@/lib/park/football/one/count";
+import type { BallSeen } from "@/lib/park/football/one/facts";
+import { goOver, goPoints, goScore, lights, MOST, newGo, nextBall, ONE, pointsOf, type Go, type Light } from "@/lib/park/football/one/go";
 import { bestOne, keepOne } from "@/lib/park/football/one/kept";
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import { OneEnd } from "@/components/park/menu/one-end";
@@ -34,35 +35,27 @@ export function useOne() {
   const [was, setWas] = useState(best);
   /** The last ball's points, for the number that goes up; and which ball that was. */
   const [got, setGot] = useState<{ n: number; points: number } | null>(null);
-  const at = useRef({ go, goes: 0, told: null as unknown });
-  at.current.go = go;
+  const at = useRef(newCount());
   const hooks = useMemo<OneHooks>(
     () => ({
       los: ONE.ground.los,
       room: { left: 0, right: FIELD_W, far: ONE.ground.far },
       next: () => nextBall(at.current.go, at.current.goes),
       ended: (s) => {
-        // (Each ball once: the screen may say it in more than one picture.)
-        const facts = factsOf(s), a = at.current;
-        if (!facts || a.told === s.end || goOver(a.go)) return;
-        a.told = s.end;
-        const now = goAfter(a.go, facts);
-        a.go = now;
-        setGo(now);
-        setGot({ n: now.balls.length, points: pointsOf(facts) });
-        if (goOver(now)) setBest(keepOne(goScore(now)));
+        const c = at.current, facts = countBall(c, s);
+        if (!facts) return;
+        setGo(c.go);
+        setGot({ n: c.go.balls.length, points: pointsOf(facts) });
+        if (goOver(c.go)) setBest(keepOne(goScore(c.go)));
       },
     }),
     [],
   );
   const again = useCallback(() => {
-    const a = at.current;
-    a.goes++;
-    a.go = newGo();
-    a.told = null;
+    countAgain(at.current);
     setWas(bestOne());
     setGot(null);
-    setGo(a.go);
+    setGo(at.current.go);
   }, []);
   return { go, best, was, got, hooks, again };
 }
