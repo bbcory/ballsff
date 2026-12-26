@@ -2,7 +2,7 @@
 something to say about it, a beaten man walks off with his head down, two linemen let go of each other. When each is played, and by whom, is
 gameday/after.ts's and stage3d.ts's say. `walk` = only from the waist up: he is walking meanwhile."""
 from act import *
-from amoves import STAND
+from amoves import GRASS, STAND, low_
 
 MOVES = {}
 UPR = dict(STAND, h=(0, 0.468, 0), p=(0.18, ANK, 0.05, 0, 0.35), n=(0.18, ANK, -0.04, 0, 0.35))
@@ -60,6 +60,31 @@ def afHelp():
                 (14, dict(e="io", h=(0, 0.385, 0.0), t=(0.62, 0, 0.14))), (24, dict(e="io", h=(0, 0.425, -0.10), t=(0.02, 0, 0.10), b=(-0.02, 0, 0), eye=(0, 0.7, 1))), (31, dict(e="io", h=(0, 0.462, -0.03), t=(0.12, 0, 0), b=(0.04, 0, 0), l=(0.26, 0.76, 0.24), eye=(0, 0.95, 1.5))),
                 (35, dict(e="io", l=(0.13, 0.88, 0.36), lf=(-0.2, 0.3, 0.9), lp=(-0.1, -0.95, 0.2), le=(0.9, -0.2, 0))), (38, dict(e="io", l=(0.15, 0.95, 0.33))), (41, dict(e="io", l=(0.13, 0.88, 0.36))), (n - 1, dict(UPR, e="io", h=(0, 0.462, 0), p=(0.17, ANK, 0.14, 0, 0.3), n=(0.19, ANK, -0.14, 0.15, 0.45), l=(0.24, 0.74, 0.20)))], tight=1.0)
     m.hand("n", meet, [(0, (0.1, -0.2, 0.95))], [(0, (0.9, 0.1, 0.1))], [(0, (-0.8, -0.2, -0.5))], HOLD_)
+    return m.out()
+
+
+# The same for a man on his face: he gets as far as a knee by himself, and the other one, in front of him, has a hand there for him.
+AWAY2 = 0.80
+N_UP2 = 54
+MEET2 = [(0, (0.0, 0.46, 0.36)), (20, (0.0, 0.47, 0.36)), (25, (0.0, 0.52, 0.38)), (34, (0.0, 0.66, 0.42)), (40, (0.0, 0.70, 0.42)), (N_UP2 - 1, (0.0, 0.70, 0.42))]
+
+
+@one("upFront", "Off his face on to a knee, and pulled up from there by a team mate", ground=True)
+def afUp2():
+    n = N_UP2
+    m = act(n, [(0, dict(GRASS, L=(*low_(0.24, 0.27), 0, 22), R=(*low_(0.24, 0.27), 0, 11))), (9, dict(e="io", h=(0, 0.23, -0.05), t=(1.16, 0.04, 0), eye=(0, 0.4, 3))), (18, dict(e="io", h=(0.02, 0.29, -0.06), t=(0.80, -0.05, 0.12), p=(0.18, ANK, 0.10, 0, 0.35), r=(0.20, 0.74, 0.26), eye=(0, 0.8, 1.5))), (24, dict(e="io", h=(0.01, 0.31, -0.05), t=(0.62, 0, 0.12), l=(0.30, 0.62, 0.20))),
+                (34, dict(e="io", h=(0, 0.42, 0.02), t=(0.34, 0, 0), b=(0.10, 0, 0), n=(0.18, ANK, -0.06, 0.1, 0.35))), (42, dict(e="io", h=(0, 0.468, 0.02), t=(0.10, 0, 0), b=(0.02, 0, 0), l=(0.31, 0.60, 0.12), eye=(0, 0.95, 2))), (n - 1, dict(STAND, e="io", h=(0, 0.466, 0.01), p=(0.18, ANK, 0.10, 0, 0.35), n=(0.18, ANK, -0.06, 0.1, 0.35)))], tight=1.0)
+    m.hand("n", MEET2, [(0, (0.1, 0.35, 0.9))], [(0, (0.9, 0, 0.1))], [(0, (-0.7, -0.6, -0.2))], [(0, 0), (12, 0), (21, 1), (38, 1), (48, 0), (n - 1, 0)])
+    return m.out()
+
+
+@one("gsClap", "Has a hand there for a man on one knee, pulls him up and pats him on the shoulder", ground=True)
+def afHelp2():
+    n = N_UP2
+    meet = [(f, (-x, y, AWAY2 - z)) for f, (x, y, z) in MEET2]
+    m = act(n, [(0, dict(UPR)), (10, dict(e="io", h=(0, 0.42, 0.03), t=(0.50, 0, 0.14), b=(0.16, 0, 0.10), p=(0.17, ANK, 0.12, 0, 0.3), n=(0.19, ANK, -0.14, 0.15, 0.45), l=(0.32, 0.60, 0.08), eye=(0, 0.35, 1))), (18, dict(e="io", h=(0, 0.41, 0.02), t=(0.56, 0, 0.16))), (25, dict(e="io", h=(0, 0.41, -0.02), t=(0.42, 0, 0.12))), (34, dict(e="io", h=(0, 0.43, -0.09), t=(0.04, 0, 0.08), b=(-0.02, 0, 0), eye=(0, 0.7, 1))),
+                (40, dict(e="io", h=(0, 0.462, -0.03), t=(0.12, 0, 0), b=(0.04, 0, 0), l=(0.13, 0.88, 0.34), lf=(-0.2, 0.3, 0.9), lp=(-0.1, -0.95, 0.2), le=(0.9, -0.2, 0), eye=(0, 0.95, 1.5))), (43, dict(e="io", l=(0.15, 0.95, 0.31))), (46, dict(e="io", l=(0.13, 0.88, 0.34))), (n - 1, dict(UPR, e="io", h=(0, 0.462, 0), p=(0.17, ANK, 0.12, 0, 0.3), n=(0.19, ANK, -0.14, 0.15, 0.45), l=(0.24, 0.74, 0.20)))], tight=1.0)
+    m.hand("n", meet, [(0, (0.1, -0.1, 0.98))], [(0, (0.9, 0.1, 0.1))], [(0, (-0.8, -0.2, -0.5))], [(0, 0), (6, 0), (17, 1), (38, 1), (48, 0), (n - 1, 0)])
     return m.out()
 
 

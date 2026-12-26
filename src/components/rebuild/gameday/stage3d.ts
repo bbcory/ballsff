@@ -797,7 +797,7 @@ export class Rig {
     return !!this.ath && this.ath.bones[0]!.getWorldPosition(_b1).y > 0.36 * this.tall;
   }
   /** Up off the grass from wherever and however he is lying. */
-  rise(quick: boolean, e: Ent, speed = 1, /** Off his back after a knockout: straight up, or in his own time. */ after?: "koUpPop" | "koUpSlow" | "afUp", /** Face down, and glad of what he did. */ glad = false) {
+  rise(quick: boolean, e: Ent, speed = 1, /** Off his back after a knockout: straight up, or in his own time. */ after?: "koUpPop" | "koUpSlow" | "afUp" | "afUp2", /** Face down, and glad of what he did. */ glad = false) {
     if (!this.ath) return;
     const { face, x, y, heading } = this.lies();
     const heap = this.doing.startsWith("lbPile");
@@ -808,7 +808,7 @@ export class Rig {
     this.risen = true;
     this.fall = 0;
     // (Arcade: as quick as the shape he lay in is let go of (Athlete.play), or for a moment he is half standing: his hips hopped off the grass.)
-    this.show(face ? (glad ? "clFlat" : quick ? "upQuick" : "upFront") : (after ?? "upBack"), { ground: { x, y, face: heading }, in: heap ? 0.24 : arcadeFootball() ? 0.12 : 0.32, out: 0.3, speed: speed * (quick ? 1 : 0.95 + (this.seed % 7) * 0.04) });
+    this.show(after === "afUp2" ? after : face ? (glad ? "clFlat" : quick ? "upQuick" : "upFront") : (after ?? "upBack"), { ground: { x, y, face: heading }, in: heap ? 0.24 : arcadeFootball() ? 0.12 : 0.32, out: 0.3, speed: speed * (quick ? 1 : 0.95 + (this.seed % 7) * 0.04) });
   }
   /** Where his chest is (scene). */
   chest(out: THREE.Vector3) {
@@ -3102,8 +3102,8 @@ export class Stage {
         const near = Math.abs(e.x - bx) < 3.4 && e.y < by + 2;
         r.back = { x: near ? bx + out * (3.6 + (m.seed % 7) / 5) : e.x + (dx / d) * 1.1, y: e.y + (dy / d) * 1.1 - (near ? 0.4 : 0), lx: bx, ly: by };
         r.apart = true;
-        // (Every other one has something to ask about it.)
-        if (foe && m.seed % 2 && ready("afOff", "nfl") === "afOff") r.amble = r.show("afOff", { top: true, in: 0.1, out: 0.3 });
+        // (One in three has something to ask about it.)
+        if (foe && (m.seed + n) % 10 < 3 && ready("afOff", "nfl") === "afOff") r.amble = r.show("afOff", { top: true, in: 0.1, out: 0.3 });
         else if (foe && m.seed % 3) r.show("blPunch", { top: true, in: 0.06, out: 0.2, speed: 1.2 });
         return;
       }
@@ -3273,7 +3273,7 @@ export class Stage {
       r.held = { id: r.was && /^id/.test(r.was.id) ? r.was.id : id, flip: (m.seed & 2) === 0 };
     }
   }
-  /** On his back, and one of his own is coming to pull him up: he waits for him, and up they go together (pk_after.py). Nobody lies there while a
+  /** On the grass, and one of his own is coming to pull him up: he waits for him, and up they go together (pk_after.py). Nobody lies there while a
    *  man stands over him telling him about it, either. True = he stays where he is for now. */
   private pulled(sim: PlaySim, e: Ent, r: Rig): boolean {
     if (this.over > 3.4) return false;
@@ -3281,23 +3281,22 @@ export class Stage {
       const o = x.side !== e.side ? this.rigs.get(x.id) : undefined;
       if (o?.doing === "afOver" && o.through < 0.75 && Math.hypot(o.spot[0] - r.spot[0], o.spot[1] - r.spot[1]) < 4) return true;
     }
-    if (ready("afUp", "nfl") !== "afUp" || sim.result?.td || !this.ways) return false;
+    if (ready("afUp", "nfl") !== "afUp" || ready("afUp2", "nfl") !== "afUp2" || sim.result?.td || !this.ways) return false;
     const by = sim.ents.find((x) => { const o = this.rigs.get(x.id); return o && this.ways!.plan.get(x.id)?.[o.lap]?.help === e.id; });
     const h = by && this.rigs.get(by.id);
     if (!by || !h?.real || (h.doing && !h.amble)) return false;
     const at = r.lies();
-    if (at.face) return false;
-    // (At his feet, as far off as the two of them reach.)
-    const far = 0.36 * r.tall + 0.48 * h.tall;
+    // (At the end of him he gets up toward, as far off as the two of them reach: his feet, or his head if he is on his face.)
+    const far = at.face ? 0.36 * r.tall + 0.44 * h.tall : 0.36 * r.tall + 0.48 * h.tall, stands = at.face ? 0.02 : 0.33;
     const [x, y] = [at.x + Math.sin(at.heading) * far, at.y + Math.cos(at.heading) * far];
     const off = Math.hypot(h.spot[0] - x, h.spot[1] - y);
-    if (off > 9) return false;
+    if (off > (e.id === sim.result!.target ? 13 : 8)) return false;
     const leg = this.ways.plan.get(by.id)![h.lap]!;
     [leg.x, leg.y, leg.lx, leg.ly, leg.pace] = [x, y, at.x, at.y, 5];
     delete leg.there;
     if (off > 0.55 || this.over < 0.9) return true;
     // (Not on top of anybody: whoever still lies across his legs, or stands there, gets away first.)
-    const [ux, uy] = [at.x + Math.sin(at.heading) * 0.33 * r.tall, at.y + Math.cos(at.heading) * 0.33 * r.tall];
+    const [ux, uy] = [at.x + Math.sin(at.heading) * stands * r.tall, at.y + Math.cos(at.heading) * stands * r.tall];
     for (const x of sim.ents) {
       const o = x === e || x === by ? undefined : this.rigs.get(x.id);
       if (!o?.real) continue;
@@ -3305,8 +3304,8 @@ export class Stage {
       if (Math.hypot(ox - leg.x, oy - leg.y) < 1 || Math.hypot(ox - ux, oy - uy) < 0.95) return true;
     }
     [h.lap, h.lapAt, h.said] = [h.lap + 1, this.over, false];
-    h.show("afHelp", { in: 0.24, out: 0.35, ground: { x, y, face: at.heading + Math.PI } });
-    r.rise(false, e, 1, "afUp");
+    h.show(at.face ? "afHelp2" : "afHelp", { in: 0.24, out: 0.35, ground: { x, y, face: at.heading + Math.PI } });
+    r.rise(false, e, 1, at.face ? "afUp2" : "afUp");
     return true;
   }
   /** Nobody walks through anybody on his way (arcade, after the whistle). */

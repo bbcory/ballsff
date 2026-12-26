@@ -1,10 +1,12 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "8f351fd4",
-  bytes: 34538,
+  file: "1b86fc00",
+  bytes: 42210,
   like: {
     afUp: "upBack",
     afHelp: "gsClap",
+    afUp2: "upFront",
+    afHelp2: "gsClap",
     afOver: "gsLeg",
     afHang: "idHips",
     afYap: "gsCall",

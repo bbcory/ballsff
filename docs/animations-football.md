@@ -194,3 +194,5 @@ were 12, and the same twice running 0 times where it was 59 (in 40 games, 519 mo
 - **Fourth down needs a word from the screen**: `stage.score(home, away, down, toGo)` before the snap. Nobody calls it yet, so those three are not seen in the app.
 - A loose ball: `scramble()` sends the man who gets it, `heap()` up to two more on top of him (`lbPile`, `lbPile2`), and one of each side points (`lbPoint`).
   Nobody gets up from under somebody (`buried()`). `badge.html?…&loose=1` knocks the ball out of every other tackle, `&fourth=1` makes every third down a fourth.
+- After the whistle, second pass: `afUp2` and `afHelp2` pull a man up who lies on his face; help goes to the man who had the ball first, from up to
+  13 yards. 24 pull-ups in 80 downs, 63 hung heads. Most sacks never show a sack move: 93 of 131 are knockouts, and none of the rest came from behind.

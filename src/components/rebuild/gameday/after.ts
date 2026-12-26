@@ -71,7 +71,7 @@ export function toneOf(side: Side, e: Ending): Tone {
 /** With his arms, walking ("" = nothing: they swing). */
 const WAY: Record<Tone, readonly (readonly [string, number])[]> = {
   glad: [["gsClap", 1.3], ["clPump", 0.8], ["gsPoint", 0.6], ["gsCall", 0.4], ["", 0.7]],
-  sad: [["afHang", 1.2], ["idHips", 1.1], ["frArms", 0.6], ["ctDrop2", 0.25], ["", 0.9]],
+  sad: [["afHang", 0.75], ["idHips", 1.1], ["frArms", 0.6], ["ctDrop2", 0.25], ["", 0.9]],
   flat: [["gsPoint", 0.7], ["idHips", 0.7], ["gsCall", 0.6], ["gsClap", 0.5], ["gsSignal", 0.3], ["", 1]],
 };
 const PACE: Record<Tone, readonly [number, number]> = { glad: [3, 1.4], sad: [1.9, 0.7], flat: [2.4, 1] };
@@ -109,8 +109,9 @@ export function plans(men: readonly Fellow[], end: Ending, home: (id: string) =>
   const made = men.find((m) => m.id === end.made);
 
   // A hand for a man on the grass, from the nearest of his own.
-  for (const d of men.filter((m) => m.down)) {
-    const h = up.filter((m) => m.side === d.side && m.role !== "QB" && !busy.has(m.id) && m.id !== end.made && near(m, d) < 9).sort((a, b) => near(a, d) - near(b, d))[0];
+  // (The man who had the ball first, from further off: he is the one everybody is looking at.)
+  for (const d of men.filter((m) => m.down).sort((a, b) => Number(b.id === end.hurt) - Number(a.id === end.hurt))) {
+    const h = up.filter((m) => m.side === d.side && (m.role !== "QB" || d.id === end.hurt) && !busy.has(m.id) && m.id !== end.made && near(m, d) < (d.id === end.hurt ? 14 : 9)).sort((a, b) => near(a, d) - near(b, d))[0];
     if (!h || [...busy].length > 5) continue;
     busy.add(h.id);
     const k = Math.max(0.01, near(h, d));
