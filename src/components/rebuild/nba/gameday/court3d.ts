@@ -1792,7 +1792,7 @@ export class Court3D {
       if (ev.k === "make" && ev.kind === "dunk") this.slam = { e: ev.e, at: this.clock };
       if (this.park(sim) && ev.k === "make") this.back = { team: sim.ents[ev.e]?.team ?? 0, n: ev.n };
       const ck = ev as unknown as { k: string; n: number; e: number; by: number; T?: number };
-      if (ck.k === "check" && this.park(sim) && this.rigs[ck.e] && this.rigs[ck.by] && has("k_word_b", "nba")) {
+      if (ck.k === "check" && this.park(sim) && !sim.park?.rules.run && this.rigs[ck.e] && this.rigs[ck.by] && has("k_word_b", "nba")) {
         this.checked = checkOf(ck.n, this.checked);
         this.check = new Check(ck.e, ck.by, this.checked, ck.T ?? 84, this.ball.position.toArray() as [number, number, number]);
         for (const [i, w] of [[ck.e, "a"], [ck.by, "b"]] as const) this.rigs[i]!.scene(`k_${this.checked}_${w}` as Move, { flip: false, top: false, in: 0.13, secs: (ck.T ?? 84) / 60 });
@@ -1924,7 +1924,7 @@ export class Court3D {
     }
     // (The phone looks over the shoulder of the man up top. So the two of them stand across it, half side on: they step into it as they get
     // there and out of it as it goes live, and the ball is seen going between them.)
-    const spots = stopped?.spots;
+    const spots = sim.park?.rules.run ? undefined : stopped?.spots;
     if (stopped && spots && !this.across && spots[stopped.top] && spots[stopped.by]) {
       const [p, q] = [spots[stopped.top]!, spots[stopped.by]!].map(([x, y]) => [this.wx(x), this.wz(y)] as const) as [readonly [number, number], readonly [number, number]];
       const gap = (CHECK_GAP * (sim.ents[stopped.top]!.pl.ht + sim.ents[stopped.by]!.pl.ht)) / 24;
@@ -2460,7 +2460,9 @@ export class Court3D {
       cx.dead = sim.phase === "dead" || !!this.park(sim)?.check || sim.phase === "final" || (sim.phase === "ft" && holder !== i);
       cx.habit = this.park(sim) ? habitBody(sim, own) : null;
       // (Before the first ball, coming in or already there, he stands the way he always does and not as if it were over.)
+      // (And so before every ball after it: there is no handing over here, they are at it from the moment he has it.)
       if (cx.habit && (coming || sim.n < 90) && sim.phase !== "final") cx.dead = false;
+      if (sim.park?.rules.run && sim.park.check && sim.phase === "live") cx.dead = false;
       cx.stop = sim.phase === "live" ? sim.n : cx.stop;
       cx.n = sim.n;
       cx.park = !!this.park(sim);

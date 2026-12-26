@@ -78,10 +78,39 @@ def slams():
     return {k: {**f(), **m, "v": (0, 0)} for k, (f, m) in P.moves.items()}
 
 
+def passes():
+    """The park's wind-ups for a pass, to be read on a phone: his free arm straight out at the man who gets it, the ball cocked high behind him in the other hand. On him
+    by frame 8, like every wind-up (hoops2/reads.py), and only deeper after that. Drawn to his left with the ball in his right."""
+    K = kit()
+    P, N, FL, SIDE2 = K.Pack("nba-feel"), 24, K.FL, (-0.9, -0.4, -0.2)
+    COCK = ((0.05, -0.62, -0.78), (0.10, 0.62, -0.78))  # (his palm under it and behind it, fingers back over the top)
+
+    def far(id_, like, title, turn, ball, point, eye, right, left):
+        """turn: how far his hips, back and chest are round to it; point: his other hand, as if it were the right one (x out is minus)."""
+        body = lambda k, h: dict(B=(h, -0.05, 0.02, turn[0] * k, 0.05, -0.04), s=(-0.06, turn[1] * k, 0.06), c=(-0.05, turn[2] * k, 0.04), e=eye)
+
+        def do():
+            def balls(m):
+                m.ball = K.curve([(0, (-0.10, 0.60, 0.22)), (4, (-0.24, 0.80, 0.14)), (8, ball), (N - 1, (ball[0] - 0.01, ball[1] + 0.02, ball[2] - 0.05))], N)
+                K.held(m, "n", [(0, ((-0.9, 0.05, -0.4), (0.1, 0.45, 0.85)), SIDE2), (7, COCK, (-0.85, -0.2, -0.3)), (N - 1, COCK, (-0.85, -0.2, -0.3))], 99, [(0, *K.READY[:3])], 4)
+                K.held(m, "p", [(0, ((-0.9, 0.05, -0.4), (0.1, 0.45, 0.85)), SIDE2), (2, ((-0.9, 0.05, -0.4), (0.1, 0.45, 0.85)), SIDE2)], 2, [(6, *point), (21, *point)], 4)
+
+            return K.draw(N, [(0, dict(B=(0.44, -0.05, 0.26), s=(0.12, 0, 0), e=(0, 1.05, 5))), (8, body(0.92, 0.47)), (N - 1, body(1.0, 0.465))], balls=balls, marks=[0, 8, 12, 16, N - 1], start=None, end=None, live=0.5, right=right, left=left)
+
+        P(id_, like, title, tags=["tell"])(do)
+
+    foot = lambda x, z, t=0.0: [(0, 0.17, FL, 0.0, 0), (4, (0.17 + x) / 2, 0.09, z / 2, t / 2), (8, x, FL, z, t), (N - 1, x, FL, z, t)]
+    still = lambda t: [(0, 0.17, FL, -0.04, 0), (8, 0.18, FL, -0.05, t), (N - 1, 0.18, FL, -0.05, t)]
+    far("t_bpass", "m_hesi", "Winds up big: a pass straight ahead", (-0.25, -0.30, -0.20), (-0.27, 1.03, -0.10), ((-0.10, 0.86, 0.47), (0.0, 0.05, 1.0), (0.2, -0.95, 0.1)), (0, 1.05, 6), still(-0.3), foot(0.15, 0.18))
+    far("t_bside", "m_hesi", "Winds up big: a pass to his left", (0.25, 0.30, 0.20), (-0.26, 1.05, 0.06), ((-0.49, 0.86, 0.12), (-1.0, 0.05, 0.2), (0.0, -0.95, 0.2)), (5, 1.0, 1.6), still(0.2), foot(0.31, 0.05, 0.3))
+    far("t_bback", "m_hesi", "Winds up big: a pass behind him, to his left", (0.85, 0.50, 0.38), (-0.10, 1.05, 0.22), ((-0.40, 0.86, -0.30), (-0.8, 0.05, -0.6), (0.0, -0.95, 0.0)), (4, 1.05, -3), still(0.6), foot(0.22, 0.02, 0.5))
+    return {k: {**f(), **m, "v": (0, 0)} for k, (f, m) in P.moves.items()}
+
+
 NAMES = dict(m_fcross=("m_cross", "Feel: snatched across as he turns"), m_fpound=("m_inout", "Feel: one hard pound as he turns"), m_fgo=("m_hesi", "Feel: shoved ahead, gone"), m_fstop=("m_hesi", "Feel: stopped dead"))
 if __name__ == "__main__":
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     import pack
 
     o = feel()
-    pack.write("nba-feel", {**{k: dict(o[k], like=a, name=b) for k, (a, b) in NAMES.items()}, **threes(), **slams()})
+    pack.write("nba-feel", {**{k: dict(o[k], like=a, name=b) for k, (a, b) in NAMES.items()}, **threes(), **slams(), **passes()})
