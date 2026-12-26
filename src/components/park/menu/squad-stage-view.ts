@@ -3,7 +3,7 @@ import type { Move } from "@/components/rebuild/athlete/athlete-data";
 import * as THREE from "three";
 import { Athlete, Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { loadHero, makeHero } from "@/components/rebuild/athlete/hero";
-import { gearForGame, loadStreet, piecesOf } from "@/components/park/clothes/wear";
+import { gearForGame, loadPrints, loadStreet, piecesOf } from "@/components/park/clothes/wear";
 import { arcadeAppearance } from "@/components/rebuild/nba/gameday/arcade-looks";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import type { StageMan } from "./squad-stage";
@@ -11,9 +11,9 @@ import type { StageMan } from "./squad-stage";
 export type Stage = Awaited<ReturnType<typeof openStage>>;
 
 /** What the camera is on: how high (a share of him), how much of him fills the picture from top to bottom, and at least from side to side. */
-export type Part = "full" | "top" | "chest" | "arms" | "legs" | "calves" | "head" | "feet" | "shoes";
+export type Part = "full" | "top" | "chest" | "arms" | "hands" | "legs" | "calves" | "head" | "feet" | "shoes";
 type Shot = [high: number, tall: number, wide: number];
-const PARTS: Record<Part, Shot> = { full: [0.55, 1.24, 0.66], top: [0.755, 0.68, 0.64], legs: [0.3, 0.62, 0.5], head: [0.925, 0.35, 0.35], chest: [0.72, 0.4, 0.4], arms: [0.68, 0.66, 0.72], calves: [0.17, 0.36, 0.42], feet: [0.095, 0.3, 0.47], shoes: [0.1, 0.34, 0.74] };
+const PARTS: Record<Part, Shot> = { full: [0.55, 1.24, 0.66], top: [0.755, 0.68, 0.64], legs: [0.3, 0.62, 0.5], head: [0.925, 0.35, 0.35], chest: [0.72, 0.4, 0.4], arms: [0.68, 0.66, 0.72], hands: [0.47, 0.42, 0.72], calves: [0.17, 0.36, 0.42], feet: [0.095, 0.3, 0.47], shoes: [0.155, 0.4, 0.62] };
 /** How each spot stands, so three men never stand alike. */
 // (Basketball's own standing moves: the shared list of names only knows the ones both sports have.)
 const POSES = ["i_hips", "i_tall", "i_shake"] as string[] as Move[];
@@ -192,7 +192,7 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
     },
     /** A small picture of a man in something, for a shelf: drawn between two frames, so nothing shows of it. Empty when it can't be. */
     async shot(m: StageMan, part: Part, turn = 0.3): Promise<string> {
-      if (m.outfit) await loadStreet(LEVEL, piecesOf(m.outfit)).catch(() => undefined);
+      if (m.outfit) await Promise.all([loadStreet(LEVEL, piecesOf(m.outfit)), loadPrints()]).catch(() => undefined);
       if (dead) return "";
       // (His paint first, off the frame: this draws him at once, and the first time that stood the page still for seconds.)
       const u = make(m, "shot");

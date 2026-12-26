@@ -160,7 +160,9 @@ describe("football Park through the link", () => {
       // Both people had their turns: plays called and snapped across the link and on the phone that runs it.
       expect(me.made.call).toBeGreaterThanOrEqual(2);
       expect(him.made.call).toBeGreaterThanOrEqual(2);
-      expect(me.made.snap + him.made.snap).toBeGreaterThanOrEqual(3);
+      // (With two people nobody snaps: a computer teammate throws to the one, and the other covers him.)
+      const jobs = door.picture().job;
+      expect(jobs.includes("qb")).toBe(false);
       expect(door.game.g.snaps).toBeGreaterThanOrEqual(8);
       // The far phone is a fraction of a second behind, not more.
       expect(behind / checked).toBeLessThan(18);

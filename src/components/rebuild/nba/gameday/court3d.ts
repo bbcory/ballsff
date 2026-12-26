@@ -894,6 +894,11 @@ export class Court3D {
     return n;
   }
 
+  /** Which of a man's feet are on the floor in the picture: 1 the right, 2 the left (for the sound). */
+  feetOf(i: number): number {
+    return this.rigs[i]?.feet ?? -1;
+  }
+
   /** Floor, walls, lights and the hoop. */
   private build(kit: CourtKit) {
     const { main } = paints(kit);
@@ -1423,7 +1428,10 @@ export class Court3D {
         this.rigs.forEach((m, i) => {
           if (i === him || i === thrower) return;
           m.headAt(_fp);
-          const [hx, hz] = [(_fp.x + m.root.position.x) / 2 - f.from.x, (_fp.z + m.root.position.z) / 2 - f.from.z];
+          // (Where he is at the height the ball comes by: bent over or leaning in, his head is a good foot from his hips.)
+          m.hipsAt(_hipsAt);
+          const high = clamp(((f.from.y + to.y) / 2 + arc * 0.7 - _hipsAt.y) / Math.max(0.5, _fp.y - _hipsAt.y), 0, 1);
+          const [hx, hz] = [lerp(_hipsAt.x, _fp.x, high) - f.from.x, lerp(_hipsAt.z, _fp.z, high) - f.from.z];
           const w0 = clamp((hx * dx + hz * dz) / (l * l), 0, 1);
           const then = (Math.max(0, w0 - w) * N) / 60;
           // (Where he will be when it comes by, a little sooner and a little later.)
@@ -2673,6 +2681,13 @@ export class Court3D {
    * of drawing it is gone, and nothing is built.
    */
   private noShadows() {
+    // (Only once a shadow has been drawn. A phone remembered as slow takes this step before its first picture: with
+    // no shadow drawn yet, everything the shadow falls on, floor and players, came out blank. There the light simply
+    // casts none, which costs nothing, since no paint has been built yet.)
+    if (!this.sun.shadow.map) {
+      this.sun.castShadow = false;
+      return;
+    }
     this.sun.shadow.intensity = 0;
     this.sun.shadow.autoUpdate = false;
     this.sun.shadow.needsUpdate = false;

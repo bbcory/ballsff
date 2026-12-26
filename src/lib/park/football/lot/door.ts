@@ -32,7 +32,7 @@ export const LOT_CLOCK = {
   /** Lined up, before his own snap is taken for him. */
   snap: 480,
   /** The result stays up. */
-  after: 102,
+  after: 102, mine: 60,
   /** The most one down may last. */
   down: 2400,
 } as const;
@@ -92,7 +92,12 @@ export interface LotSave {
   mine: boolean;
   /** What seat 1 last chose for who throws. */
   mine1?: boolean;
+  /** Who is sat in each seat (without it: seat 0 is, seat 1 isn't). */
+  on?: [boolean, boolean];
 }
+
+/** What a seat can do, by the door's own names for it. */
+export type LotThumb = "seat" | "guard" | "call" | "snap" | "tryFor" | "stick" | "press";
 
 export class LotDoor {
   readonly game: LotGame;
@@ -105,6 +110,13 @@ export class LotDoor {
   private hand: [Rng, Rng];
   private picks: Rng;
   private ticks = 0;
+  /** How many steps this door has taken. Two phones that load the same save, sit the same seats and give the same thumbs at the same count show the same game. */
+  at = 0;
+  /** Steps since the stage changed. */
+  private since = 0;
+  private due: { at: number; k: number; what: LotThumb; args: unknown[] }[] = [];
+  /** Thumbs that arrived after the step they were stamped for (they were given at once). More than a few: load the next save. */
+  late = 0;
   private cast_: LotCast[] = [];
 
   /**
@@ -119,6 +131,7 @@ export class LotDoor {
     [this.auto, this.hand] = this.away();
     this.picks = makeRng(mixSeed(seed, `picks${this.game.g.snaps}`));
     if (from) [this.throws[0], this.throws[1]] = [from.mine, from.mine1 ?? true];
+    if (from?.on) this.on = [from.on[0], from.on[1] && !!this.game.other];
     this.enter(this.game.over ? "over" : this.game.choosing || this.game.choosing1 ? "try" : "call");
   }
   static load(save: LotSave, me?: Player, other?: Player): LotDoor {
@@ -155,6 +168,10 @@ export class LotDoor {
     if (k === 0 || (k === 1 && this.game.other)) this.on[k as 0 | 1] = on;
     // (Their ball and nobody lined up yet: the wait is his to choose in, or the computer's short one.)
     if (k === 1 && this.stage === "call" && !this.game.ours) this.left = this.two ? LOT_CLOCK.choose : Math.min(this.left, LOT_CLOCK.theirs);
+  }
+  /** Without the ball: cover a man (the usual), or `rush` true, guard the middle and go after the count. From the next down. */
+  guard(k: number, rush: boolean) {
+    if (k === 0 || k === 1) this.game.rush[k] = rush;
   }
   /** Between plays, his team's ball: the play and who throws. */
   call(k: number, play: ParkPlay["id"], mine: boolean) {
@@ -199,8 +216,41 @@ export class LotDoor {
   }
 
   // ------------------------------------------------ the game moving
+  /**
+   * A thumb for a step that is still to come (or is this one): seat `k` does `what` when the door's count reaches `at`. The phone that runs the
+   * game stamps every thumb a few steps ahead and gives it to itself and to the far phone, which runs the same door from the same save.
+   */
+  stamp(at: number, k: number, what: LotThumb, ...args: unknown[]) {
+    this.due.push({ at, k, what, args });
+  }
+  private give(k: number, what: LotThumb, a: unknown[]) {
+    if (what === "seat") this.seat(k, !!a[0]);
+    else if (what === "guard") this.guard(k, !!a[0]);
+    else if (what === "call") this.call(k, a[0] as ParkPlay["id"], !!a[1]);
+    else if (what === "snap") this.snap(k);
+    else if (what === "tryFor") this.tryFor(k, a[0] === 2 ? 2 : 1);
+    else if (what === "stick") this.stick(k, Number(a[0]) || 0, Number(a[1]) || 0);
+    else this.press(k, String(a[0]), ...(a.slice(1) as (number | string | undefined)[]));
+  }
+  /** True on the step a stage has just begun between downs: a save taken now, loaded with `at` set to this door's, goes on exactly as this one. */
+  get top(): boolean {
+    return this.since === 0 && (this.stage === "call" || this.stage === "try" || this.stage === "over");
+  }
   /** One sixtieth of a second. */
   step() {
+    if (this.due.length) {
+      const now = this.due.filter((d) => d.at <= this.at);
+      if (now.length) {
+        this.due = this.due.filter((d) => d.at > this.at);
+        for (const d of now) ((this.late += d.at < this.at ? 1 : 0), this.give(d.k, d.what, d.args));
+      }
+    }
+    const was = this.stage;
+    this.tick();
+    this.since = this.stage === was ? this.since + 1 : 0;
+    this.at++;
+  }
+  private tick() {
     const { game } = this;
     if (this.stage === "over") return;
     if (this.stage === "call") {
@@ -224,7 +274,8 @@ export class LotDoor {
       const waits = k !== -1 && this.on[k];
       if (!waits && this.left > LOT_CLOCK.beat) this.left = LOT_CLOCK.beat;
       if (this.left > 0) this.left--;
-      if (this.left <= 0 && (!this.screen || !waits)) this.go();
+      // (With the game's own screen in front, the screen snaps it: it may hold the ball a moment longer, for him to read who he is against.)
+      if (this.left <= 0 && !this.screen) this.go();
       return;
     }
     if (this.stage === "after") {
@@ -236,8 +287,12 @@ export class LotDoor {
     for (const k of [0, 1] as const) if (!this.on[k] && this.man(k)) lotThumb(game, this.auto[k], this.hand[k], k);
     game.step();
     if (d.down.sim.result || ++this.ticks >= LOT_CLOCK.down) {
+      // A touchdown a person scored himself is looked at a second longer.
+      const { sim } = d.down;
+      const his = !!sim.result?.td && [game.me.id, game.other?.id].includes(sim.result.defTd ? sim.result.by : (sim.ball.held ?? undefined));
       game.finish();
       this.enter("after");
+      if (his) this.left += LOT_CLOCK.mine;
     }
   }
   /** The seat of the person who throws this down (-1: nobody does, the ball is snapped after the beat). */
@@ -308,7 +363,7 @@ export class LotDoor {
   }
   /** The game as it stands between downs (asked in the middle of one, it is the game as that down began: the down is played again). */
   save(): LotSave {
-    return { v: 1, game: this.game.keep(), stage: this.stage === "try" ? "try" : this.stage === "over" ? "over" : "call", mine: this.throws[0], mine1: this.throws[1] };
+    return { v: 1, game: this.game.keep(), stage: this.stage === "try" ? "try" : this.stage === "over" ? "over" : "call", mine: this.throws[0], mine1: this.throws[1], on: [this.on[0], this.on[1]] };
   }
   /** Who won (0: seat 0's team), or null while it is being played. */
   over(): 0 | 1 | null {

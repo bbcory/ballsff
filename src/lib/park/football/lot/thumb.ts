@@ -7,7 +7,7 @@
  * misses are the modeled person's (rebuild/play/people.ts) and career's scripted receiver (career/nfl/engine/auto.ts), each with
  * its own random numbers, never the down's.
  */
-import { autoStep } from "@/lib/career/nfl/engine/auto";
+import { autoStep, guardStep } from "@/lib/career/nfl/engine/auto";
 import type { CareerDown } from "@/lib/career/nfl/engine/down";
 import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
 import { PEOPLE, Person, type Kind } from "@/lib/rebuild/play/people";
@@ -27,7 +27,8 @@ export function lotThumb(game: LotGame, person: Person, rng: Rng, seat: 0 | 1 = 
   if (sim.result || sim.phase === "pre") return;
   const [who, job] = seat === 0 ? [game.me, d.job] : [game.other, d.job1];
   if (!who || !job) return;
-  if (job === "def") return person.play(sim, "d");
+  // (Covering a man one on one, career's modeled corner plays it; anything it leaves, the person's own defense.)
+  if (job === "def") return guardStep(sim, who.id, PEOPLE[person.kind].read, rng) ? undefined : person.play(sim, "d");
   const me = sim.byId.get(who.id);
   if (!me) return;
   const his = sim.ball.held === me.id;

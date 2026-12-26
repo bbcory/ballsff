@@ -711,6 +711,10 @@ export class Athlete {
   private steps = false;
   private plant = [new THREE.Vector3(), new THREE.Vector3()];
   private held = [false, false];
+  /** Which feet are down: 1 the right, 2 the left. */
+  get feet() {
+    return (this.held[0] ? 1 : 0) | (this.held[1] ? 2 : 0);
+  }
   /** A small step to catch his feet up (0 = none, else how far through it), and where it began. */
   private hop = [0, 0];
   private clear = [0, 0];

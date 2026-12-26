@@ -8,6 +8,7 @@
  * Pure: no drawing, no clock. The screen calls `step()` where it would have called `sim.step()`; tests and the
  * simulated-careers script drive it with `auto.ts`.
  */
+import type { Stance } from "@/lib/rebuild/play/duel";
 import type { Rng } from "@/lib/games/rng";
 import { RATED } from "@/lib/rebuild/play/rated";
 import type { Lineup } from "@/lib/rebuild/depth";
@@ -41,12 +42,16 @@ export interface DownSetup {
   /** Badge effects by player id (badges.ts), and the career player's signature ability while it's hot. */
   perks?: Record<string, Partial<Record<string, number>>> | undefined;
   hot?: Ability | null | undefined;
+  /** How much the defense minds him for what he has done lately (keen.ts). Arcade only. */
+  keen?: number | undefined;
   /** Route help: let go of the stick and he runs the called route by himself. Off, his feet are all yours. */
   help?: boolean | undefined;
   /** The defense has had enough of him and doubles him this down. */
   double?: boolean | undefined;
   /** The engine's difficulty lean for this down (+ helps the offense, − the defense). See session.ts TUNE.ease. */
   ease?: number | undefined;
+  /** Receiver against corner (rebuild/play/duel.ts): which way his last breaks went. Arcade only. */
+  duel?: { seen: readonly (-1 | 1)[]; guard?: boolean; stood?: readonly Stance[] } | undefined;
   /** The arcade way to play (rebuild/play/arcade.ts), with both meters as they stand. */
   arcade?: ArcadeStart | undefined;
 }
@@ -124,7 +129,7 @@ export class CareerDown {
   constructor(s: DownSetup) {
     this.s = s;
     this.job = jobOf(s.pos);
-    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.double ? { double: true } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}), ...(s.arcade ? { arcade: s.arcade, ...(RATED.has(s.pos) ? { rated: s.me } : {}) } : {}) });
+    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.double ? { double: true } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}), ...(s.arcade && s.duel ? { oneOnOne: { me: s.me, seen: s.duel.seen, ...(s.duel.guard ? { guard: true } : { both: true }), ...(s.duel.stood ? { stood: s.duel.stood } : {}) } } : {}), ...(s.arcade ? { arcade: s.arcade, ...(RATED.has(s.pos) ? { rated: s.me, ...(s.keen ? { keen: s.keen } : {}) } : {}) } : {}) });
     const me = this.sim.byId.get(s.me);
     if (!me) throw new Error("career: he is not on the field for this down");
     this.me = me;
@@ -190,6 +195,8 @@ export class CareerDown {
     // (After a catch the computer's man steers with that same stick: cpuCarry.)
     if (this.job === "qb" && sim.o.play.kind === "run" && sim.phase === "run" && !this.mine && sim.steering) sim.steerDir(0, 0);
     if (caught && !this.mine) cpuCarry(sim);
+    // (Receiver against corner, he the corner: the passer looks at the man he has, and tries him.)
+    else if (this.job === "def" && sim.oo?.guard && sim.phase === "live") cpuQuarterback(sim, sim.byId.get(sim.oo.me)!, 70);
     else if (this.job === "def") botStep(sim);
     else if (sim.phase === "live" && this.job === "skill") cpuQuarterback(sim, me, this.s.chem, this.s.fed ?? 0);
     else if (sim.phase === "run" && !this.mine) {
@@ -578,6 +585,18 @@ const CALL_HOLD = 1.1;
 const STEP = 0.02;
 const LATE = 0.2;
 /**
+ * Receiver against corner, a person's receiver (rebuild/play/duel.ts): is this the moment the ball comes? A break he won, always: that is what it was
+ * for. By him at the line is only the start; without a break it comes when he is running free up the field. One rule, for the career's passer and Park's.
+ */
+export function duelWon(sim: PlaySim): boolean {
+  const oo = sim.oo, me = oo && sim.byId.get(oo.me), foe = oo && sim.byId.get(oo.foe);
+  if (!oo || !me || sim.phase !== "live" || sim.t <= 0.9) return false;
+  if (oo.last?.says === "open" && sim.t < oo.won && sim.t - oo.last.at > 0.16) return true;
+  const free = oo.line?.says === "by" && !oo.last && sim.t > 1.75 && sim.t < 2.4 && (!foe || Math.hypot(foe.x - me.x, foe.y - me.y) > 2.3);
+  return (free || sim.t < oo.won) && ((sim.open[me.id] ?? 0) >= 0.6 || sim.rings[me.id] === 2);
+}
+
+/**
  * The computer's quarterback when the person is a receiver or a back. He works through his reads, remembers the ones he
  * has already seen, and throws to the best thing he has found: how sure the catch is, what it gains against what they
  * need, and how much he trusts the man. The longer he holds it the less he asks for. Where the career player sits in
@@ -592,13 +611,24 @@ export function cpuQuarterback(sim: PlaySim, me: Ent, chem: number, fed = 0) {
   const start = quick ? 0.95 : 1.35;
   if (sim.phase !== "live") return;
   const since = sim.t - sim.callAt;
+  // Receiver against corner (duel.ts): he looks at him first and gives him time to win it. Won, it comes, at once.
+  const oo = sim.oo?.me === me.id ? sim.oo : null;
+  if (oo) {
+    sim.eyes = me.id;
+    if (duelWon(sim)) return void sim.throwTo(me.id, 0.2, [0, 0], me.y > 17 ? "lob" : me.y > 5 ? "touch" : "bullet");
+    // (Against a person's corner he tries his man late even covered, now and then: it is his down.)
+    if (oo.guard && sim.t > 2.5 && oo.stance.side + Math.round(oo.off.at * 100) % 3 !== 0) return void sim.throwTo(me.id, 0.2, [0, 0], me.y > 17 ? "lob" : "touch");
+    if (sim.t < 3 && sim.pressure < 0.82) return;
+  }
   // He sees the arm go up a beat after it does, sooner when they know each other.
   const heard = since >= clamp(0.22 - chem * 0.0014, 0.1, 0.22) && since < CALL_LASTS;
   if (sim.t < (heard ? Math.min(start, 0.75) : start)) return;
   const order = [...sim.targets].sort((a, b) => (a.role === play.read ? -1 : b.role === play.read ? 1 : 0));
   const i = order.findIndex((e) => e.id === me.id);
   // He has had more than his share today: the quarterback goes through the others first.
-  if (i >= 0 && fed > 1.3) order.push(...order.splice(i, 1));
+  // (Arcade career: with two men on him, or far more than his share already, he looks at the others first, and answers a call only if he is really open.)
+  const two = (!!sim.o.double || fed > 1.5) && sim.o.rated === me.id && (sim.rings[me.id] ?? 0) < 2;
+  if (i >= 0 && (fed > 1.3 || two)) order.push(...order.splice(i, 1));
   else if (i >= 0) {
     // 80 and up: he's the first look. 45 to 80: second. Under 45: wherever the play has him.
     const want = chem >= 80 ? 0 : chem >= 45 ? Math.min(i, 1) : i;
@@ -614,7 +644,7 @@ export function cpuQuarterback(sim: PlaySim, me: Ent, chem: number, fed = 0) {
   // He asked for it. With a window he gets it (a tight one gets a beat to open up first). Blanketed, the quarterback
   // holds the ball for him a moment, and one who trusts him gives him a chance at it anyway.
   // (A back or a tight end is open underneath on nearly every snap: once he has had plenty he waits his turn.)
-  const plenty = !/^(WR|SLOT)/.test(me.role) && fed > 1.5;
+  const plenty = two || (!/^(WR|SLOT)/.test(me.role) && fed > 1.5);
   if (since < CALL_LASTS && i >= 0 && !plenty && sim.pressure < 0.8) {
     const p = sim.open[me.id] ?? 0;
     // He had a step when the arm went up: the ball comes out, even if the gap is closing. Otherwise wait for one.
@@ -640,13 +670,13 @@ export function cpuQuarterback(sim: PlaySim, me: Ent, chem: number, fed = 0) {
     const need = play.cat === "deep" ? 22 : 13;
     const gain = clamp(r.y + 2, 0, need) + Math.max(0, r.y + 2 - need) * 0.3;
     let v = p * (5.5 + gain * 0.5) - (1 - p) * 9 - (r.y < 1 ? 1.6 : 0);
-    if (mine) v += (chem - 50) * 0.035 + (heard ? 3.2 : 0) + (sim.t - sim.onTimeAt < 0.7 ? 1.4 : 0) - Math.max(0, fed - (heard ? 1.25 : 1.1)) * (heard ? 6 : 7);
+    if (mine) v += (chem - 50) * 0.035 + (heard ? 3.2 : 0) + (sim.t - sim.onTimeAt < 0.7 ? 1.4 : 0) - (sim.o.rated === me.id ? Math.max(0, fed - 1) * 30 : Math.max(0, fed - (heard ? 1.25 : 1.1)) * (heard ? 6 : 7));
     if (r.role === play.read) v += 0.8;
     if (v > top) [best, top] = [r, v];
   }
   if (best && top >= ask) return void sim.throwTo(best.id, best.y > 16 ? 0.5 : best.y > 8 ? 0.25 : 0.05);
   if (hot || sim.t > 3.3) {
-    const safe = sim.targets.filter((r) => r.y < 12 && sim.rings[r.id] === 2).sort((a, b) => b.y - a.y)[0];
+    const safe = sim.targets.filter((r) => r.y < 12 && sim.rings[r.id] === 2 && !(sim.o.rated === me.id && r.id === me.id && fed > 1.3)).sort((a, b) => b.y - a.y)[0];
     if (safe) sim.throwTo(safe.id, safe.y > 8 ? 0.25 : 0.05);
     else if (sim.t > 5 || (sim.t > 3.6 && sim.pressure > 0.85)) sim.throwAway();
   }

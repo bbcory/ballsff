@@ -268,6 +268,8 @@ export interface BuilderTable {
     price: [number, number];
     /** Ratings that do nothing at this position: not sold and not shown. They follow the rest of their skill, for nothing. */
     idle?: string[];
+    /** A rating that only counts together with another one, from there on: a point guard's jumping shows once he can dunk. */
+    only?: Record<string, { k: string; at: number }>;
     /** What legs and strength cost next to a skill worth the same. */
     legs: number;
     /** From the average to the overall: times, plus (the league's own stretch). */

@@ -3,7 +3,7 @@ import "@/styles.css";
 import { createRoot } from "react-dom/client";
 import { keepFit } from "@/components/park/clothes/mine";
 import { SQUAD_NOW } from "@/components/park/clothes/park-outfits";
-import { Closet, type Me, meOf } from "@/components/park/menu/closet";
+import type { Me } from "@/components/park/menu/closet";
 import type { CareerPlayer } from "@/lib/career/contract";
 import old from "@/lib/career/old-saves.json";
 import { writeCareer } from "@/lib/career/store";
@@ -16,6 +16,7 @@ const all = (old as unknown as { players: { player: CareerPlayer }[] }).players.
 const two = [{ ...all.find((x) => x.pos === "SF")!, look: look0 }, { ...all.find((x) => x.pos === "C")!, first: "Very", last: "Big", num: "50", body: { ...all.find((x) => x.pos === "C")!.body, ht: 86, wt: 330 }, look: { ...look0, skin: "#46281b", head: "n", hair: { style: "bigafro", color: "#120e0c" }, frame: "wide", tattoos: { armL: "s-faith-4" } } }] as unknown as CareerPlayer[];
 // (&fits=2: two outfits already put away.)
 if (q.has("fits")) { const o = SQUAD_NOW["you"]!; keepFit(0, { name: "Friday night", outfit: { ...o, top: "jacket", topA: "#7a1f2b", topB: "#f1ead8", low: "jeans", lowA: "#2c4a78", lowB: "#c98a3a", hat: "bucket", hatA: "#1b1e26", hatB: "#c22f2f" } }); keepFit(1, { name: "", outfit: { ...o, top: "vest", topA: "#e8702a", topB: "#1b1e26", low: "longs", hat: "phones", hatA: "#c22f2f", hatB: "#f4f4f2", shoes: "boots" } }); } else localStorage.removeItem("bb-park-fits");
+const { Closet, meOf } = await import("@/components/park/menu/closet");
 let me: Me | undefined;
 if (q.has("career")) {
   for (const [slot, p] of two.entries()) await writeCareer({ v: 1, sport: "nba", slot, seed: 1, created: 0, updated: 0, player: p, facts: [], story: {}, world: {} } as never, { slot, sport: "nba", name: `${p.first} ${p.last}`, num: p.num, pos: p.pos, ovr: 80, team: "", updated: 0 } as never);

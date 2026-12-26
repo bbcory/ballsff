@@ -13,6 +13,7 @@ import { testSquad } from "@/lib/park/game/teams";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { SWATCHES } from "./closet-colors";
 import { KindIcon } from "./closet-icons";
+import { PrintTile } from "./print-tile";
 import { type Colors, dye, KINDS, type Kind, type KindId, tintOf, wearing, WHY_EMPTY } from "./closet-items";
 import type { StageMan } from "./squad-stage";
 import type { Part, Stage } from "./squad-stage-view";
@@ -24,8 +25,8 @@ export const meOf = (p: PPlayer): Me => ({ id: p.id, ht: p.ht, wt: p.wt ?? 200, 
 /** Pictures already taken, by what is on them. */
 const taken = new Map<string, string>();
 /** Left of him and right of him, from the top. */
-const LEFT = KINDS.slice(0, 5);
-const RIGHT = KINDS.slice(5);
+const LEFT = KINDS.slice(0, 6);
+const RIGHT = KINDS.slice(6);
 
 export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => void }) {
   const [mine, setMine] = useState<Outfit>(myOutfit);
@@ -92,7 +93,7 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
   const colors = kind.colors.filter((c) => c.when?.(mine) ?? true);
   const rail = (kinds: readonly Kind[]) =>
     kinds.map((k) => (
-      <button key={k.id} type="button" aria-pressed={k.id === kindId} onClick={() => (setKind(k.id), setWhole(false))} className={`flex max-h-[3.9rem] min-h-11 w-[3.6rem] flex-1 flex-col items-center justify-center rounded-2xl ${k.id === kindId ? "bg-foreground text-background" : "bg-surface/85"}`}>
+      <button key={k.id} type="button" aria-pressed={k.id === kindId} onClick={() => (setKind(k.id), setWhole(false))} className={`flex max-h-[3.9rem] min-h-[2.35rem] w-[3.6rem] flex-1 flex-col items-center justify-center rounded-2xl ${k.id === kindId ? "bg-foreground text-background" : "bg-surface/85"}`}>
         <KindIcon id={k.id} className="h-[1.45rem] w-[1.45rem]" />
         <span className="text-[12px] font-bold leading-none">{k.label}</span>
       </button>
@@ -137,11 +138,11 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
           </button>
           {rail(RIGHT)}
           {/* (Fewer on this side than on the other: they stay level.) */}
-          {RIGHT.length < LEFT.length && <span className="max-h-[3.9rem] min-h-11 flex-1" aria-hidden />}
+          {RIGHT.length < LEFT.length && <span className="max-h-[3.9rem] min-h-[2.35rem] flex-1" aria-hidden />}
         </div>
       </div>
 
-      <div key={kindId} role="group" aria-label={kind.label} className="h-[51%] shrink-0 overflow-y-auto overscroll-contain rounded-3xl bg-surface/45 p-2.5 landscape:h-full landscape:w-[50%]">
+      <div key={kindId} role="group" aria-label={kind.label} className="max-h-[55%] min-h-[30%] shrink-0 overflow-y-auto overscroll-contain rounded-3xl bg-surface/45 p-2.5 landscape:h-full landscape:max-h-none landscape:w-[50%]">
         {kind.id === "fits" ? (
           <FitWall mine={mine} who={who} stage={stage} onWear={wear} />
         ) : !things.length ? (
@@ -149,19 +150,30 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
         ) : (
           <div className="grid gap-2.5">
             {things.map((t) => (
-              <div key={t.what} role="group" aria-label={t.what} className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${t.row}, minmax(0, 1fr))` }}>
-                {t.items.map((i) => {
-                  const on = wearing(mine, i);
-                  return (
-                    <Tile key={i.label} label={i.label} on={on} onPick={() => put(on && i.off ? i.off : i.put)} shape={t.row > 5 ? "aspect-[5/4]" : "aspect-[8/7] landscape:aspect-[5/4]"} says={kind.id !== "shoes" || t.row < 6}>
-                      <Shot stage={stage} who={who} outfit={{ ...mine, ...i.put }} part={t.part} turn={kind.turn} />
-                    </Tile>
-                  );
-                })}
+              <div key={t.what} role="group" aria-label={t.what} className="flex min-w-0 items-stretch gap-2">
+                {t.toggle && (t.toggle.when?.(mine) ?? true) && <Switch t={t.toggle} on={wearing(mine, t.toggle)} num={who.num ?? "1"} onPick={put} />}
+                {t.cloth && t.items.length > 0 && (
+                  <Pieces row={t.row} name={t.what}>
+                    {t.items.map((i) => (
+                      <button key={i.label} type="button" aria-label={i.label} aria-pressed={wearing(mine, i)} onClick={() => put(i.put)} className={`overflow-hidden rounded-xl border border-foreground/25 ${t.row < 7 ? "aspect-square landscape:aspect-[5/4]" : "h-[2.75rem]"} ${wearing(mine, i) ? "ring-2 ring-foreground ring-offset-2 ring-offset-background" : ""}`}>
+                        <PrintTile id={i.art ?? "plain"} num={who.num ?? "1"} {...clothOf(mine, t.cloth!)} />
+                      </button>
+                    ))}
+                  </Pieces>
+                )}
+                {!t.cloth && t.items.length > 0 && (
+                  <Row row={t.row} swipe={!!t.swipe && t.items.length > t.row}>
+                    {t.items.map((i) => (
+                      <Tile key={i.label} label={i.label} on={wearing(mine, i)} onPick={() => put(i.put)} shape={t.row > 5 ? "aspect-[5/4]" : t.row > 3 ? "aspect-[5/4] landscape:aspect-[3/2]" : "aspect-[4/3] landscape:aspect-[2/1]"} says={!t.quiet}>
+                        <Shot stage={stage} who={who} outfit={{ ...mine, ...i.put }} part={t.part} turn={kind.turn} />
+                      </Tile>
+                    ))}
+                  </Row>
+                )}
               </div>
             ))}
             {colors.map((c) => (
-              <Palette key={c.of} c={c} has={tintOf(mine, c.of)} onPick={(hex) => put(dye(mine, c.of, hex))} />
+              <Palette key={c.of} c={c} slim={colors.length > 2} has={tintOf(mine, c.of)} onPick={(hex) => put(dye(mine, c.of, hex))} />
             ))}
           </div>
         )}
@@ -192,24 +204,83 @@ function Room({ onClose, children }: { onClose: () => void; children: ReactNode 
   );
 }
 
-/** All the colors, and in the first place what they are for, in the color it has now. */
-function Palette({ c, has, onPick }: { c: Colors; has: string; onPick: (hex: string) => void }) {
+/** Things side by side: all of them, or going on sideways with half of the next one showing. */
+function Row({ row, swipe, children }: { row: number; swipe: boolean; children: ReactNode }) {
+  return swipe ? (
+    <div className="grid min-w-0 flex-1 snap-x auto-cols-[calc((100%-var(--n)*.375rem)/(var(--n)+.5))] grid-flow-col gap-1.5 overflow-x-auto overscroll-x-contain rounded-2xl [scrollbar-width:none] *:snap-start" style={{ "--n": row } as CSSProperties}>
+      {children}
+    </div>
+  ) : (
+    <div className="grid min-w-0 flex-1 gap-1.5" style={{ gridTemplateColumns: `repeat(${row}, minmax(0, 1fr))` }}>
+      {children}
+    </div>
+  );
+}
+/** The colors a little piece of cloth is shown in: what it lies on, the trim, the third. */
+function clothOf(o: Outfit, of: "top" | "low" | "hat" | "shoe" | "print"): { a: string; b: string; c: string } {
+  const c = tintOf(o, "printC");
+  if (of === "low") return { a: o.lowA, b: o.lowB, c };
+  if (of === "hat") return { a: o.hatA, b: o.hatB, c };
+  if (of === "shoe") return { a: o.shoe, b: o.shoeB, c: tintOf(o, "shoeC2") };
+  return { a: o.topA, b: o.topB, c };
+}
+/** Little pieces of cloth: two rows that go on to the side, or a block of big ones. */
+function Pieces({ row, name, children }: { row: number; name: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current?.querySelector<HTMLElement>("[aria-pressed=true]");
+    if (box.current && el && row > 6) box.current.scrollLeft = el.offsetLeft - box.current.clientWidth / 2;
+  }, [row]);
+  return row > 6 ? (
+    <div ref={box} role="group" aria-label={name} className="relative grid min-w-0 flex-1 auto-cols-[2.75rem] grid-flow-col grid-rows-2 gap-1.5 overflow-x-auto overscroll-x-contain p-1 [mask-image:linear-gradient(to_right,black_calc(100%-1.6rem),transparent)] [scrollbar-width:none]">
+      {children}
+      <span className="w-4" aria-hidden />
+    </div>
+  ) : (
+    <div role="group" aria-label={name} className="grid min-w-0 flex-1 gap-1.5 p-1" style={{ gridTemplateColumns: `repeat(${row}, minmax(0, 1fr))` }}>
+      {children}
+    </div>
+  );
+}
+/** On or off, not one of a row: his number as it looks on a shirt, and a switch under it. */
+function Switch({ t, on, num, onPick }: { t: { label: string; put: Partial<Outfit>; off: Partial<Outfit> }; on: boolean; num: string; onPick: (change: Partial<Outfit>) => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={t.label} onClick={() => onPick(on ? t.off : t.put)} className="flex w-[3.6rem] shrink-0 flex-col items-center justify-center gap-1.5 border-r border-foreground/20 pr-2">
+      <span className={`font-display text-[1.7rem] leading-none ${on ? "" : "opacity-35"}`}>{num}</span>
+      <i className={`flex h-[1.35rem] w-10 items-center rounded-full p-0.5 ${on ? "justify-end bg-primary" : "justify-start bg-foreground/25"}`} aria-hidden>
+        <b className="h-[1.1rem] w-[1.1rem] rounded-full bg-white" />
+      </i>
+    </button>
+  );
+}
+
+/** All the colors, and in the first place what they are for, in the color it has now. Two rows upright, one sideways; they go on to the side. */
+function Palette({ c, has, slim, onPick }: { c: Colors; has: string; /** One row: there are three of them. */ slim: boolean; onPick: (hex: string) => void }) {
   // (The nearest one is marked when it's the same color to the eye: two whites are one white.)
   const near = SWATCHES.reduce((a, b) => (apart(b.hex, has) < apart(a.hex, has) ? b : a));
+  const row = useRef<HTMLDivElement>(null);
+  // (The one he wears is in sight when he comes to it.)
+  useEffect(() => {
+    const el = row.current?.querySelector<HTMLElement>("[aria-pressed=true]");
+    if (row.current && el) row.current.scrollLeft = el.offsetLeft - row.current.clientWidth / 2;
+  }, []);
   return (
-    <div role="group" aria-label={`${c.label} color`} className="grid grid-cols-8 gap-1.5">
-      <span className="flex h-10 min-w-0 flex-col items-center justify-center gap-1 text-[12px] font-bold leading-none" aria-hidden>
-        <i className="h-3.5 w-3.5 rounded-full border border-foreground/60" style={{ background: has }} />
+    <div role="group" aria-label={`${c.label} color`} className="flex min-w-0 items-center gap-1.5">
+      <span className="flex w-11 shrink-0 flex-col items-center justify-center gap-1 text-[12px] font-bold leading-none" aria-hidden>
+        <i className="h-4 w-4 rounded-full border border-foreground/60" style={{ background: has }} />
         {c.label}
       </span>
+      <div ref={row} className={`relative grid min-w-0 flex-1 auto-cols-[2.65rem] grid-flow-col gap-1.5 overflow-x-auto overscroll-x-contain p-1 [mask-image:linear-gradient(to_right,black_calc(100%-1.6rem),transparent)] [scrollbar-width:none] landscape:grid-rows-1 ${slim ? "" : "grid-rows-2"}`}>
       {SWATCHES.map((s) => {
         const on = s === near && apart(s.hex, has) < 24;
         return (
-          <button key={s.hex} type="button" aria-label={s.name} aria-pressed={on} onClick={() => onPick(s.hex)} className={`grid h-10 place-items-center rounded-xl border border-foreground/25 ${on ? "ring-2 ring-foreground ring-offset-2 ring-offset-background" : ""}`} style={{ background: s.hex }}>
+          <button key={s.hex} type="button" aria-label={s.name} aria-pressed={on} onClick={() => onPick(s.hex)} className={`grid h-[2.65rem] place-items-center rounded-xl border border-foreground/25 ${on ? "ring-2 ring-foreground ring-offset-2 ring-offset-background" : ""}`} style={{ background: s.hex }}>
             {on && <Check className="h-5 w-5" style={{ color: light(s.hex) ? "#0b0f17" : "#ffffff" }} aria-hidden />}
           </button>
         );
       })}
+        <span className="w-4" aria-hidden />
+      </div>
     </div>
   );
 }
@@ -302,7 +373,7 @@ function Tile({ label, on, onPick, shape, yours = false, says = true, children }
   return (
     <button type="button" aria-pressed={on} aria-label={label} onClick={onPick} className={`flex w-full min-w-0 flex-col overflow-hidden rounded-2xl ${on ? "bg-surface-2 ring-[3px] ring-inset ring-primary" : yours ? "bg-surface-2" : "bg-surface"}`}>
       <span className={`grid w-full place-items-center overflow-hidden ${shape}`}>{children}</span>
-      {says && <span className="w-full truncate px-0.5 pb-1.5 text-center text-[12.5px] font-bold leading-none">{label}</span>}
+      {says && <span className="w-full truncate px-0.5 pb-1.5 text-center text-[12px] font-bold leading-none tracking-[-0.01em]">{label}</span>}
     </button>
   );
 }

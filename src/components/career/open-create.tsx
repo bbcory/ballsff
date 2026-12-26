@@ -11,7 +11,6 @@ import { canSpend, openBody, openSpent, pointsLeft, rolesOf, scratch, spendFor, 
 import { moveSlots } from "@/lib/career/open-view";
 import { pieOf } from "@/lib/career/pie";
 import { POS_LONG } from "@/lib/career/stats";
-import { askConfirm } from "@/components/confirm-host";
 import { Page } from "@/components/rebuild/app/frame";
 import { openName } from "@/lib/career/open-names";
 import { Sheet } from "@/components/rebuild/app/sheet";
@@ -138,9 +137,11 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   const [ask, setAsk] = useState(false);
   const next = () => (step === "ratings" && canSpend(t, build) ? (haptic("light"), setAsk(true)) : go(OPEN_STEPS[OPEN_STEPS.indexOf(step) + 1]!));
   /** Somebody else in his place. With points of his own spent that is asked first: one stray tap must not cost him his player. */
-  const replace = async (as: string, then: () => void) => {
+  const [swap, setSwap] = useState<{ as: string; then: () => void } | null>(null);
+  const replace = (as: string, then: () => void) => {
     const his = openSpent(t, build.ceil, build.pie) > 0 && !(base && Object.keys(build.ceil).every((k) => build.ceil[k] === base.ceil[k]));
-    if (!his || (await askConfirm({ title: `Start over as ${as}?`, description: "Everything you built goes.", confirmLabel: "Start over", cancelLabel: "Keep him" }))) then();
+    if (his) setSwap({ as, then });
+    else then();
   };
   const start = () => {
     haptic("medium");
@@ -201,6 +202,20 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
       }
       fill={step !== "name"}
     >
+      {swap && (
+        <Sheet title={`Start over as ${swap.as}?`} onClose={() => setSwap(null)}>
+          <p className="cr-op-why">Everything you built goes.</p>
+          <div className="mt-3 grid gap-2">
+            {/* (The big one throws nothing away.) */}
+            <button type="button" className="rx-cta" onClick={() => (haptic("light"), setSwap(null))}>
+              Keep him
+            </button>
+            <button type="button" className="rx-alt" onClick={() => (haptic("light"), setSwap(null), swap.then())}>
+              Start over
+            </button>
+          </div>
+        </Sheet>
+      )}
       {left && (
         <Sheet title="Go on with him?" onClose={() => setLeft(null)}>
           <p className="cr-op-why">

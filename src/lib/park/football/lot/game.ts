@@ -8,11 +8,12 @@
  * The computer's team thinks with its own head (brain/), the same before every game and never by the score.
  */
 import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
-import { cpuQuarterback } from "@/lib/career/nfl/engine/down";
 import { botRun, botStep, cpuCarry, type PlayResult } from "@/lib/rebuild/play/sim";
 import type { Player } from "@/lib/rebuild/types";
 import { FootFree } from "../brain/free";
 import { footballCrew, footballLineup } from "../brain/men";
+import { cornerLine, receiverLine } from "./against";
+import { deuceThrows } from "./deuce";
 import { callLook, FootBrain, matters, mindOf } from "../brain/mind";
 import { FootPasser } from "../brain/passer";
 import { lineupOf, MEN, ParkDown, type ParkLook } from "../down";
@@ -37,8 +38,18 @@ export interface LotDown {
   look: ParkLook;
   /** In a line, what he is there to do. */
   task: string;
+  /** The man he is against this down: the one covering him, or the one he covers. Left out when he throws or guards the middle. */
+  against?: LotAgainst | undefined;
+  against1?: LotAgainst | undefined;
   /** A second person is in this down, one of the other five (`LotGame.other`): what he is in it. Left out, the computer's own five. */
   job1?: LotJob | undefined;
+}
+export interface LotAgainst {
+  id: string;
+  n: string;
+  j: string;
+  /** What he is, in a few words, from what he really has (lot/against.ts). */
+  line: string;
 }
 export interface LotLine {
   /** What happened, short. */
@@ -64,6 +75,8 @@ export interface LotKept {
   d: [string, [number, number]][];
   choosing: boolean;
   choosing1?: boolean;
+  rush?: [boolean, boolean];
+  seen?: [(-1 | 1)[], (-1 | 1)[]];
   last: LotLine | null;
   opened?: [boolean, boolean];
 }
@@ -82,6 +95,10 @@ export class LotGame {
   last: LotLine | null = null;
   /** A touchdown of his team's: 1 or 2 is still to be chosen (`tryFor`). */
   choosing = false;
+  /** Without the ball each seat covers a man he can see; true, he guards the middle and rushes after the count instead. */
+  readonly rush: [boolean, boolean] = [false, false];
+  /** Which way each seat's last breaks went as a receiver, newest first: the corner on him has seen them (rebuild/play/duel.ts). */
+  private seen: [(-1 | 1)[], (-1 | 1)[]] = [[], []];
   /** The same for the second person, after the other team's touchdown. */
   choosing1 = false;
   /** The second person is there for the next down (the door says so). Only read at the top of a down. */
@@ -118,7 +135,7 @@ export class LotGame {
 
   /** The game between downs, small and plain: the score and the spot, and what the computer's team remembers of what was called. */
   keep(): LotKept {
-    return this.top ?? { team: this.team.id, seed: this.raw, g: structuredClone(this.g), o: [...this.brain.o], d: [...this.brain.d], opened: [...this.opened], choosing: this.choosing, choosing1: this.choosing1, last: this.last };
+    return this.top ?? { team: this.team.id, seed: this.raw, g: structuredClone(this.g), o: [...this.brain.o], d: [...this.brain.d], opened: [...this.opened], rush: [...this.rush], seen: [[...this.seen[0]], [...this.seen[1]]], choosing: this.choosing, choosing1: this.choosing1, last: this.last };
   }
   /** A kept game, picked up at the top of the down it was kept at. */
   static from(k: LotKept, me?: Player, other?: Player): LotGame {
@@ -127,6 +144,8 @@ export class LotGame {
     for (const [key, v] of k.o) game.brain.o.set(key, [v[0], v[1]]);
     for (const [key, v] of k.d) game.brain.d.set(key, [v[0], v[1]]);
     [game.choosing, game.last, game.choosing1] = [k.choosing, k.last, !!k.choosing1];
+    if (k.rush) [game.rush[0], game.rush[1]] = k.rush;
+    if (k.seen) game.seen = [[...k.seen[0]], [...k.seen[1]]];
     game.opened = [!!k.opened?.[0], !!k.opened?.[1]];
     return game;
   }
@@ -168,20 +187,43 @@ export class LotGame {
     const [thrower, snapper, a, b] = mates as [Player, Player, Player, Player];
     const play = theirs ? (him ? playOf(call1?.play ?? "cross") : this.brain.call(g)) : playOf(call?.play ?? "cross");
     // A pitch goes to the last man of the five, and that is always him: with a pitch nobody "throws".
-    const mine = !theirs && play.id !== "pitch" && (call?.mine ?? true);
-    const look = theirs ? callLook(g, calls) : this.brain.cover(g);
+    // Two people: whoever has the ball is always the receiver and the other one covers exactly him, every down. Nobody throws to a computer.
+    const two = !!him;
+    const mine = !two && !theirs && play.id !== "pitch" && (call?.mine ?? true);
+    let look = theirs ? callLook(g, calls) : this.brain.cover(g);
+    // A person who covers a man has a man: no zone on a down where he does.
+    const covers = two || (theirs && !this.rush[0]);
+    if (covers && look === "zone") look = "man";
     if (look === "blitz") g.blitzed = true;
     // The down wants its men in order (down.ts `lineupOf`): who throws, who snaps (and rushes on defense), then three more, the runner last.
-    const us = theirs ? [thrower, me, snapper, a, b] : mine ? [me, snapper, thrower, a, b] : [thrower, snapper, a, b, me];
+    // (On defense the second of the five rushes and the third has their first receiver.)
+    // (The last of the five on defense has the last of the five on offense: with two people that is the pair.)
+    const us = theirs ? (two ? [thrower, snapper, a, b, me] : this.rush[0] ? [thrower, me, snapper, a, b] : [thrower, snapper, me, a, b]) : mine ? [me, snapper, thrower, a, b] : [thrower, snapper, a, b, me];
     const [t1, s1, a1, b1] = this.mates1 as [Player, Player, Player, Player];
-    const mine1 = !!him && theirs && play.id !== "pitch" && (call1?.mine ?? true);
-    const them = !him ? footballLineup(this.team, g.rules.men) : lineupOf(!theirs ? [t1, him, s1, a1, b1] : mine1 ? [him, s1, t1, a1, b1] : [t1, s1, a1, b1, him]);
+    const mine1 = false;
+    const them = !him ? footballLineup(this.team, g.rules.men) : lineupOf([t1, s1, a1, b1, him]);
     const lineups = [lineupOf(us), them] as const;
-    const down = new ParkDown({ off: lineups[theirs ? 1 : 0], def: lineups[theirs ? 0 : 1], play, look, men: g.rules.men, count: g.rules.count, los: g.yl, rng: makeRng(mixSeed(this.seed, `d${g.snaps}`)), heat: { o: g.heat[g.poss], d: g.heat[theirs ? 0 : 1] }, sits: sitsOn(g), easy: g.tryFor === 1 });
+    // A person who is the receiver on a pass has his man to beat, one on one. (Never the pitch: he is handed that.)
+    const meets = play.id === "pitch" ? null : !theirs && !mine ? ([me, 0] as const) : theirs && him && !mine1 ? ([him, 1] as const) : null;
+    // And a person who covers a man has that man to stop, one on one (the corner's side of the same thing).
+    const holds = covers ? (theirs ? me : him) : undefined;
+    // (Person against person: until the engine's one-on-one takes a person at both ends, the two play it as plain cover.)
+    const duel = two ? undefined : meets ? { me: meets[0].id, seen: this.seen[meets[1]] } : holds && play.id !== "pitch" ? { me: holds.id, seen: [], guard: true } : undefined;
+    const down = new ParkDown({ off: lineups[theirs ? 1 : 0], def: lineups[theirs ? 0 : 1], play, look, men: g.rules.men, count: g.rules.count, los: g.yl, rng: makeRng(mixSeed(this.seed, `d${g.snaps}`)), heat: { o: g.heat[g.poss], d: g.heat[theirs ? 0 : 1] }, sits: sitsOn(g), easy: g.tryFor === 1, duel });
     const { sim } = down;
     const job: LotJob = theirs ? "def" : mine ? "qb" : "skill";
-    // Whoever defends has the free man: him, or the computer team's own head.
-    sim.control(sim.at("d", MEN[g.rules.men].d[0]!).id);
+    // Whoever defends has one man of the five: a person his own (a corner, or the free man if he chose that), the computer's head the free man.
+    const guard = theirs ? me : him;
+    sim.control(guard && covers ? guard.id : sim.at("d", MEN[g.rules.men].d[0]!).id);
+    const facing = (p: Player | undefined, j: LotJob | undefined): LotAgainst | undefined => {
+      if (!p || !j || j === "qb") return undefined;
+      const mine = sim.byId.get(p.id);
+      // (In a zone nobody has him: it is the man standing nearest across from him, never the one who rushes.)
+      const near = () => sim.ents.filter((x) => x.side === "d" && x !== down.rusher && mine).sort((x, y) => Math.hypot(x.x - mine!.x, x.y - mine!.y) - Math.hypot(y.x - mine!.x, y.y - mine!.y))[0];
+      const foe = sim.oo?.me === p.id ? sim.byId.get(sim.oo.foe) : undefined;
+      const e = foe ?? (j === "def" ? sim.byId.get(mine?.man ?? "") : (sim.ents.find((x) => x.side === "d" && x.man === p.id) ?? near()));
+      return e ? { id: e.id, n: e.p.n, j: String(e.p.j), line: j === "def" ? receiverLine(e.p) : cornerLine(e.p) } : undefined;
+    };
     const job1: LotJob | undefined = !him ? undefined : !theirs ? "def" : mine1 ? "qb" : "skill";
     // One man a side may have his own moves on (the engine's `own`): the one who defends, when both are people.
     if (job === "skill") sim.takeOff(me.id, 0);
@@ -190,8 +232,10 @@ export class LotGame {
     else if (job1 === "def") sim.own(him!.id);
     this.passer = theirs && !him ? new FootPasser(this.brain.mind, this.brain.style, eyes, toGo(g), matters(g)) : null;
     this.free = theirs || him ? null : new FootFree(this.brain.mind, eyes);
-    const task = theirs ? (look === "blitz" ? "You're coming. Go and get him." : "Guard the middle. After two lights, go and get him.") : mine ? `${play.name}. Find the open man.` : TASK[play.id];
-    return (this.now = { down, job, theirs, play, look, task, job1 });
+    const [against, against1] = [facing(me, job), facing(him, job1)];
+    const versus = against ? `${against.n} ${against.j}. ${against.line}` : "";
+    const task = theirs ? (against ? `You have ${versus}` : look === "blitz" ? "You're coming. Go and get him." : "Guard the middle. After two lights, go and get him.") : against ? `${TASK[play.id]} On you: ${versus}` : mine ? `${play.name}. Find the open man.` : TASK[play.id];
+    return (this.now = { down, job, theirs, play, look, task, job1, against, against1 });
   }
 
   /** His five at the line while he chooses, for the picture only: nothing in the game moves or is used up. */
@@ -219,7 +263,7 @@ export class LotGame {
       const his = sim.carrier()?.id === who.id && sim.ball.held === who.id;
       const caught = sim.phase === "run" && sim.o.play.kind !== "run" && !sim.scramble && sim.ball.held !== sim.qb.id;
       if (caught && !his) cpuCarry(sim);
-      else if (sim.phase === "live" && job === "skill") cpuQuarterback(sim, sim.byId.get(who.id)!, KNOWN);
+      else if (sim.phase === "live" && job === "skill") deuceThrows(sim, sim.byId.get(who.id)!);
       else if (sim.phase === "run" && !his) (sim.o.play.kind !== "pass" ? botStep(sim) : botRun(sim));
     }
     d.down.step();
@@ -236,6 +280,8 @@ export class LotGame {
     const got = ["run", "pass", "sack"].includes(r.kind) ? Math.min(20, r.yards) : r.kind === "int" ? -10 : 0;
     this.brain.saw(d.theirs, d.play.id, d.look, got);
     const was = { score: [...g.score], poss: g.poss, down: g.down, over: g.over, tryFor: g.tryFor };
+    const k = sim.oo?.me === this.me.id ? 0 : sim.oo && sim.oo.me === this.other?.id ? 1 : -1;
+    if (k >= 0 && sim.oo) this.seen[k as 0 | 1] = [...sim.oo.breaks.slice(0, 4), ...this.seen[k as 0 | 1]].slice(0, 8) as (-1 | 1)[];
     const td = applyFoot(g, r, d.down.threw);
     if (td && d.theirs && !d.job1) chooseTry(g, this.brain.tryFor(g, g.score[1] - g.score[0]));
     this.choosing = td && !d.theirs;

@@ -3,26 +3,33 @@
  * at once, so a thing is two taps away: its kind, and itself.
  */
 import { SHOE_WAYS } from "./closet-colors";
-import { PRINT_COLORS, PRINT_THINGS } from "./closet-prints";
 import type { Part } from "./squad-stage-view";
+import { type Art, LEGS, NUMBERS, PRINTS, SHADES, SHOES as SHOE_LOOKS, TILES } from "@/components/park/clothes/art";
 import { apart } from "@/components/park/clothes/mine";
-import type { Outfit } from "@/components/park/clothes/wear";
+import { closed, type Outfit } from "@/components/park/clothes/wear";
 
 export interface Item {
   label: string;
   /** What changes when you put it on. */
   put: Partial<Outfit>;
-  /** Tapped again it comes off: a number, for instance. */
-  off?: Partial<Outfit>;
+  /** Shown flat, as a little piece of the cloth: which drawing or pattern (print-tile.tsx). */
+  art?: string;
   when?: (o: Outfit) => boolean;
 }
-export type ColorField = "topA" | "topB" | "lowA" | "lowB" | "hatA" | "hatB" | "shoe" | "shoeB" | "sole" | "bandC" | "glassC" | "wristC" | "sleeveC" | "bagC";
+export type ColorField = "topA" | "topB" | "lowA" | "lowB" | "hatA" | "hatB" | "shoe" | "shoeB" | "sole" | "bandC" | "glassC" | "wristC" | "sleeveC" | "bagC" | "gloveC" | "printC" | "shoeC2";
 export interface Things {
   /** What these are, for somebody who can't see them. */
   what: string;
   items: readonly Item[];
-  /** How many in a row. */
+  /** How many in a row. More than that (`swipe`) go on sideways, half of the next one showing. */
   row: number;
+  swipe?: boolean;
+  /** Something to turn on or off that belongs to them, set apart in front: his number. */
+  toggle?: Item & { off: Partial<Outfit> };
+  /** Little flat pieces, in the colors of this. Two rows that go on sideways, or six in a row for the big drawings. */
+  cloth?: "top" | "low" | "hat" | "shoe" | "print";
+  /** Told by their pictures alone. */
+  quiet?: boolean;
   /** Where their pictures are taken from. */
   part: Part;
   when?: (o: Outfit) => boolean;
@@ -32,7 +39,7 @@ export interface Colors {
   of: ColorField;
   when?: (o: Outfit) => boolean;
 }
-export type KindId = "fits" | "tops" | "pants" | "shoes" | "hats" | "prints" | "face" | "chains" | "arms" | "bags";
+export type KindId = "fits" | "tops" | "pants" | "shoes" | "hats" | "front" | "back" | "face" | "chains" | "arms" | "bags";
 export interface Kind {
   id: KindId;
   label: string;
@@ -43,10 +50,24 @@ export interface Kind {
   colors: readonly Colors[];
 }
 /** Bare arms. */
-const arms = (o: Outfit) => o.top === "tee" || o.top === "tank" || o.top === "vest";
+const arms = (o: Outfit) => o.top === "tee" || o.top === "polo" || o.top === "tank" || o.top === "vest";
 /** Takes a pattern: a jacket and a vest are cut from their two colors. */
-const soft = (o: Outfit) => o.top !== "jacket" && o.top !== "vest";
+const soft = (o: Outfit) => o.top !== "jacket" && !closed(o.top);
+const has = (v: string | undefined) => !!v && v !== "none";
+/** Every one of a list of drawings or patterns, and nothing first. */
+const every = (k: "lowX" | "hatX" | "hatF" | "shoeX", l: readonly Art[]): Item[] => [{ label: "None", put: { [k]: "none" }, art: "plain" }, ...l.map((x) => ({ label: x.label, put: { [k]: x.v }, art: x.v }))];
+/** A pattern on a top is one of the first five or one of art.ts, never both. */
+const TOP_PATTERNS: Item[] = [
+  { label: "Plain", put: { topP: "plain", topX: "none" }, art: "plain" },
+  ...([["Halves", "block"], ["Stripes", "stripes"], ["Slash", "slash"], ["Clouds", "patches"]] as const).map(([label, topP]) => ({ label, put: { topP, topX: "none" }, art: topP, when: soft })),
+  ...[...SHADES, ...TILES].map((x) => ({ label: x.label, put: { topP: "plain" as const, topX: x.v }, art: x.v })),
+];
+/** On his chest or his back there is a drawing or his number. */
+const drawings = (k: "front" | "back"): Item[] => [{ label: "None", put: { [k]: "none" }, art: "plain" }, ...PRINTS.map((x) => ({ label: x.label, put: { [k]: x.v, number: false }, art: x.v }))];
+const numbered = (o: Outfit) => o.top !== "hoodie" && o.top !== "zipped";
 const hatted = (o: Outfit) => o.hat !== "none";
+/** Has cloth to print on. */
+const covers = (o: Outfit) => hatted(o) && o.hat !== "phones";
 const banded = (o: Outfit) => !hatted(o) && (o.band ?? "none") !== "none";
 const sides = (of: "wrist" | "sleeve"): Item[] => (["none", "left", "right", "both"] as const).map((v) => ({ label: `${v === "none" ? "No" : v === "both" ? "Both" : v === "left" ? "Left" : "Right"} ${of === "wrist" ? "band" : "sleeve"}${v === "both" ? "s" : ""}`, put: { [of]: v } }));
 export const KINDS: readonly Kind[] = [
@@ -54,64 +75,81 @@ export const KINDS: readonly Kind[] = [
   {
     id: "tops", label: "Tops", part: "top",
     things: [
-      { what: "Tops", row: 5, part: "top", items: [{ label: "T-shirt", put: { top: "tee" } }, { label: "Tank", put: { top: "tank" } }, { label: "Hoodie", put: { top: "hoodie" } }, { label: "Jacket", put: { top: "jacket" } }, { label: "Vest", put: { top: "vest" } }] },
-      { what: "Pattern and number", row: 6, part: "chest", items: [...([["Plain", "plain"], ["Halves", "block"], ["Stripes", "stripes"], ["Slash", "slash"], ["Patches", "patches"]] as const).map(([label, topP]) => ({ label, put: { topP }, when: soft })), { label: "Number", put: { number: true }, off: { number: false }, when: (o) => o.top !== "hoodie" }] },
+      { what: "Tops", row: 5, part: "top", items: [{ label: "T-shirt", put: { top: "tee" } }, { label: "Long", put: { top: "ltee" } }, { label: "Tank", put: { top: "tank" } }, { label: "Polo", put: { top: "polo" } }, { label: "Hoodie", put: { top: "hoodie" } }, { label: "Open", put: { top: "zipped" } }, { label: "Jacket", put: { top: "jacket" } }, { label: "Puffer", put: { top: "puffer" } }, { label: "Vest", put: { top: "vest" } }] },
+      { what: "Pattern", row: 7, cloth: "top", part: "chest", items: TOP_PATTERNS },
     ],
-    colors: [{ label: "Main", of: "topA" }, { label: "Trim", of: "topB" }],
+    colors: [{ label: "Main", of: "topA" }, { label: "Trim", of: "topB" }, { label: "Third", of: "printC", when: (o) => has(o.topX) && !["fade", "split", "bars"].includes(o.topX!) }],
   },
   {
     id: "pants", label: "Pants", part: "legs",
-    things: [{ what: "Pants", row: 4, part: "legs", items: [{ label: "Shorts", put: { low: "shorts" } }, { label: "Long", put: { low: "longs" } }, { label: "Joggers", put: { low: "joggers" } }, { label: "Jeans", put: { low: "jeans" } }] }],
-    colors: [{ label: "Main", of: "lowA" }, { label: "Trim", of: "lowB" }],
+    things: [{ what: "Pants", row: 6, part: "legs", items: [{ label: "Shorts", put: { low: "shorts" } }, { label: "Long", put: { low: "longs" } }, { label: "Joggers", put: { low: "joggers" } }, { label: "Jeans", put: { low: "jeans" } }, { label: "Track", put: { low: "track" } }, { label: "Cargo", put: { low: "cargo" } }] },
+      { what: "Pattern", row: 7, cloth: "low", part: "legs", items: every("lowX", [...LEGS, ...TILES]) }],
+    colors: [{ label: "Main", of: "lowA" }, { label: "Trim", of: "lowB" }, { label: "Third", of: "printC", when: (o) => has(o.lowX) && !LEGS.some((x) => x.v === o.lowX) }],
   },
   {
     id: "shoes", label: "Shoes", part: "shoes", turn: 0.75,
     things: [
-      { what: "Shoes", row: 4, part: "feet", items: [{ label: "Classic", put: { shoes: "plain" } }, { label: "Runner", put: { shoes: "runner" } }, { label: "High-top", put: { shoes: "hightop" } }, { label: "Boots", put: { shoes: "boots" } }] },
-      { what: "Colors that go together", row: 6, part: "feet", items: SHOE_WAYS.map(({ name, ...put }) => ({ label: name, put })) },
+      { what: "Shoes", row: 6, part: "feet", items: [{ label: "Classic", put: { shoes: "plain" } }, { label: "Runner", put: { shoes: "runner" } }, { label: "Low", put: { shoes: "court" } }, { label: "High-top", put: { shoes: "hightop" } }, { label: "Boots", put: { shoes: "boots" } }, { label: "Slides", put: { shoes: "slides" } }] },
+      { what: "Colors that go together", row: 6, swipe: true, quiet: true, part: "feet", items: SHOE_WAYS.map(({ name, ...put }) => ({ label: name, put })) },
+      { what: "Pattern", row: 7, cloth: "shoe", part: "feet", when: (o) => (o.shoes ?? "plain") !== "plain", items: every("shoeX", [...SHOE_LOOKS, ...TILES]) },
       { what: "Socks", row: 4, part: "calves", when: (o) => o.low === "shorts", items: [{ label: "Short", put: { socks: "low" } }, { label: "White", put: { socks: "high", sockC: "#f4f4f2" } }, { label: "Black", put: { socks: "high", sockC: "#1b1e26" } }, { label: "Red", put: { socks: "high", sockC: "#c22f2f" } }] },
     ],
-    colors: [{ label: "Main", of: "shoe" }, { label: "Trim", of: "shoeB" }],
+    colors: [{ label: "Main", of: "shoe" }, { label: "Trim", of: "shoeB" }, { label: "Third", of: "shoeC2", when: (o) => has(o.shoeX) && (o.shoes ?? "plain") !== "plain" }],
   },
   {
     id: "hats", label: "Hats", part: "head",
-    things: [{
-      what: "Hats and headbands", row: 5, part: "head",
+    things: [
+      {
+      what: "Hats and headbands", row: 6, part: "head",
       items: [
         { label: "None", put: { hat: "none", band: "none" } }, { label: "Cap", put: { hat: "cap" } }, { label: "Backward", put: { hat: "capback" } }, { label: "Beanie", put: { hat: "beanie" } }, { label: "Bucket", put: { hat: "bucket" } },
-        { label: "Wrap", put: { hat: "wrap" } }, { label: "Phones", put: { hat: "phones" } }, { label: "Wide", put: { hat: "none", band: "wide" } }, { label: "Thin", put: { hat: "none", band: "thin" } }, { label: "Tied", put: { hat: "none", band: "tie" } },
+        { label: "Durag", put: { hat: "wrap" } }, { label: "Bandana", put: { hat: "bandana" } }, { label: "Phones", put: { hat: "phones" } }, { label: "Wide", put: { hat: "none", band: "wide" } }, { label: "Thin", put: { hat: "none", band: "thin" } }, { label: "Tied", put: { hat: "none", band: "tie" } },
       ],
-    }],
-    colors: [{ label: "Main", of: "hatA", when: hatted }, { label: "Trim", of: "hatB", when: hatted }, { label: "Band", of: "bandC", when: banded }],
+    },
+      { what: "On the front of it", row: 7, cloth: "print", part: "head", when: covers, items: every("hatF", PRINTS) },
+      { what: "Pattern", row: 7, cloth: "hat", part: "head", when: covers, items: every("hatX", TILES) },
+    ],
+    colors: [{ label: "Main", of: "hatA", when: hatted }, { label: "Trim", of: "hatB", when: hatted }, { label: "Print", of: "printC", when: (o) => covers(o) && (has(o.hatF) || has(o.hatX)) }, { label: "Band", of: "bandC", when: banded }],
   },
-  // (Drawings and patterns for all of it: only once there are some.)
-  ...(PRINT_THINGS.length ? [{ id: "prints", label: "Prints", part: "top", things: PRINT_THINGS, colors: PRINT_COLORS } as const] : []),
   {
     id: "face", label: "Face", part: "head",
     things: [{ what: "Glasses", row: 5, part: "head", items: [{ label: "None", put: { glasses: "none" } }, { label: "Round", put: { glasses: "round" } }, { label: "Square", put: { glasses: "square" } }, { label: "Shades", put: { glasses: "shades" } }, { label: "Visor", put: { glasses: "visor" } }] }],
     colors: [{ label: "Frame", of: "glassC", when: (o) => (o.glasses ?? "none") !== "none" }],
   },
   {
+    id: "front", label: "Front", part: "top",
+    things: [
+      { what: "Number", row: 5, cloth: "print", part: "chest", when: numbered, toggle: { label: "Number", put: { number: true, front: "none", back: "none" }, off: { number: false } }, items: NUMBERS.map((x) => ({ label: x.label, put: { number: true, numX: x.v, front: "none", back: "none" }, art: `num-${x.v}` })) },
+      { what: "Drawings", row: 6, cloth: "print", part: "chest", items: drawings("front") },
+    ],
+    colors: [{ label: "Print", of: "printC" }, { label: "Trim", of: "topB" }],
+  },
+  {
+    id: "back", label: "Back", part: "top", turn: 3.1,
+    things: [{ what: "Drawings", row: 6, cloth: "print", part: "chest", items: drawings("back") }],
+    colors: [{ label: "Print", of: "printC" }, { label: "Trim", of: "topB" }],
+  },
+  {
     id: "chains", label: "Chains", part: "top",
-    // (A vest is closed up to his chin: a chain would be under it.)
-    things: [{ what: "Chains", row: 3, part: "chest", when: (o) => o.top !== "vest", items: [{ label: "None", put: { chain: "none" } }, { label: "Gold", put: { chain: "gold" } }, { label: "Silver", put: { chain: "silver" } }] }],
+    // (A vest and a puffer are closed up to his chin: a chain would be under it.)
+    things: [{ what: "Chains", row: 3, part: "chest", when: (o) => !closed(o.top), items: [{ label: "None", put: { chain: "none" } }, { label: "Gold", put: { chain: "gold" } }, { label: "Silver", put: { chain: "silver" } }] }],
     colors: [],
   },
   {
     id: "arms", label: "Arms", part: "arms",
-    things: [{ what: "Arm sleeves", row: 4, part: "arms", when: arms, items: sides("sleeve") }, { what: "Wristbands", row: 4, part: "arms", when: arms, items: sides("wrist") }],
-    colors: [{ label: "Sleeve", of: "sleeveC", when: (o) => arms(o) && (o.sleeve ?? "none") !== "none" }, { label: "Band", of: "wristC", when: (o) => arms(o) && (o.wrist ?? "none") !== "none" }],
+    things: [{ what: "Arm sleeves", row: 4, part: "arms", when: arms, items: sides("sleeve") }, { what: "Wristbands", row: 4, part: "hands", when: arms, items: sides("wrist") }, { what: "Gloves", row: 4, part: "hands", items: [{ label: "No gloves", put: { gloves: "none" } }, { label: "Gloves", put: { gloves: "both" } }] }],
+    colors: [{ label: "Sleeve", of: "sleeveC", when: (o) => arms(o) && (o.sleeve ?? "none") !== "none" }, { label: "Band", of: "wristC", when: (o) => arms(o) && (o.wrist ?? "none") !== "none" }, { label: "Gloves", of: "gloveC", when: (o) => o.gloves === "both" }],
   },
   {
     id: "bags", label: "Bags", part: "top", turn: 2.7,
-    things: [{ what: "Bags", row: 3, part: "top", when: (o) => o.top !== "vest", items: [{ label: "None", put: { bag: "none" } }, { label: "Shoulder", put: { bag: "yes" } }] }],
-    colors: [{ label: "Bag", of: "bagC", when: (o) => o.top !== "vest" && o.bag === "yes" }],
+    things: [{ what: "Bags", row: 3, part: "top", when: (o) => !closed(o.top), items: [{ label: "None", put: { bag: "none" } }, { label: "Shoulder", put: { bag: "yes" } }] }],
+    colors: [{ label: "Bag", of: "bagC", when: (o) => !closed(o.top) && o.bag === "yes" }],
   },
 ];
 /** Why a kind has nothing to pick right now. */
-export const WHY_EMPTY: Partial<Record<KindId, string>> = { chains: "Not with a vest", arms: "Only with bare arms", bags: "Not with a vest" };
+export const WHY_EMPTY: Partial<Record<KindId, string>> = { chains: "Not with a zip up to his chin", arms: "Only with bare arms", bags: "Not with a zip up to his chin" };
 /** What an outfit has when it doesn't say. */
-const PLAIN: Partial<Outfit> = { shoes: "plain", band: "none", glasses: "none", chain: "none", wrist: "none", socks: "low", sockC: "#f4f4f2", sleeve: "none", bag: "none", number: false };
+const PLAIN: Partial<Outfit> = { shoes: "plain", band: "none", glasses: "none", chain: "none", wrist: "none", socks: "low", sockC: "#f4f4f2", sleeve: "none", gloves: "none", bag: "none", number: false, numX: "solid", front: "none", back: "none", topX: "none", lowX: "none", hatF: "none", hatX: "none", shoeX: "none" };
 export const wearing = (o: Outfit, i: Item): boolean =>
   Object.entries(i.put).every(([k, v]) => {
     const has = o[k as keyof Outfit] ?? PLAIN[k as keyof Outfit];
@@ -125,4 +163,4 @@ export function dye(o: Outfit, of: ColorField, hex: string): Partial<Outfit> {
   const other = pair && (pair[0] === of ? pair[1] : pair[0]);
   return { [of]: hex, ...(other && apart(tintOf(o, other), hex) < 24 ? { [other]: tintOf(o, of) } : {}) };
 }
-export const tintOf = (o: Outfit, of: ColorField): string => o[of] ?? (of === "bandC" || of === "wristC" || of === "sleeveC" ? o.topB : of === "bagC" ? "#1b1e26" : "#15171c");
+export const tintOf = (o: Outfit, of: ColorField): string => o[of] ?? (of === "bandC" || of === "wristC" || of === "gloveC" || of === "sleeveC" || of === "printC" ? o.topB : of === "shoeC2" ? (o.printC ?? o.topA) : of === "bagC" ? "#1b1e26" : "#15171c");
