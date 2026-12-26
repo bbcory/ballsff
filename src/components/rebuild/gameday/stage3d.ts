@@ -874,6 +874,16 @@ export class Rig {
     // (Arcade: as quick as the shape he lay in is let go of (Athlete.play), or for a moment he is half standing: his hips hopped off the grass.)
     this.show(after === "afUp2" ? after : face ? (glad ? "clFlat" : quick ? "upQuick" : "upFront") : (after ?? "upBack"), { ground: { x, y, face: heading }, in: heap ? 0.24 : arcadeFootball() ? 0.12 : 0.32, out: 0.3, speed: speed * (quick ? 1 : 0.95 + (this.seed % 7) * 0.04) });
   }
+  /** Free football: getting up he is where he lay, and by the rules he may be on his way already. He goes on from where he is seen, and makes up the rest running. */
+  private behind: { x: number; y: number } | null = null;
+  goOn(e: Ent) {
+    if (!this.ath || !this.own?.ground) return;
+    const { x, y } = this.lies(), b = { x: x - this.nx - e.x, y: y - this.ny - e.y };
+    [this.px, this.py] = [x - this.nx, y - this.ny];
+    this.behind = b;
+    this.own.ground = null;
+    this.quit(0.16);
+  }
   /** Where his chest is (scene). */
   chest(out: THREE.Vector3) {
     return this.ath!.bones[BI.chest]!.getWorldPosition(out);
@@ -930,7 +940,14 @@ export class Rig {
       [mvx, mvy] = [c.vx + gx, c.vy + gy];
     } else if (this.coast) this.coast = null;
     const rest = this.rest;
-    const [ex, ey] = [e.x + (rest?.x ?? 0), e.y + (rest?.y ?? 0)];
+    let [ex, ey] = [e.x + (rest?.x ?? 0), e.y + (rest?.y ?? 0)];
+    if (this.behind && dt > 0) {
+      // (Soon there, but never quicker than a man gets away: CATCHES yards a second more than he runs.)
+      const b = this.behind, far = Math.hypot(b.x, b.y), by = Math.min(far, Math.min(CATCHES, 1.5 + far * 5) * dt), q = far > 0.02 ? 1 - by / far : 0;
+      [mvx, mvy] = [mvx - (b.x * (1 - q)) / dt, mvy - (b.y * (1 - q)) / dt];
+      this.behind = q ? { x: b.x * q, y: b.y * q } : null;
+      [ex, ey] = [ex + b.x * q, ey + b.y * q];
+    }
     // (Tight: he is drawn where he is, not a picture behind it.)
     const near = this.airy && this.taut && Math.hypot(ex - this.px, ey - this.py) < 1.2 ? 1 : k;
     let nx = ease(this.px, ex + (this.coast?.x ?? 0), near);
@@ -2246,6 +2263,8 @@ class Sparks {
 
 /** What free football is played with. */
 const AIR_PACKS = ["nfl-air", "nfl-catches", "nfl-dive", "nfl-land", "nfl-two", "nfl-defend", "nfl-coverage", "nfl-cut", "nfl-high"] as const;
+/** What a man who was still getting up makes up on the rules, yards a second. */
+const CATCHES = 7;
 /** Those of ONE ON ONE (feels B and C): mossed, brought down, over the line. In A nobody asks for them. */
 const ONE_PACKS = ["nfl-moss", "nfl-tackles", "nfl-over", "nfl-stars"] as const;
 export class Stage {
@@ -2992,7 +3011,8 @@ export class Stage {
     if (m && /^ad(Side|Back)$/.test(r.doing) && m.down < 0.45 && r.through > 0.4) r.rise(true, e, 1.6);
     // (ONE ON ONE, feels B and C.)
     else if ((w.feel ?? "A") !== "A") {
-      if (m && r.doing.startsWith("moss") && !m.leap && m.down < 0.45 && r.through > 0.4) r.rise(true, e, 2.8);
+      if (/^up(Quick|Back)$/.test(r.doing) && (r.through > 0.88 || (r.through > 0.5 && e.pose !== "down" && Math.hypot(e.vx, e.vy) > 1))) r.goOn(e);
+      if (m && r.doing.startsWith("moss") && !m.leap && m.down < 0.62 && r.through > 0.4) r.rise(true, e, 2.8);
       // (After a tackle by the time since: he is on his feet as the next ball may come, run-after.ts.)
       else if (m && r.doing.startsWith("tk") && w.t - this.fellAt > LIES + (r.doing.endsWith("b") ? AFTER_HIM : 0)) r.rise(true, e, /^tk(Side3|Swing|Side1|Front)/.test(r.doing) && !r.doing.endsWith("b") ? 2.4 : 1.6, undefined, false, /^tk(Trip|Back1|Over|Fwd)$/.test(r.doing));
       // (Mossed, and the next ball is another corner's: he gets up in his own time.)
