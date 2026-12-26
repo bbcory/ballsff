@@ -219,3 +219,37 @@ Limits to stay under (the arcade stadium, same page, 844x390 at 2x, 22 players):
 here. All three roughs are over on triangles, all of it people: a finished field has detailed people only in the row
 nearest the sideline and far fewer of them. Not done in any rough: goalposts, a board, anything answering a touchdown,
 the lighter build, the upright view, the near end behind the camera (the touchdown shot turns round and looks at it).
+
+## The Lot (football, Dec 25 late night): built, on today's game
+`src/components/park/fields/lot.ts`. Built from two numbers, the field's length between the goal lines and its width
+in yards (`FieldSize`), so the shops, cars and ropes stand the same distance from a short Park field as from today's
+hundred yards. It lays its own ground (the arena's is hidden with the stands): blacktop painted on a canvas with the
+weekday parking bays and arrows showing through, oil, tar, puddles in the paint's see-through, the field sprayed over
+it and the two squads' names in the end zones (repainted when the kit changes). Six floodlights make warm pools that
+run together down the middle, dark beyond. People stand in twos to fours at ropes three yards off the sideline and sit
+on the hoods and roofs of the cars nosed in behind; a knot stands behind each end line. Far end: a road on legs and the
+town. Near end (the touchdown shot turns and looks at it): a yard wall with bulbs, a food truck, more lit fronts.
+A board stands right of the middle at the far end, with a twin at the near end for when the camera looks the other way.
+
+Three answers: a touchdown (`td`) flashes every car's headlights and the floods and has the people up; a big hit
+(`sack`, `truck`, `ko:`) jolts the lights; a squad on fire (`fire:`) turns the pools to embers for ten seconds.
+
+Still a wrapper round today's arena (`fieldArena` in field-scene.ts hides the stadium and passes on what the game
+says): it plays today's football untouched, but the stadium is still built behind it. Its own arena is the next step.
+
+Numbers (football bench, 844x390 at 2x, 22 players; the stadium is 96 draws, 412k triangles, 6.5 ms; stepped all the
+way down 71 draws, 294k):
+| Field | Draws | Triangles |
+|---|---|---|
+| 50 by 40 yards (Park) | 97 | 392k |
+| 60 by 36 | 97 | 421k |
+| 100 by 40 (today's game) | 97 | 447k |
+| 50 by 40, lighter build, stepped all the way down | 68 | 156k (3.3 ms) |
+One draw over the stadium at every size and over on triangles at 60 and 100, with 22 players on it. Park football has
+10 to 14, which takes off more than that; it has not been measured with fewer, because today's game has 22.
+
+Not there: the score and the downs on the board (the place is never told them: it shows the place's name and every
+call; it needs a call from the game, as basketball's `setScore`), goalposts (a painted square marks where they go), the
+dust a hit throws up is still the stadium's grass green, and the yard numbers lie on their sides.
+On the bench, edits to this folder are not seen until `http://127.0.0.1:5334/fresh` is opened: its watcher skips
+anything under `places/`.

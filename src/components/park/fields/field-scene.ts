@@ -9,6 +9,8 @@
  * In those feet the sidelines are x = ±60, the goal lines z = 0 and z = -300, the end lines z = 30 and z = -330.
  */
 import * as THREE from "three";
+import type { Kit } from "@/components/rebuild/gameday/draw";
+import { make as lotMake } from "./lot";
 import {
   at,
   Baker,
@@ -25,7 +27,6 @@ import {
   solid,
   TAU,
   type Keep,
-  type Lamp,
   type Person,
 } from "../courts/kit";
 
@@ -49,13 +50,36 @@ export const FIELDS: Record<FieldId, { name: string; line: string; hour: string 
   },
 };
 
+/** The field a place is built round, in yards: between the goal lines, and across. */
+export interface FieldSize {
+  len: number;
+  wid: number;
+}
+/** What a finished place hands back: how it is told things. A rough hands back nothing. */
+export interface FieldPlace {
+  people?: People;
+  /** It has laid its own ground: the arena's is put out of sight with the stands. */
+  ownGround?: boolean;
+  setKit?(kit: Kit): void;
+  celebrate?(text: string, color: string): void;
+  event?(ev: string): void;
+  tick?(clock: number, hype: number): void;
+  noAir?(): void;
+  thin?(part: number): void;
+}
 interface Look {
-  /** The field's two tones, and what lies round it. */
+  /** The field's two tones, and what lies round it (for a place that keeps the arena's ground). */
   grassA: string;
   grassB: string;
   walk: string;
   fog: [string, number, number];
-  build(g: THREE.Group, keep: Keep, t: { value: number }): void;
+  make(
+    g: THREE.Group,
+    keep: Keep,
+    t: { value: number },
+    size: FieldSize,
+    lite: boolean,
+  ): FieldPlace | void;
 }
 
 type Box = (
@@ -121,17 +145,6 @@ function sideline(
   return all;
 }
 
-/** A car at a curb: fat, rounded, tail lights on. */
-function car(box: Box, hard: Mass, lamp: Mass, x: number, z: number, paint: string, long = 15) {
-  box(hard, 6.4, 2.6, long, col(paint), x, 2.3, z, { r: 0.7 });
-  box(hard, 5.8, 2.1, long * 0.52, mixed(col(paint), col("#ffffff"), 0.08), x, 4.5, z + 0.6, {
-    r: 0.7,
-  });
-  box(hard, 6.6, 0.6, long + 0.4, col("#141428"), x, 1.15, z, { r: 0.25 });
-  for (const dx of [-2.3, 2.3])
-    box(lamp, 1.1, 0.5, 0.16, col("#ff3a30"), x + dx, 2.9, z + long / 2, { glow: true });
-}
-
 /** A palm: fat rings up a leaning trunk and a crown of drooping fronds. */
 function palm(
   m: Mass,
@@ -176,207 +189,6 @@ function palm(
       );
     }
   }
-}
-
-// ── the Lot ─────────────────────────────────────────────────────────────────
-
-const NIGHT_HAZE = col("#2a1f52");
-function lot(g: THREE.Group, keep: Keep, t: { value: number }) {
-  const floods: [number, number, number][] = [];
-  for (const s of [-1, 1]) for (const z of [10, -150, -310]) floods.push([s * 88, 62, z]);
-  const lamps: Lamp[] = floods.map((f) => ({
-    at: f,
-    c: col("#ffe0b0").multiplyScalar(1.5),
-    r: 60,
-  }));
-  for (const s of [-1, 1])
-    for (let z = 40; z > -360; z -= 60)
-      lamps.push({ at: [s * 132, 7, z], c: col("#ffb060").multiplyScalar(0.9), r: 26 });
-  const bk = new Baker({
-    shade: col("#12122c"),
-    top: col("#0c0c22"),
-    lamps,
-    haze: NIGHT_HAZE.clone().multiplyScalar(0.55),
-    thick: 0.0022,
-    clear: 240,
-    mid: [0, -150],
-  });
-  const box = boxer(bk);
-  const hard = new Mass();
-  const lamp = new Mass();
-  const rnd = roll(17);
-  const steel = col("#59607e");
-  // More blacktop all round, a pavement down each side, and the fence between the field and it.
-  floor(hard, -900, 500, 900, -1200, -0.35, col("#14152a"));
-  for (const s of [-1, 1]) {
-    floor(hard, s * 96, 80, s * 122, -380, 0.04, col("#34364e"), col("#2a2c44"));
-    for (let z = 40; z >= -340; z -= 30) box(hard, 0.5, 12, 0.5, steel, s * 84, 6, z);
-    for (const y of [12, 6.2, 0.5]) box(hard, 0.3, 0.3, 380, steel, s * 84, y, -150);
-    // Cars at the curb, a row of shops with their windows lit and a sign each, flats over them.
-    const paints = ["#d8d2c2", "#b23a48", "#2f6f6a", "#4a4a7a", "#8a8298", "#3a6a8a"];
-    for (let z = 20, i = 0; z > -330; z -= 34, i++)
-      if (i % 3 !== 1)
-        car(box, hard, lamp, s * 128, z, paints[(i + (s > 0 ? 2 : 0)) % 6]!, i % 2 ? 15 : 13);
-    for (let i = 0; i < 8; i++) {
-      const z = 70 - i * 60;
-      const tall = 46 + ((i * 7 + (s > 0 ? 3 : 0)) % 4) * 16;
-      const wall = col(["#3b2a3f", "#2d2f4f", "#44313a", "#262a45"][(i + (s > 0 ? 1 : 0)) % 4]!);
-      box(hard, 70, tall, 58, wall, s * 190, tall / 2, z, { r: 0.4 });
-      const face = s * 154.6;
-      // The shop: a wide warm window, an awning, its sign.
-      box(lamp, 0.3, 8, 40, col(i % 3 ? "#ffd28a" : "#fff0c4"), face, 5.4, z, { glow: true });
-      box(
-        hard,
-        3.4,
-        0.4,
-        46,
-        col(["#b23a48", "#2f6f8a", "#e0a03a", "#3f7f6a"][i % 4]!),
-        face - s * 1.6,
-        10.2,
-        z,
-        { rx: 0 },
-      );
-      const neon = col(
-        ["#3ff0e0", "#ff4fa8", "#ffb52e", "#7d6bff", "#5dff7a"][(i + (s > 0 ? 2 : 0)) % 5]!,
-      );
-      box(lamp, 0.3, 2.6, 26, neon, face, 13.4, z, { glow: true });
-      // Windows above, some of them lit.
-      for (let f = 0; f < Math.floor((tall - 18) / 11); f++)
-        for (let w = 0; w < 5; w++)
-          if (rnd() < 0.34)
-            box(
-              lamp,
-              0.3,
-              5,
-              5.4,
-              col(rnd() < 0.7 ? "#f0c070" : "#8fc8f0").multiplyScalar(0.8),
-              face,
-              22 + f * 11,
-              z - 22 + w * 11,
-              {
-                glow: true,
-              },
-            );
-    }
-  }
-  // The floodlights.
-  for (const f of floods) {
-    box(hard, 1, f[1], 1, steel, f[0], f[1] / 2, f[2], { r: 0.25 });
-    box(lamp, 0.4, 2.2, 6, col("#fff2d6"), f[0] - Math.sign(f[0]) * 1.2, f[1] + 0.4, f[2], {
-      glow: true,
-    });
-  }
-  // Across the far end a road on legs, then the town; behind the near end a wall and a few more lit fronts.
-  for (let x = -330; x <= 330; x += 66)
-    box(hard, 3, 34, 3, col("#2c3050"), x, 17, -420, { r: 0.5 });
-  box(hard, 760, 5, 34, col("#32365a"), 0, 36, -420);
-  for (let x = -360; x <= 360; x += 40)
-    box(lamp, 1.2, 1.2, 1.2, col("#ffb060"), x, 44, -404, { glow: true });
-  for (let i = 0; i < 26; i++) {
-    const x = -640 + i * 50 + ((i * 37) % 21);
-    const tall = 90 + ((i * 53) % 9) * 26;
-    const z = -640 - ((i * 29) % 5) * 60;
-    box(hard, 44, tall, 44, col("#1d1a44"), x, tall / 2, z, { r: 0.3 });
-    for (let k = 0; k < 9; k++)
-      if (rnd() < 0.6)
-        box(
-          lamp,
-          4,
-          3,
-          0.3,
-          col(rnd() < 0.7 ? "#f0c070" : "#8fc8f0").multiplyScalar(0.5),
-          x - 14 + (k % 3) * 14,
-          tall * (0.3 + 0.2 * Math.floor(k / 3)),
-          z + 22.4,
-          {
-            glow: true,
-          },
-        );
-  }
-  for (let i = 0; i < 6; i++) {
-    box(hard, 80, 50 + (i % 3) * 14, 50, col("#2d2f4f"), -200 + i * 80, 30, 190, { r: 0.4 });
-    box(lamp, 44, 8, 0.3, col("#ffd28a").multiplyScalar(0.8), -200 + i * 80, 5.4, 164.6, {
-      glow: true,
-    });
-  }
-  g.add(solid(hard, keep));
-  const glow = solid(lamp, keep);
-  (glow.material as THREE.MeshBasicMaterial).color.setScalar(1.8);
-  g.add(glow);
-  g.add(
-    cones(
-      floods.map((f) => ({
-        from: f,
-        to: [f[0] * 0.25, 0, f[2]] as [number, number, number],
-        r0: 2,
-        r1: 40,
-        c: col("#ffdfae"),
-      })),
-      keep,
-      t,
-      0.26,
-    ),
-  );
-  const halo: Parameters<typeof dots>[0] = floods.map((f) => ({
-    at: f,
-    size: 30,
-    kind: 0 as const,
-    c: col("#ffe6c0").multiplyScalar(0.7),
-  }));
-  for (const [x, z] of [
-    [-104, -60],
-    [110, -220],
-    [-20, -372],
-  ] as const)
-    for (let i = 0; i < 10; i++)
-      halo.push({
-        at: [x, 1, z],
-        size: 16,
-        kind: 1,
-        c: col("#8a7ab8").multiplyScalar(0.45),
-        rise: 38,
-      });
-  g.add(dots(halo, keep, t));
-  const people = new People(
-    sideline(
-      [
-        { x: 88, y: 0, pose: 2, step: 3.4, near: 3 },
-        { x: 95, y: 0, pose: 0, step: 5.5, near: 99 },
-      ],
-      col("#b23a48"),
-      false,
-      5,
-    ),
-    {
-      key: new THREE.Vector4(0, 16, -6, 1),
-      keyC: col("#ffd2a0").multiplyScalar(1.6),
-      reach: 34,
-      shade: col("#1a1a3c"),
-      rim: col("#7d6bff").multiplyScalar(0.3),
-      haze: NIGHT_HAZE.clone().multiplyScalar(0.5),
-      thick: 0.012,
-      fade: [3.5, 10],
-      mid: [0, 0, 55],
-    },
-    keep,
-    5,
-  );
-  g.add(people.group);
-  crowds.set(g, people);
-  g.add(
-    sky(
-      {
-        low: col("#47286a"),
-        mid: col("#221b56"),
-        high: col("#0a0a26"),
-        orb: [0.5, 0.42, -0.72],
-        orbC: col("#cfd6ff").multiplyScalar(0.9),
-        orbSize: 0.0016,
-        stars: 0.8,
-      },
-      keep,
-    ),
-  );
 }
 
 // ── the Sand ────────────────────────────────────────────────────────────────
@@ -727,32 +539,33 @@ const LOOKS: Record<FieldId, Look> = {
     grassB: "#272a42",
     walk: "#1c1d34",
     fog: ["#191338", 160, 620],
-    build: lot,
+    make: lotMake,
   },
   sand: {
     grassA: "#ecd9a8",
     grassB: "#e4cf9a",
     walk: "#ecd9a8",
     fog: ["#cfe6f4", 320, 1500],
-    build: sand,
+    make: (g, keep, t) => sand(g, keep, t),
   },
   roof: {
     grassA: "#4f9a48",
     grassB: "#3f8a3e",
     walk: "#8a8f9c",
     fog: ["#8a4f78", 260, 1300],
-    build: roof,
+    make: (g, keep, t) => roof(g, keep, t),
   },
 };
-/** Each field's people, so the arena can move them. */
+/** A rough's people, so the arena can move them. */
 const crowds = new WeakMap<THREE.Group, People>();
 
 /** What of today's arena a field leans on (all of it is there; only this much is named). */
 interface ArenaLike {
   stadium: {
     group: THREE.Group;
-    setKit(kit: unknown): void;
+    setKit(kit: Kit): void;
     tick(clock: number, hype: number): void;
+    celebrate(text: string, color: string): void;
   };
   over: THREE.Group;
   rings: { group: THREE.Object3D };
@@ -761,18 +574,28 @@ interface ArenaLike {
     burst(x: number, y: number, z: number, ...rest: unknown[]): void;
   };
   shine(l: unknown, scene: THREE.Scene, flash: number, color: THREE.Color): void;
+  event(ev: string, sim: unknown): void;
+  level(n: number, high: number, wide?: number): void;
 }
 
 /**
- * Today's arena as a Park field. `Base` is arcade-stadium.ts's `Arena`; what comes back is made and called the same way.
+ * Today's arena as a Park field. `Base` is arcade-stadium.ts's `Arena`; what comes back is made and called the same
+ * way. `size` = the field the place is built round (today's game plays on 100 by 40 yards whatever is asked for here:
+ * a shorter one is for looking at the place as Park football will have it).
  */
-export function fieldArena<T extends new () => object>(Base: T, id: FieldId): T {
+export function fieldArena<T extends new () => object>(
+  Base: T,
+  id: FieldId,
+  size: FieldSize = { len: 100, wid: 40 },
+  lite = false,
+): T {
   const look = LOOKS[id];
   const B = Base as unknown as new () => ArenaLike;
   class ParkField extends B {
     private parkT = { value: 0 };
     private parkFog = new THREE.Fog(look.fog[0], look.fog[1], look.fog[2]);
     private park = new THREE.Group();
+    private place: FieldPlace;
     private trash: { dispose(): void }[] = [];
     constructor() {
       super();
@@ -783,12 +606,15 @@ export function fieldArena<T extends new () => object>(Base: T, id: FieldId): T 
       const ground = me.ground;
       const sg = this.stadium.group;
       this.park.scale.setScalar(1 / 3);
-      // The stands, the boards, the sky and the posts go out of sight; the field itself stays, in the place's own paint.
+      const place = (this.place =
+        look.make(this.park, (o) => (this.trash.push(o), o), this.parkT, size, lite) ?? {});
+      // The stands, the boards, the sky and the posts go out of sight. The field itself stays, in the place's own
+      // paint, unless the place has laid its own ground.
       const strip = () => {
         sg.traverse((o) => {
           const m = o as THREE.Mesh;
           const draws = m.isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine;
-          if (!draws || m.material === ground) return;
+          if (!draws || (m.material === ground && !place.ownGround)) return;
           let p: THREE.Object3D | null = o;
           while (p && p !== this.park) p = p.parent;
           if (!p) o.visible = false;
@@ -799,18 +625,25 @@ export function fieldArena<T extends new () => object>(Base: T, id: FieldId): T 
         (u["uWalk"]!.value as THREE.Color).set(look.walk);
         u["uMow"]!.value = 0;
         u["uSnow"]!.value = 0;
-        u["uWet"]!.value = id === "lot" ? 0.6 : 0;
+        u["uWet"]!.value = 0;
       };
       const set = this.stadium.setKit.bind(this.stadium);
       this.stadium.setKit = (kit) => {
         set(kit);
         strip();
+        place.setKit?.(kit);
       };
       const tick = this.stadium.tick.bind(this.stadium);
       this.stadium.tick = (clock, hype) => {
         tick(clock, hype);
         this.parkT.value = clock;
-        crowds.get(this.park)?.tick(clock, Math.min(1, hype), 0);
+        if (place.tick) place.tick(clock, hype);
+        else crowds.get(this.park)?.tick(clock, Math.min(1, hype), 0);
+      };
+      const cheer = this.stadium.celebrate.bind(this.stadium);
+      this.stadium.celebrate = (text, color) => {
+        cheer(text, color);
+        place.celebrate?.(text, color);
       };
       for (const c of this.over.children)
         if (c !== this.rings.group && c !== me.party?.group) c.visible = false;
@@ -821,13 +654,22 @@ export function fieldArena<T extends new () => object>(Base: T, id: FieldId): T 
       ];
       this.sparks.emit = (x, y, z, ...r) => void (y < 9 && emit(x, y, z, ...r));
       this.sparks.burst = (x, y, z, ...r) => void (y < 9 && burst(x, y, z, ...r));
-      look.build(this.park, (o) => (this.trash.push(o), o), this.parkT);
       sg.add(this.park);
       strip();
     }
     override shine(l: unknown, scene: THREE.Scene, flash: number, color: THREE.Color) {
       super.shine(l, scene, flash, color);
       scene.fog = this.parkFog;
+    }
+    override event(ev: string, sim: unknown) {
+      super.event(ev, sim);
+      this.place.event?.(ev);
+    }
+    /** A phone that can't keep up: what is in the air goes first, then half the people. */
+    override level(n: number, high: number, wide?: number) {
+      super.level(n, high, wide);
+      if (n >= 2) this.place.noAir?.();
+      if (n >= 3) this.place.thin?.(0.55);
     }
   }
   return ParkField as unknown as T;
