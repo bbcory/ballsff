@@ -5,7 +5,7 @@ import { autoDepth, lineupFrom } from "../depth";
 import type { RebuildPack } from "../pack";
 import { newSave, rosterOf } from "../season";
 import { ALL_PLAYS, FIELD_W, MID } from "./design";
-import { atBreak, atLine, DUEL, opensTo, theCatch } from "./duel";
+import { atBreak, atGuard, atLine, DUEL, GUARD, opensTo, theBall, theCatch, type Lean } from "./duel";
 import { PlaySim } from "./sim";
 
 const save = newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")) as RebuildPack, 6, 0, 3);
@@ -75,5 +75,48 @@ describe("receiver against corner: in a down", () => {
       return JSON.stringify([s.t, s.result, s.ents.map((e) => [e.x, e.y])]);
     };
     expect(run()).toBe(run());
+  });
+});
+
+describe("the corner's side", () => {
+  const cb = L[1]!.CB[0]!, lean = (real: boolean): Lean => ({ way: 1, real, at: 1, sinks: 1.2, goes: 1.5, answered: false });
+  const guard = (n: number) => new PlaySim({ off: L[0]!, def: L[1]!, play: ALL_PLAYS.filter((p) => p.kind === "pass" && p.routes.WR1 && (!p.form || p.form === "spread"))[n % 9]!, look: "man", los: 40, rng: makeRng(n + 1), arcade: { o: 0, d: 0 }, oneOnOne: { me: cb.id, seen: [], guard: true } });
+  it("with him on a real break is in his pocket, on a fake he has bitten, at nothing he is jumpy", () => {
+    expect(atGuard(1, lean(true), 1.3)).toEqual({ says: "read", grade: 2 });
+    expect(atGuard(1, lean(true), 1.5 + GUARD.after / 2)).toEqual({ says: "read", grade: 1 });
+    expect(atGuard(-1, lean(true), 1.3).says).toBe("wrong");
+    expect(atGuard(1, lean(false), 1.3).says).toBe("bit");
+    expect(atGuard(1, null, 1.3).says).toBe("jumpy");
+  });
+  it("on him and in time, the ball is his whatever the dice say; beaten or not in time, it isn't", () => {
+    for (const roll of [0.001, 0.999]) {
+      expect(theBall(cb, 0.5, 0, 2, roll)).toBe("swat");
+      expect(theBall(cb, 0.5, 1, 2, roll)).toBe("pick");
+      expect(theBall(cb, 0.5, 2, 2, roll)).toBe("hit");
+      expect(theBall(cb, 4, 0, 2, roll)).toBe("caught");
+      expect(theBall(cb, 0.5, 0, 0, roll)).toBe("caught");
+    }
+  });
+  it("he picks his side before the snap and keeps it; once the ball is snapped it is too late", () => {
+    const s = guard(3);
+    expect(s.oo?.guard).toBe(true);
+    for (const [f, side, up] of [["left", -1, true], ["right", 1, true], ["up", 0, true], ["down", 0, false]] as const) {
+      expect(s.shade(f)).toBe(true);
+      expect(s.oo!.stance).toEqual({ side, up });
+    }
+    s.shade("left");
+    s.snap();
+    expect(s.shade("right")).toBe(false);
+    expect(s.oo!.stance.side).toBe(-1);
+  });
+  it("his hands the way the man goes, as he goes, hold him up; the other way he is by", () => {
+    for (const right of [true, false]) {
+      const s = guard(5);
+      s.shade("up");
+      s.snap();
+      while (s.t < s.oo!.off.at - GUARD.contact) s.step();
+      s.answer((s.oo!.off.way < 0) === right ? "left" : "right");
+      expect(s.oo!.said?.k).toBe(right ? "held" : "beaten");
+    }
   });
 });

@@ -32,7 +32,7 @@ export const LOT_CLOCK = {
   /** Lined up, before his own snap is taken for him. */
   snap: 480,
   /** The result stays up. */
-  after: 102,
+  after: 102, mine: 60,
   /** The most one down may last. */
   down: 2400,
 } as const;
@@ -228,7 +228,8 @@ export class LotDoor {
       const waits = k !== -1 && this.on[k];
       if (!waits && this.left > LOT_CLOCK.beat) this.left = LOT_CLOCK.beat;
       if (this.left > 0) this.left--;
-      if (this.left <= 0 && (!this.screen || !waits)) this.go();
+      // (With the game's own screen in front, the screen snaps it: it may hold the ball a moment longer, for him to read who he is against.)
+      if (this.left <= 0 && !this.screen) this.go();
       return;
     }
     if (this.stage === "after") {
@@ -240,8 +241,12 @@ export class LotDoor {
     for (const k of [0, 1] as const) if (!this.on[k] && this.man(k)) lotThumb(game, this.auto[k], this.hand[k], k);
     game.step();
     if (d.down.sim.result || ++this.ticks >= LOT_CLOCK.down) {
+      // A touchdown a person scored himself is looked at a second longer.
+      const { sim } = d.down;
+      const his = !!sim.result?.td && [game.me.id, game.other?.id].includes(sim.result.defTd ? sim.result.by : (sim.ball.held ?? undefined));
       game.finish();
       this.enter("after");
+      if (his) this.left += LOT_CLOCK.mine;
     }
   }
   /** The seat of the person who throws this down (-1: nobody does, the ball is snapped after the beat). */

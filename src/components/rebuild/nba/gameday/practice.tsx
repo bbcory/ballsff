@@ -35,6 +35,7 @@ import { actFor, canScreen, coming, cutWay, finishing, glassSoon, manAt, moveFor
 import { clockRule, lessonOf } from "./teach";
 import { ThumbHelp, type ThumbHelpHandle } from "./thumb-help";
 import { camPref, HoopSettings, LEVEL_EASE, useHoopPrefs } from "./prefs";
+import { HoopHearing } from "../../gameday/audio/play";
 import { crowdBed, hoopSfx, setGameSound, sfx, unlockGameSound } from "../../gameday/sound";
 
 const STEP = 1 / 60;
@@ -676,9 +677,14 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     return () => crowdBed(false);
   }, [prefs.sound]);
 
+  // The arcade look has its own ears (gameday/audio/): what is heard, from where and how loud. One for each kind of court.
+  const ears = useRef<{ of: Mode; on: HoopHearing } | null>(null);
+  if (arcadeOn() && ears.current?.of !== mode) ears.current = { of: mode, on: new HoopHearing({ crowd: five && !online?.gym }) };
+
   const onEvents = useCallback((s: HoopSim, evs: Ev[]) => {
+    ears.current?.on.events(s, evs);
     for (const ev of evs) {
-      hear(s, ev, s.game ? 0 : 0);
+      if (!ears.current) hear(s, ev, s.game ? 0 : 0);
       if (ev.k === "release" && ev.auto) continue;
       if (ev.k === "release") {
         const e = s.ents[ev.e]!;
@@ -920,7 +926,9 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         if (thumb.current[0] || thumb.current[1]) pointRef.current(...thumb.current);
         swung.current = c.swinging;
       }
-      if (c && c.takeBounces() > 0) hoopSfx.dribble();
+      const bounces = c?.takeBounces() ?? 0;
+      if (ears.current) ears.current.on.frame(s, me.i, dt, { seen: c ? (x, y, z) => c.project(x, y, z) : undefined, w, bounces, feet: c?.feetOf(me.i) ?? -1, paused: isPaused() || !!gearRef.current });
+      else if (bounces > 0) hoopSfx.dribble();
       if (c && tag.current) {
         const p = c.headOf(me);
         tag.current.style.transform = p ? `translate(${Math.round(p[0])}px, ${Math.round(p[1])}px) translate(-50%, -100%)` : "translate(-999px,-999px)";
@@ -1011,7 +1019,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         const now5 = left5 > 0 && left5 <= (s.clockRate() > 1 ? 8 : 5) ? left5 : 0;
         setLate((was) => {
           // (His own team's, in a career game: louder, so he hears it with his eyes on the floor.)
-          if (now5 && now5 !== was) (onlineRef.current?.career && me.side === 0 ? sfx.clock() : sfx.tick());
+          if (ears.current) ears.current.on.count(now5, me.side === 0);
+          else if (now5 && now5 !== was) (onlineRef.current?.career && me.side === 0 ? sfx.clock() : sfx.tick());
           return now5;
         });
         setLateMine(!!onlineRef.current?.career && me.side === 0);

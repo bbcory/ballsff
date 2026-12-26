@@ -14,6 +14,9 @@ import { BONES } from "@/components/rebuild/athlete/athlete-data";
 import { GEAR, GEAR_DEFAULT } from "@/lib/career/nba/world/gear";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import * as WEAR from "@/components/park/clothes/wear";
+const { gearOfOutfit, loadStreet } = WEAR, loadPrints = () => (WEAR as { loadPrints?: () => Promise<void> }).loadPrints?.();
+import { LISTS } from "./cloth-list";
 const q = new URLSearchParams(location.search);
 const AR = arcadeOn();
 // (Nobody blinks in a picture.)
@@ -22,8 +25,8 @@ const what = q.get("what") ?? "hair";
 const level = Number(q.get("level") ?? 0) as Level;
 const shot = q.get("shot") ?? (what.startsWith("gear") || what === "ink" || what === "crowd" || what === "frame" ? "full" : "head");
 const turn = Number(q.get("turn") ?? 0.45);
-await Promise.all([loadAthletes("nba"), loadHero(level, !!q.get("fb")), AR ? loadInk() : null]);
-type One = { hero: HeroLook; skin?: string; gear?: Record<string, string>; label: string };
+await Promise.all([loadAthletes("nba"), loadHero(level, !!q.get("fb")), AR ? loadInk() : null, what.startsWith("cloth") ? loadStreet(level).then(loadPrints) : null]);
+type One = { hero: HeroLook; skin?: string; gear?: Record<string, string>; label: string; back?: boolean };
 const base: HeroLook = { head: "a", face: {}, hair: { style: "short", color: "#15110f" }, beard: { style: "none", color: "#15110f" }, brow: { style: 11 }, eye: "#2a1509" };
 const [w0, slot] = what.split(":");
 const k = q.get("k");
@@ -38,6 +41,7 @@ const list: One[] = w0 === "hair" ? HAIRS.map((h) => ({ label: h.label, hero: { 
   : w0 === "skin" ? SKINS.map((s) => ({ label: s, skin: s, hero: base }))
   : w0 === "crowd" ? Array.from({ length: Number(q.get("n") ?? 15) }, (_, i) => { const s = Number(q.get("seed") ?? 1) * 1000 + i * 7919; return { label: `player ${i + 1}`, skin: SKINS[(i * 5 + 3) % SKINS.length]!, hero: { ...base, head: HEADS[(i * 7) % HEADS.length]!.v, hair: { style: HAIRS[(i * 11 + 2) % HAIRS.length]!.v, color: "#15110f" }, ink: inkFor(["both", "both", "left", "both", "right"][i % 5] as "both", s) } }; })
   : w0 === "ink" ? (q.get("arcade") ? (q.get("ids") ? q.get("ids")!.split(",").map((v) => ({ v, label: v })) : WORN) : INKS).flatMap((s) => (q.get("skins")?.split(",").map((x) => `#${x}`) ?? ["#a87450"]).map((skin) => ({ ...s, skin }))).map((s) => ({ label: s.label, skin: s.skin, hero: { ...base, ink: { armL: s.v, armR: s.v, chest: s.v, neck: s.v, legL: s.v, legR: s.v } } }))
+  : w0 === "cloth" ? LISTS[slot ?? "first"]!.map((x, i) => ({ label: x.label, skin: SKINS[(i * 5 + 4) % SKINS.length]!, hero: { ...base, head: HEADS[(i * 3) % HEADS.length]!.v }, gear: gearOfOutfit(x.o) as Record<string, string>, ...(x.back ? { back: true } : {}) }))
   : w0 === "slide" ? (k ? [k] : FACE_KEYS).flatMap((f) => [-1, 1].map((v) => ({ label: f + v, hero: { ...base, face: { [f]: v } } })))
   : w0 === "gear" ? GEAR.find((g) => g.k === slot)!.options!.map((o) => ({ label: o.name, hero: base, gear: { ...(slot === "kneeK" ? { knee: "both" } : slot === "wide" ? { wrist: "both" } : {}), [slot!]: o.id } }))
   : Array.from({ length: Number(q.get("n") ?? 24) }, (_, i) => ({ label: "", hero: {}, id: "r" + i }) as never);
@@ -89,7 +93,7 @@ list.forEach((o, i) => {
   const fbB = q.get("fb") && wt ? padBuild((wt - 190) / 130) : null;
   const ath = new Athlete(HT, fbB ?? (Object.keys(o.hero).length ? (q.get("wt") ? ap.build : PLAIN_BUILD) : ap.build), AR ? "arcade" : null, !!AR);
   const t0 = performance.now();
-  const man = makeHero(ath, { ap, build: fbB ?? (Object.keys(o.hero).length ? (q.get("wt") ? ap.build : PLAIN_BUILD) : ap.build), gear: { ...(slot ? GEAR_DEFAULT : {}), ...o.gear }, level, seed: (i * 2654435761) >>> 0, kit: { body: "#8a1538", edge: "#f4f4f2", ink: "#f4f4f2", word: "MORRIS", num: String(4 + i), name: "HOLLOWAY", shoe: "#f4f4f2", accent: "#15171c", sole: "#f4f4f2", sock: "#f4f4f2", side: i % 5 }, ...(q.get("fb") ? { football: fbKit(i) } : {}) });
+  const man = makeHero(ath, { ap, build: fbB ?? (Object.keys(o.hero).length ? (q.get("wt") ? ap.build : PLAIN_BUILD) : ap.build), gear: { ...(slot && w0 !== "cloth" ? GEAR_DEFAULT : {}), ...o.gear }, level, seed: (i * 2654435761) >>> 0, kit: { body: "#8a1538", edge: "#f4f4f2", ink: "#f4f4f2", word: "MORRIS", num: String(4 + i), name: "HOLLOWAY", shoe: o.gear?.["shoeC"] ?? "#f4f4f2", accent: o.gear?.["trimC"] ?? "#15171c", sole: o.gear?.["soleC"] ?? "#f4f4f2", sock: "#f4f4f2", side: i % 5 }, ...(q.get("fb") ? { football: fbKit(i) } : {}) });
   ms += performance.now() - t0;
   scene.add(ath.root);
   const d = new Drive();
@@ -98,13 +102,14 @@ list.forEach((o, i) => {
   if (!q.get("raw")) standTall(ath);
   // up=1: arms overhead, to see what a shirt does.
   if (q.get("up")) for (const [n, k] of [["armp", 1], ["armn", -1]] as const) ath.bones[BONES.indexOf(n)]!.rotateOnWorldAxis(new THREE.Vector3(0, 0, 1), k * 2.1);
-  ath.root.rotation.y = q.get("spin") ? (i / Math.max(1, list.length - 1)) * Math.PI : turn;
+  ath.root.rotation.y = q.get("spin") ? (i / Math.max(1, list.length - 1)) * Math.PI : turn + (o.back ? Math.PI : 0);
   ath.root.updateMatrixWorld(true);
   const [x, y] = [(i % cols) * W, (rows - 1 - Math.floor(i / cols)) * H];
   // Close pictures follow his head (he doesn't stand dead straight).
   const h = ath.headAnchor.getWorldPosition(new THREE.Vector3());
   const cx = dist < 1 && ly > 0.8 ? h.x + Math.sin(turn) * 0.018 * HT : tile ? h.x * 0.4 + (AR && w0 === "ink" ? 0.175 * HT : 0) : 0;
-  cam.position.set(cx, ly * HT, dist * HT);
+  // over=: from that much higher, looking down on him.
+  cam.position.set(cx, (ly + Number(q.get("over") ?? 0)) * HT, dist * HT);
   cam.lookAt(cx, ly * HT, 0);
   r.setViewport(x, y, W, H);
   r.setScissor(x, y, W, H);
