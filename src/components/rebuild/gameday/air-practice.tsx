@@ -17,7 +17,7 @@ import { crowdBed, setGameSound, unlockGameSound } from "./sound";
 import type { Kit } from "./draw";
 import { GameScreen, isPaused, localDelta, localXY } from "./sideways";
 import { AirCam } from "./air-shot";
-import { CatchHits, lungeRing, type Hit } from "./catch-hits";
+import { CatchHits, CLOSES, lungeRing, type Hit } from "./catch-hits";
 import { askedFeel } from "./feel";
 import type { Stage } from "./stage3d";
 
@@ -318,7 +318,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         if (!lunger) lunge = null;
         else {
           if (lunge === null) [lunge, lunges, runs] = [now2.t, runs === now2.carry ? lunges + 1 : 1, now2.carry];
-          lungeRing(c, stage.project(lunger.x, lunger.y, 0), now2.t - lunge, RUNS.lunge.tells[Math.min(lunges, RUNS.lunge.tells.length) - 1]!);
+          lungeRing(c, stage.project(lunger.x, lunger.y, 0), now2.t - lunge, CLOSES * RUNS.lunge.tells[Math.min(lunges, RUNS.lunge.tells.length) - 1]!);
         }
         if (tight) hits.draw(c, w, h, stage.ballAt(), [w - 82, h - 158]);
       }
