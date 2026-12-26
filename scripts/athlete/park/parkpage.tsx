@@ -41,4 +41,6 @@ if (want === "gym") await tap(find(/^(Play f|F)ive on five/), false);
 if (want === "friends") await tap(find(/With friends|^Friends/), false);
 if (want === "last") await tap(find(/8\. /, /The Regulars/, /The Keyholders/), false);
 console.log(`WANT ${want} (${sport}, ${on ? "has played" : "new"}, ${innerWidth}x${H}): ${taps} taps, ${scrolled} px to scroll; the page is ${((box?.scrollHeight ?? H) / H).toFixed(1)} screens long, ${words} words`);
+// (&go=18: the game is opened after all, and the picture is of it, so many seconds in. &tapin=^Defense: that button is tapped in it.)
+if (q.has("go")) { find(/^Play( them again| there again)?$/)?.click(); await wait(Number(q.get("go")) * 1000); if (q.has("tapin")) { find(new RegExp(q.get("tapin")!))?.click(); await wait(400); } console.log("IN THE GAME:", [...document.querySelectorAll("button")].map((b) => say(b).trim().slice(0, 60)).join(" | ")); document.title = "done"; await wait(1e6); }
 if (!q.has("stay")) box?.scrollTo(0, 0); await wait(300); document.title = "done";
