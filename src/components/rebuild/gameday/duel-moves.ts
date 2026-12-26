@@ -22,8 +22,14 @@ export function stanceOf(s: Stance): { id: string; way: Way | 0 } {
 /** Are his hands about to come (square and up only)? */
 export const loads = (s: Stance, punch: number, t: number) => s.up && s.side === 0 && t >= punch - DUEL.tell && t < punch + DUEL.punchWin[1];
 
-/** What one of the game's words about the two looks like. `stance` = how the corner stood. */
-export function duelMoves(ev: string, stance: Stance): Shown[] {
+/** What one of the game's words about the two looks like. `stance` = how the corner stood, `guard` = a person plays the corner: what becomes of him is said by his
+ *  own words then ("d"), not by the receiver's. */
+export function duelMoves(ev: string, stance: Stance, guard = false): Shown[] {
+  const all = shownFor(ev, stance);
+  // (Nobody threw his hands at him unless the thumb said so: there is nothing to knock away.)
+  return guard && !ev.startsWith("oo:d:") ? all.filter((m) => m.who === "me" || m.id === "cbOpen").map((m) => (m.id === "dlKnock" ? { ...m, id: m.way ? "dlSide" : "dlGo" } : m)) : all;
+}
+function shownFor(ev: string, stance: Stance): Shown[] {
   const [, what, a, b, c] = ev.split(":");
   const way = (Math.sign(Number(what === "hips" || what === "lean" ? a : b)) || 0) as Way | 0;
   const away = (way ? -way : 0) as Way | 0;
@@ -44,7 +50,8 @@ export function duelMoves(ev: string, stance: Stance): Shown[] {
   if (what === "lean") return way ? [{ who: "me", id: "dlHead", way, top: true }] : [];
   if (what === "d") {
     if (a === "read") return [{ who: "foe", id: "cbSit", way: 0 }];
-    if (a === "bit" || a === "wrong") return [{ who: "foe", id: a === "wrong" ? "cbTrip" : "cbBite", way: way || 1 }];
+    // (Held: his hands are the game's own press, and the receiver goes back when they land.)
+    if (a === "bit" || a === "wrong" || a === "beaten") return [{ who: "foe", id: a === "wrong" ? "cbTrip" : "cbBite", way: way || 1 }];
   }
   return [];
 }

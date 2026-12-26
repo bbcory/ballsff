@@ -28,6 +28,14 @@ describe("receiver against corner, as it is drawn", () => {
     expect(ids("oo:line:jammed:0:0")).toEqual(["me dlJam 0"]);
     expect(ids("oo:line:even:0:0", OFF)).toEqual(["me dlGo 0"]);
   });
+  it("lets a person's corner be judged by his own answer only", () => {
+    expect(duelMoves("oo:break:open:1:1", RIGHT, true).map((m) => m.id)).toEqual(["dlBreak"]);
+    expect(duelMoves("oo:d:bit:1:0", RIGHT, true)).toEqual([{ who: "foe", id: "cbBite", way: 1 }]);
+    expect(duelMoves("oo:hips:1", RIGHT, true).map((m) => m.id)).toEqual(["cbOpen"]);
+  });
+  it("gives a fake and the real thing the same head", () => {
+    expect(duelMoves("oo:lean:1:0", RIGHT, true)).toEqual(duelMoves("oo:lean:1:1", RIGHT, true));
+  });
   it("says nothing about a catch he made or a ball he never went for", () => {
     expect(missOf("oo:catch:1:1:2", true)).toBeNull();
     expect(missOf("oo:catch:0:1:0", false)).toBeNull();
