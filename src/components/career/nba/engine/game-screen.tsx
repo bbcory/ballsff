@@ -255,7 +255,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         onLeave={onQuit}
       />
     ) : stage === "ready" && w && game.coach ? (
-      <Card title={w.title} note={w.note} us={ask.us.ab} them={ask.them.ab} score={[us, them]} line={stretchN.current ? stats : planLine(ask, game.coach.minutes())} go={stretchN.current ? "Keep playing" : "Take the floor"} onGo={go} alt="Sim to my next shift" onAlt={simShift} onLeave={onQuit} />
+      <Card title={w.title} note={w.note} us={ask.us.ab} them={ask.them.ab} score={[us, them]} line={stretchN.current ? stats : planLine(ask, game.coach.minutes())} go={stretchN.current ? "Keep playing" : "Take the floor"} onGo={go} alt="Sim my shift" onAlt={simShift} onLeave={onQuit} />
     ) : stage === "ready" && w ? (
       <Card
         title={w.title}
@@ -274,7 +274,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         onLeave={onQuit}
       />
     ) : stage === "final" && result ? (
-      <Final result={result} us={ask.us.ab} them={ask.them.ab} level={LEVEL_MINUTES[ask.level]} goals={ask.goals?.map((g) => g.t) ?? []} notes={game.grader.notes} sat={game.sat} onDone={() => onDone(result)} />
+      <Final result={result} us={ask.us.ab} them={ask.them.ab} level={LEVEL_MINUTES[ask.level]} goals={ask.goals?.map((g) => g.t) ?? []} notes={game.grader.notes} sat={game.satPlain ? null : game.sat} onDone={() => onDone(result)} />
     ) : null;
   const hud = stage === "play" && shown && (
     <>

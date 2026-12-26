@@ -121,6 +121,8 @@ export const SEEN_TIMEOUTS = 3;
 /** What each look costs him while a defense keys on him, every shift being his (make chance). */
 const KEYED: Record<Level, number> = { hs: 0.2, college: 0.18, pro: 0.18 };
 const last = (n: string) => n.split(" ").slice(1).join(" ") || n;
+/** The plan has others finish it: he is told so, never that he is resting. */
+const NIGHT: Out = { k: "rest", text: "That's your night. Others finish this one. Earn more minutes and it's you." };
 
 export class CareerGame {
   readonly eng: NGameSim;
@@ -162,6 +164,10 @@ export class CareerGame {
   private mark = { total: 0, plays: 0, notes: 0, left: 0, legs: 1 };
   /** Why the coach sat him in the stretch just played (shown on the next card), if he did. */
   sat: string | null = null;
+  /** He simply sat when his turn was over (nothing he did): the grade card has no reason to give. */
+  satPlain = false;
+  /** The one man who plays when he doesn't (the one the card before the game names), by his place in the engine's list; -1: nobody is. */
+  private readonly backup: number;
   /** His own line in the stretches played by hand. */
   readonly byHand: PStat = { fga: 0, fgm: 0, tpa: 0, tpm: 0, pts: 0, ast: 0, tov: 0, stl: 0, blk: 0, orb: 0, drb: 0, fta: 0, ftm: 0, pf: 0, sec: 0, pm: 0, started: false };
   /** Moments worth a headline, as they happen. */
@@ -208,6 +214,7 @@ export class CareerGame {
     this.idx = usSide.pl.findIndex((p) => p.id === id);
     this.id = id;
     const mine = usSide.pl[this.idx]!;
+    this.backup = ask.role.rival ? usSide.pl.findIndex((p, i) => i !== this.idx && p.n === ask.role.rival!.name) : -1;
     // Closing time: a coach who trusts him has him out there; one who doesn't yet, doesn't.
     const closes = usSide.close.includes(this.idx);
     if (ask.trust >= 55 && ask.role.share >= 0.45 && !closes) {
@@ -308,13 +315,21 @@ export class CareerGame {
       c.send();
       whistle = false;
       const on = s.on.includes(this.idx);
-      if (on && !was2.includes(this.idx)) out = this.manFor(s, was2);
+      if (on && !was2.includes(this.idx)) {
+        out = this.manFor(s, was2);
+        // He goes back in for the man who was in for him, if that man is still out there.
+        if (relief && out >= 0 && out !== relief.i && s.on.includes(relief.i)) (e.trade(this.side, relief.i, out), (out = relief.i));
+        else if (relief && was2.includes(relief.i) && !s.on.includes(relief.i)) out = relief.i;
+      }
       if (!on) {
         this.skip = false;
         sat = true;
         if (!relief) {
           const me = s.inp.pl[this.idx]!;
-          const i = this.cameOn >= 0 && s.on.includes(this.cameOn) ? this.cameOn : s.on.filter((x) => !five.includes(this.idx) || !five.includes(x)).sort((a, b) => Math.abs(s.inp.pl[a]!.ht - me.ht) - Math.abs(s.inp.pl[b]!.ht - me.ht) || a - b)[0];
+          let i = this.cameOn >= 0 && s.on.includes(this.cameOn) ? this.cameOn : s.on.filter((x) => !five.includes(this.idx) || !five.includes(x)).sort((a, b) => Math.abs(s.inp.pl[a]!.ht - me.ht) - Math.abs(s.inp.pl[b]!.ht - me.ht) || a - b)[0];
+          // One man is in for him: the one he saw get up, or the one behind him. If the plan sent somebody else, those two change places.
+          const one = this.cameOn >= 0 ? this.cameOn : this.backup;
+          if (i !== undefined && one >= 0 && one !== i && !s.on.includes(one) && s.st[one]![BX.pf]! < 6) (e.trade(this.side, i, one), (i = one));
           if (i !== undefined) relief = { i, was: [...s.st[i]!] };
         }
       } else if (!this.skip && e.left > 4) {
@@ -331,7 +346,7 @@ export class CareerGame {
     this.carried = { per: from.per, left: from.left, from: was, to: [e.sides[0].score, e.sides[1].score] };
     const mine = (x: [number, number]): [number, number] => [x[this.side], x[1 - this.side]!];
     // (The plan has others finish it: he is told so, not that he is resting.)
-    if (!opened && this.outWhy?.k === "rest") this.outWhy = { k: "rest", text: "That's your night. Others finish this one. Earn more minutes and it's you." };
+    if (!opened && this.outWhy?.k === "rest") this.outWhy = NIGHT;
     this.bench = sat || this.rode ? benchOf(e, e.log!.slice(start), this.side, this.idx, relief, { why: this.outWhy, from, to: opened ? { per: e.per, left: e.left } : null, before: mine(was) }) : null;
     this.outWhy = null;
     this.rode = false;
@@ -368,14 +383,17 @@ export class CareerGame {
   private coachLooks(c: Coach, h: HoopSim, pf: number, legs: number) {
     this.mark.legs = legs;
     const left = h.gclock / HZ;
-    const said = c.sit({ per: this.eng.per, left, lead: h.score[this.side] - h.score[1 - this.side]!, pf, legs, on: this.mark.left - left, ...this.shiftGrade() });
+    let said = c.sit({ per: this.eng.per, left, lead: h.score[this.side] - h.score[1 - this.side]!, pf, legs, on: this.mark.left - left, ...this.shiftGrade() });
     if (!said) return;
+    // (His turn is over and the plan has no other for him tonight: one reason, the true one.)
+    if (said.k === "rest" && !c.next({ per: this.eng.per, left })) said = NIGHT;
     if (said.k === "more") {
       this.word = { n: h.n, text: said.text };
       return;
     }
     this.wantOut = true;
     this.sat = said.text;
+    this.satPlain = said.k === "rest";
     this.outWhy = said;
     h.coach(this.side, false);
     // His man is up off the bench and at the table. They change places at the next whistle.
@@ -399,6 +417,9 @@ export class CareerGame {
       .map((i) => this.map[this.side].indexOf(i))
       .find((k) => k >= 0 && !on.has(k) && h.box[this.side][k]!.pf < 6);
     if (sent !== undefined) pick = sent;
+    // The man behind him first, whenever he is free to come.
+    const mine = this.backup >= 0 ? this.map[this.side].indexOf(this.backup) : -1;
+    if (mine >= 0 && !on.has(mine) && h.box[this.side][mine]!.pf < 6) pick = mine;
     if (h.stops) [h.stops.since, h.stops.relief] = [h.n, pick];
     if (pick >= 0) {
       this.leaving = { why: said, name: roster[pick]!.n, id: roster[pick]!.id, since: left };
@@ -507,6 +528,7 @@ export class CareerGame {
     this.from = { score, pf, left: e.left };
     this.now = w;
     this.sat = null;
+    this.satPlain = false;
     this.word = null;
     this.toldBall = false;
     this.warm = null;
