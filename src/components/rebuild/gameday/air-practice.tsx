@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { haptic } from "@/lib/haptics";
 import { freshSeed, makeRng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
-import { AirPractice, orderOf, practiceLos, THROWS, type AirEnd, type AirMode, type Room, type Throw } from "@/lib/rebuild/play/air-practice";
+import { AirPractice, orderOf, practiceLos, THROWS, type AirEnd, type AirMode, type AirRun, type Room, type Throw } from "@/lib/rebuild/play/air-practice";
 import { runCount, runGood, runLevel, runMode } from "@/lib/rebuild/play/air-run";
 import { ALL_PLAYS } from "@/lib/rebuild/play/design";
 import { type Feel, PAD, pushed } from "@/lib/rebuild/play/feel";
@@ -22,6 +22,9 @@ import type { Stage } from "./stage3d";
 
 const SAYS: Record<AirEnd["kind"], string> = { caught: "Caught", saved: "Juggled it, got it", picked: "Picked off", knocked: "Knocked away", dropped: "Dropped", missed: "Incomplete" };
 const MODES: [AirMode, string][] = [["alone", "Alone"], ["covered", "Covered"], ["corner", "You cover"]];
+/** B and C: what the touch was, and how his run after it ended. */
+const touched = (e: AirEnd) => (e.kind !== "caught" && e.kind !== "saved" ? (e.timed === "early" ? "Too early" : e.timed === "late" ? "Too late" : SAYS[e.kind]) : e.timed === "perfect" ? "Perfect" : e.over ? "Over him" : SAYS[e.kind]);
+const ran = (r: AirRun) => (r.over === "touchdown" ? "Touchdown" : `${r.over === "out" ? "Out of bounds" : r.over === "free" ? "Got away" : r.over === "tackled" ? "Tackled" : SAYS.caught}${r.yards >= 1 ? `, ${Math.round(r.yards)} yards` : ""}`);
 /** The feel of his running (play/feel.ts), one of three; the choice stays on this phone. */
 const FEEL_KEY = "bb-foot-feel";
 function keptFeel(): Feel {
@@ -191,7 +194,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   }, [mode, next]);
 
   useEffect(() => {
-    let dead = false, raf = 0, stage: Stage | null = null, back: (() => void) | null = null, last = performance.now(), clock = 0, acc = 0, drawn = 0, air = false, told: unknown = null, lined: AirPractice | null = null, wait = 0;
+    let dead = false, raf = 0, stage: Stage | null = null, back: (() => void) | null = null, last = performance.now(), clock = 0, acc = 0, drawn = 0, air = false, told: unknown = null, ends: unknown = null, lined: AirPractice | null = null, wait = 0;
     let tail: [number, number][] = [];
     let heard: { of: AirPractice | null; n: number } = { of: null, n: 0 };
     const size = () => {
@@ -234,7 +237,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         }
         if (s.end && told !== s.end) {
           told = s.end;
-          setSays(SAYS[s.end.kind]);
+          setSays(s.feel === "A" || s.mode === "corner" ? SAYS[s.end.kind] : touched(s.end));
           const good = runGood(s.mode, s.end.kind);
           setTally((t) => ({ good: t.good + (good ? 1 : 0), all: t.all + 1 }));
           const r = run.current;
@@ -242,6 +245,11 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
           Object.assign(r, runCount(r, good));
           setRow(r.row);
           if (r.best > beaten) setBest(r.best), props.current.flow?.onBest?.(r.best);
+        }
+        if (s.carry?.over && ends !== s.carry) {
+          ends = s.carry;
+          setSays(ran(s.carry));
+          haptic(s.carry.over === "touchdown" ? "success" : s.carry.over === "tackled" ? "medium" : "light");
         }
         if (s.end && (s.mode === "corner" ? s.t - s.endAt > 0.8 && s.me.down <= 0 : s.ready)) (tail = []), next();
       }
