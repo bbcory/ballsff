@@ -16,5 +16,5 @@ if (s === "host") Object.assign(room, { versus: false, setVersus: no, others: []
 createRoot(document.getElementById("root")!).render(<div className="rebuild gmd"><RoomLook room={room} onClose={no} /></div>);
 setTimeout(() => { if (s === "join") [...document.querySelectorAll("button")].find((b) => /code/.test(b.textContent ?? ""))?.click(); }, 800);
 // (&tap=Send the code: pressed once it is up; &tap=back leaves.)
-setTimeout(() => { const t = q.get("tap"); if (t) [...document.querySelectorAll("button")].find((b) => (t === "back" ? b === document.querySelector("button") : b.textContent?.trim() === t))?.click(); }, 2600);
+setTimeout(() => { const t = q.get("tap"); if (t) [...document.querySelectorAll("button")].find((b) => (t === "back" ? b === document.querySelector("button") : b.textContent?.trim() === t))?.click(); }, 3900);
 setTimeout(() => (document.title = "done"), 4500);

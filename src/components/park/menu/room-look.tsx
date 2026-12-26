@@ -241,10 +241,10 @@ function Waiting({ room }: { room: RoomView }) {
             </div>
           )}
         </div>
-        <div className="grid content-center gap-3 landscape:w-[46%]">
+        <div className="grid content-center gap-3 landscape:w-[48%] landscape:gap-2 landscape:overflow-y-auto landscape:[align-content:safe_center]">
           {room.host && room.setVersus && (
-            <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="You play against">
-              <p className="col-span-2 text-[15px] font-bold">You play against</p>
+            <div className="grid grid-cols-2 gap-1.5 landscape:grid-cols-[auto_1fr_1fr] landscape:items-center" role="group" aria-label="You play against">
+              <p className="col-span-2 text-[15px] font-bold landscape:col-span-1 landscape:mr-1">You play against</p>
               {([false, true] as const).map((on) => {
                 // (More than three people don't fit on one team.)
                 const no = !on && !!room.versus && people > 3;
@@ -262,11 +262,13 @@ function Waiting({ room }: { room: RoomView }) {
             </button>
           )}
           {open && (
-            <div className="text-center">
-              <p className="text-[15px] text-muted-foreground">{room.host ? "Friends join with this code" : "You can still bring somebody"}</p>
-              <p className={`pl-[0.22em] font-display leading-none tracking-[0.22em] ${versus ? "text-5xl" : "text-7xl landscape:text-6xl"}`} aria-label={`Code ${room.code.split("").join(" ")}`}>
-                {room.code}
-              </p>
+            <div className="text-center landscape:flex landscape:items-center landscape:justify-between landscape:gap-3">
+              <div className="min-w-0">
+                <p className="text-[15px] text-muted-foreground">{room.host ? "Friends join with this code" : "You can still bring somebody"}</p>
+                <p className={`pl-[0.22em] font-display leading-none tracking-[0.22em] ${versus ? "text-5xl" : "text-7xl landscape:text-5xl"}`} aria-label={`Code ${room.code.split("").join(" ")}`}>
+                  {room.code}
+                </p>
+              </div>
               {room.share && <ShareCode share={room.share} />}
             </div>
           )}
@@ -303,7 +305,7 @@ function ShareCode({ share }: { share: NonNullable<RoomView["share"]> }) {
     return () => window.clearTimeout(id);
   }, [copied]);
   return (
-    <button type="button" onClick={() => void share().then((r) => setCopied(r === "copied"), () => undefined)} className="mx-auto mt-2 flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-surface-2 px-5 text-[16px] font-bold">
+    <button type="button" onClick={() => void share().then((r) => setCopied(r === "copied"), () => undefined)} className="mx-auto mt-2 flex min-h-12 shrink-0 landscape:mx-0 landscape:mt-0 items-center justify-center gap-2 rounded-2xl bg-surface-2 px-5 text-[16px] font-bold">
       {copied ? <Check className="h-5 w-5" aria-hidden /> : <Send className="h-5 w-5" aria-hidden />}
       <span aria-live="polite">{copied ? "Code copied" : "Send the code"}</span>
     </button>

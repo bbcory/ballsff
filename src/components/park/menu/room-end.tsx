@@ -55,6 +55,7 @@ export function RoomEnd({ room, after }: { room: RoomView; after: AfterView }) {
   const others = [...room.seats, ...(room.others ?? [])].some((s) => s.kind === "person" && !s.you);
   const next = room.host && room.nextTeam && after.next ? parkTeam(after.next) : undefined;
   const lines = [...(after.people ?? [])].sort((a, b) => Number(b.mine) - Number(a.mine) || b.s.pts - a.s.pts);
+  const full = lines.length > 4;
   // (Alone there is nobody to leave behind.)
   const leave = () => (others ? setAsking(true) : room.leave());
   const out = (
@@ -117,23 +118,23 @@ export function RoomEnd({ room, after }: { room: RoomView; after: AfterView }) {
         )
       }
     >
-      <div className="flex min-h-0 flex-1 flex-col gap-3 landscape:flex-row landscape:items-center landscape:gap-5 landscape:mx-[min(0px,calc((36rem-100vw)/2+1.4rem))]">
-        <div className="min-h-0 min-w-0 flex-1 landscape:h-full">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 landscape:flex-row landscape:gap-5 landscape:mx-[min(0px,calc((36rem-100vw)/2+1.4rem))]">
+        <div className="min-h-0 min-w-0 flex-1">
           <SquadStage men={standing(room.seats)} label="Your squad" />
         </div>
-        <div className="landscape:w-[50%]">
+        <div className="landscape:grid landscape:w-[50%] landscape:overflow-y-auto landscape:[align-content:safe_center]">
           <div className="text-center">
-            <p className="flex items-baseline justify-center gap-4 font-display text-6xl leading-none landscape:text-5xl">
+            <p className={`flex items-baseline justify-center gap-4 font-display text-6xl leading-none ${full ? "landscape:text-4xl" : "landscape:text-5xl"}`}>
               <span className={after.won ? "text-success" : ""}>{after.won ? "You win" : "You lost"}</span>
               <span className="tabular-nums">
                 {after.score[0]} - {after.score[1]}
               </span>
             </p>
-            <p className="mt-1 text-[15px] text-muted-foreground">{after.versus ? "Against each other" : `Against ${parkTeam(after.team).name}`}</p>
+            <p className="mt-1 text-[15px] leading-tight text-muted-foreground">{after.versus ? "Against each other" : `Against ${parkTeam(after.team).name}`}</p>
           </div>
-          <ul className="mt-2" aria-label="How everybody played">
+          <ul className="mt-2 landscape:mt-1" aria-label="How everybody played">
             {lines.map((f, k) => (
-              <li key={k} className={`flex items-baseline gap-3 rounded-xl px-3 py-1.5 landscape:py-1 ${f.you ? "bg-surface-2" : ""} ${k > 0 && lines[k - 1]!.mine !== f.mine ? "mt-1.5" : ""}`}>
+              <li key={k} className={`flex items-baseline gap-3 rounded-xl px-3 py-1.5 ${full ? "landscape:py-0" : "landscape:py-1"} ${f.you ? "bg-surface-2" : ""} ${k > 0 && lines[k - 1]!.mine !== f.mine ? "mt-1.5 landscape:mt-1" : ""}`}>
                 <b className="min-w-0 flex-1 truncate text-[16px]">
                   {f.you ? "You" : f.name}
                   {f.inNext && <Check className="ml-1.5 inline h-4 w-4 text-success" role="img" aria-label="in for the next one" />}

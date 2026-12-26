@@ -103,8 +103,8 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
           onPointerCancel={() => (drag.current = null)}
         >
           {failed ? <p className="grid h-full place-items-center text-center text-[15px] text-muted-foreground">Your phone can't draw your player here. What you pick still counts.</p> : <canvas ref={setCanvas} role="img" aria-label="Your player in what you picked" className="block h-full w-full" />}
-          <p role="status" className="pointer-events-none absolute left-1 top-0 text-[14px] font-semibold text-muted-foreground">
-            {past.length > 0 && "Saved for your next game"}
+          <p role="status" className="pointer-events-none absolute left-0 top-0">
+            {past.length > 0 && <span className="rounded-xl bg-background/80 px-1.5 py-1 text-[14px] font-semibold text-muted-foreground">Saved for your next game</span>}
           </p>
           {!failed && tab.part !== "legs" && (
             <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => setWhole(!whole)} className="absolute bottom-1 right-1 min-h-11 rounded-2xl bg-surface/90 px-3.5 text-[14px] font-bold">
@@ -143,18 +143,18 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
               ))}
           </div>
           {tint && (
-            <div className="shrink-0 landscape:flex landscape:items-center landscape:gap-3">
-              <h2 className="mb-1.5 font-display text-xl font-normal leading-none landscape:mb-0">Color</h2>
-              {tints.length > 1 && (
-                <div className="mb-2 flex gap-1.5 landscape:mb-0 landscape:shrink-0">
-                  {tints.map((t, i) => (
-                    <button key={t.of} type="button" aria-pressed={t === tint} onClick={() => setSlot(i)} className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-2xl px-3 text-[15px] font-bold ${t === tint ? "bg-surface-2 ring-2 ring-foreground" : "bg-surface"}`}>
+            // (Sideways the colors stand beside two choices, and under three.)
+            <div className={`shrink-0 ${tints.length < 3 ? "landscape:flex landscape:items-center landscape:gap-3" : ""}`}>
+              <div className={`mb-2 flex items-center gap-1.5 ${tints.length < 3 ? "landscape:mb-0 landscape:shrink-0" : "landscape:mb-1"}`}>
+                <h2 className="mr-1 font-display text-xl font-normal leading-none">Color</h2>
+                {tints.length > 1 &&
+                  tints.map((t, i) => (
+                    <button key={t.of} type="button" aria-pressed={t === tint} onClick={() => setSlot(i)} className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-2xl px-2 text-[15px] font-bold landscape:px-3 ${t === tint ? "bg-surface-2 ring-2 ring-foreground" : "bg-surface"}`}>
                       <span className="h-4 w-4 rounded-full border border-border" style={{ background: tintOf(mine, t) }} aria-hidden />
                       {t.label}
                     </button>
                   ))}
-                </div>
-              )}
+              </div>
               <div className="flex min-w-0 gap-2 overflow-x-auto py-1 pl-1 pr-10 [mask-image:linear-gradient(to_right,black_calc(100%-3rem),transparent)] [scrollbar-width:none]" role="group" aria-label={`${tint.label} color`}>
                 {SWATCHES.map((c) => {
                   const on = tintOf(mine, tint).toLowerCase() === c.hex;

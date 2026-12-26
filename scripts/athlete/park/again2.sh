@@ -1,0 +1,4 @@
+#!/bin/bash
+# Only what was put right after looking at again.sh's pictures. bash ../../heavy.sh bash scripts/athlete/park/again2.sh
+timeout 150 bun scripts/athlete/park/shoot.ts "park/closet.html?career=0&tab=Shoes&tap=Runner=>844x390@1.5=>again-wide" "park/closet.html?career=1&tab=Tops&tap=Tank top=>844x390@1.5=>again-wide-top" "park/closet.html?tab=Shoes&tap=High-top=>375x667@1.5=>again-small" "park/closet.html?career=0&tab=Hats&tap=Beanie=>390x844@1.5=>again-beanie" \
+  "park/room.html?s=host&tap=Send the code=>844x390@1.5=>again-host-wide" "park/room.html?s=bothguest=>844x390@1.5=>again-both-wide" "park/room.html?s=both=>844x390@1.5=>again-both-host-wide" "park/end.html?s=versus=>844x390@1.5=>again-end-versus-wide" "park/end.html?s=won=>844x390@1.5=>again-end-won-wide" "park/end.html?s=versus=>375x667@1.5=>again-end-versus-small"
