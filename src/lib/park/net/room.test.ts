@@ -35,7 +35,7 @@ const names = (r: ParkRoom) => r.state().members.map((m) => m.name);
 describe("the room before a game", () => {
   it("a code is five letters nobody can misread, and what is typed is tidied into one", () => {
     const rng = makeRng(1);
-    for (let k = 0; k < 200; k++) expect(newCode(rng)).toMatch(/^[A-HJ-NP-Z]{5}$/);
+    for (let k = 0; k < 200; k++) expect(newCode(rng.next)).toMatch(/^[A-HJ-NP-Z]{5}$/);
     expect(cleanCode(" hoops ")).toBe("HPS");
     expect(cleanCode("ab-cd e")).toBe("ABCDE");
     expect(cleanCode("abcdefgh")).toBe("ABCDE");
