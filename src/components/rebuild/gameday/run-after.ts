@@ -16,7 +16,7 @@ export function bringDown(from: number, last: string | undefined): { id: string;
 }
 
 /** In the end zone: big ones, seen from far behind him, on the spot, the ball in his arm. Everybody has his own and keeps it. */
-export const DANCES = ["clArms", "clLeap", "clRoar", "clFlex", "clSky"] as const;
+export const DANCES = ["clArms", "clLeap", "clRoar", "clFlex"] as const;
 export const danceOf = (seed: number): string => DANCES[Math.abs(Math.trunc(seed)) % DANCES.length]!;
 /** Nobody does it for longer than this (seconds). */
 export const DANCE = 1.45;
