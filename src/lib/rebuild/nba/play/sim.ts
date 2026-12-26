@@ -1702,7 +1702,8 @@ export class HoopSim {
     // (Park: a dunk nobody does anything about goes in.)
     if (this.park && s.kind === "dunk" && parkSlam(this, e, hand?.by ?? null)) make = true;
     // (And a jump shot let go on the very step: the word means something there.)
-    const perfect = !!this.arc && isPerfect(s.kind, s.auto, tm.err, read.dist);
+    const perfect = !!this.arc && isPerfect(s.kind, s.auto, tm.err, read.dist, this.arc.rhythm.has(e.pl.id));
+    if (this.arc && s.kind === "jumper" && !s.auto) this.arc.rhythm[perfect ? "add" : "delete"](e.pl.id);
     if (this.park && perfect) make = true;
     // A defender on his body as he shoots can foul him: more at the rim, more against players who draw them, and
     // more when the defender jumped at the wrong time.
