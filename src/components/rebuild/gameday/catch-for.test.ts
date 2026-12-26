@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import NOT_YET from "../athlete/packs/not-yet";
-import { CATCH_AT, LAID_OUT, TUCK, type Man } from "./football-moves";
+import { CATCH_AT, LAID_OUT, tackleMove, TUCK, type Man } from "./football-moves";
 import { catchFor, HANDS_AT, SWAT_AT, swatFor, type BallAt } from "./football-moves2";
 import { want } from "../athlete/packs";
 
@@ -98,5 +98,15 @@ describe("a defender's hands", () => {
         expect(["ctPickSky", "ctPickOne", "ctPickCut", "ctPickLow", "ctRise", "ctSplit", "ctAbove", "ctPunch", "ctUpfield"]).toContain(c.id);
         expect(size(c.off), `${c.id} ${[ahead, right, up]}`).toBeLessThan(0.25);
       }
+  });
+});
+
+describe("a tackle right in front of a line he didn't reach", () => {
+  it("is never one that leaves him lying past the spot", () => {
+    const at = (close: boolean) => new Set(Array.from({ length: 400 }, (_, i) => tackleMove({ from: (i / 400) * Math.PI * 2 - Math.PI, runner: i % 9, tackler: (i * 5) % 8, sack: i % 11 === 0, help: false, heavier: (i % 7) * 15 - 30, load: close ? 0 : 0.5, close }, man, i * 31, undefined, undefined)));
+    const ahead = ["tkBack1", "tkBack2", "tkBack3", "sack1", "tkTrip", "tkSide2", "tkFwd"], near = at(true), far = at(false);
+    for (const id of ahead) expect(near.has(id), id).toBe(false);
+    for (const id of ahead) expect(far.has(id), id).toBe(true);
+    expect(near.size).toBeGreaterThanOrEqual(8);
   });
 });
