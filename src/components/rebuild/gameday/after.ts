@@ -40,6 +40,8 @@ export interface Leg {
   /** Seconds into it that he starts that. */
   when?: number;
   there?: string;
+  /** The man on the grass he is on his way to (stage3d.ts pulls him up, if he lies on his back). */
+  help?: string;
 }
 
 /** 0 to 1, out of who he is and which play it was. */
@@ -69,7 +71,7 @@ export function toneOf(side: Side, e: Ending): Tone {
 /** With his arms, walking ("" = nothing: they swing). */
 const WAY: Record<Tone, readonly (readonly [string, number])[]> = {
   glad: [["gsClap", 1.3], ["clPump", 0.8], ["gsPoint", 0.6], ["gsCall", 0.4], ["", 0.7]],
-  sad: [["idHips", 1.5], ["frArms", 0.6], ["ctDrop2", 0.25], ["", 0.9]],
+  sad: [["afHang", 1.2], ["idHips", 1.1], ["frArms", 0.6], ["ctDrop2", 0.25], ["", 0.9]],
   flat: [["gsPoint", 0.7], ["idHips", 0.7], ["gsCall", 0.6], ["gsClap", 0.5], ["gsSignal", 0.3], ["", 1]],
 };
 const PACE: Record<Tone, readonly [number, number]> = { glad: [3, 1.4], sad: [1.9, 0.7], flat: [2.4, 1] };
@@ -114,7 +116,7 @@ export function plans(men: readonly Fellow[], end: Ending, home: (id: string) =>
     const k = Math.max(0.01, near(h, d));
     const [ux, uy] = [(h.x - d.x) / k, (h.y - d.y) / k];
     const tone = toneOf(h.side, end);
-    out.set(h.id, [{ x: d.x + ux * 1.15, y: d.y + uy * 1.15, lx: d.x, ly: d.y, pace: 2.6 + roll(h.seed, end.n) * 0.8, there: "clLowFive" }, last(h, tone, QUIET)]);
+    out.set(h.id, [{ x: d.x + ux * 1.15, y: d.y + uy * 1.15, lx: d.x, ly: d.y, pace: 3.6 + roll(h.seed, end.n) * 0.9, there: "clLowFive", help: d.id }, last(h, tone, QUIET)]);
   }
   // The man who made it: two of his own come running.
   if (made) {
@@ -126,7 +128,7 @@ export function plans(men: readonly Fellow[], end: Ending, home: (id: string) =>
       const a = Math.atan2(m.x - made.x, m.y - made.y) + (i ? (i % 2 ? 0.9 : -0.9) * (near(m, mates[0]!) < 2.5 ? 1 : 0.2) : 0);
       const leg: Leg = { x: made.x + Math.sin(a) * 1.5, y: made.y + Math.cos(a) * 1.5, lx: made.x, ly: made.y, pace: 3.4 + roll(m.seed, end.n) * 1.4, when: 0.15 + i * 0.25 };
       const way = own(m, [["clPump", 1], ["gsClap", 1], ["gsPoint", 0.8]], 23);
-      const there = own(m, [["clPump", 1], ["gsClap", 0.8], ["clHighFive", 0.9], ["clRoar", 0.5]], 29);
+      const there = own(m, [["clPump", 1], ["gsClap", 0.8], ["clHighFive", 0.9], ["afPat", 0.9], ["clRoar", 0.5]], 29);
       if (way && k > 4) leg.way = way;
       if (there) leg.there = there;
       out.set(m.id, [leg, last(m, "glad", QUIET)]);
@@ -149,7 +151,7 @@ export function plans(men: readonly Fellow[], end: Ending, home: (id: string) =>
     const loud = toneOf("d", end) === "glad" ? d : toneOf("o", end) === "glad" ? m : null;
     const [mx, my] = [m.x + ux * go, m.y + uy * go];
     const walk = (who: Fellow, x: number, y: number, ox: number, oy: number): Leg => {
-      const way = !loud ? own(who, [["gsPoint", 1], ["gsCall", 1]], 37) : who === loud ? own(who, [["gsCall", 1], ["gsPoint", 0.8], ["clNoNo", 0.8]], 37) : own(who, WAY.sad, 37);
+      const way = !loud ? own(who, [["gsPoint", 1], ["gsCall", 1]], 37) : who === loud ? own(who, [["afYap", 1.6], ["gsCall", 0.8], ["gsPoint", 0.6], ["clNoNo", 0.7]], 37) : own(who, WAY.sad, 37);
       return { x, y, lx: ox, ly: oy, pace, when: 0.25 + 0.5 * roll(who.seed, end.n + 3), ...(way ? { way } : {}) };
     };
     const [dx, dy] = [mx + s * uy * 1.5, my - s * ux * 1.5];
