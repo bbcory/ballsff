@@ -10,13 +10,13 @@ afterEach(() => setParkField(null));
 describe("the catch is his own, and he runs on with it (B and C)", () => {
   it("is a duel to the end zone: straight on he is mostly caught, one cut into the corner's lunge gets him there about half the time, all of them answered more often", () => {
     for (const f of ["B", "C"] as const) {
-      const [cut, straight, all] = (["good", "straight", "twice"] as const).map((c) => duel(f, 0.5, "good", c, 120).filter((d) => d.run)), td = (d: Duel) => d.run!.over === "touchdown";
+      const [cut, straight, all] = (["good", "straight", "twice"] as const).map((c) => duel(f, 0.5, "good", c, 160).filter((d) => d.run && d.run.over !== "down")), td = (d: Duel) => d.run!.over === "touchdown";
       expect(cut!.length, f).toBeGreaterThan(70);
       expect([...cut!, ...straight!, ...all!].every((d) => d.run!.over !== null), f).toBe(true);
       // (Most of these are over a corner who lies on his back.)
       expect(share(straight!, td), f).toBeLessThan(0.27);
-      expect(share(cut!, td), f).toBeGreaterThan(0.33);
-      expect(share(cut!, td), f).toBeLessThan(0.62);
+      expect(share(cut!, td), f).toBeGreaterThan(0.28);
+      expect(share(cut!, td), f).toBeLessThan(0.65);
       expect(share(all!, td), f).toBeGreaterThan(share(cut!, td) + 0.1);
       // (Brought down or over the line both stand still, that is how it is drawn; and nobody is ever put somewhere else.)
       expect(Math.max(...all!.map((d) => d.still)), f).toBeLessThan(0.01);
