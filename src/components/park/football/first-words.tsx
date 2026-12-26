@@ -10,7 +10,9 @@ import type { FirstWord } from "@/lib/park/football/one/first";
 const TEXT: Record<FirstWord, string> = { run: "Run here", jump: "Jump now", take: "Run it in" };
 const AT: Record<FirstWord, string> = { run: "left-0 top-0", jump: "bottom-[152px] right-6", take: "bottom-[152px] left-6" };
 /** Room for it at the edges of the picture (pixels): beside it, over it, under it. */
-const EDGE = { side: 84, top: 118, foot: 40 };
+const EDGE = { side: 84, top: 170, foot: 24 };
+/** As tall as he is on the picture, about. */
+const POLE = 62;
 
 export function FirstWords({ word, spot }: { word: FirstWord | null; /** Moved to where the ball comes down, in every picture (`standAt`). */ spot: RefObject<HTMLDivElement | null> }) {
   if (!word) return null;
@@ -20,15 +22,20 @@ export function FirstWords({ word, spot }: { word: FirstWord | null; /** Moved t
         {TEXT[word]}
         {word === "take" && <ArrowUp className="h-6 w-6" strokeWidth={3} aria-hidden />}
       </div>
-      <i className={`absolute -bottom-1.5 h-4 w-4 rotate-45 bg-foreground ${word === "run" ? "left-1/2 -ml-2" : word === "jump" ? "right-10" : "left-10"}`} aria-hidden />
+      {word === "run" ? (
+        // (A sign on a pole: right over the spot it hid the man who stands beside it.)
+        <i className="mx-auto block w-1 rounded-b-full bg-foreground" style={{ height: POLE }} aria-hidden />
+      ) : (
+        <i className={`absolute -bottom-1.5 h-4 w-4 rotate-45 bg-foreground ${word === "jump" ? "right-10" : "left-10"}`} aria-hidden />
+      )}
     </div>
   );
 }
-/** Stands it with its tip on that point of the picture, or as near as the picture goes. */
+/** Stands it with its foot on that point of the picture, or as near as the picture goes. */
 export function standAt(el: HTMLElement | null, x: number, y: number): void {
   const box = el?.offsetParent;
   if (!el || !box) return;
   const px = Math.min(box.clientWidth - EDGE.side, Math.max(EDGE.side, x)), py = Math.min(box.clientHeight - EDGE.foot, Math.max(EDGE.top, y));
-  el.style.transform = `translate(calc(${px.toFixed(1)}px - 50%), calc(${py.toFixed(1)}px - 100% - 12px))`;
+  el.style.transform = `translate(calc(${px.toFixed(1)}px - 50%), calc(${py.toFixed(1)}px - 100%))`;
   el.style.visibility = "visible";
 }
