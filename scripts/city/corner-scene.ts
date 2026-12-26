@@ -11,7 +11,7 @@ import { Atlas, Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-
 import { ground, sea, seaY, type Caster, type Slab } from "./corner-ground";
 import { cuts, walls } from "./corner-paint";
 import { FIGURES, type FigureLook, type FigurePose } from "./people";
-import { CityFigures, type Spot } from "./figures";
+import { CityFigures, strideOf, type Spot } from "./figures";
 
 export const SUN: V3 = [0.5, 0.27, -0.83];
 export const MOON: V3 = [0.06, 0.125, -0.99];
@@ -29,7 +29,7 @@ export interface Corner {
   counts: { people: number; wallsUsed: number; cutsUsed: number };
 }
 
-export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: boolean; upright?: boolean }): Corner {
+export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: boolean; upright?: boolean; live?: boolean }): Corner {
   const { night, keep } = o;
   const group = new THREE.Group();
   const u = { n: { value: night ? 1 : 0 }, t: { value: 0 } };
@@ -480,7 +480,9 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   for (const [id, x, z, turn, y, pose] of seen) {
     const f = FIGURES.find((q) => q.id === id)!;
     spots.push({ look: f, x, y, z, turn, ...(pose ? { pose } : {}) });
-    if (pose || !f.pose.startsWith("sit")) casters.push({ pole: [x, z], h: 5.6 * f.size, r: 0.75 });
+    // (Live, those who walk throw no long shadow: it is painted into the ground once and would stay behind.)
+    const goes = !!o.live && (pose === "walk" || pose === "carry");
+    if (!goes && (pose || !f.pose.startsWith("sit"))) casters.push({ pole: [x, z], h: 5.6 * f.size, r: 0.75 });
   }
   // More of the street: a friend who talks with his hands, somebody out with the dog, people on the far corner.
   stand(-18, 0.5, -106, 1.2, "#e8735a", "#3a3a4a", 0, 0.95);
@@ -508,7 +510,22 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
     const i = night ? nearest(sp.x, sp.z) : 0;
     (sets.get(i) ?? sets.set(i, []).get(i)!).push(sp);
   }
-  for (const [i, list] of sets) group.add(new CityFigures(list, lit(i), keep, night).group);
+  /** Those who walk when the corner is live: out along the way they face and back, the step from how far they have come. */
+  const goers: { figs: CityFigures; i: number; spot: number; x: number; z: number; turn: number; far: number; pace: number; stride: number; off: number }[] = [];
+  for (const [i, list] of sets) {
+    const figs = new CityFigures(list, lit(i), keep, night, !!o.live);
+    group.add(figs.group);
+    if (o.live)
+      list.forEach((sp, k) => {
+        if (sp.pose !== "walk" && sp.pose !== "carry") return;
+        const [fx, fz] = [Math.sin(sp.turn), Math.cos(sp.turn)];
+        // On the road they cross to the other kerb; on a pavement they go 24 ft along it.
+        const far = (sp.y ?? 0) === 0 && Math.abs(fx) > 0.7 ? Math.max(6, (fx > 0 ? 9.5 - sp.x : sp.x + 9.5) / Math.abs(fx)) : 24;
+        const stride = strideOf(sp.look);
+        goers.push({ figs, i: k, spot: spots.indexOf(sp), x: sp.x, z: sp.z, turn: sp.turn, far, pace: stride * (sp.look.size < 0.8 ? 1.2 : 0.95), stride, off: rnd() * far });
+      });
+  }
+  let under: THREE.BufferAttribute | null = null;
   const crowds: People[] = [];
   // By day one sun lights everybody; by night each stands in the light of the lamp nearest to them.
   const byLamp = new Map<number, Person[]>();
@@ -531,10 +548,11 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(ix);
-    const under = new THREE.Mesh(g, keep(new THREE.MeshBasicMaterial({ map: softDot(keep), color: night ? 0x000000 : 0x060a18, transparent: true, opacity: night ? 0.6 : 0.42, depthWrite: false })));
-    under.renderOrder = -1;
-    under.frustumCulled = false;
-    group.add(under);
+    under = g.getAttribute("position") as THREE.BufferAttribute;
+    const dark = new THREE.Mesh(g, keep(new THREE.MeshBasicMaterial({ map: softDot(keep), color: night ? 0x000000 : 0x060a18, transparent: true, opacity: night ? 0.6 : 0.42, depthWrite: false })));
+    dark.renderOrder = -1;
+    dark.frustumCulled = false;
+    group.add(dark);
   }
 
   // ── together ─────────────────────────────────────────────────────────────
@@ -638,6 +656,24 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
     lights: [key, fill, back],
     tick(t) {
       u.t.value = t;
+      for (const w of goers) {
+        const d = w.off + w.pace * t;
+        const m = d % (2 * w.far);
+        const [along, back] = m < w.far ? [m, false] : [2 * w.far - m, true];
+        const [x, z] = [w.x + Math.sin(w.turn) * along, w.z + Math.cos(w.turn) * along];
+        // (They slow into the turn and out of it over about a third of a second.)
+        const how = Math.min(1, Math.min(along, w.far - along) / (0.3 * w.pace));
+        w.figs.walker(w.i, x, z, w.turn + (back ? Math.PI : 0), d / w.stride, how);
+        if (under) {
+          const r = 1.7 * spots[w.spot]!.look.size;
+          const y = (spots[w.spot]!.y ?? 0) + 0.05;
+          under.setXYZ(w.spot * 4, x - r, y, z + r);
+          under.setXYZ(w.spot * 4 + 1, x + r, y, z + r);
+          under.setXYZ(w.spot * 4 + 2, x + r, y, z - r);
+          under.setXYZ(w.spot * 4 + 3, x - r, y, z - r);
+          under.needsUpdate = true;
+        }
+      }
       const dx = tramAt(t);
       tram.visible = dx !== null;
       tram.position.x = dx ?? 0;

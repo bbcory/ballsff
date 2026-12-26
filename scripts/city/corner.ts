@@ -43,7 +43,7 @@ await Promise.all([faces(), letters()]);
 
 const scene = new THREE.Scene();
 const t0 = performance.now();
-const place = corner({ night, keep, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), lite: q.get("lite") === "1", upright: Ht > W });
+const place = corner({ night, keep, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), lite: q.get("lite") === "1", upright: Ht > W, live: q.get("live") === "1" });
 stats["builtMs"] = Math.round(performance.now() - t0);
 scene.add(place.group, ...place.lights);
 const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
