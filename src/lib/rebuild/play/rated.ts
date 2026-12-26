@@ -9,7 +9,9 @@ import type { AttrKey, Player } from "../types";
  * The positions this has been measured and balanced for. A receiver runs with the ball as a back does, so without this he would have half of it, and be
  * far too good. A position goes in when it is finished. (The script that measures them adds the one it is working on.)
  */
-export const RATED = new Set<string>(["EDGE", "RB", "WR", "TE", "QB", "LB", "CB", "S"]);
+// (Off for now, Dec 26, 2026: a 92 running back had 3,410 yards and 61 touchdowns in a season. All eight go back in with the mend:
+// "EDGE", "RB", "WR", "TE", "QB", "LB", "CB", "S".)
+export const RATED = new Set<string>();
 
 /** Points over 60, each worth `k`. */
 export const up = (p: Player, key: AttrKey, k: number) => Math.max(0, (p.a[key] ?? 60) - 60) * k;

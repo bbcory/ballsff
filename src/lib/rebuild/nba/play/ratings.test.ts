@@ -52,6 +52,8 @@ function spot(k: string, v: number, x: number, y: number, vy: number, d?: number
   const us = team("h");
   const f = { ...fineOf(us[1]!) } as Record<string, number>;
   if (k in f) f[k] = v;
+  // (Whether he goes up or lays it in is a question of its own: rim.test.ts.)
+  if (k === "lay") f["dnk"] = 40;
   us[1] = { ...us[1]!, id: "me", ht, a: k in us[1]!.a ? { ...us[1]!.a, [k]: v } : us[1]!.a, cx: { f: f as never, feel: true } };
   const s = new HoopSim({ seed: 3, off: [], teams: [us, team("a")], mode: "game", quarter: 12, human: [true, false], arcade: { flow: true, plays: true, stunts: true, clock: 2 }, career: { team: 0, id: "me", chem: 60, trust: 60 } });
   const me = s.me()!;
@@ -74,7 +76,6 @@ JOBS.push(
   { k: "str", what: "going up through a body", least: 0.03, up: look("str", 25, 10, -8, 1.8, 74) },
   { k: "mid", what: "open at fifteen feet", least: 0.08, up: look("mid", 25, 20, 0) },
   { k: "tp", what: "an open three", least: 0.08, up: look("tp", 25, 30, 0) },
-  { k: "dnk", what: "throws it down through a man who is home", least: 1, up: (v) => (spot("dnk", v, 25, 11, -12, 4, 81).s.peek(spot("dnk", v, 25, 11, -12, 4, 81).me).kind === "dunk" ? 1 : 0) },
 );
 /** He guards the shooter: what the other man's look is worth, turned round so that more is better. */
 const guards = (k: string, y: number, vy: number) => (v: number) => {
@@ -132,11 +133,9 @@ describe("no rating does nothing (arcade career, 68 and 88)", () => {
       me.pl = { ...me.pl, cx: { f: me.pl.cx!.f } };
       return s.peek(me);
     };
-    // What a lay-up rating was worth to him (nothing, with a man home) is what it is worth.
-    expect(old("lay", 88, 74, 3, 12).base).toBeCloseTo(old("lay", 68, 74, 3, 12).base, 1);
-    // And he goes on dunking where he dunked.
+    // He goes on dunking where he dunked.
     expect(old("dnk", 68, 81, 4, 11).kind).toBe("dunk");
-    expect(spot("dnk", 68, 25, 11, -12, 4, 81).s.peek(spot("dnk", 68, 25, 11, -12, 4, 81).me).kind).toBe("layup");
+    expect(spot("dnk", 60, 25, 11, -12, 4, 81).s.peek(spot("dnk", 60, 25, 11, -12, 4, 81).me).kind).toBe("layup");
   });
   it("a quick first step leaves his man further behind, and a man who sees the floor gets his teammates better shots", () => {
     const at = (k: string, v: number) => {

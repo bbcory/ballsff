@@ -66,6 +66,8 @@ export const PLAYS2 = {
   through: 0.21,
   /** Room a man on the floor takes up (feet from the middle of him). */
   room: 3.4,
+  /** And how far he slides clear of the man with the ball coming over him (feet). */
+  under: 2.2,
   /** Most men dunked on keep their feet. */
   laid: 0.36,
   /** How far to the side of his path counts as beside him (0 to 1), and how long a run-up is a fast one (feet). */
