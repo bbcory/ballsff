@@ -8,11 +8,12 @@ import type { AttrKey, Player } from "../types";
 import { ALL_PLAYS } from "./design";
 import { blankBuild } from "@/lib/career/math";
 import type { CareerPlayer } from "@/lib/career/contract";
+import { keenOf } from "@/lib/career/nfl/engine/keen";
 import { CareerSession } from "@/lib/career/nfl/engine/session";
 import { tables } from "@/lib/career/nfl/engine/tables";
 import { BAT, CARRY, CHASE, COVER, FEET, HANDS, HOLD, KEYED, PASS, RATED, RESPECT, ROUTE, RUSH, SHADOWED, STACKED, TACKLE } from "./rated";
 import { laneAfter, laneHold } from "./sight";
-import { botStep, PlaySim } from "./sim";
+import { botStep, PlaySim, type PlayResult } from "./sim";
 
 const save = newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")) as RebuildPack, 6, 0, 3);
 const L = [6, 20, 11].map((t) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t)));
@@ -52,10 +53,22 @@ describe("career ratings in the arcade game", () => {
       expect([pos, arcade, !!g.next()!.down.sim.o.rated]).toEqual([pos, arcade, arcade && RATED.has(pos)]);
     }
   });
-  it("tell 68 from 88, and don't make a star out of this world: past 88 a point adds a quarter, and the defense minds him more and more", () => {
+  it("tell 68 from 88, and past 88 a point adds a quarter", () => {
     const f = CARRY.first;
     expect(f(at(99)) - f(at(88))).toBeLessThan((f(at(88)) - f(at(68))) * 0.2);
-    expect(KEYED(at(92)) - KEYED(at(88))).toBeGreaterThan(CARRY.first(at(92)) - CARRY.first(at(88)));
+  });
+  it("the defense minds a man for what he has done to it lately, never for a point he spent, and forgets", () => {
+    const run = (yards: number) => ({ result: { kind: "run", yards, air: 0, target: "me", td: false, note: "" } as PlayResult });
+    const quiet = Array.from({ length: 24 }, () => run(1)), big = [run(30), run(25), run(18)];
+    expect(keenOf("RB", "me", [])).toBe(0);
+    expect(keenOf("RB", "me", quiet)).toBe(0);
+    expect(keenOf("RB", "me", big)).toBeGreaterThan(1);
+    expect(keenOf("RB", "me", [...big, run(40)])).toBeGreaterThan(keenOf("RB", "me", big));
+    expect(keenOf("RB", "me", [...big, ...quiet])).toBe(0);
+    expect(keenOf("RB", "other", big)).toBe(0);
+    const p = at(88);
+    expect(STACKED({ ...p, keen: 2 } as Player)).toBeGreaterThan(STACKED(p));
+    expect(KEYED({ ...p, keen: 9 } as Player) - KEYED(p)).toBeLessThan(0.6);
   });
   it("never leave him a defense that cannot get off its blocks, or legs nobody has", () => {
     expect(STACKED(at(99))).toBeLessThan(1);

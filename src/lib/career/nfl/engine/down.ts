@@ -41,6 +41,8 @@ export interface DownSetup {
   /** Badge effects by player id (badges.ts), and the career player's signature ability while it's hot. */
   perks?: Record<string, Partial<Record<string, number>>> | undefined;
   hot?: Ability | null | undefined;
+  /** How much the defense minds him for what he has done lately (keen.ts). Arcade only. */
+  keen?: number | undefined;
   /** Route help: let go of the stick and he runs the called route by himself. Off, his feet are all yours. */
   help?: boolean | undefined;
   /** The defense has had enough of him and doubles him this down. */
@@ -124,7 +126,7 @@ export class CareerDown {
   constructor(s: DownSetup) {
     this.s = s;
     this.job = jobOf(s.pos);
-    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.double ? { double: true } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}), ...(s.arcade ? { arcade: s.arcade, ...(RATED.has(s.pos) ? { rated: s.me } : {}) } : {}) });
+    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.double ? { double: true } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}), ...(s.arcade ? { arcade: s.arcade, ...(RATED.has(s.pos) ? { rated: s.me, ...(s.keen ? { keen: s.keen } : {}) } : {}) } : {}) });
     const me = this.sim.byId.get(s.me);
     if (!me) throw new Error("career: he is not on the field for this down");
     this.me = me;

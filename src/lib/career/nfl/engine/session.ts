@@ -24,6 +24,7 @@ import type { Player, StatLine } from "@/lib/rebuild/types";
 import { footballBox } from "../../box";
 import type { FootballPos, GameAsk, GameResult, GrowthEvent } from "../../contract";
 import { animsOf } from "./anims";
+import { keenOf } from "./keen";
 import { alwaysOn, badgeOfPerk, perksOf, perksOfReal, signatureOf, xpFrom } from "./badges";
 import { gainOf, playQuality } from "./growth";
 import { bookHeat, startOf, type Heat } from "@/lib/rebuild/play/arcade";
@@ -411,7 +412,7 @@ export class CareerSession {
   }
 
   private make(q: Question, off: Lineup, def: Lineup, play: Play, look: DefLook, seed: number): CareerDown {
-    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.trustNow, fed: this.fed(), help: this.help, double: this.doubled(seed), perks: this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, ...(this.arcade ? { arcade: startOf(this.arcade, this.ball, 1, q.down, q.yl) } : {}), ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
+    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.trustNow, fed: this.fed(), help: this.help, double: this.doubled(seed), perks: this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, keen: this.arcade ? keenOf(this.pos, this.me.id, this.reports) : undefined, ...(this.arcade ? { arcade: startOf(this.arcade, this.ball, 1, q.down, q.yl) } : {}), ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
   }
 
   /**

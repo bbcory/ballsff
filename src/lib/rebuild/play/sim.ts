@@ -17,7 +17,7 @@ import { keyOn, runThreat } from "./ai";
 import { catchLook, SECURE } from "./catch-look";
 import { ARC, BALL_MORE, BEATS, EARN, FIRE, GRACE_MAX, HIT_MAX, heatAfter, SHAPE, type ArcadeStart, type How, type Move } from "./arcade";
 import { koOf, koWord, trucked, type KoMan } from "./ko";
-import { BAT, CARRY, CHASE, COVER, FEET, HANDS, HOLD, KEYED, PASS, RESPECT, ROUTE, RUSH, SHADOWED, STACKED, SURGE, TACKLE } from "./rated";
+import { BAT, CARRY, CHASE, COVER, CROWD, FEET, HANDS, HOLD, KEYED, PASS, RESPECT, ROUTE, RUSH, SHADOWED, STACKED, SURGE, TACKLE } from "./rated";
 import { LANE_ENDS, laneAfter, LaneFinder, laneHold, type Lane } from "./sight";
 import { abilityOf, type Ability } from "./stars";
 
@@ -262,6 +262,8 @@ export interface PlayOptions {
   rated?: string | undefined;
   /** His takeover is on: these ratings of his count for far more than they are (rated.ts SURGE). */
   surge?: readonly AttrKey[] | undefined;
+  /** How much more than usual the defense minds him, for what he has done to it lately (career/nfl/engine/keen.ts). */
+  keen?: number | undefined;
 }
 
 const koMan = (x: Ent): KoMan => ({ id: x.id, x: x.x, y: x.y, vx: x.vx, vy: x.vy, wt: x.p.wt || 210 });
@@ -636,6 +638,9 @@ export class PlaySim {
       base[role] = [turned(spots.RB[0]) + 0.5, role === "LB1" ? 4 : 6];
     }
     if (look === "allout") base["S2"] = [26.8, 3];
+    // Arcade career: a back they know has the safeties closer.
+    const star = this.mine(this.skill.find((e) => e.role === "RB"));
+    if (star) for (const k of ["S1", "S2"] as const) base[k]![1] = Math.max(5.5, base[k]![1] - CROWD.down(star));
     const own = this.manSafety();
     if (own) {
       base[own === "S1" ? "S2" : "S1"] = [...L.S1];
@@ -854,6 +859,8 @@ export class PlaySim {
           // Often he guesses the wrong gap and runs himself out of the play.
           e.readAt = clamp(0.62 - (A(e.p, "awr", 68) - 70) * 0.008 + misdirection * 0.5 + Math.abs(rng.normal()) * 0.15, 0.35, 1.1) + (rng.next() < 0.45 ? 1 : 0);
         } else e.readAt = clamp((inside ? 0.54 : 0.42) - (A(e.p, "awr", 68) - 70) * 0.008 + misdirection + Math.abs(rng.normal()) * 0.15 + ease * 0.15 - wise, wise ? 0.12 : 0.2, 1.2);
+        const star = this.mine(this.runner ?? undefined);
+        if (star && e.readAt) e.readAt *= 1 - CROWD.reads(star);
       }
     }
     const man = (d: string, o: string) => {
@@ -1269,12 +1276,12 @@ export class PlaySim {
   /** Arcade career: this is the man the person plays, and his ratings count for more than the formulas have for them (rated.ts). */
   private mine(e: Ent | undefined): Player | null {
     if (!this.arc || !e || this.o.rated !== e.id) return null;
-    const more = this.o.surge;
-    if (!more) return e.p;
-    return (this.surged ??= { ...e.p, a: { ...e.p.a, ...Object.fromEntries(more.map((k) => [k, Math.max(60, A(e.p, k, 60)) + SURGE])) } });
+    const { surge = [], keen } = this.o;
+    if (!surge.length && !keen) return e.p;
+    return (this.him ??= { ...e.p, keen, a: { ...e.p.a, ...Object.fromEntries(surge.map((k) => [k, Math.max(60, A(e.p, k, 60)) + SURGE])) } } as Player);
   }
-  /** Him, with his takeover on. */
-  private surged: Player | null = null;
+  /** Him, with his takeover on, and as they have come to know him today. */
+  private him: Player | null = null;
   /** The blocker going back (his bull), until when and how fast; and how long he has a rusher's first steps. */
   private drive = { until: -1, v: 0 };
   private burstTo = -1;
@@ -2936,7 +2943,8 @@ export class PlaySim {
       if (carrier && this.t >= e.readAt) {
         // Pursue on an angle that actually cuts him off: where will he be when I can get there? (Three passes of
         // "time to reach where he'll be" settle it.) A defender who can't win the race just runs him down from behind.
-        const sp = e.top * (1.05 + (A(e.p, "pur", 70) - 75) * 0.006);
+        const star = this.mine(carrier);
+        const sp = e.top * (1.05 + (A(e.p, "pur", 70) - 75) * 0.006 + (star ? CROWD.quick(star) : 0));
         let lead = dist(e.x, e.y, carrier.x, carrier.y) / sp;
         for (let i = 0; i < 3; i++) lead = Math.min(2.2, dist(e.x, e.y, carrier.x + carrier.vx * lead, carrier.y + carrier.vy * lead) / sp);
         // Near the line there are blockers and cutbacks to respect, so nobody takes a perfect angle there; in the open field they do.
