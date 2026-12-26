@@ -3000,6 +3000,18 @@ export class Stage {
     if (!held) h.flew = flies;
     h.was.copy(p);
   }
+  /** Free football: the place is glad with him. `big` = a touchdown (paper, lights, the word on the boards; `way` = the way he ran, 1 or -1), else a catch worth getting up for: only the people.
+   *  (No fireworks as in a game: the next ball is up before they would be.) */
+  cheer(sim: PlaySim, big: boolean, way = 1) {
+    this.hype = Math.max(this.hype, big ? 1 : 0.6);
+    if (!big) return;
+    const kit = this.lastKit, mine = kit?.swap ? "#ffffff" : (kit?.oc ?? "#ffffff");
+    this.flashColor.set(mine);
+    this.flash = Math.max(this.flash, 0.6);
+    // (To the arena it is a score at that end of the field.)
+    this.arena?.event("td", Object.create(sim, { result: { value: { defTd: way < 0 } } }) as PlaySim);
+    this.stadium.celebrate("TOUCHDOWN", mine);
+  }
   /** He has just got over the line with it: his dance waits until his feet are down (run-after.ts). */
   private scored: string | null = null;
   /** ONE ON ONE: touchdowns in this go; null where nobody counts them. */

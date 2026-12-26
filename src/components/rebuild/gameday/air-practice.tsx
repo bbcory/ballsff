@@ -278,6 +278,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         if (s.end && told !== s.end) {
           told = s.end;
           if (tight) hit = hits.end(s.end, runGood(s.mode, s.end.kind) && s.end.kind !== "knocked");
+          if (hit && (hit.perfect || hit.over)) stage.cheer(s, false);
           // (A second beat for a perfect one.)
           if (hit?.perfect) setTimeout(() => haptic("success"), 90);
           setSays(s.feel === "A" || s.mode === "corner" ? SAYS[s.end.kind] : touched(s.end));
@@ -291,7 +292,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         }
         if (s.carry?.over && ends !== s.carry) {
           ends = s.carry;
-          if (s.carry.over === "touchdown") hits.touchdown(), ears?.touchdown();
+          if (s.carry.over === "touchdown") hits.touchdown(), ears?.touchdown(), stage.cheer(s, true, s.way);
           setSays(ran(s.carry));
           haptic(s.carry.over === "touchdown" ? "success" : s.carry.over === "tackled" ? "medium" : "light");
         }

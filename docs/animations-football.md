@@ -214,7 +214,7 @@ were 12, and the same twice running 0 times where it was 59 (in 40 games, 519 mo
 - `jam:…:miss`: a person's corner → `cbStumble`. The computer's has had his hands knocked away: `dlKnock` and `cbBite`, not from this pack.
 - A person's corner who hits as the ball comes (`ooBall.play` 2): `Stage.drives()` starts `cbPop` or `cbPopOff` before the ball is there; `oo:ball:hit` → `wrPopDrop` or `wrPopHold`.
 - `oo:ball:swat`: the swat already on its way to the ball stays; only with none does `cbLate` / `cbLateMiss` play. `oo:ball:pick:1` → `wrRobbed`; the corner's half is a catch of his.
-- After a break he has read: `cbHip`, a hand on his hip as they run on, at most every two seconds. Drawn, not used: `cbWhiff`, `cbOver`.
+- After a break he has read: `cbHip`, a hand on his hip as they run on, at most every two seconds. Drawn, not used and so not in the pack: `cbWhiff`, `cbOver`.
 - See them with the real rules and camera: `duel-film.html?arcade=1&only=jam,held,gone,swat,swat0,pick,pop,pop0`.
 - `badge.html?…&jam=1` and `&hit=1` make these happen on the test page.
 
@@ -265,3 +265,4 @@ press (`frameAt`), never at more than twice its speed: pressed later than 0.13 s
 - Is it drawn the same to a hair? `asame.html?arcade=1&feel=A&n=14` on two versions: one number a ball. Feel A has to come out the same as on main.
 - **A lunge that got nothing** and the run is over (`air:ran` touchdown, out or free): `ovSlide`, flat on the grass and on, down for a second. After a tackle the corner gets up 0.4 s after the man.
 - **Up again** in B and C (`Rig.goOn`): from the moment the rules let him run he goes on from where he is seen and makes up the rest at 7 yards a second. `asame.html?arcade=1&on=1&feel=C&n=3` plays balls one after the other and lists everybody who goes farther in one picture than he runs (`leaps`: none).
+- **Room**: football's packs may be 1.5 MB together (packs.test.ts). What is drawn and asked for by nothing stands as `@rests` in its pk_ file and is not packed: `adSide`, `adBack`, `adOn`, `ldHit`, `cbWhiff`, `cbOver`.
