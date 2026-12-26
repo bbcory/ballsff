@@ -7,7 +7,8 @@
  *   - the crowd answers one thing at a time: a bigger thing may talk over a smaller one, not the other way round.
  * Nothing here plays anything (mix.ts does), so a whole game can be counted without a phone (scripts/sound/count.ts).
  */
-import { TAKES, type Rand, type SoundId } from "./bodies";
+import type { Rand, SoundId } from "./bodies";
+import { takesOf } from "./clips";
 
 /** Where a thing is in the picture: −1 left … 1 right, and how near it is beside his own man (1 = as near as him). */
 export interface Where {
@@ -150,8 +151,9 @@ export class Ear {
     this.last[f] = Math.max(at, this.last[f] ?? -99);
     this.recent = this.recent.filter((r) => r.at > this.now - 1);
     this.recent.push({ at, f });
-    let take = Math.floor(this.roll() * TAKES[id]);
-    if (TAKES[id] > 1 && take === this.lastTake[id]) take = (take + 1) % TAKES[id];
+    const takes = takesOf(id);
+    let take = Math.floor(this.roll() * takes);
+    if (takes > 1 && take === this.lastTake[id]) take = (take + 1) % takes;
     this.lastTake[id] = take;
     const flat = id === "horn" || f === "crowd" ? 0.015 : 0.05;
     this.out.push({
