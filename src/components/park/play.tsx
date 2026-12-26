@@ -385,7 +385,8 @@ function Game({
         return has
           ? {
               big: game.checking ? "CHECK" : game.cleared ? "SHOOT" : "TAKE IT BACK",
-              top: "PASS",
+              // (One on one there is nobody to pass to.)
+              top: sim.park!.rules.run ? "" : "PASS",
               low: "MOVE",
               cards: false,
             }
