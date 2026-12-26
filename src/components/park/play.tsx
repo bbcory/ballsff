@@ -248,7 +248,7 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
           onPlay: () => play(first),
         }}
         first={fresh ? FIRST : null}
-        feature={row ? cageCard(row.row, oneMan(row.row.won.length + 1).player.n, openOne) : undefined}
+        feature={row ? cageCard(row.row, oneMan(row.row.won.length + 1).player.n, openOne, row.game && (row.game.save?.score ?? [0, 0])) : undefined}
         who={
           <YouCard
             sport="nba"

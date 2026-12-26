@@ -13,4 +13,11 @@ describe("basketball's ONE ON ONE card", () => {
     expect(fresh.best).toBe(0);
     expect(fresh.line).toContain("first to 7");
   });
+  it("says that a game the phone cut off is waiting, and how it stands", () => {
+    const at = (cut: readonly [number, number], won: number, best: number) => cageCard({ won: Array(won).fill(0), best }, "Teller", no, cut);
+    expect(at([5, 3], 2, 4)).toMatchObject({ short: "Teller is waiting. You're up 5-3.", tap: "Keep playing", best: 2, under: "In a row" });
+    expect(at([1, 6], 0, 4)).toMatchObject({ short: "Teller is waiting. You're down 1-6.", best: 4, under: "Best row" });
+    // (His very first game: no number yet, and the button says it all the same.)
+    expect(at([2, 2], 0, 0)).toMatchObject({ line: "Teller is waiting. It's 2-2.", start: "Keep playing", best: 0 });
+  });
 });
