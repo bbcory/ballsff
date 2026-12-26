@@ -1326,7 +1326,7 @@ export class Athlete {
     for (let i = BI.clavp as number; i < BI.thighp; i++) {
       const q = this.bones[i]!.quaternion;
       const was = (this.armWas[i] ??= q.clone());
-      if (!free[i < BI.clavn ? 0 : 1]) q.copy(was.rotateTowards(q, most * Math.max(dt, 1 / 120)));
+      if (!free[i < BI.clavn ? 0 : 1]) q.copy(was.rotateTowards(q, dt > 0 ? most * Math.max(dt, 1 / 120) : 0));
       was.copy(q);
     }
     this.root.updateMatrixWorld(true);

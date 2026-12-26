@@ -36,6 +36,8 @@ export function airShot(s: AirPractice): CamWant {
   return { ...at(0.3, more), back: 9, height: 5 + more * FAR.up, ahead: 6 + more, speed: 7, lookUp: Math.min(FAR.look, 0.8 + high * 0.6), ...round };
 }
 
+/** Mossed: so long after the touch the camera stays with both (seconds), this share of the way to the one who lost it, so much farther off, and only while he is this near (yards). */
+const BESIDE = { for: 0.6, toHim: 0.6, back: 1.5, far: 7 } as const;
 /** Whatever asks for it, the look from the side never swings faster than this (radians a second). */
 const SWING = (80 * Math.PI) / 180;
 /**
@@ -51,6 +53,9 @@ export class AirCam {
     let want = leapShot(s, base);
     if (look) {
       // (It is where he is, at once; only what the ball asks for on top comes at the pace it always had. Trailing him, he slips about in the picture as if on ice.)
+      // (Taken over a corner who goes down for it: for a moment the camera waits between the two, a little farther off, so that he is seen falling away.)
+      const lost = s.end?.over && s.cb && (s.cb.down > 0 || s.cb.contact?.after === "down") && s.t - s.endAt < BESIDE.for && Math.hypot(s.cb.x - s.me.x, s.cb.y - s.me.y) < BESIDE.far ? s.cb : null;
+      if (lost) want = { ...want, fx: want.fx + (lost.x - s.me.x) * BESIDE.toHim, fy: want.fy + (lost.y - s.me.y) * BESIDE.toHim, back: want.back + BESIDE.back };
       const m = s.me, to = [want.fx - m.x, want.fy - m.y] as const, k = cut ? 1 : 1 - Math.exp(-base.speed * dt);
       this.aside = [this.aside[0] + (to[0] - this.aside[0]) * k, this.aside[1] + (to[1] - this.aside[1]) * k];
       want = { ...want, fx: m.x + this.aside[0], fy: m.y + this.aside[1], speed: look.follow, orbit: want.orbit === undefined ? undefined : (base.orbit ?? 0) + (want.orbit - (base.orbit ?? 0)) * look.swing } as CamWant;

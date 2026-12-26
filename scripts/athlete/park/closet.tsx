@@ -8,8 +8,10 @@ import type { CareerPlayer } from "@/lib/career/contract";
 import old from "@/lib/career/old-saves.json";
 import { writeCareer } from "@/lib/career/store";
 import { parkPicks, parkSquadFor } from "@/lib/park/game/squad";
+import { GOLD } from "@/lib/park/gold-gloves";
+if (new URLSearchParams(location.search).has("gold")) GOLD.on = true; // (&gold=1: the gold gloves switched on, here only.)
 localStorage.setItem("bb-arcade", "1");
-const q = new URLSearchParams(location.search); if (!q.has("keep")) localStorage.removeItem("bb-park-outfit");
+const q = new URLSearchParams(location.search); if (!q.has("keep")) localStorage.removeItem("bb-park-outfit"); localStorage.setItem("bb.park.one.best", q.get("best") ?? "0");
 // &career=0 (long braids and full sleeves) or 1 (a very big man): written to this browser's career store as the app does, then listed and picked by the
 // Park's own code. The players are the old saves the tests keep, with looks of their own.
 const all = (old as unknown as { players: { player: CareerPlayer }[] }).players.map((x) => x.player).filter((x) => x.sport === "nba"), look0 = { skin: "#c78d63", head: "k", face: { jaw: 0.6, nose: 0.4 }, hair: { style: "longbraids", color: "#6b2f1a" }, beard: { style: "full", color: "#2a1710" }, shape: {}, tattoos: { armL: "s-warriors-0", armR: "s-nature-1", neck: "x-crown", legL: "s-animals-0" } };

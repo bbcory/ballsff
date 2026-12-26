@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { makeRng } from "../../games/rng";
 import { L, one, play } from "../../../../scripts/air/feel";
+import { ahead } from "../../../../scripts/air/ahead";
 import { answers } from "../../../../scripts/air/run-feel";
 import { AirPractice, practiceLos } from "./air-practice";
 import { PAD, pushed, type Feel } from "./feel";
@@ -51,5 +52,12 @@ describe("how he runs, one of three", () => {
     expect(pushed("A", 41.6)).toBe(1);
     expect(pushed("A", 20.8)).toBeCloseTo(0.5);
     expect(pushed("A", 4)).toBe(0);
+  });
+  it("on two phones: one man run ahead from his own thumb is where the game has him, as long as nobody touches him", () => {
+    for (const f of ["B", "C"] as const) {
+      const { feet } = ahead(f, 15);
+      expect(feet.length, f).toBeGreaterThan(300);
+      expect(Math.max(...feet), f).toBeLessThan(1e-9);
+    }
   });
 });

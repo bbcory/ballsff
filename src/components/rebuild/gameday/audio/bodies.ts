@@ -16,7 +16,7 @@ const near = (r: Rand, v: number, by: number) => v * (1 + (r() * 2 - 1) * by);
 const len = (s: number) => new Float32Array(Math.round(s * RATE));
 
 /** One tone of a struck body: starts within `rise` seconds, gone (60 dB down) after `gone`. */
-function ring(
+export function ring(
   o: Float32Array,
   at: number,
   f: number,
@@ -38,7 +38,7 @@ function ring(
 }
 
 /** A band filter that is stepped sample by sample (two poles, unity at its middle). */
-class Band {
+export class Band {
   private a1 = 0;
   private a2 = 0;
   private g = 0;
@@ -66,8 +66,36 @@ class Band {
   }
 }
 
+/**
+ * A deep blow for a small speaker, which has no deep: what is heard is the overtones of a note too low for it, falling as a struck thing's
+ * does, and the ear puts the low one in. Pressed together so that it is full, not only high.
+ */
+function blow(o: Float32Array, r: Rand, at: number, low: number, gone: number, amp: number) {
+  const n0 = Math.round(at * RATE);
+  const f0 = near(r, low, 0.04);
+  let ph = 0;
+  for (let i = 0; n0 + i < o.length && i < gone * RATE; i++) {
+    const t = i / RATE;
+    ph += (2 * Math.PI * f0 * (1 + 0.7 * Math.exp(-t / 0.014))) / RATE;
+    const e = Math.min(1, t / 0.0008) * Math.exp((-5.5 * t) / gone);
+    const x =
+      Math.sin(ph) * 0.5 + Math.sin(2 * ph) + Math.sin(3 * ph) * 0.8 + Math.sin(4 * ph) * 0.45;
+    o[n0 + i]! += Math.tanh(x * e * 1.5) * amp;
+  }
+}
+/** The ball hitting two gloves so that it is felt: a crack, the leather, the blow under it. */
+function thump(o: Float32Array, r: Rand, low: number, gone: number, press: number) {
+  slap(o, r, 0, 7, near(r, 2700, 0.08), 1.9);
+  slap(o, r, 0, 20, near(r, 1500, 0.08), 1);
+  blow(o, r, 0, low, gone, 0.75);
+  ring(o, 0, near(r, 640, 0.05), 0.06, 0.4, 0.0008, 0.1);
+  slap(o, r, near(r, 0.013, 0.2), 8, near(r, 1800, 0.1), 0.35);
+  // (Pressed together: else the crack takes all the room there is, and what makes it heavy is left quiet.)
+  for (let i = 0; i < o.length; i++) o[i] = Math.tanh(o[i]! * press);
+}
+
 /** A rush of air, cloth or a scrape: noise in a band that may slide, up fast or slow and away again. */
-function rush(
+export function rush(
   o: Float32Array,
   r: Rand,
   at: number,
@@ -93,8 +121,15 @@ function rush(
 }
 
 /** A slap or crack: a few thousandths of a second of noise. */
-const slap = (o: Float32Array, r: Rand, at: number, ms: number, f: number, amp: number, q = 0.7) =>
-  rush(o, r, at, ms / 1000, f, f * 0.7, q, amp, 0.06, 3);
+export const slap = (
+  o: Float32Array,
+  r: Rand,
+  at: number,
+  ms: number,
+  f: number,
+  amp: number,
+  q = 0.7,
+) => rush(o, r, at, ms / 1000, f, f * 0.7, q, amp, 0.06, 3);
 
 /** A leather ball on something. `hard` 0 to 1. The ball's own air rings at about 940 Hz whatever it lands on: that is the "pong" in it. */
 function ball(
@@ -283,7 +318,7 @@ type Mouth = keyof typeof MOUTH;
  * One person in the stands. `line` = how high he is at the start, the middle and the end. Written round the end of the
  * stretch when `loop` (so the murmur has no seam).
  */
-function voice(
+export function voice(
   o: Float32Array,
   r: Rand,
   at: number,
@@ -467,6 +502,9 @@ const murmur = (T: number, people: number): Maker =>
     }
     return o;
   };
+
+/** The ball's last stretch, in seconds: how long it is heard, and when in it to jump (`LEAP.jump.peak` before it is in his hands). */
+export const RUSH = { len: 0.5, top: 0.24 } as const;
 
 /** Everything the two games can sound like. How many different takes there are of each: `TAKES`. */
 export const MAKERS = {
@@ -731,6 +769,168 @@ export const MAKERS = {
     // (The grip closing on it: a short creak of glove, far under the rest.)
     rush(o, r, 0.035, 0.09, 1500, 1050, 2.2, 0.05, 0.3, 1.5);
   }),
+  /** A foot put in the ground for a hard turn: it digs, and what is under it gives. Short: he is gone the other way already. */
+  plantGrass: whole(0.15, (o, r) => {
+    ring(o, 0.001, near(r, 310, 0.1), 0.035, 0.55, 0.002, 0.15);
+    slap(o, r, 0.001, 10, near(r, 1300, 0.15), 0.4);
+    grass(o, r, 0.006, near(r, 0.085, 0.2), 0.6);
+  }),
+  plantStone: whole(0.13, (o, r) => {
+    ring(o, 0.001, near(r, 335, 0.1), 0.03, 0.55, 0.0015, 0.1);
+    slap(o, r, 0.001, 9, near(r, 1600, 0.15), 0.45);
+    rush(o, r, 0.006, near(r, 0.075, 0.2), 2500, 1700, 1, 0.42, 0.12, 1.8);
+  }),
+  /** A step at full speed: only the front of the foot, light and quick. */
+  stride: whole(0.07, (o, r) => {
+    ring(o, 0.001, near(r, 330, 0.14), 0.022, 0.5, 0.002);
+    grass(o, r, 0.001, near(r, 0.035, 0.2), 0.45);
+  }),
+  strideStone: whole(0.06, (o, r) => {
+    ring(o, 0.001, near(r, 360, 0.12), 0.02, 0.6, 0.0015);
+    slap(o, r, 0.001, 8, near(r, 1500, 0.15), 0.35);
+  }),
+  // ── the catch hits (BB Players/FEEL.md) ──
+  thump: whole(0.24, (o, r) => thump(o, r, 158, 0.15, 1.5)),
+  /** The same with more under it, and one short bright note on top. */
+  thumpBest: whole(0.46, (o, r) => {
+    thump(o, r, 138, 0.25, 2.4);
+    const f = near(r, 1480, 0.015);
+    ring(o, 0.006, f, 0.34, 0.34, 0.002);
+    ring(o, 0.006, f * 1.5, 0.24, 0.17, 0.002);
+    ring(o, 0.006, f * 2.76, 0.09, 0.08, 0.001);
+  }),
+  /** Over him: chest into chest and pads, a hair apart. */
+  bodies: whole(0.34, (o, r) => {
+    blow(o, r, 0.001, 122, 0.16, 0.6);
+    pads(o, r, 0.002, 0.7, 0.55);
+    const two = between(r, 0.045, 0.075);
+    blow(o, r, two, 134, 0.12, 0.34);
+    pads(o, r, two, 0.35, 0.35);
+  }),
+  /** Not his: a dull nothing. */
+  miss: whole(0.14, (o, r) => {
+    ring(o, 0.001, near(r, 262, 0.05), 0.07, 0.7, 0.006, 0.25);
+    ring(o, 0.001, near(r, 390, 0.05), 0.045, 0.3, 0.006, 0.25);
+    rush(o, r, 0.001, 0.06, 620, 380, 0.7, 0.2, 0.2, 2);
+  }),
+  // ── ONE ON ONE's end (one-end.ts) ── their notes are exact: they are played beside each other
+  /** A ball counted: a hard mallet on a short bar, C. Played quicker for the higher ones. */
+  oneBall: whole(0.26, (o, r) => {
+    slap(o, r, 0, 5, near(r, 2600, 0.1), 0.5);
+    ring(o, 0, 523.3, 0.17, 0.8, 0.001);
+    ring(o, 0, 1046.5, 0.12, 0.42, 0.001);
+    ring(o, 0, 523.3 * 3.93, 0.05, near(r, 0.24, 0.2), 0.0008);
+    ring(o, 0, near(r, 330, 0.04), 0.035, 0.4, 0.001, 0.2);
+  }),
+  /** On top of it when it was the most a ball can be: it rings on. */
+  oneGold: whole(0.62, (o, r) => {
+    for (const [f, gone, a] of [
+      [1569.9, 0.55, 0.5],
+      [2093, 0.5, 0.45],
+      [3139.6, 0.3, 0.22],
+      [4186, 0.18, 0.1],
+    ] as const)
+      ring(o, near(r, 0.012, 0.5), f, gone, a, 0.002);
+  }),
+  /** One that was nothing: a finger on a table. */
+  oneNone: whole(0.1, (o, r) => {
+    ring(o, 0.001, near(r, 285, 0.03), 0.045, 0.7, 0.004, 0.15);
+    slap(o, r, 0.001, 9, 700, 0.18);
+  }),
+  /** The whole number stands: one hit, low, no edge to it (the fourth ball has that). */
+  oneTotal: whole(0.24, (o, r) => {
+    blow(o, r, 0.001, 131, 0.18, 0.8);
+    slap(o, r, 0.001, 14, 620, 0.4);
+  }),
+  /** A new best: it slams in, the chord the balls were climbing to stands, and two rings go out. */
+  oneBest: whole(0.95, (o, r) => {
+    thump(o, r, 131, 0.24, 1.9);
+    for (const [f, gone, a] of [
+      [523.3, 0.6, 0.3],
+      [784, 0.62, 0.26],
+      [1046.5, 0.7, 0.3],
+      [1318.5, 0.55, 0.16],
+      [2093, 0.4, 0.12],
+    ] as const)
+      ring(o, 0.004, f, gone, a, 0.002);
+    for (const t of [0.03, 0.12]) rush(o, r, t, 0.5, 700, 2600, 1.1, 0.035, 0.22, 2);
+  }),
+  /** On his feet, into two hands: palms and leather, the second hand a hair behind the first. Short and dry. */
+  catchTwo: whole(0.16, (o, r) => {
+    const two = between(r, 0.009, 0.022);
+    for (const [t, a] of [
+      [0.001, 1],
+      [two, between(r, 0.5, 0.8)],
+    ] as const) {
+      ring(o, t, near(r, 305, 0.08), 0.045, 0.6 * a, 0.0016);
+      ring(o, t, near(r, 610, 0.07), 0.032, 0.36 * a, 0.0014);
+      slap(o, r, t, 11, near(r, 1500, 0.12), 0.6 * a);
+    }
+  }),
+  /** One hand: a single flat smack, higher and thinner, and the fingers closing on it. */
+  catchOne: whole(0.2, (o, r) => {
+    slap(o, r, 0.001, 8, near(r, 2300, 0.1), 0.9);
+    ring(o, 0.001, near(r, 430, 0.07), 0.04, 0.5, 0.001);
+    ring(o, 0.001, near(r, 905, 0.07), 0.028, 0.34, 0.001);
+    rush(o, r, between(r, 0.03, 0.05), near(r, 0.08, 0.2), 1700, 1150, 2, 0.09, 0.35, 1.6);
+  }),
+  /**
+   * The ball coming, its last half second: air over leather. It swells for the first half of it and is fullest `RUSH.top` seconds in,
+   * the moment to jump; from there it dies away into the hands, so that the catch has the silence to itself.
+   */
+  ballIn: whole(0.52, (o, r) => {
+    const [N, top] = [Math.round(RUSH.len * RATE), RUSH.top / RUSH.len];
+    const [low, high] = [new Band(500, 0.9), new Band(1200, 1.3)];
+    const [f, turn] = [near(r, 1, 0.08), near(r, 13, 0.1)];
+    for (let i = 0; i < N; i++) {
+      const u = i / N;
+      const k = Math.min(1, u / top);
+      if (!(i & 15)) (low.set((430 + 420 * k) * f, 0.9), high.set((900 + 1000 * k) * f, 1.3));
+      const e = u < top ? k * k * (3 - 2 * k) : Math.pow(1 - (u - top) / (1 - top), 1.6);
+      // (It turns in the air: a flutter, no tone.)
+      const spin = 0.84 + 0.16 * Math.sin((2 * Math.PI * turn * i) / RATE);
+      const x = r() * 2 - 1;
+      o[i]! += (low.run(x) + high.run(x) * 0.7) * e * spin;
+    }
+  }),
+  /** Down on his feet after a jump: one foot, then the other, the ground giving under them. */
+  landGrass: whole(0.24, (o, r) => {
+    const two = between(r, 0.02, 0.05);
+    for (const [t, a] of [
+      [0.001, 1],
+      [two, between(r, 0.55, 0.85)],
+    ] as const) {
+      ring(o, t, near(r, 290, 0.1), 0.05, 0.75 * a, 0.004, 0.1);
+      ring(o, t, near(r, 425, 0.1), 0.035, 0.5 * a, 0.004, 0.1);
+      grass(o, r, t, near(r, 0.1, 0.2), 0.34 * a);
+    }
+  }),
+  landStone: whole(0.2, (o, r) => {
+    const two = between(r, 0.02, 0.05);
+    for (const [t, a] of [
+      [0.001, 1],
+      [two, between(r, 0.55, 0.85)],
+    ] as const) {
+      ring(o, t, near(r, 245, 0.1), 0.045, 0.7 * a, 0.0025);
+      ring(o, t, near(r, 405, 0.1), 0.032, 0.45 * a, 0.0025);
+      slap(o, r, t, 12, near(r, 1200, 0.15), 0.32 * a);
+    }
+  }),
+  /** Getting up: hands into the ground, cloth and pads moving, then a foot under him. */
+  getUpGrass: whole(0.4, (o, r) => {
+    grass(o, r, 0.002, near(r, 0.2, 0.15), 0.4);
+    rush(o, r, 0.06, 0.16, 800, 1300, 0.9, 0.2, 0.4, 1.6);
+    const foot = near(r, 0.24, 0.1);
+    ring(o, foot, near(r, 235, 0.1), 0.045, 0.5, 0.005);
+    grass(o, r, foot, 0.09, 0.34);
+  }),
+  getUpStone: whole(0.38, (o, r) => {
+    rush(o, r, 0.002, near(r, 0.17, 0.15), 2300, 1700, 0.8, 0.36, 0.25, 1.7);
+    rush(o, r, 0.06, 0.15, 850, 1300, 0.9, 0.2, 0.4, 1.6);
+    const foot = near(r, 0.23, 0.1);
+    ring(o, foot, near(r, 250, 0.1), 0.04, 0.55, 0.003);
+    slap(o, r, foot, 12, near(r, 1150, 0.15), 0.3);
+  }),
   /** Off one hand, then the other: soft pats that don't agree. */
   bobble: whole(0.42, (o, r) => {
     for (let i = 0, t = 0.001; i < 3; i++, t += between(r, 0.075, 0.13)) {
@@ -892,6 +1092,20 @@ export const MAKERS = {
     ],
     hands: 5,
   }),
+  /** The lot goes up: a touchdown in front of the few who are there. */
+  fenceRoar: crowd({
+    T: 2.4,
+    people: 14,
+    over: 0.3,
+    hold: [0.9, 2],
+    line: [215, 325, 235],
+    mouth: [
+      ["ah", "ah"],
+      ["eh", "ah"],
+      ["ah", "oh"],
+    ],
+    hands: 9,
+  }),
   /** Somebody has been taken over the top of: "ohhh", and it goes on, and some of them can't believe it. */
   ohh: crowd({
     T: 2.5,
@@ -935,6 +1149,27 @@ export type SoundId = keyof typeof MAKERS;
 /** Different takes of each. */
 export const TAKES: Record<SoundId, number> = {
   snapIn: 4,
+  oneBall: 3,
+  oneGold: 3,
+  oneNone: 3,
+  oneTotal: 3,
+  oneBest: 3,
+  plantGrass: 4,
+  plantStone: 4,
+  stride: 5,
+  strideStone: 5,
+  thump: 3,
+  thumpBest: 3,
+  bodies: 3,
+  miss: 3,
+  fenceRoar: 3,
+  catchTwo: 4,
+  catchOne: 4,
+  ballIn: 4,
+  landGrass: 4,
+  landStone: 4,
+  getUpGrass: 3,
+  getUpStone: 3,
   bobble: 3,
   swatAway: 3,
   upGrass: 3,
@@ -942,7 +1177,7 @@ export const TAKES: Record<SoundId, number> = {
   slideGrass: 3,
   slideStone: 3,
   bump: 3,
-  ohh: 2,
+  ohh: 3,
   fenceOhh: 3,
   woodHard: 5,
   woodSoft: 5,
@@ -987,8 +1222,8 @@ export const TAKES: Record<SoundId, number> = {
   kick: 2,
   whistle: 3,
   handclap: 3,
-  cheer: 2,
-  roar: 2,
+  cheer: 3,
+  roar: 3,
   groan: 2,
   ooh: 2,
   fence: 3,

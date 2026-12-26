@@ -10,8 +10,8 @@ import { parkCourt } from "@/lib/park/court";
 import { parkField } from "@/lib/park/field";
 import type { SoundId } from "./bodies";
 import { fetchTape, type Sport } from "./clips";
-import { Ear, type Answer, type Venue, type Where } from "./ear";
-import { FootEar, type Flyer } from "./foot";
+import { Ear, type Answer, type Cue, type Venue, type Where } from "./ear";
+import { FootEar, type Coming, type Feel, type Flyer, type Hit, type Mover } from "./foot";
 import { HoopEar } from "./hoops";
 import { Mix, prepare } from "./mix";
 
@@ -48,6 +48,9 @@ const FOOT: readonly SoundId[] = [
   "leather",
   "snapIn",
   "swatAway",
+  "catchTwo",
+  "catchOne",
+  "ballIn",
   "bobble",
   "bump",
   "line",
@@ -65,6 +68,8 @@ const FOOT: readonly SoundId[] = [
 ];
 const FULL: readonly SoundId[] = ["cheer", "ooh", "groan", "roar", "ohh"];
 const FEW: readonly SoundId[] = ["fence", "fenceOoh", "fenceOhh"];
+/** Only once a catch is to hit. */
+const HITS: readonly SoundId[] = ["thump", "thumpBest", "bodies", "miss"];
 /** What each place needs, the first heard first. */
 function needs(v: Venue): SoundId[] {
   const people =
@@ -77,7 +82,7 @@ function needs(v: Venue): SoundId[] {
           : FEW;
   const play =
     v === "stadium"
-      ? ([...FOOT, "upGrass", "slideGrass"] as const)
+      ? ([...FOOT, "upGrass", "slideGrass", "landGrass", "getUpGrass"] as const)
       : v === "lot"
         ? ([
             ...FOOT,
@@ -87,6 +92,15 @@ function needs(v: Venue): SoundId[] {
             "chainFence",
             "upStone",
             "slideStone",
+            "landStone",
+            "getUpStone",
+            // (ONE ON ONE's end, so that its first go has them.)
+            "oneBall",
+            "oneGold",
+            "oneNone",
+            "oneTotal",
+            "oneBest",
+            "fenceRoar",
           ] as const)
         : v === "cage" || v === "shore"
           ? [
@@ -134,6 +148,16 @@ export function playOne(id: SoundId, vol: number) {
   ear.say(id, vol);
   let1(ear);
 }
+/** Ready beforehand, so that the first of them is heard too. */
+export const readyMade = (ids: readonly SoundId[]) => prepare(ids);
+/** For a screen that knows exactly what it wants, and when (one-end.ts). */
+export function playCues(of: (now: number) => Cue[]) {
+  const now = secs();
+  const cues = of(now);
+  desk()?.play(cues, now);
+}
+/** These, and only these, fade away at once. */
+export const stopMade = (ids: readonly SoundId[]) => mix?.stop(ids);
 export function playCrowd(a: Answer, k = 1) {
   prepare(needs(venue).filter((id) => FULL.includes(id) || FEW.includes(id)));
   const ear = spare();
@@ -149,14 +173,19 @@ abstract class Hearing<E extends Ear> {
     venue = ear.venue;
     prepare(needs(venue));
   }
+  /** Without the building's echo. */
+  protected dry = false;
   protected begin() {
     this.ear.now = secs();
   }
   /** Sends off what was let through. With no engine (not touched yet, sound off) it is thrown away, never saved up. */
   protected send(paused: boolean) {
     const cues = this.ear.take();
+    const stops = this.ear.stops();
     const d = desk();
     if (!d) return;
+    d.echoes(this.dry);
+    d.stop(stops);
     // (Asked for once a game is being drawn, a few seconds in.)
     fetchTape(this.sport, d.ctx);
     if (cues.length && !paused) d.play(cues, this.ear.now);
@@ -220,6 +249,26 @@ export class HoopHearing extends Hearing<HoopEar> {
 
 export class FootHearing extends Hearing<FootEar> {
   private world: object | null = null;
+  /** The catch practice's feel (BB Players/FEEL.md): A as it was, B and C with the catch that hits. May change at any time. */
+  get feel(): Feel {
+    return this.ear.feel;
+  }
+  set feel(f: Feel) {
+    if (f === this.ear.feel) return;
+    this.ear.feel = f;
+    const lot = this.ear.venue === "lot";
+    if (f !== "A")
+      prepare([
+        ...HITS,
+        ...(lot ? (["plantStone", "strideStone"] as const) : (["plantGrass", "stride"] as const)),
+        this.ear.venue === "lot" ? "fenceRoar" : "roar",
+      ]);
+  }
+  /** He is in the end zone with it: once, at the moment he crosses the line. */
+  touchdown() {
+    this.begin();
+    this.ear.touchdown();
+  }
   constructor() {
     super(new FootEar(parkField() ? "lot" : "stadium"), "foot");
   }
@@ -245,19 +294,31 @@ export class FootHearing extends Hearing<FootEar> {
    */
   jumpBall(
     words: readonly string[],
-    w: { men: readonly (Flyer & { id: string })[]; ball: { x: number; y: number } | null },
+    w: Coming & { men: readonly (Flyer & Mover)[] },
     me: string,
     dt: number,
-    o: { seen?: Seen | undefined; w: number; paused: boolean },
+    o: {
+      seen?: Seen | undefined;
+      w: number;
+      feet?: number;
+      /** On the frame of the touch: what the picture calls it (PERFECT, MOSSED). Left out, the words decide: `:2`, and a man right on him who went up too. */
+      hit?: Hit | null | undefined;
+      paused: boolean;
+    },
   ) {
     this.begin();
+    this.dry = this.ear.feel === "A";
+    this.ear.called = o.hit ?? null;
+    this.ear.practice = me;
     // (A new ball: nobody is still in the air from the last one.)
     if (this.world !== w) this.ear.grounded();
     this.world = w;
     const man = (id: string) => w.men.find((m) => m.id === id);
     const m = man(me);
     if (o.seen && m) this.ear.see = whereBy(o.seen, o.w, 2, [m.x, m.y]);
-    for (const e of words) this.ear.air(e, man, w.ball);
+    for (const e of words) this.ear.air(e, man, w.ball, w.t);
+    if (o.paused) this.ear.held();
+    else this.ear.coming(w, m, o.feet ?? -1);
     this.ear.calm(o.paused ? 0 : dt);
     this.send(o.paused);
   }

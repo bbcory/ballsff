@@ -185,6 +185,8 @@ export class AirMan {
   /** The rules have done with him: he waits at the side, or runs to where he is wanted next. */
   away(r: Shown, now: number) {
     this.pair.away(r, now);
+    // (What he was about to catch is nothing to him any more: left standing, the next ball was drawn towards him, yards from where it is.)
+    this.pull = this.holds = this.shown = this.was = this.went = this.met = null;
     // (A stumble or a jump of his doesn't hold him either.)
     if (/^(ldTrip|au|hi)/.test(r.doing)) r.quit(0.16);
     [r.up, r.toBall, this.world, this.jump] = [0, null, null, null];
@@ -368,7 +370,8 @@ export class AirMan {
       }
       this.met = null;
     }
-    const ball = b && !w.held && !w.dead ? scene(b.x, b.y, b.z) : null, soon = c0 ? { left: Math.max(0, c0.t - w.t), at: c0.ball, his: c0.ends !== "short" && c0.ends !== "robbed", both: c0.ends === "robbed" && c0.foe?.ends === "bobbled" } : coming(m, w);
+    const ball = b && !w.held && !w.dead ? scene(b.x, b.y, b.z) : null, soon = c0 && !w.held ? { left: Math.max(0, c0.t - w.t), at: c0.ball, his: c0.ends !== "short" && c0.ends !== "robbed", both: c0.ends === "robbed" && c0.foe?.ends === "bobbled" } : coming(m, w);
+    // (Somebody has it: that touch is over, though the rules leave it on him. He would run on with his hands up where it was.)
     // (`both`: it hops between the two of them. The other one is the one who has let it go, but this hand is on it as well.)
     const touches = !!soon && (soon.his || ("both" in soon && !!soon.both));
     let near: Hands | null = null;
@@ -388,7 +391,8 @@ export class AirMan {
       near = { at, k: [one === 1 ? 0 : 1, one === 0 ? 0 : 1], one, left: t };
       if (soon.his) {
         const u = 1 - t / BENDS;
-        if (u > 0) this.pull = { by: [at[0] - p[0], at[1] - p[1], at[2] - p[2]], k: u * u * (3 - 2 * u) };
+        // (A touch that is over stays on him for a moment by the rules: the ball isn't coming to him any more, it is somebody else's to draw.)
+        if (u > 0 && (!c0 || c0.t > w.t - 0.03)) this.pull = { by: [at[0] - p[0], at[1] - p[1], at[2] - p[2]], k: u * u * (3 - 2 * u) };
         if (this.pull) this.holds = { one, to: p, e: 1, rest: null };
       }
     }

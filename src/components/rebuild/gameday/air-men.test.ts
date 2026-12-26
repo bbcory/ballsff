@@ -72,6 +72,15 @@ describe("a man who goes up for it, as he is seen", () => {
     for (let i = 0; i < 60; i++) man.step(r, m, w);
     expect(r.did).toContain("quit");
   });
+  it("draws no ball towards a man who has left the play", () => {
+    const m = newMan({ id: "a", side: "o", tall: T, x: 20, y: 5, spd: 80, acc: 80, agi: 80, spring: 97, hands: 97, hold: 80 }), w = newAir([m]), man = new AirMan("a"), r = dummy();
+    throwBall(w, { x: 20, y: -9, z: 2 }, { x: 20, y: 5.3, z: 1.9 }, 1);
+    for (let i = 0; i < 120 && !man.pull; i++) stepAir(w), r.drawn(m), man.step(r, m, w);
+    expect(man.pull).not.toBeNull();
+    man.away(r, w.t);
+    expect(man.pull).toBeNull();
+    expect(man.ball()).toBeNull();
+  });
   it("never jumps the same way twice running out of a run, wherever the ball is", () => {
     let was = "";
     for (let n = 0; n < 60; n++) {
@@ -163,5 +172,17 @@ describe("a man who goes up for it, as he is seen", () => {
     expect(clock[0]!).toBeGreaterThan(-0.4);
     for (let i = 1; i < clock.length; i++) expect(clock[i]! - clock[i - 1]!).toBeCloseTo(1 / 60, 4);
     expect(clock.at(-1)!).toBeCloseTo(-1 / 60, 3);
+  });
+  it("runs on with his arms his own once he has it, though the rules leave the touch on him", () => {
+    const m = newMan({ id: "a", side: "o", tall: T, x: 20, y: 5, spd: 80, acc: 80, agi: 80, spring: 80, hands: 97, hold: 80 }) as ReturnType<typeof newMan> & { contact?: Contact | null }, w = newAir([m]), man = new AirMan("a"), r = dummy();
+    throwBall(w, { x: 20, y: -9, z: 2 }, { x: 20, y: 5.3, z: 1.9 }, 1);
+    const c = { n: 3, who: "a", at: 0.6, t: 1, ball: { x: 20, y: 5.3, z: 1.9, vx: 0, vy: 15, vz: -5 }, body: { x: 20, y: 5, up: 0, dir: 0, speed: 0 }, stance: "stand", press: null, way: "still", height: "chest", side: "middle", at3: { ahead: 0.3, right: 0, high: 0.63 }, hands: "both", ends: "caught", gap: 0, foe: null, by: null, after: "run", lands: null } as unknown as Contact;
+    for (let i = 0; i < 180; i++) {
+      stepAir(w);
+      m.contact = w.t < 0.6 ? null : c;
+      man.step(r, m, w, 1 / 60);
+    }
+    expect(w.held).toBe("a");
+    expect(Math.max(...(r.toBall?.k ?? [0]))).toBe(0);
   });
 });
