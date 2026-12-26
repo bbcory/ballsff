@@ -26,7 +26,7 @@ import { type Big, big3, HEAP } from "./big-moments";
 import { blockers, kickOf, kickWait, runKind, runOf, stance3, type RunKind } from "./football-moves3";
 import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM, passOf, pastHim, pocketOf, pumpOf, slideOf, snapOf, stepOf, whiffOf, type Pocket } from "./quarterback";
 import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
-import { fenceShot, fenceSwing } from "./fence-cam";
+import { fenceHold, fenceShot, fenceSwing } from "./fence-cam";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
 import { CLOSE, duelMoves, loads, missOf, OPENED, stanceOf } from "./duel-moves";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
@@ -4401,11 +4401,13 @@ export class Stage {
 
   /** Move the camera toward where PlayField wants it. */
   private fenced = 0;
+  private atFence: { x: number } | null = null;
   aim(want: CamWant, dt: number, snap = false) {
     // (The Lot: off to the fence, up it and a flip off it. The camera goes with him: fence-cam.ts.)
     let at: ReturnType<Rig["hipsAt"]> = null;
     if (parkField()) for (const r of this.rigs.values()) if (r.wild || r.doing === "clFence") at = r.hipsAt();
     // (And while the score's shot lasts after it, the swing stays on that side: back the other way round would be a whole turn.)
+    this.atFence = at;
     if (at) this.fenced = at.x > FIELD_W / 2 ? 1 : -1;
     else if (want.orbit === undefined) this.fenced = 0;
     want = at ? fenceShot(want, at, FIELD_W) : fenceSwing(want, this.fenced);
@@ -4581,6 +4583,8 @@ export class Stage {
     const sx = o.shake > 0.2 ? Math.sin(o.clock * 90) * o.shake * 0.03 : 0;
     const sy = o.shake > 0.2 ? Math.cos(o.clock * 70) * o.shake * 0.03 : 0;
     this.camera.position.set(panX + sx + Math.sin(c.orbit) * c.back, c.height + sy, -(c.fy - c.side * Math.cos(c.orbit) * c.back));
+    // (At the Lot's fence the camera stays on the field, whatever the shot is doing: fence-cam.ts.)
+    if (this.atFence && this.fenced) this.camera.position.x = fenceHold(this.camera.position.x, this.atFence.x - HALF, this.fenced);
     this.camera.up.set(0, 1, 0);
     this.camera.lookAt(panX * 1.0, c.lookUp, -(c.fy + c.side * c.ahead));
     if (Math.abs(c.lift) > 0.5) this.camera.setViewOffset(this.w, this.h, 0, c.lift, this.w, this.h);

@@ -16,6 +16,8 @@ export const FENCE_CAM = {
   /** It looks at a point this much of his hips' height above the grass, and this far above that (yards): he sits a little under the middle, clear of the score bar. */
   look: 0.85,
   over: 0.3,
+  /** The camera is never nearer the fence than this far on the field's side of him (yards), whatever the shot wants. */
+  inside: 2,
 } as const;
 
 /**
@@ -37,4 +39,13 @@ export function fenceShot(want: CamWant, man: { x: number; y: number; up: number
   if (!man) return want;
   const C = FENCE_CAM, w = fenceSwing(want, man.x > wide / 2 ? 1 : -1);
   return { ...w, fx: man.x, fy: man.y, back: Math.max(want.back * C.back, C.least), height: want.height + C.up, lookUp: Math.max(want.lookUp ?? 0, man.up * C.look + C.over) };
+}
+/**
+ * The last word, on the camera's place itself and not on what the shot asks for: while he is at the fence the camera
+ * is across the field at most `inside` short of him on the field's side. He is between it and the fence, so it cannot
+ * be outside, at either fence, wherever the swing is or is on its way to. (`x`, `man`: across, in the same measure.)
+ */
+export function fenceHold(x: number, man: number, side: number): number {
+  const edge = man - side * FENCE_CAM.inside;
+  return (x - edge) * side > 0 ? edge : x;
 }

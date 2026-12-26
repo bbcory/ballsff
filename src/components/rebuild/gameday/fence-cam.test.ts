@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fenceShot } from "./fence-cam";
+import { fenceHold, fenceShot } from "./fence-cam";
 import type { CamWant } from "./stage3d";
 
 const hero: CamWant = { fx: 30, fy: 60, back: 10.5, height: 2.4, ahead: 0, flip: false, lift: 20, speed: 4, lookUp: 2.4, orbit: Math.PI + 0.7 };
@@ -35,5 +35,14 @@ describe("the camera at the fence flip", () => {
   it("leaves a shot that doesn't swing round him without a swing", () => {
     const { orbit: _, ...plain } = hero;
     expect(fenceShot(plain, { x: 38, y: 61, up: 2 }, 40).orbit).toBeUndefined();
+  });
+  it("holds the camera's place on the field's side of him at both fences, whatever the swing", () => {
+    // Every angle there is, near and far: he at the right-hand fence (10.9 across from the middle), then the left.
+    for (const [man, side] of [[10.9, 1], [-24.1, -1]] as const)
+      for (let a = -7; a <= 7; a += 0.05)
+        for (const back of [6.5, 13, 20]) expect((fenceHold(man + Math.sin(a) * back, man, side) - man) * side).toBeLessThanOrEqual(-2 + 1e-9);
+    // A camera that is on the field already is left where it is.
+    expect(fenceHold(-3, 10.9, 1)).toBe(-3);
+    expect(fenceHold(3, -24.1, -1)).toBe(3);
   });
 });
