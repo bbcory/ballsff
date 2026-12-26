@@ -47,7 +47,13 @@ export interface AirEnd {
 }
 
 /** Seconds the turn at the end of the field takes. */
-export const TURN = 1.2;
+export const TURN = 2.7;
+/** How far round it is: it starts softly, goes at one even speed (never more than 90 degrees a second), and ends softly. Each end takes this share of the time. */
+const SOFT = 1 / 6;
+const swung = (k: number) => {
+  const v = 1 / (1 - SOFT), ends = (x: number) => (v * x * x) / (2 * SOFT);
+  return k < SOFT ? ends(k) : k > 1 - SOFT ? 1 - ends(1 - k) : v * (k - SOFT / 2);
+};
 /** After a catch at the end of the field: so long the picture stays with him before it turns. */
 export const STAYS = 0.6;
 /** The last ball leaves his hands this long before the next one is thrown. */
@@ -245,8 +251,8 @@ export class AirPractice extends PlaySim {
   thumb(right: number, up: number) {
     this.thumbs = [right, up];
   }
-  press(kind: LeapKind): boolean {
-    return this.phase === "live" && press(this.free, this.me, kind);
+  press(kind: LeapKind, /** Steps ago (online). */ ago = 0): boolean {
+    return this.phase === "live" && press(this.free, this.me, kind, ago);
   }
   override snap() {
     if (this.phase === "pre") (this.phase = "live"), this.events.push("snap");
@@ -259,7 +265,7 @@ export class AirPractice extends PlaySim {
     // The picture turns round only while he is on his feet, and nothing is thrown before it stands.
     if (this.t - dt <= this.turnAt && this.t > this.turnAt && (this.me.leap || this.me.down > 0)) (this.turnAt = this.t), (this.throwAt0 += dt);
     const k = Math.max(0, Math.min(1, (this.t - this.turnAt) / TURN));
-    this.heading = this.from + (this.to - this.from) * k * k * (3 - 2 * k);
+    this.heading = this.from + (this.to - this.from) * swung(k);
     if (this.thumbs) {
       // The thumb keeps the meaning it had when it went down, until it is let go or the picture stands again.
       if (k >= 1 || this.meant === null) this.meant = k >= 0.5 ? this.to : this.from;

@@ -130,15 +130,22 @@ const LIFT = 0.16;
 /** Yards a second. */
 const RISE = 2.4;
 
-/** Plays the next moment ahead and settles who gets the ball and how. Called by stepAir whenever something has changed that can change it. */
-export function settle(w: Air) {
+/**
+ * Plays the next moment ahead and settles who gets the ball and how. Called by stepAir whenever something has changed that can change it.
+ *
+ * ONLINE. Two phones' arithmetic differs in the last digit, and this hangs on small margins. So the phone that runs the game sends its `w.plan` (five fields) after every new
+ * one, and the other one hands it in: `settle(w, plan)` (null: nobody gets it). THAT is then carried out, whatever this phone would have said, also through a bump; only the
+ * rest (contacts, lifts, landings) is worked out here. It holds until it has happened or somebody presses. A plan that comes after its moment is done in the next step.
+ */
+export function settle(w: Air, given?: Plan | null) {
+  if (given !== undefined) w.given = given && { ...given };
   w.stale = false;
   w.plan = w.hold = null;
   if (!w.ball || w.held || w.dead) return;
   // First: who gets it, by the rules of the game.
   const until = w.t + (w.men.some((m) => m.leap) ? LOOK : AHEAD), c = copy(w, "peek"), first = traces(w), flying = new Set(w.men.filter((m) => m.leap).map((m) => m.id));
   let plan: Plan | null = null;
-  while (c.t < until && !plan && !c.dead && !c.held) {
+  while (c.t < until && !plan && !c.dead && !c.held && w.given === undefined) {
     const n = c.events.length;
     stepAir(c);
     mark(c, first, flying);
@@ -147,10 +154,12 @@ export function settle(w: Air) {
       if (who) plan = { t: c.t, who, what: what as Plan["what"], clean: how === "2", other: c.popped ?? null };
     }
   }
+  const told0 = w.given && w.men.some((m) => m.id === w.given!.who) ? { ...w.given, t: Math.max(w.given.t, w.t + 1 / 60) } : null;
+  if (told0) plan = told0;
   // (A ball from behind he doesn't snatch behind his ear: he lets it come over him and takes it in front, while nobody else can get at it.)
-  if (plan && (plan.what === "snap" || plan.what === "pick")) plan = inFront(w, plan);
-  if (plan && flying.has(plan.who) && plan.t > w.men.find((m) => m.id === plan!.who)!.leap!.at + w.men.find((m) => m.id === plan!.who)!.leap!.len) plan = null;
-  w.plan = plan ??= pulled(w, first);
+  if (!told0 && plan && (plan.what === "snap" || plan.what === "pick")) plan = inFront(w, plan);
+  if (!told0 && plan && flying.has(plan.who) && plan.t > w.men.find((m) => m.id === plan!.who)!.leap!.at + w.men.find((m) => m.id === plan!.who)!.leap!.len) plan = null;
+  w.plan = plan ??= w.given === undefined ? pulled(w, first) : null;
   // Two men up for it: he is the higher one, and they keep their distance around it.
   // (A lift from before fades out by his landing, unless he gets a new one.)
   const lands = (m: Man) => (m.leap ? m.leap.at + m.leap.len : w.t);

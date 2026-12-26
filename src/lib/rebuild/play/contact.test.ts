@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { run } from "../../../../scripts/air/on";
 import { THUMBS } from "../../../../scripts/air/goals";
-import { bring, BRING, type Contact } from "./contact";
+import { bring, BRING, settle, type Contact } from "./contact";
 import { LEAP, leap, newAir, newMan, press, stepAir, throwBall, type Man } from "./air";
 
 const man = (id = "a", x = 20, y = 0, side: "o" | "d" = "o"): Man => newMan({ id, side, tall: 3, x, y, spd: 85, acc: 85, agi: 85, spring: 80, hands: 80, hold: 80 });
@@ -207,8 +207,8 @@ describe("between two balls", () => {
     });
     expect(off).toBe(0);
     expect(turns).toBeLessThan(10);
-    // (Slow at both ends, 1.2 seconds in all.)
-    expect(most).toBeLessThan(4);
+    // (Never faster than 90 degrees a second.)
+    expect((most * 180) / Math.PI).toBeLessThan(90);
   });
   it("the thumb keeps what it meant while the picture turns, until it is let go or the picture stands", () => {
     const seen: number[] = [];
@@ -220,5 +220,39 @@ describe("between two balls", () => {
     });
     expect(seen.length).toBeGreaterThan(10);
     expect(Math.min(...seen)).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("two phones", () => {
+  const up = (ago: number) => {
+    const m = man(), w = newAir([m]);
+    [m.vy, m.stick] = [7, [0, 0.72]];
+    throwBall(w, { x: 20, y: -20, z: 3 }, { x: 20, y: 11, z: 4.2 }, 1.5);
+    const at = Math.round((1.5 - 0.3) * 60);
+    for (let i = 0; i < at + ago; i++) stepAir(w);
+    leap(w, m, "jump", ago);
+    stepAir(w);
+    return { m, w };
+  };
+  it("a press that was on its way for a while puts him where he would be by now", () => {
+    const [now, late] = [up(0), up(8)];
+    for (let i = 0; i < 8; i++) stepAir(now.w);
+    expect(late.w.t).toBeCloseTo(now.w.t, 5);
+    expect(late.m.leap!.at).toBeCloseTo(now.m.leap!.at, 5);
+    expect(late.m.up).toBeCloseTo(now.m.up, 1);
+    expect(late.m.contact!.ends).toBe(now.m.contact!.ends);
+    expect(Math.abs(late.m.contact!.t - now.m.contact!.t)).toBeLessThan(0.04);
+  });
+  it("what the other phone has decided is carried out, until somebody presses", () => {
+    const { m, w } = up(0), p = w.plan!;
+    expect([p.who, p.what]).toEqual(["a", "snap"]);
+    settle(w, null);
+    expect([w.plan, m.contact!.ends]).toEqual([null, "short"]);
+    settle(w, { ...p, what: "bobble", clean: false });
+    expect(m.contact!.ends).toBe("bobbled");
+    while (w.t < p.t + 0.02) stepAir(w);
+    expect(w.events).toContain("hands:a:bobble");
+    // (Then it is decided here again.)
+    expect(w.given).toBeUndefined();
   });
 });
