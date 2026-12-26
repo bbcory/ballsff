@@ -36,7 +36,9 @@ export interface RoomView {
   leave(): void;
   /** A game just ended: who won and who stays (room-end.tsx). */
   after?: AfterView | null;
-  /** In for the same again. */
+  /** The others are in a game that started without this person. */
+  without?: boolean;
+  /** In for the same again. After a yes, from whoever holds the game: start without the ones who haven't answered. */
   again?(): void;
   /** Whoever holds the game: the same against `after.next`. */
   nextTeam?(): void;
@@ -198,7 +200,9 @@ function Waiting({ room }: { room: RoomView }) {
       onBack={() => setLeaving(true)}
       fill
       foot={
-        room.host ? (
+        room.without ? (
+          <Say>They're playing now. You're in the next one.</Say>
+        ) : room.host ? (
           <button type="button" className="rx-cta" onClick={room.start} disabled={nobody}>
             {nobody ? "Nobody on the other team yet" : room.playedOne ? "Play again" : friends.length ? "Play" : "Play with the computer"}
           </button>
