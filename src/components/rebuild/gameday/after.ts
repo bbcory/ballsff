@@ -150,8 +150,10 @@ export function plans(men: readonly Fellow[], end: Ending, home: (id: string) =>
     const pace = 2.2 + 0.6 * roll(m.seed, end.n);
     const loud = toneOf("d", end) === "glad" ? d : toneOf("o", end) === "glad" ? m : null;
     const [mx, my] = [m.x + ux * go, m.y + uy * go];
+    // (It was thrown to him, somebody got a hand in, and he would like to know where the flag is.)
+    const flag = end.kind === "inc" && !!end.made && m.id === end.hurt && roll(m.seed, end.n + 41) < 0.6;
     const walk = (who: Fellow, x: number, y: number, ox: number, oy: number): Leg => {
-      const way = !loud ? own(who, [["gsPoint", 1], ["gsCall", 1]], 37) : who === loud ? own(who, [["afYap", 1.6], ["gsCall", 0.8], ["gsPoint", 0.6], ["clNoNo", 0.7]], 37) : own(who, WAY.sad, 37);
+      const way = flag && who === m ? "afFlag" : !loud ? own(who, [["gsPoint", 1], ["gsCall", 1]], 37) : who === loud ? own(who, [["afYap", 1.6], ["gsCall", 0.8], ["gsPoint", 0.6], ["clNoNo", 0.7]], 37) : own(who, WAY.sad, 37);
       return { x, y, lx: ox, ly: oy, pace, when: 0.25 + 0.5 * roll(who.seed, end.n + 3), ...(way ? { way } : {}) };
     };
     const [dx, dy] = [mx + s * uy * 1.5, my - s * ux * 1.5];

@@ -779,6 +779,10 @@ export class Rig {
     const k = face ? 1 : -1;
     return { face, x: _b1.x + HALF, y: -_b1.z, heading: Math.hypot(_b2.x, _b2.z) > 0.2 ? Math.atan2(_b2.x * k, -_b2.z * k) : this.face };
   }
+  /** On his feet, whatever he is doing. */
+  get upright() {
+    return !!this.ath && this.ath.bones[0]!.getWorldPosition(_b1).y > 0.36 * this.tall;
+  }
   /** Up off the grass from wherever and however he is lying. */
   rise(quick: boolean, e: Ent, speed = 1, /** Off his back after a knockout: straight up, or in his own time. */ after?: "koUpPop" | "koUpSlow" | "afUp", /** Face down, and glad of what he did. */ glad = false) {
     if (!this.ath) return;
@@ -2972,6 +2976,8 @@ export class Stage {
           }
           // (Whoever made the hit is up first; the man he hit takes a moment.)
           const won = /^(tk|ko|sack).*[bcd]$/.test(r.doing) || r.doing === "pnCake";
+          // (The one who comes to pull him up is told where to stand as soon as he has landed, not once he could get up by himself.)
+          if (!won && this.over > 0.6 && this.pulled(sim, e, r)) return;
           if (this.over > (won ? 0.75 : 1.25) + (m.seed % 97) / 160 - (r.mood && won ? 0.2 : 0)) {
             // (A sack or a big hit that ended it for next to nothing: he has something to say about it before he is up.)
             const glad = /^(sack|tkHit|tkSide3|tkFront2|tkDrive|tkToss).*b$/.test(r.doing) && e.side === "d" && !!sim.result && !sim.result.td && (sim.result.yards ?? 9) < 4 && hash(m.seed, n) < 0.6;
@@ -2981,7 +2987,6 @@ export class Stage {
               else r.quit();
               return;
             }
-            if (!won && this.pulled(sim, e, r)) return;
             r.rise(won || r.doing.startsWith("slide"), e, 1, undefined, glad);
           }
           return;
@@ -3168,7 +3173,7 @@ export class Stage {
       if (r.doing && r.lap < legs.length - 1) r.quit();
       // (Nobody slaps a hand that isn't there: the man he came to is busy, or has gone. He claps for him, walking on.)
       const him = this.ways!.made ? this.rigs.get(this.ways!.made) : undefined;
-      const pat = leg.there === "afPat" && !!him && Math.hypot(him.spot[0] - r.spot[0], him.spot[1] - r.spot[1]) < 2.4;
+      const pat = leg.there === "afPat" && !!him && him.upright && Math.hypot(him.spot[0] - r.spot[0], him.spot[1] - r.spot[1]) < 2.4;
       const free = (leg.there !== "clHighFive" && leg.there !== "afPat") || pat || (!!him && !him.doing && Math.hypot(him.spot[0] - r.spot[0], him.spot[1] - r.spot[1]) < 2);
       if (there && leg.there && !free) {
         if (r.show("gsClap", { top: true, in: 0.2, out: 0.35 })) r.amble = true;
@@ -3200,7 +3205,7 @@ export class Stage {
   /** On his back, and one of his own is coming to pull him up: he waits for him, and up they go together (pk_after.py). Nobody lies there while a
    *  man stands over him telling him about it, either. True = he stays where he is for now. */
   private pulled(sim: PlaySim, e: Ent, r: Rig): boolean {
-    if (this.over > 4.4) return false;
+    if (this.over > 3.4) return false;
     for (const x of sim.ents) {
       const o = x.side !== e.side ? this.rigs.get(x.id) : undefined;
       if (o?.doing === "afOver" && o.through < 0.75 && Math.hypot(o.spot[0] - r.spot[0], o.spot[1] - r.spot[1]) < 4) return true;
@@ -3217,9 +3222,17 @@ export class Stage {
     const off = Math.hypot(h.spot[0] - x, h.spot[1] - y);
     if (off > 9) return false;
     const leg = this.ways.plan.get(by.id)![h.lap]!;
-    [leg.x, leg.y, leg.lx, leg.ly, leg.pace] = [x, y, at.x, at.y, 4.4];
+    [leg.x, leg.y, leg.lx, leg.ly, leg.pace] = [x, y, at.x, at.y, 5];
     delete leg.there;
-    if (off > 0.45) return true;
+    if (off > 0.55 || this.over < 0.9) return true;
+    // (Not on top of anybody: whoever still lies across his legs, or stands there, gets away first.)
+    const [ux, uy] = [at.x + Math.sin(at.heading) * 0.33 * r.tall, at.y + Math.cos(at.heading) * 0.33 * r.tall];
+    for (const x of sim.ents) {
+      const o = x === e || x === by ? undefined : this.rigs.get(x.id);
+      if (!o?.real) continue;
+      const [ox, oy] = o.upright ? o.spot : ((p) => [p.x, p.y] as const)(o.lies());
+      if (Math.hypot(ox - leg.x, oy - leg.y) < 1 || Math.hypot(ox - ux, oy - uy) < 0.95) return true;
+    }
     [h.lap, h.lapAt, h.said] = [h.lap + 1, this.over, false];
     h.show("afHelp", { in: 0.24, out: 0.35, ground: { x, y, face: at.heading + Math.PI } });
     r.rise(false, e, 1, "afUp");

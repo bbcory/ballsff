@@ -183,3 +183,5 @@ downs, not in the thick of one. Core 522 KB, packs 50 and 21 KB.
 - Walking, from the waist up: `afHang` (beaten), `afYap` (talks at the man beside him), `afPat` (for whoever made it), `afOff` (two big men letting go).
 - `badge.html?arcade=1&n=80&each=2&moves=afUp,afOver` finds and films them in real downs. Give your server a port of its own (`PORT=`): on 5321 you may
   be looking at somebody else's folder without a word about it.
+- `afFlag`: the man a broken-up pass was meant for wants a flag. Nobody is pulled up while somebody lies or stands where the two of them need to be,
+  and only a man on his feet gets a pat. In 80 downs: 13 pulled up, 10 pats, 1 flag asked for.
