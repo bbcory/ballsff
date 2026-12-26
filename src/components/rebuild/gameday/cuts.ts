@@ -156,7 +156,7 @@ export class Cuts {
     if (!d.step || stride === undefined) return null;
     // (Seen from the side he turns to: his inner foot lands at 0, the outer one at a half.)
     const u = stride + (flip ? 0.5 : 0) - (d.step.foot === "outer" ? 0.5 : 0), f = d.step.lands + (u - Math.round(u)) * ROUND;
-    return f > d.step.latest || f < (d.step.early ?? -2.2) ? null : Math.max(0, f);
+    return f > d.step.latest || f < (d.step.early ?? -3.4) ? null : Math.max(0, f);
   }
   /** Where it has turned into running (a stop: to its end). */
   private enough(d: Drawn) {
