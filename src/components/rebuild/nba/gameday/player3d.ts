@@ -72,6 +72,8 @@ export interface RigCtx {
   ball: THREE.Vector3;
   /** Arcade: where it was drawn last. */
   shown?: THREE.Vector3 | undefined;
+  /** How far it goes in the next tenth of a second, while it is a shot. */
+  goes?: THREE.Vector3 | undefined;
   ballState: "held" | "shot" | "pass" | "loose" | "net";
   /** A pass on its way to him: 0…1 along its flight, else −1. */
   incoming: number;
@@ -3598,15 +3600,24 @@ export class Rig {
     // Only what touched it, by the game's own word, touches it: everybody else's hand stays a hand's breadth off the ball.
     if (arcadeMoves() && cx.shown && !cx.has && /^[sgk]_/.test(on) && !this.touches(on))
       for (const i of [0, 1] as const) {
-        const off = ath.palm(i, _bp1).sub(cx.shown);
+        // (A shot is as fast as a hand: he keeps it off the line the ball is going to take, not only off the ball, or it goes through his fingers.)
+        const palm = ath.palm(i, _bp1);
+        const at = _kp.copy(cx.shown);
+        if (cx.goes && on[0] !== "s") {
+          const l = cx.goes.lengthSq();
+          if (l > 0.01) at.addScaledVector(cx.goes, clamp(_bn.copy(palm).sub(at).dot(cx.goes) / l, 0, 1));
+        }
+        const off = palm.sub(at);
         const d = off.length();
         // (From a foot and a half away on, and never nearer than one: the closer he comes, the more he is held off.)
         const R = 1.6;
         if (d >= R || d < 1e-3) continue;
         const keep = 1 + ((R - 1) * d * d) / (R * R);
         // (Back toward himself more than straight off it: his arm bends, it doesn't fold round.)
-        off.divideScalar(d).add(_bn.copy(this.root.position).setY(cx.shown.y).sub(cx.shown).normalize().multiplyScalar(0.8)).normalize();
-        ath.stretch(i, _bp2.copy(cx.shown).addScaledVector(off, keep), 1);
+        off.divideScalar(d).add(_bn.copy(this.root.position).setY(at.y).sub(at).normalize().multiplyScalar(0.8)).normalize();
+        // (His palm that far off it, not his wrist: the palm is half a foot further out.)
+        const wrist = ath.bones[i ? BI.handn : BI.handp]!.getWorldPosition(_bn);
+        ath.stretch(i, _bp2.copy(at).addScaledVector(off, keep).add(wrist).sub(ath.palm(i, _bp1)), 1);
       }
   }
   /** How much each hand has come to the ball, and how far the ball has come to them. */
@@ -4107,6 +4118,7 @@ function through(a: number, b: number, v0: number, v1: number, T: number, t: num
 const _bs = new THREE.Vector3();
 const _hv = new THREE.Vector3();
 const _hh = new THREE.Vector3();
+const _kp = new THREE.Vector3();
 const _bs2 = new THREE.Vector3();
 /** What his hands are in a move: the pack's own word for it, or acts.ts. */
 const handsOf = (id: Move) => HANDS[id] ?? (infoOf(id).hands as HandShape | undefined);
