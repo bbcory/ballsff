@@ -1,0 +1,225 @@
+/**
+ * The one place the arcade games' sounds are played from. Every sound goes the same way out: its own loudness and side, the
+ * room's echo beside it, then one gentle compressor and a stop just under full, so a dunk with the whole building up never
+ * crackles on a phone's speaker. It never plays more than `MOST` at once. The people's murmur is one loop under it all that
+ * rises and falls with the game.
+ *
+ * Sounds are made a few thousandths of a second at a time after a game is up (bodies.ts), never in the way of a frame, and
+ * kept for as long as the app is open. A recording, once there is one, takes a made sound's place (clips.ts).
+ */
+import { making, RATE, TAKES, type SoundId } from "./bodies";
+import { clip } from "./clips";
+import type { Cue, Venue } from "./ear";
+import { familyOf } from "./ear";
+import { echo, ROOM } from "./room";
+
+/** Voices at once. */
+const MOST = 14;
+/** Milliseconds of making between two breaths. */
+const SLICE = 3;
+
+const made = new Map<string, Float32Array<ArrayBuffer>>();
+const key = (id: SoundId, take: number) => `${id}:${take}`;
+const line: { id: SoundId; take: number }[] = [];
+let now: { k: string; g: Generator<void, Float32Array, void> } | null = null;
+let pumping = false;
+/** Puts the sounds a sport needs in the line to be made, the ones heard first at the front. */
+export function prepare(ids: readonly SoundId[]) {
+  if (typeof window === "undefined") return;
+  for (const id of ids)
+    for (let t = 0; t < TAKES[id]; t++)
+      if (
+        !made.has(key(id, t)) &&
+        now?.k !== key(id, t) &&
+        !line.some((l) => l.id === id && l.take === t)
+      )
+        line.push({ id, take: t });
+  // (One take of each first: then everything can be heard, and the others make it livelier.)
+  line.sort((a, b) => a.take - b.take);
+  if (!pumping && line.length) {
+    pumping = true;
+    setTimeout(pump, 400);
+  }
+}
+function pump() {
+  const t0 = performance.now();
+  try {
+    while (performance.now() - t0 < SLICE) {
+      if (!now) {
+        const l = line.shift();
+        if (!l) return void (pumping = false);
+        now = { k: key(l.id, l.take), g: making(l.id, l.take) };
+      }
+      const s = now.g.next();
+      if (s.done) {
+        made.set(now.k, s.value as Float32Array<ArrayBuffer>);
+        now = null;
+      }
+    }
+  } catch {
+    now = null;
+  }
+  setTimeout(pump, 24);
+}
+
+interface Live {
+  src: AudioBufferSourceNode;
+  gain: GainNode;
+  vol: number;
+  at: number;
+  end: number;
+}
+
+export class Mix {
+  private bufs = new Map<string, AudioBuffer>();
+  private dry: GainNode;
+  private wet: GainNode;
+  private room: ConvolverNode;
+  private live: Live[] = [];
+  private bed: { gain: GainNode; src: AudioBufferSourceNode[] } | null = null;
+  private venue: Venue | null = null;
+  constructor(readonly ctx: AudioContext) {
+    const c = ctx;
+    this.dry = c.createGain();
+    this.wet = c.createGain();
+    this.room = c.createConvolver();
+    this.room.normalize = false;
+    // Nothing a phone can't play anyway: it would only push the rest down.
+    const low = c.createBiquadFilter();
+    low.type = "highpass";
+    low.frequency.value = 110;
+    const squeeze = c.createDynamicsCompressor();
+    squeeze.threshold.value = -18;
+    squeeze.knee.value = 12;
+    squeeze.ratio.value = 3;
+    squeeze.attack.value = 0.004;
+    squeeze.release.value = 0.2;
+    const stop = c.createDynamicsCompressor();
+    stop.threshold.value = -4;
+    stop.knee.value = 0;
+    stop.ratio.value = 20;
+    stop.attack.value = 0.001;
+    stop.release.value = 0.08;
+    this.dry.connect(low);
+    this.wet.connect(low);
+    low.connect(squeeze).connect(stop).connect(c.destination);
+  }
+
+  /** The room they are in now. */
+  place(v: Venue) {
+    if (v === this.venue) return;
+    this.hush();
+    this.venue = v;
+    const e = echo(v, this.ctx.sampleRate);
+    try {
+      this.room.disconnect();
+      this.dry.disconnect(this.room);
+    } catch {
+      /* it wasn't joined up yet */
+    }
+    // (Outdoors the echo isn't even worked out.)
+    if (!e) return;
+    const b = this.ctx.createBuffer(1, e.length, this.ctx.sampleRate);
+    b.getChannelData(0).set(e);
+    this.room.buffer = b;
+    this.dry.connect(this.room);
+    this.room.connect(this.wet);
+    this.wet.gain.value = ROOM[v].wet;
+  }
+
+  private buffer(id: SoundId, take: number): AudioBuffer | null {
+    const real = clip(id, take);
+    if (real) return real;
+    const k = key(id, take);
+    const kept = this.bufs.get(k);
+    if (kept) return kept;
+    // (Not made yet: another take of it, or nothing.)
+    const o = made.get(k) ?? made.get(key(id, 0));
+    if (!o) return null;
+    const b = this.ctx.createBuffer(1, o.length, RATE);
+    b.copyToChannel(o, 0);
+    if (made.has(k)) this.bufs.set(k, b);
+    return b;
+  }
+
+  /** Plays what an ear let through. `ago` = the ear's own time now. */
+  play(cues: readonly Cue[], ago: number) {
+    const t = this.ctx.currentTime;
+    this.live = this.live.filter((l) => l.end > t);
+    for (const c of cues) {
+      const b = this.buffer(c.id, c.take);
+      if (!b) continue;
+      if (this.live.length >= MOST) {
+        // The quietest makes room, unless this one is quieter still.
+        const least = this.live.reduce((a, l) => (l.vol < a.vol ? l : a));
+        if (least.vol >= c.vol) continue;
+        this.end(least, t);
+      }
+      const at = t + Math.max(0, c.at - ago);
+      const src = this.ctx.createBufferSource();
+      src.buffer = b;
+      src.playbackRate.value = c.rate;
+      const gain = this.ctx.createGain();
+      gain.gain.value = c.vol;
+      let out: AudioNode = src.connect(gain);
+      if (c.pan && familyOf(c.id) !== "crowd" && this.ctx.createStereoPanner) {
+        const p = this.ctx.createStereoPanner();
+        p.pan.value = c.pan;
+        out = out.connect(p);
+      }
+      out.connect(this.dry);
+      const l: Live = { src, gain, vol: c.vol, at, end: at + b.duration / c.rate };
+      src.onended = () => out.disconnect();
+      src.start(at);
+      this.live.push(l);
+    }
+  }
+  private end(l: Live, t: number) {
+    // (One that hasn't begun is simply never heard.)
+    l.gain.gain.setTargetAtTime(0, t, 0.012);
+    l.src.stop(Math.max(t, l.at) + 0.06);
+    this.live = this.live.filter((x) => x !== l);
+  }
+
+  /**
+   * The people's murmur, from a recording only: the made one was no better than silence by any number to be had (docs/sound.md),
+   * so until then it is quiet between plays, and the crowd is heard when it has something to say.
+   * How stirred they are, 0 to 1, or −1 for nobody (a pause, the end).
+   */
+  murmur(stir: number) {
+    const v = this.venue ? ROOM[this.venue].murmur : 0;
+    const to = stir < 0 ? 0 : v * (0.55 + 1.45 * stir);
+    if (!this.bed) {
+      const b = to > 0 ? clip("murmur", 0) : null;
+      if (!b) return;
+      const gain = this.ctx.createGain();
+      gain.gain.value = 0;
+      // Two of them round at different places and speeds: it never comes round the same.
+      const src = [0, 1].map((k) => {
+        const s = this.ctx.createBufferSource();
+        s.buffer = b;
+        s.loop = true;
+        s.playbackRate.value = k ? 0.93 : 1.04;
+        s.connect(gain);
+        s.start(0, k * b.duration * 0.47);
+        return s;
+      });
+      gain.connect(this.dry);
+      this.bed = { gain, src };
+    }
+    this.bed.gain.gain.setTargetAtTime(to, this.ctx.currentTime, stir < 0 ? 0.15 : 0.9);
+  }
+
+  /** Everything stops, softly: the screen is left, or the sound is turned off. */
+  hush() {
+    const t = this.ctx.currentTime;
+    for (const l of [...this.live]) this.end(l, t);
+    if (this.bed) {
+      this.bed.gain.gain.setTargetAtTime(0, t, 0.12);
+      for (const s of this.bed.src) s.stop(t + 0.6);
+      const g = this.bed.gain;
+      setTimeout(() => g.disconnect(), 900);
+      this.bed = null;
+    }
+  }
+}
