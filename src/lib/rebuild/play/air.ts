@@ -109,6 +109,8 @@ export interface Man {
   hold: number;
   /** The thumb: a direction, length 0 to 1. */
   stick: [number, number];
+  /** How far the thumb itself is pushed, where the way it points has been cut short (at the end of the field): enough to get him up. */
+  asks?: number;
   up: number;
   leap: Leap | null;
   /** Seconds he still lies there, or can't run flat out. */
@@ -120,6 +122,8 @@ export interface Man {
   near: number;
   /** Bumped in this jump: how hard, when. */
   bumped: { hard: 0 | 1 | 2; at: number } | null;
+  /** The ball is decided and he is done with it: he doesn't stand in the other one's way any more, he is the one who gives way, to the side. */
+  yields?: boolean;
   /** The computer's defender: mostly he knocks it away. */
   plain?: boolean;
   /** He lies: since when, when he is on his feet again (null: he stays down as long as the thumb is off the stick), after a dive or a knock. He gets up in the time before `up`. */
@@ -447,7 +451,7 @@ export function legs(w: Air, m: Man, dt: number) {
     const g = m.ground;
     if (g) {
       const least = g.at + (g.why === "dive" ? LEAP.lies : LEAP.knocked);
-      if (g.up === null && (hyp(...m.stick) > 0.25 || w.t > g.at + LEAP.rests)) (g.from = Math.max(w.t, least)), (g.up = g.from + LEAP.rises), w.events.push(`rise:${m.id}`);
+      if (g.up === null && (Math.max(hyp(...m.stick), m.asks ?? 0) > 0.25 || w.t > g.at + LEAP.rests)) (g.from = Math.max(w.t, least)), (g.up = g.from + LEAP.rises), w.events.push(`rise:${m.id}`);
       m.down = g.up === null ? 9 : Math.max(0, g.up - w.t);
       if (m.down <= 0.001) {
         // Up, and on his way already.
@@ -509,6 +513,13 @@ function bodies(w: Air) {
     for (let j = i + 1; j < w.men.length; j++) {
       const [a, b] = [w.men[i]!, w.men[j]!], dx = b.x - a.x, dy = b.y - a.y, d = hyp(dx, dy), min = ((a.tall + b.tall) / 2) * BODY.wide;
       if (d >= min || Math.abs(a.up - b.up) > 0.8 * a.tall || a.down > 0 || b.down > 0) continue;
+      if (a.yields !== b.yields && !a.leap && !b.leap) {
+        // Apart, across the way the other one runs; that one loses nothing.
+        const [he, by] = a.yields ? [a, b] : [b, a], v = hyp(by.vx, by.vy), [rx, ry] = v > 1 ? [by.vy / v, -by.vx / v] : d > 0.01 ? [(he.x - by.x) / d, (he.y - by.y) / d] : [1, 0];
+        const side = (he.x - by.x) * rx + (he.y - by.y) * ry >= 0 ? 1 : -1, go = Math.min(min - d, 0.09);
+        [he.x, he.y] = [clamp(he.x + rx * side * go, w.left + 0.4, w.right - 0.4), clamp(he.y + ry * side * go, w.near + 0.4, w.far - 0.4)];
+        continue;
+      }
       const [nx, ny] = d > 0.01 ? [dx / d, dy / d] : [1, 0], push = Math.min(min - d, 0.1), sa = hyp(a.vx, a.vy) + 0.5, sb = hyp(b.vx, b.vy) + 0.5, ka = sa / (sa + sb);
       [a.x, a.y, b.x, b.y] = [a.x - nx * push * ka, a.y - ny * push * ka, b.x + nx * push * (1 - ka), b.y + ny * push * (1 - ka)];
       const into = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;

@@ -64,4 +64,22 @@ describe("the corner in a run of balls", () => {
     expect(behind).toBeLessThan(6);
     expect(most).toBe(1);
   });
+  it("lets go of him: within 0.3 s of landing the two are apart, and he isn't slowed by it", () => {
+    const apart: number[] = [];
+    let ended: unknown = null, c: (typeof s0)["cb"] = null, land = 0;
+    const s0 = ball(0, "covered", THUMBS.good, 0.5);
+    run(60, 1, 0, THUMBS.good, 0.5, undefined, (s) => {
+      const m = s.me;
+      if (s.end && s.end !== ended) (ended = s.end), (c = Math.hypot(s.cb!.x - m.x, s.cb!.y - m.y) < 1.5 ? s.cb : null), (land = 0);
+      if (!c || m.leap || c.leap) return;
+      // (Both on the grass after a dive: they lie where they lie.)
+      if (m.down > 0 || c.down > 0) return void (c = null);
+      land ||= s.free.t;
+      if (Math.hypot(c.x - m.x, c.y - m.y) > 1.5) apart.push(s.free.t - land), (c = null);
+      else if (s.free.t - land > 2) apart.push(9), (c = null);
+    });
+    apart.sort((a, b) => a - b);
+    expect(apart.length).toBeGreaterThan(20);
+    expect(apart[Math.floor(apart.length * 0.9)]!).toBeLessThan(0.3);
+  });
 });
