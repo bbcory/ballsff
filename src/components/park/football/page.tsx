@@ -8,11 +8,14 @@ import { useParkClothes } from "@/components/park/clothes/in-game";
 import type { Me } from "@/components/park/menu/closet";
 import { FOOTBALL_FIRST, FOOTBALL_RULES, footballNext } from "@/components/park/menu/football-side";
 import { ParkSide } from "@/components/park/menu/park-side";
+import { FootFriendsDoor } from "@/components/park/foot-friends-door";
 import { useYou, YouCard } from "@/components/park/you";
 import { heroLook } from "@/lib/career/hero-look";
 import { lastLotTeam, lotRecord, phone } from "@/lib/park/football/lot/kept";
 import { FOOTBALL_TEAMS, footballTeam } from "@/lib/park/football/teams";
 import { lotYou, type LotYou } from "@/lib/park/football/you";
+import { footFriendsOn } from "@/lib/park/net/foot-on";
+import { invited } from "@/lib/park/net/invite";
 
 const game = () => import("./game");
 const LotFootball = lazy(() => game().then((m) => ({ default: m.LotFootball })));
@@ -22,6 +25,7 @@ const closetMan = (p: LotYou): Me => ({ id: p.id, ht: p.ht, wt: p.wt, num: p.j, 
 export function FootballPark({ onClose }: { onClose: () => void }) {
   const [on, setOn] = useState<{ team: string; seed: number; me: LotYou; practice?: boolean } | null>(null);
   const [closet, setCloset] = useState<Me | null>(null);
+  const [friend, setFriend] = useState<LotYou | null>(null);
   const { picks, you, choose, sure } = useYou("nfl");
   const done = useCallback(() => setOn(null), []);
   useParkClothes();
@@ -45,12 +49,23 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
       .then(then)
       .finally(() => (opens.current = false));
   };
+  // (Opened from a friend's invitation: straight to that room. Park online's, with the door below.)
+  useEffect(() => {
+    if (footFriendsOn() && invited()?.game === "foot") as((me) => setFriend(me));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // (Read again every time he comes back from a game.)
   const [record, last] = useMemo(() => (on ? [{}, undefined] : [lotRecord(phone()), lastLotTeam(phone())]), [on]);
   if (on)
     return (
       <Suspense fallback={null}>
         <LotFootball team={on.team} seed={on.seed} me={on.me} practice={on.practice} onLeave={done} />
+      </Suspense>
+    );
+  if (friend)
+    return (
+      <Suspense fallback={null}>
+        <FootFriendsDoor me={friend} onClose={() => setFriend(null)} />
       </Suspense>
     );
   if (closet)
@@ -72,6 +87,8 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
         doors={[
           // (Free football's first piece, Park game's: him and a ball machine at the Lot.)
           { name: "Catch practice", line: "Run under it. Catch it.", onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true })) },
+          // (Park online's: two phones, one person a side. Behind its own switch, off until the lead turns it: lib/park/net/foot-on.ts.)
+          ...(footFriendsOn() ? [{ name: "With a friend", line: "Against each other, two phones", onOpen: () => as((me) => setFriend(me)) }] : []),
         ]}
         teams={FOOTBALL_TEAMS}
         record={record}

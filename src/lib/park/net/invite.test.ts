@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import {
+  cameByLink,
+  cleanCode,
+  dropInvite,
+  inviteLink,
+  inviteText,
+  invited,
+  readInvite,
+  resetInvite,
+  takeInvite,
+} from "./invite";
+import { newCode } from "./room";
+
+describe("the invitation", () => {
+  it("a link carries the code and the game, and comes back as it went", () => {
+    const code = newCode();
+    for (const game of ["hoops", "foot"] as const) {
+      const link = inviteLink(code, game);
+      expect(link.startsWith("https://bbsports.app/rebuild?at=gameday&sport=")).toBe(true);
+      expect(readInvite(new URL(link).search)).toEqual({ code, game });
+      // The message has the link and the bare code both.
+      expect(inviteText(code, game)).toContain(link);
+      expect(inviteText(code, game).endsWith(code)).toBe(true);
+    }
+  });
+  it("only five letters are a code", () => {
+    expect(cleanCode(" abcde ")).toBe("ABCDE");
+    for (const bad of ["ABCD", "ABCDEF", "AB1DE", "<b>AB", "", null, 5])
+      expect(cleanCode(bad)).toBe("");
+    expect(readInvite("?park=javascript:1")).toBeNull();
+    expect(readInvite("?at=gameday")).toBeNull();
+  });
+  it("is taken once, and only by the screen of its own game", () => {
+    resetInvite("?park=QWERT&pg=foot");
+    expect(invited()).toEqual({ code: "QWERT", game: "foot" });
+    expect(takeInvite("hoops")).toBe("");
+    expect(cameByLink()).toBe(false);
+    expect(takeInvite("foot")).toBe("QWERT");
+    expect(cameByLink()).toBe(true);
+    expect(cameByLink()).toBe(false);
+    expect(takeInvite("foot")).toBe("");
+    expect(invited()).toBeNull();
+    resetInvite("");
+    expect(takeInvite("hoops")).toBe("");
+    resetInvite("?park=QWERT");
+    dropInvite();
+    expect(invited()).toBeNull();
+    expect(takeInvite("hoops")).toBe("");
+  });
+  it("leaves the address the moment it is read, and nothing else of the address goes with it", () => {
+    const went: string[] = [];
+    const w = {
+      location: {
+        href: "https://bbsports.app/rebuild?at=gameday&sport=nfl&pg=foot&park=QWERT",
+        search: "?at=gameday&sport=nfl&pg=foot&park=QWERT",
+      },
+      history: {
+        state: null,
+        replaceState: (_s: unknown, _t: string, to: string) => went.push(to),
+      },
+    };
+    const g = globalThis as { window?: unknown };
+    const before = g.window;
+    g.window = w;
+    try {
+      resetInvite();
+      expect(invited()).toEqual({ code: "QWERT", game: "foot" });
+      expect(went).toEqual(["/rebuild?at=gameday&sport=nfl"]);
+    } finally {
+      g.window = before;
+      resetInvite("");
+    }
+  });
+});

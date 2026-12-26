@@ -11,6 +11,8 @@ import { haptic } from "@/lib/haptics";
 import type { Gameday } from "./app";
 import { Pills } from "@/components/rebuild/app/stage";
 import { askOnTap } from "@/components/rebuild/gameday/turn";
+import { footFriendsOn } from "@/lib/park/net/foot-on";
+import { dropInvite, invited, INVITE_SHUT } from "@/lib/park/net/invite";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { Duel, nextTeam, PointsBar, Sheet, TeamPicker, teamOf } from "./parts";
 import { RankMark } from "./rank-mark";
@@ -50,6 +52,15 @@ export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standin
   const [sheet, setSheet] = useState<"team" | "foe" | "set" | null>(null);
   const [park, setPark] = useState(false);
   useEffect(() => setPark(arcadeOn()), []);
+  // (Park online's: opened from a friend's invitation, straight to that game's Park. Where it isn't open for him, one line here.)
+  const [shut, setShut] = useState(false);
+  useEffect(() => {
+    const i = invited();
+    if (!i) return;
+    if (arcadeOn() && (i.game === "hoops" || footFriendsOn())) onStart({ kind: "park", sport: i.game === "foot" ? "nfl" : "nba" });
+    else (dropInvite(), setShut(true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // iPhone gives a game the phone's tilt only when asked inside a tap: on the first one here, between games.
   useEffect(askOnTap, []);
   /** What to do once a team is picked. */
@@ -124,6 +135,7 @@ export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standin
       />
 
       <div className="rx-play-foot">
+        {shut && <p role="status" className="rx-line">{INVITE_SHUT}</p>}
         {hint && <p className="rx-swipe-hint -mt-1 text-center text-[12px] text-muted-foreground">Swipe a {sport === "nfl" ? "helmet" : "ball"} to change teams, or tap it for all of them.</p>}
         <Pills label="Who you play" big value={mode} options={MODES} onPick={(m) => (haptic("light"), setMode(m))} />
         {mode === "cpu" && (sport === "nfl" ? <BallLine onOpen={() => setSheet("set")} /> : <HoopLine onOpen={() => setSheet("set")} />)}
@@ -136,7 +148,8 @@ export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standin
         {park && (
           <button type="button" onClick={() => onStart({ kind: "park", sport })} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-border bg-surface text-[15px] font-bold">
             <Trees className="h-[1.1rem] w-[1.1rem] text-primary" aria-hidden />
-            Park: {sport === "nba" ? "3 on 3" : "5 on 5"} (early, only you)
+            {/* ("Only you" stops being true the day football's door for friends opens: both come with the one switch.) */}
+            Park: {sport === "nba" ? "3 on 3" : "5 on 5"} {footFriendsOn() ? "(early)" : "(early, only you)"}
           </button>
         )}
         {blocked ? (
