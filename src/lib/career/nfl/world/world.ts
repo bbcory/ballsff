@@ -414,19 +414,9 @@ function draftNight(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: string[]
   const tm = now && now.t >= 0 ? save.teams[now.t] : undefined;
   if (tm) setPerson(w.cast, { role: "gm", name: castName(w.seed, "gm", tm.ab), note: `General manager, ${tm.n}` });
   if (tm) setPerson(w.cast, { role: "owner", name: castName(w.seed, "owner", tm.ab), note: `Owner, ${tm.n}` });
-  if (now && now.t >= 0) mentorFor(w, p);
   player.age = p.age + 1;
   player.points = (player.points ?? 0) + OFFSEASON_POINTS;
   player.wear = Math.max(0, p.wear - 20);
-}
-
-/** A veteran at his position group in his pro locker room (a real player from the league). */
-function mentorFor(w: NflWorld, p: CareerPlayer) {
-  const save = (w.pro as ProState).league;
-  const me = leagueMe(save, p);
-  if (!me || me.t < 0) return;
-  const vet = save.players.filter((x) => x.t === me.t && x.id !== me.id && x.age >= 29).sort((a, b) => (a.p === me.p ? -1 : 0) - (b.p === me.p ? -1 : 0) || b.exp - a.exp)[0];
-  if (vet) setPerson(w.cast, { role: "mentor", name: vet.n, note: `${vet.p}, ${vet.exp} seasons in the league` });
 }
 
 function actPro(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefined, facts: Fact[], notes: string[], player: NonNullable<Step<NflWorld>["player"]>) {
@@ -474,7 +464,6 @@ function actPro(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefi
       signMe(save, me, o.t, o.years, o.apy);
       facts.push({ k: "team", v: save.teams[o.t]?.ab ?? "", t: `Signed with the ${save.teams[o.t]?.n}` });
       facts.push({ k: "contract", v: o.years, t: `${o.years}-year deal` });
-      mentorFor(w, p);
     } else {
       // Waiting: he goes into the open market and the league's free agency decides.
       me.t = -1;
@@ -491,7 +480,6 @@ function actPro(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefi
       if (to != null) {
         facts.push({ k: "trade", v: save.teams[to]?.ab ?? "", t: `Traded to the ${save.teams[to]?.n}` });
         notes.push(`Done: you're a ${save.teams[to]?.nick ?? ""} now.`);
-        mentorFor(w, p);
       } else notes.push("The team said no. You're staying.");
     }
     return;
@@ -923,7 +911,17 @@ export function draftOf(w: NflWorld, p: CareerPlayer): DraftView | null {
 }
 
 export function peopleOf(w: NflWorld): Person[] {
-  const out = w.cast.map((x) => ({ ...x }));
+  // (The veteran who takes him under his wing is the story's own, a made-up man. Careers from before still carry a real player's name here: left out.)
+  const out = w.cast.filter((x) => x.role !== "mentor").map((x) => ({ ...x }));
+  if (w.stage === "pro" || w.stage === "retired") {
+    // His college coaches stayed in college. (Between clubs: those of the last one.)
+    const pro = w.pro?.league, t = w.stage === "pro" ? (w.pro?.t ?? -1) : -1;
+    const ab = pro?.teams[t]?.ab ?? w.hist.filter((h) => h.stage === "pro").at(-1)?.ab, name = pro?.teams.find((x) => x.ab === ab)?.n ?? ab;
+    const put = (role: string, note: string) => setPerson(out, { role, name: castName(w.seed, role, `pro:${ab}`), note });
+    if (ab) put("coach", `Head coach, ${name}`), put("posCoach", `Position coach, ${name}`);
+    else for (const r of ["coach", "posCoach"]) if (out.some((x) => x.role === r)) out.splice(out.findIndex((x) => x.role === r), 1);
+    return out;
+  }
   if (w.col) {
     const c = out.find((x) => x.role === "coach");
     if (c) c.trust = w.col.coach.trust;

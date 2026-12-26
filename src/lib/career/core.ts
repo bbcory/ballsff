@@ -3,6 +3,7 @@
  * one plus what to show. The sport's world decides what happens around him, its engine says what growth and badges are
  * worth, and the story reacts. Pure: saving is store.ts.
  */
+import { newGear } from "./gear-open";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import type { Build, CareerPlayer, CareerSave, CareerSport, EngineKit, Fact, GameAsk, GameMode, GameResult, Stage, Step, WorldKit } from "./contract";
 import { animOpen, badgesAfter, birthday, blankBuild, budget, capOf, clamp, growFrom, labelsOf, loadCost, type BadgeUp, type Gain } from "./math";
@@ -149,6 +150,14 @@ function fitLoadouts(k: Kit, s: CareerSave): CareerSave {
 /** Badge ids he has done something special with: what Legend asks for. */
 export const featsOf = (s: CareerSave) => new Set(s.facts.filter((f) => f.k === "feat").map((f) => String(f.v)));
 
+/** Gear he has earned opens by itself; the first time, it is said (gear-open.ts). */
+function tellGear(k: Kit, s: CareerSave, notes: string[]): CareerSave {
+  const g = newGear(k.world.gear ?? [], s.facts, s.gearTold ?? []);
+  if (!g) return s;
+  notes.push(g.say);
+  return { ...s, gearTold: g.told };
+}
+
 /** A choice, a drill, or moving the calendar on. */
 export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: string; score?: number }): Out {
   const step = k.world.act(s.world, s.player, todo, input);
@@ -173,7 +182,7 @@ export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: stri
   }
   const { moves } = movesOpened(k, s.player, save.player);
   for (const m of moves?.filter((x) => x.mine) ?? []) notes.push(`${m.name} is open. He uses it from now on.`);
-  return { save, notes, facts: step.facts, points: unlocked(k, s.player, save.player), ...(moves ? { moves } : {}), ...(n ? { badges } : {}) };
+  return { save: tellGear(k, save, notes), notes, facts: step.facts, points: unlocked(k, s.player, save.player), ...(moves ? { moves } : {}), ...(n ? { badges } : {}) };
 }
 
 /** How well he's taught: his staff, and how much film he watches. */
@@ -218,7 +227,8 @@ export function finishGame(k: Kit, s: CareerSave, todo: string, ask: GameAsk, r:
   const followers = followersAfter(s, now.stage, ovrOf(k, s.player), r.grade);
   const mid2: CareerSave = { ...take(k, mid, step, extra), story: { ...s.story, followers } };
   const save = fitLoadouts(k, tell(k, mid2, { stats: r.stats, grade: r.grade, won: r.won, score: r.score, opp: ask.them.name }));
-  return { save, gains: grown.gains, badges: b.ups, points: unlocked(k, s.player, save.player), notes: step.notes ?? [], facts: [...extra, ...step.facts], ...movesOpened(k, s.player, save.player) };
+  const notes = [...(step.notes ?? [])];
+  return { save: tellGear(k, save, notes), gains: grown.gains, badges: b.ups, points: unlocked(k, s.player, save.player), notes, facts: [...extra, ...step.facts], ...movesOpened(k, s.player, save.player) };
 }
 export function simGame(k: Kit, s: CareerSave, todo: string, o?: { earn?: boolean }): Out & { result: GameResult; ask: GameAsk } {
   const ask = askFor(k, s, todo, "sim", o);

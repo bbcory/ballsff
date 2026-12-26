@@ -19,7 +19,7 @@ import type { CareerPlayer, GameAsk, GameMode, GameResult, Todo } from "../../co
 import { hofVote, legacyOf } from "../../math";
 import { bests, cap } from "./college";
 import { summerStep, syncMe, teamView } from "./league";
-import { fullMate, makeMate } from "./people";
+import { fullMate, makeMate, proCoach } from "./people";
 import { meId, mePlayer, overall } from "./ratings";
 import { addLine, bookBox, zeroLine } from "./sim";
 import { Log, type HoopsWorld, type ProState } from "./state";
@@ -167,15 +167,19 @@ function notice(w: HoopsWorld, p: CareerPlayer, log: Log) {
   else delete pro.r;
   // A coach let go on his own club (joining another club isn't a change of coach).
   if (me.t >= 0) {
-    const name = save.fo[me.t]!.coach.n;
-    const [t, was] = pro.cn ?? [me.t, name];
+    const now = save.fo[me.t]!.coach;
+    const name = now.n;
+    const [t, was, real] = pro.cn ?? [me.t, name];
     if (t === me.t && was !== name) {
-      log.fact("coach.fired", was, `The ${save.teams[me.t]!.n} let ${was} go`);
-      log.fact("coach.new", name, `The ${save.teams[me.t]!.n} hired ${name}`);
-      log.note(`${was} is out. ${name} is the new coach.`);
+      // (What is said of a real one goes by the name he has here. A save from before doesn't say which he was: then the league's own list does.)
+      const old = [...save.fo.map((f) => f.coach), ...(save.coaches ?? [])].find((c) => c.n === was);
+      const [gone, came] = [proCoach(w.seed, t, { n: was, ...(real ?? old?.real ?? (old ? 0 : 1) ? { real: 1 as const } : {}) }), proCoach(w.seed, t, now)];
+      log.fact("coach.fired", gone, `The ${save.teams[me.t]!.n} let ${gone} go`);
+      log.fact("coach.new", came, `The ${save.teams[me.t]!.n} hired ${came}`);
+      log.note(`${gone} is out. ${came} is the new coach.`);
       pro.trust = clamp(50 + (pro.trust - 50) * 0.4, 0, 100);
     }
-    pro.cn = [me.t, name];
+    pro.cn = [me.t, name, now.real ? 1 : 0];
   }
   const hon = me.hon ?? [];
   for (const h of hon.slice(pro.honSeen)) honor(h, log);
