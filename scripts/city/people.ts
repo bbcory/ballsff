@@ -43,10 +43,9 @@ export interface FullPerson {
   mood?: { up?: number; slant?: number; look?: [number, number]; open?: number };
   /** Bends forward from the waist up (radians). */
   bow?: number;
-  /** White tape round the left wrist, with something written on it or not; tape round the left ankle; a towel round the neck; the hood up, in this color. */
+  /** White tape round the left wrist, with something written on it or not; tape round the left ankle; the hood up, in this color. */
   tape?: "words" | "blank";
   ankle?: boolean;
-  towel?: boolean;
   hood?: string;
   /** Laughs out loud: an open mouth (extras.ts). */
   laughs?: boolean;

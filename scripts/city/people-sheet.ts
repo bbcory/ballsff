@@ -220,7 +220,7 @@ pictures.push(nearby);
 }
 // The rival and the friend: four whole, three faces, each on a page of his own.
 for (const [who, about, back] of [[BELL, "Marcus Bell, the rival. 17. Last one off the floor, counts everything.", "#c9c3cf"], [MANNY, "Manny Reyes, the best friend. 17. Never stops talking, until he is ashamed.", "#cfe0ea"]] as const) {
-  const [PW, FH0, FH1] = [1480, 620, 520];
+  const [PW, TOP, FH0, FH1] = [1480, 92, 600, 520];
   r.setSize(PW, FH0 + FH1);
   const s = scenes[0]!;
   const was = s.background;
@@ -252,13 +252,16 @@ for (const [who, about, back] of [[BELL, "Marcus Bell, the rival. 17. Last one o
     one.gone();
   }
   s.background = was;
-  [out.width, out.height] = [cv.width, cv.height];
-  x.drawImage(cv, 0, 0);
+  [out.width, out.height] = [PW, TOP + FH0 + 34 + FH1];
+  x.fillStyle = "#f7f3ea";
+  x.fillRect(0, 0, out.width, out.height);
+  x.drawImage(cv, 0, 0, PW, FH0, 0, TOP, PW, FH0);
+  x.drawImage(cv, 0, FH0, PW, FH1, 0, TOP + FH0 + 34, PW, FH1);
   x.fillStyle = "#20242c";
-  x.font = "700 20px sans-serif";
+  x.font = "700 21px sans-serif";
   x.fillText(about, 14, 28);
-  who.forEach((b, i) => { x.font = "600 16px sans-serif"; x.fillText(b.title, i * 370 + 14, 56); x.font = "15px sans-serif"; x.fillText(b.line, i * 370 + 14, 77); });
-  faces.forEach((b, i) => { x.font = "600 16px sans-serif"; x.fillText(b.title, (i * PW) / 3 + 14, FH0 + FH1 - 16); });
+  who.forEach((b, i) => { x.font = "600 16px sans-serif"; x.fillText(b.title, i * 370 + 14, 57); x.font = "15px sans-serif"; x.fillText(b.line, i * 370 + 14, 78); });
+  faces.forEach((b, i) => { x.font = "600 16px sans-serif"; x.fillText(b.title, (i * PW) / 3 + 14, TOP + FH0 + 23); });
   pictures.push(out.toDataURL("image/jpeg", 0.9));
 }
 (window as unknown as { SHEETS: string }).SHEETS = pictures.join("|");

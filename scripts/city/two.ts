@@ -16,7 +16,7 @@ const [INK, CREAM, WHITE, PLUM, NAVY, SUN, CORAL, DENIM, ASH, COAL] = ["#20242c"
 
 /** Narrow and hard: everything on this face has been worked for. Rows that take an hour, a cut brow, tired eyes, a mouth that gives nothing away. */
 const bell: Hero = {
-  head: "i", face: { headw: -0.35, cheeks: -0.7, bones: 0.7, jaw: 0.15, chin: 0.15, nose: -0.1, brow: 0.3, bags: 0.35, lids: 0.25, lips: -0.1, smile: -0.35, eyes: -0.1, heft: -0.3, ears: 0.1 }, frame: "wiry",
+  head: "i", face: { headw: -0.35, cheeks: -0.3, bones: 0.45, jaw: 0.15, chin: 0, nose: -0.1, brow: 0.3, bags: 0.2, lids: 0.25, lips: -0.1, smile: -0.35, eyes: -0.1, heft: -0.3, ears: 0.1 }, frame: "wiry",
   hair: { style: "cornrows", color: "#15110f" }, beard: { style: "shadow", color: "#15110f" }, brow: { style: 0, color: "#15110f", cut: "one" }, eye: "#2a1509", marks: { rough: 0.35 },
 };
 /** Round and quick: big eyes, thick brows that never stay put, ears that stick out, a wide mouth, hair he has given up on. */
@@ -29,6 +29,7 @@ const with_ = (h: Hero, face: Record<string, number>): Hero => ({ ...h, face: { 
 const HOODIE = wear(["hoodie", ASH, COAL], ["joggers", INK, ASH], ["runner", "#d9d6cc", PLUM, WHITE], ["none", ASH, COAL]);
 const SUNDAY = wear(["tee", ASH, COAL], ["shorts", INK, ASH], ["runner", "#d9d6cc", PLUM, WHITE], ["none", ASH, COAL], { socks: "high", sockC: WHITE, wrist: "right", wristC: PLUM });
 const LOUD = wear(["tee", SUN, CORAL], ["jeans", DENIM, SUN], ["hightop", CORAL, WHITE, WHITE], ["none", SUN, CORAL], { front: "smile", printC: CORAL });
+const CLEATS = wear(["tee", SUN, CORAL], ["jeans", DENIM, SUN], ["runner", WHITE, NAVY, WHITE], ["none", SUN, CORAL]);
 const BB = { body: PLUM, edge: CREAM, num: "4" };
 const FB = { body: NAVY, edge: SUN, num: "11", pants: "#e9e6dc" };
 
@@ -42,14 +43,14 @@ const m = (id: string, hero: Hero, more: Partial<FullPerson>): FullPerson => ({
 });
 /** Street, uniform as one meets him, best day, worst day. The faces are the last three. */
 export const BELL: readonly Beat[] = [
-  { title: "Street clothes", line: "Top row. Hood up.", p: b("street", bell, { hood: ASH, pose: "w_folded", pack: undefined, mood: { slant: 0.25, up: -0.2, look: [0.5, 0], open: 0.85 } }) },
+  { title: "Street clothes", line: "Top row. Hood up.", p: b("street", bell, { hood: ASH, close: 0.05, mood: { slant: 0.25, up: -0.2, look: [0.5, 0], open: 0.85 } }) },
   { title: "As you meet him", line: "\"Four lines. I counted.\"", p: b("meet", bell, { uniform: BB, holds: "ball", mood: { slant: 0.35, up: -0.3, look: [0.45, 0], open: 0.8 }, tilt: [0.1, 0, 0] }) },
-  { title: "His best day", line: "\"Sundays. Seven. In the morning.\"", p: b("best", with_(bell, { smile: 0.75, lids: -0.2, bags: 0.15, cheeks: -0.3 }), { day: SUNDAY, night: SUNDAY, towel: true, mood: { slant: -0.2, up: 0.5, open: 1.05 }, tilt: [0.04, 0.1, 0], reach: [[0.17, 0.66, 0.2], null] }) },
-  { title: "His worst day", line: "On a folding chair, still shooting.", p: b("worst", with_(bell, { smile: -0.8, bags: 0.8, lids: 0.6 }), { uniform: BB, ankle: true, pose: "b_sit", pack: "nba-offball", mood: { slant: -0.55, up: 0.35, look: [0, -0.9], open: 0.78 }, tilt: [-0.22, 0, 0] }) },
+  { title: "His best day", line: "\"Sundays. Seven. In the morning.\"", p: b("best", with_(bell, { smile: 0.75, lids: -0.2, bags: 0, cheeks: 0 }), { day: SUNDAY, night: SUNDAY, holds: "ball", mood: { slant: -0.2, up: 0.5, open: 1.05 }, tilt: [0.04, 0.1, 0], reach: [null, [-0.19, 0.72, 0.21]] }) },
+  { title: "His worst day", line: "On a folding chair, still shooting.", p: b("worst", with_(bell, { smile: -0.6, bags: 0.6, lids: 0.5, brow: -0.2 }), { uniform: BB, ankle: true, pose: "b_sit", pack: "nba-offball", mood: { slant: -1.25, up: 0.6, look: [0.1, -1], open: 0.8 }, tilt: [-0.22, 0, 0] }) },
 ];
 export const MANNY: readonly Beat[] = [
-  { title: "As you meet him", line: "\"Five schools. Alphabetical.\"", p: m("meet", manny, { tape: "words", laughs: true, mood: { up: 0.8, slant: -0.15, open: 1.05 }, tilt: [0.06, 0.12, 0], reach: [[0.1, 0.8, 0.2], [0.02, 0.86, 0.21]] }) },
-  { title: "In uniform", line: "Two stars. Never quiet.", p: m("game", with_(manny, { smile: 0.9 }), { uniform: FB, tape: "words", pose: "i_hips", mood: { up: 0.5, slant: 0.1 }, tilt: [0.08, -0.08, 0] }) },
-  { title: "His best day", line: "\"He said the E.\"", p: m("best", with_(manny, { smile: 1, open: 0.8 }), { uniform: FB, tape: "words", laughs: true, mood: { up: 1.5, slant: -0.5, open: 1.12 }, tilt: [0.12, 0, 0], reach: [[0.11, 0.99, 0.0], [-0.11, 0.99, 0.0]] }) },
-  { title: "His worst day", line: "Nothing written on the tape.", p: m("worst", with_(manny, { smile: -0.7, mouth: 0.1, lids: 0.5, open: -0.1 }), { uniform: FB, tape: "blank", pose: "b_sit", pack: "nba-offball", mood: { up: 0.5, slant: -0.8, look: [0.1, -1], open: 0.8 }, tilt: [-0.3, 0, 0.12], bow: 0.12 }) },
+  { title: "As you meet him", line: "\"Five schools. Alphabetical.\"", p: m("meet", manny, { tape: "words", laughs: true, mood: { up: 0.8, slant: -0.15, open: 1.05 }, tilt: [0.06, 0.12, 0], reach: [[0.13, 0.82, 0.19], [-0.03, 0.73, 0.22]] }) },
+  { title: "In uniform", line: "Two stars. Never quiet.", p: m("game", with_(manny, { smile: 0.9 }), { uniform: FB, day: CLEATS, night: CLEATS, tape: "words", pose: "i_hips", mood: { up: 0.5, slant: 0.1 }, tilt: [0.08, -0.08, 0] }) },
+  { title: "His best day", line: "\"He said the E.\"", p: m("best", with_(manny, { smile: 1, open: 0.8 }), { uniform: FB, day: CLEATS, night: CLEATS, tape: "words", laughs: true, mood: { up: 1.5, slant: -0.5, open: 1.12 }, tilt: [0.12, 0, 0], reach: [[0.22, 1.04, 0.05], [-0.05, 0.75, 0.17]] }) },
+  { title: "His worst day", line: "Nothing written on the tape.", p: m("worst", with_(manny, { smile: -0.7, mouth: 0.1, lids: 0.5, open: -0.1 }), { uniform: FB, day: CLEATS, night: CLEATS, tape: "blank", pose: "b_sit", pack: "nba-offball", mood: { up: 0.5, slant: -0.8, look: [0.1, -1], open: 0.8 }, tilt: [-0.3, 0, 0.12], bow: 0.12 }) },
 ];

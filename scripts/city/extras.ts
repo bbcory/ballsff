@@ -262,8 +262,8 @@ export function hood(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: st
   const tip = noseOf(ath, body);
   const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.95, side: THREE.DoubleSide });
   const [y, z] = [tip.y + 0.022 * H, tip.z - 0.088 * H];
-  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.108 * H, 32, 20, 0, Math.PI * 2, 0.82, Math.PI - 0.82).rotateX(Math.PI / 2).scale(0.93, 1.1, 1), mat);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.079 * H, 0.0095 * H, 10, 36).scale(0.93, 1.1, 1).translate(0, 0, 0.074 * H), mat);
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.119 * H, 32, 20, 0, Math.PI * 2, 0.82, Math.PI - 0.82).rotateX(Math.PI / 2).scale(0.93, 1.1, 1), mat);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.087 * H, 0.011 * H, 10, 36).scale(0.93, 1.1, 1).translate(0, 0, 0.081 * H), mat);
   for (const m of [shell, rim]) (m.position.set(0, y, z), (m.castShadow = true), head.add(m));
 }
 /** Between two joints: a sleeve of tape from `a` to `b` of the way, `r` thick. */
@@ -276,8 +276,8 @@ function wrap(ath: Athlete, from: number, to: number, a: number, b: number, r: n
   ath.root.add(m);
   return m;
 }
-export function wristTape(ath: Athlete, words: boolean, r = 0.027) {
-  const m = wrap(ath, BI.forep, BI.handp, 0.45, 0.93, r, "#f6f4ee");
+export function wristTape(ath: Athlete, words: boolean, r = 0.0375) {
+  const m = wrap(ath, BI.forep, BI.handp, 0.5, 0.98, r, "#f6f4ee");
   if (!words) return;
   const long = (m.geometry as THREE.CylinderGeometry).parameters.height;
   // Five lines in marker, all the way round so that they are seen from anywhere; each breaks off where it likes.
@@ -291,14 +291,4 @@ export function wristTape(ath: Athlete, words: boolean, r = 0.027) {
 export function ankleTape(ath: Athlete) {
   wrap(ath, BI.shinp, BI.footp, 0.66, 1.02, 0.041, "#dcbf95");
   for (const a of [0.7, 0.78, 0.86]) wrap(ath, BI.shinp, BI.footp, a, a + 0.012, 0.0418, "#b99a6e");
-}
-export function towel(ath: Athlete) {
-  const H = ath.H;
-  const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).multiplyScalar(H);
-  const chest = ath.root.worldToLocal(ath.bones[BI.neck]!.getWorldPosition(new THREE.Vector3())).divideScalar(H);
-  const [cy, cz] = [chest.y - 0.842, chest.z];
-  const line = new THREE.CatmullRomCurve3([at(0.07, 0.66 + cy, cz + 0.105), at(0.074, 0.76 + cy, cz + 0.092), at(0.075, 0.835 + cy, cz + 0.03), at(0.045, 0.862 + cy, cz - 0.045), at(0, 0.868 + cy, cz - 0.062), at(-0.045, 0.862 + cy, cz - 0.045), at(-0.075, 0.835 + cy, cz + 0.03), at(-0.074, 0.76 + cy, cz + 0.092), at(-0.07, 0.68 + cy, cz + 0.105)]);
-  const m = new THREE.Mesh(new THREE.TubeGeometry(line, 60, 0.021 * H, 12), new THREE.MeshStandardMaterial({ color: "#f4f1ea", roughness: 1 }));
-  m.castShadow = true;
-  ath.root.add(m);
 }

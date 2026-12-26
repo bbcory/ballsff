@@ -9,7 +9,7 @@ import { Athlete, BI, Drive, loadAthletes } from "@/components/rebuild/athlete/a
 import { type Level, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import { want } from "@/components/rebuild/athlete/packs";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
-import { ankleTape, apron, biscuit, hood, laugh, skirt, towel, walrus, wristTape } from "./extras";
+import { ankleTape, apron, biscuit, hood, laugh, skirt, walrus, wristTape } from "./extras";
 import type { FullPerson } from "./people";
 
 const HT = 6.5;
@@ -54,8 +54,8 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   const o = night ? p.night : p.day;
   const ap = appearanceOf({ id: p.id, ht: 78, wt: 212, look: p.look });
   const ath = new Athlete(HT * p.size, ap.build, "arcade", true);
-  const man = withPaint("all", () => makeHero(ath, { ap, build: ap.build, gear: p.uniform ? { shoeC: o.shoe, trimC: o.shoeB, soleC: o.sole } : gearOfOutfit(o), level, seed: 7,
-    kit: { ...kit, ...(p.uniform ? { body: p.uniform.body, edge: p.uniform.edge, ink: p.uniform.edge, num: p.uniform.num } : {}), shoe: o.shoe, accent: o.shoeB, sole: o.sole },
+  const man = withPaint("all", () => makeHero(ath, { ap, build: ap.build, gear: p.uniform ? { shoeC: o.shoe, trimC: o.shoeB, soleC: o.sole, sockC: p.uniform.pants ? p.uniform.body : "#f4f4f0" } : gearOfOutfit(o), level, seed: 7,
+    kit: { ...kit, ...(p.uniform ? { body: p.uniform.body, edge: p.uniform.edge, ink: p.uniform.edge, num: p.uniform.num } : {}), shoe: o.shoe, accent: o.shoeB, sole: o.sole, ...(p.uniform?.pants ? { sock: p.uniform.body } : {}) },
     ...(p.uniform?.pants ? { football: { pants: p.uniform.pants, stripe: p.uniform.body, sock: p.uniform.body, glove: "#ffffff", bare: true, helmet: null, cage: "#22252c", ink: p.uniform.edge, outline: "#101216" } } : {}),
   }));
   if (p.mood) for (const m of man.meshes) {
@@ -110,7 +110,6 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   ath.root.updateMatrixWorld(true);
   if (p.tape) wristTape(ath, p.tape === "words");
   if (p.ankle) ankleTape(ath);
-  if (p.towel) towel(ath);
   if (p.hood) hood(ath, man.meshes, p.hood);
   if (p.laughs) laugh(ath, man.meshes);
   if (p.walrus) walrus(ath, man.meshes, p.walrus);
