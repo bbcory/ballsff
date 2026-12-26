@@ -129,13 +129,13 @@ export function OneOver({ cover = false, onSide, go, was, got, closed, onAgain, 
       {!over && spot && <FirstWords word={word} spot={spot} />}
       {/* (Made anew for each go: it counts up once when it appears.) */}
       {over && <OneEnd balls={goPoints(go)} kinds={go.balls.map((b) => b.kind)} score={score} was={was} cover={cover} onAgain={onAgain} onLeave={onLeave} />}
-      {/* (Between two balls and at the end of a go; the other side begins a go of its own.) */}
+      {/* (Between two balls and at the end of a go; the other side begins a go of its own. Third row: "You run" has the second, air-practice.tsx.) */}
       {onSide && (
         <button
           type="button"
           onClick={onSide}
           aria-hidden={quiet && !over}
-          className={`pointer-events-auto absolute z-10 left-[max(0.75rem,env(safe-area-inset-left))] ${over ? "top-[max(0.75rem,env(safe-area-inset-top))]" : "top-[calc(max(0.75rem,env(safe-area-inset-top))+3.25rem)]"} flex h-11 items-center gap-2 rounded-xl border-2 border-foreground/45 bg-background/85 px-3 text-[13px] font-bold text-foreground transition-opacity duration-150 active:scale-95 ${quiet && !over ? "!pointer-events-none opacity-0" : ""}`}
+          className={`pointer-events-auto absolute z-10 left-[max(0.75rem,env(safe-area-inset-left))] ${over ? "top-[max(0.75rem,env(safe-area-inset-top))]" : "top-[calc(max(0.75rem,env(safe-area-inset-top))+6.5rem)]"} flex h-11 items-center gap-2 rounded-xl border-2 border-foreground/45 bg-background/85 px-3 text-[13px] font-bold text-foreground transition-opacity duration-150 active:scale-95 ${quiet && !over ? "!pointer-events-none opacity-0" : ""}`}
         >
           <Repeat className="h-4 w-4 text-primary" aria-hidden />
           {cover ? "Play receiver" : "Play corner"}
