@@ -212,3 +212,14 @@ The scene after the whistle is short (`moveOn`), so what people look at longest 
 ## Career: turning a takeover on (arcade look)
 
 Full, it waits on the play card beside READY (`beat.ready`); a tap (`sess.takeOver()`) turns it on for the same down and the same play. Then `takeover-on.tsx` has the camera on him for 1.25 seconds with his move, before the card comes back. It starts from `beat.lit`, so the one that comes on by itself late in the fourth quarter has it too. Once per takeover, between downs only; a tap skips the moment and never the takeover.
+
+## Career: what a rating does (arcade look)
+
+The builder's rule is that nothing he sets may make no difference. `rated.ts` holds what the ratings of the one man the person plays (`PlayOptions.rated`) are worth on top of the game's own formulas. All of it is nothing at 60 and grows from there, so nobody made earlier got worse; franchise, everybody else on the field and today's look have none of it.
+
+- **Edge rusher:** Finesse goes round the blocker, Power drives him back, Run stopping sheds him on a run, Tackling doesn't miss, Pursuit runs the ball down, Acceleration is off with the snap, Agility is ready again sooner, Awareness turns a wrong hand into the right one, Ball skills bats throws.
+- **Running back:** Elusiveness is for the first man, Agility for every man after him, Power for a lowered shoulder and falling forward, Strength for arms, Acceleration for the first steps, Awareness sees them come sooner and turns a wrong move into the right one, Ball security keeps the ball, After the catch keeps his speed as he turns upfield and makes him harder to tackle there, Route running wins breaks, Catching gets the hard ones, Pass blocking holds longer and puts men on their back.
+- **Vision** (`sight.ts`, `gameday/lane-light.ts`): a copy of the down is run a second ahead in seven directions, one every other step, and the best is shown as light on the grass. The better his Vision the sooner it shows; under 62 it never does. Blockers near it hold a little longer while he runs there.
+- **The defense knows him too** (`RESPECT`, `KEYED`, `STACKED`): the better he is as a whole, the more attention he gets. That is what keeps an average build where he was while each rating shows by itself. Change one number up there and this has to be measured again.
+
+Measure with `scripts/career-nfl/ratings.ts` (`SUM=1` first: the average build, all at 60, all at 70). The tools and the sizes of it are at the top of that file.

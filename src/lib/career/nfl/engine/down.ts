@@ -9,6 +9,7 @@
  * simulated-careers script drive it with `auto.ts`.
  */
 import type { Rng } from "@/lib/games/rng";
+import { RATED } from "@/lib/rebuild/play/rated";
 import type { Lineup } from "@/lib/rebuild/depth";
 import type { DefLook, Play } from "@/lib/rebuild/play/design";
 import { CALL_LASTS, RING_TIGHT, botRun, botStep, cpuCarry, PlaySim, type Ent, type PlayResult } from "@/lib/rebuild/play/sim";
@@ -123,7 +124,7 @@ export class CareerDown {
   constructor(s: DownSetup) {
     this.s = s;
     this.job = jobOf(s.pos);
-    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.double ? { double: true } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}), ...(s.arcade ? { arcade: s.arcade } : {}) });
+    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.double ? { double: true } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}), ...(s.arcade ? { arcade: s.arcade, ...(RATED.has(s.pos) ? { rated: s.me } : {}) } : {}) });
     const me = this.sim.byId.get(s.me);
     if (!me) throw new Error("career: he is not on the field for this down");
     this.me = me;
