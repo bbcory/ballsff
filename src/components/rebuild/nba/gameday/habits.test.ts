@@ -13,7 +13,9 @@ describe("one on one: his habit in his body", () => {
       const all = new Set<string>();
       for (let k = 0; k < 900; k++) {
         game.step();
-        expect(habitBody(game.sim, mine)).toBeNull();
+        const own = habitBody(game.sim, mine);
+        if (habit !== "reaches" || game.sim.handler()?.i !== mine.i) expect(own).toBeNull();
+        else expect(own).toEqual({ handle: "o_shield" });
         const b = habitBody(game.sim, his)!, has = game.sim.handler()?.i === his.i;
         if (has === (habit === "shoots")) all.add(has ? `holds it ${b.hold?.[0]}` : `on him ${b.guard}`);
       }
