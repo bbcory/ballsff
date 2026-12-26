@@ -24,7 +24,9 @@ interface Down { seed: number; n: number; e: number; by: number; how: string; T:
 const downs: Down[] = [], rows: { t: string; pics: ImageBitmap[]; d: Down; n0: number; say: string[] }[] = [];
 /** Each game twice if something is to be filmed: once to find it, once to film it. */
 async function game(seed: number, film: Down[] | null) {
-  const court = new Court3D(cv, kits[0], kits[1]) as Any; court.resize(844, 390);
+  const court = new Court3D(cv, kits[0], kits[1]) as Any;
+  // (&old=1: the man on the floor takes no more room than anybody, as it was. The same count for before and after.)
+  if (q.get("old")) { const st = court.room.step.bind(court.room); court.room.step = (m: Any[], ...a: Any[]) => st(m.map((x, i) => ({ ...x, down: false, w: 2.3 + Math.max(0, Math.min(1, ((sim.ents[i].pl.wt ?? 212) - 180) / 100)) * 0.4 })), ...a); } court.resize(844, 390);
   const us = ros(12) as Any[]; for (const p of us) { p.a = { ...p.a, hnd: num("hnd", 92) }; if (p.fine) p.fine = { ...p.fine, hnd: num("hnd", 92) }; }
   const sim = new HoopSim({ seed, off: [], teams: [us, ros(7)], mode: "game", quarter: 6, human: [true, false], ease: 0.3, arcade: { flow: true, plays: true, stunts: true } } as Any) as Any, t = new WholeThumb(sim, 0, makeRng(seed + 1), "sharp", "sharp");
   let seen = 0; const open: Down[] = [];
@@ -54,6 +56,7 @@ async function game(seed: number, film: Down[] | null) {
           if (p.y > 5.2) continue; // (Up on the rim, or over him in the air.)
           const deep = low ? Math.max(...feet.map((x) => (x.y < 0.75 ? 0.85 - flat(x) : 0))) : 1.5 - flat(p);
           d.near = Math.min(d.near, flat(p));
+          if (q.get("trace") === `${seed}:${d.n}` && i === d.by && k < 40) ((window as Any).trace ??= []).push(`${k}: apart ${flat(p).toFixed(2)} game ${Math.hypot(sim.ents[i].x - sim.ents[d.e].x, sim.ents[i].y - sim.ents[d.e].y).toFixed(2)} him ${court.room.at[d.e].x.toFixed(2)},${court.room.at[d.e].z.toFixed(2)} by ${court.room.at[i].x.toFixed(2)},${court.room.at[i].z.toFixed(2)} dx ${(sim.ents[i].x - sim.ents[d.e].x).toFixed(2)} dy ${(sim.ents[i].y - sim.ents[d.e].y).toFixed(2)} hip ${h.y.toFixed(1)} deep ${deep.toFixed(2)}`);
           if (deep > d.worst) Object.assign(d, { worst: +deep.toFixed(2), at: k, who: `${i === d.by ? "the man who did it" : sim.ents[i].team === sim.ents[d.e].team ? "a mate" : "the other side"}${sim.ball.holder === i ? " with the ball" : ""}${low ? "" : ", as he gets up"}` });
         }
       }

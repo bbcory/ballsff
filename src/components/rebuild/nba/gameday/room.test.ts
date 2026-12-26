@@ -44,4 +44,17 @@ describe("room for wide men", () => {
     expect(shooter).toEqual({ x: 0.8, z: 0.4 });
     expect(apart(moved, shooter)).toBeGreaterThan(2.9);
   });
+  it("takes a man who runs straight at one on the floor round him, on one side the whole way", () => {
+    const r = new Room();
+    const near: number[] = [];
+    const sides = new Set<number>();
+    for (let i = 0; i < 60; i++) {
+      const x = -6 + i * 0.25;
+      const at = r.step([{ ...man(0, 0), w: 4.6, down: true }, man(x, 0.1, true)], 1 / 60, false);
+      near.push(Math.hypot(x + at[1]!.x, 0.1 + at[1]!.z));
+      if (Math.abs(at[1]!.z) > 0.2) sides.add(Math.sign(at[1]!.z));
+    }
+    expect(Math.min(...near)).toBeGreaterThan(1.5);
+    expect([...sides]).toEqual([1]);
+  });
 });
