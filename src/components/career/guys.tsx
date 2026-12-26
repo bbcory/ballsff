@@ -42,7 +42,7 @@ export function GuysCard({ kit, save, onAct }: { kit: Kit; save: CareerSave; onA
                     {g.kind === "rival" && <span className="shrink-0 rounded-full border border-border px-1.5 text-[11px] font-semibold text-muted-foreground">Rival</span>}
                   </b>
                   <span className="block truncate text-[13px] text-muted-foreground">{whereOf(g)}</span>
-                  {g.line && !g.done && <span className="block truncate text-[13px] text-muted-foreground">{g.line}</span>}
+                  {g.line && !g.done && <span className="block text-[13px] leading-snug text-muted-foreground">{g.line}</span>}
                 </span>
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
               </button>
