@@ -207,6 +207,15 @@ function cord(o: Float32Array, r: Rand, at: number, amp = 1) {
       1.4,
     );
 }
+/** Chain: many small steel links knocking on each other, close together at first, then fewer. `size` = how big the links are (bigger = lower). */
+function links(o: Float32Array, r: Rand, at: number, T: number, many: number, size: number, amp = 1) {
+  for (let i = 0; i < many; i++) {
+    const u = Math.pow(r(), 1.7);
+    const a = amp * between(r, 0.25, 1) * Math.pow(1 - u, 1.3);
+    const f = between(r, 1500, 3900) / size;
+    for (const [k, gone, g] of [[1, 0.05, 0.5], [1.51, 0.04, 0.35], [2.27, 0.026, 0.2]] as const) ring(o, at + u * T, f * k, near(r, gone, 0.4), a * g, 0.0006);
+  }
+}
 /** Football pads: hard plastic shells over foam. `hard` 0 to 1. */
 function pads(o: Float32Array, r: Rand, at: number, hard: number, amp = 1) {
   const clacks = 1 + Math.round(hard * 2 + r());
@@ -428,6 +437,17 @@ export const MAKERS = {
   }),
   swish: whole(0.34, (o, r) => cord(o, r, 0.004)),
   rimNet: whole(0.6, (o, r) => (iron(o, r, 0.001, 0.35, 0.5), cord(o, r, near(r, 0.1, 0.2), 0.8))),
+  /** The street's net is chain: the ball drags it down and it swings back. */
+  chainNet: whole(0.5, (o, r) => {
+    links(o, r, 0.004, 0.2, 34, 1, 0.5);
+    links(o, r, near(r, 0.2, 0.15), 0.22, 14, 1, 0.24);
+  }),
+  /** Somebody, or a ball, into a chain-link fence: the whole sheet shakes, and its posts give a dull knock. */
+  chainFence: whole(0.9, (o, r) => {
+    for (const f of [168, 257, 372] as const) ring(o, 0.002, near(r, f, 0.06), 0.12, 0.5, 0.003);
+    links(o, r, 0.002, 0.7, 80, 1.5, 0.42);
+    rush(o, r, 0.002, 0.45, 2300, 1500, 0.6, 0.22, 0.04, 2);
+  }),
   rim: whole(
     0.5,
     (o, r) => (
@@ -673,6 +693,8 @@ export const TAKES: Record<SoundId, number> = {
   swish: 3,
   rimNet: 3,
   rim: 4,
+  chainNet: 3,
+  chainFence: 3,
   glass: 2,
   dunk: 3,
   squeak: 6,

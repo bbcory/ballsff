@@ -3743,7 +3743,9 @@ export class PlaySim {
     }
     if (this.t - oo.line.at < 0.2) return false;
     const near = foe.y - me.y < 2.4;
-    const { says, grade, beat } = atBreak(f, oo.hips, this.t - oo.since, near);
+    const at = atBreak(f, oo.hips, this.t - oo.since, near), { grade, beat } = at;
+    // (Nobody is "on him" who is still beaten or yards away.)
+    const says = at.says === "covered" && (foe.beat > 0.1 || dist(foe.x, foe.y, me.x, me.y) > 2.2) ? "step" : at.says;
     oo.last = { says, way, grade, at: this.t };
     if (way) oo.breaks.unshift(way);
     const tired = Math.max(0, oo.breaks.length - 2) * DUEL.legs;

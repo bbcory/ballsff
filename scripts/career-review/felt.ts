@@ -161,7 +161,11 @@ if (MODE) {
   const whole = (b: Build, open: boolean): CareerPlayer => ({ ...man(b.ceil), body: b.body, pie: b.pie, ...(open ? {} : { open: undefined, sig: abilitiesOf(t, b.pie!).main.ability.id }) }) as CareerPlayer;
   const people: [string, CareerPlayer][] = [];
   const aims: string[] = [];
-  if (MODE === "take" || MODE === "badges") {
+  if (MODE === "stars") {
+    // (A season's averages at 70, 80, 88, 92 and 97: the same number in everything his body allows, and every takeover tapped as soon as it is full. WHO=1: his second kind.)
+    const s = t.pies.skill[Number(process.env["WHO"] ?? 1)]!, pie = { ...pieOf(t, t.pies.sets.skill.at(-1)!, t.pies.sets.body.at(-1)!), open: true, main: s.main.id, also: s.main.id };
+    for (const n of [70, 80, 88, 92, 97]) people.push([`${n} ${s.main.name}`, { ...whole({ pos: pos as never, body: mid, ceil: Object.fromEntries(attrs.map((k) => [k, Math.min(n, openMax(t, mid, k))])), pie } as Build, true), take: "tap" } as never]);
+  } else if (MODE === "take" || MODE === "badges") {
     // One ordinary good man (78 in everything he has), so that nothing but the takeover or the badges differs.
     const even = Object.fromEntries(attrs.map((k) => [k, Math.min(78, openMax(t, mid, k))]));
     const base = (pie: object) => ({ ...whole({ pos: pos as never, body: mid, ceil: even, pie: { ...pieOf(t, t.pies.sets.skill.at(-1)!, t.pies.sets.body.at(-1)!), open: true, ...pie } } as Build, true) });
