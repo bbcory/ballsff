@@ -540,128 +540,107 @@ const BODY_GLSL = `else if ( kind >= ${Math.min(...Object.values(KINDS))} && kin
     vec2 uv = front && coat ? ( pr.xy - vec2( 0.058, 0.735 ) ) / 0.195 + 0.5 : vec2( ( front ? pr.x : - pr.x ) / 0.30 + 0.5, ( pr.y - 0.575 ) / 0.30 );
     if ( uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0 ) { vec3 t = numberAt( uv, front, wide ); col = mix( col, t, smoothstep( 0.02, 0.10, distance( t, topA ) ) ); }
   }
-  if ( kind == ${KINDS.top} ) {
-  vec3 r = vR.xyz; float wr = downArm( r ); bool arm = ax > 0.2;
-  if ( ! arm && r.y > 0.55 && r.y < 0.72 && r.z > 0.02 ) { float pk = max( ax - 0.074 + 0.55 * max( r.y - 0.612, 0.0 ), abs( r.y - 0.6250 ) - 0.0390 ); col *= 1.0 - 0.34 * ca( abs( pk + 0.0014 ) - 0.0016 ); }
-  if ( arm ) { vec3 o = vec3( ax, r.yz ) - vec3( 0.29351, 0.62271, 0.12442 ); float a = atan( o.z, o.x + o.y ); col = mix( col, topB * ribs( a * 22.0, 720.0 ), 1.0 - ca( wr + 0.0305 ) ); }
-  else if ( r.y < 0.60 ) { float a = atan( r.x, r.z ); col = mix( col, topB * ribs( a * 46.0, 560.0 ), ca( r.y - 0.5665 ) ); }
-  if ( r.y > 0.80 && ax < 0.13 ) { col = mix( col, mix( vec3( 0.93 ), topB, 0.15 ), smoothstep( 0.45, 0.6, vK.y ) ); col = mix( col, topB * 0.62, smoothstep( 0.4, 0.6, vK.z ) * step( -0.055, r.z ) ); }
-  rough = 0.86; col *= mix( 0.62, 1.0, vK.x );
-} else if ( kind == ${KINDS.tee} ) {
-  vec3 r = vR.xyz; float al = dot( vec3( ax, r.yz ) - vec3( 0.11455, 0.81148, 0.01148 ), normalize( vec3( 0.10223, -0.11466, 0.00184 ) ) );
-  col = mix( col, topB, step( 0.1385, ax ) * step( al, 0.120 ) * ca( 0.1005 - al ) ); col = mix( col, topB * ribs( atan( r.x, r.z ) * 40.0, 620.0 ), smoothstep( 0.4, 0.6, vK.y ) );
-  col = mix( col, topA * 0.42, smoothstep( 0.4, 0.6, vK.z ) ); rough = 0.84; col *= mix( 0.62, 1.0, vK.x );
-} else if ( kind == ${KINDS.tank} ) {
-  // A tank top: the shirt's paint without its sleeves, and a line of the second color round every opening.
-  vec3 r = vR.xyz;
-  vec3 pc = ( vec3( ax, r.yz ) - vec3( 0.16055, 0.79948, 0.01148 ) ) / vec3( 0.0640, 0.0980, 0.1200 ); vec3 nc = ( r - vec3( 0.0, 0.8820, 0.022 ) ) / vec3( 0.0600, 0.0760, 0.0740 );
-  col = mix( col, topB, ca( min( ( length( pc ) - 1.0 ) * 0.075, ( length( nc ) - 1.0 ) * 0.065 ) - 0.0075 ) * step( 0.68, r.y ) );
-  col = mix( col, topA * 0.42, smoothstep( 0.4, 0.6, vK.z ) ); rough = 0.82; col *= mix( 0.62, 1.0, vK.x );
-} else if ( kind == ${KINDS.jacket} ) {
-  // A varsity jacket: sleeves in the second color, ribs in the first with two lines, his number across the back.
-  vec3 r = vR.xyz; float al = dot( vec3( ax, r.yz ) - vec3( 0.11455, 0.81148, 0.01148 ), normalize( vec3( 0.10223, -0.11466, 0.00184 ) ) ); float wr = downArm( r ); bool arm = ax > 0.2; vec3 dark = topA * 0.62;
-  if ( r.z > 0.02 && ax < 0.03 ) { col *= 1.0 - 0.5 * ca( ax - 0.0014 ); vec2 b = vec2( ax, abs( fract( ( r.y - 0.575 ) / 0.05 ) - 0.5 ) * 0.05 ); if ( r.y > 0.585 && r.y < 0.815 ) col = mix( col, topB, ca( length( b ) - 0.0072 ) ); }
-  if ( arm ) { vec3 o = vec3( ax, r.yz ) - vec3( 0.29351, 0.62271, 0.12442 ); float a = atan( o.z, o.x + o.y ); float k = wr + 0.0305; col = mix( col, mix( dark * ribs( a * 22.0, 720.0 ), topB, ca( abs( abs( k - 0.018 ) - 0.0062 ) - 0.0026 ) ), 1.0 - ca( k ) ); }
-  else if ( r.y < 0.60 ) { col = mix( col, mix( dark * ribs( atan( r.x, r.z ) * 46.0, 560.0 ), topB, ca( abs( abs( r.y - 0.5490 ) - 0.0062 ) - 0.0026 ) ), ca( r.y - 0.5665 ) ); }
-  col = mix( col, dark * ribs( atan( r.x, r.z ) * 40.0, 620.0 ), smoothstep( 0.4, 0.6, vK.y ) ); col = mix( col, topA * 0.35, smoothstep( 0.4, 0.6, vK.z ) );
-  rough = arm ? 0.55 : 0.86; col *= mix( 0.62, 1.0, vK.x );
-} else if ( kind == ${KINDS.vest} ) {
-  // A puffer vest: a little shine, dark seams between the rolls, the zip and the inside of the collar in the second color.
-  vec3 r = vR.xyz; float s = abs( fract( ( r.y - 0.540 ) / 0.060 + 0.5 ) - 0.5 ) * 0.060; col *= mix( 0.62, 1.0, smoothstep( 0.0, 0.010, s + step( 0.5, vK.y ) ) );
-  if ( r.z > 0.02 ) col = mix( col, topB, ca( ax - 0.0036 ) ); col = mix( col, topB * 0.8, smoothstep( 0.4, 0.6, vK.z ) );
-  rough = 0.42; col *= mix( 0.62, 1.0, vK.x );
-} else if ( kind == ${KINDS.ltee} ) {
-  vec3 r = vR.xyz; float wr = downArm( r );
-  if ( ax > 0.2 ) { vec3 o = vec3( ax, r.yz ) - vec3( 0.29351, 0.62271, 0.12442 ); col = mix( col, topB * ribs( atan( o.z, o.x + o.y ) * 22.0, 720.0 ), 1.0 - ca( wr + 0.0225 ) ); }
-  col = mix( col, topB * ribs( atan( r.x, r.z ) * 40.0, 620.0 ), smoothstep( 0.4, 0.6, vK.y ) ); col = mix( col, topA * 0.42, smoothstep( 0.4, 0.6, vK.z ) ); rough = 0.84; col *= mix( 0.62, 1.0, vK.x );
-} else if ( kind == ${KINDS.polo} ) {
-  // The collar and the sleeves' ends in the second color, three buttons, a small number.
-  vec3 r = vR.xyz; float al = dot( vec3( ax, r.yz ) - vec3( 0.11455, 0.81148, 0.01148 ), normalize( vec3( 0.10223, -0.11466, 0.00184 ) ) );
-  col = mix( col, topB, step( 0.1385, ax ) * step( al, 0.120 ) * ca( 0.0985 - al ) );
-  if ( r.z > 0.02 && r.y > 0.738 && ax < 0.02 ) { col *= 1.0 - 0.42 * ca( abs( ax - 0.0105 ) - 0.0008 ); float b = min( min( abs( r.y - 0.752 ), abs( r.y - 0.780 ) ), abs( r.y - 0.806 ) ); col = mix( col, topB, ca( length( vec2( ax, b ) ) - 0.0056 ) ); }
-  col = mix( col, topB, smoothstep( 0.4, 0.6, vK.y ) ); col = mix( col, topA * 0.42, smoothstep( 0.4, 0.6, vK.z ) ); rough = 0.80; col *= mix( 0.62, 1.0, vK.x );
-} else if ( kind == ${KINDS.zipped} ) {
-  // A hoodie left open: the shirt under it in the second color, the zip's two edges pale.
-  vec3 r = vR.xyz; bool arm = ax > 0.2; vec3 dark = topA * 0.72; float edge = 0.0230 + 0.045 * max( r.y - 0.560, 0.0 );
-  if ( arm ) { vec3 o = vec3( ax, r.yz ) - vec3( 0.29351, 0.62271, 0.12442 ); col = mix( col, dark * ribs( atan( o.z, o.x + o.y ) * 22.0, 720.0 ), 1.0 - ca( downArm( r ) + 0.0305 ) ); }
-  else if ( r.y < 0.60 ) col = mix( col, dark * ribs( atan( r.x, r.z ) * 46.0, 560.0 ), ca( r.y - 0.5665 ) );
-  if ( ! arm && r.z > 0.02 && r.y < 0.835 ) col = mix( col, vec3( 0.78 ), ca( abs( ax - edge - 0.0034 ) - 0.0018 ) );
-  col = mix( col, topB, smoothstep( 0.4, 0.6, vK.y ) ); if ( r.y > 0.80 && ax < 0.13 && r.z > -0.055 ) col = mix( col, topA * 0.5, smoothstep( 0.4, 0.6, vK.z ) ); rough = 0.86; col *= mix( 0.62, 1.0, vK.x );
-} else if ( kind == ${KINDS.puffer} ) {
-  vec3 r = vR.xyz; bool arm = ax > 0.2; 
-  if ( ! arm ) { float s = abs( fract( ( r.y - 0.540 ) / 0.060 + 0.5 ) - 0.5 ) * 0.060; col *= mix( 0.62, 1.0, smoothstep( 0.0, 0.010, s + step( 0.5, vK.y ) ) ); if ( r.z > 0.02 ) col = mix( col, topB, ca( ax - 0.0036 ) ); }
-  else { vec3 o = vec3( ax, r.yz ) - vec3( 0.29351, 0.62271, 0.12442 ); col = mix( col, topB * ribs( atan( o.z, o.x + o.y ) * 22.0, 720.0 ), 1.0 - ca( downArm( r ) + 0.0225 ) ); }
-  col = mix( col, topB * 0.8, smoothstep( 0.4, 0.6, vK.z ) ); rough = 0.42; col *= mix( 0.62, 1.0, vK.x );
-} else if ( kind == ${KINDS.track} ) {
-  // Two lines down the side.
-  vec3 r = vR.xyz; float out1 = ax - mix( 0.110, 0.082, clamp( ( r.y - 0.10 ) / 0.42, 0.0, 1.0 ) );
-  col = mix( col, lowB, ca( abs( abs( r.z - 0.006 ) - 0.0088 ) - 0.0044 ) * step( 0.02, out1 ) * step( r.y, 0.60 ) ); rough = 0.60; col *= mix( 0.62, 1.0, vK.x );
-} else if ( kind == ${KINDS.cargo} ) {
-  // The pockets' lids in the second color.
-  vec3 r = vR.xyz; float lid = max( abs( r.y - 0.4360 ) - 0.0125, abs( r.z - 0.0120 ) - 0.0405 );
-  col = mix( col, lowB, ca( lid ) * step( 0.128, ax ) ); rough = 0.88; col *= mix( 0.60, 1.0, vK.x );
-} else if ( kind == ${KINDS.slides} ) {
-  float y = vR.y, z = vR.z;
-  // (The sock is what stands out furthest there: the same round shapes it was made of, so its edge is a clean line and not the corners'.)
-  vec3 q = vec3( ax - 0.113, y, z ), k = q - vec3( 0.0, 0.048, 0.088 ); float foot = ( length( k / vec3( 0.0365, 0.023, 0.054 ) ) - 1.0 ) * 0.029;
-  k = abs( q - vec3( 0.0, 0.050, 0.005 ) ) - vec3( 0.011, 0.001, 0.034 ); foot = min( foot, length( max( k, 0.0 ) ) - 0.022 ); foot = min( foot, length( q - vec3( -0.002, clamp( y, 0.060, 0.128 ), -0.009 ) ) - 0.0325 ) - 0.0035;
-  k = abs( q - vec3( 0.0, 0.017, 0.040 ) ) - vec3( 0.032, 0.002, 0.093 ); float sole = min( length( max( k, 0.0 ) ) + min( max( k.x, max( k.y, k.z ) ), 0.0 ) - 0.015, ( length( ( q - vec3( 0.0, 0.030, 0.118 ) ) / vec3( 0.044, 0.019, 0.027 ) ) - 1.0 ) * 0.022 );
-  float band = max( ( length( ( q - vec3( 0.0, 0.044, 0.066 ) ) / vec3( 0.049, 0.040, 0.042 ) ) - 1.0 ) * 0.042, abs( z - 0.062 ) - 0.031 ) - 0.0016;
-  float sock = ca( foot - min( sole, band ) ) * step( 0.030, y ); col = mix( col, accentC, ca( abs( abs( z - 0.0620 ) - 0.0105 ) - 0.0052 ) ); col = mix( col, longA, sock ); col = mix( col, soleC, ca( y - 0.0310 ) * ( 1.0 - sock ) );
-  rough = mix( 0.5, 0.85, sock ); col *= mix( 0.62, 1.0, vK.x );
-} else if ( kind == ${KINDS.court} ) {
-  float x = ax - 0.113, y = vR.y, z = vR.z; float side = step( 0.014, abs( x ) );
-  col = mix( col, accentC, max( ca( z + 0.030 ) * step( 0.04, y ), ca( abs( y - 0.050 - 0.34 * ( z + 0.030 ) ) - 0.0072 ) * side * step( z, 0.062 ) ) ); col = mix( col, mix( shoeC, soleC, 0.5 ), ca( - ( z - 0.100 ) ) );
-  float lace = step( abs( x ), 0.0160 ) * step( 0.062, y ) * step( z, 0.094 ) * step( 0.014, z ); col = mix( col, mix( shoeC * 0.55, soleC, soft( abs( fract( z * 76.0 ) - 0.5 ) - 0.27, 76.0 ) ), lace );
-  float s = y - 0.0350 - 0.010 * smoothstep( 0.10, 0.15, z ); col = mix( col, soleC, ca( s ) ); col = mix( col, accentC, max( ca( y - 0.0105 ), ca( abs( y - 0.0265 ) - 0.0022 ) ) );
-  col = mix( col, accentC * 0.22, step( 0.098, y ) * ca( length( vec2( x, z + 0.005 ) ) - 0.0395 ) ); rough = y < 0.034 ? 0.55 : 0.36; col *= mix( 0.62, 1.0, vK.x );
-} else if ( kind == ${KINDS.longs} ) {
-  vec3 r = vR.xyz; col = mix( col, lowB, max( ca( r.y - 0.2660 ), ca( abs( r.y - 0.2760 ) - 0.0028 ) ) );
-  col = mix( col, lowA * 0.42, smoothstep( 0.4, 0.6, vK.z ) ); rough = 0.82; col *= mix( 0.62, 1.0, vK.x );
-} else if ( kind == ${KINDS.boots} ) {
-  float x = ax - 0.113, y = vR.y, z = vR.z; col *= 1.0 - 0.30 * ca( abs( length( vec2( x * 1.1, z - 0.098 ) ) - 0.047 ) - 0.0013 ) * step( z, 0.092 ) * step( y, 0.10 );
-  col = mix( col, accentC, max( ca( 0.1530 - y ), ca( z + 0.040 ) * step( 0.045, y ) ) );
-  float lace = step( abs( x ), 0.0170 ) * step( 0.072, y ) * step( y, 0.152 ) * step( 0.014, z ); col = mix( col, mix( shoeC * 0.55, accentC, soft( abs( fract( ( y + z * -0.6 ) * 62.0 ) - 0.5 ) - 0.24, 62.0 ) ), lace );
-  col = mix( col, soleC, ca( y - 0.0385 - 0.008 * smoothstep( 0.10, 0.15, z ) ) );
-  col = mix( col, accentC * 0.22, step( 0.160, y ) * ca( length( vec2( x, z + 0.005 ) ) - 0.0400 ) ); rough = y < 0.038 ? 0.6 : 0.62; col *= mix( 0.62, 1.0, vK.x );
-} else if ( kind == ${KINDS.bag} ) {
-  float b = smoothstep( 0.4, 0.6, vK.y ); col = bagC * mix( 0.72, 1.0, b ); col = mix( col, bagC * 0.5 + 0.22, b * ca( abs( vR.y - 0.664 ) - 0.0018 ) ); rough = 0.7; col *= mix( 0.62, 1.0, vK.x );
-} else if ( kind == ${KINDS.sock} ) {
-  float s = vR.y - vK.y * 0.3; col = mix( longA, longB, ca( abs( abs( s + 0.030 ) - 0.0085 ) - 0.0048 ) ); col *= mix( 0.62, 1.0, vK.x ); rough = 0.85;
-} else if ( kind == ${KINDS.jeans} ) {
-  // Denim: worn lighter down the front of the leg, a seam down the side, a turned-up hem that shows its pale inside.
-  vec3 r = vR.xyz; float cx = mix( 0.110, 0.082, clamp( ( r.y - 0.10 ) / 0.42, 0.0, 1.0 ) ); float worn = smoothstep( 0.02, 0.06, r.z ) * exp( - pow( ( ax - cx ) / 0.034, 2.0 ) ) * smoothstep( 0.16, 0.30, r.y ) * ( 1.0 - smoothstep( 0.44, 0.54, r.y ) );
-  col = mix( col, col * 1.5 + 0.05, worn * 0.6 ); col = mix( col, lowB, ca( abs( r.z - 0.006 ) - 0.0016 ) * step( 0.02, ax - cx ) * 0.85 ); col = mix( col, lowA * 0.4 + 0.42, ca( r.y - 0.1525 ) );
-  rough = 0.9; col *= mix( 0.60, 1.0, vK.x );
-} else if ( kind == ${KINDS.shorts} ) {
-  vec3 r = vR.xyz; float out1 = ax - mix( 0.095, 0.080, clamp( ( r.y - 0.32 ) / 0.20, 0.0, 1.0 ) );
-  col = mix( col, lowB, ca( abs( r.z - 0.006 ) - 0.0150 ) * step( 0.025, out1 ) ); col = mix( col, lowB, ca( r.y - 0.3320 ) );
-  col = mix( col, lowA * 0.42, smoothstep( 0.4, 0.6, vK.z ) ); rough = 0.78; col *= mix( 0.62, 1.0, vK.x );
-} else if ( kind == ${KINDS.runner} || kind == ${KINDS.hightop} ) {
-  bool high = kind == ${KINDS.hightop}; float x = ax - 0.113, y = vR.y, z = vR.z; float side = step( 0.014, abs( x ) );
-  if ( high ) { col = mix( col, accentC, ca( length( vec2( z + 0.002, y - 0.112 ) ) - 0.0175 ) * side ); col = mix( col, soleC, ca( length( vec2( z + 0.002, y - 0.112 ) ) - 0.0085 ) * side ); col = mix( col, accentC, ca( z + 0.036 ) * step( 0.04, y ) ); col = mix( col, soleC, ca( - ( z - 0.108 ) - 0.2 * ( y - 0.04 ) ) ); }
-  else { col = mix( col, accentC, ca( abs( y - 0.060 - 0.010 * sin( z * 46.0 + 1.0 ) ) - 0.0085 ) * side ); col = mix( col, accentC, ca( z + 0.034 ) * step( 0.05, y ) ); }
-  float lace = step( abs( x ), 0.0160 ) * step( 0.060, y ) * step( z, 0.096 ) * step( 0.014, z ); col = mix( col, mix( shoeC * 0.55, soleC, soft( abs( fract( ( high ? y + z * -0.6 : z ) * 78.0 ) - 0.5 ) - 0.27, 78.0 ) ), lace );
-  float s = y - ( high ? 0.0325 : 0.0425 ) - 0.010 * smoothstep( 0.10, 0.15, z ); col = mix( col, soleC, ca( s ) ); col = mix( col, accentC, ca( y - ( high ? 0.0085 : 0.0135 ) ) );
-  col = mix( col, accentC * 0.22, step( high ? 0.158 : 0.084, y ) * ca( length( vec2( x, z + 0.005 ) ) - 0.0400 ) ); rough = y < 0.036 ? 0.55 : 0.38; col *= mix( 0.62, 1.0, vK.x );
-} else if ( kind == ${KINDS.chain} ) {
-  col = chainC * mix( 0.72, 1.25, smoothstep( -0.4, 0.8, sin( ( vR.y + ax * 0.35 - vR.z * 0.4 ) * 620.0 ) ) ); rough = 0.28; rimK = 1.6; col *= mix( 0.7, 1.0, vK.x );
-} else if ( kind == ${KINDS.low} ) {
-  vec3 r = vR.xyz; float out1 = ax - mix( 0.110, 0.082, clamp( ( r.y - 0.10 ) / 0.42, 0.0, 1.0 ) );
-  col = mix( col, lowB, ca( abs( r.z - 0.006 ) - 0.0135 ) * step( 0.02, out1 ) * step( r.y, 0.62 ) );
-  float a = atan( r.z - 0.008, out1 ); col = mix( col, lowB * ribs( a * 20.0, 640.0 ), ca( r.y - 0.1465 ) );
-  rough = 0.84; col *= mix( 0.62, 1.0, vK.x );
-} else if ( kind == ${KINDS.hat} ) {
-  float a = vMapUv.x * 6.28318;
-  if ( vR.w < 0.5 ) { col = ( abs( hatSeam ) > 0.5 ? hatA : hatB ) * 0.3; rimK = 0.0; }
-  else if ( vR.w > 2.5 ) { col = hatSeam < -0.5 ? hatA : hatB; col *= 1.0 - 0.16 * soft( abs( fract( vMapUv.y * 4.0 ) - 0.5 ) - 0.05, 60.0 ) * step( 0.1, vMapUv.y ); }
-  else if ( vR.w > 1.5 ) col = hatB * ribs( a * 34.0, 500.0 );
-  else { if ( hatSeam < -2.5 ) { float a1 = vMapUv.x * 26.0; col = mix( col, hatB, max( soft( vMapUv.y - 0.030, 7.0 ), soft( length( vec2( ( fract( a1 ) - 0.5 ) * 0.17, vMapUv.y - 0.115 ) ) - 0.034, 7.0 ) ) ); } else if ( hatSeam < -1.5 ) { col = mix( col, hatB, max( soft( abs( fract( vMapUv.x * 2.0 + 0.5 ) - 0.5 ) - 0.012, 3.5 ), soft( vMapUv.y - 0.055, 7.0 ) ) ); } else if ( hatSeam < -0.5 ) { if ( clothB.x < 0.0 ) col = mix( col, hatB, soft( abs( vMapUv.y - 0.20 ) - 0.085, 7.0 ) ); } else if ( hatSeam > 0.5 ) { float s = abs( fract( vMapUv.x * 6.0 + 0.5 ) - 0.5 ) * ( 1.02 - vMapUv.y ); col *= 1.0 - 0.28 * soft( s - 0.012, 10.0 ); col = mix( col, hatB, step( 0.955, vMapUv.y ) );
-    // The gap over the strap, across from the brim: what tells a cap worn backwards from a beanie.
-    float d = abs( fract( vMapUv.x ) - 0.5 ) * 6.28318; float gap = length( vec2( d / 0.46, vMapUv.y / 0.36 ) ) - 1.0;
-    col = mix( col, hatA * 0.62, soft( gap - 0.13, 24.0 ) ); col = mix( col, hairC * 0.75, soft( gap, 24.0 ) ); col = mix( col, hatB, soft( vMapUv.y - 0.105, 7.0 ) * step( d, 0.62 ) ); } else col *= ribs( a * 28.0, 1000.0 ) * 0.98; }
-  rough = 0.85; col *= mix( 0.6, 1.0, vK.x );
-}
+  // What each piece adds, as numbers only: up to six cloths one over the other, each with how far its edge is (inside is below 0; 9.0: not there).
+  // The edges, the knitted ribs and what is under a collar are drawn once, at the end, for all of them: written out in every piece, the driver
+  // took about a second longer to get the paint ready.
+  vec3 r = vR.xyz, c0 = col, c1 = topB, c2 = topB, c3 = topB, c4 = accentC, c5 = accentC * 0.22, cY = topB, cZ = topA * 0.42;
+  float d0 = 9.0, d1 = 9.0, d2 = 9.0, d3 = 9.0, d4 = 9.0, d5 = 9.0, wY = 0.0, wZ = 0.0, ra = 0.0, rf = 0.0, rib2 = 1.0, ribY = 0.0, deep = 0.62, yLow = 0.4;
+  if ( ${isKind("top", "tee", "tank", "jacket", "vest", "ltee", "polo", "zipped", "puffer")} ) {
+    // al: along his shoulder, to a short sleeve's end. wr: along his forearm, to the cuff.
+    float al = dot( vec3( ax, r.yz ) - vec3( 0.11455, 0.81148, 0.01148 ), normalize( vec3( 0.10223, -0.11466, 0.00184 ) ) ), wr = downArm( r ); bool arm = ax > 0.2, hem = ! arm && r.y < 0.60, neck = r.y > 0.80 && ax < 0.13;
+    vec3 o = vec3( ax, r.yz ) - vec3( 0.29351, 0.62271, 0.12442 ); float round1 = atan( r.x, r.z );
+    if ( arm ) { ra = atan( o.z, o.x + o.y ) * 22.0; rf = 720.0; } else if ( hem ) { ra = round1 * 46.0; rf = 560.0; } else { ra = round1 * 40.0; rf = 620.0; }
+    wZ = 1.0; rough = 0.84;
+    if ( ${isKind("vest", "puffer")} ) {
+      // A little shine, dark seams between the rolls, the zip and the inside of the collar in the second color.
+      if ( ! arm ) { float s = abs( fract( ( r.y - 0.540 ) / 0.060 + 0.5 ) - 0.5 ) * 0.060; col *= mix( 0.62, 1.0, smoothstep( 0.0, 0.010, s + step( 0.5, vK.y ) ) ); if ( r.z > 0.02 ) d1 = ax - 0.0036; }
+      else if ( kind == ${KINDS.puffer} ) d2 = - ( wr + 0.0225 );
+      cZ = topB * 0.8; rough = 0.42;
+    } else if ( kind == ${KINDS.top} ) {
+      if ( ! arm && r.y > 0.55 && r.y < 0.72 && r.z > 0.02 ) { c0 = col * 0.66; d0 = abs( max( ax - 0.074 + 0.55 * max( r.y - 0.612, 0.0 ), abs( r.y - 0.6250 ) - 0.0390 ) + 0.0014 ) - 0.0016; }
+      if ( arm ) d2 = - ( wr + 0.0305 ); else if ( hem ) d2 = r.y - 0.5665;
+      cY = mix( vec3( 0.93 ), topB, 0.15 ); yLow = 0.45; cZ = topB * 0.62; wY = neck ? 1.0 : 0.0; wZ = neck && r.z > -0.055 ? 1.0 : 0.0; rough = 0.86;
+    } else if ( kind == ${KINDS.zipped} ) {
+      // A hoodie left open: the shirt under it in the second color, the zip's two edges pale.
+      c2 = topA * 0.72; if ( arm ) d2 = - ( wr + 0.0305 ); else if ( hem ) d2 = r.y - 0.5665;
+      if ( ! arm && r.z > 0.02 && r.y < 0.835 ) { c3 = vec3( 0.78 ); d3 = abs( ax - 0.0230 - 0.045 * max( r.y - 0.560, 0.0 ) - 0.0034 ) - 0.0018; }
+      wY = 1.0; cZ = topA * 0.5; wZ = neck && r.z > -0.055 ? 1.0 : 0.0; rough = 0.86;
+    } else if ( kind == ${KINDS.jacket} ) {
+      // A varsity jacket: sleeves in the second color, ribs in the first with two lines, his number across the back.
+      if ( r.z > 0.02 && ax < 0.03 ) { c0 = col * 0.5; d0 = ax - 0.0014; if ( r.y > 0.585 && r.y < 0.815 ) d1 = length( vec2( ax, abs( fract( ( r.y - 0.575 ) / 0.05 ) - 0.5 ) * 0.05 ) ) - 0.0072; }
+      c2 = cY = topA * 0.62; if ( arm ) { d2 = - ( wr + 0.0305 ); d3 = abs( abs( wr + 0.0125 ) - 0.0062 ) - 0.0026; } else if ( hem ) { d2 = r.y - 0.5665; d3 = abs( abs( r.y - 0.5490 ) - 0.0062 ) - 0.0026; }
+      wY = ribY = 1.0; cZ = topA * 0.35; rough = arm ? 0.55 : 0.86;
+    } else if ( kind == ${KINDS.tank} ) {
+      // A tank top: the shirt's paint without its sleeves, and a line of the second color round every opening.
+      vec3 pc = ( vec3( ax, r.yz ) - vec3( 0.16055, 0.79948, 0.01148 ) ) / vec3( 0.0640, 0.0980, 0.1200 ), nc = ( r - vec3( 0.0, 0.8820, 0.022 ) ) / vec3( 0.0600, 0.0760, 0.0740 );
+      if ( r.y > 0.68 ) d1 = min( ( length( pc ) - 1.0 ) * 0.075, ( length( nc ) - 1.0 ) * 0.065 ) - 0.0075; rough = 0.82;
+    } else {
+      // Shirts: a short sleeve's end or a long one's cuff, and the collar.
+      wY = 1.0; ribY = kind == ${KINDS.polo} ? 0.0 : 1.0;
+      if ( kind == ${KINDS.ltee} ) { if ( arm ) d2 = - ( wr + 0.0225 ); } else if ( ax > 0.1385 && al < 0.120 ) d1 = ( kind == ${KINDS.polo} ? 0.0985 : 0.1005 ) - al;
+      if ( kind == ${KINDS.polo} ) { rough = 0.80; if ( r.z > 0.02 && r.y > 0.738 && ax < 0.02 ) { c0 = col * 0.58; d0 = abs( ax - 0.0105 ) - 0.0008; d3 = length( vec2( ax, min( min( abs( r.y - 0.752 ), abs( r.y - 0.780 ) ), abs( r.y - 0.806 ) ) ) ) - 0.0056; } }
+    }
+  } else if ( ${isKind("low", "shorts", "jeans", "longs", "track", "cargo")} ) {
+    // out1: how far out on his leg. The side of it is where stripes and seams are.
+    float mid = kind == ${KINDS.shorts} ? mix( 0.095, 0.080, clamp( ( r.y - 0.32 ) / 0.20, 0.0, 1.0 ) ) : mix( 0.110, 0.082, clamp( ( r.y - 0.10 ) / 0.42, 0.0, 1.0 ) ), out1 = ax - mid, seam = abs( r.z - 0.006 );
+    c1 = lowB; cZ = lowA * 0.42; rough = 0.84;
+    if ( kind == ${KINDS.shorts} ) { d1 = min( out1 > 0.025 ? seam - 0.0150 : 9.0, r.y - 0.3320 ); wZ = 1.0; rough = 0.78; }
+    else if ( kind == ${KINDS.longs} ) { d1 = min( r.y - 0.2660, abs( r.y - 0.2760 ) - 0.0028 ); wZ = 1.0; rough = 0.82; }
+    else if ( kind == ${KINDS.track} ) { if ( out1 > 0.02 && r.y < 0.60 ) d1 = abs( seam - 0.0088 ) - 0.0044; rough = 0.60; }
+    else if ( kind == ${KINDS.cargo} ) { if ( ax > 0.128 ) d1 = max( abs( r.y - 0.4360 ) - 0.0125, abs( r.z - 0.0120 ) - 0.0405 ); rough = 0.88; deep = 0.60; }
+    else if ( kind == ${KINDS.low} ) { if ( out1 > 0.02 && r.y < 0.62 ) d1 = seam - 0.0135; c2 = lowB; d2 = r.y - 0.1465; ra = atan( r.z - 0.008, out1 ) * 20.0; rf = 640.0; }
+    else {
+      // Denim: worn lighter down the front of the leg, a seam down the side, a turned-up hem that shows its pale inside.
+      float worn = smoothstep( 0.02, 0.06, r.z ) * exp( - pow( out1 / 0.034, 2.0 ) ) * smoothstep( 0.16, 0.30, r.y ) * ( 1.0 - smoothstep( 0.44, 0.54, r.y ) );
+      col = mix( col, col * 1.5 + 0.05, worn * 0.6 ); if ( out1 > 0.02 ) { c1 = mix( col, lowB, 0.85 ); d1 = seam - 0.0016; } c3 = lowA * 0.4 + 0.42; d3 = r.y - 0.1525; rough = 0.9; deep = 0.60;
+    }
+  } else if ( ${isKind("runner", "hightop", "boots", "court")} ) {
+    // Shoes: marks on the side and the heel, a toe, laces, the sole, a line on it, the dark inside his ankle.
+    float x = ax - 0.113, y = r.y, z = r.z, hole = length( vec2( x, z + 0.005 ) ) - 0.0400, turnUp = smoothstep( 0.10, 0.15, z ), at = 0.0, per = 78.0, gap1 = 0.27; bool side = abs( x ) > 0.014, laced = abs( x ) < 0.0160 && y > 0.060 && z > 0.014 && z < 0.096;
+    c1 = c3 = soleC; c2 = soleC; rib2 = 0.0;
+    if ( kind == ${KINDS.boots} ) {
+      if ( z < 0.092 && y < 0.10 ) { c0 = col * 0.70; d0 = abs( length( vec2( x * 1.1, z - 0.098 ) ) - 0.047 ) - 0.0013; } c1 = c2 = accentC; d1 = min( 0.1530 - y, y > 0.045 ? z + 0.040 : 9.0 );
+      laced = abs( x ) < 0.0170 && y > 0.072 && y < 0.152 && z > 0.014; at = y - 0.6 * z; per = 62.0; gap1 = 0.24; d3 = y - 0.0385 - 0.008 * turnUp; if ( y > 0.160 ) d5 = hole; rough = 0.62;
+    } else if ( kind == ${KINDS.court} ) {
+      c0 = accentC; d0 = min( y > 0.04 ? z + 0.030 : 9.0, side && z < 0.062 ? abs( y - 0.050 - 0.34 * ( z + 0.030 ) ) - 0.0072 : 9.0 ); c1 = mix( shoeC, soleC, 0.5 ); d1 = 0.100 - z;
+      laced = laced && y > 0.062 && z < 0.094; at = z; per = 76.0; d3 = y - 0.0350 - 0.010 * turnUp; d4 = min( y - 0.0105, abs( y - 0.0265 ) - 0.0022 ); if ( y > 0.098 ) d5 = hole + 0.0005; rough = y < 0.034 ? 0.55 : 0.36;
+    } else {
+      bool high = kind == ${KINDS.hightop}; float badge = length( vec2( z + 0.002, y - 0.112 ) ); c0 = accentC;
+      if ( high ) { d0 = min( side ? badge - 0.0175 : 9.0, y > 0.04 ? z + 0.036 : 9.0 ); d1 = min( side ? badge - 0.0085 : 9.0, 0.108 - z - 0.2 * ( y - 0.04 ) ); }
+      else d0 = min( side ? abs( y - 0.060 - 0.010 * sin( z * 46.0 + 1.0 ) ) - 0.0085 : 9.0, y > 0.05 ? z + 0.034 : 9.0 );
+      at = high ? y - 0.6 * z : z; d3 = y - ( high ? 0.0325 : 0.0425 ) - 0.010 * turnUp; d4 = y - ( high ? 0.0085 : 0.0135 ); if ( y > ( high ? 0.158 : 0.084 ) ) d5 = hole; rough = y < 0.036 ? 0.55 : 0.38;
+    }
+    // (Between two laces it is the shoe, darker.)
+    if ( laced ) { d2 = ( abs( fract( at * per ) - 0.5 ) - gap1 ) / per; col = shoeC * 0.55; d0 = d1 = 9.0; }
+  } else if ( kind == ${KINDS.slides} ) {
+    // (The sock is what stands out furthest there: the same round shapes it was made of, so its edge is a clean line and not the corners'.)
+    vec3 q1 = vec3( ax - 0.113, r.yz ), k = ( q1 - vec3( 0.0, 0.048, 0.088 ) ) / vec3( 0.0365, 0.023, 0.054 ); float foot = ( length( k ) - 1.0 ) * 0.029;
+    k = abs( q1 - vec3( 0.0, 0.050, 0.005 ) ) - vec3( 0.011, 0.001, 0.034 ); foot = min( foot, length( max( k, 0.0 ) ) - 0.022 ); foot = min( foot, length( q1 - vec3( -0.002, clamp( r.y, 0.060, 0.128 ), -0.009 ) ) - 0.0325 ) - 0.0035;
+    k = abs( q1 - vec3( 0.0, 0.017, 0.040 ) ) - vec3( 0.032, 0.002, 0.093 ); float sole = min( length( max( k, 0.0 ) ) + min( max( k.x, max( k.y, k.z ) ), 0.0 ) - 0.015, ( length( ( q1 - vec3( 0.0, 0.030, 0.118 ) ) / vec3( 0.044, 0.019, 0.027 ) ) - 1.0 ) * 0.022 );
+    float band = max( ( length( ( q1 - vec3( 0.0, 0.044, 0.066 ) ) / vec3( 0.049, 0.040, 0.042 ) ) - 1.0 ) * 0.042, abs( r.z - 0.062 ) - 0.031 ) - 0.0016;
+    c0 = accentC; d0 = abs( abs( r.z - 0.0620 ) - 0.0105 ) - 0.0052; c1 = soleC; d1 = r.y - 0.0310; c3 = longA; if ( r.y > 0.030 ) d3 = foot - min( sole, band ); rough = d3 < 0.0 ? 0.85 : 0.5;
+  } else if ( kind == ${KINDS.bag} ) {
+    float b = smoothstep( 0.4, 0.6, vK.y ); col = bagC * mix( 0.72, 1.0, b ); c1 = mix( col, bagC * 0.5 + 0.22, b ); d1 = abs( r.y - 0.664 ) - 0.0018; rough = 0.7;
+  } else if ( kind == ${KINDS.sock} ) { col = longA; c1 = longB; d1 = abs( abs( r.y - vK.y * 0.3 + 0.030 ) - 0.0085 ) - 0.0048; rough = 0.85; }
+  else if ( kind == ${KINDS.chain} ) { col = chainC * mix( 0.72, 1.25, smoothstep( -0.4, 0.8, sin( ( r.y + ax * 0.35 - r.z * 0.4 ) * 620.0 ) ) ); rough = 0.28; rimK = 1.6; deep = 0.7; }
+  else if ( kind == ${KINDS.hat} ) {
+    float a = vMapUv.x * 6.28318, v = vMapUv.y; c1 = c2 = c4 = hatB; deep = 0.6; rough = 0.85;
+    if ( vR.w < 0.5 ) { col = ( abs( hatSeam ) > 0.5 ? hatA : hatB ) * 0.3; rimK = 0.0; }
+    else if ( vR.w > 2.5 ) { col = hatSeam < -0.5 ? hatA : hatB; c0 = col * 0.84; if ( v > 0.1 ) d0 = ( abs( fract( v * 4.0 ) - 0.5 ) - 0.05 ) / 60.0; }
+    else if ( vR.w > 1.5 ) { d2 = -9.0; ra = a * 34.0; rf = 500.0; }
+    else if ( hatSeam < -2.5 ) d1 = min( v - 0.030, length( vec2( ( fract( vMapUv.x * 26.0 ) - 0.5 ) * 0.17, v - 0.115 ) ) - 0.034 ) / 7.0;
+    else if ( hatSeam < -1.5 ) d1 = min( ( abs( fract( vMapUv.x * 2.0 + 0.5 ) - 0.5 ) - 0.012 ) / 3.5, ( v - 0.055 ) / 7.0 );
+    else if ( hatSeam < -0.5 ) { if ( clothB.x < 0.0 ) d1 = ( abs( v - 0.20 ) - 0.085 ) / 7.0; }
+    else if ( hatSeam > 0.5 ) {
+      c0 = col * 0.72; d0 = ( abs( fract( vMapUv.x * 6.0 + 0.5 ) - 0.5 ) * ( 1.02 - v ) - 0.012 ) / 10.0; if ( v > 0.955 ) d1 = -9.0;
+      // The gap over the strap, across from the brim: what tells a cap worn backwards from a beanie.
+      float d = abs( fract( vMapUv.x ) - 0.5 ) * 6.28318, gap = length( vec2( d / 0.46, v / 0.36 ) ) - 1.0; rib2 = 0.0;
+      c2 = hatA * 0.62; d2 = ( gap - 0.13 ) / 24.0; c3 = hairC * 0.75; d3 = gap / 24.0; if ( d < 0.62 ) d4 = ( v - 0.105 ) / 7.0;
+    } else { c2 = col * 0.98; d2 = -9.0; ra = a * 28.0; rf = 1000.0; }
+  }
+  float edge = max( inkPx * 0.75, 1e-7 ), rib = ribs( ra, rf ); vec4 m = 1.0 - smoothstep( - edge, edge, vec4( d0, d1, d2, d3 ) ); vec2 m2 = 1.0 - smoothstep( - edge, edge, vec2( d4, d5 ) );
+  col = mix( mix( mix( mix( col, c0, m.x ), c1, m.y ), c2 * mix( 1.0, rib, rib2 ), m.z ), c3, m.w ); col = mix( mix( col, c4, m2.x ), c5, m2.y );
+  col = mix( col, cY * mix( 1.0, rib, ribY ), wY * smoothstep( yLow, 0.6, vK.y ) ); col = mix( col, cZ, wZ * smoothstep( 0.4, 0.6, vK.z ) ); col *= mix( deep, 1.0, vK.x );
 }`;
 const hexOf = (v: string | undefined, plain: string) => (/^#[0-9a-f]{6}$/i.test(v ?? "") ? v! : plain);
 const color = (v: string | undefined, plain: string) => new THREE.Color(hexOf(v, plain));
@@ -744,7 +723,7 @@ function printed(gear: GearPick) {
 }
 
 /** The clothes' part of the player's paint: one text for every outfit. */
-const PAINT = { key: "street-15", head: `${HEAD_GLSL}\nuniform float hatSeam;`, body: BODY_GLSL };
+const PAINT = { key: "street-16", head: `${HEAD_GLSL}\nuniform float hatSeam;`, body: BODY_GLSL };
 const showsNumber = (gear: GearPick) => gear["clNum"] === "yes" && gear["clTop"] !== "hoodie" && gear["clTop"] !== "zipped";
 const highSocks = (gear: GearPick) => gear["sock"] === "high" && (gear["clLow"] === "shorts" || gear["clLow"] === "longs");
 /** What one man's outfit puts into it. A man in uniform has the text too and uses none of it, so that both are one version to build. */
