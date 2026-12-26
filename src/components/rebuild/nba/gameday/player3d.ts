@@ -3441,13 +3441,15 @@ export class Rig {
   private heldK = 0;
   /** The held stance he is in: what for, and which. */
   private holds: [string, string] = ["", ""];
-  /** The last of each kind he did: never twice running. */
-  private readonly did: Record<string, string> = {};
+  /** The last of each kind each man did: never twice running. By who he is, one for the whole court: he may come back on in another place. */
+  did = new Map<string, string>();
   /** How good he is at everything (gameday/fit.ts). */
   private sk: Skills | undefined;
   private pick(pool: Pool, id: string, n: number): Move {
     const kin = KIN(pool);
-    return ready<Move>((this.did[kin] = oneOf(pool, id, n, this.did[kin], this.sk)), "nba");
+    const m = oneOf(pool, id, n, this.did.get(id + kin), this.sk);
+    this.did.set(id + kin, m);
+    return ready<Move>(m, "nba");
   }
   /** What he is running for, and for how long he has been. */
   private readonly why: { why: Why; t: number; wait: number } = { why: "", t: 0, wait: 0 };

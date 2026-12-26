@@ -483,6 +483,8 @@ export class Court3D {
   private readonly room = new Room();
   private finishes = new Finishes();
   private felt = new Map<string, string>();
+  /** What each man did last of every kind (Rig.did), wherever on the floor he is. */
+  private readonly did = new Map<string, string>();
   /** Another phone is showing this same game: what the players do must match it. */
   set twoPhones(on: boolean) {
     this.finishes.twoPhones = on;
@@ -1266,6 +1268,7 @@ export class Court3D {
         old.dispose();
       }
       const rig = new Rig(e, this.looks[e.team]!, this.shadowMat, this.blobGeo, this.renderer.capabilities.getMaxAnisotropy());
+      rig.did = this.did;
       this.scene.add(rig.root, rig.blob);
       this.rigs[i] = rig;
     });
