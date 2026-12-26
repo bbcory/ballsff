@@ -19,8 +19,11 @@ export const KEY = {
   from: 2,
   free: 0.8,
   span: 5,
-  /** How much each point above (or below) his usual for the shots he took counts for him (or against him), and the most of it. */
-  how: 1.2,
+  /**
+   * How much each point above (or below) his usual for the shots he took counts for him (or against him), and the most of it. (1.2 until Dec 26: somebody
+   * who waited for his man's feet to be wrong was guarded as if he had six points less, and a 97 got to 39 a game.)
+   */
+  how: 0.35,
   most: 6,
   /** All of it on him: what a look costs (make chance), by how open it is: this much with a man near him, more covered, less open. */
   cost: 0.44,
