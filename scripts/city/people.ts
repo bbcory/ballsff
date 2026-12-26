@@ -26,7 +26,20 @@ export interface FullPerson {
   /** A move of the arcade player to stand (or sit) in; `pack` = the pack it is in. */
   pose: string;
   pack?: "nba-offball";
-  holds: "ball" | "spatula" | "toolbox" | null;
+  holds: "ball" | "spatula" | "toolbox" | "fish" | "dog" | null;
+  /** Who of FIGURES this is, near the camera: that one stays away then. */
+  from?: string;
+  /** Where the hands go (his left, his right), in heights: to the left +, up, forward. */
+  reach?: [[number, number, number] | null, [number, number, number] | null];
+  /** The head: back +, toward the left shoulder +, turned left + (radians). */
+  tilt?: [number, number, number];
+  /** Smaller hands and feet, legs closer together (radians). */
+  hands?: number;
+  feet?: number;
+  close?: number;
+  /** A skirt from the waist down to this height, over whatever is worn below. */
+  skirt?: { color: string; low: number };
+  earrings?: string;
   /** His head against the rest of him (a child's is big). */
   head?: number;
   /** A thick moustache, modelled (extras.ts), in this color. */
@@ -85,13 +98,79 @@ export const FULL: readonly FullPerson[] = [
     id: "city-dad", name: "Dad", age: 47, doing: "Home from work", story: "Your parent (\"Mom\" or \"Dad\" in the story), straight from the boatyard. In a career the skin and head follow your own player; this is one of them.",
     size: 0.95,
     look: {
-      skin: "#bd8157", build: { shoulders: 1.02, chest: 0.98, waist: 1.02, arms: 0.98, legs: 0.96, neck: 1 },
+      skin: "#bd8157", build: { shoulders: 0.95, chest: 0.9, waist: 1, arms: 0.86, legs: 0.92, neck: 0.95 },
       hero: {
-        head: "p", face: { age: 0.9, bags: 0.5, fold: 0.7, jaw: 0.3, nhump: 0.6, nlen: 0.2, brow: 0.2, smile: 0.35, eyea: -0.3, browa: -0.4, chinp: 0.2 }, frame: "natural", flesh: { belly: 0.2 },
+        head: "p", face: { age: 0.9, bags: 0.5, fold: 0.7, jaw: 0.3, nhump: 0.6, nlen: 0.2, brow: 0.2, smile: 0.35, eyea: -0.3, browa: -0.4, chinp: 0.2 }, frame: "soft", flesh: { belly: 0.15, guns: -0.4 },
         hair: { style: "straight", color: "#77726c" }, beard: { style: "stubble", color: "#77726c" }, brow: { style: 11, color: "#241812" }, eye: "#7b6a35", marks: { rough: 0.6 },
       },
     },
     day: DAD, night: { ...DAD, top: "jacket", topA: BRICK, topB: CREAM }, pose: "i_hips", holds: "toolbox", head: 1.06,
+  },
+];
+
+/**
+ * What makes a woman read as one from the front, on a body that is a man's: narrow shoulders and arms, small hands and feet, legs close
+ * together, hips a little wider than the waist; a small jaw, no brow bone, high thin brows, big eyes, full lips; hair with some volume; clothes
+ * with a waist or a skirt. The chest stays flat, as everybody's.
+ */
+const HERS = { build: { shoulders: 0.8, chest: 0.84, waist: 0.86, arms: 0.8, legs: 0.86, neck: 0.8 }, face: { jaw: -0.7, chin: -0.25, brow: -1, browy: 0.5, eyes: 0.4, open: 0.2, lips: 0.5, bow: 0.4, nose: -0.45, nlen: -0.3, bridge: -0.4, headw: -0.15 } } as const;
+const NURSE = wear(["tee", TEAL, SEA], ["joggers", TEAL, SEA], ["runner", WHITE, CORAL, WHITE], ["none", TEAL, SEA]);
+const MOTHER = wear(["tee", CREAM, BRICK], ["shorts", BRICK, BRICK], ["court", SAND, BROWN, WHITE], ["none", CREAM, BRICK], { topX: "dots" });
+const LADY = wear(["ltee", ROSE, CREAM], ["joggers", CREAM, ROSE], ["runner", CORAL, WHITE, WHITE], ["none", ROSE, CREAM], { glasses: "round", glassC: CORAL });
+const MOE = wear(["polo", SEA, NAVY], ["jeans", DENIM, SAND], ["runner", BROWN, CREAM, WHITE], ["none", SEA, NAVY]);
+/** Four of the sixteen, in full, for close by. */
+export const NEAR: readonly FullPerson[] = [
+  {
+    id: "city-renata", from: "nurse", name: "Renata", age: 45, doing: "Tells it again", story: "The nurse from the night shift. Has seen everything, and can tell it so that you laugh.",
+    size: 0.89,
+    look: {
+      skin: "#9a6845", build: { ...HERS.build, waist: 0.92, legs: 0.92 },
+      hero: {
+        head: "a", face: { ...HERS.face, smile: 0.9, mouth: 0.4, cheeks: 0.35, fold: 0.25, bones: 0.3 }, frame: "legs", flesh: { calves: -0.6, thighs: -0.35, guns: -0.8 },
+        hair: { style: "locbun", color: "#15110f" }, beard: { style: "none", color: "#15110f" }, brow: { style: 5, color: "#15110f" }, eye: "#2a1509", marks: { moles: 0.4 },
+      },
+    },
+    day: NURSE, night: { ...NURSE, top: "zipped", topA: CREAM, topB: TEAL }, pose: "i_tall", holds: null, head: 1.1, hands: 0.8, feet: 0.84, close: 0.07, earrings: SUN,
+    reach: [[0.17, 0.72, 0.24], [-0.17, 0.62, 0.17]], tilt: [0.06, -0.14, 0.12],
+  },
+  {
+    id: "city-moe", from: "big-man", name: "Moe", age: 41, doing: "Laughs at everything", story: "Loudest laugh on the street. Never heard to say no, or to be on time.",
+    size: 1,
+    look: {
+      skin: "#7a4a33", build: { shoulders: 1.02, chest: 1.06, waist: 1.12, arms: 1, legs: 1, neck: 1.05 },
+      hero: {
+        head: "n", face: { smile: 1, mouth: 0.6, cheeks: 0.2, brow: -0.6, browy: 0.6, fold: 0.5, open: -0.4, eyea: -0.3 }, frame: "soft", flesh: { belly: 0.5 },
+        hair: { style: "bald", color: "#15110f" }, beard: { style: "full", color: "#15110f" }, brow: { style: 6, color: "#15110f" }, eye: "#2a1509", marks: { blush: 0.3 },
+      },
+    },
+    day: MOE, night: { ...MOE, top: "zipped", topA: NAVY, topB: CORAL }, pose: "i_tall", holds: null, head: 1.04,
+    reach: [[0.07, 0.6, 0.24], [-0.24, 0.57, 0.14]], tilt: [0.24, 0.1, -0.1],
+  },
+  {
+    id: "city-dee", from: "mother", name: "Dee", age: 37, doing: "Takes the fish", story: "Mother of the twins. Two fish, no onion, and one more because somebody will drop theirs.",
+    size: 0.91,
+    look: {
+      skin: "#8d5a3c", build: HERS.build,
+      hero: {
+        head: "a", face: { ...HERS.face, smile: 0.5, bones: 0.4, cheeks: 0.1, eyea: 0.2 }, frame: "legs", flesh: { calves: -0.6, thighs: -0.4, guns: -0.8 },
+        hair: { style: "long", color: "#241812" }, beard: { style: "none", color: "#241812" }, brow: { style: 3, color: "#241812" }, eye: "#4a2a16", marks: {},
+      },
+    },
+    day: MOTHER, night: { ...MOTHER, top: "ltee", topA: DENIM, topB: CREAM, topX: "bars" }, pose: "i_tall", holds: "fish", head: 1.1, hands: 0.8, feet: 0.84, close: 0.09, skirt: { color: BRICK, low: 0.2 }, earrings: SUN,
+    reach: [[0.075, 0.665, 0.25], [-0.075, 0.665, 0.25]], tilt: [-0.04, 0.08, 0],
+  },
+  {
+    id: "city-pell", from: "sunhat", name: "Mrs. Pell", age: 63, doing: "Walks with Biscuit", story: "Knows every door on the street. The dog, Biscuit, knows every kitchen.",
+    size: 0.86,
+    look: {
+      skin: "#ddae8d", build: { ...HERS.build, waist: 0.98, chest: 0.88 },
+      hero: {
+        head: "a", face: { ...HERS.face, age: 0.75, fold: 0.5, bags: 0.35, smile: 0.7, cheeks: 0.35, lips: 0.2 }, frame: "soft", flesh: { belly: 0.1, seat: 0.4, guns: -0.8, calves: -0.5 },
+        hair: { style: "bigcurl", color: "#c9c6c0" }, beard: { style: "none", color: "#c9c6c0" }, brow: { style: 5, color: "#77726c" }, eye: "#4a7a8c", marks: { blush: 0.5 },
+      },
+    },
+    day: LADY, night: { ...LADY, top: "jacket", topA: TEAL, topB: CREAM }, pose: "i_tall", holds: "dog", head: 1.12, hands: 0.8, feet: 0.84, close: 0.07, earrings: TEAL,
+    reach: [[0.2, 0.55, 0.16], null], tilt: [-0.08, 0.1, 0.35],
   },
 ];
 

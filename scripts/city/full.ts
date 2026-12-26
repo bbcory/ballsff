@@ -9,7 +9,7 @@ import { Athlete, BI, Drive, loadAthletes } from "@/components/rebuild/athlete/a
 import { type Level, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import { want } from "@/components/rebuild/athlete/packs";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
-import { apron, walrus } from "./extras";
+import { apron, biscuit, skirt, walrus } from "./extras";
 import type { FullPerson } from "./people";
 
 const HT = 6.5;
@@ -31,10 +31,21 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     ath.finish(d, 1 / 60, i === 0);
   }
   ath.root.updateMatrixWorld(true);
+  const Z = new THREE.Vector3(0, 0, 1);
+  if (p.close) for (const [t, f, s] of [[BI.thighp, BI.footp, 1], [BI.thighn, BI.footn, -1]] as const) (ath.bones[t]!.rotateOnWorldAxis(Z, -s * p.close), ath.root.updateMatrixWorld(true), ath.bones[f]!.rotateOnWorldAxis(Z, s * p.close));
+  if (p.feet) {
+    for (const f of [BI.footp, BI.footn]) ath.bones[f]!.scale.setScalar(p.feet);
+    ath.bones[BI.hips]!.position.y -= 0.042 * ath.H * (1 - p.feet);
+  }
+  if (p.tilt) ath.bones[BI.head]!.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-p.tilt[0], p.tilt[2], -p.tilt[1])));
+  ath.root.updateMatrixWorld(true);
+  p.reach?.forEach((r, s) => { if (r) ath.stretch(s as 0 | 1, ath.root.localToWorld(new THREE.Vector3(...r).multiplyScalar(ath.H)), 1); });
+  if (p.hands) for (const h of [BI.handp, BI.handn]) ath.bones[h]!.scale.setScalar(p.hands);
   if (p.head) ath.bones[BI.head]!.scale.setScalar(p.head);
   ath.root.updateMatrixWorld(true);
   if (p.walrus) walrus(ath, man.meshes, p.walrus);
   if (p.apron) bits.push(apron(ath, man.meshes, p.apron));
+  if (p.skirt) bits.push(skirt(ath, man.meshes, p.skirt.color, p.skirt.low));
   const H = ath.H;
   const place = (x: number, y: number, z: number) => ath.root.localToWorld(new THREE.Vector3(x, y, z).multiplyScalar(H));
   const thing = (g: THREE.BufferGeometry, color: string, at: THREE.Vector3) => {
@@ -75,6 +86,42 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
       flat.position.y = 0.68;
       rod.add(flat);
     }
+  }
+  if (p.earrings) {
+    const head = ath.bones[BI.head]!;
+    for (const s of [-1, 1]) {
+      const e = new THREE.Mesh(new THREE.TorusGeometry(0.0095 * H, 0.0024 * H, 8, 18), new THREE.MeshStandardMaterial({ color: p.earrings, metalness: 0.5, roughness: 0.35 }));
+      e.position.set(s * 0.0665 * H, 0.012 * H, 0.004 * H);
+      e.rotation.y = 0.5 * s;
+      head.add(e);
+    }
+  }
+  if (p.holds === "fish") {
+    // A paper boat with the fish in it and a slice of lemon, on both hands.
+    const at = ath.palm(0, new THREE.Vector3()).add(ath.palm(1, new THREE.Vector3())).multiplyScalar(0.5).add(new THREE.Vector3(0, 0.12, 0.06));
+    const boat = thing(new THREE.CylinderGeometry(0.62, 0.42, 0.26, 4, 1, true).rotateY(Math.PI / 4).scale(1, 1, 0.66), "#fbf6ea", at);
+    (boat.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.03, 0.46), boat.material);
+    floor.position.y = -0.08;
+    const gold = new THREE.MeshStandardMaterial({ color: "#d98a35", roughness: 0.7 });
+    const fish = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 12).scale(1.9, 0.75, 0.85), gold);
+    fish.position.set(-0.03, 0.1, 0);
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.26, 12).rotateZ(Math.PI / 2).scale(1, 1, 0.45), gold);
+    tail.position.set(0.42, 0.14, 0);
+    const lemon = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.04, 18).rotateX(1.1), new THREE.MeshStandardMaterial({ color: "#f7d94c", roughness: 0.5 }));
+    lemon.position.set(-0.2, 0.22, 0.14);
+    boat.add(floor, fish, tail, lemon);
+  }
+  if (p.holds === "dog") {
+    const dog = biscuit();
+    dog.mesh.position.set(2.0, 0, 1.1);
+    dog.mesh.rotation.y = 0.35;
+    ath.root.add(dog.mesh);
+    ath.root.updateMatrixWorld(true);
+    const [a, b] = [ath.root.worldToLocal(ath.palm(0, new THREE.Vector3())), ath.root.worldToLocal(dog.mesh.localToWorld(dog.neck.clone()))];
+    const sag = a.clone().lerp(b, 0.55).add(new THREE.Vector3(0, -0.45, 0));
+    thing(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, sag, b), 20, 0.035, 6), "#1f8f95", new THREE.Vector3());
+    bits.push(dog.gone);
   }
   const seat = p.pack ? Math.max(0.68, ath.bones[BI.hips]!.getWorldPosition(new THREE.Vector3()).y - 0.54) : 0;
   if (seat && bench) {

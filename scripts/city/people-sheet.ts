@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { loadFull, person } from "./full";
 import { CityFigures } from "./figures";
-import { FIGURES, FULL } from "./people";
+import { FIGURES, FULL, NEAR } from "./people";
 
 (globalThis as { ARCADE_STILL?: boolean }).ARCADE_STILL = true;
 const [W, ROWS] = [360, [540, 540, 380]];
@@ -49,7 +49,10 @@ const shoot = (s: THREE.Scene, col: number, row: number, y: number, dist: number
   r.setScissor(col * W, tall - top - h, W, h);
   r.render(s, cam);
 };
-FULL.forEach((p, col) => {
+const out = document.createElement("canvas");
+const x = out.getContext("2d")!;
+const sheet = (who: typeof FULL) => {
+who.forEach((p, col) => {
   for (const night of [false, true]) {
     const s = scenes[night ? 1 : 0]!;
     const m = person(p, night, true);
@@ -67,19 +70,20 @@ FULL.forEach((p, col) => {
     m.gone();
   }
 });
-const out = document.createElement("canvas");
 [out.width, out.height] = [cv.width, cv.height];
-const x = out.getContext("2d")!;
 x.drawImage(cv, 0, 0);
 x.font = "600 17px sans-serif";
-FULL.forEach((p, i) => {
+who.forEach((p, i) => {
   x.fillStyle = "#20242c";
   x.fillText(`${p.name}, ${p.age}`, i * W + 12, 26);
   x.font = "15px sans-serif";
   x.fillText(p.doing, i * W + 12, 47);
   x.font = "600 17px sans-serif";
 });
-const pictures = [out.toDataURL("image/jpeg", 0.88)];
+return out.toDataURL("image/jpeg", 0.88);
+};
+const pictures = [sheet(FULL)];
+const nearby = sheet(NEAR);
 
 // The sixteen, eight to a row, by day and by night.
 const [FW, FH] = [1480, 460];
@@ -130,7 +134,7 @@ pictures.push(out.toDataURL("image/jpeg", 0.88));
 const [LW, LH] = [240, [420, 300]];
 r.setSize(LW * 6, LH[0]! + LH[1]! + LH[0]! + LH[1]!);
 const costs: string[] = [];
-FULL.forEach((p, i) => ([0, 1, 2] as const).forEach((level, k) => {
+NEAR.forEach((p, i) => ([0, 1, 2] as const).forEach((level, k) => {
   const [s, m] = [scenes[0]!, person(p, false, true, level)];
   s.add(m.ath.root);
   const [cx, top] = [((i % 2) * 3 + k) * LW, Math.floor(i / 2) * (LH[0]! + LH[1]!)];
@@ -161,5 +165,6 @@ x.font = "14px sans-serif";
 x.fillStyle = "#20242c";
 costs.forEach((t, i) => x.fillText(t, ((Math.floor(i / 3) % 2) * 3 + (i % 3)) * LW + 8, Math.floor(i / 6) * (LH[0]! + LH[1]!) + 18));
 pictures.push(out.toDataURL("image/jpeg", 0.9));
+pictures.push(nearby);
 (window as unknown as { SHEETS: string }).SHEETS = pictures.join("|");
 document.title = "done";
