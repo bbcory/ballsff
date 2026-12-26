@@ -5,7 +5,7 @@ import { HoopSim } from "@/lib/rebuild/nba/play/sim";
 import { ParkGame, parkOptions, type ParkSetup } from "./game";
 import { ARC } from "@/lib/rebuild/nba/play/arcade";
 import { AIR, PARK, parkAir, parkBoard, parkSlam, parkWinner, SLIDE } from "./rules";
-import { gymSides, PARK_PAR, parkOverall, parkSquad } from "./squad";
+import { gymAfter, gymGame, gymRun, gymSides, PARK_PAR, parkOverall, parkSquad } from "./squad";
 import { PARK_TEAMS, testSquad } from "./teams";
 import { ParkThumb } from "./thumbs";
 
@@ -492,6 +492,30 @@ describe("the Old Gym", () => {
       expect(uncleared).toBe(0);
       expect(g.sim.events.some((e) => e.k === "check" || e.k === "ft" || e.k === "period")).toBe(false);
       expect(g.sim.events.some((e) => e.k === "flip")).toBe(true);
+    }
+  });
+});
+
+describe("winner stays in the Old Gym", () => {
+  const ids = (ps: { id: string }[]) => ps.map((p) => p.id).sort().join();
+  it("keeps his five while they win, brings up a new five, and puts him on another team when he loses", () => {
+    const beaten = ["sunday", "deep", "hands"];
+    let run = gymRun(3);
+    const first = gymGame(null, beaten, run, PARK_TEAMS);
+    run = gymAfter(run, true);
+    const second = gymGame(null, beaten, run, PARK_TEAMS);
+    expect(run.wins).toBe(1);
+    expect(ids(second.squad)).toBe(ids(first.squad));
+    expect(ids(second.them)).not.toBe(ids(first.them));
+    run = gymAfter(run, false);
+    const third = gymGame(null, beaten, run, PARK_TEAMS);
+    expect(run.wins).toBe(0);
+    expect(third.squad.some((p) => p.id === "you")).toBe(true);
+    expect(ids(third.squad)).not.toBe(ids(first.squad));
+    // Nobody is on both sides, whoever he has beaten and whichever team he is put on.
+    for (let k = 0; k < 12; k++) {
+      const g = gymGame(null, beaten.slice(0, k % 4), { wins: 0, side: k, game: k * 3 }, PARK_TEAMS);
+      expect(new Set([...g.squad, ...g.them].map((p) => p.id)).size).toBe(10);
     }
   });
 });
