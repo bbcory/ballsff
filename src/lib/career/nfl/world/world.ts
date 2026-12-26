@@ -210,8 +210,10 @@ function actHs(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefin
     const year = w.start + 1;
     w.year = year;
     w.stage = "college";
-    const col = collegeYear(w, p, ab, year);
-    if (hs.promise[ab]) col.promise = { what: hs.promise[ab] as string, by: 6 };
+    // A promise is checked against the room on the day he arrives: it holds only if it was true then.
+    const promised = !!hs.promise[ab];
+    const col = collegeYear(w, p, ab, year, undefined, promised);
+    if (promised) col.promise = { what: hs.promise[ab] as string, by: 6 };
     const o = originOf(w.origin);
     col.coach.trust = clamp(col.coach.trust + (o.trust - 60) / 2, 0, 100);
     w.col = col;
@@ -222,7 +224,7 @@ function actHs(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefin
     collegeCast(w);
     facts.push({ k: "stage", v: "college", t: `Freshman at ${school(ab).name}` });
     facts.push({ k: "depth", v: placeOf(col, p), t: `${ord(placeOf(col, p))} on the depth chart` });
-    notes.push(isStarter(col, p) ? "You're starting from day one." : `You're ${ord(placeOf(col, p))} on the depth chart. Win the job.`);
+    notes.push(isStarter(col, p) ? "You're starting from day one." : promised ? `You're ${ord(placeOf(col, p))} on the depth chart, right behind the starter${(STARTERS_AT[p.pos] ?? 1) > 1 ? "s" : ""}, as they told you. Win the job.` : `You're ${ord(placeOf(col, p))} on the depth chart. Nobody promised you a spot here. Win one.`);
     player.age = p.age + 1;
     player.points = (player.points ?? 0) + OFFSEASON_POINTS;
     player.wear = Math.max(0, p.wear - 20);
