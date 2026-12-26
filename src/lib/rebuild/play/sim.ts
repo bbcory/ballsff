@@ -3608,7 +3608,7 @@ export class PlaySim {
     const g = this.gap!;
     if (this.t < 0.12 || (g.said && this.t - g.said.at > 0.5)) return;
     for (const e of this.ents) {
-      if (e.id === g.foe || e === this.qb || e.id === g.me || !(e.role.startsWith("OL") || e.role === "TE" || e.role.startsWith("DL") || e.blk)) continue;
+      if (e.id === g.foe || e === this.qb || e.id === g.me || !(/^(OL|TE|WR|SLOT)/.test(e.role) || e.role.startsWith("DL") || e.blk)) continue;
       const d = e.x - g.x;
       if (e.y > 3.4 || e.y < -3 || Math.abs(d) >= HOLE.clear) continue;
       e.x = clamp(e.x + (d < 0 ? -1 : 1) * Math.min(HOLE.clear - Math.abs(d), HOLE.opens * dt), 1, FIELD_W - 1);

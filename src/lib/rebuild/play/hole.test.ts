@@ -42,9 +42,13 @@ describe("the back against the man in the hole", () => {
     }
   });
   it("he can see the man: the line is out of the hole before he shows anything, and somebody else comes after", () => {
-    const s = run(4, () => {});
+    for (let n = 0; n < RUNS.length; n++) {
+    const s = run(n, () => {});
+    if (!s.gap || s.result) continue;
     const near = s.ents.filter((e) => e.id !== s.gap!.foe && e.id !== me && e.role !== "QB" && Math.abs(e.x - s.gap!.x) < 1.6 && e.y > -2 && e.y < 2.5);
-    expect(near).toEqual([]);
+    expect(near.map((e) => e.role), RUNS[n]!.id).toEqual([]);
+    }
+    const s = run(0, () => {});
     expect(s.ents.filter((e) => e.side === "d" && !e.blk && e.y > 4.5 && e.y < 13 && Math.abs(e.x - s.gap!.x) < 6).length).toBeGreaterThan(0);
   });
   it("a run without it is the run it was", () => {

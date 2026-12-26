@@ -4,7 +4,8 @@
  * Sound setting is off. Every call is safe on the server and never throws.
  */
 import { arcadeOn } from "@/lib/rebuild/arcade";
-import { hushMade, playCrowd, playOne, useEngine } from "./audio/play";
+import { Keeper } from "./audio/keeper";
+import { hushMade, playCrowd, playOne, giveEngine } from "./audio/play";
 
 let ctx: AudioContext | null = null;
 let on = true;
@@ -16,19 +17,43 @@ export function setGameSound(enabled: boolean) {
   if (!enabled) crowdBed(false);
 }
 /** The arcade look's sounds (audio/) play on this same engine, and only while it runs. */
-useEngine(() => ac());
+// (Asked for from a game's first frame on: from then any tap counts, wherever on the screen it lands.)
+giveEngine(() => (on && typeof window !== "undefined" ? kept().get() : null));
+
+/** Arcade: its own engine, looked after (audio/keeper.ts), so a call or another app never leaves a game silent for good. */
+let keeper: Keeper | null = null;
+function kept(): Keeper {
+  if (keeper) return keeper;
+  const k = new Keeper({
+    make: () => {
+      const c = new AudioContext();
+      // (Said out loud what is the iPhone's habit anyway: quiet on silent, and never in the way of his own music.)
+      const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+      if (session) session.type = "ambient";
+      return c;
+    },
+    now: () => performance.now() / 1000,
+    shown: () => document.visibilityState !== "hidden",
+  });
+  // (An iPhone starts sound for a finger that is lifted, not for one that lands.)
+  for (const e of ["pointerup", "touchend", "click", "keydown"]) window.addEventListener(e, () => on && k.tap(), { capture: true, passive: true });
+  document.addEventListener("visibilitychange", () => (document.visibilityState === "hidden" ? hushMade() : k.back()));
+  window.addEventListener("pageshow", (e) => e.persisted && k.back());
+  return (keeper = k);
+}
 
 /** Call from a touch handler: starts (or wakes) the audio engine. */
 export function unlockGameSound() {
   if (!on || typeof window === "undefined") return;
+  if (arcadeOn()) {
+    kept().want();
+    // (Called from a press that already counts: the one that brought him here may be the only one for a while.)
+    if ((navigator as { userActivation?: { isActive: boolean } }).userActivation?.isActive) kept().tap();
+    return;
+  }
   try {
     const Ctor = (window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext) as typeof AudioContext | undefined;
-    if (!ctx && Ctor) {
-      ctx = new Ctor();
-      // (Arcade: said out loud what is the iPhone's habit anyway: quiet on silent, and never in the way of his own music.)
-      const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
-      if (session && arcadeOn()) session.type = "ambient";
-    }
+    if (!ctx && Ctor) ctx = new Ctor();
     // The phone can refuse to start audio: stay quiet rather than leave an unhandled error.
     if (ctx && ctx.state !== "running") void Promise.resolve(ctx.resume()).catch(() => undefined);
   } catch {

@@ -113,7 +113,7 @@ const HEAT_LATE_DUEL = 900;
 const HIS = [10, 30] as const;
 const LATE_IDLE = 5;
 /** The back: his carries, and a route now and then. */
-const HIS_BACK = [16, 36] as const;
+const HIS_BACK = [11, 28] as const;
 /** A defender has fewer plays that are his to make, so each good one charges it more: about three times a game, like everyone else's. */
 const HEAT_DEF = 2.6;
 /** And a receiver who only plays the downs that look for him has as few. */
