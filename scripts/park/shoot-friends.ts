@@ -73,11 +73,16 @@ const waits = new Map<number, (v: any) => void>();
 ws.onmessage = (e) => {
   const m = JSON.parse(String(e.data));
   if (m.id) waits.get(m.id)?.(m.result ?? m.error);
-  else if (m.method === "Runtime.consoleAPICalled" && (m.params.type === "error" || m.params.type === "warning"))
+  else if (
+    m.method === "Runtime.consoleAPICalled" &&
+    (m.params.type === "error" || m.params.type === "warning")
+  )
     console.log(
       `page ${m.params.type}:`,
       (m.params.args ?? [])
-        .map((a: { value?: unknown; description?: string }) => String(a.value ?? a.description ?? ""))
+        .map((a: { value?: unknown; description?: string }) =>
+          String(a.value ?? a.description ?? ""),
+        )
         .join(" ")
         .slice(0, 300),
     );

@@ -47,7 +47,14 @@ export interface ParkRoomView {
   /** The computer team's id. */
   team: string;
   /** A game to play now, or null. */
-  game: { code: string; go: Go; me: Member; names: string[]; outfits: (string | undefined)[]; wire: Wire } | null;
+  game: {
+    code: string;
+    go: Go;
+    me: Member;
+    names: string[];
+    outfits: (string | undefined)[];
+    wire: Wire;
+  } | null;
   /** A game has been played in this room already. */
   playedOne: boolean;
   make(): void;

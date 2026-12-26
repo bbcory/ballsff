@@ -73,7 +73,9 @@ function FriendsGame({
   // Who wears what, decided once as the game opens: each friend in what his phone said he has on, a spot the computer
   // plays in the stand-in's own clothes, the other team in theirs. (Late or missing clothes mean a uniform all game.)
   const [worn] = useState(() => {
-    const ours = testSquad().map((p, k) => [p.id, readOutfit(outfits[k]) ?? SQUAD_NOW[p.id]] as const);
+    const ours = testSquad().map(
+      (p, k) => [p.id, readOutfit(outfits[k]) ?? SQUAD_NOW[p.id]] as const,
+    );
     const theirs = foe.players.map((p, i) => [p.id, TEAM_OUTFITS[foe.id]?.[i]] as const);
     const d = dressGame({ ...Object.fromEntries(ours), ...Object.fromEntries(theirs) });
     d.on();

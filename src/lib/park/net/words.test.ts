@@ -103,6 +103,8 @@ describe("the one line about the line", () => {
   it("while this phone is itself taking over it doesn't name itself as the silent one", () => {
     const sam = new ParkWords(1, NAMES);
     sam.say(st({ k: 10 }), 0);
-    expect(sam.say(st({ k: 10, waiting: true, host: 1, round: 2 }), 2700)).toBe("Taking over the game…");
+    expect(sam.say(st({ k: 10, waiting: true, host: 1, round: 2 }), 2700)).toBe(
+      "Taking over the game…",
+    );
   });
 });
