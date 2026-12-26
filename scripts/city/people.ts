@@ -120,7 +120,7 @@ export const FULL: readonly FullPerson[] = [
         hair: { style: "straight", color: "#77726c" }, beard: { style: "stubble", color: "#77726c" }, brow: { style: 11, color: "#241812" }, eye: "#7b6a35", marks: { rough: 0.6 },
       },
     },
-    day: DAD, night: { ...DAD, top: "jacket", topA: BRICK, topB: CREAM }, pose: "i_tall", walks: -1, holds: "toolbox", head: 1.06,
+    day: DAD, night: { ...DAD, top: "jacket", topA: BRICK, topB: CREAM }, pose: "i_tall", walks: -1, reach: [[0.24, 0.44, 0.03], null], holds: "toolbox", head: 1.06,
   },
 ];
 
