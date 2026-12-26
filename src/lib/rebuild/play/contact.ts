@@ -16,7 +16,7 @@
  *  - After a bobble the ball is a new ball: a new contact follows for whoever can get it.
  *
  * WHAT THE DRAWING MAY ASK: `bring(world, man, dx, dy)`: move the MAN himself (so shadow, camera and the other man agree with the picture) so that his feet are this much
- * farther at `t`. At most BRING yards in all, spread over the time that is left. Never more, never after `t`.
+ * farther at `t`. At most BRING yards in all and PULLS yards a second, spread over the time that is left; it works for both men of a pair. Never more, never after `t`.
  */
 
 import { BODY, lifted, reach, snapOf, stepAir, type Air, type Man } from "./air";
@@ -243,7 +243,9 @@ const slide = (w: Air, m: Man, dx: number, dy: number, t: number) => {
 export function bring(w: Air, m: Man, dx: number, dy: number): [number, number] {
   const c = m.contact, time = c ? c.t - w.t : 0, far = Math.hypot(dx, dy);
   if (!c || time < 1 / 60 || far < 0.01) return [0, 0];
-  const k = Math.min(1, Math.max(0, BRING - m.brought) / far), had = m.slide && m.slide.until > w.t ? m.slide : { vx: 0, vy: 0 };
+  // (No faster than PULLS in all: asked for at the last moment he gets less of it, never a jerk.)
+  const had = m.slide && m.slide.until > w.t ? m.slide : { vx: 0, vy: 0 }, spare = Math.max(0, PULLS - Math.hypot(had.vx, had.vy)) * time;
+  const k = Math.min(1, Math.max(0, BRING - m.brought) / far, spare / far);
   m.slide = { vx: had.vx + (dx * k) / time, vy: had.vy + (dy * k) / time, until: c.t };
   m.brought += far * k;
   return [dx * k, dy * k];
