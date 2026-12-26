@@ -13,7 +13,7 @@ const MOST = 1;
 
 /** Which, for a contact in a jump that is his: only one over his head, with both hands. `side` = which side he took the last one on. */
 export function highFor(c: Contact | null, side: boolean): { id: string; flip: boolean } | null {
-  if (!c || c.stance !== "jump" || c.ends !== "caught" || c.hands !== "both" || c.at3.high < 1 || Math.abs(c.at3.right) > 0.3 || c.at3.ahead > 0.3) return null;
+  if (!c || c.stance !== "jump" || c.ends !== "caught" || c.spot !== "over" || c.hands !== "both" || c.at3.high < 1 || Math.abs(c.at3.right) > 0.3 || c.at3.ahead > 0.3) return null;
   // (Drawn with the ball to his left.)
   return { id: c.body.speed < 2.2 ? "hiUp" : "hiRun", flip: Math.abs(c.at3.right) > 0.04 ? c.at3.right > 0 : !side };
 }

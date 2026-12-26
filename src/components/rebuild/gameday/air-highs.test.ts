@@ -3,12 +3,12 @@ import type { Contact } from "@/lib/rebuild/play/contact";
 import { highFor, highFrame } from "./air-highs";
 import { HIGHS } from "./highs";
 
-const c = (o: object, at: object = {}) => ({ stance: "jump", ends: "caught", hands: "both", body: { speed: 7 }, at3: { ahead: 0, right: 0, high: 1.13, ...at }, ...o }) as unknown as Contact;
+const c = (o: object, at: object = {}) => ({ stance: "jump", ends: "caught", hands: "both", spot: "over", body: { speed: 7 }, at3: { ahead: 0, right: 0, high: 1.13, ...at }, ...o }) as unknown as Contact;
 describe("the ball at the top of a jump", () => {
   it("is only for one over his head that is his, with both hands", () => {
     expect(highFor(c({}), false)?.id).toBe("hiRun");
     expect(highFor(c({ body: { speed: 0 } }), false)?.id).toBe("hiUp");
-    for (const no of [c({ ends: "short" }), c({ stance: "run" }), c({ hands: "left" }), c({}, { high: 0.8 }), c({}, { right: 0.5 })]) expect(highFor(no, false)).toBeNull();
+    for (const no of [c({ ends: "short" }), c({ stance: "run" }), c({ spot: "front" }), c({ hands: "left" }), c({}, { high: 0.8 }), c({}, { right: 0.5 })]) expect(highFor(no, false)).toBeNull();
     expect(highFor(c({}, { right: 0.2 }), false)!.flip).toBe(true);
     expect(highFor(c({}, { right: -0.2 }), false)!.flip).toBe(false);
     // (Straight over him: the sides take turns.)
