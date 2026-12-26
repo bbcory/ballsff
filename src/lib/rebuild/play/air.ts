@@ -600,8 +600,8 @@ function hands(w: Air) {
   for (const t of tries) {
     if (!t.close) continue;
     if (t.m.side === "d") return away(w, t.m);
-    // Hands on it, but not right: his to save. Fingertips: it goes on, turned a little.
-    return pop(w, t.m, t.m.near <= 0 || t.time > 0 ? "bobble" : "off");
+    // Hands on it, but not right: his to save. (Not really on it, and at the wrong moment: it goes past him untouched. Nothing ever bounces off a man whose hands aren't there.)
+    if (t.m.near <= 0 || t.time > 0) return pop(w, t.m, "bobble");
   }
 }
 function pop(w: Air, m: Man, how: "bobble" | "off", other?: Man) {

@@ -184,6 +184,30 @@ describe("a dive and a pair in the air", () => {
     expect(most).toBeLessThan(0.26);
   });
 });
+describe("after the touch", () => {
+  it("whoever has just had his hand on the ball still says so two pictures later, and nothing bounces off a man without it", () => {
+    let n0 = 0, touches = 0, wrong = 0;
+    const wait: { who: string; what: string; at: number }[] = [];
+    run(70, 4, 0, THUMBS.first, 0.5, undefined, (s) => {
+      const w = s.free;
+      for (let i = wait.length - 1; i >= 0; i--) {
+        if (w.t - wait[i]!.at <= 0.03) continue;
+        const x = wait.splice(i, 1)[0]!, ends = w.men.find((m) => m.id === x.who)?.contact?.ends;
+        touches++;
+        if (ends !== { snap: "caught", pick: "caught", bobble: "bobbled", swat: "knocked" }[x.what]) wrong++;
+      }
+      for (const e of w.events.slice(n0)) {
+        expect(e).not.toMatch(/:off$/);
+        const [, who, what] = /^hands:(.+):(snap|pick|bobble|swat)/.exec(e) ?? [];
+        if (who) wait.push({ who, what: what!, at: w.t });
+      }
+      n0 = w.events.length;
+    });
+    expect(touches).toBeGreaterThan(50);
+    // (One that is caught or tipped again within those two pictures says the new thing.)
+    expect(wrong / touches).toBeLessThan(0.04);
+  });
+});
 describe("nothing a body can't do", () => {
   it("nobody goes farther, higher or turns more from one picture to the next than a man can", () => {
     const was = new Map<string, [number, number, number, number]>(), most = [0, 0, 0];
