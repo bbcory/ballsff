@@ -5,14 +5,18 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { factsOf, type BallSeen } from "@/lib/park/football/one/facts";
-import { goAfter, goOver, goPoints, goScore, lights, MOST, newGo, nextBall, pointsOf, type Go, type Light } from "@/lib/park/football/one/go";
+import { goAfter, goOver, goPoints, goScore, lights, MOST, newGo, nextBall, ONE, pointsOf, type Go, type Light } from "@/lib/park/football/one/go";
 import { bestOne, keepOne } from "@/lib/park/football/one/kept";
+import { FIELD_W } from "@/lib/rebuild/play/design";
 import { OneEnd } from "@/components/park/menu/one-end";
 
 /** What the practice's screen is handed: which ball comes (null: wait, the go is over), and each ball's end. */
 export interface OneHooks {
   next(): ReturnType<typeof nextBall>;
   ended(s: BallSeen): void;
+  /** Where its balls start, in place of the practice's own line; and the ground from there (lib/park/football/one/go.ts, ONE.ground). */
+  los: number;
+  room: { left: number; right: number; far: number };
 }
 
 const LIGHT: Record<Light, string> = {
@@ -34,6 +38,8 @@ export function useOne() {
   at.current.go = go;
   const hooks = useMemo<OneHooks>(
     () => ({
+      los: ONE.ground.los,
+      room: { left: 0, right: FIELD_W, far: ONE.ground.far },
       next: () => nextBall(at.current.go, at.current.goes),
       ended: (s) => {
         // (Each ball once: the screen may say it in more than one picture.)
