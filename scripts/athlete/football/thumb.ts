@@ -9,7 +9,7 @@ import { has, packClip, want } from "@/components/rebuild/athlete/packs";
 import { Cuts } from "@/components/rebuild/gameday/cuts";
 import { newAir, newMan, stepAir } from "@/lib/rebuild/play/air";
 localStorage.setItem("bb-arcade", "1");
-const q = new URLSearchParams(location.search), g = 1 / 60, H = 6.5, YD = 2.05, N = (k: string, d: number) => Number(q.get(k) ?? d);
+const q = new URLSearchParams(location.search), g = 1 / 60, H = 6.5, YD = 2.9, N = (k: string, d: number) => Number(q.get(k) ?? d);
 await Promise.all([loadAthletes("nfl"), loadHero(1, true), want("nfl-cut"), want("nfl-routes")]); flatOut(true);
 const way = (deg: number, len = 1): [number, number] => [Math.sin((deg * Math.PI) / 180) * len, Math.cos((deg * Math.PI) / 180) * len];
 const ROWS: [string, (t: number) => [number, number], number][] = [
@@ -30,8 +30,9 @@ for (const [k, [name, thumb, every]] of ROWS.entries()) {
   let [n, was, old] = [0, -1, 0], past: THREE.Vector3[] = [], held = [false, false]; const at = new THREE.Vector3();
   for (let i = 0; i < 400 && n < cols; i++) {
     const t = i * g - 1.4 - N("late", 0); m.stick = thumb(t); const [vx, vy, x, y] = [m.vx, m.vy, m.x, m.y]; stepAir(air); at.x -= ((m.x - x) / YD) * H; at.z += ((m.y - y) / YD) * H; [m.x, m.y] = [26, 40];
-    const p = c.step({ stick: m.stick, vx: m.vx, vy: m.vy, dir: m.dir, top: m.top, free: !q.has("none") });
+    const p = c.step({ stick: m.stick, vx: m.vx, vy: m.vy, dir: m.dir, top: m.top, free: !q.has("none"), stride: (ath as any).stride });
     if (p && p.n !== was) (was = p.n), said.push(`${t.toFixed(2)} ${p.id}${p.flip ? " right" : ""}${p.top ? " (waist up)" : ""}`), ath.play(p.id as never, packClip(p.id, "nfl")!.n / 30, { mirror: p.flip, in: p.in, out: 0.12, hold: true, top: p.top });
+    if (p?.stride != null) (ath as any).stride = p.stride;
     if (p) ath.seek(p.at); else if (ath.playing) ath.quit(0.12);
     ath.root.position.copy(at); ath.root.rotation.y = -m.dir; ath.root.updateMatrixWorld(true);
     // (His own left and ahead.)

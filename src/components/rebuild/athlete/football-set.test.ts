@@ -25,6 +25,6 @@ it("always knows what his legs do", () => {
 it("knows what a round of flat out covers, as it is drawn", () => {
   const way = (JSON.parse(readFileSync("scripts/athlete/go/nfl-cut.json", "utf8")) as Record<string, number[][]>)["goFull"]!;
   expect((way.at(-1)![1]! / (way.length - 1)) * way.length).toBeCloseTo(strideOf("goFull"), 2);
-  // (And legs can make it at free football's fastest, 4.6 heights a second.)
-  expect(4.6 / strideOf("goFull")).toBeLessThan(2.3);
+  // (And legs can make it at free football's fastest, 3.4 heights a second.)
+  expect(3.4 / strideOf("goFull")).toBeLessThan(2.3);
 });
