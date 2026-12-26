@@ -4,7 +4,7 @@ import { isThree } from "@/lib/rebuild/nba/play/court";
 import { HoopSim } from "@/lib/rebuild/nba/play/sim";
 import { ParkGame, parkOptions, type ParkSetup } from "./game";
 import { ARC } from "@/lib/rebuild/nba/play/arcade";
-import { AIR, PARK, parkAir, parkBoard, parkSlam, parkWinner, SLIDE } from "./rules";
+import { AIR, CHECK, PARK, parkAir, parkBoard, parkSlam, parkWinner, SLIDE } from "./rules";
 import { gymAfter, gymGame, gymRun, gymSides, PARK_PAR, parkOverall, parkSquad } from "./squad";
 import { PARK_TEAMS, testSquad } from "./teams";
 import { ParkThumb } from "./thumbs";
@@ -121,8 +121,8 @@ describe("three on three at one basket", () => {
     // One for every basket but the last, which ends the game, and the one that starts it (and one after any whistle).
     expect(checks).toBeGreaterThanOrEqual(makes + 1);
     expect(checks).toBeLessThanOrEqual(makes + 1 + s0.events.filter((e) => e.k === "foul").length);
-    // Never longer than three seconds, and nobody jumps across the floor during the walk.
-    expect(longest).toBeLessThanOrEqual(181);
+    // Never longer than three seconds (a third more after a dunk), and nobody jumps across the floor during the walk.
+    expect(longest).toBeLessThanOrEqual(181 + CHECK.dunk - CHECK.moment);
     expect(moved).toBeLessThan(1);
     expect(far).toBeLessThan(8);
   });
@@ -587,5 +587,51 @@ describe("his legs in the park", () => {
     while (n < 60 && !(me.vx < -top * 0.95 && Math.abs(Math.atan2(Math.sin(me.dir - Math.PI), Math.cos(me.dir - Math.PI))) < 0.15)) (alone(), g.step(), n++);
     expect(n).toBeGreaterThan(6);
     expect(n).toBeLessThanOrEqual(14);
+  });
+  it("B: a turn to the side is as quick as one right round, a slight one is as before, and A is as it was", () => {
+    // Steps until he has less than a tenth of his old way left in him, and how far he slid on it.
+    const turn = (ahead: boolean, deg: number) => {
+      const g = live(new ParkGame({ ...setup(5, "deep", [0], { first: 0 }), ahead }));
+      const me = g.manOf(0)!;
+      const alone = () => g.sim.ents.forEach((e) => e !== me && Object.assign(e, { x: 2, y: 44, vx: 0, vy: 0, cd: 99 }));
+      for (let k = 0; k < 600 && !(g.has(0) && g.cleared && g.sim.phase === "live"); k++) g.step();
+      Object.assign(me, { x: 14, y: 30, vx: 0, vy: 0, cd: 0, mv: 0 });
+      g.stick(0, 1, 0);
+      for (let k = 0; k < 40; k++) (alone(), g.step());
+      const a = (deg * Math.PI) / 180;
+      const [ux, uy] = [Math.cos(a), Math.sin(a)];
+      g.stick(0, ux, uy);
+      let n = 0;
+      while (n < 60 && Math.abs(me.vx * -uy + me.vy * ux) > 1.5) (alone(), g.step(), n++);
+      return n;
+    };
+    const [a90, b90, a40, b40] = [turn(false, 90), turn(true, 90), turn(false, 40), turn(true, 40)];
+    expect(b90).toBeLessThan(a90 * 0.75);
+    expect(b40).toBe(a40);
+  });
+});
+
+describe("after a dunk", () => {
+  it("it is live again no sooner than 1.1 s and the exchange later, he stays where he came down till then, and a tap skips it", () => {
+    let seen = 0;
+    for (let seed = 1; seed < 12 && seen < 4; seed++) {
+      const g = live(new ParkGame(setup(seed, "deep", [0], { first: 0 })));
+      let at = 0;
+      let dunk = -1;
+      for (let k = 0; k < 60 * 120 && !g.over; k++) {
+        g.step();
+        for (; at < g.sim.events.length; at++) {
+          const ev = g.sim.events[at]!;
+          if (ev.k === "make") dunk = ev.kind === "dunk" ? ev.n : -1;
+          if (ev.k === "check" && dunk >= 0) {
+            expect(ev.n - dunk).toBeGreaterThanOrEqual(CHECK.dunk - 1);
+            expect(ev.n - dunk).toBeLessThanOrEqual(CHECK.walk + CHECK.dunk - CHECK.moment + CHECK.more + 2);
+            seen++;
+            dunk = -1;
+          }
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
   });
 });
