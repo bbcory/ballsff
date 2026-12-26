@@ -4954,7 +4954,7 @@ button.cr-meter::before { content: ""; position: absolute; inset: -.5rem; }
   .cr-front-hero[data-arcade] p { margin-top: .4rem; font-size: .875rem; line-height: 1.3; }
   .cr-front-hero[data-arcade] .cr-front-fig { inset: -.8rem -1rem 5.4rem 34%; }
   .cr-front-hero[data-arcade] > .cr-ap { inset: -1rem 0 -1rem -.9rem; width: calc(100% + .9rem); height: calc(100% + 2rem); -webkit-mask-image: linear-gradient(90deg, #000 78%, transparent); mask-image: linear-gradient(90deg, #000 78%, transparent); }
-  .rx-main > .cr-stall[data-arcade] { max-height: 10rem; }
+  .rx-main > .cr-stall[data-arcade] { flex: none; height: 9.6rem; }
   .cr-versus:has(~ [data-ways]) { transform: scale(.72); margin-bottom: -2.6rem; transform-origin: 50% 0; }
   .cr-versus:has(~ [data-ways]) ~ h2 { margin-top: .5rem !important; }
   [data-ways] { grid-template-columns: repeat(3, minmax(0, 1fr)); }

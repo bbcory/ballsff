@@ -42,7 +42,10 @@ async function minutes(g: Page) {
     if (/undefined|NaN|\[object/.test(s.words)) bad(`${name}: a code in the words`);
   };
   await g.go("/rebuild?at=career", 0);
+  // (`one`: one practice and one game are enough.)
+  let practised = 0;
   while (Date.now() - t0 < 250e3) {
+    if (more.includes("one") && practised > 1) break;
     const s = await see(g);
     if (s.wait || s.key === last) {
       if (++same > 260) { bad(`nothing happens on: ${s.words.slice(0, 160)}`); await g.shot("stuck"); break; }
@@ -53,7 +56,7 @@ async function minutes(g: Page) {
       if (!game || place !== "Game" || n < 42) await note(s, `${place} ${s.title || s.words.slice(0, 24)}`);
       last = s.key;
       if (played && place === "Home") break;
-      if (place === "Grade") played = true;
+      if (place === "Grade") played = true, await g.eval("window.__fast=0");
     }
     same = 0;
     await sleep(game ? 250 : 120);
@@ -78,6 +81,7 @@ async function minutes(g: Page) {
     if (!named && (await g.eval("!!document.querySelector('.cr-input')"))) await type(g, "First", "Danny"), await type(g, "Last", "Okafor"), (named = true), await sleep(250);
     // A practice: one press brought him here; how long until it begins by itself, then out again (his thumb here can't shoot).
     if (await g.eval("!!document.querySelector('canvas')&&/\\bSTAFF\\b/.test(document.body.innerText)&&!document.querySelector('.rx-page')")) {
+      practised++;
       const s0 = Date.now();
       const begun = await g.until("[...document.querySelectorAll('div')].some(d=>/^1 of \\d+$/.test(d.innerText?.trim()??''))", 15000, 60);
       console.log(begun ? `  practice begins by itself after ${((Date.now() - s0) / 1000).toFixed(1)} s` : "  !! practice never began by itself");
