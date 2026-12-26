@@ -248,6 +248,13 @@ export function chosen(t: BuilderTable, pie: Pie | undefined): Slice | null {
 }
 /** What he put into a side of his game himself, a rating on average. */
 const put = (s: Slice, ceil: Ratings) => s.attrs.reduce((n, k) => n + (ceil[k] ?? BOTTOM) - BOTTOM, 0) / s.attrs.length;
+/** What he is about so far: the skill he picked the most of, or the one he put clearly more into by hand. */
+function aim(t: BuilderTable, b: Build): Slice | null {
+  const want = chosen(t, b.pie);
+  if (!want) return null;
+  const most = t.pies.skill.reduce((x, y) => (put(y, b.ceil) > put(x, b.ceil) ? y : x));
+  return put(most, b.ceil) > put(want, b.ceil) + 4 ? most : want;
+}
 /**
  * Spends all he has left, following what he raised. The skill he picked the most of is still his main one at the end, unless he had already put
  * more into another one himself.
@@ -262,9 +269,14 @@ export function openRest(t: BuilderTable, b: Build): Build {
   const near = new Map<string, number>();
   for (const k of mine) for (const n of GOES_WITH[k] ?? []) near.set(n, Math.max(near.get(n) ?? 0, (b.ceil[k]! - 62) / 34));
   const least = Math.min(openOverall(t, plain.ceil), topOf(b)) - 2;
+  // (Never at the cost of the skill he picked: that one is not wanted less, and it stays his main one.)
+  const want = aim(t, b);
+  const main = (x: Build) => skillsOf(t, x.ceil, x.pie)[0]!.slice;
+  // (Nothing of it raised yet: then none of it is left behind either.)
+  const ours = !!want && !want.attrs.some((k) => mine.has(k));
   for (const by of [12, 5, 2.4, 1.6]) {
-    const x = restOf(t, b, (k) => (mine.has(k) ? 1 : near.has(k) ? by ** (2 * near.get(k)! - 1) : 1 / by));
-    if (openOverall(t, x.ceil) >= least) return x;
+    const x = restOf(t, b, (k) => (mine.has(k) ? 1 : near.has(k) ? by ** (2 * near.get(k)! - 1) : ours && want!.attrs.includes(k) ? 1 : 1 / by));
+    if (openOverall(t, x.ceil) >= least && (main(plain) !== want || main(x) === want)) return x;
   }
   return plain;
 }
@@ -281,10 +293,9 @@ const GOES_WITH: Record<string, string[]> = {
 };
 function restOf(t: BuilderTable, b: Build, lean: (k: string) => number = () => 1): Build {
   const all = rolesOf(t).map((r) => ({ ...r, weight: Object.fromEntries(Object.entries(r.weight).map(([k, w]) => [k, w * lean(k)])) }));
-  const want = chosen(t, b.pie);
-  const against = want && t.pies.skill.some((s) => s !== want && put(s, b.ceil) > put(want, b.ceil) + 4);
+  const want = aim(t, b);
   const best = (l: Build[]) => l.reduce((x, y) => (openOverall(t, y.ceil) > openOverall(t, x.ceil) ? y : x));
-  if (!want || against) return best(all.map((r) => spendFor(t, b, r)));
+  if (!want) return best(all.map((r) => spendFor(t, b, r)));
   const roles = all.filter((r) => r.skill.includes(want.k));
   // Each time another skill stands out more than the one he picked, that one is wanted less: size stops a small forward's rebounding, and what is
   // left then goes round to his passing and his defense, not into making him a better finisher than rebounder.

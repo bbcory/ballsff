@@ -8,7 +8,7 @@ import { Check, ChevronDown, Lock, Minus, Plus } from "lucide-react";
 import { CAREER_POSITIONS, RARITIES, type Build, type BuilderTable, type CareerPlayer, type CareerPos, type EngineKit, type Ratings } from "@/lib/career/contract";
 import { push } from "@/lib/career/build";
 import { maxPoints } from "@/lib/career/badge-points";
-import { fillRest } from "@/lib/career/math";
+import { blankBuild, fillRest } from "@/lib/career/math";
 import { pieOf, ranked } from "@/lib/career/pie";
 import { BOTTOM, canSpend, limitsMoved, openBest, openBody, openMax, openOverall, openPie, openSet, pointsLeft, tapDown, tapUp, openStyles, pieFrom, skillsOf, sliceFactor, takeovers, takeoversFor, twoOf, type Open } from "@/lib/career/open";
 import { changes, measured, type Change } from "@/lib/career/felt";
@@ -180,8 +180,8 @@ function Limits({ table: t, from, build: b }: { table: BuilderTable; from: Build
   );
 }
 export function SizeStep({ table: t, sport, build: b, who, colors, onBuild, foot }: StepProps & { foot: ReactNode }) {
-  /** Against the size he came in with. */
-  const from = useRef(b.body).current;
+  /** Against the ordinary size of his position, whenever he comes back to it. */
+  const from = useMemo(() => blankBuild(t).body, [t]);
   const [turn, setTurn] = useState(0);
   const [wl, wh] = t.weight(b.body.ht);
   const [al, ah] = t.arm(b.body.ht);
@@ -740,7 +740,7 @@ export function DoneStep({ table: t, engine, sport, build: b, who, colors, picke
             ))}
           </h2>
           <small>
-            {feet(b.body.ht)}, {b.body.wt} lb{sport === "nba" && `, ${feet(b.body.arm)} wingspan`}
+            {feet(b.body.ht)}, {b.body.wt} lb{sport === "nba" ? `, ${feet(b.body.arm)} wingspan` : `, ${b.body.arm}" arms`}
           </small>
         </div>
       </div>

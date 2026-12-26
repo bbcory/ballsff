@@ -117,6 +117,8 @@ export function CareerTab() {
           onDone={(s) =>
             void keep(kit, s).then(() => {
               setMaking(null);
+              // (Read again, so his spot is taken wherever this screen is still up.)
+              setN((x) => x + 1);
               open(s.slot);
             })
           }

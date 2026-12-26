@@ -308,4 +308,29 @@ describe("the open builder", () => {
     const both = from({ tp: 93, mid: 88, ft: 88, dnk: 90, lay: 84, vrt: 90, spd: 88, acc: 86, hnd: 80, pdf: 74 });
     expect(skillsOf(t, both.ceil, both.pie).slice(0, 2).map((x) => x.slice.k).sort(), JSON.stringify(both.ceil)).toEqual(["fin", "sht"]);
   });
+
+  it("built by hand against his pie, he is what his hands made him", () => {
+    const t = tables().RB as unknown as BuilderTable;
+    let b = scratch(t, mid(t), pieOf(t, t.pies.sets.skill[3]!, t.pies.sets.body.at(-1)!));
+    for (const [k, v] of [["rte", 90], ["cth", 86], ["yac", 72], ["spd", 91], ["awr", 72], ["elu", 66]] as const) b = openSet(t, b, k, v);
+    expect(chosen(t, b.pie)!.attrs).toContain("elu");
+    const x = openRest(t, b);
+    expect(skillsOf(t, x.ceil, x.pie)[0]!.slice.attrs, JSON.stringify(x.ceil)).toContain("cth");
+  });
+
+  it("one rating raised on another side doesn't take the skill he picked from him", () => {
+    const lost: string[] = [];
+    for (const t of ALL)
+      for (const cut of t.pies.sets.skill) {
+        const pie = pieOf(t, cut, t.pies.sets.body[0]!);
+        const want = chosen(t, pie);
+        const other = t.pies.skill.find((s) => s !== want && s.attrs.length > 1);
+        if (!want || !other) continue;
+        // His own side at 72, and one rating of another side at 74.
+        const b = openSet(t, want.attrs.reduce((x, k) => openSet(t, x, k, 72), scratch(t, mid(t), pie)), other.attrs.at(-1)!, 74);
+        const x = openRest(t, b);
+        if (skillsOf(t, x.ceil, x.pie)[0]!.slice !== want) lost.push(`${t.pos} ${want.name}: ${skillsOf(t, x.ceil, x.pie)[0]!.slice.name}`);
+      }
+    expect(lost).toEqual([]);
+  }, 60_000);
 });
