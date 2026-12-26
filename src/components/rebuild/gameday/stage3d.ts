@@ -3007,7 +3007,7 @@ export class Stage {
     if (!big) return;
     const kit = this.lastKit, mine = kit?.swap ? "#ffffff" : (kit?.oc ?? "#ffffff");
     this.flashColor.set(mine);
-    this.flash = Math.max(this.flash, 0.6);
+    this.flash = Math.max(this.flash, 0.3);
     // (To the arena it is a score at that end of the field.)
     this.arena?.event("td", Object.create(sim, { result: { value: { defTd: way < 0 } } }) as PlaySim);
     this.stadium.celebrate("TOUCHDOWN", mine);
