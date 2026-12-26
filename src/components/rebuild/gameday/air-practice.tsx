@@ -38,7 +38,7 @@ function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w: number
     c.fill();
   };
   if (!s.free.dead) {
-    if (!b.loose) for (let k = 1; k < 9; k++) dot(b.x + ((b.aim.x - b.x) * k) / 9, b.y + ((b.aim.y - b.y) * k) / 9, 0.13, "rgba(255,255,255,0.55)");
+    if (!b.loose) for (let k = 1; k < 9; k++) dot(b.x + ((b.aim.x - b.x) * k) / 9, b.y + ((b.aim.y - b.y) * k) / 9, 0.22, "rgba(255,255,255,0.8)");
     dot(b.x, b.y, 0.62, "rgba(4,8,18,0.7)");
     dot(b.x, b.y, 0.3, "rgba(255,212,71,0.95)");
   }
@@ -84,17 +84,21 @@ function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w: number
   }
   // The ball is brown and the stands are dark: a light round it, and a thin white edge.
   const r = Math.max(8, Math.min(24, at[2] * 0.3)), g = c.createRadialGradient(at[0], at[1], r * 0.4, at[0], at[1], r * 2.2);
-  g.addColorStop(0, "rgba(255, 240, 170, 0.85)");
+  g.addColorStop(0, "rgba(255, 240, 170, 1)");
   g.addColorStop(1, "rgba(255, 212, 71, 0)");
   c.globalAlpha = 1;
   c.fillStyle = g;
   c.beginPath();
   c.arc(at[0], at[1], r * 2.2, 0, Math.PI * 2);
   c.fill();
-  c.lineWidth = 2.5;
-  c.strokeStyle = "#ffffff";
+  // (A dark edge round the white one: the big board behind it can be as bright as the light.)
   c.beginPath();
   c.arc(at[0], at[1], r, 0, Math.PI * 2);
+  c.lineWidth = 7;
+  c.strokeStyle = "rgba(6, 10, 22, 0.75)";
+  c.stroke();
+  c.lineWidth = 3;
+  c.strokeStyle = "#ffffff";
   c.stroke();
 }
 

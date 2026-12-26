@@ -45,8 +45,8 @@ export const BODY = {
   back: 0.25,
   /** Laid out: his shoulders this high over his feet's height, this far ahead of them, and how far the arms go. */
   lay: { shoulder: 0.2, ahead: 0.36, arm: 0.44 },
-  /** What he takes on the run without a press: between these heights, this near. */
-  chest: { lo: 0.32, hi: 0.86, near: 0.24 },
+  /** What he takes on the run without a press: between these heights, this near; in front of him and to his sides as far as an arm goes. */
+  chest: { lo: 0.32, hi: 0.86, near: 0.24, arm: 0.4 },
   /** How far past his fingertips the ball still snaps in, in shares of his height: poor hands, the best. */
   snap: [0.07, 0.17] as const,
   /** Two men are never nearer than this. */
@@ -104,6 +104,8 @@ export interface Man {
   near: number;
   /** Bumped in this jump: how hard, when. */
   bumped: { hard: 0 | 1 | 2; at: number } | null;
+  /** The computer's defender: mostly he knocks it away. */
+  plain?: boolean;
   /** He has touched it, or been told that he didn't, in this jump. */
   told: boolean;
 }
@@ -186,7 +188,8 @@ export function reach(m: Man, b: { x: number; y: number; z: number }, t: number,
     // On the run: only what comes to his chest.
     const lo = BODY.chest.lo * T, hi = BODY.chest.hi * T;
     if (b.z < lo || b.z > hi) return null;
-    return flat - BODY.chest.near * T;
+    const front = flat > 0.01 ? (dx * Math.sin(m.dir) + dy * Math.cos(m.dir)) / flat : 1;
+    return flat - (front > -0.35 ? BODY.chest.arm : BODY.chest.near) * T;
   }
   const s = t - m.leap.at;
   if (s < 0.05 || s > m.leap.len) return null;
@@ -366,6 +369,8 @@ function fought(w: Air, m: Man): boolean {
     return (now !== null && now <= snapOf(x)) || (!!then && then.gap <= snapOf(x) && Math.abs(then.t - w.t) < 0.12);
   });
 }
+/** A receiver this near (yards), and a defender only holds on to it if he is this near the very top of his jump (seconds). The computer's man (`plain`) more seldom. */
+export const BESIDE = { near: 2.2, top: 0.04, plain: { near: 3, top: 0.015 } };
 /** The one place where it is decided. */
 function hands(w: Air) {
   const b = w.ball!;
@@ -404,7 +409,9 @@ function hands(w: Air) {
     // (Once. The second time the better of the two has it, however little better.)
     if (lead < 0.16 && !b.shared && !(over && best.m === over)) return (b.shared = true), pop(w, best.m, "bobble", foe?.m);
     // With a receiver at his side a defender only gets a hand on it, unless he is right at the very top of his jump.
-    if (best.m.side === "d" && (over || best.time < 2 || (off(best.m, best.m.leap?.meets?.t ?? w.t) > 0.04 && w.men.some((m) => m.side === "o" && hyp(m.x - best.m.x, m.y - best.m.y) < 2.2))) && (best.m.leap || w.men.some((m) => m.side === "o" && hyp(m.x - best.m.x, m.y - best.m.y) < 2.2))) return away(w, best.m);
+    const rule = best.m.plain ? BESIDE.plain : BESIDE;
+    const beside = best.m.side === "d" && w.men.some((m) => m.side === "o" && hyp(m.x - best.m.x, m.y - best.m.y) < rule.near);
+    if (best.m.side === "d" && (over || best.time < 2 || (beside && off(best.m, best.m.leap?.meets?.t ?? w.t) > rule.top)) && (best.m.leap || beside)) return away(w, best.m);
     w.held = best.m.id;
     b.loose = false;
     best.m.told = true;

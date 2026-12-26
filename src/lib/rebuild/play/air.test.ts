@@ -146,6 +146,15 @@ describe("free football: the ball in the air", () => {
     };
     expect([far("jump", 1), far("jump", 3.8), far("dive", 4.8), far("both", 3.3)]).toEqual([true, false, true, true]);
   });
+  it("at chest height he takes what comes within an arm's length, without a press", () => {
+    const at = (side: number) => {
+      const m = newMan(body("a", "o", 20, 0)), w = newAir([m]);
+      throwBall(w, { x: 20 + side, y: 14, z: 2 }, { x: 20 + side, y: -1, z: 1.8 }, 0.9);
+      while (!w.held && !w.dead) stepAir(w);
+      return w.held;
+    };
+    expect([at(0), at(1), at(1.6)]).toEqual(["a", "a", null]);
+  });
   it("a longer ball floats: it is up longer, not higher", () => {
     const top = (time: number) => { const w = newAir([]); throwBall(w, { x: 0, y: 0, z: 3 }, { x: 0, y: 30, z: 3 }, time); let z = 0; while (!w.dead) (stepAir(w), (z = Math.max(z, w.ball!.z))); return z; };
     expect(top(2.6)).toBeCloseTo(top(2), 0);
