@@ -5,7 +5,8 @@
  */
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { haptic } from "@/lib/haptics";
-import { MOST, shortOf } from "@/lib/park/football/one/go";
+import { type BallFacts, MOST, shortOf } from "@/lib/park/football/one/go";
+import { GOLD, goldNow } from "@/lib/park/gold-gloves";
 
 /** Milliseconds: from one ball's number to the next, until the word under it, and until a tap counts (a thumb still on JUMP is no answer). */
 export const END = { ball: 105, word: 520, armed: 280 } as const;
@@ -17,10 +18,15 @@ export const NEAR = 5;
  * ordinary ones pulled nobody (tried with ten goes). Which ball cost it he sees in the four above.
  */
 export function endWord(score: number, was: number): string {
+  // (Once: the go that got them. A better one later is a new best again.)
+  if (goldNow(score, was)) return GOLD.name;
   if (score > was) return "New best";
   const short = shortOf(score, was);
   return short ? (short <= NEAR ? `${short} short of your best` : "") : score ? "Even with your best" : "";
 }
+
+/** Under a ball that was worth nothing: what became of it. */
+const LOST: Record<BallFacts["kind"], string> = { caught: "", saved: "", dropped: "Dropped", picked: "Picked", knocked: "Swatted", missed: "Missed" };
 
 const CSS = `
 @keyframes one-ball { 0% { opacity: 0; transform: translateY(-14px) scale(.5); } 60% { opacity: 1; transform: scale(1.18); } 100% { opacity: 1; transform: none; } }
@@ -38,9 +44,11 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) { .one-ball, .one-hit, .one-slam, .one-word, .one-call { animation: none; } .one-ring { display: none; } }
 `;
 
-export function OneEnd({ balls, score, was, onAgain, onLeave }: {
+export function OneEnd({ balls, kinds, score, was, onAgain, onLeave }: {
   /** The points of each ball, in order. */
   balls: readonly number[];
+  /** How each ended, in the same order: a zero then says why. */
+  kinds?: readonly BallFacts["kind"][] | undefined;
   score: number;
   /** His best before this go. */
   was: number;
@@ -72,10 +80,11 @@ export function OneEnd({ balls, score, was, onAgain, onLeave }: {
         armed.current = false;
         onAgain();
       }} className="absolute inset-0 flex flex-col items-center justify-center gap-[clamp(.35rem,2dvh,1rem)] pb-[max(.5rem,env(safe-area-inset-bottom))] pt-[max(.5rem,env(safe-area-inset-top))]">
-        <span className="flex h-11 items-center gap-2" aria-hidden>
+        <span className={`flex h-11 items-center gap-2.5 ${kinds && balls.includes(0) ? "mb-4" : ""}`} aria-hidden>
           {balls.map((b, i) => (
-            <span key={i} className={`grid h-11 w-11 place-items-center rounded-full font-display text-2xl leading-none ${i < n ? "one-ball" : "invisible"} ${b >= MOST.ball ? "bg-warning text-warning-foreground" : b ? "bg-foreground text-background" : "border-2 border-foreground/35 text-foreground/55"}`}>
+            <span key={i} className={`relative grid h-11 w-11 place-items-center rounded-full font-display text-2xl leading-none ${i < n ? "one-ball" : "invisible"} ${b >= MOST.ball ? "bg-warning text-warning-foreground" : b ? "bg-foreground text-background" : "border-2 border-foreground/35 text-foreground/55"}`}>
               {b}
+              {!b && kinds?.[i] && <small className="absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap font-sans text-[13px] font-bold leading-none text-foreground/85">{LOST[kinds[i]]}</small>}
             </span>
           ))}
         </span>

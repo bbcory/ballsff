@@ -9,6 +9,8 @@ import { loadKit } from "@/lib/career/kit";
 import { blankBuild, settle } from "@/lib/career/math";
 import { pieOf } from "@/lib/career/pie";
 import { cardOf, writeCareer } from "@/lib/career/store";
+import { GOLD } from "@/lib/park/gold-gloves";
+if (new URLSearchParams(location.search).has("gold")) GOLD.on = true; // (&gold=1: the gold gloves switched on, here only.)
 localStorage.setItem("bb-arcade", "1");
 const q = new URLSearchParams(location.search), sport = (q.get("sport") ?? "nba") as CareerSport, on = q.get("s") === "on", want = q.get("want") ?? "play";
 const kit = await loadKit(sport);
