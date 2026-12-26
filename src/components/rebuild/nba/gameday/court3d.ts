@@ -26,6 +26,7 @@ import { newPicture } from "./look";
 import { arenaEnv, Flames, Picture, WOOD_HEAD, WOOD_VERT } from "./picture";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import type { ArcadeSet } from "./arcade-scene";
+import { parkCourt } from "@/lib/park/court";
 import type { TallCamera } from "./arcade-camera";
 import { flowing } from "@/lib/rebuild/nba/play/flow";
 import type { HoopShot, ShowCam } from "./pregame/basketball-show";
@@ -416,12 +417,20 @@ const lerpN = (a: number, b: number, t: number) => a + (b - a) * t;
 /** The arcade look's own code, once it is asked for. Empty = the court looks the way it always has. */
 let arcade: typeof import("./arcade-scene") | null = null;
 /** Before a court is made: brings the arcade look in if it is switched on. Not finding it is no reason not to play. */
-export async function arcadeReady(): Promise<void> {
+export async function arcadeReady(lite = false): Promise<void> {
   if (!arcadeOn()) {
     arcade = null;
     return;
   }
   try {
+    const park = parkCourt();
+    if (park) {
+      const p = await import("@/components/park/courts/park-scene");
+      p.choose(park.id, park.lite || lite);
+      await p.ready();
+      arcade = p as unknown as typeof import("./arcade-scene");
+      return;
+    }
     const m = await import("./arcade-scene");
     await m.ready();
     arcade = m;
@@ -1121,6 +1130,8 @@ export class Court3D {
       late: sim.game && sim.phase !== "final" && sim.q >= 4 && sim.gclock < 7200,
       hush: sim.phase === "ft",
       run: !!on && sim.phase === "live" && on.y < 62 && on.y > 14 && on.vy < -13 && ahead <= 2,
+      // Park: the ball must be taken back past the arc before this team may score, so the arc lights up.
+      clear: !!sim.park && sim.phase === "live" && !sim.park.clear && !sim.park.check,
     };
   }
 
@@ -1237,6 +1248,13 @@ export class Court3D {
   private hisT = 9;
   private lastHeld = -1;
   private lowPass = false;
+  /** How far his hand was from where the game threw it from. */
+  private readonly passOff = new THREE.Vector3();
+  /** The step somebody last got a finger on it. */
+  private tippedAt = -99;
+  private tippedBy = -1;
+  private tipSide = 1;
+  private readonly tipAt = new THREE.Vector3();
   private readonly dodge = new Map<number, number>();
   private readonly at = new THREE.Vector3();
   /** The ball as it is seen. The game has it at a man's middle, or gives it to one who is not touching it yet; here it leaves the hand it was
@@ -1261,6 +1279,27 @@ export class Court3D {
       if (b.pt <= 1) this.dodge.clear();
       const [dx, dz] = [this.wx(sim.ents[b.to]!.x) - this.wx(b.px), this.wz(sim.ents[b.to]!.y) - this.wz(b.py)];
       const l = Math.hypot(dx, dz) || 1;
+      // (Thrown off the bottom of a dribble: up into his hand first, and away from there.)
+      // (Out of his hand already: gone. Only a ball that was down at the floor waits the few steps it takes the two to meet.)
+      const by_ = this.lastHeld >= 0 && b.pt < 9 ? palm(this.lastHeld, false) : null;
+      // (Not with anybody right in front of it there, himself first of all: it would go from his far hand through him.)
+      const tipped = arcadeMoves() && sim.n - this.tippedAt < b.pt + 4 && b.pT > 11;
+      if (by_ && b.pt <= 1)
+        this.lowPass =
+          // (A finger on it as he throws it: it is still in his hands for that, and late from there on.)
+          tipped ||
+          this.shown.distanceTo(by_) > 1.1 &&
+          b.pT > 17 &&
+          l < (b.pT - 6) * 0.95 &&
+          !this.rigs.some((r) => {
+            const [rx, rz] = [r.root.position.x - by_.x, r.root.position.z - by_.z];
+            const long = (rx * dx + rz * dz) / l;
+            return long > 0.2 && long < 4 && Math.abs(rx * dz - rz * dx) / l < 1.2;
+          });
+      // (Every other one starts in his hand and has all the way there to get onto its line: held back, it would be late.)
+      if (by_ && !this.lowPass && b.pt <= 2) this.passOff.copy(by_).sub(at);
+      if (this.lastHeld < 0) this.passOff.set(0, 0, 0);
+      if (!this.lowPass) at.addScaledVector(this.passOff, 1 - clamp(u, 0, 1));
       let side = 0;
       let over = 0;
       this.rigs.forEach((r, i) => {
@@ -1284,24 +1323,30 @@ export class Court3D {
         // (The man it is for as well, until it is right at him: it doesn't come to his hands through his back.)
         if (need > 0) side += s * need * (1 - (long / 3.2) ** 2) ** 2;
       });
-      side = clamp(side, -1.7, 1.7) * smooth(u / 0.2);
+      // (At once on a long one: the man nearest to it is right there in front of whoever throws it.)
+      const by = smooth(Math.max(u / 0.2, b.pt / 7));
+      side = clamp(side, -1.7, 1.7) * by;
       at.x += (side * dz) / l;
       at.z -= (side * dx) / l;
-      at.y += over * smooth(u / 0.2) * (1 - smooth((u - 0.86) / 0.14));
-      // (Thrown off the bottom of a dribble: up into his hand first, and away from there.)
-      // (Out of his hand already: gone. Only a ball that was down at the floor waits the few steps it takes the two to meet.)
-      const by_ = this.lastHeld >= 0 && b.pt < 9 ? palm(this.lastHeld, false) : null;
-      // (Not with anybody right in front of it there, himself first of all: it would go from his far hand through him.)
-      if (by_ && b.pt <= 1)
-        this.lowPass =
-          this.shown.distanceTo(by_) > 1.1 &&
-          b.pT > 17 &&
-          !this.rigs.some((r) => {
-            const [rx, rz] = [r.root.position.x - by_.x, r.root.position.z - by_.z];
-            const long = (rx * dx + rz * dz) / l;
-            return long > 0.2 && long < 4 && Math.abs(rx * dz - rz * dx) / l < 1.2;
-          });
-      if (by_) at.lerp(by_, 1 - smooth(this.lowPass ? (b.pt - 2.5) / 5.5 : b.pt / 7));
+      at.y += over * by * (1 - smooth((u - 0.86) / 0.14));
+      // (And about where it was when it was touched: the arm that throws it doesn't take it on into the man who is right on him.)
+      if (tipped && b.pt <= 1) this.tipAt.copy(this.shown);
+      if (by_ && tipped) by_.sub(this.tipAt).clampLength(0, 0.4).add(this.tipAt);
+      if (by_ && this.lowPass) at.lerp(by_, 1 - smooth((b.pt - (tipped ? 5 : 2.5)) / (tipped ? 4 : 5.5)));
+      else if (by_) at.lerp(by_, 1 - smooth((b.pt - 1) / Math.min(6, b.pT * 0.4)));
+      // (Off his finger and past the side of him, never on through the man who has just leaned in for it.)
+      if (tipped && b.pt < 20) {
+        const h = this.rigs[this.tippedBy]?.root.position;
+        if (h) {
+          const [rx, rz] = [at.x - h.x, at.z - h.z];
+          const [long, lat] = [(rx * dx + rz * dz) / l, (rx * dz - rz * dx) / l];
+          if (b.pt <= 1) this.tipSide = lat < 0 ? -1 : 1;
+          const R = 1.45;
+          const past = Math.abs(long) < R ? Math.max(0, Math.sqrt(R * R - long * long) - this.tipSide * lat) * smooth((b.pt - 2) / 4) : 0;
+          at.x += (this.tipSide * past * dz) / l;
+          at.z -= (this.tipSide * past * dx) / l;
+        }
+      }
     } else if (b.state === "shot" && b.fl && blockBy >= 0 && !(sim.arc?.rules as { stunts?: boolean } | undefined)?.stunts) {
       // Knocked away: it is his hand that does it, and the ball is there when it does.
       const to = palm(blockBy, false);
@@ -1320,6 +1365,8 @@ export class Court3D {
       this.slip.copy(this.shown).addScaledVector(this.going, dt * 0.8).sub(at);
       this.slipT = 0;
       this.slipD = clamp(this.slip.length() / 26, 0.05, 0.3);
+      // (A pass is there when it is there.)
+      if (b.state === "pass") this.slipD = Math.min(this.slipD, Math.max(0.05, ((b.pT - b.pt) / 60) * 0.7), b.pt <= 1 ? Math.max(0.04, this.slip.length() / 40) : 1);
     }
     this.hisT = whose === this.whose ? this.hisT + dt : 0;
     this.whose = whose;
@@ -1493,8 +1540,11 @@ export class Court3D {
       // (Arcade rules: with a spot to throw himself at, it is the lane he goes for and not the ball in a hand.)
       const go = sim.arc ? sim.ents[ev.e]?.dash : null;
       this.rigs[ev.e]?.act(go ? "lane" : "reach", go ? this.tmp.set(this.wx(go[0]), 4, this.wz(go[1])) : this.lastBall, sim.arc && !ev.ok ? (ev.timed ? "short" : "miss") : undefined, ev.n);
-    } else if (ev.k === "tip") this.rigs[ev.by]?.act("reach", this.lastBall, "tip", ev.n);
-    else if (ev.k === "wall") {
+    } else if (ev.k === "tip") {
+      this.rigs[ev.by]?.act("reach", this.lastBall, "tip", ev.n);
+      this.tippedAt = ev.n;
+      this.tippedBy = ev.by;
+    } else if (ev.k === "wall") {
       const go = sim.ents[ev.by]?.dash;
       this.rigs[ev.by]?.act("wall", go ? this.tmp.set(this.wx(go[0]), 4, this.wz(go[1])) : this.lastBall, undefined, ev.n);
       this.rigs[ev.e]?.act("stop", undefined, undefined, ev.n);
@@ -1724,7 +1774,8 @@ export class Court3D {
     this.sync(sim, kits);
     this.clock += dt;
     const b = sim.ball;
-    const flip = sim.game && sim.offTeam === 1;
+    // (The park has one basket: nothing turns round when the ball changes hands.)
+    const flip = sim.game && sim.offTeam === 1 && !sim.park;
     if (flip !== this.flip) {
       this.swing = 0;
       // Same picture as a moment ago, then swing round to the other basket.
@@ -1990,7 +2041,9 @@ export class Court3D {
     const k = there ? 1 : 1 - Math.exp(-dt * (this.swing < 1.2 ? 4.5 : 3));
     // The arcade building is worth seeing: a touch lower and flatter, so the basket and the stands behind it are in the picture.
     this.camPos.lerp(this.tmp.set(X(f.x) * 0.36, this.arc ? cy * 0.94 : cy, cz), k);
-    this.camLook.lerp(this.tmp.set(X(f.x) * 0.55, this.arc ? 4.5 : 3.6, lookZ), k);
+    // (The park: a man who goes that high takes the picture up with him, a little, and it comes back down as he does. Nothing turns.)
+    const air = sim.park ? Math.max(0, ...sim.ents.map((e) => (e.shot?.kind === "dunk" ? e.z - 2.5 : 0))) * 0.55 : 0;
+    this.camLook.lerp(this.tmp.set(X(f.x) * 0.55, (this.arc ? 4.5 : 3.6) + air, lookZ), k);
     if (this.tall && this.isTall && me) {
       const at = (e: Ent, y: number) => ({ x: X(e.x), y, z: e.y });
       const whole = (e: Ent) => [at(e, 0), at(e, e.pl.ht / 12 + 0.4 + e.z)];
