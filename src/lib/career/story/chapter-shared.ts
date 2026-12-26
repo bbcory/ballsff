@@ -7,12 +7,12 @@ export const SHARED_CHAPTER: Scene[] = [
     id: "all.hs.open-bluechip", kind: "scene", stage: ["hs"], from: "hsCoach", place: "office", rank: 3,
     if: [{ origin: ["bluechip"] }, { count: "game.win", lte: 0 }, { count: "game.loss", lte: 0 }],
     beats: [
-      { who: "narrator", t: "There are eleven unopened envelopes on his desk. All of them have your name on them." },
+      { who: "narrator", t: "There are eleven unopened envelopes on your coach's desk. All of them have your name on them." },
       { who: "hsCoach", t: "These came to the school. I stopped forwarding them in July." },
       { who: "hsCoach", t: "Everybody who walks into this building this year is coming to see if you're as good as the internet says. You can't do anything about that. You can do something about Friday." },
     ],
     choices: [
-      { id: "open", t: "Can I open one?", then: [{ who: "hsCoach", t: "One. Then you leave the rest here until the season's over, and we never talk about it again." }], do: [{ persona: "brand", by: 6 }, { flag: "letters", is: "opened" }] },
+      { id: "open", t: "Can I open one?", then: [{ who: "hsCoach", t: "One. Then you leave the rest here until the season's over, and we never talk about it again." }, { who: "narrator", t: "You take the one on top. A college you've watched on television, asking when it can come and see you play." }], do: [{ persona: "brand", by: 6 }, { flag: "letters", is: "opened" }] },
       { id: "keep", t: "Hold on to them for me.", then: [{ who: "hsCoach", t: "Bottom drawer. It locks." }], do: [{ rel: "hsCoach", by: 8 }, { persona: "brand", by: -6 }, { flag: "letters", is: "kept" }] },
       { id: "more", t: "Only eleven?", then: [{ who: "hsCoach", t: "Get out of my office." }, { who: "narrator", t: "He waits until you're in the hallway to laugh." }], do: [{ persona: "loud", by: 8 }, { rel: "hsCoach", by: 3 }] },
     ],

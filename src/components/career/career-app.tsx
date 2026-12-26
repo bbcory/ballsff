@@ -31,11 +31,23 @@ import { Face, StoryView } from "./story-view";
 import { useCareer } from "./use-career";
 import { useFirsts } from "./use-firsts";
 
+/** A game being played by hand: if the app goes away in the middle of it, he is told what happened when he comes back. */
+const PLAYING = "bb-career-playing";
+const playing = (v?: string | null) => {
+  try {
+    if (v === undefined) return localStorage.getItem(PLAYING);
+    if (v === null) localStorage.removeItem(PLAYING);
+    else localStorage.setItem(PLAYING, v);
+  } catch {
+    /* no storage: nothing to tell him */
+  }
+  return null;
+};
 /** The first career he opens gets a walk along the tabs. */
 const TOUR = "bb-career-toured";
 const SAY: Record<string, string> = {
-  Home: "What's next: a game, a practice, a choice, somebody who wants to talk to you. When you're not sure what to do, tap the gold button.",
-  Player: "Your skills, badges, moves and look. Training points get spent here. A gold dot means there's something to place.",
+  Home: "What's next: a game, a practice, a choice, somebody who wants to talk to you. When you're not sure what to do, tap the big button.",
+  Player: "Your skills, badges, moves and look. Training points get spent here. A dot means there's something to place.",
   Phone: "Everyone who has your number, and what strangers say about you. What you answer changes how people treat you later.",
   Season: "The schedule, your spot on the depth chart, what the coaches think of you, and where the draft has you.",
   Legacy: "Every season, every big night, and how close you are to the Hall of Fame.",
@@ -77,6 +89,11 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     void Promise.all([loadGameScreen(sport), loadDrillScreen(sport)]).then(([g, d]) => setCan({ game: !!g, drill: !!d }), () => undefined);
   }, [sport]);
   useEffect(() => void window.scrollTo({ top: 0 }), [view]);
+  // The app closed (or the page was loaded again) in the middle of a game: nothing of that game was kept, and he is told so once.
+  const [cut, setCut] = useState(() => playing()?.startsWith(`${sport}:${slot}:`) ?? false);
+  useEffect(() => {
+    if (cut) playing(null);
+  }, [cut]);
 
   if (!open)
     return (
@@ -155,6 +172,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     const Screen = await loadGameScreen(sport);
     if (!Screen) return;
     setTodo(null);
+    playing(`${sport}:${slot}:${t.id}`);
     setGame({ ask: askFor(kit, save, t.id, mode, earn), todo: t.id, Screen });
   };
   const readAll = () => {
@@ -277,7 +295,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
                 {can.drill ? "Start" : "Not ready to play yet"}
               </button>
               <button type="button" onClick={() => doTodo(todo, { score: 60 })} className="mt-1 h-11 w-full text-[15px] font-semibold text-muted-foreground">
-                Skip it for an average day
+                Skip practice. It counts as an ordinary day.
               </button>
             </>
           }
@@ -311,11 +329,12 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         </Page>
       )}
       {game && (
-        <GameShell what="game" onLeave={() => setGame(null)}>
+        <GameShell what="game" onLeave={() => (playing(null), setGame(null))}>
         <game.Screen
           ask={game.ask}
-          onQuit={() => setGame(null)}
+          onQuit={() => (playing(null), setGame(null))}
           onDone={(result) => {
+            playing(null);
             const out = finishGame(kit, save, game.todo, game.ask, result);
             set(out.save);
             setAfter({ ask: game.ask, result, out });
@@ -324,8 +343,19 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         />
         </GameShell>
       )}
-      {drill && <GameShell what="drill" onLeave={() => setDrill(null)}><drill.Screen id={drill.todo.id} player={p} onQuit={() => setDrill(null)} onDone={(score) => (setDrill(null), doTodo(drill.todo, { score }))} /></GameShell>}
+      {drill && <GameShell what="drill" onLeave={() => setDrill(null)}><drill.Screen id={drill.todo.id} player={p} onQuit={() => setDrill(null)} onDone={(score) => (setDrill(null), drill.todo.kind === "drill" && toast(`Practice: ${score} of 100. It goes into your ratings${score >= 60 ? ", and coach saw it" : ""}.`), doTodo(drill.todo, { score }))} /></GameShell>}
       {after && <AfterGame kit={kit} sport={sport} ask={after.ask} result={after.result} out={after.out} attrName={tableOf(kit, p)?.attrName ?? {}} onDone={() => (setAfter(null), setReading(save.story.queue.length > 0))} />}
+      {cut && !game && (
+        <div className="rx-sheet-back" role="dialog" aria-label="Your game was cut off">
+          <div className="rx-sheet">
+            <h2 className="font-display text-[1.7rem] leading-none">Your game was cut off</h2>
+            <p className="mt-2 text-[16px] leading-snug">The app closed in the middle of it, so that game starts over from the opening tip. Everything before it is safe: your player, your season and your results.</p>
+            <button type="button" onClick={() => setCut(false)} className="rx-cta mt-4">
+              OK
+            </button>
+          </div>
+        </div>
+      )}
       {bye && <Farewell kit={kit} save={save} vote={bye.vote} colors={bye.colors} onDone={() => (setBye(null), go("legacy"))} />}
       {tour && view === "home" && !reading && !todo && !after && !night && !game && !drill && (
         <TabTour
@@ -412,10 +442,10 @@ function Minutes({ ask }: { ask: GameAsk }) {
         <span className="absolute inset-y-0 left-0 bg-primary/35" style={{ width: `${(more / of) * 100}%` }} />
         <span className="absolute inset-y-0 left-0 bg-primary" style={{ width: `${(mins / of) * 100}%` }} />
       </span>
-      {more > mins && <p className="mt-2.5 text-[15px] leading-snug">Earn {more} by playing well. Coach leaves a hot hand in.</p>}
+      {more > mins && <p className="mt-2.5 text-[15px] leading-snug">Play well tonight and it can be {more} minutes. Coach leaves a hot hand in.</p>}
       <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground">
         {base === undefined ? "Everybody here is playing for a job. Coach sets the minutes." : rival ? (rival.ahead ? `You're rated ${rival.mine}. ${rival.name}, ahead of you at ${pos}, is ${rival.ovr}.` : `You're rated ${rival.mine}, first at ${pos}. ${rival.name}, behind you, is ${rival.ovr}.`) : "You're the only one at your spot."}
-        {base === undefined ? "" : up > 0 ? ` Your play has earned you ${up} extra.` : up < 0 ? ` Your last games cost you ${-up}.` : " A good night adds a minute or two to the next one. A bad one costs them."}
+        {base === undefined ? "" : up > 0 ? ` Your play has earned you ${up} ${up === 1 ? "minute" : "minutes"} more than your rating gets.` : up < 0 ? ` Your last games cost you ${-up} ${up === -1 ? "minute" : "minutes"}.` : " A good night adds a minute or two to the next one. A bad one costs them."}
       </p>
     </section>
   );
@@ -438,8 +468,9 @@ function Pregame({ ask, canPlay, onPlay }: { ask: GameAsk; canPlay: boolean; onP
       </div>
       {ask.stakes && <p className="mt-4 text-center text-[17px] font-semibold leading-snug">{ask.stakes}</p>}
       {ask.role.mins !== undefined ? <Minutes ask={ask} /> : <p className="mt-1.5 text-center text-[14px] text-muted-foreground">{ask.role.starter ? "You're starting." : ask.role.share > 0.3 ? "You're coming off the bench." : "Be ready. You may not get much."}</p>}
+      {(ask.goals?.length ?? 0) > 0 && <h2 className="rx-h !mb-2 mt-5">{ask.goals!.length === 1 ? "Tonight's goal" : "Tonight's goals"}</h2>}
       {(ask.goals?.length ?? 0) > 0 && (
-        <ul className="rx-panel rx-rows mt-4">
+        <ul className="rx-panel rx-rows">
           {ask.goals!.map((g) => (
             <li key={g.k} className="flex min-h-12 items-center px-4 text-[15px]">
               {g.t}
@@ -447,24 +478,28 @@ function Pregame({ ask, canPlay, onPlay }: { ask: GameAsk; canPlay: boolean; onP
           ))}
         </ul>
       )}
-      <div className="mt-5 grid gap-3">
+      <h2 className="rx-h !mb-2 mt-5">How do you want to play it?</h2>
+      <div className="grid gap-3">
         <button type="button" disabled={!canPlay} onClick={() => onPlay("full")} className="rx-choice disabled:opacity-45">
-          <span>
+          <span className="min-w-0 flex-1">
             <b>Play the game</b>
             <span>{canPlay ? ask.role.mins !== undefined ? `Every minute coach gives you, start to finish. About ${playTime(ask.role.mins)} minutes of your time.` : "Every play you're out there for. About ten minutes." : "Not ready yet"}</span>
           </span>
+          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
         </button>
         <button type="button" disabled={!canPlay} onClick={() => onPlay("moments")} className="rx-choice disabled:opacity-45">
-          <span>
+          <span className="min-w-0 flex-1">
             <b>Just the moments</b>
             <span>{canPlay ? ask.role.mins !== undefined ? "You play four to six short spells that decide it. The rest of your minutes are played for you. About three minutes." : "The four to six that decide it. About three minutes." : "Not ready yet"}</span>
           </span>
+          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
         </button>
         <button type="button" onClick={() => onPlay("sim")} className="rx-choice">
-          <span>
+          <span className="min-w-0 flex-1">
             <b>Sim it</b>
             <span>Your ratings decide. You learn a little less than playing.</span>
           </span>
+          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
         </button>
       </div>
     </>
