@@ -253,5 +253,5 @@ press (`frameAt`), never at more than twice its speed: pressed later than 0.13 s
   half of the pair: over backwards in the air, on his back at frame 17. He lies there as long as the rules say (`man.down`), and gets up in the last 0.45 seconds of it.
 - **Brought down** (`run-after.ts`): the word `air:tackle:<runner>:<tackler>`. From behind `tkTrip` or `tkBack1`, from the side `tkSide3` or `tkTrip`, a little faster than in the big game. Both are
   on one spot of the grass from then on: the rules have to stop them both.
-- **In the end zone**: the word `air:td:<who>`. Five short ones, everybody keeps his own, 1.3 seconds.
+- **In the end zone**: the word `air:td:<who>`. Five big ones, everybody keeps his own, 1.45 seconds.
 - To see them without the rules: `four.html?arcade=1&only=over&moss=1`, `&then=tackle`, `&then=td`.
