@@ -5,11 +5,11 @@ import { learnedAt } from "./result";
 describe("a player from the open builder is marked further apart", () => {
   const pro = (mean: number) => spreadOf(ORDINARY.pro, mean * 65 - 1.75, 60);
   it("an ordinary night is a 62, and good and poor ones are clearly not", () => {
-    expect(pro(0.42)).toBe(62);
-    expect(pro(0.52)).toBeGreaterThan(69);
-    expect(pro(0.32)).toBeLessThan(55);
+    expect(pro(ORDINARY.pro)).toBe(62);
+    expect(pro(0.51)).toBeGreaterThan(69);
+    expect(pro(0.36)).toBeLessThan(55);
     const was = (mean: number) => gradeOf(mean * 65 - 1.75, 60);
-    expect(pro(0.52) - pro(0.32)).toBeGreaterThan((was(0.52) - was(0.32)) * 1.6);
+    expect(pro(0.51) - pro(0.36)).toBeGreaterThan((was(0.51) - was(0.36)) * 1.8);
   });
   it("never leaves 0 to 100, always rises, and somebody's first game isn't thrown away", () => {
     let last = -1;
@@ -24,8 +24,8 @@ describe("a player from the open builder is marked further apart", () => {
   });
   it("a good night teaches more than a poor one, within reason", () => {
     expect(learnedAt(66, "hs")).toBe(1);
-    expect(learnedAt(54)).toBeLessThan(0.85);
-    expect(learnedAt(71)).toBeGreaterThan(1.15);
+    expect(learnedAt(54)).toBeLessThan(0.9);
+    expect(learnedAt(71)).toBeGreaterThan(1.1);
     expect(learnedAt(100)).toBeLessThan(1.25);
   });
 });

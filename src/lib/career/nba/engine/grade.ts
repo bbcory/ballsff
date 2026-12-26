@@ -371,13 +371,15 @@ const meanOf = (total: number, graded: number) => (total + 5 * 0.35) / (graded +
  * A player from the open builder, arcade: the same marks, further apart. What a good thumb does with a possession is worth twice what a poor one's is,
  * and that came out as 68 against 61. A true beginner's night stays about where it was.
  */
-export const ORDINARY: Record<"hs" | "college" | "pro", number> = { hs: 0.44, college: 0.48, pro: 0.42 };
+/** How far apart: a good thumb's pro night is about a 70, a poor one's a 54. */
+const SPREAD = 3.5;
+export const ORDINARY: Record<"hs" | "college" | "pro", number> = { hs: 0.44, college: 0.48, pro: 0.425 };
 export function spreadOf(ordinary: number, total: number, plays: number, graded = plays): number {
   if (plays <= 0) return 60;
-  const at = (m: number) => 38 * Math.tanh((m - ordinary) * 2.4);
+  const at = (m: number) => 38 * Math.tanh((m - ordinary) * SPREAD);
   const m = meanOf(total, graded);
   // (Below a poor night it falls off more gently: somebody's first game ever.)
-  const low = ordinary - 0.17;
+  const low = ordinary - 0.12;
   return Math.round(clamp01(62 + (m >= low ? at(m) : at(low) + 23 * (Math.tanh((m - 0.35) * 1.25) - Math.tanh((low - 0.35) * 1.25)))));
 }
 const clamp01 = (v: number) => Math.max(0, Math.min(100, v));
