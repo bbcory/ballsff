@@ -861,9 +861,9 @@ export class Rig {
     return !!this.ath && this.ath.bones[0]!.getWorldPosition(_b1).y > 0.36 * this.tall;
   }
   /** Up off the grass from wherever and however he is lying. */
-  rise(quick: boolean, e: Ent, speed = 1, /** Off his back after a knockout: straight up, or in his own time. */ after?: "koUpPop" | "koUpSlow" | "afUp" | "afUp2", /** Face down, and glad of what he did. */ glad = false) {
+  rise(quick: boolean, e: Ent, speed = 1, /** Off his back after a knockout: straight up, or in his own time. */ after?: "koUpPop" | "koUpSlow" | "afUp" | "afUp2", /** Face down, and glad of what he did. */ glad = false, /** On his belly, whatever it looks like. */ belly = false) {
     if (!this.ath) return;
-    const { face, x, y, heading } = this.lies();
+    const { face: down, x, y, heading } = this.lies(), face = down || belly;
     const heap = this.doing.startsWith("lbPile");
     // From here on this is where he is.
     this.coast = { x: x - e.x - this.nx, y: y - e.y - this.ny, vx: 0, vy: 0, face: heading };
@@ -2898,7 +2898,7 @@ export class Stage {
     return Math.round(sim.o.los * 7) + this.toGo * 131 + r.nth * 977;
   }
   /** A man goes for the ball: picks how, once (again only if it turns into another kind of catch in time). */
-  /** Free football, after the catch (run-after.ts): one corner has him, `air:tackle:<runner>:<tackler>`. Both on one spot of the grass from here on, as in every tackle. */
+  /** Free football, after the catch (run-after.ts): one corner has him, `air:tackle:<tackler>:<runner>`. Both on one spot of the grass from here on, as in every tackle. */
   private broughtDown(runner: string, tackler: string): boolean {
     const [him, foe] = [this.rigs.get(runner), this.rigs.get(tackler)];
     if (!him || !foe) return false;
@@ -2913,11 +2913,10 @@ export class Stage {
   private jostled(sim: PlaySim, ev: string): boolean {
     const men = sim.free?.men;
     if (!men) return false;
-    if (ev.startsWith("air:tackle:")) return this.broughtDown(ev.split(":")[2] ?? "", ev.split(":")[3] ?? "");
-    if (ev.startsWith("air:td:")) {
-      const id = ev.split(":")[2] ?? "", r = this.rigs.get(id), e = sim.byId.get(id);
-      // (Everybody has his own; short, he plays again at once.)
-      return !!r && !!e && r.show(danceOf(r.about(e).seed), { in: 0.12, out: 0.25, secs: DANCE });
+    if (ev.startsWith("air:tackle:")) return this.broughtDown(ev.split(":")[3] ?? "", ev.split(":")[2] ?? "");
+    if (ev.startsWith("air:ran:") && ev.endsWith(":touchdown")) {
+      this.scored = ev.split(":")[2] ?? null;
+      return true;
     }
     if (ev.startsWith("air:up:")) {
       const r = this.rigs.get(ev.split(":")[2] ?? "");
@@ -2933,7 +2932,7 @@ export class Stage {
       r.show(t.id, { flip: t.flip, in: 0.05, out: 0.2 });
     }
     const who = ev.startsWith("air:land:") ? this.rigs.get(ev.split(":")[2] ?? "") : undefined, l = who && landOf(ev, who.touchedOn);
-    if (!who || !l || ready(l.id, "nfl") !== l.id) return false;
+    if (!who || !l || ready(l.id, "nfl") !== l.id || (this.scored !== null && who === this.rigs.get(this.scored))) return false;
     who.touchedOn = null;
     const falls = l.id !== "adStumble";
     return who.show(l.id, { flip: l.flip, in: 0.07, out: 0.28, ...(falls ? { hold: true, ground: { x: who.spot[0], y: who.spot[1], face: who.heading } } : {}) });
@@ -2963,13 +2962,15 @@ export class Stage {
     if (!held) h.flew = flies;
     h.was.copy(p);
   }
+  /** He has just got over the line with it: his dance waits until his feet are down (run-after.ts). */
+  private scored: string | null = null;
   private airBall = new AirBall();
   private airborne(sim: PlaySim, e: Ent, r: Rig, dt: number) {
     const w = sim.free!, m = w.men.find((x) => x.id === e.id);
     // (Down after a bump: up again so that he is on his feet when the game lets him run.)
-    if (m && /^(ad(Side|Back)|moss)/.test(r.doing) && !m.leap && m.down < 0.45 && r.through > 0.4) r.rise(true, e, 1.6);
+    if (m && /^(ad(Side|Back)|moss|tk)/.test(r.doing) && !m.leap && m.down < 0.45 && r.through > 0.4) r.rise(true, e, r.doing === "tkSide3" || r.doing.startsWith("tkFront") ? 2.4 : 1.6, undefined, false, /^tk(Trip|Back1)$/.test(r.doing));
     // (Mossed, and the next ball is another corner's: he gets up in his own time.)
-    else if (!m && r.doing.startsWith("moss") && r.through > 0.9) r.rise(false, e, 1.3);
+    else if (!m && /^(moss|tk)/.test(r.doing) && r.through > 0.9) r.rise(false, e, 1.3);
     // (These first, before all the other packs: his very first ball is caught with them. Asked again only if it could not be had.)
     for (const p of AIR_PACKS) void want(p);
     if ((w.feel ?? "A") !== "A") for (const p of ONE_PACKS) void want(p);
@@ -2982,6 +2983,11 @@ export class Stage {
     // (A new jump: what touched him in the last one is over. The word "up" of a thumb between two steps never gets here.)
     if (m.leap && !m.leap.from && !m.bumped && r.touchedOn && w.t - m.leap.at < 0.1) r.touchedOn = null;
     man.step(r, m, w, dt, o && or ? { ...or.joints(), up: o.up } : null, undefined, w.men.find((x) => x.side !== m.side && Math.hypot(x.x - m.x, x.y - m.y) < 2 * m.tall) ?? null);
+    // (In the end zone, once he stands on it: instead of the step he would come down with.)
+    if (this.scored === e.id && !m.leap) {
+      this.scored = null;
+      if (w.held === e.id && m.down <= 0) r.show(danceOf(r.about(e).seed), { in: 0.12, out: 0.25, secs: DANCE });
+    }
     // (Turned so that the dive goes the way he flies, or so that the two of them fit together.)
     const to = man.faces ?? man.face;
     if (to !== null) r.watch = to;

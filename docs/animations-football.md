@@ -251,7 +251,8 @@ press (`frameAt`), never at more than twice its speed: pressed later than 0.13 s
 ## Feel first: mossed, and after the catch (BB Players/FEEL.md)
 - **Mossed** (`pk_moss.py`, pack nfl-moss): when the loser of a fight goes down for it (`contact.after` "down", the other one has it) he gets `mossBack` or `mossSit` by turns instead of his
   half of the pair: over backwards in the air, on his back at frame 17. He lies there as long as the rules say (`man.down`), and gets up in the last 0.45 seconds of it.
-- **Brought down** (`run-after.ts`): the word `air:tackle:<runner>:<tackler>`. From behind `tkTrip` or `tkBack1`, from the side `tkSide3` or `tkTrip`, a little faster than in the big game. Both are
+- **Brought down** (`run-after.ts`): the word `air:tackle:<tackler>:<runner>`. From in front `tkFront2` or `tkFront1`, from behind `tkTrip` or `tkBack1`, from the side `tkSide3` or `tkTrip`, a little faster than in the big game. Both are
   on one spot of the grass from then on: the rules have to stop them both.
-- **In the end zone**: the word `air:td:<who>`. Four big ones, everybody keeps his own, 1.45 seconds.
+- **In the end zone**: the word `air:ran:<who>:touchdown`. Four big ones, everybody keeps his own, 1.45 seconds.
 - To see them without the rules: `four.html?arcade=1&only=over&moss=1`, `&then=tackle`, `&then=td`.
+- With the rules (feels B and C): `&feel=C&over=tackled`, or `&feel=C&over=touchdown&los=70`; `&lie=0.45` keeps them down that much longer.

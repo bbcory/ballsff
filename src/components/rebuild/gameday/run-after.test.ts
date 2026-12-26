@@ -4,7 +4,8 @@ import { bringDown, danceOf, DANCES, SHORT } from "./run-after";
 describe("after the catch", () => {
   it("brings him down from where the corner is, never the same way twice running", () => {
     for (const from of [Math.PI, 2.5, -2.5]) expect(SHORT.behind.map((x) => x.id as string)).toContain(bringDown(from, undefined).id);
-    for (const from of [1.4, -1.2, 0.3]) expect(SHORT.side.map((x) => x.id as string)).toContain(bringDown(from, undefined).id);
+    for (const from of [1.4, -1.2]) expect(SHORT.side.map((x) => x.id as string)).toContain(bringDown(from, undefined).id);
+    for (const from of [0, 0.6, -0.6]) expect(SHORT.front.map((x) => x.id as string)).toContain(bringDown(from, undefined).id);
     let last: string | undefined;
     for (let i = 0; i < 10; i++) {
       const id = bringDown(i % 3 ? Math.PI : 1.3, last).id;
