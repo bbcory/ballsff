@@ -150,18 +150,20 @@ export function onePoint(t: BuilderTable, b: Pick<Build, "ceil" | "pie" | "body"
   return n;
 }
 const with1 = (b: Build, k: string, v: number) => ({ ...b, ceil: { ...b.ceil, [k]: v } });
+const exact = (t: BuilderTable, b: Build) => openLeft(t, b) / unit(t);
 /** One tap of plus: as far as one point on the counter takes this rating. The counter always moves with it, so no tap looks free. */
 export function tapUp(t: BuilderTable, b: Build, k: string): number {
   const [v, max, had] = [b.ceil[k] ?? BOTTOM, openMax(t, b.body, k), pointsLeft(t, b)];
   let to = v;
-  while (to < max && (to === v || pointsLeft(t, with1(b, k, to + 1)) >= had - 1)) to++;
+  // To the whole point below; past it only when a dear rating would leave the counter standing.
+  while (to < max && (exact(t, with1(b, k, to + 1)) >= had - 1 || pointsLeft(t, with1(b, k, to)) >= had)) to++;
   return openSet(t, b, k, to).ceil[k]!;
 }
 /** One tap of minus: a point back. (Right after a plus the screen goes back to exactly where that one started.) */
 export function tapDown(t: BuilderTable, b: Build, k: string): number {
   const [v, had] = [b.ceil[k] ?? BOTTOM, pointsLeft(t, b)];
   let to = v;
-  while (to > BOTTOM && (to === v || pointsLeft(t, with1(b, k, to - 1)) <= had + 1)) to--;
+  while (to > BOTTOM && (exact(t, with1(b, k, to - 1)) <= had + 1 || pointsLeft(t, with1(b, k, to)) <= had)) to--;
   return to;
 }
 const topOf = (b: Pick<Build, "cap">) => b.cap ?? TOP;

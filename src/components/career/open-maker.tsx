@@ -47,7 +47,10 @@ export function Him({ table: t, build: b, who, colors, turn = 0, plain, stage, c
         <div className="cr-mk-who">
           <p aria-label={`${ovr} overall when he's grown. The best he can be is ${best}.`}>
             <b>{ovr}</b>
-            <span> / {best}</span>
+            <span>
+              {" "}
+              / {best} <small>at best</small>
+            </span>
           </p>
           <h2>
             {name.split(" ").map((w, i) => (
@@ -291,7 +294,7 @@ const Row = memo(function Row({ table: t, engine, build: b, k, tint, left, onSet
         <span>
           {gem !== null && gems ? (
             <>
-              <b>{gems.tiers[gem]! <= v ? "Yours:" : `At ${gems.tiers[gem]}:`}</b> {RARITIES[gem]} {gems.name}
+              <b>{gems.tiers[gem]! <= v ? "Yours:" : `At ${gems.tiers[gem]}:`}</b> {RARITIES[gem]} {gems.name}. {gems.note}
             </>
           ) : next ? (
             <>
@@ -337,7 +340,7 @@ export function RatingsStep({ table: t, engine, build: b, who, colors, onBuild, 
   return (
     <Step
       at="ratings"
-      why="Spend points anywhere. Your pies set the prices."
+      why="Spend points anywhere. The gems are badges, extras he can use in games. Tap one to read it."
       him={<Him table={t} build={b} who={who} colors={colors} />}
       foot={foot}
       wide={
@@ -402,7 +405,7 @@ export function PieStep({ table: t, engine, build: b, onBuild, kind, foot }: Ste
         <PieChart slices={list} cut={pie[kind]} lead={rows.slice(0, 2).map((x) => x.slice.k)} label={kind === "skill" ? "His skill pie" : "His physical pie"} />
       </div>
       <div className="cr-mk-side">
-        <p className="cr-op-why">{kind === "skill" ? "A big slice makes those ratings cheaper and gives more badge points there. Nothing gets locked." : "The same for his body: big slices are cheap to raise."}</p>
+        <p className="cr-op-why">{kind === "skill" ? "The bigger the slice, the cheaper its ratings and the more badges he can use there. Nothing gets locked." : "The same for his body: big slices are cheap to raise."}</p>
         <div className="cr-mk-scroll">
           <ul className="cr-op-slices">
             {rows.map(({ slice: s, pct }, n) => {
@@ -480,11 +483,12 @@ export function CompareStep({ table: t, build: b, who, colors, others, foot }: S
   const [at, setAt] = useState(0);
   const o = others[at]!;
   const all = useMemo(() => changes(t, o.build, b), [t, o.build, b]);
-  // The three biggest, and never only the good news: what he gives up is half the choice.
-  const three = useMemo(() => {
-    const top = all.slice(0, 3);
-    const worst = all.find((c) => !c.good);
-    return worst && !top.includes(worst) ? [...top.slice(0, 2), worst] : top;
+  // The biggest both ways, what he does better first: what he gives up is half the choice.
+  const shown = useMemo(() => {
+    const [up, down] = [all.filter((c) => c.good), all.filter((c) => !c.good)];
+    // (Four rows, two of each; what one side doesn't fill the other does.)
+    const n = Math.max(2, 4 - down.length);
+    return [...up.slice(0, n), ...down.slice(0, 4 - Math.min(n, up.length))];
   }, [all]);
   const card = (label: string, x: Build, me: boolean) => (
     <div className="cr-op-card" data-me={me ? "1" : undefined}>
@@ -521,8 +525,8 @@ export function CompareStep({ table: t, build: b, who, colors, others, foot }: S
           </div>
         )}
         <div className="cr-mk-scroll">
-          {three.length ? (
-            three.map((c) => (
+          {shown.length ? (
+            shown.map((c) => (
               <div key={c.label} className="cr-op-diff">
                 <Shift change={c} />
               </div>
@@ -610,7 +614,7 @@ export function TakeoverStep({ table: t, build: b, who, colors, picked, onPick, 
   return (
     <Step
       at="take"
-      why="Good plays fill them. Tap one in a game when you want it."
+      why="A takeover makes him better for a while. Good plays fill it, a tap turns it on."
       him={
         <Him table={t} build={b} who={who} colors={colors}>
           {now && (

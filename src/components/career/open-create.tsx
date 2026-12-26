@@ -129,7 +129,7 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   const single = last && last in build.ceil ? last : null;
   // Who to compare him with: where he started, and somebody his size with no strong side.
   const even = useMemo(() => (step === "compare" ? spendFor(t, scratch(t, build.body, pieOf(t, t.pies.sets.skill.at(-1)!, t.pies.sets.body.at(-1)!)), rolesOf(t)[0]!) : null), [step, t, build.body]);
-  const others = [...(base && base !== build ? [{ name: "Where he started", build: base }] : []), ...(even ? [{ name: "An even player", build: even }] : [])];
+  const others = [...(base && base !== build ? [{ name: "Where he started", build: base }] : []), ...(even ? [{ name: "An all-around player", build: even }] : [])];
   const named = who.first.trim() && who.last.trim() && who.num !== "" && who.town.trim();
   const button = <NextButton onClick={next}>{NEXT[step]}</NextButton>;
   const props = { table: t, engine: kit.engine, sport, build, who: man, colors: COLORS, onBuild: set, foot: button };
