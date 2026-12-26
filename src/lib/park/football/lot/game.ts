@@ -23,6 +23,8 @@ import { applyFoot, chooseTry, FOOT_RULES, LOT, newFoot, sitsOn, toGo, type Foot
 import { footballTeam, type FootballTeam } from "../teams";
 
 /** What he is this down. (The field screen's own three: components/rebuild/gameday/play-field `career.job`.) */
+/** How often one of his receivers wins his cut when he throws (duel-field.ts `base`): set so that about one window opens a down. */
+const CUTS = 1.5;
 export type LotJob = "qb" | "skill" | "def";
 export interface LotCall {
   play: ParkPlay["id"];
@@ -211,6 +213,8 @@ export class LotGame {
     const duel = two ? undefined : meets ? { me: meets[0].id, seen: this.seen[meets[1]] } : holds && play.id !== "pitch" ? { me: holds.id, seen: [], guard: true } : undefined;
     const down = new ParkDown({ off: lineups[theirs ? 1 : 0], def: lineups[theirs ? 0 : 1], play, look, men: g.rules.men, count: g.rules.count, los: g.yl, rng: makeRng(mixSeed(this.seed, `d${g.snaps}`)), heat: { o: g.heat[g.poss], d: g.heat[theirs ? 0 : 1] }, sits: sitsOn(g), easy: g.tryFor === 1, duel });
     const { sim } = down;
+    // He throws: every receiver's cut is a window he has to hit, and the free man goes with his eyes (rebuild/play/duel-field.ts).
+    if (mine) sim.readBreaks({ base: CUTS });
     const job: LotJob = theirs ? "def" : mine ? "qb" : "skill";
     // Whoever defends has one man of the five: a person his own (a corner, or the free man if he chose that), the computer's head the free man.
     const guard = theirs ? me : him;
