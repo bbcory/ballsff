@@ -460,6 +460,7 @@ export interface Guest {
 }
 
 const _aim = new THREE.Vector3();
+const _hipsAt = new THREE.Vector3();
 export class Court3D {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -1248,6 +1249,9 @@ export class Court3D {
   private hisT = 9;
   private lastHeld = -1;
   private lowPass = false;
+  /** Which side of each man it is going by, on this pass. */
+  private readonly bySide = new Map<number, number>();
+  private byOf = -1;
   /** How far his hand was from where the game threw it from. */
   private readonly passOff = new THREE.Vector3();
   /** The step somebody last got a finger on it. */
@@ -1399,6 +1403,28 @@ export class Court3D {
         at.x = rim.x + ux * least;
         at.z = rz + uz * least;
       }
+    }
+    // Whatever put it there, a pass goes by a man and not through him: by as much as it takes, on the side of him it is on.
+    if (arcadeMoves() && b.state === "pass" && !lost) {
+      if (this.byOf !== b.to || b.pt <= 1) this.bySide.clear();
+      this.byOf = b.to;
+      const [dx, dz] = [this.wx(sim.ents[b.to]!.x) - this.wx(b.px), this.wz(sim.ents[b.to]!.y) - this.wz(b.py)];
+      const l = Math.hypot(dx, dz) || 1;
+      this.rigs.forEach((r, i) => {
+        const hips = r.hipsAt(_hipsAt);
+        const head = r.headAt(this.tmp2);
+        if (at.y < hips.y - 0.6 || at.y > head.y + 0.6) return;
+        const t = clamp((at.y - hips.y) / Math.max(0.3, head.y - hips.y), 0, 1);
+        const [rx, rz] = [at.x - lerp(hips.x, head.x, t), at.z - lerp(hips.z, head.z, t)];
+        const [long, lat] = [(rx * dx + rz * dz) / l, (rx * dz - rz * dx) / l];
+        if (Math.abs(long) > 1.8 || Math.abs(lat) > 1.8) return void this.bySide.delete(i);
+        const s = this.bySide.get(i) ?? (lat < 0 ? -1 : 1);
+        this.bySide.set(i, s);
+        const need = (i === b.to || i === b.pick ? 0.55 : 0.85) * (1 - (long / 1.8) ** 2) - s * lat;
+        if (need <= 0) return;
+        at.x += (s * need * dz) / l;
+        at.z -= (s * need * dx) / l;
+      });
     }
     // (77 feet a second, whatever is asked of it.)
     if (!lost && dt > 0) at.sub(this.shown).clampLength(0, 77 * dt).add(this.shown);
