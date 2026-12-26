@@ -33,12 +33,13 @@ const HOOP_ARCADE: [string, string][] = [
 ];
 
 const ParkPlay = lazy(() => import("@/components/park/play").then((m) => ({ default: m.ParkPlay })));
+const FootballPark = lazy(() => import("@/components/park/football/page").then((m) => ({ default: m.FootballPark })));
 
 export function Solo({ start, onClose, onPractice }: { start: Exclude<Start, { kind: "search" }>; onClose: () => void; onPractice: () => void }) {
   if (start.kind === "park")
     return (
       <Suspense fallback={null}>
-        <ParkPlay onClose={onClose} />
+        {start.sport === "nfl" ? <FootballPark onClose={onClose} /> : <ParkPlay onClose={onClose} />}
       </Suspense>
     );
   if (start.kind === "controls") return start.sport === "nfl" ? <BallControls onClose={onClose} /> : <HoopControls onClose={onClose} />;

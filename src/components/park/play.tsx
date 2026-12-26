@@ -13,12 +13,13 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { Check, ChevronRight, User } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import { Sheet } from "@/components/gameday/parts";
 import { useDressed, useParkClothes } from "@/components/park/clothes/in-game";
 import { gameOutfits, gymOutfits, myOutfit } from "@/components/park/clothes/mine";
 import type { Me } from "@/components/park/menu/closet";
 import { warmPark } from "@/components/park/warm";
+import { useYou, YouCard } from "@/components/park/you";
 import { isPaused, usePause } from "@/components/rebuild/gameday/sideways";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
@@ -28,14 +29,10 @@ import {
   gymAfter,
   gymGame,
   gymRun,
-  parkPicks,
   parkSquadFor,
   type GymRun,
-  type ParkPick,
 } from "@/lib/park/game/squad";
 import { PARK_TEAMS, parkTeam } from "@/lib/park/game/teams";
-import type { CareerPlayer } from "@/lib/career/contract";
-import { loadCareer } from "@/lib/career/store";
 import {
   beaten,
   beatenTeams,
@@ -45,11 +42,9 @@ import {
   GYM,
   keepCutOff,
   keepLast,
-  keepYou,
   lastTeam,
   phone,
   recordOf,
-  whoIsYou,
   winByTwo,
   type ParkRecord,
 } from "@/lib/park/kept";
@@ -85,9 +80,6 @@ const closetMan = (slot: number | null): Promise<Me> =>
     import("@/components/park/menu/closet"),
     parkSquadFor(slot).catch(() => parkSquadFor(null)),
   ]).then(([m, squad]) => m.meOf(squad[0]!));
-
-/** His career player, drawn. (Brings the 3D with it, so only where there is one.) */
-const Face = lazy(() => import("@/components/career/figure").then((m) => ({ default: m.Figure })));
 
 const STEP = 1 / 60;
 const US: CourtKit = {
@@ -149,21 +141,9 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   /** The man in the closet, while it is open. */
   const [closet, setCloset] = useState<Me | null>(null);
   // Who he is: one of his own career players on this phone, or the stand-in.
-  const [picks, setPicks] = useState<ParkPick[]>([]);
-  const [said, setSaid] = useState(() => whoIsYou(phone()));
+  const { picks, you, choose } = useYou("nba");
   // (While he chooses: what the game and the closet will ask for is fetched ahead, quietly.)
   useEffect(() => warmPark(), []);
-  useEffect(() => {
-    let gone = false;
-    parkPicks().then(
-      (l) => !gone && setPicks(l),
-      () => undefined,
-    );
-    return () => void (gone = true);
-  }, []);
-  // (Until he says otherwise he is the first of his own players. One he has deleted since is nobody.)
-  const you =
-    said === null ? null : (picks.find((p) => p.slot === said)?.slot ?? picks[0]?.slot ?? null);
   /** The men he plays with today, him first: read as a game opens. */
   const [men, setMen] = useState<PPlayer[] | null>(null);
   const [as, setAs] = useState<number | null>(null);
@@ -247,13 +227,11 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
           </p>
         </div>
       )}
-      <You
+      <YouCard
+        sport="nba"
         picks={picks}
         you={you}
-        onPick={(slot) => {
-          keepYou(phone(), slot);
-          setSaid(slot);
-        }}
+        onPick={choose}
         onCloset={() => void closetMan(you).then(setCloset, () => undefined)}
       />
       {/* (A game to go on with is against the team he played last: once is enough.) */}
@@ -356,110 +334,6 @@ function Won({ n, text }: { n: number; text: (n: number) => string }) {
       <Check className="h-4 w-4" aria-hidden />
       {text(n)}
     </span>
-  );
-}
-
-/** Him: his face, his name, who else he could be, and what he wears. */
-function You({
-  picks,
-  you,
-  onPick,
-  onCloset,
-}: {
-  picks: ParkPick[];
-  you: number | null;
-  onPick: (slot: number | null) => void;
-  onCloset: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [man, setMan] = useState<CareerPlayer | null>(null);
-  const me = picks.find((p) => p.slot === you);
-  useEffect(() => {
-    let gone = false;
-    setMan(null);
-    if (you !== null)
-      loadCareer("nba", you).then(
-        (s) => !gone && setMan(s?.player ?? null),
-        () => undefined,
-      );
-    return () => void (gone = true);
-  }, [you]);
-  const all = [...picks.map((p) => p.slot), null];
-  return (
-    <div className="mt-4 rounded-2xl border border-border bg-surface p-3">
-      <div className="flex items-center gap-3">
-        <span className="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-background font-display text-2xl">
-          {man ? (
-            <Suspense fallback={man.num}>
-              <Face
-                player={man}
-                colors={{ c: US.c, c2: US.c2, word: "" }}
-                shot="face"
-                className="h-14 w-14"
-              />
-            </Suspense>
-          ) : (
-            (me?.num ?? <User className="h-7 w-7 text-muted-foreground" aria-hidden />)
-          )}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-display text-2xl leading-none">
-            {me?.name ?? "You"}
-          </span>
-          <span className="mt-1 block text-[13px] leading-snug text-muted-foreground">
-            {me
-              ? `Your career player, ${me.pos}`
-              : picks.length
-                ? "A player to try it with"
-                : "Make a basketball player in Career and you play as him here"}
-          </span>
-        </span>
-      </div>
-      <div className={`mt-3 grid gap-2 ${picks.length ? "grid-cols-2" : ""}`}>
-        <button
-          type="button"
-          onClick={onCloset}
-          className="min-h-11 rounded-xl border border-border px-3 text-[15px] font-bold"
-        >
-          Closet
-        </button>
-        {picks.length > 0 && (
-          <button
-            type="button"
-            aria-expanded={open}
-            onClick={() => setOpen(!open)}
-            className="min-h-11 rounded-xl border border-border px-3 text-[15px] font-bold"
-          >
-            Change player
-          </button>
-        )}
-      </div>
-      {open && (
-        <div className="mt-3 grid gap-2" role="radiogroup" aria-label="Who you are">
-          {all.map((slot) => {
-            const p = picks.find((x) => x.slot === slot);
-            return (
-              <button
-                key={slot ?? "me"}
-                type="button"
-                role="radio"
-                aria-checked={slot === you}
-                onClick={() => {
-                  onPick(slot);
-                  setOpen(false);
-                }}
-                className={`flex min-h-12 items-center justify-between gap-3 rounded-xl border px-3 text-left ${slot === you ? "border-primary bg-primary/15" : "border-border bg-background"}`}
-              >
-                <span className="min-w-0 truncate text-[15px] font-bold">{p?.name ?? "You"}</span>
-                <span className="shrink-0 text-[13px] text-muted-foreground">
-                  {p ? `${p.pos}, ${p.team}` : "A player to try it with"}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
   );
 }
 

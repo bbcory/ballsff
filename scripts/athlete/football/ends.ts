@@ -39,7 +39,7 @@ const frame = (sim: Any, back = 13) => {
 };
 if (count) {
   const draw = st.renderer.render; void draw; st.renderer.render = () => {}; st.composer = null;
-  const got = { downs: 0, looks: 0, post: 0, through: [] as string[], same: 0, pairs: 0, planted: [] as [number, string][], airborne: [] as string[], went: [] as string[], nowhere: [] as string[], trail: [] as string[], hung: [] as string[], stuck: [] as string[], ends: {} as Record<string, number> };
+  const got = { clinch: 0, locked: 0, long: [] as [number, string][], downs: 0, looks: 0, post: 0, through: [] as string[], same: 0, pairs: 0, planted: [] as [number, string][], airborne: [] as string[], went: [] as string[], nowhere: [] as string[], trail: [] as string[], hung: [] as string[], stuck: [] as string[], ends: {} as Record<string, number> };
   const list: number[] = [];
   if (q.has("kinds")) {
     const left = new Map(q.get("kinds")!.split(",").map((k) => [k, N("per", 4)]));
@@ -68,10 +68,22 @@ if (count) {
     const was = new Map<string, number[]>(); const met = new Set<string>();
     const feet = new Map<string, { t: number; most: number; how: Set<string>; best: string }>(), air = new Map<string, number>();
     for (const e of sim.ents) { const r = st.rigs.get(e.id); r.ath.bones[0].getWorldPosition(v); if (v.y / r.ath.H > 0.66) got.airborne.push(`down ${p} ${end} ${e.role} ${r.doing || "-"}`); }
+    // Who was in a block when it was blown dead: how long he goes on sideways or backwards with that man at arm's length.
+    const block = new Map<string, { foe: string; last: number; t: number; was: number[] | null; how: string }>();
+    for (const e of sim.ents) { const r = st.rigs.get(e.id); if (r.locked && !r.lying && e.pose !== "down") block.set(e.id, { foe: r.locked, last: 0, t: 0, was: null, how: "" }); }
+    got.locked += block.size;
     const spots = new Map<string, number[][]>(); for (const e of sim.ents) spots.set(e.id, []);
     for (let f = 0; f < secs * 60; f++) {
       step(d); frame(sim);
       const now = sim.ents.map((e: Any) => { const r = st.rigs.get(e.id); r.ath.bones[0].getWorldPosition(v); return { e, r, x: v.x, z: v.z, up: v.y / r.ath.H, lies: r.lying || (e.pose === "down" && !r.risen) }; });
+      for (const [id, b] of block) {
+        const [r, o] = [st.rigs.get(id), st.rigs.get(b.foe)];
+        const at = [r.spot[0], r.spot[1]], w = b.was; b.was = at;
+        // (Once he has let go it is over: they may well meet again on their way.)
+        if (!w || !o || r.lying || f - b.last > 15) continue;
+        const [vx, vy] = [(at[0]! - w[0]!) * 60, (at[1]! - w[1]!) * 60], off = Math.abs(Math.atan2(Math.sin(Math.atan2(vx, vy) - r.heading), Math.cos(Math.atan2(vx, vy) - r.heading)));
+        if (Math.hypot(vx, vy) > 0.9 && off > 0.8 && Math.hypot(o.spot[0] - at[0]!, o.spot[1] - at[1]!) < 2) { b.t++; b.last = f; b.how = r.doing || r.held?.id || "-"; if (f > 30) got.clinch++; }
+      }
       for (const a of now) {
         // (Where he is on the grass, not how he sways.)
         if (a.lies) spots.set(a.e.id, []); else spots.get(a.e.id)!.push([a.r.spot[0], a.r.spot[1]]);
@@ -91,12 +103,14 @@ if (count) {
         }
       }
     }
+    for (const [id, b] of block) if (b.last > 30) got.long.push([b.last / 60, `down ${p} ${end} ${sim.byId.get(id).role}/${sim.byId.get(b.foe)?.role} until ${(b.last / 60).toFixed(1)} s ${b.how}`]);
     for (const e of sim.ents) { const s = spots.get(e.id)!, a = s[0], b = s[s.length - 1]; if (a && b && s.length > 110 && Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!) < 1) got.nowhere.push(`down ${p} ${end} ${e.role} ${(s.length / 60).toFixed(1)} s ${Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!).toFixed(1)} yd ${st.rigs.get(e.id).doing || "-"}`); }
     for (const e of sim.ents) { const g = feet.get(e.id)!; if (g.most > 0) got.planted.push([g.most / 60, `down ${p} ${end} ${e.role} ${(g.most / 60).toFixed(1)} s ${g.best}`]); }
   }
   got.planted.sort((a, b) => b[0] - a[0]);
   const men = got.downs * 22;
-  const out = { "planted over 1 s %": +((100 * got.planted.filter(([s]) => s > 1).length) / men).toFixed(1), "over 1.8 s %": +((100 * got.planted.filter(([s]) => s > 1.8).length) / men).toFixed(1), worst: got.planted.slice(0, N("list", 24)).map(([, s]) => s), airborne: got.airborne, "receivers going for a picked ball": got.went, "gone nowhere %": +((100 * got.nowhere.length) / men).toFixed(1), nowhere: got.nowhere.slice(0, 30), trail: got.trail, downs: got.downs, ends: got.ends, "standing like a post %": +((100 * got.post) / got.looks).toFixed(1), "same as his neighbor %": +((100 * got.same) / Math.max(1, got.pairs)).toFixed(1), through: got.through, hung: [...new Set(got.hung)].slice(0, 12), stuck: [...new Set(got.stuck)].slice(0, 12) };
+  got.long.sort((a, b) => b[0] - a[0]);
+  const out = { "in a block at the whistle": got.locked, "of them still drifting with him after 0.5 s": got.long.length, "man-seconds of that": +(got.clinch / 60).toFixed(1), drifting: got.long.slice(0, 14).map(([, x]) => x), "planted over 1 s %": +((100 * got.planted.filter(([s]) => s > 1).length) / men).toFixed(1), "over 1.8 s %": +((100 * got.planted.filter(([s]) => s > 1.8).length) / men).toFixed(1), worst: got.planted.slice(0, N("list", 24)).map(([, s]) => s), airborne: got.airborne, "receivers going for a picked ball": got.went, "gone nowhere %": +((100 * got.nowhere.length) / men).toFixed(1), nowhere: got.nowhere.slice(0, 30), trail: got.trail, downs: got.downs, ends: got.ends, "standing like a post %": +((100 * got.post) / got.looks).toFixed(1), "same as his neighbor %": +((100 * got.same) / Math.max(1, got.pairs)).toFixed(1), through: got.through, hung: [...new Set(got.hung)].slice(0, 12), stuck: [...new Set(got.stuck)].slice(0, 12) };
   (window as Any).ends = out; document.title = "done";
 } else {
   // Find the k-th down that ends that way without drawing it, then play it again and film.

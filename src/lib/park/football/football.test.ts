@@ -4,7 +4,7 @@ import type { PlayResult } from "@/lib/rebuild/play/sim";
 import { lineupOf, MEN, ParkDown } from "./down";
 import { crew, playFoot } from "./people";
 import { PARK_PLAYS, playOf } from "./plays";
-import { applyFoot, chooseTry, FOOT_RULES, LOT, newFoot, sitsOn, toGo } from "./rules";
+import { applyFoot, chooseTry, FOOT_RULES, LOT, newFoot, sitsOn, toGo, TRY } from "./rules";
 
 const did = (r: Partial<PlayResult>): PlayResult => ({ kind: "pass", yards: 0, air: 0, td: false, note: "", ...r });
 const teams = [lineupOf(crew("A")), lineupOf(crew("B"))] as const;
@@ -26,7 +26,7 @@ describe("park football: the rules", () => {
     const g = newFoot(0);
     expect(applyFoot(g, did({ yards: 40, td: true }))).toBe(true);
     chooseTry(g, 2);
-    expect(g.yl).toBe(90);
+    expect(g.yl).toBe(LOT.goal - TRY[2]);
     applyFoot(g, did({ yards: 10, td: true }));
     expect([g.score, g.poss, g.yl, g.tryFor]).toEqual([[8, 0], 1, LOT.start, 0]);
   });

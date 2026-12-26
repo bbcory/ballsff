@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
 import { ROOM } from "@/lib/park/net/room";
-import { SWATCHES, TABS } from "../menu/closet-items";
+import { SWATCHES } from "../menu/closet-colors";
+import { KINDS } from "../menu/closet-items";
 import { ART_COLS, cellOf, CLOTH_FILE, FORM, LEGS, NUMBERS, PRINTS, SHADES, SHOES, TILE, TILES } from "./art";
 import { FITS } from "./fits";
 import { gearOfOutfit, outfitText, readOutfit, type Outfit } from "./wear";
@@ -22,7 +23,7 @@ describe("what the Park's clothes are printed with", () => {
 
   it("four times as much to choose from as before", () => {
     // (Before, on December 26: 43 things that change something, and 15 colors.)
-    const things = TABS.flatMap((t) => t.shelves).flatMap((s) => s.items).filter((i) => !Object.values(i.put).every((v) => v === "none" || v === false));
+    const things = KINDS.flatMap((t) => t.things).flatMap((s) => s.items).filter((i) => !Object.values(i.put).every((v) => v === "none" || v === false));
     expect(things.length).toBeGreaterThanOrEqual(43 * 4);
     expect(SWATCHES.length).toBeGreaterThanOrEqual(25);
     for (const [i, a] of SWATCHES.entries()) for (const b of SWATCHES.slice(i + 1)) expect(apart(a.hex, b.hex), `${a.name} and ${b.name}`).toBeGreaterThan(24);

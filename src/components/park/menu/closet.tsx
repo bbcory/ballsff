@@ -1,15 +1,20 @@
 /**
- * The closet (scripts/athlete/park/menu.tsx, screen 8): your player stands there, you turn him with your thumb, tap a thing and he wears it.
- * Everything is open. What you pick is kept on this phone as you go (clothes/mine.ts) and is what you wear in the next Park game.
+ * The closet: your player in the middle, the kinds of clothes down both sides of him, and everything of one kind at once under him (beside
+ * him, held sideways). A thing is two taps away, a whole outfit one. Drag to turn him; tap him to step back and see all of him.
+ * What you pick is kept on this phone as you go (clothes/mine.ts) and is what you wear in the next Park game.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
-import { type Fit, FITS, fitName, keepFit, keepOutfit, myFits, myOutfit, sameOutfit } from "@/components/park/clothes/mine";
+import { Check, ChevronLeft, Pencil, Plus, Undo2 } from "lucide-react";
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { apart, type Fit, FITS, fitName, keepFit, keepOutfit, myFits, myOutfit, sameOutfit } from "@/components/park/clothes/mine";
+import { READY_FITS } from "@/components/park/clothes/ready-fits";
 import { loadStreet, type Outfit, outfitText } from "@/components/park/clothes/wear";
-import { Pencil } from "lucide-react";
-import { Page } from "@/components/rebuild/app/frame";
 import { testSquad } from "@/lib/park/game/teams";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
-import { type Item, shotPart, SWATCHES, TABS, tintOf, wearing } from "./closet-items";
+import { SWATCHES } from "./closet-colors";
+import { KindIcon } from "./closet-icons";
+import { PrintTile } from "./print-tile";
+import { type Colors, dye, KINDS, type Kind, type KindId, tintOf, wearing, WHY_EMPTY } from "./closet-items";
 import type { StageMan } from "./squad-stage";
 import type { Part, Stage } from "./squad-stage-view";
 
@@ -19,33 +24,22 @@ export type Me = Omit<StageMan, "outfit" | "dark">;
 export const meOf = (p: PPlayer): Me => ({ id: p.id, ht: p.ht, wt: p.wt ?? 200, num: p.j, ...(p.look ? { look: p.look } : {}) });
 /** Pictures already taken, by what is on them. */
 const taken = new Map<string, string>();
+/** Left of him and right of him, from the top. */
+const LEFT = KINDS.slice(0, 6);
+const RIGHT = KINDS.slice(6);
 
 export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => void }) {
   const [mine, setMine] = useState<Outfit>(myOutfit);
   const [past, setPast] = useState<Outfit[]>([]);
-  const [tabId, setTab] = useState(TABS[0]!.id);
-  const [slot, setSlot] = useState(0);
-  // His saved fits, in place of the shelves.
-  const [fits, setFits] = useState<(Fit | null)[] | null>(null);
-  // Stepped back to see all of him, whatever tab is open.
+  const [kindId, setKind] = useState<KindId>("fits");
   const [whole, setWhole] = useState(false);
   const [stage, setStage] = useState<Stage | null>(null);
   const [failed, setFailed] = useState(false);
   // (The page puts what is in it on the screen a moment after it opens: the canvas says when it is there.)
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
-  const drag = useRef<number | null>(null);
+  const drag = useRef<{ x: number; far: number } | null>(null);
   const who = useMemo(() => me ?? meOf(testSquad()[0]!), [me]);
-  // Said for a moment after each change, then out of the way of his hat.
-  const [said, setSaid] = useState(false);
-  useEffect(() => {
-    if (!past.length) return setSaid(false);
-    setSaid(true);
-    const id = window.setTimeout(() => setSaid(false), 2000);
-    return () => window.clearTimeout(id);
-  }, [past]);
-  const tab = TABS.find((t) => t.id === tabId)!;
-  const tints = tab.tints.filter((t) => t.when?.(mine) ?? true);
-  const tint = tints[Math.min(slot, tints.length - 1)];
+  const kind = KINDS.find((k) => k.id === kindId)!;
 
   useEffect(() => {
     if (!canvas) return;
@@ -70,7 +64,7 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
     };
   }, [canvas]);
   useEffect(() => stage?.show([{ ...who, outfit: mine }]), [stage, who, mine]);
-  useEffect(() => stage?.look(whole || fits || tab.part === "legs" ? "full" : tab.part), [stage, tab, whole, fits]);
+  useEffect(() => (whole ? stage?.look("full") : stage?.look(kind.part, kind.turn)), [stage, kind, whole]);
   // He is there once the stage has drawn him (his first picture is the long one: the screen says so meanwhile).
   const [shown, setShown] = useState(false);
   useEffect(() => {
@@ -81,13 +75,13 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
     return () => cancelAnimationFrame(id);
   }, [stage]);
 
-  const put = (change: Partial<Outfit>) => wear({ ...mine, ...change });
   const wear = (next: Outfit) => {
     if (outfitText(next) === outfitText(mine)) return;
     setPast((p) => [...p.slice(-39), mine]);
     setMine(next);
     keepOutfit(next);
   };
+  const put = (change: Partial<Outfit>) => wear({ ...mine, ...change });
   const undo = () => {
     const was = past.at(-1);
     if (!was) return;
@@ -95,193 +89,298 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
     setMine(was);
     keepOutfit(was);
   };
+  const things = kind.things.filter((t) => t.when?.(mine) ?? true).map((t) => ({ ...t, items: t.items.filter((i) => i.when?.(mine) ?? true) }));
+  const colors = kind.colors.filter((c) => c.when?.(mine) ?? true);
+  const rail = (kinds: readonly Kind[]) =>
+    kinds.map((k) => (
+      <button key={k.id} type="button" aria-pressed={k.id === kindId} onClick={() => (setKind(k.id), setWhole(false))} className={`flex max-h-[3.9rem] min-h-[2.35rem] w-[3.6rem] flex-1 flex-col items-center justify-center rounded-2xl ${k.id === kindId ? "bg-foreground text-background" : "bg-surface/85"}`}>
+        <KindIcon id={k.id} className="h-[1.45rem] w-[1.45rem]" />
+        <span className="text-[12px] font-bold leading-none">{k.label}</span>
+      </button>
+    ));
 
   return (
-    <Page
-      title="Closet"
-      onBack={onClose}
-      fill
-      right={
-        <button type="button" onClick={undo} disabled={!past.length} aria-label="Undo the last change" className="min-h-11 rounded-2xl px-3 text-[15px] font-bold disabled:opacity-35">
-          Undo
-        </button>
-      }
-    >
-      <div className="flex min-h-0 flex-1 flex-col gap-3 landscape:flex-row landscape:gap-5 landscape:mx-[min(0px,calc((36rem-100vw)/2+1.4rem))]">
+    <Room onClose={onClose}>
+      <div className="relative min-h-0 min-w-0 flex-1">
         <div
-          className="relative min-h-0 min-w-0 flex-[5] touch-none select-none"
+          className="absolute inset-0 touch-none select-none"
           onPointerDown={(e) => {
-            drag.current = e.clientX;
+            drag.current = { x: e.clientX, far: 0 };
             e.currentTarget.setPointerCapture(e.pointerId);
           }}
           onPointerMove={(e) => {
-            if (drag.current === null) return;
-            stage?.spin((e.clientX - drag.current) * 0.012);
-            drag.current = e.clientX;
+            const d = drag.current;
+            if (!d) return;
+            stage?.spin((e.clientX - d.x) * 0.012);
+            d.far += Math.abs(e.clientX - d.x);
+            d.x = e.clientX;
           }}
-          onPointerUp={() => (drag.current = null)}
+          onPointerUp={() => {
+            // (A tap, not a turn.)
+            if (drag.current && drag.current.far < 6) setWhole(!whole);
+            drag.current = null;
+          }}
           onPointerCancel={() => (drag.current = null)}
         >
-          {failed ? <p className="grid h-full place-items-center text-center text-[15px] text-muted-foreground">Your phone can't draw your player here. What you pick still counts.</p> : <canvas ref={setCanvas} role="img" aria-label="Your player in what you picked" className="block h-full w-full" />}
-          <p role="status" className="pointer-events-none absolute left-0 top-0">
-            {said && <span className="rounded-xl bg-background/80 px-1.5 py-1 text-[14px] font-semibold text-muted-foreground">Saved for your next game</span>}
-          </p>
-          <button type="button" aria-pressed={!!fits} onPointerDown={(e) => e.stopPropagation()} onClick={() => setFits(fits ? null : myFits())} className={`absolute bottom-1 left-1 min-h-11 rounded-2xl px-3.5 text-[14px] font-bold ${fits ? "bg-foreground text-background" : "bg-surface/90"}`}>
-            My fits
-          </button>
-          {!failed && !fits && tab.part !== "legs" && (
-            <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => setWhole(!whole)} className="absolute bottom-1 right-1 min-h-11 rounded-2xl bg-surface/90 px-3.5 text-[14px] font-bold">
-              {whole ? "Closer" : "Whole outfit"}
-            </button>
-          )}
-          {/* (The first time on a phone he is a while coming: never an empty half of the screen without a word.) */}
-          {!failed && !shown && <p className="pointer-events-none absolute inset-0 grid animate-pulse place-items-center text-center text-[15px] text-muted-foreground">Getting your player ready…</p>}
+          {!failed && !shown && <p className="pointer-events-none absolute inset-0 grid place-items-center text-center text-[15px] text-muted-foreground">Getting your player ready…</p>}
+          {failed ? <p className="grid h-full place-items-center px-16 text-center text-[15px] text-muted-foreground">Your phone can't draw your player here. What you pick still counts.</p> : <canvas ref={setCanvas} role="img" aria-label="Your player in what you picked" className="block h-full w-full" />}
         </div>
-
-        <div className="flex min-h-0 min-w-0 flex-[6] flex-col gap-2.5">
-          <div role="tablist" aria-label="Closet" className="grid grid-cols-5 gap-1.5">
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={!fits && t.id === tab.id}
-                onClick={() => (setTab(t.id), setSlot(0), setWhole(false), setFits(null))}
-                className={`min-h-12 rounded-2xl text-[15px] font-bold ${!fits && t.id === tab.id ? "bg-foreground text-background" : "bg-surface"}`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            {fits && <Fits fits={fits} mine={mine} who={who} stage={stage} onWear={wear} onKeep={(i, f) => setFits(keepFit(i, f))} />}
-            {(fits ? [] : tab.shelves)
-              .filter((s) => s.when?.(mine) ?? true)
-              .map((s) => (
-                <section key={s.title ?? "main"} className="mb-3">
-                  {s.title && <h2 className="mb-1.5 font-display text-xl font-normal leading-none">{s.title}</h2>}
-                  <div className="grid grid-cols-3 gap-2 landscape:grid-cols-4">
-                    {s.items.map((i) => (
-                      <Tile key={i.label} item={i} on={wearing(mine, i)} stage={stage} who={who} outfit={{ ...mine, ...i.put }} part={shotPart(tab, s)} onPick={() => put(i.put)} />
-                    ))}
-                  </div>
-                </section>
-              ))}
-          </div>
-          {tint && !fits && (
-            // (Sideways the colors stand beside two choices, and under three.)
-            <div className={`shrink-0 ${tints.length < 3 ? "landscape:flex landscape:items-center landscape:gap-3" : ""}`}>
-              <div className={`mb-2 flex items-center gap-1.5 ${tints.length < 3 ? "landscape:mb-0 landscape:shrink-0" : "landscape:mb-1"}`}>
-                <h2 className={tints.length > 3 ? "sr-only" : "mr-1 font-display text-xl font-normal leading-none"}>Color</h2>
-                {tints.length > 1 &&
-                  tints.map((t, i) => (
-                    <button key={t.of} type="button" aria-pressed={t === tint} onClick={() => setSlot(i)} className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-2xl px-2 text-[15px] font-bold landscape:px-3 ${t === tint ? "bg-surface-2 ring-2 ring-foreground" : "bg-surface"}`}>
-                      <span className="h-4 w-4 rounded-full border border-border" style={{ background: tintOf(mine, t) }} aria-hidden />
-                      {t.label}
-                    </button>
-                  ))}
-              </div>
-              <div className="flex min-w-0 gap-2 overflow-x-auto py-1 pl-1 pr-10 [mask-image:linear-gradient(to_right,black_calc(100%-3rem),transparent)] [scrollbar-width:none]" role="group" aria-label={`${tint.label} color`}>
-                {SWATCHES.map((c) => {
-                  const on = tintOf(mine, tint).toLowerCase() === c.hex;
-                  return <button key={c.hex} type="button" aria-label={c.name} aria-pressed={on} onClick={() => put({ [tint.of]: c.hex })} className={`h-12 w-12 shrink-0 rounded-2xl border border-border ${on ? "ring-2 ring-foreground ring-offset-2 ring-offset-background" : ""}`} style={{ background: c.hex }} />;
-                })}
-              </div>
-            </div>
-          )}
+        <div className="pointer-events-none absolute inset-y-0 left-0 flex flex-col gap-1.5 *:pointer-events-auto">
+          <button type="button" onClick={onClose} className="flex h-11 w-[3.6rem] shrink-0 items-center justify-center rounded-2xl bg-primary text-[14px] font-bold text-primary-foreground">
+            <ChevronLeft className="-ml-1 h-4 w-4" aria-hidden />
+            Done
+          </button>
+          {rail(LEFT)}
+        </div>
+        <div className="pointer-events-none absolute inset-y-0 right-0 flex flex-col gap-1.5 *:pointer-events-auto">
+          <button type="button" onClick={undo} disabled={!past.length} aria-label="Undo the last change" className="grid h-11 w-[3.6rem] shrink-0 place-items-center rounded-2xl bg-surface/85 disabled:opacity-35">
+            <Undo2 className="h-5 w-5" aria-hidden />
+          </button>
+          {rail(RIGHT)}
+          {/* (Fewer on this side than on the other: they stay level.) */}
+          {RIGHT.length < LEFT.length && <span className="max-h-[3.9rem] min-h-[2.35rem] flex-1" aria-hidden />}
         </div>
       </div>
-    </Page>
+
+      <div key={kindId} role="group" aria-label={kind.label} className="max-h-[55%] min-h-[30%] shrink-0 overflow-y-auto overscroll-contain rounded-3xl bg-surface/45 p-2.5 landscape:h-full landscape:max-h-none landscape:w-[50%]">
+        {kind.id === "fits" ? (
+          <FitWall mine={mine} who={who} stage={stage} onWear={wear} />
+        ) : !things.length ? (
+          <p className="grid h-full place-items-center text-[16px] font-semibold text-muted-foreground">{WHY_EMPTY[kind.id]}</p>
+        ) : (
+          <div className="grid gap-2.5">
+            {things.map((t) => (
+              <div key={t.what} role="group" aria-label={t.what} className="flex min-w-0 items-stretch gap-2">
+                {t.toggle && (t.toggle.when?.(mine) ?? true) && <Switch t={t.toggle} on={wearing(mine, t.toggle)} num={who.num ?? "1"} onPick={put} />}
+                {t.cloth && t.items.length > 0 && (
+                  <Pieces row={t.row} name={t.what}>
+                    {t.items.map((i) => (
+                      <button key={i.label} type="button" aria-label={i.label} aria-pressed={wearing(mine, i)} onClick={() => put(i.put)} className={`overflow-hidden rounded-xl border border-foreground/25 ${t.row < 7 ? "aspect-square landscape:aspect-[5/4]" : "h-[2.75rem]"} ${wearing(mine, i) ? "ring-2 ring-foreground ring-offset-2 ring-offset-background" : ""}`}>
+                        <PrintTile id={i.art ?? "plain"} num={who.num ?? "1"} {...clothOf(mine, t.cloth!)} />
+                      </button>
+                    ))}
+                  </Pieces>
+                )}
+                {!t.cloth && t.items.length > 0 && (
+                  <Row row={t.row} swipe={!!t.swipe && t.items.length > t.row}>
+                    {t.items.map((i) => (
+                      <Tile key={i.label} label={i.label} on={wearing(mine, i)} onPick={() => put(i.put)} shape={t.row > 5 ? "aspect-[5/4]" : t.row > 3 ? "aspect-[5/4] landscape:aspect-[3/2]" : "aspect-[4/3] landscape:aspect-[2/1]"} says={!t.quiet}>
+                        <Shot stage={stage} who={who} outfit={{ ...mine, ...i.put }} part={t.part} turn={kind.turn} />
+                      </Tile>
+                    ))}
+                  </Row>
+                )}
+              </div>
+            ))}
+            {colors.map((c) => (
+              <Palette key={c.of} c={c} slim={colors.length > 2} has={tintOf(mine, c.of)} onPick={(hex) => put(dye(mine, c.of, hex))} />
+            ))}
+          </div>
+        )}
+      </div>
+    </Room>
   );
 }
 
-/** Three outfits put away: wear one, or put what you have on in its place. */
-function Fits({ fits, mine, who, stage, onWear, onKeep }: { fits: readonly (Fit | null)[]; mine: Outfit; who: Me; stage: Stage | null; onWear: (o: Outfit) => void; onKeep: (i: number, f: Fit) => void }) {
-  // Which place is asked about, and which one is being named.
-  const [over, setOver] = useState<number | null>(null);
-  const [naming, setNaming] = useState<{ i: number; text: string } | null>(null);
-  const small = "min-h-11 rounded-2xl px-3 text-[15px] font-bold";
+/** The whole screen, over everything. Upright he is above the clothes, sideways beside them. */
+function Room({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [up, setUp] = useState(false);
+  useEffect(() => setUp(true), []);
+  useEffect(() => {
+    if (!up) return;
+    const was = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    box.current?.focus({ preventScroll: true });
+    return () => void (document.body.style.overflow = was);
+  }, [up]);
+  if (!up) return null;
+  const pad: CSSProperties = { padding: "calc(.5rem + var(--safe-top, 0px)) max(.6rem, env(safe-area-inset-right)) calc(.5rem + var(--safe-bottom, 0px)) max(.6rem, env(safe-area-inset-left))" };
+  return createPortal(
+    <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Closet" className="rebuild gmd rx-page gap-2 landscape:!flex-row landscape:gap-2.5" style={pad} data-no-pull onKeyDown={(e) => e.key === "Escape" && onClose()}>
+      {children}
+    </div>,
+    document.body,
+  );
+}
+
+/** Things side by side: all of them, or going on sideways with half of the next one showing. */
+function Row({ row, swipe, children }: { row: number; swipe: boolean; children: ReactNode }) {
+  return swipe ? (
+    <div className="grid min-w-0 flex-1 snap-x auto-cols-[calc((100%-var(--n)*.375rem)/(var(--n)+.5))] grid-flow-col gap-1.5 overflow-x-auto overscroll-x-contain rounded-2xl [scrollbar-width:none] *:snap-start" style={{ "--n": row } as CSSProperties}>
+      {children}
+    </div>
+  ) : (
+    <div className="grid min-w-0 flex-1 gap-1.5" style={{ gridTemplateColumns: `repeat(${row}, minmax(0, 1fr))` }}>
+      {children}
+    </div>
+  );
+}
+/** The colors a little piece of cloth is shown in: what it lies on, the trim, the third. */
+function clothOf(o: Outfit, of: "top" | "low" | "hat" | "shoe" | "print"): { a: string; b: string; c: string } {
+  const c = tintOf(o, "printC");
+  if (of === "low") return { a: o.lowA, b: o.lowB, c };
+  if (of === "hat") return { a: o.hatA, b: o.hatB, c };
+  if (of === "shoe") return { a: o.shoe, b: o.shoeB, c: tintOf(o, "shoeC2") };
+  return { a: o.topA, b: o.topB, c };
+}
+/** Little pieces of cloth: two rows that go on to the side, or a block of big ones. */
+function Pieces({ row, name, children }: { row: number; name: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current?.querySelector<HTMLElement>("[aria-pressed=true]");
+    if (box.current && el && row > 6) box.current.scrollLeft = el.offsetLeft - box.current.clientWidth / 2;
+  }, [row]);
+  return row > 6 ? (
+    <div ref={box} role="group" aria-label={name} className="relative grid min-w-0 flex-1 auto-cols-[2.75rem] grid-flow-col grid-rows-2 gap-1.5 overflow-x-auto overscroll-x-contain p-1 [mask-image:linear-gradient(to_right,black_calc(100%-1.6rem),transparent)] [scrollbar-width:none]">
+      {children}
+      <span className="w-4" aria-hidden />
+    </div>
+  ) : (
+    <div role="group" aria-label={name} className="grid min-w-0 flex-1 gap-1.5 p-1" style={{ gridTemplateColumns: `repeat(${row}, minmax(0, 1fr))` }}>
+      {children}
+    </div>
+  );
+}
+/** On or off, not one of a row: his number as it looks on a shirt, and a switch under it. */
+function Switch({ t, on, num, onPick }: { t: { label: string; put: Partial<Outfit>; off: Partial<Outfit> }; on: boolean; num: string; onPick: (change: Partial<Outfit>) => void }) {
   return (
-    <ul className="grid grid-cols-1 gap-2" aria-label="My fits">
-      {Array.from({ length: FITS }, (_, i) => {
-        const f = fits[i] ?? null;
-        const on = !!f && sameOutfit(f.outfit, mine);
-        const name = f?.name ?? fitName("", i);
-        const rename = () => {
-          if (f && naming) onKeep(i, { ...f, name: naming.text });
-          setNaming(null);
-        };
+    <button type="button" role="switch" aria-checked={on} aria-label={t.label} onClick={() => onPick(on ? t.off : t.put)} className="flex w-[3.6rem] shrink-0 flex-col items-center justify-center gap-1.5 border-r border-foreground/20 pr-2">
+      <span className={`font-display text-[1.7rem] leading-none ${on ? "" : "opacity-35"}`}>{num}</span>
+      <i className={`flex h-[1.35rem] w-10 items-center rounded-full p-0.5 ${on ? "justify-end bg-primary" : "justify-start bg-foreground/25"}`} aria-hidden>
+        <b className="h-[1.1rem] w-[1.1rem] rounded-full bg-white" />
+      </i>
+    </button>
+  );
+}
+
+/** All the colors, and in the first place what they are for, in the color it has now. Two rows upright, one sideways; they go on to the side. */
+function Palette({ c, has, slim, onPick }: { c: Colors; has: string; /** One row: there are three of them. */ slim: boolean; onPick: (hex: string) => void }) {
+  // (The nearest one is marked when it's the same color to the eye: two whites are one white.)
+  const near = SWATCHES.reduce((a, b) => (apart(b.hex, has) < apart(a.hex, has) ? b : a));
+  const row = useRef<HTMLDivElement>(null);
+  // (The one he wears is in sight when he comes to it.)
+  useEffect(() => {
+    const el = row.current?.querySelector<HTMLElement>("[aria-pressed=true]");
+    if (row.current && el) row.current.scrollLeft = el.offsetLeft - row.current.clientWidth / 2;
+  }, []);
+  return (
+    <div role="group" aria-label={`${c.label} color`} className="flex min-w-0 items-center gap-1.5">
+      <span className="flex w-11 shrink-0 flex-col items-center justify-center gap-1 text-[12px] font-bold leading-none" aria-hidden>
+        <i className="h-4 w-4 rounded-full border border-foreground/60" style={{ background: has }} />
+        {c.label}
+      </span>
+      <div ref={row} className={`relative grid min-w-0 flex-1 auto-cols-[2.65rem] grid-flow-col gap-1.5 overflow-x-auto overscroll-x-contain p-1 [mask-image:linear-gradient(to_right,black_calc(100%-1.6rem),transparent)] [scrollbar-width:none] landscape:grid-rows-1 ${slim ? "" : "grid-rows-2"}`}>
+      {SWATCHES.map((s) => {
+        const on = s === near && apart(s.hex, has) < 24;
         return (
-          <li key={i} className={`flex items-center gap-3 rounded-2xl bg-surface p-2 ${on ? "ring-[3px] ring-inset ring-primary" : ""}`}>
-            <span className="grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-xl bg-background/50">{f && <Shot stage={stage} who={who} outfit={f.outfit} part="full" />}</span>
-            <div className="min-w-0 flex-1">
-              {naming?.i === i ? (
-                <form
-                  className="mb-1.5 flex gap-1.5"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    rename();
-                  }}
-                >
-                  <input value={naming.text} onChange={(e) => setNaming({ i, text: e.target.value })} aria-label={`Name for ${name}`} maxLength={16} autoFocus autoComplete="off" className="h-11 min-w-0 flex-1 rounded-xl border-2 border-border bg-background px-2.5 text-[16px] font-bold focus:border-primary focus:outline-none" />
-                  <button type="submit" className={`${small} bg-surface-2`}>
-                    Done
-                  </button>
-                </form>
-              ) : (
-                <div className="flex min-h-11 items-center gap-1">
-                  <b className={`truncate text-[17px] ${f ? "" : "text-muted-foreground"}`}>{name}</b>
-                  {f && (
-                    <button type="button" aria-label={`Rename ${name}`} onClick={() => setNaming({ i, text: name })} className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-muted-foreground">
-                      <Pencil className="h-4 w-4" aria-hidden />
-                    </button>
-                  )}
-                </div>
-              )}
-              {over === i && f ? (
-                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={`Save over ${name}?`}>
-                  <span className="mr-auto text-[14px] font-semibold">Save over it?</span>
-                  <button type="button" className={`${small} bg-surface-2`} onClick={() => setOver(null)}>
-                    No
-                  </button>
-                  <button
-                    type="button"
-                    className={`${small} bg-foreground text-background`}
-                    onClick={() => {
-                      onKeep(i, { name: f.name, outfit: mine });
-                      setOver(null);
-                    }}
-                  >
-                    Save
-                  </button>
-                </div>
-              ) : f ? (
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button type="button" disabled={on} className={`${small} ${on ? "text-muted-foreground" : "bg-foreground text-background"}`} onClick={() => onWear(f.outfit)}>
-                    {on ? "Wearing it" : "Wear"}
-                  </button>
-                  {!on && (
-                    <button type="button" className={`${small} bg-surface-2`} onClick={() => setOver(i)}>
-                      Save over
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <button type="button" className={`${small} w-full bg-surface-2`} onClick={() => onKeep(i, { name: "", outfit: mine })}>
-                  Save what you're wearing
-                </button>
-              )}
-            </div>
-          </li>
+          <button key={s.hex} type="button" aria-label={s.name} aria-pressed={on} onClick={() => onPick(s.hex)} className={`grid h-[2.65rem] place-items-center rounded-xl border border-foreground/25 ${on ? "ring-2 ring-foreground ring-offset-2 ring-offset-background" : ""}`} style={{ background: s.hex }}>
+            {on && <Check className="h-5 w-5" style={{ color: light(s.hex) ? "#0b0f17" : "#ffffff" }} aria-hidden />}
+          </button>
         );
       })}
-    </ul>
+        <span className="w-4" aria-hidden />
+      </div>
+    </div>
+  );
+}
+const light = (hex: string) => [1, 3, 5].reduce((n, i, k) => n + parseInt(hex.slice(i, i + 2), 16) * [0.3, 0.59, 0.11][k]!, 0) > 140;
+
+/** Whole outfits: his own three when he has any, then the ready-made ones, then a place to put away what he has on. */
+function FitWall({ mine, who, stage, onWear }: { mine: Outfit; who: Me; stage: Stage | null; onWear: (o: Outfit) => void }) {
+  const [fits, setFits] = useState<(Fit | null)[]>(myFits);
+  /** Asked where to put it; then, when something is there already, whether to put it over that. */
+  const [saving, setSaving] = useState<"where" | number | null>(null);
+  const [naming, setNaming] = useState<{ i: number; text: string } | null>(null);
+  const save = (i: number) => {
+    setFits(keepFit(i, { name: fits[i]?.name ?? "", outfit: mine }));
+    setSaving(null);
+    setNaming({ i, text: fits[i]?.name ?? fitName("", i) });
+  };
+  const chip = "min-h-11 min-w-0 truncate rounded-2xl px-2 text-[15px] font-bold";
+  const own = fits.map((f, i) => ({ f, i })).filter((x): x is { f: Fit; i: number } => !!x.f);
+  return (
+    <div className="grid grid-cols-4 gap-1.5">
+      {saving !== null ? (
+        <div className="col-span-4 grid grid-cols-3 gap-1.5" role="group" aria-label="Where to save it">
+          {saving === "where" ? (
+            Array.from({ length: FITS }, (_, i) => (
+              <button key={i} type="button" onClick={() => (fits[i] ? setSaving(i) : save(i))} className={`${chip} ${fits[i] ? "bg-surface-2" : "border-2 border-dashed border-foreground/40"}`}>
+                {fits[i]?.name ?? fitName("", i)}
+              </button>
+            ))
+          ) : (
+            <>
+              <span className="flex min-w-0 items-center truncate text-[15px] font-bold">Over {fits[saving]?.name}?</span>
+              <button type="button" onClick={() => setSaving(null)} className={`${chip} bg-surface-2`}>
+                No
+              </button>
+              <button type="button" onClick={() => save(saving)} className={`${chip} bg-foreground text-background`}>
+                Save
+              </button>
+            </>
+          )}
+        </div>
+      ) : (
+        naming && (
+          <form
+            className="col-span-4 flex gap-1.5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const f = fits[naming.i];
+              if (f) setFits(keepFit(naming.i, { ...f, name: naming.text }));
+              setNaming(null);
+            }}
+          >
+            <input value={naming.text} onChange={(e) => setNaming({ ...naming, text: e.target.value })} aria-label="Its name" maxLength={16} autoComplete="off" className="h-11 min-w-0 flex-1 rounded-2xl border-2 border-border bg-background px-3 text-[16px] font-bold focus:border-primary focus:outline-none" />
+            <button type="submit" className={`${chip} bg-foreground px-4 text-background`}>
+              OK
+            </button>
+          </form>
+        )
+      )}
+      {own.map(({ f, i }) => {
+        const on = sameOutfit(f.outfit, mine);
+        return (
+          <div key={`own${i}`} className="relative min-w-0">
+            <Tile label={f.name} on={on} onPick={() => onWear(f.outfit)} shape="aspect-[4/5]" yours>
+              <Shot stage={stage} who={who} outfit={f.outfit} part="full" />
+            </Tile>
+            {on && (
+              <button type="button" aria-label={`Rename ${f.name}`} onClick={() => setNaming({ i, text: f.name })} className="absolute right-0 top-0 grid h-11 w-11 place-items-center">
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-background/90">
+                  <Pencil className="h-4 w-4" aria-hidden />
+                </span>
+              </button>
+            )}
+          </div>
+        );
+      })}
+      {READY_FITS.map((f) => (
+        <Tile key={f.name} label={f.name} on={sameOutfit(f.outfit, mine)} onPick={() => onWear(f.outfit)} shape="aspect-[4/5]">
+          <Shot stage={stage} who={who} outfit={f.outfit} part="full" />
+        </Tile>
+      ))}
+      <button type="button" onClick={() => (setNaming(null), setSaving(saving === null ? "where" : null))} className="flex min-h-[4.5rem] flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-foreground/40 text-[13px] font-bold leading-tight">
+        <Plus className="h-6 w-6" aria-hidden />
+        Save mine
+      </button>
+    </div>
+  );
+}
+
+function Tile({ label, on, onPick, shape, yours = false, says = true, children }: { label: string; on: boolean; onPick: () => void; shape: string; yours?: boolean; says?: boolean; children: ReactNode }) {
+  return (
+    <button type="button" aria-pressed={on} aria-label={label} onClick={onPick} className={`flex w-full min-w-0 flex-col overflow-hidden rounded-2xl ${on ? "bg-surface-2 ring-[3px] ring-inset ring-primary" : yours ? "bg-surface-2" : "bg-surface"}`}>
+      <span className={`grid w-full place-items-center overflow-hidden ${shape}`}>{children}</span>
+      {says && <span className="w-full truncate px-0.5 pb-1.5 text-center text-[12px] font-bold leading-none tracking-[-0.01em]">{label}</span>}
+    </button>
   );
 }
 
 /** A small picture of him in something. */
-function Shot({ stage, who, outfit, part }: { stage: Stage | null; who: Me; outfit: Outfit; part: Part }) {
-  const key = `${who.id}|${part}|${outfitText(outfit)}`;
+function Shot({ stage, who, outfit, part, turn }: { stage: Stage | null; who: Me; outfit: Outfit; part: Part; turn?: number | undefined }) {
+  const key = `${who.id}|${part}|${turn ?? ""}|${outfitText(outfit)}`;
   const [pic, setPic] = useState(() => taken.get(key) ?? "");
   useEffect(() => {
     const had = taken.get(key);
@@ -291,9 +390,9 @@ function Shot({ stage, who, outfit, part }: { stage: Stage | null; who: Me; outf
     // (A color tried and left again at once isn't worth a picture.)
     const id = window.setTimeout(() => {
       if (!gone)
-        void stage.shot({ ...who, outfit }, part).then((p) => {
+        void stage.shot({ ...who, outfit }, part, turn).then((p) => {
           if (p) {
-            if (taken.size > 160) taken.clear();
+            if (taken.size > 200) taken.clear();
             taken.set(key, p);
           }
           if (!gone && p) setPic(p);
@@ -306,17 +405,5 @@ function Shot({ stage, who, outfit, part }: { stage: Stage | null; who: Me; outf
     // (`key` says everything about who and what.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, stage]);
-  return pic ? <img src={pic} alt="" className="h-full w-full object-cover" /> : null;
-}
-
-/** One thing on the shelf, photographed on him. */
-function Tile({ item, on, stage, who, outfit, part, onPick }: { item: Item; on: boolean; stage: Stage | null; who: Me; outfit: Outfit; part: Part; onPick: () => void }) {
-  return (
-    <button type="button" aria-pressed={on} onClick={onPick} className={`flex flex-col items-center overflow-hidden rounded-2xl bg-surface pb-2 ${on ? "ring-[3px] ring-inset ring-primary" : ""}`}>
-      <span className="grid aspect-[4/3] w-full place-items-center overflow-hidden">
-        <Shot stage={stage} who={who} outfit={outfit} part={part} />
-      </span>
-      <span className="px-1 text-[14px] font-semibold leading-tight">{item.label}</span>
-    </button>
-  );
+  return pic ? <img src={pic} alt="" className="h-full w-full object-cover" draggable={false} /> : null;
 }

@@ -3037,7 +3037,8 @@ export class Rig {
       const away = Math.hypot(bx, bz) || 1;
       const got = r.res === "swat" || r.res === "reject" || r.res === "pin";
       // (And over to it. The game gives a man a block from two strides off: he flies them, most of the way before it is known and the rest when it is.)
-      const over = clamp(away - 0.9, 0, 5) * smooth((r.t - r.hit + 14) / 10) * (got ? 1 : 0.85);
+      // (Not right up to one that is near him anyway, as long as it is not his: he would be on it before it is a block.)
+      const over = clamp(away - (got ? 0.9 : lerp(1.6, 0.9, smooth((away - 2.5) / 2))), 0, 5) * smooth((r.t - r.hit + 14) / 10) * (got ? 1 : 0.85);
       if (r.t < r.hit + 4) [x, z] = [(bx / away) * over, (bz / away) * over];
       else [x, z] = [this.off.x, this.off.z];
       this.carried = Math.max(this.carried, 0.5);
@@ -3540,7 +3541,7 @@ export class Rig {
         const miss = arcadeMoves() && (on.startsWith("s_") ? this.bit?.st === "miss" || this.bit?.st === "short" : on.startsWith("g_") && !this.swat && !this.rise);
         if (miss) _bp2.addScaledVector(_bp1.set(this.root.position.x - _bp2.x, 0, this.root.position.z - _bp2.z).normalize(), 0.85);
         // (Until it is his, a foot short of it: only the last of the way is left for when the game says so.)
-        if (onIt && !this.touches(on)) _bp2.addScaledVector(_bp1.set(this.root.position.x - onIt.x, -0.8, this.root.position.z - onIt.z).normalize(), 1.05);
+        if (arcadeMoves() && this.rise && !this.rise.chase && e.jump > 0 && /^[gk]_/.test(on) && !this.touches(on)) _bp2.addScaledVector(_bp1.set(this.root.position.x - _bp2.x, -0.8, this.root.position.z - _bp2.z).normalize(), 1.05);
         // (His palm on it, not his wrist.)
         if (picks) {
           // (On top of it, or behind it: his palm lies on it.)
@@ -3636,20 +3637,27 @@ export class Rig {
         }
         const off = palm.sub(at);
         const d = off.length();
-        // (From a foot and a half away on, and never nearer than one: the closer he comes, the more he is held off.)
+        // (From a foot and a half away on, and never nearer than one: the closer he comes, the more he is held off. A hand that comes in fast has as
+        //  much further to go as it takes to stop: it stops short of the ball, not in it.)
         const R = 1.6;
-        if (d >= R || d < 1e-3) continue;
-        const keep = 1 + ((R - 1) * d * d) / (R * R);
+        const v = d > 1e-3 ? Math.max(0, -this.handV[i].dot(off) / d) : 0;
+        const stop = (v * v) / (2 * 0.066 * this.H) + v;
+        const left = Math.max(0, d - stop);
+        if (left >= R || d < 1e-3) continue;
+        const keep = 1 + ((R - 1) * left * left) / (R * R) + Math.min(stop, 1.5);
         // (Back toward himself more than straight off it: his arm bends, it doesn't fold round.)
         off.divideScalar(d).add(_bn.copy(this.root.position).setY(at.y).sub(at).normalize().multiplyScalar(0.8)).normalize();
         // (His palm that far off it, not his wrist: the palm is half a foot further out.)
         const wrist = ath.bones[i ? BI.handn : BI.handp]!.getWorldPosition(_bn);
-        ath.stretch(i, _bp2.copy(at).addScaledVector(off, keep).add(wrist).sub(ath.palm(i, _bp1)), 1);
+        _bp2.copy(at).addScaledVector(off, keep).add(wrist).sub(ath.palm(i, _bp1));
+        ath.stretch(i, _bp2, 1);
       }
   }
   /** How much each hand has come to the ball, and how far the ball has come to them. */
   private onBallK = [0, 0];
   private ballK = 0;
+  /** The hand it is in until the other one gets there. */
+  private ballIn: 0 | 1 = 0;
   /** How far it was from them when he picked it up, and how much each hand has of it. */
   private readonly stick = new THREE.Vector3();
   private readonly ballGap = new THREE.Vector3();
@@ -3676,6 +3684,15 @@ export class Rig {
     // (Arcade hands come from further: until both are there it stays with the nearer one, not in the air between them.)
     const w = [g[0], g[1]];
     if (arcadeMoves() && g[0] > 0 && g[1] > 0) for (const s of [0, 1] as const) w[s] = g[s] / (1 + (ath.palm(s, _bp1, _bn).addScaledVector(_bn, r).distanceToSquared(this.ballWas) / 0.16) ** 2);
+    // (And the nearer one keeps it for as long as they are apart: halfway between two hands it would be in neither.)
+    // (Only where both really have it. While one does, it is that one's.)
+    const both = Math.min(g[0], g[1]) / Math.max(g[0], g[1]);
+    if (this.ballK === 0 || both < 0.4) this.ballIn = w[0]! >= w[1]! ? 0 : 1;
+    if (arcadeMoves() && both > 0) {
+      const apart = ath.palm(0, _bp1, _bn).addScaledVector(_bn, r).distanceTo(ath.palm(1, _bp3, _bn).addScaledVector(_bn, r));
+      w[1 - this.ballIn] = w[1 - this.ballIn]! * (1 - smooth((apart - 0.3) / 0.9) * smooth((both - 0.4) / 0.4));
+      w[this.ballIn] = Math.max(w[this.ballIn]!, 0.001);
+    }
     for (const s of [0, 1] as const) at.addScaledVector(ath.palm(s, _bp1, _bn).addScaledVector(_bn, r), (this.ballW[s] = w[s]! / (w[0]! + w[1]!)));
     if (this.ballK === 0) this.ballGap.copy(this.ballWas).sub(at);
     const s = e.shot;
@@ -4170,6 +4187,7 @@ const _kq2 = new THREE.Quaternion();
 const _kq3 = new THREE.Quaternion();
 const BONE_AT: Readonly<Record<string, number>> = Object.fromEntries(BONES.map((b, i) => [b, i]));
 const _bp2 = new THREE.Vector3();
+const _bp3 = new THREE.Vector3();
 const _bn = new THREE.Vector3();
 const clock01 = (x: number) => x - Math.floor(x);
 const _qp = new THREE.Quaternion();

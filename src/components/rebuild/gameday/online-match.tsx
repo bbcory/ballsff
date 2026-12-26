@@ -525,6 +525,7 @@ export function OnlineMatch({
         human
         locked={!playing}
         toGo={stage === "result" ? 0 : m.togo}
+        board={stage === "result" ? undefined : [m.score[0], m.score[1], m.down, m.togo]}
         onPhase={setPhase}
         onResult={onResult}
         onFrame={onFrame}

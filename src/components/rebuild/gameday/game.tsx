@@ -411,6 +411,7 @@ export function JumpInGame({
         locked={!!after && !sim?.result}
         ready={dReady}
         toGo={after ? 0 : (w?.togo ?? 0)}
+        board={w && !after ? [game.score[0], game.score[1], w.down, w.togo] : undefined}
         opening={snapNo === 0 && game.q === 1 && !after ? `${save.seed}:${g.id}` : undefined}
         onPhase={setPhase}
         onResult={onResult}
