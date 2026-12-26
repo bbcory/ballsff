@@ -41,8 +41,12 @@ let seen = 0, over = 0;
 // &kind=check : the check up top three times over where the game starts, then live. &side=1 from beside them, else as the phone shows it. Each frame:
 // how far the ball is from the hand that has it and how far it went -> window.check.
 if (KIND === "check") {
-  const T = num("T", 84), pics: ImageBitmap[] = [], said: string[] = [], far: string[] = [], gaps: number[] = [], hops: number[] = [], [w, h] = [num("w", 300), num("h", 260)];
+  const T = num("T", 84), pics: ImageBitmap[] = [], said: string[] = [], far: string[] = [], apart: number[] = [], gaps: number[] = [], hops: number[] = [], [w, h] = [num("w", 300), num("h", 260)];
   const a = s.ents[s.ball.holder]!, by = a.man, was = new THREE.Vector3();
+  // (&ha= &hb= : how tall the man up top is, and the man guarding him, in inches. &only=firm: that one three times.)
+  if (q.has("ha")) (a as any).pl = { ...a.pl, ht: num("ha", 78) };
+  if (q.has("hb")) (s.ents[by] as any).pl = { ...s.ents[by]!.pl, ht: num("hb", 78) };
+  const b0 = () => c3.ball.position.toArray();
   const all = 40 + 3 * (T + 16) + 70;
   const live = 40 + 3 * (T + 16) - 16;
   for (let f = 0; f < all; f++) {
@@ -51,11 +55,13 @@ if (KIND === "check") {
     s.n += f < live ? 1 : 0;
     const k = (f - 40) % (T + 16), n = Math.floor((f - 40) / (T + 16));
     court.events(s, f >= 40 && k === 0 && n < 3 ? [{ k: "check", n: s.n + num("shift", 0), e: a.i, by, T } as never] : []);
+    if (q.has("only") && c3.check && k === 0) { c3.check = new (c3.check.constructor)(c3.check.a, c3.check.b, q.get("only"), T, b0()); for (const [i, w_] of [[a.i, "a"], [by, "b"]] as const) c3.rigs[i].scene(`k_${q.get("only")}_${w_}`, { flip: false, top: false, in: 0.13, secs: T / 60 }); }
     const pa = c3.rigs[a.i]?.root.position, pb = c3.rigs[by]?.root.position;
     if (q.has("side") && pa && f > 2) court.view([pa.x + 34, 6, (pa.z + pb.z) / 2 + 3], [pa.x, 3.4, (pa.z + pb.z) / 2]);
     const due = f >= 40 && f % GAP === 0;
     court.frame(s, kits as never, 1 / 60, a.i, due || f < 3);
     const ck = c3.check, b = c3.ball.position as THREE.Vector3;
+    if (ck && ck.who === "" && ck.id === "firm") { const mid = (i: number) => c3.rigs[i].palmAt(0, new THREE.Vector3()).add(c3.rigs[i].palmAt(1, new THREE.Vector3())).multiplyScalar(0.5); apart.push(+(mid(ck.a).distanceTo(mid(ck.b)) * 12).toFixed(1)); }
     if (ck && ck.who) {
       const r = c3.rigs[ck.who === "a" ? ck.a : ck.b], d = [0, 1].map((x) => r.palmAt(x, new THREE.Vector3()).distanceTo(b));
       gaps.push(Math.min(...d) * 12); far.push(`${f}:${ck.id}:${ck.f.toFixed(0)}:${(Math.min(...d) * 12).toFixed(0)}`);
@@ -71,7 +77,7 @@ if (KIND === "check") {
   const c = out.getContext("2d")!; c.font = "14px sans-serif"; c.fillStyle = "#fff";
   pics.forEach((b, i) => { c.drawImage(b, (i % per) * w, Math.floor(i / per) * h); c.fillText(said[i]!, (i % per) * w + 4, Math.floor(i / per) * h + 16); });
   await fetch(`/shot?name=work/${q.get("save")}`, { method: "POST", body: await new Promise<Blob>((ok) => out.toBlob((x) => ok(x!))) });
-  (window as any).check = { off: far.filter((x) => Number(x.split(":")[3]) > 3), fromHandInches: +Math.max(...gaps).toFixed(1), mostInAFrameInches: +Math.max(...hops).toFixed(1), at: hops.indexOf(Math.max(...hops)) + 41 };
+  (window as any).check = { handsApart: apart, off: far.filter((x) => Number(x.split(":")[3]) > 3), fromHandInches: +Math.max(...gaps).toFixed(1), mostInAFrameInches: +Math.max(...hops).toFixed(1), at: hops.indexOf(Math.max(...hops)) + 41 };
   document.title = "done";
   throw new Error("only the check");
 }
