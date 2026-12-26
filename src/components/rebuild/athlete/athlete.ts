@@ -1236,8 +1236,8 @@ export class Athlete {
       const l = s ? BI.thighn : BI.thighp;
       const toe = sank ? _a.copy(_toe[s]) : bones[l + 3]!.getWorldPosition(_a);
       const off = this.off[s]!;
-      // (Between two ways of going neither may say so: on the grass is on the grass.)
-      const down = planted && (P[h + 3 + s]! > 0.5 || (steps && toe.y - floorY < 0.022 * H));
+      // (Between two ways of going neither may say so: on the grass is on the grass, unless he stands on the other one.)
+      const down = planted && (P[h + 3 + s]! > 0.5 || (steps && toe.y - floorY < 0.022 * H && !(P[h + 4 - s]! > 0.5)));
       let rise = 0;
       if (snap) off.set(0, (this.hop[s] = 0), 0);
       if (this.hop[s]! > 0 && planted) {
@@ -1273,9 +1273,10 @@ export class Athlete {
       const trod = this.trod[s]!;
       const moves = !snap && dt > 0 && Math.hypot(toe.x - trod.x, toe.z - trod.z) > 0.3 * H * dt;
       trod.copy(toe);
-      const swing = this.arc && !down && planted && (this.going > 0.12 || moves) && !this.grounded ? 1 : 0;
+      const swing = (this.arc || steps) && !down && planted && (this.going > 0.12 || moves) && !this.grounded ? 1 : 0;
       this.clear[s] = snap ? 0 : this.clear[s]! + (swing - this.clear[s]!) * (1 - Math.exp(-(swing ? 34 : 26) * dt));
-      const up = Math.max(rise, low < 0 ? -low : 0, this.clear[s]! * 0.034 * H - (toe.y - floorY));
+      // (Football: a step is that high above the grass, also for a foot that was drawn in it.)
+      const up = Math.max(rise + (steps && low < 0 ? -low : 0), low < 0 ? -low : 0, this.clear[s]! * 0.034 * H - (toe.y - floorY));
       if (sank || off.lengthSq() > 1e-6 || up > 0) this.bend(l, _t.copy(an).add(off).setY(an.y + up), true);
     }
     this.regrounded();
