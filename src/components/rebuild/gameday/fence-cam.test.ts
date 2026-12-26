@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fenceHold, fenceShot } from "./fence-cam";
+import { fenceHold, fenceShot, swingPan } from "./fence-cam";
 import type { CamWant } from "./stage3d";
 
 const hero: CamWant = { fx: 30, fy: 60, back: 10.5, height: 2.4, ahead: 0, flip: false, lift: 20, speed: 4, lookUp: 2.4, orbit: Math.PI + 0.7 };
@@ -44,5 +44,22 @@ describe("the camera at the fence flip", () => {
     // A camera that is on the field already is left where it is.
     expect(fenceHold(-3, 10.9, 1)).toBe(-3);
     expect(fenceHold(3, -24.1, -1)).toBe(3);
+  });
+  it("brings the camera across with the swing and not in one step", () => {
+    expect(swingPan(0, 0.55)).toBe(0.55);
+    expect(swingPan(0.8, 0.55)).toBe(1);
+    expect(swingPan(-2, 0.55)).toBe(1);
+    // The stage's pace: the swing eases to 1.1 at 2.2 a second, 60 pictures a second. No picture moves him more than a
+    // fifteenth of the way, where the switch moved him all of it in the first; and it only ever goes on.
+    let orbit = 0, was = swingPan(0, 0.55), most = 0;
+    for (let f = 0; f < 60; f++) {
+      orbit += (-1.1 - orbit) * (2.2 / 60);
+      const now = swingPan(orbit, 0.55);
+      expect(now).toBeGreaterThanOrEqual(was);
+      most = Math.max(most, now - was);
+      was = now;
+    }
+    expect(most).toBeLessThan(0.45 / 15);
+    expect(was).toBe(1);
   });
 });

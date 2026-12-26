@@ -49,3 +49,15 @@ export function fenceHold(x: number, man: number, side: number): number {
   const edge = man - side * FENCE_CAM.inside;
   return (x - edge) * side > 0 ? edge : x;
 }
+/**
+ * How far across the camera goes with the play: `pan` of the way while it stands behind it, all the way once it swings
+ * round a man. The stage switched from one to the other the moment a swing began, which at the Lot, where a score is
+ * by the fence, was six yards sideways in one frame. So after a play at a Park field the share grows with the swing
+ * itself: none of it at the start, all of it at `SWING_PAN` round (about half a second at the stage's pace), slow at
+ * both ends.
+ */
+export const SWING_PAN = 0.8;
+export function swingPan(orbit: number, pan: number): number {
+  const t = Math.min(1, Math.abs(orbit) / SWING_PAN);
+  return pan + (1 - pan) * t * t * (3 - 2 * t);
+}
