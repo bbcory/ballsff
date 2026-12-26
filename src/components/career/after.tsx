@@ -1,10 +1,12 @@
 /** Career — after a game: the score, his night, what it taught him. */
+import { useState } from "react";
 import { ArrowUp } from "lucide-react";
 import type { CareerSport, GameAsk, GameResult } from "@/lib/career/contract";
 import { RARITIES } from "@/lib/career/contract";
 import type { Kit, Out } from "@/lib/career/core";
 import { gameLine } from "@/lib/career/stats";
 import { clean, letter } from "./bits";
+import { BoxPage } from "./box-score";
 import { Page } from "@/components/rebuild/app/frame";
 
 export function AfterGame({ kit, sport, ask, result, out, attrName, onDone }: { kit: Kit; sport: CareerSport; ask: GameAsk; result: GameResult; out: Out; attrName: Record<string, string>; onDone: () => void }) {
@@ -18,6 +20,7 @@ export function AfterGame({ kit, sport, ask, result, out, attrName, onDone }: { 
   const badge = (id: string) => kit.engine.badges.find((b) => b.id === id)?.name ?? ability(id) ?? id;
   // "Won" is already on the scoreboard.
   const moment = result.moments.find((m) => m.text.length > 14)?.text;
+  const [box, setBox] = useState(false);
   return (
     <Page title={result.won ? "Win" : "Loss"} onBack={onDone} foot={<button type="button" onClick={onDone} className="rx-cta">Done</button>}>
       <div className="cr-score" style={{ "--cr-a": clean(ask.us.c), "--cr-b": clean(ask.them.c) } as React.CSSProperties}>
@@ -42,6 +45,12 @@ export function AfterGame({ kit, sport, ask, result, out, attrName, onDone }: { 
         </dl>
       </div>
       {moment && <p className="mt-4 text-[15px] font-semibold leading-snug">{moment}</p>}
+      {result.box && (
+        <button type="button" onClick={() => setBox(true)} className="rx-alt mt-4">
+          Box score
+        </button>
+      )}
+      {box && result.box && <BoxPage sport={sport} box={result.box} us={ask.us.name} them={ask.them.name} head={`${result.won ? "Won" : "Lost"} ${result.score[0]}-${result.score[1]}`} onBack={() => setBox(false)} />}
       {(ask.goals?.length ?? 0) > 0 && (
         <ul className="rx-panel rx-rows mt-4">
           {ask.goals!.map((g, i) => (

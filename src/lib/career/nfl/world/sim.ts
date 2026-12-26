@@ -17,6 +17,9 @@ import type { Player, Pos, StatLine } from "@/lib/rebuild/types";
 import type { FootballPos, GameAsk, GameResult, GrowthEvent, Level } from "../../contract";
 import { simBadgeXp } from "../engine/badges";
 import { simGrowth } from "../engine/growth";
+import { footballBox } from "../../box";
+import type { BoxScore } from "../../contract";
+import { simBox } from "./box";
 import { asEnginePlayer, meId, teamOvr } from "./roster";
 import { clamp, makeRng, mixSeed, type Rng } from "./util";
 
@@ -350,7 +353,24 @@ export function simCareerGame(ask: GameAsk): GameResult {
     ...(injury ? { injury } : {}),
     moments: momentsFor(me.p, stats, won, margin, grade, ask),
     ...(goals ? { goals } : {}),
+    box: simBox(res, ask.home ? 0 : 1, us, them, meLifted, stats as Record<string, number>),
   };
+}
+
+/**
+ * A game his team plays without him (hurt, a redshirt year): the same engine, both real lineups, so there is a score
+ * and a box score to look at the same as any other week.
+ */
+export function simWithout(seed: number, us0: Player[], them0: Player[], home: boolean, level: Level): { score: [number, number]; box: BoxScore } {
+  const lift = level === "pro" ? 0 : Math.round(ENGINE_STARTER - (teamOvr(us0) + teamOvr(them0)) / 2);
+  const us = lifted(us0, lift);
+  const them = lifted(them0, lift);
+  const [a, b] = [lineupFrom(autoDepth(us), us), lineupFrom(autoDepth(them), them)];
+  // (School games don't end level: the rare tie is played again.)
+  let res = simGame(home ? a : b, home ? b : a, makeRng(mixSeed(seed, "career-without")), { neutral: false });
+  for (let k = 1; k < 5 && res.hs === res.as && level !== "pro"; k++) res = simGame(home ? a : b, home ? b : a, makeRng(mixSeed(seed, `career-without:${k}`)), { neutral: false });
+  const names = new Map([...us, ...them].map((p) => [p.id, { id: p.id, n: p.n, p: p.p, j: p.j }]));
+  return { score: home ? [res.hs, res.as] : [res.as, res.hs], box: footballBox(res.players, res.side, home ? 0 : 1, (id) => names.get(id), "") };
 }
 
 /**

@@ -4,7 +4,8 @@
  */
 import type { Player } from "@/lib/rebuild/types";
 import type { RebuildSave } from "@/lib/rebuild/season";
-import type { DraftPick, Person, SeasonLine, Stage } from "../../contract";
+import type { MateBook } from "../../box";
+import type { BoxScore, DraftPick, Person, SeasonLine, Squad, Stage } from "../../contract";
 import type { Rec } from "./league";
 
 export const WORLD_VERSION = 1;
@@ -50,6 +51,9 @@ export interface SeasonRun {
   chose: number[];
   /** Did the weekly drill (index of the game it goes with). */
   drilled?: number[];
+  /** This season's box scores by game id (gone with the season), and his teammates' totals from them. */
+  boxes?: Record<string, BoxScore>;
+  mates?: MateBook;
 }
 
 export interface Coach {
@@ -165,6 +169,9 @@ export interface ProState {
   unsigned?: number;
   /** Starter or backup as last reported, and a change waiting a second week before it's news. */
   role?: { now: "starter" | "backup"; pending?: "starter" | "backup" };
+  /** One league season's box scores of his team's games, by the league's game id, and which season (emptied at the next season's first game). */
+  boxes?: Record<string, BoxScore>;
+  boxYear?: number;
 }
 
 export interface NflWorld {
@@ -187,6 +194,8 @@ export interface NflWorld {
   pro?: ProState;
   /** Every finished season. */
   hist: SeasonLine[];
+  /** His team in every finished season: who he played with and what they did. */
+  squads?: Squad[];
   cast: Person[];
   /** Each college season's score for the draft grade's production part. */
   prod?: { year: number; sc: number; power: boolean; gs: number }[];
