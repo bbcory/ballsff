@@ -701,6 +701,9 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         setWord({ id: ev.n, text: ev.how === "tipped" ? "BROKEN UP" : "OFF HIS HANDS", good: !ours });
       } else if (ev.k === "dive") {
         setWord({ id: ev.n, text: ev.ok ? `${surname(s.ents[ev.e]!.pl.n).toUpperCase()} DIVES FOR IT` : "COULDN'T GET IT", good: ev.ok === (s.ents[ev.e]?.team === myTeamRef.current) });
+      } else if (ev.k === "tired") {
+        buzz("warning");
+        setWord({ id: ev.n, text: "HEAVY LEGS", good: false });
       } else if (ev.k === "charge") {
         buzz("warning");
         setWord({ id: ev.n, text: `CHARGE · ${surname(s.ents[ev.by]!.pl.n)}`, good: s.ents[ev.by]?.team === myTeamRef.current });
