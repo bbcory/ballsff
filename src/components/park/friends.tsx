@@ -18,7 +18,8 @@ import type { Wire } from "@/lib/park/net/types";
 import { ParkWords } from "@/lib/park/net/words";
 import { useParkClothes } from "./clothes/in-game";
 import { TEAM_OUTFITS } from "./clothes/team-outfits";
-import { dressGame, readOutfit } from "./clothes/wear";
+import { myOutfit, sideOutfits } from "./clothes/mine";
+import { dressGame, outfitText, readOutfit } from "./clothes/wear";
 import { SQUAD_NOW } from "./clothes/park-outfits";
 import { RoomLook } from "./menu/room-look";
 import { useParkRoom, type ParkWire } from "./use-room";
@@ -51,7 +52,7 @@ export function ParkFriends({
   // squad's three, so two friends never look like twins. Once a phone names an outfit it is carried and worn.)
   // The clothes come down while the friends gather, for every size a player is drawn at in the game.
   useParkClothes();
-  const room = useParkRoom({ makeWire, name });
+  const room = useParkRoom({ makeWire, name, ...(MINE() ? { outfit: MINE()! } : {}) });
   const { host, at, setVersus } = room;
   const on = room.versus;
   useEffect(() => {
@@ -61,6 +62,15 @@ export function ParkFriends({
   if (room.game) return <FriendsGame key={room.game.go.seed} {...room.game} onDone={room.done} />;
   return <RoomLook room={room} onClose={onClose} />;
 }
+
+/**
+ * What this person picked in the closet, as the room carries it. Somebody who never picked says nothing, and stands and
+ * plays in his seat's own stand-in outfit: two friends who both never opened the closet are not twins.
+ */
+const MINE = (): string | undefined => {
+  const t = outfitText(myOutfit());
+  return t === outfitText(SQUAD_NOW["you"]!) ? undefined : t;
+};
 
 /** One game, played through the link. Every phone draws the same copy; one of them runs the game (phone.ts). */
 function FriendsGame({
@@ -92,12 +102,21 @@ function FriendsGame({
     const ours = testSquad().map(
       (p, k) => [p.id, readOutfit(outfits[k]) ?? SQUAD_NOW[p.id]] as const,
     );
-    const theirs = away
-      ? away.map(
-          (p, k) => [p.id, readOutfit(outfits[AWAY + k]) ?? TEAM_OUTFITS[foe.id]?.[k]] as const,
-        )
-      : foe.players.map((p, i) => [p.id, TEAM_OUTFITS[foe.id]?.[i]] as const);
-    const d = dressGame({ ...Object.fromEntries(ours), ...Object.fromEntries(theirs) });
+    // People on both teams: everybody in his own, but each side in one color on top, the maker's team first on every
+    // phone so all of them see the same colors (clothes/mine.ts).
+    const d = dressGame(
+      away
+        ? sideOutfits(
+            ours.map(([id, outfit]) => ({ id, outfit })),
+            away.map((p, k) => ({ id: p.id, outfit: readOutfit(outfits[AWAY + k]) })),
+          )
+        : {
+            ...Object.fromEntries(ours),
+            ...Object.fromEntries(
+              foe.players.map((p, i) => [p.id, TEAM_OUTFITS[foe.id]?.[i]] as const),
+            ),
+          },
+    );
     d.on();
     return d;
   });

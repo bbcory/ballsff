@@ -665,6 +665,8 @@ export class ParkPhone {
   }
 
   private eyeEv = 0;
+  /** When this host's game ended, or -1. */
+  private overAt = -1;
   /** The host's own screen: the same copy every other phone draws, fed straight from the game, with nothing in between. */
   private show(dt: number) {
     const game = this.game;
@@ -690,9 +692,8 @@ export class ParkPhone {
         else game.stick(this.seat, o.x / 127, o.y / 127);
       }
       game.step();
-      // (At a dead ball pictures come slower, but never so slow that a few lost in a row look like a host that has gone.)
       const slow = game.n - this.woke > 30 && game.calm?.() === true;
-      if (game.n - this.picN >= (slow ? this.every * 3 : this.every) || game.urgent?.())
+      if (game.n - this.picN >= (slow ? this.every * 4 : this.every) || game.urgent?.())
         this.picDue = true;
     }
     if (this.acc > STEP) this.acc = 0;
@@ -739,7 +740,10 @@ export class ParkPhone {
       this.saveOut = true;
     if (this.saveOut) this.picDue = true;
 
-    if (over ? now - this.picAt >= 500 : this.picDue) this.sayPicture();
+    // The end is said quickly at first (a lost one would leave the others looking at a still last play), then now and then.
+    if (over && this.overAt < 0) this.overAt = now;
+    if (over ? now - this.picAt >= (now - this.overAt < 1500 ? 120 : 500) : this.picDue)
+      this.sayPicture();
   }
 
   private sayPicture(bye = false) {

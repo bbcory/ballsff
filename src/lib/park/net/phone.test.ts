@@ -423,9 +423,8 @@ describe("the squad game: three friends against a computer team, to 21", () => {
     expect(t.checked).toBeGreaterThan(5000);
     expect(t.wrong).toBe(0);
     expect(t.twoHosts).toBe(0);
-    // (With a check after every whistle there is a lot of dead ball, where pictures come slower: two lost in a row is
-    // the worst seen, and still well short of the 2.5 s that would look like a host gone.)
-    expect(t.longest).toBeLessThan(2000);
+    // (That includes the wait for the word that it is over: the end is said several times quickly.)
+    expect(t.longest).toBeLessThan(1500);
   }, 120_000);
 
   it("survives a player closing the app and then the host closing the app: all three finish with the same result", () => {
