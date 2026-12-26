@@ -19,6 +19,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Slot } from "@/lib/rebuild/play/design";
 import { haptic } from "@/lib/haptics";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { FootHearing } from "./audio/play";
 import { crowdBed, setGameSound, sfx, unlockGameSound } from "./sound";
 import { botStep, cpuCarry, DT, isRunDrag, slingshot, type PlayResult, type PlaySim } from "@/lib/rebuild/play/sim";
 import { FIELD_W } from "@/lib/rebuild/play/design";
@@ -52,8 +53,11 @@ const FULL_PULL = 150;
 /** One line under your thumb saying what the big button is for right now. */
 const D_HINT = { shed: "Blocked: tap the right side to get free", swat: "Right side: tap = SWAT, swipe up = PICK", hit: "HIT = sure tackle. STRIP = go for the ball", cover: "Your job: the blue line or ring", ret: "You picked it! Run it back" } as const;
 
+/** Today's sounds; and none, for the arcade look, which has its own ears (audio/). */
+const plain = sfx;
+const none = Object.fromEntries(Object.keys(sfx).map((k) => [k, () => undefined])) as unknown as typeof sfx;
 /** Sound and vibration for one moment of a down. Good and bad depend on which side you're on. */
-function react(e: string, s: PlaySim, onD: boolean, buzz: boolean) {
+function react(e: string, s: PlaySim, onD: boolean, buzz: boolean, sfx: typeof plain, crowdBed: (on: boolean) => void) {
   const b = (k: Parameters<typeof haptic>[0]) => buzz && haptic(k);
   const r = s.result;
   const offGood = e === "td" || ((e === "pass" || e === "run") && (r?.yards ?? 0) >= 15);
@@ -211,14 +215,24 @@ function camFor(s: PlaySim, onD: boolean, cover: number, h: number, wide: boolea
   return w;
 }
 
-/** What the right thumb does, for the first few downs. */
-function DuelHint({ n, air, how, guard }: { n: number; air: boolean; how: "off" | "side" | "square"; guard: boolean }) {
-  if (n > 5) return null;
-  const rows = guard ? (air ? ["Tap: swat it", "\u2191 Go for the pick", "\u2193 Hit him as it comes"] : ["Flick with him as he goes", "Only his head? A fake. His hips too? Go"]) : air ? ["Tap: safe hands", "\u2191 Up over him", "\u2193 On the run", "\u2190 \u2192 Toes at the line"] : how !== "off" ? [how === "side" ? "At the line: flick away from him" : "He's square: flick as his hands come", "Then: flick away from his hips"] : ["He turns his hips: flick the other way"];
+/** What the right thumb does, for the first few downs: up on the left, clear of the thumb and of the two of them. In the air only the two that fit this ball. */
+function DuelHint({ n, air, asks, how, guard }: { n: number; air: boolean; asks: number; how: "off" | "side" | "square"; guard: boolean }) {
+  if (n > 8) return null;
+  const rows = guard
+    ? air
+      ? [asks === 1 ? "\u2191 Go for the pick" : "\u2193 Hit him as it comes", "Tap: swat it"]
+      : ["Flick with him as he goes", "Head only: a fake. Hips too: go"]
+    : air
+      ? [["Tap: safe hands", "\u2193 On the run"], ["\u2191 Up over him", "Tap: safe hands"], ["\u2193 On the run", "Tap: safe hands"], ["\u2190 \u2192 Toes in", "Tap: safe hands"]][asks]!
+      : how !== "off"
+        ? [how === "side" ? "At the line: flick away from him" : "He's square: flick as his hands come", "Then: flick away from his hips"]
+        : ["He turns his hips: flick the other way"];
   return (
-    <div className="pointer-events-none jp-glass rounded-2xl px-3 py-2 font-display text-[13px] uppercase leading-[1.35] text-foreground">
-      {rows.map((r) => (
-        <div key={r}>{r}</div>
+    <div className="pointer-events-none absolute left-3 top-[84px] z-10 flex flex-col items-start gap-1.5 font-display uppercase leading-none" style={{ marginLeft: "var(--side-l, 0px)" }}>
+      {rows.map((r, i) => (
+        <div key={r} className={`rounded-xl px-3 py-2 ${air ? (i === 0 ? "bg-primary text-[26px] text-primary-foreground" : "bg-background/85 text-[20px] text-foreground") : "bg-background/85 text-[15px] text-foreground"}`}>
+          {r}
+        </div>
       ))}
     </div>
   );
@@ -413,6 +427,9 @@ export function PlayField({
   const [tell, setTell] = useState<0 | 1 | 2>(0);
   const tellRef = useRef<0 | 1 | 2>(0);
   useEffect(() => setGameSound(sound), [sound]);
+  // The arcade look's own ears (audio/): what is heard, from where and how loud. His man: the one he plays, or whoever has the ball.
+  const [ears] = useState(() => (arcadeOn() ? new FootHearing() : null));
+  const myMan = (s: PlaySim, onD: boolean) => cb.current.career?.me ?? (onD ? (s.phase === "ret" ? s.ball.held : s.userDef) : s.ball.held) ?? null;
   // Leaving the field stops the crowd.
   useEffect(() => () => crowdBed(false), []);
   const readyFor = useRef(0);
@@ -514,6 +531,8 @@ export function PlayField({
   /** A corner on his receiver, the ball on its way to him: swat, pick or hit. */
   const [theirBall, setTheirBall] = useState(false);
   const theirRef = useRef(false);
+  /** Which play on the ball this one asks for, settled as it leaves the hand (sim.ooAsks). */
+  const [asks, setAsks] = useState(0);
   /** That throw went to a man who was open: the catch is his, a timed tap only adds a clean catch on the run. */
   const [airOpen, setAirOpen] = useState(false);
   const airRef = useRef(false);
@@ -667,6 +686,8 @@ export function PlayField({
         }
       }
       const frameEvents = s.events.splice(0);
+      const o0 = stage.current;
+      ears?.frame(s, myMan(s, onD), dt, { seen: o0 ? (x, y, z) => { const p = o0.project(x, y, z); return p[3] ? [p[0], p[1]] : null; } : undefined, w: view.current.w, feet: o0?.feetOf(myMan(s, onD)) ?? -1, paused: held || replayAt.current !== null });
       if (frameEvents.some((e) => e === "motion" || e === "set" || e === "audible" || e === "shift")) cb.current.onLine?.();
       for (const e of frameEvents) {
         // On defense the screen moves you to the play: the ball's in the air, or somebody just got it.
@@ -740,7 +761,8 @@ export function PlayField({
           }
         }
         bits.current.on(e, s, kit);
-        react(e, s, onD, cb.current.buzz);
+        if (ears) ears.event(e, s, onD, myMan(s, onD));
+        react(e, s, onD, cb.current.buzz, ears ? none : plain, ears ? () => undefined : crowdBed);
       }
       stage.current?.events(s, s.arc ? frameEvents.map(stageWord) : frameEvents);
       // The ball is up: show CATCH, with a ring that closes as it comes down (press as the ring meets the button).
@@ -760,10 +782,13 @@ export function PlayField({
         if (n.mode === "rush" && s.tellNow !== tellRef.current) setTell((tellRef.current = s.tellNow));
       }
       const theirs = onD && s.phase === "air" && inDuel(s) && s.oo!.guard;
-      if (theirs !== theirRef.current) setTheirBall((theirRef.current = theirs));
+      if (theirs !== theirRef.current) {
+        setTheirBall((theirRef.current = theirs));
+        if (theirs) setAsks(s.ooAsks);
+      }
       if (up !== airRef.current) {
         setAirNow((airRef.current = up));
-        if (up) setAirOpen(s.catchIsOpen);
+        if (up) setAirOpen(s.catchIsOpen), setAsks(s.ooAsks);
       }
       if ((up || (s.arc && onD && s.phase === "air")) && s.ball.air && catchRing.current) {
         const left = Math.max(0, s.ball.air.dur - s.ball.air.t);
@@ -1316,12 +1341,12 @@ export function PlayField({
       )}
       {replaying && <div className="pointer-events-none absolute right-3 top-[120px] z-20 rounded bg-destructive px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-destructive-foreground">Replay</div>}
       {side === "d" && phase === "live" && <div className="pointer-events-none absolute inset-y-0 right-0 z-[5] w-1/2 border-l border-dashed border-foreground/15" />}
+      {inDuel(sim) && (phase === "live" || airNow || theirBall) && <DuelHint n={duels.current} air={airNow || theirBall} asks={asks} guard={!!sim?.oo?.guard} how={!sim?.oo?.stance.up ? "off" : sim.oo.stance.side ? "side" : "square"} />}
       <div ref={deck} className="pointer-events-none absolute inset-x-0 bottom-0 z-10 select-none px-2.5 pb-[calc(0.6rem+var(--safe-bottom,0px))]" style={{ touchAction: "none", paddingLeft: "calc(0.625rem + var(--side-l, 0px))", paddingRight: "calc(0.625rem + var(--side-r, 0px))" }}>
         {phase === "pre" && !calling && !covered && !locked && (arcNow.heat >= 10 || arcNow.lit) && meter}
         {inDuel(sim) && (phase === "live" || airNow || theirBall) ? (
           <div className="flex items-end justify-between">
             {pad}
-            <DuelHint n={duels.current} air={airNow || theirBall} guard={!!sim?.oo?.guard} how={!sim?.oo?.stance.up ? "off" : sim.oo.stance.side ? "side" : "square"} />
           </div>
         ) : arc && !(career && padMode && arcNow.mode !== "tackle") && (phase === "live" || phase === "run") && arcNow.mode && arcNow.mode !== "pass" ? (
           <div className="flex items-end justify-between">

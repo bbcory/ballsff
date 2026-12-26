@@ -1,0 +1,738 @@
+/**
+ * The arcade games' sounds, made from what makes them: a struck thing rings in a few short, uneven tones, starts with a
+ * scrape or a slap, and is never twice the same. A crowd is many separate voices and many separate pairs of hands.
+ * Nothing here knows about the phone or the game: a name, a rate and a random go in, a stretch of sound comes out. So the
+ * same code plays in the app (mix.ts) and is written to files to be looked at and listened to (scripts/sound/render.ts).
+ *
+ * A phone's speaker gives next to nothing under about 250 Hz. What has to be heard is put at 250 to 4000.
+ */
+export type Rand = () => number;
+/** Sound per second: enough for everything here (nothing is above 11 kHz), and half the memory of a phone's own rate. */
+export const RATE = 24000;
+
+const between = (r: Rand, a: number, b: number) => a + (b - a) * r();
+/** A little off, up or down. */
+const near = (r: Rand, v: number, by: number) => v * (1 + (r() * 2 - 1) * by);
+const len = (s: number) => new Float32Array(Math.round(s * RATE));
+
+/** One tone of a struck body: starts within `rise` seconds, gone (60 dB down) after `gone`. */
+function ring(
+  o: Float32Array,
+  at: number,
+  f: number,
+  gone: number,
+  amp: number,
+  rise = 0.0012,
+  bend = 0,
+) {
+  const n0 = Math.max(0, Math.round(at * RATE));
+  const k = Math.exp(-6.91 / (gone * RATE));
+  const up = Math.max(1, Math.round(rise * RATE));
+  let env = amp;
+  let ph = 0;
+  for (let n = n0, i = 0; n < o.length && env > 1e-4; n++, i++) {
+    ph += (2 * Math.PI * f * (1 + bend * Math.exp(-i / (0.012 * RATE)))) / RATE;
+    o[n]! += Math.sin(ph) * env * (i < up ? 0.5 - 0.5 * Math.cos((Math.PI * i) / up) : 1);
+    env *= k;
+  }
+}
+
+/** A band filter that is stepped sample by sample (two poles, unity at its middle). */
+class Band {
+  private a1 = 0;
+  private a2 = 0;
+  private g = 0;
+  private x1 = 0;
+  private x2 = 0;
+  private y1 = 0;
+  private y2 = 0;
+  constructor(f: number, q: number) {
+    this.set(f, q);
+  }
+  set(f: number, q: number) {
+    const w = (2 * Math.PI * Math.min(f, RATE * 0.46)) / RATE;
+    const al = Math.sin(w) / (2 * q);
+    this.g = al / (1 + al);
+    this.a1 = (-2 * Math.cos(w)) / (1 + al);
+    this.a2 = (1 - al) / (1 + al);
+  }
+  run(x: number) {
+    const y = this.g * (x - this.x2) - this.a1 * this.y1 - this.a2 * this.y2;
+    this.x2 = this.x1;
+    this.x1 = x;
+    this.y2 = this.y1;
+    this.y1 = y;
+    return y;
+  }
+}
+
+/** A rush of air, cloth or a scrape: noise in a band that may slide, up fast or slow and away again. */
+function rush(
+  o: Float32Array,
+  r: Rand,
+  at: number,
+  T: number,
+  f0: number,
+  f1: number,
+  q: number,
+  amp: number,
+  rise = 0.15,
+  fall = 2,
+) {
+  const n0 = Math.max(0, Math.round(at * RATE));
+  const N = Math.round(T * RATE);
+  const b = new Band(f0, q);
+  const boost = Math.sqrt(q) * 2.2;
+  for (let i = 0; i < N && n0 + i < o.length; i++) {
+    const u = i / N;
+    if (!(i & 15)) b.set(f0 * Math.pow(f1 / f0, u), q);
+    const e =
+      u < rise ? Math.sin((Math.PI / 2) * (u / rise)) : Math.pow(1 - (u - rise) / (1 - rise), fall);
+    o[n0 + i]! += b.run(r() * 2 - 1) * e * amp * boost;
+  }
+}
+
+/** A slap or crack: a few thousandths of a second of noise. */
+const slap = (o: Float32Array, r: Rand, at: number, ms: number, f: number, amp: number, q = 0.7) =>
+  rush(o, r, at, ms / 1000, f, f * 0.7, q, amp, 0.06, 3);
+
+/** A leather ball on something. `hard` 0 to 1. The ball's own air rings at about 940 Hz whatever it lands on: that is the "pong" in it. */
+function ball(
+  o: Float32Array,
+  r: Rand,
+  at: number,
+  hard: number,
+  on: "wood" | "stone" | "sand",
+  amp = 1,
+) {
+  const size = near(r, 1, 0.025);
+  const bright = 0.45 + 0.55 * hard;
+  const rise = 0.0035 - 0.0022 * hard;
+  if (on === "sand") {
+    ring(o, at, 190 * size, 0.06, 0.8 * amp, 0.004);
+    rush(o, r, at, 0.09, 900, 500, 0.6, 0.35 * amp, 0.05, 2.5);
+    return;
+  }
+  // The floor: boards give, a street doesn't.
+  const floor =
+    on === "wood"
+      ? ([
+          [132, 0.08, 0.4],
+          [216, 0.09, 0.62],
+          [324, 0.085, 0.9],
+          [478, 0.065, 0.68],
+          [702, 0.045, 0.36],
+        ] as const)
+      : ([
+          [150, 0.05, 0.3],
+          [276, 0.055, 0.75],
+          [428, 0.045, 0.68],
+          [745, 0.03, 0.42],
+        ] as const);
+  for (const [f, gone, a] of floor)
+    ring(
+      o,
+      at,
+      near(r, f, 0.05),
+      near(r, gone, 0.15),
+      near(r, a, 0.2) * amp * (f > 300 ? bright : 1),
+      rise,
+      0.05,
+    );
+  ring(
+    o,
+    at,
+    942 * size,
+    near(r, on === "wood" ? 0.13 : 0.16, 0.15),
+    (on === "wood" ? 0.26 : 0.34) * bright * amp,
+    rise,
+  );
+  ring(o, at, 1715 * size, 0.06, 0.07 * bright * amp, rise);
+  slap(
+    o,
+    r,
+    at,
+    on === "wood" ? 7 : 10,
+    on === "wood" ? 2100 : 3000,
+    (on === "wood" ? 0.2 : 0.34) * bright * amp,
+  );
+}
+
+/** The hoop: a steel ring on a spring. Its tones don't fit each other, which is why it clanks and doesn't sing. */
+function iron(o: Float32Array, r: Rand, at: number, hard: number, amp = 1) {
+  const k = near(r, 1, 0.03);
+  for (const [f, gone, a] of [
+    [286, 0.16, 0.6],
+    [447, 0.24, 0.8],
+    [731, 0.3, 0.62],
+    [1093, 0.26, 0.42],
+    [1618, 0.2, 0.3],
+    [2290, 0.13, 0.18],
+    [3170, 0.08, 0.1],
+  ] as const)
+    ring(
+      o,
+      at,
+      near(r, f * k, 0.012),
+      near(r, gone, 0.25),
+      near(r, a, 0.35) * amp * (f > 900 ? 0.4 + 0.6 * hard : 1),
+      0.0016,
+    );
+  slap(o, r, at, 6, 2400, 0.22 * amp * hard);
+}
+/** The backboard: thick glass in a padded frame, a dull knock. */
+function board(o: Float32Array, r: Rand, at: number, amp = 1) {
+  for (const [f, gone, a] of [
+    [172, 0.12, 0.7],
+    [263, 0.12, 0.9],
+    [401, 0.09, 0.7],
+    [628, 0.06, 0.4],
+    [958, 0.05, 0.2],
+  ] as const)
+    ring(o, at, near(r, f, 0.04), near(r, gone, 0.2), near(r, a, 0.25) * amp, 0.002);
+  slap(o, r, at, 6, 1500, 0.16 * amp);
+}
+/** Cord: a long soft "shh" with the strands snapping back in it. */
+function cord(o: Float32Array, r: Rand, at: number, amp = 1) {
+  rush(o, r, at, near(r, 0.2, 0.15), 2700, 4300, 0.75, 0.6 * amp, 0.22, 1.7);
+  rush(o, r, at + 0.03, near(r, 0.24, 0.15), 1300, 900, 0.9, 0.34 * amp, 0.2, 2);
+  for (let i = 0; i < 9; i++)
+    slap(
+      o,
+      r,
+      at + 0.02 + r() * 0.16,
+      4 + r() * 6,
+      between(r, 1700, 4600),
+      between(r, 0.1, 0.32) * amp,
+      1.4,
+    );
+}
+/** Football pads: hard plastic shells over foam. `hard` 0 to 1. */
+function pads(o: Float32Array, r: Rand, at: number, hard: number, amp = 1) {
+  const clacks = 1 + Math.round(hard * 2 + r());
+  for (let i = 0; i < clacks; i++) {
+    const t = at + (i ? between(r, 0.006, 0.05) : 0);
+    const a = amp * (i ? between(r, 0.3, 0.6) : 1);
+    for (const [f, gone, g] of [
+      [216, 0.07, 0.5],
+      [345, 0.065, 0.9],
+      [570, 0.05, 0.8],
+      [905, 0.034, 0.55],
+      [1420, 0.024, 0.36],
+    ] as const)
+      ring(
+        o,
+        t,
+        near(r, f, 0.09),
+        near(r, gone, 0.25),
+        near(r, g, 0.3) * a * (f > 500 ? 0.35 + 0.65 * hard : 1),
+        0.0015,
+        0.06,
+      );
+    slap(o, r, t, 9, near(r, 1700, 0.2), (0.25 + 0.4 * hard) * a);
+  }
+}
+/** Cleats, cloth and a man on the grass. */
+const grass = (o: Float32Array, r: Rand, at: number, T: number, amp: number) => (
+  rush(o, r, at, T, near(r, 1500, 0.15), 800, 0.55, amp, 0.12, 1.8),
+  rush(o, r, at, T * 0.7, near(r, 3400, 0.15), 2400, 0.8, amp * 0.35, 0.1, 2.2)
+);
+/** A man landing: soft and wide, no tone to it. */
+function body(o: Float32Array, r: Rand, at: number, amp = 1) {
+  for (const [f, gone, a] of [
+    [120, 0.09, 0.4],
+    [198, 0.09, 0.8],
+    [292, 0.08, 0.9],
+    [440, 0.05, 0.5],
+  ] as const)
+    ring(o, at, near(r, f, 0.1), near(r, gone, 0.2), near(r, a, 0.25) * amp, 0.005, 0.1);
+  rush(o, r, at, 0.06, 700, 400, 0.6, 0.3 * amp, 0.1, 2.5);
+}
+
+/** The mouth's shapes: where a voice is loud. */
+const MOUTH = {
+  ah: [760, 1220, 2600],
+  oh: [500, 880, 2500],
+  oo: [350, 780, 2300],
+  eh: [560, 1750, 2550],
+} as const;
+type Mouth = keyof typeof MOUTH;
+/**
+ * One person in the stands. `line` = how high he is at the start, the middle and the end. Written round the end of the
+ * stretch when `loop` (so the murmur has no seam).
+ */
+function voice(
+  o: Float32Array,
+  r: Rand,
+  at: number,
+  T: number,
+  line: readonly [number, number, number],
+  from: Mouth,
+  to: Mouth,
+  amp: number,
+  loop = false,
+) {
+  const n0 = Math.round(at * RATE);
+  const N = Math.round(T * RATE);
+  const own = near(r, 1, 0.1);
+  const fs = [0, 1, 2].map((k) => new Band(MOUTH[from][k]! * own, 5 + k * 2));
+  let ph = r();
+  let soft = 0;
+  let wob = 0;
+  const vib = between(r, 4.2, 6.4);
+  for (let i = 0; i < N; i++) {
+    const n = n0 + i;
+    if (!loop && n >= o.length) break;
+    const u = i / N;
+    if (!(i & 31)) {
+      for (let k = 0; k < 3; k++)
+        fs[k]!.set((MOUTH[from][k]! + (MOUTH[to][k]! - MOUTH[from][k]!) * u) * own, 5 + k * 2);
+      wob = wob * 0.96 + (r() - 0.5) * 0.012;
+    }
+    const f =
+      (u < 0.4
+        ? line[0] + (line[1] - line[0]) * (u / 0.4)
+        : line[1] + (line[2] - line[1]) * ((u - 0.4) / 0.6)) *
+      (1 + wob + 0.012 * Math.sin((2 * Math.PI * vib * i) / RATE));
+    ph += f / RATE;
+    if (ph >= 1) ph -= 1;
+    // (A throat: a buzz with the edge taken off it, and some breath.)
+    soft += ((ph * 2 - 1) * 0.8 + (r() - 0.5) * 0.35 - soft) * 0.42;
+    const e = Math.min(1, u / 0.12) * Math.min(1, (1 - u) / 0.35);
+    o[loop ? n % o.length : n]! +=
+      (fs[0]!.run(soft) + fs[1]!.run(soft) * 0.62 + fs[2]!.run(soft) * 0.3) * e * e * amp;
+  }
+}
+/** One pair of hands. */
+function clap(o: Float32Array, r: Rand, at: number, amp: number, loop = false) {
+  const n0 = Math.round(at * RATE);
+  const f = between(r, 750, 2100);
+  const [a, b] = [new Band(f, 1.5), new Band(f * 2.3, 1.2)];
+  const N = Math.round(0.022 * RATE);
+  for (let i = 0; i < N; i++) {
+    const n = n0 + i;
+    if (!loop && n >= o.length) break;
+    const x = (r() * 2 - 1) * Math.exp(-i / (0.0035 * RATE));
+    o[loop ? n % o.length : n]! += (a.run(x) + b.run(x) * 0.5) * amp * 2.4;
+  }
+}
+
+/** A sound in the making: every `yield` is a place to stop and let the game draw a frame. */
+type Making = Generator<void, Float32Array, void>;
+type Maker = (r: Rand) => Making;
+const whole = (T: number, f: (o: Float32Array, r: Rand) => void): Maker =>
+  function* (r) {
+    const o = len(T);
+    f(o, r);
+    yield;
+    return o;
+  };
+
+interface Crowd {
+  T: number;
+  people: number;
+  /** Seconds over which they come in, and how long each goes on. */
+  over: number;
+  hold: readonly [number, number];
+  /** How high (a man's; a third of them are an octave-less-a-bit up), as three points. */
+  line: readonly [number, number, number];
+  mouth: readonly (readonly [Mouth, Mouth])[];
+  /** Pairs of hands, and claps a second each. */
+  hands?: number;
+}
+const crowd = (c: Crowd): Maker =>
+  function* (r) {
+    const o = len(c.T);
+    for (let i = 0; i < c.people; i++) {
+      const up = r() < 0.38 ? between(r, 1.5, 1.85) : between(r, 0.8, 1.2);
+      const [a, b] = c.mouth[Math.floor(r() * c.mouth.length)]!;
+      // (Far more of them are far away than near.)
+      voice(
+        o,
+        r,
+        Math.pow(r(), 1.4) * c.over,
+        Math.min(c.T * 0.96, between(r, ...c.hold)),
+        [c.line[0] * up, c.line[1] * up, c.line[2] * up],
+        a,
+        b,
+        0.25 + 0.75 * Math.pow(r(), 3),
+      );
+      yield;
+    }
+    for (let i = 0; i < (c.hands ?? 0); i++) {
+      const every = between(r, 0.17, 0.27);
+      const loud = 0.12 + 0.6 * Math.pow(r(), 4);
+      const stop = c.T * between(r, 0.55, 0.95);
+      for (let t = between(r, 0.1, 0.55); t < stop; t += near(r, every, 0.09))
+        clap(o, r, t, loud * Math.min(1, (stop - t) / 0.7));
+      if (i % 4 === 3) yield;
+    }
+    // Nobody stops all at once.
+    const N = Math.round(0.4 * RATE);
+    for (let i = 0; i < N; i++) o[o.length - 1 - i]! *= i / N;
+    return o;
+  };
+/** People talking, no word of it to be made out: goes round without a seam. */
+const murmur = (T: number, people: number): Maker =>
+  function* (r) {
+    const o = len(T);
+    for (let i = 0; i < people; i++) {
+      const base = r() < 0.4 ? between(r, 175, 240) : between(r, 95, 145);
+      const loud = 0.2 + 0.8 * Math.pow(r(), 2.5);
+      const M = Object.keys(MOUTH) as Mouth[];
+      for (let t = r() * 0.8; t < T - 0.1;) {
+        // A few syllables, then a breath.
+        for (let k = 2 + Math.floor(r() * 7); k > 0 && t < T - 0.1; k--) {
+          const d = between(r, 0.1, 0.26);
+          const f = near(r, base, 0.14);
+          voice(
+            o,
+            r,
+            t,
+            d * 1.2,
+            [f, f * 1.05, f * 0.93],
+            M[Math.floor(r() * 4)]!,
+            M[Math.floor(r() * 4)]!,
+            loud,
+            true,
+          );
+          t += d;
+          yield;
+        }
+        t += between(r, 0.25, 1.5);
+      }
+    }
+    return o;
+  };
+
+/** Everything the two games can sound like. How many different takes there are of each: `TAKES`. */
+export const MAKERS = {
+  // ── basketball ──
+  woodHard: whole(0.22, (o, r) => ball(o, r, 0.001, 1, "wood")),
+  woodSoft: whole(0.2, (o, r) => ball(o, r, 0.001, 0.25, "wood")),
+  stoneHard: whole(0.2, (o, r) => ball(o, r, 0.001, 1, "stone")),
+  stoneSoft: whole(0.18, (o, r) => ball(o, r, 0.001, 0.25, "stone")),
+  /** A cross-over: quick and low, one hand slapping it on. */
+  woodCross: whole(
+    0.22,
+    (o, r) => (slap(o, r, 0.001, 9, 1300, 0.3), ball(o, r, 0.045, 0.9, "wood")),
+  ),
+  stoneCross: whole(
+    0.2,
+    (o, r) => (slap(o, r, 0.001, 9, 1300, 0.3), ball(o, r, 0.045, 0.9, "stone")),
+  ),
+  hands: whole(0.12, (o, r) => {
+    ring(o, 0.001, near(r, 330, 0.08), 0.045, 0.6, 0.002);
+    ring(o, 0.001, near(r, 940, 0.03), 0.05, 0.16, 0.002);
+    slap(o, r, 0.001, 14, near(r, 1250, 0.12), 0.6);
+  }),
+  swish: whole(0.34, (o, r) => cord(o, r, 0.004)),
+  rimNet: whole(0.6, (o, r) => (iron(o, r, 0.001, 0.35, 0.5), cord(o, r, near(r, 0.1, 0.2), 0.8))),
+  rim: whole(
+    0.5,
+    (o, r) => (
+      iron(o, r, 0.001, 0.8),
+      ring(o, 0.001, 940, 0.09, 0.25),
+      r() < 0.4 && iron(o, r, between(r, 0.12, 0.2), 0.4, 0.45)
+    ),
+  ),
+  glass: whole(0.3, (o, r) => (board(o, r, 0.001), ring(o, 0.001, 940, 0.09, 0.2))),
+  /** The hoop pulled down on its spring and let go, the ball through it. */
+  dunk: whole(0.8, (o, r) => {
+    iron(o, r, 0.001, 1, 0.9);
+    board(o, r, 0.004, 0.7);
+    slap(o, r, 0.001, 16, 1200, 0.5);
+    cord(o, r, 0.05, 0.45);
+    // (The spring: a few smaller knocks as it shakes itself still.)
+    for (let i = 0, t = near(r, 0.16, 0.12); i < 4; i++, t += near(r, 0.085, 0.12))
+      iron(o, r, t, 0.3, 0.36 * Math.pow(0.6, i));
+  }),
+  /** Rubber catching on a clean floor: it sticks and lets go some two thousand times a second. */
+  squeak: whole(0.16, (o, r) => {
+    const T = between(r, 0.05, 0.12);
+    const N = Math.round(T * RATE);
+    const [f0, f1] = [between(r, 2100, 2900), between(r, 0.86, 1.22)];
+    let ph = 0;
+    let shake = 0;
+    for (let i = 0; i < N; i++) {
+      const u = i / N;
+      if (!(i & 15)) shake = shake * 0.7 + (r() - 0.5) * 0.05;
+      ph += (f0 * Math.pow(f1, u) * (1 + shake)) / RATE;
+      const e = Math.min(1, u / 0.18) * Math.pow(1 - u, 0.8) * (0.75 + 0.25 * r());
+      const p = 2 * Math.PI * ph;
+      o[i]! += (Math.sin(p) + 0.42 * Math.sin(2 * p + 0.6) + 0.18 * Math.sin(3 * p)) * e * 0.5;
+    }
+    rush(o, r, 0, T, 3600, 3000, 0.9, 0.16, 0.2, 1.5);
+  }),
+  shoe: whole(
+    0.1,
+    (o, r) => (
+      ring(o, 0.001, near(r, 240, 0.12), 0.05, 0.7, 0.003),
+      ring(o, 0.001, near(r, 390, 0.12), 0.035, 0.45, 0.003),
+      slap(o, r, 0.001, 12, 1100, 0.3)
+    ),
+  ),
+  /** A man on the boards. */
+  fallWood: whole(
+    0.4,
+    (o, r) => (
+      body(o, r, 0.002),
+      ring(o, 0.002, 318, 0.12, 0.4),
+      body(o, r, near(r, 0.11, 0.2), 0.5),
+      rush(o, r, 0.1, 0.2, 2400, 1500, 0.8, 0.12)
+    ),
+  ),
+  /** The table's horn: a low reed, on and off like a switch. */
+  horn: whole(1.05, (o, r) => {
+    const T = 0.85;
+    const f = near(r, 277, 0.004);
+    for (let i = 0; i < T * RATE; i++) {
+      const t = i / RATE;
+      const e = Math.min(1, t / 0.012) * Math.min(1, (T - t) / 0.05);
+      let x = 0;
+      for (let k = 1; k <= 9; k++)
+        x +=
+          (Math.sin(2 * Math.PI * f * k * t) +
+            0.7 * Math.sin(2 * Math.PI * f * 1.006 * k * t + k)) *
+          [0.5, 0.8, 1, 0.75, 0.5, 0.36, 0.22, 0.13, 0.08][k - 1]!;
+      o[i]! += x * e * 0.2;
+    }
+  }),
+  /** A knuckle on wood: the last seconds of a clock, a meter stopped. */
+  tap: whole(
+    0.08,
+    (o, r) => (
+      ring(o, 0.001, near(r, 640, 0.03), 0.04, 0.7),
+      ring(o, 0.001, near(r, 1010, 0.03), 0.028, 0.4),
+      slap(o, r, 0.001, 5, 1500, 0.2)
+    ),
+  ),
+  // ── football ──
+  padsSoft: whole(0.2, (o, r) => pads(o, r, 0.001, 0.15)),
+  pads: whole(0.24, (o, r) => pads(o, r, 0.001, 0.55)),
+  padsHard: whole(0.34, (o, r) => (pads(o, r, 0.001, 1), body(o, r, 0.008, 0.6))),
+  /** The two lines meeting: a handful of hits within a third of a second. */
+  line: whole(0.6, (o, r) => {
+    for (let i = 0; i < 7; i++)
+      pads(o, r, Math.pow(r(), 0.8) * 0.34, between(r, 0.1, 0.55), between(r, 0.25, 0.8));
+    grass(o, r, 0.02, 0.4, 0.14);
+  }),
+  turf: whole(0.4, (o, r) => (body(o, r, 0.002), grass(o, r, 0.01, near(r, 0.26, 0.2), 0.3))),
+  /** The same on a parking lot: no grass under him, his pads scrape. */
+  fallStone: whole(
+    0.4,
+    (o, r) => (
+      body(o, r, 0.002),
+      pads(o, r, 0.004, 0.3, 0.4),
+      rush(o, r, 0.03, 0.22, 2600, 1600, 0.7, 0.2, 0.1, 1.6)
+    ),
+  ),
+  scuff: whole(0.2, (o, r) => grass(o, r, 0.002, near(r, 0.13, 0.25), 0.7)),
+  cleat: whole(
+    0.1,
+    (o, r) => (
+      ring(o, 0.001, near(r, 230, 0.15), 0.035, 0.5, 0.004),
+      grass(o, r, 0.001, 0.06, 0.4)
+    ),
+  ),
+  leather: whole(0.14, (o, r) => {
+    ring(o, 0.001, near(r, 290, 0.08), 0.04, 0.6, 0.0015);
+    ring(o, 0.001, near(r, 620, 0.06), 0.03, 0.35, 0.0015);
+    slap(o, r, 0.001, 12, near(r, 1700, 0.12), 0.8);
+  }),
+  ballTurf: whole(
+    0.2,
+    (o, r) => (
+      ring(o, 0.001, near(r, 255, 0.08), 0.06, 0.8, 0.003),
+      ring(o, 0.001, near(r, 520, 0.08), 0.04, 0.4, 0.003),
+      grass(o, r, 0.002, 0.08, 0.25)
+    ),
+  ),
+  kick: whole(
+    0.25,
+    (o, r) => (
+      ring(o, 0.001, near(r, 235, 0.04), 0.08, 0.6, 0.002, 0.25),
+      ring(o, 0.001, near(r, 455, 0.05), 0.07, 0.85, 0.002, 0.15),
+      ring(o, 0.001, near(r, 800, 0.05), 0.04, 0.4),
+      slap(o, r, 0.001, 12, 1500, 0.55)
+    ),
+  ),
+  /** A referee's whistle with a pea in it: one tone chopped by the pea going round, and a lot of breath. Short. */
+  whistle: whole(0.42, (o, r) => {
+    const T = near(r, 0.26, 0.12);
+    const N = Math.round(T * RATE);
+    const f = near(r, 2780, 0.02);
+    const pea = near(r, 37, 0.1);
+    const air = new Band(f, 2.2);
+    let ph = 0;
+    for (let i = 0; i < N; i++) {
+      const t = i / RATE;
+      const u = i / N;
+      const turn = 0.5 + 0.5 * Math.sin(2 * Math.PI * pea * t * (0.85 + 0.3 * u));
+      // (It starts under the note and drops off it: a breath, not a switch.)
+      ph +=
+        (f *
+          (1 - 0.05 * Math.exp(-t / 0.012) - 0.03 * Math.max(0, (u - 0.8) / 0.2)) *
+          (1 + 0.012 * turn)) /
+        RATE;
+      const e = Math.min(1, t / 0.02) * Math.min(1, (1 - u) / 0.25);
+      const p = 2 * Math.PI * ph;
+      o[i]! +=
+        ((Math.sin(p) + 0.12 * Math.sin(2 * p)) * (0.35 + 0.65 * turn) * 0.6 +
+          air.run(r() * 2 - 1) * 1.5) *
+        e;
+    }
+  }),
+  // ── people ──
+  handclap: whole(0.05, (o, r) => clap(o, r, 0.001, 1)),
+  cheer: crowd({
+    T: 1.7,
+    people: 26,
+    over: 0.3,
+    hold: [0.6, 1.3],
+    line: [205, 270, 215],
+    mouth: [
+      ["ah", "ah"],
+      ["eh", "ah"],
+      ["oh", "oh"],
+    ],
+    hands: 26,
+  }),
+  roar: crowd({
+    T: 3,
+    people: 44,
+    over: 0.5,
+    hold: [1.1, 2.4],
+    line: [220, 320, 235],
+    mouth: [
+      ["ah", "ah"],
+      ["eh", "ah"],
+      ["ah", "oh"],
+    ],
+    hands: 34,
+  }),
+  groan: crowd({
+    T: 1.4,
+    people: 24,
+    over: 0.2,
+    hold: [0.7, 1.1],
+    line: [190, 175, 118],
+    mouth: [
+      ["ah", "oh"],
+      ["oh", "oo"],
+    ],
+  }),
+  ooh: crowd({
+    T: 1.5,
+    people: 26,
+    over: 0.22,
+    hold: [0.7, 1.2],
+    line: [165, 225, 150],
+    mouth: [
+      ["oo", "oh"],
+      ["oh", "oo"],
+    ],
+  }),
+  /** The few at a street court's fence. */
+  fence: crowd({
+    T: 1.5,
+    people: 7,
+    over: 0.3,
+    hold: [0.4, 1],
+    line: [200, 290, 210],
+    mouth: [
+      ["ah", "ah"],
+      ["oh", "oh"],
+      ["eh", "ah"],
+    ],
+    hands: 5,
+  }),
+  fenceOoh: crowd({
+    T: 1.4,
+    people: 8,
+    over: 0.2,
+    hold: [0.6, 1.1],
+    line: [165, 235, 150],
+    mouth: [
+      ["oo", "oh"],
+      ["oh", "oo"],
+    ],
+  }),
+  murmur: murmur(4.5, 18),
+} satisfies Record<string, Maker>;
+export type SoundId = keyof typeof MAKERS;
+/** Different takes of each. */
+export const TAKES: Record<SoundId, number> = {
+  woodHard: 5,
+  woodSoft: 5,
+  stoneHard: 5,
+  stoneSoft: 5,
+  woodCross: 3,
+  stoneCross: 3,
+  hands: 4,
+  swish: 3,
+  rimNet: 3,
+  rim: 4,
+  glass: 2,
+  dunk: 3,
+  squeak: 6,
+  shoe: 5,
+  fallWood: 2,
+  horn: 1,
+  tap: 2,
+  padsSoft: 4,
+  pads: 5,
+  padsHard: 4,
+  line: 3,
+  turf: 4,
+  fallStone: 3,
+  scuff: 4,
+  cleat: 5,
+  leather: 3,
+  ballTurf: 3,
+  kick: 2,
+  whistle: 3,
+  handclap: 3,
+  cheer: 2,
+  roar: 2,
+  groan: 2,
+  ooh: 2,
+  fence: 3,
+  fenceOoh: 2,
+  murmur: 1,
+};
+
+/** Brought to one height, so that a volume means the same for every sound: its loudest is `PEAK`. */
+export const PEAK = 0.9;
+export function level(o: Float32Array): Float32Array {
+  let top = 0;
+  for (const v of o) top = Math.max(top, Math.abs(v));
+  if (top > 0) for (let i = 0; i < o.length; i++) o[i]! *= PEAK / top;
+  return o;
+}
+
+/** A small repeatable random: the same take is the same sound every time it is made. */
+export function dice(seed: number): Rand {
+  let s = (seed * 2654435761) >>> 0 || 1;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+/** One take, a bit at a time (it finishes with the sound). */
+export function* making(id: SoundId, take: number): Making {
+  let h = 7;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return level(yield* MAKERS[id](dice(h + take * 7919)));
+}
+/** One take, all at once. */
+export function make(id: SoundId, take = 0): Float32Array {
+  const g = making(id, take);
+  for (;;) {
+    const s = g.next();
+    if (s.done) return s.value;
+  }
+}

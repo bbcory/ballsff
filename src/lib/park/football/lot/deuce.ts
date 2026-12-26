@@ -6,6 +6,7 @@
  * and then throws it away, or is sacked first: the down is lost. It never goes to somebody else for free.
  * (No dice here: the same down always goes the same way.)
  */
+import { duelWon } from "@/lib/career/nfl/engine/down";
 import { CALL_LASTS, type Ent, type PlaySim } from "@/lib/rebuild/play/sim";
 
 export const DEUCE = {
@@ -37,9 +38,8 @@ export function deuceThrows(sim: PlaySim, me: Ent) {
   // (the same rule career's passer has). He is given until DEUCE.duel to win it; then it is the ball to fight for, or away.
   const oo = sim.oo?.me === me.id ? sim.oo : null;
   if (oo) {
-    const won = sim.t < oo.won || (oo.line?.says === "by" && sim.t > 1.75 && sim.t < 2.4 && !oo.last);
-    const broke = !!oo.last && oo.last.says === "open" && sim.t - oo.last.at > 0.16;
-    if (sim.t > 0.9 && won && (p >= (broke ? DEUCE.fight : DEUCE.open) || (sim.rings[me.id] ?? 0) === 2)) return void sim.throwTo(me.id, 0.2, [0, 0], me.y > 17 ? "lob" : me.y > 5 ? "touch" : "bullet");
+    // (When he has won is career's own rule, one function for both.)
+    if (duelWon(sim)) return void sim.throwTo(me.id, 0.2, [0, 0], me.y > 17 ? "lob" : me.y > 5 ? "touch" : "bullet");
     if (sim.t < DEUCE.duel && sim.pressure < DEUCE.rushed) return;
     return p >= DEUCE.fight ? ball() : void sim.throwAway();
   }

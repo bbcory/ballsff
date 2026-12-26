@@ -113,6 +113,9 @@ export class ParkWords {
       .filter(
         (k) =>
           k !== this.seat &&
+          // (A seat nobody has is the computer's from the start: not somebody gone.)
+          !!this.names[k] &&
+          this.names[k] !== "Computer" &&
           s.here[k] === false &&
           (this.out.has(k) || now - this.began > WORDS.late),
       );
