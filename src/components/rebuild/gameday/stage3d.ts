@@ -2866,7 +2866,8 @@ export class Stage {
     if (m && /^ad(Side|Back)$/.test(r.doing) && m.down < 0.45 && r.through > 0.4) r.rise(true, e, 1.6);
     // (These first, before all the other packs: his very first ball is caught with them. Asked again only if it could not be had.)
     for (const p of AIR_PACKS) void want(p);
-    if (!m || !has("auUp", "nfl")) return;
+    if (!m) return void this.airMen.get(e.id)?.away(r, w.t);
+    if (!has("auUp", "nfl")) return;
     let man = this.airMen.get(e.id);
     if (!man) this.airMen.set(e.id, (man = new AirMan(e.id, strHash(e.id) % 4)));
     // The other man, if he is up there too.

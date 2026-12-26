@@ -61,6 +61,15 @@ export class PairMan {
     this.key = "";
   }
 
+  /** He isn't in it any more (another corner has the next ball): what he was in is played to its end, and then he is free of it. */
+  away(r: Played, now: number) {
+    const p = this.plan;
+    this.key = "";
+    if (!p?.on || r.doing !== p.id) return void (this.plan = null);
+    const f = p.press === null ? p.at + (now - p.t) * 30 : frameAt(p.t - now, p.t - p.press, p.id, p.lands - p.t);
+    if (r.frame(Math.max(0, f))) (this.plan = null), r.quit();
+  }
+
   /** Once a picture. `foe` = the other man, if there is one near. `bring` = has the rules move him. True: he is in one of these. */
   step(r: Played, m: Man, foe: Man | null, now: number, bring?: (dx: number, dy: number) => void): boolean {
     this.choose(m, foe, now, bring);
@@ -105,7 +114,13 @@ export class PairMan {
     // (A catch on his feet is a catch, a defender's too: air-men.ts.)
     if (id?.startsWith("ct")) this.last.unshift(id);
     if (!id || id.startsWith("ct")) return void (this.plan = this.plan?.on && c.stance === "jump" ? this.plan : null);
-    const up = c.stance === "jump", was = this.plan, same = was?.on && was.id === id && was.flip === (mine ?? alone)!.flip;
+    const up = c.stance === "jump", was = this.plan;
+    if (was?.on && up && was.press !== null) {
+      // Settled anew while he is up there. The same end for him: he goes on with what he has begun. And with hardly any time left nobody begins something else.
+      const got = (x: string) => /^(twOver|twBack|dfPick)/.test(x), late = c.t - now < 0.08;
+      if (late || (!mine && !was.two && got(was.id) === got(id)) || (mine && was.two && was.id === id)) return void (this.plan = { ...was, key, t: c.t, lands: c.lands ?? was.lands });
+    }
+    const same = was?.on && was.id === id && was.flip === (mine ?? alone)!.flip;
     this.plan = { key, id, flip: (mine ?? alone)!.flip, two: !!mine, t: c.t, press: up ? (c.press ?? c.at) : null, lands: c.lands ?? c.t + (DOWN - CONTACT) / 30, at: alone?.frame ?? CONTACT, on: !!same };
     if (!bring || this.brought === c.n) return;
     this.brought = c.n;

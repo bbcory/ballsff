@@ -6,7 +6,7 @@ const ask = (stance: AskedD["stance"], ends: AskedD["ends"], ahead: number, righ
 describe("what a defender makes of a ball", () => {
   it("a hand that is there anyway: every one of them is found for a ball where its own hand is", () => {
     for (const [id, m] of Object.entries(DEFENDS)) {
-      const c = ask(m.feet === "grass" ? "stand" : m.feet, m.end, ...m.at, { hands: m.one ? "right" : "both", foe: m.behind ? { id: "wr", far: 1, hands: true, up: true } : null });
+      const c = ask(m.feet === "grass" ? "stand" : m.feet, m.end, ...m.at, { hands: m.one ? "right" : "both", foe: m.behind ? ({ id: "wr", far: 1, hands: true, up: true } as AskedD["foe"]) : null });
       expect(defends(c).some((x) => x.id === id && Math.hypot(x.left.ahead, x.left.right, x.left.up) < 0.01), id).toBe(true);
     }
   });
