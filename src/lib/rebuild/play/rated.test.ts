@@ -10,18 +10,18 @@ import { blankBuild } from "@/lib/career/math";
 import type { CareerPlayer } from "@/lib/career/contract";
 import { CareerSession } from "@/lib/career/nfl/engine/session";
 import { tables } from "@/lib/career/nfl/engine/tables";
-import { BAT, CARRY, CHASE, HANDS, HOLD, KEYED, RATED, RESPECT, ROUTE, RUSH, STACKED, TACKLE } from "./rated";
+import { BAT, CARRY, CHASE, FEET, HANDS, HOLD, KEYED, RATED, RESPECT, ROUTE, RUSH, SHADOWED, STACKED, TACKLE } from "./rated";
 import { laneAfter, laneHold } from "./sight";
 import { botStep, PlaySim } from "./sim";
 
 const save = newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")) as RebuildPack, 6, 0, 3);
 const L = [6, 20, 11].map((t) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t)));
-const KEYS: AttrKey[] = ["spd", "acc", "agi", "str", "awr", "pur", "prp", "prf", "rsh", "tak", "zon", "bsk", "vis", "elu", "pow", "yac", "bsc", "cth", "cit", "rte", "pbk", "rbk"];
+const KEYS: AttrKey[] = ["spd", "acc", "agi", "str", "awr", "pur", "prp", "prf", "rsh", "tak", "zon", "bsk", "vis", "elu", "pow", "yac", "bsc", "cth", "cit", "rte", "pbk", "rbk", "rel"];
 const at = (v: number): Player => ({ ...L[0]!.QB, ovr: v, a: Object.fromEntries(KEYS.map((k) => [k, v])) }) as Player;
 
 describe("career ratings in the arcade game", () => {
   it("add nothing at 60 or under, and grow from there", () => {
-    for (const f of [RUSH.drive, RUSH.bull, RUSH.past, RUSH.shed, RUSH.forgive, RUSH.again, RUSH.burst, RUSH.jump, RUSH.fix, CHASE, TACKLE.again, TACKLE.reach, TACKLE.stop, BAT.odds, RESPECT.pass, RESPECT.run, CARRY.first, CARRY.shake, CARRY.truck, CARRY.through, CARRY.fall, CARRY.arms, CARRY.burst, CARRY.next, CARRY.string, CARRY.sees, CARRY.fix, CARRY.loose, (p: Player) => HOLD.flat(p, true), (p: Player) => HOLD.flat(p, false), CARRY.turn, CARRY.keeps, HANDS.hard, HANDS.crowd, ROUTE, HOLD.pass, HOLD.run, KEYED, STACKED]) {
+    for (const f of [RUSH.drive, RUSH.bull, RUSH.past, RUSH.shed, RUSH.forgive, RUSH.again, RUSH.burst, RUSH.jump, RUSH.fix, CHASE, TACKLE.again, TACKLE.reach, TACKLE.stop, BAT.odds, RESPECT.pass, RESPECT.run, CARRY.first, CARRY.shake, CARRY.truck, CARRY.through, CARRY.fall, CARRY.arms, CARRY.burst, CARRY.next, CARRY.string, CARRY.sees, CARRY.fix, CARRY.turns, FEET.release, FEET.off, FEET.out, FEET.keep, SHADOWED.cut, SHADOWED.ball, SHADOWED.after, CARRY.loose, (p: Player) => HOLD.flat(p, true), (p: Player) => HOLD.flat(p, false), CARRY.turn, CARRY.keeps, HANDS.hard, HANDS.crowd, ROUTE, HOLD.pass, HOLD.run, KEYED, STACKED]) {
       expect([f(at(45)), f(at(60))]).toEqual([0, 0]);
       expect(f(at(88))).toBeGreaterThan(f(at(68)));
       expect(f(at(68))).toBeGreaterThan(0);

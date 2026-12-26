@@ -17,7 +17,7 @@ import { keyOn, runThreat } from "./ai";
 import { catchLook, SECURE } from "./catch-look";
 import { ARC, BALL_MORE, BEATS, EARN, FIRE, GRACE_MAX, HIT_MAX, heatAfter, SHAPE, type ArcadeStart, type How, type Move } from "./arcade";
 import { koOf, koWord, trucked, type KoMan } from "./ko";
-import { BAT, CARRY, CHASE, HANDS, HOLD, KEYED, RESPECT, ROUTE, RUSH, STACKED, TACKLE } from "./rated";
+import { BAT, CARRY, CHASE, FEET, HANDS, HOLD, KEYED, RESPECT, ROUTE, RUSH, SHADOWED, STACKED, TACKLE } from "./rated";
 import { LANE_ENDS, laneAfter, LaneFinder, laneHold, type Lane } from "./sight";
 import { abilityOf, type Ability } from "./stars";
 
@@ -1005,11 +1005,12 @@ export class PlaySim {
     if (hit && (!mv || (fits === 0 && how === "low"))) p = Math.max(p, 0.95);
     if (own) {
       p += KEYED(own);
+      if (!mv) p -= CARRY.turns(own);
       if (mv && fits > 0) p -= (mv.kind === "power" ? CARRY.truck(own) : mv.kind === "hurdle" ? 0 : CARRY.shake(own)) * mv.worth;
       if (held || how === "side") p -= CARRY.arms(own);
       // The first man to get to him on this run.
       p -= this.met ? CARRY.next(own) : CARRY.first(own);
-      if (end.kind === "pass") p -= CARRY.loose(own);
+      if (end.kind === "pass") p += SHADOWED.after(own) - CARRY.loose(own);
       this.met = true;
     }
     const stripping = me && this.stripT > 0 && !hit;
@@ -1193,7 +1194,7 @@ export class PlaySim {
       const r = this.byId.get(d.man);
       if (!r || !this.routeOf(r) || dist(d.x, d.y, r.x, r.y) > 4.5) continue;
       const edge = A(r.p, "rel", 68) * 0.7 + A(r.p, "acc", 70) * 0.3 - (A(d.p, "prs", 68) * 0.7 + A(d.p, "str", 62) * 0.3);
-      const x = edge * BREAK.perPoint + this.o.rng.normal() * BREAK.noise + this.ease * 0.3 + (r.ab === "route" ? 0.3 : 0) - (d.ab === "lockdown" ? 0.4 : 0) + this.pk(r, "release") - this.pk(d, "press");
+      const x = edge * BREAK.perPoint + this.o.rng.normal() * BREAK.noise + this.ease * 0.3 + (r.ab === "route" ? 0.3 : 0) - (d.ab === "lockdown" ? 0.4 : 0) + this.pk(r, "release") - this.pk(d, "press") + (this.mine(r) ? FEET.release(r.p) : 0);
       if (x > 1) this.fire(r, "release");
       else if (x < -1) this.fire(d, "press");
       if (x > 1) {
@@ -1240,6 +1241,8 @@ export class PlaySim {
   /** The blocker going back (his bull), until when and how fast; and how long he has a rusher's first steps. */
   private drive = { until: -1, v: 0 };
   private burstTo = -1;
+  /** And how long he is still quicker than usual out of his cut. */
+  private outTo = -1;
   /** Somebody has got to him already on this run. */
   private met = false;
   /** He has had his one go at this throw. */
@@ -1357,7 +1360,9 @@ export class PlaySim {
       return;
     }
     // He plants: how much speed he carries through it is his agility and his feet.
-    const keep = clamp(0.5 + (A(e.p, "agi", 70) - 70) * 0.012 + (A(e.p, "rte", 65) - 65) * 0.006, 0.35, 0.92);
+    const own = this.mine(e);
+    const keep = clamp(0.5 + (A(e.p, "agi", 70) - 70) * 0.012 + (A(e.p, "rte", 65) - 65) * 0.006 + (own ? FEET.keep(own) : 0), 0.35, own ? 0.97 : 0.92);
+    if (own) this.outTo = this.t + FEET.outFor;
     const sharp = clamp((1 - cos) / 1.2, 0, 1);
     const v = Math.hypot(e.vx, e.vy) * (1 - sharp * (1 - keep));
     [e.vx, e.vy] = [ux * v, uy * v];
@@ -2305,7 +2310,7 @@ export class PlaySim {
   private battle(e: Ent, d: Ent, turn: number, sx: number, sy: number, cutUp: number) {
     const edge = A(e.p, "rte", 65) * 0.6 + A(e.p, "agi", 70) * 0.25 + A(e.p, "acc", 70) * 0.15 - (A(d.p, "man", 65) * 0.65 + A(d.p, "agi", 70) * 0.2 + A(d.p, "awr", 68) * 0.15);
     // A corner who jumped the last break is leaning the wrong way for the next one: that's the double move.
-    const x = edge * BREAK.perPoint + this.o.rng.normal() * BREAK.noise + (turn - 0.6) * 0.5 + this.ease * 0.3 + (e.ab === "route" ? 0.45 : 0) - (d.ab === "lockdown" ? 0.45 : 0) + (d.jumpT > 0 ? 1.3 : 0) - (e.role === this.o.play.read ? this.keyed * 0.6 : this.known * ARC.known.route) + cutUp + this.pk(e, "route") - this.pk(d, "cover") + (this.mine(e) ? ROUTE(e.p) : 0);
+    const x = edge * BREAK.perPoint + this.o.rng.normal() * BREAK.noise + (turn - 0.6) * 0.5 + this.ease * 0.3 + (e.ab === "route" ? 0.45 : 0) - (d.ab === "lockdown" ? 0.45 : 0) + (d.jumpT > 0 ? 1.3 : 0) - (e.role === this.o.play.read ? this.keyed * 0.6 : this.known * ARC.known.route) + cutUp + this.pk(e, "route") - this.pk(d, "cover") + (this.mine(e) ? ROUTE(e.p) - SHADOWED.cut(e.p) : 0);
     d.jumpT = 0;
     let beat = 0;
     if (x > BREAK.big) beat = 0.55 + Math.min(0.25, (x - BREAK.big) * 0.25);
@@ -3241,7 +3246,7 @@ export class PlaySim {
       if (this.arc) sp *= 1 - Math.min(4, Math.max(0, this.moveHeat - 1)) * ARC.legs;
       if (this.arc) sp *= this.boostT > 0 ? 1.12 : this.hopT > 0 ? 0.94 : 1;
       const own = this.mine(carrier);
-      if (own) sp *= 1 + (this.runT < CARRY.burstFor ? CARRY.burst(own) : 0) + (kind === "pass" && this.runT < CARRY.turnFor ? CARRY.turn(own) : 0);
+      if (own) sp *= 1 + Math.max(this.runT < CARRY.burstFor ? CARRY.burst(own) : 0, kind === "pass" && this.runT < CARRY.turnFor ? CARRY.turn(own) : 0);
       // With the ball he cuts harder than he does running a route: agility is how sharp.
       carrier.accel = (15 + (A(carrier.p, "acc", 65) - 60) * 0.3) * clamp(1.25 + (A(carrier.p, "agi", 70) - 60) * 0.05, 1.1, 3.2);
       const diving = this.diveT > 0;
@@ -3424,7 +3429,8 @@ export class PlaySim {
     if (idle) return false;
     if (e.slow > 0 && this.ownFeet) e.slow -= dt;
     // Jammed at the line, his feet are the corner's for a moment.
-    const sp = e.top * Math.min(1, Math.hypot(dx, dy)) * (this.ownFeet && e.slow > 0 ? 0.45 : 1);
+    const own = !car ? this.mine(e) : null;
+    const sp = e.top * Math.min(1, Math.hypot(dx, dy)) * (this.ownFeet && e.slow > 0 ? 0.45 : 1) * (own ? 1 + (this.t < this.outTo ? FEET.out(own) : this.t < FEET.offFor ? FEET.off(own) : 0) : 1);
     this.go(e, clamp(e.x + dx * 6, 0.6, FIELD_W - 0.6), Math.min(e.y + dy * 6, 109 - this.o.los), sp, dt);
     e.pose = "run";
     e.done = false;
@@ -3613,7 +3619,7 @@ export class PlaySim {
     const cov = (d.man === r.id ? A(d.p, "man", 65) * 0.75 + A(d.p, "zon", 65) * 0.25 : A(d.p, "zon", 65) * 0.75 + A(d.p, "man", 65) * 0.25) + (d.ab === "lockdown" ? 6 : 0);
     const jump = kind === "bullet" ? 0 : ((r.p.ht || 73) - (d.p.ht || 72)) * 0.012 + (r.ab === "jump" ? 0.1 : 0);
     const own = this.mine(r);
-    if (own) p += HANDS.hard(own) + HANDS.crowd(own);
+    if (own) p += HANDS.hard(own) + HANDS.crowd(own) - SHADOWED.ball(own);
     p -= tight * clamp((deep ? 0.36 : 0.26) + pos * 0.3 + (cov - 80) * 0.011 - (A(r.p, "cit", 68) - 80) * (deep ? 0.01 : 0.011) - jump, 0.03, 0.9);
     // Deep: a ball that hangs is harder with anyone near; a defender on top of the route (not chasing it) makes it a
     // jump ball into his chest; a second defender arriving is a bracket.

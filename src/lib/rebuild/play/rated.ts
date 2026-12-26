@@ -9,7 +9,7 @@ import type { AttrKey, Player } from "../types";
  * The positions this has been measured and balanced for. A receiver runs with the ball as a back does, so without this he would have half of it, and be
  * far too good. A position goes in when it is finished. (The script that measures them adds the one it is working on.)
  */
-export const RATED = new Set<string>(["EDGE", "RB"]);
+export const RATED = new Set<string>(["EDGE", "RB", "WR", "TE"]);
 
 /** Points over 60, each worth `k`. */
 export const up = (p: Player, key: AttrKey, k: number) => Math.max(0, (p.a[key] ?? 60) - 60) * k;
@@ -72,6 +72,8 @@ export const CARRY = {
   sees: (p: Player) => up(p, "awr", 0.014),
   /** The wrong move for how a man comes, and he notices in time: how often it becomes the right one (Awareness). */
   fix: (p: Player) => Math.min(0.75, up(p, "awr", 0.021)),
+  /** No move at all, and he still turns his shoulder away from a man he saw coming (Awareness). */
+  turns: (p: Player) => up(p, "awr", 0.0045),
   /** Turned upfield with a catch: the speed he keeps, and gets, for his first steps (After the catch). */
   turn: (p: Player) => up(p, "yac", 0.0065),
   turnFor: 1.3,
@@ -86,10 +88,23 @@ export const HANDS = {
   hard: (p: Player) => up(p, "cth", 0.0065),
   crowd: (p: Player) => up(p, "cit", 0.006),
 };
+/** Running a route with his own feet. */
+export const FEET = {
+  /** Against a corner up on him at the snap; and his first steps off the line whoever is there: speed over his own, for this long (Release). */
+  release: (p: Player) => up(p, "rel", 0.05),
+  off: (p: Player) => up(p, "rel", 0.0045),
+  offFor: 0.8,
+  /** Out of a cut: speed over his own, for this long (Acceleration), and how much of it he never loses in it (Agility). */
+  out: (p: Player) => up(p, "acc", 0.005),
+  outFor: 0.7,
+  keep: (p: Player) => up(p, "agi", 0.008),
+};
+/** The corner knows him as well: every break is that much harder to win, every catch with a man on him, and the first yards after it. */
+export const SHADOWED = { cut: (p: Player) => known(p) ** 2 * 1.5, ball: (p: Player) => known(p) ** 2 * 0.2, after: (p: Player) => known(p) ** 2 * 0.14 };
 /** A break won by more (Route running), and seconds longer on a man he blocks (Pass blocking, Run blocking). */
-export const ROUTE = (p: Player) => up(p, "rte", 0.028);
+export const ROUTE = (p: Player) => up(p, "rte", 0.045);
 /** `flat`: how often a man he gets to in time goes on his back there and then. */
-export const HOLD = { pass: (p: Player) => up(p, "pbk", 0.05), run: (p: Player) => up(p, "rbk", 0.035), flat: (p: Player, pass: boolean) => up(p, pass ? "pbk" : "rbk", pass ? 0.022 : 0.012) };
+export const HOLD = { pass: (p: Player) => up(p, "pbk", 0.05), run: (p: Player) => up(p, "rbk", 0.035), flat: (p: Player, pass: boolean) => up(p, pass ? "pbk" : "rbk", pass ? 0.022 : 0.009) };
 /** The defense knows who has it: tackles on a good one are surer, by this at most, so that all of it together stays about where it was. */
 export const KEYED = (p: Player) => known(p) ** 2 * 0.56;
 /** And the front gets off its blocks that much sooner when he is the one running (a share of the time they hold). */
