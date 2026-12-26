@@ -40,7 +40,7 @@ export function PieChart({ slices, cut, lead, label, numbers, className }: { sli
         </g>
       ))}
       {parts.map(({ s, to }) => {
-        const [x, y] = pt(to, 48);
+        const [x, y] = pt(to, lead ? 48 : 41);
         return <line key={s.k} x1="50" y1="50" x2={x} y2={y} className="cr-pie-cut" />;
       })}
       {numbers &&

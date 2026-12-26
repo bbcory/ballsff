@@ -84,6 +84,8 @@ export function toGame(p: CareerPlayer, outfit = "home"): PPlayer {
   const now: Ratings = { ...p.now, [FEEL]: feelOf(p.now, p.age) };
   const cx: CareerExt = { f: fineFrom(now), b: badgesOn(p) };
   const gear = p.gear[outfit] ?? p.gear["home"];
+  // Made in the open builder: every rating he paid for is something he feels (play/ratings.ts). Nobody made before it.
+  if (p.open) cx.feel = true;
   if (gear) cx.gear = gear;
   const c = carried(TABLES[p.pos as HoopsPos], p);
   if (c) {

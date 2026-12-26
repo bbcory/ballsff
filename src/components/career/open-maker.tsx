@@ -10,7 +10,7 @@ import { push } from "@/lib/career/build";
 import { maxPoints } from "@/lib/career/badge-points";
 import { fillRest } from "@/lib/career/math";
 import { pieOf, ranked } from "@/lib/career/pie";
-import { BOTTOM, limitsMoved, openBest, openBody, openMax, openOverall, openPie, openSet, pointsLeft, openStyles, pieFrom, skillsOf, sliceFactor, takeovers, twoOf, type Open } from "@/lib/career/open";
+import { BOTTOM, limitsMoved, openBest, openBody, openMax, openOverall, openPie, openSet, pointsLeft, tapDown, tapUp, openStyles, pieFrom, skillsOf, sliceFactor, takeovers, takeoversFor, twoOf, type Open } from "@/lib/career/open";
 import { changes, measured, type Change } from "@/lib/career/felt";
 import { openName } from "@/lib/career/open-names";
 import { doesWhat, gemsOf, marksOf, moveSlots, nextBuy, nextMark } from "@/lib/career/open-view";
@@ -234,6 +234,22 @@ const Row = memo(function Row({ table: t, engine, build: b, k, tint, left, onSet
   const buys = nextBuy(t, b, k);
   /** A gem he tapped: which one it is. */
   const [gem, setGem] = useState<number | null>(null);
+  /** His taps on plus and minus, so that the other one takes the last tap back exactly. */
+  const taps = useRef<{ from: number; to: number }[]>([]);
+  const tap = (up: boolean) => {
+    haptic("light");
+    setGem(null);
+    const last = taps.current.at(-1);
+    if (last && last.to === v && last.from < v !== up) {
+      taps.current.pop();
+      return onSet(k, last.from);
+    }
+    const to = up ? tapUp(t, b, k) : tapDown(t, b, k);
+    if (to === v) return;
+    if (last?.to !== v) taps.current = [];
+    taps.current.push({ from: v, to });
+    onSet(k, to);
+  };
   const also = next ? Object.entries(next.also)[0] : undefined;
   const does = doesWhat(t, k);
   return (
@@ -243,7 +259,7 @@ const Row = memo(function Row({ table: t, engine, build: b, k, tint, left, onSet
         <small>{does}</small>
       </p>
       <div className="cr-op-slide">
-        <button type="button" aria-label={`${name} down one`} disabled={v <= BOTTOM} onClick={() => (haptic("light"), setGem(null), onSet(k, v - Math.max(1, buys.now || 1)))}>
+        <button type="button" aria-label={`${name} down one`} disabled={v <= BOTTOM} onClick={() => tap(false)}>
           <Minus aria-hidden />
         </button>
         <span className="cr-op-track">
@@ -267,7 +283,7 @@ const Row = memo(function Row({ table: t, engine, build: b, k, tint, left, onSet
             }}
           />
         </span>
-        <button type="button" aria-label={`${name}: one point more`} disabled={v >= max || left < 1} onClick={() => (haptic("light"), setGem(null), onSet(k, v + buys.now))}>
+        <button type="button" aria-label={`${name}: one point more`} disabled={v >= max || left < 1} onClick={() => tap(true)}>
           <Plus aria-hidden />
         </button>
       </div>
@@ -454,6 +470,8 @@ const Shift = ({ change: c }: { change: Change }) => (
 
 // ---------------------------------------------------------------- compare: beside who he could have been
 
+/** A name with a word too wide for the big letters. */
+const long = (name: string) => (name.split(/[\s-]/).some((w) => w.length > 10) ? "1" : undefined);
 export interface Other {
   name: string;
   build: Build;
@@ -476,9 +494,15 @@ export function CompareStep({ table: t, build: b, who, colors, others, foot }: S
         <PieChart slices={t.pies.skill} cut={pieFrom(t, x.ceil, x.pie).skill} label="His skills" />
       </p>
       <Figure player={{ ...who, body: x.body }} colors={colors} className="cr-op-card-man" />
-      <h3>{openName(t, x).name}</h3>
+      <h3 data-long={long(openName(t, x).name)}>{openName(t, x).name}</h3>
     </div>
   );
+  // Not measured at his position yet: his ratings side by side, and no numbers from games.
+  const plain = useMemo(() => {
+    if (measured(t)) return [];
+    const l = Object.keys(b.ceil).filter((k) => t.attrName[k]).map((k) => ({ k, from: o.build.ceil[k] ?? BOTTOM, to: b.ceil[k] ?? BOTTOM })).filter((x) => x.from !== x.to).sort((x, y) => Math.abs(y.to - y.from) - Math.abs(x.to - x.from));
+    return [...l.filter((x) => x.to > x.from).slice(0, 2), ...l.filter((x) => x.to < x.from).slice(0, 2)];
+  }, [t, o.build, b]);
   return (
     <div className="cr-mk" data-step="open" data-at="compare" data-tall="1">
       <div className="cr-mk-stand cr-op-pair">
@@ -486,7 +510,7 @@ export function CompareStep({ table: t, build: b, who, colors, others, foot }: S
         {card("Now", b, true)}
       </div>
       <div className="cr-mk-side">
-        <p className="cr-op-why">The biggest differences in how he'll play.</p>
+        <p className="cr-op-why">{measured(t) ? "The biggest differences in how he'll play." : "The biggest differences in his ratings."}</p>
         {others.length > 1 && (
           <div className="cr-op-ticks" data-n="2" role="radiogroup" aria-label="Compare him with">
             {others.map((x, i) => (
@@ -504,8 +528,13 @@ export function CompareStep({ table: t, build: b, who, colors, others, foot }: S
               </div>
             ))
           ) : (
-            measured(t) && <p className="cr-op-why">You'd hardly tell them apart in a game. Go back and make him different.</p>
+            !plain.length && <p className="cr-op-why">You'd hardly tell them apart in a game. Go back and make him different.</p>
           )}
+          {plain.map((x) => (
+            <div key={x.k} className="cr-op-diff">
+              <Shift change={{ label: t.attrName[x.k]!, from: String(x.from), to: String(x.to), good: x.to > x.from, size: 1 }} />
+            </div>
+          ))}
         </div>
       </div>
       <div className="cr-mk-foot">{foot}</div>
@@ -559,7 +588,7 @@ export function MovesStep({ table: t, engine, build: b, who, colors, picked, onP
 // ---------------------------------------------------------------- takeovers: two, any his ratings open
 
 export function TakeoverStep({ table: t, build: b, who, colors, picked, onPick, foot }: StepProps & { picked: string[]; onPick: (ids: string[]) => void; foot: ReactNode }) {
-  const all = useMemo(() => takeovers(t, b.ceil), [t, b.ceil]);
+  const all = useMemo(() => takeoversFor(t, b), [t, b]);
   const first = useMemo(() => takeovers(t, t.start(b, 17)), [t, b]);
   const two = twoOf(all, picked, true);
   /** Which of the two a tap changes. */
@@ -658,7 +687,7 @@ export function TakeoverStep({ table: t, build: b, who, colors, picked, onPick, 
 // ---------------------------------------------------------------- finished
 
 export function DoneStep({ table: t, engine, sport, build: b, who, colors, picked, foot }: StepProps & { picked: string[]; foot: ReactNode }) {
-  const two = twoOf(takeovers(t, b.ceil), picked, true);
+  const two = twoOf(takeoversFor(t, b), picked, true);
   // What he became, not only what he set out to be: his pies made things cheap, his points decided.
   const became = useMemo(() => pieFrom(t, b.ceil, b.pie), [t, b.ceil, b.pie]);
   const [main, second] = skillsOf(t, b.ceil, b.pie);
@@ -675,7 +704,12 @@ export function DoneStep({ table: t, engine, sport, build: b, who, colors, picke
     [engine.badges, b],
   );
   const s = Object.keys(b.ceil).filter((k) => t.pies.skill.some((x) => x.attrs.includes(k)) && t.attrName[k]).sort((x, y) => b.ceil[y]! - b.ceil[x]!);
-  const say = (l: string[]) => `${l.slice(0, -1).map((k) => low(t.attrName[k]!)).join(", ")} and ${low(t.attrName[l.at(-1)!]!)}`;
+  // The best of his main skill first: that is who he is.
+  // Only what is really good: 75 and up.
+  const good = s.filter((k) => b.ceil[k]! >= 75);
+  const lead = good.find((k) => main!.slice.attrs.includes(k));
+  const great = (lead ? [lead, ...good.filter((k) => k !== lead)] : good).slice(0, 3);
+  const say = (l: string[]) => l.length < 2 ? low(t.attrName[l[0]!]!) : `${l.slice(0, -1).map((k) => low(t.attrName[k]!)).join(", ")} and ${low(t.attrName[l.at(-1)!]!)}`;
   return (
     <div className="cr-mk" data-step="open" data-at="done" data-tall="1">
       <div className="cr-mk-stand">
@@ -687,7 +721,7 @@ export function DoneStep({ table: t, engine, sport, build: b, who, colors, picke
           <small>
             Starts at {openOverall(t, t.start(b, 17))}, can become {openOverall(t, b.ceil)}
           </small>
-          <h2>
+          <h2 data-long={long(name)}>
             {name.split(" ").map((w, i) => (
               <Fragment key={i}>
                 {i > 0 && " "}
@@ -710,7 +744,13 @@ export function DoneStep({ table: t, engine, sport, build: b, who, colors, picke
             <PieChart slices={t.pies.body} cut={became.body} label="His body" />
           </div>
           <p className="cr-mk-sides">
-            <b>Great at</b> {say(s.slice(0, 3))}. <b>Gives up</b> {say(s.slice(-2))}.
+            {great.length ? (
+              <>
+                <b>Great at</b> {say(great)}. <b>Gives up</b> {say(s.slice(-2))}.
+              </>
+            ) : (
+              "Not great at anything yet. Go back and use his points."
+            )}
           </p>
           <div className="cr-op-two">
             {two.map((x, n) => (

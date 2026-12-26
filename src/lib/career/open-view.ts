@@ -5,7 +5,7 @@
 import type { AnimSet, BadgeDef, Build, BuilderTable, CareerPos, EngineKit, Ratings } from "./contract";
 import { RARITIES } from "./contract";
 import { canHave } from "./math";
-import { BOTTOM, onePoint, openMax, openSet } from "./open";
+import { BOTTOM, onePoint, openMax, openSet, pointsLeft, tapUp } from "./open";
 
 /** What each rating does in a game, in a few plain words. */
 const DOES: Record<string, string> = {
@@ -65,7 +65,12 @@ export function gemsOf(t: BuilderTable, kit: Parts, b: Build, k: string): { name
   return d ? { name: d.name, tiers: d.tiers.map((x) => x.need[k]!) } : null;
 }
 /** What one point buys here, and what it would buy without his pies. */
-export const nextBuy = (t: BuilderTable, b: Build, k: string): { now: number; usual: number } => ({ now: onePoint(t, b, k), usual: onePoint(t, { ...b, pie: EVEN }, k, EVEN) });
+export const nextBuy = (t: BuilderTable, b: Build, k: string): { now: number; usual: number } => {
+  const [mine, usual] = [onePoint(t, b, k), onePoint(t, { ...b, pie: EVEN }, k, EVEN)];
+  // (What the next tap really does; what it would be without his pies is that much more or less.)
+  const now = pointsLeft(t, b) > 0 ? Math.max(1, tapUp(t, b, k) - (b.ceil[k] ?? BOTTOM)) : mine;
+  return { now, usual: Math.max(1, now + usual - mine) };
+};
 const EVEN = { skill: {}, body: {}, open: true as const };
 /** How far this rating could go right now: his body, his points and the builder's top. */
 export const reachable = (t: BuilderTable, b: Build, k: string): number => openSet(t, b, k, openMax(t, b.body, k)).ceil[k]!;

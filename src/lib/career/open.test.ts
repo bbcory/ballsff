@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { makeRng } from "@/lib/games/rng";
-import type { Body, BuilderTable, Ratings } from "./contract";
+import type { Body, BuilderTable, CareerPlayer, Ratings } from "./contract";
 import { TABLES } from "./nba/engine/tables";
 import { tables } from "./nfl/engine/tables";
 import { pieOf } from "./pie";
-import { alwaysOn, BOTTOM, costOf, limitsMoved, openBest, openBody, openLeft, openMax, openOverall, onePoint, openPie, openSet, openStyles, overallFor, pointsLeft, skillsOf, pieFrom, priceOf, rolesOf, scratch, spendFor, takeovers } from "./open";
+import { alwaysOn, BOTTOM, costOf, limitsMoved, openBest, openBody, openLeft, openMax, openOverall, chosen, onePoint, openPie, openRest, tapDown, tapUp, openSet, openStyles, overallFor, pointsLeft, skillsOf, pieFrom, priceOf, rolesOf, scratch, spendFor, takeovers } from "./open";
 import { openName } from "./open-names";
 import { fillRest } from "./math";
+import { toGame } from "./nba/engine/player";
 import { animsOn } from "./nba/engine/anims";
 
 const ALL = [...Object.values(TABLES), ...Object.values(tables())] as BuilderTable[];
@@ -218,5 +219,53 @@ describe("the open builder", () => {
       expect(done.ceil[attrs(t)[2]!]).toBeGreaterThanOrEqual(some.ceil[attrs(t)[2]!]!);
       expect(pointsLeft(t, done), t.pos).toBeLessThanOrEqual(3);
     }
+  });
+
+  it("spending for him keeps the skill he picked the most of as his main one", () => {
+    const lost: string[] = [];
+    for (const t of ALL)
+      for (const cut of t.pies.sets.skill) {
+        const pie = pieOf(t, cut, t.pies.sets.body[0]!);
+        const want = chosen(t, pie);
+        if (!want) continue;
+        // From nothing, and after raising the skill he picked himself.
+        const from = scratch(t, mid(t), pie);
+        const own = openSet(t, from, want.attrs[0]!, 85);
+        for (const b of [from, own]) {
+          const x = openRest(t, b);
+          const [a, c] = skillsOf(t, x.ceil, x.pie);
+          if (a!.slice !== want) lost.push(`${t.pos} ${want.name}: ${a!.slice.name} ${a!.score.toFixed(1)}, ${c!.slice.name} ${c!.score.toFixed(1)}`);
+          expect(openOverall(t, x.ceil), `${t.pos} ${want.name}`).toBeGreaterThanOrEqual(80);
+          for (const k of attrs(t)) expect(x.ceil[k]!).toBeGreaterThanOrEqual(b.ceil[k]!);
+        }
+      }
+    expect(lost).toEqual([]);
+  }, 60_000);
+
+  it("a tap of minus gives a point back and a tap of plus takes one, and the counter shows it", () => {
+    for (const t of ALL) {
+      let b = scratch(t, mid(t), pieOf(t, t.pies.sets.skill[0]!, t.pies.sets.body[0]!));
+      for (const k of attrs(t).slice(0, 6)) for (let i = 0; i < 4; i++) {
+        const had = pointsLeft(t, b);
+        const to = tapUp(t, b, k);
+        const full = to >= openMax(t, b.body, k);
+        b = openSet(t, b, k, to);
+        // Every tap is seen on the counter, unless his size ends it first.
+        if (!full) expect(pointsLeft(t, b), `${t.pos} ${k}`).toBeLessThan(had);
+      }
+      for (const k of attrs(t).slice(0, 6)) {
+        const to = tapDown(t, b, k);
+        expect(to).toBeLessThan(b.ceil[k]!);
+        expect(pointsLeft(t, { ...b, ceil: { ...b.ceil, [k]: to } }), `${t.pos} ${k}`).toBeGreaterThan(pointsLeft(t, b));
+      }
+    }
+  });
+
+  it("only somebody from this builder feels every rating in a game; nobody made before it does", () => {
+    const t = TABLES.SG as BuilderTable;
+    const b = openStyles(t)[0]!.build;
+    const p = { id: "me", first: "A", last: "B", num: "1", pos: "SG", age: 20, body: b.body, ceil: b.ceil, now: b.ceil, pie: b.pie, anims: {}, badges: {}, loadouts: [[]], loadout: 0, gear: {}, look: { skin: "#8d5524", face: {}, hair: {}, beard: {}, shape: {}, tattoos: {} } } as never as CareerPlayer;
+    expect(toGame({ ...p, open: true }).cx!.feel).toBe(true);
+    expect("feel" in toGame(p).cx!).toBe(false);
   });
 });
