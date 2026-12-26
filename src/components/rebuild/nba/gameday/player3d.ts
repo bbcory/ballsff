@@ -2896,6 +2896,10 @@ export class Rig {
   palmAt(h: 0 | 1, out: THREE.Vector3): THREE.Vector3 {
     return this.ath ? this.ath.palm(h, out, _bs).addScaledVector(_bs, CT.ballR) : out.copy(this.root.position).setY(4);
   }
+  /** The middle of his hips, as he is drawn. */
+  hipsAt(out: THREE.Vector3): THREE.Vector3 {
+    return this.ath ? this.ath.bones[BI.hips]!.getWorldPosition(out) : out.copy(this.root.position).setY(this.root.position.y + this.H * 0.5);
+  }
   headAt(out: THREE.Vector3): THREE.Vector3 {
     return this.ath ? this.ath.bones[BI.head]!.getWorldPosition(out) : out.copy(this.root.position).setY(this.root.position.y + this.H * 0.87);
   }
