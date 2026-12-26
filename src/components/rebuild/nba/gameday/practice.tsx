@@ -1312,7 +1312,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
                 {heatBar(0)}
               </div>
               <div className="text-center">
-                <div className="text-[10px] font-semibold leading-none text-muted-foreground">{board.q === 0 ? (board.t === "POINT" ? "GAME" : "FIRST TO") : board.q > 4 ? `OT${board.q > 5 ? board.q - 4 : ""}` : `Q${board.q}`}</div>
+                <div className="text-[10px] font-semibold leading-none text-muted-foreground">{board.q === 0 ? (board.t === "POINT" ? "GAME" : board.t === "WINS" ? "NEXT" : "FIRST TO") : board.q > 4 ? `OT${board.q > 5 ? board.q - 4 : ""}` : `Q${board.q}`}</div>
                 <div className="text-[13px] font-bold leading-tight tabular-nums">{board.t}</div>
               </div>
               <div className="text-center">

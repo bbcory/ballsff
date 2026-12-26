@@ -188,10 +188,11 @@ export function parkWinner(score: readonly [number, number], rules: ParkRules): 
   return score[0] > score[1] ? 0 : 1;
 }
 
-/** The middle of the scoreboard: what it is played to, or "POINT" when the next basket can win it for somebody. */
+/** The middle of the scoreboard: what it is played to, "POINT" when the next basket can win it for somebody, "WINS" (under NEXT) once the next basket wins it for anybody. */
 export function parkBoard(sim: HoopSim): string {
   const r = sim.park!.rules;
   const [to, by] = [r.to ?? PARK.to, r.by ?? PARK.by];
+  if (sim.park!.sudden && sim.phase !== "final") return "WINS";
   const most = r.ones ? 2 : 3;
   const [a, b] = sim.score;
   const can = (x: number, y: number) => x + most >= to && x + most - y >= by;
