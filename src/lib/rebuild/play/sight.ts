@@ -17,8 +17,8 @@ export interface Lane {
 }
 /** Seconds after the snap that he sees it. Never = Infinity. */
 export const laneAfter = (vis: number) => (vis < 62 ? Infinity : Math.max(0.2, 0.35 + (90 - vis) * 0.04));
-/** How much slower the men blocked near his lane get free while he runs there: 0 to 0.45 of the time. */
-export const laneHold = (vis: number) => Math.max(0, Math.min(0.45, (vis - 60) * 0.014));
+/** How much slower the men blocked near his lane get free while he runs there: 0 to 0.3 of the time. */
+export const laneHold = (vis: number) => Math.max(0, Math.min(0.3, (vis - 60) * 0.0095));
 /** Past the first men there is nothing left to set up. */
 export const LANE_ENDS = 7;
 

@@ -24,8 +24,8 @@ const save = newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", 
 
 /** The average of the builds the position offers, at 26. */
 const usual: Ratings = Object.fromEntries(attrs.map((k) => [k, Math.round(t.starters.reduce((s, x) => s + (t.start(x.build, 26)[k] ?? 70), 0) / t.starters.length)]));
-/** With the ball: the move this rating is for. */
-const CARRY: Record<string, Move> = { pow: "power", str: "power", bsc: "power", elu: "juke", agi: "juke", acc: "spin" };
+/** With the ball: the move this rating is for. (Awareness: for somebody who makes the same move whatever comes.) */
+const CARRY: Record<string, Move> = { pow: "power", str: "power", bsc: "power", elu: "juke", agi: "juke", acc: "spin", awr: "juke" };
 /** A passer: how far downfield he likes to throw. */
 const DEPTH: Record<string, [number, number]> = { ths: [-9, 9], thm: [9, 18], thd: [18, 70], thp: [16, 70] };
 function thumb(d: CareerDown, k: string, rng: Rng) {
@@ -45,7 +45,8 @@ function thumb(d: CareerDown, k: string, rng: Rng) {
   // (A person needs about a quarter of a second to see it change and move his thumb, and doesn't look every time.)
   if (sim.lane !== seen.now) [seen.was, seen.now, seen.at] = [seen.now, sim.lane, sim.t + 0.2 + rng.next() * 0.15 + (rng.next() < 0.25 ? 9 : 0)];
   const lane = sim.t >= seen.at ? seen.now : seen.was;
-  if (d.mine && lane && sim.lane) return void (look && sim.steerDir(Math.sin(lane.a), Math.cos(lane.a)));
+  // (His moves he makes as ever: only where he runs is the lane's.)
+  if (d.mine && lane && sim.lane) return void (cpuCarry(sim), sim.steerDir(Math.sin(lane.a), Math.cos(lane.a)));
   // Through the hole as it was drawn up, and then for the lane.
   if (d.mine && d.job === "skill" && (!sim.o.play.run || me.y > sim.o.play.run.aim[1])) return void cpuCarry(sim);
   if (d.job === "qb" && sim.phase === "live") {
@@ -105,7 +106,7 @@ function game(r: Ratings, k: string, seed: number): Tally {
     const rusher = d.job === "def" && s.rushes(d.me) && s.o.play.kind === "pass";
     let [bk, loose, stun, miss] = [0, 0, 0, 0];
     const down = new Map<string, number>();
-    let [beat, first, hold] = [0, 0, 0];
+    let [beat, first, hold, got] = [0, 0, 0, -1];
     duel.id = "";
     for (let i = 0; i < 2400 && !s.result; i++) {
       if (s.phase === "pre") s.snap(); else thumb(d, k, rng);
@@ -119,6 +120,7 @@ function game(r: Ratings, k: string, seed: number): Tally {
         down.set(e.id, e.stun);
       }
       if (d.me.eng) hold += 1 / 60;
+      if (d.mine && d.job === "skill") { if (got < 0) got = s.t; if (Math.abs(s.t - got - 0.8) < 0.009) add(T, "speed 0.8 s after he has it, mph", v * 2.0455); }
       if (d.job === "def" && s.phase === "run" && d.me.stun > 0.4 && stun <= 0) miss++;
       stun = d.me.stun;
       if (rusher && s.phase === "live") { const m = d.me.mark ? s.byId.get(d.me.mark) : undefined; if (m && !d.me.free) bk = Math.max(bk, -0.6 - m.y); if (d.me.free && !loose) loose = s.t; }
@@ -126,11 +128,12 @@ function game(r: Ratings, k: string, seed: number): Tally {
     const p = d.report(), x = p.result, me = d.me.id;
     g.done(p);
     worth += p.score;
-    if (d.job === "skill" && x.target === me && (x.kind === "run" || x.kind === "pass") && !x.td && x.by) { add(T, "tacklers beaten %", 100 * beat, beat + 1); add(T, "first man missed %", 100 * first); }
+    if (d.job === "skill" && x.target === me && (x.kind === "run" || x.kind === "pass") && !x.td && x.by) { add(T, "tacklers beaten %", 100 * beat, beat + 1); add(T, "first man missed %", 100 * first); add(T, "men beaten after the first, a run", Math.max(0, beat - 1)); }
     if (d.job === "skill" && hold > 0.1) add(T, s.o.play.kind === "run" ? "run block held, seconds" : "pass block held, seconds", hold);
     if (x.target === me && ["pass", "inc", "int"].includes(x.kind) && false) add(T, "caught with a man on him %", x.kind === "pass" ? 100 : 0);
     if (d.job === "def") { const got = x.by === me && ["run", "pass", "fum"].includes(x.kind) ? 1 : 0; if (miss || got) add(T, "tackles he misses %", 100 * miss, miss + got); }
     if (x.by === me && (x.kind === "run" || x.kind === "pass")) add(T, "yards on his tackles", x.yards);
+    if (d.job === "skill") for (const e of new Set(s.events as string[])) if (e.startsWith("pancake:")) add(T, "men he puts on their back a game", 1, 0);
     if (rusher) { add(T, "blocker driven back, yards", bk); add(T, "free of his blocker %", loose ? 100 : 0); add(T, "past him in a second %", loose && loose < 1 ? 100 : 0); if (loose) add(T, "seconds to get free", loose); }
     if (/^Batted/.test(x.note) && x.by === me) add(T, "throws batted a game", 1, 0);
     if (top > 5) add(T, "top speed, mph", top * 2.0455);
@@ -155,10 +158,10 @@ function game(r: Ratings, k: string, seed: number): Tally {
 /** Its own job, in the order it should show. */
 const JOB: Record<string, string[]> = {
   tup: ["pass.pressure a game", "sck a game", "throws caught %"], ths: ["short throws caught %"], thm: ["middle throws caught %"], thd: ["deep throws caught %"], thp: ["deep throws caught %", "yards a throw"], tor: ["pass.move a game", "throws caught %"],
-  vis: ["yards a run", "runs for nothing %", "runs of 10 or more %"], pow: ["tacklers beaten %", "yards a run"], bsc: ["fum a game"], cth: ["throws to him caught %", "rec.tough a game"], rte: ["rec.cut a game", "rec.open a game"], rel: ["rec.open a game", "rec.cut a game"], cit: ["rec.tough a game", "throws to him caught %"], yac: ["yards after the catch"], pbk: ["pass block held, seconds", "blk.pass a game", "sck a game"], rbk: ["run block held, seconds", "blk.run a game"],
+  vis: ["yards a run", "runs for nothing %", "runs of 10 or more %"], pow: ["tacklers beaten %", "yards a run"], bsc: ["fum a game"], cth: ["throws to him caught %", "rec.tough a game"], rte: ["rec.shook a game", "rec.open a game"], rel: ["rec.open a game", "rec.cut a game"], cit: ["rec.tough a game", "throws to him caught %"], yac: ["yards after the catch"], pbk: ["men he puts on their back a game", "pass block held, seconds", "blk.pass a game", "sck a game"], rbk: ["run block held, seconds", "blk.run a game"],
   pur: ["tkl a game"], prf: ["seconds to get free", "free of his blocker %", "def.pressure a game", "sack a game"], prp: ["blocker driven back, yards", "free of his blocker %", "def.pressure a game", "sack a game"], rsh: ["tkl a game", "tfl a game", "def.tackle a game"], tak: ["tackles he misses %", "yards on his tackles", "tkl a game", "tfl a game", "def.tackle a game"], zon: [...(pos === "EDGE" ? ["throws batted a game"] : []), "def.jumped a game", "pd a game", "dint a game"], man: ["def.blanket a game", "pd a game"], bsk: ["dint a game", "pd a game", "throws batted a game"], bli: ["def.pressure a game", "sack a game"], prs: ["def.jam a game", "def.blanket a game"],
-  awr: pos === "EDGE" ? ["rush.move a game", "right moves %", "free of his blocker %", "def.pressure a game"] : pos === "QB" ? ["qb.read a game", "throws caught %", "sck a game"] : ["tacklers beaten %", "tkl a game", "rec.open a game", "pd a game"], elu: pos === "QB" ? ["qb.scramble a game", "yards a scramble", "sck a game"] : ["first man missed %", "tacklers beaten %", "yards after the catch"],
-  spd: ["top speed, mph"], acc: [...(pos === "EDGE" ? ["past him in a second %"] : []), "yards a run", "rec.cut a game", "def.pressure a game", "yards a scramble"], agi: [...(pos === "EDGE" ? ["rush.move a game", "free of his blocker %"] : []), "tacklers beaten %", "move.ankles a game", "rec.cut a game", "def.blanket a game"], str: [...(pos === "EDGE" ? ["blocker driven back, yards"] : []), "tacklers beaten %", "run.broken a game", "rush.move a game", "blk.run a game", "tkl a game"],
+  awr: pos === "EDGE" ? ["rush.move a game", "right moves %", "free of his blocker %", "def.pressure a game"] : pos === "QB" ? ["qb.read a game", "throws caught %", "sck a game"] : pos === "RB" ? ["move.juke a game", "tacklers beaten %"] : ["tacklers beaten %", "tkl a game", "rec.open a game", "pd a game"], elu: pos === "QB" ? ["qb.scramble a game", "yards a scramble", "sck a game"] : ["first man missed %", "tacklers beaten %", "yards after the catch"],
+  spd: ["top speed, mph"], acc: [...(pos === "EDGE" ? ["past him in a second %"] : ["speed 0.8 s after he has it, mph"]), "yards a run", "rec.cut a game", "def.pressure a game", "yards a scramble"], agi: [...(pos === "EDGE" ? ["rush.move a game", "free of his blocker %"] : []), "tacklers beaten %", "men beaten after the first, a run", "runs of 10 or more %", "def.blanket a game"], str: [...(pos === "EDGE" ? ["blocker driven back, yards"] : []), "tacklers beaten %", "run.broken a game", "rush.move a game", "blk.run a game", "tkl a game"],
 };
 
 // SUM=1 : how he does as a whole, as an average build and at 60 in everything: the first may not run away, the second may not be worse than it was.

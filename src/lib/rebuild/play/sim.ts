@@ -980,7 +980,9 @@ export class PlaySim {
     const how: How = hit ? "low" : wrap ? "wrap" : (e.how ?? (this.fromSide(e, c) ? "side" : "square"));
     const mv = this.mv && this.t - this.mv.at <= ARC.active[this.mv.kind] ? this.mv : null;
     const timed = !!mv && this.t - mv.at <= ARC.perfect;
-    const fits = mv ? BEATS[mv.kind][how] : 0;
+    const own = this.mine(c);
+    let fits = mv ? BEATS[mv.kind][how] : 0;
+    if (own && mv && fits === 0 && this.o.rng.next() < CARRY.fix(own)) fits = 2;
     const elude = Math.max(A(c.p, "elu", 60), A(c.p, "pow", 60), A(c.p, "yac", 60)) + (c.ab === "yac" ? 6 : 0);
     const slowed = 1 - clamp(Math.hypot(c.vx, c.vy) / c.top, 0, 1);
     let p = 0.86 + ARC.base + slowed * 0.12 + (A(e.p, "tak", 68) - 74) * 0.013 - (elude - 80) * 0.012 + this.pk(e, "tackle") - this.pk(c, "stiff") + (e.ab === "enforcer" ? 0.07 : 0) + (this.scramble ? 0.1 : 0);
@@ -1001,13 +1003,13 @@ export class PlaySim {
     }
     // A HIT that lands is a sure tackle, unless he did something about it.
     if (hit && (!mv || (fits === 0 && how === "low"))) p = Math.max(p, 0.95);
-    const own = this.mine(c);
     if (own) {
       p += KEYED(own);
       if (mv && fits > 0) p -= (mv.kind === "power" ? CARRY.truck(own) : mv.kind === "hurdle" ? 0 : CARRY.shake(own)) * mv.worth;
       if (held || how === "side") p -= CARRY.arms(own);
       // The first man to get to him on this run.
-      if (!this.met) p -= CARRY.first(own);
+      p -= this.met ? CARRY.next(own) : CARRY.first(own);
+      if (end.kind === "pass") p -= CARRY.loose(own);
       this.met = true;
     }
     const stripping = me && this.stripT > 0 && !hit;
@@ -1050,7 +1052,7 @@ export class PlaySim {
     const big = (hit && this.t - this.lungeAt <= ARC.hitPerfect) || flipped;
     if (me && (hit || wrap)) this.earn("d", EARN.hit[big ? 1 : 0]);
     if (big) this.say(`bighit:${e.id}:${c.id}`);
-    const loose = (0.008 + (hit ? 0.035 : 0) + (big && hit ? 0.035 : 0) + (flipped ? ARC.flip : 0) + (stripping ? clamp(0.13 + (A(e.p, "tak", 68) - 75) * 0.003, 0.08, 0.2) : 0) + (mv?.kind === "power" ? 0.012 : 0) + (e.ab === "enforcer" ? 0.01 : 0) + (this.lit.d && hit ? FIRE.hit : 0)) * Math.exp(-(A(c.p, "bsc", 75) - 75) * 0.04) * (1 - this.pk(c, "secure")) * (1 + this.pk(e, "bigHit"));
+    const loose = (0.008 + (hit ? 0.035 : 0) + (big && hit ? 0.035 : 0) + (flipped ? ARC.flip : 0) + (stripping ? clamp(0.13 + (A(e.p, "tak", 68) - 75) * 0.003, 0.08, 0.2) : 0) + (mv?.kind === "power" ? 0.012 : 0) + (e.ab === "enforcer" ? 0.01 : 0) + (this.lit.d && hit ? FIRE.hit : 0)) * Math.exp(-(A(c.p, "bsc", 75) - 75) * 0.04) * (own ? 1 - CARRY.keeps(own) : 1) * (1 - this.pk(c, "secure")) * (1 + this.pk(e, "bigHit"));
     const { kind, air } = end;
     if (this.o.los + c.y < 99 && this.o.rng.next() < loose) {
       this.events.push("fumble");
@@ -1494,6 +1496,13 @@ export class PlaySim {
     this.fire(e, pass ? "pblock" : "rblock");
     e.pose = "block";
     this.say("block", `myblock:${d.id}`, `fit:${q}`);
+    if (q > 0) this.flatten(e, d, pass);
+  }
+  /** Arcade career: he puts the man he got to on his back (his blocking). */
+  private flatten(e: Ent, d: Ent, pass: boolean) {
+    if (!this.mine(e) || this.o.rng.next() >= HOLD.flat(e.p, pass)) return;
+    [d.blk, d.stun, e.eng] = [undefined, 1.7, undefined];
+    this.say(`pancake:${d.id}`);
   }
 
   /** His next break: where it is and how many seconds away at the speed he's going (null = no break left). */
@@ -3519,9 +3528,10 @@ export class PlaySim {
       best.blk = e.id;
       e.eng = best.id;
       const rush = Math.max(A(best.p, "bli", 60), A(best.p, "prf", 55), A(best.p, "prp", 55));
-      best.shedAt = this.t + clamp(1.25 + (A(e.p, "pbk", 55) - rush) * 0.02 + this.o.rng.normal() * 0.3 + this.ease * 0.3 + this.pk(e, "pblock") - this.pk(best, "shed"), 0.5, 2.6);
+      best.shedAt = this.t + clamp(1.25 + (A(e.p, "pbk", 55) - rush) * 0.02 + this.o.rng.normal() * 0.3 + this.ease * 0.3 + this.pk(e, "pblock") - this.pk(best, "shed"), 0.5, 2.6) + (this.mine(e) ? HOLD.pass(e.p) : 0);
       this.events.push("block");
       if (e.id === this.userOff) this.events.push(`myblock:${best.id}`);
+      this.flatten(e, best, true);
     }
   }
 

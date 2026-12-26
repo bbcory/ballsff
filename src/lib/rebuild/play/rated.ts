@@ -49,23 +49,30 @@ export const RESPECT = { pass: (p: Player) => known(p) * 2.6, run: (p: Player) =
 export const CARRY = {
   /** The first man to get to him: how often he simply isn't there (Elusiveness). And every juke and spin after that is worth more. */
   first: (p: Player) => up(p, "elu", 0.011),
-  shake: (p: Player) => up(p, "elu", 0.006),
+  shake: (p: Player) => up(p, "elu", 0.005),
   /** Shoulder down: worth more, and he runs on through it (Power). Going down he falls forward, yards. */
   truck: (p: Player) => up(p, "pow", 0.009),
   through: (p: Player) => up(p, "pow", 0.012),
-  fall: (p: Player) => up(p, "pow", 0.045),
+  fall: (p: Player) => up(p, "pow", 0.036),
   /** An arm, or a man still held by his blocker, doesn't bring him down (Strength). */
-  arms: (p: Player) => up(p, "str", 0.014),
+  arms: (p: Player) => up(p, "str", 0.011),
   /** His first steps with it: speed over the usual, for this long (Acceleration). */
-  burst: (p: Player) => up(p, "acc", 0.004),
-  burstFor: 1,
-  /** One move into the next: less of a wait, and less taken out of it (Agility). */
+  burst: (p: Player) => up(p, "acc", 0.005),
+  burstFor: 1.2,
+  /** One move into the next: less of a wait, and less taken out of it; and every man after the first is that much easier to beat (Agility). */
+  next: (p: Player) => up(p, "agi", 0.0065),
   string: (p: Player) => Math.min(0.6, up(p, "agi", 0.017)),
   /** He sees who is coming: seconds sooner than anybody (Awareness). */
-  sees: (p: Player) => up(p, "awr", 0.016),
+  sees: (p: Player) => up(p, "awr", 0.014),
+  /** The wrong move for how a man comes, and he notices in time: how often it becomes the right one (Awareness). */
+  fix: (p: Player) => Math.min(0.75, up(p, "awr", 0.021)),
   /** Turned upfield with a catch: the speed he keeps, and gets, for his first steps (After the catch). */
-  turn: (p: Player) => up(p, "yac", 0.008),
+  turn: (p: Player) => up(p, "yac", 0.0065),
   turnFor: 1.3,
+  /** And tackles on him after a catch are that much less sure (After the catch). */
+  loose: (p: Player) => up(p, "yac", 0.0075),
+  /** The ball stays where it is: this share of the fumbles never happens (Ball security). */
+  keeps: (p: Player) => Math.min(0.95, up(p, "bsc", 0.034)),
 };
 /** Without it. */
 export const HANDS = {
@@ -75,8 +82,9 @@ export const HANDS = {
 };
 /** A break won by more (Route running), and seconds longer on a man he blocks (Pass blocking, Run blocking). */
 export const ROUTE = (p: Player) => up(p, "rte", 0.028);
-export const HOLD = { pass: (p: Player) => up(p, "pbk", 0.05), run: (p: Player) => up(p, "rbk", 0.035) };
+/** `flat`: how often a man he gets to in time goes on his back there and then. */
+export const HOLD = { pass: (p: Player) => up(p, "pbk", 0.05), run: (p: Player) => up(p, "rbk", 0.035), flat: (p: Player, pass: boolean) => up(p, pass ? "pbk" : "rbk", pass ? 0.022 : 0.012) };
 /** The defense knows who has it: tackles on a good one are surer, by this at most, so that all of it together stays about where it was. */
-export const KEYED = (p: Player) => known(p) * 0.17;
+export const KEYED = (p: Player) => known(p) ** 2 * 0.56;
 /** And the front gets off its blocks that much sooner when he is the one running (a share of the time they hold). */
-export const STACKED = (p: Player) => known(p) * 0.2;
+export const STACKED = (p: Player) => known(p) ** 2 * 0.45;
