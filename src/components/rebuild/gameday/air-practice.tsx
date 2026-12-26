@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { haptic } from "@/lib/haptics";
 import { freshSeed, makeRng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
-import { AirPractice, orderOf, practiceLos, THROWS, type AirEnd, type AirMode, type AirRun, type Room, type Throw } from "@/lib/rebuild/play/air-practice";
+import { AirPractice, orderOf, practiceLos, RUNS, THROWS, type AirEnd, type AirMode, type AirRun, type Room, type Throw } from "@/lib/rebuild/play/air-practice";
 import { runCount, runGood, runLevel, runMode } from "@/lib/rebuild/play/air-run";
 import { ALL_PLAYS } from "@/lib/rebuild/play/design";
 import { type Feel, PAD, pushed } from "@/lib/rebuild/play/feel";
@@ -17,7 +17,7 @@ import { crowdBed, setGameSound, unlockGameSound } from "./sound";
 import type { Kit } from "./draw";
 import { GameScreen, isPaused, localDelta, localXY } from "./sideways";
 import { AirCam } from "./air-shot";
-import { CatchHits, type Hit } from "./catch-hits";
+import { CatchHits, lungeRing, type Hit } from "./catch-hits";
 import { askedFeel } from "./feel";
 import type { Stage } from "./stage3d";
 
@@ -226,6 +226,8 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     let shown = "";
     let tail: [number, number][] = [];
     let heard: { of: AirPractice | null; n: number } = { of: null, n: 0 };
+    /** When the corner began his lunge. */
+    let lunge: number | null = null;
     const size = () => {
       const el = box.current, g = gl.current, o = over.current;
       if (!el || !g || !o || !stage) return;
@@ -315,6 +317,12 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         const [w, h] = [box.current!.clientWidth, box.current!.clientHeight];
         paint(c, stage, now2, w, h, tail);
         // (Over the JUMP button: 24 from the edges, 116 across.)
+        const lunger = tight && !now2.carry?.over ? now2.free.men.find((x) => x.rush === RUNS.lunge.times) : undefined;
+        if (!lunger) lunge = null;
+        else {
+          lunge ??= now2.t;
+          lungeRing(c, stage.project(lunger.x, lunger.y, 0), now2.t - lunge, RUNS.lunge.tells);
+        }
         if (tight) hits.draw(c, w, h, stage.ballAt(), [w - 82, h - 158]);
       }
     };
