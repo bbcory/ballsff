@@ -178,9 +178,12 @@ In the same situation at 68 and at 88 (make chance in a hundred unless it says o
 | Vision: his teammates' looks off his passes | 40 | 53 |
 | Stamina, last four minutes of a long shift: speed | 13.9 ft/s | 15.3 ft/s |
 
-A good close shot also counts with a man on him: at 60 / 75 / 90 a point guard makes 9 / 12 / 26 in a hundred, a center 21 / 32 / 47. Dunks over
-one man take about a 74, over two an 86 (his jump counts for some of it), and going over people is harder the shorter he is under 6-8: a small
-forward who only drives has 3 / 12 / 13 dunks a game at 75 / 82 / 90.
+### Close to the basket, both ways (rim.ts)
+In such a career game these count for everybody on the floor, the league's men too.
+- **Close shot with a man on him**: 60 / 75 / 90 make about 25 / 33 / 42 in a hundred with an ordinary thumb, a few more with a good one. The thumb moves it by up to 37, the rating by 20. Open ones are far better.
+- **Dunk or lay-up**: how often he goes up grows with the rating, his jump and his height. Alone, a 6-2 man goes up 34% at 75, 79% at 85, always at 90; with one man home 0 / 37 / 62%. A 6-11 man over one: 55 / 100 / 100%.
+- **Strength**: the stronger man is stopped less when they run into each other, the other one gives way, a hand on his ball is worth less, and a lay-up through a body goes in more: 32 / 41 / 50.
+- A season (41 games, finishing and strength at 60 against 90): small forward 19.9 against 24.9 points, center 11.5 against 22.6. A 90 before all this: 22.9 and 20.9. Count again: `scripts/gameday/season.ts`, `scripts/gameday/close.ts`.
 
 Blocks and steals a game with a good thumb at 60 / 75 / 90: guard 0.5 / 0.7 / 1.2 and 1.1 / 2.8 / 3.4; center blocks 1.3 / 2.2 / 3.8.
 
