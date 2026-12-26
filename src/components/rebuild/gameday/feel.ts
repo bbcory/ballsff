@@ -17,7 +17,7 @@ export interface Look {
 }
 export const LOOKS: Readonly<Record<Feel, Look | null>> = {
   A: null,
-  B: { follow: 22, swing: 0.5, eager: 40, turn: 18, plant: 5 },
+  B: { follow: 34, swing: 0.5, eager: 40, turn: 18, plant: 5 },
   C: { follow: 60, swing: 0, eager: 60, turn: 30, plant: 4 },
 };
 
