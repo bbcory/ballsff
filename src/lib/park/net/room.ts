@@ -129,7 +129,7 @@ export interface RoomOptions {
 export class ParkRoom {
   readonly code: string;
   readonly me: Member;
-  readonly leader: boolean;
+  leader: boolean;
   private readonly wire: Wire;
   private readonly channel: string;
   private now = 0;
