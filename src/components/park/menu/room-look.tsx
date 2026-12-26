@@ -9,6 +9,7 @@ import { SQUAD_NOW } from "@/components/park/clothes/park-outfits";
 import { readOutfit } from "@/components/park/clothes/wear";
 import { Page } from "@/components/rebuild/app/frame";
 import { PARK_TEAMS, parkTeam, testSquad } from "@/lib/park/game/teams";
+import { type AfterView, RoomEnd } from "./room-end";
 import { SquadStage, type StageMan } from "./squad-stage";
 
 export interface RoomSeatView {
@@ -33,6 +34,14 @@ export interface RoomView {
   ready(on: boolean): void;
   start(): void;
   leave(): void;
+  /** A game just ended: who won and who stays (room-end.tsx). */
+  after?: AfterView | null;
+  /** In for the same again. */
+  again?(): void;
+  /** Whoever holds the game: the same against `after.next`. */
+  nextTeam?(): void;
+  /** Puts that card away and shows the room. */
+  closeAfter?(): void;
   /** Sends the code with the phone's own share sheet, or copies it. "no": neither happened. */
   share?(): Promise<"shared" | "copied" | "no">;
   /** People on both teams. All of it together, or none of it: a room without it is the squad against the computer. */
@@ -72,6 +81,7 @@ const Say = ({ children }: { children: ReactNode }) => (
 export function RoomLook({ room, onClose }: { room: RoomView; onClose: () => void }) {
   const [joining, setJoining] = useState(false);
   const [typed, setTyped] = useState("");
+  if (room.at === "in" && room.after) return <RoomEnd room={room} after={room.after} />;
   if (room.at === "in") return <Waiting room={room} />;
   if (room.at === "looking")
     return (
@@ -160,6 +170,8 @@ function Waiting({ room }: { room: RoomView }) {
   const spot = versus && !room.host && them.some((s) => s.kind === "computer");
   // Playing each other takes somebody on the other side.
   const nobody = versus && !them.some((s) => s.kind === "person");
+  // After a game somebody else takes it over; before one, it is over when its maker goes.
+  const closes = room.host && !(room.playedOne && friends.length > 0);
   if (leaving)
     return (
       <Page
@@ -171,13 +183,13 @@ function Waiting({ room }: { room: RoomView }) {
               Stay
             </button>
             <button type="button" className="rx-alt" onClick={room.leave}>
-              {room.host ? "Close the game" : "Leave"}
+              {closes ? "Close the game" : "Leave"}
             </button>
           </div>
         }
       >
-        <h2 className="text-center font-display text-4xl leading-none">{room.host ? "Close this game?" : "Leave this game?"}</h2>
-        <p className="mt-2 text-center text-[17px] leading-snug">{room.host ? `The code ${room.code} stops working${friends.length ? " and everybody in it is out" : ""}.` : "It goes on without you. The computer takes your spot."}</p>
+        <h2 className="text-center font-display text-4xl leading-none">{closes ? "Close this game?" : "Leave this game?"}</h2>
+        <p className="mt-2 text-center text-[17px] leading-snug">{closes ? `The code ${room.code} stops working${friends.length ? " and everybody in it is out" : ""}.` : room.host ? "The others can play on." : "It goes on without you. The computer takes your spot."}</p>
       </Page>
     );
   return (
