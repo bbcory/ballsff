@@ -8,6 +8,10 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { kitFor, kitForDefense } from "@/components/rebuild/gameday/draw";
+import { footballOutfits } from "@/components/park/clothes/football-outfits";
+import { useDressed } from "@/components/park/clothes/in-game";
+import { myOutfit } from "@/components/park/clothes/mine";
+import { loadStreet } from "@/components/park/clothes/wear";
 import { PlayField } from "@/components/rebuild/gameday/play-field";
 import { GameScreen as Screen, usePause } from "@/components/rebuild/gameday/sideways";
 import { setParkField } from "@/lib/park/field";
@@ -28,15 +32,26 @@ export function LotFootball({ team, seed, me, onLeave, lite, rules }: { /** The 
   // The football stage asks which field when it makes its arena; with none it builds the stadium.
   useMemo(() => setParkField("lot", !!lite), [lite]);
   useEffect(() => () => setParkField(null), []);
+  // The clothes come down while he picks a team (useParkClothes on that page). If they aren't there yet, wait for them a moment:
+  // a game that starts without them is played in pads and helmets to its end.
+  const [dressed, setDressed] = useState(false);
+  useEffect(() => {
+    let on = true;
+    const done = () => on && setDressed(true);
+    void Promise.race([Promise.all([loadStreet(1), loadStreet(2)]), new Promise((ok) => setTimeout(ok, 5000))]).then(done, done);
+    return () => void (on = false);
+  }, []);
   return (
     <Screen team={US as unknown as Team} leaveNote="This game isn't kept." className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
-      <Game key={`${at.team}:${at.n}`} team={at.team} seed={seed + at.n * 7919} me={me} rules={rules} onLeave={onLeave} onAgain={() => setAt((a) => ({ ...a, n: a.n + 1 }))} onNext={(id) => setAt((a) => ({ team: id, n: a.n + 1 }))} />
+      {dressed && <Game key={`${at.team}:${at.n}`} team={at.team} seed={seed + at.n * 7919} me={me} rules={rules} onLeave={onLeave} onAgain={() => setAt((a) => ({ ...a, n: a.n + 1 }))} onNext={(id) => setAt((a) => ({ team: id, n: a.n + 1 }))} />}
     </Screen>
   );
 }
 
 function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: string; seed: number; me?: Player | undefined; rules?: FootRules | undefined; onLeave: () => void; onAgain: () => void; onNext: (team: string) => void }) {
   const game = useMemo(() => new LotGame(team, seed, me, 0, rules), [team, seed, me, rules]);
+  // Street clothes (Park menu's): his own outfit, his four in his color, the other five in theirs. Late clothes mean pads all game.
+  useDressed(() => footballOutfits(team, [game.me, ...game.mates].map((p) => ({ id: p.id })), myOutfit(), game.me.id), seed);
   const [stage, setStage] = useState<Stage>("call");
   const [now, setNow] = useState<LotDown | null>(null);
   /** Who throws when it is his team's ball: kept from play to play, his to change. */
