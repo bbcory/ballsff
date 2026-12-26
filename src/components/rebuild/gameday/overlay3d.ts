@@ -42,6 +42,8 @@ export function drawOverlay3d(c: CanvasRenderingContext2D, st: Stage, w: number,
     const e = sim.byId.get(id);
     const p = st.headOf(id);
     if (!e || !p || !p[3]) return;
+    // (Out of the picture he needs no name there: a close camera piled them all up at the edge.)
+    if (sim.oo && (p[0] < 4 || p[0] > w - 4)) return;
     const text = star ? `★ ${last(e.p.n)}` : last(e.p.n);
     void bg;
     // Plain type with a dark edge, the way a broadcast tags a player: a dozen pills hid the field.
