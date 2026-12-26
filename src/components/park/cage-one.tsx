@@ -93,7 +93,8 @@ export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; 
       career: () => {
         const me = game.manOf(0);
         if (!me) return null;
-        if (me.side === 1) return { big: "BLOCK", top: "STEAL", low: sim.handler()?.man !== me.i ? "TAKE" : "", cards: false };
+        // (There is nobody else to take: that button came up for half a second after every basket of his.)
+        if (me.side === 1) return { big: "BLOCK", top: "STEAL", low: "", cards: false };
         return { big: game.checking ? "CHECK" : game.cleared ? "SHOOT" : "TAKE IT BACK", top: "", low: "MOVE", cards: false };
       },
       frame(dt) {

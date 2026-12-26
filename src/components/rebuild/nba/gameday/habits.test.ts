@@ -14,12 +14,12 @@ describe("one on one: his habit in his body", () => {
         game.step();
         expect(habitBody(game.sim, mine)).toBeNull();
         const b = habitBody(game.sim, his)!;
-        all.add(n === 1 ? `with ${b.handle}` : `on ${b.guard}`);
+        all.add(n === 2 ? `on ${b.guard}` : `with ${b.handle}`);
       }
       return [...all].sort();
     });
     // (Deacon only says it where he really gives room.)
-    expect(seen).toEqual([["with o_tall"], ["on gd_back", "on guard"], ["on gd_low"]]);
+    expect(seen).toEqual([["with o_tall"], ["on gd_back", "on guard"], ["with o_jab"]]);
   });
   it("a man without a way of guarding of his own shows whether he is up on you or off you", () => {
     expect(bodyOf("shoots", true, 7)!.guard).toBe("gd_back");

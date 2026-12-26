@@ -154,14 +154,17 @@ tested, but a second and third person have never been played by hand. People on 
 by two. Win and the next man comes; lose and the row is over. Walking out is a loss (`afterOne(row, null)`). The row and the best row are only
 worked out here; nothing is saved yet.
 
-- **Nothing is checked** (`ParkRules.run`). Who scores keeps the ball: about a third of a second after the basket he has it, and he takes it back
-  past the arc himself. Until he is there nobody can strip his dribble (`Park.free`). The only checks left are the start and after a whistle.
+- **Nothing is checked** (`ParkRules.run`). Whoever was scored on has the ball about a third of a second after the basket, and takes it back past the
+  arc himself. Until he is there nobody can strip his dribble (`Park.free`). The only checks left are the start and after a whistle.
+- **Who scores does not keep it** (`run: "winner"` would). Counted that way, the average thumb had the ball three times or less in 51 of its 55 losses
+  to Hammer and scored nothing in 31; this way in none, and nothing in 2 of 43. A loss he had no part in is no reason to go again.
 - **He can't guard both.** Up on you he takes the jumper away, a step and a half off he takes the way to the rim away. What went in against him
   last is what he takes away next (no dice), and he stands that way before it is live, so it can be seen.
 - **A dunk is for a man who has left the other one standing** (`leftStanding`): from no more than 8.5 feet, with him down, frozen or 5 feet away.
   On fire, a throw off the glass to himself still goes.
 - **Each of the 24 men always does one thing** (`Habit`), every time, and each has an answer:
-  - goes left / goes right: stand on that side and he is stopped. Stopped twice, he throws up a bad one.
+  - goes left / goes right: he stands with it for nine tenths of a second first, in that hand. Stand on that side and he is stopped. Stopped twice,
+    he throws up a bad one.
   - never drives / shoots at once / always stops for the short one: be right up on him and little is left of the shot.
   - only wants the rim: stay off him out there and wait for him; he is stopped.
   - holds it until the clock is low: be right up on him as he goes; he is stopped.
@@ -173,18 +176,19 @@ Counted with the scripted good thumb and the test squad's first man, 150 games a
 
 | Man | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Wins in 100 | 98 | 95 | 85 | 66 | 53 | 65 | 55 | 49 | 48 | 65 | 39 | 47 |
+| Wins in 100 | 96 | 97 | 98 | 76 | 67 | 73 | 59 | 66 | 65 | 61 | 70 | 49 |
 
 | Man | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Wins in 100 | 55 | 54 | 49 | 52 | 37 | 40 | 33 | 44 | 29 | 25 | 17 | 13 |
+| Wins in 100 | 44 | 43 | 43 | 41 | 41 | 35 | 38 | 37 | 33 | 25 | 9 | 8 |
 
-The average thumb: 84, 56, 55, 27, 12, 36 against the first six. About half of a good thumb's rows end by the fourth man, about half of an average
-one's by the second. A game is 0.9 to 1.7 minutes with the good thumb. Dunks are at most 18 in 100 baskets for it, 23 for the average one against
-the first six.
+The average thumb: 83, 87, 69, 46, 36, 59, 35, 46 against the first eight. Without a second chance about half of a good thumb's rows are over by the
+fifth man, about half of an average one's by the third. A game is 1.0 to 2.0 minutes with the good thumb. Dunks are at most 17 in 100 baskets
+for it, 24 for the average one against the first eight.
 
-**What finding out is worth** (`KNOW=1`: a thumb that uses what he always does; average thumb, 120 games against 100, one step before the last
-change of points): Jet 33 to 68, Lantern 10 to 59, Slip 22 to 47, Lefty 20 to 45, Pops 82 to 98, Doc 34 to 48, Hammer 17 to 27, Magpie 8 to 18.
+**What finding out is worth** (`KNOW=1`: a thumb that uses what he always does). The men who always go one way, 200 games each, average thumb: Jet 46
+to 66, Slip 40 to 66, Lantern 34 to 71, Lefty 42 to 64; good thumb: 76 to 88, 65 to 80, 61 to 84, 70 to 79. The others, average thumb, counted when who
+scored still kept the ball and with somewhat other points: Pops 82 to 98, Doc 34 to 48, Hammer 17 to 27, Magpie 8 to 18.
 Within chance: Net, Owl, Rain, Knock. Not counted: stands off, up on you, goes up at fakes, reaches, shows it first (the script has no answer to them).
 
 ## Not done yet
