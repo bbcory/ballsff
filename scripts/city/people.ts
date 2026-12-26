@@ -26,13 +26,17 @@ export interface FullPerson {
   /** A move of the arcade player to stand (or sit) in; `pack` = the pack it is in. */
   pose: string;
   pack?: "nba-offball";
-  holds: "ball" | "spatula" | "toolbox" | "fish" | "dog" | null;
+  holds: "ball" | "spatula" | "toolbox" | "dog" | null;
   /** Who of FIGURES this is, near the camera: that one stays away then. */
   from?: string;
   /** Where the hands go (his left, his right), in heights: to the left +, up, forward. */
   reach?: [[number, number, number] | null, [number, number, number] | null];
   /** The head: back +, toward the left shoulder +, turned left + (radians). */
   tilt?: [number, number, number];
+  /** Caught in the middle of a step: 1 with the left foot ahead, -1 with the right. */
+  walks?: 1 | -1;
+  /** A plate with a fish on the left hand, held out; a spatula is in the right one then. */
+  serves?: boolean;
   /** Laughs out loud: an open mouth (extras.ts). */
   laughs?: boolean;
   /** Smaller hands and feet, legs closer together (radians). */
@@ -70,7 +74,7 @@ export const FULL: readonly FullPerson[] = [
         hair: { style: "buzz", color: "#77726c", line: "back" }, beard: { style: "stubble", color: "#77726c" }, brow: { style: 8, color: "#35231a" }, eye: "#4a2a16", marks: { blush: 0.6, rough: 0.5 },
       },
     },
-    day: LOU, night: { ...LOU, top: "ltee", topA: CREAM, topB: CORAL }, pose: "i_tall", holds: "spatula", apron: TEAL, walrus: "#8d867d", head: 1.08,
+    day: LOU, night: { ...LOU, top: "ltee", topA: CREAM, topB: CORAL }, pose: "i_tall", holds: "spatula", serves: true, reach: [[0.1, 0.7, 0.3], [-0.2, 0.66, 0.2]], tilt: [0, 0, 0.05], apron: TEAL, walrus: "#8d867d", head: 1.08,
   },
   {
     id: "city-amos", name: "Coach Amos", age: 71, doing: "Watches, says little", story: "The court keeper, who coached half the town. Remembers every year you came back; can be the one who hands it on.",
@@ -94,7 +98,7 @@ export const FULL: readonly FullPerson[] = [
         hair: { style: "longbraids", color: "#241812" }, beard: { style: "none", color: "#241812" }, brow: { style: 7, color: "#35231a" }, eye: "#7a4a1e", marks: { freckles: 0.8, blush: 0.4 },
       },
     },
-    day: JUNIE, night: { ...JUNIE, top: "hoodie", topA: CORAL, topB: CREAM, wrist: "none" }, pose: "i_tall", holds: "ball", head: 1.24,
+    day: JUNIE, night: { ...JUNIE, top: "hoodie", topA: CORAL, topB: CREAM, wrist: "none" }, pose: "i_tall", holds: "ball", tilt: [0.32, 0, 0.5], head: 1.24,
   },
   {
     id: "city-dad", name: "Dad", age: 47, doing: "Home from work", story: "Your parent (\"Mom\" or \"Dad\" in the story), straight from the boatyard. In a career the skin and head follow your own player; this is one of them.",
@@ -106,7 +110,7 @@ export const FULL: readonly FullPerson[] = [
         hair: { style: "straight", color: "#77726c" }, beard: { style: "stubble", color: "#77726c" }, brow: { style: 11, color: "#241812" }, eye: "#7b6a35", marks: { rough: 0.6 },
       },
     },
-    day: DAD, night: { ...DAD, top: "jacket", topA: BRICK, topB: CREAM }, pose: "i_hips", holds: "toolbox", head: 1.06,
+    day: DAD, night: { ...DAD, top: "jacket", topA: BRICK, topB: CREAM }, pose: "i_tall", walks: -1, holds: "toolbox", head: 1.06,
   },
 ];
 
@@ -134,7 +138,7 @@ export const NEAR: readonly FullPerson[] = [
     },
     day: NURSE, night: { ...NURSE, top: "zipped", topA: CREAM, topB: TEAL }, pose: "i_tall", holds: null, head: 1.1, hands: 0.8, feet: 0.84, close: 0.07, earrings: SUN,
     skirt: { color: TEAL, low: 0.485 },
-    reach: [[0.15, 0.73, 0.2], null], tilt: [0.16, -0.12, 0.1], laughs: true,
+    reach: [[0.13, 0.9, 0.3], null], tilt: [0.1, -0.12, 0], laughs: true,
   },
   {
     id: "city-moe", from: "big-man", name: "Moe", age: 41, doing: "Laughs at everything", story: "Loudest laugh on the street. Never heard to say no, or to be on time.",
@@ -147,7 +151,7 @@ export const NEAR: readonly FullPerson[] = [
       },
     },
     day: MOE, night: { ...MOE, top: "zipped", topA: NAVY, topB: CORAL }, pose: "i_tall", holds: null, head: 1.04,
-    reach: [[0.05, 0.61, 0.26], null], tilt: [0.2, 0.1, -0.1], laughs: true,
+    reach: [[0.05, 0.61, 0.26], null], tilt: [0.3, 0.1, 0], laughs: true,
   },
   {
     id: "city-dee", from: "mother", name: "Dee", age: 37, doing: "Takes the fish", story: "Mother of the twins. Two fish, no onion, and one more because somebody will drop theirs.",
@@ -159,8 +163,8 @@ export const NEAR: readonly FullPerson[] = [
         hair: { style: "long", color: "#241812" }, beard: { style: "none", color: "#241812" }, brow: { style: 7, color: "#241812" }, eye: "#4a2a16", marks: {},
       },
     },
-    day: MOTHER, night: { ...MOTHER, top: "ltee", topA: DENIM, topB: CREAM, topX: "bars" }, pose: "i_tall", holds: "fish", head: 1.1, hands: 0.8, feet: 0.84, close: 0.09, skirt: { color: BRICK, low: 0.2 }, earrings: SUN,
-    reach: [[0.075, 0.665, 0.25], [-0.075, 0.665, 0.25]], tilt: [-0.04, 0.08, 0],
+    day: MOTHER, night: { ...MOTHER, top: "ltee", topA: DENIM, topB: CREAM, topX: "bars" }, pose: "i_tall", holds: null, head: 1.1, hands: 0.8, feet: 0.84, close: 0.09, skirt: { color: BRICK, low: 0.2 }, earrings: SUN,
+    reach: [[0.07, 0.715, 0.3], null], tilt: [-0.02, 0.08, 0],
   },
   {
     id: "city-pell", from: "sunhat", name: "Mrs. Pell", age: 63, doing: "Walks with Biscuit", story: "Knows every door on the street. The dog, Biscuit, knows every kitchen.",
@@ -172,15 +176,15 @@ export const NEAR: readonly FullPerson[] = [
         hair: { style: "bigcurl", color: "#c9c6c0" }, beard: { style: "none", color: "#c9c6c0" }, brow: { style: 5, color: "#77726c" }, eye: "#4a7a8c", marks: { blush: 0.5 },
       },
     },
-    day: LADY, night: { ...LADY, top: "jacket", topA: TEAL, topB: CREAM }, pose: "i_tall", holds: "dog", head: 1.12, hands: 0.8, feet: 0.84, close: 0.07, earrings: TEAL,
-    reach: [[0.2, 0.55, 0.16], null], tilt: [-0.06, 0.1, 0.1],
+    day: LADY, night: { ...LADY, top: "jacket", topA: TEAL, topB: CREAM }, pose: "i_tall", walks: 1, holds: "dog", head: 1.12, hands: 0.8, feet: 0.84, close: 0.07, earrings: TEAL,
+    reach: [[0.19, 0.55, 0.17], null], tilt: [-0.06, 0.1, 0.1],
   },
 ];
 
 /** What is on somebody's head: the courts' own (courts/people.ts), and four new ones. */
 export type FigureHead = "hood" | "cap" | "short" | "big" | "beanie" | "back" | "sun" | "bald" | "bun" | "tail" | "long";
-/** The courts' poses. */
-export type FigurePose = "fence" | "fold" | "film" | "pocket" | "sitA" | "sitB" | "rail" | "sitG";
+/** The courts' poses, and two of a step (figures.ts): walking, and walking with a box in both arms. */
+export type FigurePose = "fence" | "fold" | "film" | "pocket" | "sitA" | "sitB" | "rail" | "sitG" | "walk" | "carry";
 export interface FigureLook {
   id: string;
   age: number;

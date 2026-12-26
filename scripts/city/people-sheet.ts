@@ -166,5 +166,53 @@ x.fillStyle = "#20242c";
 costs.forEach((t, i) => x.fillText(t, ((Math.floor(i / 3) % 2) * 3 + (i % 3)) * LW + 8, Math.floor(i / 6) * (LH[0]! + LH[1]!) + 18));
 pictures.push(out.toDataURL("image/jpeg", 0.9));
 pictures.push(nearby);
+// The stories, as they could stand; and the sixteen on their way.
+{
+  const [SW, SH] = [1500, 560];
+  r.setSize(SW, SH * 3);
+  const s = scenes[0]!;
+  const by = (id: string) => [...FULL, ...NEAR].find((p) => p.id === id)!;
+  const here: ReturnType<typeof person>[] = [];
+  const put = (id: string, px: number, pz: number, turn: number, look = 0) => {
+    const m = person(by(id), false, false, 1, look);
+    m.ath.root.position.set(px, 0, pz);
+    m.ath.root.rotation.y = turn;
+    s.add(m.ath.root);
+    here.push(m);
+  };
+  const Q = Math.PI / 2;
+  put("city-lou", -10.4, 0, -Q);
+  put("city-dee", -14.7, 0.1, Q);
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.3, 5), new THREE.MeshStandardMaterial({ color: "#9a6a48" }));
+  bar.position.set(-12.3, 3.65, 0);
+  s.add(bar);
+  put("city-renata", -6.6, 0, Q);
+  put("city-moe", -3.8, 0, -Q, -55);
+  put("city-junie", 0.6, 0, 0.2);
+  put("city-dad", 4.8, 0, 0.7);
+  put("city-pell", 9.4, 0, 0.7);
+  s.updateMatrixWorld(true);
+  const c2 = new THREE.PerspectiveCamera(24, SW / SH, 0.1, 200);
+  const snap = (row: number, a: number) => {
+    c2.position.set(-1.5 + Math.sin(a) * 27, 5.5, Math.cos(a) * 27);
+    c2.lookAt(-1.5, 3.1, 0);
+    r.setViewport(0, SH * (2 - row), SW, SH);
+    r.setScissor(0, SH * (2 - row), SW, SH);
+    r.render(s, c2);
+  };
+  snap(0, 0);
+  snap(1, 0.6);
+  for (const m of here) (s.remove(m.ath.root), m.gone());
+  s.remove(bar);
+  const f = new CityFigures(FIGURES.map((look, i) => ({ look, x: (i % 8) * 3.3 - 11.6, y: 0, z: i < 8 ? 0 : -7, turn: i % 2 ? 1.1 : 0.4, pose: i % 3 === 2 ? "carry" : "walk" })), null, (o) => o, false);
+  s.add(f.group);
+  c2.position.set(0, 8, 30);
+  c2.lookAt(0, 3, -2);
+  r.setViewport(0, 0, SW, SH);
+  r.setScissor(0, 0, SW, SH);
+  r.render(s, c2);
+  s.remove(f.group);
+  pictures.push(cv.toDataURL("image/jpeg", 0.9));
+}
 (window as unknown as { SHEETS: string }).SHEETS = pictures.join("|");
 document.title = "done";

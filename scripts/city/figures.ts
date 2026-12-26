@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { POSES, shape } from "virtual:crowd";
 import type { PeopleLight } from "@/components/park/courts/people";
-import type { FigureLook } from "./people";
+import type { FigureLook, FigurePose } from "./people";
 
 /** Where somebody stands: feet, and which way he looks (0 = toward +z). */
 export interface Spot {
@@ -14,10 +14,18 @@ export interface Spot {
   y?: number;
   z: number;
   turn: number;
+  /** Another pose than the look's own. */
+  pose?: FigurePose;
 }
+/** Two poses the courts don't have. The legs are straight here; `one` makes the step. */
+const STEPS: Record<string, (typeof POSES)[string]> = {
+  walk: { drop: 0, knee: [0.4, 1.62, 0.04], foot: [0.42, 0.2, 0], lean: 0.14, right: { elbow: [1.08, 3.72, 0.42], hand: [0.86, 3.2, 1.05], raise: 1 }, left: { elbow: [1.1, 3.72, -0.5], hand: [1.02, 2.86, -0.62], raise: 1 } },
+  carry: { drop: 0, knee: [0.4, 1.62, 0.04], foot: [0.42, 0.2, 0], lean: -0.06, right: { elbow: [1.08, 3.66, 0.3], hand: [0.5, 3.42, 1.1], raise: 1 } },
+};
 const DARK = "#17131c";
-function one(l: FigureLook, night: boolean, m: THREE.Matrix4, out: { p: number[]; n: number[]; c: number[] }) {
-  const pose = POSES[l.pose]!;
+function one(l: FigureLook, as: FigurePose, night: boolean, m: THREE.Matrix4, out: { p: number[]; n: number[]; c: number[] }) {
+  const steps = as in STEPS;
+  const pose = STEPS[as] ?? POSES[as]!;
   const head = (night && l.night.head) || l.head;
   const known = !["bald", "bun", "tail", "long"].includes(head);
   const bare = !!l.bare && !night;
@@ -29,10 +37,24 @@ function one(l: FigureLook, night: boolean, m: THREE.Matrix4, out: { p: number[]
   const paint = [night ? l.night.shirt : l.shirt, l.skin, l.hair, l.legs, l.shoes, DARK, "#f6efe6", second].map((c) => new THREE.Color(c));
   // A child's head is big for the rest.
   const big = 1 + Math.max(0, 0.9 - l.size) * 0.75;
+  const ST = 0.24;
   const v = new THREE.Vector3();
   const nm = new THREE.Matrix3().getNormalMatrix(m);
-  const put = (x: number, y: number, z: number, nx: number, ny: number, nz: number, part: number) => {
+  const put = (x: number, y: number, z: number, nx: number, ny: number, nz: number, part: number, leg = false) => {
+    if (leg && steps) {
+      // One leg swings ahead from the hip, the other is behind with its heel coming up.
+      const ahead = x < 0;
+      const spin = (cy: number, cz: number, a: number) => {
+        const [c, k] = [Math.cos(a), Math.sin(a)];
+        [y, z] = [cy + (y - cy) * c + (z - cz) * k, cz - (y - cy) * k + (z - cz) * c];
+        [ny, nz] = [ny * c + nz * k, nz * c - ny * k];
+      };
+      if (y < 1.62) spin(1.62, 0.04, ahead ? -0.06 : -0.62);
+      spin(3.05, 0, ahead ? 0.46 : -0.3);
+    }
+
     if (y > sh + 0.45) [x, y, z] = [x * big, sh + 0.45 + (y - sh - 0.45) * big, hz + (z - hz) * big];
+    if (steps) y -= ST;
     v.set(x, y, z).applyMatrix4(m);
     out.p.push(v.x, v.y, v.z);
     v.set(nx, ny, nz).applyMatrix3(nm).normalize();
@@ -66,14 +88,14 @@ function one(l: FigureLook, night: boolean, m: THREE.Matrix4, out: { p: number[]
     if (part === 1 && A.getX(t) === 0 && !l.shorts && y < sh) part = 3;
     for (let i = 0; i < 3; i++) {
       const j = brow ? t + 2 - i : t + i;
-      put(P.getX(j), brow ? 2 * (hy + 0.25) - P.getY(j) : P.getY(j), P.getZ(j), N.getX(j), brow ? -N.getY(j) : N.getY(j), N.getZ(j), part);
+      put(P.getX(j), brow ? 2 * (hy + 0.25) - P.getY(j) : P.getY(j), P.getZ(j), N.getX(j), brow ? -N.getY(j) : N.getY(j), N.getZ(j), part, A.getX(t) === 0 && y < 3.6 && part !== 0);
     }
   }
   g.dispose();
-  const add = (b0: THREE.BufferGeometry, part = 2) => {
+  const add = (b0: THREE.BufferGeometry, part = 2, leg = false) => {
     const b = b0.index ? b0.toNonIndexed() : b0;
     const [p, n] = [b.getAttribute("position"), b.getAttribute("normal")];
-    for (let i = 0; i < p.count; i++) put(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), part);
+    for (let i = 0; i < p.count; i++) put(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), part, leg);
   };
   const ball = (r: number, x: number, y: number, z: number, s: [number, number, number] = [1, 1, 1]) => add(new THREE.SphereGeometry(r, 12, 9).scale(...s).translate(x, y, z));
   // A glint in each eye, the same for everybody. (No whites of the eyes and no white mouths: on a dark face they make a caricature.)
@@ -81,7 +103,7 @@ function one(l: FigureLook, night: boolean, m: THREE.Matrix4, out: { p: number[]
   // Hems: a clean edge where cloth ends on skin, and round the waist.
   const hem = (a: THREE.Vector3, b: THREE.Vector3, at: number, r: number, long: number, part: number) => {
     const d = b.clone().sub(a);
-    add(new THREE.CylinderGeometry(r, r, long, 16).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())).translate(a.x + d.x * at, a.y + d.y * at, a.z + d.z * at), part);
+    add(new THREE.CylinderGeometry(r, r, long, 16).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())).translate(a.x + d.x * at, a.y + d.y * at, a.z + d.z * at), part, part === 3);
   };
   const hip = 3.05 - pose.drop;
   add(new THREE.CylinderGeometry(0.72, 0.74, 0.34, 20).scale(1.12, 1, 0.8).translate(0, hip + 0.08, 0), 0);
@@ -92,6 +114,7 @@ function one(l: FigureLook, night: boolean, m: THREE.Matrix4, out: { p: number[]
     const vest = head === "big" || head === "back";
     hem(new THREE.Vector3(s * 0.94, sh, pose.lean * 0.82), new THREE.Vector3(s * e[0], e[1] - pose.drop, e[2] + (e[1] > 4 ? pose.lean * 0.5 : 0)), vest ? 0.28 : 0.92, vest ? 0.385 : 0.33, vest ? 0.3 : 0.4, 0);
   }
+  if (as === "carry") add(new THREE.BoxGeometry(1.0, 0.85, 0.7).translate(0, 3.72, 1.22), 7);
   if (!l.stern) add(new THREE.TorusGeometry(0.15, 0.024, 6, 12, Math.PI * 0.8).rotateZ(Math.PI * 1.1).rotateX(0.2).translate(0, hy - 0.2, hz + 0.56), 5);
   // (The crown of the courts' sun hat is lower than a head.)
   if (head === "sun") add(new THREE.SphereGeometry(0.7, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.42).scale(1, 1.08, 1).translate(0, hy + 0.1, hz - 0.02), 7);
@@ -155,7 +178,7 @@ export class CityFigures {
     const up = new THREE.Vector3(0, 1, 0);
     for (const s of list) {
       const [h, w] = [s.look.size, s.look.size * s.look.wide];
-      one(s.look, night, new THREE.Matrix4().compose(new THREE.Vector3(s.x, s.y ?? 0, s.z), new THREE.Quaternion().setFromAxisAngle(up, s.turn), new THREE.Vector3(w, h, w)), out);
+      one(s.look, s.pose ?? s.look.pose, night, new THREE.Matrix4().compose(new THREE.Vector3(s.x, s.y ?? 0, s.z), new THREE.Quaternion().setFromAxisAngle(up, s.turn), new THREE.Vector3(w, h, w)), out);
     }
     const g = keep(new THREE.BufferGeometry());
     g.setAttribute("position", new THREE.Float32BufferAttribute(out.p, 3));
