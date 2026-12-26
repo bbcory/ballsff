@@ -399,9 +399,9 @@ export function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: number)
         c *= 1.0 + ((g1 - 0.5) * 0.2 + (g2 - 0.5) * 0.34) * fine * (road + stone * 0.45);
         c += step(0.88, g2) * 0.07 * road * fine;
         // Cracks in the road, and where it has sunk a little.
-        float cr = abs(vn(vW.xz * 0.36 + 3.7) - 0.5);
-        float crack = (1.0 - smoothstep(0.0, 0.01 + fwidth(cr) * 1.5, cr)) * smoothstep(0.42, 0.7, vn(vW.xz * 0.06 + 9.0));
-        c *= 1.0 - crack * 0.6 * road * fine;
+        float cr = abs(vn(vW.xz * 0.36 + 3.7) + (vn(vW.xz * 2.3) - 0.5) * 0.16 + (vn(vW.xz * 9.0) - 0.5) * 0.05 - 0.5);
+        float crack = (1.0 - smoothstep(0.0, 0.004 + fwidth(cr) * 1.1, cr)) * smoothstep(0.42, 0.7, vn(vW.xz * 0.06 + 9.0));
+        c *= 1.0 - crack * 0.42 * road * fine;
         c *= 1.0 - (vn(vW.xz * 0.09) - 0.5) * 0.16 * road;
         // Paving: three-foot slabs, each a hair lighter or darker, a dark joint between.
         vec2 q = vW.xz / 3.0;
