@@ -29,9 +29,9 @@ for (const [k, [id, d]] of list.entries()) {
       // (To his left and ahead, heights a second.)
       const [vl, vf] = t < 0 ? [0, 3.3] : [Math.sin(a) * 3.1 * slide, Math.cos(a) * 3.1 * slide + (t < AIR ? 0.6 : 0) + 3 * off];
       const u = t / AIR, up = u > 0 && u < 1 ? 0.2 * 4 * u * (1 - u) : 0;
-      if (!stage && t >= 0) (stage = 1), ath.play(id as never, d.frames / 30, { in: 0.05, hold: true });
+      if (!stage && t >= 0) (stage = 1), ath.play(id as never, d.frames / 30, { in: 0.08, hold: true });
       if (stage === 1 && stays && t >= d.frames / 30) (stage = 2), ath.play(d.stay as never, 2, { in: 0.1, hold: true });
-      if (stage && stage < 3 && t >= UP) (stage = 3), ath.play((stays > 1 ? d.pop : d.up) as never, LONG, { in: 0.08, out: 0.07 });
+      if (stage && stage < 3 && t >= UP) (stage = 3), ath.play((stays > 1 ? d.pop : d.up) as never, LONG, { in: 0.08, out: 0.13 });
       ath.root.position.addScaledVector(new THREE.Vector3(vl, 0, vf), g * H);
       ath.root.position.y = 0;
       ath.root.updateMatrixWorld(true);

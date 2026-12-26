@@ -30,10 +30,12 @@ def high(legs, fwd, land, ball, after=None, low=0.43, end=0.485, trunk=(-0.10, -
     up = lambda dx=0, dy=0, dz=0: C.on((x + dx, y + dy, z + dz), "over")
     T, B = np.array(trunk), np.array(chest)
     keys = [
-        (0, dict(h=(0, 0.45, 0), t=(0.26, 0, 0), b=(0.12, 0, 0), eye=(eye[0], 1.7, 2.5), **A.LOW)),
+        (0, dict(h=(0, 0.45, 0), t=(0.26, 0, 0), b=(0.12, 0, 0), eye=(eye[0], 1.7, 2.5), **two(r=(0.17, 0.70, 0.24), rf=(-0.1, 0.55, 0.85), rp=(-0.75, 0.1, 0.6), re=(1, -0.3, -0.2)))),
         (1, dict(e="io", h=(0, 0.42, 0), t=(0.28, 0, 0), b=(0.12, 0, 0))),
-        (3, dict(e="io", h=(0, 0.51, 0), t=tuple(T * 0.3 + [0.05, 0, 0]), b=tuple(B * 0.2), eye=eye, **up(-0.03, -0.24, 0.16))),
-        (6.5, dict(e="io", h=(0, 0.505, 0), t=tuple(T), b=tuple(B * 0.8), eye=eye, **up(-0.01, -0.05, 0.05))),
+        (3, dict(e="snap", h=(0, 0.51, 0), t=tuple(T * 0.3 + [0.05, 0, 0]), b=tuple(B * 0.2), eye=eye, **up(-0.02, -0.20, 0.13))),
+        (5.5, dict(e="snap", h=(0, 0.505, 0), t=tuple(T), b=tuple(B * 0.8), eye=eye, **up(-0.015, -0.02, 0.03))),
+        # (Both hands are together before the ball can be there: a late press meets it at 7.)
+        (7, dict(e="io", h=(0, 0.505, 0), t=tuple(T * 1.05), b=tuple(B), **up())),
         (9, dict(e="io", h=(0, 0.505, 0), t=tuple(T * 1.1), b=tuple(B * 1.1), **up())),
         (12, dict(e="io", h=(0, 0.505, 0), t=tuple(T * 1.15), b=tuple(B * 1.2), **up(0.005, 0.005, -0.005))),
         (15, dict(e="io", h=(0, 0.50, 0), t=tuple(T * 0.8), b=tuple(B * 0.9), eye=eye, **up(0.02, -0.02, 0.01))),
