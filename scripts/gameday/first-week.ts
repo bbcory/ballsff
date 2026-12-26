@@ -11,6 +11,7 @@ import { begin, run, stageOf, testKit } from "@/lib/career/nba/world/testkit";
 import { readFileSync } from "node:fs";
 import { toGame } from "@/lib/career/nba/engine/player";
 import { toPlayer } from "@/lib/rebuild/nba/play/sim";
+import { FEEL } from "@/lib/rebuild/nba/play/ratings";
 import { KEY } from "@/lib/rebuild/nba/play/keyed";
 import { makeRng } from "@/lib/games/rng";
 import { WholeThumb } from "@/lib/rebuild/nba/play/bot";
@@ -42,7 +43,10 @@ function proGame(p: any, seed: number, mode: string): any {
   const side = (t: number, roster: any) => ({ name: data.teams[t].ab, ab: data.teams[t].ab, c: data.teams[t].c, c2: data.teams[t].c2, ovr: 78, roster });
   return { sport: "nba", mode, level: "pro", seed, player: p, us: side(u, us), them: side(v, ros(v)), home: seed % 2 === 0, role: { starter: true, share: 0.72 }, trust: 60, chem: 60 };
 }
+// (TAP=1: he turns his takeover on the moment it is full.)
 // (KEYS='{"cost":0.3}': other numbers for how the defense keys on him, on trial.)
+// (FEELS='{"board":0}': other numbers for his ratings' jobs.)
+Object.assign(FEEL as any, JSON.parse(process.env["FEELS"] ?? "{}"));
 Object.assign(KEY, JSON.parse(process.env["KEYS"] ?? "{}"));
 const WAYS = (only || "sim,moments,beginner,poor,average,good,slow,ordinary,sharp").split(",");
 const T: Record<string, Record<string, number>> = {}; const add = (w: string, m: string, v: number) => ((T[w] ??= {})[m] = (T[w]![m] ?? 0) + v);
@@ -64,7 +68,7 @@ for (let seed = 1; seed <= Number(N); seed++) {
         const h = g.hoop as any, t: any = w === "beginner" ? new Beginner(h, rng) : w === "stands" ? new Beginner(h, rng, 150) : w === "stands3" ? new Beginner(h, rng, 90) : own !== undefined ? new Thumb(h, rng, own) : new WholeThumb(h, h.career.team, rng, (w === "slow" ? "slower" : w) as any, "ordinary");
         let from = h.gclock, q = h.q, seen = 0, on = 0; add(w, "shifts", 1); if (process.env["NOKEY"]) h.attention = () => 0; if (process.env["BEFORE"]) h.career.usual = undefined; /* (BEFORE=1: the defense keys on points alone, as it was.) */ const own0 = [...h.score];
         for (let i = 0; i < 60 * 60 * 9; i++) {
-          const c0 = h.gclock; t.press(); const over = g.tick(); const me = h.me(); if (h.q === q) on += Math.max(0, c0 - h.gclock); q = h.q;
+          const c0 = h.gclock; t.press(); if (process.env["TAP"]) { if (h.sigReady && h.phase === "live" && h.takeOver()) add(w, "taken", 1); if (h.n < h.sigUntil) add(w, "litSteps", 1); add(w, "allSteps", 1); } const over = g.tick(); const me = h.me(); if (h.q === q) on += Math.max(0, c0 - h.gclock); q = h.q;
           for (; seen < h.events.length; seen++) { const e = h.events[seen]; if (e.k === "tired") add(w, "tiredShifts", 1), add(w, "tiredAt", on / 3600); if (me && e.k === "steal" && e.e === me.i) add(w, e.how === "pass" ? "passed away" : "stripped", 1); if (me && e.k === "charge" && e.e === me.i) add(w, "charged", 1); if (e.k === "clock") add(w, "clock", 1); }
           if (over) break;
         }
@@ -76,5 +80,5 @@ for (let seed = 1; seed <= Number(N); seed++) {
   }
 }
 console.log(`${pos}, overall ${(ovr / +N).toFixed(0)}, stamina ${(sta / +N).toFixed(0)}, ${N} careers`);
-for (const [w, x] of Object.entries(T)) { const a = (m: string, d = 1) => ((x[m] ?? 0) / x["n"]!).toFixed(d); console.log(`${w.padEnd(9)} ${a("min", 0)} min  ${a("pts")} pts on ${a("fga")} (${Math.round((100 * x["fgm"]!) / (x["fga"] || 1))}%)  ${a("ast")} ast  ${a("reb")} reb  ${a("tov")} tov [stripped ${a("stripped")}, passed away ${a("passed away")}, charged ${a("charged")}, team's clock and out of bounds ${a("clock")}]  grade ${a("grade", 0)}  +/- with him on ${a("on+")}  won ${Math.round(100 * x["won"]! / x["n"]!)}%  ${a("us", 0)}-${a("them", 0)}${x["shifts"] ? `  · ${a("shifts")} shifts of ${(x["shiftMin"]! / x["shifts"]!).toFixed(1)} min, legs gone in ${x["tiredShifts"] ?? 0} of ${x["shifts"]}, after ${((x["tiredAt"] ?? 0) / (x["tiredShifts"] || 1)).toFixed(1)} min` : ""}`); }
+for (const [w, x] of Object.entries(T)) { const a = (m: string, d = 1) => ((x[m] ?? 0) / x["n"]!).toFixed(d); console.log(`${w.padEnd(9)} ${a("min", 0)} min  ${a("pts")} pts on ${a("fga")} (${Math.round((100 * x["fgm"]!) / (x["fga"] || 1))}%)  ${a("ast")} ast  ${a("reb")} reb  ${a("tov")} tov [stripped ${a("stripped")}, passed away ${a("passed away")}, charged ${a("charged")}, team's clock and out of bounds ${a("clock")}]  grade ${a("grade", 0)}  ${process.env["TAP"] ? `takeovers ${a("taken")}, on ${Math.round((100 * (x["litSteps"] ?? 0)) / (x["allSteps"] || 1))}% of his time` : ""}  +/- with him on ${a("on+")}  won ${Math.round(100 * x["won"]! / x["n"]!)}%  ${a("us", 0)}-${a("them", 0)}${x["shifts"] ? `  · ${a("shifts")} shifts of ${(x["shiftMin"]! / x["shifts"]!).toFixed(1)} min, legs gone in ${x["tiredShifts"] ?? 0} of ${x["shifts"]}, after ${((x["tiredAt"] ?? 0) / (x["tiredShifts"] || 1)).toFixed(1)} min` : ""}`); }
 if (process.env["WHY"]) { const ks = [...new Set(Object.values(T).flatMap((x) => Object.keys(x)))].filter((k) => k.startsWith("note:")); console.log("what the grade is made of, points a game:"); for (const k of ks.sort()) console.log(`  ${k.slice(5).padEnd(26)} ` + Object.entries(T).map(([w, x]) => `${w} ${((x[k] ?? 0) / x["n"]!).toFixed(1)}`).join("   ")); console.log("  all of it, for each possession  " + Object.entries(T).map(([w, x]) => `${w} ${((x["gt"] ?? 0) / (x["gp"] || 1)).toFixed(3)}`).join("   ")); }

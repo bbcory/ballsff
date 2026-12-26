@@ -37,7 +37,7 @@ export const growthEvents = (by: Record<string, number>, scale: number): GrowthE
  * A player from the open builder, arcade: a night teaches by how it went, as a simmed one does (world/sim.ts). An ordinary thumb's night is one, a poor
  * one's about eight tenths, a very good one's a fifth more. It used to count plays alone, and a poor thumb grew the fastest.
  */
-export const learnedAt = (grade: number, level: Level = "pro"): number => clamp(1 + (grade - (level === "pro" ? 61.5 : 66)) * 0.022, 0.7, 1.22);
+export const learnedAt = (grade: number, level: Level = "pro"): number => clamp(1 + (grade - (level === "pro" ? 62 : 66)) * 0.015, 0.7, 1.22);
 const learned = (game: CareerGame) => (game.grader.wide && game.grader.plays > 0 ? learnedAt(game.grader.grade(), game.ask.level) : 1);
 
 export function wearOf(stats: Record<string, number>, level: Level, contact = 0): number {

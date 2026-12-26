@@ -54,7 +54,11 @@ export const FEEL = {
   /** First step (acc): how many steps further behind any move toward the basket or across leaves his man. */
   gone: 0.4,
   /** His pull on a rebound at each end, on top of what it was. */
-  board: 0.6,
+  board: 0.3,
+  /** At the far end each point over this takes some back again (he is there first anyway, with his height and his jump): the best season on the boards is about eighteen a game, not more. */
+  crowded: [80, 2.5],
+  /** And what going up in time for one is worth, for everybody in such a game (it was made for a game nobody has a career in). */
+  up: 0.45,
   /**
    * A jump timed right that sends it back, and a reach timed right that comes away with it: the share of the ordinary odds he has at 90, what
    * each point is worth, and (blocks) each inch over 6-5. A guard at 90 with a good thumb gets about one and a half blocks and three steals.
@@ -141,4 +145,12 @@ export const onTheMoney = (sim: HoopSim, passer: Ent): number => over(sim, passe
 /** How much further behind his first step leaves his man (steps of a sixtieth). */
 export const leaves = (sim: HoopSim, e: Ent): number => over(sim, e, fineOf(e.pl).acc) * FEEL.gone;
 export const seesIt = (sim: HoopSim, e: Ent): number => Math.round(over(sim, e, fineOf(e.pl).vsn) * FEEL.vsn);
-export const boards = (sim: HoopSim, e: Ent): number => over(sim, e, e.side === 0 ? e.pl.a.orb : e.pl.a.drb) * FEEL.board;
+export const boards = (sim: HoopSim, e: Ent): number => {
+  const v = e.side === 0 ? e.pl.a.orb : e.pl.a.drb;
+  const past = Math.max(0, v - FEEL.crowded[0]!);
+  return full(sim, e) ? (v - past - FEEL.mid) * FEEL.board - past * FEEL.crowded[1]! : 0;
+};
+/** His rating where it says how high he gets a hand on it: past the point where it is crowded it says no more. */
+export const grabs = (sim: HoopSim, e: Ent, rate: number): number => (full(sim, e) ? Math.min(rate, FEEL.crowded[0]!) : rate);
+/** What being in the air for it counts. */
+export const inTheAir = (sim: HoopSim, pull: number): number => (bothWays(sim) ? pull * FEEL.up : pull);
