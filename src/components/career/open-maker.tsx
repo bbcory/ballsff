@@ -5,7 +5,7 @@
  */
 import { Fragment, memo, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, ChevronDown, Lock, Minus, Plus } from "lucide-react";
-import { CAREER_POSITIONS, RARITIES, type Build, type BuilderTable, type CareerPlayer, type CareerPos, type EngineKit } from "@/lib/career/contract";
+import { CAREER_POSITIONS, RARITIES, type Build, type BuilderTable, type CareerPlayer, type CareerPos, type EngineKit, type Ratings } from "@/lib/career/contract";
 import { push } from "@/lib/career/build";
 import { maxPoints } from "@/lib/career/badge-points";
 import { fillRest } from "@/lib/career/math";
@@ -591,9 +591,9 @@ export function MovesStep({ table: t, engine, build: b, who, colors, picked, onP
 
 // ---------------------------------------------------------------- takeovers: two, any his ratings open
 
-export function TakeoverStep({ table: t, build: b, who, colors, picked, onPick, foot }: StepProps & { picked: string[]; onPick: (ids: string[]) => void; foot: ReactNode }) {
+export function TakeoverStep({ table: t, build: b, who, colors, picked, onPick, today, foot }: StepProps & { picked: string[]; onPick: (ids: string[]) => void; /** Somebody already playing: his ratings today. */ today?: Ratings; foot: ReactNode }) {
   const all = useMemo(() => takeoversFor(t, b), [t, b]);
-  const first = useMemo(() => takeovers(t, t.start(b, 17)), [t, b]);
+  const first = useMemo(() => takeovers(t, today ?? t.start(b, 17)), [t, b, today]);
   const two = twoOf(all, picked, true);
   /** Which of the two a tap changes. */
   const [slot, setSlot] = useState(0);
@@ -647,7 +647,7 @@ export function TakeoverStep({ table: t, build: b, who, colors, picked, onPick, 
           {early && (
             <li>
               <small>
-                {RARITIES[young - 1]} from day one, {RARITIES[grown - 1]} grown up
+                {RARITIES[young - 1]} {today ? "now" : "from day one"}, {RARITIES[grown - 1]} grown up
               </small>
             </li>
           )}
