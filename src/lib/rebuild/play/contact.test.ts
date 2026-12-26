@@ -186,3 +186,39 @@ describe("nothing a body can't do", () => {
     expect(most[2]).toBeLessThan(0.5);
   });
 });
+describe("between two balls", () => {
+  it("he keeps the ball until the next throw, the picture turns only while he is on his feet, and nothing is thrown while it turns", () => {
+    let had = false, turns = 0, was = 0, off = 0, most = 0, w1 = 1;
+    run(24, 6, 12, THUMBS.good, 0.5, undefined, (s) => {
+      const w = s.free, b = w.ball, turning = Math.abs(s.heading - was) > 1e-9;
+      if (w.held === s.me.id) had = true;
+      else if (had) {
+        // (It has gone with a flick, to the thrower: nowhere near him, or it is the next one already.)
+        had = false;
+        expect(w.events.slice(-3).some((e) => e === `flick:${s.me.id}`)).toBe(true);
+        expect(Math.hypot(b!.x - s.qb.x, b!.y - s.qb.y)).toBeLessThan(1);
+      }
+      if (turning) {
+        most = Math.max(most, Math.abs(s.heading - was) * 60);
+        if (Math.abs(s.heading - was) * 60 > 0.3 && (s.me.down > 0 || s.flying)) off++;
+      }
+      if (s.way !== w1) (w1 = s.way), turns++;
+      was = s.heading;
+    });
+    expect(off).toBe(0);
+    expect(turns).toBeLessThan(10);
+    // (Slow at both ends, 1.2 seconds in all.)
+    expect(most).toBeLessThan(4);
+  });
+  it("the thumb keeps what it meant while the picture turns, until it is let go or the picture stands", () => {
+    const seen: number[] = [];
+    let before = 0, wayBefore = 1;
+    run(8, 6, 8, THUMBS.good, 0.5, undefined, (s) => {
+      if (s.flying) return;
+      if (s.way !== wayBefore && Math.abs(s.heading - before) > 0.4 && Math.abs(s.heading - before) < 2.7) seen.push(s.me.stick[1] * wayBefore);
+      if (Math.abs(Math.sin(s.heading)) < 1e-6 && Math.cos(s.heading) * s.way > 0) (wayBefore = s.way), (before = s.heading);
+    });
+    expect(seen.length).toBeGreaterThan(10);
+    expect(Math.min(...seen)).toBeGreaterThanOrEqual(0);
+  });
+});

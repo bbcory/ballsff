@@ -361,7 +361,10 @@ export function stepAir(w: Air, dt = 1 / 60) {
   if (!b || w.held || w.dead) {
     if (w.held && b) {
       // In his hands: at his chest, or over his head while he is still up there.
-      const m = w.men.find((x) => x.id === w.held)!, z = m.up + m.tall * (m.leap ? 0.9 : m.down > 0 ? 0.15 : 0.6);
+      const m = w.men.find((x) => x.id === w.held);
+      // (A corner who has it and isn't in the next play: he simply keeps it.)
+      if (!m) return;
+      const z = m.up + m.tall * (m.leap ? 0.9 : m.down > 0 ? 0.15 : 0.6);
       [b.x, b.y, b.z, b.vx, b.vy, b.vz] = [m.x + Math.sin(m.dir) * 0.3, m.y + Math.cos(m.dir) * 0.3, b.z + (z - b.z) * Math.min(1, dt * 12), m.vx, m.vy, 0];
     }
     return;
