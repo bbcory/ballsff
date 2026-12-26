@@ -9,7 +9,6 @@
  * What a person wears himself that none of them holds is added on top: one paint more, until he changes clothes.
  * Worked out from the teams' own outfits, so a new team or a new look for one can't fall outside (wardrobes.test.ts).
  */
-import { parkField } from "@/lib/park/field";
 import { FOOTBALL_TEAMS } from "@/lib/park/football/teams";
 import { PARK_TEAMS } from "@/lib/park/game/teams";
 import { footballOutfits } from "./football-outfits";
@@ -24,24 +23,24 @@ export const lotNeeds = (team: string): string[] => [
   ...new Set(of(footballOutfits(team, Array.from({ length: 5 }, (_, i) => ({ id: `w${i}` })), SQUAD_NOW["you"]!, "w0"))),
 ].sort();
 let made: readonly (readonly string[])[] | null = null;
-/** The wardrobes: the courts', the Lot's, both. */
+/**
+ * The wardrobes: one, with what the courts' and the Lot's teams wear. (Three were tried, the courts', the Lot's and
+ * both: on a quiet PC each builds in 2.0 to 2.4 s and the one with everything in 2.2 s, so one it is, and whoever
+ * has played on the courts has the Lot's paint already.)
+ */
 export function wardrobes(): readonly (readonly string[])[] {
   if (made) return made;
   const join = (...lists: readonly string[][]) => [...new Set(lists.flat())].sort();
   const courts = PARK_TEAMS.map((t) => courtNeeds(t.id));
   const lot = FOOTBALL_TEAMS.map((t) => lotNeeds(t.id));
-  // (In this order: of two that leave the same out, the earlier is taken.)
-  return (made = [join(...courts), join(...lot), join(...courts, ...lot)]);
+  return (made = [join(...courts, ...lot)]);
 }
 /** Which wardrobe a set of needs is rounded up to (its place in `wardrobes()`), and what it leaves out. */
-export function wardrobeOf(needs: Iterable<string>, lot = false): { at: number; extra: string[] } {
+export function wardrobeOf(needs: Iterable<string>): { at: number; extra: string[] } {
   const want = [...new Set(needs)];
   const all = wardrobes();
-  // (At the Lot the Lot's own comes first: a practice with one man dressed fits the courts' too, and would be a second
-  // paint beside the one a Lot game builds.)
-  const order = lot ? [1, 0, 2] : [0, 1, 2];
-  let best = { at: order[0]!, extra: want };
-  for (const at of order) {
+  let best = { at: 0, extra: want };
+  for (let at = 0; at < all.length; at++) {
     const extra = want.filter((k) => !all[at]!.includes(k));
     // (The first that holds it all; failing that, the one that leaves the least out, the earlier of two alike.)
     if (!extra.length) return { at, extra };
@@ -52,7 +51,6 @@ export function wardrobeOf(needs: Iterable<string>, lot = false): { at: number; 
 /** For `dressGame`: a game's needs, rounded up. Nobody dressed stays nobody dressed (no clothes in the paint at all). */
 export function roundUp(needs: readonly string[]): string[] {
   if (!needs.length) return [];
-  // (Which sport: a football game has said which field it is on before anybody is dressed, lib/park/field.ts.)
-  const { at, extra } = wardrobeOf(needs, parkField()?.id === "lot");
+  const { at, extra } = wardrobeOf(needs);
   return [...wardrobes()[at]!, ...extra];
 }
