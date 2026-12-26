@@ -37,12 +37,12 @@ def _():
     return cheer(N, [(5, dict(B=(0.52, -0.01, 0.0), R=r(0), L=low, e=(0.8, 1.1, 4))), (7, dict(R=r(1.6))), (9, dict(R=r(3.2))), (11, dict(R=r(4.8), e=(-0.8, 1.1, 4))), (13, dict(R=r(6.3), L=low)), (19, dict(B=(0.45, 0.0, 0.10), A=wide, s=(-0.04, 0, 0), c=(-0.06, 0, 0), e=(0, 1.1, 5))), (23, dict(B=(0.45, 0.0, 0.10), A=at(wide, 0, 0.02)))], wide=0.2)
 
 
-@P("e_litdef", "e_clap", "Takeover, defender: both palms to the floor, and up into his stance, arms out")
+@P("e_litdef", "e_clap", "Takeover, defender: slaps both thighs, and drops into his stance, arms out like a wall")
 def _():
-    slap = arm(-0.20, 0.42, 0.42, (0.1, -0.35, 0.93), (0.0, -0.93, -0.35), (-0.8, 0.2, -0.3))
-    lift = arm(-0.26, 0.74, 0.32, (0, 0.1, 1), (0, -0.98, 0.1), (-0.8, 0.0, -0.5))
+    slap = arm(-0.19, 0.50, 0.24, (0.1, -0.45, 0.88), (0.0, -0.88, -0.45), (-0.85, 0.1, -0.4))
+    lift = arm(-0.30, 0.70, 0.22, (-0.2, 0.2, 0.95), (0.2, -0.95, 0.2), (-0.8, -0.2, -0.5))
     wall = arm(-0.44, 0.80, 0.14, (-0.75, 0.55, 0.35), (0.35, 0.1, 0.93), (-0.4, -0.75, -0.5))
-    return cheer(N, [(5, dict(B=(0.44, -0.05, 0.30), A=lift, e=(0, 0.6, 3))), (10, dict(B=(0.30, -0.10, 0.98), A=slap, s=(0.34, 0, 0), c=(0.10, 0, 0), e=(0, 0.4, 3))), (12, dict(B=(0.31, -0.10, 0.94), A=at(slap, 0, 0.02), s=(0.32, 0, 0))), (16, dict(A=lift)), (20, dict(B=(0.38, -0.07, 0.36), A=wall, s=(0.08, 0, 0), c=(0, 0, 0), e=(0, 1.0, 4))), (24, dict(B=(0.385, -0.06, 0.35, 0.05), A=at(wall, 0, 0.02), s=(0.08, 0, 0)))], wide=0.27, knees=0.7)
+    return cheer(N, [(4, dict(B=(0.47, -0.04, 0.22), A=lift, e=(0, 0.9, 4))), (9, dict(B=(0.34, -0.09, 0.66), A=slap, s=(0.20, 0, 0), c=(0.06, 0, 0), e=(0, 0.8, 4))), (12, dict(B=(0.35, -0.09, 0.62), A=at(slap, 0, 0.02), s=(0.18, 0, 0))), (19, dict(B=(0.37, -0.07, 0.36), A=wall, s=(0.08, 0, 0), c=(0, 0, 0), e=(0, 1.0, 4))), (24, dict(B=(0.375, -0.06, 0.35, 0.05), A=at(wall, 0, 0.02), s=(0.08, 0, 0)))], wide=0.27, knees=0.7)
 
 
 @P("e_litbig", "e_flex", "Takeover, big man: both arms straight up, as tall as he gets, then slammed down to his hips", hands="fist")
