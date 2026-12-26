@@ -1,0 +1,28 @@
+// Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
+export default {
+  file: "58f836a7",
+  bytes: 68718,
+  like: {
+    o_beckon: "hset",
+    o_where: "hset",
+    o_yawn: "hset",
+    o_ankle: "hset",
+    o_sway: "hset",
+    r_strut_walk: "a_walk",
+    r_arms_walk: "a_walk",
+    r_gutted_walk: "a_walk",
+    r_hands_walk: "a_walk",
+    r_strut_jog: "a_jog",
+    r_gutted_jog: "a_jog",
+    k_bounce_a: "e_clap",
+    k_bounce_b: "e_clap",
+    k_firm_a: "e_clap",
+    k_firm_b: "e_clap",
+    k_word_a: "e_clap",
+    k_word_b: "e_clap",
+    e_stack: "e_clap",
+    e_yap: "e_quiet",
+    e_shoo: "e_quiet",
+    d_line: "d_glide",
+  },
+};

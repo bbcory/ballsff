@@ -2,8 +2,9 @@
  * Park in the app, its first door: three on three against the computer's teams. Only where the arcade look is on (the site admin), from
  * Gameday's basketball page. The menu, the courts and playing with friends come in its place later (BB Players/PARK.md).
  */
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Sheet } from "@/components/gameday/parts";
+import { useGameClothes, useParkClothes } from "@/components/park/clothes/in-game";
 import { isPaused } from "@/components/rebuild/gameday/sideways";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
@@ -11,6 +12,27 @@ import { setParkCourt, type ParkCourt } from "@/lib/park/court";
 import { ParkGame } from "@/lib/park/game/game";
 import { PARK_TEAMS, parkTeam, testSquad } from "@/lib/park/game/teams";
 import { CALLS } from "@/lib/rebuild/nba/play/sim";
+
+// With friends (up to three phones in one game). Loaded only when somebody asks for it.
+const Friends = lazy(async () => {
+  const [{ ParkFriends }, { supabaseWire }, { useAuth }] = await Promise.all([
+    import("@/components/park/friends"),
+    import("@/lib/park/net/supabase-wire"),
+    import("@/lib/auth"),
+  ]);
+  return {
+    default: function FriendsDoor({ onClose }: { onClose: () => void }) {
+      const { profile } = useAuth();
+      return (
+        <ParkFriends
+          onClose={onClose}
+          makeWire={supabaseWire}
+          name={profile?.display_name || profile?.username || "Player"}
+        />
+      );
+    },
+  };
+});
 
 const STEP = 1 / 60;
 const US: CourtKit = {
@@ -40,6 +62,7 @@ const lastCourt = (): Place => {
 
 export function ParkPlay({ onClose }: { onClose: () => void }) {
   const [foe, setFoe] = useState("");
+  useParkClothes();
   const [court, setCourt] = useState(lastCourt);
   const pick = (id: Place) => {
     setCourt(id);
@@ -49,7 +72,14 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
       /* Not remembered, still picked. */
     }
   };
+  const [friends, setFriends] = useState(false);
   if (foe) return <Game foe={foe} court={court} onDone={() => setFoe("")} />;
+  if (friends)
+    return (
+      <Suspense fallback={null}>
+        <Friends onClose={() => setFriends(false)} />
+      </Suspense>
+    );
   return (
     <Sheet title="Park: 3 on 3" onClose={onClose}>
       <p className="text-[15px] leading-snug">
@@ -72,7 +102,17 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
           </button>
         ))}
       </div>
-      <div className="mt-4 grid gap-3">
+      <button
+        type="button"
+        onClick={() => setFriends(true)}
+        className="mt-4 block min-h-14 w-full rounded-2xl bg-primary px-5 text-[17px] font-bold text-primary-foreground"
+      >
+        With friends
+      </button>
+      <p className="mt-4 text-[13px] font-bold tracking-wide text-muted-foreground">
+        OR ON YOUR OWN, AGAINST
+      </p>
+      <div className="mt-2 grid gap-3">
         {PARK_TEAMS.map((t) => (
           <button
             key={t.id}
@@ -106,6 +146,7 @@ function theirCourt(foe: string, court: Place) {
 }
 
 function Game({ foe, court, onDone }: { foe: string; court: Place; onDone: () => void }) {
+  useGameClothes(foe);
   // The court is asked for as the game opens, so it has to be named before anything below is drawn.
   // (It is the other team's court: the place wears their name and colors.)
   const [seed, setSeed] = useState(() => (theirCourt(foe, court), newSeed()));

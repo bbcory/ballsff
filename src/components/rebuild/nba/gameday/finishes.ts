@@ -11,13 +11,16 @@ import type { Ent, Ev, MoveKind, PPlayer } from "@/lib/rebuild/nba/play/sim";
 import type { Foot, ShotKind } from "@/lib/rebuild/nba/play/shot";
 import type { Move } from "@/components/rebuild/athlete/athlete-data";
 import { fineOf } from "@/lib/rebuild/nba/play/career";
-import { BASKETBALL, fit, hoopSkills, type Skills } from "../../gameday/fit";
+import { BASKETBALL, fit, gradeOf, hoopSkills, type Skills } from "../../gameday/fit";
 
 /** How good he is at everything (arcade: gameday/fit.ts). */
 export const skillsOf = (p: PPlayer): Skills => hoopSkills(p, fineOf(p) as unknown as Record<string, number>);
 
 /** What was going on when he went up. */
 export interface Scene {
+  /** The park: his team is on fire, and how far out he went up from (feet). */
+  fire?: boolean;
+  from?: number;
   kind: ShotKind;
   /** The game step he went up on. */
   n: number;
@@ -168,6 +171,17 @@ const LAID = (
     ["l_rock", (p, s) => when(p.a.hnd >= 68 && !big(p), 1.4, 0.3) * when(s.fast, 1.5, 0.8) * when(s.quick, 0.4, 1)],
     ["l_inside", () => 1.2, true],
     ["l_360", (p, s) => when(p.a.ath >= 80 && !big(p), 1.3) * when(s.fast, 1.8, 0.4) * when(s.quick, 0, 1)],
+    // (Only for a man who really can.)
+    ["l_bait", (p, s) => when(big(p), 0.4, 1.4) * when(s.quick, 0.6, 1) * when(s.fast, 0.6, 1), true],
+    ["l_mill", (p, s) => when(p.a.ath >= 72, 1.3, 0.3) * when(s.fast, 2, 0.8) * when(s.quick, 0.3, 1)],
+    ["l_wrong", (p, s) => when(big(p), 0.5, 1.5) * when(s.quick, 1.5, 1)],
+    ["l_rainbow", (p, s) => when(small(p), 1.7, when(big(p), 0.4, 1)) * when(s.fast, 0.5, 1)],
+    ["l_dip", (p, s) => when(p.a.ath >= 70, 1.3, 0.4) * when(s.quick, 0.5, 1)],
+    // (For one who only wants it to go in.)
+    ["l_careful", (p, s) => 1.3 * when(s.fast, 0.5, 1)],
+    ["l_shelf", (p) => when(big(p), 1.4, 1)],
+    ["l_put", (p) => when(big(p), 1.3, 1)],
+    ["l_heave", (p, s) => when(big(p), 0.6, 1.1) * when(s.fast || s.quick, 1.6, 1)],
   ] as [string, Row["w"], true?][]
 ).map(([id, w, left]): Row => ({ id: id as Move, w, ...(left ? { left } : {}) }));
 /** The ones with steps in them: only when the game gives him the time on the floor for it (shot.ts FEET). */
@@ -191,7 +205,7 @@ const CHOSEN: Record<string, Move[]> = {
 /** Career, with nothing special on: the plain ones, never one he would have to unlock. */
 const PLAIN_LAY: Move[] = ["l_over", "l_power", "l_quick", "l_high", "l_scoop"];
 /** The arcade's own that stand in for none of the sets he has to unlock (no euro, reverse, finger roll or floater). */
-const FREE_LAY = new Set<string>(["l_sweep", "l_hang", "l_offer", "l_two", "l_duck", "l_rock", "l_inside", "l_360"]);
+const FREE_LAY = new Set<string>(["l_sweep", "l_hang", "l_offer", "l_two", "l_duck", "l_rock", "l_inside", "l_360", "l_bait", "l_mill", "l_wrong", "l_rainbow", "l_dip", "l_careful", "l_shelf", "l_put", "l_heave"]);
 const ROW = new Map([...DUNKS, ...OOPS, ...LOBLAYS, ...PUTS, ...LAYUPS, ...STEPS].reverse().map((r) => [r.id, r]));
 
 /** A man has one jump shot, and one routine at the line, for as long as he plays. */
@@ -288,13 +302,25 @@ export function roll(...of: (string | number)[]): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
+/**
+ * What nobody could really do (pack nba-street): in the park, with his team on fire, and only from as far out as each needs. Nothing else is
+ * ever picked for those, so they are seen about as often as a man gets there on fire.
+ */
+export const EARNED: readonly { id: string; from: number; hang: number }[] = [{ id: "d_line", from: 12.5, hang: 0.45 }];
+
 /** The pick. `not` = what he, and the game, did last (newest first): not again if there is anything else. */
 export function pickFinish(p: PPlayer, s: Scene, righty: boolean, st = "", not: readonly string[] = [], arcade = false): Finish {
   if (s.kind === "jumper" || s.kind === "ft") return pickShot(p, s, righty, st, not[0], arcade);
+  const earned = arcade && s.fire && s.kind === "dunk" && !p.cx?.an?.["dunk"] && !s.oop ? EARNED.find((x) => s.from! >= x.from) : undefined;
+  if (earned) return { id: earned.id as Move, mirror: !righty, hang: earned.hang * (big(p) ? 1.15 : 1), both: false };
   const set = s.foot ? ([`l_${s.foot}`] as Move[]) : CHOSEN[st];
   const rows = set ? set.map((id) => (arcade && STEPPED.get(id)) || ROW.get(id)!) : s.kind === "layup" && s.oop && arcade ? LOBLAYS : s.kind === "layup" ? (p.cx ? [...PLAIN_LAY.map((id) => ROW.get(id)!), ...(arcade ? LAID.filter((r) => FREE_LAY.has(r.id)) : [])] : arcade ? [...LAYUPS, ...LAID] : LAYUPS) : s.oop ? (arcade ? (s.high ? HIGH : [...OOPS, ...LOBS]) : OOPS) : s.put ? (arcade ? [...PUTS, ...BACKS] : PUTS) : arcade ? [...DUNKS, ...SHOW] : DUNKS;
+  // (A lay-up shows what kind of finisher he is; and a poor one has only a few, so he may do one again.)
+  const skill = arcade ? skillsOf(p) : undefined;
+  const laid = arcade && !set && s.kind === "layup" && !s.oop;
+  if (laid && (skill?.of["layup"] ?? 1) < 0.35) not = not.slice(0, 1);
   // Everybody leans to a few of his own.
-  const at = rows.map((r) => ({ r, w: (set ? 1 : r.w(p, s)) * (arcade ? fit(BASKETBALL.get(r.id), skillsOf(p)) : 1) * (0.45 + 1.4 * roll(p.id, r.id)) }));
+  const at = rows.map((r) => ({ r, w: (set ? 1 : r.w(p, s)) * (!arcade ? 1 : laid ? gradeOf(BASKETBALL.get(r.id)?.[1] ?? 0, skill) : fit(BASKETBALL.get(r.id), skill)) * (0.45 + 1.4 * roll(p.id, r.id)) }));
   let open = at.filter((x) => x.w > 0);
   for (let k = not.length; k > 0; k--) {
     const fresh = open.filter((x) => !not.slice(0, k).includes(x.r.id));
@@ -328,7 +354,7 @@ export class Finishes {
   private shot = new Map<string, string>();
   private all: string[] = [];
 
-  see(ev: Ev, ents: readonly Ent[], righty: (i: number) => boolean, arcade = false): Finish | null {
+  see(ev: Ev, ents: readonly Ent[], righty: (i: number) => boolean, arcade = false, fire = false): Finish | null {
     if (ev.k === "pass") {
       this.got[ev.to] = ev.n;
       this.lob[ev.to] = ev.lob ? ev.n : -9999;
@@ -361,6 +387,8 @@ export class Finishes {
       fast: ev.n - this.stop < 330,
       move: mv && ev.n - mv.n < 75 ? mv.k : null,
       foot: e.shot?.foot,
+      fire,
+      from: two ? 0 : (e.shot?.read.dist ?? 0),
     };
     if (ev.kind === "jumper" || ev.kind === "ft") {
       const f = pickFinish(e.pl, { ...s, far: !two && (e.shot?.read.dist ?? 0) > 27 }, righty(ev.e), e.shot?.st, [this.shot.get(e.pl.id) ?? ""], arcade);

@@ -97,6 +97,8 @@ export class PlayerView {
   private clock = 0;
   private turn = 0.32;
   private turnTo = 0.32;
+  /** Inches of the tallest man this picture has to hold. 0 = the camera fits whoever stands there. */
+  stageHt = 0;
   private at: [number, number] = [...SHOTS.full];
   private to: [number, number] = SHOTS.full;
   private seq = 0;
@@ -311,7 +313,8 @@ export class PlayerView {
       const p = Math.sin(this.pop * Math.PI * 2) * (1 - this.pop) * 0.05;
       this.rig.root.scale.set(1 - p * 0.6, 1 + p, 1 - p * 0.6);
     }
-    const H = this.rig.H;
+    // (`stageHt`: the camera stands where it would for somebody that tall, so a smaller man looks smaller.)
+    const H = this.rig.H * (this.stageHt && this.ent.pl.ht ? Math.max(1, this.stageHt / this.ent.pl.ht) : 1);
     // Tall and narrow screens need more room to fit his shoulders than his height.
     const wide = Math.max(1, 0.62 / this.cam.aspect);
     const d = this.at[1] * H * (this.at[1] > 2 ? Math.max(1, wide * 0.86) : wide);

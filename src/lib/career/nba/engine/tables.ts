@@ -18,6 +18,8 @@ import { POS_NAME } from "@/lib/rebuild/nba/types";
 import { ATTR_NOTE, FEEL, feelAt, overall22, to14 } from "./attrs";
 import { LIKE } from "./like-data";
 import { fill } from "../../math";
+import { shapedStart } from "../../open";
+import { openName } from "../../open-names";
 import { BODY_SETS, skillSets } from "../../pie";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { BODY as BODY_SLICES, effectsOf, FILLS, LASTS, LASTS_TAP, nameOf, SETS, SKILL } from "./slices";
@@ -266,12 +268,13 @@ const PHYS: HoopsAttr[] = ["spd", "acc", "vrt", "sta"];
  * in skills and six tenths in his legs; by 26 he is his ceilings.
  */
 export function startOf(b: Build, age: number): Ratings {
-  const t = tidy(b);
+  // (An open build has no floors and no ties: what he didn't buy, he doesn't have.)
+  const t = b.open ? b : tidy(b);
   const skill = clamp(0.1 + (age - 17) * 0.1, 0.05, 1);
   const body = clamp(0.55 + (age - 17) * 0.065, 0.45, 1);
   const out: Ratings = {};
   for (const k of HOOPS_ATTRS) {
-    const lo = Math.max(25, floorOf(k, t.body, t.pos as HoopsPos) - 8);
+    const lo = b.open ? 46 : Math.max(25, floorOf(k, t.body, t.pos as HoopsPos) - 8);
     const f = PHYS.includes(k) ? body : k === "str" ? clamp(skill + 0.1, 0, 1) : skill;
     out[k] = Math.min(t.ceil[k]!, Math.round(lo + (t.ceil[k]! - lo) * f));
   }
@@ -363,6 +366,9 @@ export function addUnlocks(k: string, list: Unlock[]) {
 
 // ---------------------------------------------------------------- the table
 
+/** The open builder's points at each position (career/open.ts). Found by scripts/career-review/open-tune.ts. */
+const OPEN_POOL: Record<HoopsPos, number> = { PG: 2800, SG: 2950, SF: 3050, PF: 3100, C: 2850 };
+
 function table(pos: HoopsPos): BuilderTable {
   return {
     pos,
@@ -378,12 +384,15 @@ function table(pos: HoopsPos): BuilderTable {
     cost: costOf,
     links: LINKS,
     pool: POOL,
+    open: { pool: OPEN_POOL[pos], lead: 1.3, rest: 0.85, side: 1.4, offside: 0.8, every: 0.2, body: 0.035, price: [1, 0.45], legs: 1, scale: [1.12, -1.6] },
     pies: { skill: SKILL, body: BODY_SLICES, sets: { skill: skillSets(SKILL.map((s) => s.k), SETS[pos].rest, SETS[pos].skip), body: BODY_SETS }, badges: BADGE_SLICE, soft: { least: 0, most: 0.2, aim: 91 } },
     fill(b) {
       return fill(this, b, LEAN[pos]);
     },
     overall: (r) => overall22(r, pos),
-    archetype: archetypeOf,
+    archetype(b) {
+      return b.pie?.open ? openName(this, b) : archetypeOf(b);
+    },
     effects: effectsOf,
     fills: (slice) => FILLS[slice] ?? [],
     lasts: () => (arcadeOn() ? LASTS_TAP : LASTS),
@@ -392,7 +401,14 @@ function table(pos: HoopsPos): BuilderTable {
     get starters() {
       return startersOf(pos);
     },
-    start: startOf,
+    start(b, age) {
+      const flat = startOf(b, age);
+      if (!b.pie?.open) return flat;
+      const out = shapedStart(this, b, flat);
+      // Somebody built to dunk can dunk in his first game: the plainest one asks for 60 and 60.
+      if ((b.ceil["dnk"] ?? 0) >= 84 && (b.ceil["vrt"] ?? 0) >= 66) for (const k of ["dnk", "vrt"]) out[k] = Math.max(out[k]!, 60);
+      return out;
+    },
   };
 }
 

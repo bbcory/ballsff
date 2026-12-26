@@ -133,3 +133,31 @@ Before this pass the same careers went 82% in round one (ordinary running backs 
 Great careers (an All-American, a big award) still go in round one; a backup who never started is usually a
 late-round pick or undrafted. Re-run with `scripts/draft-check.ts` in this folder (one position a process, four at once); `scripts/gameday/career-life.ts`
 runs one whole career.
+
+## Box scores and teammates (Dec 25, 2026)
+Every game has a box score now, his team and the other, and it adds up. A simmed game: `simCareerGame` returns `box` from
+`box.ts` (`simBox`), which takes the engine's stat lines, puts his career line in, and then evens out the rest (his
+passes are shared out to the receivers, a receiver's catches come off the quarterback's teammates, sacks and picks
+match across the line, touchdowns stay near the score). A played game: the engine's `CareerSession.result()` fills it.
+A week he sits out: `simWithout` runs an engine game without him (`collegeWithout` uses it, no more `quickScore`).
+`run.ts` keeps `SeasonRun.boxes` (one per game) and `SeasonRun.mates` (season totals), and `squadOf` turns a finished
+season into a `Squad` in `w.squads`. Pro years: the league's own box of his team's game is kept in `pro.boxes` (cleared
+when `boxYear` changes), and after a game he plays himself the league's stat lines for that game are swapped for the
+real box, so teammates' season totals are the sum of the box scores. Size: a college season's boxes are about 43 KB,
+all past teams of a whole career about 23 KB. Tests: `box.test.ts`, `mates.test.ts`.
+
+## What he's told is what he finds (Dec 25, 2026)
+Three things from the owner's own freshman year at Houston:
+- **The best teams are the best.** `COLLEGE_BASE` 40.6 and `COLLEGE_PER_PULL` 0.34 (were 49 and 0.22): weakest to best
+  is 19 points, not 12. A 10-point gap (Houston at Alabama) is an upset about one time in twelve in the game engine
+  (`real.test.ts`); a middle program sits where it did. Old saves keep their season's strengths until the next season.
+- **Recruiting goes by the real room.** `spotAt` (college.ts) is where he'd stand in a school's actual roster at his
+  position. A visit makes a promise only if he'd start or be first off the bench (`promisedAt`), every offer shows
+  "You'd be 3rd on the chart" (`hs.spot`), and on arrival a promise is held (`holdPromise`: the men who'd have been
+  between him and the first bench spot are capped below him; trust starts at 58). The random `needAt` still moves
+  interest, nothing else.
+- **A backup's snaps make sense and count.** The first man off the bench (share 0.2 and up) has a series planned. Anyone
+  deeper gets in only when the game is decided (17 or more either way after half-time), played (`engine/session.ts`
+  `DEEP`) or simmed (`simCareerGame`: about a quarter of the snaps then, none otherwise, grade 62 for a game he sat).
+  The pre-game line says which it is (`benchLine`). A few snaps grade as a few snaps (`gradeLine` no longer flattens a
+  short game), and a bench player's last three grades move him on the chart twice as much as a starter's (`depthOrder`).
