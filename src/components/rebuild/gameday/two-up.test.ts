@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AHEAD, CONTACT, frameAt, GAP, twoFor, type TwoEnd } from "./two-up";
+import { AHEAD, CONTACT, DOWN, frameAt, GAP, twoFor, type TwoEnd } from "./two-up";
 
 const H = 3;
 const end = (who: string, foe: string, x: number, y: number, ends: string, more: Partial<TwoEnd> = {}): TwoEnd => ({ who, t: 1, body: { x, y, dir: 0 }, stance: "jump", ends, foe: { id: foe, far: 1, hands: true, up: true }, by: null, ...more });
@@ -52,6 +52,19 @@ describe("two men up for one ball", () => {
     }
     expect(frameAt(0.06, 0.06)).toBeCloseTo(4.4);
     expect(frameAt(0, 0.06)).toBe(CONTACT);
+  });
+  it("lands him when the game does, early in his jump or late, and goes on at real speed from there", () => {
+    for (const down of [0.2, 0.3, 0.45]) {
+      expect(frameAt(-down, 0.2, "", down)).toBeCloseTo(DOWN);
+      expect(frameAt(-down - 0.1, 0.2, "", down)).toBeCloseTo(DOWN + 3);
+      let was = frameAt(0, 0.2, "", down);
+      for (let t = 1 / 60; t < 1; t += 1 / 60) {
+        const f = frameAt(-t, 0.2, "", down);
+        expect(f).toBeGreaterThan(was);
+        expect(f - was).toBeLessThanOrEqual(0.8 + 1e-9);
+        was = f;
+      }
+    }
   });
   it("both are at the same frame at the contact, whenever they pressed, and run on at real speed", () => {
     for (const lead of [0.15, 0.27, 0.45]) {

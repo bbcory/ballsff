@@ -231,7 +231,7 @@ were 12, and the same twice running 0 times where it was 59 (in 40 games, 519 mo
 
 ## Catching, rebuilt: two men up, and the defender (Dec 26, BB Players/CATCH.md)
 Everything here is drawn round ONE moment, the contact of play/contact.ts: frame 8 (`CONTACT`, two-up.ts). Before it a drawing is stretched to the time the man had since his
-press (`frameAt`), never at more than twice its speed: pressed later than 0.13 seconds before it he comes in partway; from it on it runs at real speed; down again at frame 17, his own landing after that. In the air the hips stay at half his height, the rest is the game's.
+press (`frameAt`), never at more than twice its speed: pressed later than 0.13 seconds before it he comes in partway; after it, it is stretched so that frame 17 (`DOWN`) is the moment the game has him on the grass (`contact.lands`); his own landing after that at real speed. In the air the hips stay at half his height, the rest is the game's.
 - **Two up for it** (`pk_two.py`, pack nfl-two; `twoFor` in two-up.ts): winner and loser, not receiver and corner, always chosen together. Beside each other: `twOver` (takes it,
   both hands above the other's) or `twKnock` (slaps it away) with `twUnder` (one arm that stops short, bent away). From behind a man, both going the same way: `twBack` or `dfBehind`
   with `twFront` (shoved forward under him). `bring` puts them where they are drawn: 0.28 of a height beside, 0.26 in front; there no limb goes through another, facing each other too.

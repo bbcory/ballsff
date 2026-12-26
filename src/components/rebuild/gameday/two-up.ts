@@ -53,9 +53,13 @@ export function twoFor(a: TwoEnd, b: TwoEnd, tall: number, most = 0.6): [TwoShow
 
 /** How much faster than drawn the way up may be played before a hand goes further in one picture than a hand can (measured: under 0.46 yards at 60 a second). */
 const FASTEST = 2, SLOWER: Readonly<Record<string, number>> = { dfCross: 1.4, twKnock: 1.9 };
-/** Where in his drawing a man is, `t` = seconds until the contact (under 0: since), `lead` = seconds from his press to it. Before it the drawing is stretched to the time
- *  he had, or hurried; pressed too late for that he comes into it partway (blend him in). From the contact on it runs at real speed. */
-export function frameAt(t: number, lead: number, id = ""): number {
-  if (t <= 0) return CONTACT - t * 30;
-  return Math.max(0, CONTACT - t * Math.min(CONTACT / Math.max(0.01, lead), 30 * (SLOWER[id] ?? FASTEST)));
+/** The way down may be hurried less: the ball is being torn in then. */
+const FALLS = 1.6;
+/** Where in his drawing a man is. `t` = seconds until the contact (under 0: since), `lead` = seconds from his press to it, `down` = seconds from it until he is on the grass
+ *  (contact.lands - contact.t). The way up is stretched to the time he had, or hurried; pressed too late for that he comes into it partway (blend him in). The way down lands
+ *  him when the game does, whatever part of the jump he took it in; from the grass on it runs at real speed. */
+export function frameAt(t: number, lead: number, id = "", down = (DOWN - CONTACT) / 30): number {
+  if (t > 0) return Math.max(0, CONTACT - t * Math.min(CONTACT / Math.max(0.01, lead), 30 * (SLOWER[id] ?? FASTEST)));
+  const rate = Math.min((DOWN - CONTACT) / Math.max(0.01, down), 30 * FALLS), lands = (DOWN - CONTACT) / rate;
+  return -t < lands ? CONTACT - t * rate : DOWN + (-t - lands) * 30;
 }
