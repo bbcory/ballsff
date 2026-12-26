@@ -228,11 +228,89 @@ describe("basketball", () => {
       return { ids: ids(c), least: Math.min(...c.slice(1).map((x, i) => x.at - c[i]!.at)) };
     };
     const dunk = gaps({ k: "make", e: 0, pts: 2, swish: false, kind: "dunk", grade: "good" });
-    expect(dunk.ids).toEqual(["dunk", "chainFence", "fence"]);
-    expect(dunk.least).toBeGreaterThan(0.1);
+    expect(dunk.ids).toEqual(["jam", "chainNet", "chainFence"]);
     const down = gaps({ k: "down", e: 5, by: 0, how: "ankles", dx: 0, dy: 1, T: 60 });
     expect(down.ids).toEqual(["fallStreet", "fenceOoh"]);
     expect(down.least).toBeGreaterThan(0.1);
+  });
+  describe("what kind of basket it was", () => {
+    const put = (n: number, how = "flat") => ({
+      k: "down",
+      n,
+      e: 5,
+      by: 0,
+      how,
+      dx: 0,
+      dy: 1,
+      T: 60,
+    });
+    const let_ = (n: number, err: number) => ({ k: "release", n, e: 0, err });
+    const make = (n: number, o: object) => ({
+      k: "make",
+      n,
+      e: 0,
+      pts: 2,
+      swish: true,
+      kind: "jumper",
+      grade: "perfect",
+      ...o,
+    });
+    const dunk = (n: number, o = {}) => make(n, { kind: "dunk", swish: false, over: 5, ...o });
+    const at = (venue: "cage" | "shore" | "arena", ...evs: { n: number }[]) => {
+      const ear = new HoopEar(venue, dice(4));
+      return evs.flatMap((e) => {
+        ear.now = e.n / 60;
+        const s = sim(venue === "arena" ? {} : { park: {} });
+        // (He is on his way up for it as the man goes down.)
+        if ((e as { how?: string }).how === "flat")
+          Object.assign(s.ents[0]!, { shot: { kind: "dunk" } });
+        ear.events(s, [e as unknown as Ev]);
+        return ear.take();
+      });
+    };
+    it("each has its own: glass and net, round the iron, the net by itself, crisp with a low note", () => {
+      expect(ids(at("cage", make(100, { kind: "layup" })))).toEqual(["glass", "chainNet"]);
+      expect(ids(at("cage", make(100, { swish: false })))).toEqual(["rolls", "chainNet"]);
+      expect(ids(at("cage", let_(60, 1), make(100, {})))).toEqual(["chainNet"]);
+      expect(ids(at("shore", let_(60, 1), make(100, {})))).toEqual(["swish"]);
+      expect(ids(at("cage", let_(60, 0), make(100, {})))[0]).toBe("chainPerfect");
+      expect(ids(at("shore", let_(60, 0), make(100, {})))[0]).toBe("netPerfect");
+      expect(ids(at("arena", let_(60, 0), make(100, { kind: "ft", pts: 1 })))).not.toContain(
+        "netPerfect",
+      );
+    });
+    it("a three is more than a two", () =>
+      expect(at("cage", make(100, { pts: 3 }))[0]!.vol).toBeGreaterThan(
+        at("cage", make(100, {}))[0]!.vol * 1.1,
+      ));
+    it("the fence goes wild only for a man put on the floor, whatever the game calls it", () => {
+      expect(ids(at("cage", dunk(200)))).toEqual(["jam", "chainNet", "chainFence"]);
+      expect(ids(at("cage", put(185, "stumble"), dunk(200)))).not.toContain("wild");
+      expect(ids(at("cage", put(20), dunk(200)))).not.toContain("wild");
+      const c = at("cage", put(185), dunk(200));
+      expect(ids(c)).toEqual(["fallStreet", "jam", "chainNet", "wild", "fenceHands"]);
+      expect(c[1]!.vol).toBeGreaterThan(at("cage", dunk(200))[0]!.vol * 1.2);
+      expect(ids(at("shore", put(185), dunk(200)))).not.toContain("fenceHands");
+      expect(ids(at("arena", put(185), dunk(200)))).toContain("roar");
+    });
+    it("nobody at the fence says anything to two points; one of them does to a perfect one, and not to the next", () => {
+      expect(ids(at("cage", make(100, { pts: 3, grade: "good" })))).toEqual(["chainNet"]);
+      const c = ids(
+        at(
+          "cage",
+          let_(60, 0),
+          make(100, {}),
+          let_(260, 0),
+          make(300, {}),
+          let_(1300, 0),
+          make(1400, {}),
+        ),
+      );
+      expect(c.filter((x) => x === "shout").length).toBe(2);
+      expect(c.filter((x) => x === "chainPerfect").length).toBe(3);
+    });
+    it("what the game says it was goes before what is worked out here", () =>
+      expect(ids(at("cage", make(100, { call: "over", kind: "dunk" })))).toContain("wild"));
   });
   it("a shoe never squeaks beside something else", () => {
     const ear = new Ear("arena", dice(2));

@@ -18,6 +18,9 @@ import { Mix, prepare } from "./mix";
 const HOOPS: readonly SoundId[] = [
   "hands",
   "taken",
+  "netPerfect",
+  "rolls",
+  "jam",
   "pickedOff",
   "swish",
   "rim",
@@ -31,6 +34,8 @@ const HOOPS: readonly SoundId[] = [
   "fallWood",
   "whistle",
 ];
+/** The street court's people, each for himself. */
+const FENCE: readonly SoundId[] = ["shout", "wild"];
 const WOOD: readonly SoundId[] = ["woodHard", "woodSoft", "woodCross"];
 const STONE: readonly SoundId[] = [
   "stoneHard",
@@ -84,7 +89,14 @@ function needs(v: Venue): SoundId[] {
             "slideStone",
           ] as const)
         : v === "cage" || v === "shore"
-          ? [...STONE, ...(v === "cage" ? (["chainNet", "chainFence"] as const) : []), ...HOOPS]
+          ? [
+              ...STONE,
+              ...(v === "cage"
+                ? (["chainNet", "chainFence", "chainPerfect", "fenceHand", "fenceHands"] as const)
+                : []),
+              ...FENCE,
+              ...HOOPS,
+            ]
           : [...WOOD, ...HOOPS];
   return [...play, ...people];
 }

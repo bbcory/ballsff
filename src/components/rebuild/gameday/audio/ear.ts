@@ -72,6 +72,14 @@ const FAMILY: Record<SoundId, Family> = {
   leather: "hands",
   handclap: "hands",
   taken: "steal",
+  netPerfect: "hoop",
+  chainPerfect: "hoop",
+  rolls: "hoop",
+  jam: "hoop",
+  shout: "crowd",
+  wild: "crowd",
+  fenceHand: "fence",
+  fenceHands: "fence",
   pickedOff: "steal",
   swish: "hoop",
   rimNet: "hoop",
@@ -247,6 +255,26 @@ export class Ear {
     this.crowdTill = at + HOLDS[a];
     this.crowdRank = RANK[a];
     this.say(id, LOUD[a] * k * (size === "full" ? 1 : 0.7), HERE, late);
+  }
+
+  /** The one thing nobody talks over, and that talks over everybody: they have lost their minds. */
+  protected goWild(late: number) {
+    this.stir = 1;
+    if (this.venue === "empty") return;
+    this.crowdTill = this.now + late + 3.4;
+    this.crowdRank = 9;
+    if (!STREET[this.venue])
+      return void this.say(this.venue === "gym" ? "cheer" : "roar", 0.62, HERE, late);
+    this.say("wild", 0.62, HERE, late);
+    // (Only the Cage has a fence with people's hands on it.)
+    if (this.venue === "cage") this.say("fenceHands", 0.4, HERE, late + 0.1);
+  }
+  /** One of them says something, if they aren't at it already. */
+  protected oneOf(vol: number, late: number) {
+    if (this.now + late < this.crowdTill) return;
+    this.crowdTill = this.now + late + 1.2;
+    this.crowdRank = 0;
+    this.say("shout", vol, HERE, late);
   }
 
   /** Takes back what was let through this very moment and hasn't been played yet: something better has come for it. */
