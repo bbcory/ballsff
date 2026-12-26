@@ -15,6 +15,8 @@ export function litBy(ev: { k: string; e?: number; id?: string }, ents: readonly
 }
 /** Still worth showing this many steps after it came on (five seconds). */
 export const LIT_FOR = 300;
+/** Seen, once it has been on this long (steps). */
+export const LIT_SEEN = 24;
 /** What he can do about it now: all of it standing, his arms alone on the run, or neither yet. */
 export function litNow(o: { idle: boolean; busy: boolean; pace: number; since: number }): "stand" | "run" | null {
   if (!o.idle || o.busy) return null;
