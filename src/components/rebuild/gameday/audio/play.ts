@@ -11,7 +11,7 @@ import { parkField } from "@/lib/park/field";
 import type { SoundId } from "./bodies";
 import { fetchTape, type Sport } from "./clips";
 import { Ear, type Answer, type Venue, type Where } from "./ear";
-import { FootEar } from "./foot";
+import { FootEar, type Flyer } from "./foot";
 import { HoopEar } from "./hoops";
 import { Mix, prepare } from "./mix";
 
@@ -33,6 +33,10 @@ const WOOD: readonly SoundId[] = ["woodHard", "woodSoft", "woodCross"];
 const STONE: readonly SoundId[] = ["stoneHard", "stoneSoft", "stoneCross"];
 const FOOT: readonly SoundId[] = [
   "leather",
+  "snapIn",
+  "swatAway",
+  "bobble",
+  "bump",
   "line",
   "pads",
   "padsSoft",
@@ -46,8 +50,8 @@ const FOOT: readonly SoundId[] = [
   "tap",
   "kick",
 ];
-const FULL: readonly SoundId[] = ["cheer", "ooh", "groan", "roar"];
-const FEW: readonly SoundId[] = ["fence", "fenceOoh"];
+const FULL: readonly SoundId[] = ["cheer", "ooh", "groan", "roar", "ohh"];
+const FEW: readonly SoundId[] = ["fence", "fenceOoh", "fenceOhh"];
 /** What each place needs, the first heard first. */
 function needs(v: Venue): SoundId[] {
   const people =
@@ -60,9 +64,17 @@ function needs(v: Venue): SoundId[] {
           : FEW;
   const play =
     v === "stadium"
-      ? FOOT
+      ? ([...FOOT, "upGrass", "slideGrass"] as const)
       : v === "lot"
-        ? ([...FOOT, "fallStone", "shoe", "stoneSoft", "chainFence"] as const)
+        ? ([
+            ...FOOT,
+            "fallStone",
+            "shoe",
+            "stoneSoft",
+            "chainFence",
+            "upStone",
+            "slideStone",
+          ] as const)
         : v === "cage" || v === "shore"
           ? [...STONE, ...(v === "cage" ? (["chainNet", "chainFence"] as const) : []), ...HOOPS]
           : [...WOOD, ...HOOPS];
@@ -182,6 +194,7 @@ export class HoopHearing extends Hearing<HoopEar> {
 }
 
 export class FootHearing extends Hearing<FootEar> {
+  private world: object | null = null;
   constructor() {
     super(new FootEar(parkField() ? "lot" : "stadium"), "foot");
   }
@@ -199,6 +212,28 @@ export class FootHearing extends Hearing<FootEar> {
     const m = (me ? s.byId.get(me) : undefined) ?? s.ball;
     if (o.seen) this.ear.see = whereBy(o.seen, o.w, 2, [m.x, m.y]);
     this.ear.frame(s, me, o.feet, o.paused ? 0 : dt);
+    this.send(o.paused);
+  }
+  /**
+   * For a screen with only men and a ball in the air (play/air.ts), no down: once a drawn frame, with the words since the last
+   * one. `me` = the man the person has.
+   */
+  jumpBall(
+    words: readonly string[],
+    w: { men: readonly (Flyer & { id: string })[]; ball: { x: number; y: number } | null },
+    me: string,
+    dt: number,
+    o: { seen?: Seen | undefined; w: number; paused: boolean },
+  ) {
+    this.begin();
+    // (A new ball: nobody is still in the air from the last one.)
+    if (this.world !== w) this.ear.grounded();
+    this.world = w;
+    const man = (id: string) => w.men.find((m) => m.id === id);
+    const m = man(me);
+    if (o.seen && m) this.ear.see = whereBy(o.seen, o.w, 2, [m.x, m.y]);
+    for (const e of words) this.ear.air(e, man, w.ball);
+    this.ear.calm(o.paused ? 0 : dt);
     this.send(o.paused);
   }
 }

@@ -6,8 +6,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { haptic } from "@/lib/haptics";
 import { freshSeed, makeRng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
-import { AirPractice, orderOf, THROWS, type AirEnd, type AirMode, type Room } from "@/lib/rebuild/play/air-practice";
+import { AirPractice, orderOf, practiceLos, THROWS, type AirEnd, type AirMode, type Room } from "@/lib/rebuild/play/air-practice";
 import { ALL_PLAYS } from "@/lib/rebuild/play/design";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { FootHearing } from "./audio/play";
+import { useJumpPrefs } from "./prefs";
+import { crowdBed, setGameSound, unlockGameSound } from "./sound";
 import type { Kit } from "./draw";
 import { GameScreen, isPaused, localDelta, localXY } from "./sideways";
 import { airShot } from "./air-shot";
@@ -61,7 +65,20 @@ function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w: number
     c.moveTo(x0, y0), c.lineTo(x1, y1);
     c.stroke();
   }
+  // The ball is brown and the stands are dark: a light round it, and a thin white edge.
+  const r = Math.max(8, Math.min(24, at[2] * 0.3)), g = c.createRadialGradient(at[0], at[1], r * 0.4, at[0], at[1], r * 2.2);
+  g.addColorStop(0, "rgba(255, 240, 170, 0.85)");
+  g.addColorStop(1, "rgba(255, 212, 71, 0)");
   c.globalAlpha = 1;
+  c.fillStyle = g;
+  c.beginPath();
+  c.arc(at[0], at[1], r * 2.2, 0, Math.PI * 2);
+  c.fill();
+  c.lineWidth = 2.5;
+  c.strokeStyle = "#ffffff";
+  c.beginPath();
+  c.arc(at[0], at[1], r, 0, Math.PI * 2);
+  c.stroke();
 }
 
 /**
@@ -73,7 +90,7 @@ export interface AirFlow {
   best?: number;
   onBest?: (n: number) => void;
 }
-export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flow, room, los = 25 }: { off: Lineup; def: Lineup; kit: Kit; onClose: () => void; start?: AirMode; flow?: AirFlow | undefined; /** The ground he has: its two sides and its far end (yards). The big field when not given. */ room?: Room | undefined; /** The yard the line is on (a Park field starts later than the big one). */ los?: number | undefined }) {
+export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flow, room }: { off: Lineup; def: Lineup; kit: Kit; onClose: () => void; start?: AirMode; flow?: AirFlow | undefined; /** The ground he has: its two sides and its far end (yards). The big field when not given. */ room?: Room | undefined }) {
   const [row, setRow] = useState(0);
   const [best, setBest] = useState(flow?.best ?? 0);
   const run = useRef({ row: 0, best: flow?.best ?? 0 });
@@ -83,16 +100,23 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   const [knob, setKnob] = useState<[number, number]>([0, 0]);
   const gl = useRef<HTMLCanvasElement | null>(null), over = useRef<HTMLCanvasElement | null>(null), box = useRef<HTMLDivElement | null>(null);
   const sim = useRef<AirPractice | null>(null), n = useRef(0), thumb = useRef<{ id: number; x: number; y: number } | null>(null), keys = useRef(new Set<string>());
-  const props = useRef({ off, def, kit, mode, flow, room, los });
-  props.current = { off, def, kit, mode, flow, room, los };
+  const props = useRef({ off, def, kit, mode, flow, room });
+  props.current = { off, def, kit, mode, flow, room };
+  // What is heard (audio/): the words of air.ts, from where they happen.
+  const [ears] = useState(() => (arcadeOn() ? new FootHearing() : null));
+  const [{ sound }] = useJumpPrefs();
+  useEffect(() => setGameSound(sound), [sound]);
+  useEffect(() => () => crowdBed(false), []);
   /** The field has been drawn: until then a plain cover, never its first unfinished pictures. */
   const [ready, setReady] = useState(false);
+  /** A ball is on its way: nothing at the top of the picture, that is where it comes from. */
+  const [flying, setFlying] = useState(false);
 
   const next = useCallback(() => {
-    const k = n.current++, { off, def, flow, room, los } = props.current, was = sim.current?.me.stick, before = sim.current;
+    const k = n.current++, { off, def, flow, room } = props.current, was = sim.current?.me.stick, before = sim.current;
     const mode = flow && props.current.mode !== "corner" ? (k < flow.alone ? "alone" : "covered") : props.current.mode;
     const play = ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!;
-    sim.current = new AirPractice({ off, def, play, los, rng: makeRng(freshSeed()) }, mode, orderOf(mode)[k % orderOf(mode).length]!, k % 2 ? 1 : -1, 0.5, room);
+    sim.current = new AirPractice({ off, def, play, los: practiceLos(), rng: makeRng(freshSeed()) }, mode, orderOf(mode)[k % orderOf(mode).length]!, k % 2 ? 1 : -1, flow ? Math.min(0.9, 0.1 + run.current.row * 0.05) : 0.5, room);
     // (Park's practice: he is where he was, still moving as he was; the passer comes along, and the corner is there beside him.)
     if (flow && before && mode !== "corner" && before.mode !== "corner") {
       // The field has no end for him: past the middle everything goes back by ten yards, line on line, so nothing is seen of it.
@@ -112,8 +136,9 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   }, [mode, next]);
 
   useEffect(() => {
-    let dead = false, raf = 0, stage: Stage | null = null, back: (() => void) | null = null, last = performance.now(), clock = 0, acc = 0, fresh = true, drawn = 0, told: AirPractice | null = null, lined: AirPractice | null = null, wait = 0;
+    let dead = false, raf = 0, stage: Stage | null = null, back: (() => void) | null = null, last = performance.now(), clock = 0, acc = 0, fresh = true, drawn = 0, air = false, told: AirPractice | null = null, lined: AirPractice | null = null, wait = 0;
     let tail: [number, number][] = [];
+    let heard: { of: AirPractice | null; n: number } = { of: null, n: 0 };
     const size = () => {
       const el = box.current, g = gl.current, o = over.current;
       if (!el || !g || !o || !stage) return;
@@ -169,6 +194,15 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       fresh = false;
       stage.frame(now2, props.current.kit, { clock, shake: 0, toGo: 0, side: now2.mode === "corner" ? "d" : "o", me: now2.me.id, plain: true }, dt);
       if (++drawn === 3) setReady(true);
+      const up = !!now2.free.ball && !now2.end;
+      if (up !== air) setFlying((air = up));
+      const st = stage;
+      // (Told with the down they were said in: the next ball may be lined up already.)
+      // (All of them since the last frame: a press comes between two steps, and its word with it.)
+      if (heard.of !== s) heard = { of: s, n: 0 };
+      const words = s.free.events.slice(heard.n);
+      heard.n = s.free.events.length;
+      ears?.jumpBall(words, s.free, s.me.id, dt, { seen: (x, y, z) => ((p) => (p[3] ? [p[0], p[1]] : null))(st.project(x, y, z)), w: box.current?.clientWidth ?? 1, paused: held });
       const o = over.current, c = o?.getContext("2d");
       if (o && c) paint(c, stage, now2, box.current!.clientWidth, box.current!.clientHeight, tail);
     };
@@ -195,7 +229,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       window.removeEventListener("keyup", upKey);
       back?.();
     };
-  }, [next]);
+  }, [next, ears]);
 
   /** The picture is turned round when he covers: his left is the field's right. */
   const turned = (s: AirPractice, x: number, y: number) => (s.mode === "corner" ? s.run(-x, y) : s.run(x, -y));
@@ -228,6 +262,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         ref={box}
         className="relative min-h-0 flex-1 overflow-hidden"
         style={{ touchAction: "none" }}
+        onPointerDownCapture={unlockGameSound}
         onPointerDown={(e) => {
           const [x, y] = localXY(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
           if (thumb.current || x > e.currentTarget.clientWidth * 0.5) return;
@@ -241,7 +276,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         <canvas ref={gl} className="absolute inset-0 h-full w-full" />
         <canvas ref={over} className="pointer-events-none absolute inset-0 h-full w-full" />
         {!ready && <div className="absolute inset-0 flex items-center justify-center bg-background text-sm font-semibold text-muted-foreground">Getting the field ready</div>}
-        <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3" onPointerDown={(e) => e.stopPropagation()}>
+        <div className={`absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 transition-opacity duration-150 ${flying ? "pointer-events-none opacity-0" : ""}`} aria-hidden={flying} onPointerDown={(e) => e.stopPropagation()}>
           <div className="flex gap-1 rounded-xl bg-background/85 p-1">
             {flow && (
               <button type="button" onClick={() => (mode === "alone" ? ((n.current = 0), (run.current.row = 0), setRow(0), next()) : setMode("alone"))} className="h-11 rounded-lg px-3 text-[13px] font-bold text-foreground">
