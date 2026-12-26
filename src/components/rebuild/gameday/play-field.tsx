@@ -19,6 +19,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Slot } from "@/lib/rebuild/play/design";
 import { haptic } from "@/lib/haptics";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { FootHearing } from "./audio/play";
 import { crowdBed, setGameSound, sfx, unlockGameSound } from "./sound";
 import { botStep, cpuCarry, DT, isRunDrag, slingshot, type PlayResult, type PlaySim } from "@/lib/rebuild/play/sim";
 import { FIELD_W } from "@/lib/rebuild/play/design";
@@ -52,8 +53,11 @@ const FULL_PULL = 150;
 /** One line under your thumb saying what the big button is for right now. */
 const D_HINT = { shed: "Blocked: tap the right side to get free", swat: "Right side: tap = SWAT, swipe up = PICK", hit: "HIT = sure tackle. STRIP = go for the ball", cover: "Your job: the blue line or ring", ret: "You picked it! Run it back" } as const;
 
+/** Today's sounds; and none, for the arcade look, which has its own ears (audio/). */
+const plain = sfx;
+const none = Object.fromEntries(Object.keys(sfx).map((k) => [k, () => undefined])) as unknown as typeof sfx;
 /** Sound and vibration for one moment of a down. Good and bad depend on which side you're on. */
-function react(e: string, s: PlaySim, onD: boolean, buzz: boolean) {
+function react(e: string, s: PlaySim, onD: boolean, buzz: boolean, sfx: typeof plain, crowdBed: (on: boolean) => void) {
   const b = (k: Parameters<typeof haptic>[0]) => buzz && haptic(k);
   const r = s.result;
   const offGood = e === "td" || ((e === "pass" || e === "run") && (r?.yards ?? 0) >= 15);
@@ -413,6 +417,9 @@ export function PlayField({
   const [tell, setTell] = useState<0 | 1 | 2>(0);
   const tellRef = useRef<0 | 1 | 2>(0);
   useEffect(() => setGameSound(sound), [sound]);
+  // The arcade look's own ears (audio/): what is heard, from where and how loud. His man: the one he plays, or whoever has the ball.
+  const [ears] = useState(() => (arcadeOn() ? new FootHearing() : null));
+  const myMan = (s: PlaySim, onD: boolean) => cb.current.career?.me ?? (onD ? (s.phase === "ret" ? s.ball.held : s.userDef) : s.ball.held) ?? null;
   // Leaving the field stops the crowd.
   useEffect(() => () => crowdBed(false), []);
   const readyFor = useRef(0);
@@ -654,6 +661,8 @@ export function PlayField({
         }
       }
       const frameEvents = s.events.splice(0);
+      const o0 = stage.current;
+      ears?.frame(s, myMan(s, onD), dt, { seen: o0 ? (x, y, z) => { const p = o0.project(x, y, z); return p[3] ? [p[0], p[1]] : null; } : undefined, w: view.current.w, feet: o0?.feetOf(myMan(s, onD)) ?? -1, paused: held || replayAt.current !== null });
       if (frameEvents.some((e) => e === "motion" || e === "set" || e === "audible" || e === "shift")) cb.current.onLine?.();
       for (const e of frameEvents) {
         // On defense the screen moves you to the play: the ball's in the air, or somebody just got it.
@@ -727,7 +736,8 @@ export function PlayField({
           }
         }
         bits.current.on(e, s, kit);
-        react(e, s, onD, cb.current.buzz);
+        if (ears) ears.event(e, s, onD, myMan(s, onD));
+        react(e, s, onD, cb.current.buzz, ears ? none : plain, ears ? () => undefined : crowdBed);
       }
       stage.current?.events(s, s.arc ? frameEvents.map(stageWord) : frameEvents);
       // The ball is up: show CATCH, with a ring that closes as it comes down (press as the ring meets the button).
