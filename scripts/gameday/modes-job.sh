@@ -5,14 +5,14 @@
 cd "$(dirname "$0")/../.."
 LOGS="${LOGS:-$TEMP/bb-modes}"; mkdir -p "$LOGS"
 down() {
-  powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { \$_.ProcessId -ne \$PID -and \$_.Name -match '^(chrome|bun)\.exe\$' -and \$_.CommandLine -match 'bb-modes-chrome-|gameday[/\\\\](modes|onemove)\.ts|vite\.modes\.config\.ts' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force -ErrorAction SilentlyContinue }" >/dev/null 2>&1
+  powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { \$_.ProcessId -ne \$PID -and \$_.Name -match '^(chrome|bun)\.exe\$' -and \$_.CommandLine -match 'bb-modes-chrome-|gameday[/\\\\](modes|onemove|park-live)\.ts|vite\.modes\.config\.ts' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force -ErrorAction SilentlyContinue }" >/dev/null 2>&1
 }
 trap down EXIT; trap 'exit 130' INT TERM
 bash scripts/gameday/modes-server.sh > "$LOGS/server.log" 2>&1 &
 for i in $(seq 1 60); do curl -s -m 20 -o /dev/null http://127.0.0.1:5261/privacy && break; sleep 1; done
 for a in "$@"; do
   n=$(echo "$a" | tr ' =' '--')
-  f=modes; case "$a" in "onemove "*) f=onemove; a="${a#onemove }";; esac
+  f=modes; case "$a" in "onemove "*) f=onemove; a="${a#onemove }";; "park "*) f=park-live;; esac
   OUT="$LOGS/$n" timeout "${LIMIT:-240}" bun scripts/gameday/$f.ts $a > "$LOGS/$n.log" 2>&1; r=$?
   echo "$n exit $r"
 done

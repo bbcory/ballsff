@@ -10,6 +10,7 @@
  * What is here: the tuning, the tell, the cue, what STEAL and CONTEST do, the computer's attack, the HEAT meter. Where
  * they touch the game is one line each in sim.ts, behind `this.arcade`.
  */
+import { feeds, FULL, taking } from "./takeover";
 import { clamp, CT, isThree, rimDist } from "./court";
 import { fineOf } from "./career";
 import { CALL_FOR, pickSide, worth } from "./ai";
@@ -224,6 +225,10 @@ export class Arc {
   rushed = { team: -1, until: -1 };
   /** A man whose defender lunged at nothing: nobody is home for him until this step. */
   /** `plays`: a move that caught his man: nobody gets a clean go at the ball for a moment. */
+  /** On fire as of the last step: so that it can be said when it goes out. */
+  burning: [boolean, boolean] = [false, false];
+  /** When this trip began (steps). */
+  turned = { trip: -1, n: 0 };
   safe = { e: -1, until: -1 };
   /** `plays`: the help man who has planted himself for a charge this trip (−1 = nobody), and where. */
   plant: { trip: number; e: number; at: [number, number] } = { trip: -1, e: -1, at: [0, 0] };
@@ -474,7 +479,7 @@ export function arcReach(sim: HoopSim, d: Ent) {
     const from = got === null ? sim.ents[tell!.e]! : got && got.side !== d.side ? sim.ents[got.from] : undefined;
     if (!from || from.side === d.side) return;
     // Up on the passer he has a hand in his face, not a jump on it.
-    const p = clamp(0.24 + (fineHands(d) - (fineOf(from.pl).pac + fineOf(from.pl).vsn) / 2) * 0.005 - lane.d * 0.02 + sim.bx(d.pl, "interceptor") * 0.2 + fire, 0.06, 0.45) * (from.man === d.i ? 0.35 : 1) * clean(sim) * calm * (1 - a.wary[from.team] * 0.7);
+    const p = clamp(0.24 + (fineHands(d) - (fineOf(from.pl).pac + fineOf(from.pl).vsn) / 2) * 0.005 - lane.d * 0.02 + sim.bx(d.pl, "interceptor") * 0.2 + fire, 0.06, 0.45) * (taking(sim, d) === "def" ? 1.8 : 1) * (taking(sim, from) === "ply" ? 0 : 1) * (from.man === d.i ? 0.35 : 1) * clean(sim) * calm * (1 - a.wary[from.team] * 0.7);
     const ok = lane.light === 2 && roll < p;
     const tip = !ok && lane.light === 2 && roll < p + (1 - p) * finger(sim) * calm;
     sim.events.push({ k: "reach", n: sim.n, e: d.i, ok: ok || tip, timed: lane.light === 2 });
@@ -527,7 +532,7 @@ export function arcReach(sim: HoopSim, d: Ent) {
     sim.events.push({ k: "reach", n: sim.n, e: d.i, ok: false, timed: false });
     return;
   }
-  const edge = (fineHands(d) - fineOf(h.pl).hnd) * 0.008 + (sim.human[0] ? h.combo * (reading(sim) ? 0.02 : 0.07) : 0) + sim.bx(d.pl, "pickpocket") * 1.5 + sim.sig(d.pl, "sig.lockin") + fire;
+  const edge = (fineHands(d) - fineOf(h.pl).hnd) * 0.008 + (sim.human[0] ? h.combo * (reading(sim) ? 0.02 : 0.07) : 0) + sim.bx(d.pl, "pickpocket") * 1.5 + sim.sig(d.pl, "sig.lockin") + (taking(sim, d) === "def" ? FULL.def.hands : 0) + fire;
   const locked = (h.lock ?? 0) > (reading(sim) ? 6 : 14);
   const p = (1 - a.wary[h.team] * 0.6) * (c.steal === 2 ? clean(sim) * clamp((locked ? 0.17 : 0.27) + (reading(sim) && c.ask === "hands" && !locked ? READ.hands * stakes(sim) : 0) + edge * 0.7, 0.06, 0.55) : c.steal === 1 ? clamp(0.1 + edge * 0.4, 0.03, 0.25) : clamp(0.02 + edge * 0.1, 0.005, 0.05)) * (1 - sim.bx(h.pl, "tight")) * calm;
   // (A move that caught him: his hand is late too.)
@@ -680,6 +685,14 @@ function asSeen(sim: HoopSim, d: Ent): Cue | null {
 /** Once a step: a person's move against a person comes to its end, and what the defender is being shown is written down. */
 export function arcStep(sim: HoopSim) {
   const a = sim.arc!;
+  for (const t of [0, 1] as const) {
+    if (a.fire[t] > sim.n) a.burning[t] = true;
+    else if (a.burning[t]) {
+      a.burning[t] = false;
+      sim.events.push({ k: "cold", n: sim.n, team: t });
+    }
+  }
+  if (a.turned.trip !== sim.trips) a.turned = { trip: sim.trips, n: sim.n };
   const tell = a.tell;
   if (tell?.beat !== undefined) {
     const h = sim.ents[tell.e]!;
@@ -983,7 +996,9 @@ export function cpuArcade(sim: HoopSim, side: 0 | 1) {
   };
   const person = sim.career ? sim.me() : null;
   const mate = person && person.side === side ? person : null;
-  const calling = !!mate && sim.n - sim.asked.ball < CALL_FOR;
+  // (His takeover is on: everybody knows who gets it, without being asked. Not straight back again, though.)
+  const his = feeds(sim, mate) && h.from !== mate!.i;
+  const calling = !!mate && (his || sim.n - sim.asked.ball < CALL_FOR);
   /** The man a person guards: he should see the ball. */
   const guarded = sim.human[1] ? (sim.ents[sim.ents[sim.ctrl[1]]?.man ?? -1] ?? null) : null;
   const best = (extra: number): [Ent | null, number] => {
@@ -1010,11 +1025,11 @@ export function cpuArcade(sim: HoopSim, side: 0 | 1) {
   // gets it, at once. Covered, he has to get open first: he is heard for as long as the call lasts.
   // (How well they know each other is how quickly he looks up, and how tight a pass he'll try. Never whether he listens.)
   if (mate && calling && (!a.tell || a.tell.k === "move" || a.tell.to !== mate.i) && !(rim < 6 && open > -0.2)) {
-    const since = sim.n - sim.asked.ball;
+    const since = his ? h.caught : sim.n - sim.asked.ball;
     const heard = Math.round(clamp(16 - sim.cred * 0.13, 3, 15));
     const risk = sim.passRisk(h, mate).p;
     const room = sim.openness(mate);
-    if (since >= heard && risk <= 0.24 + sim.cred * 0.0012 && room > -0.15 - sim.cred * 0.002) {
+    if (since >= heard && risk <= 0.24 + sim.cred * 0.0012 && room > -0.15 - sim.cred * 0.002 - (his ? 0.25 : 0)) {
       sim.asked.ball = -999;
       sim.drive = 0;
       return pass(mate, true);

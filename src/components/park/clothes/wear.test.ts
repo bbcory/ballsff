@@ -55,6 +55,13 @@ describe("everyday clothes", () => {
     b.off();
     expect(street.of).toBeUndefined();
   });
+  it("carries the small things too, and loads shoes of his own", () => {
+    const o: Outfit = { ...fit, hat: "none", shoes: "runner", band: "wide", bandC: "#ff0000", glasses: "shades" };
+    expect(readOutfit(outfitText(o))).toEqual(o);
+    expect(piecesOf(o)).toContain("runner");
+    expect(gearOfOutfit(o)["band"]).toBe("wide");
+    expect(gearOfOutfit(fit)["band"]).toBe("none");
+  });
   it("takes an outfit from another phone only if it knows all of it", () => {
     const mine = SQUAD_NOW["you"]!;
     expect(readOutfit(outfitText(mine))).toEqual(mine);

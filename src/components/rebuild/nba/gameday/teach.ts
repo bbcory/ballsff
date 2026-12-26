@@ -1,0 +1,81 @@
+/**
+ * Arcade basketball: what the right thumb still has to learn, and what to say about it right now. One thing at a time, at the moment it
+ * is some use, until he has done it twice; then never again (Settings can start it over). Pure except for the little store at the bottom.
+ */
+import { cueFor } from "@/lib/rebuild/nba/play/arcade";
+import { rimDist } from "@/lib/rebuild/nba/play/court";
+import type { Ent, HoopSim, MoveKind } from "@/lib/rebuild/nba/play/sim";
+import { canGlass } from "@/lib/rebuild/nba/play/stunts";
+import type { Act, Role } from "./thumb";
+
+export type Lesson = "attack" | "cross" | "back" | "pass" | "call" | "cut" | "stay" | "steal" | "block";
+/** Four words at the most, and how the drawn thumb goes. */
+export const LESSON: Record<Lesson, { say: string; go: "up" | "side" | "down" | "tap" }> = {
+  attack: { say: "Swipe up: attack", go: "up" },
+  cross: { say: "Swipe sideways: crossover", go: "side" },
+  back: { say: "Swipe down: step back", go: "down" },
+  pass: { say: "Tap him: pass", go: "tap" },
+  call: { say: "Tap: call for it", go: "tap" },
+  cut: { say: "Swipe: cut", go: "up" },
+  stay: { say: "Swipe: stay in front", go: "side" },
+  steal: { say: "Tap: steal", go: "tap" },
+  block: { say: "Swipe up: block", go: "up" },
+};
+/** Done this often he knows it. A name of a move shows this often. Shown this often and never done, he doesn't want it. */
+export const TEACH = { done: 2, names: 5, most: 10, showMs: 4500, restMs: 5000 };
+export type Learned = Record<string, number>;
+const knows = (l: Learned, k: Lesson) => (l[k] ?? 0) >= TEACH.done || (l[`saw_${k}`] ?? 0) >= TEACH.most;
+
+/** The lesson for this very moment, or null. `mark` = who a tap would go to. */
+export function lessonFor(s: HoopSim, me: Ent, role: Role, l: Learned, mark: Ent | null): Lesson | null {
+  // (Park: nor while the ball is being checked.)
+  if (s.phase !== "live" || !role || s.park?.check) return null;
+  const first = (...ks: (Lesson | false | null)[]) => (ks.find((k) => k && !knows(l, k)) || null) as Lesson | null;
+  if (role === "def") {
+    const c = cueFor(s, me);
+    return first(!!c.go && "stay", c.big > 0 && "block", c.steal > 0 && "steal");
+  }
+  const rim = rimDist(me.x, me.y);
+  if (role === "off") return first(s.openness(me) > 0.1 && "call", rim > 14 && rim < 32 && "cut");
+  if (s.ball.holder !== me.i || me.act !== "idle" || canGlass(s, me)) return null;
+  const d = s.ents[me.man];
+  const near = d ? Math.hypot(d.x - me.x, d.y - me.y) : 99;
+  return first(rim > 10 && rim < 30 && "attack", !!mark && s.openness(mark) > 0.15 && "pass", near < 7 && rim > 9 && rim < 30 && "cross", near < 5 && rim > 9 && rim < 27 && "back");
+}
+/** What he just did, as the lesson it was. */
+export function lessonOf(a: Act, role: Role): Lesson | null {
+  if (a.k === "move") return a.rim ? "attack" : a.kind === "back" || a.kind === "hesi" ? "back" : a.kind === "spin" ? null : "cross";
+  if (a.k === "slide") return "stay";
+  if (a.k === "jump") return "block";
+  if (a.k === "pass") return role === "ball" ? "pass" : null;
+  return a.k === "call" || a.k === "cut" || a.k === "steal" ? a.k : null;
+}
+/** The words by the man after a move. A blow-by and the rest are what the commentators would say; he only has to see that something came of it. */
+export const CALLED: Record<MoveKind, string> = { hesi: "Hesitation", cross: "Crossover", burst: "Burst", back: "Step back", between: "Between the legs", behind: "Behind the back", inout: "In and out", spin: "Spin" };
+
+const KEY = "bb-hoop-thumb";
+export function readLearned(): Learned {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? "{}") as Learned;
+  } catch {
+    return {};
+  }
+}
+/** Counts one more, and hands back how often it has been now. */
+export function learn(k: string): number {
+  const l = readLearned();
+  l[k] = (l[k] ?? 0) + 1;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(l));
+  } catch {
+    /* private mode */
+  }
+  return l[k]!;
+}
+export function startOver() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* private mode */
+  }
+}
