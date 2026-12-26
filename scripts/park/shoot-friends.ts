@@ -478,6 +478,13 @@ async function foot() {
         await both("the field's end");
         await js("[0,1].forEach((k) => tap(k, 'Leave'))");
       }
+      // Early on the friend puts the app away for a few seconds: the one line over the field, then back.
+      if (i === 4) await away(1, true);
+      if (i === 9) {
+        await shot("foot-2a-line");
+        await both("friend away");
+        await away(1, false);
+      }
       if (i === 20 || i === 70 || i === 150) {
         await shot(`foot-2-game-1-${i}`);
         await both(`after ${i * 0.7} s`);
