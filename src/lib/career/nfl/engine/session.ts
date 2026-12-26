@@ -107,6 +107,8 @@ export const HEAT_OTHER = 0.8;
 const HEAT_LOSS = 0.1;
 /** With the tap: this much of the last quarter left (seconds), and one he never used comes on by itself. */
 const HEAT_LATE = 240;
+/** Receiver against corner: he plays a dozen downs, and in some games none of them in the last four minutes. His whole last quarter, or it would be lost. */
+const HEAT_LATE_DUEL = 900;
 /** Receiver against corner: of a hundred snaps, how many look for him, usually and when it matters. */
 const HIS = [10, 30] as const;
 /** A defender has fewer plays that are his to make, so each good one charges it more: about three times a game, like everyone else's. */
@@ -417,7 +419,7 @@ export class CareerSession {
       } else play = this.coachPlay(q);
     }
     // One he never used comes on by itself late in the game.
-    if (this.waiting && q.q >= 4 && q.clock <= HEAT_LATE) this.light();
+    if (this.waiting && q.q >= 4 && q.clock <= (this.duels ? HEAT_LATE_DUEL : HEAT_LATE)) this.light();
     const down = this.make(q, off, def, play, look, seed);
     const most = Object.entries(this.out.why).sort((a, b) => b[1] - a[1])[0]?.[0] as Why | undefined;
     const sat = most ? this.satOut(this.out.n, WHY[most], this.out.first) : undefined;
