@@ -39,7 +39,7 @@ function played(seed: number) {
 describe("the line after a Park game", () => {
   it("says the points, rebounds and assists of the person's own man, as they happened", () => {
     const sum = { pts: 0, reb: 0, ast: 0 };
-    for (const seed of [3, 15, 21, 40]) {
+    for (const seed of [3, 15, 21, 40, 51, 52, 53, 54, 55, 56, 57, 58]) {
       const { g, seen, line } = played(seed);
       expect(g.over, `seed ${seed}`).toBe(true);
       expect(line, `seed ${seed}: his man is in the box score`).toBeDefined();
@@ -50,7 +50,7 @@ describe("the line after a Park game", () => {
       sum.reb += seen.reb;
       sum.ast += seen.ast;
     }
-    // Not a row of zeros: over four games he does all three.
+    // Not a row of zeros: over a dozen games he does all three (an assist is rare: the ball is mostly his).
     expect(sum.pts).toBeGreaterThan(0);
     expect(sum.reb).toBeGreaterThan(0);
     expect(sum.ast).toBeGreaterThan(0);

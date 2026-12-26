@@ -77,6 +77,22 @@ you. They
 - take the open shot when you find them;
 - guard their own men, and never reach or jump for you. If you get beaten, that basket usually counts.
 
+### His part in a game
+
+`scripts/gameday/part.ts`, 300 games each against all eight teams, in A and in B. A teammate who has just won the ball back gives it to the person at
+once if he is free, wherever he stands, and the person brings it out himself. Before that the teammate brought it out for him.
+
+| | average, A | average, B | good, A | good, B |
+|---|---|---|---|---|
+| Longest wait in a game, s | 17.0, now 15.6 | 18.1, now 16.3 | 17.2, now 15.9 | 17.9, now 16.2 |
+| One game in ten has one over, s | 24, now 21 | 25, now 21 | 23, now 20 | 25, now 20 |
+| He has the ball in all, s | 26, now 32 | 29, now 36 | 28, now 34 | 32, now 38 |
+| His share of his team's points | 79, now 78% | 77, now 75% | 79, now 75% | 78, now 75% |
+| Wins in 100 | 63, now 63 | 64, now 62 | 81, now 80 | 84, now 82 |
+
+More than half of the longest wait is the other team's own trip (9 s of 16). Nobody lost a game he had no part in: the average and the good thumb never
+had it five times or less, and never scored two points or fewer in a loss.
+
 ## The teams
 Weakest first. Each has one thing it does well and one way to beat it, and its card on the Park page says both, and how it shoots.
 

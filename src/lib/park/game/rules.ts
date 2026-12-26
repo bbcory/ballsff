@@ -64,6 +64,8 @@ export const PARK = {
   by: 2,
   /** Seconds to shoot once it is cleared (the arcade game's own), and steps nobody can strip the man taking it out after a basket. */
   shot: 12,
+  /** A team of the computer's alone, against people: every second of its trip is somebody's wait. */
+  theirs: 9,
   grace: 75,
   /** The check: where the ball starts, and the two wings. */
   top: [25, 30.4] as readonly [number, number],
@@ -316,6 +318,13 @@ function checkSpots(sim: HoopSim, walked = false): { top: Ent; spots: [number, n
   return { top, spots };
 }
 
+/** Seconds to shoot for the team that has it. */
+export const shotOf = (sim: HoopSim): number => {
+  const p = sim.park!;
+  if (p.rules.run || !p.people.size) return PARK.shot;
+  for (const i of p.people) if (sim.ents[i]!.team === sim.offTeam) return PARK.shot;
+  return PARK.theirs;
+};
 /** One on one: how long a basket has to itself, the longest until somebody has it, and how near he has to be (steps, feet); `start`: the ball up top at the start and after a whistle. */
 export const RUN = { start: 40, net: 16, most: 54, near: 3.4 } as const;
 function startRun(sim: HoopSim, keeps: boolean) {
@@ -349,8 +358,8 @@ export function parkRun(sim: HoopSim) {
   e.stun = 0;
   Object.assign(b, { state: "held", holder: e.i, fl: null });
   e.caught = 0;
-  sim.clock = PARK.shot * 60;
-  sim.arc!.pace = PARK.shot * 60;
+  sim.clock = shotOf(sim) * 60;
+  sim.arc!.pace = shotOf(sim) * 60;
   sim.events.push({ k: "catch", n: sim.n, e: e.i });
   p.run = null;
   p.free = true;
@@ -390,8 +399,8 @@ export function parkCheck(sim: HoopSim) {
     p.check = null;
     p.clear = true;
     p.held = p.since = p.still = 0;
-    sim.clock = PARK.shot * 60;
-    sim.arc!.pace = PARK.shot * 60;
+    sim.clock = shotOf(sim) * 60;
+    sim.arc!.pace = shotOf(sim) * 60;
     sim.ctrl[0] = top.i;
     if (sim.human[1]) sim.ctrl[1] = top.man;
     for (const e of sim.ents) e.late = 0;
@@ -586,8 +595,8 @@ export function parkSteer(sim: HoopSim) {
       p.free = false;
       p.since = 0;
       // The clock to shoot starts now.
-      sim.clock = Math.max(sim.clock, PARK.shot * 60);
-      sim.arc!.pace = Math.max(sim.arc!.pace, PARK.shot * 60);
+      sim.clock = Math.max(sim.clock, shotOf(sim) * 60);
+      sim.arc!.pace = Math.max(sim.arc!.pace, shotOf(sim) * 60);
     }
   }
   if (p.out >= 0 && b.state !== "pass") p.out = -1;
