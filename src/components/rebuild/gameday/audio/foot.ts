@@ -265,6 +265,8 @@ export class FootEar extends Ear {
   }
   /** He is in a hard turn he has been heard to plant for: the same one is not planted for twice. */
   private turning = false;
+  /** When the corner last threw himself at him: a hard turn now is the answer to it, and sounds like one. */
+  private lunged = -9;
   /**
    * His running in feels B and C. A hard turn is heard the moment the thumb asks for it, while he still goes the old way: that is what tight sounds like.
    * And at speed his steps, as the picture's feet come down, a little more of them the faster he is.
@@ -281,7 +283,9 @@ export class FootEar extends Ear {
       this.turning = true;
       this.say(
         this.stone ? "plantStone" : "plantGrass",
-        (0.12 + 0.05 * Math.min(1, off - HARD)) * Math.min(1, v / (m.top * 0.85)),
+        this.now - this.lunged < 0.5
+          ? 0.28
+          : (0.12 + 0.05 * Math.min(1, off - HARD)) * Math.min(1, v / (m.top * 0.85)),
       );
     }
     const k = clamp01((v / m.top - 0.7) / 0.3);
@@ -317,6 +321,31 @@ export class FootEar extends Ear {
     const w = m ? this.see(m.x, m.y) : ball ? this.see(ball.x, ball.y) : undefined;
     const up = this.stone ? "upStone" : "upGrass";
     const his = this.practice === null || this.practice === who;
+    if (word === "lunge" || word === "cut") {
+      if (!this.hits) return true;
+      if (word === "lunge") this.lunged = this.now;
+      if (word === "lunge")
+        // (From where he is, and never faint: behind his back is where it counts.)
+        this.say(
+          this.stone ? "lungeStone" : "lungeGrass",
+          0.5,
+          w && { pan: w.pan, near: Math.max(0.9, w.near) },
+        );
+      else {
+        // The answer to it: his own foot in the ground, and the other one slips the way he was going.
+        const o = man(how);
+        const at = o ? this.see(o.x, o.y) : w;
+        this.turning = true;
+        this.say(this.stone ? "plantStone" : "plantGrass", 0.28, w);
+        this.say(
+          this.stone ? "slipStone" : "slipGrass",
+          0.3,
+          at && { pan: at.pan, near: Math.max(0.8, at.near) },
+          0.05,
+        );
+      }
+      return true;
+    }
     if (word === "ran") {
       // (His run is over, however it ended.)
       if (his) this.running = false;

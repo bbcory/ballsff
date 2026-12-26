@@ -83,6 +83,24 @@ function blow(o: Float32Array, r: Rand, at: number, low: number, gone: number, a
     o[n0 + i]! += Math.tanh(x * e * 1.5) * amp;
   }
 }
+/** Air pushed out of a man all at once: "hah", no voice in it, only a mouth and a chest. */
+function gasp(o: Float32Array, r: Rand, at: number, amp: number) {
+  const n0 = Math.round(at * RATE);
+  const N = Math.round(near(r, 0.21, 0.12) * RATE);
+  const own = near(r, 1, 0.08);
+  const [chest, a, b] = [
+    new Band(430 * own, 1.6),
+    new Band(860 * own, 3),
+    new Band(1520 * own, 3.4),
+  ];
+  for (let i = 0; i < N && n0 + i < o.length; i++) {
+    const u = i / N;
+    if (!(i & 31)) (a.set((900 - 260 * u) * own, 3), b.set((1600 - 330 * u) * own, 3.4));
+    const x = r() * 2 - 1;
+    const e = Math.min(1, i / (0.012 * RATE)) * Math.pow(1 - u, 1.7);
+    o[n0 + i]! += (chest.run(x) * 1.1 + a.run(x) * 2.6 + b.run(x) * 1.7) * e * amp;
+  }
+}
 /** The ball hitting two gloves so that it is felt: a crack, the leather, the blow under it. */
 function thump(o: Float32Array, r: Rand, low: number, gone: number, press: number) {
   slap(o, r, 0, 7, near(r, 2700, 0.08), 1.9);
@@ -650,6 +668,44 @@ export const MAKERS = {
     ring(o, 0.001, near(r, 360, 0.12), 0.02, 0.6, 0.0015);
     slap(o, r, 0.001, 8, near(r, 1500, 0.15), 0.35);
   }),
+  /**
+   * The corner throws himself forward: his whole weight off one foot, and the air goes out of him. The answer to it is a cut within three tenths of a second, so all that
+   * tells it from a step is in its first few hundredths: it is deep, and somebody is in it.
+   */
+  lungeGrass: whole(0.34, (o, r) => {
+    blow(o, r, 0, 142, 0.1, 0.5);
+    slap(o, r, 0, 12, near(r, 1300, 0.12), 0.7);
+    grass(o, r, 0.004, near(r, 0.12, 0.15), 0.4);
+    gasp(o, r, 0.012, 1);
+  }),
+  lungeStone: whole(0.34, (o, r) => {
+    blow(o, r, 0, 150, 0.09, 0.5);
+    slap(o, r, 0, 10, near(r, 1700, 0.12), 0.8);
+    rush(o, r, 0.004, near(r, 0.09, 0.15), 2500, 1700, 1, 0.24, 0.12, 1.8);
+    gasp(o, r, 0.012, 1);
+  }),
+  /** He has been left standing: his feet go from under him the way he was going, and he catches himself. */
+  slipGrass: whole(0.52, (o, r) => {
+    rush(o, r, 0.002, near(r, 0.26, 0.12), 1900, 900, 0.7, 0.55, 0.12, 1.5);
+    rush(o, r, 0.002, near(r, 0.18, 0.12), 3600, 2300, 0.9, 0.2, 0.1, 2);
+    for (const [t, a] of [
+      [near(r, 0.25, 0.1), 0.6],
+      [near(r, 0.38, 0.08), 0.4],
+    ] as const) {
+      ring(o, t, near(r, 285, 0.1), 0.04, 0.6 * a, 0.003);
+      grass(o, r, t, 0.07, 0.4 * a);
+    }
+  }),
+  slipStone: whole(0.48, (o, r) => {
+    rush(o, r, 0.002, near(r, 0.24, 0.12), 3000, 1500, 1.1, 0.5, 0.1, 1.5);
+    for (const [t, a] of [
+      [near(r, 0.23, 0.1), 0.6],
+      [near(r, 0.35, 0.08), 0.4],
+    ] as const) {
+      ring(o, t, near(r, 310, 0.1), 0.035, 0.7 * a, 0.002);
+      slap(o, r, t, 10, near(r, 1400, 0.15), 0.4 * a);
+    }
+  }),
   // ── the catch hits (BB Players/FEEL.md) ──
   thump: whole(0.24, (o, r) => thump(o, r, 158, 0.15, 1.5)),
   /** The same with more under it, and one short bright note on top. */
@@ -1020,6 +1076,10 @@ export const TAKES: Record<SoundId, number> = {
   stride: 5,
   strideStone: 5,
   thump: 3,
+  lungeGrass: 3,
+  lungeStone: 3,
+  slipGrass: 3,
+  slipStone: 3,
   thumpBest: 3,
   bodies: 3,
   miss: 3,
