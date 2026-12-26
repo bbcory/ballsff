@@ -2577,7 +2577,7 @@ export class Stage {
         else v.multiplyScalar(0.6);
         // (Off the very hand that hit it: it had one step left to go.)
         const hitter = arcadeFootball() && d ? this.rigs.get(d.id) : undefined;
-        if (hitter && /^sw/.test(hitter.doing) && hitter.near(p, _b1).distanceTo(p) < 0.7) p.copy(_b1);
+        if (hitter && /^sw/.test(hitter.doing) && hitter.near(p, _b1).distanceTo(p) < 1.2) p.copy(_b1);
         this.loose = { p, v };
       }
       if (ev === "td") {

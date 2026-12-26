@@ -28,8 +28,8 @@ while (sim.n < at + AF && sim.phase !== "final") {
   if (Math.abs(k) < 40) for (const e of fresh) if (/^(move|down|beat|switch)$/.test(e.k)) said.push(`${e.n - at}: ${JSON.stringify(e)}`);
   court.frame(sim, kits, 1 / 60, -1, draw);
   if (draw) {
-    const [a, b] = men.map((i) => court.rigs[i]) as [Any, Any], m = a.root.position.clone().add(b.root.position).multiplyScalar(0.5), up = m.z > 0 ? -1 : 1;
-    eye.position.set(m.x + 6, 6.5, m.z + 14 * up); eye.lookAt(m.x, 3, m.z); eye.updateMatrixWorld(); court.renderer.render(court.scene, eye);
+    const [a, b] = men.map((i) => court.rigs[i]) as [Any, Any], m = b.root.position.clone(), up = m.z > 0 ? -1 : 1;
+    eye.position.set(m.x + num("dx", 5), num("up", 9), m.z + num("back", 17) * up); eye.lookAt(m.x, 3, m.z); eye.updateMatrixWorld(); court.renderer.render(court.scene, eye);
     const c = Object.assign(document.createElement("canvas"), { width: 220, height: 220 }), H = cv.height; c.getContext("2d")!.drawImage(cv, (cv.width - H) / 2, 0, H, H, 0, 0, 220, 220);
     pics.push({ c, a: `${k} ${a.ath?.playing ?? "-"}`, b: `${b.ath?.playing ?? "-"} stun ${sim.ents[men[1]!].stun}` });
   }
