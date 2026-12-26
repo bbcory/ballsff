@@ -115,7 +115,7 @@ describe("Park's button: how the man on the ball guards", () => {
         if (!g.has(0)) continue;
         const a = moveFor(w, g.sim, me);
         if (a.k !== "move") continue;
-        const can = canMove(me, a.kind);
+        const can = canMove(g.sim, me, a.kind);
         const n = g.sim.events.length;
         g.dribble(0, a.kind, 1);
         const did = g.sim.events.slice(n).some((e) => e.k === "move" && e.e === me.i);

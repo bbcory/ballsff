@@ -29,9 +29,6 @@ export const AHEAD = {
   run: [6, 4],
   /** How far a beaten man is shouldered aside in a step (feet). */
   shoulder: 0.32,
-  /** The person's own man turning right round: so many times quicker, and how fast he faces the new way (radians a step). */
-  round: 1.7,
-  face: 0.42,
 } as const;
 
 /** Where the man on the ball guards him from: `old` is where he was a moment ago. */

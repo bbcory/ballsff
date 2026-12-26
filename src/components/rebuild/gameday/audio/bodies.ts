@@ -339,6 +339,47 @@ function clap(o: Float32Array, r: Rand, at: number, amp: number, loop = false) {
   }
 }
 
+/** The low note under a thing done exactly right: what a small speaker can't play is left to its overtones. */
+const under = (o: Float32Array, at: number, amp: number) => {
+  for (const [f, gone, a] of [
+    [164.8, 0.6, 0.5],
+    [329.6, 0.55, 0.62],
+    [494.4, 0.42, 0.34],
+    [659.2, 0.26, 0.14],
+  ] as const)
+    ring(o, at, f, gone, a * amp, 0.005);
+};
+/** One person right behind the fence, who can't help himself. `kind` 0 "ohhh", 1 "wooo", 2 "hey!", 3 "ohh-ho". */
+function shout(o: Float32Array, r: Rand, at: number, kind: number, amp: number) {
+  const own = r() < 0.35 ? between(r, 1.45, 1.75) : between(r, 0.9, 1.15);
+  const say = (
+    t: number,
+    T: number,
+    line: readonly [number, number, number],
+    a: Mouth,
+    b: Mouth,
+    k = 1,
+  ) => {
+    const up = near(r, 1, 0.05) * own;
+    voice(o, r, at + t, T, [line[0] * up, line[1] * up, line[2] * up], a, b, amp * k);
+  };
+  if (kind === 0) say(0, between(r, 0.8, 1.25), [205, 300, 175], "oh", "oh");
+  else if (kind === 1) say(0, between(r, 0.6, 0.95), [260, 430, 360], "oo", "oo", 1.3);
+  else if (kind === 2) {
+    rush(o, r, at, 0.05, 1500, 1900, 0.8, 0.12 * amp, 0.4, 1.5);
+    say(0.03, between(r, 0.26, 0.4), [250, 330, 240], "eh", "eh");
+  } else {
+    say(0, 0.42, [220, 310, 250], "oh", "oh");
+    say(0.45, 0.5, [270, 300, 170], "oh", "ah", 0.9);
+  }
+}
+/** A flat hand on a chain-link fence. */
+function onFence(o: Float32Array, r: Rand, at: number, amp: number) {
+  slap(o, r, at, 9, near(r, 1300, 0.15), 0.4 * amp);
+  for (const f of [168, 257, 372] as const) ring(o, at, near(r, f, 0.07), 0.08, 0.34 * amp, 0.002);
+  links(o, r, at, 0.3, 22, 1.4, 0.5 * amp);
+}
+
 /** A sound in the making: every `yield` is a place to stop and let the game draw a frame. */
 type Making = Generator<void, Float32Array, void>;
 type Maker = (r: Rand) => Making;
@@ -448,6 +489,104 @@ export const MAKERS = {
     ring(o, 0.001, near(r, 940, 0.03), 0.05, 0.16, 0.002);
     slap(o, r, 0.001, 14, near(r, 1250, 0.12), 0.6);
   }),
+  /** The ball taken off a man in the middle of his dribble: a flat hand on it, it is dragged out of his, and it lands in the other's. */
+  taken: whole(0.36, (o, r) => {
+    slap(o, r, 0.001, 10, near(r, 1900, 0.1), 1.1);
+    ring(o, 0.001, near(r, 430, 0.05), 0.05, 0.7, 0.001, 0.12);
+    ring(o, 0.001, near(r, 942, 0.025), 0.1, 0.42, 0.001);
+    rush(o, r, 0.03, near(r, 0.09, 0.12), 1900, 850, 1.3, 0.34, 0.3, 1.5);
+    const his = near(r, 0.17, 0.1);
+    slap(o, r, his, 13, near(r, 1200, 0.1), 0.5);
+    ring(o, his, near(r, 330, 0.07), 0.045, 0.55, 0.002);
+    ring(o, his, near(r, 942, 0.025), 0.05, 0.14, 0.002);
+  }),
+  /** A pass that never gets there: it smacks into a hand reaching across it, and is pulled in to the other one. */
+  pickedOff: whole(0.26, (o, r) => {
+    slap(o, r, 0.001, 9, near(r, 1700, 0.1), 0.9);
+    ring(o, 0.001, near(r, 365, 0.06), 0.055, 0.8, 0.0012, 0.15);
+    ring(o, 0.001, near(r, 942, 0.025), 0.12, 0.36, 0.0012);
+    const two = near(r, 0.085, 0.12);
+    slap(o, r, two, 12, near(r, 1150, 0.1), 0.42);
+    ring(o, two, near(r, 320, 0.07), 0.04, 0.4, 0.002);
+  }),
+  /** Let go exactly right: the cord snaps, short and crisp, and a low note stands under it. */
+  netPerfect: whole(0.7, (o, r) => {
+    slap(o, r, 0.002, 7, near(r, 3400, 0.08), 0.95, 1);
+    slap(o, r, near(r, 0.022, 0.2), 9, near(r, 2300, 0.1), 0.6);
+    rush(o, r, 0.006, near(r, 0.15, 0.1), 3000, 5200, 0.8, 0.5, 0.12, 2);
+    under(o, 0.004, 0.62);
+  }),
+  /** The same through chain. */
+  chainPerfect: whole(0.7, (o, r) => {
+    links(o, r, 0.002, 0.11, 34, 0.9, 0.62);
+    slap(o, r, 0.002, 7, near(r, 3000, 0.08), 0.6);
+    links(o, r, near(r, 0.17, 0.1), 0.16, 8, 1, 0.2);
+    under(o, 0.004, 0.62);
+  }),
+  /** Round the iron before it drops: quick light knocks, closer and closer. The net is a sound of its own after it. */
+  rolls: whole(0.42, (o, r) => {
+    let t = 0.001;
+    for (let i = 0, gap = near(r, 0.075, 0.12); i < 4; i++, t += gap, gap *= 0.76)
+      iron(o, r, t, 0.35, 0.55 * 0.82 ** i);
+  }),
+  /** A dunk: both hands and the ball through the iron, the glass behind it takes it, and all of it shakes until it stands still. */
+  jam: whole(1, (o, r) => {
+    slap(o, r, 0, 12, 2300, 2.4);
+    slap(o, r, 0, 20, 1200, 1.2);
+    iron(o, r, 0, 1, 1.25);
+    board(o, r, 0.003, 0.7);
+    for (const [f, gone, a] of [
+      [131, 0.16, 0.3],
+      [262, 0.2, 0.8],
+      [393, 0.17, 0.7],
+    ] as const)
+      ring(o, 0.001, near(r, f, 0.03), gone, a, 0.0015, 0.5);
+    // (There and back seven times a second, as the rim does in the picture: the glass in its frame, a bolt that has some play.)
+    for (let i = 0, t = 0.075; i < 9; i++, t += near(r, 0.068, 0.06)) {
+      const a = 0.5 * 0.76 ** i;
+      board(o, r, t, a * 0.8);
+      for (const f of [1093, 1618, 2290] as const)
+        ring(o, t, near(r, f, 0.02), 0.1, 0.36 * a, 0.001);
+      slap(o, r, t, 7, near(r, 2700, 0.15), 1.5 * a);
+    }
+    for (let i = 0; i < o.length; i++) o[i] = Math.tanh(o[i]! * 0.8);
+  }),
+  /** Somebody by the fence. */
+  shout: whole(1.4, (o, r) => shout(o, r, 0.01, Math.floor(r() * 4), 1)),
+  /** One hand on it. */
+  fenceHand: whole(0.4, (o, r) => onFence(o, r, 0.001, 1)),
+  /** They have hold of it and shake it. */
+  fenceHands: whole(2.2, (o, r) => {
+    for (let who = 0; who < 3; who++) {
+      const every = between(r, 0.15, 0.23);
+      const stop = between(r, 1.1, 1.8);
+      for (let t = between(r, 0, 0.25); t < stop; t += near(r, every, 0.15))
+        onFence(o, r, t, between(r, 0.45, 0.8) * (1 - 0.55 * (t / stop)));
+    }
+  }),
+  /** Somebody has been dunked on in front of them. Every one of them for himself: nobody is in time with anybody. */
+  wild: function* (r) {
+    const o = len(3.2);
+    for (let i = 0; i < 11; i++) {
+      shout(
+        o,
+        r,
+        i < 4 ? r() * 0.12 : between(r, 0.1, 1.5),
+        i < 3 ? 0 : Math.floor(r() * 4),
+        between(r, 0.45, 1),
+      );
+      yield;
+    }
+    for (let i = 0; i < 4; i++) {
+      const every = between(r, 0.17, 0.26);
+      for (let t = between(r, 0.5, 1); t < 2.7; t += near(r, every, 0.1))
+        clap(o, r, t, 0.5 * Math.min(1, 2.9 - t));
+      yield;
+    }
+    const N = Math.round(0.5 * RATE);
+    for (let i = 0; i < N; i++) o[o.length - 1 - i]! *= i / N;
+    return o;
+  },
   swish: whole(0.34, (o, r) => cord(o, r, 0.004)),
   rimNet: whole(0.6, (o, r) => (iron(o, r, 0.001, 0.35, 0.5), cord(o, r, near(r, 0.1, 0.2), 0.8))),
   /** The street's net is chain: the ball drags it down and it swings back. */
@@ -812,6 +951,16 @@ export const TAKES: Record<SoundId, number> = {
   woodCross: 3,
   stoneCross: 3,
   hands: 4,
+  taken: 3,
+  netPerfect: 3,
+  chainPerfect: 3,
+  rolls: 3,
+  jam: 3,
+  shout: 6,
+  fenceHand: 3,
+  fenceHands: 3,
+  wild: 3,
+  pickedOff: 3,
   swish: 3,
   rimNet: 3,
   rim: 4,

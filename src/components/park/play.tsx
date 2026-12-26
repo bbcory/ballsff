@@ -368,6 +368,7 @@ function Game({
       pad,
       // (The end is said here, after the last basket has been seen.)
       quiet: true,
+      alone: true,
       kits: [US, them],
       note: `${them.name} · first to ${sim.park!.rules.to ?? 21}`,
       final: () => sim.final(),

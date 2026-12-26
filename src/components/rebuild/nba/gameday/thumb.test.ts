@@ -5,7 +5,7 @@ import { HoopSim, toPlayer, type Ent } from "@/lib/rebuild/nba/play/sim";
 import { circles } from "@/lib/rebuild/nba/play/glass";
 import { canGlass } from "@/lib/rebuild/nba/play/stunts";
 import { glassTime, LESSON, lessonFor, lessonOf, TEACH } from "./teach";
-import { actFor, canScreen, coming, cutWay, finishing, glassSoon, manAt, moveFor, REACH, roleOf, SLIDE, slideOver, walled } from "./thumb";
+import { actFor, canMove, canScreen, coming, cutWay, finishing, glassSoon, manAt, moveFor, REACH, roleOf, SLIDE, slideOver, tooSoon, walled } from "./thumb";
 
 const pack = JSON.parse(readFileSync("public/rebuild-data/nba.v1.json", "utf8")) as NbaPack;
 const five = (t: number) => pack.players.filter((p) => p.t === t && p.r !== "tw" && !p.out).sort((a, b) => b.mpg - a.mpg).slice(0, 5).map(toPlayer);
@@ -224,5 +224,49 @@ describe("basketball's right thumb", () => {
     expect(lessonOf({ k: "move", kind: "behind", way: [1, 0] }, "ball")).toBe("cross");
     expect(lessonOf({ k: "move", kind: "spin", way: null }, "ball")).toBeNull();
     expect([lessonOf({ k: "slide", way: [1, 0] }, "def"), lessonOf({ k: "jump" }, "def"), lessonOf({ k: "steal" }, "def")]).toEqual(["stay", "block", "steal"]);
+  });
+});
+
+describe("no press is thrown away", () => {
+  it("knows exactly when the game takes the next move, so that a swipe made too soon can be kept until then", () => {
+    let kept = 0;
+    for (const first of ["right", "up", "down"] as const)
+      for (const w of ["left", "right", "up", "down"] as const)
+        for (let wait = 1; wait < 60; wait += 3) {
+          const s = game();
+          const me = s.ents[s.ctrl[0]]!;
+          for (const d of s.side(1)) [d.x, d.y] = [2, 45];
+          const a = moveFor(first, s, me);
+          if (a.k !== "move") continue;
+          s.stick(0, 0.8, -0.3);
+          s.dribble(0, a.kind, 1);
+          for (let k = 0; k < wait; k++) s.step();
+          if (s.ball.holder !== me.i || me.act !== "idle") continue;
+          const b = moveFor(w, s, me);
+          if (b.k !== "move") continue;
+          const can = canMove(s, me, b.kind);
+          if (!can) kept++;
+          const n = s.events.length;
+          s.dribble(0, b.kind, 1);
+          expect([first, w, wait, s.events.slice(n).some((e) => e.k === "move" && e.e === me.i)]).toEqual([first, w, wait, can]);
+        }
+    expect(kept).toBeGreaterThan(30);
+  });
+  it("two people against each other: every move goes out as it is made (there it can turn the last one into another)", () => {
+    const s = game([true, true]);
+    const me = s.ents[s.ctrl[0]]!;
+    me.mv = 9;
+    me.cd = 40;
+    expect(canMove(s, me, "cross")).toBe(true);
+    expect(canMove(game(), Object.assign({}, me), "cross")).toBe(false);
+  });
+  it("SHOOT with the ball still on its way to him waits for it; not for a lob, and not between two phones", () => {
+    const of = (human: [boolean, boolean], lob: boolean) => {
+      const s = game(human);
+      const me = s.ents[s.ctrl[0]]!;
+      Object.assign(s.ball, { state: "pass", to: me.i, holder: -1, lob });
+      return tooSoon(s, me);
+    };
+    expect([of([true, false], false), of([true, false], true), of([true, true], false)]).toEqual([true, false, false]);
   });
 });

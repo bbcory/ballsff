@@ -92,10 +92,17 @@ export function glassSoon(s: HoopSim, me: Ent): boolean {
 /** The ball is on its way to him: what he swipes now is for when he has it. */
 export const coming = (s: HoopSim, me: Ent) => me.side === 0 && s.phase === "live" && s.ball.state === "pass" && s.ball.to === me.i;
 
-/** Kept for this long, a swipe made in the middle of a move is done the moment it can be (milliseconds). */
-export const KEEP = 500;
-/** Can he do this move right now, or is he still in the last one? (The game's own rule: HoopSim.doMove.) */
-export const canMove = (me: Ent, kind: MoveKind): boolean => me.act === "idle" && me.mv <= 0 && (me.cd <= 0 || (me.cd <= 30 && kind !== lastMove(me) && me.combo < 3));
+/** How long a press that can't be done yet is kept (milliseconds): a move made in the middle of another (a quarter of a second; the fourth in a string a bit over half), a move or a shot with the ball still on its way to him. */
+export const KEEP = { move: 700, coming: 600 };
+/**
+ * Can he do this move right now, or is he still in the last one? (The game's own rule, HoopSim.doMove. It used to throw the second swipe away.)
+ * Two people against each other: always yes, the move is sent as it is made. There it may turn the first one into another, and the far phone
+ * isn't told how long he needs.
+ */
+export const canMove = (s: HoopSim, me: Ent, kind?: MoveKind): boolean =>
+  !s.arc || (s.human[0] && s.human[1]) || me.act !== "idle" || (me.mv <= 0 && (me.cd <= 0 || (me.cd <= 30 && (!kind || kind !== lastMove(me)) && me.combo < 3)));
+/** SHOOT with the ball on its way to him is for when he has it. (Up there for a lob it is the finish itself, and two phones send it as it is.) */
+export const tooSoon = (s: HoopSim, me: Ent): boolean => !!s.arc && !(s.human[0] && s.human[1]) && coming(s, me) && !s.ball.lob;
 
 /** What he did last, while another move still strings onto it. */
 const lastMove = (e: Ent): MoveKind | undefined => (e.since2 < 75 ? MOVES[e.mk] : undefined);

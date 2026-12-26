@@ -1,7 +1,7 @@
 /** Basketball: which moments of a game are heard, from where, and how hard (ear.ts says how often). It only reads the game. */
 import { MOVES, type Ent, type Ev, type HoopSim } from "@/lib/rebuild/nba/play/sim";
 import type { Rand } from "./bodies";
-import { Ear, STREET, type Venue } from "./ear";
+import { Ear, STREET, type Venue, type Where } from "./ear";
 
 /** The moves that change hands low and quick. */
 const CROSS = new Set(["cross", "between", "behind", "spin"]);
@@ -12,11 +12,65 @@ const NEAR = 9;
 /** From being knocked over to the floor, in seconds: the falls are drawn with it 7 to 10 frames of 30 in (arcade_falls.py). */
 const TO_FLOOR = 0.28;
 
+/**
+ * What kind of basket it was, as far as it is heard. The game's own words are too cheap for this: in 48 minutes of Park 111 of 158 dunks were "over" somebody and 7 put a
+ * man on the floor; 40 of a good thumb's 51 jumpers were let go "perfectly" and 13 of them at the very best moment (an ordinary thumb: 10 of 69). Rare and loud beats often and middling.
+ */
+export type Basket = "layup" | "roll" | "jumper" | "perfect" | "dunk" | "over";
+/** Steps between a man going down and the dunk over him, at the most. */
+const OVER = 90;
+/** How far off the best moment a perfect one may be (`release.err`, in steps): not at all. */
+const EXACT = 0.5;
+/** Seconds between two people who can't help themselves, at the least. */
+const SHOUT = 12;
+
 export class HoopEar extends Ear {
+  /** The last ball each let go, and the last man each put on the floor. */
+  private let = new Map<number, number>();
+  private put = new Map<number, number>();
+  private shouted = -99;
+  /** Which it was. If the game says so itself (`call` on the event), that is it. */
+  basket(ev: Extract<Ev, { k: "make" }>): Basket {
+    const said = (ev as { call?: Basket }).call;
+    if (said) return said;
+    if (ev.kind === "dunk") {
+      const ago = ev.n - (this.put.get(ev.e) ?? -9999);
+      return ago >= 0 && ago <= OVER ? "over" : "dunk";
+    }
+    if (ev.kind === "layup") return "layup";
+    if (!ev.swish) return "roll";
+    if (ev.kind === "ft") return "jumper";
+    return ev.grade === "perfect" && (this.let.get(ev.e) ?? 9) <= EXACT ? "perfect" : "jumper";
+  }
+  /** The ball going in, and who has something to say about it. */
+  private goes(ev: Extract<Ev, { k: "make" }>, hoop: Where | undefined) {
+    const chain = this.venue === "cage";
+    const net = chain ? "chainNet" : "swish";
+    const b = this.basket(ev);
+    const three = ev.pts === 3 ? 1.15 : 1;
+    if (b === "layup") {
+      this.say("glass", 0.16, hoop);
+      this.say(net, 0.24, hoop, 0.08);
+    } else if (b === "roll") {
+      this.say("rolls", 0.32, hoop);
+      this.say(net, 0.28, hoop, 0.25);
+    } else if (b === "jumper") this.say(net, 0.38 * three, hoop);
+    else if (b === "perfect") this.say(chain ? "chainPerfect" : "netPerfect", 0.56 * three, hoop);
+    else {
+      this.say("jam", b === "over" ? 1 : 0.72, hoop);
+      this.say(net, 0.2, hoop, 0.09);
+      // (The fence behind the Cage's basket shakes with it in the picture.)
+      if (chain && b === "dunk") this.say("chainFence", 0.13, hoop, 0.12);
+    }
+    return b;
+  }
+
   private vel = new Map<number, [number, number]>();
   /** The man the person has. */
   private mine = -1;
   private made = -99;
+  /** When the ball was last taken off somebody. */
+  private took = -9;
   private stone: boolean;
   private countAt = 0;
   constructor(venue: Venue, roll?: Rand) {
@@ -40,6 +94,8 @@ export class HoopEar extends Ear {
     const e = s.ball.state === "held" ? s.ents[s.ball.holder] : undefined;
     if (!e) return;
     this.mine = me;
+    // (Just taken off somebody: that is what is heard, not the new man's first dribble on top of it.)
+    if (this.now - this.took < 0.25) return;
     // (Another man's only when it is at his own man's feet: the one he is guarding.)
     const m = s.ents[me];
     if (e.i !== me && (!m || Math.hypot(e.x - m.x, e.y - m.y) > NEAR)) return;
@@ -71,32 +127,29 @@ export class HoopEar extends Ear {
     } else if (ev.k === "tip") this.say("hands", 0.22, this.at(s.ents[ev.by]));
     else if (ev.k === "make" || (ev.k === "ft" && ev.made && s.n - this.made > 12)) {
       this.made = s.n;
-      const big = ev.k === "make" && (ev.kind === "dunk" || !!ev.oop || ev.over !== undefined);
-      const chain = this.venue === "cage";
-      if (ev.k === "make" && ev.kind === "dunk") {
-        this.say("dunk", 0.62, hoop);
-        // (The fence behind the Cage's basket shakes with it in the picture.)
-        if (chain) this.say("chainFence", 0.13, hoop, 0.12);
-      } else if (ev.k === "ft" || ev.swish) this.say(chain ? "chainNet" : "swish", 0.4, hoop);
-      else if (chain) {
-        this.say("rim", 0.28, hoop);
-        this.say("chainNet", 0.32, hoop, 0.11);
-      } else this.say("rimNet", 0.36, hoop);
-      if (!people || ev.k === "ft") return;
-      if (ours(ev.e))
+      if (ev.k === "ft") {
+        this.say(this.venue === "cage" ? "chainNet" : "swish", 0.4, hoop);
+        if (people && ours(ev.e)) this.crowd("clap", close ? 1.15 : 0.8, 0.16);
+        return;
+      }
+      const b = this.goes(ev, hoop);
+      if (!people) return;
+      if (b === "over") this.goWild(0.14);
+      else if (this.stone) {
+        // At the fence nobody claps for two points. For one let go exactly right somebody says so, now and then, with his hand on it.
+        if (b === "perfect" && this.now - this.shouted > SHOUT) {
+          this.shouted = this.now;
+          this.oneOf(0.36, 0.3);
+          if (this.venue === "cage") this.say("fenceHand", 0.24, undefined, 0.42);
+        }
+      } else if (ours(ev.e)) {
+        const big = b === "dunk" || b === "perfect";
         this.crowd(
-          big
-            ? ev.over !== undefined || ev.oop
-              ? "roar"
-              : "cheer"
-            : ev.pts === 3
-              ? "cheer"
-              : "clap",
+          big || ev.pts === 3 ? "cheer" : "clap",
           close ? 1.15 : big ? 1 : 0.8,
-          // (After the rim, and the fence behind it: not on top of them.)
           big ? 0.3 : 0.16,
         );
-      else if (close && (big || ev.pts === 3)) this.crowd("groan", 0.8);
+      } else if (close && (b === "dunk" || ev.pts === 3)) this.crowd("groan", 0.8);
     } else if (ev.k === "miss" || (ev.k === "ft" && !ev.made && s.n - this.made > 12)) {
       this.made = s.n;
       if (ev.k === "ft" || !ev.air) this.say("rim", 0.42, hoop);
@@ -106,15 +159,25 @@ export class HoopEar extends Ear {
       this.say("hands", 0.5, this.at(s.ents[ev.by]));
       if (people && ours(ev.by)) this.crowd(ev.chase || ev.how === "pin" ? "roar" : "cheer");
     } else if (ev.k === "steal") {
-      this.say("hands", 0.36, this.at(s.ents[ev.by]));
+      // (Off a man's dribble, or out of the air: two different things to have happened to him. Louder when his own man is in it.)
+      this.took = this.now;
+      const his = ev.e === this.mine || ev.by === this.mine;
+      this.say(
+        ev.how === "strip" ? "taken" : "pickedOff",
+        his ? 0.6 : 0.38,
+        this.at(s.ents[ev.by]),
+      );
       if (people && ours(ev.by)) this.crowd("cheer", 0.8, 0.3);
-    } else if (ev.k === "down") {
+    } else if (ev.k === "release") this.let.set(ev.e, Math.abs(ev.err));
+    else if (ev.k === "down") {
+      if (ev.how !== "stumble" && ev.how !== "spun") this.put.set(ev.by, ev.n);
       if (ev.how === "stumble") this.say("squeak", 0.09, this.at(s.ents[ev.e]));
       else {
         // (Spun round, he stays on his feet: his shoes, not his back.)
         if (ev.how === "spun") this.say("shoe", 0.2, this.at(s.ents[ev.e]), 0.1);
         else this.say(this.fall, 0.4, this.at(s.ents[ev.e]), TO_FLOOR);
-        if (people)
+        // (Put down by a dunk: they hold their breath until it is through.)
+        if (people && s.ents[ev.by]?.shot?.kind !== "dunk")
           this.crowd(
             ours(ev.by) ? (ev.how === "ankles" ? "ooh" : "roar") : "ooh",
             1,
@@ -130,7 +193,8 @@ export class HoopEar extends Ear {
       if (ev.k === "charge") this.say(this.fall, 0.34, this.at(s.ents[ev.by]), TO_FLOOR);
       // (In the park nobody has a whistle.)
       // Nor is it blown for a bump that is played on (non-stop basketball, no free throws): a whistle nobody stops for is what sounds random.
-      if (ev.k === "charge" || ev.shots > 0 || s.phase !== "live") this.whistle(ev.k === "charge" ? TO_FLOOR + 0.25 : 0.06);
+      if (ev.k === "charge" || ev.shots > 0 || s.phase !== "live")
+        this.whistle(ev.k === "charge" ? TO_FLOOR + 0.25 : 0.06);
     } else if (ev.k === "period" || ev.k === "final") {
       if (!s.park) this.say("horn", 0.2);
       if (ev.k === "final" && people && (this.stone || s.score[0] > s.score[1]))

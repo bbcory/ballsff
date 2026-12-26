@@ -89,6 +89,9 @@ export const ARC = {
   /** The computer's defenders slide a little quicker than in the ordinary game: there is more to stay in front of. */
   slide: 1.04,
   fly: 1.14,
+  /** Park: the person's own man turning right round is this many times quicker about it, and faces the new way this fast (radians a step). */
+  round: 2.4,
+  face: 0.36,
   /** Seconds a team stays on fire, and what it is worth: make chance, speed, hands. */
   fire: 15,
   fireMake: 0.05,
@@ -195,6 +198,8 @@ export class Arc {
   setUp = -1;
   /** `plays`: who went down lately, and to what. */
   readonly lately = new Lately();
+  /** Who was put on the floor last, by whom, and when (not a stumble, nor one spun off who stays up). */
+  put = { by: -1, e: -1, n: -999 };
   /** `stunts`: a lob or a ball off the glass on its way, who tipped it, and a man on his way to a ball on the floor. */
   stunt: Stunt | null = null;
   tipBy = -1;
