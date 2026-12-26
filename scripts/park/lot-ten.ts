@@ -3,6 +3,8 @@
 // moments has come up once: a touchdown, a big hit (a sack, a truck or a knockout) and a side on fire.
 //   bun --bun node_modules/vite/bin/vite.js --config scripts/park/vite.park.config.ts
 //   http://127.0.0.1:5333/lot-ten.html?team=night&lite=0&name=lot-ten      (tier=0..3 the detail step, far=1 a camera from further back)
+//   los=54&back=20&high=5: a down at his own goal line with the camera behind the end line, where the crowd and the trucks
+//   stand (they are left out while it is there: lot.ts `seen`).
 // For each moment: a picture as it happens, half a second and a second and a half after (BB Players/source/park-shots/
 // <name>-<moment>-<n>.png), and where the place was told it happened beside where the ball really was, in the Lot's own
 // feet. Also what a picture with ten men costs: draws, triangles, ms. window.lab and the page's text have it all.
@@ -33,10 +35,23 @@ const name = q.get("name") ?? "lot-ten";
 (globalThis as any).__LOOK = N("tier", 0);
 setParkField("lot", q.get("lite") === "1");
 const team = footballTeam(q.get("team") ?? "night");
-await Promise.all([loadAthletes("nfl"), loadHero(1, true), loadHero(2, true), loadStreet(1), loadStreet(2)]);
+await Promise.all([
+  loadAthletes("nfl"),
+  loadHero(1, true),
+  loadHero(2, true),
+  loadStreet(1),
+  loadStreet(2),
+]);
 await stageReady();
 const [you, them] = [crew("You", 5), footballCrew(team, 5)];
-const worn = dressGame(footballOutfits(team.id, you, { ...SQUAD_NOW["you"]!, top: "jacket", hat: "bucket", socks: "high" }, "You0"));
+const worn = dressGame(
+  footballOutfits(
+    team.id,
+    you,
+    { ...SQUAD_NOW["you"]!, top: "jacket", hat: "bucket", socks: "high" },
+    "You0",
+  ),
+);
 worn.on();
 const [W, H] = [N("w", 844), N("h", 390)];
 const cv = document.getElementById("g") as HTMLCanvasElement;
@@ -55,8 +70,12 @@ const hook = () => {
   place.__hooked = true;
   const was = place.event?.bind(place);
   place.event = (ev: string, at?: [number, number]) => {
-    const [b, p] = [st.ball.getWorldPosition(new THREE.Vector3()), st.arena.park.getWorldPosition(new THREE.Vector3())];
-    if (/^(td|sack|truck|ko:|fire:)/.test(ev)) told.push({ ev, at, ball: [Math.round((b.x - p.x) * 3), Math.round((b.z - p.z) * 3)] });
+    const [b, p] = [
+      st.ball.getWorldPosition(new THREE.Vector3()),
+      st.arena.park.getWorldPosition(new THREE.Vector3()),
+    ];
+    if (/^(td|sack|truck|ko:|fire:)/.test(ev))
+      told.push({ ev, at, ball: [Math.round((b.x - p.x) * 3), Math.round((b.z - p.z) * 3)] });
     was?.(ev, at);
   };
 };
@@ -66,14 +85,38 @@ const draw = (ev: string[]) => {
   st.events(sim, ev);
   const f = sim.phase === "run" ? (sim.byId.get(sim.ball.held) ?? sim.qb) : sim.qb;
   const far = q.get("far") === "1";
-  st.aim({ fx: 20, fy: f.y + (far ? 6 : 3), back: far ? 22 : 13, height: far ? 9 : 6, ahead: 2, flip: false, lift: 0, speed: 20, orbit: 0 }, 1 / 60, clock < 0.05);
+  st.aim(
+    {
+      fx: 20,
+      fy: f.y + (far ? 6 : 3),
+      back: N("back", far ? 22 : 13),
+      height: N("high", far ? 9 : 6),
+      ahead: 2,
+      flip: false,
+      lift: 0,
+      speed: 20,
+      orbit: 0,
+    },
+    1 / 60,
+    clock < 0.05,
+  );
   st.frame(sim, kit, { clock, shake: 0, toGo: 10, side: "o" }, 1 / 60);
 };
 const shot = async (n: string) =>
-  void (await fetch(`/shot?name=${name}-${n}`, { method: "POST", body: await new Promise<Blob>((ok) => cv.toBlob((x) => ok(x!))) }));
+  void (await fetch(`/shot?name=${name}-${n}`, {
+    method: "POST",
+    body: await new Promise<Blob>((ok) => cv.toBlob((x) => ok(x!))),
+  }));
 const seen: Record<string, number> = {};
 const want = ["td", "hit", "fire"];
-const kindOf = (ev: string) => (ev === "td" ? "td" : ev === "sack" || ev === "truck" || ev.startsWith("ko:") ? "hit" : ev.startsWith("fire:") ? "fire" : "");
+const kindOf = (ev: string) =>
+  ev === "td"
+    ? "td"
+    : ev === "sack" || ev === "truck" || ev.startsWith("ko:")
+      ? "hit"
+      : ev.startsWith("fire:")
+        ? "fire"
+        : "";
 let cost: any = null;
 let ms = 0;
 const downs: string[] = [];
@@ -81,7 +124,17 @@ for (let s = 1; s <= N("downs", 60) && want.some((w) => !seen[w]); s++) {
   const play = PARK_PLAYS[s % PARK_PLAYS.length]!;
   // (Near the goal, so that a score is likely; every third down the offense starts hot and catches fire at the snap.)
   const hot = s % 3 === 0;
-  const down = new ParkDown({ off: lineupOf(you), def: lineupOf(them), play, look: s % 2 ? "man" : "blitz", men: 5, count: 2, los: LOT.goal - 12, rng: makeRng(s), heat: { o: hot ? 1 : 0, d: 0 } } as never);
+  const down = new ParkDown({
+    off: lineupOf(you),
+    def: lineupOf(them),
+    play,
+    look: s % 2 ? "man" : "blitz",
+    men: 5,
+    count: 2,
+    los: N("los", LOT.goal - 12),
+    rng: makeRng(s),
+    heat: { o: hot ? 1 : 0, d: 0 },
+  } as never);
   sim = down.sim;
   for (let i = 0; i < 30; i++) draw([]);
   if (!cost) {
@@ -97,7 +150,7 @@ for (let s = 1; s <= N("downs", 60) && want.some((w) => !seen[w]); s++) {
   if (hot) sim.igniteO();
   let after: { k: string; n: number } | null = null;
   for (let i = 0; i < 600; i++) {
-    if (!sim.result) (sim.phase === "run" ? cpuCarry(sim) : botStep(sim));
+    if (!sim.result) sim.phase === "run" ? cpuCarry(sim) : botStep(sim);
     down.step();
     const ev: string[] = sim.events.splice(0);
     draw(ev);
@@ -114,7 +167,15 @@ for (let s = 1; s <= N("downs", 60) && want.some((w) => !seen[w]); s++) {
   downs.push(`${s} ${play.id}: ${sim.result?.kind ?? "?"}${sim.result?.td ? " td" : ""}`);
 }
 worn.off();
-const lab = { cost, ms: Math.round(ms * 100) / 100, seen, told, downs, tier: (globalThis as any).__LOOK, programs: st.renderer.info.programs?.length };
+const lab = {
+  cost,
+  ms: Math.round(ms * 100) / 100,
+  seen,
+  told,
+  downs,
+  tier: (globalThis as any).__LOOK,
+  programs: st.renderer.info.programs?.length,
+};
 Object.assign(window, { lab });
 document.getElementById("o")!.textContent = JSON.stringify(lab, null, 1);
 document.title = "done";

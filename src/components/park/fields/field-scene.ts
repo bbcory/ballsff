@@ -80,6 +80,8 @@ export interface FieldPlace {
   /** What a hit throws up off this ground, as a color (the stadium's is grass). */
   dust?: number;
   tick?(clock: number, hype: number): void;
+  /** Once a frame: where the camera is, in the place's own feet. Whatever it has gone behind is left out of the picture. */
+  seen?(eye: THREE.Vector3): void;
   noAir?(): void;
   thin?(part: number): void;
 }

@@ -11,6 +11,10 @@ export default mergeConfig(career, {
     emptyOutDir: true,
     target: "esnext",
     // (HTML=lot.html: football Park's played game instead, the Lot with ten men; PAGE="lot.html?arcade=1&team=night".)
-    rollupOptions: { input: fileURLToPath(new URL(`../athlete/${process.env["HTML"] ?? "career.html"}`, import.meta.url)) },
+    rollupOptions: {
+      input: fileURLToPath(
+        new URL(`../athlete/${process.env["HTML"] ?? "career.html"}`, import.meta.url),
+      ),
+    },
   },
 });

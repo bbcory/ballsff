@@ -314,8 +314,11 @@ export function ownArena(
     seeThrough(bodies: THREE.Object3D) {
       this.see.learnAll(bodies);
     }
+    private eye = new THREE.Vector3();
     watch(...a: Parameters<SeeMen["watch"]>) {
       this.see.watch(...a);
+      // (The same once-a-frame call tells the place where the camera stands, in its own feet.)
+      if (this.place.seen) this.place.seen(this.park.worldToLocal(this.eye.copy(a[3].position)));
     }
 
     /** Light for the men on the field: the hour's key, its colored shade, a bright edge from past the play. */
