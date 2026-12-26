@@ -11,7 +11,7 @@ export const CALL = {
   /** From further out than this (feet) a lucky moment is a heave, not a perfect shot. */
   range: 29,
   /** A man in the air this near (feet) and no further from the rim than the dunker has it going in over him. */
-  under: 1.1,
+  under: 0.85,
   /** Or he put him on the floor on the way (steps before it went in). */
   floor: 90,
 } as const;
