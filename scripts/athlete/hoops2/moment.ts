@@ -19,7 +19,8 @@ const kit = (t: number) => ({ c: data.teams[t].c, c2: data.teams[t].c2, ab: data
 const cv = document.createElement("canvas"); document.body.append(cv);
 const at = num("at", 1799), men = (q.get("men") ?? "1,5").split(",").map(Number), B4 = num("before", 20), AF = num("after", 70), GAP = num("gap", 9), seed = num("seed", 2);
 const kits = [kit(12), kit(7)] as Any, court = new Court3D(cv, kits[0], kits[1]) as Any; court.resize(844, 390);
-const sim = new HoopSim({ seed, off: [], teams: [ros(12), ros(7)], mode: "game", quarter: 6, human: [true, false], ease: 0.3, arcade: { flow: true, plays: true, stunts: true } } as Any) as Any, t = new WholeThumb(sim, 0, makeRng(seed + 1), "ordinary", "ordinary");
+const thumb = (q.get("thumb") ?? "ordinary") as Any, us = ros(12) as Any[]; if (q.get("hnd")) for (const p of us) p.a = { ...p.a, hnd: num("hnd", 0) }; // &thumb=sharp&hnd=92: a better player
+const sim = new HoopSim({ seed, off: [], teams: [us, ros(7)], mode: "game", quarter: 6, human: [true, false], ease: 0.3, arcade: { flow: true, plays: true, stunts: true } } as Any) as Any, t = new WholeThumb(sim, 0, makeRng(seed + 1), thumb, thumb);
 const eye = new THREE.PerspectiveCamera(40, 1, 0.5, 400), pics: { c: HTMLCanvasElement; a: string; b: string }[] = [], said: string[] = [];
 let seen = 0;
 while (sim.n < at + AF && sim.phase !== "final") {
