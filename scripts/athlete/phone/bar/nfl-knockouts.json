@@ -5,16 +5,10 @@
  "koBlastb": [],
  "koFold": [],
  "koFoldb": [],
- "koSpin": [
-  "a joint jumps 0.19 in a frame"
- ],
- "koSpinb": [
-  "a joint jumps 0.18 in a frame"
- ],
+ "koSpin": [],
+ "koSpinb": [],
  "koWheel": [],
- "koWheelb": [
-  "a joint jumps 0.22 in a frame"
- ],
+ "koWheelb": [],
  "koPinch": [],
  "koPinchb": [],
  "koPinchc": [],
@@ -22,12 +16,8 @@
  "koCatchb": [],
  "koBlind": [],
  "koBlindb": [],
- "koTruck": [
-  "a joint jumps 0.19 in a frame"
- ],
- "koUpSlow": [
-  "a joint jumps 0.17 in a frame"
- ],
+ "koTruck": [],
+ "koUpSlow": [],
  "koUpPop": [],
  "koFlex": [],
  "koStare": []

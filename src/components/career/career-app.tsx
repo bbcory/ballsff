@@ -175,7 +175,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
             <span className="block truncate font-display text-[1.3rem] leading-none">
               {p.first} {p.last}
             </span>
-            <span className="mt-1 block truncate text-[12px] text-muted-foreground">
+            {/* (Room under the line for its tails: cut to its own height it lost the bottom of every g and p.) */}
+            <span className="mt-0.5 block truncate text-[12px] leading-snug text-muted-foreground">
               {now.stage === "retired" ? "Retired" : `${team?.name ?? "Between teams"}, ${now.when}`}
             </span>
           </span>
@@ -396,8 +397,8 @@ const playTime = (mins: number) => Math.max(2, Math.round(mins * 0.55));
 
 /** Before a game: starter or bench, how many minutes and why, and what would earn more. */
 function Minutes({ ask }: { ask: GameAsk }) {
-  const { starter, mins = 0, of = 48, more = 0, base = 0, share, rival } = ask.role;
-  const up = Math.round((share - base) * of);
+  const { starter, mins = 0, of = 48, more = 0, base, share, rival } = ask.role;
+  const up = base === undefined ? 0 : Math.round((share - base) * of);
   const pos = ask.player.pos;
   return (
     <section className="rx-panel mt-4 p-4" aria-label="Your minutes">
@@ -411,8 +412,8 @@ function Minutes({ ask }: { ask: GameAsk }) {
       </span>
       {more > mins && <p className="mt-2.5 text-[15px] leading-snug">Earn {more} by playing well. Coach leaves a hot hand in.</p>}
       <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground">
-        {rival ? (rival.ahead ? `You're rated ${rival.mine}. ${rival.name}, ahead of you at ${pos}, is ${rival.ovr}.` : `You're rated ${rival.mine}, first at ${pos}. ${rival.name}, behind you, is ${rival.ovr}.`) : "You're the only one at your spot."}
-        {up > 0 ? ` Your play has earned you ${up} extra.` : up < 0 ? ` Your last games cost you ${-up}.` : " A good night adds a minute or two to the next one. A bad one costs them."}
+        {base === undefined ? "Everybody here is playing for a job. Coach sets the minutes." : rival ? (rival.ahead ? `You're rated ${rival.mine}. ${rival.name}, ahead of you at ${pos}, is ${rival.ovr}.` : `You're rated ${rival.mine}, first at ${pos}. ${rival.name}, behind you, is ${rival.ovr}.`) : "You're the only one at your spot."}
+        {base === undefined ? "" : up > 0 ? ` Your play has earned you ${up} extra.` : up < 0 ? ` Your last games cost you ${-up}.` : " A good night adds a minute or two to the next one. A bad one costs them."}
       </p>
     </section>
   );

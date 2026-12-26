@@ -47,9 +47,12 @@ const WALK = 1.6;
 /** The moves of the bench, the table, the slap of hands and the huddle: asked for as the game opens, and whether he can sit yet. */
 export const askForBench = () => (["nba-offball", "nba-cheer", "nba-pregame"] as const).forEach((p) => void Promise.resolve(want(p)).catch(() => undefined));
 export const canSit = () => has("b_sit", "nba");
-/** Where the man checking in waits: down in front of the table, on his own team's half of it. */
-export function atTable(team: 0 | 1, pl: Ent["pl"]): Guest {
-  return { pl, team, x: 27.4, z: team === 0 ? 51.5 : 42.5, vx: 0, vz: 0, yaw: -Math.PI / 2, move: pick("w_in", "i_hips") ?? "" };
+/**
+ * Where the man checking in waits while play goes on: at the sideline on the table's side, level with the end being played (`high` = the
+ * far one). Right at the table he was out of the picture six times in seven: the camera is on the play.
+ */
+export function atTable(team: 0 | 1, pl: Ent["pl"], high: boolean): Guest {
+  return { pl, team, x: 27.2, z: high ? CT.len - 18 : 18, vx: 0, vz: 0, yaw: -Math.PI / 2, move: pick("w_in", "i_hips") ?? "" };
 }
 /** Seconds between two baskets behind him: as long as men need to get to the other end. */
 const GAP = 2.3;
@@ -74,12 +77,15 @@ export function shownPlays(plays: AsidePlay[], T: number, until = T - RISE - WAL
 
 /** `null` when he can't be shown (he isn't one of the ten, or there is no move to sit him down with). */
 export function benchShow(sim: HoopSim, a: Aside): HoopShot | null {
-  const me = sim.ents.find((e) => e.pl.id === a.id) ?? null;
+  // (His night is over: he isn't one of the ten any more, so he is shown in place of one of his own.)
+  const me = sim.ents.find((e) => e.pl.id === a.id) ?? sim.ents.find((e) => e.team === a.team) ?? null;
+  const his = sim.rosters[a.team].find((p) => p.id === a.id);
   const sit = pick("b_sit", "w_knees", "pg_lean");
-  if (!me || !sit) return null;
+  if (!me || !his || !sit) return null;
   const flip = sim.game && sim.offTeam === 1;
   const s = flip ? -1 : 1;
   const { view, ents, ball } = standIn(sim, undefined);
+  ents[me.i]!.pl = his;
   const put = (e: Ent, x: number, z: number, vx: number, vz: number, yaw: number) => {
     e.x = CT.rimX + s * x;
     e.y = flip ? CT.len - z : z;
@@ -97,7 +103,7 @@ export function benchShow(sim: HoopSim, a: Aside): HoopShot | null {
   const way = home ? 1 : -1;
   const [seatZ, tableZ] = home ? [SEAT.home, TABLE.home] : [SEAT.away, TABLE.away];
   const seated = has("b_sit", "nba");
-  const seatX = SEAT.x - (seated ? 0.23 * (me.pl.ht / 12) : 2.5);
+  const seatX = SEAT.x - (seated ? 0.23 * (his.ht / 12) : 2.5);
 
   // ── the four and four behind him ─────────────────────────────────────────
   const men = ([0, 1] as const).map((t) => ents.filter((e) => e.team === t && e.i !== me.i).slice(0, 4));
@@ -151,7 +157,10 @@ export function benchShow(sim: HoopSim, a: Aside): HoopShot | null {
   const clap = pick("b_react");
   const cue = (i: number, move: string, at: number, o: Partial<Cue> = {}): Cue => ({ id: String(i), move, at, flip: false, top: false, in: 0.25, ...o });
   const cues: Cue[] = [cue(me.i, sit, 0, { in: 0.01 })];
-  if (clap) for (const c of a.cheers) if (c * T > 1 && c * T < up - 1.8) cues.push(cue(me.i, clap, c * T), cue(me.i, sit, c * T + 1.65));
+  if (clap) for (const c of a.cheers) if (c * T > 1 && c * T < up - 1.8) {
+    // (Back to sitting before the clap has run out: a picture too late and he would be standing in between.)
+    cues.push(cue(me.i, clap, c * T), cue(me.i, sit, c * T + 1.3, { in: 0.3 }));
+  }
   if (a.back) {
     if (stand) cues.push(cue(me.i, stand, up, { in: 0.12 }));
     if (wait) cues.push(cue(me.i, wait, T - 0.1, { in: 0.3 }));
@@ -159,14 +168,14 @@ export function benchShow(sim: HoopSim, a: Aside): HoopShot | null {
   cues.sort((x, y) => x.at - y.at);
 
   const cam = (t: number) => {
-    // In front of his knees, looking up the bench: his face, and the game at that end past his shoulder. A slow push in; and as he
-    // gets up it backs out onto the floor, so he comes to the table facing it.
+    // Up the bench from beside the table: him from the side, watching, and the basket at that end with the game going on at it. A slow
+    // push in; and as he gets up it backs out onto the floor, so he comes to the table facing it (on the left: the words are right).
     const k = smooth(t / Math.max(1, up));
     const b = a.back ? smooth((t - up) / (RISE + WALK * 0.8)) : 0;
     const mix = (p: number, q: number) => p + (q - p) * b;
-    const at: [number, number, number] = [mix(27.3 + k * 0.5, 16.5), mix(4.4 - k * 0.3, 5), mix(seatZ - way * (9 - k * 1.2), tableZ - way * 4)];
-    const look: [number, number, number] = [mix(29, 27.5), mix(1.9, 2.7), mix(seatZ, tableZ + way * 1.5)];
-    return { at, look, men: 0.95, down: 0, ball: true };
+    const at: [number, number, number] = [mix(29.6, 11), mix(4.9 - k * 0.3, 4.8), mix(seatZ - way * (11.6 - k * 1.2), tableZ - way * 3)];
+    const look: [number, number, number] = [mix(28.9, 27), mix(3.7, 5.2), mix(seatZ, tableZ + 1.8)];
+    return { at, look, men: 0.78, down: 0, ball: true };
   };
 
   return {
@@ -318,7 +327,7 @@ export function cutShow(sim: HoopSim, c: Cut, guest: (g: Guest | null) => void):
       cam: (t) => {
         const a = 0.35 + t * 0.09;
         const r = 17 - t * 1.1;
-        return { at: [21.5 - Math.cos(a) * r, 6.6 - t * 0.5, zs[0] - way * Math.sin(a) * r], look: [22.5, 4.1, zs[0]], men: 0.95, down: 0.25, ball: false };
+        return { at: [21.5 - Math.cos(a) * r, 6.6 - t * 0.5, zs[0] - way * Math.sin(a) * r], look: [22.5, 3.3, zs[0]], men: 0.78, down: 0.25, ball: false };
       },
       step(t) {
         guest(null);
@@ -351,7 +360,7 @@ export function cutShow(sim: HoopSim, c: Cut, guest: (g: Guest | null) => void):
     // From out on the floor, low, looking at the table: they come together in the middle of it.
     cam: (t) => {
       const k = smooth(t / T);
-      return { at: [10.5 + k * 1.5, 5.4 - k * 0.6, table - way * (8.5 - k * 2)], look: [23 + k * 1.5, 4.2, table + way * k * 4], men: 0.95, down: 0, ball: false };
+      return { at: [8 + k * 1.5, 5.4 - k * 0.6, table - way * (8.5 - k * 2)], look: [23 + k * 1.5, 3.2, table + way * k * 4], men: 0.78, down: 0, ball: false };
     },
     step(t) {
       // The nine others stand where the whistle found them.
@@ -361,7 +370,7 @@ export function cutShow(sim: HoopSim, c: Cut, guest: (g: Guest | null) => void):
         const [x, z] = real(o);
         put(e, x, z, 0, 0, Math.atan2(-x, CT.half - z));
       }
-      const a = walk([27.2, table], [{ at: 0, T: HIT, x: MEET[0] + gap / 2, z: MEET[1] }, { at: DONE, T: 1.5, x: 9, z: table - way * 6 }], t);
+      const a = walk([27.2, table], [{ at: 0, T: HIT, x: MEET[0] + gap / 2, z: MEET[1] }, { at: DONE, T: 1.5, x: 11, z: table + way * 10 }], t);
       put(inn, a.x, a.z, a.vx, a.vz, faceOf(a, -Math.PI / 2));
       const b = walk([15, table - way * 3], [{ at: 0, T: HIT, x: MEET[0] - gap / 2, z: MEET[1] }, { at: DONE, T: 1.7, x: seat[0] - 3.5, z: seat[1] - way * 2.5 }], t);
       if (five && t >= HIT - 0.42 && t < DONE) moved = five;

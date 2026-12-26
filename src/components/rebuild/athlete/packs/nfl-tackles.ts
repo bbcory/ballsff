@@ -1,11 +1,8 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "902dfddd",
-  bytes: 111608,
+  file: "d46becc9",
+  bytes: 112098,
   like: {
-    tkGang3: "tkGang1",
-    tkGang3b: "tkGang1b",
-    tkGang3c: "tkGang1c",
     tkWhLow: "miss1",
     tkWhSquare: "miss3",
     tkWhSide: "miss2",
@@ -19,6 +16,9 @@ export default {
     tkHitSideb: "tkSide2b",
     tkFlipOver: "tkSide3",
     tkFlipOverb: "tkSide3b",
+    tkGang3: "tkGang1",
+    tkGang3b: "tkGang1b",
+    tkGang3c: "tkGang1c",
     tkDrive: "tkFront4",
     tkDriveb: "tkFront4b",
     tkTrip: "tkFront3",

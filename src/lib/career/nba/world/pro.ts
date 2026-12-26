@@ -3,7 +3,7 @@
  * rotation decides his minutes, his team can trade him, send him down or waive him, and his contract runs under the
  * league's own cap rules. What the one-player story does for a franchise save, this does for a whole career.
  */
-import { EARN, earnedOf, earning, roleTonight, skipped } from "./minutes";
+import { EARN, earnedOf, earning, roleTonight, setRole, skipped } from "./minutes";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import { DAY, dateText, minSalary, twoWaySalary } from "@/lib/rebuild/nba/cba";
 import { applyResult, available, standings } from "@/lib/rebuild/nba/league";
@@ -338,7 +338,7 @@ export function proAsk(w: HoopsWorld, p: CareerPlayer, todo: string, mode: GameM
     const [a, b] = [teamView(save, t), teamView(save, opp)];
     const seed = mixSeed(w.seed, `slg:${w.season}:${n}`);
     const share = 0.62;
-    return { ...base, seed, us: side(a.name, a.ab, a.c, a.c2, [mine, ...kids(t, me.id)]), them: side(b.name, b.ab, b.c, b.c2, kids(opp)), home: r.next() < 0.5, role: { starter: true, share }, stakes: "Summer League", goals: goalsFor(p, share, 48, seed) };
+    return { ...base, seed, us: side(a.name, a.ab, a.c, a.c2, [mine, ...kids(t, me.id)]), them: side(b.name, b.ab, b.c, b.c2, kids(opp)), home: r.next() < 0.5, role: earn ? setRole("pro", share) : { starter: true, share }, stakes: "Summer League", goals: goalsFor(p, share, 48, seed) };
   }
   const g = save.games.find((x) => x.id === Number(todo))!;
   const home = g.h === me.t;
@@ -348,7 +348,7 @@ export function proAsk(w: HoopsWorld, p: CareerPlayer, todo: string, mode: GameM
     const o = glOpp(w, g, me.t);
     const [a, b] = [teamView(save, me.t), teamView(save, o)];
     const share = clamp(0.62 + (pro.trust - 50) * 0.002, 0.5, 0.75);
-    return { ...base, seed, us: side(save.teams[me.t]!.gl, a.ab, a.c, a.c2, [mine, ...glRoster(w, me.t, me.id)]), them: side(save.teams[o]!.gl, b.ab, b.c, b.c2, glRoster(w, o)), home, role: { starter: true, share }, stakes: text.note, goals: goalsFor(p, share, 48, seed) };
+    return { ...base, seed, us: side(save.teams[me.t]!.gl, a.ab, a.c, a.c2, [mine, ...glRoster(w, me.t, me.id)]), them: side(save.teams[o]!.gl, b.ab, b.c, b.c2, glRoster(w, o)), home, role: earn ? setRole("pro", share) : { starter: true, share }, stakes: text.note, goals: goalsFor(p, share, 48, seed) };
   }
   const role = proRole(w, p, earn);
   const opp = home ? g.a : g.h;

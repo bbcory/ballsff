@@ -150,7 +150,7 @@ export function BenchOver({ bench, plen, us, them, me, live, onGo, onSim, onLeav
             </button>
           </div>
         ) : (
-          <div className="text-right text-[12px] font-semibold text-foreground/80">Tap to skip to your check-in</div>
+          <div className="text-right text-[12px] font-semibold text-foreground/80">{bench.to ? "Tap to skip to your check-in" : "Tap to skip"}</div>
         )}
       </div>
     </div>

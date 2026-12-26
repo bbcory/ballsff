@@ -10,6 +10,7 @@ import { CareerGame, LEVEL_MINUTES, type Scene } from "@/lib/career/nba/engine/g
 import { ABILITY_NAME, SKILL as CAREER_SLICES } from "@/lib/career/nba/engine/slices";
 import { groundArt, TakeoverCall, TakeoverMeter } from "../../takeover";
 import { BADGE_BY_ID } from "@/lib/career/nba/engine/badges";
+import { SIG_TRIPS } from "@/lib/rebuild/nba/play/career";
 import type { Note } from "@/lib/career/nba/engine/grade";
 import { CALLS, type HoopSim } from "@/lib/rebuild/nba/play/sim";
 import { GameScreen, isPaused, usePause } from "@/components/rebuild/gameday/sideways";
@@ -42,7 +43,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   const [word, setWord] = useState<{ n: number; text: string } | null>(null);
   const [badge, setBadge] = useState<{ n: number; name: string; sig: boolean } | null>(null);
   /** The signature ability's charge (0…100), whether it is lit, and whether the defense is keying on him. */
-  const [heat, setHeat] = useState({ v: 0, lit: false, keyed: false });
+  const [heat, setHeat] = useState({ v: 0, lit: false, keyed: false, ready: false, trips: 0 });
   /** His takeover as the screen draws it: its emblem, its name and what it does. */
   const own = useMemo(() => {
     const slices = CAREER_SLICES;
@@ -184,9 +185,12 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
           if (ev.k === "badge" && me && ev.e === me.i) setBadge({ n: ev.n, name: ABILITY_NAME.get(ev.id) ?? BADGE_BY_ID.get(ev.id)?.name ?? ev.id, sig: ev.id === ask.player.sig });
         }
         const lit = sim.n < sim.sigUntil;
-        const v = hasSig ? Math.round(lit ? ((sim.sigUntil - sim.n) / (25 * 60)) * 100 : sim.sigHeat) : 0;
+        // (With the tap it lasts for trips, without it for seconds.)
+        const trips = Math.ceil(sim.sigLeft / 2);
+        const v = hasSig ? Math.round(lit ? (sim.sigLeft > 0 ? (sim.sigLeft / SIG_TRIPS) * 100 : ((sim.sigUntil - sim.n) / (25 * 60)) * 100) : sim.sigHeat) : 0;
+        const ready = hasSig && sim.sigReady;
         const keyed = sim.attention() > 0.45;
-        setHeat((was) => (was.v === v && was.lit === lit && was.keyed === keyed ? was : { v, lit, keyed }));
+        setHeat((was) => (was.v === v && was.lit === lit && was.keyed === keyed && was.ready === ready && was.trips === trips ? was : { v, lit, keyed, ready, trips }));
         const notes = game.grader.notes;
         if (notes.length > seen) {
           seen = notes.length;
@@ -271,7 +275,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   const hud = stage === "play" && shown && (
     <>
       {note && (
-        <div key={note.n} className="pointer-events-none absolute inset-x-0 top-[58px] text-center">
+        <div key={`note${note.n}`} className="pointer-events-none absolute inset-x-0 top-[58px] text-center">
           <span className={`nbp-pop inline-block rounded-md bg-background/80 px-2.5 py-1 text-[12px] font-bold ${note.v > 0 ? "text-success" : "text-destructive"}`}>
             {note.v > 0 ? "+" : "−"} {note.t}
           </span>
@@ -283,24 +287,31 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         </div>
       )}
       {word && game.leaving === null && (
-        <div key={word.n} className="pointer-events-none absolute inset-x-0 top-[118px] text-center">
+        <div key={`word${word.n}`} className="pointer-events-none absolute inset-x-0 top-[118px] text-center">
           <span className="nbp-pop inline-block rounded-md bg-primary px-3 py-1.5 text-[13px] font-extrabold text-primary-foreground">{word.text}</span>
         </div>
       )}
-      {badge && (
-        <div key={badge.n} className="pointer-events-none absolute inset-x-0 top-[88px] flex justify-center">
-          {badge.sig && own ? <TakeoverCall name={own.name} icon={own.icon} i={own.i} note={own.note} brief /> : <span className="nbp-pop inline-block rounded-md border border-primary bg-background/85 px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-primary">{badge.name}</span>}
+      {/* (Over live play, so above the meter he just tapped: in the middle it stood on top of his own man.) */}
+      {badge?.sig && own && (
+        <div key={`badge${badge.n}`} className="pointer-events-none absolute top-[8px]" style={{ right: "calc(var(--side-r, 0px) + 8px)" }}>
+          <TakeoverCall name={own.name} icon={own.icon} i={own.i} note={own.note} brief />
+        </div>
+      )}
+      {badge && !(badge.sig && own) && (
+        <div key={`badge${badge.n}`} className="pointer-events-none absolute inset-x-0 top-[88px] flex justify-center">
+          <span className="nbp-pop inline-block rounded-md border border-primary bg-background/85 px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-primary">{badge.name}</span>
         </div>
       )}
       {(own || heat.keyed) && (
         <div className="pointer-events-none absolute top-[58px] flex flex-col items-end gap-1" style={{ right: "calc(var(--side-r, 0px) + 8px)" }}>
-          {own && <TakeoverMeter name={own.name} icon={own.icon} i={own.i} fill={heat.v / 100} on={heat.lit} left={`${Math.ceil((heat.v / 100) * 25)} sec`} />}
+          {own && <TakeoverMeter name={own.name} icon={own.icon} i={own.i} fill={heat.v / 100} on={heat.lit} left={heat.trips ? `${heat.trips} ${heat.trips === 1 ? "trip" : "trips"}` : `${Math.ceil((heat.v / 100) * 25)} sec`} ready={heat.ready} onTap={() => shown.sim.takeOver()} />}
           {heat.keyed && <div className="rounded-md bg-background/80 px-1.5 py-1 text-[10px] font-bold text-warning">They're keying on you. Find the open man.</div>}
         </div>
       )}
       <button
         type="button"
-        hidden={!offense}
+        // (With swipes it is a thumb held still: thumb.ts.)
+        hidden={!offense || (arcadeOn() && readHoopPrefs().moves === "swipe")}
         onPointerDown={() => shown.sim.call(game.side, CALLS.screen)}
         className="absolute bottom-[196px] h-10 rounded-full border-2 border-foreground/60 bg-background/55 px-3 text-[11px] font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background"
         style={{ right: "calc(var(--side-r, 0px) + 30px)", touchAction: "none" }}
@@ -432,7 +443,7 @@ function Final({ result, us, them, level, goals, notes, sat, onDone }: { result:
             {Object.entries(result.fired)
               .sort((a, b) => b[1] - a[1])
               .slice(0, 6)
-              .map(([id, n]) => `${BADGE_BY_ID.get(id)?.name ?? id}${n > 1 ? ` ×${n}` : ""}`)
+              .map(([id, n]) => `${ABILITY_NAME.get(id) ?? BADGE_BY_ID.get(id)?.name ?? id}${n > 1 ? ` ×${n}` : ""}`)
               .join(" · ")}
           </div>
         )}

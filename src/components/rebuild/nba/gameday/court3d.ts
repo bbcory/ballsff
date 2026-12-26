@@ -34,6 +34,7 @@ import { hash, Rig, type Bit, type RigCtx, type TeamLook } from "./player3d";
 
 /** Career: the celebration sets a created player can pick (lib/career/nba/engine/anims.ts), as the rig's moments. */
 const CELEBRATE: Record<string, Bit> = { flex: "slam", three: "three", pump: "cheer", shrug: "shrug", quiet: "quiet", point: "point", salute: "salute", rock: "rock" };
+import { LIT_FOR, litBy, litNow, type Lit } from "./comes-on";
 import { realReady } from "./mocap";
 import type { Ent, Ev, HoopSim } from "@/lib/rebuild/nba/play/sim";
 
@@ -449,6 +450,7 @@ export interface Guest {
   top?: boolean;
 }
 
+const _aim = new THREE.Vector3();
 export class Court3D {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -1224,10 +1226,13 @@ export class Court3D {
   private readonly shown = new THREE.Vector3(0, -99, 0);
   private readonly going = new THREE.Vector3();
   private readonly aimed = new THREE.Vector3();
+  private readonly aimV = new THREE.Vector3();
   private readonly slip = new THREE.Vector3();
   private slipT = 1;
   private slipD = 1;
   private whose = "";
+  /** Seconds it has been his. */
+  private hisT = 9;
   private lastHeld = -1;
   private readonly dodge = new Map<number, number>();
   private readonly at = new THREE.Vector3();
@@ -1272,14 +1277,14 @@ export class Court3D {
         }
         const s = this.dodge.get(i) ?? (lat > 0 ? -1 : 1);
         this.dodge.set(i, s);
-        const need = (1.35 + s * lat) * (1 - smooth((u - (i === him ? 0.62 : 0.8)) / (i === him ? 0.3 : 0.2)));
+        const need = (1.35 + s * lat) * (1 - smooth((u - (i === him ? 0.62 : 0.86)) / (i === him ? 0.3 : 0.14)));
         // (The man it is for as well, until it is right at him: it doesn't come to his hands through his back.)
         if (need > 0) side += s * need * (1 - (long / 3.2) ** 2) ** 2;
       });
       side = clamp(side, -1.7, 1.7) * smooth(u / 0.2);
       at.x += (side * dz) / l;
       at.z -= (side * dx) / l;
-      at.y += over * smooth(u / 0.2) * (1 - smooth((u - 0.8) / 0.2));
+      at.y += over * smooth(u / 0.2) * (1 - smooth((u - 0.86) / 0.14));
       // (Thrown off the bottom of a dribble: up into his hand first, and away from there.)
       const by_ = this.lastHeld >= 0 && b.pt < 7 ? palm(this.lastHeld, false) : null;
       if (by_) at.lerp(by_, 1 - smooth(b.pt / 7));
@@ -1290,21 +1295,50 @@ export class Court3D {
     }
     // Somebody else's now, or suddenly somewhere else: on from where it was seen, at the pace it had, and over to there as fast as a ball goes.
     const whose = holder >= 0 ? `${holder}` : b.state === "pass" ? `pass ${b.to}` : b.state;
-    const lost = this.snap || this.shown.y < -50 || this.shown.distanceTo(at) > 14;
+    const hit = b.state === "shot" && blockBy >= 0;
+    const lost = this.snap || this.shown.y < -50 || this.shown.distanceTo(at) > 24;
     if (lost) {
       this.slipT = 1;
       this.slip.set(0, 0, 0);
       this.going.set(0, 0, 0);
-    } else if (whose !== this.whose || at.distanceTo(this.aimed) > 1.0 + this.going.length() * dt) {
+    } else if (whose !== this.whose || (!hit && _aim.copy(at).sub(this.aimed).distanceTo(this.aimV) > 0.9)) {
+      // (Suddenly somewhere else: not where it was going at the pace it was going, however fast that is.)
       this.slip.copy(this.shown).addScaledVector(this.going, dt * 0.8).sub(at);
       this.slipT = 0;
       this.slipD = clamp(this.slip.length() / 26, 0.05, 0.3);
     }
+    this.hisT = whose === this.whose ? this.hisT + dt : 0;
     this.whose = whose;
+    if (lost || this.hisT === 0) this.aimV.set(0, 0, 0);
+    else this.aimV.copy(at).sub(this.aimed);
     this.aimed.copy(at);
     this.slipT = Math.min(1, this.slipT + dt / this.slipD);
     at.addScaledVector(this.slip, 1 - smooth(this.slipT));
     at.y = Math.max(at.y, CT.ballR);
+    // A miss comes off the outside of the ring, whoever has it next: on its way to his hands it never goes down through the hoop.
+    if (b.state === "loose" || (holder >= 0 && !sim.ents[holder]!.shot && this.hisT < 0.3)) {
+      const rim = this.ctx.rim;
+      const rz = Math.abs(at.z - rim.z) < Math.abs(at.z - (CT.len - rim.z)) ? rim.z : CT.len - rim.z;
+      const [ox, oz] = [at.x - rim.x, at.z - rz];
+      const o = Math.hypot(ox, oz);
+      const least = 1.2 * smooth((CT.rimH + 1.1 - at.y) / 0.6) * smooth((at.y - CT.rimH + 1.6) / 0.6);
+      if (o < least) {
+        // (Straight out from the middle of it, or out over the floor if it is right there.)
+        let [ux, uz] = o > 0.05 ? [ox / o, oz / o] : [0, rz < CT.half ? 1 : -1];
+        // (Not into the face of whoever is up there with it: past him, on the side it is on already.)
+        for (const m of this.rigs) {
+          const h = m.headAt(this.tmp2);
+          const [hx, hz] = [h.x - rim.x, h.z - rz];
+          const far = Math.hypot(hx, hz);
+          if (h.y < CT.rimH - 1.6 || far > 2.6 || far < 0.01 || (ux * hx + uz * hz) / far < 0.3) continue;
+          const side = ux * hz - uz * hx > 0 ? 1 : -1;
+          [ux, uz] = [(side * hz) / far, (-side * hx) / far];
+          break;
+        }
+        at.x = rim.x + ux * least;
+        at.z = rz + uz * least;
+      }
+    }
     // (77 feet a second, whatever is asked of it.)
     if (!lost && dt > 0) at.sub(this.shown).clampLength(0, 77 * dt).add(this.shown);
     if (dt > 0) this.going.copy(at).sub(this.shown).divideScalar(dt).clampLength(0, 50);
@@ -1323,7 +1357,7 @@ export class Court3D {
       if (ev.k === "move" && this.rigs[ev.e]) this.rigs[ev.e]!.movedAt = ev.n;
       if (ev.k === "move") this.rigs[sim.ents[ev.e]?.man ?? -1]?.beat(ev.timed ? ev.beat : 0, ev.n);
       this.react(sim, ev);
-      if (arcadeMoves()) for (const f of feelOf(ev, sim.ents)) this.rigs[f.i]?.feel(f.id, f.wait, ev.n);
+      if (arcadeMoves()) for (const f of feelOf(ev, sim.ents)) if (f.i !== this.comes?.i) this.rigs[f.i]?.feel(f.id, f.wait, ev.n);
       const f = this.finishes.see(ev, sim.ents, (i) => this.rigs[i]?.righty ?? true, arcadeMoves());
       if (f && ev.k === "gather" && this.rigs[ev.e]) this.rigs[ev.e]!.finish = f;
       const rim = this.ctx.rim;
@@ -1372,7 +1406,22 @@ export class Court3D {
     this.duo.onAlone ??= (who, at) => void (this.alone && this.rigs[who]?.act(this.alone, undefined, undefined, at));
     return yes;
   }
+  /** His takeover has just come on: what he is going to make of it, as soon as nothing is asked of him. */
+  private comes: { i: number; id: Lit; n: number } | null = null;
+  private makesOfIt(sim: HoopSim, holder: number) {
+    const c = this.comes, e = c && sim.ents[c.i], r = c && this.rigs[c.i];
+    if (!c || !e || !r) return;
+    const since = sim.n - c.n;
+    if (since < 0 || since > LIT_FOR) return void (this.comes = null);
+    const b = sim.ball;
+    const busy = holder === c.i || !!e.shot || e.jump > 0 || (b.state === "pass" && b.to === c.i) || (sim.phase === "live" && holder >= 0 && e.man === holder);
+    const how = litNow({ idle: r.idle, busy, pace: r.pace, since });
+    if (!how) return;
+    r.act("cheer", undefined, how === "stand" ? c.id : undefined, sim.n);
+    this.comes = null;
+  }
   private together(sim: HoopSim, dt: number, holder: number) {
+    this.makesOfIt(sim, holder);
     const dead = sim.phase === "dead" || sim.phase === "ft";
     if (this.lit && (dead || sim.n - this.lit.n > 420)) {
       const { team, n } = this.lit;
@@ -1392,6 +1441,8 @@ export class Court3D {
 
   /** The building and the players answer: boards, crowd, a fist pump, hands on heads. */
   private react(sim: HoopSim, ev: Ev) {
+    const lit = arcadeMoves() ? litBy(ev, sim.ents) : undefined;
+    if (lit) this.comes = { i: (ev as { e: number }).e, id: lit, n: ev.n };
     const a = this.arena;
     // The crowd is the home team's (team 0 in a game, the offense on the practice floor).
     const home = (i: number) => (sim.ents[i]?.team ?? 0) === 0;
@@ -1442,7 +1493,9 @@ export class Court3D {
       // (Career: after a dunk or a three he does the celebration he picked.)
       const own = big ? CELEBRATE[sim.ents[ev.e]?.pl.cx?.an?.["celebrate"] ?? ""] : undefined;
       const him = sim.ents[ev.e]?.pl.id ?? "";
-      if (!own && this.shared(sim, ev.e, ev.n, big ? 0.45 : 0.25, ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer")) void 0;
+      // (His takeover came on with it: he makes something of that instead.)
+      if (this.comes?.i === ev.e) void 0;
+      else if (!own && this.shared(sim, ev.e, ev.n, big ? 0.45 : 0.25, ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer")) void 0;
       else if (own || celebrates(ev.kind, ev.pts, ev.n, him, !!sim.arc?.rules.flow)) this.rigs[ev.e]?.act(own ?? (ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer"), undefined, own ? "own" : undefined, ev.n);
       if (big && !arcadeMoves()) for (const o of sim.ents) if (o.i !== ev.e && o.team === sim.ents[ev.e]?.team && (o.i + ev.n) % 3 === 0) this.rigs[o.i]?.act("clap");
       if (ev.kind === "dunk") this.rigs[ev.e]?.hangOn();

@@ -1,12 +1,10 @@
 /** Career — the pies: picking one, what it opens, the abilities that come with it, and the badge points it's worth. */
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Check, Lock } from "lucide-react";
-import { RARITIES, type Build, type BuilderTable, type CareerPlayer, type EngineKit, type Pie, type Ratings, type Slice } from "@/lib/career/contract";
-import { maxPoints } from "@/lib/career/badge-points";
-import { bestOverall, blankBuild, maxOf } from "@/lib/career/math";
-import { abilitiesOf, bodyName, choicesOf, evenPie, pieOf, ranked, sliceOk, tierNow, topTier, type Held, type PieKind } from "@/lib/career/pie";
+import { useId, type CSSProperties } from "react";
+import { Check } from "lucide-react";
+import { RARITIES, type BuilderTable, type CareerPlayer, type Pie, type Ratings, type Slice } from "@/lib/career/contract";
+import { abilitiesOf, choicesOf, ranked, tierNow, topTier, type Held, type PieKind } from "@/lib/career/pie";
 import { haptic } from "@/lib/haptics";
-import { Chips } from "./bits";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { Emblem } from "./takeover";
 
 const color = (i: number) => `var(--pie-${i + 1})`;
@@ -71,7 +69,9 @@ const Level = ({ n }: { n: number }) => (
 function Effects({ table: t, held, now }: { table: BuilderTable; held: Held; /** The rarity he has now; a new player starts at Bronze. */ now: number }) {
   const top = topTier(held);
   const [a, z] = [t.effects(held.ability.id, now), t.effects(held.ability.id, top)];
-  const grows = a.some((x, i) => x.v !== z[i]?.v);
+  // Everything it does at its best, with what he has of it today (a higher rarity can add something new).
+  const rows = z.map((x) => ({ label: x.label, top: x.v, v: a.find((y) => y.label === x.label)?.v ?? "Not yet" }));
+  const grows = rows.some((x) => x.v !== x.top);
   return (
     <span className="cr-fx">
       {grows && (
@@ -80,11 +80,11 @@ function Effects({ table: t, held, now }: { table: BuilderTable; held: Held; /**
           <span>{RARITIES[top - 1]}</span>
         </span>
       )}
-      {a.map((x, i) => (
+      {rows.map((x) => (
         <span key={x.label} className="cr-fx-row">
           <span>{x.label}</span>
           <b>{x.v}</b>
-          {grows && <b data-top="1">{z[i]?.v}</b>}
+          {grows && <b data-top="1">{x.top}</b>}
         </span>
       ))}
     </span>
@@ -154,10 +154,13 @@ function Ability({ table: t, held, kind, takeover, now, open, on, label, fresh, 
 /** How a takeover works, with his own one as the example. */
 function HowTakeovers({ table: t, held, now }: { table: BuilderTable; held: Held; now: number }) {
   const i = t.pies.skill.indexOf(held.slice);
-  const hoops = t.lasts(1).includes("second");
+  const hoops = !t.lasts(1).includes("snap");
+  const tap = arcadeOn();
   const steps: [string, string][] = [
     ["Fill it", `Good plays fill the meter, and plays from your category (${held.slice.name.toLowerCase()}) fill it fastest. ${hoops ? "Turnovers and forced shots" : "Bad mistakes"} drain it.`],
-    ["It turns on", "When it's full it switches on by itself. There's no button to press."],
+    tap
+      ? ["Turn it on", `When it's full your icon pulses. Tap it ${hoops ? "when you want it" : "between plays"}. It waits for you, and if you never use it, it comes on by itself late in the game.`]
+      : ["It turns on", "When it's full it switches on by itself. There's no button to press."],
     ["Use it", `Your icon glows under your player for ${t.lasts(now)}. Then the meter starts over from empty.`],
   ];
   return (
@@ -183,115 +186,6 @@ function HowTakeovers({ table: t, held, now }: { table: BuilderTable; held: Held
         ))}
       </ol>
     </section>
-  );
-}
-
-const same = (a: Record<string, number>, b: Record<string, number>) => Object.keys(a).every((k) => a[k] === b[k]);
-
-/** Picking one pie from the position's set: swipe through them, or jump to the ones built on one slice. */
-export function PiePicker({ table: t, build: b, kind, engine, onPie }: { table: BuilderTable; build: Build & { pie: Pie }; kind: PieKind; engine: EngineKit; onPie: (p: Pie) => void }) {
-  const list = t.pies[kind];
-  const all = useMemo(() => t.pies.sets[kind].map((c) => (kind === "skill" ? pieOf(t, c, t.pies.body.map((s) => b.pie.body[s.k]!)) : pieOf(t, t.pies.skill.map((s) => b.pie.skill[s.k]!), c))), [t, kind, kind === "skill" ? b.pie.body : b.pie.skill]);
-  const first = (p: Pie) => ranked(t, p, kind)[0]!.slice.k;
-  const now = Math.max(0, all.findIndex((p) => same(p[kind], b.pie[kind])));
-  const row = useRef<HTMLDivElement>(null);
-  const timer = useRef(0);
-  const pie = all[now]!;
-  /** The name his skills give him, before his body has a say. */
-  const plain = evenPie(t).body;
-  const name = (p: Pie) => (kind === "skill" ? t.archetype({ ...b, pie: { ...p, body: plain } }).name : bodyName(t, p));
-  const go = (i: number, smooth = true) => row.current?.scrollTo({ left: (row.current.children[i] as HTMLElement).offsetLeft - (row.current.clientWidth - (row.current.children[i] as HTMLElement).clientWidth) / 2, behavior: smooth ? "smooth" : "instant" });
-  useLayoutEffect(() => {
-    go(now, false);
-  }, [kind]);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-  const settled = () => {
-    const el = row.current;
-    if (!el) return;
-    const mid = el.scrollLeft + el.clientWidth / 2;
-    const kids = [...el.children] as HTMLElement[];
-    const i = kids.reduce((best, k, j) => (Math.abs(k.offsetLeft + k.clientWidth / 2 - mid) < Math.abs(kids[best]!.offsetLeft + kids[best]!.clientWidth / 2 - mid) ? j : best), 0);
-    if (i === now) return;
-    haptic("light");
-    onPie(all[i]!);
-  };
-  const points = maxPoints(t, b, engine.badges);
-  const [base, best] = useMemo(() => [t.overall(blankBuild(t, b.body, pie).ceil), bestOverall(t, { body: b.body, pie })], [t, b.body, pie]);
-  const choices = choicesOf(t, pie);
-  const edge = abilitiesOf(t, pie).edge;
-  // The moves this pie opens that some other pie doesn't.
-  const moves = engine.anims.filter((a) => a.slice && a.slice.any.some((k) => list.some((s) => s.k === k)) && (!(a as { positions?: string[] }).positions || (a as { positions?: string[] }).positions!.includes(b.pos)));
-  const even = Math.max(...list.map((s) => pie[kind][s.k]!)) - Math.min(...list.map((s) => pie[kind][s.k]!)) <= 10;
-  return (
-    <div className="cr-pick-page">
-      {kind === "skill" && <Chips label="Built on" value={even ? "even" : first(pie)} options={[...list.map((s) => ({ v: s.k, label: s.name })), { v: "even", label: "Balanced" }]} onPick={(k) => go(k === "even" ? all.length - 1 : all.findIndex((p) => first(p) === k))} />}
-      <div ref={row} className="cr-carousel" role="listbox" aria-label={kind === "skill" ? "Skill pies" : "Body pies"} data-no-swipe-back onScroll={() => (window.clearTimeout(timer.current), (timer.current = window.setTimeout(settled, 90)))}>
-        {all.map((p, i) => (
-          <button key={i} type="button" role="option" aria-selected={i === now} aria-label={name(p)} onClick={() => go(i)}>
-            <PieChart slices={list} cut={p[kind]} lead={ranked(t, p, kind).slice(0, kind === "skill" ? 2 : 1).map((x) => x.slice.k)} label={name(p)} numbers />
-          </button>
-        ))}
-      </div>
-      <div className="cr-pick-name" aria-live="polite">
-        <h2>{name(pie)}</h2>
-        <p>
-          {now + 1} of {all.length}
-        </p>
-        <p className="cr-pick-range">
-          Starts at <b>{base}</b> overall. Your points can build it to about <b>{best}</b>.
-        </p>
-      </div>
-      <ul className="cr-slices">
-        {ranked(t, pie, kind).map(({ slice: s }) => {
-          const top = Math.max(...s.attrs.map((k) => maxOf(t, b.body, k, pie)));
-          const lo = Math.min(...s.attrs.map((k) => Math.round(t.floor(k, b.body))));
-          return (
-            <li key={s.k} style={{ "--c": color(list.indexOf(s)), "--lo": `${((lo - 25) / 74) * 100}%`, "--v": `${((top - 25) / 74) * 100}%` } as CSSProperties}>
-              <span className="cr-slices-top">
-                <b>{s.name}</b>
-                <small>
-                  {kind === "skill" && points[s.k] ? `${points[s.k]} badge ${points[s.k] === 1 ? "point" : "points"}` : ""}
-                </small>
-                <strong>
-                  <em>{lo} to</em> {top}
-                </strong>
-              </span>
-              <i aria-hidden />
-            </li>
-          );
-        })}
-      </ul>
-      <p className="cr-fine">{kind === "skill" ? "Where each one starts, and the highest you could take it. Your height, weight and wingspan move both." : "Where each one starts, and the highest you could take it at your size."} You spend the points yourself two steps from now.</p>
-      <dl className="cr-opens">
-        {kind === "skill" ? (
-          <>
-            <dt>Main ability, pick one</dt>
-            <dd>{choices.main.map((h) => <span key={h.ability.id} style={{ "--c": color(list.indexOf(h.slice)) } as CSSProperties}>{h.ability.name}</span>)}</dd>
-            <dt>Second ability, pick one</dt>
-            <dd>{choices.second.map((h) => <span key={h.ability.id} style={{ "--c": color(list.indexOf(h.slice)) } as CSSProperties}>{h.ability.name}</span>)}</dd>
-          </>
-        ) : (
-          <>
-            <dt>Body edge</dt>
-            <dd>{edge ? <span style={{ "--c": color(list.indexOf(edge.slice)) } as CSSProperties}>{edge.ability.name}</span> : <span>None. That takes a body built around something</span>}</dd>
-            {edge && <dd className="cr-opens-note">{edge.ability.note}</dd>}
-          </>
-        )}
-        {moves.length > 0 && (
-          <>
-            <dt>Moves</dt>
-            <dd>
-              {[...moves].sort((x, y) => Number(sliceOk(y, pie)) - Number(sliceOk(x, pie))).map((a) => (
-                <span key={a.id} data-off={sliceOk(a, pie) ? undefined : "1"}>
-                  {!sliceOk(a, pie) && <Lock aria-label="Not with this pie" />}
-                  {a.name}
-                </span>
-              ))}
-            </dd>
-          </>
-        )}
-      </dl>
-    </div>
   );
 }
 
@@ -333,30 +227,6 @@ export function AbilityPicker({ table: t, pie, now, onPie }: { table: BuilderTab
           <p className="cr-fine !mb-3 !mt-0">This one comes with your body pie, and it's always on.</p>
           <Ability table={t} held={has.edge} kind="body" now={at(has.edge)} fresh={!now} label open />
         </>
-      )}
-    </div>
-  );
-}
-
-/** How this body moves his limits next to an ordinary one at his position. */
-export function BodyLimits({ table: t, build: b, plain }: { table: BuilderTable; build: Build; plain: Build["body"] }) {
-  const rows = t.groups
-    .flatMap((g) => g.attrs)
-    .map((k) => ({ k, top: maxOf(t, b.body, k, b.pie), by: maxOf(t, b.body, k, b.pie) - maxOf(t, plain, k, b.pie) }))
-    .filter((x) => x.by)
-    .sort((x, y) => Math.abs(y.by) - Math.abs(x.by));
-  const [up, down] = [rows.filter((x) => x.by > 0).slice(0, 4), rows.filter((x) => x.by < 0).slice(0, 4)];
-  const pick = [0, 1, 2, 3].flatMap((i) => [up[i], down[i]].filter((x) => x !== undefined));
-  return (
-    <div className="cr-limits" aria-live="polite" data-no-swipe-back>
-      {pick.length ? (
-        pick.map((x) => (
-          <span key={x.k} data-up={x.by > 0 ? "1" : undefined}>
-            {t.attrName[x.k]} <b>{x.top}</b> <em>{x.by > 0 ? `+${x.by}` : `−${-x.by}`}</em>
-          </span>
-        ))
-      ) : (
-        <span>An ordinary size for the position. Move a slider to see what it changes.</span>
       )}
     </div>
   );

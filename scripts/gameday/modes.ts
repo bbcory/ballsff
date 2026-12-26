@@ -346,10 +346,12 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
       const look={skin:'#8d5a3c',head:'a',face:{},hair:{style:'short',color:'#15110f'},beard:{style:'goatee',color:'#15110f'},shape:{},tattoos:{}};
       let s=C.newCareer(kit,'nba',0,{first:'Jay',last:'Rivers',num:'7',town:'Akron',origin:kit.world.origins[0].id,build,look,gear:{home:{}}},2026,7,1);
       const earn={earn:${arc === "1"}};
+      if(${more.includes("tall")})s.player.body={...s.player.body,ht:86};
       for(let i=0;i<900;i++){while(s.story.queue[0])s=C.reply(kit,s,s.story.queue[0].id,s.story.queue[0].choices?.[0]?.id);const w=kit.world.now(s.world,s.player);const n=w.todos[0];if(!n)return 'nothing left';
         if(w.stage==='${stage}'&&n.kind==='game')break;
         s=n.kind==='game'?C.simGame(kit,s,n.id,earn).save:C.act(kit,s,n.id,{...(n.options?.[0]?{option:(n.options.find(o=>o.id==='declare')??n.options.find(o=>!o.locked)).id}:{}),...(n.kind==='drill'||n.kind==='combine'?{score:60}:{})}).save;
         if(!${more.includes("weak")})for(let m=0;s.player.points>=1&&m<20;m++){const k=Object.keys(s.player.now)[m%Object.keys(s.player.now).length];s={...s,player:M.place(s.player,k)}}}
+      if(${more.includes("old")}){delete s.player.pie;delete s.world.mins;s.player.look={skin:'#8d5524',head:'oval',face:{},hair:{style:'fade',color:'#14100e'},beard:{style:'none',color:'#14100e'},shape:{},tattoos:{}};s.player.gear={}}
       await S.writeCareer(s,S.cardOf(kit,s,70));return kit.world.now(s.world,s.player).todos[0].title})()`);
     await g.go("/rebuild/cb0", 1800);
     await g.eval("__spy()");
@@ -364,7 +366,7 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
     if (!(await scene(g, "nba"))) return;
     await g.eval(HOOP_BOT);
     // Slow again the moment he sits, so the scene is seen as it is.
-    await g.eval(`window.__sat=false;setInterval(()=>{const on=!!document.querySelector('[aria-label="On the bench"]');const cut=!!document.querySelector('[aria-label$="Tap to go on."]');if((on||cut)&&!window.__sat){window.__fast=0;__court.quality=0;if(cut)window.__cut=(window.__cut||0)+1}window.__sat=on;window.__isCut=cut},30)`);
+    await g.eval(`window.__sat=false;setInterval(()=>{const on=!!document.querySelector('[aria-label="On the bench"]');const cut=!!document.querySelector('[aria-label$="Tap to go on."]');if((on||cut)&&!window.__sat){window.__fast=0;__court.quality=0;if(cut)window.__cut=(window.__cut||0)+(window.__isCut?0:1)}window.__sat=on;window.__isCut=cut;const w=!on&&!cut&&/checking in for you at the next whistle/.test(document.body.innerText);if(w&&!window.__wait)window.__fast=0;window.__wait=w},30)`);
     let sits = 0;
     const t0 = Date.now();
     while (Date.now() - t0 < 200e3) {
@@ -373,9 +375,16 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
         await sleep(1200);
         const d = await g.eval("(()=>{const f=[];let n=0,l=performance.now();return new Promise(r=>{const t=x=>{f.push(x-l);l=x;++n<40?requestAnimationFrame(t):r(Math.round(f.reduce((a,b)=>a+b)/f.length))};requestAnimationFrame(t)})})()").catch(String);
         await g.shot(`${tag}-${sits}a`);
+        // seat: only this, with the words hidden: is there a seat under him, and is he on it?
+        if (more.includes("seat")) {
+          await g.eval(`(()=>{const C=__court.constructor.prototype,f=C.before;C.before=function(shot,kits,dt,cam,cut){const i=window.__sim.ents.findIndex(e=>/^me/.test(e.pl.id));const p=i<0?null:this.spot(i);if(p){const d=p[2]>47?1:-1;cam={...cam,at:[p[0]-3.5+(window.__k||0)*2.5,2.2,p[2]-d*8],look:[p[0]+0.8,2.2,p[2]]}}return f.call(this,shot,kits,dt,cam,cut)};const st=document.createElement('style');st.textContent='[aria-label="On the bench"]{opacity:0!important}';document.head.append(st)})()`);
+          for (let k = 0; k < 4; k++) await g.eval(`window.__k=${k}`), await sleep(250), await g.shot(`${tag}-seat${k}`);
+          console.log("seat:", await g.eval("(()=>{const e=__sim.ents.find(e=>/^me/.test(e.pl.id));return e?e.pl.n+' '+e.pl.ht+' in':'not among the ten'})()"));
+          break;
+        }
         // The second time, from the side and close: is he on the seat, are his feet flat.
         if (sits === 2) {
-          await g.eval(`(()=>{const C=__court.constructor.prototype,f=C.before;C.before=function(shot,kits,dt,cam,cut){const i=window.__sim.ents.findIndex(e=>/^me/.test(e.pl.id));const p=i<0?null:this.spot(i);if(p){const d=p[2]>47?1:-1;cam={...cam,at:[p[0]-3,3,p[2]-d*8.5],look:[p[0]+0.4,2.6,p[2]]}}return f.call(this,shot,kits,dt,cam,cut)}})()`);
+          await g.eval(`(()=>{const C=__court.constructor.prototype,f=C.before;C.before=function(shot,kits,dt,cam,cut){const i=window.__sim.ents.findIndex(e=>/^me/.test(e.pl.id));const p=i<0?null:this.spot(i);if(p){const d=p[2]>47?1:-1;cam={...cam,at:[p[0]-4,3.2,p[2]-d*11],look:[p[0]+0.3,3,p[2]]}}return f.call(this,shot,kits,dt,cam,cut)}})()`);
           for (let k = 0; k < 22; k++) await g.shot(`${tag}-side${String(k).padStart(2, "0")}`), await sleep(330);
         }
         for (const k of ["b", "c", "d", "e"]) await sleep(2300), await g.shot(`${tag}-${sits}${k}`);
@@ -384,12 +393,24 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
         console.log(`sat ${sits}, ${d} ms a picture:`, (await g.text()).replace(/\n+/g, " | ").slice(0, 620), await g.shot(`${tag}-${sits}z`));
         if (sits >= (FULL ? 9 : 2)) break;
       }
+      // His man at the table while play goes on: the picture the player has, and where in it the man is.
+      if (await g.eval("window.__wait")) {
+        for (let k = 0; k < 6 && (await g.eval("window.__wait")); k++) {
+          const at = await g.eval<string>(`(()=>{const c=__court,r=c.guestRig?.rig;if(!r)return 'nobody drawn';const p=r.root.position,v=c.tmp.clone().set(p.x,p.y+3.5,p.z).project(c.cam);const x=Math.round((v.x*.5+.5)*100),y=Math.round((-v.y*.5+.5)*100);return c.guest.pl.n+' at '+[p.x,p.z].map(n=>n.toFixed(1))+', in the picture '+x+'% across, '+y+'% down'+(v.z>1||x<0||x>100||y<0||y>100?' (OUT OF IT)':'')})()`);
+          console.log("waiting:", at, await g.shot(`${tag}-wait${sits}-${k}`).then((x) => x.split("/").at(-1)));
+          await sleep(900);
+        }
+        await g.eval("if(!window.__sat&&!window.__isCut)window.__fast=1");
+        await g.until("!window.__wait", 20000, 200);
+        continue;
+      }
       if (await g.eval("window.__isCut")) {
         const n = await g.eval<number>("window.__cut");
         const w = (await g.eval<string>(`document.querySelector('[aria-label$="Tap to go on."]')?.getAttribute('aria-label')`)) ?? "";
         for (let k = 0; k < 9 && (await g.eval("window.__isCut")); k++) await g.shot(`${tag}-cut${n}-${k}`), await sleep(300);
         console.log("cut:", w);
-        await g.eval("window.__fast=1");
+        // (The bench may have begun meanwhile: that is seen at its own speed.)
+        await g.eval("if(!window.__sat&&!window.__isCut)window.__fast=1");
         continue;
       }
       const went = (await g.tap("Check in")) || (await g.tap("Take the floor")) || (await g.tap("Keep playing")) || (await g.tap("See your night"));
@@ -399,7 +420,197 @@ const jobs: Record<string, (b: Awaited<ReturnType<typeof browser>>) => Promise<v
     }
     await g.eval("window.__fast=0");
     await g.shot(`${tag}-end`);
+    console.log("ends with:", (await g.text()).replace(/\n+/g, " | ").slice(-420));
+    if (await g.tap("Continue")) await sleep(2500), await g.shot(`${tag}-after`), console.log("after:", (await g.text()).replace(/\n+/g, " | ").slice(0, 500));
     await report(g, `career basketball from the bench, ${stage} ${pos}, arcade ${arc}, sat ${sits} times`);
+  },
+
+  /**
+   * A new player the quick way, as somebody who has never seen it: position, style, name, his first days and his first game to the end,
+   * with an old career beside him. quick 1 [nfl|nba] [pos=WR] [full]. Every screen is read for what doesn't fit, codes and blanks.
+   */
+  async quick(b) {
+    const sport = more.includes("nfl") ? "nfl" : "nba";
+    const pos = more.find((m) => m.startsWith("pos="))?.slice(4) ?? (sport === "nba" ? "PG" : "WR");
+    const g = await b.page("quick", 390, 844);
+    await start(g, { "bb-career-sport": sport });
+    await g.eval("Object.keys(localStorage).filter(k=>/tour|hint|moves$/i.test(k)).forEach(k=>localStorage.removeItem(k))");
+    let n = 0;
+    const seen = new Set<string>();
+    const look = async (what: string) => {
+      const file = `quick-${sport}-${String(++n).padStart(2, "0")}-${what}`;
+      await g.shot(file);
+      const bad = await g.eval<string[]>(`(()=>{const out=[];const W=innerWidth;const vis=e=>{const r=e.getBoundingClientRect(),c=getComputedStyle(e);return r.width>0&&r.height>0&&c.visibility!=='hidden'&&+c.opacity>.05};
+        if(document.documentElement.scrollWidth>W+1)out.push('page wider than the screen by '+(document.documentElement.scrollWidth-W));
+        for(const e of document.querySelectorAll('body *')){if(!vis(e))continue;const own=[...e.childNodes].filter(x=>x.nodeType===3).map(x=>x.data).join(' ').trim();if(!own)continue;const r=e.getBoundingClientRect();
+          if(/undefined|NaN|\\[object|null\\b|\\b(sig|two)\\.[a-z]+/.test(own))out.push('code or blank: '+own.slice(0,60));
+          if((e.scrollWidth>e.clientWidth+2&&getComputedStyle(e).overflowX!=='visible'&&e.clientWidth>0)||r.right>W+2&&r.left<W&&!e.closest('[class*=scroll],[role=tablist],.cr-mk-styles'))out.push('cut off: '+own.slice(0,60));
+          if(parseFloat(getComputedStyle(e).fontSize)<11)out.push('tiny ('+getComputedStyle(e).fontSize+'): '+own.slice(0,40))}
+        for(const e of document.querySelectorAll('button')){if(!vis(e)||e.disabled)continue;const r=e.getBoundingClientRect();if((r.width<36||r.height<36)&&r.top<innerHeight)out.push('small button '+Math.round(r.width)+'x'+Math.round(r.height)+': '+(e.getAttribute('aria-label')||e.innerText).slice(0,40))}
+        return [...new Set(out)].slice(0,12)})()`);
+      const fresh = bad.filter((x) => !seen.has(x) && seen.add(x));
+      console.log(`[${n}] ${what}: ${(await g.text()).replace(/\n+/g, " | ").slice(0, 420)}`);
+      for (const x of [...fresh, ...g.problems().filter((x) => !x.startsWith("warning"))]) console.log("     !! " + x);
+    };
+    const stop = async (what: string) => (await look("STUCK-" + what), console.log(`STUCK: ${what}`));
+    const type = (label: string, v: string) => g.eval<boolean>(`(()=>{const l=[...document.querySelectorAll('label')].find(l=>l.innerText.trim().startsWith(${JSON.stringify(label)}));const i=l?.querySelector('input');if(!i)return false;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,${JSON.stringify(v)});i.dispatchEvent(new Event('input',{bubbles:true}));return true})()`);
+    // An old career first, in the second spot: from before the new faces, the pies and earned minutes.
+    console.log("old career:", await g.eval(`(async()=>{const K=await import('/src/lib/career/kit.ts'),C=await import('/src/lib/career/core.ts'),M=await import('/src/lib/career/math.ts'),S=await import('/src/lib/career/store.ts');
+      const kit=await K.loadKit('${sport}');const t=kit.engine.tables['${pos}'];const build=M.settle(t,M.blankBuild(t,undefined,undefined));
+      let s=C.newCareer(kit,'${sport}',1,{first:'Old',last:'Timer',num:'12',town:'Gary',origin:kit.world.origins[0].id,build,look:{skin:'#8d5524',head:'oval',face:{},hair:{style:'fade',color:'#14100e'},beard:{style:'none',color:'#14100e'},shape:{},tattoos:{}},gear:{}},2026,9,1);delete s.player.pie;delete s.player.sig;
+      for(let i=0;i<14;i++){while(s.story.queue[0])s=C.reply(kit,s,s.story.queue[0].id,s.story.queue[0].choices?.[0]?.id);const n=kit.world.now(s.world,s.player).todos[0];if(!n)break;s=n.kind==='game'?C.simGame(kit,s,n.id).save:C.act(kit,s,n.id,{...(n.options?.[0]?{option:n.options.find(o=>!o.locked).id}:{}),...(n.kind==='drill'||n.kind==='combine'?{score:60}:{})}).save}
+      await S.writeCareer(s,S.cardOf(kit,s,C.ovrOf(kit,s.player)));return kit.world.now(s.world,s.player).when})()`));
+    await g.go("/rebuild?at=career", 3000);
+    await look("careers");
+    if (!(await press(g, "New career", "document.querySelector('.cr-posgrid')")) && !(await press(g, "Make", "document.querySelector('.cr-posgrid')"))) return stop("no way to a new career");
+    await look("position");
+    // Every position's first page: does any of them not fit?
+    const all = await g.eval<string[]>("[...document.querySelectorAll('.cr-posgrid button b')].map(b=>b.innerText)");
+    for (const p of [...(more.includes("full") ? [] : all.filter((x) => x !== pos)), pos]) {
+      await g.eval(`[...document.querySelectorAll('.cr-posgrid button')].find(b=>b.querySelector('b').innerText===${JSON.stringify(p)}).click()`);
+      if (!(await g.until("document.querySelector('[role=radio]')", 8000))) return stop(`${p} never opened`);
+      await sleep(p === pos ? 2500 : 900);
+      await look(`style-${p}`);
+      if (p !== pos) await g.css(".rx-page header button, .rx-page [aria-label=Back]"), await g.until("document.querySelector('.cr-posgrid')", 6000);
+    }
+    // The second style, so it isn't only the one already picked.
+    await g.css("[role=radio]", 1);
+    await sleep(900);
+    await look("style-second");
+    if (!(await g.css(".rx-page .rx-cta"))) return stop("no way on from the style");
+    if (!(await g.until("document.querySelector('.cr-input')", 8000))) return stop("the name never came");
+    await sleep(1500);
+    await look("name-empty");
+    console.log("start with no name can be pressed:", await g.eval("[...document.querySelectorAll('.rx-cta')].some(b=>/start/i.test(b.innerText)&&!b.disabled)"));
+    await type("First", "Marcus-Anthony");
+    await type("Last", "Featherstonehaug");
+    await sleep(500);
+    await look("name-long");
+    if (!(await g.tap("Start senior year"))) return stop("start did nothing");
+    await sleep(3500);
+    await look("first-screen");
+    const t0 = Date.now();
+    let played = false;
+    let last = "";
+    let same = 0;
+    const thumb = sport === "nfl" ? BALL_BOT : `(async()=>{const [B,R,S]=await Promise.all([import('/src/lib/rebuild/nba/play/bot.ts'),import('/src/lib/games/rng.ts'),import('/src/lib/rebuild/nba/play/sim.ts')]);const rng=R.makeRng(5),of=new WeakMap(),f=S.HoopSim.prototype.step;S.HoopSim.prototype.step=function(){if(this.career){let t=of.get(this);if(!t)of.set(this,(t=new B.WholeThumb(this,this.career.team,rng,'ordinary','ordinary')));t.press()}return f.call(this)}})()`;
+    while (Date.now() - t0 < (more.includes("full") ? 330e3 : 200e3)) {
+      const st = await g.eval<string>(`(()=>{const q=s=>!!document.querySelector(s);const t=document.body.innerText;const top=s=>{const e=document.querySelector(s);if(!e)return false;const r=e.getBoundingClientRect(),y=Math.min(innerHeight-90,Math.max(5,r.y+r.height/2)),h=document.elementFromPoint(r.x+r.width/2,y);return !!h&&(e===h||e.contains(h)||h.closest('.cr-next,main,.rx-hub')?.contains(e))};return /Your grade/.test(t)||q('.cr-grade')?'grade':q('.cr-story')?'story':q('.rx-page')&&q('.rx-choice')&&/Play the game/i.test(t)?'pregame':/\\b[1-5] of 5\\b/.test(t.replace(/Game [1-5] of 5/gi,''))?'tour':q('.rx-page')?'page':q('.cr-next')&&top('.cr-next .rx-cta')?'home':'game'})()`);
+      const key = st + (await g.text()).slice(0, 300);
+      same = key === last ? same + 1 : 0;
+      last = key;
+      if (same > 60) return stop(`nothing changes on ${st}`);
+      if (n > 60) return stop("too many screens");
+      if (st === "story") {
+        if (!seen.has("story")) (seen.add("story"), await look("story"));
+        (await g.css(".cr-answers button")) || (await g.css(".cr-story footer button")) || (await g.css(".cr-caption"));
+      } else if (st === "tour") {
+        await look("tour");
+        (await g.tap("Got it")) || (await g.tap("Next")) || (await g.tap("Skip"));
+      } else if (st === "home") {
+        await look("home");
+        if (played) break;
+        if (!(await g.css(".cr-next .rx-cta"))) (await g.tap("Got it")) || (await g.tap("Next"));
+      } else if (st === "pregame") {
+        await look("before-the-game");
+        await press(g, more.includes("full") ? "Play the game" : "moments", "!document.querySelector('.rx-page')");
+        await sleep(2500);
+        await look("game-opens");
+        if (sport === "nba" && !(await scene(g, "nba"))) return stop("the court never came");
+        await g.eval(thumb);
+        await g.eval("window.__spy?.();window.__fast=1");
+      } else if (st === "page") {
+        await look("page");
+        // (An average day, so the game comes soon; the drill itself is walked elsewhere.)
+        (await g.tap("Skip it for an average day")) || (await g.css(".rx-page .rx-choice")) || (await g.css(".rx-page .rx-cta"));
+      } else if (st === "grade") {
+        await g.eval("window.__fast=0");
+        played = true;
+        await look("after-the-game");
+        (await g.tap("Continue")) || (await g.tap("Done")) || (await g.css(".rx-cta")) || (await g.css(".rb-cta"));
+        await sleep(1500);
+      } else {
+        await g.eval("window.__spy?.()");
+        if (sport === "nfl" && (await g.eval("!!window.__want"))) await g.eval("window.__want=null");
+        (await g.tap("Take the floor")) || (await g.tap("Check in")) || (await g.tap("Keep playing")) || (await g.tap("See your night")) || (sport === "nfl" && (await g.css(".rb-cta"))) || (await g.tap("Got it"));
+        await g.eval(`document.querySelector('[aria-label$="Tap to go on."]')?.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))`);
+      }
+      await sleep(600);
+    }
+    await g.eval("window.__fast=0");
+    if (!played) return stop("the first game never ended in the time given");
+    // The two of them side by side, then the old one.
+    await g.go("/rebuild?at=career", 3000);
+    await look("two-careers");
+    await g.go(`/rebuild/${sport === "nba" ? "cb1" : "cf1"}`, 3500);
+    for (let i = 0; i < 30 && (await g.eval("!!document.querySelector('.cr-story')")); i++) (await g.css(".cr-answers button")) || (await g.css(".cr-story footer button")) || (await g.css(".cr-caption")), await sleep(250);
+    await look("old-home");
+    for (const v of ["player", "season", "legacy"]) await g.go(`/rebuild/${sport === "nba" ? "cb1" : "cf1"}?view=${v}`, 2500), await look(`old-${v}`);
+    await g.go(`/rebuild/${sport === "nba" ? "cb1" : "cf1"}?view=player`, 2000);
+    for (const w of ["Skills", "Badges", "Look and gear", "Re-tool"]) if (await g.tap(w)) await sleep(1800), await look(`old-${w.replace(/ /g, "-")}`), await g.css(".rx-page header button, .rx-page [aria-label=Back]"), await sleep(700);
+    await report(g, `a new ${pos} the quick way, ${sport}, ${n} screens`);
+  },
+
+  /**
+   * A takeover earned in a real career game, never set by hand: what he does as it comes on, frame by frame, and the snap after it.
+   * takeover [nfl|nba] [pos=RB]. Football: the first time a person who looks for three seconds, after that one who taps at once.
+   */
+  async takeover(b) {
+    const sport = more.includes("nba") ? "nba" : "nfl";
+    const pos = more.find((m) => m.startsWith("pos="))?.slice(4) ?? (sport === "nba" ? "SG" : "RB");
+    const tag = `takeover-${sport}-${pos}`;
+    const g = await b.page("takeover", 390, 844);
+    await start(g, { "bb-career-sport": sport });
+    console.log("made", await g.eval(`(async()=>{const K=await import('/src/lib/career/kit.ts'),C=await import('/src/lib/career/core.ts'),M=await import('/src/lib/career/math.ts'),P=await import('/src/lib/career/pie.ts'),S=await import('/src/lib/career/store.ts');
+      const kit=await K.loadKit('${sport}');const t=kit.engine.tables['${pos}'];const pie=P.pieOf(t,t.pies.sets.skill[0],t.pies.sets.body.at(-1));const build=M.settle(t,M.blankBuild(t,undefined,pie));
+      const look={skin:'#8d5a3c',head:'a',face:{},hair:{style:'short',color:'#15110f'},beard:{style:'goatee',color:'#15110f'},shape:{},tattoos:{}};
+      let s=C.newCareer(kit,'${sport}',0,{first:'Jay',last:'Rivers',num:'7',town:'Akron',origin:kit.world.origins[0].id,build,look,gear:{home:{}}},2026,7,1);
+      for(let i=0;i<60;i++){while(s.story.queue[0])s=C.reply(kit,s,s.story.queue[0].id,s.story.queue[0].choices?.[0]?.id);const n=kit.world.now(s.world,s.player).todos[0];if(n.kind==='game')break;s=C.act(kit,s,n.id,{...(n.options?.[0]?{option:n.options.find(o=>!o.locked).id}:{}),...(n.kind==='drill'||n.kind==='combine'?{score:60}:{})}).save}
+      await S.writeCareer(s,S.cardOf(kit,s,70));return kit.world.now(s.world,s.player).todos[0].title})()`));
+    await g.go(`/rebuild/${sport === "nba" ? "cb0" : "cf0"}`, 1800);
+    await g.eval("__spy()");
+    for (let i = 0; i < 12 && !(await g.eval("!!document.querySelector('.rx-page')")); i++) (await g.tap("Got it")) || (await g.tap("Next", true)) || (await g.css(".cr-next .rx-cta")), await sleep(700);
+    await g.size(844, 390);
+    await press(g, "Play the game", "!document.querySelector('.rx-page')");
+    await sleep(2500);
+    if (sport === "nfl") for (let i = 0; i < 8 && !(await g.eval("!!document.querySelector('canvas.block')||!!document.querySelector('.jp-snap')")); i++) await g.css(".rb-cta"), await sleep(700);
+    if (!(await scene(g, sport))) return;
+    await g.eval(sport === "nba" ? HOOP_BOT : BALL_BOT);
+    // Every drawn frame from the moment it comes on: what he is doing, where the play is, what is on the screen.
+    await g.eval(sport === "nfl" ? `(()=>{let on=false,t0=0,log=[],was='';window.__took=[];const tick=()=>{const call=!!document.querySelector('.cr-call');
+        if(call&&!on){on=true;t0=performance.now();log=[];was='';window.__fast=0;window.__want='takeover';window.__lit=(window.__lit||0)+1}
+        if(on){const p=window.__play,st=window.__stage;let me=null;for(const [id,r] of st.rigs)if(/^me/.test(id))me=[id,r];const k=(p?.phase??'?')+' | '+(me?me[1].doing||'-':'not drawn')+' | '+(call?'call card up':document.querySelector('.jp-snap')?'play card':'field');if(k!==was){was=k;log.push(((performance.now()-t0)/1000).toFixed(2)+'s '+k)}
+          if(p&&p.phase!=='pre'&&!call&&performance.now()-t0>1000){on=false;window.__took.push(log)}}
+        requestAnimationFrame(tick)};requestAnimationFrame(tick)})()`
+      : `(()=>{let on=false,t0=0,log=[],was='';window.__took=[];const tick=()=>{const s=window.__sim,lit=s&&s.sigUntil>s.n;
+        if(lit&&!on){on=true;t0=performance.now();log=[];was='';window.__fast=0;window.__lit=(window.__lit||0)+1}
+        if(on){const me=s.me?.();const r=me&&__court.rigs[me.i];const k=(r?.ath?.playing||'-')+' | '+s.phase+' | '+(__court.underArt?.mesh.visible?'emblem under him':'no emblem')+' | '+(document.querySelector('.cr-call')?'call':'');if(k!==was){was=k;log.push(((performance.now()-t0)/1000).toFixed(2)+'s '+k)}if(performance.now()-t0>3500){on=false;window.__took.push(log);window.__fast=1}}
+        requestAnimationFrame(tick)};requestAnimationFrame(tick)})()`);
+    // (Basketball: the thumb the balance scripts play with, or he never does enough to earn one.)
+    if (sport === "nba") await g.eval(`(async()=>{const [B,R,S]=await Promise.all([import('/src/lib/rebuild/nba/play/bot.ts'),import('/src/lib/games/rng.ts'),import('/src/lib/rebuild/nba/play/sim.ts')]);clearInterval(window.__bot);const rng=R.makeRng(5),of=new WeakMap(),f=S.HoopSim.prototype.step;S.HoopSim.prototype.step=function(){if(this.career){let t=of.get(this);if(!t)of.set(this,(t=new B.WholeThumb(this,this.career.team,rng,'sharp','sharp')));t.press()}return f.call(this)}})()`);
+    await g.eval("window.__fast=1");
+    const t0 = Date.now();
+    let n = 0;
+    while (Date.now() - t0 < 185e3 && n < 3) {
+      const lit = await g.eval<number>("window.__lit||0");
+      if (lit > n) {
+        n = lit;
+        if (sport === "nba" || n === 1) for (const k of [0, 1, 2, 3, 4, 5]) await g.shot(`${tag}-${n}-${k}`), await sleep(420);
+        await g.eval("window.__want=null");
+        for (let k = 0; k < 4; k++) await sleep(300), await g.shot(`${tag}-${n}-snap${k}`);
+        await g.until(`window.__took.length>=${n}`, 15000, 200);
+        console.log(`takeover ${n}, ${Math.round((Date.now() - t0) / 1000)}s in:`, await g.eval(`JSON.stringify(window.__took[${n - 1}]??'no end seen')`));
+        await g.eval("window.__fast=1");
+      }
+      const s = await g.eval<string | null>("window.__want??null");
+      if (s && s !== "takeover") await g.eval("window.__want=null");
+      if (sport === "nba") (await g.tap("Take the floor")) || (await g.tap("Check in")) || (await g.tap("Keep playing")) || (await g.eval("window.__isCut")) || (await g.eval(`document.querySelector('[aria-label$="Tap to go on."]')?.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))`));
+      if (await g.eval("!!document.querySelector('.cr-grade')||/Your grade/.test(document.body.innerText)")) break;
+      await sleep(250);
+    }
+    await g.eval("window.__fast=0");
+    if (!n) console.log("NONE EARNED:", (await g.text()).replace(/\n+/g, " | ").slice(-300), await g.shot(`${tag}-none`));
+    await report(g, `takeover ${sport} ${pos}, ${n} earned`);
   },
 
   /** Both computers play each other on the real court screen, so there are plenty of finishes: where the ball leaves the hand. */

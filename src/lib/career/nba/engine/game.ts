@@ -156,6 +156,8 @@ export class CareerGame {
   private board: [number, number] = [0, 0];
   private outWhy: Out | null = null;
   private skip = false;
+  /** Who came on for him (his place in the engine's list), or -1. */
+  private cameOn = -1;
   private rode = false;
   private mark = { total: 0, plays: 0, notes: 0, left: 0, legs: 1 };
   /** Why the coach sat him in the stretch just played (shown on the next card), if he did. */
@@ -172,6 +174,8 @@ export class CareerGame {
   private seenEv = 0;
   /** Arcade: how careful the other team has become around his hands. */
   private wary = 0;
+  /** Arcade: his takeover meter and what was left of a lit one when he last sat. It waits for him on the bench. */
+  private tap = { heat: 0, left: 0 };
 
   constructor(
     readonly ask: GameAsk,
@@ -221,8 +225,10 @@ export class CareerGame {
     const shifts = !!tune.shifts && ask.mode === "full";
     this.eng = new NGameSim(home, away, ask.seed, { mins: lv.mins, ...(shifts ? { log: true } : {}) });
     // How fast a man of his rating scores among these (the same line the coach's targets come from), and a third more.
-    this.par = Math.round(clamp(((9 + (overall(ask.player) - 60) * 0.55 + star * 0.12) / 32) * 1.3, 0.3, 0.95) * 1000) / 1000;
-    this.ball = new Ball(ask.level === "pro" ? overall(ask.player) : clamp(68 + gap * 1.4, 60, 92));
+    // (In college, and for a center, his man is up on him sooner.)
+    const tight = ask.level === "college" || ask.player.pos === "C";
+    this.par = Math.round(clamp(((9 + (overall(ask.player) - 60) * 0.55 + star * 0.12) / 32) * (tight ? 0.35 : 0.6), tight ? 0.08 : 0.15, 0.95) * 1000) / 1000;
+    this.ball = new Ball(ask.level === "pro" ? overall(ask.player) : clamp(68 + gap * 1.4, 60, 92), tight);
     if (shifts) {
       this.coach = new Coach(this.eng, this.side, this.idx, this.plen, ask.trust);
       for (const s of this.eng.sides) s.to = TIMEOUTS[ask.level];
@@ -290,7 +296,11 @@ export class CareerGame {
         if (v.k === "foul" || v.k === "per" || (v.k === "tov" && v.p2 === undefined)) whistle = true;
       }
       const was2 = [...s.on];
-      const due = !s.on.includes(this.idx) && c.wants(e);
+      let due = !s.on.includes(this.idx) && c.wants(e);
+      if (!due && waited >= e.left && !s.on.includes(this.idx) && !c.decided) {
+        c.keep(e);
+        due = c.wants(e);
+      }
       if (due && waited < 0) waited = e.left;
       if (due && !whistle && waited - e.left > 60 && s.to > 0) (s.to--, (whistle = true));
       c.hold = due && !whistle;
@@ -304,7 +314,7 @@ export class CareerGame {
         sat = true;
         if (!relief) {
           const me = s.inp.pl[this.idx]!;
-          const i = s.on.filter((x) => !five.includes(this.idx) || !five.includes(x)).sort((a, b) => Math.abs(s.inp.pl[a]!.ht - me.ht) - Math.abs(s.inp.pl[b]!.ht - me.ht) || a - b)[0];
+          const i = this.cameOn >= 0 && s.on.includes(this.cameOn) ? this.cameOn : s.on.filter((x) => !five.includes(this.idx) || !five.includes(x)).sort((a, b) => Math.abs(s.inp.pl[a]!.ht - me.ht) - Math.abs(s.inp.pl[b]!.ht - me.ht) || a - b)[0];
           if (i !== undefined) relief = { i, was: [...s.st[i]!] };
         }
       } else if (!this.skip && e.left > 4) {
@@ -325,6 +335,7 @@ export class CareerGame {
     this.bench = sat || this.rode ? benchOf(e, e.log!.slice(start), this.side, this.idx, relief, { why: this.outWhy, from, to: opened ? { per: e.per, left: e.left } : null, before: mine(was) }) : null;
     this.outWhy = null;
     this.rode = false;
+    this.cameOn = -1;
     if (opened && sat && out >= 0) this.scene = { k: "in", id: s.inp.pl[out]!.id, name: s.inp.pl[out]!.n, text: `You're in for ${last(s.inp.pl[out]!.n)}` };
     return opened;
   }
@@ -378,6 +389,16 @@ export class CareerGame {
       const sc = h.energy[this.side][k]! * 30 - Math.abs(p.ht - me.ht) * 2;
       if (sc > top) [top, pick] = [sc, k];
     });
+    // The man the coach's plan sends on for him, if he is free to come: the same one the bench then talks about.
+    const e = this.eng;
+    const near = (i: number) => Math.abs(e.sides[this.side].inp.pl[i]!.ht - me.ht);
+    const sent = e
+      .planned(this.side, left, h.score[this.side] - h.score[1 - this.side]!, { i: this.idx, n: pf })
+      .on.filter((i) => i !== this.idx)
+      .sort((a, b) => near(a) - near(b) || a - b)
+      .map((i) => this.map[this.side].indexOf(i))
+      .find((k) => k >= 0 && !on.has(k) && h.box[this.side][k]!.pf < 6);
+    if (sent !== undefined) pick = sent;
     if (h.stops) [h.stops.since, h.stops.relief] = [h.n, pick];
     if (pick >= 0) {
       this.leaving = { why: said, name: roster[pick]!.n, id: roster[pick]!.id, since: left };
@@ -423,6 +444,8 @@ export class CareerGame {
   /** (Said once a shift.) */
   private toldBall = false;
   private lastOff = false;
+  /** How well they looked for him before they had enough (it comes back). */
+  private warm: number | null = null;
   private readonly par: number;
 
   /** The next stretch, if the clock has reached it. Stretches the game has already gone past are dropped. */
@@ -486,6 +509,7 @@ export class CareerGame {
     this.sat = null;
     this.word = null;
     this.toldBall = false;
+    this.warm = null;
     this.scene = null;
     this.leaving = null;
     this.runs = [0, 0];
@@ -505,7 +529,7 @@ export class CareerGame {
       lift: this.side === 0 ? [0, cpu] : [cpu, 0],
       start: { q: e.per + 1, left: e.left, score, fouls: [Math.min(4, e.sides[0].tf), Math.min(4, e.sides[1].tf)], off: e.ball, pf, energy },
       ...(this.tune.arcade ? { arcade: { clock: this.tune.clock ?? STRETCH_CLOCK, wary: this.wary, ...(this.tune.read ? { read: true } : {}), ...(this.tune.flow ? { flow: true } : {}), ...(this.tune.plays ? { plays: true } : {}), ...(this.tune.stunts ? { stunts: true } : {}) } } : {}),
-      career: { team: this.side, id: this.id, level: this.ask.level, chem: this.ask.chem, trust: this.ask.trust, hot: [this.byHand.pts, this.byHand.sec], ...(this.coach ? { stops: true, par: this.par, key: KEYED[this.ask.level] } : {}) },
+      career: { team: this.side, id: this.id, level: this.ask.level, chem: this.ask.chem, trust: this.ask.trust, hot: [this.byHand.pts, this.byHand.sec], ...(this.tune.arcade ? { tap: { ...this.tap } } : {}), ...(this.coach ? { stops: true, par: this.par, key: KEYED[this.ask.level] } : {}) },
     });
     this.grader.attach(this.hoop);
     return true;
@@ -519,11 +543,15 @@ export class CareerGame {
     const h = this.hoop;
     const w = this.now;
     if (!h || !w) return true;
-    // They have been feeding him all night: from here he has to be open.
+    // They have been feeding him all night: from here they find him now and then.
     if (this.coach && this.ball.off) {
       const me = h.me();
-      if (me && me.side === 0 && h.openness(me) < BALL.open) [h.asked.ball, h.cred] = [-999, Math.min(h.cred, 5)];
-    }
+      if (me && me.side === 0) {
+        if (this.warm === null) this.warm = h.cred;
+        h.cred = BALL.cold;
+        if ((mixSeed(this.ask.seed, `ball:${this.eng.n}:${h.trips}`) >>> 0) % 100 >= this.ball.anyway * 100) h.asked.ball = -999;
+      }
+    } else if (this.warm !== null) [h.cred, this.warm] = [this.warm, null];
     h.step();
     this.grader.step();
     if (h.events.length > this.seenEv) {
@@ -559,6 +587,8 @@ export class CareerGame {
       this.scene = { k: "timeout", ours: ev.team === this.side, text: this.toWhy, left: [this.eng.sides[this.side].to, this.eng.sides[1 - this.side]!.to] };
     }
     if (ev.k === "sub" && ev.team === this.side && !me && this.coach && this.leaving) {
+      const who = this.leaving.id;
+      this.cameOn = this.eng.sides[this.side].inp.pl.findIndex((p) => p.id === who);
       // (Out of a timeout he is on the bench already.)
       const from = h.events.slice(0, i).reverse().find((x) => x.k === "stop" || x.k === "foul");
       if (from?.k !== "stop" || from.why !== "timeout") this.scene = { k: "out", id: this.leaving.id, name: this.leaving.name, text: this.leaving.why.text };
@@ -602,6 +632,7 @@ export class CareerGame {
     const from = this.from;
     if (!h || !from) return;
     if (h.arc) this.wary = h.arc.wary[this.side === 0 ? 1 : 0] * 0.8;
+    this.tap = { heat: h.sigHeat, left: h.sigLeft };
     const e = this.eng;
     const played = Math.max(0, from.left - Math.max(0, h.gclock) / HZ);
     for (const t of [0, 1] as const) {

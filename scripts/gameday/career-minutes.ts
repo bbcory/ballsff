@@ -36,6 +36,10 @@ const most = { pts: 0, reb: 0, ast: 0 };
 let n = 0;
 let share = 0;
 let starts = 0;
+/** Trips his team had with him out there and a thumb on him, and how many he finished (a shot, a turnover, the line). */
+let trips = 0;
+let his = 0;
+let most0 = 0;
 let began = -1;
 for (let i = 0; i < 6000 && n < N; i++) {
   while (s.story.queue[0]) s = reply(k, s, s.story.queue[0].id, s.story.queue[0].choices?.[0]?.id);
@@ -53,12 +57,23 @@ for (let i = 0; i < 6000 && n < N; i++) {
       const rng = makeRng(ask.seed + 5);
       while (game.carry()) {
         const w = new WholeThumb(game.hoop!, game.side, rng, thumb, thumb);
-        let guard = 0;
-        do (w.press(), steps++);
-        while (!game.tick() && guard++ < 200_000);
+        let [guard, was] = [0, -1];
+        do {
+          w.press();
+          steps++;
+          const h = game.hoop!;
+          if (h.trips !== was) (was = h.trips), h.offTeam === game.side && trips++;
+        } while (!game.tick() && guard++ < 200_000);
         game.settle();
       }
       const r = game.result();
+      if (process.env["EACH"]) {
+        const b = askFor(k, s, todo.id, mode).role;
+        const m = (s.world as { mins?: { v: number; sim?: number } }).mins;
+        console.log(`  ${n + 1}: ${ask.role.starter ? "starts" : "bench "} share ${ask.role.share} (by rating ${ask.role.base}, without earning ${b.share} ${b.starter ? "starts" : "bench"}), earned ${m?.v ?? 0}, usual ${m?.sim ?? "-"}, trust ${ask.trust} | sim grade ${o.result.grade} in ${o.result.stats["min"]}, played ${r.stats["min"]} min`);
+      }
+      his += game.byHand.fga + game.byHand.tov + game.byHand.fta * 0.44;
+      most0 += game.ball.most;
       n++;
       share += ask.role.share;
       starts += +ask.role.starter;
@@ -83,5 +98,6 @@ for (const who of ["sim", "hand"] as const) {
   console.log(`  ${who === "sim" ? "simmed" : "played"}  ${KEYS.map((q) => `${q} ${f(r[q])}`).join(" ")} | ${f(r["us"])}-${f(r["them"])} won ${r["won"]} | grade ${f(r["grade"])} growth ${((r["grow"] ?? 0) / n).toFixed(2)} badges ${f(r["xp"])} wear ${f(r["wear"])}`);
 }
 real.sort((a, b) => a - b);
+console.log(`  finishes ${Math.round((100 * his) / Math.max(1, trips))}% of his team's trips (his rating is worth at most ${Math.round((100 * most0) / n)}%)`);
 console.log(`  by hand ${f(sum.hand["byhand"])} of ${f(sum.hand["min"])} minutes; real minutes of play ${real[0]?.toFixed(1)} / ${real[real.length >> 1]?.toFixed(1)} / ${real.at(-1)?.toFixed(1)} (least, middle, most); most in a game ${most.pts} pts ${most.reb} reb ${most.ast} ast`);
 process.exit(0);

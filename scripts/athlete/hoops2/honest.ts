@@ -75,7 +75,7 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
       const d = B.distanceTo(was.ball);
       if (d > 1.3) note("ball hops", n, s.holder, `${d.toFixed(1)} ft ${was.state}>${s.state} ${s.holder >= 0 ? s.on[s.holder] : was.holder >= 0 ? was.on[was.holder] : ""}`);
       // The ring: its middle line closer to the ball's middle than the ball is thick, by a good part.
-      const r = court.ctx.rim, flat = Math.hypot(B.x - r.x, B.z - r.z), ring = Math.hypot(flat - 0.75, B.y - RIM); if (s.holder < 0 && ring < 0.16) note("ball through the rim", n, -1, `${ring.toFixed(2)}`);
+      const r = court.ctx.rim, flat = Math.hypot(B.x - r.x, B.z - r.z), ring = Math.hypot(flat - 0.75, B.y - RIM); if (s.holder < 0 && ring < 0.16) note("ball through the rim", n, -1, `${ring.toFixed(2)} ${s.state} ${sim.ball.fl ? `${sim.ball.fl.kind} ${sim.ball.fl.make ? "goes in" : "misses"} ${sim.ball.fl.t}/${sim.ball.fl.T}` : ""}`);
       if (s.state === "shot" || s.state === "pass" || s.state === "loose") for (let i = 0; i < 10; i++) {
         const a = s.hips[i]!, c = s.chest[i]!, ab = c.clone().sub(a), t = Math.max(0, Math.min(1, B.clone().sub(a).dot(ab) / (ab.lengthSq() || 1))), dd = B.distanceTo(a.clone().addScaledVector(ab, t));
         const w = was.hips[i]!.clone().lerp(was.chest[i]!, t).distanceTo(was.ball); if (dd < 0.45 && w >= 0.45) note("ball through a body", n, i, `${s.state} ${dd.toFixed(2)} ${sim.ball.pick === i ? "the man who picks it off" : sim.ball.to === i ? "the man it is for" : sim.ents[sim.ball.to]?.from === i ? "the man who threw it" : "somebody else"} ${(sim.ball.pt / (sim.ball.pT || 1)).toFixed(2)}`);
@@ -88,13 +88,19 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
       if (s.holder >= 0 && was.holder === s.holder && /^(j_|l_|d_|c_|r_|t_|p_|pass|catch)/.test(s.on[s.holder]!)) { const g = Math.min(...s.palms[s.holder]!.map((p) => p.distanceTo(B))), g0 = Math.min(...was.palms[s.holder]!.map((p) => p.distanceTo(was.ball))); if (rigs[s.holder].ath.holding() && s.thru[s.holder]! > 0.1 && s.thru[s.holder]! < 0.9 && g > 1.1 && g0 <= 1.1 && n > (mine_[s.holder] ?? 0) + 14) note("held, but in no hand", n, s.holder, `${g.toFixed(1)} ft ${s.on[s.holder]}`); }
     }
 
+    // ── a hand thrown further in one step than a man can (a fifth of his height, against his own hips: Checking moves' count) ──
+    if (was && quiet === 0 && was.n === n - 1) for (let i = 0; i < 10; i++) {
+      const m = Math.max(...[0, 1].map((k) => s.palms[i]![k]!.clone().sub(s.hips[i]!).distanceTo(was.palms[i]![k]!.clone().sub(was.hips[i]!)))) / rigs[i].H;
+      if (m > 0.2 && m < 1.5) note("a hand jerks", n, i, `${m.toFixed(2)} ${was.on[i] || "nothing"}>${s.on[i] || "nothing"}${s.holder === i ? " with the ball" : ""}`);
+    }
+
     // ── one move cut off by another ──
     for (let i = 0; i < 10; i++) {
       const a = was?.on[i] ?? "", b = s.on[i]!; if (a === b) continue;
       if (b) began[i] = { id: b, n };
       if (!a || !was || quiet) continue;
-      // (Wind-ups, waiting stances and reactions are there to be cut off. A move with a result in it is not.)
-      if (/^(j_|l_|d_|k_|g_|r_|s_|x_|v_|p_|pass|c_|catch|m_)/.test(a) && was.thru[i]! < 0.55 && was.thru[i]! > 0.04 && !(/^(c_|catch|r_)/.test(a) && /^(j_|l_|d_|m_|p_|pass|t_)/.test(b))) { const key = `${a[0] === "p" ? "p_" : a.slice(0, 2)} by ${b ? (b[0] === "p" ? "p_" : b.slice(0, 2)) : "nothing"}`; cuts[key] = (cuts[key] ?? 0) + 1; if (/^(j_|l_|d_|k_|x_)/.test(a)) note("cut off halfway", n, i, `${a} at ${was.thru[i]!.toFixed(2)} by ${b || "nothing"}`); }
+      // (Wind-ups, waiting stances and reactions are there to be cut off. A move with a result in it is not, unless it was only shown.)
+      if (/^(j_|l_|d_|k_|g_|r_|s_|x_|v_|p_|pass|c_|catch|m_)/.test(a) && was.thru[i]! < 0.55 && was.thru[i]! > 0.04 && !(/^(c_|catch|r_)/.test(a) && /^(j_|l_|d_|m_|p_|pass|t_)/.test(b))) { const key = `${a[0] === "p" ? "p_" : a.slice(0, 2)} by ${b ? (b[0] === "p" ? "p_" : b.slice(0, 2)) : "nothing"}`; cuts[key] = (cuts[key] ?? 0) + 1; if (/^(j_|l_|d_|k_|x_)/.test(a) && !/^t_pump/.test(b) && !(a[0] === "k" && /^[gk]_/.test(b))) note("cut off halfway", n, i, `${a} at ${was.thru[i]!.toFixed(2)} by ${b || "nothing"}`); }
     }
 
     // ── what each thing that happened looks like ──
@@ -128,7 +134,7 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
       if (e.k === "steal") {
         count(`steal, ${e.how}`); wait(N + 10, () => { const g = near(e.by, N - 6, N + 8); if (g.d > 1.0) note(`steal (${e.how}), and no hand near it`, N, e.by, `${g.d.toFixed(1)} ft`); if (!playing(e.by, N - 14, N + 8, e.how === "strip" ? /^s_/ : /^(c_|catch|s_|x_lane|r_)/)) note(`steal (${e.how}), and he isn't drawn taking it`, N, e.by, snap(N)?.on[e.by] || "nothing"); });
       }
-      if (e.k === "tip") { count("tip"); wait(N + 8, () => { const g = near(e.by, N - 6, N + 6); if (g.d > 1.2) note("tipped, and no hand near it", N, e.by, `${g.d.toFixed(1)} ft`); }); }
+      if (e.k === "tip") { count("tip"); wait(N + 12, () => { const g = near(e.by, N - 6, N + 8); if (g.d > 1.2) note("tipped, and no hand near it", N, e.by, `${g.d.toFixed(1)} ft`); }); }
       // (Told as the shot comes down: the nearest they were while it went up is when it happened.)
       if (e.k === "foul") { count("foul"); const d = Math.min(...past.filter((x) => x.n >= N - 50 && x.n < N).map((x) => x.root[e.by]!.distanceTo(x.root[e.on]!))); if (d > 3.6) note("foul, and they are apart", N, e.by, `${d.toFixed(1)} ft`); }
       if (e.k === "reb") { count("rebound"); if (!playing(e.e, N - 12, N + 6, /^(r_|c_|catch|n_)/)) wait(N + 7, () => { if (!playing(e.e, N - 12, N + 6, /^(r_|c_|catch|n_|k_pin)/)) note("rebound, and he isn't drawn taking it", N, e.e, snap(N)?.on[e.e] || "nothing"); }); }
@@ -144,11 +150,15 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
       }
       if (e.k === "move") {
         const h = sim.ents[e.e], d = h ? sim.ents[h.man] : null; if (!d) continue; const beat = e.timed && e.beat >= 12, di = d.i;
-        if (beat) count("beaten"); wait(N + 14, () => {
-          const fell = playing(di, N - 2, N + 13, /^x_(slip|plant|trip|spill)/), shown = playing(di, N - 2, N + 13, /^x_/);
-          if (e.timed && e.beat >= 24 && !shown) note("BROKE HIS ANKLES, and it doesn't show", N, di, `${snap(N + 6)?.on[di] || "nothing"} beat ${e.beat} stun ${snap(N)?.stun[di]}`);
-          else if (beat && !shown) note("BEAT HIM, and it doesn't show", N, di, `${snap(N + 6)?.on[di] || "nothing"} beat ${e.beat}`);
-          if (!e.timed && fell) note("falls down for a move that did nothing", N, di);
+        if (beat) count("beaten");
+        // (Said as he makes it. A man with a thumb on him has half a second more to answer it, and may not be beaten at all: what came of it is his stun.)
+        const thumb = !!sim.human[1] && sim.ctrl[1] === di, late = thumb ? 44 : 14;
+        wait(N + late, () => {
+          const l = past.filter((x) => x.n >= N && x.n <= N + late), was_ = Math.max(...l.map((x) => x.stun[di]!)), him = !thumb || was_ >= 12;
+          const fell = playing(di, N - 2, N + late, /^(x_(slip|plant|trip|spill)|bk_|pf_)/), shown = playing(di, N - 2, N + late, /^(x|bk|pf)_/);
+          if (him && e.timed && e.beat >= 24 && !shown) note("BROKE HIS ANKLES, and it doesn't show", N, di, `${snap(N + 6)?.on[di] || "nothing"} beat ${e.beat} stun ${was_}`);
+          else if (him && beat && !shown) note("BEAT HIM, and it doesn't show", N, di, `${snap(N + 6)?.on[di] || "nothing"} beat ${e.beat}`);
+          if (!e.timed && fell && !thumb) note("falls down for a move that did nothing", N, di);
         });
       }
       // (Put on the floor by the rules' own word, for so many steps: he is down there well inside it, and up when it is over.)

@@ -10,7 +10,7 @@
  * decides inside them. Tuning numbers that touch make chances live in shot.ts next to the engine's own.
  */
 import type { LookPatch } from "./appearance";
-import { anOf, DOWNHILL_SPEED, DUNK_STEPS, EURO_OPEN, FADE_DRIFT, FADE_OPEN, fineOf, FLOATER_BLOCK, fxOf, SHARES, HANDLES, HOOK_BLOCK, RELEASE, REVERSE_BLOCK, CHARGE_BY, CHARGE_OWN, SIG_CHARGE, SIG_STEPS, type BadgeId, type CareerExt, type CareerRules } from "./career";
+import { anOf, DOWNHILL_SPEED, DUNK_STEPS, EURO_OPEN, FADE_DRIFT, FADE_OPEN, fineOf, FLOATER_BLOCK, fxOf, SHARES, HANDLES, HOOK_BLOCK, RELEASE, REVERSE_BLOCK, CHARGE_BY, CHARGE_OWN, SIG_CHARGE, SIG_FAST, SIG_LATE, SIG_STEPS, SIG_TRIPS, type BadgeId, type CareerExt, type CareerRules } from "./career";
 import { makeRng, type Rng } from "@/lib/games/rng";
 import { TUNE } from "../engine";
 import type { NAttrs, NPos, NTend } from "../types";
@@ -516,6 +516,10 @@ export class HoopSim {
     this.arc = opts.arcade ? new Arc(opts.arcade) : null;
     if (this.arc && this.career) this.arc.wary[this.career.team === 0 ? 1 : 0] = opts.arcade?.wary ?? 0;
     if (this.career) this.cred = this.career.chem;
+    if (this.career?.tap) {
+      this.sigHeat = this.career.tap.heat;
+      this.lightFor(this.career.tap.left);
+    }
     if (this.career?.stops) this.stops = new Stops();
     const spots = opts.spots ?? [[CT.rimX, CT.ftY]];
     const fives: [PPlayer[], PPlayer[]] = this.game && opts.teams ? [opts.teams[0].slice(0, 5), opts.teams[1].slice(0, 5)] : [opts.off, opts.def ?? []];
@@ -1827,6 +1831,35 @@ export class HoopSim {
   /** The person's signature ability: how charged it is (0…100) and the step it stays lit until. */
   sigHeat = 0;
   sigUntil = -1;
+  /** With the tap (`career.tap`): how many more times the ball changes hands before it goes out, and who had it last. */
+  sigLeft = 0;
+  private sigBall = -1;
+  /** With the tap: full, and waiting for him. */
+  get sigReady(): boolean {
+    return !!this.career?.tap && this.sigHeat >= 100 && this.sigLeft <= 0;
+  }
+  /** He taps it: his takeover is on from this moment. False = there was nothing to turn on. */
+  takeOver(): boolean {
+    const me = this.me();
+    if (!this.sigReady || !me?.pl.cx?.sig || this.phase === "final") return false;
+    this.sigHeat = 0;
+    this.lightFor(SIG_TRIPS);
+    this.events.push({ k: "badge", n: this.n, e: me.i, id: me.pl.cx.sig });
+    return true;
+  }
+  private lightFor(left: number) {
+    this.sigLeft = left;
+    this.sigBall = this.offTeam;
+    this.sigUntil = left > 0 ? Number.MAX_SAFE_INTEGER : -1;
+  }
+  /** With the tap: trips go by, and one he never used comes on by itself late in the game. */
+  private sigStep() {
+    if (this.sigLeft > 0 && this.offTeam !== this.sigBall) {
+      this.sigBall = this.offTeam;
+      if (--this.sigLeft <= 0) this.sigUntil = this.n;
+    }
+    if (this.sigReady && this.q >= 4 && this.gclock < SIG_LATE && this.phase === "live") this.takeOver();
+  }
   /** Is this player's signature ability `id` lit right now? Returns what it is worth, or 0. */
   sig(pl: PPlayer, id: BadgeId): number {
     const c = this.career;
@@ -1838,10 +1871,12 @@ export class HoopSim {
     const c = this.career;
     if (!c || !e || e.team !== c.team || e.pl.id !== c.id || !e.pl.cx?.sig || this.n < this.sigUntil) return;
     if (!e.pl.cx.hot && !fxOf(e.pl, e.pl.cx.sig as BadgeId)) return;
-    const add = SIG_CHARGE[what];
+    // (Full and not used yet: nothing he does takes it away from him.)
+    if (this.sigReady) return;
+    const add = SIG_CHARGE[what] * (c.tap && SIG_CHARGE[what] > 0 ? SIG_FAST : 1);
     const kind = e.pl.cx.kind;
     this.sigHeat = clamp(this.sigHeat + (add > 0 && kind ? add * (CHARGE_OWN[kind]?.includes(what) ? CHARGE_BY.own : CHARGE_BY.other) : add), 0, 100);
-    if (this.sigHeat >= 100) {
+    if (this.sigHeat >= 100 && !c.tap) {
       this.sigHeat = 0;
       this.sigUntil = this.n + SIG_STEPS;
       this.events.push({ k: "badge", n: this.n, e: e.i, id: e.pl.cx.sig });
@@ -1947,6 +1982,7 @@ export class HoopSim {
 
   step() {
     this.n++;
+    if (this.career?.tap) this.sigStep();
     this.pin();
     if (this.career && this.phase === "live" && this.me()) this.handSec += DT;
     if (this.mode === "half") {
@@ -2858,14 +2894,17 @@ export class HoopSim {
   }
   /** Career: play starts again after a stop, with whoever is in now. */
   private startAgain(s: Stops) {
-    const ball = s.now!.ball;
+    const { ball, why } = s.now!;
     s.now = null;
     s.open = true;
     if (ball === this.offTeam) {
       this.subs();
       this.lineUp();
       this.phase = "live";
-      this.clock = Math.max(this.clock, this.shotClock(true));
+      // A called foul gives them at least 14. After a timeout, or a ball out of bounds, the shot clock stands where it stood (and a
+      // computer still gets a moment to do something with what is left).
+      if (why === "foul") this.clock = Math.max(this.clock, this.shotClock(true));
+      else if (this.arc) this.arc.pace = Math.max(this.arc.pace, Math.min(8 * HZ, this.clock / this.clockRate()));
       this.events.push({ k: "trip", n: this.n });
     } else {
       this.flip(false);
