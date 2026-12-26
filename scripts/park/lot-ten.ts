@@ -142,7 +142,10 @@ for (let s = 1; s <= N("downs", 60) && want.some((w) => !seen[w]); s++) {
     cost = { ...st.look.cost, men: sim.ents.length };
     const gl = st.renderer.getContext();
     const t0 = performance.now();
-    for (let i = 0; i < 60; i++) (draw([]), gl.finish());
+    for (let i = 0; i < 60; i++) {
+      draw([]);
+      gl.finish();
+    }
     ms = (performance.now() - t0) / 60;
     await shot("line");
   }
@@ -150,13 +153,19 @@ for (let s = 1; s <= N("downs", 60) && want.some((w) => !seen[w]); s++) {
   if (hot) sim.igniteO();
   let after: { k: string; n: number } | null = null;
   for (let i = 0; i < 600; i++) {
-    if (!sim.result) sim.phase === "run" ? cpuCarry(sim) : botStep(sim);
+    if (!sim.result) {
+      if (sim.phase === "run") cpuCarry(sim);
+      else botStep(sim);
+    }
     down.step();
     const ev: string[] = sim.events.splice(0);
     draw(ev);
     for (const e of ev) {
       const k = kindOf(e);
-      if (k && !seen[k] && !after) ((seen[k] = s), (after = { k, n: 0 }));
+      if (k && !seen[k] && !after) {
+        seen[k] = s;
+        after = { k, n: 0 };
+      }
     }
     if (after) {
       if (after.n === 0 || after.n === 30 || after.n === 90) await shot(`${after.k}-${after.n}`);
