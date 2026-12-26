@@ -4,7 +4,8 @@ import { isThree } from "@/lib/rebuild/nba/play/court";
 import { HoopSim } from "@/lib/rebuild/nba/play/sim";
 import { ParkGame, parkOptions, type ParkSetup } from "./game";
 import { ARC } from "@/lib/rebuild/nba/play/arcade";
-import { AIR, PARK, parkAir, parkBoard, parkSlam, parkWinner } from "./rules";
+import { AIR, PARK, parkAir, parkBoard, parkSlam, parkWinner, SLIDE } from "./rules";
+import { PARK_PAR, parkOverall, parkSquad } from "./squad";
 import { PARK_TEAMS, testSquad } from "./teams";
 import { ParkThumb } from "./thumbs";
 
@@ -414,6 +415,53 @@ describe("the scoreboard", () => {
     expect(parkBoard(g.sim)).toBe("POINT");
     g.sim.score[0] = g.sim.score[1] = 10;
     expect(parkBoard(g.sim)).toBe("21");
+  });
+});
+
+describe("the squad", () => {
+  it("is the stand-in and two teammates at the park's own level, with the ids the clothes are hung on", () => {
+    const s = parkSquad();
+    expect(s.map((p) => p.id)).toEqual(["you", "mate1", "mate2"]);
+    expect(parkOverall(s[0]!)).toBe(PARK_PAR);
+    for (const p of s) expect(Math.abs(parkOverall(p) - PARK_PAR)).toBeLessThanOrEqual(1);
+    // A guard gets the two kinds he isn't.
+    expect(new Set(s.map((p) => p.p)).size).toBe(3);
+  });
+
+  it("fits the teammates to whoever he is: the other two kinds, and half the way toward his own rating", () => {
+    const big = { ...parkSquad()[2]!, id: "me" };
+    const strong = { ...big, a: Object.fromEntries(Object.entries(big.a).map(([k, v]) => [k, Math.min(99, v + 10)])) as typeof big.a };
+    const s = parkSquad(strong);
+    expect(s[0]).toBe(strong);
+    expect(s.slice(1).map((p) => p.id)).toEqual(["mate1", "mate2"]);
+    expect(s.slice(1).some((p) => p.p === strong.p)).toBe(false);
+    const gap = parkOverall(strong) - PARK_PAR;
+    expect(gap).toBeGreaterThan(4);
+    for (const m of s.slice(1)) expect(Math.abs(parkOverall(m) - (PARK_PAR + gap / 2))).toBeLessThanOrEqual(1.5);
+  });
+});
+
+describe("only on fire", () => {
+  it("sends a man who is broken down sliding, for a second and a half at the most", () => {
+    let slides = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const g = new ParkGame(setup(seed, "rattlers", [0]));
+      const t = new ParkThumb(g, makeRng(seed), "good");
+      // (On fire all game, so that there is something to see in six games.)
+      let seen = 0;
+      play(g, (x) => {
+        x.sim.arc!.fire[0] = x.sim.n + 600;
+        for (; seen < x.sim.events.length; seen++) {
+          const e = x.sim.events[seen]!;
+          if (e.k !== "down" || e.how !== "ankles" || x.sim.ents[e.by]!.team !== 0) continue;
+          slides++;
+          expect(e.T).toBeLessThanOrEqual(SLIDE.steps);
+          expect(x.sim.ents[e.e]!.down).toBeLessThanOrEqual(SLIDE.steps);
+          expect(Math.hypot(x.sim.ents[e.e]!.vx, x.sim.ents[e.e]!.vy)).toBeGreaterThan(20);
+        }
+      }, () => t.press());
+    }
+    expect(slides).toBeGreaterThan(0);
   });
 });
 
