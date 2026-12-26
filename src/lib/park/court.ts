@@ -14,4 +14,5 @@ export interface ParkOwner {
 }
 let on: ParkCourt | null = null;
 export const parkCourt = () => on;
-export const setParkCourt = (id: ParkCourt["id"] | null, lite = false, owner?: ParkOwner) => void (on = id ? { id, lite, ...(owner ? { owner } : {}) } : null);
+export const setParkCourt = (id: ParkCourt["id"] | null, lite = false, owner?: ParkOwner) =>
+  void (on = id ? { id, lite, ...(owner ? { owner } : {}) } : null);

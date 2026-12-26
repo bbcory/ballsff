@@ -13,17 +13,39 @@ import type { Lights, Made, Mood, PlaceCtx, Spot } from "./spot";
 export { TallCamera, TILT } from "@/components/rebuild/nba/gameday/arcade-camera";
 
 export type PlaceId = "cage" | "shore" | "gym";
-export const PLACES: Record<PlaceId, { name: string; line: string; load: () => Promise<{ make(ctx: PlaceCtx): Made; FINISH: string }> }> = {
-  cage: { name: "The Cage", line: "A fenced court at night where the city crosses. Squads against the boss teams.", load: () => import("./cage") },
-  shore: { name: "The Shore", line: "Sunny courts by the water. Three on three, winner stays.", load: () => import("./shore") },
-  gym: { name: "The Old Gym", line: "Brick, banners and a floor with history. Five on five pickup.", load: () => import("./gym") },
+export const PLACES: Record<
+  PlaceId,
+  { name: string; line: string; load: () => Promise<{ make(ctx: PlaceCtx): Made; FINISH: string }> }
+> = {
+  cage: {
+    name: "The Cage",
+    line: "A fenced court at night where the city crosses. Squads against the boss teams.",
+    load: () => import("./cage"),
+  },
+  shore: {
+    name: "The Shore",
+    line: "Sunny courts by the water. Three on three, winner stays.",
+    load: () => import("./shore"),
+  },
+  gym: {
+    name: "The Old Gym",
+    line: "Brick, banners and a floor with history. Five on five pickup.",
+    load: () => import("./gym"),
+  },
 };
 
 let id: PlaceId = "cage";
 let lite = false;
 let made: { make(ctx: PlaceCtx): Made; FINISH: string } | null = null;
 /** The last pass for the chosen place (court3d.ts asks for it under the arena's name). */
-export let ARCADE_FINISH = finish({ cool: "-0.01, -0.008, 0.035", warm: "0.018, 0.008, -0.014", edge: "0.2, 0.15, 0.4", edgeK: 0.85, sat: 1.12, punch: 0.34 });
+export let ARCADE_FINISH = finish({
+  cool: "-0.01, -0.008, 0.035",
+  warm: "0.018, 0.008, -0.014",
+  edge: "0.2, 0.15, 0.4",
+  edgeK: 0.85,
+  sat: 1.12,
+  punch: 0.34,
+});
 
 /** Which place the next court is, and whether this phone gets the lighter build of it. */
 export function choose(place: PlaceId, light = false) {
@@ -60,15 +82,33 @@ export class ParkSet {
     key: THREE.DirectionalLight,
     kit: ArcadeKit,
     away: ArcadeKit | undefined,
-    o: { bright: boolean; aniso: number; shine: FloorShine; clock: THREE.CanvasTexture; shadow: THREE.MeshBasicMaterial },
+    o: {
+      bright: boolean;
+      aniso: number;
+      shine: FloorShine;
+      clock: THREE.CanvasTexture;
+      shadow: THREE.MeshBasicMaterial;
+    },
   ) {
     if (!made) throw new Error("park place not loaded: call ready() first");
     // The place is its owner's, not the home team's: a boss team's court wears the boss's name and colors, whoever
     // plays on it. (The players' own kits are the game's and are not touched.)
     const boss = parkCourt()?.owner;
-    const own: ArcadeKit = boss ? { c: boss.c, c2: boss.c2, ab: boss.ab, city: "Home Court", name: boss.name } : kit;
+    const own: ArcadeKit = boss
+      ? { c: boss.c, c2: boss.c2, ab: boss.ab, city: "Home Court", name: boss.name }
+      : kit;
     const k = (this.k = colorsOf(own));
-    const m = made.make({ kit: own, k, away: away ? colorsOf(away) : null, bright: o.bright, lite, aniso: lite ? Math.min(2, o.aniso) : o.aniso, shine: o.shine, keep: this.keep, scene });
+    const m = made.make({
+      kit: own,
+      k,
+      away: away ? colorsOf(away) : null,
+      bright: o.bright,
+      lite,
+      aniso: lite ? Math.min(2, o.aniso) : o.aniso,
+      shine: o.shine,
+      keep: this.keep,
+      scene,
+    });
     this.arena = m.spot;
     this.hoops = m.hoops;
     const L = (this.lights = m.lights);
@@ -94,7 +134,11 @@ export class ParkSet {
   }
 
   /** `turn` = the camera's: lamps hold their place in the picture so both baskets are lit alike; a sun stays put. */
-  frame(dt: number, clock: number, s: { x: number; z: number; end: number; turn: number; netT: number; mood: Mood }) {
+  frame(
+    dt: number,
+    clock: number,
+    s: { x: number; z: number; end: number; turn: number; netT: number; mood: Mood },
+  ) {
     const L = this.lights;
     const cs = L.fixed ? 1 : Math.cos(s.turn);
     const sn = L.fixed ? 0 : Math.sin(s.turn);
