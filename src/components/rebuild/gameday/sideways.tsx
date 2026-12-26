@@ -194,15 +194,18 @@ export function GameScreen({ className = "", style: own, team, leaveNote, extra,
         "--side-r": `env(safe-area-inset-${to === 1 ? "bottom" : "top"}, 0px)`,
       } as CSSProperties)
     : style;
+  const beside = !!extra && (side || (typeof window !== "undefined" && window.innerWidth > window.innerHeight));
   const box = (
     <PauseCtx.Provider value={pause}>
       <div ref={root} className={`rebuild fixed z-[1000] ${side ? "" : "inset-0"} ${className}`} style={turned} data-no-swipe-back data-no-pull>
         {children}
         {menu && (
           <div className="absolute inset-0 z-[80] flex items-center justify-center bg-background/85" style={{ touchAction: "none" }}>
-            <div className="w-[min(320px,80%)] rounded-2xl border border-border bg-background p-4 text-center">
+            {/* (Sideways there is no height to spare: what a game adds goes beside the buttons, and whatever still doesn't fit scrolls.) */}
+            <div className={`max-h-[calc(100%-1rem)] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-background p-4 text-center ${beside ? "w-[min(660px,94%)]" : "w-[min(320px,80%)]"}`} style={{ touchAction: "pan-y" }}>
               <div className="font-display text-3xl">Paused</div>
-              <div className="mt-3 grid gap-2">
+              <div className={beside ? "mt-3 grid grid-cols-2 items-start gap-4" : ""}>
+              <div className={`grid gap-2 ${beside ? "" : "mt-3"}`}>
                 <button type="button" onClick={resume} className="h-12 rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
                   Resume
                 </button>
@@ -226,8 +229,10 @@ export function GameScreen({ className = "", style: own, team, leaveNote, extra,
                     </button>
                   </div>
                 )}
-                {extra}
+                {!beside && extra}
                 {leaveNote && <p className="text-[13px] leading-snug text-muted-foreground">{leaveNote}</p>}
+              </div>
+              {beside && <div className="grid gap-3">{extra}</div>}
               </div>
             </div>
           </div>

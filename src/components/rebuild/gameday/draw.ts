@@ -488,7 +488,8 @@ export class Fx {
         this.tags.push({ id: wr, text: "SHOOK HIM", life: 1.1, plain: true });
         if (d) this.burst("turf", d.x, d.y, 8, turf, 5, 0.4);
       } else if (kind === "jumped" && d) this.tags.push({ id: cb, text: "SITTING ON IT", life: 1.1, plain: true });
-      else if (kind === "jam") this.tags.push({ id: wr, text: "JAMMED", life: 0.9, plain: true });
+      // (Receiver against corner has its own words for it: jam:<him>:<corner>:hit or :miss.)
+      else if (kind === "jam" && !cb) this.tags.push({ id: wr, text: "JAMMED", life: 0.9, plain: true });
     } else if (CALLOUT[event.split(":")[0] as string] !== undefined && sim.userOff !== null || (sim.solo !== null && CALLOUT[event.split(":")[0] as string] !== undefined)) {
       // Career: how the thing he just pressed went, over the man it happened to.
       const [kind = "", x = "", y = ""] = event.split(":");

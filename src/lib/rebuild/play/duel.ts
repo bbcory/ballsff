@@ -19,6 +19,8 @@ export type Flick = "left" | "right" | "up" | "down" | "tap";
 export type Grade = 2 | 1 | 0;
 
 export const DUEL = {
+  /** Beaten off the line he runs him down this much faster than his legs, until he is a step or two behind. */
+  chase: 1.28,
   /** At the line: the flick counts until here (seconds after the snap); up to `quick` it is a perfect one. */
   line: 0.85,
   quick: 0.42,
@@ -90,6 +92,18 @@ export const lineMore = (r: Player, d: Player) => Math.max(-0.12, Math.min(0.16,
 /** How long his hips stay where they are: the better he is, the less there is to read. */
 export const holdsFor = (d: Player, roll: number) => (DUEL.holds[0] + (DUEL.holds[1] - DUEL.holds[0]) * roll) * (1 - Math.max(-0.2, Math.min(0.3, (a(d, "man") - 78) * 0.012)));
 
+/** How the last few corners stood on him, newest first: never the same picture three times running, and what he has just seen comes less. */
+export function stands(press: number, stood: readonly Stance[], roll: number): Stance {
+  const all: [Stance, number][] = [[{ side: 0, up: false }, 1 - press], [{ side: 0, up: true }, press * 0.34], [{ side: -1, up: true }, press * 0.33], [{ side: 1, up: true }, press * 0.33]];
+  const w = all.map(([s, x]) => {
+    const was = stood.slice(0, 3).map((o) => o.side === s.side && o.up === s.up);
+    return was[0] && was[1] ? 0 : x * (was[0] ? 0.45 : 1) * (was[1] ? 0.7 : 1) * (was[2] ? 0.85 : 1);
+  });
+  let at = roll * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < all.length; i++) if ((at -= w[i]!) < 0) return { ...all[i]![0] };
+  return { ...all[0]![0] };
+}
+
 /** Which way he opens first: the side he stands on, unless the last two breaks went one way: then he is waiting for it. */
 export function opensTo(stance: Stance, seen: readonly Way[], roll: number): Way {
   const [x, y] = [seen[0], seen[1]];
@@ -118,4 +132,68 @@ export function theCatch(r: Player, room: number, edge: boolean, hands: Hands, t
   // He is on your back: only going up for it beats him.
   if (hands === 1) return { got: timing === 2 || (timing === 1 && roll < 0.62 + up), run: false };
   return { got: roll < (timing === 2 ? 0.45 : timing === 1 ? 0.3 : 0.12) + sure, run: false };
+}
+
+// ---------------------------------------------------------------- the corner's side (a person's): the receiver is the computer's
+
+/**
+ * Before the snap he picks his side (a flick; up = square, down = give ground). Then he answers what the receiver does:
+ *  - off the line: a flick the way he goes, as he goes, and he has both hands on him;
+ *  - on the way: his HEAD goes first, real or not. A real break and his HIPS sink a moment after. A flick that way on the real one and he is in his
+ *    pocket; on the fake he has bitten and the man is gone the other way; nothing at all on the real one and he is a step late.
+ *  - the ball: swat it, go for the pick, or hit him as it gets there. Right and in time, no dice.
+ */
+export const GUARD = {
+  /** The receiver goes off the line in here (seconds after the snap), and shows it this long before. */
+  off: [0.36, 0.62] as const,
+  lean: 0.2,
+  /** How close to it the hands have to come: perfect, good. */
+  hands: [0.11, 0.21] as const,
+  contact: 0.13,
+  /** Beaten at the line: nothing done, wrong side. */
+  late: 0.4,
+  wrong: 0.55,
+  /** Breaks: the first one comes in here, the next this long after. */
+  first: [0.95, 1.35] as const,
+  next: [0.6, 0.95] as const,
+  /** Head first; if it is real the hips follow this much later (a better route runner hides it longer); he breaks this long after the head. */
+  sink: 0.2,
+  goes: 0.52,
+  /** After he has gone, a flick still counts as good for this long. */
+  after: 0.12,
+  fakes: 0.45,
+  /** What it costs: too slow on a real one, bitten on a fake, the wrong way, a flick at nothing. */
+  slow: 0.55,
+  bit: 0.8,
+  lost: 0.9,
+  jumpy: 0.26,
+} as const;
+
+export interface Lean {
+  way: Way;
+  real: boolean;
+  /** When the head goes, when the hips sink (real only), when he breaks. */
+  at: number;
+  sinks: number;
+  goes: number;
+  answered: boolean;
+}
+export type GuardSays = "read" | "bit" | "wrong" | "jumpy";
+/** His flick, against what the receiver is showing. */
+export function atGuard(way: Way | 0, lean: Lean | null, t: number): { says: GuardSays; grade: Grade } {
+  if (!lean || lean.answered || t < lean.at || t > lean.goes + GUARD.after || way === 0) return { says: "jumpy", grade: 0 };
+  if (!lean.real) return { says: way === lean.way ? "bit" : "wrong", grade: 0 };
+  return way === lean.way ? { says: "read", grade: t <= lean.goes ? 2 : 1 } : { says: "wrong", grade: 0 };
+}
+
+/** 0 swat, 1 pick, 2 hit. */
+export type Play = 0 | 1 | 2;
+export type BallSays = "swat" | "pick" | "hit" | "caught" | "past";
+/** The ball gets there. `room` = how far he is from it. */
+export function theBall(d: Player, room: number, play: Play | null, timing: 2 | 1 | 0, roll: number): BallSays {
+  const more = Math.max(-0.12, Math.min(0.14, ((d.a.bsk ?? 70) - 76) * 0.008));
+  if (room >= OPEN || play === null || timing === 0) return play === null && room < TIGHT && roll < 0.42 + more ? "swat" : play === 1 && timing > 0 ? "past" : "caught";
+  if (play === 0) return room < TIGHT || timing === 2 ? "swat" : roll < 0.45 + more ? "swat" : "caught";
+  if (play === 1) return room < TIGHT && (timing === 2 || roll < 0.35 + more) ? "pick" : "past";
+  return timing === 2 && (room < TIGHT || roll < 0.6) ? "hit" : timing === 1 && room < TIGHT && roll < 0.55 + more ? "hit" : "caught";
 }

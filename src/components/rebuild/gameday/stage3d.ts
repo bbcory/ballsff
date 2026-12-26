@@ -419,6 +419,10 @@ export class Rig {
   private skeleton: THREE.Skeleton | null = null;
   /** The body he is drawn with; the thirteen joints above only say what he should be doing. */
   private ath: Athlete | null = null;
+  /** Which feet are down in the picture (athlete.ts); −1 = this body doesn't say. */
+  get feet() {
+    return this.ath?.feet ?? -1;
+  }
   private drive = new Drive();
   private vx = 0;
   private vy = 0;
@@ -3891,7 +3895,7 @@ export class Stage {
         if (!one && (!sim.targets.includes(e) || !sim.ents.some((d) => d.side === "d" && !d.role.startsWith("DL") && Math.hypot(d.x - e.x, d.y - e.y) < 5))) continue;
         const r = this.rigs.get(e.id);
         if (!r) continue;
-        const how = !one ? "free" : ev.startsWith("jam") ? "held" : "won";
+        const how = !one ? "free" : ev.startsWith("jam") && !ev.endsWith(":miss") ? "held" : "won";
         const id = release2(r.about(e), when(r), r.last["release"], how) ?? releaseMove(r.about(e), when(r), r.last["release"], how);
         r.last["release"] = id;
         if (how === "held") this.press(sim, e);
@@ -4182,6 +4186,11 @@ export class Stage {
     c.orbit = ease(c.orbit, want.orbit ?? 0, snap ? 1 : dt * 2.2);
     c.pan = ease(c.pan, want.pan ?? 0.55, snap ? 1 : dt * 3);
     c.lookUp = ease(c.lookUp, want.lookUp ?? 0, snap ? 1 : dt * 3);
+  }
+
+  /** Which of a man's feet are on the grass in the picture: 1 the right, 2 the left; −1 = it doesn't say (for the sound). */
+  feetOf(id: string | null): number {
+    return (id ? this.rigs.get(id)?.feet : undefined) ?? -1;
   }
 
   /** World (yards, height) → screen pixels. The third number is pixels per yard at that spot; the fourth is false when it's behind the camera. */
@@ -4593,7 +4602,8 @@ export class Stage {
     tv(0, 0x4aa3ff);
     if (o.toGo > 0 && sim.o.los + o.toGo < 100) tv(o.toGo, 0xffd21f);
     const pre = sim.phase === "pre";
-    if (pre && !onD && !o.plain) this.routes(sim);
+    // (Receiver against corner: nothing drawn over the two of them. He goes where he wins.)
+    if (pre && !onD && !o.plain && !sim.oo) this.routes(sim);
     const me = onD && sim.userDef ? sim.byId.get(sim.userDef) : undefined;
     if (me && (pre || sim.phase === "motion" || sim.phase === "live")) {
       // Your job on defense: the man you have, or the zone you own.
@@ -4781,7 +4791,7 @@ export class Stage {
     const pulse = 0.12 * Math.sin(clock * 8);
     if (sim.phase === "live" && sim.userOff === id && !sim.blocking) {
       // The called route from here on: a guide, not a rail.
-      const path = sim.guide(e);
+      const path = sim.oo ? [] : sim.guide(e);
       if (path.length > 1) {
         rb.path(path, 0.2, 0xffffff, 0.5, 0.7);
         const [a, b] = [path[path.length - 2] as [number, number], path[path.length - 1] as [number, number]];
