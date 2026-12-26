@@ -175,6 +175,8 @@ export const CHECK = {
   walk: 108,
   /** Steps of the exchange at the top (the picture of it hangs on the event; the man up top holds the ball in the game throughout). */
   give: 72,
+  /** Feet between the man up top and his defender during the exchange. */
+  apart: 6,
   /** How fast they come back to their spots, feet a second: a walk, a jog for a man with a long way to go. */
   pace: [8, 13],
 } as const;
@@ -206,7 +208,9 @@ function checkSpots(sim: HoopSim): { top: Ent; spots: [number, number][] } {
     const d = sim.ents[e.man];
     if (!d || d.side === e.side) continue;
     const r = rimDist(x, y) || 1;
-    spots[d.i] = [x + ((CT.rimX - x) / r) * 4, y + ((CT.rimY - y) / r) * 4];
+    // (The two at the top stand a step further apart than the others, so the ball can be seen going between them.)
+    const gap = e === top ? CHECK.apart : 4;
+    spots[d.i] = [x + ((CT.rimX - x) / r) * gap, y + ((CT.rimY - y) / r) * gap];
   }
   return { top, spots };
 }
