@@ -14,6 +14,7 @@ import { askConfirm } from "@/components/confirm-host";
 import { haptic } from "@/lib/haptics";
 import { Bar, Chips } from "./bits";
 import { SkillSliders } from "./builder";
+import { isIdle } from "@/lib/career/open";
 import { NextButton, TakeoverStep } from "./open-maker";
 import { AbilityPicker, OpenAbilities, PieView } from "./pie";
 import { BadgeBoard } from "./badge-board";
@@ -173,7 +174,7 @@ function Skills({ kit, p, put, onBack }: { kit: Kit; p: CareerPlayer; put: (p: C
       )}
       <Chips label="Group" value={g} options={t.groups.map((x) => ({ v: x.k, label: x.name }))} onPick={setG} />
       <ul className="rx-panel rx-rows mt-3">
-        {[...group.attrs, ...(g === t.groups[0]!.k ? Object.keys(p.now).filter((k) => !attrsOf(t).includes(k)) : [])].map((k) => {
+        {[...group.attrs.filter((k) => !(p.open && isIdle(t, k))), ...(g === t.groups[0]!.k ? Object.keys(p.now).filter((k) => !attrsOf(t).includes(k)) : [])].map((k) => {
           const now = p.now[k] ?? 0;
           const ceil = p.ceil[k] ?? 0;
           const can = !t.attrName[k] ? false : raise ? raisedTo(t, p, k) > ceil : p.points > 0 && now < ceil;

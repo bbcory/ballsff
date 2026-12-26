@@ -5,7 +5,7 @@
 import type { AnimSet, BadgeDef, Build, BuilderTable, CareerPos, EngineKit, Ratings } from "./contract";
 import { RARITIES } from "./contract";
 import { canHave } from "./math";
-import { BOTTOM, onePoint, openMax, openSet, pointsLeft, tapUp } from "./open";
+import { BOTTOM, forIdle, isIdle, onePoint, openMax, openSet, pointsLeft, tapUp } from "./open";
 
 /** What each rating does in a game, in a few plain words. */
 const DOES: Record<string, string> = {
@@ -35,6 +35,8 @@ export interface Mark {
 }
 type Parts = Pick<EngineKit, "badges" | "anims">;
 const short = (r: Ratings, need: Ratings, but: string) => Object.fromEntries(Object.entries(need).filter(([k, v]) => k !== but && (r[k] ?? 0) < v));
+/** Only what he can do something about. */
+const must = (t: BuilderTable, also: Ratings) => Object.fromEntries(Object.entries(also).filter(([k]) => !isIdle(t, k)));
 const fits = (b: Build["body"], n: BadgeDef["tiers"][number]["body"]) => !n || (b.ht >= (n.minHt ?? 0) && b.ht <= (n.maxHt ?? 999) && b.wt >= (n.minWt ?? 0) && b.wt <= (n.maxWt ?? 999) && b.arm >= (n.minArm ?? 0));
 const forPos = (a: AnimSet, pos: CareerPos) => {
   const only = (a as AnimSet & { positions?: string[] }).positions;
@@ -43,8 +45,8 @@ const forPos = (a: AnimSet, pos: CareerPos) => {
 /** Everything on this rating's slider that his body can have. */
 export function marksOf(t: BuilderTable, kit: Parts, b: Build, k: string): Mark[] {
   const out: Mark[] = [];
-  for (const d of kit.badges) if (d.kind === "skill" && canHave(d, b)) d.tiers.forEach((x, i) => x.need[k] && fits(b.body, x.body) && out.push({ at: x.need[k]!, tier: i + 1, label: `${RARITIES[i]} ${d.name}`, also: short(b.ceil, x.need, k) }));
-  for (const a of kit.anims) if (!a.free && a.need[k] && forPos(a, b.pos) && fits(b.body, a.body)) out.push({ at: a.need[k]!, tier: 0, label: a.name, also: short(b.ceil, a.need, k) });
+  for (const d of kit.badges) if (d.kind === "skill" && canHave(d, b)) d.tiers.forEach((x, i) => x.need[k] && fits(b.body, x.body) && out.push({ at: x.need[k]!, tier: i + 1, label: `${RARITIES[i]} ${d.name}`, also: must(t, short(b.ceil, x.need, k)) }));
+  for (const a of kit.anims) if (!a.free && a.need[k] && forPos(a, b.pos) && fits(b.body, a.body)) out.push({ at: a.need[k]!, tier: 0, label: a.name, also: must(t, short(b.ceil, a.need, k)) });
   return out.sort((x, y) => x.at - y.at || Object.keys(x.also).length - Object.keys(y.also).length);
 }
 /** The next thing up. One that only waits for this rating comes before one that needs something else too. */
@@ -87,7 +89,7 @@ export interface MoveSlot {
 export function moveSlots(t: BuilderTable, kit: Parts, b: Build, young?: Ratings): MoveSlot[] {
   const by = new Map<string, MoveSlot>();
   for (const a of kit.anims) {
-    if (!forPos(a, b.pos) || !fits(b.body, a.body)) continue;
+    if (!forPos(a, b.pos) || !fits(b.body, a.body) || forIdle(t, a.need)) continue;
     const s = by.get(a.slot) ?? { slot: a.slot, name: a.slotName, looks: true, moves: [] };
     by.set(a.slot, s);
     const miss = short(b.ceil, a.need, "");
