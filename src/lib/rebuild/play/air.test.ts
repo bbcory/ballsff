@@ -42,6 +42,17 @@ describe("free football: the ball in the air", () => {
     expect(drop(0).held).toBeNull();
     expect(drop(null).held).toBeNull();
   });
+  it("every jump ends in one word: how good the snap was, or that there was nothing", () => {
+    expect(drop(0.36).events.some((e) => e === "hands:a:snap:2")).toBe(true);
+    const w = newAir([newMan(body("a", "o"))]);
+    leap(w, w.men[0]!, "jump");
+    for (let i = 0; i < 60; i++) stepAir(w);
+    expect(w.events).toEqual(["up:a:jump", "hands:a:nothing", "land:a:clean"]);
+  });
+  it("from a standstill he gets less high than on the run", () => {
+    const top = (vy: number) => { const m = newMan(body("a", "o")), w = newAir([m]); m.vy = vy; leap(w, m, "jump"); return m.leap!.top; };
+    expect(top(0) / top(8)).toBeCloseTo(LEAP.still, 2);
+  });
   it("two men up for it: the better timed one has it, on either side", () => {
     const two = () => [newMan(body("a", "o", 20, 0)), newMan(body("b", "d", 20.8, 0.2))];
     expect(drop(0.35, two(), 0.02).held).toBe("a");
@@ -54,6 +65,16 @@ describe("free football: the ball in the air", () => {
       for (let i = 0; i < 60; i++) stepAir(w);
       expect(Math.hypot(m.vx - x * m.top, m.vy - y * m.top)).toBeLessThan(0.2);
     }
+  });
+  it("the ground has an end: he stops there and can turn round", () => {
+    const m = newMan(body("a", "o")), w = newAir([m], { left: 0, right: 40, far: 30 });
+    m.stick = [0.7, 0.7];
+    for (let i = 0; i < 600; i++) stepAir(w);
+    expect([m.x, m.y]).toEqual([39.6, 29.6]);
+    expect([m.vx, m.vy].every((v) => v < 1)).toBe(true);
+    m.stick = [0, -1];
+    for (let i = 0; i < 60; i++) stepAir(w);
+    expect(m.y).toBeLessThan(26);
   });
   it("the same presses give the same ball, and every throw comes to an end", () => {
     const save = newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")) as RebuildPack, 6, 0, 3), L = [6, 20].map((t) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t)));
