@@ -165,6 +165,13 @@ export class AirPractice extends PlaySim {
     [this.qb.pose, this.qb.dir] = ["throw", Math.atan2(to.x - this.qb.x, to.y - this.qb.y)];
     this.events.push("throw:touch");
   }
+  /** How hard the computer's receiver runs, and how late he looks for the ball: a beginner's one takes it a little easier. */
+  private get effort() {
+    return 0.84 + 0.16 * this.level;
+  }
+  private get effortless() {
+    return 0.25 * (1 - this.level);
+  }
   /** Gets under it and goes up for it. */
   private plays(m: Man, off: number) {
     const w = this.free, b = w.ball!, high = m.tall * 1.3, s = Math.max(0.02, fallsTo(b, Math.min(high, Math.max(0.6, b.aim.z))) ?? 0.02);
@@ -179,9 +186,12 @@ export class AirPractice extends PlaySim {
   private runs(m: Man) {
     const w = this.free;
     if (w.held || w.dead) return void (m.stick = w.held === m.id ? [0, 1] : [0, 0]);
-    if (w.ball && this.t - this.gone > 0.3) return this.plays(m, 0);
+    if (w.ball && this.t - this.gone > 0.3 + this.effortless) {
+      this.plays(m, 0);
+      return void (m.leap || (m.stick = [m.stick[0] * this.effort, m.stick[1] * this.effort]));
+    }
     const leg = [...this.route].reverse().find((r) => this.t >= r.at)!;
-    m.stick = [Math.sin(leg.way), Math.cos(leg.way)];
+    m.stick = [Math.sin(leg.way) * this.effort, Math.cos(leg.way) * this.effort];
   }
   private covers(m: Man) {
     const w = this.free, r = this.wr;
