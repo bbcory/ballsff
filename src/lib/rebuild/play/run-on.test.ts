@@ -4,7 +4,7 @@ import { setParkField } from "../../park/field";
 import { L, one, play } from "../../../../scripts/air/feel";
 import { duel, share, type Duel } from "../../../../scripts/air/run-on";
 import { AirPractice, practiceLos, RUNS } from "./air-practice";
-import { TIMED } from "./feel";
+import { type Feel, TIMED } from "./feel";
 
 afterEach(() => setParkField(null));
 describe("the catch is his own, and he runs on with it (B and C)", () => {
@@ -17,8 +17,8 @@ describe("the catch is his own, and he runs on with it (B and C)", () => {
       expect(share(straight!.filter((d) => !d.moss), td), f).toBeLessThan(0.22);
       expect(share(straight!, td), f).toBeLessThan(0.4);
       expect(share(cut!, td), f).toBeGreaterThan(0.28);
-      // (Counted over all levels: 56 in B, 62 in C.)
-      expect(share(cut!, td), f).toBeLessThan(0.75);
+      // (Counted over all levels: 68 in B, 76 in C, lying corners included.)
+      expect(share(cut!, td), f).toBeLessThan(0.85);
       expect(share(all!, td), f).toBeGreaterThan(share(cut!, td));
       // (Brought down or over the line both stand still, that is how it is drawn; and nobody is ever put somewhere else.)
       expect(Math.max(...all!.map((d) => d.still)), f).toBeLessThan(0.01);
@@ -112,10 +112,14 @@ describe("the catch is his own, and he runs on with it (B and C)", () => {
       expect(far[far.length >> 1], f).toBeLessThan(28);
     }
   });
-  it("a quick hand never gets less for its cut than a slower one, and there is time for a person's hand in every lunge", () => {
+  it("a cut is worth about the same from the first moment a person can answer the lunge until shortly before he has him: too early is wasted, too late is too late", () => {
+    const at = (f: Feel, t: number) => share([0.2, 0.5, 0.9].flatMap((l) => duel(f, l, "good", "good", 90, "covered", { at: t, sd: 0.004 })).filter((d) => d.run && d.run.over !== "down" && !d.moss), (d) => d.run!.over === "touchdown");
     for (const f of ["B", "C"] as const) {
-      const [good, quick] = (["good", "quick"] as const).map((c) => share([0.3, 0.7].flatMap((l) => duel(f, l, "good", c, 160)).filter((d) => d.run && d.run.over !== "down" && !d.moss), (d) => d.run!.over === "touchdown"));
-      expect(quick, f).toBeGreaterThan(good! - 0.05);
+      expect(at(f, 0.05), f).toBeLessThan(0.25);
+      const good = [0.13, 0.2, 0.27, 0.34].map((t) => at(f, t));
+      expect(Math.min(...good), f).toBeGreaterThan(0.5);
+      expect(Math.max(...good), f).toBeLessThan(0.9);
+      expect(at(f, 0.47), f).toBeLessThan(0.2);
     }
     for (const t of RUNS.lunge.tells) expect(t).toBeGreaterThanOrEqual(0.3);
   });
