@@ -867,8 +867,8 @@ function reach(upper: THREE.Object3D, lower: THREE.Object3D, t: THREE.Vector3, p
 }
 
 /** (Career adds the chosen celebrations: shrug, quiet, point, salute, rock.) */
-export type Bit = "pass" | "cheer" | "three" | "slam" | "sad" | "clap" | "reach" | "swat" | "what" | "shrug" | "quiet" | "point" | "salute" | "rock" | "wall" | "stop" | "lane" | "pick" | "show" | "blocked" | "dive";
-const BIT_T: Record<Bit, number> = { pass: 0.42, cheer: 1.5, three: 1.9, slam: 1.7, sad: 1.6, clap: 1.1, reach: 0.3, swat: 0.45, what: 1.5, shrug: 1.7, quiet: 1.9, point: 1.5, salute: 1.6, rock: 2, wall: 0.4, stop: 0.75, lane: 0.4, pick: 0.45, show: 0.3, blocked: 0.7, dive: 0.95 };
+export type Bit = "pass" | "cheer" | "three" | "slam" | "sad" | "clap" | "reach" | "swat" | "what" | "shrug" | "quiet" | "point" | "salute" | "rock" | "wall" | "stop" | "lane" | "pick" | "show" | "blocked" | "dive" | "bump" | "open";
+const BIT_T: Record<Bit, number> = { bump: 0.5, open: 0.6, pass: 0.42, cheer: 1.5, three: 1.9, slam: 1.7, sad: 1.6, clap: 1.1, reach: 0.3, swat: 0.45, what: 1.5, shrug: 1.7, quiet: 1.9, point: 1.5, salute: 1.6, rock: 2, wall: 0.4, stop: 0.75, lane: 0.4, pick: 0.45, show: 0.3, blocked: 0.7, dive: 0.95 };
 
 /**
  * The jump shot, the way it is coached, for a man whose shooting side is +x (mirrored for the rest). Each row is a
@@ -3233,6 +3233,15 @@ export class Rig {
       const T = b.k === "wall" ? 23 / 30 : clamp(((e.dash?.[2] ?? 9) / 60) * (19 / 6), 0.5, 1.1);
       ath.play(ready<Move>(m.id, "nba"), T, { in: 0.05, out: 0.2, mirror: m.mirror });
       this.wasStun = Math.max(this.wasStun, e.stun, 40);
+    }
+
+    // Run into, and still in front of him; or by him: his hips open that way and he runs. (His legs go on doing what they do: he is on the move either way.)
+    if ((b?.k === "bump" || b?.k === "open") && b.at && b.t < 0.05 && !/^x_(bump|brush|brace|open)/.test(on ?? "") && !cx.has && e.stun <= 0 && e.jump <= 0 && arcadeMoves()) {
+      if (b.k === "bump") {
+        const m = b.st === "hard" ? "x_brace" : b.st === "left" || b.st === "right" ? "x_brush" : "x_bump";
+        ath.play(ready<Move>(m, "nba"), (infoOf(ready<Move>(m, "nba")).n - 1) / 30, { in: 0.05, out: 0.16, top: true, mirror: b.st === "right" });
+      }
+      else ath.play(ready<Move>("x_open", "nba"), 17 / 30, { in: 0.06, out: 0.16, top: true, mirror: way(b.at) < 0 });
     }
 
     // Beaten by the move.
