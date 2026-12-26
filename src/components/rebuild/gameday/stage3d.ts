@@ -1816,6 +1816,7 @@ export class Rig {
     if (tb || ath.tip[0] || ath.tip[1]) for (const [i, x] of [lean, round].entries()) ath.tip[i] = Math.abs(ath.tip[i]! - x) < 0.002 ? x : ath.tip[i]! + (x - ath.tip[i]!) * soon;
     ath.finish(d, o.dt, this.freshBody);
     if (this.up > 0) (ath.lift = soles), (ath.grounded = false);
+    ath.seams = this.airy;
     // (Free football. What the rules lift him by and what the drawing rises by come together: no body goes up or down faster than this.)
     if (this.airy) {
       const hip = ath.bones[0]!, y = hip.position.y, most = 9.4 * Math.max(o.dt, 1 / 120);

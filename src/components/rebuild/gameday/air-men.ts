@@ -73,7 +73,7 @@ export function jumpFor(speed: number, off: number, nth: number, /** Where the b
   if (a > 0.75) return { id: "auSide", flip: off > 0 };
   // Straight on: turned to one that comes from behind him, over to one beside him; the rest take turns.
   // (He is brought a good way to it: only one that is still behind him then needs the turn.)
-  if (at && (at.ahead < -0.16 || (at.ahead < -0.04 && nth % 3 === 0))) return { id: "auTurn", flip: Math.abs(at.right) > 0.05 ? at.right > 0 : nth % 2 === 1 };
+  if (at && at.ahead < -0.04 && (nth % 2 === 0 || at.ahead < -0.3)) return { id: "auTurn", flip: Math.abs(at.right) > 0.05 ? at.right > 0 : nth % 2 === 1 };
   if (at && Math.abs(at.right) > 0.2) return { id: "auLean", flip: at.right > 0 };
   return { id: (["auRun2", "auRun", "auHang"] as const)[nth % 3]!, flip: (nth >> 1) % 2 === 1 };
 }

@@ -60,7 +60,7 @@ export class DiveShow {
     this.face = facing(this.d, flip, way);
   }
   begin(r: DiveRig, out: boolean) {
-    r.show(this.id, { flip: this.flip, in: out ? 0.08 : 0.05, out: 0.2, hold: true });
+    r.show(this.id, { flip: this.flip, in: 0.08, out: 0.2, hold: true });
     r.seek?.(0);
   }
   /** Once a picture. False: it is over, or something else has him. */
