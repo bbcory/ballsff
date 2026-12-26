@@ -283,7 +283,7 @@ function wear(gear: GearPick, level: Level): Street | null {
     hat: hats,
     also: bare ? { wrist: gear["clWrist"] ?? "none", wristC: gear["clWristC"] ?? "" } : undefined,
     print: bare && gear["clNum"] === "yes" ? { body: hexOf(gear["clTopA"], "#2b2f38"), ink: hexOf(gear["clTopB"], "#e8e4da") } : undefined,
-    keep: (x, y, z, sock) => (legs && y > sock - 0.012 && y < 0.405 && Math.abs(x) < 0.2) || (bare ? (Math.abs(x) < 0.1 && y > 0.872) || (Math.abs(x) < 0.07 && y > 0.815) || (Math.abs(x) > 0.15 && y > 0.46 && downArm(x, y, z) > 0.08) : false) || (Math.abs(x) < 0.1 && y > 0.872) || (Math.abs(x) < 0.058 && y > 0.838) || (y < 0.75 && Math.abs(x) > 0.2 && downArm(x, y, z) > 0.3),
+    keep: (x, y, z, sock) => (legs && y > sock - 0.012 && y < 0.35 && Math.abs(x) < 0.2) || (bare ? (Math.abs(x) < 0.1 && y > 0.872) || (Math.abs(x) < 0.07 && y > 0.815) || (Math.abs(x) > 0.15 && y > 0.46 && downArm(x, y, z) > 0.08) : false) || (Math.abs(x) < 0.1 && y > 0.872) || (Math.abs(x) < 0.058 && y > 0.838) || (y < 0.75 && Math.abs(x) > 0.2 && downArm(x, y, z) > 0.3),
     dress({ g, part, fit, socks, skull, level }) {
       part(fit(top), bare ? KINDS.tee : KINDS.top);
       part(fit(low), legs ? KINDS.shorts : KINDS.low);
