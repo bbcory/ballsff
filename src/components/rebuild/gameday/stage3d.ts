@@ -769,17 +769,20 @@ export class Rig {
   get lying() {
     return !!this.own && /^(tk|ko(?!U|Flex|Stare)|sack|dive|slide|bxDown|pnCake|ctDive|ctSlide)/.test(this.own.id) && this.ath!.holdsOn;
   }
-  /** Up off the grass from wherever and however he is lying. */
-  rise(quick: boolean, e: Ent, speed = 1, /** Off his back after a knockout: straight up, or in his own time. */ after?: "koUpPop" | "koUpSlow", /** Face down, and glad of what he did. */ glad = false) {
-    if (!this.ath) return;
-    const hips = this.ath.bones[0]!;
+  /** How he is lying: face down or not, where his hips are (sim yards), and which way he gets up. */
+  lies() {
+    const hips = this.ath!.bones[0]!;
     hips.getWorldPosition(_b1);
     hips.getWorldQuaternion(_bq);
     _b2.set(0, 1, 0).applyQuaternion(_bq);
     const face = _b3.set(0, 0, 1).applyQuaternion(_bq).y < 0.15;
     const k = face ? 1 : -1;
-    const heading = Math.hypot(_b2.x, _b2.z) > 0.2 ? Math.atan2(_b2.x * k, -_b2.z * k) : this.face;
-    const [x, y] = [_b1.x + HALF, -_b1.z];
+    return { face, x: _b1.x + HALF, y: -_b1.z, heading: Math.hypot(_b2.x, _b2.z) > 0.2 ? Math.atan2(_b2.x * k, -_b2.z * k) : this.face };
+  }
+  /** Up off the grass from wherever and however he is lying. */
+  rise(quick: boolean, e: Ent, speed = 1, /** Off his back after a knockout: straight up, or in his own time. */ after?: "koUpPop" | "koUpSlow" | "afUp", /** Face down, and glad of what he did. */ glad = false) {
+    if (!this.ath) return;
+    const { face, x, y, heading } = this.lies();
     // From here on this is where he is.
     this.coast = { x: x - e.x - this.nx, y: y - e.y - this.ny, vx: 0, vy: 0, face: heading };
     [this.px, this.py] = [x - this.nx, y - this.ny];
@@ -2973,11 +2976,12 @@ export class Stage {
             // (A sack or a big hit that ended it for next to nothing: he has something to say about it before he is up.)
             const glad = /^(sack|tkHit|tkSide3|tkFront2|tkDrive|tkToss).*b$/.test(r.doing) && e.side === "d" && !!sim.result && !sim.result.td && (sim.result.yards ?? 9) < 4 && hash(m.seed, n) < 0.6;
             // (In this one he never went down himself: nothing to get up from.)
-            if (r.doing === "tkHitb") {
-              if (glad) r.show(koPride(m.seed, n), { in: 0.25, out: 0.35 });
+            if (r.doing === "tkHitb" || r.doing === "tkTossb") {
+              if (glad) r.show(hash(m.seed, n + 5) < 0.65 && ready("afOver", "nfl") === "afOver" ? "afOver" : koPride(m.seed, n), { in: 0.25, out: 0.35 });
               else r.quit();
               return;
             }
+            if (!won && this.pulled(sim, e, r)) return;
             r.rise(won || r.doing.startsWith("slide"), e, 1, undefined, glad);
           }
           return;
@@ -3022,7 +3026,9 @@ export class Stage {
         const near = Math.abs(e.x - bx) < 3.4 && e.y < by + 2;
         r.back = { x: near ? bx + out * (3.6 + (m.seed % 7) / 5) : e.x + (dx / d) * 1.1, y: e.y + (dy / d) * 1.1 - (near ? 0.4 : 0), lx: bx, ly: by };
         r.apart = true;
-        if (foe && m.seed % 3) r.show("blPunch", { top: true, in: 0.06, out: 0.2, speed: 1.2 });
+        // (Every other one has something to ask about it.)
+        if (foe && m.seed % 2 && ready("afOff", "nfl") === "afOff") r.amble = r.show("afOff", { top: true, in: 0.1, out: 0.3 });
+        else if (foe && m.seed % 3) r.show("blPunch", { top: true, in: 0.06, out: 0.2, speed: 1.2 });
         return;
       }
       if (arcadeFootball()) {
@@ -3155,16 +3161,20 @@ export class Stage {
     if (leg && r.back !== leg) r.back = leg;
     if (leg && leg.way && !r.said && !r.doing && this.over - r.lapAt > (leg.when ?? 0)) {
       r.said = true;
-      if (r.show(leg.way, { top: true, in: 0.22, out: 0.35, flip: (m.seed & 1) === 1 && leg.way === "gsPoint" })) r.amble = true;
+      if (r.show(leg.way, { top: true, in: 0.22, out: 0.35, flip: leg.way === "afYap" ? turn(r.heading, Math.atan2(leg.lx - r.spot[0], leg.ly - r.spot[1])) > 0 : (m.seed & 1) === 1 && leg.way === "gsPoint" })) r.amble = true;
     }
     const there = !!leg && Math.hypot(r.spot[0] - leg.x, r.spot[1] - leg.y) < 0.5;
     if (leg && (there || this.over - r.lapAt > 6)) {
       if (r.doing && r.lap < legs.length - 1) r.quit();
       // (Nobody slaps a hand that isn't there: the man he came to is busy, or has gone. He claps for him, walking on.)
       const him = this.ways!.made ? this.rigs.get(this.ways!.made) : undefined;
-      const free = leg.there !== "clHighFive" || (!!him && !him.doing && Math.hypot(him.spot[0] - r.spot[0], him.spot[1] - r.spot[1]) < 2);
+      const pat = leg.there === "afPat" && !!him && Math.hypot(him.spot[0] - r.spot[0], him.spot[1] - r.spot[1]) < 2.4;
+      const free = (leg.there !== "clHighFive" && leg.there !== "afPat") || pat || (!!him && !him.doing && Math.hypot(him.spot[0] - r.spot[0], him.spot[1] - r.spot[1]) < 2);
       if (there && leg.there && !free) {
         if (r.show("gsClap", { top: true, in: 0.2, out: 0.35 })) r.amble = true;
+      } else if (there && pat) {
+        // (Whatever the man is busy with, and without stopping for it.)
+        if (r.show("afPat", { top: true, in: 0.2, out: 0.3, flip: turn(r.heading, Math.atan2(him!.spot[0] - r.spot[0], him!.spot[1] - r.spot[1])) > 0 })) r.amble = true;
       } else if (there && leg.there && !r.going && !r.doing) r.show(leg.there, { in: 0.2, out: 0.3 });
       else if (there && leg.there && r.going) return;
       [r.lap, r.lapAt, r.said] = [r.lap + 1, this.over, false];
@@ -3186,6 +3196,34 @@ export class Stage {
       }
       r.held = { id: r.was && /^id/.test(r.was.id) ? r.was.id : id, flip: (m.seed & 2) === 0 };
     }
+  }
+  /** On his back, and one of his own is coming to pull him up: he waits for him, and up they go together (pk_after.py). Nobody lies there while a
+   *  man stands over him telling him about it, either. True = he stays where he is for now. */
+  private pulled(sim: PlaySim, e: Ent, r: Rig): boolean {
+    if (this.over > 4.4) return false;
+    for (const x of sim.ents) {
+      const o = x.side !== e.side ? this.rigs.get(x.id) : undefined;
+      if (o?.doing === "afOver" && o.through < 0.75 && Math.hypot(o.spot[0] - r.spot[0], o.spot[1] - r.spot[1]) < 4) return true;
+    }
+    if (ready("afUp", "nfl") !== "afUp" || sim.result?.td || !this.ways) return false;
+    const by = sim.ents.find((x) => { const o = this.rigs.get(x.id); return o && this.ways!.plan.get(x.id)?.[o.lap]?.help === e.id; });
+    const h = by && this.rigs.get(by.id);
+    if (!by || !h?.real || (h.doing && !h.amble)) return false;
+    const at = r.lies();
+    if (at.face) return false;
+    // (At his feet, as far off as the two of them reach.)
+    const far = 0.36 * r.tall + 0.48 * h.tall;
+    const [x, y] = [at.x + Math.sin(at.heading) * far, at.y + Math.cos(at.heading) * far];
+    const off = Math.hypot(h.spot[0] - x, h.spot[1] - y);
+    if (off > 9) return false;
+    const leg = this.ways.plan.get(by.id)![h.lap]!;
+    [leg.x, leg.y, leg.lx, leg.ly, leg.pace] = [x, y, at.x, at.y, 4.4];
+    delete leg.there;
+    if (off > 0.45) return true;
+    [h.lap, h.lapAt, h.said] = [h.lap + 1, this.over, false];
+    h.show("afHelp", { in: 0.24, out: 0.35, ground: { x, y, face: at.heading + Math.PI } });
+    r.rise(false, e, 1, "afUp");
+    return true;
   }
   /** Nobody walks through anybody on his way (arcade, after the whistle). */
   private room(sim: PlaySim) {

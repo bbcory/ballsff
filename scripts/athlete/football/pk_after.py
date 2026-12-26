@@ -10,6 +10,22 @@ UPR = dict(STAND, h=(0, 0.468, 0), p=(0.18, ANK, 0.05, 0, 0.35), n=(0.18, ANK, -
 AWAY = 0.84
 
 
+def strolls(n, keys, **k):
+    """The keys, on a man who is walking (what his legs do is only seen by itself: in a game they are his own)."""
+    plan = [(s, 16 * i + o, 16 * i + o + 10, 0.10, 0.03) for i in range(-1, n // 16 + 2) for s, o in (("p", -4), ("n", 4))]
+    keys = [(f, {a: b for a, b in p.items() if a not in ("p", "n")}) for f, p in keys]
+    m = act(n, keys, vel=([(0, 0.72), (n - 1, 0.72)], 0.0), plan=sorted(plan, key=lambda x: x[1]), lift=0.06, **k)
+    # (And his shoulders and arms go with it, whatever he is doing with them.)
+    w = 2 * np.pi * (np.arange(n) - 4) / 32
+    a = np.sin(w)
+    m.h[:, 0] += 0.012 * a
+    m.h[:, 1] += 0.007 * np.cos(2 * w)
+    m.legs(0.16, 0.992)
+    for b, ax, by in (("spine", Y, 0.07), ("chest", Y, 0.06), ("armp", X, 0.09), ("armn", X, -0.09), ("forep", X, 0.07), ("foren", X, -0.07)):
+        m.q[:, I(b)] = mul(axis(ax, a * by), m.q[:, I(b)])
+    return m
+
+
 def one(like, name, **kind):
     def add(f):
         f.__dict__.update(kind)
@@ -21,21 +37,21 @@ def one(like, name, **kind):
 # ── pulled up: two moves, started together. Where their right hands meet is one place, for both ─────────────────────────
 N_UP = 46
 MEET = [(0, (0.0, 0.38, 0.28)), (11, (0.0, 0.40, 0.29)), (15, (0.0, 0.46, 0.36)), (24, (0.0, 0.64, 0.58)), (31, (0.0, 0.70, 0.58)), (N_UP - 1, (0.0, 0.70, 0.58))]
-HOLD_ = [(0, 0), (3, 0), (9, 1), (31, 1), (37, 0), (N_UP - 1, 0)]
+HOLD_ = [(0, 0), (2, 0), (12, 1), (30, 1), (41, 0), (N_UP - 1, 0)]
 
 
 @one("upBack", "Pulled up off his back by a team mate", ground=True)
 def afUp():
     n = N_UP
     m = act(n, [(0, dict(STAND, h=(0, 0.09, 0), t=(-1.45, 0, 0), b=(0.10, 0, 0), p=(0.15, 0.06, 0.44, 0, 0.3), n=(0.15, 0.06, 0.42, 0, 0.3), l=(0.33, 0.60, 0.05), r=(0.33, 0.60, 0.05), eye=(0, 2, 1))),
-                (9, dict(e="io", h=(0, 0.11, 0.02), t=(-0.42, 0, 0.12), b=(0.36, 0, 0.12), p=(0.18, ANK, 0.36, 0, 0.3), n=(0.18, ANK, 0.33, 0, 0.3), l=(0.34, 0.52, -0.06), lf=(0.2, -0.4, 0.8), eye=(0, 0.9, 2))),
+                (9, dict(e="io", h=(0, 0.11, 0.02), t=(-0.50, 0, 0.12), b=(0.38, 0, 0.12), p=(0.18, ANK, 0.36, 0, 0.3), n=(0.18, ANK, 0.33, 0, 0.3), l=(0.34, 0.52, -0.06), lf=(0.2, -0.4, 0.8), eye=(0, 0.9, 2))),
                 (15, dict(e="io", h=(0, 0.15, 0.09), t=(0.02, 0, 0.10), b=(0.32, 0, 0.08), l=(0.33, 0.62, 0.10))), (24, dict(e="io", h=(0, 0.37, 0.28), t=(0.34, 0, 0), b=(0.14, 0, 0), l=(0.33, 0.66, 0.20))),
                 (32, dict(e="io", h=(0, 0.468, 0.33), t=(0.10, 0, 0), b=(0.03, 0, 0), l=(0.31, 0.60, 0.12), eye=(0, 0.95, 2))), (n - 1, dict(STAND, e="io", h=(0, 0.468, 0.32), p=(0.18, ANK, 0.36, 0, 0.3), n=(0.18, ANK, 0.33, 0, 0.3)))], tight=1.0)
     m.hand("n", MEET, [(0, (0.1, 0.35, 0.9))], [(0, (0.9, 0, 0.1))], [(0, (-0.7, -0.6, -0.2))], HOLD_)
     return m.out()
 
 
-@one("clLowFive", "Pulls a team mate up off his back, and pats him on the shoulder", ground=True)
+@one("gsClap", "Pulls a team mate up off his back, and pats him on the shoulder", ground=True)
 def afHelp():
     n = N_UP
     # (Seen from himself: the other man is AWAY in front of him, facing him.)
@@ -62,7 +78,7 @@ def afOver():
 @one("idHips", "Beaten: walks off with his head down, a hand to his helmet, and shakes it", walk=True)
 def afHang():
     hd = dict(h=(0, 0.455, -0.01), t=(0.30, 0, 0), b=(0.22, 0, 0), eye=(0, 0.15, 1.2))
-    return act(74, [(0, UPR), (10, dict(hd, e="io")), (18, dict(e="io", r=(0.13, 1.00, 0.17), rf=(-0.5, 0.75, -0.2), rp=(-0.6, -0.1, -0.7), re=(0.9, 0.1, 0.4))), (27, dict(e="io", b=(0.24, 0, 0.12), eye=(0.45, 0.15, 1.1))), (34, dict(e="io", b=(0.24, 0, -0.12), eye=(-0.45, 0.15, 1.1))), (41, dict(e="io", b=(0.24, 0, 0.10), eye=(0.35, 0.15, 1.1))),
+    return strolls(74, [(0, UPR), (10, dict(hd, e="io")), (18, dict(e="io", r=(0.13, 1.00, 0.17), rf=(-0.5, 0.75, -0.2), rp=(-0.6, -0.1, -0.7), re=(0.9, 0.1, 0.4))), (27, dict(e="io", b=(0.24, 0, 0.12), eye=(0.45, 0.15, 1.1))), (34, dict(e="io", b=(0.24, 0, -0.12), eye=(-0.45, 0.15, 1.1))), (41, dict(e="io", b=(0.24, 0, 0.10), eye=(0.35, 0.15, 1.1))),
                     (50, dict(e="io", b=(0.22, 0, 0), eye=(0, 0.15, 1.2), r=(0.29, 0.60, 0.12), rf=(0.2, -0.7, 0.6), rp=(-0.9, -0.3, 0), re=(1, 0.1, -0.5))), (62, dict(e="io", t=(0.26, 0, 0), b=(0.16, 0, 0), eye=(0, 0.45, 2))), (73, dict(UPR, e="io"))], tight=0.8).out()
 
 
@@ -70,7 +86,7 @@ def afHang():
 def afYap():
     back = dict(h=(0, 0.468, 0), t=(0.08, 0, 0.45), b=(-0.02, 0.04, 0.50), eye=(3.0, 0.95, -0.6))
     yap = lambda o: dict(e="io", l=(0.36, 0.84 + 0.03 * o, 0.12), lf=(0.6, 0.55 + 0.35 * o, 0.45 - 0.2 * o), lp=(0.2, -0.75 + 0.3 * o, 0.6), le=(0.5, -0.8, -0.2))
-    return act(66, [(0, UPR), (9, dict(back, e="io", r=(0.07, 0.79, 0.21), rf=(-0.6, 0.6, 0.1), rp=(-0.1, 0.1, -0.95), re=(1, -0.1, 0.1))), (14, dict(e="io", r=(0.07, 0.81, 0.24))), (18, dict(e="io", r=(0.07, 0.79, 0.21))), (25, {**yap(0), "r": (0.31, 0.60, 0.12), "rf": (0.2, -0.7, 0.6), "rp": (-0.9, -0.3, 0), "re": (1, 0.1, -0.5)}),
+    return strolls(66, [(0, UPR), (9, dict(back, e="io", r=(0.07, 0.79, 0.21), rf=(-0.6, 0.6, 0.1), rp=(-0.1, 0.1, -0.95), re=(1, -0.1, 0.1))), (14, dict(e="io", r=(0.07, 0.81, 0.24))), (18, dict(e="io", r=(0.07, 0.79, 0.21))), (25, {**yap(0), "r": (0.31, 0.60, 0.12), "rf": (0.2, -0.7, 0.6), "rp": (-0.9, -0.3, 0), "re": (1, 0.1, -0.5)}),
                     (30, yap(1)), (35, yap(0)), (40, yap(1)), (45, yap(0)), (54, dict(UPR, e="io", t=(0.18, 0, 0.1))), (65, dict(UPR, e="io"))], tight=0.95).out()
 
 
@@ -78,11 +94,11 @@ def afYap():
 def afPat():
     on = dict(l=(0.40, 0.82, 0.17), lf=(0.75, 0.2, 0.55), lp=(0, -0.95, 0.1), le=(0.3, -0.6, -0.7))
     off = dict(l=(0.38, 0.91, 0.17))
-    return act(40, [(0, UPR), (9, dict(on, **{"e": "io", "t": (0.16, 0.06, 0.25), "b": (0.06, 0.05, 0.12), "eye": (2.4, 0.85, 1.6)})), (13, dict(off, e="io")), (17, dict(e="io", l=on["l"])), (21, dict(off, e="io")), (25, dict(e="io", l=on["l"])), (39, dict(UPR, e="io"))], tight=1.0).out()
+    return strolls(40, [(0, UPR), (9, dict(on, **{"e": "io", "t": (0.16, 0.06, 0.25), "b": (0.06, 0.05, 0.12), "eye": (2.4, 0.85, 1.6)})), (13, dict(off, e="io")), (17, dict(e="io", l=on["l"])), (21, dict(off, e="io")), (25, dict(e="io", l=on["l"])), (39, dict(UPR, e="io"))], tight=1.0).out()
 
 
 # ── two big men letting go of each other ────────────────────────────────────
 @one("blPunch", "Off him: one last shove with both hands, and his palms up: what?", walk=True)
 def afOff():
-    return act(48, [(0, dict(UPR, l=(0.20, 0.76, 0.24), r=(0.20, 0.76, 0.24))), (5, dict(e="io", h=(0, 0.45, 0.03), t=(0.34, 0, 0), b=(0.10, 0, 0), l=(0.17, 0.80, 0.37), r=(0.17, 0.80, 0.37), lf=(0, 0.8, 0.5), rf=(0, 0.8, 0.5), lp=(0, -0.4, 0.9), rp=(0, -0.4, 0.9))), (10, dict(e="io", h=(0, 0.46, -0.03), t=(0.06, 0, 0), b=(-0.02, 0, 0), l=(0.27, 0.76, 0.22), r=(0.27, 0.76, 0.22))),
+    return strolls(48, [(0, dict(UPR, l=(0.20, 0.76, 0.24), r=(0.20, 0.76, 0.24))), (5, dict(e="io", h=(0, 0.45, 0.03), t=(0.34, 0, 0), b=(0.10, 0, 0), l=(0.17, 0.80, 0.37), r=(0.17, 0.80, 0.37), lf=(0, 0.8, 0.5), rf=(0, 0.8, 0.5), lp=(0, -0.4, 0.9), rp=(0, -0.4, 0.9))), (10, dict(e="io", h=(0, 0.46, -0.03), t=(0.06, 0, 0), b=(-0.02, 0, 0), l=(0.27, 0.76, 0.22), r=(0.27, 0.76, 0.22))),
                     (18, dict(e="io", t=(0.02, 0.05, 0.12), b=(-0.08, 0, 0.08), l=(0.39, 0.74, 0.16), r=(0.39, 0.74, 0.16), lf=(0.6, 0.25, 0.7), rf=(0.6, 0.25, 0.7), lp=(0, 0.9, 0.25), rp=(0, 0.9, 0.25), le=(0.3, -0.85, -0.4), re=(0.3, -0.85, -0.4), eye=(1.2, 0.95, 3))), (28, dict(e="io", t=(0.04, -0.04, -0.10), b=(-0.06, 0, -0.06), eye=(-1.0, 0.95, 3))), (47, dict(UPR, e="io"))], tight=1.0).out()
