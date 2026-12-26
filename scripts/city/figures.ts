@@ -3,6 +3,7 @@
  * tail, long hair). All of them are one shape and one draw, colored by its corners and lit by the scene's own lights. For pictures.
  */
 import * as THREE from "three";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { POSES, shape } from "virtual:crowd";
 import type { PeopleLight } from "@/components/park/courts/people";
 import type { FigureLook, FigurePose } from "./people";
@@ -246,11 +247,15 @@ export class CityFigures {
       this.body.push(new THREE.Vector4(w, h, s.y ?? 0, 0));
       while (who.length < out.p.length / 3) who.push(i);
     });
-    const g = keep(new THREE.BufferGeometry());
+    const loose = new THREE.BufferGeometry();
+    let g = loose;
     g.setAttribute("position", new THREE.Float32BufferAttribute(out.p, 3));
     g.setAttribute("normal", new THREE.Float32BufferAttribute(out.n, 3));
     g.setAttribute("color", new THREE.Float32BufferAttribute(out.c, 3));
     if (moves) g.setAttribute("aWho", new THREE.Float32BufferAttribute(who.flatMap((i, k) => [i, out.limb[k]!]), 2));
+    // Moving, every corner costs: triangles that meet share theirs, so a step is worked out once for each and not up to six times.
+    if (moves) (g = mergeVertices(loose, 1e-3)), loose.dispose();
+    keep(g);
     const mesh = new THREE.Mesh(g, keep(light ? lit(light, moves ? { at: this.at, body: this.body } : undefined) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })));
     mesh.castShadow = mesh.receiveShadow = !moves;
     // (They are wherever the numbers put them.)
