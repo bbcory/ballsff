@@ -559,6 +559,64 @@ describe("the room after a game", () => {
   });
 });
 
+describe("how long a friend who said yes waits on the card after the maker starts", () => {
+  // The start is said twice at once and on each of the next eight beats, so one lost message costs a beat, not the game.
+  const waits = (lost: number) => {
+    const all: number[] = [];
+    for (let seed = 1; seed <= 200; seed++) {
+      const t = table(75, lost, seed);
+      const a = t.open(0, "Cory", true);
+      t.run(2);
+      const b = t.open(1, "Sam", false);
+      t.run(4);
+      b.ready(true);
+      t.run(3);
+      // (On the worst lines the maker has sometimes lost him before the start: that is another story, not this wait.)
+      if (b.state().at !== "in" || a.state().members.length !== 2) continue;
+      a.start(seed);
+      let ms = 0;
+      for (; ms < 12_000 && b.state().go?.seed !== seed; ms += 100) t.run(0.1);
+      all.push(ms);
+    }
+    all.sort((x, y) => x - y);
+    return { n: all.length, usual: all[all.length >> 1]!, worst: all[all.length - 1]! };
+  };
+
+  it("one message in ten lost: a fifth of a second as a rule, never more than about a second", () => {
+    const w = waits(0.1);
+    expect(w.n).toBeGreaterThan(190);
+    expect(w.usual).toBeLessThanOrEqual(200);
+    expect(w.worst).toBeLessThanOrEqual(1300);
+  });
+
+  it("a very bad line, one in two lost: as a rule at once, and he always gets it (the worst of 200 took 11 seconds)", () => {
+    const w = waits(0.5);
+    expect(w.n).toBeGreaterThan(150);
+    expect(w.usual).toBeLessThanOrEqual(300);
+    expect(w.worst).toBeLessThan(12_000);
+  });
+
+  it("every start lost on the way to him: the maker, already playing, says it again when he hears him still in the room", () => {
+    const t = table(75, 0);
+    const a = t.open(0, "Cory", true);
+    t.run(2);
+    const b = t.open(1, "Sam", false);
+    t.run(4);
+    b.ready(true);
+    t.run(2);
+    // Sam hears nothing at all for twelve seconds, well past the ten times the start is said.
+    t.line.cut(1, true);
+    a.start(7);
+    t.run(12);
+    expect(b.state().go).toBeNull();
+    expect(b.state().at).toBe("in");
+    t.line.cut(1, false);
+    t.run(2.5);
+    expect(b.state().go?.seed).toBe(7);
+    expect(b.state().leader).toBe(false);
+  });
+});
+
 describe("friends in the Old Gym, in the room", () => {
   it("the room carries the run; winner stays, a new maker carries it on from what his own phone holds, and nobody changes man", () => {
     const t = table(75, 0.1);

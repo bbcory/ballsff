@@ -75,6 +75,9 @@ function addGuy(w: NflWorld, line: { id: string; name: string; pos: string }, ki
   return g;
 }
 
+/** "for the Gary Panthers", "at South Carolina". */
+const on = (at: Guy["at"]) => (at.stage === "college" ? `at ${at.team}` : `for the ${at.team}`);
+
 const teamNow = (w: NflWorld): Guy["at"] | null =>
   w.stage === "hs" && w.hs ? { stage: "hs", team: w.hs.team.name, ab: w.hs.team.ab, with: true } : w.stage === "college" && w.col ? { stage: "college", team: school(w.col.ab).name, ab: w.col.ab, with: true } : null;
 
@@ -120,7 +123,7 @@ export function guysAfterGame(w: NflWorld, p: CareerPlayer, box: { us: BoxLine[]
     const best = box.us.filter((l) => !l.me && !taken.has(l.id) && (links[l.id] ?? 0) >= 8).sort((a, b) => (links[b.id] ?? 0) - (links[a.id] ?? 0))[0];
     if (best) {
       const g = addGuy(w, best, "mate", false, at);
-      say(g, season, `You and he became the pair to stop at ${at.team}`);
+      say(g, season, autos ? `Became the other one you look for ${on(at)}` : `You and he became the pair to stop ${on(at)}`);
       notes.push(`${best.name} is one of your guys now. Nobody on the team has done more with you.`);
     }
   }
@@ -128,8 +131,25 @@ export function guysAfterGame(w: NflWorld, p: CareerPlayer, box: { us: BoxLine[]
 
 // ---------------------------------------------------------------- starring one, letting one go
 
+/**
+ * His latest season as it is shown: with its year, and where it was if he has moved since ("2029 at Army: 201 car, 925 yds, 9 TD"). His numbers
+ * change once a year, so without the year last season's stood under this season's team.
+ */
+export function lastLine(g: Pick<Guy, "at" | "line" | "log" | "draft">, mine: string): string | undefined {
+  if (!g.line) return undefined;
+  const last = [...g.log].reverse().find((l) => l.t.startsWith(`${l.season}: `));
+  if (!last) return g.line;
+  const school = / at ([^,]+)$/.exec(last.t)?.[1] ?? mine;
+  const moved = g.at.stage === "pro" && last.season < (g.draft?.year ?? 0);
+  return `${last.season}${moved && school ? ` at ${school}` : ""}: ${g.line.replace(/^D/, "d").replace(/^O/, "o")}`;
+}
+
 export function guysView(w: NflWorld, p: CareerPlayer): GuysView {
-  const guys = (w.guys ?? []).map(({ src: _s, cls: _c, asked: _a, bound: _b, ...g }) => ({ ...g, log: [...g.log] }));
+  const mine = w.col ? school(w.col.ab).name : "";
+  const guys = (w.guys ?? []).map(({ src: _s, cls: _c, asked: _a, bound: _b, line: _l, ...g }, i) => {
+    const line = lastLine((w.guys ?? [])[i]!, mine);
+    return { ...g, ...(line ? { line } : {}), log: [...g.log] };
+  });
   const room = Math.max(0, MAX_MINE - live(w).filter((g) => g.mine).length);
   const taken = new Set(live(w).map((g) => g.src));
   const links = w.links ?? {};
@@ -149,7 +169,7 @@ export function starGuy(w: NflWorld, p: CareerPlayer, id: string | undefined, no
   if (live(w).some((g) => g.src === id) || live(w).filter((g) => g.mine).length >= MAX_MINE) return;
   const g = addGuy(w, { id, name: row.n, pos: row.p }, "mate", true, at);
   g.bond = clamp(Math.round(30 + (w.links?.[id] ?? 0) * 0.5), 30, 70);
-  say(g, w.year, `You picked him out at ${at.team}`);
+  say(g, w.year, `You picked him out ${on(at)}`);
   notes.push(`${row.n} is one of your guys. You'll hear how he does from here on.`);
 }
 

@@ -129,7 +129,7 @@ export interface RoomOptions {
 export class ParkRoom {
   readonly code: string;
   readonly me: Member;
-  readonly leader: boolean;
+  leader: boolean;
   private readonly wire: Wire;
   private readonly channel: string;
   private now = 0;
@@ -458,6 +458,17 @@ export class ParkRoom {
         ) {
           has.side = wish;
           this.changed();
+        }
+        // He plays in the game that is on and still talks to the room: every "it has started" was lost on the way to
+        // him (the room has gone quiet by now). Say it again, a beat apart, until he is in.
+        if (
+          this.go &&
+          this.goSaid >= ROOM.startFor &&
+          (this.go.ids.includes(id) || this.go.away?.includes(id)) &&
+          this.now - this.lateSaid >= ROOM.beat
+        ) {
+          this.lateSaid = this.now;
+          this.sayList();
         }
         return;
       }
