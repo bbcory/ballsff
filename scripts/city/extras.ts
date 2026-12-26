@@ -72,8 +72,115 @@ export function apron(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: s
   sheet(WAIST - 0.007, WAIST + 0.007, () => SKIRT, BI.hips, 0.012);
   return () => (made.forEach((m) => (m.removeFromParent(), m.geometry.dispose())), mat.dispose());
 }
-/** Two full wings under the nose, found by the tip of it. */
-export function walrus(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: string) {
+/** A skirt: round the hips and both legs as they stand, straight down with a little swing to it, tied to the hips. */
+export function skirt(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: string, low: number): () => void {
+  ath.root.updateMatrixWorld(true);
+  const inv = ath.root.matrixWorld.clone().invert();
+  const [N, M, top, H] = [48, 24, 0.605, ath.H];
+  const out = new Float32Array(N * (M + 1));
+  const arm = new Set([BI.armp, BI.forep, BI.twistp, BI.handp, BI.fingp, BI.armn, BI.foren, BI.twistn, BI.handn, BI.fingn]);
+  const v = new THREE.Vector3();
+  for (const m of body) {
+    const [p, si, sw] = ["position", "skinIndex", "skinWeight"].map((k) => m.geometry.getAttribute(k) as THREE.BufferAttribute);
+    if (!p || !si || !sw) continue;
+    for (let i = 0; i < p.count; i++) {
+      let held = 0;
+      for (let j = 0; j < 4; j++) if (arm.has(si.getComponent(i, j)) || si.getComponent(i, j) >= ath.bones.length) held += sw.getComponent(i, j);
+      if (held > 0.02) continue;
+      m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld).applyMatrix4(inv).divideScalar(H);
+      const row = Math.round(((v.y - low) / (top - low)) * M);
+      if (row < -1 || row > M + 1) continue;
+      // The cloth is a string pulled round: a point pushes out every direction it is the farthest in.
+      for (let a = 0; a < N; a++) {
+        const t = (a / N) * Math.PI * 2;
+        const r = v.x * Math.sin(t) + v.z * Math.cos(t);
+        for (let y = Math.max(0, row - 1); y <= Math.min(M, row + 1); y++) out[y * N + a] = Math.max(out[y * N + a]!, r);
+      }
+    }
+  }
+  for (let y = M - 1; y >= 0; y--) for (let a = 0; a < N; a++) out[y * N + a] = Math.max(out[y * N + a]!, out[(y + 1) * N + a]! * 1.004);
+  for (let k = 0; k < 10; k++) { const was = out.slice(); for (let y = 1; y < M; y++) for (let a = 0; a < N; a++) out[y * N + a] = Math.max(was[y * N + a]!, (was[(y - 1) * N + a]! + was[(y + 1) * N + a]!) / 2); }
+  const [pos, ix] = [[] as number[], [] as number[]];
+  for (let y = 0; y <= M; y++) for (let a = 0; a <= N; a++) {
+    const t = (a / N) * Math.PI * 2;
+    // From how far a string goes in every direction to where it lies: the distance and how fast it changes.
+    const [h, dh] = [out[y * N + (a % N)]!, (out[y * N + ((a + 1) % N)]! - out[y * N + ((a + N - 1) % N)]!) / ((4 * Math.PI) / N)];
+    const down = 1 - y / M;
+    const lift = 0.006 + down * 0.012 + Math.sin(t * 9) * 0.006 * down;
+    const [x, z] = [Math.sin(t) * (h + lift) + Math.cos(t) * dh, Math.cos(t) * (h + lift) - Math.sin(t) * dh];
+    pos.push(x * H, (low + (y / M) * (top - low)) * H, z * H);
+    if (a < N && y < M) { const n = y * (N + 1) + a; ix.push(n, n + 1, n + N + 2, n, n + N + 2, n + N + 1); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(ix);
+  g.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.9, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(g, mat);
+  mesh.castShadow = mesh.receiveShadow = true;
+  ath.root.add(mesh);
+  ath.bones[BI.hips]!.attach(mesh);
+  return () => (mesh.removeFromParent(), g.dispose(), mat.dispose());
+}
+/** Biscuit: small, cream with brown patches, one ear up and one down. Faces +z, about two feet long, in feet. One draw. */
+export function biscuit(fine = true): { mesh: THREE.Mesh; /** Where the lead is tied. */ neck: THREE.Vector3; gone(): void } {
+  const [CREAM, TAN, DARK, RED, WHITE] = ["#f0e2c8", "#a8683c", "#1d1820", "#e8735a", "#ffffff"].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color];
+  const [p, n, c] = [[] as number[], [] as number[], [] as number[]];
+  const tip = new THREE.Matrix4().makeTranslation(0, 1.55, 0.75).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-0.12, 0.25, 0.2))).multiply(new THREE.Matrix4().makeTranslation(0, -1.55, -0.75));
+  const put = (g0: THREE.BufferGeometry, col: THREE.Color, head = false) => {
+    if (head) g0.applyMatrix4(tip);
+    const g = g0.toNonIndexed();
+    p.push(...(g.getAttribute("position").array as unknown as number[]));
+    n.push(...(g.getAttribute("normal").array as unknown as number[]));
+    for (let i = 0; i < g.getAttribute("position").count; i++) c.push(col.r, col.g, col.b);
+    g.dispose();
+    g0.dispose();
+  };
+  const ball = (col: THREE.Color, r: number, at: [number, number, number], s: [number, number, number] = [1, 1, 1], turn: [number, number, number] = [0, 0, 0], head = false) =>
+    put(new THREE.SphereGeometry(r, ...((r > 0.15 ? (fine ? [20, 14] : [12, 8]) : fine ? [10, 8] : [7, 5]) as [number, number])).scale(...s).applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...turn))).translate(...at), col, head);
+  const limb = (col: THREE.Color, a: [number, number, number], b: [number, number, number], r0: number, r1: number) => {
+    const [A, B] = [new THREE.Vector3(...a), new THREE.Vector3(...b)];
+    const d = B.clone().sub(A);
+    put(new THREE.CylinderGeometry(r1, r0, d.length(), fine ? 14 : 8).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), col);
+  };
+  ball(CREAM, 0.4, [0, 1.02, 0], [0.92, 0.92, 1.6]);
+  ball(CREAM, 0.4, [0, 1.08, 0.42], [0.95, 1.05, 0.95]);
+  ball(CREAM, 0.37, [0, 1.03, -0.42], [0.95, 1, 0.95]);
+  ball(TAN, 0.4, [0.03, 1.12, -0.16], [0.95, 0.86, 1.05]);
+  limb(CREAM, [0, 1.2, 0.5], [0, 1.62, 0.74], 0.31, 0.25);
+  for (const x of [-0.22, 0.22]) {
+    limb(CREAM, [x, 0.95, 0.46], [x, 0.12, 0.5], 0.17, 0.115);
+    ball(CREAM, 0.15, [x, 0.1, 0.55], [1, 0.68, 1.35]);
+    ball(CREAM, 0.24, [x, 0.92, -0.5], [0.75, 1.15, 1]);
+    limb(CREAM, [x, 0.8, -0.52], [x, 0.42, -0.68], 0.17, 0.115);
+    limb(CREAM, [x, 0.45, -0.68], [x, 0.12, -0.6], 0.115, 0.105);
+    ball(CREAM, 0.15, [x, 0.1, -0.53], [1, 0.68, 1.35]);
+  }
+  // The tail, up and round.
+  for (let i = 0; i < 8; i++) { const a = i / 7; ball(i > 5 ? CREAM : TAN, 0.11 - a * 0.02, [0, 1.22 + Math.sin(a * 2.4) * 0.42, -0.78 - Math.sin(a * 3) * 0.2 + a * 0.12]); }
+  ball(CREAM, 0.38, [0, 1.86, 0.88], [1, 0.95, 0.98], undefined, true);
+  ball(TAN, 0.24, [0.17, 1.97, 0.98], [0.95, 1.05, 0.95], undefined, true);
+  ball(CREAM, 0.21, [0, 1.74, 1.24], [0.98, 0.8, 1.25], undefined, true);
+  ball(DARK, 0.085, [0, 1.82, 1.5], [1.25, 0.9, 0.8], undefined, true);
+  ball(RED, 0.09, [0.02, 1.585, 1.36], [0.8, 0.4, 1.4], [0.45, 0, 0], true);
+  for (const s of [-1, 1]) {
+    ball(DARK, 0.072, [s * 0.165, 1.94, 1.21], [0.95, 1.15, 0.7], undefined, true);
+    ball(WHITE, 0.02, [s * 0.165 + 0.02, 1.975, 1.265], undefined, undefined, true);
+  }
+  ball(TAN, 0.2, [0.25, 2.24, 0.82], [0.62, 1.4, 0.38], [-0.1, 0, -0.25], true);
+  ball(TAN, 0.2, [-0.37, 1.98, 0.88], [0.4, 1.2, 0.8], [0, 0, -0.35], true);
+  put(new THREE.TorusGeometry(0.275, 0.045, fine ? 8 : 5, fine ? 24 : 14).rotateX(1.05).translate(0, 1.42, 0.63), RED);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(n, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3));
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+  const mesh = new THREE.Mesh(g, mat);
+  mesh.castShadow = mesh.receiveShadow = true;
+  return { mesh, neck: new THREE.Vector3(0, 1.62, 0.42), gone: () => (g.dispose(), mat.dispose()) };
+}
+/** The tip of the nose, in the head's own space. */
+function noseOf(ath: Athlete, body: readonly THREE.SkinnedMesh[]): THREE.Vector3 {
   const head = ath.bones[BI.head]!;
   const inv = head.matrixWorld.clone().invert();
   const [v, tip] = [new THREE.Vector3(), new THREE.Vector3(0, 0, -9)];
@@ -87,6 +194,55 @@ export function walrus(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: 
       if (Math.abs(v.x) < 0.012 * ath.H && v.y < 0.085 * ath.H && v.y > 0.02 * ath.H && v.z > tip.z) tip.copy(v);
     }
   }
+  return tip;
+}
+/** How far out the face is at a place under the nose (head's space): the skin there, or the beard on it. */
+function faceAt(ath: Athlete, body: readonly THREE.SkinnedMesh[], x: number, y: number): number {
+  const inv = ath.bones[BI.head]!.matrixWorld.clone().invert();
+  const v = new THREE.Vector3();
+  let z = -9;
+  for (const m of body) {
+    const [p, si] = [m.geometry.getAttribute("position"), m.geometry.getAttribute("skinIndex")];
+    if (!p || !si) continue;
+    for (let i = 0; i < p.count; i++) {
+      if (si.getX(i) !== BI.head) continue;
+      m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld).applyMatrix4(inv);
+      if (Math.hypot(v.x - x, v.y - y) < 0.006 * ath.H) z = Math.max(z, v.z);
+    }
+  }
+  return z;
+}
+/** A mouth wide open with laughing: the upper teeth, the dark behind them, the tongue. It lies on the face, bent round it. */
+export function laugh(ath: Athlete, body: readonly THREE.SkinnedMesh[]) {
+  const [head, H] = [ath.bones[BI.head]!, ath.H];
+  const tip = noseOf(ath, body);
+  const y0 = tip.y - 0.0225 * H;
+  const [mid, side] = [Math.max(faceAt(ath, body, 0, y0), faceAt(ath, body, 0, y0 - 0.012 * H)), faceAt(ath, body, 0.02 * H, y0 - 0.004 * H)];
+  const bend = Math.max(0, mid - side) / (0.02 * H) ** 2;
+  const add = (w: number, top: number, low: number, color: string, out: number) => {
+    // A half moon: flat (a little hollow) on top, round below.
+    const [n, pos, ix] = [28, [] as number[], [] as number[]];
+    for (let i = 0; i <= n; i++) {
+      const u = (i / n) * 2 - 1;
+      const x = u * w * H;
+      const [a, b] = [y0 + (top + 0.004 * u * u) * H, y0 + (top + 0.004 * u * u - (top - low) * Math.sqrt(Math.max(0, 1 - u * u))) * H];
+      for (const y of [a, (a + b) / 2, b]) pos.push(x, y, mid - bend * x * x + (out - 0.10 * Math.max(0, (y0 - y) / H)) * H);
+      if (i < n) for (const j of [0, 1]) { const k = i * 3 + j; ix.push(k, k + 1, k + 3, k + 3, k + 1, k + 4); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(ix);
+    g.computeVertexNormals();
+    head.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.6, side: THREE.DoubleSide })));
+  };
+  add(0.0235, 0.0015, -0.0215, "#4a1a1c", 0.0022);
+  add(0.0135, -0.0125, -0.0205, "#b5544f", 0.0028);
+  add(0.021, 0.001, -0.0062, "#efe7da", 0.0032);
+}
+/** Two full wings under the nose, found by the tip of it. */
+export function walrus(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: string) {
+  const head = ath.bones[BI.head]!;
+  const tip = noseOf(ath, body);
   const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
   for (const s of [-1, 1])
     for (const [x, y, z, r, l] of [[0.011, -0.0145, -0.0125, 0.0082, 1.75], [0.0245, -0.0195, -0.0195, 0.0062, 1.7]] as const) {

@@ -1,19 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { outfitText, readOutfit } from "@/components/park/clothes/wear";
 import { BEARDS, BROWS, EYES, FACE_KEYS, FLESH, FRAMES, HAIRS, HEADS, LINES, MARKS } from "@/components/rebuild/athlete/hero-look";
-import { FIGURES, FULL } from "./people";
+import { FIGURES, FULL, NEAR } from "./people";
 
-const all = [...FULL, ...FIGURES];
+const all = [...FULL, ...NEAR, ...FIGURES];
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const far = (a: string, b: string) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]!));
 describe("the people of the first corner", () => {
   it("four and sixteen, each with an id of their own and three words", () => {
-    expect([FULL.length, FIGURES.length]).toEqual([4, 16]);
-    expect(new Set(all.map((p) => p.id)).size).toBe(20);
+    expect([FULL.length, NEAR.length, FIGURES.length]).toEqual([4, 4, 16]);
+    for (const p of NEAR) expect(FIGURES.some((f) => f.id === p.from), p.id).toBe(true);
+    expect(new Set(all.map((p) => p.id)).size).toBe(24);
     for (const p of all) expect(p.doing.split(" "), p.id).toHaveLength(3);
   });
   it("their clothes and faces are ones the player has", () => {
-    for (const p of FULL) {
+    for (const p of [...FULL, ...NEAR]) {
       for (const o of [p.day, p.night]) expect(readOutfit(outfitText(o)), p.id).toEqual(o);
       expect(p.day).not.toEqual(p.night);
       const h = p.look.hero! as NonNullable<import("@/components/rebuild/athlete/hero-look").HeroLook>;
