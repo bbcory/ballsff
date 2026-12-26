@@ -4914,7 +4914,8 @@ export class Stage {
     this.arena?.shine({ sun: this.sun, hemi: this.hemi, rim: this.rimLight }, this.scene, this.flash, this.flashColor);
 
     // Close-ups only (the shot after a score, or a camera right on top of a man): the lens settles on him.
-    // (Receiver against corner: close too, but the two of them are what he has to read, and the ball is far behind them. All of it stays sharp.)
+    // Never while somebody plays: from the line-up to the whistle everything is sharp, however close the camera stands (a man he has
+    // to read may be the one farther away, as in receiver against corner). Only once the play is over.
     const tight = !duel && !!sim.result && ((c.lookUp > 1 && c.height < 3.4) || c.back < 6.5);
     this.near = ease(this.near, tight ? 1 : 0, dt * 3);
     const man = b.held ? this.rigs.get(b.held)?.root.position : undefined;

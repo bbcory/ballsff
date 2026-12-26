@@ -64,6 +64,7 @@ for (const a of plays) {
     const keep = async (k: string) => { if (!seen[k]) await shot(k); seen[k] = (seen[k] ?? 0) + 1; };
     if (s.ring) await keep("ring");
     if (s.screen) await keep("screen");
+    if (await ask("!!document.querySelector('[data-clock-rule]')")) await keep("clock-rule");
     if (/CHARGE/.test(s.said)) await keep("charge");
     if (/heavy/i.test(s.name)) await keep("heavy");
     if (s.lesson && s.lesson !== last) {
