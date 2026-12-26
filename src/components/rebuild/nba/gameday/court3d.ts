@@ -527,6 +527,13 @@ export class Court3D {
   private openRings: THREE.Mesh[] = [];
   /** Park, several people in a squad: a friend who has called for the ball (a ring at his feet, an arrow over him). */
   private loud = false;
+  /** Arcade: the light edge of the ball, and how much of it there is now. */
+  private rim: { on: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; through: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; k: number } | null = null;
+  /** Arcade: how far the picture has slid over to have all of whoever is you in it (feet: right, up). */
+  private readonly slid = new THREE.Vector2();
+  private readonly slides = new THREE.Vector2();
+  /** The same, as it was laid on the camera (scene): what the camera does by itself is without it. */
+  private readonly slidBy = new THREE.Vector3();
   /** Arcade: where the mark was when it had to go to another man, and how far along it is. */
   private readonly markFrom = new THREE.Vector3();
   private markGo = 1;
@@ -729,6 +736,17 @@ export class Court3D {
       callMat.color.setHex(0xffffff);
       callMat.opacity = 0.7;
       this.loud = true;
+      // The ball: a thin light edge, whatever it is in front of, and faintly through whoever stands before it.
+      const rim = new THREE.RingGeometry(CT.ballR * 1.0, CT.ballR * 1.24, 32);
+      const pale = (depthTest: boolean) => new THREE.MeshBasicMaterial({ color: 0xffe7c2, transparent: true, opacity: 0, depthWrite: false, depthTest, side: THREE.DoubleSide });
+      const [clear, faint] = [pale(true), pale(false)];
+      this.rim = { on: new THREE.Mesh(rim, clear), through: new THREE.Mesh(rim, faint), k: 0 };
+      for (const m of [this.rim.on, this.rim.through]) {
+        m.renderOrder = 7;
+        m.visible = false;
+        this.scene.add(m);
+      }
+      this.disposables.push(rim, clear, faint);
     }
     const jobMat = (this.jobMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }));
     const jobGeo = new THREE.RingGeometry(0.75, 0.95, 28);
@@ -2068,6 +2086,48 @@ export class Court3D {
     return [(this.tmp.x * 0.5 + 0.5) * this.w, (-this.tmp.y * 0.5 + 0.5) * this.h];
   }
 
+  /** Slides the picture over so that all of `r` is in it (frame). `still`: not now, the game is only opening. (On its way round to the other end as well: that is when he was cut off most.) `at`: at once. */
+  private holdsHim(r: Rig, dt: number, still: boolean, at: boolean) {
+    this.cam.updateMatrixWorld();
+    const tan = Math.tan((this.cam.fov * Math.PI) / 360) / this.cam.zoom;
+    const { x: rx, z: rz } = r.root.position;
+    const back = this.cam.position.z > rz ? 1 : -1;
+    const head = r.headAt(this.tmp2);
+    const spots: [number, number, number][] = [[rx, 0, rz + 2.6 * back], [rx - 2.6, 0, rz], [rx + 2.6, 0, rz], [head.x, head.y + 1.1, head.z]];
+    /** How far it still has to go (feet: right, up) from where it has slid to already, to have them all inside `low` and `side` of the picture. */
+    const over = (sx: number, sy: number, low: number, side: number): [number, number] => {
+      let [x, y] = [0, 0];
+      spots.forEach(([px, py, pz], i) => {
+        const v = this.tmp.set(px, py, pz).applyMatrix4(this.cam.matrixWorldInverse);
+        const h = -v.z * tan;
+        const w = h * this.cam.aspect;
+        const [vx, vy] = [v.x - sx, v.y - sy];
+        const by = Math.abs(vx) - side * w;
+        if (by > Math.abs(x)) x = Math.sign(vx) * by;
+        // (His feet before his head, if it can't be both.)
+        if (i < 3) y = Math.min(y, vy + low * h);
+        else if (!y) y = Math.max(0, vy - 0.98 * h);
+      });
+      return [x, y];
+    };
+    const [gx, gy] = still ? [0, 0] : over(0, 0, 0.8, 0.88);
+    // (It sets off gently and comes to rest gently, and goes back slower than it came: a picture that jumps is worse than a foot out of it.
+    //  Only on the way round it goes back as fast: what was down there is somewhere else in a moment.)
+    const { slid, slides } = this;
+    const step = Math.min(dt, 1 / 30);
+    for (const [k, to] of [["x", gx], ["y", gy]] as const) {
+      const f = Math.abs(to) > Math.abs(slid[k]) ? 14 : this.turnAt ? 10 : 2.4;
+      slides[k] += (f * f * (to - slid[k]) - 2 * f * slides[k]) * step;
+      slid[k] = at ? to : slid[k] + slides[k] * step;
+      if (at) slides[k] = 0;
+    }
+    const e = this.cam.matrixWorld.elements;
+    const was = this.slidBy.copy(this.cam.position);
+    this.cam.position.x += e[0]! * slid.x + e[4]! * slid.y;
+    this.cam.position.y = Math.max(5, this.cam.position.y + e[1]! * slid.x + e[5]! * slid.y);
+    this.cam.position.z += e[2]! * slid.x + e[6]! * slid.y;
+    this.slidBy.subVectors(this.cam.position, was);
+  }
   /** Arcade: where "YOU" is written: over his head, and on its way there just after he has become you. */
   youAt(e: Ent): [number, number] | null {
     // (A hand above his own head as he is drawn, bent down or in the air or a step aside in a check. Hung where a man standing up would have his, it
@@ -2275,7 +2335,7 @@ export class Court3D {
       this.stay = this.clock - this.hitAt < 0.2 ? 0.6 : 0;
       // Same picture as a moment ago, then swing round to the other basket.
       this.yaw += flip ? -Math.PI : Math.PI;
-      this.turnAt = flowing(sim) && !this.snap && !this.staged ? { from: this.cam.position.clone(), look: this.looked.clone(), way: Math.abs(this.cam.position.x) > 8 ? Math.sign(this.cam.position.x) : this.ball.position.x > 0 ? -1 : 1 } : null;
+      this.turnAt = flowing(sim) && !this.snap && !this.staged ? { from: this.cam.position.clone().sub(this.slidBy), look: this.looked.clone(), way: Math.abs(this.cam.position.x) > 8 ? Math.sign(this.cam.position.x) : this.ball.position.x > 0 ? -1 : 1 } : null;
       if (this.snap) this.yaw = 0;
     }
     this.flip = flip;
@@ -2697,6 +2757,9 @@ export class Court3D {
     this.cam.updateProjectionMatrix();
     this.cam.lookAt(this.looked);
     if (opening) this.cam.lookAt(this.tmp.copy(place(this.camLook)).lerp(this.tmp2.set(0, 6, CT.half), 1 - inU));
+    // Arcade: whoever is you is whole in the picture, his feet and his ring too, and clear of a phone's round corners. The picture slides over by as
+    // much as that takes and back when it doesn't; it never turns.
+    if (this.loud && me && !this.staged && this.rigs[me.i]) this.holdsHim(this.rigs[me.i]!, dt, opening, there && !this.turnAt);
     if (this.staged) {
       this.cam.position.set(...this.staged.at);
       this.cam.zoom = 1;
@@ -2713,6 +2776,17 @@ export class Court3D {
       this.cam.lookAt(this.debugView[1]);
     }
 
+    // Arcade: the ball's edge. Strong while it is nobody's, thin in somebody's hands, next to nothing in your own: there you know.
+    if (this.rim) {
+      const held = b.state === "held";
+      const want = !this.ball.visible || this.staged ? 0 : !held ? 0.95 : me && b.holder === me.i ? 0.1 : 0.5;
+      this.rim.k += (want - this.rim.k) * (1 - Math.exp(-dt * (want > this.rim.k ? 14 : 6)));
+      const { on, through, k } = this.rim;
+      on.visible = through.visible = k > 0.02;
+      on.material.opacity = k;
+      through.material.opacity = k * 0.66;
+      for (const m of [on, through]) (m.position.copy(this.ball.position), m.quaternion.copy(this.cam.quaternion));
+    }
     // A perfect release leaves a clean trail behind the ball.
     const live = this.trailOn > 0 && b.state === "shot";
     if (!live && this.trailOn > 0 && b.state !== "shot" && b.state !== "held") this.trailOn = Math.max(0, this.trailOn - dt * 3);
