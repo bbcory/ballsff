@@ -57,7 +57,9 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
   return () => {
     const fresh = sim.events.slice(seen); seen = sim.events.length;
     court.events(sim, fresh);
-    const draw = look.length + film.length > 0;
+    // (&at=1/0:10368 films that very moment, whatever the list says of it; &cam=6,5,-9 = where from: along the court, up, across it, from the ball.)
+    const draw = look.length + film.length > 0 || !!q.get("at");
+    if (q.get("at") === `${tag}:${sim.n}`) { const N = sim.n; later.push({ n: N + num("after", 22), f: () => void rows.push({ t: `${tag}:${N}`, pics: past.filter((x) => x.pic && x.n >= N - num("before", 14)).map((x) => x.pic!) }) }); }
     court.frame(sim, kits, 1 / 60, -1, draw && steps % 3 === 0);
     steps++;
     const n = sim.n, B = court.ball.position.clone(), rigs = court.rigs;
@@ -67,7 +69,7 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
     const was = past.at(-1);
     if (draw && steps % 3 === 0) {
       // (On the ball; or on the man who has just been put on the floor, with &film=down.)
-      const fell = film.includes("down") ? sim.events.findLast((e: Any) => e.k === "down" && n - e.n < 110) : null, F = fell ? s.root[fell.e]! : B, up = F.z > 0 ? -1 : 1; eye.position.set(F.x + (fell ? 10 : 13), fell ? 6 : 8, F.z + (fell ? 6 : 9) * up); eye.lookAt(F.x, fell ? 2.4 : Math.min(8, Math.max(4, B.y)), F.z); eye.updateMatrixWorld(); court.renderer.render(court.scene, eye);
+      const fell = film.includes("down") ? sim.events.findLast((e: Any) => e.k === "down" && n - e.n < 110) : null, F = fell ? s.root[fell.e]! : B, up = F.z > 0 ? -1 : 1; const cam = q.get("cam")?.split(",").map(Number); if (cam) eye.position.set(F.x + cam[0]!, cam[1]!, F.z + cam[2]! * up); else eye.position.set(F.x + (fell ? 10 : 13), fell ? 6 : 8, F.z + (fell ? 6 : 9) * up); eye.lookAt(F.x, fell ? 2.4 : Math.min(8, Math.max(4, B.y)), F.z); eye.updateMatrixWorld(); court.renderer.render(court.scene, eye);
       const c = Object.assign(document.createElement("canvas"), { width: 190, height: 190 }), g = c.getContext("2d")!, H = cv.height; g.drawImage(cv, (cv.width - H) / 2, 0, H, H, 0, 0, 190, 190); g.fillStyle = "#fff"; g.font = "11px sans-serif"; g.fillText(`${n} ${sim.ball.state} ${s.holder >= 0 ? s.on[s.holder] : ""}`, 3, 11); s.pic = c;
     }
     past.push(s); if (past.length > KEEP) past.shift();
@@ -102,7 +104,7 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
       if (b) began[i] = { id: b, n };
       if (!a || !was || quiet) continue;
       // (Wind-ups, waiting stances and reactions are there to be cut off. A move with a result in it is not, unless it was only shown.)
-      if (/^(j_|l_|d_|k_|g_|r_|s_|x_|v_|p_|pass|c_|catch|m_)/.test(a) && was.thru[i]! < 0.55 && was.thru[i]! > 0.04 && !(/^(c_|catch|r_)/.test(a) && /^(j_|l_|d_|m_|p_|pass|t_)/.test(b))) { const key = `${a[0] === "p" ? "p_" : a.slice(0, 2)} by ${b ? (b[0] === "p" ? "p_" : b.slice(0, 2)) : "nothing"}`; cuts[key] = (cuts[key] ?? 0) + 1; if (/^(j_|l_|d_|k_|x_)/.test(a) && !/^t_pump/.test(b) && !(a[0] === "k" && /^[gk]_/.test(b)) && !(/^v_(strip|back|pinned)$/.test(b) && sim.events.some((e: Any) => e.k === "block" && e.e === i && n - e.n < 14))) note("cut off halfway", n, i, `${a} at ${was.thru[i]!.toFixed(2)} by ${b || "nothing"}`); }
+      if (/^(j_|l_|d_|k_|g_|r_|s_|x_|v_|p_|pass|c_|catch|m_)/.test(a) && was.thru[i]! < 0.55 && was.thru[i]! > 0.04 && !(/^(c_|catch|r_)/.test(a) && /^(j_|l_|d_|m_|p_|pass|t_)/.test(b))) { const key = `${a[0] === "p" ? "p_" : a.slice(0, 2)} by ${b ? (b[0] === "p" ? "p_" : b.slice(0, 2)) : "nothing"}`; cuts[key] = (cuts[key] ?? 0) + 1; if (/^(j_|l_|d_|k_|x_)/.test(a) && !/^t_pump/.test(b) && !(a[0] === "k" && /^[gk]_/.test(b)) && !(b === "v_strip" && sim.events.some((e: Any) => e.k === "block" && e.e === i && n - e.n < 14))) note("cut off halfway", n, i, `${a} at ${was.thru[i]!.toFixed(2)} by ${b || "nothing"}`); }
     }
 
     // ── what each thing that happened looks like ──

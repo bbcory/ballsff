@@ -25,6 +25,7 @@ export function GuysCard({ kit, save, onAct }: { kit: Kit; save: CareerSave; onA
   const [adding, setAdding] = useState(false);
   if (!v || (!v.guys.length && !v.add.length)) return null;
   const guy = v.guys.find((g) => g.id === open);
+  const hs = kit.world.now(save.world, save.player).stage === "hs";
   return (
     <>
       <h2 className="rx-h !mb-2">Your guys</h2>
@@ -103,7 +104,7 @@ export function GuysCard({ kit, save, onAct }: { kit: Kit; save: CareerSave; onA
       )}
       {adding && onAct && (
         <Page title="Pick a teammate" onBack={() => setAdding(false)}>
-          <p className="mt-1 text-[15px] text-muted-foreground">You'll hear how he does for the rest of your career. In high school, your big games together raise his stock with recruiters. You can pick {v.room} more.</p>
+          <p className="mt-1 text-[15px] text-muted-foreground">You'll hear how he does for the rest of your career. {hs && "Your big games together raise his stock with recruiters. "}You can pick {v.room} more.</p>
           <ul className="rx-panel rx-rows mt-3">
             {v.add.map((r) => (
               <li key={r.id}>
