@@ -142,10 +142,7 @@ def tkDrive():
 
 @one("tkFront3", "Tripped by one hand: stumbles on and goes down full length", hit=True)
 def tkTrip():
-    a = into(carrier(52, 2.6), ("long", [(0, 0), (7, 0), (16, 1)]))
-    b = into(tackler(52, 1.5, (0.24, 0.46), PI2 * 0.94, 1.0, 0.28, "low", wide=0.2), ("long", [(0, 0), (3, 0), (9, 0.9)]))
-    return fight([a, b], [OFF(5, 3), OFF(1, 2)], [[(0, 0.25), (14, 0.12), (30, 0.04), (38, 0.006)], GROUNDED],
-                 grips=[(1, "handn", 0, "footp", 0.07, 3, 7)], shoves=[(0, 5, 11, (-1, -1, 7), ["chest", "neck", "top"])], size=[1, 1.0])
+    return hits.tkTrip()
 
 
 @one("tkBack3", "Hauled down backwards from behind, on to the man who has him", hit=True)
@@ -153,25 +150,21 @@ def tkHaul():
     return hits.tkHaul()
 
 
+@one("tkBack3", "From behind for nothing: swung off his feet and laid down where he was caught", hit=True)
+def tkSling():
+    return hits.tkSling()
+
+
 @one("tkSwing", "Picked up from the side and thrown down", hit=True)
 def tkToss():
-    a = into(carrier(54, 1.8), ("split", [(0, 0), (4, 0), (12, 0.7), (26, 0.2)]), ("curl", [(0, 0), (16, 0), (26, 0.7)]))
-    b = into(tackler(54, 1.6, (0.31, 0.04), -PI2 * 0.52, 0.42, 0.43, "waist"), ("wrap", [(0, 0), (4, 0), (10, 0.6)]))
-    return fight([a, b], [OFF(2, 2), [(0, 1), (10, 0.7), (16, 0.2), (20, 0), (53, 0)]], [[(0, 0.22), (10, 0.12), (28, 0.05), (40, 0.006)], [(0, 0.4), (16, 0.2), (34, 0.04), (44, 0.006)]],
-                 grips=[(1, "handp", 0, "hips", 0.13, 2, 13), (1, "handn", 0, "hips", 0.13, 2, 13)], shoves=[(0, 2, 8, (-3, 13, 0), None), (0, 9, 14, (-15, -4, 0), None), (0, 9, 14, (9, 0, 0), ["footp", "footn", "shinp", "shinn"])], size=[1, 1.4])
+    return hits.tkToss()
 
 
 @one("tkFront2", "Sacked from in front: lifted and driven on to his back", hit=True)
 def sack2():
-    a = into(carrier(54, 0.2), ("sit", [(0, 0), (2, 0), (10, 1)]))
-    b = into(tackler(54, 2.7, (0.05, 0.47), PI2, 0.58, 0.42, "waist"), ("wrap", [(0, 0), (4, 0), (10, 0.9)]))
-    return fight([a, b], [OFF(1, 1), OFF(2, 2)], [[(0, 0.22), (10, 0.10), (28, 0.04), (40, 0.006)], GROUNDED],
-                 grips=[(1, "handp", 0, "hips", 0.125, 2, 36), (1, "handn", 0, "hips", 0.125, 2, 36)], shoves=[(0, 2, 8, (0, 10, -14), None), (1, 2, 9, (0, 3, -7), None), (0, 9, 15, (0, -5, -6), ["chest", "neck", "armp", "armn"])], size=[1, 1.4])
+    return hits.sack2()
 
 
 @one("tkSwing", "Sacked from the side: caught high and slung round", hit=True)
 def sack3():
-    a = into(carrier(54, 0.3), ("long", [(0, 0), (5, 0), (14, 0.9)]))
-    b = into(tackler(54, 2.5, (0.36, -0.10), -PI2 * 0.42, 0.28, 0.48, "wrap"), ("wrap", [(0, 0), (4, 0), (10, 1)]))
-    return fight([a, b], [OFF(2, 2), OFF(3, 2)], [[(0, 0.22), (10, 0.08), (30, 0.03), (40, 0.006)], GROUNDED],
-                 grips=[(1, "handp", 0, "chest", 0.135, 2, 32), (1, "handn", 0, "chest", 0.135, 2, 32)], shoves=[(1, 3, 13, (-5, 0, 6), None), (1, 10, 18, (-2, -3, 0), None)], size=[1, 1.35])
+    return hits.sack3()

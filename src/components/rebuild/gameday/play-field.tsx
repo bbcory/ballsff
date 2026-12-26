@@ -230,6 +230,7 @@ export function PlayField({
   top,
   panel,
   sheet,
+  board,
   calling = false,
   busy = false,
   shownN = 0,
@@ -290,6 +291,8 @@ export function PlayField({
   onReplay?: ((on: boolean) => void) | undefined;
   /** Counts changes at the line, so the panel is drawn again. */
   shownN?: number | undefined;
+  /** The place's own scoreboard, where it has one (a Park field): home, away, down, yards to go. */
+  board?: readonly [number, number, number, number] | undefined;
 }) {
   const wrap = useRef<HTMLDivElement | null>(null);
   const deck = useRef<HTMLDivElement | null>(null);
@@ -486,6 +489,8 @@ export function PlayField({
     setIsBullet(b);
   };
 
+  const boardRef = useRef<{ want: typeof board; shown: string }>({ want: board, shown: "" });
+  boardRef.current.want = board;
   // A new down.
   useEffect(() => {
     simRef.current = sim;
@@ -768,6 +773,8 @@ export function PlayField({
       const t = touch.current;
       const aim = t?.kind === "aim" && s.phase === "live" ? aimOf(s, t) : null;
       const o3 = stage.current;
+      const bd = boardRef.current;
+      if (o3 && bd.want && bd.shown !== bd.want.join()) (bd.shown = bd.want.join()), o3.score(...bd.want);
       const overlay = {
         clock: fx.current.clock,
         // Phones set to reduce motion get a still camera: no shake, no punch-in, no flash of color.

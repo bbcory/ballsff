@@ -15,7 +15,9 @@ import { ARC } from "./arcade";
 
 export const FEEL = {
   /** Stamina: how much quicker or slower he tires for each point away from 78, and the least and most of it. */
-  tires: [0.028, 0.45, 1.55],
+  tires: [0.028, 0.45, 1.25],
+  /** Where that starts to bend (high school, everywhere else), and what is left of it from there. */
+  bends: [0.7, 1.08, 0.4],
   /** His legs (1 fresh, 0 empty) where it starts to show, and where it is all there. (A coach sits him at 0.26.) */
   legs: [0.62, 0.26],
   /** All there: what it takes off his speed, his jump, his jump shot (make chance) and his perfect window (steps). */
@@ -67,9 +69,13 @@ export const isHim = (sim: HoopSim, e: Ent): boolean => sim.career !== null && s
 const full = (sim: HoopSim, e: Ent): boolean => isHim(sim, e) && !!e.pl.cx!.feel;
 
 /** Stamina: how fast his legs go against an ordinary man's. (Somebody made before it did anything tires like an 80 at the worst.) */
-export const tiring = (e: Ent): number => {
+export const tiring = (sim: HoopSim, e: Ent): number => {
   const sta = fineOf(e.pl).sta;
-  return clamp(1 - ((e.pl.cx?.feel ? sta : Math.max(sta, 80)) - 78) * FEEL.tires[0], FEEL.tires[1], FEEL.tires[2]);
+  const raw = 1 - ((e.pl.cx?.feel ? sta : Math.max(sta, 80)) - 78) * FEEL.tires[0];
+  // (Past an ordinary man's pace it bends: the worst of them still gets through most of a shift. High school's short quarters wear a man
+  // half again as fast, and everybody there plays above his numbers, so it bends sooner.)
+  const from = FEEL.bends[sim.career?.level === "hs" ? 0 : 1]!;
+  return clamp(raw > from ? from + (raw - from) * FEEL.bends[2]! : raw, FEEL.tires[1], FEEL.tires[2]);
 };
 /** How tired he is where it shows: 0 = fine, 1 = running on nothing. */
 export function tired(sim: HoopSim, e: Ent): number {

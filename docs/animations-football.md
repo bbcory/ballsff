@@ -172,4 +172,14 @@ downs, not in the thick of one. Core 522 KB, packs 50 and 21 KB.
   sliding 0.227 and 0.231. With the switch off: 2.48 and 0.299, as before.
 - The game spots the ball where a man was hit, so every tackle ends near there: `reel()` in `hits.py` draws all of them in alike until his hips are
   1.2 yards from it (1.6 at most). Before, the falls carried him up to 9 yards. One he has left far behind is not drawn in with him.
-- `tkHit` and `tkFront4` are drawn in `hits.py` too. In `tkHit` the man who hits stays on his feet.
+- `tkHit`, `tkFront4`, `tkToss`, `tkTrip`, `tkSwing`, `tkGang2`, `sack2` and `sack3` are drawn in `hits.py` too. In `tkHit` and `tkToss` the tackler stays on his feet.
+- `tkSling` is new: from behind, and he ends at the spot or behind it. Nothing in the game picks it yet.
+
+## From the whistle to the huddle (Dec 26)
+`pk_after.py`, pack nfl-after. Who does what is `gameday/after.ts` (`plans`); the two-man part is `Stage.pulled()`.
+- `afUp` and `afHelp`: a man on his back is pulled up by the nearest of his own. He waits for him, both start on the same frame, and their right hands
+  meet at one place (`MEET`). `AWAY` in the pack and `far` in `pulled()` say how far apart they stand: change both or neither.
+- `afOver`: a tackler who kept his feet (`tkHitb`, `tkTossb`) stands over him and tells him about it. The man stays down meanwhile.
+- Walking, from the waist up: `afHang` (beaten), `afYap` (talks at the man beside him), `afPat` (for whoever made it), `afOff` (two big men letting go).
+- `badge.html?arcade=1&n=80&each=2&moves=afUp,afOver` finds and films them in real downs. Give your server a port of its own (`PORT=`): on 5321 you may
+  be looking at somebody else's folder without a word about it.

@@ -3,6 +3,7 @@
  * is some use, until he has done it twice; then never again (Settings can start it over). Pure except for the little store at the bottom.
  */
 import { cueFor, onFire } from "@/lib/rebuild/nba/play/arcade";
+import { TO_SHOOT } from "@/lib/rebuild/nba/play/career";
 import { rimDist } from "@/lib/rebuild/nba/play/court";
 import type { Ent, HoopSim, MoveKind } from "@/lib/rebuild/nba/play/sim";
 import { circles } from "@/lib/rebuild/nba/play/glass";
@@ -63,6 +64,21 @@ export function lessonOf(a: Act, role: Role): Lesson | null {
 }
 /** The words by the man after a move. A blow-by and the rest are what the commentators would say; he only has to see that something came of it. */
 export const CALLED: Record<MoveKind, string> = { hesi: "Hesitation", cross: "Crossover", burst: "Burst", back: "Step back", between: "Between the legs", behind: "Behind the back", inout: "In and out", spin: "Spin" };
+
+/** The one line about the shot clock, the first time he plays at a level that isn't the pros'. Empty = nothing to say (any more). */
+const told = new Set<string>();
+export function clockRule(level: "hs" | "college" | "pro" | undefined): string {
+  if (!level || level === "pro" || told.has(level)) return "";
+  told.add(level);
+  const key = `bb-hoop-clock-${level}`;
+  try {
+    if (localStorage.getItem(key)) return "";
+    localStorage.setItem(key, "1");
+  } catch {
+    return "";
+  }
+  return `${level === "hs" ? "High school" : "College"}: ${TO_SHOOT[level][0]} seconds to shoot.`;
+}
 
 const KEY = "bb-hoop-thumb";
 export function readLearned(): Learned {

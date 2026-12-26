@@ -13,7 +13,7 @@ import { PACKS } from "@/components/rebuild/athlete/packs/index";
 import { makeRng } from "@/lib/games/rng";
 import { autoDepth, lineupFrom } from "@/lib/rebuild/depth";
 import { newSave, rosterOf } from "@/lib/rebuild/season";
-import { PASS_PLAYS } from "@/lib/rebuild/play/design";
+import { PASS_PLAYS, RUN_PLAYS } from "@/lib/rebuild/play/design";
 import { botStep, cpuCarry, PlaySim } from "@/lib/rebuild/play/sim";
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 (globalThis as Any).__KEEP = true;
@@ -41,11 +41,11 @@ const camOf = (s: Any): Any => {
 };
 const aim = (c: Any, snap: boolean) => st.aim({ flip: false, lift: 0, speed: 6, orbit: 0, ...c }, g, snap);
 let clock = 0;
-const MEN = /^(WR|TE|CB|S\d|FS|SS|NB|S$)/;
+const MEN = new RegExp(q.get("men") ?? "^(WR|TE|CB|S\\d|FS|SS|NB|S$)");
 /** One down, the same every time. `t` = seconds from the snap; `see` gets every frame. */
 function down(p: number, cut: boolean, see: (sim: Any, t: number, over: Any) => void) {
   const rnd = makeRng(5 + p);
-  const sim = new PlaySim({ off: L(p % 32), def: L((p * 5 + 3) % 32), play: PASS_PLAYS[(p * 3) % PASS_PLAYS.length]!, look: p % 2 ? "zone" : "man", los: 20 + ((p * 7) % 60), rng: makeRng(100 + p), arcade: { o: 0, d: 0 } } as Any) as Any;
+  const sim = new PlaySim({ off: L(p % 32), def: L((p * 5 + 3) % 32), play: (q.get("runs") ? RUN_PLAYS : PASS_PLAYS)[(p * 3) % (q.get("runs") ? RUN_PLAYS : PASS_PLAYS).length]!, look: p % 2 ? "zone" : "man", los: 20 + ((p * 7) % 60), rng: makeRng(100 + p), arcade: { o: 0, d: 0 } } as Any) as Any;
   let t = -0.8;
   const frame = () => {
     clock += g;
@@ -73,6 +73,8 @@ function down(p: number, cut: boolean, see: (sim: Any, t: number, over: Any) => 
 /** How the game carries a man through each release and cut: ahead and to the side (heights a second, the way it was drawn) and how far it has turned
  *  him, every third frame; to hold against what it was drawn for (go/nfl-routes.json). */
 const ways: Record<string, number[][]> = {};
+/** Where each came up (for &film=). */
+const cutsAt: string[] = [];
 const drawn = (Object.values(import.meta.glob("../go/nfl-routes.json", { eager: true, import: "default" }))[0] ?? {}) as Record<string, number[][]>;
 const why: Record<string, number[]> = {};
 const trace: string[] = [];
@@ -84,6 +86,14 @@ const v = new THREE.Vector3();
 eye.render = () => undefined;
 const list = Array.from({ length: N("n", 20) }, (_, i) => N("from", 0) + i);
 const results: string[] = [];
+// &top=^(br|rl): these moves get his own running legs under them while he is moving (to try it, without changing the game).
+if (q.get("top")) {
+  const which = new RegExp(q.get("top")!);
+  down(0, true, () => undefined);
+  const Rig = Object.getPrototypeOf([...st.rigs.values()][0]);
+  const show = Rig.show;
+  Rig.show = function (id: string, o: Any = {}) { return show.call(this, id, which.test(id) ? { ...o, top: true } : o); };
+}
 for (const p of list) {
   const toes = new Map<string, number[]>();
   const pose = new Map<string, Float32Array>();
@@ -129,6 +139,7 @@ for (const p of list) {
       if (/^(rl|br)[A-Z]/.test(r.doing) && drawn[r.doing]) {
         const c = (r.way1?.nth === r.nth ? r.way1 : (r.way1 = { nth: r.nth, f: 0, h: r.heading, turn: 0 }));
         const m = r.own?.flip ? -1 : 1;
+        if (!c.f) cutsAt.push(`${r.doing} ${p}:${e.role}:${(t + 0.3).toFixed(1)}`);
         c.turn += Math.atan2(Math.sin(c.h - r.heading), Math.cos(c.h - r.heading));
         c.h = r.heading;
         const w = ((ways[r.doing] ??= [])[Math.floor(c.f / 6)] ??= [0, 0, 0, 0]);
@@ -182,7 +193,7 @@ const table = Object.entries(by).filter(([, s]) => s.frames > 40).map(([k, s]) =
 
 // ── the same again, drawn ───────────────────────────────────────────────────
 const post = async (c: HTMLCanvasElement, name: string) => fetch(`/shot?name=watch/${tag}-${name}`, { method: "POST", body: await new Promise<Blob>((ok) => c.toBlob((b) => ok(b!))) });
-const films: { p: number; role: string; t: number; say: string }[] = q.get("film")
+const films: { p: number; role: string; t: number; say: string }[] = q.get("film") !== null
   ? q.get("film")!.split(",").map((x) => { const [p, role, t] = x.split(":"); return { p: Number(p), role: role!, t: Number(t), say: "" }; })
   : (() => {
       // (The worst of each kind and act, not ten of the same.)
@@ -244,5 +255,5 @@ const speeds = Object.fromEntries(Object.entries(ways).map(([id, l]) => {
   const made = l.map((_, i) => { const [a, b] = [d[Math.min(d.length - 2, i * 3)]!, d[Math.min(d.length - 1, i * 3 + 1)]!]; return (Math.hypot(b[0]! - a[0]!, b[1]! - a[1]!) * 30).toFixed(1); });
   return [id, { n: Math.round((l[1]?.[3] ?? 0) / 6), real: real.join(" "), made: made.join(" "), turnReal: l.map((w) => (w[3] ? (w[2]! / w[3]!).toFixed(1) : "-")).join(" "), turnMade: l.map((_, i) => (d[Math.min(d.length - 1, i * 3)]![2] ?? 0).toFixed(1)).join(" ") }];
 }));
-(window as Any).watch = { trace, why: Object.fromEntries(Object.entries(why).sort().map(([k, w]) => [k, `${(w[0]! / Math.max(1, w[1]!)).toFixed(2)} (${(w[2]! / 60).toFixed(0)}s)`])), speeds, downs: list.length, table: table.sort((a, b) => b.sec - a.sec), bad: bad.sort((a, b) => b.much - a.much), films };
+(window as Any).watch = { cutsAt, trace, why: Object.fromEntries(Object.entries(why).sort().map(([k, w]) => [k, `${(w[0]! / Math.max(1, w[1]!)).toFixed(2)} (${(w[2]! / 60).toFixed(0)}s)`])), speeds, downs: list.length, table: table.sort((a, b) => b.sec - a.sec), bad: bad.sort((a, b) => b.much - a.much), films };
 document.title = "watch done";

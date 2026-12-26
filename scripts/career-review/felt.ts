@@ -73,6 +73,7 @@ function hoops(p: CareerPlayer, seed: number, T: Tally, k: string) {
       const done = g.tick(), me = h.me();
       if (me && h.phase === "live") {
         const v = Math.hypot(me.vx, me.vy), has = h.ball.state === "held" && h.ball.holder === me.i;
+        if (i % 6 === 0) T.add("Time on the floor he is tired", (h.energy?.[me.team]?.[me.ri] ?? 1) < 0.62 ? 100 : 0);
         if (v > 8 && (h.energy?.[me.team]?.[me.ri] ?? 1) < 0.62) T.add("Running speed when he is tired", v * 0.6818);
         if (v > 8) T.add(has ? "Speed with the ball" : "Running speed", v * 0.6818);
       }
@@ -110,7 +111,7 @@ function hoops(p: CareerPlayer, seed: number, T: Tally, k: string) {
 const HOOP: Record<string, string[]> = {
   cls: ["Lay-ups from a stop that go in", "Short shots that go in", "Open shots near the basket", "Covered shots near the basket"], lay: ["Lay-ups that go in"], dnk: ["Shots at the rim that are dunks", "Dunks", "Dunks that go in"], pst: ["Covered shots near the basket", "Open shots near the basket", "Post shots that go in", "Lay-ups from a stop that go in", "Short shots that go in"], mid: ["Mid-range shots that go in"], tp: ["Threes that go in"], ft: ["Free throws that go in"],
   hnd: ["Dribble moves that beat his man", "Times he gets past his man", "Times he loses the ball"], swb: ["Speed with the ball", "Times he gets past his man"], pac: ["Passes picked off", "A teammate's shot off his pass", "Assists"], vsn: ["A teammate's shot off his pass", "Assists", "Passes picked off"],
-  idf: ["Shots at the rim against him"], pdf: ["Jump shots against him", "Dribble moves that beat him"], stl: ["Steals"], blk: ["Blocks"], orb: ["Offensive rebounds"], drb: ["Defensive rebounds"], spd: ["Running speed", "Speed with the ball"], acc: ["Times he leaves his man behind", "Times he gets past his man"], vrt: ["Shots at the rim that are dunks", "Dunks", "Blocks", "Offensive rebounds"], str: ["Lay-ups that go in", "Offensive rebounds", "Points"], sta: ["Running speed when he is tired", "Running speed", "Threes that go in", "Mid-range shots that go in", "Points"],
+  idf: ["Shots at the rim against him"], pdf: ["Jump shots against him", "Dribble moves that beat him"], stl: ["Steals"], blk: ["Blocks"], orb: ["Offensive rebounds"], drb: ["Defensive rebounds"], spd: ["Running speed", "Speed with the ball"], acc: ["Times he leaves his man behind", "Times he gets past his man"], vrt: ["Shots at the rim that are dunks", "Dunks", "Blocks", "Offensive rebounds"], str: ["Lay-ups that go in", "Offensive rebounds", "Points"], sta: ["Time on the floor he is tired", "Running speed when he is tired", "Running speed", "Threes that go in", "Mid-range shots that go in", "Points"],
 };
 const save = nba ? null : newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")), 6, 0, 3), team = (x: number) => ({ name: "", ab: save!.teams[x]!.ab, c: "", c2: "", ovr: 80, roster: rosterOf(save!, x) });
 function football(p: CareerPlayer, seed: number, T: Tally, _k: string) {
