@@ -13,7 +13,7 @@ const fit = (id: string, label: string, top: [Outfit["top"], string, string], lo
   id, label, o: { top: top[0], topA: top[1], topB: top[2], topP: "plain", low: low[0], lowA: low[1], lowB: low[2], shoes: shoe[0], shoe: shoe[1], shoeB: shoe[2], sole: shoe[3], hat: hat[0], hatA: hat[1], hatB: hat[2], ...more },
 });
 export const FITS: readonly Fit[] = [
-  fit("hothand", "Hot hand", ["tee", BLACK, YELLOW], ["shorts", BLACK, ORANGE], ["runner", ORANGE, YELLOW, BLACK], ["none", BLACK, BLACK], { front: "fireball", printC: ORANGE, lowX: "blaze", band: "wide", bandC: ORANGE }),
+  fit("hothand", "Hot hand", ["tee", BLACK, YELLOW], ["shorts", BLACK, ORANGE], ["runner", ORANGE, YELLOW, BLACK], ["none", BLACK, BLACK], { front: "fuse", printC: ORANGE, lowX: "blaze", band: "wide", bandC: ORANGE }),
   fit("ranger", "Ranger", ["hoodie", "#8a8f5c", OLIVE], ["joggers", OLIVE, "#8a8f5c"], ["boots", BROWN, BLACK, SAND], ["beanie", OLIVE, BLACK], { topX: "camo" }),
   fit("lumber", "Cabin", ["jacket", RED, BLACK], ["jeans", DENIM, SAND], ["boots", MUSTARD, BROWN, BLACK], ["beanie", BLACK, RED], { topX: "plaid", printC: WHITE, glasses: "round", glassC: BLACK }),
   fit("race", "Race day", ["tank", WHITE, BLACK], ["longs", BLACK, WHITE], ["hightop", WHITE, BLACK, RED], ["capback", RED, WHITE], { topX: "checks", lowX: "band" }),
