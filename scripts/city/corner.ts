@@ -17,6 +17,7 @@ import { Picture } from "@/components/rebuild/nba/gameday/picture";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { faces } from "./corner-paint";
 import { corner, shadowOf } from "./corner-scene";
+import { CornerSound } from "./corner-sound";
 import { alive, loadFull, person, walker } from "./full";
 import { FULL, NEAR } from "./people";
 
@@ -215,8 +216,13 @@ if (q.get("live") === "1") {
   let late: [number, number, number][] = [];
   let was = hour();
   /** Everything that moves, moved on to this moment. */
+  const sound = new CornerSound();
   const move = (t: number) => {
     place.tick(t);
+    // (The tram's round is 50 s: at 22 it sets off toward us from the left, at 42 it leaves to the right.)
+    const [p0, p1] = [((was % 50) + 50) % 50, ((t % 50) + 50) % 50];
+    if (p0 < 22 && p1 >= 22) sound.tram(-1, 12);
+    if (p0 < 42 && p1 >= 42) sound.tramGoes(1, 8);
     for (const m of movers) m(t, Math.min(0.1, Math.max(0, t - was)));
     was = t;
   };
@@ -244,17 +250,20 @@ if (q.get("live") === "1") {
     other.href = "?" + to.toString();
     other.style.cssText = "position:fixed;right:max(8px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));z-index:9;font:600 12px ui-monospace,Menlo,monospace;color:#fff;background:rgba(0,0,0,.62);padding:8px 12px;border-radius:8px;text-decoration:none";
     document.body.append(badge, other);
-    // The corner's own minute of sound (Game sounds made it), behind a speaker button, off at first. Only where the page has the file.
+    // The corner's sound (Game sounds: made in the browser, nothing loaded), behind a speaker button, off at first.
     if (PAGE) {
-      const sound = new Audio(`sound/city-corner-${night ? "night" : "day"}.wav`);
-      sound.loop = true;
-      sound.preload = "none";
       const speaker = document.createElement("button");
-      const show = () => (speaker.textContent = sound.paused ? "Sound off" : "Sound on");
+      const show = () => (speaker.textContent = sound.playing ? "Sound on" : "Sound off");
       show();
       speaker.style.cssText = "position:fixed;right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));z-index:9;font:600 12px ui-monospace,Menlo,monospace;color:#fff;background:rgba(0,0,0,.62);padding:8px 12px;border:0;border-radius:8px";
-      speaker.onclick = () => void (sound.paused ? sound.play().then(show, show) : (sound.pause(), show()));
+      speaker.onclick = () => {
+        if (sound.playing) sound.off();
+        else sound.on({ night });
+        show();
+        setTimeout(show, 400);
+      };
       document.body.append(speaker);
+      window.addEventListener("pagehide", () => sound.gone());
     }
     /** The last ten seconds: [when, how long since the picture before, the page's own share]. */
     let recent: [number, number, number][] = [];
