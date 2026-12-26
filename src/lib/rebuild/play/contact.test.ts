@@ -171,7 +171,8 @@ describe("a dive and a pair in the air", () => {
           const [m, o] = who === a.id ? [a, b] : [b, a];
           if (m.up >= o.up) higher++;
           expect(m.contact!.foe!.id).toBe(o.id);
-          expect(["robbed", "short", "bobbled"]).toContain(o.contact!.ends);
+          // (Knocked: he had it away already, and the man gets the loose ball after all.)
+          expect(["robbed", "short", "bobbled", "knocked"]).toContain(o.contact!.ends);
           for (const x of [a, b]) said.set(x.id, x.contact!.after);
         }
         const l = /^land:(.+):(clean|stumble|fall)/.exec(e);
