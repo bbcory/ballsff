@@ -556,6 +556,14 @@ export class Rig {
   }
 
   /** A step to where the ball is coming, on top of where the game has him (yards): it comes and goes with the ball. */
+  /** Arcade: he has his eyes on a ball that is about to be his, and turns to it, whichever way he runs. */
+  watch: number | null = null;
+  /** The game has put him where the ball came down, all at once: how far that is from where he is drawn, so it can be made up in his next steps. */
+  settle(e: Ent): [number, number] {
+    const d: [number, number] = [this.px + this.lx - e.x, this.py + this.ly - e.y];
+    [this.px, this.py] = [e.x, e.y];
+    return d;
+  }
   private lx = 0;
   private ly = 0;
   lean2(to: readonly [number, number] | undefined) {
@@ -818,7 +826,8 @@ export class Rig {
     let nx = ease(this.px, ex + (this.coast?.x ?? 0), k);
     let ny = ease(this.py, ey + (this.coast?.y ?? 0), k);
     let speed = Math.hypot(mvx, mvy);
-    let head = this.coast?.face ?? this.rest?.face ?? e.dir;
+    let head = this.coast?.face ?? this.rest?.face ?? this.watch ?? e.dir;
+    this.watch = null;
     // Going a long way across, he goes round the line, not through it.
     const ty = Math.abs(ex - this.px) > 5 && !this.big ? (e.side === "o" ? Math.min(ey, -3.6) : Math.max(ey, 6)) : ey;
     const off = Math.hypot(ex - this.px, ty - this.py);
@@ -2725,11 +2734,20 @@ export class Stage {
   }
   /** The steps men take to be there, and how each of them goes away again. */
   private leans = new Map<string, [number, number]>();
+  /** The ball was in the air the frame before, and who it was for. */
+  private flew: { sim: PlaySim; to: string } | null = null;
   /** Whoever is going to have a hand on it, gets one there. */
   private atBall(sim: PlaySim, f: Fate) {
-    if ((f.end !== "broken" && f.end !== "picked") || !f.who || f.left > 0.36) return;
+    if ((f.end !== "broken" && f.end !== "picked") || !f.who) return;
     const [d, r] = [sim.byId.get(f.who), this.rigs.get(f.who)];
     if (!d || !r) return;
+    // Nobody takes one, or gets up in front of one, with his back to it. (A man chasing his receiver may: he reaches over him.)
+    const air = sim.ball.air;
+    if (air && (f.end === "picked" || Math.hypot(f.x - air.x1, f.y - air.y1) > 1)) {
+      const [bx, by] = [sim.ball.x - d.x, sim.ball.y - d.y];
+      r.watch = Math.hypot(bx, by) > 1 ? Math.atan2(bx, by) : Math.atan2(air.x0 - d.x, air.y0 - d.y);
+    }
+    if (f.left > 0.36) return;
     if (f.end === "picked") {
       r.grab = { kind: r.grab?.kind ?? (f.y > 14 || f.z > 1 ? "jump" : "hands"), t: -f.left };
       if (!r.doing) this.reach(sim, d, r, r.grab.kind, f.left);
@@ -3900,6 +3918,13 @@ export class Stage {
       else this.leans.set(id, [l[0] * k, l[1] * k]);
     }
     if (fate) this.atBall(sim, fate);
+    // Caught: the game takes him most of the way to where the ball came down in one step, up to a yard and more. He is drawn going there.
+    const flew = this.flew;
+    this.flew = sim.ball.air ? { sim, to: sim.ball.air.to } : null;
+    if (arcadeFootball() && this.real && flew?.sim === sim && !sim.ball.air && sim.ball.held === flew.to) {
+      const [e, r] = [sim.byId.get(flew.to), this.rigs.get(flew.to)];
+      if (e && r) this.leans.set(flew.to, r.settle(e));
+    }
     this.meeting(sim, dt);
     this.scramble(sim, dt);
 
