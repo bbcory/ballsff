@@ -37,6 +37,7 @@ const film = (q.get("film") ?? "").split(";").filter(Boolean), look = (q.get("lo
 function watch(court: Any, sim: Any, kits: Any, tag: string) {
   type Snap = { n: number; ball: THREE.Vector3; state: string; holder: number; palms: THREE.Vector3[][]; on: string[]; thru: number[]; root: THREE.Vector3[]; chest: THREE.Vector3[]; hips: THREE.Vector3[]; stun: number[]; yaw: number[]; pic?: HTMLCanvasElement };
   let glass = -99; // (A lob off the glass turns there, as it should.)
+  const heads: number[] = [];
   const mine_: number[] = [], flight: THREE.Vector3[] = []; const past: Snap[] = [], KEEP = 90, began: { id: string; n: number }[] = []; let seen = sim.events.length, quiet = 0;
   const later: { n: number; f: () => void }[] = [];
   const note = (k: string, n: number, i: number, more = "") => {
@@ -97,6 +98,8 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
       const r = court.ctx.rim, flat = Math.hypot(B.x - r.x, B.z - r.z), ring = Math.hypot(flat - 0.75, B.y - RIM); if (s.holder < 0 && ring < 0.16) note("ball through the rim", n, -1, `${ring.toFixed(2)} ${s.state} ${sim.ball.fl ? `${sim.ball.fl.kind} ${sim.ball.fl.make ? "goes in" : "misses"} ${sim.ball.fl.t}/${sim.ball.fl.T}` : ""}`);
       if (s.state === "shot" || s.state === "pass" || s.state === "loose") for (let i = 0; i < 10; i++) {
         const a = s.hips[i]!, c = s.chest[i]!, ab = c.clone().sub(a), t = Math.max(0, Math.min(1, B.clone().sub(a).dot(ab) / (ab.lengthSq() || 1))), dd = B.distanceTo(a.clone().addScaledVector(ab, t));
+        // A pass through somebody's head: as wide as he has it, with his hair (Rig.headBall), and the ball a good way into it (more than an inch and a half).
+        if (s.state === "pass" && i !== sim.ball.to) { const m_ = V(), r_ = rigs[i].headBall(m_), in_ = r_ + 0.39 - B.distanceTo(m_); if (in_ > 0.12 && !(heads[i]! > n - 20)) { heads[i] = n; note("a pass through a head", n, i, `${in_.toFixed(2)} into it, head ${r_.toFixed(2)}, ${sim.ball.pt}/${sim.ball.pT}`); } }
         const w = was.hips[i]!.clone().lerp(was.chest[i]!, t).distanceTo(was.ball); if (dd < 0.45 && w >= 0.45) note("ball through a body", n, i, `${s.state}${s.state === "pass" ? ` ${sim.ball.pt}/${sim.ball.pT}${(court as Any).lowPass ? " waited" : ""}` : ""} ${dd.toFixed(2)} ${sim.ball.pick === i ? "the man who picks it off" : sim.ball.to === i ? "the man it is for" : sim.ents[sim.ball.to]?.from === i ? "the man who threw it" : "somebody else"} ${(sim.ball.pt / (sim.ball.pT || 1)).toFixed(2)}`);
       }
       // Into a man's hands from too far away.
