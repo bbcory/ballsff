@@ -1,3 +1,4 @@
+// (&real=1: a career game with everything the career screen switches on: non-stop, men on the floor, stunts, shifts. Without it, as this page always counted.)
 // Does the picture say what happened? Real career games (or ordinary ones, &mode=game) played by a person's thumb under the arcade rules, and at every
 // event of the game what is on the screen just then, and just before and after. Each way the two can disagree is counted, for a whole game (48 minutes), with
 // where to find the first few: seed:step. honest.html?seeds=1,2&min=8 (minutes of play each) &look=<name>;<name> films the first of those, and &film=block;pass the first of those
@@ -194,7 +195,7 @@ for (const seed of seeds) {
   } else {
     const at = seed % 5, us = ros(12), side = (t: number, roster: Any) => ({ name: data.teams[t].ab, ab: data.teams[t].ab, c: data.teams[t].c, c2: data.teams[t].c2, ovr: 78, roster });
     const { toGame } = (await import("@/lib/career/nba/engine/player")) as Any, player = me(at); us[at] = toGame(player);
-    const game = new CareerGame({ sport: "nba", mode: "full", level: "pro", seed, player, us: side(12, us), them: side(7, ros(7)), home: true, role: { starter: true, share: 0.7 }, trust: 60, chem: 60 } as Any, { ease: 0.3, cpu: 0, arcade: true } as Any), rng = makeRng(seed + 5);
+    const game = new CareerGame({ sport: "nba", mode: "full", level: "pro", seed, player, us: side(12, us), them: side(7, ros(7)), home: true, role: { starter: true, share: 0.7 }, trust: 60, chem: 60 } as Any, { ease: 0.3, cpu: 0, arcade: true, ...(q.has("real") ? { shifts: true, flow: true, plays: true, stunts: true } : {}) } as Any), rng = makeRng(seed + 5);
     let k = 0; while (left > 0 && game.carry()) { const sim = game.hoop as Any, t = new Thumb(sim, rng, num("skill", 0.7)); await run(() => t.press(), () => game.tick(), sim, `${seed}/${k++}`); game.settle(); }
   }
 }

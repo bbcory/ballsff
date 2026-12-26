@@ -423,6 +423,7 @@ describe("the squad game: three friends against a computer team, to 21", () => {
     expect(t.checked).toBeGreaterThan(5000);
     expect(t.wrong).toBe(0);
     expect(t.twoHosts).toBe(0);
+    // (That includes the wait for the word that it is over: the end is said several times quickly.)
     expect(t.longest).toBeLessThan(1500);
   }, 120_000);
 
@@ -572,6 +573,8 @@ describe("a call for the ball", () => {
       const c = new SquadCopy(setup, 0);
       c.apply(g.picture());
       expect(c.calling()).toEqual([1]);
+      // And the game's own note of it is there for the screen to light him from.
+      expect([...c.sim.park!.calls.keys()]).toEqual([c.view.manOf(1)!.i]);
     }
     // It ends by itself.
     for (let n = 0; n < 60 * 20; n++) g.step();

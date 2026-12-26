@@ -194,6 +194,15 @@ export class SquadCopy implements LinkCopy {
     this.winner = p.w;
     this.checking = p.k === 1;
     this.asking = typeof p.a === "number" ? p.a : 0;
+    // The game's own note of who called (rules.ts `calls`), kept the same here: what the game screen lights a caller from.
+    const calls = this.sim.park?.calls;
+    if (calls) {
+      calls.clear();
+      for (const k of this.calling()) {
+        const m = this.view.manOf(k);
+        if (m) calls.set(m.i, this.sim.n);
+      }
+    }
   }
   /** The seats calling for the ball right now (as the host's game says). */
   calling(): number[] {

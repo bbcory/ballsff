@@ -18,6 +18,7 @@ import {
   chunk,
   col,
   cones,
+  leaveOut,
   css,
   dots,
   dress,
@@ -195,6 +196,33 @@ class Gym extends Spot {
   private people!: People;
   private bk: Baker;
   private air: THREE.Object3D[] = [];
+  /** Nothing is drawn nearer the near end than x, further along than y, or higher than z (see `seen`). */
+  private leave = { value: new THREE.Vector3(-1e9, 1e9, 1e9) };
+  private lampDots: THREE.Object3D | null = null;
+  /**
+   * The five-on-five camera follows the ball 40 to 50 feet behind it and turns high over the middle: at a baseline it
+   * is outside the end wall, and on its way round it is up among the trusses. Whatever the camera has gone behind or
+   * above is left out: that end wall with what hangs on it and stands against it, or the roof, its trusses and lamps.
+   */
+  private split(mesh: THREE.Mesh) {
+    leaveOut(mesh.material as THREE.Material, this.leave);
+    this.group.add(mesh);
+  }
+  private noAir = false;
+  /** Told which end wall is out of sight, for whoever hung something on it (the hoops). */
+  onWall?: (end: number, gone: boolean) => void;
+  private seen(eye: THREE.Vector3) {
+    const [near, far, top] = [eye.z < -WALL_Z + 1.5, eye.z > CT.len + WALL_Z - 1.5, eye.y > 27];
+    this.leave.value.set(
+      near ? -WALL_Z + 3.2 : -1e9,
+      far ? CT.len + WALL_Z - 3.2 : 1e9,
+      top ? 27.8 : 1e9,
+    );
+    if (this.lampDots) this.lampDots.visible = !top && !this.noAir;
+    this.onWall?.(0, near);
+    this.onWall?.(1, far);
+    this.people.between(near ? -WALL_Z + 5.4 : -1e9, far ? CT.len + WALL_Z - 5.4 : 1e9);
+  }
   private lampMat: THREE.MeshBasicMaterial[] = [];
   /** The old bulb board, over the door right of each basket: the score, or the call of the moment. */
   private board!: Board;
@@ -248,7 +276,7 @@ class Gym extends Spot {
     );
     this.room();
     this.crowd();
-    this.group.add(this.board.mesh);
+    this.split(this.board.mesh);
     // The house's letter in the middle circle: one whole picture (two painted halves made a Q into an O).
     const [lc, l] = canvas(256, 256);
     word(l, ctx.kit.ab.toUpperCase().slice(0, 1), 128, 128, 150, css(ctx.k.letter), {
@@ -543,11 +571,15 @@ class Gym extends Spot {
       this.keep,
       ctx.bright ? 1.15 : 1,
     );
-    this.group.add(solid(hard, this.keep));
+    this.split(solid(hard, this.keep));
     const glow = solid(lamp, this.keep);
     this.lampMat.push(glow.material as THREE.MeshBasicMaterial);
     (glow.material as THREE.MeshBasicMaterial).color.setScalar(ctx.bright ? 1.7 : 1);
-    this.group.add(glow);
+    this.split(glow);
+    // (The glow is always drawn, so it is the one that is asked where the camera is.)
+    const eye = new THREE.Vector3();
+    glow.onBeforeRender = (_r, _s, camera) =>
+      this.seen(this.group.worldToLocal(camera.getWorldPosition(eye)));
 
     // Brick: fat courses, four tones, pale mortar.
     const [bc, b] = canvas(256, 256);
@@ -598,7 +630,7 @@ class Gym extends Spot {
       ),
     );
     bm.frustumCulled = false;
-    this.group.add(bm);
+    this.split(bm);
 
     // Banners and the board.
     const [cv, c] = canvas(BW, BH);
@@ -659,7 +691,7 @@ class Gym extends Spot {
       ),
     );
     cm.frustumCulled = false;
-    this.group.add(cm);
+    this.split(cm);
   }
 
   private crowd() {
@@ -759,12 +791,16 @@ class Gym extends Spot {
         kind: 2,
         c: col("#ffe6b8").multiplyScalar(0.5),
       });
+    const halos: Parameters<typeof dots>[0] = [];
     for (const z of [8, 47, 86])
       for (const x of [-16, 16])
-        motes.push({ at: [x, 28.8, z], size: 11, kind: 0, c: AMBER.clone().multiplyScalar(0.5) });
+        halos.push({ at: [x, 28.8, z], size: 11, kind: 0, c: AMBER.clone().multiplyScalar(0.5) });
     const d = dots(motes, this.keep, this.u.t);
-    this.air.push(shafts, d);
-    this.group.add(shafts, d);
+    // (The lamps' halos go with the lamps when the camera is above them.)
+    const h = dots(halos, this.keep, this.u.t);
+    this.lampDots = h;
+    this.air.push(shafts, d, h);
+    this.group.add(shafts, d, h);
   }
 
   // Three answers and no more: the net and the bleachers on a dunk, the hanging lamps shaken by it, and a glow on
@@ -796,6 +832,7 @@ class Gym extends Spot {
     this.ground.uCourt.value = (1 - this.mood.show * 0.7) * (1 - jolt * 0.22);
   }
   override noBeams() {
+    this.noAir = true;
     for (const o of this.air) o.visible = false;
   }
   override plain() {
@@ -821,6 +858,7 @@ export function make(ctx: PlaceCtx): Made {
     ctx.keep,
   );
   spot.onBig = (end) => hoops.whip(end);
+  spot.onWall = (end, gone) => hoops.noStruts(end, gone);
   return {
     spot,
     hoops,

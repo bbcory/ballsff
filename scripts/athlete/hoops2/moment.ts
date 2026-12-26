@@ -19,8 +19,9 @@ const kit = (t: number) => ({ c: data.teams[t].c, c2: data.teams[t].c2, ab: data
 const cv = document.createElement("canvas"); document.body.append(cv);
 const at = num("at", 1799), men = (q.get("men") ?? "1,5").split(",").map(Number), B4 = num("before", 20), AF = num("after", 70), GAP = num("gap", 9), seed = num("seed", 2);
 const kits = [kit(12), kit(7)] as Any, court = new Court3D(cv, kits[0], kits[1]) as Any; court.resize(844, 390);
-const sim = new HoopSim({ seed, off: [], teams: [ros(12), ros(7)], mode: "game", quarter: 6, human: [true, false], ease: 0.3, arcade: { flow: true, plays: true, stunts: true } } as Any) as Any, t = new WholeThumb(sim, 0, makeRng(seed + 1), "ordinary", "ordinary");
-const eye = new THREE.PerspectiveCamera(40, 1, 0.5, 400), pics: { c: HTMLCanvasElement; a: string; b: string }[] = [], said: string[] = [];
+const thumb = (q.get("thumb") ?? "ordinary") as Any, us = ros(12) as Any[]; if (q.get("hnd")) for (const p of us) p.a = { ...p.a, hnd: num("hnd", 0) }; // &thumb=sharp&hnd=92: a better player
+const sim = new HoopSim({ seed, off: [], teams: [us, ros(7)], mode: "game", quarter: 6, human: [true, false], ease: 0.3, arcade: { flow: true, plays: true, stunts: true } } as Any) as Any, t = new WholeThumb(sim, 0, makeRng(seed + 1), thumb, thumb);
+const eye = new THREE.PerspectiveCamera(40, 1, 0.5, 400), pics: { c: HTMLCanvasElement; a: string; b: string }[] = [], said: string[] = [], low: string[] = [];
 let seen = 0;
 while (sim.n < at + AF && sim.phase !== "final") {
   t.press(); sim.step(); const fresh = sim.events.slice(seen); seen = sim.events.length; court.events(sim, fresh);
@@ -32,10 +33,13 @@ while (sim.n < at + AF && sim.phase !== "final") {
     eye.position.set(m.x + num("dx", 5), num("up", 9), m.z + num("back", 17) * up); eye.lookAt(m.x, 3, m.z); eye.updateMatrixWorld(); court.renderer.render(court.scene, eye);
     const c = Object.assign(document.createElement("canvas"), { width: 220, height: 220 }), H = cv.height; c.getContext("2d")!.drawImage(cv, (cv.width - H) / 2, 0, H, H, 0, 0, 220, 220);
     pics.push({ c, a: `${k} ${a.ath?.playing ?? "-"}`, b: `${b.ath?.playing ?? "-"} stun ${sim.ents[men[1]!].stun}` });
+    // (How high the lowest of him is, and which part: a man on the floor touches it.)
+    const l = (b.ath.bones as Any[]).map((x, i) => [x.getWorldPosition(new THREE.Vector3()).y, i] as [number, number]).sort((p, q) => p[0] - q[0]), nm = Object.keys(BI);
+    low.push(`${k}: ${l.slice(0, 3).map(([y, i]) => `${nm[i]} ${y.toFixed(2)}`).join(", ")}, root ${b.root.position.y.toFixed(2)}, z ${sim.ents[men[1]!].z.toFixed(2)}`);
   }
   if (sim.n % 600 === 0) { document.title = `${sim.n}`; await new Promise((ok) => setTimeout(ok)); }
 }
 const sheet = Object.assign(document.createElement("canvas"), { width: Math.min(6, pics.length) * 220, height: Math.ceil(pics.length / 6) * 220 }), g = sheet.getContext("2d")!; g.font = "12px sans-serif";
 pics.forEach((p, i) => { const [x, y] = [(i % 6) * 220, Math.floor(i / 6) * 220]; g.drawImage(p.c, x, y); g.fillStyle = "#fff"; g.fillText(p.a, x + 4, y + 13); g.fillText(p.b, x + 4, y + 214); });
 if (q.get("to")) await fetch(`/shot?name=critic/${q.get("to")}`, { method: "POST", body: await new Promise<Blob>((ok) => sheet.toBlob((b) => ok(b!), "image/png")) });
-(window as Any).moment = { said, pics: pics.length }; document.title = "done";
+(window as Any).moment = { said, low, pics: pics.length }; document.title = "done";
