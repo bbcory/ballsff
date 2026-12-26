@@ -53,7 +53,7 @@ if (process.env["CATCH"]) P.step = function (this: any) {
 if (E("PASS") || E("OFF")) {
   const st = P.step, rd = P.readAt;
   P.step = function (this: any) {
-    const n0 = this.events.length; st.call(this); const me = this.me?.(); if (!me) return;
+    st.call(this); const n0 = this.__read ?? 0; this.__read = this.events.length; const me = this.me?.(); if (!me) return;
     for (let i = n0; i < this.events.length; i++) { const e = this.events[i]; if (e.k === "pass" && e.e === me.i && this.ents.filter((d: any) => d.side !== me.side && !d.down && Math.hypot(d.x - me.x, d.y - me.y) < 7).length > 1) this.__out = { to: e.to, n: this.n }; if (e.k === "move" && e.e === me.i) this.__off = e.beat >= 12 ? this.n : -999; }
   };
   P.readAt = function (this: any, e: any, ...rest: any[]) {
