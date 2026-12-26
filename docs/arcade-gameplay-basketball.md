@@ -178,7 +178,11 @@ In the same situation at 68 and at 88 (make chance in a hundred unless it says o
 | Vision: his teammates' looks off his passes | 40 | 53 |
 | Stamina, last four minutes of a long shift: speed | 13.9 ft/s | 15.3 ft/s |
 
-Blocks and steals a game with a good thumb at 60 / 75 / 90: guard 0.6 / 0.6 / 1.4 and 1.1 / 2.8 / 3.4; center blocks 1.3 / 2.2 / 3.8.
+A good close shot also counts with a man on him: at 60 / 75 / 90 a point guard makes 9 / 12 / 26 in a hundred, a center 21 / 32 / 47. Dunks over
+one man take about a 74, over two an 86 (his jump counts for some of it), and going over people is harder the shorter he is under 6-8: a small
+forward who only drives has 3 / 12 / 13 dunks a game at 75 / 82 / 90.
+
+Blocks and steals a game with a good thumb at 60 / 75 / 90: guard 0.5 / 0.7 / 1.2 and 1.1 / 2.8 / 3.4; center blocks 1.3 / 2.2 / 3.8.
 
 A takeover he turns on himself changes the next three trips each way. Worth in points over those: finisher 1.8, shooter 1.6 (if he attacks
 with it), playmaker 1.3, stopper 1.3, rebounder 1.0. They were worth 0.1 to 0.5 before. Count again: `scripts/gameday/takeover.ts`.
