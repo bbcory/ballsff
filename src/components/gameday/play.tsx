@@ -10,6 +10,7 @@ import type { HomeView } from "@/lib/gameday/core.server";
 import { haptic } from "@/lib/haptics";
 import type { Gameday } from "./app";
 import { Pills } from "@/components/rebuild/app/stage";
+import { askOnTap } from "@/components/rebuild/gameday/turn";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { Duel, nextTeam, PointsBar, Sheet, TeamPicker, teamOf } from "./parts";
 import { RankMark } from "./rank-mark";
@@ -49,6 +50,8 @@ export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standin
   const [sheet, setSheet] = useState<"team" | "foe" | "set" | null>(null);
   const [park, setPark] = useState(false);
   useEffect(() => setPark(arcadeOn()), []);
+  // iPhone gives a game the phone's tilt only when asked inside a tap: on the first one here, between games.
+  useEffect(askOnTap, []);
   /** What to do once a team is picked. */
   const [then, setThen] = useState<((team: number) => void) | null>(null);
   // Said once, until the first swipe.
