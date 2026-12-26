@@ -5,6 +5,33 @@
 import type { Scene } from "../../story/types";
 
 export const HS_SCENES: Scene[] = [
+  // ---- lost by thirty or more: somebody says something before anything else happens (his first offer waits: chapter-shared.ts)
+  {
+    id: "nfl.hs.blowout", kind: "scene", stage: ["hs"], sport: "nfl", from: "hsCoach", place: "locker", rank: 3,
+    if: [{ last: "margin", lte: -30 }],
+    beats: [
+      { who: "narrator", t: "Nobody turns the music on. {hsCoach} picks up towels until there aren't any left to pick up." },
+      { who: "hsCoach", t: "{score}. I'm not going to make a speech. I had one, and I left it on the sideline." },
+      { who: "hsCoach", t: "Film's at seven. All of it. We're going to sit there and look at it until it's only football again." },
+    ],
+    choices: [
+      { id: "six", t: "I'll be there at six.", then: [{ who: "hsCoach", t: "Door's locked at six. I'll come in and unlock it." }], do: [{ rel: "hsCoach", by: 8 }, { badge: "film", xp: 4 }] },
+      { id: "all", t: "Do we have to watch all of it?", then: [{ who: "hsCoach", t: "No. We could stop at the part where it gets easy. Let me know when you see it." }], do: [{ rel: "hsCoach", by: 3 }] },
+      { id: "quiet", t: "Say nothing", then: [{ who: "narrator", t: "He hands you half the towels." }], do: [{ rel: "hsCoach", by: 6 }] },
+    ],
+  },
+  {
+    id: "nfl.hs.blowout-home", kind: "scene", stage: ["hs"], sport: "nfl", from: "parent", place: "home", rank: 3,
+    if: [{ last: "margin", lte: -30 }, { after: "nfl.hs.blowout" }],
+    beats: [
+      { who: "narrator", t: "{parent} has kept dinner warm for so long that it isn't really dinner anymore." },
+      { who: "parent", t: "The people in front of us left early. So I moved up. I have to say, those are much better seats." },
+    ],
+    choices: [
+      { id: "too", t: "You could have left too.", then: [{ who: "parent", t: "I could have. I never even looked for my keys." }], do: [{ rel: "parent", by: 8 }] },
+      { id: "save", t: "Save me one of those seats.", then: [{ who: "parent", t: "No. You have somewhere to be on Friday. Eat." }], do: [{ rel: "parent", by: 6 }] },
+    ],
+  },
   {
     id: "nfl.hs.stars-up", kind: "feed", stage: ["hs"], sport: "nfl", from: "anon", rank: 1,
     if: [{ fact: "stars", within: 1 }, { fact: "stars", gte: 4 }],
