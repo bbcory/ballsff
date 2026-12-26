@@ -26,30 +26,47 @@ if (q.has("find")) {
   for (let seed = num("seed", 1); seed < num("seed", 1) + num("find", 20); seed++) {
     const g = game(seed);
     while (g.n < num("s", 300) * 60 && g.phase !== "final") g.step();
-    for (const e of g.events as { k: string; n: number; how?: string }[]) if (e.k === "glass" || e.k === "lob" || (e.k === "down" && e.how !== "stumble")) found.push(`${seed}:${Math.round(e.n / 60)}:${e.k === "down" ? "" : e.k}${e.how ?? ""}`);
+    for (const e of g.events as { k: string; n: number; how?: string }[]) if (e.k === "glass" || e.k === "lob" || e.k === "charge" || (e.k === "down" && e.how !== "stumble")) found.push(`${seed}:${Math.round(e.n / 60)}:${e.k === "down" ? "" : e.k}${e.how ?? ""}`);
     await new Promise((ok) => setTimeout(ok));
   }
   (window as any).found = found;
   document.title = "done";
   throw new Error("only looking");
 }
-const s = game(num("seed", 3));
+// &charge=1: a charge, set up (nobody ever runs one over by himself): the first seed from &seed on that ends in one. A man goes up from 14 ft, another
+// stands in his way, everybody else is off to the sides. With &pair=charge, films both from &pre=24 steps before they meet.
+const staged = q.has("charge");
+const setUp = (g: HoopSim) => {
+  const h = g.ents[g.ball.holder]! as any, d = g.ents[h.man]! as any;
+  h.pl = { ...h.pl, ht: Math.max(h.pl.ht, 79), a: { ...h.pl.a, ins: 92, ath: 94 } };
+  for (const e of g.ents) if (e !== h && e !== d) [e.x, e.y] = [e.side ? 3 : 47, 50 + e.i];
+  [h.x, h.y, h.vx, h.vy] = [CT.rimX, 14, 0, -16];
+  (g as any).stick(0, 0, -1);
+  (g as any).shootDown(0);
+  let done = false;
+  return () => { done ||= g.events.some((e: any) => e.k === "charge" || e.k === "make"); if (!done) [d.x, d.y, d.vx, d.vy, d.still] = [CT.rimX, 8.5, 0, 0, 60]; };
+};
+const mine = (seed: number) => new HoopSim({ seed, off: [], teams: [roster("h"), roster("a")], mode: "game", quarter: 3, human: [true, false], arcade: { flow: true, plays: true, stunts: true } } as never);
+let chosen = num("seed", 3);
+if (staged) for (let k = 0; k < 80; k++, chosen++) { const g = mine(chosen), stand = setUp(g); for (let i = 0; i < 90; i++) { stand(); g.step(); } if (g.events.some((e: any) => e.k === "charge")) break; }
+const s = staged ? mine(chosen) : game(chosen), stand = staged ? setUp(s) : null;
 const pin: Record<number, [number, number]> = {};
 // &pair=flat|sat|spun|carried: looks ahead for those, and films both men from &pre=24 steps before he goes down.
 const pairs: { n: number; e: number; by: number; how: string }[] = [];
 if (q.has("pair")) {
-  const g = game(num("seed", 3));
-  while (g.n < num("s", 60) * 60 && g.phase !== "final") g.step();
+  const g = staged ? mine(chosen) : game(chosen), stand = staged ? setUp(g) : null;
+  while (g.n < num("s", 60) * 60 && g.phase !== "final") { stand?.(); g.step(); }
   for (const e of g.events as unknown as { k: string; n: number; e: number; by: number; how: string }[]) {
     // (&pair=glass, or lob-slam, lob-lay, lob-blown, lob-tipped: one man, whoever takes it.)
-    const how = e.k === "down" ? String(e.how) : e.k === "glass" ? "glass" : e.k === "lob" ? `lob-${e.how}` : "";
-    if (how && new RegExp(`^(${q.get("pair")!})$`).test(how)) pairs.push({ n: e.n, e: e.e, by: e.k === "down" ? e.by : e.e, how });
+    const how = e.k === "down" ? String(e.how) : e.k === "glass" ? "glass" : e.k === "lob" ? `lob-${e.how}` : e.k === "charge" ? "charge" : "";
+    if (how && new RegExp(`^(${q.get("pair")!})$`).test(how)) pairs.push({ n: e.n, e: e.e, by: e.k === "down" || e.k === "charge" ? e.by : e.e, how });
   }
 }
 interface Row { by?: number; k: string; i: number; f0: number; shots: ImageBitmap[]; say: string; on?: string[] }
 const made: { f: number; i: number; kind: string; bit: string; fast: number; did: string }[] = [], ends: Record<string, number> = {}, rows: Row[] = [], count: Record<string, number> = {}, secs: Record<string, number> = {}, was: string[] = [];
 let seen = 0;
 for (let f = 0; f < num("s", 60) * 60 && s.phase !== "final"; f++) {
+  stand?.();
   s.step();
   // (&hold=1: the man who did it stays where he is for a moment, as a person might. Only the first of them is the real game after that.)
   if (q.has("hold")) for (const p of pairs) if (s.n >= p.n && s.n < p.n + 45) { const e = s.ents[p.by]!; [e.x, e.y] = pin[p.n] ??= [e.x, e.y]; e.vx = e.vy = 0; }
@@ -61,7 +78,7 @@ for (let f = 0; f < num("s", 60) * 60 && s.phase !== "final"; f++) {
   const due = rows.filter((r) => r.shots.length < N && (f - r.f0) % GAP === 0);
   court.frame(s, kits as never, 1 / 60, s.handler()?.i ?? 0, due.length > 0);
   for (const r of due) {
-    (r.on ??= []).push(`${c3.rigs[r.i].ath?.playing ?? "-"} ${s.ball.state} ${s.ball.z.toFixed(1)}`);
+    (r.on ??= []).push(`${c3.rigs[r.i].ath?.playing ?? "-"}${r.by !== undefined && r.by !== r.i ? ` / ${c3.rigs[r.by].ath?.playing ?? "-"} ${Math.hypot(s.ents[r.i]!.x - s.ents[r.by]!.x, s.ents[r.i]!.y - s.ents[r.by]!.y).toFixed(1)}ft` : ` ${s.ball.state} ${s.ball.z.toFixed(1)}`}`);
     // (Cut out of what the phone shows, round him.)
     const v = new THREE.Vector3().copy(c3.rigs[r.i].root.position).setY(3.3).lerp(new THREE.Vector3().copy(c3.rigs[r.by ?? r.i].root.position).setY(4.5), r.by === undefined ? 0 : 0.5).project(c3.cam);
     r.shots.push(await createImageBitmap(cv, Math.round((v.x + 1) / 2 * PW * BIG - W / 2), Math.round((1 - v.y) / 2 * PH * BIG - H / 2), W, H));
@@ -80,6 +97,7 @@ for (let f = 0; f < num("s", 60) * 60 && s.phase !== "final"; f++) {
 const out = document.createElement("canvas"); out.width = N * W; out.height = rows.length * H; const g = out.getContext("2d")!; g.font = "14px sans-serif"; g.fillStyle = "#fff";
 rows.forEach((r, k) => { r.shots.forEach((b, i) => g.drawImage(b, i * W, k * H)); g.fillText(r.say, 6, k * H + 16); if (pairs.length) r.on?.forEach((t, i) => g.fillText(t, i * W + 4, (k + 1) * H - 6)); });
 if (q.get("save")) await fetch(`/shot?name=work/${q.get("save")}`, { method: "POST", body: await new Promise<Blob>((ok) => out.toBlob((x) => ok(x!))) });
+(window as any).chosen = chosen;
 (window as any).made = made.map((m) => `${(m.f / 60).toFixed(0)}s ${m.kind} ${m.bit} fast@${m.fast} ${m.did}`);
 (window as any).runs = { ends, count, secs: Object.fromEntries(Object.entries(secs).map(([k, v]) => [k, +v.toFixed(1)])) };
 document.title = "done";
