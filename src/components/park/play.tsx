@@ -561,7 +561,7 @@ function Hud({
   return (
     <>
     {guard}
-    <div className="pointer-events-none absolute left-3 top-[66px] z-20 flex flex-col items-start gap-1.5">
+    <div className={`pointer-events-none absolute left-3 z-20 flex flex-col items-start gap-1.5 ${guard ? "top-[118px]" : "top-[66px]"}`}>
       {two && <Note>WIN BY TWO</Note>}
       {back && (
         <Note>{sim.offTeam === 0 ? "TAKE IT BACK PAST THE ARC" : "THEY HAVE TO TAKE IT BACK"}</Note>
@@ -573,7 +573,7 @@ function Hud({
 
 /** What the button calls the two. (It was a round "A": three of three people new to it had no idea what that is.) */
 const GUARDS = { A: "normal", B: "cuts you off" } as const;
-/** A or B, by the score: how the man on the ball guards, for both teams, from the next step on. (Park is the site admin's alone for now, and so is this.) */
+/** A or B, under the score (beside it the button lay over the backboard): how the man on the ball guards, for both teams, from the next step on. (Park is the site admin's alone for now, and so is this.) */
 function GuardButton({ game }: { game: ParkGame }) {
   const [on, setOn] = useState(() => !!game.sim.arc?.rules.ahead);
   return (
@@ -586,7 +586,7 @@ function GuardButton({ game }: { game: ParkGame }) {
         keepGuard(phone(), on ? "A" : "B");
         setOn(!on);
       }}
-      className="absolute left-[268px] top-2.5 z-30 flex h-11 items-center gap-2 rounded-xl border-2 border-foreground/45 bg-background/85 px-3 text-[13px] font-bold active:scale-95"
+      className="absolute left-3 top-[66px] z-30 flex h-11 items-center gap-2 rounded-xl border-2 border-foreground/45 bg-background/85 px-3 text-[13px] font-bold active:scale-95"
     >
       <span>
         <span className="text-foreground/70">Defense:</span> {GUARDS[on ? "B" : "A"]}
