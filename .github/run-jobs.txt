@@ -1,0 +1,1 @@
+bun scripts/gameday/_gh_meters.ts "$PWD" 2>&1 | grep 'READY\|PRESSES\|BALLS\|took\|again\|rror'
