@@ -21,6 +21,13 @@ describe("the catch hits", () => {
     expect(h.end(end({ timed: "perfect" }), true)).toEqual({ perfect: true, over: false });
     expect(h.end(end({ timed: "good", over: true }), true)).toEqual({ perfect: false, over: true });
   });
+  it("says what the catch was to its end, then the touchdown", () => {
+    const h = new CatchHits(), said: (string | null)[] = [];
+    h.end(end({ timed: "perfect", over: true }), true);
+    h.touchdown();
+    for (let i = 0; i < 90; i++) h.step(1 / 60), said.at(-1) !== h.word && said.push(h.word);
+    expect(said).toEqual(["PERFECT MOSS", "TOUCHDOWN", null]);
+  });
   it("leaves a miss alone", () => {
     const h = new CatchHits();
     expect(h.end(end({ timed: "late", off: -0.2 }), false)).toBeNull();

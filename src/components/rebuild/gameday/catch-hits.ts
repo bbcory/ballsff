@@ -35,18 +35,26 @@ export class CatchHits {
     if (this.hit.over || this.hit.perfect) this.says = { text: this.hit.over ? (this.hit.perfect ? "PERFECT MOSS" : "MOSSED") : "PERFECT", gold: this.hit.perfect, t: 0 };
     return this.hit;
   }
+  /** Over the line with it. (What the catch was is said to its end first: one after the other, each to be read.) */
   touchdown() {
-    this.says = { text: "TOUCHDOWN", gold: true, t: 0 };
+    const s = { text: "TOUCHDOWN", gold: true, t: 0 };
+    if (this.says && this.says.t < HIT.word) this.then = s;
+    else this.says = s;
+  }
+  private then: { text: string; gold: boolean; t: number } | null = null;
+  /** What it says now, for a test and for who looks on. */
+  get word(): string | null {
+    return this.says?.text ?? null;
   }
   /** A new world, or another feel: nothing of the last one. */
   clear() {
     this.t = 99;
-    this.hit = this.says = this.mark = null;
+    this.hit = this.says = this.then = this.mark = null;
   }
   /** Once a drawn picture, in the wall's seconds. */
   step(dt: number) {
     this.t += dt;
-    if (this.says && (this.says.t += dt) > HIT.word + HIT.wordOut) this.says = null;
+    if (this.says && (this.says.t += dt) > (this.then ? HIT.word : HIT.word + HIT.wordOut)) (this.says = this.then), (this.then = null);
     if (this.mark && (this.mark.t += dt) > HIT.mark) this.mark = null;
   }
   /** How fast the game's time goes now (1: as ever). */
