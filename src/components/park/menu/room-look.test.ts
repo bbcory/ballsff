@@ -1,0 +1,21 @@
+import { describe, expect, it } from "vitest";
+import { SQUAD_NOW } from "@/components/park/clothes/park-outfits";
+import { outfitText } from "@/components/park/clothes/wear";
+import { type RoomSeatView, standing, wordFor } from "./room-look";
+
+const seat = (o: Partial<RoomSeatView>): RoomSeatView => ({ name: "Dre", kind: "person", you: false, host: false, ready: false, ...o });
+describe("the squad in the waiting room", () => {
+  it("stands three men up, a spot nobody has in the dark", () => {
+    const m = standing([seat({ you: true, host: true }), seat({}), seat({ kind: "computer", name: "Computer" })]);
+    expect(m.map((x) => !!x.dark)).toEqual([false, false, true]);
+    expect(standing([]).some((x) => x.dark)).toBe(false);
+  });
+  it("puts a friend in his own clothes, and in ours when his text is no outfit", () => {
+    const his = { ...SQUAD_NOW["mate2"]!, topA: "#aa3366" };
+    expect(standing([seat({}), seat({ outfit: outfitText(his) })])[1]!.outfit).toEqual(his);
+    expect(standing([seat({}), seat({ outfit: "nonsense" })])[1]!.outfit).toEqual(SQUAD_NOW["mate1"]);
+  });
+  it("says one thing about each", () => {
+    expect([seat({ kind: "computer", ready: true }), seat({ host: true }), seat({ ready: true }), seat({})].map(wordFor)).toEqual(["Open spot", "Host", "Ready", "Getting ready"]);
+  });
+});

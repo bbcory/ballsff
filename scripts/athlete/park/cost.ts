@@ -15,7 +15,7 @@ for (const level of [1, 2] as const) {
     let corners = 0, made = performance.now();
     for (let i = 0; i < 10; i++) {
       const ap = appearanceOf({ id: `cost${i}`, ht: 73 + i, wt: 170 + i * 13 } as never), ath = new Athlete(6.5, ap.build, "arcade", true), hats = ["none", "cap", "capback", "beanie"] as const;
-      const fit = { ...BASE, topA: hex(i, 0), topB: hex(i, 1), topP: PATTERNS[i % 5]!, lowA: hex(i, 2), lowB: hex(i, 3), hat: hats[i % 4]!, hatA: hex(i, 4), hatB: hex(i, 5) };
+      const fit = { ...BASE, topA: hex(i, 0), topB: hex(i, 1), topP: PATTERNS[i % 5]!, lowA: hex(i, 2), lowB: hex(i, 3), hat: hats[i % 4]!, hatA: hex(i, 4), hatB: hex(i, 5), ...(i % 2 ? { top: "tee" as const, low: "shorts" as const, number: true, chain: "gold" as const } : {}) };
       const m = makeHero(ath, { ap, build: ap.build, gear: what === "clothes" ? gearOfOutfit(fit) : {}, level, seed: 7 + i, kit: { body: "#8a1538", edge: "#f4f4f2", ink: "#f4f4f2", word: "BB", num: String(i), name: "NAME", shoe: "#f4f4f2", accent: "#15171c", sole: "#f4f4f2", sock: "#f4f4f2", side: i % 5 } } as never);
       corners += m.meshes[0]!.geometry.getAttribute("position").count; ath.root.position.set(i * 3 - 13.5, 0, 0); scene.add(ath.root);
     }

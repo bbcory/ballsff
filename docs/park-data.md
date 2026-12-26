@@ -20,3 +20,10 @@ For the lead to take to Cory. No table is made by a chat. Each chat adds its own
 |---|---|
 | A squad waiting together | who is in it, who asked them, which place, who is ready. Gone when the game starts or after ten quiet minutes |
 | Which computer teams a squad has beaten | squad, team, date, score. Written only by the server |
+
+## Where the clothes stand (Dec 25, 2026)
+
+- Pieces: hoodie, T-shirt, joggers, long shorts, three hats, a chain, wristbands, five patterns, any color. A file for each piece and size.
+- An outfit travels and is saved as text (`outfitText`), and comes back only through `readOutfit`, which refuses anything it doesn't know.
+- The computer's eight teams each have their own (`team-outfits.ts`). Your squad wears stand-ins (`park-outfits.ts`) until closets are saved.
+- A game decides once, as it opens, who wears what (`dressGame`). What isn't loaded by then is a plain uniform for that whole game.

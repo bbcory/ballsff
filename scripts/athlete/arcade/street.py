@@ -34,20 +34,44 @@ def joggers(p):
     f=.0020*np.sin(y*150+1.2*np.sin(a))*ramp(-y,-.245,-.19)*ramp(y,.158,.172)+.0022*np.sin(a*4+.6)*ramp(y,.20,.36)*ramp(-y,-.52,-.42)+.0018*np.sin(y*120+a)*np.exp(-((y-.300)/.030)**2)
     l=(np.hypot(x,z)-r-f)*.93; l=both(l,y-.545,.02); l=both(l,.1090-y,.005); d=add(h,l,.030)
     gap=.0028+.0060*np.clip((.490-y)/.13,0,1)-q[:,0]; return both(d,np.where(y<.497,gap,gap-(y-.497)*2.5),.007)
-WEAR=dict(hoodie=hoodie,joggers=joggers)
-BOX=dict(hoodie=((-.36,.52,-.15),(.36,.91,.24),.0042),joggers=((-.20,.10,-.14),(.20,.62,.14),.0042))
-WANT2=dict(hoodie=(8200,3300,1000),joggers=(5000,2100,700))
+# ---- a T-shirt: square and loose, short wide sleeves his arms come out of
+HOLE=lambda q:cone(q,S+UA*.40,E+UA*.2,.0535,.0535)
+NECK=lambda q:ell(q,(0,.8960,.006),(.0590,.0630,.0670))
+def tee_out(q):
+    y=q[:,1]; d=torso(q)-.0165; d=add(d,box(q,(0,.650,.002),(.1100,.1350,.0810),.056),.050); d=add(d,neck(q)-.005,.045); d=add(d,ell(q,S+[.004,-.014,-.001],(.060,.056,.058)),.032)
+    d=add(d,both(cone(q,S+UA*-.05+np.array([0,-.006,0],F),E,.0635,.0645),((q-(S+UA*.72))@unit(UA)),.005),.026)
+    a=np.arctan2(q[:,2],q[:,0]); return d-.0030*ramp(-y,-.60,-.53)*(1+.6*np.sin(a*7+.8))*(q[:,0]<.19)   # the hem hangs in soft folds
+def collar(q): return path(q,[(0,.8335,.0735),(.0330,.8450,.0610),(.0575,.8600,.0170),(.0520,.8660,-.0350),(.0250,.8650,-.0600),(0,.8640,-.0660)],[.0068]*6)
+def tee(p):
+    q=mir(p); d=tee_out(q); d=both(d,q[:,1]-.872,.006); d=both(d,.5180-q[:,1],.005); d=cut(d,NECK(q),.005); d=add(d,collar(q),.005); return cut(d,np.maximum(HOLE(q),-((q-(S+UA*.45))@unit(UA))),.004)
+# ---- long loose shorts, their waist in under the shirt
+def shorts2(p):
+    q=mir(p); y=q[:,1]; h=torso(q)-.0135+.0075*ramp(y,.518,.542); h=both(h,y-.585,.004); ax=axis(q); x,z=q[:,0]-ax[:,0]-.005,(q[:,2]-ax[:,2])/1.05; a=np.arctan2(z,x); t=np.clip((.52-y)/.20,0,1); r=.0800+.0125*t; f=.0032*t*np.sin(a*5+.6)+.0016*t*np.sin(a*9+2)
+    R=np.hypot(x,z)-r-f; l=both(R,y-.545,.02); l=both(l,.3180+.005*np.cos(a)-y,.005); d=add(h,l,.030)
+    gap=.0030+.0075*np.clip((.490-y)/.13,0,1)-q[:,0]; d=both(d,np.where(y<.497,gap,gap-(y-.497)*2.5),.007); return cut(d,np.maximum(np.maximum(R+.0078,gap+.0075),y-.400),.004)   # (the wall between his legs stays whole)
+# ---- a chain with a round plate, lying on whatever is under it
+def lie(top,pts,r): P=seat(top,np.array(pts,F),6); return P+slope(top,P,3e-3)*r*.7
+def chain_on(top):
+    P=lie(top,[(.0640,.8560,-.0050),(.0600,.8400,.0420),(.0480,.8150,.0700),(.0300,.7850,.0800),(.0130,.7600,.0850),(0,.7480,.0860)],.0056); B=lie(top,[(.0640,.8560,-.0050),(.0550,.8600,-.0450),(.0280,.8600,-.0700),(0,.8590,-.0760)],.0056); C=lie(top,[(0,.7340,.0880)],.0060)[0]
+    def f(p): q=mir(p); d=np.minimum(path(q,P.tolist(),[.0056]*len(P)),path(q,B.tolist(),[.0056]*len(B)))-.0012*np.sin((q[:,1]*1.0+q[:,0]*.35-q[:,2]*.4)*620); return add(d,ell(q,C,(.0170,.0170,.0060)),.003)
+    return f
+chain=chain_on(lambda p:tee_out(mir(p))); chainh=chain_on(lambda p:hoodie_out(mir(p)))
+WEAR=dict(hoodie=hoodie,joggers=joggers,tee=tee,shorts=shorts2,chain=chain,chainh=chainh); UPPER=('hoodie','tee','chain','chainh')
+BOX=dict(tee=((-.27,.50,-.14),(.27,.90,.14),.0042),shorts=((-.21,.30,-.15),(.21,.61,.15),.0042),chain=((-.09,.70,-.12),(.09,.90,.14),.0028),chainh=((-.10,.70,-.14),(.10,.90,.15),.0028),hoodie=((-.36,.52,-.15),(.36,.91,.24),.0042),joggers=((-.20,.10,-.14),(.20,.62,.14),.0042))
+WANT2=dict(tee=(5600,2300,760),shorts=(4200,1900,680),chain=(2200,700,170),chainh=(2200,700,170),hoodie=(8200,3300,1000),joggers=(5000,2100,700))
 def soft(p):
     """him without face or hands' detail: the way cloth moves out when he is heavier, so a pocket or a crease goes along whole"""
     q=mir(p); d=torso(q); a,l=limbs(q); return add(add(d,neck(q),.060),add(a,l,.030),.060)
 def share(X,k):
     """what goes with which joint: as his skin does, but a hem lets go of the legs under it"""
     W=weights(X,'skin'); hips=ID['hips']
-    if k=='hoodie':
+    if k in UPPER:
         for n in('thighp','thighn'): w=W[:,ID[n]]*.62; W[:,ID[n]]-=w; W[:,hips]+=w
+    if k in('chain','chainh'): W[:]=0; W[:,ID['chest']]=1
+    if k=='hoodie':
         # The hood lies on his back and shoulders; only its rim goes along with his neck.
         o=(hood(mir(X))<.004)&(X[:,1]>.80); W[o]=0; n=.30*ramp(X[o][:,1],.86,.90); W[o,ID['neck']]=n; W[o,ID['chest']]=1-n
-    if k=='joggers':
+    if k in('joggers','shorts'):
         for e in 'pn':
             for a in('foot','toe'): W[:,ID['shin'+e]]+=W[:,ID[a+e]]; W[:,ID[a+e]]=0
         for n in('armp','armn','forep','foren','twistp','twistn','handp','handn','fingp','fingn','clavp','clavn'): W[:,hips]+=W[:,ID[n]]; W[:,ID[n]]=0
@@ -56,24 +80,28 @@ def mask(k,q,X):
     """two marks for the paint: what is another cloth (cords), and what is inside"""
     n=len(q)
     if k=='hoodie': return (cord(q)<.0012).astype(float),(ell(q,(0,.9000,-.006),(.0600,.0640,.0640))<.0015).astype(float)
+    if k=='tee': return (collar(q)<.0030).astype(float),((np.minimum(NECK(q),np.where((q-(S+UA*.45))@unit(UA)>0,HOLE(q),9))<.0016)&(collar(q)>.0030)).astype(float)
+    if k=='shorts': ax=axis(q); y=q[:,1]; t=np.clip((.52-y)/.20,0,1); return np.zeros(n),((np.hypot(q[:,0]-ax[:,0]-.005,(q[:,2]-ax[:,2])/1.05)<.0800+.0125*t-.0052)&(y<.405)).astype(float)
     return np.zeros(n),np.zeros(n)
 if __name__=='__main__':
     RAW={}
     for k,f in WEAR.items(): lo,hi,h=BOX[k]; V,Q=skin(f,lo,hi,h); RAW[k]=(seat(f,V,2),Q); say(k,len(V))
     META=[]
     for lod in range(3):
-        raw=b''; meta={}
+        for g in glob.glob(OUT+'street%d-*'%lod): os.remove(g)
+        files={}; meta={}
         for k,f in WEAR.items():
+            raw=b''   # (a file for each piece: a phone gets only what somebody wears)
             V,Q=RAW[k]; X,T=thin(V,Q,WANT2[k][lod]); X=seat(f,X,3); N=slope(f,X,1e-3); fn=np.cross(X[T[:,1]]-X[T[:,0]],X[T[:,2]]-X[T[:,0]])
             if (fn*N[T[:,0]]).sum()<0: T=T[:,::-1]
             X=X.astype(F); W=share(X,k); ao=np.zeros(len(X)); n=len(X)
-            for h,w in((.012,.4),(.028,.35),(.055,.25)): ao+=w*np.clip(everything((X+N*h).astype(F),[*WEAR.values(),shoe])/h,0,1)
-            a,b=mask(k,mir(X),X); D=moves(X,slope(soft,X,9e-3),W,k); D={n:d*(.5 if n in('thin','sticks','chicken') else 1) for n,d in D.items()}; i=np.argsort(-W,1)[:,:4]; w=np.take_along_axis(W,i,1); w/=w.sum(1,keepdims=True); wi=np.round(w*255).astype(int); wi[:,0]+=255-wi.sum(1); by=lambda v:np.round(np.clip(v,0,1)*255).astype('u1').tobytes()
+            for h,w in((.012,.4),(.028,.35),(.055,.25)): ao+=w*np.clip(everything((X+N*h).astype(F),[f,joggers if k in UPPER else hoodie,shoe] if k in('hoodie','joggers') else [tee,shorts2,shoe])/h,0,1)
+            a,b=mask(k,mir(X),X); D=moves(X,slope(soft,X,9e-3),share(X,'tee') if k in('chain','chainh') else W,k); D={n:d*(.5 if n in('thin','sticks','chicken') else 1) for n,d in D.items()}; i=np.argsort(-W,1)[:,:4]; w=np.take_along_axis(W,i,1); w/=w.sum(1,keepdims=True); wi=np.round(w*255).astype(int); wi[:,0]+=255-wi.sum(1); by=lambda v:np.round(np.clip(v,0,1)*255).astype('u1').tobytes()
             s=b''.join([np.round(X*30000).astype('<i2').tobytes(),np.zeros((n,2),'<i2').tobytes(),T.astype('<u2').tobytes(),np.round(N*127).astype('i1').tobytes(),i.astype('u1').tobytes(),wi.astype('u1').tobytes(),by(ao),by(a),by(b)]); s+=b'\0'*(-len(s)%4); meta[k]=dict(v=n,t=len(T),at=len(raw)); raw+=s; meta[k]['m']=len(raw)
             for key in KEYS:
                 d=D.get(key); d=np.zeros((n,3)) if d is None else d; s=np.abs(d).max()+1e-9; hit=np.nonzero(np.abs(d).max(1)>(6e-5,1e-4,2e-4)[lod])[0]; z=np.array([len(hit)],'<u4').tobytes()+np.array([s],'<f4').tobytes()+hit.astype('<u2').tobytes()+np.round(d[hit]/s*127).astype('i1').tobytes(); raw+=z+b'\0'*(-len(z)%4)
-        for g in glob.glob(OUT+'street%d-*'%lod): os.remove(g)
-        name='street%d-%s.bin'%(lod,hashlib.sha1(raw).hexdigest()[:8]); open(OUT+name,'wb').write(raw); META.append((name,meta)); say('level',lod,len(raw)//1024,'KB',{k:m['t'] for k,m in meta.items()})
+            files[k]='street%d-%s-%s.bin'%(lod,k,hashlib.sha1(raw).hexdigest()[:8]); open(OUT+files[k],'wb').write(raw); say('level',lod,k,len(raw)//1024,'KB',meta[k]['t'],'triangles')
+        META.append((files,meta))
     dst=ROOT+'src/components/park/clothes/'; os.makedirs(dst,exist_ok=True)
-    open(dst+'street-data.ts','w',newline='\n',encoding='utf-8').write('// Written by scripts/athlete/arcade/street.py: what is where in public/rebuild-data/arcade/street*.bin.\nimport type { HeroPart } from "@/components/rebuild/athlete/hero-data";\nexport const STREET_FILES = %s as const;\nexport const STREET_LEVELS: Record<string, HeroPart>[] = %s;\n'%(json.dumps([m[0] for m in META]),json.dumps([m[1] for m in META])))
+    open(dst+'street-data.ts','w',newline='\n',encoding='utf-8').write('// Written by scripts/athlete/arcade/street.py: what is where in public/rebuild-data/arcade/street*.bin.\nimport type { HeroPart } from "@/components/rebuild/athlete/hero-data";\nexport const STREET_FILES: Record<string, string>[] = %s;\nexport const STREET_LEVELS: Record<string, HeroPart>[] = %s;\n'%(json.dumps([m[0] for m in META]),json.dumps([m[1] for m in META])))
     say('done')

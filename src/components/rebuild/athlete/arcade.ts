@@ -941,14 +941,22 @@ function whiskers(g: Pile, skin: Part, m: HairMap, level: Level) {
 /** What he has on instead of a uniform (components/park/clothes). */
 export interface Street {
   /** Which of his own skin still shows, by where it is on the resting man. */
-  keep(x: number, y: number, z: number): boolean;
-  dress(o: { g: Pile; part(p: Part, kind: number): void; fit(p: Shaped): Part; skull: Skull; level: Level }): void;
+  keep(x: number, y: number, z: number, sock: number): boolean;
+  dress(o: { g: Pile; part(p: Part, kind: number): void; fit(p: Shaped): Part; socks(): void; skull: Skull; level: Level }): void;
+  /** What of his other gear still goes on (wristbands on bare arms). */
+  also?: HeroSpec["gear"] | undefined;
+  /** His number on the front and back, in these colors. */
+  print?: { body: string; ink: string } | undefined;
   tuck?: ((skull: Skull) => (x: number, y: number, z: number) => V3) | undefined;
   hat: boolean;
   paint: { key: string; head: string; body: string; uniforms: Record<string, THREE.IUniform> };
 }
 /** The clothes put themselves here when their file has come down. Until then, and for anybody who hasn't picked any, he is in uniform. */
-export const street: { wear?: (gear: HeroSpec["gear"], level: Level) => Street | null } = {};
+export const street: {
+  wear?: (gear: HeroSpec["gear"], level: Level) => Street | null;
+  /** What somebody in this game has on, by who he is. Looks only: the rules never see it. */
+  of?: ((id: string) => HeroSpec["gear"] | undefined) | undefined;
+} = {};
 
 // ── the paint ───────────────────────────────────────────────────────────────
 
@@ -1553,12 +1561,29 @@ export function makeArcade(
   // (A skeleton without finger joints keeps the whole hand.)
   const fing = (p: Part): Part => (ath.hasFingers ? p : { ...p, bi: p.bi.map((b) => hostOf(b)) });
   const lid = !!fb?.helmet;
+  const socks = () =>
+    // The cuff comes down to where he wears it.
+    part(shaped(d["sock"]!, w), K.sock, {
+      k1: Math.round((top / 0.3) * 255),
+      at: (x, y, z, out) => {
+        out[1] = 0.095 + ((y - 0.095) / 0.167) * (top - 0.095);
+        const t = clamp((out[1]! - 0.042) / 0.26);
+        const [cx, cz, c0] = [
+          Math.sign(x) * lerp(0.1105, 0.0799, t),
+          lerp(0.0054, 0.0168, t),
+          clamp((y - 0.042) / 0.26),
+        ];
+        const k = lerp(0.8, 1, smooth((top - 0.12) / 0.14));
+        out[0] = cx + (x - Math.sign(x) * lerp(0.1105, 0.0799, c0)) * k;
+        out[2] = cz + (z - lerp(0.0054, 0.0168, c0)) * k;
+      },
+    });
   const own = fb || l.bust ? null : street.wear?.(l.gear, level);
   // Under pads and a helmet only his arms, neck and face are ever seen.
   part(fing(skin), K.skin, {
     keep: (i) => {
       const [y, z] = [skin.rest[i * 3 + 1]!, skin.rest[i * 3 + 2]!];
-      if (own) return own.keep(skin.rest[i * 3]!, y, z);
+      if (own) return own.keep(skin.rest[i * 3]!, y, z, top);
       // His waist is always under cloth; a deep crouch must not push it out.
       if (!l.bust && y > 0.45 && y < 0.7 && Math.abs(skin.rest[i * 3]!) < 0.16) return false;
       return fb
@@ -1607,12 +1632,12 @@ export function makeArcade(
     }
   } else if (own) {
     part(d["shoes"]!, K.shoe, { at: boot });
-    own.dress({ g, part, fit: (p) => shaped(p, w), skull, level });
+    own.dress({ g, part, fit: (p) => shaped(p, w), socks, skull, level });
     // Only what goes on his face and head.
     g.mode = "head";
     const { goggles = "none", gogglesC = "", guard = "none", guardC = "", band = "none", bandC = "" } = l.gear;
-    const face = { goggles, gogglesC, guard, guardC, band: own.hat ? "none" : band, bandC, sock: "no" };
-    wearGear(g, skin, d["shorts"]!, skull, face, { righty: true, level, hair: map.h.len, jersey: (s, t) => [s, t], arcade: true });
+    const face = { goggles, gogglesC, guard, guardC, band: own.hat ? "none" : band, bandC, sock: "no", ...own.also };
+    wearGear(g, fing(skin), d["shorts"]!, skull, face, { righty: true, level, hair: map.h.len, jersey: (s, t) => [s, t], arcade: true });
     g.tuck = own.tuck?.(skull);
   } else if (!l.bust) {
     const cut = tailor(l.gear);
@@ -1623,23 +1648,7 @@ export function makeArcade(
     });
     part(shaped(d["band"]!, w), K.band);
     part(d["shoes"]!, K.shoe, { at: boot });
-    const sock = shaped(d["sock"]!, w);
-    // The cuff comes down to where he wears it.
-    part(sock, K.sock, {
-      k1: Math.round((top / 0.3) * 255),
-      at: (x, y, z, out) => {
-        out[1] = 0.095 + ((y - 0.095) / 0.167) * (top - 0.095);
-        const t = clamp((out[1]! - 0.042) / 0.26);
-        const [cx, cz, c0] = [
-          Math.sign(x) * lerp(0.1105, 0.0799, t),
-          lerp(0.0054, 0.0168, t),
-          clamp((y - 0.042) / 0.26),
-        ];
-        const k = lerp(0.8, 1, smooth((top - 0.12) / 0.14));
-        out[0] = cx + (x - Math.sign(x) * lerp(0.1105, 0.0799, c0)) * k;
-        out[2] = cz + (z - lerp(0.0054, 0.0168, c0)) * k;
-      },
-    });
+    socks();
     g.mode = "head";
     const { sock: _s, ...gear } = l.gear;
     wearGear(
@@ -1683,7 +1692,9 @@ export function makeArcade(
   }
   g.mode = "raw";
   if (map.b.len > 0.0016 && (level < 2 || map.b.len > 0.003)) whiskers(g, skin, map, level);
-  const pic = letters(l.kit, l.bust || own ? 32 : [1024, 512, 256][level]!, fb);
+  const pic = own?.print
+    ? letters({ ...l.kit, body: own.print.body, ink: own.print.ink, edge: own.print.body, word: "", name: "" }, [1024, 512, 256][level]!)
+    : letters(l.kit, l.bust || own ? 32 : [1024, 512, 256][level]!, fb);
   const shell = fb?.helmet ? shellPic(fb.helmet) : null;
   const lids = clamp(
     1 +

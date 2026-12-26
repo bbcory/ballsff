@@ -9,6 +9,7 @@ import { loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import { PACKS } from "@/components/rebuild/athlete/packs/index";
 import { packNames, want } from "@/components/rebuild/athlete/packs";
 import { gearOfOutfit, loadStreet } from "@/components/park/clothes/wear";
+import { arcadeAppearance } from "@/components/rebuild/nba/gameday/arcade-looks";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { BASE, CAST } from "./cast";
 if (localStorage.getItem("bb-arcade") !== "1") { localStorage.setItem("bb-arcade", "1"); location.reload(); }
@@ -26,9 +27,9 @@ const ball = new THREE.Mesh(new THREE.SphereGeometry(0.39 * 1.12, 24, 18), new T
 const cam = new THREE.PerspectiveCamera(24, W / HH, 0.1, 200), ids = (q.get("ids") ?? "d_wind").split(","), cuts = (q.get("mug") ?? "").split(",").map((x) => x.split("/")), who = mug ? [...new Set(cuts.map((x) => x[0]!))] : (q.get("who") ?? "slim,you,big").split(",");
 const say: string[] = [];
 const crew = who.map((k) => {
-  const c = CAST[k]!, ap = appearanceOf({ id: c.id, ht: c.ht, wt: c.wt, look: c.look } as never), ath = new Athlete(H, ap.build, "arcade", true), fit = { ...BASE, ...c.fit };
+  const c = CAST[k]!, ap = appearanceOf({ id: c.id, ht: c.ht, wt: c.wt, ...(c.look ? { look: c.look } : {}) } as never), ath = new Athlete(H, ap.build, "arcade", true), fit = c.look ? { ...BASE, ...c.fit } : (c.fit as typeof BASE);
   const pick = q.get("hat"); if (pick) fit.hat = pick as never;
-  const man = makeHero(ath, { ap, build: ap.build, gear: q.has("uniform") ? {} : gearOfOutfit(fit), level, seed: 11, kit: { body: "#8a1538", edge: "#f4f4f2", ink: "#f4f4f2", word: "BB", num: "7", name: "", shoe: fit.shoe, accent: fit.shoeB, sole: fit.sole, sock: "#f4f4f2", side: 1 } } as never);
+  const man = makeHero(ath, { ap: arcadeAppearance(ap, c.id), build: ap.build, gear: q.has("uniform") ? {} : gearOfOutfit(fit), level, seed: 11, kit: { body: "#8a1538", edge: "#f4f4f2", ink: "#f4f4f2", word: "BB", num: c.num ?? "7", name: "", shoe: fit.shoe, accent: fit.shoeB, sole: fit.sole, sock: "#f4f4f2", side: 1 } } as never);
   const geo = man.meshes[0]!.geometry; say.push(`${k}: ${geo.getAttribute("position").count} corners, ${geo.getIndex()!.count / 3} triangles, ${man.meshes.length} draw`);
   scene.add(ath.root); return { k, ath, c };
 });

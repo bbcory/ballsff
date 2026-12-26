@@ -1,6 +1,8 @@
 // The made-up people of the Park drawings and benches, and what they wear. Everybody here is invented.
+import { TEAM_OUTFITS } from "@/components/park/clothes/team-outfits";
 import type { Outfit } from "@/components/park/clothes/wear";
-export interface Actor { id: string; ht: number; wt: number; look: object; fit?: Partial<Outfit> | null; hat?: Outfit["hat"] }
+import { PARK_TEAMS } from "@/lib/park/game/teams";
+export interface Actor { id: string; ht: number; wt: number; look: object; fit?: Partial<Outfit> | null; hat?: Outfit["hat"]; num?: string }
 export const BASE: Outfit = { top: "hoodie", topA: "#f0b429", topB: "#1b1e26", topP: "block", low: "joggers", lowA: "#1b1e26", lowB: "#f0b429", hat: "none", hatA: "#1b1e26", hatB: "#f0b429", shoe: "#f4f4f2", shoeB: "#f0b429", sole: "#f4f4f2" };
 const hero = (frame: string, hair: object, beard?: object, face: object = {}, head = "a") => ({ head, face, hair, ...(beard ? { beard } : {}), frame });
 const NIGHT: Partial<Outfit> = { topA: "#14151b", topB: "#c22f2f", topP: "block", lowA: "#14151b", lowB: "#c22f2f", hat: "none", hatA: "#c22f2f", hatB: "#14151b", shoe: "#c22f2f", shoeB: "#14151b", sole: "#e8e8e6" };
@@ -17,3 +19,8 @@ export const CAST: Record<string, Actor> = {
 // Things in the closet, on him.
 const TOPS: Partial<Outfit>[] = [{}, { topA: "#1c1f27", topB: "#7a8296", topP: "plain" }, { topA: "#e9e5da", topB: "#2f6b4f", topP: "stripes" }, { topA: "#3f5fd6", topB: "#e9ecf4", topP: "slash" }, { topA: "#cf4b7a", topB: "#2a1533", topP: "patches" }, { topA: "#2f6b4f", topB: "#e9e5da", topP: "block" }];
 TOPS.forEach((t, i) => (CAST[`t${i}`] = { ...CAST["you"]!, fit: { ...CAST["you"]!.fit, ...t } }));
+// The summer outfit: T-shirt with his number, shorts, a chain, a wristband, and ink on his arms and legs.
+const SUMMER: Partial<Outfit> = { top: "tee", topP: "plain", low: "shorts", number: true, chain: "gold", wrist: "right" };
+for (const k of ["slim", "you", "big"]) { const a = CAST[k]!, l = a.look as { hero: object }; CAST[`${k}T`] = { ...a, look: { ...l, hero: { ...l.hero, ink: { armL: "s-animals-0", armR: "s-street-0", legL: "s-nature-4", neck: "x-rose" } } }, fit: { ...a.fit, ...SUMMER, ...(k === "you" ? { topA: "#e9e5da", topB: "#c2452d", lowA: "#1b1e26", lowB: "#c2452d", chain: "silver" } : {}) } }; }
+// The real eight teams of the squad mode: sunday0, sunday1, sunday2, rattlers0, ...
+for (const t of PARK_TEAMS) t.players.forEach((p, i) => (CAST[p.id] = { id: p.id, ht: p.ht, wt: p.wt!, look: undefined as never, num: p.j, fit: TEAM_OUTFITS[t.id]![i]! }));
