@@ -6,15 +6,21 @@ import { autoDepth, lineupFrom, type Lineup } from "@/lib/rebuild/depth";
 import { clampRating, STARTERS, ovrFrom } from "@/lib/rebuild/positions";
 import type { Attrs, Player, Pos } from "@/lib/rebuild/types";
 import type { CareerPlayer, FootballPos, GameAsk, Side } from "../../contract";
+import { overallFor } from "../../open";
+import { tables } from "./tables";
+
+/** How far his role puts him over the plain formula: nothing for anybody but a player made in the open builder. Kept when a level moves everyone's ratings. */
+export const roleLift = (p: Player): number => (p as Player & { lift?: number }).lift ?? 0;
+export const withLift = (p: Player, c: Pick<CareerPlayer, "open">): Player => (c.open ? ({ ...p, lift: p.ovr - ovrFrom(p.p, p.a) } as Player) : p);
 
 /** The career player as a Rebuild player, at today's ratings. */
 export function toPlayer(c: CareerPlayer): Player {
   const pos = c.pos as FootballPos;
   const a = { ...c.now } as Attrs;
-  return {
+  return withLift({
     id: c.id, n: `${c.first} ${c.last}`.trim(), p: pos, t: 0, j: c.num, age: c.age, ht: c.body.ht, wt: c.body.wt, col: "", exp: 0, dy: 0, dr: 0, dp: 0, h: "", e: "",
-    ovr: ovrFrom(pos, a), pot: ovrFrom(pos, c.ceil as Attrs), dev: 0, arch: "", a, st: "act",
-  };
+    ovr: overallFor(tables()[pos], c, c.now), pot: overallFor(tables()[pos], c, c.ceil), dev: 0, arch: "", a, st: "act",
+  }, c);
 }
 
 /** How many at his position are on the field in the game engine (it plays 11 personnel against nickel). */
@@ -48,7 +54,8 @@ const shifted = (p: Player, by: number): Player => {
   // Legs flatten out near the top: a fast high schooler is fast for the league he's in, not faster than any pro alive.
   const soft = (k: string, v: number) => (LEGS.has(k) && v > 84 ? 84 + (v - 84) * 0.4 : v);
   const a = Object.fromEntries(Object.entries(p.a).map(([k, v]) => [k, clampRating(Math.round(soft(k, (v ?? 50) + by)))])) as Attrs;
-  return { ...p, a, ovr: ovrFrom(p.p, a) };
+  // (Judged by his role, he stays as far from the plain formula as he was.)
+  return { ...p, a, ovr: ovrFrom(p.p, a) + roleLift(p) };
 };
 /**
  * High school and college on the engine's own scale. Its running speeds, throws and tackles are made for pros: a real

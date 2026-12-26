@@ -43,14 +43,16 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   const [word, setWord] = useState<{ n: number; text: string } | null>(null);
   const [badge, setBadge] = useState<{ n: number; name: string; sig: boolean } | null>(null);
   /** The signature ability's charge (0…100), whether it is lit, and whether the defense is keying on him. */
-  const [heat, setHeat] = useState({ v: 0, lit: false, keyed: false, ready: false, trips: 0 });
+  const [heat, setHeat] = useState({ v: 0, lit: false, keyed: false, ready: false, trips: 0, sig: ask.player.sig });
   /** His takeover as the screen draws it: its emblem, its name and what it does. */
   const own = useMemo(() => {
     const slices = CAREER_SLICES;
-    const s = slices.find((x) => [x.main, x.alt?.main, x.alt?.pure].some((a) => a && a.id === ask.player.sig));
-    const a = s && [s.main, s.alt?.main, s.alt?.pure].find((x) => x && x.id === ask.player.sig);
+    const s = slices.find((x) => [x.main, x.alt?.main, x.alt?.pure].some((a) => a && a.id === heat.sig));
+    const a = s && [s.main, s.alt?.main, s.alt?.pure].find((x) => x && x.id === heat.sig);
     return s && a ? { ...a, i: slices.indexOf(s) } : null;
-  }, [ask]);
+  }, [heat.sig]);
+  const ownNow = useRef(own);
+  ownNow.current = own;
   const stretchN = useRef(0);
   /** How far along the bench scene is, and whether the 3D bench is being drawn behind it (null: not known yet, so nothing has started). */
   const benchU = useRef(0);
@@ -143,7 +145,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
       opening: ask.mode !== "moments" && game.carried && game.carried.from[0] + game.carried.from[1] === 0 ? { key: `${ask.seed}:${ask.us.ab}:${ask.them.ab}`, quarter: game.plen } : undefined,
       note: ask.stakes ?? (ask.mode === "moments" ? "Moments" : "Career game"),
       final: () => sim.final(),
-      under: () => (own && sim.n < sim.sigUntil ? (groundArt(own.icon, own.i) ?? null) : null),
+      under: () => (ownNow.current && sim.n < sim.sigUntil ? (groundArt(ownNow.current.icon, ownNow.current.i) ?? null) : null),
       career: () => {
         const { me, has } = mine();
         if (!me) return { big: "", top: "", low: "", cards: false };
@@ -182,15 +184,17 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         setOffense(!!me && me.side === 0 && sim.phase === "live");
         for (; seenEv < sim.events.length; seenEv++) {
           const ev = sim.events[seenEv]!;
-          if (ev.k === "badge" && me && ev.e === me.i) setBadge({ n: ev.n, name: ABILITY_NAME.get(ev.id) ?? BADGE_BY_ID.get(ev.id)?.name ?? ev.id, sig: ev.id === ask.player.sig });
+          if (ev.k === "badge" && me && ev.e === me.i) setBadge({ n: ev.n, name: ABILITY_NAME.get(ev.id) ?? BADGE_BY_ID.get(ev.id)?.name ?? ev.id, sig: ev.id === me.pl.cx?.sig });
         }
         const lit = sim.n < sim.sigUntil;
         // (With the tap it lasts for trips, without it for seconds.)
         const trips = Math.ceil(sim.sigLeft / 2);
         const v = hasSig ? Math.round(lit ? (sim.sigLeft > 0 ? (sim.sigLeft / SIG_TRIPS) * 100 : ((sim.sigUntil - sim.n) / (25 * 60)) * 100) : sim.sigHeat) : 0;
         const ready = hasSig && sim.sigReady;
+        // (He may have two, and they take turns.)
+        const sig = me?.pl.cx?.sig;
         const keyed = sim.attention() > 0.45;
-        setHeat((was) => (was.v === v && was.lit === lit && was.keyed === keyed && was.ready === ready && was.trips === trips ? was : { v, lit, keyed, ready, trips }));
+        setHeat((was) => (was.v === v && was.lit === lit && was.keyed === keyed && was.ready === ready && was.trips === trips && (!sig || was.sig === sig) ? was : { v, lit, keyed, ready, trips, sig: sig ?? was.sig }));
         const notes = game.grader.notes;
         if (notes.length > seen) {
           seen = notes.length;
