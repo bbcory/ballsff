@@ -51,6 +51,6 @@ export const BELL: readonly Beat[] = [
 export const MANNY: readonly Beat[] = [
   { title: "As you meet him", line: "\"Five schools. Alphabetical.\"", p: m("meet", manny, { tape: "words", laughs: true, mood: { up: 0.8, slant: -0.15, open: 1.05 }, tilt: [0.06, 0.12, 0], reach: [[0.13, 0.82, 0.19], [-0.03, 0.73, 0.22]] }) },
   { title: "In uniform", line: "Two stars. Never quiet.", p: m("game", with_(manny, { smile: 0.9 }), { uniform: FB, day: CLEATS, night: CLEATS, tape: "words", pose: "i_hips", mood: { up: 0.5, slant: 0.1 }, tilt: [0.08, -0.08, 0] }) },
-  { title: "His best day", line: "\"He said the E.\"", p: m("best", with_(manny, { smile: 1, open: 0.8 }), { uniform: FB, day: CLEATS, night: CLEATS, tape: "words", laughs: true, mood: { up: 1.5, slant: -0.5, open: 1.12 }, tilt: [0.12, 0, 0], reach: [[0.22, 1.04, 0.05], [-0.05, 0.75, 0.17]] }) },
+  { title: "His best day", line: "\"He said the E.\"", p: m("best", with_(manny, { smile: 1.2, open: 0.9, cheeks: 0.5, mouth: 0.8 }), { uniform: FB, day: CLEATS, night: CLEATS, tape: "words", mood: { up: 1.6, slant: -0.9, look: [0.35, 0.5], open: 1.12 }, tilt: [0.12, 0.08, 0.05], reach: [[0.04, 0.755, 0.17], [-0.05, 0.75, 0.17]] }) },
   { title: "His worst day", line: "Nothing written on the tape.", p: m("worst", with_(manny, { smile: -0.7, mouth: 0.1, lids: 0.5, open: -0.1 }), { uniform: FB, day: CLEATS, night: CLEATS, tape: "blank", pose: "b_sit", pack: "nba-offball", mood: { up: 0.5, slant: -0.8, look: [0.1, -1], open: 0.8 }, tilt: [-0.3, 0, 0.12], bow: 0.12 }) },
 ];
