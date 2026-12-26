@@ -47,6 +47,14 @@ export interface Member {
   side?: 0 | 1;
 }
 /** What everybody plays, as the leader said it. The same on every phone, so every phone builds the same game. */
+/** A run as the room carries it: one to six whole numbers, or nothing. */
+function cleanRun(v: unknown): number[] | null {
+  if (!Array.isArray(v) || v.length < 1 || v.length > 6) return null;
+  return v.every((n) => typeof n === "number" && Number.isInteger(n) && Math.abs(n) < 2 ** 31)
+    ? (v as number[])
+    : null;
+}
+
 export interface Go {
   /** A number of its own for every game in the room. */
   seed: number;
@@ -56,6 +64,11 @@ export interface Go {
   foe: string;
   /** People on both teams: who plays for the other team, by seat (seats 3, 4, 5 of the game). Left out: the computer's team `foe`. */
   away?: string[];
+  /**
+   * A few whole numbers the game itself understands, the same on every phone (the Old Gym: which game of a winner-stays
+   * run this is). The room only carries them.
+   */
+  run?: number[];
 }
 export interface RoomState {
   code: string;
@@ -336,7 +349,7 @@ export class ParkRoom {
    * The leader starts the game with whoever is in the room; with `onlyReady`, with those who have said they are in
    * (the others stay in the room and the computer plays their places).
    */
-  start(seed: number, onlyReady = false): Go | null {
+  start(seed: number, onlyReady = false, run?: readonly number[]): Go | null {
     if (!this.leader || this.at !== "in") return null;
     const plays = (m: Member) => !onlyReady || m.id === this.me.id || m.ready === true;
     const away = this.on(1)
@@ -349,6 +362,7 @@ export class ParkRoom {
         .map((m) => m.id),
       foe: this.foe,
       ...(away.length ? { away } : {}),
+      ...(run && cleanRun(run) ? { run: [...run] } : {}),
     };
     this.goSaid = 0;
     this.changed();
@@ -535,8 +549,15 @@ export class ParkRoom {
       ) {
         const away = Array.isArray(g["away"]) ? g["away"].map((v) => text(v, 40)) : null;
         const ok = !away || (away.length >= 1 && away.length <= ROOM.seats && away.every((v) => v));
+        const run = cleanRun(g["run"]);
         if (ok)
-          go = { seed, ids: ids as string[], foe: gf, ...(away ? { away: away as string[] } : {}) };
+          go = {
+            seed,
+            ids: ids as string[],
+            foe: gf,
+            ...(away ? { away: away as string[] } : {}),
+            ...(run ? { run } : {}),
+          };
       }
     }
     if (!mine) {

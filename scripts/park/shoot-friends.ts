@@ -46,7 +46,7 @@ const stop = async (why = "") => {
   process.exit(why ? 1 : 0);
 };
 const boss = process.ppid;
-setTimeout(() => void stop("four minutes are up"), 240000);
+setTimeout(() => void stop("four minutes are up"), 285000);
 setInterval(() => {
   try {
     process.kill(boss, 0);
@@ -86,6 +86,12 @@ ws.onmessage = (e) => {
         .join(" ")
         .slice(0, 300),
     );
+  else if (m.method === "Log.entryAdded" && m.params.entry?.level === "error")
+    console.log(
+      "page log:",
+      String(m.params.entry.text).slice(0, 200),
+      String(m.params.entry.url ?? "").slice(-120),
+    );
   else if (m.method === "Runtime.exceptionThrown")
     console.log(
       "page error:",
@@ -106,6 +112,7 @@ const shot = async (name: string) => {
   console.log("picture", name);
 };
 await call("Runtime.enable");
+await call("Log.enable");
 const HELP = `
   window.F = (k) => document.querySelectorAll('iframe')[k].contentDocument;
   window.tap = (k, text) => { const b = [...F(k).querySelectorAll('button')].find((b) => b.textContent.trim().startsWith(text)); if (!b) return false; b.click(); return true; };
@@ -121,7 +128,7 @@ const until = async (what: string, expression: string, secs: number) => {
   console.log(
     "the page says:",
     await js(
-      "(document.body.innerText || '').slice(0, 200) + ' | frames ' + document.querySelectorAll('iframe').length + ' | ' + [0, 1].map((k) => { try { return window.says ? says(k) : 'no helper'; } catch (e) { return 'frame ' + k + ': ' + e; } }).join(' | ')",
+      "document.readyState + ' | files ' + performance.getEntriesByType('resource').length + ' | ' + (document.body.innerText || '').slice(0, 200) + ' | frames ' + document.querySelectorAll('iframe').length + ' | ' + [0, 1].map((k) => { try { return window.says ? says(k) : 'no helper'; } catch (e) { return 'frame ' + k + ': ' + e; } }).join(' | ')",
     ),
   );
   return false;
@@ -144,7 +151,7 @@ async function play(tag: string, sideways: boolean) {
     !(await until(
       "the first screen",
       "[0,1].every((k) => window.F && F(k) && [...F(k).querySelectorAll('button')].some((b) => b.textContent.includes('Make a game')))",
-      60,
+      90,
     ))
   )
     return;

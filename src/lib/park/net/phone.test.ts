@@ -3,7 +3,9 @@ import { makeRng } from "@/lib/games/rng";
 import { PretendLine } from "./line";
 import { PARK_NET, ParkPhone } from "./phone";
 import { testSquad } from "@/lib/park/game/teams";
+import { gymSetup } from "./gym";
 import { SquadCopy, SquadGame } from "./park-kit";
+import { gymAfter, gymRun } from "@/lib/park/game/squad";
 import { hoopBench, parkBench, plainRoster, Table } from "./table";
 import type { LinkCopy, LinkGame, LinkKit, Press } from "./types";
 import { IN } from "@/lib/rebuild/nba/play/sim";
@@ -689,6 +691,84 @@ describe("the app put away for a minute in the middle of a game", () => {
     const r = finish(t);
     expect(r.every((x) => x.round === 2 && x.host === 1)).toBe(true);
   }, 120_000);
+});
+
+// ── friends in the Old Gym: five on five, up to three people on one five ──
+
+describe("friends in the Old Gym, five on five", () => {
+  const gym = (seed: number, people: number, ms = 75, lost = 0.1) =>
+    new Table({
+      seed,
+      people: Array.from({ length: people }, (_, k) => k),
+      bench: parkBench(gymSetup(seed, gymRun(seed), people)),
+      ms,
+      lost,
+    });
+
+  it("the five is the gym's own, and the people in it are the first three by the room's order", () => {
+    const one = gymSetup(7, gymRun(7), 1);
+    const three = gymSetup(7, gymRun(7), 3);
+    expect(three.squad.map((p) => p.id)).toEqual(one.squad.map((p) => p.id));
+    expect(three.gym!.them.map((p) => p.id)).toEqual(one.gym!.them.map((p) => p.id));
+    expect(three.squad.length).toBe(5);
+    expect(three.seats.map((k) => three.squad[k]!.id)).toEqual(["you", "mate1", "mate2"]);
+    expect(one.seats.map((k) => one.squad[k]!.id)).toEqual(["you"]);
+    // Winner stays with the same people: the same five after a win, another five against them.
+    const next = gymSetup(8, gymAfter(gymRun(7), true), 3);
+    expect(next.squad.map((p) => p.id)).toEqual(three.squad.map((p) => p.id));
+    expect(next.gym!.them.map((p) => p.id)).not.toEqual(three.gym!.them.map((p) => p.id));
+  });
+
+  it("three friends play to 21 with every screen agreeing, at 75 ms and one message in ten lost", () => {
+    const t = gym(51, 3);
+    expect(t.run(1500)).toBe(true);
+    const r = t.results();
+    expect(r.map((x) => x.over)).toEqual([true, true, true]);
+    expect(new Set(r.map((x) => x.score.join("-"))).size).toBe(1);
+    expect(r.every((x) => !x.disputed && x.round === 1)).toBe(true);
+    expect(Math.max(...r[0]!.score)).toBeGreaterThanOrEqual(21);
+    expect(t.wrong).toBe(0);
+    expect(t.twoHosts).toBe(0);
+    expect(t.longest).toBeLessThan(1500);
+  }, 180_000);
+
+  it("the phone running the game closes: the next takes over with the score kept, and both finish alike", () => {
+    const t = gym(52, 2);
+    let closed = false;
+    let score: [number, number] = [0, 0];
+    const ended = t.run(1500, (x) => {
+      if (!closed && x.now > 60_000) {
+        closed = true;
+        score = x.phone(0)!.state().score;
+        x.close(0);
+      }
+    });
+    expect(ended).toBe(true);
+    const r = t.results();
+    expect(r.length).toBe(1);
+    expect(r[0]!.round).toBe(2);
+    expect(r[0]!.score[0]).toBeGreaterThanOrEqual(score[0]);
+    expect(r[0]!.score[1]).toBeGreaterThanOrEqual(score[1]);
+    expect(t.wrong).toBe(0);
+  }, 180_000);
+
+  it("what ten men cost: the picture sent stays under 1,400 bytes (scripts/park/size.ts has the usual sizes)", () => {
+    const size = (g: SquadGame) => {
+      let most = 0;
+      for (let n = 0; n < 1200; n++) {
+        g.step();
+        if (n % 6 === 0) most = Math.max(most, JSON.stringify(g.picture()).length);
+      }
+      return most;
+    };
+    const ten = size(new SquadGame(gymSetup(5, gymRun(5), 3), null));
+    const six = size(
+      new SquadGame({ seed: 5, squad: testSquad(), seats: [0, 1, 2], foe: "sunday" }, null),
+    );
+    // (The biggest picture depends on the moment, so the two are held to limits, not to each other.)
+    expect(six).toBeLessThan(1200);
+    expect(ten).toBeLessThan(1400);
+  });
 });
 
 // ── people on both teams: one person a side, each on his own phone (a first, rough version) ──
