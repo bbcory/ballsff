@@ -26,11 +26,12 @@ const stop = async (why = "") => {
   }
   process.exit(why ? 1 : 0);
 };
-setTimeout(() => void stop("time is up"), 200_000);
+setTimeout(() => void stop("time is up"), 270_000);
 for (let i = 0; i < 80; i++) if (await fetch(`http://127.0.0.1:${dbg}/json/version`).then((r) => r.ok, () => false)) break; else await Bun.sleep(200);
 
 /** Before the page's own code: everything that goes to the speaker goes to a tape too. */
 const SPY = `(() => {
+  performance.setResourceTimingBufferSize(8000);
   window.__heard = []; const S = (window.__snd = { voices: 0, live: 0, most: 0, tape: [], early: 0, touched: false, frames: [], ctx: 0 });
   const C = window.AudioContext;
   window.AudioContext = function (...a) { const c = new C(...a); S.ctx++; S.c = c; S.rate = c.sampleRate;
@@ -44,7 +45,7 @@ const SPY = `(() => {
   let was = 0; const f = (t) => { if (was) S.frames.push(t - was); was = t; requestAnimationFrame(f); }; requestAnimationFrame(f);
 })()`;
 
-async function run(name: string, query: string, play: string, secs: number) {
+async function run(name: string, query: string, play: string, secs: number, at = "arcade-play.html", on = port) {
   const page = (await (await fetch(`http://127.0.0.1:${dbg}/json/new?about:blank`, { method: "PUT" })).json()) as { webSocketDebuggerUrl: string };
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((ok) => (ws.onopen = ok));
@@ -68,12 +69,13 @@ async function run(name: string, query: string, play: string, secs: number) {
   await call("Page.addScriptToEvaluateOnNewDocument", { source: SPY });
   await call("Emulation.setDeviceMetricsOverride", { width: 844, height: 390, deviceScaleFactor: 1, mobile: true });
   await call("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
-  await call("Page.navigate", { url: `http://127.0.0.1:${port}/arcade-play.html?arcade=${arcade}&${query}` });
+  await call("Page.navigate", { url: `http://127.0.0.1:${on}/${at}?arcade=${arcade}&${query}` });
   for (let i = 0; i < 100 && !(await ask("!!(window.__hoop || window.__btn && document.querySelector('.jp-card, canvas'))")); i++) await Bun.sleep(300);
   await Bun.sleep(1500);
   const early = await ask("__snd.voices");
+  console.log(`${name}: the page is up`);
   for (const type of ["touchStart", "touchEnd"]) await call("Input.dispatchTouchEvent", { type, touchPoints: type === "touchStart" ? [{ x: 420, y: 150 }] : [] });
-  void ask(play);
+  void ask(play).then((v) => String(v).startsWith("failed") && console.log(`${name}: ${v}`));
   for (let i = 0; i < secs * 2; i++) {
     await Bun.sleep(500);
     if (await ask("window.__wantTap === true && !(window.__wantTap = false)")) for (const type of ["touchStart", "touchEnd"]) await call("Input.dispatchTouchEvent", { type, touchPoints: type === "touchStart" ? [{ x: 420, y: 90 }] : [] });
@@ -87,6 +89,8 @@ async function run(name: string, query: string, play: string, secs: number) {
     writeFileSync(`${out}/${name}.wav`, wav(Float32Array.from({ length: raw.length >> 1 }, (_, i) => raw.readInt16LE(i * 2) / 32767)));
   } else console.log(name, b64);
   writeFileSync(`${out}/${name}.png`, Buffer.from((await call("Page.captureScreenshot", { format: "png" })).data, "base64"));
+  const log = await ask("window.__log2 ? JSON.stringify(window.__log2) : null");
+  if (log) writeFileSync(`${out}/${name}.json`, String(log));
   console.log(`${name}: before the first touch ${early} | ${said}${errors.length ? ` | page errors: ${[...new Set(errors)].slice(0, 3).join(" / ")}` : ""}`);
   await fetch(`http://127.0.0.1:${dbg}/json/close/${page.webSocketDebuggerUrl.split("/").at(-1)}`).catch(() => undefined);
   ws.close();
@@ -125,5 +129,32 @@ const AWAY = `(async () => { const nap = (n) => new Promise((r) => setTimeout(r,
   const was = S.c; await S.c.close(); await nap(3000); v = S.voices; M.closedFor3s = { engines: S.ctx, state: S.c.state };
   window.__wantTap = true; await nap(9000); M.afterTap = { engines: S.ctx, isNew: S.c !== was, state: S.c.state, voicesAfter: S.voices - v }; })()`;
 if (only.includes("away")) both.push(run(`${tag}-away`, "go=hoops&mode=game", AWAY, 32));
+// Two minutes each of the real Park and career basketball, played by a thumb. Written down beside the sound: what the game said, where the
+// ball was in the picture and whether it could be seen, every dribble the picture showed (scripts/sound/explain.ts reads it).
+const HOOPS = (park: boolean) => `(async () => { const nap = (n) => new Promise((r) => setTimeout(r, n));
+  const url = (re) => performance.getEntriesByType("resource").map((r) => r.name).find((n) => re.test(n));
+  const L = (window.__log2 = { said: [], ball: [], bounce: [], heard: [], words: [] }); const now = () => +(performance.now() / 1000).toFixed(3); let had = 0, seen = 0, of = null, thumb = null, was = "";
+  for (let i = 0; i < 100 && !(url(/nba\\/play\\/sim\\.ts/) && url(/gameday\\/court3d\\.ts/)); i++) await nap(200);
+  const S = await import(url(/nba\\/play\\/sim\\.ts/)), C = await import(url(/gameday\\/court3d\\.ts/)), B = await import(url(/nba\\/play\\/sim\\.ts/).replace("sim.ts", "bot.ts"));
+  let seed = 7; const rng = { next: () => (seed = (seed * 16807) % 2147483647) / 2147483647, int: (n) => Math.floor(rng.next() * n), normal: () => Math.sqrt(-2 * Math.log(rng.next())) * Math.cos(6.283 * rng.next()) };
+  let mk = (h) => new B.WholeThumb(h, 0, rng, "ordinary", "ordinary");
+  if (${park}) { const T = await import(url(/park\\/game\\/game\\.ts/).replace("game.ts", "thumbs.ts")); mk = () => new T.ParkThumb(window.__park, rng, "good"); }
+  const step = S.HoopSim.prototype.step; let sim = null;
+  S.HoopSim.prototype.step = function () { if (this !== sim) { sim = this; thumb = mk(this); } try { thumb.press(); } catch (e) { L.err = String(e); } return step.call(this); };
+  const tb = C.Court3D.prototype.takeBounces; C.Court3D.prototype.takeBounces = function () { const n = tb.call(this); if (n) L.bounce.push([now(), n]); return n; };
+  const fr = C.Court3D.prototype.frame; C.Court3D.prototype.frame = function (h, ...a) { const o = fr.call(this, h, ...a); const t = now();
+    if (h !== of) { of = h; seen = 0; }
+    for (; seen < h.events.length; seen++) { const e = h.events[seen]; L.said.push([t, e.k, e.how ?? e.kind ?? e.v?.toFixed?.(1) ?? "", e.e ?? -1, e.lost ? 1 : 0]); }
+    const p = this.ballOn(), w = innerWidth, me = h.ctrl[h.offTeam === 0 ? 0 : 1];
+    L.ball.push([t, +this.ball.position.y.toFixed(2), p && p[0] > 0 && p[0] < Math.max(w, innerHeight) && p[1] > 0 && p[1] < Math.max(w, innerHeight) ? 1 : 0, h.ball.state[0], h.ball.state === "held" ? h.ball.holder : -1, me, h.phase[0]]);
+    for (; had < __heard.length; had++) { const c = __heard[had]; L.heard.push([+c.at.toFixed(3), c.id, +c.vol.toFixed(2)]); } return o; };
+  setInterval(() => { const b = [...document.querySelectorAll("button")].find((x) => /^(take the floor|tip off|start|continue|next quarter|next half|keep going|play on|let.s go|keep playing|back to|got it|skip|check in|ready)/i.test(x.innerText.trim())); if (b) { L.words.push([now(), "pressed " + b.innerText.trim().slice(0, 30)]); b.click(); }
+    const x = document.body.innerText.replace(/\\s+/g, " ").slice(0, 160); if (x !== was) { was = x; } }, 700); })()`;
+if (only.includes("parkhoops")) {
+  const yard = await createServer({ configFile: "scripts/park/vite.config.ts", server: { port: 5930 + Math.floor(Math.random() * 25), strictPort: false }, logLevel: "error" });
+  await yard.listen();
+  both.push(run(`${tag}-park-hoops`, "three=sunday&seed=11", HOOPS(true), 100, "play.html", (yard.httpServer!.address() as { port: number }).port));
+}
+if (only.includes("career")) both.push(run(`${tag}-career-hoops`, "go=hoopcareer&mode=full", HOOPS(false), 100));
 await Promise.all(both);
 await stop();

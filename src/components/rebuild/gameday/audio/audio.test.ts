@@ -214,6 +214,27 @@ describe("basketball", () => {
       "fallWood",
     );
   });
+  it("a dunk in the Cage: the rim, then the fence, then the people, each with its moment; so a fall and what they say to it", () => {
+    const gaps = (ev: object) => {
+      const ear = new HoopEar("cage", dice(2));
+      ear.events(sim({ park: {} }), [{ n: 100, ...ev } as Ev]);
+      const c = ear.take().sort((x, y) => x.at - y.at);
+      return { ids: ids(c), least: Math.min(...c.slice(1).map((x, i) => x.at - c[i]!.at)) };
+    };
+    const dunk = gaps({ k: "make", e: 0, pts: 2, swish: false, kind: "dunk", grade: "good" });
+    expect(dunk.ids).toEqual(["dunk", "chainFence", "fence"]);
+    expect(dunk.least).toBeGreaterThan(0.1);
+    const down = gaps({ k: "down", e: 5, by: 0, how: "ankles", dx: 0, dy: 1, T: 60 });
+    expect(down.ids).toEqual(["fallStreet", "fenceOoh"]);
+    expect(down.least).toBeGreaterThan(0.1);
+  });
+  it("a shoe never squeaks beside something else", () => {
+    const ear = new Ear("arena", dice(2));
+    ear.say("hands", 0.2);
+    expect(ear.say("squeak", 0.07)).toBe(false);
+    ear.now = 0.5;
+    expect(ear.say("squeak", 0.07)).toBe(true);
+  });
   it("a free throw is heard once, even when two words come for it", () => {
     const ear = new HoopEar("arena", dice(2));
     ear.events(sim(), [

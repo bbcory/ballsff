@@ -927,7 +927,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         swung.current = c.swinging;
       }
       const bounces = c?.takeBounces() ?? 0;
-      if (ears.current) ears.current.on.frame(s, me.i, dt, { seen: c ? (x, y, z) => c.project(x, y, z) : undefined, w, bounces, feet: c?.feetOf(me.i) ?? -1, paused: isPaused() || !!gearRef.current });
+      if (ears.current) ears.current.on.frame(s, me.i, dt, { seen: c ? (x, y, z) => c.project(x, y, z) : undefined, w, bounces: c?.ballLow === false ? 0 : bounces, feet: c?.feetOf(me.i) ?? -1, paused: isPaused() || !!gearRef.current });
       else if (bounces > 0) hoopSfx.dribble();
       if (c && tag.current) {
         const p = c.headOf(me);
@@ -993,13 +993,14 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           const checking = !!s.park.check;
           if (checkWas.current && !checking && s.phase === "live") {
             buzz("medium");
-            sfx.tick();
+            // (Arcade: the ball going from hand to hand is what is heard, and nothing knocks.)
+            if (!ears.current) sfx.tick();
           }
           checkWas.current = checking;
           // (A friend in the squad has just called for the ball: a short sound for the others.)
           let last = 0;
           for (const i of s.park.people) if (i !== me.i && s.ents[i]!.team === me.team) last = Math.max(last, s.park.calls.get(i) ?? 0);
-          if (last > callWas.current && s.n - last < 30) sfx.tick();
+          if (last > callWas.current && s.n - last < 30) ears.current ? ears.current.on.calls() : sfx.tick();
           callWas.current = last;
         }
         // (The park has no clock: what it is played to, and when the next basket can win it. `q` 0 says so to the board.)
