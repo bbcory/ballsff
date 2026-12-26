@@ -3723,7 +3723,7 @@ export class Stage {
         if (!one && (!sim.targets.includes(e) || !sim.ents.some((d) => d.side === "d" && !d.role.startsWith("DL") && Math.hypot(d.x - e.x, d.y - e.y) < 5))) continue;
         const r = this.rigs.get(e.id);
         if (!r) continue;
-        const how = !one ? "free" : ev.startsWith("jam") ? "held" : "won";
+        const how = !one ? "free" : ev.startsWith("jam") && !ev.endsWith(":miss") ? "held" : "won";
         const id = release2(r.about(e), when(r), r.last["release"], how) ?? releaseMove(r.about(e), when(r), r.last["release"], how);
         r.last["release"] = id;
         if (how === "held") this.press(sim, e);
@@ -4411,7 +4411,8 @@ export class Stage {
     tv(0, 0x4aa3ff);
     if (o.toGo > 0 && sim.o.los + o.toGo < 100) tv(o.toGo, 0xffd21f);
     const pre = sim.phase === "pre";
-    if (pre && !onD && !o.plain) this.routes(sim);
+    // (Receiver against corner: nothing drawn over the two of them. He goes where he wins.)
+    if (pre && !onD && !o.plain && !sim.oo) this.routes(sim);
     const me = onD && sim.userDef ? sim.byId.get(sim.userDef) : undefined;
     if (me && (pre || sim.phase === "motion" || sim.phase === "live")) {
       // Your job on defense: the man you have, or the zone you own.
@@ -4599,7 +4600,7 @@ export class Stage {
     const pulse = 0.12 * Math.sin(clock * 8);
     if (sim.phase === "live" && sim.userOff === id && !sim.blocking) {
       // The called route from here on: a guide, not a rail.
-      const path = sim.guide(e);
+      const path = sim.oo ? [] : sim.guide(e);
       if (path.length > 1) {
         rb.path(path, 0.2, 0xffffff, 0.5, 0.7);
         const [a, b] = [path[path.length - 2] as [number, number], path[path.length - 1] as [number, number]];

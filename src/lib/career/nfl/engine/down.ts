@@ -602,12 +602,12 @@ export function cpuQuarterback(sim: PlaySim, me: Ent, chem: number, fed = 0) {
   const oo = sim.oo?.me === me.id ? sim.oo : null;
   if (oo) {
     // A break won is the moment. By him at the line is only the start: he waits for the break, or takes him running free up the field.
-    const won = sim.t < oo.won || (oo.line?.says === "by" && sim.t > 1.75 && sim.t < 2.4 && !oo.last);
+    const won = sim.t < oo.won || (oo.line?.says === "by" && sim.t > 1.75 && sim.t < 2.4 && !oo.last && Math.hypot(...((f) => (f ? [f.x - me.x, f.y - me.y] : [9, 0]) as [number, number])(sim.byId.get(oo.foe))) > 2.3);
     const p = sim.open[me.id] ?? 0;
     sim.eyes = me.id;
-    // (He has beaten his man: it is coming, into a tight window too. Only a man who isn't there at all gets nothing.)
+    // (He has beaten his man: it is coming, always. That is what the break was for.)
     const broke = !!oo.last && oo.last.says === "open" && sim.t - oo.last.at > 0.16;
-    if (sim.t > 0.9 && won && (p >= (broke ? 0.3 : 0.6) || (sim.rings[me.id] ?? 0) === 2)) return void sim.throwTo(me.id, 0.2, [0, 0], me.y > 17 ? "lob" : me.y > 5 ? "touch" : "bullet");
+    if (sim.t > 0.9 && won && (broke || p >= 0.6 || (sim.rings[me.id] ?? 0) === 2)) return void sim.throwTo(me.id, 0.2, [0, 0], me.y > 17 ? "lob" : me.y > 5 ? "touch" : "bullet");
     // (Against a person's corner he tries his man late even covered, now and then: it is his down.)
     if (oo.guard && sim.t > 2.5 && oo.stance.side + Math.round(oo.off.at * 100) % 3 !== 0) return void sim.throwTo(me.id, 0.2, [0, 0], me.y > 17 ? "lob" : "touch");
     if (sim.t < 3 && sim.pressure < 0.82) return;
