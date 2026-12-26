@@ -7,6 +7,7 @@
 import { fineOf } from "./career";
 import { clamp, rimDist } from "./court";
 import { crowd } from "./plays";
+import { bothWays, goesUp } from "./rim";
 import { readShot, type ShotRead } from "./shot";
 import type { Ent, HoopSim } from "./sim";
 import { FULL, taking } from "./takeover";
@@ -28,10 +29,10 @@ export const FEEL = {
   cls: 0.006,
   pst: 0.009,
   dnk: 0.006,
-  str: 0.003,
+  /** Over somebody who is home a smaller man has it harder: from this height (inches) down, by the inch, for each man. */
+  small: [80, 0.014],
+  str: 0.008,
   shot: [0, 0.0035, 0.0025],
-  /** With somebody home he only throws it down when he is this good a dunker (his jump counts for some of it). Otherwise he lays it up. */
-  jams: 80,
   /** What he takes off a shot near him: at the rim (idf) and his own man's jump shot (pdf). */
   idf: 0.009,
   pdf: 0.007,
@@ -91,18 +92,21 @@ export function hisShot(sim: HoopSim, e: Ent, r: ShotRead, open: number, speed: 
     if (take === "fin" ? x.spot === 0 : x.kind === "jumper") x.base = clamp(x.base + FULL[take].make, 0.01, 0.985);
     return x;
   }
-  if (!full(sim, e)) return r;
+  if (!bothWays(sim)) return r;
   const f = fineOf(e.pl);
-  const home = r.spot === 0 && !lob ? crowd(sim, e) : 0;
-  if (r.kind === "dunk" && home > 0 && f.dnk + (f.vrt - FEEL.mid) * 0.4 < FEEL.jams) r = readShot(e.pl.a, e.pl.ht, e.x, e.y, open, speed, toward, false, { ...f, vrt: 25, dnk: 25 }, 0);
   const covered = Math.max(0, -open);
-  let add = 0;
-  if (r.kind === "dunk") add += home * (f.dnk - FEEL.mid) * FEEL.dnk;
-  else if (r.kind === "layup") add += (f.lay - FEEL.mid) * FEEL.lay;
-  else add += ((r.spot === 1 ? e.pl.a.mid : e.pl.a.tp) - FEEL.mid) * FEEL.shot[r.spot]!;
+  // (Everybody in this game: who throws it down, and going up through a body.)
+  if (r.spot === 0 && !lob) {
+    const home = crowd(sim, e);
+    r = goesUp(sim, e, r, home, open, speed, toward);
+    if (r.kind === "dunk") r.base += home * ((f.dnk - FEEL.mid) * FEEL.dnk - Math.max(0, FEEL.small[0]! - e.pl.ht) * FEEL.small[1]!);
+  }
+  let add = r.spot === 0 ? covered * (f.str - FEEL.mid) * FEEL.str : 0;
+  if (r.kind === "layup") add += (f.lay - FEEL.mid) * FEEL.lay;
+  // (His jump shot from there is his own man's alone.)
+  else if (r.kind !== "dunk" && full(sim, e)) add += ((r.spot === 1 ? e.pl.a.mid : e.pl.a.tp) - FEEL.mid) * FEEL.shot[r.spot]!;
   if (r.kind !== "dunk" && speed < 6 && r.dist < 6) add += (f.cls - FEEL.mid) * FEEL.cls;
   if (r.kind !== "dunk" && speed < 6 && r.dist < 15) add += covered * (f.pst - FEEL.mid) * FEEL.pst;
-  if (r.spot === 0) add += covered * (f.str - FEEL.mid) * FEEL.str;
   r.base = clamp(r.base + add, 0.01, 0.985);
   return r;
 }

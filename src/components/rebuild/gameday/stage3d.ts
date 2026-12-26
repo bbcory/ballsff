@@ -563,8 +563,10 @@ export class Rig {
   /** A step to where the ball is coming, on top of where the game has him (yards): it comes and goes with the ball. */
   /** Arcade: he has his eyes on a ball that is about to be his, and turns to it, whichever way he runs. */
   watch: number | null = null;
-  /** In coverage: he has turned to run. */
-  ranOff = false;
+  /** In coverage (Stage.backs): since when he runs with his back to the passer (below zero = he doesn't), and so on. */
+  back2: { ran: number; slow: number; past: number; bail: boolean; since: number; way: number; side: number } | null = null;
+  /** When he last turned to run (chest and arms). */
+  whipped = -9;
   /** The game has put him where the ball came down, all at once: how far that is from where he is drawn, so it can be made up in his next steps. */
   settle(e: Ent): [number, number] {
     const d: [number, number] = [this.px + this.lx - e.x, this.py + this.ly - e.y];
@@ -3335,15 +3337,51 @@ export class Stage {
     return { near, beside };
   }
 
-  /** In coverage he keeps his eyes and his chest on the passer (or the ball) and gives ground, until he has to run: then he turns, once. (The game
-   *  has him look wherever he drifts, which would spin him about at every shuffle.) */
+  /** In coverage he keeps his chest on the passer (or the ball) and gives ground. In a hurry he opens up and runs half turned, still looking. He shows his
+   *  back only when a man really gets past him or the ball goes over him, once, and stays with it. (The game has him look wherever he drifts.) */
   private backs(sim: PlaySim, e: Ent, r: Rig) {
-    if (!arcadeFootball() || e.pose !== "cover" || r.taking) return void (r.ranOff = false);
+    const now = this.now;
+    if (!arcadeFootball() || !/^(cover|run)$/.test(e.pose) || r.taking) return void (r.back2 = null);
+    const air = sim.ball.air;
+    const [qx, qy] = [sim.qb.x, sim.qb.y];
+    const [tx, ty] = air ? [air.x1, air.y1] : [qx, qy];
+    const b = (r.back2 ??= { ran: -9, slow: now, past: now, bail: false, since: now, way: 0, side: 0 });
+    if (r.watch !== null || (Math.hypot(tx - e.x, ty - e.y) < 1.5 && b.ran < 0)) return;
     const speed = Math.hypot(e.vx, e.vy);
-    r.ranOff = speed > (r.ranOff ? 3.4 : 5);
-    if (r.ranOff) return;
-    const to = sim.ball.air ? { x: sim.ball.air.x1, y: sim.ball.air.y1 } : sim.qb;
-    if (Math.hypot(to.x - e.x, to.y - e.y) > 1.5) r.watch ??= Math.atan2(to.x - e.x, to.y - e.y);
+    const look = Math.atan2(tx - e.x, ty - e.y);
+    const go = Math.atan2(e.vx, e.vy);
+    const deep = Math.max(1, Math.hypot(e.x - qx, e.y - qy));
+    // Is somebody getting past him, or the ball going over him, with him running after it?
+    let past = false;
+    if (speed > 7 && ((e.x - qx) * e.vx + (e.y - qy) * e.vy) / deep > 3) {
+      if (air) past = Math.hypot(tx - qx, ty - qy) > deep + 3 && Math.hypot(tx - e.x, ty - e.y) < 20;
+      else past = sim.ents.some((f) => {
+        if (f.side === "d" || !/^(WR|TE|RB|SLOT)/.test(f.role) || Math.hypot(f.x - e.x, f.y - e.y) > 5) return false;
+        const far = Math.max(1, Math.hypot(f.x - qx, f.y - qy));
+        return far > deep && ((f.x - qx) * f.vx + (f.y - qy) * f.vy) / far > 5;
+      });
+    }
+    if (!past) b.past = now;
+    if (b.ran < 0 && now - b.past > 0.12) Object.assign(b, { ran: now, slow: now, since: now, bail: false, way: go });
+    if (b.ran >= 0) {
+      if (speed > 3) b.slow = now;
+      if (now - b.slow > 0.3 && now - b.ran > 2) b.ran = -9;
+      // (He pulls up: half round to the passer first. With a man who breaks back he goes when he really runs back.)
+      else if (now - b.slow > 0.25) return void (r.watch = look + (turn(look, b.way) < 0 ? -1.45 : 1.45));
+      else {
+        if (speed > 6 || (speed > 3 && Math.abs(turn(look, go)) >= 1.1)) b.way = go;
+        return void (r.watch = b.way);
+      }
+    }
+    // The ball is up in front of him, and he drives on it.
+    if (air && speed > 5 && Math.abs(turn(look, go)) < 1) return void (r.watch = go);
+    if (b.bail ? speed >= 3 : speed <= 5) b.since = now;
+    else if (now - b.since > (b.bail ? 0.3 : 0.15)) [b.bail, b.since, b.side] = [!b.bail, now, 0];
+    if (!b.bail || speed < 1) return void (r.watch = look);
+    const off = turn(look, go);
+    // (Straight back is either side: he stays on the one he has.)
+    if (!b.side || Math.abs(off) < 2.2) b.side = off < 0 ? -1 : 1;
+    r.watch = look + b.side * (b.side * off > 0 ? Math.min(1.25, Math.abs(off)) : 1.25);
   }
 
   /** Out of a backpedal into a run, or off his man as the ball goes up near him: chest and arms say so, his legs are the game's. */
@@ -3356,11 +3394,13 @@ export class Stage {
     if (air && r.broke !== air && air.t < 0.25 && air.dur - air.t > 0.75) {
       r.broke = air;
       if (Math.hypot(e.x - air.x1, e.y - air.y1) < 9) id = turn2(r.about(e), this.when(sim, r), r.last["turn"], true);
-    } else if (!air && f > 2 && this.now - r.backed < 0.5) {
+    // (Arcade: with the turn itself, never while he still faces the passer.)
+    } else if (!air && (arcadeFootball() ? !!r.back2 && r.back2.ran >= 0 && this.now - r.back2.ran < 0.3 : f > 2 && this.now - r.backed < 0.5)) {
       r.backed = -9;
       id = turn2(r.about(e), this.when(sim, r), r.last["turn"], false);
     }
-    if (!id) return;
+    if (!id || (arcadeFootball() && this.now - r.whipped < 2)) return;
+    r.whipped = this.now;
     r.last["turn"] = id;
     r.show(id, { top: COVER_TOP.has(id), flip: e.vx * Math.cos(r.heading) - e.vy * Math.sin(r.heading) < 0, in: 0.26, out: 0.28 });
   }
