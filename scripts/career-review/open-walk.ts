@@ -78,7 +78,8 @@ async function open(query: string) {
   void cta;
   const down = (px: number) => js(`(() => { const e = [...document.querySelectorAll('.rx-page-body, .cr-sliders')].filter((x) => x.scrollHeight > x.clientHeight + 4)[0]; if (e) e.scrollTop = ${px}; })()`);
   const type = (label: string, v: string) => js(`(() => { const l = [...document.querySelectorAll('label')].find((x) => x.textContent.includes(${JSON.stringify(label)})); const i = l?.querySelector('input'); if (!i) return false; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ${JSON.stringify(v)}); i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
-  return { js, shot, tap, go, down, type, taps: () => taps };
+  const slow = (rate: number) => call("Emulation.setCPUThrottlingRate", { rate });
+  return { slow, js, shot, tap, go, down, type, taps: () => taps };
 }
 console.log(`== ${sport} ${size}: the open builder`);
 const p = await open(`&open=1&pos=${process.argv[4] ?? (sport === "nba" ? "SG" : "WR")}`);
@@ -105,6 +106,7 @@ await p.shot("3-physical");
 await p.go();
 console.log("height", await slide("Height", sport === "nba" ? 78 : 76), "weight", await slide("Weight", sport === "nba" ? 214 : 222));
 await p.shot("4-size", 1200);
+console.log("Undo on Size:", await p.js("[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Undo')"));
 // How much of him changes with his size: the smallest and the largest his position can be.
 for (const [n, e] of [["small", "min"], ["large", "max"]] as const) {
   for (const l of ["Height", "Weight"]) await p.js(`(() => { const e = [...document.querySelectorAll('input[type=range]')].find((x) => (x.closest('label')?.textContent || '').startsWith("${l}")); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, e.${e}); e.dispatchEvent(new Event('input', { bubbles: true })); })()`), await Bun.sleep(150);
@@ -124,8 +126,22 @@ await p.shot("6-gem");
 console.log("plus then minus:", await p.js(`(async () => { const nap = () => new Promise((r) => setTimeout(r, 60)); let n = 0, bad = []; for (const row of [...document.querySelectorAll('.cr-op-row')]) { const v = () => row.querySelector('input').value, b = [...row.querySelectorAll('.cr-op-slide > button')], name = row.querySelector('.cr-op-name').textContent.slice(0, 18); for (const [x, y] of [[b.at(-1), b[0]], [b[0], b.at(-1)]]) { const from = v(); let k = 0; for (let i = 0; i < 3 && !x.disabled; i++) { const u = v(); x.click(); await nap(); if (v() !== u) k++; } for (let i = 0; i < k; i++) { y.click(); await nap(); } n++; if (v() !== from) bad.push(name + ' ' + from + '>' + v()); } } return n + ' tries, wrong: ' + (bad.join(', ') || 'none'); })()`));
 await p.go();
 await p.shot("6-left", 900);
-await p.tap("Spend them for me", 0, 900);
+await p.tap("Spend them for me", 0, 30);
+// The very first moment of the next screen: is he there?
+await p.shot("7-first-moment", 0);
+await Bun.sleep(900);
 await p.shot("7-moves");
+// A move picked by mistake: one Undo takes back the move and nothing else.
+const head = () => p.js("(document.querySelector('.cr-mk-who p b')?.textContent ?? '') + ' ' + (document.querySelector('.cr-mk-who h2')?.textContent ?? '')");
+const picked = () => p.js("[...document.querySelectorAll('.cr-op-moves [aria-checked=true]')].map((b) => b.firstChild.textContent).join(', ')");
+const isUndo = () => p.js("[...document.querySelectorAll('.rx-page button')].some((b) => b.textContent.trim() === 'Undo')");
+const [h0, m0, u0] = [await head(), await picked(), await isUndo()];
+await p.js("document.querySelector('.cr-op-moves [aria-checked=false]:not(:disabled)').click()");
+await Bun.sleep(300);
+const m1 = await picked();
+await p.tap("^\\s*Undo", 0, 400);
+console.log("one Undo on Moves:", m1 !== m0 && (await picked()) === m0 && (await head()) === h0 && !u0 && !(await isUndo()) ? "takes back the move and nothing else" : `WRONG ${h0} > ${await head()} | ${m0} > ${m1} > ${await picked()} | ${u0} ${await isUndo()}`);
+console.log("rows of moves scrolled:", await p.js("[...document.querySelectorAll('.cr-op-moves > div')].map((d) => Math.round(d.scrollLeft)).join(' ')"));
 await p.go();
 await p.shot("8-takeovers");
 await p.go();
@@ -134,13 +150,24 @@ await p.go();
 await p.shot("9-done", 1200);
 await p.go();
 await p.shot("10-look", 1500);
+// How long the ready-made faces stay, on a processor six times slower (a phone of some years ago; the graphics stay this PC's).
+const drawn = () => p.js("[...document.querySelectorAll('.cr-tiles i')].filter((e) => e.style.getPropertyValue('--t').includes('data:')).length");
+if (process.env["SLOW"]) { await p.slow(6); await p.tap("^\\s*Hair", 0, 400); await p.js("document.querySelectorAll('.cr-tiles button')[4]?.click()"); await Bun.sleep(1500); await p.tap("^\\s*Face\\s*$", 0, 0); }
+const at0 = Date.now(), marks: string[] = [];
+for (let n = 0; n < 20 && Date.now() - at0 < 45000; ) { const d = Number(await drawn()); if (d > n && (d === 1 || (n < 8 && d >= 8) || d === 20)) marks.push(`${d} after ${((Date.now() - at0) / 1000).toFixed(1)} s`); n = Math.max(n, d); await Bun.sleep(100); }
+console.log("his own faces:", marks.join(", "));
+await p.slow(1);
+await p.shot("10-faces", 300);
 // The app is closed in the middle, and opened again: he is still there.
+// (He had backed out a few screens first: he still goes on from the furthest one.)
+for (let i = 0; i < 4; i++) { await p.js("document.querySelector('.rx-page button[aria-label=Back]')?.click()"); await Bun.sleep(400); }
 await p.js("location.assign(location.href.replace(/&pos=[A-Z]+/, ''))");
 await Bun.sleep(2500);
 for (let i = 0; i < 100 && !(await p.js("[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Go on')")); i++) await Bun.sleep(300);
 await p.shot("10-again", 900);
 await p.tap("Go on$", 0, 1200);
 await p.shot("10-back", 900);
+console.log("went on at:", await p.js("document.body.innerText.slice(0, 40).replace(/\\s+/g, ' ')"));
 // Back to the first step, and a stray tap on another position: he is asked, and keeps him.
 const title = () => p.js("document.querySelector('.rx-page h1, .rx-page header')?.textContent ?? document.body.innerText.slice(0, 40)");
 const who = () => p.js("(document.querySelector('.cr-mk-who')?.textContent ?? '').slice(0, 60)");
@@ -156,5 +183,21 @@ await p.type("Last name", "Rivers");
 await p.shot("11-name", 900);
 await p.go();
 await p.shot("12-career", 3000);
-console.log("after Start senior year:", await p.js(`document.body.innerText.replace(/\\s+/g, " ").slice(0, 200)`));
+const first = await p.js(`document.body.innerText.replace(/\\s+/g, " ").slice(0, 200)`);
+await p.tap("^\\s*Abilities", 0, 900);
+await p.shot("13-abilities");
+await p.js("[...document.querySelectorAll('.rx-page-body')].at(-1)?.scrollTo({ top: 420 })");
+await p.shot("13-abilities-lower");
+await p.tap("Choose other takeovers", 0, 900);
+await p.shot("14-choose", 900);
+await p.go();
+await p.js("document.querySelector('.rx-page button[aria-label=Back]')?.click()");
+await Bun.sleep(700);
+await p.js("document.querySelector('.rx-page button[aria-label=Back]')?.click()");
+await Bun.sleep(700);
+await p.tap("^\\s*Badges", 0, 900);
+await p.shot("15-badges");
+await p.js("document.querySelector('.rx-page h1').textContent = 'Week 1: vs Stonebridge Warriors'");
+await p.shot("15-long-title", 200);
+console.log("after Start senior year:", first);
 await stop();

@@ -13,8 +13,17 @@ export interface Who {
   num: string;
   town: string;
 }
+/** The numbers somebody at his position wears. */
+const WEARS: Record<string, [number, number][]> = {
+  QB: [[1, 19]], RB: [[20, 39], [1, 9]], WR: [[1, 19], [80, 89]], TE: [[80, 89], [40, 49]], EDGE: [[90, 99], [50, 59]], LB: [[40, 59], [0, 9]], CB: [[20, 39], [1, 9]], S: [[20, 39], [1, 9]],
+};
+export function numberFor(sport: CareerSport, pos?: string): string {
+  const range = (pos && WEARS[pos]) || (sport === "nba" ? [[0, 45]] : [[1, 49]]);
+  const [lo, hi] = range[Math.random() < 0.7 ? 0 : range.length - 1]!;
+  return String(lo! + Math.floor(Math.random() * (hi! - lo! + 1)));
+}
 /** Only his name is asked for. The rest is filled in, and can be changed. */
-export const newWho = (sport: CareerSport): Who => ({ first: "", last: "", num: String(Math.floor(Math.random() * 55) + (sport === "nba" ? 0 : 1)), town: TOWNS[Math.floor(Math.random() * TOWNS.length)]! });
+export const newWho = (sport: CareerSport, pos?: string): Who => ({ first: "", last: "", num: numberFor(sport, pos), town: TOWNS[Math.floor(Math.random() * TOWNS.length)]! });
 
 export function NameStep({ kit, table: t, build, preview, colors, who, onWho, origin, onOrigin }: { kit: Kit; table: BuilderTable; build: Build; preview: Pick<CareerPlayer, "id" | "last" | "num" | "body" | "look" | "gear" | "sport">; colors: { c: string; c2: string; word: string }; who: Who; onWho: (w: Who) => void; origin: string; onOrigin: (id: string) => void }) {
   const from = kit.world.origins.find((o) => o.id === origin);
@@ -30,7 +39,10 @@ export function NameStep({ kit, table: t, build, preview, colors, who, onWho, or
         <Field label="Hometown" value={who.town} max={24} onChange={(town) => onWho({ ...who, town })} />
         <Field label="Number" value={who.num} max={2} number onChange={(num) => onWho({ ...who, num: num.replace(/\D/g, "") })} />
       </div>
-      <Chips label="Where he comes from" value={origin} options={kit.world.origins.map((o) => ({ v: o.id, label: o.name }))} onPick={onOrigin} />
+      <div className="min-w-0">
+        <span className="rx-set-h mb-1.5 block">His story so far</span>
+        <Chips label="Where he comes from" value={origin} options={kit.world.origins.map((o) => ({ v: o.id, label: o.name }))} onPick={onOrigin} />
+      </div>
       <p className="px-1 text-[14px] leading-snug text-muted-foreground">{from?.note}</p>
       <p className="px-1 text-[14px] leading-snug text-muted-foreground">
         {t.archetype(build).name}, {feet(build.body.ht)}, {build.body.wt} lb. He starts around {overallFor(t, build, t.start(build, 17))} overall and can grow to {grown}. Big moments in his career can take him higher.

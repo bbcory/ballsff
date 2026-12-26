@@ -127,7 +127,7 @@ export const FILLS: Record<string, string[]> = {
 };
 export const LASTS = `${SIG_STEPS / 60} seconds`;
 /** The arcade way: he turns it on himself, and it lasts for trips. */
-export const LASTS_TAP = `${SIG_TRIPS / 2} trips each way`;
+export const LASTS_TAP = `${SIG_TRIPS / 2} possessions on each end`;
 /** What each badge's points come from: its own group, and the body for the physical ones. */
 export const badgeSlice = (group: string) => (group === "phy" ? "body" : group);
 /** What every position does anyway, in order (career/pie.ts `skillSets`), and the cuts that make no sense there. */

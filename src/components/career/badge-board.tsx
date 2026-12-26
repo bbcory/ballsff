@@ -2,6 +2,7 @@
 import { useState, type CSSProperties } from "react";
 import { RARITIES, type BadgeDef, type BuilderTable, type CareerPlayer, type Stage, type Tier } from "@/lib/career/contract";
 import { categories, setBadge, spendOf, usedIn } from "@/lib/career/badge-points";
+import { forIdle } from "@/lib/career/open";
 import { canHave, needAt, reach } from "@/lib/career/math";
 import { feet } from "@/lib/career/stats";
 import { Page } from "@/components/rebuild/app/frame";
@@ -18,7 +19,7 @@ export function BadgeBoard({ table: t, defs, p, stage, feats, put, onBack }: { t
   const on = spendOf(p);
   const color = (x: string) => (x === "body" ? "var(--muted-foreground)" : `var(--pie-${t.pies.skill.findIndex((s) => s.k === x) + 1})`);
   const cat = k === "who" ? null : cats.find((c) => c.k === k)!;
-  const list = defs.filter((d) => canHave(d, p) && (cat ? d.kind === "skill" && t.pies.badges[d.id] === cat.k : d.kind === "character"));
+  const list = defs.filter((d) => canHave(d, p) && !(p.open && d.kind === "skill" && !on[d.id] && forIdle(t, d.tiers[0]!.need)) && (cat ? d.kind === "skill" && t.pies.badges[d.id] === cat.k : d.kind === "character"));
   const who = defs.some((d) => d.kind === "character" && canHave(d, p));
   const free = cat ? cat.have - usedIn(t, cat.k, on, defs) : 0;
   return (
@@ -49,7 +50,7 @@ export function BadgeBoard({ table: t, defs, p, stage, feats, put, onBack }: { t
       </div>
       <p className="cr-fine !mb-3">
         {!cat ? "Earned by how you carry yourself. They cost nothing." : free > 0 ? `${free} ${free === 1 ? "point" : "points"} to use. ` : ""}
-        {cat && (cat.have < cat.max ? `Playing unlocks more, up to ${cat.max} for your archetype.` : `That's all ${cat.max} your archetype has here. Move them whenever you like.`)}
+        {cat && (cat.have < cat.max ? `Playing unlocks more, up to ${cat.max} for your ${p.open ? "build" : "archetype"}.` : `That's all ${cat.max} your ${p.open ? "build" : "archetype"} has here. Move them whenever you like.`)}
       </p>
       <div className="cr-badges">
         {list.map((d) => {

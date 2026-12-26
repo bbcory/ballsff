@@ -4,14 +4,14 @@ import type { Body, BuilderTable, CareerPlayer, Ratings } from "./contract";
 import { TABLES } from "./nba/engine/tables";
 import { tables } from "./nfl/engine/tables";
 import { pieOf } from "./pie";
-import { alwaysOn, BOTTOM, canSpend, costOf, limitsMoved, openBest, openBody, openLeft, openMax, openOverall, chosen, onePoint, openPie, openRest, tapDown, tapUp, openSet, openStyles, overallFor, pointsLeft, skillsOf, pieFrom, priceOf, rolesOf, scratch, spendFor, takeovers } from "./open";
+import { alwaysOn, BOTTOM, canSpend, isIdle, openSpent, costOf, limitsMoved, openBest, openBody, openLeft, openMax, openOverall, chosen, onePoint, openPie, openRest, tapDown, tapUp, openSet, openStyles, overallFor, pointsLeft, skillsOf, pieFrom, priceOf, rolesOf, scratch, spendFor, takeovers } from "./open";
 import { openName } from "./open-names";
 import { fillRest } from "./math";
 import { toGame } from "./nba/engine/player";
 import { animsOn } from "./nba/engine/anims";
 
 const ALL = [...Object.values(TABLES), ...Object.values(tables())] as BuilderTable[];
-const attrs = (t: BuilderTable) => t.groups.flatMap((g) => g.attrs);
+const attrs = (t: BuilderTable) => t.groups.flatMap((g) => g.attrs).filter((k) => !isIdle(t, k));
 const mid = (t: BuilderTable, ht = Math.round((t.height[0] + t.height[1]) / 2)): Body => {
   const m = ([a, b]: [number, number]) => Math.round((a + b) / 2);
   return { ht, wt: m(t.weight(ht)), arm: m(t.arm(ht)), hand: "right" };
@@ -276,5 +276,79 @@ describe("the open builder", () => {
       expect(canSpend(t, done), t.pos).toBe(false);
       expect(canSpend(t, scratch(t, mid(t))), t.pos).toBe(true);
     }
+  });
+
+  it("a hammer is called one: when two skills are close, the one he picked leads", () => {
+    const t = tables().RB as unknown as BuilderTable;
+    const by = (k: string) => t.pies.skill.findIndex((s) => s.attrs.includes(k));
+    const cut = t.pies.skill.map((_, i) => (i === by("pow") ? 40 : i === by("vis") ? 30 : 30 / (t.pies.skill.length - 2)));
+    let b = scratch(t, mid(t), pieOf(t, cut, t.pies.sets.body[0]!));
+    for (const [k, v] of [["pow", 97], ["bsc", 96], ["vis", 99], ["awr", 90]] as const) b = openSet(t, b, k, v);
+    expect(skillsOf(t, b.ceil, b.pie)[0]!.slice.attrs).toContain("pow");
+    // And with the hammer left alone, his eyes are what he's known for.
+    const eyes = openSet(t, openSet(t, b, "pow", 50), "bsc", 50);
+    expect(skillsOf(t, eyes.ceil, eyes.pie)[0]!.slice.attrs).toContain("vis");
+  });
+
+  it("built on speed is fast in the first game, a quarterback too", () => {
+    const t = tables().QB as unknown as BuilderTable;
+    let b = scratch(t, mid(t));
+    for (const [k, v] of [["spd", 92], ["agi", 90], ["tor", 88]] as const) b = openSet(t, b, k, v);
+    b = openRest(t, b);
+    const young = t.start(b, 17);
+    expect(young["spd"], JSON.stringify([b.ceil, young])).toBeGreaterThanOrEqual(70);
+  });
+
+  it("Spend for me makes another man of a dunker than of a post scorer, and leaves a shooter a shooter", () => {
+    const t = TABLES.SG as BuilderTable;
+    const pie = pieOf(t, t.pies.sets.skill.find((x) => Math.max(...x) === 40)!, t.pies.sets.body.at(-1)!);
+    const from = (o: Record<string, number>) => openRest(t, Object.entries(o).reduce((b, [k, v]) => openSet(t, b, k, v), scratch(t, mid(t), pie)));
+    const [air, back] = [from({ dnk: 97, vrt: 97 }), from({ pst: 97, str: 97 })];
+    expect(attrs(t).filter((k) => Math.abs(air.ceil[k]! - back.ceil[k]!) >= 5).length).toBeGreaterThanOrEqual(5);
+    const both = from({ tp: 93, mid: 88, ft: 88, dnk: 90, lay: 84, vrt: 90, spd: 88, acc: 86, hnd: 80, pdf: 74 });
+    expect(skillsOf(t, both.ceil, both.pie).slice(0, 2).map((x) => x.slice.k).sort(), JSON.stringify(both.ceil)).toEqual(["fin", "sht"]);
+  });
+
+  it("built by hand against his pie, he is what his hands made him", () => {
+    const t = tables().RB as unknown as BuilderTable;
+    let b = scratch(t, mid(t), pieOf(t, t.pies.sets.skill[3]!, t.pies.sets.body.at(-1)!));
+    for (const [k, v] of [["rte", 90], ["cth", 86], ["yac", 72], ["spd", 91], ["awr", 72], ["elu", 66]] as const) b = openSet(t, b, k, v);
+    expect(chosen(t, b.pie)!.attrs).toContain("elu");
+    const x = openRest(t, b);
+    expect(skillsOf(t, x.ceil, x.pie)[0]!.slice.attrs, JSON.stringify(x.ceil)).toContain("cth");
+  });
+
+  it("one rating raised on another side doesn't take the skill he picked from him", () => {
+    const lost: string[] = [];
+    for (const t of ALL)
+      for (const cut of t.pies.sets.skill) {
+        const pie = pieOf(t, cut, t.pies.sets.body[0]!);
+        const want = chosen(t, pie);
+        const other = t.pies.skill.find((s) => s !== want && s.attrs.length > 1);
+        if (!want || !other) continue;
+        // His own side at 72, and one rating of another side at 74.
+        const b = openSet(t, want.attrs.reduce((x, k) => openSet(t, x, k, 72), scratch(t, mid(t), pie)), other.attrs.at(-1)!, 74);
+        const x = openRest(t, b);
+        if (skillsOf(t, x.ceil, x.pie)[0]!.slice !== want) lost.push(`${t.pos} ${want.name}: ${skillsOf(t, x.ceil, x.pie)[0]!.slice.name}`);
+      }
+    expect(lost).toEqual([]);
+  }, 60_000);
+
+  it("nothing is sold that does nothing where he plays; it follows the rest of its skill", () => {
+    const idle = Object.fromEntries(Object.values(tables()).map((t) => [t.pos, t.open.idle ?? []]));
+    expect(idle).toMatchObject({ CB: ["bli"], S: ["bli", "prs"], QB: ["bsc"], TE: ["pbk"], EDGE: ["zon"], WR: [], RB: [], LB: [] });
+    for (const t of ALL)
+      for (const k of t.open.idle ?? []) {
+        const b = openStyles(t)[0]!.build;
+        const mates = t.pies.skill.find((s) => s.attrs.includes(k))!.attrs.filter((x) => x !== k && !isIdle(t, x));
+        expect(mates.length, `${t.pos} ${k}`).toBeGreaterThan(0);
+        expect(b.ceil[k], `${t.pos} ${k}`).toBeLessThanOrEqual(Math.max(...mates.map((x) => b.ceil[x]!)));
+        // It costs nothing, and moves with them.
+        expect(openSpent(t, { ...b.ceil, [k]: 45 }, b.pie)).toBe(openSpent(t, b.ceil, b.pie));
+        const low = scratch(t, b.body, b.pie);
+        const up = mates.reduce((x, m) => openSet(t, x, m, 80), low);
+        expect(up.ceil[k]!, `${t.pos} ${k}`).toBeGreaterThan(low.ceil[k]!);
+        expect(Math.abs(t.start(b, 17)[k]! - mates.reduce((n, m) => n + t.start(b, 17)[m]!, 0) / mates.length)).toBeLessThanOrEqual(1);
+      }
   });
 });

@@ -122,25 +122,73 @@ export class Baker {
 const _p = new THREE.Vector3();
 const _n = new THREE.Vector3();
 
-/** A box with its corners taken off, cheap enough to use by the hundred. */
+/**
+ * A box with its corners taken off, cheap enough to use by the hundred: eight sides and two ends, written straight
+ * into its arrays. (It used to be drawn as an outline and pushed out into a solid, which cost a field a tenth of a
+ * second on a slow phone every time it opened. The same points and the same faces.) Points and the way they face only.
+ */
 export function chunk(w: number, h: number, d: number, bevel = 0.12): THREE.BufferGeometry {
   const b = Math.min(bevel, w / 2.01, h / 2.01, d / 2.01);
-  const s = new THREE.Shape();
   const x = w / 2;
   const y = h / 2;
-  s.moveTo(-x + b, -y);
-  s.lineTo(x - b, -y);
-  s.lineTo(x, -y + b);
-  s.lineTo(x, y - b);
-  s.lineTo(x - b, y);
-  s.lineTo(-x + b, y);
-  s.lineTo(-x, y - b);
-  s.lineTo(-x, -y + b);
-  return new THREE.ExtrudeGeometry(s, {
-    depth: d,
-    bevelEnabled: false,
-    curveSegments: 1,
-  }).translate(0, 0, -d / 2);
+  const z = d / 2;
+  // Round the outline, the way a clock doesn't go, seen from the front (+z).
+  const ring = [
+    -x + b,
+    -y,
+    x - b,
+    -y,
+    x,
+    -y + b,
+    x,
+    y - b,
+    x - b,
+    y,
+    -x + b,
+    y,
+    -x,
+    y - b,
+    -x,
+    -y + b,
+  ];
+  const pos = new Float32Array(252);
+  const nor = new Float32Array(252);
+  let o = 0;
+  const put = (px: number, py: number, pz: number, nx: number, ny: number, nz: number) => {
+    pos[o] = px;
+    pos[o + 1] = py;
+    pos[o + 2] = pz;
+    nor[o] = nx;
+    nor[o + 1] = ny;
+    nor[o + 2] = nz;
+    o += 3;
+  };
+  for (let i = 0; i < 8; i++) {
+    const [ax, ay] = [ring[i * 2]!, ring[i * 2 + 1]!];
+    const k = ((i + 1) % 8) * 2;
+    const [bx, by] = [ring[k]!, ring[k + 1]!];
+    const len = Math.hypot(bx - ax, by - ay) || 1;
+    const [nx, ny] = [(by - ay) / len, -(bx - ax) / len];
+    put(ax, ay, -z, nx, ny, 0);
+    put(bx, by, -z, nx, ny, 0);
+    put(bx, by, z, nx, ny, 0);
+    put(ax, ay, -z, nx, ny, 0);
+    put(bx, by, z, nx, ny, 0);
+    put(ax, ay, z, nx, ny, 0);
+  }
+  for (let i = 1; i < 7; i++) {
+    const [ax, ay, bx, by] = [ring[i * 2]!, ring[i * 2 + 1]!, ring[i * 2 + 2]!, ring[i * 2 + 3]!];
+    put(ring[0]!, ring[1]!, z, 0, 0, 1);
+    put(ax, ay, z, 0, 0, 1);
+    put(bx, by, z, 0, 0, 1);
+    put(ring[0]!, ring[1]!, -z, 0, 0, -1);
+    put(bx, by, -z, 0, 0, -1);
+    put(ax, ay, -z, 0, 0, -1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+  return g;
 }
 
 /** A flat picture standing in the world: corners a (bottom left), b (bottom right), then up `h`. `uv` = its part of the sheet. */

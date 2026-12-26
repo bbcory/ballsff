@@ -47,6 +47,13 @@ const far = (h: readonly number[] | undefined, flip: boolean, b: { ahead: number
     rows.push({ what: "swat", look: "", id: r.doing, ...ball, speed: Math.hypot(d.vx, d.vy), left: f.left, off: far(s, !!r.own?.flip, ball), for: c?.id ?? "", forOff: c ? Math.hypot(c.off.ahead, c.off.right) : NaN, late: s ? s[3] / 30 - f.left : NaN, forLate: c ? c.at - 0.45 : NaN });
   };
 }
+// &mid=1: where the ball comes down has a say in every catch, also one right at him (without it only for a ball behind, far ahead or to the side).
+if (new URLSearchParams(location.search).get("mid")) {
+  const was = P.oddBall;
+  P.oddBall = function (look: string, m: Any, n: number, last: string | undefined, at: Any) {
+    return look === "toe" || look === "dive" ? was.call(this, look, m, n, last, at) : catchFor(look, m, n, last, at);
+  };
+}
 await import("./passes");
 const mid = (l: number[], u: number) => +([...l].filter(Number.isFinite).sort((a, b) => a - b)[Math.floor(l.length * u)] ?? 0).toFixed(2);
 const sum = (l: Row[]) => ({
@@ -56,7 +63,16 @@ const sum = (l: Row[]) => ({
   "within 0.15 now / picker": [l.filter((r) => r.off <= 0.15).length, l.filter((r) => r.forOff <= 0.15).length],
   "over 0.4 now / picker": [l.filter((r) => r.off > 0.4).length, l.filter((r) => r.forOff > 0.4).length],
 });
+/** How many different ones, the commonest and its share, and how often a man does the same one twice running. */
+const kinds = (l: Row[]) => {
+  const c: Record<string, number> = {};
+  for (const r of l) c[r.id] = (c[r.id] ?? 0) + 1;
+  const o = Object.entries(c).sort((a, b) => b[1] - a[1]);
+  return { kinds: o.length, "half of them are": o.findIndex((_, i) => o.slice(0, i + 1).reduce((s, x) => s + x[1], 0) >= l.length / 2) + 1, most: o.slice(0, 6).map(([k, x]) => `${k} ${x}`).join(", ") };
+};
+const middle = rows.filter((r) => r.what === "catch" && r.look !== "toe" && r.look !== "dive" && r.ahead >= -0.25 && r.ahead <= 0.38 && Math.abs(r.right) <= 0.3);
 (window as Any).fit = {
+  "the middle": { ...sum(middle), ...kinds(middle) }, "all catches": kinds(rows.filter((r) => r.what === "catch")),
   catch: sum(rows.filter((r) => r.what === "catch")), behind: sum(rows.filter((r) => r.what === "catch" && r.ahead < -0.15)), ahead: sum(rows.filter((r) => r.what === "catch" && r.ahead > 0.4 && r.look !== "dive")), pick: sum(rows.filter((r) => r.what === "pick")), swat: sum(rows.filter((r) => r.what === "swat")),
   "swats whose hand gets there late by more than 0.05 s, now / picker": [rows.filter((r) => r.late > 0.05).length, rows.filter((r) => r.forLate > 0.05).length], rows,
 };

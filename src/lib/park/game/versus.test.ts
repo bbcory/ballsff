@@ -9,8 +9,15 @@ import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { AWAY, ParkGame, type ParkSetup } from "./game";
 import { testSquad } from "./teams";
 
-const others = (): PPlayer[] => testSquad().map((p, k) => ({ ...p, id: `away${k}`, n: `Away ${k}` }));
-const setup = (seed: number, home = [0], away = [0]): ParkSetup => ({ seed, squad: testSquad(), seats: home, foe: "rooftop", away: { squad: others(), seats: away } });
+const others = (): PPlayer[] =>
+  testSquad().map((p, k) => ({ ...p, id: `away${k}`, n: `Away ${k}` }));
+const setup = (seed: number, home = [0], away = [0]): ParkSetup => ({
+  seed,
+  squad: testSquad(),
+  seats: home,
+  foe: "rooftop",
+  away: { squad: others(), seats: away },
+});
 
 /** A plain thumb through the game's own calls: takes it back, goes to the rim and shoots; on defense stays on his man and jumps at a shot. */
 function thumb(g: ParkGame, seat: number, shots: { n: number }) {
@@ -27,7 +34,8 @@ function thumb(g: ParkGame, seat: number, shots: { n: number }) {
       return;
     }
     const r = rimDist(me.x, me.y) || 1;
-    if (!g.cleared) return to(me.x + ((me.x - CT.rimX) / r) * 9, me.y + Math.max(0.5, (me.y - CT.rimY) / r) * 9);
+    if (!g.cleared)
+      return to(me.x + ((me.x - CT.rimX) / r) * 9, me.y + Math.max(0.5, (me.y - CT.rimY) / r) * 9);
     if (r > 9) return to(CT.rimX, CT.rimY);
     if (me.act === "idle") {
       g.shootDown(seat);
@@ -39,7 +47,13 @@ function thumb(g: ParkGame, seat: number, shots: { n: number }) {
     const his = sim.ents.find((e) => e.side === 0 && e.man === me.i);
     if (!his) return;
     to(his.x + (CT.rimX - his.x) * 0.15, his.y + (CT.rimY - his.y) * 0.15);
-    if (his.shot && his.shot.rel < 0 && me.act === "idle" && Math.hypot(his.x - me.x, his.y - me.y) < 6) g.contest(seat);
+    if (
+      his.shot &&
+      his.shot.rel < 0 &&
+      me.act === "idle" &&
+      Math.hypot(his.x - me.x, his.y - me.y) < 6
+    )
+      g.contest(seat);
     return;
   }
   // Off the ball on offense: ask for it now and then.
@@ -95,7 +109,8 @@ describe("people on both teams", () => {
     expect(shots[0]).toBeGreaterThan(3);
     expect(shots[1]).toBeGreaterThan(3);
     const box = g.final();
-    const pts = (line: { id: string; pts: number }[], id: string) => line.find((p) => p.id === id)!.pts;
+    const pts = (line: { id: string; pts: number }[], id: string) =>
+      line.find((p) => p.id === id)!.pts;
     expect(pts(box.hl, "you")).toBeGreaterThan(0);
     expect(pts(box.al, "away0")).toBeGreaterThan(0);
     const again = ParkGame.replay(setup(21), g.inputs, n);

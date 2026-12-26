@@ -14,7 +14,21 @@
 import type { Body, Build, BuilderTable, Pie, Ratings, Slice, SliceAbility, Tier } from "./contract";
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-const attrsOf = (t: BuilderTable) => t.groups.flatMap((g) => g.attrs);
+const everyOf = (t: BuilderTable) => t.groups.flatMap((g) => g.attrs);
+/** The ratings he can put points in: the ones that do something where he plays. */
+const attrsOf = (t: BuilderTable) => everyOf(t).filter((k) => !t.open.idle?.includes(k));
+/** A badge or a move that is first of all about one of those. */
+export const forIdle = (t: BuilderTable, need: Ratings): boolean => isIdle(t, Object.keys(need)[0] ?? "");
+export const isIdle = (t: BuilderTable, k: string): boolean => !!t.open.idle?.includes(k);
+/** The others follow the rest of their skill, so the league's own formula and his takeovers see a whole player. */
+function whole(t: BuilderTable, ceil: Ratings, body?: Body): Ratings {
+  for (const k of t.open.idle ?? []) {
+    const mates = t.pies.skill.find((s) => s.attrs.includes(k))?.attrs.filter((x) => !isIdle(t, x)) ?? [];
+    const v = mates.length ? Math.round(mates.reduce((n, x) => n + (ceil[x] ?? BOTTOM), 0) / mates.length) : BOTTOM;
+    ceil[k] = body ? Math.min(v, openMax(t, body, k)) : v;
+  }
+  return ceil;
+}
 
 /** Where every rating starts, whoever he is. */
 export const BOTTOM = 45;
@@ -34,12 +48,14 @@ interface Known {
   /** What a point of each rating costs next to the others. */
   dear: Record<string, number>;
   roles: Role[];
+  /** The most one point of anything can add to his overall. */
+  step: number;
 }
 const known = new WeakMap<BuilderTable, Known>();
 
 /** The position's own weights, read off the league's formula, with a little for every rating it leaves out (stamina, say). */
 function weights(t: BuilderTable, attrs: string[]): Record<string, number> {
-  const at = (k: string, v: number) => t.overall(Object.fromEntries(attrs.map((x) => [x, x === k ? v : 65])));
+  const at = (k: string, v: number) => t.overall(Object.fromEntries(everyOf(t).map((x) => [x, x === k ? v : 65])));
   const raw = Object.fromEntries(attrs.map((k) => [k, Math.max(0, at(k, 99) - at(k, 31))]));
   const sum = attrs.reduce((n, k) => n + raw[k]!, 0) || 1;
   // The league's formula hardly counts legs, but a slow point guard is felt on every trip: his body never counts for less than this.
@@ -68,7 +84,8 @@ function know(t: BuilderTable): Known {
   const roles = cuts.flatMap((c) => [null, ...t.pies.body].map((b) => role(c, b)));
   // A rating costs by how much it is worth: to the position, and so to most roles.
   const dear = Object.fromEntries(attrs.map((k) => [k, ((w[k]! * attrs.length) ** o.price[0] * (1 - o.price[1]) + o.price[1]) * (bodies.has(k) ? o.legs : 1)]));
-  const out = { attrs, dear, roles };
+  const step = Math.max(...roles.flatMap((r) => Object.values(r.weight))) * o.scale[0];
+  const out = { attrs, dear, roles, step };
   known.set(t, out);
   return out;
 }
@@ -172,7 +189,7 @@ const topOf = (b: Pick<Build, "cap">) => b.cap ?? TOP;
 
 /** Nothing spent yet, with the pies he cut (or none yet). */
 export function scratch(t: BuilderTable, body: Body, pie?: Pie): Build {
-  return { pos: t.pos, body, ceil: Object.fromEntries(know(t).attrs.map((k) => [k, BOTTOM])), open: true, ...(pie ? { pie: pie.open ? pie : { ...pie, open: true as const } } : {}) };
+  return { pos: t.pos, body, ceil: whole(t, Object.fromEntries(know(t).attrs.map((k) => [k, BOTTOM]))), open: true, ...(pie ? { pie: pie.open ? pie : { ...pie, open: true as const } } : {}) };
 }
 /** He cuts his pies again with points already spent. The ones that got dearer than he can pay for come down, from the dearest. */
 export function openPie(t: BuilderTable, b: Build, pie: Pie): Build {
@@ -182,6 +199,7 @@ export function openPie(t: BuilderTable, b: Build, pie: Pie): Build {
     if (!k) break;
     next.ceil[k]!--;
   }
+  whole(t, next.ceil, next.body);
   return next;
 }
 
@@ -192,14 +210,14 @@ export function openSet(t: BuilderTable, b: Build, k: string, to: number): Build
   const top = Math.max(topOf(b), openOverall(t, b.ceil));
   const can = (x: number) => costOf(t, k, x, b.pie) - costOf(t, k, from, b.pie) <= openLeft(t, b) && openOverall(t, { ...b.ceil, [k]: x }) <= top;
   while (v > from && !can(v)) v--;
-  return { ...b, ceil: { ...b.ceil, [k]: v } };
+  return { ...b, ceil: whole(t, { ...b.ceil, [k]: v }, b.body) };
 }
 
 /** A new body: anything it can't hold comes down to what it can, and those points are his again. */
 export function openBody(t: BuilderTable, b: Build, body: Body): Build {
   const ht = clamp(body.ht, ...t.height);
   const next: Body = { ...body, ht, wt: clamp(body.wt, ...t.weight(ht)), arm: clamp(body.arm, ...t.arm(ht)) };
-  return { ...b, body: next, ceil: Object.fromEntries(know(t).attrs.map((k) => [k, clamp(b.ceil[k] ?? BOTTOM, BOTTOM, openMax(t, next, k))])) };
+  return { ...b, body: next, ceil: whole(t, Object.fromEntries(know(t).attrs.map((k) => [k, clamp(b.ceil[k] ?? BOTTOM, BOTTOM, openMax(t, next, k))])), next) };
 }
 /** What a change of body does to the limits, the biggest first. */
 export function limitsMoved(t: BuilderTable, from: Body, to: Body): { up: { k: string; from: number; to: number }[]; down: { k: string; from: number; to: number }[] } {
@@ -209,7 +227,9 @@ export function limitsMoved(t: BuilderTable, from: Body, to: Body): { up: { k: s
 
 /** Spends what is left for one role: always the point that gives it the most for its price. */
 export function spendFor(t: BuilderTable, b: Build, role: Role): Build {
-  const { attrs } = know(t);
+  const { attrs, step } = know(t);
+  // (His overall is only looked at again once it could have reached the top.)
+  let safe = 0;
   const ceil: Ratings = Object.fromEntries(attrs.map((k) => [k, b.ceil[k] ?? BOTTOM]));
   const max = Object.fromEntries(attrs.map((k) => [k, openMax(t, b.body, k)]));
   let have = openPool(t) - openSpent(t, ceil, b.pie);
@@ -224,7 +244,9 @@ export function spendFor(t: BuilderTable, b: Build, role: Role): Build {
     }
     if (!pick) break;
     ceil[pick]!++;
-    if (openOverall(t, ceil) > top) {
+    const now = safe-- > 0 ? 0 : openOverall(t, ceil);
+    if (now && now <= top) safe = Math.floor((top - now) / step) - 1;
+    if (now > top) {
       // Not this one any more; another may still take the points without passing the builder's top.
       ceil[pick]!--;
       max[pick] = ceil[pick]!;
@@ -232,7 +254,7 @@ export function spendFor(t: BuilderTable, b: Build, role: Role): Build {
     }
     have -= price;
   }
-  return { ...b, ceil };
+  return { ...b, ceil: whole(t, ceil, b.body) };
 }
 /** The skill he picked the most of, or null when no one skill leads. */
 export function chosen(t: BuilderTable, pie: Pie | undefined): Slice | null {
@@ -241,16 +263,67 @@ export function chosen(t: BuilderTable, pie: Pie | undefined): Slice | null {
 }
 /** What he put into a side of his game himself, a rating on average. */
 const put = (s: Slice, ceil: Ratings) => s.attrs.reduce((n, k) => n + (ceil[k] ?? BOTTOM) - BOTTOM, 0) / s.attrs.length;
+/** What he is about so far: the skill he picked the most of, or the one he put clearly more into by hand. */
+function aim(t: BuilderTable, b: Build): Slice | null {
+  const want = chosen(t, b.pie);
+  const [most, next] = [...t.pies.skill].sort((x, y) => put(y, b.ceil) - put(x, b.ceil)) as [Slice, Slice];
+  // (No skill leads his pie: then his hands say it, if they do.)
+  if (!want) return put(most, b.ceil) > put(next, b.ceil) + 4 ? most : null;
+  return put(most, b.ceil) > put(want, b.ceil) + 4 ? most : want;
+}
 /**
  * Spends all he has left, following what he raised. The skill he picked the most of is still his main one at the end, unless he had already put
  * more into another one himself.
  */
 export function openRest(t: BuilderTable, b: Build): Build {
-  const want = chosen(t, b.pie);
-  const against = want && t.pies.skill.some((s) => s !== want && put(s, b.ceil) > put(want, b.ceil) + 4);
+  const plain = restOf(t, b);
+  // What he raised says what kind of man he is: a dunker and a post scorer share their pies, and shouldn't come out the same. So what goes with it
+  // is wanted more and the rest less, as far as that costs him two points of overall at the most.
+  const mine = new Set(know(t).attrs.filter((k) => (b.ceil[k] ?? BOTTOM) >= RAISED));
+  if (!mine.size) {
+    // Nothing raised yet: his kind says it. A slasher lives on his first step, a rebounder on his strength.
+    const want = aim(t, b);
+    if (!want) return plain;
+    const body = new Set(t.pies.body.flatMap((s) => s.attrs));
+    const lives = new Set(want.attrs.flatMap((k) => GOES_WITH[k] ?? []).filter((k) => body.has(k)));
+    for (const by of [3, 1.9, 1.4]) {
+      const x = restOf(t, b, (k) => (lives.has(k) ? by : 1));
+      if (openOverall(t, x.ceil) >= openOverall(t, plain.ceil) - 1 && skillsOf(t, x.ceil, x.pie)[0]!.slice === skillsOf(t, plain.ceil, plain.pie)[0]!.slice) return x;
+    }
+    return plain;
+  }
+  // By how far he took it: threes at 93 say more about him than defense at 74.
+  const near = new Map<string, number>();
+  for (const k of mine) for (const n of GOES_WITH[k] ?? []) near.set(n, Math.max(near.get(n) ?? 0, (b.ceil[k]! - 62) / 34));
+  const least = Math.min(openOverall(t, plain.ceil), topOf(b)) - 2;
+  // (Never at the cost of the skill he picked: that one is not wanted less, and it stays his main one.)
+  const want = aim(t, b);
+  const main = (x: Build) => skillsOf(t, x.ceil, x.pie)[0]!.slice;
+  // (Nothing of it raised yet: then none of it is left behind either.)
+  const ours = !!want && !want.attrs.some((k) => mine.has(k));
+  for (const by of [12, 5, 2.4, 1.6]) {
+    const x = restOf(t, b, (k) => (mine.has(k) ? 1 : near.has(k) ? by ** (2 * near.get(k)! - 1) : ours && want!.attrs.includes(k) ? 1 : 1 / by));
+    if (openOverall(t, x.ceil) >= least && (main(plain) !== want || main(x) === want)) return x;
+  }
+  return plain;
+}
+/** Raised by himself: from here on a rating says who he is. */
+const RAISED = 70;
+/** What comes with what, in both sports. */
+const GOES_WITH: Record<string, string[]> = {
+  dnk: ["vrt", "lay", "acc", "spd"], lay: ["hnd", "acc", "cls", "swb"], cls: ["pst", "str", "lay"], pst: ["cls", "str", "mid"], mid: ["ft", "hnd", "tp"], tp: ["ft", "mid", "sta"], ft: ["mid", "tp"],
+  hnd: ["swb", "acc", "mid"], swb: ["hnd", "spd", "acc"], pac: ["vsn", "hnd"], vsn: ["pac", "hnd"], idf: ["blk", "str", "drb"], pdf: ["stl", "acc", "spd"], stl: ["pdf", "acc", "vsn"], blk: ["idf", "vrt", "drb"], orb: ["drb", "str", "vrt", "cls"], drb: ["orb", "str", "idf"],
+  spd: ["acc"], acc: ["spd", "agi"], agi: ["acc"], vrt: ["dnk"], str: ["pst", "idf", "pow", "prp", "rsh", "prs", "tup"], sta: ["pdf", "tp", "spd"],
+  ths: ["thm", "awr"], thm: ["ths", "awr", "tup"], thd: ["thp", "tor"], thp: ["thd", "thm"], tup: ["awr", "thm", "str"], tor: ["elu", "spd", "acc"], vis: ["awr", "agi"], elu: ["agi", "acc"], pow: ["str", "bsc"], bsc: ["pow", "str"],
+  cth: ["awr", "bsc", "rte"], rte: ["agi", "rel", "cth"], rel: ["rte", "acc"], cit: ["str", "cth", "vrt"], yac: ["elu", "spd", "acc"], pbk: ["rbk", "str"], rbk: ["pbk", "str"],
+  prf: ["acc", "agi", "spd"], prp: ["str", "rsh"], rsh: ["str", "tak"], tak: ["pur", "str"], pur: ["tak", "spd"], zon: ["awr", "bsk"], man: ["agi", "spd", "prs"], prs: ["str", "man"], bsk: ["zon", "awr"], bli: ["acc", "prf", "tak"], awr: ["pur", "zon", "vis", "tup"],
+};
+function restOf(t: BuilderTable, b: Build, lean: (k: string) => number = () => 1): Build {
+  const all = rolesOf(t).map((r) => ({ ...r, weight: Object.fromEntries(Object.entries(r.weight).map(([k, w]) => [k, w * lean(k)])) }));
+  const want = aim(t, b);
   const best = (l: Build[]) => l.reduce((x, y) => (openOverall(t, y.ceil) > openOverall(t, x.ceil) ? y : x));
-  if (!want || against) return best(rolesOf(t).map((r) => spendFor(t, b, r)));
-  const roles = rolesOf(t).filter((r) => r.skill.includes(want.k));
+  if (!want) return best(all.map((r) => spendFor(t, b, r)));
+  const roles = all.filter((r) => r.skill.includes(want.k));
   // Each time another skill stands out more than the one he picked, that one is wanted less: size stops a small forward's rebounding, and what is
   // left then goes round to his passing and his defense, not into making him a better finisher than rebounder.
   let tries = roles.map((r) => ({ weight: { ...r.weight }, x: spendFor(t, b, r) }));
@@ -291,9 +364,9 @@ export function usual(t: BuilderTable): Ratings {
   const ht = Math.round((t.height[0] + t.height[1]) / 2);
   const mid = ([a, b]: [number, number]) => Math.round((a + b) / 2);
   const from = scratch(t, { ht, wt: mid(t.weight(ht)), arm: mid(t.arm(ht)), hand: "right" });
-  const { attrs, roles } = know(t);
+  const { roles } = know(t);
   const all = roles.map((r) => spendFor(t, from, r).ceil);
-  const out = Object.fromEntries(attrs.map((k) => [k, all.reduce((n, c) => n + c[k]!, 0) / all.length]));
+  const out = Object.fromEntries(everyOf(t).map((k) => [k, all.reduce((n, c) => n + c[k]!, 0) / all.length]));
   norms.set(t, out);
   return out;
 }
@@ -305,10 +378,20 @@ export const rolesOf = (t: BuilderTable): readonly Role[] => know(t).roles;
  */
 export function skillsOf(t: BuilderTable, r: Ratings, pie?: Pie): { slice: Slice; score: number }[] {
   const norm = usual(t);
-  return t.pies.skill
+  const list = t.pies.skill
     .map((slice) => ({ slice, score: slice.attrs.reduce((n, k) => n + (r[k] ?? BOTTOM) - norm[k]! + ((r[k] ?? BOTTOM) - 70) * 0.35, 0) / slice.attrs.length + ((pie?.skill[slice.k] ?? 100 / t.pies.skill.length) - 100 / t.pies.skill.length) * 0.3 }))
     .sort((a, b) => b.score - a.score);
+  // Two of them close together: the one he set out to be. Who builds a hammer that also sees the hole has built a hammer.
+  const want = pie && chosen(t, pie);
+  const i = want ? list.findIndex((x) => x.slice === want) : 0;
+  if (i > 0 && list[0]!.score - list[i]!.score <= CLOSE) {
+    const top = list[0]!.score;
+    list.splice(i, 1);
+    list.unshift({ slice: want!, score: top + 0.5 });
+  }
+  return list;
 }
+const CLOSE = 10;
 
 /** A style: a player already filled in, with the pies, the size and the points of his kind. Everything in it can be changed. */
 export interface OpenStyle {
@@ -335,8 +418,8 @@ export function openStyles(t: BuilderTable): OpenStyle[] {
 
 // ---------------------------------------------------------------- who he is on day one
 
-/** How far under its top his best rating is on day one, and the lowest any rating starts. */
-const YOUNG = { near: 13, low: 25 };
+/** How far under its top his best rating is on day one, the lowest any rating starts, and the most his body and his skills are behind what they become. */
+const YOUNG = { near: 13, low: 25, legs: 26, skill: 44 };
 /**
  * A young player's ratings in the shape of his build: what he put the most into starts closest to its top, what he skipped starts far down. So the
  * shooter shoots and the dunker dunks in his first game. `flat` is where the position's own table would start him: his overall comes out the same,
@@ -350,20 +433,22 @@ export function shapedStart(t: BuilderTable, b: Pick<Build, "ceil" | "pie">, fla
   for (const k of main!.slice.attrs) about[k] = 0.22;
   for (const k of second!.slice.attrs) about[k] = 0.1;
   // (At 17 the legs are well ahead of the skills.)
-  for (const x of t.pies.body) for (const k of x.attrs) about[k] = 0.2;
+  // (Somebody built on his speed is fast in his first game, whatever his position makes of it.)
+  for (const x of t.pies.body) for (const k of x.attrs) about[k] = (b.ceil[k] ?? 0) >= 88 ? 0.38 : 0.2;
   const [goal, top] = [roleOf(t, flat).overall, roleOf(t, b.ceil).overall];
   const high = Math.max(...attrs.map((k) => b.ceil[k] ?? BOTTOM));
   if (goal >= top - 0.5) return { ...flat };
   // Grown up he is his build: the older he starts, the less he is under it anywhere.
+  const legs = new Set(t.pies.body.flatMap((x) => x.attrs));
   const near = Math.min(YOUNG.near, (top - goal) * 0.5);
   const at = (far: number, by = near): Ratings =>
-    Object.fromEntries(attrs.map((k) => { const c = b.ceil[k] ?? BOTTOM; return [k, clamp(Math.round(c - by - far * Math.max(0, (high - c) / Math.max(1, high - BOTTOM) + 0.25 - (c >= 78 ? (about[k] ?? 0) : 0)) ** 0.8), Math.min(YOUNG.low, c), c)]; }));
+    Object.fromEntries(attrs.map((k) => { const c = b.ceil[k] ?? BOTTOM; return [k, clamp(Math.round(c - by - far * Math.max(0, (high - c) / Math.max(1, high - BOTTOM) + 0.25 - (c >= 78 ? (about[k] ?? 0) : 0)) ** 0.8), Math.min(Math.max(YOUNG.low, c - (legs.has(k) ? YOUNG.legs : YOUNG.skill)), c), c)]; }));
   // How far down what he skipped starts: as far as it takes to land on the same overall. A build with few weak spots gives a little everywhere too.
   let [lo, hi] = [0, 90];
   for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (roleOf(t, at(m)).overall > goal) lo = m; else hi = m; }
   let more = near;
   while (roleOf(t, at(hi, more)).overall > goal + 0.5 && more < 45) more += 0.5;
-  return { ...flat, ...at(hi, more) };
+  return whole(t, { ...flat, ...at(hi, more) });
 }
 
 // ---------------------------------------------------------------- what he really bought, as a pie (his finished picture and his name)
@@ -389,6 +474,12 @@ export function pieFrom(t: BuilderTable, ceil: Ratings, pie?: Pie): Pie {
   const by = new Map(skillsOf(t, ceil, pie).map((x) => [x.slice.k, x.score]));
   const skill = percents(t.pies.skill.map((s) => Math.exp(by.get(s.k)! / 16)));
   return { skill: Object.fromEntries(t.pies.skill.map((s, i) => [s.k, skill[i]!])), body: cut(t.pies.body) };
+}
+
+/** The skill pie to show beside his name: the one he picked, as long as he turned out that way. By hand against it, the one he became. */
+export function pieShown(t: BuilderTable, b: Build): Pie {
+  const want = chosen(t, b.pie);
+  return b.pie && (!want || skillsOf(t, b.ceil, b.pie)[0]!.slice === want) ? b.pie : pieFrom(t, b.ceil, b.pie);
 }
 
 // ---------------------------------------------------------------- takeovers and always-on abilities, by ratings alone
@@ -424,6 +515,8 @@ export function twoOf(all: Open[], picked: string[], any = false): Open[] {
 export function takeoversFor(t: BuilderTable, b: Pick<Build, "ceil" | "pie">): Open[] {
   const all = takeovers(t, b.ceil);
   const lead = skillsOf(t, b.ceil, b.pie).slice(0, 2).map((x) => all.find((o) => o.slice === x.slice && o.tier)).filter((x): x is Open => !!x);
+  // (A second one far weaker than what he could have isn't the one to start with.)
+  if (lead[1] && all.some((o) => o.slice !== lead[0]!.slice && o.tier > lead[1]!.tier + 1)) lead.pop();
   return [...lead, ...all.filter((x) => !lead.includes(x))];
 }
 /** Every takeover of the position, the ones he has first. He takes two of the open ones. */

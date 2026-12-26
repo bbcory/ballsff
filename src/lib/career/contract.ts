@@ -266,6 +266,8 @@ export interface BuilderTable {
     body: number;
     /** How a rating's price follows its worth: the power, and the part of the price that is the same for all. */
     price: [number, number];
+    /** Ratings that do nothing at this position: not sold and not shown. They follow the rest of their skill, for nothing. */
+    idle?: string[];
     /** What legs and strength cost next to a skill worth the same. */
     legs: number;
     /** From the average to the overall: times, plus (the league's own stretch). */
@@ -663,8 +665,12 @@ export interface SeasonView {
   /** Where the team stands, in a line, and a short table if there is one. */
   standing: string;
   table?: { name: string; ab: string; rec: string; me?: boolean }[];
-  /** The depth chart at his position, first to last. */
-  depth: { name: string; ovr: number; year: string; me?: boolean }[];
+  /** What that table is, when it isn't the standings. */
+  tableName?: string;
+  /** The depth chart at his position, first to last. He is always on it; `at` is his place when it isn't the next one down. */
+  depth: { name: string; ovr: number; year: string; me?: boolean; at?: number }[];
+  /** What his place means, in a line ("You start.", "You're on the practice squad."). */
+  spot?: string;
   trust: { who: string; v: number }[];
   awards: { name: string; odds: string }[];
 }

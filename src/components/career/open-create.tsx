@@ -3,7 +3,7 @@
  * career like any other (core.ts newCareer), with `open` on him.
  * Not in the app yet (open-maker.tsx says when).
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CAREER_POSITIONS, nextDraft, startYear, type Build, type CareerLook, type CareerPos, type CareerSave, type CareerSport } from "@/lib/career/contract";
 import { newCareer, newSeed, type Kit } from "@/lib/career/core";
 import { blankBuild, fillRest } from "@/lib/career/math";
@@ -17,13 +17,13 @@ import { openName } from "@/lib/career/open-names";
 import { Sheet } from "@/components/rebuild/app/sheet";
 import { haptic } from "@/lib/haptics";
 import { LookEditor, randomLook } from "./look-editor";
-import { NameStep, newWho } from "./name-step";
+import { NameStep, newWho, numberFor } from "./name-step";
 import { CompareStep, Did, DoneStep, MovesStep, NextButton, PieStep, PositionStep, RatingsStep, SizeStep, TakeoverStep } from "./open-maker";
 
 export const OPEN_STEPS = ["pos", "skill", "body", "size", "ratings", "moves", "take", "compare", "done", "look", "name"] as const;
 export type OpenStep = (typeof OPEN_STEPS)[number];
 const TITLE: Record<OpenStep, string> = { pos: "Position", skill: "Skill pie", body: "Physical pie", size: "Size", ratings: "Ratings", moves: "Moves", take: "Takeovers", compare: "Compare", done: "Your player", look: "Your look", name: "Your name" };
-const NEXT: Record<OpenStep, string> = { pos: "Next: his skills", skill: "Next: his body", body: "Next: his size", size: "Next: his ratings", ratings: "Next: his moves", moves: "Next: his takeovers", take: "Next: compare him", compare: "Keep this one", done: "That's him", look: "Next: his name", name: "Start senior year" };
+const NEXT: Record<OpenStep, string> = { pos: "Next: his skills", skill: "Next: his body", body: "Next: his size", size: "Next: his ratings", ratings: "Next: his moves", moves: "Next: his takeovers", take: "Next: compare him", compare: "Keep my player", done: "That's him", look: "Next: his name", name: "Start senior year" };
 const COLORS = { c: "#22201d", c2: "#d9b45b", word: "CAREER" };
 
 /** Who he is making, half done: kept on this phone only. */
@@ -70,6 +70,9 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   const [left, setLeft] = useState<Draft | null>(() => (from ? null : readDraft(sport, kit)));
   const [way, setWay] = useState<OpenStep[]>(["pos"]);
   const step = way.at(-1)!;
+  /** The furthest he got: that is where he goes on after a break, wherever he stood when it came. */
+  const far = useRef<OpenStep[]>(way);
+  if (OPEN_STEPS.indexOf(step) >= OPEN_STEPS.indexOf(far.current.at(-1)!)) far.current = way;
   /** Every build he has been, the last one now. Moving one slider is one step back, however far it went. */
   const [past, setPast] = useState<Build[]>(() => [fresh(from ?? CAREER_POSITIONS[sport].find((p) => kit.engine.tables[p])!)]);
   const build = past.at(-1)!;
@@ -79,15 +82,27 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   const [gear, setGear] = useState<Record<string, Record<string, string>>>({ home: {} });
   const [moves, setMoves] = useState<Record<string, string>>({});
   const [two, setTwo] = useState<string[]>([]);
+  /** What he had picked before each pick, on Moves and on Takeovers. */
+  const [picks, setPicks] = useState<{ moves: Record<string, string>[]; take: string[][] }>({ moves: [], take: [] });
+  const back = () => {
+    haptic("light");
+    if (step === "moves" && picks.moves.length) {
+      setMoves(picks.moves.at(-1)!);
+      setPicks({ ...picks, moves: picks.moves.slice(0, -1) });
+    } else if (step === "take" && picks.take.length) {
+      setTwo(picks.take.at(-1)!);
+      setPicks({ ...picks, take: picks.take.slice(0, -1) });
+    } else setPast((p) => p.slice(0, -1));
+  };
   /** The style he started from, if he did. */
   const [base, setBase] = useState<Build | null>(null);
-  const [who, setWho] = useState(() => newWho(sport));
+  const [who, setWho] = useState(() => newWho(sport, build.pos));
   const [origin, setOrigin] = useState(kit.world.origins[0]!.id);
   const [err, setErr] = useState<string | null>(null);
   const man = useMemo(() => ({ id: "me-new", last: who.last || "Player", num: who.num || "0", sport, body: build.body, look, gear }), [who.last, who.num, sport, build.body, look, gear]);
   // Kept on the phone at every change, so a call in the middle costs nothing. From the second step on: before that there is nobody yet.
   useEffect(() => {
-    if (!left && way.length > 1) writeDraft(sport, { v: 1, way, build, look, gear, moves, two, base, who, origin });
+    if (!left && far.current.length > 1) writeDraft(sport, { v: 1, way: far.current, build, look, gear, moves, two, base, who, origin });
   }, [left, sport, way, build, look, gear, moves, two, base, who, origin]);
   const carryOn = (d: Draft) => {
     setPast([d.build]);
@@ -105,8 +120,19 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   useEffect(() => void document.querySelector(".rx-page-body")?.scrollTo({ top: 0 }), [step]);
 
   /** What moved last: while it's the same thing, it's the same step back. */
-  const moved = (a: Build, b: Build) => (a.pos !== b.pos ? "pos" : a.body !== b.body ? "body" : a.pie !== b.pie ? "pie" : Object.keys(a.ceil).filter((k) => a.ceil[k] !== b.ceil[k]).join());
-  const set = (b: Build) => setPast((p) => (p.length > 1 && moved(p.at(-2)!, p.at(-1)!) === moved(p.at(-1)!, b) && moved(p.at(-1)!, b) !== "pie" ? [...p.slice(0, -1), b] : [...p.slice(-60), b]));
+  const moved = (a: Build, b: Build) => (a.pos !== b.pos ? "pos" : a.body !== b.body ? (a.body.ht !== b.body.ht ? "ht" : a.body.wt !== b.body.wt ? "wt" : "arm") : a.pie !== b.pie ? (JSON.stringify(a.pie?.skill) !== JSON.stringify(b.pie?.skill) ? "skill" : "legs") : Object.keys(a.ceil).filter((k) => a.ceil[k] !== b.ceil[k]).join());
+  // One press or one drag is one step back, on every screen: a new touch starts a new one.
+  const touch = useRef(true);
+  useEffect(() => {
+    const down = () => void (touch.current = true);
+    window.addEventListener("pointerdown", down, true);
+    return () => window.removeEventListener("pointerdown", down, true);
+  }, []);
+  const set = (b: Build) => {
+    const same = !touch.current;
+    touch.current = false;
+    setPast((p) => (same && p.length > 1 && moved(p.at(-2)!, p.at(-1)!) === moved(p.at(-1)!, b) && !["skill", "legs"].includes(moved(p.at(-1)!, b)) ? [...p.slice(0, -1), b] : [...p.slice(-120), b]));
+  };
   const go = (to: OpenStep) => (haptic("light"), setErr(null), setWay((w) => [...w, to]));
   /** Points still in his pocket when he moves on: he is asked once, and can go on without. */
   const [ask, setAsk] = useState(false);
@@ -142,14 +168,19 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   const props = { table: t, engine: kit.engine, sport, build, who: man, colors: COLORS, onBuild: set, foot: button };
   /** Came here from a style, with nothing changed: the way into the builder. */
   const quick = way.at(-2) === "pos";
-  const undo = past.length > 1 && step !== "look" && step !== "name";
+  // Only what was changed on this screen, so a press never takes back something he can't see. (On Moves that is what
+  // was raised there: his ratings before it, all spent in one press perhaps, are taken back on their own screen.)
+  const came = useRef<{ step: OpenStep; n: number } | null>(null);
+  if (came.current?.step !== step) came.current = { step, n: past.length };
+  // A move or a takeover he picked is a step of its own.
+  const undo = (step === "moves" && picks.moves.length > 0) || (step === "take" && picks.take.length > 0) || !!last && (step === "skill" ? last === "skill" : step === "body" ? last === "legs" : step === "size" ? ["ht", "wt", "arm"].includes(last) : (step === "ratings" || (step === "moves" && past.length > came.current.n)) && !["pos", "skill", "legs", "ht", "wt", "arm"].includes(last));
   return (
     <Page
       title={TITLE[step]}
       onBack={() => (setErr(null), way.length === 1 ? onBack() : setWay(way.slice(0, -1)))}
       right={
         undo ? (
-          <button type="button" onClick={() => (haptic("light"), setPast((p) => p.slice(0, -1)))} className="min-h-11 w-[2.6rem] text-right text-[14px] font-semibold text-muted-foreground">
+          <button type="button" onClick={back} className="min-h-11 w-[2.6rem] text-right text-[14px] font-semibold text-muted-foreground">
             Undo
           </button>
         ) : (
@@ -161,7 +192,7 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
           button
         ) : step === "name" ? (
           <>
-            {err && <p className="mb-2 text-center text-[13px] text-muted-foreground">{err}</p>}
+            {(err || !named) && <p className="mb-2 text-center text-[13px] text-muted-foreground">{err ?? (who.first.trim() && who.last.trim() ? "He needs a number and a hometown." : "He needs a first and a last name.")}</p>}
             <button type="button" disabled={!named} onClick={start} className="rx-cta">
               {NEXT.name}
             </button>
@@ -192,9 +223,9 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
           build={build}
           who={man}
           colors={COLORS}
-          onPos={(p) => p !== build.pos && replace(`${/^[aeiou]/i.test(POS_LONG[p]) ? "an" : "a"} ${POS_LONG[p].toLowerCase()}`, () => (setMoves({}), setTwo([]), setBase(null), setPast([fresh(p, build.body.hand)])))}
+          onPos={(p) => p !== build.pos && replace(`${/^[aeiou]/i.test(POS_LONG[p]) ? "an" : "a"} ${POS_LONG[p].toLowerCase()}`, () => (setMoves({}), setTwo([]), setPicks({ moves: [], take: [] }), setBase(null), setWho({ ...who, num: numberFor(sport, p) }), (far.current = ["pos"]), setPast([fresh(p, build.body.hand)])))}
           onHand={(hand) => setPast([...past.slice(0, -1), openSpent(t, build.ceil, build.pie) ? openBody(t, build, { ...build.body, hand }) : { ...build, body: { ...build.body, hand } }])}
-          onStyle={(b) => replace("this style", () => (setMoves({}), setTwo([]), setBase(b), setPast([b]), go("done")))}
+          onStyle={(b) => replace("this style", () => (setMoves({}), setTwo([]), setPicks({ moves: [], take: [] }), setBase(b), setPast([b]), go("done")))}
           foot={button}
         />
       )}
@@ -217,8 +248,8 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
           </div>
         </Sheet>
       )}
-      {step === "moves" && <MovesStep {...props} picked={moves} onPick={(s, id) => setMoves({ ...moves, [s]: id })} />}
-      {step === "take" && <TakeoverStep {...props} picked={two} onPick={setTwo} />}
+      {step === "moves" && <MovesStep {...props} picked={moves} onPick={(s, id) => moves[s] !== id && (setPicks({ ...picks, moves: [...picks.moves, moves] }), setMoves({ ...moves, [s]: id }))} />}
+      {step === "take" && <TakeoverStep {...props} picked={two} onPick={(ids) => (setPicks({ ...picks, take: [...picks.take, two] }), setTwo(ids))} />}
       {step === "compare" && <CompareStep {...props} others={others} />}
       {step === "done" && (
         <DoneStep

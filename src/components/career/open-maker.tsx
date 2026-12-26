@@ -5,12 +5,12 @@
  */
 import { Fragment, memo, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, ChevronDown, Lock, Minus, Plus } from "lucide-react";
-import { CAREER_POSITIONS, RARITIES, type Build, type BuilderTable, type CareerPlayer, type CareerPos, type EngineKit } from "@/lib/career/contract";
+import { CAREER_POSITIONS, RARITIES, type Build, type BuilderTable, type CareerPlayer, type CareerPos, type EngineKit, type Ratings } from "@/lib/career/contract";
 import { push } from "@/lib/career/build";
 import { maxPoints } from "@/lib/career/badge-points";
-import { fillRest } from "@/lib/career/math";
+import { blankBuild, fillRest } from "@/lib/career/math";
 import { pieOf, ranked } from "@/lib/career/pie";
-import { BOTTOM, canSpend, limitsMoved, openBest, openBody, openMax, openOverall, openPie, openSet, pointsLeft, tapDown, tapUp, openStyles, pieFrom, skillsOf, sliceFactor, takeovers, takeoversFor, twoOf, type Open } from "@/lib/career/open";
+import { BOTTOM, canSpend, forIdle, isIdle, limitsMoved, openBest, openBody, openMax, openOverall, openPie, openSet, pointsLeft, tapDown, tapUp, openStyles, pieShown, skillsOf, sliceFactor, takeovers, takeoversFor, twoOf, type Open } from "@/lib/career/open";
 import { changes, measured, type Change } from "@/lib/career/felt";
 import { openName } from "@/lib/career/open-names";
 import { doesWhat, gemsOf, marksOf, moveSlots, nextBuy, nextMark } from "@/lib/career/open-view";
@@ -36,20 +36,25 @@ const color = (i: number) => `var(--pie-${i + 1})`;
 const low = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 /** Him, his number and his name. The number and the name come from what he has bought so far. */
-export function Him({ table: t, build: b, who, colors, turn = 0, plain, stage, children }: { table: BuilderTable; build: Build; who: Look; colors: Colors; turn?: number; /** Before anything is bought: only him. */ plain?: boolean; /** His size is what is being chosen: it has to show. */ stage?: number; children?: ReactNode }) {
+export function Him({ table: t, build: b, who, colors, turn = 0, plain, stage, today, children }: {  /** Somebody already playing: his ratings today. */ today?: Ratings | undefined; table: BuilderTable; build: Build; who: Look; colors: Colors; turn?: number; /** Before anything is bought: only him. */ plain?: boolean; /** His size is what is being chosen: it has to show. */ stage?: number; children?: ReactNode }) {
   const ovr = openOverall(t, b.ceil);
   const best = useMemo(() => Math.max(ovr, openBest(t, b.body, b.cap, b.pie)), [t, b.body, b.cap, b.pie, ovr]);
+  const young = useMemo(() => openOverall(t, today ?? t.start(b, 17)), [t, b, today]);
   const { name } = openName(t, b);
   return (
     <div className="cr-mk-stand">
       <Figure player={who} colors={colors} turn={turn} {...(stage ? { stage } : {})} className="cr-mk-man" />
       {!plain && (
         <div className="cr-mk-who">
-          <p aria-label={`${ovr} overall when he's grown. The best he can be is ${best}.`}>
+          <p aria-label={`${ovr} overall when he's grown. The best he can be is ${best}. ${today ? "Now he is" : "He starts at"} ${young}.`}>
             <b>{ovr}</b>
             <span>
               {" "}
-              / {best} <small>at best</small>
+              <small>
+                {today ? "Now" : "Starts at"} {young},
+                <br />
+                can become {ovr}
+              </small>
             </span>
           </p>
           <h2>
@@ -162,9 +167,7 @@ function Limits({ table: t, from, build: b }: { table: BuilderTable; from: Build
           </p>
         ))
       ) : (
-        <p>
-          <span>{up ? "Nothing yet" : "Nothing"}</span>
-        </p>
+        <small>{m.up.length || m.down.length ? "Nothing" : up ? "Move a slider to see which ratings can." : "And which ones can't."}</small>
       )}
       {rows.length > 4 && <small>and {rows.length - 4} more</small>}
     </div>
@@ -177,8 +180,8 @@ function Limits({ table: t, from, build: b }: { table: BuilderTable; from: Build
   );
 }
 export function SizeStep({ table: t, sport, build: b, who, colors, onBuild, foot }: StepProps & { foot: ReactNode }) {
-  /** Against the size he came in with. */
-  const from = useRef(b.body).current;
+  /** Against the ordinary size of his position, whenever he comes back to it. */
+  const from = useMemo(() => blankBuild(t).body, [t]);
   const [turn, setTurn] = useState(0);
   const [wl, wh] = t.weight(b.body.ht);
   const [al, ah] = t.arm(b.body.ht);
@@ -309,8 +312,8 @@ const Row = memo(function Row({ table: t, engine, build: b, k, tint, left, onSet
         </span>
         {v < max && (
           <span>
-            1 point: <b data-cheap={buys.now > buys.usual ? "1" : undefined}>+{buys.now}</b>
-            {buys.now !== buys.usual && <i>, usually +{buys.usual}</i>}
+            1 point adds <b data-cheap={buys.now > buys.usual ? "1" : undefined}>{buys.now}</b>
+            {buys.now !== buys.usual && <i>(usually {buys.usual})</i>}
           </span>
         )}
       </p>
@@ -321,7 +324,7 @@ const Row = memo(function Row({ table: t, engine, build: b, k, tint, left, onSet
 export function RatingsStep({ table: t, engine, build: b, who, colors, onBuild, foot, said }: StepProps & { foot: ReactNode; /** What the last change did, from played games. */ said?: ReactNode }) {
   const [pick, setPick] = useState(false);
   const list = useRef<HTMLUListElement>(null);
-  const groups = useMemo(() => [...t.pies.skill.map((s, i) => ({ k: s.k, name: s.name, attrs: s.attrs, tint: color(i) })), { k: "legs", name: "Body", attrs: t.pies.body.flatMap((s) => s.attrs), tint: "var(--primary)" }], [t]);
+  const groups = useMemo(() => [...t.pies.skill.map((s, i) => ({ k: s.k, name: s.name, attrs: s.attrs.filter((k) => !isIdle(t, k)), tint: color(i) })), { k: "legs", name: "Body", attrs: t.pies.body.flatMap((s) => s.attrs), tint: "var(--primary)" }], [t]);
   const left = pointsLeft(t, b);
   const now = useRef(b);
   now.current = b;
@@ -394,7 +397,10 @@ export function RatingsStep({ table: t, engine, build: b, who, colors, onBuild, 
 export function PieStep({ table: t, engine, build: b, onBuild, kind, foot }: StepProps & { kind: "skill" | "body"; foot: ReactNode }) {
   const pie = b.pie!;
   const list = t.pies[kind];
-  const rows = ranked(t, pie, kind);
+  const by = ranked(t, pie, kind);
+  // In the order they had when he came in: a row that moves away under the thumb gets the next press wrong.
+  const order = useRef(by.map((x) => x.slice.k)).current;
+  const rows = order.map((k) => by.find((x) => x.slice.k === k)!);
   const points = useMemo(() => (kind === "skill" ? maxPoints(t, { pos: b.pos, pie }, engine.badges) : {}), [t, b.pos, pie, engine.badges, kind]);
   const sets = t.pies.sets[kind];
   const at = sets.findIndex((c) => c.every((v, i) => pie[kind][list[i]!.k] === v));
@@ -402,10 +408,10 @@ export function PieStep({ table: t, engine, build: b, onBuild, kind, foot }: Ste
   return (
     <div className="cr-mk" data-step="open" data-at="pie" data-tall="1">
       <div className="cr-mk-stand cr-op-pie">
-        <PieChart slices={list} cut={pie[kind]} lead={rows.slice(0, 2).map((x) => x.slice.k)} label={kind === "skill" ? "His skill pie" : "His physical pie"} />
+        <PieChart slices={list} cut={pie[kind]} lead={by.slice(0, 2).map((x) => x.slice.k)} label={kind === "skill" ? "His skill pie" : "His physical pie"} />
       </div>
       <div className="cr-mk-side">
-        <p className="cr-op-why">{kind === "skill" ? "The bigger the slice, the cheaper its ratings and the more badges he can use there. Nothing gets locked." : "The same for his body: big slices are cheap to raise."}</p>
+        <p className="cr-op-why">{kind === "skill" ? "Soon you get 100 points for his ratings. A bigger slice makes its ratings cost less, and lets him use more badges there. Nothing gets locked." : "The same for his body: a bigger slice costs less to raise."}</p>
         <div className="cr-mk-scroll">
           <ul className="cr-op-slices">
             {rows.map(({ slice: s, pct }, n) => {
@@ -420,10 +426,9 @@ export function PieStep({ table: t, engine, build: b, onBuild, kind, foot }: Ste
                     <b>{s.name}</b>
                     <b>{pct}%</b>
                     <small>
-                      {kind === "skill" && n < 2 && (n ? "Second, " : "Main, ")}
                       {kind === "skill" ? `${points[s.k] ?? 0} badge points` : s.attrs.map((k, i) => (i ? low(doesWhat(t, k)) : doesWhat(t, k))).join(", ")}
                     </small>
-                    <small data-cheap={off < 0 ? "1" : undefined}>{off === 0 ? "Usual price" : off < 0 ? `${-off}% cheaper` : `${off}% dearer`}</small>
+                    <small data-cheap={off < 0 ? "1" : undefined}>{off === 0 ? "Usual price" : off <= -15 ? "Much cheaper" : off < 0 ? "Cheaper" : off < 25 ? "Costs more" : "Costs a lot more"}</small>
                   </span>
                   <button type="button" aria-label={`More ${low(s.name)}`} disabled={!up} onClick={() => up && cut(up.pie)}>
                     <Plus aria-hidden />
@@ -432,6 +437,7 @@ export function PieStep({ table: t, engine, build: b, onBuild, kind, foot }: Ste
               );
             })}
           </ul>
+          <p className="cr-op-or">Or tap a ready-made one</p>
           <div className="cr-op-cuts" role="radiogroup" aria-label="Ready-made cuts" data-no-swipe-back>
             {sets.map((c, i) => {
               const next = kind === "skill" ? pieOf(t, c, list.map(() => 0)).skill : pieOf(t, t.pies.skill.map(() => 0), c).body;
@@ -474,7 +480,7 @@ const Shift = ({ change: c }: { change: Change }) => (
 // ---------------------------------------------------------------- compare: beside who he could have been
 
 /** A name with a word too wide for the big letters. */
-const long = (name: string) => (name.split(/[\s-]/).some((w) => w.length > 10) ? "1" : undefined);
+const long = (name: string) => (name.split(/[\s-]/).some((w) => w.length > 10) || name.length > 30 ? "1" : undefined);
 export interface Other {
   name: string;
   build: Build;
@@ -495,7 +501,7 @@ export function CompareStep({ table: t, build: b, who, colors, others, foot }: S
       <small>{label}</small>
       <p>
         <b>{openOverall(t, x.ceil)}</b>
-        <PieChart slices={t.pies.skill} cut={pieFrom(t, x.ceil, x.pie).skill} label="His skills" />
+        <PieChart slices={t.pies.skill} cut={pieShown(t, x).skill} label="His skills" />
       </p>
       <Figure player={{ ...who, body: x.body }} colors={colors} className="cr-op-card-man" />
       <h3 data-long={long(openName(t, x).name)}>{openName(t, x).name}</h3>
@@ -504,7 +510,7 @@ export function CompareStep({ table: t, build: b, who, colors, others, foot }: S
   // Not measured at his position yet: his ratings side by side, and no numbers from games.
   const plain = useMemo(() => {
     if (measured(t)) return [];
-    const l = Object.keys(b.ceil).filter((k) => t.attrName[k]).map((k) => ({ k, from: o.build.ceil[k] ?? BOTTOM, to: b.ceil[k] ?? BOTTOM })).filter((x) => x.from !== x.to).sort((x, y) => Math.abs(y.to - y.from) - Math.abs(x.to - x.from));
+    const l = Object.keys(b.ceil).filter((k) => t.attrName[k] && !isIdle(t, k)).map((k) => ({ k, from: o.build.ceil[k] ?? BOTTOM, to: b.ceil[k] ?? BOTTOM })).filter((x) => x.from !== x.to).sort((x, y) => Math.abs(y.to - y.from) - Math.abs(x.to - x.from));
     return [...l.filter((x) => x.to > x.from).slice(0, 2), ...l.filter((x) => x.to < x.from).slice(0, 2)];
   }, [t, o.build, b]);
   return (
@@ -514,7 +520,7 @@ export function CompareStep({ table: t, build: b, who, colors, others, foot }: S
         {card("Now", b, true)}
       </div>
       <div className="cr-mk-side">
-        <p className="cr-op-why">{measured(t) ? "The biggest differences in how he'll play." : "The biggest differences in his ratings."}</p>
+        <p className="cr-op-why">{at === others.length - 1 ? "Next to him: the same points, spread over everything. " : ""}{measured(t) ? "What that changes in games:" : "Where they differ most:"}</p>
         {others.length > 1 && (
           <div className="cr-op-ticks" data-n="2" role="radiogroup" aria-label="Compare him with">
             {others.map((x, i) => (
@@ -573,7 +579,7 @@ export function MovesStep({ table: t, engine, build: b, who, colors, picked, onP
                     </small>
                   ) : m.later ? (
                     <small>
-                      Opens at {m.later.at} {low(t.attrName[m.later.k] ?? m.later.k)}, he starts at {m.later.from}
+                      Opens at {m.later.at} {low(t.attrName[m.later.k] ?? m.later.k)}. His starts at {m.later.from}
                     </small>
                   ) : (
                     !s.looks && <small>From day one</small>
@@ -591,9 +597,9 @@ export function MovesStep({ table: t, engine, build: b, who, colors, picked, onP
 
 // ---------------------------------------------------------------- takeovers: two, any his ratings open
 
-export function TakeoverStep({ table: t, build: b, who, colors, picked, onPick, foot }: StepProps & { picked: string[]; onPick: (ids: string[]) => void; foot: ReactNode }) {
+export function TakeoverStep({ table: t, build: b, who, colors, picked, onPick, today, foot }: StepProps & { picked: string[]; onPick: (ids: string[]) => void; /** Somebody already playing: his ratings today. */ today?: Ratings; foot: ReactNode }) {
   const all = useMemo(() => takeoversFor(t, b), [t, b]);
-  const first = useMemo(() => takeovers(t, t.start(b, 17)), [t, b]);
+  const first = useMemo(() => takeovers(t, today ?? t.start(b, 17)), [t, b, today]);
   const two = twoOf(all, picked, true);
   /** Which of the two a tap changes. */
   const [slot, setSlot] = useState(0);
@@ -616,7 +622,7 @@ export function TakeoverStep({ table: t, build: b, who, colors, picked, onPick, 
       at="take"
       why="A takeover makes him better for a while. Good plays fill it, a tap turns it on."
       him={
-        <Him table={t} build={b} who={who} colors={colors}>
+        <Him table={t} build={b} who={who} colors={colors} today={today}>
           {now && (
             <span className="cr-mk-glow" style={{ "--c": color(i(now)) } as CSSProperties} aria-hidden>
               <Emblem icon={now.ability.icon} i={i(now)} solid />
@@ -647,7 +653,7 @@ export function TakeoverStep({ table: t, build: b, who, colors, picked, onPick, 
           {early && (
             <li>
               <small>
-                {RARITIES[young - 1]} from day one, {RARITIES[grown - 1]} grown up
+                {RARITIES[young - 1]} {today ? "now" : "from day one"}, {RARITIES[grown - 1]} grown up
               </small>
             </li>
           )}
@@ -680,7 +686,7 @@ export function TakeoverStep({ table: t, build: b, who, colors, picked, onPick, 
               <b>{x.ability.name}</b>
               <small>{x.tier ? x.ability.note : `${x.short} more points across ${low(x.slice.name)}`}</small>
             </span>
-            {x === now ? <Check aria-hidden /> : x.tier ? <em className="cr-gem" data-tier={x.tier} aria-hidden /> : <Lock aria-hidden />}
+            {x === now ? <Check aria-hidden /> : x.tier ? <span className="cr-op-tier"><em className="cr-gem" data-tier={x.tier} aria-hidden />{RARITIES[x.tier - 1]}</span> : <Lock aria-hidden />}
           </button>
         ))}
       </div>
@@ -693,21 +699,21 @@ export function TakeoverStep({ table: t, build: b, who, colors, picked, onPick, 
 export function DoneStep({ table: t, engine, sport, build: b, who, colors, picked, foot }: StepProps & { picked: string[]; foot: ReactNode }) {
   const two = twoOf(takeoversFor(t, b), picked, true);
   // What he became, not only what he set out to be: his pies made things cheap, his points decided.
-  const became = useMemo(() => pieFrom(t, b.ceil, b.pie), [t, b.ceil, b.pie]);
+  const became = useMemo(() => pieShown(t, b), [t, b]);
   const [main, second] = skillsOf(t, b.ceil, b.pie);
   const { name } = openName(t, b);
   /** The best badges his ratings and size allow: what he is built for, not what he has yet. */
   const badges = useMemo(
     () =>
       engine.badges
-        .filter((d) => d.kind === "skill" && (!d.positions || d.positions.includes(b.pos)))
+        .filter((d) => d.kind === "skill" && (!d.positions || d.positions.includes(b.pos)) && !forIdle(t, d.tiers[0]!.need))
         .map((d) => ({ d, tier: d.tiers.filter((x) => Object.entries(x.need).every(([k, v]) => (b.ceil[k] ?? 0) >= v)).length }))
         .filter((x) => x.tier)
         .sort((x, y) => y.tier - x.tier)
         .slice(0, 6),
-    [engine.badges, b],
+    [engine.badges, t, b],
   );
-  const s = Object.keys(b.ceil).filter((k) => t.pies.skill.some((x) => x.attrs.includes(k)) && t.attrName[k]).sort((x, y) => b.ceil[y]! - b.ceil[x]!);
+  const s = Object.keys(b.ceil).filter((k) => t.pies.skill.some((x) => x.attrs.includes(k)) && t.attrName[k] && !isIdle(t, k)).sort((x, y) => b.ceil[y]! - b.ceil[x]!);
   // The best of his main skill first: that is who he is.
   // Only what is really good: 75 and up.
   const good = s.filter((k) => b.ceil[k]! >= 75);
@@ -734,7 +740,7 @@ export function DoneStep({ table: t, engine, sport, build: b, who, colors, picke
             ))}
           </h2>
           <small>
-            {feet(b.body.ht)}, {b.body.wt} lb{sport === "nba" && `, ${feet(b.body.arm)} wingspan`}
+            {feet(b.body.ht)}, {b.body.wt} lb{sport === "nba" ? `, ${feet(b.body.arm)} wingspan` : `, ${b.body.arm}" arms`}
           </small>
         </div>
       </div>
@@ -743,7 +749,7 @@ export function DoneStep({ table: t, engine, sport, build: b, who, colors, picke
           <div className="cr-op-pies">
             <PieChart slices={t.pies.skill} cut={became.skill} label="His skills" />
             <p>
-              <small>What he became: main skill</small> <b>{main!.slice.name}</b> <small>Second skill</small> <b>{second!.slice.name}</b>
+              <small>Main skill</small> <b>{main!.slice.name}</b> <small>Second skill</small> <b>{second!.slice.name}</b>
             </p>
             <PieChart slices={t.pies.body} cut={became.body} label="His body" />
           </div>

@@ -14,7 +14,9 @@ import { askConfirm } from "@/components/confirm-host";
 import { haptic } from "@/lib/haptics";
 import { Bar, Chips } from "./bits";
 import { SkillSliders } from "./builder";
-import { AbilityPicker, PieView } from "./pie";
+import { isIdle } from "@/lib/career/open";
+import { NextButton, TakeoverStep } from "./open-maker";
+import { AbilityPicker, OpenAbilities, PieView } from "./pie";
 import { BadgeBoard } from "./badge-board";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure } from "./figure";
@@ -86,10 +88,27 @@ export function PlayerTab({ kit, save, set, colors }: TabProps) {
       {open === "skills" && <Skills kit={kit} p={p} put={put} onBack={() => setOpen(null)} />}
       {open === "pie" && p.pie && (
         <Page title="Abilities" onBack={() => setOpen(null)}>
-          <PieView table={t} player={{ ...p, pie: p.pie }} {...(between ? { onChange: () => setOpen("abilities") } : {})} />
+          {p.open ? <OpenAbilities table={t} player={{ ...p, pie: p.pie }} {...(between ? { onChange: () => setOpen("abilities") } : {})} /> : <PieView table={t} player={{ ...p, pie: p.pie }} {...(between ? { onChange: () => setOpen("abilities") } : {})} />}
         </Page>
       )}
-      {open === "abilities" && p.pie && (
+      {open === "abilities" && p.pie && p.open && (
+        <Page title="Takeovers" onBack={() => setOpen("pie")} fill>
+          <TakeoverStep
+            table={t}
+            engine={kit.engine}
+            sport={p.sport}
+            build={buildOf(p)}
+            who={p}
+            colors={colors}
+            onBuild={() => undefined}
+            today={p.now}
+            picked={[p.pie.main, p.pie.also].filter((x): x is string => !!x)}
+            onPick={([main, also]) => put({ ...p, pie: { ...p.pie!, ...(main ? { main } : {}), ...(also ? { also } : {}) }, ...(p.sport === "nba" && main ? { sig: main } : {}) })}
+            foot={<NextButton onClick={() => setOpen("pie")}>Done</NextButton>}
+          />
+        </Page>
+      )}
+      {open === "abilities" && p.pie && !p.open && (
         <Page title="Choose your abilities" onBack={() => setOpen("pie")} foot={<button type="button" onClick={() => setOpen("pie")} className="rx-cta">Done</button>}>
           <AbilityPicker table={t} pie={p.pie} now={p.now} onPie={(pie) => put({ ...p, pie, ...(p.sport === "nba" ? { sig: abilitiesOf(t, pie).main.ability.id } : {}) })} />
         </Page>
@@ -155,7 +174,7 @@ function Skills({ kit, p, put, onBack }: { kit: Kit; p: CareerPlayer; put: (p: C
       )}
       <Chips label="Group" value={g} options={t.groups.map((x) => ({ v: x.k, label: x.name }))} onPick={setG} />
       <ul className="rx-panel rx-rows mt-3">
-        {[...group.attrs, ...(g === t.groups[0]!.k ? Object.keys(p.now).filter((k) => !attrsOf(t).includes(k)) : [])].map((k) => {
+        {[...group.attrs.filter((k) => !(p.open && isIdle(t, k))), ...(g === t.groups[0]!.k ? Object.keys(p.now).filter((k) => !attrsOf(t).includes(k)) : [])].map((k) => {
           const now = p.now[k] ?? 0;
           const ceil = p.ceil[k] ?? 0;
           const can = !t.attrName[k] ? false : raise ? raisedTo(t, p, k) > ceil : p.points > 0 && now < ceil;
