@@ -23,8 +23,9 @@ import { arcadeFootball, RELEASE } from "@/components/rebuild/athlete/football-s
 import { catch2, catchFor, HANDS_AT, SWAT_AT, swatFor, swung, cheer2, COVER_TOP, CUT_TOP, cut2, drop2, DUO, duo2, lost2, pick2, press2, release2, score2, strip2, swat2, turn2, waitsOpen } from "./football-moves2";
 import { blockers, kickOf, kickWait, runKind, runOf, stance3, type RunKind } from "./football-moves3";
 import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM, passOf, pastHim, pocketOf, pumpOf, slideOf, snapOf, stepOf, whiffOf, type Pocket } from "./quarterback";
+import { parkPass } from "./park-moves";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
-import { has, likeOf, packsSoon, ready } from "@/components/rebuild/athlete/packs";
+import { has, likeOf, packsSoon, ready, want } from "@/components/rebuild/athlete/packs";
 import { LaneLight } from "./lane-light";
 import { giveWay, type Leg, plans, roll, toneOf, waits } from "./after";
 import { footballSkills, type Skills } from "./fit";
@@ -44,14 +45,22 @@ import { buildStadium, type Stadium } from "./stadium3d";
 import type { Arena } from "./arcade-stadium";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { footballLook } from "@/lib/rebuild/play/looks";
+import { parkField } from "@/lib/park/field";
 
 /** The arcade field and stadium (docs/arcade-style.md). It only comes down for somebody who has that look switched on. */
 let arcade: typeof import("./arcade-stadium") | null = null;
+/** A Park field in the stadium's place (lib/park/field.ts): only loaded for a game that is played on one. */
+let parkFields: typeof import("@/components/park/fields/own-arena") | null = null;
+const fieldKey = () => {
+  const f = parkField();
+  return f ? `${f.id}:${f.lite}` : "";
+};
 /** Wait for this before making a stage: without it an arcade player's first field could be the plain one, with the old
  *  figures on it until the men had come down. (Nobody waits longer than nine seconds for them, as in basketball.) */
 export const stageReady = async (): Promise<void> => {
   if (!arcadeOn()) return;
   const men = Promise.all([loadAthletes("nfl"), loadHero(2, true), loadHero(1, true)]).catch(() => undefined);
+  if (parkField()) parkFields ??= await import("@/components/park/fields/own-arena").catch(() => null);
   arcade ??= await import("./arcade-stadium").catch(() => null);
   await Promise.race([men, new Promise((ok) => setTimeout(ok, 9000))]);
 };
@@ -455,7 +464,8 @@ export class Rig {
         const last = lastOf(e.p.n).toUpperCase();
         const tint = his ? his.visor : !look && this.seed % 3 === 0;
         const bare = his?.bare || c.glove === paint.skin;
-        this.man = makeHero(ath, { ap, build, gear: street.of?.(e.id) ?? {}, level, seed: this.seed, kit: { body: c.jersey, edge: c.trim, ink: c.ink, word: "", num: e.p.j ?? "", name: last, shoe: c.shoe, accent: c.trim, sole: "#e4e6ea", sock: c.sock, side: strHash(c.jersey + c.trim) % 5 }, football: { pants: c.pants, stripe: c.stripe, sock: c.sock, glove: bare ? paint.skin : c.glove, bare, ...(his && his.sleeves !== "none" ? { sleeves: { ...(his.sleeves !== "right" ? { l: SLEEVE } : {}), ...(his.sleeves !== "left" ? { r: SLEEVE } : {}) } } : {}), helmet: m.helmet.map!.image as HTMLCanvasElement, cage: `#${(m.cage as THREE.MeshStandardMaterial).color.getHexString()}`, visor: tint ? "#0b0d12" : null, ink: c.ink, outline: c.outline } });
+        const worn = street.of?.(e.id) ?? {};
+        this.man = makeHero(ath, { ap, build, gear: worn, level, seed: this.seed, kit: { body: c.jersey, edge: c.trim, ink: c.ink, word: "", num: e.p.j ?? "", name: last, shoe: worn["shoeC"] ?? c.shoe, accent: worn["trimC"] ?? c.trim, sole: worn["soleC"] ?? "#e4e6ea", sock: c.sock, side: strHash(c.jersey + c.trim) % 5 }, football: { pants: c.pants, stripe: c.stripe, sock: c.sock, glove: bare ? paint.skin : c.glove, bare, ...(his && his.sleeves !== "none" ? { sleeves: { ...(his.sleeves !== "right" ? { l: SLEEVE } : {}), ...(his.sleeves !== "left" ? { r: SLEEVE } : {}) } } : {}), helmet: m.helmet.map!.image as HTMLCanvasElement, cage: `#${(m.cage as THREE.MeshStandardMaterial).color.getHexString()}`, visor: tint ? "#0b0d12" : null, ink: c.ink, outline: c.outline } });
         this.modelled = true;
         footballCloth(ath.root);
       } else {
@@ -591,7 +601,7 @@ export class Rig {
     this.lost = this.risen = this.set = false;
     this.back = null;
     this.lap = this.lapAt = 0;
-    this.said = this.amble = this.halt = false;
+    this.said = this.amble = this.halt = this.letGo = false;
     this.give = [0, 0];
     this.beat = -1;
     this.ath?.base(null);
@@ -630,6 +640,8 @@ export class Rig {
   amble = false;
   /** Something is coming that he does standing: he pulls up for it. */
   halt = false;
+  /** It was blown dead with him in a block, a moment ago: he lets go, turns, and only then walks off. */
+  letGo = false;
   /** Out of somebody's way (yards a second). */
   give: readonly [number, number] = [0, 0];
   /** How fast he is going after the whistle. */
@@ -836,17 +848,21 @@ export class Rig {
         // Back to his side: a walk, quicker if it is a long way.
         const [dx, dy] = [b.x - e.x - c.x, b.y - e.y - c.y];
         const far = Math.hypot(dx, dy);
-        const v = far < 0.35 ? 0 : lively ? Math.min(b.pace!, 0.6 + far * 1.3) : clamp(far * 0.5, 1.5, 4.6);
-        const k = 1 - Math.exp(-dt * (lively ? 3.4 : 2.6));
+        // (Out of a block he goes only as far as he has turned: not off sideways with the man still in front of him.)
+        const free = this.letGo && lively;
+        const facing = free ? clamp((Math.cos(turn(c.face ?? this.face, Math.atan2(dx, dy))) - 0.3) / 0.5, 0.3, 1) : 1;
+        const v = (far < 0.35 ? 0 : lively ? Math.min(b.pace!, 0.6 + far * 1.3) : clamp(far * 0.5, 1.5, 4.6)) * facing;
+        const k = 1 - Math.exp(-dt * (free ? 7 : lively ? 3.4 : 2.6));
         [c.vx, c.vy] = [c.vx + ((dx / (far || 1)) * v - c.vx) * k, c.vy + ((dy / (far || 1)) * v - c.vy) * k];
         const on = Math.hypot(c.vx, c.vy);
-        const want = far > 0.9 && on > 0.7 ? Math.atan2(c.vx, c.vy) : Math.atan2(b.lx - e.x - c.x, b.ly - e.y - c.y);
+        const want = far > 0.9 && (on > 0.7 || free) ? (free ? Math.atan2(dx, dy) : Math.atan2(c.vx, c.vy)) : Math.atan2(b.lx - e.x - c.x, b.ly - e.y - c.y);
         c.face ??= this.face;
-        c.face += arcadeFootball() ? clamp(turn(c.face, want) * Math.min(1, dt * (lively ? 4.5 : 2.6)), -(lively ? 3.4 : 1.7) * dt, (lively ? 3.4 : 1.7) * dt) : turn(c.face, want) * Math.min(1, dt * 3.2);
+        const most = (free ? 5.5 : lively ? 3.4 : 1.7) * dt;
+        c.face += arcadeFootball() ? clamp(turn(c.face, want) * Math.min(1, dt * (free ? 9 : lively ? 4.5 : 2.6)), -most, most) : turn(c.face, want) * Math.min(1, dt * 3.2);
         if (far < 0.35 && on < 0.75) c.vx = c.vy = 0;
       }
       const pile = goes ? 99 : Math.hypot(e.x + c.x - sim.ball.x, e.y + c.y - sim.ball.y);
-      const slow = goes ? 1 : Math.exp(-dt * (pile < 2.6 || this.halt ? 6.5 : 2.4));
+      const slow = goes ? 1 : Math.exp(-dt * (pile < 2.6 || this.halt || this.letGo ? 6.5 : 2.4));
       [c.vx, c.vy] = [c.vx * slow, c.vy * slow];
       if (!goes && Math.hypot(c.vx, c.vy) < 0.7) c.vx = c.vy = 0;
       const [gx, gy] = goes || !this.own ? this.give : [0, 0];
@@ -1650,7 +1666,7 @@ export class Rig {
     // A move with the ball has it in the right arm; turned over, in the left. If that isn't the arm it's in, that arm holds on.
     const withBall = !!own && /^(juke|spin|truck|stiff|stagger|hurdle|cue|dive|slide|tk|ko[A-Z]|sack|ct|rbTake|qb|th)/.test(own.id);
     const fling = !!own && own.id.startsWith("th");
-    const giving = own?.id === "qbHand" || own?.id === "qbPitch" || own?.id === "qbSnap" || (!!own && CRADLE.has(own.id));
+    const giving = own?.id === "qbHand" || !!own?.id.startsWith("qbPitch") || own?.id === "qbSnap" || (!!own && CRADLE.has(own.id));
     const holds = !!own && o.hasBall && !giving && !fling && own.id !== "clSpike" && (!withBall || own.flip === (this.ballArm === 1));
     // (Under one of the passer's own moves his pocket pose stays on: as the move lets go of him the ball is still up where it was.)
     const held = (!own || (passer && CRADLE.has(own.id))) && !down ? (passer ? { id: this.aiming && arcadeFootball() ? "pkAim" : this.pocket && arcadeFootball() ? this.pocket.hold : this.seed & 1 ? "pkHold1" : "pkHold2", flip: false } : this.held) : null;
@@ -2089,6 +2105,8 @@ export class Stage {
   private sparks: Pick<Sparks, "points" | "emit" | "burst" | "step">;
   /** The arcade look's field, stands, rings and sparks, in place of the plain ones (null = the plain ones). */
   private arena: Arena | null = null;
+  /** The Park field it was built on ("" = the stadium): a stage is only handed on to a game on the same one. */
+  field = "";
   /** For overlay3d.ts: the stage throws its own dust and confetti. */
   get arcade() {
     return !!this.arena;
@@ -2126,6 +2144,7 @@ export class Stage {
     void loadHero(2, true).catch(() => undefined);
     void loadHero(1, true).catch(() => undefined);
     packsSoon("nfl");
+    if (parkField()) void want("nfl-park");
     void loadAthletes("nfl").catch(() => void setTimeout(() => void loadAthletes("nfl").catch(() => undefined), 4000));
     // (No smooth edges asked of the page itself: the picture is drawn off to one side first, where it has its own.)
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, preserveDrawingBuffer: !!(globalThis as { __KEEP?: boolean }).__KEEP, alpha: false, powerPreference: "high-performance" });
@@ -2170,9 +2189,14 @@ export class Stage {
     this.fieldMat = this.turf(null);
     this.shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex(), transparent: true, depthWrite: false });
     this.scene.add(this.fieldGroup);
+    const park = parkField();
+    this.field = fieldKey();
     if (arcade && arcadeOn()) {
-      this.arena = new arcade.Arena();
+      // (A Park field has the stadium's names and calls; it lays its near goal line at 0, the game's is at `from`.)
+      const Field = park && parkFields ? (parkFields.ownArena(park.id, { len: park.len, wid: FIELD_W }, park.lite, { fence: true }) as unknown as typeof arcade.Arena) : arcade.Arena;
+      this.arena = new Field();
       this.stadium = this.arena.stadium;
+      if (park && parkFields) this.stadium.group.position.z -= park.from;
       this.fieldGroup.add(this.stadium.group);
       this.scene.add(this.arena.over);
     } else this.buildStadium();
@@ -2479,7 +2503,7 @@ export class Stage {
 
   private cleared = false;
   /** Nobody stands between the camera and him, nor right in front of it (his takeover's moment). */
-  private clear(id: string | undefined) {
+  private clear(id: string | undefined, foe?: string) {
     const him = id ? this.rigs.get(id) : undefined;
     if (!him && !this.cleared) return;
     this.cleared = !!him;
@@ -2491,7 +2515,8 @@ export class Stage {
       // (How far along the look, and how far off it: the view opens out about as fast as it goes away.)
       const along = (x * dx + z * dz) / far;
       const aside = Math.abs(x * dz - z * dx) / far;
-      const hide = !!him && r !== him && Math.hypot(x, z) < far + 1.5 && (along < far - 0.6 || aside < 1.3);
+      // (Receiver against corner: only whoever is in the way of the two of them.)
+      const hide = !!him && r !== him && (foe ? r !== this.rigs.get(foe) && along > -2 && along < far - 0.35 && aside < 2.4 : Math.hypot(x, z) < far + 1.5 && (along < far - 0.6 || aside < 1.3));
       r.root.visible = r.shadow.visible = !hide;
     }
   }
@@ -2939,6 +2964,8 @@ export class Stage {
     // (Which way round he stood: he stays that way.)
     if (r.held) r.was = r.held;
     r.held = null;
+    // (At the Lot: the short man gets it without his body or his eyes telling anybody.)
+    if (r.doing.startsWith("thPeek") && !sim.result) r.watch = r.doing === "thPeekR" ? -0.3 : 0.3;
     const n = Math.round(sim.o.los * 7) + this.toGo * 131;
     const m = r.about(e);
     const pre = sim.phase === "pre" || sim.phase === "motion";
@@ -2969,6 +2996,7 @@ export class Stage {
     }
     if (sim.phase === "done" || sim.result) {
       r.lock = null;
+      r.letGo = arcadeFootball() && !!r.locked && !r.lying && this.over < 1.3 && this.fum?.who !== e.id;
       if (r.lying) {
         if (arcadeFootball()) {
           // After a knockout: a hitter who kept his feet lets everybody know, and the man he hit is fine.
@@ -3648,7 +3676,8 @@ export class Stage {
       const owned = this.anims[sim.qb.id] ? (this.anims[sim.qb.id]!["throw"] ?? "") : undefined;
       // (His own right is the field's right only when he faces up it.)
       const side = Math.cos(r.heading) < 0 ? -1 : 1;
-      const mine = passOf(m, when(r), r.last["throw"], owned, { kind: ev === "away" ? "away" : ev.slice(6), far, across: sim.qb.vx * side, back: -sim.qb.vy, heat, beside: this.heatOn(sim).beside, way: air ? Math.atan2((air.x1 - air.x0) * side, Math.abs(air.y1 - air.y0)) : 0 });
+      const pass = { kind: ev === "away" ? "away" : ev.slice(6), far, across: sim.qb.vx * side, back: -sim.qb.vy, heat, beside: this.heatOn(sim).beside, way: air ? Math.atan2((air.x1 - air.x0) * side, Math.abs(air.y1 - air.y0)) : 0 };
+      const mine = (parkField() ? parkPass(owned, pass) : null) ?? passOf(m, when(r), r.last["throw"], owned, pass);
       const id = mine ?? (ev === "away" ? "thAway" : throwMove(m, when(r), r.last["throw"], this.anims[sim.qb.id] ? (this.anims[sim.qb.id]!["throw"] ?? "") : undefined, { kind: ev.slice(6), far, across: sim.qb.vx, back: -sim.qb.vy, heat }));
       r.last["throw"] = id;
       if (ev === "away") this.away = 0;
@@ -4443,7 +4472,8 @@ export class Stage {
       this.ring(mine.x, mine.y, 1.4, onD ? 0x5ad1ff : 0xffffff, 0.16, true);
     }
     this.paintUnder(own, o.under, o.clock, dt);
-    this.clear(o.star ? o.me : undefined);
+    const duel = !!sim.oo && !sim.result && (sim.phase === "pre" || sim.phase === "live" || (sim.phase === "air" && sim.ball.air?.to === sim.oo.me));
+    this.clear(o.star ? o.me : duel ? sim.oo!.me : undefined, duel && !o.star ? sim.oo!.foe : undefined);
     if (o.me) this.comesOn(sim, o.me, o.plain && !o.star ? undefined : o.comes, !!o.star);
     // Stars: a thin gold ring at their feet.
     if (sim.phase !== "done") for (const e of sim.ents) if (e.ab && !(o.under && e.id === o.me)) this.ring(e.x, e.y, 1.22, 0xffd21f, 0.7);
@@ -4681,7 +4711,7 @@ export function borrowStage(at: HTMLCanvasElement): Lent {
     const stage = new Stage(at);
     return { stage, canvas: at, back: () => stage.dispose() };
   }
-  if (parked?.stage.lost) clearPark();
+  if (parked && (parked.stage.lost || parked.stage.field !== fieldKey())) clearPark();
   const p = parked;
   parked = null;
   if (p) clearTimeout(p.gone);

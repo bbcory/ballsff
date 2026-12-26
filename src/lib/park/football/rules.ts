@@ -24,7 +24,7 @@ export interface FootGame {
   down: number;
   /** This team has reached the middle: the four downs it has now are to score. */
   over: boolean;
-  /** Playing for the extra: 1 from the 3, 2 from the 10. */
+  /** Playing for the extra: 1 or 2 (yards out: TRY). */
   tryFor: 0 | 1 | 2;
   /** The blitz of these four downs is spent. */
   blitzed: boolean;
@@ -52,10 +52,12 @@ function ballTo(g: FootGame, side: 0 | 1, yl: number) {
   g.over = g.yl >= LOT.middle;
   g.drives++;
 }
+/** Yards out for each try: the short one should work about three times in four, the long one worth going for (about four in ten). */
+export const TRY = { 1: 2, 2: 6 } as const;
 /** After a touchdown: which try. */
 export function chooseTry(g: FootGame, n: 1 | 2) {
   g.tryFor = n;
-  g.yl = LOT.goal - (n === 1 ? 3 : 10);
+  g.yl = LOT.goal - TRY[n];
 }
 /**
  * The answer to throwing short before the count is over, every time: after two of those the defense has seen it, stands closer and sits on the

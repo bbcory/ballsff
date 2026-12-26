@@ -3,6 +3,7 @@
  * and how it came out. Takes the whole screen. The server decides results (lib/gameday); this keeps
  * telling it we're still here and what the score is.
  */
+import { turnedStyle, way } from "@/components/rebuild/gameday/turn";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -366,7 +367,7 @@ function Intro({ room }: { room: RoomView }) {
 /** Over the game, turned the same way the game is. */
 function LeaveAsk({ ranked, onStay, onLeave }: { ranked: boolean; onStay: () => void; onLeave: () => void }) {
   const [w, h] = [window.innerWidth, window.innerHeight];
-  const turn: CSSProperties = h > w ? { top: 0, left: 0, width: h, height: w, transformOrigin: "top left", transform: `translateX(${w}px) rotate(90deg)` } : { inset: 0 };
+  const turn: CSSProperties = h > w ? turnedStyle(way(), w, h) : { inset: 0 };
   return createPortal(
     <div className="rebuild gmd fixed z-[1200] flex items-center justify-center" style={{ ...turn, background: "color-mix(in oklch, var(--background) 78%, transparent)" }} role="alertdialog" aria-modal="true" aria-label="Leave the game?">
       <div className="rx-panel w-[22rem] p-5">
