@@ -212,6 +212,16 @@ What does not stand yet: the extra rules the game gives its "one player" (how de
 only exist for the squad's man, so the two sides are **not yet equal** and nothing about fairness has been measured. Six
 people, and a screen for the other team's phone, come after.
 
+## Football Park for two (Dec 26, being built; no field on the screen yet)
+
+Two phones, one person a side, five a side with the computer playing everybody else. "You catch, they cover. Then the other way round."
+
+- **How the phones stay together.** Different from basketball. Both phones play the same football game themselves. The phone that runs it writes down every thumb with the step it was made at and sends that list; the other phone makes the same thumbs at the same steps. Between plays, the running phone sends the whole game (score, spot, down) and the other compares its own with it; if they ever differ it takes the sent one. Code: `src/lib/park/net/foot-kit.ts`.
+- **Is it the same game on an iPhone and on Android?** Measured Dec 26 on this PC, the iPhone's engine (bun) against Android's (Chrome 159): 6,000 downs (1.8 million steps) played again on the other engine from the same thumbs, both directions. Downs that ended in a different game: 0. Downs where some man stood somewhere else in the last digit at some point: 5,983 of 6,000, never enough to change a play. So the football engine is left as it is. Tool: `scripts/park/foot-same.ts`. Not measured: real phones.
+- **The room** is basketball's room, told it is football: it then holds two, the maker on one team and his friend on the other, and can't be switched to anything else. Screen: `src/components/park/foot-friends.tsx` (code, who has joined, ready, the card with who won and "Again"). Not reachable from the app yet.
+- **The field** is Park game's football screen, handed the game from outside: it steps nothing itself and every press goes through the link.
+- **Missing.** Each person's own football player and outfit (everybody is a stand-in). Nothing is kept after a game. The app has no way in yet.
+
 ## Cheating
 A changed host phone can lie: no way of running the game on a phone prevents that. What limits it:
 

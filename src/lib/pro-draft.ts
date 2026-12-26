@@ -362,6 +362,18 @@ export interface Incumbent {
   status?: "healthy" | "questionable" | "out" | "long";
   /** Share of his team's recent work at his position, 0 to 1 (job-holder recentShare); null or absent = no read. */
   share?: number | null;
+  /** The feed's athlete id (ESPN), to match a drafted player to himself. */
+  feedId?: string;
+}
+
+/**
+ * The team as it stood when the pick was made. Once the draft is over the drafted players are on these rosters
+ * too, so a rookie was read as sitting behind himself ("Jeremiyah Love owns this backfield"), or behind a teammate
+ * taken after him. Classmates taken earlier stay: they were there.
+ */
+export function beforePick(picks: readonly DraftPick[], pick: Pick<DraftPick, "overall">, roster: Incumbent[]): Incumbent[] {
+  const later = new Set(picks.filter((p) => p.player && p.overall >= pick.overall).map((p) => p.player!.altId).filter(Boolean) as string[]);
+  return roster.filter((r) => !later.has(r.feedId ?? r.id.replace(/^\D*:/, "")));
 }
 
 export type LandingGrade = "A" | "B" | "C" | "D";

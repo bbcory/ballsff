@@ -193,6 +193,7 @@ with it), playmaker 1.3, stopper 1.3, rebounder 1.0. They were worth 0.1 to 0.5 
 ## Career: how a defense keys on him, and how he is marked (keyed.ts, grade.ts)
 Players from the open builder. A defense used to go by his points alone, so a good thumb was squeezed back to the same number as a poor one. Now:
 - points on few shots bring less of it, volume brings more; it costs him most over a man, little when he is open, and a pass out of it finds a teammate alone. A star is held on to harder.
+- since Dec 26 needing few shots counts for much less (1.2 to 0.35): somebody who waited for his man's feet to be wrong got to 39 points a game at 97. It is 36 now, an average thumb stays at 32 (160 games each, give or take 1.5).
 - the marks are further apart (an ordinary pro night is a 62), and a night played by hand teaches by how it went, as a simmed one does.
 
 A season of 82 for a shooting guard, average and good thumb, points a game (before in brackets, 40 games):
@@ -208,6 +209,18 @@ A season of 82 for a shooting guard, average and good thumb, points a game (befo
 Overall at 20 / 25 / 30 in whole careers, two of each: poor 75-79 / 85-87 / 87-88, average 75-77 / 85-88 / 88-90, good 79-83 / 89-92 / 92-94.
 High school has 35 seconds to shoot and college 30, 20 after an offensive rebound. A simmed game gives about what an ordinary thumb would have had.
 Count again: `scripts/gameday/first-week.ts` (LEVEL, OVR), `scripts/gameday/whole-career.ts`.
+
+## How much the thumb decides (Dec 26, 367b4136)
+
+The same team on both sides, one man in the person's hands, his own copy guarding him. Wins in 100 (`scripts/gameday/thumb-gap.ts`):
+
+| | Average | Good | Only his attack good | Only his defense good |
+|---|---|---|---|---|
+| Career, 82 overall, 300 games (parts 195) | 54 | 68 | 54 | 58 |
+| Park, 600 games | 64 | 92 | 69 | 90 |
+
+With the ball it is worth next to nothing (`scripts/gameday/thumb-where.ts`, Park): 10 of his 13 shots are dunks, which ask nothing of him, and a shot after a
+move that beat his man pays what one after a move that didn't does (1.42 points each). Only a jump shot is the thumb's: 1.5 to 1.6 perfect, 0.9 to 1.1 good.
 
 ## Men going down in regular games (plays.ts `breakHim`)
 

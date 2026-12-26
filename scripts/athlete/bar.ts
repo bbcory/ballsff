@@ -156,7 +156,7 @@ const wristNow: [number, number, number] = [0, 0, 0];
 const deg = THREE.MathUtils.radToDeg;
 const more = (x: { d: number; at: string }, d: number, at: string) => void (d > x.d && ((x.d = d), (x.at = at)));
 /** Plays it and watches. `cut`: how far through he is told to stop, or to do `then` instead. */
-function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: readonly [number, number]; cut?: number; then?: string; look?: boolean; down?: boolean; go?: Go; two?: boolean }): Seen {
+function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: readonly [number, number]; cut?: number; then?: string; look?: boolean; down?: boolean; rest?: boolean; go?: Go; two?: boolean }): Seen {
   const ath = m.fresh();
   const s = nothing();
   const drive = new Drive();
@@ -197,11 +197,12 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
     from = stood();
     ath.stop();
   }
-  const before = 40;
+  // (A cut in free football, ck, is picked by the foot he comes in on: turned over, he comes in half a stride later.)
+  const before = 40 + (/^ck[A-Z]/.test(id) && o.mirror ? 14 : 0);
   const total = before + Math.round((o.cut === undefined ? all : all * o.cut) * 60) + 45;
   for (let f = 0; f < total; f++) {
     const t = (f - before) * dt;
-    if (f === before) ath.play(id as never, T, { mirror: o.mirror, hold: o.loop || !!o.down });
+    if (f === before) ath.play(id as never, T, { mirror: o.mirror, hold: o.loop || !!o.down, ...(o.rest ? { in: 0.4 } : {}) });
     if (f > before && o.loop && !gone) ath.seek((t / T) % 1);
     const end = o.cut === undefined ? o.loop && t >= all : t >= all * o.cut;
     if (f > before && end && !gone) {
@@ -227,7 +228,11 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
         [goL, goF] = [(G[i + 1]![0]! - G[i]![0]!) * 30 * flip, (G[i + 1]![1]! - G[i]![1]!) * 30];
         ath.root.rotation.y = (x >= last ? G[last]![2]! : at(x, 2)) * flip;
         ath.root.position.set(at(x, 0) * flip * H, 0, at(x, 1) * H);
-      } else ath.root.position.addScaledVector(v.set(goL, 0, goF), dt * H);
+      } else {
+        ath.root.position.addScaledVector(v.set(goL, 0, goF), dt * H);
+        // (A turn in free football, ck: the rules go on turning him, whatever is drawn.)
+        if (/^ck[A-Z]/.test(id)) ath.root.rotation.y = (x >= last ? G[last]![2]! : at(x, 2)) * flip;
+      }
       const y = ath.root.rotation.y;
       [ml, mf] = [goL * Math.cos(y) - goF * Math.sin(y), goL * Math.sin(y) + goF * Math.cos(y)];
     } else ath.root.position.addScaledVector(v.set(ml, 0, mf), dt * H);
@@ -373,7 +378,7 @@ export interface Verdict {
 }
 const BUILDS = [padBuild(-0.2), padBuild(0.35), padBuild(1.15)];
 const men: Partial<Record<Sport, Man[]>> = {};
-function menOf(sport: Sport): Man[] {
+export function menOf(sport: Sport): Man[] {
   return (men[sport] ??= ((sport === "nba" ? [["slight man", buildOf(73, 168)], ["ordinary man", buildOf(79, 215)], ["big man", buildOf(84, 290)]] : [["slight man", padBuild(-0.2)], ["ordinary man", padBuild(0.35)], ["big man", padBuild(1.15)]]) as [string, Build][]).map(([name, build], i) => {
     const fresh = () => {
       const ath = new Athlete(H, build, sport === "nba" ? "arcade" : null, sport === "nba");
@@ -419,6 +424,8 @@ const SLIGHT = new Set(["qbLookL", "qbLookR"]);
 /** Held, and what begins or ends in it: those have to look like it there, and are not held against it. It must still look like nothing else, and
  *  they must still be themselves. */
 const HELD_BY: Record<string, readonly string[]> = { b_sit: ["b_react", "b_up"] };
+/** The pieces of one dive (dv the dive, dg he lies there, du up again) begin and end in each other's pose; and several dives may end in one pose he lies in. */
+const piece = (id: string) => /^d[vguq]([A-Z]\w*)$/.exec(id)?.[1] ?? id;
 const SWAP = [0, 1, 3, 2, 5, 4, 7, 6, 9, 8];
 const apart = (a: Float32Array, b: Float32Array, flip: boolean) => {
   let s = 0;
@@ -451,11 +458,15 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
       more(s.cocked, x.cocked.d, x.cocked.at);
       if (x.feet.d < s.feet.d) s.feet = x.feet;
     };
-    const down = !m.loop && lies(sport, m.id);
-    const o = { loop: m.loop, down, ...(m.go ? { go: m.go } : {}), ...(m.two && sport === "nfl" ? { two: true } : {}), ...(m.vel ? { vel: m.vel } : {}) };
+    // (Also one that goes round while he lies there: out of that he gets up by a move of its own, never straight to his feet; and lying he may be still.)
+    const down = lies(sport, m.id);
+    const o = { loop: m.loop && !down, down, rest: m.loop && down, ...(m.go ? { go: m.go } : {}), ...(m.two && sport === "nfl" ? { two: true } : {}), ...(m.vel ? { vel: m.vel } : {}) };
     for (const man of three) for (const mirror of [false, true]) take(play(man, m.id, { ...o, mirror, look: true }));
     // (Off his feet at the end: he stays there, and nobody cuts a fall short.)
-    if (!down) for (const cut of [0.2, 0.5, 0.8]) {
+    // (Nor clFence, the flip off the Lot's fence, by its own name and no other: it starts in one place only, after a score, and stage3d.ts lets nothing take him out
+    // of it until the next play sets him up afresh. Whoever starts it anywhere else has to take this out again.)
+    // (Getting up after a dive, du and dq: the rules let nothing else begin before he is off the ground.)
+    if (!down && m.id !== "clFence") for (const cut of /^d[uq][A-Z]/.test(m.id) ? [0.8] : [0.2, 0.5, 0.8]) {
       take(play(three[1]!, m.id, { ...o, mirror: false, cut }));
       // (A fall from a dribble move, bk_, is taken back only in its first moments, by a press that was late online; one from a dunk, pf_, never is.
       // Later only a whistle ends it, and then he just gets up.)
@@ -470,7 +481,7 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
       let least = 9;
       let who = "";
       for (const [id, l] of shots) {
-        if (id === m.id || (m.two && id.slice(0, -1) === m.id) || HELD_BY[m.id]?.includes(id)) continue;
+        if (id === m.id || (m.two && id.slice(0, -1) === m.id) || piece(id) === piece(m.id) || (/^dg[A-Z]/.test(m.id) && /^dv[A-Z]/.test(id)) || HELD_BY[m.id]?.includes(id)) continue;
         for (const b of l) for (const flip of [false, true]) {
           const d = apart(a, b, flip);
           if (d < least) [least, who] = [d, id];
@@ -480,7 +491,8 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
     }
     const worst = s.jerks.sort((a, b) => b.g - a.g)[0];
     if (s.jerks.length > BAR.jerks) why.push(`${s.jerks.length} jerks, worst ${worst!.part} ${worst!.g} (${worst!.at})`);
-    if (s.jump > BAR.jump[sport]) why.push(`a joint jumps ${s.jump.toFixed(2)} in a frame`);
+    // (Flat out he covers 0.073 in a frame himself, 0.02 more than at the fastest run these limits were made with, and the foot in the air goes twice as fast as he does.)
+    if (s.jump > BAR.jump[sport] + (m.id.startsWith("goFull") ? 0.025 : 0)) why.push(`a joint jumps ${s.jump.toFixed(2)} in a frame`);
     if (slide > BAR.slide) why.push(`planted feet slide ${slide.toFixed(2)}`);
     if (s.deep.d > BAR.deep) why.push(`${s.deep.at}: ${(s.deep.d * 78).toFixed(1)} in deep`);
     if (s.legs.d < BAR.legs) why.push(`legs through each other (${s.legs.at})`);

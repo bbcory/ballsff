@@ -492,24 +492,29 @@ async function ink(g: Page) {
     await S.writeCareer(s,S.cardOf(kit,s,C.ovrOf(kit,s.player)));return {next,a,b}})()`);
   console.log("seeded", JSON.stringify([await seed(0, "#ecc9b0", "Light"), await seed(1, "#3b2219", "Dark")]));
   const quiet = async () => { for (let i = 0; i < 40 && (await g.eval("!!document.querySelector('.cr-story')")); i++) (await g.css(".cr-answers button")) || (await g.css(".cr-story footer button")) || (await g.css(".cr-caption")), await sleep(200); };
-  for (const [i, wait] of [[0, 3500], [1, 3500], [0, 250], [1, 250], [0, 120], [1, 120], [0, 60], [1, 60], [0, 3500], [1, 3500]] as const) {
+  if (!more.includes("skins")) for (const [i, wait] of [[0, 3500], [1, 3500], [0, 250], [1, 250], [0, 120], [1, 120], [0, 60], [1, 60], [0, 3500], [1, 3500]] as const) {
     // In the app, not a fresh page: the router's own move, so the shared player is handed on.
     await g.eval(`(history.pushState({},'','/rebuild/${slot(i)}?view=player'),dispatchEvent(new PopStateEvent('popstate')))`);
     await sleep(wait);
     if (wait > 1000) await quiet(), await look(g, `ink-${i ? "dark" : "light"}-page`), console.log("  canvases:", await g.eval("[...document.querySelectorAll('canvas')].map(c=>c.width+'x'+c.height+(c.getContext('webgl2')?.isContextLost()?' LOST':'')).join(' ')"));
   }
+  // skins: three men, a few pictures of each in a game; else the light one only.
+  for (const [him, skin] of more.includes("skins") ? ([["darkest", "#3b2219"], ["brown", "#8d5a3c"], ["tan", "#c78d63"]] as const) : ([["game", ""]] as const)) {
+  if (skin) await seed(0, skin, him === "darkest" ? "Darkest" : him === "brown" ? "Brown" : "Tan"), await g.eval("localStorage.removeItem('bb-career-playing')");
   await g.go(`/rebuild/${slot(0)}`, 2500);
   const t0 = Date.now();
   let shots = 0;
-  while (Date.now() - t0 < 130e3 && shots < 9) {
+  while (Date.now() - t0 < (skin ? 70e3 : 130e3) && shots < (skin ? 6 : 9)) {
     await quiet();
     if (await g.eval("!!document.querySelector('.cr-next .rx-cta')")) await g.css(".cr-next .rx-cta"), await sleep(1500);
     if (/moments/i.test(await g.text()) && (await g.eval("!!document.querySelector('.rx-page')"))) await press(g, "moments", "!document.querySelector('.rx-page')"), await sleep(2500);
     (await g.tap("Take the floor")) || (await g.tap("Check in")) || (await g.tap("Kick off")) || (await g.tap("Keep playing")) || (await g.tap("Got it")) || (await g.tap("Next")) || (await g.tap("Skip"));
-    if (await g.eval("!document.querySelector('.rx-page')&&[...document.querySelectorAll('canvas')].some(c=>c.clientHeight>250)")) await look(g, `ink-game-${++shots}`);
-    await sleep(2500);
+    if (await g.eval("!document.querySelector('.rx-page')&&[...document.querySelectorAll('canvas')].some(c=>c.clientHeight>250)")) await look(g, `ink-${him}-${++shots}`);
+    if (await g.tap("OK", true)) await sleep(500);
+    await sleep(skin ? 4000 : 2500);
   }
-  if (!shots) bad("never got into the game: " + (await g.text()).slice(0, 300));
+  if (!shots) bad(`${him}: never got into the game: ` + (await g.text()).slice(0, 300));
+  }
 }
 const b = await browser();
 try {

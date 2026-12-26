@@ -1,0 +1,32 @@
+{
+  "id": "2026-12-26-a",
+  "note": "Screens to photograph with the promo videos' account. Change the id to run it again; the pictures land on the showcase-look branch. The repo is public: never list a screen that can show real members (leaderboards, points, trades, picks, open rooms, chat, friends).",
+  "paths": [
+    "/",
+    "/lab",
+    "/lab/breakouts",
+    "/lab/boom-bust",
+    "/lab/risers",
+    "/lab/td-luck",
+    "/lab/weather",
+    "/lab/sos",
+    "/lab/handcuffs",
+    "/lab/range",
+    "/lab/trade-targets",
+    "/lab/waivers",
+    "/lab/depth-charts",
+    "/lab/graphs",
+    "/matchups",
+    "/standings",
+    "/roster",
+    "/playoffs",
+    "/trade-calc",
+    "/my-week",
+    "/mock-draft",
+    "/dynasty",
+    "/dynasty-rankings",
+    "/schedule",
+    "/cards?tab=packs",
+    "/stubs"
+  ]
+}

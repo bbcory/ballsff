@@ -67,6 +67,22 @@ describe("career football: one game as one player", () => {
     }
   }, 120_000);
 
+  it("arcade moments: a receiver and a tight end always have a route or the ball", () => {
+    for (const pos of ["WR", "TE"] as FootballPos[])
+      for (const seed of [3, 8, 21, 34]) {
+        const s = new CareerSession(ask(pos, "moments", seed));
+        s.arcade = [0, 0];
+        const thumb = makeRng(seed);
+        for (let b = s.next(), i = 0; b && i < 60; b = s.next(), i++) {
+          const { sim } = b.down;
+          const me = sim.byId.get("me-1")!;
+          const p = sim.o.play;
+          expect(p.kind === "run" ? p.run?.carrier === me.role : !!(sim.routes as Record<string, unknown>)[me.role], `${pos} ${seed} ${p.name}`).toBe(true);
+          s.done(autoDown(b.down, 0.7, thumb));
+        }
+      }
+  }, 60_000);
+
   it("moments: four to six situations of up to three snaps, the rest simulated with him in the lineup", () => {
     for (const pos of ["QB", "WR", "CB"] as FootballPos[])
       for (const seed of [3, 8, 21]) {

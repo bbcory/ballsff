@@ -336,6 +336,34 @@ export function OnlineMatch({
     return () => clearTimeout(t);
   }, [stage, last]);
 
+  // A pick counts only once this phone's own first picture is there: the men's paints are built off the frame now, so he
+  // can tap on a dark screen, and the other phone must not snap a down he can't see. He sees it locked; it is entered
+  // (host) or sent (guest) when the field is up, 20 seconds at the most. With the classic look it is up at once.
+  const up = useRef(false);
+  const held = useRef<CallMsg | null>(null);
+  const enter = (c: CallMsg) => {
+    if (host) {
+      calls.current[0] = c;
+      // (A kick for 1 doesn't wait for their coverage.)
+      if (calls.current[1] || c.one) resolve();
+    } else {
+      transport.send("call", c);
+      sentCall.current = c;
+    }
+  };
+  const enterRef = useRef(enter);
+  enterRef.current = enter;
+  const nowUp = useRef(() => {
+    if (up.current) return;
+    up.current = true;
+    const c = held.current;
+    held.current = null;
+    if (c && c.n === mRef.current.snap && !mRef.current.over) enterRef.current(c);
+  }).current;
+  useEffect(() => {
+    const t = setTimeout(nowUp, 20000);
+    return () => clearTimeout(t);
+  }, [nowUp]);
   const lockIn = (kick?: KickInput | null, with_: { play?: Play; look?: DefLook; fourth?: FourthChoice; one?: true } = {}) => {
     if (locked) return;
     const go4 = with_.fourth ?? fourth;
@@ -345,14 +373,8 @@ export function OnlineMatch({
     setKicking(false);
     setLocked(true);
     const c: CallMsg = onO ? { n: m.snap, seat, play: (with_.play ?? mine).id, fourth: m.down === 4 && rules.fourth !== "go" ? go4 : "go", kick: kicks ? (kick ?? null) : null, ...(m.tryFor && with_.one && !noKicks(m) ? { one: true as const } : {}) } : { n: m.snap, seat, look: with_.look ?? look, role: role.current };
-    if (host) {
-      calls.current[0] = c;
-      // (A kick for 1 doesn't wait for their coverage.)
-      if (calls.current[1] || c.one) resolve();
-    } else {
-      transport.send("call", c);
-      sentCall.current = c;
-    }
+    if (up.current) enter(c);
+    else held.current = c;
   };
   // The far phone's call is sent again every second until the host answers it: one lost message used to stop both phones for half a minute.
   useEffect(() => {
@@ -529,6 +551,7 @@ export function OnlineMatch({
         onPhase={setPhase}
         onResult={onResult}
         onFrame={onFrame}
+        onShown={nowUp}
         tap={prefs.tap}
         sound={prefs.sound}
         buzz={prefs.buzz}

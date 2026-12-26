@@ -45,6 +45,8 @@ export type Show<V = PlaySim, C = CamWant> = Shot<V, C>[];
 export const LONGEST = 6;
 /** How long after the field appears the men may still be on their way before it is left out. */
 const PATIENCE = 2.5;
+/** How long a scene that has begun waits for its first picture, in seconds. */
+const HOLD = 12;
 /** Whatever happens (no field at all, say), the dark screen before it is gone by then (ms). Basketball loads its court under it. */
 const CURTAIN = { nfl: 6000, nba: 11000 } as const;
 /** A finger that skipped it is kept off the game for this long after it lifts (the click a phone makes up comes late). */
@@ -104,6 +106,13 @@ export class Opening<V = PlaySim, C = CamWant> {
     this.state = this.shots?.length ? "on" : "over";
     return this.state === "on";
   }
+  /** Its first picture could not be drawn yet: back to its start, so that none of it runs unseen. */
+  hold() {
+    if (this.state !== "on" || this.n) return;
+    this.t = 0;
+    this.all = 0;
+    this.cued = 0;
+  }
   /** One picture further. Null once it is over. `cut` = the first picture of a shot. */
   /** (`real` = how long it really took since the last picture: a phone that stutters still gets every shot, in the same time.) */
   next(dt: number, real = dt): { shot: Shot<V, C>; t: number; cut: boolean; cues: Cue[] } | null {
@@ -141,7 +150,8 @@ const HIDE = "[data-opening] > :not(canvas):not([data-opening-layer]) { visibili
 
 export interface OpeningHook<V = PlaySim, C = CamWant> {
   /** Draws it if it is on. True when it has drawn this picture. */
-  frame: (stage: { cue: (id: string, move: string, c: Cue) => void }, dt: number, busy: boolean, make: () => Show<V, C> | null, draw: (shot: Shot<V, C>, cam: C | null, cut: boolean) => void) => boolean;
+  /** (`stage.blank` = the picture just asked for was not drawn, its paint is still being built: the scene waits at its start behind the words.) */
+  frame: (stage: { cue: (id: string, move: string, c: Cue) => void; readonly blank?: boolean }, dt: number, busy: boolean, make: () => Show<V, C> | null, draw: (shot: Shot<V, C>, cam: C | null, cut: boolean) => void) => boolean;
   /** Any touch on the game before it starts: he is busy, so it doesn't. */
   touched: () => void;
   /** It has just ended on the real line-up. */
@@ -160,6 +170,9 @@ export interface OpeningHook<V = PlaySim, C = CamWant> {
 export function useOpening<V = PlaySim, C = CamWant>(key: string | undefined, sport: "nfl" | "nba", onStart?: () => void): OpeningHook<V, C> {
   const [on, setOn] = useState(false);
   const [guard, setGuard] = useState(false);
+  /** It has begun, and nothing of it could be drawn yet (seconds, on a first visit): the words stay, and no "Tap to skip". */
+  const [dark, setDark] = useState(false);
+  const held = useRef({ on: false, for: 0, said: false });
   const run = useRef<Opening<V, C> | null>(null);
   // (Basketball's court keeps its own picture level, and says so itself.)
   const level = () => (sport === "nfl" ? savedTier() : 0);
@@ -244,7 +257,6 @@ export function useOpening<V = PlaySim, C = CamWant>(key: string | undefined, sp
         remember(mine!);
         setOn(true);
         settle();
-        onStart?.();
       }
       const now = performance.now();
       // (A game that is paused holds it; so does an app put away.)
@@ -255,13 +267,28 @@ export function useOpening<V = PlaySim, C = CamWant>(key: string | undefined, sp
         setOn(false);
         return false;
       }
-      shown.current = true;
       draw(p.shot, p.shot.cam(p.t), p.cut);
+      const h = held.current;
+      if (stage.blank && !h.said) {
+        // (Not for ever: then the game opens without it.)
+        if ((h.for += real || dt) > HOLD) {
+          o.stop();
+          setOn(false);
+          setDark(false);
+          return false;
+        }
+        o.hold();
+        if (!h.on) ((h.on = true), setDark(true));
+        return true;
+      }
+      if (h.on) ((h.on = false), setDark(false));
+      if (!h.said) ((h.said = true), onStart?.());
+      shown.current = true;
       for (const c of p.cues) if (has(c.move, sport)) stage.cue(c.id, c.move, c);
       return true;
     },
     layer:
-      due && !on ? (
+      (due && !on) || (on && dark) ? (
         <>
           <style>{HIDE}</style>
           <div data-opening-layer="" role="status" className="absolute inset-0 z-[70] flex items-center justify-center bg-background" style={{ touchAction: "none" }} onPointerDown={(e) => e.stopPropagation()}>

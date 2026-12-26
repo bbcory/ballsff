@@ -10,8 +10,8 @@
   "offseason": true,
   "length_note": "Length comes from the recording; 12-22 seconds.",
   "fields": {
-    "feature": "higher | rank | spin | prospects",
-    "sport": "nfl | nba",
+    "feature": "any key of SPOTS in the builder",
+    "sport": "nfl | nba | mlb | nhl",
     "name": "feature name",
     "hook": "line over the first screen",
     "shots": "added by the render job (scripts/post-render/capture.mjs)"

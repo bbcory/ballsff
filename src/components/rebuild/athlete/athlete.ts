@@ -50,7 +50,8 @@ let moves: Int16Array | null = null;
 const wait: Partial<Record<Sport, Promise<void>>> = {};
 
 async function file(name: keyof typeof FILES): Promise<ArrayBuffer> {
-  const r = await fetch(`/rebuild-data/athlete/${name}-${FILES[name]}.bin`);
+  // (A line that went dead ends here, so that asking again asks anew.)
+  const r = await fetch(`/rebuild-data/athlete/${name}-${FILES[name]}.bin`, { signal: AbortSignal.timeout?.(45000) ?? null });
   if (!r.ok) throw new Error(`athlete ${name} ${r.status}`);
   return r.arrayBuffer();
 }
@@ -791,8 +792,12 @@ export class Athlete {
    *  from the waist up while he is moving; `far` = stretches how far it carries him (two men of different heights on one ground). */
   /** Seconds left in which whatever he starts comes in slowly: he was on his way to the floor and the game took it back. */
   gentle = 0;
+  /** Free football: see `over` in finish(). */
+  seams = false;
+  private over = 0;
   play(id: AnyMove, T = lengthOf(id, this.arc), o: { from?: number; to?: number; mirror?: boolean; in?: number; out?: number; hold?: boolean; top?: boolean; far?: number } = {}) {
     if (!this.one) this.below = this.going < 0.4 ? 1 : 0;
+    if (this.seams) this.over = Math.max(this.over, this.one?.k ?? 0);
     // One move cut off by another goes on from the shape he is in.
     // (Arcade: even one that had only just begun. Two starting within a frame or two of each other would pop.)
     if (this.one && this.one.k > (this.solid ? 0.02 : 0.25)) {
@@ -824,6 +829,10 @@ export class Athlete {
     o.in = 0.01;
     o.out = out;
     o.T = 1 + out;
+  }
+  /** What he is doing has him from the waist up only from here on: his legs are his own, over a few pictures, and his arms go on with it. */
+  waist() {
+    if (this.one) this.one.top = true;
   }
   /** Ends whatever he is doing, held or not, easing back to running. */
   quit(out = 0.2) {
@@ -1123,7 +1132,9 @@ export class Athlete {
     const hip = bones[0]!.position.set(P[h]!, (this.grounded ? Math.min(P[h + 1]!, 0.562) : P[h + 1]!) + this.lift, P[h + 2]!);
     // (Falls are worked out on bare bones: the arcade man is thicker, and lying down he would be a hand deep in the grass.)
     if (this.solid && this.ground) hip.y = Math.max(hip.y, LYING);
-    const free = 1 - (this.one?.k ?? 0) * (this.one?.top ? this.below : 1);
+    // (From one move straight into the next his hips stay the move's: they don't turn the way he runs for the moment between.)
+    if (this.over > 0) this.over = Math.max(0, this.over - dt * 1.5);
+    const free = 1 - Math.max(this.over, this.one?.k ?? 0) * (this.one?.top ? this.below : 1);
     // Hips turn the way he runs; the trunk turns back.
     if (Math.abs(this.twist) > 0.01) {
       const t = this.twist * free;

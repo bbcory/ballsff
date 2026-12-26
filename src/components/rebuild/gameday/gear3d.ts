@@ -50,3 +50,8 @@ let dresser: GearDresser | null = null;
 /** Set (or clear, with null) the one function that draws extra gear. The last one registered wins. */
 export const registerGearDresser = (fn: GearDresser | null) => void (dresser = fn);
 export const gearDresser = () => dresser;
+
+let coming: Promise<unknown> | null = null;
+/** The gear's own files are on their way: the field waits for them before it makes a man (stage3d.ts stageReady), or he would stand there without. */
+export const gearComing = (p: Promise<unknown>) => void (coming = p.catch(() => undefined));
+export const gearHere = (): Promise<unknown> | null => coming;

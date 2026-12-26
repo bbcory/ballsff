@@ -11,7 +11,9 @@ import type { DrillScreenProps } from "../../slots";
 import { dressCareerPlayer } from "./gear-draw";
 
 /** The arcade man's gear comes down only for somebody with that look on; a player made before it lands is dressed when it does. */
+let gear: typeof import("./arcade-gear") | null = null;
 const arcade: GearDresser = (parts, ctx) => {
+  if (gear) return gear.dressArcadePlayer(parts, ctx);
   let off: void | (() => void);
   let gone = false;
   void import("./arcade-gear").then(
@@ -24,6 +26,11 @@ const arcade: GearDresser = (parts, ctx) => {
   };
 };
 registerGearDresser(arcadeOn() ? arcade : dressCareerPlayer);
+/** A game asks for this before its men are made (gear3d.ts gearComing): the gear is here, and everybody's paint has its lines in it. Gives back what takes them out again. */
+export async function gearReady(): Promise<() => void> {
+  gear ??= await import("./arcade-gear");
+  return gear.gearPaintOn();
+}
 
 const Drill = lazy(() => import("./drill"));
 

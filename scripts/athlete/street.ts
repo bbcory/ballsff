@@ -18,7 +18,12 @@ const { want } = await import("@/components/rebuild/athlete/packs");
 await Promise.all(["lobs", "falls", "runs", "defense", "reads", "offball", "cheer", "dunks", "layups", "jumpers", "passes", "dribble", "handle", "stars", "street"].map((p) => want(`nba-${p}` as never)));
 const kits = [{ c: "#8a1538", c2: "#f4f4f2", ab: "MOR", city: "Morrow", name: "Rams" }, { c: "#1d4f91", c2: "#f4f4f2", ab: "BAY", city: "Bay", name: "Pilots" }] as const;
 // (&clothes=1: as Cory sees them, both teams in what they wear there.)
-if (q.has("clothes")) {
+// (&wear=checks,plaid: everybody in one of these patterns, top and pants.)
+if (q.has("wear")) {
+  const { dressGame, loadPrints, loadStreet } = await import("@/components/park/clothes/wear"), pats = q.get("wear")!.split(",");
+  await Promise.all([loadStreet(1), loadStreet(2), loadPrints()]);
+  dressGame(Object.fromEntries([...testSquad(), ...PARK_TEAMS[num("foe", 0)]!.players].map((p, i) => [p.id, { top: (["tee", "hoodie", "tank"] as const)[i % 3], topA: "#f4f4f2", topB: "#1b1e26", topP: "plain", low: (["shorts", "joggers"] as const)[i % 2], lowA: "#c22f2f", lowB: "#1b1e26", hat: "none", hatA: "#1b1e26", hatB: "#f4f4f2", shoe: "#f4f4f2", shoeB: "#1b1e26", sole: "#f4f4f2", printC: "#f0b429", topX: pats[i % pats.length], lowX: pats[(i + 1) % pats.length] }])) as never).on();
+} else if (q.has("clothes")) {
   const [{ dressGame, loadStreet }, { SQUAD_NOW }, { TEAM_OUTFITS }] = await Promise.all([import("@/components/park/clothes/wear"), import("@/components/park/clothes/park-outfits"), import("@/components/park/clothes/team-outfits")]);
   await Promise.all([loadStreet(1), loadStreet(2)]);
   const them = PARK_TEAMS[num("foe", 0)]!;

@@ -5,6 +5,7 @@
  * one-time relaunch gift. Server-only; every payout goes through predict_award
  * with a one-time ref so nothing pays twice (unique index in 0192).
  */
+import { isShowcase } from "./showcase";
 import {
   CHALLENGES, EARN, FIRST_LADDER, LIVE_WATCH_PER_DAY, VAULT_FLOORS, WEEKLY_BONUS_DAYS, dailyChallenges, easternDay, easternWeekStart, levelFor,
   levelProgressPoints, levelRewards, liveStreak, nextStreak, nextStreakBonus, periodStarts, streakBonus, streakPay, levelFreePacks, levelBoughtPacks, levelCheckinBonus, saversNeeded,
@@ -32,7 +33,8 @@ export async function alreadyPaid(db: any, userId: string, refType: string, refI
 
 /** Pays once per ref. A race that loses on the unique index pays nothing. */
 export async function awardOnce(db: any, userId: string, amount: number, reason: string, refType: string, refId: string, capped = true): Promise<number> {
-  if (amount <= 0) return 0;
+  // The promo videos' account earns nothing (showcase.ts).
+  if (amount <= 0 || isShowcase(userId)) return 0;
   if (await alreadyPaid(db, userId, refType, refId)) return 0;
   const { data, error } = await db.rpc("predict_award", { _uid: userId, _amount: amount, _reason: reason, _ref_type: refType, _ref_id: refId, _overflow: false, _capped: capped });
   if (error) return 0;

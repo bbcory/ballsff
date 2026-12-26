@@ -361,8 +361,21 @@ export class CareerSession {
     return null;
   }
 
-  /** The coach's call when he's a back or a receiver: the situation's play, leaning his way the more he's trusted. */
+  /**
+   * Arcade, "Just the moments": a receiver or a tight end plays a dozen downs, and each of them has something in it for him, a route or the ball itself,
+   * never a down of blocking. (A back's few blocking downs stay.) Its own dice, so nothing else in the game changes with it.
+   */
   private coachPlay(q: Question): Play {
+    const play = this.coachCalls(q), slot = this.slot();
+    if (!this.arcade || this.ask.mode !== "moments" || !slot || slot === "RB") return play;
+    const his = (p: Play) => (p.kind === "run" ? p.run?.carrier === slot : !!p.routes[slot]);
+    const dice = makeRng(mixSeed(this.ask.seed, `his:${this.snapNo}`));
+    let p = play;
+    for (let i = 0; i < 40 && !his(p); i++) p = pickOffPlay(q.down, q.togo, q.yl, dice);
+    return his(p) ? p : play;
+  }
+  /** The coach's call when he's a back or a receiver: the situation's play, leaning his way the more he's trusted. */
+  private coachCalls(q: Question): Play {
     const slot = this.slot();
     const feature = clamp(0.1 + this.ask.chem / 400 + this.ask.trust / 600 + (this.ask.mode === "moments" ? 0.25 : 0), 0, 0.8);
     let play = pickOffPlay(q.down, q.togo, q.yl, this.rng);

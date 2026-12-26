@@ -37,7 +37,7 @@ for (const [r, p, s] of (q.get("plays") ?? "1.0.7").split(",").map((x) => x.spli
   if (q.get("pre")) for (let i = 0; i < N("pre", 1) * 60; i++) { draw([]); await shot(i); }
   if (N("len", 9) <= 0) continue; sim.snap(); const rnd = makeRng(s! * 31 + 7); let end = 0;
   for (let i = 0; i < N("len", 9) * 60 && end < N("after", 2) * 60; i++) {
-    if (!sim.result && q.get("moves") && sim.phase === "run" && sim.runT > 0.3) { const a = rnd.next(), b = rnd.next(); if (a < 0.028) sim.juke(b < 0.5 ? -1 : 1); else if (a < 0.04) sim.spin(); else if (a < 0.055) sim.truck(); else if (a < 0.058) sim.dive(); }
+    if (!sim.result && q.get("moves") && sim.phase === "run" && sim.runT > 0.3) { const a = rnd.next(), b = rnd.next(); if (a < 0.028) sim.juke(b < 0.5 ? -1 : 1); else if (a < 0.04) sim.spin(); else if (a < 0.055) sim.truck(); else if (a < 0.058) sim.plunge(); }
     if (!sim.result) (sim.phase === "run" && sim.qb.id !== sim.ball.held && !r ? cpuCarry(sim) : botStep(sim)); else end++;
     sim.step(); const e = sim.events.splice(0); log.push(...e.map((x: string) => `${sim.t.toFixed(2)} ${x}`)); draw(e); if (i / 60 >= N("from", 0)) await shot(i);
   }

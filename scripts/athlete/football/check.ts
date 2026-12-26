@@ -63,7 +63,7 @@ for (let p = 0; p < n; p++) {
   picking = false;
   sim.snap(); let end = 0, k = 0;
   while (end < N("after", 240) && k++ < 900) {
-    if (!sim.result) { run || sim.phase !== "run" ? botStep(sim) : cpuCarry(sim); if (sim.phase === "run" && sim.runT > 0.3) { const x = rnd.next(); const m = N("moves", 1); if (x < 0.012 * m) sim.juke(rnd.next() < 0.5 ? -1 : 1); else if (x < 0.016 * m) sim.spin(); else if (x < 0.024 * m) sim.truck(); else if (x < 0.0265 * m) sim.dive(); } } else end++;
+    if (!sim.result) { run || sim.phase !== "run" ? botStep(sim) : cpuCarry(sim); if (sim.phase === "run" && sim.runT > 0.3) { const x = rnd.next(); const m = N("moves", 1); if (x < 0.012 * m) sim.juke(rnd.next() < 0.5 ? -1 : 1); else if (x < 0.016 * m) sim.spin(); else if (x < 0.024 * m) sim.truck(); else if (x < 0.0265 * m) sim.plunge(); } } else end++;
     sim.step(); frame(true);
   }
   const res = sim.result; if (res) { const how = `${res.kind}${res.by ? "" : " (nobody)"}`; ends[how] = (ends[how] ?? 0) + 1; }

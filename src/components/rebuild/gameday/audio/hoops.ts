@@ -23,6 +23,10 @@ export class HoopEar extends Ear {
     super(venue, roll);
     this.stone = STREET[venue];
   }
+  /** A man on what is under him there. */
+  private get fall() {
+    return this.stone ? "fallStreet" : "fallWood";
+  }
 
   private at(e: Ent | undefined) {
     return e ? this.see(e.x, e.y) : undefined;
@@ -89,6 +93,8 @@ export class HoopEar extends Ear {
               ? "cheer"
               : "clap",
           close ? 1.15 : big ? 1 : 0.8,
+          // (After the rim, and the fence behind it: not on top of them.)
+          big ? 0.3 : 0.16,
         );
       else if (close && (big || ev.pts === 3)) this.crowd("groan", 0.8);
     } else if (ev.k === "miss" || (ev.k === "ft" && !ev.made && s.n - this.made > 12)) {
@@ -107,19 +113,24 @@ export class HoopEar extends Ear {
       else {
         // (Spun round, he stays on his feet: his shoes, not his back.)
         if (ev.how === "spun") this.say("shoe", 0.2, this.at(s.ents[ev.e]), 0.1);
-        else this.say("fallWood", 0.4, this.at(s.ents[ev.e]), TO_FLOOR);
+        else this.say(this.fall, 0.4, this.at(s.ents[ev.e]), TO_FLOOR);
         if (people)
-          this.crowd(ours(ev.by) ? (ev.how === "ankles" ? "ooh" : "roar") : "ooh", 1, 0.3);
+          this.crowd(
+            ours(ev.by) ? (ev.how === "ankles" ? "ooh" : "roar") : "ooh",
+            1,
+            TO_FLOOR + 0.16,
+          );
       }
-    } else if (ev.k === "dive") this.say("fallWood", 0.3, this.at(s.ents[ev.e]), TO_FLOOR);
+    } else if (ev.k === "dive") this.say(this.fall, 0.3, this.at(s.ents[ev.e]), TO_FLOOR);
     else if (ev.k === "clock") {
       // (The table's horn when the clock beats them; the whistle when he throws it away. Both are words on the screen just then.)
       if (ev.lost) this.whistle(0.1);
       else if (!s.park) this.say("horn", 0.15);
     } else if (ev.k === "foul" || ev.k === "charge") {
-      if (ev.k === "charge") this.say("fallWood", 0.34, this.at(s.ents[ev.by]), TO_FLOOR);
+      if (ev.k === "charge") this.say(this.fall, 0.34, this.at(s.ents[ev.by]), TO_FLOOR);
       // (In the park nobody has a whistle.)
-      this.whistle(ev.k === "charge" ? TO_FLOOR + 0.25 : 0.2);
+      // Nor is it blown for a bump that is played on (non-stop basketball, no free throws): a whistle nobody stops for is what sounds random.
+      if (ev.k === "charge" || ev.shots > 0 || s.phase !== "live") this.whistle(ev.k === "charge" ? TO_FLOOR + 0.25 : 0.06);
     } else if (ev.k === "period" || ev.k === "final") {
       if (!s.park) this.say("horn", 0.2);
       if (ev.k === "final" && people && (this.stone || s.score[0] > s.score[1]))

@@ -10,6 +10,7 @@ import { ScoreBug } from "@/components/rebuild/gameday/hud";
 import { ResultBanner } from "@/components/rebuild/gameday/banner";
 import { kitFor, kitForDefense, PERK_TAGS } from "@/components/rebuild/gameday/draw";
 import { LineBar, MotionTell, type Tray } from "@/components/rebuild/gameday/line-bar";
+import { gearComing } from "@/components/rebuild/gameday/gear3d";
 import { PlayField, type FieldPhase } from "@/components/rebuild/gameday/play-field";
 import { TakeoverOn } from "./takeover-on";
 import { Sideline } from "./sideline";
@@ -51,9 +52,11 @@ const HOW: Record<FootballPos, string[]> = {
 };
 
 /** The arcade way to play adds these (docs/arcade-gameplay-football.md). */
-const HOW_ARCADE: Record<"ball" | "buttons" | "def", string> = {
+const HOW_ARCADE: Record<"ball" | "buttons" | "asked" | "def", string> = {
   ball: "With the ball, the left thumb steers and the right thumb moves him: swipe sideways to juke, up to hurdle, down to brake, circle to spin, tap for power. The tackler shows which one beats him. Go just before he gets there.",
   buttons: "With the ball, the left thumb steers and every move has its own button. The tackler shows which one beats him. Go just before he gets there.",
+  // (The picker above it has just said which.)
+  asked: "With the ball, the tackler shows which move beats him. Go just before he gets there.",
   def: "A runner shows what he'll do next. CUT: WRAP him. POWER: HIT him.",
 };
 
@@ -189,7 +192,13 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
     const outfit = ask.player.gear?.[ask.home ? "home" : "away"] ?? ask.player.gear?.["home"];
     return outfit ? { [sess.me.id]: outfit } : undefined;
   }, [ask, sess]);
-  useEffect(() => void import("../world").catch(() => undefined), []);
+  // (The arcade look's field waits for it before it makes a man: without that he had none of it on in the first game on a phone.)
+  const [world] = useState(() => {
+    const w = import("../world").then((m) => (arcadeOn() ? m.gearReady() : null));
+    if (arcadeOn()) gearComing(w);
+    return w.catch(() => null);
+  });
+  useEffect(() => () => void world.then((off) => off?.()), [world]);
   const looks = useMemo(() => ({ [sess.me.id]: { skin: ask.player.look.skin, hair: ask.player.look.hair, hero: heroLook(ask.player.look) } }), [ask, sess]);
   const down = beat?.down ?? null;
   const own = sess.sig?.icon ? { name: sess.sig.name, icon: sess.sig.icon, i: sliceIndex(SKILL[pos], sess.sig.slice), note: sess.sig.note ?? "" } : null;
@@ -240,7 +249,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
             {/* (Asked this once, so above the reading: under it nobody would see it before Kick off.) */}
             {askThumb && <MovesPicker value={prefs.moves ?? "swipe"} onChange={(moves) => setPrefs({ moves })} />}
             <ul className="mt-2 space-y-1.5 text-[13px] leading-snug">
-              {[...(sess.arcade && (duels(pos) || (DUELS.on && pos === "RB")) ? howDuel(pos) : HOW[pos]).filter((x) => !sess.arcade || !x.startsWith("With the ball")), ...(sess.arcade ? [onD ? HOW_ARCADE.def : prefs.moves === "buttons" ? HOW_ARCADE.buttons : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : [])] : [])].map((x) => (
+              {[...(sess.arcade && (duels(pos) || (DUELS.on && pos === "RB")) ? howDuel(pos) : HOW[pos]).filter((x) => !sess.arcade || !x.startsWith("With the ball")), ...(sess.arcade ? [onD ? HOW_ARCADE.def : askThumb ? HOW_ARCADE.asked : prefs.moves === "buttons" ? HOW_ARCADE.buttons : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : [])] : [])].map((x) => (
                 <li key={x}>{x}</li>
               ))}
             </ul>

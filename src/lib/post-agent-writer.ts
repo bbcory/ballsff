@@ -5,6 +5,7 @@
  * Claude is unavailable (no credit, cap reached, request failed) or its draft fails the fact check
  * twice. Every number comes from the facts, so the output passes checkPost by construction (tested).
  */
+import { SPOTS, type SpotFeature } from "./post-agent-videos/app-spotlight";
 import { LIMITS, type PostTemplate } from "./post-agent";
 
 type Facts = Record<string, unknown>;
@@ -302,17 +303,14 @@ function gameDay(f: Facts, p: Pick) {
   };
 }
 
-const SPOT_LINES: Record<string, readonly string[]> = {
-  higher: ["Two players, one number hidden. One miss ends the run.", "Higher or lower. Sounds easy until the third one."],
-  rank: ["5 players, one at a time, and you can't move anyone once he's placed.", "Rank them blind, then see how wrong you were."],
-  spin: ["Every round is a random team from a random year. Take one player and live with it.", "Random team, random year, one pick a round."],
-  prospects: ["Every draft prospect graded, with the full read on each one.", "The rookies your league will be fighting over, already ranked."],
-};
-
 function appSpotlight(f: Facts, p: Pick) {
-  return {
-    caption: cap("app-spotlight", `${p(SPOT_LINES[String(f["feature"])] ?? SPOT_LINES["higher"]!)} ${String(f["ask"] ?? "")} ${p(["Play it free in the BB Sports app.", "It's free in the BB Sports app.", "Free on the App Store: BB Sports."])} ${p(f["sport"] === "nba" ? ["#NBA #FantasyBasketball", "#NBA #BasketballTikTok"] : ["#NFL #FantasyFootball", "#FantasyFootball #FootballTikTok"])}`),
+  const spot = SPOTS[f["feature"] as SpotFeature] ?? SPOTS.higher;
+  const tags: Record<string, readonly string[]> = {
+    nba: ["#NBA #FantasyBasketball", "#NBA #BasketballTikTok"], nfl: ["#NFL #FantasyFootball", "#FantasyFootball #FootballTikTok"],
+    mlb: ["#MLB #BaseballTikTok"], nhl: ["#NHL #HockeyTikTok"],
   };
+  const where = spot.tool ? ["It's in the BB Sports app.", "Free in the BB Sports app.", "Find it in the BB Sports app, free."] : ["Play it free in the BB Sports app.", "It's free in the BB Sports app.", "Free on the App Store: BB Sports."];
+  return { caption: cap("app-spotlight", `${p(spot.lines)} ${String(f["ask"] ?? "")} ${p(where)} ${p(tags[String(f["sport"])] ?? tags["nfl"]!)}`) };
 }
 
 const WRITERS: Record<PostTemplate, (f: Facts, p: Pick) => Record<string, unknown>> = {

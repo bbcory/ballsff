@@ -100,7 +100,7 @@ export function CareerPad({ mode, tell, sim, ring, two, swipes }: { /** Arcade: 
     );
   if (mode === "cover")
     return (
-      <button type="button" onPointerDown={press((s) => s.jump())} className={main}>
+      <button type="button" onPointerDown={press((s) => s.jumpRoute())} className={main}>
         JUMP
         <Sub>the route</Sub>
       </button>

@@ -3,7 +3,8 @@ const arcade = vi.hoisted(() => ({ on: true, here: true }));
 vi.mock("../athlete/football-set", async (o) => ({ ...(await o<object>()), arcadeFootball: () => arcade.on }));
 vi.mock("../athlete/packs", async (o) => ({ ...(await o<object>()), has: () => arcade.here }));
 import { PACKS } from "../athlete/packs/index";
-import { parkAfter, parkCatch, parkPass, parkPitch, type Reach } from "./park-moves";
+import { LOT_CLOCK } from "@/lib/park/football/lot/door";
+import { FLIP, flipLasts, parkAfter, parkCatch, parkFence, parkPass, parkPitch, type Reach } from "./park-moves";
 import type { Pass } from "./quarterback";
 
 const easy: Pass = { kind: "bullet", far: 16, across: 0, back: 0, heat: 8, beside: false, way: 0.1 };
@@ -55,5 +56,23 @@ describe("catches at the Lot", () => {
   });
   it("have something to say only after a big one", () => {
     expect([parkAfter("ctLotOver", 6), parkAfter("ctChest", 22), parkAfter("ctChest", 6), parkAfter(undefined, 3)]).toEqual(["clLotHere", "clLotDust", null, null]);
+  });
+});
+
+describe("up the fence after a score", () => {
+  const at = { x: 37, y: 101, speed: 6, lit: true, tall: 2.05, wide: 40 };
+  it("starts where his feet meet it, on either side, and faces it", () => {
+    const [r, l] = [parkFence(at)!, parkFence({ ...at, x: 3 })!];
+    expect(40.5 - r.x).toBeCloseTo(1.1 * 2.05, 5);
+    expect(l.x + 0.5).toBeCloseTo(1.1 * 2.05, 5);
+    expect([r.face, l.face]).toEqual([Math.PI / 2, -Math.PI / 2]);
+    expect(r.y).toBeGreaterThan(at.y);
+  });
+  it("is over before the next play, however late he starts", () => {
+    expect(FLIP.pick + FLIP.there + flipLasts).toBeLessThan((LOT_CLOCK.after + LOT_CLOCK.mine) / 60);
+  });
+  it("is only for a man on fire, running, with the fence near", () => {
+    for (const p of [{ lit: false }, { speed: 1 }, { x: 20 }, { x: 33 }]) expect(parkFence({ ...at, ...p })).toBeNull();
+    expect(PACKS["nfl-wild"].like["clFence"]).toBeTruthy();
   });
 });

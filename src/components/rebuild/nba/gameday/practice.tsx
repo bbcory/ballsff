@@ -124,8 +124,8 @@ export interface OnlineGame {
   team: 0 | 1;
   pad: Pad | null;
   kits: [CourtKit, CourtKit];
-  /** Called every drawn frame in place of stepping the game here. */
-  frame(dt: number): void;
+  /** Called every drawn frame in place of stepping the game here. `there`: the floor is really on the screen, not still loading. */
+  frame(dt: number, there?: boolean): void;
   /** The finished box score (the far phone gets it from the host). */
   final(): ReturnType<HoopSim["final"]>;
   /** A game nobody has seen anything of yet (its own key, and how long its first quarter is in seconds): the short scene before it may play. Never between two phones. */
@@ -864,7 +864,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         if (bench.current.shot) c?.sceneOver();
         bench.current = null;
       }
-      if (onlineRef.current) onlineRef.current.frame(dt);
+      if (onlineRef.current) onlineRef.current.frame(dt, !!c || flatRef.current);
       // (Arcade: nothing is played behind the loading screen. The scene before a game needs a game that hasn't begun.)
       else if (!isPaused() && !gearRef.current && (c || !arcade || flatRef.current)) {
         // Keyboard, for a desk.
@@ -927,7 +927,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         swung.current = c.swinging;
       }
       const bounces = c?.takeBounces() ?? 0;
-      if (ears.current) ears.current.on.frame(s, me.i, dt, { seen: c ? (x, y, z) => c.project(x, y, z) : undefined, w, bounces, feet: c?.feetOf(me.i) ?? -1, paused: isPaused() || !!gearRef.current });
+      if (ears.current) ears.current.on.frame(s, me.i, dt, { seen: c ? (x, y, z) => c.project(x, y, z) : undefined, w, bounces: c?.ballLow === false ? 0 : bounces, feet: c?.feetOf(me.i) ?? -1, paused: isPaused() || !!gearRef.current });
       else if (bounces > 0) hoopSfx.dribble();
       if (c && tag.current) {
         const p = c.headOf(me);
@@ -993,13 +993,14 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           const checking = !!s.park.check;
           if (checkWas.current && !checking && s.phase === "live") {
             buzz("medium");
-            sfx.tick();
+            // (Arcade: the ball going from hand to hand is what is heard, and nothing knocks.)
+            if (!ears.current) sfx.tick();
           }
           checkWas.current = checking;
           // (A friend in the squad has just called for the ball: a short sound for the others.)
           let last = 0;
           for (const i of s.park.people) if (i !== me.i && s.ents[i]!.team === me.team) last = Math.max(last, s.park.calls.get(i) ?? 0);
-          if (last > callWas.current && s.n - last < 30) sfx.tick();
+          if (last > callWas.current && s.n - last < 30) ears.current ? ears.current.on.calls() : sfx.tick();
           callWas.current = last;
         }
         // (The park has no clock: what it is played to, and when the next basket can win it. `q` 0 says so to the board.)
@@ -1366,7 +1367,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           </div>
         )}
 
-        {teach && !swipes && five && !side && (lab ? lab.low === "MOVE" : true) && (
+        {/* (Not in a practice of the arcade career: what to do has just been said there.) */}
+        {teach && !swipes && five && !side && !(online?.gym && arcadeOn()) && (lab ? lab.low === "MOVE" : true) && (
           <button
             type="button"
             onClick={() => {

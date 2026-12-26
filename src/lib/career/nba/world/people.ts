@@ -92,6 +92,8 @@ export interface Coach {
   bad: number;
 }
 export const STYLE_TEXT: Record<Coach["style"], string> = { defense: "He plays the men who guard.", tempo: "He wants to run.", motion: "Everybody moves, everybody passes.", inside: "The ball goes inside first." };
+/** His head coach in the pros. The league's clubs are run by real men; the one who talks to him is made up, the same one for as long as that man has the job. */
+export const proCoach = (seed: number, team: number, coach: { n: string; real?: 1 }) => (coach.real ? madeName(makeRng(mixSeed(seed, `cast:coach:${team}:${coach.n}`))) : coach.n);
 export function makeCoach(rng: Rng): Coach {
   return { n: madeName(rng), style: rng.pick(["defense", "tempo", "motion", "inside"] as const), hard: rng.next(), yrs: rng.int(9), bad: rng.int(2) };
 }

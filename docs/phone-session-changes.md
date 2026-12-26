@@ -3404,3 +3404,20 @@ Checked on Big Balls and Big Balls Dynasty; Cory approved all three. `goat-ladde
 - `src/lib/post-agent-rotation.ts` replaces the weekday list and the backups. Every pick comes from all 15 fun templates: those that suit the day, longest wait first. Never twice in a day; three days apart, then two, then one if nothing else can be made; otherwise the slot is left empty.
 - A planned template is skipped at writing time if a video already made is too close to it. Informative backups go longest wait first.
 - Bracket: position (RB, WR, QB, TE) and weeks change every episode. Blind Rank: position changes every episode and moves on when a position has no fresh players. Fleece or Fair tries six starting points instead of one.
+
+### App Spotlight: 17 features (Dec 26, 2026)
+- The daily app promo went from 4 features on a weekly loop to 17: Build a Baller, Trade Calculator, Career Path, Body Map, Higher or Lower, Compare, Perfect Season, BB Score, Mystery Player, Mock Draft, Spin Draft, Injury Report, Stat Match, Game Page, Blind Ladder, Prospect Board, Stat Leaders.
+- One a day through `SPOT_ORDER` (app-spotlight.ts), so nothing repeats for 17 days, and then in its next sport. Backdrop, colors and ending change on their own cycles.
+- Recorded live and signed out in `scripts/post-render/capture.mjs`. Test one: `node scripts/post-render/capture.mjs <feature> <sport> <dir>` (DEBUG=1 saves a picture of a failure).
+- `post-agent-spare.ts`: after two failed recordings the post switches to a spare feature instead of being lost.
+- Left out: Start/Sit (the explanation reads badly on video), rookie landing spots (compares a rookie to himself, see /draft-night Fantasy), NBA mock draft (none published yet), football Career Path (obscure names), anything that needs an account (leagues, cards, Stubs, most of the Lab).
+
+### Rookie landing spots, and an account for the promo videos (Dec 26, 2026)
+- Draft Night read a rookie as sitting behind himself: after the draft he is on the team's roster too. `beforePick` (pro-draft.ts) takes out him and anyone drafted after him, matched by ESPN id. The stored copy's key went to `prodraft:v2`.
+- `showcase.ts` / `showcase.server.ts`: the account App Spotlight will record signed-in screens with. No password anyone knows; the Post render workflow on main gets a short session by proving itself with GitHub's signed token (`{ action: "showcase" }`). Fixed id. Earns no BB Points; its packs are real rolls that are never saved; it has the demo account's limits.
+- Its league is the site admin's dynasty league copied with made-up team names (`makePracticeLeague(..., { showcase })`), marked is_test_league, copied again when it's ten hours old.
+- `scripts/post-render/look.json` + the `look` job: change the id to photograph those screens onto the `showcase-look` branch. Public repo: no screens with real members on them.
+- Never record a signed-in screen that shows other members (leaderboards, trades, chat, open rooms).
+
+### App Spotlight: which features (Dec 26, 2026)
+- Rotation cut to the 12 that people play along with or argue about, 14 days a round; Perfect Season and Blind Ladder go twice. On the bench (`SPOT_BENCH`): Prospect Board, Injury Report, Mock Draft, Stat Leaders, Game Page. Why, with numbers, is in the comment on `SPOT_ORDER`. Small sample (32 videos, none over 900 views): check again after two weeks.

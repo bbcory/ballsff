@@ -63,9 +63,9 @@ The samples used ESPN headshots. They are NOT in the repo (copyright on a brand 
 
 | id | series | length |
 | --- | --- | --- |
-| app-spotlight | One feature of the app being played (Higher or Lower, Blind Ladder, Spin Draft, Prospect Board) | ~12-22 s |
+| app-spotlight | One feature of the app being played (17 of them: nine games, eight tools) | ~12-22 s |
 
-The screens are the live app, recorded signed out by the render job right before the video is made: `scripts/post-render/capture.mjs` (Playwright, photos blocked so jersey tiles show). Words and the weekday rotation: `src/lib/post-agent-videos/app-spotlight.ts`. Only features anyone can open signed out. `example.json` + `sample/` is one saved recording, for tests and Video sample.
+The screens are the live app, recorded signed out by the render job right before the video is made: `scripts/post-render/capture.mjs` (Playwright, photos blocked so jersey tiles show). Words, order and looks: `src/lib/post-agent-videos/app-spotlight.ts` (one feature a day through the whole list, next sport each time round; five backdrops, three endings). If a screen changes and can't be recorded, the second failed try switches the post to that day's spare feature. Only features anyone can open signed out. `example.json` + `sample/` is one saved recording, for tests and Video sample.
 
 ### Openings (Dec 23, 2026)
 

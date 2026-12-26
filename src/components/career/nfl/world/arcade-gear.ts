@@ -11,6 +11,7 @@
  */
 import * as THREE from "three";
 
+import { street } from "@/components/rebuild/athlete/arcade";
 import { BI, hostOf } from "@/components/rebuild/athlete/athlete";
 import { acrossHand, downArm } from "@/components/rebuild/athlete/hero-mesh";
 import type { GearCtx, GearParts } from "@/components/rebuild/gameday/gear3d";
@@ -550,43 +551,46 @@ const CHROME_GLSL = `
 uniform float finK, handK;
 vec3 chromeOf( vec3 tint, vec3 n ) { vec3 r = reflect( - normalize( vViewPosition ), normalize( n ) ); float h = r.y * 0.5 + 0.44 + 0.02 * sin( r.x * 6.0 ); float w = fwidth( h );
   vec3 c = mix( mix( vec3( 0.02, 0.025, 0.06 ), vec3( 0.26, 0.28, 0.36 ), smoothstep( 0.1, 0.5, h ) ), mix( vec3( 1.1 ), vec3( 0.13, 0.24, 0.62 ), smoothstep( 0.52, 0.9, h ) ), smoothstep( 0.5 - w, 0.5 + w, h ) ); return c * tint; }`;
-function repaint(
-  man: THREE.SkinnedMesh,
-  set: Record<string, string>,
-  finish: number,
-  hands: number,
-) {
-  const m = man.material as THREE.MeshStandardMaterial;
-  const [paint, key] = [m.onBeforeCompile, m.customProgramCacheKey()];
-  const extra = { finK: { value: finish }, handK: { value: hands } };
-  m.onBeforeCompile = function (this: THREE.Material, sh, r) {
-    paint.call(this, sh, r);
-    for (const [k, hex] of Object.entries(set)) {
-      const u = sh.uniforms[k];
-      if (u) u.value = new THREE.Color(hex);
-    }
-    if (hands < 3 && sh.uniforms["gloveOn"]) sh.uniforms["gloveOn"].value = hands ? 1 : 0;
-    Object.assign(sh.uniforms, extra);
-    // (Lines that are no longer there are simply left as they are: he loses the shine, nothing else.)
-    sh.fragmentShader = sh.fragmentShader
-      .replace("float aa( float d )", `${CHROME_GLSL}\nfloat aa( float d )`)
-      .replace(
-        "rough = mix( 0.22, 0.9, step( 0.5, vK.y ) );",
-        "rough = mix( 0.22, 0.9, step( 0.5, vK.y ) ); if ( vK.y < 0.5 && finK > 0.5 ) { if ( finK < 1.5 ) { rough = 1.0; rimK = 0.35; col *= 0.9; } else { col = chromeOf( finK < 2.5 ? vec3( 1.0 ) : vec3( 1.25, 0.62, 0.1 ), vNormal ); rough = 0.4; } }",
-      )
-      .replace(
-        "if ( gloveOn > 0.5 && ax > 0.2",
-        "if ( gloveOn > 0.5 && ( handK < 0.5 || handK > 2.5 || ( handK < 1.5 ? vR.x > 0.0 : vR.x < 0.0 ) ) && ax > 0.2",
-      )
-      .replace(
-        "} else { col = vR.rgb * mix( 0.7, 1.0, vK.x );",
-        `} else if ( kind == ${CHROME} ) { col = chromeOf( vR.rgb, vNormal ); rough = 0.25; }
+const BODY = `else if ( kind == ${CHROME} ) { col = chromeOf( vR.rgb, vNormal ); rough = 0.25; }
 else if ( kind == ${GLARE} ) { vec3 q3 = normalize( vNormal ); float s = q3.x * 1.0 + q3.y * 0.35; float g = max( aa( abs( s + 0.42 ) - 0.085 ), aa( abs( s + 0.2 ) - 0.03 ) ); g = max( g, aa( 0.9 - abs( vK.x * 2.0 - 1.0 ) ) ); if ( g < 0.5 ) discard; col = vec3( 0.95, 0.98, 1.0 ); rough = 0.2; }
-else { col = vR.rgb * mix( 0.7, 1.0, vK.x );`,
-      );
-  };
-  m.customProgramCacheKey = () => `${key}-gear`;
-  m.needsUpdate = true;
+`;
+/** The two lines of his own paint the gear changes: how a helmet shines, and which hands are gloved. */
+export const FIXES: readonly (readonly [string, string])[] = [
+  [
+    "rough = mix( 0.22, 0.9, step( 0.5, vK.y ) );",
+    "rough = mix( 0.22, 0.9, step( 0.5, vK.y ) ); if ( vK.y < 0.5 && finK > 0.5 ) { if ( finK < 1.5 ) { rough = 1.0; rimK = 0.35; col *= 0.9; } else { col = chromeOf( finK < 2.5 ? vec3( 1.0 ) : vec3( 1.25, 0.62, 0.1 ), vNormal ); rough = 0.4; } }",
+  ],
+  [
+    "if ( gloveOn > 0.5 && ax > 0.2",
+    "if ( gloveOn > 0.5 && ( handK < 0.5 || handK > 2.5 || ( handK < 1.5 ? vR.x > 0.0 : vR.x < 0.0 ) ) && ax > 0.2",
+  ],
+];
+const gearPaint: NonNullable<typeof street.paint> = {
+  key: "gear",
+  head: CHROME_GLSL,
+  body: BODY,
+  fix: (paint) => FIXES.reduce((t, [a, b]) => t.replace(a, b), paint),
+  // (A man without gear: a plain shine, both hands.)
+  uniforms: () => ({ finK: { value: 0 }, handK: { value: 3 } }),
+};
+/**
+ * From here on every man made is painted with the gear's lines in it, so a career game has one version of the paint and not a second one
+ * for the one man who wears something. Before the first man is made. Returns what puts it back.
+ */
+export function gearPaintOn(): () => void {
+  const was = street.paint;
+  if (was === gearPaint) return () => undefined;
+  street.paint = gearPaint;
+  return () => void (street.paint === gearPaint && (street.paint = was));
+}
+/** His own colors, finish and gloves: values only, whatever paint he was made with. */
+function repaint(man: THREE.SkinnedMesh, set: Record<string, string>, finish: number, hands: number) {
+  const u = (man.material as THREE.Material).userData["paint"] as Record<string, THREE.IUniform> | undefined;
+  if (!u) return;
+  for (const [k, hex] of Object.entries(set)) if (u[k]) u[k].value = new THREE.Color(hex);
+  if (hands < 3 && u["gloveOn"]) u["gloveOn"].value = hands ? 1 : 0;
+  if (u["finK"]) u["finK"].value = finish;
+  if (u["handK"]) u["handK"].value = hands;
 }
 
 // ---------------------------------------------------------------- dressing him

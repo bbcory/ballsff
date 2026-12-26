@@ -41,9 +41,9 @@ export type LotStage = "call" | "line" | "play" | "after" | "try" | "over";
 
 /** What he may press during a play, by the job he has. Anything else is dropped. */
 const MAY: Record<LotJob, ReadonlySet<string>> = {
-  qb: new Set(["moveQb", "throwTo", "throwAt", "throwAway", "look", "dodge", "steerDir", "steerRun", "juke", "spin", "truck", "hurdle", "dive", "igniteO"]),
-  skill: new Set(["moveMe", "cut", "callBall", "grab", "block", "chop", "steerDir", "steerRun", "juke", "spin", "truck", "hurdle", "dive", "igniteO"]),
-  def: new Set(["moveDef", "lunge", "wrap", "strip", "swat", "playBall", "jump", "shed", "rushMove", "dive", "igniteD"]),
+  qb: new Set(["moveQb", "throwTo", "throwAt", "throwAway", "look", "dodge", "steerDir", "steerRun", "juke", "spin", "truck", "hurdle", "plunge", "igniteO"]),
+  skill: new Set(["moveMe", "cut", "callBall", "grab", "block", "chop", "steerDir", "steerRun", "juke", "spin", "truck", "hurdle", "plunge", "igniteO"]),
+  def: new Set(["moveDef", "lunge", "wrap", "strip", "swat", "playBall", "jumpRoute", "shed", "rushMove", "plunge", "igniteD"]),
 };
 /** Everything a person can press, by the engine's names. */
 export const LOT_PRESSES: ReadonlySet<string> = new Set([...MAY.qb, ...MAY.skill, ...MAY.def]);
@@ -52,7 +52,7 @@ export const LOT_PRESSES: ReadonlySet<string> = new Set([...MAY.qb, ...MAY.skill
  * reach the sim directly: those in LOT_PRESSES go through the link, the rest are dropped. (door.test.ts reads sim.ts and fails when a
  * press is added there and not here.)
  */
-export const ENGINE_PRESSES: ReadonlySet<string> = new Set("answer audible block callBall chop control coverage cut dive dodge flick grab grabAs hit hurdle igniteD igniteO juke jump keep look lunge moveDef moveMe moveQb onBall onBallAs own playBall rushMove seen sendMotion shade shed snap spin steerDir steerRun strip swat switchDef takeOff throwAt throwAway throwTo truck wrap".split(" "));
+export const ENGINE_PRESSES: ReadonlySet<string> = new Set("answer audible block callBall chop control coverage cut dodge flick grab grabAs hit hurdle igniteD igniteO juke jumpRoute keep look lunge moveDef moveMe moveQb onBall onBallAs own playBall plunge rushMove seen sendMotion shade shed snap spin steerDir steerRun strip swat switchDef takeOff throwAt throwAway throwTo truck wrap".split(" "));
 /** What only the man with the ball presses. */
 const CARRY: ReadonlySet<string> = new Set(["steerDir", "steerRun", "juke", "spin", "truck", "hurdle"]);
 const POSES: readonly Pose[] = ["set", "run", "block", "rush", "drop", "throw", "catch", "down", "cover"];

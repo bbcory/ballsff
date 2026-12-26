@@ -4,7 +4,10 @@ import { ARCADE_LEVELS } from "@/components/rebuild/athlete/arcade-data";
 import { street } from "@/components/rebuild/athlete/arcade";
 import { STREET_FILES, STREET_LEVELS } from "./street-data";
 import { SQUAD_NOW } from "./park-outfits";
-import { dressGame, gearForGame, gearOfOutfit, loadStreet, type Outfit, outfitText, PATTERNS, PIECES, piecesOf, readOutfit } from "./wear";
+import { READY_FITS } from "./ready-fits";
+import { FOOTBALL_OUTFITS } from "./football-outfits";
+import { TEAM_OUTFITS } from "./team-outfits";
+import { dressGame, gearForGame, gearOfOutfit, loadStreet, type Outfit, needsOf, outfitText, paintFor, PATTERNS, PIECES, piecesOf, readOutfit, withPaint } from "./wear";
 
 const fit: Outfit = { top: "hoodie", topA: "#111111", topB: "#222222", topP: "block", low: "joggers", lowA: "#111111", lowB: "#222222", hat: "cap", hatA: "#111111", hatB: "#222222", shoe: "#111111", shoeB: "#222222", sole: "#333333" };
 
@@ -55,6 +58,32 @@ describe("everyday clothes", () => {
     b.off();
     expect(street.of).toBeUndefined();
   });
+  it("paints only what somebody has on: the rest isn't in the text", () => {
+    const all = paintFor("all");
+    expect(paintFor([]).body).not.toMatch(/\bkind == \d/);
+    for (const o of [...READY_FITS.map((f) => f.outfit), ...Object.values(TEAM_OUTFITS).flat(), ...Object.values(FOOTBALL_OUTFITS).flat()]) {
+      const needs = needsOf(gearOfOutfit(o));
+      const p = paintFor(needs);
+      expect(p.head + p.body).not.toMatch(/USE_|undefined|NaN/);
+      // Every garment he has on is in it, no other one is, and the same men always give the same text.
+      const kinds = new Set([...p.body.matchAll(/\bkind == (\d+)/g)].map((m) => `k${m[1]}`));
+      expect([...kinds].sort()).toEqual(needs.filter((k) => k[0] === "k").sort());
+      expect(paintFor([...needs].reverse())).toBe(p);
+      // (The same places in it, only switched off: nothing else may differ.)
+      const plain = (t: string) => t.replace(/\b(kind|topP|numX|f) == \d+|\bhatSeam == -?\d\.0|\btrue\b|\bfalse\b/g, "#");
+      expect(plain(p.body)).toBe(plain(all.body));
+      expect(plain(p.head)).toBe(plain(all.head));
+    }
+  });
+  it("gives men on one stage one paint, and takes it back", () => {
+    const seam = street as { paint?: { key: string } | undefined };
+    const [a, b] = [READY_FITS[1]!.outfit, READY_FITS[2]!.outfit];
+    const key = withPaint([a, b, undefined], () => seam.paint?.key);
+    expect(key).toBe(paintFor([a, b].flatMap((o) => needsOf(gearOfOutfit(o)))).key);
+    expect(withPaint([], () => seam.paint)).toBeUndefined();
+    expect(withPaint("all", () => seam.paint?.key)).toMatch(/all$/);
+    expect(seam.paint).toBeUndefined();
+  });
   it("carries the small things too, and loads shoes of his own", () => {
     const o: Outfit = { ...fit, hat: "none", shoes: "runner", band: "wide", bandC: "#ff0000", glasses: "shades" };
     expect(readOutfit(outfitText(o))).toEqual(o);
@@ -62,11 +91,11 @@ describe("everyday clothes", () => {
     expect(gearOfOutfit(o)["band"]).toBe("wide");
     expect(gearOfOutfit(fit)["band"]).toBe("none");
   });
-  it("takes an outfit from another phone only if it knows all of it", () => {
+  it("takes an outfit from another phone only if it is one", () => {
     const mine = SQUAD_NOW["you"]!;
     expect(readOutfit(outfitText(mine))).toEqual(mine);
     expect(outfitText(mine).length).toBeLessThan(600);
-    for (const bad of [undefined, "", "{", "null", "[]", "7", "x".repeat(601), JSON.stringify({ ...mine, top: "cape" }), JSON.stringify({ ...mine, topA: "red" }), JSON.stringify({ ...mine, topA: undefined })]) expect(readOutfit(bad)).toBeUndefined();
+    for (const bad of [undefined, "", "{", "null", "[]", "7", "x".repeat(601), JSON.stringify({ ...mine, top: 7 }), JSON.stringify({ ...mine, topA: "red" }), JSON.stringify({ ...mine, topA: undefined })]) expect(readOutfit(bad)).toBeUndefined();
     expect(readOutfit(JSON.stringify({ ...mine, chain: "huge", secret: 1 }))).toEqual({ ...mine, chain: undefined });
   });
   it("travels as gear", () => {

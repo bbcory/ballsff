@@ -97,6 +97,7 @@ const FAMILY: Record<SoundId, Family> = {
   fenceOhh: "crowd",
   kick: "hit",
   fallWood: "down",
+  fallStreet: "down",
   fallStone: "down",
   turf: "down",
   whistle: "whistle",
@@ -188,6 +189,9 @@ export class Ear {
       v < 0.26 &&
       this.recent.some((q) => q.f === "snap" && at - q.at > -0.08 && at - q.at < 0.16)
     )
+      return false;
+    // (A shoe says nothing beside anything else: it is the least of them all.)
+    if (f === "squeak" && this.recent.some((q) => q.f !== "crowd" && Math.abs(q.at - at) < 0.13))
       return false;
     // (A small thing right beside a whistle that is about to go is left out: the whistle has its moment to itself.)
     if (
