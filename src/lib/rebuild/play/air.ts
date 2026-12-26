@@ -18,7 +18,8 @@
 
 export const LEAP = {
   jump: { off: 0.07, peak: 0.35, len: 0.75 },
-  dive: { off: 0.04, peak: 0.16, len: 0.52 },
+  /** Up and out: he takes off, lies flat in the air and comes down on his chest. */
+  dive: { off: 0.05, peak: 0.3, len: 0.85 },
   /** Seconds from the top of the jump: perfect, good. */
   perfect: 0.09,
   good: 0.2,
@@ -27,8 +28,13 @@ export const LEAP = {
   /** From a standstill he gets this share of it; all of it at a run of this speed (yards a second). */
   still: 0.8,
   run: 6,
-  /** A dive carries him this much faster than he ran, and at least this fast. */
-  lunge: [1.25, 7] as const,
+  /** A dive carries him this many times as fast as he ran, and at least this fast. */
+  lunge: [1.6, 7.5] as const,
+  /** How high a dive takes his body, in shares of his height; how far to either side (radians) and how short it bends itself to get to the ball. */
+  flat: 0.28,
+  bend: 0.3,
+  /** DIVE in the middle of a jump: he lays out from where he is, and is down this long after (from the grass up, from the top of a jump). */
+  stretch: [0.3, 0.6] as const,
   /** Steering in the air, yards a second each second. */
   drift: 4,
 } as const;
@@ -51,6 +57,8 @@ export const BODY = {
 } as const;
 /** Gravity on the ball, yards a second each second. A little stronger than the real one: it hangs, and then it comes. */
 export const PULL = 11.5;
+/** A ball thrown to be longer in the air than this floats: the same height, and slower all the way. (Higher, it would only be out of the picture.) */
+export const FLOAT = 1.9;
 
 export type LeapKind = "jump" | "dive";
 export interface Leap {
@@ -61,6 +69,8 @@ export interface Leap {
   /** How high his feet get, and how long he is off his feet. */
   top: number;
   len: number;
+  /** A dive out of a jump: how high he was as he laid out (0: from the grass). */
+  from: number;
   /** Where the ball is when it is nearest to his hands, and when (world seconds). Null: it never comes near. */
   meets: { x: number; y: number; z: number; t: number; gap: number } | null;
 }
@@ -106,6 +116,8 @@ export interface Ball {
   vz: number;
   /** Where the passer meant it, how high, and when it gets there (world seconds). */
   aim: { x: number; y: number; z: number; t: number };
+  /** What pulls it down, yards a second each second. */
+  pull: number;
   /** Off somebody's hands already; and two men have had it at once. */
   loose: boolean;
   shared?: boolean;
@@ -156,12 +168,13 @@ const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 /** How high his feet are `s` seconds after the press. */
 export function feetAt(l: Leap, s: number): number {
   const c = LEAP[l.kind];
+  if (l.from > 0) return s >= l.len ? 0 : l.from * Math.cos((Math.max(0, s) / l.len) * (Math.PI / 2));
   if (s <= c.off || s >= l.len) return 0;
   return s < c.peak ? l.top * Math.sin(((s - c.off) / (c.peak - c.off)) * (Math.PI / 2)) : l.top * Math.cos(((s - c.peak) / (l.len - c.peak)) * (Math.PI / 2));
 }
 /** How well timed this instant is for a man in the air: 2 at the top, 1 near it, 0 on the way. */
 export function timing(l: Leap, s: number): 0 | 1 | 2 {
-  if (l.kind === "dive") return s > 0.06 && s < 0.42 ? 2 : 0;
+  if (l.kind === "dive") return s > 0.06 && s < l.len - 0.08 ? 2 : 0;
   const off = Math.abs(s - LEAP.jump.peak);
   return off <= LEAP.perfect ? 2 : off <= LEAP.good ? 1 : 0;
 }
@@ -190,37 +203,49 @@ export function reach(m: Man, b: { x: number; y: number; z: number }, t: number,
 const snapOf = (m: Man) => m.tall * (BODY.snap[0] + (BODY.snap[1] - BODY.snap[0]) * m.hands);
 
 /** Where the ball is `s` seconds from now if nobody touches it. */
-export const ballIn = (b: Ball, s: number) => ({ x: b.x + b.vx * s, y: b.y + b.vy * s, z: b.z + b.vz * s - (PULL * s * s) / 2 });
+export const ballIn = (b: Ball, s: number) => ({ x: b.x + b.vx * s, y: b.y + b.vy * s, z: b.z + b.vz * s - (b.pull * s * s) / 2 });
 /** Seconds until it comes down to this height (its way down; null: it never gets there). */
 export function fallsTo(b: Ball, z: number): number | null {
-  const q = b.vz * b.vz + 2 * PULL * (b.z - z);
-  return q < 0 ? null : (b.vz + Math.sqrt(q)) / PULL;
+  const q = b.vz * b.vz + 2 * b.pull * (b.z - z);
+  return q < 0 ? null : (b.vz + Math.sqrt(q)) / b.pull;
 }
 /** Throws it from a hand at this height so that it is at `to` after `time` seconds. */
 export function throwBall(w: Air, from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }, time: number) {
-  w.ball = { ...from, vx: (to.x - from.x) / time, vy: (to.y - from.y) / time, vz: (to.z - from.z) / time + (PULL * time) / 2, aim: { ...to, t: w.t + time }, loose: false };
+  const pull = PULL * Math.min(1, (FLOAT / time) ** 2);
+  w.ball = { ...from, pull, vx: (to.x - from.x) / time, vy: (to.y - from.y) / time, vz: (to.z - from.z) / time + (pull * time) / 2, aim: { ...to, t: w.t + time }, loose: false };
   [w.held, w.dead] = [null, false];
   for (const m of w.men) [m.spent, m.near] = [0, 9];
 }
 
-/** JUMP or DIVE. The way he goes is the way he was going; a dive also takes the thumb's. */
+/** JUMP or DIVE. A jump goes the way he was going. A dive goes where the thumb points, a good deal faster, and DIVE pressed in a jump lays him out from there. */
 export function leap(w: Air, m: Man, kind: LeapKind): boolean {
-  if (m.leap || m.down > 0) return false;
-  const c = LEAP[kind], v = hyp(m.vx, m.vy);
-  if (kind === "dive") {
-    const [sx, sy] = hyp(...m.stick) > 0.3 ? m.stick : v > 1 ? [m.vx, m.vy] : [Math.sin(m.dir), Math.cos(m.dir)], n = hyp(sx, sy) || 1;
-    let go = Math.max(LEAP.lunge[1], v * LEAP.lunge[0]);
-    // He lays out as far as the ball needs, not past it: standing on the spot he goes down on it, he doesn't fly over it.
-    const b = w.ball, s = b && !w.held && !w.dead ? fallsTo(b, 0.22 * m.tall) : null;
-    if (b && s !== null && s < 0.9) {
-      const p = ballIn(b, s), ahead = ((p.x - m.x) * sx + (p.y - m.y) * sy) / n, side = Math.abs((p.x - m.x) * sy - (p.y - m.y) * sx) / n, arms = (BODY.lay.ahead + BODY.lay.arm * 0.5) * m.tall;
-      if (side < 1.6 && ahead > -1.2) go = Math.min(go, Math.max(1, (ahead - arms) / Math.max(0.12, Math.min(s, 0.42))));
-    }
-    [m.vx, m.vy, m.dir] = [(sx / n) * go, (sy / n) * go, Math.atan2(sx, sy)];
-  }
-  m.leap = { kind, at: w.t, speed: v, top: kind === "dive" ? 0.16 * m.tall : m.tall * (LEAP.high[0] + (LEAP.high[1] - LEAP.high[0]) * m.spring) * (LEAP.still + (1 - LEAP.still) * Math.min(1, v / LEAP.run)), len: c.len, meets: null };
+  const out = kind === "dive" && m.leap?.kind === "jump" && !m.told && w.t - m.leap.at > 0.08;
+  if ((m.leap && !out) || m.down > 0) return false;
+  const v = hyp(m.vx, m.vy), from = out ? Math.max(0.05, m.up) : 0;
+  const lean = LEAP.still + (1 - LEAP.still) * Math.min(1, v / LEAP.run);
+  const l: Leap = kind === "jump"
+    ? { kind, at: w.t, speed: v, top: m.tall * (LEAP.high[0] + (LEAP.high[1] - LEAP.high[0]) * m.spring) * lean, len: LEAP.jump.len, from: 0, meets: null }
+    : { kind, at: w.t, speed: v, top: out ? m.up : m.tall * LEAP.flat * lean, len: out ? LEAP.stretch[0] + (LEAP.stretch[1] - LEAP.stretch[0]) * Math.min(1, from / (0.5 * m.tall)) : LEAP.dive.len, from, meets: null };
+  m.leap = l;
   [m.near, m.bumped, m.spent, m.told] = [9, null, Math.min(m.spent, 0.02), false];
-  m.leap.meets = meeting(w, m);
+  if (kind === "dive") {
+    const [sx, sy] = hyp(...m.stick) > 0.3 ? m.stick : v > 1 ? [m.vx, m.vy] : [Math.sin(m.dir), Math.cos(m.dir)], a = Math.atan2(sx, sy);
+    const full = Math.max(LEAP.lunge[1], v * (out ? 1.35 : LEAP.lunge[0]));
+    // Where the thumb points, all the way, if that gets him to the ball. A thumb isn't that exact: else a little to either side, or not quite as far (a man who
+    // stands on the spot goes down on it, he doesn't fly over it).
+    let best = { a, go: full, gap: 9 };
+    if (w.ball && !w.held && !w.dead)
+      for (const k of [1, 0.8, 0.6, 0.42, 0.26, 0.12]) for (const t of [0, -0.5, 0.5, -1, 1]) {
+        const way = a + t * LEAP.bend, go = full * k;
+        [m.vx, m.vy, m.dir] = [Math.sin(way) * go, Math.cos(way) * go, way];
+        const gap = meeting(w, m)?.gap ?? 9;
+        if (best.gap > -0.15 && gap < best.gap - 0.05) best = { a: way, go, gap };
+      }
+    // (Nothing gets him there: then he goes where he pointed.)
+    if (best.gap > snapOf(m) + 0.3) best = { a, go: full, gap: 9 };
+    [m.vx, m.vy, m.dir] = [Math.sin(best.a) * best.go, Math.cos(best.a) * best.go, best.a];
+  }
+  l.meets = meeting(w, m);
   w.events.push(`up:${m.id}:${kind}`);
   return true;
 }
@@ -250,7 +275,7 @@ export function stepAir(w: Air, dt = 1 / 60) {
     }
     return;
   }
-  b.vz -= PULL * dt;
+  b.vz -= b.pull * dt;
   [b.x, b.y, b.z] = [b.x + b.vx * dt, b.y + b.vy * dt, b.z + b.vz * dt];
   hands(w);
   for (const m of w.men) if (m.leap) m.leap.meets = meeting(w, m);
@@ -297,7 +322,7 @@ function legs(w: Air, m: Man, dt: number) {
   const s = w.t - l.at;
   m.up = feetAt(l, s);
   // His try is over: past the time his hands are any good, and nothing.
-  if (!m.told && s > (l.kind === "dive" ? 0.44 : LEAP.jump.peak + LEAP.good) && w.held !== m.id) (m.told = true), w.events.push(`hands:${m.id}:nothing`);
+  if (!m.told && s > (l.kind === "dive" ? l.len - 0.1 : LEAP.jump.peak + 0.28) && w.held !== m.id) (m.told = true), w.events.push(`hands:${m.id}:nothing`);
   if (s < l.len) return;
   const how = l.kind === "dive" || m.bumped?.hard === 2 ? "fall" : m.bumped?.hard === 1 ? "stumble" : "clean";
   m.leap = null;
@@ -332,6 +357,15 @@ function bodies(w: Air) {
     }
 }
 
+/** Is somebody of the other side in this: his hands at the ball now or a moment from now, or his body into this man just before? */
+function fought(w: Air, m: Man): boolean {
+  if (m.bumped && m.bumped.hard > 0 && w.t - m.bumped.at < 0.3) return true;
+  return w.men.some((x) => {
+    if (x.side === m.side || x.down > 0) return false;
+    const now = reach(x, w.ball!, w.t), then = x.leap?.meets;
+    return (now !== null && now <= snapOf(x)) || (!!then && then.gap <= snapOf(x) && Math.abs(then.t - w.t) < 0.12);
+  });
+}
 /** The one place where it is decided. */
 function hands(w: Air) {
   const b = w.ball!;
@@ -345,12 +379,15 @@ function hands(w: Air) {
     }
     const time = m.leap ? timing(m.leap, w.t - m.leap.at) : 1;
     const snap = snapOf(m) * (m.bumped && m.bumped.hard > 0 && w.t - m.bumped.at < 0.25 ? 0.6 : 1);
-    // At the top, his whole reach and a bit more. Near it, only what his hands are really on. On the way up or down he only gets fingers to it.
-    const took = m.leap ? (time === 2 ? gap <= snap : time === 1 ? gap <= -snap * 0.3 : false) : gap <= 0;
+    // Nobody in it but him: hands on the ball are a catch, whenever he jumped. (He waits for the better moment while there is one coming.)
+    const free = !fought(w, m);
+    const later = !!m.leap?.meets && time < 2 && timing(m.leap, m.leap.meets.t - m.leap.at) === 2 && gap > 0 && gap <= m.near;
+    // With a man at it too: at the top, his whole reach and a bit more; near it, only what his hands are really on; on the way up or down he only gets fingers to it.
+    const took = free ? (m.leap ? gap <= snap && !later : gap <= 0) : m.leap ? (time === 2 ? gap <= snap : time === 1 ? gap <= -snap * 0.3 : false) : gap <= 0;
     // It is going away from him again: that was as near as it gets.
     const past = gap > m.near + 1e-4;
     m.near = Math.min(m.near, gap);
-    tries.push({ m, gap, snap, time, took, close: past && m.near <= snap });
+    tries.push({ m, gap, snap, time, took, close: !free && past && m.near <= snap });
   }
   // The man who times it best gets it. A receiver whose hands will be on it at the top of his jump goes over a defender who is farther from the top of his own,
   // also when the ball passes the defender first. Beaten to it by better timing, he has it knocked away, never picked.
@@ -386,6 +423,7 @@ function pop(w: Air, m: Man, how: "bobble" | "off", other?: Man) {
   if (how === "bobble") [b.vx, b.vy, b.vz] = [m.vx * 0.75 + ox * 0.9, m.vy * 0.75 + oy * 0.9, 4.2];
   else [b.vx, b.vy, b.vz] = [b.vx * 0.45 + ox * 1.6, b.vy * 0.45 + oy * 1.6, Math.max(1.4, b.vz * -0.2)];
   b.loose = true;
+  b.pull = PULL;
   for (const x of other ? [m, other] : [m]) [x.spent, x.near, x.told] = [0.22, 9, true];
   w.events.push(`hands:${m.id}:${how}`);
 }
@@ -395,6 +433,7 @@ function away(w: Air, m: Man) {
   const [dx, dy] = v > 1 ? [m.vx / v, m.vy / v] : [Math.sin(m.dir), Math.cos(m.dir)];
   [b.vx, b.vy, b.vz] = [dx * 5 - b.vx * 0.15, dy * 5 - b.vy * 0.15, 1.2];
   b.loose = true;
+  b.pull = PULL;
   [m.spent, m.near, m.told] = [0.4, 9, true];
   w.events.push(`hands:${m.id}:swat`);
 }

@@ -1,0 +1,5 @@
+/** Free football: a receiver's jump against corners of every level. Pressed at the top, or this much off.   bun scripts/air/best.ts */
+import { one } from "./feel";
+const KINDS = ["deep", "fade", "shoulder", "short"] as const, N = 160;
+for (const level of [0.1, 0.5, 0.9]) console.log(`corner ${level}:`, [-0.2, -0.1, -0.05, 0, 0.05, 0.1, 0.2].map((late) => { let [n, s2] = [0, 0]; for (let i = 0; i < N; i++) { const s = one("covered", KINDS[i % 4]!, i + 1, 0.36 - late, 0.35, level); if (s.end?.kind === "caught") n++; if (s.end?.kind === "saved") s2++; } return `${late > 0 ? "+" : ""}${late}: ${Math.round((100 * n) / N)}+${Math.round((100 * s2) / N)}`; }).join("  "));
+for (const kind of KINDS) { const T: Record<string, number> = {}; let near = 0; for (let i = 0; i < 80; i++) { const s = one("covered", kind, i + 1, 0.36, 0.35, 0.9); T[s.end!.kind] = (T[s.end!.kind] ?? 0) + 1; near += Math.hypot(s.cb!.x - s.wr.x, s.cb!.y - s.wr.y) < 1.8 ? 1 : 0; } console.log(`0.9, perfect, ${kind}:`, JSON.stringify(T), `corner within 1.8 yd at the end ${Math.round((100 * near) / 80)}%`); }

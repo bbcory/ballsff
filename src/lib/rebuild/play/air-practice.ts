@@ -9,19 +9,24 @@ import { FIELD_W, type Play } from "./design";
 import { PlaySim, type Ent, type PlayOptions } from "./sim";
 
 export type AirMode = "alone" | "covered" | "corner";
-export type Throw = "deep" | "fade" | "shoulder" | "short" | "low" | "chest";
-/** Seconds in the air; how much of his own running he is led by; how high it is meant to be met, in shares of his height; yards to the side (to the sideline). */
-export const THROWS: Record<Throw, { air: number; lead: number; high: number; out: number; name: string }> = {
-  deep: { air: 2, lead: 1, high: 1.35, out: 0, name: "Deep" },
-  fade: { air: 1.75, lead: 0.92, high: 1.5, out: 1.6, name: "Fade" },
-  shoulder: { air: 2.15, lead: 1.06, high: 1.05, out: 0.4, name: "Over the shoulder" },
+export type Throw = "deep" | "fade" | "shoulder" | "short" | "low" | "chest" | "over" | "wide";
+/**
+ * Seconds in the air; how much of his own running he is led by; how high it is meant to be met, in shares of his height; yards to the side (to the sideline).
+ * `past`: placed by how far HE can get: this many yards past where he is at a full run, `turn` radians to the outside. Only a dive gets there.
+ */
+export const THROWS: Record<Throw, { air: number; lead: number; high: number; out: number; name: string; past?: number; turn?: number }> = {
+  deep: { air: 2.5, lead: 1, high: 1.35, out: 0, name: "Deep" },
+  fade: { air: 2.2, lead: 0.92, high: 1.5, out: 1.6, name: "Fade" },
+  shoulder: { air: 2.65, lead: 1.05, high: 1.05, out: 0.4, name: "Over the shoulder" },
   short: { air: 1.55, lead: 0.5, high: 1.3, out: 0, name: "Short" },
   low: { air: 1.3, lead: 1.12, high: 0.22, out: 0.6, name: "Low" },
   chest: { air: 1.05, lead: 0.96, high: 0.68, out: 0, name: "On his numbers" },
+  over: { air: 2.3, lead: 1, high: 0.42, out: 0, name: "Overthrown", past: 3.8 },
+  wide: { air: 2, lead: 1, high: 0.42, out: 0, name: "Far to the side", past: 3.8, turn: 0.45 },
 };
-export const ORDER: readonly Throw[] = ["chest", "deep", "fade", "short", "low", "shoulder", "deep", "fade"];
+export const ORDER: readonly Throw[] = ["chest", "deep", "over", "fade", "short", "wide", "shoulder", "low", "deep", "over", "fade", "wide"];
 /** With a man on him the passer only throws what can be fought for. */
-export const FOUGHT: readonly Throw[] = ["short", "deep", "fade", "short", "shoulder", "deep", "fade"];
+export const FOUGHT: readonly Throw[] = ["short", "deep", "fade", "over", "short", "shoulder", "deep", "wide", "fade"];
 export const orderOf = (m: AirMode) => (m === "alone" ? ORDER : FOUGHT);
 /** The ground he has, in the down's own yards. */
 export interface Room {
@@ -155,9 +160,12 @@ export class AirPractice extends PlaySim {
     const w = this.free, m = this.wr, k = THROWS[this.kind], v = Math.hypot(m.vx, m.vy);
     // He leads him where he is running; a man who has stopped gets it a little up the field of him.
     const [vx, vy] = v > 2.5 ? [m.vx, m.vy] : [m.vx, m.top * 0.45], out = m.x < (this.room.left + this.room.right) / 2 ? -1 : 1;
+    // (To the outside while there is ground there, else to the inside.)
+    const room = out > 0 ? this.room.right - 2.2 - m.x : m.x - this.room.left - 2.2, deep = m.top * k.air * Math.sin(k.turn ?? 0);
+    const way = Math.atan2(vx, vy) + (room > deep + 1 ? out : -out) * (k.turn ?? 0), far = m.top * k.air * 0.97 - ((m.top - Math.min(m.top, v)) ** 2 / m.accel) * 0.5 + (k.past ?? 0);
     const to = {
-      x: Math.max(this.room.left + 2.2, Math.min(this.room.right - 2.2, m.x + vx * k.air * k.lead + out * k.out)),
-      y: Math.min(this.room.far - 1.5, m.y + vy * k.air * k.lead),
+      x: Math.max(this.room.left + 2.2, Math.min(this.room.right - 2.2, k.past ? m.x + Math.sin(way) * far : m.x + vx * k.air * k.lead + out * k.out)),
+      y: Math.min(this.room.far - 1.5, k.past ? m.y + Math.cos(way) * far : m.y + vy * k.air * k.lead),
       z: m.tall * k.high,
     };
     this.gone = this.t;
@@ -181,6 +189,9 @@ export class AirPractice extends PlaySim {
     m.stick = d < 0.15 ? [0, 0] : [(dx / d) * Math.min(1, need / m.top + 0.04), (dy / d) * Math.min(1, need / m.top + 0.04)];
     if (m.leap || m.down > 0) return;
     const low = b.aim.z < m.tall * 0.32;
+    // One he can't run to: he lays out for it.
+    const away = Math.hypot(b.aim.x - m.x, b.aim.y - m.y) - Math.hypot(m.vx, m.vy) * left;
+    if (!b.loose && b.aim.z < m.tall * 0.86 && left < 0.5 + this.err * 0.5 && away > 0.9) return void (away < 4 && leap(w, m, "dive"));
     if (low ? left < 0.24 + this.err * 0.4 && d < 3.4 && d > 0.5 : left < 0.36 + this.err && d < 2.4 && (b.loose || b.aim.z > m.tall * 0.86)) leap(w, m, low ? "dive" : "jump");
   }
   private runs(m: Man) {
