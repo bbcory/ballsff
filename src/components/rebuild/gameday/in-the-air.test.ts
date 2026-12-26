@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PULL } from "@/lib/rebuild/play/air";
 import { broughtIn, type Flying, from, handsTo, IN, later, letGo, type Man3, REACH, short } from "./in-the-air";
 
 const H = 2;
@@ -33,10 +34,10 @@ describe("hands that go to the ball", () => {
   });
   it("starts before the ball is there and never jumps to it", () => {
     let was = null as ReturnType<typeof handsTo>, k = 0, most = 0;
-    const ball: Flying = { at: [0, 2.6, -14], v: [0, 1.2, 18], falls: true };
-    for (let t = 0; t < 0.74; t += 1 / 60) {
+    const ball: Flying = { at: [0, 2.6, -14], v: [0, 3.5, 18], falls: true };
+    for (let t = 0; t < 0.76; t += 1 / 60) {
       const p = later(ball, t);
-      was = handsTo(man(), { at: p, v: [0, 1.2 - 10.7 * t, 18], falls: true }, was);
+      was = handsTo(man(), { at: p, v: [0, 3.5 - PULL * t, 18], falls: true }, was);
       const now = was?.k[0] ?? 0;
       most = Math.max(most, now - k);
       k = now;

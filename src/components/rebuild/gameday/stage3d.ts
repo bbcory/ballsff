@@ -27,6 +27,7 @@ import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM
 import { parkAfter, parkCatch, parkPass } from "./park-moves";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
 import { CLOSE, duelMoves, loads, missOf, OPENED, stanceOf, STILL } from "./duel-moves";
+import { Arm, type ToBall } from "./in-the-air";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
 import { has, likeOf, packsSoon, ready, want } from "@/components/rebuild/athlete/packs";
 import { LaneLight } from "./lane-light";
@@ -1793,7 +1794,13 @@ export class Rig {
     // (Also the frame after: he steps back on to the game's own ground.)
     ath.turning = !!own || this.wasOwn;
     this.wasOwn = !!own;
+    // Free football: how high the game has him just now (yards), and his trunk going after the ball with his arms.
+    const soles = ath.lift, tb = this.toBall;
+    if (this.up > 0) (ath.lift = soles + this.up / H), (ath.grounded = true);
+    const [lean, round] = tb ? tb.trunk : [0, 0], soon = 1 - Math.exp(-o.dt * 11);
+    if (tb || ath.tip[0] || ath.tip[1]) for (const [i, x] of [lean, round].entries()) ath.tip[i] = Math.abs(ath.tip[i]! - x) < 0.002 ? x : ath.tip[i]! + (x - ath.tip[i]!) * soon;
     ath.finish(d, o.dt, this.freshBody);
+    if (this.up > 0) (ath.lift = soles), (ath.grounded = false);
     const wasFresh = this.freshBody;
     this.freshBody = false;
     // The ball, and his hands on it. Tucked: along the inside of his forearm, against his ribs. Passing: between his
@@ -1880,8 +1887,9 @@ export class Rig {
       ath.palm(this.ballArm, this.hand);
       this.ballTurn.setFromUnitVectors(ZA, _b3.set(0, 0, 1).applyQuaternion(_bq));
     }
+    if (tb || this.arms[0].k || this.arms[1].k) this.goForIt(tb, R, o.dt);
     // (Not with his hands on the ball: they stay on it.)
-    const held2 = (i: 0 | 1) => wasFresh || !!g || !!tk || (o.hasBall && (passer || fling || giving || i === this.ballArm));
+    const held2 = (i: 0 | 1) => wasFresh || this.arms[i].k > 0.02 || !!g || !!tk || (o.hasBall && (passer || fling || giving || i === this.ballArm));
     if (arcadeFootball()) ath.steady(o.dt, !own ? 7.5 : /^(th|sw|cl|kk|rl)/.test(own.id) ? 17 : 12, [held2(0), held2(1)]);
     const e2 = 1 - Math.exp(-o.dt * 16);
     const has = carry || (!!own && o.hasBall);
@@ -1891,6 +1899,44 @@ export class Rig {
     }
   }
   private freshBody = true;
+  /** Free football (in-the-air.ts, air-men.ts): how high his feet are off the grass (yards), and where his hands go, set anew every frame by whoever has a say in it.
+   *  Null: his arms are the drawing's. */
+  up = 0;
+  toBall: ToBall | null = null;
+  /** His shoulders (left, right) and chest as they were drawn last (scene). */
+  joints(): { shoulders: [[number, number, number], [number, number, number]]; chest: [number, number, number] } {
+    const at = (b: number): [number, number, number] => (this.ath ? this.ath.bones[b]!.getWorldPosition(_b1) : _b1.copy(this.root.position).setY(0.8 * this.tall)).toArray() as [number, number, number];
+    return { shoulders: [at(BI.armp), at(BI.armn)], chest: at(BI.chest) };
+  }
+  private arms = [new Arm(), new Arm()] as const;
+  /** His hands to a point, laid over whatever he is doing, at the speed of an arm; and his eyes on it. */
+  private goForIt(to: ToBall | null, r: number, dt: number) {
+    const ath = this.ath!, H = this.tall;
+    if (to && to.eyes > 0.01) {
+      // (Neck and head share it, and no neck goes further than a neck.)
+      for (const [b, w] of [[BI.neck, 0.45], [BI.head, 1]] as const) {
+        const q = ath.bones[b]!;
+        q.getWorldPosition(_b1);
+        _b2.set(to.look[0], to.look[1], to.look[2]).sub(_b1).normalize();
+        q.getWorldQuaternion(_bq);
+        _b3.set(0, 0, 1).applyQuaternion(_bq);
+        _d3.setFromUnitVectors(_b3, _b2);
+        const a = 2 * Math.acos(Math.min(1, Math.abs(_d3.w)));
+        _d1.identity().slerp(_d3, Math.min(1, 0.7 / Math.max(a, 0.01)) * w * to.eyes);
+        q.parent!.getWorldQuaternion(_d2);
+        q.quaternion.premultiply(_d3.copy(_d2).invert().multiply(_d1).multiply(_d2));
+        q.updateWorldMatrix(false, true);
+      }
+    }
+    for (const s of [0, 1] as const) {
+      const sh = ath.bones[s ? BI.armn : BI.armp]!.getWorldPosition(_b1);
+      const go = this.arms[s].step(to ? [to.at[0] - sh.x, to.at[1] - sh.y, to.at[2] - sh.z] : null, to?.k[s] ?? 0, H, dt);
+      if (!go) continue;
+      _b2.set(go[0], go[1], go[2]).add(sh);
+      ath.stretch(s, _b3.copy(_b2), this.arms[s].k);
+      ath.hug(s, _b2, r, this.arms[s].k * (to?.palm ?? 0.3));
+    }
+  }
   /** What his hands are after this frame (scene), set by the stage: the runner he is chasing, the tackler he is holding off, a pass. */
   want: { kind: "one" | "both" | "stiff" | "wave" | "pads"; arm: 0 | 1; x: number; y: number; z: number; k: number } | null = null;
   private wantK = 0;

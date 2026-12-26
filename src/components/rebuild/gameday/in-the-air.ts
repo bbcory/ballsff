@@ -3,6 +3,8 @@
  * is what makes it a catch. Nothing here decides anything: it only looks at where the ball is and where it is going. World as the stage has it: x across, y up,
  * z towards the camera, yards; H = how tall he is.
  */
+import { PULL } from "@/lib/rebuild/play/air";
+
 export type V3 = readonly [number, number, number];
 export interface Flying {
   at: V3;
@@ -35,11 +37,10 @@ export const REACH = 0.4, BEHIND = 0.29;
 export const SOON = 0.26;
 /** Farther than this to one side of the middle of him, one hand goes alone (heights); it takes less to bring the second one back. */
 const ALONE = 0.3, TOGETHER = 0.22;
-const GRAVITY = 10.7;
 const smooth = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 
 /** Where the ball is in t seconds. */
-export const later = (b: Flying, t: number): V3 => [b.at[0] + b.v[0] * t, b.at[1] + b.v[1] * t - (b.falls ? 0.5 * GRAVITY * t * t : 0), b.at[2] + b.v[2] * t];
+export const later = (b: Flying, t: number): V3 => [b.at[0] + b.v[0] * t, b.at[1] + b.v[1] * t - (b.falls ? 0.5 * PULL * t * t : 0), b.at[2] + b.v[2] * t];
 
 /** Seen from between his shoulders: to his right, up, ahead (heights). */
 export function from(m: Man3, p: V3): { right: number; up: number; ahead: number } {
@@ -58,16 +59,18 @@ export function short(m: Man3, s: 0 | 1, p: V3): number {
 /** Where his hands go now. `was` = what they did the frame before (which hand he had chosen). Null: it is nowhere near him yet, or it is gone. */
 export function handsTo(m: Man3, b: Flying, was: Hands | null): Hands | null {
   // When it is in reach first, and where; if it never quite is, where it comes nearest: he tries.
-  let [best, when, near] = [Infinity, 0, false];
+  let [best, when, near, before] = [Infinity, 0, false, Infinity];
   for (let i = 0; i <= 15; i++) {
     const t = i * 0.03;
     const p = later(b, t);
     const moved: V3 = [p[0] - m.v[0] * t, p[1] - m.v[1] * t, p[2] - m.v[2] * t];
     const d = Math.min(short(m, 0, moved), short(m, 1, moved));
     if (d <= 0) {
-      [best, when, near] = [0, t, true];
+      // (Somewhere between the last look and this one: to the moment, or his arm goes in little steps.)
+      [best, when, near] = [0, i && before < Infinity ? t - 0.03 * (d / (d - before)) : t, true];
       break;
     }
+    before = d;
     if (d < best) [best, when] = [d, t];
   }
   // (Half an arm more than he has: beyond that he doesn't look foolish trying.)
@@ -91,3 +94,44 @@ export function broughtIn(met: V3, v: V3, chest: V3, t: number): V3 {
 }
 /** Not his: his hands close where it was and fall away. How firmly they are still there, `t` seconds after it went by. */
 export const letGo = (t: number) => 1 - smooth((t - 0.05) / 0.22);
+
+/** What a man's hands, trunk and eyes are after, this frame (Rig.toBall). */
+export interface ToBall {
+  /** The middle of the ball, where it is or will be when he has it. */
+  at: V3;
+  /** Each hand, left and right, 0 to 1; and how much the palm turns to that point. */
+  k: readonly [number, number];
+  palm: number;
+  /** His trunk helps: leaned to his right, turned to his left (radians). */
+  trunk: readonly [number, number];
+  /** What he looks at, and how much. */
+  look: V3;
+  eyes: number;
+}
+/** How far his trunk goes along with a reach: over to that side, and round when it is behind him. An arm by itself looks like a doll's. */
+export function helps(m: Man3, h: Hands): [number, number] {
+  const { right, up, ahead } = from(m, h.at), k = Math.max(...h.k), side = Math.sign(right);
+  const lean = Math.max(-0.42, Math.min(0.42, right * 0.75)) * (h.one === null ? 0.7 : 1);
+  // (The shoulder of that hand goes towards it: forward for one in front of him, back for one behind.)
+  const round = h.one === null ? 0 : side * Math.max(-0.65, Math.min(0.4, ahead * 1.6 - (ahead < 0.05 ? 0.12 : 0))) * (up > 0.3 && ahead > 0 ? 0.5 : 1);
+  return [lean * k, round * k];
+}
+
+/** The fastest a hand goes round its shoulder (heights a second), and how soon it has left what the drawing had it do. */
+const FAST = 6.2, INTO = 0.11, OUT = 0.2;
+/** One arm: it never whips to a ball. It sets off, goes there at the speed of an arm, and stays with it. */
+export class Arm {
+  k = 0;
+  private at: [number, number, number] | null = null;
+  /** `to` = from his shoulder to the ball (yards), `want` = how much of the arm it should have. Gives where the hand is sent now. */
+  step(to: V3 | null, want: number, H: number, dt: number): V3 | null {
+    this.k = Math.max(0, Math.min(1, this.k + Math.max(-dt / OUT, Math.min(dt / INTO, (to ? want : 0) - this.k))));
+    if (this.k <= 0.001) return (this.at = null);
+    if (to) {
+      if (!this.at) this.at = [...to];
+      const d = Math.hypot(to[0] - this.at[0], to[1] - this.at[1], to[2] - this.at[2]), most = FAST * H * dt, f = d > most ? most / d : 1;
+      for (const i of [0, 1, 2] as const) this.at[i] += (to[i] - this.at[i]) * f;
+    }
+    return this.at;
+  }
+}
