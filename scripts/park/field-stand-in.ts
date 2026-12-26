@@ -8,12 +8,18 @@ const q = new URLSearchParams(location.search);
 const place = q.get("place");
 const park = place ? await import("@/components/park/fields/field-scene") : null;
 if (park) await (await import("@/components/park/courts/kit")).letters();
-export const Arena = park
-  ? park.fieldArena(
-      real.Arena,
-      place as never,
-      { len: Number(q.get("len") ?? 100), wid: Number(q.get("wid") ?? 40) },
-      q.get("lite") === "1",
-      { fence: q.get("fence") !== "0", cars: q.get("cars") === "1" },
-    )
-  : real.Arena;
+const size = { len: Number(q.get("len") ?? 100), wid: Number(q.get("wid") ?? 40) };
+const pieces = { fence: q.get("fence") !== "0", cars: q.get("cars") === "1" };
+const lite = q.get("lite") === "1";
+// own=1: the place's own arena, with no stadium built behind it (only a place that lays its own ground: the Lot).
+// (Today's stadium module is still loaded by this page for the other case; a shipped Park screen would not load it.)
+export const Arena = !park
+  ? real.Arena
+  : q.get("own") === "1"
+    ? ((await import("@/components/park/fields/own-arena")).ownArena(
+        place as never,
+        size,
+        lite,
+        pieces,
+      ) as unknown as typeof real.Arena)
+    : park.fieldArena(real.Arena, place as never, size, lite, pieces);

@@ -544,7 +544,7 @@ function roof(g: THREE.Group, keep: Keep, t: { value: number }) {
   );
 }
 
-const LOOKS: Record<FieldId, Look> = {
+export const LOOKS: Record<FieldId, Look> = {
   lot: {
     grassA: "#2c2f48",
     grassB: "#272a42",

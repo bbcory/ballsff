@@ -284,3 +284,19 @@ line, four yards high; one car in each half by the fence on opposite sides (2.1 
 Numbers at 50 by 40 yards with fence and cars: whole frame, 22 men, 102 draws, 445k triangles. One plain picture:
 22 men 79 draws, 332k; **14 men 63 draws, 291k** (stadium with 22 men, same way: 73 draws, 297k). Under on both with
 Park's numbers. The back rows behind the end lines were thinned to get there.
+
+### The Lot's own arena (Dec 26)
+`ownArena(id, size, lite, pieces)` in `src/components/park/fields/own-arena.ts` gives a class with the same names and
+calls as `Arena` in arcade-stadium.ts, without building a stadium: only the play art, the rings under the men, sparks,
+dust and paper, the see-through for the man with the ball, the hour's light and finish, and the place. It never loads
+arcade-stadium.ts. It is only for a place that lays its own ground (the Lot today); the Sand and the Roof are still
+roughs on `fieldArena`, which builds the stadium and hides it.
+- Left out: stands, benches, boards, sky, searchlights, weather, goalposts, chain crew and officials (their groups are
+  handed over empty). Two small pieces of arcade-stadium.ts are copied because it does not export them: the finish
+  for an hour and the see-through shader. If those change there, they have to be changed here too.
+- A touchdown's paper comes from both fences where the ball was, not from a spot worked out for a 100-yard field.
+- On the bench: `own=1`. The picture is the same as before; counts are the same within a draw (the stadium was already
+  out of sight). What is saved is building it: making the arena and dressing it took 39 ms against 79 ms on this PC,
+  each measured once as a second build on a warm page, so only a rough guide.
+- Nothing shipped makes one yet: the Park football screen has to ask for it in place of `Arena` (stage3d.ts takes
+  whatever module it is given as "./arcade-stadium"; how a shipped screen hands it over is not built).
