@@ -2923,14 +2923,16 @@ export class Stage {
   private airMen = new Map<string, AirMan>();
   /** Tight feels: a contact settled at the last moment leaves no time for his hands to be there. The ball doesn't leap into them then: it goes the last bit of its way in the
    *  moment the men stand still, by the wall's clock. `by` = how far off it still was, `was` = where it was seen last and whose it was. */
-  private homing: { was: THREE.Vector3; held: string | null; by: THREE.Vector3; t: number; has: number; /** Where his hands had it. */ raw: THREE.Vector3 } | null = null;
+  private homing: { was: THREE.Vector3; held: string | null; by: THREE.Vector3; t: number; has: number; /** Where his hands had it. */ raw: THREE.Vector3; /** How far it went in the last picture it flew. */ way: THREE.Vector3 } | null = null;
   private homes(held: string | null, wall: number, man: { vx: number; vy: number } | undefined, dt: number) {
-    const p = this.ball.position, h = (this.homing ??= { was: p.clone(), held, by: new THREE.Vector3(), t: 9, has: 9, raw: p.clone() });
+    const p = this.ball.position, h = (this.homing ??= { was: p.clone(), held, by: new THREE.Vector3(), t: 9, has: 9, raw: p.clone(), way: new THREE.Vector3() });
     h.has = held && h.held === held ? h.has + wall : 0;
     // (Also from the one hand into the other, as both close on it: no quicker than hands go.)
     if (held && h.held === held && h.has < 0.6 && man) h.was.add(_b1.set(man.vx * dt, 0, -man.vy * dt)), h.raw.add(_b1);
     const over = held && h.held === held && h.has < 0.6 && h.raw.distanceTo(p) > 0.3;
     h.raw.copy(p);
+    // (As far on as it would have flown in this picture: caught clean it is in his hands at the touch, and only one that is late goes on from there.)
+    if (held && !h.held && h.way.length() < 1.5) h.was.add(h.way);
     if ((held && !h.held) || over) {
       h.by.copy(h.was).sub(p);
       // (Farther than any hand could be off: the picture was cut, that is no flight.)
@@ -2939,6 +2941,7 @@ export class Stage {
     h.held = held;
     const u = h.t / HOMES;
     if (held && u < 1) p.addScaledVector(h.by, 1 - u * u * (3 - 2 * u));
+    if (!held) h.way.copy(p).sub(h.was);
     h.was.copy(p);
   }
   private airBall = new AirBall();
