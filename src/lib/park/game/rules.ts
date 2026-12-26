@@ -190,7 +190,7 @@ export function parkAfter(sim: HoopSim, r: TripResult): boolean {
 /**
  * THE CHECK. After every basket the play stops: the basket has its moment, everybody walks to his spot (nobody is put anywhere),
  * the defender at the top gives the ball to the man he guards, and it is live. Loser's out: the team that was scored on has it.
- * About two seconds, never more than three (a third of a second more after a dunk); a tap from anybody skips the walk. No clock runs meanwhile, and the person on
+ * Under two seconds, never more than three (a third of a second more after a dunk); a tap from anybody skips the walk. No clock runs meanwhile, and the person on
  * defense is walked to his man like everybody else, so he starts on him.
  */
 export const CHECK = {
@@ -198,19 +198,21 @@ export const CHECK = {
   moment: 45,
   /** After a dunk: longer, and whoever dunked stays where he came down until then, so there is time to see it (both teams; a tap skips it). */
   dunk: 66,
-  walk: 108,
+  walk: 66,
   /** Steps more the walk may take when the two at the top are not there yet; the exchange is that much shorter. */
-  more: 12,
+  more: 60,
   /** Steps of the exchange at the top (the picture of it hangs on the event; the man up top holds the ball in the game throughout). */
-  give: 72,
+  give: 36,
+  /** And never shorter than this, however long the walk was. */
+  least: 30,
   /** Steps before it is live that the defender steps up to him. */
   close: 26,
   /** Feet between the man up top and his defender during the exchange. */
   apart: 6,
   /** How far from the top a man (and his defender) can be and still walk there in time, feet. */
-  reach: 14,
-  /** How fast they come back to their spots, feet a second: a walk, a jog for a man with a long way to go. */
-  pace: [8, 18],
+  reach: 6,
+  /** How fast they come back to their spots, feet a second: a jog, a run for a man with a long way to go. */
+  pace: [12, 24],
 } as const;
 export interface Check {
   /** Steps into it; the step the exchange began (−1 = still walking); the man at the top and his defender. */
@@ -346,9 +348,9 @@ export function parkCheck(sim: HoopSim) {
     // He has it.
     Object.assign(b, { state: "held", holder: gets.i, fl: null });
   }
-  if (gets && b.state === "held" && b.holder === gets.i && gets !== top && (far(top) < 7 || c.t > most - 24)) {
+  if (gets && b.state === "held" && b.holder === gets.i && gets !== top && (far(top) < 14 || c.t > most - 24)) {
     // Up to the man at the top, an ordinary pass.
-    Object.assign(b, { state: "pass", holder: -1, to: top.i, pt: 0, px: gets.x, py: gets.y, pz: 4.6, pT: Math.max(10, Math.round(Math.hypot(top.x - gets.x, top.y - gets.y) * 1.3)), pick: -1, lob: false });
+    Object.assign(b, { state: "pass", holder: -1, to: top.i, pt: 0, px: gets.x, py: gets.y, pz: 4.6, pT: Math.max(10, Math.round(Math.hypot(top.x - gets.x, top.y - gets.y) * 1)), pick: -1, lob: false });
     sim.arc!.eye = -1;
     sim.events.push({ k: "pass", n: sim.n, e: gets.i, to: top.i });
     c.gets = -1;
@@ -370,7 +372,7 @@ export function parkCheck(sim: HoopSim) {
   c.gets = -1;
   c.given = c.t;
   p.tops.set(top.i, (p.tops.get(top.i) ?? 0) + 1);
-  c.give = Math.min(CHECK.give, Math.max(CHECK.give - CHECK.more, most + CHECK.give - c.t));
+  c.give = Math.min(CHECK.give, Math.max(CHECK.least, most + CHECK.give - c.t));
   sim.events.push({ k: "check", n: sim.n, e: top.i, by: by && by.side !== top.side ? by.i : -1, T: c.give });
 }
 
