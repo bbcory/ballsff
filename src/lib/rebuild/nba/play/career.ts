@@ -34,6 +34,11 @@ export interface Fine {
 /** What Career adds to a player in a game. */
 export interface CareerExt {
   f: Fine;
+  /**
+   * Made in the builder where every rating is something he feels (ratings.ts). Somebody made before it spent nothing on ratings that did
+   * nothing, so for him they go on doing nothing, and he tires like an 80 at the worst.
+   */
+  feel?: true;
   /** Badges on for this game: id → rarity (1 Bronze … 5 Legend). Real players get theirs worked out from ratings. */
   b?: Record<string, number>;
   /** The heat-up ability he carries, if any. */

@@ -3677,6 +3677,8 @@ export class PlaySim {
         this.fire(d, "breakup");
         return this.finish({ ...base, kind: "inc", by: d.id, note: `Broken up by ${d.p.n}` });
       }
+      // (Arcade: a ball two yards from him that he only got a hand near was never his to drop.)
+      if (this.arc && dR > 1.9) return this.finish({ ...base, kind: "inc", note: air.y1 > r.y + 1 ? "Overthrown" : "Off target" });
       return this.finish({ ...base, kind: "inc", note: "Dropped" });
     }
     // Caught.
