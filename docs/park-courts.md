@@ -357,3 +357,17 @@ field; the boat is drawn in to a point at both ends with a pale rail and its kee
 Whole frame with 22 men: 99 draws, 419k triangles (7k more than before; about 266k with 14 men in one plain picture,
 worked out, not measured again). Seen: the short-field picture, from the side, the boat close up. Not seen: the
 touchdown picture, upright, lighter build, anything moving.
+
+### Answers you can't miss, and what was proved by looking (Dec 26)
+Watched as runs of frames, with the answers fired by hand on the bench (`place.event`, `arena.event`): not film.
+- On fire: the Roof and the Lot now wash the whole ground to embers, whatever is painted on it (a warm light on green
+  or wet tar hardly showed); their bulbs and lamps go further toward ember too. The Sand was already clear.
+- Touchdown on the Lot: every flood flares and the whole lot is gold while it lasts (`uTd` in its ground).
+- Big hit: the fence and net swing further (1.5 ft out and back) and shiver along their length, so it shows from in
+  front and not only from the end. Proved on the Sand's net; on the Roof and the Lot the crowd's start is plain and the
+  fence's own movement is slight in a still.
+- The touchdown's paper works on a 50-yard field: it goes up from both sides at the depth he scored and falls there.
+- The sea has a swell now, long bands coming in along the shore, besides the foam at the edge and the specks.
+- Old Gym: the board throws no shadow (its four struts lay on the floor as a scribble); the rim still does.
+- `own-arena.ts` takes the stadium's two fixes for men who went dotted in a tackle (a body kept from the last down
+  keeps its mark; `watch(..., also)` keeps the other men of the hit solid).
