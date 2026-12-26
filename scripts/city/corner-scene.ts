@@ -311,7 +311,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   fence([cx1, 0.5, cz0], [cx0, 0.5, cz0]);
   F.wall([cx0 - 0.1, 7.4, -62], [cx0 - 0.1, 7.4, -46], 2.6, L.banner, { cell: 5, sway: [0.03, 0.03] });
   const hoop = (z: number, face: number) => {
-    const mx = 38;
+    const mx = 33;
     tube(mx, z - face * 3.2, 0, 11.6, 0.3, 0.24, steel);
     bar([mx, 11.4, z - face * 3.2], [mx, 11.4, z - face * 0.2], 0.16, steel);
     const [l, r]: [V3, V3] = face > 0 ? [[mx - 3, 9.6, z], [mx + 3, 9.6, z]] : [[mx + 3, 9.6, z], [mx - 3, 9.6, z]];
@@ -323,7 +323,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   };
   hoop(cz0 + 5, 1);
   hoop(cz1 - 5, -1);
-  ball(36.5, 14.2, cz0 + 12, 0.4, col("#d9722e"), {}, 1);
+  ball(32.4, 13.6, cz0 + 7.5, 0.4, col("#d9722e"), {}, 1);
   for (const [x, z] of [[cx0, cz1], [cx0, cz0]] as const) {
     tube(x, z, 0.5, 26, 0.3, 0.2, steel);
     box(x - 0.2, x + 2.4, 25, 26.2, z - 1.3, z + 1.3, col("#3a3f48"));
@@ -487,9 +487,9 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   casters.push({ box: { x0: -17.9, x1: -17.2, z0: -34.2, z1: -31.6 }, h: 2.2, y0: 0.8, a: 0.8 });
   // The game: six on the court, two waiting on the bench.
   const game: Person[] = [];
-  const mx = 38;
+  const mx = 33;
   const TEAMS = [col("#f08a2c"), col("#f4f4f0")];
-  [[-3, cz0 + 13, 0.3, 0], [4, cz0 + 16, -0.5, 1], [-11, cz0 + 21, 0.9, 1], [9, cz0 + 25, -0.9, 0], [-1, cz0 + 28, 0.1, 1], [13, cz0 + 12, -1.2, 0]].forEach(([dx, z, turn, team], i) => {
+  [[-1, cz0 + 8, 0.3, 0], [2, cz0 + 10, -0.5, 1], [-2.5, cz0 + 13, 0.9, 1], [3.5, cz0 + 14, -0.9, 0], [0.5, cz0 + 17, 0.1, 1], [5, cz0 + 9, -1.2, 0]].forEach(([dx, z, turn, team], i) => {
     game.push({ x: mx + dx!, y: 0, z: z!, turn: Math.PI + turn!, shirt: TEAMS[team!]!, legs: col(team ? "#27324f" : "#20242c"), k: 0.7 + (i % 3) * 0.15, pose: 0, size: 1.04 + (i % 3) * 0.04 });
     casters.push({ pole: [mx + dx!, z!], h: 6, r: 0.8 });
   });

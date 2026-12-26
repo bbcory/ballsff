@@ -418,7 +418,7 @@ export function ground(p: GroundPlan, l: GroundLight, keep: Keep, aniso: number)
         vec3 V = normalize(cameraPosition - vW);
         float glare = pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), sun), 0.0), 9.0);
         vec3 day = c * (dayAmb + sunC * sun.y * (1.0 - sh * 0.93)) + sunC * glare * (0.16 * road + 0.07 * (1.0 - road)) * (1.0 - sh) * (0.55 + g2 * 0.9);
-        vec3 pools = lt.rgb * lt.rgb * 3.0;
+        vec3 pools = lt.rgb * lt.rgb * 1.9;
         float sheenN = pow(max(dot(reflect(-V, vec3(0.0, 1.0, 0.0)), moon), 0.0), 20.0);
         vec3 night = c * (nightAmb + pools + moonC * moon.y) + pools * 0.035 * (0.4 + g2) + moonC * sheenN * 0.2 * road;
         vec3 col = mix(day, night, n) * vSide;
@@ -458,7 +458,7 @@ export function sea(o: { n: { value: number }; t: { value: number }; sun: THREE.
         vec3 N = normalize(vec3(s.x, 1.0, s.y));
         vec3 R = reflect(-V, N);
         vec3 orb = normalize(mix(sun, moon, n));
-        vec3 orbC = mix(sunC, moonC * 5.0, n);
+        vec3 orbC = mix(sunC, moonC * 1.5, n);
         float a = max(dot(R, orb), 0.0);
         float path = pow(a, 260.0) * 5.0 + pow(a, 34.0) * 0.5;
         float far = 1.0 - exp(-d * 0.0011);
