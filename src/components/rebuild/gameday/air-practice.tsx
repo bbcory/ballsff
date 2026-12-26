@@ -88,7 +88,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone" }: {
   }, [mode, next]);
 
   useEffect(() => {
-    let dead = false, raf = 0, stage: Stage | null = null, back: (() => void) | null = null, last = performance.now(), clock = 0, acc = 0, fresh = true, told: AirPractice | null = null, wait = 0;
+    let dead = false, raf = 0, stage: Stage | null = null, back: (() => void) | null = null, last = performance.now(), clock = 0, acc = 0, fresh = true, told: AirPractice | null = null, lined: AirPractice | null = null, wait = 0;
     let tail: [number, number][] = [];
     const size = () => {
       const el = box.current, g = gl.current, o = over.current;
@@ -115,7 +115,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone" }: {
         clock += dt;
         acc += dt;
         // A breath before he goes: where the man is, where the passer is.
-        wait = told === s || s.phase !== "pre" ? wait : 0;
+        if (lined !== s) [lined, wait] = [s, 0];
         if (s.phase === "pre" && (wait += dt) > 0.55) s.snap();
         for (; acc >= 1 / 60; acc -= 1 / 60) {
           const k = keys.current, x = (k.has("d") ? 1 : 0) - (k.has("a") ? 1 : 0), y = (k.has("w") ? 1 : 0) - (k.has("s") ? 1 : 0);
