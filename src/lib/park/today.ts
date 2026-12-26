@@ -16,10 +16,10 @@ export const TODAY: { on: boolean; readonly zone: string; readonly share: number
   goes: 20,
   known: 8,
   /**
-   * What somebody new scores, lowest to highest: counted, a beginner's thumb over 600 goes with the rules of Dec 26, 2026. To be counted again when
-   * touchdowns get harder. (A person's very first goes may be worse than that thumb's, which has no first time.)
+   * What somebody new scores, lowest to highest: counted, a beginner's thumb over 600 goes in "quick" (B), the duel of 2e649786c, Dec 26, 2026. ("Instant":
+   * 1 1 2 4 5 6 7 10, which makes the same first number.) A person's very first goes may be worse than that thumb's, which has no first time.
    */
-  fresh: [1, 2, 3, 4, 6, 6, 7, 10],
+  fresh: [1, 2, 3, 3, 5, 6, 7, 10],
 };
 
 /** Which day it is there, as a number that goes up by one at midnight. */
