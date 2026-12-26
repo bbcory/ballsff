@@ -3243,7 +3243,7 @@ export class Rig {
     }
     if (mood && !b!.went && !this.rimHold && b!.t < 0.7 && !cx.has && this.going < 7) {
       b!.went = true;
-      const m = b!.st?.startsWith("e_") ? (b!.st as Move) : arcadeMoves() && b!.st !== "own" && (mood === "cheer" || mood === "three" || mood === "slam") ? this.pick(mood, id, b!.n) : emoteOf(mood, b!.st === "own", b!.n, id, arcadeMoves());
+      const m = b!.st?.startsWith("e_") ? ready<Move>(b!.st, "nba") : arcadeMoves() && b!.st !== "own" && (mood === "cheer" || mood === "three" || mood === "slam") ? this.pick(mood, id, b!.n) : emoteOf(mood, b!.st === "own", b!.n, id, arcadeMoves());
       ath.play(m, (infoOf(m).n - 1) / 30 / 1.12, { in: 0.2, out: 0.3, top: true, mirror: !this.righty && !(m in DUO) });
       return true;
     }
@@ -3496,19 +3496,7 @@ export class Rig {
         off.divideScalar(d).add(_bn.copy(this.root.position).setY(cx.shown.y).sub(cx.shown).normalize().multiplyScalar(0.8)).normalize();
         ath.stretch(i, _bp2.copy(cx.shown).addScaledVector(off, keep), 1);
       }
-      const off = ath.palm(i, _bp1).sub(cx.shown);
-      const d = off.length();
-      // (The nearer the more, and it takes him a few frames: a hand swung past it isn't thrown a foot aside from one frame to the next.)
-      const want = d > 1e-3 ? smooth((1 - d) / 0.42) : 0;
-      this.offK[i] = lerp(this.offK[i]!, want, 1 - Math.exp(-dt * (want > this.offK[i]! ? 24 : 16)));
-      if (this.offK[i]! < 0.03 || d < 1e-3) continue;
-      // (Back toward himself more than straight off it: his arm bends, it doesn't fold round.)
-      off.divideScalar(d).add(_bn.copy(this.root.position).setY(cx.shown.y).sub(cx.shown).normalize().multiplyScalar(0.8)).normalize();
-      ath.stretch(i, _bp2.copy(cx.shown).addScaledVector(off, Math.max(1, d)), this.offK[i]!);
-    }
   }
-  /** How far each hand has been kept off it. */
-  private readonly offK = [0, 0];
   /** How much each hand has come to the ball, and how far the ball has come to them. */
   private onBallK = [0, 0];
   private ballK = 0;

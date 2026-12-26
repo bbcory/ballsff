@@ -1463,7 +1463,7 @@ export class Court3D {
 
   /** The building and the players answer: boards, crowd, a fist pump, hands on heads. */
   private react(sim: HoopSim, ev: Ev) {
-    const lit = arcadeMoves() ? litBy(ev, sim.ents) : undefined;
+    const lit = arcadeMoves() ? litBy(ev, sim.ents, (id) => has(id, "nba")) : undefined;
     if (lit) this.comes = { i: (ev as { e: number }).e, id: lit, n: ev.n, at: -1, seen: 0 };
     const a = this.arena;
     // The crowd is the home team's (team 0 in a game, the offense on the practice floor).
