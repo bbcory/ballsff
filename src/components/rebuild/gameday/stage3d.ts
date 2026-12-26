@@ -1959,7 +1959,7 @@ export class Rig {
     this.ballArm = s;
   }
   /** Which foot is down: 1 the left, 2 the right, 3 both, 0 none. */
-  feet() {
+  footing() {
     return this.ath?.feet ?? 0;
   }
   /** The middle of a ball in his hands as they are drawn: between his palms, or on the one that has it. */

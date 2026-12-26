@@ -26,7 +26,7 @@ export interface Shown {
   /** Where in a held move he is (0 to 1). */
   seek?(u: number): void;
   /** Which foot is down: 1 the left, 2 the right, 3 both, 0 none. */
-  feet?(): number;
+  footing?(): number;
   /** Which arm he has it in from now on (0 left, 1 right). */
   tuck?(s: 0 | 1): void;
   /** Out of whatever he is doing, on his way again. */
