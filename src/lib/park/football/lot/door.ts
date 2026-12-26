@@ -92,6 +92,8 @@ export interface LotSave {
   mine: boolean;
   /** What seat 1 last chose for who throws. */
   mine1?: boolean;
+  /** Who is sat in each seat (without it: seat 0 is, seat 1 isn't). */
+  on?: [boolean, boolean];
 }
 
 /** What a seat can do, by the door's own names for it. */
@@ -129,6 +131,7 @@ export class LotDoor {
     [this.auto, this.hand] = this.away();
     this.picks = makeRng(mixSeed(seed, `picks${this.game.g.snaps}`));
     if (from) [this.throws[0], this.throws[1]] = [from.mine, from.mine1 ?? true];
+    if (from?.on) this.on = [from.on[0], from.on[1] && !!this.game.other];
     this.enter(this.game.over ? "over" : this.game.choosing || this.game.choosing1 ? "try" : "call");
   }
   static load(save: LotSave, me?: Player, other?: Player): LotDoor {
@@ -360,7 +363,7 @@ export class LotDoor {
   }
   /** The game as it stands between downs (asked in the middle of one, it is the game as that down began: the down is played again). */
   save(): LotSave {
-    return { v: 1, game: this.game.keep(), stage: this.stage === "try" ? "try" : this.stage === "over" ? "over" : "call", mine: this.throws[0], mine1: this.throws[1] };
+    return { v: 1, game: this.game.keep(), stage: this.stage === "try" ? "try" : this.stage === "over" ? "over" : "call", mine: this.throws[0], mine1: this.throws[1], on: [this.on[0], this.on[1]] };
   }
   /** Who won (0: seat 0's team), or null while it is being played. */
   over(): 0 | 1 | null {

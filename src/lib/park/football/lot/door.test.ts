@@ -99,7 +99,8 @@ describe("park football, the front door without a screen", () => {
     while (!a.top) a.step();
     const b = LotDoor.load(JSON.parse(JSON.stringify(a.save())) as LotSave, undefined, guest());
     b.at = a.at;
-    b.seat(1, true);
+    // (Who is seated comes with the save, and the save of the loaded door reads the same, letter for letter.)
+    expect(JSON.stringify(b.save())).toBe(JSON.stringify(a.save()));
     // The same thumbs, stamped a few steps ahead, given to both; the far phone runs twenty steps behind.
     const thumbs: [number, number, Parameters<LotDoor["stamp"]>[2], ...unknown[]][] = [];
     const pics: string[] = [];
