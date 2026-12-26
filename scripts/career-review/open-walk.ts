@@ -105,6 +105,13 @@ await p.shot("3-physical");
 await p.go();
 console.log("height", await slide("Height", sport === "nba" ? 78 : 76), "weight", await slide("Weight", sport === "nba" ? 214 : 222));
 await p.shot("4-size", 1200);
+// How much of him changes with his size: the smallest and the largest his position can be.
+for (const [n, e] of [["small", "min"], ["large", "max"]] as const) {
+  for (const l of ["Height", "Weight"]) await p.js(`(() => { const e = [...document.querySelectorAll('input[type=range]')].find((x) => (x.closest('label')?.textContent || '').startsWith("${l}")); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, e.${e}); e.dispatchEvent(new Event('input', { bubbles: true })); })()`), await Bun.sleep(150);
+  await p.shot(`4-size-${n}`, 1600);
+}
+await slide("Height", sport === "nba" ? 78 : 76);
+await slide("Weight", sport === "nba" ? 214 : 222);
 await p.go();
 await p.shot("5-ratings", 900);
 const want = sport === "nba" ? { "Three-point": 93, "Mid-range": 88, "Free throw": 88, "Driving dunk": 90, "Driving lay-up": 84, "Close shot": 72, Vertical: 90, "Speed:": 88, Acceleration: 86, "Ball handle": 80, "Speed with ball": 78, "Perimeter defense": 74, Stamina: 80, Strength: 62, "Pass accuracy": 66, Vision: 66, "Defensive rebound": 60 } : { Speed: 91, Acceleration: 90, "Route running": 90, "Contested catch": 93, Catching: 86, Release: 84, Agility: 82, Strength: 74, Awareness: 72, "After the catch": 72, Elusiveness: 66 };
@@ -115,6 +122,8 @@ await p.go();
 await p.shot("7-moves");
 await p.go();
 await p.shot("8-takeovers");
+await p.go();
+await p.shot("8-compare", 1500);
 await p.go();
 await p.shot("9-done", 1200);
 await p.go();

@@ -4423,6 +4423,25 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .cr-op-quick b { color: var(--foreground); }
 .cr-op-jump button.cr-op-style { grid-template-columns: 3.4rem 1fr; }
 .cr-op-style .cr-pie { grid-row: 1 / 3; width: 3.4rem; }
+.cr-op-did { display: grid; flex: none; gap: .1rem; padding: .5rem .8rem; border-radius: 1rem; background: color-mix(in oklab, var(--primary) 16%, var(--background)); }
+.cr-op-did p, .cr-op-diff p { display: flex; align-items: baseline; gap: .5rem; font-size: .9375rem; font-variant-numeric: tabular-nums; }
+.cr-op-did p span:first-child, .cr-op-diff p span:first-child { min-width: 0; flex: 1; }
+.cr-op-did p span + span, .cr-op-diff p span + span, .cr-op-did small { color: var(--muted-foreground); }
+.cr-op-did small { font-size: .8125rem; }
+.cr-op-did b, .cr-op-diff b { color: var(--destructive); }
+.cr-op-did b::before, .cr-op-diff b::before { content: "\2192"; margin-right: .4rem; font-weight: 400; color: var(--muted-foreground); }
+.cr-op-did b[data-good], .cr-op-diff b[data-good] { color: var(--success); }
+.cr-op-diff { padding: .8rem .9rem; border-radius: 1rem; background: color-mix(in oklab, var(--foreground) 6%, transparent); }
+.cr-op-pair { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: 0; }
+.cr-op-card { position: relative; display: flex; min-height: 0; flex-direction: column; overflow: hidden; padding: .7rem .8rem; border-radius: 1.2rem; background: color-mix(in oklab, var(--foreground) 6%, transparent); }
+.cr-op-card[data-me] { box-shadow: inset 0 0 0 2px var(--primary); }
+.cr-op-card small { font-size: .8125rem; color: var(--muted-foreground); }
+.cr-op-card p { display: flex; align-items: center; justify-content: space-between; }
+.cr-op-card p b { font-family: var(--font-display); font-size: 2.8rem; font-weight: 400; line-height: 1; }
+.cr-op-card .cr-pie { width: 2.8rem; }
+.cr-mk[data-at="compare"] .cr-mk-stand { max-height: 24rem; }
+.cr-op-card-man { min-height: 0; flex: 1; margin: 0 -.8rem; }
+.cr-op-card h3 { font-family: var(--font-display); font-size: 1.25rem; font-weight: 400; line-height: .95; text-wrap: balance; }
 .cr-op-pie .cr-pie { position: absolute; inset: .3rem 0; width: auto; height: calc(100% - .6rem); max-height: 15rem; margin: auto; aspect-ratio: 1; }
 .cr-op-slices { display: grid; gap: .3rem; }
 .cr-op-slices li { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; gap: .35rem; }

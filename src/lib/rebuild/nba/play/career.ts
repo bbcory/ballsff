@@ -42,6 +42,8 @@ export interface CareerExt {
   kind?: string;
   /** One without an effect of its own: what it adds to each badge's number while it's lit. */
   hot?: Record<string, number>;
+  /** His second takeover, if he has one. The two take turns on one meter: when one goes out, they change places. */
+  also?: { sig: string; kind: string; hot?: Record<string, number> };
   /** His always-on abilities: what they add to each badge's number, and which ability that came from (for the call-out). */
   two?: { add: Record<string, number>; from: Record<string, string> };
   /** Chosen animation set by slot. Looks only, except where a set's notes say so (release speed). */

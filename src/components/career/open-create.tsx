@@ -4,22 +4,22 @@
  * Not in the app yet (open-maker.tsx says when).
  */
 import { useEffect, useMemo, useState } from "react";
-import { CAREER_POSITIONS, nextDraft, startYear, type Build, type CareerPos, type CareerSave, type CareerSport } from "@/lib/career/contract";
+import { CAREER_POSITIONS, nextDraft, startYear, type Build, type CareerLook, type CareerPos, type CareerSave, type CareerSport } from "@/lib/career/contract";
 import { newCareer, newSeed, type Kit } from "@/lib/career/core";
 import { blankBuild } from "@/lib/career/math";
-import { openBody, openSpent, scratch, takeovers, twoOf } from "@/lib/career/open";
+import { openBody, openSpent, rolesOf, scratch, spendFor, takeovers, twoOf } from "@/lib/career/open";
 import { moveSlots } from "@/lib/career/open-view";
 import { pieOf } from "@/lib/career/pie";
 import { Page } from "@/components/rebuild/app/frame";
 import { haptic } from "@/lib/haptics";
 import { LookEditor, randomLook } from "./look-editor";
 import { NameStep, newWho } from "./name-step";
-import { DoneStep, MovesStep, NextButton, PieStep, PositionStep, RatingsStep, SizeStep, TakeoverStep } from "./open-maker";
+import { CompareStep, Did, DoneStep, MovesStep, NextButton, PieStep, PositionStep, RatingsStep, SizeStep, TakeoverStep } from "./open-maker";
 
-export const OPEN_STEPS = ["pos", "skill", "body", "size", "ratings", "moves", "take", "done", "look", "name"] as const;
+export const OPEN_STEPS = ["pos", "skill", "body", "size", "ratings", "moves", "take", "compare", "done", "look", "name"] as const;
 export type OpenStep = (typeof OPEN_STEPS)[number];
-const TITLE: Record<OpenStep, string> = { pos: "Position", skill: "Skill pie", body: "Physical pie", size: "Size", ratings: "Ratings", moves: "Moves", take: "Takeovers", done: "Your player", look: "Your look", name: "Your name" };
-const NEXT: Record<OpenStep, string> = { pos: "Next: his skills", skill: "Next: his body", body: "Next: his size", size: "Next: his ratings", ratings: "Next: his moves", moves: "Next: his takeovers", take: "Next: see him finished", done: "That's him", look: "Next: his name", name: "Start senior year" };
+const TITLE: Record<OpenStep, string> = { pos: "Position", skill: "Skill pie", body: "Physical pie", size: "Size", ratings: "Ratings", moves: "Moves", take: "Takeovers", compare: "Compare", done: "Your player", look: "Your look", name: "Your name" };
+const NEXT: Record<OpenStep, string> = { pos: "Next: his skills", skill: "Next: his body", body: "Next: his size", size: "Next: his ratings", ratings: "Next: his moves", moves: "Next: his takeovers", take: "Next: compare him", compare: "Keep this one", done: "That's him", look: "Next: his name", name: "Start senior year" };
 const COLORS = { c: "#22201d", c2: "#d9b45b", word: "CAREER" };
 
 export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Kit; sport: CareerSport; slot: number; onBack: () => void; onDone: (s: CareerSave) => void; /** The walk-through starts at this position. */ from?: CareerPos }) {
@@ -34,10 +34,13 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   const [past, setPast] = useState<Build[]>(() => [fresh(from ?? CAREER_POSITIONS[sport].find((p) => kit.engine.tables[p])!)]);
   const build = past.at(-1)!;
   const t = kit.engine.tables[build.pos]!;
-  const [look, setLook] = useState(randomLook);
+  // (His own body type is his to pick later: until then nothing hides what his size does.)
+  const [look, setLook] = useState<CareerLook>(() => ({ ...randomLook(), frame: "natural", flesh: {}, shape: {} }));
   const [gear, setGear] = useState<Record<string, Record<string, string>>>({ home: {} });
   const [moves, setMoves] = useState<Record<string, string>>({});
   const [two, setTwo] = useState<string[]>([]);
+  /** The style he started from, if he did. */
+  const [base, setBase] = useState<Build | null>(null);
   const [who, setWho] = useState(() => newWho(sport));
   const [origin, setOrigin] = useState(kit.world.origins[0]!.id);
   const [err, setErr] = useState<string | null>(null);
@@ -63,6 +66,13 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
       setErr(e instanceof Error ? e.message : "That didn't work. Try again.");
     }
   };
+  /** The build before the last change, when that was one rating: what it did can be said. */
+  const was = past.at(-2);
+  const last = was && moved(was, build);
+  const single = last && last in build.ceil ? last : null;
+  // Who to compare him with: where he started, and somebody his size with no strong side.
+  const even = useMemo(() => (step === "compare" ? spendFor(t, scratch(t, build.body, pieOf(t, t.pies.sets.skill.at(-1)!, t.pies.sets.body.at(-1)!)), rolesOf(t)[0]!) : null), [step, t, build.body]);
+  const others = [...(base && base !== build ? [{ name: "Where he started", build: base }] : []), ...(even ? [{ name: "An even player", build: even }] : [])];
   const named = who.first.trim() && who.last.trim() && who.num !== "" && who.town.trim();
   const button = <NextButton onClick={next}>{NEXT[step]}</NextButton>;
   const props = { table: t, engine: kit.engine, sport, build, who: man, colors: COLORS, onBuild: set, foot: button };
@@ -103,17 +113,18 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
           build={build}
           who={man}
           colors={COLORS}
-          onPos={(p) => p !== build.pos && (setMoves({}), setTwo([]), setPast([fresh(p, build.body.hand)]))}
+          onPos={(p) => p !== build.pos && (setMoves({}), setTwo([]), setBase(null), setPast([fresh(p, build.body.hand)]))}
           onHand={(hand) => setPast([...past.slice(0, -1), openSpent(t, build.ceil, build.pie) ? openBody(t, build, { ...build.body, hand }) : { ...build, body: { ...build.body, hand } }])}
-          onStyle={(b) => (setMoves({}), setTwo([]), setPast([b]), go("done"))}
+          onStyle={(b) => (setMoves({}), setTwo([]), setBase(b), setPast([b]), go("done"))}
           foot={button}
         />
       )}
       {(step === "skill" || step === "body") && <PieStep key={step} {...props} kind={step} />}
       {step === "size" && <SizeStep {...props} />}
-      {step === "ratings" && <RatingsStep {...props} />}
+      {step === "ratings" && <RatingsStep {...props} said={was && single && <Did table={t} was={was} now={build} k={single} />} />}
       {step === "moves" && <MovesStep {...props} picked={moves} onPick={(s, id) => setMoves({ ...moves, [s]: id })} />}
       {step === "take" && <TakeoverStep {...props} picked={two} onPick={setTwo} />}
+      {step === "compare" && <CompareStep {...props} others={others} />}
       {step === "done" && (
         <DoneStep
           {...props}

@@ -183,7 +183,13 @@ export class CareerSession {
   /** Badge effects for everyone who can be on the field: his own equipped badges, and real players' best five. */
   private perks: Record<string, Partial<Record<string, number>>> = {};
   /** His signature ability: how full the meter is (0…1) and how many snaps of heat are left. */
-  readonly sig: ReturnType<typeof signatureOf>;
+  /** His one or two takeovers. One meter, one button: they take turns, the first one first. */
+  private readonly sigs: NonNullable<ReturnType<typeof signatureOf>>[];
+  private turn = 0;
+  /** The one that is on, or that fills now. */
+  get sig(): NonNullable<ReturnType<typeof signatureOf>> | null {
+    return this.sigs[this.turn % Math.max(1, this.sigs.length)] ?? null;
+  }
   heat = 0;
   hotLeft = 0;
   private beat: Beat | null = null;
@@ -215,7 +221,7 @@ export class CareerSession {
     this.rng = makeRng(mixSeed(ask.seed, "career-coach"));
     for (const p of [...(ask.us.roster as Player[]), ...(ask.them.roster as Player[])]) if (ask.level === "pro" && p.id !== this.me.id && p.ovr >= 74) this.perks[p.id] = perksOfReal(p);
     this.perks[this.me.id] = perksOf(ask.player);
-    this.sig = signatureOf(ask.player);
+    this.sigs = [signatureOf(ask.player), signatureOf(ask.player, "also")].filter((x): x is NonNullable<typeof x> => !!x);
     this.budget = 4 + (mixSeed(ask.seed, "moments") % 3);
     if (opts.rotate) this.rota = new Rotation(this.pos, clamp(ask.role.share, 0, 1), mixSeed(ask.seed, "rotation"), ask.trust);
     const [home, away] = this.side === 0 ? [this.mine.inn, this.them] : [this.them, this.mine.inn];
@@ -461,7 +467,10 @@ export class CareerSession {
     if (this.job === "skill") this.ear = clamp(this.ear * 0.97 + report.ear, -25, 25);
     // The signature ability charges from his good plays, burns for a few snaps, then starts again from empty.
     if (this.sig) {
-      if (this.hotLeft > 0) this.hotLeft--;
+      if (this.hotLeft > 0) {
+        // It is over: the other one is next.
+        if (--this.hotLeft === 0) this.turn++;
+      }
       else {
         // A good play of his own kind (the slice the ability comes from) counts for more, any other for a little less.
         const mine = !this.sig.own || Object.keys(report.feats).some((k) => this.sig!.own!.has(k));
@@ -577,7 +586,7 @@ export class CareerSession {
     for (const r of this.reports) for (const k of r.perks) {
       // A badge he wears, or the always-on ability it came from (filed by its name).
       const b = badgeOfPerk(k, this.pos, worn);
-      const id = b && worn.includes(b) ? b : (from[k] ?? (this.sig?.hot?.[k] ? this.sig.name : b));
+      const id = b && worn.includes(b) ? b : (from[k] ?? (this.sigs.find((x) => x.hot?.[k])?.name ?? b));
       if (id) fired[id] = (fired[id] ?? 0) + 1;
     }
     // Wear: every snap costs a little, every hit more.

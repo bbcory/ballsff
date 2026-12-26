@@ -10,6 +10,7 @@ import { push } from "@/lib/career/build";
 import { maxPoints } from "@/lib/career/badge-points";
 import { pieOf, ranked } from "@/lib/career/pie";
 import { BOTTOM, limitsMoved, openBest, openBody, openLeft, openMax, openOverall, openPie, openSet, openStyles, pieFrom, skillsOf, sliceFactor, takeovers, twoOf, type Open } from "@/lib/career/open";
+import { changes, measured, type Change } from "@/lib/career/felt";
 import { openName } from "@/lib/career/open-names";
 import { doesWhat, gemsOf, marksOf, moveSlots, nextMark, nextPrice } from "@/lib/career/open-view";
 import { feet, POS_LONG } from "@/lib/career/stats";
@@ -34,13 +35,13 @@ const color = (i: number) => `var(--pie-${i + 1})`;
 const low = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 /** Him, his number and his name. The number and the name come from what he has bought so far. */
-export function Him({ table: t, build: b, who, colors, turn = 0, plain, children }: { table: BuilderTable; build: Build; who: Look; colors: Colors; turn?: number; /** Before anything is bought: only him. */ plain?: boolean; children?: ReactNode }) {
+export function Him({ table: t, build: b, who, colors, turn = 0, plain, stage, children }: { table: BuilderTable; build: Build; who: Look; colors: Colors; turn?: number; /** Before anything is bought: only him. */ plain?: boolean; /** His size is what is being chosen: it has to show. */ stage?: number; children?: ReactNode }) {
   const ovr = openOverall(t, b.ceil);
   const best = useMemo(() => Math.max(ovr, openBest(t, b.body, b.cap, b.pie)), [t, b.body, b.cap, b.pie, ovr]);
   const { name } = openName(t, b);
   return (
     <div className="cr-mk-stand">
-      <Figure player={who} colors={colors} turn={turn} className="cr-mk-man" />
+      <Figure player={who} colors={colors} turn={turn} {...(stage ? { stage } : {})} className="cr-mk-man" />
       {!plain && (
         <div className="cr-mk-who">
           <p aria-label={`${ovr} overall when he's grown. The best he can be is ${best}.`}>
@@ -202,7 +203,7 @@ export function SizeStep({ table: t, sport, build: b, who, colors, onBuild, foot
   );
   const say = TRADE[sport];
   return (
-    <Step at="size" tall why="His size is the only thing that limits a rating." him={<Him table={t} build={b} who={who} colors={colors} turn={turn} plain />} foot={foot}>
+    <Step at="size" tall why="His size is the only thing that limits a rating." him={<Him table={t} build={b} who={who} colors={colors} turn={turn} stage={t.height[1]} plain />} foot={foot}>
       {bar("Height", say.ht, b.body.ht, t.height, from.ht, feet(b.body.ht), 1, (ht) => set(grow(ht)))}
       {bar("Weight", say.wt, b.body.wt, [wl, wh], from.wt, `${b.body.wt} lb`, 1, (wt) => set({ wt }))}
       {bar(sport === "nba" ? "Wingspan" : "Arms", say.arm, b.body.arm, [al, ah], from.arm, sport === "nba" ? feet(b.body.arm) : `${b.body.arm}"`, sport === "nba" ? 1 : 0.5, (arm) => set({ arm }))}
@@ -405,6 +406,89 @@ export function PieStep({ table: t, engine, build: b, onBuild, kind, foot }: Ste
               );
             })}
           </div>
+        </div>
+      </div>
+      <div className="cr-mk-foot">{foot}</div>
+    </div>
+  );
+}
+
+/** What the last change did, in things he'd notice, counted in played games. */
+export function Did({ table: t, was, now, k }: { table: BuilderTable; was: Build; now: Build; /** The rating that moved. */ k: string }) {
+  const rows = changes(t, was, now).slice(0, 2);
+  const [a, b] = [was.ceil[k] ?? 0, now.ceil[k] ?? 0];
+  if (a === b || !measured(t)) return null;
+  return (
+    <div className="cr-op-did" aria-live="polite">
+      {rows.length ? rows.map((r) => <Shift key={r.label} change={r} />) : <p>Too small to notice in a game.</p>}
+      <small>
+        {t.attrName[k]} {a} to {b}
+      </small>
+    </div>
+  );
+}
+const Shift = ({ change: c }: { change: Change }) => (
+  <p>
+    <span>{c.label}</span>
+    <span>{c.from}</span>
+    <b data-good={c.good ? "1" : undefined}>{c.to}</b>
+  </p>
+);
+
+// ---------------------------------------------------------------- compare: beside who he could have been
+
+export interface Other {
+  name: string;
+  build: Build;
+}
+export function CompareStep({ table: t, build: b, who, colors, others, foot }: StepProps & { /** Who to stand him next to: the build he started from, somebody even. */ others: Other[]; foot: ReactNode }) {
+  const [at, setAt] = useState(0);
+  const o = others[at]!;
+  const all = useMemo(() => changes(t, o.build, b), [t, o.build, b]);
+  // The three biggest, and never only the good news: what he gives up is half the choice.
+  const three = useMemo(() => {
+    const top = all.slice(0, 3);
+    const worst = all.find((c) => !c.good);
+    return worst && !top.includes(worst) ? [...top.slice(0, 2), worst] : top;
+  }, [all]);
+  const card = (label: string, x: Build, me: boolean) => (
+    <div className="cr-op-card" data-me={me ? "1" : undefined}>
+      <small>{label}</small>
+      <p>
+        <b>{openOverall(t, x.ceil)}</b>
+        <PieChart slices={t.pies.skill} cut={pieFrom(t, x.ceil).skill} label="His skills" />
+      </p>
+      <Figure player={{ ...who, body: x.body }} colors={colors} className="cr-op-card-man" />
+      <h3>{openName(t, x).name}</h3>
+    </div>
+  );
+  return (
+    <div className="cr-mk" data-step="open" data-at="compare" data-tall="1">
+      <div className="cr-mk-stand cr-op-pair">
+        {card(o.name, o.build, false)}
+        {card("Now", b, true)}
+      </div>
+      <div className="cr-mk-side">
+        <p className="cr-op-why">The biggest differences in how he'll play.</p>
+        {others.length > 1 && (
+          <div className="cr-op-ticks" data-n="2" role="radiogroup" aria-label="Compare him with">
+            {others.map((x, i) => (
+              <button key={x.name} type="button" role="radio" aria-checked={i === at} onClick={() => (haptic("light"), setAt(i))}>
+                {x.name}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="cr-mk-scroll">
+          {three.length ? (
+            three.map((c) => (
+              <div key={c.label} className="cr-op-diff">
+                <Shift change={c} />
+              </div>
+            ))
+          ) : (
+            measured(t) && <p className="cr-op-why">You'd hardly tell them apart in a game. Go back and make him different.</p>
+          )}
         </div>
       </div>
       <div className="cr-mk-foot">{foot}</div>
