@@ -13,9 +13,9 @@ export const [CORAL, CREAM, BRICK, TEAL, SEA, SUN, NAVY, SAND] = ["#e8735a", "#f
 /** The app's own faces, so a sign reads the same on every machine. */
 export async function faces(): Promise<void> {
   const want: [string, string, string][] = [
-    ["City Sign", "/fonts/barlow-condensed-latin-700.woff2", "700"],
-    ["City Hand", "/fonts/bangers-latin-400.woff2", "400"],
-    ["City Text", "/fonts/barlow-latin-600.woff2", "600"],
+    ["City Sign", "fonts/barlow-condensed-latin-700.woff2", "700"],
+    ["City Hand", "fonts/bangers-latin-400.woff2", "400"],
+    ["City Text", "fonts/barlow-latin-600.woff2", "600"],
   ];
   await Promise.all(
     want.map(async ([name, url, weight]) => {

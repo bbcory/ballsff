@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Banner Bay</title><link rel="icon" href="data:,">
+<style>html,body{margin:0;height:100%;background:#0d1320;overflow:hidden;touch-action:none}canvas{display:block}#wait{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:700 18px system-ui,sans-serif;letter-spacing:.08em;color:#f3e6cc;animation:w 1.2s ease-in-out infinite alternate}@keyframes w{from{opacity:.45}to{opacity:1}}</style>
+<canvas id="c"></canvas><div id="wait">Loading Banner Bay</div>
+<script>
+// The corner as a folder of plain files: everything it asks for lies beside this page, so what the game asks from the top of its site is asked from here.
+window.CITY_PAGE = true;
+(function () {
+  var here = function (u) { return typeof u === "string" && u.charAt(0) === "/" && u.charAt(1) !== "/" ? u.slice(1) : u; };
+  var F = window.FontFace;
+  window.FontFace = function (name, src, more) { return new F(name, typeof src === "string" ? src.replace(/url\((["']?)\//g, "url($1") : src, more); };
+  window.FontFace.prototype = F.prototype;
+  var f = window.fetch;
+  window.fetch = function (u, o) { return f.call(window, here(u), o); };
+  var d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
+  Object.defineProperty(HTMLImageElement.prototype, "src", { get: d.get, set: function (u) { d.set.call(this, here(u)); }, configurable: true });
+})();
+</script>
+<script type="module" src="./corner.ts"></script>

@@ -21,6 +21,10 @@ import { alive, loadFull, person, walker } from "./full";
 import { FULL, NEAR } from "./people";
 
 const q = new URLSearchParams(location.search);
+/** The page as Cory opens it on a phone (page.html, built by corner-build.ts): fills the screen, moves, with the meter. */
+const PAGE = !!(window as unknown as { CITY_PAGE?: boolean }).CITY_PAGE;
+if (PAGE) for (const k of ["fit", "meter", "live", "arcade"]) if (!q.has(k)) q.set(k, "1");
+const waiting = document.getElementById("wait");
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
 const night = q.get("hour") === "night";
 // (fit=1: as large as the screen it is opened on, for a phone.)
@@ -191,6 +195,7 @@ Object.assign(stats, {
   said,
 });
 document.title = "done";
+waiting?.remove();
 
 // ── moving, and measured ─────────────────────────────────────────────────
 if (q.get("live") === "1") {
@@ -231,14 +236,26 @@ if (q.get("live") === "1") {
   requestAnimationFrame(step);
   if (q.get("meter") === "1") {
     const badge = document.createElement("div");
-    badge.style.cssText = "position:fixed;left:max(8px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));z-index:9;font:600 11px/1.35 ui-monospace,Menlo,monospace;color:#fff;background:rgba(0,0,0,.62);padding:6px 8px;border-radius:8px;white-space:pre;-webkit-user-select:none;user-select:none";
+    badge.style.cssText = "position:fixed;left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));z-index:9;font:600 10px/1.35 ui-monospace,Menlo,monospace;color:#fff;background:rgba(0,0,0,.62);padding:6px 8px;border-radius:8px;white-space:pre;-webkit-user-select:none;user-select:none";
     const other = document.createElement("a");
-    other.textContent = night ? "day" : "night";
+    other.textContent = night ? "Day" : "Night";
     const to = new URLSearchParams(q);
     to.set("hour", night ? "day" : "night");
     other.href = "?" + to.toString();
     other.style.cssText = "position:fixed;right:max(8px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));z-index:9;font:600 12px ui-monospace,Menlo,monospace;color:#fff;background:rgba(0,0,0,.62);padding:8px 12px;border-radius:8px;text-decoration:none";
     document.body.append(badge, other);
+    // The corner's own minute of sound (Game sounds made it), behind a speaker button, off at first. Only where the page has the file.
+    if (PAGE) {
+      const sound = new Audio(`sound/city-corner-${night ? "night" : "day"}.wav`);
+      sound.loop = true;
+      sound.preload = "none";
+      const speaker = document.createElement("button");
+      const show = () => (speaker.textContent = sound.paused ? "Sound off" : "Sound on");
+      show();
+      speaker.style.cssText = "position:fixed;right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));z-index:9;font:600 12px ui-monospace,Menlo,monospace;color:#fff;background:rgba(0,0,0,.62);padding:8px 12px;border:0;border-radius:8px";
+      speaker.onclick = () => void (sound.paused ? sound.play().then(show, show) : (sound.pause(), show()));
+      document.body.append(speaker);
+    }
     /** The last ten seconds: [when, how long since the picture before, the page's own share]. */
     let recent: [number, number, number][] = [];
     let [seen, worstEver, before] = [0, 0, 0];
@@ -264,7 +281,11 @@ if (q.get("live") === "1") {
     }, 500);
     badge.onclick = () => void navigator.clipboard?.writeText(text).then(() => (badge.style.background = "rgba(20,110,60,.8)"), () => undefined);
     // (Turned on its side, the phone gets the other view: built again.)
-    if (FIT) window.addEventListener("orientationchange", () => setTimeout(() => location.reload(), 300));
+    if (FIT) {
+      const turned = () => setTimeout(() => (window.innerWidth > window.innerHeight) !== (W > Ht) && location.reload(), 350);
+      window.addEventListener("orientationchange", turned);
+      window.addEventListener("resize", turned);
+    }
   }
   const geometry = () => {
     const done = new Set<string>();
