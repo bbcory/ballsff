@@ -126,6 +126,10 @@ export interface Man {
   bumped: { hard: 0 | 1 | 2; at: number } | null;
   /** The ball is decided and he is done with it: he doesn't stand in the other one's way any more, he is the one who gives way, to the side. */
   yields?: boolean;
+  /** The contact he has been brought to already (its number). */
+  placed?: number;
+  /** His jumps for a ball he could take over his head: which one this is, and whether he takes this one so (contact.ts). */
+  jumps?: { at: number | null; n: number; over: boolean | null };
   /** How much worse his jump may be timed than the receiver's and he still gets a hand on it (seconds). Between two people: he has to be a little better. */
   edge?: number;
   /**

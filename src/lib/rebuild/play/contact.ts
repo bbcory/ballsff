@@ -15,13 +15,15 @@
  *    clearly away from the ball and from the way he goes, and not in the last LEAP.hands seconds: then he turns off, and it is settled anew, mostly as `short`.
  *  - After a bobble the ball is a new ball: a new contact follows for whoever can get it.
  *
- * WHAT THE DRAWING MAY ASK: `bring(world, man, dx, dy)`: move the MAN himself (so shadow, camera and the other man agree with the picture) so that his feet are this much
- * farther at `t`. At most BRING yards in all and PULLS yards a second, spread over the time that is left; it works for both men of a pair. Never more, never after `t`.
+ * THE DRAWING ASKS FOR NOTHING. As a contact is settled the rules bring the MAN himself (so shadow, camera and the other man agree with the picture) to where hands can be on it
+ * (brought.ts), and the contact says where he ends up: `body` and `at3` are after it. At most BRING yards in all and PULLS yards a second, spread over the time that is left, for
+ * both men of a pair. The picture takes the move that fits that place (`spot` says which kind in a jump), and arms and trunk do what is left.
  */
 
+import { canOver, type Spot, SPOTS, together, wanted } from "./brought";
 import { BODY, lifted, reach, snapOf, stepAir, type Air, type Man } from "./air";
 
-/** Seconds before the ball is at a man on his feet when it is settled; and how far the drawing may have him moved, yards. */
+/** Seconds before the ball is at a man on his feet when it is settled; and how far he is brought at most, yards. */
 export const AHEAD = 0.35;
 export const BRING = 0.6;
 
@@ -64,6 +66,8 @@ export interface Contact {
   /** The same as numbers, in shares of his height, from his feet as he faces: ahead of him, to his right, up from his soles. */
   readonly at3: { readonly ahead: number; readonly right: number; readonly high: number };
   readonly hands: Hands;
+  /** In a jump of his own: over his head, a little behind it, or in front of his forehead. The rules say which, he is brought there. */
+  readonly spot: Spot;
   readonly ends: Ends;
   /** Yards his hands are short of it (0 when they are on it). */
   readonly gap: number;
@@ -222,6 +226,24 @@ export function settle(w: Air, given?: Plan | null) {
     if (!m.leap) m.had = true;
     m.steer = ends === "short" && !m.leap ? null : [...m.stick];
   });
+  // And both are brought to it: once for every decision, from what both of them were told.
+  const fresh = w.men.filter((m) => m.contact && m.contact.n !== m.placed && m.contact.t > w.t), was = new Map(w.men.map((m) => [m.id, m.contact]));
+  for (const m of fresh) {
+    const c = was.get(m.id)!, f = c.foe ? (was.get(c.foe.id) ?? null) : null, pair = !!f && !!together(c, f, m.tall, BRING), spot = spotOf(m, c, pair), [x, y] = bring(w, m, ...wanted(c, f, spot, m.tall, BRING, m.side === "d")), { body, ball } = c;
+    const [ahead, right] = seen(m, { t: c.t, gap: 0, ball, body: { ...body, x: body.x + x, y: body.y + y } }, ball.x, ball.y);
+    m.placed = c.n;
+    m.contact = { ...c, spot, body: { ...body, x: body.x + x, y: body.y + y }, at3: { ahead, right, high: c.at3.high } };
+  }
+}
+/** One jump in so many he takes it over his head, if he can at all; and always if he can't be brought so far that it is in front of him. Counted for each man, a part of the game like his place on the field; one jump keeps what it has. */
+const OVERS = 3;
+function spotOf(m: Man, c: Contact, pair: boolean): Spot {
+  if (c.stance !== "jump") return null;
+  if (pair || m.side === "d") return "front";
+  if (m.jumps?.at !== c.press) m.jumps = { at: c.press, n: m.jumps?.n ?? 0, over: null };
+  const j = m.jumps!;
+  if (j.over === null && c.ends === "caught") (j.over = canOver(c, m.tall, BRING) && (j.n % OVERS === 0 || (SPOTS.front.ahead[0] - c.at3.ahead) * m.tall > BRING)), canOver(c, m.tall, BRING) && j.n++;
+  return j.over && c.ends === "caught" ? "over" : "front";
 }
 /** How far ahead of him he likes to take it (shares of his height), and how much longer he waits for that at most. */
 const FRONT = 0.24;
@@ -291,7 +313,7 @@ const slide = (w: Air, m: Man, dx: number, dy: number, t: number) => {
   m.brought = Math.hypot(dx, dy);
 };
 
-/** The drawing asks for him to be so much farther at `t`. Gives back how much of it he gets. */
+/** He is to be so much farther at `t`. Gives back how much of it he gets. */
 export function bring(w: Air, m: Man, dx: number, dy: number): [number, number] {
   const c = m.contact, time = c ? c.t - w.t : 0, far = Math.hypot(dx, dy);
   if (!c || time < 1 / 60 || far < 0.01) return [0, 0];
@@ -318,6 +340,7 @@ function describe(w: Air, m: Man, x: Trace, ends: Ends, gap: number, clean: bool
     side: ahead < -0.12 && Math.abs(right) < -ahead * 2 ? "behind" : right < -0.13 ? "left" : right > 0.13 ? "right" : "middle",
     at3: { ahead, right, high },
     hands: reachy > 0.33 && Math.abs(lean) > 0.15 ? (lean < 0 ? "left" : "right") : "both",
+    spot: null,
     ends, gap: ends === "short" ? gap : 0, clean, foe, by, after,
     room: { yards: Math.max(0, edge[0]), side: word(...seen(m, x, edge[1], edge[2])) },
     lands: l ? l.at + l.len : null,
