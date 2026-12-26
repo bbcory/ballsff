@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { bringDown, danceOf, DANCES, SHORT } from "./run-after";
+import cheer from "@/components/rebuild/athlete/packs/nfl-cheer";
+import { bringDown, danceOf, DANCES, MORE, SHORT } from "./run-after";
 
 describe("after the catch", () => {
   it("brings him down from where the corner is, never the same way twice running", () => {
@@ -27,6 +28,14 @@ describe("after the catch", () => {
   });
   it("everybody keeps his own dance", () => {
     expect(danceOf(4711)).toBe(danceOf(4711));
+    // (Each touchdown of a go has another one, and the biggest is only for all four.)
+    for (let s = 0; s < 40; s++) {
+      const go = [1, 2, 3, 4].map((n) => danceOf(s, n));
+      expect(new Set(go).size).toBe(4);
+      expect(go.indexOf(MORE.all)).toBe(3);
+      expect(danceOf(s)).toBe(go[0]);
+    }
+    for (const id of [...MORE.second, ...MORE.third, MORE.all]) expect(cheer.like).toHaveProperty(id);
     expect(new Set(Array.from({ length: 40 }, (_, i) => danceOf(i))).size).toBe(DANCES.length);
   });
 });

@@ -54,7 +54,8 @@ for (const name of use) {
   let seed = N("seed", 1), hit = await ball(name, seed); for (; seed < N("seed", 1) + N("tries", 40) && (hit.end !== "caught" || (q.get("mossed") && !hit.all.some((e) => e === "land:him:fall")) || (q.get("free") && hit.yard) || (q.get("yard") && !hit.yard) || (q.get("where") && hit.where !== q.get("where")) || (q.get("lunge") && !hit.lungeAt) || (q.get("cut") && !hit.all.some((e) => e.startsWith("cut"))) || (q.get("over") && !q.get("over")!.split(",").includes(hit.s.carry?.over))); ) hit = await ball(name, ++seed);
   const T0 = q.get("lunge") ? hit.lungeAt : q.get("cut") ? hit.cutAt : q.get("over") && hit.s.carry?.over ? hit.s.free.t - (hit.s.t - hit.s.carry.overAt) : (hit.c?.t ?? hit.s.endAt), sheet = Object.assign(document.createElement("canvas"), { width: 6 * W * 0.4, height: 4 * H * 0.4 }), x2 = sheet.getContext("2d")!;
   for (const [ci, cam] of (["game", "side"] as const).entries()) {
-    st.airMen.clear(); const cams = new AirCam(); let n = 0, sn = 0, snap = 0, where = "", palm = [9, 9], bs = 0; const shown: string[] = [], was: (THREE.Vector3 | null)[] = BONES.map(() => null), v = new THREE.Vector3(); let bw: THREE.Vector3 | null = null;
+    // (&tds=3: it is his third touchdown in the go.)
+    st.airMen.clear(); if (q.get("tds")) st.newGo(), (st.tds = N("tds", 1) - 1); const cams = new AirCam(); let n = 0, sn = 0, snap = 0, where = "", palm = [9, 9], bs = 0; const shown: string[] = [], was: (THREE.Vector3 | null)[] = BONES.map(() => null), v = new THREE.Vector3(); let bw: THREE.Vector3 | null = null;
     const then = await ball(name, seed, async (s, i, words) => {
       const m = s.wr, w = s.free, film = w.t >= T0 - N("before", 1.2) && w.t <= T0 + N("after", 1.6), take = film && i % 2 === 0, cell = Math.floor((w.t - (T0 - N("lead", 0.45))) / N("every", 0.12));
       words(); eye.render = take ? draw : () => undefined;
