@@ -16,23 +16,22 @@ export const FENCE_CAM = {
   /** It looks at a point this much of his hips' height above the grass, and this far above that (yards): he sits a little under the middle, clear of the score bar. */
   look: 0.85,
   over: 0.3,
-  /** The shot after a score swings round him, and half of that swing is outside the fence, behind the crowd: for this
-   *  moment it stays on the field's side of him, at least this far round from straight in front (radians). */
-  round: 0.3,
 } as const;
 
-/** `man`: where his hips are (the game's yards, and yards above the grass), from his first step toward the fence to his landing; null: nobody is at it. */
 /**
- * The score shot's own swing, kept on the field's side of him (`side`: 1 = he is at the right-hand fence). The stage
- * eases the angle it is given as a plain number, from wherever it is (0, behind him, when he scores): so the angle is
- * named the way round that leads there over the field, below zero for the right-hand fence, and not the short way on
- * paper, which at that fence led across the outside, behind the crowd.
+ * The shot's own swing, kept on the field's side of him (`side`: 1 = he is at the right-hand fence). Which shot it is
+ * differs: a game's swings round in front of him (about half a turn), the Lot's own stands a little to one side behind
+ * him and has the field's side already. So nothing is assumed about it: the camera is across from him by
+ * sin(orbit) * back (stage3d.ts), and if that is on the fence's side the angle is mirrored. The stage eases the angle as
+ * a plain number from 0, behind him; so it is named between minus and plus half a turn, where the way from 0 stays on
+ * one side all along. (Named above half a turn, the way to the right place led across the outside, behind the crowd.)
  */
 export function fenceSwing(want: CamWant, side: number): CamWant {
   if (want.orbit === undefined || !side) return want;
-  const far = Math.max(FENCE_CAM.round, Math.abs(want.orbit - Math.PI));
-  return { ...want, orbit: -side * (want.flip ? -1 : 1) * (Math.PI - far) };
+  const t = Math.atan2(Math.sin(want.orbit), Math.cos(want.orbit));
+  return { ...want, orbit: Math.sin(t) * side > 0 ? -t : t };
 }
+/** `man`: where his hips are (the game's yards, and yards above the grass), from his first step toward the fence to his landing; null: nobody is at it. */
 /** `wide`: the field across, in yards (which fence he is at). */
 export function fenceShot(want: CamWant, man: { x: number; y: number; up: number } | null, wide: number): CamWant {
   if (!man) return want;

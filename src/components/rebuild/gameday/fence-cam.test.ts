@@ -16,15 +16,21 @@ describe("the camera at the fence flip", () => {
     // (Never lower than the shot already looked.)
     expect(low.lookUp!).toBeGreaterThanOrEqual(hero.lookUp!);
   });
-  it("keeps the swing on the field's side of him, whichever fence it is, as wide as it was, all the way there from behind him", () => {
+  it("keeps the camera on the field's side of him at both fences, all the way there from behind him, whichever shot it is", () => {
     // (Where the camera is across the field, as stage3d.ts puts it: his x plus sin(orbit) * back.)
-    for (const swing of [0.7, -0.7, 0.1])
+    // A game's shot swings round in front of him; the Lot's own stands 1.1 to the field's side behind him.
+    for (const orbit of [Math.PI + 0.7, Math.PI - 0.7, Math.PI + 0.1, 1.1, -1.1])
       for (const [x, side] of [[38, 1], [2, -1]] as const) {
-        const goal = fenceShot({ ...hero, orbit: Math.PI + swing }, { x, y: 61, up: 2 }, 40).orbit!;
-        expect(Math.abs(Math.abs(goal) - Math.PI)).toBeCloseTo(Math.max(0.3, Math.abs(swing)), 5);
+        const goal = fenceShot({ ...hero, orbit }, { x, y: 61, up: 2 }, 40).orbit!;
+        // The same place round him, or its mirror image: as far round as it was.
+        expect(Math.cos(goal)).toBeCloseTo(Math.cos(orbit), 5);
         // From 0 (behind him, as he scores) the stage eases the number straight to the goal: never on the fence's side on the way.
         for (let k = 0; k <= 20; k++) expect(Math.sin((goal * k) / 20) * side).toBeLessThanOrEqual(1e-9);
       }
+  });
+  it("leaves the Lot's own shot as it is: it has the field's side already", () => {
+    expect(fenceShot({ ...hero, orbit: -1.1 }, { x: 38, y: 61, up: 2 }, 40).orbit).toBeCloseTo(-1.1, 9);
+    expect(fenceShot({ ...hero, orbit: 1.1 }, { x: 2, y: 61, up: 2 }, 40).orbit).toBeCloseTo(1.1, 9);
   });
   it("leaves a shot that doesn't swing round him without a swing", () => {
     const { orbit: _, ...plain } = hero;
