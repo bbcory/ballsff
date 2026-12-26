@@ -8,12 +8,12 @@
  * The computer's team thinks with its own head (brain/), the same before every game and never by the score.
  */
 import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
-import { cpuQuarterback } from "@/lib/career/nfl/engine/down";
 import { botRun, botStep, cpuCarry, type PlayResult } from "@/lib/rebuild/play/sim";
 import type { Player } from "@/lib/rebuild/types";
 import { FootFree } from "../brain/free";
 import { footballCrew, footballLineup } from "../brain/men";
 import { cornerLine, receiverLine } from "./against";
+import { deuceThrows } from "./deuce";
 import { callLook, FootBrain, matters, mindOf } from "../brain/mind";
 import { FootPasser } from "../brain/passer";
 import { lineupOf, MEN, ParkDown, type ParkLook } from "../down";
@@ -249,7 +249,7 @@ export class LotGame {
       const his = sim.carrier()?.id === who.id && sim.ball.held === who.id;
       const caught = sim.phase === "run" && sim.o.play.kind !== "run" && !sim.scramble && sim.ball.held !== sim.qb.id;
       if (caught && !his) cpuCarry(sim);
-      else if (sim.phase === "live" && job === "skill") cpuQuarterback(sim, sim.byId.get(who.id)!, KNOWN);
+      else if (sim.phase === "live" && job === "skill") deuceThrows(sim, sim.byId.get(who.id)!);
       else if (sim.phase === "run" && !his) (sim.o.play.kind !== "pass" ? botStep(sim) : botRun(sim));
     }
     d.down.step();
