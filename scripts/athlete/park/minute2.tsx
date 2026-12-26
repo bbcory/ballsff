@@ -36,12 +36,14 @@ if (!foot) {
   let busy = false, held = false, idle = performance.now(), turn = 0;
   setInterval(() => void (async () => {
     if (busy || !sim || !t0 || /Loading the court/.test(document.body.textContent ?? "")) return void (idle = performance.now() * (busy ? 0 : 1) || idle); const k = document.querySelector<HTMLElement>("[data-lesson]")?.dataset["lesson"];
-    if (!k && performance.now() - idle < lost * 1000) return; busy = true; await wait(k ? 1200 : 0); const W = innerWidth, H = innerHeight;
+    if (!k && performance.now() - idle < lost * 1000) return; busy = true; await wait(k === "steal" ? 450 : k ? 1200 : 0); const W = innerWidth, H = innerHeight;
     if (k === "attack" || k === "block" || k === "cut") await drag(W * 0.7, H * 0.7, 0, -90, 7);
     else if (k === "cross" || k === "stay") await drag(W * 0.7, H * 0.6, 90, 0, 7);
     else if (k === "back") await drag(W * 0.7, H * 0.5, 0, 90, 7);
-    else if (k === "pass" || k === "call" || k === "steal") await drag(W * 0.7, H * 0.55, 0, 0, 7);
+    else if (k === "steal") { const b = button(/^Steal$/i); if (b) { const r = b.getBoundingClientRect(); send(b, "pointerdown", r.x + 30, r.y + 30, 6); await wait(80); send(b, "pointerup", r.x + 30, r.y + 30, 6); } }
+    else if (k === "pass" || k === "call") await drag(W * 0.7, H * 0.55, 0, 0, 7);
     else if (k === "walk") await drag(140, H * 0.65, 50, -20, 5, 500);
+    else if (k === "guard") await drag(140, H * 0.65, 30, -40, 5, 900);
     // (He holds it, and lets go when the light is in the gold: near enough.)
     else if (k === "shoot") { const b = button(/^Shoot$/i); if (b) { const r = b.getBoundingClientRect(); send(b, "pointerdown", r.x + 40, r.y + 40, 6); await wait(400); if (!held) (held = true), await snap("he holds SHOOT"); await wait(220); send(b, "pointerup", r.x + 40, r.y + 40, 6); } }
     // (Nothing said: a drag on the left, then a tap on the biggest button.)
