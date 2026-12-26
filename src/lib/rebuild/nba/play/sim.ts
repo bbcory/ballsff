@@ -24,6 +24,7 @@ import { boards, bursts, FEEL, firstStep, handles, hisDefense, hisShot, hangs, n
 import { roomy } from "./glass";
 import { canGlass, caughtHow, type Caught, chaserOf, cpuChase, dived, glassAt, leapAt, lobHang, offGlass, reachFor, STUNT, stunting, trailer } from "./stunts";
 import { askStep, goesOut, STOP, stopFor, Stops, type StopWhy } from "./stops";
+import { AHEAD, aside, byHisFeet, givesWay, onTheFloor, openLane } from "./ahead";
 import { FLOW, flowing, getBack, giveOver, hurrying, leak, outPass, outStep, runOut, stopBall, takeOut, workIt } from "./flow";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
 import { Park, parkAfter, parkAir, parkBall, parkCheck, parkSlam, parkDefense, parkIn, parkOffense, parkPin, parkPts, parkSteer, parkUnturn, type ParkRules } from "@/lib/park/game/rules";
@@ -1026,7 +1027,11 @@ export class HoopSim {
   /** What a shot by this player would be worth, given how open he is and how fast he is moving. */
   readAt(e: Ent, open: number, speed: number, toward: number, lob = false): ShotRead {
     // (Arcade career: his own finishing and shooting, and what he takes off a shot near him: ratings.ts.)
-    const r = hisShot(this, e, readShot(e.pl.a, e.pl.ht, e.x, e.y, open, speed, toward, lob, e.pl.cx?.f, this.park ? parkAir(this, e).reach : this.arc ? ARC.reach : 0), open, speed, toward, lob);
+    const reach = this.park ? parkAir(this, e).reach : this.arc ? ARC.reach : 0;
+    let raw = readShot(e.pl.a, e.pl.ht, e.x, e.y, open, speed, toward, lob, e.pl.cx?.f, reach);
+    // (`ahead`: no lane, no dunk. It is a lay-up, or a shot over somebody.)
+    if (raw.kind === "dunk" && !lob && !openLane(this, e)) raw = readShot(e.pl.a, e.pl.ht, e.x, e.y, open, speed, toward, lob, onTheFloor(e), reach);
+    const r = hisShot(this, e, raw, open, speed, toward, lob);
     // Going up over a real shot blocker is the hardest dunk there is; with nobody home it is the easiest.
     const dt = this.defTerm(e, r.spot);
     // Career: a defense keyed on the person's player makes his looks harder.
@@ -1301,6 +1306,7 @@ export class HoopSim {
       // Timed = going against the way he is moving, across his face while he is square and close, or (a
       // hesitation) stopping while he is sliding hard.
       const ds = Math.hypot(d.vx, d.vy);
+      const [fx, fy] = [d.vx, d.vy];
       const lean = dir ? (d.vx * sx + d.vy * sy) / m : 0;
       timed = dir ? lean < -1.2 || (near < 3.8 && Math.abs((d.x - e.x) * sx + (d.y - e.y) * sy) / (near * m) < 0.55 && ds > 1.5) : ds > 3.2;
       // Each has its moment: a spin wants him right up on you, behind the back wants him reaching or on the move, and
@@ -1342,6 +1348,7 @@ export class HoopSim {
           if (timed && beat >= 24) heatUp(this, e, "ankles");
         }
       }
+      if (!d.down) beat = byHisFeet(this, e, d, beat, fx, fy);
       d.stun = Math.max(d.stun, beat);
       d.hands = 0;
     }
@@ -2648,7 +2655,7 @@ export class HoopSim {
       const need = Math.hypot(dx, dy);
       // Stopping and cutting back are quicker than building speed.
       const cut = tx * e.vx + ty * e.vy < 0;
-      const rate = (e.mv > 0 ? ACCEL * 2.4 : (tx === 0 && ty === 0) || cut ? BRAKE * (thumb ? THUMB : 1) : ACCEL * (thumb ? THUMB : 1)) * (0.85 + (fineOf(e.pl).acc - 70) * 0.006) * starts(this, e) * DT;
+      const rate = (e.mv > 0 ? ACCEL * 2.4 : (tx === 0 && ty === 0) || cut ? BRAKE * (thumb ? THUMB : 1) : ACCEL * (thumb ? THUMB : 1)) * (cut && thumb && this.arc?.rules.ahead ? AHEAD.round : 1) * (0.85 + (fineOf(e.pl).acc - 70) * 0.006) * starts(this, e) * DT;
       if (need <= rate) {
         e.vx = tx;
         e.vy = ty;
@@ -2672,7 +2679,8 @@ export class HoopSim {
       let turn = want - e.dir;
       while (turn > Math.PI) turn -= Math.PI * 2;
       while (turn < -Math.PI) turn += Math.PI * 2;
-      if (!e.down) e.dir += clamp(turn, -0.22, 0.22);
+      const face = thumb && this.arc?.rules.ahead ? AHEAD.face : 0.22;
+      if (!e.down) e.dir += clamp(turn, -face, face);
     }
     if (this.arc && playing2(this)) e.still = Math.hypot(e.vx, e.vy) < 2.5 && !e.down && e.jump <= 0 ? (e.still ?? 0) + 1 : 0;
     e.x = clamp(e.x + e.vx * DT, 1, CT.w - 1);
@@ -2743,6 +2751,11 @@ export class HoopSim {
               this.fire(scr, "brick");
             }
           }
+        }
+        const left = givesWay(this, a, b);
+        if (left) {
+          aside(left === a ? b : a, left, room);
+          continue;
         }
         const wa = air && a.act === "shoot" ? 0 : air && b.act === "shoot" ? 1 : clamp(0.5 + (sa - sb) * 0.07 + (mates ? 0 : str + yields(this, a, b)), 0.12, 0.88);
         const stopA = mates || this.ball.holder !== a.i ? 1 : stopped(this, a, b);
