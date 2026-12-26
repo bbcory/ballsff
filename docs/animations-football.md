@@ -148,3 +148,28 @@ downs, not in the thick of one. Core 522 KB, packs 50 and 21 KB.
   the bar to go by, so sliding is counted against it; and a man lying still after a fall is counted as frozen.
 - In 40 downs (`check.html?new=1&n=40&after=300`): 1.34 jumps, 0.261 sliding (it was 0.249; the bar is 0.25). Linemen now stand up and walk
   after the whistle where they used to stay down in a squat, and most of the sliding is there.
+
+## Round five: knockouts, badge moves, and hits drawn anew (Dec 25)
+| File | What |
+|---|---|
+| `pk_knockouts.py` | Nine hits way bigger than life, getting up from them, and what the hitter does. When: `gameday/knockouts.ts`; shown by `Stage.knockout()` |
+| `pk_stars.py`, `pk_stars_runs.py` | Takeover and badge moves, sets 1 and 2. The runs are drawn in a Python of their own: there are two files called `arcade.py`, and only one can be loaded |
+| `acore.py` | Core tackles put right: the fall stays as it was, and only the limb that went wrong is drawn over it, while it was wrong |
+| `hits.py` | Hard hits and chase-downs: `tkFront2`, `tkSide3`, `tkHitSide`, `tkBack1`, `tkBack3`, `tkHaul`, `sack1` |
+
+- A big hit left to the physics from the first frame is a hug: both men stand there and sink. So the flight is drawn (off his feet, how far,
+  which way over) and `phys.py` has him from when he lands (`flung`, `comer` in `hits.py`). Where the tackler is as they land decides
+  the rest: under the runner, and the runner bounces off him; chest to chest over him, and they stay down.
+- The four core misses are drawn whole in `amoves.py`, from the miss to being up again.
+- After a cut from the grass he is measured from his own ground (`regrounded()` in `athlete.ts`), or his arms jump.
+- None of the drawing needs Blender. The Python that comes with it runs `build_arcade.py` and `build_packs.py` by itself, in one thread. When
+  trying a move by hand, put `scripts/athlete/football` first on the path, or the other `arcade.py` is loaded and the physics are softer.
+- `film.html`: `ko=` shows a knockout, `measure=1` writes down where everybody lands. `check.html`: `rules=1` plays by the arcade rules, `why=`
+  lists what jumps.
+- `grass.py` is run on every move after `settle.py`: a hand, elbow, knee or foot in the grass is lifted out of it, unless that makes him rougher or pushes
+  the limb into himself. 76 moves had one, up to half a yard deep. Those it can't help are left as they were.
+- In real downs with the arcade rules (`check.html?arcade=1&new=1&n=15&seed=5&rules=1`, and seed 6): jumps 0.68 and 0.55 (0.70 and 0.59 before),
+  sliding 0.227 and 0.231. With the switch off: 2.48 and 0.299, as before.
+- The game spots the ball where a man was hit, so every tackle ends near there: `reel()` in `hits.py` draws all of them in alike until his hips are
+  1.2 yards from it (1.6 at most). Before, the falls carried him up to 9 yards. One he has left far behind is not drawn in with him.
+- `tkHit` and `tkFront4` are drawn in `hits.py` too. In `tkHit` the man who hits stays on his feet.

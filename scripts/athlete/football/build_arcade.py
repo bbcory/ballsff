@@ -9,13 +9,14 @@ import astand
 still = astand.make()
 import build
 import arcade
+import grass
 import settle
 
 moves = {k: (v, False) for k, v in still.items()}
 moves.update({k: (v, k in arcade.GR) for k, v in arcade.make().items()})
 # (Every one of them made to stand up to the bar. The ways of getting about have their own exact feet.)
 try:
-    moves = {k: (v if k.startswith("go") else [settle.kept(m) for m in v], g) for k, (v, g) in moves.items()}
+    moves = {k: (v if k.startswith("go") else [grass.clear(settle.kept(m)) for m in v], g) for k, (v, g) in moves.items()}
 except settle.Later:
     print("moves: more to do, run it again")
     sys.exit(0)
