@@ -3819,7 +3819,7 @@ export class PlaySim {
     if (oo.hips === 0 && !this.ooTo) {
       // Backing up, square: until he gets to him. Then he has to turn and run.
       if (gap < 2.1) this.hipsTo(opensTo(oo.stance, [...oo.breaks, ...this.o.oneOnOne!.seen], rng.next()), 0.08);
-      this.go(e, e.x + (r.x - e.x) * 0.6, Math.max(e.y, r.y + 1.2) + 4, e.top * 0.62, dt);
+      this.go(e, e.x + (r.x + (oo.guard ? (r.x < MID ? -1.15 : 1.15) : 0) - e.x) * 0.6, Math.max(e.y, r.y + 1.2) + 4, e.top * 0.62, dt);
       e.dir = Math.PI;
       return;
     }
@@ -3829,7 +3829,9 @@ export class PlaySim {
     if (!oo.guard && oo.hips !== 0 && !this.ooTo && this.t > oo.until && !(chase && off > 3) && !(this.ball.air)) this.hipsTo(-oo.hips as Way, 0.1);
     // Running with him, on the side his hips are open to, a step on top.
     const behind = gap < -0.4 || Math.abs(e.x - r.x) > 2.2;
-    this.go(e, clamp(r.x + oo.hips * 0.75 + r.vx * 0.12, 0.6, FIELD_W - 0.6), r.y + 0.9 + r.vy * 0.16, e.top * (chase && off > 1.9 ? DUEL.chase : behind ? 1.04 : 1), dt);
+    // (A person's corner: on the outside shoulder, where the camera sees past him to the man he has to read.)
+    const at = oo.guard ? (r.x < MID ? -1.15 : 1.15) : oo.hips * 0.75;
+    this.go(e, clamp(r.x + at + r.vx * 0.12, 0.6, FIELD_W - 0.6), r.y + 0.9 + r.vy * 0.16, e.top * (chase && off > 1.9 ? DUEL.chase : behind ? 1.04 : 1), dt);
     e.dir = oo.hips * 0.95;
   }
   private steerMe(e: Ent, car: Ent | undefined, dt: number): boolean {
