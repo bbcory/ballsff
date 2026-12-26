@@ -142,7 +142,7 @@ export function BenchOver({ bench, plen, us, them, me, live, onGo, onSim, onLeav
           <div className="flex gap-2" onPointerDown={(e) => e.stopPropagation()}>
             {bench.to && (
               <button type="button" onClick={onSim} className="h-12 rounded-lg border border-border bg-background/90 px-3 text-[13px] font-semibold">
-                Sim to my next shift
+                Sim my shift
               </button>
             )}
             <button type="button" onClick={onGo} className="h-12 flex-1 rounded-lg bg-primary text-[15px] font-bold text-primary-foreground">

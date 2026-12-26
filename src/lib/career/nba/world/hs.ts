@@ -106,7 +106,7 @@ function recruit(w: HoopsWorld, p: CareerPlayer, log: Log | null, early = 0) {
     hs.offers.push(o);
     log?.fact("offer", SCHOOLS[o.s]!.name, `${SCHOOLS[o.s]!.name} offered a scholarship`);
   }
-  if (fresh.length) log?.note(fresh.length === 1 ? `New offer: ${SCHOOLS[fresh[0]!.s]!.name}` : `New offers: ${fresh.map((o) => SCHOOLS[o.s]!.name).join(", ")}`);
+  if (fresh.length) log?.note(fresh.length === 1 ? `A college wants you: ${SCHOOLS[fresh[0]!.s]!.name} has offered you a place. You choose one on signing day.` : `Colleges want you: ${fresh.map((o) => SCHOOLS[o.s]!.name).join(", ")} have each offered you a place. You choose one on signing day.`);
 }
 
 /**
