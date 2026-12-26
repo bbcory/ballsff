@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { NAttrs } from "../types";
 import { fineOf } from "./career";
-import { boards, FEEL, leaves, onTheMoney, tired } from "./ratings";
+import { boards, FEEL, leaves, nose, onTheMoney, tired } from "./ratings";
 import { HoopSim, type PPlayer, type SimOptions } from "./sim";
 
 const man = (tag: string, k: number, v: number): PPlayer => ({ id: `${tag}${k}`, n: `${tag} ${k}`, j: String(k), p: (["PG", "SG", "SF", "PF", "C"] as const)[k % 5]!, ht: 75 + (k % 5) * 2, wt: 205, a: { ins: v, mid: v, tp: v, ft: v, hnd: v, pas: v, orb: v, drb: v, idf: v, pdf: v, stl: v, blk: v, ath: v, iq: v } as NAttrs, td: { us: 50, t3: 50, rim: 50, fd: 45 } });
@@ -155,6 +155,7 @@ describe("no rating does nothing (arcade career, 68 and 88)", () => {
         const pull = me.pl.a[k] * 0.45 + boards(s, me);
         expect(pull, `${k} ${v}`).toBeGreaterThan(last);
         last = pull;
+        expect(nose(s, me, v)).toBeGreaterThan(nose(s, me, v - 1));
       }
     }
   });

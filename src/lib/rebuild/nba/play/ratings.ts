@@ -60,6 +60,7 @@ export const FEEL = {
    * as much as that, or a better rebounder would get fewer (he did, Dec 26).
    */
   crowded: [80, 0.05],
+  nose: 0.022,
   /** How high he gets for one, above the first number (feet), counts this much: what kept the best season on the boards near eighteen a game is his legs, not his rating. */
   hang: [1.5, 0.15],
   /** And what going up in time for one is worth, for everybody in such a game (it was made for a game nobody has a career in). */
@@ -157,7 +158,7 @@ export const boards = (sim: HoopSim, e: Ent): number => {
 };
 /** How high he is off the floor, where it says how high he gets a hand on a ball. */
 export const hangs = (sim: HoopSim, z: number): number => (bothWays(sim) && z > FEEL.hang[0]! ? FEEL.hang[0]! + (z - FEEL.hang[0]!) * FEEL.hang[1]! : z);
-/** His rating where it says how high he gets a hand on it: past the point where it is crowded it says no more. */
-export const grabs = (sim: HoopSim, e: Ent, rate: number): number => (full(sim, e) ? Math.min(rate, FEEL.crowded[0]!) : rate);
+/** A nose for the ball: how much further off he already has a hand on a loose one, in feet. Who is there decides who gets it, so this is most of what the rating does. */
+export const nose = (sim: HoopSim, e: Ent, rate: number): number => over(sim, e, rate) * FEEL.nose;
 /** What being in the air for it counts. */
 export const inTheAir = (sim: HoopSim, pull: number): number => (bothWays(sim) ? pull * FEEL.up : pull);
