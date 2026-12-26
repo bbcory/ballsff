@@ -33,6 +33,10 @@ const WOOD: readonly SoundId[] = ["woodHard", "woodSoft", "woodCross"];
 const STONE: readonly SoundId[] = ["stoneHard", "stoneSoft", "stoneCross"];
 const FOOT: readonly SoundId[] = [
   "leather",
+  "snapIn",
+  "swatAway",
+  "bobble",
+  "bump",
   "line",
   "pads",
   "padsSoft",
@@ -46,8 +50,8 @@ const FOOT: readonly SoundId[] = [
   "tap",
   "kick",
 ];
-const FULL: readonly SoundId[] = ["cheer", "ooh", "groan", "roar"];
-const FEW: readonly SoundId[] = ["fence", "fenceOoh"];
+const FULL: readonly SoundId[] = ["cheer", "ooh", "groan", "roar", "ohh"];
+const FEW: readonly SoundId[] = ["fence", "fenceOoh", "fenceOhh"];
 /** What each place needs, the first heard first. */
 function needs(v: Venue): SoundId[] {
   const people =
@@ -60,9 +64,17 @@ function needs(v: Venue): SoundId[] {
           : FEW;
   const play =
     v === "stadium"
-      ? FOOT
+      ? [...FOOT, "upGrass", "slideGrass"]
       : v === "lot"
-        ? ([...FOOT, "fallStone", "shoe", "stoneSoft", "chainFence"] as const)
+        ? ([
+            ...FOOT,
+            "fallStone",
+            "shoe",
+            "stoneSoft",
+            "chainFence",
+            "upStone",
+            "slideStone",
+          ] as const)
         : v === "cage" || v === "shore"
           ? [...STONE, ...(v === "cage" ? (["chainNet", "chainFence"] as const) : []), ...HOOPS]
           : [...WOOD, ...HOOPS];

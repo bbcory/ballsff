@@ -14,6 +14,9 @@ export class FootEar extends Ear {
   private stone: boolean;
   private feetWas = 0;
   private yards = 0;
+  /** When the ball last came into hands in the air, and who is on his way down from a dive. */
+  private snapped = -9;
+  private dived = new Set<string>();
   constructor(venue: Venue, roll?: Rand) {
     super(venue, roll);
     this.stone = STREET[venue];
@@ -57,25 +60,36 @@ export class FootEar extends Ear {
     if (word === "oo")
       return this.duel(a ?? "", b ?? "", Number(e.split(":").at(-1)) || 0, this.at(him) ?? ball);
     // (Held up at the line: his own only, the others' are too far off to see. In the duel it has its own word.)
-    if (word === "jam") return void (a === me && !s.oo && this.say("padsSoft", 0.24, this.at(him) ?? ball));
+    if (word === "jam")
+      return void (
+        a === me &&
+        !(s as { oo?: unknown }).oo &&
+        this.say("padsSoft", 0.24, this.at(him) ?? ball)
+      );
     if (word === "snap") {
       this.say("leather", 0.16, ball);
       this.say("line", 0.26, ball, 0.2);
       this.yards = 0;
-    } else if (word === "catch" && a === undefined) this.say("leather", 0.34, ball);
-    else if (word === "throw") this.stir = Math.min(1, this.stir + 0.12);
+      this.dived.clear();
+    } else if (word === "air") return this.air(s, a ?? "", b ?? "", e.split(":")[3] ?? "", ball);
+    else if (word === "catch" && a === undefined) {
+      // (Caught in the air it has its own sound.)
+      if (this.now - this.snapped > 0.25) this.say("leather", 0.34, ball);
+    } else if (word === "throw") this.stir = Math.min(1, this.stir + 0.12);
     // His own feet: a cut you can see him make.
     else if (["juke", "spin", "ankles", "cut", "dodge", "drive"].includes(word))
       this.say(this.stone ? "shoe" : "scuff", 0.12, this.at(him) ?? ball);
     else if (word === "stiff" || word === "wrap") this.say("padsSoft", 0.2, ball);
     // (A rusher getting free is the person only when they are on defense: else it is somebody in the line.)
-    else if (word === "fit" || (word === "shed" && onD)) this.say("padsSoft", 0.2, this.at(him) ?? ball);
+    else if (word === "fit" || (word === "shed" && onD))
+      this.say("padsSoft", 0.2, this.at(him) ?? ball);
     else if (word === "dive" || word === "lunge") this.ground(this.at(him) ?? ball, 0.24, 0.42);
     else if (word === "strip" || word === "swat") this.say("hands", 0.1, this.at(him) ?? ball);
     else if (word === "ko") {
       const on = this.man(s, e.split(":")[3]);
       this.say("padsHard", 0.8, this.at(on) ?? ball);
-      if (this.stone && on && Math.min(on.x, FIELD_W - on.x) < 6) this.say("chainFence", 0.2, this.at(on), 0.3);
+      if (this.stone && on && Math.min(on.x, FIELD_W - on.x) < 6)
+        this.say("chainFence", 0.2, this.at(on), 0.3);
       this.ground(this.at(on) ?? ball, 0.42, 0.45);
       this.crowd("ooh", 1.1, 0.18);
     } else if (word === "bighit") this.say("padsHard", 0.66, this.at(this.man(s, b)) ?? ball);
@@ -119,6 +133,39 @@ export class FootEar extends Ear {
     } else if (what === "trip") this.say(slide, 0.2, him);
     // (Caught, it is the catch itself that is heard.)
     else if (what === "catch" && says === "0") this.say("hands", 0.22, him);
+  }
+
+  /**
+   * The ball in the air (play/air.ts): what bodies and hands do up there, from where they are. The ball snapping into his hands is
+   * the best sound of the game: it is what the timing was for, so it is the loudest of these and nothing small plays beside it.
+   */
+  private air(
+    s: PlaySim,
+    what: string,
+    who: string,
+    how: string,
+    ball: { pan: number; near: number },
+  ) {
+    const w = this.at(this.man(s, who)) ?? ball;
+    if (what === "up") this.say(this.stone ? "upStone" : "upGrass", 0.2, w);
+    else if (what === "catch") {
+      this.snapped = this.now;
+      this.unsay("leather");
+      if (how === "2") this.say("snapIn", 0.78, { pan: w.pan, near: Math.max(0.9, w.near) });
+      else this.say("leather", 0.44, w);
+    } else if (what === "bobble") this.say("bobble", 0.4, w);
+    else if (what === "swat") this.say("swatAway", 0.5, w);
+    // (Leaving his feet he pushes off; it is the landing that is loud.)
+    else if (what === "dive") {
+      this.dived.add(who);
+      this.say(this.stone ? "upStone" : "upGrass", 0.12, w);
+    } else if (what === "land") {
+      if (this.dived.delete(who)) this.say(this.stone ? "slideStone" : "slideGrass", 0.46, w);
+      else if (how === "down") this.say(this.stone ? "fallStone" : "turf", 0.4, w);
+      else this.say(this.stone ? "shoe" : "cleat", 0.13, w);
+    } else if (what === "bump") this.say("bump", 0.42, w);
+    // (A breath after the ball, so that the catch is heard first.)
+    else if (what === "moss") this.crowd("moss", 1, 0.2);
   }
 
   /** The down is over. */
