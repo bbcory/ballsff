@@ -503,9 +503,10 @@ export function solid(m: Mass, keep: Keep, o: { glow?: number; side?: THREE.Side
 
 /**
  * Lets one of three.js's own materials leave out whatever lies past three lines: nearer the near end than `x`, further
- * than `y` along the place, or higher than `z` (`cut`, shared by every material that is given it). No extra draws.
+ * than `y` along the place, or higher than `z` but under `w` (`cut`, shared by every material that is given it). No
+ * extra draws.
  */
-export function leaveOut(m: THREE.Material, cut: { value: THREE.Vector3 }) {
+export function leaveOut(m: THREE.Material, cut: { value: THREE.Vector4 }) {
   const [before, key] = [m.onBeforeCompile, m.customProgramCacheKey()];
   m.onBeforeCompile = (sh, r) => {
     before.call(m, sh, r);
@@ -514,10 +515,10 @@ export function leaveOut(m: THREE.Material, cut: { value: THREE.Vector3 }) {
       .replace("#include <common>", "#include <common>\nvarying vec3 vLeave;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLeave = position;");
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vLeave; uniform vec3 uLeave;")
+      .replace("#include <common>", "#include <common>\nvarying vec3 vLeave; uniform vec4 uLeave;")
       .replace(
         "void main() {",
-        "void main() {\nif (vLeave.z < uLeave.x || vLeave.z > uLeave.y || vLeave.y > uLeave.z) discard;",
+        "void main() {\nif (vLeave.z < uLeave.x || vLeave.z > uLeave.y || (vLeave.y > uLeave.z && vLeave.y < uLeave.w)) discard;",
       );
   };
   m.customProgramCacheKey = () => `${key}-leave`;

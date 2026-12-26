@@ -151,7 +151,7 @@ export function tierNow(h: Pick<Held, "slice" | "level">, now: Ratings): Tier {
 }
 export const topTier = (h: Pick<Held, "level">): Tier => TOP[h.level];
 
-type Carried = { slice: Slice; ability: SliceAbility; tier: Tier };
+export type Carried = { slice: Slice; ability: SliceAbility; tier: Tier };
 /** What he carries into a game, or null for a player made before pies. */
 export function carried(t: Cut | undefined, p: Pick<CareerPlayer, "pie" | "now">): { main: Carried; second: Carried; edge: Carried | null; /** Open builder: his second takeover. */ also?: Carried } | null {
   if (!t || !p.pie) return null;

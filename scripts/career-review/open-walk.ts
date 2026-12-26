@@ -105,6 +105,7 @@ await p.shot("3-physical");
 await p.go();
 console.log("height", await slide("Height", sport === "nba" ? 78 : 76), "weight", await slide("Weight", sport === "nba" ? 214 : 222));
 await p.shot("4-size", 1200);
+console.log("Undo on Size:", await p.js("[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Undo')"));
 // How much of him changes with his size: the smallest and the largest his position can be.
 for (const [n, e] of [["small", "min"], ["large", "max"]] as const) {
   for (const l of ["Height", "Weight"]) await p.js(`(() => { const e = [...document.querySelectorAll('input[type=range]')].find((x) => (x.closest('label')?.textContent || '').startsWith("${l}")); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, e.${e}); e.dispatchEvent(new Event('input', { bubbles: true })); })()`), await Bun.sleep(150);
@@ -112,8 +113,10 @@ for (const [n, e] of [["small", "min"], ["large", "max"]] as const) {
 }
 await slide("Height", sport === "nba" ? 78 : 76);
 await slide("Weight", sport === "nba" ? 214 : 222);
+await p.js(`window.__oldc = document.querySelector('.cr-mk-man canvas'); window.__t0 = performance.now(); window.__lit = null; (function look() { const c = document.querySelector('.cr-mk-man canvas'), i = document.querySelector('.cr-figure-before'); if (c && !window.__born) window.__born = performance.now(); if (!window.__lit && c && c !== window.__oldc && !i && getComputedStyle(c).opacity > 0.9) window.__lit = performance.now() - window.__t0; if (!window.__seen && (i || window.__lit)) window.__seen = performance.now() - window.__t0; if (!window.__lit) requestAnimationFrame(look); })()`);
 await p.go();
 await p.shot("5-ratings", 900);
+console.log("on Ratings he is there after", await p.js("Math.round(window.__seen ?? -1)"), "ms, live after", await p.js("Math.round(window.__lit ?? -1)"), "ms");
 const want = sport === "nba" ? { "Three-point": 93, "Mid-range": 88, "Free throw": 88, "Driving dunk": 90, "Driving lay-up": 84, "Close shot": 72, Vertical: 90, "Speed:": 88, Acceleration: 86, "Ball handle": 80, "Speed with ball": 78, "Perimeter defense": 74, Stamina: 80, Strength: 62, "Pass accuracy": 66, Vision: 66, "Defensive rebound": 60 } : { Speed: 91, Acceleration: 90, "Route running": 90, "Contested catch": 93, Catching: 86, Release: 84, Agility: 82, Strength: 74, Awareness: 72, "After the catch": 72, Elusiveness: 66 };
 for (const [k, v] of Object.entries(want)) { const got = await slide(k, v); if (String(got) !== String(v)) console.log(`  ${k}: wanted ${v}, got ${got}`); }
 await p.js("document.querySelector('.cr-mk-scroll').scrollTo({ top: 0 })");
@@ -134,13 +137,19 @@ await p.go();
 await p.shot("9-done", 1200);
 await p.go();
 await p.shot("10-look", 1500);
+for (let i = 0; i < 80 && (await p.js("[...document.querySelectorAll('.cr-tiles i')].filter((e) => e.style.getPropertyValue('--t').includes('data:')).length")) < 6; i++) await Bun.sleep(250);
+console.log("his own faces:", await p.js("[...document.querySelectorAll('.cr-tiles i')].filter((e) => e.style.getPropertyValue('--t').includes('data:')).length"), "of", await p.js("document.querySelectorAll('.cr-tiles i').length"));
+await p.shot("10-faces", 300);
 // The app is closed in the middle, and opened again: he is still there.
+// (He had backed out a few screens first: he still goes on from the furthest one.)
+for (let i = 0; i < 4; i++) { await p.js("document.querySelector('.rx-page button[aria-label=Back]')?.click()"); await Bun.sleep(400); }
 await p.js("location.assign(location.href.replace(/&pos=[A-Z]+/, ''))");
 await Bun.sleep(2500);
 for (let i = 0; i < 100 && !(await p.js("[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Go on')")); i++) await Bun.sleep(300);
 await p.shot("10-again", 900);
 await p.tap("Go on$", 0, 1200);
 await p.shot("10-back", 900);
+console.log("went on at:", await p.js("document.body.innerText.slice(0, 40).replace(/\\s+/g, ' ')"));
 // Back to the first step, and a stray tap on another position: he is asked, and keeps him.
 const title = () => p.js("document.querySelector('.rx-page h1, .rx-page header')?.textContent ?? document.body.innerText.slice(0, 40)");
 const who = () => p.js("(document.querySelector('.cr-mk-who')?.textContent ?? '').slice(0, 60)");
@@ -156,5 +165,12 @@ await p.type("Last name", "Rivers");
 await p.shot("11-name", 900);
 await p.go();
 await p.shot("12-career", 3000);
-console.log("after Start senior year:", await p.js(`document.body.innerText.replace(/\\s+/g, " ").slice(0, 200)`));
+const first = await p.js(`document.body.innerText.replace(/\\s+/g, " ").slice(0, 200)`);
+await p.tap("^\\s*Abilities", 0, 900);
+await p.shot("13-abilities");
+await p.js("[...document.querySelectorAll('.rx-page-body')].at(-1)?.scrollTo({ top: 420 })");
+await p.shot("13-abilities-lower");
+await p.tap("Choose other takeovers", 0, 900);
+await p.shot("14-choose", 900);
+console.log("after Start senior year:", first);
 await stop();
