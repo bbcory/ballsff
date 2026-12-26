@@ -1,6 +1,6 @@
 /** Lost by thirty or more in high school: somebody says something, and his first offer waits until that has been said. */
 import { describe, expect, it } from "vitest";
-import type { Fact } from "../../contract";
+import type { FiledFact } from "../../contract";
 import { loadScenes } from "../../story";
 import { checkScenes } from "../../story/check";
 import { advance } from "../../story/engine";
@@ -9,7 +9,7 @@ import { testPlayer } from "./testkit";
 import { footballWorld as W } from "./world";
 
 const cast = { parent: "Dad", hsCoach: "Landon Baxter", friend: "Moss", rival: "Rashad Ibarra", writer: "June Park", voice: "Bill Orr" };
-const save = (seed: number, facts: (Fact & { at: number })[], seen: StorySave["story"]["seen"] = {}): StorySave => ({
+const save = (seed: number, facts: FiledFact[], seen: StorySave["story"]["seen"] = {}): StorySave => ({
   sport: "nfl", seed, facts, storyMode: "full", player: { ...testPlayer("QB", 58), origin: "bluechip" },
   story: { step: 3, cast, rel: {}, flags: {}, seen, followers: 400, log: [], queue: [] },
 });
@@ -17,8 +17,8 @@ const now = (us?: number, them?: number): StoryNow => ({
   stage: "hs", when: "Week 2", season: 2026, team: { name: "Dayton Warriors", ab: "DAY", c: "#111111", c2: "#ffffff" }, people: [], ovr: 58, labels: [],
   last: us === undefined ? undefined : { won: us > them!, score: [us, them!], grade: 48, stats: {}, opp: "North Valley Pioneers" },
 }) as unknown as StoryNow;
-const offer = { k: "offer", v: "MD", t: "Maryland offered", at: 4 } as Fact & { at: number };
-const loss = { k: "game.loss", t: "Lost", at: 4 } as Fact & { at: number };
+const offer = { k: "offer", v: "MD", t: "Maryland offered", at: 4 } as FiledFact;
+const loss = { k: "game.loss", t: "Lost", at: 4 } as FiledFact;
 
 describe("after a loss by thirty or more", () => {
   it("the coach speaks, and the letter from the first school isn't read that night", async () => {
