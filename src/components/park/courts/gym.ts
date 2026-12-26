@@ -867,8 +867,10 @@ export function make(ctx: PlaceCtx): Made {
       fixed: false,
       sky: { up: "#ffe2bc", down: "#c07a44", i: 1.5 },
       back: [
-        { c: "#fff4dc", i: 2.4, at: [-30, 22, -30] },
-        { c: "#ffc890", i: 1.5, at: [28, 20, -30] },
+        // (From the sides, level with the play, not from behind the camera: five on five looks straight down the floor,
+        // and two lamps at the lens's back lit every man's back flat and pale.)
+        { c: "#fff4dc", i: 2.1, at: [-36, 24, -6] },
+        { c: "#ffc890", i: 1.1, at: [32, 18, -6] },
       ],
       fog: null,
       blob: { c: "#2a0f06", a: 0.55 },
