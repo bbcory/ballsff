@@ -394,3 +394,31 @@ PC with the processor slowed four times and the line held to 20 and to 4 megabit
   The places' own shaders are nothing next to it.
 - Mended: the Park menu fetches the game's and the closet's files ahead while he chooses (`park/warm.ts`); the
   closet says "Getting your player ready..." until he is drawn. The shader itself is the players' and is not touched.
+
+### The players' paint: why it froze, and what was done (Dec 26, night)
+The first open of any game with the new players froze while the graphics driver built their shader. A plain shader
+of the same length builds in 0.1 s; theirs took 15 s on Direct3D and 3 s on OpenGL. The length was never the cost:
+the tattoo drawing (sixteen patterns) was written in four times, once per place on him, and again inside every
+sleeve. `arcade.ts` now works out where on him first and draws once. Same text measured alone
+(`scripts/park/shader-time.ts`): 15.4 -> 3.2 s on Direct3D, 3.3 -> 1.5 s on OpenGL. Six tattooed men front and back
+(`scripts/park/ink.ts`): 15 points of 3.6 million differ, all on the line between two places on him.
+- Never frozen: `Court3D.built()` makes the players and has every paint built off the frame before the first
+  picture; `practice.tsx` keeps "Loading the court..." (now moving) until then. The closet's stage does the same.
+- One build instead of two on the Cage: the floor's shine took the haze away for its pass, which is another version
+  of every paint. It now gets a haze that starts beyond everything. A place without haze (the gym) gets the same, so
+  it uses the build the Cage made.
+- Never built in mid game: the fifth version was the last step a slow phone takes (shadows off), which rebuilt every
+  paint in play. The shadow is now turned to nothing and never drawn again; no paint changes.
+- Ahead on the menu: `park/warm.ts` ends by opening the closet's stage on a canvas nobody sees and letting it go.
+First open on this PC, empty store, 20 megabits, processor not slowed (seconds to the first picture):
+| | Direct3D before | after | OpenGL before | after |
+|---|---|---|---|---|
+| Closet | 18.3 | 6.5 (0.6 after 14 s on the menu) | 5.9 | 6.2-7.4 (3.4) |
+| Cage, first game | 20.6 | 5.1 | 6.7 | 6.2-6.9 |
+| Franchise game | 17.0 | 6.2 | 12.2 | 8.6 |
+| Career game, basketball | 15.9 | 6.6 | 11.6 | 6.1 |
+| Career game, football | 7.0 | 5.2 | 8.0 | 5.0 |
+Before, the page stood frozen for most of those seconds; after, basketball is never frozen longer than 0.4 s.
+Football was not changed (stage3d is other chats'): it gains only the shorter shader and still freezes 2.3 s
+(Direct3D) or 1.0 s (OpenGL) once. Not a phone; iPhones translate to Metal and none of this was seen on one.
+(`scripts/park/vite.build-career.config.ts` builds the career page for timing; `PAGE=... TAP="Kick off"`.)
