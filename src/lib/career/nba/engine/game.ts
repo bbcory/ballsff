@@ -21,7 +21,7 @@ import { mixSeed } from "@/lib/games/rng";
 import { usualPro, type Usual } from "@/lib/rebuild/nba/play/keyed";
 import { NGameSim, type SideInput } from "@/lib/rebuild/nba/engine";
 import { autoPlan, buildSide, type RotationPlan } from "@/lib/rebuild/nba/rotation";
-import { ballAfter, endOf, feedBig, setTrip, tooLate, tripOver, tripsFor, tripState, tripWords, type Trip, type TripKind, type TripState } from "./trips";
+import { ballAfter, endOf, feedBig, isPost, setTrip, tooLate, tripOver, tripsFor, tripState, tripWords, type Trip, type TripKind, type TripState } from "./trips";
 import { BX, type NPlayer } from "@/lib/rebuild/nba/types";
 import { clamp } from "@/lib/rebuild/nba/play/court";
 import { STRETCH_CLOCK } from "@/lib/rebuild/nba/play/arcade";
@@ -531,7 +531,7 @@ export class CareerGame {
       const on = !t.first && trips[this.tripAt - 1]?.per === t.per && this.opened === this.tripAt - 1;
       this.tripAt++;
       const big = this.ask.player.pos === "C" || this.ask.player.pos === "PF";
-      return { per: e.per, from: e.left, to: 0, k: t.k, trip: t.k, ...(on ? { on: true } : {}), ...tripWords({ per: e.per, from: e.left, k: t.k }, lead, big) };
+      return { per: e.per, from: e.left, to: 0, k: t.k, trip: t.k, ...(on ? { on: true } : {}), ...tripWords({ per: e.per, from: e.left, k: t.k }, lead, big, isPost(this.tripAt - 1)) };
     }
     return null;
   }
@@ -599,7 +599,7 @@ export class CareerGame {
     this.grader.attach(this.hoop);
     if (w.trip) {
       this.opened = this.tripAt - 1;
-      setTrip(this.hoop, w.trip);
+      setTrip(this.hoop, w.trip, isPost(this.tripAt - 1));
       this.trip = tripState(this.hoop, w.trip);
       if (w.on) this.word = { n: -this.tripAt, text: w.note };
     }
@@ -623,7 +623,7 @@ export class CareerGame {
         if ((mixSeed(this.ask.seed, `ball:${this.eng.n}:${h.trips}`) >>> 0) % 100 >= this.ball.anyway * 100) h.asked.ball = -999;
       }
     } else if (this.warm !== null) [h.cred, this.warm] = [this.warm, null];
-    if (this.trip) feedBig(h, this.trip, this.tripAt);
+    if (this.trip) feedBig(h, this.trip);
     h.step();
     this.grader.step();
     if (h.events.length > this.seenEv) {

@@ -63,11 +63,11 @@ export function endOf(trips: Trip[], at: number, lead: number): void {
 
 const Q = ["first", "second", "third", "fourth"];
 /** One line for each: when it is, and what it asks of him. */
-export function tripWords(t: { per: number; from: number; k: TripKind }, lead: number, big: boolean): { title: string; note: string } {
+export function tripWords(t: { per: number; from: number; k: TripKind }, lead: number, big: boolean, post = false): { title: string; note: string } {
   const title = t.per >= 4 ? `Overtime, ${clockText(t.from)}` : `${clockText(t.from)} left in the ${Q[t.per]}`;
   const late = t.per >= 3 && t.from <= 90, by = Math.abs(lead);
   const stands = !late ? "" : lead === 0 ? "Tied. " : by <= 6 ? `${lead > 0 ? "Up" : "Down"} ${by}. ` : "";
-  const what = t.k === "off" ? (big ? "This one runs through you. Set the screen or get it down low." : late && lead <= 0 ? "Your ball." : "Your ball. Make something of it.") : t.k === "ask" ? "They have to find you. Cut, or call for it." : late && lead > 0 && by <= 6 ? "One stop." : "Your man has it. Stay in front.";
+  const what = t.k === "off" ? (big ? (post ? "You have it close in. Go to work." : "Set the screen and roll. It comes to you.") : late && lead <= 0 ? "Your ball." : "Your ball. Make something of it.") : t.k === "ask" ? "They have to find you. Cut, or call for it." : late && lead > 0 && by <= 6 ? "One stop." : big ? "They're coming at the rim. Be there first." : "Your man has it. Stay in front.";
   return { title, note: stands + what };
 }
 
@@ -84,13 +84,29 @@ function swap(a: Ent, b: Ent) {
   put(b, x, y);
 }
 
-/** Where everybody stands as it begins: the ball is his (a guard at the top, a wing out on the side), or the man he guards has it. */
-export function setTrip(h: HoopSim, k: TripKind): void {
+/** A big man's own trips take turns: he has it down low already, or he screens for it. */
+export const isPost = (at: number) => at % 2 === 0;
+
+/** Where everybody stands as it begins: the ball is his (a guard at the top, a wing out on the side, a big man down low), or the man he guards has it. */
+export function setTrip(h: HoopSim, k: TripKind, post = false): void {
   const me = h.me();
   const holds = h.handler();
   if (!me || !holds || h.ball.state !== "held") return;
   if (me.side === 0) {
-    if (k !== "off" || isBig(me)) return;
+    if (k !== "off") return;
+    const side = Math.round(holds.x * 10) % 2 === 0 ? -1 : 1;
+    if (isBig(me)) {
+      if (!post) return;
+      put(me, CT.rimX + side * 12, CT.rimY + 9);
+      const d = h.ents[me.man];
+      if (d) put(d, CT.rimX + side * 5, CT.rimY + 3.5);
+      // (Whoever stood there gives him the room, and the man who threw it in stays where he is.)
+      for (const e of h.ents) if (e !== me && e !== d && e !== holds && Math.hypot(e.x - me.x, e.y - me.y) < 6) put(e, CT.rimX - side * Math.max(8, Math.abs(e.x - CT.rimX)), e.y);
+      h.ball.holder = me.i;
+      h.ball.x = me.x;
+      h.ball.y = me.y;
+      return;
+    }
     if (holds !== me) {
       swap(holds, me);
       const [a, b] = [h.ents[holds.man], h.ents[me.man]];
@@ -99,7 +115,7 @@ export function setTrip(h: HoopSim, k: TripKind): void {
       h.ball.holder = me.i;
     }
     if (isWing(me)) {
-      put(me, CT.rimX + (Math.round(holds.x * 10) % 2 === 0 ? -17 : 17), CT.rimY + 15);
+      put(me, CT.rimX + side * 17, CT.rimY + 15);
       const d = h.ents[me.man];
       if (d) put(d, CT.rimX + (me.x - CT.rimX) * 0.72, CT.rimY + 10.5);
     }
@@ -129,11 +145,12 @@ export interface TripState {
 }
 export const tripState = (h: HoopSim, k: TripKind): TripState => ({ k, n: h.trips, own: false, seen: h.events.length });
 
-/** A big man's trip: his team looks for him, down low one time and off his screen the next, until he has it or it is late. */
-export function feedBig(h: HoopSim, s: TripState, at: number): void {
+/** A big man's trip: when he hasn't got it from the start: his team looks for him, off his screen, and then he is asked for once more. */
+export function feedBig(h: HoopSim, s: TripState): void {
   const me = h.me();
   if (s.k !== "off" || !me || me.side !== 0 || !isBig(me) || h.phase !== "live" || h.handler() === me) return;
-  if (h.n === 30 || h.n === 150) h.call(me.team, at % 2 ? CALLS.pick : CALLS.ball);
+  if (h.n === 20) h.call(me.team, CALLS.pick);
+  else if (h.n === 120 || h.n === 210) h.call(me.team, CALLS.ball);
 }
 
 /** Is it over? With the basket (`flow`: nothing stops after one), once the other side has it, at the horn. */
