@@ -1524,7 +1524,12 @@ export class Rig {
     this.turnT = off === this.wasOff ? this.turnT + dt : 0;
     this.wasOff = off;
     const most = arcadeMoves() && !has && !e.shot && high < 0.05 ? (meets ? 9 : 6.5) : 11 - 8 * (1 - smooth(this.turnT / 0.16));
-    let swing = this.real ? clamp(dy * K(most), -most * dt - (snap ? 9 : 0), most * dt + (snap ? 9 : 0)) : dy * K(16);
+    // (The park, the man under the thumb: the rules turn him faster than anybody else (ARC.face), and the picture keeps up. At the ordinary pace his chest came round a sixth of
+    // a second after his legs had gone, and he was seen running backwards for that long.)
+    const spun = Math.abs(Math.atan2(Math.sin(e.dir - this.dirWas), Math.cos(e.dir - this.dirWas)));
+    this.dirWas = e.dir;
+    this.keen = !snap && cx.park && arcadeMoves() && !off && !e.shot && spun > 0.24 && spun < 0.6 ? 0.2 : Math.max(0, this.keen - dt);
+    let swing = this.keen > 0 && this.real ? clamp(dy * K(60), -24 * dt, 24 * dt) : this.real ? clamp(dy * K(most), -most * dt - (snap ? 9 : 0), most * dt + (snap ? 9 : 0)) : dy * K(16);
     // (Arcade: as a shot starts he may turn faster, and gets up to that over three or four frames: all at once, it would whip his hands
     // round with him.)
     if (arcadeMoves() && dt > 0) {
@@ -3432,6 +3437,9 @@ export class Rig {
   private going = 0;
   private toldK = 0;
   private wasOff = false;
+  /** Which way the game had him looking a picture ago, and for how much longer the picture turns him as fast as the rules do (seconds). */
+  private dirWas = 0;
+  private keen = 0;
   private turnT = 9;
   /** Seconds left of a start his arms take more gently. */
   private softT = 0;
