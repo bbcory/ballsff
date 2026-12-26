@@ -17,7 +17,7 @@ import { Person } from "@/lib/rebuild/play/people";
 import { applyInput, type Input, type Pose } from "@/lib/rebuild/play/sim";
 import type { Player } from "@/lib/rebuild/types";
 import type { ParkPlay } from "../plays";
-import { FOOT_RULES, type FootRules } from "../rules";
+import { airOf, FOOT_RULES, type FootRules } from "../rules";
 import { LotGame, type LotJob, type LotKept, type LotLine } from "./game";
 import { lotThumb } from "./thumb";
 
@@ -45,14 +45,22 @@ const MAY: Record<LotJob, ReadonlySet<string>> = {
   skill: new Set(["moveMe", "cut", "callBall", "grab", "block", "chop", "steerDir", "steerRun", "juke", "spin", "truck", "hurdle", "plunge", "igniteO"]),
   def: new Set(["moveDef", "lunge", "wrap", "strip", "swat", "playBall", "jumpRoute", "shed", "rushMove", "plunge", "igniteD"]),
 };
+/**
+ * The two buttons of the ball in the air (CATCH.md): going up for it and laying out for it. Not "jump" and "dive": the big game's link
+ * still reads those two words as plunge and jumpRoute (rebuild/play/net.ts OLD_WORD). From which step of slice E (rules.ts `air`) each
+ * job has them; below that, and for as long as the engine has no such press, they are dropped like any press that isn't his.
+ */
+export const AIR_PRESSES = ["leapUp", "leapOut"] as const;
+const AIR_FROM: Record<LotJob, number> = { skill: 1, def: 4, qb: Infinity };
+const isAir = (what: string): boolean => (AIR_PRESSES as readonly string[]).includes(what);
 /** Everything a person can press, by the engine's names. */
-export const LOT_PRESSES: ReadonlySet<string> = new Set([...MAY.qb, ...MAY.skill, ...MAY.def]);
+export const LOT_PRESSES: ReadonlySet<string> = new Set([...MAY.qb, ...MAY.skill, ...MAY.def, ...AIR_PRESSES]);
 /**
  * Every press the engine knows (sim.ts, whatever it records). A screen that shows a door it does not own (two phones) must let none of them
  * reach the sim directly: those in LOT_PRESSES go through the link, the rest are dropped. (door.test.ts reads sim.ts and fails when a
  * press is added there and not here.)
  */
-export const ENGINE_PRESSES: ReadonlySet<string> = new Set("answer audible block callBall chop control coverage cut dodge flick grab grabAs hit hurdle igniteD igniteO juke jumpRoute keep look lunge moveDef moveMe moveQb onBall onBallAs own playBall plunge rushMove seen sendMotion shade shed snap spin steerDir steerRun strip swat switchDef takeOff throwAt throwAway throwTo truck wrap".split(" "));
+export const ENGINE_PRESSES: ReadonlySet<string> = new Set("answer audible block callBall chop control coverage cut dodge flick grab grabAs hit hurdle igniteD igniteO juke jumpRoute keep leapOut leapUp look lunge moveDef moveMe moveQb onBall onBallAs own playBall plunge rushMove seen sendMotion shade shed snap spin steerDir steerRun strip swat switchDef takeOff throwAt throwAway throwTo truck wrap".split(" "));
 /** What only the man with the ball presses. */
 const CARRY: ReadonlySet<string> = new Set(["steerDir", "steerRun", "juke", "spin", "truck", "hurdle"]);
 const POSES: readonly Pose[] = ["set", "run", "block", "rush", "drop", "throw", "catch", "down", "cover"];
@@ -219,7 +227,10 @@ export class LotDoor {
   press(k: number, what: string, ...args: (number | string | undefined)[]) {
     const m = this.man(k);
     const sim = this.game.now?.down.sim;
-    if (this.stage !== "play" || !m || !sim || sim.result || !MAY[m.job].has(what)) return false;
+    if (this.stage !== "play" || !m || !sim || sim.result) return false;
+    if (isAir(what)) {
+      if (this.air < AIR_FROM[m.job] || typeof (sim as unknown as Record<string, unknown>)[what] !== "function") return false;
+    } else if (!MAY[m.job].has(what)) return false;
     // A passer whose ball is gone has no runner to steer, and a ball thrown to somebody else isn't his to catch.
     if (CARRY.has(what) && sim.ball.held !== m.id) return false;
     if (what === "grab" && sim.ball.air?.to !== m.id) return false;
@@ -243,6 +254,10 @@ export class LotDoor {
     else if (what === "tryFor") this.tryFor(k, a[0] === 2 ? 2 : 1);
     else if (what === "stick") this.stick(k, Number(a[0]) || 0, Number(a[1]) || 0);
     else this.press(k, String(a[0]), ...(a.slice(1) as (number | string | undefined)[]));
+  }
+  /** This game's step of slice E (rules.ts `air`): 0 is the Lot as it always was. It came with the game and stays for all of it. */
+  get air(): number {
+    return airOf(this.game.g.rules);
   }
   /** True on the step a stage has just begun between downs: a save taken now, loaded with `at` set to this door's, goes on exactly as this one. */
   get top(): boolean {

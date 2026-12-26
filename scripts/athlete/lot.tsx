@@ -18,7 +18,7 @@ const q = new URLSearchParams(location.search);
 // to=8: a short game, to see the end of one.
 // ?me=QB (or WR, CB...): a made-up career player of that position instead of the stand-in, as the page would hand him over.
 const me = q.get("me") ? lotPlayer({ ...testPlayer(q.get("me") as FootballPos, 72, { seed: 5 }), first: "Cory", last: "Rines", num: "12" }) : undefined;
-const rules = q.get("to") ? { ...FOOT_RULES, to: Number(q.get("to")) } : undefined;
+const rules = q.get("to") || q.get("air") ? { ...FOOT_RULES, ...(q.get("to") ? { to: Number(q.get("to")) } : {}), ...(q.get("air") ? { air: Number(q.get("air")) } : {}) } : undefined;
 if (q.get("frames")) {
   window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 16) as unknown as number;
   window.cancelAnimationFrame = (id) => clearTimeout(id);

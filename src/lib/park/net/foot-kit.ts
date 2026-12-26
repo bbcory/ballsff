@@ -108,6 +108,9 @@ export const FOOT_BUTTONS = [
   "shed",
   "rushMove",
   "igniteD",
+  // The two buttons of the ball in the air (football/lot/door.ts AIR_PRESSES). The door drops them until a game's rules say otherwise.
+  "leapUp",
+  "leapOut",
 ] as const;
 /** Words a button may carry. Only ever added to at the end. */
 export const FOOT_WORDS = ["bullet", "touch", "lob"] as const;

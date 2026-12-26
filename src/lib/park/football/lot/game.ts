@@ -22,7 +22,7 @@ import { FootPasser } from "../brain/passer";
 import { lineupOf, MEN, ParkDown, type ParkLook } from "../down";
 import { crew } from "../people";
 import { PARK_PLAYS, playOf, type ParkPlay } from "../plays";
-import { applyFoot, chooseTry, FOOT_RULES, LOT, newFoot, sitsOn, toGo, type FootGame, type FootRules } from "../rules";
+import { airOf, applyFoot, chooseTry, FOOT_RULES, LOT, newFoot, sitsOn, toGo, type FootGame, type FootRules } from "../rules";
 import { footballTeam, type FootballTeam } from "../teams";
 
 /** What he is this down. (The field screen's own three: components/rebuild/gameday/play-field `career.job`.) */
@@ -154,6 +154,8 @@ export class LotGame {
   static from(k: LotKept, me?: Player, other?: Player): LotGame {
     const game = new LotGame(k.team, k.seed, me, k.g.poss, k.g.rules, other);
     Object.assign(game.g, structuredClone(k.g));
+    // (A save from before the number for the ball in the air has none in its rules: it is 0, and the game says so from here on.)
+    game.g.rules = { ...game.g.rules, air: airOf(k.g.rules) };
     for (const [key, v] of k.o) game.brain.o.set(key, [v[0], v[1]]);
     for (const [key, v] of k.d) game.brain.d.set(key, [v[0], v[1]]);
     [game.choosing, game.last, game.choosing1] = [k.choosing, k.last, !!k.choosing1];

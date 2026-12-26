@@ -13,8 +13,24 @@ export interface FootRules {
   count: number;
   /** First to. */
   to: number;
+  /**
+   * How much of the ball in the air (BB Players/CATCH.md, "Slice E in single steps") this game is played with. 0: the Lot as it always
+   * was. Each step of slice E is one number higher. It is here, in the rules, because the rules are what a save, both phones of a
+   * game and anything recorded already carry: a game begun at 2 goes on at 2 whatever the app has learned since, two phones are never
+   * on different steps, and taking a step back is this number one lower. A save from before it has none: read it with `airOf`.
+   */
+  air: number;
 }
-export const FOOT_RULES: FootRules = { men: 5, count: 2, to: 26 };
+/** The number people get. The lead turns it; nothing else in the app may ask for more (a picture page on this PC can: lot.html?air=N). */
+export const AIR_NOW = 0;
+/** The highest step that is built. A game can't be played at more than this, whatever its rules say. */
+export const AIR_BUILT = 0;
+export const FOOT_RULES: FootRules = { men: 5, count: 2, to: 26, air: AIR_NOW };
+/** A game's step of slice E, from rules that may be older than the number (none: 0) or from a newer app (more than is built here: what is built). */
+export const airOf = (r: { air?: unknown } | null | undefined): number => {
+  const n = Math.floor(Number(r?.air));
+  return n > 0 ? Math.min(n, AIR_BUILT) : 0;
+};
 
 export interface FootGame {
   rules: FootRules;
@@ -37,7 +53,7 @@ export interface FootGame {
   /** Who won, once somebody has. */
   won: 0 | 1 | null;
 }
-export const newFoot = (first: 0 | 1, rules: FootRules = FOOT_RULES): FootGame => ({ rules, score: [0, 0], poss: first, yl: LOT.start, down: 1, over: false, tryFor: 0, blitzed: false, heat: [0, 0], snaps: 0, drives: 1, quick: [0, 0], won: null });
+export const newFoot = (first: 0 | 1, rules: FootRules = FOOT_RULES): FootGame => ({ rules: { ...rules, air: airOf(rules) }, score: [0, 0], poss: first, yl: LOT.start, down: 1, over: false, tryFor: 0, blitzed: false, heat: [0, 0], snaps: 0, drives: 1, quick: [0, 0], won: null });
 
 /** Yards to the line that matters now. */
 export const toGo = (g: FootGame) => (g.tryFor || g.over ? LOT.goal : LOT.middle) - g.yl;
