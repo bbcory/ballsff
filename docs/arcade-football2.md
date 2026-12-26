@@ -33,6 +33,10 @@ Only with the arcade look on. They show what the game has already decided; no re
 - **A hand on a pass.** `SWAT_AT` (same file, same script) says where the palm goes through the ball in each of the 11 swats, and at which frame: from 8 to 12, and
   from his waist to over his head, so one place and one moment for all of them can't be right. `swatFor` picks one that is where the ball will be and
   that there is time for; `at` is how many seconds before the ball it has to begin. `catchFor` with `steal` does the same for interceptions.
+- **Do his hands suit the ball?** `fit.html?arcade=1&n=200&from=60&who=person` (the bench, 5340) plays the downs of `passes.ts` and says, for every catch, pick
+  and swat, how far the ball comes down from the hands of the one the game chose and of the one the picker would. Dec 25, 200 downs, before the stage asked
+  the picker, in heights: catches 0.41 in the middle, 0.12 with it; more than 0.4 off 99 of 192, 30 with it; swats more than 0.4 off 22 of 47, none with
+  it. (Measured before near ones took turns evenly: those may be up to 0.1 further off. What is left is by the sideline and dives.)
 - Two men together (`Stage.together`): they walk to their places after the whistle, face each other, and both play the same move.
 
 ## The scene before a game (`src/components/rebuild/gameday/pregame/`)
