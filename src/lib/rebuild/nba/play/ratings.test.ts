@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { NAttrs } from "../types";
 import { fineOf } from "./career";
-import { FEEL, tired } from "./ratings";
+import { FEEL, leaves, onTheMoney, tired } from "./ratings";
 import { HoopSim, type PPlayer, type SimOptions } from "./sim";
 
 const man = (tag: string, k: number, v: number): PPlayer => ({ id: `${tag}${k}`, n: `${tag} ${k}`, j: String(k), p: (["PG", "SG", "SF", "PF", "C"] as const)[k % 5]!, ht: 75 + (k % 5) * 2, wt: 205, a: { ins: v, mid: v, tp: v, ft: v, hnd: v, pas: v, orb: v, drb: v, idf: v, pdf: v, stl: v, blk: v, ath: v, iq: v } as NAttrs, td: { us: 50, t3: 50, rim: 50, fd: 45 } });
@@ -137,6 +137,14 @@ describe("no rating does nothing (arcade career, 68 and 88)", () => {
     // And he goes on dunking where he dunked.
     expect(old("dnk", 68, 81, 4, 11).kind).toBe("dunk");
     expect(spot("dnk", 68, 25, 11, -12, 4, 81).s.peek(spot("dnk", 68, 25, 11, -12, 4, 81).me).kind).toBe("layup");
+  });
+  it("a quick first step leaves his man further behind, and a man who sees the floor gets his teammates better shots", () => {
+    const at = (k: string, v: number) => {
+      const { s, me } = spot(k, v, 25, 30, 0, 3);
+      return [leaves(s, me), onTheMoney(s, me)] as const;
+    };
+    expect(at("acc", 88)[0] - at("acc", 68)[0]).toBeGreaterThan(6);
+    expect(at("vsn", 88)[1] - at("vsn", 68)[1]).toBeGreaterThan(0.1);
   });
   it("and all of it is his alone: with no career, or without the arcade rules, a look is what it was", () => {
     const { s, me } = spot("lay", 88, 25, 12, -12, 3, 74);

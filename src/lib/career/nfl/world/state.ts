@@ -80,6 +80,8 @@ export interface HsState {
   signed: string | null;
   /** A coach's promise made in recruiting ("start as a freshman"). */
   promise: Record<string, string>;
+  /** School ab → where he'd stand on its depth chart at his position as a freshman, as he is today. */
+  spot?: Record<string, number>;
   coach: Coach;
   run: SeasonRun;
 }

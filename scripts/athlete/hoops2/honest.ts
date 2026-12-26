@@ -4,6 +4,7 @@
 // events whether anything is wrong with them or not (&to=h1).
 // The answer is in window.honest and on the page. With another copy's rules: PLAY=<it> and play.lib.config.ts, &flow=1.
 import { arcadeReady, Court3D } from "@/components/rebuild/nba/gameday/court3d";
+import { beatenMan } from "@/components/rebuild/nba/gameday/acts2";
 import { BI, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { loadHero } from "@/components/rebuild/athlete/hero";
 import { want } from "@/components/rebuild/athlete/packs";
@@ -149,7 +150,7 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
         });
       }
       if (e.k === "move") {
-        const h = sim.ents[e.e], d = h ? sim.ents[h.man] : null; if (!d) continue; const beat = e.timed && e.beat >= 12, di = d.i;
+        const h = sim.ents[e.e], d = h ? sim.ents[beatenMan(h, e.beat, sim.ents)] : null; if (!d) continue; const beat = e.timed && e.beat >= 12, di = d.i;
         if (beat) count("beaten");
         // (Said as he makes it. A man with a thumb on him has half a second more to answer it, and may not be beaten at all: what came of it is his stun.)
         const thumb = !!sim.human[1] && sim.ctrl[1] === di, late = thumb ? 44 : 14;
