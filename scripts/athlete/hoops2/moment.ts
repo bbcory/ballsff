@@ -17,10 +17,14 @@ const kit = (t: number) => ({ c: data.teams[t].c, c2: data.teams[t].c2, ab: data
 // One moment of a non-stop game, from close by: moment.html?seed=2&at=1799&men=1,5&before=20&after=70&to=<name>. Plays the game as honest.html does
 // (&mode=game&flow=1) up to there and films those men, a picture every &gap=9 steps; under each, what the first and the second are playing.
 const cv = document.createElement("canvas"); document.body.append(cv);
-const at = num("at", 1799), men = (q.get("men") ?? "1,5").split(",").map(Number), B4 = num("before", 20), AF = num("after", 70), GAP = num("gap", 9), seed = num("seed", 2);
+let at = num("at", 1799), men = (q.get("men") ?? "1,5").split(",").map(Number); const B4 = num("before", 20), AF = num("after", 70), GAP = num("gap", 9), seed0 = num("seed", 2);
 const kits = [kit(12), kit(7)] as Any, court = new Court3D(cv, kits[0], kits[1]) as Any; court.resize(844, 390);
 const thumb = (q.get("thumb") ?? "ordinary") as Any, us = ros(12) as Any[]; if (q.get("hnd")) for (const p of us) p.a = { ...p.a, hnd: num("hnd", 0) }; // &thumb=sharp&hnd=92: a better player
-const sim = new HoopSim({ seed, off: [], teams: [us, ros(7)], mode: "game", quarter: 6, human: [true, false], ease: 0.3, arcade: { flow: true, plays: true, stunts: true } } as Any) as Any, t = new WholeThumb(sim, 0, makeRng(seed + 1), thumb, thumb);
+const play = (seed: number) => { const sim = new HoopSim({ seed, off: [], teams: [us, ros(7)], mode: "game", quarter: 6, human: [true, false], ease: 0.3, arcade: { flow: true, plays: true, stunts: true } } as Any) as Any; return { sim, t: new WholeThumb(sim, 0, makeRng(seed + 1), thumb, thumb) }; };
+// (&find=1: looks by itself, from &seed on, for the first man one of the home five puts on the floor, and films that. In this very browser: another engine plays another game.)
+let seed = seed0;
+if (q.get("find")) for (let hit: Any = null; !hit && seed < seed0 + 12; ) { const { sim, t } = play(seed); let n = 0; while (sim.phase !== "final" && sim.n < 40000 && !hit) { t.press(); sim.step(); for (; n < sim.events.length; n++) { const e = sim.events[n]; if (e.k === "down" && e.how === "ankles" && e.by < 5 && e.n > num("from", 0)) hit = e; } if (sim.n % 2000 === 0) { document.title = `looking ${seed} ${sim.n}`; await new Promise((ok) => setTimeout(ok)); } } if (hit) [at, men] = [hit.n, [hit.by, hit.e]]; else seed++; }
+const { sim, t } = play(seed);
 const eye = new THREE.PerspectiveCamera(40, 1, 0.5, 400), pics: { c: HTMLCanvasElement; a: string; b: string }[] = [], said: string[] = [], low: string[] = [];
 let seen = 0;
 while (sim.n < at + AF && sim.phase !== "final") {
@@ -42,4 +46,4 @@ while (sim.n < at + AF && sim.phase !== "final") {
 const sheet = Object.assign(document.createElement("canvas"), { width: Math.min(6, pics.length) * 220, height: Math.ceil(pics.length / 6) * 220 }), g = sheet.getContext("2d")!; g.font = "12px sans-serif";
 pics.forEach((p, i) => { const [x, y] = [(i % 6) * 220, Math.floor(i / 6) * 220]; g.drawImage(p.c, x, y); g.fillStyle = "#fff"; g.fillText(p.a, x + 4, y + 13); g.fillText(p.b, x + 4, y + 214); });
 if (q.get("to")) await fetch(`/shot?name=critic/${q.get("to")}`, { method: "POST", body: await new Promise<Blob>((ok) => sheet.toBlob((b) => ok(b!), "image/png")) });
-(window as Any).moment = { said, low, pics: pics.length }; document.title = "done";
+(window as Any).moment = { seed, at, men, said, low, pics: pics.length }; document.title = "done";

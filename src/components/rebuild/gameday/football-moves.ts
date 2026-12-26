@@ -100,9 +100,13 @@ export interface Hit {
   more?: boolean;
   /** Arcade: how much of a load the runner is (0…1). 0 too where falling forward would look like the yard he didn't get. */
   load?: number;
+  /** Arcade: a line he didn't reach is right in front of him. None of those that leave him lying a yard or two past the spot. */
+  close?: boolean;
   /** Against each other: above 0 the tackler is the heavier man (pounds). */
   heavier: number;
 }
+/** Tackles he comes down in ahead of the spot: his hips over a yard, his helmet up to two and a half. */
+const AHEAD = new Set(["tkBack1", "tkBack2", "tkBack3", "sack1", "tkTrip", "tkSide2"]);
 /** How they go down together. */
 export function tackleMove(h: Hit, m: Man, when: number, last: string | undefined, set: string | undefined): string {
   const a = Math.abs(h.from);
@@ -127,10 +131,11 @@ export function tackleMove(h: Hit, m: Man, when: number, last: string | undefine
     if (where === "side" && fast * charge > 0.25 && last !== "tkHitSide" && mixed(m.seed + 9, when) < Math.min(0.8, 0.4 * fit(FOOTBALL.get("tkHitSide"), m.sk))) return "tkHitSide";
     if (where === "front" && charge > 0.45 && last !== "tkHit" && mixed(m.seed + 9, when) < Math.min(0.8, 0.35 * fit(FOOTBALL.get("tkHit"), m.sk))) return "tkHit";
     // The rest, with the ones only arcade has. (Big men throw and drive; small ones trip and haul.)
-    if (h.sack) return choose(where === "front" ? [["sack2", 1], ["tkFront4", 0.5]] : where === "side" ? [["sack3", 1], ["tkSide1", 0.5], ["tkSide3", charge * 0.6]] : [["sack1", 1], ["tkBack3", 0.6], ["tkHaul", 0.6]], m, when, last);
-    if (where === "front") return choose([["rbDrag", Math.max(0, (h.load ?? 0) - 0.45) * (0.5 + fast) * 1.6 * (1 - big)], ["tkFwd", (h.load ?? 0) * (0.4 + fast) * (1 - big * 0.7)], ["tkFront1", 0.9], ["tkFront2", 0.15 + charge * 0.7], ["tkFront3", 0.25 + fast * 0.6 + (1 - big) * 0.3], ["tkFront4", 0.8 * (1 - fast)], ["tkDrive", (0.4 + big * 0.8) * (1 - fast * 0.7)], ["tkTrip", 0.15 + fast * 0.7]], m, when, last);
-    if (where === "side") return choose([["tkSide1", 0.9], ["tkSide2", 0.3 + fast * 0.7], ["tkSide3", 0.15 + charge * 0.6 + big * 0.3], ["tkSwing", 0.7 - fast * 0.3], ["tkToss", 0.2 + big * 0.8]], m, when, last);
-    return choose([["tkBack1", 1], ["tkBack2", fast], ["tkBack3", 1 - fast * 0.8], ["tkHaul", 1 - fast * 0.4]], m, when, last);
+    const down = (of: Choice[]) => choose(h.close ? of.map(([id, w]) => [id, AHEAD.has(id) ? 0 : w] as Choice) : of, m, when, last);
+    if (h.sack) return down(where === "front" ? [["sack2", 1], ["tkFront4", 0.5]] : where === "side" ? [["sack3", 1], ["tkSide1", 0.5], ["tkSide3", charge * 0.6]] : [["sack1", 1], ["tkBack3", 0.6], ["tkHaul", 0.6]]);
+    if (where === "front") return down([["rbDrag", Math.max(0, (h.load ?? 0) - 0.45) * (0.5 + fast) * 1.6 * (1 - big)], ["tkFwd", (h.load ?? 0) * (0.4 + fast) * (1 - big * 0.7)], ["tkFront1", 0.9], ["tkFront2", 0.15 + charge * 0.7], ["tkFront3", 0.25 + fast * 0.6 + (1 - big) * 0.3], ["tkFront4", 0.8 * (1 - fast)], ["tkDrive", (0.4 + big * 0.8) * (1 - fast * 0.7)], ["tkTrip", 0.15 + fast * 0.7]]);
+    if (where === "side") return down([["tkSide1", 0.9], ["tkSide2", 0.3 + fast * 0.7], ["tkSide3", 0.15 + charge * 0.6 + big * 0.3], ["tkSwing", 0.7 - fast * 0.3], ["tkToss", 0.2 + big * 0.8]]);
+    return down([["tkBack1", 1], ["tkBack2", fast], ["tkBack3", 1 - fast * 0.8], ["tkHaul", 1 - fast * 0.4]]);
   }
   if (where === "front") return choose([["tkFront1", 1], ["tkFront2", 0.15 + charge * 0.9], ["tkFront3", 0.25 + fast * 0.6 + (1 - big) * 0.3], ["tkFront4", 0.9 * (1 - fast)], ["tkGang1", h.help ? 1.3 : 0]], m, when, last);
   if (where === "side") return choose([["tkSide1", 1], ["tkSide2", 0.3 + fast * 0.8], ["tkSide3", 0.15 + charge * 0.7 + big * 0.3], ["tkSwing", 0.8 - fast * 0.3], ["tkGang1", h.help ? 0.6 : 0]], m, when, last);

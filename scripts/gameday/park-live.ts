@@ -31,11 +31,11 @@ const k = <T = any>(g: Page, js: string) => g.eval<T>(`(()=>{const p=window.__pg
 
 async function open(g: Page) {
   await g.go("/rebuild?at=gameday&sport=nba", 2500);
-  if (!(await press(g, "Park: 3 on 3", "[...document.querySelectorAll('h1,h2,h3')].some(e=>/3 on 3/.test(e.innerText))"))) return bad("no way into Park from Gameday"), false;
+  if (!(await press(g, "Park: 3 on 3", "[...document.querySelectorAll('h1,h2,h3')].some(e=>/^Park$/.test(e.innerText.trim()))"))) return bad("no way into Park from Gameday"), false;
   return true;
 }
 async function pick(g: Page) {
-  const foe = opt("foe") ?? "Sunday Shift";
+  const foe = opt("foe") ?? "1. Sunday Shift";
   if (!(await press(g, foe, "document.querySelector('canvas')"))) return bad(`${foe} can't be picked`), false;
   if (!(await scene(g, "nba"))) return bad("the court never came"), false;
   return g.until("window.__pg&&window.__pg.sim.n>30", 40000);
@@ -49,6 +49,63 @@ async function toEnd(g: Page, ms = 100e3) {
   const done = await g.until("window.__pg?.over", ms, 400);
   await g.eval("window.__fast=0");
   return done;
+}
+
+/** As his own career player, three on three and then five on five in the gym: is it him, does it count right, and is his career left alone? */
+const CAREERS = `(async()=>{const K=await import('/src/lib/career/kit.ts'),C=await import('/src/lib/career/core.ts'),S=await import('/src/lib/career/store.ts');const kit=await K.loadKit('nba');
+  for(const [slot,pos,first,last,num,skin,style] of [[0,'C','Bo','Longball','50','#5b3a26','fade'],[1,'PG','Tiny','Rocket-Featherstone','0','#c68d62','twists']]){const t=kit.engine.tables[pos];const s=C.newCareer(kit,'nba',slot,{first,last,num,town:'Gary',origin:kit.world.origins[0].id,build:t.starters[1].build,look:{skin,head:'a',face:{},hair:{style,color:'#14100e'},beard:{style:'goatee',color:'#14100e'},shape:{},tattoos:{}},gear:{}},2026,9+slot,1);await S.writeCareer(s,S.cardOf(kit,s,57))}return true})()`;
+const SAVED = `(async()=>{const S=await import('/src/lib/career/store.ts');return JSON.stringify([await S.loadCareer('nba',0),await S.loadCareer('nba',1)])})()`;
+async function own(g: Page) {
+  await g.eval(CAREERS);
+  const careers = await g.eval<string>(SAVED);
+  if (!(await open(g))) return;
+  await sleep(7000);
+  await shot(g, "page-him");
+  if (!/Bo Longball/i.test(await g.text())) bad("his career player isn't who he is from the start");
+  await g.tap("Change player", true);
+  await sleep(500);
+  await shot(g, "page-change");
+  await g.tap("Tiny Rocket");
+  await sleep(2500);
+  await shot(g, "page-second");
+  await g.eval(HOOK);
+  const load = () => g.eval<boolean>("(async()=>{const P=await import(performance.getEntriesByType('resource').map(r=>r.name).find(u=>/athlete\\/packs\\.ts/.test(u))??'/src/components/rebuild/athlete/packs.ts');for(let i=0;i<100&&!P.has('e_stack','nba');i++)await new Promise(r=>setTimeout(r,250));return P.has('e_stack','nba')})()");
+  for (const [what, words] of [["three", "1. Sunday Shift"], ["gym", "Play five on five"]] as const) {
+    const n0 = await g.eval<number>("window.__park.games");
+    if (!(await press(g, words, "document.querySelector('canvas.absolute, .rebuild canvas')&&window.__park.games>" + n0))) return bad(`${what}: never opened`);
+    if (!(await scene(g, "nba"))) return bad(`${what}: the court never came`);
+    await g.until("window.__pg.sim.n>60", 40000, 50);
+    await load();
+    await shot(g, `${what}-start`);
+    const him = await k<{ n: string; men: number; j: string }>(g, "({n:p.manOf(0)?.pl.n,j:p.manOf(0)?.pl.j,men:p.sim.ents.length})");
+    him.n === "Tiny Rocket-Featherstone" && him.men === (what === "gym" ? 10 : 6) ? ok(`${what}: he is ${him.n}, number ${him.j}, ${him.men} on the floor`) : bad(`${what}: ${JSON.stringify(him)}`);
+    // Both ends of the floor at a person's speed: whose ball, where the camera is, and how much of the picture is one flat color.
+    if (what === "gym")
+      for (let i = 0; i < 16; i++) {
+        await sleep(900);
+        const at = await g.eval("(()=>{const c=window.__court,s=window.__sim,p=c?.camera?.position??c?.cam?.position;return {ball:s.offTeam,n:s.n,cam:p?[p.x,p.y,p.z].map(v=>+v.toFixed(1)):null}})()");
+        await shot(g, `gym-live-${String(i).padStart(2, "0")}`);
+        console.log("   ", i, JSON.stringify(at));
+      }
+    await g.eval("window.__fast=1");
+    await g.until("window.__pg.over||window.__pg.sim.score[0]+window.__pg.sim.score[1]>9", 60000, 60);
+    await g.eval("window.__fast=0");
+    await sleep(900);
+    await shot(g, `${what}-middle`);
+    if (what === "gym" && (await g.eval("localStorage.getItem('bb-park-game')"))) bad("gym: a game that can't be carried on is kept");
+    if (what === "gym") for (const x of [/TAKE IT BACK/, /CHECK/]) if (x.test(await g.text())) bad(`gym: it says ${x}`);
+    if (!(await toEnd(g, 110e3))) return bad(`${what}: never ended`);
+    await sleep(2600);
+    await shot(g, `${what}-end`);
+    console.log("  the end:", (await g.text()).replace(/\n+/g, " | ").slice(-150));
+    await sleep(2500);
+    await shot(g, `${what}-end-later`);
+    (await g.tap("Other teams")) || (await g.tap("Back to Park"));
+    await sleep(1500);
+  }
+  await shot(g, "page-after");
+  console.log("  games:", JSON.stringify(await k(g, "K.wins")), "record:", await g.eval("localStorage.getItem('bb-park-record')"), "last:", await g.eval("localStorage.getItem('bb-park-last')"), "him:", await g.eval("localStorage.getItem('bb-park-you')"));
+  (await g.eval<string>(SAVED)) === careers ? ok("both careers: not one character different") : bad("a career was changed by Park");
 }
 
 /** Only the ends: a game carried on at 20-20 (win by two), leaving it, and a whole game's end, picture by picture. */
@@ -98,7 +155,20 @@ const b = await browser();
 try {
   const g = await b.page("park", W, H);
   await start(g, { "bb-gameday-sport": "nba" });
-  if (more.includes("ends")) await ends(g);
+  if (more.includes("page")) {
+    /** Only the page: never played, then after a game with a cut-off one waiting. */
+    for (const [name, keep] of [["first-time", {}], ["later", { "bb-park-last": "hands", "bb-park-record": { sunday: [3, 1], hands: [0, 2] }, "bb-park-game": { foe: "hands", court: "shore", seed: 5, save: { v: 1, n: 900, score: [14, 11], off: 0, on: [true] } } }], ["no-cut-off", { "bb-park-last": "hands", "bb-park-record": { sunday: [3, 1] } }]] as const) {
+      await g.eval("Object.keys(localStorage).filter(k=>/^bb-park/.test(k)).forEach(k=>localStorage.removeItem(k))");
+      for (const [k, v] of Object.entries(keep)) await g.eval(`localStorage.setItem("KEY","VAL")`.replace(JSON.stringify("KEY"), JSON.stringify(k)).replace(JSON.stringify("VAL"), JSON.stringify(JSON.stringify(v))));
+      await open(g);
+      await sleep(900);
+      await shot(g, "page-" + name);
+      await g.eval("(()=>{const e=[...document.querySelectorAll(\"*\")].filter(e=>e.scrollHeight>e.clientHeight+40&&/auto|scroll/.test(getComputedStyle(e).overflowY)).at(-1);e?.scrollTo(0,99999)})()");
+      await sleep(400);
+      await shot(g, "page-" + name + "-bottom");
+    }
+  } else if (more.includes("own")) await own(g);
+  else if (more.includes("ends")) await ends(g);
   else if (await open(g)) {
     await shot(g, "teams");
     const list = await g.text();
