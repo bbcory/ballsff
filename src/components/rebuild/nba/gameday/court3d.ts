@@ -496,6 +496,9 @@ export class Court3D {
   private end = 0;
   private swing = 9;
   /** `flow`: where the camera was and what it looked at when the floor turned, and which side it goes round on. */
+  /** Non-stop: seconds the camera stays where it was before it goes round (after a charge, so that the hit is seen). */
+  private stay = 0;
+  private hitAt = -9;
   private turnAt: { from: THREE.Vector3; look: THREE.Vector3; way: number } | null = null;
   private readonly looked = new THREE.Vector3(0, 4.5, 10);
   /** Camera angle still to turn after the ball changes ends (0 = settled). */
@@ -1759,6 +1762,7 @@ export class Court3D {
         for (const o of sim.ents) if (o.i !== ev.by && o.team === sim.ents[ev.by]?.team && o.i !== sim.ball.holder && Math.hypot(o.vx, o.vy) < 6) this.rigs[o.i]?.act("clap", undefined, undefined, ev.n);
       }
     } else if (ev.k === "charge") {
+      this.hitAt = this.clock;
       // (One rocks back on his heels with it, the other comes off him.)
       const ran = this.rigs[ev.e]?.root.position, stood = this.rigs[ev.by]?.root.position;
       if (ran && stood && has("pf_brace", "nba")) {
@@ -1947,6 +1951,7 @@ export class Court3D {
     const flip = sim.game && sim.offTeam === 1 && !(sim.park && !sim.park.rules.full);
     if (flip !== this.flip) {
       this.swing = 0;
+      this.stay = this.clock - this.hitAt < 0.2 ? 0.6 : 0;
       // Same picture as a moment ago, then swing round to the other basket.
       this.yaw += flip ? -Math.PI : Math.PI;
       this.turnAt = flowing(sim) && !this.snap && !this.staged ? { from: this.cam.position.clone(), look: this.looked.clone(), way: Math.abs(this.cam.position.x) > 8 ? Math.sign(this.cam.position.x) : this.ball.position.x > 0 ? -1 : 1 } : null;
@@ -2263,8 +2268,6 @@ export class Court3D {
     const back = clamp(Math.max(deep, b.y), 14, 80);
     const far = Math.max(0, back - 28);
     const cz = (five ? Math.max(back + (wide ? 40 : 51) + far * 0.16, wide ? 72 : 86) : clamp(f.y + (wide ? 37 : 48), wide ? 52 : 64, 104)) + near * 1.25;
-    // (The Old Gym is a room: its end wall is 13 feet past the baseline, and the picture stays this side of it.)
-    const room = sim.park?.rules.full ? CT.len + 10 : Infinity;
     const cy = Math.min(40, (five ? (wide ? 21.5 : 27) + (cz - 72) * 0.3 : (wide ? 15.5 : 20) + (cz - 52) * 0.3) + rise);
     // In the backcourt it looks a few steps ahead of the ball, not at the far basket, so the man bringing it up is
     // in the middle of the picture and not at its bottom edge.
@@ -2274,7 +2277,7 @@ export class Court3D {
     const there = this.snap || (!!this.turnAt && this.swing <= dt);
     const k = there ? 1 : 1 - Math.exp(-dt * (this.swing < 1.2 ? 4.5 : 3));
     // The arcade building is worth seeing: a touch lower and flatter, so the basket and the stands behind it are in the picture.
-    this.camPos.lerp(this.tmp.set(X(f.x) * 0.36, room < Infinity ? Math.min(cy, 26) : this.arc ? cy * 0.94 : cy, Math.min(cz, room)), k);
+    this.camPos.lerp(this.tmp.set(X(f.x) * 0.36, this.arc ? cy * 0.94 : cy, cz), k);
     // (The park: a man who goes that high takes the picture up with him, a little, and it comes back down as he does. Nothing turns.)
     const air = sim.park ? Math.max(0, ...sim.ents.map((e) => (e.shot?.kind === "dunk" ? e.z - 2.5 : 0))) * 0.55 : 0;
     this.camLook.lerp(this.tmp.set(X(f.x) * 0.55, (this.arc ? 4.5 : 3.6) + air, lookZ), k);
@@ -2297,7 +2300,7 @@ export class Court3D {
     // Bringing the ball up, the camera is behind the basket he just left: that basket and its stand come out of the
     // picture so they don't sit on top of the man with the ball.
     const behind = five && this.camPos.z > CT.len - 12;
-    this.hoops.forEach((h, i) => (h.visible = !(behind && i === 1 - this.end)));
+    this.hoops.forEach((h, i) => (h.visible = !(behind && i === 1 - this.end && !(this.turnAt && this.swing < this.stay))));
     // Everything above is in the attacking team's view; turn it to face the right basket (about center court).
     if (this.turnAt) this.yaw = 0;
     else this.yaw *= Math.exp(-dt * 5.2);
@@ -2311,13 +2314,12 @@ export class Court3D {
     if (this.turnAt) {
       // Round the players to the other side of them, inside the building, in one go: gently away and gently in.
       const { from, look, way } = this.turnAt;
-      const u = clamp(this.swing / TURN, 0, 1);
+      const u = clamp((this.swing - this.stay) / TURN, 0, 1);
       const s = u * u * u * (u * (u * 6 - 15) + 10);
       this.cam.position.lerpVectors(from, this.cam.position, s);
       this.cam.position.x += way * Math.sin(Math.PI * s) * 33;
       this.cam.position.y += Math.sin(Math.PI * s) * 17;
       // (...and under the gym's roof beams.)
-      if (room < Infinity) this.cam.position.y = Math.min(this.cam.position.y, 26.5);
       this.looked.lerpVectors(look, this.looked, s);
       // What a thumb means is what the picture shows, all the way round (`steer`).
       if (u >= 1) this.turnAt = null;

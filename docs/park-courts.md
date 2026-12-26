@@ -324,3 +324,50 @@ there stand in two groups at the corners, three deep; the board moved to the rig
 orange from low down (`sky()` took a `band` for how high the lowest color reaches; the other places keep 0.16).
 14 men: 61 draws, 294k triangles in one plain picture. The skylight was looked at once, close up: a raised kerb with
 lit glass and three bars, plain but clear. The upright and lighter-build pictures were not taken again.
+
+### The Sand (Dec 26)
+`src/components/park/fields/sand.ts`, to the same pattern: a field raked and limed into a beach late in the afternoon,
+the sea down the left (its own small shader: foam coming in, the sun in winking specks) with the sun over it, wet sand
+at the water's edge, a net on driftwood posts at each sideline (`fence.ts`), sunshades, loungers, towels and huts on
+legs down the right, sunshades and boards stood in the sand on the left, palms, a beach bar with the board on its roof
+and a lifeguard's chair past the far end, a pier, sails, hills across the bay. `sandPieces(size)`: the net, and an
+upturned boat (near half) and a driftwood log (far half) to go over. Three answers: touchdown (the bay glitters, the
+huts' and bar's lights flash, the board shouts), big hit (the net rings, the light jolts, everybody starts), on fire
+(the sun on the sand goes to embers). Dust is sand. The old rough is gone; all three fields now run on `ownArena`, and
+`fieldArena` in field-scene.ts is no longer needed by any of them (still there; the bench uses it without `own=1`).
+Numbers at 50 by 40 yards: whole frame with 22 men 99 draws, 412k triangles; one plain picture with 14 men 62 draws,
+259k (stadium with 22: 73, 297k); lighter build stepped down 69 draws, 164k. Seen: the short-field picture and an
+early one from the side. Not seen: touchdown, tackle, upright, lighter build, the boat, any answer moving, the sea
+moving.
+
+### The Old Gym lets the camera out (Dec 26)
+Five on five follows the ball from 40 to 50 feet behind it and turns high over the middle, so at a baseline the camera
+stood outside the end wall (the screen was brick) and on its way round it was up in the trusses. Now whatever the
+camera has gone behind or above is not drawn: that end wall with its windows, banners, board, pads, doors and the
+standing row in front of it, the struts and plate of that end's backboard (its painted face, rim and net stay), or the
+roof with its trusses, lamps and their halos. `leaveOut(material, cut)` in kit.ts does it inside the materials the room
+already has (no draws added: 85 in one picture, 88 in play, as before), `People.between(lo, hi)` does it for the
+crowd, `Hoops.noStruts(end, on)` for the boards. The room asks where the camera is once a frame (`Gym.seen`). Seen:
+from behind each end wall and from above the trusses, full and lighter build. Not seen: a change of ends moving.
+
+### The Sand's second pass (Dec 26)
+The field between the goal lines is darker and damp (watered so it holds), so the men stand out against it; a pennant
+on every net post, red and blue turn about; three more palms close to the sea-side net, whose shade lies out on the
+field; the boat is drawn in to a point at both ends with a pale rail and its keel, and it and the log throw shade.
+Whole frame with 22 men: 99 draws, 419k triangles (7k more than before; about 266k with 14 men in one plain picture,
+worked out, not measured again). Seen: the short-field picture, from the side, the boat close up. Not seen: the
+touchdown picture, upright, lighter build, anything moving.
+
+### Answers you can't miss, and what was proved by looking (Dec 26)
+Watched as runs of frames, with the answers fired by hand on the bench (`place.event`, `arena.event`): not film.
+- On fire: the Roof and the Lot now wash the whole ground to embers, whatever is painted on it (a warm light on green
+  or wet tar hardly showed); their bulbs and lamps go further toward ember too. The Sand was already clear.
+- Touchdown on the Lot: every flood flares and the whole lot is gold while it lasts (`uTd` in its ground).
+- Big hit: the fence and net swing further (1.5 ft out and back) and shiver along their length, so it shows from in
+  front and not only from the end. Proved on the Sand's net; on the Roof and the Lot the crowd's start is plain and the
+  fence's own movement is slight in a still.
+- The touchdown's paper works on a 50-yard field: it goes up from both sides at the depth he scored and falls there.
+- The sea has a swell now, long bands coming in along the shore, besides the foam at the edge and the specks.
+- Old Gym: the board throws no shadow (its four struts lay on the floor as a scribble); the rim still does.
+- `own-arena.ts` takes the stadium's two fixes for men who went dotted in a tackle (a body kept from the last down
+  keeps its mark; `watch(..., also)` keeps the other men of the hit solid).

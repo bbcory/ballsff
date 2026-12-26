@@ -431,6 +431,7 @@ export function make(
     uSize: { value: new THREE.Vector3(H, L, WALK) },
     uFire: { value: 0 },
     uDip: { value: 0 },
+    uTd: { value: 0 },
     uT: t,
   };
   const tex = keep(new THREE.CanvasTexture(paint(size, null, lite)));
@@ -448,7 +449,7 @@ export function make(
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec3 vFl; varying vec3 vEye; uniform vec3 uLamp[6]; uniform vec3 uSize; uniform float uFire; uniform float uDip; uniform float uT;",
+        "#include <common>\nvarying vec3 vFl; varying vec3 vEye; uniform vec3 uLamp[6]; uniform vec3 uSize; uniform float uFire; uniform float uDip; uniform float uTd; uniform float uT;",
       )
       .replace(
         "#include <shadowmap_pars_fragment>",
@@ -497,6 +498,11 @@ export function make(
           }
           float out2 = max(length(vFl.xz - vec2(0.0, -uSize.y * 0.5)) - uSize.y * 0.5 - 150.0, 0.0);
           outgoingLight = mix(outgoingLight, vec3(${(NIGHT_HAZE.r * 0.5).toFixed(3)}, ${(NIGHT_HAZE.g * 0.5).toFixed(3)}, ${(NIGHT_HAZE.b * 0.5).toFixed(3)}), 1.0 - exp(-out2 * 0.004));
+          // On fire: the whole ground goes to embers and breathes, whatever is painted on it (a warm light on green
+          // or on wet tar hardly showed).
+          outgoingLight = mix(outgoingLight, outgoingLight * vec3(1.7, 0.6, 0.26) + vec3(0.3, 0.085, 0.02), ember * 0.8);
+          // A touchdown: every flood flares, and the whole lot is gold for as long as it lasts.
+          outgoingLight += (paint + 0.04) * vec3(1.25, 0.98, 0.5) * uTd * (0.35 + 0.65 * on);
           diffuseColor.a = 1.0;
         }
         #include <opaque_fragment>`,
@@ -877,7 +883,10 @@ export function make(
           {
             // Hit: it rings out from where it was struck, most in the middle of its height, and dies away.
             float d = distance(position.xz, uHit);
-            transformed.x += uShake * exp(-d * 0.03) * sin(uT * 34.0 - d * 0.8) * 0.9 * smoothstep(0.5, 5.0, position.y) * (1.0 - 0.5 * smoothstep(8.0, 12.0, position.y));
+            float ring = uShake * exp(-d * 0.03) * smoothstep(0.5, 5.0, position.y) * (1.0 - 0.5 * smoothstep(8.0, 12.0, position.y));
+          // (Out and back across the line, and a shiver along it, so it shows from in front as well as from the end.)
+          transformed.x += ring * sin(uT * 34.0 - d * 0.8) * 1.5;
+          transformed.z += ring * sin(uT * 41.0 - d * 1.3) * 0.5;
           }`,
         )
         .replace("#include <project_vertex>", "#include <project_vertex>\nvNear = -mvPosition.z;");
@@ -1052,7 +1061,8 @@ export function make(
       const flash = td > 0 ? 0.5 + 0.5 * Math.sin(clock * 16) : 0;
       headM.color.setScalar(0.12 + flash * 2.4);
       const jolt = hit * hit * (0.5 + 0.5 * Math.sin(clock * 31));
-      glowM.color.setScalar(1.8 * (1 - jolt * 0.4) * (1 + flash * 0.25)).lerp(EMBER, heat * 0.35);
+      glowM.color.setScalar(1.8 * (1 - jolt * 0.4) * (1 + flash * 1.1)).lerp(EMBER, heat * 0.75);
+      u.uTd.value = td > 0 ? Math.min(1, td * 2) * (0.55 + 0.45 * flash) : 0;
       u.uDip.value = jolt;
       rattle = Math.max(0, rattle - dt * 0.8);
       shake.uShake.value = rattle * rattle;

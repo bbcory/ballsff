@@ -83,7 +83,10 @@ export function linkFence(
         `#include <begin_vertex>
         {
           float d = distance(position.xz, uHit);
-          transformed.x += uShake * exp(-d * 0.03) * sin(uT * 34.0 - d * 0.8) * 0.9 * smoothstep(0.5, 5.0, position.y) * (1.0 - 0.5 * smoothstep(8.0, 12.0, position.y));
+          float ring = uShake * exp(-d * 0.03) * smoothstep(0.5, 5.0, position.y) * (1.0 - 0.5 * smoothstep(8.0, 12.0, position.y));
+          // (Out and back across the line, and a shiver along it, so it shows from in front as well as from the end.)
+          transformed.x += ring * sin(uT * 34.0 - d * 0.8) * 1.5;
+          transformed.z += ring * sin(uT * 41.0 - d * 1.3) * 0.5;
         }`,
       )
       .replace("#include <project_vertex>", "#include <project_vertex>\nvNear = -mvPosition.z;");

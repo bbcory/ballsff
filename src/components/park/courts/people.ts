@@ -385,7 +385,14 @@ const BEACH: typeof STREET = [
 export class People {
   readonly group = new THREE.Group();
   /** `climb` = 0 to 1: the ones at the fence pull themselves up it (a huge play). */
-  readonly u = { t: { value: 0 }, loud: { value: 0 }, hush: { value: 0 }, climb: { value: 0 } };
+  readonly u = {
+    t: { value: 0 },
+    loud: { value: 0 },
+    hush: { value: 0 },
+    climb: { value: 0 },
+    /** Nobody standing nearer the ends than this is drawn (see `between`). */
+    cut: { value: new THREE.Vector2(-1e9, 1e9) },
+  };
   private list: THREE.InstancedMesh[] = [];
 
   /** `plain` = a weak phone: everybody is one of the two plain figures (or sits). */
@@ -482,7 +489,7 @@ export class People {
         mid: { value: new THREE.Vector3(...(l.mid ?? [0, 47, 60])) },
       },
       vertexShader: `
-      uniform float t; uniform float loud; uniform float hush; uniform float climb; uniform vec4 key; uniform float reach;
+      uniform float t; uniform float loud; uniform float hush; uniform float climb; uniform vec4 key; uniform float reach; uniform vec2 cut;
       attribute float aPart; attribute vec2 aArm; attribute vec3 aSkin; attribute vec3 aHair; attribute vec3 aShirt; attribute vec3 aLegs; attribute vec4 aMood;
       varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying float vK; varying float vLit;
       void main() {
@@ -523,6 +530,9 @@ export class People {
         // Darker toward the feet and under the chin: where the light doesn't get.
         vC *= 0.62 + 0.38 * smoothstep(0.2, 3.2, position.y);
         gl_Position = projectionMatrix * viewMatrix * w;
+        // (Somebody the camera has gone behind: put out of the picture altogether.)
+        float along = instanceMatrix[3].z;
+        if (along < cut.x || along > cut.y) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       }`,
       fragmentShader: `
       uniform vec2 fade; uniform vec3 mid; uniform vec3 keyC; uniform vec3 shade; uniform vec3 rim; uniform vec3 haze; uniform float thick; uniform float loud;
@@ -556,6 +566,10 @@ export class People {
     u.loud.value = loud;
     u.hush.value = hush;
     u.climb.value += (climb - u.climb.value) * (climb > u.climb.value ? 0.2 : 0.06);
+  }
+  /** Only those standing between these two lines along the place are drawn (a camera that has gone behind a wall). */
+  between(lo: number, hi: number) {
+    this.u.cut.value.set(lo, hi);
   }
   thin(part: number) {
     for (const m of this.list) m.count = Math.floor(m.instanceMatrix.count * part);

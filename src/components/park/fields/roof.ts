@@ -278,6 +278,9 @@ export function make(
           // The bulbs strung over both sides, on the people's strip and a little way onto the turf.
           float side = exp(-abs(abs(vFl.x) - (uSize.z + 7.0)) * 0.1);
           outgoingLight += paint * vec3(1.0, 0.72, 0.42) * side * 0.3;
+          // On fire: the whole ground goes to embers and breathes, whatever is painted on it (a warm light on green
+          // or on wet tar hardly showed).
+          outgoingLight = mix(outgoingLight, outgoingLight * vec3(1.7, 0.6, 0.26) + vec3(0.3, 0.085, 0.02), ember * 0.8);
           diffuseColor.a = 1.0;
         }
         #include <opaque_fragment>`,
@@ -812,7 +815,7 @@ export function make(
       heat += (Math.min(1, fire) - heat) * Math.min(1, dt * 2.5);
       const flash = td > 0 ? 0.5 + 0.5 * Math.sin(clock * 16) : 0;
       const jolt = hit * hit * (0.5 + 0.5 * Math.sin(clock * 31));
-      glowM.color.setScalar(1.7 * (1 - jolt * 0.4) * (1 + flash * 0.9)).lerp(EMBER, heat * 0.35);
+      glowM.color.setScalar(1.7 * (1 - jolt * 0.4) * (1 + flash * 0.9)).lerp(EMBER, heat * 0.75);
       lightsM.opacity = 1;
       lights.scale.setScalar(1);
       u.uDip.value = jolt;
