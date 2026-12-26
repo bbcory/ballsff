@@ -13,6 +13,17 @@ import type { FootballPos } from "@/lib/career/contract";
 import { testPlayer } from "@/lib/career/nfl/world/testkit";
 import { FOOT_RULES } from "@/lib/park/football/rules";
 import { lotPlayer } from "@/lib/park/football/you";
+import { AirPractice } from "@/lib/rebuild/play/air-practice";
+
+// (This test page only: the practice's ball in the air can be read by a script that plays it, ?practice=1. `window.__one` is the one being stepped.)
+{
+  const P = AirPractice.prototype as unknown as { step: (...a: unknown[]) => unknown };
+  const step = P.step;
+  P.step = function (this: AirPractice, ...a: unknown[]) {
+    (window as unknown as { __one?: AirPractice }).__one = this;
+    return step.apply(this, a);
+  };
+}
 
 const q = new URLSearchParams(location.search);
 // to=8: a short game, to see the end of one.
