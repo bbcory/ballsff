@@ -1997,7 +1997,7 @@ export class Court3D {
       else if (!own && this.shared(sim, ev.e, ev.n, big ? 0.45 : 0.25, ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer")) void 0;
       else if (own || celebrates(ev.kind, ev.pts, ev.n, him, !!sim.arc?.rules.flow)) this.rigs[ev.e]?.act(own ?? (ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer"), undefined, own ? "own" : undefined, ev.n);
       if (big && !arcadeMoves()) for (const o of sim.ents) if (o.i !== ev.e && o.team === sim.ents[ev.e]?.team && (o.i + ev.n) % 3 === 0) this.rigs[o.i]?.act("clap");
-      if (ev.kind === "dunk") this.rigs[ev.e]?.hangOn();
+      if (ev.kind === "dunk") this.rigs[ev.e]?.hangOn(ev.over !== undefined && !!sim.ents[ev.over]?.down); // (somebody is jumped over in most dunks; put on the floor by it, one in seventeen)
       if (ev.kind === "dunk") this.punch = ev.call ? (ev.call === "over" ? 1.9 : ev.oop ? 1.6 : 1.25) : ev.oop || ev.over !== undefined ? 1.7 : 1.25;
       // (By kind: a lay-up a little, a jump shot more, a three more than a two, a perfect one the most of them.)
       else if (ev.call) this.lean = Math.max(this.lean, (ev.call === "perfect" ? 0.95 : ev.call === "jumper" ? 0.5 : 0.25) + (ev.pts === 3 ? 0.2 : 0)) * (home(ev.e) ? 1 : 0.5);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { Feel } from "./feel";
+import nba_feel from "@/components/rebuild/athlete/packs/nba-feel";
+import { Feel, HANGS, slamOf, SLAMS } from "./feel";
 
 const go = (first: readonly [number, number], v: readonly [number, number], then: readonly [number, number], right = true) => {
   const f = new Feel();
@@ -32,5 +33,13 @@ describe("the dribble answers the thumb", () => {
     let m: string | null = null;
     for (let i = 0; i <= 8; i++) m ??= f.step([Math.sin((i * Math.PI) / 16), -Math.cos((i * Math.PI) / 16)], run, true);
     expect(m).toBe("m_fpound");
+  });
+});
+
+describe("coming down off a dunk", () => {
+  it("three landings, one after the other, each in the pack, and a short hang but over a man on the floor", () => {
+    expect([0, 1, 2, 3, -1].map(slamOf)).toEqual([...SLAMS, SLAMS[0], SLAMS[2]]);
+    for (const id of SLAMS) expect(nba_feel.like).toHaveProperty(id);
+    expect(HANGS.rule).toBeLessThan(HANGS.over);
   });
 });

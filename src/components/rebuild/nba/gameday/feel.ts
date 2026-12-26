@@ -10,6 +10,11 @@ export const FEEL = { least: 50, round: 140, still: 3, run: 6, again: 0.22 } as 
 export const THREES = ["ef_wrist", "ef_temple", "ef_calm", "ef_pull"] as const;
 export const threeOf = (nth: number, perfect: boolean): string => (perfect ? "ef_perfect" : THREES[((nth % 4) + 4) % 4]!);
 
+/** Coming down off a dunk: so long he holds the rim (seconds), and over a man it has put on the floor; and what he makes of it as his feet hit the floor. */
+export const HANGS = { rule: 0.3, over: 0.9 } as const;
+export const SLAMS = ["ef_slamroar", "ef_slamfist", "ef_slamhand"] as const;
+export const slamOf = (nth: number): string => SLAMS[((nth % 3) + 3) % 3]!;
+
 export class Feel {
   private was: readonly [number, number] | null = null;
   private since = 9;
