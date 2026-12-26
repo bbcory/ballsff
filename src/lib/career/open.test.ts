@@ -277,4 +277,35 @@ describe("the open builder", () => {
       expect(canSpend(t, scratch(t, mid(t))), t.pos).toBe(true);
     }
   });
+
+  it("a hammer is called one: when two skills are close, the one he picked leads", () => {
+    const t = tables().RB as unknown as BuilderTable;
+    const by = (k: string) => t.pies.skill.findIndex((s) => s.attrs.includes(k));
+    const cut = t.pies.skill.map((_, i) => (i === by("pow") ? 40 : i === by("vis") ? 30 : 30 / (t.pies.skill.length - 2)));
+    let b = scratch(t, mid(t), pieOf(t, cut, t.pies.sets.body[0]!));
+    for (const [k, v] of [["pow", 97], ["bsc", 96], ["vis", 99], ["awr", 90]] as const) b = openSet(t, b, k, v);
+    expect(skillsOf(t, b.ceil, b.pie)[0]!.slice.attrs).toContain("pow");
+    // And with the hammer left alone, his eyes are what he's known for.
+    const eyes = openSet(t, openSet(t, b, "pow", 50), "bsc", 50);
+    expect(skillsOf(t, eyes.ceil, eyes.pie)[0]!.slice.attrs).toContain("vis");
+  });
+
+  it("built on speed is fast in the first game, a quarterback too", () => {
+    const t = tables().QB as unknown as BuilderTable;
+    let b = scratch(t, mid(t));
+    for (const [k, v] of [["spd", 92], ["agi", 90], ["tor", 88]] as const) b = openSet(t, b, k, v);
+    b = openRest(t, b);
+    const young = t.start(b, 17);
+    expect(young["spd"], JSON.stringify([b.ceil, young])).toBeGreaterThanOrEqual(70);
+  });
+
+  it("Spend for me makes another man of a dunker than of a post scorer, and leaves a shooter a shooter", () => {
+    const t = TABLES.SG as BuilderTable;
+    const pie = pieOf(t, t.pies.sets.skill.find((x) => Math.max(...x) === 40)!, t.pies.sets.body.at(-1)!);
+    const from = (o: Record<string, number>) => openRest(t, Object.entries(o).reduce((b, [k, v]) => openSet(t, b, k, v), scratch(t, mid(t), pie)));
+    const [air, back] = [from({ dnk: 97, vrt: 97 }), from({ pst: 97, str: 97 })];
+    expect(attrs(t).filter((k) => Math.abs(air.ceil[k]! - back.ceil[k]!) >= 5).length).toBeGreaterThanOrEqual(5);
+    const both = from({ tp: 93, mid: 88, ft: 88, dnk: 90, lay: 84, vrt: 90, spd: 88, acc: 86, hnd: 80, pdf: 74 });
+    expect(skillsOf(t, both.ceil, both.pie).slice(0, 2).map((x) => x.slice.k).sort(), JSON.stringify(both.ceil)).toEqual(["fin", "sht"]);
+  });
 });

@@ -23,7 +23,7 @@ import { CompareStep, Did, DoneStep, MovesStep, NextButton, PieStep, PositionSte
 export const OPEN_STEPS = ["pos", "skill", "body", "size", "ratings", "moves", "take", "compare", "done", "look", "name"] as const;
 export type OpenStep = (typeof OPEN_STEPS)[number];
 const TITLE: Record<OpenStep, string> = { pos: "Position", skill: "Skill pie", body: "Physical pie", size: "Size", ratings: "Ratings", moves: "Moves", take: "Takeovers", compare: "Compare", done: "Your player", look: "Your look", name: "Your name" };
-const NEXT: Record<OpenStep, string> = { pos: "Next: his skills", skill: "Next: his body", body: "Next: his size", size: "Next: his ratings", ratings: "Next: his moves", moves: "Next: his takeovers", take: "Next: compare him", compare: "Keep this one", done: "That's him", look: "Next: his name", name: "Start senior year" };
+const NEXT: Record<OpenStep, string> = { pos: "Next: his skills", skill: "Next: his body", body: "Next: his size", size: "Next: his ratings", ratings: "Next: his moves", moves: "Next: his takeovers", take: "Next: compare him", compare: "Keep my player", done: "That's him", look: "Next: his name", name: "Start senior year" };
 const COLORS = { c: "#22201d", c2: "#d9b45b", word: "CAREER" };
 
 /** Who he is making, half done: kept on this phone only. */
@@ -161,7 +161,7 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
           button
         ) : step === "name" ? (
           <>
-            {err && <p className="mb-2 text-center text-[13px] text-muted-foreground">{err}</p>}
+            {(err || !named) && <p className="mb-2 text-center text-[13px] text-muted-foreground">{err ?? (who.first.trim() && who.last.trim() ? "He needs a number and a hometown." : "He needs a first and a last name.")}</p>}
             <button type="button" disabled={!named} onClick={start} className="rx-cta">
               {NEXT.name}
             </button>
