@@ -17,6 +17,9 @@ export const TIMES = { tunnel: 2.4, ring: 1.7, line: 1.7 } as const;
 /** Every move it shows. Without all of them it doesn't play. */
 export const MOVES = ["pgTunnel", "pgCrowd", "pgRing", "pgSpeech"] as const;
 
+/** What each man coming out does with his arms, and how far into it he starts. */
+const ARMS: readonly (readonly [(typeof MOVES)[number], number] | null)[] = [["pgTunnel", 0], null, ["pgCrowd", 0], ["pgTunnel", 0.4], null, ["pgCrowd", 0.35], null];
+
 interface Place {
   x: number;
   y: number;
@@ -57,24 +60,26 @@ function standIn(sim: PlaySim, plain: boolean): { view: PlaySim; ents: Ent[] } {
   return { view, ents };
 }
 
-export function footballShow(sim: PlaySim, side: "o" | "d"): Show {
+/** `atHome` = it is his own building: the arches and screens at one end are the home team's, at the other the visitors'. */
+export function footballShow(sim: PlaySim, side: "o" | "d", atHome = true): Show {
   const los = sim.o.los;
   // (His own end: behind his offense, or the one his defense guards.)
   const nearEnd = side === "o";
   const mine = (e: Ent) => e.side === side;
-  // ── out of the tunnel, two by two ─────────────────────────────────────────
-  const end = nearEnd ? 1 : -1;
-  const sx = sim.o.los % 2 ? 1 : -1;
+  // ── out of the tunnel, in two staggered files ─────────────────────────────
+  // (His team's own arch, and the corner with his team's own screen beside it.)
+  const end = atHome ? 1 : -1;
+  const sx = 1;
   const arch = { x: HALF + sx * ARCH.across, y: 50 - end * ARCH.along - los };
   const out = [-sx * ARCH.out[0], end * ARCH.out[1]] as const;
   const RUN = 6.4;
   const tunnel = (e: Ent, i: number, t: number): Place => {
-    const row = Math.floor(i / 2);
-    const across = (i % 2 ? 1 : -1) * (0.95 + 0.12 * (row % 2));
-    // (They fan out a little as they come.)
-    const far = 1.6 - row * 2.1 + RUN * t;
-    const wide = across * (1 + Math.max(0, far - 5) * 0.06);
-    return { x: arch.x + out[0] * far - out[1] * wide, y: arch.y + out[1] * far + out[0] * wide, vx: out[0] * RUN, vy: out[1] * RUN, dir: Math.atan2(out[0], out[1]) };
+    // (A body's width of grass between any two, nobody quite in step with the next, and they fan out a little as they come.)
+    const across = (i % 2 ? 1 : -1) * (1.3 + 0.15 * (i % 3));
+    const pace = RUN * (1 + 0.012 * ((i * 2) % 5) - 0.024);
+    const far = 1.9 - i * 1.55 + pace * t;
+    const wide = across * (1 + Math.max(0, far - 4) * 0.07);
+    return { x: arch.x + out[0] * far - out[1] * wide, y: arch.y + out[1] * far + out[0] * wide, vx: out[0] * pace, vy: out[1] * pace, dir: Math.atan2(out[0], out[1]) };
   };
   // ── the ring ──────────────────────────────────────────────────────────────
   const mid = { x: HALF, y: Math.max(14, Math.min(86, los + (side === "o" ? -13 : 13))) - los };
@@ -131,8 +136,11 @@ export function footballShow(sim: PlaySim, side: "o" | "d"): Show {
       false,
       // Low, in front of them and a step to the side, giving ground as they come.
       (t) => ({ ...base, fx: arch.x + out[0] * (2.5 + t * 2.4), fy: arch.y + out[1] * (2.5 + t * 2.4), back: 11.5 + t * 1.2, height: 1.9 + t * 0.35, ahead: 0, lookUp: 2.2, orbit: face + sx * 0.3 }),
-      // (Fists up, an arm for the crowd, or just running: no two beside each other the same.)
-      team.flatMap((e, i) => (i % 3 === 2 ? [] : [{ id: e.id, move: i % 3 ? "pgCrowd" : "pgTunnel", at: 0.05 + (i % 4) * 0.13, flip: i % 2 === 0, top: true, in: 0.25 }])),
+      // (Fists up, just running, or an arm for the crowd: nobody near another doing the same at the same time.)
+      team.flatMap((e, i) => {
+        const act = ARMS[i % ARMS.length];
+        return act ? [{ id: e.id, move: act[0], at: 0.05 + (i % 4) * 0.13, flip: i % 2 === 0, top: true, in: 0.25, from: act[1] }] : [];
+      }),
     ),
     shot(
       TIMES.ring,

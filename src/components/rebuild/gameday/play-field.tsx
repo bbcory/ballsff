@@ -711,7 +711,7 @@ export function PlayField({
           replayAt.current = null;
           setReplaying(false);
         }
-      } else if (o3 && intro.frame(o3, isPaused() ? 0 : dt, s.phase !== "pre" || !!s.result || covered, () => (MOVES.every((m) => has(m, "nfl")) ? footballShow(s, onD ? "d" : "o") : null), (shot, cam, cut) => {
+      } else if (o3 && intro.frame(o3, isPaused() ? 0 : dt, s.phase !== "pre" || !!s.result || covered, () => (MOVES.every((m) => has(m, "nfl")) ? footballShow(s, onD ? "d" : "o", !kit.mid || kit.mid.ab === kit.abs?.[0]) : null), (shot, cam, cut) => {
         // Before the first snap: the scene's own men and camera, or the game's camera for its last shot. Nothing of the game on top.
         const game = camFor(s, onD, 0, v.h, v.w > v.h);
         if (!cam && cut) o3.aim({ ...game, back: game.back * 1.45, height: game.height * 1.7, orbit: onD ? -0.22 : 0.22, speed: 9 }, dt, true);
