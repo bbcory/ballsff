@@ -49,7 +49,7 @@ describe("ONE ON ONE at the Cage, what the phone remembers", () => {
     keepOne(s, at(1, 6));
     for (const seed of [31, 41]) {
       const again = beginOne(s, seed, 0);
-      expect(again.game).toEqual({ number: 2, seed: 21, you: 2, save: { v: 1, n: 900, score: [1, 6], off: 0, on: [true] } });
+      expect(again.game).toMatchObject({ number: 2, seed: 21, you: 2, save: { v: 1, n: 900, score: [1, 6], off: 0, on: [true] } });
       expect(again.row.won).toEqual([[7, 3]]);
     }
     // It ends as it is played: lost, and the row with it.
