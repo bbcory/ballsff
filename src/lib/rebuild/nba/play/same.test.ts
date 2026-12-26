@@ -2,6 +2,7 @@
  * With the arcade option off, basketball is the same game it was before the option existed: the fingerprints here were
  * taken from the code as it stood before (a6c21c5), one for every way a game is played. If one changes and you meant to
  * change today's game, take new ones; if you were working on the arcade game, you have leaked into the old one.
+ * Dec 26, 2026 (nightly check): the first fingerprints never matched; these are what a6c21c5 itself gives, checked.
  */
 import { describe, expect, it } from "vitest";
 import { makeRng } from "@/lib/games/rng";
@@ -43,14 +44,14 @@ const start = { q: 3, left: 150, score: [60, 58] as [number, number], fouls: [2,
 
 describe("with the arcade option off", () => {
   const CASES: [string, SimOptions, string][] = [
-    ["shootaround", { seed: 5, off: team("s", 80, 1), feed: true }, "ca70f4bd"],
-    ["offense practice", { seed: 6, off: team("h", 78, 5), def: team("a", 76, 5), mode: "half" }, "51142cf"],
-    ["defense practice", { seed: 7, off: team("h", 78, 5), def: team("a", 76, 5), mode: "half", human: [false, true] }, "7caa4916"],
-    ["solo", { ...G, seed: 8, human: [true, false], ease: 0.3 }, "2ebb617a"],
-    ["computer against computer", { ...G, seed: 9, human: [false, false] }, "b471f548"],
-    ["two phones", { ...G, seed: 10, human: [true, true] }, "b0e23806"],
-    ["franchise stretch", { ...G, seed: 11, quarter: 12, human: [true, false], start }, "b8d4cc05"],
-    ["career stretch", { ...G, seed: 12, quarter: 12, human: [true, false], start, career: { team: 0, id: "h1", chem: 60, trust: 60 } }, "8fe02d54"],
+    ["shootaround", { seed: 5, off: team("s", 80, 1), feed: true }, "7ad423db"],
+    ["offense practice", { seed: 6, off: team("h", 78, 5), def: team("a", 76, 5), mode: "half" }, "971802ae"],
+    ["defense practice", { seed: 7, off: team("h", 78, 5), def: team("a", 76, 5), mode: "half", human: [false, true] }, "37d21f6b"],
+    ["solo", { ...G, seed: 8, human: [true, false], ease: 0.3 }, "b31ab92"],
+    ["computer against computer", { ...G, seed: 9, human: [false, false] }, "a2185b00"],
+    ["two phones", { ...G, seed: 10, human: [true, true] }, "80800ed0"],
+    ["franchise stretch", { ...G, seed: 11, quarter: 12, human: [true, false], start }, "d2b822c7"],
+    ["career stretch", { ...G, seed: 12, quarter: 12, human: [true, false], start, career: { team: 0, id: "h1", chem: 60, trust: 60 } }, "da1ceff1"],
   ];
   for (const [name, o, want] of CASES) it(`${name}: the same game as before`, () => expect(run(o, 60 * 150, 3)).toBe(want));
 });

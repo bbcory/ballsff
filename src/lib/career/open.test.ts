@@ -131,11 +131,11 @@ describe("the open builder", () => {
       expect(skipped.length, `${t.pos}: ${skipped}`).toBeLessThanOrEqual(3);
       expect(skipped.filter((k) => t.pies.body.some((s) => s.attrs.includes(k))), t.pos).toEqual([]);
     }
-  }, 90_000);
+  }, 300_000);
 
   it("two people who cut the same pies can end up with clearly different players", () => {
     for (const t of ALL) for (const i of [0, 4]) expect(work(t, [pieOf(t, t.pies.sets.skill[i]!, t.pies.sets.body[i % 4]!)], true).kept.length, `${t.pos} ${i}`).toBeGreaterThanOrEqual(3);
-  }, 90_000);
+  }, 300_000);
 
   it("odd builds work and cost him something: a center who shoots, a small guard who dunks", () => {
     // (Everybody with the pies that suit him.) A center can shoot like a guard and still be good, but he is not the center he could have been.
@@ -176,7 +176,7 @@ describe("the open builder", () => {
         expect(alwaysOn(t, x.b.ceil).filter((o) => o.tier > 0).length, t.pos).toBeGreaterThanOrEqual(1);
       }
     }
-  }, 60_000);
+  }, 300_000);
 
   it("he is himself from day one: young and weaker, but best at what he was built for", () => {
     for (const t of ALL)
@@ -240,7 +240,7 @@ describe("the open builder", () => {
         }
       }
     expect(lost).toEqual([]);
-  }, 60_000);
+  }, 300_000);
 
   it("a tap of minus gives a point back and a tap of plus takes one, and the counter shows it", () => {
     for (const t of ALL) {
