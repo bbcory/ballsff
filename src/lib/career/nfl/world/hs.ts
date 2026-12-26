@@ -77,7 +77,9 @@ export function createHs(w: NflWorld, p: CareerPlayer): HsState {
   const str = o.team;
   const games: SchedGame[] = [];
   for (let i = 0; i < HS_GAMES; i++) {
-    const vs = otherHs(rng, p.town);
+    // (Nobody twice in five games.)
+    let vs = otherHs(rng, p.town);
+    for (let k = 0; k < 8 && (vs.name === team.name || games.some((g) => g.vs.name === vs.name)); k++) vs = otherHs(rng, p.town);
     const last = i === HS_GAMES - 1;
     games.push({ id: `g:${w.start}:hs:${i + 1}`, when: last ? "Rivalry night" : `Week ${i + 1}`, vs, str: Math.round(str - 5 + rng.next() * 10), home: i % 2 === 0, kind: "reg", ...(last ? { name: "Rivalry night" } : {}) });
   }

@@ -278,6 +278,9 @@ export function make(
           // The bulbs strung over both sides, on the people's strip and a little way onto the turf.
           float side = exp(-abs(abs(vFl.x) - (uSize.z + 7.0)) * 0.1);
           outgoingLight += paint * vec3(1.0, 0.72, 0.42) * side * 0.3;
+          // On fire: the whole ground goes to embers and breathes, whatever is painted on it (a warm light on green
+          // or on wet tar hardly showed).
+          outgoingLight = mix(outgoingLight, outgoingLight * vec3(1.7, 0.6, 0.26) + vec3(0.3, 0.085, 0.02), ember * 0.8);
           diffuseColor.a = 1.0;
         }
         #include <opaque_fragment>`,
@@ -515,20 +518,25 @@ export function make(
       const cols = Math.max(2, Math.floor(span / 16));
       for (let f = 0; f < (lite ? 5 : 9); f++)
         for (let k = 0; k < cols; k++)
-          if (rnd() < lit)
-            lamp.add(
-              new THREE.PlaneGeometry(span / cols - 5, 6),
-              col(rnd() < 0.78 ? "#ffc878" : "#a8d4ff").multiplyScalar(
-                0.5 * (1 - Math.min(0.5, far / 3000)),
-              ),
-              at(
-                x + nx * (w / 2 + 0.5) + (nz ? ((k + 0.5) / cols - 0.5) * span : 0),
-                top - 12 - f * 19,
-                z + nz * (d / 2 + 0.5) + (nx ? ((k + 0.5) / cols - 0.5) * span : 0),
-                0,
-                Math.atan2(nx, nz),
-              ),
+          if (rnd() < lit) {
+            // (Written straight in as four corners: there are thousands of these, and a shape made and unpicked for
+            // each one was a quarter of what this roof cost to open.)
+            const c = col(rnd() < 0.78 ? "#ffc878" : "#a8d4ff").multiplyScalar(
+              0.5 * (1 - Math.min(0.5, far / 3000)),
             );
+            const cx = x + nx * (w / 2 + 0.5) + (nz ? ((k + 0.5) / cols - 0.5) * span : 0);
+            const cy = top - 12 - f * 19;
+            const cz = z + nz * (d / 2 + 0.5) + (nx ? ((k + 0.5) / cols - 0.5) * span : 0);
+            const hw = (span / cols - 5) / 2;
+            const [tx, tz] = [nz * hw, -nx * hw];
+            lamp.quad(
+              V(cx - tx, cy - 3, cz - tz),
+              V(cx + tx, cy - 3, cz + tz),
+              V(cx + tx, cy + 3, cz + tz),
+              V(cx - tx, cy + 3, cz - tz),
+              c,
+            );
+          }
     }
   };
   // Next door, across a narrow street: roofs a few floors below ours all the way round.
@@ -812,7 +820,7 @@ export function make(
       heat += (Math.min(1, fire) - heat) * Math.min(1, dt * 2.5);
       const flash = td > 0 ? 0.5 + 0.5 * Math.sin(clock * 16) : 0;
       const jolt = hit * hit * (0.5 + 0.5 * Math.sin(clock * 31));
-      glowM.color.setScalar(1.7 * (1 - jolt * 0.4) * (1 + flash * 0.9)).lerp(EMBER, heat * 0.35);
+      glowM.color.setScalar(1.7 * (1 - jolt * 0.4) * (1 + flash * 0.9)).lerp(EMBER, heat * 0.75);
       lightsM.opacity = 1;
       lights.scale.setScalar(1);
       u.uDip.value = jolt;

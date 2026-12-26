@@ -27,6 +27,8 @@ export const PARK_NET = {
   /** And in the first seconds after that first picture: the host's page can still stand still while its court and players load. */
   earlyQuiet: 8000,
   earlyFor: 8000,
+  /** No tick for this long means the page was asleep. */
+  slept: 1500,
   lineGap: 1500,
   /** A seat silent this long is played by the computer. */
   seatQuiet: 2000,
@@ -100,6 +102,8 @@ export interface PhoneState {
   host: number;
   /** Seats whose phones are being heard. */
   here: boolean[];
+  /** Seats that are not here because their phone said so itself (the app put away, the game paused or left): not a lost line. */
+  away: boolean[];
   /** Nothing is arriving from the host, or this phone is about to take over. */
   waiting: boolean;
   over: boolean;
@@ -153,6 +157,8 @@ export class ParkPhone {
   private button = false;
   private lastEv = -1;
   private who = (1 << MOST_SEATS) - 1;
+  /** One bit a seat: its phone said goodbye itself. The host keeps it and says it in every picture. */
+  private byes = 0;
   private held: Saved | null;
   private offers = 0;
   private offerAt = -1e9;
@@ -289,6 +295,7 @@ export class ParkPhone {
       round: this.round,
       host: this.host,
       here,
+      away: Array.from({ length: MOST_SEATS }, (_, s) => (this.byes & (1 << s)) !== 0),
       waiting:
         !this.isOver &&
         (this.claimAt !== null || (this.role === "guest" && this.now - this.heardHost > 700)),
@@ -343,6 +350,9 @@ export class ParkPhone {
         this.becomeHost();
       }
     }
+    // The page stood still (a phone freezes an app that was put away, and its clock with it): what it last heard is
+    // old only because it wasn't listening. The host gets a fresh wait before this phone thinks of taking the game.
+    if (now - this.last > PARK_NET.slept) this.heardHost = now;
     const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     if (this.role === "host") {
@@ -579,7 +589,10 @@ export class ParkPhone {
     const sv = m["s"];
     if (sv && typeof sv === "object")
       this.hearSave(this.round, this.host, sv as Record<string, unknown>);
-    if (m["bye"] === 1) this.leftAt ??= this.now;
+    if (m["bye"] === 1) {
+      this.leftAt ??= this.now;
+      this.byes |= 1 << this.host;
+    }
     // What the host has confirmed counts even from a picture that arrived out of order.
     const a = Array.isArray(m["a"]) ? m["a"][this.seat] : undefined;
     if (int(a))
@@ -590,6 +603,7 @@ export class ParkPhone {
           this.copy.lag?.((this.lag = this.lag < 0 ? took : this.lag * 0.8 + took * 0.2));
       }
     if (int(m["w"])) this.who = m["w"];
+    if (int(m["g"]) && m["bye"] !== 1) this.byes = m["g"];
     const base = isId(m["b"]) ? m["b"] : null;
     if (this.held && this.held.id[0] < this.round && newer(this.held.id, base)) this.offer();
     if (k <= this.lastK) return;
@@ -779,6 +793,7 @@ export class ParkPhone {
       e: game.events.slice(from - this.evBase),
       b: this.base,
       w,
+      g: this.byes & ~(1 << this.seat),
       f: this.following(),
       sc,
       o: game.over() ? 1 : 0,
@@ -817,6 +832,7 @@ export class ParkPhone {
     if (m["t"] !== this.round) return;
     if (m["bye"] === 1) {
       // His app went to the background: the computer has his man from now, not two seconds from now.
+      this.byes |= 1 << seat;
       this.followAt[seat] = -1e9;
       if (this.present[seat]) {
         this.present[seat] = false;
@@ -825,6 +841,7 @@ export class ParkPhone {
       return;
     }
     this.heard[seat] = this.now;
+    this.byes &= ~(1 << seat);
     this.followAt[seat] = this.now;
     if (!this.present[seat]) {
       this.present[seat] = true;

@@ -95,14 +95,19 @@ function Pick<T extends string | number>({ title, value, options, onPick }: { ti
 }
 
 /** The settings, for the start screen and the pause button in a game. */
-export function HoopSettings({ prefs, update }: { prefs: HoopPrefs; update: (next: Partial<HoopPrefs>) => void }) {
+/** `set`: the other side is as good as it is (Park's teams), so there is no difficulty to pick. */
+export function HoopSettings({ prefs, update, set = false }: { prefs: HoopPrefs; update: (next: Partial<HoopPrefs>) => void; set?: boolean | undefined }) {
   const [pic, setPic] = useState(newPicture);
   const [arcade] = useState(arcadeOn);
   const [again, setAgain] = useState(false);
   return (
     <div>
-      <Pick title="Difficulty (against the computer)" value={prefs.level} options={LEVELS} onPick={(level) => update({ level })} />
-      <p className="mt-1 text-[11px] text-muted-foreground">{LEVELS.find((l) => l.v === prefs.level)?.note}</p>
+      {!set && (
+        <>
+          <Pick title="Difficulty (against the computer)" value={prefs.level} options={LEVELS} onPick={(level) => update({ level })} />
+          <p className="mt-1 text-[11px] text-muted-foreground">{LEVELS.find((l) => l.v === prefs.level)?.note}</p>
+        </>
+      )}
       <Pick title="Camera" value={prefs.cam} options={CAMS} onPick={(c) => update({ cam: c })} />
       <Pick
         title="Picture"

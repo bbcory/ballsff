@@ -7,6 +7,7 @@ const base: PhoneState = {
   round: 1,
   host: 0,
   here: [true, true, true, false, false, false],
+  away: [false, false, false, false, false, false],
   waiting: false,
   over: false,
   score: [0, 0],
@@ -106,5 +107,30 @@ describe("the one line about the line", () => {
     expect(sam.say(st({ k: 10, waiting: true, host: 1, round: 2 }), 2700)).toBe(
       "Taking over the game…",
     );
+  });
+
+  it("somebody who left on purpose stepped away: his phone didn't drop", () => {
+    const AWAY2 = [false, false, true, false, false, false];
+    const w = new ParkWords(0, NAMES);
+    w.say(st({ role: "host", k: 10 }), 0);
+    expect(w.say(st({ role: "host", k: 16, here: [true, true, false], away: AWAY2 }), 100)).toBe(
+      "Jo stepped away. The computer plays for them.",
+    );
+    // And the one who ran the game: the next in line is told the same way.
+    const sam = new ParkWords(1, NAMES);
+    sam.say(st({ k: 10 }), 0);
+    expect(
+      sam.say(
+        st({
+          role: "host",
+          round: 2,
+          host: 1,
+          k: 11,
+          here: [false, true, true],
+          away: [true, false, false, false, false, false],
+        }),
+        400,
+      ),
+    ).toBe("Cory stepped away. Your phone runs the game now.");
   });
 });

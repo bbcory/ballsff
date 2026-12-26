@@ -36,7 +36,7 @@ function down(p: number, film?: Hit): HTMLCanvasElement[] {
     clock += 1 / 60; st.events(sim, sim.events.splice(0));
     const him = film ? sim.byId.get(film.who) : null, r = film ? st.rigs.get(film.who) : null;
     const [fx, fy] = r?.root ? [r.root.position.x + him.x * 0 + HALF, -r.root.position.z] : [sim.ball.x, sim.ball.y];
-    st.aim({ fx, fy, back: film ? 6.5 : 13, height: film ? 3.6 : 5.6, ahead: film ? 0.5 : 3, flip: false, lift: 0, speed: 20, orbit: film ? 0.7 : 0 }, 1 / 60, false);
+    st.aim({ fx, fy, back: film ? N("back", 6.5) : 13, height: film ? N("high", 3.6) : 5.6, ahead: film ? 0.5 : 3, flip: false, lift: 0, speed: 20, orbit: film ? 0.7 : 0 }, 1 / 60, false);
     st.composer = show ? comp : null;
     st.frame(sim, kit, { clock, shake: 0, toGo: 10, side: "o", plain: false }, 1 / 60);
   };
@@ -45,7 +45,7 @@ function down(p: number, film?: Hit): HTMLCanvasElement[] {
   for (let k = 0, after = 0; k < 900 && after < 210; k++) {
     if (sim.result) after++; else {
       if (q.get("favor") && !run && p % 4 === 1 && sim.phase === "live") { const w = [...sim.targets].sort((a: Any, b: Any) => b.y - a.y)[0]; if (sim.t > 1.7 && w) sim.throwAt(w.x + w.vx, Math.max(30, w.y + w.vy), "bullet", 0.6); }
-      else if (run || sim.phase !== "run") botStep(sim); else cpuCarry(sim); if (sim.phase === "run" && rnd.next() < 0.015) sim.truck(); }
+      else if (q.get("hold") && !run && sim.phase === "live") { /* (&hold=1: he never throws, so somebody gets him.) */ } else if (run || sim.phase !== "run") botStep(sim); else cpuCarry(sim); if (sim.phase === "run" && rnd.next() < 0.015) sim.truck(); }
     sim.step(); show = !!film && k >= film.k - 6 && (k - film.k) % (film.move === "clFlat" ? 12 : 6) === 0 && pics.length < 10; frame();
     if (show) { const c = Object.assign(document.createElement("canvas"), { width: 190, height: 170 }); c.getContext("2d")!.drawImage(cv, 70, 30, 280, 250, 0, 0, 190, 170); pics.push(c); }
     if (film) continue;

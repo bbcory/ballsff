@@ -462,9 +462,12 @@ function Final({ result, us, them, level, goals, notes, sat, onDone }: { result:
           </div>
         )}
         {sat && <div className="mt-2 text-[12px] text-muted-foreground">{sat}</div>}
-        <button type="button" onClick={onDone} className="mt-4 h-11 w-full bg-primary text-sm font-semibold text-primary-foreground">
-          Continue
-        </button>
+        {/* (Always on the screen, however much there is to read above it.) */}
+        <div className="sticky -bottom-4 -mx-4 -mb-4 mt-1 bg-background px-4 pb-4 pt-3">
+          <button type="button" onClick={onDone} className="h-11 w-full bg-primary text-sm font-semibold text-primary-foreground">
+            Continue
+          </button>
+        </div>
       </div>
     </div>
   );

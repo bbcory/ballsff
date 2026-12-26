@@ -26,6 +26,7 @@ import { BUILD_RANGE } from "@/lib/rebuild/nba/play/appearance";
 import { haptic } from "@/lib/haptics";
 import { Chips, Dots, Slide } from "./bits";
 import { Figure } from "./figure";
+import { useHisFaces } from "./his-faces";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { TILES as OLD_TILES } from "./look-tiles";
 import { ARCADE_TILES } from "./look-tiles-arcade";
@@ -159,8 +160,10 @@ function Tiles<T extends string | number>({
   options,
   value,
   onPick,
+  own,
 }: {
   label: string;
+  /** Pictures of himself, by id, in place of the sheet's. */ own?: Record<string, string> | undefined;
   sheet: string | undefined;
   cols?: number;
   /** Every id in the order of the sheet. */ all: readonly T[];
@@ -173,8 +176,12 @@ function Tiles<T extends string | number>({
     <div className="cr-tiles" role="group" aria-label={label}>
       {options.map((o) => {
         const i = all.indexOf(o.v);
-        const pos =
-          sheet && i >= 0
+        const mine = own?.[String(o.v)];
+        const pos = mine
+          ? { "--t": `url(${mine})`, "--s": "100% 100%", "--p": "0 0" }
+          : own
+            ? {}
+            : sheet && i >= 0
             ? {
                 "--t": `url(/rebuild-data/${ARCADE ? "look-arcade" : "look"}/${sheet})`,
                 "--s": `${cols * 100}% ${rows * 100}%`,
@@ -205,6 +212,7 @@ const Part = ({ name, children }: { name: string; children: React.ReactNode }) =
     {children}
   </section>
 );
+const HEAD_IDS = HEADS.map((h) => h.v);
 const HEAD_PARTS = new Set(["face", "hair", "beard", "eyes", "skin"]);
 
 export function LookEditor({
@@ -291,6 +299,7 @@ export function LookEditor({
     );
   };
   const hd = hairDef(l.hair.style);
+  const faces = useHisFaces(player, colors, HEAD_IDS, ARCADE && part === "face" && zone === "Faces");
   return (
     <div
       className="cr-editor"
@@ -305,17 +314,19 @@ export function LookEditor({
             aria-label="Undo"
             disabled={!past.length}
             onClick={undo}
-            className="rx-round"
+            className="cr-stage-btn"
           >
             <Undo2 className="h-5 w-5" aria-hidden />
+            Undo
           </button>
           <button
             type="button"
             aria-label="Surprise me"
             onClick={() => (haptic("light"), set("dice", { ...randomLook(), shape: l.shape }))}
-            className="rx-round"
+            className="cr-stage-btn"
           >
             <Dices className="h-5 w-5" aria-hidden />
+            Surprise me
           </button>
         </div>
       </div>
@@ -357,6 +368,7 @@ export function LookEditor({
                 all={HEADS.map((h) => h.v)}
                 options={HEADS}
                 value={HEADS.some((h) => h.v === l.head) ? l.head : "a"}
+                own={faces}
                 onPick={(head) => set("head", { ...l, head })}
               />
             ) : (

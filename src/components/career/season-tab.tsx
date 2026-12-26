@@ -73,18 +73,19 @@ export function SeasonTab({ kit, save, onDraft, onGuy }: { kit: Kit; save: Caree
       {part === "stats" && <StatTables sport={save.sport} lines={s.team ?? []} games empty="No games in the book yet. Everyone's stats show up here after the first one." />}
       {part === "depth" && (
         <>
-          <GuysCard kit={kit} save={save} onAct={onGuy} />
           <h2 className="rx-h !mb-2">Your spot</h2>
+          {s.spot && <p className="-mt-1 mb-2 px-1 text-[14px] leading-snug text-muted-foreground">{s.spot}</p>}
           <ol className="rx-panel rx-rows">
             {s.depth.map((x, i) => (
               <li key={i} className={`flex min-h-[3.25rem] items-center gap-3 px-4 text-[15px] ${x.me ? "font-bold" : ""}`}>
-                <span className="w-5 font-display text-xl leading-none text-muted-foreground">{i + 1}</span>
+                <span className="w-5 font-display text-xl leading-none text-muted-foreground">{x.at === 0 ? "" : (x.at ?? i + 1)}</span>
                 <span className="min-w-0 flex-1 truncate">{x.me ? `${p.first} ${p.last}` : x.name}</span>
                 <span className="text-[13px] font-normal text-muted-foreground">{x.year}</span>
                 <b className="tabular-nums">{x.ovr}</b>
               </li>
             ))}
           </ol>
+          <GuysCard kit={kit} save={save} onAct={onGuy} />
           <h2 className="rx-h !mb-2">Trust</h2>
           <ul className="rx-panel grid gap-4 p-4">
             {s.trust.map((x) => (
@@ -101,7 +102,7 @@ export function SeasonTab({ kit, save, onDraft, onGuy }: { kit: Kit; save: Caree
           </ul>
           {s.table && s.table.length > 0 && (
             <>
-              <h2 className="rx-h !mb-2">Standings</h2>
+              <h2 className="rx-h !mb-2">{s.tableName ?? "Standings"}</h2>
               <ol className="rx-panel rx-rows">
                 {s.table.map((x, i) => (
                   <li key={i} className={`flex min-h-12 items-center gap-3 px-4 text-[15px] ${x.me ? "font-bold" : ""}`}>

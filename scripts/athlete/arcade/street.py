@@ -6,6 +6,17 @@ import sys,os
 HERE_=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE_)
 __file__=HERE_+'/build.py'
 exec(open(HERE_+'/build.py',encoding='utf-8').read().split('RAW={}')[0])   # his joints' shares, his body sliders, the thinning
+def memory():
+    """the most memory this program has held, in GB (Windows)"""
+    import ctypes,ctypes.wintypes as w
+    class M(ctypes.Structure): _fields_=[('cb',w.DWORD),('faults',w.DWORD)]+[(n,ctypes.c_size_t) for n in('peak','now','a','b','c','d','page','peakpage')]
+    m=M(); m.cb=ctypes.sizeof(m); k=ctypes.WinDLL('kernel32'); k.GetCurrentProcess.restype=w.HANDLE; f=k.K32GetProcessMemoryInfo; f.argtypes=[w.HANDLE,ctypes.POINTER(M),w.DWORD]; f(k.GetCurrentProcess(),ctypes.byref(m),m.cb); return max(m.peak,m.peakpage)/2**30
+def guard():
+    import threading,time
+    while threading.main_thread().is_alive():
+        if memory()>3: print('stopped: over 3 GB',flush=True); os._exit(3)
+        time.sleep(.5)
+if 'SMALL' in os.environ: import threading; threading.Thread(target=guard,daemon=True).start()   # (for the line that allows 3 GB)
 UA,FA=E-S,W_-E; T_,K_,A_=J['thighp'],J['shinp'],J['footp']
 ramp=lambda v,a,b:sm((v-a)/(b-a))
 def sleeve(q):
@@ -44,6 +55,38 @@ def tee_out(q):
 def collar(q): return path(q,[(0,.8335,.0735),(.0330,.8450,.0610),(.0575,.8600,.0170),(.0520,.8660,-.0350),(.0250,.8650,-.0600),(0,.8640,-.0660)],[.0068]*6)
 def tee(p):
     q=mir(p); d=tee_out(q); d=both(d,q[:,1]-.872,.006); d=both(d,.5180-q[:,1],.005); d=cut(d,NECK(q),.005); d=add(d,collar(q),.005); return cut(d,np.maximum(HOLE(q),-((q-(S+UA*.45))@unit(UA))),.004)
+# ---- a tank top: the shirt without sleeves, cut deep at the arms
+PIT=lambda q:ell(q,S+[.046,-.012,0],(.0640,.0980,.1200))
+TNECK=lambda q:ell(q,(0,.8820,.022),(.0600,.0760,.0740))
+def tank_out(q):
+    y=q[:,1]; d=torso(q)-.0135; d=add(d,box(q,(0,.650,.002),(.1040,.1350,.0770),.056),.050); d=add(d,neck(q)-.006,.045); d=add(d,ell(q,S+[.002,-.008,-.001],(.052,.053,.052)),.030)
+    a=np.arctan2(q[:,2],q[:,0]); return d-.0028*ramp(-y,-.60,-.53)*(1+.6*np.sin(a*7+.8))
+def tank(p):
+    q=mir(p); d=tank_out(q); d=both(d,q[:,1]-.872,.006); d=both(d,.5180-q[:,1],.005); d=cut(d,TNECK(q),.005); d=cut(d,ell(q,(0,.892,-.020),(.0600,.0550,.0700)),.005); return cut(d,PIT(q),.006)
+# ---- a varsity jacket: the hoodie's sleeves on a straighter body, a ribbed stand-up collar, a closed front with five buttons
+JNECK=lambda q:ell(q,(0,.8980,.004),(.0560,.0600,.0640))
+def jcollar(q): return path(q,[(0,.8400,.0760),(.0340,.8500,.0630),(.0590,.8630,.0170),(.0540,.8690,-.0360),(.0260,.8690,-.0620),(0,.8680,-.0680)],[.0100]*6)
+def jacket_out(q):
+    y=q[:,1]; d=torso(q)-.0205; d=add(d,box(q,(0,.660,.002),(.1130,.1240,.0830),.050),.046); d=add(d,neck(q)-.009,.045); d=add(d,ell(q,S+[.003,-.004,-.001],(.064,.062,.061)),.030); d=d-.0040*np.exp(-((y-.590)/.018)**2)
+    d=add(d,sleeve(q),.028); return d+.0056*ramp(-y,-.572,-.562)*(np.abs(q[:,0])<.2)
+def jacket(p):
+    q=mir(p); d=jacket_out(q); d=d+.0030*np.exp(-(q[:,0]/.0026)**2)*(q[:,2]>.02)*ramp(-q[:,1],-.850,-.835); d=both(d,q[:,1]-.866,.007); d=both(d,.5300-q[:,1],.006); d=add(d,jcollar(q),.006); d=cut(d,JNECK(q),.006)
+    for y in(.600,.650,.700,.750,.800): c=seat(lambda s:jacket_out(mir(s)),np.array([(0,y,.12)],F),8)[0]; d=np.minimum(d,ell(q,c,(.0068,.0068,.0042)))
+    return d
+# ---- a puffer vest: five fat rolls and a high collar, his arms bare
+VPIT=lambda q:ell(q,S+[.050,-.014,0],(.0600,.1000,.1300))
+def vcollar(q): return path(q,[(0,.8440,.0800),(.0380,.8530,.0660),(.0660,.8660,.0180),(.0600,.8720,-.0380),(.0290,.8720,-.0670),(0,.8710,-.0730)],[.0165]*6)
+def vest_out(q):
+    y=q[:,1]; d=torso(q)-.0145; d=add(d,box(q,(0,.665,.002),(.1040,.1250,.0770),.052),.046); d=add(d,neck(q)-.006,.045); d=add(d,ell(q,S+[.002,-.006,-.001],(.054,.054,.054)),.030)
+    return d-.0125*(1-.75*ramp(q[:,0],.085,.130))*np.abs(np.sin((y-.540)/.0600*np.pi))**.75   # (flatter at his sides: a fat roll cut off under the arm is a spike)
+def vest(p):
+    q=mir(p); d=vest_out(q); d=both(d,.5400-q[:,1],.012); d=both(d,q[:,1]-.862,.008); d=add(d,vcollar(q),.007); d=d+.0060*np.exp(-(q[:,0]/.0050)**2)*(q[:,2]>.02); d=cut(d,JNECK(q),.006); return cut(d,VPIT(q),.018)
+# ---- jeans: straight, heavy, stacked on the shoe, with a turned-up hem
+def jeans(p):
+    q=mir(p); y=q[:,1]; h=torso(q)-.0135+.0075*ramp(y,.518,.542); h=both(h,y-.590,.004); ax=axis(q); x,z=q[:,0]-ax[:,0]-.003,(q[:,2]-ax[:,2])/1.05; a=np.arctan2(z,x)
+    r=np.interp(y,[.10,.112,.150,.155,.24,.30,.42,.52],[.0595,.0600,.0600,.0560,.0565,.0590,.0690,.0790]).astype(F)
+    f=.0026*np.sin(y*135+1.6*np.sin(a))*ramp(-y,-.250,-.175)*ramp(y,.152,.166)+.0015*np.sin(y*110+a)*np.exp(-((y-.300)/.032)**2)+.0010*np.sin(a*4)*ramp(y,.34,.44)
+    l=(np.hypot(x,z)-r-f)*.93; l=both(l,y-.545,.02); l=both(l,.1040-y,.004); d=add(h,l,.028); gap=.0028+.0050*np.clip((.490-y)/.13,0,1)-q[:,0]; return both(d,np.where(y<.497,gap,gap-(y-.497)*2.5),.006)
 # ---- long loose shorts, their waist in under the shirt
 def shorts2(p):
     q=mir(p); y=q[:,1]; h=torso(q)-.0135+.0075*ramp(y,.518,.542); h=both(h,y-.585,.004); ax=axis(q); x,z=q[:,0]-ax[:,0]-.005,(q[:,2]-ax[:,2])/1.05; a=np.arctan2(z,x); t=np.clip((.52-y)/.20,0,1); r=.0800+.0125*t; f=.0032*t*np.sin(a*5+.6)+.0016*t*np.sin(a*9+2)
@@ -68,9 +111,9 @@ def chain_on(top):
     def f(p): q=mir(p); d=np.minimum(path(q,P.tolist(),[.0056]*len(P)),path(q,B.tolist(),[.0056]*len(B)))-.0012*np.sin((q[:,1]*1.0+q[:,0]*.35-q[:,2]*.4)*620); return add(d,ell(q,C,(.0170,.0170,.0060)),.003)
     return f
 chain=chain_on(lambda p:tee_out(mir(p))); chainh=chain_on(lambda p:hoodie_out(mir(p)))
-WEAR=dict(hoodie=hoodie,joggers=joggers,tee=tee,shorts=shorts2,runner=runner,hightop=hightop,chain=chain,chainh=chainh); UPPER=('hoodie','tee','chain','chainh')
-BOX=dict(runner=((-.18,-.01,-.12),(.18,.15,.19),.0036),hightop=((-.18,-.01,-.12),(.18,.21,.18),.0036),tee=((-.27,.50,-.14),(.27,.90,.14),.0042),shorts=((-.21,.30,-.15),(.21,.61,.15),.0042),chain=((-.09,.70,-.12),(.09,.90,.14),.0028),chainh=((-.10,.70,-.14),(.10,.90,.15),.0028),hoodie=((-.36,.52,-.15),(.36,.91,.24),.0042),joggers=((-.20,.10,-.14),(.20,.62,.14),.0042))
-WANT2=dict(runner=(5000,2300,800),hightop=(5200,2400,820),tee=(5600,2300,760),shorts=(4200,1900,680),chain=(2200,700,170),chainh=(2200,700,170),hoodie=(8200,3300,1000),joggers=(5000,2100,700))
+WEAR=dict(jacket=jacket,vest=vest,hoodie=hoodie,joggers=joggers,tee=tee,tank=tank,jeans=jeans,shorts=shorts2,runner=runner,hightop=hightop,chain=chain,chainh=chainh); UPPER=('jacket','vest','hoodie','tee','tank','chain','chainh')
+BOX=dict(jacket=((-.36,.52,-.15),(.36,.90,.15),.0042),vest=((-.23,.52,-.15),(.23,.91,.15),.0042),tank=((-.21,.50,-.14),(.21,.90,.14),.0042),jeans=((-.20,.09,-.14),(.20,.61,.14),.0042),runner=((-.18,-.01,-.12),(.18,.15,.19),.0036),hightop=((-.18,-.01,-.12),(.18,.21,.18),.0036),tee=((-.27,.50,-.14),(.27,.90,.14),.0042),shorts=((-.21,.30,-.15),(.21,.61,.15),.0042),chain=((-.09,.70,-.12),(.09,.90,.14),.0028),chainh=((-.10,.70,-.14),(.10,.90,.15),.0028),hoodie=((-.36,.52,-.15),(.36,.91,.24),.0042),joggers=((-.20,.10,-.14),(.20,.62,.14),.0042))
+WANT2=dict(jacket=(7600,3100,960),vest=(5600,2400,800),tank=(4800,2000,680),jeans=(5000,2100,700),runner=(5000,2300,800),hightop=(5200,2400,820),tee=(5600,2300,760),shorts=(4200,1900,680),chain=(2200,700,170),chainh=(2200,700,170),hoodie=(8200,3300,1000),joggers=(5000,2100,700))
 def soft(p):
     """him without face or hands' detail: the way cloth moves out when he is heavier, so a pocket or a crease goes along whole"""
     q=mir(p); d=torso(q); a,l=limbs(q); return add(add(d,neck(q),.060),add(a,l,.030),.060)
@@ -84,7 +127,7 @@ def share(X,k):
     if k=='hoodie':
         # The hood lies on his back and shoulders; only its rim goes along with his neck.
         o=(hood(mir(X))<.004)&(X[:,1]>.80); W[o]=0; n=.30*ramp(X[o][:,1],.86,.90); W[o,ID['neck']]=n; W[o,ID['chest']]=1-n
-    if k in('joggers','shorts'):
+    if k in('joggers','shorts','jeans'):
         for e in 'pn':
             for a in('foot','toe'): W[:,ID['shin'+e]]+=W[:,ID[a+e]]; W[:,ID[a+e]]=0
         for n in('armp','armn','forep','foren','twistp','twistn','handp','handn','fingp','fingn','clavp','clavn'): W[:,hips]+=W[:,ID[n]]; W[:,ID[n]]=0
@@ -94,6 +137,9 @@ def mask(k,q,X):
     n=len(q)
     if k=='hoodie': return (cord(q)<.0012).astype(float),(ell(q,(0,.9000,-.006),(.0600,.0640,.0640))<.0015).astype(float)
     if k=='tee': return (collar(q)<.0030).astype(float),((np.minimum(NECK(q),np.where((q-(S+UA*.45))@unit(UA)>0,HOLE(q),9))<.0016)&(collar(q)>.0030)).astype(float)
+    if k=='jacket': return (jcollar(q)<.0030).astype(float),((JNECK(q)<.0016)&(jcollar(q)>.0030)).astype(float)
+    if k=='vest': return (vcollar(q)<.0040).astype(float),((JNECK(q)<.0016)&(vcollar(q)>.0040)).astype(float)
+    if k=='tank': return np.zeros(n),((np.minimum(TNECK(q),PIT(q))<.0016)&(tank_out(q)<-.0030)).astype(float)
     if k=='shorts': ax=axis(q); y=q[:,1]; t=np.clip((.52-y)/.20,0,1); return np.zeros(n),((np.hypot(q[:,0]-ax[:,0]-.005,(q[:,2]-ax[:,2])/1.05)<.0800+.0125*t-.0052)&(y<.405)).astype(float)
     return np.zeros(n),np.zeros(n)
 if __name__=='__main__':
@@ -108,7 +154,7 @@ if __name__=='__main__':
             V,Q=RAW[k]; X,T=thin(V,Q,WANT2[k][lod]); X=seat(f,X,3); N=slope(f,X,1e-3); fn=np.cross(X[T[:,1]]-X[T[:,0]],X[T[:,2]]-X[T[:,0]])
             if (fn*N[T[:,0]]).sum()<0: T=T[:,::-1]
             X=X.astype(F); W=share(X,k); ao=np.zeros(len(X)); n=len(X)
-            for h,w in((.012,.4),(.028,.35),(.055,.25)): ao+=w*np.clip(everything((X+N*h).astype(F),[f,joggers if k in UPPER else hoodie,shoe] if k in('hoodie','joggers') else [tee,shorts2,shoe])/h,0,1)
+            for h,w in((.012,.4),(.028,.35),(.055,.25)): ao+=w*np.clip(everything((X+N*h).astype(F),[f,joggers if k in UPPER else hoodie,shoe] if k in('hoodie','joggers','jeans') else [tee,shorts2,shoe])/h,0,1)
             a,b=mask(k,mir(X),X); D={} if k in('runner','hightop') else moves(X,slope(soft,X,9e-3),share(X,'tee') if k in('chain','chainh') else W,k); D={n:d*(.5 if n in('thin','sticks','chicken') else 1) for n,d in D.items()}; i=np.argsort(-W,1)[:,:4]; w=np.take_along_axis(W,i,1); w/=w.sum(1,keepdims=True); wi=np.round(w*255).astype(int); wi[:,0]+=255-wi.sum(1); by=lambda v:np.round(np.clip(v,0,1)*255).astype('u1').tobytes()
             s=b''.join([np.round(X*30000).astype('<i2').tobytes(),np.zeros((n,2),'<i2').tobytes(),T.astype('<u2').tobytes(),np.round(N*127).astype('i1').tobytes(),i.astype('u1').tobytes(),wi.astype('u1').tobytes(),by(ao),by(a),by(b)]); s+=b'\0'*(-len(s)%4); meta[k]=dict(v=n,t=len(T),at=len(raw)); raw+=s; meta[k]['m']=len(raw)
             for key in KEYS:
@@ -117,4 +163,4 @@ if __name__=='__main__':
         META.append((files,meta))
     dst=ROOT+'src/components/park/clothes/'; os.makedirs(dst,exist_ok=True)
     open(dst+'street-data.ts','w',newline='\n',encoding='utf-8').write('// Written by scripts/athlete/arcade/street.py: what is where in public/rebuild-data/arcade/street*.bin.\nimport type { HeroPart } from "@/components/rebuild/athlete/hero-data";\nexport const STREET_FILES: Record<string, string>[] = %s;\nexport const STREET_LEVELS: Record<string, HeroPart>[] = %s;\n'%(json.dumps([m[0] for m in META]),json.dumps([m[1] for m in META])))
-    say('done')
+    say('done, at most %.1f GB'%memory())

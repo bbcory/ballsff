@@ -1,10 +1,24 @@
 // The closet as the app opens it: park/closet.html?tab=Hats&tap=Beanie,Red&wait=6 . Taps the tab, then buttons by their words, says what is kept, and how long it took.
 import "@/styles.css";
 import { createRoot } from "react-dom/client";
-import { Closet } from "@/components/park/menu/closet";
+import { Closet, type Me, meOf } from "@/components/park/menu/closet";
+import type { CareerPlayer } from "@/lib/career/contract";
+import old from "@/lib/career/old-saves.json";
+import { writeCareer } from "@/lib/career/store";
+import { parkPicks, parkSquadFor } from "@/lib/park/game/squad";
 localStorage.setItem("bb-arcade", "1");
 const q = new URLSearchParams(location.search); if (!q.has("keep")) localStorage.removeItem("bb-park-outfit");
-createRoot(document.getElementById("root")!).render(<div className="rebuild gmd"><Closet onClose={() => undefined} /></div>);
+// &career=0 (long braids and full sleeves) or 1 (a very big man): written to this browser's career store as the app does, then listed and picked by the
+// Park's own code. The players are the old saves the tests keep, with looks of their own.
+const all = (old as unknown as { players: { player: CareerPlayer }[] }).players.map((x) => x.player).filter((x) => x.sport === "nba"), look0 = { skin: "#c78d63", head: "k", face: { jaw: 0.6, nose: 0.4 }, hair: { style: "longbraids", color: "#6b2f1a" }, beard: { style: "full", color: "#2a1710" }, shape: {}, tattoos: { armL: "s-warriors-0", armR: "s-nature-1", neck: "x-crown", legL: "s-animals-0" } };
+const two = [{ ...all.find((x) => x.pos === "SF")!, look: look0 }, { ...all.find((x) => x.pos === "C")!, first: "Very", last: "Big", num: "50", body: { ...all.find((x) => x.pos === "C")!.body, ht: 86, wt: 330 }, look: { ...look0, skin: "#46281b", head: "n", hair: { style: "bigafro", color: "#120e0c" }, frame: "wide", tattoos: { armL: "s-faith-4" } } }] as unknown as CareerPlayer[];
+let me: Me | undefined;
+if (q.has("career")) {
+  for (const [slot, p] of two.entries()) await writeCareer({ v: 1, sport: "nba", slot, seed: 1, created: 0, updated: 0, player: p, facts: [], story: {}, world: {} } as never, { slot, sport: "nba", name: `${p.first} ${p.last}`, num: p.num, pos: p.pos, ovr: 80, team: "", updated: 0 } as never);
+  const picks = await parkPicks(), squad = await parkSquadFor(picks[Number(q.get("career"))]!.slot); me = meOf(squad[0]!);
+  console.log(`listed: ${picks.map((p) => p.name).join(", ")}; picked ${me.id}, ${me.ht} in, ${me.wt} lb, number ${me.num}, look: ${Object.keys(me.look ?? {}).join(" ")}; teammates ${squad.slice(1).map((p) => p.id).join(" ")}`);
+}
+createRoot(document.getElementById("root")!).render(<div className="rebuild gmd"><Closet {...(me ? { me } : {})} onClose={() => undefined} /></div>);
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms)), button = (t: string) => [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === t || b.getAttribute("aria-label") === t);
 const pictures = async () => { const t0 = performance.now(); for (let i = 0; i < 200; i++) { const s = [...document.querySelectorAll("button > span:first-child")].filter((x) => x.className.includes("aspect")); if (s.length && s.every((x) => x.querySelector("img"))) break; await wait(50); } return Math.round(performance.now() - t0); };
 const first = await pictures(); if (q.get("tab")) { button(q.get("tab")!)!.click(); await wait(300); }

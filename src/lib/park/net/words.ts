@@ -44,17 +44,20 @@ export class ParkWords {
     }
     if (was && !s.over) {
       if (s.round !== was.round && s.round > 1) {
-        const old = this.name(was.host);
+        // (Somebody who put the app away, paused or left said so himself: he "stepped away", his phone didn't drop.)
+        const old = s.away[was.host]
+          ? `${this.name(was.host)} stepped away.`
+          : `${this.name(was.host)}'s phone dropped.`;
         this.left = was.host;
         this.leftAt = now;
         this.tell(
           s.host === this.seat
             ? was.host === this.seat
               ? ""
-              : `${old}'s phone dropped. Your phone runs the game now.`
+              : `${old} Your phone runs the game now.`
             : was.host === this.seat
               ? `Your line dropped. ${this.name(s.host)}'s phone runs the game now.`
-              : `${old}'s phone dropped. ${this.name(s.host)}'s phone runs the game now.`,
+              : `${old} ${this.name(s.host)}'s phone runs the game now.`,
           now,
         );
       } else
@@ -64,7 +67,9 @@ export class ParkWords {
           this.tell(
             s.here[k]
               ? `${this.name(k)} is back.`
-              : `${this.name(k)}'s phone dropped. The computer plays for them.`,
+              : s.away[k]
+                ? `${this.name(k)} stepped away. The computer plays for them.`
+                : `${this.name(k)}'s phone dropped. The computer plays for them.`,
             now,
           );
         }

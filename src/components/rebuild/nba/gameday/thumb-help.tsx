@@ -4,7 +4,7 @@
  */
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { Ent, HoopSim, MoveKind } from "@/lib/rebuild/nba/play/sim";
-import { CALLED, learn, LESSON, lessonFor, readLearned, TEACH, type Learned, type Lesson } from "./teach";
+import { CALLED, glassTime, learn, LESSON, lessonFor, readLearned, TEACH, type Learned, type Lesson } from "./teach";
 import type { Role } from "./thumb";
 
 interface Floor {
@@ -16,6 +16,8 @@ export interface ThumbHelpHandle {
   did(k: Lesson): void;
   /** A move of his came off: its name, by him. */
   named(kind: MoveKind): void;
+  /** Something else about him, in the same place. */
+  note(text: string): void;
 }
 
 export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons and names (the ring is always there). */ teach: boolean }>(function ThumbHelp({ teach }, ref) {
@@ -29,7 +31,7 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
   // (Taken away, not only faded: with motion turned down there is no fade.)
   useEffect(() => {
     if (!name) return;
-    const t = setTimeout(() => setName(null), 1000);
+    const t = setTimeout(() => setName(null), name.text === "Heavy legs" ? 1800 : 1000);
     return () => clearTimeout(t);
   }, [name]);
   const stop = (t: number, rest = TEACH.restMs) => {
@@ -48,11 +50,15 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
       if (!teach || learn(`named_${kind}`) > TEACH.names) return;
       setName({ id: performance.now(), text: CALLED[kind] });
     },
+    note(text) {
+      setName({ id: performance.now(), text });
+    },
     frame(s, me, role, floor, t) {
       const q = st.current;
       // Who gets it: looked at ten times a second, and he keeps the ring for a moment so that it doesn't jump about.
       const b = s.ball;
-      const flying = b.state === "pass" && s.ents[b.to]?.side === 0 && me.side === 0;
+      // (Off the glass to himself comes from nobody: no ring on the man with the name.)
+      const flying = b.state === "pass" && (s.ents[b.to]?.from ?? -1) >= 0 && s.ents[b.to]?.side === 0 && me.side === 0;
       if (flying) (q.who = b.to), (q.since = t);
       else if (t - q.look > 100) {
         q.look = t;
@@ -68,8 +74,10 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
           // (One new line a possession, whatever came of it; and it goes when the ball does.)
           const trip = `${s.trips} ${s.offTeam}`;
           if (q.on && (t > q.until || trip !== q.trip || b.state !== "held")) stop(t);
-          if (!q.on && t > q.rest && trip !== q.trip) {
-            const k = lessonFor(s, me, role, q.l, s.ents[q.who] ?? null);
+          // (Off the glass is there for a second and seldom: it doesn't wait its turn.)
+          const glass = !q.on && role === "ball" && glassTime(s, me, q.l);
+          if (!q.on && (glass || (t > q.rest && trip !== q.trip))) {
+            const k = glass ? "glass" : lessonFor(s, me, role, q.l, s.ents[q.who] ?? null);
             if (k) {
               q.on = k;
               q.trip = trip;
@@ -112,19 +120,19 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
         <path d="M2 2h22L13 16z" fill="var(--foreground)" stroke="var(--background)" strokeWidth="2.5" strokeLinejoin="round" />
       </svg>
       <div ref={word} className="pointer-events-none absolute left-0 top-0 whitespace-nowrap">
-        {name && <span key={name.id} className="nbp-named font-display text-[21px] uppercase leading-none text-foreground drop-shadow">{name.text}</span>}
+        {name && <span key={name.id} style={name.text === "Heavy legs" ? { animationDuration: "1.8s" } : undefined} className="nbp-named font-display text-[21px] uppercase leading-none text-foreground drop-shadow">{name.text}</span>}
       </div>
       <div ref={spot} className="pointer-events-none absolute left-0 top-0 opacity-0" aria-hidden>
         <span className="nbp-thumb" data-go="tap" />
       </div>
       {now && (
-        <div key={now} data-lesson={now} className="nbp-lesson pointer-events-none absolute flex flex-row-reverse items-center gap-2" style={{ right: "calc(var(--side-r, 0px) + 12px)" }}>
+        <div key={now} data-lesson={now} className="nbp-lesson pointer-events-none absolute flex w-[104px] flex-col items-center justify-end gap-0.5" style={{ right: "calc(var(--side-r, 0px) + 12px)" }}>
           {now !== "pass" && (
-            <span className="relative block h-14 w-14" aria-hidden>
+            <span className="relative block h-[52px] w-14" aria-hidden>
               <span className="nbp-thumb left-1/2 top-1/2" data-go={LESSON[now].go} />
             </span>
           )}
-          <span className="rounded-lg bg-background/75 px-3 py-2 text-[15px] font-bold leading-none">{LESSON[now].say}</span>
+          <span className="rounded-lg bg-background/75 px-2 py-1.5 text-center text-[14px] font-bold leading-[1.15]">{LESSON[now].say}</span>
         </div>
       )}
     </>
