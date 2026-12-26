@@ -28,7 +28,8 @@ const knows = (l: Learned, k: Lesson) => (l[k] ?? 0) >= TEACH.done || (l[`saw_${
 
 /** The lesson for this very moment, or null. `mark` = who a tap would go to. */
 export function lessonFor(s: HoopSim, me: Ent, role: Role, l: Learned, mark: Ent | null): Lesson | null {
-  if (s.phase !== "live" || !role) return null;
+  // (Park: nor while the ball is being checked.)
+  if (s.phase !== "live" || !role || s.park?.check) return null;
   const first = (...ks: (Lesson | false | null)[]) => (ks.find((k) => k && !knows(l, k)) || null) as Lesson | null;
   if (role === "def") {
     const c = cueFor(s, me);

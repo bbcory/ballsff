@@ -23,7 +23,7 @@ import { canGlass, caughtHow, type Caught, chaserOf, cpuChase, dived, glassAt, l
 import { askStep, goesOut, STOP, stopFor, Stops, type StopWhy } from "./stops";
 import { FLOW, flowing, getBack, giveOver, hurrying, leak, outPass, outStep, runOut, stopBall, takeOut, workIt } from "./flow";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
-import { Park, parkAfter, parkAir, parkBall, parkSlam, parkDefense, parkIn, parkOffense, parkPts, parkSteer, parkUnturn, type ParkRules } from "@/lib/park/game/rules";
+import { Park, parkAfter, parkAir, parkBall, parkCheck, parkSlam, parkDefense, parkIn, parkOffense, parkPts, parkSteer, parkUnturn, type ParkRules } from "@/lib/park/game/rules";
 import { dunkReach, flightSteps, FOOT_AFTER, FOOT_STEPS, FOOT_WINDOW, strideSteps, HOLD_MAX, IDEAL, judge, LIFT, perfectHalf, readFt, readShot, SHOT, shotRating, type Foot, type Grade, type ShotKind, type ShotRead } from "./shot";
 
 export type { Grade, ShotKind, ShotRead } from "./shot";
@@ -275,7 +275,9 @@ export type Ev =
   | { k: "show"; n: number; e: number }
   | { k: "fire"; n: number; team: 0 | 1; e: number }
   /** Arcade: that team's fire has gone out (time was up, or the other side put it out). */
-  | { k: "cold"; n: number; team: 0 | 1 };
+  | { k: "cold"; n: number; team: 0 | 1 }
+  /** Park: the ball is checked at the top. `by` (the defender) gives it to `e`, and it is live `T` steps later. */
+  | { k: "check"; n: number; e: number; by: number; T: number };
 
 /**
  * One recorded input: [step, side, code, a, b]. Codes: 0 stick (a, b = −127…127), 1 SHOOT down, 2 SHOOT up,
@@ -1887,11 +1889,24 @@ export class HoopSim {
     this.sigBall = this.offTeam;
     this.sigUntil = left > 0 ? Number.MAX_SAFE_INTEGER : -1;
   }
+  /** His takeover went out: his other one is next. Kept on him, so it is still that one's turn after he has sat. */
+  private nextSig() {
+    const cx = this.career ? this.rosters[this.career.team].find((p) => p.id === this.career!.id)?.cx : undefined;
+    if (!cx?.also || !cx.sig || !cx.kind) return;
+    const was = { sig: cx.sig, kind: cx.kind, ...(cx.hot ? { hot: cx.hot } : {}) };
+    [cx.sig, cx.kind] = [cx.also.sig, cx.also.kind];
+    if (cx.also.hot) cx.hot = cx.also.hot;
+    else delete cx.hot;
+    cx.also = was;
+  }
   /** With the tap: trips go by, and one he never used comes on by itself late in the game. */
   private sigStep() {
     if (this.sigLeft > 0 && this.offTeam !== this.sigBall) {
       this.sigBall = this.offTeam;
-      if (--this.sigLeft <= 0) this.sigUntil = this.n;
+      if (--this.sigLeft <= 0) {
+        this.sigUntil = this.n;
+        this.nextSig();
+      }
     }
     if (this.sigReady && this.q >= 4 && this.gclock < SIG_LATE && this.phase === "live") this.takeOver();
   }
@@ -2066,6 +2081,8 @@ export class HoopSim {
         }
       } else if (this.stops && askStep(this)) {
         // A timeout: nothing more this step.
+      } else if (this.park?.check) {
+        parkCheck(this);
       } else if (this.arc?.out) {
         outStep(this);
       } else if (this.loose()) {
@@ -2662,6 +2679,8 @@ export class HoopSim {
           up.y += (gy / r) * out;
           continue;
         }
+        // (Park: walking back to their places for a check, nobody is in anybody's way.)
+        if (this.park?.check && this.park.check.given < 0) continue;
         // (`flow`: nobody is in the way of the man going for the ball in the net.)
         const out = this.arc?.out;
         if (out && !out.taken && (out.by === a.i || out.by === b.i)) continue;

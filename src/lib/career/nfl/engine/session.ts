@@ -21,6 +21,7 @@ import { DEF_LOOKS, type DefLook, type Play, type Slot } from "@/lib/rebuild/pla
 import type { PlayResult } from "@/lib/rebuild/play/sim";
 import { encodePlayed, Game, type PlayLog, type Question } from "@/lib/rebuild/sim";
 import type { Player, StatLine } from "@/lib/rebuild/types";
+import { footballBox } from "../../box";
 import type { FootballPos, GameAsk, GameResult, GrowthEvent } from "../../contract";
 import { animsOf } from "./anims";
 import { alwaysOn, badgeOfPerk, perksOf, perksOfReal, signatureOf, xpFrom } from "./badges";
@@ -183,7 +184,13 @@ export class CareerSession {
   /** Badge effects for everyone who can be on the field: his own equipped badges, and real players' best five. */
   private perks: Record<string, Partial<Record<string, number>>> = {};
   /** His signature ability: how full the meter is (0…1) and how many snaps of heat are left. */
-  readonly sig: ReturnType<typeof signatureOf>;
+  /** His one or two takeovers. One meter, one button: they take turns, the first one first. */
+  private readonly sigs: NonNullable<ReturnType<typeof signatureOf>>[];
+  private turn = 0;
+  /** The one that is on, or that fills now. */
+  get sig(): NonNullable<ReturnType<typeof signatureOf>> | null {
+    return this.sigs[this.turn % Math.max(1, this.sigs.length)] ?? null;
+  }
   heat = 0;
   hotLeft = 0;
   private beat: Beat | null = null;
@@ -215,7 +222,7 @@ export class CareerSession {
     this.rng = makeRng(mixSeed(ask.seed, "career-coach"));
     for (const p of [...(ask.us.roster as Player[]), ...(ask.them.roster as Player[])]) if (ask.level === "pro" && p.id !== this.me.id && p.ovr >= 74) this.perks[p.id] = perksOfReal(p);
     this.perks[this.me.id] = perksOf(ask.player);
-    this.sig = signatureOf(ask.player);
+    this.sigs = [signatureOf(ask.player), signatureOf(ask.player, "also")].filter((x): x is NonNullable<typeof x> => !!x);
     this.budget = 4 + (mixSeed(ask.seed, "moments") % 3);
     if (opts.rotate) this.rota = new Rotation(this.pos, clamp(ask.role.share, 0, 1), mixSeed(ask.seed, "rotation"), ask.trust);
     const [home, away] = this.side === 0 ? [this.mine.inn, this.them] : [this.them, this.mine.inn];
@@ -461,7 +468,10 @@ export class CareerSession {
     if (this.job === "skill") this.ear = clamp(this.ear * 0.97 + report.ear, -25, 25);
     // The signature ability charges from his good plays, burns for a few snaps, then starts again from empty.
     if (this.sig) {
-      if (this.hotLeft > 0) this.hotLeft--;
+      if (this.hotLeft > 0) {
+        // It is over: the other one is next.
+        if (--this.hotLeft === 0) this.turn++;
+      }
       else {
         // A good play of his own kind (the slice the ability comes from) counts for more, any other for a little less.
         const mine = !this.sig.own || Object.keys(report.feats).some((k) => this.sig!.own!.has(k));
@@ -577,7 +587,7 @@ export class CareerSession {
     for (const r of this.reports) for (const k of r.perks) {
       // A badge he wears, or the always-on ability it came from (filed by its name).
       const b = badgeOfPerk(k, this.pos, worn);
-      const id = b && worn.includes(b) ? b : (from[k] ?? (this.sig?.hot?.[k] ? this.sig.name : b));
+      const id = b && worn.includes(b) ? b : (from[k] ?? (this.sigs.find((x) => x.hot?.[k])?.name ?? b));
       if (id) fired[id] = (fired[id] ?? 0) + 1;
     }
     // Wear: every snap costs a little, every hit more.
@@ -586,6 +596,13 @@ export class CareerSession {
     const [us, them] = this.score;
     const out: GameResult = { mode: this.ask.mode, won: us > them, score: [us, them], stats, grade, plays: this.reports.length + this.simSnaps, growth, badgeXp: xpFrom(this.pos, feats), fired, wear, moments: this.momentsOf(res.plays ?? []) };
     (out as GameResult & { feats?: Record<string, number> }).feats = feats;
+    // The box score: the engine played every snap of this game, his included, so everyone's line is already true.
+    const named = new Map([...(this.ask.us.roster as Player[]), ...(this.ask.them.roster as Player[]), this.me].map((p) => [p.id, { id: p.id, n: p.n, p: p.p, j: p.j }]));
+    out.box = footballBox(res.players, { ...res.side, [this.me.id]: this.side }, this.side, (id) => named.get(id), this.me.id);
+    const mine = out.box.us.find((l) => l.me);
+    const kept = Object.fromEntries(Object.entries(stats).filter(([, x]) => x));
+    if (mine) mine.stats = kept;
+    else if (Object.keys(kept).length > 1) out.box.us.push({ id: this.me.id, name: this.me.n, pos: this.me.p, num: this.me.j, me: true, stats: kept });
     // A real injury is rare and comes from the hits he took, never from the story.
     const roll = makeRng(mixSeed(this.ask.seed, "career-hurt"));
     if (roll.next() < clamp(hits * 0.0016 * (1 + this.ask.player.wear / 60), 0, 0.06)) {

@@ -4,24 +4,27 @@ Three on three at one basket against the computer's teams. You are one man of a 
 computer's, later they can be friends. It is its own mode, apart from online. Everything is in `src/lib/park/game/`, and none of
 it exists unless a game is started with the park option, so every other mode plays exactly as before (`same.test.ts`).
 
-Try it: `bun --bun node_modules/vite/bin/vite.js --config scripts/park/vite.config.ts`, then `http://127.0.0.1:5291/play.html`.
+Try it: `bun --bun node_modules/vite/bin/vite.js --config scripts/park/vite.config.ts`, then `http://127.0.0.1:5292/play.html`.
 
 ## The rules of the court
 - **One basket.** Nothing turns round when the ball changes hands.
 - **First to 21, win by two. Twos and threes.** No clock, no quarters. A game takes about four minutes.
-- **Loser's out.** After a basket the other team takes it from under the rim. Nothing stops.
-- **Take it back.** After a basket, a defensive rebound or a steal the ball has to go past the arc (on the dribble or with a
-  pass) before that team can shoot. An offensive rebound can go straight back up.
+- **Loser's out, and a check after every basket.** The play stops: the basket has its moment, everybody walks to his spot,
+  the defender at the top gives the ball to the man he guards, and it is live. About two and a half seconds, never more than
+  three; a tap skips the walk. No clock runs. The person on defense is walked to his man too, so he starts on him.
+- **Take it back** only when nothing stopped the play: after a defensive rebound or a steal the ball has to go past the arc
+  (on the dribble or with a pass) before that team can shoot. An offensive rebound can go straight back up.
 - **12 seconds to shoot**, counted from the moment it is cleared.
-- **A check at the top** starts the game and follows the few whistles there are.
+- The game starts with a check too, and so does play after the few whistles there are (there the men are placed, not walked).
 - **No free throws.** Nothing is called on a shot. A bump on the floor gives the ball back at the top.
 - The arcade game's own rules are all on: wind-ups you can read, gold lights, ankle breakers, posters, lobs, HEAT.
 
 Why these, where there was a choice:
 - *Loser's out, not make it take it.* The computer can't go on a run you never get to answer, and neither can you. It keeps
   games close without anything being given to the team that is behind.
-- *Out from under the rim, not a check after every basket.* A check stops the game twenty times a game. This way it never stops,
-  and taking it back is something to do (and something to defend).
+- *A check after every basket.* The first version took the ball straight out from under the rim so the game never stopped.
+  Cory played it and wanted the stop: "after a score we should check and the only time we just clear it past the 3 pt line
+  is off defensive rebounds". So that is the rule.
 - *Twos and threes, not ones and twos.* The game is built around a three being worth one and a half twos. Counted as ones and
   twos a three is worth double, and shooting threes is all anybody should do. It is a setting (`ones`), and a game to 21 that
   way takes about twice as long.
@@ -104,7 +107,33 @@ the ball, or guarding it, or whoever pressed last); the other seats' men are ste
 tested, but a second and third person have not been played by hand yet, and they don't get every light the first one does.
 
 ## Measured
-Not measured properly yet: the first 40-game runs are in the queue. This section is filled in when they are back.
+Commit eb7bb9f9, 40 games a cell (so plus or minus 15 points), one scripted person in the first seat with two computer
+teammates, twos and threes to 21. "Good" reads the lights in about 260 ms and makes some mistakes, "average" is slower and
+misses half of them, "masher" throws his thumbs at everything (`bun scripts/park/play.ts all good 40 100`).
+
+| Team | Good wins | Average wins | Masher wins | Points a trip, squad v them (good) |
+|---|---|---|---|---|
+| 1 Sunday Shift | 95% | 50% | 13% | 1.49 v 0.85 |
+| 2 Rim Rattlers | 98% | 70% | 10% | 1.49 v 0.72 |
+| 3 Deep End | 93% | 68% | 18% | 1.58 v 1.07 |
+| 4 Quick Hands | 90% | 83% | 20% | 1.50 v 1.03 |
+| 5 The Lighthouse | 80% | 68% | 5% | 1.52 v 1.07 |
+| 6 Screen Door | 85% | 45% | 3% | 1.44 v 1.05 |
+| 7 Night Watch | 80% | 40% | 0% | 1.36 v 1.01 |
+| 8 The Regulars | 83% | 65% | 8% | 1.55 v 1.07 |
+
+Against the target (good 55 to 65% at his level, average 40 to 50%, a masher clearly loses, the next level looks beatable):
+- **A masher clearly loses** to every team: 0 to 20%.
+- **Good and average are well apart** (about 25 points). What separates them is defense: a dunk nobody answers goes in, and the
+  good player answers.
+- **A good player wins too much**, 80 to 98% everywhere. No team is yet his level. His squad scores about 1.5 a trip: about four
+  dunks and three threes a game go in against even the best team.
+- **An average player** is at or near the target against the last three teams and the first, and too comfortable in the middle.
+- **The ladder is not even**: Quick Hands (4) is easier than the two before it, and Sunday Shift (1) is harder for an average
+  player than it should be for a first team.
+
+A game is about three minutes. Dunks: about 12 tried and 8.6 made a game, taken off about 11 feet out. On fire about 3.5 times a game.
+Only people can say whether it is fun.
 
 ## Not done yet
 - Nobody has played it on a phone. The test page uses today's arena and today's screen.

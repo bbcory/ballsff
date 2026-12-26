@@ -146,6 +146,8 @@ export const kit: WorldKit<HoopsWorld> = {
     } else if (w.stage === "pro") {
       syncMe(w.lg, p);
       ok = proAct(w, p, todo, inp, log);
+      // The league's own summer growth touched his copy in its books: he is what his career says, not that.
+      if (p.open) syncMe(w.lg, p);
       if ((w.stage as string) === "retired") log.fact("stage", "retired");
     } else ok = false;
     if (!ok) return { world: w0, facts: [], notes: ["That isn't on the table right now."] };

@@ -416,11 +416,14 @@ export interface Signature {
   hot?: Perks;
 }
 /** His heat-up ability: the main one from his pie, or (a player made before pies) the signature he earned and picked. */
-export function signatureOf(p: CareerPlayer): Signature | null {
+export function signatureOf(p: CareerPlayer, which: "main" | "also" = "main"): Signature | null {
   const c = pies(p);
+  // (Only somebody from the open builder has a second one.)
+  if (which === "also" && !c?.also) return null;
   if (c) {
-    const r = does(p, c.main);
-    return { id: c.main.ability.id, name: c.main.ability.name, icon: c.main.ability.icon, slice: c.main.slice.k, note: c.main.ability.note, own: featsOf(p.pos as FootballPos, c.main.slice.k), downs: HEAT_DOWNS[c.main.tier - 1] as number, ab: r.ab ?? null, ...some(r.hot ? worth(r.hot, c.main.tier, HOT_WORTH) : grown(r.ab, c.main.tier)) };
+    const x = which === "also" ? c.also! : c.main;
+    const r = does(p, x);
+    return { id: x.ability.id, name: x.ability.name, icon: x.ability.icon, slice: x.slice.k, note: x.ability.note, own: featsOf(p.pos as FootballPos, x.slice.k), downs: HEAT_DOWNS[x.tier - 1] as number, ab: r.ab ?? null, ...some(r.hot ? worth(r.hot, x.tier, HOT_WORTH) : grown(r.ab, x.tier)) };
   }
   const x = SIG.find((s) => sigId(s.ab) === p.sig);
   const tier = p.sig ? (p.badges[p.sig]?.tier ?? 0) : 0;

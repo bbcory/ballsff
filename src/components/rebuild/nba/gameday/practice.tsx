@@ -324,6 +324,10 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const [fin, setFin] = useState("");
   const [lab, setLab] = useState<{ big: string; top: string; low: string; cards: boolean } | null>(null);
   const [no3d, setNo3d] = useState(false);
+  // No court to show it on: whatever the screen has to say must be seen.
+  useEffect(() => {
+    if (no3d || failed) introRef.current.drop();
+  }, [no3d, failed]);
   /** How many times the phone took the graphics away: the court comes back lighter twice, the third time the screen says so. */
   const [lost, setLost] = useState(0);
   const [up, setUp] = useState(false);
@@ -631,6 +635,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     take: (i) => sim.current?.take(tmRef.current, i),
     callCover: (c) => sim.current?.callCover(tmRef.current, c),
   };
+  const checkWas = useRef(false);
   const flatRef = useRef(false);
   flatRef.current = no3d;
   const gearRef = useRef(false);
@@ -907,7 +912,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         const r = s.peek(me);
         const man = s.ents[me.man];
         const hasIt = me.side === 0 && s.ball.state === "held" && s.ball.holder === me.i && s.phase === "live";
-        setFin(hasIt && r.kind === "dunk" ? "DUNK" : hasIt && r.kind === "layup" ? "LAY-UP" : "");
+        // (Park: nothing to finish until the ball has been taken back; the button says so itself.)
+        setFin(s.park && !s.park.clear ? "" : hasIt && r.kind === "dunk" ? "DUNK" : hasIt && r.kind === "layup" ? "LAY-UP" : "");
         setRead(me.side === 1 ? (man ? `Guarding ${surname(man.pl.n)}` : "") : `${spotName(me.x, me.y)} · ${Math.round(r.base * 100)}%`);
         if (s.phase === "ft" && me.side === 0) setRead(`Free throw · ${Math.round((0.474 + (me.pl.a.ft - 35) * 0.00746) * 100)}%`);
         setLoose(s.loose());
@@ -916,6 +922,15 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         setScreen(!!s.arc && canScreen(s, me, now3));
         const cl = onlineRef.current?.career?.() ?? null;
         setLab((was) => (was?.big === cl?.big && was?.top === cl?.top && was?.low === cl?.low && was?.cards === cl?.cards ? was : cl));
+        // (Park: the check is over and the ball is live. He should feel it.)
+        if (s.park) {
+          const checking = !!s.park.check;
+          if (checkWas.current && !checking && s.phase === "live") {
+            buzz("medium");
+            sfx.tick();
+          }
+          checkWas.current = checking;
+        }
         // (The park has no clock: what it is played to, and when the next basket can win it. `q` 0 says so to the board.)
         if (s.park) setBoard({ h: s.score[0], a: s.score[1], q: 0, t: parkBoard(s) });
         else if (s.game) setBoard({ h: s.score[0], a: s.score[1], q: s.q, t: clockText(s.gclock) });
@@ -1292,7 +1307,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         )}
 
         {clean && !final && <ThumbHelp ref={help} teach={swipes} />}
-        {clean && !final && screen && (
+        {clean && !final && screen && (swipes || duty !== "off") && (
           <button
             type="button"
             aria-label="Set a screen"

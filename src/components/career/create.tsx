@@ -6,19 +6,16 @@ import type { Build, CareerPos, CareerSport, CareerSave, Pie } from "@/lib/caree
 import { CAREER_POSITIONS, nextDraft, startYear } from "@/lib/career/contract";
 import { stylesOf } from "@/lib/career/build";
 import { newCareer, newSeed, type Kit } from "@/lib/career/core";
-import { BUILDER_TOP } from "@/lib/career/math";
-import { feet, POS_LONG } from "@/lib/career/stats";
+import { POS_LONG } from "@/lib/career/stats";
 import { Page } from "@/components/rebuild/app/frame";
 import { haptic } from "@/lib/haptics";
-import { Chips } from "./bits";
-import { Figure } from "./figure";
 import { LookEditor, randomLook } from "./look-editor";
 import { BuildScreen, StylePicker } from "./maker";
+import { NameStep, newWho } from "./name-step";
 
 const STEPS = ["pos", "style", "build", "look", "name"] as const;
 type Step = (typeof STEPS)[number];
 const TITLE: Record<Step, string> = { pos: "Your position", style: "Your style", build: "Your build", look: "Your look", name: "Your name" };
-const TOWNS = ["Akron", "Baton Rouge", "Compton", "Dayton", "Fresno", "Gary", "Macon", "Mobile", "Newark", "Oakland", "Pensacola", "Tulsa"];
 const NOBODY: Build["body"] = { ht: 77, wt: 210, arm: 80, hand: "right" };
 const COLORS = { c: "#22201d", c2: "#d9b45b", word: "CAREER" };
 const JOB: Record<CareerPos, string> = {
@@ -37,7 +34,7 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
   const [gear, setGear] = useState<Record<string, Record<string, string>>>({ home: {} });
   const [origin, setOrigin] = useState(kit.world.origins[0]!.id);
   // Only his name is asked for. The rest is filled in, and can be changed.
-  const [who, setWho] = useState(() => ({ first: "", last: "", num: String(Math.floor(Math.random() * 55) + (sport === "nba" ? 0 : 1)), town: TOWNS[Math.floor(Math.random() * TOWNS.length)]! }));
+  const [who, setWho] = useState(() => newWho(sport));
   const [err, setErr] = useState<string | null>(null);
   const t = pos ? kit.engine.tables[pos] : undefined;
   const styles = useMemo(() => (t ? stylesOf(t) : []), [t]);
@@ -60,7 +57,6 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
       setErr(e instanceof Error ? e.message : "That didn't work. Try again.");
     }
   };
-  const from = kit.world.origins.find((o) => o.id === origin);
   return (
     <Page
       title={step === "style" && pos ? POS_LONG[pos] : TITLE[step]}
@@ -113,32 +109,8 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
       {step === "build" && t && build && <BuildScreen table={t} engine={kit.engine} sport={sport} build={build} who={preview} colors={COLORS} onBuild={setBuild} onDone={() => go("look")} doneLabel="Next: his look" />}
       {step === "look" && <LookEditor player={preview} colors={COLORS} gear={kit.world.gear} onLook={setLook} onGear={setGear} />}
       {step === "name" && t && build && (
-        <div className="grid gap-3.5">
-          <Figure player={preview} colors={COLORS} shot="body" className="cr-mk-name-man" />
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="First name" value={who.first} max={14} onChange={(first) => setWho({ ...who, first })} />
-            <Field label="Last name" value={who.last} max={16} onChange={(last) => setWho({ ...who, last })} />
-          </div>
-          <div className="grid grid-cols-[1fr_6.5rem] gap-3">
-            <Field label="Hometown" value={who.town} max={24} onChange={(town) => setWho({ ...who, town })} />
-            <Field label="Number" value={who.num} max={2} number onChange={(num) => setWho({ ...who, num: num.replace(/\D/g, "") })} />
-          </div>
-          <Chips label="Where he comes from" value={origin} options={kit.world.origins.map((o) => ({ v: o.id, label: o.name }))} onPick={setOrigin} />
-          <p className="px-1 text-[14px] leading-snug text-muted-foreground">{from?.note}</p>
-          <p className="px-1 text-[14px] leading-snug text-muted-foreground">
-            {t.archetype(build).name}, {feet(build.body.ht)}, {build.body.wt} lb. He starts around {t.overall(t.start(build, 17))} overall and grows to {t.overall(build.ceil)}. What's past {BUILDER_TOP} he earns.
-          </p>
-        </div>
+        <NameStep kit={kit} table={t} build={build} preview={preview} colors={COLORS} who={who} onWho={setWho} origin={origin} onOrigin={setOrigin} />
       )}
     </Page>
-  );
-}
-
-function Field({ label, value, max, number, onChange }: { label: string; value: string; max: number; number?: boolean; onChange: (v: string) => void }) {
-  return (
-    <label className="block">
-      <span className="rx-set-h">{label}</span>
-      <input value={value} maxLength={max} inputMode={number ? "numeric" : "text"} autoComplete="off" autoCorrect="off" autoCapitalize="words" onChange={(e) => onChange(e.target.value)} className="cr-input" />
-    </label>
   );
 }

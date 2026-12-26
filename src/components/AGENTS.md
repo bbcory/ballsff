@@ -190,3 +190,6 @@
 ### Ability emblems (Dec 25, 2026)
 - `career/takeover.tsx` draws every ability: badge shape and color = the slice of the pie, icon = which one; solid = takeover, outlined = always on. The same drawing is the menu emblem, the in-game meter (`TakeoverMeter`), the call when it switches on (`TakeoverCall`) and the picture on the ground (`groundArt`, passed to the games as `under`; the games never import from career).
 - Icons are lucide outlines copied into `career/glyphs.ts` by `node scripts/career-glyphs.mjs`. New ability: add its icon name in `slices.ts`, run that, and `pie.test.ts` checks that nobody at the position has it already.
+
+### Career box scores (Dec 25, 2026)
+- `career/box-score.tsx`: `BoxPage` (one game, both teams), `SquadPage` (a past season's team), `StatTables` (the tables). Opened from the after-game screen, from a finished game in Season, from Season's "Stats" pill and from Legacy's "Your teams". Tables come from `boxTables(sport, lines)`, so basketball needs no new screen. Small-number columns are narrow on purpose (`SLIM`) so a name fits beside seven of them at 390 wide.

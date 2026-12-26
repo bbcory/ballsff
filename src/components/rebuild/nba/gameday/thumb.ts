@@ -97,7 +97,7 @@ export function moveFor(w: Exclude<Swipe, "tap">, s: HoopSim, me: Ent): Extract<
 }
 /** A small SCREEN button: with the ball, a teammate near enough to come and set one; without it (career), he goes and sets it. */
 export function canScreen(s: HoopSim, me: Ent, role: Role): boolean {
-  if (s.phase !== "live" || me.side !== 0) return false;
+  if (s.phase !== "live" || me.side !== 0 || s.park?.check) return false;
   if (role === "off") return s.ball.state === "held" && Math.hypot(me.x - CT.rimX, me.y - CT.rimY) < 36;
   if (role !== "ball" || s.ball.state !== "held" || s.ball.holder !== me.i || me.act !== "idle" || s.play === "pnr") return false;
   const rim = Math.hypot(me.x - CT.rimX, me.y - CT.rimY);

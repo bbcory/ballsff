@@ -11,7 +11,31 @@ import * as THREE from "three";
 import { CT } from "@/lib/rebuild/nba/play/court";
 import { halfPaint, layGround, lines } from "./ground";
 import { Hoops } from "./hoop";
-import { at, Baker, canvas, chunk, col, cones, css, dots, dress, finish, Mass, mixed, People, roll, Sheet, sky, solid, speed, star, TAU, word, type Lamp, type Person } from "./kit";
+import {
+  at,
+  Baker,
+  canvas,
+  chunk,
+  col,
+  cones,
+  css,
+  dots,
+  dress,
+  finish,
+  Mass,
+  mixed,
+  People,
+  roll,
+  Sheet,
+  sky,
+  solid,
+  speed,
+  star,
+  TAU,
+  word,
+  type Lamp,
+  type Person,
+} from "./kit";
 import { Spot, type Made, type PlaceCtx } from "./spot";
 
 /** The fence: this far from the middle across, and this far past each baseline. */
@@ -29,7 +53,14 @@ const NIGHT = col("#0f1030");
 const HAZE = col("#2a1f52");
 const WARM = col("#ffd9a0");
 
-export const FINISH = finish({ cool: "-0.012, -0.004, 0.04", warm: "0.022, 0.008, -0.016", edge: "0.16, 0.12, 0.34", edgeK: 0.85, sat: 1.14, punch: 0.36 });
+export const FINISH = finish({
+  cool: "-0.012, -0.004, 0.04",
+  warm: "0.022, 0.008, -0.016",
+  edge: "0.16, 0.12, 0.34",
+  edgeK: 0.85,
+  sat: 1.14,
+  punch: 0.36,
+});
 
 /** What one boss's corner of the city has that another's doesn't. */
 export interface Corner {
@@ -61,7 +92,12 @@ export function cornerOf(name: string): Corner {
 const AW = 2048;
 const AH = 1024;
 /** A part of the sheet as a mesh wants it. */
-const part = (x: number, y: number, w: number, h: number): [number, number, number, number] => [(x + 2) / AW, 1 - (y + h - 2) / AH, (x + w - 2) / AW, 1 - (y + 2) / AH];
+const part = (x: number, y: number, w: number, h: number): [number, number, number, number] => [
+  (x + 2) / AW,
+  1 - (y + h - 2) / AH,
+  (x + w - 2) / AW,
+  1 - (y + 2) / AH,
+];
 const A = {
   face: (i: number) => part(i * 512, 0, 512, 320),
   shop: (i: number) => part(i * 512, 320, 512, 224),
@@ -81,7 +117,15 @@ export const SHOPS_ALL: { name: string; ink: string; wall: string; awn: string; 
 ];
 
 /** Lit letters: a soft glow of the color, then the tube itself nearly white. */
-function neon(c: CanvasRenderingContext2D, text: string, x: number, y: number, h: number, ink: string, max: number) {
+function neon(
+  c: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  h: number,
+  ink: string,
+  max: number,
+) {
   c.save();
   c.shadowColor = ink;
   c.shadowBlur = h * 0.7;
@@ -126,7 +170,12 @@ function paintSheet(ctx: PlaceCtx, cn: Corner): HTMLCanvasElement {
         c.fillRect(x - 5, y - 5, w + 10, 54);
         if (lit) {
           const tone = rnd();
-          const a = tone < 0.6 ? ["#ffd58a", "#e08a3a"] : tone < 0.85 ? ["#9fd8ff", "#3f78c0"] : ["#ffa0c8", "#b04a90"];
+          const a =
+            tone < 0.6
+              ? ["#ffd58a", "#e08a3a"]
+              : tone < 0.85
+                ? ["#9fd8ff", "#3f78c0"]
+                : ["#ffa0c8", "#b04a90"];
           const wg = c.createLinearGradient(0, y, 0, y + 44);
           wg.addColorStop(0, a[0]!);
           wg.addColorStop(1, a[1]!);
@@ -186,7 +235,9 @@ function paintSheet(ctx: PlaceCtx, cn: Corner): HTMLCanvasElement {
     c.fillStyle = "rgba(60,26,40,0.62)";
     if (sh.in === 0) {
       // Shelves of things.
-      for (let r = 0; r < 3; r++) for (let j = 0; j < 12; j++) c.fillRect(wx + 8 + j * 26, wy + 16 + r * 30 + (rnd() < 0.5 ? 4 : 0), 18, 20);
+      for (let r = 0; r < 3; r++)
+        for (let j = 0; j < 12; j++)
+          c.fillRect(wx + 8 + j * 26, wy + 16 + r * 30 + (rnd() < 0.5 ? 4 : 0), 18, 20);
     } else if (sh.in === 1) {
       // Round doors of the machines.
       for (let j = 0; j < 5; j++) {
@@ -211,7 +262,8 @@ function paintSheet(ctx: PlaceCtx, cn: Corner): HTMLCanvasElement {
       }
     } else {
       // Squares in rows: sleeves on a wall.
-      for (let r = 0; r < 2; r++) for (let j = 0; j < 7; j++) c.fillRect(wx + 10 + j * 44, wy + 10 + r * 44, 36, 36);
+      for (let r = 0; r < 2; r++)
+        for (let j = 0; j < 7; j++) c.fillRect(wx + 10 + j * 44, wy + 10 + r * 44, 36, 36);
     }
     c.fillStyle = "rgba(20,14,44,0.9)";
     for (const x of [wx - 5, wx + 104, wx + 212, wx + 318]) c.fillRect(x, wy - 4, 6, 108);
@@ -257,7 +309,12 @@ function paintSheet(ctx: PlaceCtx, cn: Corner): HTMLCanvasElement {
     c.fill();
     star(c, -250, -78, 30, css(k.letter));
     star(c, 250, -78, 30, css(k.letter));
-    word(c, kit.ab.toUpperCase(), 0, -6, 150, css(k.letter), { max: 420, out: "#120f33", outW: 0.22, drop: "#120f33" });
+    word(c, kit.ab.toUpperCase(), 0, -6, 150, css(k.letter), {
+      max: 420,
+      out: "#120f33",
+      outW: 0.22,
+      drop: "#120f33",
+    });
     word(c, kit.name.toUpperCase(), 0, 104, 44, "#ffffff", { max: 600, out: "#120f33", outW: 0.3 });
     c.restore();
   }
@@ -276,7 +333,8 @@ function paintSheet(ctx: PlaceCtx, cn: Corner): HTMLCanvasElement {
       c.fillStyle = inks[i % 4]!;
       c.globalAlpha = 0.85;
       c.beginPath();
-      if (i % 3 === 0) c.arc(x0 + 40 + i * 58, y0 + 60 + ((i * 53) % 150), 34 + (i % 4) * 9, 0, TAU);
+      if (i % 3 === 0)
+        c.arc(x0 + 40 + i * 58, y0 + 60 + ((i * 53) % 150), 34 + (i % 4) * 9, 0, TAU);
       else if (i % 3 === 1) c.rect(x0 + 20 + i * 52, y0 + 30 + ((i * 71) % 170), 70, 22);
       else {
         c.moveTo(x0 + 30 + i * 55, y0 + 240);
@@ -287,8 +345,19 @@ function paintSheet(ctx: PlaceCtx, cn: Corner): HTMLCanvasElement {
     }
     c.globalAlpha = 1;
     const [a, b] = cn.slogan.split(/ (?=[^ ]+$)/) as [string, string?];
-    word(c, a, x0 + 256, y0 + 110, 78, "#ffffff", { max: 470, out: "#120f33", outW: 0.26, drop: "#120f33" });
-    if (b) word(c, b, x0 + 256, y0 + 200, 96, css(cn.neon), { max: 470, out: "#120f33", outW: 0.24, drop: "#120f33" });
+    word(c, a, x0 + 256, y0 + 110, 78, "#ffffff", {
+      max: 470,
+      out: "#120f33",
+      outW: 0.26,
+      drop: "#120f33",
+    });
+    if (b)
+      word(c, b, x0 + 256, y0 + 200, 96, css(cn.neon), {
+        max: 470,
+        out: "#120f33",
+        outW: 0.24,
+        drop: "#120f33",
+      });
     c.restore();
   }
   // Their banner on the fence, and on the roof.
@@ -305,7 +374,12 @@ function paintSheet(ctx: PlaceCtx, cn: Corner): HTMLCanvasElement {
     c.lineWidth = 10;
     c.strokeRect(x0 + 14, y0 + 14, 740, 260);
     word(c, kit.city.toUpperCase(), x0 + 384, y0 + 78, 60, css(k.letter), { max: 640 });
-    word(c, kit.name.toUpperCase(), x0 + 384, y0 + 176, 128, "#ffffff", { max: 680, out: "#120f33", outW: 0.2, drop: "#120f33" });
+    word(c, kit.name.toUpperCase(), x0 + 384, y0 + 176, 128, "#ffffff", {
+      max: 680,
+      out: "#120f33",
+      outW: 0.2,
+      drop: "#120f33",
+    });
     star(c, x0 + 70, y0 + 78, 26, css(k.letter));
     star(c, x0 + 698, y0 + 78, 26, css(k.letter));
   }
@@ -408,7 +482,10 @@ function paintHalf(ctx: PlaceCtx): HTMLCanvasElement {
   c.rect(px(L0), py(0), (L1 - L0) * PX, CT.ftY * PX);
   c.clip();
   c.globalAlpha = 0.16;
-  word(c, kit.ab.toUpperCase(), px(CT.rimX), py(13.4), 5.4 * PX, "#ffffff", { max: 14.5 * PX, lean: 0 });
+  word(c, kit.ab.toUpperCase(), px(CT.rimX), py(13.4), 5.4 * PX, "#ffffff", {
+    max: 14.5 * PX,
+    lean: 0,
+  });
   c.restore();
 
   // Where years of feet have taken the paint down: lighter, soft-edged, under the basket and at the line.
@@ -442,11 +519,26 @@ function paintHalf(ctx: PlaceCtx): HTMLCanvasElement {
     // (Scuffs: short strokes of the color underneath, straight across a line.)
     const side = Math.floor(rnd() * 4);
     const t = rnd();
-    const [x, y] = side === 0 ? [0, t * 47] : side === 1 ? [50, t * 47] : side === 2 ? [t * 50, 0] : [L0 + (L1 - L0) * Math.round(t), t * 19];
+    const [x, y] =
+      side === 0
+        ? [0, t * 47]
+        : side === 1
+          ? [50, t * 47]
+          : side === 2
+            ? [t * 50, 0]
+            : [L0 + (L1 - L0) * Math.round(t), t * 19];
     c.fillStyle = side === 3 ? css(mixed(k.lane, NIGHT, 0.1)) : "#39408a";
     c.globalAlpha = 0.7;
     c.beginPath();
-    c.ellipse(px(x), py(y), (0.25 + rnd() * 0.3) * PX, (0.5 + rnd() * 1.1) * PX, side < 2 ? 0 : Math.PI / 2, 0, TAU);
+    c.ellipse(
+      px(x),
+      py(y),
+      (0.25 + rnd() * 0.3) * PX,
+      (0.5 + rnd() * 1.1) * PX,
+      side < 2 ? 0 : Math.PI / 2,
+      0,
+      TAU,
+    );
     c.fill();
   }
   c.globalAlpha = 1;
@@ -479,7 +571,8 @@ function paintHalf(ctx: PlaceCtx): HTMLCanvasElement {
       c.moveTo(px(x), py(y));
       c.lineTo(px(nx), py(ny));
       c.stroke();
-      if (fork && rnd() < 0.09) crack(nx, ny, nd + (rnd() < 0.5 ? 0.9 : -0.9), 2 + rnd() * 4, w * 0.7, false);
+      if (fork && rnd() < 0.09)
+        crack(nx, ny, nd + (rnd() < 0.5 ? 0.9 : -0.9), 2 + rnd() * 4, w * 0.7, false);
       dir = dir * 0.8 + nd * 0.2;
       [x, y] = [nx, ny];
     }
@@ -535,8 +628,16 @@ function paintHalf(ctx: PlaceCtx): HTMLCanvasElement {
 
   // Their name sprayed through a stencil on the blacktop behind the baseline, either side of the post.
   c.globalAlpha = 0.9;
-  word(c, kit.city.toUpperCase(), px(CT.rimX - 15.8), py(-4.4), 3.1 * PX, css(k.letter), { max: 16 * PX, out: "#15122c", outW: 0.18 });
-  word(c, kit.name.toUpperCase(), px(CT.rimX + 15.8), py(-4.4), 3.1 * PX, css(k.letter), { max: 16 * PX, out: "#15122c", outW: 0.18 });
+  word(c, kit.city.toUpperCase(), px(CT.rimX - 15.8), py(-4.4), 3.1 * PX, css(k.letter), {
+    max: 16 * PX,
+    out: "#15122c",
+    outW: 0.18,
+  });
+  word(c, kit.name.toUpperCase(), px(CT.rimX + 15.8), py(-4.4), 3.1 * PX, css(k.letter), {
+    max: 16 * PX,
+    out: "#15122c",
+    outW: 0.18,
+  });
   c.globalAlpha = 1;
 
   // Rain earlier: puddles are written into the paint's see-through (ground.ts reads it as wet). Everything is a little damp.
@@ -676,13 +777,26 @@ class Cage extends Spot {
   private score = "";
   private pts: [number, number] = [0, 0];
   /** The fence when something big hits near it: how hard, and where. */
-  private shake = { uShake: { value: 0 }, uHit: { value: new THREE.Vector2(0, -FEN_Z) }, uT: this.u.t };
+  private shake = {
+    uShake: { value: 0 },
+    uHit: { value: new THREE.Vector2(0, -FEN_Z) },
+    uT: this.u.t,
+  };
   private slam = 0;
   private fire = 0;
   private boardMesh: THREE.Mesh | null = null;
   /** The basket answers a big one too (the chain net whips): set by whoever made the hoops. */
   onBig: ((end: number) => void) | null = null;
-  readonly ground = { uPlay: { value: new THREE.Vector2(0, 20) }, uBoss: { value: new THREE.Color() }, uNeon: { value: new THREE.Color() }, uLoud: { value: 0 }, uCourt: { value: 1 }, uFire: { value: 0 }, uT: this.u.t };
+  readonly ground = {
+    uArc: this.arcU,
+    uPlay: { value: new THREE.Vector2(0, 20) },
+    uBoss: { value: new THREE.Color() },
+    uNeon: { value: new THREE.Color() },
+    uLoud: { value: 0 },
+    uCourt: { value: 1 },
+    uFire: { value: 0 },
+    uT: this.u.t,
+  };
 
   constructor(private readonly ctx: PlaceCtx) {
     super();
@@ -696,17 +810,53 @@ class Cage extends Spot {
     for (const z of [-1, 1]) {
       const zz = (d: number) => (z < 0 ? -d : CT.len + d);
       // The board and banner on the fence, the shops, the street lamps.
-      lamps.push({ at: [-20 * -z, 9, zz(FEN_Z + 2)], c: k.glow.clone().multiplyScalar(0.8), r: 13 });
+      lamps.push({
+        at: [-20 * -z, 9, zz(FEN_Z + 2)],
+        c: k.glow.clone().multiplyScalar(0.8),
+        r: 13,
+      });
       lamps.push({ at: [20 * -z, 9, zz(FEN_Z + 2)], c: k.glow.clone().multiplyScalar(0.5), r: 11 });
-      for (const x of [-95, -65, -35, 35, 65, 95]) lamps.push({ at: [x, 6, zz(SHOPS - 5)], c: col("#ffb060").multiplyScalar(0.9), r: 15 });
-      for (const x of [-52, 52]) lamps.push({ at: [x, 21, zz(CURB - 2)], c: col("#ff9a3c").multiplyScalar(1.3), r: 24 });
+      for (const x of [-95, -65, -35, 35, 65, 95])
+        lamps.push({ at: [x, 6, zz(SHOPS - 5)], c: col("#ffb060").multiplyScalar(0.9), r: 15 });
+      for (const x of [-52, 52])
+        lamps.push({ at: [x, 21, zz(CURB - 2)], c: col("#ff9a3c").multiplyScalar(1.3), r: 24 });
     }
-    this.bk = new Baker({ shade: col("#12122c"), top: col("#0c0c22"), lamps, haze: HAZE.clone().multiplyScalar(0.55), thick: 0.0042, clear: 75 });
+    this.bk = new Baker({
+      shade: col("#12122c"),
+      top: col("#0c0c22"),
+      lamps,
+      haze: HAZE.clone().multiplyScalar(0.55),
+      thick: 0.0042,
+      clear: 75,
+    });
     this.ground.uBoss.value.copy(k.glow).multiplyScalar(0.55);
     this.ground.uNeon.value.copy(this.cn.neon);
 
-    this.group.add(sky({ low: col("#47286a"), mid: col("#221b56"), high: col("#0a0a26"), orb: [-0.55, 0.42, -0.72], orbC: col("#cfd6ff").multiplyScalar(0.9), orbSize: 0.0016, stars: ctx.lite ? 0 : 0.8 }, this.keep));
-    layGround(this.group, paintHalf(ctx), this.keep, ctx.aniso, ctx.shine, this.ground, GROUND_HEAD, groundBody(ctx.lite), `park-cage-ground${ctx.lite ? "-lite" : ""}`);
+    this.group.add(
+      sky(
+        {
+          low: col("#47286a"),
+          mid: col("#221b56"),
+          high: col("#0a0a26"),
+          orb: [-0.55, 0.42, -0.72],
+          orbC: col("#cfd6ff").multiplyScalar(0.9),
+          orbSize: 0.0016,
+          stars: ctx.lite ? 0 : 0.8,
+        },
+        this.keep,
+      ),
+    );
+    layGround(
+      this.group,
+      paintHalf(ctx),
+      this.keep,
+      ctx.aniso,
+      ctx.shine,
+      this.ground,
+      GROUND_HEAD,
+      groundBody(ctx.lite),
+      `park-cage-ground${ctx.lite ? "-lite" : ""}`,
+    );
     this.city();
     this.fence();
     this.makeBoard();
@@ -734,8 +884,10 @@ class Cage extends Spot {
 
     for (const end of [0, 1]) {
       const E = end ? at(0, 0, CT.len, 0, Math.PI) : new THREE.Matrix4();
-      const M = (x: number, y: number, z: number, rx = 0, ry = 0) => E.clone().multiply(at(x, y, z, rx, ry));
-      const P = (x: number, y: number, z: number): [number, number, number] => (end ? [-x, y, CT.len - z] : [x, y, z]);
+      const M = (x: number, y: number, z: number, rx = 0, ry = 0) =>
+        E.clone().multiply(at(x, y, z, rx, ry));
+      const P = (x: number, y: number, z: number): [number, number, number] =>
+        end ? [-x, y, CT.len - z] : [x, y, z];
       const lit = (x: number, y: number, z: number, c = white, kk = 1) => {
         const [a, b, d] = P(x, y, z);
         return bk.at(c, a, b, d, 0, 0.2, end ? -1 : 1, kk);
@@ -744,7 +896,17 @@ class Cage extends Spot {
         const [a, , d] = P(x, 0, z);
         return bk.glow(white, a, d, kk);
       };
-      const box = (m: Mass, w: number, h: number, d: number, c: THREE.Color, x: number, y: number, z: number, o: { r?: number; ry?: number; rx?: number; glow?: boolean } = {}) =>
+      const box = (
+        m: Mass,
+        w: number,
+        h: number,
+        d: number,
+        c: THREE.Color,
+        x: number,
+        y: number,
+        z: number,
+        o: { r?: number; ry?: number; rx?: number; glow?: boolean } = {},
+      ) =>
         m.add(chunk(w, h, d, o.r ?? 0.1), o.glow ? c : bk.lit(c), M(x, y, z, o.rx ?? 0, o.ry ?? 0));
 
       // Shop fronts on both corners, upper floors over them, and the roofs.
@@ -758,14 +920,42 @@ class Cage extends Spot {
           const tall = 30 + ((n * 7 + end * 3) % 4) * 9;
           const face = A.face((n + end) % 4);
           // (Only as much of the wall's picture as the building is tall, measured down from its cornice.)
-          const cut: [number, number, number, number] = [face[0], face[3] - ((face[3] - face[1]) * Math.min(1, tall / 44)), face[2], face[3]];
+          const cut: [number, number, number, number] = [
+            face[0],
+            face[3] - (face[3] - face[1]) * Math.min(1, tall / 44),
+            face[2],
+            face[3],
+          ];
           const p0 = P(x0, 13, -SHOPS);
           const p1 = P(x0 + w, 13, -SHOPS);
-          pics.put(p0, p1, tall, cut, lit(x0 + w / 2, 14, -SHOPS, white, 1.6), lit(x0 + w / 2, 13 + tall, -SHOPS, white, 1.6));
+          pics.put(
+            p0,
+            p1,
+            tall,
+            cut,
+            lit(x0 + w / 2, 14, -SHOPS, white, 1.6),
+            lit(x0 + w / 2, 13 + tall, -SHOPS, white, 1.6),
+          );
           const shop = A.shop(blocks[(n + (side > 0 ? 2 : 0)) % 4]!);
-          pics.put(P(x0, 0, -SHOPS + 0.4), P(x0 + w, 0, -SHOPS + 0.4), 13, shop, hazed(x0 + w / 2, -SHOPS, 0.95));
+          pics.put(
+            P(x0, 0, -SHOPS + 0.4),
+            P(x0 + w, 0, -SHOPS + 0.4),
+            13,
+            shop,
+            hazed(x0 + w / 2, -SHOPS, 0.95),
+          );
           // The awning stands out from the wall.
-          box(hard, w - 1.4, 0.35, 3.2, col(SHOPS_ALL[cn.shops[blocks[(n + (side > 0 ? 2 : 0)) % 4]!]!]!.awn), x0 + w / 2, 8.4, -SHOPS + 1.9, { rx: -0.3 });
+          box(
+            hard,
+            w - 1.4,
+            0.35,
+            3.2,
+            col(SHOPS_ALL[cn.shops[blocks[(n + (side > 0 ? 2 : 0)) % 4]!]!]!.awn),
+            x0 + w / 2,
+            8.4,
+            -SHOPS + 1.9,
+            { rx: -0.3 },
+          );
           // Roof and the side that shows down the street.
           box(hard, w, 0.8, 40, col("#1c1a3a"), x0 + w / 2, 13 + tall + 0.4, -SHOPS - 20);
           if (i === 0) {
@@ -773,14 +963,38 @@ class Cage extends Spot {
             const ze = P(side * GAP, 0, -SHOPS - 40);
             const f2 = A.face((n + 1) % 4);
             const wallC = lit(side * (GAP - 2), 8, -SHOPS - 14, white, 1.1);
-            if ((side < 0) !== !!end) pics.put(zs, ze, 13 + tall, f2, wallC, wallC.clone().multiplyScalar(0.5));
+            if (side < 0 !== !!end)
+              pics.put(zs, ze, 13 + tall, f2, wallC, wallC.clone().multiplyScalar(0.5));
             else pics.put(ze, zs, 13 + tall, f2, wallC, wallC.clone().multiplyScalar(0.5));
           }
           // A water tank on one roof in three.
           if ((n + cn.over) % 3 === 0) {
-            hard.add(new THREE.CylinderGeometry(4.2, 4.2, 7, 10), bk.lit(col("#3a2f4a")), M(x0 + w * 0.6, 13 + tall + 9.5, -SHOPS - 12));
-            hard.add(new THREE.ConeGeometry(4.8, 2.6, 10), bk.lit(col("#2a2240")), M(x0 + w * 0.6, 13 + tall + 14.3, -SHOPS - 12));
-            for (const [dx, dz] of [[-3, -3], [3, -3], [-3, 3], [3, 3]] as const) box(hard, 0.5, 6, 0.5, col("#2a2240"), x0 + w * 0.6 + dx, 13 + tall + 3, -SHOPS - 12 + dz);
+            hard.add(
+              new THREE.CylinderGeometry(4.2, 4.2, 7, 10),
+              bk.lit(col("#3a2f4a")),
+              M(x0 + w * 0.6, 13 + tall + 9.5, -SHOPS - 12),
+            );
+            hard.add(
+              new THREE.ConeGeometry(4.8, 2.6, 10),
+              bk.lit(col("#2a2240")),
+              M(x0 + w * 0.6, 13 + tall + 14.3, -SHOPS - 12),
+            );
+            for (const [dx, dz] of [
+              [-3, -3],
+              [3, -3],
+              [-3, 3],
+              [3, 3],
+            ] as const)
+              box(
+                hard,
+                0.5,
+                6,
+                0.5,
+                col("#2a2240"),
+                x0 + w * 0.6 + dx,
+                13 + tall + 3,
+                -SHOPS - 12 + dz,
+              );
           }
           x += side * w;
           n++;
@@ -795,40 +1009,86 @@ class Cage extends Spot {
           const b = P(side * (GAP + 2 + (j % 2) * 3), 0, z0 - 60);
           const c0 = lit(side * GAP, 6, z0 - 30, white, 1.2);
           const f = A.face((j + (side > 0 ? 2 : 0)) % 4);
-          if ((side < 0) !== !!end) pics.put(a, b, tall, f, c0, c0.clone().multiplyScalar(0.6));
+          if (side < 0 !== !!end) pics.put(a, b, tall, f, c0, c0.clone().multiplyScalar(0.6));
           else pics.put(b, a, tall, f, c0, c0.clone().multiplyScalar(0.6));
           // Its end, facing us.
           const w0 = P(side * (GAP + 2 + (j % 2) * 3), 0, z0);
           const w1 = P(side * (GAP + 62), 0, z0);
-          pics.put(side < 0 ? w1 : w0, side < 0 ? w0 : w1, tall, A.face((j + 1) % 4), c0, c0.clone().multiplyScalar(0.55));
+          pics.put(
+            side < 0 ? w1 : w0,
+            side < 0 ? w0 : w1,
+            tall,
+            A.face((j + 1) % 4),
+            c0,
+            c0.clone().multiplyScalar(0.55),
+          );
         }
         [0, 1, 2].forEach((j) => {
           const z = -SHOPS - 18 - j * 46 - (side > 0 ? 20 : 0);
           const x0 = side * (GAP - 1.5 - 7);
           const s = A.sign((j + (side > 0 ? 1 : 0) + end) % 3);
-          hot.put(P(Math.min(x0, x0 + side * 7), 15 + j * 3, z), P(Math.max(x0, x0 + side * 7), 15 + j * 3, z), 5.2, s, hazed(x0, z, 1));
+          hot.put(
+            P(Math.min(x0, x0 + side * 7), 15 + j * 3, z),
+            P(Math.max(x0, x0 + side * 7), 15 + j * 3, z),
+            5.2,
+            s,
+            hazed(x0, z, 1),
+          );
         });
       }
       // The far town, a ring of roofs against the sky.
       for (let i = -6; i < 6; i++) {
         const a = P(i * 80, 0, -330 - Math.abs(i + 0.5) * 6);
         const b = P((i + 1) * 80, 0, -330 - Math.abs(i + 1.5) * 6);
-        pics.put(a, b, 62 + ((i * 7 + 70) % 3) * 14, A.skyline((i + 8) % 4), col("#ffffff").multiplyScalar(0.8));
+        pics.put(
+          a,
+          b,
+          62 + ((i * 7 + 70) % 3) * 14,
+          A.skyline((i + 8) % 4),
+          col("#ffffff").multiplyScalar(0.8),
+        );
       }
 
       // The boss's mural on the corner across the street, washed by two lamps, and their sign on a roof.
       const mx = end ? 26 : -76;
-      pics.put(P(mx, 14.5, -SHOPS + 0.5), P(mx + 50, 14.5, -SHOPS + 0.5), 18.75, A.mural, lit(mx + 25, 30, -SHOPS, white, 2.2), lit(mx + 25, 30, -SHOPS, white, 1.7));
+      pics.put(
+        P(mx, 14.5, -SHOPS + 0.5),
+        P(mx + 50, 14.5, -SHOPS + 0.5),
+        18.75,
+        A.mural,
+        lit(mx + 25, 30, -SHOPS, white, 2.2),
+        lit(mx + 25, 30, -SHOPS, white, 1.7),
+      );
       const wx = end ? -62 : 28;
-      pics.put(P(wx, 14.5, -SHOPS + 0.5), P(wx + 30, 14.5, -SHOPS + 0.5), 16.9, A.wall, lit(wx + 15, 30, -SHOPS, white, 2.1), lit(wx + 15, 30, -SHOPS, white, 1.6));
+      pics.put(
+        P(wx, 14.5, -SHOPS + 0.5),
+        P(wx + 30, 14.5, -SHOPS + 0.5),
+        16.9,
+        A.wall,
+        lit(wx + 15, 30, -SHOPS, white, 2.1),
+        lit(wx + 15, 30, -SHOPS, white, 1.6),
+      );
       if (cn.over >= 1) {
         const bx = end ? -86 : 30;
-        hot.put(P(bx, 62, -SHOPS - 6), P(bx + 52, 62, -SHOPS - 6), 19.5, A.bill, hazed(bx, -SHOPS, 0.85));
-        for (const dx of [6, 46]) box(hard, 0.8, 14, 0.8, col("#232044"), bx + dx, 55, -SHOPS - 6.6);
+        hot.put(
+          P(bx, 62, -SHOPS - 6),
+          P(bx + 52, 62, -SHOPS - 6),
+          19.5,
+          A.bill,
+          hazed(bx, -SHOPS, 0.85),
+        );
+        for (const dx of [6, 46])
+          box(hard, 0.8, 14, 0.8, col("#232044"), bx + dx, 55, -SHOPS - 6.6);
       }
       // Their banner hangs on the fence, left of the basket (a phone has the score up in that corner, and a banner needn't
       // be read); the board (its own picture) is on the right, where it is in the clear.
-      pics.put(P(-27.5, 6.4, -FEN_Z + 0.25), P(-11.5, 6.4, -FEN_Z + 0.25), 5.2, A.bill, lit(-19, 9, -FEN_Z + 1, white, 1.5));
+      pics.put(
+        P(-27.5, 6.4, -FEN_Z + 0.25),
+        P(-11.5, 6.4, -FEN_Z + 0.25),
+        5.2,
+        A.bill,
+        lit(-19, 9, -FEN_Z + 1, white, 1.5),
+      );
 
       // The curb and the far pavement are paint on the ground; what stands on them is here. Street lamps first.
       for (const x of [-52, 52]) {
@@ -840,32 +1100,112 @@ class Cage extends Spot {
       box(hard, 6.2, 3.2, 3.2, col("#c8c2b8"), 17, 2.4, -17, { r: 0.4 });
       box(hard, 7.4, 0.3, 4.4, k.main, 17, 6.8, -17, { rx: 0.06 });
       for (const dx of [-3.2, 3.2]) box(hard, 0.22, 3, 0.22, steel, 17 + dx, 5.4, -15.4);
-      hard.add(new THREE.CylinderGeometry(0.7, 0.7, 0.5, 8).rotateX(Math.PI / 2), bk.lit(col("#22223a")), M(15, 0.8, -15.4));
-      hard.add(new THREE.CylinderGeometry(0.7, 0.7, 0.5, 8).rotateX(Math.PI / 2), bk.lit(col("#22223a")), M(19, 0.8, -15.4));
+      hard.add(
+        new THREE.CylinderGeometry(0.7, 0.7, 0.5, 8).rotateX(Math.PI / 2),
+        bk.lit(col("#22223a")),
+        M(15, 0.8, -15.4),
+      );
+      hard.add(
+        new THREE.CylinderGeometry(0.7, 0.7, 0.5, 8).rotateX(Math.PI / 2),
+        bk.lit(col("#22223a")),
+        M(19, 0.8, -15.4),
+      );
       box(lamp, 1.1, 0.9, 1.1, col("#ffd28a"), 17, 5.9, -16.2, { glow: true, r: 0.3 });
-      hard.add(new THREE.CylinderGeometry(0.55, 0.7, 2.2, 8), bk.lit(col("#c2452f")), M(-8, 1.1, -CURB + 2.5));
-      hard.add(new THREE.SphereGeometry(0.62, 8, 5), bk.lit(col("#c2452f")), M(-8, 2.3, -CURB + 2.5));
-      hard.add(new THREE.CylinderGeometry(1.25, 1.05, 3.4, 10), bk.lit(col("#3c4a66")), M(-33, 1.7, -14));
+      hard.add(
+        new THREE.CylinderGeometry(0.55, 0.7, 2.2, 8),
+        bk.lit(col("#c2452f")),
+        M(-8, 1.1, -CURB + 2.5),
+      );
+      hard.add(
+        new THREE.SphereGeometry(0.62, 8, 5),
+        bk.lit(col("#c2452f")),
+        M(-8, 2.3, -CURB + 2.5),
+      );
+      hard.add(
+        new THREE.CylinderGeometry(1.25, 1.05, 3.4, 10),
+        bk.lit(col("#3c4a66")),
+        M(-33, 1.7, -14),
+      );
       box(hard, 2.4, 2, 2.4, col("#7a5a3a"), 31, 1, -14.5, { ry: 0.3 });
       box(hard, 2.2, 1.8, 2.2, col("#6a4c32"), 31.4, 2.9, -14.3, { ry: -0.2 });
 
       // Parked along the near curb: a van, a hatchback, a pickup. Rounded, fat, tail lights on.
       const car = (x: number, z: number, paint: string, kind: 0 | 1 | 2, ry = 0) => {
         const C = M(x, 0, z, 0, ry);
-        const put = (m: Mass, g: THREE.BufferGeometry, c: THREE.Color, px: number, py: number, pz: number, glow = false) => m.add(g, glow ? c : bk.lit(c), C.clone().multiply(at(px, py, pz)));
+        const put = (
+          m: Mass,
+          g: THREE.BufferGeometry,
+          c: THREE.Color,
+          px: number,
+          py: number,
+          pz: number,
+          glow = false,
+        ) => m.add(g, glow ? c : bk.lit(c), C.clone().multiply(at(px, py, pz)));
         const body = col(paint);
         const dark = col("#141428");
         const glass = col("#2a3a6a");
-        const [len, low, top, cabL, cabX] = kind === 0 ? [17, 3.4, 3.2, 12.5, 1.6] : kind === 1 ? [13.5, 2.5, 2.1, 7.2, 0.6] : [17.5, 2.7, 2.3, 5.6, -2.4];
+        const [len, low, top, cabL, cabX] =
+          kind === 0
+            ? [17, 3.4, 3.2, 12.5, 1.6]
+            : kind === 1
+              ? [13.5, 2.5, 2.1, 7.2, 0.6]
+              : [17.5, 2.7, 2.3, 5.6, -2.4];
         put(hard, chunk(len, low, 6.4, 0.7), body, 0, 1 + low / 2, 0);
-        put(hard, chunk(cabL, top, 5.9, 0.75), mixed(body, white, 0.06), cabX, 1 + low + top / 2 - 0.1, 0);
+        put(
+          hard,
+          chunk(cabL, top, 5.9, 0.75),
+          mixed(body, white, 0.06),
+          cabX,
+          1 + low + top / 2 - 0.1,
+          0,
+        );
         // Windows down both sides and both ends.
-        for (const s of [-1, 1]) put(hard, chunk(cabL - 1.6, top - 0.9, 0.1, 0.4), glass, cabX, 1 + low + top / 2, s * 2.98);
-        put(hard, chunk(0.1, top - 0.9, 5, 0.3), glass, cabX + cabL / 2 - 0.25, 1 + low + top / 2, 0);
-        put(hard, chunk(0.1, top - 0.9, 5, 0.3), glass, cabX - cabL / 2 + 0.25, 1 + low + top / 2, 0);
-        for (const wx of [-len / 2 + 3, len / 2 - 3]) for (const s of [-1, 1]) put(hard, new THREE.CylinderGeometry(1.35, 1.35, 0.9, 12).rotateX(Math.PI / 2), dark, wx, 1.35, s * 2.9);
+        for (const s of [-1, 1])
+          put(
+            hard,
+            chunk(cabL - 1.6, top - 0.9, 0.1, 0.4),
+            glass,
+            cabX,
+            1 + low + top / 2,
+            s * 2.98,
+          );
+        put(
+          hard,
+          chunk(0.1, top - 0.9, 5, 0.3),
+          glass,
+          cabX + cabL / 2 - 0.25,
+          1 + low + top / 2,
+          0,
+        );
+        put(
+          hard,
+          chunk(0.1, top - 0.9, 5, 0.3),
+          glass,
+          cabX - cabL / 2 + 0.25,
+          1 + low + top / 2,
+          0,
+        );
+        for (const wx of [-len / 2 + 3, len / 2 - 3])
+          for (const s of [-1, 1])
+            put(
+              hard,
+              new THREE.CylinderGeometry(1.35, 1.35, 0.9, 12).rotateX(Math.PI / 2),
+              dark,
+              wx,
+              1.35,
+              s * 2.9,
+            );
         put(hard, chunk(len + 0.5, 0.6, 6.6, 0.25), dark, 0, 1.15, 0);
-        for (const s of [-1, 1]) put(lamp, chunk(0.16, 0.5, 1.2, 0.15), col("#ff3a30"), -len / 2 - 0.05, 1 + low * 0.7, s * 2.4, true);
+        for (const s of [-1, 1])
+          put(
+            lamp,
+            chunk(0.16, 0.5, 1.2, 0.15),
+            col("#ff3a30"),
+            -len / 2 - 0.05,
+            1 + low * 0.7,
+            s * 2.4,
+            true,
+          );
       };
       const colors = end ? ["#b8452f", "#3a6a8a", "#d8d2c2"] : ["#d8d2c2", "#b23a48", "#2f6f6a"];
       car(-27, -CURB - 4.2, colors[0]!, 0);
@@ -879,7 +1219,8 @@ class Cage extends Spot {
       if (cn.over !== 1) {
         for (let x = -150; x <= 150; x += 50) {
           if (Math.abs(x) < 20) continue;
-          for (const z of [-CURB - 1.5, -FAR + 1.5]) box(hard, 1.5, 24, 1.5, col("#2c3050"), x, 12, z, { r: 0.3 });
+          for (const z of [-CURB - 1.5, -FAR + 1.5])
+            box(hard, 1.5, 24, 1.5, col("#2c3050"), x, 12, z, { r: 0.3 });
           box(hard, 1.5, 2, FAR - CURB - 3, col("#2c3050"), x, 23, -(CURB + FAR) / 2);
         }
         for (const z of [-CURB - 4, -FAR + 4]) box(hard, 320, 2.6, 1.2, col("#32365a"), 0, 25, z);
@@ -889,24 +1230,39 @@ class Cage extends Spot {
       // The floodlight poles, with their heads.
       for (const s of [-1, 1]) {
         box(hard, 0.9, 34, 0.9, steel, s * FEN_X, 17, -FEN_Z, { r: 0.2 });
-        box(hard, 5, 2.2, 1, col("#2a2d48"), s * (FEN_X - 1), 33.8, -FEN_Z + 0.8, { rx: 0.6, ry: -s * 0.5 });
-        box(lamp, 4.4, 1.6, 0.3, col("#fff2d6"), s * (FEN_X - 1.2), 33.6, -FEN_Z + 1.3, { rx: 0.6, ry: -s * 0.5, glow: true });
+        box(hard, 5, 2.2, 1, col("#2a2d48"), s * (FEN_X - 1), 33.8, -FEN_Z + 0.8, {
+          rx: 0.6,
+          ry: -s * 0.5,
+        });
+        box(lamp, 4.4, 1.6, 0.3, col("#fff2d6"), s * (FEN_X - 1.2), 33.6, -FEN_Z + 1.3, {
+          rx: 0.6,
+          ry: -s * 0.5,
+          glow: true,
+        });
       }
     }
 
     // Fence posts and rails all the way round, the bleachers on the left, two benches on the right.
-    const post = (x: number, z: number) => hard.add(chunk(0.38, FEN_H, 0.38, 0.08), bk.lit(steel), at(x, FEN_H / 2, z));
+    const post = (x: number, z: number) =>
+      hard.add(chunk(0.38, FEN_H, 0.38, 0.08), bk.lit(steel), at(x, FEN_H / 2, z));
     for (let x = -FEN_X; x <= FEN_X; x += 12) for (const z of [-FEN_Z, CT.len + FEN_Z]) post(x, z);
-    for (let z = -FEN_Z + 11.4; z < CT.len + FEN_Z; z += 11.4) for (const x of [-FEN_X, FEN_X]) post(x, z);
+    for (let z = -FEN_Z + 11.4; z < CT.len + FEN_Z; z += 11.4)
+      for (const x of [-FEN_X, FEN_X]) post(x, z);
     for (const y of [FEN_H, 0.5]) {
-      for (const z of [-FEN_Z, CT.len + FEN_Z]) hard.add(chunk(FEN_X * 2, 0.3, 0.3, 0.08), bk.lit(steel), at(0, y, z));
-      for (const x of [-FEN_X, FEN_X]) hard.add(chunk(0.3, 0.3, CT.len + FEN_Z * 2, 0.08), bk.lit(steel), at(x, y, CT.half));
+      for (const z of [-FEN_Z, CT.len + FEN_Z])
+        hard.add(chunk(FEN_X * 2, 0.3, 0.3, 0.08), bk.lit(steel), at(0, y, z));
+      for (const x of [-FEN_X, FEN_X])
+        hard.add(chunk(0.3, 0.3, CT.len + FEN_Z * 2, 0.08), bk.lit(steel), at(x, y, CT.half));
     }
     const alu = col("#aab0c8");
     for (let r = 0; r < 3; r++) {
       const x = -30.3 - r * 2.1;
       hard.add(chunk(1.15, 0.2, 62, 0.06), bk.lit(alu), at(x, 1.45 + r * 1.25, CT.half));
-      hard.add(chunk(1, 0.14, 62, 0.05), bk.lit(mixed(alu, NIGHT, 0.4)), at(x + 1.05, 0.1 + r * 1.25, CT.half));
+      hard.add(
+        chunk(1, 0.14, 62, 0.05),
+        bk.lit(mixed(alu, NIGHT, 0.4)),
+        at(x + 1.05, 0.1 + r * 1.25, CT.half),
+      );
     }
     for (let z = 17; z <= 77; z += 10) {
       hard.add(chunk(6.4, 0.2, 0.2, 0.05), bk.lit(steel), at(-32.4, 2.2, z, 0, 0, -0.55));
@@ -915,10 +1271,15 @@ class Cage extends Spot {
     for (const z of [30, 64]) {
       hard.add(chunk(1.3, 0.2, 13, 0.06), bk.lit(col("#7a5a3a")), at(31.6, 1.5, z));
       hard.add(chunk(0.2, 1.3, 13, 0.06), bk.lit(col("#7a5a3a")), at(32.3, 2.4, z));
-      for (const dz of [-5.6, 5.6]) hard.add(chunk(1.2, 1.5, 0.3, 0.06), bk.lit(steel), at(31.7, 0.75, z + dz));
+      for (const dz of [-5.6, 5.6])
+        hard.add(chunk(1.2, 1.5, 0.3, 0.06), bk.lit(steel), at(31.7, 0.75, z + dz));
     }
     // A cooler between the benches, and a rack of balls.
-    hard.add(new THREE.CylinderGeometry(0.9, 0.9, 2.2, 10), bk.lit(col("#e07a2a")), at(31.8, 2.3, CT.half));
+    hard.add(
+      new THREE.CylinderGeometry(0.9, 0.9, 2.2, 10),
+      bk.lit(col("#e07a2a")),
+      at(31.8, 2.3, CT.half),
+    );
     hard.add(chunk(1.6, 1.2, 1.6, 0.1), bk.lit(steel), at(31.8, 0.6, CT.half));
 
     // Side streets: a long wall either side, far enough to be a shape.
@@ -931,7 +1292,14 @@ class Cage extends Spot {
         const c0 = bk.at(white, s * 62, 8, z0 + 20, -s, 0.2, 0, 1.5);
         pics.put(a, b, tall, A.face((j + (s > 0 ? 1 : 3)) % 4), c0, c0.clone().multiplyScalar(0.6));
         const sh = A.shop((j + (s > 0 ? 0 : 2)) % 4);
-        if (j % 2 === 0) pics.put([s * 63.6, 0, s < 0 ? z0 + 35 : z0 + 5], [s * 63.6, 0, s < 0 ? z0 + 5 : z0 + 35], 13, sh, bk.glow(white, s * 64, z0 + 20, 0.9));
+        if (j % 2 === 0)
+          pics.put(
+            [s * 63.6, 0, s < 0 ? z0 + 35 : z0 + 5],
+            [s * 63.6, 0, s < 0 ? z0 + 5 : z0 + 35],
+            13,
+            sh,
+            bk.glow(white, s * 64, z0 + 20, 0.9),
+          );
       }
     }
 
@@ -941,9 +1309,27 @@ class Cage extends Spot {
     const t = this.keep(new THREE.CanvasTexture(paintSheet(ctx, cn)));
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = Math.min(4, ctx.aniso);
-    const pm = this.keep(new THREE.MeshBasicMaterial({ map: t, vertexColors: true, fog: false, alphaTest: 0.5, side: THREE.DoubleSide }));
+    const pm = this.keep(
+      new THREE.MeshBasicMaterial({
+        map: t,
+        vertexColors: true,
+        fog: false,
+        alphaTest: 0.5,
+        side: THREE.DoubleSide,
+      }),
+    );
     const m3 = new THREE.Mesh(this.keep(pics.build()), pm);
-    const hm = this.glowing(this.keep(new THREE.MeshBasicMaterial({ map: t, vertexColors: true, fog: false, side: THREE.DoubleSide })), 1.5);
+    const hm = this.glowing(
+      this.keep(
+        new THREE.MeshBasicMaterial({
+          map: t,
+          vertexColors: true,
+          fog: false,
+          side: THREE.DoubleSide,
+        }),
+      ),
+      1.5,
+    );
     const m4 = new THREE.Mesh(this.keep(hot.build()), hm);
     m3.frustumCulled = m4.frustumCulled = false;
     this.group.add(m1, m2, m3, m4);
@@ -977,28 +1363,57 @@ class Cage extends Spot {
     const s = new Sheet();
     const W = FEN_X * 2;
     const L = CT.len + FEN_Z * 2;
-    const tone = (x: number, z: number) => this.bk.at(col("#8a90b0"), x, 6, z, -Math.sign(x) * 0.5, 0.3, z < 47 ? 0.5 : -0.5, 1.6);
+    const tone = (x: number, z: number) =>
+      this.bk.at(col("#8a90b0"), x, 6, z, -Math.sign(x) * 0.5, 0.3, z < 47 ? 0.5 : -0.5, 1.6);
     const run = (a: [number, number, number], b: [number, number, number], len: number) => {
       // In pieces, so each takes the light where it stands.
       const n = Math.ceil(len / 6);
       for (let i = 0; i < n; i++) {
-        const p = (u: number): [number, number, number] => [a[0] + (b[0] - a[0]) * u, 0.5, a[2] + (b[2] - a[2]) * u];
+        const p = (u: number): [number, number, number] => [
+          a[0] + (b[0] - a[0]) * u,
+          0.5,
+          a[2] + (b[2] - a[2]) * u,
+        ];
         const [p0, p1] = [p(i / n), p((i + 1) / n)];
         const c0 = tone((p0[0] + p1[0]) / 2, (p0[2] + p1[2]) / 2);
         const H3 = (FEN_H - 0.5) / 3;
         for (let r = 0; r < 3; r++)
-          s.put([p0[0], 0.5 + r * H3, p0[2]], [p1[0], 0.5 + r * H3, p1[2]], H3, [(len * (i / n)) / 1.5, (r * H3) / 1.5, (len * ((i + 1) / n)) / 1.5, ((r + 1) * H3) / 1.5], c0.clone().multiplyScalar(0.8 + r * 0.067), c0.clone().multiplyScalar(0.867 + r * 0.067));
+          s.put(
+            [p0[0], 0.5 + r * H3, p0[2]],
+            [p1[0], 0.5 + r * H3, p1[2]],
+            H3,
+            [
+              (len * (i / n)) / 1.5,
+              (r * H3) / 1.5,
+              (len * ((i + 1) / n)) / 1.5,
+              ((r + 1) * H3) / 1.5,
+            ],
+            c0.clone().multiplyScalar(0.8 + r * 0.067),
+            c0.clone().multiplyScalar(0.867 + r * 0.067),
+          );
       }
     };
     run([-FEN_X, 0, -FEN_Z], [FEN_X, 0, -FEN_Z], W);
     run([FEN_X, 0, CT.len + FEN_Z], [-FEN_X, 0, CT.len + FEN_Z], W);
     run([-FEN_X, 0, CT.len + FEN_Z], [-FEN_X, 0, -FEN_Z], L);
     run([FEN_X, 0, -FEN_Z], [FEN_X, 0, CT.len + FEN_Z], L);
-    const m = this.keep(new THREE.MeshBasicMaterial({ map: t, vertexColors: true, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+    const m = this.keep(
+      new THREE.MeshBasicMaterial({
+        map: t,
+        vertexColors: true,
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+        side: THREE.DoubleSide,
+      }),
+    );
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, this.shake);
       sh.vertexShader = sh.vertexShader
-        .replace("#include <common>", "#include <common>\nvarying float vNear; uniform float uShake; uniform vec2 uHit; uniform float uT;")
+        .replace(
+          "#include <common>",
+          "#include <common>\nvarying float vNear; uniform float uShake; uniform vec2 uHit; uniform float uT;",
+        )
         .replace(
           "#include <begin_vertex>",
           `#include <begin_vertex>
@@ -1010,7 +1425,12 @@ class Cage extends Spot {
           }`,
         )
         .replace("#include <project_vertex>", "#include <project_vertex>\nvNear = -mvPosition.z;");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vNear;").replace("#include <opaque_fragment>", "diffuseColor.a *= smoothstep(14.0, 44.0, vNear);\n#include <opaque_fragment>");
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying float vNear;")
+        .replace(
+          "#include <opaque_fragment>",
+          "diffuseColor.a *= smoothstep(14.0, 44.0, vNear);\n#include <opaque_fragment>",
+        );
     };
     m.customProgramCacheKey = () => "park-cage-fence";
     const mesh = new THREE.Mesh(this.keep(s.build()), m);
@@ -1030,7 +1450,13 @@ class Cage extends Spot {
     const s = new Sheet();
     const one = col("#ffffff");
     s.put([11.5, 6.4, -FEN_Z + 0.3], [27.5, 6.4, -FEN_Z + 0.3], 5, [0, 0, 1, 1], one);
-    s.put([-11.5, 6.4, CT.len + FEN_Z - 0.3], [-27.5, 6.4, CT.len + FEN_Z - 0.3], 5, [0, 0, 1, 1], one);
+    s.put(
+      [-11.5, 6.4, CT.len + FEN_Z - 0.3],
+      [-27.5, 6.4, CT.len + FEN_Z - 0.3],
+      5,
+      [0, 0, 1, 1],
+      one,
+    );
     const mesh = (this.boardMesh = new THREE.Mesh(this.keep(s.build()), m));
     mesh.frustumCulled = false;
     // Its case, so it is a thing and not a picture.
@@ -1056,7 +1482,12 @@ class Cage extends Spot {
       c.fillStyle = g;
       c.fillRect(0, 0, 512, 160);
       speed(c, 0, 0, 512, 160, "rgba(255,255,255,0.14)", 60, 0.5);
-      word(c, this.call.text, 256, 80, 104, mine ? css(k.letter) : "#ffffff", { max: 470, out: ink, outW: 0.2, drop: ink });
+      word(c, this.call.text, 256, 80, 104, mine ? css(k.letter) : "#ffffff", {
+        max: 470,
+        out: ink,
+        outW: 0.2,
+        drop: ink,
+      });
     } else {
       c.fillStyle = ink;
       c.fillRect(0, 0, 512, 160);
@@ -1081,9 +1512,29 @@ class Cage extends Spot {
     const { ctx } = this;
     const rnd = roll(131);
     const all: Person[] = [];
-    const add = (x: number, y: number, z: number, turn: number, pose: 0 | 1 | 2, dim = 0.85, team = 0.16, far = false) => {
+    const add = (
+      x: number,
+      y: number,
+      z: number,
+      turn: number,
+      pose: 0 | 1 | 2,
+      dim = 0.85,
+      team = 0.16,
+      far = false,
+    ) => {
       const [shirt, legs] = dress(rnd, ctx.k.main, team, dim);
-      all.push({ x: x + (rnd() - 0.5) * 0.5, y, z: z + (rnd() - 0.5) * 0.5, turn: turn + (rnd() - 0.5) * 0.5, shirt, legs, k: 0.45 + rnd() * 0.55, pose, size: 0.88 + rnd() * 0.24, far });
+      all.push({
+        x: x + (rnd() - 0.5) * 0.5,
+        y,
+        z: z + (rnd() - 0.5) * 0.5,
+        turn: turn + (rnd() - 0.5) * 0.5,
+        shirt,
+        legs,
+        k: 0.45 + rnd() * 0.55,
+        pose,
+        size: 0.88 + rnd() * 0.24,
+        far,
+      });
     };
     for (const end of [0, 1]) {
       const z = (d: number) => (end ? CT.len + d : -d);
@@ -1094,17 +1545,32 @@ class Cage extends Spot {
         add(x, 0, z(FEN_Z + 1.5), turn, rnd() < 0.62 ? 2 : 0);
         if (rnd() < 0.45) add(x + 1.2, 0, z(FEN_Z + 4.6), turn, 0, 0.8, 0.3, true);
       }
-      for (const x of [-21, -12, 3, 11, 22]) add(x, 0, z(CURB - 2.5), turn + (rnd() - 0.5), 0, 0.7, 0.3, true);
+      for (const x of [-21, -12, 3, 11, 22])
+        add(x, 0, z(CURB - 2.5), turn + (rnd() - 0.5), 0, 0.7, 0.3, true);
     }
     // Along the right-hand fence, and on the bleachers on the left.
-    for (let z = -4; z <= CT.len + 4; z += 3.1) if (rnd() > 0.2) add(FEN_X + 1.6, 0, z, -Math.PI / 2, rnd() < 0.6 ? 2 : 0);
-    for (let r = 0; r < 3; r++) for (let z = 17.5; z <= 77; z += 2.35) if (rnd() > 0.22) add(-30.3 - r * 2.1, 0.12 + r * 1.25, z, Math.PI / 2, 1, 0.9, 0.25);
-    for (let z = -2; z <= CT.len + 2; z += 4.2) if (rnd() > 0.35) add(-FEN_X - 1.6, 0, z, Math.PI / 2, rnd() < 0.5 ? 2 : 0, 0.8, 0.3, true);
+    for (let z = -4; z <= CT.len + 4; z += 3.1)
+      if (rnd() > 0.2) add(FEN_X + 1.6, 0, z, -Math.PI / 2, rnd() < 0.6 ? 2 : 0);
+    for (let r = 0; r < 3; r++)
+      for (let z = 17.5; z <= 77; z += 2.35)
+        if (rnd() > 0.22) add(-30.3 - r * 2.1, 0.12 + r * 1.25, z, Math.PI / 2, 1, 0.9, 0.25);
+    for (let z = -2; z <= CT.len + 2; z += 4.2)
+      if (rnd() > 0.35) add(-FEN_X - 1.6, 0, z, Math.PI / 2, rnd() < 0.5 ? 2 : 0, 0.8, 0.3, true);
     // Whoever is waiting for next, on the two benches.
-    for (const zc of [30, 64]) for (let i = 0; i < 5; i++) if (i !== 2) add(31.4, 0.15, zc - 5 + i * 2.5, -Math.PI / 2, 1, 1, zc === 64 ? 1 : 0);
+    for (const zc of [30, 64])
+      for (let i = 0; i < 5; i++)
+        if (i !== 2) add(31.4, 0.15, zc - 5 + i * 2.5, -Math.PI / 2, 1, 1, zc === 64 ? 1 : 0);
     this.people = new People(
       ctx.lite ? all.filter((_, i) => i % 2 === 0) : all,
-      { key: new THREE.Vector4(0, 16, CT.half, 1), keyC: col("#ffd2a0").multiplyScalar(1.5), reach: 52, shade: col("#1a1a3c"), rim: mixed(ctx.k.glow, this.cn.neon, 0.5).multiplyScalar(0.35), haze: HAZE.clone().multiplyScalar(0.55), thick: 0.0042 },
+      {
+        key: new THREE.Vector4(0, 16, CT.half, 1),
+        keyC: col("#ffd2a0").multiplyScalar(1.5),
+        reach: 52,
+        shade: col("#1a1a3c"),
+        rim: mixed(ctx.k.glow, this.cn.neon, 0.5).multiplyScalar(0.35),
+        haze: HAZE.clone().multiplyScalar(0.55),
+        thick: 0.0042,
+      },
       this.keep,
       7,
       ctx.lite,
@@ -1116,33 +1582,81 @@ class Cage extends Spot {
   private inTheAir() {
     const { cn } = this;
     const beams = cones(
-      FLOODS.map((f) => ({ from: f, to: [f[0] * 0.3, 0, f[2] < 47 ? 20 : 74] as [number, number, number], r0: 1.4, r1: 20, c: col("#ffdfae") })),
+      FLOODS.map((f) => ({
+        from: f,
+        to: [f[0] * 0.3, 0, f[2] < 47 ? 20 : 74] as [number, number, number],
+        r0: 1.4,
+        r1: 20,
+        c: col("#ffdfae"),
+      })),
       this.keep,
       this.u.t,
       0.34,
     );
     const list: Parameters<typeof dots>[0] = [];
-    for (const f of FLOODS) list.push({ at: [f[0] * 0.97, f[1] + 0.4, f[2] + (f[2] < 47 ? 1.4 : -1.4)], size: 15, kind: 0, c: col("#ffe6c0").multiplyScalar(0.75) });
+    for (const f of FLOODS)
+      list.push({
+        at: [f[0] * 0.97, f[1] + 0.4, f[2] + (f[2] < 47 ? 1.4 : -1.4)],
+        size: 15,
+        kind: 0,
+        c: col("#ffe6c0").multiplyScalar(0.75),
+      });
     for (const end of [0, 1]) {
       const z = (d: number) => (end ? CT.len + d : -d);
-      for (const x of [-52, 52]) list.push({ at: [x, 21.2, z(CURB + 3.4)], size: 12, kind: 0, c: col("#ffa24a").multiplyScalar(0.7) });
-      list.push({ at: [end ? -17 : 17, 5.9, z(16.2)], size: 5, kind: 0, c: WARM.clone().multiplyScalar(0.8) });
+      for (const x of [-52, 52])
+        list.push({
+          at: [x, 21.2, z(CURB + 3.4)],
+          size: 12,
+          kind: 0,
+          c: col("#ffa24a").multiplyScalar(0.7),
+        });
+      list.push({
+        at: [end ? -17 : 17, 5.9, z(16.2)],
+        size: 5,
+        kind: 0,
+        c: WARM.clone().multiplyScalar(0.8),
+      });
       // Steam from two covers in the road.
       for (const [x, d] of [
         [-16, CURB + 13],
         [-29.5, FEN_Z + 7.5],
         [9, SHOPS + 16],
       ] as const)
-        for (let i = 0; i < 12; i++) list.push({ at: [end ? -x : x, 0.5, z(d)], size: 7, kind: 1, c: mixed(col("#8a7ab8"), cn.neon, 0.15).multiplyScalar(0.5), rise: 17 });
+        for (let i = 0; i < 12; i++)
+          list.push({
+            at: [end ? -x : x, 0.5, z(d)],
+            size: 7,
+            kind: 1,
+            c: mixed(col("#8a7ab8"), cn.neon, 0.15).multiplyScalar(0.5),
+            rise: 17,
+          });
       // Bulbs on a wire from the fence to the lamp posts, sagging.
       for (const s of [-1, 1])
         for (let i = 0; i <= 12; i++) {
           const u = i / 12;
-          list.push({ at: [s * (FEN_X - u * 0) + s * u * 16, FEN_H + 1 + u * 8 - Math.sin(u * Math.PI) * 3.2, z(FEN_Z + u * (CURB - FEN_Z - 1.5))], size: 1.5, kind: 2, c: (i % 3 === 0 ? cn.neon : WARM).clone().multiplyScalar(0.9) });
+          list.push({
+            at: [
+              s * (FEN_X - u * 0) + s * u * 16,
+              FEN_H + 1 + u * 8 - Math.sin(u * Math.PI) * 3.2,
+              z(FEN_Z + u * (CURB - FEN_Z - 1.5)),
+            ],
+            size: 1.5,
+            kind: 2,
+            c: (i % 3 === 0 ? cn.neon : WARM).clone().multiplyScalar(0.9),
+          });
         }
       for (let i = 0; i <= 16; i++) {
         const u = i / 16;
-        list.push({ at: [(end ? -1 : 1) * (-FEN_X + 8 + u * 22), FEN_H + 0.6 - Math.sin(u * Math.PI) * 1.6, z(FEN_Z + 0.4)], size: 1.4, kind: 2, c: (i % 2 ? WARM : this.ctx.k.glow).clone().multiplyScalar(0.9) });
+        list.push({
+          at: [
+            (end ? -1 : 1) * (-FEN_X + 8 + u * 22),
+            FEN_H + 0.6 - Math.sin(u * Math.PI) * 1.6,
+            z(FEN_Z + 0.4),
+          ],
+          size: 1.4,
+          kind: 2,
+          c: (i % 2 ? WARM : this.ctx.k.glow).clone().multiplyScalar(0.9),
+        });
       }
     }
     const pts = dots(list, this.keep, this.u.t);
@@ -1157,7 +1671,13 @@ class Cage extends Spot {
         for (let i = 0; i < 4; i++) {
           const x = i * 56;
           m.add(chunk(54, 9.5, 9, 1.2), this.bk.lit(col("#5a6288"), 0.9), at(x, 31.6, z));
-          for (let j = 0; j < 8; j++) for (const s of [-1, 1]) g.add(chunk(4.4, 3.2, 0.1, 0.5), col(j % 4 === 3 ? "#9fd8ff" : "#ffe2a8"), at(x - 22.6 + j * 6.4, 32.8, z + s * 4.56));
+          for (let j = 0; j < 8; j++)
+            for (const s of [-1, 1])
+              g.add(
+                chunk(4.4, 3.2, 0.1, 0.5),
+                col(j % 4 === 3 ? "#9fd8ff" : "#ffe2a8"),
+                at(x - 22.6 + j * 6.4, 32.8, z + s * 4.56),
+              );
           g.add(chunk(54.2, 0.5, 9.1, 0.2), this.ctx.k.main, at(x, 29.4, z));
         }
       const tr = new THREE.Group();
@@ -1207,7 +1727,8 @@ class Cage extends Spot {
     this.fire = Math.max(0, this.fire - dt);
     this.heat += (Math.min(1, this.fire) - this.heat) * Math.min(1, dt * 2.5);
     g.uFire.value = this.heat;
-    if (this.boardMesh) this.boardMesh.position.y = Math.sin(clock * 34) * 0.14 * this.shake.uShake.value;
+    if (this.boardMesh)
+      this.boardMesh.position.y = Math.sin(clock * 34) * 0.14 * this.shake.uShake.value;
     this.people.tick(clock, this.u.loud.value, this.u.hush.value, was > 0.55 ? 1 : 0);
     if (this.callT > 0 && (this.callT -= dt) <= 0) {
       this.call = null;
@@ -1216,7 +1737,8 @@ class Cage extends Spot {
     // The board and every lamp jump with a big moment.
     if (this.ctx.bright) {
       const pulse = Math.min(1, this.callT) * (0.5 + 0.5 * Math.sin(clock * 15));
-      for (const m of this.lampMat) m.color.setScalar((m.userData["k"] as number) * (1 + pulse * 0.2));
+      for (const m of this.lampMat)
+        m.color.setScalar((m.userData["k"] as number) * (1 + pulse * 0.2));
     }
     const tr = this.train;
     if (tr) {
@@ -1243,7 +1765,10 @@ class Cage extends Spot {
 
 export function make(ctx: PlaceCtx): Made {
   const spot = new Cage(ctx);
-  const hoops = new Hoops({ kind: "street", main: ctx.k.main, trim: ctx.k.letter, net: "chain", shade: col("#1a1a3c") }, ctx.keep);
+  const hoops = new Hoops(
+    { kind: "street", main: ctx.k.main, trim: ctx.k.letter, net: "chain", shade: col("#1a1a3c") },
+    ctx.keep,
+  );
   spot.onBig = (end) => hoops.whip(end);
   return {
     spot,

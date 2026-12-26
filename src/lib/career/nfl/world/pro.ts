@@ -23,7 +23,8 @@ import { SEASON_OVER, newSave, rosterOf, simWeek, type RebuildSave } from "@/lib
 import type { RebuildPack } from "@/lib/rebuild/pack";
 import type { Player, Pos, StatLine } from "@/lib/rebuild/types";
 import { AWARD_LABEL, defScore, offScore } from "@/lib/rebuild/awards";
-import type { CareerPlayer, Fact, GameAsk, GameMode, GameResult, SeasonLine, Todo } from "../../contract";
+import { footballBox, footballStatLine, footballStats } from "../../box";
+import type { CareerPlayer, Fact, GameAsk, GameMode, GameResult, MateLine, SeasonLine, Todo } from "../../contract";
 import { asEnginePlayer, meId } from "./roster";
 import { contractStats } from "./sim";
 import type { NflWorld, ProState } from "./state";
@@ -237,6 +238,19 @@ export function proPlayed(w: NflWorld, p: CareerPlayer, r: GameResult, facts: Fa
   if (simmed) subLine(line, simmed);
   addLine(line, toStatLine(r.stats));
   if (!simmed) line.gp = (line.gp ?? 0) + 1;
+  if (r.box) {
+    (pro.boxes ??= {})[played.id] = r.box;
+    // The league played this game its own way before his result came in. Everyone else in it gets the line from
+    // the game that was really played, so his teammates' season totals are the sum of the box scores he sees.
+    const league = save.box[played.id]?.players ?? {};
+    for (const [id, l] of Object.entries(league)) if (id !== me.id && into[id]) subLine(into[id] as StatLine, l);
+    for (const l of [...r.box.us, ...r.box.them]) {
+      if (l.id === me.id) continue;
+      const cur = (into[l.id] ??= {});
+      addLine(cur, footballStatLine(l.stats));
+      if (!league[l.id]) cur.gp = (cur.gp ?? 0) + 1;
+    }
+  }
   // A playoff loss in the real result ends the season the same way (the next round was built from the league's sim).
   if (played.po) fixPlayoff(save, played, me.t, r.won);
   if (r.injury) {
@@ -276,7 +290,18 @@ export function stepWeek(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: str
   const save = pro.league;
   syncMe(save, p);
   const before = snapshot(save, p);
+  const mine = leagueMe(save, p);
+  const g = mine && mine.t >= 0 ? proGameOf(save, mine.t) : undefined;
   simWeek(save);
+  // His team's game as the league played it. If he played it himself, proPlayed puts the real one over this.
+  const lg = g ? save.box[g.id] : undefined;
+  if (g && lg && mine) {
+    const names = new Map(save.players.map((x) => [x.id, { id: x.id, n: x.n, p: x.p, j: x.j }]));
+    // (Last season's box scores stay to look back on until the first game of the next.)
+    if (pro.boxYear !== save.season) pro.boxes = {};
+    pro.boxYear = save.season;
+    (pro.boxes ??= {})[g.id] = footballBox(lg.players, lg.side, g.h === mine.t ? 0 : 1, (id) => names.get(id), "");
+  }
   syncMe(save, p);
   readChanges(w, p, before, facts, notes);
 }
@@ -348,6 +373,22 @@ export function endSeason(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: st
   syncMe(save, p);
   const me = leagueMe(save, p);
   const season = save.season;
+  // His team goes in the book as it finished, before the offseason moves anyone.
+  if (me && me.t >= 0 && !pro.filed.includes(season)) {
+    const mine = pro.lines?.[String(season)];
+    const tm = save.teams[me.t];
+    const mates = save.players
+      .filter((x) => x.t === me.t)
+      .map((x): MateLine => {
+        const own = x.id === me.id;
+        const l = save.stats[x.id];
+        return { id: x.id, name: x.n, pos: x.p, num: x.j, ...(own ? { me: true } : {}), gp: own ? (mine?.gp ?? 0) : (l?.gp ?? 0), stats: own ? { ...(mine?.stats ?? {}) } : footballStats(l), ovr: x.ovr };
+      })
+      .filter((m) => m.gp > 0 && Object.keys(m.stats).length > 0);
+    const done = save.schedule.filter((g) => !g.po && g.hs != null && g.as != null && (g.h === me.t || g.a === me.t));
+    const won = done.filter((g) => (g.h === me.t ? (g.hs as number) > (g.as as number) : (g.as as number) > (g.hs as number))).length;
+    if (mates.length && tm) (w.squads ??= []).push({ season, stage: "pro", team: tm.n, ab: tm.ab, record: `${won}-${done.length - won}`, mates });
+  }
   // The recap stage gives out the season's awards.
   if (!save.off) {
     const before = snapshot(save, p);

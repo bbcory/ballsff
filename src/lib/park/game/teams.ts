@@ -134,7 +134,7 @@ export const PARK_TEAMS: ParkTeam[] = [
 export const parkTeam = (id: string): ParkTeam => PARK_TEAMS.find((t) => t.id === id) ?? PARK_TEAMS[0]!;
 
 /** How a person's computer teammates play: they see him, they help, and they don't hold it. */
-export const MATES: Brain = { patience: 0.85, vision: 0.8, motion: 0.75, help: 0.65, rotate: 0.55, adapt: 0.3, set: "spread", rate: 0, scheme: "man", mate: true };
+export const MATES: Brain = { patience: 0.85, vision: 0.8, motion: 0.75, help: 0.4, rotate: 0.55, adapt: 0.3, set: "spread", rate: 0, scheme: "man", mate: true };
 
 /** A squad to play with until people bring their own players: a guard, a wing and a big man. */
 export function testSquad(): PPlayer[] {
