@@ -17,7 +17,10 @@ export interface LineOptions {
 
 export class PretendLine {
   private now = 0;
-  private readonly joined = new Map<string, Map<number, { hear: (m: unknown) => void; from: number }>>();
+  private readonly joined = new Map<
+    string,
+    Map<number, { hear: (m: unknown) => void; from: number }>
+  >();
   private queue: { at: number; to: number; channel: string; text: string }[] = [];
   private readonly off = new Set<number>();
   /** Messages sent, and messages as the service counts them (sent + one per listener). */
@@ -73,7 +76,12 @@ export class PretendLine {
       this.byKind[kind] = (this.byKind[kind] ?? 0) + 1;
       this.bytes += text.length;
       if (up || this.rng.next() < this.o.lost / 2) continue;
-      this.queue.push({ at: this.now + this.o.ms * (0.8 + this.rng.next() * 0.4), to, channel, text });
+      this.queue.push({
+        at: this.now + this.o.ms * (0.8 + this.rng.next() * 0.4),
+        to,
+        channel,
+        text,
+      });
     }
   }
 

@@ -17,7 +17,9 @@ export function supabaseWire(): Wire & { close: () => void } {
       const ch = supabase.channel(channel, { config: { broadcast: { self: false } } });
       const entry = { ch, ready: false };
       open.set(channel, entry);
-      ch.on("broadcast", { event: "m" }, (m) => hear((m as { payload?: unknown }).payload)).subscribe((status) => {
+      ch.on("broadcast", { event: "m" }, (m) =>
+        hear((m as { payload?: unknown }).payload),
+      ).subscribe((status) => {
         entry.ready = status === "SUBSCRIBED";
       });
     },

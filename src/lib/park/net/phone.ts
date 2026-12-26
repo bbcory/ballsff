@@ -16,7 +16,7 @@
  *
  * Pure: no timers and no clock of its own. Call `tick(now)` every frame.
  */
-import type { ParkCopy, ParkGame, ParkKit, Press, Wire } from "./types";
+import type { LinkCopy, LinkGame, LinkKit, Press, Wire } from "./types";
 
 /** Milliseconds, unless it says otherwise. */
 export const PARK_NET = {
@@ -60,8 +60,10 @@ interface Saved {
   id: SaveId;
   d: unknown;
 }
-const newer = (a: SaveId | null | undefined, b: SaveId | null | undefined) => !!a && (!b || a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]));
-const isId = (x: unknown): x is SaveId => Array.isArray(x) && x.length === 2 && Number.isInteger(x[0]) && Number.isInteger(x[1]);
+const newer = (a: SaveId | null | undefined, b: SaveId | null | undefined) =>
+  !!a && (!b || a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]));
+const isId = (x: unknown): x is SaveId =>
+  Array.isArray(x) && x.length === 2 && Number.isInteger(x[0]) && Number.isInteger(x[1]);
 const int = (x: unknown): x is number => typeof x === "number" && Number.isInteger(x);
 const STEP = 1 / 60;
 const MOST_SEATS = 6;
@@ -72,7 +74,7 @@ export interface PhoneOptions {
   seat: number;
   /** The seats people sit in, in the order they are in line to host. The first one hosts first. */
   line: number[];
-  kit: ParkKit;
+  kit: LinkKit;
   wire: Wire;
   /** The game hasn't begun yet: the first in line starts it at once. Leave out for a phone coming back to a game. */
   begin?: boolean;
@@ -108,7 +110,7 @@ export interface PhoneState {
 export class ParkPhone {
   readonly seat: number;
   private readonly line: number[];
-  private readonly kit: ParkKit;
+  private readonly kit: LinkKit;
   private readonly wire: Wire;
   private readonly main: string;
   private readonly up: (seat: number) => string;
@@ -121,8 +123,8 @@ export class ParkPhone {
   round = 0;
   host = -1;
   /** The game (host) and the copy (everybody: a host that hands over goes straight back to drawing it). */
-  game: ParkGame | null = null;
-  readonly copy: ParkCopy;
+  game: LinkGame | null = null;
+  readonly copy: LinkCopy;
 
   private now = 0;
   private started = false;
@@ -136,6 +138,7 @@ export class ParkPhone {
   /** Presses the host hasn't confirmed: [number, code, a, b, the picture he saw, when]. */
   private pend: [number, number, number, number, number, number][] = [];
   private pressNo = 0;
+  private lag = -1;
   private pressed: [number, number] = [-1, -1e9];
   private stickNow: [number, number] = [0, 0];
   private stickSent = "0,0";
@@ -245,7 +248,17 @@ export class ParkPhone {
         this.copy.reset?.();
       }
     } else if (this.claimAt === null) {
-      this.send(this.up(this.seat), { y: "U", t: this.round, s: this.seat, k: this.lastK, st: [0, 0], b: [], e: this.lastEv, sv: this.held?.id ?? null, bye: 1 });
+      this.send(this.up(this.seat), {
+        y: "U",
+        t: this.round,
+        s: this.seat,
+        k: this.lastK,
+        st: [0, 0],
+        b: [],
+        e: this.lastEv,
+        sv: this.held?.id ?? null,
+        bye: 1,
+      });
       this.pend = [];
     }
     this.hidden = true;
@@ -259,13 +272,19 @@ export class ParkPhone {
   }
 
   state(): PhoneState {
-    const here = Array.from({ length: MOST_SEATS }, (_, s) => (this.role === "host" ? s === this.seat || this.present[s] === true : this.line.includes(s) && (this.who & (1 << s)) !== 0));
+    const here = Array.from({ length: MOST_SEATS }, (_, s) =>
+      this.role === "host"
+        ? s === this.seat || this.present[s] === true
+        : this.line.includes(s) && (this.who & (1 << s)) !== 0,
+    );
     return {
       role: this.role,
       round: this.round,
       host: this.host,
       here,
-      waiting: !this.isOver && (this.claimAt !== null || (this.role === "guest" && this.now - this.heardHost > 700)),
+      waiting:
+        !this.isOver &&
+        (this.claimAt !== null || (this.role === "guest" && this.now - this.heardHost > 700)),
       over: this.isOver,
       score: [this.score[0], this.score[1]],
       disputed: this.disputed,
@@ -285,7 +304,8 @@ export class ParkPhone {
     this.stickNow = [x, y];
     // Its own man can start moving on its own screen without waiting for the host.
     if (this.role !== "host") this.copy.steer?.(x / 127, y / 127);
-    if (this.role === "host" && this.game) this.own.push({ n: this.game.n + this.hold, p: null, x, y });
+    if (this.role === "host" && this.game)
+      this.own.push({ n: this.game.n + this.hold, p: null, x, y });
   }
 
   press(p: Press) {
@@ -293,7 +313,8 @@ export class ParkPhone {
     // The same button again within a tenth of a second is one press (no thumb is that fast; a stuck one would flood the line).
     if (p[0] === this.pressed[0] && this.now - this.pressed[1] < 100) return;
     this.pressed = [p[0], this.now];
-    if (this.role === "host" && this.game) this.own.push({ n: this.game.n + this.hold, p: [p[0], p[1], p[2]], x: 0, y: 0 });
+    if (this.role === "host" && this.game)
+      this.own.push({ n: this.game.n + this.hold, p: [p[0], p[1], p[2]], x: 0, y: 0 });
     else if (this.claimAt === null) {
       this.pend.push([++this.pressNo, p[0], p[1], p[2], this.lastK, this.now]);
       this.button = true;
@@ -358,7 +379,11 @@ export class ParkPhone {
       return;
     }
     // A host that said goodbye is replaced at once (each phone further back in line a moment later); a silent one after the wait.
-    if (this.leftAt !== null ? now - this.leftAt > 300 * this.ahead() : now - this.heardHost > PARK_NET.hostQuiet + PARK_NET.lineGap * this.ahead()) {
+    if (
+      this.leftAt !== null
+        ? now - this.leftAt > 300 * this.ahead()
+        : now - this.heardHost > PARK_NET.hostQuiet + PARK_NET.lineGap * this.ahead()
+    ) {
       this.leftAt = null;
       this.wasHost = this.host;
       this.round += 1;
@@ -426,7 +451,9 @@ export class ParkPhone {
   /** This phone and the phones that are following it right now. */
   private following(): number {
     let n = 1;
-    if (this.role === "host") for (const s of this.line) if (s !== this.seat && this.now - (this.followAt[s] ?? -1e9) <= PARK_NET.alive) n++;
+    if (this.role === "host")
+      for (const s of this.line)
+        if (s !== this.seat && this.now - (this.followAt[s] ?? -1e9) <= PARK_NET.alive) n++;
     return n;
   }
 
@@ -445,7 +472,8 @@ export class ParkPhone {
     const mine = leading ? this.following() : this.hostHas;
     if (!(has !== mine ? has > mine : rank)) return false;
     if (t >= this.round) return true;
-    if (this.rival && this.rival.t === t && this.rival.h === h) return this.now - this.rival.at >= PARK_NET.twice;
+    if (this.rival && this.rival.t === t && this.rival.h === h)
+      return this.now - this.rival.at >= PARK_NET.twice;
     this.rival = { t, h, at: this.now };
     return false;
   }
@@ -512,7 +540,13 @@ export class ParkPhone {
     if (!isId(id) || m["d"] === undefined) return;
     if (this.role === "host") {
       // A save from before this phone took over that is newer than the one it started from.
-      if (this.game && id[0] < this.round && newer(id, this.base) && this.now - this.since < PARK_NET.swapFor && !this.game.over()) {
+      if (
+        this.game &&
+        id[0] < this.round &&
+        newer(id, this.base) &&
+        this.now - this.since < PARK_NET.swapFor &&
+        !this.game.over()
+      ) {
         this.held = { id, d: m["d"] };
         this.load();
       }
@@ -528,11 +562,18 @@ export class ParkPhone {
     if (!int(k)) return;
     // A save rides along with a picture.
     const sv = m["s"];
-    if (sv && typeof sv === "object") this.hearSave(this.round, this.host, sv as Record<string, unknown>);
+    if (sv && typeof sv === "object")
+      this.hearSave(this.round, this.host, sv as Record<string, unknown>);
     if (m["bye"] === 1) this.leftAt ??= this.now;
     // What the host has confirmed counts even from a picture that arrived out of order.
     const a = Array.isArray(m["a"]) ? m["a"][this.seat] : undefined;
-    if (int(a)) while (this.pend.length && this.pend[0]![0] <= a) this.pend.shift();
+    if (int(a))
+      while (this.pend.length && this.pend[0]![0] <= a) {
+        // How long a press takes to come back confirmed: what this phone's own man is led by on its own screen.
+        const took = this.now - this.pend.shift()![5];
+        if (took < PARK_NET.pressLife)
+          this.copy.lag?.((this.lag = this.lag < 0 ? took : this.lag * 0.8 + took * 0.2));
+      }
     if (int(m["w"])) this.who = m["w"];
     const base = isId(m["b"]) ? m["b"] : null;
     if (this.held && this.held.id[0] < this.round && newer(this.held.id, base)) this.offer();
@@ -619,7 +660,8 @@ export class ParkPhone {
       }
       game.step();
       const slow = game.n - this.woke > 30 && game.calm?.() === true;
-      if (game.n - this.picN >= (slow ? this.every * 4 : this.every) || game.urgent?.()) this.picDue = true;
+      if (game.n - this.picN >= (slow ? this.every * 4 : this.every) || game.urgent?.())
+        this.picDue = true;
     }
     if (this.acc > STEP) this.acc = 0;
 
@@ -655,7 +697,14 @@ export class ParkPhone {
       this.held = this.current;
       this.keep?.(this.current);
       this.saveOut = true;
-    } else if (this.current && now - this.saveSentAt >= PARK_NET.again && this.line.some((s) => s !== this.seat && this.present[s] && newer(this.current!.id, this.svAck[s]))) this.saveOut = true;
+    } else if (
+      this.current &&
+      now - this.saveSentAt >= PARK_NET.again &&
+      this.line.some(
+        (s) => s !== this.seat && this.present[s] && newer(this.current!.id, this.svAck[s]),
+      )
+    )
+      this.saveOut = true;
     if (this.saveOut) this.picDue = true;
 
     if (over ? now - this.picAt >= 500 : this.picDue) this.sayPicture();
@@ -749,11 +798,21 @@ export class ParkPhone {
     if (isId(m["sv"]) && newer(m["sv"], this.svAck[seat])) this.svAck[seat] = m["sv"];
     if (game.over()) return;
     const st = m["st"];
-    if (Array.isArray(st) && int(st[0]) && int(st[1])) game.stick(seat, Math.max(-1, Math.min(1, st[0] / 127)), Math.max(-1, Math.min(1, st[1] / 127)));
+    if (Array.isArray(st) && int(st[0]) && int(st[1]))
+      game.stick(
+        seat,
+        Math.max(-1, Math.min(1, st[0] / 127)),
+        Math.max(-1, Math.min(1, st[1] / 127)),
+      );
     const b = m["b"];
     if (!Array.isArray(b)) return;
     for (const p of b.slice(0, 12)) {
-      if (!Array.isArray(p) || p.length !== 5 || !p.every((x) => typeof x === "number" && Number.isFinite(x))) continue;
+      if (
+        !Array.isArray(p) ||
+        p.length !== 5 ||
+        !p.every((x) => typeof x === "number" && Number.isFinite(x))
+      )
+        continue;
       const [id, code, a, c, k] = p as [number, number, number, number, number];
       if (!Number.isInteger(id) || id <= this.got[seat]!) continue;
       this.got[seat] = id;

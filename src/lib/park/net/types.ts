@@ -11,7 +11,7 @@
 export type Press = [number, number, number];
 
 /** The real game. Only the phone that is host holds one. */
-export interface ParkGame {
+export interface LinkGame {
   /** Steps played, sixty a second. */
   readonly n: number;
   step(): void;
@@ -31,27 +31,29 @@ export interface ParkGame {
   calm?(): boolean;
   /** Things that happen once (a sound, a word on screen), as plain data. Only ever grows. */
   readonly events: readonly unknown[];
-  /** The whole game as plain data. `ParkKit.game(save)` must carry on from it. */
+  /** The whole game as plain data. `LinkKit.game(save)` must carry on from it. */
   save(): unknown;
 }
 
 /** What a phone that isn't host draws: a game that never steps, written over by pictures. */
-export interface ParkCopy {
+export interface LinkCopy {
   apply(picture: unknown): void;
   /** Between pictures: glide toward the last one. */
   ease(dt: number): void;
   happened(event: unknown): void;
   /** This phone's own stick, so its own man can move at once on its own screen instead of waiting for the host's next picture. */
   steer?(dx: number, dy: number): void;
+  /** How long this phone's presses take to come back confirmed, in milliseconds (measured as it plays). */
+  lag?(ms: number): void;
   /** Another phone is host now: pictures start counting again. */
   reset?(): void;
 }
 
 /** How a phone makes its game and its copy. */
-export interface ParkKit {
+export interface LinkKit {
   /** A new game, or the one a save was taken from. */
-  game(save: unknown | null): ParkGame;
-  copy(): ParkCopy;
+  game(save: unknown | null): LinkGame;
+  copy(): LinkCopy;
 }
 
 /**

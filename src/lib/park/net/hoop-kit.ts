@@ -10,10 +10,10 @@
  * A save here is what today's online match keeps: the score, the clock, fouls, legs and the box score. Loading it
  * starts again from the next possession. The real Park game must save everything (docs/park-online.md).
  */
-import { cueFor } from "@/lib/rebuild/nba/play/arcade";
+import { cueFor, type ArcadeRules } from "@/lib/rebuild/nba/play/arcade";
 import { GuestLink, HostLink, type Snap } from "@/lib/rebuild/nba/play/net";
-import { HoopSim, HZ, IN, type ArcadeRules, type Ev, type PPlayer } from "@/lib/rebuild/nba/play/sim";
-import type { ParkCopy, ParkGame, ParkKit, Press } from "./types";
+import { HoopSim, HZ, IN, type Ev, type PPlayer } from "@/lib/rebuild/nba/play/sim";
+import type { LinkCopy, LinkGame, LinkKit, Press } from "./types";
 
 export interface HoopKitOptions {
   seed: number;
@@ -40,7 +40,7 @@ export const manOf = (seat: number) => (seat < 3 ? seat : 5 + seat - 3);
 const DEFENSE = new Set<number>([IN.contest, IN.steal]);
 const OFFENSE = new Set<number>([IN.shootDown, IN.shootUp, IN.pass, IN.move, IN.play]);
 
-export class HoopGame implements ParkGame {
+export class HoopGame implements LinkGame {
   readonly sim: HoopSim;
   private readonly person = [false, false, false, false, false, false];
   private readonly sticks: [number, number][] = Array.from({ length: 6 }, () => [0, 0]);
@@ -55,13 +55,23 @@ export class HoopGame implements ParkGame {
     private readonly o: Omit<HoopKitOptions, "seat">,
     save: HoopSave | null,
   ) {
-    const sim = new HoopSim({ seed: save ? (o.seed ^ save.n) >>> 0 : o.seed, off: [], teams: o.teams, mode: "game", quarter: o.quarter, human: [false, false], ...(o.arcade ? { arcade: o.arcade } : {}), ...(save ? { start: save.start } : {}) });
+    const sim = new HoopSim({
+      seed: save ? (o.seed ^ save.n) >>> 0 : o.seed,
+      off: [],
+      teams: o.teams,
+      mode: "game",
+      quarter: o.quarter,
+      human: [false, false],
+      ...(o.arcade ? { arcade: o.arcade } : {}),
+      ...(save ? { start: save.start } : {}),
+    });
     if (save) {
       // (Today's game stops a picked-up game at the next horn. This one plays on to the end.)
       delete (sim.opts as { start?: Start }).start;
       // Past anything the other phones have seen.
       sim.n = save.n + 600;
-      for (const t of [0, 1] as const) sim.box[t].forEach((b, k) => Object.assign(b, save.box[t]?.[k] ?? {}));
+      for (const t of [0, 1] as const)
+        sim.box[t].forEach((b, k) => Object.assign(b, save.box[t]?.[k] ?? {}));
     }
     this.sim = sim;
     this.links = [new HostLink(sim, 0, 7), new HostLink(sim, 1, 7)];
@@ -134,7 +144,10 @@ export class HoopGame implements ParkGame {
       const c = d ? cueFor(sim, d) : null;
       lit = c?.act ? `${c.id}${c.steal}${c.big}` : "";
     }
-    const go = sim.phase !== this.phase || sim.offTeam !== this.off || (lit !== "" && lit !== this.lit && sim.n - this.at >= 3);
+    const go =
+      sim.phase !== this.phase ||
+      sim.offTeam !== this.off ||
+      (lit !== "" && lit !== this.lit && sim.n - this.at >= 3);
     if (go) this.lit = lit;
     return go;
   }
@@ -156,10 +169,18 @@ export class HoopGame implements ParkGame {
   save(): HoopSave {
     const sim = this.sim;
     if (this.done) return this.done;
-    const two = <T,>(f: (t: 0 | 1) => T): [T, T] => [f(0), f(1)];
+    const two = <T>(f: (t: 0 | 1) => T): [T, T] => [f(0), f(1)];
     return {
       n: sim.n,
-      start: { q: sim.q, left: sim.gclock / HZ, score: two((t) => sim.score[t]), fouls: two((t) => sim.fouls[t]), pf: two((t) => sim.box[t].map((b) => b.pf)), energy: two((t) => sim.energy[t].slice()), off: sim.offTeam },
+      start: {
+        q: sim.q,
+        left: sim.gclock / HZ,
+        score: two((t) => sim.score[t]),
+        fouls: two((t) => sim.fouls[t]),
+        pf: two((t) => sim.box[t].map((b) => b.pf)),
+        energy: two((t) => sim.energy[t].slice()),
+        off: sim.offTeam,
+      },
       box: two((t) => sim.box[t].map((b) => ({ ...b }))),
       over: sim.phase === "final",
       score: two((t) => sim.score[t]),
@@ -167,7 +188,7 @@ export class HoopGame implements ParkGame {
   }
 }
 
-export class HoopCopy implements ParkCopy {
+export class HoopCopy implements LinkCopy {
   readonly sim: HoopSim;
   /** Today's far-phone code: it turns thumbs into presses (`link.out`) and pictures into a floor. */
   link: GuestLink;
@@ -175,7 +196,15 @@ export class HoopCopy implements ParkCopy {
 
   constructor(o: HoopKitOptions) {
     this.team = teamOf(o.seat);
-    this.sim = new HoopSim({ seed: o.seed, off: [], teams: o.teams, mode: "game", quarter: o.quarter, human: [this.team === 0, this.team === 1], ...(o.arcade ? { arcade: o.arcade } : {}) });
+    this.sim = new HoopSim({
+      seed: o.seed,
+      off: [],
+      teams: o.teams,
+      mode: "game",
+      quarter: o.quarter,
+      human: [this.team === 0, this.team === 1],
+      ...(o.arcade ? { arcade: o.arcade } : {}),
+    });
     this.link = new GuestLink(this.sim, this.team);
   }
   apply(picture: unknown) {
@@ -192,7 +221,7 @@ export class HoopCopy implements ParkCopy {
   }
 }
 
-export function hoopKit(o: HoopKitOptions): ParkKit {
+export function hoopKit(o: HoopKitOptions): LinkKit {
   return {
     game: (save) => new HoopGame(o, (save as HoopSave | null) ?? null),
     copy: () => new HoopCopy(o),

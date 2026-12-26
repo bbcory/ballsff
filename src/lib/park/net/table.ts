@@ -1,37 +1,57 @@
 /**
  * Park online: a table of pretend players for tests and measurements. Each seat is a whole phone (phone.ts) on a
  * pretend line (line.ts), with a scripted thumb that sees only its own phone's picture. Phones can close the app,
- * come back, or lose their connection without knowing. No service, no browser, no real time.
+ * come back, go to the background, or lose their connection without knowing. No service, no browser, no real time.
  *
- * The game underneath is today's basketball with several people sharing a team (hoop-kit.ts).
+ * What is played is up to the bench: the squad game (parkBench: three friends against a computer team), or today's
+ * five-on-five with several people sharing a team (hoopBench).
  */
-import { makeRng } from "@/lib/games/rng";
+import { makeRng, type Rng } from "@/lib/games/rng";
 import { WholeThumb, type Buttons, type DefStyle, type OffStyle } from "@/lib/rebuild/nba/play/bot";
-import { IN, MOVES, type ArcadeRules, type HoopSim, type PPlayer } from "@/lib/rebuild/nba/play/sim";
+import { CT, rimDist } from "@/lib/rebuild/nba/play/court";
+import type { ArcadeRules } from "@/lib/rebuild/nba/play/arcade";
+import { IN, MOVES, type HoopSim, type PPlayer } from "@/lib/rebuild/nba/play/sim";
+import type { ParkSetup } from "@/lib/park/game/game";
 import { HoopCopy, HoopGame, hoopKit, manOf, teamOf } from "./hoop-kit";
 import { PretendLine } from "./line";
+import { SquadCopy, SquadGame, squadKit } from "./park-kit";
 import { ParkPhone } from "./phone";
+import type { LinkCopy, LinkGame, LinkKit } from "./types";
+
+/** The game being played at the table, and the thumbs that play it. */
+export interface Bench {
+  kit(seat: number): LinkKit;
+  /**
+   * The thumb of one seat, looking at what its phone draws now (`view`: the game when it hosts, the copy when it
+   * doesn't). Returns what to call every frame. A new one is asked for whenever the phone starts drawing something else.
+   */
+  thumb(
+    seat: number,
+    phone: ParkPhone,
+    view: LinkGame | LinkCopy,
+    rng: Rng,
+    count: () => void,
+  ): () => void;
+  /** What a game or a copy is showing: who holds the ball and the two scores. */
+  shows(view: LinkGame | LinkCopy): [number, number, number];
+}
 
 export interface TableOptions {
   seed: number;
   /** The seats people sit in, in the order they are in line to host. */
   people: number[];
-  teams: [PPlayer[], PPlayer[]];
-  quarter: number;
-  arcade?: ArcadeRules;
+  bench: Bench;
   ms: number;
   lost: number;
   /** The host's own thumbs wait this many steps. */
   hold?: number;
-  off?: OffStyle;
-  def?: DefStyle;
 }
 
 interface Chair {
   seat: number;
   phone: ParkPhone | null;
-  thumb: WholeThumb | null;
-  view: HoopSim | null;
+  press: (() => void) | null;
+  view: LinkGame | LinkCopy | null;
   kept: { id: [number, number]; d: unknown } | null;
   opened: number;
 }
@@ -49,7 +69,7 @@ export class Table {
   /** A phone showed a score or a ball that the host's game never had at that moment. */
   wrong = 0;
   checked = 0;
-  /** How old the picture on the far phones was, in milliseconds: the sum, how many, the oldest. */
+  /** How old the picture on the far phones was, in milliseconds: the sum, how many. */
   ageSum = 0;
   ageN = 0;
   /** The longest any phone that was there went without a new picture. */
@@ -62,7 +82,14 @@ export class Table {
 
   constructor(readonly o: TableOptions) {
     this.line = new PretendLine(makeRng(o.seed * 131 + 7), { ms: o.ms, lost: o.lost });
-    this.chairs = o.people.map((seat) => ({ seat, phone: null, thumb: null, view: null, kept: null, opened: 0 }));
+    this.chairs = o.people.map((seat) => ({
+      seat,
+      phone: null,
+      press: null,
+      view: null,
+      kept: null,
+      opened: 0,
+    }));
     for (const c of this.chairs) this.open(c.seat, true);
   }
 
@@ -79,14 +106,14 @@ export class Table {
       room: `t${o.seed}`,
       seat,
       line: o.people,
-      kit: hoopKit({ seed: o.seed, teams: o.teams, quarter: o.quarter, seat, ...(o.arcade ? { arcade: o.arcade } : {}) }),
+      kit: o.bench.kit(seat),
       wire: this.line.wire(seat),
       begin,
       kept: c.kept,
       keep: (s) => (c.kept = s),
       ...(o.hold ? { hold: o.hold } : {}),
     });
-    c.thumb = null;
+    c.press = null;
     c.view = null;
   }
   /** Close the app: the phone is gone from one moment to the next. */
@@ -105,45 +132,9 @@ export class Table {
     return this.chair(seat).phone;
   }
   hosts(): ParkPhone[] {
-    return this.chairs.flatMap((c) => (c.phone && c.phone.role === "host" && c.phone.game ? [c.phone] : []));
-  }
-
-  /** The thumb for this phone, looking at whatever this phone is drawing now. */
-  private thumbFor(c: Chair): WholeThumb | null {
-    const p = c.phone!;
-    const view = p.role === "host" ? ((p.game as HoopGame | null)?.sim ?? null) : (p.copy as HoopCopy).sim;
-    if (!view) return null;
-    if (view !== c.view) {
-      c.view = view;
-      const team = teamOf(c.seat);
-      const hosting = p.role === "host";
-      const far = () => (p.copy as HoopCopy).link;
-      const hands: Buttons = {
-        stick: (_, x, y) => p.stick(x, y),
-        steal: () => (hosting ? p.press([IN.steal, 0, 0]) : far().steal()),
-        contest: () => (hosting ? p.press([IN.contest, 0, 0]) : far().contest()),
-        swap: () => undefined,
-        pass: (_, to = -1) => (hosting ? p.press([IN.pass, to, 0]) : far().pass(to)),
-        dribble: (_, kind, lr = 0) => (hosting ? p.press([IN.move, kind ? MOVES.indexOf(kind) + 1 : 0, Math.sign(lr)]) : far().dribble(kind, lr)),
-        shootDown: () => (hosting ? p.press([IN.shootDown, 0, 0]) : far().shootDown()),
-        shootUp: () => (hosting ? p.press([IN.shootUp, 0, 0]) : far().shootUp()),
-        call: () => undefined,
-      };
-      c.thumb = new WholeThumb(view, team, makeRng(this.o.seed * 31 + c.seat * 7 + c.opened), this.o.off ?? "sharp", this.o.def ?? "sharp", hands);
-    }
-    return c.thumb;
-  }
-
-  /** Is the man the game has in hand this seat's to play, by what this phone shows? */
-  private mine(c: Chair, view: HoopSim): boolean {
-    const team = teamOf(c.seat);
-    const man = view.ctrl[view.offTeam === team ? 0 : 1];
-    if (man === manOf(c.seat)) return true;
-    const here = c.phone!.state().here;
-    for (let s = team * 3; s < team * 3 + 3; s++) if (here[s] && manOf(s) === man) return false;
-    // Nobody's man: the first person on the team who is there has him.
-    for (let s = team * 3; s < team * 3 + 3; s++) if (here[s]) return s === c.seat;
-    return false;
+    return this.chairs.flatMap((c) =>
+      c.phone && c.phone.role === "host" && c.phone.game ? [c.phone] : [],
+    );
   }
 
   /** One sixtieth of a second for everybody. */
@@ -152,15 +143,18 @@ export class Table {
     for (const c of this.chairs) {
       const p = c.phone;
       if (!p) continue;
-      const t = this.thumbFor(c);
-      if (t && c.view && !p.state().over) {
-        if (this.mine(c, c.view)) t.press();
-        else p.stick(0, 0);
-        if (p.role !== "host") {
-          // Today's far-phone code queued the buttons; hand them to the link (it stamps what he saw itself).
-          for (const m of (p.copy as HoopCopy).link.out.splice(0)) if (m[0] !== IN.seen && m[0] !== IN.stick) (this.pressed++, p.press(m));
-        }
+      const view = p.role === "host" ? p.game : p.copy;
+      if (view && view !== c.view) {
+        c.view = view;
+        c.press = this.o.bench.thumb(
+          c.seat,
+          p,
+          view,
+          makeRng(this.o.seed * 31 + c.seat * 7 + c.opened),
+          () => this.pressed++,
+        );
       }
+      if (view && c.press && !p.state().over) c.press();
       p.tick(this.now);
     }
     this.watch();
@@ -170,14 +164,15 @@ export class Table {
 
   private watch() {
     const hosts = this.hosts();
+    const shows = this.o.bench.shows;
     if (hosts.length > 1) this.twoHosts++;
     if (hosts.length === 0) this.noHost++;
     for (const h of hosts) {
-      const sim = (h.game as HoopGame).sim;
       let m = this.was.get(h.seat * 1000 + h.round);
       if (!m) this.was.set(h.seat * 1000 + h.round, (m = new Map()));
-      m.set(sim.n, [sim.ball.holder, sim.score[0], sim.score[1]]);
-      if (m.size > 4000) for (const k of m.keys()) if (k < sim.n - 3000) m.delete(k);
+      const n = h.game!.n;
+      m.set(n, shows(h.game!));
+      if (m.size > 4000) for (const k of m.keys()) if (k < n - 3000) m.delete(k);
     }
     for (const c of this.chairs) {
       const p = c.phone;
@@ -192,9 +187,16 @@ export class Table {
       this.ageN++;
       const then = this.was.get(h.seat * 1000 + h.round)?.get(s.k);
       if (!then) continue;
-      const view = (p.copy as HoopCopy).sim;
+      const now = shows(p.copy);
       this.checked++;
-      if (view.ball.holder !== then[0] || view.score[0] !== then[1] || view.score[1] !== then[2] || s.score[0] !== then[1] || s.score[1] !== then[2]) this.wrong++;
+      if (
+        now[0] !== then[0] ||
+        now[1] !== then[1] ||
+        now[2] !== then[2] ||
+        s.score[0] !== then[1] ||
+        s.score[1] !== then[2]
+      )
+        this.wrong++;
     }
   }
 
@@ -216,8 +218,189 @@ export class Table {
   }
 }
 
-const attrs = (v: number) => ({ ins: v, mid: v, tp: v, ft: v, hnd: v, pas: v, orb: v, drb: v, idf: v, pdf: v, stl: v, blk: v, ath: v, iq: v });
+// ── the squad game: three friends against a computer team ───────────────────
+
+/** The real three-man game, each seat its own man, every thumb a good player's. */
+export function parkBench(
+  setup: ParkSetup,
+  off: OffStyle = "sharp",
+  def: DefStyle = "sharp",
+): Bench {
+  return {
+    kit: (seat) => squadKit(setup, seat),
+    shows: (view) => {
+      const sim = view instanceof SquadGame ? view.g.sim : (view as SquadCopy).sim;
+      return [sim.ball.holder, sim.score[0], sim.score[1]];
+    },
+    thumb(seat, phone, view, rng, count) {
+      const hosting = view instanceof SquadGame;
+      const real = hosting ? view.g.sim : (view as SquadCopy).sim;
+      const man = () => (hosting ? view.g.manOf(seat) : (view as SquadCopy).man());
+      // On the host's phone the game's "one player" is whoever has the lead; this thumb only ever looks at its own man.
+      const sim = hosting
+        ? (new Proxy(real, {
+            get: (t, k) =>
+              k === "me"
+                ? man
+                : typeof (t as never)[k] === "function"
+                  ? ((t as never)[k] as () => unknown).bind(t)
+                  : (t as never)[k],
+          }) as HoopSim)
+        : real;
+      const press = (code: number, a = 0, b = 0) => {
+        if (!hosting) count();
+        phone.press([code, a, b]);
+      };
+      const hands: Buttons = {
+        stick: (_, x, y) => phone.stick(x, y),
+        steal: () => press(IN.steal),
+        contest: () => press(IN.contest),
+        swap: () => press(IN.swap),
+        pass: (_, to = -1) => press(IN.pass, to),
+        dribble: (_, kind, lr = 0) =>
+          press(IN.move, kind ? MOVES.indexOf(kind) + 1 : 0, Math.sign(lr)),
+        shootDown: () => press(IN.shootDown),
+        // A far phone says which step of the shot it was showing; the host's own release is judged as it happens.
+        shootUp: () => {
+          const me = man();
+          press(
+            IN.shootUp,
+            !hosting && me?.shot && me.shot.rel < 0 ? Math.max(1, Math.round(me.shot.t)) : 0,
+          );
+        },
+        call: (_, what) => press(IN.call, what),
+      };
+      const inner = new WholeThumb(sim, 0, rng, off, def, hands);
+      return () => {
+        const me = man();
+        if (
+          me &&
+          real.phase === "live" &&
+          real.park &&
+          !real.park.clear &&
+          real.ball.state === "held" &&
+          real.ball.holder === me.i
+        ) {
+          // The park's own rule: take it back past the arc, away from whoever is nearest (as the game's own test thumb does).
+          const r = rimDist(me.x, me.y) || 1;
+          let [ux, uy] = [(me.x - CT.rimX) / r, (me.y - CT.rimY) / r];
+          if (uy < 0.25) [ux, uy] = [ux * 0.8, 0.6];
+          const d = real.ents[me.man];
+          if (d) {
+            const [dx, dy] = [d.x - me.x, d.y - me.y];
+            const l = Math.hypot(dx, dy);
+            if (l < 6 && dx * ux + dy * uy > 0)
+              [ux, uy] = [ux - (dx / l) * 0.6, uy - (dy / l) * 0.6];
+          }
+          const l = Math.hypot(ux, uy) || 1;
+          return phone.stick(ux / l, uy / l);
+        }
+        inner.press();
+      };
+    },
+  };
+}
+
+// ── today's five-on-five, several people sharing a team ─────────────────────
+
+export interface HoopBenchOptions {
+  seed: number;
+  teams: [PPlayer[], PPlayer[]];
+  quarter: number;
+  arcade?: ArcadeRules;
+  off?: OffStyle;
+  def?: DefStyle;
+}
+
+export function hoopBench(o: HoopBenchOptions): Bench {
+  const simOf = (view: LinkGame | LinkCopy) =>
+    view instanceof HoopGame ? view.sim : (view as HoopCopy).sim;
+  return {
+    kit: (seat) =>
+      hoopKit({
+        seed: o.seed,
+        teams: o.teams,
+        quarter: o.quarter,
+        seat,
+        ...(o.arcade ? { arcade: o.arcade } : {}),
+      }),
+    shows: (view) => {
+      const sim = simOf(view);
+      return [sim.ball.holder, sim.score[0], sim.score[1]];
+    },
+    thumb(seat, p, view, rng, count) {
+      const sim = simOf(view);
+      const team = teamOf(seat);
+      const hosting = view instanceof HoopGame;
+      const far = () => (p.copy as HoopCopy).link;
+      const hands: Buttons = {
+        stick: (_, x, y) => p.stick(x, y),
+        steal: () => (hosting ? p.press([IN.steal, 0, 0]) : far().steal()),
+        contest: () => (hosting ? p.press([IN.contest, 0, 0]) : far().contest()),
+        swap: () => undefined,
+        pass: (_, to = -1) => (hosting ? p.press([IN.pass, to, 0]) : far().pass(to)),
+        dribble: (_, kind, lr = 0) =>
+          hosting
+            ? p.press([IN.move, kind ? MOVES.indexOf(kind) + 1 : 0, Math.sign(lr)])
+            : far().dribble(kind, lr),
+        shootDown: () => (hosting ? p.press([IN.shootDown, 0, 0]) : far().shootDown()),
+        shootUp: () => (hosting ? p.press([IN.shootUp, 0, 0]) : far().shootUp()),
+        call: () => undefined,
+      };
+      const inner = new WholeThumb(sim, team, rng, o.off ?? "sharp", o.def ?? "sharp", hands);
+      /** Is the man the game has in hand this seat's to play, by what this phone shows? */
+      const mine = () => {
+        const man = sim.ctrl[sim.offTeam === team ? 0 : 1];
+        if (man === manOf(seat)) return true;
+        const here = p.state().here;
+        for (let s = team * 3; s < team * 3 + 3; s++) if (here[s] && manOf(s) === man) return false;
+        // Nobody's man: the first person on the team who is there has him.
+        for (let s = team * 3; s < team * 3 + 3; s++) if (here[s]) return s === seat;
+        return false;
+      };
+      return () => {
+        if (mine()) inner.press();
+        else p.stick(0, 0);
+        if (!hosting) {
+          // Today's far-phone code queued the buttons; hand them to the link (it stamps what he saw itself).
+          for (const m of far().out.splice(0)) {
+            if (m[0] === IN.seen || m[0] === IN.stick) continue;
+            count();
+            p.press(m);
+          }
+        }
+      };
+    },
+  };
+}
+
+const attrs = (v: number) => ({
+  ins: v,
+  mid: v,
+  tp: v,
+  ft: v,
+  hnd: v,
+  pas: v,
+  orb: v,
+  drb: v,
+  idf: v,
+  pdf: v,
+  stl: v,
+  blk: v,
+  ath: v,
+  iq: v,
+});
 const POS = ["PG", "SG", "SF", "PF", "C"] as const;
 /** Ten made-up players of one strength (the second five a little weaker), for games that need no real roster. */
 export const plainRoster = (v: number, tag: string): PPlayer[] =>
-  [0, 1].flatMap((b) => POS.map((p, k) => ({ id: `${tag}${b}${p}`, n: `${p} ${tag}${b}`, j: String(k + 1 + b * 5), p, ht: 75 + k * 2, a: attrs(v - b * 6), td: { us: 50, t3: 50, rim: 50, fd: 50 } })));
+  [0, 1].flatMap((b) =>
+    POS.map((p, k) => ({
+      id: `${tag}${b}${p}`,
+      n: `${p} ${tag}${b}`,
+      j: String(k + 1 + b * 5),
+      p,
+      ht: 75 + k * 2,
+      a: attrs(v - b * 6),
+      td: { us: 50, t3: 50, rim: 50, fd: 50 },
+    })),
+  );

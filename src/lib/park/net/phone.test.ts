@@ -2,13 +2,15 @@ import { describe, expect, it } from "vitest";
 import { makeRng } from "@/lib/games/rng";
 import { PretendLine } from "./line";
 import { PARK_NET, ParkPhone } from "./phone";
-import { plainRoster, Table } from "./table";
-import type { ParkCopy, ParkGame, ParkKit, Press } from "./types";
+import { testSquad } from "@/lib/park/game/teams";
+import { SquadCopy, SquadGame } from "./park-kit";
+import { hoopBench, parkBench, plainRoster, Table } from "./table";
+import type { LinkCopy, LinkGame, LinkKit, Press } from "./types";
 
 // ── a game small enough to count on your fingers ─────────────────────────────
 
 /** Counts every press it is given, per seat. A "basket" every 300 steps. */
-class Counter implements ParkGame {
+class Counter implements LinkGame {
   n = 0;
   readonly presses: number[][] = [[], [], [], [], [], []];
   readonly lates: number[] = [];
@@ -50,7 +52,7 @@ class Counter implements ParkGame {
     return { n: this.n, points: this.points, presses: this.presses.map((p) => p.slice()) };
   }
 }
-class CounterCopy implements ParkCopy {
+class CounterCopy implements LinkCopy {
   n = -1;
   points = 0;
   heard: unknown[] = [];
@@ -62,12 +64,24 @@ class CounterCopy implements ParkCopy {
     this.heard.push(e);
   }
 }
-const counterKit: ParkKit = { game: (s) => new Counter(s as never), copy: () => new CounterCopy() };
+const counterKit: LinkKit = { game: (s) => new Counter(s as never), copy: () => new CounterCopy() };
 
 function room(people: number[], ms: number, lost: number, seed = 5) {
   const line = new PretendLine(makeRng(seed), { ms, lost });
   const phones = new Map<number, ParkPhone>();
-  const open = (seat: number, begin: boolean, kept: unknown = null) => phones.set(seat, new ParkPhone({ room: "r", seat, line: people, kit: counterKit, wire: line.wire(seat), begin, kept: kept as never }));
+  const open = (seat: number, begin: boolean, kept: unknown = null) =>
+    phones.set(
+      seat,
+      new ParkPhone({
+        room: "r",
+        seat,
+        line: people,
+        kit: counterKit,
+        wire: line.wire(seat),
+        begin,
+        kept: kept as never,
+      }),
+    );
   for (const s of people) open(s, true);
   let now = 0;
   const run = (seconds: number, each?: (now: number) => void) => {
@@ -112,7 +126,9 @@ describe("the link, on a game that only counts", () => {
       const p = r.phones.get(s)!;
       expect(p.state().over).toBe(true);
       expect(p.state().score).toEqual([12, 0]);
-      expect((p.copy as CounterCopy).heard).toEqual(Array.from({ length: 12 }, (_, k) => ({ basket: k + 1 })));
+      expect((p.copy as CounterCopy).heard).toEqual(
+        Array.from({ length: 12 }, (_, k) => ({ basket: k + 1 })),
+      );
     }
   });
 
@@ -144,7 +160,13 @@ describe("the link, on a game that only counts", () => {
     const closedAt = r.at();
     let tookOver = -1;
     r.run(8, (now) => {
-      if (tookOver < 0 && r.phones.get(1)!.role === "host" && r.phones.get(2)!.state().round === 2 && !r.phones.get(2)!.state().waiting) tookOver = now;
+      if (
+        tookOver < 0 &&
+        r.phones.get(1)!.role === "host" &&
+        r.phones.get(2)!.state().round === 2 &&
+        !r.phones.get(2)!.state().waiting
+      )
+        tookOver = now;
     });
     const one = r.phones.get(1)!;
     expect(one.role).toBe("host");
@@ -161,7 +183,8 @@ describe("the link, on a game that only counts", () => {
     expect(r.phones.get(0)!.state().round).toBe(2);
     expect((one.game as Counter).person.slice(0, 3)).toEqual([true, true, true]);
     r.run(60);
-    for (const p of r.phones.values()) expect([p.state().over, p.state().score, p.state().disputed]).toEqual([true, [12, 0], false]);
+    for (const p of r.phones.values())
+      expect([p.state().over, p.state().score, p.state().disputed]).toEqual([true, [12, 0], false]);
   });
 
   it("two hosts in a row close the app and the last phone finishes alone", () => {
@@ -195,7 +218,9 @@ describe("the link, on a game that only counts", () => {
     expect(r.phones.get(0)!.round).toBe(1);
     expect(r.phones.get(2)!.state().round).toBe(1);
     expect((r.phones.get(0)!.game as Counter).points).toBeGreaterThanOrEqual(points);
-    expect((r.phones.get(1)!.copy as CounterCopy).points).toBe((r.phones.get(0)!.game as Counter).points);
+    expect((r.phones.get(1)!.copy as CounterCopy).points).toBe(
+      (r.phones.get(0)!.game as Counter).points,
+    );
   });
 
   it("the host itself loses its connection for a while: the others carry on and it rejoins them", () => {
@@ -221,7 +246,13 @@ describe("the link, on a game that only counts", () => {
     const t0 = r.at();
     let took = -1;
     r.run(3, (now) => {
-      if (took < 0 && r.phones.get(1)!.role === "host" && r.phones.get(2)!.state().round === 2 && !r.phones.get(2)!.state().waiting) took = now;
+      if (
+        took < 0 &&
+        r.phones.get(1)!.role === "host" &&
+        r.phones.get(2)!.state().round === 2 &&
+        !r.phones.get(2)!.state().waiting
+      )
+        took = now;
     });
     // Under a second and a half instead of three to four, and from the very moment it left: nothing replayed.
     expect(took - t0).toBeLessThan(1500);
@@ -248,9 +279,33 @@ describe("the link, on a game that only counts", () => {
     const r = room([0, 1], 0, 0);
     r.run(2);
     const bad = r.line.wire(1);
-    for (const m of [null, 7, "x", {}, { y: "U", s: 1, t: 1, k: 0, st: ["a", {}], b: [[1, 2], "no", [9e99, 1, 1, 1, Number.NaN]], e: "z", sv: [1] }, { y: "U", s: 0, t: 1 }, { y: "U", s: 1, t: 99 }]) bad.send("park-r-u1", m);
+    for (const m of [
+      null,
+      7,
+      "x",
+      {},
+      {
+        y: "U",
+        s: 1,
+        t: 1,
+        k: 0,
+        st: ["a", {}],
+        b: [[1, 2], "no", [9e99, 1, 1, 1, Number.NaN]],
+        e: "z",
+        sv: [1],
+      },
+      { y: "U", s: 0, t: 1 },
+      { y: "U", s: 1, t: 99 },
+    ])
+      bad.send("park-r-u1", m);
     const liar = r.line.wire(1);
-    for (const m of [{ y: "P" }, { y: "P", t: 9, h: 7, k: 1 }, { y: "S", t: 1, h: 1, id: "no" }, { y: "C", t: -1, h: 1 }]) liar.send("park-r", m);
+    for (const m of [
+      { y: "P" },
+      { y: "P", t: 9, h: 7, k: 1 },
+      { y: "S", t: 1, h: 1, id: "no" },
+      { y: "C", t: -1, h: 1 },
+    ])
+      liar.send("park-r", m);
     r.run(1);
     expect(r.phones.get(0)!.role).toBe("host");
     expect((r.phones.get(0)!.game as Counter).presses[1]).toEqual([]);
@@ -262,7 +317,8 @@ describe("the link, on a game that only counts", () => {
     const c0 = r.line.counted;
     r.run(20, (now) => {
       // Two messages of thumbs a second from each far phone, as measured on today's game.
-      if (Math.floor(now / 500) !== Math.floor((now - 1000 / 60) / 500)) for (const s of [1, 2]) r.phones.get(s)!.press([1, 1, 0]);
+      if (Math.floor(now / 500) !== Math.floor((now - 1000 / 60) / 500))
+        for (const s of [1, 2]) r.phones.get(s)!.press([1, 1, 0]);
     });
     const perSecond = (r.line.counted - c0) / 20;
     // docs/park-online.md: about 40 a second for three friends.
@@ -273,11 +329,14 @@ describe("the link, on a game that only counts", () => {
 
 // ── today's basketball, three people on one team against the computer ────────
 
-const game = (seed: number, ms: number, lost: number) => new Table({ seed, people: [0, 1, 2], teams: [plainRoster(78, "h"), plainRoster(77, "a")], quarter: 1, arcade: {}, ms, lost });
+const hoops = (seed: number) =>
+  hoopBench({ seed, teams: [plainRoster(78, "h"), plainRoster(77, "a")], quarter: 1, arcade: {} });
+const game = (seed: number, ms: number, lost: number) =>
+  new Table({ seed, people: [0, 1, 2], bench: hoops(seed), ms, lost });
 
-describe("three people on one team, a whole game against the computer", () => {
+describe("today's five-on-five, three people sharing a team, a whole game against the computer", () => {
   it("one person against the computer sends nothing at all", () => {
-    const t = new Table({ seed: 3, people: [0], teams: [plainRoster(78, "h"), plainRoster(77, "a")], quarter: 1, arcade: {}, ms: 75, lost: 0 });
+    const t = new Table({ seed: 3, people: [0], bench: hoops(3), ms: 75, lost: 0 });
     expect(t.run(900)).toBe(true);
     expect(t.line.counted).toBe(0);
     expect(t.results()[0]!.score[0] + t.results()[0]!.score[1]).toBeGreaterThan(10);
@@ -302,7 +361,7 @@ describe("three people on one team, a whole game against the computer", () => {
 
   it("survives a player closing the app, then the host closing the app, and all three finish with the same result", () => {
     const t = game(12, 75, 0.1);
-    let closed = [-1, -1];
+    let closed: [number, number] = [-1, -1];
     let scoreAtClose: [number, number] = [0, 0];
     let back = -1;
     const ended = t.run(900, (x) => {
@@ -316,7 +375,14 @@ describe("three people on one team, a whole game against the computer", () => {
         closed = [x.now, h.state().k];
         t.close(0);
       }
-      if (closed[0] >= 0 && back < 0 && t.phone(1)!.role === "host" && !t.phone(2)!.state().waiting && t.phone(2)!.state().round === 2) back = x.now;
+      if (
+        closed[0] >= 0 &&
+        back < 0 &&
+        t.phone(1)!.role === "host" &&
+        !t.phone(2)!.state().waiting &&
+        t.phone(2)!.state().round === 2
+      )
+        back = x.now;
       if (s === 120 && !t.phone(0)) t.open(0);
     });
     expect(ended).toBe(true);
@@ -331,4 +397,129 @@ describe("three people on one team, a whole game against the computer", () => {
     expect(r[0]!.score[1]).toBeGreaterThanOrEqual(scoreAtClose[1]);
     expect(t.wrong).toBe(0);
   }, 120_000);
+});
+
+// ── the squad game itself: three friends, each his own man, against a computer team, to 21 ──
+
+const squad = (seed: number, ms: number, lost: number, people = [0, 1, 2]) =>
+  new Table({
+    seed,
+    people,
+    bench: parkBench({ seed, squad: testSquad(), seats: people.map((_, k) => k), foe: "sunday" }),
+    ms,
+    lost,
+  });
+
+describe("the squad game: three friends against a computer team, to 21", () => {
+  it("plays to 21 with every screen agreeing, at 75 ms and one message in ten lost", () => {
+    const t = squad(21, 75, 0.1);
+    expect(t.run(1200)).toBe(true);
+    const r = t.results();
+    expect(r.map((x) => x.over)).toEqual([true, true, true]);
+    expect(new Set(r.map((x) => x.score.join("-"))).size).toBe(1);
+    expect(r.every((x) => !x.disputed && x.round === 1)).toBe(true);
+    expect(Math.max(...r[0]!.score)).toBeGreaterThanOrEqual(21);
+    expect(t.checked).toBeGreaterThan(5000);
+    expect(t.wrong).toBe(0);
+    expect(t.twoHosts).toBe(0);
+    expect(t.longest).toBeLessThan(1500);
+  }, 120_000);
+
+  it("survives a player closing the app and then the host closing the app: all three finish with the same result", () => {
+    const t = squad(22, 75, 0.1);
+    let closedAt = -1;
+    let before: [number, number] = [0, 0];
+    let back = -1;
+    let after: [number, number] | null = null;
+    const ended = t.run(1200, (x) => {
+      const s = Math.floor(x.now / 1000);
+      // 0:20 a player's app closes. 0:35 he is back. 0:50 the host's app closes. 1:10 the old host is back.
+      if (s === 20 && t.phone(2)) t.close(2);
+      if (s === 35 && !t.phone(2)) t.open(2);
+      if (s === 50 && closedAt < 0) {
+        before = t.phone(0)!.state().score;
+        closedAt = x.now;
+        t.close(0);
+      }
+      if (
+        closedAt >= 0 &&
+        back < 0 &&
+        t.phone(1)!.role === "host" &&
+        !t.phone(2)!.state().waiting &&
+        t.phone(2)!.state().round === 2
+      ) {
+        back = x.now;
+        after = t.phone(1)!.state().score;
+      }
+      if (s === 70 && !t.phone(0)) t.open(0);
+    });
+    expect(ended).toBe(true);
+    expect(closedAt).toBeGreaterThan(0);
+    // The next in line had the game going again within four seconds, with every point that had been scored.
+    expect(back - closedAt).toBeLessThan(4000);
+    expect(after).toEqual(before);
+    const r = t.results();
+    expect(r.map((x) => x.seat)).toEqual([0, 1, 2]);
+    expect(r.map((x) => x.over)).toEqual([true, true, true]);
+    expect(new Set(r.map((x) => x.score.join("-"))).size).toBe(1);
+    expect(r.every((x) => !x.disputed && x.round === 2 && x.host === 1)).toBe(true);
+    expect(Math.max(...r[0]!.score)).toBeGreaterThanOrEqual(21);
+    expect(t.wrong).toBe(0);
+  }, 120_000);
+
+  it("one person against the computer sends nothing", () => {
+    const t = squad(23, 75, 0, [0]);
+    expect(t.run(1200)).toBe(true);
+    expect(t.line.counted).toBe(0);
+  }, 120_000);
+});
+
+describe("a far phone's own man", () => {
+  const setup = { seed: 5, squad: testSquad(), seats: [0, 1, 2], foe: "sunday" };
+  const live = () => {
+    const g = new SquadGame(setup, null);
+    for (let n = 0; n < 3000 && !(g.g.sim.phase === "live" && g.g.manOf(1)!.act === "idle"); n++)
+      g.step();
+    expect(g.g.sim.phase).toBe("live");
+    return g;
+  };
+
+  it("moves with his own thumb at once, and settles back on the host's spot when the thumb lets go", () => {
+    const g = live();
+    const c = new SquadCopy(setup, 1);
+    c.apply(g.picture());
+    for (let f = 0; f < 30; f++) c.ease(1 / 60);
+    const at = [c.man()!.x, c.man()!.y];
+    c.steer(1, 0);
+    for (let f = 0; f < 6; f++) c.ease(1 / 60);
+    // A tenth of a second after the thumb: he has moved, with no word from the host.
+    expect(c.man()!.x - at[0]!).toBeGreaterThan(0.5);
+    for (let f = 0; f < 120; f++) c.ease(1 / 60);
+    // And never further ahead than a quarter second of running.
+    expect(c.man()!.x - at[0]!).toBeLessThan(5);
+    c.steer(0, 0);
+    for (let f = 0; f < 60; f++) c.ease(1 / 60);
+    expect(Math.hypot(c.man()!.x - at[0]!, c.man()!.y - at[1]!)).toBeLessThan(0.1);
+  });
+
+  it("stays where the host has him with the lead turned off, and other men are never led", () => {
+    const g = live();
+    const c = new SquadCopy(setup, 1);
+    c.lead = 0;
+    c.apply(g.picture());
+    for (let f = 0; f < 30; f++) c.ease(1 / 60);
+    const at = c.sim.ents.map((e) => [e.x, e.y]);
+    c.steer(1, 0);
+    for (let f = 0; f < 30; f++) c.ease(1 / 60);
+    c.sim.ents.forEach((e, i) =>
+      expect(Math.hypot(e.x - at[i]![0]!, e.y - at[i]![1]!)).toBeLessThan(0.3),
+    );
+    c.lead = 0.25;
+    for (let f = 0; f < 30; f++) c.ease(1 / 60);
+    const me = c.man()!;
+    c.sim.ents.forEach(
+      (e, i) =>
+        e !== me && expect(Math.hypot(e.x - at[i]![0]!, e.y - at[i]![1]!)).toBeLessThan(0.3),
+    );
+  });
 });

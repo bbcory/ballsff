@@ -1,6 +1,6 @@
 # Park online: several phones in one game
 
-Written Dec 25, 2026 by the Park online chat, before building. Code goes in `src/lib/park/net/`. Today's two-phone play
+Written Dec 25, 2026 by the Park online chat, before building; the measured parts added the same day after building. Code goes in `src/lib/park/net/`. Today's two-phone play
 (`rebuild/nba/play/net.ts`, `gameday/live.tsx`) is not touched.
 
 ## The decision in short
@@ -55,27 +55,69 @@ So the presses get their own small channel per player, heard only by the host. N
 
 No separate "I'm here" or "got it" messages: both ride on the pictures and the presses.
 
-**What that means.**
+**What that means, with the measured numbers** (next section: a squad game counts about 33 a second and lasts about 3.5 minutes,
+so about 7,000 a game; six phones about 65 a second, about 17,000 a game on the stand-in game). The estimates above were a little
+high per second and far too high per game, because a game to 21 is half as long as I assumed.
 
 | | Free | Pro |
 |---|---|---|
-| Six-phone games at the same moment (if the app used realtime for nothing else) | 1 | about 32 |
-| Three-friend squad games at the same moment | 2 | about 69 |
-| Six-phone games a month inside the plan | about 60 | about 155 |
-| Squad games a month inside the plan | about 130 | about 330 |
-| Each six-phone game after that | not possible | about 8 cents |
-| Each squad game after that | not possible | about 4 cents |
+| Three-friend squad games at the same moment (if the app used realtime for nothing else) | 2, a third at the very edge | about 75 |
+| Six-phone games at the same moment | 1 | about 38 |
+| Squad games a month inside the plan | about 285 | about 700 |
+| Six-phone games a month inside the plan | about 118 | about 295 |
+| Each squad game after that | not possible | under 2 cents |
+| Each six-phone game after that | not possible | about 4 cents |
 
-In plain words: on Pro, 1,000 six-phone games a day would cost about $80 a day in messages. That is fine for an admin-only trial and for
-friends' squads, and too dear for a busy public park. When Park opens to everybody, way C (about a hundredth of a cent a game) or D is
-the answer; A gets us playing now with nothing new.
+In plain words: on Pro, 1,000 squad games a day would cost about $17 a day in messages, 1,000 six-phone games about $42. Fine for an
+admin-only trial and for friends' squads, too dear for a busy public park. When Park opens to everybody, way C (about a hundredth of a
+cent a game) or D is the answer; A gets us playing now with nothing new.
+
+**A real thumb costs more than the test thumb.** The pretend players move the stick in straight lines and change it seldom. A person's
+thumb never stops, so each far phone sends its stick 5 times a second, not 2: a squad game then counts about 27 + 20 = **47 a
+second, about 10,000 a game**, and Free carries two at once, not three. Computed, not measured.
+
+## Measured on this PC (Dec 25, pretend phones on a pretend line, no service)
+Three phones play the real squad game from the Park game chat (commit eb7bb9f9: three friends, each his own man, against a
+computer team, to 21). Six phones play today's five-on-five with three people sharing each team, because a three-against-three game
+with people on both sides does not exist yet. Short runs: 2 games a line, so these are first numbers, not final ones.
+
+| | 3 phones | 6 phones |
+|---|---|---|
+| Games finished, every screen with the same score | all | all |
+| A phone showing a ball or score the host's game never had (checked every frame, about 25,000 checks a game) | 0 | 0 |
+| How old the picture on a far phone is | 70 ms at 0 delay, 140 ms at 75, 215 to 240 ms at 150 | the same |
+| Longest freeze on a far phone, nothing going wrong | 0.5 to 1.0 s (at one message in five lost) | 0.5 to 1.1 s |
+| A player closes the app | computer has his man in 2 s; he is back in about 1.5 s after reopening | the same |
+| The host closes the app | next phone has the game going in 2.9 to 3.0 s | 3.0 s |
+| Points lost in a host change | 0 | 0 |
+| The next in line loses its connection for 10 s without knowing | game goes on for the others; it plays alone about 8 s and rejoins by itself | the same |
+| Presses that never reached the game (all of them pressed while the host was changing or a connection was down) | 6 of about 10,000 | 5 of about 20,000 |
+| Counted messages a second | 32 to 35 | 64 to 66 |
+| Counted messages a game | 5,500 to 8,500 | about 17,000 |
+
+**What 150 ms each way feels like** (the worst case asked for; most home Wi-Fi is far better):
+- Everybody else on the screen is about a quarter of a second behind the host's game.
+- A button (shoot, pass, steal) shows its result about 0.35 to 0.45 seconds after the press. The game itself judges it by what the
+  phone was showing when it was pressed, up to a third of a second back, so a well-timed press still counts as well-timed.
+- The phone's own man moves with the thumb at once: measured 33 ms from push to movement with the lead on, 260 to 470 ms without it.
+  He is drawn up to a quarter second of running ahead of the host's picture, about 1 foot from where the host has him on average.
+  The price: in tight spots he can look half a step past his defender when the host says he isn't. Measured over 4 games a line, few
+  standing starts in each, so the "at once" is solid and the averages are rough.
+
+**Not measured yet:** fairness between seats with people on both teams (needs hundreds of games and the real 3 on 3), the optional
+small wait on the host's own thumbs, a thumb that never stops, the real Supabase service, real phones.
 
 **Size, measured on today's game** (whole games, c704ebf7): a picture is 540 bytes on average (615 in the arcade game, never over
 1,200) for ten players, 8.6 a second. The whole game written out as text is 15,000 to 19,000 characters, so a full save fits in one
 message with room to spare (limit 256 KB). The game itself takes about a hundredth of a millisecond a step, so saving and loading cost
 nothing that shows. Data out: about 11 MB for a six-phone game, about the same as two minutes of video.
 
-**Speed kept inside the phone's own limit:** each phone sends at most 10 messages a second, as today.
+**Speed kept inside the phone's own limit:** each phone sends at most 9 messages a second.
+
+**What was done to get the count down** (the lead's third point): presses heard by the host only; saves ride inside a picture, not
+as a message of their own; no separate "I'm here" or "got it" messages; pictures at a quarter of the rate while the ball is dead
+(unless somebody just pressed); the stick at 5 a second plus at once on a start, a stop or a sharp turn; one person against the
+computer sends nothing at all. Pictures stay whole: a picture of only what changed breaks when one is lost, and one in five may be.
 
 ## How it works
 
@@ -105,7 +147,10 @@ the start is the same case: the computer keeps his seat until his phone says hel
 the rest of the game unless he comes back; the game never waits for anybody.
 
 **The host drops out.**
-1. The host saves the whole game at every basket, every change of possession and at least every 5 seconds, and sends that save to all.
+0. What a save holds today: the score, who has the ball and which seats are people (the Park game's own save, about 60
+   bytes). A new host starts from the top of that possession. An exact "whole game" save needs the game underneath to be written
+   out whole, which it can't be yet; when it can, nothing here changes but the size of the save.
+1. The host saves the game at every basket, every change of possession and at least every 5 seconds, and sends that save to all.
    Phones confirm it like a press, so the newest save reaches everybody.
 2. No picture for 2.5 seconds: the first phone in line that is still there says "I'm host now, round 2, my newest save is number 41".
    Each further phone in line waits 1.5 seconds longer, so two don't jump at once.
@@ -164,5 +209,6 @@ basketball gameplay chat.
 ## How it will be proven on this PC (no phones, no service)
 Three, then six pretend players in one game, with 0, 75 and 150 ms delay each way and 5 to 20% of messages lost; one closes the app in
 the middle; the host closes the app. Every screen must agree on score, ball and result. With equal players, no seat may win clearly
-more than another. Until the three-man game exists, this runs on today's game with several people sharing a team. Not covered by that:
+more than another. Three phones run on the real squad game; six run on today's game with several people sharing a team until a three-against-three with
+people on both sides exists. Run it: `bun scripts/park/online.ts 1 60 out.jsonl` then `... show out.jsonl` (through the queue). Not covered by that:
 real phones, real mobile networks and the real Supabase service. Those need Cory and friends.
