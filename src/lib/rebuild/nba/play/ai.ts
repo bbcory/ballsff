@@ -7,6 +7,7 @@
  * shoots with no timing bonus or penalty, so hands-off is exactly the rating.
  */
 import { arcTime } from "./arcade";
+import { plants, playing2 } from "./plays";
 import { clamp, CT, rimDist } from "./court";
 import { HZ, PLAYS, type Ent, type HoopSim, type PlayId } from "./sim";
 
@@ -459,6 +460,16 @@ export function defend(sim: HoopSim, side: 0 | 1) {
       const r = hr || 1;
       d.tx = CT.rimX + ((h.x - CT.rimX) / r) * Math.min(4, hr * 0.5);
       d.ty = CT.rimY + ((h.y - CT.rimY) / r) * Math.min(4, hr * 0.5);
+    }
+    if (sim.arc && !mine && playing2(sim) && hr < 24) {
+      // (Made up his mind to take a charge, he goes there and stands, whoever else is needed, and doesn't jump.)
+      const at = d === helper || sim.arc.plant.e === d.i ? plants(sim, h, d) : null;
+      if (at) {
+        [d.tx, d.ty] = at;
+        d.react = -1;
+        d.hands = 0;
+        continue;
+      }
     }
     // Nobody guards a man seventy feet from the basket: the defense gets back and picks him up as he comes over
     // half court (the ball a few steps sooner). A press is the one coverage that goes and gets him.

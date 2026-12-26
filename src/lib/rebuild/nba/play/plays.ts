@@ -48,6 +48,11 @@ export const PLAYS2 = {
   contact: 10,
   /** How near a man who is set has to be then to take the charge. */
   stood: 5.5,
+  /** How often a trip with a drive in it has the computer's help man plant himself for one, and what that adds to his getting it. */
+  plants: 0.1,
+  meant: 0.5,
+  /** The dunker is brought down this far in front of him (feet). */
+  bounced: 2.8,
   /** What each man who is home takes off going up through him (the second a little less, and no more than two). */
   through: 0.21,
   /** Room a man on the floor takes up (feet from the middle of him). */
@@ -157,14 +162,34 @@ export function leaning(sim: HoopSim, d: Ent, dx: number, dy: number): boolean {
   return (d.vx * dx + d.vy * dy) / l < -PLAYS2.leans;
 }
 
+/**
+ * The computer's help man reads a drive early and, now and then, plants himself in its way instead of jumping: he gets there, and stands. If
+ * it isn't a dunk, or he isn't there in time, he has helped nobody. Returns where he goes, or null.
+ */
+export function plants(sim: HoopSim, h: Ent, d: Ent): [number, number] | null {
+  const a = sim.arc!;
+  const p = a.plant;
+  const r = rimDist(h.x, h.y);
+  if (p.trip !== sim.trips) {
+    if (r < 10 || r > 21) return null;
+    // (Once a trip he makes up his mind.)
+    p.trip = sim.trips;
+    p.e = sim.rng.next() < clamp(PLAYS2.plants + (d.pl.a.iq - 70) * 0.006, 0.02, 0.3) ? d.i : -1;
+    const out = 6.5 / (r || 1);
+    p.at = [CT.rimX + (h.x - CT.rimX) * out, CT.rimY + (h.y - CT.rimY) * out];
+  }
+  return p.e === d.i ? p.at : null;
+}
+
 /** A dunk is going up: is somebody set in front of him? He takes the charge if he has stood there long enough, and doesn't jump. */
 export function charged(sim: HoopSim, e: Ent): Ent | null {
   for (const d of sim.ents) {
-    if (d.side === e.side || d.down || d.stun > 0 || d.jump > 0 || d.load || (d.still ?? 0) < 14) continue;
+    if (d.side === e.side || d.down || d.stun > 0 || d.jump > 0 || d.load || (d.still ?? 0) < (sim.arc!.plant.e === d.i ? 4 : 14)) continue;
     const r = Math.hypot(d.x - e.x, d.y - e.y);
     const ahead = (d.x - e.shot!.gx) * (CT.rimX - e.shot!.gx) + (d.y - e.shot!.gy) * (CT.rimY - e.shot!.gy) > 0;
     if (r > PLAYS2.stood || !ahead || rimDist(d.x, d.y) < CT.restricted - 1) continue;
-    if (sim.rng.next() < clamp(0.2 + (d.pl.a.iq - 70) * 0.008, 0.06, 0.42)) return d;
+    // (One who planted himself for it is there on purpose.)
+    if (sim.rng.next() < clamp(0.2 + (d.pl.a.iq - 70) * 0.008, 0.06, 0.42) + (sim.arc!.plant.e === d.i ? PLAYS2.meant : 0)) return d;
   }
   return null;
 }
