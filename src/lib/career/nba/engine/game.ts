@@ -18,6 +18,7 @@
  */
 import type { GameAsk, GameResult, Level } from "../../contract";
 import { mixSeed } from "@/lib/games/rng";
+import { usualPro, type Usual } from "@/lib/rebuild/nba/play/keyed";
 import { NGameSim, type SideInput } from "@/lib/rebuild/nba/engine";
 import { autoPlan, buildSide, type RotationPlan } from "@/lib/rebuild/nba/rotation";
 import { BX, type NPlayer } from "@/lib/rebuild/nba/types";
@@ -30,7 +31,7 @@ import { setAutoBadges } from "@/lib/rebuild/nba/play/career";
 import { badgesOfPlayer } from "./badges";
 import { finish } from "./result";
 import { Ball, BALL, benchOf, clockText, Coach, type Bench, type Out } from "./shifts";
-import { gradeOf, Grader } from "./grade";
+import { gradeOf, ORDINARY, spreadOf, Grader } from "./grade";
 
 /** Minutes in a game at each level (the world's own table: quarters of 8, 10 and 12 minutes). */
 export const LEVEL_MINUTES: Record<Level, number> = { hs: LEVELS.hs.mins, college: LEVELS.college.mins, pro: LEVELS.pro.mins };
@@ -235,6 +236,8 @@ export class CareerGame {
     // (In college, and for a center, his man is up on him sooner.)
     const tight = ask.level === "college" || ask.player.pos === "C";
     this.par = Math.round(clamp(((9 + (overall(ask.player) - 60) * 0.55 + star * 0.12) / 32) * (tight ? 0.35 : 0.6), tight ? 0.08 : 0.15, 0.95) * 1000) / 1000;
+    this.grader.wide = tune.arcade && ask.player.open ? ORDINARY[ask.level] : 0;
+    this.usual = ask.level === "pro" ? usualPro(overall(ask.player)) : { pts: ask.level === "hs" ? 0.6 : 0.56, shot: ask.level === "hs" ? 1.25 : 1.1, grip: 1 };
     this.ball = new Ball(ask.level === "pro" ? overall(ask.player) : clamp(68 + gap * 1.4, 60, 92), tight);
     if (shifts) {
       this.coach = new Coach(this.eng, this.side, this.idx, this.plen, ask.trust);
@@ -376,7 +379,7 @@ export class CareerGame {
   /** His shift so far: what it is graded, and on how many plays. */
   private shiftGrade(): { shift: number; plays: number } {
     const g = this.grader;
-    return { shift: gradeOf(g.total - this.mark.total, g.plays - this.mark.plays, g.notes.length - this.mark.notes), plays: g.plays - this.mark.plays };
+    return { shift: g.wide ? spreadOf(g.wide, g.total - this.mark.total, g.plays - this.mark.plays, g.notes.length - this.mark.notes) : gradeOf(g.total - this.mark.total, g.plays - this.mark.plays, g.notes.length - this.mark.notes), plays: g.plays - this.mark.plays };
   }
 
   /** Every shift: the coach makes up his mind before each trip. */
@@ -468,6 +471,8 @@ export class CareerGame {
   /** How well they looked for him before they had enough (it comes back). */
   private warm: number | null = null;
   private readonly par: number;
+  /** What an ordinary thumb puts up at his rating (keyed.ts): what a defense expects of him. */
+  private readonly usual: Usual;
 
   /** The next stretch, if the clock has reached it. Stretches the game has already gone past are dropped. */
   private due(): Stretch | null {
@@ -551,7 +556,7 @@ export class CareerGame {
       lift: this.side === 0 ? [0, cpu] : [cpu, 0],
       start: { q: e.per + 1, left: e.left, score, fouls: [Math.min(4, e.sides[0].tf), Math.min(4, e.sides[1].tf)], off: e.ball, pf, energy },
       ...(this.tune.arcade ? { arcade: { clock: this.tune.clock ?? STRETCH_CLOCK, wary: this.wary, ...(this.tune.read ? { read: true } : {}), ...(this.tune.flow ? { flow: true } : {}), ...(this.tune.plays ? { plays: true } : {}), ...(this.tune.stunts ? { stunts: true } : {}) } } : {}),
-      career: { team: this.side, id: this.id, level: this.ask.level, chem: this.ask.chem, trust: this.ask.trust, hot: [this.byHand.pts, this.byHand.sec], ...(this.tune.arcade ? { tap: { ...this.tap } } : {}), ...(this.coach ? { stops: true, par: this.par, key: KEYED[this.ask.level] } : {}) },
+      career: { team: this.side, id: this.id, level: this.ask.level, chem: this.ask.chem, trust: this.ask.trust, hot: [this.byHand.pts, this.byHand.sec, this.byHand.fga + this.byHand.fta * 0.44], ...(this.tune.arcade && this.ask.player.open ? { usual: this.usual } : {}), ...(this.tune.arcade ? { tap: { ...this.tap } } : {}), ...(this.coach ? { stops: true, par: this.par, key: KEYED[this.ask.level] } : {}) },
     });
     this.grader.attach(this.hoop);
     return true;

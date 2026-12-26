@@ -196,3 +196,24 @@ were 12, and the same twice running 0 times where it was 59 (in 40 games, 519 mo
   Nobody gets up from under somebody (`buried()`). `badge.html?…&loose=1` knocks the ball out of every other tackle, `&fourth=1` makes every third down a fourth.
 - After the whistle, second pass: `afUp2` and `afHelp2` pull a man up who lies on his face; help goes to the man who had the ball first, from up to
   13 yards. 24 pull-ups in 80 downs, 63 hung heads. Most sacks never show a sack move: 93 of 131 are knockouts, and none of the rest came from behind.
+
+## Park football: over a tackler's head (Dec 26)
+`pk_fpark.py`, pack nfl-fpark. Drawn and through the bar; **no game plays it yet**, because Park football has no screen.
+- `pkOver`: a hand on the man's back, a whole turn in the air, and he runs on. `pkUnder`: the man he goes over. For a side on fire only.
+- When: the hurdle starts as `hurdle4`, whose first 8 frames it shares. On `beat:hurdle:<runner>:<tackler>:2` (clean) show `pkOver` with
+  `from: 8 / 32`; then the picture never promises what the game hasn't said. The tackler gets `pkUnder` instead of `tkWhLow`, with `from: 8 / 46`.
+- Where: his hand is on the man's back when the man stands 0.76 of a height in front of the place the runner jumped from, facing him.
+- It is 6 frames longer than the hurdle (32, not 26), down on the grass again at frame 20. Whoever writes the rule: a hop of 0.4 seconds from the contact.
+- A hitter who kept his feet after a knockout does the celebration of the moment (`big3`) in place of the flex or the stare, not after it: most sacks are
+  knockouts, and it began 2.6 seconds after the whistle. Now 1.1 to 1.7.
+
+## Receiver against corner: where they touch (Dec 26, BB Players/ONE-ON-ONE.md)
+`pk_contact.py`, pack nfl-contact, always both men, started on one frame. What has daylight between them is pack nfl-duel (Football catch animations).
+- The computer's corner starts his hands back 0.24 seconds before `sim.oo.punch` (`Stage.punch()`): what a person times his flick to.
+- `jam:<receiver>:<corner>:hit|miss` → `Stage.jam()`: `cbJam` (hands land at its frame 7 of 33) with `wrJam` (stood up, off his path), or `cbStumble` (his weight
+  goes after his hands, half a second, he keeps his feet). `jam:<receiver>` alone shows what it always did. `cbWhiff` (on a hand and a knee) is drawn, not used.
+- `oo:break:covered` → `cbHip`, a hand on his hip.
+- `oo:ball:hit:<worked>` → `Stage.arrives()`: `cbPop` with `wrPopDrop`, or `cbPopOff` with `wrPopHold`.
+- `oo:ball:swat:1` → `cbLate` with `wrPopDrop`; `:0` → `cbLateMiss` (only when he faces the man). `oo:ball:pick:1` → `cbOver` with `wrRobbed`; if he is
+  already in a pick of his own, only the receiver's half. `oo:d:held` → `cbHip`, at most every two seconds. All in `Stage.reaches()`.
+- `badge.html?…&jam=1` and `&hit=1` make these happen on the test page.

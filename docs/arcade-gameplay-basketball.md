@@ -190,6 +190,25 @@ Blocks and steals a game with a good thumb at 60 / 75 / 90: guard 0.5 / 0.7 / 1.
 A takeover he turns on himself changes the next three trips each way. Worth in points over those: finisher 1.8, shooter 1.6 (if he attacks
 with it), playmaker 1.3, stopper 1.3, rebounder 1.0. They were worth 0.1 to 0.5 before. Count again: `scripts/gameday/takeover.ts`.
 
+## Career: how a defense keys on him, and how he is marked (keyed.ts, grade.ts)
+Players from the open builder. A defense used to go by his points alone, so a good thumb was squeezed back to the same number as a poor one. Now:
+- points on few shots bring less of it, volume brings more; it costs him most over a man, little when he is open, and a pass out of it finds a teammate alone. A star is held on to harder.
+- the marks are further apart (an ordinary pro night is a 62), and a night played by hand teaches by how it went, as a simmed one does.
+
+A season of 82 for a shooting guard, average and good thumb, points a game (before in brackets, 40 games):
+
+| Overall | Average | Good |
+|---|---|---|
+| 70 | 14.5 (15.7) | 16.7 (16.1) |
+| 80 | 23.3 (22.8) | 25.2 (22.8) |
+| 88 | 25.3 (31.7) | 28.6 (30.9) |
+| 92 | 29.1 (36.6) | 30.9 (37.1) |
+| 97 | 31.6 (43.5) | 34.9 (44.5) |
+
+Overall at 20 / 25 / 30 in whole careers, two of each: poor 75-79 / 85-87 / 87-88, average 75-77 / 85-88 / 88-90, good 79-83 / 89-92 / 92-94.
+High school has 35 seconds to shoot and college 30, 20 after an offensive rebound. A simmed game gives about what an ordinary thumb would have had.
+Count again: `scripts/gameday/first-week.ts` (LEVEL, OVR), `scripts/gameday/whole-career.ts`.
+
 ## Men going down in regular games (plays.ts `breakHim`)
 
 A person's handler puts his man down when he goes the wrong way (as before, a little less often), and now also after a move that set it up,

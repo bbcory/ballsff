@@ -42,6 +42,8 @@ export const FEEL = {
   acc: [0.02, 0.03, 0.011],
   /** Jumping (vrt): feet. */
   vrt: 0.03,
+  /** And getting it off over a man (vrt): a lay-up or a jump shot, for how covered he is, both teams alike. */
+  above: 0.005,
   /** Speed with the ball (swb): share of his speed. */
   swb: 0.006,
   /** Passing: how much faster it gets there (feet a second) and what a pass on the money adds to the shot (pac); steps his man is late (vsn). */
@@ -52,7 +54,11 @@ export const FEEL = {
   /** First step (acc): how many steps further behind any move toward the basket or across leaves his man. */
   gone: 0.4,
   /** His pull on a rebound at each end, on top of what it was. */
-  board: 0.6,
+  board: 0.3,
+  /** At the far end each point over this takes some back again (he is there first anyway, with his height and his jump): the best season on the boards is about eighteen a game, not more. */
+  crowded: [80, 2.5],
+  /** And what going up in time for one is worth, for everybody in such a game (it was made for a game nobody has a career in). */
+  up: 0.45,
   /**
    * A jump timed right that sends it back, and a reach timed right that comes away with it: the share of the ordinary odds he has at 90, what
    * each point is worth, and (blocks) each inch over 6-5. A guard at 90 with a good thumb gets about one and a half blocks and three steals.
@@ -108,6 +114,7 @@ export function hisShot(sim: HoopSim, e: Ent, r: ShotRead, open: number, speed: 
     if (r.kind === "dunk") r.base += home * ((f.dnk - FEEL.mid) * FEEL.dnk - Math.max(0, FEEL.small[0]! - e.pl.ht) * FEEL.small[1]!);
   }
   let add = r.spot === 0 ? covered * (f.str - FEEL.mid) * FEEL.str : 0;
+  if (r.kind !== "dunk" && !lob) add += covered * (f.vrt - FEEL.mid) * FEEL.above;
   if (r.kind === "layup") add += (f.lay - FEEL.mid) * FEEL.lay;
   // (His jump shot from there is his own man's alone.)
   else if (r.kind !== "dunk" && full(sim, e)) add += ((r.spot === 1 ? e.pl.a.mid : e.pl.a.tp) - FEEL.mid) * FEEL.shot[r.spot]!;
@@ -138,4 +145,12 @@ export const onTheMoney = (sim: HoopSim, passer: Ent): number => over(sim, passe
 /** How much further behind his first step leaves his man (steps of a sixtieth). */
 export const leaves = (sim: HoopSim, e: Ent): number => over(sim, e, fineOf(e.pl).acc) * FEEL.gone;
 export const seesIt = (sim: HoopSim, e: Ent): number => Math.round(over(sim, e, fineOf(e.pl).vsn) * FEEL.vsn);
-export const boards = (sim: HoopSim, e: Ent): number => over(sim, e, e.side === 0 ? e.pl.a.orb : e.pl.a.drb) * FEEL.board;
+export const boards = (sim: HoopSim, e: Ent): number => {
+  const v = e.side === 0 ? e.pl.a.orb : e.pl.a.drb;
+  const past = Math.max(0, v - FEEL.crowded[0]!);
+  return full(sim, e) ? (v - past - FEEL.mid) * FEEL.board - past * FEEL.crowded[1]! : 0;
+};
+/** His rating where it says how high he gets a hand on it: past the point where it is crowded it says no more. */
+export const grabs = (sim: HoopSim, e: Ent, rate: number): number => (full(sim, e) ? Math.min(rate, FEEL.crowded[0]!) : rate);
+/** What being in the air for it counts. */
+export const inTheAir = (sim: HoopSim, pull: number): number => (bothWays(sim) ? pull * FEEL.up : pull);

@@ -36,10 +36,12 @@ const CASES: Record<string, Case> = {
   hips: { on: () => true, do: line, see: /^oo:hips/, lead: -0.6, every: 0.2 },
   open: { on: () => true, do: brk(-1), see: /^oo:break:open:.*2$/, lead: 0.2 }, covered: { on: () => true, do: brk(1), see: /^oo:break:covered/, lead: 0.2 },
   run: { on: (o) => !o.stance.up, see: /^oo:hips:1/, lead: 0.15, every: 0.11, whole: 0.9 }, runL: { on: (o) => !o.stance.up, see: /^oo:hips:-1/, lead: 0.15, every: 0.11, whole: 0.9 },
-  trip: { on: () => true, do: (s, o) => { brk(-1)(s, o); if (o.last && s.t - o.last.at > 0.2 && s.t - o.last.at < 0.3) s.flick("left"); }, see: /^oo:trip/, lead: 0.1 },
+  // (Before anybody is open: the ball would be on its way.)
+  trip: { on: () => true, do: (s, o) => { line(s, o); if (o.line && !o.last && s.t - o.line.at > 0.25) s.flick("left"); else if (o.last?.says !== "trip" && o.last && s.t - o.last.at > 0.2) s.flick("right"); }, see: /^oo:trip/, lead: 0.25 },
   stop: { on: () => true, do: (s, o) => { line(s, o); if (o.line && o.hips && !o.last && s.t - o.line.at > 0.6) s.flick("down"); }, see: /^oo:break:open:0/, lead: 0.15 },
   chase: { on: (o) => o.stance.up && !!o.stance.side, do: brk(-1), see: /^oo:break:open/, lead: -0.7, every: 0.16 },
   head: { on: () => true, guard: 0, see: /^oo:lean:.*0$/, lead: 0.15 }, real: { on: () => true, guard: 0, see: /^oo:lean:.*1$/, lead: 0.15 }, held: { on: () => true, guard: 0.95, see: /^oo:d:held/, lead: 0.3 },
+  headOff: { on: (o) => o.stance.up, guard: 0, see: /^oo:line/, lead: 0.3 },
   read: { on: () => true, guard: 0.95, see: /^oo:d:read/, lead: 0.4 }, bit: { on: () => true, guard: 0.3, see: /^oo:d:(bit|wrong)/, lead: 0.4 },
   miss: { on: () => true, do: (s, o) => { brk(-1)(s, o); const a = s.ball.air; if (a?.to === me0 && a.dur - a.t < 0.62) s.grab(s.o.los % 3); }, see: /^snag:early/, lead: 0.4 },
 };

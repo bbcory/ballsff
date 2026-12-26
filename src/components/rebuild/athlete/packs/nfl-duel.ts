@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "12d43bcf",
-  bytes: 61074,
+  file: "3af56c82",
+  bytes: 61534,
   like: {
     cbShade: "stDb1",
     cbPress: "stDb1",
