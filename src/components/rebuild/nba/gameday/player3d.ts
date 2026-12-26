@@ -24,7 +24,7 @@ import { type Fall, fallAt, type Falls, startFall } from "./falls";
 import { gaitOf, runCheerOf, whyOf, type Why } from "./runs";
 import { boardOf, contestOf, EMOTES, emoteOf, HANDS, passOf, stanceOf } from "./acts";
 import { ready } from "@/components/rebuild/athlete/packs";
-import { contestBy, DOWN, fallAt as lieAt, lostTo, RISE, type Rise, riseAt, riseTo, laneOf, moveTell, netAt, passTell, throwIn, tellAt, guardOf, HELD, KIN, LEFTWARD, oneOf, passFlip, passPool, type Pool, slideOf, standOf, takePool, TWO_HANDS } from "./acts2";
+import { contestBy, DOWN, fallAt as lieAt, lostTo, RISE, type Rise, riseAt, riseTo, laneOf, moveTell, netAt, passTell, throwIn, tellAt, guardOf, HELD, KIN, LEFTWARD, oneOf, passFlip, passPool, type Pool, slideOf, standOf, takePool, TWO_HANDS, parkPass, type Moment } from "./acts2";
 import { DUO } from "./duo";
 import type { Skills } from "../../gameday/fit";
 import { fineOf } from "@/lib/rebuild/nba/play/career";
@@ -2976,6 +2976,8 @@ export class Rig {
   headAt(out: THREE.Vector3): THREE.Vector3 {
     return this.ath ? this.ath.bones[BI.head]!.getWorldPosition(out) : out.copy(this.root.position).setY(this.root.position.y + this.H * 0.87);
   }
+  /** The park: what is going on as he throws it. */
+  moment: Moment | null = null;
   /** Does the hand he has out really get to the ball? */
   private touched = false;
   private touches(on: string) {
@@ -3260,7 +3262,9 @@ export class Rig {
         const side = way(b.at);
         const far = b.at.distanceTo(this.root.position);
         // (A Career player who throws them behind his back always does.)
-        const own = arcadeMoves() && b.st !== "behind" ? ((ath.playing as string) === "t_inover" ? ready<Move>("p_over", "nba") : (ath.playing as string) === "t_in" ? ("pass" as Move) : this.pick(passPool(side, far, Math.round((fineOf(e.pl).pac + fineOf(e.pl).vsn) / 2), b.st, this.going), id, b.n)) : null;
+        const own = arcadeMoves() && b.st !== "behind" ? ((ath.playing as string) === "t_inover" ? ready<Move>("p_over", "nba") : (ath.playing as string) === "t_in" ? ("pass" as Move) : this.pick(this.moment && !b.st ? parkPass(side, far, Math.round((fineOf(e.pl).pac + fineOf(e.pl).vsn) / 2), this.going, this.moment, id, b.n, this.did.get(id + "pass")) : passPool(side, far, Math.round((fineOf(e.pl).pac + fineOf(e.pl).vsn) / 2), b.st, this.going), id, b.n)) : null;
+        // (Thrown in from out of bounds it was chosen as he wound up; it counts as his last one all the same.)
+        if (own) this.did.set(id + "pass", own);
         const p = own ? { id: own, mirror: passFlip(own, side) } : passOf(id, b.n, side, far, e.pl.a.hnd, b.st, arcadeMoves());
         if (p) {
           const [, , out, , end] = marksOf(p.id);
@@ -3402,7 +3406,7 @@ export class Rig {
         // (From the way he is about to face, not from wherever he was looking as it began.)
         const y = this.rimward(e, cx.flip);
         const a = Math.atan2(t.x * Math.cos(y) - t.z * Math.sin(y), t.x * Math.sin(y) + t.z * Math.cos(y));
-        const m = t.k === "move" ? moveTell(a, right, t.move) : cx.out ? throwIn(a, (t.n & 1) === 1) : passTell(a);
+        const m = t.k === "move" ? moveTell(a, right, t.move) : cx.out ? throwIn(a, this.did.get(e.pl.id + "pass") === "p_over" ? false : this.did.get(e.pl.id + "pass") === "pass" ? true : (t.n & 1) === 1) : passTell(a);
         this.telling = { n: t.n, id: ready<Move>(m.id, "nba") };
         this.softT = 0.24;
         // (All of him says it, his feet too, unless he is really on the run.)

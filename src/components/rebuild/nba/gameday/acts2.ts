@@ -85,6 +85,11 @@ export const POOLS = {
   passSide: ["p_wrap", "p_shovel", "p_bounce1", "p_hook"],
   passSlick: ["p_nolook", "p_wrap", "p_behind", "p_shovel", "p_bounce1", "p_hook"],
   passNear: ["p_hand", "p_shovel"],
+  // (The ones for show, each for its own moment: `showPass`.)
+  passThread: ["p_bounce", "p_bounce1"],
+  passPlain: ["p_shovel", "p_hook", "p_bounce1"],
+  passRound: ["p_wrap"],
+  passShowAll: ["p_nolook", "p_behind", "p_wrap"],
   passBack: ["p_back", "p_drop"],
   passLob: ["p_lob", "p_over"],
   // (Pack nba-lobs.) Up off the backboard, and going up for a lob.
@@ -211,6 +216,57 @@ export function passPool(side: number, far: number, hands: number, st?: string, 
   if (a < 0.6 && far > 32 && going > 4) return "passRun";
   if (a < 0.6) return far > 24 ? "passFar" : "pass";
   return far < 7 ? "passNear" : hands >= 60 ? "passSlick" : "passSide";
+}
+/** What is going on as he throws it (the park). */
+export interface Moment {
+  /** They are off and running: the ball has just been won, or the man it is for is flying to the basket. */
+  fast: boolean;
+  /** His side is on fire, or has the court for the so-manieth game running (0 to 1). */
+  high: number;
+  /** How far the nearest man guarding him is (feet), and how many of them stand close to the line of the pass. */
+  press: number;
+  lane: number;
+}
+/** That, read off the game as `e` throws it to `to`. `since` = steps since the ball was won, `hot` = his side is on fire, `wins` = games in a row. */
+export function momentOf(ents: readonly Ent[], e: Ent, to: Ent, since: number, hot: boolean, wins: number): Moment {
+  const [dx, dy] = [to.x - e.x, to.y - e.y];
+  const l2 = dx * dx + dy * dy || 1;
+  const them = ents.filter((o) => o.side !== e.side && !(o.down ?? 0));
+  const lane = them.filter((o) => {
+    const w = ((o.x - e.x) * dx + (o.y - e.y) * dy) / l2;
+    return w > 0.12 && w < 0.88 && Math.abs((o.x - e.x) * dy - (o.y - e.y) * dx) / Math.sqrt(l2) < 3.2;
+  }).length;
+  return {
+    // (Less than nothing: that was in the game before this one.)
+    fast: (since >= 0 && since < 200) || Math.hypot(to.vx, to.vy) > 14,
+    high: Math.min(1, (hot ? 0.7 : 0) + wins * 0.2),
+    press: Math.min(...them.map((o) => Math.hypot(o.x - e.x, o.y - e.y)), 99),
+    lane,
+  };
+}
+/** The ones people talk about. */
+export const FLASHY: ReadonlySet<string> = new Set(["p_nolook", "p_behind", "p_wrap", "p_back"]);
+/**
+ * A pass with something on it, if this is a moment for one. Between two men it goes off the floor; with a man up on him it goes round that man;
+ * on the run, or with the crowd behind them, he looks the other way or takes it behind his back. A man without the hands for it doesn't try, and an
+ * ordinary moment gets an ordinary pass: null. `u`: 0 to 1, the same for everybody who watches.
+ */
+export function showPass(side: number, far: number, hands: number, m: Moment, u: number): Pool | null {
+  const a = Math.abs(side);
+  if (a > 1.85 || far < 6 || far > 30) return null;
+  // (First whether this is a time to show off at all: on the run, or hot. Then what the men in the way ask for.)
+  const often = 0.02 + (hands - 58) * 0.002 + (m.fast ? 0.6 : 0) + m.high * 0.8;
+  if (a >= 0.6 && hands >= 58 && u < often) return "passShowAll";
+  if (m.lane >= 2 && a < 1.2 && far < 24) return "passThread";
+  return a >= 0.6 && hands >= 58 && m.press < 4 && u > 0.8 ? "passRound" : null;
+}
+/** Which pass in the park: one for the moment, or a plain one. (The ones for show are not in the plain lists: there they come when they are earned.)
+ *  `last`: his last one. Two for show running, by one man, is showing off. */
+export function parkPass(side: number, far: number, hands: number, going: number, m: Moment, id: string, n: number, last = ""): Pool {
+  const plain = passPool(side, far, hands, undefined, going);
+  const show = showPass(side, far, hands, m, roll("show", n, id));
+  if (show && (show === "passThread" || !FLASHY.has(last))) return show;
+  return plain === "passSlick" || plain === "passSide" ? "passPlain" : plain;
 }
 export const passFlip = (move: string, side: number) => (Math.abs(side) < 0.6 ? false : TO_RIGHT.has(move) ? side > 0 : side < 0);
 /** Which catch. `up`: he is off the floor for it, or bringing a rebound down. `side` as above. */

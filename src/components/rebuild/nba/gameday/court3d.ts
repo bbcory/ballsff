@@ -14,9 +14,10 @@ import { Finishes, roll } from "./finishes";
 import { arcadeMoves, infoOf } from "@/components/rebuild/athlete/athlete";
 import type { Move } from "@/components/rebuild/athlete/athlete-data";
 import { Room } from "./room";
+import { onFire } from "@/lib/rebuild/nba/play/arcade";
 import { has, packsSoon } from "@/components/rebuild/athlete/packs";
 import { celebrates } from "./acts";
-import { beatenMan, endOf, feelOf } from "./acts2";
+import { beatenMan, endOf, feelOf, momentOf } from "./acts2";
 import { Duo } from "./duo";
 import { Landing } from "./landing";
 import { Check, CHECK_GAP, CHECK_LONG, checkOf, showsOff, standAcross, talkOf, WalkOff, wayBack } from "./street";
@@ -1679,6 +1680,7 @@ export class Court3D {
   events(sim: HoopSim, evs: readonly Ev[]) {
     for (const ev of evs) {
       if (ev.k === "move" && this.rigs[ev.e]) this.rigs[ev.e]!.movedAt = ev.n;
+      if (ev.k === "steal" || ev.k === "reb") this.wonAt = ev.n;
       if (ev.k === "move" && sim.ents[ev.e]) this.rigs[arcadeMoves() ? beatenMan(sim.ents[ev.e]!, ev.beat, sim.ents) : sim.ents[ev.e]!.man]?.beat(ev.timed ? ev.beat : 0, ev.n);
       this.react(sim, ev);
       if (this.park(sim) && ev.k === "make") this.back = { team: sim.ents[ev.e]?.team ?? 0, n: ev.n };
@@ -1759,6 +1761,8 @@ export class Court3D {
     r.act("cheer", undefined, how === "stand" ? c.id : undefined, sim.n);
     c.at = sim.n;
   }
+  /** The step somebody last won the ball. */
+  private wonAt = -999;
   /** The park (src/lib/park): its own state in the game, where there is one. */
   private park(sim: HoopSim) {
     return arcadeMoves() ? (sim as { park?: { still?: number; check?: { given: number; top: number; by: number; spots: [number, number][] } | null } | null }).park ?? null : null;
@@ -1909,6 +1913,7 @@ export class Court3D {
     else if (own.k === "dive") this.rigs[own.e]?.act("dive", undefined, own.ok ? "ok" : "lost", own.n);
     if (ev.k === "pass") {
       const to = sim.ents[ev.to];
+      if (this.rigs[ev.e]) this.rigs[ev.e]!.moment = to && this.park(sim) ? momentOf(sim.ents, sim.ents[ev.e]!, to, sim.n - this.wonAt, onFire(sim, sim.ents[ev.e]!.team), sim.ents[ev.e]!.team === 0 ? ((this.park(sim) as { rules?: { wins?: number } }).rules?.wins ?? 0) : 0) : null;
       this.rigs[ev.e]?.act("pass", to ? this.tmp.set(this.wx(to.x), 4, this.wz(to.y)) : undefined, sim.ents[ev.e]?.pl.cx?.an?.["pass"] ?? (ev.lob && arcadeMoves() ? "lob" : undefined), ev.n);
     } else if (ev.k === "glass") {
       this.rigs[ev.e]?.act("pass", this.tmp.set(this.wx(ev.x), ev.z, this.wz(ev.y)), "glass", ev.n);
