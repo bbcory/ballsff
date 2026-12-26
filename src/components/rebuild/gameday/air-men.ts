@@ -329,9 +329,9 @@ export class AirMan {
     this.lunges = Math.max(0, Math.min(1, this.lunges + (on ? dt / 0.1 : -dt / 0.16)));
     if (!this.lunges || !foe || m.leap || m.down > 0) return void (this.lunges = 0);
     const k = this.lunges * this.lunges * (3 - 2 * this.lunges), c = r.joints().chest, dx = foe.x - m.x, dy = foe.y - m.y, d = Math.hypot(dx, dy) || 1, far = 0.36 * r.tall;
-    // (At his man, as far as arms go, no farther.)
+    // (At his man, as far as arms go, no farther. Still turning round, his chest is the turn's: both at once would throw his head.)
     const at: V3 = [c[0] + m.vx * dt + (dx / d) * far, c[1] - 0.04 * r.tall, c[2] - m.vy * dt - (dy / d) * far];
-    r.toBall = { at, k: [k, k], palm: 0, into: 0.1, trunk: [0.8 * k, 0], look: at, eyes: k };
+    r.toBall = { at, k: [k, k], palm: 0, into: 0.1, trunk: [/^cv/.test(r.doing) ? 0 : 0.8 * k, 0], look: at, eyes: k };
   }
   private hands(r: Shown, m: Man, w: Air, rising: number, other: Rival | null, dt: number, c0: Contact | null, whole: boolean) {
     this.shown = this.pull = this.holds = null;

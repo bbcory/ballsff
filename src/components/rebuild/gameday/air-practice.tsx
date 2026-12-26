@@ -297,7 +297,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       if (bd && shown !== bd.join()) (shown = bd.join()), stage.score(bd[0], bd[1], 0, 0);
       // (What the clock has left over after its whole steps: the ball in the air is drawn that much farther on.)
       stage.stepPast = acc;
-      stage.aim(eye.shot(now2, held ? 0 : dt, cut.current), dt, cut.current);
+      stage.aim(eye.shot(now2, held ? 0 : dt, cut.current, !!props.current.one), dt, cut.current);
       cut.current = false;
       stage.frame(now2, props.current.kit, { clock, shake: 0, toGo: 0, side: now2.mode === "corner" ? "d" : "o", me: now2.me.id, plain: true, ...(tight ? { punch: hits.punch, squeeze: hits.squeeze, wall: held ? 0 : dt } : {}) }, go);
       // (Pictures without the field or without him don't count. `up`: a stage that builds its paints beside the picture says when it is through.)

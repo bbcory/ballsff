@@ -346,6 +346,11 @@ export class FootEar extends Ear {
       }
       return true;
     }
+    if (word === "tackle") {
+      // (The hit, as he has him. No ground under it: nobody falls in the picture yet, and a fall that isn't seen is only a noise.)
+      if (this.hits) this.say("pads", 0.55, w && { pan: w.pan, near: Math.max(0.9, w.near) });
+      return true;
+    }
     if (word === "ran") {
       // (His run is over, however it ended.)
       if (his) this.running = false;
