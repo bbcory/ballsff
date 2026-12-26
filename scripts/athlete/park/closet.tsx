@@ -18,7 +18,7 @@ const two = [{ ...all.find((x) => x.pos === "SF")!, look: look0 }, { ...all.find
 // (&fits=2: two outfits already put away.)
 if (q.has("fits")) { const o = SQUAD_NOW["you"]!; keepFit(0, { name: "Friday night", outfit: { ...o, top: "jacket", topA: "#7a1f2b", topB: "#f1ead8", low: "jeans", lowA: "#2c4a78", lowB: "#c98a3a", hat: "bucket", hatA: "#1b1e26", hatB: "#c22f2f" } }); keepFit(1, { name: "", outfit: { ...o, top: "vest", topA: "#e8702a", topB: "#1b1e26", low: "longs", hat: "phones", hatA: "#c22f2f", hatB: "#f4f4f2", shoes: "boots" } }); } else localStorage.removeItem("bb-park-fits");
 // (&was=1: an older closet put beside it as closet-was.tsx, never committed.)
-const { Closet, meOf } = (q.has("was") ? await import(/* @vite-ignore */ ["/src/components/park/menu", "closet-was.tsx"].join("/")) : await import("@/components/park/menu/closet")) as typeof import("@/components/park/menu/closet");
+const { Closet, meOf } = (q.has("was") ? await Object.values(import.meta.glob("../../../src/components/park/menu/closet-was.tsx"))[0]!() : await import("@/components/park/menu/closet")) as typeof import("@/components/park/menu/closet");
 let me: Me | undefined;
 if (q.has("career")) {
   for (const [slot, p] of two.entries()) await writeCareer({ v: 1, sport: "nba", slot, seed: 1, created: 0, updated: 0, player: p, facts: [], story: {}, world: {} } as never, { slot, sport: "nba", name: `${p.first} ${p.last}`, num: p.num, pos: p.pos, ovr: 80, team: "", updated: 0 } as never);

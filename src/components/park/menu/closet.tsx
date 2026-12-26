@@ -162,7 +162,7 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
         </div>
       </div>
 
-      <div key={kindId} role="group" aria-label={kind.label} className={`h-[54%] shrink-0 rounded-3xl bg-surface/45 p-2.5 landscape:h-full landscape:w-[50%] ${kind.id === "fits" ? "overflow-y-auto overscroll-contain" : "flex flex-col gap-2.5"}`}>
+      <div key={kindId} role="group" aria-label={kind.label} className={`h-[54%] shrink-0 rounded-3xl bg-surface/45 p-2.5 landscape:h-full landscape:w-[52%] ${kind.id === "fits" ? "overflow-y-auto overscroll-contain" : "flex flex-col gap-2.5"}`}>
         {kind.id === "fits" ? (
           <FitWall mine={mine} who={who} stage={ready} onWear={wear} />
         ) : !shapes.length && !trays.length ? (
@@ -180,7 +180,7 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
             ))}
             {tray && (
               <div className="flex min-h-0 flex-1 flex-col gap-2 landscape:flex-row">
-                <div role="tablist" aria-label={`${kind.label}: what to change`} className="flex shrink-0 gap-1.5 overflow-auto [scrollbar-width:none] landscape:w-[4.4rem] landscape:flex-col">
+                <div role="tablist" aria-label={`${kind.label}: what to change`} className="flex shrink-0 gap-1.5 overflow-auto [scrollbar-width:none] landscape:w-[4.1rem] landscape:flex-col">
                   {trays.map((t) => (
                     <button key={t.tab} type="button" role="tab" aria-selected={t === tray} onClick={() => (setTab(t.tab), t.thing?.turn !== undefined && stage?.look(whole ? "full" : kind.part, t.thing.turn))} className={`flex min-h-11 min-w-[3.4rem] flex-1 items-center justify-center gap-1.5 rounded-2xl px-1.5 text-[13px] font-bold leading-none landscape:max-h-12 landscape:min-w-0 ${t === tray ? "bg-foreground text-background" : "bg-surface-2"}`}>
                       {t.color && !t.thing && <i className="h-3.5 w-3.5 shrink-0 rounded-full border border-foreground/60" style={{ background: tintOf(mine, t.color.of) }} aria-hidden />}
@@ -256,7 +256,7 @@ function Shapes({ name, row, children }: { name: string; row: number; children: 
 /** Little ones, big enough for a thumb: as many side by side as there is room for. */
 function Cells({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <div role="group" aria-label={name} className="grid grid-cols-[repeat(auto-fill,minmax(2.6rem,1fr))] gap-1.5">
+    <div role="group" aria-label={name} className="grid grid-cols-[repeat(auto-fill,minmax(2.6rem,1fr))] gap-1.5 landscape:gap-1">
       {children}
     </div>
   );
@@ -377,7 +377,7 @@ function FitWall({ mine, who, stage, onWear }: { mine: Outfit; who: Me; stage: S
         );
       })}
       {/* (Before the ready-made ones: under all of them nobody found it.) */}
-      <button type="button" onClick={() => (setNaming(null), setSaving(saving === null ? "where" : null))} className="flex min-h-[4.5rem] flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-foreground/40 text-[13px] font-bold leading-tight">
+      <button type="button" onClick={() => (setNaming(null), setSaving(saving === null ? "where" : null))} className="flex min-h-[4.5rem] flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-foreground/40 px-2 text-center text-[13px] font-bold leading-tight">
         <Plus className="h-6 w-6" aria-hidden />
         Save this fit
       </button>
