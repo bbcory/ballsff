@@ -16,23 +16,31 @@ export const footballFile = () => (arcadeFootball() ? `arcade-football-${ARCADE_
 /** The frame the ball leaves his hand in a throw. */
 export const RELEASE = 8;
 
-/** Flat out (pack nfl-cut): the core's sprint is made for 2.85 heights a second, and free football runs 4.5. What it covers a round, and in how many frames. */
-const FULL = { far: 2.05, n: 14 };
-export type Gait = keyof typeof STRIDE | "goFull";
+/** Flat out (pack nfl-cut): the core's fastest is made for 2.85 heights a second (a heavy man's for 1.75), and free football runs 4.5. What a round covers, and in how many
+ *  frames. */
+const FULL = { goFull: { far: 2.05, n: 14 }, goFullBig: { far: 1.8, n: 15 } } as const;
+export type Gait = keyof typeof STRIDE | keyof typeof FULL;
+const isFull = (g: string): g is keyof typeof FULL => g in FULL;
+/** Free football only, until it has been seen in a normal down (Jarvis, Dec 26): the stage says which it is. Then this goes, and it is always on. */
+let flat = false;
+export const flatOut = (yes: boolean) => void (flat = yes);
 /** The ways of getting about, slowest first, with how fast each is by itself (heights a second). */
 const pace = (g: keyof typeof STRIDE) => (STRIDE[g] * 30) / ARCADE[g][0];
 const LIGHT = (["goWalk", "goJog", "goRun", "goSprint"] as const).map((g) => [g, pace(g)] as const);
-const FLAT_OUT: readonly (readonly [Gait, number])[] = [...LIGHT, ["goFull", (FULL.far * 30) / FULL.n]];
 /** Down low against a man: he drives, he doesn't stroll. */
 const DRIVE = (["goDrive", "goJog", "goRun"] as const).map((g) => [g, pace(g)] as const);
 const HEAVY = (["goWalk", "goJog", "goPound"] as const).map((g) => [g, pace(g)] as const);
+
+const top = (g: keyof typeof FULL) => [g, (FULL[g].far * 30) / FULL[g].n] as const;
+const LIGHT_UP: readonly (readonly [Gait, number])[] = [...LIGHT, top("goFull")];
+const HEAVY_UP: readonly (readonly [Gait, number])[] = [...HEAVY, top("goFullBig")];
 
 /** The most rounds a second his legs make. */
 const MOST = 2.3;
 /** Rounds a second for a mix that covers `far` a round. */
 export const strideRate = (v: number, far: number) => Math.min(MOST, v / far);
 /** (One from a pack covers what the core one it is like does.) */
-export const strideOf = (g: string) => (g === "goFull" ? FULL.far : (STRIDE[g as keyof typeof STRIDE] ?? STRIDE[likeOf(g, "nfl") as keyof typeof STRIDE]));
+export const strideOf = (g: string) => (isFull(g) ? FULL[g].far : (STRIDE[g as keyof typeof STRIDE] ?? STRIDE[likeOf(g, "nfl") as keyof typeof STRIDE]));
 
 /**
  * What his legs do at this speed: up to four ways of getting about and how much of each, and how fast he is
@@ -44,7 +52,7 @@ export function gaits(vf: number, vl: number, heavy: boolean, low: boolean): { o
   const way: [Gait, number][] = [];
   if (vf < 0) way.push(["goBack", 1]);
   else {
-    const list: readonly (readonly [Gait, number])[] = low ? DRIVE : heavy ? HEAVY : has("goFull", "nfl") ? FLAT_OUT : LIGHT;
+    const list: readonly (readonly [Gait, number])[] = low ? DRIVE : flat && has(heavy ? "goFullBig" : "goFull", "nfl") ? (heavy ? HEAVY_UP : LIGHT_UP) : heavy ? HEAVY : LIGHT;
     let i = 0;
     while (i < list.length - 2 && on > list[i + 1]![1]) i++;
     const [a, b] = [list[i]!, list[i + 1]!];

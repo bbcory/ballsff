@@ -100,19 +100,33 @@ def ckOff():
         [("p", -20, 0.8, *spot(w, 0.15, 0.05, 0.1)), ("n", -20, 5.0, *spot(w, -0.16, -0.03, 0.3)), ("p", 3.2, 6.8, 0.0, 0.0), ("n", 8.4, 12.0, 0.02, 0.0)], w)
 
 
+def flat(id_, n, far, hump, *a, **k):
+    """One round of a run (pk_runs.py), with a hump of its own: when in the swing the knee is highest, and when the leg is most folded."""
+    import pk_runs as PR
+    PR.BASE["full"] = (n, far)
+    PR.run(id_, "full", id_, *a, both=PR.PUMP(*k.pop("arms")(PR)), **k)
+    old, PR.astand.HUMP[:] = list(PR.astand.HUMP), hump
+    r = PR.MOVES.pop(id_)()
+    PR.astand.HUMP[:] = old
+    return {**r, "path": np.zeros((n, 3)), "drawn": np.stack([np.zeros(n), far * np.arange(n) / n, np.zeros(n)], 1)}
+
+
+# (He folds the leg early, under his seat, and only then the knee comes up: the other runs do both at once.)
+EARLY = [(0.63, 1.5), (0.40, 1.25)]
+
+
 @move
 def goFull():
     # flat out: tall and leaning into it, heel to his seat, knee up at the hip, the arms long; a round covers two of his height
-    import pk_runs as PR
-    PR.BASE["full"] = (14, 2.05)
-    PR.run("goFull", "full", "Flat out, tall", (1.58, 2.25, 0.12), 0.19, 0.505, 0.040, 0.27, 0.075, 0.27, 0.40, 1.2, 1.0, coil=0.56, tip=0.05, back=0.03, split=0.26, eye=1.0,
-           both=PR.PUMP(PR.at(PR.CHIN, 0, 0.02, 0.0), PR.at(PR.POCKET, -0.04, 0.05, -0.06)))
-    # (He folds the leg early, under his seat, and only then the knee comes up: other runs do both at once.)
-    old, PR.astand.HUMP[:] = list(PR.astand.HUMP), [(0.63, 1.5), (0.40, 1.25)]
-    r = PR.MOVES.pop("goFull")()
-    PR.astand.HUMP[:] = old
-    n = len(r["q"])
-    return {**r, "like": "goSprint", "path": np.zeros((n, 3)), "drawn": np.stack([np.zeros(n), 2.05 * np.arange(n) / n, np.zeros(n)], 1)}
+    return {**flat("goFull", 14, 2.05, EARLY, (1.58, 2.25, 0.12), 0.19, 0.505, 0.040, 0.27, 0.075, 0.27, 0.40, 1.2, 1.0, coil=0.56, tip=0.05, back=0.03, split=0.26, eye=1.0,
+                   arms=lambda R: (R.at(R.CHIN, 0, 0.02, 0.0), R.at(R.POCKET, -0.04, 0.05, -0.06))), "like": "goSprint"}
 
 
-INFO = dict(goFull=("goSprint", "Flat out, tall"), ckBack=("brBack", "Right back the way he came, running"), ckWheel=("brBack", "Three quarters round, running"), ckStop=("brStutter", "Stops dead, and is ready"), ckOff=("rlFire", "Off to the side out of standing"))
+@move
+def goFullBig():
+    # a big man flat out: shorter and lower over the grass, feet wide, more lean, shoulders going from side to side, elbows out
+    return {**flat("goFullBig", 15, 1.80, [(0.60, 1.5), (0.46, 1.35)], (1.34, 1.95, 0.09), 0.235, 0.484, 0.034, 0.36, 0.120, 0.20, 0.28, 1.1, 0.8, coil=0.50, sway=0.03, tip=0.10, back=0.06, split=0.20, eye=0.95, sway2=0.06,
+                   arms=lambda R: (R.at(R.CHIN, -0.05, -0.02, 0.03), R.at(R.POCKET, -0.09, 0.07, -0.03))), "like": "goPound"}
+
+
+INFO = dict(goFull=("goSprint", "Flat out, tall"), goFullBig=("goPound", "A big man flat out"), ckBack=("brBack", "Right back the way he came, running"), ckWheel=("brBack", "Three quarters round, running"), ckStop=("brStutter", "Stops dead, and is ready"), ckOff=("rlFire", "Off to the side out of standing"))
