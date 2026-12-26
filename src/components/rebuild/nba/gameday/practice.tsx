@@ -989,7 +989,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       if (ears.current) ears.current.on.frame(s, me.i, dt, { seen: c ? (x, y, z) => c.project(x, y, z) : undefined, w, bounces: c?.ballLow === false ? 0 : bounces, feet: c?.feetOf(me.i) ?? -1, paused: isPaused() || !!gearRef.current });
       else if (bounces > 0) hoopSfx.dribble();
       if (c && tag.current) {
-        const p = c.headOf(me);
+        const p = arcade ? c.youAt(me) : c.headOf(me);
         tag.current.style.transform = p ? `translate(${Math.round(p[0])}px, ${Math.round(p[1])}px) translate(-50%, -100%)` : "translate(-999px,-999px)";
       }
       // The arcade game: the buttons light for what he can do, and an arrow says which way the ball is going.
@@ -1244,7 +1244,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
                 {GRADE_WORD[call.grade]}
               </div>
             )}
-            <div className="nbp-you">{who2 || surname(who.pl.n)}</div>
+            <div className="nbp-you" data-loud={arcade ? "" : undefined}>{arcade ? "YOU" : who2 || surname(who.pl.n)}</div>
             <div ref={meter} className="nbp-meter" style={{ opacity: 0 }} aria-hidden>
               <div ref={meterGood} className="nbp-meter-good" />
               <div ref={meterBest} className="nbp-meter-best" />
