@@ -33,6 +33,7 @@ import { fineOf } from "@/lib/rebuild/nba/play/career";
 import { skillsOf } from "./finishes";
 import { dribbleOf, handleOf } from "./handle";
 import type { Body } from "./habits";
+import { BIG, bigLean } from "./big";
 import { SAID, showOf } from "./street";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { street } from "@/components/rebuild/athlete/arcade";
@@ -3045,18 +3046,23 @@ export class Rig {
   /** Higher than the game has him, for a block. */
   private lifted = false;
   private carried = 0;
-  /** One on one: what he always does, with all of him (habits.ts). Only while he stands or slides, and gone before he does anything. */
+  /** The park: what he does, with all of him (big.ts); and one on one what he always does (habits.ts), only while he stands or slides. */
   private readonly leaned = { back: 0, side: 0, hop: 0, on: false };
   private leanOut(e: Ent, cx: RigCtx, dt: number, snap: boolean) {
     const [l, b] = [this.leaned, cx.habit];
-    if (!l.on && !(b && (b.back || b.side || b.toBall || b.hop))) return;
+    const on = this.ath?.playing ?? "", up = e.shot || e.down || e.jump > 0 || this.rimHold || cx.dead;
+    const t = cx.tell, [wx, wz] = cx.park && !up ? bigLean({ on, u: this.ath?.through ?? 0, tell: t ? { k: t.k, x: t.x, z: t.z, u: t.t / Math.max(1, t.T) } : null, ball: cx.guard && cx.ballState === "held" ? [cx.ball.x - this.root.position.x, cx.ball.z - this.root.position.z] : null }) : [0, 0];
+    const big = wx !== 0 || wz !== 0;
+    if (!l.on && !big && !(b && (b.back || b.side || b.toBall || b.hop))) return;
     if (!l.on) (l.on = true), (this.root.rotation.order = "YXZ");
     const free = !!b && !cx.dead && !e.shot && !e.down && e.jump <= 0 && e.mv <= 0 && e.act === "idle" && (cx.has || cx.onBall) && !this.rimHold;
-    const k = free ? 1 - smooth((Math.hypot(e.vx, e.vy) - 4) / 5) : 0;
+    const k = free && !big ? 1 - smooth((Math.hypot(e.vx, e.vy) - 4) / 5) : 0;
+    // (As he has it: forward, and to his left.)
+    const [fore, left] = [wx * Math.sin(this.yaw) + wz * Math.cos(this.yaw), wx * Math.cos(this.yaw) - wz * Math.sin(this.yaw)];
     const out = b?.toBall && cx.onBall ? b.toBall * clamp(this.toLocal(cx.ball, _bp1).x / 0.8, -1, 1) : 0;
-    const ease = snap ? 1 : 1 - Math.exp(-dt * (free ? 7 : 16));
-    l.back += (k * (b?.back ?? 0) - l.back) * ease;
-    l.side += (k * ((b?.side ?? 0) + out) - l.side) * ease;
+    const ease = snap ? 1 : 1 - Math.exp(-dt * (big ? BIG.in : cx.park && !up && !b ? BIG.out : free ? 7 : 16));
+    l.back += (k * (b?.back ?? 0) - fore - l.back) * ease;
+    l.side += (k * ((b?.side ?? 0) + out) + left - l.side) * ease;
     l.hop += (k * (b?.hop ?? 0) - l.hop) * ease;
     this.root.rotation.x = -l.back;
     this.root.rotation.z = -l.side;
@@ -3240,7 +3246,7 @@ export class Rig {
         const a = way(cx.ball);
         const run = arcadeMoves() && this.going > 11;
         const own = arcadeMoves() ? (board ? (run ? "boardRun" : e.pl.ht >= 81 ? "boardBig" : "board") : run ? null : Math.abs(a) > 0.7 ? "wide" : contestBy(e.pl)) : null;
-        ath.play(own ? this.pick(own, id, n) : board ? boardOf(id, n) : contestOf(id, n, Math.abs(a) > 0.7, run), 1, { hold: true, in: 0.09, mirror: a > 0.1 || (Math.abs(a) <= 0.1 && !this.righty) });
+        ath.play(own ? this.pick(own, id, n) : board ? boardOf(id, n) : contestOf(id, n, Math.abs(a) > 0.7, run), 1, { hold: true, in: run ? 0.18 : 0.09, mirror: a > 0.1 || (Math.abs(a) <= 0.1 && !this.righty) });
       } else if (swat && !this.swat) {
         // (His arm is up there already: it comes down through the ball, it isn't wound up again.)
         this.swat = true;
@@ -3483,7 +3489,7 @@ export class Rig {
         // (From the way he is about to face, not from wherever he was looking as it began.)
         const y = this.rimward(e, cx.flip);
         const a = Math.atan2(t.x * Math.cos(y) - t.z * Math.sin(y), t.x * Math.sin(y) + t.z * Math.cos(y));
-        const m = t.k === "move" ? moveTell(a, right, t.move) : cx.out ? throwIn(a, (t.n & 1) === 1) : passTell(a);
+        const m = t.k === "move" ? moveTell(a, right, t.move) : cx.out ? throwIn(a, (t.n & 1) === 1) : passTell(a, !!cx.park && here("t_bside", "nba"));
         this.telling = { n: t.n, id: ready<Move>(m.id, "nba") };
         this.softT = 0.24;
         // (All of him says it, his feet too, unless he is really on the run.)

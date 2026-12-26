@@ -10,5 +10,8 @@
  "ef_perfect": [],
  "ef_slamroar": [],
  "ef_slamfist": [],
- "ef_slamhand": []
+ "ef_slamhand": [],
+ "t_bpass": [],
+ "t_bside": [],
+ "t_bback": []
 }

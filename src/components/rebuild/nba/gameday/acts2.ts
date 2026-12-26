@@ -137,9 +137,10 @@ export function moveTell(a: number, right: boolean, move = ""): Aim {
 export const throwIn = (a: number, over: boolean): Aim => (Math.abs(a) > 0.9 ? passTell(a) : { id: over ? "t_inover" : "t_in", mirror: a < 0 });
 /** How far into going for the ball in the net he is, 0…1: hands out as it drops, and closed on it by about the 24th step. */
 export const netAt = (t: number): number => Math.min(1, Math.max(0, (t - 4) / 20));
-export function passTell(a: number): Aim {
-  const far = Math.abs(a);
-  return { id: far < 0.45 ? "t_pass" : far < 1.7 ? "t_passside" : "t_passback", mirror: a < 0 };
+/** `big` (the park): the ball high behind him and his other arm straight out at the man who gets it, to be read on a phone. */
+export function passTell(a: number, big = false): Aim {
+  const far = Math.abs(a), k = far < 0.45 ? 0 : far < 1.7 ? 1 : 2;
+  return { id: (big ? ["t_bpass", "t_bside", "t_bback"] : ["t_pass", "t_passside", "t_passback"])[k]!, mirror: a < 0 };
 }
 export const laneOf = (a: number): Aim => ({ id: Math.abs(a) < 0.7 ? "x_laneup" : "x_lane", mirror: a < 0 });
 /** How far into a wind-up he is drawn, 0…1 of it: on him within ten steps however long the game winds up, then only deeper. It is told
