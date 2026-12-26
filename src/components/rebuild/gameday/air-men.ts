@@ -160,7 +160,7 @@ export class AirMan {
     // (Those drawings have a landing of their own, a stumble too; only a fall is not in them.)
     if (/^ad/.test(r.doing) || (this.pair.on && m.down <= 0)) return;
     if (r.doing === "auDive") r.show("ldChest", { in: 0.05, out: 0.3 });
-    else if (m.down > 0) r.show("ldBack", { in: 0.1, out: 0.3, speed: 1.52, ground: { x: m.x, y: m.y, face: r.heading } });
+    else if (m.down > 0) r.show("ldBack", { in: 0.1, out: m.side === "d" ? 0.4 : 0.3, speed: 1.52, ground: { x: m.x, y: m.y, face: r.heading } });
     else if (m.slow > 0.3) r.show("ldTrip", { flip: this.nth % 2 === 1, in: 0.08, out: 0.25 });
   }
   /** On his feet: the catch made for this ball, begun so that its hands are there as the ball is. True: it has him, hands and ball and all. */
@@ -209,7 +209,7 @@ export class AirMan {
     }
     this.jump = jumpFor(m.leap?.speed ?? v, turned(Math.atan2(m.vx, m.vy) - m.dir), this.nth);
     // (Drawn with 0.75 s from the press to the grass; the rules say how long it is, and its top moves along.)
-    r.show(this.jump.id, { flip: this.jump.flip, in: 0.04, out: 0.22, speed: DOWN / l.len });
+    r.show(this.jump.id, { flip: this.jump.flip, in: m.side === "d" ? 0.07 : 0.04, out: 0.22, speed: DOWN / l.len });
   }
   private touches(r: Shown, w: Air, how: string) {
     const j = r.joints(), c = j.chest, ball = w.ball!, me: Man3 = { shoulders: j.shoulders, v: [0, 0, 0], ahead: [Math.sin(r.heading), -Math.cos(r.heading)], H: r.tall };
