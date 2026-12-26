@@ -438,6 +438,25 @@ export function parkDefense(sim: HoopSim) {
     return;
   }
   rotate(sim, h, cpu, br);
+  // Somebody is home BEFORE the drive. A team that helps keeps one man standing in front of the rim, the one whose own man can hurt
+  // them least from where he is. A run at the rim then meets a body that was there first, which is what stops a dunk here; the
+  // price is that man's shot. And a man who is set stays down: a body in the way is worth more than a jump that is late.
+  let set: Ent | null = null;
+  if (br.help >= 0.45) {
+    const off = cpu.filter((d) => d !== on && d.stun <= 0 && sim.ents[d.man]);
+    const cost = (d: Ent) => {
+      const m = sim.ents[d.man]!;
+      return rimDist(m.x, m.y) + (shooter(m) ? 9 : 0) + br.adapt * mem.hot(m.pl.id) * 12;
+    };
+    const home = off.length ? off.reduce((x, y) => (cost(y) < cost(x) ? y : x)) : null;
+    const his = home ? sim.ents[home.man]! : null;
+    if (home && his && (rimDist(his.x, his.y) < 13 || !shooter(his) || br.help > 0.8) && his.cut === 0) {
+      [home.tx, home.ty] = [CT.rimX, CT.rimY + 4.4];
+      set = home;
+    }
+    const up = sim.ents.some((o) => o.side === 0 && o.shot && o.shot.rel < 0 && o.shot.kind !== "jumper");
+    if (up && br.help >= 0.6) for (const d of cpu) if (d.react >= 0 && (d.still ?? 0) >= 12 && rimDist(d.x, d.y) < 8) d.react = -1;
+  }
   // A drive: is the man on the ball beaten?
   const speed = (h.vx * (CT.rimX - h.x) + h.vy * (CT.rimY - h.y)) / hr;
   const beaten = !!on && hr < 19 && hr > 3 && sim.ball.state === "held" && (speed > 5.5 || on.stun > 6 || !!on.down) && (rimDist(on.x, on.y) > hr - 1.2 || on.stun > 4 || !!on.down);
@@ -457,8 +476,9 @@ export function parkDefense(sim: HoopSim) {
   // Who comes: the nearest to his path, and a team that thinks leaves the man who can't shoot.
   const [px, py] = [CT.rimX + ((h.x - CT.rimX) / hr) * Math.min(4.5, hr * 0.5), CT.rimY + ((h.y - CT.rimY) / hr) * Math.min(4.5, hr * 0.5)];
   const cost = (d: Ent) => dist(d, px, py) + ((sim.ents[d.man]?.pl.a.tp ?? 70) - 70) * 0.2 * br.rotate;
-  const helper = off.reduce((x, y) => (cost(y) < cost(x) ? y : x));
-  [helper.tx, helper.ty] = [px, py];
+  // (The man who is home already IS the help: he stays where he stands, set.)
+  const helper = set && off.includes(set) ? set : off.reduce((x, y) => (cost(y) < cost(x) ? y : x));
+  if (helper !== set) [helper.tx, helper.ty] = [px, py];
   helper.late = 0;
   // The third man plays two: between his own and the one just left, nearer whichever the ball can get to.
   const third = off.find((d) => d !== helper);

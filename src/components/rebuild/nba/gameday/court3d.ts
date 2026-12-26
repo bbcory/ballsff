@@ -460,6 +460,7 @@ export interface Guest {
 }
 
 const _aim = new THREE.Vector3();
+const _hipsAt = new THREE.Vector3();
 export class Court3D {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -1130,6 +1131,8 @@ export class Court3D {
       late: sim.game && sim.phase !== "final" && sim.q >= 4 && sim.gclock < 7200,
       hush: sim.phase === "ft",
       run: !!on && sim.phase === "live" && on.y < 62 && on.y > 14 && on.vy < -13 && ahead <= 2,
+      // Park: the ball must be taken back past the arc before this team may score, so the arc lights up.
+      clear: !!sim.park && sim.phase === "live" && !sim.park.clear && !sim.park.check,
     };
   }
 
@@ -1246,6 +1249,9 @@ export class Court3D {
   private hisT = 9;
   private lastHeld = -1;
   private lowPass = false;
+  /** Which side of each man it is going by, on this pass. */
+  private readonly bySide = new Map<number, number>();
+  private byOf = -1;
   /** How far his hand was from where the game threw it from. */
   private readonly passOff = new THREE.Vector3();
   /** The step somebody last got a finger on it. */
@@ -1397,6 +1403,28 @@ export class Court3D {
         at.x = rim.x + ux * least;
         at.z = rz + uz * least;
       }
+    }
+    // Whatever put it there, a pass goes by a man and not through him: by as much as it takes, on the side of him it is on.
+    if (arcadeMoves() && b.state === "pass" && !lost) {
+      if (this.byOf !== b.to || b.pt <= 1) this.bySide.clear();
+      this.byOf = b.to;
+      const [dx, dz] = [this.wx(sim.ents[b.to]!.x) - this.wx(b.px), this.wz(sim.ents[b.to]!.y) - this.wz(b.py)];
+      const l = Math.hypot(dx, dz) || 1;
+      this.rigs.forEach((r, i) => {
+        const hips = r.hipsAt(_hipsAt);
+        const head = r.headAt(this.tmp2);
+        if (at.y < hips.y - 0.6 || at.y > head.y + 0.6) return;
+        const t = clamp((at.y - hips.y) / Math.max(0.3, head.y - hips.y), 0, 1);
+        const [rx, rz] = [at.x - lerp(hips.x, head.x, t), at.z - lerp(hips.z, head.z, t)];
+        const [long, lat] = [(rx * dx + rz * dz) / l, (rx * dz - rz * dx) / l];
+        if (Math.abs(long) > 1.8 || Math.abs(lat) > 1.8) return void this.bySide.delete(i);
+        const s = this.bySide.get(i) ?? (lat < 0 ? -1 : 1);
+        this.bySide.set(i, s);
+        const need = (i === b.to || i === b.pick ? 0.55 : 0.85) * (1 - (long / 1.8) ** 2) - s * lat;
+        if (need <= 0) return;
+        at.x += (s * need * dz) / l;
+        at.z -= (s * need * dx) / l;
+      });
     }
     // (77 feet a second, whatever is asked of it.)
     if (!lost && dt > 0) at.sub(this.shown).clampLength(0, 77 * dt).add(this.shown);
@@ -2039,7 +2067,9 @@ export class Court3D {
     const k = there ? 1 : 1 - Math.exp(-dt * (this.swing < 1.2 ? 4.5 : 3));
     // The arcade building is worth seeing: a touch lower and flatter, so the basket and the stands behind it are in the picture.
     this.camPos.lerp(this.tmp.set(X(f.x) * 0.36, this.arc ? cy * 0.94 : cy, cz), k);
-    this.camLook.lerp(this.tmp.set(X(f.x) * 0.55, this.arc ? 4.5 : 3.6, lookZ), k);
+    // (The park: a man who goes that high takes the picture up with him, a little, and it comes back down as he does. Nothing turns.)
+    const air = sim.park ? Math.max(0, ...sim.ents.map((e) => (e.shot?.kind === "dunk" ? e.z - 2.5 : 0))) * 0.55 : 0;
+    this.camLook.lerp(this.tmp.set(X(f.x) * 0.55, (this.arc ? 4.5 : 3.6) + air, lookZ), k);
     if (this.tall && this.isTall && me) {
       const at = (e: Ent, y: number) => ({ x: X(e.x), y, z: e.y });
       const whole = (e: Ent) => [at(e, 0), at(e, e.pl.ht / 12 + 0.4 + e.z)];

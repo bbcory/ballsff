@@ -10,12 +10,17 @@ import { defineConfig } from "vite";
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const shots = {
   name: "shots",
-  configureServer(s: { middlewares: { use(p: string, f: (q: IncomingMessage, r: ServerResponse) => void): void } }) {
+  configureServer(s: {
+    middlewares: { use(p: string, f: (q: IncomingMessage, r: ServerResponse) => void): void };
+  }) {
     s.middlewares.use("/shot", (q, r) => {
       const b: Buffer[] = [];
       q.on("data", (d: Buffer) => b.push(d));
       q.on("end", () => {
-        const name = (new URL(q.url ?? "", "http://x").searchParams.get("name") ?? "shot").replace(/[^\w-]/g, "");
+        const name = (new URL(q.url ?? "", "http://x").searchParams.get("name") ?? "shot").replace(
+          /[^\w-]/g,
+          "",
+        );
         const dir = here("../../../../source/park-shots/");
         mkdirSync(dir, { recursive: true });
         writeFileSync(`${dir}${name}.png`, Buffer.concat(b));
@@ -29,7 +34,8 @@ const standIn = {
   name: "park-stand-in",
   enforce: "pre" as const,
   resolveId(source: string, importer?: string) {
-    if (source === "./arcade-scene" && importer && /court3d\.ts/.test(importer)) return here("./stand-in.ts");
+    if (source === "./arcade-scene" && importer && /court3d\.ts/.test(importer))
+      return here("./stand-in.ts");
     return null;
   },
 };
@@ -42,5 +48,15 @@ export default defineConfig({
   build: { target: "esnext" },
   esbuild: { target: "esnext" },
   optimizeDeps: { esbuildOptions: { target: "esnext" } },
-  server: { watch: { ignored: (f: string) => /[\\/](node_modules|\.git|source)([\\/]|$)/.test(f) || /[\\/]public[\\/]./.test(f) }, fs: { strict: false }, host: "127.0.0.1", port: 5333, strictPort: true, hmr: false },
+  server: {
+    watch: {
+      ignored: (f: string) =>
+        /[\\/](node_modules|\.git|source)([\\/]|$)/.test(f) || /[\\/]public[\\/]./.test(f),
+    },
+    fs: { strict: false },
+    host: "127.0.0.1",
+    port: 5333,
+    strictPort: true,
+    hmr: false,
+  },
 });
