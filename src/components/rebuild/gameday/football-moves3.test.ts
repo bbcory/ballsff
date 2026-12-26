@@ -38,7 +38,11 @@ describe("how a runner runs", () => {
     for (const kind of ["crowd", "patient", "open", "away", "home", "line", "tired"] as RunKind[])
       for (let i = 0; i < 40; i++)
         for (const heavy of [false, true])
-          for (const [gait, id] of Object.entries(runOf(kind, man(i), heavy, i * 31))) {
+          const run = runOf(kind, man(i), heavy, i * 31);
+          // (Flat out is not one to stand in for: there he stays with his own sprint.)
+          expect(run["goFull"]).toBe(run["goSprint"]);
+          for (const [gait, id] of Object.entries(run)) {
+            if (gait === "goFull") continue;
             expect(known(id), id).toBe(true);
             expect(id === gait || likeOf(id, "nfl") === gait, `${id} for ${gait}`).toBe(true);
             expect(strideOf(id)).toBe(STRIDE[gait as keyof typeof STRIDE]);

@@ -83,7 +83,7 @@ export function runOf(kind: RunKind, m: Man, heavy: boolean, when: number): Read
   const out: Record<string, string> = {};
   for (const [k, of] of Object.entries(r)) if (heavy === (k === "goPound") || k === "goJog") out[k] = ready(choose(of, m.seed, when), "nfl");
   // (He keeps his own way of sprinting however fast he is.)
-  if (out.goSprint) out.goFull = out.goSprint;
+  if (out["goSprint"]) out["goFull"] = out["goSprint"];
   return out;
 }
 
