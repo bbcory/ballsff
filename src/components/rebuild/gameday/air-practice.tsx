@@ -246,7 +246,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         if (s.carry?.over && ends !== s.carry) {
           ends = s.carry;
           setSays(ran(s.carry));
-          haptic(s.carry.over === "touchdown" ? "success" : s.carry.over === "tackled" ? "heavy" : "light");
+          haptic(s.carry.over === "touchdown" ? "success" : s.carry.over === "tackled" ? "medium" : "light");
         }
         if (s.end && (s.mode === "corner" ? s.t - s.endAt > 0.8 && s.me.down <= 0 : s.ready)) (tail = []), next();
       }
