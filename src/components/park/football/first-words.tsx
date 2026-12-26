@@ -1,7 +1,7 @@
 /**
  * The words of somebody's first go of ONE ON ONE (lib/park/football/one/first.ts says when). "Run here" stands on the field where the ball comes
  * down, the other two over the thumb they are for. ("Run under it", "JUMP" and "Take it in" were shown to three people new to it: under what, now,
- * and pull it in or run it in? And "Run it in" left five of six unsure whether they had it.)
+ * and pull it in or run it in? And "Run it in" left three of three unsure whether they had it.)
  */
 import { ArrowUp } from "lucide-react";
 import type { RefObject } from "react";
