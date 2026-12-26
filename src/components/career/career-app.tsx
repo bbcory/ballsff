@@ -271,7 +271,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
               </button>
             )}
             {freeBadges > 0 && (
-              <button type="button" onClick={() => (arcade && setFirst("badges"), go("player"))} className="cr-ping">
+              <button type="button" onClick={() => (arcade && setFirst("badges"), go("player"))} className={arcade ? "cr-ping mt-1.5" : "cr-ping"}>
                 <i className="cr-gem" data-tier={3} aria-hidden />
                 <span className="min-w-0 flex-1">
                   <b>{freeBadges === 1 ? "1 badge point to use" : `${freeBadges} badge points to use`}</b>
@@ -280,7 +280,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
               </button>
             )}
             {arcade && p.points > 0 && (
-              <button type="button" onClick={() => (setFirst("skills"), go("player"))} className="cr-ping">
+              <button type="button" onClick={() => (setFirst("skills"), go("player"))} className="cr-ping mt-1.5">
                 <ArrowUp className="h-6 w-6 shrink-0 text-success" aria-hidden />
                 <span className="min-w-0 flex-1">
                   <b>{p.points === 1 ? "1 training point to use" : `${p.points} training points to use`}</b>

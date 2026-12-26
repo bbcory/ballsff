@@ -22,7 +22,7 @@ function night(name: string) {
       const ask = askFor(k, s, t.id, "sim", { earn: true }), r = k.world.sim(ask);
       if (ask.goals?.length) return { s, id: t.id, ask, r };
       s = finishGame(k, s, t.id, ask, r).save;
-    } else s = act(k, s, t.id, { score: 60, option: t.options?.find((o) => !o.locked)?.id }).save;
+    } else s = act(k, s, t.id, { score: 60, option: t.options?.find((o) => !o.locked)?.id ?? "" }).save;
   }
   throw new Error("no night with goals");
 }

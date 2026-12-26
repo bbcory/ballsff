@@ -30,7 +30,7 @@ function year(sport: CareerSport, i: number, one: boolean) {
   hear(false);
   for (let n = 0; n < 60 && k.world.now(s.world, s.player).stage === "hs"; n++) {
     const t = k.world.now(s.world, s.player).todos[0]!;
-    s = t.kind === "game" ? simGame(k, s, t.id, { show: one }).save : act(k, s, t.id, { score: 60, option: t.options?.find((o) => !o.locked)?.id }, { show: one }).save;
+    s = t.kind === "game" ? simGame(k, s, t.id, { show: one }).save : act(k, s, t.id, { score: 60, option: t.options?.find((o) => !o.locked)?.id ?? "" }, { show: one }).save;
     hear(t.kind === "game");
   }
   return { steps, s, ids: steps.flatMap((x) => x.ids) };
@@ -64,7 +64,7 @@ describe("one conversation at a time", () => {
     for (let n = 0; n < 8; n++) {
       const t = k.world.now(s.world, s.player).todos.find((x) => x.id !== "skip");
       if (!t) break;
-      s = t.kind === "game" ? simGame(k, s, t.id, { show: true }).save : act(k, s, t.id, { score: 60, option: t.options?.find((o) => !o.locked && !/retire/.test(o.id))?.id ?? t.options?.[0]?.id }, { show: true }).save;
+      s = t.kind === "game" ? simGame(k, s, t.id, { show: true }).save : act(k, s, t.id, { score: 60, option: t.options?.find((o) => !o.locked && !/retire/.test(o.id))?.id ?? t.options?.[0]?.id ?? "" }, { show: true }).save;
       expect(s.story.queue.length).toBeLessThanOrEqual(1);
       for (const q of s.story.queue) { const sc = k.scenes.find((x) => x.id === q.id)!; if (sc.insteadOf) expect(had.has(sc.insteadOf), sc.id).toBe(false); }
       while (s.story.queue[0]) s = reply(k, s, s.story.queue[0].id, s.story.queue[0].choices?.[0]?.id);
