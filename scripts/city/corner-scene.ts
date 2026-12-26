@@ -441,7 +441,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   // ── the people ───────────────────────────────────────────────────────────
   const R = Math.PI / 2;
   const seen: [FigureLook["id"], number, number, number, number][] = [
-    ["grandpa", 12.8, 12.0, Math.PI, 0.5],
+    ["grandpa", 11.5, 12.6, Math.PI, 0.5],
     ["sunhat", -6, -211.5, Math.PI, 0.5],
     ["skater", 24.6, -30, R, 0.5],
     ["twin-a", 16.4, 14.2, 2.4, 0.5],
@@ -596,7 +596,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
       for (const p of crowds) p.tick(t, 0.05, 0);
       players.tick(t, 0.78, 0);
     },
-    spots: { you: [-2.6, 0, 17, Math.PI - 0.5], lou: [19.5, 0.5, 1.5, -2.2], amos: [28.2, 0.5, -41.5, R], junie: [-9.5, 0, 6, 2.2], dad: [-16.5, 0.5, -14, 0.1] },
+    spots: { you: [-2.6, 0, 17, Math.PI - 0.5], lou: [19.5, 0.5, 1.5, -2.2], amos: [28.2, 0.5, -41.5, R], junie: [-7.4, 0, 11.5, 2.5], dad: [-17.8, 0.5, -17, 0.1] },
     counts: { people: cast.length + game.length + spots.length, wallsUsed: sheet.used, cutsUsed: holes.used },
   };
 }

@@ -82,7 +82,7 @@ if (q.get("four") !== "0")
     for (const p of FULL) {
       const spot = where[p.id];
       if (!spot) continue;
-      const one = person(p, night);
+      const one = person(p, night, false, 1);
       keep({ dispose: one.gone });
       const [x, y, z, turn] = spot;
       one.ath.root.position.set(x, one.seat ? 1.7 - one.seat : y, z);
