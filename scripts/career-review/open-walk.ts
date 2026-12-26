@@ -114,10 +114,8 @@ for (const [n, e] of [["small", "min"], ["large", "max"]] as const) {
 }
 await slide("Height", sport === "nba" ? 78 : 76);
 await slide("Weight", sport === "nba" ? 214 : 222);
-await p.js(`window.__oldc = document.querySelector('.cr-mk-man canvas'); window.__t0 = performance.now(); window.__lit = null; (function look() { const c = document.querySelector('.cr-mk-man canvas'), i = document.querySelector('.cr-figure-before'); if (c && !window.__born) window.__born = performance.now(); if (!window.__lit && c && c !== window.__oldc && !i && getComputedStyle(c).opacity > 0.9) window.__lit = performance.now() - window.__t0; if (!window.__seen && (i || window.__lit)) window.__seen = performance.now() - window.__t0; if (!window.__lit) requestAnimationFrame(look); })()`);
 await p.go();
 await p.shot("5-ratings", 900);
-console.log("on Ratings he is there after", await p.js("Math.round(window.__seen ?? -1)"), "ms, live after", await p.js("Math.round(window.__lit ?? -1)"), "ms");
 const want = sport === "nba" ? { "Three-point": 93, "Mid-range": 88, "Free throw": 88, "Driving dunk": 90, "Driving lay-up": 84, "Close shot": 72, Vertical: 90, "Speed:": 88, Acceleration: 86, "Ball handle": 80, "Speed with ball": 78, "Perimeter defense": 74, Stamina: 80, Strength: 62, "Pass accuracy": 66, Vision: 66, "Defensive rebound": 60 } : { Speed: 91, Acceleration: 90, "Route running": 90, "Contested catch": 93, Catching: 86, Release: 84, Agility: 82, Strength: 74, Awareness: 72, "After the catch": 72, Elusiveness: 66 };
 for (const [k, v] of Object.entries(want)) { const got = await slide(k, v); if (String(got) !== String(v)) console.log(`  ${k}: wanted ${v}, got ${got}`); }
 await p.js("document.querySelector('.cr-mk-scroll').scrollTo({ top: 0 })");
@@ -128,8 +126,22 @@ await p.shot("6-gem");
 console.log("plus then minus:", await p.js(`(async () => { const nap = () => new Promise((r) => setTimeout(r, 60)); let n = 0, bad = []; for (const row of [...document.querySelectorAll('.cr-op-row')]) { const v = () => row.querySelector('input').value, b = [...row.querySelectorAll('.cr-op-slide > button')], name = row.querySelector('.cr-op-name').textContent.slice(0, 18); for (const [x, y] of [[b.at(-1), b[0]], [b[0], b.at(-1)]]) { const from = v(); let k = 0; for (let i = 0; i < 3 && !x.disabled; i++) { const u = v(); x.click(); await nap(); if (v() !== u) k++; } for (let i = 0; i < k; i++) { y.click(); await nap(); } n++; if (v() !== from) bad.push(name + ' ' + from + '>' + v()); } } return n + ' tries, wrong: ' + (bad.join(', ') || 'none'); })()`));
 await p.go();
 await p.shot("6-left", 900);
-await p.tap("Spend them for me", 0, 900);
+await p.tap("Spend them for me", 0, 30);
+// The very first moment of the next screen: is he there?
+await p.shot("7-first-moment", 0);
+await Bun.sleep(900);
 await p.shot("7-moves");
+// A move picked by mistake: one Undo takes back the move and nothing else.
+const head = () => p.js("(document.querySelector('.cr-mk-who p b')?.textContent ?? '') + ' ' + (document.querySelector('.cr-mk-who h2')?.textContent ?? '')");
+const picked = () => p.js("[...document.querySelectorAll('.cr-op-moves [aria-checked=true]')].map((b) => b.firstChild.textContent).join(', ')");
+const isUndo = () => p.js("[...document.querySelectorAll('.rx-page button')].some((b) => b.textContent.trim() === 'Undo')");
+const [h0, m0, u0] = [await head(), await picked(), await isUndo()];
+await p.js("document.querySelector('.cr-op-moves [aria-checked=false]:not(:disabled)').click()");
+await Bun.sleep(300);
+const m1 = await picked();
+await p.tap("^\\s*Undo", 0, 400);
+console.log("one Undo on Moves:", m1 !== m0 && (await picked()) === m0 && (await head()) === h0 && !u0 && !(await isUndo()) ? "takes back the move and nothing else" : `WRONG ${h0} > ${await head()} | ${m0} > ${m1} > ${await picked()} | ${u0} ${await isUndo()}`);
+console.log("rows of moves scrolled:", await p.js("[...document.querySelectorAll('.cr-op-moves > div')].map((d) => Math.round(d.scrollLeft)).join(' ')"));
 await p.go();
 await p.shot("8-takeovers");
 await p.go();

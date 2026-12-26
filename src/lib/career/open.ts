@@ -251,8 +251,9 @@ const put = (s: Slice, ceil: Ratings) => s.attrs.reduce((n, k) => n + (ceil[k] ?
 /** What he is about so far: the skill he picked the most of, or the one he put clearly more into by hand. */
 function aim(t: BuilderTable, b: Build): Slice | null {
   const want = chosen(t, b.pie);
-  if (!want) return null;
-  const most = t.pies.skill.reduce((x, y) => (put(y, b.ceil) > put(x, b.ceil) ? y : x));
+  const [most, next] = [...t.pies.skill].sort((x, y) => put(y, b.ceil) - put(x, b.ceil)) as [Slice, Slice];
+  // (No skill leads his pie: then his hands say it, if they do.)
+  if (!want) return put(most, b.ceil) > put(next, b.ceil) + 4 ? most : null;
   return put(most, b.ceil) > put(want, b.ceil) + 4 ? most : want;
 }
 /**
@@ -264,7 +265,18 @@ export function openRest(t: BuilderTable, b: Build): Build {
   // What he raised says what kind of man he is: a dunker and a post scorer share their pies, and shouldn't come out the same. So what goes with it
   // is wanted more and the rest less, as far as that costs him two points of overall at the most.
   const mine = new Set(know(t).attrs.filter((k) => (b.ceil[k] ?? BOTTOM) >= RAISED));
-  if (!mine.size) return plain;
+  if (!mine.size) {
+    // Nothing raised yet: his kind says it. A slasher lives on his first step, a rebounder on his strength.
+    const want = aim(t, b);
+    if (!want) return plain;
+    const body = new Set(t.pies.body.flatMap((s) => s.attrs));
+    const lives = new Set(want.attrs.flatMap((k) => GOES_WITH[k] ?? []).filter((k) => body.has(k)));
+    for (const by of [3, 1.9, 1.4]) {
+      const x = restOf(t, b, (k) => (lives.has(k) ? by : 1));
+      if (openOverall(t, x.ceil) >= openOverall(t, plain.ceil) - 1 && skillsOf(t, x.ceil, x.pie)[0]!.slice === skillsOf(t, plain.ceil, plain.pie)[0]!.slice) return x;
+    }
+    return plain;
+  }
   // By how far he took it: threes at 93 say more about him than defense at 74.
   const near = new Map<string, number>();
   for (const k of mine) for (const n of GOES_WITH[k] ?? []) near.set(n, Math.max(near.get(n) ?? 0, (b.ceil[k]! - 62) / 34));
@@ -391,8 +403,8 @@ export function openStyles(t: BuilderTable): OpenStyle[] {
 
 // ---------------------------------------------------------------- who he is on day one
 
-/** How far under its top his best rating is on day one, and the lowest any rating starts. */
-const YOUNG = { near: 13, low: 25 };
+/** How far under its top his best rating is on day one, the lowest any rating starts, and the most his body and his skills are behind what they become. */
+const YOUNG = { near: 13, low: 25, legs: 26, skill: 44 };
 /**
  * A young player's ratings in the shape of his build: what he put the most into starts closest to its top, what he skipped starts far down. So the
  * shooter shoots and the dunker dunks in his first game. `flat` is where the position's own table would start him: his overall comes out the same,
@@ -412,9 +424,10 @@ export function shapedStart(t: BuilderTable, b: Pick<Build, "ceil" | "pie">, fla
   const high = Math.max(...attrs.map((k) => b.ceil[k] ?? BOTTOM));
   if (goal >= top - 0.5) return { ...flat };
   // Grown up he is his build: the older he starts, the less he is under it anywhere.
+  const legs = new Set(t.pies.body.flatMap((x) => x.attrs));
   const near = Math.min(YOUNG.near, (top - goal) * 0.5);
   const at = (far: number, by = near): Ratings =>
-    Object.fromEntries(attrs.map((k) => { const c = b.ceil[k] ?? BOTTOM; return [k, clamp(Math.round(c - by - far * Math.max(0, (high - c) / Math.max(1, high - BOTTOM) + 0.25 - (c >= 78 ? (about[k] ?? 0) : 0)) ** 0.8), Math.min(YOUNG.low, c), c)]; }));
+    Object.fromEntries(attrs.map((k) => { const c = b.ceil[k] ?? BOTTOM; return [k, clamp(Math.round(c - by - far * Math.max(0, (high - c) / Math.max(1, high - BOTTOM) + 0.25 - (c >= 78 ? (about[k] ?? 0) : 0)) ** 0.8), Math.min(Math.max(YOUNG.low, c - (legs.has(k) ? YOUNG.legs : YOUNG.skill)), c), c)]; }));
   // How far down what he skipped starts: as far as it takes to land on the same overall. A build with few weak spots gives a little everywhere too.
   let [lo, hi] = [0, 90];
   for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (roleOf(t, at(m)).overall > goal) lo = m; else hi = m; }

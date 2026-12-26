@@ -480,7 +480,7 @@ const Shift = ({ change: c }: { change: Change }) => (
 // ---------------------------------------------------------------- compare: beside who he could have been
 
 /** A name with a word too wide for the big letters. */
-const long = (name: string) => (name.split(/[\s-]/).some((w) => w.length > 10) ? "1" : undefined);
+const long = (name: string) => (name.split(/[\s-]/).some((w) => w.length > 10) || name.length > 30 ? "1" : undefined);
 export interface Other {
   name: string;
   build: Build;

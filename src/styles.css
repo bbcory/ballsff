@@ -4479,7 +4479,7 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .cr-op-moves h3 { font-family: inherit; font-size: .9375rem; font-weight: 700; letter-spacing: 0; text-transform: none; }
 .cr-op-moves h3 small, .cr-op-two small { font-size: .8125rem; font-weight: 400; color: var(--muted-foreground); }
 .cr-op-moves[data-looks] { margin-top: .4rem; padding-top: .7rem; border-top: 1px solid var(--border); }
-.cr-op-moves > div { display: flex; gap: .4rem; margin-top: .3rem; padding: .1rem; overflow-x: auto; scrollbar-width: none; }
+.cr-op-moves > div { overflow-anchor: none; display: flex; gap: .4rem; margin-top: .3rem; padding: .1rem; overflow-x: auto; scrollbar-width: none; }
 .cr-op-moves > div::-webkit-scrollbar { display: none; }
 .cr-op-moves button { display: grid; min-width: 7.2rem; min-height: 3.4rem; flex: none; align-content: center; padding: .3rem .85rem; border-radius: 1rem; background: color-mix(in oklab, var(--foreground) 6%, transparent); font-size: .875rem; font-weight: 650; text-align: left; }
 .cr-op-moves button small { font-size: .75rem; font-weight: 500; }
@@ -5039,3 +5039,5 @@ button.cr-meter::before { content: ""; position: absolute; inset: -.5rem; }
 .cr-op-card:not([data-me]) { background: none; }
 .cr-figure-before { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; user-select: none; }
 .cr-stage-btn { display: flex; min-height: 2.75rem; align-items: center; gap: .4rem; justify-self: end; padding: 0 .85rem; border-radius: 999px; background: color-mix(in oklab, var(--foreground) 8%, transparent); font-size: .8125rem; font-weight: 650; }
+.cr-figure[data-before] canvas { opacity: 0; animation: none; }
+@media (orientation: portrait) { .cr-mk[data-at="done"] .cr-mk-who h2 span { display: block; } }
