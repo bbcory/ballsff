@@ -23,7 +23,7 @@ import { FootHearing } from "./audio/play";
 import { crowdBed, setGameSound, sfx, unlockGameSound } from "./sound";
 import { botStep, cpuCarry, DT, isRunDrag, slingshot, type PlayResult, type PlaySim } from "@/lib/rebuild/play/sim";
 import { FIELD_W } from "@/lib/rebuild/play/design";
-import { drawDuel, duelShot, inDuel } from "./duel-hud";
+import { drawDuel, drawHole, duelShot, holeShot, inDuel, inHole } from "./duel-hud";
 import { drawFrame, fitView, Fx, toWorld, type Kit, type View } from "./draw";
 import { arcadeNow, arcadeWord, drawArcade, koSays, NOTHING, nowKey, stageWord, type ArcadeNow } from "./arcade-hud";
 import { ArcadeMeter, ArcadePad, DodgeButton } from "./arcade-pad";
@@ -238,6 +238,20 @@ function DuelHint({ n, air, asks, how, guard }: { n: number; air: boolean; asks:
   );
 }
 
+/** The back at the hole, for the first few of them. */
+function HoleHint({ n }: { n: number }) {
+  if (n > 8) return null;
+  return (
+    <div className="pointer-events-none absolute left-3 top-[84px] z-10 flex flex-col items-start gap-1.5 font-display text-[15px] uppercase leading-none" style={{ marginLeft: "var(--side-l, 0px)" }}>
+      {["Shoulders only: he's faking", "Hips too: flick the other way"].map((r) => (
+        <div key={r} className="rounded-xl bg-background/85 px-3 py-2 text-foreground">
+          {r}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function PlayField({
   sim,
   kit,
@@ -422,7 +436,7 @@ export function PlayField({
   /** Downs of receiver against corner he has played here: the words about the flicks go away after a few. */
   const duels = useRef(0);
   const dueled = useRef<PlaySim | null>(null);
-  if (sim?.oo && dueled.current !== sim) (dueled.current = sim), duels.current++;
+  if ((sim?.oo || sim?.gap) && dueled.current !== sim) (dueled.current = sim), duels.current++;
   /** Arcade: which buttons are up and how full the meter is (arcade-hud.ts). */
   const [arcNow, setArcNow] = useState<ArcadeNow>(NOTHING);
   const arcKey = useRef("");
@@ -500,6 +514,11 @@ export function PlayField({
       else if (s.phase === "live") s.answer(f);
       else if (s.phase === "air") s.onBallAs(w === "up" ? 1 : w === "down" ? 2 : 0);
       if (cb.current.buzz && s.oo?.said !== was) haptic(s.oo!.said!.k === "held" || s.oo!.said!.k === "read" ? "medium" : "light");
+      return;
+    }
+    if (s.holeOn && w !== "down") {
+      const f = w === "spin" || w === "tap" ? "up" : w;
+      if (s.hit(f) && cb.current.buzz) haptic(s.gap!.said!.k === "through" ? "medium" : "light");
       return;
     }
     if (inDuel(s)) {
@@ -917,6 +936,7 @@ export function PlayField({
         Object.assign(want, cb.current.career?.cam?.(s, want));
         // Receiver against corner: close behind him, from the line-up until the ball is somebody's.
         if (cb.current.career && inDuel(s)) Object.assign(want, duelShot(s, v.w > v.h));
+        if (cb.current.career && inHole(s)) Object.assign(want, holeShot(s, v.w > v.h));
         // A new down opens on a high, wide shot off to one side and settles in behind your team.
         // (Not when the play on the same down changed: that flew the camera in from the stands on every tap of the sheet.)
         const was = camSim.current;
@@ -938,6 +958,7 @@ export function PlayField({
         o3.frame(s, kit, overlay, fx.current.freeze > 0 ? dt * 0.1 : fx.current.slow > 0 ? dt * 0.35 : dt);
         over.current(c, o3, v.w, v.h, s, kit, overlay);
         if (s.oo && !cb.current.calling) drawDuel(c, o3, s, v.w, v.h);
+        if (s.gap && !cb.current.calling) drawHole(c, o3, s, v.w, v.h);
         if (s.arc && !cb.current.calling && !inDuel(s)) drawArcade(c, o3, s, { swipe: swipesRef.current, side: cb.current.side ?? "o", mine, w: v.w, h: v.h, clock: fx.current.clock });
       } else if (coming.current) {
         // (Arcade look: evening dark for the moment before the field is there, never a flash of the plain flat one.)
@@ -1350,6 +1371,7 @@ export function PlayField({
       {replaying && <div className="pointer-events-none absolute right-3 top-[120px] z-20 rounded bg-destructive px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-destructive-foreground">Replay</div>}
       {side === "d" && phase === "live" && <div className="pointer-events-none absolute inset-y-0 right-0 z-[5] w-1/2 border-l border-dashed border-foreground/15" />}
       {inDuel(sim) && (phase === "live" || airNow || theirBall) && <DuelHint n={duels.current} air={airNow || theirBall} asks={asks} guard={!!sim?.oo?.guard} how={!sim?.oo?.stance.up ? "off" : sim.oo.stance.side ? "side" : "square"} />}
+      {sim?.gap && !sim.gap.said && phase === "run" && <HoleHint n={duels.current} />}
       <div ref={deck} className="pointer-events-none absolute inset-x-0 bottom-0 z-10 select-none px-2.5 pb-[calc(0.6rem+var(--safe-bottom,0px))]" style={{ touchAction: "none", paddingLeft: "calc(0.625rem + var(--side-l, 0px))", paddingRight: "calc(0.625rem + var(--side-r, 0px))" }}>
         {phase === "pre" && !calling && !covered && !locked && (arcNow.heat >= 10 || arcNow.lit) && meter}
         {inDuel(sim) && (phase === "live" || airNow || theirBall) ? (

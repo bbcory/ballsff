@@ -47,6 +47,6 @@ export function staggerSpin(base: string, m: Man, when: number, last: string | u
 }
 
 /** In one of these he is showing it already, or is past showing anything. (Not the end of a handoff: what is coming matters more.) */
-const BUSY = /^(juke|spin|truck|stiff|hurdle|stagger|dive|slide|tk|ct)/;
+const BUSY = /^(juke|spin|truck|stiff|hurdle|stagger|dive|slide|tk|ct|wrPop)/;
 /** What he shows a person on defense before he does it (`sim.cue`): null when he has nothing to show, or is in a move already. */
 export const cueOf = (cue: "cut" | "power" | null, doing: string): string | null => (!arcadeFootball() || !cue || BUSY.test(doing) ? null : cue === "cut" ? "cueCut" : "cuePower");

@@ -16,6 +16,14 @@ function words(traits: [number, string, string][]): string {
   const [top, low] = [by[0]!, by[by.length - 1]!];
   return top[0] - low[0] < APART ? "Even all round." : `${top[1]} ${low[2]}`;
 }
+/** Their corners when he throws, in a line: what they take away and what that leaves him. */
+export const CORNER_SAYS: Record<"press" | "sits" | "baits" | "slow" | "rush", string> = {
+  rush: "They all come. The first cut is open: throw it at once.",
+  press: "They press. The first cut is covered: wait for the second.",
+  sits: "They sit on the short cut. Throw over them.",
+  baits: "They bait. A man open early may be a trap.",
+  slow: "Slow, and they never bite. The deep cut, on time.",
+};
 /** The man covering him. */
 export const cornerLine = (p: Player) =>
   words([[A(p, "spd", "acc"), "Fast.", "Slow."], [A(p, "man", "prs"), "Sticks to you.", "Loses you on a cut."], [A(p, "tak", "pur"), "Sure tackler.", "Misses tackles."], [A(p, "cth", "cit"), "Catches what he reaches.", "Drops picks."]]);

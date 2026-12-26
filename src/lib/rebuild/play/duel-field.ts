@@ -27,7 +27,14 @@ export const FIELD = {
   /** Seconds his eyes may rest on the man he throws to. Longer, and the free defender is there. */
   stare: 0.55,
   /** What a ball is worth (the sim's `promise`, a floor under the catch): in the window, a beat late or stared down, into a bait. */
-  worth: { open: 0.94, late: 0.45, bait: 0.12 },
+  /** A green under a man in a zone lasts at least this long. */
+  flicker: 0.4,
+  worth: { open: 0.86, late: 0.45, bait: 0.12 },
+  /**
+   * And what it can be worth at most, with the chance the corner takes it: so that the window is needed. Covered and no window, a beat
+   * late, stared down in the window, into a corner who has him or baited it. (Nothing for an open ball or a man nobody covers.)
+   */
+  lid: { covered: [0.4, 0.05], late: [0.55, 0.03], stared: [0.55, 0], lost: [0.15, 0.3] } as const,
   /** A short cut and a deep one, in yards past the line. */
   short: 7,
   deep: 12,
@@ -53,6 +60,8 @@ export interface Habit {
 export const HABITS = {
   /** In his face at the line: hard to beat early, and gone once he is beaten. */
   press: { early: -0.6, after: 0.45, open: 0.15 },
+  /** Everybody comes: nobody is left to help on the first cut, and after it there is no time. */
+  rush: { early: 1.2, after: -0.4, open: -0.1 },
   /** Sits on the short cut and gives up the deep one. */
   sits: { short: -0.8, deep: 0.6 },
   /** Lets him think he is open. */
@@ -89,6 +98,8 @@ export class DuelField {
   readonly cuts = new Map<string, FieldCut>();
   private eyes: string | null = null;
   private since = 0;
+  /** A man nobody has man to man (a zone): a green once shown stays this long, so that it is never a flicker. */
+  private held = new Map<string, number>();
   constructor(private o: FieldOptions = {}) {}
 
   /** What this corner's habit adds to the receiver's side of a cut, `depth` yards past the line at `t` seconds. */
@@ -137,12 +148,26 @@ export class DuelField {
    */
   ring(me: string, t: number, was: Ring, manned: boolean): Ring {
     const s = this.says(me, t);
-    return s === "open" ? 2 : s === "lost" ? 0 : manned || s === "late" ? (Math.min(was, 1) as Ring) : was;
+    // (One truth: green is his. Stared down, the ball is only one to fight for, and the ring says so.)
+    if (s === "open") return this.stared(me, t) ? 1 : 2;
+    if (!manned && !s) {
+      if (was === 2 && !((this.held.get(me) ?? -9) > t - FIELD.flicker)) this.held.set(me, t + FIELD.flicker);
+      return was === 2 || (this.held.get(me) ?? -9) > t ? 2 : was;
+    }
+    return s === "lost" ? 0 : manned || s === "late" ? (Math.min(was, 1) as Ring) : was;
+  }
+  /** The most a ball that leaves for him now can be worth, and how often the corner takes it instead: null when nothing holds it down. */
+  lid(me: string, t: number, manned: boolean): readonly [number, number] | null {
+    const c = this.cuts.get(me), s = this.says(me, t);
+    if (s === "open") return this.stared(me, t) ? FIELD.lid.stared : null;
+    if (s === "lost" || (s === "late" && c?.bait)) return FIELD.lid.lost;
+    return s === "late" ? FIELD.lid.late : manned ? FIELD.lid.covered : null;
   }
   /** What the ball is worth as it leaves for him (`was`: what the sim would have given it). */
   promise(me: string, t: number, was: number, manned: boolean): number {
     const c = this.cuts.get(me), s = this.says(me, t);
     if (s === "open") return this.stared(me, t) ? FIELD.worth.late : FIELD.worth.open;
+    if (!manned && !s && (this.held.get(me) ?? -9) > t) return Math.max(was, FIELD.worth.open);
     if (s === "lost") return 0;
     if (s === "late" && c?.bait) return FIELD.worth.bait;
     return manned || s === "late" || this.stared(me, t) ? Math.min(was, FIELD.worth.late) : was;

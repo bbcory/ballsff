@@ -38,6 +38,9 @@ export interface ParkRules {
   brains: [Brain, Brain];
   /** The home men that people play (their ids). Everybody else is the computer's. */
   persons?: string[];
+  /** How many games in a row his team had won before this one. From the setup, never counted in the game. No rule may read it: only the
+   *  drawing does (which pass he throws). Missing or 0 changes nothing. */
+  wins?: number;
   /** The away men that people play (their ids), when people are on both teams. */
   persons1?: string[];
 }
