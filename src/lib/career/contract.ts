@@ -618,7 +618,7 @@ export interface WorldKit<W = unknown> {
   create(input: { player: CareerPlayer; seed: number; year: number }): W;
   now(w: W, p: CareerPlayer): Now;
   /** Do a todo that is not a game (a choice with its option, a drill with its score 0…100, "advance"). */
-  act(w: W, p: CareerPlayer, todo: string, input?: { option?: string; score?: number }): Step<W>;
+  act(w: W, p: CareerPlayer, todo: string, input?: { option?: string; score?: number; /** The week's answers do what they say, in what he is shown (week.ts). */ show?: boolean }): Step<W>;
   /** The game a "game" todo stands for. */
   ask(w: W, p: CareerPlayer, todo: string, mode: GameMode, o?: { earn?: boolean }): GameAsk;
   /** A game's result from ratings alone (mode "sim"). */

@@ -3,12 +3,13 @@
  * one plus what to show. The sport's world decides what happens around him, its engine says what growth and badges are
  * worth, and the story reacts. Pure: saving is store.ts.
  */
+import { followersFrom, isWeek, moved } from "./week";
 import { newGear } from "./gear-open";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import type { Build, CareerPlayer, CareerSave, CareerSport, EngineKit, Fact, GameAsk, GameMode, GameResult, Stage, Step, WorldKit } from "./contract";
 import { animOpen, badgesAfter, birthday, blankBuild, budget, capOf, clamp, growFrom, labelsOf, loadCost, type BadgeUp, type Gain } from "./math";
 import { overallFor, takeovers } from "./open";
-import { categories, fitBadges } from "./badge-points";
+import { categories, fitBadges, spendOf, usedIn } from "./badge-points";
 import { abilitiesOf } from "./pie";
 import { advance, answer, newStory, relOf } from "./story/engine";
 import type { Effect, Scene, StoryNow } from "./story/types";
@@ -128,6 +129,13 @@ export function badgeBudget(k: Kit, s: CareerSave): number {
   const now = k.world.now(s.world, s.player);
   return budget(now.stage, k.world.history(s.world).filter((l) => l.stage === "pro").length, ovrOf(k, s.player));
 }
+/** Badge points he can still place: with a skill pie each category has its own (what the player page says), before that one budget for all. */
+export function badgesFree(k: Kit, s: CareerSave): number {
+  const p = s.player, t = tableOf(k, p);
+  if (!k.engine.badges.length) return 0;
+  if (p.pie && t) return Math.max(0, categories(t, p, k.engine.badges).reduce((n, c) => n + c.have - usedIn(t, c.k, spendOf(p), k.engine.badges), 0));
+  return Math.max(0, badgeBudget(k, s) - loadCost(p.loadouts[p.loadout] ?? [], p, k.engine.badges));
+}
 /** Badge points unlocked between two versions of him. */
 function unlocked(k: Kit, was: CareerPlayer, now: CareerPlayer): { name: string; n: number }[] {
   const t = tableOf(k, now);
@@ -159,8 +167,10 @@ function tellGear(k: Kit, s: CareerSave, notes: string[]): CareerSave {
 }
 
 /** A choice, a drill, or moving the calendar on. */
-export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: string; score?: number }): Out {
-  const step = k.world.act(s.world, s.player, todo, input);
+/** `show` (the arcade look): what a week's answer promises happens to the numbers he is shown, and is said (week.ts). */
+export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: string; score?: number }, o?: { show?: boolean }): Out {
+  const week = !!o?.show && isWeek(todo);
+  const step = k.world.act(s.world, s.player, todo, week ? { ...input, show: true } : input);
   let from = s;
   const badges: BadgeUp[] = [];
   if (step.results?.length) {
@@ -173,8 +183,17 @@ export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: stri
       from = { ...from, player: b.player };
     }
   }
-  const save = fitLoadouts(k, tell(k, take(k, from, step)));
+  let mid = take(k, from, step);
   const notes = [...(step.notes ?? [])];
+  if (week) {
+    const stage = k.world.now(s.world, s.player).stage;
+    const fans = followersFrom(s.sport, input?.option, s.story.followers, followersNear(s, stage, ovrOf(k, s.player), 65));
+    mid = { ...mid, story: { ...mid.story, followers: fans } };
+    const seen = (x: CareerSave) => ({ people: k.world.people(x.world), fans: x.story.followers, points: x.player.points, wear: x.player.wear });
+    const more = moved(stage, seen(s), seen(mid));
+    if (more) notes[0] = notes[0] ? `${notes[0]} ${more}` : more;
+  }
+  const save = fitLoadouts(k, tell(k, mid));
   const n = step.results?.length ?? 0;
   if (n > 1) {
     const [was, is] = [ovrOf(k, s.player), ovrOf(k, save.player)];
@@ -196,12 +215,16 @@ function coachingOf(k: Kit, s: CareerSave): Record<string, number> {
  * pro star), a bit bigger for a showman and for playing well; each game moves him part of the way there. Falling is slow.
  */
 export function followersAfter(s: CareerSave, stage: Stage, ovr: number, grade: number): number {
-  const [lo, hi, from, to] = { hs: [600, 80_000, 45, 80], college: [3_000, 1_500_000, 52, 88], predraft: [6_000, 2_000_000, 55, 88], pro: [70_000, 38_000_000, 62, 96], retired: [70_000, 38_000_000, 62, 96] }[stage] as [number, number, number, number];
-  const show = 1 + (s.player.badges["showman"]?.tier ?? 0) * 0.12 + Math.max(0, s.player.persona.brand) / 160;
-  const near = lo * Math.pow(hi / lo, clamp((ovr - from) / (to - from), 0, 1)) * show * (0.45 + grade / 110);
+  const near = followersNear(s, stage, ovr, grade);
   const long = s.sport === "nba" && stage !== "hs" ? 0.35 : 1;
   const f = s.story.followers;
   return Math.round(f + (near - f) * (near > f ? 0.055 : 0.01) * long);
+}
+/** The size his following settles near. */
+function followersNear(s: CareerSave, stage: Stage, ovr: number, grade: number): number {
+  const [lo, hi, from, to] = { hs: [600, 80_000, 45, 80], college: [3_000, 1_500_000, 52, 88], predraft: [6_000, 2_000_000, 55, 88], pro: [70_000, 38_000_000, 62, 96], retired: [70_000, 38_000_000, 62, 96] }[stage] as [number, number, number, number];
+  const show = 1 + (s.player.badges["showman"]?.tier ?? 0) * 0.12 + Math.max(0, s.player.persona.brand) / 160;
+  return lo * Math.pow(hi / lo, clamp((ovr - from) / (to - from), 0, 1)) * show * (0.45 + grade / 110);
 }
 
 /** The game behind a todo, with how people feel about him worked in. `earn`: his minutes follow how he plays (basketball, the arcade look). */
