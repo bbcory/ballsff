@@ -19,6 +19,7 @@ import { ARC, BALL_MORE, BEATS, EARN, FIRE, GRACE_MAX, HIT_MAX, heatAfter, SHAPE
 import { koOf, koWord, trucked, type KoMan } from "./ko";
 import { DuelField, type FieldOptions } from "./duel-field";
 import { atBreak, atGuard, atLine, byMore, DUEL, EDGE, GUARD, holdsFor, lineMore, opensTo, stands, theBall, TIGHT, theCatch, type Flick, type Hands, type Lean, type Play as BallPlay, type Stance, type Way } from "./duel";
+import type { Air } from "./air";
 import { atHole, hides, HOLE, holeMore, type HoleSays, type Show } from "./hole";
 import { BAT, CARRY, CHASE, COVER, CROWD, FEET, HANDS, HOLD, KEYED, PASS, RESPECT, ROUTE, RUSH, SHADOWED, STACKED, SURGE, TACKLE } from "./rated";
 import { LANE_ENDS, laneAfter, LaneFinder, laneHold, type Lane } from "./sight";
@@ -294,6 +295,8 @@ export class PlaySim {
   pressure = 0;
   /** Moments for the screen to react to (sound, shake): drained by the screen. */
   events: string[] = [];
+  /** Free football (air.ts): the ball and the men who go up for it are real things, and this is where they are. Null: the older rules. */
+  free: Air | null = null;
   private ringAt = 0;
   private qbMove: [number, number] = [0, 0];
   private steer = 0;
