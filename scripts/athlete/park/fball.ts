@@ -7,18 +7,21 @@ import { padBuild, paintHelmet } from "@/components/rebuild/gameday/body3d";
 import { packClip, want } from "@/components/rebuild/athlete/packs";
 import { PACKS } from "@/components/rebuild/athlete/packs/index";
 import { gearOfOutfit, loadStreet, type Outfit } from "@/components/park/clothes/wear";
+import { FOOTBALL_OUTFITS } from "@/components/park/clothes/football-outfits";
 import { TEAM_OUTFITS } from "@/components/park/clothes/team-outfits";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 if (localStorage.getItem("bb-arcade") !== "1") { localStorage.setItem("bb-arcade", "1"); location.reload(); }
 (globalThis as any).ARCADE_STILL = true;
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => Number(q.get(k) ?? d), N = num("n", 8), W = num("w", 230), HH = num("h", 250), H = 6.3, level = 1;
-await Promise.all([loadAthletes("nfl"), loadHero(level, true), loadStreet(level), ...(Object.keys(PACKS) as (keyof typeof PACKS)[]).filter((p) => /^nfl-(jukes|jukes2|runs|knockouts|tackles)$/.test(p)).map((p) => want(p))]);
+await Promise.all([loadAthletes("nfl"), loadHero(level, true), loadStreet(level), ...(Object.keys(PACKS) as (keyof typeof PACKS)[]).filter((p) => /^nfl-(jukes|jukes2|runs|knockouts|tackles|catches|quarterback)$/.test(p)).map((p) => want(p))]);
 const cv = document.getElementById("c") as HTMLCanvasElement, r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
 r.setPixelRatio(2); r.setSize(W, HH); r.setClearColor(0x33405c); r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(), key = new THREE.DirectionalLight(0xfff0dd, 3), rim = new THREE.DirectionalLight(0x9fc4ff, 2.4); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.normalBias = 0.03; Object.assign(key.shadow.camera, { left: -7, right: 7, top: 9, bottom: -5 }); rim.position.set(-6, 6, -7);
 const grass = new THREE.Mesh(new THREE.CircleGeometry(80, 48), new THREE.MeshStandardMaterial({ color: "#5b9a4a" })); grass.rotation.x = -Math.PI / 2; grass.receiveShadow = true; scene.add(new THREE.HemisphereLight(0xe6ecff, 0x6a5a48, 1.3), key, key.target, rim, grass);
 const cam = new THREE.PerspectiveCamera(24, W / HH, 0.1, 200);
-const FITS: Outfit[] = [TEAM_OUTFITS["rattlers"]![0], TEAM_OUTFITS["light"]![0], { ...TEAM_OUTFITS["hands"]![1], hat: "none" }];
+// (&team=night: that team's snapper, runner and thrower.)
+const five = FOOTBALL_OUTFITS[q.get("team") ?? ""];
+const FITS: Outfit[] = five ? [five[2]!, five[0]!, five[1]!] : [TEAM_OUTFITS["rattlers"]![0], TEAM_OUTFITS["light"]![0], { ...TEAM_OUTFITS["hands"]![1], hat: "none" }];
 const men = [190, 235, 335].map((wt, i) => {
   const build = padBuild((wt - 190) / 130), ath = new Athlete(H, build, null, false), ap = appearanceOf({ id: `fb${i}`, ht: [71, 74, 77][i]!, wt } as never), f = FITS[i]!, pads = q.has("pads"); ath.pad(build);
   const m = makeHero(ath, { ap, build, gear: pads ? {} : gearOfOutfit(f), level, seed: 7 + i, kit: { body: "#1d3f8f", edge: "#f2c230", ink: "#f2c230", word: "", num: String(7 + i * 14), name: "", shoe: f.shoe, accent: f.shoeB, sole: f.sole, sock: "#f4f4f2", side: 1 }, football: { pants: "#e9e9ea", stripe: "#f2c230", sock: "#1d3f8f", glove: i === 1 ? "#22313f" : "#f4f4f2", bare: i !== 1 && !pads, helmet: paintHelmet("#f2c230", "#1d3f8f", "BB", "#ffffff", "#101216").image as HTMLCanvasElement, cage: "#d8dade", ink: "#f2c230", outline: "#1d3f8f" } } as never);

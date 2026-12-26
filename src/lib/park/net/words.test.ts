@@ -8,6 +8,7 @@ const base: PhoneState = {
   host: 0,
   here: [true, true, true, false, false, false],
   away: [false, false, false, false, false, false],
+  met: [true, true, true, false, false, false],
   waiting: false,
   over: false,
   score: [0, 0],
@@ -76,6 +77,22 @@ describe("the one line about the line", () => {
     u.say(st({ role: "host", k: 1 }), 100);
     expect(u.say(st({ role: "host", k: 2, here: [true, false, true] }), 2200)).toBe("");
     expect(u.say(st({ role: "host", k: 3, here: [true, true, true] }), 5200)).toBe("");
+    // However long the court took: a phone heard for the first time is not back from anywhere.
+    const slow = new ParkWords(0, NAMES);
+    slow.say(st({ role: "host", k: 1, met: [true, false, true] }), 100);
+    expect(
+      slow.say(
+        st({ role: "host", k: 2, here: [true, false, true], met: [true, false, true] }),
+        2200,
+      ),
+    ).toBe("");
+    expect(
+      slow.say(
+        st({ role: "host", k: 3, here: [true, false, true], met: [true, false, true] }),
+        25_000,
+      ),
+    ).toBe("The computer plays for Sam.");
+    expect(slow.say(st({ role: "host", k: 4 }), 26_000)).toBe("");
     // The same later in the game is a drop, and said.
     expect(u.say(st({ role: "host", k: 4, here: [true, false, true] }), 20_000)).toBe(
       "Sam's phone dropped. The computer plays for them.",

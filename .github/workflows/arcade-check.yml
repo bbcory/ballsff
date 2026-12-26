@@ -36,8 +36,9 @@ jobs:
           bun-version: latest
       - run: bun install --frozen-lockfile
       # (These machines are slower, so a test has a minute. same.test.ts holds exact games as THIS PC plays them; another machine rounds the
-      # last digit of a sine differently and plays another game, so that one stays on the PC.)
-      - run: bun --bun node_modules/vitest/vitest.mjs run --shard=${{ matrix.part }}/6 --testTimeout=60000 --exclude "**/node_modules/**" --exclude "src/lib/rebuild/nba/play/same.test.ts"
+      # last digit of a sine differently and plays another game, so that one stays on the PC; so does finishes.test.ts, which counts moves
+      # in two such games.)
+      - run: bun --bun node_modules/vitest/vitest.mjs run --shard=${{ matrix.part }}/6 --testTimeout=60000 --exclude "**/node_modules/**" --exclude "src/lib/rebuild/nba/play/same.test.ts" --exclude "src/components/rebuild/nba/gameday/finishes.test.ts"
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
