@@ -15,7 +15,7 @@ import { botStep, cpuCarry, PlaySim } from "@/lib/rebuild/play/sim";
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const q = new URLSearchParams(location.search), N = (k: string, d: number) => Number(q.get(k) ?? d);
 const pack = await (await fetch("/rebuild-data/nfl.v7.json")).json();
-await Promise.all([loadAthletes("nfl"), loadHero(1, true), loadHero(2, true), ...["stances", "quarterback", "runs", "jukes", "line", "tackles", "routes", "catches", "coverage", "cheer"].map((p) => want(`nfl-${p}` as PackId))]);
+await Promise.all([loadAthletes("nfl"), loadHero(1, true), loadHero(2, true), ...["stances", "quarterback", "runs", "jukes", "line", "tackles", "routes", "catches", "coverage", "cheer", "after"].map((p) => want(`nfl-${p}` as PackId))]);
 const save = (newSave as Any)(pack, 6, 0, 3), L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
 const down = (p: number) => {
   const run = p % 2 === 1, list = run ? RUN_PLAYS : PASS_PLAYS, near = p % 5 === 4;
