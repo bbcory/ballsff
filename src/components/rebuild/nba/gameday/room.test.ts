@@ -35,4 +35,13 @@ describe("room for wide men", () => {
     expect(front(true)).toBeGreaterThan(2.5);
     expect(front(false)).toBeCloseTo(0.3, 5);
   });
+  it("sends everybody round a man on the floor, the one with the ball too, and moves him only for a shooter", () => {
+    const lying: Spot = { ...man(0, 0), w: 4.6, down: true };
+    const [him, by] = after([lying, man(0.8, 0.4, true)]) as [{ x: number; z: number }, { x: number; z: number }];
+    expect(him).toEqual({ x: 0, z: 0 });
+    expect(apart(him, by)).toBeGreaterThan(2.9);
+    const [moved, shooter] = after([lying, { ...man(0.8, 0.4, true), firm: true }]) as [{ x: number; z: number }, { x: number; z: number }];
+    expect(shooter).toEqual({ x: 0.8, z: 0.4 });
+    expect(apart(moved, shooter)).toBeGreaterThan(2.9);
+  });
 });
