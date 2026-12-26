@@ -280,7 +280,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
           told = s.end;
           // (He covers: a hand on it is what he is there for, and has a word of its own.)
           const covers = s instanceof CoverOne;
-          if (tight) hit = hits.end(s.end, runGood(s.mode, s.end.kind) && (covers || s.end.kind !== "knocked"), covers ? (s.end.kind === "picked" ? "PICK" : "SWATTED") : undefined);
+          if (tight) hit = hits.end(s.end, runGood(s.mode, s.end.kind) && (covers || s.end.kind !== "knocked"), covers ? (s.end.kind === "picked" ? "PICKED OFF" : "SWATTED") : undefined);
           if (hit && (hit.perfect || hit.over)) stage.cheer(s, false);
           // (A second beat for a perfect one.)
           if (hit?.perfect) setTimeout(() => haptic("success"), 90);
@@ -430,7 +430,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
               </button>
             </div>
           ) : (
-            "Getting the field ready"
+            one || flow ? "Loading the field…" : "Getting the field ready"
           )}
         </div>
         )}

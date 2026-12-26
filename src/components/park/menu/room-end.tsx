@@ -114,11 +114,11 @@ export function RoomEnd({ room, after }: { room: RoomView; after: AfterView }) {
           <div className={`grid grid-cols-2 gap-2 ${next ? "landscape:grid-cols-[2fr_1fr_1fr]" : ""}`}>
             {next && (
               <button type="button" className="rx-cta col-span-2 landscape:col-span-1" onClick={() => room.nextTeam?.()}>
-                Next team: {next.name}
+                Next: {next.name}
               </button>
             )}
             <button type="button" className={next ? "rx-alt" : "rx-cta"} onClick={() => room.again?.()}>
-              {after.gym ? (after.gym.stays ? "Next five" : "Get back in") : "Again"}
+              {after.gym?.stays ? "Next five" : "Play again"}
             </button>
             {out}
           </div>
@@ -132,7 +132,7 @@ export function RoomEnd({ room, after }: { room: RoomView; after: AfterView }) {
         <div className="landscape:grid landscape:w-[50%] landscape:overflow-y-auto landscape:[align-content:safe_center]">
           <div className="text-center">
             <p className={`flex items-baseline justify-center gap-4 font-display text-6xl leading-none ${full ? "landscape:text-4xl" : "landscape:text-5xl"}`}>
-              <span className={after.won ? "text-success" : ""}>{after.won ? "You win" : "You lost"}</span>
+              <span className={after.won ? "text-success" : ""}>{after.won ? "You won" : "You lost"}</span>
               <span className="tabular-nums">
                 {after.score[0]} - {after.score[1]}
               </span>

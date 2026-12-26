@@ -113,7 +113,7 @@ export function RoomLook({ room, onClose }: { room: RoomView; onClose: () => voi
         onBack={room.leave}
         foot={
           <button type="button" className="rx-alt" onClick={room.leave}>
-            Go back
+            Back
           </button>
         }
       >
@@ -161,7 +161,7 @@ export function RoomLook({ room, onClose }: { room: RoomView; onClose: () => voi
     );
   return (
     <Page
-      title="Play with friends"
+      title="With friends"
       onBack={onClose}
       fill
       foot={

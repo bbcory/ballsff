@@ -544,7 +544,7 @@ function FriendsHud({
         {say}
         <div className="absolute inset-x-0 bottom-[calc(var(--safe-bottom,0px)+14px)] z-[80] flex flex-col items-center gap-2">
           <span className="rounded-full border border-border bg-background/90 px-4 py-1.5 text-[15px] font-bold">
-            {s[mine]! > s[1 - mine]! ? "You won" : "They won"} {s[mine]}-{s[1 - mine]}
+            {s[mine]! > s[1 - mine]! ? "You won" : "You lost"} {s[mine]}-{s[1 - mine]}
           </span>
           <button
             type="button"

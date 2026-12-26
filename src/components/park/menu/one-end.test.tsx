@@ -29,7 +29,7 @@ describe("the moment after the fourth ball", () => {
     const html = renderToStaticMarkup(<OneEnd balls={[10, 0, 0, 4]} kinds={["caught", "dropped", "picked", "saved"]} score={14} was={20} onAgain={() => undefined} onLeave={() => undefined} />);
     expect(html.match(/<small/g)).toHaveLength(2);
     expect(html).toContain(">Dropped<");
-    expect(html).toContain(">Picked<");
+    expect(html).toContain(">Picked off<");
   });
   it("counts its balls close enough together to be heard as one climb", () => {
     let t = 10;
