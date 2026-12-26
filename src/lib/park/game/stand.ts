@@ -53,6 +53,9 @@ export const GUARDS: readonly Habit[] = ["back", "up", "shadesLeft", "shadesRigh
 export const HABIT = {
   /** `reaches`: steps from one to the next, and how long he leans after one that got nothing. */
   reach: [46, 17],
+  arm: 5.6,
+  /** `fakes`: steps after it is live that he shows it, wherever he is; what he does then is open. */
+  show: 24,
   /** `pulls`: feet from the rim. `waits`: seconds left when he goes. `quick`, `shoots`: steps after it is live again. */
   pull: [10, 16],
   wait: 7,
@@ -104,16 +107,20 @@ export function guards(sim: HoopSim, h: Ent, d: Ent) {
     }
   }
   const near = Math.hypot(d.x - h.x, d.y - h.y);
+  // (Only the man who keeps reaching reaches at all: it is his one thing, not everybody's.)
+  if (k !== "reaches") d.cd = Math.max(d.cd, 20);
   // (He is off the floor before the ball is, whether it comes or not.)
   if (k === "jumps" && h.shot && h.shot.kind === "jumper" && h.shot.rel < 0 && h.shot.t === 5 && d.jump === 0 && near < 7) {
     d.jump = 28;
     d.big = 1;
     d.react = -1;
   }
-  if (k === "reaches" && h.act === "idle" && near < 4.4 && sim.n - sim.park!.reached >= HABIT.reach[0] && sim.ball.state === "held") {
+  if (k === "reaches" && h.act === "idle" && near < HABIT.arm && sim.n - sim.park!.reached >= HABIT.reach[0] && sim.ball.state === "held") {
     sim.park!.reached = sim.n;
     d.cd = 0;
-    sim.doReach(d, false);
+    // (From further off than a hand gets there he goes for it all the same.)
+    if (near <= 3.7) sim.doReach(d, false);
+    else sim.events.push({ k: "reach", n: sim.n, e: d.i, ok: false, timed: false });
     if (sim.phase === "live" && sim.ball.state === "held" && sim.ball.holder === h.i) d.stun = Math.max(d.stun, HABIT.reach[1]);
   }
 }
@@ -126,7 +133,10 @@ export function plays(sim: HoopSim, h: Ent): boolean {
   const a = sim.arc!;
   const left = sim.hurry();
   const rim = rimDist(h.x, h.y);
-  if (p.since <= 1) p.sagged = p.stops = 0;
+  if (p.since <= 1) {
+    p.sagged = p.stops = 0;
+    p.faked = false;
+  }
   const on = sim.ents[h.man];
   if (k === "rim" && rim > 17 && on && Math.hypot(on.x - h.x, on.y - h.y) >= HABIT.stop[2]) p.sagged++;
   // (Stopped twice, he has had enough: up it goes from where he is.)
@@ -148,6 +158,13 @@ export function plays(sim: HoopSim, h: Ent): boolean {
       return true;
     }
     return still();
+  }
+  // (Shown first, every time he has it: brain.ts makes a show of it.)
+  if (k === "fakes" && !p.faked && rim > 9 && left > 2) {
+    if (p.since < HABIT.show) return still();
+    a.tell = null;
+    sim.gather(h, true);
+    return true;
   }
   if (k === "waits" && left > HABIT.wait) {
     p.waited = true;
