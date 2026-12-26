@@ -3,7 +3,7 @@ const arcade = vi.hoisted(() => ({ on: true, here: true }));
 vi.mock("../athlete/football-set", async (o) => ({ ...(await o<object>()), arcadeFootball: () => arcade.on }));
 vi.mock("../athlete/packs", async (o) => ({ ...(await o<object>()), has: () => arcade.here }));
 import { PACKS } from "../athlete/packs/index";
-import { parkPass, parkPitch } from "./park-moves";
+import { parkAfter, parkCatch, parkPass, parkPitch, type Reach } from "./park-moves";
 import type { Pass } from "./quarterback";
 
 const easy: Pass = { kind: "bullet", far: 16, across: 0, back: 0, heat: 8, beside: false, way: 0.1 };
@@ -35,6 +35,25 @@ describe("throws at the Lot", () => {
     arcade.on = true;
   });
   it("are all in the pack", () => {
-    for (const id of ["thRunSling", "thRunAcross", "thLeap", "thPeekR", "thPeekL", "qbPitchLot"]) expect(PACKS["nfl-park"].like[id], id).toBeTruthy();
+    for (const id of ["thRunSling", "thRunAcross", "thLeap", "thPeekR", "thPeekL", "qbPitchLot", "ctLotOver", "ctLotFence", "ctLotPop", "clLotHere", "clLotDust"]) expect(PACKS["nfl-park"].like[id], id).toBeTruthy();
+  });
+});
+
+describe("catches at the Lot", () => {
+  const plain: Reach = { look: "hands", man: 5, off: 2, fence: 12, line: 1, ahead: 0.2, right: 0 };
+  const take = (p: Partial<Reach>) => parkCatch({ ...plain, ...p })?.id ?? null;
+  it("go by the man, the fence and where the ball comes down", () => {
+    expect(take({ look: "jump", man: 0.8, off: 0.5 })).toBe("ctLotOver");
+    expect(take({ look: "toe", fence: 1.4 })).toBe("ctLotFence");
+    expect(take({ look: "dive", ahead: 0.9 })).toBe("ctLotPop");
+    // His hand goes to the fence, whichever side it is on.
+    expect([parkCatch({ ...plain, look: "toe", fence: 1, line: 1 })?.flip, parkCatch({ ...plain, look: "toe", fence: 1, line: -1 })?.flip]).toEqual([true, false]);
+  });
+  it("leave the rest as it is anywhere", () => {
+    // Nobody between him and it; no fence to reach; too far to come up from; an easy one.
+    for (const p of [{ look: "jump", man: 0.8, off: 2.6 }, { look: "jump", man: 2 }, { look: "toe", fence: 2.8 }, { look: "dive", ahead: 1.6 }, {}] as Partial<Reach>[]) expect(take(p), JSON.stringify(p)).toBeNull();
+  });
+  it("have something to say only after a big one", () => {
+    expect([parkAfter("ctLotOver", 6), parkAfter("ctChest", 22), parkAfter("ctChest", 6), parkAfter(undefined, 3)]).toEqual(["clLotHere", "clLotDust", null, null]);
   });
 });
