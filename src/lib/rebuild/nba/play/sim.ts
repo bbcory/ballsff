@@ -269,6 +269,8 @@ export type Ev =
   | { k: "flip"; n: number; live: boolean }
   | { k: "period"; n: number; q: number }
   | { k: "final"; n: number }
+  /** Park, one on one: it has gone on long enough, the next basket wins. */
+  | { k: "sudden"; n: number }
   | { k: "sub"; n: number; team: 0 | 1; in: string; out: string }
   | { k: "cover"; n: number; cover: Cover }
   | { k: "feed"; n: number; e: number }
