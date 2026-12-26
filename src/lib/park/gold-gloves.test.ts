@@ -21,8 +21,12 @@ describe("gold gloves", () => {
   it("are his from the score on, and said once", () => {
     GOLD.on = true;
     expect(GOLD.at).toBeLessThanOrEqual(MOST.go);
-    expect([goldMine(29), goldMine(30)]).toEqual([false, true]);
-    expect([endWord(29, 12), endWord(31, 12), endWord(35, 31), endWord(30, 31)]).toEqual(["New best", "Gold gloves", "New best", "1 short of your best"]);
+    expect([goldMine(GOLD.at - 1), goldMine(GOLD.at)]).toEqual([false, true]);
+    const at = GOLD.at;
+    expect([endWord(at - 1, 2), endWord(at + 1, 2), endWord(at + 2, at + 1), endWord(at, at + 1)]).toEqual(["New best", GOLD.name, "New best", "1 short of your best"]);
+    // (The number stands in one place: the card and the closet say that one.)
+    expect(goldPrize()).toEqual({ name: GOLD.name, at });
+    expect(shelf().thing!.items.at(-1)!.deed!.says).toBe(`${at} at One on one`);
   });
   it("are worn as gold, in no color he picks, and other gloves as before", () => {
     GOLD.on = true;
