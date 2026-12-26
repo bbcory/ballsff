@@ -3,8 +3,8 @@ import type { Ent, PlaySim } from "@/lib/rebuild/play/sim";
 import type { Rand } from "./bodies";
 import { Ear, STREET, type Venue } from "./ear";
 
-/** Yards a second: he has got going. */
-const GOING = 5.5;
+/** The share of his own top speed that counts as flat out: only then are his steps heard. */
+const FLAT_OUT = 0.93;
 /** From the hit to the ground, in seconds. */
 const TO_GROUND = 0.34;
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -44,28 +44,29 @@ export class FootEar extends Ear {
     );
   }
 
+  private away(s: PlaySim, m: Ent) {
+    return !s.ents.some((e) => e.side !== m.side && Math.hypot(e.x - m.x, e.y - m.y) < 5);
+  }
+
   /** One word from the down. `onD` = the person is on defense (the crowd is theirs), `me` = the man they have. */
   event(e: string, s: PlaySim, onD: boolean, me: string | null) {
     const [word = "", a, b] = e.split(":");
     const him = this.man(s, me);
     const ball = this.see(s.ball.x, s.ball.y);
+    if (word === "oo")
+      return this.duel(a ?? "", b ?? "", Number(e.split(":").at(-1)) || 0, this.at(him) ?? ball);
+    // (Held up at the line: his own only, the others' are too far off to see.)
+    if (word === "jam") return void (a === me && this.say("padsSoft", 0.24, this.at(him) ?? ball));
     if (word === "snap") {
       this.say("leather", 0.16, ball);
       this.say("line", 0.26, ball, 0.2);
       this.yards = 0;
     } else if (word === "catch" && a === undefined) this.say("leather", 0.34, ball);
-    else if (word === "handoff") this.say("leather", 0.12, ball);
     else if (word === "throw") this.stir = Math.min(1, this.stir + 0.12);
     // His own feet: a cut you can see him make.
     else if (["juke", "spin", "ankles", "cut", "dodge", "drive"].includes(word))
       this.say(this.stone ? "shoe" : "scuff", 0.12, this.at(him) ?? ball);
-    else if (
-      word === "stiff" ||
-      word === "wrap" ||
-      word === "shed" ||
-      (word === "jam" && !e.endsWith(":miss")) ||
-      word === "fit"
-    )
+    else if (word === "stiff" || word === "wrap" || word === "shed" || word === "fit")
       this.say("padsSoft", 0.2, this.at(him) ?? ball);
     else if (word === "dive" || word === "lunge") this.ground(this.at(him) ?? ball, 0.24, 0.42);
     else if (word === "strip" || word === "swat") this.say("hands", 0.1, this.at(him) ?? ball);
@@ -88,6 +89,33 @@ export class FootEar extends Ear {
       this.crowd(onD ? "roar" : "ooh");
     } else if (["pass", "run", "sack", "td", "int", "fum", "inc", "away"].includes(word))
       this.over(word, s, onD, ball);
+  }
+
+  /**
+   * Receiver against corner (play/duel.ts), what the person himself just did: hands at the line, a foot in the ground, a ball
+   * he couldn't hold. Short and physical; that he won it is on the screen and in the thumb, not in a chime.
+   */
+  private duel(what: string, says: string, grade: number, him: { pan: number; near: number }) {
+    const foot = this.stone ? "shoe" : "cleat";
+    const slide = this.stone ? "shoe" : "scuff";
+    if (what === "line") {
+      // Knocked away and by him, or two hands in his chest.
+      if (says === "by") {
+        this.say("hands", grade === 2 ? 0.34 : 0.24, him);
+        this.say(slide, 0.16, him, 0.09);
+      } else if (says === "jammed") this.say("padsSoft", 0.4, him);
+      else this.say(slide, 0.1, him);
+    } else if (what === "break") {
+      // The plant: harder the better he sold it.
+      const k = says === "open" ? 0.2 + 0.07 * grade : says === "step" ? 0.14 : 0.1;
+      this.say(foot, k, him);
+      if (says === "open") {
+        this.say(slide, k * 0.8, him, 0.05);
+        this.stir = Math.min(1, this.stir + 0.1 * (1 + grade));
+      }
+    } else if (what === "trip") this.say(slide, 0.2, him);
+    // (Caught, it is the catch itself that is heard.)
+    else if (what === "catch" && says === "0") this.say("hands", 0.22, him);
   }
 
   /** The down is over. */
@@ -141,9 +169,9 @@ export class FootEar extends Ear {
     const m = this.man(s, me);
     if (m && down >= 0 && (s.phase === "run" || s.phase === "ret") && s.ball.held === me) {
       const v = Math.hypot(m.vx, m.vy);
-      // (Only with the ball and away: every step of every down was 700 sounds a game.)
-      if (down & ~this.feetWas && v > GOING)
-        this.say(this.stone ? "shoe" : "cleat", 0.07 + 0.05 * clamp01((v - GOING) / 4), this.at(m));
+      // (Only with the ball, flat out and nobody within five yards to catch him: a breakaway. His cuts have their own sound.)
+      if (down & ~this.feetWas && v > m.top * FLAT_OUT && this.away(s, m))
+        this.say(this.stone ? "shoe" : "cleat", 0.09, this.at(m));
       this.feetWas = down;
     }
     // A man loose with the ball lifts the place as he goes.

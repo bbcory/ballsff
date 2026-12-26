@@ -109,6 +109,17 @@ describe("the one line about the line", () => {
     );
   });
 
+  it("a seat nobody has is the computer's from the start, and never 'gone'", () => {
+    // People on both sides, one a side: seats 1, 2, 4 and 5 are the computer's.
+    const w = new ParkWords(0, ["Cory", "Computer", "Computer", "Sam", "Computer", "Computer"]);
+    const one = {
+      here: [true, false, false, true, false, false],
+      met: [true, false, false, true, false, false],
+    };
+    w.say(st({ role: "host", k: 1, ...one }), 100);
+    expect(w.say(st({ role: "host", k: 2, ...one }), 30_000)).toBe("");
+  });
+
   it("says when a teammate's phone drops and when he is back", () => {
     const w = new ParkWords(0, NAMES);
     w.say(st({ role: "host", k: 10 }), 0);
