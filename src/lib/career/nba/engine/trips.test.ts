@@ -53,6 +53,7 @@ describe("just the moments, a trip at a time", () => {
     }
     expect(off / n).toBeGreaterThan(0.55);
     if (pos < 3) expect(atOnce / off, "the ball is his as it begins").toBeGreaterThan(0.95);
+    if (pos === 4) expect(atOnce / off, "or down low every other time").toBeGreaterThan(0.45);
     if (pos < 3) expect(mine / defs, "and on defense his man has it").toBeGreaterThan(0.9);
     expect(had / n, "he has the ball in more than half of them").toBeGreaterThan(0.6);
   }, 60_000);
@@ -80,6 +81,9 @@ describe("just the moments, a trip at a time", () => {
     }
     expect(tripWords({ per: 3, from: 35, k: "off" }, -2, false).note).toBe("Down 2. Your ball.");
     expect(tripWords({ per: 3, from: 35, k: "def" }, 3, false).note).toBe("Up 3. One stop.");
+    // (A big man's man doesn't bring it up: he isn't told so.)
+    expect(tripWords({ per: 2, from: 120, k: "def" }, 3, true).note).not.toMatch(/Your man/);
+    expect(tripWords({ per: 0, from: 480, k: "off" }, 0, true, true).note).toMatch(/You have it/);
     expect(tripWords({ per: 0, from: 200, k: "ask" }, -9, false)).toEqual({ title: "3:20 left in the first", note: "They have to find you. Cut, or call for it." });
   });
   it("letting the rest be played for him ends it", () => {
