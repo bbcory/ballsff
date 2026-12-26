@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Athlete } from "./athlete";
 
 // (Without a body: only the number that his strides go round with.)
-const man = () => Object.assign(Object.create(Athlete.prototype) as Athlete, { stride: 0.25 });
+const man = (): Athlete => Object.assign(Object.create(Athlete.prototype) as object, { stride: 0.25 }) as unknown as Athlete;
 
 describe("where he is in his stride", () => {
   it("can be read and set", () => {
