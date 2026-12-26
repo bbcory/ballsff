@@ -350,6 +350,8 @@ export interface SimOptions {
    * A game picked up part way through (a stretch of a franchise game, franchise.ts): the period, seconds left in
    * it, the score, team fouls, who has the ball, and each roster's fouls and legs so far. It ends at the horn.
    */
+  /** With `start`: a whole game picked up where it was left, not a stretch of one, so it goes on past the horn. */
+  whole?: boolean;
   start?: { q: number; left: number; score: [number, number]; fouls: [number, number]; off: 0 | 1; pf: [number[], number[]]; energy: [number[], number[]] };
   /** Points of make chance added to a team's shots (difficulty: the computer's touch). */
   lift?: [number, number];
@@ -2230,7 +2232,8 @@ export class HoopSim {
   private endPeriod() {
     this.events.push({ k: "period", n: this.n, q: this.q });
     // A stretch of a longer game stops at the horn, whatever the score.
-    if (this.opts.start || (this.q >= 4 && this.score[0] !== this.score[1])) {
+    // (Not a whole game that was only picked up again after the app was closed: that one goes on.)
+    if ((this.opts.start && !this.opts.whole) || (this.q >= 4 && this.score[0] !== this.score[1])) {
       this.phase = "final";
       this.events.push({ k: "final", n: this.n });
       return;
