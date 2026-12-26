@@ -8,6 +8,8 @@ import { FIELD_W } from "@/lib/rebuild/play/design";
 import { highFor, HighShow } from "./air-highs";
 import { DiveShow, diveFor, handsOf, stretches } from "./air-dives";
 import { PairMan } from "./air-pair";
+import { has } from "../athlete/packs";
+import { Cuts } from "./cuts";
 import { type Chosen, chooseCatch } from "./catch-choice";
 import { HIGHS } from "./highs";
 import { atHand, broughtIn, from, type Hands, helps, IN, IN_LOW, letGo, type Man3, shortOf, sideOf, SNAP, SOON, type ToBall, type V3 } from "./in-the-air";
@@ -22,9 +24,11 @@ export interface Shown {
   readonly doing: string;
   /** Where the ball is when he has it tucked away (scene). */
   readonly hand: { x: number; y: number; z: number };
-  show(id: string, o: { flip?: boolean; in?: number; out?: number; far?: number; speed?: number; from?: number; hold?: boolean; secs?: number; ground?: { x: number; y: number; face: number } | null }): boolean;
+  show(id: string, o: { flip?: boolean; in?: number; out?: number; far?: number; speed?: number; from?: number; hold?: boolean; top?: boolean; secs?: number; ground?: { x: number; y: number; face: number } | null }): boolean;
   /** Where in a held move he is (0 to 1). */
   seek?(u: number): void;
+  /** Where he is in a round of two steps (0: his left foot lands, a half: his right). */
+  inStride?: number;
   /** Which foot is down: 1 the left, 2 the right, 3 both, 0 none. */
   footing?(): number;
   /** Which arm he has it in from now on (0 left, 1 right). */
@@ -121,7 +125,9 @@ export class AirMan {
   /** His last few catches, newest first. */
   private last: string[] = [];
   /** `nth` = how many times he has gone up before: which of two jumps comes next. */
-  constructor(readonly id: string, private nth = 0) {}
+  constructor(readonly id: string, private nth = 0) {
+    this.cuts = new Cuts(nth, (x) => has(x, "nfl"));
+  }
 
   /** Once a picture, after the rules have gone on and before he is drawn. `other` = the man who is up there with him, if there is one. `bring` = has the rules move him
    *  this much farther until the ball is there (contact.ts). */
@@ -176,7 +182,24 @@ export class AirMan {
       if (his && (this.has > 0.3 || Math.hypot(m.vx, m.vy) > 1.8 || Math.hypot(...m.stick) > 0.15)) r.waist?.();
       if (his ? this.has > 0.9 || (this.has > 0.1 && !r.grab) : !this.plan?.on) (r.grab = null), (this.plan = null), r.quit();
     }
+    this.turns(r, m, !paired && !whole && !this.high && !this.dive && !this.flick, dt);
     this.hands(r, m, w, rising, other, dt, c, whole);
+  }
+  private readonly cuts: Cuts;
+  /** The cut he is in. */
+  private cut: { id: string; n: number } | null = null;
+  /** On his feet with nothing else on, a receiver: his thumb changes, and he plants a foot and goes (cuts.ts). Anything else that begins has him at once. */
+  private turns(r: Shown, m: Man, may: boolean, dt: number) {
+    const mine = !!this.cut && r.doing === this.cut.id, free = may && m.side === "o" && !m.leap && m.down <= 0 && !r.taking && (r.doing === "" || mine);
+    const p = this.cuts.step({ stick: m.stick, vx: m.vx, vy: m.vy, dir: m.dir, top: m.top, free, ...(r.inStride === undefined ? {} : { stride: r.inStride }) }, dt);
+    if (!p) {
+      if (mine) r.quit(0.12);
+      this.cut = null;
+      return;
+    }
+    if (p.n !== this.cut?.n) (this.cut = { id: p.id, n: p.n }), r.show(p.id, { flip: p.flip, in: p.in, out: 0.12, hold: true, top: p.top });
+    if (p.stride !== null && r.inStride !== undefined) r.inStride = p.stride;
+    r.seek?.(p.at);
   }
   /** The way he is to be turned (map): two men up for one ball fit together only like that. */
   get faces(): number | null {
