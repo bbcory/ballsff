@@ -31,6 +31,7 @@ import {
   phone,
   recordOf,
   winByTwo,
+  type ParkRecord,
 } from "@/lib/park/kept";
 import { CALLS } from "@/lib/rebuild/nba/play/sim";
 
@@ -103,10 +104,8 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   const [on, setOn] = useState<(ParkSave & { seed: number }) | null>(null);
   const done = useCallback(() => (setOn(null), setFoe("")), []);
   // (Read again every time he comes back from a game.)
-  const [record, cut] = useMemo(
-    () => (foe ? [{}, null] : [recordOf(phone()), cutOff(phone())]),
-    [foe],
-  );
+  const record = useMemo<ParkRecord>(() => (foe ? {} : recordOf(phone())), [foe]);
+  const cut = useMemo(() => (foe ? null : cutOff(phone())), [foe]);
   if (foe) return <Game foe={foe} court={court} from={on} onDone={done} />;
   if (friends)
     return (
