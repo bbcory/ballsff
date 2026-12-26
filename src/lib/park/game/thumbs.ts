@@ -29,6 +29,8 @@ export class ParkThumb {
   press() {
     const sim = this.game.sim;
     const me = this.game.manOf(0);
+    // (A check: he waits for it like anybody. His thumbs go through the game underneath, which the check doesn't hear.)
+    if (this.game.checking) return;
     if (me && sim.phase === "live" && !this.game.cleared && this.game.has(0) && this.skill !== "masher") {
       // Out past the arc with it, away from whoever is nearest.
       const r = rimDist(me.x, me.y) || 1;

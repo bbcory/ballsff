@@ -2039,7 +2039,9 @@ export class Court3D {
     const k = there ? 1 : 1 - Math.exp(-dt * (this.swing < 1.2 ? 4.5 : 3));
     // The arcade building is worth seeing: a touch lower and flatter, so the basket and the stands behind it are in the picture.
     this.camPos.lerp(this.tmp.set(X(f.x) * 0.36, this.arc ? cy * 0.94 : cy, cz), k);
-    this.camLook.lerp(this.tmp.set(X(f.x) * 0.55, this.arc ? 4.5 : 3.6, lookZ), k);
+    // (The park: a man who goes that high takes the picture up with him, a little, and it comes back down as he does. Nothing turns.)
+    const air = sim.park ? Math.max(0, ...sim.ents.map((e) => (e.shot?.kind === "dunk" ? e.z - 2.5 : 0))) * 0.55 : 0;
+    this.camLook.lerp(this.tmp.set(X(f.x) * 0.55, (this.arc ? 4.5 : 3.6) + air, lookZ), k);
     if (this.tall && this.isTall && me) {
       const at = (e: Ent, y: number) => ({ x: X(e.x), y, z: e.y });
       const whole = (e: Ent) => [at(e, 0), at(e, e.pl.ht / 12 + 0.4 + e.z)];
