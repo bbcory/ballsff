@@ -5,7 +5,7 @@
  */
 import type { PlayResult } from "@/lib/rebuild/play/sim";
 
-export const LOT = { own: 50, start: 60, middle: 75, goal: 100 } as const;
+export const LOT = { own: 50, start: 56, middle: 75, goal: 100 } as const;
 export interface FootRules {
   /** Men a side. */
   men: 5 | 6 | 7;
@@ -32,10 +32,12 @@ export interface FootGame {
   heat: [number, number];
   snaps: number;
   drives: number;
+  /** Quick short throws each team has made lately: do it again and again and the other side sits on it (`sitsOn`). */
+  quick: [number, number];
   /** Who won, once somebody has. */
   won: 0 | 1 | null;
 }
-export const newFoot = (first: 0 | 1, rules: FootRules = FOOT_RULES): FootGame => ({ rules, score: [0, 0], poss: first, yl: LOT.start, down: 1, over: false, tryFor: 0, blitzed: false, heat: [0, 0], snaps: 0, drives: 1, won: null });
+export const newFoot = (first: 0 | 1, rules: FootRules = FOOT_RULES): FootGame => ({ rules, score: [0, 0], poss: first, yl: LOT.start, down: 1, over: false, tryFor: 0, blitzed: false, heat: [0, 0], snaps: 0, drives: 1, quick: [0, 0], won: null });
 
 /** Yards to the line that matters now. */
 export const toGo = (g: FootGame) => (g.tryFor || g.over ? LOT.goal : LOT.middle) - g.yl;
@@ -55,9 +57,19 @@ export function chooseTry(g: FootGame, n: 1 | 2) {
   g.tryFor = n;
   g.yl = LOT.goal - (n === 1 ? 3 : 10);
 }
-/** Write a down into the game. True: a touchdown, and the try is to be chosen (unless that won it). */
-export function applyFoot(g: FootGame, r: PlayResult): boolean {
+/**
+ * The answer to throwing short before the count is over, every time: after two of those the defense has seen it, stands closer and sits on the
+ * short ball (1), after three harder (2). What it leaves open is the grass behind it. A run, a throw that waits or one that goes deep, and they back off again.
+ */
+export const sitsOn = (g: FootGame): 0 | 1 | 2 => Math.max(0, Math.min(2, g.quick[g.poss] - 1)) as 0 | 1 | 2;
+/** Short: less than this in the air. */
+const SHORT = 12;
+/** Early: this long before the count is over (seconds). */
+const EARLY = 0.7;
+/** Write a down into the game. `threw`: when the ball left his hand (ParkDown.threw), null for a run. True: a touchdown, and the try is to be chosen (unless that won it). */
+export function applyFoot(g: FootGame, r: PlayResult, threw: number | null = null): boolean {
   const [o, d] = [g.poss, other(g.poss)];
+  g.quick[o] = threw !== null && threw < g.rules.count - EARLY && r.air < SHORT ? Math.min(3, g.quick[o] + 1) : 0;
   g.snaps++;
   const lost = r.kind === "int" || r.kind === "fum";
   const moved = r.kind === "inc" || r.kind === "away" ? 0 : r.kind === "int" ? r.air - (r.ret ?? 0) : r.yards;
