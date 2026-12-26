@@ -118,13 +118,22 @@ const HELP = `
   window.tap = (k, text) => { const b = [...F(k).querySelectorAll('button')].find((b) => b.textContent.trim().startsWith(text)); if (!b) return false; b.click(); return true; };
   window.type = (k, text) => { const i = F(k).querySelector('#park-code'); if (!i) return false; Object.getOwnPropertyDescriptor(i.ownerDocument.defaultView.HTMLInputElement.prototype, 'value').set.call(i, text); i.dispatchEvent(new Event('input', { bubbles: true })); return true; };
   window.says = (k) => (F(k).body.innerText || '').replace(/\\s+/g, ' ').slice(0, 260);
-  window.shoot = (k) => { const b = [...F(k).querySelectorAll('button')].find((b) => ['SHOOT', 'CHECK', 'TAKE IT BACK'].includes(b.textContent.trim())); if (!b) return false; const W = b.ownerDocument.defaultView; const e = (t) => b.dispatchEvent(new W.PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true })); e('pointerdown'); W.setTimeout(() => e('pointerup'), 420); return true; };
+  window.shootAt = (k) => { const f = document.querySelectorAll('iframe')[k]; const b = [...F(k).querySelectorAll('button')].find((b) => ['SHOOT', 'CHECK', 'TAKE IT BACK'].includes(b.textContent.trim())); if (!b) return null; const [o, r] = [f.getBoundingClientRect(), b.getBoundingClientRect()]; return [Math.round(o.left + r.left + r.width / 2), Math.round(o.top + r.top + r.height / 2)]; };
   true`;
 /** Wait for something while whoever has the ball shoots it: the pretend people have no thumbs of their own. */
 const shooting = async (what: string, expression: string, secs: number) => {
   for (let i = 0; i < secs * 4; i++) {
     if (await js(expression)) return true;
-    if (i % 6 === 3) await js("shoot(0), shoot(1)");
+    if (i % 6 === 3)
+      for (const k of [0, 1]) {
+        // A real press at the button's place (a made-up one has no pointer for the page to hold on to).
+        const at = (await js(`shootAt(${k})`)) as [number, number] | null;
+        if (!at) continue;
+        const mouse = { x: at[0], y: at[1], button: "left", clickCount: 1 };
+        await call("Input.dispatchMouseEvent", { type: "mousePressed", ...mouse });
+        await Bun.sleep(420);
+        await call("Input.dispatchMouseEvent", { type: "mouseReleased", ...mouse });
+      }
     await Bun.sleep(250);
   }
   return until(what, expression, 1);
