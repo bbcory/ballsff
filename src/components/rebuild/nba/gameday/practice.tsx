@@ -1238,7 +1238,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
 
         {/* Over the shooter: his name, and the call on his last release. (Not before the court is there: it would stand in the corner, over Pause.) */}
         {who && up && !no3d && (
-          <div ref={tag} className="pointer-events-none absolute left-0 top-0 flex flex-col items-center gap-0.5 whitespace-nowrap">
+          <div ref={tag} className="pointer-events-none absolute left-0 top-0 flex flex-col items-center gap-0.5 whitespace-nowrap" style={{ transform: "translate(-999px,-999px)" }}>
             {call && GRADE_WORD[call.grade] && !(arcade && (call.grade === "perfect" || call.grade === "good")) && (
               <div key={call.id} className={`nbp-pop font-display text-3xl leading-none drop-shadow ${GRADE_CLASS[call.grade]}`}>
                 {GRADE_WORD[call.grade]}
