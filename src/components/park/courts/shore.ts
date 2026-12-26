@@ -373,6 +373,32 @@ class Shore extends Spot {
           rx: -0.12 * (end ? -1 : 1),
         });
       box(6.6, 2.6, 0.2, col("#3d5a6c"), sx * 26, 4.6, z(18.45));
+      // Sunshades on the promenade with a lounger under each, striped like the kiosk.
+      for (const [x, d, c2] of [
+        [-10, 17.5, CORAL],
+        [4, 19, col("#ffc23a")],
+        [-38, 16.5, col("#2fb7b4")],
+      ] as const) {
+        const ux = sx * x;
+        const uz = z(d);
+        box(0.26, 7.6, 0.26, white, ux, 3.8, uz);
+        m.add(
+          new THREE.ConeGeometry(4.8, 1.7, 10, 1, true),
+          (p, n, out) => bk.lit(Math.floor(((Math.atan2(p.x - ux, p.z - uz) + Math.PI) / TAU) * 10) % 2 ? c2 : white)(p, n, out),
+          at(ux, 8, uz),
+        );
+        box(2.3, 0.5, 6, col("#d9b888"), ux + sx * 1.6, 0.9, uz + (end ? -1 : 1) * 0.5, { r: 0.2 });
+      }
+      // On the water close in: a line of floats, and two small boats at their moorings.
+      for (let x = -66; x <= 66; x += 12)
+        m.add(new THREE.SphereGeometry(0.95, 8, 6), bk.lit(x % 24 ? CORAL : white), at(x, 0.25, z(RAIL + 20)));
+      for (const [x, d, c2] of [
+        [-15, 36, col("#2fb7b4")],
+        [23, 56, CORAL],
+      ] as const) {
+        box(8, 1.5, 3.2, white, sx * x, 0.5, z(RAIL + d), { r: 0.6, ry: 0.3 });
+        box(8.2, 0.4, 3.4, c2, sx * x, 1.15, z(RAIL + d), { r: 0.2, ry: 0.3 });
+      }
       // A pier, out from the wall on one side.
       box(9, 1, 150, col("#b88d5c"), sx * -70, 0.8, z(RAIL + 75));
       for (let d = 12; d < 150; d += 16)
@@ -494,6 +520,8 @@ class Shore extends Spot {
       const turn = end ? Math.PI : 0;
       for (let x = -32; x <= 32; x += 2.7) if (rnd() > 0.3) add(x, 0, z(FEN + 1.4), turn, 0);
       for (const x of [-25.5, -23, 10.5, 13]) add((end ? -1 : 1) * x, 0.25, z(15.5), turn, 1);
+      // Under the sunshades.
+      for (const x of [-11.4, 2.6, -39.4]) add((end ? -1 : 1) * x, 0.55, z(x < -30 ? 16.5 : x < 0 ? 17.5 : 19), turn, 1);
       for (let i = 0; i < 9; i++)
         add(-60 + rnd() * 120, 0, z(RAIL - 3 - rnd() * 4), rnd() * TAU, 0);
     }
