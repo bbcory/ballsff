@@ -231,9 +231,11 @@ async function gym() {
     console.log(`card ${n} | phone 1:`, await js("says(0)"));
     console.log(`card ${n} | phone 2:`, await js("says(1)"));
     if (n === 3) return;
-    await js("tap(1, 'Again')");
+    const more = (k: number) =>
+      `tap(${k}, 'Next five') || tap(${k}, 'Get back in') || tap(${k}, 'Again')`;
+    console.log("friend:", await js(more(1)));
     await Bun.sleep(1200);
-    await js("tap(0, 'Again')");
+    console.log("maker:", await js(more(0)));
   }
 }
 
