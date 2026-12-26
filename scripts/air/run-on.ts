@@ -1,22 +1,21 @@
 /** ONE ON ONE at the Lot (B and C): a new line-up for every ball, he catches it, and then it is him and the corner to the end zone.   bun scripts/air/run-on.ts [balls] */
 import { makeRng } from "../../src/lib/games/rng";
 import { setParkField } from "../../src/lib/park/field";
-import { AirPractice, orderOf, THROWS, type AirEnd, type AirMode, type AirRun } from "../../src/lib/rebuild/play/air-practice";
+import { AirPractice, ONE, oneOnOne, orderOf, THROWS, type AirEnd, type AirMode, type AirRun } from "../../src/lib/rebuild/play/air-practice";
 import { FIELD_W } from "../../src/lib/rebuild/play/design";
 import type { Feel } from "../../src/lib/rebuild/play/feel";
 import { L, play } from "./feel";
 import { THUMBS } from "./goals";
 /** When he cuts: so long after he sees the corner lunge (seconds), and how exact that is. `once`: right as he lands. `start`: that, and then the next lunge. `twice`: to every lunge of his, not only the first. `straight`: he doesn't. */
 export const CUTS = { straight: null, good: { at: 0.2, sd: 0.07 }, first: { at: 0.3, sd: 0.2 }, once: { at: 9, sd: 0 }, start: { at: 0.2, sd: 0.07 }, twice: { at: 0.2, sd: 0.07 } } as const;
-/** Seconds the ball comes sooner than in the practice. */
-export const SOONER = 0.6;
 export interface Duel { end: AirEnd; run: AirRun | null; gap: number; far: number; cuts: number; jump: number; moss: boolean; still: number }
 export function duel(f: Feel, level: number, who: "good" | "first", cut: keyof typeof CUTS, balls: number, mode: AirMode = "covered"): Duel[] {
   setParkField("lot");
   const out: Duel[] = [], O = orderOf(mode), K = CUTS[cut], T = THUMBS[who];
   for (let n = 0; n < balls; n++) {
-    const r = makeRng(n * 31 + 7), s = new AirPractice({ off: L[0]!, def: L[1]!, play, los: 52, rng: makeRng(n + 1) }, mode, O[n % O.length]!, n % 2 ? 1 : -1, level, { left: 0, right: FIELD_W, far: 56 });
-    s.feel = f; s.sooner(SOONER); s.snap();
+    const r = makeRng(n * 31 + 7), kind = O[n % O.length]!, turned = n % 2 ? 1 : -1, who1 = { off: L[0]!, def: L[1]!, play, rng: makeRng(n + 1) };
+    const s = mode === "covered" ? oneOnOne(who1, kind, turned, level, f) : new AirPractice({ ...who1, los: ONE.los }, mode, kind, turned, level, { left: 0, right: FIELD_W, far: ONE.far });
+    s.feel = f; s.snap();
     const dive = !!THROWS[s.kind].past || s.kind === "low", press = 0.27 + r.normal() * T.sd, short = T.short + r.normal() * T.off, side = r.normal() * T.off;
     let up = false, d: Duel | null = null, at = 9, jump = 0, turn = { until: -1, way: 1, next: 0 }; let seen = 0, saw = 99, landed = -1; const roll = () => (at = K ? Math.max(0.05, K.at + r.normal() * K.sd) : 99), was = new Map<string, [number, number]>(); roll();
     for (let i = 0; i < 60 * 20 && !(s.end && (!s.carry || s.ready)); i++) {
@@ -43,7 +42,11 @@ export function duel(f: Feel, level: number, who: "good" | "first", cut: keyof t
   return out;
 }
 export const share = (o: readonly Duel[], is: (d: Duel) => boolean) => o.filter(is).length / Math.max(1, o.length);
-if (import.meta.main) {
+if (import.meta.main && process.argv[3] === "short") {
+  // Touchdowns of those on their feet, all levels together: the table to tune by.
+  const N = Number(process.argv[2]), feet = (o: Duel[]) => o.filter((d) => d.run && d.run.over !== "down"), td = (d: Duel) => d.run!.over === "touchdown";
+  for (const f of ["B", "C"] as const) console.log(f, (["straight", "once", "good", "start", "twice"] as const).map((c) => `${c} ${Math.round(100 * share([0.2, 0.5, 0.9].flatMap((l) => feet(duel(f, l, "good", c, N))), td))}`).join(" | "), "| beginner", Math.round(100 * share([0.2, 0.5, 0.9].flatMap((l) => feet(duel(f, l, "first", "first", N))), td)));
+} else if (import.meta.main) {
   const N = Number(process.argv[2]) || 160, pc = (x: number) => `${Math.round(100 * x)}`;
   for (const f of ["B", "C"] as const) for (const level of [0.2, 0.5, 0.9]) for (const [who, cut] of [["good", "good"], ["good", "straight"], ["good", "once"], ["good", "start"], ["good", "twice"], ["first", "first"]] as const) {
     const o = duel(f, level, who, cut, N), got = o.filter((d) => d.run), feet = got.filter((d) => d.run!.over !== "down"), clean = feet.filter((d) => !d.end.over && d.gap >= 1), hard = feet.filter((d) => d.end.over || d.gap < 1), td = (d: Duel) => d.run!.over === "touchdown", pts = (d: Duel) => (d.run ? (1 + (d.end.over ? 1 : 0) + (td(d) ? 3 : 0)) * (d.end.perfect ? 2 : 1) : 0);
