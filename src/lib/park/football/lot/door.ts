@@ -133,7 +133,7 @@ export class LotDoor {
     this.go();
     return true;
   }
-  /** After his team's touchdown: one from the 3, or two from the 10. */
+  /** After his team's touchdown: one or two, from where the rules say (TRY). */
   tryFor(k: number, n: 1 | 2) {
     if (k !== 0 || this.stage !== "try") return false;
     this.game.tryFor(n);
