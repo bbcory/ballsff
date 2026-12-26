@@ -5,7 +5,7 @@ import { rowBalls, RowEnd, rowWord, type Score } from "./row-end";
 const wins = (n: number): Score[] => Array.from({ length: n }, (_, i) => [7, i % 6]);
 describe("the end of a game at the Cage", () => {
   it("says how far the next best is, and calls only that a best", () => {
-    expect([rowWord(2, 4, null), rowWord(4, 4, null), rowWord(5, 4, null), rowWord(1, 0, null)]).toEqual(["3 more for a new best", "One more for a new best", "New best", "New best"]);
+    expect([rowWord(2, 4, null), rowWord(4, 4, null), rowWord(5, 4, null), rowWord(1, 0, null), rowWord(2, 12, null)]).toEqual(["3 more for a new best", "One more for a new best", "New best", "New best", ""]);
     expect([rowWord(3, 4, [5, 7]), rowWord(4, 4, [5, 7]), rowWord(5, 4, [5, 7]), rowWord(1, 12, [5, 7]), rowWord(0, 4, [5, 7])]).toEqual(["1 short of your best", "Even with your best", "Your best row", "", "2 short"]);
   });
   it("always shows the game just played, and never more balls than fit", () => {

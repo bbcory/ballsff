@@ -13,7 +13,9 @@ const FIT = 7, AHEAD = 3;
 
 /** What stands under the number. `best`: his best row before this one. `lost`: the game that ended it, null while it goes on. */
 export function rowWord(row: number, best: number, lost: Score | null): string {
-  if (!lost) return row > best ? "New best" : row === best ? "One more for a new best" : `${best + 1 - row} more for a new best`;
+  // (Far off it says nothing, as in football: the last ball has the number on it.)
+  const more = best + 1 - row;
+  if (!lost) return more < 1 ? "New best" : more === 1 ? "One more for a new best" : more <= NEAR ? `${more} more for a new best` : "";
   if (!row) return `${lost[1] - lost[0]} short`;
   return row > best ? "Your best row" : row === best ? "Even with your best" : best - row <= NEAR ? `${best - row} short of your best` : "";
 }
