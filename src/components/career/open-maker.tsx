@@ -36,20 +36,26 @@ const color = (i: number) => `var(--pie-${i + 1})`;
 const low = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 /** Him, his number and his name. The number and the name come from what he has bought so far. */
-export function Him({ table: t, build: b, who, colors, turn = 0, plain, stage, children }: { table: BuilderTable; build: Build; who: Look; colors: Colors; turn?: number; /** Before anything is bought: only him. */ plain?: boolean; /** His size is what is being chosen: it has to show. */ stage?: number; children?: ReactNode }) {
+export function Him({ table: t, build: b, who, colors, turn = 0, plain, stage, today, children }: { /** Somebody already playing: his ratings today. */ today?: Ratings | undefined; table: BuilderTable; build: Build; who: Look; colors: Colors; turn?: number; /** Before anything is bought: only him. */ plain?: boolean; /** His size is what is being chosen: it has to show. */ stage?: number; children?: ReactNode }) {
   const ovr = openOverall(t, b.ceil);
   const best = useMemo(() => Math.max(ovr, openBest(t, b.body, b.cap, b.pie)), [t, b.body, b.cap, b.pie, ovr]);
+  const young = useMemo(() => openOverall(t, today ?? t.start(b, 17)), [t, b, today]);
   const { name } = openName(t, b);
   return (
     <div className="cr-mk-stand">
       <Figure player={who} colors={colors} turn={turn} {...(stage ? { stage } : {})} className="cr-mk-man" />
       {!plain && (
         <div className="cr-mk-who">
-          <p aria-label={`${ovr} overall when he's grown. The best he can be is ${best}.`}>
+          <p aria-label={`${ovr} overall when he's grown. The best he can be is ${best}. ${today ? "Now he is" : "He starts at"} ${young}.`}>
             <b>{ovr}</b>
             <span>
               {" "}
-              / {best} <small>at best</small>
+              / {best}{" "}
+              <small>
+                grown up
+                <br />
+                {today ? "now" : "starts at"} {young}
+              </small>
             </span>
           </p>
           <h2>
@@ -163,12 +169,13 @@ function Limits({ table: t, from, build: b }: { table: BuilderTable; from: Build
         ))
       ) : (
         <p>
-          <span>{up ? "Nothing yet" : "Nothing"}</span>
+          <span>Nothing</span>
         </p>
       )}
       {rows.length > 4 && <small>and {rows.length - 4} more</small>}
     </div>
   );
+  if (!m.up.length && !m.down.length) return <p className="cr-op-why">Move a slider to see which ratings can go higher, and which can't go as high.</p>;
   return (
     <div className="cr-op-limits" aria-live="polite">
       {col(m.up, true)}
@@ -405,7 +412,7 @@ export function PieStep({ table: t, engine, build: b, onBuild, kind, foot }: Ste
         <PieChart slices={list} cut={pie[kind]} lead={rows.slice(0, 2).map((x) => x.slice.k)} label={kind === "skill" ? "His skill pie" : "His physical pie"} />
       </div>
       <div className="cr-mk-side">
-        <p className="cr-op-why">{kind === "skill" ? "The bigger the slice, the cheaper its ratings and the more badges he can use there. Nothing gets locked." : "The same for his body: big slices are cheap to raise."}</p>
+        <p className="cr-op-why">{kind === "skill" ? "Soon you get 100 points for his ratings. A bigger slice makes its ratings cost less, and lets him use more badges there. Nothing gets locked." : "The same for his body: a bigger slice costs less to raise."}</p>
         <div className="cr-mk-scroll">
           <ul className="cr-op-slices">
             {rows.map(({ slice: s, pct }, n) => {
@@ -420,10 +427,9 @@ export function PieStep({ table: t, engine, build: b, onBuild, kind, foot }: Ste
                     <b>{s.name}</b>
                     <b>{pct}%</b>
                     <small>
-                      {kind === "skill" && n < 2 && (n ? "Second, " : "Main, ")}
                       {kind === "skill" ? `${points[s.k] ?? 0} badge points` : s.attrs.map((k, i) => (i ? low(doesWhat(t, k)) : doesWhat(t, k))).join(", ")}
                     </small>
-                    <small data-cheap={off < 0 ? "1" : undefined}>{off === 0 ? "Usual price" : off < 0 ? `${-off}% cheaper` : `${off}% dearer`}</small>
+                    <small data-cheap={off < 0 ? "1" : undefined}>{off === 0 ? "Usual price" : off < 0 ? `Costs ${-off}% less` : `Costs ${off}% more`}</small>
                   </span>
                   <button type="button" aria-label={`More ${low(s.name)}`} disabled={!up} onClick={() => up && cut(up.pie)}>
                     <Plus aria-hidden />
@@ -432,6 +438,7 @@ export function PieStep({ table: t, engine, build: b, onBuild, kind, foot }: Ste
               );
             })}
           </ul>
+          <p className="cr-op-or">Or tap a ready-made one</p>
           <div className="cr-op-cuts" role="radiogroup" aria-label="Ready-made cuts" data-no-swipe-back>
             {sets.map((c, i) => {
               const next = kind === "skill" ? pieOf(t, c, list.map(() => 0)).skill : pieOf(t, t.pies.skill.map(() => 0), c).body;
@@ -514,7 +521,7 @@ export function CompareStep({ table: t, build: b, who, colors, others, foot }: S
         {card("Now", b, true)}
       </div>
       <div className="cr-mk-side">
-        <p className="cr-op-why">{measured(t) ? "The biggest differences in how he'll play." : "The biggest differences in his ratings."}</p>
+        <p className="cr-op-why">{at === others.length - 1 ? "Next to him: the same points, spread over everything. " : ""}{measured(t) ? "What that changes in games:" : "Where they differ most:"}</p>
         {others.length > 1 && (
           <div className="cr-op-ticks" data-n="2" role="radiogroup" aria-label="Compare him with">
             {others.map((x, i) => (
@@ -616,7 +623,7 @@ export function TakeoverStep({ table: t, build: b, who, colors, picked, onPick, 
       at="take"
       why="A takeover makes him better for a while. Good plays fill it, a tap turns it on."
       him={
-        <Him table={t} build={b} who={who} colors={colors}>
+        <Him table={t} build={b} who={who} colors={colors} today={today}>
           {now && (
             <span className="cr-mk-glow" style={{ "--c": color(i(now)) } as CSSProperties} aria-hidden>
               <Emblem icon={now.ability.icon} i={i(now)} solid />
@@ -680,7 +687,7 @@ export function TakeoverStep({ table: t, build: b, who, colors, picked, onPick, 
               <b>{x.ability.name}</b>
               <small>{x.tier ? x.ability.note : `${x.short} more points across ${low(x.slice.name)}`}</small>
             </span>
-            {x === now ? <Check aria-hidden /> : x.tier ? <em className="cr-gem" data-tier={x.tier} aria-hidden /> : <Lock aria-hidden />}
+            {x === now ? <Check aria-hidden /> : x.tier ? <span className="cr-op-tier"><em className="cr-gem" data-tier={x.tier} aria-hidden />{RARITIES[x.tier - 1]}</span> : <Lock aria-hidden />}
           </button>
         ))}
       </div>
@@ -743,7 +750,7 @@ export function DoneStep({ table: t, engine, sport, build: b, who, colors, picke
           <div className="cr-op-pies">
             <PieChart slices={t.pies.skill} cut={became.skill} label="His skills" />
             <p>
-              <small>What he became: main skill</small> <b>{main!.slice.name}</b> <small>Second skill</small> <b>{second!.slice.name}</b>
+              <small>Main skill</small> <b>{main!.slice.name}</b> <small>Second skill</small> <b>{second!.slice.name}</b>
             </p>
             <PieChart slices={t.pies.body} cut={became.body} label="His body" />
           </div>

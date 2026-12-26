@@ -4239,7 +4239,7 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .cr-mk { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: .6rem; margin-top: -.8rem; }
 .cr-mk-stand { position: relative; flex: 1 1 34%; min-height: 9rem; margin: 0 -.9rem; }
 .cr-mk-man { position: absolute !important; inset: 0; }
-.cr-mk-who { position: absolute; left: .9rem; top: .3rem; width: 38%; pointer-events: none; }
+.cr-mk-who { position: absolute; z-index: 1; left: .9rem; top: .3rem; width: 38%; pointer-events: none; }
 .cr-mk-who p { display: flex; align-items: baseline; font-family: var(--font-display); line-height: .85; font-variant-numeric: tabular-nums; }
 .cr-mk-who p b { font-size: clamp(3rem, 15vw, 4.2rem); font-weight: 400; }
 .cr-mk-who p span { margin-left: .3rem; font-size: 1.5rem; color: var(--muted-foreground); }
@@ -5001,3 +5001,7 @@ button.cr-meter::before { content: ""; position: absolute; inset: -.5rem; }
 .cr-mk-fx small { font-size: .8125rem; color: var(--muted-foreground); }
 
 .cr-mk-who p span small { font-family: var(--font-sans); font-size: .8125rem; }
+.cr-mk-who p span:has(small) { display: flex; align-items: flex-end; gap: .3rem; white-space: nowrap; }
+.cr-mk-who p span small { line-height: 1.15; }
+.cr-op-or { margin-top: .35rem; font-size: .8125rem; color: var(--muted-foreground); }
+.cr-mk-list button > .cr-op-tier { display: grid; flex: none; min-width: 2.75rem; justify-items: center; gap: .1rem; font-size: .75rem; color: var(--muted-foreground); }
