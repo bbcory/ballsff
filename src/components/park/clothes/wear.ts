@@ -126,6 +126,8 @@ function piece(level: Level, k: string): Promise<void> {
 export function loadStreet(level: Level = 1, pieces: readonly string[] = PIECES): Promise<void> {
   if (!arcadeOn()) return Promise.resolve();
   street.wear = wear;
+  // (Everybody made from now on has the clothes in his paint, dressed or not: one version for a phone to build, not two.)
+  Object.assign(street, { paint: { ...PAINT, uniforms: () => paintOf({}) } });
   return Promise.all([...new Set(pieces)].filter((k) => STREET_FILES[level]![k]).map((k) => piece(level, k))).then(() => undefined);
 }
 export const streetReady = (level: Level = 1, pieces: readonly string[] = PIECES): boolean => pieces.every((k) => !!packs[level]![k]);
@@ -547,6 +549,28 @@ const BODY_GLSL = `else if ( kind == ${KINDS.top} ) {
 const hexOf = (v: string | undefined, plain: string) => (/^#[0-9a-f]{6}$/i.test(v ?? "") ? v! : plain);
 const color = (v: string | undefined, plain: string) => new THREE.Color(hexOf(v, plain));
 
+/** The clothes' part of the player's paint: one text for every outfit. */
+const PAINT = { key: "street-12", head: `${HEAD_GLSL}\nuniform float hatSeam;`, body: BODY_GLSL };
+const showsNumber = (gear: GearPick) => gear["clNum"] === "yes" && gear["clTop"] !== "hoodie" && gear["clTop"] !== "zipped";
+const highSocks = (gear: GearPick) => gear["sock"] === "high" && (gear["clLow"] === "shorts" || gear["clLow"] === "longs");
+/** What one man's outfit puts into it. A man in uniform has the text too and uses none of it, so that both are one version to build. */
+const paintOf = (gear: GearPick): Record<string, THREE.IUniform> => ({
+  topA: { value: color(gear["clTopA"], "#2b2f38") },
+  topB: { value: color(gear["clTopB"], "#e8e4da") },
+  topP: { value: Math.max(0, PATTERNS.indexOf((gear["clTopP"] ?? "plain") as Pattern)) },
+  lowP: { value: Math.max(0, LOW_PATTERNS.indexOf((gear["clLowP"] ?? "plain") as LowPattern)) },
+  lowA: { value: color(gear["clLowA"], "#23262e") },
+  lowB: { value: color(gear["clLowB"], "#e8e4da") },
+  hatA: { value: color(gear["clHatA"], "#2b2f38") },
+  hatB: { value: color(gear["clHatB"], "#e8e4da") },
+  chainC: { value: color(gear["clChain"] === "silver" ? "#c9d1dc" : "#e0a92e", "#e0a92e") },
+  printOn: { value: showsNumber(gear) ? 1 : 0 },
+  hatSeam: { value: gear["clHat"] === "beanie" ? 0 : gear["clHat"] === "bucket" ? -1 : gear["clHat"] === "wrap" ? -2 : 1 },
+  bagC: { value: color(gear["clBagC"], "#1b1e26") },
+  longA: { value: color(highSocks(gear) ? gear["clSockC"] : undefined, "#f4f4f2") },
+  longB: { value: color(gear["trimC"], "#1d4ed8") },
+});
+
 function wear(gear: GearPick, level: Level): Street | null {
   const files = packs[level]!;
   if (!gear["clTop"] || !gear["clLow"]) return null;
@@ -555,11 +579,10 @@ function wear(gear: GearPick, level: Level): Street | null {
   // (Bare arms, bare legs.)
   const tank = gear["clTop"] === "tank";
   const vest = gear["clTop"] === "vest";
-  const jacket = gear["clTop"] === "jacket";
   const kindOf = gear["clTop"];
   const bare = kindOf === "tee" || kindOf === "polo" || tank || vest;
   const armless = tank || vest;
-  const num = (bare || jacket || kindOf === "ltee" || kindOf === "puffer") && gear["clNum"] === "yes";
+  const num = showsNumber(gear);
   const longs = gear["clLow"] === "longs";
   const legs = gear["clLow"] === "shorts" || longs;
   const metal = gear["clChain"] ?? "none";
@@ -570,7 +593,7 @@ function wear(gear: GearPick, level: Level): Street | null {
   // (Shoes that come up over his ankle.)
   const tall = shape === "hightop" || shape === "boots";
   const pack = gear["clBag"] === "yes" ? files[thick(kindOf) ? "bagh" : "bag"] : undefined;
-  const long = legs && gear["sock"] === "high";
+  const long = highSocks(gear);
   // (Low shoes: his sock goes down into them.)
   const sunk = shape === "runner" || shape === "court";
   // How high his leg is inside something.
@@ -619,26 +642,6 @@ function wear(gear: GearPick, level: Level): Street | null {
       g.mode = "raw";
     },
     tuck: kind === "phones" ? pressed : hats ? tuckUnder(kind) : undefined,
-    paint: {
-      key: "street-12",
-      head: `${HEAD_GLSL}\nuniform float hatSeam;`,
-      body: BODY_GLSL,
-      uniforms: {
-        topA: { value: color(gear["clTopA"], "#2b2f38") },
-        topB: { value: color(gear["clTopB"], "#e8e4da") },
-        topP: { value: Math.max(0, PATTERNS.indexOf((gear["clTopP"] ?? "plain") as Pattern)) },
-        lowP: { value: Math.max(0, LOW_PATTERNS.indexOf((gear["clLowP"] ?? "plain") as LowPattern)) },
-        lowA: { value: color(gear["clLowA"], "#23262e") },
-        lowB: { value: color(gear["clLowB"], "#e8e4da") },
-        hatA: { value: color(gear["clHatA"], "#2b2f38") },
-        hatB: { value: color(gear["clHatB"], "#e8e4da") },
-        chainC: { value: color(metal === "silver" ? "#c9d1dc" : "#e0a92e", "#e0a92e") },
-        printOn: { value: num ? 1 : 0 },
-        hatSeam: { value: kind === "beanie" ? 0 : kind === "bucket" ? -1 : kind === "wrap" ? -2 : 1 },
-        bagC: { value: color(gear["clBagC"], "#1b1e26") },
-        longA: { value: color(long ? gear["clSockC"] : undefined, "#f4f4f2") },
-        longB: { value: color(gear["trimC"], "#1d4ed8") },
-      },
-    },
+    paint: { ...PAINT, uniforms: paintOf(gear) },
   };
 }
