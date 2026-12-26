@@ -594,7 +594,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     const bodies = Promise.all([loadAthletes("nba").catch(() => undefined), loadHero(2).catch(() => undefined), online?.sim.ents.some((e) => e.pl.look) ? loadHero(1).catch(() => undefined) : null]);
     const late = new Promise<void>((ok) => setTimeout(ok, 9000));
     import("./court3d").then(async (m) => {
-      await Promise.race([Promise.all([bodies, m.arcadeReady()]), late]);
+      await Promise.race([Promise.all([bodies, m.arcadeReady(lost > 0)]), late]);
       // (The scene before a game asked for its few moves together with the bodies: a moment more for them, never long.)
       const more = introRef.current.needs();
       if (more) await Promise.race([more, new Promise<void>((ok) => setTimeout(ok, 600))]);
@@ -701,6 +701,9 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         setWord({ id: ev.n, text: ev.how === "tipped" ? "BROKEN UP" : "OFF HIS HANDS", good: !ours });
       } else if (ev.k === "dive") {
         setWord({ id: ev.n, text: ev.ok ? `${surname(s.ents[ev.e]!.pl.n).toUpperCase()} DIVES FOR IT` : "COULDN'T GET IT", good: ev.ok === (s.ents[ev.e]?.team === myTeamRef.current) });
+      } else if (ev.k === "tired") {
+        buzz("warning");
+        setWord({ id: ev.n, text: "HEAVY LEGS", good: false });
       } else if (ev.k === "charge") {
         buzz("warning");
         setWord({ id: ev.n, text: `CHARGE · ${surname(s.ents[ev.by]!.pl.n)}`, good: s.ents[ev.by]?.team === myTeamRef.current });
