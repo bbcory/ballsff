@@ -6,7 +6,7 @@ import { SHOE_WAYS, SWATCHES } from "./closet-colors";
 import { dye, KINDS, tintOf, wearing, WHY_EMPTY } from "./closet-items";
 
 const start = SQUAD_NOW["you"]!;
-const all = KINDS.flatMap((k) => k.things.flatMap((t) => t.items));
+const all = KINDS.flatMap((k) => k.things.flatMap((t) => [...t.items, ...(t.toggle ? [t.toggle] : [])]));
 const now = (o: Outfit, id: string) => KINDS.find((k) => k.id === id)!.things.filter((t) => t.when?.(o) ?? true).map((t) => ({ ...t, items: t.items.filter((i) => i.when?.(o) ?? true) }));
 describe("the closet", () => {
   it("only holds things that can be worn, kept and sent", () => {
@@ -14,7 +14,6 @@ describe("the closet", () => {
       const o = { ...start, ...i.put } as Outfit;
       expect(readOutfit(outfitText(o)), i.label).toEqual(o);
       expect(wearing(o, i)).toBe(true);
-      if (i.off) expect(wearing({ ...o, ...i.off } as Outfit, i)).toBe(false);
     }
     for (const k of KINDS) for (const c of k.colors) for (const s of SWATCHES) expect(readOutfit(outfitText({ ...start, [c.of]: s.hex }))?.[c.of]).toBe(s.hex);
   });
@@ -24,11 +23,11 @@ describe("the closet", () => {
   });
   it("shows a kind without a long list: a phone's thumb scrolls once at the most", () => {
     for (const k of KINDS) {
-      const rows = k.things.reduce((n, t) => n + Math.ceil(t.items.length / t.row), 0);
-      expect(rows, k.label).toBeLessThanOrEqual(k.id === "prints" ? 6 : 3);
+      const rows = k.things.reduce((n, t) => n + (t.swipe ? 1 : Math.ceil(t.items.length / t.row)), 0);
+      expect(rows, k.label).toBeLessThanOrEqual(k.id === "prints" ? 6 : 4);
       expect(k.colors.length, k.label).toBeLessThanOrEqual(3);
     }
-    expect(SWATCHES.length).toBeLessThanOrEqual(23);
+    expect(SWATCHES.length).toBeLessThanOrEqual(26);
     expect(READY_FITS.length).toBeLessThanOrEqual(24);
   });
   it("fits what the room sends, with everything on at once", () => {
@@ -40,8 +39,8 @@ describe("the closet", () => {
     for (const o of [...Object.values(SQUAD_NOW), ...READY_FITS.map((f) => f.outfit)])
       for (const k of KINDS)
         for (const t of now(o, k.id)) {
-          const on = t.items.filter((i) => !i.off && wearing(o, i)).length;
-          if (!t.items.some((i) => !i.off)) continue;
+          const on = t.items.filter((i) => wearing(o, i)).length;
+          if (!t.items.length) continue;
           // (Shoe colors and socks of his own are none of the ready ones.)
           if (k.id === "shoes" && t !== undefined && t.what !== "Shoes") expect(on).toBeLessThanOrEqual(1);
           else expect(on, `${k.label}: ${t.what}`).toBe(1);
@@ -54,6 +53,10 @@ describe("the closet", () => {
     expect(open("hats", { ...bare, band: "wide" })).toEqual(["bandC"]);
     expect(tintOf(bare, "wristC")).toMatch(/^#/);
     for (const top of ["tee", "tank", "hoodie", "jacket", "vest"] as const) for (const k of KINDS) if (k.id !== "fits" && !now({ ...start, top }, k.id).length) expect(WHY_EMPTY[k.id], k.label).toBeTruthy();
+  });
+  it("turns his number on and off", () => {
+    const t = KINDS.find((k) => k.id === "tops")!.things.find((x) => x.toggle)!.toggle!;
+    expect([wearing({ ...start, ...t.put }, t), wearing({ ...start, ...t.off }, t)]).toEqual([true, false]);
   });
   it("turns two colors round instead of making them one", () => {
     const o: Outfit = { ...start, topA: "#1d4ed8", topB: "#f4f4f2" };

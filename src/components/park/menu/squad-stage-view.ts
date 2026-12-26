@@ -13,7 +13,7 @@ export type Stage = Awaited<ReturnType<typeof openStage>>;
 /** What the camera is on: how high (a share of him), how much of him fills the picture from top to bottom, and at least from side to side. */
 export type Part = "full" | "top" | "chest" | "arms" | "legs" | "calves" | "head" | "feet" | "shoes";
 type Shot = [high: number, tall: number, wide: number];
-const PARTS: Record<Part, Shot> = { full: [0.55, 1.24, 0.66], top: [0.755, 0.68, 0.64], legs: [0.3, 0.62, 0.5], head: [0.925, 0.35, 0.35], chest: [0.72, 0.4, 0.4], arms: [0.68, 0.66, 0.72], calves: [0.17, 0.36, 0.42], feet: [0.095, 0.3, 0.47], shoes: [0.1, 0.34, 0.74] };
+const PARTS: Record<Part, Shot> = { full: [0.55, 1.24, 0.66], top: [0.755, 0.68, 0.64], legs: [0.3, 0.62, 0.5], head: [0.925, 0.35, 0.35], chest: [0.72, 0.4, 0.4], arms: [0.68, 0.66, 0.72], calves: [0.17, 0.36, 0.42], feet: [0.095, 0.3, 0.47], shoes: [0.155, 0.4, 0.62] };
 /** How each spot stands, so three men never stand alike. */
 // (Basketball's own standing moves: the shared list of names only knows the ones both sports have.)
 const POSES = ["i_hips", "i_tall", "i_shake"] as string[] as Move[];
