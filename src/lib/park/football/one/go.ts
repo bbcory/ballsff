@@ -3,8 +3,9 @@
  * stands, when it is over, which ball comes next. The rules of the ball itself are the engine's (rebuild/play/air.ts and air-practice.ts);
  * this only counts what they say happened.
  *
- * Points: a catch 1, a catch over the corner 2, a perfect jump doubles the catch, a touchdown 3 on top. The corner's knock-away or pick,
- * a drop or a miss: nothing, and the ball is over at once.
+ * Points: a catch 1, a catch over the corner 2, a touchdown 3 on top, and a perfect jump doubles the whole ball: a perfect jump over the
+ * corner taken in for a touchdown is a 10, a perfect go 40. The corner's knock-away or pick, a drop or a miss:
+ * nothing, and the ball is over at once.
  */
 import type { AirEnd, AirMode, Throw } from "@/lib/rebuild/play/air-practice";
 
@@ -13,7 +14,7 @@ export const ONE = {
   balls: 4,
   catch: 1,
   over: 2,
-  /** A perfect jump: the catch counts this many times. */
+  /** A perfect jump: the whole ball counts this many times. */
   perfect: 2,
   td: 3,
   /** Seconds at most from the end of one ball to the next snap. */
@@ -36,10 +37,10 @@ export interface BallFacts {
 export const caught = (b: BallFacts) => b.kind === "caught" || b.kind === "saved";
 export function pointsOf(b: BallFacts): number {
   if (!caught(b)) return 0;
-  return (b.over ? ONE.over : ONE.catch) * (b.perfect ? ONE.perfect : 1) + (b.td ? ONE.td : 0);
+  return ((b.over ? ONE.over : ONE.catch) + (b.td ? ONE.td : 0)) * (b.perfect ? ONE.perfect : 1);
 }
 /** The most one ball can be worth, and a whole go. */
-export const MOST = { ball: ONE.over * ONE.perfect + ONE.td, go: (ONE.over * ONE.perfect + ONE.td) * ONE.balls };
+export const MOST = { ball: (ONE.over + ONE.td) * ONE.perfect, go: (ONE.over + ONE.td) * ONE.perfect * ONE.balls };
 
 /** One go: the balls that are over, oldest first. */
 export interface Go {
@@ -48,6 +49,10 @@ export interface Go {
 export const newGo = (): Go => ({ balls: [] });
 export const goOver = (g: Go) => g.balls.length >= ONE.balls;
 export const goScore = (g: Go) => g.balls.reduce((n, b) => n + pointsOf(b), 0);
+/** Each ball's points, oldest first: for the end of a go, which shows what every ball was worth. */
+export const goPoints = (g: Go): number[] => g.balls.map(pointsOf);
+/** How many points short of his best before this go that score is. 0: not short of it (as good, or a new best). */
+export const shortOf = (score: number, was: number) => Math.max(0, Math.floor(was) - Math.floor(score));
 /** The go after one more ball. A go that is over takes no more. */
 export const goAfter = (g: Go, b: BallFacts): Go => (goOver(g) ? g : { balls: [...g.balls, b] });
 
