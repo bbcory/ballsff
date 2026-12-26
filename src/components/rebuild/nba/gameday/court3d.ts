@@ -451,6 +451,8 @@ const GRADE_COLOR: Record<"perfect" | "good" | "ok" | "early" | "late", number> 
 
 /** Seconds the camera takes to come round to the other basket when the game doesn't stop for it (`ArcadeRules.flow`). */
 const TURN = 1.05;
+/** How hard the picture may set off when it slides over to have you in it (feet a second, a second). */
+const SHOVE = 900;
 
 /** Who is about to knock this shot away: settled as it leaves the hand, and only told (event `block`) as it is hit. -1: nobody. */
 const knocker = (sim: HoopSim) => (sim as unknown as { blockBy?: number }).blockBy ?? -1;
@@ -535,7 +537,7 @@ export class Court3D {
   /** Park, several people in a squad: a friend who has called for the ball (a ring at his feet, an arrow over him). */
   private loud = false;
   /** Arcade: the light edge of the ball, and how much of it there is now. */
-  private rim: { on: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; through: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; k: number } | null = null;
+  private rim: { on: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; through: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; ball: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; k: number } | null = null;
   /** Arcade: how far the picture has slid over to have all of whoever is you in it (feet: right, up). */
   private readonly slid = new THREE.Vector2();
   private readonly slides = new THREE.Vector2();
@@ -743,17 +745,22 @@ export class Court3D {
       callMat.color.setHex(0xffffff);
       callMat.opacity = 0.7;
       this.loud = true;
-      // The ball: a thin light edge, whatever it is in front of, and faintly through whoever stands before it.
+      // The ball: a thin light edge, whatever it is in front of. And where somebody stands before it, the ball itself through him, orange and with
+      // its seams, in a dark line: only a light edge, on a man, was "a necklace" to people. (Drawn just where something is nearer: over the ball in sight it is nothing.)
       const rim = new THREE.RingGeometry(CT.ballR * 1.0, CT.ballR * 1.24, 32);
-      const pale = (depthTest: boolean) => new THREE.MeshBasicMaterial({ color: 0xffe7c2, transparent: true, opacity: 0, depthWrite: false, depthTest, side: THREE.DoubleSide });
-      const [clear, faint] = [pale(true), pale(false)];
-      this.rim = { on: new THREE.Mesh(rim, clear), through: new THREE.Mesh(rim, faint), k: 0 };
+      const clear = new THREE.MeshBasicMaterial({ color: 0xffe7c2, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+      const faint = new THREE.MeshBasicMaterial({ color: 0x1a0f08, transparent: true, opacity: 0, depthWrite: false, depthFunc: THREE.GreaterDepth, side: THREE.DoubleSide });
+      const ghost = new THREE.MeshBasicMaterial({ map: ballTex, transparent: true, opacity: 0, depthWrite: false, depthFunc: THREE.GreaterDepth });
+      this.rim = { on: new THREE.Mesh(rim, clear), through: new THREE.Mesh(rim, faint), ball: new THREE.Mesh(this.ball.geometry, ghost), k: 0 };
+      this.rim.ball.renderOrder = 6;
+      this.rim.ball.visible = false;
+      this.scene.add(this.rim.ball);
       for (const m of [this.rim.on, this.rim.through]) {
         m.renderOrder = 7;
         m.visible = false;
         this.scene.add(m);
       }
-      this.disposables.push(rim, clear, faint);
+      this.disposables.push(rim, clear, faint, ghost);
     }
     const jobMat = (this.jobMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }));
     const jobGeo = new THREE.RingGeometry(0.75, 0.95, 28);
@@ -2221,7 +2228,9 @@ export class Court3D {
     const step = Math.min(dt, 1 / 30);
     for (const [k, to] of [["x", gx], ["y", gy]] as const) {
       const f = Math.abs(to) > Math.abs(slid[k]) ? 14 : this.turnAt ? 10 : 2.4;
-      slides[k] += (f * f * (to - slid[k]) - 2 * f * slides[k]) * step;
+      // (Never off with a jolt, however far it is: when the ball changes hands, you may be somebody at the other end. Braking is as it comes.)
+      const push = f * f * (to - slid[k]) - 2 * f * slides[k];
+      slides[k] += (push * slides[k] >= 0 ? clamp(push, -SHOVE, SHOVE) : push) * step;
       slid[k] = at ? to : slid[k] + slides[k] * step;
       if (at) slides[k] = 0;
     }
@@ -2898,11 +2907,18 @@ export class Court3D {
       const held = b.state === "held";
       const want = !this.ball.visible || this.staged ? 0 : !held ? 0.95 : me && b.holder === me.i ? 0.1 : 0.5;
       this.rim.k += (want - this.rim.k) * (1 - Math.exp(-dt * (want > this.rim.k ? 14 : 6)));
-      const { on, through, k } = this.rim;
-      on.visible = through.visible = k > 0.02;
+      const { on, through, ball, k } = this.rim;
+      on.visible = through.visible = ball.visible = k > 0.02;
       on.material.opacity = k;
-      through.material.opacity = k * 0.66;
+      // (Hidden is hidden, whoever has it: as strong in his hands as in the air. Only in your own there is no need.)
+      const seen = clamp((k - 0.1) / 0.35, 0, 1);
+      through.material.opacity = seen;
+      ball.material.opacity = seen * 0.92;
+      ball.quaternion.copy(this.ball.quaternion);
       for (const m of [on, through]) (m.position.copy(this.ball.position), m.quaternion.copy(this.cam.quaternion));
+      // What shows through stands a little nearer, and that much smaller: so only somebody in front of the ball counts, not the fingers round it.
+      const far = this.cam.position.distanceTo(this.ball.position) || 1;
+      for (const [m, by] of [[ball, 0.5], [through, 0.9]] as const) (m.position.copy(this.ball.position).lerp(this.cam.position, by / far), m.scale.setScalar(1 - by / far));
     }
     // A perfect release leaves a clean trail behind the ball.
     const live = this.trailOn > 0 && b.state === "shot";
