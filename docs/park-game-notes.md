@@ -89,3 +89,42 @@ Plain-words doc: docs/park-game.md (rules, teams, the measured table). This page
 - Looking at, on the court: the exchange that starts a game, the walk after a whistle, the slide, off the glass on fire, the flat block into the fence.
 - A person's thumb for off the glass on fire (agree with Basketball gameplay).
 - The Old Gym's five on five, if the lead says so: the three-man brain does not stretch to five by itself.
+
+## Park football: the computer's teams (Dec 26, 2026)
+
+`src/lib/park/football/brain/`, mine. No screen uses it, nothing in `rebuild/play` or in Football's files was changed, and the number of men comes from the rules everywhere.
+
+- `men.ts`: a team's `kind` and `lean` as ratings. One step of a lean is `STEP` (2) points on the ratings behind that word (`BEHIND`).
+- `mind.ts`: the level (how soon it sees, how well it reads, whether it remembers what worked) and the style (what its card promises), and its calls between downs.
+- `passer.ts`: the team with the ball. Only the down's own doors: look at a man, throw, throw it away, slip the rusher.
+- `free.ts`: the team without the ball: its free man, through the doors a person's thumb has.
+- `game.ts`, `scripts/park/football-brain.ts`: one team against one modeled person, for measuring.
+
+**First measurement, 40 games a team, a modeled person with plain equal men.** How often the person won:
+
+| | 1 Night Class | 2 Last Bus | 3 Moving Day | 4 Crosswalk | 5 Cold Storage | 6 Double Parked | 7 Short Fuse | 8 Keyholders |
+|---|---|---|---|---|---|---|---|---|
+| average person | 98% | 50% | 85% | 33% | 73% | 73% | 30% | 48% |
+| good person | 95% | 55% | 93% | 65% | 93% | 93% | 63% | 83% |
+
+Games last 7 to 10 minutes. **It is not a ladder yet.** What a team does decides more than how well it thinks: throwing short and early (Crosswalk), sending the rusher every time it is allowed (Short Fuse) and speed going deep (Last Bus) each beat an average person, at any level. Nothing was tuned toward a ladder; that is the next job, and it has to come from the thinking and the styles, never from better odds.
+
+**Second pass, 80 games a team (Dec 26).** The teams are measured in the order they really are (`LADDER` in `brain/mind.ts`; the teams file still has the first guess), and one rule of the passer changed: a team whose whole game is the quick throw doesn't wait for a better look (with the wait, Crosswalk lost 93 of 100 to an average person; without, it wins 71).
+
+| | 1 Night Class | 2 Moving Day | 3 Cold Storage | 4 Double Parked | 5 Last Bus | 6 Crosswalk | 7 Short Fuse | 8 Keyholders |
+|---|---|---|---|---|---|---|---|---|
+| average person wins | 95% | 85% | 70% | 60% | 43% | 29% | 23% | 41% |
+| good person wins | 96% | 94% | 95% | 83% | 58% | 48% | 64% | 79% |
+
+Wanted: average about 85 down to 35, good about 95 down to 60. Close for 1 to 5. Crosswalk and Short Fuse are harder than the last team because the quick throw and the blitz are the two strongest things in the format; that is for the rules (Football gameplay), not for the teams. Left there on purpose: five or seven a side and one man all game are not chosen yet, and either changes every number. One run again: `bun scripts/park/football-brain.ts all average 80`.
+
+**Third pass, 100 games a team (Dec 26).** The down has one new optional field, `think` (agreed with Football gameplay): a computer side's head, called first in every step; left out, the same seed is the same down (tested). An impatient team now throws once it has made up its mind, covered by then or not, and clings to the play's first man.
+
+| | 1 Night Class | 2 Moving Day | 3 Cold Storage | 4 Double Parked | 5 Last Bus | 6 Crosswalk | 7 Short Fuse | 8 Keyholders |
+|---|---|---|---|---|---|---|---|---|
+| average person wins | 95% | 85% | 74% | 61% | 40% | 25% | 22% | 46% |
+| good person wins | 95% | 95% | 94% | 84% | 62% | 47% | 63% | 79% |
+
+- **The blitz keeps its promise.** A good person is sacked on 4% of downs by Short Fuse (an average one on 10%), scores on 70% of drives and wins 63 in 100.
+- **The quick throw is the rules'.** Against a defender who never rushes and sits under the short throws (`sit`, the script's fifth word), Crosswalk still scores on 65% of drives. Making its passer careless did not bring it down.
+- **Speed.** An average person scores on 42% of drives against Last Bus and 67% against Night Class, at 2 points a step.

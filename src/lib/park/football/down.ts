@@ -52,6 +52,8 @@ export interface ParkDownOptions {
   /** What a tackle is worth more (or less) here, and a move that fits. */
   grip?: number;
   moves?: number;
+  /** A computer side's head (brain/): called first in every step, to press what a thumb would. Left out, a down is exactly what it was. */
+  think?: (down: ParkDown) => void;
 }
 export class ParkDown {
   readonly sim: PlaySim;
@@ -100,6 +102,7 @@ export class ParkDown {
     return this.o.look === "blitz" ? 0 : Math.max(0, this.o.count - this.sim.t);
   }
   step() {
+    this.o.think?.(this);
     const { sim, rusher: r, snapper: s, o } = this;
     const live = sim.phase === "live" && o.play.play.kind === "pass";
     if (live && !this.sent && this.left <= 0) {

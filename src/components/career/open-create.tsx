@@ -156,8 +156,11 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   const props = { table: t, engine: kit.engine, sport, build, who: man, colors: COLORS, onBuild: set, foot: button };
   /** Came here from a style, with nothing changed: the way into the builder. */
   const quick = way.at(-2) === "pos";
-  // Only what was changed on this screen, so a press never takes back something he can't see. (Points spent for him on the way to Moves count there.)
-  const undo = !!last && (step === "skill" ? last === "skill" : step === "body" ? last === "legs" : step === "size" ? ["ht", "wt", "arm"].includes(last) : (step === "ratings" || step === "moves") && !["pos", "skill", "legs", "ht", "wt", "arm"].includes(last));
+  // Only what was changed on this screen, so a press never takes back something he can't see. (On Moves that is what
+  // was raised there: his ratings before it, all spent in one press perhaps, are taken back on their own screen.)
+  const came = useRef<{ step: OpenStep; n: number } | null>(null);
+  if (came.current?.step !== step) came.current = { step, n: past.length };
+  const undo = !!last && (step === "skill" ? last === "skill" : step === "body" ? last === "legs" : step === "size" ? ["ht", "wt", "arm"].includes(last) : (step === "ratings" || (step === "moves" && past.length > came.current.n)) && !["pos", "skill", "legs", "ht", "wt", "arm"].includes(last));
   return (
     <Page
       title={TITLE[step]}
