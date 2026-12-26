@@ -1312,10 +1312,12 @@ export class Court3D {
         // (The man it is for as well, until it is right at him: it doesn't come to his hands through his back.)
         if (need > 0) side += s * need * (1 - (long / 3.2) ** 2) ** 2;
       });
-      side = clamp(side, -1.7, 1.7) * smooth(u / 0.2);
+      // (At once on a long one: the man nearest to it is right there in front of whoever throws it.)
+      const by = smooth(Math.max(u / 0.2, b.pt / 7));
+      side = clamp(side, -1.7, 1.7) * by;
       at.x += (side * dz) / l;
       at.z -= (side * dx) / l;
-      at.y += over * smooth(u / 0.2) * (1 - smooth((u - 0.86) / 0.14));
+      at.y += over * by * (1 - smooth((u - 0.86) / 0.14));
       // (And about where it was when it was touched: the arm that throws it doesn't take it on into the man who is right on him.)
       if (tipped && b.pt <= 1) this.tipAt.copy(this.shown);
       if (by_ && tipped) by_.sub(this.tipAt).clampLength(0, 0.4).add(this.tipAt);
@@ -1329,9 +1331,9 @@ export class Court3D {
           const [long, lat] = [(rx * dx + rz * dz) / l, (rx * dz - rz * dx) / l];
           if (b.pt <= 1) this.tipSide = lat < 0 ? -1 : 1;
           const R = 1.45;
-          const by = Math.abs(long) < R ? Math.max(0, Math.sqrt(R * R - long * long) - this.tipSide * lat) * smooth((b.pt - 2) / 4) : 0;
-          at.x += (this.tipSide * by * dz) / l;
-          at.z -= (this.tipSide * by * dx) / l;
+          const past = Math.abs(long) < R ? Math.max(0, Math.sqrt(R * R - long * long) - this.tipSide * lat) * smooth((b.pt - 2) / 4) : 0;
+          at.x += (this.tipSide * past * dz) / l;
+          at.z -= (this.tipSide * past * dx) / l;
         }
       }
     } else if (b.state === "shot" && b.fl && blockBy >= 0 && !(sim.arc?.rules as { stunts?: boolean } | undefined)?.stunts) {
