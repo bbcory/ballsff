@@ -114,7 +114,8 @@ const PAR: Partial<Record<Pos, Line>> = {
  */
 export function gradeLine(pos: Pos, s: Line, share: number, won: boolean): number {
   const par: Line = PAR[pos] ?? {};
-  const v = (k: StatK) => (s[k] ?? 0) / Math.max(0.05, (par[k] ?? 1) * Math.max(0.25, share));
+  // Against par for the snaps he got: a few snaps are judged as a few snaps, so a backup can grade out on six plays.
+  const v = (k: StatK) => Math.min(2.6, (s[k] ?? 0) / Math.max(0.05, (par[k] ?? 1) * Math.max(0.04, share)));
   let g = 60;
   switch (pos) {
     case "QB": {
@@ -122,7 +123,9 @@ export function gradeLine(pos: Pos, s: Line, share: number, won: boolean): numbe
       const ypa = att ? (s.pyd ?? 0) / att : 0;
       const cmp = att ? (s.cmp ?? 0) / att : 0;
       g += (ypa - 7) * 4 + (cmp - 0.64) * 40 + (s.ptd ?? 0) * 5 - (s.int ?? 0) * 7 - (s.sck ?? 0) * 1 + (s.rtd ?? 0) * 4 + ((s.ryd ?? 0) - 15) * 0.08;
-      if (att < 8) g = 55 + (g - 60) * 0.4;
+      // A handful of throws is still a game: four good ones off the bench grade as good as forty (only one or two
+      // throws say too little to swing it all the way).
+      if (att < 3) g = 60 + (g - 60) * 0.5;
       break;
     }
     case "RB": {
@@ -327,14 +330,16 @@ export function simCareerGame(ask: GameAsk): GameResult {
   const theirs = ask.home ? res.as : res.hs;
   const won = ours > theirs;
   const raw = contractStats(res.players[me.id] ?? {});
-  const played = ask.role.starter || share >= 0.5 ? Math.max(share, 0.55) : share;
+  // A deep backup (third on the chart and down) only gets in once the game is decided, the same rule as a played game.
+  const sat = !ask.role.starter && share > 0 && share < 0.2 && Math.abs(ours - theirs) < 17;
+  const played = ask.role.starter || share >= 0.5 ? Math.max(share, 0.55) : sat ? 0 : Math.max(share, share > 0 ? 0.2 : 0);
   const vol = LEVEL_VOLUME[ask.level] * (ask.role.starter || share >= 0.5 ? played : 1);
   let stats = scaleLine(standout(raw, me.p, meLifted.ovr - teamOvr(us), ask.level === "pro" ? 1.25 : 1.7), vol, rng);
   // A backup's own snaps when the starter sits: a few series' worth, by share.
-  if (!(ask.role.starter || share >= 0.5) && share > 0) stats = backupLine(me, share, ask.level, rng);
+  if (!(ask.role.starter || share >= 0.5) && share > 0) stats = sat ? {} : backupLine(me, played, ask.level, rng); // (mop-up time is about a quarter)
   const snaps = Math.round(UNIT_SNAPS[ask.level] * (OFFENSE.has(me.p) ? 1 : 1.02) * played * (0.92 + rng.next() * 0.16));
   addEstimates(me.p, stats, me, snaps, rng);
-  const grade = gradeLine(me.p, stats, played, won);
+  const grade = sat ? 62 : gradeLine(me.p, stats, played, won);
   const wear = wearFrom(me.p, stats, snaps, ask.level);
   const injury = injuryRoll(rng, me.p, ask.player.wear, snaps);
   const margin = ours - theirs;
