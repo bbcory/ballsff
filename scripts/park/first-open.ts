@@ -58,7 +58,8 @@ const host = Bun.serve({
     return new Response(small.get(file)!, { headers: { ...head, "Content-Encoding": "gzip" } });
   },
 });
-const SITE = `http://127.0.0.1:${host.port}`;
+// SITE=http://127.0.0.1:5333: a running test server instead of the finished build (to look, not to time).
+const SITE = process.env["SITE"] ?? `http://127.0.0.1:${host.port}`;
 
 // ---------------------------------------------------------------- the browser
 const dbg = 9940 + Math.floor(Math.random() * 50),
