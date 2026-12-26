@@ -546,7 +546,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     }
     if (n >= 3) return;
     setHint(duty);
-    const t = setTimeout(() => setHint(""), 6000);
+    // (Park: three men spread wide, and the words sit on the right-hand one. Shorter there.)
+    const t = setTimeout(() => setHint(""), sim.current?.park ? 3500 : 6000);
     return () => clearTimeout(t);
   }, [duty, swipes]);
   const [hand, setHand] = useState(false);
@@ -594,7 +595,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     const bodies = Promise.all([loadAthletes("nba").catch(() => undefined), loadHero(2).catch(() => undefined), online?.sim.ents.some((e) => e.pl.look) ? loadHero(1).catch(() => undefined) : null]);
     const late = new Promise<void>((ok) => setTimeout(ok, 9000));
     import("./court3d").then(async (m) => {
-      await Promise.race([Promise.all([bodies, m.arcadeReady()]), late]);
+      await Promise.race([Promise.all([bodies, m.arcadeReady(lost > 0)]), late]);
       // (The scene before a game asked for its few moves together with the bodies: a moment more for them, never long.)
       const more = introRef.current.needs();
       if (more) await Promise.race([more, new Promise<void>((ok) => setTimeout(ok, 600))]);
@@ -637,6 +638,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     take: (i) => sim.current?.take(tmRef.current, i),
     callCover: (c) => sim.current?.callCover(tmRef.current, c),
   };
+  const checkWas = useRef(false);
   const flatRef = useRef(false);
   flatRef.current = no3d;
   const gearRef = useRef(false);
@@ -701,6 +703,9 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         setWord({ id: ev.n, text: ev.how === "tipped" ? "BROKEN UP" : "OFF HIS HANDS", good: !ours });
       } else if (ev.k === "dive") {
         setWord({ id: ev.n, text: ev.ok ? `${surname(s.ents[ev.e]!.pl.n).toUpperCase()} DIVES FOR IT` : "COULDN'T GET IT", good: ev.ok === (s.ents[ev.e]?.team === myTeamRef.current) });
+      } else if (ev.k === "tired") {
+        buzz("warning");
+        setWord({ id: ev.n, text: "HEAVY LEGS", good: false });
       } else if (ev.k === "charge") {
         buzz("warning");
         setWord({ id: ev.n, text: `CHARGE · ${surname(s.ents[ev.by]!.pl.n)}`, good: s.ents[ev.by]?.team === myTeamRef.current });
@@ -900,13 +905,23 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         const r = s.peek(me);
         const man = s.ents[me.man];
         const hasIt = me.side === 0 && s.ball.state === "held" && s.ball.holder === me.i && s.phase === "live";
-        setFin(hasIt && r.kind === "dunk" ? "DUNK" : hasIt && r.kind === "layup" ? "LAY-UP" : "");
+        // (Park: nothing to finish until the ball has been taken back; the button says so itself.)
+        setFin(s.park && !s.park.clear ? "" : hasIt && r.kind === "dunk" ? "DUNK" : hasIt && r.kind === "layup" ? "LAY-UP" : "");
         setRead(me.side === 1 ? (man ? `Guarding ${surname(man.pl.n)}` : "") : `${spotName(me.x, me.y)} · ${Math.round(r.base * 100)}%`);
         if (s.phase === "ft" && me.side === 0) setRead(`Free throw · ${Math.round((0.474 + (me.pl.a.ft - 35) * 0.00746) * 100)}%`);
         setLoose(s.loose());
         setDuty(roleOf(s, me, !!onlineRef.current?.career));
         const cl = onlineRef.current?.career?.() ?? null;
         setLab((was) => (was?.big === cl?.big && was?.top === cl?.top && was?.low === cl?.low && was?.cards === cl?.cards ? was : cl));
+        // (Park: the check is over and the ball is live. He should feel it.)
+        if (s.park) {
+          const checking = !!s.park.check;
+          if (checkWas.current && !checking && s.phase === "live") {
+            buzz("medium");
+            sfx.tick();
+          }
+          checkWas.current = checking;
+        }
         // (The park has no clock: what it is played to, and when the next basket can win it. `q` 0 says so to the board.)
         if (s.park) setBoard({ h: s.score[0], a: s.score[1], q: 0, t: parkBoard(s) });
         else if (s.game) setBoard({ h: s.score[0], a: s.score[1], q: s.q, t: clockText(s.gclock) });
@@ -1282,7 +1297,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           </button>
         )}
 
-        {hint && !final && (
+        {hint && !final && !sim.current?.park?.check && (
           <div className={`pointer-events-none absolute ${hint === "def" ? "bottom-[192px]" : "bottom-[124px]"} text-right font-display text-[15px] uppercase leading-[1.3] text-foreground drop-shadow`} style={{ right: "calc(var(--side-r, 0px) + 26px)" }}>
             {[...HINT[hint], ...(online?.career && hint !== "def" ? [HOLD_HINT] : [])].map((l) => (
               <div key={l}>{l}</div>
