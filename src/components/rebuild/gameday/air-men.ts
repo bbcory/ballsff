@@ -95,7 +95,7 @@ export class AirMan {
         this.jump = null;
         if (how === "stumble") r.show("ldTrip", { flip: this.nth % 2 === 1, in: 0.08, out: 0.25 });
         else if (r.doing === "auDive") r.show("ldChest", { in: 0.05, out: 0.3 });
-        else if (how === "fall") r.show("ldBack", { in: 0.1, out: 0.3, speed: 1.35, ground: { x: m.x, y: m.y, face: r.heading } });
+        else if (how === "fall") r.show("ldBack", { in: 0.1, out: 0.3, speed: 1.52, ground: { x: m.x, y: m.y, face: r.heading } });
       } else if (what === "hands" && w.ball) this.touches(r, w, how!);
     }
     if (w.held !== this.id) this.met = null;
@@ -147,7 +147,8 @@ export class AirMan {
         const hand = (this.met.hand ??= atHand(me, [this.met.at[0] + c[0], this.met.at[1] + c[1], this.met.at[2] + c[2]], one).map((x, i) => x - c[i]!) as unknown as V3);
         // Into his hands first, and with them to his chest.
         const u = Math.min(1, Math.max(0, 1 + t / SNAP)), p = hand.map((x, i) => x * u + this.met!.at[i]! * (1 - u) + c[i]!) as unknown as V3;
-        const at = broughtIn(p, [c[0] + ahead[0] * 0.17 * H, c[1] - 0.12 * H, c[2] + ahead[1] * 0.17 * H], t, high);
+        // (Never farther out than he reaches as he is now: he may be turning round up there.)
+        const at = atHand(me, broughtIn(p, [c[0] + ahead[0] * 0.17 * H, c[1] - 0.12 * H, c[2] + ahead[1] * 0.17 * H], t, high), one);
         // (The other hand comes to it on the way in.)
         const two = Math.min(1, Math.max(0, (t - (high ? 0.1 : 0)) / 0.14)) * k;
         r.toBall = { at, k: one === null ? [k, k] : one === 1 ? [two, k] : [k, two], palm: 1, trunk: [0, 0], look: at, eyes: Math.max(0, Math.min(1, 1.6 - t / 0.2)) };

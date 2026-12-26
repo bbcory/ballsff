@@ -52,11 +52,12 @@ export function sideOf(m: Man3, at: V3, was: Hands | null): 0 | 1 | null {
   return !alone ? null : (was?.one ?? (right > 0 ? 1 : 0));
 }
 /** It won't be his: his hands go up for it and don't get there. As far as this from the shoulder (heights), towards it, and no farther. */
-const FALLS_SHORT = 0.31;
+const FALLS_SHORT = 0.24, UNDER = 0.05;
 export function shortOf(m: Man3, p: V3, one: 0 | 1 | null): V3 {
   const [l, r] = m.shoulders, o: V3 = one === null ? [(l[0] + r[0]) / 2, (l[1] + r[1]) / 2, (l[2] + r[2]) / 2] : m.shoulders[one];
   const n = far(p, o), f = Math.min(1, (FALLS_SHORT * m.H) / (n || 1));
-  return [o[0] + (p[0] - o[0]) * f, o[1] + (p[1] - o[1]) * f, o[2] + (p[2] - o[2]) * f];
+  // (And a little under it: seen from behind there has to be air between them.)
+  return [o[0] + (p[0] - o[0]) * f, o[1] + (p[1] - o[1]) * f - UNDER * m.H, o[2] + (p[2] - o[2]) * f];
 }
 /** The rules let it snap in from a bit past his fingertips. Where his hands really have it then: on the way from there to him, as far out as they get. */
 export function atHand(m: Man3, p: V3, one: 0 | 1 | null): V3 {
@@ -114,7 +115,11 @@ export class Arm {
   private at: [number, number, number] | null = null;
   private v: [number, number, number] = [0, 0, 0];
   /** `to` = from his shoulder to the ball (yards), `want` = how much of the arm it should have. Gives where the hand is sent now. */
-  step(to: V3 | null, want: number, dt: number): V3 | null {
+  step(to: V3 | null, want: number, dt: number, /** How far he has turned since the last picture (radians, + = to his left): his arm goes round with him. */ turned = 0): V3 | null {
+    if (this.at && turned) {
+      const [c, s] = [Math.cos(turned), Math.sin(turned)];
+      for (const a of [this.at, this.v]) [a[0], a[2]] = [a[0] * c + a[2] * s, a[2] * c - a[0] * s];
+    }
     this.line = Math.max(0, Math.min(1, this.line + Math.max(-dt / OUT, Math.min(dt / INTO, (to ? want : 0) - this.line))));
     this.k = smooth(this.line);
     if (this.k <= 0.001) return (this.at = null);

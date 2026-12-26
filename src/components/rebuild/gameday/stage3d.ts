@@ -1917,6 +1917,7 @@ export class Rig {
     return { shoulders: [at(BI.armp), at(BI.armn)], chest: at(BI.chest) };
   }
   private arms = [new Arm(), new Arm()] as const;
+  private faced = 0;
   /** His hands to a point, laid over whatever he is doing, at the speed of an arm; and his eyes on it. */
   private goForIt(to: ToBall | null, r: number, dt: number) {
     const ath = this.ath!;
@@ -1936,10 +1937,12 @@ export class Rig {
         q.updateWorldMatrix(false, true);
       }
     }
+    const face = this.root.rotation.y, round = turn(this.faced, face);
+    this.faced = face;
     for (const s of [0, 1] as const) {
       const sh = ath.bones[s ? BI.armn : BI.armp]!.getWorldPosition(_b1);
       const own = to?.other?.s === s ? to.other : null, at = own?.at ?? to?.at;
-      const go = this.arms[s].step(at ? [at[0] - sh.x, at[1] - sh.y, at[2] - sh.z] : null, own?.k ?? to?.k[s] ?? 0, dt);
+      const go = this.arms[s].step(at ? [at[0] - sh.x, at[1] - sh.y, at[2] - sh.z] : null, own?.k ?? to?.k[s] ?? 0, dt, round);
       if (!go) continue;
       _b2.set(go[0], go[1], go[2]).add(sh);
       ath.stretch(s, _b3.copy(_b2), this.arms[s].k);
