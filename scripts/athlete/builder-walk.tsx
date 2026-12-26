@@ -6,6 +6,7 @@ import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ConfirmHost } from "@/components/confirm-host";
 import { CareerApp } from "@/components/career/career-app";
 import { CreatePlayer } from "@/components/career/create";
 import { OpenCreate } from "@/components/career/open-create";
@@ -36,7 +37,7 @@ if (q.get("later")) {
 function Walk() {
   const [made, setMade] = useState(!!q.get("later"));
   if (made) return <CareerApp sport={sport} slot={0} view="player" go={none} onExit={none} />;
-  // open=1: the open builder, not in the app yet.
+  // open=1: the open builder, what New career opens with the new look on.
   if (q.get("open")) return <OpenCreate kit={kit} sport={sport} slot={0} onBack={none} onDone={(s) => void writeCareer(s, cardOf(kit, s, 56)).then(() => setMade(true))} {...(q.get("pos") ? { from: q.get("pos") as never } : {})} />;
   return <CreatePlayer kit={kit} sport={sport} slot={0} onBack={none} onDone={(s) => void writeCareer(s, cardOf(kit, s, 56)).then(() => setMade(true))} />;
 }
@@ -45,6 +46,7 @@ const router = createRouter({ routeTree: root, history: createMemoryHistory({ in
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={new QueryClient()}>
     <RouterProvider router={router as never} />
+    <ConfirmHost />
   </QueryClientProvider>,
 );
 document.title = "up";
