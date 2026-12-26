@@ -31,7 +31,8 @@ import { askForBench, atTable, benchShow, canSit, cutShow, type Aside, type Cut 
 import { useOpening } from "../../gameday/pregame/opening";
 import { has } from "../../athlete/packs";
 import { SwipeReader, type Swipe } from "../../gameday/swipe";
-import { actFor, canScreen, coming, cutWay, finishing, glassSoon, manAt, moveFor, REACH, roleOf, slideOver, type Act, type Role } from "./thumb";
+import { actFor, canScreen, coming, cutWay, finishing, glassSoon, manAt, moveFor, REACH, roleOf, slideOver, type Act, type Role, canMove, KEEP } from "./thumb";
+import { isPast } from "@/lib/rebuild/nba/play/ahead";
 import { clockRule, lessonOf } from "./teach";
 import { ThumbHelp, type ThumbHelpHandle } from "./thumb-help";
 import { camPref, HoopSettings, LEVEL_EASE, useHoopPrefs } from "./prefs";
@@ -397,8 +398,10 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   /** The ring, the lessons and the names of the moves (thumb-help.tsx). `moved` = when he last asked for a move. */
   const help = useRef<ThumbHelpHandle>(null);
   const moved = useRef(-9999);
+  /** Park's B: the last move of his, until he has got past the man it was made on. */
+  const got = useRef<{ n: number; h: number; d: number } | null>(null);
   /** A swipe that waits for the catch. And a finish all alone: the step it was asked for, and whether SHOOT is down (thumb.ts `finishing`). */
-  const later = useRef<{ w: Swipe; until: number; /** A circle for the throw off the glass, kept until he is near enough. */ glass?: true } | null>(null);
+  const later = useRef<{ w: Swipe; until: number; /** A circle for the throw off the glass, kept until he is near enough. */ glass?: true; /** Park's B: made in the middle of a move, done as soon as that one is over. */ kept?: true } | null>(null);
   const finish = useRef<{ n: number; down: boolean } | null>(null);
   const toRim = (me: Ent): [number, number] => {
     const [x, y] = [CT.rimX - me.x, CT.rimY - me.y];
@@ -427,6 +430,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     // (On its way to him: what he swipes now is for when he has it.)
     if (w === "spin" && role === "ball" && glassSoon(s, me)) (later.current = { w, until: performance.now() + 1500, glass: true }), buzz("light");
     else if (w !== "tap" && coming(s, me)) (later.current = { w, until: performance.now() + 600 }), buzz("light");
+    // (Park's B: he is still in his last move. It used to be thrown away, with a buzz as if it had been done.)
+    else if (a?.k === "move" && s.arc?.rules.ahead && me.act === "idle" && !canMove(me, a.kind)) later.current = { w, until: performance.now() + KEEP, kept: true };
     else if (a) doAct(a, role, s, me);
   };
   /** Presses what a swipe, a tap or a flick of MOVE meant. */
@@ -702,7 +707,9 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       } else if (ev.k === "hot") {
         if (!ev.on) continue;
         buzz("success");
-        setWord({ id: ev.n, text: `${surname(s.ents[ev.e]!.pl.n).toUpperCase()} IS ON FIRE`, good: sideRef.current === 0 });
+        const hot = surname(s.ents[ev.e]!.pl.n).toUpperCase();
+        // (Park's stand-in is called You.)
+        setWord({ id: ev.n, text: hot === "YOU" ? "YOU'RE ON FIRE" : `${hot} IS ON FIRE`, good: sideRef.current === 0 });
       } else if (ev.k === "steal") {
         buzz("warning");
         setWord({ id: ev.n, text: `${ev.how === "pass" ? "PICKED OFF" : "STRIPPED"} · ${surname(s.ents[ev.by]!.pl.n)}`, good: (sideRef.current === 1) });
@@ -721,7 +728,9 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         const won = ev.timed && ev.beat >= 12;
         buzz(won ? "medium" : "light");
         if (s.arc) {
-          if (won) setWord({ id: ev.n, text: "BEAT HIM", good: true });
+          // (Park's B: said when he is really past him, not when the move is made.)
+          if (s.arc.rules.ahead) got.current = { n: ev.n, h: ev.e, d: s.ents[ev.e]!.man };
+          else if (won) setWord({ id: ev.n, text: "BEAT HIM", good: true });
           continue;
         }
         setWord({ id: ev.n, text: won ? (ev.beat >= 24 ? "BROKE HIS ANKLES" : `${MOVE_NAME[ev.move].toUpperCase()} · BEAT HIM`) : MOVE_NAME[ev.move].toUpperCase(), good: won });
@@ -903,12 +912,20 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         if (to) pad.current.stick(...to);
         else (cutAt.current = -1), pointRef.current(...thumb.current);
       }
+      const g = got.current;
+      if (g) {
+        const [h, d] = [s.ents[g.h], s.ents[g.d]];
+        if (!h || !d || s.n - g.n > 60 || s.phase !== "live" || s.ball.holder !== g.h || h.side === d.side || d.down) got.current = null;
+        else if (isPast(h, d)) (got.current = null), setWord({ id: s.n, text: "BEAT HIM", good: true });
+      }
       const wait = later.current;
       if (wait && (now > wait.until || (wait.glass && !glassSoon(s, me) && !circles(s, me)))) later.current = null;
       else if (wait && roleOf(s, me, !!onlineRef.current?.career) === "ball" && s.ball.holder === me.i && me.act === "idle" && (!wait.glass || circles(s, me))) {
-        later.current = null;
         const a = wait.w === "tap" ? null : moveFor(wait.w, s, me);
-        if (a) act.current(a, "ball", s, me);
+        if (!(wait.kept && a?.k === "move" && !canMove(me, a.kind))) {
+          later.current = null;
+          if (a) act.current(a, "ball", s, me);
+        }
       }
       // All alone: he keeps going at it and goes up when he is there.
       const f = finish.current;
