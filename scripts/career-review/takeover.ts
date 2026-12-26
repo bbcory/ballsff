@@ -50,7 +50,7 @@ async function open(query: string) {
 const p = await open("");
 // Through whatever cards come first, until the ball is live.
 for (let i = 0; i < 60 && !(await p.js("window.__hoop?.phase === 'live' && window.__hoop.n > 200")); i++) {
-  await p.js("[...document.querySelectorAll('button')].find((b) => /play|tip|start|go|skip|ready|let/i.test(b.innerText) && !/quit|leave|settings/i.test(b.innerText))?.click()");
+  await p.js("[...document.querySelectorAll('button')].find((b) => /take the floor|play|tip|start|skip|ready/i.test(b.innerText) && !/quit|leave|settings/i.test(b.innerText))?.click()");
   await Bun.sleep(700);
 }
 console.log("buttons:", await p.js("[...document.querySelectorAll('button')].map((b) => (b.getAttribute('aria-label') || b.innerText).slice(0, 30)).join(' | ')"), "| step", await p.js("window.__hoop?.n"));
