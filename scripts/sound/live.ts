@@ -82,14 +82,14 @@ async function run(name: string, query: string, play: string, secs: number, at =
   }
   const said = await ask(`(() => { const S = __snd; const f = S.frames.slice(-900).sort((a, b) => a - b); const T = S.tape; const n = T.reduce((a, t) => a + t.length, 0);
     let top = 0, sum = 0, clip = 0; for (const t of T) for (const v of t) { const a = Math.abs(v); if (a > top) top = a; if (a >= 0.999) clip++; sum += v * v; }
-    return JSON.stringify({ ctx: S.ctx, state: S.c && S.c.state, voices: S.voices, most: S.most, seconds: +(n / (S.rate || 1)).toFixed(1), top: +top.toFixed(3), clipped: clip, rmsDb: +(10 * Math.log10(sum / Math.max(1, n) + 1e-12)).toFixed(1), frameHalf: +f[f.length >> 1]?.toFixed(1), frame99: +f[Math.floor(f.length * 0.99)]?.toFixed(1), more: window.__more ?? null }); })()`);
+    return JSON.stringify({ ctx: S.ctx, state: S.c && S.c.state, voices: S.voices, most: S.most, seconds: +(n / (S.rate || 1)).toFixed(1), top: +top.toFixed(3), clipped: clip, rmsDb: +(10 * Math.log10(sum / Math.max(1, n) + 1e-12)).toFixed(1), frameHalf: +f[f.length >> 1]?.toFixed(1), frame99: +f[Math.floor(f.length * 0.99)]?.toFixed(1), more: window.__more && !window.__more.feet ? window.__more : null }); })()`);
   const b64 = await ask(`(() => { const S = __snd, k = Math.round(S.rate / 24000); const n = S.tape.reduce((a, t) => a + t.length, 0); const o = new Int16Array(Math.floor(n / k)); let i = 0, acc = 0, m = 0; for (const t of S.tape) for (const v of t) { acc += v; if (++m === k) { o[i++] = Math.max(-32767, Math.min(32767, (acc / k) * 32767)); acc = m = 0; } } let s = ""; const u = new Uint8Array(o.buffer); for (let j = 0; j < u.length; j += 32768) s += String.fromCharCode(...u.subarray(j, j + 32768)); return btoa(s); })()`);
   if (typeof b64 === "string" && !b64.startsWith("failed")) {
     const raw = Buffer.from(b64, "base64");
     writeFileSync(`${out}/${name}.wav`, wav(Float32Array.from({ length: raw.length >> 1 }, (_, i) => raw.readInt16LE(i * 2) / 32767)));
   } else console.log(name, b64);
   writeFileSync(`${out}/${name}.png`, Buffer.from((await call("Page.captureScreenshot", { format: "png" })).data, "base64"));
-  const log = await ask("window.__log2 ? JSON.stringify(window.__log2) : null");
+  const log = await ask("window.__log2 || window.__more ? JSON.stringify(window.__log2 ?? window.__more) : null");
   if (log) writeFileSync(`${out}/${name}.json`, String(log));
   console.log(`${name}: before the first touch ${early} | ${said}${errors.length ? ` | page errors: ${[...new Set(errors)].slice(0, 3).join(" / ")}` : ""}`);
   await fetch(`http://127.0.0.1:${dbg}/json/close/${page.webSocketDebuggerUrl.split("/").at(-1)}`).catch(() => undefined);
@@ -113,15 +113,22 @@ const DUEL = `(async () => { const M = window.__more = { said: [], heard: [] }; 
   setTimeout(() => (window.__wantTap = true), 4000);
   await window.__go(() => false, 6, "", each); clearInterval(t); })()`;
 if (only.includes("duel")) both.push(run(`${tag}-duel`, "go=career&pos=WR", DUEL, 50));
-// Free football's practice, played by a thumb that runs under the ball and jumps at about the right moment (now and then not quite).
-const AIR = `(async () => { const M = window.__more = { said: [], heard: [] }; let S0 = null, n = 0, off = 0.35, short = 0.35, had = 0; const now = () => +(performance.now() / 1000).toFixed(2);
-  const frame = (st, s) => { if (!s || !s.free || !s.me) return; const w = s.free, m = s.me, b = w.ball;
-    if (s !== S0) { S0 = s; [off, short] = (s.mode === "corner" ? [[0.42, 0], [0.28, 0], [0.35, 0]] : [[0.38, 0.35], [0.2, 1.2], [0.2, 1.2], [0.38, 0.35]])[n++ % (s.mode === "corner" ? 3 : 4)]; M.said.push([now(), "ball " + n + " " + s.kind]); const P = w.events.push; w.events.push = function (...a) { for (const e of a) M.said.push([now(), e]); return P.apply(this, a); }; }
-    if (!s.end) { if (!b) { if (s.mode === "corner") { const x = s.wr.x - m.x, y = s.wr.y + 2.2 - m.y, d = Math.hypot(x, y) || 1; s.run((x / d) * Math.min(1, d), (y / d) * Math.min(1, d)); } else s.run(0, 1); } else { const left = b.aim.t - w.t, dx = b.aim.x - m.x, dy = b.aim.y - short - m.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / Math.max(0.1, left) / m.top + 0.03);
-      if (!m.leap) s.run(d < 0.12 ? 0 : (dx / d) * k, d < 0.12 ? 0 : (dy / d) * k); if (left <= off && !s.__p) { s.__p = 1; s.press(s.kind === "low" ? "dive" : "jump"); } } }
-    for (; had < __heard.length; had++) { const c = __heard[had]; M.heard.push([+c.at.toFixed(2), c.id, +c.vol.toFixed(2), __snd.c ? __snd.c.state : "none"]); } };
+// The catch practice, played by a thumb that runs under the ball and presses at about the right moment (now and then too early). Written down: what the game said,
+// what was heard, both on the tape's own clock, and which of his feet the picture has on the grass around a landing.
+const AIR = `(async () => { const M = window.__more = { said: [], heard: [], feet: [] }; let S0 = null, of = null, n = 0, pressed = false, had = 0, seen = 0, near = -9; const tape = () => (__snd.c ? +__snd.c.currentTime.toFixed(3) : 0), now = () => performance.now() / 1000;
+  const OFF = [0.27, 0.3, 0.24, 0.27, 0.46];
+  const frame = (st, s) => { if (!s || !s.free || !s.me) return; const w = s.free, m = s.me, b = w.ball, W = s.way ?? 1;
+    if (s !== S0) { S0 = s; seen = 0; }
+    for (; seen < w.events.length; seen++) { const e = w.events[seen]; M.said.push([tape(), e, e.split(":")[1] === m.id ? 1 : 0]); if (e.startsWith("land:" + m.id)) near = w.t; }
+    if (b && b.aim !== of && s.flying && !w.held) { of = b.aim; pressed = false; n++; M.said.push([tape(), "ball " + s.kind + " " + (b.needs ?? "") + " there in " + (b.aim.t - w.t).toFixed(2), 1]); }
+    if (m.leap || w.t - near < 0.3) M.feet.push([tape(), +m.up.toFixed(2), st.feetOf(m.id)]);
+    if (!s.flying) { if (s.mode === "corner" && !s.end) { const x = s.wr.x - m.x, y = s.wr.y + 2.2 - m.y, d = Math.hypot(x, y) || 1; s.run((x / d) * Math.min(1, d), (y / d) * Math.min(1, d)); } else s.run(0, 0.95 * W); }
+    else if (!b.loose) { const left = b.aim.t - w.t, dx = b.aim.x - m.x, dy = b.aim.y - (b.needs === "jump" ? 0.35 * W : 0) - m.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / Math.max(0.1, left) / m.top + 0.03);
+      if (!m.leap && m.down <= 0) s.run(d < 0.12 ? 0 : (dx / d) * k, d < 0.12 ? 0 : (dy / d) * k); if (left <= OFF[n % 5] && !pressed && b.needs !== "feet") { pressed = true; s.press(b.needs === "dive" ? "dive" : "jump"); } }
+    for (; had < __heard.length; had++) { const c = __heard[had]; M.heard.push([+(tape() + c.at - now()).toFixed(3), c.id, +c.vol.toFixed(2)]); } };
   window.__drawn = frame; setTimeout(() => (window.__wantTap = true), 500); })()`;
 if (only.includes("air")) for (const m of ["alone", "covered"]) both.push(run(`${tag}-air-${m}`, `go=air&mode=${m}`, AIR, 42));
+if (only.includes("catch")) for (const m of ["alone", "covered", "corner"]) both.push(run(`${tag}-catch-${m}`, `go=air&mode=${m}`, AIR, 55));
 if (only.includes("lot")) for (const m of ["covered", "corner"]) both.push(run(`${tag}-lot-${m}`, `go=air&place=lot&mode=${m}`, AIR, 50));
 // The engine taken away in a real browser, twice: put to sleep behind the game's back, then closed. Is it heard again?
 const AWAY = `(async () => { const nap = (n) => new Promise((r) => setTimeout(r, n)); (async () => { for (;;) { const h = window.__hoop; if (h) h.human[0] = h.human[1] = false; await nap(200); } })();
