@@ -1,6 +1,6 @@
 // Today's game on a Park place, or on the arena, by itself: /court.html?place=cage&arcade=1&at=2,5,8&name=cage
 //   place = cage | shore | gym (none = the arcade arena, for comparing); lite=1 the lighter build for weak phones
-//   w, h, dpr the screen (844x390 at 2 = a phone on its side; 390x844 = upright); kit=0..3 whose court it is
+//   w, h, dpr the screen (844x390 at 2 = a phone on its side; 390x844 = upright); kit=0..7 which boss team's court it is
 //   game=1 a whole game end to end (else one basket, five on five); men=3 three a side; seed
 //   at = seconds into play to take pictures (also dunk, three, win); ax..lz put the camera somewhere; q=0..3 stepped down
 //   bench=300 draws that many frames and waits for the graphics chip each time: the numbers land in window.lab.stats
@@ -31,13 +31,20 @@ const men = num("men", 5);
 const sim = q.get("game")
   ? new HoopSim({ seed: num("seed", 3), off: [], teams: [roster("h"), roster("a")], mode: "game", quarter: 4, human: [false, false] })
   : new HoopSim({ seed: num("seed", 5), off: [0, 1, 2, 3, 4].slice(0, men).map(man), def: [5, 6, 7, 8, 9].slice(0, men).map(man), mode: "half", human: [false, false] });
-const TEAMS = [
-  { c: "#c2182f", c2: "#f4f4f2", ab: "IRN", city: "Ironside", name: "Wreckers" },
-  { c: "#1d4f91", c2: "#f7b500", ab: "TDE", city: "Lowtide", name: "Breakers" },
-  { c: "#0c0c0e", c2: "#f7b500", ab: "CRW", city: "Crownhill", name: "Night Owls" },
-  { c: "#0b6b3a", c2: "#f2d04a", ab: "TMB", city: "Mossgate", name: "Timber" },
-  { c: "#6a2bd6", c2: "#ffffff", ab: "NVA", city: "Upblock", name: "Nova" },
-];
+// The squad mode's own teams (src/lib/park/game/teams.ts on claude/park-game): names, letters and colors copied here until
+// that branch is joined. A park team has no town, so the small line on its banner is "Home court".
+const TEAMS = (
+  [
+    ["Sunday Shift", "SUN", "#c9772b", "#f4e3c1"],
+    ["Rim Rattlers", "RIM", "#b3261e", "#1b1b1b"],
+    ["Deep End", "DEP", "#1f6fb5", "#e8f4ff"],
+    ["Quick Hands", "QCK", "#2e8b57", "#0f1f17"],
+    ["The Lighthouse", "LHT", "#e3b23c", "#22313f"],
+    ["Screen Door", "SCR", "#6a4fb3", "#efe9ff"],
+    ["Night Watch", "NGT", "#2b2f4a", "#9fb4ff"],
+    ["The Regulars", "REG", "#101010", "#d4af37"],
+  ] as const
+).map(([name, ab, c, c2]) => ({ c, c2, ab, city: "Home Court", name }));
 const kit = num("kit", 0);
 const kits = [TEAMS[kit], TEAMS[(kit + 1) % TEAMS.length]] as [never, never];
 const cv = document.getElementById("c") as HTMLCanvasElement;

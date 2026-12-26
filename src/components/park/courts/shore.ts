@@ -82,8 +82,8 @@ function paintHalf(ctx: PlaceCtx): HTMLCanvasElement {
   c.fillStyle = "#fffdf4";
   lines(h, 0.34);
   // Its name on the stone behind the basket.
-  word(c, "THE SHORE", px(CT.rimX - 14.4), py(-5.6), 3 * PX, "#12808e", { max: 19 * PX });
-  word(c, "WINNER STAYS", px(CT.rimX + 14.4), py(-5.6), 3 * PX, css(CORAL), { max: 19 * PX });
+  word(c, "THE SHORE", px(CT.rimX - 15.8), py(-5.6), 3 * PX, "#12808e", { max: 16 * PX });
+  word(c, "WINNER STAYS", px(CT.rimX + 15.8), py(-5.6), 3 * PX, css(CORAL), { max: 16 * PX });
   return h.cv;
 }
 

@@ -15,12 +15,15 @@ describe("park places", () => {
   });
 });
 
+/** The squad mode's teams (lib/park/game/teams.ts), as a court is named for them. */
+const BOSSES = ["Sunday Shift", "Rim Rattlers", "Deep End", "Quick Hands", "The Lighthouse", "Screen Door", "Night Watch", "The Regulars"].map((n) => "Home Court" + n);
+
 describe("a boss team's corner of the city", () => {
   it("is the same corner every time for the same team", () => {
-    expect(cornerOf("IronsideWreckers")).toEqual(cornerOf("IronsideWreckers"));
+    expect(cornerOf(BOSSES[1]!)).toEqual(cornerOf(BOSSES[1]!));
   });
   it("has four different shops that exist", () => {
-    for (const name of ["IronsideWreckers", "LowtideBreakers", "CrownhillNight Owls", "OakfordTimber", "NorthsideNova", "a", ""]) {
+    for (const name of [...BOSSES, "a", ""]) {
       const c = cornerOf(name);
       expect(new Set(c.shops).size).toBe(4);
       for (const s of c.shops) expect(SHOPS_ALL[s]).toBeDefined();
@@ -28,7 +31,7 @@ describe("a boss team's corner of the city", () => {
     }
   });
   it("differs from one team to the next", () => {
-    const all = ["IronsideWreckers", "LowtideBreakers", "CrownhillNight Owls", "OakfordTimber", "NorthsideNova", "EastgateForge", "MillbrookOwls", "UptownAces"].map((n) => JSON.stringify(cornerOf(n)));
+    const all = BOSSES.map((n) => JSON.stringify(cornerOf(n)));
     expect(new Set(all).size).toBeGreaterThanOrEqual(6);
   });
 });

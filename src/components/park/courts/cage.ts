@@ -535,8 +535,8 @@ function paintHalf(ctx: PlaceCtx): HTMLCanvasElement {
 
   // Their name sprayed through a stencil on the blacktop behind the baseline, either side of the post.
   c.globalAlpha = 0.9;
-  word(c, kit.city.toUpperCase(), px(CT.rimX - 14.4), py(-4.4), 3.1 * PX, css(k.letter), { max: 19 * PX, out: "#15122c", outW: 0.18 });
-  word(c, kit.name.toUpperCase(), px(CT.rimX + 14.4), py(-4.4), 3.1 * PX, css(k.letter), { max: 19 * PX, out: "#15122c", outW: 0.18 });
+  word(c, kit.city.toUpperCase(), px(CT.rimX - 15.8), py(-4.4), 3.1 * PX, css(k.letter), { max: 16 * PX, out: "#15122c", outW: 0.18 });
+  word(c, kit.name.toUpperCase(), px(CT.rimX + 15.8), py(-4.4), 3.1 * PX, css(k.letter), { max: 16 * PX, out: "#15122c", outW: 0.18 });
   c.globalAlpha = 1;
 
   // Rain earlier: puddles are written into the paint's see-through (ground.ts reads it as wet). Everything is a little damp.
@@ -826,8 +826,9 @@ class Cage extends Spot {
         hot.put(P(bx, 62, -SHOPS - 6), P(bx + 52, 62, -SHOPS - 6), 19.5, A.bill, hazed(bx, -SHOPS, 0.85));
         for (const dx of [6, 46]) box(hard, 0.8, 14, 0.8, col("#232044"), bx + dx, 55, -SHOPS - 6.6);
       }
-      // Their banner hangs on the fence, right of the basket; the board (its own picture) is on the left.
-      pics.put(P(11.5, 6.4, -FEN_Z + 0.25), P(27.5, 6.4, -FEN_Z + 0.25), 5.2, A.bill, lit(19, 9, -FEN_Z + 1, white, 1.5));
+      // Their banner hangs on the fence, left of the basket (a phone has the score up in that corner, and a banner needn't
+      // be read); the board (its own picture) is on the right, where it is in the clear.
+      pics.put(P(-27.5, 6.4, -FEN_Z + 0.25), P(-11.5, 6.4, -FEN_Z + 0.25), 5.2, A.bill, lit(-19, 9, -FEN_Z + 1, white, 1.5));
 
       // The curb and the far pavement are paint on the ground; what stands on them is here. Street lamps first.
       for (const x of [-52, 52]) {
@@ -1018,7 +1019,7 @@ class Cage extends Spot {
     this.group.add(mesh);
   }
 
-  /** The board on the fence, left of each basket: whose court it is and the score, or the call of the moment. */
+  /** The board on the fence, right of each basket: whose court it is and the score, or the call of the moment. */
   private makeBoard() {
     const [cv] = canvas(512, 160);
     const t = this.keep(new THREE.CanvasTexture(cv));
@@ -1028,15 +1029,15 @@ class Cage extends Spot {
     this.board = { cv, t, m };
     const s = new Sheet();
     const one = col("#ffffff");
-    s.put([-27.5, 6.4, -FEN_Z + 0.3], [-11.5, 6.4, -FEN_Z + 0.3], 5, [0, 0, 1, 1], one);
-    s.put([27.5, 6.4, CT.len + FEN_Z - 0.3], [11.5, 6.4, CT.len + FEN_Z - 0.3], 5, [0, 0, 1, 1], one);
+    s.put([11.5, 6.4, -FEN_Z + 0.3], [27.5, 6.4, -FEN_Z + 0.3], 5, [0, 0, 1, 1], one);
+    s.put([-11.5, 6.4, CT.len + FEN_Z - 0.3], [-27.5, 6.4, CT.len + FEN_Z - 0.3], 5, [0, 0, 1, 1], one);
     const mesh = (this.boardMesh = new THREE.Mesh(this.keep(s.build()), m));
     mesh.frustumCulled = false;
     // Its case, so it is a thing and not a picture.
     const cs = new Mass();
     for (const [x, z] of [
-      [-19.5, -FEN_Z + 0.05],
-      [19.5, CT.len + FEN_Z - 0.05],
+      [19.5, -FEN_Z + 0.05],
+      [-19.5, CT.len + FEN_Z - 0.05],
     ] as const)
       cs.add(chunk(16.7, 5.7, 0.4, 0.3), this.bk.lit(col("#1a1838")), at(x, 8.9, z));
     this.group.add(solid(cs, this.keep), mesh);

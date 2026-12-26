@@ -76,19 +76,14 @@ http://127.0.0.1:5333/court.html?place=cage&arcade=1&at=3      (shore, gym; no p
 `scripts/park/court.ts` lists the rest (`kit`, `game=1`, `lite=1`, `q`, `w`, `h`, `dpr`, `at=dunk`, `bench=300`).
 Pictures go to `BB Players/source/park-shots`, outside the repository.
 
-## Putting it in the real game (not done: `court3d.ts` belongs to the running chats)
-Nothing shared was changed. The test page swaps the set in by itself (`scripts/park/stand-in.ts`). The game needs this
-in `court3d.ts`, and whoever starts a Park game calls `setPark("cage")` before `arcadeReady()` and `setPark(null)` after:
-```ts
-let park: { id: string; lite: boolean } | null = null;
-export const setPark = (id: string | null, lite = false) => void (park = id ? { id, lite } : null);
-// in arcadeReady(), in place of `const m = await import("./arcade-scene")`:
-const m = park ? await import("@/components/park/courts/park-scene") : await import("./arcade-scene");
-if (park) (m as typeof import("@/components/park/courts/park-scene")).choose(park.id as never, park.lite);
-await m.ready();
-arcade = m as unknown as typeof import("./arcade-scene");
-```
-With the arcade switch off none of this is reached, so off is unchanged.
+## In the real game (joined by the lead, Dec 25: "Park is played on the Cage")
+`src/lib/park/court.ts` holds which court the next game is on: `setParkCourt("cage")` (or `null` for the arena), with
+`lite` for the lighter build. `court3d.ts` asks it in `arcadeReady()` and brings in `park-scene` instead of the arena's
+set; a phone that lost its picture once is given the lighter build. With the arcade switch off none of this is reached.
+The test page (`scripts/park/`) still swaps the set in by itself, so a place can be looked at without the Park game.
+
+On a phone the game's own score sits over the top left of the picture, so on the fence the banner (which needn't be
+read) hangs left of the basket and the board that shows the score and the calls hangs right of it.
 
 ## Not done yet
 - Sound (the chain net, the street, the train).
