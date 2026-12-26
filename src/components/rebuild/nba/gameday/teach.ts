@@ -14,7 +14,7 @@ export type Lesson = "walk" | "shoot" | "guard" | "take" | "attack" | "cross" | 
 /** Four words at the most (but for the two that stay, STAYS), and how the drawn thumb goes. */
 export const LESSON: Record<Lesson, { say: string; go: "up" | "side" | "down" | "tap" | "round" }> = {
   walk: { say: "Drag here: walk", go: "side" },
-  shoot: { say: "Hold. Let go when the bar is gold", go: "tap" },
+  shoot: { say: "Hold. Let go in the gold", go: "tap" },
   guard: { say: "Drag: stay in front of him", go: "side" },
   take: { say: "When STEAL turns gold, tap it", go: "tap" },
   attack: { say: "Swipe up: attack", go: "up" },
