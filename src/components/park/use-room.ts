@@ -86,6 +86,21 @@ export interface ParkRoomView {
      */
     mine: "ask" | "in";
     waitingFor: string[];
+    /**
+     * The people who played (no computer men), with their numbers from the phone that ran the game. Left out when
+     * that phone changed during the game: the numbers would not add up to the score.
+     */
+    people?: {
+      name: string;
+      you: boolean;
+      /** On this phone's team. */
+      mine: boolean;
+      /** He has said he is in for the next one. */
+      inNext?: boolean;
+      s: { pts: number; reb: number; ast: number; stl: number; blk: number; tpm: number };
+    }[];
+    /** People were on both teams. */
+    versus?: boolean;
   } | null;
   /** After a game. A friend: I'm in for the next one. The maker: the same team again, started once everybody still there is in. */
   again(): void;
@@ -112,7 +127,13 @@ export interface ParkRoomView {
    * The game is over (or this person left it for good): back to the room. With a result, the card after the game shows.
    * `makerGone`: the game saw the maker's phone go, so the room is handed on without waiting for the silence.
    */
-  done(result?: { won: boolean; score: [number, number]; makerGone: boolean }): void;
+  done(result?: {
+    won: boolean;
+    score: [number, number];
+    makerGone: boolean;
+    /** Each game seat's numbers (points, rebounds, assists, steals, blocks, threes), or null when they can't be trusted. */
+    stats: (number[] | null)[] | null;
+  }): void;
   leave(): void;
 }
 
@@ -138,9 +159,14 @@ export function useParkRoom({
   /** The game this phone has already played, so a finished game doesn't start again by itself. */
   const [played, setPlayed] = useState(-1);
   /** The game just played (the card after it), and what the maker has asked for next. */
-  const [after, setAfter] = useState<{ won: boolean; score: [number, number]; team: string } | null>(
-    null,
-  );
+  const [after, setAfter] = useState<{
+    won: boolean;
+    score: [number, number];
+    team: string;
+    versus: boolean;
+    /** Who played, by member id, with his numbers. */
+    people: { id: string; name: string; mine: boolean; s: number[] }[] | null;
+  } | null>(null);
   const [want, setWant] = useState<"" | "again">("");
 
   const open = useCallback(
@@ -216,7 +242,7 @@ export function useParkRoom({
     if (nextSeed >= 0) setAfter(null);
   }, [nextSeed]);
   const teamAt = PARK_TEAMS.findIndex((t) => t.id === after?.team);
-  const next = after?.won && teamAt >= 0 ? (PARK_TEAMS[teamAt + 1]?.id ?? null) : null;
+  const next = after?.won && !after.versus && teamAt >= 0 ? (PARK_TEAMS[teamAt + 1]?.id ?? null) : null;
   const mineNow = leader ? (want ? "in" : "ask") : st?.members.find((m) => m.id === me.id)?.ready ? "in" : "ask";
   const go =
     st?.go && st.go.seed !== played && (st.go.ids.includes(me.id) || st.go.away?.includes(me.id))
@@ -269,7 +295,28 @@ export function useParkRoom({
     playedOne: played >= 0,
     after: after
       ? {
-          ...after,
+          won: after.won,
+          score: after.score,
+          team: after.team,
+          ...(after.versus ? { versus: true } : {}),
+          ...(after.people
+            ? {
+                people: after.people.map((p) => ({
+                  name: p.name,
+                  you: p.id === me.id,
+                  mine: p.mine,
+                  inNext: st?.members.find((m) => m.id === p.id)?.ready === true,
+                  s: {
+                    pts: p.s[0]!,
+                    reb: p.s[1]!,
+                    ast: p.s[2]!,
+                    stl: p.s[3]!,
+                    blk: p.s[4]!,
+                    tpm: p.s[5]!,
+                  },
+                })),
+              }
+            : {}),
           next,
           mine: mineNow,
           waitingFor:
@@ -329,7 +376,33 @@ export function useParkRoom({
     done: (result) => {
       if (st?.go) setPlayed(st.go.seed);
       setWant("");
-      setAfter(result ? { won: result.won, score: result.score, team: st?.go?.foe ?? "" } : null);
+      const g = st?.go;
+      const myTeam = g?.away?.includes(me.id) ? 1 : 0;
+      setAfter(
+        result && g
+          ? {
+              won: result.won,
+              score: result.score,
+              team: g.foe,
+              versus: !!g.away,
+              people: result.stats
+                ? seatIds.flatMap((id, k) => {
+                    const s = result.stats![k];
+                    return id && s && s.length === 6
+                      ? [
+                          {
+                            id,
+                            name: shown[member(id)] ?? "A player",
+                            mine: (k >= ROOM.seats ? 1 : 0) === myTeam,
+                            s,
+                          },
+                        ]
+                      : [];
+                  })
+                : null,
+            }
+          : null,
+      );
       act((r) => r.again(result?.makerGone === true));
     },
     leave,
