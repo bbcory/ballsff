@@ -145,14 +145,18 @@ export function settle(w: Air) {
       if (who) plan = { t: c.t, who, what: what as Plan["what"], clean: how === "2", other: c.popped ?? null };
     }
   }
+  // (A ball from behind he doesn't snatch behind his ear: he lets it come over him and takes it in front, while nobody else can get at it.)
+  if (plan && (plan.what === "snap" || plan.what === "pick")) plan = inFront(w, plan);
   w.plan = plan ??= pulled(w, first);
   // Two men up for it: he is the higher one, and they keep their distance around it.
-  for (const m of w.men) if (m.lift && !m.leap) m.lift = null;
+  // (A lift from before fades out by his landing, unless he gets a new one.)
+  const lands = (m: Man) => (m.leap ? m.leap.at + m.leap.len : w.t);
+  for (const m of w.men) if (m.lift) m.lift = m.leap && lands(m) > w.t + 0.02 ? { at: w.t, was: lifted(m, w.t), by: 0, t: lands(m), until: lands(m) } : null;
   const at = (tr: Map<string, Trace[]>, id: string, t: number) => tr.get(id)!.find((q) => q.t >= t - 1e-6) ?? tr.get(id)![tr.get(id)!.length - 1] ?? null;
   if (plan) {
     const m = w.men.find((x) => x.id === plan!.who)!, a = at(first, m.id, plan.t);
-    const o = w.men.filter((x) => x.side !== m.side && x.leap?.kind === "jump").map((x) => ({ x, b: at(first, x.id, plan!.t) })).filter(({ b }) => a && b && b.body.up > 0.05 && Math.hypot(b.body.x - a.body.x, b.body.y - a.body.y) < 2)[0];
-    if (m.leap?.kind === "jump" && a && o?.b && a.body.up > 0.05) {
+    const o = w.men.filter((x) => x.side !== m.side && x.leap?.kind === "jump" && lands(x) > plan!.t + 0.04).map((x) => ({ x, b: at(first, x.id, plan!.t) })).filter(({ b }) => a && b && b.body.up > 0.05 && Math.hypot(b.body.x - a.body.x, b.body.y - a.body.y) < 2)[0];
+    if (m.leap?.kind === "jump" && lands(m) > plan.t + 0.04 && a && o?.b && a.body.up > 0.05) {
       const need = Math.max(0, EDGE * m.tall - (a.body.up - o.b.body.up)), most = LIFT * m.tall, up = Math.min(most, need * 0.6), down = Math.min(most, need - up, o.b.body.up * 0.7);
       // (Never so fast that it would be seen as a jerk: decided late, the difference stays smaller.)
       const lift = (x: Man, by: number) => {
@@ -202,6 +206,26 @@ export function settle(w: Air) {
     if (!m.leap) m.had = true;
     m.steer = ends === "short" && !m.leap ? null : [...m.stick];
   });
+}
+/** How far ahead of him he likes to take it (shares of his height), and how much longer he waits for that at most. */
+const FRONT = 0.24;
+const WAITS = 0.16;
+function inFront(w: Air, plan: Plan): Plan {
+  const c = { ...copy(w, "replay"), plan: null, hold: null }, id = plan.who;
+  let best = plan, most = -9;
+  while (c.t < plan.t + WAITS && !c.dead) {
+    stepAir(c);
+    if (c.t < plan.t - 1e-6) continue;
+    const m = c.men.find((x) => x.id === id)!, b = c.ball!, v = Math.hypot(m.vx, m.vy), flat = Math.hypot(b.vx, b.vy), gap = reach({ ...m, spent: 0 }, b, c.t);
+    // Only on his feet or in a jump, running the way it flies; as long as his hands reach it well and nobody of the other side has his there.
+    if (m.leap?.kind === "dive" || v < 1.5 || (b.vx * m.vx + b.vy * m.vy) / (v * flat || 1) < 0.5) break;
+    if (gap === null || gap > snapOf(m) * (m.leap ? 0.6 : 0) || (m.leap && c.t > m.leap.at + m.leap.len - 0.06)) break;
+    if (c.t > plan.t + 1e-6 && c.men.some((o) => o.side !== m.side && (reach(o, b, c.t) ?? 9) <= snapOf(o))) break;
+    const ahead = ((b.x - m.x) * Math.sin(m.dir) + (b.y - m.y) * Math.cos(m.dir)) / m.tall;
+    if (ahead > most) (most = ahead), (best = { ...plan, t: c.t });
+    if (ahead >= FRONT) break;
+  }
+  return best;
 }
 /** A spot as he sees it: ahead of him and to his right, in his heights. */
 const seen = (m: Man, x: Trace, px: number, py: number): [number, number] => {
