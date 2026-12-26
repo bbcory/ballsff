@@ -2751,6 +2751,11 @@ export class Rig {
       return true;
     }
     if (!s) this.lost = false;
+    // (Run into, or having run into somebody: that is the end of the dunk he was in.)
+    if (this.fell && !s && arcadeMoves()) {
+      this.now = null;
+      return this.doing(ath, e, cx, dt);
+    }
     // (Arcade: up again before he had finished the last one, it is a new one. And his own miss back in his hands is a rebound, not the end of a dunk.)
     if (arcadeMoves()) {
       if (s && s !== this.shotOf) this.now = null;
@@ -2933,7 +2938,7 @@ export class Rig {
       }
     }
     // (A finger on another man's ball: he leans in as far as it takes, and is back on his feet a moment later.)
-    const tip = this.bit?.k === "reach" && this.bit.st === "tip" && this.bit.at && this.bit.t < 0.17 && this.ath?.playing?.startsWith("s_") ? this.bit.at : null;
+    const tip = this.bit?.k === "reach" && this.bit.st === "tip" && this.bit.at && this.bit.t < 0.17 && this.ath?.playing?.startsWith("s_") ? (cx.shown ?? this.bit.at) : null;
     if (tip) {
       const [tx, tz] = [tip.x - (this.root.position.x - this.off.x), tip.z - (this.root.position.z - this.off.z)];
       const l = Math.hypot(tx, tz) || 1;
@@ -2977,7 +2982,7 @@ export class Rig {
     const f = this.fell;
     if (f) {
       f.k += dt * 60;
-      if (f.k < f.T && (e.stun > 0 || f.free || f.k < 4) && !e.shot && !cx.has && !(f.free && f.k > 6 && this.going > 7)) {
+      if (f.k < f.T && (e.stun > 0 || f.free || f.k < 4) && !e.shot && (!cx.has || (f.free && f.k < 20)) && !(f.free && f.k > 6 && this.going > 7)) {
         if (on !== f.id) ath.play(f.id, 1, { hold: true, in: 0.07, mirror: f.mirror });
         ath.seek(fallAt(f.marks, f.k, f.T) / (f.n - 1));
         this.wasStun = Math.max(this.wasStun, e.stun);
@@ -3364,6 +3369,9 @@ export class Rig {
     const on = ath.playing ?? "";
     const u = this.actT;
     const want = [0, 0];
+    // (A finger on it: on the ball as it is seen, for as long as that takes, not on where it was.)
+    const tipped = arcadeMoves() && this.bit?.k === "reach" && this.bit.st === "tip" && this.bit.t < 0.13 && cx.shown ? cx.shown : null;
+    if (tipped) this.bit!.at?.copy(tipped);
     if (this.rise && on && e.jump > 0 && !cx.has) {
       // Hand, ball and glass at the moment the game says, and not much before it.
       const { t, hit, res } = this.rise;
@@ -3378,7 +3386,7 @@ export class Rig {
       const k = Math.sin(Math.PI * clamp(u, 0, 1)) * (1 - smooth((far - 1.6) / 2.2)) * (on[0] === "r" ? 0.85 : 0.65);
       const near = this.toLocal(this.seen, _bp1).x > 0 ? 0 : 1;
       for (const i of [0, 1] as const) if (TWO_HANDS.has(on) || i === near) want[i] = k;
-    } else if (on.startsWith("s_") && this.bit?.at && !cx.has) want[this.toLocal(this.bit.at, _bp1).x > 0 ? 0 : 1] = (arcadeMoves() && this.bit.st === "tip" ? 1 - smooth((this.bit.t - 0.13) / 0.15) : Math.sin(Math.PI * clamp(this.bit.t / 0.3, 0, 1)) * 0.85);
+    } else if (on.startsWith("s_") && this.bit?.at && !cx.has) want[this.toLocal(tipped ?? this.bit.at, _bp1).x > 0 ? 0 : 1] = (arcadeMoves() && this.bit.st === "tip" ? 1 - smooth((this.bit.t - 0.13) / 0.15) : Math.sin(Math.PI * clamp(this.bit.t / 0.3, 0, 1)) * 0.85);
     let soon = false;
     let grabs = false;
     if (arcadeMoves() && !cx.has && cx.shown && e.stun <= 0) {
@@ -3406,7 +3414,7 @@ export class Rig {
     // (The floor has just turned round under everybody: he looks where the ball is now, not where it was.)
     if (this.seen.distanceTo(cx.ball) > 14) this.seen.copy(cx.ball);
     // (A finger on it is told as it happens: his hand is there in a blink, or the ball has gone by.)
-    const quick = arcadeMoves() && on.startsWith("s_") && this.bit?.st === "tip" ? 34 : grabs ? 45 : soon ? 22 : 14;
+    const quick = arcadeMoves() && on.startsWith("s_") && this.bit?.st === "tip" ? 50 : grabs ? 45 : soon ? 22 : 14;
     for (const i of [0, 1] as const) {
       this.goK[i] = lerp(this.goK[i]!, want[i]!, 1 - Math.exp(-dt * quick));
       if (this.goK[i]! > 0.03) {
@@ -3414,6 +3422,8 @@ export class Rig {
         // (A hand up at a shot, or a swipe that misses, stops short of it: only what the game says touched it touches it.)
         const miss = arcadeMoves() && (on.startsWith("s_") ? this.bit?.st === "miss" || this.bit?.st === "short" : on.startsWith("g_") && !this.swat && !this.rise);
         if (miss) _bp2.addScaledVector(_bp1.set(this.root.position.x - _bp2.x, 0, this.root.position.z - _bp2.z).normalize(), 0.85);
+        // (His palm on it, not his wrist.)
+        if (tipped) _bp2.add(ath.bones[i ? BI.handn : BI.handp]!.getWorldPosition(_bn)).sub(ath.palm(i, _bp1));
         // (Behind it and under it by most of a foot.)
         if (this.rise?.chase && e.jump > 0) _bp2.addScaledVector(_bp1.set(-this.sin * 0.8, -0.65, -this.cos * 0.8), this.shortBy);
         ath.stretch(i, _bp2, this.goK[i]!);
@@ -3925,7 +3935,7 @@ export class Rig {
     if (!this.ath || !arcadeMoves()) return;
     const f = startFall(how, this.who, n, T, (x * this.cos - z * this.sin) / (Math.hypot(x, z) || 1), this.fellLast);
     this.fellLast = f.own;
-    this.fell = { ...f, free: how === "braced" };
+    this.fell = { ...f, free: how === "braced" || how === "bounced" };
     this.rise = this.lying = null;
     this.bit = null;
     this.dropY = this.root.position.y;
