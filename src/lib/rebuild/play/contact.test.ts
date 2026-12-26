@@ -68,6 +68,24 @@ describe("a ball from behind", () => {
     expect(m.contact!.at3.ahead).toBeGreaterThan(0.12);
   });
 });
+describe("a jump", () => {
+  it("takes the ball at the top of his reach, over his forehead: not behind his head, not at his chest", () => {
+    const high: number[] = [], ahead: number[] = [];
+    let end: unknown = null;
+    run(60, 2, 60, THUMBS.good, 0.5, undefined, (s) => {
+      if (!s.end || s.end === end) return;
+      end = s.end;
+      const c = s.me.contact;
+      if (s.end.kind === "caught" && c?.stance === "jump") high.push(c.at3.high), ahead.push(c.at3.ahead);
+    });
+    const at = (a: number[], p: number) => [...a].sort((x, y) => x - y)[Math.floor(p * a.length)]!;
+    expect(high.length).toBeGreaterThan(20);
+    expect(at(high, 0.5)).toBeGreaterThan(1.08);
+    expect(at(high, 0.5)).toBeLessThan(1.22);
+    expect(at(high, 0.1)).toBeGreaterThan(1);
+    expect(at(ahead, 0.1)).toBeGreaterThan(-0.1);
+  });
+});
 describe("brought at the last moment", () => {
   it("he gets only what a man can go in that time", () => {
     const m = man(), w = newAir([m]);

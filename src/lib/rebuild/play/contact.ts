@@ -156,7 +156,7 @@ export function settle(w: Air, given?: Plan | null) {
   }
   const told0 = w.given && w.men.some((m) => m.id === w.given!.who) ? { ...w.given, t: Math.max(w.given.t, w.t + 1 / 60) } : null;
   if (told0) plan = told0;
-  // (A ball from behind he doesn't snatch behind his ear: he lets it come over him and takes it in front, while nobody else can get at it.)
+  // (A ball from behind he doesn't snatch behind his ear: he lets it come over him and takes it in front, in a jump at the top of his reach, while nobody else can get at it.)
   if (!told0 && plan && (plan.what === "snap" || plan.what === "pick")) plan = inFront(w, plan);
   if (!told0 && plan && flying.has(plan.who) && plan.t > w.men.find((m) => m.id === plan!.who)!.leap!.at + w.men.find((m) => m.id === plan!.who)!.leap!.len) plan = null;
   w.plan = plan ??= w.given === undefined ? pulled(w, first) : null;
@@ -226,20 +226,30 @@ export function settle(w: Air, given?: Plan | null) {
 /** How far ahead of him he likes to take it (shares of his height), and how much longer he waits for that at most. */
 const FRONT = 0.24;
 const WAITS = 0.16;
+/** In a jump: how high over his soles, and how far ahead of him (shares of his height). */
+const TOP = [1.1, 1.22] as const;
+const OVER = [0, 0.25] as const;
 function inFront(w: Air, plan: Plan): Plan {
   const c = { ...copy(w, "replay"), plan: null, hold: null }, id = plan.who;
-  let best = plan, most = -9;
+  let best = plan, most = -9, off = 99;
   while (c.t < plan.t + WAITS && !c.dead) {
     stepAir(c);
     if (c.t < plan.t - 1e-6) continue;
     const m = c.men.find((x) => x.id === id)!, b = c.ball!, v = Math.hypot(m.vx, m.vy), flat = Math.hypot(b.vx, b.vy), gap = reach({ ...m, spent: 0 }, b, c.t);
     // Only on his feet or in a jump, running the way it flies; as long as his hands reach it well and nobody of the other side has his there.
-    if (m.leap?.kind === "dive" || v < 1.5 || (b.vx * m.vx + b.vy * m.vy) / (v * flat || 1) < 0.5) break;
+    if (m.leap?.kind === "dive" || (!m.leap && v < 1.5) || (!m.leap && (b.vx * m.vx + b.vy * m.vy) / (v * flat || 1) < 0.5)) break;
     if (m.leap && c.t > m.leap.at + m.leap.len - 0.06) break;
     if (c.t > plan.t + 1e-6 && c.men.some((o) => o.side !== m.side && (reach(o, b, c.t) ?? 9) <= snapOf(o))) break;
     // (Out of reach for a step as it passes over his head: it comes back into them in front.)
     if (gap === null || gap > snapOf(m) * (m.leap ? 0.6 : 0)) continue;
     const ahead = ((b.x - m.x) * Math.sin(m.dir) + (b.y - m.y) * Math.cos(m.dir)) / m.tall;
+    if (m.leap) {
+      // In a jump at the top of his reach, arms up, as straight over him as may be: that is what a jump is for, and it is seen from behind him.
+      const high = (b.z - m.up) / m.tall, miss = Math.max(0, TOP[0] - high) * 2 + Math.max(0, high - TOP[1]) + Math.max(0, OVER[0] - ahead) * 2.5 + Math.max(0, ahead - OVER[1]);
+      if (miss < off - 1e-3) (off = miss), (best = { ...plan, t: c.t });
+      if (miss <= 0) break;
+      continue;
+    }
     if (ahead > most) (most = ahead), (best = { ...plan, t: c.t });
     if (ahead >= FRONT) break;
   }
@@ -266,7 +276,7 @@ function pulled(w: Air, trace: Map<string, Trace[]>): Plan | null {
       let far = 0.1;
       while (far < most && (at(far) ?? 9) > 0) far += 0.1;
       far = Math.min(far, most);
-      if ((at(far) ?? 9) > snapOf(m) * 0.5 || (best && far >= best.far)) continue;
+      if ((at(far) ?? 9) > snapOf(m) * (m.leap ? 1 : 0.5) || (best && far >= best.far)) continue;
       if (w.men.some((o) => o.side !== m.side && trace.get(o.id)!.some((q) => Math.abs(q.t - x.t) < 0.12 && q.gap <= snapOf(o)))) continue;
       best = { m, x, far, dx: dx / flat, dy: dy / flat };
     }

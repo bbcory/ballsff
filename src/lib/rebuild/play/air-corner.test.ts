@@ -34,6 +34,20 @@ describe("the computer's corner", () => {
 });
 
 describe("the corner in a run of balls", () => {
+  it("a perfect press is the best there is against every one of them", () => {
+    for (const level of [0.1, 0.5, 0.9]) {
+      const [perfect, good] = [THUMBS.perfect, THUMBS.good].map((t) => {
+        let got = 0, ended: unknown = null;
+        run(60, 1, 0, t, level, undefined, (s) => {
+          if (!s.end || s.end === ended) return;
+          ended = s.end;
+          if (!THROWS[s.kind].past && /caught|saved/.test(s.end.kind)) got++;
+        });
+        return got;
+      });
+      expect(perfect, `level ${level}`).toBeGreaterThan(good!);
+    }
+  });
   it("costs a good thumb about what he should at each level: 90, 75, 60 of 100 caught", () => {
     const caught = (level: number) => {
       let n = 0, got = 0, ended: unknown = null;

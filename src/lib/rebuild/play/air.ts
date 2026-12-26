@@ -34,6 +34,8 @@ export const LEAP = {
   quick: 0.18,
   /** The thumb is off the stick: he keeps lying, this long. */
   rests: 1.2,
+  /** So long he may stay up instead, if that is what it takes. */
+  hangs: [0.62, 0.68, 0.74] as const,
   /** Seconds from the top of the jump: perfect, good. */
   perfect: 0.09,
   good: 0.2,
@@ -124,6 +126,10 @@ export interface Man {
   bumped: { hard: 0 | 1 | 2; at: number } | null;
   /** The ball is decided and he is done with it: he doesn't stand in the other one's way any more, he is the one who gives way, to the side. */
   yields?: boolean;
+  /** How much worse his jump may be timed than the receiver's and he still gets a hand on it (seconds). Between two people: he has to be a little better. */
+  edge?: number;
+  /** The computer's man: how good he is when both have a hand at it. */
+  fights?: number;
   /** The computer's defender: mostly he knocks it away. */
   plain?: boolean;
   /** He lies: since when, when he is on his feet again (null: he stays down as long as the thumb is off the stick), after a dive or a knock. He gets up in the time before `up`. */
@@ -285,6 +291,8 @@ export function throwBall(w: Air, from: { x: number; y: number; z: number }, to:
 
 /** The oldest press that still counts from when it was made, in steps. */
 export const LATE = 18;
+/** How high his feet get in a jump on the run, in shares of his height. */
+export const topOf = (m: Man) => LEAP.high[0] + (LEAP.high[1] - LEAP.high[0]) * m.spring;
 /** JUMP or DIVE. A jump goes the way he was going. A dive goes where the thumb points, a good deal faster, and DIVE pressed in a jump lays him out from there. */
 export function leap(w: Air, m: Man, kind: LeapKind, /** Steps ago (online: a press that was on its way; at most LATE). He is then where he would be by now. */ ago = 0): boolean {
   const out = kind === "dive" && m.leap?.kind === "jump" && !m.told && w.t - m.leap.at > 0.08;
@@ -324,6 +332,13 @@ export function leap(w: Air, m: Man, kind: LeapKind, /** Steps ago (online: a pr
     [m.x, m.y] = [clamp(m.x + (m.vx - was[0]) * late, w.left + 0.4, w.right - 0.4), clamp(m.y + (m.vy - was[1]) * late, w.near + 0.4, w.far - 0.4)];
     m.up = feetAt(l, w.t - l.at);
   }
+  // Pressed early: he hangs a little longer if that gets him to it. (Not the computer's man.)
+  if (kind === "jump" && w.ball && !m.plain && (meeting(w, m)?.gap ?? 9) > snapOf(m) * 0.6)
+    for (const len of LEAP.hangs) {
+      l.len = len;
+      if ((meeting(w, m)?.gap ?? 9) <= snapOf(m) * 0.6) break;
+      l.len = LEAP.jump.len;
+    }
   l.meets = meeting(w, m);
   w.events.push(`up:${m.id}:${kind}`);
   return true;
@@ -492,7 +507,7 @@ export function legs(w: Air, m: Man, dt: number) {
   const s = w.t - l.at;
   m.up = clamp(Math.max(0, feetAt(l, s) + lifted(m, w.t)), m.up - FASTEST * dt, m.up + FASTEST * dt);
   // His try is over: past the time his hands are any good, and nothing.
-  if (!m.told && s > (l.kind === "dive" ? l.len - 0.06 : LEAP.jump.len - 0.08) && w.held !== m.id) (m.told = true), w.events.push(`hands:${m.id}:nothing`);
+  if (!m.told && s > (l.kind === "dive" ? l.len - 0.06 : l.len - 0.08) && w.held !== m.id) (m.told = true), w.events.push(`hands:${m.id}:nothing`);
   // (Down when he is down: a picture later if that would be a drop no body makes.)
   if (s < l.len || m.up > FASTEST * dt) return;
   // (Said at the contact, and kept.)
@@ -577,13 +592,15 @@ function hands(w: Air) {
   // also when the ball passes the defender first. Beaten to it by better timing, he has it knocked away, never picked.
   const over = w.men.find((m) => m.side === "o" && m.leap?.kind === "jump" && m.leap.meets && m.leap.meets.gap <= snapOf(m) && timing(m.leap, m.leap.meets.t - m.leap.at) === 2 && w.t <= m.leap.meets.t + 0.05);
   const off = (m: Man, t: number) => (m.leap?.kind === "jump" ? Math.abs(t - m.leap.at - LEAP.jump.peak) : 9);
-  if (over) for (const t of tries) if (t.m.side === "d" && off(t.m, w.t) > off(over, over.leap!.meets!.t) - 0.02) t.took = t.close = false;
+  if (over) for (const t of tries) if (t.m.side === "d" && off(t.m, w.t) > off(over, over.leap!.meets!.t) + (t.m.edge ?? -0.02)) t.took = t.close = false;
   const took = tries.filter((t) => t.took);
   if (took.length) {
-    const worth = (t: Try) => t.time * 0.5 + (t.m.up / t.m.tall) * 0.9 - (t.gap / t.m.tall) * 1.1 + t.m.hands * 0.2 + (t.m.leap ? 0 : -0.35);
+    const worth = (t: Try) => t.time * 0.5 + (t.m.up / t.m.tall) * 0.9 - (t.gap / t.m.tall) * 1.1 + t.m.hands * 0.2 + (t.m.leap ? 0 : -0.35) + (t.m.fights ?? 0);
     took.sort((p, q) => worth(q) - worth(p));
     const best = took[0]!, foe = tries.filter((t) => t.m.side !== best.m.side && (t.took || t.gap <= t.snap)).sort((p, q) => worth(q) - worth(p))[0];
     const lead = foe ? worth(best) - worth(foe) : 9;
+    // The computer's corner has a hand at it too, and the better claim: he gets it away before it is in.
+    if (foe?.m.plain && foe.m.leap && lead < 0) return away(w, foe.m);
     // Two pairs of hands on it at once and nobody clearly better: up it goes again.
     // (Once. The second time the better of the two has it, however little better.)
     if (lead < 0.16 && !b.shared && !(over && best.m === over)) return (b.shared = true), pop(w, best.m, "bobble", foe?.m);

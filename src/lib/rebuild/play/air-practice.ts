@@ -7,7 +7,7 @@
  * a corner there are three who take turns: the one who was beaten stays behind, another has gone ahead and is waiting. (He covers: still one ball at a time.)
  */
 import type { Rng } from "@/lib/games/rng";
-import { ballIn, fallsTo, leap, legs, newAir, LEAP, newMan, press, stepAir, throwBall, type Air, type LeapKind, type Man } from "./air";
+import { ballIn, fallsTo, leap, legs, newAir, LEAP, newMan, press, stepAir, topOf, throwBall, type Air, type LeapKind, type Man } from "./air";
 import { parkField } from "@/lib/park/field";
 import { FIELD_W, type Play } from "./design";
 import { PlaySim, type Ent, type PlayOptions } from "./sim";
@@ -18,11 +18,11 @@ export type Throw = "deep" | "fade" | "shoulder" | "short" | "low" | "chest" | "
  * Seconds in the air; how much of his own running he is led by; how high it is meant to be met, in shares of his height; yards to the side (to the sideline).
  * `past`: placed by how far HE can get: this many yards past where he is at a full run, `turn` radians to the outside. Only a dive gets there.
  */
-export const THROWS: Record<Throw, { air: number; lead: number; high: number; out: number; name: string; past?: number; turn?: number }> = {
-  deep: { air: 2.5, lead: 1, high: 1.35, out: 0, name: "Deep" },
-  fade: { air: 2.2, lead: 0.92, high: 1.5, out: 1.6, name: "Fade" },
+export const THROWS: Record<Throw, { air: number; lead: number; high: number; out: number; name: string; past?: number; turn?: number; jump?: boolean }> = {
+  deep: { air: 2.5, lead: 1, high: 1.35, out: 0, name: "Deep", jump: true },
+  fade: { air: 2.2, lead: 0.92, high: 1.5, out: 1.6, name: "Fade", jump: true },
   shoulder: { air: 2.65, lead: 1.03, high: 0.8, out: 0.4, name: "Over the shoulder" },
-  short: { air: 1.55, lead: 0.5, high: 1.3, out: 0, name: "Short" },
+  short: { air: 1.55, lead: 0.5, high: 1.3, out: 0, name: "Short", jump: true },
   low: { air: 1.3, lead: 1.12, high: 0.22, out: 0.6, name: "Low" },
   chest: { air: 1.05, lead: 0.96, high: 0.68, out: 0, name: "On his numbers" },
   over: { air: 2.3, lead: 1, high: 0.42, out: 0, name: "Overthrown", past: 4.1 },
@@ -157,6 +157,7 @@ export class AirPractice extends PlaySim {
 
   /** How this ball's corner is at it today. */
   private moods(rng: Rng) {
+    for (const c of this.corners) if (c.plain) (c.edge = COVER.edge[0] + (COVER.edge[1] - COVER.edge[0]) * this.level), (c.hands = COVER.hands[0] + (COVER.hands[1] - COVER.hands[0]) * this.level), (c.fights = COVER.fights[0] + (COVER.fights[1] - COVER.fights[0]) * this.level);
     this.err = rng.normal() * (0.2 - this.level * 0.13) + (rng.next() < 0.3 * (1 - this.level) ? 0.14 : 0);
     this.react = 0.45 - this.level * 0.2;
   }
@@ -348,7 +349,7 @@ export class AirPractice extends PlaySim {
       x: Math.max(this.room.left + 2.2, Math.min(this.room.right - 2.2, k.past ? m.x + Math.sin(way) * far : m.x + vx * k.air * k.lead + out * k.out)),
       y: Math.max(w.near + 1.5, Math.min(this.room.far - 1.5, k.past ? m.y + Math.cos(way) * far : m.y + vy * k.air * k.lead)),
       // (With a corner on him one over the shoulder is put up where only a jump gets it.)
-      z: m.tall * (this.cb && this.kind === "shoulder" ? 1.05 : k.high),
+      z: m.tall * (k.jump ? topOf(m) + COVER.reach : this.cb && this.kind === "shoulder" ? 1.05 : k.high),
     };
     this.gone = this.t;
     throwBall(w, { x: this.qb.x + 0.3, y: this.qb.y + 0.4 * this.way, z: TALL * 0.95 }, to, k.air);
@@ -459,7 +460,7 @@ const faces = (dir: number, to: number, dt: number) => {
 };
 /** The computer's corner, from the worst to the best: how far above the place it is thrown to he goes to get it (shares of his height; `most`: how high he gets at all), yards to his own side of the ball, how near his man is when he turns to run,
  *  how much of the man's running he reads ahead, yards he stays on top of him. */
-export const COVER = { /** So far off he stands and waits; the passer waits until he is no farther ahead than this. */ stands: 7, throws: 4.2, high: [-0.08, 0.23] as [number, number], most: 1.62, aside: 0.4, turns: [3.8, 4.5] as [number, number], read: [0.8, 1] as [number, number], over: [1, 2] as [number, number] };
+export const COVER = { /** How much worse his jump may be timed than the man's (seconds). */ edge: [-0.02, 0] as [number, number], /** How good he is when both have a hand at it. */ fights: [-0.3, 0.3] as [number, number], /** How far past his fingertips he still gets at it (0 to 1, as everybody's hands). */ hands: [0.35, 2.2] as [number, number], /** `jump`: thrown so that it passes this far above the feet of the man it is for as he is at his top, falling: his full reach. */ reach: 1.13, /** So far off he stands and waits; the passer waits until he is no farther ahead than this. */ stands: 7, throws: 4.2, high: [0, 0.15] as [number, number], most: 1.72, aside: 0.4, turns: [3.8, 4.5] as [number, number], read: [0.8, 1] as [number, number], over: [1, 2] as [number, number] };
 const toward = (m: Man, x: number, y: number, k = 1): [number, number] => {
   const dx = x - m.x, dy = y - m.y, d = Math.hypot(dx, dy);
   return d < 0.2 ? [0, 0] : [(dx / d) * k * Math.min(1, d / 1.2), (dy / d) * k * Math.min(1, d / 1.2)];
