@@ -21,11 +21,15 @@ export function bringDown(from: number, last: string | undefined, n = 0, over = 
 }
 
 /** In the end zone: big ones, on the spot; the camera comes round to his front, the ball in his arm. Everybody has his own and keeps it. */
-export const DANCES = ["clArms", "clLeap", "clRound", "clFlex", "clRoar", "clSky"] as const;
+export const DANCES = ["clArms", "clThrice", "clRound", "clFlex", "clRoar", "clSky"] as const;
 export const danceOf = (seed: number): string => DANCES[Math.abs(Math.trunc(seed)) % DANCES.length]!;
 /** Nobody does it for longer than this (seconds). */
 export const DANCE = 1.45;
 /** Brought down: he and his man lie there until so long after it (seconds). The fall takes about 0.8, and the next ball may come after 1.4. */
 export const LIES = 0.85;
+/** The corner lets the man get up first (seconds more): both at once would stand chest to chest. */
+export const AFTER_HIM = 0.4;
+/** A lunge that got nothing, and the run is over: he slides on and stays down so long. */
+export const SLIDES = 1;
 /** Over the line with the corner this near (yards): he has him (the rules' own RUNS.grab, and a little). */
 export const GOT_HIM = 1.2;
