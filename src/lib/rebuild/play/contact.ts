@@ -231,8 +231,10 @@ function inFront(w: Air, plan: Plan): Plan {
     const m = c.men.find((x) => x.id === id)!, b = c.ball!, v = Math.hypot(m.vx, m.vy), flat = Math.hypot(b.vx, b.vy), gap = reach({ ...m, spent: 0 }, b, c.t);
     // Only on his feet or in a jump, running the way it flies; as long as his hands reach it well and nobody of the other side has his there.
     if (m.leap?.kind === "dive" || v < 1.5 || (b.vx * m.vx + b.vy * m.vy) / (v * flat || 1) < 0.5) break;
-    if (gap === null || gap > snapOf(m) * (m.leap ? 0.6 : 0) || (m.leap && c.t > m.leap.at + m.leap.len - 0.06)) break;
+    if (m.leap && c.t > m.leap.at + m.leap.len - 0.06) break;
     if (c.t > plan.t + 1e-6 && c.men.some((o) => o.side !== m.side && (reach(o, b, c.t) ?? 9) <= snapOf(o))) break;
+    // (Out of reach for a step as it passes over his head: it comes back into them in front.)
+    if (gap === null || gap > snapOf(m) * (m.leap ? 0.6 : 0)) continue;
     const ahead = ((b.x - m.x) * Math.sin(m.dir) + (b.y - m.y) * Math.cos(m.dir)) / m.tall;
     if (ahead > most) (most = ahead), (best = { ...plan, t: c.t });
     if (ahead >= FRONT) break;
