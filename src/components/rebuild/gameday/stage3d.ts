@@ -3757,14 +3757,14 @@ export class Stage {
     // (Caught out, or there already, he is square to him: which way he fell for it has to be seen from behind the receiver.)
     const caught = /^cb(Bite|Trip|Sit)$/.test(r.doing);
     const [me, foe] = [sim.byId.get(oo.me), sim.byId.get(oo.foe)];
-    if (!caught && me && foe && me.y - foe.y > 0.8 && foe.vy > 4) {
-      // Behind him: he runs flat out after him, one arm out.
+    if (!caught && me && foe && me.y - foe.y > 0.8 && foe.vy > 4 && Math.hypot(me.x - foe.x, me.y - foe.y) > CLOSE) {
+      // Behind him: he runs flat out after him, one arm out. (Near him again it is his hips that count: chest to that side, his legs run on.)
       r.watch = Math.atan2(foe.vx, foe.vy);
       if (!r.doing && this.chased !== sim) (this.chased = sim), r.show("cbBeat", { top: true, in: 0.14, out: 0.3 });
       return false;
     }
     r.watch = oo.hips && !caught ? oo.hips * OPENED : Math.PI;
-    if (oo.hips && !r.doing) r.show("cbTurn", { flip: oo.hips < 0, top: true, in: 0.12, out: 0.2, hold: true });
+    if (oo.hips && (!r.doing || r.doing === "cbBeat")) r.show("cbTurn", { flip: oo.hips < 0, top: true, in: 0.12, out: 0.2, hold: true });
     return false;
   }
   private chased: PlaySim | null = null;
