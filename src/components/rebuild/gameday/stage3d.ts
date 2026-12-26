@@ -2171,7 +2171,7 @@ class Sparks {
 // ---------------------------------------------------------------- the stage
 
 /** What free football is played with. */
-const AIR_PACKS = AIRPACKS as const;
+const AIR_PACKS = ["nfl-air", "nfl-catches"] as const;
 export class Stage {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();

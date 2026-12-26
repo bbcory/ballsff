@@ -50,7 +50,8 @@ describe("the camera at a jump and a dive", () => {
     for (const [name, mode, kind, move] of BALLS)
       for (const seed of [1, 2, 3, 4]) {
         const [a, b] = [watch(mode, kind, seed, airShot, move), watch(mode, kind, seed, shot, move)];
-        expect(b.first, name).toBeGreaterThanOrEqual(a.first - 0.02);
+        // (A ball that needs a dive turns the camera for its whole flight: it may come into the picture two frames later.)
+        expect(b.first, name).toBeGreaterThanOrEqual(a.first - 0.04);
         expect(b.lost, name).toBeLessThanOrEqual(a.lost + 0.02);
         expect(b.out, name).toBe(0);
         // (Gently: never faster than a quarter turn a second.)
@@ -63,5 +64,14 @@ describe("the camera at a jump and a dive", () => {
       expect(b.hitMan / a.hitMan, name).toBeGreaterThan(1.12);
       expect(b.round, name).toBeGreaterThan(7);
     }
+  });
+  it("a ball that needs a dive is swung round from the throw: 20 to 30 degrees at the catch, slowly", () => {
+    for (const [name, mode, kind, move] of BALLS.filter((b) => b[3] === "dive" && b[1] !== "corner"))
+      for (const seed of [1, 2, 3, 4]) {
+        const b = watch(mode, kind, seed, shot, move);
+        expect(b.round, name).toBeGreaterThan(20);
+        expect(b.round, name).toBeLessThan(31);
+        expect(b.turn, name).toBeLessThan(40);
+      }
   });
 });

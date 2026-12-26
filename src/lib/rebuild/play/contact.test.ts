@@ -50,9 +50,30 @@ describe("the contact", () => {
     while (!m.contact) stepAir(w);
     const had = m.brought, [x, y] = [m.x, m.y], [dx, dy] = bring(w, m, 2, 0);
     expect(Math.hypot(dx, dy)).toBeCloseTo(BRING - had, 5);
+    // (Asked again, at the last moment too: nothing more, and no jerk.)
+    expect(Math.hypot(...bring(w, m, 1, 0))).toBeCloseTo(0, 5);
     while (!w.held && !w.dead) stepAir(w);
     expect(w.held).toBe("a");
     expect(Math.hypot(m.x - x, m.y - y)).toBeLessThan(BRING + 0.05);
+  });
+});
+describe("a ball from behind", () => {
+  it("is taken in front of him, not behind his ear", () => {
+    const m = man(), w = newAir([m]);
+    [m.vy, m.stick] = [m.top * 0.9, [0, 0.9]];
+    throwBall(w, { x: 20, y: -16, z: 3 }, { x: 20, y: m.top * 0.9 * 2 + 0.6, z: 2.3 }, 2);
+    while (!w.held && !w.dead) stepAir(w);
+    expect(w.held).toBe("a");
+    expect(m.contact!.way).toBe("away");
+    expect(m.contact!.at3.ahead).toBeGreaterThan(0.12);
+  });
+});
+describe("brought at the last moment", () => {
+  it("he gets only what a man can go in that time", () => {
+    const m = man(), w = newAir([m]);
+    throwBall(w, { x: 20, y: -20, z: 3 }, { x: 20, y: 0.4, z: 2 }, 1.2);
+    while (!m.contact || m.contact.t - w.t > 0.05) stepAir(w);
+    expect(Math.hypot(...bring(w, m, 0.6, 0))).toBeLessThan(0.21);
   });
 });
 describe("the feel", () => {

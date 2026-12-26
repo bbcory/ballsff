@@ -16,7 +16,7 @@
  *  - After a bobble the ball is a new ball: a new contact follows for whoever can get it.
  *
  * WHAT THE DRAWING MAY ASK: `bring(world, man, dx, dy)`: move the MAN himself (so shadow, camera and the other man agree with the picture) so that his feet are this much
- * farther at `t`. At most BRING yards in all, spread over the time that is left. Never more, never after `t`.
+ * farther at `t`. At most BRING yards in all and PULLS yards a second, spread over the time that is left; it works for both men of a pair. Never more, never after `t`.
  */
 
 import { BODY, lifted, reach, snapOf, stepAir, type Air, type Man } from "./air";
@@ -145,14 +145,18 @@ export function settle(w: Air) {
       if (who) plan = { t: c.t, who, what: what as Plan["what"], clean: how === "2", other: c.popped ?? null };
     }
   }
+  // (A ball from behind he doesn't snatch behind his ear: he lets it come over him and takes it in front, while nobody else can get at it.)
+  if (plan && (plan.what === "snap" || plan.what === "pick")) plan = inFront(w, plan);
   w.plan = plan ??= pulled(w, first);
   // Two men up for it: he is the higher one, and they keep their distance around it.
-  for (const m of w.men) if (m.lift && !m.leap) m.lift = null;
+  // (A lift from before fades out by his landing, unless he gets a new one.)
+  const lands = (m: Man) => (m.leap ? m.leap.at + m.leap.len : w.t);
+  for (const m of w.men) if (m.lift) m.lift = m.leap && lands(m) > w.t + 0.02 ? { at: w.t, was: lifted(m, w.t), by: 0, t: lands(m), until: lands(m) } : null;
   const at = (tr: Map<string, Trace[]>, id: string, t: number) => tr.get(id)!.find((q) => q.t >= t - 1e-6) ?? tr.get(id)![tr.get(id)!.length - 1] ?? null;
   if (plan) {
     const m = w.men.find((x) => x.id === plan!.who)!, a = at(first, m.id, plan.t);
-    const o = w.men.filter((x) => x.side !== m.side && x.leap?.kind === "jump").map((x) => ({ x, b: at(first, x.id, plan!.t) })).filter(({ b }) => a && b && b.body.up > 0.05 && Math.hypot(b.body.x - a.body.x, b.body.y - a.body.y) < 2)[0];
-    if (m.leap?.kind === "jump" && a && o?.b && a.body.up > 0.05) {
+    const o = w.men.filter((x) => x.side !== m.side && x.leap?.kind === "jump" && lands(x) > plan!.t + 0.04).map((x) => ({ x, b: at(first, x.id, plan!.t) })).filter(({ b }) => a && b && b.body.up > 0.05 && Math.hypot(b.body.x - a.body.x, b.body.y - a.body.y) < 2)[0];
+    if (m.leap?.kind === "jump" && lands(m) > plan.t + 0.04 && a && o?.b && a.body.up > 0.05) {
       const need = Math.max(0, EDGE * m.tall - (a.body.up - o.b.body.up)), most = LIFT * m.tall, up = Math.min(most, need * 0.6), down = Math.min(most, need - up, o.b.body.up * 0.7);
       // (Never so fast that it would be seen as a jerk: decided late, the difference stays smaller.)
       const lift = (x: Man, by: number) => {
@@ -203,6 +207,26 @@ export function settle(w: Air) {
     m.steer = ends === "short" && !m.leap ? null : [...m.stick];
   });
 }
+/** How far ahead of him he likes to take it (shares of his height), and how much longer he waits for that at most. */
+const FRONT = 0.24;
+const WAITS = 0.16;
+function inFront(w: Air, plan: Plan): Plan {
+  const c = { ...copy(w, "replay"), plan: null, hold: null }, id = plan.who;
+  let best = plan, most = -9;
+  while (c.t < plan.t + WAITS && !c.dead) {
+    stepAir(c);
+    if (c.t < plan.t - 1e-6) continue;
+    const m = c.men.find((x) => x.id === id)!, b = c.ball!, v = Math.hypot(m.vx, m.vy), flat = Math.hypot(b.vx, b.vy), gap = reach({ ...m, spent: 0 }, b, c.t);
+    // Only on his feet or in a jump, running the way it flies; as long as his hands reach it well and nobody of the other side has his there.
+    if (m.leap?.kind === "dive" || v < 1.5 || (b.vx * m.vx + b.vy * m.vy) / (v * flat || 1) < 0.5) break;
+    if (gap === null || gap > snapOf(m) * (m.leap ? 0.6 : 0) || (m.leap && c.t > m.leap.at + m.leap.len - 0.06)) break;
+    if (c.t > plan.t + 1e-6 && c.men.some((o) => o.side !== m.side && (reach(o, b, c.t) ?? 9) <= snapOf(o))) break;
+    const ahead = ((b.x - m.x) * Math.sin(m.dir) + (b.y - m.y) * Math.cos(m.dir)) / m.tall;
+    if (ahead > most) (most = ahead), (best = { ...plan, t: c.t });
+    if (ahead >= FRONT) break;
+  }
+  return best;
+}
 /** A spot as he sees it: ahead of him and to his right, in his heights. */
 const seen = (m: Man, x: Trace, px: number, py: number): [number, number] => {
   const [dx, dy, fx, fy] = [px - x.body.x, py - x.body.y, Math.sin(x.body.dir), Math.cos(x.body.dir)];
@@ -243,7 +267,9 @@ const slide = (w: Air, m: Man, dx: number, dy: number, t: number) => {
 export function bring(w: Air, m: Man, dx: number, dy: number): [number, number] {
   const c = m.contact, time = c ? c.t - w.t : 0, far = Math.hypot(dx, dy);
   if (!c || time < 1 / 60 || far < 0.01) return [0, 0];
-  const k = Math.min(1, Math.max(0, BRING - m.brought) / far), had = m.slide && m.slide.until > w.t ? m.slide : { vx: 0, vy: 0 };
+  // (No faster than PULLS in all: asked for at the last moment he gets less of it, never a jerk.)
+  const had = m.slide && m.slide.until > w.t ? m.slide : { vx: 0, vy: 0 }, spare = Math.max(0, PULLS - Math.hypot(had.vx, had.vy)) * time;
+  const k = Math.min(1, Math.max(0, BRING - m.brought) / far, spare / far);
   m.slide = { vx: had.vx + (dx * k) / time, vy: had.vy + (dy * k) / time, until: c.t };
   m.brought += far * k;
   return [dx * k, dy * k];

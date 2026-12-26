@@ -14,7 +14,7 @@ import { useJumpPrefs } from "./prefs";
 import { crowdBed, setGameSound, unlockGameSound } from "./sound";
 import type { Kit } from "./draw";
 import { GameScreen, isPaused, localDelta, localXY } from "./sideways";
-import { AirCam, Looking } from "./air-shot";
+import { AirCam } from "./air-shot";
 import type { Stage } from "./stage3d";
 
 const SAYS: Record<AirEnd["kind"], string> = { caught: "Caught", saved: "Juggled it, got it", picked: "Picked off", knocked: "Knocked away", dropped: "Dropped", missed: "Incomplete" };
@@ -43,18 +43,20 @@ function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w: number
     dot(b.x, b.y, 0.3, "rgba(255,212,71,0.95)");
   }
   if (!s.free.dead && !b.loose) {
-    // (Behind the camera, when he looks back at the ball: no ring then, everything else stays.)
-    const ring = Array.from({ length: 33 }, (_, a) => st.project(b.aim.x + Math.cos((a / 16) * Math.PI) * 1.15, b.aim.y + Math.sin((a / 16) * Math.PI) * 1.15, 0.03));
-    if (ring.every((p) => p[3])) {
-      c.beginPath();
-      ring.forEach((p, a) => (a ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])));
-      c.lineWidth = 7;
-      c.strokeStyle = "rgba(6,10,22,0.55)";
-      c.stroke();
-      c.lineWidth = 3.5;
-      c.strokeStyle = "#ffffff";
-      c.stroke();
+    c.beginPath();
+    let open = false;
+    for (let a = 0; a <= 32; a++) {
+      const p = st.project(b.aim.x + Math.cos((a / 16) * Math.PI) * 1.15, b.aim.y + Math.sin((a / 16) * Math.PI) * 1.15, 0.03);
+      if (!p[3]) return;
+      open ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]);
+      open = true;
     }
+    c.lineWidth = 7;
+    c.strokeStyle = "rgba(6,10,22,0.55)";
+    c.stroke();
+    c.lineWidth = 3.5;
+    c.strokeStyle = "#ffffff";
+    c.stroke();
   }
   const at = st.ballAt();
   const inside = at[3] && at[1] > 0 && at[1] < h && at[0] > 0 && at[0] < w;
@@ -126,9 +128,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   const [{ sound }] = useJumpPrefs();
   useEffect(() => setGameSound(sound), [sound]);
   useEffect(() => () => crowdBed(false), []);
-  const [eye] = useState(() => new Looking());
-  const jumpBtn = useRef<HTMLButtonElement | null>(null), diveBtn = useRef<HTMLButtonElement | null>(null), look = useRef<number | null>(null);
-  const [cam] = useState(() => new AirCam());
+  const [eye] = useState(() => new AirCam());
   /** A new world: the picture starts sharp. */
   const cut = useRef(true);
   /** The field has been drawn: until then a plain cover, never its first unfinished pictures. */
@@ -219,9 +219,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         if (s.end && (s.mode === "corner" ? s.t - s.endAt > 0.8 && s.me.down <= 0 : s.ready)) (tail = []), next();
       }
       const now2 = sim.current!;
-      // (LOOK has its own camera, as long as it is on or on its way back.)
-      const seen = eye.shot(now2, held ? 0 : dt);
-      stage.aim(eye.k > 0 ? seen : cam.shot(now2, held ? 0 : dt, cut.current), dt, cut.current);
+      stage.aim(eye.shot(now2, held ? 0 : dt, cut.current), dt, cut.current);
       cut.current = false;
       stage.frame(now2, props.current.kit, { clock, shake: 0, toGo: 0, side: now2.mode === "corner" ? "d" : "o", me: now2.me.id, plain: true }, dt);
       // (Pictures without the field or without him don't count. `up`: a stage that builds its paints beside the picture says when it is through.)
@@ -244,12 +242,10 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     const down = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
       if ("wasd".includes(k)) keys.current.add(k);
-      if (k === "e") eye.held = true;
       if (!e.repeat && k === " ") sim.current?.press("jump");
       if (!e.repeat && k === "shift") sim.current?.press("dive");
     };
     const upKey = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() === "e") eye.held = false;
       keys.current.delete(e.key.toLowerCase());
       if (!keys.current.size && !thumb.current) sim.current?.thumb(0, 0);
     };
@@ -263,7 +259,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       window.removeEventListener("keyup", upKey);
       back?.();
     };
-  }, [next, ears, eye, cam]);
+  }, [next, ears, eye]);
 
   /** The thumb, as it is on the picture: to the right, and up. */
   const turned = (s: AirPractice, x: number, y: number) => s.thumb(x, -y);
@@ -289,21 +285,6 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   const go = (kind: "jump" | "dive") => (e: React.PointerEvent) => {
     e.stopPropagation();
     if (sim.current?.press(kind)) haptic("medium");
-  };
-  /** The thumb slides from LOOK onto JUMP or DIVE: that is the press, once. */
-  const slide = (e: React.PointerEvent) => {
-    if (look.current !== e.pointerId) return;
-    const on = (el: HTMLElement | null) => ((r) => !!r && e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom)(el?.getBoundingClientRect());
-    const kind = on(jumpBtn.current) ? "jump" : on(diveBtn.current) ? "dive" : null;
-    if (!kind) return;
-    look.current = null;
-    [eye.held, eye.stay] = [false, true];
-    if (sim.current?.press(kind)) haptic("medium");
-  };
-  const lookUp = (e: React.PointerEvent) => {
-    if (look.current !== e.pointerId) return;
-    look.current = null;
-    eye.held = false;
   };
   return (
     <GameScreen className="flex select-none flex-col bg-background">
@@ -362,28 +343,10 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         <div className="pointer-events-none absolute bottom-6 left-6 h-[116px] w-[116px] rounded-full border-2 border-foreground/30 bg-background/40">
           <div className="absolute left-1/2 top-1/2 h-[52px] w-[52px] rounded-full bg-foreground/85" style={{ transform: `translate(calc(-50% + ${knob[0]}px), calc(-50% + ${knob[1]}px))` }} />
         </div>
-        {mode !== "corner" && (
-          <button
-            type="button"
-            aria-label="Look at the ball"
-            onPointerDown={(e) => {
-              e.stopPropagation();
-              e.currentTarget.setPointerCapture(e.pointerId);
-              look.current = e.pointerId;
-              eye.held = true;
-            }}
-            onPointerMove={slide}
-            onPointerUp={lookUp}
-            onPointerCancel={lookUp}
-            className="absolute bottom-[152px] right-11 h-[76px] w-[76px] rounded-full border-2 border-foreground/40 bg-background/70 font-display text-lg text-foreground active:scale-95"
-          >
-            LOOK
-          </button>
-        )}
-        <button ref={diveBtn} type="button" aria-label="Dive" onPointerDown={go("dive")} className="absolute bottom-6 right-[150px] h-[76px] w-[76px] rounded-full border-2 border-foreground/40 bg-background/70 font-display text-lg text-foreground active:scale-95">
+        <button type="button" aria-label="Dive" onPointerDown={go("dive")} className="absolute bottom-6 right-[150px] h-[76px] w-[76px] rounded-full border-2 border-foreground/40 bg-background/70 font-display text-lg text-foreground active:scale-95">
           DIVE
         </button>
-        <button ref={jumpBtn} type="button" aria-label="Jump" onPointerDown={go("jump")} className="absolute bottom-6 right-6 h-[116px] w-[116px] rounded-full bg-primary font-display text-3xl text-primary-foreground active:scale-95">
+        <button type="button" aria-label="Jump" onPointerDown={go("jump")} className="absolute bottom-6 right-6 h-[116px] w-[116px] rounded-full bg-primary font-display text-3xl text-primary-foreground active:scale-95">
           JUMP
         </button>
       </div>

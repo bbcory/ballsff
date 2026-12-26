@@ -473,7 +473,8 @@ export function legs(w: Air, m: Man, dt: number) {
   m.up = clamp(Math.max(0, feetAt(l, s) + lifted(m, w.t)), m.up - FASTEST * dt, m.up + FASTEST * dt);
   // His try is over: past the time his hands are any good, and nothing.
   if (!m.told && s > (l.kind === "dive" ? l.len - 0.06 : LEAP.jump.len - 0.08) && w.held !== m.id) (m.told = true), w.events.push(`hands:${m.id}:nothing`);
-  if (s < l.len) return;
+  // (Down when he is down: a picture later if that would be a drop no body makes.)
+  if (s < l.len || m.up > FASTEST * dt) return;
   // (Said at the contact, and kept.)
   const said = m.contact && m.contact.press === l.at && w.t >= m.contact.t ? m.contact.after : null;
   const how = said === "stumble" ? "stumble" : said === "feet" ? "clean" : l.kind === "dive" || m.bumped?.hard === 2 ? "fall" : m.bumped?.hard === 1 ? "stumble" : "clean";
