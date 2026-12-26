@@ -28,6 +28,11 @@ export interface Things {
   toggle?: Item & { off: Partial<Outfit> };
   /** Little flat pieces, in the colors of this. Two rows that go on sideways, or six in a row for the big drawings. */
   cloth?: "top" | "low" | "hat" | "shoe" | "print";
+  /** How many rows of those before they go on sideways (two). */
+  rows?: number;
+  /** Which side of him they are for: said in front of them, and he turns there when one is picked. */
+  side?: string;
+  turn?: number;
   /** Told by their pictures alone. */
   quiet?: boolean;
   /** Where their pictures are taken from. */
@@ -39,7 +44,7 @@ export interface Colors {
   of: ColorField;
   when?: (o: Outfit) => boolean;
 }
-export type KindId = "fits" | "tops" | "pants" | "shoes" | "hats" | "front" | "back" | "face" | "chains" | "arms" | "bags";
+export type KindId = "fits" | "tops" | "pants" | "shoes" | "hats" | "prints" | "face" | "chains" | "arms" | "bags";
 export interface Kind {
   id: KindId;
   label: string;
@@ -90,7 +95,7 @@ export const KINDS: readonly Kind[] = [
     id: "shoes", label: "Shoes", part: "shoes", turn: 0.75,
     things: [
       { what: "Shoes", row: 6, part: "feet", items: [{ label: "Classic", put: { shoes: "plain" } }, { label: "Runner", put: { shoes: "runner" } }, { label: "Low", put: { shoes: "court" } }, { label: "High-top", put: { shoes: "hightop" } }, { label: "Boots", put: { shoes: "boots" } }, { label: "Slides", put: { shoes: "slides" } }] },
-      { what: "Colors that go together", row: 6, swipe: true, quiet: true, part: "feet", items: SHOE_WAYS.map(({ name, ...put }) => ({ label: name, put })) },
+      { what: "Colors that go together", side: "Colors", row: 6, swipe: true, quiet: true, part: "feet", items: SHOE_WAYS.map(({ name, ...put }) => ({ label: name, put })) },
       { what: "Pattern", row: 7, cloth: "shoe", part: "feet", when: (o) => (o.shoes ?? "plain") !== "plain", items: every("shoeX", [...SHOE_LOOKS, ...TILES]) },
       { what: "Socks", row: 4, part: "calves", when: (o) => o.low === "shorts", items: [{ label: "Short", put: { socks: "low" } }, { label: "White", put: { socks: "high", sockC: "#f4f4f2" } }, { label: "Black", put: { socks: "high", sockC: "#1b1e26" } }, { label: "Red", put: { socks: "high", sockC: "#c22f2f" } }] },
     ],
@@ -117,16 +122,13 @@ export const KINDS: readonly Kind[] = [
     colors: [{ label: "Frame", of: "glassC", when: (o) => (o.glasses ?? "none") !== "none" }],
   },
   {
-    id: "front", label: "Front", part: "top",
+    // (Both sides of him in one place: picked for his back, he turns round to show it. A button called Back was taken for the way out.)
+    id: "prints", label: "Prints", part: "top",
     things: [
-      { what: "Number", row: 5, cloth: "print", part: "chest", when: numbered, toggle: { label: "Number", put: { number: true, front: "none", back: "none" }, off: { number: false } }, items: NUMBERS.map((x) => ({ label: x.label, put: { number: true, numX: x.v, front: "none", back: "none" }, art: `num-${x.v}` })) },
-      { what: "Drawings", row: 6, cloth: "print", part: "chest", items: drawings("front") },
+      { what: "Front", side: "Front", turn: 0.3, row: 7, rows: 3, cloth: "print", part: "chest", items: drawings("front") },
+      { what: "Back", side: "Back", turn: 3.1, row: 7, rows: 3, cloth: "print", part: "chest", items: drawings("back") },
+      { what: "Number", turn: 0.3, row: 5, cloth: "print", part: "chest", when: numbered, toggle: { label: "Number", put: { number: true, front: "none", back: "none" }, off: { number: false } }, items: NUMBERS.map((x) => ({ label: x.label, put: { number: true, numX: x.v, front: "none", back: "none" }, art: `num-${x.v}` })) },
     ],
-    colors: [{ label: "Print", of: "printC" }, { label: "Trim", of: "topB" }],
-  },
-  {
-    id: "back", label: "Back", part: "top", turn: 3.1,
-    things: [{ what: "Drawings", row: 6, cloth: "print", part: "chest", items: drawings("back") }],
     colors: [{ label: "Print", of: "printC" }, { label: "Trim", of: "topB" }],
   },
   {
