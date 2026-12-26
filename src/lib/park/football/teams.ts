@@ -1,5 +1,5 @@
 /**
- * Park football · the computer's eight teams, weakest first (docs/park-football.md): who they are, not how the rules use them. Every name is
+ * Park football · the computer's eight teams, easiest to beat first, as they played it (docs/park-football.md): who they are, not how the rules use them. Every name is
  * made up: no real people, places or teams. Five men, who play both ways (if it
  * becomes seven a side, each team gets two more).
  *
@@ -51,17 +51,7 @@ export const FOOTBALL_TEAMS: readonly FootballTeam[] = [
     ],
   ),
   team(
-    { id: "bus", name: "Last Bus", ab: "BUS", c: "#f2b705", c2: "#1f2430", level: 2, about: "Five people who have run for it every night of their lives.", strength: "Speed, all five. One missed tackle and it's over.", weakness: "They drop it, and they don't like being hit." },
-    [
-      ["Transfer", 7, 73, 194, "thrower", "Runs first, throws second.", { speed: 2, moves: 1, aim: -2, head: -1 }],
-      ["Back Seat", 66, 74, 254, "snapper", "Light for a big man, and gone before you look.", { speed: 3, block: -2, power: -1 }],
-      ["Express", 1, 69, 178, "runner", "Makes no stops.", { speed: 3, power: -2, hands: -1 }],
-      ["Overtime", 11, 72, 184, "receiver", "Runs deep every time. Every single time.", { speed: 3, hands: -2, routes: -1 }],
-      ["Exact Change", 22, 71, 186, "receiver", "Quick enough to be wrong and still get there.", { speed: 1, cover: 2, tackle: -2, power: -1 }],
-    ],
-  ),
-  team(
-    { id: "moving", name: "Moving Day", ab: "MOV", c: "#d9622b", c2: "#262a33", level: 3, about: "They carry sofas all week. You're lighter than a sofa.", strength: "Size. They run through you and fall forward.", weakness: "Get them sideways: they can't turn." },
+    { id: "moving", name: "Moving Day", ab: "MOV", c: "#d9622b", c2: "#262a33", level: 2, about: "They carry sofas all week. You're lighter than a sofa.", strength: "Size. They run through you and fall forward.", weakness: "Get them sideways: they can't turn." },
     [
       ["Clipboard", 10, 76, 232, "thrower", "Stands in there with a man hanging on him.", { power: 2, arm: 1, moves: -2, speed: -1 }],
       ["Piano", 77, 76, 338, "snapper", "It takes three to move him.", { block: 3, power: 1, speed: -3, moves: -1 }],
@@ -71,17 +61,7 @@ export const FOOTBALL_TEAMS: readonly FootballTeam[] = [
     ],
   ),
   team(
-    { id: "cross", name: "Crosswalk", ab: "XNG", c: "#2f8f5b", c2: "#f4f4f2", level: 4, about: "Somebody is always coming from the left.", strength: "Short, quick, over the middle, until you're dizzy.", weakness: "They hardly ever go deep. Sit on the short ones." },
-    [
-      ["Signal", 4, 72, 198, "thrower", "The ball is out before you've counted two.", { aim: 2, head: 1, arm: -3 }],
-      ["Curb", 61, 74, 276, "snapper", "Blocks for one, then he's open. He's always open.", { hands: 2, routes: 1, block: -2, power: -1 }],
-      ["Jaywalk", 23, 70, 192, "runner", "Goes where nobody told him to.", { moves: 3, power: -2, head: -1 }],
-      ["Zebra", 13, 72, 190, "receiver", "Two steps and he's away from you.", { routes: 2, moves: 1, power: -2, tackle: -1 }],
-      ["Left Turn", 81, 73, 196, "receiver", "Catches it in traffic.", { hands: 2, head: 1, speed: -3 }],
-    ],
-  ),
-  team(
-    { id: "cold", name: "Cold Storage", ab: "ICE", c: "#5fb6d6", c2: "#173042", level: 5, about: "They work in a freezer. Nothing gets them going.", strength: "They cover. You'll throw to somebody who isn't open.", weakness: "They can't score in a hurry. Get ahead early." },
+    { id: "cold", name: "Cold Storage", ab: "ICE", c: "#5fb6d6", c2: "#173042", level: 3, about: "They work in a freezer. Nothing gets them going.", strength: "They cover. You'll throw to somebody who isn't open.", weakness: "They can't score in a hurry. Get ahead early." },
     [
       ["Thermostat", 9, 75, 212, "thrower", "Never forces one.", { head: 3, arm: -1, moves: -2 }],
       ["Freezer Door", 72, 77, 312, "snapper", "When it's his turn to rush, it's a long night.", { rush: 3, power: 1, hands: -2, speed: -2 }],
@@ -91,13 +71,33 @@ export const FOOTBALL_TEAMS: readonly FootballTeam[] = [
     ],
   ),
   team(
-    { id: "double", name: "Double Parked", ab: "DBL", c: "#c5283d", c2: "#f4f4f2", level: 6, about: "Two brothers, two cousins and a man they gave a lift once.", strength: "Whoever throws has all night. They don't let anybody in.", weakness: "The fifth man. He's nice, but throw at him." },
+    { id: "double", name: "Double Parked", ab: "DBL", c: "#c5283d", c2: "#f4f4f2", level: 4, about: "Two brothers, two cousins and a man they gave a lift once.", strength: "Whoever throws has all night. They don't let anybody in.", weakness: "The fifth man. He's nice, but throw at him." },
     [
       ["Hazards", 3, 74, 214, "thrower", "Give him time and he'll find somebody.", { arm: 2, aim: 1, speed: -2, moves: -1 }],
       ["Handbrake", 75, 76, 326, "snapper", "Stops everything.", { block: 3, rush: 1, speed: -2, hands: -2 }],
       ["Spare", 32, 72, 224, "runner", "Would sooner block for you than carry it.", { block: 3, power: 1, speed: -2, moves: -2 }],
       ["Meter", 80, 75, 208, "receiver", "Knows exactly how long he has.", { routes: 2, hands: 1, speed: -1, tackle: -2 }],
       ["Passenger", 16, 71, 182, "receiver", "Everybody likes him. Everybody throws at him.", { hands: 2, speed: 1, cover: -3 }],
+    ],
+  ),
+  team(
+    { id: "bus", name: "Last Bus", ab: "BUS", c: "#f2b705", c2: "#1f2430", level: 5, about: "Five people who have run for it every night of their lives.", strength: "Speed, all five. One missed tackle and it's over.", weakness: "They drop it, and they don't like being hit." },
+    [
+      ["Transfer", 7, 73, 194, "thrower", "Runs first, throws second.", { speed: 2, moves: 1, aim: -2, head: -1 }],
+      ["Back Seat", 66, 74, 254, "snapper", "Light for a big man, and gone before you look.", { speed: 3, block: -2, power: -1 }],
+      ["Express", 1, 69, 178, "runner", "Makes no stops.", { speed: 3, power: -2, hands: -1 }],
+      ["Overtime", 11, 72, 184, "receiver", "Runs deep every time. Every single time.", { speed: 3, hands: -2, routes: -1 }],
+      ["Exact Change", 22, 71, 186, "receiver", "Quick enough to be wrong and still get there.", { speed: 1, cover: 2, tackle: -2, power: -1 }],
+    ],
+  ),
+  team(
+    { id: "cross", name: "Crosswalk", ab: "XNG", c: "#2f8f5b", c2: "#f4f4f2", level: 6, about: "Somebody is always coming from the left.", strength: "Short, quick, over the middle, until you're dizzy.", weakness: "They hardly ever go deep. Sit on the short ones." },
+    [
+      ["Signal", 4, 72, 198, "thrower", "The ball is out before you've counted two.", { aim: 2, head: 1, arm: -3 }],
+      ["Curb", 61, 74, 276, "snapper", "Blocks for one, then he's open. He's always open.", { hands: 2, routes: 1, block: -2, power: -1 }],
+      ["Jaywalk", 23, 70, 192, "runner", "Goes where nobody told him to.", { moves: 3, power: -2, head: -1 }],
+      ["Zebra", 13, 72, 190, "receiver", "Two steps and he's away from you.", { routes: 2, moves: 1, power: -2, tackle: -1 }],
+      ["Left Turn", 81, 73, 196, "receiver", "Catches it in traffic.", { hands: 2, head: 1, speed: -3 }],
     ],
   ),
   team(
