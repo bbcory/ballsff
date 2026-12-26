@@ -4444,8 +4444,10 @@ export class Stage {
       }
       this.arena.seeThrough(this.rigGroup);
       // (A cut to one man: nothing of the last play is still being seen through.)
-      // (Nor the men who have him: the ones of the same hit.)
-      const hit = on && /^(tk|ko|sack|rbDrag)/.test(c.doing) ? [...this.rigs.values()].filter((r) => r !== c && r.doing.length === c.doing.length + 1 && r.doing.startsWith(c.doing) && /[bcd]$/.test(r.doing) && Math.hypot(r.spot[0] - c.spot[0], r.spot[1] - c.spot[1]) < 5).map((r) => r.root) : [];
+      // (Nor the men who have him: the ones of the same hit, and a free man who is right on top of him.)
+      const does = on ? c.doing : "";
+      const free = on && !/^(tk|ko|sack)/.test(does) ? sim.ents.filter((e) => e.side !== sim.byId.get(sim.ball.held!)?.side && !e.blk && e.stun <= 0).map((e) => this.rigs.get(e.id)) : [];
+      const hit = !on ? [] : [...this.rigs.values()].filter((r) => r !== c && ((/^(tk|ko|sack|rbDrag)/.test(does) && r.doing.length === does.length + 1 && r.doing.startsWith(does) && /[bcd]$/.test(r.doing) && Math.hypot(r.spot[0] - c.spot[0], r.spot[1] - c.spot[1]) < 5) || (free.includes(r) && Math.hypot(r.spot[0] - c.spot[0], r.spot[1] - c.spot[1]) < 1.6))).map((r) => r.root);
       this.arena.watch(on ? c.root : null, on ? c.chest(_b1) : null, on ? c.headTop(_b2).y : 0, this.camera, o.star ? 9 : dt, hit);
     }
     this.arena?.shine({ sun: this.sun, hemi: this.hemi, rim: this.rimLight }, this.scene, this.flash, this.flashColor);
