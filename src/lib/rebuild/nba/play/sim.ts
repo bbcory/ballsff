@@ -2662,6 +2662,8 @@ export class HoopSim {
           up.y += (gy / r) * out;
           continue;
         }
+        // (Park: walking back to their places for a check, nobody is in anybody's way.)
+        if (this.park?.check && this.park.check.given < 0) continue;
         // (`flow`: nobody is in the way of the man going for the ball in the net.)
         const out = this.arc?.out;
         if (out && !out.taken && (out.by === a.i || out.by === b.i)) continue;
