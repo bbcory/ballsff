@@ -17,7 +17,8 @@ import { keyOn, runThreat } from "./ai";
 import { catchLook, SECURE } from "./catch-look";
 import { ARC, BALL_MORE, BEATS, EARN, FIRE, GRACE_MAX, HIT_MAX, heatAfter, SHAPE, type ArcadeStart, type How, type Move } from "./arcade";
 import { koOf, koWord, trucked, type KoMan } from "./ko";
-import { atBreak, atGuard, atLine, byMore, DUEL, EDGE, GUARD, holdsFor, lineMore, opensTo, theBall, TIGHT, theCatch, type Flick, type Hands, type Lean, type Play as BallPlay, type Stance, type Way } from "./duel";
+import { DuelField, type FieldOptions } from "./duel-field";
+import { atBreak, atGuard, atLine, byMore, DUEL, EDGE, GUARD, holdsFor, lineMore, opensTo, stands, theBall, TIGHT, theCatch, type Flick, type Hands, type Lean, type Play as BallPlay, type Stance, type Way } from "./duel";
 import { BAT, CARRY, CHASE, COVER, CROWD, FEET, HANDS, HOLD, KEYED, PASS, RESPECT, ROUTE, RUSH, SHADOWED, STACKED, SURGE, TACKLE } from "./rated";
 import { LANE_ENDS, laneAfter, LaneFinder, laneHold, type Lane } from "./sight";
 import { abilityOf, type Ability } from "./stars";
@@ -262,7 +263,7 @@ export interface PlayOptions {
   /** Arcade career: the man the person plays. Every rating of his does something (sight.ts). Left out, nothing here changes. */
   rated?: string | undefined;
   /** Arcade: this receiver (a person's) and the man on him play the game inside the game (duel.ts). `seen` = which way his last breaks went, newest first. */
-  oneOnOne?: { me: string; seen: readonly Way[]; /** `me` is the corner: the receiver on him is the computer's. */ guard?: boolean } | undefined;
+  oneOnOne?: { me: string; seen: readonly Way[]; /** `me` is the corner: the receiver on him is the computer's. */ guard?: boolean; /** How the corners stood on him lately, newest first. */ stood?: readonly Stance[]; /** He lines up on either side of the field, not always his own. */ both?: boolean } | undefined;
   /** His takeover is on: these ratings of his count for far more than they are (rated.ts SURGE). */
   surge?: readonly AttrKey[] | undefined;
   /** How much more than usual the defense minds him, for what he has done to it lately (career/nfl/engine/keen.ts). */
@@ -2025,7 +2026,7 @@ export class PlaySim {
     let aim: [number, number] = [r.x, r.y];
     for (let i = 0; i < 4; i++) {
       aim = this.future(r, T + 0.12);
-      T = dist(qb.x, qb.y, aim[0], aim[1]) / v;
+      T = Math.max(this.oo?.me === r.id ? DUEL.air : 0, dist(qb.x, qb.y, aim[0], aim[1]) / v);
     }
     aim = this.place(aim[0], aim[1]);
     return this.launch(r, aim[0] + clamp(lead[0], -4, 4), aim[1] + clamp(lead[1], -4, 4), k, 1);
@@ -2223,8 +2224,10 @@ export class PlaySim {
       const miss = dist(tx, ty, fx, fy) / freeWindow(ty);
       place = miss <= 1 ? 2 : miss <= 2 ? 1 : 0;
     }
-    const promise = free ? (place ? (PLACED[place] as readonly [number, number])[place === 2 ? 1 : 0] : 0) : Math.max(shown === 2 ? PROMISE[2] : shown === 1 ? PROMISE[1] : 0, fresh >= RING_OPEN ? PROMISE[2] : fresh >= RING_TIGHT ? PROMISE[1] : 0);
-    this.ball.air = { x0: qb.x, y0: qb.y, x1: tx, y1: ty, t: 0, dur: Math.max(0.25, d2 / v), peak, to: r.id, kind, promise, ...(free ? { place } : {}) };
+    const promise0 = free ? (place ? (PLACED[place] as readonly [number, number])[place === 2 ? 1 : 0] : 0) : Math.max(shown === 2 ? PROMISE[2] : shown === 1 ? PROMISE[1] : 0, fresh >= RING_OPEN ? PROMISE[2] : fresh >= RING_TIGHT ? PROMISE[1] : 0);
+    const promise = this.field ? this.field.promise(r.id, this.t, promise0, this.ents.some((d) => d.man === r.id)) : promise0;
+    const hang = this.oo?.me === r.id ? DUEL.air : 0.25;
+    this.ball.air = { x0: qb.x, y0: qb.y, x1: tx, y1: ty, t: 0, dur: Math.max(hang, d2 / v), peak: peak + Math.max(0, hang - Math.max(0.25, d2 / v)) * 3, to: r.id, kind, promise, ...(free ? { place } : {}) };
     this.ball.held = null;
     this.early = { o: 0, d: 0 };
     this.phase = "air";
@@ -2232,6 +2235,10 @@ export class PlaySim {
     qb.dir = Math.atan2(tx - qb.x, ty - qb.y);
     // Defenders see it and break, each after his own reaction time.
     for (const e of this.ents) if (e.side === "d" && e.pose !== "rush") e.react = this.reactOf(e, r);
+    // (Receiver against corner, a person's corner who read him right: he is with him, so he goes when the ball goes.)
+    const g = this.oo?.guard && this.oo.me === r.id ? this.byId.get(this.oo.foe) : undefined;
+    this.ooWith = !!g && this.oo!.said?.k === "read";
+    if (g && this.ooWith) g.react = 0;
     this.events.push(`throw:${kind}`);
     return true;
   }
@@ -2380,6 +2387,12 @@ export class PlaySim {
     const x = edge * BREAK.perPoint + this.o.rng.normal() * BREAK.noise + (turn - 0.6) * 0.5 + this.ease * 0.3 + (e.ab === "route" ? 0.45 : 0) - (d.ab === "lockdown" ? 0.45 : 0) + (d.jumpT > 0 ? 1.3 : 0) - (e.role === this.o.play.read ? this.keyed * 0.6 : this.known * ARC.known.route) + cutUp + this.pk(e, "route") - this.pk(d, "cover") + (this.mine(e) ? ROUTE(this.mine(e)!) - SHADOWED.cut(this.mine(e)!) : 0) - (this.mine(d) ? COVER.stays(this.mine(d)!) : 0);
     d.jumpT = 0;
     let beat = 0;
+    // (For the man who throws: the cut as he reads it, with this corner's habit. Won, the corner is beaten for as long as the window is open.)
+    let read = 0;
+    if (this.field) {
+      const fx = x + this.field.lean(d.id, e.y, this.t);
+      read = this.field.cut(e.id, d.id, fx > BREAK.big ? 2 : fx > BREAK.win ? 1 : fx > BREAK.even ? 0 : -1, this.t, this.o.rng.next());
+    }
     if (x > BREAK.big) beat = 0.55 + Math.min(0.25, (x - BREAK.big) * 0.25);
     else if (x > BREAK.win) beat = 0.3 + ((x - BREAK.win) / (BREAK.big - BREAK.win)) * 0.2;
     else if (x > BREAK.even) beat = 0.06 + ((x - BREAK.even) / (BREAK.win - BREAK.even)) * 0.1;
@@ -2390,6 +2403,7 @@ export class PlaySim {
     beat *= (0.6 + 0.4 * turn) * (1 - this.pk(d, "recover")) * (this.mine(d) ? 1 - COVER.back(this.mine(d)!) : 1);
     if (x > BREAK.win) this.fire(e, "route");
     else if (x <= BREAK.even) this.fire(d, "cover");
+    if (read > 0) [beat, d.trailT, d.trailD, d.jumpT] = [Math.max(beat, read), Math.max(d.trailT, BREAK.trail), Math.max(d.trailD, 1.4), 0];
     if (beat > d.beat) {
       d.beat = beat;
       [d.bdx, d.bdy] = [sx, sy];
@@ -3211,6 +3225,14 @@ export class PlaySim {
         }
       }
       this.pressure = p;
+      if (this.field) {
+        this.field.see(this.eyes, this.t);
+        // A window that has closed: the corner is back on him, and one who let him go on purpose is sitting on the ball.
+        for (const c of this.field.closed(this.t, this.ball.air?.to)) {
+          const d = this.byId.get(c.foe);
+          if (d) [d.beat, d.trailT, d.jumpT, d.jumpD] = [0, 0, c.bait ? 1.1 : d.jumpT, c.bait ? 0.9 : d.jumpD];
+        }
+      }
       // Open/covered rings, as well as this quarterback sees them.
       if (this.t >= this.ringAt) {
         const awr = A(qb.p, "awr", 70);
@@ -3226,8 +3248,8 @@ export class PlaySim {
           void free;
           const odds = p;
           // (Receiver against corner: he has just beaten him. The passer sees that.)
-          const ring: Ring = this.oo && !this.oo.guard && r.id === this.oo.me && this.t < this.oo.won ? 2 : odds >= RING_OPEN ? 2 : odds >= RING_TIGHT ? 1 : 0;
-          this.rings[r.id] = ring;
+          const ring: Ring = this.oo && !this.oo.guard && r.id === this.oo.me && this.t < this.oo.won ? 2 : odds >= RING_OPEN ? 2 : odds >= RING_TIGHT || (this.oo && !this.oo.guard && r.id === this.oo.me && this.oo.line?.says === "by" && !this.oo.last) ? 1 : 0;
+          this.rings[r.id] = this.field ? this.field.ring(r.id, this.t, ring, this.ents.some((d) => d.man === r.id)) : ring;
         }
       }
       if (this.t > 9) return this.finish({ kind: "away", yards: 0, air: 0, td: false, note: "Nobody open: thrown away" });
@@ -3464,7 +3486,7 @@ export class PlaySim {
     } else {
       const [cx, cy] = this.contestPoint(e, air.x0, air.y0, air.x1, air.y1, air.kind, air.to);
       const own = this.mine(e);
-      this.go(e, cx, cy, e.top * 1.02 * (own ? 1 + COVER.close(own) : 1), dt);
+      this.go(e, cx, cy, e.top * (this.ooWith && this.oo?.foe === e.id ? 1.16 : 1.02) * (own ? 1 + COVER.close(own) : 1), dt);
     }
     e.pose = "run";
     return true;
@@ -3509,6 +3531,12 @@ export class PlaySim {
   private ooQuick = 0;
   private ooTo: Way | 0 = 0;
   private ooToAt = 0;
+  /** Receiver against corner for the man who throws (duel-field.ts): every cut is a window he has to hit. Null: off, and nothing changes. */
+  field: DuelField | null = null;
+  /** Switch it on for this down. Arcade only, and only on a pass. */
+  readBreaks(o: FieldOptions = {}) {
+    this.field = this.arc && this.o.play.kind === "pass" ? new DuelField(o) : null;
+  }
   /** The same for a line-up made by hand (Park football), once everybody stands where he should. */
   meetMan(o: NonNullable<PlayOptions["oneOnOne"]>) {
     this.o = { ...this.o, oneOnOne: o };
@@ -3530,8 +3558,9 @@ export class PlaySim {
     // (Whoever had this man before has none now, and the corner nobody else.)
     if (o.guard) for (const d of foes) if (d !== foe && d.man === me.id) foe.man ? (d.man = foe.man) : delete d.man;
     // Out wide, alone with him: he changes places with whoever stands farthest out on the nearer side, and so do the men on them.
-    const wide = this.skill.filter((e) => e !== me && e.y > -4 && Math.sign(e.x - MID) === (Math.sign(me.x - MID) || 1)).sort((a, b) => Math.abs(b.x - MID) - Math.abs(a.x - MID))[0];
-    if (wide && Math.abs(wide.x - MID) > Math.abs(me.x - MID)) {
+    const mineIs = Math.sign(me.x - MID) || 1, to = o.both && this.o.rng.next() < 0.5 ? -mineIs : mineIs;
+    const wide = this.skill.filter((e) => e !== me && e.y > -4 && Math.sign(e.x - MID) === to).sort((a, b) => Math.abs(b.x - MID) - Math.abs(a.x - MID))[0];
+    if (wide && (to !== mineIs || Math.abs(wide.x - MID) > Math.abs(me.x - MID))) {
       const his = foes.find((d) => d.man === wide.id), spot = [me.x, me.y] as const;
       if (his && his !== foe) [his.x, his.sx] = [me.x + (his.x - wide.x), me.x + (his.x - wide.x)];
       for (const [e, x, y] of [[me, wide.x, wide.y], [wide, ...spot]] as const) Object.assign(e, { x, y, sx: x, sy: y });
@@ -3539,9 +3568,7 @@ export class PlaySim {
     foe.man = me.id;
     const { rng } = this.o;
     const [r1, r2, r3] = [rng.next(), rng.next(), rng.next()];
-    const up = r1 < clamp(0.66 + (A(foe.p, "prs", 70) - 76) * 0.012, 0.4, 0.9);
-    const side = (up && r2 < 0.34 ? 0 : r3 < 0.5 ? -1 : 1) as Way | 0;
-    const stance: Stance = { side, up };
+    const stance = stands(clamp(0.66 + (A(foe.p, "prs", 70) - 76) * 0.012, 0.4, 0.9), o.stood ?? [], r3), { side, up } = stance;
     Object.assign(foe, { x: clamp(me.x + side * 0.95, 1.5, FIELD_W - 1.5), y: up ? 1.1 : 5.2 });
     [foe.sx, foe.sy] = [foe.x, foe.y];
     const seenOff = side !== 0 ? (-side as Way) : r2 < 0.5 ? -1 : 1;
@@ -3607,6 +3634,8 @@ export class PlaySim {
     return true;
   }
   private later: { at: number; say: string } | null = null;
+  /** A person's corner was in his pocket as the ball left. */
+  private ooWith = false;
   /** A corner on the ball in the air: 0 swat, 1 pick, 2 hit him as it comes. Only the first press inside the last half second counts. */
   onBall(play: BallPlay): boolean {
     this.rec("d", "onBall", play);
@@ -3714,7 +3743,9 @@ export class PlaySim {
     }
     if (this.t - oo.line.at < 0.2) return false;
     const near = foe.y - me.y < 2.4;
-    const { says, grade, beat } = atBreak(f, oo.hips, this.t - oo.since, near);
+    const at = atBreak(f, oo.hips, this.t - oo.since, near), { grade, beat } = at;
+    // (Nobody is "on him" who is still beaten or yards away.)
+    const says = at.says === "covered" && (foe.beat > 0.1 || dist(foe.x, foe.y, me.x, me.y) > 2.2) ? "step" : at.says;
     oo.last = { says, way, grade, at: this.t };
     if (way) oo.breaks.unshift(way);
     const tired = Math.max(0, oo.breaks.length - 2) * DUEL.legs;
@@ -3796,6 +3827,13 @@ export class PlaySim {
       [oo.hips, oo.since, this.ooTo] = [this.ooTo, this.t, 0];
       oo.until = this.t + holdsFor(e.p, rng.next());
     }
+    // (Two men, not one: he is never inside him.)
+    const [ax, ay] = [e.x - r.x, e.y - r.y], close = Math.hypot(ax, ay);
+    if (close < 0.85) {
+      const side = close > 0.05 ? ax / close : -(oo.line?.way || 1), up = close > 0.05 ? ay / close : 0;
+      const by = Math.min(0.85 - close, dt * 7);
+      [e.x, e.y] = [clamp(e.x + side * by, 0.6, FIELD_W - 0.6), e.y + up * by];
+    }
     e.pose = "cover";
     if (e.beat > 0) {
       e.beat -= dt;
@@ -3812,7 +3850,7 @@ export class PlaySim {
     if (oo.hips === 0 && !this.ooTo) {
       // Backing up, square: until he gets to him. Then he has to turn and run.
       if (gap < 2.1) this.hipsTo(opensTo(oo.stance, [...oo.breaks, ...this.o.oneOnOne!.seen], rng.next()), 0.08);
-      this.go(e, e.x + (r.x - e.x) * 0.6, Math.max(e.y, r.y + 1.2) + 4, e.top * 0.62, dt);
+      this.go(e, e.x + (r.x + (oo.guard ? (r.x < MID ? -1.15 : 1.15) : 0) - e.x) * 0.6, Math.max(e.y, r.y + 1.2) + 4, e.top * 0.62, dt);
       e.dir = Math.PI;
       return;
     }
@@ -3822,7 +3860,11 @@ export class PlaySim {
     if (!oo.guard && oo.hips !== 0 && !this.ooTo && this.t > oo.until && !(chase && off > 3) && !(this.ball.air)) this.hipsTo(-oo.hips as Way, 0.1);
     // Running with him, on the side his hips are open to, a step on top.
     const behind = gap < -0.4 || Math.abs(e.x - r.x) > 2.2;
-    this.go(e, clamp(r.x + oo.hips * 0.75 + r.vx * 0.12, 0.6, FIELD_W - 0.6), r.y + 0.9 + r.vy * 0.16, e.top * (chase && off > 1.9 ? DUEL.chase : behind ? 1.04 : 1), dt);
+    // (A person's corner: on the outside shoulder, where the camera sees past him to the man he has to read.)
+    // Read right, he is in his pocket: on the side the man breaks to, between him and the ball, until the man's next look.
+    const tight = oo.guard && !!oo.last && oo.said?.k === "read" && !(oo.lean && !oo.lean.answered);
+    const at = tight ? oo.last!.way * 0.75 : oo.guard ? (r.x < MID ? -1.15 : 1.15) : oo.hips * 0.75;
+    this.go(e, clamp(r.x + at + r.vx * 0.12, 0.6, FIELD_W - 0.6), r.y + (tight ? 0.5 : 0.9) + r.vy * 0.16, e.top * (chase && off > 1.9 ? DUEL.chase : behind ? 1.04 : 1), dt);
     e.dir = oo.hips * 0.95;
   }
   private steerMe(e: Ent, car: Ent | undefined, dt: number): boolean {

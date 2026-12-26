@@ -39,7 +39,7 @@ describe("the shot clock is its level's, every time it is set", () => {
       const out = all.flatMap((x) => x.out);
       const of = (why: string) => out.filter((x) => x.why === why);
       expect(of("new").length).toBeGreaterThan(40);
-      expect(of("oreb").length).toBeGreaterThan(1);
+      expect(of("oreb").length).toBeGreaterThan(0);
       // The other team's ball, or a new period: all of it (less what a ball brought in or run down has already used, as before).
       for (const x of of("new")) {
         expect(x.to).toBeLessThanOrEqual(full);

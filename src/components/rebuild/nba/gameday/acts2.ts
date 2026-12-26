@@ -69,7 +69,7 @@ export const POOLS = {
   // The same, when he is on the move again before a man could be down and up: he nearly goes, and doesn't.
   nearly: ["x_skate", "x_overreach", "x_grab"],
   // Really broken, and still up. On his feet: the game slides him, and a hand on the floor (x_plant) would be dragged along.
-  shook: ["x_windmill", "x_skate", "x_overreach", "x_windmill"],
+  shook: ["x_windmill", "x_skate", "x_overreach"],
   pick: ["c_pick", "c_snag"],
   swatBig: ["g_swat", "g_smash", "g_sweep"],
   // From behind (pack nba-chase), by what the game says it was as his hand got there.
@@ -108,7 +108,7 @@ export type Pool = keyof typeof POOLS;
 /** Straight at the shot, by how tall he is. */
 export const contestBy = (p: PPlayer): Pool => (big(p) ? "contestBig" : p.ht <= 76 ? "contestSmall" : "contest");
 /** Pools that share moves: the last one counts for all of them. */
-export const KIN = (p: Pool) => (/^pass/.test(p) ? "pass" : /^(take|got)/.test(p) ? "take" : /^board/.test(p) ? "board" : p === "wide" || /^contest/.test(p) ? "contest" : p === "nearly" ? "beaten" : p === "three" || p === "slam" ? "cheer" : p);
+export const KIN = (p: Pool) => (/^pass/.test(p) ? "pass" : /^(take|got)/.test(p) ? "take" : /^board/.test(p) ? "board" : p === "wide" || /^contest/.test(p) ? "contest" : /^(nearly|lunge|shook)$/.test(p) ? "beaten" : p === "three" || p === "slam" ? "cheer" : p);
 /** One of a pool, by the step it happened on, and never the one he did last. (Its own name, whether or not its pack is here yet: two
  *  phones must agree on what came before. `ready` turns it into what can be shown.) */
 export function oneOf(pool: Pool, id: string, n: number, last = "", sk?: Skills): string {
@@ -153,6 +153,7 @@ export function tellAt(t: number, T: number): number {
 
 /** What a miss does to a man, by who he is: one shakes his head, one claps for the next play, one looks up at the board. */
 export const DOWNS = ["e_nah", "e_next", "e_board"] as const;
+const STANDING = new Set<string>(["e_nah", "e_board"]);
 /** What everybody else makes of what has just happened: who, which move, and how long it takes him (seconds). As acts.ts's `feel`, with
  *  the catalogue's, and no two teammates doing the same. */
 export function feelOf(ev: Ev, ents: readonly Ent[], /** What each man did last: never the same twice running. */ last = new Map<string, string>()): { i: number; id: Move; wait: number }[] {
@@ -161,7 +162,9 @@ export function feelOf(ev: Ev, ents: readonly Ent[], /** What each man did last:
   const one = (i: number, often: number, ...of: string[]) => {
     const e = ents[i];
     if (!e || roll("feel", ev.n, e.pl.id) >= often) return;
-    const l = of.filter((m) => !used.has(e.team + m) && last.get(e.pl.id) !== m);
+    // (Hands on his hips, or up at the board: that takes a man who is standing still. On the move nobody would see it.)
+    const still = !(Math.hypot(e.vx, e.vy) > 3);
+    const l = of.filter((m) => !used.has(e.team + m) && last.get(e.pl.id) !== m && (still || !STANDING.has(m)));
     if (!l.length) return;
     // (Every second time or so a let-down is his own way with it, if that one is open.)
     const mine = DOWNS[Math.floor(roll("takes", e.pl.id) * DOWNS.length)]!;

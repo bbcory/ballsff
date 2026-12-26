@@ -36,6 +36,7 @@ import nfl_cheer from "./nfl-cheer";
 import nfl_pregame from "./nfl-pregame";
 import nfl_park from "./nfl-park";
 import nfl_wild from "./nfl-wild";
+import nfl_duel from "./nfl-duel";
 
 export interface Pack {
   file: string;
@@ -80,5 +81,6 @@ export const PACKS = {
   "nfl-pregame": nfl_pregame as Pack,
   "nfl-park": nfl_park as Pack,
   "nfl-wild": nfl_wild as Pack,
+  "nfl-duel": nfl_duel as Pack,
 };
 export type PackId = keyof typeof PACKS;

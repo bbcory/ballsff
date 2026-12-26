@@ -11,6 +11,7 @@ import { autoStep, guardStep } from "@/lib/career/nfl/engine/auto";
 import type { CareerDown } from "@/lib/career/nfl/engine/down";
 import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
 import { PEOPLE, Person, type Kind } from "@/lib/rebuild/play/people";
+import type { PlaySim } from "@/lib/rebuild/play/sim";
 import type { ParkPlay } from "../plays";
 import type { FootRules } from "../rules";
 import { FOOT_RULES } from "../rules";
@@ -18,6 +19,59 @@ import { LotGame } from "./game";
 
 export type LotWho = "me" | "mate" | "mix";
 const PLAYS = ["cross", "deep", "flood", "pitch"] as const satisfies readonly ParkPlay["id"][];
+
+/**
+ * A modeled passer on a down where his receivers' cuts are windows (rebuild/play/duel-field.ts). What separates a good one from an
+ * average one is what separates people: seeing the window open, getting the ball out inside it, not staring at the man he throws to,
+ * and slipping the rusher.
+ */
+const PASS = { flick: 0.12, hot: 0.55, gives: [2.7, 3.2], away: [3.6, 4.2] } as const;
+interface Pass {
+  /** He keeps his eyes off his man. */
+  off: boolean;
+  /** The man a starer watches from the snap. */
+  on: string;
+  /** Windows he has already seen or missed, by receiver and cut. */
+  seen: Set<string>;
+  /** The ball he has decided on: to whom, and when it leaves. */
+  go: { id: string; at: number } | null;
+  slipped: string;
+  slip: number;
+}
+const passes = new WeakMap<PlaySim, Pass>();
+function passer(sim: PlaySim, person: Person, rng: Rng) {
+  const T = PEOPLE[person.kind], f = sim.field!, good = person.kind === "good" ? 0 : 1;
+  let p = passes.get(sim);
+  if (!p) passes.set(sim, (p = { off: rng.next() < T.read, on: sim.targets[rng.int(Math.max(1, sim.targets.length))]?.id ?? "", seen: new Set(), go: null, slipped: "", slip: 0 }));
+  if (person.kind === "lazy" || !sim.targets.length) return;
+  const react = () => Math.max(T.react[2], T.react[0] + rng.normal() * T.react[1]) + PASS.flick;
+  // The rusher: slip him once, if he sees him.
+  const r = sim.rusher;
+  if (r && p.slipped !== r.id) [p.slipped, p.slip] = [r.id, rng.next() > T.miss && rng.next() < T.read + 0.1 ? Math.max(0.01, 0.11 + rng.normal() * (0.14 - T.read * 0.09)) : -1];
+  if (r && p.slip > 0 && r.eta <= p.slip) (sim.dodge(), (p.slip = -1));
+  // A window opens: does he see it, and how soon is the ball gone?
+  for (const c of f.cuts.values()) {
+    const key = `${c.me}:${c.at}`;
+    if (c.grade < 1 || p.seen.has(key)) continue;
+    p.seen.add(key);
+    if (!p.go && rng.next() < 0.45 + T.read * 0.5) p.go = { id: c.me, at: c.at + react() };
+  }
+  // Nothing has opened and time is short (or the rusher is on him): the best there is, or away.
+  const late = sim.t > PASS.gives[good]! || (!!r && r.eta < PASS.hot);
+  if (!p.go && late && sim.tick % 6 === 0) {
+    const best = sim.targets.filter((e) => (sim.rings[e.id] ?? 0) >= 1 && f.says(e.id, sim.t) !== "lost").sort((a, b) => (sim.rings[b.id] ?? 0) - (sim.rings[a.id] ?? 0) || b.y - a.y)[0];
+    if (best) p.go = { id: best.id, at: sim.t + react() };
+    else if (sim.t > PASS.away[good]!) return void sim.throwAway();
+  }
+  // His eyes: a good one looks somewhere else until the ball leaves; a poorer one watches his man.
+  const to = p.off ? sim.targets.find((e) => e.id !== p!.go?.id && (p!.go || e.id !== p!.on)) : sim.byId.get(p.go?.id ?? p.on);
+  if (to && to.id !== sim.eyes) sim.look(to.id);
+  if (p.go && sim.t >= p.go.at) {
+    const e = sim.byId.get(p.go.id);
+    p.go = null;
+    if (e) sim.throwTo(e.id, 0.3, [0, 0], e.y > 20 ? "lob" : e.y > 6 ? "touch" : "bullet");
+  }
+}
 
 /** One step of his thumbs. Call before `game.step()`. */
 export function lotThumb(game: LotGame, person: Person, rng: Rng, seat: 0 | 1 = 0) {
@@ -33,7 +87,7 @@ export function lotThumb(game: LotGame, person: Person, rng: Rng, seat: 0 | 1 = 
   if (!me) return;
   const his = sim.ball.held === me.id;
   // The ball is his: the passer before he throws, or the runner after the catch or the pitch.
-  if (his) return person.play(sim, "o");
+  if (his) return job === "qb" && sim.field && sim.phase === "live" ? passer(sim, person, rng) : person.play(sim, "o");
   if (job === "qb") return;
   // A receiver without it: the route, the call and the catch.
   autoStep({ sim, me, job: "skill", mine: false } as unknown as CareerDown, PEOPLE[person.kind].read, rng);

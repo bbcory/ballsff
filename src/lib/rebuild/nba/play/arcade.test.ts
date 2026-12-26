@@ -195,6 +195,19 @@ describe("the arcade game", () => {
     expect(sim.events.filter((e) => e.k === "cold").length).toBeGreaterThan(0);
   });
 
+  it("a ball off the rim goes to the man with a hand on it, not to one who has only just arrived", () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const sim = new HoopSim({ ...game(seed), arcade: { flow: true } });
+      const [there, late] = [sim.side(0)[0]!, sim.side(1)[0]!];
+      for (const e of sim.ents) [e.x, e.y, e.z, e.act, e.stun] = [3, 60 + e.i, 0, "idle", 0];
+      [there.x, there.y, there.z] = [25, 9, 2];
+      [late.x, late.y] = [25, 11.6];
+      Object.assign(sim.ball, { state: "loose", x: 25, y: 9, z: 9.4, dead: 0, holder: -1 });
+      (sim as unknown as { rebound(): void }).rebound();
+      expect(sim.ball.holder).toBe(there.i);
+    }
+  });
+
   it("no way of scoring always works: every one-trick offense is stopped more than half the time", () => {
     for (const off of ["rim", "threes", "moves", "lobs"] as const) {
       let [pts, n] = [0, 0];

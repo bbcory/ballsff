@@ -862,6 +862,12 @@ export function PlayField({
         cut: cb.current.career?.job === "skill" && s.phase === "live" && !cb.current.calling ? s.nextBreak() : undefined,
         aim: aim && t?.kind === "aim" ? { x: aim.x, y: aim.y, kind: aim.kind, on: aim.on, free: freeAim.current, settle: Math.min(1, (now - t.dragAt) / 450), pull: [t.x, t.y, t.cx, t.cy] as [number, number, number, number] } : undefined,
       };
+      // (Before anybody is drawn: the opening makes all the men, and the first down keeps them as they are.)
+      if (o3) {
+        o3.anims = cb.current.career?.anims ?? NO_ANIMS;
+        o3.gear = cb.current.career?.gear ?? NO_ANIMS;
+        o3.looks = cb.current.career?.looks ?? NO_LOOKS;
+      }
       if (o3 && over.current && tp && replayAt.current !== null) {
         // Instant replay: the tape at half speed from a low side angle that swings as the play develops.
         const at0 = replayAt.current;
@@ -893,9 +899,6 @@ export function PlayField({
         // (The scene ended on this very line-up: the camera is already where a down opens.)
         if (camSim.current === null && intro.landed()) camSim.current = s;
         // 3D: the camera sits behind your team and follows the play; words and thin lines go on the canvas above.
-        o3.anims = cb.current.career?.anims ?? NO_ANIMS;
-        o3.gear = cb.current.career?.gear ?? NO_ANIMS;
-        o3.looks = cb.current.career?.looks ?? NO_LOOKS;
         const want = camFor(s, onD, cover, v.h, v.w > v.h);
         // A knockout that ended the down: in low and close on the man it happened to, so it can be seen through a pile.
         const hit = koOn.current?.of === s && s.result && !calm.current ? s.byId.get(koOn.current.on) : undefined;
