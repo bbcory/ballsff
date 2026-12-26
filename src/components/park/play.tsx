@@ -339,7 +339,8 @@ function Game({
   // (It is the other team's court: the place wears their name and colors.)
   const [{ seed, start, gym }, setRun] = useState(() => {
     theirCourt(foe, court);
-    const seed = from?.seed ?? newSeed();
+    // (An even seed gives him the ball first, game.ts: for the first game he ever plays here, to try walking and shooting before anybody comes at him.)
+    const some = newSeed(), seed = from?.seed ?? (Object.keys(recordOf(phone())).length ? some : some - (some % 2));
     return { seed, start: from as ParkSave | null, gym: gymRun(seed) };
   });
   // Street clothes, his from the closet. In the gym each five is in one color, worked out from the same ten men the game gets.

@@ -237,7 +237,7 @@ function Practice({ seed, me, onLeave }: { seed: number; me?: LotYou | undefined
       one={one.hooks}
       done={one.closed}
       board={[goScore(one.go), one.best]}
-      top={<OneOver word={one.word} spot={one.spot} quiet={one.quiet} closed={one.closed} go={one.go} best={one.best} was={one.was} got={one.got} onAgain={one.again} onLeave={onLeave} onAlone={() => setAlone(true)} />}
+      top={<OneOver word={one.word} spot={one.spot} push={one.push} quiet={one.quiet} closed={one.closed} go={one.go} best={one.best} was={one.was} got={one.got} onAgain={one.again} onLeave={onLeave} onAlone={() => setAlone(true)} />}
     />
   );
 }

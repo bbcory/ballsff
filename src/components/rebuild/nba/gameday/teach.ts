@@ -29,7 +29,7 @@ export const LESSON: Record<Lesson, { say: string; go: "up" | "side" | "down" | 
 /** Done this often he knows it. A name of a move shows this often. Shown this often and never done, he doesn't want it. */
 export const TEACH = { done: 2, names: 5, most: 10, showMs: 4500, restMs: 5000 };
 export type Learned = Record<string, number>;
-/** One on one, somebody's very first game: how he walks and how he shoots. They stand there until he has done it, once is enough, and nothing else is said
+/** Park, one on one or three on three, somebody's very first game: how he walks and how he shoots. They stand there until he has done it, once is enough, and nothing else is said
  *  before. (Three of three people new to it would have given up over these two: the stick is only seen once it is touched, and SHOOT is held.) */
 export const STAYS: readonly Lesson[] = ["walk", "shoot"];
 /** Two men on the court: there is nobody to pass to, so nothing may wait until he can. */
@@ -46,7 +46,8 @@ export function lessonFor(s: HoopSim, me: Ent, role: Role, l: Learned, mark: Ent
   if (s.phase !== "live" || !role || s.ball.state !== "held" || s.park?.check) return null;
   const first = (...ks: (Lesson | false | null)[]) => (ks.find((k) => k && !knows(l, k)) || null) as Lesson | null;
   const alone = solo(s);
-  if (alone) {
+  // (In Park with teammates too: whoever only heard "attack" and "pass" there had no basket in his first minute.)
+  if (alone || s.park) {
     if (!knows(l, "walk")) return "walk";
     // (Not while he has to take it back: SHOOT is something else then.)
     if (!knows(l, "shoot")) return role === "ball" && s.ball.holder === me.i && me.act === "idle" && s.park?.clear !== false ? "shoot" : null;
