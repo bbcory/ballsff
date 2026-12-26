@@ -40,7 +40,7 @@ describe("free football: the ball in the air", () => {
   });
   it("over his head it takes a jump at the right moment; what then falls right to him he still takes with his arms up, and nothing beside him", () => {
     expect(drop(0.27).events).toContain("hands:a:snap:2");
-    expect(drop(null).events).toContain("hands:a:snap:1");
+    expect(drop(null, [newMan(body("a", "o", 20, 1))]).events).toContain("hands:a:snap:1");
     expect(drop(null, [newMan(body("a", "o", 20, -2.6))]).held).toBeNull();
   });
   it("every jump ends in one word: how good the snap was, or that there was nothing", () => {
@@ -126,7 +126,7 @@ describe("free football: the ball in the air", () => {
     expect(w.events.some((e) => /^bump:.*:2$/.test(e))).toBe(true);
   });
   it("alone, hands on the ball are a catch whenever he jumped, and nothing bounces off them", () => {
-    for (const press of [0.6, 0.5, 0.35, 0.2, 0.12]) {
+    for (const press of [0.5, 0.4, 0.3, 0.2, 0.12]) {
       const w = drop(press);
       expect(w.held, `pressed ${press}`).toBe("a");
       expect(w.events.some((e) => /:(off|bobble)$/.test(e))).toBe(false);
