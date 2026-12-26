@@ -11,6 +11,7 @@ import { arcadeOn } from "@/lib/rebuild/arcade";
 import { BI } from "@/components/rebuild/athlete/athlete";
 import { decode, type Pile, type Shaped, type Street, street } from "@/components/rebuild/athlete/arcade";
 import { clamp, downArm, HC, KIND, lerp, type Part, type Skull, smooth, tube, type V3 } from "@/components/rebuild/athlete/hero-mesh";
+import { ART_COLS, cellOf, CLOTH_FILE, FORM, LEGS, NUMBERS, PRINTS, SHADES, SHOES, TILE, TILES } from "./art";
 import { STREET_FILES, STREET_LEVELS } from "./street-data";
 
 type Level = 0 | 1 | 2;
@@ -52,6 +53,18 @@ export interface Outfit {
   /** On his back, the strap across his chest. Not over a vest. */
   bag?: "none" | "yes";
   bagC?: string;
+  /** What is printed on it (art.ts): a pattern all over his top or his legs, a drawing on his chest and on his back, and their own color. */
+  topX?: string;
+  lowX?: string;
+  front?: string;
+  back?: string;
+  printC?: string;
+  /** A pattern on his hat, and a drawing on the front of it. A pattern or a second look for his shoes, in a third color. */
+  numX?: string;
+  hatX?: string;
+  hatF?: string;
+  shoeX?: string;
+  shoeC2?: string;
 }
 const ONE_OF = {
   top: ["hoodie", "tee", "tank", "jacket", "vest"],
@@ -67,12 +80,13 @@ const ONE_OF = {
   sleeve: ["none", "left", "right", "both"],
   bag: ["none", "yes"],
 } as const;
+const PRINTED: Record<string, readonly { v: string }[]> = { topX: [...TILES, ...SHADES], lowX: [...TILES, ...LEGS], front: PRINTS, back: PRINTS, hatX: TILES, hatF: PRINTS, shoeX: [...TILES, ...SHOES], numX: NUMBERS };
 const COLORS = ["topA", "topB", "lowA", "lowB", "hatA", "hatB", "shoe", "shoeB", "sole"] as const;
 /** An outfit as text, to save it or send it to the other phones of a game. */
 export const outfitText = (o: Outfit): string => JSON.stringify(o);
 /** Text from somewhere else (another phone, a save): an outfit we know, or nothing. Whatever we don't know in it is left out. */
 export function readOutfit(text: string | undefined): Outfit | undefined {
-  if (!text || text.length > 600) return undefined;
+  if (!text || text.length > 800) return undefined;
   let o: Record<string, unknown>;
   try {
     const v: unknown = JSON.parse(text);
@@ -87,12 +101,13 @@ export function readOutfit(text: string | undefined): Outfit | undefined {
   const out: Record<string, unknown> = {};
   for (const k of [...COLORS, "top", "low", "hat", "topP"]) out[k] = o[k];
   for (const k of ["chain", "wrist", "shoes", "band", "glasses", "socks", "sleeve", "bag"] as const) if (known(k)) out[k] = o[k];
-  for (const k of ["wristC", "bandC", "glassC", "sockC", "sleeveC", "bagC"]) if (hex(o[k])) out[k] = o[k];
+  for (const k of ["wristC", "bandC", "glassC", "sockC", "sleeveC", "bagC", "printC", "shoeC2"]) if (hex(o[k])) out[k] = o[k];
+  for (const [k, l] of Object.entries(PRINTED)) if (o[k] === "none" || l.some((x) => x.v === o[k])) out[k] = o[k];
   if (typeof o["number"] === "boolean") out["number"] = o["number"];
   return out as unknown as Outfit;
 }
 /** The outfit as his gear, which every scene already hands to him. */
-export const gearOfOutfit = (o: Outfit): GearPick => ({ clTop: o.top, clTopA: o.topA, clTopB: o.topB, clTopP: o.topP, clLow: o.low, clLowA: o.lowA, clLowB: o.lowB, clHat: o.hat, clHatA: o.hatA, clHatB: o.hatB, shoeC: o.shoe, trimC: o.shoeB, soleC: o.sole, clNum: o.number ? "yes" : "no", clChain: o.chain ?? "none", clWrist: o.wrist ?? "none", clWristC: o.wristC ?? o.topB, clShoes: o.shoes ?? "plain", band: o.band ?? "none", bandC: o.bandC ?? o.topB, clGlass: o.glasses ?? "none", clGlassC: o.glassC ?? "#15171c", clSleeve: o.sleeve ?? "none", clSleeveC: o.sleeveC ?? o.topB, clBag: o.bag === "yes" && o.top !== "vest" ? "yes" : "none", clBagC: o.bagC ?? "#1b1e26", clSockC: o.sockC ?? "#f4f4f2", ...(o.socks === "high" && o.low === "shorts" ? { sock: "high" } : {}) });
+export const gearOfOutfit = (o: Outfit): GearPick => ({ ...(o.topX ? { clTopX: o.topX } : {}), ...(o.lowX ? { clLowX: o.lowX } : {}), ...(o.front ? { clFront: o.front } : {}), ...(o.back ? { clBack: o.back } : {}), ...(o.printC ? { clPrintC: o.printC } : {}), ...(o.numX ? { clNumX: o.numX } : {}), ...(o.hatX ? { clHatX: o.hatX } : {}), ...(o.hatF ? { clHatF: o.hatF } : {}), ...(o.shoeX ? { clShoeX: o.shoeX, clShoeC2: o.shoeC2 ?? o.printC ?? o.topA } : {}), clTop: o.top, clTopA: o.topA, clTopB: o.topB, clTopP: o.topP, clLow: o.low, clLowA: o.lowA, clLowB: o.lowB, clHat: o.hat, clHatA: o.hatA, clHatB: o.hatB, shoeC: o.shoe, trimC: o.shoeB, soleC: o.sole, clNum: o.number ? "yes" : "no", clChain: o.chain ?? "none", clWrist: o.wrist ?? "none", clWristC: o.wristC ?? o.topB, clShoes: o.shoes ?? "plain", band: o.band ?? "none", bandC: o.bandC ?? o.topB, clGlass: o.glasses ?? "none", clGlassC: o.glassC ?? "#15171c", clSleeve: o.sleeve ?? "none", clSleeveC: o.sleeveC ?? o.topB, clBag: o.bag === "yes" && o.top !== "vest" ? "yes" : "none", clBagC: o.bagC ?? "#1b1e26", clSockC: o.sockC ?? "#f4f4f2", ...(o.socks === "high" && o.low === "shorts" ? { sock: "high" } : {}) });
 
 /** The pieces that are here, by size of player. Each is a small file of its own. */
 const packs: Record<string, Shaped>[] = [{}, {}, {}];
@@ -391,7 +406,7 @@ const tuckUnder = (kind: string) => (sk: Skull) => {
 
 const KINDS = { top: 30, low: 31, hat: 32, tee: 33, shorts: 34, chain: 35, runner: 36, hightop: 37, tank: 38, jeans: 39, jacket: 40, vest: 41, sock: 42, longs: 43, boots: 44, bag: 45 } as const;
 const HEAD_GLSL = `
-uniform vec3 bagC, longA, longB, topA, topB, lowA, lowB, hatA, hatB, chainC; uniform float printOn; uniform int topP;
+uniform vec3 printC; uniform int numX; uniform vec3 bagC, longA, longB, topA, topB, lowA, lowB, hatA, hatB, chainC; uniform float printOn; uniform int topP;
 /**
  * An edge a pixel soft, from the size of a pixel on him (inkPx, worked out once): asking for it anew at every edge, inside a branch, makes
  * some computers prepare all the clothes there are as one piece, for ten seconds. soft: a distance in other units, so many to a height.
@@ -399,15 +414,38 @@ uniform vec3 bagC, longA, longB, topA, topB, lowA, lowB, hatA, hatB, chainC; uni
 float soft( float d, float unit ) { float w = max( inkPx * unit * 0.75, 1e-5 ); return 1.0 - smoothstep( - w, w, d ); }
 float ca( float d ) { return soft( d, 1.0 ); }
 /** His number: a place on the front half or the back half of its picture. */
-vec3 numberAt( vec2 uv, bool front, float wide ) { float px = float( textureSize( kitT, 0 ).y ); return textureLod( kitT, vec2( uv.x * 0.5 + ( front ? 0.0 : 0.5 ), uv.y ), max( 0.0, log2( max( inkPx * px / wide, 1e-4 ) ) ) ).rgb; }
+vec3 numberAt( vec2 uv, bool front, float wide ) { float px = float( textureSize( kitT, 0 ).y ); vec3 t = textureLod( kitT, vec2( uv.x * 0.5 + ( front ? 0.0 : 0.5 ), uv.y ), max( 0.0, log2( max( inkPx * px / wide, 1e-4 ) ) ) ).rgb; 
+  // (His number in two colors: the third one takes some of it. topA is the cloth it stands on: that stays.)
+  float k = numX == 1 ? smoothstep( 0.30, 0.72, 1.0 - uv.y ) : numX == 2 ? step( uv.y, 0.5 ) : numX == 3 ? step( 0.5, fract( uv.y * 9.0 ) ) : numX == 4 ? step( 0.0, uv.x + uv.y - 1.0 ) : 0.0;
+  return mix( t, printC, k * smoothstep( 0.02, 0.10, distance( t, topA ) ) ); }
 /** Knitted cuffs and hems: soft ribs, gone before they could shimmer (fine: how many of them go into one height there). */
 float ribs( float a, float fine ) { float w = inkPx * fine; return mix( mix( 0.80, 1.06, smoothstep( -0.35, 0.5, sin( a ) ) ), 0.95, smoothstep( 0.7, 1.8, w ) ); }
-/** A number on something that opens in front: big across the back, half as big on his chest beside the zip. */
-vec3 coatNumber( vec3 col, vec3 r, float ax ) {
-  if ( printOn < 0.5 || ax > 0.12 ) return col;
-  bool front = r.z > -0.004; vec2 uv = front ? ( r.xy - vec2( 0.058, 0.735 ) ) / 0.195 + 0.5 : vec2( - r.x / 0.30 + 0.5, ( r.y - 0.575 ) / 0.30 );
-  if ( uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 ) return col;
-  vec3 t = numberAt( uv, front, front ? 0.195 : 0.30 ); return mix( col, t, smoothstep( 0.02, 0.10, distance( t, topA ) ) );
+/**
+ * Prints and patterns (art.ts), for every garment there is: a pattern all over it, then a drawing on his chest or his back. One picture for
+ * everybody, asked for at most twice a point, at a size worked out from inkPx: no more versions of this paint, and nothing for it to unroll.
+ * clothX, L, H, S: the pattern of his top, his legs, his hat and his shoes (cell, how big, 1 = laid on him once, 2 = only side by side, and where its
+ * middle is), or a form it works out itself (-2, which one, and two heights). clothF, clothK: the drawings (cell, how wide, where its middle is).
+ */
+uniform sampler2D clothT; uniform vec4 clothX, clothL, clothH, clothS, clothF, clothK, clothB; uniform mat3 clothXC, clothLC, clothHC, clothSC; uniform vec3 printD, printL;
+vec3 layers( vec3 col, float cell, vec2 p, float wide, mat3 ink ) {
+  float per = inkPx * 128.0 / wide; vec3 t = textureLod( clothT, ( vec2( mod( cell, ${ART_COLS}.0 ), floor( cell / ${ART_COLS}.0 ) ) + p ) / vec2( ${ART_COLS}.0, 10.0 ), clamp( log2( max( per, 1e-4 ) ), 0.0, 3.0 ) ).rgb;
+  float e = clamp( per * 0.045, 0.012, 0.45 ); vec3 m = smoothstep( 0.5 - e, 0.5 + e, t );
+  return mix( mix( mix( col, ink[ 0 ], m.x ), ink[ 1 ], m.y ), ink[ 2 ], m.z );
+}
+/** The forms without a drawing. ax: how far from his middle. */
+float form( int f, vec3 r, float ax, vec4 X ) {
+  if ( f == 0 ) return smoothstep( X.z, X.z + X.w, r.y );
+  float z = abs( r.z - 0.006 ), side = step( 0.022, ax - mix( 0.110, 0.080, clamp( ( r.y - 0.10 ) / 0.42, 0.0, 1.0 ) ) );
+  float d = f == 1 ? - r.x : f == 2 ? abs( fract( r.y / 0.094 ) - 0.5 ) * 0.094 - 0.0235 : f == 3 ? abs( z - 0.0165 ) - 0.0062 : f == 4 ? z - 0.036 : f == 5 ? abs( r.y - 0.305 ) - 0.036
+    : f == 6 ? 0.006 - r.z : f == 7 ? 0.062 - r.z + 0.25 * max( 0.0, r.y - 0.04 ) : f == 8 ? r.z + 0.008 - 0.35 * max( 0.0, r.y - 0.05 ) : f == 9 ? 0.113 - ax : r.y - 0.066 - 0.12 * max( 0.0, 0.05 - r.z );
+  return ca( d ) * ( f == 3 || f == 4 ? side : 1.0 );
+}
+vec3 allOver( vec3 col, vec3 r, float ax, vec4 X, mat3 ink ) {
+  if ( X.x < -1.5 ) return mix( col, ink[ 0 ], form( int( X.y ), r, ax, X ) );
+  if ( X.x < 0.0 ) return col;
+  vec2 p = vec2( r.z > -0.004 ? r.x : 0.7 - r.x, X.w - r.y ) / X.y; vec2 q = ( fract( p ) * 112.0 + 8.0 ) / 128.0;
+  if ( X.z > 1.5 ) p = vec2( ( fract( p.x ) * 116.0 + 6.0 ) / 128.0, clamp( p.y + 0.5, 0.01, 0.985 ) ); else p = X.z > 0.5 ? clamp( p + 0.5, 0.01, 0.99 ) : q;
+  return layers( col, X.x, p, X.y, ink );
 }
 /** Where the second color goes on a top: the same on every size of man, because it is drawn on the resting one. */
 float topMark( vec3 r ) {
@@ -419,30 +457,49 @@ float topMark( vec3 r ) {
   if ( topP == 4 ) { vec2 c = vec2( ( r.z > 0.0 ? r.x : 0.7 - r.x ), r.y ) * 17.0; float n = vn( c ) * 0.65 + vn( c * 2.1 + 9.0 ) * 0.35; return smoothstep( 0.52, 0.535, n ); }
   return 0.0;
 }`;
-const BODY_GLSL = `else if ( kind == ${KINDS.top} ) {
-  vec3 r = vR.xyz; col = mix( topA, topB, topMark( r ) ); float wr = downArm( r ); bool arm = ax > 0.2;
+/** Which clothes are what, for the part that is worked out once for all of them. */
+const isKind = (...k: (keyof typeof KINDS)[]) => k.map((x) => `kind == ${KINDS[x]}`).join(" || ");
+/**
+ * First, once for whatever this is: its plain color, the pattern on it and the drawing (art.ts). Asked for in every piece of clothing by itself
+ * the graphics driver writes all of it out again each time, and the first open took ten seconds in place of four.
+ */
+const BODY_GLSL = `else if ( kind >= ${Math.min(...Object.values(KINDS))} && kind <= ${Math.max(...Object.values(KINDS))} ) {
+  vec3 pr = vR.xyz; float pax = ax; vec4 pX = vec4( -1.0 ), pF = vec4( -1.0 ); mat3 pI = clothXC; vec2 pp = vec2( 0.0 ); col = topA;
+  if ( ${isKind("top", "tee", "tank", "jacket", "vest")} ) {
+    if ( kind == ${KINDS.jacket} ) col = mix( topA, topB, step( 0.128, ax ) * ca( 0.012 - dot( vec3( ax, pr.yz ) - vec3( 0.11455, 0.81148, 0.01148 ), normalize( vec3( 0.10223, -0.11466, 0.00184 ) ) ) ) );
+    else if ( kind != ${KINDS.vest} ) col = mix( topA, topB, topMark( pr ) );
+    bool front = pr.z > -0.004; pX = clothX; if ( ax < 0.126 ) { if ( front ) pF = clothF; else pF = clothK; } pp = vec2( front ? pr.x : - pr.x, pF.w - pr.y );
+  } else if ( ${isKind("low", "shorts", "jeans", "longs")} ) { col = lowA; pX = clothL; pI = clothLC; }
+  else if ( ${isKind("runner", "hightop", "boots")} ) { col = shoeC; pX = clothS; pI = clothSC; pr = pX.x < -1.5 ? vec3( 1.0, vR.y, vR.z ) : vec3( vR.z, vR.y, 1.0 ); }
+  else if ( kind == ${KINDS.hat} ) { col = hatA; if ( vR.w > 0.5 && vR.w < 1.5 ) { pX = clothH; pI = clothHC; if ( pr.z * clothB.z > 0.0 ) pF = clothB; } pp = vec2( pr.x * clothB.z, clothB.w - pr.y ); }
+  if ( pX.x > -0.5 || pX.x < -1.5 ) col = allOver( col, pr, pax, pX, pI );
+  if ( pF.x > -0.5 ) { pp = pp / pF.y + 0.5; if ( pp.x > 0.01 && pp.x < 0.99 && pp.y > 0.01 && pp.y < 0.99 ) col = layers( col, pF.x, pp, pF.y, mat3( printC, printD, printL ) ); }
+  if ( printOn > 0.5 && ax < 0.12 && kind != ${KINDS.top} && ( ${isKind("tee", "tank", "jacket", "vest")} ) ) {
+    // His number: front and back on a shirt; on what opens in front big across the back, and half as big on his chest beside the zip.
+    bool front = pr.z > -0.004, coat = ${isKind("jacket", "vest")}; float wide = front && coat ? 0.195 : 0.30;
+    vec2 uv = front && coat ? ( pr.xy - vec2( 0.058, 0.735 ) ) / 0.195 + 0.5 : vec2( ( front ? pr.x : - pr.x ) / 0.30 + 0.5, ( pr.y - 0.575 ) / 0.30 );
+    if ( uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0 ) { vec3 t = numberAt( uv, front, wide ); col = mix( col, t, smoothstep( 0.02, 0.10, distance( t, topA ) ) ); }
+  }
+  if ( kind == ${KINDS.top} ) {
+  vec3 r = vR.xyz; float wr = downArm( r ); bool arm = ax > 0.2;
   if ( ! arm && r.y > 0.55 && r.y < 0.72 && r.z > 0.02 ) { float pk = max( ax - 0.074 + 0.55 * max( r.y - 0.612, 0.0 ), abs( r.y - 0.6250 ) - 0.0390 ); col *= 1.0 - 0.34 * ca( abs( pk + 0.0014 ) - 0.0016 ); }
   if ( arm ) { vec3 o = vec3( ax, r.yz ) - vec3( 0.29351, 0.62271, 0.12442 ); float a = atan( o.z, o.x + o.y ); col = mix( col, topB * ribs( a * 22.0, 720.0 ), 1.0 - ca( wr + 0.0305 ) ); }
   else if ( r.y < 0.60 ) { float a = atan( r.x, r.z ); col = mix( col, topB * ribs( a * 46.0, 560.0 ), ca( r.y - 0.5665 ) ); }
   if ( r.y > 0.80 && ax < 0.13 ) { col = mix( col, mix( vec3( 0.93 ), topB, 0.15 ), smoothstep( 0.45, 0.6, vK.y ) ); col = mix( col, topB * 0.62, smoothstep( 0.4, 0.6, vK.z ) ); }
   rough = 0.86; col *= mix( 0.62, 1.0, vK.x );
 } else if ( kind == ${KINDS.tee} ) {
-  vec3 r = vR.xyz; col = mix( topA, topB, topMark( r ) ); float al = dot( vec3( ax, r.yz ) - vec3( 0.11455, 0.81148, 0.01148 ), normalize( vec3( 0.10223, -0.11466, 0.00184 ) ) );
-  if ( printOn > 0.5 ) { bool front = r.z > -0.004; vec2 uv = vec2( ( front ? r.x : - r.x ) / 0.30 + 0.5, ( r.y - 0.575 ) / 0.30 ); if ( uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0 && ax < 0.12 ) { vec3 t = numberAt( uv, front, 0.30 ); col = mix( col, t, smoothstep( 0.02, 0.10, distance( t, topA ) ) ); } }
+  vec3 r = vR.xyz; float al = dot( vec3( ax, r.yz ) - vec3( 0.11455, 0.81148, 0.01148 ), normalize( vec3( 0.10223, -0.11466, 0.00184 ) ) );
   col = mix( col, topB, step( 0.1385, ax ) * step( al, 0.120 ) * ca( 0.1005 - al ) ); col = mix( col, topB * ribs( atan( r.x, r.z ) * 40.0, 620.0 ), smoothstep( 0.4, 0.6, vK.y ) );
   col = mix( col, topA * 0.42, smoothstep( 0.4, 0.6, vK.z ) ); rough = 0.84; col *= mix( 0.62, 1.0, vK.x );
 } else if ( kind == ${KINDS.tank} ) {
   // A tank top: the shirt's paint without its sleeves, and a line of the second color round every opening.
-  vec3 r = vR.xyz; col = mix( topA, topB, topMark( r ) );
-  if ( printOn > 0.5 ) { bool front = r.z > -0.004; vec2 uv = vec2( ( front ? r.x : - r.x ) / 0.30 + 0.5, ( r.y - 0.575 ) / 0.30 ); if ( uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0 && ax < 0.12 ) { vec3 t = numberAt( uv, front, 0.30 ); col = mix( col, t, smoothstep( 0.02, 0.10, distance( t, topA ) ) ); } }
+  vec3 r = vR.xyz;
   vec3 pc = ( vec3( ax, r.yz ) - vec3( 0.16055, 0.79948, 0.01148 ) ) / vec3( 0.0640, 0.0980, 0.1200 ); vec3 nc = ( r - vec3( 0.0, 0.8820, 0.022 ) ) / vec3( 0.0600, 0.0760, 0.0740 );
   col = mix( col, topB, ca( min( ( length( pc ) - 1.0 ) * 0.075, ( length( nc ) - 1.0 ) * 0.065 ) - 0.0075 ) * step( 0.68, r.y ) );
   col = mix( col, topA * 0.42, smoothstep( 0.4, 0.6, vK.z ) ); rough = 0.82; col *= mix( 0.62, 1.0, vK.x );
 } else if ( kind == ${KINDS.jacket} ) {
   // A varsity jacket: sleeves in the second color, ribs in the first with two lines, his number across the back.
   vec3 r = vR.xyz; float al = dot( vec3( ax, r.yz ) - vec3( 0.11455, 0.81148, 0.01148 ), normalize( vec3( 0.10223, -0.11466, 0.00184 ) ) ); float wr = downArm( r ); bool arm = ax > 0.2; vec3 dark = topA * 0.62;
-  col = mix( topA, topB, step( 0.128, ax ) * ca( 0.012 - al ) );
-  col = coatNumber( col, r, ax );
   if ( r.z > 0.02 && ax < 0.03 ) { col *= 1.0 - 0.5 * ca( ax - 0.0014 ); vec2 b = vec2( ax, abs( fract( ( r.y - 0.575 ) / 0.05 ) - 0.5 ) * 0.05 ); if ( r.y > 0.585 && r.y < 0.815 ) col = mix( col, topB, ca( length( b ) - 0.0072 ) ); }
   if ( arm ) { vec3 o = vec3( ax, r.yz ) - vec3( 0.29351, 0.62271, 0.12442 ); float a = atan( o.z, o.x + o.y ); float k = wr + 0.0305; col = mix( col, mix( dark * ribs( a * 22.0, 720.0 ), topB, ca( abs( abs( k - 0.018 ) - 0.0062 ) - 0.0026 ) ), 1.0 - ca( k ) ); }
   else if ( r.y < 0.60 ) { col = mix( col, mix( dark * ribs( atan( r.x, r.z ) * 46.0, 560.0 ), topB, ca( abs( abs( r.y - 0.5490 ) - 0.0062 ) - 0.0026 ) ), ca( r.y - 0.5665 ) ); }
@@ -450,14 +507,14 @@ const BODY_GLSL = `else if ( kind == ${KINDS.top} ) {
   rough = arm ? 0.55 : 0.86; col *= mix( 0.62, 1.0, vK.x );
 } else if ( kind == ${KINDS.vest} ) {
   // A puffer vest: a little shine, dark seams between the rolls, the zip and the inside of the collar in the second color.
-  vec3 r = vR.xyz; col = topA; float s = abs( fract( ( r.y - 0.540 ) / 0.060 + 0.5 ) - 0.5 ) * 0.060; col = coatNumber( col, r, ax ); col *= mix( 0.62, 1.0, smoothstep( 0.0, 0.010, s + step( 0.5, vK.y ) ) );
+  vec3 r = vR.xyz; float s = abs( fract( ( r.y - 0.540 ) / 0.060 + 0.5 ) - 0.5 ) * 0.060; col *= mix( 0.62, 1.0, smoothstep( 0.0, 0.010, s + step( 0.5, vK.y ) ) );
   if ( r.z > 0.02 ) col = mix( col, topB, ca( ax - 0.0036 ) ); col = mix( col, topB * 0.8, smoothstep( 0.4, 0.6, vK.z ) );
   rough = 0.42; col *= mix( 0.62, 1.0, vK.x );
 } else if ( kind == ${KINDS.longs} ) {
-  vec3 r = vR.xyz; col = lowA; col = mix( col, lowB, max( ca( r.y - 0.2660 ), ca( abs( r.y - 0.2760 ) - 0.0028 ) ) );
+  vec3 r = vR.xyz; col = mix( col, lowB, max( ca( r.y - 0.2660 ), ca( abs( r.y - 0.2760 ) - 0.0028 ) ) );
   col = mix( col, lowA * 0.42, smoothstep( 0.4, 0.6, vK.z ) ); rough = 0.82; col *= mix( 0.62, 1.0, vK.x );
 } else if ( kind == ${KINDS.boots} ) {
-  float x = ax - 0.113, y = vR.y, z = vR.z; col = shoeC; col *= 1.0 - 0.30 * ca( abs( length( vec2( x * 1.1, z - 0.098 ) ) - 0.047 ) - 0.0013 ) * step( z, 0.092 ) * step( y, 0.10 );
+  float x = ax - 0.113, y = vR.y, z = vR.z; col *= 1.0 - 0.30 * ca( abs( length( vec2( x * 1.1, z - 0.098 ) ) - 0.047 ) - 0.0013 ) * step( z, 0.092 ) * step( y, 0.10 );
   col = mix( col, accentC, max( ca( 0.1530 - y ), ca( z + 0.040 ) * step( 0.045, y ) ) );
   float lace = step( abs( x ), 0.0170 ) * step( 0.072, y ) * step( y, 0.152 ) * step( 0.014, z ); col = mix( col, mix( shoeC * 0.55, accentC, soft( abs( fract( ( y + z * -0.6 ) * 62.0 ) - 0.5 ) - 0.24, 62.0 ) ), lace );
   col = mix( col, soleC, ca( y - 0.0385 - 0.008 * smoothstep( 0.10, 0.15, z ) ) );
@@ -469,14 +526,14 @@ const BODY_GLSL = `else if ( kind == ${KINDS.top} ) {
 } else if ( kind == ${KINDS.jeans} ) {
   // Denim: worn lighter down the front of the leg, a seam down the side, a turned-up hem that shows its pale inside.
   vec3 r = vR.xyz; float cx = mix( 0.110, 0.082, clamp( ( r.y - 0.10 ) / 0.42, 0.0, 1.0 ) ); float worn = smoothstep( 0.02, 0.06, r.z ) * exp( - pow( ( ax - cx ) / 0.034, 2.0 ) ) * smoothstep( 0.16, 0.30, r.y ) * ( 1.0 - smoothstep( 0.44, 0.54, r.y ) );
-  col = mix( lowA, lowA * 1.5 + 0.05, worn * 0.6 ); col = mix( col, lowB, ca( abs( r.z - 0.006 ) - 0.0016 ) * step( 0.02, ax - cx ) * 0.85 ); col = mix( col, lowA * 0.4 + 0.42, ca( r.y - 0.1525 ) );
+  col = mix( col, col * 1.5 + 0.05, worn * 0.6 ); col = mix( col, lowB, ca( abs( r.z - 0.006 ) - 0.0016 ) * step( 0.02, ax - cx ) * 0.85 ); col = mix( col, lowA * 0.4 + 0.42, ca( r.y - 0.1525 ) );
   rough = 0.9; col *= mix( 0.60, 1.0, vK.x );
 } else if ( kind == ${KINDS.shorts} ) {
-  vec3 r = vR.xyz; col = lowA; float out1 = ax - mix( 0.095, 0.080, clamp( ( r.y - 0.32 ) / 0.20, 0.0, 1.0 ) );
+  vec3 r = vR.xyz; float out1 = ax - mix( 0.095, 0.080, clamp( ( r.y - 0.32 ) / 0.20, 0.0, 1.0 ) );
   col = mix( col, lowB, ca( abs( r.z - 0.006 ) - 0.0150 ) * step( 0.025, out1 ) ); col = mix( col, lowB, ca( r.y - 0.3320 ) );
   col = mix( col, lowA * 0.42, smoothstep( 0.4, 0.6, vK.z ) ); rough = 0.78; col *= mix( 0.62, 1.0, vK.x );
 } else if ( kind == ${KINDS.runner} || kind == ${KINDS.hightop} ) {
-  bool high = kind == ${KINDS.hightop}; float x = ax - 0.113, y = vR.y, z = vR.z; float side = step( 0.014, abs( x ) ); col = shoeC;
+  bool high = kind == ${KINDS.hightop}; float x = ax - 0.113, y = vR.y, z = vR.z; float side = step( 0.014, abs( x ) );
   if ( high ) { col = mix( col, accentC, ca( length( vec2( z + 0.002, y - 0.112 ) ) - 0.0175 ) * side ); col = mix( col, soleC, ca( length( vec2( z + 0.002, y - 0.112 ) ) - 0.0085 ) * side ); col = mix( col, accentC, ca( z + 0.036 ) * step( 0.04, y ) ); col = mix( col, soleC, ca( - ( z - 0.108 ) - 0.2 * ( y - 0.04 ) ) ); }
   else { col = mix( col, accentC, ca( abs( y - 0.060 - 0.010 * sin( z * 46.0 + 1.0 ) ) - 0.0085 ) * side ); col = mix( col, accentC, ca( z + 0.034 ) * step( 0.05, y ) ); }
   float lace = step( abs( x ), 0.0160 ) * step( 0.060, y ) * step( z, 0.096 ) * step( 0.014, z ); col = mix( col, mix( shoeC * 0.55, soleC, soft( abs( fract( ( high ? y + z * -0.6 : z ) * 78.0 ) - 0.5 ) - 0.27, 78.0 ) ), lace );
@@ -485,7 +542,7 @@ const BODY_GLSL = `else if ( kind == ${KINDS.top} ) {
 } else if ( kind == ${KINDS.chain} ) {
   col = chainC * mix( 0.72, 1.25, smoothstep( -0.4, 0.8, sin( ( vR.y + ax * 0.35 - vR.z * 0.4 ) * 620.0 ) ) ); rough = 0.28; rimK = 1.6; col *= mix( 0.7, 1.0, vK.x );
 } else if ( kind == ${KINDS.low} ) {
-  vec3 r = vR.xyz; col = lowA; float out1 = ax - mix( 0.110, 0.082, clamp( ( r.y - 0.10 ) / 0.42, 0.0, 1.0 ) );
+  vec3 r = vR.xyz; float out1 = ax - mix( 0.110, 0.082, clamp( ( r.y - 0.10 ) / 0.42, 0.0, 1.0 ) );
   col = mix( col, lowB, ca( abs( r.z - 0.006 ) - 0.0135 ) * step( 0.02, out1 ) * step( r.y, 0.62 ) );
   float a = atan( r.z - 0.008, out1 ); col = mix( col, lowB * ribs( a * 20.0, 640.0 ), ca( r.y - 0.1465 ) );
   rough = 0.84; col *= mix( 0.62, 1.0, vK.x );
@@ -494,14 +551,91 @@ const BODY_GLSL = `else if ( kind == ${KINDS.top} ) {
   if ( vR.w < 0.5 ) { col = ( abs( hatSeam ) > 0.5 ? hatA : hatB ) * 0.3; rimK = 0.0; }
   else if ( vR.w > 2.5 ) { col = hatSeam < -0.5 ? hatA : hatB; col *= 1.0 - 0.16 * soft( abs( fract( vMapUv.y * 4.0 ) - 0.5 ) - 0.05, 60.0 ) * step( 0.1, vMapUv.y ); }
   else if ( vR.w > 1.5 ) col = hatB * ribs( a * 34.0, 500.0 );
-  else { col = hatA; if ( hatSeam < -1.5 ) { col = mix( col, hatB, max( soft( abs( fract( vMapUv.x * 2.0 + 0.5 ) - 0.5 ) - 0.012, 3.5 ), soft( vMapUv.y - 0.055, 7.0 ) ) ); } else if ( hatSeam < -0.5 ) { col = mix( col, hatB, soft( abs( vMapUv.y - 0.20 ) - 0.085, 7.0 ) ); } else if ( hatSeam > 0.5 ) { float s = abs( fract( vMapUv.x * 6.0 + 0.5 ) - 0.5 ) * ( 1.02 - vMapUv.y ); col *= 1.0 - 0.28 * soft( s - 0.012, 10.0 ); col = mix( col, hatB, step( 0.955, vMapUv.y ) );
+  else { if ( hatSeam < -1.5 ) { col = mix( col, hatB, max( soft( abs( fract( vMapUv.x * 2.0 + 0.5 ) - 0.5 ) - 0.012, 3.5 ), soft( vMapUv.y - 0.055, 7.0 ) ) ); } else if ( hatSeam < -0.5 ) { if ( clothB.x < 0.0 ) col = mix( col, hatB, soft( abs( vMapUv.y - 0.20 ) - 0.085, 7.0 ) ); } else if ( hatSeam > 0.5 ) { float s = abs( fract( vMapUv.x * 6.0 + 0.5 ) - 0.5 ) * ( 1.02 - vMapUv.y ); col *= 1.0 - 0.28 * soft( s - 0.012, 10.0 ); col = mix( col, hatB, step( 0.955, vMapUv.y ) );
     // The gap over the strap, across from the brim: what tells a cap worn backwards from a beanie.
     float d = abs( fract( vMapUv.x ) - 0.5 ) * 6.28318; float gap = length( vec2( d / 0.46, vMapUv.y / 0.36 ) ) - 1.0;
     col = mix( col, hatA * 0.62, soft( gap - 0.13, 24.0 ) ); col = mix( col, hairC * 0.75, soft( gap, 24.0 ) ); col = mix( col, hatB, soft( vMapUv.y - 0.105, 7.0 ) * step( d, 0.62 ) ); } else col *= ribs( a * 28.0, 1000.0 ) * 0.98; }
   rough = 0.85; col *= mix( 0.6, 1.0, vK.x );
+}
 }`;
 const hexOf = (v: string | undefined, plain: string) => (/^#[0-9a-f]{6}$/i.test(v ?? "") ? v! : plain);
 const color = (v: string | undefined, plain: string) => new THREE.Color(hexOf(v, plain));
+
+/** The sheet of drawings: one small picture for everybody, asked for the first time somebody's clothes have one. */
+let sheet: THREE.Texture | null = null;
+let blank: THREE.DataTexture | null = null;
+let sheetReady: Promise<void> = Promise.resolve();
+/** For pictures: the drawings are there when this is done. */
+export const loadPrints = (): Promise<void> => (clothSheet(), sheetReady);
+function noSheet(): THREE.DataTexture {
+  if (!blank) (blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1)).needsUpdate = true;
+  return blank;
+}
+function clothSheet(): THREE.Texture {
+  if (sheet) return sheet;
+  if (!CLOTH_FILE || typeof Image === "undefined" || typeof document === "undefined") return noSheet();
+  // (Plain cloth until it is there: one black point says that nothing is printed.)
+  const t = (sheet = noSheet().clone());
+  t.needsUpdate = true;
+  const im = new Image();
+  im.src = `/rebuild-data/arcade/${CLOTH_FILE}`;
+  sheetReady = im
+    .decode()
+    .then(() => {
+      t.dispose();
+      Object.assign(t, { isDataTexture: false, image: im, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, flipY: false, colorSpace: THREE.NoColorSpace });
+      t.needsUpdate = true;
+    })
+    .catch(() => void (sheet = null));
+  return t;
+}
+/** Where a pattern that starts at the hem has its middle, by what he has on his legs. */
+const HEM: Record<string, number> = { shorts: 0.49, longs: 0.425, jeans: 0.32, joggers: 0.315 };
+/** How high the middle of a drawing on a hat is. */
+const HAT_FRONT: Record<string, number> = { cap: 1.02, capback: 1.0, beanie: 1.027, bucket: 1.02, wrap: 1.012 };
+const OFF = () => new THREE.Vector4(-1, 1, 0, 0);
+/** Everything the paint has to know about what is printed on him. */
+function printed(gear: GearPick) {
+  const [a, b] = [color(gear["clTopA"], "#2b2f38"), color(gear["clTopB"], "#e8e4da")];
+  const c = color(gear["clPrintC"], hexOf(gear["clTopB"], "#e8e4da"));
+  const light = (x: THREE.Color) => x.r * 0.3 + x.g * 0.59 + x.b * 0.11;
+  const all = (id: string | undefined, a1: THREE.Color, b1: THREE.Color, mid: number, fade: [number, number], k = 1, c1 = c) => {
+    const how = TILE[id ?? ""];
+    const ink = new THREE.Matrix3();
+    const put = (n: number, q: THREE.Color) => ink.elements.splice(n * 3, 3, q.r, q.g, q.b);
+    const f = FORM[id ?? ""];
+    if (f !== undefined) return put(0, f >= 7 ? c1 : b1), [new THREE.Vector4(-2, f, ...fade), ink] as const;
+    if (!how) return [OFF(), ink] as const;
+    const dark = light(a1) > 0.03;
+    const of = (x: string) =>
+      x === "a-" ? (dark ? a1.clone().multiplyScalar(0.32) : a1.clone().lerp(new THREE.Color("#ffffff"), 0.06))
+      : x === "m" ? a1.clone().lerp(b1, 0.45)
+      : x === "p" ? a1.clone().lerp(new THREE.Color("#ffffff"), 0.72)
+      : x === "p-" ? a1.clone().lerp(new THREE.Color("#ffffff"), 0.34)
+      : x === "d" ? new THREE.Color("#1b1e26")
+      : x === "c" ? c1 : x === "a" ? a1 : b1;
+    how.ink.forEach((x, i) => put(i, of(x)));
+    return [new THREE.Vector4(cellOf(id), how.size * k, id === "dye" ? 1 : id === "blaze" ? 2 : 0, mid), ink] as const;
+  };
+  const low = gear["clLow"] ?? "";
+  const [x, xc] = all(gear["clTopX"], a, b, 0.7, [0.60, 0.17]);
+  const [l, lc] = all(gear["clLowX"], color(gear["clLowA"], "#23262e"), color(gear["clLowB"], "#e8e4da"), gear["clLowX"] === "blaze" ? HEM[low] ?? 0.4 : 0.4, low === "shorts" ? [0.34, 0.16] : [0.16, 0.34]);
+  const [h, hc] = all(gear["clHatX"], color(gear["clHatA"], "#2b2f38"), color(gear["clHatB"], "#e8e4da"), 1, [0.97, 0.06], 0.42);
+  const [s, sc] = all(gear["clShoeX"], color(gear["shoeC"], "#f4f4f2"), color(gear["trimC"], "#1d4ed8"), 0.06, [0.03, 0.08], 0.5, color(gear["clShoeC2"], "#e8702a"));
+  const at = (id: string | undefined, wide: number, y: number) => (id ? new THREE.Vector4(cellOf(id), wide, 0, y) : OFF());
+  const [f, k] = [at(gear["clFront"], 0.2, 0.728), at(gear["clBack"], 0.23, 0.715)];
+  // (On a cap worn backwards it is over his neck, where the brim isn't: no room there. Then it stands on the other side.)
+  const badge = gear["clHatF"] && gear["clHat"] !== "phones" && gear["clHat"] !== "none" ? new THREE.Vector4(cellOf(gear["clHatF"]), 0.05, gear["clHat"] === "capback" ? -1 : 1, HAT_FRONT[gear["clHat"] ?? ""] ?? 1.0) : OFF();
+  // The line round a drawing: dark, and on dark cloth it disappears into it.
+  const second = Math.abs(light(b) - light(c)) < 0.02 && b.equals(c) ? new THREE.Color(light(c) > 0.6 ? "#8b92a3" : "#f4f4f2") : b;
+  return {
+    clothT: { value: x.x >= 0 || l.x >= 0 || f.x >= 0 || k.x >= 0 || h.x >= 0 || s.x >= 0 || badge.x >= 0 ? clothSheet() : noSheet() },
+    clothX: { value: x }, clothL: { value: l }, clothF: { value: f }, clothK: { value: k }, clothH: { value: h }, clothS: { value: s }, clothB: { value: badge },
+    clothXC: { value: xc }, clothLC: { value: lc }, clothHC: { value: hc }, clothSC: { value: sc },
+    numX: { value: Math.max(0, NUMBERS.findIndex((n) => n.v === gear["clNumX"])) },
+    printC: { value: c }, printD: { value: second }, printL: { value: new THREE.Color("#14161b") },
+  };
+}
 
 function wear(gear: GearPick, level: Level): Street | null {
   const files = packs[level]!;
@@ -573,7 +707,7 @@ function wear(gear: GearPick, level: Level): Street | null {
     },
     tuck: kind === "phones" ? pressed : hats ? tuckUnder(kind) : undefined,
     paint: {
-      key: "street-9",
+      key: "street-13",
       head: `${HEAD_GLSL}\nuniform float hatSeam;`,
       body: BODY_GLSL,
       uniforms: {
@@ -589,6 +723,7 @@ function wear(gear: GearPick, level: Level): Street | null {
         hatSeam: { value: kind === "beanie" ? 0 : kind === "bucket" ? -1 : kind === "wrap" ? -2 : 1 },
         bagC: { value: color(gear["clBagC"], "#1b1e26") },
         longA: { value: color(gear["clSockC"], "#f4f4f2") },
+        ...printed(gear),
         longB: { value: color(gear["trimC"], "#1d4ed8") },
       },
     },
