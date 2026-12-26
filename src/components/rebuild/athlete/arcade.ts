@@ -86,13 +86,14 @@ export const loadArcade = (level: Level = 1, football = false): Promise<void> =>
 function load(level: Level, football: boolean): Promise<void> {
   const n = level + (football ? 3 : 0);
   return (waits[n] ??= Promise.all([
-    fetch(`/rebuild-data/arcade/${ARCADE_FILES[n]}`).then((r) =>
+    // (A line that went dead ends here, so that asking again asks anew.)
+    fetch(`/rebuild-data/arcade/${ARCADE_FILES[n]}`, { signal: AbortSignal.timeout?.(45000) ?? null }).then((r) =>
       r.ok ? r.arrayBuffer() : Promise.reject(new Error(`arcade ${r.status}`)),
     ),
     // The letters on his shirt.
     typeof document === "undefined"
       ? null
-      : document.fonts?.load(`700 40px "Barlow Condensed"`).catch(() => null),
+      : Promise.race([document.fonts?.load(`700 40px "Barlow Condensed"`).catch(() => null), new Promise((ok) => setTimeout(ok, 8000))]),
   ])
     .then(([b]) => void ((football ? pads : men)[level] = decode(b, n)))
     .catch((e) => {

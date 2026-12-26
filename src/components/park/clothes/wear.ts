@@ -130,7 +130,7 @@ export const PIECES: readonly string[] = Object.keys(STREET_FILES[1]!);
 export const piecesOf = (o: Pick<Outfit, "top" | "low" | "chain" | "shoes" | "bag">): string[] => [...(o.bag === "yes" && !closed(o.top) ? [thick(o.top) ? "bagh" : "bag"] : []), o.top, o.low, ...((o.shoes ?? "plain") === "plain" ? [] : [o.shoes!]), ...((o.chain ?? "none") === "none" || closed(o.top) ? [] : [thick(o.top) ? "chainh" : "chain"])];
 function piece(level: Level, k: string): Promise<void> {
   const id = `${level}${k}`;
-  return (waits[id] ??= fetch(`/rebuild-data/arcade/${STREET_FILES[level]![k]}`)
+  return (waits[id] ??= fetch(`/rebuild-data/arcade/${STREET_FILES[level]![k]}`, { signal: AbortSignal.timeout?.(45000) ?? null })
     .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`street ${r.status}`))))
     .then((b) => void (packs[level]![k] = decode(b, level, { [k]: STREET_LEVELS[level]![k]! })[k]!))
     .catch((e) => {
@@ -142,8 +142,6 @@ function piece(level: Level, k: string): Promise<void> {
 export function loadStreet(level: Level = 1, pieces: readonly string[] = PIECES): Promise<void> {
   if (!arcadeOn()) return Promise.resolve();
   street.wear = wear;
-  // (Everybody made from now on has the clothes in his paint, dressed or not: one version for a phone to build, not two.)
-  Object.assign(street, { paint: { ...PAINT, uniforms: () => paintOf({}) } });
   return Promise.all([...new Set(pieces)].filter((k) => STREET_FILES[level]![k]).map((k) => piece(level, k))).then(() => undefined);
 }
 export const streetReady = (level: Level = 1, pieces: readonly string[] = PIECES): boolean => pieces.every((k) => !!packs[level]![k]);
@@ -157,9 +155,21 @@ export const gearForGame = (o: Outfit | undefined, levels: Level[] = [1, 2]): Ge
 export function dressGame(who: Record<string, Outfit | undefined>): { on(): void; off(): void } {
   const has = new Map(Object.entries(who).map(([id, o]) => [id, gearForGame(o)]));
   const of = (id: string) => has.get(id);
+  // (What all of them wear between them: known before the first one is made.)
+  const needs = [...has.values()].flatMap(needsOf);
   return {
-    on: () => void (street.of = of),
-    off: () => void (street.of === of && (street.of = undefined)),
+    on: () => {
+      if (street.of === of) return;
+      street.of = of;
+      ask(needs);
+      share();
+    },
+    off: () => {
+      if (street.of !== of) return;
+      street.of = undefined;
+      ask([]);
+      share();
+    },
   };
 }
 
@@ -510,8 +520,8 @@ float form( int f, vec3 r, float ax, vec4 X ) {
   return ca( d ) * ( f == 3 || f == 4 ? side : 1.0 );
 }
 vec3 allOver( vec3 col, vec3 r, float ax, vec4 X, mat3 ink ) {
-  if ( X.x < -1.5 ) return mix( col, ink[ 0 ], form( int( X.y ), r, ax, X ) );
-  if ( X.x < 0.0 ) return col;
+  if ( USE_FORM && X.x < -1.5 ) return mix( col, ink[ 0 ], form( int( X.y ), r, ax, X ) );
+  if ( ! USE_TILE || X.x < 0.0 ) return col;
   vec2 p = vec2( r.z > -0.004 ? r.x : 0.7 - r.x, X.w - r.y ) / X.y; vec2 q = ( fract( p ) * 112.0 + 8.0 ) / 128.0;
   if ( X.z > 1.5 ) p = vec2( ( fract( p.x ) * 116.0 + 6.0 ) / 128.0, clamp( p.y + 0.5, 0.01, 0.985 ) ); else p = X.z > 0.5 ? clamp( p + 0.5, 0.01, 0.99 ) : q;
   return layers( col, X.x, p, X.y, ink );
@@ -532,9 +542,9 @@ const BODY_GLSL = `else if ( kind >= ${Math.min(...Object.values(KINDS))} && kin
   } else if ( ${isKind("low", "shorts", "jeans", "longs", "track", "cargo")} ) { col = lowA; pX = clothL; pI = clothLC; }
   else if ( ${isKind("runner", "hightop", "boots", "slides", "court")} ) { col = shoeC; pX = clothS; pI = clothSC; pr = pX.x < -1.5 ? vec3( 1.0, vR.y, vR.z ) : vec3( vR.z, vR.y, 1.0 ); }
   else if ( kind == ${KINDS.hat} ) { col = hatA; if ( vR.w > 0.5 && vR.w < 1.5 ) { pX = clothH; pI = clothHC; if ( pr.z * clothB.z > 0.0 ) pF = clothB; } pp = vec2( pr.x * clothB.z, clothB.w - pr.y ); }
-  if ( pX.x > -0.5 || pX.x < -1.5 ) col = allOver( col, pr, pax, pX, pI );
-  if ( pF.x > -0.5 ) { pp = pp / pF.y + 0.5; if ( pp.x > 0.01 && pp.x < 0.99 && pp.y > 0.01 && pp.y < 0.99 ) col = layers( col, pF.x, pp, pF.y, mat3( printC, printD, printL ) ); }
-  if ( printOn > 0.5 && ax < 0.12 && kind != ${KINDS.top} && ( ${isKind("tee", "tank", "jacket", "vest", "ltee", "polo", "puffer")} ) ) {
+  if ( USE_PATTERN && ( pX.x > -0.5 || pX.x < -1.5 ) ) col = allOver( col, pr, pax, pX, pI );
+  if ( USE_DRAWING && pF.x > -0.5 ) { pp = pp / pF.y + 0.5; if ( pp.x > 0.01 && pp.x < 0.99 && pp.y > 0.01 && pp.y < 0.99 ) col = layers( col, pF.x, pp, pF.y, mat3( printC, printD, printL ) ); }
+  if ( USE_NUMBER && printOn > 0.5 && ax < 0.12 && kind != ${KINDS.top} && ( ${isKind("tee", "tank", "jacket", "vest", "ltee", "polo", "puffer")} ) ) {
     // His number: front and back on a shirt; on what opens in front big across the back, and half as big on his chest beside the zip.
     bool front = pr.z > -0.004, coat = ${isKind("jacket", "vest", "polo", "puffer")}; float wide = front && coat ? 0.195 : 0.30;
     vec2 uv = front && coat ? ( pr.xy - vec2( 0.058, 0.735 ) ) / 0.195 + 0.5 : vec2( ( front ? pr.x : - pr.x ) / 0.30 + 0.5, ( pr.y - 0.575 ) / 0.30 );
@@ -628,10 +638,10 @@ const BODY_GLSL = `else if ( kind >= ${Math.min(...Object.values(KINDS))} && kin
     if ( vR.w < 0.5 ) { col = ( abs( hatSeam ) > 0.5 ? hatA : hatB ) * 0.3; rimK = 0.0; }
     else if ( vR.w > 2.5 ) { col = hatSeam < -0.5 ? hatA : hatB; c0 = col * 0.84; if ( v > 0.1 ) d0 = ( abs( fract( v * 4.0 ) - 0.5 ) - 0.05 ) / 60.0; }
     else if ( vR.w > 1.5 ) { d2 = -9.0; ra = a * 34.0; rf = 500.0; }
-    else if ( hatSeam < -2.5 ) d1 = min( v - 0.030, length( vec2( ( fract( vMapUv.x * 26.0 ) - 0.5 ) * 0.17, v - 0.115 ) ) - 0.034 ) / 7.0;
-    else if ( hatSeam < -1.5 ) d1 = min( ( abs( fract( vMapUv.x * 2.0 + 0.5 ) - 0.5 ) - 0.012 ) / 3.5, ( v - 0.055 ) / 7.0 );
-    else if ( hatSeam < -0.5 ) { if ( clothB.x < 0.0 ) d1 = ( abs( v - 0.20 ) - 0.085 ) / 7.0; }
-    else if ( hatSeam > 0.5 ) {
+    else if ( hatSeam == -3.0 ) d1 = min( v - 0.030, length( vec2( ( fract( vMapUv.x * 26.0 ) - 0.5 ) * 0.17, v - 0.115 ) ) - 0.034 ) / 7.0;
+    else if ( hatSeam == -2.0 ) d1 = min( ( abs( fract( vMapUv.x * 2.0 + 0.5 ) - 0.5 ) - 0.012 ) / 3.5, ( v - 0.055 ) / 7.0 );
+    else if ( hatSeam == -1.0 ) { if ( clothB.x < 0.0 ) d1 = ( abs( v - 0.20 ) - 0.085 ) / 7.0; }
+    else if ( hatSeam == 1.0 ) {
       c0 = col * 0.72; d0 = ( abs( fract( vMapUv.x * 6.0 + 0.5 ) - 0.5 ) * ( 1.02 - v ) - 0.012 ) / 10.0; if ( v > 0.955 ) d1 = -9.0;
       // The gap over the strap, across from the brim: what tells a cap worn backwards from a beanie.
       float d = abs( fract( vMapUv.x ) - 0.5 ) * 6.28318, gap = length( vec2( d / 0.46, v / 0.36 ) ) - 1.0; rib2 = 0.0;
@@ -722,11 +732,101 @@ function printed(gear: GearPick) {
   };
 }
 
-/** The clothes' part of the player's paint: one text for every outfit. */
-const PAINT = { key: "street-16", head: `${HEAD_GLSL}\nuniform float hatSeam;`, body: BODY_GLSL };
+/**
+ * The clothes' part of the player's paint. All of it takes a computer about as long to get ready as the rest of him, so a game only has what
+ * somebody in it wears: every garment, pattern, drawing and number that nobody has on is cut out of the text before it is handed over. One text for
+ * everybody on the floor, uniforms too: one version to build. Whoever makes men says first who they are: `dressGame` for a game, `withPaint` for
+ * a stage. The closet shows him in his own first and gets everything ready behind him.
+ */
+type Paint = { key: string; head: string; body: string };
+const HEAD_TEXT = `${HEAD_GLSL}\nuniform float hatSeam;`;
+const texts = new Map<string, Paint>();
+/** What an outfit needs of it, as words: k33 a garment, t2 a two-color pattern, h-1 a kind of hat, f3 a worked-out form, pattern, drawing, n1 a number. */
+export function needsOf(gear: GearPick): string[] {
+  const [top, low] = [gear["clTop"], gear["clLow"]];
+  if (!top || !low) return [];
+  const out = [`k${top === "hoodie" ? KINDS.top : KINDS[top as "tee"]}`, `k${low === "joggers" ? KINDS.low : KINDS[low as "jeans"]}`];
+  const shoes = gear["clShoes"] ?? "plain";
+  if (shoes !== "plain") out.push(`k${KINDS[shoes as "runner"]}`);
+  const hat = gear["clHat"] ?? "none";
+  if (hat !== "none" && hat !== "phones") out.push(`k${KINDS.hat}`, `h${hatSeamOf(gear)}`);
+  if ((gear["clChain"] ?? "none") !== "none") out.push(`k${KINDS.chain}`);
+  if (gear["clBag"] === "yes") out.push(`k${KINDS.bag}`);
+  if (highSocks(gear)) out.push(`k${KINDS.sock}`);
+  const mark = PATTERNS.indexOf((gear["clTopP"] ?? "plain") as Pattern);
+  if (mark > 0) out.push(`t${mark}`);
+  if (showsNumber(gear)) out.push(`n${Math.max(0, NUMBERS.findIndex((n) => n.v === gear["clNumX"]))}`);
+  for (const k of ["clTopX", "clLowX", "clHatX", "clShoeX"]) {
+    const id = gear[k];
+    if (!id || id === "none") continue;
+    if (FORM[id] !== undefined) out.push(`f${FORM[id]}`);
+    else if (TILE[id]) out.push("pattern");
+  }
+  for (const k of ["clFront", "clBack", "clHatF"]) if (gear[k] && gear[k] !== "none") out.push("drawing");
+  return out;
+}
+/** The text for that much of it; "all": everything there is. */
+export function paintFor(needs: Iterable<string> | "all"): Paint {
+  const all = needs === "all";
+  const has = new Set(all ? [] : needs);
+  const key = `street-17-${all ? "all" : [...has].sort().join(".")}`;
+  const had = texts.get(key);
+  if (had) return had;
+  const on = (k: string) => all || has.has(k);
+  const some = (c: string) => all || [...has].some((k) => k[0] === c && /\d/.test(k));
+  const cut = (text: string) =>
+    text
+      .replace(/\bkind == (\d+)/g, (m, k: string) => (on(`k${k}`) ? m : "false"))
+      .replace(/\btopP == (\d)/g, (m, k: string) => (on(`t${k}`) ? m : "false"))
+      .replace(/\bnumX == (\d)/g, (m, k: string) => (on(`n${k}`) ? m : "false"))
+      .replace(/\bhatSeam == (-?\d)\.0/g, (m, k: string) => (on(`h${k}`) ? m : "false"))
+      .replace(/\bf == (\d+)/g, (m, k: string) => (on(`f${k}`) ? m : "false"))
+      .replace(/\bUSE_PATTERN\b/g, String(on("pattern") || some("f")))
+      .replace(/\bUSE_TILE\b/g, String(on("pattern")))
+      .replace(/\bUSE_FORM\b/g, String(some("f")))
+      .replace(/\bUSE_DRAWING\b/g, String(on("drawing")))
+      .replace(/\bUSE_NUMBER\b/g, String(some("n")));
+  const made = { key, head: cut(HEAD_TEXT), body: cut(BODY_GLSL) };
+  texts.set(key, made);
+  return made;
+}
+/** What the men being made now have between them. Null: nobody has said, and each has his own. */
+let asked: { needs: ReadonlySet<string> | "all"; paint: Paint } | null = null;
+const ask = (needs: Iterable<string> | "all") => {
+  const set = needs === "all" ? needs : new Set(needs);
+  return (asked = set !== "all" && !set.size ? null : { needs: set, paint: paintFor(set) });
+};
+/** (arcade.ts's side of it: what every man's paint has, dressed or not.) */
+const seam: { paint?: (Paint & { uniforms: () => Record<string, THREE.IUniform> }) | undefined } = street;
+/** Hands it to the men in uniform too, or takes it back. */
+const share = () => void (seam.paint = asked ? { ...asked.paint, uniforms: () => paintOf({}) } : undefined);
+/** The paint for this man: the one of everybody here, which grows if he has on what nobody had said. */
+function paintOn(gear: GearPick): Paint {
+  const mine = needsOf(gear);
+  if (!asked) return paintFor(mine);
+  const has = asked.needs;
+  if (has === "all" || mine.every((k) => has.has(k))) return asked.paint;
+  const { paint } = ask([...has, ...mine])!;
+  share();
+  return paint;
+}
+/** Makes men who are together on one stage: `who` is everything they wear, or "all" for the closet. */
+export function withPaint<T>(who: readonly (Outfit | undefined)[] | "all", make: () => T): T {
+  const [was, wasShared] = [asked, seam.paint];
+  ask(who === "all" ? who : who.flatMap((o) => (o ? needsOf(gearOfOutfit(o)) : [])));
+  share();
+  try {
+    return make();
+  } finally {
+    asked = was;
+    seam.paint = wasShared;
+  }
+}
 const showsNumber = (gear: GearPick) => gear["clNum"] === "yes" && gear["clTop"] !== "hoodie" && gear["clTop"] !== "zipped";
 const highSocks = (gear: GearPick) => gear["sock"] === "high" && (gear["clLow"] === "shorts" || gear["clLow"] === "longs");
-/** What one man's outfit puts into it. A man in uniform has the text too and uses none of it, so that both are one version to build. */
+/** Which hat, for the paint. */
+const hatSeamOf = (gear: GearPick): number => ({ beanie: 0, bucket: -1, wrap: -2, bandana: -3 })[gear["clHat"] ?? ""] ?? 1;
+/** What one man's outfit puts into it. A man in uniform beside dressed ones has the text too and uses none of it. */
 const paintOf = (gear: GearPick): Record<string, THREE.IUniform> => ({
   topA: { value: color(gear["clTopA"], "#2b2f38") },
   topB: { value: color(gear["clTopB"], "#e8e4da") },
@@ -737,7 +837,7 @@ const paintOf = (gear: GearPick): Record<string, THREE.IUniform> => ({
   hatB: { value: color(gear["clHatB"], "#e8e4da") },
   chainC: { value: color(gear["clChain"] === "silver" ? "#c9d1dc" : "#e0a92e", "#e0a92e") },
   printOn: { value: showsNumber(gear) ? 1 : 0 },
-  hatSeam: { value: gear["clHat"] === "beanie" ? 0 : gear["clHat"] === "bucket" ? -1 : gear["clHat"] === "wrap" ? -2 : gear["clHat"] === "bandana" ? -3 : 1 },
+  hatSeam: { value: hatSeamOf(gear) },
   bagC: { value: color(gear["clBagC"], "#1b1e26") },
   longA: { value: color(highSocks(gear) ? gear["clSockC"] : undefined, "#f4f4f2") },
   longB: { value: color(gear["trimC"], "#1d4ed8") },
@@ -818,6 +918,6 @@ function wear(gear: GearPick, level: Level): Street | null {
       g.mode = "raw";
     },
     tuck: kindOf === "hoodie" || kindOf === "zipped" ? inHood(kind === "phones" ? pressed : hats ? tuckUnder(kind) : undefined) : kind === "phones" ? pressed : hats ? tuckUnder(kind) : undefined,
-    paint: { ...PAINT, uniforms: paintOf(gear) },
+    paint: { ...paintOn(gear), uniforms: paintOf(gear) },
   };
 }
