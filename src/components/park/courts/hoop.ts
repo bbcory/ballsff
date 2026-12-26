@@ -115,7 +115,6 @@ export class Hoops {
     if (look.kind === "wall") leaveOut(hardM, back);
     this.strutsOff = (far) => {
       back.value.x = this.off[far ? 1 : 0] ? CT.boardY + 0.05 : -1e9;
-      hardM.uniformsNeedUpdate = true;
     };
 
     // What is painted on it.
