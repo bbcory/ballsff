@@ -9,7 +9,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
 import { setParkCourt } from "@/lib/park/court";
-import { parkTeam, testSquad } from "@/lib/park/game/teams";
+import { PARK_TEAMS, parkTeam, testSquad } from "@/lib/park/game/teams";
+import { GYM_ROOM, gymFromRoom } from "@/lib/park/net/gym";
 import { parkPicks, parkSquadFor } from "@/lib/park/game/squad";
 import { phone as thisPhone, whoIsYou } from "@/lib/park/kept";
 import { manOut, ownMen } from "@/lib/park/net/man";
@@ -32,6 +33,13 @@ import { sfx } from "@/components/rebuild/gameday/sound";
 
 export type { ParkWire } from "./use-room";
 
+const GYM_KIT: CourtKit = {
+  c: "#b45309",
+  c2: "#fff7ed",
+  ab: "GYM",
+  city: "The Old Gym",
+  name: "The Old Gym",
+};
 const US: CourtKit = {
   c: "#1d4ed8",
   c2: "#f8fafc",
@@ -47,6 +55,7 @@ export function ParkFriends({
   versus = false,
   to,
   testCard,
+  testGym = false,
 }: {
   onClose: () => void;
   makeWire: () => ParkWire;
@@ -57,6 +66,8 @@ export function ParkFriends({
   to?: number;
   /** Test pages only: this phone's own player, in place of the one picked on the Park page. */
   testCard?: unknown;
+  /** Test pages only, until the room has the choice drawn: a game this phone makes is the Old Gym, five on five. */
+  testGym?: boolean;
 }) {
   // (Until closets exist nobody says what he wears: each seat then stands and plays in that seat's own outfit of the
   // squad's three, so two friends never look like twins. Once a phone names an outfit it is carried and worn.)
@@ -79,6 +90,11 @@ export function ParkFriends({
     if (versus && host && at === "in" && !on) setVersus(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [versus, host, at, on]);
+  const { mode, setMode } = room;
+  useEffect(() => {
+    if (testGym && host && at === "in" && mode !== "gym") setMode("gym");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [testGym, host, at, mode]);
   // Leaving a game that is still going is not final: his friends play on, and he can go back in.
   const [out, setOut] = useState(-1);
   const [again, setAgain] = useState(0);
@@ -188,6 +204,8 @@ function FriendsGame({
           : null,
     };
   };
+  // The Old Gym, five on five: the friends on one five (net/gym.ts), the same ten men on every phone.
+  const [gym] = useState(() => (go.foe === GYM_ROOM && !go.away ? gymFromRoom(go, to) : null));
   const foe = parkTeam(go.foe);
   // Every man carries his person's name on this phone, and this phone's own is "You". (Names are only drawn.)
   const named = (p: ReturnType<typeof testSquad>[number], k: number) =>
@@ -204,6 +222,31 @@ function FriendsGame({
   // Who wears what, decided once as the game opens: each friend in what his phone said he has on, a spot the computer
   // plays in the stand-in's own clothes, the other team in theirs. (Late or missing clothes mean a uniform all game.)
   const [worn] = useState(() => {
+    if (gym) {
+      // Everybody in his own clothes, each five in one color: the friends' five first on every phone (the maker's
+      // outfit leads it), so all of them see the same colors.
+      const own = (id: string) => {
+        for (const t of PARK_TEAMS) {
+          const i = t.players.findIndex((p) => p.id === id);
+          if (i >= 0) return TEAM_OUTFITS[t.id]?.[i];
+        }
+        return SQUAD_NOW[id];
+      };
+      const person = (id: string) => {
+        const k = gym.seats.findIndex((at) => gym.squad[at]!.id === id);
+        return k >= 0 ? readOutfit(outfits[k]) : undefined;
+      };
+      const five = gym.squad.map((m) => ({ id: m.id, outfit: person(m.id) ?? own(m.id) }));
+      const lead = gym.squad[gym.seats[0]!]!.id;
+      const g = dressGame(
+        sideOutfits(
+          [...five.filter((m) => m.id === lead), ...five.filter((m) => m.id !== lead)],
+          gym.gym!.them.map((m) => ({ id: m.id, outfit: own(m.id) })),
+        ),
+      );
+      g.on();
+      return g;
+    }
     const ours = testSquad().map(
       (p, k) => [p.id, readOutfit(outfits[k]) ?? SQUAD_NOW[p.id]] as const,
     );
@@ -230,21 +273,32 @@ function FriendsGame({
     return () => worn.off();
   }, [worn]);
   const court = () =>
-    setParkCourt("cage", false, { name: foe.name, ab: foe.ab, c: foe.c, c2: foe.c2 });
+    gym
+      ? setParkCourt("gym")
+      : setParkCourt("cage", false, { name: foe.name, ab: foe.ab, c: foe.c, c2: foe.c2 });
   // The court is asked for as the game opens, so it is named before anything below is drawn.
   const phone = useMemo(() => {
     court();
     const seats = go.ids.map((_, k) => k);
     const theirs = (go.away ?? []).map((_, k) => k);
-    const setup: ParkSetup = {
-      seed: go.seed,
-      // Everybody as himself: his own player where his phone told one that passes, the stand-in otherwise.
-      squad: ownMen(testSquad(), cards).map(named),
-      seats,
-      foe: go.foe,
-      ...(to ? { to } : {}),
-      ...(away ? { away: { squad: away, seats: theirs } } : {}),
-    };
+    const setup: ParkSetup = gym
+      ? {
+          ...gym,
+          // Everybody as himself here too: his own player in the place his phone has in the five.
+          squad: gym.squad.map((p) => {
+            const k = gym.seats.findIndex((at) => gym.squad[at] === p);
+            return k < 0 ? p : named(ownMen([p], [cards[k]])[0]!, k);
+          }),
+        }
+      : {
+          seed: go.seed,
+          // Everybody as himself: his own player where his phone told one that passes, the stand-in otherwise.
+          squad: ownMen(testSquad(), cards).map(named),
+          seats,
+          foe: go.foe,
+          ...(to ? { to } : {}),
+          ...(away ? { away: { squad: away, seats: theirs } } : {}),
+        };
     return new ParkPhone({
       room: `${code}-${go.seed}`,
       seat,
@@ -312,8 +366,11 @@ function FriendsGame({
       sim,
       team: seat >= AWAY ? 1 : 0,
       pad,
-      kits: [US, { c: foe.c, c2: foe.c2, ab: foe.ab, city: foe.name, name: foe.name }],
-      note: `${foe.name} · first to ${sim.park?.rules.to ?? 21}`,
+      kits: [
+        gym ? { ...US, name: "Your five" } : US,
+        gym ? GYM_KIT : { c: foe.c, c2: foe.c2, ab: foe.ab, city: foe.name, name: foe.name },
+      ],
+      note: `${gym ? GYM_KIT.name : foe.name} · first to ${sim.park?.rules.to ?? 21}`,
       final: () => sim.final(),
       career: () => {
         const { me: m, has } = mine();

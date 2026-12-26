@@ -9,6 +9,8 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PARK_TEAMS } from "@/lib/park/game/teams";
+import { gymAfter } from "@/lib/park/game/squad";
+import { GYM_ROOM, gymNext, runIn, runOut } from "@/lib/park/net/gym";
 import { manIn } from "@/lib/park/net/man";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 import {
@@ -112,6 +114,11 @@ export interface ParkRoomView {
     }[];
     /** People were on both teams. */
     versus?: boolean;
+    /**
+     * It was the Old Gym, five on five (`team` is then "gym", no park team): `stays` their five won and stays on,
+     * `row` how many in a row it has won now (0 after a loss).
+     */
+    gym?: { stays: boolean; row: number };
   } | null;
   /** After a game. A friend: I'm in for the next one. The maker: the same team again, started once everybody still there is in. */
   again(): void;
@@ -124,6 +131,10 @@ export interface ParkRoomView {
   pick(team: string): void;
   /** The maker: people on both teams (true), or one squad against the computer (false). */
   setVersus(on: boolean): void;
+  /** What is played: three on three against `team`, or the Old Gym, five on five (the friends on one five). */
+  mode: "three" | "gym";
+  /** The maker's choice between the two. Does nothing while people are on both teams. */
+  setMode(mode: "three" | "gym"): void;
   /** People on both teams: go to the other team, if it has a spot. Not for the maker. */
   swap(): void;
   ready(on: boolean): void;
@@ -180,6 +191,7 @@ export function useParkRoom({
     score: [number, number];
     team: string;
     versus: boolean;
+    gym: { stays: boolean; row: number } | null;
     /** Who played, by member id, with his numbers. */
     people: { id: string; name: string; mine: boolean; s: number[] }[] | null;
   } | null>(null);
@@ -244,6 +256,22 @@ export function useParkRoom({
     setSt(r.state());
   };
   const shown = shownNames(st?.members ?? []);
+  // The team last picked for three on three: what the room goes back to from the gym.
+  const lastTeam = useRef(PARK_TEAMS[0]!.id);
+  if (st && st.foe !== GYM_ROOM) lastTeam.current = st.foe;
+  /** Whether this phone's team won the last game it played here (the gym's winner stays). */
+  const lastWon = useRef(false);
+  /** The maker starts a game: three on three, or the next game of the gym's run with everybody keeping his man. */
+  const begin = (r: ParkRoom, onlyReady: boolean) => {
+    const s = r.state();
+    const seed = newSeed();
+    if (s.foe !== GYM_ROOM || s.versus) return r.start(seed, onlyReady);
+    const ids = s.members
+      .filter((m) => !onlyReady || m.id === me.id || m.ready === true)
+      .map((m) => m.id);
+    const last = s.last?.foe === GYM_ROOM ? s.last : null;
+    return r.start(seed, onlyReady, runOut(gymNext(last, lastWon.current, ids, seed)));
+  };
   // The maker asked for the next game: it starts the moment everybody who is still there has said he is in.
   const others = (st?.members ?? []).filter((m) => m.id !== me.id);
   const allIn = others.every((m) => m.ready === true);
@@ -255,8 +283,9 @@ export function useParkRoom({
     setAfter(null);
     const r = room.current;
     if (!r) return;
-    r.start(newSeed());
+    begin(r, false);
     setSt(r.state());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [want, leader, idle, allIn]);
   // A friend: the card goes away when the next game is there.
   const nextSeed = st?.go && st.go.seed !== played ? st.go.seed : -1;
@@ -321,7 +350,8 @@ export function useParkRoom({
     side: mySide,
     host: st?.leader ?? false,
     by: st?.by ?? "",
-    team: st?.foe ?? PARK_TEAMS[0]!.id,
+    // (In the gym this stays the last team picked, so the room has a team to show when he goes back.)
+    team: st && st.foe !== GYM_ROOM ? st.foe : lastTeam.current,
     game:
       go && st && wire.current
         ? {
@@ -344,6 +374,7 @@ export function useParkRoom({
           score: after.score,
           team: after.team,
           ...(after.versus ? { versus: true } : {}),
+          ...(after.gym ? { gym: after.gym } : {}),
           ...(after.people
             ? {
                 people: after.people.map((p) => ({
@@ -379,7 +410,7 @@ export function useParkRoom({
         // The maker taps a second time: start with whoever has said he is in; the computer takes the other places.
         setWant("");
         setAfter(null);
-        act((r) => r.start(newSeed(), true));
+        act((r) => begin(r, true));
       }
     },
     nextTeam: () => {
@@ -394,7 +425,12 @@ export function useParkRoom({
     make: () => open(newCode(), true),
     join: (code) => open(code, false),
     pick: (team) => act((r) => r.pick(team)),
-    setVersus: (on) => act((r) => r.setVersus(on)),
+    setVersus: (on) =>
+      act((r) => {
+        // (People on both teams is three on three: out of the gym first.)
+        if (on && r.state().foe === GYM_ROOM) r.pick(lastTeam.current);
+        r.setVersus(on);
+      }),
     swap: () => act((r) => r.swap()),
     ready: (on) => act((r) => r.ready(on)),
     share: async () => {
@@ -417,9 +453,18 @@ export function useParkRoom({
         return "no";
       }
     },
-    start: () => act((r) => r.start(newSeed())),
+    start: () => act((r) => begin(r, false)),
+    mode: st?.foe === GYM_ROOM ? "gym" : "three",
+    setMode: (mode) =>
+      act((r) => {
+        const s = r.state();
+        // (One five for people in the gym: not while people are on both teams.)
+        if (mode === "gym" ? s.versus : s.foe !== GYM_ROOM) return;
+        r.pick(mode === "gym" ? GYM_ROOM : lastTeam.current);
+      }),
     done: (result) => {
       if (st?.go) setPlayed(st.go.seed);
+      if (result) lastWon.current = result.won;
       setWant("");
       const g = st?.go;
       const myTeam = g?.away?.includes(me.id) ? 1 : 0;
@@ -430,6 +475,16 @@ export function useParkRoom({
               score: result.score,
               team: g.foe,
               versus: !!g.away,
+              gym:
+                g.foe === GYM_ROOM
+                  ? {
+                      stays: result.won,
+                      row: gymAfter(
+                        (runIn(g.run, g.ids.length) ?? gymNext(null, false, g.ids, g.seed)).run,
+                        result.won,
+                      ).wins,
+                    }
+                  : null,
               people: result.stats
                 ? seatIds.flatMap((id, k) => {
                     const s = result.stats![k];
