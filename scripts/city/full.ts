@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { gearOfOutfit, loadPrints, loadStreet, withPaint } from "@/components/park/clothes/wear";
 import { loadInk } from "@/components/rebuild/athlete/arcade";
 import { Athlete, BI, Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
-import { loadHero, makeHero } from "@/components/rebuild/athlete/hero";
+import { type Level, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import { want } from "@/components/rebuild/athlete/packs";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { apron, walrus } from "./extras";
@@ -14,15 +14,15 @@ import type { FullPerson } from "./people";
 
 const HT = 6.5;
 const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: "", name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
-export const loadFull = (): Promise<void> => Promise.all([loadAthletes("nba"), loadHero(0), loadInk(), loadStreet(0).then(loadPrints), want("nba-offball")]).then(() => undefined);
+export const loadFull = (): Promise<void> => Promise.all([loadAthletes("nba"), ...([0, 1, 2] as const).flatMap((l) => [loadHero(l), loadStreet(l)]), loadInk(), loadPrints(), want("nba-offball")]).then(() => undefined);
 
 /** Somebody of the corner, standing as they stand there. */
-/** `bench`: something under whoever sits, where the place has nothing of its own. */
-export function person(p: FullPerson, night: boolean, bench = false): { ath: Athlete; seat: number; gone(): void } {
+/** `bench`: something under whoever sits, where the place has nothing of its own. `level`: how finely they are built, as in a game (0 the finest, 1, 2). */
+export function person(p: FullPerson, night: boolean, bench = false, level: Level = 0): { ath: Athlete; seat: number; gone(): void } {
   const o = night ? p.night : p.day;
   const ap = appearanceOf({ id: p.id, ht: 78, wt: 212, look: p.look });
   const ath = new Athlete(HT * p.size, ap.build, "arcade", true);
-  const man = withPaint("all", () => makeHero(ath, { ap, build: ap.build, gear: gearOfOutfit(o), kit: { ...kit, shoe: o.shoe, accent: o.shoeB, sole: o.sole }, level: 0, seed: 7 }));
+  const man = withPaint("all", () => makeHero(ath, { ap, build: ap.build, gear: gearOfOutfit(o), kit: { ...kit, shoe: o.shoe, accent: o.shoeB, sole: o.sole }, level, seed: 7 }));
   const bits: (() => void)[] = [() => man.dispose()];
   ath.play(p.pose as never, 4, { from: 0.3, to: 0.4, hold: true, in: 0 });
   const d = new Drive();
