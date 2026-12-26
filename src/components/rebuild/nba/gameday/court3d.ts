@@ -451,6 +451,8 @@ const GRADE_COLOR: Record<"perfect" | "good" | "ok" | "early" | "late", number> 
 
 /** Seconds the camera takes to come round to the other basket when the game doesn't stop for it (`ArcadeRules.flow`). */
 const TURN = 1.05;
+/** ...and how long it stays on his own dunk first: until he is on his feet. */
+const SLAM_SEEN = 0.5;
 
 /** Who is about to knock this shot away: settled as it leaves the hand, and only told (event `block`) as it is hit. -1: nobody. */
 const knocker = (sim: HoopSim) => (sim as unknown as { blockBy?: number }).blockBy ?? -1;
@@ -514,6 +516,8 @@ export class Court3D {
   /** Non-stop: seconds the camera stays where it was before it goes round (after a charge, so that the hit is seen). */
   private stay = 0;
   private hitAt = -9;
+  /** The last dunk: whose, and when it went in. */
+  private slam = { e: -1, at: -9 };
   private turnAt: { from: THREE.Vector3; look: THREE.Vector3; way: number } | null = null;
   private readonly looked = new THREE.Vector3(0, 4.5, 10);
   /** Camera angle still to turn after the ball changes ends (0 = settled). */
@@ -1723,6 +1727,7 @@ export class Court3D {
       if (ev.k === "move" && this.rigs[ev.e]) this.rigs[ev.e]!.movedAt = ev.n;
       if (ev.k === "move" && sim.ents[ev.e]) this.rigs[arcadeMoves() ? beatenMan(sim.ents[ev.e]!, ev.beat, sim.ents) : sim.ents[ev.e]!.man]?.beat(ev.timed ? ev.beat : 0, ev.n);
       this.react(sim, ev);
+      if (ev.k === "make" && ev.kind === "dunk") this.slam = { e: ev.e, at: this.clock };
       if (this.park(sim) && ev.k === "make") this.back = { team: sim.ents[ev.e]?.team ?? 0, n: ev.n };
       const ck = ev as unknown as { k: string; n: number; e: number; by: number; T?: number };
       if (ck.k === "check" && this.park(sim) && this.rigs[ck.e] && this.rigs[ck.by] && has("k_word_b", "nba")) {
@@ -2275,7 +2280,10 @@ export class Court3D {
     const flip = sim.game && sim.offTeam === 1 && !(sim.park && !sim.park.rules.full);
     if (flip !== this.flip) {
       this.swing = 0;
-      this.stay = this.clock - this.hitAt < 0.2 ? 0.6 : 0;
+      // (His own dunk he sees to the floor: the others have the whole length to come yet. Not a teammate's, he may be on his way back and out of the picture;
+      //  and dunked on, the ball is his team's at once.)
+      const own = this.slam.e === focus && this.clock - this.slam.at < 0.7;
+      this.stay = this.clock - this.hitAt < 0.2 ? 0.6 : own ? SLAM_SEEN : 0;
       // Same picture as a moment ago, then swing round to the other basket.
       this.yaw += flip ? -Math.PI : Math.PI;
       this.turnAt = flowing(sim) && !this.snap && !this.staged ? { from: this.cam.position.clone(), look: this.looked.clone(), way: Math.abs(this.cam.position.x) > 8 ? Math.sign(this.cam.position.x) : this.ball.position.x > 0 ? -1 : 1 } : null;
