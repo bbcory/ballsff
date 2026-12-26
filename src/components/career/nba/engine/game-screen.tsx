@@ -291,9 +291,15 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
           <span className="nbp-pop inline-block rounded-md bg-primary px-3 py-1.5 text-[13px] font-extrabold text-primary-foreground">{word.text}</span>
         </div>
       )}
-      {badge && (
+      {/* (Over live play, so above the meter he just tapped: in the middle it stood on top of his own man.) */}
+      {badge?.sig && own && (
+        <div key={badge.n} className="pointer-events-none absolute top-[8px]" style={{ right: "calc(var(--side-r, 0px) + 8px)" }}>
+          <TakeoverCall name={own.name} icon={own.icon} i={own.i} note={own.note} brief />
+        </div>
+      )}
+      {badge && !(badge.sig && own) && (
         <div key={badge.n} className="pointer-events-none absolute inset-x-0 top-[88px] flex justify-center">
-          {badge.sig && own ? <TakeoverCall name={own.name} icon={own.icon} i={own.i} note={own.note} brief /> : <span className="nbp-pop inline-block rounded-md border border-primary bg-background/85 px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-primary">{badge.name}</span>}
+          <span className="nbp-pop inline-block rounded-md border border-primary bg-background/85 px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-primary">{badge.name}</span>
         </div>
       )}
       {(own || heat.keyed) && (
