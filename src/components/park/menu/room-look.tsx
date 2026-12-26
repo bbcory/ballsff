@@ -241,7 +241,7 @@ function Waiting({ room }: { room: RoomView }) {
             </div>
           )}
         </div>
-        <div className="grid content-center gap-3 landscape:w-[48%] landscape:gap-2 landscape:overflow-y-auto landscape:[align-content:safe_center]">
+        <div className="grid content-center gap-3 landscape:w-[48%] landscape:gap-1.5 landscape:overflow-y-auto landscape:[align-content:safe_center]">
           {room.host && room.setVersus && (
             <div className="grid grid-cols-2 gap-1.5 landscape:grid-cols-[auto_1fr_1fr] landscape:items-center" role="group" aria-label="You play against">
               <p className="col-span-2 text-[15px] font-bold landscape:col-span-1 landscape:mr-1">You play against</p>
@@ -273,16 +273,16 @@ function Waiting({ room }: { room: RoomView }) {
             </div>
           )}
           {!open && room.host && late.length > 0 && <Say>{late.map((s) => s.name).join(" and ")} {late.length > 1 ? "aren't" : "isn't"} ready yet. You can play anyway.</Say>}
-          <div className="flex items-center gap-1 rounded-3xl bg-surface p-2" style={{ boxShadow: `inset 0 4px 0 ${foe.c}` }}>
+          <div className="flex items-center gap-1 rounded-3xl bg-surface p-2 landscape:p-1" style={{ boxShadow: `inset 0 4px 0 ${foe.c}` }}>
             {room.host && (
               <button type="button" onClick={() => go(-1)} aria-label="The team before" className="grid h-14 w-12 shrink-0 place-items-center rounded-2xl active:bg-foreground/10">
                 <ChevronLeft className="h-7 w-7" aria-hidden />
               </button>
             )}
-            <div className="min-w-0 flex-1 py-1 text-center" aria-live="polite">
+            <div className="min-w-0 flex-1 py-1 text-center landscape:pb-1 landscape:pt-1.5" aria-live="polite">
               <p className="text-[13px] text-muted-foreground">{versus ? "On the court of" : "The computer's team"}</p>
               <p className="truncate font-display text-3xl leading-none">{foe.name}</p>
-              {!versus && <p className="mt-1 text-[14px] leading-snug">Level {foe.level} of 8. {foe.weakness}</p>}
+              {!versus && <p className="mt-1 text-[14px] leading-snug landscape:mt-0 landscape:leading-tight">Level {foe.level} of 8. {foe.weakness}</p>}
             </div>
             {room.host && (
               <button type="button" onClick={() => go(1)} aria-label="The next team" className="grid h-14 w-12 shrink-0 place-items-center rounded-2xl active:bg-foreground/10">
