@@ -8,8 +8,9 @@
  * Nothing waits on a person for ever: every choice has a clock counted in steps, and when it runs out, or the seat's phone
  * is gone (`seat(k, false)`), the computer chooses and plays for him, and hands him back at any step.
  *
- * Today there is one seat (0): one person, one man, against the computer's team. The seat number is in every call so that
- * a second person can be given a man later without the callers changing.
+ * Two seats. Seat 0 is the person the game is about: one man of the five in blue, all game. Seat 1 is a second person on the OTHER
+ * team, one of its five in place of a man of the computer's: with its ball he calls the play and who throws, snaps when he throws and
+ * picks one or two; without it he is the free man. Seat 1 starts off, and off it is the computer's team exactly as it always was.
  */
 import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
 import { Person } from "@/lib/rebuild/play/people";
@@ -69,10 +70,13 @@ export interface LotPicture {
   yl: number;
   /** Seconds until somebody may come for the passer. */
   count: number;
-  /** His job this down, the play, and whether he throws. */
-  job: LotJob | null;
+  /** Which seat this stage's clock is waiting on (-1: the computer, or nobody). */
+  turn: 0 | 1 | -1;
+  /** Each seat's job this down (null: not in it), whether he throws when it is his team's ball, and his man's place in `cast()` (-1 none). */
+  job: [LotJob | null, LotJob | null];
+  mine: [boolean, boolean];
+  who: [number, number];
   play: string;
-  mine: boolean;
   /** Each man in the order of `cast()`: x, yards past the line, facing, pose. Empty between downs. */
   men: [x: number, y: number, dir: number, pose: number][];
   /** x, y, height, and who holds it (place in `cast()`, -1 nobody). */
@@ -86,81 +90,115 @@ export interface LotSave {
   game: LotKept;
   stage: "call" | "try" | "over";
   mine: boolean;
+  /** What seat 1 last chose for who throws. */
+  mine1?: boolean;
 }
 
 export class LotDoor {
   readonly game: LotGame;
   stage: LotStage = "call";
   left = 0;
-  /** Who throws on his team's downs, as he last chose. */
-  mine = true;
-  private on = [true];
-  private auto: Person;
-  private hand: Rng;
+  /** Who throws on each seat's own downs, as he last chose. */
+  readonly throws: [boolean, boolean] = [true, true];
+  private on: [boolean, boolean] = [true, false];
+  private auto: [Person, Person];
+  private hand: [Rng, Rng];
   private picks: Rng;
   private ticks = 0;
   private cast_: LotCast[] = [];
 
-  constructor(teamId: string, seed: number, me?: Player, first: 0 | 1 = 0, rules: FootRules = FOOT_RULES, from?: LotSave) {
-    this.game = from ? LotGame.from(from.game, me) : new LotGame(teamId, seed, me, first, rules);
-    // The computer playing his man while he is away: an ordinary person's thumbs, with numbers of their own.
+  /**
+   * `screen`: one person on his own phone, with the game's screen in front of it. His choices then wait for him as long as he likes, and the
+   * screen is what snaps the ball (its own button when he throws, `set` when he doesn't): the door watches for it.
+   * `other`: seat 1's man. Without him seat 1 can't be sat in.
+   */
+  constructor(teamId: string, seed: number, me?: Player, first: 0 | 1 = 0, rules: FootRules = FOOT_RULES, from?: LotSave, readonly screen = false, other?: Player) {
+    this.game = from ? LotGame.from(from.game, me, other) : new LotGame(teamId, seed, me, first, rules, other);
+    // The computer playing a man whose person is away: an ordinary person's thumbs, with numbers of their own.
     // (New at every down, like everything else that rolls dice here: a game picked up at the top of a down goes on the same.)
-    this.auto = new Person("average", makeRng(mixSeed(seed, "away")));
-    this.hand = makeRng(mixSeed(seed, "away-hand"));
+    [this.auto, this.hand] = this.away();
     this.picks = makeRng(mixSeed(seed, `picks${this.game.g.snaps}`));
-    if (from) [this.stage, this.mine] = [from.stage, from.mine];
-    this.enter(this.game.over ? "over" : this.game.choosing ? "try" : "call");
+    if (from) [this.throws[0], this.throws[1]] = [from.mine, from.mine1 ?? true];
+    this.enter(this.game.over ? "over" : this.game.choosing || this.game.choosing1 ? "try" : "call");
   }
-  static load(save: LotSave, me?: Player): LotDoor {
-    return new LotDoor(save.game.team, save.game.seed, me, 0, save.game.g.rules, save);
+  static load(save: LotSave, me?: Player, other?: Player): LotDoor {
+    return new LotDoor(save.game.team, save.game.seed, me, 0, save.game.g.rules, save, false, other);
+  }
+  /** Who throws on seat 0's downs. */
+  get mine(): boolean {
+    return this.throws[0];
+  }
+  private away(): [[Person, Person], [Rng, Rng]] {
+    const { seed, g } = this.game;
+    const one = (k: number) => new Person("average", makeRng(mixSeed(seed, `away${k}:${g.snaps}`)));
+    return [[one(0), one(1)], [makeRng(mixSeed(seed, `hand0:${g.snaps}`)), makeRng(mixSeed(seed, `hand1:${g.snaps}`))]];
+  }
+  /** Seat 1 is a person now (he has a man and his phone is there). */
+  private get two(): boolean {
+    return this.on[1] && !!this.game.other;
+  }
+  /** The seat whose team has the ball, if a person may sit in it (seat 0 always; seat 1 only with a man of his own). */
+  private get caller(): 0 | 1 | -1 {
+    return this.game.ours ? 0 : this.game.other ? 1 : -1;
+  }
+  /** The man of seat `k` in the down being played, and his job (null: not in it). */
+  private man(k: number): { id: string; job: LotJob } | null {
+    const d = this.game.now;
+    if (!d) return null;
+    if (k === 0) return { id: this.game.me.id, job: d.job };
+    return k === 1 && d.job1 && this.game.other ? { id: this.game.other.id, job: d.job1 } : null;
   }
 
   // ------------------------------------------------ what a person does
   /** His phone is there (`on`) or gone: gone, the computer chooses and plays for him from the next step. */
   seat(k: number, on: boolean) {
-    if (k === 0) this.on[0] = on;
+    if (k === 0 || (k === 1 && this.game.other)) this.on[k as 0 | 1] = on;
+    // (Their ball and nobody lined up yet: the wait is his to choose in, or the computer's short one.)
+    if (k === 1 && this.stage === "call" && !this.game.ours) this.left = this.two ? LOT_CLOCK.choose : Math.min(this.left, LOT_CLOCK.theirs);
   }
-  /** Between plays, his ball: the play and who throws. */
+  /** Without the ball: cover a man (the usual), or `rush` true, guard the middle and go after the count. From the next down. */
+  guard(k: number, rush: boolean) {
+    if (k === 0 || k === 1) this.game.rush[k] = rush;
+  }
+  /** Between plays, his team's ball: the play and who throws. */
   call(k: number, play: ParkPlay["id"], mine: boolean) {
-    if (k !== 0 || this.stage !== "call" || !this.game.ours || !PLAYS.includes(play)) return false;
-    this.mine = mine;
-    this.lineUp({ play, mine });
+    if (this.stage !== "call" || k !== this.caller || (k !== 0 && k !== 1) || !this.on[k] || !PLAYS.includes(play)) return false;
+    this.throws[k] = mine;
+    this.lineUp(k, { play, mine });
     return true;
   }
   /** Lined up and he throws: the ball is snapped when he says. */
   snap(k: number) {
-    if (k !== 0 || this.stage !== "line" || this.game.now?.job !== "qb") return false;
+    if (this.stage !== "line" || this.man(k)?.job !== "qb") return false;
     this.go();
     return true;
   }
   /** After his team's touchdown: one or two, from where the rules say (TRY). */
   tryFor(k: number, n: 1 | 2) {
-    if (k !== 0 || this.stage !== "try") return false;
+    if (this.stage !== "try" || k !== (this.game.choosing1 ? 1 : 0)) return false;
     this.game.tryFor(n);
     this.enter("call");
     return true;
   }
   /** The stick, as the screen has it: left and right, and up the field. */
   stick(k: number, x: number, y: number) {
-    const d = this.game.now;
-    if (k !== 0 || this.stage !== "play" || !d) return;
-    const { sim } = d.down;
-    const his = sim.ball.held === this.game.me.id;
-    if (d.job === "def") this.press(k, "moveDef", x, y);
-    else if (his && sim.phase === "run") this.press(k, "steerDir", x, y);
-    else if (d.job === "qb") this.press(k, "moveQb", x, y);
+    const m = this.man(k);
+    const sim = this.game.now?.down.sim;
+    if (this.stage !== "play" || !m || !sim) return;
+    if (m.job === "def") this.press(k, "moveDef", x, y);
+    else if (sim.ball.held === m.id && sim.phase === "run") this.press(k, "steerDir", x, y);
+    else if (m.job === "qb") this.press(k, "moveQb", x, y);
     else this.press(k, "moveMe", x, y);
   }
   /** A button, by the engine's own name for it (rebuild/play/sim.ts applyInput), with what it needs. Dropped if it isn't his to press now. */
   press(k: number, what: string, ...args: (number | string | undefined)[]) {
-    const d = this.game.now;
-    if (k !== 0 || this.stage !== "play" || !d || !MAY[d.job].has(what)) return false;
-    const { sim } = d.down;
-    if (sim.result) return false;
+    const m = this.man(k);
+    const sim = this.game.now?.down.sim;
+    if (this.stage !== "play" || !m || !sim || sim.result || !MAY[m.job].has(what)) return false;
     // A passer whose ball is gone has no runner to steer, and a ball thrown to somebody else isn't his to catch.
-    if (CARRY.has(what) && sim.ball.held !== this.game.me.id) return false;
-    if (what === "grab" && sim.ball.air?.to !== this.game.me.id) return false;
-    applyInput(sim, [sim.tick, d.theirs ? "d" : "o", what, ...args] as Input);
+    if (CARRY.has(what) && sim.ball.held !== m.id) return false;
+    if (what === "grab" && sim.ball.air?.to !== m.id) return false;
+    applyInput(sim, [sim.tick, m.job === "def" ? "d" : "o", what, ...args] as Input);
     return true;
   }
 
@@ -168,60 +206,78 @@ export class LotDoor {
   /** One sixtieth of a second. */
   step() {
     const { game } = this;
-    const away = !this.on[0];
     if (this.stage === "over") return;
     if (this.stage === "call") {
-      if (!game.ours) {
-        if (--this.left <= 0) this.lineUp();
-      } else if (away || --this.left <= 0) this.lineUp({ play: PLAYS[this.picks.int(PLAYS.length)]!, mine: away ? false : this.mine });
+      const k = this.caller;
+      // Nobody to ask: the computer's team comes to the line by itself.
+      if (k === -1 || (k === 1 && !this.two)) {
+        if (--this.left <= 0) this.lineUp(-1);
+      } else if (!this.on[k as 0 | 1] || (!this.screen && --this.left <= 0)) this.lineUp(k, { play: PLAYS[this.picks.int(PLAYS.length)]!, mine: this.on[k as 0 | 1] ? this.throws[k as 0 | 1] : false });
       return;
     }
     if (this.stage === "try") {
-      if (away || --this.left <= 0) this.tryFor(0, game.g.score[0] - game.g.score[1] === -2 ? 2 : 1);
+      const k = game.choosing1 ? 1 : 0;
+      const lead = game.g.score[k] - game.g.score[k === 0 ? 1 : 0];
+      if (!this.on[k] || (!this.screen && --this.left <= 0)) this.tryFor(k, lead === -2 ? 2 : 1);
       return;
     }
     if (this.stage === "line") {
+      if (game.now && game.now.down.sim.phase !== "pre") return this.go(); // (the screen snapped it)
       // (His own snap is taken for him when he is away, or has waited as long as anybody will.)
-      if (away && this.left > LOT_CLOCK.beat) this.left = LOT_CLOCK.beat;
-      if (--this.left <= 0) this.go();
+      const k = this.snapper;
+      const waits = k !== -1 && this.on[k];
+      if (!waits && this.left > LOT_CLOCK.beat) this.left = LOT_CLOCK.beat;
+      if (this.left > 0) this.left--;
+      if (this.left <= 0 && (!this.screen || !waits)) this.go();
       return;
     }
     if (this.stage === "after") {
-      if (--this.left <= 0) this.enter(game.over ? "over" : game.choosing ? "try" : "call");
+      if (--this.left <= 0) this.enter(game.over ? "over" : game.choosing || game.choosing1 ? "try" : "call");
       return;
     }
     // A play.
     const d = game.now!;
-    if (away) lotThumb(game, this.auto, this.hand);
+    for (const k of [0, 1] as const) if (!this.on[k] && this.man(k)) lotThumb(game, this.auto[k], this.hand[k], k);
     game.step();
     if (d.down.sim.result || ++this.ticks >= LOT_CLOCK.down) {
       game.finish();
       this.enter("after");
     }
   }
+  /** The seat of the person who throws this down (-1: nobody does, the ball is snapped after the beat). */
+  private get snapper(): 0 | 1 | -1 {
+    return this.man(0)?.job === "qb" ? 0 : this.man(1)?.job === "qb" ? 1 : -1;
+  }
   private enter(s: LotStage) {
     this.stage = s;
-    this.left = s === "call" ? (this.game.ours ? LOT_CLOCK.choose : LOT_CLOCK.theirs) : s === "try" ? LOT_CLOCK.choose : s === "after" ? LOT_CLOCK.after : 0;
+    const k = this.caller;
+    this.left = s === "call" ? (k === 0 || (k === 1 && this.two) ? LOT_CLOCK.choose : LOT_CLOCK.theirs) : s === "try" ? LOT_CLOCK.choose : s === "after" ? LOT_CLOCK.after : 0;
     if (s === "call") this.picks = makeRng(mixSeed(this.game.seed, `picks${this.game.g.snaps}`));
   }
-  private lineUp(call?: { play: ParkPlay["id"]; mine: boolean }) {
-    const d = this.game.start(call);
+  /** `k`: the seat whose call it is, or -1 when the computer's team calls its own. */
+  private lineUp(k: 0 | 1 | -1, call?: { play: ParkPlay["id"]; mine: boolean }) {
+    this.game.seat1 = this.two;
+    const d = this.game.start(k === 0 ? call : undefined, k === 1 ? call : undefined);
     this.cast_ = d.down.sim.ents.map((e) => ({ id: e.id, n: e.p.n, j: String(e.p.j), side: e.side === (d.theirs ? "d" : "o") ? 0 : 1 }));
-    this.auto = new Person("average", makeRng(mixSeed(this.game.seed, `away${this.game.g.snaps}`)));
-    this.hand = makeRng(mixSeed(this.game.seed, `hand${this.game.g.snaps}`));
-    this.auto.newDown();
+    [this.auto, this.hand] = this.away();
+    for (const p of this.auto) p.newDown();
     this.stage = "line";
-    this.left = d.job === "qb" ? LOT_CLOCK.snap : LOT_CLOCK.beat;
+    this.left = this.snapper !== -1 ? LOT_CLOCK.snap : LOT_CLOCK.beat;
+  }
+  /** Lined up and the wait before a snap that isn't a person's is over: the screen may snap it. */
+  get set(): boolean {
+    return this.stage === "line" && this.left <= 0;
   }
   private go() {
-    this.game.now?.down.sim.snap();
+    const sim = this.game.now?.down.sim;
+    if (sim?.phase === "pre") sim.snap();
     this.stage = "play";
     this.left = 0;
     this.ticks = 0;
   }
 
   // ------------------------------------------------ what comes out
-  /** Who is on the field this down, in the order the picture lists them. */
+  /** Who is on the field this down, in the order the picture lists them. Side 0 is seat 0's team, always. */
   cast(): readonly LotCast[] {
     return this.cast_;
   }
@@ -230,30 +286,35 @@ export class LotDoor {
     const { g } = game;
     const d = game.now;
     const sim = d?.down.sim;
-    const held = sim?.ball.held ? sim.ents.findIndex((e) => e.id === sim.ball.held) : -1;
+    const place = (id: string | null | undefined) => (sim && id ? sim.ents.findIndex((e) => e.id === id) : -1);
+    const k = this.caller;
+    const turn: 0 | 1 | -1 =
+      this.stage === "call" ? (k === 0 || (k === 1 && this.two) ? k : -1) : this.stage === "line" ? this.snapper : this.stage === "try" ? (game.choosing1 ? 1 : 0) : -1;
     return {
       stage: this.stage,
       left: this.left,
+      turn,
       score: [g.score[0], g.score[1]],
       poss: g.poss,
       down: g.down,
       need: game.need,
       yl: g.yl,
       count: d ? r2(d.down.left) : 0,
-      job: d?.job ?? null,
+      job: [d?.job ?? null, d?.job1 ?? null],
+      mine: [this.throws[0], this.throws[1]],
+      who: [place(d ? game.me.id : null), place(d?.job1 ? game.other?.id : null)],
       play: d?.play.id ?? "",
-      mine: this.mine,
       men: sim ? sim.ents.map((e) => [r2(e.x), r2(e.y), r2(e.dir), POSES.indexOf(e.pose)]) : [],
-      ball: sim ? [r2(sim.ball.x), r2(sim.ball.y), r2(sim.ball.z), held] : null,
+      ball: sim ? [r2(sim.ball.x), r2(sim.ball.y), r2(sim.ball.z), place(sim.ball.held)] : null,
       line: game.last,
       won: g.won,
     };
   }
   /** The game as it stands between downs (asked in the middle of one, it is the game as that down began: the down is played again). */
   save(): LotSave {
-    return { v: 1, game: this.game.keep(), stage: this.stage === "try" ? "try" : this.stage === "over" ? "over" : "call", mine: this.mine };
+    return { v: 1, game: this.game.keep(), stage: this.stage === "try" ? "try" : this.stage === "over" ? "over" : "call", mine: this.throws[0], mine1: this.throws[1] };
   }
-  /** Who won (0: he did), or null while it is being played. */
+  /** Who won (0: seat 0's team), or null while it is being played. */
   over(): 0 | 1 | null {
     return this.game.g.won;
   }

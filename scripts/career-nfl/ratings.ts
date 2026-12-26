@@ -14,6 +14,8 @@ import { CareerSession } from "../../src/lib/career/nfl/engine/session";
 import { tables } from "../../src/lib/career/nfl/engine/tables";
 import { SHAPE, type Move } from "../../src/lib/rebuild/play/arcade";
 import { cpuCarry } from "../../src/lib/rebuild/play/sim";
+import { SKILL as SLICES } from "../../src/lib/career/nfl/engine/slices";
+import { KEEN } from "../../src/lib/career/nfl/engine/keen";
 import { RATED } from "../../src/lib/rebuild/play/rated";
 import { newSave, rosterOf } from "../../src/lib/rebuild/season";
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -33,6 +35,7 @@ const DEPTH: Record<string, [number, number]> = { ths: [-9, 9], thm: [9, 18], th
 function thumb(d: CareerDown, k: string, rng: Rng) {
   const { sim, me } = d as any;
   if (PLAIN || sim.result || sim.phase === "pre") return autoStep(d, SKILL, rng);
+  if (sim.oo && !d.mine) return autoStep(d, SKILL, rng);
   const look = sim.tick % 6 === 0;
   const move = CARRY[k];
   // The answer to the man in front of him is the one he is built for, most of the time and more or less on time.
@@ -101,12 +104,21 @@ const duel = { id: "", at: 0, set: false };
 const hist: number[] = [], tried: [number, number] = [0, 0];
 type Tally = Map<string, [number, number]>;
 const add = (T: Tally, k: string, v: number, n = 1) => { const x = T.get(k) ?? [0, 0]; T.set(k, [x[0] + v, x[1] + n]); };
+/** HOT=1: his takeover on for every down (this slice's), against never. Its thumb is that of the slice's first rating. */
+let hotSlice: string | null = null, lit = false, sigName = "";
+/** SEASON=80,92 : seventeen games of a man of that overall, his takeover filling and lit the way it really is ("real"), or never. */
+let real = false;
 function game(r: Ratings, k: string, seed: number): Tally {
-  const T: Tally = new Map(), g: any = new CareerSession({ sport: "nfl", mode: "full", level: "pro", seed: 700 + seed, player: man(r), us: team(seed % 32), them: team((seed * 7 + 9) % 32), home: true, role: { starter: true, share: 1 }, trust: 60, chem: 60 } as any), rng = makeRng(seed + 1);
+  const T: Tally = new Map(), g: any = new CareerSession({ sport: "nfl", mode: "full", level: "pro", seed: 700 + seed + Number(process.env["FRESH"] ?? 0), player: hotSlice ? { ...man(r), pie: pieFor(hotSlice) } : man(r), us: team(seed % 32), them: team((seed * 7 + 9) % 32), home: true, role: { starter: true, share: 1 }, trust: 60, chem: 60 } as any), rng = makeRng(seed + 1);
   g.arcade = [0, 0];
+  if (hotSlice) { const s = g.sigs[0]; sigName = s?.name ?? "none"; g.sigs.splice(0, 9, ...(s && real ? [s] : lit && s ? [{ ...s, downs: 9999 }] : [])); }
   const f: Record<string, number> = {};
   let worth = 0;
   for (let b = g.next(), n = 0; b && n < 400; b = g.next(), n++) {
+    if (real && b.ready && g.takeOver()) { b = g.beat; add(T, "takeovers a game", 1, 0); }
+    if (real && b.hot) add(T, "plays with it on a game", 1, 0);
+    add(T, "his plays a game", 1, 0);
+    if (lit && g.hotLeft <= 0) { g.heat = 1; if (g.takeOver()) b = g.beat; }
     const d = b.down, s = d.sim;
     let top = 0, to10 = 0;
     [seen.was, seen.now, seen.at] = [null, null, 0];
@@ -115,6 +127,7 @@ function game(r: Ratings, k: string, seed: number): Tally {
     const down = new Map<string, number>();
     let [beat, first, hold, got] = [0, 0, 0, -1];
     let [cuts, cutAt, before] = [0, -9, 0];
+    let [open, seen2] = [0, 0];
     duel.id = dodge.id = "";
     let [hot, onMove, near] = [false, false, 99];
     for (let i = 0; i < 2400 && !s.result; i++) {
@@ -123,6 +136,7 @@ function game(r: Ratings, k: string, seed: number): Tally {
       if (s.ball.air) near = Math.hypot(d.me.x - s.ball.air.x1, d.me.y - s.ball.air.y1);
       d.step();
       const v = Math.hypot(d.me.vx, d.me.vy);
+      if (s.phase === "live" && s.t > 1) (seen2++, (open += +((s.rings[d.me.id] ?? 0) === 2)));
       if (v > top) top = v;
       if (!to10 && v > 5.5) to10 = s.t;
       if (d.mine) for (const e of s.ents) {
@@ -152,6 +166,8 @@ function game(r: Ratings, k: string, seed: number): Tally {
     if (d.job === "def") { const got = x.by === me && ["run", "pass", "fum"].includes(x.kind) ? 1 : 0; if (miss || got) add(T, "tackles he misses %", 100 * miss, miss + got); }
     if (x.by === me && (x.kind === "run" || x.kind === "pass")) add(T, "yards on his tackles", x.yards);
     if (d.job === "skill" && d.me.y !== undefined && s.o.play.kind === "pass") { const ev = s.events as string[], jam = ev.includes(`jam:${me}`); if (jam || ev.includes(`release:${me}`)) add(T, "jammed at the line %", jam ? 100 : 0); }
+    if (process.env["WHY"] && x.target === me && (x.kind === "pass" || x.kind === "run")) { add(T, `WHY played ${x.kind} yards a game`, x.yards, 0); add(T, `WHY played ${x.kind}s a game`, 1, 0); }
+    if (process.env["WHY"] && s.o.play.kind === "pass" && d.job === "skill") { const w = `${s.o.double ? "two on him" : "one"} v ${s.o.look}`; add(T, `WHY ${w}: his`, x.target === me ? 100 : 0); add(T, `WHY ${w}: open %`, 100 * open / Math.max(1, seen2)); if (x.target === me) { add(T, `WHY ${w}: caught %`, x.kind === "pass" ? 100 : 0); add(T, `WHY ${w}: yards`, x.kind === "pass" ? x.yards : 0); add(T, `WHY ${w}: in the air`, x.air); } add(T, "WHY minded", s.o.keen ?? 0); }
     if (d.job === "skill") for (const e of new Set(s.events as string[])) if (e.startsWith("pancake:")) add(T, "men he puts on their back a game", 1, 0);
     if (d.job === "def") {
       const ev = s.events as string[], his = d.me.man;
@@ -179,16 +195,18 @@ function game(r: Ratings, k: string, seed: number): Tally {
     if (pos === "QB") for (const e of s.events as string[]) if (e.startsWith("beat:dodge")) add(T, "rushers he slips a game", 1, 0); else if (e === "shrug") add(T, "rushers he shrugs off a game", 1, 0);
     if (pos === "QB" && x.kind === "run" && x.target === me) add(T, "yards a scramble", x.yards);
     if (pos !== "QB" && x.target === me && ["pass", "inc", "int"].includes(x.kind)) { add(T, "throws to him caught %", x.kind === "pass" ? 100 : 0); if (x.kind === "pass") add(T, "yards after the catch", x.yards - (x.air ?? 0)); }
-    if (pos === "RB" && x.kind === "run" && x.target === me) { add(T, "yards a run", x.yards); add(T, "runs of 10 or more %", x.yards >= 10 ? 100 : 0); add(T, "runs for nothing %", x.yards <= 0 ? 100 : 0); }
+    if (pos === "RB" && x.kind === "run" && x.target === me) { add(T, "yards a run", x.yards); if (x.yards >= 20) add(T, "runs of 20 a game", 1, 0); T.set("best run", [Math.max(T.get("best run")?.[0] ?? 0, x.yards), 1]); add(T, "runs of 10 or more %", x.yards >= 10 ? 100 : 0); add(T, "runs for nothing %", x.yards <= 0 ? 100 : 0); }
     if (pos !== "QB" && x.kind === "fum") add(T, "fumbles a game", 1, 0);
   }
   add(T, "right moves %", 100 * tried[0], tried[0] + tried[1]); [tried[0], tried[1]] = [0, 0];
   const r2 = g.result();
   for (const [q, v] of Object.entries(f)) if (q.includes(".")) add(T, `${q} a game`, v);
-  for (const q of ["sck", "tkl", "tfl", "sack", "pd", "dint", "ff", "ryd", "recyd", "pyd", "fum"]) add(T, `${q} a game`, r2.stats[q] ?? 0);
+  for (const q of ["sck", "tkl", "tfl", "sack", "pd", "dint", "ff", "ryd", "recyd", "pyd", "fum", "ptd", "int", "rtd", "rec", "rectd"]) add(T, `${q} a game`, r2.stats[q] ?? 0);
   add(T, "worth of his plays", worth); add(T, "his grade", r2.grade); add(T, "team margin", r2.score[0] - r2.score[1]);
   return T;
 }
+/** A pie that is mostly this slice, so that its takeover is his. */
+const pieFor = (k: string) => { const p = structuredClone((t.starters[0]!.build as any).pie), ks = Object.keys(p.skill), rest = Math.floor(40 / (ks.length - 1) / 5) * 5; for (const x of ks) p.skill[x] = rest; p.skill[k] = 100 - rest * (ks.length - 1); p.lead = k; return p; };
 /** Its own job, in the order it should show. */
 const JOB: Record<string, string[]> = {
   tup: ["thrown with a man on him, caught %", "pass.pressure a game", "sck a game", "throws caught %"], ths: ["short throws caught %"], thm: ["middle throws caught %"], thd: ["deep throws caught %"], thp: ["deep throws caught %", "yards a throw"], tor: ["thrown on the move, caught %", "pass.move a game", "throws caught %"],
@@ -207,9 +225,41 @@ if (process.env["SUM"]) {
   process.exit(0);
 }
 console.log(`${pos}, the others: ${attrs.map((k) => `${k} ${usual[k]}`).join(" ")}`);
-for (const k of attrs) {
+// FIND=97:2100,92:1700 [SLICE=eyes] [STAT=ryd] : for each overall, how hard the defense has to answer (keen.ts `per`) for that many of it in 17 games.
+if (process.env["FIND"]) {
+  const at = (o: number): Ratings => { let best = usual, d = 99; for (let k = -40; k <= 25; k++) { const x = Object.fromEntries(attrs.map((a) => [a, Math.max(40, Math.min(99, usual[a]! + k))])), e = Math.abs(t.overall(x) - o); if (e < d) [best, d] = [x, e]; } return best; };
+  const stat = process.env["STAT"] ?? "ryd", slice = process.env["SLICE"] ?? SLICES[pos as "RB"][0]!.k, main = SLICES[pos as "RB"].find((x) => x.k === slice)!.attrs[0]!, from = Date.now();
+  for (const [o, goal] of process.env["FIND"].split(",").map((x) => x.split(":").map(Number)) as [number, number][]) {
+    const r = at(o), play = (much: number) => { KEEN[pos as "RB"]!.per = much; return (17 * Array.from({ length: G }, (_, i) => game(r, main, 1 + i)).reduce((x, T) => x + (T.get(`${stat} a game`)?.[0] ?? 0), 0)) / G; };
+    // More of it always means less for him: halve the gap until it is close enough.
+    let [lo, hi] = [0, Number(process.env["MOST"] ?? 1.5)], say = "", m = Number(process.env["START"] ?? 0.4), got = 0;
+    for (let i = 0; i < 6 && Date.now() - from < 195000; i++) { got = play(m); say += ` ${m.toFixed(2)}>${got.toFixed(0)}`; if (Math.abs(got - goal) < goal * 0.05) break; if (got > goal) lo = m; else hi = m; m = (lo + hi) / 2; }
+    console.log(`${pos} ${o} wants ${goal} ${stat}: ${m.toFixed(2)} |${say}`);
+  }
+  process.exit(0);
+}
+if (process.env["SEASON"]) {
+  const at = (o: number): Ratings => { let best = usual, d = 99; for (let k = -40; k <= 25; k++) { const x = Object.fromEntries(attrs.map((a) => [a, Math.max(40, Math.min(99, usual[a]! + k))])), e = Math.abs(t.overall(x) - o); if (e < d) [best, d] = [x, e]; } return best; };
+  const S17: Record<string, string[]> = { QB: ["pyd", "ptd", "int", "ryd"], RB: ["ryd", "rtd", "recyd", "rectd"], WR: ["rec", "recyd", "rectd"], TE: ["rec", "recyd", "rectd"], EDGE: ["sack", "tkl", "tfl"], LB: ["tkl", "tfl", "sack", "dint"], CB: ["dint", "pd", "tkl"], S: ["dint", "pd", "tkl"] };
+  for (const o of process.env["SEASON"].split(",").map(Number)) for (const k of want.length ? want : [SLICES[pos as "RB"][0]!.k]) {
+    const r = at(o), main = SLICES[pos as "RB"].find((x) => x.k === k)!.attrs[0]!;
+    hotSlice = k;
+    for (const how of process.env["NEVER"] ? ["never"] : ["never", "real"]) {
+      real = how === "real";
+      const l = Array.from({ length: G }, (_, i) => game(r, main, 1 + i));
+      if (process.env["WHY"]) for (const m of [...new Set(l.flatMap((T) => [...T.keys()]))].filter((m) => m.startsWith("WHY")).sort()) { const [x, n] = l.reduce((q, T) => { const y = T.get(m) ?? [0, 0]; return [q[0] + y[0], q[1] + y[1]]; }, [0, 0]); console.log(`   ${m.slice(4)} ${(x / (n || G)).toFixed(1)}${n ? ` of ${n}` : ""}`); }
+      const sum = (m: string) => l.reduce((x, T) => x + (T.get(m)?.[0] ?? 0), 0) / G;
+      console.log(`${pos} ${t.overall(r)} ${sigName}, ${how === "real" ? "as it really is" : "never on"}: a season of 17 ${S17[pos]!.map((m) => `${m} ${(17 * sum(`${m} a game`)).toFixed(0)}`).join(", ")} ${pos === "RB" ? `, ${(sum("yards a run") / Math.max(1, l.reduce((x, T) => x + (T.get("yards a run")?.[1] ?? 0), 0) / G)).toFixed(1)} a run, a run of 20 or more every ${(1 / Math.max(0.01, sum("runs of 20 a game"))).toFixed(1)} games, best ${Math.max(...l.map((T) => T.get("best run")?.[0] ?? 0))}` : ""} | grade ${sum("his grade").toFixed(1)} | his plays ${sum("his plays a game").toFixed(0)} a game, with it on ${sum("plays with it on a game").toFixed(1)}, lit ${sum("takeovers a game").toFixed(1)} times`);
+    }
+  }
+  process.exit(0);
+}
+const HOT = !!process.env["HOT"], what = HOT ? SLICES[pos as "RB"].map((x) => x.k) : attrs;
+for (const k of what) {
   if (want.length && !want.includes(k)) continue;
-  const [a, b] = [LOW, HIGH].map((v) => Array.from({ length: G }, (_, i) => game({ ...usual, [k]: v }, k, 1 + i))) as [Tally[], Tally[]];
+  if (HOT) hotSlice = k;
+  const main = HOT ? SLICES[pos as "RB"].find((x) => x.k === k)!.attrs[0]! : k;
+  const [a, b] = [LOW, HIGH].map((v, j) => ((lit = HOT && j === 1), Array.from({ length: G }, (_, i) => game(HOT ? usual : { ...usual, [k]: v }, main, 1 + i)))) as [Tally[], Tally[]];
   const keys = new Set([...a, ...b].flatMap((T) => [...T.keys()]));
   const rows = [...keys].map((m) => {
     const sum = (l: Tally[]) => l.reduce((s, T) => { const x = T.get(m) ?? [0, 0]; return [s[0] + x[0], s[1] + x[1]] as [number, number]; }, [0, 0] as [number, number]);
@@ -219,7 +269,7 @@ for (const k of attrs) {
     return { m, u, w, z: se > 0 ? (w - u) / se : 0 };
   }).filter((x) => Number.isFinite(x.u) && Number.isFinite(x.w));
   const say = (x: (typeof rows)[number]) => `${x.m} ${x.u.toFixed(1)} to ${x.w.toFixed(1)} (z ${x.z.toFixed(1)})`;
-  const own = (JOB[k] ?? []).flatMap((m) => rows.filter((x) => x.m === m)), rest = rows.filter((x) => !own.includes(x) && Math.abs(x.z) > 2.5).sort((x, y) => Math.abs(y.z) - Math.abs(x.z)).slice(0, 4);
+  const own = (HOT ? [...new Set(SLICES[pos as "RB"].find((x) => x.k === k)!.attrs.flatMap((x) => JOB[x] ?? []))] : (JOB[k] ?? [])).flatMap((m) => rows.filter((x) => x.m === m)), rest = rows.filter((x) => !own.includes(x) && Math.abs(x.z) > 2.5).sort((x, y) => Math.abs(y.z) - Math.abs(x.z)).slice(0, 4);
   const felt = own.some((x) => Math.abs(x.z) > 2.2 && Math.abs(x.w - x.u) > 0.1 * Math.max(0.5, Math.abs(x.u))), sure = own.some((x) => Math.abs(x.z) > 2.2);
-  console.log(`${pos} ${(t.attrName[k] ?? k).padEnd(18)} ${felt ? "FELT  " : sure ? "little" : rest.length ? "other " : "IDLE  "} | ${own.map(say).join("; ")} | also: ${rest.map(say).join("; ") || "-"} | ${rows.filter((x) => x.m === "worth of his plays" || x.m === "his grade").map(say).join("; ")}`);
+  console.log(`${pos} ${(HOT ? `${k}: ${sigName}` : (t.attrName[k] ?? k)).padEnd(HOT ? 26 : 18)} ${felt ? "FELT  " : sure ? "little" : rest.length ? "other " : "IDLE  "} | ${own.map(say).join("; ")} | also: ${rest.map(say).join("; ") || "-"} | ${rows.filter((x) => x.m === "worth of his plays" || x.m === "his grade").map(say).join("; ")}`);
 }
