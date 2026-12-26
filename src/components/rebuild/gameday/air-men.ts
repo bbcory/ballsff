@@ -288,13 +288,16 @@ export class AirMan {
 export class AirBall {
   private off: [number, number, number] = [0, 0, 0];
   private of: object | null = null;
+  /** How far it is on its way into his hands (0 to 1): drawn big so that it can be seen, it is a real ball by the time he has it. */
+  k = 0;
   step(w: Air, men: Iterable<AirMan>, dt: number): V3 | null {
     const b = w.ball;
     if (!b || w.held) return null;
     // (Another ball: nothing of the last one.)
-    if (b !== this.of) (this.of = b), (this.off = [0, 0, 0]);
+    if (b !== this.of) (this.of = b), (this.off = [0, 0, 0]), (this.k = 0);
     let best: { by: V3; k: number } | null = null;
     for (const m of men) if (m.pull && (!best || m.pull.k > best.k)) best = m.pull;
+    this.k = best?.k ?? Math.max(0, this.k - dt * 5);
     // On its way in as far as he says; what is left of it afterwards is gone in a moment.
     const f = Math.exp(-dt * 14);
     for (const i of [0, 1, 2] as const) this.off[i] = best ? best.by[i] * best.k : this.off[i] * f;

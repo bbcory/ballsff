@@ -4859,6 +4859,7 @@ export class Stage {
       // (The last bit of its way into the hands that will have it: air-men.ts.)
       for (const [id, a] of this.airMen) if (this.rigs.has(id)) a.settle(this.rigs.get(id)!);
       const seen = this.airBall.step(sim.free, this.airMen.values(), dt)!;
+      if (!sim.free.dead) size = 1.5 - (1.5 - HELD * 1.1) * this.airBall.k;
       this.ball.position.set(seen[0], Math.max(0.17 * PS, seen[1]), seen[2]);
       this.ball.rotation.order = "YXZ";
       this.ball.rotation.set(Math.atan2(f.vz, Math.max(2, flat)) * 0.8, -Math.atan2(f.vx, f.vy), this.spin);
