@@ -491,14 +491,13 @@ describe("career football: one down, graded on his own job", () => {
     for (let g = 0; g < 10; g++) {
       const s = new CareerSession(ask("WR", "full", 100 + g, { player: p })), thumb = makeRng(g + 1);
       s.arcade = [0, 0];
-      let on = false, last = 0;
+      let on = false;
       for (let w = s.next(); w && !on; w = s.next()) {
         if (w.q.q < 4) s.heat = 1;
-        else last++;
         on = w.lit;
         s.done(autoDown(w.down, 0.7, thumb));
       }
-      if (!on && last) lost++;
+      if (!on) lost++;
     }
     expect(lost).toBe(0);
   }, 60_000);

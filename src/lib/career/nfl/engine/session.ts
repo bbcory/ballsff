@@ -111,6 +111,7 @@ const HEAT_LATE = 240;
 const HEAT_LATE_DUEL = 900;
 /** Receiver against corner: of a hundred snaps, how many look for him, usually and when it matters. */
 const HIS = [10, 30] as const;
+const LATE_IDLE = 5;
 /** A defender has fewer plays that are his to make, so each good one charges it more: about three times a game, like everyone else's. */
 const HEAT_DEF = 2.6;
 /** And a receiver who only plays the downs that look for him has as few. */
@@ -255,6 +256,7 @@ export class CareerSession {
   private get duels(): boolean {
     return !!this.arcade && (this.pos === "WR" || this.pos === "TE" || this.pos === "CB");
   }
+  private lateIdle = 0;
   private broke: (-1 | 1)[] = [];
   /** How the corners stood on him, newest first. */
   private stood: Stance[] = [];
@@ -296,7 +298,9 @@ export class CareerSession {
     // that look for him: about a dozen a game, more of them when it matters.)
     if (this.duels && this.ask.mode === "full") {
       const matters = (q.down >= 3 && q.togo > 2) || (q.q >= 4 && q.clock < 180);
-      const counted = mixSeed(this.ask.seed, `his:${q.off}:${q.q}:${q.clock}:${q.down}:${q.yl}`) % 100 >= (matters ? HIS[1] : HIS[0]);
+      const counted = mixSeed(this.ask.seed, `his:${q.off}:${q.q}:${q.clock}:${q.down}:${q.yl}`) % 100 >= (matters ? HIS[1] : HIS[0]) && !(q.q >= 4 && this.lateIdle >= LATE_IDLE);
+      // (Never a last quarter without him: a few snaps there with nothing for him, and the next one is his.)
+      if (q.q >= 4) this.lateIdle = counted ? this.lateIdle + 1 : 0;
       this.game.L[this.side] = counted ? this.mine.out : this.mine.inn;
       if (counted) {
         this.simSnaps++;
