@@ -62,7 +62,7 @@ export function useOne() {
 }
 
 /** Over the picture: lights and score at the top; the end of a go in the middle. Only the buttons take a touch. */
-export function OneOver({ go, was, got, onAgain, onLeave, onAlone }: { go: Go; best: number; /** His best before this go. */ was: number; got: { n: number; points: number } | null; onAgain: () => void; onLeave: () => void; /** The warm-up without a corner; left out, no button. */ onAlone?: (() => void) | undefined }) {
+export function OneOver({ go, was, got, onAgain, onLeave, onAlone, board }: { /** The place's own board shows the score (the Lot's): only the four lights here. */ board?: boolean; go: Go; best: number; /** His best before this go. */ was: number; got: { n: number; points: number } | null; onAgain: () => void; onLeave: () => void; /** The warm-up without a corner; left out, no button. */ onAlone?: (() => void) | undefined }) {
   const score = goScore(go), over = goOver(go);
   const ten = got?.points === MOST.ball, tenAt = got?.n;
   const [big, setBig] = useState(false);
@@ -83,7 +83,7 @@ export function OneOver({ go, was, got, onAgain, onLeave, onAlone }: { go: Go; b
             <span key={i} className={`block h-3.5 w-3.5 rounded-full ${LIGHT[l]}`} />
           ))}
         </div>
-        <span key={got?.n ?? 0} className={`min-w-[2ch] text-center font-display text-2xl leading-none text-foreground ${got?.points ? "animate-in zoom-in-150 duration-200" : ""}`}>{score}</span>
+        {!board && <span key={got?.n ?? 0} className={`min-w-[2ch] text-center font-display text-2xl leading-none text-foreground ${got?.points ? "animate-in zoom-in-150 duration-200" : ""}`}>{score}</span>}
       </div>
       <button type="button" aria-label="Leave" onClick={onLeave} className="pointer-events-auto absolute right-[max(0.75rem,env(safe-area-inset-right))] top-[max(0.75rem,env(safe-area-inset-top))] h-11 rounded-xl bg-background/85 px-4 text-[13px] font-bold text-foreground">
         Done

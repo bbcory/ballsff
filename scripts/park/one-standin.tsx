@@ -14,7 +14,7 @@ import type { Lineup } from "@/lib/rebuild/depth";
 import { AirPractice, orderOf, practiceLos, THROWS, type AirEnd, type AirMode, type Room, type Throw } from "@/lib/rebuild/play/air-practice";
 import { runCount, runGood, runLevel, runMode } from "@/lib/rebuild/play/air-run";
 import { OneOver, useOne, type OneHooks } from "@/components/park/football/one-on-one";
-import { goOver, ONE } from "@/lib/park/football/one/go";
+import { goOver, goScore, ONE } from "@/lib/park/football/one/go";
 import { ALL_PLAYS } from "@/lib/rebuild/play/design";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { FootHearing } from "@/components/rebuild/gameday/audio/play";
@@ -119,7 +119,7 @@ export interface AirFlow {
   best?: number;
   onBest?: (n: number) => void;
 }
-function Screen({ off, def, kit, onClose, start = "alone", flow, room, balls, one, top, done }: { /** HOOK. */ one?: OneHooks | undefined; top?: React.ReactNode; /** HOOK: the go is over; the thumb's things are off the screen under what is shown then. */ done?: boolean; off: Lineup; def: Lineup; kit: Kit; onClose: () => void; start?: AirMode; flow?: AirFlow | undefined; /** The ground he has: its two sides and its far end (yards). The big field when not given. */ room?: Room | undefined; /** These balls, over and over, and no others. */ balls?: readonly [Throw, AirMode][] | undefined }) {
+function Screen({ off, def, kit, onClose, start = "alone", flow, room, balls, one, top, done, board }: { /** HOOK. */ one?: OneHooks | undefined; top?: React.ReactNode; /** HOOK: his points and his best, for a place that has a board (the Lot's): left and right on it. */ board?: readonly [number, number]; /** HOOK: the go is over; the thumb's things are off the screen under what is shown then. */ done?: boolean; off: Lineup; def: Lineup; kit: Kit; onClose: () => void; start?: AirMode; flow?: AirFlow | undefined; /** The ground he has: its two sides and its far end (yards). The big field when not given. */ room?: Room | undefined; /** These balls, over and over, and no others. */ balls?: readonly [Throw, AirMode][] | undefined }) {
   const [row, setRow] = useState(0);
   const [best, setBest] = useState(flow?.best ?? 0);
   const run = useRef({ row: 0, best: flow?.best ?? 0 });
@@ -129,8 +129,8 @@ function Screen({ off, def, kit, onClose, start = "alone", flow, room, balls, on
   const [knob, setKnob] = useState<[number, number]>([0, 0]);
   const gl = useRef<HTMLCanvasElement | null>(null), over = useRef<HTMLCanvasElement | null>(null), box = useRef<HTMLDivElement | null>(null);
   const sim = useRef<AirPractice | null>(null), n = useRef(0), thumb = useRef<{ id: number; x: number; y: number } | null>(null), keys = useRef(new Set<string>());
-  const props = useRef({ off, def, kit, mode, flow, room, balls, one });
-  props.current = { off, def, kit, mode, flow, room, balls, one };
+  const props = useRef({ off, def, kit, mode, flow, room, balls, one, board });
+  props.current = { off, def, kit, mode, flow, room, balls, one, board };
   // What is heard (audio/): the words of air.ts, from where they happen.
   const [ears] = useState(() => (arcadeOn() ? new FootHearing() : null));
   const [{ sound }] = useJumpPrefs();
@@ -184,6 +184,7 @@ function Screen({ off, def, kit, onClose, start = "alone", flow, room, balls, on
   }, [mode, next]);
 
   useEffect(() => {
+    let shown = "";
     let dead = false, raf = 0, stage: Stage | null = null, back: (() => void) | null = null, last = performance.now(), clock = 0, acc = 0, drawn = 0, air = false, told: unknown = null, lined: AirPractice | null = null, wait = 0;
     let tail: [number, number][] = [];
     // PRETEND: the run after the catch, and what was seen at the catch.
@@ -271,6 +272,9 @@ function Screen({ off, def, kit, onClose, start = "alone", flow, room, balls, on
       const now2 = sim.current!;
       stage.aim(eye.shot(now2, held ? 0 : dt, cut.current), dt, cut.current);
       cut.current = false;
+      // HOOK: the place's own board is the score (nothing happens where there is none).
+      const bd = props.current.board;
+      if (bd && shown !== bd.join()) (shown = bd.join()), stage.score(bd[0], bd[1], 0, 0);
       stage.frame(now2, props.current.kit, { clock, shake: 0, toGo: 0, side: now2.mode === "corner" ? "d" : "o", me: now2.me.id, plain: true }, dt);
       // (Pictures without the field or without him don't count. `up`: a stage that builds its paints beside the picture says when it is through.)
       if ((drawn > 0 || ((stage as { up?: boolean }).up !== false && stage.headOf(now2.me.id))) && ++drawn === 3) setReady(true);
@@ -410,5 +414,5 @@ export function AirPracticeScreen(p: Parameters<typeof Screen>[0]) {
   const one = useOne();
   const [alone, setAlone] = useState(false);
   if (alone) return <Screen {...p} />;
-  return <Screen {...p} flow={undefined} start="covered" one={one.hooks} done={goOver(one.go)} top={<OneOver go={one.go} best={one.best} was={one.was} got={one.got} onAgain={one.again} onLeave={p.onClose} onAlone={() => setAlone(true)} />} />;
+  return <Screen {...p} flow={undefined} start="covered" one={one.hooks} done={goOver(one.go)} board={[goScore(one.go), one.best]} top={<OneOver go={one.go} best={one.best} was={one.was} got={one.got} onAgain={one.again} onLeave={p.onClose} onAlone={() => setAlone(true)} />} />;
 }
