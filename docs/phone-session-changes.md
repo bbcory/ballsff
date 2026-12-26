@@ -2,6 +2,18 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-12-25 — Nightly check: 12-25 changes not logged below
+
+- About 790 commits (roughly 470 of them work, the rest joins), almost all in Gameday and Career, all site admin only or behind switches that are off.
+- Arcade look (`4a402373`): a new look for the games, turned on only by a switch in Site Admin (never a link). Arcade basketball: its own rules behind an option that is off (`2ed885b9`), a new arena, swipes and buttons, wind-ups you can read, takeovers, dunks/lay-ups/landings, flow play, person-against-person timing. Arcade football: rules as an option that is off, many new moves (runs, stances, tackles, catches, celebrations), gear, hair, tattoos, team-colored sidelines; a tap before the snap always snaps (`52fb0e1e`).
+- Park (`554d6056` and on): three-on-three at one basket against eight computer teams, three courts (the Cage, the Shore, the Old Gym), a check at the top after every basket, street clothes, play with friends on up to six phones. Opens inside Gameday for the site admin with the arcade look on.
+- Career (admin only): the open player builder in the app from New career (`cf1adbb8`), takeovers, a box score for every football game and every teammate's stats (`a474d08f`), more realistic college/pro football teams and depth charts (`4d4560a7`), basketball bench, minutes and whistles.
+- Online basketball: a match picked up after the host's app was closed goes on past the next horn (`c8781ffa`).
+- Fantasy (`f60550fd`): commissioner lineup edits work past the locks and save at once; My Team stops piling up preloads; three heavy background jobs lightened (the quiet history rewrite now runs after the reply).
+- Test pages, scripts and data files for the games (`scripts/athlete`, `scripts/referee`, `public/rebuild-data`).
+- Review: no edits to `.env`, `src/routeTree.gen.ts` or the protected Supabase client files. No migrations, no new tables. No secrets, no Node-only code in the app (`node:fs` only in tests and scripts), no auto sign-out, no name matching, no new notifications. One fixed `border-white` ring on the arcade football pad, matching the game screens. "They gamble" in a Park team's scouting line means taking chances on defense, not money.
+- Type check passes. Tests: 9 failures in 2 files on main (also failing in CI on the branches). `same.test.ts` (8): its "arcade off" fingerprints never matched, even on the code from before the option existed, so the old basketball game is unchanged; the numbers were wrong. `open.test.ts` (1–2): builder tests time out; "Spend for me" takes up to about 0.7 s per tap on a fast computer, so it may feel slow on a phone. Test-only fix on branch `nightly-fix/2026-12-25`.
+
 ## 2026-12-24 — Nightly check: 12-24 changes not logged below
 
 - Already logged below: the basketball New picture (test) (`089a7c1`).
