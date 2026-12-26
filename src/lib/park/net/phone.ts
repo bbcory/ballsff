@@ -22,6 +22,8 @@ import type { LinkCopy, LinkGame, LinkKit, Press, Wire } from "./types";
 export const PARK_NET = {
   /** No picture for this long and the next phone in line takes over. Each phone further back waits `lineGap` longer. */
   hostQuiet: 2500,
+  /** The same before this phone has had one picture of the game at all: the first host may still be loading it, which can hold its page still for many seconds. */
+  firstQuiet: 20000,
   lineGap: 1500,
   /** A seat silent this long is played by the computer. */
   seatQuiet: 2000,
@@ -135,6 +137,7 @@ export class ParkPhone {
   // ── as a guest ─────────────────────────────────────────────────────────────
   private lastK = -1;
   private heardHost = 0;
+  private everPicture = false;
   /** Presses the host hasn't confirmed: [number, code, a, b, the picture he saw, when]. */
   private pend: [number, number, number, number, number, number][] = [];
   private pressNo = 0;
@@ -384,7 +387,9 @@ export class ParkPhone {
     if (
       this.leftAt !== null
         ? now - this.leftAt > 300 * this.ahead()
-        : now - this.heardHost > PARK_NET.hostQuiet + PARK_NET.lineGap * this.ahead()
+        : now - this.heardHost >
+          (this.everPicture ? PARK_NET.hostQuiet : PARK_NET.firstQuiet) +
+            PARK_NET.lineGap * this.ahead()
     ) {
       this.leftAt = null;
       this.wasHost = this.host;
@@ -582,6 +587,7 @@ export class ParkPhone {
     if (k <= this.lastK) return;
     if (m["bye"] !== 1) this.leftAt = null;
     this.lastK = k;
+    this.everPicture = true;
     this.copy.apply(m["p"]);
     const e0 = m["e0"];
     const ev = m["e"];

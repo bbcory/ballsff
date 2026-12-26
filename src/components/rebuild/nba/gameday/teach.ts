@@ -26,11 +26,15 @@ export const TEACH = { done: 2, names: 5, most: 10, showMs: 4500, restMs: 5000 }
 export type Learned = Record<string, number>;
 const knows = (l: Learned, k: Lesson) => (l[k] ?? 0) >= TEACH.done || (l[`saw_${k}`] ?? 0) >= TEACH.most;
 
-/** The lesson for this very moment, or null. `mark` = who a tap would go to. */
+/** What everybody has to know before anything else is said, in this order. */
+const FIRST: readonly Lesson[] = ["attack", "pass", "cross"];
+/** The lesson for this very moment, or null. `mark` = who a tap would go to. (One a possession at the most: thumb-help.tsx.) */
 export function lessonFor(s: HoopSim, me: Ent, role: Role, l: Learned, mark: Ent | null): Lesson | null {
-  // (Park: nor while the ball is being checked.)
-  if (s.phase !== "live" || !role || s.park?.check) return null;
+  // (Never with the ball in the air, nor in Park while it is being checked.)
+  if (s.phase !== "live" || !role || s.ball.state !== "held" || s.park?.check) return null;
   const first = (...ks: (Lesson | false | null)[]) => (ks.find((k) => k && !knows(l, k)) || null) as Lesson | null;
+  const basics = FIRST.every((k) => knows(l, k));
+  if (role !== "ball" && !basics) return null;
   if (role === "def") {
     const c = cueFor(s, me);
     return first(!!c.go && "stay", c.big > 0 && "block", c.steal > 0 && "steal");
@@ -40,11 +44,14 @@ export function lessonFor(s: HoopSim, me: Ent, role: Role, l: Learned, mark: Ent
   if (s.ball.holder !== me.i || me.act !== "idle" || canGlass(s, me)) return null;
   const d = s.ents[me.man];
   const near = d ? Math.hypot(d.x - me.x, d.y - me.y) : 99;
-  return first(rim > 10 && rim < 30 && "attack", !!mark && s.openness(mark) > 0.15 && "pass", near < 7 && rim > 9 && rim < 30 && "cross", near < 5 && rim > 9 && rim < 27 && "back");
+  // (The crossover after the other two, the step back after that.)
+  const two = knows(l, "attack") && knows(l, "pass");
+  return first(rim > 10 && rim < 30 && "attack", !!mark && s.openness(mark) > 0.15 && "pass", two && near < 7 && rim > 9 && rim < 30 && "cross", basics && near < 5 && rim > 9 && rim < 27 && "back");
 }
 /** What he just did, as the lesson it was. */
 export function lessonOf(a: Act, role: Role): Lesson | null {
   if (a.k === "move") return a.rim ? "attack" : a.kind === "back" || a.kind === "hesi" ? "back" : a.kind === "spin" ? null : "cross";
+  if (a.k === "finish") return "attack";
   if (a.k === "slide") return "stay";
   if (a.k === "jump") return "block";
   if (a.k === "pass") return role === "ball" ? "pass" : null;

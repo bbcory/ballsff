@@ -5028,3 +5028,5 @@ button.cr-meter::before { content: ""; position: absolute; inset: -.5rem; }
 
 .cr-mk-fx b i { font-style: normal; font-weight: 500; color: var(--muted-foreground); }
 .cr-mk-fx small { font-size: .8125rem; color: var(--muted-foreground); }
+
+.cr-mk-who p span small { font-family: var(--font-sans); font-size: .8125rem; }

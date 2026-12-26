@@ -25,7 +25,7 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
   const spot = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState<Lesson | null>(null);
   const [name, setName] = useState<{ id: number; text: string } | null>(null);
-  const st = useRef<{ l: Learned | null; on: Lesson | null; until: number; rest: number; look: number; who: number; since: number; n: number }>({ l: null, on: null, until: 0, rest: 0, look: 0, who: -1, since: 0, n: -1 });
+  const st = useRef<{ l: Learned | null; on: Lesson | null; until: number; rest: number; look: number; who: number; since: number; n: number; trip: string }>({ l: null, on: null, until: 0, rest: 0, look: 0, who: -1, since: 0, n: -1, trip: "" });
   const stop = (t: number, rest = TEACH.restMs) => {
     st.current.on = null;
     st.current.rest = t + rest;
@@ -59,11 +59,14 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
         if (teach && !going && q.on) stop(t, 1000);
         if (teach && going) {
           q.l ??= readLearned();
-          if (q.on && t > q.until) stop(t);
-          if (!q.on && t > q.rest) {
+          // (One new line a possession, whatever came of it; and it goes when the ball does.)
+          const trip = `${s.trips} ${s.offTeam}`;
+          if (q.on && (t > q.until || trip !== q.trip || b.state !== "held")) stop(t);
+          if (!q.on && t > q.rest && trip !== q.trip) {
             const k = lessonFor(s, me, role, q.l, s.ents[q.who] ?? null);
             if (k) {
               q.on = k;
+              q.trip = trip;
               q.until = t + TEACH.showMs;
               q.l[`saw_${k}`] = learn(`saw_${k}`);
               setNow(k);

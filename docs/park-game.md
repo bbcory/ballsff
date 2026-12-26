@@ -19,7 +19,7 @@ Working notes for whoever carries it on: `docs/park-game-notes.md`.
   (on the dribble or with a pass) before that team can shoot. The line lights up until it has. An offensive rebound can go
   straight back up.
 - **12 seconds to shoot**, counted from the moment it is live or cleared.
-- The game starts with the same exchange, and so does play after the few whistles there are.
+- The game starts with the same exchange, and so does play after every whistle (a bump on the floor, a shot-clock violation).
 - **No free throws.** Nothing is called on a shot. A bump on the floor gives the ball back at the top.
 - The arcade game's own rules are all on: wind-ups you can read, gold lights, ankle breakers, posters, lobs, HEAT.
 
@@ -110,19 +110,19 @@ teams' men a little better, the person's play making the difference.
 Marks set by the lead: a good player wins 70 to 80% against teams 1 to 4 and 55 to 65% against 5 to 8; an average one about
 60% against team 1 and 40 to 50% in the middle; a masher clearly loses; each step up a little harder.
 
-Measured with the squad at 79, 100 games a cell (plus or minus 10 points), one scripted person in the first seat
-(`bun scripts/park/play.ts <team> <good|average|masher> 100 1000`):
+Measured with the squad at 81, where it is now, 100 games a cell (plus or minus 10 points), one scripted person in the first
+seat (`bun scripts/park/play.ts <team> <good|average|masher> 100 1000`). In brackets, the squad at 79:
 
 | Team | Good wins | Average wins |
 |---|---|---|
-| 1 Sunday Shift | 92% | 63% |
-| 4 Quick Hands | 61% | 46% |
-| 5 The Lighthouse | 49% | 33% |
-| 8 The Regulars | 50% | 39% |
+| 1 Sunday Shift | 92% (92) | 86% (63) |
+| 4 Quick Hands | 66% (61) | 47% (46) |
+| 5 The Lighthouse | 58% (49) | 37% (33) |
+| 8 The Regulars | 66% (50) | 39% (39) |
 
-That is a touch too hard at the top, so the squad is at 81 now; the table for 81 replaces this one when it is in. A masher
-won 0 to 23% against every team with the squad at 85, and less since. Team 1 is easy for a good player on purpose: it is the
-first team anybody meets.
+Against the marks: good is on them against teams 5 and 8 and a little under against 4; average is on them against 4, a little
+under against 5 and 8, and well over against team 1. Team 1 is easy on purpose: it is the first team anybody meets. A masher
+won 0 to 23% against every team with the squad at 85, and less since.
 
 What the scripted players are: "good" reads the lights in about 260 ms and makes some mistakes, "average" is slower and misses
 half of them, "masher" throws his thumbs at everything. They are not people. The good one never misses his moment and never
@@ -146,7 +146,8 @@ tested, but a second and third person have never been played by hand. People on 
 ## Not done yet
 - The second and third seat have only ever been pressed by tests.
 - A person's own thumb for throwing it off the glass on fire (today it is MOVE alone on the way in, on fire or not).
-- Never looked at on the court by anybody: the exchange that starts a game, the walk after a whistle, the slide, off the glass
-  on fire, and whether a blocked ball is in the picture when it hits the fence.
+- Looked at on the court and right: the check after a basket, the exchange that starts a game, the lit line, the long dunk,
+  the flat block into the fence. Not seen by me on the court: the walk after a whistle, the slide and the glass slam on fire
+  (Basketball animations has filmed the last two).
 - A real career save has not been through `parkSquadFor`: only the builds' numbers.
 - Football's park, five on five pickup and clubs: later.

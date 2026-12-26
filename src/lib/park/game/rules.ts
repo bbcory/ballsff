@@ -496,7 +496,18 @@ function style(sim: HoopSim) {
     let who: Ent | undefined;
     let what = "";
     if (ev.k === "make") [who, what] = [sim.ents[ev.e], ev.oop ? "oop" : ev.over !== undefined ? "poster" : ev.kind === "dunk" ? "dunk" : ev.pts === (p.rules.ones ? 2 : 3) ? "three" : "two"];
-    else if (ev.k === "block") {
+    else if (ev.k === "lob" && ev.how === "slam") {
+      // Off the glass to himself by a man whose team is on fire: the same long air as his other dunks then, so that it can be
+      // seen going down. (Where his jump began moves with it, so he doesn't drop on the step it changes: he just goes on rising.)
+      const e = sim.ents[ev.e];
+      const sh = e?.shot;
+      const own = sim.events.slice(Math.max(0, p.read - 40), p.read).some((x) => x.k === "glass" && x.to === ev.e && x.e === ev.e);
+      if (e && sh && sh.kind === "dunk" && sh.rel < 0 && own && sim.n < a.fire[e.team]) {
+        const u = (sh.t - sh.lift) / Math.max(1, sh.ideal - sh.lift);
+        sh.ideal += AIR.fire.hang;
+        if (u > 0 && u < 1) sh.lift = (sh.t - u * sh.ideal) / (1 - u);
+      }
+    } else if (ev.k === "block") {
       [who, what] = [sim.ents[ev.by], "block"];
       // Defense's own fire: a shot at the rim that is blocked doesn't drop at his feet, it goes into the fence.
       const f = sim.ball.fl;

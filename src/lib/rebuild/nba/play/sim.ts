@@ -23,7 +23,7 @@ import { canGlass, caughtHow, type Caught, chaserOf, cpuChase, dived, glassAt, l
 import { askStep, goesOut, STOP, stopFor, Stops, type StopWhy } from "./stops";
 import { FLOW, flowing, getBack, giveOver, hurrying, leak, outPass, outStep, runOut, stopBall, takeOut, workIt } from "./flow";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
-import { Park, parkAfter, parkAir, parkBall, parkCheck, parkSlam, parkDefense, parkIn, parkOffense, parkPts, parkSteer, parkUnturn, type ParkRules } from "@/lib/park/game/rules";
+import { Park, parkAfter, parkAir, parkBall, parkCheck, parkSlam, parkDefense, parkIn, parkOffense, parkPin, parkPts, parkSteer, parkUnturn, type ParkRules } from "@/lib/park/game/rules";
 import { dunkReach, flightSteps, FOOT_AFTER, FOOT_STEPS, FOOT_WINDOW, strideSteps, HOLD_MAX, IDEAL, judge, LIFT, perfectHalf, readFt, readShot, SHOT, shotRating, type Foot, type Grade, type ShotKind, type ShotRead } from "./shot";
 
 export type { Grade, ShotKind, ShotRead } from "./shot";
@@ -600,6 +600,8 @@ export class HoopSim {
     if (!c) return;
     const role = this.game ? (c.team === this.offTeam ? 0 : 1) : c.team;
     this.ctrl[role] = this.me()?.i ?? -1;
+    // (Park, people on both teams: the away team's buttons belong to one man too.)
+    if (this.park) parkPin(this);
   }
   /** Career: a teammate has the ball (or he is on the bench), so the computer runs the offense. */
   private matesBall(): boolean {
@@ -2055,6 +2057,8 @@ export class HoopSim {
             this.sideOut = false;
             this.lineUp();
             this.clock = Math.max(this.clock, this.shotClock(true));
+            // (Park: the same team's ball, and it is checked at the top like any other.)
+            if (this.park) parkIn(this);
           } else if (!this.game) this.newTrip();
           else if (this.gclock <= 0) this.endPeriod();
           else {

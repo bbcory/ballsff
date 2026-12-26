@@ -2671,6 +2671,9 @@ export class Rig {
   get pace() {
     return this.going;
   }
+  /** How high the game had him a step ago, and what is left of a height it took from him all at once (feet). */
+  private zWas = 0;
+  private airLeft = 0;
   private slipX = 0;
   private slipZ = 0;
   private rimHold: { t: number; T: number; x: number; z: number; yaw: number; low: number; v: number; from: number } | null = null;
@@ -2683,7 +2686,16 @@ export class Rig {
   private hanging(e: Ent, wx: number, wz: number, dt: number, snap: boolean) {
     const g = this.rimHold;
     if (snap || !g) {
-      this.up = e.z;
+      // (Arcade: straight from one jump into the next the game has him on the floor from one step to the next. He is seen to come down to it.)
+      const fell = this.zWas - e.z;
+      this.zWas = e.z;
+      if (snap || !arcadeMoves()) this.airLeft = 0;
+      else {
+        if (fell > 0.6) this.airLeft += fell;
+        this.airLeft *= Math.exp(-dt * 14);
+        if (this.airLeft < 0.02) this.airLeft = 0;
+      }
+      this.up = e.z + this.airLeft;
       this.rimHold = null;
       const k = snap ? 0 : Math.exp(-dt * 5);
       this.slipX *= k;
@@ -2705,7 +2717,8 @@ export class Rig {
     this.slipX *= Math.exp(-dt * 5);
     this.slipZ *= Math.exp(-dt * 5);
     if (this.up <= e.z) {
-      this.up = e.z;
+      this.up = this.zWas = e.z;
+      this.airLeft = 0;
       this.rimHold = null;
     }
   }
