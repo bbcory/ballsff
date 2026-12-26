@@ -25,6 +25,7 @@ import type { FootballPos, GameResult, Side } from "@/lib/career/contract";
 import { alwaysOn, badgeName, badgeOfPerk, PERKS } from "@/lib/career/nfl/engine/badges";
 import type { DownReport } from "@/lib/career/nfl/engine/down";
 import { CareerSession, gradeOf, type Beat } from "@/lib/career/nfl/engine/session";
+import { DUELS } from "@/lib/rebuild/play/duel";
 import { SKILL } from "@/lib/career/nfl/engine/slices";
 import { comesOn } from "@/components/rebuild/gameday/comes-on";
 import type { GameScreenProps } from "../../slots";
@@ -77,7 +78,7 @@ const HOW_BACK: string[] = [
   "Through it: the next one shows how he comes. Low: up. Square: sideways. From the side: tap. Just before he gets there, and he can't stop you.",
   "On passes, run your route and tap CALL when you're open. If you stay in, BLOCK the ringed man.",
 ];
-const duels = (pos: FootballPos) => pos === "WR" || pos === "TE" || pos === "CB";
+const duels = (pos: FootballPos) => DUELS.on && (pos === "WR" || pos === "TE" || pos === "CB");
 const howDuel = (pos: FootballPos) => (pos === "CB" ? HOW_GUARD : pos === "RB" ? HOW_BACK : HOW_DUEL);
 
 /** The stat line a person reads after a game, from the contract's stat keys. */
@@ -114,7 +115,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   const [askThumb] = useState(() => !!sess.arcade && sess.job !== "def" && !thumbPicked());
   const picker = sess.arcade && sess.job !== "def" ? <MovesPicker value={prefs.moves ?? "swipe"} onChange={(moves) => setPrefs({ moves })} /> : undefined;
   // (Receiver against corner: everything the right thumb does, where he can read it with the game stopped.)
-  const thumb = sess.arcade && (duels(sess.pos) || sess.pos === "RB") ? (
+  const thumb = sess.arcade && (duels(sess.pos) || (DUELS.on && sess.pos === "RB")) ? (
     <>
       <ul className="space-y-1 text-left text-[13px] leading-snug">
         {howDuel(sess.pos).map((x) => (
@@ -239,7 +240,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
             {/* (Asked this once, so above the reading: under it nobody would see it before Kick off.) */}
             {askThumb && <MovesPicker value={prefs.moves ?? "swipe"} onChange={(moves) => setPrefs({ moves })} />}
             <ul className="mt-2 space-y-1.5 text-[13px] leading-snug">
-              {[...(sess.arcade && (duels(pos) || pos === "RB") ? howDuel(pos) : HOW[pos]).filter((x) => !sess.arcade || !x.startsWith("With the ball")), ...(sess.arcade ? [onD ? HOW_ARCADE.def : prefs.moves === "buttons" ? HOW_ARCADE.buttons : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : [])] : [])].map((x) => (
+              {[...(sess.arcade && (duels(pos) || (DUELS.on && pos === "RB")) ? howDuel(pos) : HOW[pos]).filter((x) => !sess.arcade || !x.startsWith("With the ball")), ...(sess.arcade ? [onD ? HOW_ARCADE.def : prefs.moves === "buttons" ? HOW_ARCADE.buttons : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : [])] : [])].map((x) => (
                 <li key={x}>{x}</li>
               ))}
             </ul>

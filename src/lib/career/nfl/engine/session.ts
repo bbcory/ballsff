@@ -12,7 +12,7 @@
  *
  * Pure and seeded. No drawing.
  */
-import type { Stance } from "@/lib/rebuild/play/duel";
+import { DUELS, type Stance } from "@/lib/rebuild/play/duel";
 import { Rotation, WHY, type Why } from "./rotation";
 import { WalkOff, type OffFor } from "./walkoff";
 import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
@@ -257,14 +257,14 @@ export class CareerSession {
   /** Receiver against corner: every down he plays is his business, so the others are counted, not played. Which way he broke lately, newest first. */
   /** The back at the hole (rebuild/play/hole.ts): the downs he plays are his runs, and a few routes. */
   private get carries(): boolean {
-    return !!this.arcade && this.pos === "RB";
+    return DUELS.on && !!this.arcade && this.pos === "RB";
   }
   /** He plays a dozen or so downs that are his; the rest are counted. */
   private get few(): boolean {
     return this.duels || this.carries;
   }
   private get duels(): boolean {
-    return !!this.arcade && (this.pos === "WR" || this.pos === "TE" || this.pos === "CB");
+    return DUELS.on && !!this.arcade && (this.pos === "WR" || this.pos === "TE" || this.pos === "CB");
   }
   private lateIdle = 0;
   private broke: (-1 | 1)[] = [];

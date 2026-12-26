@@ -13,6 +13,12 @@
  */
 import type { Player } from "../types";
 
+/**
+ * Off since Dec 26, 2026: Cory played it and wants free football instead (BB Players/FREE-FOOTBALL.md). Nobody meets anybody this way while this
+ * is false, in career or in the Park; a test may turn it on.
+ */
+export const DUELS = { on: false };
+
 /** Which way across the screen from behind the receiver: -1 left, 1 right. */
 export type Way = -1 | 1;
 export type Flick = "left" | "right" | "up" | "down" | "tap";
