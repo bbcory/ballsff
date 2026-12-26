@@ -2,7 +2,7 @@
  *  how long the ball is in the picture before it is due, whether it is in it all the time he is off his feet, how big he is then, and
  *  from how far round he is seen (0° = straight from behind: shoes and a back).   bun scripts/air/see-leap.ts [width height] */
 import { airShot } from "../../src/components/rebuild/gameday/air-shot";
-import { leapShot, type LeapContact } from "../../src/components/rebuild/gameday/air-leap";
+import { leapShot } from "../../src/components/rebuild/gameday/air-leap";
 import type { CamWant } from "../../src/components/rebuild/gameday/stage3d";
 import type { AirMode, AirPractice, Throw } from "../../src/lib/rebuild/play/air-practice";
 import { one } from "./feel";
@@ -11,23 +11,11 @@ const vf = Math.max(30, Math.min(96, (2 * Math.atan(Math.tan((hf * rad) / 2) / a
 type V = [number, number, number];
 const sub = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a: V): V => ((n) => [a[0] / n, a[1] / n, a[2] / n])(Math.hypot(...a) || 1);
-/** The contact written by hand, as the rules will fill it (contact.ts): a first pass finds when his hands were on the ball, the second is told at the press. */
-const hands = new Map<string, number>();
-function contactFor(s: AirPractice, key: string) {
-  const m = s.me as AirPractice["me"] & { contact?: LeapContact | null }, l = m.leap;
-  if (!l) return void (m.contact = null);
-  if (m.contact && m.contact.at === l.at) return;
-  const t = hands.get(key);
-  m.contact = t === undefined ? null : { at: l.at, t, stance: l.kind, body: { dir: Math.atan2(m.vx, m.vy), speed: Math.hypot(m.vx, m.vy) }, lands: l.at + l.len };
-}
 export function watch(mode: AirMode, kind: Throw, seed: number, shot: (s: AirPractice) => CamWant, move?: "jump" | "dive") {
-  const key = `${mode}:${kind}:${seed}:${move}`;
-  if (!hands.has(key)) { const s0 = one(mode, kind, seed, 0.35, 0.35, 0.5, undefined, move); if (s0.end) hands.set(key, s0.free.t); }
   const c = { fx: 0, fy: 0, back: 0, height: 0, ahead: 0, look: 0, orbit: 0, set: false };
   const seen: { left: number; ball: boolean; man: number; out: boolean; air: boolean; round: number; turn: number; over: boolean; wide: number }[] = [];
   let was = 0;
   const each = (s: AirPractice) => {
-    contactFor(s, key);
     // (stage3d.ts `aim`, then where its `frame` puts the camera: three's own axes, x across, y up, z toward the near end.)
     const w = shot(s), k = c.set ? 1 / 60 : 9, side = w.flip ? -1 : 1;
     c.set = true;

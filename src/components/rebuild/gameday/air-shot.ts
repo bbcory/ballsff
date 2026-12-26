@@ -20,7 +20,7 @@ export function airShot(s: AirPractice): CamWant {
   if (!up && flip) return { fx: m.x, fy: m.y, back: COVER.back - 1.2, height: COVER.height - 0.4, ahead: 7, flip, lift: 0, speed: 7, pan: 1 };
   if (flip) return { fx: m.x * 0.8 + up!.x * 0.2, fy: m.y, back: COVER.back, height: COVER.height, ahead: 6, flip, lift: 0, speed: 7, pan: 1, lookUp: Math.min(COVER.most, 0.6 + Math.max(0, up!.z - 3) * COVER.look) };
   // Always along the way he runs: up the field, or back again after the turn at its end.
-  const [dx, dy] = [Math.sin(s.heading), Math.cos(s.heading)], round = { orbit: -s.heading, round: 30, flip, lift: 0, pan: 1 };
+  const [dx, dy] = [Math.sin(s.heading), Math.cos(s.heading)], round = { orbit: -s.heading, round: 2.2, flip, lift: 0, pan: 1 };
   if (!up && calm) return { fx: m.x, fy: m.y, back: CALM.back, height: CALM.height, ahead: 7, speed: CALM.speed, lookUp: 0.8, ...round };
   if (!up) return { fx: m.x, fy: m.y, back: 8.6, height: 4.8, ahead: 7, speed: 7, ...round };
   // It comes from behind him: the camera drops back as it leaves the hand, until it has the ball in front of it too, and rides in with it. He runs in the lower
@@ -42,9 +42,9 @@ export function airShot(s: AirPractice): CamWant {
 export class AirCam {
   private lean = 0;
   shot(s: AirPractice, dt: number, cut = false): CamWant {
-    const base = airShot(s), slow = 2.2, want = leapShot(s, { ...base, round: slow });
+    const base = airShot(s), slow = base.round ?? 2.2, want = leapShot(s, base);
     if (base.round === undefined) return want;
     this.lean = cut ? 0 : this.lean + ((want.orbit ?? 0) - (base.orbit ?? 0) - this.lean) * (1 - Math.exp(-slow * dt));
-    return { ...want, orbit: (base.orbit ?? 0) + this.lean, round: base.round };
+    return { ...want, orbit: (base.orbit ?? 0) + this.lean, round: 30 };
   }
 }
