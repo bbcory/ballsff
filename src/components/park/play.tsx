@@ -56,7 +56,7 @@ import {
   type ParkRecord,
 } from "@/lib/park/kept";
 import { keptOne } from "@/lib/park/one-kept";
-import { HABIT_SAYS, knownMen } from "@/lib/park/one-known";
+import { habitOfHis, knownMen } from "@/lib/park/one-known";
 import { CALLS, type PPlayer } from "@/lib/rebuild/nba/play/sim";
 
 // With friends (up to three phones in one game). Loaded only when somebody asks for it.
@@ -172,6 +172,8 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   // (Read again every time he comes back from it. A game the phone cut off is his again as the player he was.)
   const row = useMemo(() => (one ? null : keptOne(phone())), [one]);
   const next1 = row && oneMan(row.row.won.length + 1);
+  const known = useMemo(() => (one ? { men: [], last: null } : knownMen(phone())), [one]);
+  const beat = next1 && known.last && known.last > next1.number ? oneMan(known.last) : null;
   const openOne = () => {
     if (opens.current) return;
     opens.current = true;
@@ -250,7 +252,15 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
           onPlay: () => play(first),
         }}
         first={fresh ? FIRST : null}
-        feature={row && next1 ? cageCard(row.row, next1.player.n, openOne, row.game && (row.game.save?.score ?? [0, 0]), knownMen(phone()).includes(next1.player.id) ? HABIT_SAYS[next1.habit] : null) : undefined}
+        feature={
+          row && next1
+            ? cageCard(row.row, next1.player.n, openOne, {
+                cut: row.game && (row.game.save?.score ?? [0, 0]),
+                next: known.men.includes(next1.player.id) ? habitOfHis(next1.habit) : null,
+                ahead: beat && { name: beat.player.n, wins: beat.number - next1.number, habit: habitOfHis(beat.habit) },
+              })
+            : undefined
+        }
         who={
           <YouCard
             slim={!!row}

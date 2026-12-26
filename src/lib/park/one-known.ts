@@ -23,23 +23,36 @@ export const HABIT_SAYS: Readonly<Record<Habit, string>> = {
   quick: "always shoots right away",
   waits: "always waits for the clock",
 };
-export const habitLine = (name: string, habit: Habit): string => `${name} ${HABIT_SAYS[habit]}`;
+/** The side as an arrow too: "right" alone was asked back, his or mine? (On the screen, for both.) */
+const SIDE: Partial<Record<Habit, string>> = { right: "→", left: "←", shadesLeft: "→", shadesRight: "←" };
+/** What he always does, after his name or after "he". */
+export const habitOfHis = (habit: Habit): string => `${HABIT_SAYS[habit]}${SIDE[habit] ? ` ${SIDE[habit]}` : ""}`;
+export const habitLine = (name: string, habit: Habit): string => `${name} ${habitOfHis(habit)}`;
 
 const KEY = "bb-park-one-known";
-/** Whom he knows, by the player's id. */
-export function knownMen(s: Store | null): string[] {
+export interface Known {
+  /** Whom he knows, by the player's id. */
+  men: readonly string[];
+  /** The man who beat him last and whom he hasn't got past since: his number in the line. */
+  last: number | null;
+}
+export function knownMen(s: Store | null): Known {
   try {
-    const v: unknown = JSON.parse(s?.getItem(KEY) ?? "[]");
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, 60) : [];
+    const v = JSON.parse(s?.getItem(KEY) ?? "null") as Partial<Known> | null;
+    return {
+      men: Array.isArray(v?.men) ? v.men.filter((x): x is string => typeof x === "string").slice(0, 60) : [],
+      last: Number.isInteger(v?.last) && v!.last! > 0 ? v!.last! : null,
+    };
   } catch {
-    return [];
+    return { men: [], last: null };
   }
 }
-export function getToKnow(s: Store | null, id: string): void {
-  const all = knownMen(s);
-  if (all.includes(id)) return;
+/** A game with this man is over. Lost: he knows him now, and has him ahead of him. Won: he is past him. */
+export function metMan(s: Store | null, man: { number: number; player: { id: string } }, lost: boolean): void {
+  const k = knownMen(s), id = man.player.id;
+  const next: Known = lost ? { men: k.men.includes(id) ? k.men : [...k.men, id], last: man.number } : { men: k.men, last: k.last === man.number ? null : k.last };
   try {
-    s?.setItem(KEY, JSON.stringify([...all, id]));
+    s?.setItem(KEY, JSON.stringify(next));
   } catch {
     // (A phone that keeps nothing: told again the next time he loses to him.)
   }

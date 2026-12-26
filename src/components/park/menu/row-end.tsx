@@ -44,6 +44,7 @@ export function RowEnd({ won, lost, best, tells, onNext, onLeave }: {
       small
       balls={rowBalls(won, best, lost)}
       count={() => row || (lost && text(lost))}
+      unit={row ? (row === 1 ? "win" : "wins in a row") : undefined}
       room={!!lost && row > 0}
       total={lost ? 0 : row}
       best={first}

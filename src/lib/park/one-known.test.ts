@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { oneMan } from "./game/one";
-import { getToKnow, habitLine, knownMen } from "./one-known";
+import { habitLine, knownMen, metMan } from "./one-known";
 
 const box = () => {
   const m = new Map<string, string>();
@@ -11,18 +11,24 @@ describe("knowing a man of the Cage", () => {
     for (let n = 1; n <= 24; n++) {
       const m = oneMan(n), line = habitLine(m.player.n, m.habit);
       expect(line, m.habit).not.toContain("undefined");
-      expect(line.length, line).toBeLessThanOrEqual(38);
-      expect(line.split(" ").length, line).toBeLessThanOrEqual(8);
+      expect(line.length, line).toBeLessThanOrEqual(40);
+      expect(line.split(" ").length, line).toBeLessThanOrEqual(9);
     }
   });
-  it("keeps whom he knows, once each, and reads nonsense as nobody", () => {
-    const s = box();
-    expect(knownMen(s)).toEqual([]);
-    getToKnow(s, "a");
-    getToKnow(s, "b");
-    getToKnow(s, "a");
-    expect(knownMen(s)).toEqual(["a", "b"]);
-    for (const bad of ["{", "7", '{"a":1}', "null"]) expect(knownMen({ ...s, getItem: () => bad })).toEqual([]);
-    expect(knownMen(null)).toEqual([]);
+  it("points where left and right are", () => {
+    expect([habitLine("Jet", "right"), habitLine("Slip", "left"), habitLine("Magpie", "shadesLeft")]).toEqual(["Jet always goes right →", "Slip always goes left ←", "Magpie always leaves your right open →"]);
+  });
+  it("keeps whom he knows and who is still ahead of him, until he is past him", () => {
+    const s = box(), [pops, jet] = [oneMan(1), oneMan(4)];
+    expect(knownMen(s)).toEqual({ men: [], last: null });
+    metMan(s, jet, true);
+    metMan(s, pops, false);
+    expect(knownMen(s)).toEqual({ men: [jet.player.id], last: 4 });
+    metMan(s, jet, true);
+    expect(knownMen(s).men).toHaveLength(1);
+    metMan(s, jet, false);
+    expect(knownMen(s)).toEqual({ men: [jet.player.id], last: null });
+    for (const bad of ["{", "7", '{"men":1,"last":-2}', "null", "[]"]) expect(knownMen({ ...s, getItem: () => bad })).toEqual({ men: [], last: null });
+    expect(knownMen(null).men).toEqual([]);
   });
 });

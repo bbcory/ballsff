@@ -15,7 +15,7 @@ import { ParkGame } from "@/lib/park/game/game";
 import { ONE, oneMan, oneSetup } from "@/lib/park/game/one";
 import { phone } from "@/lib/park/kept";
 import { beginOne, endOne, keepOne, type OneGame } from "@/lib/park/one-kept";
-import { getToKnow, habitLine } from "@/lib/park/one-known";
+import { habitLine, metMan } from "@/lib/park/one-known";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 
 const STEP = 1 / 60;
@@ -105,7 +105,7 @@ export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; 
           if (!game.over) continue;
           // Counted the moment it is won or lost, once: closing the app on the last basket doesn't take it away, or give it back.
           acc = 0;
-          if (sim.score[0] < sim.score[1]) getToKnow(phone(), man.player.id);
+          metMan(phone(), man, sim.score[0] < sim.score[1]);
           setEnded(endOne(phone(), [sim.score[0], sim.score[1]]));
           return;
         }
@@ -146,6 +146,7 @@ export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; 
               onDone();
             }}
             onNext={next}
+            tells={habitLine(man.player.n, man.habit)}
             onDone={onDone}
           />
         ),
@@ -155,7 +156,7 @@ export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; 
 }
 
 /** What the court's own screen doesn't say here: who has to take it back, "Leave?", and how it ended. */
-function Hud({ game, hold, asking, ended, onAway, onLeave, onStay, onWalk, onNext, onDone }: {
+function Hud({ game, hold, asking, ended, tells, onAway, onLeave, onStay, onWalk, onNext, onDone }: {
   game: ParkGame;
   hold: RefObject<boolean>;
   asking: boolean;
@@ -166,6 +167,8 @@ function Hud({ game, hold, asking, ended, onAway, onLeave, onStay, onWalk, onNex
   onStay: () => void;
   onWalk: () => void;
   onNext: () => void;
+  /** What this man always does: said if he has won. */
+  tells: string;
   onDone: () => void;
 }) {
   const [, tick] = useState(0);
@@ -207,7 +210,7 @@ function Hud({ game, hold, asking, ended, onAway, onLeave, onStay, onWalk, onNex
         <style>{OVER}</style>
         {ended && seen && (
           <div className="absolute inset-0 z-[70]" style={{ touchAction: "none" }}>
-            <RowEnd tells={habitLine(man.player.n, man.habit)} won={ended.won} lost={ended.lost} best={ended.best} onNext={onNext} onLeave={onDone} />
+            <RowEnd tells={tells} won={ended.won} lost={ended.lost} best={ended.best} onNext={onNext} onLeave={onDone} />
           </div>
         )}
       </>
