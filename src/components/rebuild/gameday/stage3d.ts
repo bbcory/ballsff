@@ -19,7 +19,7 @@ import { CATCH_LEAD, comingCatch, type CatchLook } from "@/lib/rebuild/play/catc
 import { CUT_GOOD, freeWindow, type Ent, type PlaySim, type Ring } from "@/lib/rebuild/play/sim";
 
 import { ABOUT, bodyShapes, capGeometry, clothBump, fontOf, hangers, hangParts, TALL, HEAD_Y, HIP, isShared, makeBones, padBody, padBuild, paintAthlete, paintHelmet, paintPlayer, SHIN, standing, THIGH, type Bones, type Paint, type Stand } from "./body3d";
-import { arcadeFootball, RELEASE } from "@/components/rebuild/athlete/football-set";
+import { arcadeFootball, flatOut, RELEASE } from "@/components/rebuild/athlete/football-set";
 import { catch2, catchFor, HANDS_AT, SWAT_AT, swatFor, swung, cheer2, COVER_TOP, CUT_TOP, cut2, drop2, DUO, duo2, lost2, pick2, press2, release2, score2, strip2, swat2, turn2, waitsOpen } from "./football-moves2";
 import { type Big, big3, HEAP } from "./big-moments";
 import { blockers, kickOf, kickWait, runKind, runOf, stance3, type RunKind } from "./football-moves3";
@@ -1767,8 +1767,10 @@ export class Rig {
       const bob = Math.sin(this.stride * 2) * 0.05 * run;
       const put = (out: THREE.Quaternion, x: number, y: number, z: number) => out.copy(d.chest).multiply(_d3.setFromUnitVectors(_dn, _to.set(x, y, z).normalize()));
       const [i, x] = [this.ballArm, this.ballArm ? 1 : -1];
-      put(d.arm[i]!, -0.42 * x, -0.88, 0.02 + bob);
-      put(d.fore[i]!, 0.3 * x, 0.42 + bob, 0.86);
+      // (Free football: a little out from his side, so that it can be seen from behind that he has it.)
+      const wide = this.airy ? 1 : 0;
+      put(d.arm[i]!, (-0.42 - 0.3 * wide) * x, -0.88 + 0.12 * wide, 0.02 + bob);
+      put(d.fore[i]!, (0.3 - 0.42 * wide) * x, 0.42 + bob, 0.86);
       put(d.hand[i]!, 0.62 * x, 0.62, 0.48);
     }
     // Down in his stance: hips up, flat back, one hand in the grass.
@@ -1926,6 +1928,8 @@ export class Rig {
     }
     // (Not with his hands on the ball: they stay on it.)
     const held2 = (i: 0 | 1) => wasFresh || !!g || !!tk || (o.hasBall && (passer || fling || giving || i === this.ballArm));
+    // (Once more, for the hands that were put on it since: a hold that ends is let go of from where it was.)
+    if (this.airy) ath.steady(o.dt, 10, [wasFresh, wasFresh]);
     if (arcadeFootball() && !this.airy) ath.steady(o.dt, !own ? 7.5 : /^(th|sw|cl|kk|rl)/.test(own.id) ? 17 : 12, [held2(0), held2(1)]);
     const e2 = 1 - Math.exp(-o.dt * 16);
     const has = carry || (!!own && o.hasBall);
@@ -1949,6 +1953,10 @@ export class Rig {
   joints(): { shoulders: [[number, number, number], [number, number, number]]; chest: [number, number, number] } {
     const at = (b: number): [number, number, number] => (this.ath ? this.ath.bones[b]!.getWorldPosition(_b1) : _b1.copy(this.root.position).setY(0.8 * this.tall)).toArray() as [number, number, number];
     return { shoulders: [at(BI.armp), at(BI.armn)], chest: at(BI.chest) };
+  }
+  /** Which foot is down: 1 the left, 2 the right, 3 both, 0 none. */
+  feet() {
+    return this.ath?.feet ?? 0;
   }
   /** The middle of a ball in his hands as they are drawn: between his palms, or on the one that has it. */
   inPalms(one: 0 | 1 | null, aim: readonly [number, number, number]): [number, number, number] {
@@ -1982,8 +1990,6 @@ export class Rig {
         const a = 2 * Math.acos(Math.min(1, Math.abs(_d3.w)));
         // (Far round for one that comes over his shoulder; and no quicker than a head turns.)
         _d1.identity().slerp(_d3, Math.min(1, 1 / Math.max(a, 0.01)) * w * eyes);
-        const was = this.gaze[b === BI.neck ? 0 : 1]!;
-        _d1.copy(was.rotateTowards(_d1, 7 * dt));
         q.parent!.getWorldQuaternion(_d2);
         // (A ball that goes by behind him changes from the one shoulder to the other: his head goes round to it at the speed of a neck.)
         const g = this.gaze[b === BI.neck ? 0 : 1];
@@ -2210,7 +2216,7 @@ class Sparks {
 // ---------------------------------------------------------------- the stage
 
 /** What free football is played with. */
-const AIR_PACKS = ["nfl-air", "nfl-catches", "nfl-dive", "nfl-land", "nfl-two", "nfl-defend", "nfl-coverage"] as const;
+const AIR_PACKS = ["nfl-air", "nfl-catches", "nfl-dive", "nfl-land", "nfl-two", "nfl-defend", "nfl-coverage", "nfl-cut"] as const;
 export class Stage {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -4820,6 +4826,7 @@ export class Stage {
       rig.nudge(ox, oy, dt);
       rig.lean2(this.leans.get(e.id));
       rig.airy = !!sim.free;
+      flatOut(!!sim.free);
       if (sim.free) this.airborne(sim, e, rig, dt);
       else if (rig.up || rig.toBall) (rig.up = 0), (rig.toBall = null);
       rig.update(e, sim, dt, o.clock, has, party && e.side === partySide && !this.real, this.laid.has(e.id));

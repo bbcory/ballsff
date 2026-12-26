@@ -23,6 +23,8 @@ export interface Shown {
   show(id: string, o: { flip?: boolean; in?: number; out?: number; far?: number; speed?: number; from?: number; hold?: boolean; secs?: number; ground?: { x: number; y: number; face: number } | null }): boolean;
   /** Where in a held move he is (0 to 1). */
   seek?(u: number): void;
+  /** Which foot is down: 1 the left, 2 the right, 3 both, 0 none. */
+  feet?(): number;
   /** Out of whatever he is doing, on his way again. */
   quit(out?: number): void;
   /** What he is doing, put at this frame of it; true = its end (air-pair.ts). */
@@ -89,7 +91,7 @@ export class AirMan {
   /** The last he reached for, and when. */
   private went: { h: Hands; t: number } | null = null;
   /** It is his: where it was as it snapped in (from his chest), when, with which hand, over his shoulders or not. `hand` = where his hands really had it. */
-  private met: { at: V3; hand: V3 | null; t: number; one: 0 | 1 | null; high: boolean } | null = null;
+  private met: { at: V3; hand: V3 | null; t: number; one: 0 | 1 | null; high: boolean; /** The side he carries it on (+ = right): it comes down along there. */ side: number } | null = null;
   private struck: { h: Struck; t: number } | null = null;
   private jump: { id: string; flip: boolean } | null = null;
   private shown: V3 | null = null;
@@ -274,7 +276,7 @@ export class AirMan {
     const j = r.joints(), c = j.chest, ball = w.ball!, me: Man3 = { shoulders: j.shoulders, v: [0, 0, 0], ahead: [Math.sin(r.heading), -Math.cos(r.heading)], H: r.tall };
     // (Where it was seen, which is in his hands, and not where the rules had it.)
     const p = scene(ball.x, ball.y, ball.z), b: V3 = this.pull ? [p[0] + this.pull.by[0] * this.pull.k, p[1] + this.pull.by[1] * this.pull.k, p[2] + this.pull.by[2] * this.pull.k] : p;
-    if (/^(snap|pick)/.test(how)) this.met = { at: [b[0] - c[0], b[1] - c[1], b[2] - c[2]], hand: null, t: w.t, one: this.was?.one ?? null, high: b[1] > j.shoulders[0][1] };
+    if (/^(snap|pick)/.test(how)) this.met = { at: [b[0] - c[0], b[1] - c[1], b[2] - c[2]], hand: null, t: w.t, one: this.was?.one ?? null, high: b[1] > j.shoulders[0][1], side: from(me, [r.hand.x, r.hand.y, r.hand.z]).right > 0 ? 1 : -1 };
     // The hand that was after it; with both, the one on that side.
     else if (how === "swat") this.struck = { h: { s: this.was?.one ?? (from(me, b).right > 0 ? 1 : 0), met: b, v: [ball.vx, ball.vz, -ball.vy] }, t: w.t };
   }
@@ -289,7 +291,7 @@ export class AirMan {
     // (A catch made whole brings it in by itself, from his hands to his arm.)
     if (this.met && whole) this.met = null;
     if (this.met) {
-      const { t: since, one, high } = this.met, t = w.t - since - SNAP, all = high ? IN : IN_LOW;
+      const { t: since, one, high, side } = this.met, t = w.t - since - SNAP, all = high ? IN : IN_LOW;
       // (In, and then his arms are the game's again: he has it tucked away.)
       const k = t < all ? 1 : 1 - (t - all) / AWAY;
       if (k > 0) {
@@ -297,7 +299,9 @@ export class AirMan {
         // Into his hands first, and with them to his chest.
         const u = Math.min(1, Math.max(0, 1 + t / SNAP)), p = hand.map((x, i) => x * u + this.met!.at[i]! * (1 - u) + c[i]!) as unknown as V3;
         // (Never farther out than he reaches as he is now: he may be turning round up there.)
-        const at = atHand(me, broughtIn(p, [c[0] + ahead[0] * 0.17 * H, c[1] - 0.12 * H, c[2] + ahead[1] * 0.17 * H], t, high), one);
+        // (A high one stays up there for a moment, and comes down past the side of his helmet that is seen from behind, never behind his neck.)
+        const past = high ? Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 0.13) / (all - 0.13)))) * 0.2 * H * side : 0;
+        const at = atHand(me, broughtIn(p, [c[0] + ahead[0] * 0.17 * H, c[1] - 0.12 * H, c[2] + ahead[1] * 0.17 * H], t, high).map((x, i) => x + (i === 0 ? -ahead[1] * past : i === 2 ? ahead[0] * past : 0)) as unknown as V3, one);
         // (The other hand comes to it on the way in.)
         const two = Math.min(1, Math.max(0, (t - (high ? 0.1 : 0)) / 0.14)) * k;
         r.toBall = { at, k: one === null ? [k, k] : one === 1 ? [two, k] : [k, two], palm: 1, trunk: [0, 0], look: at, eyes: Math.max(0, Math.min(1, 2.4 - t / 0.2)) };
@@ -317,7 +321,14 @@ export class AirMan {
       // Where it will be then, from him as he is now: he takes his shoulders along.
       const t = soon.left, up = inAir ? feetAt(m.leap!, w.t + t - m.leap!.at) - m.up : 0, p = scene(soon.at.x - m.vx * t, soon.at.y - m.vy * t, soon.at.z - up);
       // (With which hands is settled in the contact.)
-      const one = this.pair.one !== undefined ? this.pair.one : c0 ? (c0.hands === "both" ? null : c0.hands === "right" ? 1 : 0) : sideOf(me, p, this.was), at = touches ? atHand(me, p, one) : shortOf(me, p, one);
+      const one = this.pair.one !== undefined ? this.pair.one : c0 ? (c0.hands === "both" ? null : c0.hands === "right" ? 1 : 0) : sideOf(me, p, this.was);
+      let at = touches ? atHand(me, p, one) : shortOf(me, p, one);
+      // Up for a high one: at the top of his reach, over the helmet and a little to the side he will carry it on. From behind there is no other place where it is seen.
+      if (soon.his && !this.pair.on && one === null && m.leap?.kind === "jump" && p[1] > j.shoulders[0][1] + 0.1 * H) {
+        const side = from(me, [r.hand.x, r.hand.y, r.hand.z]).right > 0 ? 1 : -1, off = from(me, p), aside = Math.max(-0.1, Math.min(0.1, side * 0.08 - off.right)) * H;
+        const to = Math.max(p[1], Math.min(j.shoulders[0][1] + 0.36 * H, p[1] + 0.12 * H));
+        at = atHand(me, [p[0] - ahead[1] * aside, to, p[2] + ahead[0] * aside], null);
+      }
       near = { at, k: [one === 1 ? 0 : 1, one === 0 ? 0 : 1], one, left: t };
       if (soon.his) {
         const u = 1 - t / BENDS;
@@ -356,10 +367,12 @@ export class AirMan {
     if (by) (trunk[0] += by.trunk[0]), (trunk[1] += by.trunk[1]);
     const at = near?.at ?? g?.h.at ?? ball ?? more?.at;
     r.toBall = at && (near || g || more || by || eyes > 0.01) ? { at, k, palm: near && near.left >= 0.12 ? 0.5 : 1, into: this.into, other: more, trunk, look: ball ?? at, eyes } : null;
-    // The last ball back to the thrower: his arm goes out after it, over his shoulder.
+    // The last ball back to the thrower: his arm goes out after it.
     if (this.flick && w.ball && !near) {
       const { s, t } = this.flick, sh = j.shoulders[s], to = scene(w.ball.x, w.ball.y, w.ball.z), d = Math.hypot(to[0] - sh[0], to[2] - sh[2]) || 1, u = Math.min(1, t / 0.12);
-      const p: V3 = [sh[0] + ((to[0] - sh[0]) / d) * 0.3 * H * u, sh[1] + (0.1 + 0.14 * u) * H, sh[2] + ((to[2] - sh[2]) / d) * 0.3 * H * u], a = t < 0.22 ? 1 : Math.max(0, 1 - (t - 0.22) / 0.1);
+      // (Underhand, out to his side.)
+      const out = (s ? 1 : -1) * (0.14 + 0.1 * u) * H;
+      const p: V3 = [sh[0] - ahead[1] * out + ((to[0] - sh[0]) / d) * 0.2 * H * u, sh[1] - (0.3 - 0.2 * u) * H, sh[2] + ahead[0] * out + ((to[2] - sh[2]) / d) * 0.2 * H * u], a = t < 0.22 ? 1 : Math.max(0, 1 - (t - 0.22) / 0.1);
       r.toBall = { at: p, k: s ? [0, a] : [a, 0], palm: 0, into: 0.1, trunk: [0, 0], look: to, eyes: 0.5 * a };
     }
     // He has it: one glance down into his hands.

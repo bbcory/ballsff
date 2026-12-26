@@ -27,8 +27,10 @@ export function diveFor(off: number, from: number, c: Contact | null, last: read
   if (a > 104) return { id: "dvBack", flip: right };
   if (a > 60) return { id: c && c.hands === (right ? "right" : "left") && c.at3.high < 0.75 ? "dvOne" : "dvSide", flip: right };
   if (last[0] !== "dvDiag" && (a > 14 || (c && a > 6 && Math.abs(c.at3.right) > 0.22))) return { id: "dvDiag", flip: right };
-  if (c && c.at3.high < 0.3) return { id: "dvScoop", flip: (c.at3.right ?? 0) < 0 };
-  return { id: c?.way === "away" && last[0] !== "dvOver" ? "dvOver" : "dvAhead", flip: right };
+  // (These two go past one shoulder: the side takes turns.)
+  const turn = last.filter((x) => x === "dvAhead" || x === "dvScoop").length % 2 === 1;
+  if (c && c.at3.high < 0.3) return { id: "dvScoop", flip: turn };
+  return c?.way === "away" && last[0] !== "dvOver" ? { id: "dvOver", flip: right } : { id: "dvAhead", flip: turn };
 }
 /** The way he has to face for the drawing to lie along the way he flies (radians, as `dir`). */
 export const facing = (d: Dive, flip: boolean, way: number) => way + ((flip ? -1 : 1) * d.angle * Math.PI) / 180;
