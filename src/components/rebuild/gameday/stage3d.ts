@@ -2937,8 +2937,8 @@ export class Stage {
       const [, , a = "", b = ""] = ev.split(":");
       return b === sim.free!.held ? this.broughtDown(b, a, sim.free!.t) : this.broughtDown(a, b, sim.free!.t);
     }
-    // (He throws himself at him: that is what a cut answers, so it is to be seen at once.)
-    if (ev.startsWith("air:lunge:")) return !!this.rigs.get(ev.split(":")[2] ?? "")?.show("ovLunge", { in: 0.04, out: 0.16, from: 0.1 });
+    // (He throws himself at him: that is what a cut answers, so it is to be seen: he sinks at once, is laid out a quarter of a second later and stays so until 0.5, over the moments he can grab from (RUNS.lunge.tells).)
+    if (ev.startsWith("air:lunge:")) return !!this.rigs.get(ev.split(":")[2] ?? "")?.show("ovLunge", { in: 0.05, out: 0.16, from: 0.03, speed: 0.95 });
     // (A cut has lost the corner: his feet go on the way he was going.)
     if (ev.startsWith("air:cut:")) {
       const [, , a = "", b = ""] = ev.split(":"), him = this.rigs.get(a), foe = this.rigs.get(b);
@@ -3024,7 +3024,7 @@ export class Stage {
       // (His lunge got nothing and nobody needs him any more: he comes down flat and slides, once he is laid out.)
       if (this.slider?.who === e.id && this.slider.at === 0) {
         if (r.doing !== "ovLunge" || r.through > 0.7) this.slider = null;
-        else if (r.through > 0.24) (this.slider.at = w.t), r.show("ovSlide", { hold: true, in: 0.06, ground: { x: r.spot[0], y: r.spot[1], face: r.heading } });
+        else if (r.through > 0.28) (this.slider.at = w.t), r.show("ovSlide", { hold: true, in: 0.06, ground: { x: r.spot[0], y: r.spot[1], face: r.heading } });
       } else if (r.doing === "ovSlide" && w.t - (this.slider?.at ?? 0) > SLIDES) r.rise(true, e, 1.5, undefined, false, true);
     }
     // (These first, before all the other packs: his very first ball is caught with them. Asked again only if it could not be had.)
