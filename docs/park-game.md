@@ -52,6 +52,13 @@ both teams: the man on the ball goes where you are going and holds his ground by
 were doing (no dice); a man who is beaten gives way, he is no wall; a dunk needs an open lane, else it is a lay-up; BEAT HIM is said
 when you are past him.
 
+### The very first basket
+
+In the first game somebody ever plays on this phone, once in three on three and once at the Cage, the gold on the shot bar is wide (`WIDE`, a sixth of a
+second either way) until he has made a basket. What is let go in it goes in; outside it a shot is what it always is. Then never again. The doors ask
+`firstBasket` (kept.ts) and pass `wide`; games with others never do. Let go an eighth of a second late, give or take, the first shot goes in 78 of 100
+times in place of 27 to 34 (`scripts/gameday/first-shot.ts`).
+
 ## You and your teammates
 You are one player all game, as in a career game. Buttons: SHOOT, PASS, MOVE with the ball; SCREEN, CALL, CUT without it;
 BLOCK, STEAL, TAKE (guard the man with the ball) on defense.

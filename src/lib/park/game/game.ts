@@ -32,6 +32,8 @@ export interface ParkSetup {
   run?: "loser" | "winner";
   /** One on one: the one thing the away man always does (stand.ts). */
   habit?: Habit;
+  /** The first game he ever plays here: a wide gold on his shot bar until he has made a basket (rules.ts). Only the door sets it. */
+  wide?: boolean;
   /** One on one: after this many steps the next basket wins (rules.ts). */
   last?: number;
   /** Who has it first (left out: the seed decides). */
@@ -123,7 +125,7 @@ export function parkOptions(s: ParkSetup): SimOptions {
     human: [ids.length > 0, ids1.length > 0],
     arcade: { plays: true, stunts: true, ...(s.read ? { read: true } : {}), ...(s.ahead ? { ahead: true } : {}) },
     ...(ids.length || ids1.length ? { career: { team: 0 as const, id: ids[0] ?? s.squad[0]!.id, chem: 75, trust: 40, key: 0, par: Math.max(0, 6 * (1 - foe.brain.adapt * 1.1)) } } : {}),
-    park: { to: s.to ?? 21, by: s.by ?? 2, ...(s.ones ? { ones: true } : {}), ...(s.run ? { run: s.run } : {}), ...(s.habit ? { habit: s.habit } : {}), ...(s.last ? { last: s.last, ago: from ? from.n + (from.ago ?? 0) : 0 } : {}), first: from ? from.off : (s.first ?? ((s.seed & 1) as 0 | 1)), ...(from?.tops ? { tops: from.tops } : {}), brains: [s.mates ?? MATES, s.away ? (s.awayBrain ?? s.mates ?? MATES) : foe.brain], persons: ids, ...(ids1.length ? { persons1: ids1 } : {}), ...(s.wins && s.wins > 0 ? { wins: s.wins } : {}) },
+    park: { to: s.to ?? 21, by: s.by ?? 2, ...(s.ones ? { ones: true } : {}), ...(s.run ? { run: s.run } : {}), ...(s.habit ? { habit: s.habit } : {}), ...(s.wide ? { wide: true } : {}), ...(s.last ? { last: s.last, ago: from ? from.n + (from.ago ?? 0) : 0 } : {}), first: from ? from.off : (s.first ?? ((s.seed & 1) as 0 | 1)), ...(from?.tops ? { tops: from.tops } : {}), brains: [s.mates ?? MATES, s.away ? (s.awayBrain ?? s.mates ?? MATES) : foe.brain], persons: ids, ...(ids1.length ? { persons1: ids1 } : {}), ...(s.wins && s.wins > 0 ? { wins: s.wins } : {}) },
   };
 }
 
@@ -204,6 +206,10 @@ export class ParkGame {
     if (k !== undefined) this.lead0(k);
   }
 
+  /** His gold is still wide: he hasn't made a basket yet. */
+  get wide(): boolean {
+    return this.sim.park!.wide > 0;
+  }
   /** One on one: it has gone on long enough, and the next basket wins. (The event `sudden` is there once, as it begins.) */
   get sudden(): boolean {
     return this.sim.park!.sudden;
