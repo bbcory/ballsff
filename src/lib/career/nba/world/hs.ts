@@ -172,6 +172,10 @@ export function hsAsk(w: HoopsWorld, p: CareerPlayer, i: number, mode: GameMode,
   const lift = mine - gapOf(hs.rs) + 4 + (best - 50) * 0.35 - best;
   const mates = hs.mates.map((m) => ({ ...m, ovr: Math.round(clamp(m.ovr + lift, 36, 84)) }));
   const them: Mate[] = rng.shuffle([...NPOS]).concat(rng.shuffle([...NPOS])).map((x, k) => makeMate(rng, `o${i}-${k}`, x, foe - k * 1.6 + rng.normal(), 4, taken, 1.4));
+  // Nobody on the other bench shares his coach's surname: two Womacks in one night reads as one man. (Names from a die of their own, so nothing else about the night moves.)
+  const last = (n: string) => n.split(" ").slice(1).join(" ");
+  const names = makeRng(mixSeed(w.seed, `hsopp-name:${i}`));
+  for (const m of them) for (let k = 0; k < 8 && last(m.n) === last(hs.coach); k++) m.n = madeName(names);
   const share = clamp(0.72 + (hs.trust - 50) * 0.003, 0.6, 0.88);
   // (Earned minutes: his rating against the others at his spot, not only what the coach thinks of him.)
   const base = earn ? roleOn(p, mates.map((m) => fullMate(w.seed, m)), { trust: hs.trust, edge: earnedOf(w) * EARN.rating, floor: 0.25 }) : null;
