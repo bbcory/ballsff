@@ -3,6 +3,8 @@
 // new: his first days with it. Lets go up to 0.15 s off either way, makes no moves, runs at the rim, throws it to anybody when he is stuck, and presses STEAL and BLOCK well over half a second after the light.
 //   FOE='{"touch":7}'            other thinking for the computer's team, on trial
 //   MEN='{"orb":-10,"pdf":-6}'   and its men's ratings, this much more or less
+//   TOG=-0.2                     how well they play together, this much more or less: waiting, seeing the open man, moving, helping, rotating (0 to 1 each)
+//   PER='{"deep":{"ath":-12,"tog":-0.1}}'   the same two, team by team
 import { TRIAL } from "./ahead";
 import { makeRng } from "@/lib/games/rng";
 import { ParkGame } from "@/lib/park/game/game";
@@ -33,14 +35,16 @@ export class New {
 }
 /** FROM=400: other games than the first ones. */
 const FROM = Number(process.env["FROM"] ?? 0);
-const foe = JSON.parse(process.env["FOE"] ?? "{}"), men = JSON.parse(process.env["MEN"] ?? "{}");
+const foe = JSON.parse(process.env["FOE"] ?? "{}"), men = JSON.parse(process.env["MEN"] ?? "{}"), per = JSON.parse(process.env["PER"] ?? "{}");
 for (const t of PARK_TEAMS) {
-  if (only && !only.split(",").includes(t.id)) continue; Object.assign(t.brain, foe); for (const p of t.players as any[]) for (const [k, v] of Object.entries(men)) p.a[k] = Math.max(25, Math.min(99, p.a[k] + (v as number)));
+  if (only && !only.split(",").includes(t.id)) continue; Object.assign(t.brain, foe); const mine = per[t.id] ?? {}, tog = Number(process.env["TOG"] ?? 0) + (mine.tog ?? 0);
+  if (tog) for (const k of ["patience", "vision", "motion", "help", "rotate"] as const) (t.brain as any)[k] = Math.max(0, Math.min(1, t.brain[k] + tog));
+  for (const p of t.players as any[]) for (const [k, v] of Object.entries({ ...men, ...(mine.ath ? { ath: (men.ath ?? 0) + mine.ath } : {}) })) p.a[k] = Math.max(25, Math.min(99, p.a[k] + (v as number)));
   const x: Record<string, number> = { n: 0, won: 0, us: 0, them: 0, lost: 0, by: 0, near: 0, strip: 0, picked: 0, shots: 0, early: 0, late: 0, pts: 0, fga: 0, fgm: 0, min: 0, orb: 0 };
   for (let seed = 1 + FROM; seed <= Number(N) + FROM; seed++) {
     const g = new ParkGame({ seed: seed * 17, squad: testSquad(), seats: [seed % 3], foe: t.id } as any), th = new ParkThumb(g, makeRng(seed + 1), kind === "good" ? "good" : "average"), s = g.sim as any; if (kind === "new") (th as any).inner = new New(s, () => g.manOf(0), makeRng(seed + 1));
     let at = 0; for (let i = 0; i < 60 * 60 * 30 && !g.over; i++) { th.press(); g.step(); const me = g.manOf(0); for (; at < s.events.length; at++) { const e = s.events[at]; if (e.k === "steal" && e.e === me?.i) x[e.how === "pass" ? "picked" : "strip"]!++; if (e.k === "release" && e.e === me?.i && !e.auto) { x["shots"]!++; if (e.grade === "early") x["early"]!++; if (e.grade === "late") x["late"]!++; } } }
     const [a, b] = s.score, st: any = g.manOf(0)!.st; x["n"]!++; x["us"]! += a; x["them"]! += b; x["min"]! += s.n / 3600; x["pts"]! += st.pts; x["fga"]! += st.fga; x["fgm"]! += st.fgm; if (a > b) x["won"]!++; else { x["lost"]!++; x["by"]! += b - a; if (b - a <= 5) x["near"]!++; }
   }
-  console.log(JSON.stringify({ ladder: TRIAL.trim(), foe: process.env["FOE"] ?? "", men: process.env["MEN"] ?? "", kind, team: t.id, ...x }));
+  console.log(JSON.stringify({ ladder: TRIAL.trim(), foe: process.env["FOE"] ?? "", men: (process.env["MEN"] ?? "") + (process.env["TOG"] ? ` tog ${process.env["TOG"]}` : "") + (per[t.id] ? ` ${JSON.stringify(mine)}` : ""), kind, team: t.id, ...x }));
 }
