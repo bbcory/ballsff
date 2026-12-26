@@ -11,10 +11,10 @@ import { canGlass } from "@/lib/rebuild/nba/play/stunts";
 import { glassSoon, type Act, type Role } from "./thumb";
 
 export type Lesson = "walk" | "shoot" | "attack" | "cross" | "back" | "pass" | "call" | "cut" | "stay" | "steal" | "block" | "glass";
-/** Four words at the most, and how the drawn thumb goes. */
+/** Four words at the most (but for the two that stay, STAYS), and how the drawn thumb goes. */
 export const LESSON: Record<Lesson, { say: string; go: "up" | "side" | "down" | "tap" | "round" }> = {
   walk: { say: "Drag here: walk", go: "side" },
-  shoot: { say: "Hold, release on gold", go: "tap" },
+  shoot: { say: "Hold. Let go when the bar is gold", go: "tap" },
   attack: { say: "Swipe up: attack", go: "up" },
   cross: { say: "Swipe sideways: crossover", go: "side" },
   back: { say: "Swipe down: step back", go: "down" },

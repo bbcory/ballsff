@@ -77,8 +77,8 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
           const trip = `${s.trips} ${s.offTeam}`;
           const stays = !!q.on && STAYS.includes(q.on);
           if (q.on && !stays && (t > q.until || trip !== q.trip || b.state !== "held")) stop(t);
-          // (SHOOT is only his while he has the ball; it is said again the next time.)
-          else if (q.on === "shoot" && (role !== "ball" || lessonFor(s, me, role, q.l, null) !== "shoot") && b.state === "held") (stop(t, 300), (q.trip = ""));
+          // (SHOOT is only his while he has the ball; it is said again the next time. While he holds it stays: the bar is only there then.)
+          else if (q.on === "shoot" && b.state === "held" && !(b.holder === me.i && me.act !== "idle") && lessonFor(s, me, role, q.l, null) !== "shoot") (stop(t, 300), (q.trip = ""));
           // (Off the glass is there for a second and seldom: it doesn't wait its turn.)
           const glass = !q.on && role === "ball" && glassTime(s, me, q.l);
           if (!q.on && (glass || (t > q.rest && trip !== q.trip))) {

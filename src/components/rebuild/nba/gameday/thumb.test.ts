@@ -4,7 +4,7 @@ import type { NbaPack } from "@/lib/rebuild/nba/pack";
 import { HoopSim, toPlayer, type Ent } from "@/lib/rebuild/nba/play/sim";
 import { circles } from "@/lib/rebuild/nba/play/glass";
 import { canGlass } from "@/lib/rebuild/nba/play/stunts";
-import { glassTime, LESSON, lessonFor, lessonOf, TEACH } from "./teach";
+import { glassTime, LESSON, lessonFor, lessonOf, STAYS, TEACH } from "./teach";
 import { actFor, canMove, canScreen, coming, cutWay, finishing, glassSoon, manAt, moveFor, REACH, roleOf, SLIDE, slideOver, tooSoon, walled } from "./thumb";
 
 const pack = JSON.parse(readFileSync("public/rebuild-data/nba.v1.json", "utf8")) as NbaPack;
@@ -217,7 +217,7 @@ describe("basketball's right thumb", () => {
     s.ball.state = "held";
     s.phase = "ft";
     expect(lessonFor(s, me, "ball", {}, null)).toBeNull();
-    for (const l of Object.values(LESSON)) expect(l.say.split(" ").length).toBeLessThanOrEqual(4);
+    for (const [k, l] of Object.entries(LESSON)) expect(l.say.split(" ").length).toBeLessThanOrEqual(STAYS.includes(k as never) ? 8 : 4);
   });
   it("one on one: how he walks, how he shoots, then the rest, and nothing waits for a pass nobody can throw", () => {
     const s = game();

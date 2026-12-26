@@ -15,12 +15,12 @@ ParkGame.prototype.step = function (this: ParkGame) { sim = this.sim; if (!/Load
 if (q.has("ball")) { const r = Math.random; Math.random = () => { const v = r(), k = Math.floor(v * 1e6); return (k & 1) === (q.get("ball") === "1" ? 0 : 1) ? v : (k ^ 1) / 1e6 + 1e-7; }; }
 // (&person=1: real touches: a moment after a line is there he does what it says, and otherwise nothing.)
 if (q.has("person")) {
-  Element.prototype.setPointerCapture = () => undefined; let busy = false;
+  Element.prototype.setPointerCapture = () => undefined; let busy = false, did2 = false;
   const send = (el: Element, type: string, x: number, y: number, id: number) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: id, clientX: x, clientY: y, pointerType: "touch", isPrimary: true })), nap = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
   setInterval(() => void (async () => {
     const k = document.querySelector<HTMLElement>("[data-lesson]")?.dataset["lesson"]; if (busy || !k) return; busy = true; await nap(1500);
     if (k === "walk") { const el = document.elementFromPoint(140, 250)!; send(el, "pointerdown", 140, 250, 5); for (let i = 1; i <= 8; i++) (send(el, "pointermove", 140 + i * 6, 250 - i * 3, 5), await nap(40)); await nap(500); send(el, "pointerup", 188, 226, 5); }
-    if (k === "shoot") { const el = [...document.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Shoot" && b.getBoundingClientRect().width > 60)!; const r = el.getBoundingClientRect(); send(el, "pointerdown", r.x + 40, r.y + 40, 6); await nap(620); send(el, "pointerup", r.x + 40, r.y + 40, 6); }
+    if (k === "shoot") { const el = [...document.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Shoot" && b.getBoundingClientRect().width > 60)!; const r = el.getBoundingClientRect(); send(el, "pointerdown", r.x + 40, r.y + 40, 6); await nap(400); if (!did2) (did2 = true), await snap("he holds SHOOT"); await nap(220); send(el, "pointerup", r.x + 40, r.y + 40, 6); }
     console.log("DID", k); await nap(300); busy = false;
   })(), 100);
 }
