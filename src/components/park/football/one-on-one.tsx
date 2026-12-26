@@ -96,7 +96,7 @@ export function OneOver({ go, was, got, onAgain, onLeave, onAlone, board }: { /*
         </button>
       )}
       {/* (Made anew for each go: it counts up once when it appears.) */}
-      {over && <OneEnd balls={goPoints(go)} score={score} was={was} onAgain={onAgain} onLeave={onLeave} />}
+      {over && <OneEnd balls={goPoints(go)} kinds={go.balls.map((b) => b.kind)} score={score} was={was} onAgain={onAgain} onLeave={onLeave} />}
     </div>
   );
 }
