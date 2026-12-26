@@ -13,6 +13,7 @@ import { CALL_FOR, worth } from "@/lib/rebuild/nba/play/ai";
 import { cpuArcade, type Tell } from "@/lib/rebuild/nba/play/arcade";
 import { clamp, CT, isThree, rimDist } from "@/lib/rebuild/nba/play/court";
 import { judge, shotRating } from "@/lib/rebuild/nba/play/shot";
+import { canGlass, offGlass } from "@/lib/rebuild/nba/play/stunts";
 import type { Cover, Ent, HoopSim, PlayId, TripResult } from "@/lib/rebuild/nba/play/sim";
 import { PARK } from "./rules";
 
@@ -206,6 +207,8 @@ export function parkBall(sim: HoopSim, side: 0 | 1) {
   }
   if (!p.clear) return takeBack(sim, h);
   if (p.since <= 1) callSet(sim, h, br);
+  // On fire, with the lane open: off the glass to himself, about every other time it is there.
+  if (!a.tell && sim.n % 4 === 0 && sim.n < a.fire[h.team] && glassy(sim, h)) return offGlass(sim, h, h);
   if (!a.tell && sim.n % 6 === 0 && (h.lock ?? 0) === 0) {
     if (sees(sim, h, br)) return;
     if (forces(sim, h, br)) return;
@@ -318,6 +321,16 @@ function value(sim: HoopSim, m: Ent, br: Brain): number {
   const w = worth(sim, m);
   if (br.touch === undefined || rimDist(m.x, m.y) < 7) return w;
   return w + clamp(0.13 - br.touch * 0.016, 0, 0.1) * (isThree(m.x, m.y) ? 3 : 2);
+}
+
+/** On fire and on his way in with nobody in front of him: the moment to throw it off the glass to himself. */
+function glassy(sim: HoopSim, h: Ent): boolean {
+  const r = rimDist(h.x, h.y);
+  if (r < 8 || r > 19 || sim.toward(h) < 0.6 || h.pl.a.ath < 70) return false;
+  if (canGlass(sim, h)) return true;
+  // (A team on fire needs less room than the arcade game asks for: nobody within a step and a half in front of him.)
+  const [ux, uy] = [(CT.rimX - h.x) / r, (CT.rimY - h.y) / r];
+  return !sim.ents.some((d) => d.side !== h.side && !d.down && d.stun <= 0 && Math.hypot(d.x - h.x, d.y - h.y) < 5.5 && (d.x - h.x) * ux + (d.y - h.y) * uy > 0);
 }
 
 /** A quick pass, wound up like any other (so it can be read and jumped). */
