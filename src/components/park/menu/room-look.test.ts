@@ -15,6 +15,16 @@ describe("the squad in the waiting room", () => {
     expect(standing([seat({}), seat({ outfit: outfitText(his) })])[1]!.outfit).toEqual(his);
     expect(standing([seat({}), seat({ outfit: "nonsense" })])[1]!.outfit).toEqual(SQUAD_NOW["mate1"]);
   });
+  it("stands a friend's own player there, and the stand-in until he has come", () => {
+    const man = { j: "50", ht: 86, wt: 330, look: { skin: "#46281b" } };
+    const m = standing([seat({ man }), seat({}), seat({ kind: "computer", man })]);
+    expect(m[0]).toMatchObject({ num: "50", ht: 86, wt: 330, look: man.look });
+    expect(m[1]).toEqual(standing([])[1]);
+    // (A place nobody has is never somebody's own player.)
+    expect(m[2]!.ht).toBe(standing([])[2]!.ht);
+    expect(m.map((x) => x.id)).toEqual(["you", "mate1", "mate2"]);
+    expect(standing([], 1).map((x) => x.id)).toEqual(["away0", "away1", "away2"]);
+  });
   it("says one thing about each", () => {
     expect([seat({ kind: "computer", ready: true }), seat({ host: true }), seat({ ready: true }), seat({})].map(wordFor)).toEqual(["for now", "Host", "Ready", "Getting ready"]);
   });
