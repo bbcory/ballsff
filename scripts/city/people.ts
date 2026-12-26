@@ -123,7 +123,7 @@ const HERS = { build: { shoulders: 0.8, chest: 0.84, waist: 0.86, arms: 0.8, leg
 const NURSE = wear(["tee", TEAL, SEA], ["joggers", TEAL, SEA], ["runner", WHITE, CORAL, WHITE], ["none", TEAL, SEA]);
 const MOTHER = wear(["tee", CREAM, BRICK], ["shorts", BRICK, BRICK], ["court", SAND, BROWN, WHITE], ["none", CREAM, BRICK], { topX: "dots" });
 const LADY = wear(["ltee", ROSE, CREAM], ["joggers", CREAM, ROSE], ["runner", CORAL, WHITE, WHITE], ["none", ROSE, CREAM], { glasses: "round", glassC: CORAL });
-const MOE = wear(["polo", SEA, NAVY], ["jeans", DENIM, SAND], ["runner", BROWN, CREAM, WHITE], ["none", SEA, NAVY]);
+const MOE = wear(["polo", SEA, "#7fc2be"], ["jeans", DENIM, SAND], ["runner", BROWN, CREAM, WHITE], ["none", SEA, NAVY]);
 /** Four of the sixteen, in full, for close by. */
 export const NEAR: readonly FullPerson[] = [
   {
