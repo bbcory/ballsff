@@ -22,11 +22,20 @@ export const FENCE_CAM = {
 } as const;
 
 /** `man`: where his hips are (the game's yards, and yards above the grass), from his first step toward the fence to his landing; null: nobody is at it. */
+/**
+ * The score shot's own swing, kept on the field's side of him (`side`: 1 = he is at the right-hand fence). The stage
+ * eases the angle it is given as a plain number, from wherever it is (0, behind him, when he scores): so the angle is
+ * named the way round that leads there over the field, below zero for the right-hand fence, and not the short way on
+ * paper, which at that fence led across the outside, behind the crowd.
+ */
+export function fenceSwing(want: CamWant, side: number): CamWant {
+  if (want.orbit === undefined || !side) return want;
+  const far = Math.max(FENCE_CAM.round, Math.abs(want.orbit - Math.PI));
+  return { ...want, orbit: -side * (want.flip ? -1 : 1) * (Math.PI - far) };
+}
 /** `wide`: the field across, in yards (which fence he is at). */
 export function fenceShot(want: CamWant, man: { x: number; y: number; up: number } | null, wide: number): CamWant {
   if (!man) return want;
-  const C = FENCE_CAM, side = (man.x > wide / 2 ? 1 : -1) * (want.flip ? -1 : 1);
-  // (Its own swing, folded over to the field's side: it keeps moving as it did, and never crosses behind the crowd.)
-  const orbit = want.orbit === undefined ? undefined : Math.PI + side * Math.max(C.round, Math.abs(want.orbit - Math.PI));
-  return { ...want, orbit, fx: man.x, fy: man.y, back: Math.max(want.back * C.back, C.least), height: want.height + C.up, lookUp: Math.max(want.lookUp ?? 0, man.up * C.look + C.over) };
+  const C = FENCE_CAM, w = fenceSwing(want, man.x > wide / 2 ? 1 : -1);
+  return { ...w, fx: man.x, fy: man.y, back: Math.max(want.back * C.back, C.least), height: want.height + C.up, lookUp: Math.max(want.lookUp ?? 0, man.up * C.look + C.over) };
 }

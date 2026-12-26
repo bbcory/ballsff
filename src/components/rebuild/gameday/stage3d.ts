@@ -26,7 +26,7 @@ import { type Big, big3, HEAP } from "./big-moments";
 import { blockers, kickOf, kickWait, runKind, runOf, stance3, type RunKind } from "./football-moves3";
 import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM, passOf, pastHim, pocketOf, pumpOf, slideOf, snapOf, stepOf, whiffOf, type Pocket } from "./quarterback";
 import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
-import { fenceShot } from "./fence-cam";
+import { fenceShot, fenceSwing } from "./fence-cam";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
 import { CLOSE, duelMoves, loads, missOf, OPENED, stanceOf } from "./duel-moves";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
@@ -4400,9 +4400,15 @@ export class Stage {
   }
 
   /** Move the camera toward where PlayField wants it. */
+  private fenced = 0;
   aim(want: CamWant, dt: number, snap = false) {
     // (The Lot: off to the fence, up it and a flip off it. The camera goes with him: fence-cam.ts.)
-    if (parkField()) for (const r of this.rigs.values()) if (r.wild || r.doing === "clFence") want = fenceShot(want, r.hipsAt(), FIELD_W);
+    let at: ReturnType<Rig["hipsAt"]> = null;
+    if (parkField()) for (const r of this.rigs.values()) if (r.wild || r.doing === "clFence") at = r.hipsAt();
+    // (And while the score's shot lasts after it, the swing stays on that side: back the other way round would be a whole turn.)
+    if (at) this.fenced = at.x > FIELD_W / 2 ? 1 : -1;
+    else if (want.orbit === undefined) this.fenced = 0;
+    want = at ? fenceShot(want, at, FIELD_W) : fenceSwing(want, this.fenced);
     const c = this.cam;
     const k = snap || !c.set ? 1 : dt * want.speed;
     c.set = true;
