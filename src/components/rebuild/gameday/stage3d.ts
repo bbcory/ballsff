@@ -881,8 +881,9 @@ export class Rig {
     const { x, y } = this.lies(), b = { x: x - this.nx - e.x, y: y - this.ny - e.y };
     [this.px, this.py] = [x - this.nx, y - this.ny];
     this.behind = b;
-    // (And turned as he is seen: on from there he turns the way he runs.)
-    this.face = this.own.ground.face;
+    // (And turned as he is seen: the way he got up, as far as he is still in it, and the way he runs for the rest.)
+    const up = this.own.ground.face;
+    this.face = up + turn(up, this.face) * (1 - clamp(this.ath.inMove, 0, 1));
     this.own.ground = null;
     this.quit(0.28);
   }
