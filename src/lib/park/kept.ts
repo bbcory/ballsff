@@ -91,6 +91,12 @@ export function whoIsYou(s: Store | null, sport: keyof typeof YOU = "nba"): numb
   return typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : undefined;
 }
 
+/** The button in Park's corner: how the man on the ball guards. A as it always was, B he slides with him and cuts him off (play/ahead.ts). */
+export type Guard = "A" | "B";
+const GUARD = "bb-park-guard";
+export const keptGuard = (s: Store | null): Guard => (read(s, GUARD) === "B" ? "B" : "A");
+export const keepGuard = (s: Store | null, g: Guard) => write(s, GUARD, g);
+
 export const keepCutOff = (s: Store | null, g: CutOff) => write(s, GAME, g);
 export const dropCutOff = (s: Store | null) => write(s, GAME, null);
 /** The game that was cut off, if there is one that can still be played. Anything odd in the store is no game. */

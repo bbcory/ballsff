@@ -1,0 +1,74 @@
+/**
+ * Rebuild NBA · Gameday — the man on the ball slides with him and cuts him off (`ArcadeRules.ahead`, off unless it is passed; Park's button
+ * "B" passes it). Pure, no dice, both teams alike.
+ *
+ * Without it a defender guards the spot where the man with the ball was a moment ago, so one step to the side is as good as a move, and a
+ * dunk needs nothing but legs. With it: he goes for where the man is going, to the side; near the rim he holds his ground; what a dribble
+ * move does to him is what his own feet were doing (all of it when they were going the other way, most of it when they were still, little
+ * when he was going along); and a dunk needs a lane. So whoever got past him can see why, and whoever didn't can too.
+ */
+import { fineOf } from "./career";
+import { clamp, CT, rimDist } from "./court";
+import type { Ent, HoopSim } from "./sim";
+
+export const AHEAD = {
+  /** How far ahead of him he goes (steps of a sixtieth), and how much of that a 60 and a 90 at guarding the ball have. */
+  steps: 4,
+  share: [0.45, 0.9],
+  /** He doesn't back up nearer to the rim than this (feet), and none of it is for a man further out than that. */
+  holds: 5,
+  far: 30,
+  /** What is left of a move's freeze when his feet were still, and when they were going the same way; by the point he is better than an 80 a little less. */
+  still: 0.82,
+  along: 0.3,
+  better: [0.035, 0.012],
+  /** How fast his feet have to go for either (feet a second). */
+  goes: 2,
+  /** A dunk: nobody on his feet nearer than this to his way to the rim (feet), and this much speed unless he is under it already. */
+  lane: 2.2,
+  run: [6, 4],
+  /** The person's own man turning right round: so many times quicker, and how fast he faces the new way (radians a step). */
+  round: 1.7,
+  face: 0.42,
+} as const;
+
+/** Where the man on the ball guards him from: `old` is where he was a moment ago. */
+export function headsOff(sim: HoopSim, h: Ent, d: Ent, old: [number, number]): [number, number] {
+  const r = rimDist(h.x, h.y) || 1;
+  if (!sim.arc?.rules.ahead || r > AHEAD.far) return old;
+  const [a, b] = AHEAD.share;
+  const k = clamp(a + ((d.pl.a.pdf - 60) / 30) * (b - a), 0, b);
+  const [ux, uy] = [(CT.rimX - h.x) / r, (CT.rimY - h.y) / r];
+  const across = ((h.vx * -uy + h.vy * ux) / 60) * AHEAD.steps;
+  let [x, y] = [h.x - uy * across, h.y + ux * across];
+  // (He stands about three feet nearer the rim than this.)
+  const q = rimDist(x, y) || 1;
+  const w = Math.max(q, AHEAD.holds + 3);
+  x = CT.rimX + ((x - CT.rimX) / q) * w;
+  y = CT.rimY + ((y - CT.rimY) / q) * w;
+  return [old[0] * (1 - k) + x * k, old[1] * (1 - k) + y * k];
+}
+/** What a move that would have frozen him for `beat` steps does, by which way his feet were going (vx, vy) as it began. */
+export function byHisFeet(sim: HoopSim, e: Ent, d: Ent, beat: number, vx: number, vy: number): number {
+  const l = Math.hypot(e.mvx, e.mvy);
+  if (!sim.arc?.rules.ahead || l < 0.01) return beat;
+  const with_ = (vx * e.mvx + vy * e.mvy) / l;
+  const good = d.pl.a.pdf - 80;
+  const [caught, square] = AHEAD.better;
+  return Math.round(beat * (with_ < -AHEAD.goes ? clamp(1 - good * caught, 0.45, 1) : with_ > AHEAD.goes ? AHEAD.along : clamp(AHEAD.still - good * square, 0.15, 1)));
+}
+/** Is there a lane to dunk in: nobody on his feet in the way, and a run at it? */
+export function openLane(sim: HoopSim, e: Ent): boolean {
+  if (!sim.arc?.rules.ahead) return true;
+  const r = rimDist(e.x, e.y) || 1;
+  const [ux, uy] = [(CT.rimX - e.x) / r, (CT.rimY - e.y) / r];
+  if (Math.hypot(e.vx, e.vy) < AHEAD.run[0] && r > AHEAD.run[1]) return false;
+  return !sim.ents.some((d) => {
+    if (d.side === e.side || d.down || d.stun > 0) return false;
+    const [dx, dy] = [d.x - e.x, d.y - e.y];
+    const on = dx * ux + dy * uy;
+    return on > 0.4 && on < r + 1.5 && Math.abs(dx * uy - dy * ux) < AHEAD.lane;
+  });
+}
+/** His legs for a finish that isn't a dunk. */
+export const onTheFloor = (e: Ent) => ({ ...fineOf(e.pl), vrt: 20, dnk: 20 });
