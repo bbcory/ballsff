@@ -788,6 +788,7 @@ class Cage extends Spot {
   /** The basket answers a big one too (the chain net whips): set by whoever made the hoops. */
   onBig: ((end: number) => void) | null = null;
   readonly ground = {
+    uArc: this.arcU,
     uPlay: { value: new THREE.Vector2(0, 20) },
     uBoss: { value: new THREE.Color() },
     uNeon: { value: new THREE.Color() },

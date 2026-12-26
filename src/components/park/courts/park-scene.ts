@@ -150,6 +150,7 @@ export class ParkSet {
     this.back.forEach((l, i) => put(l, L.back[i]!.at));
     this.arena.follow(s.end, s.x, s.z);
     this.arena.mood = s.mood;
+    this.arena.turn = s.turn;
     this.arena.tick(dt, clock);
     const on = 1 - s.mood.show * 0.74;
     // A squad on fire: the light on the players goes to embers with the ground.

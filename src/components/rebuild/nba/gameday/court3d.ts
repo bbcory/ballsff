@@ -1153,6 +1153,8 @@ export class Court3D {
       late: sim.game && sim.phase !== "final" && sim.q >= 4 && sim.gclock < 7200,
       hush: sim.phase === "ft",
       run: !!on && sim.phase === "live" && on.y < 62 && on.y > 14 && on.vy < -13 && ahead <= 2,
+      // Park: the ball must be taken back past the arc before this team may score, so the arc lights up.
+      clear: !!sim.park && sim.phase === "live" && !sim.park.clear && !sim.park.check,
     };
   }
 
