@@ -267,7 +267,10 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   const [foot, turned, hips] = [[new THREE.Vector3(), new THREE.Vector3()], [new THREE.Quaternion(), new THREE.Quaternion()], ath.bones[BI.hips]!] as const;
   const LEGS = [[BI.thighp, BI.footp], [BI.thighn, BI.footn]] as const;
   const legs = ath as unknown as { bend(i: number, to: THREE.Vector3, foot: boolean, end: number): void };
-  const tall = () => {
+  const joint = new THREE.Vector3();
+  const reachOf = (ath.bones[BI.shinp]!.position.length() + ath.bones[BI.footp]!.position.length()) * 0.992;
+  let lift: number | null = null;
+  const tall = (dt: number) => {
     const [H, low] = [ath.H, 0.042 * ath.H * (1 - (p.feet ?? 1))];
     LEGS.forEach(([, f], k) => {
       ath.root.worldToLocal(ath.bones[f]!.getWorldPosition(foot[k]!));
@@ -276,7 +279,15 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
       ath.root.localToWorld(foot[k]!);
       ath.bones[f]!.getWorldQuaternion(turned[k]!);
     });
-    hips.position.y += 0.03 * H - low;
+    // Only as far as both legs still reach the ground.
+    let up = 0.03 * H;
+    LEGS.forEach(([t], k) => {
+      const [h, f] = [ath.bones[t]!.getWorldPosition(joint), foot[k]!];
+      up = Math.min(up, Math.sqrt(Math.max(0, reachOf ** 2 - (h.x - f.x) ** 2 - (h.z - f.z) ** 2)) - (h.y - f.y));
+    });
+    // (Not from one picture to the next.)
+    lift = lift === null ? up : lift + (up - lift) * Math.min(1, dt * 16);
+    hips.position.y += Math.max(-low, lift);
     ath.root.updateMatrixWorld(true);
     LEGS.forEach(([t, f], k) => {
       legs.bend(t, foot[k]!, true, 2);
@@ -296,11 +307,11 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     far += speed * dt;
     const was = pace;
     pace += (speed - pace) * Math.min(1, dt * 8);
-    ath.move({ dt, vf: speed / ath.H, vl: 0, af: dt > 0 ? (pace - was) / dt / ath.H : 0, al: 0, low: false, ball: false, snap: first, clock, seed: 0.3 });
+    ath.move({ dt, vf: speed / ath.H, vl: 0, af: dt > 0 ? (pace - was) / dt / ath.H : 0, al: 0, low: false, ball: false, stand: "i_tall" as never, snap: first, clock, seed: 0.3 });
     ath.finish(d, dt, first);
     first = false;
     ath.root.updateMatrixWorld(true);
-    tall();
+    tall(dt);
     adjust();
     follow?.(far, Math.min(1, pace / 2.5));
     hang?.(far, Math.min(1, pace / 2.5));
