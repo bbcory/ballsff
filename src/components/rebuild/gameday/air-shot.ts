@@ -1,4 +1,5 @@
 /** The camera of free football while one ball is thrown to one man. Pure, so that how long the ball can be seen can be measured (scripts/air/see.ts). */
+import { parkField } from "@/lib/park/field";
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import type { AirPractice } from "@/lib/rebuild/play/air-practice";
 import { leapShot } from "./air-leap";
@@ -43,6 +44,8 @@ export function airShot(s: AirPractice): CamWant {
 const BESIDE = { for: 0.6, toHim: 0.6, back: 1.5, far: 7 } as const;
 /** He runs with it and the corner is after him, this near (yards): so much farther off, at this pace, so that the one behind him is in the picture down to his feet. */
 const AFTER = { near: 6, back: 1.8, pace: 5 } as const;
+/** He covers and his man gets past him, towards the camera: from so many yards on it goes back with that man, at most so far. (Farther than that he is beaten, and the camera stays with its own.) */
+const PAST = { from: 5, most: 10 } as const;
 /** Whatever asks for it, the look from the side never swings faster than this (radians a second). */
 const SWING = (80 * Math.PI) / 180;
 /**
@@ -50,7 +53,7 @@ const SWING = (80 * Math.PI) / 180;
  * followed at once, the look from the side goes out and comes back gently.
  */
 /** He has scored and stays there: so far round to his front the camera comes (radians), in so long (seconds), and so much nearer (yards). His face and his dance are seen. */
-const SCORED = { round: (125 * Math.PI) / 180, in: 0.95, near: 2.2 } as const;
+const SCORED = { round: (150 * Math.PI) / 180, in: 0.95, near: 2.2, /** The end zone is so deep, and the camera stays this far before its end (behind it are people, or a fence). */ deep: 10, before: 0.7 } as const;
 export class AirCam {
   private scored = 0;
   private lean = 0;
@@ -63,7 +66,9 @@ export class AirCam {
     if (!this.scored) return want;
     // (Round by the inside of the field: outside there are people, or a fence.)
     const u = this.scored * this.scored * (3 - 2 * this.scored), side = (s.me.x > FIELD_W / 2 ? -1 : 1) * (Math.cos(s.heading) >= 0 ? 1 : -1);
-    return { ...want, back: (want.back ?? 9) - SCORED.near * u, orbit: (want.orbit ?? 0) + side * SCORED.round * u, round: 30 };
+    // (Only as far round as there is room in front of him: scored deep in the end zone, it stays more beside him.)
+    const back = (want.back ?? 9) - SCORED.near * u, f = parkField(), end = (s.way > 0 ? (f ? f.from + f.len : 100) + SCORED.deep : (f ? f.from : 0) - SCORED.deep) - s.o.los, room = (end - s.me.y) * s.way - SCORED.before, most = Math.min(SCORED.round, Math.acos(Math.max(-1, Math.min(1, -room / back))));
+    return { ...want, back, orbit: (want.orbit ?? 0) + side * most * u, round: 30 };
   }
   private follow(s: AirPractice, dt: number, cut: boolean): CamWant {
     const base = airShot(s), slow = base.round ?? 2.2, look = LOOKS[feelOf(s)];
@@ -74,7 +79,8 @@ export class AirCam {
       const lost = s.end?.over && s.cb && (s.cb.down > 0 || s.cb.contact?.after === "down") && s.t - s.endAt < BESIDE.for && Math.hypot(s.cb.x - s.me.x, s.cb.y - s.me.y) < BESIDE.far ? s.cb : null;
       if (lost) want = { ...want, fx: want.fx + (lost.x - s.me.x) * BESIDE.toHim, fy: want.fy + (lost.y - s.me.y) * BESIDE.toHim, back: want.back + BESIDE.back };
       const chased = s.carry && !s.carry.over && s.cb && Math.hypot(s.cb.x - s.me.x, s.cb.y - s.me.y) < AFTER.near;
-      this.room = cut ? 0 : this.room + ((chased ? AFTER.back : 0) - this.room) * (1 - Math.exp(-AFTER.pace * dt));
+      const past = s.mode !== "corner" || !s.wr ? 0 : Math.max(0, Math.min(PAST.most, (s.wr.x - s.me.x) * Math.sin(s.heading) + (s.wr.y - s.me.y) * Math.cos(s.heading) - PAST.from));
+      this.room = cut ? 0 : this.room + ((chased ? AFTER.back : past) - this.room) * (1 - Math.exp(-AFTER.pace * dt));
       want = { ...want, back: want.back + this.room };
       const m = s.me, to = [want.fx - m.x, want.fy - m.y] as const, k = cut ? 1 : 1 - Math.exp(-base.speed * dt);
       this.aside = [this.aside[0] + (to[0] - this.aside[0]) * k, this.aside[1] + (to[1] - this.aside[1]) * k];

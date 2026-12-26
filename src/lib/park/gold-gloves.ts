@@ -6,8 +6,8 @@
 import { bestOne } from "./football/one/kept";
 
 /**
- * `at` is the only place the number stands: what a good thumb reaches in one go of forty, counted (600 goes, the duel of 2e649786c, Dec 26, 2026) in
- * the running ONE ON ONE starts with, "quick" (B). In "instant" (C) it would be 20: once one of the two is chosen, its own number.
+ * `at` is the only place the number stands: what a good thumb reaches in one go of forty, counted (600 goes, the duel of a7db34219, Dec 26, 2026):
+ * the same in "quick" (B) and "instant" (C).
  */
 export const GOLD: { on: boolean; readonly at: number; readonly name: string; readonly hex: string } = { on: false, at: 22, name: "Gold gloves", hex: "#e0a92e" };
 /** His: he has had that score, also before there were any. */

@@ -16,10 +16,12 @@ import {
   type RefObject,
 } from "react";
 import { Sheet } from "@/components/gameday/parts";
+import { CageOne } from "@/components/park/cage-one";
 import { useDressed, useParkClothes } from "@/components/park/clothes/in-game";
 import { gameOutfits, gymOutfits, myOutfit } from "@/components/park/clothes/mine";
 import type { Me } from "@/components/park/menu/closet";
 import { warmPark } from "@/components/park/warm";
+import { cageCard } from "@/components/park/menu/cage-card";
 import { ParkSide } from "@/components/park/menu/park-side";
 import { useYou, YouCard } from "@/components/park/you";
 import { isPaused, usePause } from "@/components/rebuild/gameday/sideways";
@@ -27,6 +29,7 @@ import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
 import { setParkCourt, type ParkCourt } from "@/lib/park/court";
 import { ParkGame, type ParkSave } from "@/lib/park/game/game";
+import { oneMan } from "@/lib/park/game/one";
 import {
   gymAfter,
   gymGame,
@@ -52,6 +55,8 @@ import {
   winByTwo,
   type ParkRecord,
 } from "@/lib/park/kept";
+import { keptOne } from "@/lib/park/one-kept";
+import { habitOfHis, knownMen } from "@/lib/park/one-known";
 import { CALLS, type PPlayer } from "@/lib/rebuild/nba/play/sim";
 
 // With friends (up to three phones in one game). Loaded only when somebody asks for it.
@@ -162,6 +167,26 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   /** A game the phone cut off, being carried on. */
   const [on, setOn] = useState<(ParkSave & { seed: number }) | null>(null);
   const done = useCallback(() => (setOn(null), setFoe("")), []);
+  /** ONE ON ONE at the Cage (cage-one.tsx): his player while it is open. */
+  const [one, setOne] = useState<{ me: PPlayer; you: number | null } | null>(null);
+  // (Read again every time he comes back from it. A game the phone cut off is his again as the player he was.)
+  const row = useMemo(() => (one ? null : keptOne(phone())), [one]);
+  // (A rematch he left waiting: the card is about the row it would save.)
+  const line1 = row && (row.offer ? { won: row.offer, best: row.row.best } : row.row);
+  const next1 = line1 && oneMan(line1.won.length + 1);
+  const known = useMemo(() => (one ? { men: [], last: null } : knownMen(phone())), [one]);
+  const beat = next1 && known.last && known.last > next1.number ? oneMan(known.last) : null;
+  const openOne = () => {
+    if (opens.current) return;
+    opens.current = true;
+    const slot = row?.game ? row.game.you : you;
+    void parkSquadFor(slot)
+      .catch(() => parkSquadFor(null))
+      .then((squad) => {
+        opens.current = false;
+        setOne({ me: squad[0]!, you: slot });
+      });
+  };
   const enter = (id: string, slot: number | null, from: typeof on) => {
     if (opens.current) return;
     opens.current = true;
@@ -204,6 +229,7 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
         onNext={play}
       />
     );
+  if (one) return <CageOne me={one.me} you={one.you} onDone={() => setOne(null)} />;
   if (friends)
     return (
       <Suspense fallback={null}>
@@ -228,8 +254,19 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
           onPlay: () => play(first),
         }}
         first={fresh ? FIRST : null}
+        feature={
+          row && line1 && next1
+            ? cageCard(line1, next1.player.n, openOne, {
+                cut: row.game && (row.game.save?.score ?? [0, 0]),
+                next: known.men.includes(next1.player.id) ? habitOfHis(next1.habit) : null,
+                back: !!row.offer,
+                ahead: beat && { name: beat.player.n, wins: beat.number - next1.number, habit: habitOfHis(beat.habit) },
+              })
+            : undefined
+        }
         who={
           <YouCard
+            slim={!!row}
             sport="nba"
             picks={picks}
             you={you}
@@ -386,7 +423,8 @@ function Game({
         return has
           ? {
               big: game.checking ? "CHECK" : game.cleared ? "SHOOT" : "TAKE IT BACK",
-              top: "PASS",
+              // (One on one there is nobody to pass to.)
+              top: sim.park!.rules.run ? "" : "PASS",
               low: "MOVE",
               cards: false,
             }
