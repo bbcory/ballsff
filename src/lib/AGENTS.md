@@ -473,3 +473,6 @@ Jump In stays behind the same gate as the rest of Rebuild; the mode's name in th
 
 ### Career box scores (Dec 25, 2026)
 - Every football career game returns `GameResult.box`, and a world keeps teammates' season totals and files each finished season's team (`WorldKit.squads`). Shapes: `docs/career/CONTRACT.md`, "Box scores and teammates' stats". Helpers: `career/box.ts`. A box score must add up, and his line in it is his career line: change one and change the other (`career/nfl/world/box.ts`).
+
+### Career football: honest recruiting, real gaps, backups (Dec 25, 2026)
+- College strengths spread 19 points worst to best (`league.ts`). A recruiting promise comes from the school's real room (`college.ts` `spotAt`, `promisedAt`, `holdPromise`), never from a random number. A deep backup only plays a decided game, played or simmed; a few snaps are graded as a few snaps. Details: `career/nfl/world/HANDOFF.md`, tests in `real.test.ts`.
