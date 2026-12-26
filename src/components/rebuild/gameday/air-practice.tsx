@@ -43,15 +43,16 @@ function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w: number
     c.stroke();
   }
   const at = st.ballAt();
-  if (!at[3] || at[1] < 0 || at[0] < 0 || at[0] > w) {
-    // Not in the picture yet: a light at the edge, where it will come in.
-    tail.length = 0;
-    const p = at[3] ? at : st.project(b.x, b.aim.y, 3), x = Math.max(24, Math.min(w - 24, p[0])), g = c.createRadialGradient(x, 74, 2, x, 74, 26);
+  const inside = at[3] && at[1] > 0 && at[1] < h && at[0] > 0 && at[0] < w;
+  if (!inside || at[1] < 44) {
+    // Not in the picture yet, or only just peeping in at the top: a light at the edge, where it comes in.
+    const p = at[3] ? at : st.project(b.x, b.aim.y, 3), x = Math.max(24, Math.min(w - 24, p[0])), y = 30, g = c.createRadialGradient(x, y, 2, x, y, 30);
     g.addColorStop(0, "rgba(255, 236, 150, 0.95)");
     g.addColorStop(1, "rgba(255, 212, 71, 0)");
+    c.globalAlpha = 1;
     c.fillStyle = g;
-    c.fillRect(x - 26, 48, 52, 52);
-    return;
+    c.fillRect(x - 30, 0, 60, 60);
+    if (!inside) return void (tail.length = 0);
   }
   tail.push([at[0], at[1]]);
   if (tail.length > 18) tail.shift();
