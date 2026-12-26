@@ -685,7 +685,7 @@ export class Athlete {
   private lean = [0, 0];
   private one: { id: AnyMove; t: number; T: number; from: number; to: number; mirror: boolean; k: number; in: number; out: number; hold: boolean; at: number; top: boolean; far: number; /** Called off part of the way in: the most of him it still has. */ full?: number } | null = null;
   /** The shape he was in when a new move cut the last one off, and how long ago. */
-  private cut: { p: Float32Array; t: number; at: readonly [number, number, number]; world: boolean } | null = null;
+  private cut: { p: Float32Array; t: number; at: readonly [number, number, number]; world: boolean; /** How much of him it had. */ k: number } | null = null;
   /** Where he is drawn in the scene and which way that faces. */
   private spot(): readonly [number, number, number] {
     this.root.updateWorldMatrix(true, false);
@@ -802,7 +802,7 @@ export class Athlete {
     // (Arcade: even one that had only just begun. Two starting within a frame or two of each other would pop.)
     if (this.one && this.one.k > (this.solid ? 0.02 : 0.25)) {
       // (On ground of its own, a move stays where it was in the world, not where he is by now.)
-      this.cut = { p: this.pose.slice(), t: 0, at: this.spot(), world: !!this.ground };
+      this.cut = { p: this.pose.slice(), t: 0, at: this.spot(), world: !!this.ground, k: this.one.k * (this.one.top ? this.below : 1) };
     }
     // (Arcade poses are further apart: a little longer from one into the next, or his hands snap across.)
     const slow = this.solid ? 1.6 : 1;
@@ -1134,7 +1134,10 @@ export class Athlete {
     if (this.solid && this.ground) hip.y = Math.max(hip.y, LYING);
     // (From one move straight into the next his hips stay the move's: they don't turn the way he runs for the moment between.)
     if (this.over > 0) this.over = Math.max(0, this.over - dt * 1.5);
-    const free = 1 - Math.max(this.over, this.one?.k ?? 0) * (this.one?.top ? this.below : 1);
+    // (Arcade football, a normal down: one move taking over from another is no running in between. What the last one held back stays back until the new
+    //  one has him, over the time its pose takes. Free football has `seams` for it; with arcade off, and in basketball, nothing changes.)
+    const was = this.solid && !this.arc && !this.seams && this.cut && this.one ? this.cut.k * (1 - smooth(this.cut.t / 0.22)) : 0;
+    const free = 1 - Math.max(Math.max(this.over, this.one?.k ?? 0) * (this.one?.top ? this.below : 1), was);
     // Hips turn the way he runs; the trunk turns back.
     if (Math.abs(this.twist) > 0.01) {
       const t = this.twist * free;
