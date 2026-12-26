@@ -421,6 +421,7 @@ const lerpN = (a: number, b: number, t: number) => a + (b - a) * t;
 /** The arcade look's own code, once it is asked for. Empty = the court looks the way it always has. */
 let arcade: typeof import("./arcade-scene") | null = null;
 /** Before a court is made: brings the arcade look in if it is switched on. Not finding it is no reason not to play. */
+const NO_HAZE = new THREE.Fog(0x000000, 1e9, 2e9);
 export async function arcadeReady(lite = false): Promise<void> {
   if (!arcadeOn()) {
     arcade = null;
@@ -1209,7 +1210,10 @@ export class Court3D {
     c.lookAt(c.position.x + this.tmp.x, c.position.y - this.tmp.y, c.position.z + this.tmp.z);
     const r = this.renderer;
     const fog = this.scene.fog;
-    this.scene.fog = null;
+    // (No haze in the floor's shine. With the haze taken away altogether every material was built a second time for
+    // this one picture, the players' among them, seconds each on a first open: a haze that starts beyond everything
+    // gives the same picture point for point from the one build.)
+    this.scene.fog = fog ? NO_HAZE : null;
     r.setRenderTarget(rt);
     r.setClearColor(0x000000);
     r.clear();
@@ -2135,6 +2139,33 @@ export class Court3D {
     u.mesh.rotation.z = Math.atan2(this.cam.position.x - u.mesh.position.x, this.cam.position.z - u.mesh.position.z);
     u.mesh.material.opacity = 0.95 * pop;
   }
+  private paints: 0 | 1 | 2 = 0;
+  /**
+   * Before the first picture of a game: the players are made and every paint in the place is built, off the frame. The
+   * players' paint is seconds of work for a phone the first time, and built in the first picture it froze the whole
+   * page under "Loading the court…". False while it is going on (nothing is drawn and the game waits); true from then
+   * on. A phone that can't build off the frame goes straight on, as before.
+   */
+  built(sim: HoopSim, kits: [CourtKit, CourtKit]): boolean {
+    if (this.paints) return this.paints === 2;
+    this.paints = 1;
+    const done = () => void (this.paints = 2);
+    try {
+      this.kitsNow = kits;
+      this.sync(sim, kits);
+      const r = this.renderer;
+      // (For the picture it will be drawn into: built for the screen it would be built again.)
+      r.setRenderTarget(this.picture?.target ?? null);
+      const built = r.compileAsync(this.scene, this.cam);
+      r.setRenderTarget(null);
+      // (Never for ever: a driver that says nothing is not waited for.)
+      void Promise.race([built, new Promise((ok) => setTimeout(ok, 45000))]).then(done, done);
+    } catch {
+      done();
+    }
+    return false;
+  }
+
   frame(sim: HoopSim, kits: [CourtKit, CourtKit], dt: number, focus: number, draw = true) {
     this.kitsNow = kits;
     this.sync(sim, kits);
@@ -2635,6 +2666,18 @@ export class Court3D {
     }
   }
 
+  /**
+   * No shadows from here on, for a phone that runs slow. Switched off outright, every paint in the place was built
+   * again in the middle of the game, the players' among them: seconds of a frozen game on the phones that can least
+   * afford it. So the shadow is turned down to nothing and its picture is never drawn again: no shadow falls, the work
+   * of drawing it is gone, and nothing is built.
+   */
+  private noShadows() {
+    this.sun.shadow.intensity = 0;
+    this.sun.shadow.autoUpdate = false;
+    this.sun.shadow.needsUpdate = false;
+  }
+
   private stepDown() {
     this.quality++;
     if (this.arc) return this.stepArcade(this.arc);
@@ -2659,12 +2702,7 @@ export class Court3D {
     }
     else {
       this.arena?.thin(0.55);
-      this.sun.castShadow = false;
-      this.renderer.shadowMap.enabled = false;
-      this.scene.traverse((o) => {
-        const m = (o as THREE.Mesh).material as THREE.Material | undefined;
-        if (m) m.needsUpdate = true;
-      });
+      this.noShadows();
     }
     this.renderer.setSize(this.w, this.h, false);
     this.sizeRefl();
@@ -2690,13 +2728,8 @@ export class Court3D {
       r.setPixelRatio(Math.min(this.pr, 1.3));
     } else {
       a.arena.thin(0.55);
-      this.sun.castShadow = false;
-      r.shadowMap.enabled = false;
+      this.noShadows();
       r.setPixelRatio(1);
-      this.scene.traverse((o) => {
-        const m = (o as THREE.Mesh).material as THREE.Material | undefined;
-        if (m) m.needsUpdate = true;
-      });
     }
     r.setSize(this.w, this.h, false);
     this.sizeRefl();

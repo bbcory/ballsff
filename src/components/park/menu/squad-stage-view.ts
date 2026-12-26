@@ -49,6 +49,8 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
   const cam = new THREE.PerspectiveCamera(22, 1, 0.1, 200);
   const up: (Up | undefined)[] = [];
   let there = false;
+  /** Paints being built for men just made: nothing is drawn until they are there. */
+  let building = 0;
   let step = 4;
   let seats = 3;
   // How wide a place each man needs: a very heavy one more.
@@ -125,6 +127,7 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
     // (Clothes that don't come: he stands there in a uniform.)
     await Promise.all(men.map((m) => (m.outfit ? loadStreet(LEVEL, piecesOf(m.outfit)).catch(() => undefined) : null)));
     if (dead || mine !== turn) return;
+    let fresh = false;
     men.forEach((m, i) => {
       const k = JSON.stringify(m);
       if (up[i]?.key === k) return;
@@ -134,7 +137,15 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
       if (m.dark) for (const x of u.man.meshes) x.material = shape;
       scene.add(u.ath.root);
       up[i] = u;
+      fresh = true;
     });
+    // His paint is seconds of work for a phone the first time: built off the frame, with the last picture left standing
+    // (or the word that he is on his way), where it used to freeze the page. A phone that can't goes straight on.
+    if (fresh) {
+      building++;
+      const done = () => void building--;
+      void Promise.race([r.compileAsync(scene, cam), new Promise((ok) => setTimeout(ok, 45000))]).then(done, done);
+    }
     for (let i = men.length; i < up.length; i++) drop(i);
   };
   let raf = 0;
@@ -163,6 +174,7 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
       }
       stand(u, dt, t / 1000, alone ? "i_tall" : POSES[i % 3]!);
     });
+    if (building) return;
     r.render(scene, cam);
     there ||= up.some(Boolean);
   };
@@ -181,12 +193,19 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
     /** A small picture of a man in something, for a shelf: drawn between two frames, so nothing shows of it. Empty when it can't be. */
     async shot(m: StageMan, part: Part): Promise<string> {
       if (m.outfit) await loadStreet(LEVEL, piecesOf(m.outfit)).catch(() => undefined);
+      if (dead) return "";
+      // (His paint first, off the frame: this draws him at once, and the first time that stood the page still for seconds.)
+      const u = make(m, "shot");
+      await Promise.race([r.compileAsync(u.ath.root, cam, scene), new Promise((ok) => setTimeout(ok, 45000))]).catch(() => undefined);
+      while (building && !dead) await new Promise((ok) => setTimeout(ok, 60));
       await new Promise((ok) => requestAnimationFrame(ok));
       const px = Math.min(canvas.width, canvas.height, 224);
       const out = document.createElement("canvas");
       const g = out.getContext("2d");
-      if (dead || px < 32 || !g) return "";
-      const u = make(m, "shot");
+      if (dead || px < 32 || !g) {
+        u.man.dispose();
+        return "";
+      }
       const [was, aspect] = [up.map((x) => x?.ath.root.visible), cam.aspect];
       for (const x of up) if (x) x.ath.root.visible = false;
       scene.add(u.ath.root);
