@@ -70,12 +70,13 @@ export interface AirRun {
  * After a catch it is a duel with the corner he caught it against. He has the same legs (`rush` times as fast as the man with the ball), is after him as soon as he is on his feet and
  * runs to where he will be. This near (yards, middle to middle) he has him, but never in the first `grace` seconds after both have landed.
  * Then he LUNGES: as soon as he is within `at` yards, `times` as fast for `lasts` seconds, `most` times in a run, not again for `rests`. For the first `tells` seconds of it he can't
- * grab: that is the moment to answer it, and each time it is shorter.
+ * grab: that is the moment to answer it, and each time it is shorter, but never shorter than an eye and a
+ * hand on a phone need (0.3): the last one is hard, not a trick.
  * A hard CUT (`turn` radians or more) in that moment, or with him within `near` yards and running, loses him: he is off his balance, going on the wrong way, for `loses` seconds (the
  * first time in a run, the second, the third), and then starts from standing. Right after the landing it counts as well (`less` seconds: he hasn't got going yet, so it is worth as
  * much), and costs nothing. Farther off a cut does nothing; not again for `rests`, but always in answer to a lunge. Brought down this near to the line (`falls`) he falls over it.
  */
-export const RUNS = { grab: 1.2, rush: 1.05, grace: 0.4, lunge: { at: 3.8, times: 1.8, lasts: 0.55, tells: [0.4, 0.25, 0.18], most: 3, rests: 0.55 }, late: 0.5, falls: 1, most: 6.5, cut: { turn: Math.PI / 3, within: 0.2, near: 2, loses: [0.45, 0.4, 0.35], less: 0.36, rests: 1.5 }, stands: { tackled: 1.4, touchdown: 1.45, out: 0.45, down: 0.2, free: 0.2 } } as const;
+export const RUNS = { grab: 1.2, rush: 1.05, grace: 0.4, lunge: { at: 3.8, times: 1.8, lasts: 0.6, tells: [0.46, 0.34, 0.3], most: 3, rests: 0.6 }, late: 0.5, falls: 1, most: 6.5, cut: { turn: Math.PI / 3, within: 0.2, near: 2, loses: [0.45, 0.4, 0.35], less: 0.36, rests: 1.5 }, stands: { tackled: 1.4, touchdown: 1.45, out: 0.45, down: 0.2, free: 0.2 } } as const;
 
 /** He covers: how much of a turn he loses by looking late, and how far inside his dive one to the side or over him is put (yards). */
 const LATE = 1, SURE = 0.6;
