@@ -27,7 +27,11 @@ export interface FullPerson {
   pose: string;
   pack?: "nba-offball";
   holds: "ball" | "spatula" | "toolbox" | null;
-  /** An apron over the clothes (apron.ts), in this color. */
+  /** His head against the rest of him (a child's is big). */
+  head?: number;
+  /** A thick moustache, modelled (extras.ts), in this color. */
+  walrus?: string;
+  /** An apron over the clothes (extras.ts), in this color. */
   apron?: string;
 }
 
@@ -38,20 +42,20 @@ const wear = (top: [Outfit["top"], string, string], low: [Outfit["low"], string,
 const LOU = wear(["tee", CREAM, CORAL], ["longs", SLATE, INK], ["court", WHITE, CORAL, SAND], ["wrap", CORAL, CREAM], { topX: "bars" });
 const AMOS = wear(["polo", CREAM, TEAL], ["track", TEAL, CREAM], ["runner", WHITE, TEAL, SAND], ["cap", TEAL, CREAM], { chain: "silver", glasses: "round", glassC: BROWN });
 const JUNIE = wear(["tank", SUN, CORAL], ["shorts", TEAL, CREAM], ["hightop", CORAL, WHITE, WHITE], ["none", CORAL, CREAM], { front: "wave", printC: TEAL, band: "wide", bandC: CORAL, socks: "high", sockC: WHITE, wrist: "left", wristC: CORAL });
-const DAD = wear(["ltee", SLATE, NAVY], ["cargo", SAND, BROWN], ["boots", BROWN, INK, SAND], ["capback", BRICK, CREAM], { gloves: "both", gloveC: SUN });
+const DAD = wear(["ltee", SEA, TEAL], ["cargo", SAND, BROWN], ["boots", BROWN, INK, SAND], ["capback", BRICK, CREAM], { gloves: "both", gloveC: SUN });
 
 export const FULL: readonly FullPerson[] = [
   {
     id: "city-lou", name: "Lou", age: 52, doing: "Flips the fish", story: "The cook at the only stand there is (the scene \"Two orders\"). Hears everything, looks up for nobody.",
     size: 0.93,
     look: {
-      skin: "#d5a27c", build: { shoulders: 1.02, chest: 1.16, waist: 1.3, arms: 1.08, legs: 1.02, neck: 1.12 },
+      skin: "#d5a27c", build: { shoulders: 1, chest: 1.05, waist: 1.12, arms: 1.02, legs: 0.98, neck: 1.05 },
       hero: {
-        head: "h", face: { age: 0.7, bags: 0.6, fold: 0.7, nose: 0.3, nball: 0.4, lids: 0.7, smile: -0.35, headw: 0.2, earsz: 0.3 }, frame: "belly", flesh: { belly: 0.5 },
-        hair: { style: "buzz", color: "#77726c", line: "back" }, beard: { style: "mustache", color: "#4f3322" }, brow: { style: 8, color: "#35231a" }, eye: "#4a2a16", marks: { blush: 0.6, rough: 0.5 },
+        head: "h", face: { age: 0.7, bags: 0.6, fold: 0.7, nose: 0.3, nball: 0.4, lids: 0.7, smile: -0.35, headw: 0.2, earsz: 0.3 }, frame: "soft", flesh: { belly: 0.45 },
+        hair: { style: "buzz", color: "#77726c", line: "back" }, beard: { style: "stubble", color: "#77726c" }, brow: { style: 8, color: "#35231a" }, eye: "#4a2a16", marks: { blush: 0.6, rough: 0.5 },
       },
     },
-    day: LOU, night: { ...LOU, top: "ltee", topA: CREAM, topB: CORAL }, pose: "i_tall", holds: "spatula", apron: TEAL,
+    day: LOU, night: { ...LOU, top: "ltee", topA: CREAM, topB: CORAL }, pose: "i_tall", holds: "spatula", apron: TEAL, walrus: "#5b4a3e", head: 1.08,
   },
   {
     id: "city-amos", name: "Coach Amos", age: 71, doing: "Watches, says little", story: "The court keeper, who coached half the town. Remembers every year you came back; can be the one who hands it on.",
@@ -69,25 +73,25 @@ export const FULL: readonly FullPerson[] = [
     id: "city-junie", name: "Junie", age: 11, doing: "Waits for next", story: "The kid. Wants to be you; years later, the rookie who takes your minutes.",
     size: 0.74,
     look: {
-      skin: "#a87450", build: { shoulders: 0.84, chest: 0.84, waist: 0.88, arms: 0.8, legs: 0.86, neck: 0.8 },
+      skin: "#a87450", build: { shoulders: 0.8, chest: 0.86, waist: 0.94, arms: 0.9, legs: 0.92, neck: 0.8 },
       hero: {
-        head: "m", face: { age: -1, eyes: 0.7, open: 0.4, jaw: -0.7, chin: -0.4, brow: -0.9, nose: -0.2, nlen: -0.4, bridge: -0.4, cheeks: 0.5, heft: -0.1, smile: 0.5, bones: -0.3 }, frame: "slight",
-        hair: { style: "braidpony", color: "#241812" }, beard: { style: "none", color: "#241812" }, brow: { style: 5, color: "#241812" }, eye: "#7a4a1e", marks: { freckles: 0.8, blush: 0.4 },
+        head: "q", face: { age: -1, eyes: 0.5, open: 0.35, jaw: -0.6, chin: -0.5, brow: -1, browy: 0.4, browa: -0.35, eyea: -0.1, nose: -0.5, nlen: -0.5, bridge: -0.5, lips: -0.3, cheeks: 0.6, smile: 0.7, fold: -0.6, headl: -0.3 }, frame: "soft", flesh: { belly: -0.4 },
+        hair: { style: "longbraids", color: "#241812" }, beard: { style: "none", color: "#241812" }, brow: { style: 7, color: "#35231a" }, eye: "#7a4a1e", marks: { freckles: 0.8, blush: 0.4 },
       },
     },
-    day: JUNIE, night: { ...JUNIE, top: "hoodie", topA: CORAL, topB: CREAM, wrist: "none" }, pose: "i_tall", holds: "ball",
+    day: JUNIE, night: { ...JUNIE, top: "hoodie", topA: CORAL, topB: CREAM, wrist: "none" }, pose: "i_tall", holds: "ball", head: 1.24,
   },
   {
     id: "city-dad", name: "Dad", age: 47, doing: "Home from work", story: "Your parent (\"Mom\" or \"Dad\" in the story), straight from the boatyard. In a career the skin and head follow your own player; this is one of them.",
-    size: 0.98,
+    size: 0.95,
     look: {
-      skin: "#bd8157", build: { shoulders: 1.1, chest: 1.08, waist: 1.08, arms: 1.12, legs: 1.02, neck: 1.1 },
+      skin: "#bd8157", build: { shoulders: 1.02, chest: 0.98, waist: 1.02, arms: 0.98, legs: 0.96, neck: 1 },
       hero: {
-        head: "p", face: { age: 0.5, bags: 0.35, fold: 0.5, jaw: 0.3, nhump: 0.6, nlen: 0.2, brow: 0.2, smile: 0.25, eyea: -0.2, chinp: 0.2 }, frame: "strong", flesh: { belly: 0.25 },
+        head: "p", face: { age: 0.5, bags: 0.35, fold: 0.5, jaw: 0.3, nhump: 0.6, nlen: 0.2, brow: 0.2, smile: 0.25, eyea: -0.2, chinp: 0.2 }, frame: "natural", flesh: { belly: 0.2 },
         hair: { style: "straight", color: "#35231a" }, beard: { style: "stubble", color: "#4a413b" }, brow: { style: 11, color: "#241812" }, eye: "#7b6a35", marks: { rough: 0.6 },
       },
     },
-    day: DAD, night: { ...DAD, top: "jacket", topA: BRICK, topB: CREAM }, pose: "i_hips", holds: "toolbox",
+    day: DAD, night: { ...DAD, top: "jacket", topA: BRICK, topB: CREAM }, pose: "i_hips", holds: "toolbox", head: 1.06,
   },
 ];
 

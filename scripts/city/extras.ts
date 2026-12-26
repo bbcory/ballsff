@@ -1,10 +1,10 @@
-/** City — an apron over whatever somebody has on: laid round the front of them as they stand, then tied to their chest and hips. For pictures. */
+/** City — two things nobody in the game wears, made on the spot, for pictures. An apron over whatever somebody has on: laid round the front of them as they stand, then tied to their chest and hips. And a thick moustache. */
 import * as THREE from "three";
 import { type Athlete, BI } from "@/components/rebuild/athlete/athlete";
 
 const [COLS, ROWS] = [22, 26];
 /** From his collar bone to over his knees; how far round (radians from the front) at the bib and at the waist down. */
-const [TOP, WAIST, LOW, BIB, SKIRT] = [0.755, 0.6, 0.33, 0.62, 1.5];
+const [TOP, WAIST, LOW, BIB, SKIRT] = [0.735, 0.6, 0.35, 0.5, 1.5];
 export function apron(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: string): () => void {
   ath.root.updateMatrixWorld(true);
   const inv = ath.root.matrixWorld.clone().invert();
@@ -20,7 +20,7 @@ export function apron(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: s
     for (let i = 0; i < p.count; i++) {
       let held = 0;
       for (let j = 0; j < 4; j++) if (arm.has(si.getComponent(i, j)) || si.getComponent(i, j) >= ath.bones.length) held += sw.getComponent(i, j);
-      if (held > 0.3) continue;
+      if (held > 0.02) continue;
       m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld).applyMatrix4(inv).divideScalar(H);
       const [a, r] = [Math.atan2(v.x, v.z), Math.hypot(v.x, v.z)];
       const [c, w] = [((a / SKIRT + 1) / 2) * (COLS - 1), ((v.y - LOW) / (TOP - LOW)) * (ROWS - 1)];
@@ -28,7 +28,7 @@ export function apron(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: s
     }
   }
   // Below his belly it hangs straight down; it never dips into the gap between his legs.
-  for (let y = ROWS - 2; y >= 0; y--) for (let x = 0; x < COLS; x++) if (LOW + (y / (ROWS - 1)) * (TOP - LOW) < WAIST) out[y * COLS + x] = Math.max(out[y * COLS + x]!, out[(y + 1) * COLS + x]! * 0.985);
+  for (let y = ROWS - 2; y >= 0; y--) for (let x = 0; x < COLS; x++) if (LOW + (y / (ROWS - 1)) * (TOP - LOW) < WAIST) out[y * COLS + x] = Math.max(out[y * COLS + x]!, out[(y + 1) * COLS + x]! * 0.968);
   for (let k = 0; k < 3; k++) {
     const was = out.slice();
     for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
@@ -61,11 +61,36 @@ export function apron(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: s
     ath.bones[on]!.attach(mesh);
     made.push(mesh);
   };
-  const width = (y: number) => (y > WAIST ? BIB + (SKIRT * 0.86 - BIB) * Math.max(0, 1 - (y - WAIST) / 0.05) ** 2 : SKIRT * 0.86);
+  const width = (y: number) => (y > WAIST ? BIB + (SKIRT * 0.72 - BIB) * Math.max(0, 1 - (y - WAIST) / 0.05) ** 2 : SKIRT * 0.72);
   sheet(LOW, WAIST, width, BI.hips, 0.008);
   sheet(WAIST - 0.004, TOP, width, BI.spine, 0.008);
   // A pocket across the lap, and the string round him.
-  sheet(0.47, 0.545, () => 0.62, BI.hips, 0.014);
+  sheet(0.47, 0.545, () => 0.5, BI.hips, 0.013);
   sheet(WAIST - 0.007, WAIST + 0.007, () => SKIRT, BI.hips, 0.012);
   return () => (made.forEach((m) => (m.removeFromParent(), m.geometry.dispose())), mat.dispose());
+}
+/** Two full wings under the nose, found by the tip of it. */
+export function walrus(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: string) {
+  const head = ath.bones[BI.head]!;
+  const inv = head.matrixWorld.clone().invert();
+  const [v, tip] = [new THREE.Vector3(), new THREE.Vector3(0, 0, -9)];
+  for (const m of body) {
+    const [p, si] = [m.geometry.getAttribute("position"), m.geometry.getAttribute("skinIndex")];
+    if (!p || !si) continue;
+    for (let i = 0; i < p.count; i++) {
+      if (si.getX(i) !== BI.head) continue;
+      m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld).applyMatrix4(inv);
+      // (Not the brim of a hat: only the middle of his face, below his eyes.)
+      if (Math.abs(v.x) < 0.012 * ath.H && v.y < 0.085 * ath.H && v.y > 0.02 * ath.H && v.z > tip.z) tip.copy(v);
+    }
+  }
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
+  for (const s of [-1, 1])
+    for (const [x, y, z, r, l] of [[0.011, -0.0145, -0.0125, 0.0082, 1.75], [0.0245, -0.0195, -0.0195, 0.0062, 1.7]] as const) {
+      const w = new THREE.Mesh(new THREE.SphereGeometry(r * ath.H, 16, 12).scale(l, 1, 0.85), mat);
+      w.position.set(s * x * ath.H, tip.y + y * ath.H, tip.z + z * ath.H);
+      w.rotation.set(0, s * 0.45, -s * 0.38);
+      w.castShadow = true;
+      head.add(w);
+    }
 }

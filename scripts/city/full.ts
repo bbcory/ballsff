@@ -9,7 +9,7 @@ import { Athlete, BI, Drive, loadAthletes } from "@/components/rebuild/athlete/a
 import { loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import { want } from "@/components/rebuild/athlete/packs";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
-import { apron } from "./apron";
+import { apron, walrus } from "./extras";
 import type { FullPerson } from "./people";
 
 const HT = 6.5;
@@ -21,7 +21,7 @@ export function stand(p: FullPerson, night: boolean) {
   const o = night ? p.night : p.day;
   const ap = appearanceOf({ id: p.id, ht: 78, wt: 212, look: p.look });
   const ath = new Athlete(HT * p.size, ap.build, "arcade", true);
-  const man = withPaint("all", () => makeHero(ath, { ap, build: ap.build, gear: gearOfOutfit(o), kit, level: 0, seed: 7 }));
+  const man = withPaint("all", () => makeHero(ath, { ap, build: ap.build, gear: gearOfOutfit(o), kit: { ...kit, shoe: o.shoe, accent: o.shoeB, sole: o.sole }, level: 0, seed: 7 }));
   const bits: (() => void)[] = [() => man.dispose()];
   ath.play(p.pose as never, 4, { from: 0.3, to: 0.4, hold: true, in: 0 });
   const d = new Drive();
@@ -30,6 +30,9 @@ export function stand(p: FullPerson, night: boolean) {
     ath.finish(d, 1 / 60, i === 0);
   }
   ath.root.updateMatrixWorld(true);
+  if (p.head) ath.bones[BI.head]!.scale.setScalar(p.head);
+  ath.root.updateMatrixWorld(true);
+  if (p.walrus) walrus(ath, man.meshes, p.walrus);
   if (p.apron) bits.push(apron(ath, man.meshes, p.apron));
   const H = ath.H;
   const place = (x: number, y: number, z: number) => ath.root.localToWorld(new THREE.Vector3(x, y, z).multiplyScalar(H));
@@ -50,19 +53,20 @@ export function stand(p: FullPerson, night: boolean) {
   }
   if (p.holds === "spatula" || p.holds === "toolbox") {
     const low = p.holds === "toolbox";
-    if (low) ath.stretch(0, place(0.24, 0.43, 0.03), 1);
+    if (low) ath.stretch(0, place(0.27, 0.45, 0.05), 1);
     else ath.stretch(0, place(0.2, 0.68, 0.22), 1);
     ath.root.updateMatrixWorld(true);
     ath.grip[0] = 1;
     const h = ath.palm(0, new THREE.Vector3());
     if (low) {
-      const box = thing(new THREE.BoxGeometry(0.5, 0.55, 1.15), "#a5533c", h.clone().add(new THREE.Vector3(0, -0.5, 0)));
-      const lid = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.1, 1.2), new THREE.MeshStandardMaterial({ color: "#c9cdd2", metalness: 0.4, roughness: 0.4 }));
-      lid.position.y = 0.28;
+      const box = thing(new THREE.BoxGeometry(0.62, 0.62, 1.4), "#e8735a", h.clone().add(new THREE.Vector3(0.06, -0.58, 0.1)));
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.12, 1.46), new THREE.MeshStandardMaterial({ color: "#c9cdd2", metalness: 0.4, roughness: 0.4 }));
+      lid.position.y = 0.32;
       const bow = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.045, 8, 20, Math.PI), new THREE.MeshStandardMaterial({ color: "#2b2f36" }));
       bow.rotation.y = Math.PI / 2;
-      bow.position.y = 0.3;
+      bow.position.y = 0.36;
       box.add(lid, bow);
+      box.rotation.y = 0.35;
     } else {
       const rod = thing(new THREE.CylinderGeometry(0.035, 0.045, 1.0, 10), "#2b2f36", h.clone().add(new THREE.Vector3(0, 0.32, 0.12)));
       rod.rotation.x = 0.35;
