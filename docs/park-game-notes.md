@@ -89,3 +89,22 @@ Plain-words doc: docs/park-game.md (rules, teams, the measured table). This page
 - Looking at, on the court: the exchange that starts a game, the walk after a whistle, the slide, off the glass on fire, the flat block into the fence.
 - A person's thumb for off the glass on fire (agree with Basketball gameplay).
 - The Old Gym's five on five, if the lead says so: the three-man brain does not stretch to five by itself.
+
+## Park football: the computer's teams (Dec 26, 2026)
+
+`src/lib/park/football/brain/`, mine. No screen uses it, nothing in `rebuild/play` or in Football's files was changed, and the number of men comes from the rules everywhere.
+
+- `men.ts`: a team's `kind` and `lean` as ratings. One step of a lean is `STEP` (2) points on the ratings behind that word (`BEHIND`).
+- `mind.ts`: the level (how soon it sees, how well it reads, whether it remembers what worked) and the style (what its card promises), and its calls between downs.
+- `passer.ts`: the team with the ball. Only the down's own doors: look at a man, throw, throw it away, slip the rusher.
+- `free.ts`: the team without the ball: its free man, through the doors a person's thumb has.
+- `game.ts`, `scripts/park/football-brain.ts`: one team against one modeled person, for measuring.
+
+**First measurement, 40 games a team, a modeled person with plain equal men.** How often the person won:
+
+| | 1 Night Class | 2 Last Bus | 3 Moving Day | 4 Crosswalk | 5 Cold Storage | 6 Double Parked | 7 Short Fuse | 8 Keyholders |
+|---|---|---|---|---|---|---|---|---|
+| average person | 98% | 50% | 85% | 33% | 73% | 73% | 30% | 48% |
+| good person | 95% | 55% | 93% | 65% | 93% | 93% | 63% | 83% |
+
+Games last 7 to 10 minutes. **It is not a ladder yet.** What a team does decides more than how well it thinks: throwing short and early (Crosswalk), sending the rusher every time it is allowed (Short Fuse) and speed going deep (Last Bus) each beat an average person, at any level. Nothing was tuned toward a ladder; that is the next job, and it has to come from the thinking and the styles, never from better odds.
