@@ -359,10 +359,11 @@ const PICK = `[0,1].forEach((k) => { const d = F(k); if (!d) return; (d.querySel
 // Football for two, one of them leaves in the middle: what the other sees, and that his game goes on to its card.
 async function footLeave() {
   if (!(await intoRoom("foot=1&men=1&to=6"))) return;
-  console.log("ready:", await js("tap(1, \"I'm ready\")"));
+  console.log("ready:", await js('tap(1, "I\'m ready")'));
   await Bun.sleep(1200);
   console.log("start:", await js("tap(0, 'Play')"));
-  const FIELD = "[0,1].every((k) => !!F(k).querySelector('canvas') && !says(k).includes('Joining'))";
+  const FIELD =
+    "[0,1].every((k) => !!F(k).querySelector('canvas') && !says(k).includes('Joining'))";
   if (!(await until("the game on both", FIELD, 40))) return;
   for (let i = 0; i < 28; i++) {
     await js(PICK);
@@ -372,20 +373,73 @@ async function footLeave() {
   await both("before");
   // The friend's phone is gone (its page is closed).
   await js("document.querySelectorAll('iframe')[1].src = 'about:blank'");
-  for (const [n, wait] of [[2, 1500], [3, 3000], [4, 8000]] as const) {
+  for (const [n, wait] of [
+    [2, 1500],
+    [3, 3000],
+    [4, 8000],
+  ] as const) {
     await Bun.sleep(wait);
     await shot(`leave-${n}-after`);
     console.log(`after he left (${n}):`, await js("says(0)"));
   }
   for (let i = 0; i < 260; i++) {
     if ((await js("says(0).includes('You win') || says(0).includes('You lost')")) === true) break;
-    await js(`(() => { const d = F(0); (d.querySelector('button[class*="h-[70px]"]') || d.querySelector('button[class*="h-14 border"]'))?.click(); })()`);
+    await js(
+      `(() => { const d = F(0); (d.querySelector('button[class*="h-[70px]"]') || d.querySelector('button[class*="h-14 border"]'))?.click(); })()`,
+    );
     await js("tap(0, 'Leave')");
     await Bun.sleep(700);
   }
   await Bun.sleep(1200);
   await shot("leave-5-end");
   console.log("at the end:", await js("says(0)"));
+}
+
+// A phone's app put away (true) and opened again (false), as the page hears it.
+const away = (k: number, on: boolean) =>
+  js(`(() => { const d = F(${k}); Object.defineProperty(d, 'visibilityState', { configurable: true, get: () => '${on ? "hidden" : "visible"}' }); d.dispatchEvent(new Event('visibilitychange')); return true; })()`);
+// Two phones in a game: the friend puts the app away and comes back, then the maker does. `query` picks the game.
+async function comeBack(tag: string, query: string, ready: boolean, field: string) {
+  if (!(await intoRoom(query))) return;
+  if (ready) await js("tap(1, \"I'm ready\")");
+  await Bun.sleep(1200);
+  console.log("start:", await js("tap(0, 'Play')"));
+  if (!(await until("the game on both", field, 45))) return void (await shot(`${tag}-no-game`));
+  await Bun.sleep(6000);
+  const look = async (name: string) => {
+    await shot(`${tag}-${name}`);
+    await both(name);
+  };
+  await away(1, true);
+  await Bun.sleep(3500);
+  await look("1-friend-away");
+  await away(1, false);
+  await Bun.sleep(3500);
+  await look("2-friend-back");
+  await Bun.sleep(7000);
+  await away(0, true);
+  await Bun.sleep(5000);
+  await look("3-maker-away");
+  await Bun.sleep(6000);
+  await away(0, false);
+  await Bun.sleep(4000);
+  await look("4-maker-back");
+  await Bun.sleep(8000);
+  await look("5-later");
+}
+// The friend's phone never got the maker's player: it must say so, not play another game.
+async function noCard() {
+  if (!(await intoRoom("foot=1&men=1&nocard=1&to=6"))) return;
+  await js("tap(1, \"I'm ready\")");
+  await Bun.sleep(1200);
+  console.log("start:", await js("tap(0, 'Play')"));
+  await Bun.sleep(9000);
+  await shot("nocard-1");
+  await both("no card");
+  console.log("go back:", await js("tap(1, 'Go back')"));
+  await Bun.sleep(2500);
+  await shot("nocard-2-after");
+  await both("after go back");
 }
 
 // Football for two: the room, the field on both phones, the card, Again.
@@ -413,7 +467,11 @@ async function foot() {
       // Whoever has a choice takes the first one at once, so the downs follow each other quickly.
       await js(PICK);
       // The field's own end: one button, Leave, which goes to the card.
-      if ((await js("[0,1].some((k) => [...F(k).querySelectorAll('button')].some((b) => b.textContent.trim() === 'Leave'))")) === true) {
+      if (
+        (await js(
+          "[0,1].some((k) => [...F(k).querySelectorAll('button')].some((b) => b.textContent.trim() === 'Leave'))",
+        )) === true
+      ) {
         await Bun.sleep(600);
         await shot("foot-2b-end");
         await both("the field's end");
@@ -555,6 +613,12 @@ if (WHICH === "gymtap") await gymTap();
 else if (WHICH === "each") await each();
 else if (WHICH === "foot") await foot();
 else if (WHICH === "footleave") await footLeave();
+else if (WHICH === "unseen") {
+  // Everything in one turn: football, then the page that says it can't, then basketball.
+  await comeBack("back-foot", "foot=1&men=1", true, "[0,1].every((k) => !!F(k).querySelector('canvas') && !says(k).includes('Joining'))");
+  await noCard();
+  await comeBack("back-hoops", "men=1", false, "[0,1].every((k) => says(k).includes('SCREEN'))");
+}
 else if (WHICH === "gym") await gym();
 else if (WHICH === "men") for (const bent of ["", "high", "long", "nolook"]) await men(bent);
 else {
