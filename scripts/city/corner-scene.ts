@@ -285,8 +285,8 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   // What it puts out on the pavement: the board with today's food, a high table, crates, a mast with the flag.
   F.quad([11.6, 0.5, 9.8], [13.9, 0.5, 9.8], [13.9, 3.7, 9.0], [11.6, 3.7, 9.0], L.standMenu, { cell: 5, glow: c3(1.2, 1.2, 1.2) });
   // Tonight's game, on a board at the kerb across the street; somebody at a window over the barber's; a ball somebody let roll.
-  F.quad([-15.6, 0.5, 3.4], [-12.6, 0.5, 3.4], [-12.6, 4.7, 2.5], [-15.6, 4.7, 2.5], L.tonight, { cell: 5, glow: c3(1.5, 1.4, 1.2) });
-  box(-15.5, -12.7, 0.5, 4.5, 1.2, 1.4, col("#3a3f48"));
+  F.quad([-19.4, 0.5, 3.4], [-16.4, 0.5, 3.4], [-16.4, 4.7, 2.5], [-19.4, 4.7, 2.5], L.tonight, { cell: 5, glow: c3(1.5, 1.4, 1.2) });
+  box(-19.3, -16.5, 0.5, 4.5, 1.2, 1.4, col("#3a3f48"));
   F.wall([-23.88, 23, -18], [-23.88, 23, -30], 10, L.coralBay[0]!, { cell: 3, glow: c3(3.6, 2.9, 2.0) });
   ball(1.4, 0.42, 9.5, 0.42, col("#d9722e"), {}, 1);
   casters.push({ crown: [1.4, 9.5], h: 0.7, r: 0.5 });
@@ -614,11 +614,11 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
       "city-junie": o.upright ? [-1.6, 0, 13, 0.6] : [-7.4, 0, 11.5, 0.72],
       // (After dark the store is shut and quiet: Renata and Moe stand in the queue at Lou's, Dad comes home the other way.)
       "city-dad": night ? [4.5, 0, -44, -0.9] : [-6.5, 0, -36, 0.9],
-      "city-renata": night ? [12.3, 0.5, 6.4, 0] : [-18.4, 0.5, -4.6, R],
-      "city-moe": night ? [12.4, 0.5, 9.2, Math.PI] : [-15.6, 0.5, -4.4, -R + 0.5],
-      "city-pell": [9.4, 0, -22, 0.12],
+      "city-renata": night ? [9.3, 0, 2.4, -R] : [-18.4, 0.5, -4.6, R],
+      "city-moe": night ? [6.5, 0, 2.2, R] : [-15.6, 0.5, -4.4, -R + 0.5],
+      "city-pell": night ? [-8.5, 0, -30, 0.12] : [9.4, 0, -22, 0.12],
     },
-    looks: night ? { "city-dad": 45, "city-pell": -36 } : { "city-dad": -47, "city-pell": -36, "city-moe": 75 },
+    looks: night ? { "city-dad": 45 } : { "city-dad": -47, "city-pell": -36, "city-moe": 75 },
     counts: { people: cast.length + game.length + spots.length, wallsUsed: sheet.used, cutsUsed: holes.used },
   };
 }
