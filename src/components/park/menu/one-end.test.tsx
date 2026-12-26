@@ -1,0 +1,25 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { ONE } from "@/lib/park/football/one/go";
+import { END, endWord, OneEnd } from "./one-end";
+
+describe("the moment after the fourth ball", () => {
+  it("has said everything within a second, and takes the next tap long before that", () => {
+    expect(END.ball * (ONE.balls - 1) + 200).toBeLessThan(END.word + 100);
+    expect(END.word + 500).toBeLessThanOrEqual(1050);
+    expect(END.armed).toBeLessThan(350);
+  });
+  it("says how near it was, and only calls a best what is one", () => {
+    expect(endWord(15, 14)).toBe("New best");
+    expect(endWord(3, 0)).toBe("New best");
+    expect(endWord(14, 14)).toBe("Even with your best");
+    expect(endWord(11, 14)).toBe("3 short of your best");
+    expect(endWord(9, 14)).toBe("5 short of your best");
+    expect([endWord(17, 35), endWord(8, 14), endWord(0, 0)]).toEqual(["", "", ""]);
+  });
+  it("reads out the score once, with AGAIN and Done", () => {
+    const html = renderToStaticMarkup(<OneEnd balls={[10, 0, 5, 4]} score={19} was={14} onAgain={() => undefined} onLeave={() => undefined} />);
+    expect(html).toContain('aria-label="19 points. New best."');
+    expect(html.match(/<button/g)).toHaveLength(2);
+  });
+});
