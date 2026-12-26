@@ -316,7 +316,7 @@ const BODY_GLSL = `else if ( kind == ${KINDS.top} ) {
   rough = 0.84; col *= mix( 0.62, 1.0, vK.x );
 } else if ( kind == ${KINDS.hat} ) {
   float a = vMapUv.x * 6.28318;
-  if ( vR.w < 0.5 ) col = hatA * 0.2;
+  if ( vR.w < 0.5 ) { col = hatA * 0.12; rimK = 0.0; }
   else if ( vR.w > 2.5 ) { col = hatB; col *= 1.0 - 0.16 * aa( abs( fract( vMapUv.y * 4.0 ) - 0.5 ) - 0.05 ) * step( 0.1, vMapUv.y ); }
   else if ( vR.w > 1.5 ) col = hatB * ribs( a * 34.0 );
   else { col = hatA; if ( hatSeam > 0.5 ) { float s = abs( fract( vMapUv.x * 6.0 + 0.5 ) - 0.5 ) * ( 1.02 - vMapUv.y ); col *= 1.0 - 0.28 * aa( s - 0.012 ); col = mix( col, hatB, step( 0.955, vMapUv.y ) );

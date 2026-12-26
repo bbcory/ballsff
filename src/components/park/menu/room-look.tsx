@@ -33,6 +33,13 @@ export interface RoomView {
   ready(on: boolean): void;
   start(): void;
   leave(): void;
+  /** People on both teams. All of it together, or none of it: a room without it is the squad against the computer. */
+  versus?: boolean;
+  setVersus?(on: boolean): void;
+  /** The other team's three, when `versus` is on. `seats` is always your own team. */
+  others?: RoomSeatView[];
+  /** Go to the other team, if it has a spot. Not for whoever made the game. */
+  swap?(): void;
 }
 /** Codes are five letters, never I or O. */
 const LETTERS = 5;
@@ -130,12 +137,16 @@ export function RoomLook({ room, onClose }: { room: RoomView; onClose: () => voi
 
 function Waiting({ room }: { room: RoomView }) {
   const me = room.seats.find((s) => s.you);
-  const friends = room.seats.filter((s) => s.kind === "person" && !s.you);
+  const friends = [...room.seats, ...(room.versus ? (room.others ?? []) : [])].filter((s) => s.kind === "person" && !s.you);
   const late = friends.filter((s) => !s.host && !s.ready);
   const foe = parkTeam(room.team);
   const i = PARK_TEAMS.indexOf(foe);
   const go = (by: number) => room.pick(PARK_TEAMS[(i + by + PARK_TEAMS.length) % PARK_TEAMS.length]!.id);
-  const open = room.seats.some((s) => s.kind === "computer");
+  const versus = !!room.versus && (room.others?.length ?? 0) > 0;
+  const them = versus ? room.others! : [];
+  const people = [...room.seats, ...them].filter((s) => s.kind === "person").length;
+  const open = [...room.seats, ...them].some((s) => s.kind === "computer");
+  const spot = versus && !room.host && them.some((s) => s.kind === "computer");
   return (
     <Page
       title={room.host ? "Your game" : `${room.by}'s game`}
@@ -153,8 +164,8 @@ function Waiting({ room }: { room: RoomView }) {
         )
       }
     >
-      <div className="flex min-h-0 flex-1 flex-col gap-3 landscape:flex-row landscape:items-stretch">
-        <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 landscape:flex-row landscape:items-stretch landscape:gap-5 landscape:mx-[min(0px,calc((36rem-100vw)/2+1.4rem))]">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="min-h-0 flex-1">
             <SquadStage men={standing(room.seats)} label="Your squad, waiting" />
           </div>
@@ -166,12 +177,43 @@ function Waiting({ room }: { room: RoomView }) {
               </li>
             ))}
           </ul>
+          {versus && (
+            <div className="mt-2">
+              <p className="mb-1 text-[15px] font-bold">Against</p>
+              <ul className="grid grid-cols-3 gap-1.5" aria-label="The other team">
+                {them.map((s, k) => (
+                  <li key={k} className={`min-w-0 rounded-2xl px-1.5 py-1.5 text-center ${s.kind === "person" ? "bg-surface-2" : "bg-surface"}`}>
+                    <b className={`block truncate text-[15px] ${s.kind === "person" ? "" : "font-semibold text-muted-foreground"}`}>{s.kind === "computer" ? "Computer" : s.name}</b>
+                    <span className="block truncate text-[13px] text-muted-foreground">{wordFor(s)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
         <div className="grid content-center gap-3 landscape:w-[46%]">
+          {room.host && room.setVersus && (
+            <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Who you play">
+              {([false, true] as const).map((on) => {
+                // (More than three people don't fit on one team.)
+                const no = !on && !!room.versus && people > 3;
+                return (
+                  <button key={String(on)} type="button" aria-pressed={!!room.versus === on} disabled={no} onClick={() => room.setVersus!(on)} className={`min-h-12 rounded-2xl px-2 text-[15px] font-bold leading-tight disabled:opacity-35 ${!!room.versus === on ? "bg-foreground text-background" : "bg-surface"}`}>
+                    {on ? "Each other" : "The computer"}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {spot && (
+            <button type="button" className="rx-alt" onClick={() => room.swap?.()}>
+              Switch teams
+            </button>
+          )}
           {open && (
             <div className="text-center">
               <p className="text-[15px] text-muted-foreground">{room.host ? "Friends join with this code" : "You can still bring somebody"}</p>
-              <p className="pl-[0.22em] font-display text-7xl leading-none tracking-[0.22em] landscape:text-6xl" aria-label={`Code ${room.code.split("").join(" ")}`}>
+              <p className={`pl-[0.22em] font-display leading-none tracking-[0.22em] ${versus ? "text-5xl" : "text-7xl landscape:text-6xl"}`} aria-label={`Code ${room.code.split("").join(" ")}`}>
                 {room.code}
               </p>
             </div>
@@ -184,9 +226,9 @@ function Waiting({ room }: { room: RoomView }) {
               </button>
             )}
             <div className="min-w-0 flex-1 py-1 text-center" aria-live="polite">
-              <p className="text-[13px] text-muted-foreground">You play, level {foe.level} of 8</p>
+              <p className="text-[13px] text-muted-foreground">{versus ? "On the court of" : `You play, level ${foe.level} of 8`}</p>
               <p className="truncate font-display text-3xl leading-none">{foe.name}</p>
-              <p className="mt-1 text-[14px] leading-snug">{foe.weakness}</p>
+              {!versus && <p className="mt-1 text-[14px] leading-snug">{foe.weakness}</p>}
             </div>
             {room.host && (
               <button type="button" onClick={() => go(1)} aria-label="The next team" className="grid h-14 w-12 shrink-0 place-items-center rounded-2xl active:bg-foreground/10">

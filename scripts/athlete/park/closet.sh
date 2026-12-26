@@ -1,0 +1,4 @@
+#!/bin/bash
+# The closet at phone size. bash ../../heavy.sh bash scripts/athlete/park/closet.sh
+echo "park-menu $(git rev-parse --short HEAD) closet"
+timeout 200 bun scripts/athlete/park/shoot.ts "park/closet.html?=>390x844@1.5=>closet-tops" "park/closet.html?tab=Hats&tap=Beanie,Red=>390x844@1.5=>closet-hats" "park/closet.html?tab=Shoes&tap=Runner=>390x844@1.5=>closet-shoes" "park/closet.html?tab=Extras&tap=Shades=>390x844@1.5=>closet-extras" "park/closet.html?tab=Tops&tap=Hoodie,Stripes,Green=>844x390@1.5=>closet-wide" "park/closet.html?tab=Pants&tap=Joggers,Undo=>375x667@1.5=>closet-small" "park/room.html?s=both=>390x844@1.5=>room-both" "park/room.html?s=both=>375x667@1.5=>room-both-small" "park/room.html?s=bothguest=>844x390@1.5=>room-both-wide" "park/room.html?s=host=>390x844@1.5=>room-host" 
