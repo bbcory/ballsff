@@ -67,17 +67,19 @@ export interface AirRun {
   overAt: number;
 }
 /**
- * After a catch it is a duel with the corner he caught it against. He has the same legs (`rush` times as fast as the man with the ball), is after him as soon as he is on his feet and
+ * After a catch it is a duel with the corner he caught it against. He has the same legs (`rush` times as fast as the man with the ball; `first` until he has
+ * lunged once, or a man who caught it in stride would be gone before it begins), is after him as soon as he is on his feet and
  * runs to where he will be. This near (yards, middle to middle) he has him, but never in the first `grace` seconds after both have landed.
  * Then he LUNGES: as soon as he is within `at` yards, `times` as fast for `lasts` seconds, `most` times in a run, not again for `rests`. For the first `tells` seconds of it he can't
  * grab: that is the moment to answer it, and each time it is shorter, but never shorter than an eye and a
  * hand on a phone need (0.3): the last one is hard, not a trick.
- * A hard CUT (`turn` radians or more) in that moment loses him: he is off his balance, going on the wrong way, and then starts from standing. For how long is the skill in it (`dares`:
- * seconds as the lunge begins, and so many more as his hand is there): early is safe and brings little, late wins the run. Without a lunge, with him within `near` yards and running, it
+ * A hard CUT (`turn` radians or more) in that moment loses him: he is off his balance, going on the wrong way, and then starts from standing. He can't take back that he has
+ * thrown himself forward, so it is the same whenever in it the cut comes: `beats` seconds from the moment he would have grabbed, with 17 yards to go; for every yard more or less `yard`
+ * more or less, so that one good cut is worth about the same on every ball. Without a lunge, with him within `near` yards and running, it
  * is `loses` seconds. Right after the landing it counts as well (`less` seconds: he hasn't got going yet, so it is worth as
  * much), and costs nothing. Farther off a cut does nothing; not again for `rests`, but always in answer to a lunge. Brought down this near to the line (`falls`) he falls over it.
  */
-export const RUNS = { grab: 1.2, rush: 1.05, grace: 0.4, lunge: { at: 3.8, times: 1.8, lasts: 0.6, tells: [0.46, 0.34, 0.3], most: 3, rests: 0.6 }, late: 0.5, falls: 1, most: 6.5, cut: { turn: Math.PI / 3, within: 0.2, near: 2, loses: 0.45, dares: { B: [0.1, 0.65], C: [0.05, 0.65] }, less: { B: 0.36, C: 0.32 }, rests: 1.5 }, stands: { tackled: 1.4, touchdown: 1.45, out: 0.45, down: 0.2, free: 0.2 } } as const;
+export const RUNS = { grab: 1.2, rush: 1.05, first: 1.2, grace: 0.4, lunge: { at: 3.8, times: 1.8, lasts: 0.6, tells: [0.46, 0.34, 0.3], most: 3, rests: 0.6 }, late: 0.5, falls: 1, most: 6.5, cut: { turn: Math.PI / 3, within: 0.2, near: 2, loses: 0.45, beats: { B: 0.46, C: 0.42 }, yard: { B: 0.01, C: 0.033 }, less: { B: 0.36, C: 0.32 }, rests: 1.5 }, stands: { tackled: 1.4, touchdown: 1.45, out: 0.45, down: 0.2, free: 0.2 } } as const;
 
 /** He covers: how much of a turn he loses by looking late, and how far inside his dive one to the side or over him is put (yards). */
 const LATE = 1, SURE = 0.6;
@@ -498,16 +500,14 @@ export class AirPractice extends PlaySim {
     const q = RUNS.cut, f = this.feel === "C" ? "C" : "B", old = this.past.find((p) => p.t >= this.t - q.within) ?? this.past[0], [tx, ty] = m.stick, v = Math.hypot(tx, ty), was = old ? Math.hypot(old.vx, old.vy) : 0, l = this.lost, first = this.both === null || this.t - this.both < RUNS.grace;
     if (d && up && !first && this.lunged < RUNS.lunge.most && this.t >= Math.max(l.until, (this.leans ?? -9) + RUNS.lunge.rests) && far <= RUNS.lunge.at) (this.leans = this.t + RUNS.lunge.lasts), this.lunged++, w.events.push(`lunge:${d.id}`);
     const lunges = this.leans !== null && this.t < this.leans, into = lunges ? this.t - this.leans! + RUNS.lunge.lasts : 0, tells = RUNS.lunge.tells[Math.max(1, Math.min(this.lunged, RUNS.lunge.tells.length)) - 1]!, winds = lunges && into < tells;
-    // How late in it he dares: 0 as it begins, 1 as the hand is there.
-    const dared = Math.min(1, into / tells);
-    if (d) d.rush = lunges ? RUNS.lunge.times : RUNS.rush;
+    if (d) d.rush = lunges ? RUNS.lunge.times : this.lunged || l.n ? RUNS.rush : RUNS.first;
     // (Off his balance no longer: from standing.)
     if (d && l.n && !l.stood && this.t >= l.until) (l.stood = true), ([d.vx, d.vy] = [0, 0]);
     const turns = !!old && v > 0.5 && was > 0.5 * m.top && (tx * old.vx + ty * old.vy) / (v * was) <= Math.cos(q.turn);
     if (d && up && turns && !l.turned && (far < q.near || winds) && (first || winds || (far >= RUNS.grab && Math.hypot(d.vx, d.vy) > 0.5 * d.top)) && (first || winds || (!lunges && this.t > l.until + q.rests - q.loses))) {
       // (Hardly going yet: he starts the way the man was going.)
       const [gx, gy] = Math.hypot(d.vx, d.vy) > 1 ? [d.vx, d.vy] : [old!.vx, old!.vy], n = Math.hypot(gx, gy) || 1;
-      this.lost = { until: this.t + (first ? q.less[f] : winds ? q.dares[f][0] + q.dares[f][1] * dared : q.loses), n: l.n + 1, way: [gx / n, gy / n], turned: true, stood: false };
+      this.lost = { until: this.t + (first ? q.less[f] : winds ? tells - into + Math.max(0.02, q.beats[f] + q.yard[f] * ((this.goal - m.y) * this.way - 17)) : q.loses), n: l.n + 1, way: [gx / n, gy / n], turned: true, stood: false };
       if (lunges) this.leans = this.t;
       w.events.push(`cut:${m.id}:${d.id}`);
       return;
