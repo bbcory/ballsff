@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { makeRng } from "@/lib/games/rng";
-import { MEN } from "../down";
+import { lineupOf, MEN, ParkDown } from "../down";
+import { crew } from "../people";
+import { PARK_PLAYS } from "../plays";
 import { FOOT_RULES, newFoot } from "../rules";
 import { FOOTBALL_TEAMS } from "../teams";
 import { playBrain } from "./game";
@@ -75,5 +77,23 @@ describe("park football: a game against a computer team", () => {
   });
   it("plays with six and seven a side too", () => {
     for (const men of [6, 7] as const) expect(playBrain("cross", "average", 0, { ...FOOT_RULES, men }).g.snaps).toBeGreaterThan(10);
+  });
+});
+
+describe("park football: the door a computer side comes in by", () => {
+  const run = (think?: (d: ParkDown) => void) => {
+    const teams = [lineupOf(crew("A")), lineupOf(crew("B"))] as const;
+    const down = new ParkDown({ off: teams[0], def: teams[1], play: PARK_PLAYS[0]!, look: "man", men: 5, count: 2, los: 60, rng: makeRng(41), heat: { o: 0, d: 0 }, ...(think ? { think } : {}) });
+    down.sim.snap();
+    const trail: number[] = [];
+    for (let i = 0; i < 240 && !down.sim.result; i++) (down.step(), trail.push(...down.sim.ents.flatMap((e) => [e.x, e.y])));
+    return trail;
+  };
+  it("left out, the same seed gives exactly the same down; and it is called once a step, first", () => {
+    const plain = run();
+    expect(run()).toEqual(plain);
+    let calls = 0;
+    expect(run(() => void calls++)).toEqual(plain);
+    expect(calls).toBe(plain.length / 20);
   });
 });
