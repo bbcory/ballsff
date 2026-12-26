@@ -260,7 +260,9 @@ export class FootHearing extends Hearing<FootEar> {
     if (f !== "A")
       prepare([
         ...HITS,
-        ...(lot ? (["plantStone", "strideStone"] as const) : (["plantGrass", "stride"] as const)),
+        ...(lot
+          ? (["plantStone", "strideStone", "lungeStone", "slipStone"] as const)
+          : (["plantGrass", "stride", "lungeGrass", "slipGrass"] as const)),
         this.ear.venue === "lot" ? "fenceRoar" : "roar",
       ]);
   }

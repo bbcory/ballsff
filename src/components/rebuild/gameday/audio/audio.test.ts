@@ -769,6 +769,20 @@ describe("football", () => {
             expect(ids(run("B", 0, 0.2, 1, []))).toEqual([]);
             expect(ids(run("B", 0, 0.2, 1, ["hands:cb:pick:2"]))).toEqual([]);
             expect(ids(run("B", 0, 0.2, 1, ["hands:wr:snap:1", "ran:wr:tackled"]))).toEqual([]);
+            // (With the corner in his lunge the turn is the answer to it: twice as strong.)
+            const plant = (before: string[]) => {
+              const ear = new FootEar("stadium", dice(5));
+              [ear.practice, ear.feel, ear.now] = ["wr", "B", 5];
+              for (const e of before) ear.air(e, (id) => men[id], null);
+              ear.now = 5.2;
+              ear.coming(
+                { t: 0, held: null, dead: false, ball: null },
+                { id: "wr", top: 9, up: 0, down: 0, vx: 0, vy: 9, stick: [1, 0] },
+                1,
+              );
+              return ear.take().find((c) => c.id === "plantGrass")!.vol;
+            };
+            expect(plant(["lunge:cb"])).toBeGreaterThan(plant([]) * 1.4);
             // (A hard turn is his thumb's, ball or no ball.)
             expect(ids(run("B", 120, 0.2, 1, []))).toEqual(["plantGrass"]);
           });
@@ -801,6 +815,36 @@ describe("football", () => {
           ear.now = 5.8;
           ear.air("hands:wr:snap:1", (id) => men[id], b, 5.8);
           expect(ids(ear.take())).toEqual(["swatAway", "thump"]);
+        });
+        describe("the corner's lunge", () => {
+          it("is heard the moment it is said, far over a step, and the cut that answers it: a foot in the ground, then he slips", () => {
+            const c = play("B", [
+              [1, "lunge:cb"],
+              [1.2, "cut:wr:cb"],
+            ]);
+            expect(ids(c)).toEqual(["lungeGrass", "plantGrass", "slipGrass"]);
+            expect(c[0]!.at).toBeLessThan(1.02);
+            expect(c[0]!.vol).toBeGreaterThan(0.4);
+            expect(c[2]!.at - c[1]!.at).toBeLessThan(0.08);
+            expect(
+              ids(
+                play("A", [
+                  [1, "lunge:cb"],
+                  [1.2, "cut:wr:cb"],
+                ]),
+              ),
+            ).toEqual([]);
+          });
+          it("half of all it has is out in its first tenth of a second: there are only three to answer it in", () => {
+            for (const id of ["lungeGrass", "lungeStone"] as const)
+              for (let k = 0; k < TAKES[id]; k++) {
+                const o = make(id, k);
+                const sum = (a: number, b: number) =>
+                  o.slice(a * RATE, b * RATE).reduce((s, v) => s + v * v, 0);
+                expect(sum(0, 0.1), `${id} ${k}`).toBeGreaterThan(sum(0.1, 0.34));
+                expect(o.slice(0, 0.01 * RATE).some((v) => Math.abs(v) > 0.35)).toBe(true);
+              }
+          });
         });
         it("not his: one dull nothing a ball, however it went", () => {
           expect(

@@ -29,7 +29,6 @@ import { fenceHold, fenceShot, fenceSwing, swingPan } from "./fence-cam";
 import { bumpOf, landOf, type Side } from "./bumps";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
 import { CLOSE, duelMoves, loads, missOf, OPENED, stanceOf, STILL } from "./duel-moves";
-import { bring } from "@/lib/rebuild/play/contact";
 import { AirBall, AirMan } from "./air-men";
 import { feelOf, type Look, LOOKS } from "./feel";
 import { Arm, type ToBall } from "./in-the-air";
@@ -2923,25 +2922,25 @@ export class Stage {
   private airMen = new Map<string, AirMan>();
   /** Tight feels: a contact settled at the last moment leaves no time for his hands to be there. The ball doesn't leap into them then: it goes the last bit of its way in the
    *  moment the men stand still, by the wall's clock. `by` = how far off it still was, `was` = where it was seen last and whose it was. */
-  private homing: { was: THREE.Vector3; held: string | null; by: THREE.Vector3; t: number; has: number; /** Where his hands had it. */ raw: THREE.Vector3; /** How far it went in the last picture it flew. */ way: THREE.Vector3 } | null = null;
-  private homes(held: string | null, wall: number, man: { vx: number; vy: number } | undefined, dt: number) {
-    const p = this.ball.position, h = (this.homing ??= { was: p.clone(), held, by: new THREE.Vector3(), t: 9, has: 9, raw: p.clone(), way: new THREE.Vector3() });
+  private homing: { was: THREE.Vector3; held: string | null; by: THREE.Vector3; t: number; has: number; /** Where his hands had it. */ raw: THREE.Vector3; /** How fast it flew last (yards a second, the rules' own). */ flew: number } | null = null;
+  private homes(held: string | null, wall: number, man: { vx: number; vy: number } | undefined, dt: number, flies: number) {
+    const p = this.ball.position, h = (this.homing ??= { was: p.clone(), held, by: new THREE.Vector3(), t: 9, has: 9, raw: p.clone(), flew: 0 });
     h.has = held && h.held === held ? h.has + wall : 0;
     // (Also from the one hand into the other, as both close on it: no quicker than hands go.)
     if (held && h.held === held && h.has < 0.6 && man) h.was.add(_b1.set(man.vx * dt, 0, -man.vy * dt)), h.raw.add(_b1);
     const over = held && h.held === held && h.has < 0.6 && h.raw.distanceTo(p) > 0.3;
     h.raw.copy(p);
-    // (As far on as it would have flown in this picture: caught clean it is in his hands at the touch, and only one that is late goes on from there.)
-    if (held && !h.held && h.way.length() < 1.5) h.was.add(h.way);
+    // (In this picture it goes towards his hands as far as it flies in one, no farther: caught clean it is in them at the touch, and only one that is late goes on from there.)
+    if (held && !h.held) h.was.add(_b1.copy(p).sub(h.was).clampLength(0, h.flew * dt + 0.1));
     if ((held && !h.held) || over) {
       h.by.copy(h.was).sub(p);
       // (Farther than any hand could be off: the picture was cut, that is no flight.)
-      h.t = h.by.length() > 3 ? 9 : 0;
+      h.t = h.by.length() > 4.5 ? 9 : 0;
     } else h.t += wall;
     h.held = held;
     const u = h.t / HOMES;
     if (held && u < 1) p.addScaledVector(h.by, 1 - u * u * (3 - 2 * u));
-    if (!held) h.way.copy(p).sub(h.was);
+    if (!held) h.flew = flies;
     h.was.copy(p);
   }
   private airBall = new AirBall();
@@ -2959,7 +2958,7 @@ export class Stage {
     const o = m.leap ? w.men.find((x) => x !== m && x.leap?.kind === "jump" && Math.hypot(x.x - m.x, x.y - m.y) < 0.6 * m.tall) : undefined, or = o && this.rigs.get(o.id);
     // (A new jump: what touched him in the last one is over. The word "up" of a thumb between two steps never gets here.)
     if (m.leap && !m.leap.from && !m.bumped && r.touchedOn && w.t - m.leap.at < 0.1) r.touchedOn = null;
-    man.step(r, m, w, dt, o && or ? { ...or.joints(), up: o.up } : null, (dx, dy) => void bring(w, m, dx, dy), w.men.find((x) => x.side !== m.side && Math.hypot(x.x - m.x, x.y - m.y) < 2 * m.tall) ?? null);
+    man.step(r, m, w, dt, o && or ? { ...or.joints(), up: o.up } : null, undefined, w.men.find((x) => x.side !== m.side && Math.hypot(x.x - m.x, x.y - m.y) < 2 * m.tall) ?? null);
     // (Turned so that the dive goes the way he flies, or so that the two of them fit together.)
     const to = man.faces ?? man.face;
     if (to !== null) r.watch = to;
@@ -5124,7 +5123,7 @@ export class Stage {
       this.ballShadow.scale.set(0.8, 0.8, 1);
     }
 
-    if (sim.free && LOOKS[feelOf(sim)]) this.homes(b.held ?? null, o.wall ?? dt, sim.free.men.find((m) => m.id === b.held), dt);
+    if (sim.free && LOOKS[feelOf(sim)]) this.homes(b.held ?? null, o.wall ?? dt, sim.free.men.find((m) => m.id === b.held), dt, Math.hypot(sim.free.ball?.vx ?? 0, sim.free.ball?.vy ?? 0, sim.free.ball?.vz ?? 0));
     else this.homing = null;
     this.ball.scale.setScalar(PS * 0.98 * size);
     // (Pressed together in his hands for a moment as he takes it: free football.)

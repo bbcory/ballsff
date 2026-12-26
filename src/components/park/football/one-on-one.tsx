@@ -18,8 +18,8 @@ export interface OneHooks {
   /** Where its balls start, in place of the practice's own line; and the ground from there (lib/park/football/one/go.ts, ONE.ground). */
   los: number;
   room: { left: number; right: number; far: number };
-  /** Seconds its balls come sooner (ONE.sooner). */
-  sooner: number;
+  /** Seconds its balls come sooner, by the feel (ONE.sooner). */
+  sooner: (feel: "A" | "B" | "C") => number;
 }
 
 const LIGHT: Record<Light, string> = {
@@ -43,7 +43,7 @@ export function useOne() {
   const hooks = useMemo<OneHooks>(
     () => ({
       los: ONE.ground.los,
-      sooner: ONE.sooner,
+      sooner: (feel) => (feel === "C" ? ONE.sooner.C : ONE.sooner.B),
       room: { left: 0, right: FIELD_W, far: ONE.ground.far },
       next: () => nextBall(at.current.go, at.current.goes),
       ended: (s) => {
