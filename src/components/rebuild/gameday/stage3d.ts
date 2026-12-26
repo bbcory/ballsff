@@ -1995,10 +1995,7 @@ export class Rig {
         // (Far round for one that comes over his shoulder; and no quicker than a head turns.)
         _d1.identity().slerp(_d3, Math.min(1, 1 / Math.max(a, 0.01)) * w * eyes);
         q.parent!.getWorldQuaternion(_d2);
-        // (A ball that goes by behind him changes from the one shoulder to the other: his head goes round to it at the speed of a neck.)
-        const g = this.gaze[b === BI.neck ? 0 : 1];
-        g.rotateTowards(_d3.copy(_d2).invert().multiply(_d1).multiply(_d2), 6 * dt);
-        q.quaternion.premultiply(g);
+        q.quaternion.premultiply(_d3.copy(_d2).invert().multiply(_d1).multiply(_d2));
         q.updateWorldMatrix(false, true);
       }
     }

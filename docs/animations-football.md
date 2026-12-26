@@ -244,4 +244,6 @@ press (`frameAt`), never at more than twice its speed: pressed later than 0.13 s
 - **Played by `PairMan`** (air-pair.ts), one for each man of free football, asked by air-men.ts before anything else. It keeps a drawing on the contact's clock: never back, never more
   than one frame a picture, the same end = the same move, and never one that shows another end than he has (`GOT`). A corner who is done plays his to its end (`away`).
   The two are turned the way the pair is drawn (`face`).
-- Measured on 400 balls with Checking's meters: the corner's leaps 97 before, 8 to 13 now. Picture and result disagree 14 to 16 times, 4 before: not good enough yet.
+- **The ball decided** (`man.yields`): the corner is off the man at once, `twLetGo` or `twMissed` by turns, from the waist up while the game takes him aside. They are apart about
+  0.3 to 0.4 seconds after they land.
+- Measured on 400 balls (Dec 26, with the ten dives in): the corner's leaps 86 without this part, 39 with it, none of them in these moves; picture and result disagree 13 and 10 times.

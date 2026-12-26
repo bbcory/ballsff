@@ -32,6 +32,13 @@ describe("two men up for one ball, as they are played", () => {
     for (let t = 1; t < 1.3; t += 1 / 60) expect(a.step(r, wr, null, t)).toBe(false);
     expect(r.did).toEqual([]);
   });
+  it("the ball decided, a corner on his feet lets the man go once, to the side he is on, and never in the air", () => {
+    const wr = { id: "wr", side: "o", tall: T, x: 0.5, y: 0 } as unknown as Man, cb = { id: "cb", side: "d", tall: T, x: 0, y: 0, vx: 2, vy: 0, dir: 0, stick: [1, 0], down: 0, leap: {}, contact: null, yields: true } as unknown as Man, a = new PairMan(), r = rig();
+    a.step(r, cb, wr, 1);
+    expect(r.did).toEqual([]);
+    for (let t = 1.1; t < 1.6; t += 1 / 60) a.step(r, { ...cb, leap: null } as Man, wr, t);
+    expect(r.did).toEqual(["twLetGo"]);
+  });
   it("lets go when something else has him, and when he wants on after his landing", () => {
     const cb = man("cb", "d", 0, "wr", "knocked", 1), a = new PairMan(), r = rig();
     a.step(r, cb, null, 1.02);
