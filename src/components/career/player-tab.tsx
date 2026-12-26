@@ -80,6 +80,8 @@ export function PlayerTab({ kit, save, set, colors }: TabProps) {
         {row("look", "Look and gear", "Hair, build, tattoos, what you wear")}
         {canTool && row("retool", "Re-tool your build", "Once a year, before the first game", true)}
       </ul>
+      {/* (Only where the new builder is the one he'd get.) */}
+      {arcade && !p.open && <p className="mt-3 px-1 text-[13px] leading-snug text-muted-foreground">Made in the earlier builder, so he plays the way he always has{p.pie ? ", with one takeover" : ""}. Players you make now have two.</p>}
       <Wear v={p.wear} />
       {open === "skills" && <Skills kit={kit} p={p} put={put} onBack={() => setOpen(null)} />}
       {open === "pie" && p.pie && (

@@ -14,6 +14,7 @@ import { CareerGame } from "@/lib/career/nba/engine/game";
 import { toGame } from "@/lib/career/nba/engine/player";
 import { TABLES } from "@/lib/career/nba/engine/tables";
 import { Thumb } from "@/lib/career/nba/engine/thumb";
+import { cueFor } from "@/lib/rebuild/nba/play/arcade";
 import { CT, rimDist } from "@/lib/rebuild/nba/play/court";
 import { rolesOf, scratch, spendFor } from "@/lib/career/open";
 import { autoStep } from "@/lib/career/nfl/engine/auto";
@@ -26,14 +27,22 @@ const look: any = { skin: "#7a4f35", hair: { style: "twists", color: "#17120f" }
 const man = (r: Ratings): CareerPlayer => ({ id: "me-1", first: "A", last: "B", num: "1", town: "", origin: "", sport: nba ? "nba" : "nfl", open: true, pos: pos as any, age: 26, body: mid, ceil: { ...r, ...(nba ? { [FEEL]: 86 } : {}) }, now: { ...r, ...(nba ? { [FEEL]: 86 } : {}) }, part: {}, points: 0, breaks: 0, look, gear: {}, badges: {}, loadouts: [[], []], loadout: 0, anims: {}, persona: { me: 0, loud: 0, brand: 0 }, wear: 0 });
 const AROUND: Ratings = t.start(spendFor(t, scratch(t, mid), rolesOf(t)[0]!), 23);
 /** What the thumb is after with the ball: to the rim, a short stop, a man on his back. Everything else as the scripted thumb does it. */
-const AIM: Record<string, "rim" | "short" | "post"> = { lay: "rim", dnk: "rim", str: "rim", vrt: "rim", swb: "rim", acc: "rim", cls: "short", pst: "post" };
+const AIM: Record<string, "rim" | "short" | "post" | "hands"> = { stl: "hands", blk: "hands", lay: "rim", dnk: "rim", str: "rim", vrt: "rim", swb: "rim", acc: "rim", cls: "short", pst: "post" };
 class Purpose {
   private th: Thumb;
   private last = 0;
-  constructor(private h: any, rng: ReturnType<typeof makeRng>, private aim: "rim" | "short" | "post" | undefined) { this.th = new Thumb(h, rng, SKILL); }
+  private saw = "";
+  constructor(private h: any, private rng: ReturnType<typeof makeRng>, private aim: "rim" | "short" | "post" | "hands" | undefined) { this.th = new Thumb(h, rng, SKILL); }
   press() {
     const s = this.h, me = s.me(), has = me && s.ball.state === "held" && s.ball.holder === me.i;
-    if (!this.aim || !has || me.shot || s.phase !== "live" || me.side !== 0 || me.act !== "idle") return this.th.press();
+    if (this.aim === "hands" && me && me.side === 1 && s.phase === "live") {
+      // Like a thumb that watches the two buttons: on gold it answers, once, most of the time.
+      const c = cueFor(s, me);
+      s.stick(s.career.team, 0, 0);
+      if (c.act && (c.act === "steal" ? c.steal : c.big) === 2 && this.saw !== c.id) { this.saw = c.id; if (this.rng.next() < SKILL) c.act === "steal" ? s.steal(s.career.team) : s.contest(s.career.team); }
+      return;
+    }
+    if (!this.aim || this.aim === "hands" || !has || me.shot || s.phase !== "live" || me.side !== 0 || me.act !== "idle") return this.th.press();
     if (s.n - this.last < 4) return;
     this.last = s.n;
     const team = s.career.team, rim = rimDist(me.x, me.y) || 1, [ux, uy] = [(CT.rimX - me.x) / rim, (CT.rimY - me.y) / rim], v = Math.hypot(me.vx, me.vy), d = s.ents[me.man], open = s.openness(me), read = s.peek(me);
