@@ -180,6 +180,10 @@ describe("basketball", () => {
     expect(one(5, "arena", 0, { mv: 5, mk: 1 }).id).toBe("woodCross");
     expect(one(18, "arena", 0).vol).toBeGreaterThan(one(18, "arena", 3).vol * 1.4);
   });
+  it("a man put down is heard on the boards, one who only gets spun round isn't", () => {
+    expect(hear({ k: "down", e: 5, by: 0, how: "flat", dx: 0, dy: 1, T: 60 })).toContain("fallWood");
+    expect(hear({ k: "down", e: 5, by: 0, how: "spun", dx: 0, dy: 1, T: 60 })).not.toContain("fallWood");
+  });
   it("a free throw is heard once, even when two words come for it", () => {
     const ear = new HoopEar("arena", dice(2));
     ear.events(sim(), [
