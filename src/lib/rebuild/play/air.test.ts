@@ -1,0 +1,74 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { makeRng } from "@/lib/games/rng";
+import { autoDepth, lineupFrom } from "../depth";
+import type { RebuildPack } from "../pack";
+import { newSave, rosterOf } from "../season";
+import { feetAt, leap, LEAP, newAir, newMan, stepAir, throwBall, type Body } from "./air";
+import { AirPractice, ORDER } from "./air-practice";
+import { ALL_PLAYS } from "./design";
+
+const body = (id: string, side: "o" | "d", x = 20, y = 0, v = 80): Body => ({ id, side, tall: 3, x, y, spd: v, acc: v, agi: v, spring: v, hands: v, hold: v });
+/** A ball coming down on a man who stands under it, met over his head; he presses this long before. */
+const drop = (press: number | null, men = [newMan(body("a", "o"))], foePress: number | null = null) => {
+  const w = newAir(men);
+  throwBall(w, { x: 20, y: -20, z: 3 }, { x: 20, y: 0.3, z: 4.3 }, 1.6);
+  for (let i = 0; i < 200 && !w.held && !w.dead; i++) {
+    const left = 1.6 - w.t;
+    if (press !== null && left <= press) leap(w, men[0]!, "jump");
+    if (foePress !== null && men[1] && left <= foePress) leap(w, men[1], "jump");
+    stepAir(w);
+  }
+  return w;
+};
+
+describe("free football: the ball in the air", () => {
+  it("a jump runs by one clock, and ratings only change how high it goes", () => {
+    const high = [60, 97].map((v) => {
+      const m = newMan(body("a", "o", 20, 0, v)), w = newAir([m]);
+      leap(w, m, "jump");
+      let top = 0, at = 0;
+      while (m.leap) (stepAir(w), m.up > top && ([top, at] = [m.up, w.t]));
+      expect(at).toBeCloseTo(LEAP.jump.peak, 1);
+      expect(w.t).toBeCloseTo(LEAP.jump.len, 1);
+      return top;
+    });
+    expect(high[1]).toBeGreaterThan(high[0]! + 0.3);
+    expect(feetAt({ kind: "jump", at: 0, speed: 0, top: 1, len: 0.75, meets: null }, 0.05)).toBe(0);
+  });
+  it("in time it snaps in; too early, too late or not at all it doesn't", () => {
+    expect(drop(0.35).held).toBe("a");
+    expect(drop(0.9).held).toBeNull();
+    expect(drop(0).held).toBeNull();
+    expect(drop(null).held).toBeNull();
+  });
+  it("two men up for it: the better timed one has it, on either side", () => {
+    const two = () => [newMan(body("a", "o", 20, 0)), newMan(body("b", "d", 20.8, 0.2))];
+    expect(drop(0.35, two(), 0.02).held).toBe("a");
+    expect(drop(0.02, two(), 0.36).held).toBe("b");
+  });
+  it("his legs are his: any way at any time, and he is at speed in under a second", () => {
+    const m = newMan(body("a", "o")), w = newAir([m]);
+    for (const [x, y] of [[0, 1], [1, 0], [0, -1], [-1, 0]] as const) {
+      m.stick = [x, y];
+      for (let i = 0; i < 60; i++) stepAir(w);
+      expect(Math.hypot(m.vx - x * m.top, m.vy - y * m.top)).toBeLessThan(0.2);
+    }
+  });
+  it("the same presses give the same ball, and every throw comes to an end", () => {
+    const save = newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")) as RebuildPack, 6, 0, 3), L = [6, 20].map((t) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t)));
+    const play = ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!;
+    for (const mode of ["alone", "covered", "corner"] as const)
+      ORDER.forEach((kind, n) => {
+        const go = () => {
+          const s = new AirPractice({ off: L[0]!, def: L[1]!, play, los: 25, rng: makeRng(n + 1) }, mode, kind, n % 2 ? 1 : -1);
+          s.snap();
+          for (let i = 0; i < 600 && !s.end; i++) (s.run(0, mode === "corner" ? -0.5 : 1), i === 150 && s.press("jump"), s.step());
+          return JSON.stringify([s.end, s.t, s.free.events]);
+        };
+        const one = go();
+        expect(JSON.parse(one)[0], `${mode} ${kind}`).not.toBeNull();
+        expect(go()).toBe(one);
+      });
+  });
+});

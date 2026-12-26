@@ -2,6 +2,7 @@
 // (served by scripts/park/vite.lot.config.ts). Never shipped.
 //   two=1&seat=0 (or 1): two people, as Park online's link would hand the game to this screen: the door is made and stepped here, outside
 //   the screen, and every choice and press goes through `drive`. The other seat's person is "there" and presses nothing.
+//   practice=1: catch practice instead of a game.
 //   frames=1: a stand-in for the browser's frame clock, for a pane that is not on screen (looking only).
 import "@/styles.css";
 import { createRoot } from "react-dom/client";
@@ -36,7 +37,7 @@ if (q.get("two")) {
 function Page() {
   return (
     <div className="rebuild gmd">
-      <LotFootball team={q.get("team") ?? "night"} seed={Number(q.get("seed") ?? 1)} rules={rules} me={me} drive={drive} onLeave={() => location.reload()} />
+      <LotFootball team={q.get("team") ?? "night"} seed={Number(q.get("seed") ?? 1)} rules={rules} me={me} drive={drive} practice={!!q.get("practice")} onLeave={() => location.reload()} />
     </div>
   );
 }

@@ -20,6 +20,10 @@ import { heroLook } from "@/lib/career/hero-look";
 import { setParkField } from "@/lib/park/field";
 import { ENGINE_PRESSES, LOT_CLOCK, LOT_PRESSES, LotDoor } from "@/lib/park/football/lot/door";
 import type { LotCall, LotDown } from "@/lib/park/football/lot/game";
+import { LotGame } from "@/lib/park/football/lot/game";
+import { footballLineup } from "@/lib/park/football/brain/men";
+import { lineupOf } from "@/lib/park/football/down";
+import { AirPracticeScreen } from "@/components/rebuild/gameday/air-practice";
 import { countLot, nextLotTeam, phone } from "@/lib/park/football/lot/kept";
 import type { ParkPlay } from "@/lib/park/football/plays";
 import { TRY, type FootRules } from "@/lib/park/football/rules";
@@ -56,6 +60,25 @@ export interface LotDrive {
   tryFor(n: 1 | 2): void;
   press(what: string, ...args: (number | string | undefined)[]): void;
   stick(x: number, y: number): void;
+  /** The friend across the field, as the scoreboard names him (up to 12 letters); without it, THEM. */
+  them?: string | undefined;
+}
+/**
+ * The camera of free football: behind him, wide enough to run, and never swinging by itself while he runs. When a ball is up it rises and
+ * tilts so that the ball and he are both in the picture the whole flight, and comes back down as the ball reaches him.
+ */
+export function freeCam(s: PlaySim, id: string, theirs: boolean, hold = false): Partial<CamWant> | undefined {
+  // (The engine's one-on-one, where it is on, has its own camera.)
+  if (s.oo) return undefined;
+  const me = s.byId.get(id);
+  if (!me || (s.ball.held === me.id && !hold)) return undefined;
+  const a = s.phase === "air" ? s.ball.air : null;
+  if (!a) return { orbit: 0, fx: me.x, fy: me.y, back: FREE.back, height: FREE.height, ahead: FREE.ahead, pan: 1, lift: 0, speed: FREE.speed };
+  const [bx, by] = [s.ball.x, s.ball.y];
+  const far = Math.min(FREE.most, Math.hypot(bx - me.x, by - me.y));
+  // Behind whichever of the two is nearer the camera, looking at the ground half way between them.
+  const fy = theirs ? Math.max(me.y, by) : Math.min(me.y, by);
+  return { orbit: 0, fx: (me.x + bx) / 2, fy, back: FREE.back + far * FREE.out, height: FREE.height + far * FREE.up + s.ball.z * FREE.z, ahead: FREE.ahead * 0.5 + far * 0.5, pan: 1, lift: 0, speed: FREE.fast };
 }
 const STICKS: ReadonlySet<string> = new Set(["moveQb", "moveMe", "moveDef", "steerDir"]);
 /** How many frames the same stick is not sent again. */
@@ -98,7 +121,7 @@ function front(sim: PlaySim, drive: LotDrive): PlaySim {
   return made;
 }
 
-export function LotFootball({ team, seed, me, onLeave, lite, rules, drive }: { /** The team he starts against. */ team: string; seed: number; /** His own football player; left out, a stand-in. */ me?: LotYou | undefined; /** Out of the game: back to the teams. */ onLeave: () => void; lite?: boolean | undefined; /** Left out: the Lot's own (first to 26). */ rules?: FootRules | undefined; /** The game comes from outside (two phones). Left out: this screen keeps and steps its own. */ drive?: LotDrive | undefined }) {
+export function LotFootball({ team, seed, me, onLeave, lite, rules, drive, practice }: { /** The team he starts against. */ team: string; seed: number; /** His own football player; left out, a stand-in. */ me?: LotYou | undefined; /** Out of the game: back to the teams. */ onLeave: () => void; lite?: boolean | undefined; /** Left out: the Lot's own (first to 26). */ rules?: FootRules | undefined; /** The game comes from outside (two phones). Left out: this screen keeps and steps its own. */ drive?: LotDrive | undefined; /** Catch practice instead of a game: him, a ball machine, then a corner. */ practice?: boolean | undefined }) {
   const [at, setAt] = useState({ team, n: 0 });
   // The football stage asks which field when it makes its arena; with none it builds the stadium.
   useMemo(() => setParkField("lot", !!lite), [lite]);
@@ -122,6 +145,8 @@ export function LotFootball({ team, seed, me, onLeave, lite, rules, drive }: { /
     const late = window.setTimeout(() => on && setField((f) => (f === "wait" ? "late" : f)), 12_000);
     return () => (window.clearTimeout(late), void (on = false));
   }, [dressed]);
+  // (Practice has a screen of its own; this one only makes sure the Lot and his clothes are there first.)
+  if (practice) return dressed ? <Practice seed={seed} me={me} onLeave={onLeave} /> : <p className="absolute inset-0 z-50 flex animate-pulse items-center justify-center bg-background font-display text-3xl" role="status">Loading the field…</p>;
   return (
     <Screen team={US as unknown as Team} leaveNote="This game isn't kept." className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
       {dressed && <Game key={`${at.team}:${at.n}`} team={at.team} seed={seed + at.n * 7919} me={me} rules={rules} drive={drive} onLeave={onLeave} onAgain={() => setAt((a) => ({ ...a, n: a.n + 1 }))} onNext={(id) => setAt((a) => ({ team: id, n: a.n + 1 }))} />}
@@ -140,6 +165,40 @@ export function LotFootball({ team, seed, me, onLeave, lite, rules, drive }: { /
       )}
     </Screen>
   );
+}
+
+/** His best run of catches, kept on the phone. */
+const BEST = "bb.park.catch.best";
+const bestKept = () => {
+  try {
+    return Math.max(0, Number(localStorage.getItem(BEST)) || 0);
+  } catch {
+    return 0;
+  }
+};
+/** Balls alone before the corner comes by himself. */
+const ALONE = 6;
+/**
+ * Catch practice: Football gameplay's ball in the air (rebuild/play/air.ts and its screen: JUMP, DIVE, the tail, the ring) at the Lot, with
+ * him as his own man in his street clothes. One run of balls, his place kept from ball to ball; catches in a row and his best.
+ */
+function Practice({ seed, me, onLeave }: { seed: number; me?: LotYou | undefined; onLeave: () => void }) {
+  const game = useMemo(() => new LotGame("night", seed, me), [seed, me]);
+  useDressed(() => footballOutfits("night", [game.me].map((x) => ({ id: x.id })), myOutfit(), game.me.id), seed);
+  // (His practice wants its receiver third of the five, and a corner of the Lot's on him.)
+  const [off, def] = useMemo(() => {
+    const [thrower, snapper, a, b] = game.mates as [typeof game.me, typeof game.me, typeof game.me, typeof game.me];
+    return [lineupOf([thrower, snapper, game.me, a, b]), footballLineup(game.team, 5)];
+  }, [game]);
+  const them = { name: "Practice", nick: "Practice", ab: "PRA", c: game.team.c, c2: game.team.c2 };
+  const kept = (n: number) => {
+    try {
+      if (n > bestKept()) localStorage.setItem(BEST, String(n));
+    } catch {
+      // (A phone that keeps nothing: the best is this visit's.)
+    }
+  };
+  return <AirPracticeScreen off={off} def={def} kit={kitFor(US, them)} onClose={onLeave} flow={{ alone: ALONE, best: bestKept(), onBest: kept }} />;
 }
 
 function Game({ team, seed, me, rules, drive, onLeave, onAgain, onNext }: { team: string; seed: number; me?: LotYou | undefined; rules?: FootRules | undefined; drive?: LotDrive | undefined; onLeave: () => void; onAgain: () => void; onNext: (team: string) => void }) {
@@ -276,7 +335,7 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
     <div className="pointer-events-none mx-auto mt-1 flex w-fit items-center gap-3 rounded-xl border border-border bg-background/85 px-3 py-1 text-[13px] font-bold tabular-nums">
       <span>YOU {score[0]}</span>
       <span className="text-muted-foreground">
-        {k === 0 ? them.ab : "THEM"} {score[1]}
+        {door.pair ? (drive?.them?.trim().slice(0, 12) || "THEM") : them.ab} {score[1]}
       </span>
       {stage !== "over" && <span className="text-[11px] font-semibold text-muted-foreground">{game.where()}</span>}
       <span ref={lights} className="flex gap-1" aria-hidden>
@@ -370,20 +429,7 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
    * Free football: behind him, wide enough to run, and never swinging by itself while he runs. When a ball is up it rises and tilts so
    * that the ball and he are both in the picture the whole flight, and comes back down as the ball reaches him.
    */
-  const close = (s: PlaySim): Partial<CamWant> | undefined => {
-    if (s.result) return did(s);
-    // (The engine's one-on-one, where it is on, has its own camera.)
-    if (s.oo) return undefined;
-    const me = s.byId.get(mineIs.id);
-    if (!me || s.ball.held === me.id) return undefined;
-    const a = s.phase === "air" ? s.ball.air : null;
-    if (!a) return { orbit: 0, fx: me.x, fy: me.y, back: FREE.back, height: FREE.height, ahead: FREE.ahead, pan: 1, lift: 0, speed: FREE.speed };
-    const [bx, by] = [s.ball.x, s.ball.y];
-    const far = Math.min(FREE.most, Math.hypot(bx - me.x, by - me.y));
-    // Behind whichever of the two is nearer the camera, looking at the ground half way between them.
-    const fy = theirs ? Math.max(me.y, by) : Math.min(me.y, by);
-    return { orbit: 0, fx: (me.x + bx) / 2, fy, back: FREE.back + far * FREE.out, height: FREE.height + far * FREE.up + s.ball.z * FREE.z, ahead: FREE.ahead * 0.5 + far * 0.5, pan: 1, lift: 0, speed: FREE.fast };
-  };
+  const close = (s: PlaySim): Partial<CamWant> | undefined => (s.result ? did(s) : freeCam(s, mineIs.id, theirs));
   const say = stage === "after" && said ? said : null;
   const word = say ? say.text : stage === "play" && hint && task ? task : stage === "call" && !ours ? "Their ball" : stage === "try" && !tries ? "Touchdown for them" : "";
 
