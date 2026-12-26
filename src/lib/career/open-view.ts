@@ -16,7 +16,7 @@ const DOES: Record<string, string> = {
   // football
   tup: "Stays on target with a rusher in his face", ths: "Short throws land where he aims", thm: "Middle throws land where he aims", thd: "Deep throws land where he aims", thp: "Throws further and faster", tor: "Stays on target on the run", awr: "Reads the play sooner",
   vis: "Sees the hole sooner", elu: "Jukes leave more tacklers behind", pow: "Runs through more tacklers", bsc: "Fumbles less", cth: "Catches more when he's open", rte: "Gets more open when he cuts", rel: "Gets off the line past his man", cit: "Catches more with a man on him", yac: "Keeps his speed after the catch",
-  pbk: "Holds pass blocks longer", rbk: "Holds run blocks longer", pur: "Takes better angles to the ball", prf: "Gets around his blocker sooner", prp: "Pushes through his blocker sooner", rsh: "Gets off run blocks sooner", tak: "Misses fewer tackles", zon: "Breaks on throws sooner in zone", man: "Stays closer to his man", bsk: "Turns more chances into interceptions", bli: "Gets home more on a blitz", prs: "Holds his man up at the line",
+  pbk: "Holds pass blocks longer", rbk: "Holds run blocks longer", pur: "Takes better angles to the ball", prf: "Gets around his blocker sooner", prp: "Pushes through his blocker sooner", rsh: "Gets off run blocks sooner", tak: "Misses fewer tackles", zon: "Gets to throws in his area sooner", man: "Stays closer to his man", bsk: "Turns more chances into interceptions", bli: "Reaches the quarterback more when he's sent", prs: "Holds his man up at the line",
 };
 /** The body's own, said per sport. */
 const LEGS: Record<"nba" | "nfl", Record<string, string>> = {
@@ -55,14 +55,14 @@ export function nextMark(marks: Mark[], v: number, max: number): Mark | null {
   return up.find((m) => !Object.keys(m.also).length && m.at <= near.at + 6) ?? near;
 }
 /** One badge's five tiers for the gems on the slider: the one he is nearest to raising. */
-export function gemsOf(t: BuilderTable, kit: Parts, b: Build, k: string): { name: string; tiers: number[] } | null {
+export function gemsOf(t: BuilderTable, kit: Parts, b: Build, k: string): { name: string; note: string; tiers: number[] } | null {
   const v = b.ceil[k] ?? BOTTOM;
   const all = kit.badges.filter((d) => d.kind === "skill" && canHave(d, b) && d.tiers[0]!.need[k] && fits(b.body, d.tiers[0]!.body));
   // Badges this rating is the first need of, before ones it only helps.
   const own = all.filter((d) => Object.keys(d.tiers[0]!.need)[0] === k);
   const wait = (d: BadgeDef) => d.tiers.map((x) => x.need[k]!).find((n) => n > v) ?? 200;
   const d = [...(own.length ? own : all)].sort((x, y) => wait(x) - wait(y))[0];
-  return d ? { name: d.name, tiers: d.tiers.map((x) => x.need[k]!) } : null;
+  return d ? { name: d.name, note: d.note, tiers: d.tiers.map((x) => x.need[k]!) } : null;
 }
 /** What one point buys here, and what it would buy without his pies. */
 export const nextBuy = (t: BuilderTable, b: Build, k: string): { now: number; usual: number } => {

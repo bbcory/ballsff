@@ -161,10 +161,12 @@ The team's own arena that grows, the stage, football's street, beach and rooftop
 from the player's own body once the menu chat's street clothes are joined.
 
 ## The line to clear, and what must face the camera (Dec 25, late)
-`Mood.clear` (spot.ts): while it is true the three-point line is lit gold at both baskets, on every place, and breathes;
+`Mood.clear` (spot.ts): while it is true the three-point line of the basket being played is lit gold, on every place, and breathes;
 false and it is gone in a tenth of a second. The ground does it (`uArc`, added by `layGround`; a place only has to hand
 over `uArc: this.arcU` with its ground's other numbers). The courts are ready; what is missing is the game saying so:
-`court3d.ts` builds the mood in `moodOf` and has to add `clear: <the ball must go out past the arc>` there.
+`court3d.ts` builds the mood in `moodOf` and has to add `clear` there. The Park game chat gave the moment:
+`!!sim.park && !sim.park.clear && !sim.park.check && sim.phase === "live"`, and will add it and take out its own strip
+over the line (`backArc`) in the same commit, so there are never two.
 `Spot.turn` is the camera's turn (park-scene.ts sets it every frame): anything that must read the right way up from
 both baskets turns by it, as the Gym's middle letter does.
 
@@ -189,3 +191,112 @@ both baskets turns by it, as the Gym's middle letter does.
   triangles and picture memory, measured on the same page; people in detail only where the camera is close.
 - **What cost time:** shader words (`patch` is reserved; `35.5.0`), Python writing Windows line ends, a queue that can
   take half an hour (light.sh for lint and one test file), reading a picture before the page said "done".
+
+## Football's fields: three roughs (Dec 25, night)
+`src/components/park/fields/field-scene.ts`, seen on the football bench with a stand-in:
+`bun --bun node_modules/vite/bin/vite.js --config scripts/park/vite.field.config.ts`, then
+`http://127.0.0.1:5334/football/field.html?arcade=1&place=lot&hour=night&w=844&h=390&d=2&tag=lot&shots=pre,open,td`
+(`place=sand&hour=golden`, `place=roof&hour=dusk`; no place = the stadium). Pictures land in
+`BB Players/places/source/shots/field-<shot>-<wide|tall>-<tag>.png`; `window.TRIS` has draws and triangles for each shot
+and `bench.time('pre', 40)` the milliseconds. Wait for the page's title to say "done".
+
+How a rough is made, and why it is only a rough: `fieldArena(Arena, id)` gives back today's arena with everything but
+the field itself put out of sight, the grass repainted through the ground's own numbers (`uGrassA`, `uGrassB`, `uWalk`),
+and the place built round it in feet inside a group a third the size (football's world is yards). So the game on it is
+today's and nothing shared is touched, but it still builds a whole stadium it never shows. A finished field is its own
+arena with the same members (the list is in the carry-over section's source: `Arena` in arcade-stadium.ts and the
+`stadium` it holds), and no stadium behind it.
+
+- **The Lot**: a marked-out car park at night between two rows of lit shops, fences with people on them, cars at the
+  curb, six floodlights, a road on legs across the far end and the town behind. 92 draws, 494k triangles.
+- **The Sand**: a field raked into a beach, the sea down the left, huts on legs and palms down the right, sunshades,
+  a beach crowd on towels. 91 draws, 580k triangles. Wrong in the rough: a dark band of ground round the field (the
+  stadium's own shading of what lies outside the lines) and the field's team paint is too heavy for sand.
+- **The Roof**: turf on top of a tower at dusk, the sun going down behind the far end, the city round it, seats on
+  scaffold. 90 draws, 651k triangles. Wrong in the rough: too few towers show from the game camera.
+
+Limits to stay under (the arcade stadium, same page, 844x390 at 2x, 22 players): **96 draws, 412k triangles, 6.5 ms**
+here. All three roughs are over on triangles, all of it people: a finished field has detailed people only in the row
+nearest the sideline and far fewer of them. Not done in any rough: goalposts, a board, anything answering a touchdown,
+the lighter build, the upright view, the near end behind the camera (the touchdown shot turns round and looks at it).
+
+## The Lot (football, Dec 25 late night): built, on today's game
+`src/components/park/fields/lot.ts`. Built from two numbers, the field's length between the goal lines and its width
+in yards (`FieldSize`), so the shops, cars and ropes stand the same distance from a short Park field as from today's
+hundred yards. It lays its own ground (the arena's is hidden with the stands): blacktop painted on a canvas with the
+weekday parking bays and arrows showing through, oil, tar, puddles in the paint's see-through, the field sprayed over
+it and the two squads' names in the end zones (repainted when the kit changes). Six floodlights make warm pools that
+run together down the middle, dark beyond. People stand in twos to fours at ropes three yards off the sideline and sit
+on the hoods and roofs of the cars nosed in behind; a knot stands behind each end line. Far end: a road on legs and the
+town. Near end (the touchdown shot turns and looks at it): a yard wall with bulbs, a food truck, more lit fronts.
+A board stands right of the middle at the far end, with a twin at the near end for when the camera looks the other way.
+
+Three answers: a touchdown (`td`) flashes every car's headlights and the floods and has the people up; a big hit
+(`sack`, `truck`, `ko:`) jolts the lights; a squad on fire (`fire:`) turns the pools to embers for ten seconds.
+
+Still a wrapper round today's arena (`fieldArena` in field-scene.ts hides the stadium and passes on what the game
+says): it plays today's football untouched, but the stadium is still built behind it. Its own arena is the next step.
+
+Numbers (football bench, 844x390 at 2x, 22 players; the stadium is 96 draws, 412k triangles, 6.5 ms; stepped all the
+way down 71 draws, 294k):
+| Field | Draws | Triangles |
+|---|---|---|
+| 50 by 40 yards (Park) | 97 | 392k |
+| 60 by 36 | 97 | 421k |
+| 100 by 40 (today's game) | 97 | 447k |
+| 50 by 40, lighter build, stepped all the way down | 68 | 156k (3.3 ms) |
+One draw over the stadium at every size and over on triangles at 60 and 100, with 22 players on it. Park football has
+10 to 14, which takes off more than that; it has not been measured with fewer, because today's game has 22.
+
+Not there: the score and the downs on the board (the place is never told them: it shows the place's name and every
+call; it needs a call from the game, as basketball's `setScore`), goalposts (a painted square marks where they go), the
+dust a hit throws up is still the stadium's grass green, and the yard numbers lie on their sides.
+On the bench, edits to this folder are not seen until `http://127.0.0.1:5334/fresh` is opened: its watcher skips
+anything under `places/`.
+
+### The Lot, second pass (Dec 25, late night)
+After the lead's look from the normal camera. Behind both end lines: a wall painted from end to end and washed with
+light, trucks and cars facing the field with their lights on, people on them, and a crowd three deep behind the far
+line (two behind the near one). Shop fronts are pictures now (one sheet: four fronts with neon names and things in the
+windows, and the wall), the field between the goal lines is painted a deep blue in five-yard bands with a gold edge,
+the pools are stronger, the ropes are fuller, the people start at a big hit as well as a touchdown, and what a hit
+throws up is grey with no clods of grass (`FieldPlace.dust`).
+
+The score and the down: `Stage.score(home, away, down, toGo)` in stage3d.ts (the one line added to a shared file, with
+the lead's leave) passes them to a place that has `setScore`; the stadium has none and nothing happens there. The Lot
+puts the score on its board and "2ND & 7" along the top. Nobody calls it yet: the football screens have to.
+
+Numbers at 50 by 40 yards (whole frame, 22 men, as before): 98 draws, 481k triangles; lighter build stepped all the way
+down 69 draws, 178k (stadium 71, 294k). One plain picture without the shadow and finish passes, to compare by the number
+of men: stadium with 22 men 73 draws, 297k; the Lot with 22 men 76, 369k; with 14 men 60 draws, 328k. So with Park's
+5 to 7 a side it is well under on draws and still about 30k triangles over the stadium with all 22. (Measured before
+the last thinning of the second rope row and the near end; not measured again after it.)
+
+### The Lot's fence and its two cars (Dec 26, early)
+Asked for by the lead from the Park football format (shared notes: park-football.md; Cory has not yet said yes to it).
+Both are pieces that can be left out (`FieldPieces`: `fence`, `cars`), and `lotPieces(size)` in lot.ts gives where they
+are in the game's own yards for the rules to read: the fence half a yard outside each sideline from end line to end
+line, four yards high; one car in each half by the fence on opposite sides (2.1 by 5 yards, 1.6 high).
+- The fence is chain link like the Cage's, in small pieces: a big hit rings it from where the ball was, hardest when
+  that was by a sideline. Close to the lens it is not drawn. The people have their fingers in it. With it left out
+  there is a rope on short posts.
+- The cars are drawn only when asked (`cars=1` on the bench): today's men run straight through them.
+Numbers at 50 by 40 yards with fence and cars: whole frame, 22 men, 102 draws, 445k triangles. One plain picture:
+22 men 79 draws, 332k; **14 men 63 draws, 291k** (stadium with 22 men, same way: 73 draws, 297k). Under on both with
+Park's numbers. The back rows behind the end lines were thinned to get there.
+
+### The Lot's own arena (Dec 26)
+`ownArena(id, size, lite, pieces)` in `src/components/park/fields/own-arena.ts` gives a class with the same names and
+calls as `Arena` in arcade-stadium.ts, without building a stadium: only the play art, the rings under the men, sparks,
+dust and paper, the see-through for the man with the ball, the hour's light and finish, and the place. It never loads
+arcade-stadium.ts. It is only for a place that lays its own ground (the Lot today); the Sand and the Roof are still
+roughs on `fieldArena`, which builds the stadium and hides it.
+- Left out: stands, benches, boards, sky, searchlights, weather, goalposts, chain crew and officials (their groups are
+  handed over empty). Two small pieces of arcade-stadium.ts are copied because it does not export them: the finish
+  for an hour and the see-through shader. If those change there, they have to be changed here too.
+- A touchdown's paper comes from both fences where the ball was, not from a spot worked out for a 100-yard field.
+- On the bench: `own=1`. The picture is the same as before; counts are the same within a draw (the stadium was already
+  out of sight). What is saved is building it: making the arena and dressing it took 39 ms against 79 ms on this PC,
+  each measured once as a second build on a warm page, so only a rough guide.
+- Nothing shipped makes one yet: the Park football screen has to ask for it in place of `Arena` (stage3d.ts takes
+  whatever module it is given as "./arcade-stadium"; how a shipped screen hands it over is not built).

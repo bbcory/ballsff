@@ -28,7 +28,7 @@ export class Board {
 
   /** `at` = where each copy hangs: its bottom corners left to right as seen, and how tall it is. */
   constructor(
-    private readonly look: BoardLook,
+    private look: BoardLook,
     at: { a: [number, number, number]; b: [number, number, number]; h: number }[],
     keep: Keep,
     glow = 1,
@@ -85,6 +85,12 @@ export class Board {
     this.t.needsUpdate = true;
   }
 
+  /** The words along its top (a down and distance, say): painted the next time it has nothing louder to show. */
+  set title(text: string) {
+    if (text === this.look.title) return;
+    this.look = { ...this.look, title: text };
+    if (!this.call) this.paint();
+  }
   shout(text: string, mine = true) {
     this.call = { text, mine };
     this.callT = 2.4;

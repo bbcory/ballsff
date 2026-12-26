@@ -2647,6 +2647,8 @@ export class Rig {
   facing: number | null = null;
   /** The park, once it is over: how he walks off (street.ts). */
   walks = "";
+  /** The park: on fire, or about the best there is at it. A shot he blocks goes into the fence, and shows it. */
+  wild = false;
   /** The park's check: whether the ball is in his hands, though the game has it elsewhere. Null when he is in no check. */
   grips: boolean | null = null;
   /** Nothing has him: he can be asked into something. */
@@ -3104,7 +3106,8 @@ export class Rig {
       if (rise.res && !rise.shown && rise.t >= Math.min(rise.hit, RISE.steps - 4) - (rise.knock ? 9 : 0.5)) {
         rise.shown = true;
         const to = riseTo(rise);
-        if (to) ath.play(to.startsWith("k_") ? ready<Move>(to, "nba") : this.pick(to as Pool, id, n), 1, { hold: true, in: 0.06, mirror: this.riseL });
+        if (to === "swatBig" && this.wild) ath.play(ready<Move>("g_fence", "nba"), 1, { hold: true, in: 0.06, mirror: this.riseL });
+        else if (to) ath.play(to.startsWith("k_") ? ready<Move>(to, "nba") : this.pick(to as Pool, id, n), 1, { hold: true, in: 0.06, mirror: this.riseL });
       }
       const [, m1, , m3] = marksOf(ath.playing!);
       ath.seek(riseAt(rise.t, rise.hit, m1, m3, rise.res === "pin") / (infoOf(ath.playing!).n - 1));
@@ -3686,7 +3689,7 @@ export class Rig {
     // (Going behind his back, or into a windmill, an arm really does go that fast: only the way in and out is eased.)
     this.inFinish = whole && s && this.now && !this.rimHold ? this.inFinish + dt : 0;
     ath.soft = !(arcadeMoves() ? this.trick?.clip : OVER.has(this.trick?.clip ?? "")) && this.inFinish < 0.1;
-    ath.turning = !!this.fell || this.inFinish > (this.now?.id.startsWith("l_spin") ? 0 : 0.1);
+    ath.turning = !!this.fell || (ath.playing as string | null) === "g_fence" || this.inFinish > (this.now?.id.startsWith("l_spin") ? 0 : 0.1);
     ath.finish(d, dt, snap);
     this.knee(ath, dt, snap || !s);
     this.shrug(ath, e, cx, dt, snap);
@@ -3989,9 +3992,9 @@ export class Rig {
   private who = "";
   private dropY = 0;
   /** He is put down (arcade: `down`): how, which way he slides on the scene's floor, and for how many steps in all. */
-  fall(how: Falls, x: number, z: number, T: number, n: number) {
+  fall(how: Falls, x: number, z: number, T: number, n: number, only = "") {
     if (!this.ath || !arcadeMoves()) return;
-    const f = startFall(how, this.who, n, T, (x * this.cos - z * this.sin) / (Math.hypot(x, z) || 1), this.fellLast);
+    const f = startFall(how, this.who, n, T, (x * this.cos - z * this.sin) / (Math.hypot(x, z) || 1), this.fellLast, only);
     this.fellLast = f.own;
     this.fell = { ...f, free: how === "braced" || how === "bounced" };
     this.rise = this.lying = null;

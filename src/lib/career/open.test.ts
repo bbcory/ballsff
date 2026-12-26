@@ -4,7 +4,7 @@ import type { Body, BuilderTable, CareerPlayer, Ratings } from "./contract";
 import { TABLES } from "./nba/engine/tables";
 import { tables } from "./nfl/engine/tables";
 import { pieOf } from "./pie";
-import { alwaysOn, BOTTOM, costOf, limitsMoved, openBest, openBody, openLeft, openMax, openOverall, chosen, onePoint, openPie, openRest, tapDown, tapUp, openSet, openStyles, overallFor, pointsLeft, skillsOf, pieFrom, priceOf, rolesOf, scratch, spendFor, takeovers } from "./open";
+import { alwaysOn, BOTTOM, canSpend, costOf, limitsMoved, openBest, openBody, openLeft, openMax, openOverall, chosen, onePoint, openPie, openRest, tapDown, tapUp, openSet, openStyles, overallFor, pointsLeft, skillsOf, pieFrom, priceOf, rolesOf, scratch, spendFor, takeovers } from "./open";
 import { openName } from "./open-names";
 import { fillRest } from "./math";
 import { toGame } from "./nba/engine/player";
@@ -267,5 +267,14 @@ describe("the open builder", () => {
     const p = { id: "me", first: "A", last: "B", num: "1", pos: "SG", age: 20, body: b.body, ceil: b.ceil, now: b.ceil, pie: b.pie, anims: {}, badges: {}, loadouts: [[]], loadout: 0, gear: {}, look: { skin: "#8d5524", face: {}, hair: {}, beard: {}, shape: {}, tattoos: {} } } as never as CareerPlayer;
     expect(toGame({ ...p, open: true }).cx!.feel).toBe(true);
     expect("feel" in toGame(p).cx!).toBe(false);
+  });
+
+  it("at the builder's top nothing asks him to spend what can't be spent", () => {
+    for (const t of ALL) {
+      const x = openStyles(t)[0]!.build;
+      const done = openRest(t, x);
+      expect(canSpend(t, done), t.pos).toBe(false);
+      expect(canSpend(t, scratch(t, mid(t))), t.pos).toBe(true);
+    }
   });
 });
