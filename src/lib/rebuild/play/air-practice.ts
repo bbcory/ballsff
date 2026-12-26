@@ -49,7 +49,7 @@ export interface AirEnd {
 /** Seconds a corner who has lost the ball stumbles back and out of the way. */
 const BEATEN = 0.9;
 /** Seconds the turn at the end of the field takes. */
-export const TURN = 2.7;
+export const TURN = 2.8;
 /** How far round it is: it starts softly, goes at one even speed (never more than 90 degrees a second), and ends softly. Each end takes this share of the time. */
 const SOFT = 1 / 6;
 const swung = (k: number) => {

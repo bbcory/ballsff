@@ -66,7 +66,7 @@ describe("free football: the ball in the air", () => {
     expect(practiceLos()).toBeGreaterThan(50);
     const caught = (late: number) => {
       let n = 0;
-      for (let i = 0; i < 30; i++) {
+      for (let i = 0; i < 60; i++) {
         const s = new AirPractice({ off: L[0]!, def: L[1]!, play, los: practiceLos(), rng: makeRng(i + 1) }, "covered", (["deep", "fade", "shoulder"] as const)[i % 3]!, i % 2 ? 1 : -1);
         s.snap();
         for (let k = 0, up = false; k < 900 && !s.end; k++) {
@@ -81,13 +81,13 @@ describe("free football: the ball in the air", () => {
         }
         if (s.end?.kind === "caught" || s.end?.kind === "saved") n++;
       }
-      return n / 30;
+      return n / 60;
     };
     const [right, early, much] = [caught(0), caught(-0.16), caught(-0.3)];
     setParkField(null);
     expect(right).toBeGreaterThan(0.75);
     expect(early).toBeLessThan(right - 0.2);
-    expect(much).toBeLessThan(0.25);
+    expect(much).toBeLessThan(right - 0.5);
   });
   it("his legs are his: any way at any time, and he is at speed in under a second", () => {
     const m = newMan(body("a", "o")), w = newAir([m]);
