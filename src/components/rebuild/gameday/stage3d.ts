@@ -25,7 +25,7 @@ import { catch2, catchFor, HANDS_AT, SWAT_AT, swatFor, swung, cheer2, COVER_TOP,
 import { type Big, big3, HEAP } from "./big-moments";
 import { blockers, kickOf, kickWait, runKind, runOf, stance3, type RunKind } from "./football-moves3";
 import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM, passOf, pastHim, pocketOf, pumpOf, slideOf, snapOf, stepOf, whiffOf, type Pocket } from "./quarterback";
-import { parkAfter, parkCatch, parkPass } from "./park-moves";
+import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
 import { CLOSE, duelMoves, loads, missOf, OPENED, stanceOf } from "./duel-moves";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
@@ -609,7 +609,7 @@ export class Rig {
     this.grab = null;
     this.fall = 0;
     this.freshBody = true;
-    this.own = this.taking = this.held = this.lock = this.mood = null;
+    this.own = this.taking = this.held = this.lock = this.mood = this.wild = null;
     this.lost = this.risen = this.set = false;
     this.back = null;
     this.lap = this.lapAt = 0;
@@ -797,6 +797,8 @@ export class Rig {
   /** Something to celebrate (or not) once he is on his feet. */
   mood: "td" | "score" | "stop" | "first" | "miss" | null = null;
   moodAt = 0;
+  /** On his way to the fence at the Lot, and what he does there (stage3d.ts `wild`). */
+  wild: { x: number; y: number; face: number; till: number } | null = null;
   /** (Park.) He has already said what there was to say about his catch. */
   bragged = false;
   /** What kind of big moment it is about (big-moments.ts). */
@@ -2167,7 +2169,7 @@ export class Stage {
     void loadHero(2, true).catch(() => undefined);
     void loadHero(1, true).catch(() => undefined);
     packsSoon("nfl");
-    if (parkField()) void want("nfl-park");
+    if (parkField()) void Promise.all([want("nfl-park"), want("nfl-wild")]);
     void loadAthletes("nfl").catch(() => void setTimeout(() => void loadAthletes("nfl").catch(() => undefined), 4000));
     // (No smooth edges asked of the page itself: the picture is drawn off to one side first, where it has its own.)
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, preserveDrawingBuffer: !!(globalThis as { __KEEP?: boolean }).__KEEP, alpha: false, powerPreference: "high-performance" });
@@ -3176,6 +3178,30 @@ export class Stage {
         }
         if (this.over > 1.5 + (m.seed % 97) / 70 + (/^(sack|tkFront2|tkSide3)/.test(r.doing) ? 0.5 : 0)) r.rise(r.doing.startsWith("slide") || m.seed % 5 === 0, e);
         return;
+      }
+      // (At the Lot, once a game at most: on fire, and the fence is right there. Off to it, up it and over. Nothing takes him out of it once he is off the ground.)
+      if (r.doing === "clFence") return;
+      if (r.wild) {
+        const w = r.wild;
+        const off = Math.hypot(w.x - r.spot[0], w.y - r.spot[1]);
+        if (off > FLIP.near && this.over < w.till) return;
+        r.wild = r.back = null;
+        // (Not there in time: then not at all, and he is glad about it as anywhere. There is a next play.)
+        if (off > FLIP.far) return void (this.wild = false);
+        r.mood = null;
+        r.last["td"] = "clFence";
+        r.show("clFence", { in: 0.2, out: 0.3, speed: FLIP.speed, flip: r.ballArm === 0, ground: w, from: FLIP.from });
+        return;
+      }
+      // (Only the person's own man: his touchdowns are looked at long enough for it, lib/park/football/lot/door.ts `mine`.)
+      if (parkField() && !this.wild && e.id === this.you && r.mood === "td" && this.over < FLIP.pick && e.pose !== "down" && !r.lying && this.anims[e.id] === undefined) {
+        const w = parkFence({ x: r.spot[0], y: r.spot[1], speed: Math.hypot(e.vx, e.vy), lit: sim.lit[e.side], tall: r.tall, wide: FIELD_W });
+        if (w) {
+          this.wild = true;
+          r.wild = { ...w, till: this.over + FLIP.there };
+          r.back = { x: w.x, y: w.y, lx: w.x + Math.sin(w.face) * 9, ly: w.y, pace: 7 };
+          return;
+        }
       }
       // Nobody runs along with his arms in a celebration.
       // (A ball he couldn't hold: he shakes his head over it walking.)
@@ -4246,6 +4272,10 @@ export class Stage {
   private down = 0;
   /** What was done about the last big moment, whoever did it. */
   private party: string | undefined;
+  /** (Park.) Somebody has been up the fence in this game. */
+  private wild = false;
+  /** The person's own man. */
+  private you = "";
   /** Who has something to be happy (or not) about when the play is over. */
   private moods(sim: PlaySim, ev: string) {
     const res = sim.result;
@@ -4882,6 +4912,7 @@ export class Stage {
         this.ring(zone[0], zone[1], zone[2] ? 5.2 : 4.2, 0x78c8ff, 0.12, true);
       }
     }
+    if (o.me) this.you = o.me;
     if (o.me && !sim.result) this.careerMarks(sim, o.me, o.clock);
     // The lane he sees (his Vision), as light on the grass.
     const way = o.me && !sim.result && !sim.holeOn && !(sim.gap?.said && sim.t - sim.gap.said.at < 0.5) && arcadeFootball() && this.real ? (sim.lane?.path ?? null) : null;

@@ -455,7 +455,9 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
     const o = { loop: m.loop, down, ...(m.go ? { go: m.go } : {}), ...(m.two && sport === "nfl" ? { two: true } : {}), ...(m.vel ? { vel: m.vel } : {}) };
     for (const man of three) for (const mirror of [false, true]) take(play(man, m.id, { ...o, mirror, look: true }));
     // (Off his feet at the end: he stays there, and nobody cuts a fall short.)
-    if (!down) for (const cut of [0.2, 0.5, 0.8]) {
+    // (Nor clFence, the flip off the Lot's fence, by its own name and no other: it starts in one place only, after a score, and stage3d.ts lets nothing take him out
+    // of it until the next play sets him up afresh. Whoever starts it anywhere else has to take this out again.)
+    if (!down && m.id !== "clFence") for (const cut of [0.2, 0.5, 0.8]) {
       take(play(three[1]!, m.id, { ...o, mirror: false, cut }));
       // (A fall from a dribble move, bk_, is taken back only in its first moments, by a press that was late online; one from a dunk, pf_, never is.
       // Later only a whistle ends it, and then he just gets up.)

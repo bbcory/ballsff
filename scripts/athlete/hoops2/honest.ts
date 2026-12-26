@@ -74,6 +74,10 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
       const c = Object.assign(document.createElement("canvas"), { width: 190, height: 190 }), g = c.getContext("2d")!, H = cv.height; g.drawImage(cv, (cv.width - H) / 2, 0, H, H, 0, 0, 190, 190); g.fillStyle = "#fff"; g.font = "11px sans-serif"; g.fillText(`${n} ${sim.ball.state} ${s.holder >= 0 ? s.on[s.holder] : ""}`, 3, 11); s.pic = c;
     }
     past.push(s); if (past.length > KEEP) past.shift();
+    // (&ball=4/0:3255 : the ball as drawn, from 12 before to 18 after, and how far it is from the middle of the nearer hoop. -> window.balls)
+    for (const w of (q.get("ball") ?? "").split(";")) { const [t, at] = w.split(":"); if (t !== tag || s.n < +at! - 12 || s.n > +at! + 18) continue; const r = court.ctx.rim, z = Math.abs(s.ball.z - r.z) < 40 ? r.z : 94 - r.z; ((window as Any).balls ??= []).push(`${s.n - +at!} ${s.state} y ${s.ball.y.toFixed(2)} off ${Math.hypot(s.ball.x - r.x, s.ball.z - z).toFixed(2)}`); }
+    // (&reach=2/0:14060:5 : what one man's hands are doing in the 24 steps before. -> window.reach)
+    for (const w of (q.get("reach") ?? "").split(";")) { const [t, at, who] = w.split(":"); if (t !== tag || s.n < +at! - 24 || s.n > +at! + 6 || s.n % 2) continue; for (const i of who ? [+who] : s.holder >= 0 ? [s.holder] : [...Array(10).keys()].filter((k) => Math.hypot(s.root[k]!.x - s.ball.x, s.root[k]!.z - s.ball.z) < 4)) { const r = rigs[i] as Any, v = r.root.worldToLocal(s.ball.clone()); ((window as Any).reach ??= []).push(`${w} ${s.n - +at!} man ${i}: ${s.state} on ${s.on[i] || "-"} go ${r.goK.map((x: number) => x.toFixed(2))} seen ${r.seen.distanceTo(s.ball).toFixed(1)} up ${v.y.toFixed(1)} flat ${Math.hypot(v.x, v.z).toFixed(1)} z ${sim.ents[i].z.toFixed(1)} jump ${sim.ents[i].jump} stun ${sim.ents[i].stun} palms ${s.palms[i]!.map((p) => p.distanceTo(s.ball).toFixed(1))} H ${r.H.toFixed(1)}`); } }
     // (&trace=1/0:4731;1/0:5511 : the ball and the hands of whoever has it, step by step, from 16 before to 8 after. -> window.trace)
     for (const w of (q.get("trace") ?? "").split(";")) { const [t, at] = w.split(":"); if (t !== tag || s.holder < 0 || s.n < +at! - 16 || s.n > +at! + 8) continue; const r = rigs[s.holder] as Any, P = s.palms[s.holder]!; ((window as Any).trace ??= []).push(`${w} ${s.n - +at!}: ${s.on[s.holder] || "-"} ${s.thru[s.holder]!.toFixed(2)} hold ${(r.ath.holding() ?? []).map((x: number) => x.toFixed(2))} R ${P[0]!.distanceTo(s.ball).toFixed(2)} L ${P[1]!.distanceTo(s.ball).toFixed(2)} k ${r.ballK.toFixed(2)} gap ${r.ballGap.length().toFixed(2)} w ${r.ballW.map((x: number) => x.toFixed(2))} y ${s.ball.y.toFixed(1)}`); }
 
@@ -101,7 +105,12 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
       }
       // Into a man's hands from too far away.
       if (s.holder >= 0 && was.holder !== s.holder && sim.phase === "live") {
-        const from = Math.min(...was.palms[s.holder]!.map((p) => p.distanceTo(was.ball))); count("taken"); mine_[s.holder] = n; if (from > 1.5) note("his before it is in his hands", n, s.holder, `${from.toFixed(1)} ft, ${was.state}, ${s.on[s.holder]}`);
+        const from = Math.min(...was.palms[s.holder]!.map((p) => p.distanceTo(was.ball))); count("taken"); mine_[s.holder] = n; if (was.state === "loose") {
+          // (window.loose: every loose ball somebody gets. How far his feet and his palms were from it the step before, how high it was and he could reach, and who else was in it.)
+          const b = sim.ball, E = sim.ents[s.holder], up = was.ball.y, P0 = was.root[s.holder]!, flat = Math.hypot(P0.x - was.ball.x, P0.z - was.ball.z), reach = (E.pl.ht / 12) * 1.3 + E.z, near = sim.ents.map((o: Any) => ({ i: o.i, d: Math.hypot(was.root[o.i]!.x - was.ball.x, was.root[o.i]!.z - was.ball.z) })).filter((o: Any) => o.d < 3.6).length;
+          ((window as Any).loose ??= []).push({ at: `${tag}:${n}`, from: +from.toFixed(1), flat: +flat.toFixed(1), up: +up.toFixed(1), reach: +reach.toFixed(1), z: +E.z.toFixed(1), jump: E.jump, near, other: (() => { const l = was.palms.map((ps, o) => ({ o, d: Math.min(...ps.map((q) => q.distanceTo(was.ball))) })).filter((x) => x.o !== s.holder).sort((x, y) => x.d - y.d)[0]!; return `${l.d.toFixed(1)} ${sim.ents[l.o].side === E.side ? "mate" : "other side"}`; })(), on: was.on[s.holder] || "-", ago: [6, 12, 18].map((k) => { const w = snap(n - k); return w ? `${w.state[0]} ${w.ball.y.toFixed(0)}` : ""; }).join(" "), dead: b.dead });
+        }
+        if (from > 1.5) note("his before it is in his hands", n, s.holder, `${from.toFixed(1)} ft, ${was.state}, ${s.on[s.holder]}`);
       }
       // Held, and not in a hand. (Dribbling, it is on its way down or up. So it is as he picks it up into a dunk, and as a catch ends in a dribble.)
       if (s.holder >= 0 && was.holder === s.holder && /^(j_|l_|d_|c_|r_|t_|p_|pass|catch)/.test(s.on[s.holder]!)) { const g = Math.min(...s.palms[s.holder]!.map((p) => p.distanceTo(B))), g0 = Math.min(...was.palms[s.holder]!.map((p) => p.distanceTo(was.ball))); if (rigs[s.holder].ath.holding() && s.thru[s.holder]! > 0.1 && s.thru[s.holder]! < 0.9 && g > 1.1 && g0 <= 1.1 && n > (mine_[s.holder] ?? 0) + 14) note("held, but in no hand", n, s.holder, `${g.toFixed(1)} ft ${s.on[s.holder]}`); }
@@ -205,7 +214,10 @@ const seeds = (q.get("seeds") ?? "1").split(",").map(Number), cap = num("min", 6
 for (const seed of seeds) {
   const kits = [kit(12), kit(7)] as Any, court = new Court3D(cv, kits[0], kits[1]) as Any; court.resize(844, 390);
   let left = cap;
-  const run = async (press: () => void, tick: () => boolean, sim: Any, tag: string) => { const see = watch(court, sim, kits, tag); while (left-- > 0) { press(); const over = tick(); see(); if (over) break; if (left % 240 === 0) { document.title = `${tag} ${Math.round((cap - left) / 60)} s`; await new Promise((r) => setTimeout(r)); } } };
+  const run = async (press: () => void, tick: () => boolean, sim: Any, tag: string) => {
+    // (&old=1: a man on the floor takes no more room than anybody and nobody goes round him, as it was.)
+    if (q.get("old")) { const st = (court.room0 ??= court.room.step.bind(court.room)); court.room.step = (m: Any[], ...a: Any[]) => st(m.map((x) => ({ ...x, down: false })), ...a); }
+    const see = watch(court, sim, kits, tag); while (left-- > 0) { press(); const over = tick(); see(); if (over) break; if (left % 240 === 0) { document.title = `${tag} ${Math.round((cap - left) / 60)} s`; await new Promise((r) => setTimeout(r)); } } };
   if (q.get("mode") === "game") {
     const sim = new HoopSim({ seed, off: [], teams: [ros(12), ros(7)], mode: "game", quarter: 6, human: [true, false], ease: 0.3, arcade: q.has("flow") ? { flow: true, plays: true, stunts: true } : {} } as Any) as Any, t = new WholeThumb(sim, 0, makeRng(seed + 1), "ordinary", "ordinary");
     await run(() => t.press(), () => (sim.step(), sim.phase === "final"), sim, `${seed}`);
