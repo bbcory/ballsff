@@ -486,9 +486,6 @@ export class Court3D {
   private netT = 9;
   private rims: THREE.Group[] = [];
   private rimT = 9;
-  /** Park: the arc, lit while the ball has to be taken back past it. */
-  private backArc: THREE.Group | null = null;
-  private backMat: THREE.MeshBasicMaterial | null = null;
   /** The game keeps the floor in the attacking team's view; the scene doesn't turn, so away-team trips are mirrored. */
   private flip = false;
   private end = 0;
@@ -669,26 +666,6 @@ export class Court3D {
     this.mark.renderOrder = 2;
     this.mark.visible = false;
     this.scene.add(this.mark);
-    // The park: the three-point line itself, lit while the ball has to be taken back past it.
-    {
-      const mat = (this.backMat = new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
-      const a0 = Math.atan2(CORNER_Y - CT.rimY, CT.corner);
-      const g = (this.backArc = new THREE.Group());
-      const arc = new THREE.Mesh(new THREE.RingGeometry(CT.arc - 0.45, CT.arc + 0.45, 72, 1, -(Math.PI - a0), Math.PI - 2 * a0), mat);
-      arc.rotation.x = -Math.PI / 2;
-      arc.position.set(0, 0, CT.rimY);
-      g.add(arc);
-      for (const side of [-1, 1]) {
-        const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.9, CORNER_Y), mat);
-        strip.rotation.x = -Math.PI / 2;
-        strip.position.set(side * CT.corner, 0, CORNER_Y / 2);
-        g.add(strip);
-      }
-      g.position.y = 0.05;
-      g.renderOrder = 2;
-      g.visible = false;
-      this.scene.add(g);
-    }
     const jobMat = (this.jobMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }));
     const jobGeo = new THREE.RingGeometry(0.75, 0.95, 28);
     this.job = new THREE.Mesh(jobGeo, jobMat);
@@ -1985,12 +1962,6 @@ export class Court3D {
 
     // Your player's ring (five on five only, and not while the release cue is on him).
     this.mark.visible = sim.mode === "half" && !!me && !(this.ringOut.visible && cueOn === me);
-    if (this.backArc && this.backMat) {
-      // (It comes up at once and goes out quickly when the ball is past it.)
-      const want = sim.park && !sim.park.clear && !sim.park.check && sim.phase === "live" ? 0.5 + 0.3 * Math.sin(this.clock * 7) : 0;
-      this.backMat.opacity += (want - this.backMat.opacity) * Math.min(1, dt * (want ? 14 : 6));
-      this.backArc.visible = this.backMat.opacity > 0.02;
-    }
     // Your job on defense: a faint ring where the computer would stand.
     this.job.visible = guarding && !!me && Math.hypot(me.tx - me.x, me.ty - me.y) > 2.2;
     if (me && this.job.visible) {
