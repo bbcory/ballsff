@@ -8,6 +8,7 @@ import { useDressed } from "@/components/park/clothes/in-game";
 import { gameOutfits, myOutfit } from "@/components/park/clothes/mine";
 import { RowEnd } from "@/components/park/menu/row-end";
 import { isPaused, usePause } from "@/components/rebuild/gameday/sideways";
+import { COMES } from "@/components/rebuild/nba/gameday/comes-in";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
 import { setParkCourt } from "@/lib/park/court";
@@ -44,10 +45,25 @@ function hisCourt(number: number) {
 
 /** `me`: his player. `you`: which of his career players that is (null = the stand-in). */
 export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; onDone: () => void }) {
+  /**
+   * The next man comes in (comes-in.ts draws it, this holds the clock): `came` is how far into it, 0 to 1; at 1 the game is on. Only for a
+   * game that begins against a new man: `comes` is that game. Any touch or key calls it off, at any moment.
+   */
+  const comes = useRef<OneGame | null>(null);
+  const came = useRef(1);
+  useEffect(() => {
+    const off = () => void (came.current = 1);
+    window.addEventListener("pointerdown", off, true);
+    window.addEventListener("keydown", off, true);
+    return () => (window.removeEventListener("pointerdown", off, true), window.removeEventListener("keydown", off, true));
+  }, []);
   // The game he was in if the phone cut one off, else a new one against the row's next man: written down as begun before it is drawn.
   const [run, setRun] = useState<OneGame>(() => {
     // (Opened from the card where a rematch waits: that one.)
-    const g = (backOne(phone(), newSeed(), you) ?? beginOne(phone(), neverHere() ? hisBall(newSeed()) : newSeed(), you)).game;
+    const kept = keptOne(phone()).game, back = backOne(phone(), newSeed(), you);
+    const g = (back ?? beginOne(phone(), neverHere() ? hisBall(newSeed()) : newSeed(), you)).game;
+    // (A new man comes in. One he was already playing, or plays again, is standing there.)
+    if (!kept && !back) comes.current = g;
     hisCourt(g.number);
     return g;
   });
@@ -69,6 +85,7 @@ export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; 
   const [shown, game] = useMemo<[OnlineGame, ParkGame]>(() => {
     const setup = oneSetup(me, run.number, run.seed);
     const game = run.save ? ParkGame.load(setup, run.save) : new ParkGame(setup);
+    came.current = comes.current === run && !run.save ? 0 : 1;
     const sim = game.sim;
     let score = sim.score[0] + sim.score[1];
     const has = () => game.has(0);
@@ -105,8 +122,14 @@ export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; 
         if (me.side === 1) return { big: "BLOCK", top: "STEAL", low: "", cards: false };
         return { big: game.checking ? "CHECK" : game.cleared ? "SHOOT" : "TAKE IT BACK", top: "", low: "MOVE", cards: false };
       },
-      frame(dt) {
+      nextIn: () => (came.current < 1 ? came.current : null),
+      frame(dt, there) {
         if (isPaused() || hold.current || game.over) return;
+        // (The game waits for him; the clock only runs once the court is there to see him on.)
+        if (came.current < 1) {
+          if (there !== false) came.current = Math.min(1, came.current + Math.min(dt, 0.1) / COMES.secs);
+          return;
+        }
         acc += Math.min(dt, 0.1);
         let k = 0;
         while (acc >= STEP && k++ < 6) {
@@ -132,7 +155,10 @@ export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; 
     ask(false);
     setEnded(null);
     // (The same man again, once a row, if that is on offer: one-kept.ts knows.)
-    setRun((backOne(phone(), newSeed(), you) ?? beginOne(phone(), newSeed(), you)).game);
+    const back = backOne(phone(), newSeed(), you);
+    const g = (back ?? beginOne(phone(), newSeed(), you)).game;
+    comes.current = back ? null : g;
+    setRun(g);
   }, [ask, you]);
   // Leaving in the middle is asked about once; after the end there is nothing to lose.
   const leave = useCallback(() => (game.over ? onDone() : ask(true)), [game, onDone, ask]);
