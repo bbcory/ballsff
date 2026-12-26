@@ -12,11 +12,15 @@ export interface Grabs {
   reach: number;
   /** Steering in the air, yards a second each second. */
   drift: number;
+  /** For a perfect one: the ball so near the middle of him (shares of his height). */
+  spot: number;
 }
 export const GRABS: Readonly<Record<Exclude<Feel, "A">, Grabs>> = {
-  B: { push: 0.2, snap: 0.5, reach: 0.03, drift: 9 },
-  C: { push: 0, snap: 0.33, reach: 0.06, drift: 14 },
+  B: { push: 0.2, snap: 0.5, reach: 0.03, drift: 9, spot: 0.2 },
+  C: { push: 0, snap: 0.33, reach: 0.06, drift: 14, spot: 0.235 },
 };
+/** A perfect one is rare: his press within so many seconds of the best moment, in a jump and in a dive; in a jump the ball has to be right in his hands too (GRABS `spot`). Good: so near. */
+export const TIMED = { perfect: 0.03, good: 0.11 } as const;
 export interface Legs {
   /** Seconds from standing to full speed, and from full speed to standing. Turning right round is both. */
   go: number;
@@ -30,7 +34,7 @@ export interface Legs {
 }
 export const LEGS: Readonly<Record<Exclude<Feel, "A">, Legs>> = {
   B: { go: 0.12, stop: 0.12, face: 0.12, top: 1, sheds: 1.8 },
-  C: { go: 0.05, stop: 0.05, face: 0.06, top: 1.1, sheds: 2 },
+  C: { go: 0.05, stop: 0.045, face: 0.06, top: 1.1, sheds: 2 },
 };
 /** The stick: how far the thumb has to be from its middle for full speed, how far the middle lets it go before it comes along, and where it begins (pixels). */
 export const PAD: Readonly<Record<Feel, { full: number; rim: number; dead: number }>> = {

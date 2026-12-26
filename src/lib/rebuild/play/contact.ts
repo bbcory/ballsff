@@ -182,6 +182,11 @@ export function settle(w: Air, given?: Plan | null) {
       w.hold = { a: m.id, b: o.x.id, from: plan.t - 0.1, until: plan.t + 0.1 };
     }
   }
+  // B and C: taken over him with a perfect jump: he comes down on his back. (Known before the touch, the fall begins in the air.)
+  if (w.feel && w.feel !== "A") {
+    const win = plan?.what === "snap" && plan.clean ? w.men.find((x) => x.id === plan!.who) : null;
+    for (const m of w.men) m.mossed = win?.leap?.kind === "jump" && m.side !== win.side && m.leap?.kind === "jump" && Math.hypot(m.x - win.x, m.y - win.y) < 1.8 && lands(m) > plan!.t ? m.leap.at : null;
+  }
   // Then: how all of it looks when it is carried out, to the landing. That is what the pictures are told.
   const d = copy(w, "replay"), told = traces(w), how = new Map<string, string>();
   while (d.t < until + 0.7 && (d.t < (plan?.t ?? until) + 0.02 || d.men.some((m) => m.leap)) && !(d.dead && !d.men.some((m) => m.leap))) {
@@ -218,7 +223,7 @@ export function settle(w: Air, given?: Plan | null) {
       foe = { id: o.q.id, far: Math.hypot(ahead, right) * m.tall, ahead, right, side: word(ahead, right), hands: !!nq && nq.gap <= snapOf(o.q) && Math.abs(nq.t - x.t) < 0.12, up: o.b.body.up > 0.05, feet: o.b.body.up, press: o.q.leap?.at ?? null, ends: parts[w.men.indexOf(o.q)]?.ends ?? null };
     }
     const by = ends === "robbed" ? taker!.id : ends === "bobbled" ? (mine ? (plan!.other ?? foe?.id ?? null) : plan!.who) : null;
-    const land = how.get(m.id), after: Contact["after"] = !m.leap ? "run" : land === "fall" || m.leap.kind === "dive" ? "down" : land === "stumble" ? "stumble" : "feet";
+    const land = how.get(m.id), after: Contact["after"] = !m.leap ? "run" : m.mossed === m.leap.at ? "down" : land === "fall" || m.leap.kind === "dive" ? "down" : land === "stumble" ? "stumble" : "feet";
     const now = describe(w, m, x, ends, gap, !!plan?.clean && mine, foe, by, after);
     // (The same as it was: the same number, so that the picture keeps its move.)
     m.contact = old && old.ends === now.ends && old.press === now.press && old.hands === now.hands && old.height === now.height && old.side === now.side && old.after === now.after && Math.abs(old.t - now.t) < 0.03 ? { ...now, n: old.n } : now;
