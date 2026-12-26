@@ -30,11 +30,16 @@ export const ROOM = {
   /** No I, O, 0 or 1: nothing that reads two ways when it is said out loud or typed. */
   letters: "ABCDEFGHJKLMNPQRSTUVWXYZ",
   name: 16,
+  outfit: 600,
 };
 
 export interface Member {
   id: string;
   name: string;
+  /** He has said he is ready. (Carried for the menu to show; the first version starts when the leader says so.) */
+  ready?: boolean;
+  /** What he wears, as the text the clothes code gives (park/clothes/wear.ts). Carried as it is, never read here. */
+  outfit?: string;
 }
 /** What everybody plays, as the leader said it. The same on every phone, so every phone builds the same game. */
 export interface Go {
@@ -71,6 +76,7 @@ export function cleanCode(typed: string): string {
 export const roomChannel = (code: string) => `park-room-${code}`;
 
 const text = (v: unknown, most: number): string | null => (typeof v === "string" && v.length > 0 && v.length <= most ? v : null);
+const cleanOutfit = (v: unknown): string | undefined => (typeof v === "string" && v.length > 0 && v.length <= ROOM.outfit ? v : undefined);
 const cleanName = (v: unknown): string => (typeof v === "string" ? v.replace(/[\u0000-\u001f]/g, "").trim().slice(0, ROOM.name) : "") || "Player";
 
 export interface RoomOptions {
@@ -109,7 +115,8 @@ export class ParkRoom {
 
   constructor(o: RoomOptions) {
     this.code = o.code;
-    this.me = { id: o.me.id, name: cleanName(o.me.name) };
+    const outfit = cleanOutfit(o.me.outfit);
+    this.me = { id: o.me.id, name: cleanName(o.me.name), ready: false, ...(outfit ? { outfit } : {}) };
     this.leader = o.make;
     this.wire = o.wire;
     this.foe = o.foe;
@@ -164,7 +171,15 @@ export class ParkRoom {
     if (now - this.said < ROOM.beat) return;
     this.said = now;
     if (this.leader) this.wire.send(this.channel, { y: "R", id: this.me.id, n: this.me.name, v: this.v, m: this.members, f: this.foe, ...(this.go ? { go: this.go } : {}) });
-    else this.wire.send(this.channel, { y: "H", id: this.me.id, n: this.me.name });
+    else this.wire.send(this.channel, { y: "H", id: this.me.id, n: this.me.name, r: this.me.ready ? 1 : 0, ...(this.me.outfit ? { o: this.me.outfit } : {}) });
+  }
+
+  /** This phone's person says he is ready (or not). */
+  ready(on: boolean) {
+    if (this.me.ready === on) return;
+    this.me.ready = on;
+    if (this.leader) this.changed();
+    else this.said = -1e9;
   }
 
   /** The leader picks the computer team. */
@@ -227,12 +242,24 @@ export class ParkRoom {
     if (m["y"] === "H") {
       if (!this.leader || this.at !== "in") return;
       this.heard.set(id, this.now);
-      if (this.members.some((x) => x.id === id) || this.go || this.members.length >= ROOM.seats) {
-        // Somebody the list has no room for still gets an answer at once, so his phone can tell him why.
-        if (!this.members.some((x) => x.id === id)) this.said = Math.min(this.said, this.now - ROOM.beat + 250);
+      const ready = m["r"] === 1;
+      const outfit = cleanOutfit(m["o"]);
+      const has = this.members.find((x) => x.id === id);
+      if (has) {
+        if (has.ready !== ready || has.outfit !== outfit) {
+          has.ready = ready;
+          if (outfit) has.outfit = outfit;
+          else delete has.outfit;
+          this.changed();
+        }
         return;
       }
-      this.members.push({ id, name: cleanName(m["n"]) });
+      if (this.go || this.members.length >= ROOM.seats) {
+        // Somebody the list has no room for still gets an answer at once, so his phone can tell him why.
+        this.said = Math.min(this.said, this.now - ROOM.beat + 250);
+        return;
+      }
+      this.members.push({ id, name: cleanName(m["n"]), ready, ...(outfit ? { outfit } : {}) });
       this.changed();
       return;
     }
@@ -250,7 +277,9 @@ export class ParkRoom {
     for (const x of list) {
       const mid = text((x as Record<string, unknown> | null)?.["id"], 40);
       if (!mid || members.some((y) => y.id === mid)) return;
-      members.push({ id: mid, name: cleanName((x as Record<string, unknown>)["n"] ?? (x as Record<string, unknown>)["name"]) });
+      const r = x as Record<string, unknown>;
+      const outfit = cleanOutfit(r["outfit"]);
+      members.push({ id: mid, name: cleanName(r["name"]), ready: r["ready"] === true, ...(outfit ? { outfit } : {}) });
     }
     const v = m["v"];
     if (members[0]!.id !== id || typeof v !== "number" || !Number.isInteger(v)) return;

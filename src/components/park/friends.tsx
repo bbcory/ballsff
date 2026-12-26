@@ -5,7 +5,7 @@
  *
  * `makeWire` is how the phones reach each other: the app's realtime service in the app, a stand-in on test pages.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Sheet } from "@/components/gameday/parts";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
@@ -14,106 +14,43 @@ import type { ParkSetup } from "@/lib/park/game/game";
 import { PARK_TEAMS, parkTeam, testSquad } from "@/lib/park/game/teams";
 import { squadKit, type SquadCopy } from "@/lib/park/net/park-kit";
 import { ParkPhone } from "@/lib/park/net/phone";
-import { cleanCode, newCode, ParkRoom, ROOM, type Go, type Member, type RoomState } from "@/lib/park/net/room";
+import { cleanCode, ROOM, type Go, type Member, type RoomState } from "@/lib/park/net/room";
 import type { Wire } from "@/lib/park/net/types";
 import { ParkWords } from "@/lib/park/net/words";
+import { useParkRoom, type ParkRoomView, type ParkWire } from "./use-room";
 import { CALLS, IN, MOVES } from "@/lib/rebuild/nba/play/sim";
 
-export type ParkWire = Wire & { close: () => void };
+export type { ParkWire } from "./use-room";
 
 const US: CourtKit = { c: "#1d4ed8", c2: "#f8fafc", ab: "YOU", city: "Home court", name: "Your squad" };
-const newSeed = () => Math.floor(Math.random() * 1e6);
-const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-
-const BIG = "block min-h-14 w-full rounded-2xl px-5 text-[17px] font-bold";
-const PRIMARY = `${BIG} bg-primary text-primary-foreground disabled:opacity-50`;
-const PLAIN = `${BIG} border border-border bg-surface`;
 
 export function ParkFriends({ onClose, makeWire, name }: { onClose: () => void; makeWire: () => ParkWire; name: string }) {
-  const me = useMemo<Member>(() => ({ id: newId(), name: name.trim() || "Player" }), [name]);
-  const wire = useRef<ParkWire | null>(null);
-  if (!wire.current) wire.current = makeWire();
-  useEffect(
-    () => () => {
-      wire.current?.close();
-      wire.current = null;
-    },
-    [],
-  );
-  const [step, setStep] = useState<"door" | "join" | "room">("door");
+  const room = useParkRoom({ makeWire, name });
+  const [joining, setJoining] = useState(false);
   const [typed, setTyped] = useState("");
-  const [room, setRoom] = useState<ParkRoom | null>(null);
-  const [st, setSt] = useState<RoomState | null>(null);
-  /** The game this phone has already played (so a finished game doesn't start again by itself). */
-  const [played, setPlayed] = useState(-1);
 
-  const open = (code: string, make: boolean) => {
-    const r = new ParkRoom({ wire: wire.current!, code, me, make, foe: PARK_TEAMS[0]!.id });
-    setRoom(r);
-    setSt(r.state());
-    setPlayed(-1);
-    setStep("room");
-  };
-  const leave = () => {
-    room?.close();
-    setRoom(null);
-    setSt(null);
-    setStep("door");
-  };
-  // The room talks once a second; the screen looks at it four times a second.
-  useEffect(() => {
-    if (!room) return;
-    const id = window.setInterval(() => {
-      room.tick(performance.now());
-      const s = room.state();
-      // The code was somebody's already: take another, without a word.
-      if (s.at === "taken") {
-        room.close();
-        open(newCode(), true);
-      } else setSt(s);
-    }, 250);
-    return () => window.clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [room]);
-  useEffect(() => () => room?.close(), [room]);
-
-  if (room && st?.go && st.go.seed !== played && st.go.ids.includes(me.id))
-    return (
-      <FriendsGame
-        key={st.go.seed}
-        code={st.code}
-        go={st.go}
-        me={me}
-        names={st.go.ids.map((id) => st.members.find((m) => m.id === id)?.name ?? "A player")}
-        wire={wire.current!}
-        onDone={() => {
-          setPlayed(st.go!.seed);
-          room.again();
-          setSt(room.state());
-        }}
-      />
-    );
+  if (room.game) return <FriendsGame key={room.game.go.seed} {...room.game} onDone={room.done} />;
 
   return (
     <Sheet title="Park: with friends" onClose={onClose}>
-      {step === "door" && (
+      {room.at === "door" && !joining && (
         <div className="grid gap-3">
           <p className="text-[15px] leading-snug">Up to three of you on one squad against the computer. One of you makes the game and tells the others the code.</p>
-          <button type="button" className={PRIMARY} onClick={() => open(newCode(), true)}>
+          <button type="button" className="rx-cta" onClick={room.make}>
             Make a game
           </button>
-          <button type="button" className={PLAIN} onClick={() => setStep("join")}>
+          <button type="button" className="rx-alt" onClick={() => setJoining(true)}>
             Join with a code
           </button>
         </div>
       )}
 
-      {step === "join" && (
+      {room.at === "door" && joining && (
         <form
           className="grid gap-3"
           onSubmit={(e) => {
             e.preventDefault();
-            if (typed.length === ROOM.codeLength) open(typed, false);
+            if (typed.length === ROOM.codeLength) room.join(typed);
           }}
         >
           <label htmlFor="park-code" className="text-[15px] leading-snug">
@@ -133,16 +70,16 @@ export function ParkFriends({ onClose, makeWire, name }: { onClose: () => void; 
             className="min-h-16 w-full rounded-2xl border border-border bg-surface px-4 text-center font-display text-4xl tracking-[0.35em] placeholder:text-muted-foreground/40"
           />
           <p className="text-[13px] text-muted-foreground">Codes never use the letters I or O.</p>
-          <button type="submit" className={PRIMARY} disabled={typed.length !== ROOM.codeLength}>
+          <button type="submit" className="rx-cta" disabled={typed.length !== ROOM.codeLength}>
             Join
           </button>
-          <button type="button" className={PLAIN} onClick={() => setStep("door")}>
+          <button type="button" className="rx-alt" onClick={() => setJoining(false)}>
             Back
           </button>
         </form>
       )}
 
-      {step === "room" && st && <Room st={st} me={me} onPick={(f) => (room?.pick(f), setSt(room!.state()))} onStart={() => (room?.start(newSeed()), setSt(room!.state()))} onLeave={leave} waited={played >= 0} />}
+      {room.at !== "door" && <Room room={room} />}
     </Sheet>
   );
 }
@@ -153,53 +90,53 @@ const WHY: Partial<Record<RoomState["at"], string>> = {
   started: "That game has already started.",
 };
 
-function Room({ st, me, onPick, onStart, onLeave, waited }: { st: RoomState; me: Member; onPick: (foe: string) => void; onStart: () => void; onLeave: () => void; waited: boolean }) {
-  if (st.at === "looking")
+function Room({ room }: { room: ParkRoomView }) {
+  if (room.at === "looking")
     return (
       <div className="grid gap-3">
         <p className="text-[15px]" role="status">
-          {st.leader ? "Making your game…" : `Looking for game ${st.code}…`}
+          {room.host ? "Making your game…" : `Looking for game ${room.code}…`}
         </p>
-        <button type="button" className={PLAIN} onClick={onLeave}>
+        <button type="button" className="rx-alt" onClick={room.leave}>
           Back
         </button>
       </div>
     );
-  if (st.at !== "in")
+  if (room.at !== "in")
     return (
       <div className="grid gap-3">
         <p className="text-[15px] leading-snug" role="status">
-          {st.at === "gone" ? `${st.by || "The one who made it"} left, so this game is closed.` : WHY[st.at]}
+          {room.at === "gone" ? `${room.by || "The one who made it"} left, so this game is closed.` : WHY[room.at]}
         </p>
-        <button type="button" className={PRIMARY} onClick={onLeave}>
+        <button type="button" className="rx-cta" onClick={room.leave}>
           Back
         </button>
       </div>
     );
-  const foe = parkTeam(st.foe);
-  const seats = Array.from({ length: ROOM.seats }, (_, k) => st.members[k] ?? null);
+  const foe = parkTeam(room.team);
+  const people = room.seats.filter((s) => s.kind === "person").length;
   return (
     <div className="grid gap-4">
       <div className="rounded-2xl border border-border bg-surface p-4 text-center">
-        <p className="text-[13px] text-muted-foreground">{st.leader ? "Tell your friends this code" : "You're in game"}</p>
-        <p className="mt-1 font-display text-5xl leading-none tracking-[0.3em]" aria-label={`Code ${st.code.split("").join(" ")}`}>
-          {st.code}
+        <p className="text-[13px] text-muted-foreground">{room.host ? "Tell your friends this code" : "You're in game"}</p>
+        <p className="mt-1 font-display text-5xl leading-none tracking-[0.3em]" aria-label={`Code ${room.code.split("").join(" ")}`}>
+          {room.code}
         </p>
       </div>
 
       <ul className="grid gap-2" aria-label="Who's in">
-        {seats.map((m, k) => (
-          <li key={k} className="flex min-h-12 items-center justify-between rounded-2xl border border-border bg-surface px-4">
-            <span className={m ? "text-[16px] font-bold" : "text-[15px] text-muted-foreground"}>
-              {m ? m.name : "Computer"}
-              {m?.id === me.id ? " (you)" : ""}
+        {room.seats.map((m, k) => (
+          <li key={k} className="flex min-h-12 items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4">
+            <span className={m.kind === "person" ? "text-[16px] font-bold" : "text-[15px] text-muted-foreground"}>
+              {m.name}
+              {m.you ? " (you)" : ""}
             </span>
-            <span className="text-[13px] text-muted-foreground">{m ? (k === 0 ? "Made the game" : "In") : "Plays this spot if nobody joins"}</span>
+            <span className="text-right text-[13px] text-muted-foreground">{m.kind === "computer" ? "Takes this spot if nobody joins" : m.host ? "Made the game" : "In"}</span>
           </li>
         ))}
       </ul>
 
-      {st.leader ? (
+      {room.host ? (
         <>
           <div>
             <p className="mb-2 text-[13px] font-bold tracking-wide text-muted-foreground">WHO YOU PLAY</p>
@@ -208,9 +145,9 @@ function Room({ st, me, onPick, onStart, onLeave, waited }: { st: RoomState; me:
                 <button
                   key={t.id}
                   type="button"
-                  aria-pressed={t.id === st.foe}
-                  onClick={() => onPick(t.id)}
-                  className={`flex min-h-12 items-center gap-2 rounded-2xl border px-3 text-left text-[14px] font-bold leading-tight ${t.id === st.foe ? "border-primary bg-primary/15" : "border-border bg-surface"}`}
+                  aria-pressed={t.id === room.team}
+                  onClick={() => room.pick(t.id)}
+                  className={`flex min-h-12 items-center gap-2 rounded-2xl border px-3 text-left text-[14px] font-bold leading-tight ${t.id === room.team ? "border-primary bg-primary/15" : "border-border bg-surface"}`}
                 >
                   <span className="inline-block h-3 w-3 shrink-0 rounded-full border border-border" style={{ background: t.c }} aria-hidden />
                   {t.level}. {t.name}
@@ -219,17 +156,17 @@ function Room({ st, me, onPick, onStart, onLeave, waited }: { st: RoomState; me:
             </div>
             <p className="mt-2 text-[14px] leading-snug text-muted-foreground">Beat them: {foe.weakness}</p>
           </div>
-          <button type="button" className={PRIMARY} onClick={onStart}>
-            {waited ? "Run it back" : st.members.length > 1 ? "Start the game" : "Start with the computer"}
+          <button type="button" className="rx-cta" onClick={room.start}>
+            {room.playedOne ? "Run it back" : people > 1 ? "Start the game" : "Start with the computer"}
           </button>
         </>
       ) : (
         <p className="rounded-2xl border border-border bg-surface p-4 text-[15px] leading-snug" role="status">
-          Waiting for {st.by} to start. You play {foe.name}.
+          Waiting for {room.by} to start. You play {foe.name}.
         </p>
       )}
-      <button type="button" className={PLAIN} onClick={onLeave}>
-        {st.leader ? "Close this game" : "Leave"}
+      <button type="button" className="rx-alt" onClick={room.leave}>
+        {room.host ? "Close this game" : "Leave"}
       </button>
     </div>
   );

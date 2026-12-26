@@ -187,6 +187,25 @@ describe("the room before a game", () => {
     expect(b.state().go?.seed).toBe(2);
   });
 
+  it("everybody sees who is ready and what everybody wears", () => {
+    const t = table(75, 0.1);
+    const a = t.open(0, "A", true);
+    t.run(2);
+    const line = t.line;
+    const b = new ParkRoom({ wire: line.wire(1), code: "HOOPS", me: { id: "id1", name: "B", outfit: '{"top":"hoodie"}' }, make: false, foe: "sunday" });
+    t.rooms[1] = b;
+    t.run(3);
+    expect(a.state().members[1]).toEqual({ id: "id1", name: "B", ready: false, outfit: '{"top":"hoodie"}' });
+    b.ready(true);
+    a.ready(true);
+    t.run(3);
+    expect(a.state().members.map((m) => m.ready)).toEqual([true, true]);
+    expect(b.state().members.map((m) => m.ready)).toEqual([true, true]);
+    b.ready(false);
+    t.run(3);
+    expect(a.state().members.map((m) => m.ready)).toEqual([true, false]);
+  });
+
   it("junk on the line changes nothing", () => {
     const t = table(0, 0);
     const a = t.open(0, "A", true);
