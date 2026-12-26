@@ -63,8 +63,10 @@ export const parkAir = (sim: HoopSim, e: Ent) => (sim.arc && sim.n < sim.arc.fir
  * the jump stops it. True = nobody did: it is good. (What a met one is worth is the game's own business, as before.)
  */
 export function parkSlam(sim: HoopSim, e: Ent, by: Ent | null): boolean {
-  if (by) return false;
+  // On fire it is good unless it is sent back: a jump timed right can still block it (the game's own chance), but it never
+  // simply misses. So a wild one ends in a basket or in a block, and nothing in between.
   if (sim.arc && sim.n < sim.arc.fire[e.team]) return true;
+  if (by) return false;
   // Whoever was standing in his way when he took off (he has been run into since, so where he stands now says nothing).
   for (const i of sim.park!.setFor.get(e.i) ?? []) {
     const d = sim.ents[i]!;
@@ -89,7 +91,7 @@ function setBodies(sim: HoopSim, e: Ent): number[] {
 }
 
 /** A man broken down by a team on fire: how fast he leaves (feet a second; he slows as he goes, about ten feet in all) and for how long (steps). */
-export const SLIDE = { speed: 36, steps: 90 } as const;
+export const SLIDE = { speed: 36, steps: 90, beat: 24 } as const;
 
 /** STYLE: what fills the HEAT bar here on top of the arcade game's own plays. Doing something else than last time is what pays. */
 export const STYLE = { fresh: 7, assist: 5, stale: -3 } as const;
@@ -532,7 +534,9 @@ function style(sim: HoopSim) {
       // By a man whose team is on fire: the beaten man slides most of the way across the lane, and is out for a second and a
       // half at the most. (The event says where he really goes and for how long.)
       const d = sim.ents[ev.e];
-      if (who && d && d.down && sim.n < a.fire[who.team]) {
+      // ...or by anybody, when it was the best kind: set up and timed against the way his man was going (the game's own "timed" move).
+      const best = sim.events.slice(Math.max(0, p.read - 6), p.read + 3).some((x) => x.k === "move" && x.e === ev.by && x.timed && x.beat >= SLIDE.beat);
+      if (who && d && d.down && (sim.n < a.fire[who.team] || best)) {
         const v = Math.hypot(d.vx, d.vy) || 1;
         [d.vx, d.vy] = [(d.vx / v) * SLIDE.speed, (d.vy / v) * SLIDE.speed];
         d.down = Math.min(d.down, SLIDE.steps);
