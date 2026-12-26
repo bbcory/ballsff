@@ -242,6 +242,7 @@ for M_ in (acheer, amoves):
 import atackle  # noqa: E402
 
 atackle.fight = fight
+import acore  # noqa: E402  (after that line: it takes the harder physics from there)
 
 
 # ── kicks: a long last step, thrown right back, and the leg up past his face mask. The ball leaves at frame 7 ───────────
@@ -276,6 +277,11 @@ def make(part=0, of=1):
                 jobs[k] = (lambda f=f: [f()], open(M.__file__, encoding="utf8").read())
     for k, f in {**tackle.ALL, **atackle.ALL}.items():
         jobs[k] = (lambda f=f, k=k: atackle.stop(k, tackle.men(*f())), open(tackle.__file__, encoding="utf8").read() + open(atackle.__file__, encoding="utf8").read())
+    # (Mended ones in place of those. Each by what it says itself, and by what they all lean on.)
+    whole = open(acore.__file__, encoding="utf8").read()
+    lean = whole[: whole.index("\n@move")] + "".join(open(M.__file__, encoding="utf8").read() for M in (tackle, atackle))
+    for k, f in acore.ALL.items():
+        jobs[k] = (lambda f=f, k=k: atackle.stop(k, tackle.men(*f())), lean + inspect.getsource(f))
     for k, f in MOVES.items():
         jobs[k] = (lambda f=f: (lambda r: r if isinstance(r, list) else [r])(f()), src + "".join(open(os.path.join(HERE_F, x), encoding="utf8").read() for x in ("act.py", "astand.py", "acheer.py", "stand.py", "amoves.py")))
     out = {}
