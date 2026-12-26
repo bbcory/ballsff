@@ -64,6 +64,8 @@ function wipe() {
 /** Nobody will use it (this isn't open for him): it is forgotten. */
 export const dropInvite = () => void (now(), (taken = true));
 /** The words for somebody whose app doesn't have this yet. */
+/** The same for somebody Gameday itself isn't open to. */
+export const INVITE_SHUT_OUT = "Playing Park with a friend isn't open for you yet.";
 export const INVITE_SHUT = "Playing Park with a friend isn't open for you yet. Everything here is.";
 /** The invitation this visit began with, if nobody has used it yet: for whoever decides which page to open. */
 export const invited = (): { code: string; game: InviteGame } | null => (taken ? null : now());
