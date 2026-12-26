@@ -1253,8 +1253,8 @@ export class Athlete {
     // Feet: where one lands it stays until it leaves the ground.
     const keep = Math.exp(-15 * dt);
     const planted = d.legs < 0.5;
-    // (Only on his feet: going down, on the grass or in a tackle they are the move's.)
-    const steps = this.steps && !this.ground && !this.grounded && P[h + 1]! > 0.34;
+    // (Only on his feet: going down, on the grass or in a tackle they are the move's. In a spin and a juke as well: his steps are what is drawn, and a foot held there would be dragged round.)
+    const steps = this.steps && !this.ground && !this.grounded && P[h + 1]! > 0.34 && !(this.one && this.one.k > 0.5 && /^(spin|juke)/.test(this.one.id));
     for (const s of [0, 1] as const) {
       const l = s ? BI.thighn : BI.thighp;
       const toe = sank ? _a.copy(_toe[s]) : bones[l + 3]!.getWorldPosition(_a);
