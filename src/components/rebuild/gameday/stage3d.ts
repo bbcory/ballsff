@@ -564,6 +564,8 @@ export class Rig {
   watch: number | null = null;
   /** In coverage: he has turned to run. */
   ranOff = false;
+  /** Since when his speed says otherwise. */
+  since = 0;
   /** The game has put him where the ball came down, all at once: how far that is from where he is drawn, so it can be made up in his next steps. */
   settle(e: Ent): [number, number] {
     const d: [number, number] = [this.px + this.lx - e.x, this.py + this.ly - e.y];
@@ -3336,9 +3338,11 @@ export class Stage {
   /** In coverage he keeps his eyes and his chest on the passer (or the ball) and gives ground, until he has to run: then he turns, once. (The game
    *  has him look wherever he drifts, which would spin him about at every shuffle.) */
   private backs(sim: PlaySim, e: Ent, r: Rig) {
-    if (!arcadeFootball() || e.pose !== "cover" || r.taking) return void (r.ranOff = false);
+    if (!arcadeFootball() || e.pose !== "cover" || r.taking) return void ([r.ranOff, r.since] = [false, this.now]);
     const speed = Math.hypot(e.vx, e.vy);
-    r.ranOff = speed > (r.ranOff ? 3.4 : 5);
+    // (Not for a burst of a step or two: more than half of his turns used to be taken back at once.)
+    if (r.ranOff ? speed >= 3 : speed <= 6.5) r.since = this.now;
+    else if (this.now - r.since > (r.ranOff ? 0.3 : 0.2)) [r.ranOff, r.since] = [!r.ranOff, this.now];
     if (r.ranOff) return;
     const to = sim.ball.air ? { x: sim.ball.air.x1, y: sim.ball.air.y1 } : sim.qb;
     if (Math.hypot(to.x - e.x, to.y - e.y) > 1.5) r.watch ??= Math.atan2(to.x - e.x, to.y - e.y);
