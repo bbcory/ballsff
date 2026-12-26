@@ -50,6 +50,12 @@ export const FEEL = {
   gone: 0.4,
   /** His pull on a rebound at each end, on top of what it was. */
   board: 0.6,
+  /**
+   * A jump timed right that sends it back, and a reach timed right that comes away with it: the share of the ordinary odds he has at 90, what
+   * each point is worth, and (blocks) each inch over 6-5. A guard at 90 with a good thumb gets about one and a half blocks and three steals.
+   */
+  swat: [0.3, 0.006, 0.07],
+  pick: [1.03, 0.012],
   tired: { speed: 0.11, jump: 0.16, shot: 0.12, window: 0.8 },
 } as const;
 
@@ -112,6 +118,8 @@ export function hisDefense(sim: HoopSim, e: Ent, r: ShotRead): number {
 export const starts = (sim: HoopSim, e: Ent): number => 1 + over(sim, e, fineOf(e.pl).acc) * FEEL.acc[0];
 export const firstStep = (sim: HoopSim, e: Ent): number => clamp(1 + over(sim, e, fineOf(e.pl).acc) * FEEL.acc[1], 0.4, 1.8);
 export const bursts = (sim: HoopSim, e: Ent): number => (e.burst > 0 ? 1 + over(sim, e, fineOf(e.pl).acc) * FEEL.acc[2] : 1);
+export const swatter = (sim: HoopSim, e: Ent): number => (full(sim, e) ? clamp((FEEL.swat[0] + (e.pl.a.blk - 90) * FEEL.swat[1]) * clamp(1 + (e.pl.ht - 77) * FEEL.swat[2], 0.6, 1.6), 0.05, 0.7) : 1);
+export const picker = (sim: HoopSim, e: Ent): number => (full(sim, e) ? clamp(FEEL.pick[0] + (e.pl.a.stl - 90) * FEEL.pick[1], 0.45, 1.15) : 1);
 export const springs = (sim: HoopSim, e: Ent): number => over(sim, e, fineOf(e.pl).vrt) * FEEL.vrt;
 export const handles = (sim: HoopSim, e: Ent): number => clamp(1 + over(sim, e, fineOf(e.pl).swb) * FEEL.swb, 0.8, 1.12);
 export const zips = (sim: HoopSim, e: Ent): number => over(sim, e, fineOf(e.pl).pac) * FEEL.pac[0];
