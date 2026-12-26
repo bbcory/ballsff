@@ -110,7 +110,8 @@ export class PlayerView {
   /** Football: the body in pads under his own head. */
   private pads: { own: { dispose(): void }[]; undress?: void | (() => void) } | null = null;
 
-  constructor(private canvas: HTMLCanvasElement) {
+  /** `still`: never on the page, one picture at a time (`snap`), this many pixels wide and high. */
+  constructor(private canvas: HTMLCanvasElement, still?: number) {
     const r = (this.r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" }));
     r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     r.toneMapping = THREE.ACESFilmicToneMapping;
@@ -145,9 +146,35 @@ export class PlayerView {
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     this.scene.add(floor);
+    if (still) {
+      r.setPixelRatio(1);
+      r.setSize(still, still, false);
+      this.cam.aspect = 1;
+      this.cam.updateProjectionMatrix();
+      return;
+    }
     this.size();
     this.raf = requestAnimationFrame(this.frame);
   }
+  /** One picture of this man, or nothing when somebody else was asked for meanwhile. */
+  async snap(v: ViewOf, shot: Shot, near = 1): Promise<string | null> {
+    await this.show(v);
+    if (this.dead || !this.rig) return null;
+    this.look(shot);
+    [this.turn, this.at, this.pop, this.midX] = [this.turnTo, [this.to[0], this.to[1] * near], 1, 0];
+    this.to = [...this.at];
+    // (Twice: the first settles his pose and puts his head where the camera looks for it.)
+    for (const dt of [0.2, 0.2]) this.draw(dt);
+    return this.canvas.toDataURL("image/webp", 0.8);
+  }
+  /** What is on it now, to stand in while the next screen gets its own one ready. */
+  keep(): string | null {
+    if (this.dead || !this.rig || !this.ent) return null;
+    this.draw(0);
+    return this.canvas.toDataURL("image/webp", 0.8);
+  }
+  /** He has been drawn at least once. */
+  onDrawn: (() => void) | null = null;
 
   /** Puts this man on (or changes what he wears). Quick calls while a slider moves only draw the last one. */
   async show(v: ViewOf): Promise<void> {
@@ -303,6 +330,12 @@ export class PlayerView {
     const dt = Math.min(0.05, (t - this.last) / 1000 || 0);
     this.last = t;
     if (!this.rig || !this.ent || document.hidden) return;
+    this.draw(dt);
+    this.onDrawn?.();
+    this.onDrawn = null;
+  };
+  private draw(dt: number) {
+    if (!this.rig || !this.ent) return;
     this.clock += dt;
     const k = 1 - Math.exp(-dt * 7);
     this.turn += (this.turnTo - this.turn) * k;
@@ -327,7 +360,7 @@ export class PlayerView {
     this.r.render(this.scene, this.cam);
     this.old?.();
     this.old = null;
-  };
+  }
   /** Local testing: where the camera is. */
   get ready() {
     return !!this.rig;

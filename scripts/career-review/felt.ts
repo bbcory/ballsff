@@ -7,7 +7,7 @@
  */
 import { readFileSync } from "node:fs";
 import { makeRng } from "@/lib/games/rng";
-import type { BuilderTable, CareerPlayer, Ratings } from "@/lib/career/contract";
+import type { Build, BuilderTable, CareerPlayer, Pie, Ratings, Slice } from "@/lib/career/contract";
 import { blankBuild } from "@/lib/career/math";
 import { FEEL } from "@/lib/career/nba/engine/attrs";
 import { CareerGame } from "@/lib/career/nba/engine/game";
@@ -16,7 +16,9 @@ import { TABLES } from "@/lib/career/nba/engine/tables";
 import { Thumb } from "@/lib/career/nba/engine/thumb";
 import { cueFor } from "@/lib/rebuild/nba/play/arcade";
 import { CT, rimDist } from "@/lib/rebuild/nba/play/court";
-import { rolesOf, scratch, spendFor } from "@/lib/career/open";
+import { openOverall, openRest, openSet, openStyles, rolesOf, scratch, spendFor } from "@/lib/career/open";
+import { openName } from "@/lib/career/open-names";
+import { abilitiesOf, pieOf } from "@/lib/career/pie";
 import { autoStep } from "@/lib/career/nfl/engine/auto";
 import { CareerSession } from "@/lib/career/nfl/engine/session";
 import { tables } from "@/lib/career/nfl/engine/tables";
@@ -55,6 +57,8 @@ class Purpose {
     s.stick(team, ux * Math.cos(bend) - uy * Math.sin(bend), ux * Math.sin(bend) + uy * Math.cos(bend));
   }
 }
+/** The two skills a pie has the most of. */
+const chosenTwo = (pie: Pie) => [...t.pies.skill].sort((a, b) => pie.skill[b.k]! - pie.skill[a.k]!).slice(0, 2) as [Slice, Slice];
 /** A tally: [sum, how many]. A rate is sum / many; a count a game has the games as its many. */
 class Tally { m = new Map<string, [number, number]>(); add(k: string, v: number, n = 1) { const x = this.m.get(k) ?? [0, 0]; x[0] += v; x[1] += n; this.m.set(k, x); } }
 const squad = (tag: string, lvl: number): any[] => Array.from({ length: 10 }, (_, k) => { const big = k % 5, v = lvl - (k >= 5 ? 6 : 0); return { id: `${tag}${k}`, n: `${tag} Player${k}`, j: String(k + 10), p: NBA[big], ht: 74 + big * 2.5, wt: 190 + big * 16, a: { ins: v + big * 2, mid: v, tp: v - big * 3, ft: v, hnd: v - big * 4, pas: v - big * 3, orb: v - 12 + big * 5, drb: v - 8 + big * 4, idf: v - 8 + big * 4, pdf: v - big * 2, stl: v, blk: v - 12 + big * 5, ath: v, iq: v }, td: { us: 50, t3: 35, rim: 45, fd: 40 } }; });
@@ -129,6 +133,45 @@ const G8 = "His grade", BALL: Record<string, string[]> = {
   awr: pos === "QB" ? ["Reads the defense right", "Throws caught"] : ["Tackles", "Throws to him he catches", "Passes broken up or picked"], elu: pos === "QB" ? ["Scrambles that work", "Sacks taken a game"] : ["Tacklers left behind", "Tackles he breaks"], spd: ["Top speed on a play"], acc: ["Top speed on a play", "Yards a run", "Cuts he wins"], agi: ["Tacklers left behind", "Cuts he wins", "Top speed on a play"], str: ["Tackles he breaks", "Beats his blocker", "Blocks held on runs", "Tackles"],
 };
 const own = nba ? HOOP : BALL;
+/**
+ * Whole players against each other, the same games and the same thumb.   MODE=twins felt.ts SG 20: the same two pies, other choices inside them.
+ * MODE=role felt.ts SG 20: somebody of the builder from before at his best, and one from the open builder with the same main skill.
+ */
+const MODE = process.env["MODE"];
+if (MODE) {
+  const whole = (b: Build, open: boolean): CareerPlayer => ({ ...man(b.ceil), body: b.body, pie: b.pie, ...(open ? {} : { open: undefined, sig: abilitiesOf(t, b.pie!).main.ability.id }) }) as CareerPlayer;
+  const people: [string, CareerPlayer][] = [];
+  const aims: string[] = [];
+  if (MODE === "hand") {
+    // Every point spent by hand, down two different lists, and each man played the way he was built.
+    const pie = pieOf(t, t.pies.sets.skill.find((x) => Math.max(...x) < 45 && Math.max(...x) > 30)!, t.pies.sets.body.at(-1)!);
+    for (const [tag, aim, list] of [["slasher", "dnk", "dnk,vrt,lay,hnd,swb,spd,acc,pdf,tp"], ["bully", "pst", "pst,str,cls,mid,ft,sta,drb,idf,pac"]] as const) {
+      let x = scratch(t, mid, pie); for (const k of list.split(",")) x = openSet(t, x, k, 97);
+      people.push([`${tag} ${openOverall(t, x.ceil)} ${openName(t, x).name}: ${Object.keys(x.ceil).filter((k) => t.attrName[k]).map((k) => `${k} ${x.ceil[k]}`).join(" ")}`, whole(x, true)]); aims.push(aim);
+      const y = openRest(t, openSet(t, openSet(t, scratch(t, mid, pie), list.split(",")[0]!, 97), list.split(",")[1]!, 97));
+      people.push([`${tag}, two raised and Spend for me ${openOverall(t, y.ceil)} ${openName(t, y).name}: ${Object.keys(y.ceil).filter((k) => t.attrName[k]).map((k) => `${k} ${y.ceil[k]}`).join(" ")}`, whole(y, true)]); aims.push(aim);
+    }
+  } else if (MODE === "twins") {
+    const pie = pieOf(t, t.pies.sets.skill.find((x) => Math.max(...x) < 45 && Math.max(...x) > 30)!, t.pies.sets.body.at(-1)!), [a, b] = chosenTwo(pie), base = scratch(t, mid, pie);
+    for (const [tag, ks] of [["A", [a.attrs[0]!, b.attrs[0]!, t.pies.body[0]!.attrs[0]!]], ["B", [a.attrs.at(-2)!, a.attrs.at(-1)!, b.attrs.at(-1)!, t.pies.body[1]!.attrs[0]!]]] as [string, string[]][]) {
+      let x = base; for (const k of ks) x = openSet(t, x, k, 97); x = openRest(t, x);
+      const best = Object.keys(x.ceil).filter((k) => t.attrName[k]).sort((m, n) => x.ceil[n]! - x.ceil[m]!);
+      people.push([`${tag} ${openOverall(t, x.ceil)} ${openName(t, x).name} (raised ${ks.map((k) => t.attrName[k]).join(", ")}; best ${best.slice(0, 5).map((k) => `${t.attrName[k]} ${x.ceil[k]}`).join(", ")}; least ${best.slice(-4).map((k) => `${t.attrName[k]} ${x.ceil[k]}`).join(", ")})`, whole(x, true)]);
+    }
+    console.log(pos, JSON.stringify(pie));
+  } else for (const st of openStyles(t).slice(0, 3)) {
+    const { open: _, ...pie } = st.build.pie!;
+    const old = t.fill({ ...st.build, pie, ceil: blankBuild(t, st.build.body, pie as never).ceil } as Build);
+    people.push([`before ${Math.round(t.overall(old.ceil))} ${openName(t, st.build).name}`, whole(old, false)], [`open   ${openOverall(t, st.build.ceil)} ${openName(t, st.build).name}`, whole(st.build, true)]);
+  }
+  const seen = people.map(([, p], n) => { const T = Array.from({ length: G }, (_, i) => { const T = new Tally(); (nba ? hoops : football)(p, 1 + i, T, aims[n] ?? ""); return T; }); return T; });
+  for (const [n] of people) console.log(n);
+  for (const m of new Set(seen.flat().flatMap((T) => [...T.m.keys()]))) {
+    const v = seen.map((l) => { const [a, n] = l.reduce(([a, b], T) => { const x = T.m.get(m) ?? [0, 0]; return [a + x[0], b + x[1]] as [number, number]; }, [0, 0] as [number, number]); return n ? a / n : NaN; });
+    console.log(`  ${m.padEnd(34)} ${v.map((x) => x.toFixed(1).padStart(7)).join("")}`);
+  }
+  process.exit(0);
+}
 for (const k of attrs) {
   if (want.length && !want.includes(k)) continue;
   // For every game its own tally, so the spread between games says how sure the change is.

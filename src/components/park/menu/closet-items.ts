@@ -27,12 +27,12 @@ export interface Tab {
   tints: readonly Tint[];
 }
 const bare = (o: Outfit) => o.hat === "none";
-const tee = (o: Outfit) => o.top === "tee";
+const tee = (o: Outfit) => o.top !== "hoodie";
 export const TABS: readonly Tab[] = [
   {
     id: "tops", label: "Tops", part: "top",
     shelves: [
-      { items: [{ label: "T-shirt", put: { top: "tee" } }, { label: "Hoodie", put: { top: "hoodie" } }] },
+      { items: [{ label: "T-shirt", put: { top: "tee" } }, { label: "Tank top", put: { top: "tank" } }, { label: "Hoodie", put: { top: "hoodie" } }] },
       { title: "Pattern", items: [{ label: "Plain", put: { topP: "plain" } }, { label: "Two colors", put: { topP: "block" } }, { label: "Stripes", put: { topP: "stripes" } }, { label: "Slash", put: { topP: "slash" } }, { label: "Patches", put: { topP: "patches" } }] },
       { title: "Number", when: tee, items: [{ label: "Your number", put: { number: true } }, { label: "No number", put: { number: false } }] },
     ],
@@ -40,7 +40,7 @@ export const TABS: readonly Tab[] = [
   },
   {
     id: "pants", label: "Pants", part: "legs",
-    shelves: [{ items: [{ label: "Shorts", put: { low: "shorts" } }, { label: "Joggers", put: { low: "joggers" } }] }],
+    shelves: [{ items: [{ label: "Shorts", put: { low: "shorts" } }, { label: "Joggers", put: { low: "joggers" } }, { label: "Jeans", put: { low: "jeans" } }] }],
     tints: [{ label: "Main", of: "lowA" }, { label: "Stripe", of: "lowB" }],
   },
   {
@@ -54,7 +54,7 @@ export const TABS: readonly Tab[] = [
   {
     id: "shoes", label: "Shoes", part: "feet",
     shelves: [{ items: [{ label: "Classic", put: { shoes: "plain" } }, { label: "Runner", put: { shoes: "runner" } }, { label: "High-top", put: { shoes: "hightop" } }] }],
-    tints: [{ label: "Shoe", of: "shoe" }, { label: "Second", of: "shoeB" }, { label: "Sole", of: "sole" }],
+    tints: [{ label: "Main", of: "shoe" }, { label: "Second", of: "shoeB" }, { label: "Sole", of: "sole" }],
   },
   {
     id: "extras", label: "Extras", part: "head",

@@ -1112,7 +1112,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         {clean && (
           <details className="text-left">
             <summary className="flex h-11 cursor-pointer items-center justify-center text-sm font-semibold">Settings</summary>
-            <HoopSettings prefs={prefs} update={setPrefs} />
+            <HoopSettings prefs={prefs} update={setPrefs} set={!!online?.sim.park} />
           </details>
         )}
         <SaveGame sim={sim} />
@@ -1420,7 +1420,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         {gear && (
           <div className="absolute inset-0 z-30 flex items-center justify-center bg-background/70 p-3" onClick={() => setGear(false)}>
             <div className="max-h-full w-[min(460px,94%)] overflow-y-auto border border-border bg-background p-4" style={{ touchAction: "pan-y" }} onClick={(e) => e.stopPropagation()}>
-              <HoopSettings prefs={prefs} update={setPrefs} />
+              <HoopSettings prefs={prefs} update={setPrefs} set={!!online?.sim.park} />
               <button type="button" onClick={() => setGear(false)} className="mt-4 h-11 w-full bg-primary text-sm font-semibold text-primary-foreground">
                 Done
               </button>
