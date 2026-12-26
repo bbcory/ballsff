@@ -68,8 +68,9 @@ export function YouCard({
   }, [sport, you]);
   const all = [...picks.map((p) => p.slot), null];
   return (
-    <section className={`flex flex-col rounded-2xl border border-border bg-surface p-3.5 ${slim && !open ? "landscape:flex-row landscape:items-center landscape:gap-3 landscape:py-1.5" : ""}`} aria-label="Who you are">
-      <div className="flex min-w-0 flex-1 items-center gap-3">
+    <section className={`flex flex-col rounded-2xl border border-border bg-surface p-3.5 ${slim ? (open ? "landscape:py-2" : "landscape:flex-row landscape:items-center landscape:gap-3 landscape:py-1.5") : ""}`} aria-label="Who you are">
+      {/* (In one row the choice takes his place: under it, it would be past the edge.) */}
+      <div className={`flex min-w-0 flex-1 items-center gap-3 ${slim && open ? "landscape:hidden" : ""}`}>
         <span className={`relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-background font-display text-2xl ${slim ? "landscape:h-12" : ""}`}>
           {man ? (
             <Suspense fallback={man.num}>
@@ -110,7 +111,7 @@ export function YouCard({
         </div>
       )}
       {open && (
-        <div className={`mt-3 grid gap-1.5 ${slim ? "landscape:grid-cols-3" : ""}`} role="radiogroup" aria-label="Who you are">
+        <div className={`mt-3 grid gap-1.5 ${slim ? "landscape:mt-0 landscape:grid-cols-3" : ""}`} role="radiogroup" aria-label="Who you are">
           {all.map((slot) => {
             const p = picks.find((x) => x.slot === slot);
             return (
