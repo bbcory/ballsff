@@ -34,7 +34,9 @@ for (const a of process.argv.slice(2)) {
   await call("Emulation.setDeviceMetricsOverride", { width: w, height: h || 1000, deviceScaleFactor: Number(sc ?? 1), mobile: false });
   await call("Page.navigate", { url: `http://127.0.0.1:${port}/${url}${url.includes("?") ? "&" : "?"}arcade=1` });
   await Bun.sleep(700); let ok = false;
-  broken = false; for (let i = 0; i < 400 && !ok && !broken; i++) { const t = (await call("Runtime.evaluate", { expression: "document.title" }))?.result?.value ?? ""; ok = /^(done|up$)/.test(t); if (t === "up") await Bun.sleep(5000); if (!ok) await Bun.sleep(250); }
+  broken = false; for (let i = 0; i < 400 && !ok && !broken; i++) { const t = (await call("Runtime.evaluate", { expression: "document.title" }))?.result?.value ?? ""; ok = /^(done|up$)/.test(t); if (t === "up") await Bun.sleep(5000);
+    // (A page may ask for pictures on its way, with the title "snap:name", and goes on when it reads "snapped".)
+    if (t.startsWith("snap:")) { writeFileSync(`${out}/${t.slice(5).replace(/[^\w-]/g, "")}.png`, Buffer.from((await call("Page.captureScreenshot", { format: "png" })).data, "base64")); await call("Runtime.evaluate", { expression: "document.title = 'snapped'" }); } if (!ok) await Bun.sleep(t.startsWith("snap") ? 40 : 250); }
   // (0 high = as high as the page is.)
   if (name && !h) await call("Emulation.setDeviceMetricsOverride", { width: w, height: (await call("Runtime.evaluate", { expression: "document.querySelector('#root > div').offsetHeight" })).result.value, deviceScaleFactor: Number(sc ?? 1), mobile: false });
   if (name) { await Bun.sleep(400); writeFileSync(`${out}/${name}.png`, Buffer.from((await call("Page.captureScreenshot", { format: "png" })).data, "base64")); }
