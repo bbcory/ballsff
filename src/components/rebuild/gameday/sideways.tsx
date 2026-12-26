@@ -1,7 +1,7 @@
 /**
  * Jump In — the game is played with the phone turned sideways (Cory, Dec 22, 2026: "sideways is better for
  * gameplay and visuals"). The app itself stays upright, so on an upright screen the whole game screen is drawn
- * turned a quarter turn: you rotate the phone to the left and it reads level. On a screen that is already wide
+ * turned a quarter turn: you rotate the phone to the left and it reads level (or to the right: turn.ts). On a screen that is already wide
  * (a tablet, a desktop, a phone that did rotate) nothing is turned.
  *
  * Anything that reads a touch position must go through localXY, because the browser still reports touches in
@@ -12,7 +12,9 @@ import { createPortal } from "react-dom";
 import { useBlocker } from "@tanstack/react-router";
 
 import type { Team } from "@/lib/rebuild/types";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { teamVars } from "../ui";
+import { flip, followPhone, onTurn, setTurnsAlone, turnedDelta, turnedStyle, turnedXY, turnsAlone, way } from "./turn";
 
 /** True when the screen is taller than wide, so the game is drawn turned. */
 export function isSideways(): boolean {
@@ -29,7 +31,9 @@ export function useSideways(): boolean {
     };
     window.addEventListener("resize", on);
     window.addEventListener("orientationchange", on);
+    const off = onTurn(on);
     return () => {
+      off();
       window.removeEventListener("resize", on);
       window.removeEventListener("orientationchange", on);
     };
@@ -43,12 +47,12 @@ export function useSideways(): boolean {
  */
 export function localXY(clientX: number, clientY: number, r: { left: number; top: number; right: number; width: number; height: number }): [number, number, number, number] {
   if (!isSideways()) return [clientX - r.left, clientY - r.top, r.width, r.height];
-  return [clientY - r.top, r.right - clientX, r.height, r.width];
+  return turnedXY(way(), clientX, clientY, r);
 }
 
 /** A drag on the real screen, turned into the game's directions. */
 export function localDelta(dx: number, dy: number): [number, number] {
-  return isSideways() ? [dy, -dx] : [dx, dy];
+  return isSideways() ? turnedDelta(way(), dx, dy) : [dx, dy];
 }
 
 /** How close to a side of the real screen a touch has to start for iPhone to take it as its own back or forward swipe. */
@@ -150,6 +154,7 @@ export function GameScreen({ className = "", style: own, team, leaveNote, extra,
     setMenu(false);
   };
   const root = useRef<HTMLDivElement>(null);
+  useEffect(followPhone, []);
   useEffect(() => (root.current ? lockEdges(root.current) : undefined), [mounted]);
   useEffect(() => {
     // Nothing behind the game scrolls or bounces while it's up.
@@ -176,20 +181,17 @@ export function GameScreen({ className = "", style: own, team, leaveNote, extra,
   const w = typeof window !== "undefined" ? window.innerWidth : 390;
   const h = typeof window !== "undefined" ? window.innerHeight : 844;
   // Turned a quarter turn about its top-left corner and slid across, so it exactly covers the screen. The notch
-  // ends up on the left and the home bar on the right, so those become the side margins and the bottom has none.
+  // ends up on the left and the home bar on the right (the other way round when flipped), so those become the side
+  // margins and the bottom has none.
+  const to = way();
   const turned = side
     ? ({
         ...style,
-        top: 0,
-        left: 0,
-        width: h,
-        height: w,
-        transformOrigin: "top left",
-        transform: `translateX(${w}px) rotate(90deg)`,
+        ...turnedStyle(to, w, h),
         "--safe-bottom": "0px",
         "--safe-top": "0px",
-        "--side-l": "env(safe-area-inset-top, 0px)",
-        "--side-r": "env(safe-area-inset-bottom, 0px)",
+        "--side-l": `env(safe-area-inset-${to === 1 ? "top" : "bottom"}, 0px)`,
+        "--side-r": `env(safe-area-inset-${to === 1 ? "bottom" : "top"}, 0px)`,
       } as CSSProperties)
     : style;
   const box = (
@@ -214,6 +216,16 @@ export function GameScreen({ className = "", style: own, team, leaveNote, extra,
                 >
                   Leave game
                 </button>
+                {side && arcadeOn() && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" onClick={flip} className="h-12 rounded-xl border border-border bg-surface text-[13px] font-semibold">
+                      Flip screen
+                    </button>
+                    <button type="button" aria-pressed={turnsAlone()} onClick={() => setTurnsAlone(!turnsAlone())} className="h-12 rounded-xl border border-border bg-surface text-[13px] font-semibold">
+                      Auto-flip: {turnsAlone() ? "on" : "off"}
+                    </button>
+                  </div>
+                )}
                 {extra}
                 {leaveNote && <p className="text-[13px] leading-snug text-muted-foreground">{leaveNote}</p>}
               </div>

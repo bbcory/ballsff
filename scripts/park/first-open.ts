@@ -58,7 +58,8 @@ const host = Bun.serve({
     return new Response(small.get(file)!, { headers: { ...head, "Content-Encoding": "gzip" } });
   },
 });
-const SITE = `http://127.0.0.1:${host.port}`;
+// SITE=http://127.0.0.1:5333: a running test server instead of the finished build (to look, not to time).
+const SITE = process.env["SITE"] ?? `http://127.0.0.1:${host.port}`;
 
 // ---------------------------------------------------------------- the browser
 const dbg = 9940 + Math.floor(Math.random() * 50),
@@ -211,6 +212,16 @@ for (const P of [WebGL2RenderingContext.prototype, WebGLRenderingContext.prototy
         (window.__slow ??= []).push((d / 1000).toFixed(1) + " s " + ((src.join("").match(/#define SHADER_NAME (\\S+)/) ?? [])[1] ?? "?") + " (" + Math.round(src.join("").length / 1000) + "k letters" + (/USE_SKINNING/.test(src.join("")) ? ", a man" : "") + ")" + (window.__WHO ? " BY " + (new Error().stack ?? "").split("\\n").slice(2, 9).map((l) => l.trim().replace(/^at /, "").replace(/\\(?http.*\\/assets\\//, "(").slice(0, 60)).join(" < ") : ""));
       }
       // (Every shader as it is handed over, for DUMP: which versions there are and when each one comes.)
+      // (Built off the frame: how long from handing it over until the driver says it is done.)
+      if (k === "linkProgram") (window.__linked ??= new WeakMap()).set(a[0], t);
+      if (k === "getProgramParameter" && a[1] === 0x91b1 && r && window.__linked?.has(a[0])) {
+        const took = t - window.__linked.get(a[0]);
+        window.__linked.delete(a[0]);
+        if (took > 250) {
+          const n = (this.getAttachedShaders(a[0]) ?? []).map((sh) => this.getShaderSource(sh) ?? "").join("");
+          (window.__slow ??= []).push((took / 1000).toFixed(1) + " s off the frame, " + Math.round(n.length / 1000) + "k letters" + (/USE_SKINNING/.test(n) ? ", a man" : ""));
+        }
+      }
       if (k === "linkProgram") {
         const src = (this.getAttachedShaders(a[0]) ?? []).map((sh) => this.getShaderSource(sh) ?? "");
         (window.__progs ??= []).push({ at: Math.round(performance.now()), src });
@@ -306,6 +317,28 @@ console.log(
   ),
 );
 for (const store of (process.env["STORES"] ?? "empty,full").split(",")) {
+  // PAGE="career.html?arcade=1&go=cpu": one screen of another finished build, from its address to its first picture.
+  if (process.env["PAGE"]) {
+    console.log(
+      `== ${store} store, ${MBIT} megabits, ${DELAY} ms, processor ${RATE} times slower: ${process.env["PAGE"]}`,
+    );
+    fresh();
+    await call("Page.navigate", { url: "about:blank" });
+    void call("Page.navigate", { url: `${SITE}/${process.env["PAGE"]}` });
+    // TAP="Kick off": a screen with a button before its game; the wait is counted from the tap.
+    const press = process.env["TAP"];
+    if (press) {
+      const find = `[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === ${JSON.stringify(press)})`;
+      await wait(`${store}-page-before`, `!!${find}`);
+      await Bun.sleep(4000);
+      fresh();
+      await ask(`${find}?.click()`);
+    }
+    await wait(`${store}-page`, `!!window.__drawn && window.__drawn()`);
+    await Bun.sleep(Number(process.env["PLAY"] ?? 2.5) * 1000);
+    await built(`${store}-page-play`, "BUILT AFTER THE FIRST PICTURE");
+    continue;
+  }
   console.log(`== ${store} store, ${MBIT} megabits, ${DELAY} ms, processor ${RATE} times slower`);
   const all: { url: string; bytes: number; kept: boolean; status: number }[] = [];
   fresh();

@@ -24,8 +24,9 @@ import { catch2, catchFor, HANDS_AT, SWAT_AT, swatFor, swung, cheer2, COVER_TOP,
 import { type Big, big3, HEAP } from "./big-moments";
 import { blockers, kickOf, kickWait, runKind, runOf, stance3, type RunKind } from "./football-moves3";
 import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM, passOf, pastHim, pocketOf, pumpOf, slideOf, snapOf, stepOf, whiffOf, type Pocket } from "./quarterback";
+import { parkPass } from "./park-moves";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
-import { has, likeOf, packsSoon, ready } from "@/components/rebuild/athlete/packs";
+import { has, likeOf, packsSoon, ready, want } from "@/components/rebuild/athlete/packs";
 import { LaneLight } from "./lane-light";
 import { giveWay, type Leg, plans, roll, toneOf, waits } from "./after";
 import { footballSkills, type Skills } from "./fit";
@@ -1673,7 +1674,7 @@ export class Rig {
     // A move with the ball has it in the right arm; turned over, in the left. If that isn't the arm it's in, that arm holds on.
     const withBall = !!own && /^(juke|spin|truck|stiff|stagger|hurdle|cue|dive|slide|tk|ko[A-Z]|sack|ct|rbTake|qb|th)/.test(own.id);
     const fling = !!own && own.id.startsWith("th");
-    const giving = own?.id === "qbHand" || own?.id === "qbPitch" || own?.id === "qbSnap" || (!!own && CRADLE.has(own.id));
+    const giving = own?.id === "qbHand" || !!own?.id.startsWith("qbPitch") || own?.id === "qbSnap" || (!!own && CRADLE.has(own.id));
     const holds = !!own && o.hasBall && !giving && !fling && own.id !== "clSpike" && (!withBall || own.flip === (this.ballArm === 1));
     // (Under one of the passer's own moves his pocket pose stays on: as the move lets go of him the ball is still up where it was.)
     const held = (!own || (passer && CRADLE.has(own.id))) && !down ? (passer ? { id: this.aiming && arcadeFootball() ? "pkAim" : this.pocket && arcadeFootball() ? this.pocket.hold : this.seed & 1 ? "pkHold1" : "pkHold2", flip: false } : this.held) : null;
@@ -2151,6 +2152,7 @@ export class Stage {
     void loadHero(2, true).catch(() => undefined);
     void loadHero(1, true).catch(() => undefined);
     packsSoon("nfl");
+    if (parkField()) void want("nfl-park");
     void loadAthletes("nfl").catch(() => void setTimeout(() => void loadAthletes("nfl").catch(() => undefined), 4000));
     // (No smooth edges asked of the page itself: the picture is drawn off to one side first, where it has its own.)
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, preserveDrawingBuffer: !!(globalThis as { __KEEP?: boolean }).__KEEP, alpha: false, powerPreference: "high-performance" });
@@ -3019,6 +3021,8 @@ export class Stage {
     // (Which way round he stood: he stays that way.)
     if (r.held) r.was = r.held;
     r.held = null;
+    // (At the Lot: the short man gets it without his body or his eyes telling anybody.)
+    if (r.doing.startsWith("thPeek") && !sim.result) r.watch = r.doing === "thPeekR" ? -0.3 : 0.3;
     const n = Math.round(sim.o.los * 7) + this.toGo * 131;
     const m = r.about(e);
     const pre = sim.phase === "pre" || sim.phase === "motion";
@@ -3743,7 +3747,8 @@ export class Stage {
       const owned = this.anims[sim.qb.id] ? (this.anims[sim.qb.id]!["throw"] ?? "") : undefined;
       // (His own right is the field's right only when he faces up it.)
       const side = Math.cos(r.heading) < 0 ? -1 : 1;
-      const mine = passOf(m, when(r), r.last["throw"], owned, { kind: ev === "away" ? "away" : ev.slice(6), far, across: sim.qb.vx * side, back: -sim.qb.vy, heat, beside: this.heatOn(sim).beside, way: air ? Math.atan2((air.x1 - air.x0) * side, Math.abs(air.y1 - air.y0)) : 0 });
+      const pass = { kind: ev === "away" ? "away" : ev.slice(6), far, across: sim.qb.vx * side, back: -sim.qb.vy, heat, beside: this.heatOn(sim).beside, way: air ? Math.atan2((air.x1 - air.x0) * side, Math.abs(air.y1 - air.y0)) : 0 };
+      const mine = (parkField() ? parkPass(owned, pass) : null) ?? passOf(m, when(r), r.last["throw"], owned, pass);
       const id = mine ?? (ev === "away" ? "thAway" : throwMove(m, when(r), r.last["throw"], this.anims[sim.qb.id] ? (this.anims[sim.qb.id]!["throw"] ?? "") : undefined, { kind: ev.slice(6), far, across: sim.qb.vx, back: -sim.qb.vy, heat }));
       r.last["throw"] = id;
       if (ev === "away") this.away = 0;
