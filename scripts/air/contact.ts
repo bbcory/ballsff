@@ -25,7 +25,7 @@ for (const [thumb, t] of Object.entries(THUMBS)) for (const level of [0.1, 0.9])
     if (s.end && !done && last) { done = true; c.short.push((last as Contact).gap); if (!["short", "robbed"].includes((last as Contact).ends)) c.wrong++, bad.push(`${s.kind} said ${(last as Contact).ends}, was ${s.end.kind}`); }
   });
   const q = (a: number[]) => [...a].sort((x, y) => x - y), p = (a: number[]) => { const b = q(a); return b.length ? [0, 0.1, 0.5, 1].map((x) => b[Math.min(b.length - 1, Math.floor(x * b.length))]!.toFixed(2)).join(" / ") : "-"; };
-  console.log(`${thumb} ${level}: ${c.balls} balls, WRONG ${c.wrong}, unannounced ${c.noContact} | known before it (least, 10%, half, most) ${p(c.early)} s | off its moment at most ${Math.max(0, ...c.late).toFixed(3)} s | decided anew ${p(c.changes)} | brought ${p(c.brought)} yd | short by ${p(c.short)} | ${Object.keys(kinds).length} kinds | ${JSON.stringify(o.got)}`);
+  console.log(`${thumb} ${level}: ${c.balls} balls, WRONG ${c.wrong}, unannounced ${c.noContact} | known before it (least, 10%, half, most) ${p(c.early)} s | off its moment at most ${Math.max(0, ...c.late).toFixed(3)} s | settled more than once ${c.changes.filter((x) => x > 1).length} of ${c.changes.length} | brought ${p(c.brought)} yd | short by ${p(c.short)} | ${Object.keys(kinds).length} kinds | ${JSON.stringify(o.got)}`);
   for (const b of [...new Set(bad)].slice(0, 6)) console.log("   ", b);
   if (thumb === "first" && level === 0.9) console.log(Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${k}`).join("\n"));
 }

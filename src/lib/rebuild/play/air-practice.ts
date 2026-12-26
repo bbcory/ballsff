@@ -160,8 +160,8 @@ export class AirPractice extends PlaySim {
     [this.kind, this.mode, this.level] = [kind, o.mode ?? this.mode, o.level ?? this.level];
     [this.end, this.endAt, this.bobbled, this.gone, this.n0, this.soon] = [null, -1, false, -1, w.events.length, o.soon ?? null];
     this.past = [];
-    for (const x of [m, ...this.corners]) x.contact = x.steer = x.slide = null;
-    [w.plan, w.stale] = [null, false];
+    for (const x of [m, ...this.corners]) (x.contact = x.steer = x.slide = null), (x.had = false);
+    [w.plan, w.hold, w.stale] = [null, null, false];
     // Whoever has the last ball tosses it aside.
     if (w.held && w.ball) {
       Object.assign(w.ball, { vx: Math.cos(this.heading) * 4 * (m.x > this.mid ? -1 : 1), vy: -this.way * 1.5, vz: 2.5, pull: PULL, loose: true });
@@ -293,6 +293,7 @@ export class AirPractice extends PlaySim {
     };
     this.gone = this.t;
     throwBall(w, { x: this.qb.x + 0.3, y: this.qb.y + 0.4 * this.way, z: TALL * 0.95 }, to, k.air);
+    w.ball!.needs = k.past || this.kind === "low" ? "dive" : to.z > m.tall * 0.95 ? "jump" : "feet";
     [this.qb.pose, this.qb.dir] = ["throw", Math.atan2(to.x - this.qb.x, to.y - this.qb.y)];
     this.events.push("throw:touch");
   }

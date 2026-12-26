@@ -91,3 +91,62 @@ describe("the feel", () => {
     expect(up([0, 0], true)).toBeLessThan(0.3);
   });
 });
+describe("the thumb on his feet", () => {
+  const go = (stick: [number, number], left: number) => {
+    const m = man(), w = newAir([m]);
+    throwBall(w, { x: 20, y: -20, z: 3 }, { x: 20, y: 8, z: 2 }, 1.2);
+    while (!m.contact || m.contact.t - w.t > left) (m.stick = [0, 0.8]), stepAir(w);
+    const n = m.contact.n;
+    m.stick = stick;
+    stepAir(w), stepAir(w);
+    return { same: m.contact?.n === n, m, w };
+  };
+  it("counts at once when it points clearly away, not when it is let go or roughly right, nor in the last moment", () => {
+    expect(go([1, 0], 0.3).same).toBe(false);
+    expect(go([0, 0], 0.3).same).toBe(true);
+    expect(go([0.6, 0.8], 0.3).same).toBe(true);
+    expect(go([0, -1], 0.08).same).toBe(true);
+  });
+});
+describe("a dive and a pair in the air", () => {
+  it("he keeps facing as he did, flies where the thumb points, and slides on a little on the grass", () => {
+    const m = man(), w = newAir([m]);
+    [m.vy, m.stick] = [8, [1, 0]];
+    leap(w, m, "dive");
+    expect([m.dir, Math.round(m.leap!.way * 100)]).toEqual([0, 157]);
+    while (m.leap) stepAir(w);
+    const x = m.x;
+    m.stick = [0, 0];
+    for (let i = 0; i < 20; i++) stepAir(w);
+    expect(m.x - x).toBeGreaterThan(0.5);
+    expect(m.dir).toBe(0);
+  });
+  it("each knows the other, how it ends for him, and how both come down", () => {
+    let pairs = 0, higher = 0, n0 = 0, most = 0;
+    const said = new Map<string, string>(), was = new Map<string, number>();
+    run(40, 11, 0, THUMBS.good, 0.5, undefined, (s) => {
+      const w = s.free, [a, b] = [s.wr, s.cb!];
+      for (const m of [a, b]) {
+        if (m.leap && was.has(m.id)) most = Math.max(most, Math.abs(m.up - was.get(m.id)!));
+        was.set(m.id, m.up);
+      }
+      for (const e of w.events.slice(n0)) {
+        const who = /^hands:(.+):(snap|pick)/.exec(e)?.[1];
+        if (who && a.leap && b.leap && a.contact && b.contact) {
+          pairs++;
+          const [m, o] = who === a.id ? [a, b] : [b, a];
+          if (m.up >= o.up) higher++;
+          expect(m.contact!.foe!.id).toBe(o.id);
+          expect(["robbed", "short", "bobbled"]).toContain(o.contact!.ends);
+          for (const x of [a, b]) said.set(x.id, x.contact!.after);
+        }
+        const l = /^land:(.+):(clean|stumble|fall)/.exec(e);
+        if (l && said.has(l[1]!)) expect({ feet: "clean", stumble: "stumble", down: "fall" }[said.get(l[1]!)!]).toBe(l[2]), said.delete(l[1]!);
+      }
+      n0 = w.events.length;
+    });
+    expect(pairs).toBeGreaterThan(8);
+    expect(higher / pairs).toBeGreaterThan(0.8);
+    expect(most).toBeLessThan(0.26);
+  });
+});
