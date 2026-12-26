@@ -6,7 +6,9 @@
  *   with the ball     sideways: crossover, between the legs or behind the back, that way     down: step back, then a hesitation
  *                     up: attack. He goes at the basket: round his man if he is in the way (a spin), else a burst, then an in and out
  *                     tap: pass, to the man under the thumb or the nearest one if it is a little off; on empty floor to the man with the ring
- *                     (a circle is a spin too, for those who know it; all alone on his way in it throws it off the glass)
+ *                     (a circle is a spin too, for those who know it)
+ *                     all alone on his way in any swipe is the best finish he has; a circle throws it off the glass
+ *   nobody has it     a swipe goes up for the rebound; with the ball on its way to him it waits for the catch
  *   off the ball      (career, Park) tap: call for it     any swipe: cut     the SCREEN button: he sets one
  *   on defense        with the arrow showing, a swipe goes just the way the thumb did: along it cuts him off
  *                     no arrow: sideways slides him     up: jump     tap: steal, or take over one of your own men
@@ -27,7 +29,11 @@ export type Act =
   | { k: "slide"; way: [number, number] }
   | { k: "steal" }
   | { k: "take"; i: number }
-  | { k: "jump" };
+  | { k: "jump" }
+  /** All alone on his way in: he goes up when he is there, and it is let go in time (`finishing`). */
+  | { k: "finish" }
+  /** A ball off the rim: he goes up for it. */
+  | { k: "board" };
 
 /** How near a tap has to be to a man, in pixels: generous to a teammate you throw to (the nearest one gets it), tight for a man you would switch to instead of reaching. */
 export const REACH = { pass: 110, take: 34, clear: 52 };
@@ -72,6 +78,9 @@ export function manAt(men: Iterable<Ent>, at: (e: Ent) => [number, number] | nul
   return best;
 }
 
+/** The ball is on its way to him: what he swipes now is for when he has it. */
+export const coming = (s: HoopSim, me: Ent) => me.side === 0 && s.phase === "live" && s.ball.state === "pass" && s.ball.to === me.i;
+
 /** What he did last, while another move still strings onto it. */
 const lastMove = (e: Ent): MoveKind | undefined => (e.since2 < 75 ? MOVES[e.mk] : undefined);
 
@@ -83,12 +92,23 @@ export function walled(s: HoopSim, me: Ent): boolean {
   const near = Math.hypot(dx, dy);
   return near < 4.4 && dx * rx + dy * ry > 0.4 * near * Math.hypot(rx, ry);
 }
-/** A swipe (or a flick of the MOVE button) with the ball. Null = nothing: he is all alone on his way in. */
-export function moveFor(w: Exclude<Swipe, "tap">, s: HoopSim, me: Ent): Extract<Act, { k: "move" }> | null {
+/** On his way to that finish: "up" = press SHOOT now, "go" = let it go now, "wait" = not yet, null = it is over, or somebody got back. */
+export function finishing(s: HoopSim, me: Ent, since: number, pressed: boolean): "up" | "go" | "wait" | null {
+  const sh = me.shot;
+  // (A dunk lets itself go at the top.)
+  if (pressed) return sh ? (sh.auto || sh.rel >= 0 ? null : sh.t >= sh.ideal ? "go" : "wait") : s.n - since > 6 ? null : "wait";
+  if (s.phase !== "live" || s.ball.state !== "held" || s.ball.holder !== me.i || me.act !== "idle" || s.n - since > 90) return null;
+  const rim = Math.hypot(me.x - CT.rimX, me.y - CT.rimY);
+  // (Somebody is in the way after all: it is his again.)
+  if (walled(s, me)) return null;
+  return rim < 10 && s.peek(me).kind !== "jumper" ? "up" : "wait";
+}
+/** A swipe (or a flick of the MOVE button) with the ball. */
+export function moveFor(w: Exclude<Swipe, "tap">, s: HoopSim, me: Ent): Extract<Act, { k: "move" | "finish" }> {
   const last = lastMove(me);
   const quick = Math.hypot(me.vx, me.vy);
   // The game reads any dribble move here as the throw off the glass, and a man who only wanted to go faster would lose the ball.
-  if (s.arc?.rules.stunts && canGlass(s, me)) return w === "spin" ? { k: "move", kind: "spin", way: null } : null;
+  if (s.arc?.rules.stunts && canGlass(s, me)) return w === "spin" ? { k: "move", kind: "spin", way: null } : { k: "finish" };
   if (w === "spin") return { k: "move", kind: "spin", way: null };
   if (w === "up") return { k: "move", kind: last !== "spin" && walled(s, me) ? "spin" : last === "burst" || quick > 9 ? "inout" : "burst", way: null, rim: true };
   // (Nobody throws the same one twice in a row, so a second swipe the same way is the next one in the string.)
@@ -109,6 +129,8 @@ export function actFor(w: Swipe, role: Role, s: HoopSim, me: Ent, at: (e: Ent) =
     if (w === "tap") return { k: "pass", to: manAt(s.side(0).filter((m) => m !== me), at, x, y, REACH.pass)?.i ?? -1 };
     return s.ball.holder === me.i ? moveFor(w, s, me) : null;
   }
+  // A ball off the rim is anybody's: a swipe is a jump for it.
+  if (role !== "def" && w !== "tap" && s.phase === "live" && s.loose()) return { k: "board" };
   if (role === "off") return w === "tap" ? { k: "call" } : { k: "cut" };
   if (role === "def") {
     const m = went ? Math.hypot(...went) : 0;
@@ -117,7 +139,7 @@ export function actFor(w: Swipe, role: Role, s: HoopSim, me: Ent, at: (e: Ent) =
     if (w !== "tap" && w !== "spin" && cueFor(s, me).go) return { k: "slide", way: way(w) };
     if (w === "left" || w === "right") return { k: "slide", way: way(w) };
     if (w === "up") return { k: "jump" };
-    if (w !== "tap") return null;
+    if (w === "down") return { k: "slide", way: way(w) };
     const own = career ? null : manAt(s.side(1).filter((m) => m !== me), at, x, y, REACH.take);
     const h = s.handler();
     const ball = h ? at(h) : null;
