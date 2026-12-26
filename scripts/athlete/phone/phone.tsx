@@ -180,5 +180,5 @@ const Home = () => (
 );
 log("open", { ua: navigator.userAgent.slice(0, 160) });
 // (Park has a page of its own, which draws itself into the same place.)
-if (go === "park") void import("../../park/play");
+if (go === "park") void import("../../park/play.tsx");
 else createRoot(document.getElementById("root")!).render(go === "playnba" ? <Play sport="nba" /> : go === "playnfl" ? <Play sport="nfl" /> : go === "court" ? <Live start={court} /> : go === "field" ? <Live start={field} /> : go === "creator" ? <Creator sport="nba" /> : go === "creatorfb" ? <Creator sport="nfl" /> : go === "moves" ? <Moves back={() => (location.href = "/")} /> : <Home />);
