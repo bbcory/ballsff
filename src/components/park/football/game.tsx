@@ -479,7 +479,7 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
       {/* The other phone's line (two people): one row under the hint's place, over the end card too. */}
       {drive?.note?.trim() && (
         <div data-lot-note className="pointer-events-none absolute inset-x-0 top-[5.25rem] z-30 flex justify-center px-3">
-          <span className="max-w-full truncate rounded-full border border-border bg-background/85 px-4 py-1.5 text-[13px] font-bold text-foreground">{drive.note.trim()}</span>
+          <span className="max-w-full rounded-2xl border border-border bg-background/85 px-4 py-1.5 text-center text-[13px] font-bold leading-tight text-foreground">{drive.note.trim()}</span>
         </div>
       )}
       {/* (Not in the field's own bottom slot: the camera lifts the line clear of whatever is there, and a card this tall lifts it off the field.) */}
