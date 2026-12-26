@@ -2341,7 +2341,7 @@ export class Stage {
     void loadHero(2, true).catch(() => undefined);
     void loadHero(1, true).catch(() => undefined);
     packsSoon("nfl");
-    if (parkField()) void Promise.all([want("nfl-park"), want("nfl-wild")]);
+    if (parkField()) void Promise.all([want("nfl-park"), want("nfl-wild"), want("nfl-fpark")]);
     void loadAthletes("nfl").catch(() => void setTimeout(() => void loadAthletes("nfl").catch(() => undefined), 4000));
     // (No smooth edges asked of the page itself: the picture is drawn off to one side first, where it has its own.)
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, preserveDrawingBuffer: !!(globalThis as { __KEEP?: boolean }).__KEEP, alpha: false, powerPreference: "high-performance" });
@@ -3023,6 +3023,10 @@ export class Stage {
   }
   /** He has just got over the line with it: his dance waits until his feet are down (run-after.ts). */
   private scored: string | null = null;
+  /** At the Lot with the side that has the ball on fire: a hurdle that is clean goes over the man's head (pkOver, pkUnder). */
+  private overhead(sim: PlaySim): boolean {
+    return !!parkField() && !!sim.lit.o && has("pkOver", "nfl") && ready("hurdle4", "nfl") === "hurdle4";
+  }
   /** ONE ON ONE: touchdowns in this go; null where nobody counts them. */
   private tds: number | null = null;
   /** A go begins. */
@@ -4271,7 +4275,7 @@ export class Stage {
       r.before = { kind: /^stiff/.test(id) ? "stiff" : kind, at: sim.t };
       return (r.last[kind] = id);
     };
-    if (ev === "hurdle") return !!run && run.show(more(ev, "hurdle", run), { flip: run.ballArm === 0 });
+    if (ev === "hurdle") return !!run && run.show(this.overhead(sim) ? "hurdle4" : more(ev, "hurdle", run), { flip: run.ballArm === 0 });
     if (ev === "stiff") return !!run && run.show(more(ev, "stiff2", run), { flip: run.ballArm === 0 });
     if (ev === "wrap") {
       const r = sim.userDef ? this.rigs.get(sim.userDef) : undefined;
@@ -4307,13 +4311,16 @@ export class Stage {
         r.lost = true;
         return r.show(id, { flip: f.vx * Math.cos(f.dir) > 0, in: 0.1, out: 0.25 });
       }
-      const id = ready(beatMove(by!, r.about(f), when(r), r.last["miss"]), "nfl");
+      // (At the Lot, his side on fire: right over the man's head. Said clean, so it is his by now; the leap goes on from where the hurdle is.)
+      const over = by === "hurdle" && this.overhead(sim) && !!run && run.doing === "hurdle4";
+      if (over) run!.show("pkOver", { flip: run!.ballArm === 0, in: 0.05, from: 8 / 32 });
+      const id = over ? "pkUnder" : ready(beatMove(by!, r.about(f), when(r), r.last["miss"]), "nfl");
       r.last["miss"] = id;
       r.lost = true;
       this.laid.add(f.id);
       const a = run ? turn(run.heading, Math.atan2(r.spot[0] - run.spot[0], r.spot[1] - run.spot[1])) : 0;
       const face = by !== "hurdle" && run ? Math.atan2(run.spot[0] - r.spot[0], run.spot[1] - r.spot[1]) : r.heading;
-      return r.show(id, { flip: a > 0, hold: id.startsWith("tkWh"), speed: 1.1, in: 0.1, out: 0.3, ground: { x: r.spot[0], y: r.spot[1], face } });
+      return r.show(id, { flip: a > 0, hold: id.startsWith("tkWh"), speed: 1.1, in: 0.1, out: 0.3, ...(over ? { from: 8 / 46 } : {}), ground: { x: r.spot[0], y: r.spot[1], face } });
     }
     if (ev === "juke" || ev === "spin" || ev === "truck" || ev === "dive") {
       if (!car || !run) return false;
