@@ -7,16 +7,21 @@ import { ready } from "@/components/rebuild/athlete/packs";
 import { roll } from "./finishes";
 
 export type Fell = "stumble" | "ankles" | "flat" | "sat" | "spun" | "carried";
-export const FALLS: Readonly<Record<Fell, readonly string[]>> = {
+/** And two that are nobody's word but the picture's: a man who stood there and took it, and the one who ran into him. */
+export type Falls = Fell | "braced" | "bounced";
+export const FALLS: Readonly<Record<Falls, readonly string[]>> = {
   stumble: ["bk_reel", "bk_hop", "bk_dip"],
   ankles: ["bk_sit", "bk_knees", "bk_back", "bk_split", "bk_reach", "bk_spin"],
   flat: ["pf_star", "pf_over"],
   carried: ["pf_fold", "pf_belly"],
   sat: ["pf_sat", "pf_rock"],
   spun: ["pf_top", "pf_knee"],
+  // (Nobody is held after a charge: short, on his feet, and he can go.)
+  braced: ["pf_brace", "pf_skid"],
+  bounced: ["bk_reel", "bk_hop"],
 };
 /** Not the same one twice running for anybody (`last` = the fall before this one). */
-export function fallOf(how: Fell, id: string, n: number, last = "", here: (x: string) => boolean = () => true): string {
+export function fallOf(how: Falls, id: string, n: number, last = "", here: (x: string) => boolean = () => true): string {
   // (Only from those that are here and pass: the one it is like would do for none of them.)
   const can = FALLS[how].filter(here);
   const all = (can.length ? can : FALLS[how]).filter((x) => x !== last || can.length === 1);
@@ -44,7 +49,7 @@ export interface Fall {
   n: number;
 }
 /** `left`: how far to his left he slides, −1 … 1. (Drawn going to his right; straight back, either way round.) */
-export function startFall(how: Fell, id: string, n: number, T: number, left: number, last: string): Fall & { mirror: boolean; own: string } {
+export function startFall(how: Falls, id: string, n: number, T: number, left: number, last: string): Fall & { mirror: boolean; own: string } {
   const own = fallOf(how, id, n, last, (x) => ready<string>(x, "nba") === x);
   const m = ready<Move>(own, "nba");
   return { id: m, own, k: 0, T, marks: infoOf(m).marks as readonly number[], n: infoOf(m).n, mirror: Math.abs(left) > 0.3 ? left > 0 : roll("fallside", id, n) < 0.5 };

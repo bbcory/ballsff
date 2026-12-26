@@ -11,6 +11,12 @@ describe("basketball: a takeover coming on", () => {
     expect(litBy({ k: "make", e: 0 }, [man("s", "sht")])).toBeUndefined();
     expect(litBy({ k: "badge", e: 0, id: "s" }, [{ pl: {} }])).toBeUndefined();
   });
+  it("shows the ones drawn for it once they are here, and a big defender his own", () => {
+    const all = () => true;
+    expect(litBy({ k: "badge", e: 0, id: "s" }, [man("s", "sht")], all)).toBe("e_litsht");
+    expect(litBy({ k: "badge", e: 0, id: "s" }, [man("s", "def")], (m) => m !== "e_litdef")).toBe("e_no");
+    expect(litBy({ k: "badge", e: 0, id: "s" }, [{ pl: { ...man("s", "def").pl, ht: 84 } }], all)).toBe("e_litbig");
+  });
   it("waits while something is asked of him", () => {
     expect(litNow({ idle: true, busy: true, pace: 0, since: 100 })).toBeNull();
     expect(litNow({ idle: false, busy: false, pace: 0, since: 100 })).toBeNull();

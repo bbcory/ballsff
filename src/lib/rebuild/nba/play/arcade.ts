@@ -225,6 +225,8 @@ export class Arc {
   /** A man whose defender lunged at nothing: nobody is home for him until this step. */
   /** `plays`: a move that caught his man: nobody gets a clean go at the ball for a moment. */
   safe = { e: -1, until: -1 };
+  /** `plays`: the help man who has planted himself for a charge this trip (−1 = nobody), and where. */
+  plant: { trip: number; e: number; at: [number, number] } = { trip: -1, e: -1, at: [0, 0] };
   gone: { e: number; until: number; /** `plays`: what it adds to his shot, when it isn't the whole of it. */ by?: number } = { e: -1, until: -1 };
   /** A phone that only draws the game (net.ts): the cue the other phone worked out for it. */
   remote: Cue | null | undefined = undefined;
