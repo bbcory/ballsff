@@ -78,6 +78,14 @@ export function manAt(men: Iterable<Ent>, at: (e: Ent) => [number, number] | nul
   return best;
 }
 
+/** Alone on his way in, still further out than the throw off the glass goes: a circle now is for when he is near enough. */
+export function glassSoon(s: HoopSim, me: Ent): boolean {
+  if (!s.arc?.rules.stunts || s.phase !== "live" || s.ball.state !== "held" || s.ball.holder !== me.i || me.act !== "idle" || s.park?.check || canGlass(s, me)) return false;
+  const rim = Math.hypot(me.x - CT.rimX, me.y - CT.rimY);
+  if (rim < 14 || rim > 36 || s.toward(me) < 0.6) return false;
+  // (Nobody between him and it, or near enough to get there first.)
+  return !s.side(1).some((d) => !d.down && d.stun <= 0 && Math.hypot(d.x - CT.rimX, d.y - CT.rimY) < rim + 0.5);
+}
 /** The ball is on its way to him: what he swipes now is for when he has it. */
 export const coming = (s: HoopSim, me: Ent) => me.side === 0 && s.phase === "live" && s.ball.state === "pass" && s.ball.to === me.i;
 

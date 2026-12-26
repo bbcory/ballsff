@@ -2,15 +2,15 @@
  * Arcade basketball: what the right thumb still has to learn, and what to say about it right now. One thing at a time, at the moment it
  * is some use, until he has done it twice; then never again (Settings can start it over). Pure except for the little store at the bottom.
  */
-import { cueFor } from "@/lib/rebuild/nba/play/arcade";
+import { cueFor, onFire } from "@/lib/rebuild/nba/play/arcade";
 import { rimDist } from "@/lib/rebuild/nba/play/court";
 import type { Ent, HoopSim, MoveKind } from "@/lib/rebuild/nba/play/sim";
 import { canGlass } from "@/lib/rebuild/nba/play/stunts";
-import type { Act, Role } from "./thumb";
+import { glassSoon, type Act, type Role } from "./thumb";
 
-export type Lesson = "attack" | "cross" | "back" | "pass" | "call" | "cut" | "stay" | "steal" | "block";
+export type Lesson = "attack" | "cross" | "back" | "pass" | "call" | "cut" | "stay" | "steal" | "block" | "glass";
 /** Four words at the most, and how the drawn thumb goes. */
-export const LESSON: Record<Lesson, { say: string; go: "up" | "side" | "down" | "tap" }> = {
+export const LESSON: Record<Lesson, { say: string; go: "up" | "side" | "down" | "tap" | "round" }> = {
   attack: { say: "Swipe up: attack", go: "up" },
   cross: { say: "Swipe sideways: crossover", go: "side" },
   back: { say: "Swipe down: step back", go: "down" },
@@ -20,12 +20,15 @@ export const LESSON: Record<Lesson, { say: string; go: "up" | "side" | "down" | 
   stay: { say: "Swipe: stay in front", go: "side" },
   steal: { say: "Tap: steal", go: "tap" },
   block: { say: "Swipe up: block", go: "up" },
+  glass: { say: "Circle: off the glass", go: "round" },
 };
 /** Done this often he knows it. A name of a move shows this often. Shown this often and never done, he doesn't want it. */
 export const TEACH = { done: 2, names: 5, most: 10, showMs: 4500, restMs: 5000 };
 export type Learned = Record<string, number>;
 const knows = (l: Learned, k: Lesson) => (l[k] ?? 0) >= TEACH.done || (l[`saw_${k}`] ?? 0) >= TEACH.most;
 
+/** Park, once: his team is on fire and he is alone on his way in. Until he has done it, or been shown it three times. */
+export const glassTime = (s: HoopSim, me: Ent, l: Learned): boolean => !!s.park && onFire(s, me.team) && !l["glass"] && (l["saw_glass"] ?? 0) < 3 && (glassSoon(s, me) || canGlass(s, me));
 /** What everybody has to know before anything else is said, in this order. */
 const FIRST: readonly Lesson[] = ["attack", "pass", "cross"];
 /** The lesson for this very moment, or null. `mark` = who a tap would go to. (One a possession at the most: thumb-help.tsx.) */

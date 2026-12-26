@@ -11,6 +11,8 @@ import { engine } from "@/lib/career/nba/engine";
 import { world } from "@/lib/career/nba/world";
 import { hsAsk } from "@/lib/career/nba/world/hs";
 import { givePack } from "@/lib/career/nba/world/league";
+import { fineOf } from "@/lib/rebuild/nba/play/career";
+import { HoopSim, toPlayer } from "@/lib/rebuild/nba/play/sim";
 import { loadScenes } from "@/lib/career/story";
 
 const q = new URLSearchParams(location.search);
@@ -29,7 +31,26 @@ function Career() {
   }, []);
   return ask ? <CareerHoopGame ask={ask} onDone={again} onQuit={again} /> : null;
 }
-const Page = () => (m === "career" ? <Career /> : m === "park" ? <ParkPlay onClose={again} /> : <NbaPractice open={m as "game" | "half" | "def"} team={Number(q.get("team") ?? 3)} onClose={again} />);
+/** ?m=tired: his career man late in a long shift, running on nothing (HEAVY LEGS a few seconds in). */
+function Tired() {
+  const [on, setOn] = useState<any>(null);
+  useEffect(() => {
+    void (async () => {
+      const pack = await (await fetch("/rebuild-data/nba.v1.json")).json();
+      const ros = (t: number) => pack.players.filter((x: any) => x.t === t && x.r !== "tw" && !x.out).sort((a: any, b: any) => b.mpg - a.mpg).slice(0, 10).map(toPlayer);
+      const us = ros(3);
+      us[1] = { ...us[1], id: "me", cx: { f: { ...fineOf(us[1]), sta: 60 }, feel: true } };
+      const start: any = { q: 2, left: 8 * 60, score: [20, 20], fouls: [0, 0], off: 0, pf: [[], []], energy: [Array(10).fill(0.5), []] };
+      const sim = new HoopSim({ seed: 4, off: [], teams: [us, ros(9)], mode: "game", quarter: 12, human: [true, false], arcade: { flow: true, plays: true, stunts: true, clock: 2 }, career: { team: 0, id: "me", chem: 60, trust: 60 }, start } as any);
+      const kit = (t: number) => ({ c: pack.teams[t].c, c2: pack.teams[t].c2, ab: pack.teams[t].ab, city: "Home", name: "Side" });
+      let acc = 0;
+      const pad: any = new Proxy({}, { get: (_, k: string) => (...a: any[]) => (sim as any)[k === "callPlay" ? "setPlay" : k]?.(0, ...a) });
+      setOn({ sim, team: 0, pad, kits: [kit(3), kit(9)], final: () => sim.final(), career: () => ({ big: "SHOOT", top: "PASS", low: "MOVE", cards: false }), frame: (dt: number) => { for (acc += Math.min(dt, 0.1); acc >= 1 / 60; acc -= 1 / 60) sim.step(); } });
+    })();
+  }, []);
+  return on ? <NbaPractice onClose={again} online={on} /> : null;
+}
+const Page = () => (m === "tired" ? <Tired /> : m === "career" ? <Career /> : m === "park" ? <ParkPlay onClose={again} /> : <NbaPractice open={m as "game" | "half" | "def"} team={Number(q.get("team") ?? 3)} onClose={again} />);
 // (The pause menu asks the router whether the page may be left.)
 const router = createRouter({ routeTree: createRootRoute({ component: Page }), history: createMemoryHistory({ initialEntries: ["/"] }) });
 createRoot(document.getElementById("root")!).render(

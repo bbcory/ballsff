@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { NbaPack } from "@/lib/rebuild/nba/pack";
 import { HoopSim, toPlayer, type Ent } from "@/lib/rebuild/nba/play/sim";
-import { LESSON, lessonFor, lessonOf, TEACH } from "./teach";
-import { actFor, canScreen, coming, cutWay, finishing, manAt, moveFor, REACH, roleOf, SLIDE, slideOver, walled } from "./thumb";
+import { glassTime, LESSON, lessonFor, lessonOf, TEACH } from "./teach";
+import { actFor, canScreen, coming, cutWay, finishing, glassSoon, manAt, moveFor, REACH, roleOf, SLIDE, slideOver, walled } from "./thumb";
 
 const pack = JSON.parse(readFileSync("public/rebuild-data/nba.v1.json", "utf8")) as NbaPack;
 const five = (t: number) => pack.players.filter((p) => p.t === t && p.r !== "tw" && !p.out).sort((a, b) => b.mpg - a.mpg).slice(0, 5).map(toPlayer);
@@ -83,6 +83,24 @@ describe("basketball's right thumb", () => {
     const rel = s.events.find((e) => e.k === "release");
     expect(rel && "kind" in rel ? rel.kind : "").not.toBe("jumper");
 
+  });
+  it("a circle a little early on his way in is kept for the throw off the glass; and Park tells him so once, when they are on fire", () => {
+    const s = new HoopSim({ seed: 7, off: five(1), def: five(2), mode: "half", human: [true, false], arcade: { stunts: true } });
+    for (let i = 0; i < 900 && !(s.phase === "live" && s.ball.state === "held"); i++) s.step();
+    const me = s.ents[s.ctrl[0]]!;
+    for (const d of s.side(1)) [d.x, d.y] = [2, 45];
+    [me.x, me.y, me.vx, me.vy, me.act] = [25, 30, 0, -16, "idle"];
+    expect(glassSoon(s, me)).toBe(true);
+    s.side(1)[0]!.x = 25;
+    s.side(1)[0]!.y = 12;
+    expect(glassSoon(s, me)).toBe(false);
+    s.side(1)[0]!.y = 45;
+    expect(glassTime(s, me, {})).toBe(false);
+    Object.assign(s, { park: {} });
+    expect(glassTime(s, me, {})).toBe(false);
+    s.arc!.fire[me.team] = s.n + 600;
+    expect(glassTime(s, me, {})).toBe(true);
+    expect([glassTime(s, me, { glass: 1 }), glassTime(s, me, { saw_glass: 3 })]).toEqual([false, false]);
   });
   it("no swipe does nothing: a loose ball is gone up for, and one before the catch waits for it", () => {
     const s = game();
