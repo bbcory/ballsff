@@ -106,8 +106,18 @@ function paint(
   }
   // The field: raked flat and a shade darker and firmer, in bands five yards wide with the rake's lines down them.
   for (let y = -10; y < size.len + 10; y += 5) {
-    c.fillStyle = (y / 5) % 2 ? "#d2b678" : "#dcc186";
+    c.fillStyle = (y / 5) % 2 ? "#b08a50" : "#be9a5e";
     box(-H - 2, -y * 3, H + 2, -(y + 5) * 3);
+  }
+  // (Watered before the game so it holds: darker and damp between the goal lines, with the hose's passes still showing.)
+  for (let i = 0; i < 26; i++) {
+    const [x, z] = [-H + rnd() * W, -rnd() * L];
+    const r = (9 + rnd() * 14) * PX;
+    const gr = c.createRadialGradient(px(x), pz(z), 0, px(x), pz(z), r);
+    gr.addColorStop(0, rnd() < 0.6 ? "rgba(96,70,40,0.2)" : "rgba(226,200,150,0.14)");
+    gr.addColorStop(1, "rgba(0,0,0,0)");
+    c.fillStyle = gr;
+    c.fillRect(px(x) - r, pz(z) - r, r * 2, r * 2);
   }
   c.strokeStyle = "rgba(140,108,66,0.16)";
   c.lineWidth = Math.max(1, 0.1 * PX);
@@ -263,7 +273,23 @@ export function make(
     [-H * 1.25, -L - EZ - 18, 28, -0.5],
     [H * 1.35, -L - EZ - 30, 31, 0.4],
   );
-  // (A palm's shade: its crown, thrown down beside it. Only the two on the sea side reach the field.)
+  // (And three close to the sea-side net, whose shade lies well out on the field.)
+  palms.push(
+    [-(H + 21), -L * 0.5, 29, 0.3],
+    [-(H + 24), -L * 0.04, 26, -0.3],
+    [-(H + 22), -L * 0.97, 28, 0.4],
+  );
+  // (What there is to go over throws its shade too.)
+  if (pieces.cars)
+    for (const p of sandPieces(size).over)
+      shades.push([
+        (p.x - p.wide / 2) * 3,
+        (p.z - p.long / 2) * 3,
+        (p.x + p.wide / 2) * 3,
+        (p.z + p.long / 2) * 3,
+        p.high * 2.2,
+      ]);
+  // (A palm's shade: its crown, thrown down beside it. Only those on the sea side reach the field.)
   for (const [x, z, h] of palms) if (x < 0) shades.push([x - 7, z - 6, x + 7, z + 6, h * 0.92]);
   const u = {
     uFire: { value: 0 },
@@ -395,6 +421,24 @@ export function make(
       for (let z = EZ; z >= -L - EZ; z -= 12)
         box(hard, 0.45, 3.4, 0.45, wood, s * FENCE, 1.7, z, { r: 0.15 });
       box(hard, 0.2, 0.2, L + 2 * EZ, white, s * FENCE, 3.2, -L / 2, { r: 0.08 });
+    }
+  // A pennant on every post, in two strong colors turn about.
+  const flag = new THREE.BufferGeometry();
+  flag.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute([0, 0, 0, 0, -1.7, 0, 0, -0.85, -3], 3),
+  );
+  flag.setAttribute("normal", new THREE.Float32BufferAttribute([1, 0, 0, 1, 0, 0, 1, 0, 0], 3));
+  const FLAGS = [col("#ff3b2e"), col("#1f4fd8")];
+  for (const s of [-1, 1])
+    for (let z = EZ, i = 0; z >= -L - EZ; z -= 12, i++) {
+      const top = (fenceOn ? FH + 0.6 : 3.4) + 3.2;
+      box(hard, 0.16, 3.4, 0.16, white, s * FENCE, top - 1.7, z);
+      hard.add(
+        flag,
+        FLAGS[(i + (s > 0 ? 1 : 0)) % 2]!.clone().multiplyScalar(1.05),
+        at(s * FENCE, top, z, 0, (rnd() - 0.5) * 0.5),
+      );
     }
   for (const [x, z, h, l] of palms) palm(hard, bk, rnd, x, z, h, l);
   // Down the right: sunshades with a lounger each, then huts on legs, each its own color, with a step and a door.
@@ -557,12 +601,17 @@ export function make(
     for (const p of where.over) {
       const [cx, cz, w, d, h] = [p.x * 3, p.z * 3, p.wide * 3, p.long * 3, p.high * 3];
       if (p.kind === "boat") {
-        hard.add(
-          new THREE.SphereGeometry(1, 12, 6, 0, TAU, 0, Math.PI / 2).scale(w / 2, h, d / 2),
-          bk.lit(col("#2f8fb0")),
-          at(cx, 0, cz),
-        );
-        box(hard, 0.4, 0.4, d * 0.92, white, cx, h + 0.05, cz, { r: 0.1 });
+        // (Keel up: a hull drawn in to a point at both ends, a pale rail where it meets the sand, the keel along the top.)
+        const hull = new THREE.SphereGeometry(1, 12, 6, 0, TAU, 0, Math.PI / 2);
+        const hp = hull.getAttribute("position");
+        for (let i = 0; i < hp.count; i++) hp.setX(i, hp.getX(i) * (1 - 0.62 * hp.getZ(i) ** 2));
+        hull.computeVertexNormals();
+        hard.add(hull.scale(w / 2, h, d / 2), bk.lit(col("#1f86a8")), at(cx, 0.3, cz));
+        const rail = new THREE.CylinderGeometry(1, 1, 0.5, 14);
+        const rp = rail.getAttribute("position");
+        for (let i = 0; i < rp.count; i++) rp.setX(i, rp.getX(i) * (1 - 0.62 * rp.getZ(i) ** 2));
+        hard.add(rail.scale(w / 2 + 0.12, 1, d / 2 + 0.12), white, at(cx, 0.25, cz));
+        box(hard, 0.5, 0.5, d * 0.5, white, cx, h + 0.3, cz, { r: 0.12 });
       } else {
         hard.add(
           new THREE.CylinderGeometry(h / 2, h * 0.58, d, 9).rotateX(Math.PI / 2),
