@@ -39,10 +39,17 @@ const KIND: Record<FootballKind | "receiver2" | "extra1" | "extra2", Partial<Rec
   extra2: { zon: 87, tak: 86, str: 84, pbk: 84, spd: 84 },
 };
 const clamp = (v: number) => Math.max(40, Math.min(99, Math.round(v)));
+/**
+ * How good each team's five are, as points on every rating of every man: fixed before the game like everything else about a team.
+ * (Filled in from games where the person plays one man, scripts/park/lot-thumbs.ts.)
+ */
+export const FORM: Record<string, number> = {};
+/** For trying numbers out (scripts/park/lot-thumbs.ts): how much of a lean counts, and points on every rating of a team's men. */
+export const menTune: { lean: number; form: Record<string, number> } = { lean: 1, form: {} };
 
-function player(id: string, n: string, j: string, ht: number, wt: number, base: Partial<Record<string, number>>, lean: FootballMan["lean"] = {}): Player {
-  const a: Record<string, number> = { ...Object.fromEntries(ALL.map((k) => [k, FLAT])), ...(base as Record<string, number>) };
-  for (const [word, steps] of Object.entries(lean)) for (const k of BEHIND[word as FootballSkill]) a[k] = clamp((a[k] ?? FLAT) + STEP * (steps ?? 0));
+function player(id: string, n: string, j: string, ht: number, wt: number, base: Partial<Record<string, number>>, lean: FootballMan["lean"] = {}, form = 0): Player {
+  const a: Record<string, number> = Object.fromEntries(Object.entries({ ...Object.fromEntries(ALL.map((k) => [k, FLAT])), ...(base as Record<string, number>) }).map(([k, v]) => [k, clamp(v + form)]));
+  for (const [word, steps] of Object.entries(lean)) for (const k of BEHIND[word as FootballSkill]) a[k] = clamp((a[k] ?? FLAT) + STEP * (steps ?? 0) * menTune.lean);
   return { id, n, p: "WR", t: 0, j, age: 25, ht, wt, ovr: 82, pot: 82, a } as unknown as Player;
 }
 
@@ -55,7 +62,7 @@ export function footballCrew(team: FootballTeam, men = 5): Player[] {
   const [thrower, snapper, runner] = [of("thrower")[0], of("snapper")[0], of("runner")[0]];
   const rest = team.men.filter((m) => m !== thrower && m !== snapper && m !== runner);
   const five = [thrower, snapper, rest[0], rest[1], runner].map((m, i) => m ?? team.men[i]!);
-  const out = five.map((m, i) => player(m.id, m.n, m.j, m.ht, m.wt, KIND[(["thrower", "snapper", "receiver", "receiver2", "runner"] as const)[i]!], m.lean));
+  const out = five.map((m, i) => player(m.id, m.n, m.j, m.ht, m.wt, KIND[(["thrower", "snapper", "receiver", "receiver2", "runner"] as const)[i]!], m.lean, menTune.form[team.id] ?? FORM[team.id] ?? 0));
   if (men > 5) out.push(player(`${team.id}x5`, "Sixth man", "50", 72, 198, KIND.extra1));
   if (men > 6) out.push(player(`${team.id}x6`, "Seventh man", "60", 74, 232, KIND.extra2));
   return out.slice(0, men);

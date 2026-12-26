@@ -73,6 +73,16 @@ export function playLot(teamId: string, kind: Kind, n: number, who: LotWho = "me
     out.secs += d.down.sim.t;
     const k = d.theirs ? "def" : d.job;
     add(k);
+    // By play, for looking into one team: his plays against their coverage, their plays against his five.
+    {
+      const p = `${d.theirs ? "their" : "his"} ${d.play.id}${d.theirs ? "" : ` v ${d.look}`}`;
+      add(`#${p}`);
+      if (r?.td) add(`#${p}:td`);
+      if (r && ["pass", "run", "sack"].includes(r.kind)) add(`#${p}:yards`, r.yards);
+      if (r?.kind === "int") add(`#${p}:int`);
+      if (r?.kind === "inc") add(`#${p}:inc`);
+      if (r?.kind === "sack") add(`#${p}:sack`);
+    }
     if (r?.td) add(`${k}:td`);
     if (r && ["pass", "run"].includes(r.kind)) add(`${k}:yards`, r.yards);
     if (r?.kind === "pass") add(`${k}:caught`);
