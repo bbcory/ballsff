@@ -36,7 +36,7 @@ describe("a run of balls in the jump-ball practice", () => {
     expect(runLevel(4)).toBeGreaterThan(runLevel(1));
     expect(runLevel(500)).toBe(RUN.most);
   });
-  it("puts two men on the field alone and three with the corner, with the Lot's own players", () => {
+  it("has him alone in it for the first balls and the corner from the seventh, with the Lot's own players", () => {
     const game = new LotGame("night", 5);
     const [thrower, snapper, a, b] = game.mates as [typeof game.me, typeof game.me, typeof game.me, typeof game.me];
     const [off, def] = [lineupOf([thrower, snapper, game.me, a, b]), footballLineup(game.team, 5)];
@@ -46,9 +46,10 @@ describe("a run of balls in the jump-ball practice", () => {
       return new AirPractice({ off, def, play, los: 62, rng: makeRng(k + 1) }, mode, orderOf(mode)[k % orderOf(mode).length]!, k % 2 ? 1 : -1, runLevel(0));
     };
     const [sixth, seventh] = [ball(5), ball(6)];
-    expect(sixth.ents.length).toBe(2);
+    // (Who is in it. Two passers who take turns and the corners who relieve each other stand on the field besides.)
+    expect(sixth.free.men.length).toBe(1);
     expect(sixth.cb).toBeNull();
-    expect(seventh.ents.length).toBe(3);
+    expect(seventh.free.men.length).toBe(2);
     expect(seventh.cb).not.toBeNull();
     // (He is the receiver both times: his own man, not one of the other four.)
     expect(sixth.me.id).toBe(game.me.id);

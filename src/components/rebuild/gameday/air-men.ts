@@ -178,6 +178,8 @@ export class AirMan {
   /** The rules have done with him: he waits at the side, or runs to where he is wanted next. */
   away(r: Shown, now: number) {
     this.pair.away(r, now);
+    // (A stumble or a jump of his doesn't hold him either.)
+    if (/^(ldTrip|au|hi)/.test(r.doing)) r.quit(0.16);
     [r.up, r.toBall, this.world, this.jump] = [0, null, null, null];
   }
   /** Where the ball is drawn while his hands bring it in (scene). Null: it is where the rules have it, or tucked away as ever. */
@@ -280,7 +282,7 @@ export class AirMan {
     }
     // He has it and wants on: his legs are his at once, his arms bring it in. And it ends with the ball's clock: nothing else would end it.
     if (p.on && r.taking && this.has > 0) {
-      if (Math.hypot(m.vx, m.vy) > 1.8 || Math.hypot(...m.stick) > 0.15) r.waist?.();
+      if (this.has > 0.3 || Math.hypot(m.vx, m.vy) > 1.8 || Math.hypot(...m.stick) > 0.15) r.waist?.();
       if (!r.grab || this.has > 0.9) (r.grab = null), (this.plan = null), r.quit();
     }
     return p.on;
