@@ -13,7 +13,7 @@ Working notes for whoever carries it on: `docs/park-game-notes.md`.
 - **First to 21, win by two. Twos and threes.** No clock, no quarters. A game takes a little over three minutes.
 - **Loser's out, and a check after every basket.** The play stops: the basket has its moment, everybody walks to his place,
   one of the team that was scored on takes the ball out of the net and throws it up top, the man up top and his defender
-  exchange it (the picture of that hangs on the `check` event), the defender steps up to him, and it is live. Three seconds at
+  exchange it (the picture of that hangs on the `check` event), the defender steps up to him, and it is live. Under two seconds as a rule, three seconds at
   the most; a tap skips the walk. No clock runs. The person on defense is walked to his man too, so he starts on him.
 - **Take it back** only when nothing stopped the play: after a defensive rebound or a steal the ball has to go past the arc
   (on the dribble or with a pass) before that team can shoot. The line lights up until it has. An offensive rebound can go

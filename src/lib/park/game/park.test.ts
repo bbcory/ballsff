@@ -144,7 +144,7 @@ describe("three on three at one basket", () => {
     }
     // Nothing he pressed did anything, and it was live after the exchange alone: a little over a second.
     expect(g.sim.events.filter((e) => e.k === "gather").length).toBe(shots);
-    expect(len).toBeGreaterThanOrEqual(72);
+    expect(len).toBeGreaterThanOrEqual(CHECK.give);
     expect(len).toBeLessThan(80);
     expect(g.cleared).toBe(true);
   });
@@ -223,7 +223,7 @@ describe("three on three at one basket", () => {
     expect(g.checking).toBe(true);
     expect(g.sim.events.some((e) => e.k === "check" && e.e === h.i && e.by === h.man)).toBe(true);
     live(g);
-    expect(g.sim.n).toBe(72);
+    expect(g.sim.n).toBe(CHECK.give);
     expect(g.cleared).toBe(true);
     expect(g.sim.handler()).toBe(h);
   });
