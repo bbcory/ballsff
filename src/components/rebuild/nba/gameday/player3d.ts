@@ -2639,6 +2639,11 @@ export class Rig {
   /** Turned to a teammate (duo.ts), whatever the game says. */
   facing: number | null = null;
   /** Nothing has him: he can be asked into something. */
+  /** What he is making of something, if he is. */
+  get glad(): string {
+    const on: string = this.ath?.playing ?? "";
+    return /^er?_/.test(on) ? on : "";
+  }
   get idle() {
     return !!this.ath && !this.ath.playing && !this.bit && !this.rimHold && this.up < 0.05;
   }

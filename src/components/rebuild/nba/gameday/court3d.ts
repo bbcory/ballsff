@@ -34,7 +34,7 @@ import { hash, Rig, type Bit, type RigCtx, type TeamLook } from "./player3d";
 
 /** Career: the celebration sets a created player can pick (lib/career/nba/engine/anims.ts), as the rig's moments. */
 const CELEBRATE: Record<string, Bit> = { flex: "slam", three: "three", pump: "cheer", shrug: "shrug", quiet: "quiet", point: "point", salute: "salute", rock: "rock" };
-import { LIT_FOR, litBy, litNow, type Lit } from "./comes-on";
+import { LIT_FOR, LIT_SEEN, litBy, litNow, type Lit } from "./comes-on";
 import { realReady } from "./mocap";
 import type { Ent, Ev, HoopSim } from "@/lib/rebuild/nba/play/sim";
 
@@ -1419,18 +1419,26 @@ export class Court3D {
     return yes;
   }
   /** His takeover has just come on: what he is going to make of it, as soon as nothing is asked of him. */
-  private comes: { i: number; id: Lit; n: number } | null = null;
+  private comes: { i: number; id: Lit; n: number; at: number; seen: number } | null = null;
   private makesOfIt(sim: HoopSim, holder: number) {
     const c = this.comes, e = c && sim.ents[c.i], r = c && this.rigs[c.i];
     if (!c || !e || !r) return;
     const since = sim.n - c.n;
     if (since < 0 || since > LIT_FOR) return void (this.comes = null);
+    // (Play set up again can cut him off as he begins: then it was never seen, and he has another go.)
+    if (c.at >= 0) {
+      if (r.glad) c.seen++;
+      if (c.seen >= LIT_SEEN) return void (this.comes = null);
+      if (r.glad || sim.n - c.at < 15) return;
+      c.at = -1;
+      c.seen = 0;
+    }
     const b = sim.ball;
     const busy = holder === c.i || !!e.shot || e.jump > 0 || (b.state === "pass" && b.to === c.i) || (sim.phase === "live" && holder >= 0 && e.man === holder);
     const how = litNow({ idle: r.idle, busy, pace: r.pace, since });
     if (!how) return;
     r.act("cheer", undefined, how === "stand" ? c.id : undefined, sim.n);
-    this.comes = null;
+    c.at = sim.n;
   }
   private together(sim: HoopSim, dt: number, holder: number) {
     this.makesOfIt(sim, holder);
@@ -1454,7 +1462,7 @@ export class Court3D {
   /** The building and the players answer: boards, crowd, a fist pump, hands on heads. */
   private react(sim: HoopSim, ev: Ev) {
     const lit = arcadeMoves() ? litBy(ev, sim.ents) : undefined;
-    if (lit) this.comes = { i: (ev as { e: number }).e, id: lit, n: ev.n };
+    if (lit) this.comes = { i: (ev as { e: number }).e, id: lit, n: ev.n, at: -1, seen: 0 };
     const a = this.arena;
     // The crowd is the home team's (team 0 in a game, the offense on the practice floor).
     const home = (i: number) => (sim.ents[i]?.team ?? 0) === 0;
