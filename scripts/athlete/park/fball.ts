@@ -22,7 +22,9 @@ const cam = new THREE.PerspectiveCamera(24, W / HH, 0.1, 200);
 // (&team=night: that team's snapper, runner and thrower.)
 const five = FOOTBALL_OUTFITS[q.get("team") ?? ""];
 const FITS: Outfit[] = five ? [five[2]!, five[0]!, five[1]!] : [TEAM_OUTFITS["rattlers"]![0], TEAM_OUTFITS["light"]![0], { ...TEAM_OUTFITS["hands"]![1], hat: "none" }];
-const men = [190, 235, 335].map((wt, i) => {
+// (&top=tank: everybody in that. &wts=270,300,335: other sizes.)
+if (q.get("top")) FITS.forEach((f, i) => (FITS[i] = { ...f, top: q.get("top") as never, topP: "plain", number: true, low: "shorts", socks: "high", hat: "none", bag: "none" }));
+const men = (q.get("wts") ?? "190,235,335").split(",").map(Number).map((wt, i) => {
   const build = padBuild((wt - 190) / 130), ath = new Athlete(H, build, null, false), ap = appearanceOf({ id: `fb${i}`, ht: [71, 74, 77][i]!, wt } as never), f = FITS[i]!, pads = q.has("pads"); ath.pad(build);
   const m = makeHero(ath, { ap, build, gear: pads ? {} : gearOfOutfit(f), level, seed: 7 + i, kit: { body: "#1d3f8f", edge: "#f2c230", ink: "#f2c230", word: "", num: String(7 + i * 14), name: "", shoe: f.shoe, accent: f.shoeB, sole: f.sole, sock: "#f4f4f2", side: 1 }, football: { pants: "#e9e9ea", stripe: "#f2c230", sock: "#1d3f8f", glove: i === 1 ? "#22313f" : "#f4f4f2", bare: i !== 1 && !pads, helmet: paintHelmet("#f2c230", "#1d3f8f", "BB", "#ffffff", "#101216").image as HTMLCanvasElement, cage: "#d8dade", ink: "#f2c230", outline: "#1d3f8f" } } as never);
   scene.add(ath.root); console.log(`${wt} lb: ${m.meshes[0]!.geometry.getIndex()!.count / 3} triangles, ${m.meshes.length} draw`); return { ath, wt };

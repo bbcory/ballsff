@@ -13,7 +13,7 @@ import { pieOf, ranked } from "@/lib/career/pie";
 import { BOTTOM, canSpend, forIdle, isIdle, limitsMoved, openBest, openBody, openMax, openOverall, openPie, openSet, pointsLeft, tapDown, tapUp, openStyles, pieShown, skillsOf, sliceFactor, takeovers, takeoversFor, twoOf, type Open } from "@/lib/career/open";
 import { changes, measured, type Change } from "@/lib/career/felt";
 import { openName } from "@/lib/career/open-names";
-import { doesWhat, gemsOf, marksOf, moveSlots, nextBuy, nextMark } from "@/lib/career/open-view";
+import { doesFor, doesWhat, gemsOf, marksOf, moveSlots, nextBuy, nextMark } from "@/lib/career/open-view";
 import { feet, POS_LONG } from "@/lib/career/stats";
 import { Sheet } from "@/components/rebuild/app/sheet";
 import { haptic } from "@/lib/haptics";
@@ -257,7 +257,7 @@ const Row = memo(function Row({ table: t, engine, build: b, k, tint, left, onSet
     onSet(k, to);
   };
   const also = next ? Object.entries(next.also)[0] : undefined;
-  const does = doesWhat(t, k);
+  const does = doesFor(t, b, k);
   return (
     <li className="cr-op-row" style={{ "--c": tint, "--v": at(v), "--max": at(max) } as CSSProperties}>
       <p className="cr-op-name">
