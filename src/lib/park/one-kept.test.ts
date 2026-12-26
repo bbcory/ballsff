@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ParkSave } from "./game/game";
 import type { Store } from "./kept";
-import { backOne, beginOne, endOne, keepOne, keptOne } from "./one-kept";
+import { backOne, beginOne, endOne, keepOne, keptOne, PLAYS } from "./one-kept";
 
 function store(): Store & { raw: Map<string, string> } {
   const raw = new Map<string, string>();
@@ -44,7 +44,7 @@ describe("ONE ON ONE at the Cage, what the phone remembers", () => {
     beginOne(s, 11, 2);
     endOne(s, [7, 3]);
     const g = beginOne(s, 21, 2).game;
-    expect(g).toEqual({ number: 2, seed: 21, you: 2, save: null });
+    expect(g).toMatchObject({ number: 2, seed: 21, you: 2, save: null });
     // The app is closed at 1 to 6 and opened again, as often as he likes, with other seeds on offer.
     keepOne(s, at(1, 6));
     for (const seed of [31, 41]) {
@@ -97,7 +97,7 @@ describe("ONE ON ONE at the Cage, what the phone remembers", () => {
     // (Until he chooses, the row is over as always.)
     expect(keptOne(s)).toMatchObject({ row: { won: [], best: 2 }, game: null, used: false });
     const b = backOne(s, 33, 4);
-    expect(b?.game).toEqual({ number: 3, seed: 33, you: 4, save: null });
+    expect(b?.game).toMatchObject({ number: 3, seed: 33, you: 4, save: null });
     expect(b?.row.won.length).toBe(2);
     // (It is a game like any other: cut off, it goes on, and is still the one run back.)
     keepOne(s, at(4, 2));
@@ -150,5 +150,20 @@ describe("ONE ON ONE at the Cage, what the phone remembers", () => {
     expect(backOne(s, 1, null)).toBeNull();
     s.setItem("bb-park-one", JSON.stringify({ row: { won: [], best: 1 }, game: null, offer: [[2, 7]] }));
     expect(backOne(s, 1, null)).toBeNull();
+  });
+
+  it("a game cut off under an older way of playing starts anew against the same man, and the row is kept", () => {
+    const s = store();
+    const old = { row: { won: [[7, 1], [7, 5]], best: 2 }, game: { number: 3, seed: 44, you: 1, save: at(5, 6) } };
+    s.setItem("bb-park-one", JSON.stringify(old));
+    expect(keptOne(s)).toMatchObject({ row: { won: [[7, 1], [7, 5]] }, game: { number: 3, seed: 44, you: 1, save: null, plays: PLAYS } });
+    // (Begun now, it goes on from its last basket as always.)
+    const g = beginOne(s, 9, null).game;
+    expect(g).toMatchObject({ number: 3, seed: 44, save: null });
+    keepOne(s, at(2, 1));
+    expect(keptOne(s).game).toMatchObject({ save: { score: [2, 1] }, plays: PLAYS });
+    // (Finished under the older way and never closed: it still counts as it ended.)
+    s.setItem("bb-park-one", JSON.stringify({ ...old, game: { ...old.game, save: at(7, 3) } }));
+    expect(keptOne(s)).toMatchObject({ row: { won: [[7, 1], [7, 5], [7, 3]] }, game: null });
   });
 });
