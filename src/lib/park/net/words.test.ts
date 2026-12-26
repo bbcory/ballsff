@@ -99,4 +99,10 @@ describe("the one line about the line", () => {
       sam.say(st({ role: "host", round: 2, host: 1, k: 400, here: [false, true, true] }), 9000),
     ).toBe("The computer plays for Cory.");
   });
+
+  it("while this phone is itself taking over it doesn't name itself as the silent one", () => {
+    const sam = new ParkWords(1, NAMES);
+    sam.say(st({ k: 10 }), 0);
+    expect(sam.say(st({ k: 10, waiting: true, host: 1, round: 2 }), 2700)).toBe("Taking over the game…");
+  });
 });

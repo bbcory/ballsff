@@ -16,7 +16,8 @@ import { ParkPhone } from "@/lib/park/net/phone";
 import type { Go, Member } from "@/lib/park/net/room";
 import type { Wire } from "@/lib/park/net/types";
 import { ParkWords } from "@/lib/park/net/words";
-import { outfitText } from "./clothes/wear";
+import { TEAM_OUTFITS } from "./clothes/team-outfits";
+import { dressGame, outfitText, readOutfit } from "./clothes/wear";
 import { SQUAD_NOW } from "./clothes/park-outfits";
 import { RoomLook } from "./menu/room-look";
 import { useParkRoom, type ParkWire } from "./use-room";
@@ -32,7 +33,7 @@ const US: CourtKit = {
   name: "Your squad",
 };
 
-const OUTFIT = outfitText(SQUAD_NOW.you!);
+const OUTFIT = outfitText(SQUAD_NOW["you"]!);
 
 export function ParkFriends({
   onClose,
@@ -55,6 +56,7 @@ function FriendsGame({
   go,
   me,
   names,
+  outfits,
   wire,
   onDone,
 }: {
@@ -62,11 +64,25 @@ function FriendsGame({
   go: Go;
   me: Member;
   names: string[];
+  outfits: (string | undefined)[];
   wire: Wire;
   onDone: () => void;
 }) {
   const seat = go.ids.indexOf(me.id);
   const foe = parkTeam(go.foe);
+  // Who wears what, decided once as the game opens: each friend in what his phone said he has on, a spot the computer
+  // plays in the stand-in's own clothes, the other team in theirs. (Late or missing clothes mean a uniform all game.)
+  const [worn] = useState(() => {
+    const ours = testSquad().map((p, k) => [p.id, readOutfit(outfits[k]) ?? SQUAD_NOW[p.id]] as const);
+    const theirs = foe.players.map((p, i) => [p.id, TEAM_OUTFITS[foe.id]?.[i]] as const);
+    const d = dressGame({ ...Object.fromEntries(ours), ...Object.fromEntries(theirs) });
+    d.on();
+    return d;
+  });
+  useEffect(() => {
+    worn.on();
+    return () => worn.off();
+  }, [worn]);
   const court = () =>
     setParkCourt("cage", false, { name: foe.name, ab: foe.ab, c: foe.c, c2: foe.c2 });
   // The court is asked for as the game opens, so it is named before anything below is drawn.

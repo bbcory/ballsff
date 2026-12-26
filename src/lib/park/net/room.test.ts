@@ -175,7 +175,7 @@ describe("the room before a game", () => {
     const b = t.open(1, "B", false);
     t.run(3);
     a.start(1);
-    t.run(ROOM.startFor / 1000 + 2);
+    t.run(ROOM.startFor + 2);
     expect(b.state().go?.seed).toBe(1);
     const sent = t.line.sent;
     t.run(60);
@@ -273,5 +273,46 @@ describe("the room before a game", () => {
     a.start(5);
     t.run(2);
     expect(b.state().go?.ids).toEqual(["id0", "id1"]);
+  });
+
+  it("the start is said at once: a leader whose page stands still while the game loads doesn't lose the others", () => {
+    const t = table(75, 0);
+    const a = t.open(0, "A", true);
+    t.run(2);
+    const b = t.open(1, "B", false);
+    t.run(3);
+    a.start(9);
+    // The leader's page is busy loading the game for twelve seconds: its room isn't looked at once.
+    t.rooms[0] = null;
+    t.run(12);
+    expect(b.state().go?.seed).toBe(9);
+    expect(b.state().at).toBe("in");
+    t.rooms[0] = a;
+    t.run(3);
+    expect(b.state().at).toBe("in");
+  });
+
+  it("a room page going away never ends a game that has started, for anybody", () => {
+    const t = table(75, 0);
+    const a = t.open(0, "A", true);
+    t.run(2);
+    const b = t.open(1, "B", false);
+    const c = t.open(2, "C", false);
+    t.run(3);
+    a.start(4);
+    t.run(1);
+    expect([b.state().go?.seed, c.state().go?.seed]).toEqual([4, 4]);
+    // One friend's room goes away in the middle of the game, then the maker's own (it says goodbye as it goes).
+    t.close(2);
+    t.run(5);
+    t.close(0);
+    t.run(120);
+    // The one who is left still has his game: the same start, still "in", nothing for a screen to close on.
+    expect(b.state().at).toBe("in");
+    expect(b.state().go).toEqual({ seed: 4, ids: ["id0", "id1", "id2"], foe: "sunday" });
+    // Only when he comes back to the room after the game is he told the maker has gone.
+    b.again();
+    t.run(ROOM.leaderQuiet / 1000 + 2);
+    expect(b.state().at).toBe("gone");
   });
 });
