@@ -1,5 +1,6 @@
 // Plays a lot of downs quickly and reports: which moves came up, the same one twice running for one man, joints that jump
 // (further in one frame than a body can go), men left floating or sunk, and what drawing 22 players costs. check.html?n=60
+// &called=60: they stand about while a play is picked, and it is called that many steps before the snap (left out: it is called from the start).
 // &rules=1: by the arcade game's own rules, as the real screens play it (&arcade=1 is only the look).
 import * as THREE from "three";
 import { Stage } from "@/components/rebuild/gameday/stage3d";
@@ -9,12 +10,13 @@ import { autoDepth, lineupFrom } from "@/lib/rebuild/depth";
 import { newSave, rosterOf } from "@/lib/rebuild/season";
 import { PASS_PLAYS, RUN_PLAYS } from "@/lib/rebuild/play/design";
 import { botStep, cpuCarry, PlaySim } from "@/lib/rebuild/play/sim";
+let picking = false;
 const q = new URLSearchParams(location.search), N = (k: string, d: number) => Number(q.get(k) ?? d);
 const pack = await (await fetch("/rebuild-data/nfl.v7.json")).json();
 await loadAthletes("nfl");
 // (The players session's modelled men, where that code is in.)
 for (const m of Object.values(import.meta.glob("@/components/rebuild/athlete/hero.ts"))) if (q.get("new")) await Promise.all([((await m()) as any).loadHero(1, true), ((await m()) as any).loadHero(2, true)]);
-{ const { want } = await import("@/components/rebuild/athlete/packs"); if (!q.get("nopacks")) for (const p of ["nfl-stances", "nfl-quarterback", "nfl-runs", "nfl-jukes", "nfl-line", "nfl-tackles", "nfl-kicks"] as const) await want(p); }
+{ const { want } = await import("@/components/rebuild/athlete/packs"); if (!q.get("nopacks")) for (const p of ["nfl-stances", "nfl-quarterback", "nfl-runs", "nfl-jukes", "nfl-line", "nfl-tackles", "nfl-knockouts", "nfl-kicks", "nfl-stars"] as const) await want(p); }
 const save = (newSave as any)(pack, 6, 0, 3), L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
 const st = new Stage(document.getElementById("g") as HTMLCanvasElement) as any; st.resize(96, 64, 1);
 const kit = { oc: "#1d3f8f", oc2: "#f2c230", dc: "#7a1230", ez: "#1d3f8f", ezName: "HOME" } as any;
@@ -31,11 +33,11 @@ for (let p = 0; p < n; p++) {
   const was = new Map<string, Float32Array>(); let bw: THREE.Vector3 | null = null; const lastOf = new Map<string, string>();
   const frame = (check: boolean) => {
     const ev = sim.events.splice(0); clock += g; st.events(sim, ev); st.aim({ fx: sim.ball.x, fy: sim.ball.y, back: 9, height: 4, ahead: 2, flip: false, lift: 0, speed: 20, orbit: 0 }, g, false);
-    const t = performance.now(); const draw = st.renderer.render; const comp = st.composer; st.composer = null; st.renderer.render = () => {}; st.frame(sim, kit, { clock, shake: 0, toGo: 10, side: "o", plain: true }, g); st.renderer.render = draw; st.composer = comp; cost += performance.now() - t; frames++;
+    const t = performance.now(); const draw = st.renderer.render; const comp = st.composer; st.composer = null; st.renderer.render = () => {}; st.frame(sim, kit, { clock, shake: 0, toGo: 10, side: "o", plain: picking }, g); st.renderer.render = draw; st.composer = comp; cost += performance.now() - t; frames++;
     // The ball may not jump either (yards in a frame).
     if (bw && check) { const d = bw.distanceTo(st.ball.position); if (d > 0.75) { const k = `ball ${sim.ball.air ? "in the air" : sim.ball.held ? "held" : "loose"}`; pops[k] = (pops[k] ?? 0) + 1; { const r = st.rigs.get(sim.ball.held); ballWorst.push(`${k} ${d.toFixed(2)} play ${p} t ${sim.t.toFixed(2)} ${ev.join(",")}${r ? ` ${sim.phase} doing ${r.doing || "-"} ${r.through?.toFixed(2)} gather ${r.gather?.toFixed(2)} ball ${[st.ball.position, r.hand, r.hands, r.root.position].map((v: any) => v.toArray().map((x: number) => x.toFixed(1)).join(" ")).join(" | ")}${st.hop ? " hop" : ""}${st.freed ? " freed" : ""}` : ""}`); }; } } bw = st.ball.position.clone();
     for (const e of sim.ents) {
-      const r = st.rigs.get(e.id), A = r.ath; r.root.updateMatrixWorld(true);
+      const r = st.rigs.get(e.id); if (!r) continue; const A = r.ath; r.root.updateMatrixWorld(true); // (They are made a few a picture.)
       const id = r.doing ?? "";
       if (id && lastOf.get(e.id) !== id + r.nth) { lastOf.set(e.id, id + r.nth); seen[id] = (seen[id] ?? 0) + 1; }
       if (!id) lastOf.delete(e.id);
@@ -57,7 +59,8 @@ for (let p = 0; p < n; p++) {
       was.set(e.id, now);
     }
   };
-  for (let i = 0; i < N("pre", 90); i++) frame(i > 5);
+  for (let i = 0; i < N("pre", 90); i++) { picking = i < N("pre", 90) - N("called", 90); frame(i > 5); }
+  picking = false;
   sim.snap(); let end = 0, k = 0;
   while (end < N("after", 240) && k++ < 900) {
     if (!sim.result) { run || sim.phase !== "run" ? botStep(sim) : cpuCarry(sim); if (sim.phase === "run" && sim.runT > 0.3) { const x = rnd.next(); const m = N("moves", 1); if (x < 0.012 * m) sim.juke(rnd.next() < 0.5 ? -1 : 1); else if (x < 0.016 * m) sim.spin(); else if (x < 0.024 * m) sim.truck(); else if (x < 0.0265 * m) sim.dive(); } } else end++;

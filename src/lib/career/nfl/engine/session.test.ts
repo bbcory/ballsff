@@ -132,6 +132,38 @@ describe("career football: one game as one player", () => {
     expect(part).toBeGreaterThan(0);
   }, 60_000);
 
+  it("with the rotation on, a man sharing the job plays about his share, is told why he sat, and the game still finishes and repeats", () => {
+    const go = (rotate: boolean, seed: number) => {
+      const s = new CareerSession(ask("RB", "full", seed, { role: { starter: false, share: 0.5 }, trust: 50 }), rotate ? { rotate } : {});
+      const r = makeRng(seed);
+      let [snaps, sat, told] = [0, 0, 0];
+      for (let b = s.next(), n = 0; b && n < 300; b = s.next(), n++) {
+        snaps++;
+        if (b.sat) {
+          sat += b.sat.snaps;
+          told += +(b.sat.why.length > 10);
+          // The lines are the engine's own plays, in order, and the score never runs backwards.
+          expect(b.sat.lines.length).toBeLessThanOrEqual(7);
+          b.sat.lines.forEach((l, i, all) => expect(l.text.length > 0 && l.us + l.them >= (all[i - 1]?.us ?? 0) + (all[i - 1]?.them ?? 0)).toBe(true));
+          expect(b.sat.relief?.name).toBeTruthy();
+        }
+        s.done(autoDown(b.down, 0.5, r));
+      }
+      return { snaps, sat, told, over: s.over, score: s.result().score };
+    };
+    let [on, out] = [0, 0];
+    for (let g = 0; g < 6; g++) {
+      const a = go(true, 40 + g);
+      expect(a.over).toBe(true);
+      expect(a.told).toBeGreaterThan(2);
+      [on, out] = [on + a.snaps, out + a.sat];
+    }
+    expect(on / (on + out)).toBeGreaterThan(0.4);
+    expect(on / (on + out)).toBeLessThan(0.62);
+    expect(go(true, 40)).toEqual(go(true, 40));
+    expect(go(false, 40).sat).toBe(0);
+  }, 60_000);
+
   it("the same game twice is the same game", () => {
     const a = play(ask("WR", "full", 17)).r;
     const b = play(ask("WR", "full", 17)).r;
@@ -288,6 +320,33 @@ describe("career football: one down, graded on his own job", () => {
     expect(sharp.yards).toBeGreaterThan(idle.yards);
   }, 60_000);
 
+  it("a quarterback's thumb left on the stick doesn't steer the back he handed it to", () => {
+    const backs = RUN_PLAYS.filter((p) => p.run?.carrier === "RB");
+    const go = (dx: number, dy: number) => {
+      const yards: number[] = [];
+      let out = 0;
+      for (let k = 0; k < 90; k++) {
+        const d = down("QB", L(6).QB.id, k, backs[k % backs.length]!);
+        d.sim.snap();
+        for (let i = 0; i < 1500 && !d.sim.result; i++) {
+          // (What the screen used to pass on: the stick as it was when he took the snap, and again as it moved.)
+          if ((dx || dy) && d.sim.phase === "run" && i % 9 === 0) d.sim.steerDir(dx, dy);
+          d.step();
+        }
+        yards.push(d.sim.result!.yards);
+        out += +(d.sim.result!.note === "Out of bounds");
+      }
+      return { mean: yards.reduce((a, b) => a + b, 0) / yards.length, worst: Math.min(...yards), out };
+    };
+    const alone = go(0, 0);
+    for (const [dx, dy] of [[0, -1], [1, 0], [-1, 0]] as const) {
+      const r = go(dx, dy);
+      expect(r.worst).toBeGreaterThan(-9);
+      expect(r.mean).toBeGreaterThan(alone.mean - 2);
+      expect(r.out).toBeLessThan(9);
+    }
+  }, 60_000);
+
   it("an edge rusher who reads his blocker gets home more than one who guesses, on runs too", () => {
     const edge = L(20).EDGE[0]!;
     const free = (right: boolean, run: boolean) => {
@@ -385,5 +444,62 @@ describe("career football: one down, graded on his own job", () => {
     const o = () => ({ off: L(6), def: L(20), play: PASS_PLAYS[3]!, look: DEF_LOOKS[1]!, los: 30, rng: makeRng(5) });
     const a = new PlaySim(o());
     expect(a.userOff).toBeNull();
+  });
+
+  it("a takeover waits for his tap with the arcade rules, comes on for the down that is up, and by itself late in the game", () => {
+    const b = T.WR.starters[0]!.build;
+    const p = { ...player("WR"), now: b.ceil, pie: b.pie, sig: T.WR.pies.skill[0]!.main.id } as CareerPlayer;
+    const s = new CareerSession(ask("WR", "full", 11, { player: p }));
+    s.arcade = [0, 0];
+    expect(s.takeOver()).toBe(false);
+    const first = s.next()!;
+    expect(first.ready).toBe(false);
+    expect(s.takeOver()).toBe(false);
+    s.heat = 1;
+    const thumb = makeRng(5);
+    s.done(autoDown(first.down, 0.7, thumb));
+    // Full: it stays his, down after down.
+    for (let k = 0; k < 5; k++) {
+      const w = s.next()!;
+      expect([w.ready, w.hot, w.heat], `down ${k}`).toEqual([true, false, 1]);
+      s.done(autoDown(w.down, 0.7, thumb));
+    }
+    const was = s.next()!;
+    expect(s.takeOver()).toBe(true);
+    const now = s.next()!;
+    expect([now.ready, now.hot, now.lit, now.hotLeft]).toEqual([false, true, true, s.sig!.downs]);
+    expect(now.down).not.toBe(was.down);
+    expect([now.down.sim.o.play.id, now.down.sim.o.look, now.q]).toEqual([was.down.sim.o.play.id, was.down.sim.o.look, was.q]);
+    expect(s.takeOver()).toBe(false);
+    s.done(autoDown(now.down, 0.7, thumb));
+    expect(s.hotLeft).toBe(s.sig!.downs - 1);
+    // Never tapped again: it comes on by itself in the last four minutes.
+    [s.heat, s.hotLeft] = [1, 0];
+    let on = 0;
+    for (let w = s.next(), n = 0; w && n < 200; w = s.next(), n++) {
+      if (w.lit) on = w.q.q >= 4 && w.q.clock <= 240 ? 1 : -1;
+      if (on) break;
+      s.done(autoDown(w.down, 0.7, thumb));
+    }
+    expect(on).toBe(1);
+  }, 60_000);
+
+  it("a quarterback who picked another play before he taps his takeover keeps the play he picked", () => {
+    const b = T.QB.starters[0]!.build;
+    const s = new CareerSession(ask("QB", "full", 11, { trust: 90, player: { ...player("QB"), now: b.ceil, pie: b.pie, sig: T.QB.pies.skill[0]!.main.id } as CareerPlayer }));
+    s.arcade = [0, 0];
+    s.heat = 1;
+    const was = s.next()!;
+    const at = was.options.findIndex((o) => o.play.id !== was.down.sim.o.play.id);
+    expect(at).toBeGreaterThan(0);
+    s.choose(at);
+    const [picked, list] = [was.options[at]!.play.id, was.options.map((o) => o.play.id)];
+    expect(s.takeOver()).toBe(true);
+    const now = s.next()!;
+    expect(now.down.sim.o.play.id).toBe(picked);
+    expect(now.options.map((o) => o.play.id)).toEqual(list);
+    // And he can still change his mind, with it on.
+    s.choose(0);
+    expect([s.next()!.down.sim.o.play.id, s.next()!.hot]).toEqual([list[0], true]);
   });
 });

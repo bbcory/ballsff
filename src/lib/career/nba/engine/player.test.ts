@@ -5,19 +5,11 @@ import { dunkReach, readShot } from "@/lib/rebuild/nba/play/shot";
 import { HoopSim, topOf, topSpeed, type PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { poolOf, spent } from "../../math";
 import { FEEL, overall22 } from "./attrs";
+import { mePlayer } from "./made-up";
 import { toGame } from "./player";
 import { TABLES } from "./tables";
 
-const LOOK = { skin: "#8a5a3c", head: "a", face: {}, hair: { style: "twists", color: "#15110f" }, beard: { style: "goatee", color: "#15110f" }, shape: { arms: 1.1, waist: 9 }, tattoos: { armL: "x" } };
-export function mePlayer(posIdx = 0, starter = 0, age = 24, patch: Ratings = {}): CareerPlayer {
-  const pos = (["PG", "SG", "SF", "PF", "C"] as const)[posIdx]!;
-  const t = TABLES[pos];
-  const b = t.starters[starter]!.build;
-  return {
-    id: "me-test", first: "Test", last: "Player", num: "7", town: "Here", origin: "smalltown", sport: "nba", pos, age, body: b.body, ceil: { ...b.ceil, [FEEL]: 99 }, now: { ...t.start(b, age), ...patch }, part: {}, points: 0, breaks: 0,
-    look: LOOK, gear: { home: { band: "wide", armL: "sleeve", shoeC: "#35d0c0", made: "up" } }, badges: {}, loadouts: [[], []], loadout: 0, anims: {}, persona: { me: 0, loud: 0, brand: 0 }, wear: 0,
-  };
-}
+export { mePlayer };
 
 describe("career basketball player in the game engine", () => {
   it("becomes a game player on the league's scale, with the finer ratings beside it", () => {

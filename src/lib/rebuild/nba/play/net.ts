@@ -11,11 +11,15 @@
  * slow connection never turns a perfect release into a late one. The host believes it only within a third of a
  * second, and only for the guest's own team.
  */
-import { ARC, cueFor, type Cue } from "./arcade";
+import { ARC, cueFor, READ, type Cue } from "./arcade";
+import { flowing } from "./flow";
+import { lobLeft, stunting } from "./stunts";
 import { CT } from "./court";
 import { FEET, FOOT_STEPS, IDEAL, LIFT, SHOT } from "./shot";
 import { COVERS, HZ, IN, MOVES, PLAYS, type MoveKind, type Ent, type Ev, type HoopSim, type ShotKind } from "./sim";
 
+/** `flow`: added to a stick that was pointing while the away team had the ball. */
+const TURNED = 1000;
 const PHASES = ["live", "dead", "ft", "final"] as const;
 const BALL = ["held", "shot", "pass", "loose", "net"] as const;
 const KINDS: ShotKind[] = ["jumper", "layup", "dunk", "ft"];
@@ -45,7 +49,8 @@ export interface Snap {
   /** Ten players × PER numbers, in the game's own order. */
   e: number[];
   /** Ball: state, x, y, height (×20), holder, pass target, shooter of a shot in the air. */
-  b: [number, number, number, number, number, number, number];
+  /** (The last one only for a lob: how many steps it still has.) */
+  b: [number, number, number, number, number, number, number, number?];
   /** Each role's player, rebound up for grabs, free throws left. */
   c: [number, number];
   rb: 0 | 1;
@@ -101,7 +106,7 @@ export class HostLink {
         Math.round(p.vx * 10),
         Math.round(p.vy * 10),
         // (Eight moves need three bits: two at 7, the third at 13, past the ones already spoken for.)
-        (p.jump > 0 ? 1 : 0) | (p.stun > 0 ? 2 : 0) | (s ? 4 : 0) | (s && s.auto ? 8 : 0) | (p.side ? 16 : 0) | (p.hands > 0 ? 32 : 0) | (p.mv > 0 ? 64 : 0) | ((p.mk & 3) << 7) | ((p.mk & 4) << 11) | (p.hot ? 512 : 0) | (p.cut > 0 ? 1024 : 0) | ((s?.foot ? FEET.indexOf(s.foot) + 1 : 0) << 11),
+        (p.jump > 0 ? 1 : 0) | (p.stun > 0 ? 2 : 0) | (s ? 4 : 0) | (s && s.auto ? 8 : 0) | (p.side ? 16 : 0) | (p.hands > 0 ? 32 : 0) | (p.mv > 0 ? 64 : 0) | ((p.mk & 3) << 7) | ((p.mk & 4) << 11) | (p.hot ? 512 : 0) | (p.cut > 0 ? 1024 : 0) | ((s?.foot ? FEET.indexOf(s.foot) + 1 : 0) << 11) | (p.down ? 16384 : 0),
         s ? s.t : 0,
         s ? s.rel : 0,
         s ? KINDS.indexOf(s.kind) * 100 + Math.round(s.pw * 10) : 0,
@@ -129,7 +134,7 @@ export class HostLink {
       pl: PLAYS.indexOf(sim.play),
       cv: guestDefends ? COVERS.indexOf(sim.cover) : undefined,
       e,
-      b: [BALL.indexOf(b.state), Math.round(b.x * 20), Math.round(b.y * 20), Math.round(b.z * 20), b.holder, b.to, b.fl ? b.fl.shooter : -1],
+      b: [BALL.indexOf(b.state), Math.round(b.x * 20), Math.round(b.y * 20), Math.round(b.z * 20), b.holder, b.to, b.fl ? b.fl.shooter : -1, ...((stunting(sim) && b.state === "pass" && b.lob ? [lobLeft(sim)] : []) as [number?])],
       c: [sim.ctrl[0], sim.ctrl[1]],
       rb: sim.reb ? 1 : 0,
       ft: sim.ft ? sim.ft.left : 0,
@@ -172,7 +177,12 @@ export class HostLink {
     if (!ALLOWED.has(code) || !Number.isFinite(a) || !Number.isFinite(b)) return false;
     const sim = this.sim;
     const g = this.guest;
-    if (code === IN.stick) sim.stick(g, Math.max(-1, Math.min(1, a / 127)), Math.max(-1, Math.min(1, b / 127)));
+    if (code === IN.stick) {
+      // `flow`: his thumb was pointing on the floor as his phone had it, and it may have turned round since (or not yet).
+      const his = a > 500 ? 1 : 0;
+      const k = flowing(sim) && his !== sim.offTeam ? -1 : 1;
+      sim.stick(g, k * Math.max(-1, Math.min(1, (a - his * TURNED) / 127)), k * Math.max(-1, Math.min(1, b / 127)));
+    }
     else if (code === IN.shootDown) sim.shootDown(g);
     else if (code === IN.shootUp) sim.shootUp(g, Math.max(0, Math.round(a)));
     else if (code === IN.pass) {
@@ -269,6 +279,7 @@ export class GuestLink {
       p.vy = s.e[o + 5]! / 10;
       p.jump = f & 1 ? Math.max(p.jump, 1) : 0;
       p.stun = f & 2 ? Math.max(p.stun, 1) : 0;
+      if (sim.arc) p.down = f & 16384 ? 1 : 0;
       p.hands = f & 32 ? 1 : 0;
       p.mv = f & 64 ? Math.max(p.mv, 1) : 0;
       p.mk = ((f >> 7) & 3) | ((f >> 11) & 4);
@@ -286,7 +297,7 @@ export class GuestLink {
         const more = foot ? FOOT_STEPS : 0;
         // Keep the shot's own clock running forward on this phone; never wind it back to an older snap.
         if (!p.shot || p.shot.kind !== kind || s.e[o + 8]! !== p.shot.rel) {
-          p.shot = { kind, t, ideal: s.a?.i[i] || IDEAL[kind] + more, lift: LIFT[kind] + more, rel: s.e[o + 8]!, read: { spot: 1, three: false, dist: 0, kind, base: 0 }, pw, gw: pw + SHOT.goodPad, auto: (f & 8) > 0, open: 0, gx: p.x, gy: p.y, ...(foot ? { foot } : {}) };
+          p.shot = { kind, t, ideal: s.a?.i[i] || IDEAL[kind] + more, lift: LIFT[kind] + more + (sim.arc?.rules.read && kind === "jumper" ? READ.feet : 0), rel: s.e[o + 8]!, read: { spot: 1, three: false, dist: 0, kind, base: 0 }, pw, gw: pw + SHOT.goodPad, auto: (f & 8) > 0, open: 0, gx: p.x, gy: p.y, ...(foot ? { foot } : {}) };
         } else p.shot.t = Math.max(p.shot.t, t);
         p.act = "shoot";
       } else {
@@ -301,6 +312,12 @@ export class GuestLink {
     b.z = s.b[3] / 20;
     b.holder = s.b[4];
     b.to = s.b[5];
+    if (stunting(sim)) {
+      // (A lob on its way: how many steps it still has, for the light on SHOOT.)
+      const left = s.b[7] ?? -1;
+      b.lob = s.b[7] !== undefined;
+      if (b.lob) (b.pt = 0), (b.pT = Math.max(0, left));
+    }
     // The screen only asks a shot in the air who shot it and how long ago.
     b.fl = s.b[6] >= 0 ? (b.fl && b.fl.shooter === s.b[6] ? b.fl : ({ shooter: s.b[6], t: 0 } as NonNullable<typeof b.fl>)) : null;
     for (const ev of s.ev) {
@@ -328,6 +345,7 @@ export class GuestLink {
       if (p.shot && p.shot.rel < 0) p.shot.t += dt * HZ;
     }
     if (sim.ball.fl) sim.ball.fl.t += dt * HZ;
+    if (stunting(sim) && sim.ball.state === "pass" && sim.ball.lob) sim.ball.pt = Math.min(sim.ball.pT, sim.ball.pt + dt * HZ);
   }
 
   // ── the guest's thumbs ──────────────────────────────────────────────────
@@ -344,10 +362,11 @@ export class GuestLink {
     const k = m > 1 ? 1 / m : 1;
     const a = Math.round(dx * k * 127);
     const b = Math.round(dy * k * 127);
-    if (`${a},${b}` === this.lastStick) return;
-    this.lastStick = `${a},${b}`;
+    const turned = flowing(this.sim) && this.sim.offTeam === 1 ? TURNED : 0;
+    if (`${a + turned},${b}` === this.lastStick) return;
+    this.lastStick = `${a + turned},${b}`;
     if (this.sim.arc && this.sim.offTeam !== this.me) this.stamp(false);
-    this.out.push([IN.stick, a, b]);
+    this.out.push([IN.stick, a + turned, b]);
   }
   shootDown() {
     this.stamp();

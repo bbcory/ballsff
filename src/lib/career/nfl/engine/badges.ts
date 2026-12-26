@@ -7,12 +7,13 @@
  * in games (`feats`, counted by down.ts), needs the ratings (and sometimes the body) for each rarity, and only works
  * when it is in his loadout. Real players get theirs worked out from their ratings (`badgesOf`), best five.
  */
+import { BREAK } from "@/lib/rebuild/play/sim";
 import { ABILITY, type Ability } from "@/lib/rebuild/play/stars";
 import { wornTier } from "../../badge-points";
 import { carried } from "../../pie";
 import { badgeSlice, bodyOf, SKILL } from "./slices";
 import type { Player } from "@/lib/rebuild/types";
-import type { BadgeDef, Body, CareerPlayer, CareerPos, FootballPos, Ratings, Tier } from "../../contract";
+import type { AbilityEffect, BadgeDef, Body, CareerPlayer, CareerPos, FootballPos, Ratings, Tier } from "../../contract";
 
 type V5 = [number, number, number, number, number];
 type BodyNeed = NonNullable<BadgeDef["tiers"][number]["body"]>;
@@ -87,7 +88,7 @@ const SPECS: Spec[] = [
   // ---- Passing
   { id: "poise", name: "Pocket Poise", group: "Passing", note: "Stays accurate with a rusher in his face.", earn: "Complete passes under pressure", positions: ["QB"], perk: "pressAcc", vals: [0.1, 0.18, 0.26, 0.34, 0.45], say: pct("of the accuracy lost under pressure kept"), attrs: ["tup", "awr"], feats: { "pass.pressure": 3 } },
   { id: "deepball", name: "Deep Ball", group: "Passing", note: "Long throws land where he wants them.", earn: "Complete throws of 20 yards and more", positions: ["QB"], perk: "deepAcc", vals: [0.06, 0.1, 0.14, 0.19, 0.25], say: pct("less scatter on deep throws"), attrs: ["thd", "thp"], feats: { "pass.deep": 3 } },
-  { id: "dart", name: "Dart", group: "Passing", note: "Short throws on the numbers, every time.", earn: "Complete short throws", positions: ["QB"], perk: "shortAcc", vals: [0.06, 0.1, 0.14, 0.19, 0.25], say: pct("less scatter on short throws"), attrs: ["ths"], feats: { "pass.short": 1 } },
+  { id: "dart", name: "Dart", group: "Passing", note: "Short throws land closer.", earn: "Complete short throws", positions: ["QB"], perk: "shortAcc", vals: [0.06, 0.1, 0.14, 0.19, 0.25], say: pct("less scatter on short throws"), attrs: ["ths"], feats: { "pass.short": 1 } },
   { id: "onthemove", name: "On the Move", group: "Passing", note: "Accurate rolling out and on the run.", earn: "Complete throws on the move", positions: ["QB"], perk: "moveAcc", vals: [0.12, 0.2, 0.3, 0.4, 0.55], say: pct("of the accuracy lost on the move kept"), attrs: ["tor", "agi"], feats: { "pass.move": 3 } },
   { id: "window", name: "Tight Window", group: "Passing", note: "Fits the ball in where there isn't room.", earn: "Complete contested throws", positions: ["QB"], perk: "window", vals: [0.02, 0.035, 0.05, 0.065, 0.085], say: pts("on his contested throws"), attrs: ["thm", "ths"], feats: { "pass.tight": 2, "placed.2": 2 } },
   { id: "houdini", name: "Houdini", group: "Passing", note: "A step faster once he tucks it and runs.", earn: "Scramble for 8 yards and more", positions: ["QB"], perk: "scramble", vals: [0.012, 0.02, 0.03, 0.04, 0.055], say: pct("faster scrambling"), attrs: ["spd", "elu"], feats: { "qb.scramble": 3 } },
@@ -96,9 +97,9 @@ const SPECS: Spec[] = [
   { id: "spin", name: "Spin Cycle", group: "Ball carrier", note: "Spins out of more tackles.", earn: "Spin out of tackles", positions: RUNNERS, perk: "spin", vals: [0.02, 0.035, 0.05, 0.065, 0.085], say: pts("on a spin"), attrs: ["agi", "elu"], feats: { "move.spin": 1 } },
   { id: "truck", name: "Truck Stick", group: "Ball carrier", note: "Runs through more tacklers with the shoulder down.", earn: "Run through tacklers", positions: ["RB"], perk: "truck", vals: [0.02, 0.035, 0.05, 0.065, 0.085], say: pts("lowering the shoulder"), attrs: ["pow", "str"], body: (t) => (t >= 3 ? { minWt: 215 } : undefined), feats: { "move.truck": 1, "run.broken": 1 } },
   { id: "stiff", name: "Stiff Arm", group: "Ball carrier", note: "Every tackler has a harder time getting him down.", earn: "Break tackles", positions: ["RB", "WR", "TE"], perk: "stiff", vals: [0.008, 0.014, 0.02, 0.027, 0.035], say: pts("off every tackle against him"), attrs: ["str"], feats: { "run.broken": 2 } },
-  { id: "vault", name: "The Vault", group: "Ball carrier", note: "Doesn't put the ball on the ground.", earn: "Carry and catch without fumbling", positions: RUNNERS, perk: "secure", vals: [0.12, 0.2, 0.3, 0.4, 0.55], say: pct("fewer fumbles"), attrs: ["bsc"], feats: { touch: 0.25 } },
+  { id: "vault", name: "The Vault", group: "Ball carrier", note: "Fumbles less.", earn: "Carry and catch without fumbling", positions: RUNNERS, perk: "secure", vals: [0.12, 0.2, 0.3, 0.4, 0.55], say: pct("fewer fumbles"), attrs: ["bsc"], feats: { touch: 0.25 } },
   { id: "breakaway", name: "Breakaway", group: "Ball carrier", note: "Pulls away once he's in the open field.", earn: "Runs and catches of 20 yards and more", positions: ["RB", "WR"], perk: "breakaway", vals: [0.006, 0.01, 0.015, 0.02, 0.028], say: pct("faster in the open field"), attrs: ["spd", "acc"], body: (t) => (t >= 4 ? { maxWt: 225 } : undefined), feats: { "run.breakaway": 4, "run.long": 1, "rec.yac": 1 } },
-  { id: "fallforward", name: "Fall Forward", group: "Ball carrier", note: "Always gets the extra yard.", earn: "Convert short yardage", positions: ["RB"], perk: "fallFwd", vals: [0.2, 0.35, 0.5, 0.7, 0.95], say: (v) => `+${v.toFixed(2)} yards when tackled`, attrs: ["pow", "str"], body: (t) => (t >= 3 ? { minWt: 210 } : undefined), feats: { "run.short": 3, touch: 0.1 } },
+  { id: "fallforward", name: "Fall Forward", group: "Ball carrier", note: "Falls forward for a little more.", earn: "Convert short yardage", positions: ["RB"], perk: "fallFwd", vals: [0.2, 0.35, 0.5, 0.7, 0.95], say: (v) => `+${v.toFixed(2)} yards when tackled`, attrs: ["pow", "str"], body: (t) => (t >= 3 ? { minWt: 210 } : undefined), feats: { "run.short": 3, touch: 0.1 } },
   // ---- Receiving
   { id: "hands", name: "Sure Hands", group: "Receiving", note: "Catches the ones he should.", earn: "Catch passes", positions: OFF_BALL, perk: "hands", vals: [0.003, 0.005, 0.008, 0.011, 0.015], say: pts("on an open catch"), attrs: ["cth"], feats: { "rec.catch": 1 } },
   { id: "contested", name: "Mine", group: "Receiving", note: "Wins the ball with a defender on him.", earn: "Win contested catches", positions: ["WR", "TE"], perk: "contest", vals: [0.02, 0.035, 0.05, 0.065, 0.085], say: pts("on a contested catch"), attrs: ["cit", "cth"], body: (t) => (t >= 4 ? { minHt: 73 } : undefined), feats: { "rec.tough": 3 } },
@@ -116,7 +117,7 @@ const SPECS: Spec[] = [
   { id: "blitzer", name: "Heat Seeker", group: "Pass rush", note: "Gets off the block when he's sent.", earn: "Get home on a blitz", positions: ["LB", "S", "CB"], perk: "shed", vals: [0.06, 0.1, 0.15, 0.2, 0.27], say: secs("sooner off a block"), attrs: ["bli", "acc"], feats: { "def.sack": 4, "def.pressure": 2 } },
   // ---- Run defense
   { id: "tackler", name: "Sure Tackler", group: "Run defense", note: "Wraps up and finishes.", earn: "Make tackles", positions: ALL_D, perk: "tackle", vals: [0.01, 0.018, 0.026, 0.035, 0.045], say: pts("on every tackle"), attrs: ["tak"], feats: { "def.tackle": 1 } },
-  { id: "shed", name: "Block Shedder", group: "Run defense", note: "Blockers can't hold him.", earn: "Tackles at or behind the line", positions: FRONT, perk: "shed", vals: [0.06, 0.1, 0.15, 0.2, 0.27], say: secs("sooner off a block"), attrs: ["rsh", "str"], feats: { "def.tfl": 3, "def.tackle": 0.4 } },
+  { id: "shed", name: "Block Shedder", group: "Run defense", note: "Gets off blocks sooner.", earn: "Tackles at or behind the line", positions: FRONT, perk: "shed", vals: [0.06, 0.1, 0.15, 0.2, 0.27], say: secs("sooner off a block"), attrs: ["rsh", "str"], feats: { "def.tfl": 3, "def.tackle": 0.4 } },
   { id: "bighit", name: "Hit Stick", group: "Run defense", note: "The ball comes out when he arrives.", earn: "Force fumbles", positions: ["LB", "S", "EDGE"], perk: "bigHit", vals: [0.15, 0.25, 0.4, 0.55, 0.75], say: pct("more forced fumbles"), attrs: ["tak", "str"], body: (t) => (t >= 3 ? { minWt: 205 } : undefined), feats: { "def.ff": 8, "def.tackle": 0.3 } },
   // ---- Coverage
   { id: "lockdown", name: "Glue", group: "Coverage", note: "Stays in his man's pocket through the break.", earn: "Blanket your man", positions: BACK, perk: "cover", vals: [0.08, 0.14, 0.2, 0.27, 0.36], say: (v) => `+${v.toFixed(2)} at every break against him`, attrs: ["man", "agi"], feats: { "def.blanket": 2, "def.jumped": 2 } },
@@ -133,29 +134,29 @@ const SPECS: Spec[] = [
   { id: "quickread", name: "Quick Read", group: "Passing", note: "Knows where the short one is before the snap.", earn: "Complete short throws", positions: ["QB"], perk: "shortAcc", vals: [0.06, 0.1, 0.14, 0.19, 0.25], say: pct("less scatter on short throws"), attrs: ["awr", "ths"], feats: { "pass.short": 1 }, mine: true },
   { id: "fieldvision", name: "Field Vision", group: "Passing", note: "Sees the deep one coming open.", earn: "Complete throws of 20 yards and more", positions: ["QB"], perk: "deepAcc", vals: [0.06, 0.1, 0.14, 0.19, 0.25], say: pct("less scatter on deep throws"), attrs: ["awr", "thm"], feats: { "pass.deep": 3 }, mine: true },
   { id: "anyangle", name: "Any Angle", group: "Passing", note: "Stays on target when his feet aren't set.", earn: "Complete throws on the move", positions: ["QB"], perk: "moveAcc", vals: [0.12, 0.2, 0.3, 0.4, 0.55], say: pct("of the accuracy lost on the move kept"), attrs: ["thm", "ths"], feats: { "pass.move": 2, "placed.2": 1 }, mine: true },
-  { id: "patience", name: "Patience", group: "Ball carrier", note: "Waits, then goes.", earn: "Runs of 10 yards and more", positions: ["RB"], perk: "burst", vals: [0.4, 0.7, 1, 1.4, 1.9], say: (v) => `+${v.toFixed(1)} acceleration`, attrs: ["vis", "awr"], feats: { "run.long": 3, touch: 0.1 }, mine: true },
+  { id: "patience", name: "Patience", group: "Ball carrier", note: "Gets going sooner once he sees the hole.", earn: "Runs of 10 yards and more", positions: ["RB"], perk: "burst", vals: [0.4, 0.7, 1, 1.4, 1.9], say: (v) => `+${v.toFixed(1)} acceleration`, attrs: ["vis", "awr"], feats: { "run.long": 3, touch: 0.1 }, mine: true },
   { id: "cutback", name: "Cutback", group: "Ball carrier", note: "Sees the lane behind the play.", earn: "Make tacklers miss with a juke", positions: ["RB"], perk: "juke", vals: [0.02, 0.035, 0.05, 0.065, 0.085], say: pts("on a juke"), attrs: ["vis", "elu"], feats: { "move.juke": 0.5, "move.ankles": 2 }, mine: true },
-  { id: "slippery", name: "Slippery", group: "Ball carrier", note: "Nobody gets a clean shot at him.", earn: "Break tackles", positions: ["RB"], perk: "stiff", vals: [0.008, 0.014, 0.02, 0.027, 0.035], say: pts("off every tackle against him"), attrs: ["elu", "agi"], feats: { "run.broken": 2 }, mine: true },
-  { id: "anvil", name: "Anvil", group: "Blocking", note: "Takes on the biggest man and keeps his feet.", earn: "Pick up rushers in pass protection", positions: ["RB"], perk: "stiff", vals: [0.008, 0.014, 0.02, 0.027, 0.035], say: pts("off every tackle against him"), attrs: ["pbk", "str"], feats: { "blk.pass": 2, "run.broken": 1 }, mine: true },
-  { id: "chip", name: "Chip Block", group: "Blocking", note: "Gets a shoulder into someone on every run.", earn: "Hold blocks on run plays", positions: ["RB"], perk: "rblock", vals: [0.08, 0.14, 0.2, 0.28, 0.38], say: secs("longer on a run block"), attrs: ["pbk"], feats: { "blk.run": 2 }, mine: true },
+  { id: "slippery", name: "Slippery", group: "Ball carrier", note: "Harder to bring down.", earn: "Break tackles", positions: ["RB"], perk: "stiff", vals: [0.008, 0.014, 0.02, 0.027, 0.035], say: pts("off every tackle against him"), attrs: ["elu", "agi"], feats: { "run.broken": 2 }, mine: true },
+  { id: "anvil", name: "Anvil", group: "Blocking", note: "Harder to bring down, for a man who blocks.", earn: "Pick up rushers in pass protection", positions: ["RB"], perk: "stiff", vals: [0.008, 0.014, 0.02, 0.027, 0.035], say: pts("off every tackle against him"), attrs: ["pbk", "str"], feats: { "blk.pass": 2, "run.broken": 1 }, mine: true },
+  { id: "chip", name: "Chip Block", group: "Blocking", note: "His block on a run play holds longer.", earn: "Hold blocks on run plays", positions: ["RB"], perk: "rblock", vals: [0.08, 0.14, 0.2, 0.28, 0.38], say: secs("longer on a run block"), attrs: ["pbk"], feats: { "blk.run": 2 }, mine: true },
   { id: "stem", name: "Stem Work", group: "Receiving", note: "Off the ball like it's a race.", earn: "Get open against man coverage", positions: ["WR"], perk: "burst", vals: [0.4, 0.7, 1, 1.4, 1.9], say: (v) => `+${v.toFixed(1)} acceleration`, attrs: ["rte", "acc"], feats: { "rec.open": 1, "rec.cut": 0.5 }, mine: true },
   { id: "mitts", name: "Strong Hands", group: "Receiving", note: "Rips it away.", earn: "Win contested catches", positions: ["WR", "TE"], perk: "contest", vals: [0.02, 0.035, 0.05, 0.065, 0.085], say: pts("on a contested catch"), attrs: ["cth", "awr"], feats: { "rec.tough": 3 }, mine: true },
   { id: "boxout", name: "Box Out", group: "Receiving", note: "Puts his body between the ball and the man.", earn: "Catch short passes in traffic", positions: ["WR", "TE"], perk: "possession", vals: [0.02, 0.03, 0.045, 0.06, 0.08], say: pts("on a short contested catch"), attrs: ["cit", "str"], feats: { "catch.traffic": 3 }, mine: true },
-  { id: "hinge", name: "Hinge", group: "Blocking", note: "Nobody turns his edge.", earn: "Pick up rushers in pass protection", positions: ["TE"], perk: "pblock", vals: [0.08, 0.14, 0.2, 0.28, 0.38], say: secs("longer on a pass block"), attrs: ["rbk", "pbk"], feats: { "blk.pass": 3 }, mine: true },
+  { id: "hinge", name: "Hinge", group: "Blocking", note: "His pass blocks hold longer.", earn: "Pick up rushers in pass protection", positions: ["TE"], perk: "pblock", vals: [0.08, 0.14, 0.2, 0.28, 0.38], say: secs("longer on a pass block"), attrs: ["rbk", "pbk"], feats: { "blk.pass": 3 }, mine: true },
   { id: "getoff", name: "Get-Off", group: "Pass rush", note: "Moving before the ball is.", earn: "Beat your blocker with speed", positions: ["EDGE"], perk: "burst", vals: [0.4, 0.7, 1, 1.4, 1.9], say: (v) => `+${v.toFixed(1)} acceleration`, attrs: ["prf", "acc"], feats: { "def.pressure": 1, "def.sack": 2 }, mine: true },
   { id: "dip", name: "Dip", group: "Pass rush", note: "Gets his shoulder under the block.", earn: "Beat your blocker with speed", positions: ["EDGE"], perk: "shed", vals: [0.06, 0.1, 0.15, 0.2, 0.27], say: secs("sooner off a block"), attrs: ["prf", "agi"], feats: { "def.pressure": 1, "def.sack": 2 }, mine: true },
   { id: "longarm", name: "Long Arm", group: "Pass rush", note: "Keeps blockers off his chest.", earn: "Beat your blocker with power", positions: ["EDGE"], perk: "shed", vals: [0.06, 0.1, 0.15, 0.2, 0.27], say: secs("sooner off a block"), attrs: ["prp", "str"], feats: { "def.pressure": 1, "def.tfl": 2 }, mine: true },
   { id: "clubmove", name: "Club", group: "Pass rush", note: "Swats hands and heads for the ball.", earn: "Force fumbles", positions: ["EDGE"], perk: "bigHit", vals: [0.15, 0.25, 0.4, 0.55, 0.75], say: pct("more forced fumbles"), attrs: ["prp", "tak"], feats: { "def.ff": 8, "def.sack": 2 }, mine: true },
   { id: "secondeffort", name: "Second Effort", group: "Pass rush", note: "The first move didn't work. The next one does.", earn: "Get to the quarterback", positions: ["EDGE"], perk: "rushWin", vals: [0.06, 0.1, 0.15, 0.2, 0.27], say: secs("sooner past his blocker"), attrs: ["pur", "awr"], feats: { "def.pressure": 1, "def.sack": 3 }, mine: true },
-  { id: "chasedown", name: "Runs It Down", group: "Run defense", note: "From the far side, every time.", earn: "Make tackles", positions: ["EDGE", "LB", "S"], perk: "tackle", vals: [0.01, 0.018, 0.026, 0.035, 0.045], say: pts("on every tackle"), attrs: ["pur"], feats: { "def.tackle": 1 }, mine: true },
-  { id: "shortzone", name: "Drop and Rob", group: "Coverage", note: "Sits under the throw nobody expects him near.", earn: "Break up passes", positions: ["EDGE"], perk: "picks", vals: [0.08, 0.15, 0.22, 0.3, 0.42], say: pct("more interceptions from his chances"), attrs: ["zon", "bsk"], feats: { "def.pd": 3, "def.int": 6 }, mine: true },
+  { id: "chasedown", name: "Runs It Down", group: "Run defense", note: "Makes more tackles, even from the far side.", earn: "Make tackles", positions: ["EDGE", "LB", "S"], perk: "tackle", vals: [0.01, 0.018, 0.026, 0.035, 0.045], say: pts("on every tackle"), attrs: ["pur"], feats: { "def.tackle": 1 }, mine: true },
+  { id: "shortzone", name: "Drop and Rob", group: "Coverage", note: "Turns more of his chances into interceptions.", earn: "Break up passes", positions: ["EDGE"], perk: "picks", vals: [0.08, 0.15, 0.22, 0.3, 0.42], say: pct("more interceptions from his chances"), attrs: ["zon", "bsk"], feats: { "def.pd": 3, "def.int": 6 }, mine: true },
   { id: "wingspan", name: "Hands Up", group: "Coverage", note: "Long arms in a short passing lane.", earn: "Break up passes", positions: ["EDGE"], perk: "breakup", vals: [0.015, 0.025, 0.035, 0.047, 0.06], say: pts("off a catch he contests"), attrs: ["bsk", "awr"], feats: { "def.pd": 3 }, mine: true },
   { id: "readreact", name: "Read and React", group: "Run defense", note: "Moving the right way on the first step.", earn: "Make plays near the line", positions: ["LB", "S"], perk: "burst", vals: [0.4, 0.7, 1, 1.4, 1.9], say: (v) => `+${v.toFixed(1)} acceleration`, attrs: ["awr", "pur"], feats: { "def.tackle": 0.5, "def.tfl": 2 }, mine: true },
   { id: "greendog", name: "Green Dog", group: "Pass rush", note: "His man blocks, so he comes.", earn: "Get home on a blitz", positions: ["LB"], perk: "rushWin", vals: [0.06, 0.1, 0.15, 0.2, 0.27], say: secs("sooner past his blocker"), attrs: ["bli", "awr"], feats: { "def.pressure": 2, "def.sack": 3 }, mine: true },
-  { id: "mirror", name: "Mirror", group: "Coverage", note: "Every step he takes, taken.", earn: "Blanket your man", positions: ["CB"], perk: "breakup", vals: [0.015, 0.025, 0.035, 0.047, 0.06], say: pts("off a catch he contests"), attrs: ["man", "spd"], feats: { "def.blanket": 1, "def.pd": 2 }, mine: true },
+  { id: "mirror", name: "Mirror", group: "Coverage", note: "Catches are harder with him that close.", earn: "Blanket your man", positions: ["CB"], perk: "breakup", vals: [0.015, 0.025, 0.035, 0.047, 0.06], say: pts("off a catch he contests"), attrs: ["man", "spd"], feats: { "def.blanket": 1, "def.pd": 2 }, mine: true },
   { id: "offcover", name: "Off Coverage", group: "Coverage", note: "Gives a cushion and closes it.", earn: "Blanket your man", positions: ["CB"], perk: "cover", vals: [0.08, 0.14, 0.2, 0.27, 0.36], say: (v) => `+${v.toFixed(2)} at every break against him`, attrs: ["zon", "spd"], feats: { "def.blanket": 2 }, mine: true },
   { id: "trap", name: "Trap", group: "Coverage", note: "Lets it look open.", earn: "Intercept passes", positions: ["CB"], perk: "picks", vals: [0.08, 0.15, 0.22, 0.3, 0.42], say: pct("more interceptions from his chances"), attrs: ["zon", "awr"], feats: { "def.int": 8, "def.pd": 1 }, mine: true },
-  { id: "hands2", name: "Club Hand", group: "Coverage", note: "Punches the ball out at the catch point.", earn: "Break up passes", positions: ["CB"], perk: "react", vals: [0.04, 0.07, 0.1, 0.14, 0.19], say: pct("quicker to break on a throw"), attrs: ["bsk", "awr"], feats: { "def.pd": 3 }, mine: true },
+  { id: "hands2", name: "Quick Trigger", group: "Coverage", note: "Breaks on the throw sooner.", earn: "Break up passes", positions: ["CB"], perk: "react", vals: [0.04, 0.07, 0.1, 0.14, 0.19], say: pct("quicker to break on a throw"), attrs: ["bsk", "awr"], feats: { "def.pd": 3 }, mine: true },
   { id: "range", name: "Range", group: "Coverage", note: "Gets there from the other hash.", earn: "Break on throws into your zone", positions: ["S"], perk: "burst", vals: [0.4, 0.7, 1, 1.4, 1.9], say: (v) => `+${v.toFixed(1)} acceleration`, attrs: ["zon", "spd"], feats: { "def.pd": 2, "def.tackle": 0.3 }, mine: true },
 ];
 
@@ -195,7 +196,7 @@ const SIG: { ab: Ability; positions: FootballPos[]; attrs: [string, string?] }[]
   { ab: "hawk", positions: ["S"], attrs: ["bsk", "zon"] },
 ];
 /** Downs the heat lasts at each rarity. */
-export const HEAT_DOWNS: V5 = [2, 3, 4, 5, 6];
+export const HEAT_DOWNS: V5 = [4, 5, 6, 7, 8];
 const sigId = (ab: Ability) => `sig-${ab}`;
 
 function sigDef(x: (typeof SIG)[number]): BadgeDef {
@@ -237,8 +238,8 @@ const add = (into: Perks, s: Spec, tier: number) => {
   into[s.perk] = into[s.perk] ? Math.max(into[s.perk] as number, v) + Math.min(into[s.perk] as number, v) * 0.5 : v;
 };
 
-const SECOND_WORTH = 0.8;
-const HOT_WORTH = 1.5;
+const SECOND_WORTH = 1.1;
+const HOT_WORTH = 2;
 /** The perks a list of badges is worth at a rarity, times `by` (two badges on one perk count the better one). */
 const worth = (ids: string[], tier: number, by: number): Perks => {
   const out: Perks = {};
@@ -256,6 +257,32 @@ const plus = (a: Perks, b: Perks): Perks => {
 const pies = (p: Pick<CareerPlayer, "pos" | "pie" | "now">) => carried({ pies: { skill: SKILL[p.pos as FootballPos], body: bodyOf(p.pos as FootballPos), sets: { skill: [], body: [] }, badges: {} } }, p);
 
 const does = (p: Pick<CareerPlayer, "pos">, x: { slice: { k: string }; ability: { id: string } }) => SKILL[p.pos as FootballPos].find((r) => r.k === x.slice.k)!.does[x.ability.id]!;
+
+/**
+ * The engine's own edges are as strong at Bronze as at Legend, so each also brings badges that start at nothing and grow with rarity: what he
+ * had at Bronze stays exactly what it was, and every rarity after it adds something.
+ */
+const GROW: Partial<Record<Ability, string[]>> = {
+  dime: ["dart", "deepball"],
+  cannon: ["deepball", "window"],
+  escape: ["houdini", "poise"],
+  ankle: ["juke", "burst"],
+  truck: ["truck", "stiff"],
+  jump: ["contested", "toes"],
+  yac: ["yac", "stiff"],
+  route: ["route", "release"],
+  wrecker: ["speedrush", "shed"],
+  enforcer: ["tackler", "bighit"],
+  lockdown: ["lockdown", "breakup"],
+  hawk: ["ballhawk", "breakup"],
+};
+const grown = (ab: Ability | undefined, tier: number): Perks => {
+  const ids = (ab && GROW[ab]) ?? [];
+  const [a, z] = [worth(ids, 1, HOT_WORTH), worth(ids, tier, HOT_WORTH)];
+  return Object.fromEntries(Object.entries(z).map(([k, v]) => [k, (v ?? 0) - (a[k] ?? 0)]).filter(([, v]) => (v as number) > 0));
+};
+
+const some = (hot: Perks) => (Object.keys(hot).length ? { hot } : {});
 
 /** What his second ability and his body edge add on every snap, and which of them each perk came from (its name). */
 export function alwaysOn(p: CareerPlayer): { perks: Perks; from: Record<string, string> } {
@@ -296,9 +323,92 @@ export function perksOfReal(p: Player): Perks {
   return out;
 }
 
+// ---- what an ability is worth, in words
+
+const up = (v: number) => `+${v < 0.0995 ? Math.round(v * 1000) / 10 : Math.round(v * 100)}%`;
+const down = (v: number) => up(v).replace("+", "−");
+const sec = (v: number) => `${v.toFixed(2)} sec`;
+/** A battle at a break or at the line, as the rating points it is worth (sim.ts BREAK). */
+const like = (v: number) => `+${Math.round(v / BREAK.perPoint)} rating`;
+const READS: Record<string, [label: string, v: (v: number) => string]> = {
+  pressAcc: ["Accuracy lost under pressure", down],
+  moveAcc: ["Accuracy lost on the move", down],
+  deepAcc: ["Misses on deep throws", down],
+  shortAcc: ["Misses on short throws", down],
+  window: ["Throws into tight coverage", up],
+  scramble: ["Speed once you take off", up],
+  juke: ["Jukes that work", up],
+  spin: ["Spins that work", up],
+  truck: ["Breaking tackles with your shoulder", up],
+  stiff: ["Breaking any tackle", up],
+  secure: ["Fumbles", down],
+  breakaway: ["Speed in the open field", up],
+  fallFwd: ["Falling forward", (v) => `+${v.toFixed(1)} yards`],
+  hands: ["Open catches", up],
+  contest: ["Contested catches", up],
+  possession: ["Short catches in traffic", up],
+  sideline: ["Sideline catches", up],
+  route: ["Winning your cuts", like],
+  release: ["Winning at the line", like],
+  yac: ["Speed kept through the catch", up],
+  pblock: ["Pass blocks hold longer", sec],
+  rblock: ["Run blocks hold longer", sec],
+  rushWin: ["Past your blocker sooner", sec],
+  shed: ["Off a block sooner", sec],
+  tackle: ["Tackles made", up],
+  bigHit: ["Fumbles forced", up],
+  cover: ["Staying with your man", like],
+  recover: ["Time you stay beaten", down],
+  react: ["Time to break on a throw", down],
+  press: ["Winning at the line", like],
+  picks: ["Interceptions from your chances", up],
+  breakup: ["Catches against you", down],
+  // (An ordinary player at these positions has about 23.)
+  burst: ["Acceleration", (v) => up(v / 23)],
+};
+/** The engine's own edges (sim.ts, search for `ab === "…"`): the same at every rarity, which only changes how long they last. */
+const EDGE_READS: Partial<Record<Ability, [string, string][]>> = {
+  dime: [["Misses on every throw", "−22%"]],
+  cannon: [["How far you can throw", "+5 yards"], ["Ball speed", "+7%"], ["Accuracy lost past 20 yards", "None"]],
+  escape: [["Speed in the pocket", "+8%"], ["Accuracy lost on the move", "None"]],
+  ankle: [["Tacklers fooled by a juke", "+12%"], ["Tackles broken during a juke", "+6%"], ["Wait between jukes", "−30%"]],
+  truck: [["Breaking tackles with your shoulder", "+10%"], ["Time off balance after contact", "−40%"]],
+  jump: [["Catches on balls thrown up to you", "+10%"]],
+  yac: [["Speed kept through the catch", "+10%"], ["Making tacklers miss", "+6 rating"]],
+  route: [["Winning your cuts", like(0.45)], ["Winning at the line", like(0.3)]],
+  wrecker: [["Past a pass blocker sooner", sec(0.45)], ["Off a run block sooner", sec(0.25)]],
+  enforcer: [["Tackles made", "+7%"], ["Being run over", "−50%"]],
+  lockdown: [["Staying with your man", like(0.45)], ["At the line", like(0.4)], ["At the catch", "+6 rating"]],
+  hawk: [["Time to break on a throw", "−25%"], ["Interceptions from your chances", "+50%"]],
+};
+/** Shares of something stop at 85% in a game (sim.ts PART), so they do here. */
+const readPerks = (p: Perks): AbilityEffect[] => Object.entries(p).map(([k, v]) => ({ label: READS[k]![0], v: READS[k]![1](READS[k]![1] === down ? Math.min(0.85, v!) : v!) }));
+/** What an ability or body edge gives at a rarity, by its id. */
+export function effectsOf(pos: FootballPos, id: string, tier: number): AbilityEffect[] {
+  const t = Math.max(1, tier);
+  const edge = bodyOf(pos).find((r) => r.main.id === id);
+  if (edge) return readPerks(worth(edge.on, t, SECOND_WORTH));
+  const d = SKILL[pos].find((r) => r.does[id])?.does[id];
+  if (!d) return [];
+  // (Its own edge first, then what the rarity adds. Said apart, so a number never has to be worked out.)
+  if (d.ab) return [...(EDGE_READS[d.ab] ?? []).map(([label, v]) => ({ label, v })), ...readPerks(grown(d.ab, t)).map((x) => ({ label: `${x.label}, more`, v: x.v }))];
+  return readPerks(worth(d.hot ?? d.on ?? [], t, d.hot ? HOT_WORTH : SECOND_WORTH));
+}
+const ofSlice = (pos: FootballPos, slice: string) => SPECS.filter((s) => s.positions.includes(pos) && badgeSlice(pos, s.id, s.attrs.filter((k): k is string => !!k)) === slice);
+/** The things he does that belong to a slice (down.ts feats): what its own badges are earned by. They fill his takeover faster. */
+export const featsOf = (pos: FootballPos, slice: string): ReadonlySet<string> => new Set(ofSlice(pos, slice).flatMap((s) => Object.keys(s.feats)));
+/** The same, in words. */
+export const fillsFrom = (pos: FootballPos, slice: string): string[] => [...new Set(ofSlice(pos, slice).map((s) => s.earn))].slice(0, 3);
+
 export interface Signature {
   id: string;
   name: string;
+  /** Its icon and the slice it comes from (which gives it its color), and what it does: for the screen. */
+  icon?: string;
+  slice?: string;
+  note?: string;
+  /** Feats that fill it faster. */
+  own?: ReadonlySet<string>;
   /** Snaps its heat lasts. */
   downs: number;
   /** The engine's own edge he has while it's hot, or the perks added while it is. */
@@ -310,12 +420,12 @@ export function signatureOf(p: CareerPlayer): Signature | null {
   const c = pies(p);
   if (c) {
     const r = does(p, c.main);
-    return { id: c.main.ability.id, name: c.main.ability.name, downs: HEAT_DOWNS[c.main.tier - 1] as number, ab: r.ab ?? null, ...(r.hot ? { hot: worth(r.hot, c.main.tier, HOT_WORTH) } : {}) };
+    return { id: c.main.ability.id, name: c.main.ability.name, icon: c.main.ability.icon, slice: c.main.slice.k, note: c.main.ability.note, own: featsOf(p.pos as FootballPos, c.main.slice.k), downs: HEAT_DOWNS[c.main.tier - 1] as number, ab: r.ab ?? null, ...some(r.hot ? worth(r.hot, c.main.tier, HOT_WORTH) : grown(r.ab, c.main.tier)) };
   }
   const x = SIG.find((s) => sigId(s.ab) === p.sig);
   const tier = p.sig ? (p.badges[p.sig]?.tier ?? 0) : 0;
   if (!x || !tier || !x.positions.includes(p.pos as FootballPos)) return null;
-  return { id: sigId(x.ab), name: ABILITY[x.ab].name, downs: HEAT_DOWNS[tier - 1] as number, ab: x.ab };
+  return { id: sigId(x.ab), name: ABILITY[x.ab].name, downs: HEAT_DOWNS[tier - 1] as number, ab: x.ab, ...some(grown(x.ab, tier)) };
 }
 
 /** The badge behind a perk that fired, for this player (his equipped one when two share it). */

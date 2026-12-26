@@ -6,17 +6,22 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GameResult } from "@/lib/career/contract";
-import { CareerGame, LEVEL_MINUTES } from "@/lib/career/nba/engine/game";
-import { ABILITY_NAME } from "@/lib/career/nba/engine/slices";
+import { CareerGame, LEVEL_MINUTES, type Scene } from "@/lib/career/nba/engine/game";
+import { ABILITY_NAME, SKILL as CAREER_SLICES } from "@/lib/career/nba/engine/slices";
+import { groundArt, TakeoverCall, TakeoverMeter } from "../../takeover";
 import { BADGE_BY_ID } from "@/lib/career/nba/engine/badges";
+import { SIG_TRIPS } from "@/lib/rebuild/nba/play/career";
 import type { Note } from "@/lib/career/nba/engine/grade";
 import { CALLS, type HoopSim } from "@/lib/rebuild/nba/play/sim";
 import { GameScreen, isPaused, usePause } from "@/components/rebuild/gameday/sideways";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
+import { flowOn, playsOn, readOn, stuntsOn } from "@/components/rebuild/nba/gameday/arcade-hud";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
 import { LEVEL_EASE, readHoopPrefs } from "@/components/rebuild/nba/gameday/prefs";
 import type { GameScreenProps } from "../../slots";
+import { BenchOver, benchPlays, benchSeconds } from "./bench-over";
+import { CutOver, type CutWords } from "./cut-over";
 
 const STEP = 1 / 60;
 const Q = ["first", "second", "third", "fourth"];
@@ -24,7 +29,9 @@ const qName = (per: number) => (per >= 4 ? (per > 4 ? `overtime ${per - 3}` : "o
 const clock = (s: number) => `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 60).padStart(2, "0")}`;
 const letter = (g: number) => (g >= 93 ? "A+" : g >= 86 ? "A" : g >= 80 ? "A-" : g >= 75 ? "B+" : g >= 69 ? "B" : g >= 64 ? "B-" : g >= 59 ? "C+" : g >= 53 ? "C" : g >= 47 ? "C-" : g >= 38 ? "D" : "F");
 
-type Stage = "ready" | "play" | "final";
+/** "bench" = he is sitting and the game goes by; "ready" = he is about to play. */
+/** "cut" = the ball is dead and there is something to see. */
+type Stage = "bench" | "ready" | "play" | "cut" | "final";
 
 export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   const ref = useRef<CareerGame | null>(null);
@@ -32,10 +39,22 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   const [n, setN] = useState(0);
   const [note, setNote] = useState<Note | null>(null);
   const [offense, setOffense] = useState(false);
+  /** The coach has just left him in past his usual time. */
+  const [word, setWord] = useState<{ n: number; text: string } | null>(null);
   const [badge, setBadge] = useState<{ n: number; name: string; sig: boolean } | null>(null);
   /** The signature ability's charge (0…100), whether it is lit, and whether the defense is keying on him. */
-  const [heat, setHeat] = useState({ v: 0, lit: false, keyed: false });
+  const [heat, setHeat] = useState({ v: 0, lit: false, keyed: false, ready: false, trips: 0 });
+  /** His takeover as the screen draws it: its emblem, its name and what it does. */
+  const own = useMemo(() => {
+    const slices = CAREER_SLICES;
+    const s = slices.find((x) => [x.main, x.alt?.main, x.alt?.pure].some((a) => a && a.id === ask.player.sig));
+    const a = s && [s.main, s.alt?.main, s.alt?.pure].find((x) => x && x.id === ask.player.sig);
+    return s && a ? { ...a, i: slices.indexOf(s) } : null;
+  }, [ask]);
   const stretchN = useRef(0);
+  /** How far along the bench scene is, and whether the 3D bench is being drawn behind it (null: not known yet, so nothing has started). */
+  const benchU = useRef(0);
+  const [onBench, setOnBench] = useState<boolean | null>(null);
   const [result, setResult] = useState<GameResult | null>(null);
   const last = useRef<HoopSim | null>(null);
   const kits = useMemo<[CourtKit, CourtKit]>(() => {
@@ -46,22 +65,44 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   useEffect(() => {
     if (ref.current) return;
     const lv = LEVEL_EASE[readHoopPrefs().level];
-    const game = new CareerGame(ask, { ease: lv.ease, cpu: lv.cpu, ...(arcadeOn() ? { arcade: true } : {}) });
+    const game = new CareerGame(ask, { ease: lv.ease, cpu: lv.cpu, ...(arcadeOn() ? { arcade: true, shifts: true, flow: flowOn(), plays: playsOn(), stunts: stuntsOn(), read: readOn() } : {}) });
     ref.current = game;
     const on = game.carry();
     if (!on) setResult(game.result());
-    setStage(on ? "ready" : "final");
+    setStage(game.bench ? "bench" : on ? "ready" : "final");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const game = ref.current;
   if (game?.hoop) last.current = game.hoop;
 
+  /** What is being shown while the ball is dead, and how far along it is (seconds). */
+  const [cut, setCut] = useState<(CutWords & { n: number; other?: string }) | null>(null);
+  const cutT = useRef(0);
+  const cutN = useRef(0);
+  const show = useCallback((s: Scene | { k: "break"; q: number }) => {
+    const g = ref.current;
+    if (!g) return;
+    const words: CutWords & { other?: string } =
+      s.k === "break"
+        ? { k: "break", title: s.q > 4 ? "End of overtime" : s.q === 2 ? "Halftime" : `End of the ${Q[s.q - 1]}`, text: `${ask.us.ab} ${g.hoop?.score[g.side] ?? 0}, ${ask.them.ab} ${g.hoop?.score[1 - g.side] ?? 0}` }
+        : s.k === "timeout"
+          ? { k: "timeout", title: `Timeout, ${s.ours ? ask.us.name : ask.them.name}`, text: s.text, small: `Timeouts left: ${ask.us.ab} ${s.left[0]}, ${ask.them.ab} ${s.left[1]}` }
+          : { k: s.k, title: s.k === "out" ? `${s.name} is in for you` : `You're in for ${s.name}`, text: s.k === "out" ? s.text : `${clock(g.now?.from ?? 0)} left in ${qName(g.now?.per ?? 0)}`, other: s.id };
+    cutT.current = 0;
+    setOnBench(null);
+    setCut({ ...words, n: ++cutN.current });
+    setStage("cut");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const move = useCallback((on: boolean) => {
     const g = ref.current;
     if (!g) return;
     if (!on) setResult(g.result());
-    setStage(on ? "ready" : "final");
+    benchU.current = 0;
+    setOnBench(null);
+    setStage(g.bench ? "bench" : on ? "ready" : "final");
     setN((v) => v + 1);
   }, []);
 
@@ -102,6 +143,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
       opening: ask.mode !== "moments" && game.carried && game.carried.from[0] + game.carried.from[1] === 0 ? { key: `${ask.seed}:${ask.us.ab}:${ask.them.ab}`, quarter: game.plen } : undefined,
       note: ask.stakes ?? (ask.mode === "moments" ? "Moments" : "Career game"),
       final: () => sim.final(),
+      under: () => (own && sim.n < sim.sigUntil ? (groundArt(own.icon, own.i) ?? null) : null),
       career: () => {
         const { me, has } = mine();
         if (!me) return { big: "", top: "", low: "", cards: false };
@@ -125,22 +167,30 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         let k = 0;
         while (acc >= STEP && k++ < 6) {
           acc -= STEP;
-          if (game.tick()) {
-            after = 0;
+          const over = game.tick();
+          if (game.coach && game.scene) return show(game.scene);
+          if (over) {
+            // The end of a quarter is seen too, unless it is the end of the night.
+            if (game.coach && sim.phase === "final" && !(sim.q >= 4 && sim.score[0] !== sim.score[1])) return show({ k: "break", q: sim.q });
+            after = game.coach && !sim.me() ? 1.3 : 0;
             break;
           }
         }
         if (acc > STEP) acc = 0;
+        setWord((was) => (was?.n === game.word?.n ? was : game.word));
         const me = sim.me();
         setOffense(!!me && me.side === 0 && sim.phase === "live");
         for (; seenEv < sim.events.length; seenEv++) {
           const ev = sim.events[seenEv]!;
-          if (ev.k === "badge" && me && ev.e === me.i) setBadge({ n: ev.n, name: ABILITY_NAME.get(ev.id) ?? BADGE_BY_ID.get(ev.id)?.name ?? ev.id, sig: ev.id.startsWith("sig.") });
+          if (ev.k === "badge" && me && ev.e === me.i) setBadge({ n: ev.n, name: ABILITY_NAME.get(ev.id) ?? BADGE_BY_ID.get(ev.id)?.name ?? ev.id, sig: ev.id === ask.player.sig });
         }
         const lit = sim.n < sim.sigUntil;
-        const v = hasSig ? Math.round(lit ? ((sim.sigUntil - sim.n) / (25 * 60)) * 100 : sim.sigHeat) : 0;
+        // (With the tap it lasts for trips, without it for seconds.)
+        const trips = Math.ceil(sim.sigLeft / 2);
+        const v = hasSig ? Math.round(lit ? (sim.sigLeft > 0 ? (sim.sigLeft / SIG_TRIPS) * 100 : ((sim.sigUntil - sim.n) / (25 * 60)) * 100) : sim.sigHeat) : 0;
+        const ready = hasSig && sim.sigReady;
         const keyed = sim.attention() > 0.45;
-        setHeat((was) => (was.v === v && was.lit === lit && was.keyed === keyed ? was : { v, lit, keyed }));
+        setHeat((was) => (was.v === v && was.lit === lit && was.keyed === keyed && was.ready === ready && was.trips === trips ? was : { v, lit, keyed, ready, trips }));
         const notes = game.grader.notes;
         if (notes.length > seen) {
           seen = notes.length;
@@ -157,22 +207,61 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   const w = game.now;
   const c = game.carried;
   const benchPts = c ? `${c.to[game.side] - c.from[game.side]}–${c.to[1 - game.side]! - c.from[1 - game.side]!}` : "";
+  const go = () => {
+    setNote(null);
+    setBadge(null);
+    setWord(null);
+    stretchN.current++;
+    setStage("play");
+  };
+  /** The scene is over, or he tapped it away: on with whatever comes next. */
+  const cutDone = () => {
+    const h = game.hoop;
+    game.scene = null;
+    setCut(null);
+    if (h && (!h.me() || h.phase === "final")) {
+      game.settle();
+      move(game.carry());
+    } else setStage("play");
+  };
+  const checkIn = () => {
+    go();
+    if (game.scene?.k === "in") show(game.scene);
+  };
+  const simShift = () => {
+    game.simShift();
+    move(game.carry());
+  };
+  const stats = `${line.pts} pts · ${line.reb} reb · ${line.ast} ast · ${line.min} min${line.pf >= 3 ? ` · ${line.pf} fouls` : ""}`;
   const card =
-    stage === "ready" && w ? (
+    stage === "cut" && cut ? (
+      <CutOver key={cut.n} cut={cut} live={onBench} tick={(t) => (cutT.current = t)} onDone={cutDone} />
+    ) : stage === "bench" && game.bench ? (
+      <BenchOver
+        key={n}
+        bench={game.bench}
+        plen={game.plen}
+        us={ask.us.ab}
+        them={ask.them.ab}
+        me={{ name: ask.player.last, line: `You: ${stats}`, next: w?.note ?? "" }}
+        live={onBench}
+        tick={(u) => (benchU.current = u)}
+        onGo={() => (game.bench?.to ? checkIn() : setStage("final"))}
+        onSim={simShift}
+        onLeave={onQuit}
+      />
+    ) : stage === "ready" && w && game.coach ? (
+      <Card title={w.title} note={w.note} us={ask.us.ab} them={ask.them.ab} score={[us, them]} line={stretchN.current ? stats : planLine(ask, game.coach.minutes())} go={stretchN.current ? "Keep playing" : "Take the floor"} onGo={go} alt="Sim to my next shift" onAlt={simShift} onLeave={onQuit} />
+    ) : stage === "ready" && w ? (
       <Card
         title={w.title}
         note={[game.sat, stretchN.current > 0 && c && c.to[0] + c.to[1] > c.from[0] + c.from[1] ? `Since you last had the controls: ${benchPts}.` : null, w.note].filter(Boolean).join(" ")}
         us={ask.us.ab}
         them={ask.them.ab}
         score={[us, them]}
-        line={`${line.pts} pts · ${line.reb} reb · ${line.ast} ast · ${line.min} min${line.pf >= 3 ? ` · ${line.pf} fouls` : ""}`}
+        line={stats}
         go="Take the floor"
-        onGo={() => {
-          setNote(null);
-          setBadge(null);
-          stretchN.current++;
-          setStage("play");
-        }}
+        onGo={go}
         alt="Sim the rest"
         onAlt={() => {
           game.simRest();
@@ -186,33 +275,43 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   const hud = stage === "play" && shown && (
     <>
       {note && (
-        <div key={note.n} className="pointer-events-none absolute inset-x-0 top-[58px] text-center">
+        <div key={`note${note.n}`} className="pointer-events-none absolute inset-x-0 top-[58px] text-center">
           <span className={`nbp-pop inline-block rounded-md bg-background/80 px-2.5 py-1 text-[12px] font-bold ${note.v > 0 ? "text-success" : "text-destructive"}`}>
             {note.v > 0 ? "+" : "−"} {note.t}
           </span>
         </div>
       )}
-      {badge && (
-        <div key={badge.n} className="pointer-events-none absolute inset-x-0 top-[88px] text-center">
-          <span className={`nbp-pop inline-block rounded-md px-2.5 py-1 text-[11px] font-extrabold tracking-wide ${badge.sig ? "bg-primary text-primary-foreground" : "border border-primary bg-background/85 text-primary"}`}>{badge.sig ? `${badge.name.toUpperCase()} IS LIT` : badge.name}</span>
+      {game.leaving && (
+        <div className="pointer-events-none absolute inset-x-0 top-[58px] text-center">
+          <span className="inline-block rounded-md bg-background/85 px-2.5 py-1 text-[12px] font-semibold">{surname(game.leaving.name)} checking in for you at the next whistle</span>
         </div>
       )}
-      {(ask.player.sig || heat.keyed) && (
+      {word && game.leaving === null && (
+        <div key={`word${word.n}`} className="pointer-events-none absolute inset-x-0 top-[118px] text-center">
+          <span className="nbp-pop inline-block rounded-md bg-primary px-3 py-1.5 text-[13px] font-extrabold text-primary-foreground">{word.text}</span>
+        </div>
+      )}
+      {/* (Over live play, so above the meter he just tapped: in the middle it stood on top of his own man.) */}
+      {badge?.sig && own && (
+        <div key={`badge${badge.n}`} className="pointer-events-none absolute top-[8px]" style={{ right: "calc(var(--side-r, 0px) + 8px)" }}>
+          <TakeoverCall name={own.name} icon={own.icon} i={own.i} note={own.note} brief />
+        </div>
+      )}
+      {badge && !(badge.sig && own) && (
+        <div key={`badge${badge.n}`} className="pointer-events-none absolute inset-x-0 top-[88px] flex justify-center">
+          <span className="nbp-pop inline-block rounded-md border border-primary bg-background/85 px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-primary">{badge.name}</span>
+        </div>
+      )}
+      {(own || heat.keyed) && (
         <div className="pointer-events-none absolute top-[58px] flex flex-col items-end gap-1" style={{ right: "calc(var(--side-r, 0px) + 8px)" }}>
-          {ask.player.sig && (
-            <div className="w-[92px] rounded-md border border-border bg-background/75 px-1.5 py-1 backdrop-blur">
-              <div className="text-[9px] font-bold leading-none text-muted-foreground">{heat.lit ? "LIT" : (ABILITY_NAME.get(ask.player.sig) ?? BADGE_BY_ID.get(ask.player.sig)?.name ?? "Signature")}</div>
-              <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                <div className={`h-full ${heat.lit ? "bg-primary" : "bg-foreground/60"}`} style={{ width: `${heat.v}%` }} />
-              </div>
-            </div>
-          )}
+          {own && <TakeoverMeter name={own.name} icon={own.icon} i={own.i} fill={heat.v / 100} on={heat.lit} left={heat.trips ? `${heat.trips} ${heat.trips === 1 ? "trip" : "trips"}` : `${Math.ceil((heat.v / 100) * 25)} sec`} ready={heat.ready} onTap={() => shown.sim.takeOver()} />}
           {heat.keyed && <div className="rounded-md bg-background/80 px-1.5 py-1 text-[10px] font-bold text-warning">They're keying on you. Find the open man.</div>}
         </div>
       )}
       <button
         type="button"
-        hidden={!offense}
+        // (With swipes it is a thumb held still: thumb.ts.)
+        hidden={!offense || (arcadeOn() && readHoopPrefs().moves === "swipe")}
         onPointerDown={() => shown.sim.call(game.side, CALLS.screen)}
         className="absolute bottom-[196px] h-10 rounded-full border-2 border-foreground/60 bg-background/55 px-3 text-[11px] font-extrabold tracking-wide backdrop-blur active:bg-foreground active:text-background"
         style={{ right: "calc(var(--side-r, 0px) + 30px)", touchAction: "none" }}
@@ -221,9 +320,26 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
       </button>
     </>
   );
+  const b = stage === "bench" ? game.bench : null;
+  const aside = b && {
+    key: `${n}`,
+    team: game.side,
+    id: game.id,
+    T: benchSeconds(b, game.plen),
+    u: () => benchU.current,
+    back: !!b.to,
+    ...benchPlays(b, game.plen, game.side),
+    seen: setOnBench,
+  };
+  const men = (id: string | undefined) => [...(last.current?.rosters[game.side] ?? [])].find((p) => p.id === id) ?? (game.eng.sides[game.side].inp.pl.some((p) => p.id === id) ? game.playerOf(id!) : undefined);
+  const seenCut = cut && stage === "cut" ? { key: `cut${cut.n}`, k: cut.k, team: game.side, id: game.id, other: men(cut.other), t: () => cutT.current, seen: setOnBench } : null;
   if (!shown) return <GameScreen className="bg-background text-foreground">{card}</GameScreen>;
-  return <NbaPractice onClose={onQuit} online={{ ...shown, over: card ?? hud ?? undefined, won: stage === "final" && !!result?.won }} />;
+  return <NbaPractice onClose={onQuit} online={{ ...shown, ...(aside ? { aside } : {}), ...(seenCut ? { cut: seenCut } : {}), waiting: () => (game.leaving && game.hoop ? { team: game.side, id: game.leaving.id } : null), over: card ?? hud ?? undefined, won: stage === "final" && !!result?.won }} />;
 }
+
+const surname = (n: string) => n.split(" ").slice(1).join(" ") || n;
+/** What the coach has in mind for the night, for the first card. */
+const planLine = (ask: GameScreenProps["ask"], plan: number) => `${ask.role.starter ? "Starting" : "Off the bench"}. The plan is about ${Math.round(plan)} minutes.`;
 
 function Card({ title, note, us, them, score, line, go, onGo, alt, onAlt, onLeave }: { title: string; note: string; us: string; them: string; score: [number, number]; line: string; go: string; onGo: () => void; alt: string; onAlt: () => void; onLeave: () => void }) {
   const pause = usePause(onLeave);
@@ -327,7 +443,7 @@ function Final({ result, us, them, level, goals, notes, sat, onDone }: { result:
             {Object.entries(result.fired)
               .sort((a, b) => b[1] - a[1])
               .slice(0, 6)
-              .map(([id, n]) => `${BADGE_BY_ID.get(id)?.name ?? id}${n > 1 ? ` ×${n}` : ""}`)
+              .map(([id, n]) => `${ABILITY_NAME.get(id) ?? BADGE_BY_ID.get(id)?.name ?? id}${n > 1 ? ` ×${n}` : ""}`)
               .join(" · ")}
           </div>
         )}

@@ -12,7 +12,10 @@ export function AfterGame({ kit, sport, ask, result, out, attrName, onDone }: { 
   const fired = Object.entries(result.fired).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 4);
   // What moved the furthest toward its next point tonight.
   const close = Object.entries(out.save.player.part).filter(([k, v]) => v > 0.25 && attrName[k] && !out.gains?.some((g) => g.k === k)).sort((a, b) => b[1] - a[1]).slice(0, 4);
-  const badge = (id: string) => kit.engine.badges.find((b) => b.id === id)?.name ?? id;
+  // (An ability of his shows up beside the badges, under its own name.)
+  const pies = kit.engine.tables[ask.player.pos]?.pies;
+  const ability = (id: string) => [...(pies?.skill ?? []), ...(pies?.body ?? [])].flatMap((s) => [s.main, s.second, s.alt?.main, s.alt?.second, s.alt?.pure]).find((a) => a?.id === id)?.name;
+  const badge = (id: string) => kit.engine.badges.find((b) => b.id === id)?.name ?? ability(id) ?? id;
   // "Won" is already on the scoreboard.
   const moment = result.moments.find((m) => m.text.length > 14)?.text;
   return (

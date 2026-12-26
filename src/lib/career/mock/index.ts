@@ -31,7 +31,7 @@ function table(sport: CareerSport, pos: CareerPos): BuilderTable {
   };
   const top = (b: Build) => [...groups].sort((x, y) => avg(b.ceil, y.attrs) - avg(b.ceil, x.attrs))[0]!;
   const avg = (r: Ratings, ks: string[]) => ks.reduce((n, k) => n + (r[k] ?? 0), 0) / ks.length;
-  const slice = (g: { k: string; name: string; attrs: string[] }): Slice => ({ k: g.k, name: g.name, attrs: g.attrs, main: { id: `m-${g.k}`, name: `${g.name} main`, note: "What it does." }, second: { id: `s-${g.k}`, name: `${g.name} second`, note: "What it does." } });
+  const slice = (g: { k: string; name: string; attrs: string[] }): Slice => ({ k: g.k, name: g.name, attrs: g.attrs, main: { id: `m-${g.k}`, name: `${g.name} main`, icon: "target", note: "What it does." }, second: { id: `s-${g.k}`, name: `${g.name} second`, icon: "shield", note: "What it does." } });
   const t: BuilderTable = {
     pos, name: pos, groups,
     attrName: sport === "nba" ? HOOPS_ATTR_NAME : NFL_NAME,
@@ -47,6 +47,9 @@ function table(sport: CareerSport, pos: CareerPos): BuilderTable {
     },
     overall: (r) => avg(r, attrs) * 0.4 + [...groups].map((g) => avg(r, g.attrs)).sort((a, b) => b - a).slice(0, 2).reduce((a, b) => a + b, 0) * 0.3,
     archetype: (b) => ({ name: `${top(b).name} first`, note: "Named from where the points went." }),
+    effects: () => [{ label: "What it changes", v: "+5%" }],
+    fills: () => ["Make good plays"],
+    lasts: () => "3 snaps",
     unlocks: (k) => [{ at: 75, kind: "animation", label: `${t.attrName[k]} moves` }, { at: 85, kind: "badge", label: "Gold badge" }],
     like: () => ["Player one", "Player two", "Player three"],
     starters: [],

@@ -603,9 +603,10 @@ function standing(t: Teams, h: Home): Baked {
         true,
       );
   }
-  // Both sidelines: benches with backs, a tent, tables with orange tubs, and heaters.
+  // Both sidelines: benches with backs, a tent, tables with orange tubs, and heaters. (The offense's on the left, whoever is at home:
+  // the field turns round with the ball, and the people on the benches turn with it.)
   for (const sx of [-1, 1]) {
-    const col = sx < 0 ? t.home : t.away;
+    const col = sx < 0 ? t.near : t.far;
     for (const k of [-1, 0, 1]) {
       const z = -50 + k * 11.5;
       b.add(box(1.1, 0.3, 9.6, 0.12), WHITE, [sx * (HALF + 7.2), 0.75, z]).add(
@@ -1244,7 +1245,7 @@ export class Arena {
         { sharp: 8 },
       );
     }
-    const house = `${h}${h2}${a}${t.homeName}${t.awayName}${t.mark}`;
+    const house = `${h}${h2}${a}${css(t.near)}${t.homeName}${t.awayName}${t.mark}`;
     if (house !== this.built || !same) {
       this.built = house;
       this.crowd!.dress(t);
@@ -1492,6 +1493,12 @@ export class Arena {
     ) {
       const big = ev === "sack" || ev === "truck";
       this.party.dust(this.now, x, z, big ? 13 : 9, big ? 1.6 : 1, big ? 14 : 9);
+    } else if (ev.startsWith("ko:")) {
+      // A knockout: a ring of dust and the grass coming up, where the man it happened to is.
+      const on = sim.byId.get(ev.split(":")[3] ?? "");
+      const [kx, kz] = on ? [on.x - HALF, -on.y] : [x, z];
+      this.party.dust(this.now, kx, kz, 20, 2.1, 26);
+      if (this.crowd) this.crowd.snap.value = 1;
     } else if (ev === "juke" || ev === "spin" || ev === "ankles" || ev.startsWith("cut"))
       this.party.dust(this.now, x, z, 6, 1.05, 5, [-way[0] * 2, -way[1] * 2]);
     else if (ev === "dive" || ev === "lunge" || ev.startsWith("catch:dive"))

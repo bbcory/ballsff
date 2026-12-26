@@ -49,6 +49,12 @@ export interface StretchOptions {
   lift?: [number, number];
   /** The arcade game (arcade.ts), with the clock set so a stretch holds as many trips as it always did. */
   arcade?: boolean;
+  /** With it: the game never stops (flow.ts). */
+  flow?: boolean;
+  /** With it: ankle breakers and posters that put a man down (plays.ts). */
+  plays?: boolean;
+  /** With it: chase-downs, lobs finished in the air, off the glass, dives (stunts.ts). */
+  stunts?: boolean;
 }
 
 export class PlayedGame {
@@ -126,7 +132,7 @@ export class PlayedGame {
       human: this.me === 0 ? [true, false] : [false, true],
       ...(this.opts.ease === undefined ? {} : { ease: this.opts.ease }),
       ...(this.opts.lift === undefined ? {} : { lift: this.opts.lift }),
-      ...(this.opts.arcade ? { arcade: { clock: STRETCH_CLOCK } } : {}),
+      ...(this.opts.arcade ? { arcade: { clock: STRETCH_CLOCK, ...(this.opts.flow ? { flow: true } : {}), ...(this.opts.plays ? { plays: true } : {}), ...(this.opts.stunts ? { stunts: true } : {}) } } : {}),
       start: { q: e.per + 1, left: e.left, score, fouls: [Math.min(4, e.sides[0].tf), Math.min(4, e.sides[1].tf)], off: e.ball, pf, energy },
     });
   }

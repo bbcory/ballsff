@@ -65,14 +65,25 @@ function toMoment(row: Record<string, unknown>): SportMoment {
   };
 }
 
+/** Set once this server has seen the stored rules match the code's. */
+let definitionsOk = false;
+
+/** Dec 25, 2026: this rewrote all 48 rules on every pass (about 4,300 times a day). Now it writes only when one differs. */
 async function ensureDefinitions() {
+  if (definitionsOk) return;
   const db = await admin();
   const rows = MOMENT_DEFINITIONS.flatMap((d) => d.sports.map((sport) => ({
     id: `${d.id}:${sport}`, sport, name: d.name, category: d.category, trigger_type: d.trigger,
     importance: d.importance, config: {}, updated_at: new Date().toISOString(),
   })));
-  const { error } = await db.from("sports_achievement_definitions").upsert(rows, { onConflict: "id" });
-  if (error) throw error;
+  const { data: stored } = await db.from("sports_achievement_definitions").select("id, name, category, trigger_type, importance").limit(1000);
+  const have = new Map((stored ?? []).map((r) => [r.id, `${r.name}|${r.category}|${r.trigger_type}|${r.importance}`]));
+  const behind = rows.filter((r) => have.get(r.id) !== `${r.name}|${r.category}|${r.trigger_type}|${r.importance}`);
+  if (behind.length) {
+    const { error } = await db.from("sports_achievement_definitions").upsert(behind, { onConflict: "id" });
+    if (error) throw error;
+  }
+  definitionsOk = true;
 }
 
 function rowFor(moment: MomentCandidate, competition = "") {

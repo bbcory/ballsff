@@ -1,9 +1,4 @@
 {
- "tkGang3": [],
- "tkGang3b": [],
- "tkGang3c": [
-  "right fingers in thigh, big man frame 5: 2.6 in deep"
- ],
  "tkWhLow": [],
  "tkWhSquare": [],
  "tkWhSide": [],
@@ -11,12 +6,25 @@
  "tkReady": [],
  "tkLow": [],
  "tkSquare": [],
- "rbCueCut": [],
- "rbCuePower": [],
  "tkHit": [],
  "tkHitb": [],
  "tkHitSide": [],
  "tkHitSideb": [],
  "tkFlipOver": [],
- "tkFlipOverb": []
+ "tkFlipOverb": [],
+ "tkGang3": [],
+ "tkGang3b": [],
+ "tkGang3c": [],
+ "tkDrive": [],
+ "tkDriveb": [],
+ "tkTrip": [],
+ "tkTripb": [],
+ "tkHaul": [],
+ "tkHaulb": [],
+ "tkToss": [],
+ "tkTossb": [],
+ "sack2": [],
+ "sack2b": [],
+ "sack3": [],
+ "sack3b": []
 }

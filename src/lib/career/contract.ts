@@ -128,6 +128,8 @@ export interface Build {
   ceil: Ratings;
   /** How he cut his pies. Missing on players made before pies existed. */
   pie?: Pie;
+  /** The most overall his ceilings may add up to. Left out: what the builder gives (career/math.ts BUILDER_TOP). */
+  cap?: number;
 }
 
 /** Percent by slice, 100 in each (career/pie.ts). `lead` settles which of two even skill slices comes first. */
@@ -142,8 +144,15 @@ export interface Pie {
 export interface SliceAbility {
   id: string;
   name: string;
+  /** Its icon, by name (components/career/glyphs.ts). No two in a position share one. */
+  icon: string;
   /** What it does, in plain words. */
   note: string;
+}
+/** One thing an ability changes, as a person reads it: "Contested catches", "+8%". */
+export interface AbilityEffect {
+  label: string;
+  v: string;
 }
 /** One slice of a pie: the attributes it limits and what cutting it big gives him. */
 export interface Slice {
@@ -179,6 +188,11 @@ export interface CareerPlayer {
   ceil: Ratings;
   /** How he cut his pies when he was made. Missing on careers from before pies. */
   pie?: Pie;
+  /**
+   * What he has earned past the builder's top, one point of overall each (career/math.ts `capOf`). Missing on everybody made
+   * before there was a top (Dec 25, 2026): they have none, and lose nothing.
+   */
+  marks?: string[];
   /** Where each attribute is today. Never above `ceil`. */
   now: Ratings;
   /** Progress toward the next point, by attribute, 0…1. */
@@ -253,6 +267,12 @@ export interface BuilderTable {
   archetype(b: Build): { name: string; note: string };
   /** Markers beside a slider: what opens at which rating. */
   unlocks(k: string): { at: number; kind: "animation" | "badge" | "ability"; label: string }[];
+  /** What an ability is worth at a rarity, in the game's own numbers. */
+  effects(id: string, tier: number): AbilityEffect[];
+  /** What fills the takeover meter fastest for a main ability from this slice. */
+  fills(slice: string): string[];
+  /** How long a takeover lasts at a rarity. */
+  lasts(tier: number): string;
   /** Up to three real players this build plays like (names only). */
   like(b: Build): string[];
   /** Ready-made builds. `build` has a pie, and its points spent. */
@@ -337,7 +357,16 @@ export interface GameAsk {
   them: Side;
   home: boolean;
   /** His role today: starter or not, and the share of his side's snaps or minutes he gets (0…1). */
-  role: { starter: boolean; share: number };
+  role: {
+    starter: boolean;
+    share: number;
+    /** When minutes are earned: about how many he can expect tonight, of how many, how many a hot night could make it, the share his rating alone gets him, and the man at his spot he is measured against. */
+    mins?: number;
+    of?: number;
+    more?: number;
+    base?: number;
+    rival?: { name: string; ovr: number; mine: number; ahead: boolean };
+  };
   /** 0…100. More trust = more of the game plan, audibles, the ball. */
   trust: number;
   /** How much teammates look for him, 0…100. */
@@ -375,6 +404,8 @@ export interface GameResult {
   injury?: { what: string; weeks: number };
   /** Things worth a headline or a scene, biggest first ("game-winning touchdown with 0:04 left"). `k` is a fact key. */
   moments: { k: string; text: string }[];
+  /** The role he went into the game with, when minutes are earned (the shared core fills it in). */
+  role?: GameAsk["role"];
   /** Did he meet each of `ask.goals`, in order. */
   goals?: boolean[];
 }
@@ -490,7 +521,7 @@ export interface WorldKit<W = unknown> {
   /** Do a todo that is not a game (a choice with its option, a drill with its score 0…100, "advance"). */
   act(w: W, p: CareerPlayer, todo: string, input?: { option?: string; score?: number }): Step<W>;
   /** The game a "game" todo stands for. */
-  ask(w: W, p: CareerPlayer, todo: string, mode: GameMode): GameAsk;
+  ask(w: W, p: CareerPlayer, todo: string, mode: GameMode, o?: { earn?: boolean }): GameAsk;
   /** A game's result from ratings alone (mode "sim"). */
   sim(ask: GameAsk): GameResult;
   /** Take a finished game into the world. */

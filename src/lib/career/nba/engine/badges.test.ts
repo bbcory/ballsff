@@ -122,6 +122,67 @@ describe("career basketball badges", () => {
     expect(sim.sigHeat).toBe(0);
   });
 
+  it("with the tap: it waits for him, lasts three trips each way, and comes back with him from the bench", () => {
+    const me = withBadges({ "sig.zone": 3 }, "sig.zone");
+    const start = (tap: { heat: number; left: number }, at: { q: number; left: number }) =>
+      new HoopSim({ seed: 8, off: [], teams: [[me, ...squad("u", 70, 9)], squad("t", 70)], mode: "game", quarter: 4, human: [true, false], start: { ...at, score: [0, 0], fouls: [0, 0], off: 0, pf: [Array(10).fill(0), Array(10).fill(0)], energy: [Array(10).fill(1), Array(10).fill(1)] }, career: { team: 0, id: me.id, chem: 90, trust: 90, tap } } as never);
+    // Full from an earlier stretch: still his, and nothing happens until he asks.
+    const sim = start({ heat: 100, left: 0 }, { q: 1, left: 200 });
+    const thumb = new Thumb(sim, makeRng(3), 0.7);
+    const run = (until: () => boolean, most = 60 * 150) => {
+      let n = 0;
+      for (; n < most && !until(); n++) (thumb.press(), sim.step());
+      return n;
+    };
+    run(() => false, 60 * 20);
+    expect(sim.sigReady).toBe(true);
+    expect(sim.sig(me, "sig.zone")).toBe(0);
+    expect(sim.takeOver()).toBe(true);
+    expect(sim.takeOver()).toBe(false);
+    expect(sim.sig(me, "sig.zone")).toBe(FX["sig.zone"][2]);
+    let [turns, was] = [0, sim.offTeam];
+    run(() => (sim.offTeam !== was && ((was = sim.offTeam), turns++), sim.sigLeft === 0));
+    expect(turns).toBe(6);
+    expect(sim.sig(me, "sig.zone")).toBe(0);
+    // Half used when he sat: the rest is there when he is back.
+    expect(start({ heat: 0, left: 4 }, { q: 2, left: 200 }).sig(me, "sig.zone")).toBe(FX["sig.zone"][2]);
+    // Never used: on by itself in the last two minutes.
+    const late = start({ heat: 100, left: 0 }, { q: 4, left: 119 });
+    for (let n = 0; n < 60 * 12; n++) late.step();
+    expect(late.sigLeft).toBeGreaterThan(0);
+  });
+
+  it("fills faster from his own kind of play, and stops count", () => {
+    const run = (kind: string) => {
+      const me = withBadges({ "sig.lockin": 3 }, "sig.lockin");
+      me.cx!.kind = kind;
+      const mates = squad("u", 70, 5);
+      const sim = new HoopSim({ seed: 8, off: [mates[0]!, me, mates[2]!, mates[3]!, mates[4]!], def: squad("t", 55, 5), mode: "half", human: [true, false], career: { team: 0, id: me.id, chem: 90, trust: 90 } });
+      const raw = sim as unknown as { charge: (e: unknown, what: string) => void };
+      return { sim, raw, me };
+    };
+    const one = (kind: string, what: string) => {
+      const { sim, raw, me } = run(kind);
+      raw.charge(sim.ents.find((e) => e.pl.id === me.id), what);
+      return sim.sigHeat;
+    };
+    expect(one("def", "stop")).toBeCloseTo(9 * 1.4, 5);
+    expect(one("sht", "stop")).toBeCloseTo(9 * 0.8, 5);
+    expect(one("def", "stop")).toBeGreaterThan(one("sht", "stop"));
+    // Over a stretch of real play a good part of the misses are somebody's stop (whoever was on the shooter), never all.
+    const { me } = run("def");
+    const us = squad("t", 55, 5);
+    const sim = new HoopSim({ seed: 8, off: squad("u", 60, 5), def: [us[0]!, me, us[2]!, us[3]!, us[4]!], mode: "half", human: [false, false], career: { team: 1, id: me.id, chem: 90, trust: 90 } });
+    const raw = sim as unknown as { charge: (e: unknown, what: string) => void };
+    let stops = 0;
+    raw.charge = (e, what) => void (what === "stop" && (e as { team: number }).team === 1 && stops++);
+    for (let n = 0; n < 60 * 60 * 10; n++) sim.step();
+    const misses = sim.events.filter((e) => e.k === "miss").length;
+    expect(misses).toBeGreaterThan(8);
+    expect(stops).toBeGreaterThan(misses * 0.15);
+    expect(stops).toBeLessThan(misses);
+  });
+
   it("earns progress from what he did, by hand or simmed", () => {
     const hand = badgeXp({ toughJ: 2, ast: 3, stop: 2, dunk: 1, poster: 1 }, { min: 34, pts: 22, fgm: 8, fga: 17, tpm: 3, tpa: 7, ftm: 3, fta: 4, reb: 6, orb: 1, ast: 5, stl: 1, blk: 1, tov: 2 }, true);
     expect(hand["deadeye"]).toBeGreaterThan(6);

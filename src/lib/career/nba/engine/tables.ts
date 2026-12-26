@@ -19,7 +19,8 @@ import { ATTR_NOTE, FEEL, feelAt, overall22, to14 } from "./attrs";
 import { LIKE } from "./like-data";
 import { fill } from "../../math";
 import { BODY_SETS, skillSets } from "../../pie";
-import { BODY as BODY_SLICES, nameOf, SETS, SKILL } from "./slices";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { BODY as BODY_SLICES, effectsOf, FILLS, LASTS, LASTS_TAP, nameOf, SETS, SKILL } from "./slices";
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -383,6 +384,9 @@ function table(pos: HoopsPos): BuilderTable {
     },
     overall: (r) => overall22(r, pos),
     archetype: archetypeOf,
+    effects: effectsOf,
+    fills: (slice) => FILLS[slice] ?? [],
+    lasts: () => (arcadeOn() ? LASTS_TAP : LASTS),
     unlocks: (k) => UNLOCKS[k] ?? [],
     like: likeOf,
     get starters() {

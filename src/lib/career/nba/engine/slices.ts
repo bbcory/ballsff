@@ -5,21 +5,21 @@
  * FX) at the ability's rarity, times `SECOND_WORTH`, added on top of whatever badges he wears. A main ability is one of
  * the five signatures that charge up and light (`SIGS`). Pure.
  */
-import type { Build, HoopsPos, Slice } from "../../contract";
-import { FX, type BadgeId } from "@/lib/rebuild/nba/play/career";
+import type { AbilityEffect, Build, HoopsPos, Slice } from "../../contract";
+import { DOWNHILL_SPEED, FX, SHARES, SIG_STEPS, SIG_TRIPS, type BadgeId } from "@/lib/rebuild/nba/play/career";
 
 export const SKILL: Slice[] = [
-  { k: "fin", name: "Finishing", attrs: ["cls", "lay", "dnk", "pst"], main: { id: "sig.downhill", name: "Downhill", note: "Scoring charges it. When it lights, you're faster with the ball and better at the rim for 25 seconds." }, second: { id: "two.fin", name: "Body Control", note: "Always on. Lay-ups in traffic lose less, and more of your fouled misses drop." }, alt: { main: { id: "hot.fin", name: "Above the Rim", note: "Scoring charges it. When it lights, you jump higher and finish dunks and lobs over people for 25 seconds." }, second: { id: "alt.fin", name: "Strong Finish", note: "Always on. You draw more fouls at the rim, and more of those shots drop." }, pure: { id: "pure.fin", name: "Unstoppable", note: "Only a pure finisher gets this one. When it lights, contact and traffic hardly matter for 25 seconds." } } },
-  { k: "sht", name: "Shooting", attrs: ["mid", "tp", "ft"], main: { id: "sig.zone", name: "In the Zone", note: "Scoring charges it. When it lights, your jump shot is better and easier to time for 25 seconds." }, second: { id: "two.sht", name: "Ready Hands", note: "Always on. Better shots straight off a pass, and a wider perfect release." }, alt: { main: { id: "hot.sht", name: "Tough Shots", note: "Scoring charges it. When it lights, a hand in your face or shooting on the move costs you much less for 25 seconds." }, second: { id: "alt.sht", name: "Shot Maker", note: "Always on. Contests bother your jump shot less, and you're better from mid-range." }, pure: { id: "pure.sht", name: "Heat Check", note: "Only a pure shooter gets this one. When it lights, deep threes, covered shots and timing all get easier for 25 seconds." } } },
-  { k: "ply", name: "Playmaking", attrs: ["hnd", "swb", "pac", "vsn"], main: { id: "sig.maestro", name: "Maestro", note: "Good plays charge it. When it lights, every pass you throw makes a better shot and hardly gets picked off for 25 seconds." }, second: { id: "two.ply", name: "On a String", note: "Always on. Dribble moves freeze your man longer, and fewer of your passes get picked off." }, alt: { main: { id: "hot.ply", name: "Can't Stay in Front", note: "Good plays charge it. When it lights, your moves freeze people longer and your first step is quicker for 25 seconds." }, second: { id: "alt.ply", name: "Extra Pass", note: "Always on. Shooters are better off your passes, and your lobs get there." }, pure: { id: "pure.ply", name: "Puppet Master", note: "Only a pure playmaker gets this one. When it lights, everyone on your team shoots better and nobody picks you off for 25 seconds." } } },
-  { k: "def", name: "Defense", attrs: ["idf", "pdf", "stl", "blk"], main: { id: "sig.lockin", name: "Lock In", note: "Stops, steals and blocks charge it. When it lights, the man you guard shoots much worse for 25 seconds." }, second: { id: "two.def", name: "Active Hands", note: "Always on. Your contests bother shooters more, and you get to more passes and dribbles." }, alt: { main: { id: "hot.def", name: "No Fly Zone", note: "Stops, steals and blocks charge it. When it lights, you block and bother far more at the rim for 25 seconds." }, second: { id: "alt.def", name: "Quick Feet", note: "Always on. You're quicker guarding the ball, and dribble moves freeze you for less time." }, pure: { id: "pure.def", name: "Nightmare", note: "Only a pure defender gets this one. When it lights, you're quicker, longer and in every passing lane for 25 seconds." } } },
-  { k: "reb", name: "Rebounding", attrs: ["orb", "drb"], main: { id: "sig.glass", name: "Own the Glass", note: "Good plays charge it. When it lights, you go get every rebound and finish the putback for 25 seconds." }, second: { id: "two.reb", name: "Nose for the Ball", note: "Always on. You get to more rebounds, and score more often right after one." }, alt: { main: { id: "hot.reb", name: "Second Chance", note: "Good plays charge it. When it lights, offensive rebounds find you and the putback goes in for 25 seconds." }, second: { id: "alt.reb", name: "Box Out", note: "Always on. You get more defensive rebounds, and your screens stop people." }, pure: { id: "pure.reb", name: "Board Man", note: "Only a pure rebounder gets this one. When it lights, every miss at either end is yours for 25 seconds." } } },
+  { k: "fin", name: "Finishing", attrs: ["cls", "lay", "dnk", "pst"], main: { id: "sig.downhill", name: "Downhill Attack", icon: "chevrons-down", note: "You're faster with the ball and better at the rim." }, second: { id: "two.fin", name: "Body Control", icon: "feather", note: "Lay-ups in traffic lose less, and more of your fouled misses drop." }, alt: { main: { id: "hot.fin", name: "Rim Rocker", icon: "rocket", note: "You jump higher and finish dunks and lobs over people." }, second: { id: "alt.fin", name: "And-One Magnet", icon: "magnet", note: "You draw more fouls at the rim, and more of those shots drop." }, pure: { id: "pure.fin", name: "Through Contact", icon: "hammer", note: "Contact and traffic at the rim cost you less, and you draw more fouls." } } },
+  { k: "sht", name: "Shooting", attrs: ["mid", "tp", "ft"], main: { id: "sig.zone", name: "Automatic", icon: "target", note: "Your jump shot is better and easier to time." }, second: { id: "two.sht", name: "Catch and Fire", icon: "zap", note: "Better shots straight off a pass, and a wider perfect release." }, alt: { main: { id: "hot.sht", name: "Tough Shot Maker", icon: "swords", note: "A hand in your face or shooting on the move costs you less." }, second: { id: "alt.sht", name: "Mid-Range Touch", icon: "crosshair", note: "Contests bother your jump shot less, and you're better from mid-range." }, pure: { id: "pure.sht", name: "From Anywhere", icon: "globe", note: "Deep threes, covered shots and timing all get easier." } } },
+  { k: "ply", name: "Playmaking", attrs: ["hnd", "swb", "pac", "vsn"], main: { id: "sig.maestro", name: "Dime Time", icon: "gem", note: "Every pass you throw makes a better shot, and fewer get picked off." }, second: { id: "two.ply", name: "On a String", icon: "link", note: "Dribble moves freeze your man longer, and fewer of your passes get picked off." }, alt: { main: { id: "hot.ply", name: "Ankle Breaker", icon: "bone", note: "Your moves freeze people longer and your first step is quicker." }, second: { id: "alt.ply", name: "Perfect Setup", icon: "wand-sparkles", note: "Shooters are better off your passes, and your lobs get there." }, pure: { id: "pure.ply", name: "Everybody Eats", icon: "utensils", note: "Your whole team shoots better, and fewer of your passes get picked off." } } },
+  { k: "def", name: "Defense", attrs: ["idf", "pdf", "stl", "blk"], main: { id: "sig.lockin", name: "Lockdown", icon: "lock", note: "The man you guard shoots worse." }, second: { id: "two.def", name: "Active Hands", icon: "hand", note: "Your contests bother shooters more, and you get to more passes and dribbles." }, alt: { main: { id: "hot.def", name: "Rim Protector", icon: "shield", note: "You block more shots and bother more of them at the rim." }, second: { id: "alt.def", name: "Quick Feet", icon: "footprints", note: "You're quicker guarding the ball, and dribble moves freeze you for less time." }, pure: { id: "pure.def", name: "Nightmare", icon: "ghost", note: "You're quicker on the ball, bother every shot and reach more passes." } } },
+  { k: "reb", name: "Rebounding", attrs: ["orb", "drb"], main: { id: "sig.glass", name: "Glass Cleaner", icon: "sparkles", note: "You get to more rebounds, and more of your putbacks drop." }, second: { id: "two.reb", name: "Ball Finder", icon: "radar", note: "You get to more rebounds, and score more often right after one." }, alt: { main: { id: "hot.reb", name: "Second Chance", icon: "repeat-2", note: "You get to more offensive rebounds and finish the putback." }, second: { id: "alt.reb", name: "Box Out", icon: "box", note: "You get more defensive rebounds, and your screens stop people." }, pure: { id: "pure.reb", name: "Board Boss", icon: "crown", note: "You jump higher and get to more rebounds at both ends." } } },
 ];
 export const BODY: Slice[] = [
-  { k: "spd", title: "Speedster", name: "Speed", attrs: ["spd", "acc"], main: { id: "edge.spd", name: "First Step", note: "Always on. A longer burst out of every dribble move, and faster without the ball." } },
-  { k: "vrt", title: "High-Flyer", name: "Vertical", attrs: ["vrt"], main: { id: "edge.vrt", name: "Bounce", note: "Always on. You jump higher for dunks, blocks and rebounds." } },
-  { k: "str", title: "Strongman", name: "Strength", attrs: ["str"], main: { id: "edge.str", name: "Ox", note: "Always on. You play stronger every time bodies meet." } },
-  { k: "sta", title: "Iron Lungs", name: "Stamina", attrs: ["sta"], main: { id: "edge.sta", name: "Second Wind", note: "Always on. You tire more slowly." } },
+  { k: "spd", title: "Speedster", name: "Speed", attrs: ["spd", "acc"], main: { id: "edge.spd", name: "First Step", icon: "chevrons-right", note: "A longer burst out of every dribble move, and faster without the ball." } },
+  { k: "vrt", title: "High-Flyer", name: "Vertical", attrs: ["vrt"], main: { id: "edge.vrt", name: "Bounce", icon: "chevrons-up", note: "You jump higher for dunks, blocks and rebounds." } },
+  { k: "str", title: "Strongman", name: "Strength", attrs: ["str"], main: { id: "edge.str", name: "Ox", icon: "dumbbell", note: "You play stronger when bodies meet." } },
+  { k: "sta", title: "Iron Lungs", name: "Stamina", attrs: ["sta"], main: { id: "edge.sta", name: "Second Wind", icon: "battery-charging", note: "You tire more slowly." } },
 ];
 const BOOST: Record<string, BadgeId[]> = {
   "two.fin": ["acrobat", "contact"],
@@ -37,12 +37,12 @@ const BOOST: Record<string, BadgeId[]> = {
   "edge.str": ["immovable"],
   "edge.sta": ["motor"],
 };
-const SECOND_WORTH = 0.8;
+const SECOND_WORTH = 1.1;
 /** Main abilities made of badge numbers, on only while lit. The five the game has its own effect for (`sig.*`) aren't here. */
 const HOT: Record<string, BadgeId[]> = {
   "hot.fin": ["posterizer", "lobfin", "hops", "acrobat"],
   "pure.fin": ["acrobat", "contact", "foulmagnet", "posterizer", "floater"],
-  "hot.sht": ["deadeye", "pullup", "middy"],
+  "hot.sht": ["deadeye", "pullup", "middy", "window"],
   "pure.sht": ["limitless", "deadeye", "catch", "window", "pullup"],
   "hot.ply": ["ankle", "quick", "tight"],
   "pure.ply": ["dimer", "needle", "floor", "ankle"],
@@ -51,9 +51,83 @@ const HOT: Record<string, BadgeId[]> = {
   "hot.reb": ["worm", "putback", "contact"],
   "pure.reb": ["rebchaser", "boxout", "worm", "hops"],
 };
-const HOT_WORTH = 1.6;
+const HOT_WORTH = 2.4;
 export const hotOf = (id: string, tier: number): Record<string, number> | undefined => (HOT[id] && tier > 0 ? Object.fromEntries(HOT[id].map((b) => [b, FX[b][tier - 1]! * HOT_WORTH])) : undefined);
 export const ABILITY_NAME = new Map([...SKILL, ...BODY].flatMap((s) => [s.main, ...(s.second ? [s.second] : []), ...(s.alt ? [s.alt.main, s.alt.second, s.alt.pure] : [])]).map((a) => [a.id, a.name]));
+const up = (v: number) => `+${v < 0.0995 ? Math.round(v * 1000) / 10 : Math.round(v * 100)}%`;
+const down = (v: number) => up(v).replace("+", "−");
+/** A pull on rebounds as rating points (sim.ts: a point is worth 0.45). */
+const like = (v: number) => `+${Math.round(v / 0.45)} rating`;
+const sec = (steps: number) => `${(steps / 60).toFixed(2)} sec`;
+const feet = (v: number) => `${v.toFixed(1)} ft`;
+const READS: Partial<Record<BadgeId, [label: string, v: (v: number) => string]>> = {
+  deadeye: ["What a contest costs your jumper", down],
+  catch: ["Shots straight off a pass", up],
+  limitless: ["What a deep three costs you", down],
+  pullup: ["What shooting on the move costs you", down],
+  window: ["Wider perfect release", (v) => `+${Math.round((v * 2 * 1000) / 60)} ms`],
+  middy: ["Mid-range shots", up],
+  acrobat: ["What a contest costs your lay-up", down],
+  posterizer: ["Dunks over a defender", up],
+  contact: ["Fouled misses that drop", up],
+  lobfin: ["Alley-oops", up],
+  putback: ["Putbacks", up],
+  floater: ["Floaters", up],
+  foulmagnet: ["Fouls you draw", up],
+  dimer: ["Teammates' shots off your pass", up],
+  ankle: ["Moves freeze him longer", sec],
+  tight: ["Balls stripped from you", down],
+  needle: ["Passes picked off", down],
+  quick: ["How long your first step lasts", up],
+  floor: ["Every teammate's shot", up],
+  lobpass: ["Lobs picked off", down],
+  clamps: ["Quickness guarding the ball", up],
+  challenger: ["Your contest counts as closer", feet],
+  interceptor: ["Reach into passing lanes", (v) => `+${feet(v)}`],
+  pickpocket: ["Steals when you reach", up],
+  rimprot: ["Blocks at the rim", up],
+  chase: ["Blocks from behind", up],
+  braces: ["How long a dribble move freezes you", down],
+  rebchaser: ["Every rebound", like],
+  boxout: ["Defensive rebounds", like],
+  worm: ["Offensive rebounds", like],
+  motor: ["How fast you tire", down],
+  brick: ["Your screens hold him", sec],
+  immovable: ["Strength on contact", (v) => `+${Math.round(v)}`],
+  sprinter: ["Speed without the ball", up],
+  hops: ["How high you jump", up],
+};
+/** The five with an effect of their own in the game (sim.ts, search for the id). */
+const SIG_READS: Record<string, (v: number) => [string, string][]> = {
+  "sig.downhill": (v) => [["Shots at the rim", up(v)], ["Speed with the ball", up(v * DOWNHILL_SPEED)]],
+  "sig.zone": (v) => [["Jump shots", up(v)], ["Wider perfect release", "+33 ms"]],
+  "sig.maestro": (v) => [["Teammates' shots off your pass", up(v)], ["Passes picked off", "−70%"]],
+  "sig.lockin": (v) => [["Shots by the man you guard", down(v)]],
+  "sig.glass": (v) => [["Every rebound", like(v)], ["Putbacks", "+6%"]],
+};
+/** What an ability or body edge gives at a rarity, by its id. */
+export function effectsOf(id: string, tier: number): AbilityEffect[] {
+  const t = Math.max(1, tier) - 1;
+  const own = SIG_READS[id]?.(FX[id as BadgeId][t]!);
+  if (own) return own.map(([label, v]) => ({ label, v }));
+  const [list, by] = HOT[id] ? [HOT[id], HOT_WORTH] : [BOOST[id] ?? [], SECOND_WORTH];
+  return list.map((b) => {
+    const v = FX[b][t]! * by;
+    const [label, say] = READS[b]!;
+    return { label, v: say(SHARES.has(b) ? Math.min(0.92, v) : v) };
+  });
+}
+/** What fills a takeover from each slice fastest (rebuild/nba/play/career.ts CHARGE_OWN), in words. */
+export const FILLS: Record<string, string[]> = {
+  fin: ["Dunk", "Score at the rim"],
+  sht: ["Make threes", "Make jump shots"],
+  ply: ["Get assists", "Beat your man off the dribble"],
+  def: ["Steal it", "Block shots", "Make your man miss"],
+  reb: ["Grab offensive rebounds", "Grab any rebound"],
+};
+export const LASTS = `${SIG_STEPS / 60} seconds`;
+/** The arcade way: he turns it on himself, and it lasts for trips. */
+export const LASTS_TAP = `${SIG_TRIPS / 2} trips each way`;
 /** What each badge's points come from: its own group, and the body for the physical ones. */
 export const badgeSlice = (group: string) => (group === "phy" ? "body" : group);
 /** What every position does anyway, in order (career/pie.ts `skillSets`), and the cuts that make no sense there. */

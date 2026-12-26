@@ -10,6 +10,11 @@ import { CT } from "@/lib/rebuild/nba/play/court";
 import type { Ent, Ev, MoveKind, PPlayer } from "@/lib/rebuild/nba/play/sim";
 import type { Foot, ShotKind } from "@/lib/rebuild/nba/play/shot";
 import type { Move } from "@/components/rebuild/athlete/athlete-data";
+import { fineOf } from "@/lib/rebuild/nba/play/career";
+import { BASKETBALL, fit, hoopSkills, type Skills } from "../../gameday/fit";
+
+/** How good he is at everything (arcade: gameday/fit.ts). */
+export const skillsOf = (p: PPlayer): Skills => hoopSkills(p, fineOf(p) as unknown as Record<string, number>);
 
 /** What was going on when he went up. */
 export interface Scene {
@@ -21,6 +26,8 @@ export interface Scene {
   right: boolean;
   /** Caught at the rim; off an offensive rebound; just got the ball (no run at it); the other way after a stop. */
   oop: boolean;
+  /** The ball is over his head as he starts: he has only just taken it out of the air. */
+  high?: boolean;
   put: boolean;
   quick: boolean;
   fast: boolean;
@@ -126,6 +133,14 @@ const PUTS: Row[] = [
   { id: "d_two", w: () => 0.9, both: true, hang: 0.5 },
 ];
 
+/** A lob he lays in instead: it is over his head already (pack nba-lobs). */
+const LOBLAYS = [
+  { id: "l_oop", w: () => 2 },
+  { id: "l_ooptip", w: (p: PPlayer) => when(big(p), 2.4, 1) },
+] as unknown as Row[];
+/** Those that start with the ball over his head, where a lob gets to him. */
+const HIGH: Row[] = [OOPS[0]!, ...LOBS];
+export const LOBBED: readonly string[] = HIGH.map((r) => r.id);
 export const LAYUPS: Row[] = [
   { id: "l_over", w: () => 2 },
   { id: "l_scoop", w: (p, s) => when(big(p), 0.5, 1.6) * when(s.fast, 1.5, 1) * when(s.quick, 0.4, 1) },
@@ -175,7 +190,9 @@ const CHOSEN: Record<string, Move[]> = {
 };
 /** Career, with nothing special on: the plain ones, never one he would have to unlock. */
 const PLAIN_LAY: Move[] = ["l_over", "l_power", "l_quick", "l_high", "l_scoop"];
-const ROW = new Map([...DUNKS, ...OOPS, ...PUTS, ...LAYUPS, ...STEPS].reverse().map((r) => [r.id, r]));
+/** The arcade's own that stand in for none of the sets he has to unlock (no euro, reverse, finger roll or floater). */
+const FREE_LAY = new Set<string>(["l_sweep", "l_hang", "l_offer", "l_two", "l_duck", "l_rock", "l_inside", "l_360"]);
+const ROW = new Map([...DUNKS, ...OOPS, ...LOBLAYS, ...PUTS, ...LAYUPS, ...STEPS].reverse().map((r) => [r.id, r]));
 
 /** A man has one jump shot, and one routine at the line, for as long as he plays. */
 const FORMS: { id: Move; w: (p: PPlayer) => number }[] = [
@@ -231,6 +248,12 @@ function bornWith(p: PPlayer, forms: typeof FORMS): Move {
   let u = roll("form", p.id) * all.reduce((t, x) => t + x.w, 0);
   return (all.find((x) => (u -= x.w) <= 0) ?? all[0]!).id;
 }
+/** One of them, by how well each fits him. `u`: 0…1. */
+function byFit(all: readonly Move[], u: number, p: PPlayer): Move {
+  const w = all.map((m) => fit(BASKETBALL.get(m), skillsOf(p)));
+  let x = u * w.reduce((a, b) => a + b, 0);
+  return all.find((_, i) => (x -= w[i]!) < 0) ?? all[all.length - 1]!;
+}
 /** His own form, unless what he is doing calls for something else. */
 function pickShot(p: PPlayer, s: Scene, righty: boolean, st: string, last = "", arcade = false): Finish {
   const me = (id: Move): Finish => ({ id, mirror: !righty, ...HANG0 });
@@ -241,8 +264,8 @@ function pickShot(p: PPlayer, s: Scene, righty: boolean, st: string, last = "", 
     // (Career men keep what they picked.)
     const of = s.move === "back" ? FANCY.back : s.move === "spin" ? FANCY.spin : s.move && h < 0.7 ? FANCY.move : s.far ? FANCY.far : null;
     const left = of?.filter((x) => x !== last || of.length === 1);
-    if (left) return me(left[Math.floor(roll("fancy", s.n, p.id) * left.length)]!);
-    if (s.quick && h < 0.5) return me(FANCY.quick[Math.floor(roll("fancy", s.n, p.id) * FANCY.quick.length)]!);
+    if (left) return me(byFit(left, roll("fancy", s.n, p.id), p));
+    if (s.quick && h < 0.5) return me(byFit(FANCY.quick, roll("fancy", s.n, p.id), p));
     if (!s.quick && h > 0.2) return me(bornWith(p, [...FORMS, ...MOREFORMS]));
   }
   if (s.move === "back") return me("j_step");
@@ -269,9 +292,9 @@ export function roll(...of: (string | number)[]): number {
 export function pickFinish(p: PPlayer, s: Scene, righty: boolean, st = "", not: readonly string[] = [], arcade = false): Finish {
   if (s.kind === "jumper" || s.kind === "ft") return pickShot(p, s, righty, st, not[0], arcade);
   const set = s.foot ? ([`l_${s.foot}`] as Move[]) : CHOSEN[st];
-  const rows = set ? set.map((id) => (arcade && STEPPED.get(id)) || ROW.get(id)!) : s.kind === "layup" ? (p.cx ? PLAIN_LAY.map((id) => ROW.get(id)!) : arcade ? [...LAYUPS, ...LAID] : LAYUPS) : s.oop ? (arcade ? [...OOPS, ...LOBS] : OOPS) : s.put ? (arcade ? [...PUTS, ...BACKS] : PUTS) : arcade ? [...DUNKS, ...SHOW] : DUNKS;
+  const rows = set ? set.map((id) => (arcade && STEPPED.get(id)) || ROW.get(id)!) : s.kind === "layup" && s.oop && arcade ? LOBLAYS : s.kind === "layup" ? (p.cx ? [...PLAIN_LAY.map((id) => ROW.get(id)!), ...(arcade ? LAID.filter((r) => FREE_LAY.has(r.id)) : [])] : arcade ? [...LAYUPS, ...LAID] : LAYUPS) : s.oop ? (arcade ? (s.high ? HIGH : [...OOPS, ...LOBS]) : OOPS) : s.put ? (arcade ? [...PUTS, ...BACKS] : PUTS) : arcade ? [...DUNKS, ...SHOW] : DUNKS;
   // Everybody leans to a few of his own.
-  const at = rows.map((r) => ({ r, w: (set ? 1 : r.w(p, s)) * (0.45 + 1.4 * roll(p.id, r.id)) }));
+  const at = rows.map((r) => ({ r, w: (set ? 1 : r.w(p, s)) * (arcade ? fit(BASKETBALL.get(r.id), skillsOf(p)) : 1) * (0.45 + 1.4 * roll(p.id, r.id)) }));
   let open = at.filter((x) => x.w > 0);
   for (let k = not.length; k > 0; k--) {
     const fresh = open.filter((x) => !not.slice(0, k).includes(x.r.id));
@@ -296,6 +319,8 @@ export class Finishes {
   private got: number[] = [];
   private reb: number[] = [];
   private lob: number[] = [];
+  /** When a lob last got to him, high over his head. */
+  private high: number[] = [];
   private moved: { n: number; k: MoveKind }[] = [];
   /** The last time the ball went the other way off a stop. */
   private stop = -9999;
@@ -307,7 +332,9 @@ export class Finishes {
     if (ev.k === "pass") {
       this.got[ev.to] = ev.n;
       this.lob[ev.to] = ev.lob ? ev.n : -9999;
-    } else if (ev.k === "reb") {
+    } else if (ev.k === "lob") this.high[ev.e] = ev.n;
+    else if (ev.k === "glass") this.got[ev.to] = this.lob[ev.to] = ev.n;
+    else if (ev.k === "reb") {
       this.got[ev.e] = ev.n;
       if (ev.off) this.reb[ev.e] = ev.n;
     }
@@ -326,7 +353,9 @@ export class Finishes {
       n: ev.n,
       wide: angle,
       right: two ? (roll("hand", ev.n) < 0.7) === righty(ev.e) : dx > 0,
-      oop: ev.kind === "dunk" && ago(this.lob) < 90,
+      // (Laid in: only if he went up with it there and then. Brought down first, it is a layup like any other.)
+      oop: ago(this.lob) < 90 && (ev.kind === "dunk" || (ev.kind === "layup" && ago(this.high) < 4)),
+      high: ago(this.high) < 4,
       put: ago(this.reb) < 60,
       quick: ago(this.got) < 50,
       fast: ev.n - this.stop < 330,

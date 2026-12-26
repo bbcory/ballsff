@@ -9,7 +9,7 @@ export function Figure(p: FigureProps) {
   return useContext(FiguresOff) ? <div className={`cr-figure ${p.className ?? ""}`} aria-hidden /> : <LiveFigure {...p} />;
 }
 type FigureProps = Parameters<typeof LiveFigure>[0];
-function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = false, className = "" }: { player: Pick<CareerPlayer, "id" | "last" | "num" | "body" | "look" | "gear" | "sport">; colors: { c: string; c2: string; word: string }; shot?: Shot; outfit?: string; /** Football, arcade look: he has his helmet on. */ helmet?: boolean; className?: string }) {
+function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = false, turn, className = "" }: { player: Pick<CareerPlayer, "id" | "last" | "num" | "body" | "look" | "gear" | "sport">; colors: { c: string; c2: string; word: string }; shot?: Shot; outfit?: string; /** Football, arcade look: he has his helmet on. */ helmet?: boolean; /** Goes up by one: he turns round once. */ turn?: number | undefined; className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<PlayerView | null>(null);
   const [state, setState] = useState<"wait" | "on" | "off">("wait");
@@ -49,6 +49,24 @@ function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = f
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, key]);
   useEffect(() => view.current?.look(shot), [shot, state]);
+  // Something about him changed: he turns once, so the change is seen from all sides.
+  const seen = useRef(turn);
+  useEffect(() => {
+    if (state !== "on" || turn === undefined || turn === seen.current) return;
+    seen.current = turn;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const from = performance.now();
+    let last = 0;
+    let id = requestAnimationFrame(function go(now) {
+      const u = Math.min(1, (now - from) / 900);
+      const at = (1 - (1 - u) ** 3) * Math.PI * 2;
+      view.current?.spin(at - last);
+      last = at;
+      if (u < 1) id = requestAnimationFrame(go);
+    });
+    // Stopped halfway, he still ends up facing the way he was.
+    return () => (cancelAnimationFrame(id), view.current?.spin(Math.PI * 2 - last));
+  }, [turn, state]);
 
   if (state === "off") return <div className={`cr-figure cr-figure-off ${className}`} aria-hidden>{player.num}</div>;
   return (

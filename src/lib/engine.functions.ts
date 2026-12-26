@@ -839,9 +839,19 @@ export const saveTeamLineup = createServerFn({ method: "POST" })
   .inputValidator((d: { leagueId: string; teamId: string; week: number; override?: boolean; assignments: { slotId: string; playerId: string | null }[] }) => d)
   .handler(async ({ data, context }) => {
     const [role, sport] = await Promise.all([assertMember(data.leagueId, context.userId), leagueSport(data.leagueId)]);
-    await assertTeamOwner(data.leagueId, data.teamId, context.userId, role);
     const isCommish = role === "commissioner" || role === "co_commissioner";
     if (data.override && !isCommish) throw new Error("Commissioner only.");
+    // Site admin with "Quiet lineup edits" on: an after-lock edit leaves no trace members can see.
+    // Asked beside the team check, not after it: each is its own trip to the database.
+    const quietWanted = async () => {
+      if (!data.override || isDailySport(sport)) return false;
+      const [{ data: isAdmin }, on] = await Promise.all([
+        context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" }),
+        import("./site-settings.functions").then((m) => m.quietLineupEditsOn()).catch(() => false),
+      ]);
+      return Boolean(isAdmin && on);
+    };
+    const [, quiet] = await Promise.all([assertTeamOwner(data.leagueId, data.teamId, context.userId, role), quietWanted()]);
     if (isDailySport(sport)) {
       const h = await import("./hoops.server");
       const current = await h.getHoopsTeamWeek(data.leagueId, data.teamId, data.week);
@@ -854,12 +864,6 @@ export const saveTeamLineup = createServerFn({ method: "POST" })
       return h.saveHoopsLineup(data.leagueId, context.userId, data.teamId, day, slots);
     }
     const l = await lineups();
-    // Site admin with "Quiet lineup edits" on: an after-lock edit leaves no trace members can see.
-    let quiet = false;
-    if (data.override) {
-      const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
-      if (isAdmin) quiet = await (await import("./site-settings.functions")).quietLineupEditsOn().catch(() => false);
-    }
     return l.saveLineup(data.leagueId, data.teamId, data.week, data.assignments, {
       override: Boolean(data.override),
       userId: context.userId,
