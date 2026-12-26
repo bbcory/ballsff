@@ -1,0 +1,53 @@
+/**
+ * ONE ON ONE at the Cage: the moment after a game to 7. The number to beat is wins in a row: a ball with its score for every win, empty ones up to
+ * the one that would be a new best. How it goes off is both sports' (go-end.tsx). It holds nothing, and nothing opens it yet: the game isn't built.
+ */
+import { type Ball, GoEnd } from "./go-end";
+import { NEAR } from "./one-end";
+
+/** His points and the other man's. */
+export type Score = readonly [his: number, theirs: number];
+const text = ([a, b]: Score) => `${a}-${b}`;
+/** So many balls fit side by side, and so many of them may be still to come. */
+const FIT = 7, AHEAD = 3;
+
+/** What stands under the number. `best`: his best row before this one. `lost`: the game that ended it, null while it goes on. */
+export function rowWord(row: number, best: number, lost: Score | null): string {
+  if (!lost) return row > best ? "New best" : row === best ? "One more for a new best" : `${best + 1 - row} more for a new best`;
+  if (!row) return `${lost[1] - lost[0]} short`;
+  return row > best ? "Your best row" : row === best ? "Even with your best" : best - row <= NEAR ? `${best - row} short of your best` : "";
+}
+/** The balls: only the game just played is counted in, the ones before it are there. */
+export function rowBalls(won: readonly Score[], best: number, lost: Score | null): Ball[] {
+  if (lost) return won.length ? [...won.slice(1 - FIT).map((s): Ball => ({ text: text(s), look: "full" })), { text: text(lost), look: "ring", points: 0, under: "Lost" }] : [];
+  const open = Math.min(AHEAD, Math.max(0, best + 1 - won.length));
+  const mine = won.slice(open - FIT).map((s, i, a): Ball => ({ text: text(s), look: i === a.length - 1 && won.length > best ? "gold" : "full", ...(i === a.length - 1 ? { points: 5 } : {}) }));
+  return [...mine, ...Array.from({ length: open }, (_, i): Ball => (i === open - 1 ? { text: String(best + 1), look: "goal" } : { text: "", look: "open" }))];
+}
+
+export function RowEnd({ won, lost, best, onNext, onLeave }: {
+  /** Every win of this row, oldest first. */
+  won: readonly Score[];
+  lost: Score | null;
+  /** His best row before this one. */
+  best: number;
+  onNext: () => void;
+  onLeave: () => void;
+}) {
+  const row = won.length, first = !lost && row > best;
+  return (
+    <GoEnd
+      small
+      balls={rowBalls(won, best, lost)}
+      count={() => row || (lost && text(lost))}
+      room={!!lost && row > 0}
+      total={lost ? 0 : row}
+      best={first}
+      word={rowWord(row, best, lost)}
+      says={lost ? `Lost ${text(lost)}. ${row} in a row.` : `Won ${text(won.at(-1) ?? [0, 0])}. ${row} in a row.`}
+      button={lost ? "Again" : "Next man"}
+      onNext={onNext}
+      onLeave={onLeave}
+    />
+  );
+}

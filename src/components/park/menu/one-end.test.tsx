@@ -2,7 +2,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { oneEndCues } from "@/components/rebuild/gameday/audio/one-end";
 import { ONE } from "@/lib/park/football/one/go";
-import { END, endWord, OneEnd } from "./one-end";
+import { END } from "./go-end";
+import { endWord, OneEnd } from "./one-end";
 
 describe("the moment after the fourth ball", () => {
   it("has said everything within a second, and takes the next tap long before that", () => {
