@@ -100,4 +100,19 @@ def ckOff():
         [("p", -20, 0.8, *spot(w, 0.15, 0.05, 0.1)), ("n", -20, 5.0, *spot(w, -0.16, -0.03, 0.3)), ("p", 3.2, 6.8, 0.0, 0.0), ("n", 8.4, 12.0, 0.02, 0.0)], w)
 
 
-INFO = dict(ckBack=("brBack", "Right back the way he came, running"), ckWheel=("brBack", "Three quarters round, running"), ckStop=("brStutter", "Stops dead, and is ready"), ckOff=("rlFire", "Off to the side out of standing"))
+@move
+def goFull():
+    # flat out: tall and leaning into it, heel to his seat, knee up at the hip, the arms long; a round covers two of his height
+    import pk_runs as PR
+    PR.BASE["full"] = (14, 2.05)
+    PR.run("goFull", "full", "Flat out, tall", (1.58, 2.25, 0.12), 0.19, 0.505, 0.040, 0.27, 0.075, 0.27, 0.40, 1.2, 1.0, coil=0.56, tip=0.05, back=0.03, split=0.26, eye=1.0,
+           both=PR.PUMP(PR.at(PR.CHIN, 0, 0.02, 0.0), PR.at(PR.POCKET, -0.04, 0.05, -0.06)))
+    # (He folds the leg early, under his seat, and only then the knee comes up: other runs do both at once.)
+    old, PR.astand.HUMP[:] = list(PR.astand.HUMP), [(0.63, 1.5), (0.40, 1.25)]
+    r = PR.MOVES.pop("goFull")()
+    PR.astand.HUMP[:] = old
+    n = len(r["q"])
+    return {**r, "like": "goSprint", "path": np.zeros((n, 3)), "drawn": np.stack([np.zeros(n), 2.05 * np.arange(n) / n, np.zeros(n)], 1)}
+
+
+INFO = dict(goFull=("goSprint", "Flat out, tall"), ckBack=("brBack", "Right back the way he came, running"), ckWheel=("brBack", "Three quarters round, running"), ckStop=("brStutter", "Stops dead, and is ready"), ckOff=("rlFire", "Off to the side out of standing"))
