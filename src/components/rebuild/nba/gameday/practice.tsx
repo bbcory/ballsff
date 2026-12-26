@@ -405,6 +405,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const [screen, setScreen] = useState(false);
   /** Career, once for each level: how long there is to shoot (it isn't the pros' 24). */
   const [toShoot, setToShoot] = useState("");
+  const ran = useRef(-1);
   useEffect(() => {
     if (!toShoot) return;
     const t = setTimeout(() => setToShoot(""), 5000);
@@ -958,7 +959,10 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         setRead(me.side === 1 ? (man ? `Guarding ${surname(man.pl.n)}` : "") : `${spotName(me.x, me.y)} · ${Math.round(r.base * 100)}%`);
         if (s.phase === "ft" && me.side === 0) setRead(`Free throw · ${Math.round((0.474 + (me.pl.a.ft - 35) * 0.00746) * 100)}%`);
         setLoose(s.loose());
-        if (s.arc && s.career && s.phase === "live") {
+        // (Not behind the card before a shift: the game has to be moving.)
+        const moving = s.n > ran.current && ran.current >= 0;
+        ran.current = s.n;
+        if (moving && s.arc && s.career && s.phase === "live") {
           const say = clockRule(s.career.level);
           if (say) setToShoot(say);
         }
