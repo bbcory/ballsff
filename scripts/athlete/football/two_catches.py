@@ -222,13 +222,13 @@ def ctPin():
 
 
 # ── up for it: two feet or one, hangs, and lands wide and low ───────────────────────────────────────────────────────────
-def leap(name, ball, grip, air, b, legs, up=0.80, vel=1.9, side=0.0, tuck=(23, 30), n=37, hands="lr", eye=(0, 1.8, 1.0), t2=(0.42, 0, 0.1), elbow=None, other=None, chest=CHEST, spin=None, tight=1.2, take=("p",), hold=15, quick_=0.126, low=(0.25, 0.58, 0.02)):
+def leap(name, ball, grip, air, b, legs, up=0.80, vel=1.9, side=0.0, tuck=(23, 30), n=37, hands="lr", eye=(0, 1.8, 1.0), t2=(0.42, 0, 0.1), elbow=None, other=None, chest=CHEST, spin=None, tight=1.2, take=("p",), hold=15, quick_=0.126, low=(0.25, 0.58, 0.02), first=None):
     """air = his trunk up there; legs = (left ankle, right ankle) at the top."""
     one = hands != "lr"
     v = ([(0, vel), (A, vel * 0.7), (22, vel * 0.35), (n - 1, vel * 0.75)], [(0, side * 0.5), (A, side), (22, side * 0.3), (n - 1, 0)])
     L_, N_ = legs
     down = dict(h=(0, 0.375, 0.02), t=t2, b=(0.30, 0, 0))
-    keys = [(0, dict(h=(0, 0.45, 0), t=(0.24, 0, 0), b=(0.10, 0, 0), eye=(eye[0] * 1.5, 1.8, 3), **LOOSE)),
+    keys = [(0, dict(h=(0, 0.45, 0), t=(0.24, 0, 0), b=(0.10, 0, 0), eye=(eye[0] * 1.5, 1.8, 3), **(first or LOOSE))),
             (3, dict(e="snap", h=(0, 0.405, 0), t=(0.34, 0, 0), b=(0.16, 0, 0), **two(r=low, rf=(0, 0.0, 1), re=(1, 0.1, -0.4)))),
             (A - 2, dict(e="snap", h=(0, up, 0), t=air, b=b, eye=eye, **on(ball, grip, hands, elbow), **(other or {}))), (hold, dict(e="io", h=(0, up - 0.04, 0))),
             (21, dict(e="inn", h=(0, 0.47, 0.01), t=tuple(np.array(air) * 0.3 + np.array(t2) * 0.5), eye=(0, 0.9, 1.5), **({**on(chest, "hug", "r"), **GUARDL} if one else on(chest, "hug")))),
@@ -259,7 +259,7 @@ def ctSplit():
 @move
 def ctAbove():
     # over the top of a man: one knee driven high, off the other foot
-    return leap("ctAbove", (0.04, 1.08, 0.21), "up", (0.06, -0.10, 0.10), (-0.14, -0.06, 0.12), ((0.09, 0.05, -0.14, 1.0), (0.10, 0.36, 0.17, 0.4)), 0.82, vel=2.2, quick_=0.118, low=(0.22, 0.82, 0.22), elbow=(1, 0.05, 0.1))
+    return leap("ctAbove", (0.04, 1.08, 0.21), "up", (0.06, -0.05, 0.03), (-0.12, -0.03, 0.03), ((0.09, 0.05, -0.14, 1.0), (0.10, 0.36, 0.17, 0.4)), 0.82, vel=2.2, quick_=0.110, low=(0.20, 0.80, 0.22), elbow=(1, 0.05, 0.1))
 
 
 @move

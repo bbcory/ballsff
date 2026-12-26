@@ -5,9 +5,10 @@
  */
 import { arcadeFootball } from "../athlete/football-set";
 import { has } from "../athlete/packs";
-import { HANDS_AT } from "./hands-at";
+import { HANDS_AT, SWAT_AT } from "./hands-at";
 import { choose, LAID_OUT, ONE_HAND, TUCK, WAIST_UP, type Choice, type Man } from "./football-moves";
 
+export { HANDS_AT, SWAT_AT };
 const up = (v: number, from: number, to: number) => Math.max(0, Math.min(1, (v - from) / (to - from)));
 const pick = (of: readonly Choice[], m: Man, when: number, last: string | undefined) => {
   if (!arcadeFootball()) return null;
@@ -63,43 +64,54 @@ for (const id of ["ctStab", "ctRake", "ctScoop1", "ctPin", "ctSpear", "ctLean1",
 for (const id of ["ctPunch", "ctBelly", "ctSky", "ctPeek", "ctLace", "ctHip", "ctPluck", "ctUpfield", "ctBucket", "ctFinger", "ctDropIn", "ctTrap", "ctThief", "ctReachIn", "ctFrame", "ctStab", "ctRake", "ctScoop1", "ctPin"]) WAIST_UP.add(id);
 for (const id of ["ctDiveFar", "ctDiveOne", "ctSlideIn", "ctDiveSide"]) LAID_OUT.add(id);
 /** With his feet in by the sideline. */
-const TOES = new Set(["ctTap", "ctDrag", "ctLean1"]);
+const TOES = new Set(["ctToe", "ctTap", "ctDrag", "ctLean1"]);
+/** What an interception is made with. */
+const STEALS = new Set(["ctPickSky", "ctPickOne", "ctPickCut", "ctPickLow", "ctRise", "ctSplit", "ctAbove", "ctPunch", "ctUpfield"]);
 /** Up in the air for it. */
-const UP = new Set(["ctRise", "ctSplit", "ctAbove", "ctTurnAir", "ctSpear", "ctFade", "ctHighBack"]);
+const UP = new Set(["ctJump", "ctClimb", "ctOneUp", "ctBack", "ctMoss", "ctRise", "ctSplit", "ctAbove", "ctTurnAir", "ctSpear", "ctFade", "ctHighBack", "ctPickSky", "ctPickOne"]);
 /** Made for a ball on his left. (`catchFor` goes by where the hands really are; this is for when nobody says where the ball will be.) */
 const LEFT = new Set(["ctPluck", "ctUpfield", "ctFinger", "ctDropIn", "ctThief", "ctReachIn", "ctFrame", "ctTurnAir", "ctFade", "ctBackHip", "ctTurnBack"]);
 /** Made for a ball on his right that takes both hands. */
 const RIGHT = new Set(["ctPeek", "ctHip"]);
 
-/** Where the ball will be as it gets to him, from where he stands and the way he faces: heights to his left, up, and ahead. */
-export type BallAt = readonly [left: number, up: number, ahead: number];
-/** The catches whose hands are where the ball will be, best first left to `pick`; `off` = how far the ball still is from those hands (heights). */
-export function catchFor(look: string, m: Man, when: number, last: string | undefined, at: { line: number; hands: number; ball: BallAt }): { id: string; flip: boolean; off: BallAt } | null {
+/** Where the ball will be as it gets to him, from where he stands and the way he faces, in his heights. `up` is left out when nobody knows. */
+export interface BallAt {
+  ahead: number;
+  right: number;
+  up?: number | undefined;
+}
+/** One of those that come about as near as the nearest does: they take turns, the nearer the more often. */
+function near<T extends { id: string; far: number }>(of: T[], m: Man, when: number, last: string | undefined): T {
+  const best = Math.min(...of.map((c) => c.far));
+  const each = new Map<string, T>();
+  for (const c of [...of].sort((a, b) => a.far - b.far)) if (c.far < best + 0.1 && !each.has(c.id)) each.set(c.id, c);
+  const all = [...each.values()];
+  return all.length > 1 ? each.get(choose(all.map((c) => [c.id, Math.exp(-(((c.far - best) / 0.07) ** 2))] as const), m, when, last))! : all[0]!;
+}
+/** The catches whose hands are where the ball will be, the nearest ones taking turns; `off` = how far the ball still is from those hands. */
+export function catchFor(look: string, m: Man, when: number, last: string | undefined, at: { line: number; hands: number; ball: BallAt; steal?: boolean }): { id: string; flip: boolean; off: { ahead: number; right: number; up: number } } | null {
   const soft = up(at.hands, 72, 94);
-  const [left, high, ahead] = at.ball;
+  const { ahead, right, up: high } = at.ball;
   const toe = look === "toe";
-  const of: { id: string; flip: boolean; off: BallAt; far: number }[] = [];
-  for (const [id, h] of Object.entries(HANDS_AT)) {
-    if (/^ctPick/.test(id) || !has(id, "nfl")) continue;
+  const jump = look === "jump";
+  const of: { id: string; flip: boolean; off: { ahead: number; right: number; up: number }; far: number }[] = [];
+  for (const [id, [f, r, h]] of Object.entries(HANDS_AT)) {
+    // (`steal`: a defender's, off his own feet or in front of the man.)
+    if ((at.steal ? !STEALS.has(id) : /^ctPick/.test(id)) || !has(id, "nfl")) continue;
     // (Off his feet only for one he can't get to on them; by the line only the ones that keep his feet in.)
-    if (LAID_OUT.has(id) !== (look === "dive")) continue;
-    if (TOES.has(id) !== toe) continue;
-    if (UP.has(id) && look !== "jump" && high < 1.1) continue;
+    if (!at.steal && (LAID_OUT.has(id) !== (look === "dive") || TOES.has(id) !== toe)) continue;
+    // (Up in the air when it is that kind of ball, or known to be that high; and no jump ball is taken down by his knees.)
+    if (UP.has(id) ? !jump && (high ?? 0) < 1.1 : jump && high === undefined) continue;
     for (const flip of [false, true]) {
       if (toe && flip !== (id === "ctLean1" ? at.line < 0 : at.line > 0)) continue;
-      const off = [left - (flip ? -h[0] : h[0]), high - h[1], ahead - h[2]] as const;
+      const off = { ahead: ahead - f, right: right - (flip ? -r : r), up: high === undefined ? 0 : high - h };
       // (One hand is for good hands, or for when nothing else gets there.)
-      of.push({ id, flip, off, far: Math.hypot(...off) + (ONE_HAND.has(id) ? 0.12 * (1 - soft) : 0) });
+      of.push({ id, flip, off, far: Math.hypot(off.ahead, off.right, off.up) + (ONE_HAND.has(id) ? 0.12 * (1 - soft) : 0) });
     }
   }
   if (!of.length) return null;
-  const best = Math.min(...of.map((c) => c.far));
-  const near = new Map<string, (typeof of)[number]>();
-  for (const c of of.sort((a, b) => a.far - b.far)) if (c.far < best + 0.1 && !near.has(c.id)) near.set(c.id, c);
-  const all = [...near.values()];
-  const id = all.length > 1 ? choose(all.map((c) => [c.id, Math.exp(-(((c.far - best) / 0.07) ** 2))] as const), m, when, last) : all[0]!.id;
-  const c = near.get(id)!;
-  return { id, flip: c.flip, off: c.off };
+  const c = near(of, m, when, last);
+  return { id: c.id, flip: c.flip, off: c.off };
 }
 
 /** How he takes this one: `look`, `from`, `line`, `hands` and `flip` as catchMove has them; `over` = somebody is right on him. Null: catchMove picks. */
@@ -141,6 +153,24 @@ export const pick2 = (m: Man, when: number, last: string | undefined, high: bool
 export function swat2(m: Man, when: number, last: string | undefined, at: { behind: boolean; far: number }): string | null {
   if (at.far > 1.7) return pick([["swFly", 1], ["swTip", 0.7], ["swDive", 0.6]], m, when, last);
   return pick(at.behind ? [["swHook", 1.3], ["swUp", 0.7], ["swRake", 0.7]] : [["swUp", 1], ["swSpike", 0.8], ["swJab", 0.9], ["swHack", 0.8], ["swTip", 0.4], ["swTwo", 0.4]], m, when, last);
+}
+/** The hand on a pass that goes through where the ball will be. `left` = seconds until it is there: one he has no time for is not picked. `at` = seconds
+ *  into the move that his palm meets it, so it has to begin that long before; `off` as in `catchFor`. `dive` = he may leave his feet. */
+export function swatFor(m: Man, when: number, last: string | undefined, at: { ball: BallAt; left: number; dive?: boolean }): { id: string; flip: boolean; at: number; off: { ahead: number; right: number; up: number } } | null {
+  const { ahead, right, up: high } = at.ball;
+  const of: { id: string; flip: boolean; at: number; off: { ahead: number; right: number; up: number }; far: number }[] = [];
+  for (const [id, [f, r, h, frame]] of Object.entries(SWAT_AT)) {
+    if (!has(id, "nfl") || (!at.dive && (id === "swDive" || id === "swFly"))) continue;
+    // (Up to a tenth of a second of the wind-up may be left out.)
+    const late = Math.max(0, frame / 30 - 0.1 - at.left);
+    for (const flip of [false, true]) {
+      const off = { ahead: ahead - f, right: right - (flip ? -r : r), up: high === undefined ? 0 : high - h };
+      of.push({ id, flip, at: frame / 30, off, far: Math.hypot(off.ahead, off.right, off.up) + late * 4 });
+    }
+  }
+  if (!of.length) return null;
+  const c = near(of, m, when, last);
+  return { id: c.id, flip: c.flip, at: c.at, off: c.off };
 }
 /** At the ball in a runner's arm. */
 export const strip2 = (m: Man, when: number, last: string | undefined, behind: boolean) => pick(behind ? [["cvClaw", 1.2], ["cvPunch", 0.8]] : [["cvPunch", 1.3], ["cvClaw", 0.4]], m, when, last);

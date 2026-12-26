@@ -25,10 +25,14 @@ Only with the arcade look on. They show what the game has already decided; no re
 - A foot is said to be down from the frame after it lands, and not in the first fifth of a second: the game pins it where it is when first said to be.
 - Catches on the run are waist up: the game keeps his legs. The ball is in his hands at frame 11.
 - `football-moves2.ts` picks. It answers null when a pack isn't here, and `football-moves.ts` picks as before.
-- **A ball that isn't where he'd like it.** `hands-at.ts` (written by `hands_at.py`, run it after `two.sh catches`) says where each catch has his hands as
-  the ball lands. `catchFor` in `football-moves2.ts` takes where the ball will be from where he stands (heights: left, up, ahead) and gives a catch
-  that has its hands there, and how far the ball still is from them. Nine catches are for that: `ctFarWide`, `ctFarLow`, `ctFarOne`, `ctTurnBack`,
-  `ctTurnLow`, `ctOutFront`, `ctOutLow`, `ctHighBack`, `ctDiveSide`. The stage has to ask it; until it does, `catch2` picks as before.
+- **A ball that isn't where he'd like it.** `HANDS_AT` (football-moves2.ts, written into `hands-at.ts` by `bun scripts/athlete/football/hands-at.ts`: run it
+  after `two.sh catches`) says where each of the 65 catches has his hands as the ball lands, as the game plays it: ahead, right, up, in his heights.
+  `catchFor` takes where the ball will be (`up` may be left out: the game has no height where a pass comes down) and gives a catch with its hands there, and
+  how far off the ball still is. Drawn for it: `ctFarWide`, `ctFarLow`, `ctFarOne`, `ctTurnBack`, `ctTurnLow`, `ctOutFront`, `ctOutLow`, `ctHighBack`,
+  `ctDiveSide`. The stage has to ask it; until it does, `catch2` picks as before. Balls to his side hardly ever come (passes-where.md: 2 of 128).
+- **A hand on a pass.** `SWAT_AT` (same file, same script) says where the palm goes through the ball in each of the 11 swats, and at which frame: from 8 to 12, and
+  from his waist to over his head, so one place and one moment for all of them can't be right. `swatFor` picks one that is where the ball will be and
+  that there is time for; `at` is how many seconds before the ball it has to begin. `catchFor` with `steal` does the same for interceptions.
 - Two men together (`Stage.together`): they walk to their places after the whistle, face each other, and both play the same move.
 
 ## The scene before a game (`src/components/rebuild/gameday/pregame/`)
@@ -50,5 +54,5 @@ opens afterwards exactly as it does without it. Every frame of it: `/hoops2/tip.
 ## Not done
 - The four downfield blocks (`rc...`) pass the bar but are not picked: tried on ten runs, hands jumped where a block starts straight after another
   move (3.22 jumps per 1,000 against 3.10 without). Worth another try once a move can be started from the end of the last one.
-- Below the bar, so the game never picks it (146 of 147 pass): `ctAbove`, by a hair, and only when it is broken off a fifth of the way in.
+- All 147 pass the bar.
 - The scene on defense: his own arch and screen, but the end zone they run over is painted for the visitors (the field's colors, not this scene's).
