@@ -137,8 +137,8 @@ export const GUARD = {
   hands: [0.11, 0.21] as const,
   contact: 0.13,
   /** Beaten at the line: nothing done, wrong side. */
-  late: 0.22,
-  wrong: 0.42,
+  late: 0.4,
+  wrong: 0.55,
   /** Breaks: the first one comes in here, the next this long after. */
   first: [0.95, 1.35] as const,
   next: [0.6, 0.95] as const,
@@ -149,9 +149,9 @@ export const GUARD = {
   after: 0.12,
   fakes: 0.45,
   /** What it costs: too slow on a real one, bitten on a fake, the wrong way, a flick at nothing. */
-  slow: 0.4,
-  bit: 0.6,
-  lost: 0.72,
+  slow: 0.55,
+  bit: 0.8,
+  lost: 0.9,
   jumpy: 0.26,
 } as const;
 

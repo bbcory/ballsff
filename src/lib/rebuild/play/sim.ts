@@ -4175,7 +4175,7 @@ export class PlaySim {
     // A person's corner against this receiver: it is his thumb, and what he did about it in time (duel.ts).
     const gd = this.oo?.guard && this.oo.me === r.id ? this.byId.get(this.oo.foe) : undefined;
     if (gd && gd.stun <= 0) {
-      const b = this.ooBall, off = b ? this.t - b.at : 9, timing = off <= 0.14 ? 2 : off <= 0.27 ? 1 : 0;
+      const b = this.ooBall, off = b ? this.t - b.at : 9, timing = off <= 0.12 ? 2 : off <= 0.2 ? 1 : 0;
       const room = Math.max(0, dist(gd.x, gd.y, air.x1, air.y1)), says = theBall(gd.p, room, b ? b.play : null, timing, rng.next());
       this.ooBall = null;
       if (b) this.say(`oo:ball:${["swat", "pick", "hit"][b.play]}:${says === "caught" || says === "past" ? 0 : 1}:${timing}`);

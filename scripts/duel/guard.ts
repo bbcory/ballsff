@@ -1,4 +1,4 @@
-/** The corner's side of receiver against corner, one down at a time.   bun scripts/duel/guard.ts <downs> [0.85,0.45,mash,none]   through light.sh */
+/** The corner's side of receiver against corner, one down at a time.   bun scripts/duel/guard.ts <downs> [0.85,0.45,head,mash,none]   through light.sh */
 import { readFileSync } from "node:fs";
 import { makeRng, mixSeed } from "../../src/lib/games/rng";
 import { cpuQuarterback } from "../../src/lib/career/nfl/engine/down";
@@ -22,6 +22,9 @@ for (const w of who.split(",")) {
     let next = 0.1;
     for (let s = 0; s < 1500 && !sim.result; s++) {
       if (w === "mash") { if (sim.t >= next && sim.phase === "live") (next = sim.t + 0.1 + rng.next() * 0.12, sim.answer(rng.pick(["left", "right"] as const))); else if (sim.phase === "air") sim.onBall(rng.int(3) as 0 | 1 | 2); }
+      // Goes with the head every time, reading nothing; the line and the ball like a good one.
+      else if (w === "head" && sim.phase === "live" && sim.oo?.line) { const l = sim.oo.lean; if (l && !l.answered && sim.t > l.at + 0.3) sim.answer(l.way < 0 ? "left" : "right"); }
+      else if (w === "head") guardStep(sim, me, 0.85, rng);
       else if (w !== "none") guardStep(sim, me, Number(w), rng);
       if (sim.phase === "live" && sim.oo) cpuQuarterback(sim, sim.byId.get(sim.oo.me)!, 70); else if (sim.phase === "run") cpuCarry(sim);
       sim.step();
