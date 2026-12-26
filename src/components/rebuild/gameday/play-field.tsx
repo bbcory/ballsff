@@ -212,9 +212,9 @@ function camFor(s: PlaySim, onD: boolean, cover: number, h: number, wide: boolea
 }
 
 /** What the right thumb does, for the first few downs. */
-function DuelHint({ n, air, how }: { n: number; air: boolean; how: "off" | "side" | "square" }) {
+function DuelHint({ n, air, how, guard }: { n: number; air: boolean; how: "off" | "side" | "square"; guard: boolean }) {
   if (n > 5) return null;
-  const rows = air ? ["Tap: safe hands", "\u2191 Up over him", "\u2193 On the run", "\u2190 \u2192 Toes at the line"] : how !== "off" ? [how === "side" ? "At the line: flick away from him" : "He's square: flick as his hands come", "Then: flick away from his hips"] : ["He turns his hips: flick the other way"];
+  const rows = guard ? (air ? ["Tap: swat it", "\u2191 Go for the pick", "\u2193 Hit him as it comes"] : ["Flick with him as he goes", "Only his head? A fake. His hips too? Go"]) : air ? ["Tap: safe hands", "\u2191 Up over him", "\u2193 On the run", "\u2190 \u2192 Toes at the line"] : how !== "off" ? [how === "side" ? "At the line: flick away from him" : "He's square: flick as his hands come", "Then: flick away from his hips"] : ["He turns his hips: flick the other way"];
   return (
     <div className="pointer-events-none jp-glass rounded-2xl px-3 py-2 font-display text-[13px] uppercase leading-[1.35] text-foreground">
       {rows.map((r) => (
@@ -472,6 +472,16 @@ export function PlayField({
   const doSwipe = (w: Swipe | null) => {
     const s = simRef.current;
     if (!w || !s || s.result) return;
+    if (inDuel(s) && s.oo!.guard) {
+      // The corner: the picture is turned round, so left on the screen is right on the field.
+      const f = w === "left" ? "right" : w === "right" ? "left" : w === "spin" ? "tap" : w;
+      const was = s.oo!.said;
+      if (s.phase === "pre") s.shade(f === "tap" ? "up" : f);
+      else if (s.phase === "live") s.answer(f);
+      else if (s.phase === "air") s.onBallAs(w === "up" ? 1 : w === "down" ? 2 : 0);
+      if (cb.current.buzz && s.oo?.said !== was) haptic(s.oo!.said!.k === "held" || s.oo!.said!.k === "read" ? "medium" : "light");
+      return;
+    }
     if (inDuel(s)) {
       if (s.phase === "live") {
         const was = s.oo?.line, had = s.oo?.last;
@@ -926,6 +936,15 @@ export function PlayField({
     if (!s) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     const [px, py] = at(e);
+    // Receiver against corner, he the corner: the right half is his flicks, before the snap too (which side of him he stands on).
+    if (cb.current.side === "d" && inDuel(s) && s.oo!.guard && !flick.current) {
+      const [lx, ly, lw] = localXY(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
+      if (lx > lw * 0.42) {
+        if (s.phase === "air") s.onBall(0);
+        flick.current = { id: e.pointerId, read: new SwipeReader(performance.now(), lx, ly) };
+        return;
+      }
+    }
     if (cb.current.side === "d" && s.phase !== "pre" && !s.result) {
       // During the play the whole right half of the field is the action button, and a quick tap on the left half switches.
       const [lx, ly, lw] = localXY(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
@@ -1296,10 +1315,10 @@ export function PlayField({
             {pad}
             <ArcadePad inward={sim ? inward(sim) : 1} swipes={swipes} hint={hint} air={airOpen} one={!!career} now={arcNow} tell={tell} sim={() => simRef.current} ring={catchRing} />
           </div>
-        ) : inDuel(sim) && (phase === "live" || airNow) ? (
+        ) : inDuel(sim) && (phase === "live" || airNow || (phase === "air" && !!sim?.oo?.guard)) ? (
           <div className="flex items-end justify-between">
             {pad}
-            <DuelHint n={duels.current} air={airNow} how={!sim?.oo?.stance.up ? "off" : sim.oo.stance.side ? "side" : "square"} />
+            <DuelHint n={duels.current} air={airNow || phase === "air"} guard={!!sim?.oo?.guard} how={!sim?.oo?.stance.up ? "off" : sim.oo.stance.side ? "side" : "square"} />
           </div>
         ) : career && padMode && (phase === "live" || phase === "run") ? (
           <div className="flex items-end justify-between">
