@@ -5,8 +5,9 @@ import { bodyOf, habitBody } from "./habits";
 
 const me = oneMan(4).player;
 describe("one on one: his habit in his body", () => {
-  it("the first three can't be mixed up, and keep it all game", () => {
-    const seen = [1, 2, 3].map((n) => {
+  it("can't be mixed up, and he keeps it all game", () => {
+    const seen = (["shoots", "back", "reaches"] as const).map((habit) => {
+      const n = Array.from({ length: 24 }, (_, k) => k + 1).find((k) => oneMan(k).habit === habit)!;
       const game = new ParkGame(oneSetup({ ...me, id: "me" }, n, 5));
       const his = game.sim.ents.find((e) => e.team === 1)!, mine = game.sim.ents.find((e) => e.team === 0)!;
       const all = new Set<string>();
@@ -14,7 +15,7 @@ describe("one on one: his habit in his body", () => {
         game.step();
         expect(habitBody(game.sim, mine)).toBeNull();
         const b = habitBody(game.sim, his)!, has = game.sim.handler()?.i === his.i;
-        if (has === (n === 1)) all.add(has ? `holds it ${b.hold?.[0]}` : `on him ${b.guard}`);
+        if (has === (habit === "shoots")) all.add(has ? `holds it ${b.hold?.[0]}` : `on him ${b.guard}`);
       }
       return [...all].sort();
     });

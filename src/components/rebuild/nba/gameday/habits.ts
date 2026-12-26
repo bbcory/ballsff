@@ -38,7 +38,8 @@ const ON: Partial<Record<Habit, Body>> = {
 const WITH: Partial<Record<Habit, Body>> = {
   // (Up at his forehead in both hands: he is not going anywhere.)
   shoots: { hold: ["t_pump", 0.3] },
-  fakes: { handle: "o_jab" },
+  // (Bent right down at you, a foot stuck out: he wants you to come.)
+  fakes: { handle: "o_jab", back: -0.3 },
   rim: { handle: "o_ankle" },
   waits: { handle: "o_yawn" },
   // (His weight and the ball are there before he goes.)
