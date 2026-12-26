@@ -27,7 +27,7 @@ export function rowBalls(won: readonly Score[], best: number, lost: Score | null
   return [...mine, ...Array.from({ length: open }, (_, i): Ball => (i === open - 1 ? { text: String(best + 1), look: "goal" } : { text: "", look: "open" }))];
 }
 
-export function RowEnd({ won, lost, best, against, tells, onNext, onLeave }: {
+export function RowEnd({ won, lost, best, against, tells, again = false, onNext, onLeave }: {
   /** Every win of this row, oldest first. */
   won: readonly Score[];
   lost: Score | null;
@@ -37,6 +37,8 @@ export function RowEnd({ won, lost, best, against, tells, onNext, onLeave }: {
   against?: string | undefined;
   /** What the man who beat him always does ("Jet always goes right"): said after a loss, in place of how near his best was. It is why he taps Again. */
   tells?: string | undefined;
+  /** His one rematch of the row is on offer: the big button is that, and says what hangs on it. (Three new readers: is my 3 still alive?) */
+  again?: boolean;
   onNext: () => void;
   onLeave: () => void;
 }) {
@@ -52,7 +54,9 @@ export function RowEnd({ won, lost, best, against, tells, onNext, onLeave }: {
       best={first}
       word={(lost && tells) || rowWord(row, best, lost)}
       says={lost ? `Lost ${text(lost)}. ${row} in a row.` : `Won ${text(won.at(-1) ?? [0, 0])}. ${row} in a row.`}
-      button={lost ? "Again" : "Next man"}
+      button={!lost ? "Next man" : again ? "Run it back" : "Again"}
+      stake={lost && again ? `Win and it's ${row + 1}, lose and it's over` : undefined}
+      leave={lost && again ? "Later" : undefined}
       onNext={onNext}
       onLeave={onLeave}
     />

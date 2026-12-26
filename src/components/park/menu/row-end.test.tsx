@@ -33,4 +33,12 @@ describe("the end of a game at the Cage", () => {
     expect(html([5, 7])).toContain("Lost to Jet");
     expect(html(null)).not.toContain("Jet always");
   });
+  it("offers the one rematch and says what hangs on it, and never after a win", () => {
+    const html = (lost: Score | null, again: boolean) => renderToStaticMarkup(<RowEnd won={wins(3)} lost={lost} best={4} again={again} onNext={() => undefined} onLeave={() => undefined} />);
+    expect(html([5, 7], true)).toContain("Run it back. Win and it&#x27;s 4, lose and it&#x27;s over");
+    expect(html([5, 7], true)).toContain(">Later<");
+    expect(html([5, 7], false)).toContain(">Done<");
+    expect(html([5, 7], false)).toContain('aria-label="Again"');
+    expect(html(null, false)).toContain('aria-label="Next man"');
+  });
 });

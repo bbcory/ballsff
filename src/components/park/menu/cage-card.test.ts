@@ -31,4 +31,7 @@ describe("basketball's ONE ON ONE card", () => {
     expect(cageCard({ won: [], best: 3 }, "Pops", no, { ahead })).toMatchObject({ short: "Jet is 3 wins away. You know he always goes right →", tap: "Play Pops" });
     expect(cageCard({ won: [1, 1], best: 3 }, "Big Earl", no, { ahead: { ...ahead, wins: 1 } })).toMatchObject({ short: "Jet is 1 win away. You know he always goes right →", tap: "Play Big Earl" });
   });
+  it("holds the rematch for him if he left at that moment", () => {
+    expect(cageCard({ won: [1, 1, 1], best: 3 }, "Jet", no, { back: true, next: "always goes right →" })).toMatchObject({ short: "Jet is waiting. You know he always goes right →", tap: "Run it back", best: 3, under: "In a row" });
+  });
 });

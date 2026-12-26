@@ -171,7 +171,9 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   const [one, setOne] = useState<{ me: PPlayer; you: number | null } | null>(null);
   // (Read again every time he comes back from it. A game the phone cut off is his again as the player he was.)
   const row = useMemo(() => (one ? null : keptOne(phone())), [one]);
-  const next1 = row && oneMan(row.row.won.length + 1);
+  // (A rematch he left waiting: the card is about the row it would save.)
+  const line1 = row && (row.offer ? { won: row.offer, best: row.row.best } : row.row);
+  const next1 = line1 && oneMan(line1.won.length + 1);
   const known = useMemo(() => (one ? { men: [], last: null } : knownMen(phone())), [one]);
   const beat = next1 && known.last && known.last > next1.number ? oneMan(known.last) : null;
   const openOne = () => {
@@ -253,10 +255,11 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
         }}
         first={fresh ? FIRST : null}
         feature={
-          row && next1
-            ? cageCard(row.row, next1.player.n, openOne, {
+          row && line1 && next1
+            ? cageCard(line1, next1.player.n, openOne, {
                 cut: row.game && (row.game.save?.score ?? [0, 0]),
                 next: known.men.includes(next1.player.id) ? habitOfHis(next1.habit) : null,
+                back: !!row.offer,
                 ahead: beat && { name: beat.player.n, wins: beat.number - next1.number, habit: habitOfHis(beat.habit) },
               })
             : undefined
