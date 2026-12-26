@@ -133,7 +133,7 @@ function Hud({
   const sim = game.sim;
   if (game.over)
     return (
-      <div className="absolute inset-x-0 bottom-[calc(var(--safe-bottom,0px)+14px)] z-30 flex justify-center gap-3">
+      <div className="absolute inset-x-0 bottom-[calc(var(--safe-bottom,0px)+14px)] z-[80] flex justify-center gap-3">
         <button
           type="button"
           onClick={onAgain}
@@ -152,7 +152,7 @@ function Hud({
     );
   if (game.cleared || sim.phase !== "live") return null;
   return (
-    <div className="pointer-events-none absolute left-1/2 top-16 z-20 -translate-x-1/2 rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-bold tracking-wide">
+    <div className="pointer-events-none absolute left-3 top-[66px] z-20 rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-bold tracking-wide">
       {sim.offTeam === 0 ? "TAKE IT BACK PAST THE ARC" : "THEY HAVE TO TAKE IT BACK"}
     </div>
   );
