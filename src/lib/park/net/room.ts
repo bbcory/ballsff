@@ -369,3 +369,16 @@ export class ParkRoom {
     this.go = go;
   }
 }
+
+/**
+ * The names to show, in the members' order. Two phones signed in to the same account have the same name, so the second
+ * "Cory" is shown as "Cory 2" (and the third as "Cory 3"): on every phone alike, since everybody has the same list.
+ */
+export function shownNames(members: readonly Member[]): string[] {
+  const seen = new Map<string, number>();
+  return members.map((m) => {
+    const n = (seen.get(m.name) ?? 0) + 1;
+    seen.set(m.name, n);
+    return n > 1 ? `${m.name} ${n}` : m.name;
+  });
+}

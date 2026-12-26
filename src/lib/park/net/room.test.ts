@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { makeRng } from "@/lib/games/rng";
 import { PretendLine } from "./line";
-import { cleanCode, newCode, ParkRoom, ROOM, roomChannel } from "./room";
+import { cleanCode, newCode, ParkRoom, ROOM, roomChannel, shownNames } from "./room";
 
 /** A few phones on a pretend line, each with a room. */
 function table(ms = 75, lost = 0.1, seed = 4) {
@@ -258,5 +258,20 @@ describe("the room before a game", () => {
     expect(b.state().at).toBe("in");
     expect(b.state().go).toBeNull();
     expect(b.state().by).toBe("A");
+  });
+
+  it("two phones signed in to the same account: both get in, each its own seat, and the second is told apart by a number", () => {
+    const t = table(40, 0);
+    const a = t.open(0, "Cory", true);
+    const b = t.open(1, "Cory", false);
+    t.run(6);
+    expect(a.state().at).toBe("in");
+    expect(b.state().at).toBe("in");
+    expect(a.state().members.map((m) => m.id)).toEqual(["id0", "id1"]);
+    expect(b.state().members.map((m) => m.id)).toEqual(["id0", "id1"]);
+    expect(shownNames(a.state().members)).toEqual(["Cory", "Cory 2"]);
+    a.start(5);
+    t.run(2);
+    expect(b.state().go?.ids).toEqual(["id0", "id1"]);
   });
 });

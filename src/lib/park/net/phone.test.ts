@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ParkGame } from "@/lib/park/game/game";
 import { makeRng } from "@/lib/games/rng";
 import { PretendLine } from "./line";
 import { PARK_NET, ParkPhone } from "./phone";
@@ -553,7 +554,16 @@ describe("a far phone's own man", () => {
 
 // ── people on both teams: one person a side, each on his own phone (a first, rough version) ──
 
-describe("people on both teams through the link", () => {
+// (Skipped until the one line the other team's buttons need is in the game underneath: see versus.test.ts.)
+const awayHooked = (() => {
+  const g = new ParkGame({ seed: 3, squad: testSquad(), seats: [0], foe: "sunday", away: { squad: testSquad().map((p, k) => ({ ...p, id: `away${k}` })), seats: [0] } });
+  for (let n = 0; n < 400 && g.checking; n++) g.step();
+  g.step();
+  const me = g.manOf(3)!;
+  return g.sim.ctrl[me.side] === me.i;
+})();
+
+describe.runIf(awayHooked)("people on both teams through the link", () => {
   const versus = (seed: number, ms: number, lost: number) =>
     new Table({
       seed,

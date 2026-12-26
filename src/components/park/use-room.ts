@@ -9,7 +9,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PARK_TEAMS } from "@/lib/park/game/teams";
-import { newCode, ParkRoom, ROOM, type Go, type Member, type RoomState } from "@/lib/park/net/room";
+import { newCode, ParkRoom, ROOM, shownNames, type Go, type Member, type RoomState } from "@/lib/park/net/room";
 import type { Wire } from "@/lib/park/net/types";
 
 export type ParkWire = Wire & { close: () => void };
@@ -122,6 +122,7 @@ export function useParkRoom({
     f(r);
     setSt(r.state());
   };
+  const shown = shownNames(st?.members ?? []);
   const go = st?.go && st.go.seed !== played && st.go.ids.includes(me.id) ? st.go : null;
   return {
     at: st ? st.at : "door",
@@ -130,7 +131,7 @@ export function useParkRoom({
       const m = st?.members[k];
       return m
         ? {
-            name: m.name,
+            name: shown[k] ?? m.name,
             kind: "person",
             you: m.id === me.id,
             host: k === 0,
@@ -148,7 +149,7 @@ export function useParkRoom({
             code: st.code,
             go,
             me,
-            names: go.ids.map((id) => st.members.find((m) => m.id === id)?.name ?? "A player"),
+            names: go.ids.map((id) => shown[st.members.findIndex((m) => m.id === id)] ?? "A player"),
             wire: wire.current,
           }
         : null,
