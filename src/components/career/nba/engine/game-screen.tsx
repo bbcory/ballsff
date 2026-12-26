@@ -237,7 +237,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   };
   const tip = stage === "ready" && !!w && arcadeOn() && stretchN.current === 0 && us + them === 0 && !!shown;
   const tipText = w ? `${w.note}${game.coach ? ` ${planLine(ask, game.coach.minutes())}` : ""}${game.coach && own ? ` The meter at the top right is your takeover, ${own.name}: tap it when it is full.` : ""}` : "";
-  if (tip && !goNow.current) read.current = Math.min(6, 1.6 + tipText.length * 0.028);
+  if (tip && !goNow.current) read.current = Math.min(6, 1.6 + tipText.length * 0.028) + (window.innerHeight > window.innerWidth ? 1.5 : 0);
   goNow.current = tip ? go : null;
   const checkIn = () => {
     go();

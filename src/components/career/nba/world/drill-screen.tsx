@@ -14,6 +14,9 @@ import type { DrillScreenProps } from "../../slots";
 const STEP = 1 / 60;
 /** Seconds what to do stays up before a drill begins by itself (a tap begins it at once). */
 const READ = 3.6;
+/** And this much longer for whoever still has to turn the phone. */
+const TURN = 2.4;
+const upright = () => window.innerHeight > window.innerWidth;
 // Practice gear: paint for the court, not app theme.
 const US: CourtKit = { c: "#2b3240", c2: "#e8e6df", ab: "GYM", city: "Practice", name: "Practice" };
 const THEM: CourtKit = { c: "#d8d5cc", c2: "#2b3240", ab: "STAFF", city: "Staff", name: "Staff" };
@@ -63,7 +66,7 @@ export function HoopDrill({ id, player, onDone, onQuit }: DrillScreenProps) {
       final: () => drill.sim.final(),
       career: () => ({ ...drill.words(), cards: false }),
       frame(dt, there) {
-        if (stageRef.current === "ready" && there && arcadeOn() && !isPaused() && (read.current += Math.min(dt, 0.1)) >= READ) {
+        if (stageRef.current === "ready" && there && arcadeOn() && !isPaused() && (read.current += Math.min(dt, 0.1)) >= READ + (upright() ? TURN : 0)) {
           stageRef.current = "play";
           setStage("play");
         }

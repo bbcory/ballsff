@@ -55,6 +55,7 @@ async function minutes(g: Page) {
       const place = await g.eval<string>("document.querySelector('.cr-story')?'Story':/Your grade/i.test(document.body.innerText)?'Grade':document.querySelector('.rx-page')?'Page':document.querySelector('.rx-sheet')?'Sheet':document.querySelector('.cr-next')?'Home':'Game'");
       if (!game || place !== "Game" || n < 42) await note(s, `${place} ${s.title || s.words.slice(0, 24)}`);
       last = s.key;
+      if (place === "Home" && game) await g.eval("window.__fast=0");
       if (played && place === "Home") break;
       if (place === "Grade") played = true, await g.eval("window.__fast=0");
     }
