@@ -56,6 +56,7 @@ export class FootEar extends Ear {
     if (word === "oo")
       return this.duel(a ?? "", b ?? "", Number(e.split(":").at(-1)) || 0, this.at(him) ?? ball);
     // (Held up at the line: his own only, the others' are too far off to see.)
+    if (word === "jam" && /:(go|miss)$/.test(e)) return;
     if (word === "jam") return void (a === me && this.say("padsSoft", 0.24, this.at(him) ?? ball));
     if (word === "snap") {
       this.say("leather", 0.16, ball);

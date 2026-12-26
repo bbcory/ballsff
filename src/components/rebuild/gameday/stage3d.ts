@@ -3500,9 +3500,9 @@ export class Stage {
     const [e, d] = [sim.byId.get(me), sim.byId.get(foe)];
     const [r, c] = [this.rigs.get(me), this.rigs.get(foe)];
     if (!e || !d || !r?.real || !c?.real || Math.hypot(d.x - e.x, d.y - e.y) > 2.4 || !["cbJam", "wrJam", "cbStumble", "cbHip"].every((id) => ready(id, "nfl") === id)) return null;
-    // (Off his path is away from the man who has his hands on him: as drawn, to his own left.)
-    const at = turn(r.heading, Math.atan2(d.x - e.x, d.y - e.y));
-    return { e, d, r, c, left: Math.abs(at) > 0.12 ? at > 0 : hash(strHash(e.id) % 977, sim.o.los) < 0.5 };
+    // (Off his path to the side the game puts him: sim.ts, `ooMe`. As drawn, his own left.)
+    const to = Math.abs(e.x - d.x) > 0.15 ? Math.sign(e.x - d.x) : sim.oo?.line?.way || (e.x < HALF ? 1 : -1);
+    return { e, d, r, c, left: turn(r.heading, (to * Math.PI) / 2) < 0 };
   }
   /** What no word comes for in time. The computer's corner: nobody has moved and the time to is nearly up, so his hands leave, to land as the game says they do.
    *  And the man who has read a break has a hand on his hip as they run on. */
@@ -3510,8 +3510,9 @@ export class Stage {
     const oo = sim.oo;
     if (!oo || sim.result || (sim.phase !== "live" && sim.phase !== "air")) return;
     if (!oo.line) {
-      const due = oo.stance.side === 0 ? oo.punch + DUEL.punchWin[1] : DUEL.line;
-      if (oo.guard || !oo.stance.up || this.punched === oo || sim.t < due - LAND) return;
+      const due = oo.punch + DUEL.punchWin[1];
+      // (Only a man square in his face punches: shaded or off, `punch` means nothing. And a person's corner has his own.)
+      if (oo.guard || !oo.stance.up || oo.stance.side !== 0 || this.punched === oo || sim.t < due - LAND) return;
       const two = this.grip(sim, oo.me, oo.foe);
       if (!two) return;
       this.punched = oo;
@@ -3537,6 +3538,8 @@ export class Stage {
     const two = how ? this.grip(sim, a ?? "", b ?? "") : null;
     if (!two) return false;
     const { r, c, left } = two;
+    // (A person's corner has just pressed: his hands go out, and are there LAND later. If they miss, that word comes at once.)
+    if (how === "go") return c.show("cbJam", { flip: left, in: 0.05, out: 0.25 });
     if (how === "miss") {
       r.show("dlSide", { flip: sim.oo!.off.way > 0, in: 0.09, out: 0.25 });
       return c.show("cbStumble", { flip: left, in: 0.09, out: 0.25 });
@@ -3803,17 +3806,17 @@ export class Stage {
   private chased: PlaySim | null = null;
   /** A person's corner: what the receiver shows him before he goes. Off the line it is his head; on the way the head comes with its word (`dueled`), real or not, and
    *  only the real one has the hips after it. */
-  private leanTold: { of: object } | null = null;
+  private shown: { of: object } | null = null;
   private tells(sim: PlaySim, r: Rig) {
     const oo = sim.oo!;
     if (!arcadeFootball() || sim.phase !== "live" || sim.result || r.taking || !has("dlHead", "nfl")) return;
-    if (!oo.line && sim.t >= oo.off.at - GUARD.lean && this.leanTold?.of !== oo.off) {
-      this.leanTold = { of: oo.off };
+    if (!oo.line && sim.t >= oo.off.at - GUARD.lean && this.shown?.of !== oo.off) {
+      this.shown = { of: oo.off };
       r.show("dlHead", { flip: oo.off.way > 0, top: true, in: 0.09, out: 0.2 });
     }
     const l = oo.lean;
-    if (l?.real && sim.t >= l.sinks && this.leanTold?.of !== l) {
-      this.leanTold = { of: l };
+    if (l?.real && sim.t >= l.sinks && this.shown?.of !== l) {
+      this.shown = { of: l };
       r.show("dlSink", { flip: l.way > 0, in: 0.1, out: 0.2 });
     }
   }
@@ -3833,8 +3836,7 @@ export class Stage {
     if (ev.startsWith("oo:ball:")) return this.reaches(sim, ev), true;
     if ((ev.startsWith("oo:line:jammed") || ev.startsWith("oo:d:held")) && me) {
       const two = this.grip(sim, oo.me, oo.foe);
-      // (The person's own: this is his press, and they land LAND later. The receiver's half comes with `jam:`.)
-      if (two && oo.guard) two.c.show("cbJam", { flip: two.left, in: 0.05, out: 0.25 });
+      // (That comes with `jam:`.)
       if (two) return true;
       this.press(sim, me, true);
     }
@@ -4040,7 +4042,7 @@ export class Stage {
     }
     if (ev === "td" || ev === "pick" || ev === "inc" || ev === "sack" || ev === "run" || ev === "pass" || ev === "int" || (ev === "fum" && arcadeFootball())) this.moods(sim, ev);
     if (ev === "td") return true;
-    if (ev.startsWith("jam:") && this.jam(sim, ev)) return false;
+    if (ev.startsWith("jam:") && (this.jam(sim, ev) || ev.endsWith(":go"))) return false;
     if (ev === "snap" || ev.startsWith("release:") || ev.startsWith("jam:")) {
       if (sim.t > 0.6) return false;
       const one = ev.split(":")[1];
@@ -4956,8 +4958,9 @@ export class Stage {
     this.arena?.shine({ sun: this.sun, hemi: this.hemi, rim: this.rimLight }, this.scene, this.flash, this.flashColor);
 
     // Close-ups only (the shot after a score, or a camera right on top of a man): the lens settles on him.
-    // (Receiver against corner: close too, but the two of them are what he has to read, and the ball is far behind them. All of it stays sharp.)
-    const tight = !duel && ((c.lookUp > 1 && c.height < 3.4) || c.back < 6.5);
+    // Never while somebody plays: from the line-up to the whistle everything is sharp, however close the camera stands (a man he has
+    // to read may be the one farther away, as in receiver against corner). Only once the play is over.
+    const tight = !duel && !!sim.result && ((c.lookUp > 1 && c.height < 3.4) || c.back < 6.5);
     this.near = ease(this.near, tight ? 1 : 0, dt * 3);
     const man = b.held ? this.rigs.get(b.held)?.root.position : undefined;
     const focus = { at: _b1.copy(man ?? this.ball.position).setY(1.8).sub(this.camera.position).dot(this.camera.getWorldDirection(_b2)), k: this.near };

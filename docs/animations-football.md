@@ -209,11 +209,11 @@ were 12, and the same twice running 0 times where it was 59 (in 40 games, 519 mo
 
 ## Receiver against corner: where they touch (Dec 26, BB Players/ONE-ON-ONE.md)
 `pk_contact.py`, pack nfl-contact, always both men, started on one frame. What has daylight between them is pack nfl-duel (Football catch animations).
-- The computer's corner starts his hands back 0.24 seconds before `sim.oo.punch` (`Stage.punch()`): what a person times his flick to.
-- `jam:<receiver>:<corner>:hit|miss` → `Stage.jam()`: `cbJam` (hands land at its frame 7 of 33) with `wrJam` (stood up, off his path), or `cbStumble` (his weight
-  goes after his hands, half a second, he keeps his feet). `jam:<receiver>` alone shows what it always did. `cbWhiff` (on a hand and a knee) is drawn, not used.
-- `oo:break:covered` → `cbHip`, a hand on his hip.
-- `oo:ball:hit:<worked>` → `Stage.arrives()`: `cbPop` with `wrPopDrop`, or `cbPopOff` with `wrPopHold`.
-- `oo:ball:swat:1` → `cbLate` with `wrPopDrop`; `:0` → `cbLateMiss` (only when he faces the man). `oo:ball:pick:1` → `cbOver` with `wrRobbed`; if he is
-  already in a pick of his own, only the receiver's half. `oo:d:held` → `cbHip`, at most every two seconds. All in `Stage.reaches()`.
+- The jam: `cbLoad` (two_duel.py) is his hands going back; `cbJam` starts where that ends and lands at its frame 4 (`LAND`, 0.13 seconds). The computer's corner lets them
+  go so that they land when the flick no longer counts (`Stage.reached()`), a person's at his press (`jam:…:go`). `jam:…:hit` → `wrJam`, to the side the game knocks him.
+- `jam:…:miss`: a person's corner → `cbStumble`. The computer's has had his hands knocked away: `dlKnock` and `cbBite`, not from this pack.
+- A person's corner who hits as the ball comes (`ooBall.play` 2): `Stage.drives()` starts `cbPop` or `cbPopOff` before the ball is there; `oo:ball:hit` → `wrPopDrop` or `wrPopHold`.
+- `oo:ball:swat`: the swat already on its way to the ball stays; only with none does `cbLate` / `cbLateMiss` play. `oo:ball:pick:1` → `wrRobbed`; the corner's half is a catch of his.
+- After a break he has read: `cbHip`, a hand on his hip as they run on, at most every two seconds. Drawn, not used: `cbWhiff`, `cbOver`.
+- See them with the real rules and camera: `duel-film.html?arcade=1&only=jam,held,gone,swat,swat0,pick,pop,pop0`.
 - `badge.html?…&jam=1` and `&hit=1` make these happen on the test page.
