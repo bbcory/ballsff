@@ -1,8 +1,8 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import NOT_YET from "../athlete/packs/not-yet";
-import { CATCH_AT, LAID_OUT, TUCK, type Man } from "./football-moves";
-import { catchFor, HANDS_AT, SWAT_AT, swatFor, type BallAt } from "./football-moves2";
+import { CATCH_AT, LAID_OUT, TUCK, WAIST_UP, type Man } from "./football-moves";
+import { catchFor, HANDS_AT, SWAT_AT, swatFor, swung, type BallAt } from "./football-moves2";
 import { want } from "../athlete/packs";
 
 const man: Man = { seed: 7, wt: 200, agi: 85, pow: 70 };
@@ -98,5 +98,20 @@ describe("a defender's hands", () => {
         expect(["ctPickSky", "ctPickOne", "ctPickCut", "ctPickLow", "ctRise", "ctSplit", "ctAbove", "ctPunch", "ctUpfield"]).toContain(c.id);
         expect(size(c.off), `${c.id} ${[ahead, right, up]}`).toBeLessThan(0.25);
       }
+  });
+});
+
+describe("hands on the run at an angle", () => {
+  it("are where the table has them straight ahead or standing, and go with his run", () => {
+    expect(size(swung([0.4, -0.1, 0.8], 0, 2.4))).toBeLessThan(1e-9);
+    expect(size(swung([0.4, -0.1, 0.8], 1.2, 0))).toBeLessThan(1e-9);
+    // (ctFrame's: high hands go with him, to either side; hands by his shoes stay.)
+    const [a, b] = [swung([0.39, 0, 1], 1.2, 2.4), swung([0.39, 0, 1], -1.2, 2.4)];
+    expect(a.right).toBeGreaterThan(0.15);
+    expect(a.right).toBeCloseTo(-b.right, 6);
+    expect(Math.abs(swung([0.3, 0, 0.2], 1.2, 2.4).right)).toBeLessThan(0.06);
+  });
+  it("never go further than a hand's reach", () => {
+    for (const [id, [f, r, u]] of Object.entries(HANDS_AT)) if (WAIST_UP.has(id)) for (let w = -3.1; w < 3.2; w += 0.2) expect(size(swung([f, r, u], w, 3)), id).toBeLessThan(0.45);
   });
 });
