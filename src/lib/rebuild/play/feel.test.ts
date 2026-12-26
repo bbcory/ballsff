@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { one } from "../../../../scripts/air/feel";
+import { makeRng } from "../../games/rng";
+import { L, one, play } from "../../../../scripts/air/feel";
 import { answers } from "../../../../scripts/air/run-feel";
+import { AirPractice, practiceLos } from "./air-practice";
 import { PAD, pushed, type Feel } from "./feel";
 
 describe("how he runs, one of three", () => {
@@ -24,17 +26,17 @@ describe("how he runs, one of three", () => {
   });
   it("the thumb still counts with the ball about to come down on him; in A it doesn't unless it points away", () => {
     const went = (f: Feel) => {
+      const s = new AirPractice({ off: L[0]!, def: L[1]!, play, los: practiceLos(), rng: makeRng(5) }, "alone", "chest", 1, 0.5), m = s.me;
       let at: number | null = null, far = 0;
-      one("alone", "chest", 5, null, 0.35, 0.5, (s) => {
-        s.feel = f;
-        const b = s.free.ball, m = s.me;
-        if (!b || s.end || !s.flying || b.aim.t - s.free.t > 0.22) return;
-        // (Half to the side of the way he runs.)
-        at ??= m.x;
-        s.run(0.7, 0.7);
-        m.stick = [0.7, 0.7];
-        far = Math.max(far, m.x - at);
-      });
+      s.feel = f;
+      s.snap();
+      for (let i = 0; i < 400 && !s.end; i++) {
+        const b = s.free.ball;
+        if (b && s.flying && b.aim.t - s.free.t < 0.22) (at ??= m.x), s.run(0.7, 0.7);
+        else s.run(0, 1);
+        s.step();
+        if (at !== null) far = Math.max(far, m.x - at);
+      }
       return far;
     };
     expect(went("C")).toBeGreaterThan(went("A") + 0.4);
