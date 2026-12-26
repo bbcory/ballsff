@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { GYM_ROOM, gymFromRoom, gymNext, runOut } from "./gym";
 import { makeRng } from "@/lib/games/rng";
 import { PretendLine } from "./line";
-import { cleanCode, newCode, ParkRoom, ROOM, roomChannel, shownNames } from "./room";
+import { cardMark, cleanCode, newCode, ParkRoom, ROOM, roomChannel, shownNames } from "./room";
 
 /** A few phones on a pretend line, each with a room. */
 function table(ms = 75, lost = 0.1, seed = 4) {
@@ -389,6 +389,41 @@ describe("the room before a game", () => {
     const go = { seed: 9, ids: ["id0"], foe: "lot-night", away: ["id1"] };
     expect(a.state().go).toEqual(go);
     expect(b.state().go).toEqual(go);
+  });
+  it("football: the start names the player each person brought, and both phones hold the very same ones", () => {
+    const line = new PretendLine(makeRng(4), { ms: 75, lost: 0.1 });
+    const cards = [
+      { j: "7", a: { spd: 90 } },
+      { j: "88", a: { spd: 81 } },
+    ];
+    const rooms = [0, 1].map(
+      (k) =>
+        new ParkRoom({
+          wire: line.wire(k),
+          code: "HOOPS",
+          me: { id: `id${k}`, name: `P${k}`, card: cards[k] },
+          make: k === 0,
+          foe: "lot-night",
+        }),
+    );
+    let now = 0;
+    const run = (seconds: number) => {
+      for (const end = now + seconds * 1000; now < end; now += 100) {
+        line.advance(now);
+        for (const r of rooms) r.tick(now);
+      }
+    };
+    run(6);
+    const marks = (r: ParkRoom) =>
+      [0, 1].map((side) => cardMark(r.state().members.find((m) => (m.side ?? 0) === side)?.card));
+    expect(marks(rooms[0]!)).toEqual([cardMark(cards[0]), cardMark(cards[1])]);
+    expect(marks(rooms[1]!)).toEqual(marks(rooms[0]!));
+    expect(marks(rooms[0]!).every((m) => m > 0)).toBe(true);
+    expect(cardMark(undefined)).toBe(0);
+    expect(cardMark({ j: "8" })).not.toBe(cardMark({ j: "7" }));
+    rooms[0]!.start(3, false, marks(rooms[0]!));
+    run(2);
+    expect(rooms[1]!.state().go?.run).toEqual(marks(rooms[0]!));
   });
   it("football asked for when a friend is already in the room: he goes to the other team", () => {
     const t = table(75, 0);

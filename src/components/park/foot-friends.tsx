@@ -7,8 +7,7 @@
  * The field is Park game's football screen (football/game.tsx), handed the game from outside (`drive`): it steps
  * nothing itself and everything it presses goes through the link.
  *
- * Everybody is a stand-in player for now: sending each person's own football player needs the same checking
- * basketball's has (net/man.ts), not written yet.
+ * Each person plays as his own football player where his phone brought one that passes the check (net/foot-man.ts).
  */
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import type { LotDrive } from "@/components/park/football/game";
@@ -18,6 +17,7 @@ import { LotDoor } from "@/lib/park/football/lot/door";
 import { crew } from "@/lib/park/football/people";
 import { FOOT_RULES, type FootRules } from "@/lib/park/football/rules";
 import { FOOTBALL_TEAMS, footballTeam } from "@/lib/park/football/teams";
+import type { LotYou } from "@/lib/park/football/you";
 import {
   type FootCopy,
   type FootGame,
@@ -28,7 +28,8 @@ import {
   footTry,
 } from "@/lib/park/net/foot-kit";
 import { ParkPhone } from "@/lib/park/net/phone";
-import { FOOT_ROOM } from "@/lib/park/net/room";
+import { footIn, footOut } from "@/lib/park/net/foot-man";
+import { cardMark, FOOT_ROOM } from "@/lib/park/net/room";
 import type { Wire } from "@/lib/park/net/types";
 import { ParkWords } from "@/lib/park/net/words";
 
@@ -42,9 +43,12 @@ const LotFootball = lazy(() =>
 export function FootFriends({
   makeWire,
   name,
+  me,
   onClose,
   to,
 }: {
+  /** His own football player (football/you.ts); left out, the stand-in. */
+  me?: LotYou | undefined;
   makeWire: () => ParkWire;
   name: string;
   onClose: () => void;
@@ -53,7 +57,8 @@ export function FootFriends({
 }) {
   // (The street clothes come down while they are in the room.)
   useParkClothes();
-  const room = useParkRoom({ makeWire, name });
+  const card = useMemo(() => (me ? footOut(me) : undefined), [me]);
+  const room = useParkRoom({ makeWire, name, ...(card ? { card } : {}) });
   const { host, at, team, pick } = room;
   // The maker's phone says what the room is for: football, one person a side.
   const foot = team.startsWith(`${FOOT_ROOM}-`);
@@ -72,6 +77,8 @@ export function FootFriends({
         team={g.go.foe.slice(FOOT_ROOM.length + 1)}
         seat={g.seat >= 3 ? 3 : 0}
         names={[g.names[0] ?? "Player", g.names[3] ?? "Player"]}
+        cards={[g.cards[0], g.cards[3]]}
+        marks={[g.go.run?.[0] ?? 0, g.go.run?.[1] ?? 0]}
         rejoin={false}
         wire={g.wire}
         {...(to ? { to } : {})}
@@ -272,6 +279,8 @@ function FootGameOn({
   team,
   seat,
   names,
+  cards,
+  marks,
   rejoin,
   wire,
   to,
@@ -282,6 +291,10 @@ function FootGameOn({
   team: string;
   seat: 0 | 3;
   names: [string, string];
+  /** Each person's own player as his phone said it, unchecked. */
+  cards: [unknown, unknown];
+  /** Which player each person brought, as the maker's phone held it when it started the game (room.ts cardMark; 0: none). */
+  marks: [number, number];
   rejoin: boolean;
   wire: Wire;
   to?: number;
@@ -289,8 +302,15 @@ function FootGameOn({
 }) {
   const phone = useMemo(() => {
     const rules: FootRules = { ...FOOT_RULES, ...(to ? { to } : {}) };
-    // The second person's man: the same on both phones, under his own name.
-    const other = () => ({ ...crew("Guest", 5)[4]!, id: "guest", n: names[1] });
+    // Each as himself where his phone said a player that passes the check, the stand-in otherwise: the same two men
+    // on both phones (both check the same words).
+    const first = () => (marks[0] ? footIn(cards[0], "you", names[0]) : null) ?? undefined;
+    const other = () =>
+      (marks[1] ? footIn(cards[1], "guest", names[1]) : null) ?? {
+        ...crew("Guest", 5)[4]!,
+        id: "guest",
+        n: names[1],
+      };
     const id = footballTeam(team).id;
     return new ParkPhone({
       room: `${code}-${seed}`,
@@ -298,8 +318,8 @@ function FootGameOn({
       line: [0, 3],
       kit: footKit<LotDoor>((save) =>
         save
-          ? LotDoor.load(save as never, undefined, other())
-          : new LotDoor(id, seed, undefined, seed % 2 ? 1 : 0, rules, undefined, false, other()),
+          ? LotDoor.load(save as never, first(), other())
+          : new LotDoor(id, seed, first(), seed % 2 ? 1 : 0, rules, undefined, false, other()),
       ),
       wire,
       begin: !rejoin,
@@ -310,6 +330,9 @@ function FootGameOn({
   }, [code, seed]);
   const k = seat === 0 ? 0 : 1;
   const [me, friend] = names;
+  // This phone doesn't hold the player the game was started with: it could only play a different game. (Rare: the
+  // room tells everybody's player on coming in and again to whoever lacks it.)
+  const lacks = [0, 1].some((s) => marks[s] !== 0 && cardMark(cards[s]) !== marks[s]);
   const words = useMemo(
     () => new ParkWords(seat, [me, "", "", friend, "", ""]),
     [seat, me, friend],
@@ -324,6 +347,8 @@ function FootGameOn({
     () => ({
       door: null,
       seat: k,
+      // (The other person's name, for the scoreboard.)
+      them: names[1 - k]!,
       step: false,
       call: (play, mine) => phone.press(footCall(play, mine)),
       snap: () => phone.press(footSnap()),
@@ -339,6 +364,7 @@ function FootGameOn({
   const [line, setLine] = useState("");
   const [over, setOver] = useState(false);
   useEffect(() => {
+    if (lacks) return;
     let on = true;
     let raf = 0;
     const loop = () => {
@@ -367,7 +393,7 @@ function FootGameOn({
       window.removeEventListener("pagehide", bye);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phone, words]);
+  }, [phone, words, lacks]);
   // The link is closed when the game leaves the screen, and only then.
   useEffect(() => () => phone.close(), [phone]);
   const result = () => {
@@ -379,6 +405,17 @@ function FootGameOn({
       stats: null,
     };
   };
+  if (lacks)
+    return (
+      <Page title="Football with a friend" onBack={() => onDone()}>
+        <p className="max-w-xs text-base font-semibold">
+          Couldn't load your friend's player. Go back and start again.
+        </p>
+        <button type="button" className={plain} onClick={() => onDone()}>
+          Go back
+        </button>
+      </Page>
+    );
   return (
     <>
       <Suspense fallback={null}>
