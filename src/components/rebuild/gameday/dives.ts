@@ -21,5 +21,8 @@ export interface Dive {
 }
 
 export const DIVES: Readonly<Record<string, Dive>> = {
-  dvSide: { frames: 29, flat: 4.5, contact: 9, down: 18, angle: 80, left: [0.707, 0.202, 0.058], right: [0.688, 0.317, 0.143], hands: "both", stay: "dgSide", up: "duSide" },
+  dvSide: { frames: 29, flat: 4.5, contact: 9, down: 18, angle: 80, left: [0.711, 0.247, 0.001], right: [0.694, 0.36, 0.077], hands: "both", stay: "dgSide", up: "duSide" },
+  dvAhead: { frames: 29, flat: 4.5, contact: 9, down: 18, angle: 0, left: [0.074, 0.445, 0.675], right: [-0.068, 0.433, 0.679], hands: "both", stay: "dgAhead", up: "duAhead" },
+  dvDiag: { frames: 29, flat: 4.5, contact: 9, down: 18, angle: 42, left: [0.547, 0.355, 0.419], right: [0.452, 0.417, 0.5], hands: "both", stay: "dgDiag", up: "duDiag" },
+  dvScoop: { frames: 29, flat: 4.5, contact: 8, down: 13, angle: 0, left: [0.042, 0.211, 0.702], right: [-0.037, 0.196, 0.7], hands: "both", stay: "dgAhead", up: "duAhead" },
 };

@@ -6,9 +6,10 @@ Hands are empty and stay where a ball in them looks right."""
 import two_catches as C
 from two_kit import *
 
-MOVES, MARKS = {}, dict(dvSide=(4.5, 9, 18))
+MOVES = {}
+MARKS = dict(dvSide=(4.5, 9, 18), dvAhead=(4.5, 9, 18), dvDiag=(4.5, 9, 18), dvScoop=(4.5, 8, 13))
 # Which way he flies (degrees from ahead, to his left), with which hands, how he stays down and how he gets up: dive_table.py gives it to the game.
-HOW = dict(dvSide=(80, "both", "dgSide", "duSide"))
+HOW = dict(dvSide=(80, "both", "dgSide", "duSide"), dvAhead=(0, "both", "dgAhead", "duAhead"), dvDiag=(42, "both", "dgDiag", "duDiag"), dvScoop=(0, "both", "dgAhead", "duAhead"))
 
 
 def move(f):
@@ -17,6 +18,24 @@ def move(f):
 
 
 def body(n, keys, loop=False):
+    """`draw_` twice: the second time whatever was in the grass the first time is held up out of it (a foot with its leg, a hand with its arm)."""
+    up = {}
+    for _ in range(3):
+        m = draw_(n, keys, loop, up)
+        W = fk(m.q, m.h)[1]
+        for s in "pn":
+            for k, js in (("leg", ("foot", "toe", "shin")), ("arm", ("hand", "fing", "fore"))):
+                low = np.clip(0.012 - np.min([W[:, I(j + s), 1] for j in js], axis=0), 0, None)
+                pad = 3
+                a = np.pad(low, pad, "wrap" if loop else "edge")
+                wide = np.array([max(a[i + pad + d] * np.cos(d / (pad + 1) * np.pi / 2) for d in range(-pad, pad + 1)) for i in range(n)])
+                if not loop:  # (Its ends are somebody else's too: they stay as they are drawn.)
+                    wide[0], wide[-1] = low[0], low[-1]
+                up[k + s] = up.get(k + s, 0) + wide
+    return m
+
+
+def draw_(n, keys, loop, lift):
     """All of him at once. A key: h hips; lay how far over he is (0 upright, 1.5 flat) and way which way that is (0 ahead, 1.57 to his left); roll about his own length (+ = his
     chest toward the grass when he goes left); bow; b his chest against his hips (bow, tip, turn); p n his ankles from his hips as HE sees them (out, down, ahead, toes down),
     or P N a foot on the grass (left, ahead, heel up); l r his hands on a man standing straight (place, fingers, palm, elbow); eye as he sees it."""
@@ -44,6 +63,7 @@ def body(n, keys, loop=False):
         x = SGN[s]
         v = T(a)
         free = m.h + rot(q0, np.stack([x * v[:, 0], -v[:, 1], v[:, 2]], 1))
+        free[:, 1] += lift.get("leg" + s, 0)
         on = np.zeros(n)
         G = np.zeros((n, 3))
         for f, k in keys:
@@ -75,7 +95,10 @@ def body(n, keys, loop=False):
     for s, a in (("p", "l"), ("n", "r")):
         x = np.array([SGN[s], 1, 1])
         part = lambda i: curve([(f, tuple(np.array(v[i], float) * x)) for f, v in ch[a]], n)
-        m.arm(s, part(0), norm(part(1)), norm(part(2)), part(3))
+        at = m.on_chest(part(0))
+        at[:, 1] += lift.get("arm" + s, 0)
+        o = m.on_chest(part(3), True)
+        m.hand(s, at, m.on_chest(norm(part(1)), True), m.on_chest(norm(part(2)), True), [(i, o[i]) for i in range(n)], ((0, 1),))
     # (A hand flat on the grass: L or R = from, to, left, ahead.)
     for f, k in keys:
         for g, s in (("L", "p"), ("R", "n")):
@@ -91,45 +114,164 @@ def body(n, keys, loop=False):
     return m
 
 
-LONG = lambda x=0.07, y=1.26, z=0.20: ((x, y, z), (0.0, 0.94, 0.33), (-0.45, -0.15, 0.88), (1, 0.05, -0.2))  # at the end of it, palms open to the ball
-CRADLE = dict(l=((0.02, 0.80, 0.20), (-0.75, 0.35, 0.5), (0.1, 0.35, -0.9), (0.9, -0.4, 0.0)), r=((0.10, 0.74, 0.185), (-0.65, 0.55, 0.5), (-0.3, 0.3, -0.9), (0.95, -0.5, -0.3)))
-SIDE = dict(l=((0.05, 0.86, 0.25), (-0.6, 0.55, 0.45), (0.0, 0.1, -0.95), (0.35, 0.55, 0.75)), r=((0.10, 0.76, 0.20), (-0.6, 0.6, 0.5), (-0.3, 0.3, -0.9), (0.95, -0.4, -0.3)))
-LYING = dict(h=(0, 0.135, 0), lay=1.47, way=1.40, roll=0.55, bow=0.06, b=(0.08, 0.34, 0.06), p=(-0.01, 0.40, 0.04, 1.2), n=(0.11, 0.36, 0.10, 0.9), eye=(0, 0.85, 2.5), **SIDE)
+def mix(a, b, k):
+    """Between two poses (or two hands, or two numbers)."""
+    if a is None or isinstance(a, dict):
+        return a and {x: mix(a[x], b[x], k) for x in a}
+    if isinstance(a, tuple):
+        return tuple(mix(x, y, k) for x, y in zip(a, b))
+    return a * (1 - k) + b * k
+
+
+def foot(x, down, ahead, pitch, heel):
+    """An ankle from his hips as WE see it (hips tipped `pitch`), and how far his heel is up."""
+    return (x, down * np.cos(pitch) - ahead * np.sin(pitch), down * np.sin(pitch) + ahead * np.cos(pitch), heel - pitch)
+
+
+def hand(x, y, z, f=(0.0, 0.94, 0.33), p=(-0.45, -0.15, 0.88), e=(1, 0.05, -0.2)):
+    return ((x, y, z), f, p, e)
+
+
+CURL = dict(f=(-0.6, 0.55, 0.45), p=(0.0, 0.1, -0.95), e=(0.35, 0.55, 0.75))
+PALMS = dict(f=(-0.35, 0.8, 0.45), p=(-0.1, 0.2, -0.95), e=(1, -0.2, 0.1))
+PUSH = (0.8, 0.1, -0.5)
+GO = dict(l=((0.24, 0.66, 0.16), (0, 0.4, 0.9), (-0.9, -0.2, 0), (0.8, -0.2, -0.6)), r=((0.10, 0.84, 0.27), (-0.6, 0.6, 0.5), (-0.3, 0.3, -0.9), (0.95, -0.4, -0.3)))
+
+# In the air, on his side (he goes left) and on his chest (he goes ahead); a diagonal is in between. He rises with his chest up, is bent back like a bow, the upper arm gives the last
+# bit as the ball comes; then his head goes down along the way he falls, he gives in, and his legs close for the grass.
+AIR_SIDE = [
+    (4.5, dict(h=(0.06, 0.300, 0), lay=1.12, roll=0.15, bow=0.06, b=(-0.16, -0.12, 0.14), p=(0.03, 0.350, 0.12, 1.0), n=(0.12, 0.45, -0.10, 1.2), eye=(0.1, 1.8, 1.3), l=hand(0.09, 1.17, 0.24), r=hand(0.14, 0.98, 0.32))),
+    (7, dict(h=(0.05, 0.250, 0), lay=1.31, roll=0.20, bow=-0.04, b=(-0.30, -0.14, 0.14), p=(0.06, 0.425, 0.02, 1.2), n=(0.14, 0.41, -0.19, 1.35), eye=(0, 1.8, 1.3), l=hand(0.07, 1.26, 0.20), r=hand(0.09, 1.14, 0.28))),
+    (9, dict(h=(0.04, 0.228, 0), lay=1.40, roll=0.22, bow=-0.08, b=(-0.34, -0.10, 0.12), p=(0.07, 0.450, -0.05, 1.3), n=(0.14, 0.37, -0.25, 1.45), eye=(0, 1.8, 1.3), l=hand(0.07, 1.27, 0.19), r=hand(0.06, 1.28, 0.22))),
+    (12.5, dict(h=(0.03, 0.205, 0), lay=1.49, roll=0.30, bow=-0.02, b=(-0.24, 0.02, 0.10), p=(0.05, 0.450, -0.07, 1.35), n=(0.15, 0.33, -0.27, 1.5), eye=(0, 1.55, 1.5), l=hand(0.08, 1.17, 0.21), r=hand(0.07, 1.14, 0.25))),
+    (15.5, dict(h=(0.02, 0.178, 0), lay=1.56, roll=0.40, bow=0.03, b=(-0.08, 0.14, 0.08), p=(0.02, 0.450, -0.03, 1.3), n=(0.14, 0.41, -0.17, 1.45), eye=(0, 1.35, 1.6), l=hand(0.09, 1.08, 0.21), r=hand(0.08, 1.03, 0.24)))]
+AIR_FRONT = [
+    (4.5, dict(h=(0, 0.300, 0.05), lay=1.02, roll=0.0, bow=0.10, b=(-0.20, 0, 0.02), p=(0.10, 0.36, 0.05, 1.1), n=(0.09, 0.45, -0.08, 1.2), eye=(0, 1.7, 1.8), l=hand(0.08, 1.12, 0.26), r=hand(0.11, 1.00, 0.33))),
+    (7, dict(h=(0, 0.262, 0.05), lay=1.24, roll=0.0, bow=-0.02, b=(-0.34, 0, 0.05), p=(0.10, 0.43, -0.05, 1.25), n=(0.10, 0.42, -0.17, 1.35), eye=(0, 1.8, 1.7), l=hand(0.07, 1.22, 0.24), r=hand(0.09, 1.12, 0.31))),
+    (9, dict(h=(0, 0.243, 0.04), lay=1.36, roll=0.0, bow=-0.08, b=(-0.40, 0, 0.05), p=(0.10, 0.45, -0.09, 1.35), n=(0.11, 0.38, -0.24, 1.45), eye=(0, 1.8, 1.7), l=hand(0.07, 1.25, 0.23), r=hand(0.07, 1.25, 0.24))),
+    (12.5, dict(h=(0, 0.225, 0.03), lay=1.48, roll=0.0, bow=-0.02, b=(-0.34, 0, 0.02), p=(0.10, 0.445, -0.12, 1.4), n=(0.12, 0.34, -0.26, 1.5), eye=(0, 1.7, 1.7), l=hand(0.08, 1.14, 0.22), r=hand(0.08, 1.13, 0.23))),
+    (15.5, dict(h=(0, 0.185, 0.02), lay=1.56, roll=0.0, bow=0.02, b=(-0.30, 0, 0.0), p=(0.10, 0.44, -0.13, 1.4), n=(0.11, 0.41, -0.18, 1.45), eye=(0, 1.55, 1.8), l=hand(0.09, 1.03, 0.20), r=hand(0.09, 1.02, 0.20)))]
+# The grass: shoulder and hip go down into it and come back a little, his legs after them; and then he has it.
+LAND_SIDE = [
+    (18, dict(h=(0.01, 0.146, 0), lay=1.56, roll=0.47, bow=0.05, b=(0.0, 0.26, 0.06), p=(0.0, 0.45, 0.01, 1.3), n=(0.14, 0.43, -0.12, 1.4), eye=(0, 1.2, 1.7), l=hand(0.08, 1.01, 0.22), r=hand(0.08, 0.95, 0.24))),
+    (20, dict(h=(0, 0.122, 0), lay=1.50, roll=0.58, bow=0.10, b=(0.12, 0.32, 0.06), p=(0.0, 0.44, 0.03, 1.3), n=(0.14, 0.42, -0.05, 1.3), eye=(0, 1.05, 1.9), l=hand(0.05, 0.94, 0.25, **CURL), r=((0.10, 0.84, 0.21), (-0.6, 0.6, 0.5), (-0.3, 0.3, -0.9), (0.95, -0.4, -0.3)))),
+    (22.5, dict(h=(0, 0.147, 0), lay=1.46, roll=0.53, bow=0.05, b=(0.05, 0.36, 0.06), p=(-0.01, 0.42, 0.03, 1.25), n=(0.13, 0.39, 0.03, 1.1), eye=(0, 0.95, 2.2), l=hand(0.05, 0.89, 0.25, **CURL), r=((0.10, 0.79, 0.205), (-0.6, 0.6, 0.5), (-0.3, 0.3, -0.9), (0.95, -0.4, -0.3)))),
+    (28, dict(h=(0, 0.135, 0), lay=1.47, roll=0.55, bow=0.06, b=(0.08, 0.34, 0.06), p=(-0.01, 0.40, 0.04, 1.2), n=(0.11, 0.36, 0.10, 0.9), eye=(0, 0.85, 2.5), l=hand(0.05, 0.86, 0.25, **CURL), r=((0.10, 0.76, 0.20), (-0.6, 0.6, 0.5), (-0.3, 0.3, -0.9), (0.95, -0.4, -0.3))))]
+LAND_FRONT = [
+    (18, dict(h=(0, 0.140, 0.01), lay=1.57, roll=0.0, bow=0.03, b=(-0.36, 0, 0.0), p=(0.10, 0.42, -0.17, 1.4), n=(0.10, 0.41, -0.19, 1.4), eye=(0, 1.45, 1.8), l=hand(0.09, 0.97, 0.20, **PALMS), r=hand(0.09, 0.96, 0.20, **PALMS))),
+    (20, dict(h=(0, 0.110, 0), lay=1.55, roll=0.0, bow=0.0, b=(-0.30, 0, 0.0), p=(0.10, 0.39, -0.21, 1.4), n=(0.11, 0.36, -0.25, 1.4), eye=(0, 1.35, 1.9), l=hand(0.07, 0.92, 0.19, **PALMS), r=hand(0.08, 0.90, 0.18, **PALMS))),
+    (22.5, dict(h=(0, 0.124, 0), lay=1.53, roll=0.0, bow=-0.02, b=(-0.42, 0, 0.0), p=(0.10, 0.43, -0.08, 1.4), n=(0.12, 0.36, -0.24, 1.4), eye=(0, 1.3, 2.1), l=hand(0.05, 0.89, 0.23, **PALMS), r=hand(0.07, 0.87, 0.22, **PALMS))),
+    (28, dict(h=(0, 0.115, 0), lay=1.53, roll=0.0, bow=-0.02, b=(-0.42, 0.03, 0.03), p=(0.10, 0.45, -0.01, 1.4), n=(0.12, 0.42, -0.10, 1.4), eye=(0, 1.25, 2.3), l=hand(0.05, 0.88, 0.23, **PALMS), r=hand(0.07, 0.86, 0.22, **PALMS)))]
+
+
+def between(a, b, k):
+    return [(f, mix(x, y, k)) for (f, x), (_, y) in zip(a, b)]
+
+
+def dive(way, at=lambda f: f, air=None, off=None):
+    """The whole dive, `way` degrees to his left. `at` moves the clock; `air` instead of how he is in the air; `off` other pushing off."""
+    k, y = min(1.0, way / 80), np.radians(way)
+    first = [
+        (0, dict(h=(0, 0.455, 0), lay=0.06, way=y, roll=0, bow=0.26 + 0.14 * (1 - k), b=(0.10, 0, 0), p=(0.09, 0.36, 0.12, 0.3), n=(0.10, 0.40, -0.06, 0.4), N=(0, 2.2, -0.15 * k - 0.09 * (1 - k), -0.02 - 0.24 * (1 - k), 0.9 + 0.2 * (1 - k)), eye=(1.5 * k, 0.9, 2.0),
+                 l=((0.21, 0.72, 0.21), (-0.05, 0.6, 0.8), (-0.8, -0.2, 0.3), (0.9, -0.15, -0.4)), r=((0.21, 0.70, 0.14), (0.05, 0.5, 0.85), (-0.8, -0.2, 0.3), (0.9, 0.0, -0.4)))),
+        (2, dict(h=(0.05 * k, 0.385, 0.05 * (1 - k)), lay=0.46 + 0.10 * (1 - k), bow=0.20 + 0.10 * (1 - k), b=(0.02, -0.16 * k, 0.10 * k), p=(0.06 + 0.04 * (1 - k), 0.27, 0.17, 0.4), n=(0.13, 0.44, -0.06, 0.8), eye=(0.8 * k, 1.2, 1.6),
+                 l=((0.18, 0.88, 0.26), (0.1, 0.8, 0.55), (-0.5, -0.2, 0.8), (1, -0.1, 0.0)), r=((0.16, 0.88, 0.25), (0.0, 0.8, 0.6), (-0.5, -0.2, 0.8), (1, -0.1, -0.1))))]
+    keys = (off or first) + (air or between(AIR_FRONT, AIR_SIDE, k)) + between(LAND_FRONT, LAND_SIDE, k)
+    return body(29, [(at(f), v) for f, v in keys]).out()
+
+
+def lying(way):
+    k = min(1.0, way / 80)
+    return {**mix(LAND_FRONT[-1][1], LAND_SIDE[-1][1], k), "way": np.radians(way)}
+
+
+def stays(way):
+    """He breathes, looks round, a foot slides. Goes round."""
+    k, L = min(1.0, way / 80), lying(way)
+    more = lambda h, b, p, n: {**L, "h": tuple(np.add(L["h"], h)), "b": tuple(np.add(L["b"], b)), "p": tuple(np.add(L["p"], p)), "n": tuple(np.add(L["n"], n))}
+    return body(60, [(0, L), (14, more((0.010 * k, 0.008, 0.008 * k), (-0.03, 0.04 * k, 0.05), (0, 0, 0, 0), (0.01, -0.02, 0.04 * k - 0.03, -0.1))),
+                     (30, {**more((0.020 * k, 0.017 * k + 0.004, 0.016 * k), (-0.10 * k - 0.04, 0.12 * k, 0.16 - 0.22 * k), (0, 0, 0, 0), (0.03, -0.09, 0.12 * k - 0.10, -0.4 * k)), "eye": (0.5 - 0.3 * k, 1.1, 1.7)}),
+                     (46, more((0.006 * k, 0.003, 0.003 * k), (0.05, -0.03, -0.03), (0, -0.02, 0.03 * k - 0.02, -0.1), (0, 0, 0, 0)))], loop=True).out(loop=True)
+
+
+def rises(way):
+    """The forearm (on his chest: both hands) under him, a knee, the other foot in front, and low off that into his run: he never stands up straight."""
+    k, y = min(1.0, way / 80), np.radians(way)
+    free = lambda x, yy, z: ((x, yy, z), (0.35, 0.0, 0.9), (-0.2, -0.95, 0.1), PUSH)
+    side = {4: dict(h=(0.0, 0.205, 0), lay=1.10, roll=0.50, bow=0.24, b=(0.12, 0.20, 0.04), p=(0.0, 0.28, 0.02, 1.2), n=(0.11, 0.30, 0.14, 0.7), eye=(0, 0.9, 3), l=free(0.24, 0.62, 0.20), r=GO["r"]),
+            8: dict(h=(-0.01, 0.300, 0), lay=0.70, roll=0.30, bow=0.52, b=(0.14, 0.02, 0.0), p=(0.11, 0.25, -0.12, 1.1), n=(0.15, 0.27, 0.16, 0.2), eye=(0, 0.9, 3), l=((0.30, 0.60, 0.08), (0.2, -0.3, 0.9), (-0.8, -0.4, 0.2), PUSH), r=GO["r"])}
+    front = {4: dict(h=(0.0, 0.215, -0.02), lay=1.30, roll=0.0, bow=0.12, b=(-0.10, 0, 0), p=(0.10, 0.28, -0.06, 1.2), n=(0.12, 0.30, 0.10, 0.9), eye=(0, 1.0, 3), l=free(0.22, 0.70, 0.24), r=GO["r"]),
+             8: dict(h=(0, 0.310, -0.01), lay=0.72, roll=0.0, bow=0.52, b=(0.05, 0, 0), p=(0.10, 0.26, -0.16, 1.1), n=(0.12, 0.27, 0.13, 0.2), eye=(0, 0.95, 3), l=((0.30, 0.60, 0.08), (0.2, -0.3, 0.9), (-0.8, -0.4, 0.2), PUSH), r=GO["r"])}
+    a, b = ({**mix(front[f], side[f], k)} for f in (4, 8))
+    a["L"] = (3, 7, 0.36 * k + 0.19 * (1 - k), 0.14 * k + 0.40 * (1 - k))
+    b["N"] = (9, 12, -0.10 - 0.04 * k, 0.06 * k + 0.12 * (1 - k), 0.9)
+    return body(17, [(0, lying(way)), (4, a), (8, b),
+                     (12, dict(h=(0, 0.385, 0.03), lay=0.22, roll=0.06 * k, bow=0.50, b=(0.36, 0, -0.10), p=foot(0.12, 0.335, 0.22, 0.72, 0.05), n=foot(0.12, 0.285, -0.30, 0.72, 1.1), eye=(0, 0.95, 4), **GO)),
+                     (16, dict(h=(0, 0.430, 0.03), lay=0.06, roll=0.0, bow=0.42, b=(0.32, 0, 0.10), p=foot(0.13, 0.375, -0.10, 0.48, 0.30), n=foot(0.14, 0.24, 0.08, 0.48, 0.9), eye=(0, 0.95, 6), l=((0.21, 0.66, 0.02), (0, 0.4, 0.9), (-0.9, -0.2, 0), (0.8, 0.0, -0.7)), r=GO["r"]))]).out()
 
 
 @move
 def dvSide():
-    # off the outside foot the moment he presses: over, long and thin, everything reaching; side and forearm take the grass, he slides, and it is his
-    m = body(29, [
-        (0, dict(h=(0, 0.455, 0), lay=0.06, way=1.40, roll=0, bow=0.26, b=(0.10, 0, 0), p=(0.09, 0.36, 0.12, 0.3), n=(0.10, 0.40, -0.06, 0.4), N=(0, 2.2, -0.15, -0.02, 0.9), eye=(1.5, 0.9, 2.0), l=((0.21, 0.72, 0.21), (-0.05, 0.6, 0.8), (-0.8, -0.2, 0.3), (0.9, -0.15, -0.4)), r=((0.21, 0.70, 0.14), (0.05, 0.5, 0.85), (-0.8, -0.2, 0.3), (0.9, 0.0, -0.4)))),
-        (2, dict(h=(0.05, 0.385, 0), lay=0.46, bow=0.20, b=(0.02, -0.16, 0.10), p=(0.06, 0.27, 0.17, 0.4), n=(0.13, 0.44, -0.06, 0.8), eye=(0.8, 1.2, 1.6), l=((0.18, 0.88, 0.26), (0.1, 0.8, 0.55), (-0.5, -0.2, 0.8), (1, -0.1, 0.0)), r=((0.17, 0.86, 0.23), (0.0, 0.8, 0.6), (-0.5, -0.2, 0.8), (1, -0.1, -0.1)))),
-        (4.5, dict(h=(0.06, 0.300, 0), lay=1.17, roll=0.15, bow=0.04, b=(-0.10, -0.10, 0.12), p=(0.03, 0.36, 0.10, 1.0), n=(0.12, 0.45, -0.08, 1.2), eye=(0.1, 1.8, 1.2), l=LONG(0.09, 1.20, 0.22), r=LONG(0.08, 1.18, 0.25))),
-        (9, dict(h=(0.04, 0.225, 0), lay=1.42, roll=0.22, bow=-0.06, b=(-0.26, -0.10, 0.12), p=(0.07, 0.450, -0.04, 1.3), n=(0.14, 0.385, -0.20, 1.4), l=LONG(), r=LONG(0.07, 1.25, 0.23))),
-        (14, dict(h=(0.02, 0.190, 0), lay=1.47, roll=0.35, b=(-0.22, 0.06, 0.08), p=(0.03, 0.445, -0.08, 1.35), n=(0.15, 0.345, -0.25, 1.45))),
-        (18, dict(h=(0.01, 0.142, 0), lay=1.49, roll=0.48, bow=0.02, b=(-0.04, 0.26, 0.06), p=(0.0, 0.45, 0.0, 1.3), n=(0.16, 0.355, -0.24, 1.5), eye=(0, 1.3, 1.6), l=((0.09, 1.05, 0.17), (0.0, 0.85, 0.5), (-0.5, -0.1, 0.85), (1, 0.0, 0.0)), r=((0.07, 1.03, 0.18), (0.0, 0.85, 0.5), (-0.5, -0.1, 0.85), (1, 0.0, 0.0)))),
-        (22, dict(h=(0, 0.135, 0), roll=0.54, b=(0.04, 0.34, 0.06), p=(0.0, 0.43, 0.03, 1.3), n=(0.15, 0.40, -0.02, 1.2), eye=(0, 1.0, 2.0), l=((0.05, 0.93, 0.25), (-0.5, 0.65, 0.45), (0.0, 0.1, -0.95), (0.4, 0.4, 0.75)), r=((0.09, 0.86, 0.21), (-0.5, 0.65, 0.5), (-0.25, 0.25, -0.9), (0.95, -0.35, -0.2)))),
-        (28, LYING)])
-    return m.out()
+    # all the way out to the side: over, long and thin, everything reaching; side and forearm take the grass
+    return dive(80)
+
+
+@move
+def dvAhead():
+    # flat out after one that is too long: chest and forearms, his heels come up behind him
+    return dive(0)
+
+
+@move
+def dvDiag():
+    # ahead and to the side: over the shoulder
+    return dive(42)
+
+
+@move
+def dvScoop():
+    # under a low one: he stays down there, skims the grass, and the backs of his hands get under it
+    up = dict(f=(-0.25, 0.85, 0.45), p=(-0.15, 0.25, -0.95), e=(1, -0.1, 0.3))
+    air = [
+        (4.5, dict(h=(0, 0.255, 0.06), lay=1.16, roll=0.05, bow=0.10, b=(-0.10, 0, 0.0), p=(0.11, 0.33, 0.05, 1.1), n=(0.09, 0.45, -0.10, 1.2), eye=(0, 1.5, 1.0), l=hand(0.09, 1.06, 0.30, **up), r=hand(0.10, 0.98, 0.32, **up))),
+        (8, dict(h=(0, 0.190, 0.05), lay=1.42, roll=0.05, bow=0.0, b=(-0.24, 0, 0.0), p=(0.11, 0.44, -0.06, 1.3), n=(0.11, 0.40, -0.20, 1.4), eye=(0, 1.5, 0.9), l=hand(0.045, 1.17, 0.24, **up), r=hand(0.05, 1.16, 0.25, **up))),
+        (11, dict(h=(0, 0.165, 0.03), lay=1.53, roll=0.03, bow=0.02, b=(-0.30, 0, 0.0), p=(0.11, 0.44, -0.12, 1.4), n=(0.12, 0.36, -0.25, 1.45), eye=(0, 1.4, 1.1), l=hand(0.05, 1.06, 0.21, **up), r=hand(0.055, 1.05, 0.21, **up)))]
+    return dive(0, at=lambda f: f if f < 13 else {18: 13, 20: 15.5, 22.5: 19, 28: 28}[f], air=air)
 
 
 @move
 def dgSide():
-    # on his side with it tucked away: he breathes, a foot slides
-    n = 60
-    up = dict(h=(0.020, 0.152, 0.016), b=(-0.02, 0.46, 0.0), n=(0.14, 0.27, 0.22, 0.4), eye=(0.3, 1.0, 1.6), r=((0.13, 0.80, 0.24), (-0.55, 0.6, 0.55), (-0.35, 0.2, -0.9), (0.95, -0.2, -0.2)))
-    return body(n, [(0, LYING), (14, {**LYING, "h": (0.010, 0.143, 0.008), "b": (0.05, 0.38, 0.07), "n": (0.12, 0.34, 0.14, 0.8)}), (30, {**LYING, **up}), (46, {**LYING, "h": (0.006, 0.138, 0.003), "b": (0.13, 0.31, 0.05), "p": (-0.01, 0.38, 0.07, 1.1)})], loop=True).out(loop=True)
+    return stays(80)
 
 
 @move
 def duSide():
-    # the forearm under him, one knee under, the other foot in front, and off that he runs: half a second
-    m = body(17, [
-        (0, LYING),
-        (4, dict(h=(0.0, 0.205, 0), lay=1.10, roll=0.50, bow=0.24, b=(0.12, 0.20, 0.04), L=(3, 7, 0.36, 0.14), p=(0.0, 0.28, 0.02, 1.2), n=(0.11, 0.30, 0.14, 0.7), eye=(0, 0.9, 3), l=((0.24, 0.62, 0.20), (0.35, 0.0, 0.9), (-0.2, -0.95, 0.1), (0.8, 0.1, -0.5)))),
-        (8, dict(h=(-0.01, 0.305, 0), lay=0.66, roll=0.30, bow=0.46, b=(0.12, 0.02, 0.0), p=(0.06, 0.25, -0.12, 1.1), n=(0.11, 0.27, 0.16, 0.2), N=(9, 12, -0.10, 0.06, 0.9), l=((0.30, 0.60, 0.08), (0.2, -0.3, 0.9), (-0.8, -0.4, 0.2), (0.8, 0.1, -0.6)))),
-        (12, dict(h=(0, 0.405, 0.02), lay=0.22, roll=0.08, bow=0.66, b=(0.14, 0, -0.10), p=(0.13, 0.21, 0.20, 0.2), n=(0.13, 0.31, -0.23, 0.9), l=((0.24, 0.66, 0.16), (0, 0.4, 0.9), (-0.9, -0.2, 0), (0.8, -0.2, -0.6)))),
-        (16, dict(h=(0, 0.445, 0.02), lay=0.03, roll=0.0, bow=0.50, b=(0.12, 0, 0.08), p=(0.13, 0.322, 0.18, -0.12), n=(0.13, 0.27, -0.24, 1.0), eye=(0, 0.95, 6), l=((0.21, 0.66, 0.02), (0, 0.4, 0.9), (-0.9, -0.2, 0), (0.8, 0.0, -0.7))))])
-    return m.out()
+    return rises(80)
 
 
-INFO = dict(dvSide=("ctDive", "Dive to the side, both hands"), dgSide=("idKnees", "Lies on his side with it"), duSide=("miss1", "Up off his side and running"))
+@move
+def dgAhead():
+    return stays(0)
+
+
+@move
+def duAhead():
+    return rises(0)
+
+
+@move
+def dgDiag():
+    return stays(42)
+
+
+@move
+def duDiag():
+    return rises(42)
+
+
+INFO = dict(
+    dvSide=("ctDive", "Dive to the side, both hands"), dgSide=("idKnees", "Lies on his side with it"), duSide=("miss1", "Up off his side and running"),
+    dvAhead=("ctDive", "Dive straight ahead"), dgAhead=("idKnees", "Lies on his chest with it"), duAhead=("miss1", "Up off his chest and running"),
+    dvDiag=("ctDive", "Dive ahead and to the side"), dgDiag=("idKnees", "Lies half on his side"), duDiag=("miss1", "Up off his shoulder and running"),
+    dvScoop=("ctDive", "Dive under a low one"),
+)

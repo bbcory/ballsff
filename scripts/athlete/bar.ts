@@ -419,6 +419,8 @@ const SLIGHT = new Set(["qbLookL", "qbLookR"]);
 /** Held, and what begins or ends in it: those have to look like it there, and are not held against it. It must still look like nothing else, and
  *  they must still be themselves. */
 const HELD_BY: Record<string, readonly string[]> = { b_sit: ["b_react", "b_up"] };
+/** The pieces of one dive (dv the dive, dg he lies there, du up again) begin and end in each other's pose; and several dives may end in one pose he lies in. */
+const piece = (id: string) => /^d[vgu]([A-Z]\w*)$/.exec(id)?.[1] ?? id;
 const SWAP = [0, 1, 3, 2, 5, 4, 7, 6, 9, 8];
 const apart = (a: Float32Array, b: Float32Array, flip: boolean) => {
   let s = 0;
@@ -456,7 +458,8 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
     const o = { loop: m.loop && !down, down, rest: m.loop && down, ...(m.go ? { go: m.go } : {}), ...(m.two && sport === "nfl" ? { two: true } : {}), ...(m.vel ? { vel: m.vel } : {}) };
     for (const man of three) for (const mirror of [false, true]) take(play(man, m.id, { ...o, mirror, look: true }));
     // (Off his feet at the end: he stays there, and nobody cuts a fall short.)
-    if (!down) for (const cut of [0.2, 0.5, 0.8]) {
+    // (Getting up after a dive, du: the rules let nothing else begin before he is off the ground.)
+    if (!down) for (const cut of /^du[A-Z]/.test(m.id) ? [0.8] : [0.2, 0.5, 0.8]) {
       take(play(three[1]!, m.id, { ...o, mirror: false, cut }));
       // (A fall from a dribble move, bk_, is taken back only in its first moments, by a press that was late online; one from a dunk, pf_, never is.
       // Later only a whistle ends it, and then he just gets up.)
@@ -471,7 +474,7 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
       let least = 9;
       let who = "";
       for (const [id, l] of shots) {
-        if (id === m.id || (m.two && id.slice(0, -1) === m.id) || HELD_BY[m.id]?.includes(id)) continue;
+        if (id === m.id || (m.two && id.slice(0, -1) === m.id) || piece(id) === piece(m.id) || (/^dg[A-Z]/.test(m.id) && /^dv[A-Z]/.test(id)) || HELD_BY[m.id]?.includes(id)) continue;
         for (const b of l) for (const flip of [false, true]) {
           const d = apart(a, b, flip);
           if (d < least) [least, who] = [d, id];

@@ -25,7 +25,7 @@ for (const [k, [id, d]] of list.entries()) {
     const UP = stays ? 1.8 : 0.75; let n = 0, stage = 0; const past: THREE.Vector3[] = [];
     for (let i = 0; i < 260 && n < cols; i++) {
       // The press is at 0.
-      const t = i * g - 0.8, slide = t < AIR ? 1 : 0.5 * Math.max(0, 1 - (t - AIR) / 0.3), off = Math.max(0, Math.min(1, (t - UP - 0.1) / 0.2));
+      const t = i * g - 0.8, slide = t < AIR ? 1 : 0.5 * Math.max(0, 1 - (t - AIR) / 0.3), off = Math.max(0, Math.min(1, (t - UP - 0.12) / 0.14));
       // (To his left and ahead, heights a second.)
       const [vl, vf] = t < 0 ? [0, 3.3] : [Math.sin(a) * 3.1 * slide, Math.cos(a) * 3.1 * slide + (t < AIR ? 0.6 : 0) + 3 * off];
       const u = t / AIR, up = u > 0 && u < 1 ? 0.2 * 4 * u * (1 - u) : 0;
