@@ -613,6 +613,8 @@ if (WHICH === "gymtap") await gymTap();
 else if (WHICH === "each") await each();
 else if (WHICH === "foot") await foot();
 else if (WHICH === "footleave") await footLeave();
+else if (WHICH === "footback")
+  await comeBack("back-foot", "foot=1&men=1", true, "[0,1].every((k) => !!F(k).querySelector('canvas') && !says(k).includes('Joining'))");
 else if (WHICH === "unseen") {
   // Everything in one turn: football, then the page that says it can't, then basketball.
   await comeBack("back-foot", "foot=1&men=1", true, "[0,1].every((k) => !!F(k).querySelector('canvas') && !says(k).includes('Joining'))");

@@ -12,6 +12,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import type { LotDrive } from "@/components/park/football/game";
 import { useParkClothes } from "@/components/park/clothes/in-game";
+import { useSideways } from "@/components/rebuild/gameday/sideways";
 import { useParkRoom, type ParkRoomView } from "@/components/park/use-room";
 import { LotDoor } from "@/lib/park/football/lot/door";
 import { crew } from "@/lib/park/football/people";
@@ -363,6 +364,7 @@ function FootGameOn({
   );
   const [line, setLine] = useState("");
   const [over, setOver] = useState(false);
+  const side = useSideways();
   useEffect(() => {
     if (lacks) return;
     let on = true;
@@ -427,9 +429,15 @@ function FootGameOn({
         />
       </Suspense>
       {line && !over && (
+        // Over the field (which sits at z 1000), and turned with it when the phone is held upright and the field lies on its side.
         <p
           role="status"
-          className="pointer-events-none fixed left-1/2 top-[calc(var(--safe-top,0px)+8px)] z-[80] -translate-x-1/2 rounded-full border border-border bg-background/85 px-4 py-1.5 text-[13px] font-bold text-foreground"
+          className="pointer-events-none fixed z-[1100] whitespace-nowrap rounded-full border border-border bg-background/85 px-4 py-1.5 text-[13px] font-bold text-foreground"
+          style={
+            side
+              ? { top: "50%", right: 64, transform: "translate(50%, -50%) rotate(90deg)" }
+              : { left: "50%", top: "calc(var(--safe-top, 0px) + 44px)", transform: "translateX(-50%)" }
+          }
         >
           {line}
         </p>
