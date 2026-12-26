@@ -266,4 +266,3 @@ press (`frameAt`), never at more than twice its speed: pressed later than 0.13 s
 - **A lunge that got nothing** and the run is over (`air:ran` touchdown, out or free): `ovSlide`, flat on the grass and on, down for a second. After a tackle the corner gets up 0.4 s after the man.
 - **Up again** in B and C (`Rig.goOn`): from the moment the rules let him run he goes on from where he is seen and makes up the rest at 7 yards a second. `asame.html?arcade=1&on=1&feel=C&n=3` plays balls one after the other and lists everybody who goes farther in one picture than he runs (`leaps`: none).
 - **Room**: football's packs may be 1.5 MB together (packs.test.ts). What is drawn and asked for by nothing stands as `@rests` in its pk_ file and is not packed: `adSide`, `adBack`, `adOn`, `ldHit`, `cbWhiff`, `cbOver`.
-- **Close up** (nearer than 1.6 yards) the lunge is `ovGrab`: one step into him and both arms round him; `ovLunge` needs room.
