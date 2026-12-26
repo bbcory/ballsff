@@ -1954,6 +1954,10 @@ export class Rig {
     const at = (b: number): [number, number, number] => (this.ath ? this.ath.bones[b]!.getWorldPosition(_b1) : _b1.copy(this.root.position).setY(0.8 * this.tall)).toArray() as [number, number, number];
     return { shoulders: [at(BI.armp), at(BI.armn)], chest: at(BI.chest) };
   }
+  /** Which arm he has it in from now on (0 left, 1 right). */
+  tuck(s: 0 | 1) {
+    this.ballArm = s;
+  }
   /** Which foot is down: 1 the left, 2 the right, 3 both, 0 none. */
   feet() {
     return this.ath?.feet ?? 0;
@@ -2216,7 +2220,7 @@ class Sparks {
 // ---------------------------------------------------------------- the stage
 
 /** What free football is played with. */
-const AIR_PACKS = ["nfl-air", "nfl-catches", "nfl-dive", "nfl-land", "nfl-two", "nfl-defend", "nfl-coverage", "nfl-cut"] as const;
+const AIR_PACKS = ["nfl-air", "nfl-catches", "nfl-dive", "nfl-land", "nfl-two", "nfl-defend", "nfl-coverage", "nfl-cut", "nfl-high"] as const;
 export class Stage {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();

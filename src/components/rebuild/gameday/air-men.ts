@@ -5,9 +5,11 @@
 import { type Air, ballIn, BODY, feetAt, type Man, reach } from "@/lib/rebuild/play/air";
 import type { Contact } from "@/lib/rebuild/play/contact";
 import { FIELD_W } from "@/lib/rebuild/play/design";
+import { highFor, HighShow } from "./air-highs";
 import { DiveShow, diveFor, handsOf, stretches } from "./air-dives";
 import { PairMan } from "./air-pair";
 import { type Chosen, chooseCatch } from "./catch-choice";
+import { HIGHS } from "./highs";
 import { atHand, broughtIn, from, type Hands, helps, IN, IN_LOW, letGo, type Man3, shortOf, sideOf, SNAP, SOON, type ToBall, type V3 } from "./in-the-air";
 import { beside, follow, type Rival, type Struck } from "./up-together";
 
@@ -25,6 +27,8 @@ export interface Shown {
   seek?(u: number): void;
   /** Which foot is down: 1 the left, 2 the right, 3 both, 0 none. */
   feet?(): number;
+  /** Which arm he has it in from now on (0 left, 1 right). */
+  tuck?(s: 0 | 1): void;
   /** Out of whatever he is doing, on his way again. */
   quit(out?: number): void;
   /** What he is doing, put at this frame of it; true = its end (air-pair.ts). */
@@ -121,7 +125,7 @@ export class AirMan {
    *  this much farther until the ball is there (contact.ts). */
   step(r: Shown, m: Man, w: Air, dt = 1 / 60, other: Rival | null = null, bring?: (dx: number, dy: number) => void, foe: Man | null = null) {
     // (Another ball, another world: nothing of the last one.)
-    if (w !== this.world) (this.world = w), (this.upWas = m.up), (this.was = this.went = this.met = this.struck = this.jump = this.left = this.plan = null), (this.dive = this.flick = null), (this.has = 0), (this.wasUp = false), (this.had = null), (this.spent = 0), this.pair.clear();
+    if (w !== this.world) (this.world = w), (this.upWas = m.up), (this.was = this.went = this.met = this.struck = this.jump = this.left = this.plan = null), (this.dive = this.flick = this.high = null), (this.has = 0), (this.wasUp = false), (this.had = null), (this.spent = 0), this.pair.clear();
     const rising = (m.up - this.upWas) / Math.max(dt, 1e-3);
     r.up = this.upWas = m.up;
     // (Seen in him, not heard: a press between two steps has no word that gets this far.)
@@ -131,7 +135,7 @@ export class AirMan {
     // What has become of him, seen in him and in the ball: no word can get lost on its way here. (A landing after a bump is another drawing's.)
     if (this.wasUp && !m.leap) this.lands(r, m);
     // (Down and free to run: his legs are his own at once. Only one who stands there comes down as it is drawn, until his thumb wants something.)
-    if (!m.leap && /^au/.test(r.doing) && (Math.hypot(m.vx, m.vy) > 1.8 || Math.hypot(...m.stick) > 0.15)) r.quit(0.12);
+    if (!m.leap && /^(au|hi)/.test(r.doing) && (Math.hypot(m.vx, m.vy) > 1.8 || Math.hypot(...m.stick) > 0.15)) r.quit(0.12);
     // (One of the pair's or the defender's that nobody plays any more: settled anew as he came down, it would hold him for good.)
     if (!paired && !m.leap && /^(tw|df|lnUnder)/.test(r.doing)) r.quit(0.14);
     // (Out of a stumble as soon as he has caught himself and his thumb wants to go on.)
@@ -150,6 +154,10 @@ export class AirMan {
     // Out of a bump and still up there: on with the jump where it is by now.
     if (!paired && this.jump && m.leap?.kind === "jump" && !r.doing && w.t - m.leap.at < m.leap.len * 0.9) r.show(this.jump.id, { flip: this.jump.flip, in: 0.1, out: 0.22, from: ((w.t - m.leap.at) * (DOWN / m.leap.len)) / DRAWN, speed: DOWN / m.leap.len });
     if (this.dive && !this.dive.step(r, m, w.t, dt)) this.dive = null;
+    // One at the top of his jump, nobody up there with him: it has a drawing of its own.
+    const top = !paired && !this.high && m.leap?.kind === "jump" && m.contact && m.contact.t - w.t > 0.07 ? highFor(m.contact, this.side) : null;
+    if (top) (this.side = top.flip), (this.high = new HighShow(top.id, top.flip, m.leap!.at, m.leap!.len, m.contact!, w.t)), this.high.begin(r), (this.leapt = top.id);
+    if (this.high && !this.high.step(r, m, w.t, w.held === this.id)) this.high = null;
     this.has = w.held === this.id ? this.has + dt : 0;
     if (bring && !paired) this.into3(m, bring);
     const c = (m as Man & { contact?: Contact | null }).contact ?? null, whole = !paired && this.catches(r, m, w, c, bring);
@@ -195,6 +203,9 @@ export class AirMan {
     return this.has > 0 ? Math.max(0, 1 - this.has / 0.35) : 0;
   }
   private brought = 0;
+  /** The high one he is catching, and on which side the last one was. */
+  private high: HighShow | null = null;
+  private side = false;
   /** Off his feet: his body to where his hands will be on it. In a jump the ball should be in front of his forehead, not behind his ear; two men up are placed as a pair. */
   private into3(m: Man, bring: (dx: number, dy: number) => void) {
     const c = m.contact;
@@ -203,7 +214,12 @@ export class AirMan {
     const { ahead, right } = c.at3, [s, k] = [Math.sin(c.body.dir), Math.cos(c.body.dir)];
     let [a, b] = [0, 0];
     if (c.stance === "jump") {
-      if (c.foe && c.foe.up && c.foe.far < 1.6) return;
+      if (c.foe && c.foe.up && c.foe.far < 1.6 && !this.high) return;
+      if (this.high) {
+        // (To where the hands of that drawing are.)
+        const h = HIGHS[this.high.id]!, out = ((h.left[0] + h.right[0]) / 2) * (this.high.flip ? 1 : -1), on = (h.left[2] + h.right[2]) / 2 - 0.05;
+        return bring((s * (ahead - on) + k * (right - out)) * m.tall, (k * (ahead - on) - s * (right - out)) * m.tall);
+      }
       [a, b] = [ahead < 0.16 ? ahead - 0.16 : ahead > 0.34 ? ahead - 0.34 : 0, Math.abs(right) > 0.16 ? right - Math.sign(right) * 0.16 : 0];
     } else if (this.dive) {
       const h = handsOf(this.dive.d, this.dive.flip), [fs, fk] = [Math.sin(this.dive.face), Math.cos(this.dive.face)];
@@ -290,6 +306,25 @@ export class AirMan {
     const old = r.joints(), j = { shoulders: [on(old.shoulders[0]), on(old.shoulders[1])] as [V3, V3], chest: on(old.chest) }, c = j.chest, H = r.tall, b = w.ball, inAir = !!m.leap;
     const ahead = [Math.sin(r.heading), -Math.cos(r.heading)] as const;
     const me: Man3 = { shoulders: j.shoulders, v: [m.vx, inAir ? rising : 0, -m.vy], ahead, H };
+    // (At the top of his jump: the arms are the drawing's, the ball is in its hands, and with them it comes down to his side.)
+    if (this.high) {
+      const eyes = Math.max(0, Math.min(1, 1.5 - this.has / 0.3)), bp: V3 | null = b ? scene(b.x, b.y, b.z) : null;
+      if (w.held === this.id) {
+        const h = r.hand, to: V3 = [c[0], c[1] + 0.5 * H, c[2]];
+        this.met = null;
+        this.shown = to;
+        this.holds = { one: null, to, e: this.high.e, rest: [h.x, h.y, h.z] };
+        r.toBall = { at: to, k: [0, 0], palm: 0, trunk: [0, 0], look: r.inPalms ? r.inPalms(null, to) : to, eyes };
+        return;
+      }
+      if (c0 && b && !w.held && c0.t > w.t) {
+        const t = c0.t - w.t, up = m.leap ? feetAt(m.leap, w.t + t - m.leap.at) - m.up : 0, p = scene(c0.ball.x - m.vx * t, c0.ball.y - m.vy * t, c0.ball.z - up), u = 1 - t / BENDS;
+        if (u > 0) (this.pull = { by: [0, 0, 0], k: u * u * (3 - 2 * u) }), (this.holds = { one: null, to: p, e: 1, rest: null });
+        this.was = null;
+        r.toBall = { at: p, k: [0, 0], palm: 0, trunk: [0, 0], look: bp ?? p, eyes: 1 };
+        return;
+      }
+    }
     // (A catch made whole brings it in by itself, from his hands to his arm.)
     if (this.met && whole) this.met = null;
     if (this.met) {
