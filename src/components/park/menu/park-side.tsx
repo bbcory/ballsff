@@ -72,9 +72,22 @@ function FeatureCard({ name, line, best, short, under = "Your best", tap = "Beat
       </span>
       {best > 0 && (
         <span className="flex shrink-0 flex-col items-center justify-center rounded-xl bg-background px-3 py-1" aria-hidden>
-          {face && <img src={face} alt="" width={64} height={64} className="mb-2 h-16 w-16 rounded-b-lg" draggable={false} />}
-          <span className={`font-display ${face ? "text-[3.5rem]" : "text-[4.5rem]"} leading-[.85] tabular-nums text-warning`}>{best}</span>
-          <span className="mt-1.5 text-[13px] font-bold leading-none text-muted-foreground">{under}</span>
+          {face ? (
+            // (His name with his face, and what the number is with the number: a number alone under a player was read as the one on his shirt.)
+            <>
+              <img src={face} alt="" width={64} height={64} className="h-16 w-16 rounded-b-lg" draggable={false} />
+              <span className="mt-1.5 max-w-[7rem] truncate font-display text-xl leading-none">{under}</span>
+              <span className="mt-2 flex items-baseline gap-1">
+                <span className="font-display text-[2.6rem] leading-[.85] tabular-nums text-warning">{best}</span>
+                <span className="text-[13px] font-bold leading-none">points</span>
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="font-display text-[4.5rem] leading-[.85] tabular-nums text-warning">{best}</span>
+              <span className="mt-1.5 text-[13px] font-bold leading-none text-muted-foreground">{under}</span>
+            </>
+          )}
         </span>
       )}
     </button>
