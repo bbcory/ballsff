@@ -12,9 +12,11 @@ const kits = {} as Record<CareerSport, Kit>;
 const real = {} as Record<CareerSport, Set<string>>;
 beforeAll(async () => {
   const [ne, nw, be, bw, bset] = await Promise.all([import("./nfl/engine"), import("./nfl/world"), import("./nba/engine"), import("./nba/world"), import("./nba/world/league")]);
+  const { setPack } = await import("./nfl/world/world");
   const hoops = JSON.parse(readFileSync("public/rebuild-data/nba.v1.json", "utf8"));
   const ball = JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8"));
   bset.givePack(hoops);
+  setPack(ball);
   kits.nfl = { engine: ne.engine!, world: nw.world!, scenes: [] };
   kits.nba = { engine: be.engine!, world: bw.world!, scenes: [] };
   const names = (x: unknown, out = new Set<string>()): Set<string> => {
@@ -29,7 +31,7 @@ beforeAll(async () => {
 const look = { skin: "#8d5524", head: "a", face: {}, hair: { style: "short", color: "#111111" }, beard: { style: "none", color: "#111111" }, shape: {}, tattoos: {} };
 const fresh = (sport: CareerSport, seed: number) => {
   const k = kits[sport], pos = sport === "nba" ? "SF" : "WR";
-  return newCareer(k, sport, 0, { first: "New", last: "Man", num: "1", town: "Town", origin: k.world.origins[0]!.id, build: k.engine.tables[pos]!.starters[0]!.build, look, gear: {} }, 2026, seed);
+  return newCareer(k, sport, 0, { first: "New", last: "Man", num: "1", town: "Town", origin: k.world.origins[0]!.id, build: k.engine.tables[pos]!.starters[0]!.build, look, gear: {} }, 2026, seed, 0);
 };
 /** One thing on, the way a person who takes the first answer goes on; toward the pros. */
 function step(k: Kit, s0: CareerSave): CareerSave | null {
@@ -57,7 +59,7 @@ describe("the people who talk to him", () => {
         pros++;
         const team = k.world.now(s.world, s.player).team;
         if (team && team.ab !== "FA") expect(cast.coach, "his college coach came along").not.toBe(college);
-        expect(people.find((p) => p.role === "coach")?.note ?? "", "whose coach").not.toMatch(/undefined/);
+        if (sport === "nfl" && team && team.ab !== "FA") for (const r of ["coach", "posCoach", "gm", "owner"]) expect(people.find((p) => p.role === r)?.note, `${r} of the ${team.name}`).toContain(team.name);
       }
       s = step(k, s);
     }
@@ -105,7 +107,7 @@ describe("gear he has to earn", () => {
     const k = kits.nfl;
     let s = fresh("nfl", 5);
     delete s.gearTold;
-    s = { ...s, facts: [...s.facts, { k: "sponsor", v: "Vantor", s: 2026 }, { k: "title", v: "conf", s: 2026 }] };
+    s = { ...s, facts: [...s.facts, { k: "sponsor", v: "Vantor", s: 2026, at: 1 }, { k: "title", v: "conf", s: 2026, at: 1 }] };
     while (s.story.queue[0]) s = reply(k, s, s.story.queue[0].id, s.story.queue[0].choices?.[0]?.id);
     const go = (x: CareerSave) => { const t = k.world.now(x.world, x.player).todos[0]!; return t.kind === "game" ? simGame(k, x, t.id) : act(k, x, t.id, { ...(t.options?.[0] ? { option: t.options[0].id } : {}), score: 60 }); };
     const a = go(s), b = go(a.save);

@@ -914,11 +914,11 @@ export function peopleOf(w: NflWorld): Person[] {
   // (The veteran who takes him under his wing is the story's own, a made-up man. Careers from before still carry a real player's name here: left out.)
   const out = w.cast.filter((x) => x.role !== "mentor").map((x) => ({ ...x }));
   if (w.stage === "pro" || w.stage === "retired") {
-    // His college coaches stayed in college. (Between clubs: those of the last one.)
+    // His college coaches stayed in college, and a trade changes who he works for. (Between clubs: those of the last one.)
     const pro = w.pro?.league, t = w.stage === "pro" ? (w.pro?.t ?? -1) : -1;
     const ab = pro?.teams[t]?.ab ?? w.hist.filter((h) => h.stage === "pro").at(-1)?.ab, name = pro?.teams.find((x) => x.ab === ab)?.n ?? ab;
-    const put = (role: string, note: string) => setPerson(out, { role, name: castName(w.seed, role, `pro:${ab}`), note });
-    if (ab) put("coach", `Head coach, ${name}`), put("posCoach", `Position coach, ${name}`);
+    const put = (role: string, note: string, salt = `pro:${ab}`) => setPerson(out, { role, name: castName(w.seed, role, salt), note });
+    if (ab) put("coach", `Head coach, ${name}`), put("posCoach", `Position coach, ${name}`), put("gm", `General manager, ${name}`, ab), put("owner", `Owner, ${name}`, ab);
     else for (const r of ["coach", "posCoach"]) if (out.some((x) => x.role === r)) out.splice(out.findIndex((x) => x.role === r), 1);
     return out;
   }
