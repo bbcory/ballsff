@@ -690,8 +690,9 @@ export class ParkPhone {
         else game.stick(this.seat, o.x / 127, o.y / 127);
       }
       game.step();
+      // (At a dead ball pictures come slower, but never so slow that a few lost in a row look like a host that has gone.)
       const slow = game.n - this.woke > 30 && game.calm?.() === true;
-      if (game.n - this.picN >= (slow ? this.every * 4 : this.every) || game.urgent?.())
+      if (game.n - this.picN >= (slow ? this.every * 3 : this.every) || game.urgent?.())
         this.picDue = true;
     }
     if (this.acc > STEP) this.acc = 0;
