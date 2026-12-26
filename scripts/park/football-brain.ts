@@ -1,6 +1,6 @@
 /**
  * Park football: a modeled person against the computer's teams (src/lib/park/football/brain).
- *   bun scripts/park/football-brain.ts <teams: all | night,keys,...> <kind: good | average | masher> <games> [men]      through light.sh
+ *   bun scripts/park/football-brain.ts <teams: all | night,keys,...> <kind: good | average | masher> <games> [men] [sit: on defense the person's man never rushes and stays under the short throws]      through light.sh
  */
 import type { Kind } from "../../src/lib/rebuild/play/people";
 import { playBrain } from "../../src/lib/park/football/brain/game";
@@ -8,7 +8,7 @@ import { levelOf } from "../../src/lib/park/football/brain/mind";
 import { FOOT_RULES } from "../../src/lib/park/football/rules";
 import { FOOTBALL_TEAMS } from "../../src/lib/park/football/teams";
 
-const [which = "all", kind = "average", games = "40", men = "5"] = process.argv.slice(2);
+const [which = "all", kind = "average", games = "40", men = "5", sit = ""] = process.argv.slice(2);
 const ids = which === "all" ? [...FOOTBALL_TEAMS].sort((a, b) => levelOf(a) - levelOf(b)).map((t) => t.id) : which.split(",");
 const N = Number(games), rules = { ...FOOT_RULES, men: Number(men) as 5 | 6 | 7 };
 for (const id of ids) {
@@ -31,7 +31,7 @@ for (const id of ids) {
       if (r.kind === "sack") add(`${k}sack`);
       if (r.kind === "away") add(`${k}away`);
       if (look === "blitz") add(`${k}blitzed`);
-    });
+    }, sit === "sit");
     add("won", +won); add("secsAll", secs); add("margin", g.score[0] - g.score[1]);
   }
   const t = FOOTBALL_TEAMS.find((x) => x.id === id)!;
