@@ -29,8 +29,20 @@ export class Hoops {
 
   constructor(look: HoopLook, keep: Keep) {
     const hard = new Mass();
-    const steel = col(look.kind === "goose" ? "#e9edf5" : look.kind === "wall" ? "#8b8f9c" : "#4a5070");
-    const box = (w: number, h: number, d: number, r: number, c: THREE.Color, x: number, y: number, z: number, rx = 0) => hard.add(chunk(w, h, d, r), c, at(x, y, z, rx));
+    const steel = col(
+      look.kind === "goose" ? "#e9edf5" : look.kind === "wall" ? "#8b8f9c" : "#4a5070",
+    );
+    const box = (
+      w: number,
+      h: number,
+      d: number,
+      r: number,
+      c: THREE.Color,
+      x: number,
+      y: number,
+      z: number,
+      rx = 0,
+    ) => hard.add(chunk(w, h, d, r), c, at(x, y, z, rx));
     const PZ = -4.6;
     if (look.kind === "street") {
       box(2.4, 0.5, 2.4, 0.15, col("#7d7f8e"), 0, 0.25, PZ);
@@ -56,16 +68,42 @@ export class Hoops {
       for (const s of [-1, 1]) {
         box(0.3, 0.3, len, 0.08, steel, s * 1.6, 12.3, W + len / 2);
         box(0.3, 0.3, len, 0.08, steel, s * 1.6, 9.5, W + len / 2);
-        box(0.26, 0.26, Math.hypot(len, 6), 0.07, steel, s * 1.6, 15.3, W + len / 2, Math.atan2(6, len));
+        box(
+          0.26,
+          0.26,
+          Math.hypot(len, 6),
+          0.07,
+          steel,
+          s * 1.6,
+          15.3,
+          W + len / 2,
+          Math.atan2(6, len),
+        );
       }
       box(3.5, 0.3, 0.3, 0.08, steel, 0, 12.3, CT.boardY - 0.3);
       box(3.5, 0.3, 0.3, 0.08, steel, 0, 9.5, CT.boardY - 0.3);
     }
     // The board itself: a thick plate with rounded corners.
-    const plate = look.kind === "goose" ? col("#dfe9f2") : look.kind === "wall" ? col("#efe6d2") : col("#c9cede");
-    hard.add(chunk(6.3, 3.8, 0.24, 0.36), (_p, n, out) => out.copy(n.z > 0.5 ? plate : mixed(plate, steel, 0.7)), at(0, 10.9, CT.boardY - 0.13));
+    const plate =
+      look.kind === "goose"
+        ? col("#dfe9f2")
+        : look.kind === "wall"
+          ? col("#efe6d2")
+          : col("#c9cede");
+    hard.add(
+      chunk(6.3, 3.8, 0.24, 0.36),
+      (_p, n, out) => out.copy(n.z > 0.5 ? plate : mixed(plate, steel, 0.7)),
+      at(0, 10.9, CT.boardY - 0.13),
+    );
     const hardG = keep(hard.build());
-    const hardM = keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: look.kind === "goose" ? 0.35 : 0.55, metalness: look.kind === "wall" ? 0.1 : 0.35, envMapIntensity: 0.8 }));
+    const hardM = keep(
+      new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: look.kind === "goose" ? 0.35 : 0.55,
+        metalness: look.kind === "wall" ? 0.1 : 0.35,
+        envMapIntensity: 0.8,
+      }),
+    );
 
     // What is painted on it.
     const [cv, c] = canvas(504, 304);
@@ -98,12 +136,28 @@ export class Hoops {
     const faceT = keep(new THREE.CanvasTexture(cv));
     faceT.colorSpace = THREE.SRGBColorSpace;
     faceT.anisotropy = 4;
-    const faceM = keep(new THREE.MeshStandardMaterial({ map: faceT, roughness: 0.5, metalness: 0.1, envMapIntensity: 0.6 }));
+    const faceM = keep(
+      new THREE.MeshStandardMaterial({
+        map: faceT,
+        roughness: 0.5,
+        metalness: 0.1,
+        envMapIntensity: 0.6,
+      }),
+    );
     const faceG = keep(new THREE.PlaneGeometry(6.06, 3.56));
 
     const ringG = keep(new THREE.TorusGeometry(CT.rimR + 0.05, 0.085, 8, 32).rotateX(Math.PI / 2));
     const neckG = keep(chunk(0.62, 0.34, 0.8, 0.1));
-    const ringM = keep(new THREE.MeshStandardMaterial({ color: 0xff6a1c, emissive: 0xff3c00, emissiveIntensity: 0.3, roughness: 0.32, metalness: 0.55, envMapIntensity: 1.6 }));
+    const ringM = keep(
+      new THREE.MeshStandardMaterial({
+        color: 0xff6a1c,
+        emissive: 0xff3c00,
+        emissiveIntensity: 0.3,
+        roughness: 0.32,
+        metalness: 0.55,
+        envMapIntensity: 1.6,
+      }),
+    );
     const netG = keep(new THREE.CylinderGeometry(1, 1, 1, 24, 10, true));
     const netT = keep(new THREE.CanvasTexture(look.net === "chain" ? chains() : cords()));
     netT.colorSpace = THREE.SRGBColorSpace;
@@ -207,7 +261,13 @@ function cords(): HTMLCanvasElement {
   return cv;
 }
 
-function netMat(map: THREE.Texture, t: THREE.IUniform, w: THREE.IUniform, k: THREE.IUniform, look: HoopLook) {
+function netMat(
+  map: THREE.Texture,
+  t: THREE.IUniform,
+  w: THREE.IUniform,
+  k: THREE.IUniform,
+  look: HoopLook,
+) {
   const chain = look.net === "chain";
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide,

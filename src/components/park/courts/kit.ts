@@ -95,7 +95,16 @@ export class Baker {
     };
   }
   /** The same, for one point (for quads, which take a color each end). */
-  at(base: THREE.Color, x: number, y: number, z: number, nx: number, ny: number, nz: number, k = 1) {
+  at(
+    base: THREE.Color,
+    x: number,
+    y: number,
+    z: number,
+    nx: number,
+    ny: number,
+    nz: number,
+    k = 1,
+  ) {
     const out = new THREE.Color();
     this.lit(base, k)(_p.set(x, y, z), _n.set(nx, ny, nz), out);
     return out;
@@ -124,7 +133,11 @@ export function chunk(w: number, h: number, d: number, bevel = 0.12): THREE.Buff
   s.lineTo(-x + b, y);
   s.lineTo(-x, y - b);
   s.lineTo(-x, -y + b);
-  return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 1 }).translate(0, 0, -d / 2);
+  return new THREE.ExtrudeGeometry(s, {
+    depth: d,
+    bevelEnabled: false,
+    curveSegments: 1,
+  }).translate(0, 0, -d / 2);
 }
 
 /** A flat picture standing in the world: corners a (bottom left), b (bottom right), then up `h`. `uv` = its part of the sheet. */
@@ -154,7 +167,15 @@ export class Sheet {
     return this;
   }
   /** Lying down: a rectangle on the ground (x0..x1, z0..z1) at height y. */
-  flat(x0: number, z0: number, x1: number, z1: number, y: number, uv: [number, number, number, number], c: THREE.Color) {
+  flat(
+    x0: number,
+    z0: number,
+    x1: number,
+    z1: number,
+    y: number,
+    uv: [number, number, number, number],
+    c: THREE.Color,
+  ) {
     return this.put([x0, y, z1], [x1, y, z1], 0, uv, c, c, [0, 0, z0 - z1]);
   }
   build(): THREE.BufferGeometry {
@@ -169,26 +190,72 @@ export class Sheet {
 export { People, type Person, type PeopleLight } from "./people";
 
 /** Everyday clothes, so no two neighbors match. `team` = a color some of them wear. */
-export function dress(rnd: () => number, team: THREE.Color, share: number, dim = 1): [THREE.Color, THREE.Color] {
-  const TOPS = ["#e9e6f2", "#2f3350", "#b23a48", "#e0a03a", "#3f7f6a", "#5a4fa8", "#d9d2c2", "#27262e", "#c96a3a", "#4a7be0"];
+export function dress(
+  rnd: () => number,
+  team: THREE.Color,
+  share: number,
+  dim = 1,
+): [THREE.Color, THREE.Color] {
+  const TOPS = [
+    "#e9e6f2",
+    "#2f3350",
+    "#b23a48",
+    "#e0a03a",
+    "#3f7f6a",
+    "#5a4fa8",
+    "#d9d2c2",
+    "#27262e",
+    "#c96a3a",
+    "#4a7be0",
+  ];
   const LEGS = ["#2a2c45", "#3c4466", "#1f1e2a", "#5a5f7a", "#3b3b3b", "#6a5a4a"];
-  const top = rnd() < share ? team.clone().multiplyScalar(0.55 + rnd() * 0.3) : new THREE.Color(TOPS[Math.floor(rnd() * TOPS.length)]!);
-  return [top.multiplyScalar(dim), new THREE.Color(LEGS[Math.floor(rnd() * LEGS.length)]!).multiplyScalar(dim)];
+  const top =
+    rnd() < share
+      ? team.clone().multiplyScalar(0.55 + rnd() * 0.3)
+      : new THREE.Color(TOPS[Math.floor(rnd() * TOPS.length)]!);
+  return [
+    top.multiplyScalar(dim),
+    new THREE.Color(LEGS[Math.floor(rnd() * LEGS.length)]!).multiplyScalar(dim),
+  ];
 }
 
 // ── light in the air ────────────────────────────────────────────────────────
 
 /** Cones of lit haze from lamps down to the floor: one draw, no texture. `k` = how thick the air is. */
-export function cones(list: { from: [number, number, number]; to: [number, number, number]; r0: number; r1: number; c: THREE.Color }[], keep: Keep, t: { value: number }, k = 0.22) {
+export function cones(
+  list: {
+    from: [number, number, number];
+    to: [number, number, number];
+    r0: number;
+    r1: number;
+    c: THREE.Color;
+  }[],
+  keep: Keep,
+  t: { value: number },
+  k = 0.22,
+) {
   const cone = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true).translate(0, 0.5, 0);
   const g = keep(new THREE.InstancedBufferGeometry());
   g.setIndex(cone.getIndex());
   g.setAttribute("position", cone.getAttribute("position"));
-  const f = (pick: (l: (typeof list)[number]) => number[], n: number) => new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap(pick)), n);
-  g.setAttribute("aFrom", f((l) => l.from, 3));
-  g.setAttribute("aTo", f((l) => l.to, 3));
-  g.setAttribute("aR", f((l) => [l.r0, l.r1], 2));
-  g.setAttribute("aC", f((l) => l.c.toArray(), 3));
+  const f = (pick: (l: (typeof list)[number]) => number[], n: number) =>
+    new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap(pick)), n);
+  g.setAttribute(
+    "aFrom",
+    f((l) => l.from, 3),
+  );
+  g.setAttribute(
+    "aTo",
+    f((l) => l.to, 3),
+  );
+  g.setAttribute(
+    "aR",
+    f((l) => [l.r0, l.r1], 2),
+  );
+  g.setAttribute(
+    "aC",
+    f((l) => l.c.toArray(), 3),
+  );
   g.instanceCount = list.length;
   const m = keep(
     new THREE.ShaderMaterial({
@@ -228,7 +295,18 @@ export function cones(list: { from: [number, number, number]; to: [number, numbe
  * Soft dots of light, one draw: lamps' halos (kind 0, steady), steam or dust (kind 1, rising from where it starts and
  * thinning out, `rise` feet), and specks that wink (kind 2). Each: x, y, z, size in feet, kind, color.
  */
-export function dots(list: { at: [number, number, number]; size: number; kind: 0 | 1 | 2; c: THREE.Color; rise?: number }[], keep: Keep, t: { value: number }, add = true) {
+export function dots(
+  list: {
+    at: [number, number, number];
+    size: number;
+    kind: 0 | 1 | 2;
+    c: THREE.Color;
+    rise?: number;
+  }[],
+  keep: Keep,
+  t: { value: number },
+  add = true,
+) {
   const n = list.length;
   const pos = new Float32Array(n * 3);
   const info = new Float32Array(n * 4);
@@ -283,12 +361,24 @@ export function dots(list: { at: [number, number, number]; size: number; kind: 0
   o.frustumCulled = false;
   o.renderOrder = 5;
   const size = new THREE.Vector2();
-  o.onBeforeRender = (r) => void ((m.uniforms["h"] as THREE.IUniform).value = r.getDrawingBufferSize(size).y * 0.5);
+  o.onBeforeRender = (r) =>
+    void ((m.uniforms["h"] as THREE.IUniform).value = r.getDrawingBufferSize(size).y * 0.5);
   return o;
 }
 
 /** The sky: three colors from the ground up, a sun or moon with its glow, and (at night) a few stars. One draw. */
-export function sky(o: { low: THREE.Color; mid: THREE.Color; high: THREE.Color; orb: [number, number, number]; orbC: THREE.Color; orbSize: number; stars: number }, keep: Keep) {
+export function sky(
+  o: {
+    low: THREE.Color;
+    mid: THREE.Color;
+    high: THREE.Color;
+    orb: [number, number, number];
+    orbC: THREE.Color;
+    orbSize: number;
+    stars: number;
+  },
+  keep: Keep,
+) {
   const g = keep(new THREE.SphereGeometry(900, 24, 12));
   const m = keep(
     new THREE.ShaderMaterial({
@@ -333,7 +423,14 @@ export function sky(o: { low: THREE.Color; mid: THREE.Color; high: THREE.Color; 
  * The last pass (the same inputs as the arena's): strong clean color, whites roll off, and each place its own grade.
  * `cool` goes into the shade, `warm` into the light, the corners go toward `edge`.
  */
-export const finish = (o: { cool: string; warm: string; edge: string; edgeK: number; sat: number; punch: number }) => `varying vec2 vUv; uniform sampler2D t; uniform sampler2D a; uniform sampler2D b; uniform sampler2D c; uniform float k; uniform float e; uniform float n;
+export const finish = (o: {
+  cool: string;
+  warm: string;
+  edge: string;
+  edgeK: number;
+  sat: number;
+  punch: number;
+}) => `varying vec2 vUv; uniform sampler2D t; uniform sampler2D a; uniform sampler2D b; uniform sampler2D c; uniform float k; uniform float e; uniform float n;
 void main() {
   vec3 v = texture2D(t, vUv).rgb;
   v += (texture2D(a, vUv).rgb * 0.4 + texture2D(b, vUv).rgb * 0.42 + texture2D(c, vUv).rgb * 0.5) * k;
@@ -369,7 +466,13 @@ export function softDot(keep: Keep): THREE.CanvasTexture {
 
 /** A vertex-painted mesh out of a Mass. */
 export function solid(m: Mass, keep: Keep, o: { glow?: number; side?: THREE.Side } = {}) {
-  const mat = keep(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: o.side ?? THREE.DoubleSide }));
+  const mat = keep(
+    new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      fog: false,
+      side: o.side ?? THREE.DoubleSide,
+    }),
+  );
   if (o.glow) mat.color.setScalar(o.glow);
   const mesh = new THREE.Mesh(keep(m.build()), mat);
   mesh.frustumCulled = false;

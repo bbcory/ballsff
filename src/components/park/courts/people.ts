@@ -58,12 +58,52 @@ interface Pose {
   phone?: boolean;
 }
 const POSES: Record<string, Pose> = {
-  fence: { drop: 0, knee: [0.42, 1.62, 0.1], foot: [0.46, 0.2, 0], lean: 0.25, right: { elbow: [1.05, 4.5, 0.85], hand: [0.8, 5.45, 1.3], raise: 0.25 }, left: { elbow: [1.1, 4.1, 0.8], hand: [0.7, 4.9, 1.32], raise: 0.3 } },
-  fold: { drop: 0, knee: [0.46, 1.62, 0.04], foot: [0.56, 0.2, 0.05], lean: -0.08, right: { elbow: [1.05, 3.7, 0.3], hand: [-0.3, 3.95, 0.72], raise: 1 }, left: { elbow: [1.05, 3.65, 0.3], hand: [-0.42, 3.72, 0.66], raise: 1 } },
-  film: { drop: 0, knee: [0.42, 1.62, 0.05], foot: [0.5, 0.2, 0], lean: 0.05, right: { elbow: [1.0, 4.35, 0.7], hand: [0.5, 5.3, 1.0], raise: 0.2 }, left: { elbow: [1.1, 3.75, -0.05], hand: [0.95, 2.95, 0.25], raise: 1 }, phone: true },
-  pocket: { drop: 0, knee: [0.44, 1.62, 0.05], foot: [0.54, 0.2, 0.02], lean: 0, right: { elbow: [1.12, 3.72, -0.12], hand: [0.72, 3.25, 0.5], raise: 1 } },
-  sitA: { drop: 1.52, knee: [0.5, 3.05, 1.42], foot: [0.52, 1.72, 1.5], lean: 0.75, right: { elbow: [0.95, 4.0, 0.95], hand: [0.3, 3.55, 1.5], raise: 0.9 } },
-  sitB: { drop: 1.52, knee: [0.62, 3.05, 1.4], foot: [0.74, 1.72, 1.62], lean: -0.2, right: { elbow: [1.08, 3.72, 0.34], hand: [0.62, 3.3, 1.08], raise: 1 } },
+  fence: {
+    drop: 0,
+    knee: [0.42, 1.62, 0.1],
+    foot: [0.46, 0.2, 0],
+    lean: 0.25,
+    right: { elbow: [1.05, 4.5, 0.85], hand: [0.8, 5.45, 1.3], raise: 0.25 },
+    left: { elbow: [1.1, 4.1, 0.8], hand: [0.7, 4.9, 1.32], raise: 0.3 },
+  },
+  fold: {
+    drop: 0,
+    knee: [0.46, 1.62, 0.04],
+    foot: [0.56, 0.2, 0.05],
+    lean: -0.08,
+    right: { elbow: [1.05, 3.7, 0.3], hand: [-0.3, 3.95, 0.72], raise: 1 },
+    left: { elbow: [1.05, 3.65, 0.3], hand: [-0.42, 3.72, 0.66], raise: 1 },
+  },
+  film: {
+    drop: 0,
+    knee: [0.42, 1.62, 0.05],
+    foot: [0.5, 0.2, 0],
+    lean: 0.05,
+    right: { elbow: [1.0, 4.35, 0.7], hand: [0.5, 5.3, 1.0], raise: 0.2 },
+    left: { elbow: [1.1, 3.75, -0.05], hand: [0.95, 2.95, 0.25], raise: 1 },
+    phone: true,
+  },
+  pocket: {
+    drop: 0,
+    knee: [0.44, 1.62, 0.05],
+    foot: [0.54, 0.2, 0.02],
+    lean: 0,
+    right: { elbow: [1.12, 3.72, -0.12], hand: [0.72, 3.25, 0.5], raise: 1 },
+  },
+  sitA: {
+    drop: 1.52,
+    knee: [0.5, 3.05, 1.42],
+    foot: [0.52, 1.72, 1.5],
+    lean: 0.75,
+    right: { elbow: [0.95, 4.0, 0.95], hand: [0.3, 3.55, 1.5], raise: 0.9 },
+  },
+  sitB: {
+    drop: 1.52,
+    knee: [0.62, 3.05, 1.4],
+    foot: [0.74, 1.72, 1.62],
+    lean: -0.2,
+    right: { elbow: [1.08, 3.72, 0.34], hand: [0.62, 3.3, 1.08], raise: 1 },
+  },
 };
 type Head = "hood" | "cap" | "short" | "big" | "beanie" | "back";
 
@@ -89,7 +129,16 @@ function figure(pose: Pose, head: Head, fine: boolean): THREE.BufferGeometry {
   const up = new THREE.Vector3(0, 1, 0);
   const q = new THREE.Quaternion();
   /** A fat tapered limb from a to b, with a ball at the far end so joints are round. */
-  const limb = (a: V3, b: V3, r0: number, r1: number, p: number, side = 0, raise = 0, joint = fine) => {
+  const limb = (
+    a: V3,
+    b: V3,
+    r0: number,
+    r1: number,
+    p: number,
+    side = 0,
+    raise = 0,
+    joint = fine,
+  ) => {
     const A = new THREE.Vector3(...a);
     const B = new THREE.Vector3(...b);
     const d = B.clone().sub(A);
@@ -99,7 +148,13 @@ function figure(pose: Pose, head: Head, fine: boolean): THREE.BufferGeometry {
     put(g, p, side, raise);
     if (joint) put(new THREE.SphereGeometry(r1, seg, fine ? 6 : 3).translate(...b), p, side, raise);
   };
-  const ball = (r: number, at: V3, p: number, s: V3 = [1, 1, 1], side = 0, raise = 0) => put(new THREE.SphereGeometry(r, seg, fine ? 8 : 4).scale(...s).translate(...at), p, side, raise);
+  const ball = (r: number, at: V3, p: number, s: V3 = [1, 1, 1], side = 0, raise = 0) =>
+    put(
+      new THREE.SphereGeometry(r, seg, fine ? 8 : 4).scale(...s).translate(...at),
+      p,
+      side,
+      raise,
+    );
   const D = pose.drop;
   const hipY = 3.05 - D;
   const sh = 4.72 - D;
@@ -112,12 +167,31 @@ function figure(pose: Pose, head: Head, fine: boolean): THREE.BufferGeometry {
     const foot: V3 = [s * pose.foot[0], pose.foot[1] + (D ? -D : 0) + (D ? 0 : 0), pose.foot[2]];
     limb(hip, knee, 0.4, 0.31, 3);
     limb(knee, [foot[0], foot[1] + 0.22, foot[2]], 0.3, 0.24, 3, 0, 0, false);
-    put(new THREE.SphereGeometry(0.36, seg, fine ? 5 : 3).scale(0.95, 0.62, 1.7).translate(foot[0], foot[1] + 0.02, foot[2] + 0.22), 4);
+    put(
+      new THREE.SphereGeometry(0.36, seg, fine ? 5 : 3)
+        .scale(0.95, 0.62, 1.7)
+        .translate(foot[0], foot[1] + 0.02, foot[2] + 0.22),
+      4,
+    );
   }
   // The body: hips, a waist, a chest wider than both, shoulders with some round to them.
   const V = (x: number, y: number) => new THREE.Vector2(x, y);
   const hood = head === "hood";
-  const body = new THREE.LatheGeometry(fine ? [V(0.05, -0.12), V(0.6, -0.05), V(0.66, 0.35), V(hood ? 0.7 : 0.6, 0.8), V(0.84, 1.45), V(0.8, 1.72), V(0.42, 1.92), V(0.24, 2.0)] : [V(0.05, -0.1), V(0.64, 0), V(0.62, 0.8), V(0.84, 1.5), V(0.3, 2.0)], seg).scale(1.14, 1, 0.74);
+  const body = new THREE.LatheGeometry(
+    fine
+      ? [
+          V(0.05, -0.12),
+          V(0.6, -0.05),
+          V(0.66, 0.35),
+          V(hood ? 0.7 : 0.6, 0.8),
+          V(0.84, 1.45),
+          V(0.8, 1.72),
+          V(0.42, 1.92),
+          V(0.24, 2.0),
+        ]
+      : [V(0.05, -0.1), V(0.64, 0), V(0.62, 0.8), V(0.84, 1.5), V(0.3, 2.0)],
+    seg,
+  ).scale(1.14, 1, 0.74);
   // (Leaning: the top of it goes forward.)
   const bp = body.getAttribute("position");
   for (let i = 0; i < bp.count; i++) bp.setZ(i, bp.getZ(i) + (bp.getY(i) / 2) * L);
@@ -125,7 +199,12 @@ function figure(pose: Pose, head: Head, fine: boolean): THREE.BufferGeometry {
   for (const s of [-1, 1]) ball(0.36, [s * 0.9, sh, L * 0.82], 0, [1, 0.9, 0.95]);
   if (hood && fine) {
     // The pocket across the front, and the hood lying on the shoulders.
-    put(new THREE.SphereGeometry(0.5, seg, 4).scale(1.15, 0.5, 0.42).translate(0, hipY + 0.62, 0.42 + L * 0.3), 0);
+    put(
+      new THREE.SphereGeometry(0.5, seg, 4)
+        .scale(1.15, 0.5, 0.42)
+        .translate(0, hipY + 0.62, 0.42 + L * 0.3),
+      0,
+    );
     ball(0.5, [0, sh + 0.18, L - 0.34], 0, [1.25, 0.7, 0.9]);
   } else if (fine && head !== "back") {
     // A tee showing under an open top.
@@ -143,8 +222,18 @@ function figure(pose: Pose, head: Head, fine: boolean): THREE.BufferGeometry {
     ball(0.25, H, 1, [1, 1, 1.1], s, a.raise);
     if (pose.phone && s > 0) {
       // The phone, its back to the court and its light on.
-      put(new THREE.BoxGeometry(0.4, 0.74, 0.1).translate(H[0] - 0.05, H[1] + 0.34, H[2] + 0.18), 5, s, a.raise);
-      put(new THREE.CircleGeometry(0.1, 6).translate(H[0] + 0.03, H[1] + 0.56, H[2] + 0.24), 6, s, a.raise);
+      put(
+        new THREE.BoxGeometry(0.4, 0.74, 0.1).translate(H[0] - 0.05, H[1] + 0.34, H[2] + 0.18),
+        5,
+        s,
+        a.raise,
+      );
+      put(
+        new THREE.CircleGeometry(0.1, 6).translate(H[0] + 0.03, H[1] + 0.56, H[2] + 0.24),
+        6,
+        s,
+        a.raise,
+      );
     }
   }
   // Neck and head: big, a little forward, with ears, a nose and a brow.
@@ -155,21 +244,57 @@ function figure(pose: Pose, head: Head, fine: boolean): THREE.BufferGeometry {
   if (fine) {
     for (const s of [-1, 1]) {
       ball(0.14, [s * 0.58, hy - 0.04, hz - 0.02], 1, [0.5, 1, 0.8]);
-      put(new THREE.CircleGeometry(0.085, 8).scale(1, 1.3, 1).translate(s * 0.23, hy + 0.02, hz + 0.585), 5);
-      put(new THREE.BoxGeometry(0.24, 0.06, 0.06).rotateZ(s * 0.12).translate(s * 0.24, hy + 0.23, hz + 0.57), 5);
+      put(
+        new THREE.CircleGeometry(0.085, 8)
+          .scale(1, 1.3, 1)
+          .translate(s * 0.23, hy + 0.02, hz + 0.585),
+        5,
+      );
+      put(
+        new THREE.BoxGeometry(0.24, 0.06, 0.06)
+          .rotateZ(s * 0.12)
+          .translate(s * 0.24, hy + 0.23, hz + 0.57),
+        5,
+      );
     }
     ball(0.1, [0, hy - 0.1, hz + 0.6], 1, [0.9, 0.8, 1]);
     put(new THREE.BoxGeometry(0.2, 0.04, 0.05).translate(0, hy - 0.31, hz + 0.55), 5);
   }
-  const dome = (r: number, part0: number, squash = 1, tilt = -0.25, cut = 0.5) => put(new THREE.SphereGeometry(r, seg, fine ? 4 : 3, 0, TAU, 0, Math.PI * cut).scale(1, squash, 1).rotateX(tilt).translate(0, hy + 0.05, hz - 0.02), part0);
+  const dome = (r: number, part0: number, squash = 1, tilt = -0.25, cut = 0.5) =>
+    put(
+      new THREE.SphereGeometry(r, seg, fine ? 4 : 3, 0, TAU, 0, Math.PI * cut)
+        .scale(1, squash, 1)
+        .rotateX(tilt)
+        .translate(0, hy + 0.05, hz - 0.02),
+      part0,
+    );
   if (head === "hood") {
     // Up over the head, the face looking out of it.
     ball(0.8, [0, hy + 0.1, hz - 0.25], 0, [1, 1.06, 1]);
-    put(new THREE.TorusGeometry(0.62, 0.15, fine ? 6 : 4, fine ? 14 : 7).scale(1, 1.08, 1).translate(0, hy + 0.03, hz + 0.26), 0);
+    put(
+      new THREE.TorusGeometry(0.62, 0.15, fine ? 6 : 4, fine ? 14 : 7)
+        .scale(1, 1.08, 1)
+        .translate(0, hy + 0.03, hz + 0.26),
+      0,
+    );
   } else if (head === "cap" || head === "back") {
     dome(0.66, 7, 0.95, -0.12);
-    const bill = new THREE.CylinderGeometry(0.52, 0.52, 0.07, fine ? 8 : 5, 1, false, -Math.PI / 2, Math.PI).scale(1, 1, 1.25);
-    put(head === "back" ? bill.rotateY(Math.PI).translate(0, hy + 0.2, hz - 0.5) : bill.rotateX(0.12).translate(0, hy + 0.22, hz + 0.46), 7);
+    const bill = new THREE.CylinderGeometry(
+      0.52,
+      0.52,
+      0.07,
+      fine ? 8 : 5,
+      1,
+      false,
+      -Math.PI / 2,
+      Math.PI,
+    ).scale(1, 1, 1.25);
+    put(
+      head === "back"
+        ? bill.rotateY(Math.PI).translate(0, hy + 0.2, hz - 0.5)
+        : bill.rotateX(0.12).translate(0, hy + 0.22, hz + 0.46),
+      7,
+    );
     dome(0.64, 2, 0.8, -1.0, 0.36);
   } else if (head === "short") dome(0.67, 2, 1.02, -0.3, 0.52);
   else if (head === "big") {
@@ -177,7 +302,12 @@ function figure(pose: Pose, head: Head, fine: boolean): THREE.BufferGeometry {
   } else {
     // A beanie with a fat fold and a bobble.
     dome(0.68, 7, 1.25, -0.2, 0.5);
-    put(new THREE.TorusGeometry(0.66, 0.13, 5, fine ? 10 : 6).rotateX(Math.PI / 2 - 0.2).translate(0, hy + 0.12, hz - 0.03), 7);
+    put(
+      new THREE.TorusGeometry(0.66, 0.13, 5, fine ? 10 : 6)
+        .rotateX(Math.PI / 2 - 0.2)
+        .translate(0, hy + 0.12, hz - 0.03),
+      7,
+    );
     if (fine) ball(0.17, [0, hy + 0.95, hz - 0.2], 7);
   }
   const g = new THREE.BufferGeometry();
@@ -214,7 +344,9 @@ export class People {
     const hands: Person[][] = CASTS.map(() => []);
     for (const p of all) {
       const far = p.far || plain;
-      const fit = CASTS.map((c, i) => [c, i] as const).filter(([c]) => (p.pose === 1 ? c.for === 1 : far ? !c.fine : c.for === p.pose));
+      const fit = CASTS.map((c, i) => [c, i] as const).filter(([c]) =>
+        p.pose === 1 ? c.for === 1 : far ? !c.fine : c.for === p.pose,
+      );
       hands[fit[Math.floor(rnd() * fit.length)]![1]]!.push(p);
     }
     hands.forEach((h, ci) => {
@@ -240,7 +372,14 @@ export class People {
       h.forEach((f, i) => {
         // Tall and slight, short and broad, and everything between.
         const wide = f.size * (0.86 + rnd() * 0.36);
-        im.setMatrixAt(i, m4.compose(new THREE.Vector3(f.x, f.y, f.z), q.setFromAxisAngle(up, f.turn), new THREE.Vector3(wide, f.size, wide * (0.92 + rnd() * 0.16))));
+        im.setMatrixAt(
+          i,
+          m4.compose(
+            new THREE.Vector3(f.x, f.y, f.z),
+            q.setFromAxisAngle(up, f.turn),
+            new THREE.Vector3(wide, f.size, wide * (0.92 + rnd() * 0.16)),
+          ),
+        );
         f.shirt.toArray(shirt, i * 3);
         f.legs.toArray(legs, i * 3);
         col.set(SKINS[Math.floor(rnd() * SKINS.length)]!).toArray(skin, i * 3);
@@ -261,7 +400,16 @@ export class People {
 
   private mat(l: PeopleLight) {
     return new THREE.ShaderMaterial({
-      uniforms: { ...this.u, key: { value: l.key }, keyC: { value: l.keyC }, reach: { value: l.reach }, shade: { value: l.shade }, rim: { value: l.rim }, haze: { value: l.haze }, thick: { value: l.thick } },
+      uniforms: {
+        ...this.u,
+        key: { value: l.key },
+        keyC: { value: l.keyC },
+        reach: { value: l.reach },
+        shade: { value: l.shade },
+        rim: { value: l.rim },
+        haze: { value: l.haze },
+        thick: { value: l.thick },
+      },
       vertexShader: `
       uniform float t; uniform float loud; uniform float hush; uniform float climb; uniform vec4 key; uniform float reach;
       attribute float aPart; attribute vec2 aArm; attribute vec3 aSkin; attribute vec3 aHair; attribute vec3 aShirt; attribute vec3 aLegs; attribute vec4 aMood;
