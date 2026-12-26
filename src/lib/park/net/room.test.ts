@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GYM_ROOM, gymNext, gymSetup, runIn, runOut } from "./gym";
+import { GYM_ROOM, gymFromRoom, gymNext, runOut } from "./gym";
 import { makeRng } from "@/lib/games/rng";
 import { PretendLine } from "./line";
 import { cleanCode, newCode, ParkRoom, ROOM, roomChannel, shownNames } from "./room";
@@ -560,7 +560,7 @@ describe("the room after a game", () => {
 });
 
 describe("friends in the Old Gym, in the room", () => {
-  it("the room carries which game of the run it is; winner stays, and a new maker carries the run on", () => {
+  it("the room carries the run; winner stays, a new maker carries it on from what his own phone holds, and nobody changes man", () => {
     const t = table(75, 0.1);
     const a = t.open(0, "Cory", true);
     t.run(2);
@@ -572,39 +572,38 @@ describe("friends in the Old Gym, in the room", () => {
     b.ready(true);
     c.ready(true);
     t.run(3);
-    const first = gymNext(undefined, false, 9);
-    a.start(9, false, runOut(first));
+    const ids = a.state().members.map((m) => m.id);
+    a.start(9, false, runOut(gymNext(a.state().last, false, ids, 9)));
     t.run(20);
-    for (const r of [a, b, c]) {
-      expect(r.state().go?.foe).toBe(GYM_ROOM);
-      expect(r.state().go?.run).toEqual(runOut(first));
-    }
     // Every phone builds the same ten men from what the room said, with three people in the five.
-    const sides = [a, b, c].map((r) => {
-      const g = r.state().go!;
-      return gymSetup(g.seed, runIn(g.run, g.seed), g.ids.length);
-    });
+    const sides = [a, b, c].map((r) => gymFromRoom(r.state().go!));
     expect(new Set(sides.map((x) => JSON.stringify([x.squad, x.gym, x.seats]))).size).toBe(1);
     expect(sides[0]!.seats.length).toBe(3);
-    // They won. The maker leaves from the card; the next person is the maker and starts the next game of the same run.
+    const man = (r: ParkRoom, id: string, s = gymFromRoom(r.state().go!)) =>
+      s.squad[s.seats[r.state().go!.ids.indexOf(id)]!]!.id;
+    const [samWas, joWas] = [man(b, ids[1]!), man(c, ids[2]!)];
+    // They won. The maker leaves from the card; the next person is the maker.
     for (const r of [a, b, c]) r.again();
     t.run(4);
     t.close(0);
     t.run(5);
     expect(b.state().leader).toBe(true);
+    // His own phone still holds the game just played, though the room is open again.
+    expect(b.state().go).toBeNull();
+    expect(b.state().last?.seed).toBe(9);
     c.ready(true);
     t.run(3);
-    const second = gymNext(runOut(first), true, 10);
-    expect(second.wins).toBe(1);
-    expect(second.side).toBe(first.side);
-    b.start(10, false, runOut(second));
+    const now = b.state().members.map((m) => m.id);
+    const next = gymNext(b.state().last, true, now, 10);
+    expect(next.run.wins).toBe(1);
+    b.start(10, false, runOut(next));
     t.run(20);
-    expect(c.state().go?.run).toEqual(runOut(second));
-    const next = gymSetup(10, runIn(c.state().go!.run, 10), c.state().go!.ids.length);
-    // The same five stay on (two people now, the computer the rest), against another five.
-    expect(next.squad.map((p) => p.id)).toEqual(sides[0]!.squad.map((p) => p.id));
-    expect(next.seats.length).toBe(2);
-    expect(next.gym!.them.map((p) => p.id)).not.toEqual(sides[0]!.gym!.them.map((p) => p.id));
+    const again = [b, c].map((r) => gymFromRoom(r.state().go!));
+    expect(new Set(again.map((x) => JSON.stringify([x.squad, x.gym, x.seats]))).size).toBe(1);
+    // The same five stay on (two people now, the computer the rest) against another five, and Sam and Jo are who they were.
+    expect(again[0]!.squad.map((p) => p.id)).toEqual(sides[0]!.squad.map((p) => p.id));
+    expect(again[0]!.gym!.them.map((p) => p.id)).not.toEqual(sides[0]!.gym!.them.map((p) => p.id));
+    expect([man(b, ids[1]!), man(c, ids[2]!)]).toEqual([samWas, joWas]);
   });
 
   it("a run that isn't a few whole numbers is not carried", () => {
@@ -614,8 +613,12 @@ describe("friends in the Old Gym, in the room", () => {
     const b = t.open(1, "Sam", false);
     t.run(3);
     a.start(4, false, [1.5, Number.NaN]);
+    expect(a.state().go?.run).toBeUndefined();
+    a.again();
+    t.run(3);
+    a.start(5, false, [0, 3, -1, 0, 1, 3]);
     t.run(6);
-    expect(b.state().go?.seed).toBe(4);
+    expect(b.state().go?.seed).toBe(5);
     expect(b.state().go?.run).toBeUndefined();
   });
 });

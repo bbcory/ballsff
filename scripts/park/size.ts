@@ -1,7 +1,6 @@
 /** Park online: how big the picture sent is, six men against ten (the Old Gym). `bun scripts/park/size.ts` */
-import { gymRun } from "@/lib/park/game/squad";
 import { PARK_TEAMS } from "@/lib/park/game/teams";
-import { gymSetup } from "@/lib/park/net/gym";
+import { gymNext, gymSetup } from "@/lib/park/net/gym";
 import { SquadGame } from "@/lib/park/net/park-kit";
 
 const sizes = (g: SquadGame) => {
@@ -19,5 +18,5 @@ const six = sizes(
     null,
   ),
 );
-const ten = sizes(new SquadGame(gymSetup(5, gymRun(5), 3), null));
+const ten = sizes(new SquadGame(gymSetup(5, gymNext(null, false, ["a", "b", "c"], 5)), null));
 console.log("six men:", six, "ten men:", ten);

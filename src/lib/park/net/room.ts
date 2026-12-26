@@ -47,10 +47,10 @@ export interface Member {
   side?: 0 | 1;
 }
 /** What everybody plays, as the leader said it. The same on every phone, so every phone builds the same game. */
-/** A run as the room carries it: one to six whole numbers, or nothing. */
+/** A run as the room carries it: one to six whole numbers from 0 up, or nothing. */
 function cleanRun(v: unknown): number[] | null {
   if (!Array.isArray(v) || v.length < 1 || v.length > 6) return null;
-  return v.every((n) => typeof n === "number" && Number.isInteger(n) && Math.abs(n) < 2 ** 31)
+  return v.every((n) => typeof n === "number" && Number.isInteger(n) && n >= 0 && n < 2 ** 31)
     ? (v as number[])
     : null;
 }
@@ -83,6 +83,8 @@ export interface RoomState {
   /** People on both teams: up to three a side, in place of one squad against the computer. */
   versus: boolean;
   go: Go | null;
+  /** The last game this phone knew of in this room (still there after it is over, for whoever starts the next). */
+  last: Go | null;
 }
 
 /** A new code. `pick` gives numbers from 0 up to (not including) 1. */
@@ -141,6 +143,7 @@ export class ParkRoom {
   private leaderAt = -1;
   private foe: string;
   private go: Go | null = null;
+  private lastGo: Go | null = null;
   private versus = false;
   private lateSaid = -1e9;
   /** A game has been played in this room and this phone is back from it. */
@@ -195,6 +198,7 @@ export class ParkRoom {
             ...(this.go.away ? { away: [...this.go.away] } : {}),
           }
         : null,
+      last: this.lastGo ? { ...this.lastGo, ids: [...this.lastGo.ids] } : null,
     };
   }
 
@@ -364,6 +368,7 @@ export class ParkRoom {
       ...(away.length ? { away } : {}),
       ...(run && cleanRun(run) ? { run: [...run] } : {}),
     };
+    this.lastGo = this.go;
     this.goSaid = 0;
     this.changed();
     // Said at once, twice: loading the game can hold this phone's page still for many seconds, and the others must not
@@ -577,6 +582,7 @@ export class ParkRoom {
     if (this.wish !== null && (!versus || (me?.side ?? 0) === this.wish)) this.wish = null;
     if (go?.seed !== this.go?.seed) this.back = !go;
     this.go = go;
+    if (go) this.lastGo = go;
   }
 }
 

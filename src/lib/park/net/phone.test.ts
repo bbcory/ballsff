@@ -3,9 +3,8 @@ import { makeRng } from "@/lib/games/rng";
 import { PretendLine } from "./line";
 import { PARK_NET, ParkPhone } from "./phone";
 import { testSquad } from "@/lib/park/game/teams";
-import { gymSetup } from "./gym";
+import { gymFromRoom, gymNext, gymSetup, runIn, runOut } from "./gym";
 import { SquadCopy, SquadGame } from "./park-kit";
-import { gymAfter, gymRun } from "@/lib/park/game/squad";
 import { hoopBench, parkBench, plainRoster, Table } from "./table";
 import type { LinkCopy, LinkGame, LinkKit, Press } from "./types";
 import { IN } from "@/lib/rebuild/nba/play/sim";
@@ -696,27 +695,69 @@ describe("the app put away for a minute in the middle of a game", () => {
 // ── friends in the Old Gym: five on five, up to three people on one five ──
 
 describe("friends in the Old Gym, five on five", () => {
+  const first = (seed: number, people: number) =>
+    gymNext(null, false, ["a", "b", "c"].slice(0, people), seed);
   const gym = (seed: number, people: number, ms = 75, lost = 0.1) =>
     new Table({
       seed,
       people: Array.from({ length: people }, (_, k) => k),
-      bench: parkBench(gymSetup(seed, gymRun(seed), people)),
+      bench: parkBench(gymSetup(seed, first(seed, people))),
       ms,
       lost,
     });
+  const who = (s: ReturnType<typeof gymSetup>) => s.seats.map((k) => s.squad[k]!.id);
 
-  it("the five is the gym's own, and the people in it are the first three by the room's order", () => {
-    const one = gymSetup(7, gymRun(7), 1);
-    const three = gymSetup(7, gymRun(7), 3);
+  it("the five is the gym's own, and three people have three different men in it", () => {
+    const one = gymSetup(7, first(7, 1));
+    const three = gymSetup(7, first(7, 3));
     expect(three.squad.map((p) => p.id)).toEqual(one.squad.map((p) => p.id));
     expect(three.gym!.them.map((p) => p.id)).toEqual(one.gym!.them.map((p) => p.id));
     expect(three.squad.length).toBe(5);
-    expect(three.seats.map((k) => three.squad[k]!.id)).toEqual(["you", "mate1", "mate2"]);
-    expect(one.seats.map((k) => one.squad[k]!.id)).toEqual(["you"]);
-    // Winner stays with the same people: the same five after a win, another five against them.
-    const next = gymSetup(8, gymAfter(gymRun(7), true), 3);
-    expect(next.squad.map((p) => p.id)).toEqual(three.squad.map((p) => p.id));
-    expect(next.gym!.them.map((p) => p.id)).not.toEqual(three.gym!.them.map((p) => p.id));
+    expect(who(three)).toEqual(["you", "mate1", "mate2"]);
+    expect(who(one)).toEqual(["you"]);
+  });
+
+  it("everybody keeps his man through a run: the first leaves, the others stay who they were, a newcomer takes his", () => {
+    const g1 = first(7, 3);
+    const last = { ids: ["a", "b", "c"], run: runOut(g1) };
+    // They won; a left.
+    const g2 = gymNext(last, true, ["b", "c"], 8);
+    expect(g2.run.wins).toBe(1);
+    const s1 = gymSetup(7, g1);
+    const s2 = gymSetup(8, g2);
+    expect(s2.squad.map((p) => p.id)).toEqual(s1.squad.map((p) => p.id));
+    expect(s2.gym!.them.map((p) => p.id)).not.toEqual(s1.gym!.them.map((p) => p.id));
+    expect(who(s2)).toEqual(["mate1", "mate2"]);
+    // A newcomer takes the free man; after a loss they are still who they were.
+    const g3 = gymNext({ ids: ["b", "c"], run: runOut(g2) }, false, ["b", "c", "d"], 9);
+    expect(g3.run.wins).toBe(0);
+    expect(who(gymSetup(9, g3))).toEqual(["mate1", "mate2", "you"]);
+    // And all of it survives the trip through the room's numbers.
+    expect(runIn(runOut(g3), 3)).toEqual(g3);
+  });
+
+  it("numbers that are not a run are refused, and the game then starts a fresh run instead of falling over", () => {
+    const bad = [
+      [0, 9, -1, 0, 1, 2],
+      [0, -1, 9, 0, 1, 2],
+      [0, 1, 2],
+      [0, 1, 2, 0, 0, 3],
+      [0, 1, 2, 3, 0, 1],
+      [0, 1, 2, 0, 1, 7],
+      [1.5, 1, 2, 0, 1, 2],
+      [0, 1, 2 ** 40, 0, 1, 2],
+    ];
+    for (const run of bad) {
+      expect(runIn(run, 3)).toBeNull();
+      const s = gymFromRoom({ seed: 4, ids: ["a", "b", "c"], run });
+      expect(s.squad.length).toBe(5);
+      expect(s.gym!.them.length).toBe(5);
+      expect([...s.squad, ...s.gym!.them].every((p) => !!p?.id)).toBe(true);
+      expect(new Set(s.seats).size).toBe(3);
+      expect(s.seats.every((k) => k >= 0 && k < 5)).toBe(true);
+    }
+    // A run for another number of people than are playing is not this game's run either.
+    expect(runIn(runOut(first(7, 3)), 2)).toBeNull();
   });
 
   it("three friends play to 21 with every screen agreeing, at 75 ms and one message in ten lost", () => {
@@ -761,7 +802,7 @@ describe("friends in the Old Gym, five on five", () => {
       }
       return most;
     };
-    const ten = size(new SquadGame(gymSetup(5, gymRun(5), 3), null));
+    const ten = size(new SquadGame(gymSetup(5, first(5, 3)), null));
     const six = size(
       new SquadGame({ seed: 5, squad: testSquad(), seats: [0, 1, 2], foe: "sunday" }, null),
     );
