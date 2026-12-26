@@ -1662,8 +1662,6 @@ export class Rig {
     if (has && cx.threat && e.mv <= 0) {
       const t = this.toLocal(cx.threat, _a);
       if (t.length() < 9 && Math.abs(t.x) > 0.7) this.side = t.x > 0 ? -1 : 1;
-      // (The man who always goes one way has it in that hand.)
-      if (cx.habit?.hand) this.side = cx.habit.hand;
     }
     if (has && e.mv > 0) {
       // A dribble move takes the ball the way he is going.

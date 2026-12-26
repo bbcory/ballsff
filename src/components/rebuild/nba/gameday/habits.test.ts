@@ -30,9 +30,8 @@ describe("one on one: his habit in his body", () => {
     expect(bodyOf("back", true, 3.5)!.guard).toBe("guard");
     expect(bodyOf("up", false, 6)!.guard).toBe("guard");
   });
-  it("where nothing drawn says it, nothing is promised; left and right are hands", () => {
+  it("where nothing drawn says it, nothing is promised", () => {
     expect(bodyOf("jumps", false, 2.7)).toEqual({ guard: "guard" });
-    expect(bodyOf("left", true, 7)!.hand).toBe(1);
-    expect(bodyOf("right", true, 7)!.hand).toBe(-1);
+    expect(bodyOf("left", true, 7)).toEqual({ guard: "gd_back" });
   });
 });

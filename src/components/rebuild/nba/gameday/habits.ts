@@ -11,8 +11,6 @@ export interface Body {
   guard?: string;
   /** How he stands with the ball himself. */
   handle?: string;
-  /** The hand he keeps it in while he stands there: 1 his left, -1 his right. */
-  hand?: 1 | -1;
 }
 const ON: Partial<Record<Habit, string>> = { back: "gd_back", up: "gd_chest", reaches: "gd_low" };
 const WITH: Partial<Record<Habit, string>> = { shoots: "o_tall", fakes: "o_jab", rim: "o_ankle" };
@@ -29,7 +27,7 @@ export function bodyOf(k: Habit | null, off: boolean, away: number): Body | null
   let guard = ON[k] ?? (k === "jumps" || k === "shadesLeft" || k === "shadesRight" ? "guard" : off ? "gd_back" : "gd_chest");
   if ((guard === "gd_back" && away < ROOM) || (guard === "gd_chest" && away >= ROOM)) guard = "guard";
   const handle = WITH[k];
-  return { guard, ...(handle ? { handle } : {}), ...(k === "left" ? { hand: 1 } : k === "right" ? { hand: -1 } : {}) };
+  return { guard, ...(handle ? { handle } : {}) };
 }
 /** What this man's body says, one on one; null for a person's man and in every other game. */
 export function habitBody(sim: HoopSim, e: Ent): Body | null {
