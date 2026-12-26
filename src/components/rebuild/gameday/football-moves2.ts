@@ -5,8 +5,10 @@
  */
 import { arcadeFootball } from "../athlete/football-set";
 import { has } from "../athlete/packs";
+import { HANDS_AT, SWAT_AT } from "./hands-at";
 import { choose, LAID_OUT, ONE_HAND, TUCK, WAIST_UP, type Choice, type Man } from "./football-moves";
 
+export { HANDS_AT, SWAT_AT };
 const up = (v: number, from: number, to: number) => Math.max(0, Math.min(1, (v - from) / (to - from)));
 const pick = (of: readonly Choice[], m: Man, when: number, last: string | undefined) => {
   if (!arcadeFootball()) return null;
@@ -55,15 +57,62 @@ const AWAY: Record<string, readonly [number, number]> = {
   ctPin: [20, 28], ctRise: [23, 30], ctSplit: [23, 30], ctAbove: [23, 30], ctTurnAir: [23, 30], ctSpear: [23, 30],
   ctFade: [23, 30], ctBackHip: [18, 25], ctTap: [18, 26], ctDrag: [18, 26], ctLean1: [19, 27], ctBrace: [24, 31],
   ctMoss: [23, 30], ctPickOne: [23, 30], ctRipAway: [20, 27], ctThread: [21, 28], ctPickSky: [23, 30], ctPickCut: [16, 23], ctPickLow: [20, 28], ctDiveFar: [24, 32], ctDiveOne: [24, 32], ctSlideIn: [24, 32],
+  ctFarWide: [20, 28], ctFarLow: [20, 28], ctFarOne: [20, 28], ctTurnBack: [20, 28], ctTurnLow: [20, 28], ctOutFront: [20, 28], ctOutLow: [20, 28], ctHighBack: [23, 30], ctDiveSide: [24, 32],
 };
 Object.assign(TUCK, AWAY);
-for (const id of ["ctStab", "ctRake", "ctScoop1", "ctPin", "ctSpear", "ctLean1", "ctDiveOne", "ctPickOne"]) ONE_HAND.add(id);
+for (const id of ["ctStab", "ctRake", "ctScoop1", "ctPin", "ctSpear", "ctLean1", "ctDiveOne", "ctPickOne", "ctFarOne"]) ONE_HAND.add(id);
 for (const id of ["ctPunch", "ctBelly", "ctSky", "ctPeek", "ctLace", "ctHip", "ctPluck", "ctUpfield", "ctBucket", "ctFinger", "ctDropIn", "ctTrap", "ctThief", "ctReachIn", "ctFrame", "ctStab", "ctRake", "ctScoop1", "ctPin"]) WAIST_UP.add(id);
-for (const id of ["ctDiveFar", "ctDiveOne", "ctSlideIn"]) LAID_OUT.add(id);
-/** Made for a ball on his left. */
-const LEFT = new Set(["ctPluck", "ctUpfield", "ctFinger", "ctDropIn", "ctThief", "ctReachIn", "ctFrame", "ctTurnAir", "ctFade", "ctBackHip"]);
+for (const id of ["ctDiveFar", "ctDiveOne", "ctSlideIn", "ctDiveSide"]) LAID_OUT.add(id);
+/** With his feet in by the sideline. */
+const TOES = new Set(["ctToe", "ctTap", "ctDrag", "ctLean1"]);
+/** What an interception is made with. */
+const STEALS = new Set(["ctPickSky", "ctPickOne", "ctPickCut", "ctPickLow", "ctRise", "ctSplit", "ctAbove", "ctPunch", "ctUpfield"]);
+/** Up in the air for it. */
+const UP = new Set(["ctJump", "ctClimb", "ctOneUp", "ctBack", "ctMoss", "ctRise", "ctSplit", "ctAbove", "ctTurnAir", "ctSpear", "ctFade", "ctHighBack", "ctPickSky", "ctPickOne"]);
+/** Made for a ball on his left. (`catchFor` goes by where the hands really are; this is for when nobody says where the ball will be.) */
+const LEFT = new Set(["ctPluck", "ctUpfield", "ctFinger", "ctDropIn", "ctThief", "ctReachIn", "ctFrame", "ctTurnAir", "ctFade", "ctBackHip", "ctTurnBack"]);
 /** Made for a ball on his right that takes both hands. */
 const RIGHT = new Set(["ctPeek", "ctHip"]);
+
+/** Where the ball will be as it gets to him, from where he stands and the way he faces, in his heights. `up` is left out when nobody knows. */
+export interface BallAt {
+  ahead: number;
+  right: number;
+  up?: number | undefined;
+}
+/** One of those that come about as near as the nearest does: they take turns, the nearer the more often. */
+function near<T extends { id: string; far: number }>(of: T[], m: Man, when: number, last: string | undefined): T {
+  const best = Math.min(...of.map((c) => c.far));
+  const each = new Map<string, T>();
+  for (const c of [...of].sort((a, b) => a.far - b.far)) if (c.far < best + 0.1 && !each.has(c.id)) each.set(c.id, c);
+  const all = [...each.values()];
+  return all.length > 1 ? each.get(choose(all.map((c) => [c.id, Math.exp(-(((c.far - best) / 0.07) ** 2))] as const), m, when, last))! : all[0]!;
+}
+/** The catches whose hands are where the ball will be, the nearest ones taking turns; `off` = how far the ball still is from those hands. */
+export function catchFor(look: string, m: Man, when: number, last: string | undefined, at: { line: number; hands: number; ball: BallAt; steal?: boolean }): { id: string; flip: boolean; off: { ahead: number; right: number; up: number } } | null {
+  const soft = up(at.hands, 72, 94);
+  const { ahead, right, up: high } = at.ball;
+  const toe = look === "toe";
+  const jump = look === "jump";
+  const of: { id: string; flip: boolean; off: { ahead: number; right: number; up: number }; far: number }[] = [];
+  for (const [id, [f, r, h]] of Object.entries(HANDS_AT)) {
+    // (`steal`: a defender's, off his own feet or in front of the man.)
+    if ((at.steal ? !STEALS.has(id) : /^ctPick/.test(id)) || !has(id, "nfl")) continue;
+    // (Off his feet only for one he can't get to on them; by the line only the ones that keep his feet in.)
+    if (!at.steal && (LAID_OUT.has(id) !== (look === "dive") || TOES.has(id) !== toe)) continue;
+    // (Up in the air when it is that kind of ball, or known to be that high; and no jump ball is taken down by his knees.)
+    if (UP.has(id) ? !jump && (high ?? 0) < 1.1 : jump && high === undefined) continue;
+    for (const flip of [false, true]) {
+      if (toe && flip !== (id === "ctLean1" ? at.line < 0 : at.line > 0)) continue;
+      const off = { ahead: ahead - f, right: right - (flip ? -r : r), up: high === undefined ? 0 : high - h };
+      // (One hand is for good hands, or for when nothing else gets there.)
+      of.push({ id, flip, off, far: Math.hypot(off.ahead, off.right, off.up) + (ONE_HAND.has(id) ? 0.12 * (1 - soft) : 0) });
+    }
+  }
+  if (!of.length) return null;
+  const c = near(of, m, when, last);
+  return { id: c.id, flip: c.flip, off: c.off };
+}
 
 /** How he takes this one: `look`, `from`, `line`, `hands` and `flip` as catchMove has them; `over` = somebody is right on him. Null: catchMove picks. */
 export function catch2(look: string, m: Man, when: number, last: string | undefined, at: { from: number; line: number; hands: number; over?: boolean }): { id: string; flip: boolean | null } | null {
@@ -74,13 +123,13 @@ export function catch2(look: string, m: Man, when: number, last: string | undefi
     jump: [["ctMoss", at.over ? 1.3 : 0], ["ctRise", 1], ["ctSplit", 0.9], ["ctAbove", 1], ["ctTurnAir", back ? 0.9 : 0.4], ["ctSpear", soft * 0.6], ["ctFade", back ? 1 : 0], ["ctJump", 0.6], ["ctClimb", 0.6]],
     dive: [["ctDiveFar", 1], ["ctDiveOne", 0.3 + soft * 0.6], ["ctSlideIn", 0.7], ["ctDive", 0.5]],
     toe: [["ctTap", 1], ["ctDrag", 1], ["ctLean1", 0.3 + soft * 0.5], ["ctToe", 0.6]],
-    onehand: [["ctStab", 1], ["ctRake", back ? 0.9 : 0.3], ["ctScoop1", 0.6], ["ctPin", 0.5], ["ctSpear", 0.8], ["ctOneRun", 0.6]],
+    onehand: [["ctStab", 1], ["ctRake", back ? 0.9 : 0.3], ["ctScoop1", 0.6], ["ctFarOne", 0.6], ["ctPin", 0.5], ["ctSpear", 0.8], ["ctOneRun", 0.6]],
     traffic: [["ctBrace", 1.2], ["ctRipAway", 1], ["ctThread", 0.8], ["ctBackHip", back ? 0.5 : 0], ["ctTraffic", 0.6]],
     stride: [["ctBucket", 1], ["ctFinger", 1], ["ctDropIn", 0.7], ["ctTrap", 0.4 + (1 - soft) * 0.4], ["ctOver", 0.6], ["ctShoulder", 0.6]],
     hands: a < 1.1
       ? [["ctPunch", 1], ["ctBelly", 0.5 + (1 - soft) * 0.5], ["ctSky", 0.6], ["ctLace", 0.4], ["ctPeek", 0.5], ["ctHip", 0.3], ["ctUpfield", 0.6], ["ctChest", 0.7]]
       : back
-        ? [["ctFinger", 0.9], ["ctDropIn", 0.8], ["ctThief", 0.7], ["ctBackHip", 0.4], ["ctShoulder", 0.6]]
+        ? [["ctFinger", 0.9], ["ctDropIn", 0.8], ["ctThief", 0.7], ["ctTurnBack", 0.5], ["ctBackHip", 0.4], ["ctShoulder", 0.6]]
         : [["ctPluck", 1], ["ctFrame", 1], ["ctReachIn", 0.6], ["ctUpfield", 0.8], ["ctThief", 0.4], ["ctAcross", 0.6]],
   };
   const id = pick(of[look] ?? of["hands"]!, m, when, last);
@@ -104,6 +153,24 @@ export const pick2 = (m: Man, when: number, last: string | undefined, high: bool
 export function swat2(m: Man, when: number, last: string | undefined, at: { behind: boolean; far: number }): string | null {
   if (at.far > 1.7) return pick([["swFly", 1], ["swTip", 0.7], ["swDive", 0.6]], m, when, last);
   return pick(at.behind ? [["swHook", 1.3], ["swUp", 0.7], ["swRake", 0.7]] : [["swUp", 1], ["swSpike", 0.8], ["swJab", 0.9], ["swHack", 0.8], ["swTip", 0.4], ["swTwo", 0.4]], m, when, last);
+}
+/** The hand on a pass that goes through where the ball will be. `left` = seconds until it is there: one he has no time for is not picked. `at` = seconds
+ *  into the move that his palm meets it, so it has to begin that long before; `off` as in `catchFor`. `dive` = he may leave his feet. */
+export function swatFor(m: Man, when: number, last: string | undefined, at: { ball: BallAt; left: number; dive?: boolean }): { id: string; flip: boolean; at: number; off: { ahead: number; right: number; up: number } } | null {
+  const { ahead, right, up: high } = at.ball;
+  const of: { id: string; flip: boolean; at: number; off: { ahead: number; right: number; up: number }; far: number }[] = [];
+  for (const [id, [f, r, h, frame]] of Object.entries(SWAT_AT)) {
+    if (!has(id, "nfl") || (!at.dive && (id === "swDive" || id === "swFly"))) continue;
+    // (Up to a tenth of a second of the wind-up may be left out.)
+    const late = Math.max(0, frame / 30 - 0.1 - at.left);
+    for (const flip of [false, true]) {
+      const off = { ahead: ahead - f, right: right - (flip ? -r : r), up: high === undefined ? 0 : high - h };
+      of.push({ id, flip, at: frame / 30, off, far: Math.hypot(off.ahead, off.right, off.up) + late * 4 });
+    }
+  }
+  if (!of.length) return null;
+  const c = near(of, m, when, last);
+  return { id: c.id, flip: c.flip, at: c.at, off: c.off };
 }
 /** At the ball in a runner's arm. */
 export const strip2 = (m: Man, when: number, last: string | undefined, behind: boolean) => pick(behind ? [["cvClaw", 1.2], ["cvPunch", 0.8]] : [["cvPunch", 1.3], ["cvClaw", 0.4]], m, when, last);

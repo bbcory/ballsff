@@ -664,14 +664,14 @@ export class Rig {
   /** The way he is turning to (he may not be there yet). */
   private bound = 0;
   /** Starts a made move. False if he can't show it (the plain old bodies). */
-  show(id: string, o: { flip?: boolean; ground?: { x: number; y: number; face: number } | null; hold?: boolean; speed?: number; far?: number; in?: number; out?: number; top?: boolean } = {}): boolean {
+  show(id: string, o: { flip?: boolean; ground?: { x: number; y: number; face: number } | null; hold?: boolean; speed?: number; far?: number; in?: number; out?: number; top?: boolean; from?: number } = {}): boolean {
     if (!this.ath || !isFootballMove(id)) return false;
     // (Its pack may still be on its way: then what it is like. Settled once, here.)
     if (arcadeFootball()) id = ready(id, "nfl");
     this.act = null;
     this.amble = false;
     this.own = { id, ground: o.ground ? { x: o.ground.x - HALF, z: -o.ground.y, face: o.ground.face } : null, flip: !!o.flip };
-    this.ath.play(id as FootballMove, lengthOf(id as FootballMove) / (o.speed ?? 1), { mirror: !!o.flip, in: o.in ?? 0.07, out: o.out ?? 0.2, hold: !!o.hold, far: o.far ?? 1, top: !!o.top });
+    this.ath.play(id as FootballMove, (lengthOf(id as FootballMove) * (1 - (o.from ?? 0))) / (o.speed ?? 1), { mirror: !!o.flip, in: o.in ?? 0.07, out: o.out ?? 0.2, hold: !!o.hold, far: o.far ?? 1, top: !!o.top, ...(o.from ? { from: o.from } : {}) });
     this.taking = null;
     this.nth++;
     return true;
@@ -3681,8 +3681,8 @@ export class Stage {
   }
 
   /** A man does one move of the catalogue, if it is here (the scene before a game: pregame/opening.tsx). */
-  cue(id: string, move: string, o: { flip: boolean; top: boolean; in: number }) {
-    if (has(move, "nfl")) this.rigs.get(id)?.show(move, { flip: o.flip, top: o.top, in: o.in, out: 0.3 });
+  cue(id: string, move: string, o: { flip: boolean; top: boolean; in: number; from?: number }) {
+    if (has(move, "nfl")) this.rigs.get(id)?.show(move, { flip: o.flip, top: o.top, in: o.in, out: 0.3, from: o.from ?? 0 });
   }
 
   /** Start a one-off move on one player (the kick scene uses this; plays use `events`). */

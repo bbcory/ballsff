@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "2017d29c",
-  bytes: 71844,
+  file: "48d81803",
+  bytes: 71781,
   like: {
     pgTunnel: "clPump",
     pgCrowd: "clPump",

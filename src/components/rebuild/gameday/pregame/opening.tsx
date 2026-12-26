@@ -195,7 +195,12 @@ export function useOpening<V = PlaySim, C = CamWant>(key: string | undefined, sp
       }
       if (o.state === "waiting") {
         const ready = athletesReady(sport) && heroReady(2, sport === "nfl") && heroReady(1, sport === "nfl");
-        if (!o.begin(dt, ready, make)) return false;
+        // (Waited for by the clock on the wall: a phone that stutters while it loads must not find him waiting longer.)
+        const at = performance.now();
+        const since = clock.current ? Math.max(dt, (at - clock.current) / 1000) : dt;
+        clock.current = at;
+        if (!o.begin(since, ready, make)) return false;
+        clock.current = 0;
         remember(mine!);
         setOn(true);
         onStart?.();
