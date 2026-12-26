@@ -21,9 +21,10 @@ const HALF = FIELD_W / 2;
 const cv = document.getElementById("g") as HTMLCanvasElement, st = new Stage(cv) as Any; st.resize(420, 320, 1);
 const draw = st.renderer.render.bind(st.renderer); let show = false; const comp = st.composer, lookAt = st.look.render.bind(st.look); st.look.render = (...a: Any[]) => { if (show) lookAt(...a); }; st.renderer.render = (...a: Any[]) => { if (show) draw(...a); };
 const kit = { oc: "#1d3f8f", oc2: "#f2c230", dc: "#7a1230", ez: "#1d3f8f", ezName: "HOME" } as Any;
-const FIVE = /^(ctMoss|ctPickOne|tkFwd|clFlat|thRocket|rbDrag)$/, v = new THREE.Vector3(), FT = 1 / 3;
+// (&moves=tkHit,tkBack1: those instead, whoever they are done to.)
+const own = (q.get("moves") ?? "").split(",").filter(Boolean), FIVE = own.length ? new RegExp(`^(${own.join("|")})$`) : /^(ctMoss|ctPickOne|tkFwd|clFlat|thRocket|rbDrag)$/, v = new THREE.Vector3(), FT = 1 / 3;
 interface Hit { move: string; down: number; k: number; who: string; frames: number; worst: number; when: string; off: number; past: string; end: string }
-const ALL = ["ctMoss", "ctPickOne", "tkFwd", "clFlat", "rnVault", "thRocket", "rnHighStep", "rbDrag"];
+const ALL = own.length ? own : ["ctMoss", "ctPickOne", "tkFwd", "clFlat", "rnVault", "thRocket", "rnHighStep", "rbDrag"];
 const hits: Hit[] = []; let clock = 0;
 const JOINTS = [BI.handp, BI.handn, BI.footp, BI.footn];
 /** One down, from the snap; `film` = follow him from that step and take pictures. */
@@ -59,7 +60,7 @@ function down(p: number, film?: Hit): HTMLCanvasElement[] {
       if (!h) { h = { move: id, down: p, k, who: e.id, frames: 0, worst: 0, when: "", off: 0, past: "", end: "" }; now.set(e.id, h); hits.push(h); }
       h.frames++; if (o) { const m = Math.max(...at.map((x, i) => x.distanceTo(o[i]!))); if (m > h.worst) [h.worst, h.when] = [m, `frame ${h.frames}, joint ${at.findIndex((x, i) => x.distanceTo(o[i]!) === m)}, through ${(r.through ?? 1).toFixed(2)}`]; }
       if (/^ct/.test(id) && sim.ball.held === e.id) h.off = Math.max(h.off, Math.min(...[0, 1].map((s) => (r.ath.palm(s, v), v.distanceTo(st.ball.position)))) / FT);
-      if (/^(tkFwd|rbDrag)$/.test(id) && sim.result) h.past = `${(-r.ath.bones[BI.head].getWorldPosition(v).z - (sim.result.yards ?? 0)).toFixed(1)} yd past the spot, gained ${(sim.result.yards ?? 0).toFixed?.(1)}`;
+      if (/^(tk|sack|rbDrag)/.test(id) && !/[bcd]$/.test(id) && sim.result) h.past = `${sim.result.yards < 10 && -r.ath.bones[BI.head].getWorldPosition(v).z > 10.05 ? "OVER THE LINE HE MISSED, " : ""}${(-r.ath.bones[BI.head].getWorldPosition(v).z - (sim.result.yards ?? 0)).toFixed(1)} yd past the spot, gained ${(sim.result.yards ?? 0).toFixed?.(1)}`;
     }
   }
   return pics;
