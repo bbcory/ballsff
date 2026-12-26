@@ -9,7 +9,7 @@ export function Figure(p: FigureProps) {
   return useContext(FiguresOff) ? <div className={`cr-figure ${p.className ?? ""}`} aria-hidden /> : <LiveFigure {...p} />;
 }
 type FigureProps = Parameters<typeof LiveFigure>[0];
-function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = false, turn, className = "" }: { player: Pick<CareerPlayer, "id" | "last" | "num" | "body" | "look" | "gear" | "sport">; colors: { c: string; c2: string; word: string }; shot?: Shot; outfit?: string; /** Football, arcade look: he has his helmet on. */ helmet?: boolean; /** Goes up by one: he turns round once. */ turn?: number | undefined; className?: string }) {
+function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = false, turn, stage = 0, className = "" }: { player: Pick<CareerPlayer, "id" | "last" | "num" | "body" | "look" | "gear" | "sport">; colors: { c: string; c2: string; word: string }; shot?: Shot; outfit?: string; /** Football, arcade look: he has his helmet on. */ helmet?: boolean; /** Goes up by one: he turns round once. */ turn?: number | undefined; /** Inches: the camera keeps room for somebody this tall, so his height shows. */ stage?: number; className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<PlayerView | null>(null);
   const [state, setState] = useState<"wait" | "on" | "off">("wait");
@@ -39,6 +39,9 @@ function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = f
       view.current = null;
     };
   }, []);
+  useEffect(() => {
+    if (view.current) view.current.stageHt = stage;
+  }, [state, stage]);
   useEffect(() => {
     if (state !== "on") return;
     let gone = false;

@@ -5,7 +5,8 @@
  */
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import type { Build, CareerPlayer, CareerSave, CareerSport, EngineKit, Fact, GameAsk, GameMode, GameResult, Stage, Step, WorldKit } from "./contract";
-import { badgesAfter, birthday, blankBuild, budget, capOf, clamp, growFrom, labelsOf, loadCost, type BadgeUp, type Gain } from "./math";
+import { animOpen, badgesAfter, birthday, blankBuild, budget, capOf, clamp, growFrom, labelsOf, loadCost, type BadgeUp, type Gain } from "./math";
+import { overallFor, takeovers } from "./open";
 import { categories, fitBadges } from "./badge-points";
 import { abilitiesOf } from "./pie";
 import { advance, answer, newStory, relOf } from "./story/engine";
@@ -26,12 +27,23 @@ export interface Out {
   points?: { name: string; n: number }[];
   notes: string[];
   facts: Fact[];
+  /** Moves he can do now and couldn't before (open builder). `mine`: he picked it when he was made. */
+  moves?: { name: string; mine: boolean }[];
+}
+/** Moves that opened between then and now, the ones he picked first. */
+function movesOpened(k: Kit, was: CareerPlayer, is: CareerPlayer): Pick<Out, "moves"> {
+  if (!is.pie?.open) return {};
+  const out = k.engine.anims
+    .filter((a) => !a.free && ((a as { positions?: string[] }).positions ?? [is.pos]).includes(is.pos) && !animOpen(a, was) && animOpen(a, is))
+    .map((a) => ({ name: a.name, mine: is.anims[a.slot] === a.id }))
+    .sort((x, y) => Number(y.mine) - Number(x.mine));
+  return out.length ? { moves: out } : {};
 }
 
 export const SLOTS = 3;
 export const tableOf = (k: Kit, p: Pick<CareerPlayer, "pos">) => k.engine.tables[p.pos];
 /** His overall today. Never past what he has earned the right to (math.ts `capOf`). */
-export const ovrOf = (k: Kit, p: CareerPlayer) => Math.min(capOf(p), Math.round(tableOf(k, p)?.overall(p.now) ?? 0));
+export const ovrOf = (k: Kit, p: CareerPlayer) => Math.min(capOf(p), Math.round(tableOf(k, p) ? overallFor(tableOf(k, p)!, p, p.now) : 0));
 
 export interface NewPlayer {
   first: string;
@@ -63,9 +75,10 @@ export function newCareer(k: Kit, sport: CareerSport, slot: number, n: NewPlayer
     body: n.build.body,
     ceil: { ...blankBuild(t, n.build.body).ceil, ...n.build.ceil },
     // The pies stay with him: they are what his abilities come from and what feats can't push past.
-    ...(n.build.pie ? { pie: n.build.pie, ...(sport === "nba" ? { sig: abilitiesOf(t, n.build.pie).main.ability.id } : {}) } : {}),
+    ...(n.build.pie ? { pie: n.build.pie, ...(sport === "nba" ? { sig: n.build.pie.open ? (n.build.pie.main ?? takeovers(t, n.build.ceil)[0]!.ability.id) : abilitiesOf(t, n.build.pie).main.ability.id } : {}) } : {}),
     // Made with a top: the builder gives 95, and the rest is earned.
     marks: [],
+    ...(n.build.open ? { open: true as const } : {}),
     now: t.start(n.build, age),
     part: {},
     points: 0,
@@ -158,7 +171,9 @@ export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: stri
     const [was, is] = [ovrOf(k, s.player), ovrOf(k, save.player)];
     notes.push(`${n} games went by.${is > was ? ` You went from a ${was} to a ${is}.` : ` You're still a ${is}.`}`);
   }
-  return { save, notes, facts: step.facts, points: unlocked(k, s.player, save.player), ...(n ? { badges } : {}) };
+  const { moves } = movesOpened(k, s.player, save.player);
+  for (const m of moves?.filter((x) => x.mine) ?? []) notes.push(`${m.name} is open. He uses it from now on.`);
+  return { save, notes, facts: step.facts, points: unlocked(k, s.player, save.player), ...(moves ? { moves } : {}), ...(n ? { badges } : {}) };
 }
 
 /** How well he's taught: his staff, and how much film he watches. */
@@ -203,7 +218,7 @@ export function finishGame(k: Kit, s: CareerSave, todo: string, ask: GameAsk, r:
   const followers = followersAfter(s, now.stage, ovrOf(k, s.player), r.grade);
   const mid2: CareerSave = { ...take(k, mid, step, extra), story: { ...s.story, followers } };
   const save = fitLoadouts(k, tell(k, mid2, { stats: r.stats, grade: r.grade, won: r.won, score: r.score, opp: ask.them.name }));
-  return { save, gains: grown.gains, badges: b.ups, points: unlocked(k, s.player, save.player), notes: step.notes ?? [], facts: [...extra, ...step.facts] };
+  return { save, gains: grown.gains, badges: b.ups, points: unlocked(k, s.player, save.player), notes: step.notes ?? [], facts: [...extra, ...step.facts], ...movesOpened(k, s.player, save.player) };
 }
 export function simGame(k: Kit, s: CareerSave, todo: string, o?: { earn?: boolean }): Out & { result: GameResult; ask: GameAsk } {
   const ask = askFor(k, s, todo, "sim", o);

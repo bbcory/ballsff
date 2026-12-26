@@ -8,11 +8,13 @@ import { clamp, type NAttrs, type NPlayer, type NPos, type NTend, zeroStat } fro
 import type { CareerPlayer, Level, Ratings } from "../../contract";
 import { overall22, tendOf as tendencies, to14 } from "../engine/attrs";
 import { toGame } from "../engine/player";
+import { TABLES } from "../engine/tables";
+import { openOverall } from "../../open";
 
 export const toN = (r: Ratings): NAttrs => to14(r);
 /** His overall on the league's scale. */
-export const overall = (p: Pick<CareerPlayer, "now" | "pos">) => overall22(p.now, p.pos as NPos);
-export const ceiling = (p: Pick<CareerPlayer, "ceil" | "pos">) => overall22(p.ceil, p.pos as NPos);
+export const overall = (p: Pick<CareerPlayer, "now" | "pos" | "open">) => (p.open ? openOverall(TABLES[p.pos as NPos], p.now) : overall22(p.now, p.pos as NPos));
+export const ceiling = (p: Pick<CareerPlayer, "ceil" | "pos" | "open">) => (p.open ? openOverall(TABLES[p.pos as NPos], p.ceil) : overall22(p.ceil, p.pos as NPos));
 /** How he plays. `lift` moves how much of the offense runs through him. */
 export function tendOf(r: Ratings, pos: NPos, lift = 0): NTend {
   const t = tendencies(r, pos);
