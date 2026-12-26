@@ -300,7 +300,7 @@ class Shore extends Spot {
   protected live() {
     this.ground.uPlay.value.set(this.ball.x * 0.5, this.ball.y);
   }
-  thin(part: number) {
+  override thin(part: number) {
     this.people.thin(part);
   }
 }

@@ -407,13 +407,13 @@ class Gym extends Spot {
     this.ground.uPlay.value.set(this.ball.x * 0.5, this.ball.y);
     this.ground.uCourt.value = 1 - this.mood.show * 0.7;
   }
-  noBeams() {
+  override noBeams() {
     for (const o of this.air) o.visible = false;
   }
-  plain() {
+  override plain() {
     for (const m of this.lampMat) m.color.setScalar(1);
   }
-  thin(part: number) {
+  override thin(part: number) {
     this.people.thin(part);
   }
 }

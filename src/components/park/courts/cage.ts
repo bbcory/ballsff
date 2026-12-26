@@ -1087,12 +1087,12 @@ class Cage extends Spot {
 
   // ── what the game tells it ────────────────────────────────────────────────
 
-  shout(text: string, mine = true) {
+  override shout(text: string, mine = true) {
     this.call = { text, mine };
     this.callT = 2.4;
     this.paintBoard();
   }
-  setScore(home: number, away: number) {
+  override setScore(home: number, away: number) {
     const s = `${home}|${away}`;
     if (s === this.score) return;
     this.score = s;
@@ -1123,16 +1123,16 @@ class Cage extends Spot {
     }
   }
 
-  noBeams() {
+  override noBeams() {
     for (const o of this.air) o.visible = false;
     if (this.train) this.train.visible = false;
     this.train = null;
   }
-  plain() {
+  override plain() {
     this.ctx.bright = false;
     for (const m of this.lampMat) m.color.setScalar(1);
   }
-  thin(part: number) {
+  override thin(part: number) {
     this.people.thin(part);
   }
 }
