@@ -12,13 +12,11 @@ export interface Look {
   /** His body goes round after his legs: how eagerly (a second), and no faster than this (radians a second). */
   readonly eager: number;
   readonly turn: number;
-  /** At a turn the outer foot is down again within so many pictures. */
-  readonly plant: number;
 }
 export const LOOKS: Readonly<Record<Feel, Look | null>> = {
   A: null,
-  B: { follow: 34, swing: 0.5, eager: 40, turn: 18, plant: 5 },
-  C: { follow: 60, swing: 0, eager: 60, turn: 30, plant: 4 },
+  B: { follow: 34, swing: 0.5, eager: 40, turn: 18 },
+  C: { follow: 60, swing: 0, eager: 60, turn: 30 },
 };
 
 /** Pushed this share of the way it is full speed; below it he walks. (Back under `keep` before a run is a walk again: a thumb on the line doesn't make him stutter.) */

@@ -1961,24 +1961,6 @@ export class Rig {
   airy = false;
   /** How his body follows his legs in a tight feel (feel.ts); null: as ever. */
   taut: Look | null = null;
-  /** At a turn: his outer foot is to be down in so many pictures, and where in his stride that is. */
-  private planting: { to: number; left: number } | null = null;
-  private wish: number | null = null;
-  /** His thumb goes another way: his next step is on the outer foot, now. */
-  replant(stick: readonly [number, number], v: number) {
-    const T = this.taut, ath = this.ath;
-    if (!T || !ath) return;
-    const len = Math.hypot(...stick), way = len > 0.3 ? Math.atan2(stick[0], stick[1]) : null, by = way !== null && this.wish !== null ? turn(this.wish, way) : 0;
-    if (way !== null) this.wish = way;
-    // (To his right off the left foot, which lands at 0; to his left off the right one, at a half.)
-    if (v > 2.5 && Math.abs(by) > 0.8) this.planting = { to: by > 0 ? 0 : 0.5, left: T.plant };
-    const f = this.planting;
-    if (!f) return;
-    const d = (((f.to - ath.step) % 1) + 1) % 1;
-    // (Just put down: he is on it already.)
-    if (d < 0.8) ath.step += d / f.left;
-    if (--f.left <= 0 || d >= 0.8) this.planting = null;
-  }
   private hipWas: number | null = null;
   private eyesOn = 0;
   private readonly gaze = [new THREE.Quaternion(), new THREE.Quaternion()] as const;
@@ -2954,7 +2936,6 @@ export class Stage {
     if (m.leap && !m.leap.from && !m.bumped && r.touchedOn && w.t - m.leap.at < 0.1) r.touchedOn = null;
     man.step(r, m, w, dt, o && or ? { ...or.joints(), up: o.up } : null, (dx, dy) => void bring(w, m, dx, dy), w.men.find((x) => x.side !== m.side && Math.hypot(x.x - m.x, x.y - m.y) < 2 * m.tall) ?? null);
     // (Turned so that the dive goes the way he flies, or so that the two of them fit together.)
-    if (!m.leap && m.down <= 0 && !r.doing) r.replant(m.stick, Math.hypot(m.vx, m.vy));
     const to = man.faces ?? man.face;
     if (to !== null) r.watch = to;
   }
