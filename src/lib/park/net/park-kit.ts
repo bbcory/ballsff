@@ -20,6 +20,8 @@ export interface SquadPicture {
   c: boolean;
   /** Who won, once it is over. */
   w: -1 | 0 | 1;
+  /** The ball is being checked at the top (after a basket): nobody's buttons or sticks play until it is live. */
+  k?: 1;
 }
 interface SquadSave {
   p: ParkSave;
@@ -47,6 +49,7 @@ export class SquadGame implements LinkGame {
   private readonly eye: HostLink;
   private readonly done: SquadSave | null;
   private phase = "";
+  private checked = false;
   private off = -1;
   private lit = "";
   private at = -99;
@@ -94,7 +97,9 @@ export class SquadGame implements LinkGame {
     const lit = this.lights()
       .map((c) => (c?.act ? `${c.id}${c.steal}${c.big}` : ""))
       .join("|");
+    // (A check starting or ending is told at once: it is when the buttons change.)
     const go =
+      this.g.checking !== this.checked ||
       sim.phase !== this.phase ||
       sim.offTeam !== this.off ||
       (lit.length > this.setup.seats.length - 1 && lit !== this.lit && sim.n - this.at >= 3);
@@ -104,20 +109,19 @@ export class SquadGame implements LinkGame {
   calm() {
     return this.g.sim.phase !== "live";
   }
+  private extra() {
+    return { q: this.lights(), c: this.g.cleared, w: this.done ? this.done.w : this.g.winner, ...(this.g.checking ? { k: 1 as const } : {}) };
+  }
   picture(): SquadPicture {
     const sim = this.g.sim;
+    this.checked = this.g.checking;
     this.phase = sim.phase;
     this.off = sim.offTeam;
     this.at = sim.n;
-    return {
-      s: { ...this.link.snap(), ev: [] },
-      q: this.lights(),
-      c: this.g.cleared,
-      w: this.done ? this.done.w : this.g.winner,
-    };
+    return { s: { ...this.link.snap(), ev: [] }, ...this.extra() };
   }
   look(): SquadPicture {
-    return { s: { ...this.eye.snap(), ev: [] }, q: this.lights(), c: this.g.cleared, w: this.done ? this.done.w : this.g.winner };
+    return { s: { ...this.eye.snap(), ev: [] }, ...this.extra() };
   }
   save(): SquadSave {
     return this.done ?? { p: this.g.save(), over: this.g.over, w: this.g.winner };
@@ -130,6 +134,8 @@ export class SquadCopy implements LinkCopy {
   readonly sim: HoopSim;
   link: GuestLink;
   winner: -1 | 0 | 1 = -1;
+  /** The ball is being checked at the top. */
+  checking = false;
   /**
    * This phone's own man is drawn ahead of the host's picture by where its own stick is taking him, so he answers
    * the thumb at once. `lead` 0 turns it off (he then waits for the picture like everybody else).
@@ -164,6 +170,7 @@ export class SquadCopy implements LinkCopy {
     if (this.sim.arc) this.sim.arc.remote = p.q[this.seat] ?? null;
     if (this.sim.park) this.sim.park.clear = p.c;
     this.winner = p.w;
+    this.checking = p.k === 1;
   }
   steer(dx: number, dy: number) {
     this.want = [dx, dy];
@@ -180,6 +187,7 @@ export class SquadCopy implements LinkCopy {
     // Only while he is free to run: not in a shot, a move, the air, on the floor, or at a dead ball.
     const free =
       sim.phase === "live" &&
+      !this.checking &&
       me.act === "idle" &&
       !me.shot &&
       me.jump <= 0 &&

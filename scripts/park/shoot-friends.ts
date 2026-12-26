@@ -88,7 +88,7 @@ async function play(tag: string, sideways: boolean) {
   await shot(`${tag}3-room`);
   console.log("phone 1:", await js("says(0)"));
   console.log("phone 2:", await js("says(1)"));
-  console.log("start:", await js("tap(0, 'Start the game')"));
+  console.log("start:", await js("tap(0, 'Play')"));
   await until("a court on both", "[0,1].every((k) => F(k).querySelector('canvas'))", 60);
   await Bun.sleep(9000);
   await shot(`${tag}4-game`);
