@@ -63,7 +63,7 @@ export class FootEar extends Ear {
       word === "stiff" ||
       word === "wrap" ||
       word === "shed" ||
-      word === "jam" ||
+      (word === "jam" && !e.endsWith(":miss")) ||
       word === "fit"
     )
       this.say("padsSoft", 0.2, this.at(him) ?? ball);

@@ -230,7 +230,7 @@ function DuelHint({ n, air, asks, how, guard }: { n: number; air: boolean; asks:
   return (
     <div className="pointer-events-none absolute left-3 top-[84px] z-10 flex flex-col items-start gap-1.5 font-display uppercase leading-none" style={{ marginLeft: "var(--side-l, 0px)" }}>
       {rows.map((r, i) => (
-        <div key={r} className={`jp-glass rounded-xl px-3 py-2 ${air ? (i === 0 ? "text-[26px] text-primary-foreground !bg-primary" : "text-[20px] text-foreground") : "text-[15px] text-foreground"}`}>
+        <div key={r} className={`rounded-xl px-3 py-2 ${air ? (i === 0 ? "bg-primary text-[26px] text-primary-foreground" : "bg-background/85 text-[20px] text-foreground") : "bg-background/85 text-[15px] text-foreground"}`}>
           {r}
         </div>
       ))}

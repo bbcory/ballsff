@@ -3723,7 +3723,7 @@ export class Stage {
         if (!one && (!sim.targets.includes(e) || !sim.ents.some((d) => d.side === "d" && !d.role.startsWith("DL") && Math.hypot(d.x - e.x, d.y - e.y) < 5))) continue;
         const r = this.rigs.get(e.id);
         if (!r) continue;
-        const how = !one ? "free" : ev.startsWith("jam") ? "held" : "won";
+        const how = !one ? "free" : ev.startsWith("jam") && !ev.endsWith(":miss") ? "held" : "won";
         const id = release2(r.about(e), when(r), r.last["release"], how) ?? releaseMove(r.about(e), when(r), r.last["release"], how);
         r.last["release"] = id;
         if (how === "held") this.press(sim, e);
