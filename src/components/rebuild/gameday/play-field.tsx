@@ -1310,15 +1310,15 @@ export function PlayField({
       {side === "d" && phase === "live" && <div className="pointer-events-none absolute inset-y-0 right-0 z-[5] w-1/2 border-l border-dashed border-foreground/15" />}
       <div ref={deck} className="pointer-events-none absolute inset-x-0 bottom-0 z-10 select-none px-2.5 pb-[calc(0.6rem+var(--safe-bottom,0px))]" style={{ touchAction: "none", paddingLeft: "calc(0.625rem + var(--side-l, 0px))", paddingRight: "calc(0.625rem + var(--side-r, 0px))" }}>
         {phase === "pre" && !calling && !covered && !locked && (arcNow.heat >= 10 || arcNow.lit) && meter}
-        {arc && !(career && padMode && arcNow.mode !== "tackle") && (phase === "live" || phase === "run") && arcNow.mode && arcNow.mode !== "pass" ? (
-          <div className="flex items-end justify-between">
-            {pad}
-            <ArcadePad inward={sim ? inward(sim) : 1} swipes={swipes} hint={hint} air={airOpen} one={!!career} now={arcNow} tell={tell} sim={() => simRef.current} ring={catchRing} />
-          </div>
-        ) : inDuel(sim) && (phase === "live" || airNow || (phase === "air" && !!sim?.oo?.guard)) ? (
+        {inDuel(sim) && (phase === "live" || airNow || (phase === "air" && !!sim?.oo?.guard)) ? (
           <div className="flex items-end justify-between">
             {pad}
             <DuelHint n={duels.current} air={airNow || phase === "air"} guard={!!sim?.oo?.guard} how={!sim?.oo?.stance.up ? "off" : sim.oo.stance.side ? "side" : "square"} />
+          </div>
+        ) : arc && !(career && padMode && arcNow.mode !== "tackle") && (phase === "live" || phase === "run") && arcNow.mode && arcNow.mode !== "pass" ? (
+          <div className="flex items-end justify-between">
+            {pad}
+            <ArcadePad inward={sim ? inward(sim) : 1} swipes={swipes} hint={hint} air={airOpen} one={!!career} now={arcNow} tell={tell} sim={() => simRef.current} ring={catchRing} />
           </div>
         ) : career && padMode && (phase === "live" || phase === "run") ? (
           <div className="flex items-end justify-between">
