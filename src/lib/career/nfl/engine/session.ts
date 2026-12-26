@@ -12,7 +12,7 @@
  *
  * Pure and seeded. No drawing.
  */
-import type { Stance } from "@/lib/rebuild/play/duel";
+import { DUELS, type Stance } from "@/lib/rebuild/play/duel";
 import { Rotation, WHY, type Why } from "./rotation";
 import { WalkOff, type OffFor } from "./walkoff";
 import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
@@ -254,7 +254,7 @@ export class CareerSession {
   /** The engine is about to snap it: is this one his to play? */
   /** Receiver against corner: every down he plays is his business, so the others are counted, not played. Which way he broke lately, newest first. */
   private get duels(): boolean {
-    return !!this.arcade && (this.pos === "WR" || this.pos === "TE" || this.pos === "CB");
+    return DUELS.on && !!this.arcade && (this.pos === "WR" || this.pos === "TE" || this.pos === "CB");
   }
   private lateIdle = 0;
   private broke: (-1 | 1)[] = [];

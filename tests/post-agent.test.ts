@@ -132,11 +132,12 @@ describe("guess the player", () => {
   it("runs every TikTok template at least once a week, three a day, no repeats in a day", () => {
     const days = ["2026-12-13", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19"];
     const all = new Set<string>();
+    const uses: Array<{ day: string; slot: number; template: string }> = [];
     for (const d of days) {
-      const t = planDay(d).filter((p) => p.platform === "tiktok" && p.slot <= 13).map((p) => p.template);
+      const t = planDay(d, [], uses).filter((p) => p.platform === "tiktok" && p.slot <= 13);
       expect(t).toHaveLength(3);
-      expect(new Set(t).size).toBe(3);
-      t.forEach((x) => all.add(x));
+      expect(new Set(t.map((x) => x.template)).size).toBe(3);
+      t.forEach((x) => { all.add(x.template); uses.push({ day: d, slot: x.slot, template: x.template }); });
     }
     expect(all.size).toBe(15);
   });
