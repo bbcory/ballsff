@@ -8,7 +8,7 @@ import { flatOut } from "@/components/rebuild/athlete/football-set";
 import { loadHero } from "@/components/rebuild/athlete/hero";
 import { want } from "@/components/rebuild/athlete/packs";
 localStorage.setItem("bb-arcade", "1");
-const q = new URLSearchParams(location.search), g = 1 / 60, H = 6.5, YD = 2.05, old = q.has("old");
+const q = new URLSearchParams(location.search), g = 1 / 60, H = 6.5, YD = 2.9, old = q.has("old");
 await Promise.all([loadAthletes("nfl"), loadHero(1, true), want("nfl-cut")]);
 flatOut(!old);
 const ROWS: [string, number, "light" | "heavy", number, number][] = [["a fast receiver, 9.8", 0, "light", 9.8, 9.8], ["a receiver, 6.5", 0, "light", 6.5, 6.5], ["a big lineman, 7.6", 2, "heavy", 7.6, 7.6], ["a receiver, 4 up to 9.8", 0, "light", 4, 9.8], ["a lineman, 3 up to 7.6", 2, "heavy", 3, 7.6]];
@@ -46,7 +46,7 @@ for (const [k, [[name, size, how, from, to], view]] of lines.entries()) {
       }
     }
     past = now;
-    const at = up ? n * 0.15 : (n * (how === "heavy" ? 0.46 : 0.43)) / (cols - 1);
+    const at = up ? n * 0.15 : (n * (how === "heavy" ? 0.5 : 0.47)) / (cols - 1);
     if (t >= at - 1e-6) {
       const eye = ath.root.position.clone().setY(2.7), away = 21, dir = view ? new THREE.Vector3(0.05, 0, -1).normalize() : new THREE.Vector3(-1, 0, 0.12).normalize();
       s.cam.aspect = w / h; s.cam.position.copy(eye).addScaledVector(dir, away).setY(eye.y + away * 0.16); s.cam.lookAt(eye); s.cam.updateProjectionMatrix();

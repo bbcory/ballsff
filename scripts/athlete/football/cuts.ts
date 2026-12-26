@@ -6,7 +6,7 @@ import { BI, Drive, loadAthletes, type Athlete } from "@/components/rebuild/athl
 import { loadHero } from "@/components/rebuild/athlete/hero";
 import { packClip, want } from "@/components/rebuild/athlete/packs";
 localStorage.setItem("bb-arcade", "1");
-const q = new URLSearchParams(location.search), g = 1 / 60, H = 6.5, YD = 2.05, TOP = 9.3, ACC = 32;
+const q = new URLSearchParams(location.search), g = 1 / 60, H = 6.5, YD = 2.9, TOP = 9.3, ACC = 32;
 const { flatOut } = await import("@/components/rebuild/athlete/football-set"); flatOut(true);
 await Promise.all([loadAthletes("nfl"), loadHero(1, true), q.has("old") ? null : want("nfl-cut"), want("nfl-routes")]);
 /** Speed he comes with, degrees to his left, speed he wants (yards a second), how long the drawing is given (seconds). */

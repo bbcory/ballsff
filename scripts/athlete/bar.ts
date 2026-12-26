@@ -378,7 +378,7 @@ export interface Verdict {
 }
 const BUILDS = [padBuild(-0.2), padBuild(0.35), padBuild(1.15)];
 const men: Partial<Record<Sport, Man[]>> = {};
-function menOf(sport: Sport): Man[] {
+export function menOf(sport: Sport): Man[] {
   return (men[sport] ??= ((sport === "nba" ? [["slight man", buildOf(73, 168)], ["ordinary man", buildOf(79, 215)], ["big man", buildOf(84, 290)]] : [["slight man", padBuild(-0.2)], ["ordinary man", padBuild(0.35)], ["big man", padBuild(1.15)]]) as [string, Build][]).map(([name, build], i) => {
     const fresh = () => {
       const ath = new Athlete(H, build, sport === "nba" ? "arcade" : null, sport === "nba");

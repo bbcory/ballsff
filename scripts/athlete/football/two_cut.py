@@ -5,7 +5,8 @@ from two_kit import *
 import two_kit
 
 MOVES = {}
-TOP, ACC, SPIN = 9.3 / 2.05, 32 / 2.05, 11.0  # heights a second, a second; radians a second
+TALL = 2.9  # yards, as the game draws him
+TOP, ACC, SPIN = 9.3 / TALL, 32 / TALL, 11.0  # heights a second, a second; radians a second
 
 
 def move(f):
@@ -74,6 +75,45 @@ def ckWheel():
         [("p", -1.4, 1.4, 0.04, 0.06), ("n", 2.1, 7.4, *spot(w, -0.12, z + 0.05, 0.6)), ("p", 7.2, 10.8, 0.05, 0.06)], w)
 
 
+def veer(deg, foot, on=2.0, off=7.0, dx=0.09, dz=0.05, low=0.40, lean=-0.30, n=15, then=1.6, tw=0.35, arms=None, head=1.0):
+    """A turn at full speed off one foot: "n" the outer one (he pushes himself round), "p" the inner one (he rolls over it and the other leg crosses in front)."""
+    w = real(n, TOP, deg)
+    k = deg / 90
+    far, near = arms or (dict(r=(0.33, 0.76, 0.12), rf=(0.6, 0.0, 0.75), rp=(-0.1, -0.95, 0.2), re=(0.6, 0.2, -0.75)), dict(l=(0.31, 0.62, 0.06), lf=(0.35, -0.6, 0.7), lp=(-0.6, -0.4, -0.5), le=(0.8, 0.3, -0.5)))
+    other = "p" if foot == "n" else "n"
+    mid = (on + off) / 2
+    return cut(n, [
+        (0, P(RUNS, h=(0, 0.47, 0.01), t=(0.26, 0.02, -0.06))),
+        (mid - 0.8, dict(e="snap", h=((-0.03 if foot == "n" else 0.02), low, -0.02), t=(0.22, lean * 0.55, -0.10), b=(0.10, lean * 0.12, 0.10 * head), eye=(2.2 * k + 0.6, 0.8, 3), **far, **near)),
+        (off, dict(e="snap", h=(0.04, low + 0.02, 0.04), t=(0.46, lean, 0.12), b=(0.08, lean * 0.2, 0.20 * head), eye=(1.4, 0.8, 4), **LEAD)),
+        (n - 1, OFF())],
+        [(other, on - 3.6, on - 0.4, 0.02, 0.03), (foot, on, off, dx, dz, tw), (other, off + then, off + then + 3.6, 0.02, 0.03)], w)
+
+
+@move
+def ck45():
+    # a slant at full speed: one hard step out, and he is across
+    return veer(45, "n", off=6.4, low=0.405, lean=-0.26, dx=0.10)
+
+
+@move
+def ck45x():
+    # the same off the inner foot: he rolls over it, the outer leg comes across in front
+    return veer(45, "p", off=6.4, low=0.42, lean=-0.32, dx=-0.05)
+
+
+@move
+def ck90():
+    # square: sinks over the outer foot, hips down, and out flat
+    return veer(90, "n", off=7.6, low=0.385, lean=-0.40, dx=0.10, dz=0.05)
+
+
+@move
+def ck90x():
+    # square off the inner foot: right over on his side, crossing over
+    return veer(90, "p", off=7.6, low=0.385, lean=-0.46, dx=0.0, dz=0.08)
+
+
 @move
 def ckStop():
     # stops dead out of full speed: three stabs, chest back, arms out wide; it throws him up on his toes, and he stands ready on both feet
@@ -109,10 +149,10 @@ def pumps(r, n, front, back, bent, out):
     for s, sg in (("p", -1), ("n", 1)):
         w = sg * (np.cos(x) + np.cos(3 * x) / 9) / (1 + 1 / 9)
         u = (w + 1) / 2
-        a, b = np.radians(back + (front - back) * u), np.radians(bent[1] + (bent[0] - bent[1]) * u + 30 * (1 - w * w))  # (closer as it goes past his thigh)
+        a, b = np.radians(back + (front - back) * u), np.radians(bent[1] + (bent[0] - bent[1]) * u + 38 * (1 - w * w))  # (closer as it goes past his thigh)
         A, B, C = (JP[I(j + s)] for j in ("arm", "fore", "hand"))
         up, fore, o = np.linalg.norm(B - A), np.linalg.norm(C - B), SGN[s]
-        side = np.stack([o * np.sin(np.radians(out + 18 * (1 - w * w))), -np.cos(a), np.sin(a)], 1)
+        side = np.stack([o * np.sin(np.radians(out + 23 * (1 - w * w))), -np.cos(a), np.sin(a)], 1)
         # (The forearm comes in across him in front, and goes straight back behind.)
         lower = np.stack([-o * (-0.10 + 0.42 * u), -np.cos(a + b), np.sin(a + b)], 1)
         elbow = A + norm(side) * up
@@ -143,16 +183,17 @@ EARLY = [(0.63, 1.5), (0.40, 1.25)]
 
 @move
 def goFull():
-    # flat out: tall and leaning into it, heel to his seat, knee up at the hip, the arms long; a round covers two of his height
-    return {**flat("goFull", 14, 2.05, EARLY, (50, -64, (96, 66), 20), (1.58, 2.25, 0.12), 0.19, 0.505, 0.040, 0.27, 0.075, 0.27, 0.40, 1.2, 1.0, coil=0.56, tip=0.05, back=0.03, split=0.26, eye=1.0,
+    # flat out: tall and leaning into it, heel to his seat, knee up at the hip, the arms long; a round covers 1.66 of his height
+    return {**flat("goFull", 15, 1.66, EARLY, (50, -64, (96, 66), 20), (1.58, 2.25, 0.12), 0.19, 0.505, 0.040, 0.27, 0.075, 0.27, 0.40, 1.2, 1.0, coil=0.56, tip=0.05, back=0.03, split=0.26, eye=1.0,
                    arms=lambda R: (R.at(R.CHIN, 0, 0.02, 0.0), R.at(R.POCKET, -0.04, 0.05, -0.06))), "like": "goSprint"}
 
 
 @move
 def goFullBig():
     # a big man flat out: shorter and lower over the grass, feet wide, more lean, shoulders going from side to side, elbows out
-    return {**flat("goFullBig", 15, 1.80, [(0.60, 1.5), (0.46, 1.35)], (40, -56, (92, 66), 32), (1.34, 1.95, 0.09), 0.235, 0.484, 0.034, 0.36, 0.120, 0.20, 0.28, 1.1, 0.8, coil=0.50, sway=0.03, tip=0.10, back=0.06, split=0.20, eye=0.95, sway2=0.06,
+    return {**flat("goFullBig", 16, 1.42, [(0.60, 1.5), (0.46, 1.35)], (40, -56, (92, 66), 32), (1.34, 1.95, 0.09), 0.235, 0.484, 0.034, 0.36, 0.120, 0.20, 0.28, 1.1, 0.8, coil=0.50, sway=0.03, tip=0.10, back=0.06, split=0.20, eye=0.95, sway2=0.06,
                    arms=lambda R: (R.at(R.CHIN, -0.05, -0.02, 0.03), R.at(R.POCKET, -0.09, 0.07, -0.03))), "like": "goPound"}
 
 
-INFO = dict(goFull=("goSprint", "Flat out, tall"), goFullBig=("goPound", "A big man flat out"), ckBack=("brBack", "Right back the way he came, running"), ckWheel=("brBack", "Three quarters round, running"), ckStop=("brStutter", "Stops dead, and is ready"), ckOff=("rlFire", "Off to the side out of standing"))
+INFO = dict(goFull=("goSprint", "Flat out, tall"), goFullBig=("goPound", "A big man flat out"), ckBack=("brBack", "Right back the way he came, running"), ckWheel=("brBack", "Three quarters round, running"), ck45=("brPlant", "Slant at full speed, outer foot"), ck45x=("brPlant", "Slant at full speed, inner foot"), ck90=("brPlant", "Square cut at full speed, outer foot"), ck90x=("brSpeed", "Square cut at full speed, inner foot"),
+            ckStop=("brStutter", "Stops dead, and is ready"), ckOff=("rlFire", "Off to the side out of standing"))

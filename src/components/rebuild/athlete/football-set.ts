@@ -16,9 +16,10 @@ export const footballFile = () => (arcadeFootball() ? `arcade-football-${ARCADE_
 /** The frame the ball leaves his hand in a throw. */
 export const RELEASE = 8;
 
-/** Flat out (pack nfl-cut): the core's fastest is made for 2.85 heights a second (a heavy man's for 1.75), and free football runs 4.5. What a round covers, and in how many
+/** Flat out (pack nfl-cut): free football's fastest, 3.3 heights a second (he is drawn 2.9 yards tall), a heavy man's 2.6. The core's sprint is made for 2.85 and sits, a
+ *  heavy man's for 1.75. What a round covers, and in how many
  *  frames. */
-const FULL = { goFull: { far: 2.05, n: 14 }, goFullBig: { far: 1.8, n: 15 } } as const;
+const FULL = { goFull: { far: 1.66, n: 15 }, goFullBig: { far: 1.42, n: 16 } } as const;
 export type Gait = keyof typeof STRIDE | keyof typeof FULL;
 const isFull = (g: string): g is keyof typeof FULL => g in FULL;
 /** Free football only, until it has been seen in a normal down (Jarvis, Dec 26): the stage says which it is. Then this goes, and it is always on. */
@@ -32,8 +33,8 @@ const DRIVE = (["goDrive", "goJog", "goRun"] as const).map((g) => [g, pace(g)] a
 const HEAVY = (["goWalk", "goJog", "goPound"] as const).map((g) => [g, pace(g)] as const);
 
 const top = (g: keyof typeof FULL) => [g, (FULL[g].far * 30) / FULL[g].n] as const;
-// (Not by way of the core's sprint, which sits: from its run on he stands up as he gets faster.)
-const LIGHT_UP: readonly (readonly [Gait, number])[] = [...LIGHT.slice(0, 3), top("goFull")];
+// (Not by way of the core's run and sprint, which sit: from a jog on he stands up as he gets faster.)
+const LIGHT_UP: readonly (readonly [Gait, number])[] = [...LIGHT.slice(0, 2), top("goFull")];
 const HEAVY_UP: readonly (readonly [Gait, number])[] = [...HEAVY, top("goFullBig")];
 
 /** The most rounds a second his legs make. */

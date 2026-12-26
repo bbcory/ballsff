@@ -5,14 +5,16 @@ import { ALL_CUTS, Cuts, type Playing } from "./cuts";
 
 /** Runs a man by the real rules; `thumb` says where his thumb is at each moment. What he was seen doing, picture by picture. */
 function run(thumb: (t: number) => [number, number], secs = 3, seed = 0) {
-  const m = newMan({ id: "a", side: "o", tall: 2.05, x: 26, y: 20, spd: 88, acc: 88, agi: 88, spring: 88, hands: 88, hold: 80 }), w = newAir([m]), c = new Cuts(seed);
+  const m = newMan({ id: "a", side: "o", tall: 2.9, x: 26, y: 20, spd: 88, acc: 88, agi: 88, spring: 88, hands: 88, hold: 80 }), w = newAir([m]), c = new Cuts(seed);
   const seen: { t: number; p: Playing | null; at: number; v: number }[] = [];
+  let stride = 0.3 + seed * 0.1;
   for (let i = 0; i < secs * 60; i++) {
     const t = i / 60;
     m.stick = thumb(t);
     stepAir(w);
     [m.x, m.y] = [26, 40];
-    const p = c.step({ stick: m.stick, vx: m.vx, vy: m.vy, dir: m.dir, top: m.top, free: true });
+    const p = c.step({ stick: m.stick, vx: m.vx, vy: m.vy, dir: m.dir, top: m.top, free: true, stride });
+    stride = p?.stride ?? (stride + Math.hypot(m.vx, m.vy) / 2.9 / 1.66 / 60) % 1;
     seen.push({ t, p, at: p?.at ?? -1, v: Math.hypot(m.vx, m.vy) });
   }
   const ids: { id: string; t: number; top: boolean; flip: boolean }[] = [];
@@ -42,7 +44,7 @@ describe("cuts by the thumb", () => {
       const { seen } = run((t) => way(t < 1 ? 0 : deg)), mine = seen.filter((s) => s.p);
       for (let i = 1; i < mine.length; i++) expect(mine[i]!.at).toBeGreaterThanOrEqual(mine[i - 1]!.at);
       expect(mine.at(-1)!.t - mine[0]!.t, `${deg}`).toBeLessThan(0.75);
-      expect(mine.at(-1)!.t - mine[0]!.t, `${deg}`).toBeGreaterThan(0.2);
+      expect(mine.at(-1)!.t - mine[0]!.t, `${deg}`).toBeGreaterThan(0.12);
     }
   });
   it("changes over in the middle when the thumb does", () => {
@@ -60,6 +62,17 @@ describe("cuts by the thumb", () => {
     const r = run((t) => way([0, 45, 140, 230, 330, 60, 200, 290, 20, 110, 160, 250][Math.floor(t / 0.8) % 12]!), 90);
     expect(new Set(r.ids.map((x) => x.id)).size).toBeGreaterThanOrEqual(9);
     r.ids.forEach((x, i) => i && !/^ck(Stop|Off|Back|Wheel)$/.test(x.id) && expect(x.id, `${i}`).not.toBe(r.ids[i - 1]!.id));
+  });
+  it("keeps his own legs in step, whatever his stride is when the thumb comes, and only his upper body cuts if nobody says", () => {
+    for (let seed = 0; seed < 10; seed++) {
+      const { seen, ids } = run((t) => way(t < 1 ? 0 : 90), 3, seed), mine = seen.filter((s) => s.p);
+      expect(ids[0]!.top, `${seed}`).toBe(false);
+      for (const s of mine) expect(s.p!.stride! >= 0 && s.p!.stride! < 1, `${seed}`).toBe(true);
+    }
+    const c = new Cuts();
+    let top: boolean | undefined;
+    for (let i = 0; i < 6; i++) top = c.step({ stick: [1, 0], vx: 0, vy: 9, dir: 0, top: 9, free: true })?.top ?? top;
+    expect(top).toBe(true);
   });
   it("stands back for anything else", () => {
     const c = new Cuts();

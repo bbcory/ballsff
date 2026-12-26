@@ -8,7 +8,7 @@ import { loadHero } from "@/components/rebuild/athlete/hero";
 import { want } from "@/components/rebuild/athlete/packs";
 import { DIVES } from "@/components/rebuild/gameday/dives";
 localStorage.setItem("bb-arcade", "1");
-const q = new URLSearchParams(location.search), g = 1 / 60, H = 6.5, YD = 2.1, AIR = 0.6;
+const q = new URLSearchParams(location.search), g = 1 / 60, H = 6.5, YD = 2.9, AIR = 0.6;
 await Promise.all([loadAthletes("nfl"), loadHero(1, true), want("nfl-dive")]);
 const list = Object.entries(DIVES).filter(([id]) => !q.get("only") || q.get("only")!.split(",").includes(id));
 const cv = document.getElementById("c") as HTMLCanvasElement, [w, h, cols, foot] = [300, 230, 12, 44], short = q.has("short"), R = short ? 3 : 4;
@@ -65,7 +65,7 @@ for (const [k, [id, d]] of list.entries()) {
     s.end();
   }
   x2.font = "14px monospace"; x2.fillStyle = most.some((m, j) => m[0]! > LIMIT[j]!) ? "#ffb454" : "#9be29b";
-  x2.fillText(`${id}  most in a sixtieth of a second, yards: ` + most.map((m, j) => `${NAMES[j]} ${m[0]!.toFixed(2)} of ${LIMIT[j]} (at ${m[1]!.toFixed(2)} s)`).join("   "), 8, top + R * h + 26);
+  x2.fillText(`${id}  most in a sixtieth of a second, yards on a man 2.9 yards tall: ` + most.map((m, j) => `${NAMES[j]} ${m[0]!.toFixed(2)} of ${LIMIT[j]} (at ${m[1]!.toFixed(2)} s)`).join("   "), 8, top + R * h + 26);
 }
 await fetch(`/shot?name=${q.get("save") ?? "sheets/dives"}`, { method: "POST", body: await new Promise<Blob>((ok) => out.toBlob((b) => ok(b!))) });
 document.title = `done ${list.length}`;
