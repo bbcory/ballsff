@@ -24,7 +24,7 @@ import { boards, bursts, FEEL, firstStep, handles, hisDefense, hisShot, hangs, n
 import { roomy } from "./glass";
 import { canGlass, caughtHow, type Caught, chaserOf, cpuChase, dived, glassAt, leapAt, lobHang, offGlass, reachFor, STUNT, stunting, trailer } from "./stunts";
 import { askStep, goesOut, STOP, stopFor, Stops, type StopWhy } from "./stops";
-import { AHEAD, byHisFeet, onTheFloor, openLane } from "./ahead";
+import { AHEAD, aside, byHisFeet, givesWay, onTheFloor, openLane } from "./ahead";
 import { FLOW, flowing, getBack, giveOver, hurrying, leak, outPass, outStep, runOut, stopBall, takeOut, workIt } from "./flow";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
 import { Park, parkAfter, parkAir, parkBall, parkCheck, parkSlam, parkDefense, parkIn, parkOffense, parkPin, parkPts, parkSteer, parkUnturn, type ParkRules } from "@/lib/park/game/rules";
@@ -2751,6 +2751,11 @@ export class HoopSim {
               this.fire(scr, "brick");
             }
           }
+        }
+        const left = givesWay(this, a, b);
+        if (left) {
+          aside(left === a ? b : a, left, room);
+          continue;
         }
         const wa = air && a.act === "shoot" ? 0 : air && b.act === "shoot" ? 1 : clamp(0.5 + (sa - sb) * 0.07 + (mates ? 0 : str + yields(this, a, b)), 0.12, 0.88);
         const stopA = mates || this.ball.holder !== a.i ? 1 : stopped(this, a, b);

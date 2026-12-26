@@ -27,6 +27,8 @@ export const AHEAD = {
   /** A dunk: nobody on his feet nearer than this to his way to the rim (feet), and this much speed unless he is under it already. */
   lane: 2.2,
   run: [6, 4],
+  /** How far a beaten man is shouldered aside in a step (feet). */
+  shoulder: 0.32,
   /** The person's own man turning right round: so many times quicker, and how fast he faces the new way (radians a step). */
   round: 1.7,
   face: 0.42,
@@ -57,6 +59,32 @@ export function byHisFeet(sim: HoopSim, e: Ent, d: Ent, beat: number, vx: number
   const [caught, square] = AHEAD.better;
   return Math.round(beat * (with_ < -AHEAD.goes ? clamp(1 - good * caught, 0.45, 1) : with_ > AHEAD.goes ? AHEAD.along : clamp(AHEAD.still - good * square, 0.15, 1)));
 }
+/** Beaten is beaten: a man frozen by a move is no wall. Whoever froze him goes by, and it is the frozen one who gives way. */
+export const givesWay = (sim: HoopSim, a: Ent, b: Ent): Ent | null => {
+  const h = sim.arc?.rules.ahead ? sim.handler() : null;
+  const d = !h ? null : h === a ? b : h === b ? a : null;
+  return h && d && d.side !== h.side && h.man === d.i && d.stun > 0 && !d.down && h.since2 < 75 ? d : null;
+};
+/** Out of his way to the side, not along in front of him: moves the frozen man `d` until he is `room` feet from the line `h` is running on. */
+export function aside(h: Ent, d: Ent, room: number) {
+  const v = Math.hypot(h.vx, h.vy);
+  const [dx, dy] = [d.x - h.x, d.y - h.y];
+  // (Standing still, or already going away from him: just apart.)
+  const [ux, uy] = v > 3 ? [h.vx / v, h.vy / v] : [0, 0];
+  const over = dx * -uy + dy * ux;
+  const s = over >= 0 ? 1 : -1;
+  if (v <= 3 || dx * ux + dy * uy < 0) {
+    const l = Math.hypot(dx, dy) || 1;
+    d.x += (dx / l) * Math.min(room - l, AHEAD.shoulder);
+    d.y += (dy / l) * Math.min(room - l, AHEAD.shoulder);
+    return;
+  }
+  const by = Math.min(Math.max(0, room - Math.abs(over)), AHEAD.shoulder);
+  d.x += -uy * s * by;
+  d.y += ux * s * by;
+}
+/** He has got past the man who was on him, for the word on the screen: nearer to the rim by a good foot. */
+export const isPast = (h: Ent, d: Ent) => rimDist(h.x, h.y) < rimDist(d.x, d.y) - 1.2;
 /** Is there a lane to dunk in: nobody on his feet in the way, and a run at it? */
 export function openLane(sim: HoopSim, e: Ent): boolean {
   if (!sim.arc?.rules.ahead) return true;

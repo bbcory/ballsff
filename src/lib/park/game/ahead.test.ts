@@ -52,6 +52,22 @@ describe("Park's button: how the man on the ball guards", () => {
     expect(frozen(-6)).toBeGreaterThan(frozen(0));
     expect(frozen(0)).toBeGreaterThan(frozen(6));
   });
+  it("B: a man who has been beaten is no wall: he goes by him, and isn't stuck on somebody who is frozen", () => {
+    let by = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const { g, me, d } = ready(seed, true);
+      d.vx = -7;
+      g.stick(0, 1, -0.4);
+      g.dribble(0, "cross", 1);
+      for (let k = 0; k < 40 && g.has(0); k++) {
+        const r = Math.hypot(25 - me.x, 5.25 - me.y);
+        if (k > 8) g.stick(0, (25 - me.x) / r, (5.25 - me.y) / r);
+        g.step();
+      }
+      if (past(me, d)) by++;
+    }
+    expect(by).toBeGreaterThanOrEqual(9);
+  });
   it("B: a dunk needs a lane, A doesn't ask", () => {
     const kind = (b: boolean, x: number) => {
       const { g, me, d } = ready(6, b);
