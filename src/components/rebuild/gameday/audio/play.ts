@@ -64,7 +64,7 @@ function needs(v: Venue): SoundId[] {
           : FEW;
   const play =
     v === "stadium"
-      ? [...FOOT, "upGrass", "slideGrass"]
+      ? ([...FOOT, "upGrass", "slideGrass"] as const)
       : v === "lot"
         ? ([
             ...FOOT,
