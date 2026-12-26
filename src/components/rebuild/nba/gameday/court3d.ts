@@ -2676,6 +2676,13 @@ export class Court3D {
    * of drawing it is gone, and nothing is built.
    */
   private noShadows() {
+    // (Only once a shadow has been drawn. A phone remembered as slow takes this step before its first picture: with
+    // no shadow drawn yet, everything the shadow falls on, floor and players, came out blank. There the light simply
+    // casts none, which costs nothing, since no paint has been built yet.)
+    if (!this.sun.shadow.map) {
+      this.sun.castShadow = false;
+      return;
+    }
     this.sun.shadow.intensity = 0;
     this.sun.shadow.autoUpdate = false;
     this.sun.shadow.needsUpdate = false;

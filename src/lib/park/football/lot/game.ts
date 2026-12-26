@@ -52,6 +52,22 @@ const TASK: Record<ParkPlay["id"], string> = {
   pitch: "The pitch is yours. Get outside.",
 };
 
+/** A game between downs, as it is saved or handed to another phone. */
+export interface LotKept {
+  team: string;
+  seed: number;
+  g: FootGame;
+  /** What the computer's team remembers of his calls and its own. */
+  o: [string, [number, number]][];
+  d: [string, [number, number]][];
+  choosing: boolean;
+  last: LotLine | null;
+  opened?: [boolean, boolean];
+}
+
+/** Yards past the usual start that each team's first drive of a game begins. */
+export const FIRST_OUT = 6;
+
 export class LotGame {
   readonly g: FootGame;
   readonly team: FootballTeam;
@@ -63,21 +79,52 @@ export class LotGame {
   last: LotLine | null = null;
   /** A touchdown of his team's: 1 or 2 is still to be chosen (`tryFor`). */
   choosing = false;
-  private readonly seed: number;
-  private readonly calls: Rng;
-  private readonly eyes: Rng;
+  /** The game's own seed (the one given, mixed with the team). */
+  readonly seed: number;
+  private readonly raw: number;
+  /** The computer team's dice, started again at the top of every down (and so the same on a phone that picks the game up there). */
+  private dice: Rng;
+  /** The game as the down being played began, for a save asked for in the middle of it. */
+  private top: LotKept | null = null;
+  /** Which teams have had their first drive from their own end. */
+  private opened: [boolean, boolean] = [false, false];
   private passer: FootPasser | null = null;
   private free: FootFree | null = null;
 
   /** `me`: his own football player, or left out a stand-in. `first`: who has the ball first (0: he does). */
   constructor(teamId: string, seed: number, readonly me: Player = stand(), first: 0 | 1 = 0, rules: FootRules = FOOT_RULES) {
     this.team = footballTeam(teamId);
+    this.raw = seed;
     this.seed = mixSeed(seed, `lot:${teamId}`);
     this.g = newFoot(first, rules);
-    this.brain = new FootBrain(this.team, makeRng(mixSeed(this.seed, "brain")));
-    this.calls = makeRng(mixSeed(this.seed, "calls"));
-    this.eyes = makeRng(mixSeed(this.seed, "eyes"));
+    this.open();
+    this.dice = makeRng(mixSeed(this.seed, "brain0"));
+    // (The head keeps one set of dice for the game; these hand it the down's own.)
+    this.brain = new FootBrain(this.team, new Proxy({} as Rng, { get: (_, k) => this.dice[k as keyof Rng] }));
     this.mates = crew("Mate", 5).slice(0, 4).map((p, i) => ({ ...p, n: MATES[i]![0], j: MATES[i]![1] }));
+  }
+
+  /** The game between downs, small and plain: the score and the spot, and what the computer's team remembers of what was called. */
+  keep(): LotKept {
+    return this.top ?? { team: this.team.id, seed: this.raw, g: structuredClone(this.g), o: [...this.brain.o], d: [...this.brain.d], opened: [...this.opened], choosing: this.choosing, last: this.last };
+  }
+  /** A kept game, picked up at the top of the down it was kept at. */
+  static from(k: LotKept, me?: Player): LotGame {
+    const game = new LotGame(k.team, k.seed, me, k.g.poss, k.g.rules);
+    Object.assign(game.g, structuredClone(k.g));
+    for (const [key, v] of k.o) game.brain.o.set(key, [v[0], v[1]]);
+    for (const [key, v] of k.d) game.brain.d.set(key, [v[0], v[1]]);
+    [game.choosing, game.last] = [k.choosing, k.last];
+    game.opened = [!!k.opened?.[0], !!k.opened?.[1]];
+    return game;
+  }
+
+  /** The first time a team starts from its own 6 in a game it starts six yards further out (the 12): a sack on the very first snap is not a safety. */
+  private open() {
+    const { g } = this;
+    if (g.won !== null || g.tryFor || this.opened[g.poss] || g.yl !== LOT.start || g.down !== 1) return;
+    this.opened[g.poss] = true;
+    g.yl = LOT.start + FIRST_OUT;
   }
 
   get ours(): boolean {
@@ -98,25 +145,30 @@ export class LotGame {
   /** Line up the next down. With his team's ball `call` is his choice; with theirs it is left out. */
   start(call?: LotCall): LotDown {
     const { g, mates, me } = this;
+    this.top = null;
+    this.top = this.keep();
+    this.dice = makeRng(mixSeed(this.seed, `brain${g.snaps}`));
     const theirs = g.poss === 1;
+    // Fresh at the top of every down, from the seed and the count of snaps: a phone that takes the game over there plays the same down.
+    const [calls, eyes]: [Rng, Rng] = [makeRng(mixSeed(this.seed, `calls${g.snaps}`)), makeRng(mixSeed(this.seed, `eyes${g.snaps}`))];
     const [thrower, snapper, a, b] = mates as [Player, Player, Player, Player];
     const play = theirs ? this.brain.call(g) : playOf(call?.play ?? "cross");
     // A pitch goes to the last man of the five, and that is always him: with a pitch nobody "throws".
     const mine = !theirs && play.id !== "pitch" && (call?.mine ?? true);
-    const look = theirs ? callLook(g, this.calls) : this.brain.cover(g);
+    const look = theirs ? callLook(g, calls) : this.brain.cover(g);
     if (look === "blitz") g.blitzed = true;
     // The down wants its men in order (down.ts `lineupOf`): who throws, who snaps (and rushes on defense), then three more, the runner last.
     const us = theirs ? [thrower, me, snapper, a, b] : mine ? [me, snapper, thrower, a, b] : [thrower, snapper, a, b, me];
     const lineups = [lineupOf(us), footballLineup(this.team, g.rules.men)] as const;
-    const down = new ParkDown({ off: lineups[theirs ? 1 : 0], def: lineups[theirs ? 0 : 1], play, look, men: g.rules.men, count: g.rules.count, los: g.yl, rng: makeRng(mixSeed(this.seed, `d${g.snaps}`)), heat: { o: g.heat[g.poss], d: g.heat[theirs ? 0 : 1] }, sits: sitsOn(g) });
+    const down = new ParkDown({ off: lineups[theirs ? 1 : 0], def: lineups[theirs ? 0 : 1], play, look, men: g.rules.men, count: g.rules.count, los: g.yl, rng: makeRng(mixSeed(this.seed, `d${g.snaps}`)), heat: { o: g.heat[g.poss], d: g.heat[theirs ? 0 : 1] }, sits: sitsOn(g), easy: g.tryFor === 1 });
     const { sim } = down;
     const job: LotJob = theirs ? "def" : mine ? "qb" : "skill";
     // Whoever defends has the free man: him, or the computer team's own head.
     sim.control(sim.at("d", MEN[g.rules.men].d[0]!).id);
     if (job === "skill") sim.takeOff(me.id, 0);
     else sim.own(me.id);
-    this.passer = theirs ? new FootPasser(this.brain.mind, this.brain.style, this.eyes, toGo(g), matters(g)) : null;
-    this.free = theirs ? null : new FootFree(this.brain.mind, this.eyes);
+    this.passer = theirs ? new FootPasser(this.brain.mind, this.brain.style, eyes, toGo(g), matters(g)) : null;
+    this.free = theirs ? null : new FootFree(this.brain.mind, eyes);
     const task = theirs ? (look === "blitz" ? "You're coming. Go and get him." : "Guard the middle. After two lights, go and get him.") : mine ? `${play.name}. Find the open man.` : TASK[play.id];
     return (this.now = { down, job, theirs, play, look, task });
   }
@@ -164,9 +216,11 @@ export class LotGame {
     if (td && d.theirs) chooseTry(g, this.brain.tryFor(g, g.score[1] - g.score[0]));
     this.choosing = td && !d.theirs;
     this.now = null;
+    this.top = null;
+    this.open();
     return (this.last = lineOf(r, d.theirs, was, g));
   }
-  /** After his team's touchdown: one from the 3, or two from the 10. */
+  /** After his team's touchdown: one or two, from where the rules say (TRY). */
   tryFor(n: 1 | 2) {
     if (!this.choosing) return;
     this.choosing = false;

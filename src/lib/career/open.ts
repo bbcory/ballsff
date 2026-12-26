@@ -276,7 +276,19 @@ function aim(t: BuilderTable, b: Build): Slice | null {
  * more into another one himself.
  */
 export function openRest(t: BuilderTable, b: Build): Build {
-  const plain = restOf(t, b);
+  const x = follow(t, b);
+  // Nothing is bought for him that wouldn't count: no jumping for a point guard who can't dunk. (What he raised himself stays.)
+  const idle = Object.entries(t.open.only ?? {}).filter(([k, o]) => x.ceil[k]! > (b.ceil[k] ?? BOTTOM) && x.ceil[o.k]! < o.at).map(([k]) => k);
+  return idle.length ? follow(t, b, new Set(idle)) : x;
+}
+/** Does this rating count for him as he is now? */
+export const counts = (t: BuilderTable, ceil: Ratings, k: string): boolean => {
+  const o = t.open.only?.[k];
+  return !o || (ceil[o.k] ?? BOTTOM) >= o.at;
+};
+function follow(t: BuilderTable, b: Build, never?: Set<string>): Build {
+  const not = (k: string) => (never?.has(k) ? 0 : 1);
+  const plain = restOf(t, b, not);
   // What he raised says what kind of man he is: a dunker and a post scorer share their pies, and shouldn't come out the same. So what goes with it
   // is wanted more and the rest less, as far as that costs him two points of overall at the most.
   const mine = new Set(know(t).attrs.filter((k) => (b.ceil[k] ?? BOTTOM) >= RAISED));
@@ -287,7 +299,7 @@ export function openRest(t: BuilderTable, b: Build): Build {
     const body = new Set(t.pies.body.flatMap((s) => s.attrs));
     const lives = new Set(want.attrs.flatMap((k) => GOES_WITH[k] ?? []).filter((k) => body.has(k)));
     for (const by of [3, 1.9, 1.4]) {
-      const x = restOf(t, b, (k) => (lives.has(k) ? by : 1));
+      const x = restOf(t, b, (k) => not(k) * (lives.has(k) ? by : 1));
       if (openOverall(t, x.ceil) >= openOverall(t, plain.ceil) - 1 && skillsOf(t, x.ceil, x.pie)[0]!.slice === skillsOf(t, plain.ceil, plain.pie)[0]!.slice) return x;
     }
     return plain;
@@ -302,7 +314,7 @@ export function openRest(t: BuilderTable, b: Build): Build {
   // (Nothing of it raised yet: then none of it is left behind either.)
   const ours = !!want && !want.attrs.some((k) => mine.has(k));
   for (const by of [12, 5, 2.4, 1.6]) {
-    const x = restOf(t, b, (k) => (mine.has(k) ? 1 : near.has(k) ? by ** (2 * near.get(k)! - 1) : ours && want!.attrs.includes(k) ? 1 : 1 / by));
+    const x = restOf(t, b, (k) => not(k) * (mine.has(k) ? 1 : near.has(k) ? by ** (2 * near.get(k)! - 1) : ours && want!.attrs.includes(k) ? 1 : 1 / by));
     if (openOverall(t, x.ceil) >= least && (main(plain) !== want || main(x) === want)) return x;
   }
   return plain;

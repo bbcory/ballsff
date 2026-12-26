@@ -2,7 +2,7 @@
 something to say about it, a beaten man walks off with his head down, two linemen let go of each other. When each is played, and by whom, is
 gameday/after.ts's and stage3d.ts's say. `walk` = only from the waist up: he is walking meanwhile."""
 from act import *
-from amoves import STAND
+from amoves import GRASS, STAND, low_
 
 MOVES = {}
 UPR = dict(STAND, h=(0, 0.468, 0), p=(0.18, ANK, 0.05, 0, 0.35), n=(0.18, ANK, -0.04, 0, 0.35))
@@ -63,6 +63,31 @@ def afHelp():
     return m.out()
 
 
+# The same for a man on his face: he gets as far as a knee by himself, and the other one, in front of him, has a hand there for him.
+AWAY2 = 0.80
+N_UP2 = 54
+MEET2 = [(0, (0.0, 0.46, 0.36)), (20, (0.0, 0.47, 0.36)), (25, (0.0, 0.52, 0.38)), (34, (0.0, 0.66, 0.42)), (40, (0.0, 0.70, 0.42)), (N_UP2 - 1, (0.0, 0.70, 0.42))]
+
+
+@one("upFront", "Off his face on to a knee, and pulled up from there by a team mate", ground=True)
+def afUp2():
+    n = N_UP2
+    m = act(n, [(0, dict(GRASS, L=(*low_(0.24, 0.27), 0, 22), R=(*low_(0.24, 0.27), 0, 11))), (9, dict(e="io", h=(0, 0.23, -0.05), t=(1.16, 0.04, 0), eye=(0, 0.4, 3))), (18, dict(e="io", h=(0.02, 0.29, -0.06), t=(0.80, -0.05, 0.12), p=(0.18, ANK, 0.10, 0, 0.35), r=(0.20, 0.74, 0.26), eye=(0, 0.8, 1.5))), (24, dict(e="io", h=(0.01, 0.31, -0.05), t=(0.62, 0, 0.12), l=(0.30, 0.62, 0.20))),
+                (34, dict(e="io", h=(0, 0.42, 0.02), t=(0.34, 0, 0), b=(0.10, 0, 0), n=(0.18, ANK, -0.06, 0.1, 0.35))), (42, dict(e="io", h=(0, 0.468, 0.02), t=(0.10, 0, 0), b=(0.02, 0, 0), l=(0.31, 0.60, 0.12), eye=(0, 0.95, 2))), (n - 1, dict(STAND, e="io", h=(0, 0.466, 0.01), p=(0.18, ANK, 0.10, 0, 0.35), n=(0.18, ANK, -0.06, 0.1, 0.35)))], tight=1.0)
+    m.hand("n", MEET2, [(0, (0.1, 0.35, 0.9))], [(0, (0.9, 0, 0.1))], [(0, (-0.7, -0.6, -0.2))], [(0, 0), (12, 0), (21, 1), (38, 1), (48, 0), (n - 1, 0)])
+    return m.out()
+
+
+@one("gsClap", "Has a hand there for a man on one knee, pulls him up and pats him on the shoulder", ground=True)
+def afHelp2():
+    n = N_UP2
+    meet = [(f, (-x, y, AWAY2 - z)) for f, (x, y, z) in MEET2]
+    m = act(n, [(0, dict(UPR)), (10, dict(e="io", h=(0, 0.42, 0.03), t=(0.50, 0, 0.14), b=(0.16, 0, 0.10), p=(0.17, ANK, 0.12, 0, 0.3), n=(0.19, ANK, -0.14, 0.15, 0.45), l=(0.32, 0.60, 0.08), eye=(0, 0.35, 1))), (18, dict(e="io", h=(0, 0.41, 0.02), t=(0.56, 0, 0.16))), (25, dict(e="io", h=(0, 0.41, -0.02), t=(0.42, 0, 0.12))), (34, dict(e="io", h=(0, 0.43, -0.09), t=(0.04, 0, 0.08), b=(-0.02, 0, 0), eye=(0, 0.7, 1))),
+                (40, dict(e="io", h=(0, 0.462, -0.03), t=(0.12, 0, 0), b=(0.04, 0, 0), l=(0.13, 0.88, 0.34), lf=(-0.2, 0.3, 0.9), lp=(-0.1, -0.95, 0.2), le=(0.9, -0.2, 0), eye=(0, 0.95, 1.5))), (43, dict(e="io", l=(0.15, 0.95, 0.31))), (46, dict(e="io", l=(0.13, 0.88, 0.34))), (n - 1, dict(UPR, e="io", h=(0, 0.462, 0), p=(0.17, ANK, 0.12, 0, 0.3), n=(0.19, ANK, -0.14, 0.15, 0.45), l=(0.24, 0.74, 0.20)))], tight=1.0)
+    m.hand("n", meet, [(0, (0.1, -0.1, 0.98))], [(0, (0.9, 0.1, 0.1))], [(0, (-0.8, -0.2, -0.5))], [(0, 0), (6, 0), (17, 1), (38, 1), (48, 0), (n - 1, 0)])
+    return m.out()
+
+
 # ── the man who hit him ─────────────────────────────────────────────────────
 @one("gsLeg", "Stands over him, bends down and tells him about it: two jabs of a finger, and his arms thrown wide")
 def afOver():
@@ -95,6 +120,14 @@ def afPat():
     on = dict(l=(0.40, 0.82, 0.17), lf=(0.75, 0.2, 0.55), lp=(0, -0.95, 0.1), le=(0.3, -0.6, -0.7))
     off = dict(l=(0.38, 0.91, 0.17))
     return strolls(40, [(0, UPR), (9, dict(on, **{"e": "io", "t": (0.16, 0.06, 0.25), "b": (0.06, 0.05, 0.12), "eye": (2.4, 0.85, 1.6)})), (13, dict(off, e="io")), (17, dict(e="io", l=on["l"])), (21, dict(off, e="io")), (25, dict(e="io", l=on["l"])), (39, dict(UPR, e="io"))], tight=1.0).out()
+
+
+@one("frArms", "He wants a flag: both arms flung at the man who has him covered, then a hand on his own sleeve, tugging", walk=True)
+def afFlag():
+    up = dict(l=(0.40, 0.80, 0.20), r=(0.40, 0.80, 0.20), lf=(0.5, 0.35, 0.75), rf=(0.5, 0.35, 0.75), lp=(0, 0.9, 0.3), rp=(0, 0.9, 0.3), le=(0.3, -0.85, -0.4), re=(0.3, -0.85, -0.4))
+    tug = lambda o: dict(e="io", r=(0.02 - 0.03 * o, 0.80 + 0.02 * o, 0.27), rf=(-0.85, 0.2, 0.35), rp=(-0.2, -0.5, -0.8), re=(0.9, -0.5, 0.1))
+    return strolls(72, [(0, UPR), (8, dict(up, e="io", h=(0, 0.46, 0), t=(-0.02, 0, 0.10), b=(-0.12, 0, 0.10), eye=(1.4, 1.0, 3))), (15, dict(e="io", l=(0.36, 0.72, 0.22), r=(0.36, 0.72, 0.22))), (21, dict(e="io", l=(0.42, 0.84, 0.18), r=(0.42, 0.84, 0.18), b=(-0.14, 0, -0.06), eye=(-0.6, 1.0, 3))), (28, dict(e="io")),
+                        (36, {**tug(0), "l": (0.30, 0.76, 0.24), "lf": (0.1, -0.2, 0.95), "lp": (-0.9, -0.2, 0.2), "le": (0.7, -0.7, -0.2), "t": (0.10, 0, 0), "b": (0.02, 0, 0)}), (41, tug(1)), (46, tug(0)), (51, tug(1)), (60, dict(UPR, e="io")), (71, dict(UPR, e="io"))], tight=0.95).out()
 
 
 # ── two big men letting go of each other ────────────────────────────────────

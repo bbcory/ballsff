@@ -72,6 +72,19 @@ describe("life after the whistle", () => {
         for (const m of all) if (p.get(m.id)!.some((l) => l.way === "afHang")) expect(toneOf(m.side, e)).toBe("sad");
       }
   });
+  it("lets only the man it was thrown to ask for a flag, and only when somebody broke it up", () => {
+    let seen = 0;
+    for (let n = 0; n < 80; n++)
+      for (const made of ["d7", null]) {
+        const all = men().map((m) => (m.id === "d7" ? { ...m, x: 16.5, y: 6 } : m));
+        for (const [id, l] of plans(all, { ...ENDS["drop"]!, made, n }, home))
+          if (l.some((x) => x.way === "afFlag")) {
+            seen++;
+            expect([id, made]).toEqual(["o2", "d7"]);
+          }
+      }
+    expect(seen).toBeGreaterThan(0);
+  });
   it("lets nobody walk through anybody", () => {
     // Two men straight at each other, and one past a man on the ground.
     const go = (b: { down: boolean; vx: number }) => {

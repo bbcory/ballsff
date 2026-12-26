@@ -183,3 +183,16 @@ downs, not in the thick of one. Core 522 KB, packs 50 and 21 KB.
 - Walking, from the waist up: `afHang` (beaten), `afYap` (talks at the man beside him), `afPat` (for whoever made it), `afOff` (two big men letting go).
 - `badge.html?arcade=1&n=80&each=2&moves=afUp,afOver` finds and films them in real downs. Give your server a port of its own (`PORT=`): on 5321 you may
   be looking at somebody else's folder without a word about it.
+- `afFlag`: the man a broken-up pass was meant for wants a flag. Nobody is pulled up while somebody lies or stands where the two of them need to be,
+  and only a man on his feet gets a pat. In 80 downs: 13 pulled up, 10 pats, 1 flag asked for.
+
+## Big moments on defense, and a loose ball (Dec 26)
+`pk_big.py`, pack nfl-big, 16 moves. Who does which: `gameday/big-moments.ts` (`big3`), by the kind of moment and by his weight; never what was done the
+time before, whoever did it. Counted with `bun scripts/athlete/football/moments.ts 40 masher` (add `before` for how it was): 25 different ones where there
+were 12, and the same twice running 0 times where it was 59 (in 40 games, 519 moments).
+- Sack `bmSack` `bmDust` `bmBin`; broken-up pass `bmDoor` `bmWipe` `bmWave`; fourth down `bmTurn` `bmBye` `bmDig`; forced fumble `bmButter` `bmPocket`; pick `bmRead` `bmLook`.
+- **Fourth down needs a word from the screen**: `stage.score(home, away, down, toGo)` before the snap. Nobody calls it yet, so those three are not seen in the app.
+- A loose ball: `scramble()` sends the man who gets it, `heap()` up to two more on top of him (`lbPile`, `lbPile2`), and one of each side points (`lbPoint`).
+  Nobody gets up from under somebody (`buried()`). `badge.html?…&loose=1` knocks the ball out of every other tackle, `&fourth=1` makes every third down a fourth.
+- After the whistle, second pass: `afUp2` and `afHelp2` pull a man up who lies on his face; help goes to the man who had the ball first, from up to
+  13 yards. 24 pull-ups in 80 downs, 63 hung heads. Most sacks never show a sack move: 93 of 131 are knockouts, and none of the rest came from behind.
