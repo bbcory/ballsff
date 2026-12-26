@@ -7,6 +7,7 @@
  * a corner there are three who take turns: the one who was beaten stays behind, another has gone ahead and is waiting. (He covers: still one ball at a time.)
  */
 import type { Rng } from "@/lib/games/rng";
+import { type Feel, LEGS } from "./feel";
 import { ballIn, fallsTo, leap, legs, newAir, LEAP, newMan, press, stepAir, topOf, throwBall, type Air, type LeapKind, type Man } from "./air";
 import { parkField } from "@/lib/park/field";
 import { FIELD_W, type Play } from "./design";
@@ -258,6 +259,14 @@ export class AirPractice extends PlaySim {
       legs(w, c, dt);
     }
   }
+  /** How they run (feel.ts): the thumb's man and the corner by the same legs. It may be changed at any time. */
+  get feel(): Feel {
+    return this.free.feel ?? "A";
+  }
+  set feel(f: Feel) {
+    if (f === "A") delete this.free.feel;
+    else this.free.feel = f;
+  }
   /** The thumb: any way, any time. (dx right, dy up the field, length 0 to 1.) */
   run(dx: number, dy: number) {
     this.thumbs = null;
@@ -296,7 +305,7 @@ export class AirPractice extends PlaySim {
       let up = y * Math.cos(h) - x * Math.sin(h);
       // (At the end of the field he comes to a stop, he doesn't run into it.)
       if (!this.flying && this.mode !== "corner") {
-        const left = up > 0 ? w.far - 1 - this.me.y : this.me.y - w.near - 1, most = Math.sqrt(2 * 16 * Math.max(0, left)) / this.me.top;
+        const left = up > 0 ? w.far - 1 - this.me.y : this.me.y - w.near - 1, q = this.feel === "A" ? null : LEGS[this.feel], top = this.me.top * (q?.top ?? 1), most = Math.sqrt(2 * (q ? (0.8 * top) / q.stop : 16) * Math.max(0, left)) / top;
         up = Math.max(-most, Math.min(most, up));
       }
       this.me.asks = Math.hypot(x, y);

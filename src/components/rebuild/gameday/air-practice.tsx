@@ -9,6 +9,7 @@ import type { Lineup } from "@/lib/rebuild/depth";
 import { AirPractice, orderOf, practiceLos, THROWS, type AirEnd, type AirMode, type Room, type Throw } from "@/lib/rebuild/play/air-practice";
 import { runCount, runGood, runLevel, runMode } from "@/lib/rebuild/play/air-run";
 import { ALL_PLAYS } from "@/lib/rebuild/play/design";
+import { type Feel, PAD, pushed } from "@/lib/rebuild/play/feel";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { FootHearing } from "./audio/play";
 import { useJumpPrefs } from "./prefs";
@@ -16,12 +17,23 @@ import { crowdBed, setGameSound, unlockGameSound } from "./sound";
 import type { Kit } from "./draw";
 import { GameScreen, isPaused, localDelta, localXY } from "./sideways";
 import { AirCam } from "./air-shot";
-import { feelNow, keepFeel, LOOKS, nextFeel, pushed } from "./feel";
+import { askedFeel } from "./feel";
 import type { Stage } from "./stage3d";
 
 const SAYS: Record<AirEnd["kind"], string> = { caught: "Caught", saved: "Juggled it, got it", picked: "Picked off", knocked: "Knocked away", dropped: "Dropped", missed: "Incomplete" };
 const MODES: [AirMode, string][] = [["alone", "Alone"], ["covered", "Covered"], ["corner", "You cover"]];
-const STICK = 52;
+/** The feel of his running (play/feel.ts), one of three; the choice stays on this phone. */
+const FEEL_KEY = "bb-foot-feel";
+function keptFeel(): Feel {
+  const asked = arcadeOn() ? askedFeel() : null;
+  if (asked) return asked;
+  try {
+    const f = localStorage.getItem(FEEL_KEY);
+    return arcadeOn() && (f === "B" || f === "C") ? f : "A";
+  } catch {
+    return "A";
+  }
+}
 
 /** The ball's light and tail, and the ring where the passer meant it to be met. */
 function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w: number, h: number, tail: [number, number][]) {
@@ -123,18 +135,25 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   const [knob, setKnob] = useState<[number, number]>([0, 0]);
   const gl = useRef<HTMLCanvasElement | null>(null), over = useRef<HTMLCanvasElement | null>(null), box = useRef<HTMLDivElement | null>(null);
   const sim = useRef<AirPractice | null>(null), n = useRef(0), thumb = useRef<{ id: number; x: number; y: number } | null>(null), keys = useRef(new Set<string>());
-  const props = useRef({ off, def, kit, mode, flow, room, balls });
-  props.current = { off, def, kit, mode, flow, room, balls };
+  const [feel, setFeel] = useState<Feel>(keptFeel);
+  const props = useRef({ off, def, kit, mode, flow, room, balls, feel });
+  props.current = { off, def, kit, mode, flow, room, balls, feel };
+  const nextFeel = () => {
+    const f: Feel = feel === "A" ? "B" : feel === "B" ? "C" : "A";
+    setFeel(f);
+    if (sim.current) sim.current.feel = f;
+    try {
+      localStorage.setItem(FEEL_KEY, f);
+    } catch {
+      // Private mode or storage full: the choice holds until the screen closes.
+    }
+  };
   // What is heard (audio/): the words of air.ts, from where they happen.
   const [ears] = useState(() => (arcadeOn() ? new FootHearing() : null));
   const [{ sound }] = useJumpPrefs();
   useEffect(() => setGameSound(sound), [sound]);
   useEffect(() => () => crowdBed(false), []);
   const [eye] = useState(() => new AirCam());
-  // How it feels (feel.ts): a small button to try them against each other. The rules carry it, so every new world is told.
-  const [feel, setFeel] = useState(feelNow);
-  const felt = useRef(feel), ran = useRef(false);
-  felt.current = feel;
   /** A new world: the picture starts sharp. */
   const cut = useRef(true);
   /** The field has been drawn: until then a plain cover, never its first unfinished pictures. */
@@ -160,6 +179,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     const play = ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!;
     sim.current = new AirPractice({ off, def, play, los: practiceLos(), rng: makeRng(set ? 500 : freshSeed()) }, m, kind, k % 2 ? 1 : -1, level, room, !!flow || !!set);
     if (was) sim.current.takes(was);
+    sim.current.feel = props.current.feel;
     cut.current = true;
   }, []);
   useEffect(() => {
@@ -194,7 +214,6 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       last = now;
       const s = sim.current;
       if (!s || !stage) return;
-      (s as { feel?: typeof feel }).feel = felt.current;
       const held = isPaused();
       // (Nothing is thrown before he can see it.)
       if (!held && drawn > 3) {
@@ -278,17 +297,16 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     let [x, y] = [px - t.x, py - t.y];
     const d = Math.hypot(x, y);
     // (The stick comes along when the thumb goes past its rim, so a turn back is there at once.)
-    if (d > STICK) [t.x, t.y, x, y] = [px - (x / d) * STICK, py - (y / d) * STICK, (x / d) * STICK, (y / d) * STICK];
+    const feel = sim.current?.feel ?? "A", { rim } = PAD[feel];
+    if (d > rim) [t.x, t.y, x, y] = [px - (x / d) * rim, py - (y / d) * rim, (x / d) * rim, (y / d) * rim];
     setKnob([x, y]);
-    const share = Math.hypot(x, y) / STICK, len = LOOKS[felt.current] ? pushed(share, ran.current) : Math.min(1, share / 0.8);
-    ran.current = len === 1;
-    if (sim.current) len < 0.12 ? sim.current.thumb(0, 0) : turned(sim.current, (x / (Math.hypot(x, y) || 1)) * len, (y / (Math.hypot(x, y) || 1)) * len);
+    const len = pushed(feel, Math.hypot(x, y));
+    if (sim.current) len === 0 ? sim.current.thumb(0, 0) : turned(sim.current, (x / (Math.hypot(x, y) || 1)) * len, (y / (Math.hypot(x, y) || 1)) * len);
   };
   void localDelta;
   const lift = (e: React.PointerEvent) => {
     if (thumb.current?.id !== e.pointerId) return;
     thumb.current = null;
-    ran.current = false;
     setKnob([0, 0]);
     sim.current?.thumb(0, 0);
   };
@@ -346,10 +364,10 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
             <div className="font-display text-xl leading-none text-foreground">{says ?? THROWS[sim.current?.kind ?? "chest"].name}</div>
             <div className="mt-1 text-[12px] font-semibold text-muted-foreground">{mode === "corner" ? `${tally.good} of ${tally.all} stopped` : flow ? `In a row ${row} · Best ${best}` : `${tally.good} of ${tally.all} caught`}</div>
           </div>
-          <div className="flex gap-1">
+          <div className="flex gap-2">
             {arcadeOn() && (
-              <button type="button" aria-label={`Feel ${feel}. Change`} onClick={() => setFeel((f) => (keepFeel(nextFeel(f)), nextFeel(f)))} className="h-11 w-11 rounded-xl bg-background/85 font-display text-lg text-foreground">
-                {feel}
+              <button type="button" aria-label={`Feel ${feel}, tap for the next one`} onClick={nextFeel} className="h-11 rounded-xl bg-background/85 px-4 text-[13px] font-bold text-foreground">
+                Feel {feel}
               </button>
             )}
             <button type="button" onClick={onClose} className="h-11 rounded-xl bg-background/85 px-4 text-[13px] font-bold text-foreground">
