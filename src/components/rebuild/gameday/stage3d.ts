@@ -2825,6 +2825,8 @@ export class Stage {
     // (A new jump: what touched him in the last one is over. The word "up" of a thumb between two steps never gets here.)
     if (m.leap && !m.leap.from && !m.bumped && r.touchedOn && w.t - m.leap.at < 0.1) r.touchedOn = null;
     man.step(r, m, w, dt, o && or ? { ...or.joints(), up: o.up } : null, (dx, dy) => void bring(w, m, dx, dy));
+    // (Laid out straight: he lies the way he flies.)
+    if (m.leap?.kind === "dive" && r.doing === "auDive") r.watch = m.leap.way;
   }
   private reach(sim: PlaySim, e: Ent, r: Rig, look: string, left: number, sure = false) {
     if (r.taking && (r.taking.look === look || left < 0.2)) return;

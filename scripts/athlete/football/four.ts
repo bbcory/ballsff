@@ -7,7 +7,7 @@ import { loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { loadHero } from "@/components/rebuild/athlete/hero";
 import { type PackId, want } from "@/components/rebuild/athlete/packs";
 import { PACKS } from "@/components/rebuild/athlete/packs/index";
-import { airShot } from "@/components/rebuild/gameday/air-shot";
+import { AirCam } from "@/components/rebuild/gameday/air-shot";
 import { makeRng } from "@/lib/games/rng";
 import { AirPractice, FOUR } from "@/lib/rebuild/play/air-practice";
 import { autoDepth, lineupFrom } from "@/lib/rebuild/depth";
@@ -28,7 +28,7 @@ const post = (c: HTMLCanvasElement, name: string) => new Promise<void>((ok) => c
 const said: Any[] = [], use = Object.keys(BALLS).filter((k) => !q.get("only") || q.get("only")!.split(",").includes(k)); let clock = 0;
 /** One ball, the computer's thumb. The same seed is the same ball. */
 async function ball(name: string, seed: number, see?: (s: Any, i: number, before: () => void) => Promise<void> | void) {
-  const [kind, mode] = BALLS[name]!, s = new AirPractice({ off: L(6), def: L(20), play: PASS_PLAYS[0]!, los: 25, rng: makeRng(seed) } as Any, mode, kind, N("side", 1) as 1, 0.6) as Any; s.snap();
+  const [kind, mode] = BALLS[name]!, s = new AirPractice({ off: L(6), def: L(20), play: PASS_PLAYS[0]!, los: 25, rng: makeRng(500 + Object.keys(BALLS).indexOf(name) + (seed - 1) * 10) } as Any, mode, kind, N("side", 1) as 1, 0.5) as Any; s.snap();
   let c: Any = null; const all: string[] = [];
   for (let i = 0; i < 520 && !(s.endAt > 0 && s.t > s.endAt + 1.9); i++) {
     if (!s.end) s.runs(s.wr); else s.wr.stick = [0, s.wr.vy < 0 ? -0.8 : 0.8];
@@ -43,11 +43,11 @@ for (const name of use) {
   let seed = N("seed", 1), hit = await ball(name, seed); for (; seed < N("seed", 1) + 12 && hit.end !== "caught"; ) hit = await ball(name, ++seed);
   const T0 = hit.c?.t ?? hit.s.endAt, sheet = Object.assign(document.createElement("canvas"), { width: 6 * W * 0.4, height: 4 * H * 0.4 }), x2 = sheet.getContext("2d")!;
   for (const [ci, cam] of (["game", "side"] as const).entries()) {
-    let n = 0, sn = 0, snap = 0, where = "", palm = [9, 9], bs = 0; const shown: string[] = [], was: (THREE.Vector3 | null)[] = BONES.map(() => null), v = new THREE.Vector3(); let bw: THREE.Vector3 | null = null;
+    const cams = new AirCam(); let n = 0, sn = 0, snap = 0, where = "", palm = [9, 9], bs = 0; const shown: string[] = [], was: (THREE.Vector3 | null)[] = BONES.map(() => null), v = new THREE.Vector3(); let bw: THREE.Vector3 | null = null;
     const then = await ball(name, seed, async (s, i, words) => {
       const m = s.wr, w = s.free, film = w.t >= T0 - N("before", 1.2) && w.t <= T0 + N("after", 1.6), take = film && i % 2 === 0, cell = Math.floor((w.t - (T0 - 0.45)) / 0.12);
       words(); eye.render = take ? draw : () => undefined;
-      if (cam === "game") st.aim(airShot(s), g, i === 0);
+      if (cam === "game") st.aim(cams.shot(s, g, i === 0), g, i === 0);
       else st.aim({ fx: m.x, fy: m.y, back: N("back", 7.5), height: 1.9, ahead: 0, flip: false, lift: 0, speed: 99, orbit: (m.x > 26 ? 1 : -1) * N("orbit", Math.PI / 2), lookUp: 1.9 }, g, true);
       st.frame(s, kit, { clock, shake: 0, toGo: 0, side: "o", me: m.id, plain: true }, g); const r = st.rigs.get(m.id), T = r.tall; if (r.doing && shown.at(-1) !== r.doing) shown.push(r.doing);
       if (take) { if (q.get("film")) await post(st.renderer.domElement, `four/${name}-${cam}/${String(n).padStart(3, "0")}`); n++; }

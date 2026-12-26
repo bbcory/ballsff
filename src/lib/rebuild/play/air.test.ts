@@ -36,7 +36,7 @@ describe("free football: the ball in the air", () => {
       return top;
     });
     expect(high[1]).toBeGreaterThan(high[0]! + 0.3);
-    expect(feetAt({ kind: "jump", at: 0, speed: 0, top: 1, len: 0.75, from: 0, meets: null }, 0.02)).toBe(0);
+    expect(feetAt({ kind: "jump", at: 0, speed: 0, top: 1, len: 0.75, from: 0, way: 0, meets: null }, 0)).toBe(0);
   });
   it("over his head it takes a jump at the right moment; what then falls right to him he still takes with his arms up, and nothing beside him", () => {
     expect(drop(0.27).events).toContain("hands:a:snap:2");
@@ -75,7 +75,7 @@ describe("free football: the ball in the air", () => {
           else {
             const dx = b.aim.x - m.x, dy = b.aim.y - m.y, d = Math.hypot(dx, dy), g = d < 0.2 ? 0 : Math.min(1, d / 1.2) / d;
             s.run(dx * g, dy * g);
-            if (!up && b.aim.t - s.free.t <= 0.35 - late) (up = true), s.press("jump");
+            if (!up && b.aim.t - s.free.t <= LEAP.jump.peak - late) (up = true), s.press("jump");
           }
           s.step();
         }

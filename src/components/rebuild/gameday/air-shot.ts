@@ -1,5 +1,6 @@
 /** The camera of free football while one ball is thrown to one man. Pure, so that how long the ball can be seen can be measured (scripts/air/see.ts). */
 import type { AirPractice } from "@/lib/rebuild/play/air-practice";
+import { leapShot } from "./air-leap";
 import type { CamWant } from "./stage3d";
 
 /** How far the camera drops back at most, how far behind the ball it stays and how much farther for a high one, how much it rises, how high it looks. */
@@ -19,7 +20,7 @@ export function airShot(s: AirPractice): CamWant {
   if (!up && flip) return { fx: m.x, fy: m.y, back: COVER.back - 1.2, height: COVER.height - 0.4, ahead: 7, flip, lift: 0, speed: 7, pan: 1 };
   if (flip) return { fx: m.x * 0.8 + up!.x * 0.2, fy: m.y, back: COVER.back, height: COVER.height, ahead: 6, flip, lift: 0, speed: 7, pan: 1, lookUp: Math.min(COVER.most, 0.6 + Math.max(0, up!.z - 3) * COVER.look) };
   // Always along the way he runs: up the field, or back again after the turn at its end.
-  const [dx, dy] = [Math.sin(s.heading), Math.cos(s.heading)], round = { orbit: -s.heading, round: 30, flip, lift: 0, pan: 1 };
+  const [dx, dy] = [Math.sin(s.heading), Math.cos(s.heading)], round = { orbit: -s.heading, round: 2.2, flip, lift: 0, pan: 1 };
   if (!up && calm) return { fx: m.x, fy: m.y, back: CALM.back, height: CALM.height, ahead: 7, speed: CALM.speed, lookUp: 0.8, ...round };
   if (!up) return { fx: m.x, fy: m.y, back: 8.6, height: 4.8, ahead: 7, speed: 7, ...round };
   // It comes from behind him: the camera drops back as it leaves the hand, until it has the ball in front of it too, and rides in with it. He runs in the lower
@@ -32,6 +33,20 @@ export function airShot(s: AirPractice): CamWant {
     return { ...at(0.25, far), back: CALM.back, height: CALM.height + far * 0.08, ahead: 6 + far, speed: CALM.speed, lookUp: Math.min(FAR.look, 0.8 + high * 0.6), ...round };
   }
   return { ...at(0.3, more), back: 9, height: 5 + more * FAR.up, ahead: 6 + more, speed: 7, lookUp: Math.min(FAR.look, 0.8 + high * 0.6), ...round };
+}
+
+/**
+ * The camera of the practice: the shot above, and round him while he is in the air (air-leap.ts). The two swings are kept apart: the turn at the end of the field has to be
+ * followed at once, the look from the side goes out and comes back gently.
+ */
+export class AirCam {
+  private lean = 0;
+  shot(s: AirPractice, dt: number, cut = false): CamWant {
+    const base = airShot(s), slow = base.round ?? 2.2, want = leapShot(s, base);
+    if (base.round === undefined) return want;
+    this.lean = cut ? 0 : this.lean + ((want.orbit ?? 0) - (base.orbit ?? 0) - this.lean) * (1 - Math.exp(-slow * dt));
+    return { ...want, orbit: (base.orbit ?? 0) + this.lean, round: 30 };
+  }
 }
 
 /** LOOK: the camera in front of him, looking back at the ball. Yards from him, height, seconds to turn, how far off the ball's line (radians, so that his head isn't in front of it). */

@@ -150,18 +150,19 @@ export class AirPractice extends PlaySim {
   }
   /** The next ball may come: this one is over, and he is on his feet again. */
   get ready() {
-    return !!this.end && this.t - this.endAt > 0.35 && !this.me.leap && this.me.down <= 0 && !this.corners.some((c) => c.leap);
+    return !!this.end && this.t - this.endAt > 0.35 && !this.me.leap && this.me.down <= 0 && !this.corners.some((c) => c.leap || (c === this.cb && c.down > 0));
   }
   /**
    * The next ball, to the same man, where he is and as he runs. `mode` "covered" calls a corner, `soon`: the kind of the one after this, if that will have one: the other corner goes ahead for it.
    */
-  again(kind: Throw, o: { mode?: AirMode; level?: number; soon?: Throw | null } = {}) {
+  again(kind: Throw, o: { mode?: AirMode; level?: number; soon?: Throw | null; /** This ball is to be the same every time: its own luck. */ luck?: Rng | undefined } = {}) {
+    if (o.luck) this.o.rng = o.luck;
     const w = this.free, m = this.wr, rng = this.o.rng;
     [this.kind, this.mode, this.level] = [kind, o.mode ?? this.mode, o.level ?? this.level];
     [this.end, this.endAt, this.bobbled, this.gone, this.n0, this.soon] = [null, -1, false, -1, w.events.length, o.soon ?? null];
     this.past = [];
-    for (const x of [m, ...this.corners]) x.contact = x.steer = x.slide = null;
-    [w.plan, w.stale] = [null, false];
+    for (const x of [m, ...this.corners]) (x.contact = x.steer = x.slide = null), (x.had = false);
+    [w.plan, w.hold, w.stale] = [null, null, false];
     // Whoever has the last ball tosses it aside.
     if (w.held && w.ball) {
       Object.assign(w.ball, { vx: Math.cos(this.heading) * 4 * (m.x > this.mid ? -1 : 1), vy: -this.way * 1.5, vz: 2.5, pull: PULL, loose: true });
@@ -194,7 +195,10 @@ export class AirPractice extends PlaySim {
     const w = this.free, m = this.wr, b = w.ball, W = this.way;
     for (const [i, e] of this.throwers.entries()) {
       const his = e === this.qb;
-      if (e.pose === "throw" && this.t - this.gone < 0.55) continue;
+      if (e.pose === "throw" && this.t - this.gone < 0.55) {
+        if (b) e.dir = faces(e.dir, Math.atan2(b.aim.x - e.x, b.aim.y - e.y), dt);
+        continue;
+      }
       // He comes along some way behind him; the other one goes back to his own end, off to the side.
       const y = his ? Math.max(w.near + 1, Math.min(w.far - 1, m.y - W * 13)) : i ? w.far - 2 : Math.max(w.near + 1, -6), x = his ? this.mid : this.mid + (m.x > this.mid ? -4 : 4);
       const go = his && this.gone < 0 && this.t > this.throwAt0 - 0.35 ? 0 : 7;
@@ -203,7 +207,7 @@ export class AirPractice extends PlaySim {
       [e.x, e.y] = [e.x + e.vx * dt, e.y + e.vy * dt];
       const fast = Math.hypot(e.vx, e.vy);
       e.pose = fast > 0.8 ? "run" : "set";
-      e.dir = fast > 0.8 ? Math.atan2(e.vx, e.vy) : Math.atan2(m.x - e.x, m.y - e.y);
+      e.dir = faces(e.dir, fast > 0.8 ? Math.atan2(e.vx, e.vy) : Math.atan2(m.x - e.x, m.y - e.y), dt);
     }
     // Where the next ball will find him: past this one's ring, or on this side of it if he turns there.
     const at = b && this.flying ? b.aim : { x: m.x, y: m.y + W * m.top * 0.97 * (Math.max(0, this.throwAt0 - this.t) + THROWS[this.kind].air * THROWS[this.kind].lead) };
@@ -293,7 +297,8 @@ export class AirPractice extends PlaySim {
     };
     this.gone = this.t;
     throwBall(w, { x: this.qb.x + 0.3, y: this.qb.y + 0.4 * this.way, z: TALL * 0.95 }, to, k.air);
-    [this.qb.pose, this.qb.dir] = ["throw", Math.atan2(to.x - this.qb.x, to.y - this.qb.y)];
+    w.ball!.needs = k.past || this.kind === "low" ? "dive" : to.z > m.tall * 0.95 ? "jump" : "feet";
+    this.qb.pose = "throw";
     this.events.push("throw:touch");
   }
   /** How hard the computer's receiver runs, and how late he looks for the ball: a beginner's one takes it a little easier. */
@@ -378,6 +383,11 @@ export class AirPractice extends PlaySim {
     m.stick = toward(m, x0 + inside + was.vx * 0.35, y0 + (wasV * (up ? 0.55 : 0.3) + (gap > 0 ? 1.4 : 0.2)) * W, easy);
   }
 }
+/** Turns to look that way, as fast as a man turns. */
+const faces = (dir: number, to: number, dt: number) => {
+  const a = Math.atan2(Math.sin(to - dir), Math.cos(to - dir)), most = 11 * dt;
+  return dir + Math.max(-most, Math.min(most, a));
+};
 /** The computer's corner, from the worst to the best: how high he goes to get it (shares of his height), yards to his own side of the ball, how near his man is when he turns to run,
  *  how much of the man's running he reads ahead, yards he stays on top of him. */
 export const COVER = { high: [1.2, 1.47] as [number, number], aside: 0.4, turns: [3.8, 4.5] as [number, number], read: [0.8, 1] as [number, number], over: [1, 2] as [number, number] };
