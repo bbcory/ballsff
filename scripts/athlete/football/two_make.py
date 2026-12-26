@@ -18,7 +18,7 @@ def keys(group):
     # (What a move is called changes nothing in how it is drawn.)
     tree.body = [x for x in tree.body if not (isinstance(x, ast.Assign) and getattr(x.targets[0], "id", "") == "INFO")]
     rest = "\n".join(ast.get_source_segment(src, x) or "" for x in tree.body if not (isinstance(x, ast.FunctionDef) and x.name in own))
-    base = "3" + "".join(map(read, KIT)) + (read({"coverage": "two_catches.py", "pregame": "two_cheer.py", "park": "pk_qb.py"}[group]) if group in ("coverage", "pregame", "park") else "") + rest  # (the number goes up when what is kept changes)
+    base = "3" + "".join(map(read, KIT)) + (read({"coverage": "two_catches.py", "pregame": "two_cheer.py", "park": "two_catches.py"}[group]) if group in ("coverage", "pregame", "park") else "") + (read("pk_qb.py") if group == "park" else "") + rest  # (the number goes up when what is kept changes)
     return {k: hashlib.sha1((base + v).encode()).hexdigest()[:14] for k, v in own.items()}
 
 
