@@ -16,7 +16,9 @@ import { ParkPhone } from "@/lib/park/net/phone";
 import type { Go, Member } from "@/lib/park/net/room";
 import type { Wire } from "@/lib/park/net/types";
 import { ParkWords } from "@/lib/park/net/words";
-import { FriendsPages } from "./friends-pages";
+import { outfitText } from "./clothes/wear";
+import { SQUAD_NOW } from "./clothes/park-outfits";
+import { RoomLook } from "./menu/room-look";
 import { useParkRoom, type ParkWire } from "./use-room";
 import { CALLS, IN, MOVES } from "@/lib/rebuild/nba/play/sim";
 
@@ -30,6 +32,8 @@ const US: CourtKit = {
   name: "Your squad",
 };
 
+const OUTFIT = outfitText(SQUAD_NOW.you!);
+
 export function ParkFriends({
   onClose,
   makeWire,
@@ -39,9 +43,10 @@ export function ParkFriends({
   makeWire: () => ParkWire;
   name: string;
 }) {
-  const room = useParkRoom({ makeWire, name });
+  // (Until closets exist everybody wears the stand-in outfit; the room carries it so friends see each other dressed.)
+  const room = useParkRoom({ makeWire, name, outfit: OUTFIT });
   if (room.game) return <FriendsGame key={room.game.go.seed} {...room.game} onDone={room.done} />;
-  return <FriendsPages room={room} onClose={onClose} />;
+  return <RoomLook room={room} onClose={onClose} />;
 }
 
 /** One game, played through the link. Every phone draws the same copy; one of them runs the game (phone.ts). */
