@@ -117,7 +117,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     const k = n.current++, { off, def, flow, room } = props.current, was = sim.current?.me.stick, before = sim.current;
     const mode = flow ? runMode(k, flow.alone, props.current.mode) : props.current.mode;
     const play = ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!;
-    sim.current = new AirPractice({ off, def, play, los: practiceLos(), rng: makeRng(freshSeed()) }, mode, orderOf(mode)[k % orderOf(mode).length]!, k % 2 ? 1 : -1, flow ? runLevel(run.current.row) : 0.5, room);
+    sim.current = new AirPractice({ off, def, play, los: practiceLos(), rng: makeRng(freshSeed()) }, mode, orderOf(mode)[k % orderOf(mode).length]!, k % 2 ? 1 : -1, flow || mode === "corner" ? runLevel(run.current.row) : 0.5, room);
     // (Park's practice: he is where he was, still moving as he was; the passer comes along, and the corner is there beside him.)
     if (flow && before && mode !== "corner" && before.mode !== "corner") {
       // The field has no end for him: past the middle everything goes back by ten yards, line on line, so nothing is seen of it.
@@ -183,7 +183,8 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
           setSays(SAYS[s.end.kind]);
           const good = runGood(s.mode, s.end.kind);
           setTally((t) => ({ good: t.good + (good ? 1 : 0), all: t.all + 1 }));
-          const r = run.current, beaten = r.best;
+          const r = run.current;
+          const beaten = r.best;
           Object.assign(r, runCount(r, good));
           setRow(r.row);
           if (r.best > beaten) setBest(r.best), props.current.flow?.onBest?.(r.best);

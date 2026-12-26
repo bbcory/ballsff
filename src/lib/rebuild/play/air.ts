@@ -45,6 +45,9 @@ export const BODY = {
   snap: [0.07, 0.17] as const,
   /** Two men are never nearer than this. */
   wide: 0.25,
+  /** Of the speed one had into the other: how much of it he loses, how much of it the other gets. */
+  stops: 0.75,
+  moves: 0.15,
 } as const;
 /** Gravity on the ball, yards a second each second. A little stronger than the real one: it hangs, and then it comes. */
 export const PULL = 11.5;
@@ -206,7 +209,13 @@ export function leap(w: Air, m: Man, kind: LeapKind): boolean {
   const c = LEAP[kind], v = hyp(m.vx, m.vy);
   if (kind === "dive") {
     const [sx, sy] = hyp(...m.stick) > 0.3 ? m.stick : v > 1 ? [m.vx, m.vy] : [Math.sin(m.dir), Math.cos(m.dir)], n = hyp(sx, sy) || 1;
-    const go = Math.max(LEAP.lunge[1], v * LEAP.lunge[0]);
+    let go = Math.max(LEAP.lunge[1], v * LEAP.lunge[0]);
+    // He lays out as far as the ball needs, not past it: standing on the spot he goes down on it, he doesn't fly over it.
+    const b = w.ball, s = b && !w.held && !w.dead ? fallsTo(b, 0.22 * m.tall) : null;
+    if (b && s !== null && s < 0.9) {
+      const p = ballIn(b, s), ahead = ((p.x - m.x) * sx + (p.y - m.y) * sy) / n, side = Math.abs((p.x - m.x) * sy - (p.y - m.y) * sx) / n, arms = (BODY.lay.ahead + BODY.lay.arm * 0.5) * m.tall;
+      if (side < 1.6 && ahead > -1.2) go = Math.min(go, Math.max(1, (ahead - arms) / Math.max(0.12, Math.min(s, 0.42))));
+    }
     [m.vx, m.vy, m.dir] = [(sx / n) * go, (sy / n) * go, Math.atan2(sx, sy)];
   }
   m.leap = { kind, at: w.t, speed: v, top: kind === "dive" ? 0.16 * m.tall : m.tall * (LEAP.high[0] + (LEAP.high[1] - LEAP.high[0]) * m.spring) * (LEAP.still + (1 - LEAP.still) * Math.min(1, v / LEAP.run)), len: c.len, meets: null };
@@ -304,13 +313,15 @@ function bodies(w: Air) {
     for (let j = i + 1; j < w.men.length; j++) {
       const [a, b] = [w.men[i]!, w.men[j]!], dx = b.x - a.x, dy = b.y - a.y, d = hyp(dx, dy), min = ((a.tall + b.tall) / 2) * BODY.wide;
       if (d >= min || Math.abs(a.up - b.up) > 0.8 * a.tall || a.down > 0 || b.down > 0) continue;
-      const [nx, ny] = d > 0.01 ? [dx / d, dy / d] : [1, 0], push = (min - d) / 2;
-      [a.x, a.y, b.x, b.y] = [a.x - nx * push, a.y - ny * push, b.x + nx * push, b.y + ny * push];
+      const [nx, ny] = d > 0.01 ? [dx / d, dy / d] : [1, 0], push = min - d, sa = hyp(a.vx, a.vy) + 0.5, sb = hyp(b.vx, b.vy) + 0.5, ka = sa / (sa + sb);
+      [a.x, a.y, b.x, b.y] = [a.x - nx * push * ka, a.y - ny * push * ka, b.x + nx * push * (1 - ka), b.y + ny * push * (1 - ka)];
       const into = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
       if (into <= 0) continue;
-      // They lean on each other: what they had into each other is shared out.
-      const give = into * 0.55;
-      [a.vx, a.vy, b.vx, b.vy] = [a.vx - nx * give, a.vy - ny * give, b.vx + nx * give, b.vy + ny * give];
+      // Whoever runs into the other loses most of what he had; a man who was there first, or is already going straight up, keeps his place.
+      const [ran, got] = Math.abs(a.vx * nx + a.vy * ny) >= Math.abs(b.vx * nx + b.vy * ny) ? [a, b] : [b, a], way = ran === a ? 1 : -1;
+      const lost = into * BODY.stops, given = into * BODY.moves;
+      [ran.vx, ran.vy] = [ran.vx - nx * way * lost, ran.vy - ny * way * lost];
+      [got.vx, got.vy] = [got.vx + nx * way * given, got.vy + ny * way * given];
       const seen = touched.get(a) ?? touched.set(a, new Map()).get(a)!;
       if (w.t - (seen.get(b.id) ?? -9) < 0.4) continue;
       const hard = into > 6.5 ? 2 : into > 2.5 ? 1 : 0;
