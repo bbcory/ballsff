@@ -435,8 +435,8 @@ function FootGameOn({
           className="pointer-events-none fixed z-[1100] whitespace-nowrap rounded-full border border-border bg-background/85 px-4 py-1.5 text-[13px] font-bold text-foreground"
           style={
             side
-              ? { top: "50%", right: 64, transform: "translate(50%, -50%) rotate(90deg)" }
-              : { left: "50%", top: "calc(var(--safe-top, 0px) + 44px)", transform: "translateX(-50%)" }
+              ? { top: "50%", right: 118, transform: "translate(50%, -50%) rotate(90deg)" }
+              : { left: "50%", top: "calc(var(--safe-top, 0px) + 84px)", transform: "translateX(-50%)" }
           }
         >
           {line}
