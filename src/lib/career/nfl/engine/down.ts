@@ -51,6 +51,8 @@ export interface DownSetup {
   /** The engine's difficulty lean for this down (+ helps the offense, − the defense). See session.ts TUNE.ease. */
   ease?: number | undefined;
   /** Receiver against corner (rebuild/play/duel.ts): which way his last breaks went. Arcade only. */
+  /** Arcade, a back: the run that is his is he against the man in the hole. */
+  hole?: boolean | undefined;
   duel?: { seen: readonly (-1 | 1)[]; guard?: boolean; stood?: readonly Stance[] } | undefined;
   /** The arcade way to play (rebuild/play/arcade.ts), with both meters as they stand. */
   arcade?: ArcadeStart | undefined;
@@ -129,7 +131,7 @@ export class CareerDown {
   constructor(s: DownSetup) {
     this.s = s;
     this.job = jobOf(s.pos);
-    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.double ? { double: true } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}), ...(s.arcade && s.duel ? { oneOnOne: { me: s.me, seen: s.duel.seen, ...(s.duel.guard ? { guard: true } : { both: true }), ...(s.duel.stood ? { stood: s.duel.stood } : {}) } } : {}), ...(s.arcade ? { arcade: s.arcade, ...(RATED.has(s.pos) ? { rated: s.me, ...(s.keen ? { keen: s.keen } : {}) } : {}) } : {}) });
+    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.double ? { double: true } : {}), ...(s.hole && s.play.kind === "run" ? { hole: { me: s.me } } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}), ...(s.arcade && s.duel ? { oneOnOne: { me: s.me, seen: s.duel.seen, ...(s.duel.guard ? { guard: true } : { both: true }), ...(s.duel.stood ? { stood: s.duel.stood } : {}) } } : {}), ...(s.arcade ? { arcade: s.arcade, ...(RATED.has(s.pos) ? { rated: s.me, ...(s.keen ? { keen: s.keen } : {}) } : {}) } : {}) });
     const me = this.sim.byId.get(s.me);
     if (!me) throw new Error("career: he is not on the field for this down");
     this.me = me;
@@ -156,7 +158,7 @@ export class CareerDown {
     if (this.job === "qb") return play.kind === "run" ? (play.run?.carrier === "QB" ? "Your run. Follow your blocks." : "Run play. If the end crashes down, keep it.") : play.read ? `First read: ${sim.ents.find((e) => e.role === play.read)?.p.n.split(" ").slice(-1)[0] ?? "your first man"}.` : "Find the open man.";
     if (this.job === "skill") {
       const route = (sim.routes as Record<string, { name: string } | undefined>)[me.role];
-      if (play.kind === "run") return play.run?.carrier === me.role ? "The ball is yours. Follow your blocks." : "Run play. Get to your man and throw the block.";
+      if (play.kind === "run") return play.run?.carrier === me.role ? (this.sim.gap ? "The ball is yours. One man is waiting in the hole." : "The ball is yours. Follow your blocks.") : "Run play. Get to your man and throw the block.";
       if (route && this.s.double) return `${route.name}. They're doubling you. Pull them away or beat both.`;
       if (route) return play.read === me.role ? `${route.name}. You're the first read.` : `${route.name}. Get open.`;
       return "Stay in and pick up the rusher who comes free.";
@@ -291,6 +293,7 @@ export class CareerDown {
       else if (e.startsWith("shook:") && e.split(":")[2] === me.id) this.bump("got.shook");
       // Receiver against corner: what he wins there, in parts of the old ones, since it happens on nearly every down and those once or twice a game.
       else if (e.startsWith("oo:") && sim.oo) this.duelWin(e);
+      else if (e.startsWith("hole:through") && this.mine) this.bump("move.juke", 0.4);
       else if (e.startsWith("jam:") && !sim.oo && me.man === e.split(":")[1]) this.bump("jam");
       else if (e.startsWith("catch:") && e.split(":")[2] === me.id) this.bump(`catch.${e.split(":")[1]}`);
       else if (e.startsWith("snag:") && this.thrownTo === me.id) this.bump(e.replace(":", "."));

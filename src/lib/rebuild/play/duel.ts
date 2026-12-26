@@ -25,6 +25,8 @@ export type Flick = "left" | "right" | "up" | "down" | "tap";
 export type Grade = 2 | 1 | 0;
 
 export const DUEL = {
+  /** Held up, he is knocked this far off his path, away from the hands, in this long. */
+  knock: [0.8, 0.4] as const,
   /** The ball to him is at least this long in the air: time to see where, choose, and press. */
   air: 1.15,
   /** Beaten off the line he runs him down this much faster than his legs, until he is a step or two behind. */

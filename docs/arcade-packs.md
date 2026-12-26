@@ -14,7 +14,7 @@ Each pack has one owner and one source file. Nobody edits another's, or anything
 | nba-handle, nba-dribble, nba-runs, nba-jumpers, nba-layups, nba-dunks | Basketball chat |
 | nba-street (Park only: the check, showing off, walking off) | Basketball chat |
 | nba-passes, nba-defense, nba-offball, nba-cheer, nba-pregame | Basketball chat 2 |
-| nfl-stances, nfl-quarterback, nfl-runs, nfl-jukes, nfl-line, nfl-tackles, nfl-kicks, nfl-after, nfl-big | Football chat |
+| nfl-stances, nfl-quarterback, nfl-runs, nfl-jukes, nfl-line, nfl-tackles, nfl-kicks, nfl-after, nfl-big, nfl-fpark (Park only), nfl-contact | Football chat |
 | nfl-routes, nfl-catches, nfl-coverage, nfl-cheer, nfl-pregame | Football chat 2 |
 
     import pack                                   # scripts/athlete/pack.py; its top says what a move is made of
