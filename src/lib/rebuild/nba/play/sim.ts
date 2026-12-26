@@ -17,9 +17,10 @@ import type { NAttrs, NPos, NTend } from "../types";
 import { cpuOffense, crash, defend, offenseSpots, startSpots } from "./ai";
 import { Arc, ARC, arcBlock, arcContest, arcFeet, arcFloor, arcLateStick, arcLob,  arcReach, arcRead, arcSpot, arcStep, arcWait, cpuArcade, heatUp, isGone, onFire, READ, reading, rushed, softness, takeBall, type ArcadeRules } from "./arcade";
 import { breakHim, charged, crowd, layThere, leaning, playing2, PLAYS2, poster, seenIt, type Fell } from "./plays";
+import { KEY, keyedCost, keying } from "./keyed";
 import { overHim, stopped, thumbSays, yields } from "./rim";
 import { FULL, runs, smothers, taking } from "./takeover";
-import { boards, bursts, FEEL, firstStep, handles, hisDefense, hisShot, isHim, leaves, onTheMoney, seesIt, springs, starts, tired, tiring, zips } from "./ratings";
+import { boards, bursts, FEEL, firstStep, handles, hisDefense, hisShot, grabs, inTheAir, isHim, leaves, onTheMoney, seesIt, springs, starts, tired, tiring, zips } from "./ratings";
 import { roomy } from "./glass";
 import { canGlass, caughtHow, type Caught, chaserOf, cpuChase, dived, glassAt, leapAt, lobHang, offGlass, reachFor, STUNT, stunting, trailer } from "./stunts";
 import { askStep, goesOut, STOP, stopFor, Stops, type StopWhy } from "./stops";
@@ -1029,10 +1030,14 @@ export class HoopSim {
     // Going up over a real shot blocker is the hardest dunk there is; with nobody home it is the easiest.
     const dt = this.defTerm(e, r.spot);
     // Career: a defense keyed on the person's player makes his looks harder.
-    const keyed = this.career && e.team === this.career.team && e.pl.id === this.career.id ? this.attention() * (this.career.key ?? RISE[this.career.level ?? "pro"].key) : 0;
+    const keyed = this.career && e.team === this.career.team && e.pl.id === this.career.id ? (this.arc && this.career.usual ? keyedCost(this.career.usual, this.attention(), open) : this.attention() * (this.career.key ?? RISE[this.career.level ?? "pro"].key)) : 0;
     // (`plays`: through men who are home it is a risk. An open lane, or a man left behind, costs nothing.)
     const home = this.arc && playing2(this) && !lob && r.spot === 0 && taking(this, e) !== "fin" ? crowd(this, e) * (r.kind === "dunk" ? PLAYS2.through : PLAYS2.through * 0.6) : 0;
+    const his = hisDefense(this, e, r) + smothers(this, e);
+    const free = r.base - home + (r.kind === "dunk" && !lob && dt < 0 ? dt * 2.2 : dt) - keyed;
     r.base = clamp(r.base - home + (r.kind === "dunk" && !lob && dt < 0 ? dt * 2.2 : dt) - keyed - hisDefense(this, e, r) - smothers(this, e), 0.01, 0.985);
+    // (However good a stopper he is, a look is never worth nothing.)
+    if (his > 0) r.base = Math.max(r.base, Math.min(free, 0.12));
     if (!lob) r.base = overHim(this, e, r, open, speed, dt - keyed - hisDefense(this, e, r) - smothers(this, e));
     return r;
   }
@@ -1771,10 +1776,14 @@ export class HoopSim {
     this.ball.state = "shot";
     this.ball.holder = -1;
     this.ball.fl = fl;
-    if (isFt) e.st.fta += this.ft?.worth ?? 1;
+    if (isFt) {
+      e.st.fta += this.ft?.worth ?? 1;
+      if (this.career && e.team === this.career.team && e.pl.id === this.career.id) this.handShots += 0.44 * (this.ft?.worth ?? 1);
+    }
     else if (make || !this.fouled) {
       // A missed shot he was fouled on is not a shot attempt.
       e.st.fga++;
+      if (this.career && e.team === this.career.team && e.pl.id === this.career.id) this.handShots++;
       if (read.three) e.st.tpa++;
     }
     if (!isFt && !s.auto && chance < 0.3 && this.clock > 5 * HZ) {
@@ -1964,12 +1973,15 @@ export class HoopSim {
     return (grade === "perfect" ? r.perfect : grade === "good" ? r.good : 0) * room * clamp(0.4 + (rating - 55) * 0.024, 0.3, 1.1);
   }
   handPts = 0;
+  /** And the shots he took for them. */
+  handShots = 0;
   handSec = 0;
   attention(): number {
     const c = this.career;
     if (!c) return 0;
     const pts = (c.hot?.[0] ?? 0) + this.handPts;
     const min = ((c.hot?.[1] ?? 0) + this.handSec) / 60;
+    if (this.arc && c.usual) return keying(c.usual, pts, (c.hot?.[2] ?? 0) + this.handShots, min);
     return clamp((pts - 4 - (c.par ?? 0.75) * min) / 7, 0, 1);
   }
   /** The last offensive rebound: who and when (for putbacks). And the step a break lasts until. */
@@ -2025,7 +2037,7 @@ export class HoopSim {
     add += runs(this, e);
     for (const m of this.ents) if (m.side === e.side && m !== e) on("floor", this.bx(m.pl, "floor"), m);
     // The defense was loaded up on the person's player and he found this man out of it.
-    if (passer && passer.side === e.side && passer !== e && passer.pl.id === this.career?.id && passer.team === this.career.team) add += this.attention() * 0.04;
+    if (passer && passer.side === e.side && passer !== e && passer.pl.id === this.career?.id && passer.team === this.career.team) add += this.attention() * (this.arc && this.career.usual ? KEY.pass : 0.04);
     // The man guarding him.
     const d = this.ents[e.man];
     if (d && d.side !== e.side && Math.hypot(d.x - e.x, d.y - e.y) < 6) {
@@ -3080,6 +3092,7 @@ export class HoopSim {
     if (b.state !== "loose") return;
     let best: Ent | null = null;
     let top = -1e9;
+    let there = false;
     let ready = false;
     for (const e of this.ents) {
       if (e.stun > 0 || e.act === "shoot") continue;
@@ -3089,14 +3102,17 @@ export class HoopSim {
       const all = taking(this, e) === "reb";
       if (d > (this.arc ? (all ? FULL.reb.reach : Math.max(3.5, reachy)) : 7)) continue;
       const rate = e.side === 0 ? e.pl.a.orb : e.pl.a.drb;
-      const reach = (e.pl.ht / 12) * 1.3 + e.z + (rate - 70) * 0.012;
+      const reach = (e.pl.ht / 12) * 1.3 + e.z + (grabs(this, e, rate) - 70) * 0.012;
       // The fight starts when the first hand can get there; everyone around the ball is in it.
       // (`flow`: a ball that has got away from everybody is picked up from further off the longer it lies there.)
       if (d <= reachy && b.z <= reach) ready = true;
-      const sc = rate * 0.45 + boards(this, e) + (e.side === 1 ? 14 : 0) + (e.z > 0.5 ? (e.big === 2 ? 34 : 12) : 0) + (reach - b.z) * 1 - d * 2 + this.rng.next() * 60 + (this.career ? (all ? FULL.reb.pull : 0) + this.bx(e.pl, "rebchaser") + this.bx(e.pl, e.side === 1 ? "boxout" : "worm") + this.sig(e.pl, "sig.glass") : 0);
-      if (sc > top) {
+      const sc = rate * 0.45 + boards(this, e) + (e.side === 1 ? (this.arc ? ARC.inside : 14) : 0) + (e.z > 0.5 ? inTheAir(this, e.big === 2 ? 34 : 12) : 0) + (reach - b.z) * 1 - d * 2 + this.rng.next() * 60 + (this.career ? (all ? FULL.reb.pull : 0) + this.bx(e.pl, "rebchaser") + this.bx(e.pl, e.side === 1 ? "boxout" : "worm") + this.sig(e.pl, "sig.glass") : 0);
+      // (Arcade: it goes to somebody who has a hand there, or as good as. One who has only just arrived under it wins it from nobody.)
+      const at = !this.arc || (d <= reachy + ARC.grab[e.side]! && b.z <= reach + ARC.grab[e.side]!);
+      if ((at && !there) || (at === there && sc > top)) {
         top = sc;
         best = e;
+        there = at;
       }
     }
     if (!ready) best = null;

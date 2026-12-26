@@ -3685,17 +3685,17 @@ export class Stage {
   private chased: PlaySim | null = null;
   /** A person's corner: what the receiver shows him before he goes. Off the line it is his head; on the way the head comes with its word (`dueled`), real or not, and
    *  only the real one has the hips after it. */
-  private leanTold: { of: object } | null = null;
+  private shown: { of: object } | null = null;
   private tells(sim: PlaySim, r: Rig) {
     const oo = sim.oo!;
     if (!arcadeFootball() || sim.phase !== "live" || sim.result || r.taking || !has("dlHead", "nfl")) return;
-    if (!oo.line && sim.t >= oo.off.at - GUARD.lean && this.leanTold?.of !== oo.off) {
-      this.leanTold = { of: oo.off };
+    if (!oo.line && sim.t >= oo.off.at - GUARD.lean && this.shown?.of !== oo.off) {
+      this.shown = { of: oo.off };
       r.show("dlHead", { flip: oo.off.way > 0, top: true, in: 0.09, out: 0.2 });
     }
     const l = oo.lean;
-    if (l?.real && sim.t >= l.sinks && this.leanTold?.of !== l) {
-      this.leanTold = { of: l };
+    if (l?.real && sim.t >= l.sinks && this.shown?.of !== l) {
+      this.shown = { of: l };
       r.show("dlSink", { flip: l.way > 0, in: 0.1, out: 0.2 });
     }
   }
@@ -4826,8 +4826,9 @@ export class Stage {
     this.arena?.shine({ sun: this.sun, hemi: this.hemi, rim: this.rimLight }, this.scene, this.flash, this.flashColor);
 
     // Close-ups only (the shot after a score, or a camera right on top of a man): the lens settles on him.
-    // (Receiver against corner: close too, but the two of them are what he has to read, and the ball is far behind them. All of it stays sharp.)
-    const tight = !duel && ((c.lookUp > 1 && c.height < 3.4) || c.back < 6.5);
+    // Never while somebody plays: from the line-up to the whistle everything is sharp, however close the camera stands (a man he has
+    // to read may be the one farther away, as in receiver against corner). Only once the play is over.
+    const tight = !duel && !!sim.result && ((c.lookUp > 1 && c.height < 3.4) || c.back < 6.5);
     this.near = ease(this.near, tight ? 1 : 0, dt * 3);
     const man = b.held ? this.rigs.get(b.held)?.root.position : undefined;
     const focus = { at: _b1.copy(man ?? this.ball.position).setY(1.8).sub(this.camera.position).dot(this.camera.getWorldDirection(_b2)), k: this.near };
