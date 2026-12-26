@@ -19,6 +19,8 @@ export type Flick = "left" | "right" | "up" | "down" | "tap";
 export type Grade = 2 | 1 | 0;
 
 export const DUEL = {
+  /** The ball to him is at least this long in the air: time to see where, choose, and press. */
+  air: 1.15,
   /** Beaten off the line he runs him down this much faster than his legs, until he is a step or two behind. */
   chase: 1.28,
   /** At the line: the flick counts until here (seconds after the snap); up to `quick` it is a perfect one. */
@@ -157,8 +159,8 @@ export const GUARD = {
   first: [0.95, 1.35] as const,
   next: [0.6, 0.95] as const,
   /** Head first; if it is real the hips follow this much later (a better route runner hides it longer); he breaks this long after the head. */
-  sink: 0.2,
-  goes: 0.52,
+  sink: 0.24,
+  goes: 0.68,
   /** After he has gone, a flick still counts as good for this long. */
   after: 0.12,
   fakes: 0.45,
