@@ -13,7 +13,7 @@ import { pieOf, ranked } from "@/lib/career/pie";
 import { BOTTOM, canSpend, forIdle, isIdle, limitsMoved, openBest, openBody, openMax, openOverall, openPie, openSet, pointsLeft, tapDown, tapUp, openStyles, pieShown, skillsOf, sliceFactor, takeovers, takeoversFor, twoOf, type Open } from "@/lib/career/open";
 import { changes, measured, type Change } from "@/lib/career/felt";
 import { openName } from "@/lib/career/open-names";
-import { doesFor, doesWhat, gemsOf, marksOf, moveSlots, nextBuy, nextMark } from "@/lib/career/open-view";
+import { doesFor, doesWhat, gemsOf, marksOf, moveSays, moveSlots, nextBuy, nextMark } from "@/lib/career/open-view";
 import { feet, POS_LONG } from "@/lib/career/stats";
 import { Sheet } from "@/components/rebuild/app/sheet";
 import { haptic } from "@/lib/haptics";
@@ -566,6 +566,7 @@ export function MovesStep({ table: t, engine, build: b, who, colors, picked, onP
           <h3>
             {s.name} {s.looks ? <small>Only looks, changes nothing</small> : pick?.later && <small>{until ? `Until then: ${until.a.name}` : "None until then"}</small>}
           </h3>
+          {moveSays(s.slot, pick?.a.id) && <p>{moveSays(s.slot, pick?.a.id)}</p>}
           <div role="radiogroup" aria-label={s.name} data-no-swipe-back>
             {s.moves.map((m) => {
               const [k, v] = Object.entries(m.short)[0] ?? [];

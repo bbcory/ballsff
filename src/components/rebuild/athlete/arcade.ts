@@ -966,7 +966,16 @@ export const street: {
    * uniform and a dressed man are then one version for the phone to build, not two. A dressed man's own `paint` has
    * the same key, head and body and only other values. Set before the first man of a page is made.
    */
-  paint?: { key: string; head: string; body: string; uniforms: () => Record<string, THREE.IUniform> } | undefined;
+  paint?:
+    | {
+        key: string;
+        head: string;
+        body: string;
+        uniforms: () => Record<string, THREE.IUniform>;
+        /** Small changes to the paint itself, the same for every man (career football's gear: a chrome helmet, one glove). */
+        fix?: (paint: string) => string;
+      }
+    | undefined;
 } = {};
 
 // ── the paint ───────────────────────────────────────────────────────────────
@@ -1363,7 +1372,10 @@ function bodyMat(
     cageC: { value: tint(l.football?.cage ?? "#888888") },
     ...st?.uniforms,
   };
-  const [glsl, paint] = st ? [GLSL + st.head, PAINT.replace("} else { col = vR.rgb", `} ${st.body} else { col = vR.rgb`)] : [GLSL, PAINT];
+  const fixed = !l.street && street.paint?.fix ? street.paint.fix(PAINT) : PAINT;
+  const [glsl, paint] = st ? [GLSL + st.head, fixed.replace("} else { col = vR.rgb", `} ${st.body} else { col = vR.rgb`)] : [GLSL, PAINT];
+  // (What he is painted with, for whoever changes one of his colors later: no new version of the paint for that.)
+  m.userData["paint"] = u;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader

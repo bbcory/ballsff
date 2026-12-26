@@ -41,7 +41,7 @@ import { heroReady, loadHero, makeHero } from "@/components/rebuild/athlete/hero
 import type { HeroLook } from "@/components/rebuild/athlete/hero-look";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { lastOf } from "./calls";
-import { gearDresser } from "./gear3d";
+import { gearDresser, gearHere } from "./gear3d";
 import type { Kit, Overlay } from "./draw";
 import { bevel, Finish, footballCloth, nightRoom, pbr, releaseMaps, rounded, turfMaterial } from "./look3d";
 import { Pace, savedTier, saveTier, TIERS } from "./pace";
@@ -67,7 +67,7 @@ const fieldKey = () => {
  *  figures on it until the men had come down. (Nobody waits longer than nine seconds for them, as in basketball.) */
 export const stageReady = async (): Promise<void> => {
   if (!arcadeOn()) return;
-  const men = Promise.all([loadAthletes("nfl"), loadHero(2, true), loadHero(1, true)]).catch(() => undefined);
+  const men = Promise.all([loadAthletes("nfl"), loadHero(2, true), loadHero(1, true), gearHere()]).catch(() => undefined);
   if (parkField()) parkFields ??= await import("@/components/park/fields/own-arena").catch(() => null);
   arcade ??= await import("./arcade-stadium").catch(() => null);
   await Promise.race([men, new Promise((ok) => setTimeout(ok, 9000))]);

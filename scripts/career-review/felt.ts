@@ -92,6 +92,7 @@ function hoops(p: CareerPlayer, seed: number, T: Tally, k: string) {
           const what = e.kind === "dunk" ? "Dunks that go in" : e.kind === "layup" ? (Math.hypot(who.vx, who.vy) < 4 ? (mine && h.openness(who) < 0 && AIM[k] === "post" ? "Post shots that go in" : "Lay-ups from a stop that go in") : "Lay-ups that go in") : e.kind === "ft" ? "Free throws that go in" : e.three ? "Threes that go in" : e.dist < 9 ? "Short shots that go in" : "Mid-range shots that go in";
           if (mine) {
             T.add(what, 100 * e.chance);
+            if (e.kind === "jumper" && h.openness(who) < 0) T.add("Covered jump shots that go in", 100 * e.chance);
             if (e.kind === "dunk" || e.kind === "layup") T.add("Shots at the rim that are dunks", e.kind === "dunk" ? 100 : 0);
             // The same shots, by whether somebody was on him.
             if (e.kind !== "ft" && Math.hypot(who.x - CT.rimX, who.y - CT.rimY) < 8 && e.kind !== "dunk") T.add(h.openness(who) > 0 ? "Open shots near the basket" : "Covered shots near the basket", 100 * e.chance);
@@ -121,7 +122,7 @@ function hoops(p: CareerPlayer, seed: number, T: Tally, k: string) {
 const HOOP: Record<string, string[]> = {
   cls: ["Lay-ups from a stop that go in", "Short shots that go in", "Open shots near the basket", "Covered shots near the basket"], lay: ["Lay-ups that go in"], dnk: ["Shots at the rim that are dunks", "Dunks", "Dunks that go in"], pst: ["Covered shots near the basket", "Open shots near the basket", "Post shots that go in", "Lay-ups from a stop that go in", "Short shots that go in"], mid: ["Mid-range shots that go in"], tp: ["Threes that go in"], ft: ["Free throws that go in"],
   hnd: ["Dribble moves that beat his man", "Times he gets past his man", "Times he loses the ball"], swb: ["Speed with the ball", "Times he gets past his man"], pac: ["Passes picked off", "A teammate's shot off his pass", "Assists"], vsn: ["A teammate's shot off his pass", "Assists", "Passes picked off"],
-  idf: ["Shots at the rim against him"], pdf: ["Jump shots against him", "Dribble moves that beat him"], stl: ["Steals"], blk: ["Blocks"], orb: ["Offensive rebounds"], drb: ["Defensive rebounds"], spd: ["Running speed", "Speed with the ball"], acc: ["Times he leaves his man behind", "Times he gets past his man"], vrt: ["Shots at the rim that are dunks", "Dunks", "Blocks", "Offensive rebounds"], str: ["Lay-ups that go in", "Offensive rebounds", "Points"], sta: ["Time on the floor he is tired", "Running speed when he is tired", "Running speed", "Threes that go in", "Mid-range shots that go in", "Points"],
+  idf: ["Shots at the rim against him"], pdf: ["Jump shots against him", "Dribble moves that beat him"], stl: ["Steals"], blk: ["Blocks"], orb: ["Offensive rebounds"], drb: ["Defensive rebounds"], spd: ["Running speed", "Speed with the ball"], acc: ["Times he leaves his man behind", "Times he gets past his man"], vrt: ["Covered jump shots that go in", "Covered shots near the basket", "Shots at the rim that are dunks", "Dunks", "Blocks", "Offensive rebounds"], str: ["Lay-ups that go in", "Offensive rebounds", "Points"], sta: ["Time on the floor he is tired", "Running speed when he is tired", "Running speed", "Threes that go in", "Mid-range shots that go in", "Points"],
 };
 const save = nba ? null : newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")), 6, 0, 3), team = (x: number) => ({ name: "", ab: save!.teams[x]!.ab, c: "", c2: "", ovr: 80, roster: rosterOf(save!, x) });
 function football(p: CareerPlayer, seed: number, T: Tally, _k: string) {
@@ -214,8 +215,8 @@ for (const k of attrs) {
   // For every game its own tally, so the spread between games says how sure the change is.
   const at = LEVELS.map((v) => Array.from({ length: G }, (_, i) => { const T = new Tally(); (nba ? hoops : football)(man({ ...AROUND, ...(k === "lay" || k === "cls" ? { dnk: 50 } : {}), [k]: v }), 1 + i, T, k); return T; }));
   const rows = [...(own[k] ?? []), nba ? "Points" : G8].map((m) => {
-    const v = at.map((l) => { const [s, n] = l.reduce(([a, b], T) => { const x = T.m.get(m) ?? [0, 0]; return [a + x[0], b + x[1]] as [number, number]; }, [0, 0] as [number, number]); return n >= G ? s / n : NaN; });
-    // (Fewer than one a game is not a measurement.) Ratio's error from game to game, low against high.
+    const v = at.map((l) => { const [s, n] = l.reduce(([a, b], T) => { const x = T.m.get(m) ?? [0, 0]; return [a + x[0], b + x[1]] as [number, number]; }, [0, 0] as [number, number]); return n >= G / 5 ? s / n : NaN; });
+    // (Fewer than one in five games is not a measurement.) Ratio's error from game to game, low against high.
     const err = [0, 2].map((j) => { const l = at[j]!.map((T) => T.m.get(m) ?? [0, 0]), n = l.reduce((a, x) => a + x[1], 0), q = v[j]!; return n ? Math.sqrt(l.reduce((a, x) => a + (x[0] - q * x[1]) ** 2, 0)) / n : NaN; });
     return { m, v: v.map((x) => Math.round(x * 10) / 10), z: Math.abs(v[2]! - v[0]!) / (Math.hypot(err[0]!, err[1]!) || (v[2] === v[0] ? 1e9 : 0.01)) };
   }).filter((x) => x.v.every((y) => !Number.isNaN(y)));
