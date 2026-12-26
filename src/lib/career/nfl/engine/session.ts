@@ -90,6 +90,8 @@ const PAR: Record<Job, number> = { qb: 0.55, skill: 0.6, def: 0.12 };
  * used to stand there.
  */
 const HAND: Record<FootballPos, number> = { QB: 0.6, RB: 0.88, WR: 0.76, TE: 0.95, EDGE: 0.2, LB: 0.17, CB: 0.18, S: 0.18 };
+/** Below this share of the snaps he is a deep backup: in only when the game is decided (college.ts `shareAt`). */
+export const DEEP = 0.2;
 export const gradeOf = (pos: FootballPos, mean: number) => Math.round(clamp(70 + 24 * (mean - HAND[pos]), 0, 100));
 /** The trust that opens each change at the line: a play called in at first, the whole line of scrimmage in the end. */
 export type AtLine = "audible" | "flip" | "motion" | "hot" | "protect";
@@ -246,7 +248,12 @@ export class CareerSession {
         const share = clamp(this.ask.role.share, 0, 1);
         // (Dressed is dressed: a man with any role at all gets a drive by his unit's second time out.)
         this.unitDrives++;
-        this.inDrive = share >= 0.95 || (mixSeed(this.ask.seed, `drive:${this.drive}`) % 1000) / 1000 < share || (share > 0 && this.unitDrives === 2 && !this.played);
+        // The first man off the bench has a series planned for him. Anyone deeper only gets in once the game is decided
+        // (three scores either way after half-time): a fifth-stringer doesn't wander on in the second quarter.
+        const margin = q.score[this.side] - q.score[this.side === 0 ? 1 : 0];
+        const decided = q.q >= 3 && Math.abs(margin) >= 17;
+        const roll = (mixSeed(this.ask.seed, `drive:${this.drive}`) % 1000) / 1000 < share;
+        this.inDrive = share >= 0.95 || (share >= DEEP ? roll || (this.unitDrives === 2 && !this.played) : share > 0 && decided);
         if (this.inDrive) this.played = true;
         this.game.L[this.side] = this.inDrive ? this.mine.inn : this.mine.out;
       }
