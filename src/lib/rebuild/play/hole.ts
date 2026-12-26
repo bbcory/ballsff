@@ -32,6 +32,8 @@ export const HOLE = {
   burst: 1.16,
   burstFor: 0.4,
   slip: 0.45,
+  /** Who waits behind him: across from the hole and how deep, nearest first. One after another, each with something to read. */
+  behindHim: [[-2.2, 5.2], [2.4, 7.4], [0, 11.5]] as const,
   /** Not through: he has him lined up, and the man is there this much faster. */
   lined: 0.14,
   meets: 1.3,

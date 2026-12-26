@@ -3550,6 +3550,8 @@ export class PlaySim {
   /** The back against the man in the hole. `x`: where the hole is. `said`: how it ended (null: still to come). */
   gap: { me: string; foe: string; x: number; from: number; show: Show | null; shown: number; said: { k: HoleSays; way: Way | 0; grade: 0 | 1 | 2; at: number } | null } | null = null;
   private gapNext = 0;
+  /** Who closes behind the man in the hole, nearest first. */
+  private gapNear: string[] = [];
   private slipT = 0;
   private findHole() {
     this.gap = null;
@@ -3562,6 +3564,8 @@ export class PlaySim {
     if (!foe) return;
     foe.immune = 99;
     delete foe.mark;
+    this.gapNear = men.filter((d) => d !== foe && !d.role.startsWith("CB")).sort((a, b) => dist(a.x, a.y, x, 4) - dist(b.x, b.y, x, 4)).slice(0, 3).map((d) => d.id);
+    for (const id of this.gapNear) this.byId.get(id)!.immune = 1.6;
     this.gap = { me: me.id, foe: foe.id, x, from: -1, show: null, shown: 0, said: null };
   }
   /** Still to be decided: he has the ball, and the man in the hole is waiting for him. */
@@ -3630,7 +3634,18 @@ export class PlaySim {
   /** Where he stands and goes while he waits for the back. True: moved. */
   private fillHole(e: Ent, dt: number): boolean {
     const g = this.gap;
-    if (!g || g.said || e.id !== g.foe) return false;
+    if (!g || g.said) return false;
+    if (e.id !== g.foe) {
+      // The others close on the hole too, one behind the other: once he is through there is a next man.
+      if (this.t < 0.35 || e.blk || e.stun > 0 || e.role.startsWith("DL")) return false;
+      const i = this.gapNear.indexOf(e.id);
+      if (i < 0) return false;
+      const [dx, y] = HOLE.behindHim[i]!;
+      this.go(e, clamp(g.x + dx, 1.5, FIELD_W - 1.5), y, e.top * 0.72, dt);
+      e.pose = "cover";
+      e.dir = Math.PI;
+      return true;
+    }
     const me = this.byId.get(g.me)!, l = g.show, on = g.from >= 0;
     const x = on ? clamp(g.x * 0.55 + me.x * 0.45, g.x - 3.5, g.x + 3.5) : g.x;
     const going = l?.real && this.t >= l.sinks;
