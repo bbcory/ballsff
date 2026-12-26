@@ -368,6 +368,12 @@ describe("football", () => {
       ])
         expect(at("lot", e)[0]!.vol, e).toBeLessThan(c[1]!.vol * 0.8);
     });
+    it("at the top of his jump it snaps harder than near it; on his feet it never does; nothing touched, nothing heard", () => {
+      const snap = (e: string) => at("lot", "up:wr:jump", e).find((c) => c.id === "snapIn")!.vol;
+      expect(snap("hands:wr:snap:2")).toBeGreaterThan(snap("hands:wr:snap:1") * 1.4);
+      expect(ids(at("lot", "hands:wr:snap:1"))).toEqual(["leather"]);
+      expect(ids(at("lot", "hands:wr:nothing"))).toEqual([]);
+    });
     it("taken over a man who went up too: ohh, a breath after the ball; nobody there, nobody says it", () => {
       const c = at("stadium", "up:wr:jump up:cb:jump", "hands:wr:snap");
       expect(ids(c)).toContain("ohh");

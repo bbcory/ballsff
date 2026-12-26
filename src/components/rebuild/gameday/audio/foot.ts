@@ -174,8 +174,8 @@ export class FootEar extends Ear {
         this.snapped = this.now;
         this.unsay("leather");
         // (On his feet, at his chest: a catch, and no feat.)
-        if (this.aloft.has(who))
-          this.say("snapIn", 0.78, w && { pan: w.pan, near: Math.max(0.9, w.near) });
+        // How well timed it was, where the rules say so: 2 at the top of his jump, 1 near it.
+        if (this.aloft.has(who)) this.say("snapIn", hard === "1" ? 0.46 : 0.78, w && { pan: w.pan, near: Math.max(0.9, w.near) });
         else this.say("leather", 0.44, w);
         // Taken over somebody who went up for it too: they say so, a breath after the ball.
         const under =
