@@ -21,6 +21,7 @@ import { canGlass, caughtHow, type Caught, chaserOf, cpuChase, dived, glassAt, l
 import { askStep, goesOut, STOP, stopFor, Stops, type StopWhy } from "./stops";
 import { FLOW, flowing, getBack, giveOver, hurrying, leak, outPass, outStep, runOut, stopBall, takeOut, workIt } from "./flow";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
+import { Park, parkAfter, parkBall, parkDefense, parkIn, parkOffense, parkPts, parkSteer, parkUnturn, type ParkRules } from "@/lib/park/game/rules";
 import { dunkReach, flightSteps, FOOT_AFTER, FOOT_STEPS, FOOT_WINDOW, strideSteps, HOLD_MAX, IDEAL, judge, LIFT, perfectHalf, readFt, readShot, SHOT, shotRating, type Foot, type Grade, type ShotKind, type ShotRead } from "./shot";
 
 export type { Grade, ShotKind, ShotRead } from "./shot";
@@ -371,6 +372,11 @@ export interface SimOptions {
    * answers it, breaks, HEAT. Left out, nothing about it exists: the same seed plays the same game it always did.
    */
   arcade?: ArcadeRules;
+  /**
+   * The park game (src/lib/park/game): three on three at one basket, to 21. A whole game ("game") with `arcade`. Left out, nothing
+   * about it exists.
+   */
+  park?: ParkRules;
 }
 
 /** Top speed in feet a second, with and without the ball. */
@@ -478,6 +484,8 @@ export class HoopSim {
   private coachWant = -1;
   /** The arcade game's own state, or null in the ordinary one. */
   readonly arc: Arc | null;
+  /** The park game's own state, or null everywhere else. */
+  readonly park: Park | null;
   get arcade(): boolean {
     return this.arc !== null;
   }
@@ -503,7 +511,7 @@ export class HoopSim {
   }
   /** Out on the break. */
   breaking(): boolean {
-    return this.n < this.breakUntil;
+    return !this.park && this.n < this.breakUntil;
   }
 
   constructor(opts: SimOptions) {
@@ -516,6 +524,7 @@ export class HoopSim {
     this.cover = opts.cover ?? "man";
     this.career = opts.career ?? null;
     this.arc = opts.arcade ? new Arc(opts.arcade) : null;
+    this.park = opts.park && this.game && this.arc ? new Park(opts.park) : null;
     if (this.arc && this.career) this.arc.wary[this.career.team === 0 ? 1 : 0] = opts.arcade?.wary ?? 0;
     if (this.career) this.cred = this.career.chem;
     if (this.career?.tap) {
@@ -527,6 +536,7 @@ export class HoopSim {
     const fives: [PPlayer[], PPlayer[]] = this.game && opts.teams ? [opts.teams[0].slice(0, 5), opts.teams[1].slice(0, 5)] : [opts.off, opts.def ?? []];
     fives[0].forEach((pl, k) => this.ents.push(this.make(pl, 0, spots[k]?.[0] ?? CT.rimX, spots[k]?.[1] ?? CT.ftY + 4 * k)));
     fives[1].forEach((pl, k) => this.ents.push(this.make(pl, 1, CT.rimX + (k - 2) * 5, CT.rimY + 8)));
+    if (this.park) for (const e of this.ents) e.ri = e.i % fives[0].length;
     if (this.game && opts.teams) {
       for (const t of [0, 1] as const) {
         this.rosters[t] = opts.teams[t];
@@ -1438,6 +1448,7 @@ export class HoopSim {
     r.pts = this.tripPts;
     this.results.push(r);
     this.pts[0] += r.pts;
+    if (this.park && parkAfter(this, r)) return;
     if (flowing(this) && this.gclock > 0) {
       // Nothing stops: it comes out of the net, or somebody already has it.
       this.phase = "live";
@@ -1457,6 +1468,8 @@ export class HoopSim {
   /** SHOOT goes down: he gathers and goes up. */
   gather(e: Ent, auto: boolean, lob = false) {
     if (e.act !== "idle" || this.ball.state !== "held" || this.ball.holder !== e.i) return;
+    // (Park: not until his team has taken it back past the arc.)
+    if (this.park && !this.park.clear) return;
     if (this.phase === "ft" && (!this.ft || this.ft.e !== e.i || this.ft.wait > 0)) return;
     const ftShot = this.phase === "ft";
     const read = ftShot ? readFt(e.pl.a) : lob ? this.readAt(e, Math.max(this.openness(e), -0.2), 0, 1, true) : this.peek(e);
@@ -1648,7 +1661,7 @@ export class HoopSim {
     // A defender on his body as he shoots can foul him: more at the rim, more against players who draw them, and
     // more when the defender jumped at the wrong time.
     this.fouled = null;
-    if (!isFt && !s.sure && this.mode === "half") {
+    if (!isFt && !s.sure && this.mode === "half" && !this.park) {
       for (const d of this.ents) {
         if (d.side === e.side) continue;
         const dist = Math.hypot(d.x - e.x, d.y - e.y);
@@ -2050,13 +2063,15 @@ export class HoopSim {
         }
         offenseSpots(this, 0);
         if (this.arc) arcFloor(this);
+        if (this.park) parkOffense(this);
         if (flowing(this)) {
           runOut(this);
           workIt(this);
         }
-        if (!this.human[0] || this.matesBall()) (this.arc ? cpuArcade : cpuOffense)(this, 0);
+        if (!this.human[0] || this.matesBall()) (this.park ? parkBall : this.arc ? cpuArcade : cpuOffense)(this, 0);
         if (flowing(this)) stopBall(this);
         defend(this, 1);
+        if (this.park) parkDefense(this);
         if (flowing(this)) getBack(this);
         if (this.arc) arcFeet(this);
         // (Arcade: it runs while a pass is on its way too, like a real one: it used to stand still for every pass. Only a shot stops
@@ -2072,6 +2087,7 @@ export class HoopSim {
     }
     if (this.phase === "final") return;
     this.pin();
+    if (this.park) parkSteer(this);
     for (const e of this.ents) this.move(e);
     if (this.mode === "half") this.bodies();
     this.moveBall();
@@ -2131,6 +2147,7 @@ export class HoopSim {
     b.y = CT.len - b.y;
     b.vx = -b.vx;
     b.vy = -b.vy;
+    if (this.park) parkUnturn(this);
     this.offTeam = this.offTeam === 0 ? 1 : 0;
     this.human[0] = this.humanTeam[this.offTeam];
     this.human[1] = this.humanTeam[this.offTeam === 0 ? 1 : 0];
@@ -2227,6 +2244,7 @@ export class HoopSim {
     this.trips++;
     this.firedTrip.clear();
     this.events.push({ k: "trip", n: this.n });
+    if (this.park) parkIn(this);
   }
 
   private endPeriod() {
@@ -2782,7 +2800,7 @@ export class HoopSim {
     this.fouled = null;
     if (f.kind === "ft") return this.landFt(f, e);
     if (f.make) {
-      const pts = f.three ? 3 : 2;
+      const pts = this.park ? parkPts(this, f.three) : f.three ? 3 : 2;
       e.st.fgm++;
       if (f.three) e.st.tpm++;
       this.addPts(e, pts);
@@ -2863,7 +2881,7 @@ export class HoopSim {
     by.st.pf++;
     this.fouls[by.side]++;
     const bonus = this.fouls[by.side] >= 5;
-    const n = shots || (bonus && !flowing(this) ? 2 : 0);
+    const n = shots || (bonus && !flowing(this) && !this.park ? 2 : 0);
     this.events.push({ k: "foul", n: this.n, on: on.i, by: by.i, shots: n });
     if (!n && this.stops && (by.st.pf >= 6 || this.stops.looking(this))) return stopFor(this, "foul", this.offTeam);
     if (!n && flowing(this)) {
