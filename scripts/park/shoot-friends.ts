@@ -215,9 +215,9 @@ async function gym() {
   const card = "[0,1].every((k) => says(k).includes('You win') || says(k).includes('You lost'))";
   const court =
     "[0,1].every((k) => !says(k).includes('You lost') && !says(k).includes('You win') && says(k).includes('SCREEN'))";
-  for (const n of [1, 2]) {
+  for (const n of [1, 2, 3]) {
     if (!(await until(`game ${n} on both`, court, 30))) return;
-    await Bun.sleep(5000);
+    await Bun.sleep(3000);
     await shot(`gym-${n * 2}-game-${n}`);
     console.log(
       `game ${n} | phone 1:`,
@@ -225,12 +225,12 @@ async function gym() {
       "| phone 2:",
       String(await js("says(1)")).slice(0, 110),
     );
-    if (!(await until(`the card after game ${n}`, card, 100))) return;
+    if (!(await until(`the card after game ${n}`, card, 75))) return;
     await Bun.sleep(800);
     await shot(`gym-${n * 2 + 1}-card-${n}`);
     console.log(`card ${n} | phone 1:`, await js("says(0)"));
     console.log(`card ${n} | phone 2:`, await js("says(1)"));
-    if (n === 2) return;
+    if (n === 3) return;
     await js("tap(1, 'Again')");
     await Bun.sleep(1200);
     await js("tap(0, 'Again')");

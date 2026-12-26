@@ -10,7 +10,7 @@ import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
 import { setParkCourt } from "@/lib/park/court";
 import { PARK_TEAMS, parkTeam, testSquad } from "@/lib/park/game/teams";
-import { GYM_ROOM, gymFromRoom } from "@/lib/park/net/gym";
+import { GYM_ROOM, gymFromRoom, runIn } from "@/lib/park/net/gym";
 import { parkPicks, parkSquadFor } from "@/lib/park/game/squad";
 import { phone as thisPhone, whoIsYou } from "@/lib/park/kept";
 import { manOut, ownMen } from "@/lib/park/net/man";
@@ -133,6 +133,7 @@ export function ParkFriends({
         {...g}
         rejoin={again > 0}
         to={to}
+        testEasy={testGym}
         onLeave={() => setOut(g.go.seed)}
         onDone={room.done}
       />
@@ -171,6 +172,7 @@ function FriendsGame({
   wire,
   rejoin,
   to,
+  testEasy,
   onLeave,
   onDone,
 }: {
@@ -185,6 +187,7 @@ function FriendsGame({
   /** He left this game and comes back into it: it is already going, on somebody else's phone. */
   rejoin: boolean;
   to: number | undefined;
+  testEasy: boolean;
   /** Leave game, while it is still going. */
   onLeave: () => void;
   onDone: ParkRoomView["done"];
@@ -205,7 +208,16 @@ function FriendsGame({
     };
   };
   // The Old Gym, five on five: the friends on one five (net/gym.ts), the same ten men on every phone.
-  const [gym] = useState(() => (go.foe === GYM_ROOM && !go.away ? gymFromRoom(go, to) : null));
+  const [gym] = useState(() => {
+    const g = go.foe === GYM_ROOM && !go.away ? gymFromRoom(go, to) : null;
+    // (Test pages only: the first five of a run can't play, so a picture run sees a win and then a loss.)
+    if (!g || !testEasy || (runIn(go.run, go.ids.length)?.run.wins ?? 0) > 0) return g;
+    const weak = (p: (typeof g.squad)[number]) => ({
+      ...p,
+      a: Object.fromEntries(Object.keys(p.a).map((k) => [k, 25])) as typeof p.a,
+    });
+    return { ...g, gym: { them: g.gym!.them.map(weak) } };
+  });
   const foe = parkTeam(go.foe);
   // Every man carries his person's name on this phone, and this phone's own is "You". (Names are only drawn.)
   const named = (p: ReturnType<typeof testSquad>[number], k: number) =>
