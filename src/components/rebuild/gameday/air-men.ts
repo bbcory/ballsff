@@ -3,7 +3,6 @@
  * is, his hands to the ball wherever it is, in to his chest when it is his, how he comes down. It decides nothing. Draw the ball where `ball()` says while it does.
  */
 import { type Air, ballIn, BODY, feetAt, type Man, reach } from "@/lib/rebuild/play/air";
-import { RUNS } from "@/lib/rebuild/play/air-practice";
 import type { Contact } from "@/lib/rebuild/play/contact";
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import { highFor, HighShow } from "./air-highs";
@@ -135,6 +134,7 @@ export class AirMan {
     if (m.leap && m.leap !== this.left) this.leaves(r, m, m.leap.kind);
     this.left = m.leap;
     this.pair.avoid = this.caught.slice(0, 2);
+    this.pair.falls = (w.feel ?? "A") !== "A";
     const paired = this.pair.step(r, m, foe, w.t, bring);
     // What has become of him, seen in him and in the ball: no word can get lost on its way here. (A landing after a bump is another drawing's.)
     if (this.wasUp && !m.leap) this.lands(r, m);
@@ -178,7 +178,6 @@ export class AirMan {
       if (his ? this.has > 0.9 || (this.has > 0.1 && !r.grab) : !this.plan?.on) (r.grab = null), (this.plan = null), r.quit();
     }
     this.hands(r, m, w, rising, other, dt, c, whole);
-    this.lunge(r, m, foe, dt);
   }
   /** The way he is to be turned (map): two men up for one ball fit together only like that. */
   get faces(): number | null {
@@ -256,7 +255,7 @@ export class AirMan {
     // (Clean: the jump he is in comes down by itself.)
     this.jump = null;
     // (Those drawings have a landing of their own, a stumble too; only a fall is not in them.)
-    if (/^ad/.test(r.doing) || this.dive || (this.pair.on && m.down <= 0)) return;
+    if (/^ad/.test(r.doing) || this.dive || (this.pair.on && (m.down <= 0 || this.pair.lies))) return;
     if (m.down > 0) r.show("ldBack", { in: 0.1, out: m.side === "d" ? 0.4 : 0.3, speed: 1.52, ground: { x: m.x, y: m.y, face: r.heading } });
     else if (m.slow > 0.3) r.show("ldTrip", { flip: this.nth % 2 === 1, in: 0.08, out: 0.25 });
   }
@@ -322,18 +321,6 @@ export class AirMan {
     else if (how === "swat") this.struck = { h: { s: this.was?.one ?? (from(me, b).right > 0 ? 1 : 0), met: b, v: [ball.vx, ball.vz, -ball.vy] }, t: w.t };
   }
 
-  /** The corner's lunge after a catch (air-practice.ts RUNS.lunge), how far he is into it (0 to 1): both arms out for the man, his chest down behind them. */
-  private lunges = 0;
-  private lunge(r: Shown, m: Man, foe: Man | null, dt: number) {
-    // (Still turning round, his chest and his arms are the turn's: both at once would throw his head and his hands.)
-    const on = !!foe && !m.leap && m.down <= 0 && (m.rush ?? 1) >= RUNS.lunge.times && !/^cv/.test(r.doing);
-    this.lunges = Math.max(0, Math.min(1, this.lunges + (on ? dt / 0.1 : -dt / 0.16)));
-    if (!this.lunges || !foe || m.leap || m.down > 0) return void (this.lunges = 0);
-    const k = this.lunges * this.lunges * (3 - 2 * this.lunges), c = r.joints().chest, dx = foe.x - m.x, dy = foe.y - m.y, d = Math.hypot(dx, dy) || 1, far = 0.36 * r.tall;
-    // (At his man, as far as arms go, no farther.)
-    const at: V3 = [c[0] + m.vx * dt + (dx / d) * far, c[1] - 0.04 * r.tall, c[2] - m.vy * dt - (dy / d) * far];
-    r.toBall = { at, k: [k, k], palm: 0, into: 0.1, trunk: [0.8 * k, 0], look: at, eyes: k };
-  }
   private hands(r: Shown, m: Man, w: Air, rising: number, other: Rival | null, dt: number, c0: Contact | null, whole: boolean) {
     this.shown = this.pull = this.holds = null;
     // (As he was drawn last, and as far on as he has gone since: at a full run a picture is a hand's breadth.)
