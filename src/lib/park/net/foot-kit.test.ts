@@ -93,16 +93,16 @@ describe("football Park through the link", () => {
     const cast = door.cast();
     expect(cast.length).toBe(10);
     for (const p of footPress("throwTo", [cast[3]!.id, 0.5, -0.25, 12, "touch"], cast))
-      g.press(0, p, 0);
-    for (const p of footPress("throwAt", [3, 21, "bullet", 1, 0], cast)) g.press(0, p, 0);
-    for (const p of footPress("juke", [-1], cast)) g.press(0, p, 0);
+      g.press(0, p);
+    for (const p of footPress("throwAt", [3, 21, "bullet", 1, 0], cast)) g.press(0, p);
+    for (const p of footPress("juke", [-1], cast)) g.press(0, p);
     expect(got).toEqual([
       ["throwTo", cast[3]!.id, 0.5, -0.25, 12, "touch"],
       ["throwAt", 3, 21, "bullet", 1, 0],
       ["juke", -1, 0],
     ]);
     // Another seat's phone can't press for him, and a button the engine doesn't have is nothing.
-    for (const p of footPress("juke", [1], cast)) g.press(1, p, 0);
+    for (const p of footPress("juke", [1], cast)) g.press(1, p);
     expect(got.length).toBe(3);
     expect(footPress("selfDestruct", [], cast)).toEqual([]);
     expect(new Set(FOOT_BUTTONS).size).toBe(FOOT_BUTTONS.length);
