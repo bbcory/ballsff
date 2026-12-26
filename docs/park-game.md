@@ -166,22 +166,22 @@ worked out here; nothing is saved yet.
   - only wants the rim: stay off him out there and wait for him; he is stopped.
   - holds it until the clock is low: be right up on him as he goes; he is stopped.
   - shades one side: go the other way and he is on the wrong foot.
-  - stands off: shoot. Up on you: go by. Goes up at every fake: fake. Keeps reaching: go as he leans. Always shows it first: stay down.
+  - stands off: shoot. Up on you: go by. Goes up at every fake: fake. Keeps reaching: go as he leans. Always shows it first, whatever he does then: stay down.
 - With ones and twos a shot from past the arc is worth twice a near one, and the computer's men count it so (`worthOf`).
 
-Counted with the scripted good thumb and the test squad's first man, 200 games a man, give or take 7 (`scripts/gameday/row.ts`):
+Counted with the scripted good thumb and the test squad's first man, 150 games a man, give or take 8 (`scripts/gameday/row.ts`):
 
 | Man | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Wins in 100 | 98 | 93 | 85 | 67 | 55 | 55 | 55 | 54 | 46 | 61 | 50 | 51 |
+| Wins in 100 | 98 | 95 | 85 | 66 | 53 | 65 | 55 | 49 | 48 | 65 | 39 | 47 |
 
 | Man | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Wins in 100 | 48 | 53 | 43 | 41 | 44 | 38 | 34 | 37 | 31 | 22 | 14 | 13 |
+| Wins in 100 | 55 | 54 | 49 | 52 | 37 | 40 | 33 | 44 | 29 | 25 | 17 | 13 |
 
-The average thumb: 84, 58, 54, 30, 17 against the first five. About half of a good thumb's rows end by the fourth man, about half of an average
-one's by the second. A game is 0.9 to 1.7 minutes with the good thumb. Dunks are at most 19 in 100 baskets for it, 21 for the average one against
-the first five.
+The average thumb: 84, 56, 55, 27, 12, 36 against the first six. About half of a good thumb's rows end by the fourth man, about half of an average
+one's by the second. A game is 0.9 to 1.7 minutes with the good thumb. Dunks are at most 18 in 100 baskets for it, 23 for the average one against
+the first six.
 
 **What finding out is worth** (`KNOW=1`: a thumb that uses what he always does; average thumb, 120 games against 100, one step before the last
 change of points): Jet 33 to 68, Lantern 10 to 59, Slip 22 to 47, Lefty 20 to 45, Pops 82 to 98, Doc 34 to 48, Hammer 17 to 27, Magpie 8 to 18.
