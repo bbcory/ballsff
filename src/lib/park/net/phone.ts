@@ -359,6 +359,7 @@ export class ParkPhone {
     else if (this.claimAt === null) {
       this.pend.push([++this.pressNo, p[0], p[1], p[2], this.lastK, this.now]);
       this.button = true;
+      this.copy.pressed?.(p);
     }
   }
 
