@@ -9,7 +9,7 @@ import { THUMBS } from "./goals";
 /** When he cuts: so long after the corner lunges (seconds, a person's eye and hand and a phone's delay in it), and how exact that is. `once`: right as he lands. `start`: that, and then the next lunge. `twice`: to every lunge of his, not only the first. `straight`: he doesn't. */
 export const CUTS = { straight: null, good: { at: 0.3, sd: 0.05 }, first: { at: 0.4, sd: 0.12 }, once: { at: 9, sd: 0 }, quick: { at: 0.22, sd: 0.03 }, start: { at: 0.3, sd: 0.05 }, twice: { at: 0.3, sd: 0.05 } } as const;
 export interface Duel { end: AirEnd; run: AirRun | null; gap: number; far: number; cuts: number; jump: number; moss: boolean; still: number }
-export function duel(f: Feel, level: number, who: "good" | "first", cut: keyof typeof CUTS, balls: number, mode: AirMode = "covered", /** This moment instead. */ moment?: { at: number; sd: number }): Duel[] {
+export function duel(f: Feel, level: number, who: "good" | "first", cut: keyof typeof CUTS, balls: number, mode: AirMode = "covered", /** This moment instead. */ moment?: { at: number; sd: number }, each?: (s: AirPractice) => void): Duel[] {
   setParkField("lot");
   const out: Duel[] = [], O = orderOf(mode), K = moment ?? CUTS[cut], T = THUMBS[who];
   for (let n = 0; n < balls; n++) {
@@ -32,7 +32,7 @@ export function duel(f: Feel, level: number, who: "good" | "first", cut: keyof t
         if (!m.leap && (now || s.t - saw >= at) && s.t > turn.next) (turn = { until: s.t + 0.22, way: m.x < 9 ? 1 : m.x > FIELD_W - 9 ? -1 : c!.x > m.x ? -1 : 1, next: s.t + (cut === "twice" || now ? 0.3 : 9) }), (saw = cut === "twice" || now ? 99 : 1e9), roll();
         s.run(s.t < turn.until ? turn.way : 0, s.t < turn.until ? 0.2 * W : W);
       } else s.run(0, W);
-      const had = s.end; s.step();
+      const had = s.end; s.step(); each?.(s);
       for (const e of s.ents) { const p = was.get(e.id); if (p) jump = Math.max(jump, Math.hypot(e.x - p[0], e.y - p[1])); if (p && d && (s.carry?.over === "tackled" || s.carry?.over === "touchdown") && s.t - s.carry.overAt > 0.03 && (e.id === m.id || (s.carry.over === "tackled" && e.id === c?.id))) d.still = Math.max(d.still, Math.hypot(e.x - p[0], e.y - p[1])); was.set(e.id, [e.x, e.y]); }
       if (s.end && !had) out.push((d = { end: s.end, run: s.carry, gap: c ? Math.hypot(c.x - m.x, c.y - m.y) : 99, far: 48 - m.y, cuts: 0, jump: 0, moss: c?.mossed != null, still: 0 }));
     }
