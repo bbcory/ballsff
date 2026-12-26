@@ -69,6 +69,8 @@ export const WORTH = {
 const PER_PLAY = { phy: 0.07, feel: 0.06 };
 
 export class Grader {
+  /** Marks further apart (`spreadOf`): what a possession is worth on an ordinary night at his level. 0 = the marks as they were. */
+  wide = 0;
   readonly notes: Note[] = [];
   readonly grow: Record<string, number> = {};
   /** Possessions he was on the floor for, with a person at the controls. */
@@ -346,7 +348,7 @@ export class Grader {
 
   /** 0…100 on his own job. 62 is an ordinary night; it takes a lot of good with little bad to get past 90. */
   grade(): number {
-    return gradeOf(this.total, this.plays, this.notes.length);
+    return this.wide ? spreadOf(this.wide, this.total, this.plays, this.notes.length) : gradeOf(this.total, this.plays, this.notes.length);
   }
 
   /** What he grew from what he did, as events for the shared core. */
@@ -363,6 +365,22 @@ export class Grader {
  * A few plays count as if a handful of ordinary ones (+0.35 each) had been played beside them, so one good
  * minute isn't a 100. 0.35 a play is a 62; 1.0 is about 90; below zero is under 45.
  */
+/** What each good play was worth on average, a few ordinary ones in with it so that a short night isn't judged on two of them. */
+const meanOf = (total: number, graded: number) => (total + 5 * 0.35) / (graded + 5);
+/**
+ * A player from the open builder, arcade: the same marks, further apart. What a good thumb does with a possession is worth twice what a poor one's is,
+ * and that came out as 68 against 61. A true beginner's night stays about where it was.
+ */
+export const ORDINARY: Record<"hs" | "college" | "pro", number> = { hs: 0.44, college: 0.48, pro: 0.42 };
+export function spreadOf(ordinary: number, total: number, plays: number, graded = plays): number {
+  if (plays <= 0) return 60;
+  const at = (m: number) => 38 * Math.tanh((m - ordinary) * 2.4);
+  const m = meanOf(total, graded);
+  // (Below a poor night it falls off more gently: somebody's first game ever.)
+  const low = ordinary - 0.17;
+  return Math.round(clamp01(62 + (m >= low ? at(m) : at(low) + 23 * (Math.tanh((m - 0.35) * 1.25) - Math.tanh((low - 0.35) * 1.25)))));
+}
+const clamp01 = (v: number) => Math.max(0, Math.min(100, v));
 export function gradeOf(total: number, plays: number, graded = plays): number {
   if (plays <= 0) return 60;
   const mean = (total + 5 * 0.35) / (graded + 5);
