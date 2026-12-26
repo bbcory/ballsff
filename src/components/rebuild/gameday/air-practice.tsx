@@ -6,8 +6,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { haptic } from "@/lib/haptics";
 import { freshSeed, makeRng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
-import { AirPractice, orderOf, THROWS, type AirEnd, type AirMode, type Room } from "@/lib/rebuild/play/air-practice";
+import { AirPractice, orderOf, practiceLos, THROWS, type AirEnd, type AirMode, type Room } from "@/lib/rebuild/play/air-practice";
 import { ALL_PLAYS } from "@/lib/rebuild/play/design";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { FootHearing } from "./audio/play";
+import { useJumpPrefs } from "./prefs";
+import { crowdBed, setGameSound, unlockGameSound } from "./sound";
 import type { Kit } from "./draw";
 import { GameScreen, isPaused, localDelta, localXY } from "./sideways";
 import { airShot } from "./air-shot";
@@ -22,6 +26,22 @@ function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w: number
   c.clearRect(0, 0, w, h);
   const b = s.free.ball;
   if (!b || s.free.held) return void (tail.length = 0);
+  // Its shadow on the ground under it, and the way it still has to go: where it is over the field can be seen without looking up.
+  const dot = (x: number, y: number, r: number, fill: string) => {
+    c.beginPath();
+    for (let a = 0; a <= 20; a++) {
+      const p = st.project(x + Math.cos((a / 10) * Math.PI) * r, y + Math.sin((a / 10) * Math.PI) * r, 0.03);
+      if (!p[3]) return;
+      a ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]);
+    }
+    c.fillStyle = fill;
+    c.fill();
+  };
+  if (!s.free.dead) {
+    if (!b.loose) for (let k = 1; k < 9; k++) dot(b.x + ((b.aim.x - b.x) * k) / 9, b.y + ((b.aim.y - b.y) * k) / 9, 0.13, "rgba(255,255,255,0.55)");
+    dot(b.x, b.y, 0.62, "rgba(4,8,18,0.7)");
+    dot(b.x, b.y, 0.3, "rgba(255,212,71,0.95)");
+  }
   if (!s.free.dead && !b.loose) {
     c.beginPath();
     let open = false;
@@ -39,15 +59,16 @@ function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w: number
     c.stroke();
   }
   const at = st.ballAt();
-  if (!at[3] || at[1] < 0 || at[0] < 0 || at[0] > w) {
-    // Not in the picture yet: a light at the edge, where it will come in.
-    tail.length = 0;
-    const p = at[3] ? at : st.project(b.x, b.aim.y, 3), x = Math.max(24, Math.min(w - 24, p[0])), g = c.createRadialGradient(x, 74, 2, x, 74, 26);
+  const inside = at[3] && at[1] > 0 && at[1] < h && at[0] > 0 && at[0] < w;
+  if (!inside || at[1] < 44) {
+    // Not in the picture yet, or only just peeping in at the top: a light at the edge, where it comes in.
+    const p = at[3] ? at : st.project(b.x, b.aim.y, 3), x = Math.max(24, Math.min(w - 24, p[0])), y = 30, g = c.createRadialGradient(x, y, 2, x, y, 30);
     g.addColorStop(0, "rgba(255, 236, 150, 0.95)");
     g.addColorStop(1, "rgba(255, 212, 71, 0)");
+    c.globalAlpha = 1;
     c.fillStyle = g;
-    c.fillRect(x - 26, 48, 52, 52);
-    return;
+    c.fillRect(x - 30, 0, 60, 60);
+    if (!inside) return void (tail.length = 0);
   }
   tail.push([at[0], at[1]]);
   if (tail.length > 18) tail.shift();
@@ -61,7 +82,20 @@ function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w: number
     c.moveTo(x0, y0), c.lineTo(x1, y1);
     c.stroke();
   }
+  // The ball is brown and the stands are dark: a light round it, and a thin white edge.
+  const r = Math.max(8, Math.min(24, at[2] * 0.3)), g = c.createRadialGradient(at[0], at[1], r * 0.4, at[0], at[1], r * 2.2);
+  g.addColorStop(0, "rgba(255, 240, 170, 0.85)");
+  g.addColorStop(1, "rgba(255, 212, 71, 0)");
   c.globalAlpha = 1;
+  c.fillStyle = g;
+  c.beginPath();
+  c.arc(at[0], at[1], r * 2.2, 0, Math.PI * 2);
+  c.fill();
+  c.lineWidth = 2.5;
+  c.strokeStyle = "#ffffff";
+  c.beginPath();
+  c.arc(at[0], at[1], r, 0, Math.PI * 2);
+  c.stroke();
 }
 
 /**
@@ -85,18 +119,25 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   const sim = useRef<AirPractice | null>(null), n = useRef(0), thumb = useRef<{ id: number; x: number; y: number } | null>(null), keys = useRef(new Set<string>());
   const props = useRef({ off, def, kit, mode, flow, room });
   props.current = { off, def, kit, mode, flow, room };
+  // What is heard (audio/): the words of air.ts, from where they happen.
+  const [ears] = useState(() => (arcadeOn() ? new FootHearing() : null));
+  const [{ sound }] = useJumpPrefs();
+  useEffect(() => setGameSound(sound), [sound]);
+  useEffect(() => () => crowdBed(false), []);
   /** The field has been drawn: until then a plain cover, never its first unfinished pictures. */
   const [ready, setReady] = useState(false);
+  /** A ball is on its way: nothing at the top of the picture, that is where it comes from. */
+  const [flying, setFlying] = useState(false);
 
   const next = useCallback(() => {
     const k = n.current++, { off, def, flow, room } = props.current, was = sim.current?.me.stick, before = sim.current;
     const mode = flow && props.current.mode !== "corner" ? (k < flow.alone ? "alone" : "covered") : props.current.mode;
     const play = ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!;
-    sim.current = new AirPractice({ off, def, play, los: 25, rng: makeRng(freshSeed()) }, mode, orderOf(mode)[k % orderOf(mode).length]!, k % 2 ? 1 : -1, 0.5, room);
+    sim.current = new AirPractice({ off, def, play, los: practiceLos(), rng: makeRng(freshSeed()) }, mode, orderOf(mode)[k % orderOf(mode).length]!, k % 2 ? 1 : -1, flow || mode === "corner" ? Math.min(0.9, 0.1 + run.current.row * 0.05) : 0.5, room);
     // (Park's practice: he is where he was, still moving as he was; the passer comes along, and the corner is there beside him.)
     if (flow && before && mode !== "corner" && before.mode !== "corner") {
       // The field has no end for him: past the middle everything goes back by ten yards, line on line, so nothing is seen of it.
-      const s = sim.current, far = s.room.far - 34, y = before.me.y > far ? before.me.y - Math.ceil((before.me.y - far) / 10) * 10 : Math.max(0, before.me.y);
+      const s = sim.current, far = s.room.far - 38, y = before.me.y > far ? before.me.y - Math.ceil((before.me.y - far) / 10) * 10 : Math.max(0, before.me.y);
       s.stands(before.me, y);
     }
     // (A thumb that is still down keeps running him.)
@@ -112,8 +153,9 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   }, [mode, next]);
 
   useEffect(() => {
-    let dead = false, raf = 0, stage: Stage | null = null, back: (() => void) | null = null, last = performance.now(), clock = 0, acc = 0, fresh = true, drawn = 0, told: AirPractice | null = null, lined: AirPractice | null = null, wait = 0;
+    let dead = false, raf = 0, stage: Stage | null = null, back: (() => void) | null = null, last = performance.now(), clock = 0, acc = 0, fresh = true, drawn = 0, air = false, told: AirPractice | null = null, lined: AirPractice | null = null, wait = 0;
     let tail: [number, number][] = [];
+    let heard: { of: AirPractice | null; n: number } = { of: null, n: 0 };
     const size = () => {
       const el = box.current, g = gl.current, o = over.current;
       if (!el || !g || !o || !stage) return;
@@ -169,6 +211,15 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       fresh = false;
       stage.frame(now2, props.current.kit, { clock, shake: 0, toGo: 0, side: now2.mode === "corner" ? "d" : "o", me: now2.me.id, plain: true }, dt);
       if (++drawn === 3) setReady(true);
+      const up = !!now2.free.ball && !now2.end;
+      if (up !== air) setFlying((air = up));
+      const st = stage;
+      // (Told with the down they were said in: the next ball may be lined up already.)
+      // (All of them since the last frame: a press comes between two steps, and its word with it.)
+      if (heard.of !== s) heard = { of: s, n: 0 };
+      const words = s.free.events.slice(heard.n);
+      heard.n = s.free.events.length;
+      ears?.jumpBall(words, s.free, s.me.id, dt, { seen: (x, y, z) => ((p) => (p[3] ? [p[0], p[1]] : null))(st.project(x, y, z)), w: box.current?.clientWidth ?? 1, paused: held });
       const o = over.current, c = o?.getContext("2d");
       if (o && c) paint(c, stage, now2, box.current!.clientWidth, box.current!.clientHeight, tail);
     };
@@ -195,7 +246,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       window.removeEventListener("keyup", upKey);
       back?.();
     };
-  }, [next]);
+  }, [next, ears]);
 
   /** The picture is turned round when he covers: his left is the field's right. */
   const turned = (s: AirPractice, x: number, y: number) => (s.mode === "corner" ? s.run(-x, y) : s.run(x, -y));
@@ -228,6 +279,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         ref={box}
         className="relative min-h-0 flex-1 overflow-hidden"
         style={{ touchAction: "none" }}
+        onPointerDownCapture={unlockGameSound}
         onPointerDown={(e) => {
           const [x, y] = localXY(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
           if (thumb.current || x > e.currentTarget.clientWidth * 0.5) return;
@@ -241,7 +293,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         <canvas ref={gl} className="absolute inset-0 h-full w-full" />
         <canvas ref={over} className="pointer-events-none absolute inset-0 h-full w-full" />
         {!ready && <div className="absolute inset-0 flex items-center justify-center bg-background text-sm font-semibold text-muted-foreground">Getting the field ready</div>}
-        <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3" onPointerDown={(e) => e.stopPropagation()}>
+        <div className={`absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 transition-opacity duration-150 ${flying ? "pointer-events-none opacity-0" : ""}`} aria-hidden={flying} onPointerDown={(e) => e.stopPropagation()}>
           <div className="flex gap-1 rounded-xl bg-background/85 p-1">
             {flow && (
               <button type="button" onClick={() => (mode === "alone" ? ((n.current = 0), (run.current.row = 0), setRow(0), next()) : setMode("alone"))} className="h-11 rounded-lg px-3 text-[13px] font-bold text-foreground">

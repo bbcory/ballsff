@@ -54,6 +54,9 @@ const GAP = {
   fence: 0.9,
   // (The two lines meeting: apart from "hit", or it would swallow what happens to him a moment later.)
   lines: 1,
+  snap: 0.3,
+  up: 0.12,
+  bump: 0.3,
 } as const;
 type Family = keyof typeof GAP;
 const FAMILY: Record<SoundId, Family> = {
@@ -82,6 +85,16 @@ const FAMILY: Record<SoundId, Family> = {
   pads: "hit",
   padsHard: "hit",
   line: "lines",
+  snapIn: "snap",
+  bobble: "hands",
+  swatAway: "hands",
+  upGrass: "up",
+  upStone: "up",
+  slideGrass: "down",
+  slideStone: "down",
+  bump: "bump",
+  ohh: "crowd",
+  fenceOhh: "crowd",
   kick: "hit",
   fallWood: "down",
   fallStone: "down",
@@ -99,14 +112,42 @@ const FAMILY: Record<SoundId, Family> = {
 };
 export const familyOf = (id: SoundId) => FAMILY[id];
 /** The crowd's answers: which sound each is in a full building, in a small gym, and at a fence. */
-export type Answer = "clap" | "cheer" | "roar" | "groan" | "ooh";
-const RANK: Record<Answer, number> = { clap: 0, ooh: 1, groan: 1, cheer: 2, roar: 3 };
-const HOLDS: Record<Answer, number> = { clap: 2.2, ooh: 1.8, groan: 2, cheer: 2.4, roar: 4 };
-const LOUD: Record<Answer, number> = { clap: 0.15, ooh: 0.26, groan: 0.2, cheer: 0.3, roar: 0.46 };
+export type Answer = "clap" | "cheer" | "roar" | "groan" | "ooh" | "moss";
+const RANK: Record<Answer, number> = { clap: 0, ooh: 1, groan: 1, cheer: 2, roar: 3, moss: 3 };
+const HOLDS: Record<Answer, number> = {
+  clap: 2.2,
+  ooh: 1.8,
+  groan: 2,
+  cheer: 2.4,
+  roar: 4,
+  moss: 3,
+};
+const LOUD: Record<Answer, number> = {
+  clap: 0.15,
+  ooh: 0.26,
+  groan: 0.2,
+  cheer: 0.3,
+  roar: 0.46,
+  moss: 0.42,
+};
 const VOICE: Record<"full" | "small" | "few", Record<Answer, SoundId | null>> = {
-  full: { clap: "cheer", cheer: "cheer", roar: "roar", groan: "groan", ooh: "ooh" },
-  small: { clap: null, cheer: "cheer", roar: "cheer", groan: null, ooh: "fenceOoh" },
-  few: { clap: null, cheer: "fence", roar: "fence", groan: null, ooh: "fenceOoh" },
+  full: { clap: "cheer", cheer: "cheer", roar: "roar", groan: "groan", ooh: "ooh", moss: "ohh" },
+  small: {
+    clap: null,
+    cheer: "cheer",
+    roar: "cheer",
+    groan: null,
+    ooh: "fenceOoh",
+    moss: "fenceOhh",
+  },
+  few: {
+    clap: null,
+    cheer: "fence",
+    roar: "fence",
+    groan: null,
+    ooh: "fenceOoh",
+    moss: "fenceOhh",
+  },
 };
 
 const HERE: Where = { pan: 0, near: 1 };
@@ -140,6 +181,14 @@ export class Ear {
     const v = vol * clamp(where.near, 0.3, 1.2);
     if (v < 0.012) return false;
     if (Math.abs(at - (this.last[f] ?? -99)) < GAP[f]) return false;
+    // (The ball snapping into his hands is what the press was for: nothing small beside it.)
+    if (
+      f !== "crowd" &&
+      f !== "snap" &&
+      v < 0.26 &&
+      this.recent.some((q) => q.f === "snap" && at - q.at > -0.08 && at - q.at < 0.16)
+    )
+      return false;
     // (A small thing right beside a whistle that is about to go is left out: the whistle has its moment to itself.)
     if (
       f !== "crowd" &&
@@ -191,6 +240,11 @@ export class Ear {
     this.crowdTill = at + HOLDS[a];
     this.crowdRank = RANK[a];
     this.say(id, LOUD[a] * k * (size === "full" ? 1 : 0.7), HERE, late);
+  }
+
+  /** Takes back what was let through this very moment and hasn't been played yet: something better has come for it. */
+  protected unsay(...ids: SoundId[]) {
+    this.out = this.out.filter((c) => !(ids.includes(c.id) && Math.abs(c.at - this.now) < 0.02));
   }
 
   /** Time goes by for the crowd. */

@@ -47,6 +47,11 @@ const clamp = (v: number) => Math.max(40, Math.min(99, Math.round(v)));
  * the leans themselves are weighed; it is not fine tuning, and it is measured again when the one-on-one play is in.
  */
 export const FORM: Record<string, number> = { night: 1, moving: 0, cold: 1, double: -3, bus: -3, cross: -1, fuse: -1, keys: 0 };
+/**
+ * How each team's corners play a receiver's cut when he throws (rebuild/play/duel-field.ts HABITS), fixed before the game and said in the
+ * line before the snap: part of a team's character, like its plays. Two teams of each, spread over the ladder.
+ */
+export const CORNERS: Record<string, "press" | "sits" | "baits" | "slow" | "rush"> = { night: "slow", moving: "press", cold: "baits", double: "sits", bus: "press", cross: "sits", fuse: "rush", keys: "slow" };
 /** For trying numbers out (scripts/park/lot-thumbs.ts): how much of a lean counts, and points on every rating of a team's men. */
 export const menTune: { lean: number; form: Record<string, number> } = { lean: 1, form: {} };
 

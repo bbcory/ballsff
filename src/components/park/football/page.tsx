@@ -18,7 +18,7 @@ const Closet = lazy(() => import("@/components/park/menu/closet").then((m) => ({
 const closetMan = (p: LotYou): Me => ({ id: p.id, ht: p.ht, wt: p.wt, num: p.j, ...(p.look ? { look: { skin: p.look.skin, hair: p.look.hair, hero: heroLook(p.look) } as NonNullable<Me["look"]> } : {}) });
 
 export function FootballPark({ onClose }: { onClose: () => void }) {
-  const [on, setOn] = useState<{ team: string; seed: number; me: LotYou } | null>(null);
+  const [on, setOn] = useState<{ team: string; seed: number; me: LotYou; practice?: boolean } | null>(null);
   const [closet, setCloset] = useState<Me | null>(null);
   const { picks, you, choose, sure } = useYou("nfl");
   const done = useCallback(() => setOn(null), []);
@@ -40,7 +40,7 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
   if (on)
     return (
       <Suspense fallback={null}>
-        <LotFootball team={on.team} seed={on.seed} me={on.me} onLeave={done} />
+        <LotFootball team={on.team} seed={on.seed} me={on.me} practice={on.practice} onLeave={done} />
       </Suspense>
     );
   if (closet)
@@ -51,6 +51,11 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
     );
   return (
     <Sheet title="Park" onClose={onClose}>
+      {/* Free football's first piece (Park game's): him and a ball machine at the Lot, one tap from here. First on the page for now. */}
+      <button type="button" onClick={() => as((me) => setOn({ team: "night", me, seed: Math.floor(Math.random() * 1e6), practice: true }))} className="mb-3 flex min-h-12 w-full items-center justify-between rounded-2xl border border-border bg-primary px-4 text-left font-bold text-primary-foreground">
+        <span>Catch practice</span>
+        <span className="text-[12px] font-semibold opacity-80">Run under it. Catch it.</span>
+      </button>
       <FootballSide
         who={<YouCard sport="nfl" picks={picks} you={you} onPick={choose} onCloset={() => as((me) => setCloset(closetMan(me)))} />}
         record={record}
