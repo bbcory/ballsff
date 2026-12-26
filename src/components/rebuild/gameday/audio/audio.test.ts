@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Ev, HoopSim } from "@/lib/rebuild/nba/play/sim";
 import type { PlaySim } from "@/lib/rebuild/play/sim";
-import { dice, make, MAKERS, PEAK, RATE, TAKES, type SoundId } from "./bodies";
+import { LEAP } from "@/lib/rebuild/play/air";
+import { dice, make, MAKERS, PEAK, RATE, RUSH, TAKES, type SoundId } from "./bodies";
 import { Ear, type Cue } from "./ear";
 import { FootEar } from "./foot";
 import { HoopEar } from "./hoops";
@@ -384,7 +385,7 @@ describe("football", () => {
     it("he goes up and it snaps into his hands: louder than anything else up there; at his chest it is only a catch", () => {
       const c = at("lot", "up:wr:jump", "hands:wr:snap");
       expect(ids(c)).toEqual(["upStone", "snapIn"]);
-      expect(ids(at("lot", "hands:wr:snap"))).toEqual(["leather"]);
+      expect(ids(at("lot", "hands:wr:snap"))).toEqual(["catchTwo"]);
       for (const e of [
         "up:cb:jump",
         "hands:cb:swat",
@@ -398,7 +399,7 @@ describe("football", () => {
     it("at the top of his jump it snaps harder than near it; on his feet it never does; nothing touched, nothing heard", () => {
       const snap = (e: string) => at("lot", "up:wr:jump", e).find((c) => c.id === "snapIn")!.vol;
       expect(snap("hands:wr:snap:2")).toBeGreaterThan(snap("hands:wr:snap:1") * 1.4);
-      expect(ids(at("lot", "hands:wr:snap:1"))).toEqual(["leather"]);
+      expect(ids(at("lot", "hands:wr:snap:1"))).toEqual(["catchTwo"]);
       expect(ids(at("lot", "hands:wr:nothing"))).toEqual([]);
     });
     it("taken over a man who went up too: ohh, a breath after the ball; nobody there, nobody says it", () => {
@@ -436,8 +437,261 @@ describe("football", () => {
     it("a dive slides on what is under him, a jump comes down on feet or on his back", () => {
       expect(ids(at("stadium", "up:wr:dive", "land:wr:fall"))).toEqual(["upGrass", "slideGrass"]);
       expect(ids(at("lot", "up:wr:dive", "land:wr:fall"))).toEqual(["upStone", "slideStone"]);
-      expect(ids(at("lot", "up:wr:jump", "land:wr:clean"))).toEqual(["upStone", "shoe"]);
+      expect(ids(at("lot", "up:wr:jump", "land:wr:clean"))).toEqual(["upStone", "landStone"]);
       expect(ids(at("lot", "up:wr:jump", "land:wr:fall"))).toEqual(["upStone", "fallStone"]);
+    });
+    describe("catch practice", () => {
+      const fly = (
+        T: number,
+        o: { words?: [number, string][]; loose?: boolean; run?: boolean; hold?: number } = {},
+      ) => {
+        const ear = new FootEar("stadium", dice(5));
+        ear.practice = "wr";
+        const m = {
+          id: "wr",
+          x: 20,
+          y: 20,
+          side: "o" as const,
+          vx: 0,
+          vy: o.run ? 9 : 0,
+          top: 9,
+          up: 0,
+          down: 0,
+        };
+        const all = { ...men, wr: m };
+        const w = {
+          t: 0,
+          held: null as string | null,
+          dead: false,
+          ball: { x: 20, y: 20, loose: !!o.loose, aim: { x: 20, y: 20, t: 2 } },
+        };
+        const stops: [number, SoundId][] = [];
+        const cues = from(
+          ear,
+          (t) => {
+            for (const [at, e] of o.words ?? [])
+              if (t >= at && t < at + 1 / 60) ear.air(e, (id) => all[id as "wr"], w.ball, t);
+            if (o.hold !== undefined && t >= o.hold) w.held = "wr";
+            w.t = t;
+            ear.coming(w, m, Math.floor(t * 6) % 2 ? 1 : 2);
+            for (const id of ear.stops()) stops.push([t, id]);
+          },
+          T,
+        );
+        return { cues, stops };
+      };
+      it("the ball is heard once, in its last half second, and is fullest when it is time to jump", () => {
+        const { cues } = fly(3);
+        expect(ids(cues)).toEqual(["ballIn"]);
+        expect(cues[0]!.at).toBeCloseTo(2 - RUSH.len, 1);
+        expect(RUSH.len - RUSH.top).toBeCloseTo(LEAP.jump.peak, 2);
+        for (let k = 0; k < TAKES.ballIn; k++) {
+          const o = make("ballIn", k);
+          const loud = (a: number, b: number) => {
+            let s = 0;
+            for (let i = Math.round(a * RATE); i < b * RATE; i++) s += o[i]! ** 2;
+            return s / (b - a);
+          };
+          const mid = loud(RUSH.top - 0.05, RUSH.top + 0.05);
+          expect(mid).toBeGreaterThan(loud(0, 0.1) * 4);
+          expect(mid).toBeGreaterThan(loud(0.4, 0.5) * 4);
+        }
+      });
+      it("not for a ball that is off somebody's hands, and it stops when somebody has a hand on it", () => {
+        expect(ids(fly(3, { loose: true }).cues)).toEqual([]);
+        expect(fly(2, { words: [[1.8, "hands:cb:swat"]] }).stops.map(([, id]) => id)).toEqual([
+          "ballIn",
+        ]);
+        expect(fly(2, { words: [[1.8, "hands:wr:nothing"]] }).stops).toEqual([]);
+      });
+      it("running on with it a few steps are heard, not all; standing, none", () => {
+        const o = { words: [[1.9, "hands:wr:snap:1"]] as [number, string][], hold: 1.9 };
+        expect(ids(fly(6, { ...o, run: true }).cues).filter((x) => x === "cleat").length).toBe(4);
+        expect(ids(fly(6, o).cues)).toEqual(["ballIn", "catchTwo"]);
+      });
+      describe("the catch that hits (feels B and C)", () => {
+        const play = (
+          feel: "A" | "B" | "C",
+          es: [number, string][],
+          o: { hit?: { perfect?: boolean; over?: boolean }; td?: number } = {},
+        ) => {
+          const ear = new FootEar("stadium", dice(5));
+          [ear.practice, ear.feel, ear.called] = ["wr", feel, o.hit ?? null];
+          return from(
+            ear,
+            (now) => {
+              for (const [at, e] of es)
+                if (now >= at && now < at + 1 / 60) ear.air(e, (id) => men[id], null, now);
+              if (o.td !== undefined && now >= o.td && now < o.td + 1 / 60) ear.touchdown();
+            },
+            5,
+          );
+        };
+        const over: [number, string][] = [
+          [0.8, "up:wr:jump"],
+          [0.8, "up:cb:jump"],
+          [1, "hands:wr:snap:2"],
+        ];
+        it("a catch thumps the very moment it is touched, a perfect one more; in A nothing has changed", () => {
+          for (const feel of ["B", "C"] as const) {
+            const c = play(feel, [[1, "hands:wr:snap:1"]]);
+            expect(ids(c)).toEqual(["thump"]);
+            expect(c[0]!.at).toBeLessThan(1.02);
+            expect(ids(play(feel, [[1, "hands:wr:snap:2"]]))).toEqual(["thumpBest", "cheer"]);
+          }
+          expect(ids(play("A", [[1, "hands:wr:snap:1"]]))).toEqual(["catchTwo"]);
+          expect(ids(play("A", over))).toEqual(["upGrass", "snapIn"]);
+        });
+        it("the thump is there from its first thousandths of a second, weighs more than the quiet one, and a perfect one more still", () => {
+          const sum = (o: Float32Array) => o.slice(0, 0.2 * RATE).reduce((a, v) => a + v * v, 0);
+          for (let k = 0; k < TAKES.thump; k++) {
+            const [o, best] = [make("thump", k), make("thumpBest", k)];
+            for (const x of [o, best])
+              expect(x.slice(0, 0.004 * RATE).some((v) => Math.abs(v) > 0.4)).toBe(true);
+            expect(sum(o)).toBeGreaterThan(sum(make("snapIn", k)) * 2);
+            // (The crack in front is the same; what is more is the body behind it.)
+            const body = (x: Float32Array) => sum(x.slice(0.06 * RATE));
+            expect(body(best)).toBeGreaterThan(body(o) * 2);
+          }
+        });
+        it("over a corner: the thump, two bodies, then the people", () => {
+          const c = play("B", over);
+          expect(ids(c)).toEqual(["upGrass", "thumpBest", "bodies", "ohh"]);
+          expect(c[2]!.at - c[1]!.at).toBeLessThan(0.08);
+          expect(c[3]!.at - c[1]!.at).toBeGreaterThan(0.1);
+        });
+        it("the picture's own word goes before what is guessed here", () => {
+          expect(ids(play("B", over, { hit: { perfect: false, over: false } }))).toEqual([
+            "upGrass",
+            "thump",
+          ]);
+          expect(ids(play("B", [[1, "hands:wr:snap:1"]], { hit: { over: true } }))).toEqual([
+            "thump",
+            "bodies",
+            "ohh",
+          ]);
+        });
+        describe("his running", () => {
+          // Runs up the field at full speed; at `at` the thumb goes `deg` round and he is turned `takes` seconds later. A step every 0.13 s of the picture.
+          const run = (feel: "A" | "B" | "C", deg: number, takes: number, speed = 1) => {
+            const ear = new FootEar("stadium", dice(5));
+            [ear.practice, ear.feel] = ["wr", feel];
+            const w = { t: 0, held: null, dead: false, ball: null };
+            const [sx, sy] = [Math.sin((deg * Math.PI) / 180), Math.cos((deg * Math.PI) / 180)];
+            return from(
+              ear,
+              (t) => {
+                const k = Math.max(0, Math.min(1, (t - 1) / takes));
+                ear.coming(
+                  w,
+                  {
+                    id: "wr",
+                    top: 9,
+                    up: 0,
+                    down: 0,
+                    vx: 9 * speed * sx * k,
+                    vy: 9 * speed * (1 - k + sy * k),
+                    stick: t >= 1 ? [sx, sy] : [0, 1],
+                  },
+                  Math.floor(t / 0.26) % 2 ? 1 : 2,
+                );
+              },
+              2.5,
+            );
+          };
+          it("he plants once for a hard turn, in the very picture the thumb asks for it, and not for a bend", () => {
+            for (const [feel, takes] of [
+              ["B", 0.22],
+              ["C", 0.1],
+            ] as const) {
+              const c = run(feel, 120, takes).filter((x) => x.id === "plantGrass");
+              expect(c.length).toBe(1);
+              expect(c[0]!.at - 1).toBeLessThan(0.02);
+            }
+            expect(ids(run("B", 30, 0.2))).not.toContain("plantGrass");
+            expect(ids(run("A", 120, 0.2))).toEqual([]);
+          });
+          it("steps at full speed, none at a jog, and all of it far under the catch", () => {
+            expect(ids(run("B", 0, 0.2)).filter((x) => x === "stride").length).toBeGreaterThan(7);
+            expect(ids(run("B", 0, 0.2, 0.6))).toEqual([]);
+            for (const c of run("C", 170, 0.1)) expect(c.vol).toBeLessThan(0.22);
+          });
+        });
+        it("a touchdown is heard also right after a catch over somebody", () =>
+          expect(ids(play("C", over, { td: 2.2 }))).toEqual([
+            "upGrass",
+            "thumpBest",
+            "bodies",
+            "ohh",
+            "roar",
+          ]));
+        it("not his: one dull nothing a ball, however it went", () => {
+          expect(
+            ids(
+              play("B", [
+                [1, "hands:wr:nothing"],
+                [1.8, "ball:ground"],
+              ]),
+            ),
+          ).toEqual(["miss", "ballTurf"]);
+          expect(
+            ids(
+              play("B", [
+                [1, "hands:cb:swat"],
+                [1.8, "ball:ground"],
+              ]),
+            ),
+          ).toEqual(["swatAway", "miss", "ballTurf"]);
+          expect(ids(play("B", [[1, "hands:cb:pick:2"]]))).toEqual(["catchTwo", "miss"]);
+          expect(
+            ids(
+              play("B", [
+                [1, "hands:wr:snap:1"],
+                [1.3, "hands:wr:nothing"],
+              ]),
+            ),
+          ).toEqual(["thump"]);
+          expect(ids(play("A", [[1, "hands:wr:nothing"]]))).toEqual([]);
+        });
+      });
+      it("up early he is down right after the catch: both are heard", () => {
+        const { cues } = fly(2.6, {
+          words: [
+            [1.55, "up:wr:jump"],
+            [2.04, "hands:wr:snap:1"],
+            [2.18, "land:wr:clean"],
+          ],
+        });
+        expect(ids(cues)).toEqual(["ballIn", "upGrass", "snapIn", "landGrass"]);
+      });
+      it("one hand sounds like one hand; getting up has its sound when he starts to", () => {
+        const ear = new FootEar("stadium", dice(5));
+        const m = { ...men["wr"]!, contact: { hands: "left" as const }, ground: { from: 7.2 } };
+        ear.air("hands:wr:snap:1", () => m, null, 7);
+        ear.air("rise:wr", () => m, null, 7);
+        const c = ear.take();
+        expect(ids(c)).toEqual(["catchOne", "getUpGrass"]);
+        expect(c[1]!.at).toBeCloseTo(0.2);
+      });
+      it("only him: no people, nobody else's feet, no bodies but in the air; a stumble isn't a clean landing", () => {
+        const says = (...es: string[]) => {
+          const ear = new FootEar("stadium", dice(5));
+          ear.practice = "wr";
+          for (const e of es) {
+            ear.now += 0.5;
+            ear.air(e, (id) => men[id], null);
+          }
+          return ids(ear.take());
+        };
+        expect(
+          says("bump:wr:cb:2", "up:cb:jump", "bump:wr:cb:1", "land:cb:clean", "rise:cb"),
+        ).toEqual(["bump"]);
+        expect(says("up:wr:jump", "up:cb:jump", "hands:wr:snap:2")).toEqual(["upGrass", "snapIn"]);
+        expect(says("up:cb:jump", "hands:cb:pick:2")).toEqual(["snapIn"]);
+        expect(says("land:wr:clean")).toEqual(["landGrass"]);
+        expect(says("land:wr:stumble")).toEqual(["landGrass", "scuff"]);
+        expect(says("land:wr:fall")).toEqual(["turf"]);
+      });
     });
     it("in a down the words are the same, and the old catch doesn't double it", () => {
       const ear = new FootEar("lot", dice(2));
