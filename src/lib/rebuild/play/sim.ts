@@ -17,7 +17,7 @@ import { keyOn, runThreat } from "./ai";
 import { catchLook, SECURE } from "./catch-look";
 import { ARC, BALL_MORE, BEATS, EARN, FIRE, GRACE_MAX, HIT_MAX, heatAfter, SHAPE, type ArcadeStart, type How, type Move } from "./arcade";
 import { koOf, koWord, trucked, type KoMan } from "./ko";
-import { atBreak, atGuard, atLine, byMore, DUEL, EDGE, GUARD, holdsFor, lineMore, opensTo, theBall, TIGHT, theCatch, type Flick, type Hands, type Lean, type Play as BallPlay, type Stance, type Way } from "./duel";
+import { atBreak, atGuard, atLine, byMore, DUEL, EDGE, GUARD, holdsFor, lineMore, opensTo, stands, theBall, TIGHT, theCatch, type Flick, type Hands, type Lean, type Play as BallPlay, type Stance, type Way } from "./duel";
 import { BAT, CARRY, CHASE, COVER, CROWD, FEET, HANDS, HOLD, KEYED, PASS, RESPECT, ROUTE, RUSH, SHADOWED, STACKED, SURGE, TACKLE } from "./rated";
 import { LANE_ENDS, laneAfter, LaneFinder, laneHold, type Lane } from "./sight";
 import { abilityOf, type Ability } from "./stars";
@@ -262,7 +262,7 @@ export interface PlayOptions {
   /** Arcade career: the man the person plays. Every rating of his does something (sight.ts). Left out, nothing here changes. */
   rated?: string | undefined;
   /** Arcade: this receiver (a person's) and the man on him play the game inside the game (duel.ts). `seen` = which way his last breaks went, newest first. */
-  oneOnOne?: { me: string; seen: readonly Way[]; /** `me` is the corner: the receiver on him is the computer's. */ guard?: boolean } | undefined;
+  oneOnOne?: { me: string; seen: readonly Way[]; /** `me` is the corner: the receiver on him is the computer's. */ guard?: boolean; /** How the corners stood on him lately, newest first. */ stood?: readonly Stance[]; /** He lines up on either side of the field, not always his own. */ both?: boolean } | undefined;
   /** His takeover is on: these ratings of his count for far more than they are (rated.ts SURGE). */
   surge?: readonly AttrKey[] | undefined;
   /** How much more than usual the defense minds him, for what he has done to it lately (career/nfl/engine/keen.ts). */
@@ -3530,8 +3530,9 @@ export class PlaySim {
     // (Whoever had this man before has none now, and the corner nobody else.)
     if (o.guard) for (const d of foes) if (d !== foe && d.man === me.id) foe.man ? (d.man = foe.man) : delete d.man;
     // Out wide, alone with him: he changes places with whoever stands farthest out on the nearer side, and so do the men on them.
-    const wide = this.skill.filter((e) => e !== me && e.y > -4 && Math.sign(e.x - MID) === (Math.sign(me.x - MID) || 1)).sort((a, b) => Math.abs(b.x - MID) - Math.abs(a.x - MID))[0];
-    if (wide && Math.abs(wide.x - MID) > Math.abs(me.x - MID)) {
+    const mineIs = Math.sign(me.x - MID) || 1, to = o.both && this.o.rng.next() < 0.5 ? -mineIs : mineIs;
+    const wide = this.skill.filter((e) => e !== me && e.y > -4 && Math.sign(e.x - MID) === to).sort((a, b) => Math.abs(b.x - MID) - Math.abs(a.x - MID))[0];
+    if (wide && (to !== mineIs || Math.abs(wide.x - MID) > Math.abs(me.x - MID))) {
       const his = foes.find((d) => d.man === wide.id), spot = [me.x, me.y] as const;
       if (his && his !== foe) [his.x, his.sx] = [me.x + (his.x - wide.x), me.x + (his.x - wide.x)];
       for (const [e, x, y] of [[me, wide.x, wide.y], [wide, ...spot]] as const) Object.assign(e, { x, y, sx: x, sy: y });
@@ -3539,9 +3540,7 @@ export class PlaySim {
     foe.man = me.id;
     const { rng } = this.o;
     const [r1, r2, r3] = [rng.next(), rng.next(), rng.next()];
-    const up = r1 < clamp(0.66 + (A(foe.p, "prs", 70) - 76) * 0.012, 0.4, 0.9);
-    const side = (up && r2 < 0.34 ? 0 : r3 < 0.5 ? -1 : 1) as Way | 0;
-    const stance: Stance = { side, up };
+    const stance = stands(clamp(0.66 + (A(foe.p, "prs", 70) - 76) * 0.012, 0.4, 0.9), o.stood ?? [], r3), { side, up } = stance;
     Object.assign(foe, { x: clamp(me.x + side * 0.95, 1.5, FIELD_W - 1.5), y: up ? 1.1 : 5.2 });
     [foe.sx, foe.sy] = [foe.x, foe.y];
     const seenOff = side !== 0 ? (-side as Way) : r2 < 0.5 ? -1 : 1;
