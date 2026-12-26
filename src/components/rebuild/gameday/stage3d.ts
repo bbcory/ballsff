@@ -5220,7 +5220,8 @@ export class Stage {
       this.ring(o.cut.x, o.cut.y, 0.9 + o.cut.eta * 3.2, 0xffffff, 0.9);
     }
     const own = o.me && sim.phase !== "done" ? sim.byId.get(o.me) : undefined;
-    const mine = own && own.side === "o" ? own : onD ? (sim.phase === "done" ? undefined : me) : sim.phase === "live" ? sim.qb : sim.phase === "run" || sim.phase === "ret" ? sim.carrier() : undefined;
+    const mine = own && own.side === "o" ? own : onD ? (sim.phase === "done" ? undefined : (me ?? (sim.free ? own : undefined))) : sim.phase === "live" ? sim.qb : sim.phase === "run" || sim.phase === "ret" ? sim.carrier() : undefined;
+    // (The practice has no defender of the game's own: he is the one the thumb is on.)
     // (Not while he jogs off between plays: the ring would run ahead of him.)
     if (mine && !o.star && !(o.plain && mine === own && sim.phase === "pre" && own.pose === "run")) {
       this.ring(mine.x, mine.y, 1.5, onD ? 0x5ad1ff : 0xffffff, 0.95);
