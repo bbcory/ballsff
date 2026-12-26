@@ -1,0 +1,22 @@
+{
+ "o_beckon": [],
+ "o_where": [],
+ "o_yawn": [],
+ "o_ankle": [],
+ "o_sway": [],
+ "r_strut_walk": [],
+ "r_arms_walk": [],
+ "r_gutted_walk": [],
+ "r_hands_walk": [],
+ "r_strut_jog": [],
+ "r_gutted_jog": [],
+ "k_bounce_a": [],
+ "k_bounce_b": [],
+ "k_firm_a": [],
+ "k_firm_b": [],
+ "k_word_a": [],
+ "k_word_b": [],
+ "e_stack": [],
+ "e_yap": [],
+ "e_shoo": []
+}
