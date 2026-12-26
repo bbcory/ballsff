@@ -3427,6 +3427,32 @@ export class Stage {
     r.set = true;
   }
 
+  /** `jam:<receiver>:<corner>:hit|miss` (receiver against corner): the two of them together (pk_contact.py), so anybody sees at once how it went. */
+  private jam(sim: PlaySim, ev: string): boolean {
+    const [, a, b, how] = ev.split(":");
+    const [e, d] = [sim.byId.get(a ?? ""), sim.byId.get(b ?? "")];
+    const [r, c] = [e && this.rigs.get(e.id), d && this.rigs.get(d.id)];
+    if (!e || !d || !r || !c || !how || !["cbJam", "wrJam", "cbWhiff"].every((id) => ready(id, "nfl") === id)) return false;
+    // (Off his path is away from the man who has his hands on him: as drawn, to his own left.)
+    const at = turn(r.heading, Math.atan2(d.x - e.x, d.y - e.y));
+    const left = Math.abs(at) > 0.12 ? at > 0 : hash(strHash(e.id) % 977, sim.o.los) < 0.5;
+    if (how === "miss") return c.show("cbWhiff", { flip: left, in: 0.08, out: 0.28 });
+    // (The word comes as his hands arrive: he is already on his way there.)
+    c.show("cbJam", { flip: left, in: 0.07, out: 0.25, from: 3 / 30 });
+    return r.show("wrJam", { flip: !left, in: 0.07, out: 0.25 });
+  }
+  /** `oo:ball:hit:<worked>:…`: the corner's shoulder and the ball get there together (pk_contact.py). It comes just before the word that it was caught or not. */
+  private arrives(sim: PlaySim, worked: boolean): boolean {
+    const [e, d] = [sim.byId.get(sim.result?.target ?? sim.ball.held ?? ""), sim.byId.get(sim.userDef ?? "")];
+    const [r, c] = [e && this.rigs.get(e.id), d && this.rigs.get(d.id)];
+    const both = worked ? ["cbPop", "wrPopDrop"] : ["cbPopOff", "wrPopHold"];
+    if (!e || !d || !r || !c || e.side === d.side || !both.every((id) => ready(id, "nfl") === id) || Math.hypot(r.spot[0] - c.spot[0], r.spot[1] - c.spot[1]) > 2) return false;
+    // (He throws the shoulder on the side the man is on.)
+    c.show(both[0]!, { flip: turn(c.heading, Math.atan2(r.spot[0] - c.spot[0], r.spot[1] - c.spot[1])) > 0.1, in: 0.06, out: 0.28 });
+    r.grab = null;
+    r.show(both[1]!, { flip: worked ? turn(r.heading, Math.atan2(d.x - e.x, d.y - e.y)) > 0 : r.ballArm === 0, in: 0.06, out: 0.3 });
+    return true;
+  }
   /** The man across from a receiver gets his hands on him as he comes off the line. */
   private press(sim: PlaySim, e: Ent) {
     let near = 3;
@@ -3791,6 +3817,8 @@ export class Stage {
     }
     if (ev === "td" || ev === "pick" || ev === "inc" || ev === "sack" || ev === "run" || ev === "pass" || ev === "int" || (ev === "fum" && arcadeFootball())) this.moods(sim, ev);
     if (ev === "td") return true;
+    if (ev.startsWith("jam:") && this.jam(sim, ev)) return false;
+    if (ev.startsWith("oo:ball:hit:")) return this.arrives(sim, ev.split(":")[3] === "1");
     if (ev === "snap" || ev.startsWith("release:") || ev.startsWith("jam:")) {
       if (sim.t > 0.6) return false;
       const one = ev.split(":")[1];

@@ -206,3 +206,11 @@ were 12, and the same twice running 0 times where it was 59 (in 40 games, 519 mo
 - It is 6 frames longer than the hurdle (32, not 26), down on the grass again at frame 20. Whoever writes the rule: a hop of 0.4 seconds from the contact.
 - A hitter who kept his feet after a knockout does the celebration of the moment (`big3`) in place of the flex or the stare, not after it: most sacks are
   knockouts, and it began 2.6 seconds after the whistle. Now 1.1 to 1.7.
+
+## Receiver against corner: where they touch (Dec 26, BB Players/ONE-ON-ONE.md)
+`pk_contact.py`, pack nfl-contact, always both men, started on one frame. What has daylight between them is pack nfl-duel (Football catch animations).
+- `jam:<receiver>:<corner>:hit|miss` → `Stage.jam()`: `cbJam` with `wrJam` (stood up, off his path), or `cbWhiff` (on a hand and a knee, the receiver is gone).
+  The word for a hit comes as the hands land, so `cbJam` starts at its frame 3. `jam:<receiver>` alone shows what it always did.
+- `oo:ball:hit:<worked>` → `Stage.arrives()`: `cbPop` with `wrPopDrop`, or `cbPopOff` with `wrPopHold`.
+- Drawn, not wired: `cbLate`, `cbLateMiss` (a late hand from behind). They need to know that he came from behind.
+- `badge.html?…&jam=1` and `&hit=1` make these happen on the test page.
