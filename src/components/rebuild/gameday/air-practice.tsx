@@ -3,6 +3,7 @@
  * one ring where it is meant to be met. Nothing else is on the field.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Repeat } from "lucide-react";
 import { haptic } from "@/lib/haptics";
 import { freshSeed, makeRng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
@@ -28,6 +29,8 @@ const touched = (e: AirEnd) => (e.kind !== "caught" && e.kind !== "saved" ? (e.t
 const ran = (r: AirRun) => (r.over === "touchdown" ? "Touchdown" : `${r.over === "out" ? "Out of bounds" : r.over === "free" ? "Got away" : r.over === "tackled" ? "Tackled" : SAYS.caught}${r.yards >= 1 ? `, ${Math.round(r.yards)} yards` : ""}`);
 /** The feel of his running (play/feel.ts), one of three; the choice stays on this phone. */
 const FEEL_KEY = "bb-foot-feel";
+/** What its button calls the three. ("Feel A": of eight people new to it nobody knew what that changes.) */
+const RUNS_LIKE: Record<Feel, string> = { A: "smooth", B: "quick", C: "instant" };
 function keptFeel(): Feel {
   const asked = arcadeOn() ? askedFeel() : null;
   if (asked) return asked;
@@ -429,8 +432,11 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
           )}
           <div className="flex gap-2">
             {arcadeOn() && (
-              <button type="button" aria-label={`Feel ${feel}, tap for the next one`} onClick={nextFeel} className="h-11 rounded-xl bg-background/85 px-4 text-[13px] font-bold text-foreground">
-                Feel {feel}
+              <button type="button" aria-label={`You run: ${RUNS_LIKE[feel]}. Tap for the next one`} onClick={nextFeel} className="flex h-11 items-center gap-2 rounded-xl border-2 border-foreground/45 bg-background/85 px-3 text-[13px] font-bold text-foreground active:scale-95">
+                <span>
+                  <span className="text-foreground/70">You run:</span> {RUNS_LIKE[feel]}
+                </span>
+                <Repeat className="h-4 w-4 text-primary" aria-hidden />
               </button>
             )}
             {!one && (
