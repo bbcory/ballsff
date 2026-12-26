@@ -31,7 +31,7 @@ const beside = (dx: number, dy: number, lean: number): number => {
  * A man who stood off, or stands square in front of him: he comes straight at him, so the camera goes far round to the wide side, and stays there until
  * he is past. (Far enough that he is beside him whichever way he opens: at 0.62 a man who opened away from the camera was right behind him.)
  */
-const OVER = 0.95;
+const OVER = 1.05;
 const over = (s: PlaySim, me: { x: number; y: number }, foe: { x: number; y: number }) =>
   s.phase !== "air" && foe.y > me.y - 0.3 && (s.oo!.stance.up ? s.oo!.stance.side === 0 && Math.abs(foe.x - me.x) < 0.7 : Math.abs(foe.x - me.x) < 1.6);
 
@@ -57,7 +57,7 @@ export function duelShot(s: PlaySim, wide: boolean): CamWant {
   // (A man he has left behind him stays in the picture: his hips are what comes next.)
   const left = foe && s.phase === "live" ? Math.max(0, Math.min(4.2, me.y - foe.y + 1.6)) : 0;
   const [near, height] = air ? [wide ? 7.6 : 9, wide ? 3.6 : 4.6] : [wide ? 5.6 : 7, wide ? 2.7 : 3.5];
-  return { fx: me.x, fy: me.y, back: near + left, height: height + left * 0.28, ahead: air ? 7 : foe && over(s, me, foe) ? 2.8 : 6.5, flip: false, lift: 0, speed: s.phase === "pre" ? 5 : 9, pan: 1, orbit: !foe ? 0 : over(s, me, foe) ? (me.x < FIELD_W / 2 ? OVER : -OVER) : beside(foe.x - me.x, foe.y - me.y, s.oo!.hips) };
+  return { fx: me.x, fy: me.y, back: near + left, height: height + left * 0.28, ahead: air ? 7 : foe && over(s, me, foe) ? 2.5 : 6.5, flip: false, lift: 0, speed: s.phase === "pre" ? 5 : 9, pan: 1, orbit: !foe ? 0 : over(s, me, foe) ? (me.x < FIELD_W / 2 ? OVER : -OVER) : beside(foe.x - me.x, foe.y - me.y, s.oo!.hips) };
 }
 
 const WORD: Record<string, [string, string]> = { by: ["BY HIM", GREEN], jammed: ["HELD UP", RED], even: ["EVEN", WHITE], open: ["OPEN", GREEN], step: ["HALF A STEP", WHITE], covered: ["HE'S ON YOU", RED], trip: ["TOO SOON", RED] };
