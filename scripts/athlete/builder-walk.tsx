@@ -8,6 +8,7 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CareerApp } from "@/components/career/career-app";
 import { CreatePlayer } from "@/components/career/create";
+import { OpenCreate } from "@/components/career/open-create";
 import type { CareerPlayer, CareerSport } from "@/lib/career/contract";
 import { newCareer } from "@/lib/career/core";
 import { loadKit } from "@/lib/career/kit";
@@ -35,6 +36,8 @@ if (q.get("later")) {
 function Walk() {
   const [made, setMade] = useState(!!q.get("later"));
   if (made) return <CareerApp sport={sport} slot={0} view="player" go={none} onExit={none} />;
+  // open=1: the open builder, not in the app yet.
+  if (q.get("open")) return <OpenCreate kit={kit} sport={sport} onBack={none} onDone={none} {...(q.get("pos") ? { from: q.get("pos") as never } : {})} />;
   return <CreatePlayer kit={kit} sport={sport} slot={0} onBack={none} onDone={(s) => void writeCareer(s, cardOf(kit, s, 56)).then(() => setMade(true))} />;
 }
 const root = createRootRoute({ component: Walk });

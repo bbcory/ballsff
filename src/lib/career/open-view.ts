@@ -1,0 +1,97 @@
+/**
+ * Career mode — what the open builder's screens say: what a rating does in a game, what is next on its slider, and which moves are open. Pure.
+ * Every line here is checked against the game's own rules or its badge tables. Nothing is made up for a screen.
+ */
+import type { AnimSet, BadgeDef, Build, BuilderTable, CareerPos, EngineKit, Ratings } from "./contract";
+import { RARITIES } from "./contract";
+import { canHave } from "./math";
+import { BOTTOM, openMax, openSet, priceOf } from "./open";
+
+/** What each rating does in a game, in a few plain words. */
+const DOES: Record<string, string> = {
+  // basketball
+  cls: "Short shots near the basket go in more", lay: "Lay-ups on the move go in more", dnk: "Dunks from further out, and over people", pst: "Scores with his back to the basket",
+  mid: "Jumpers inside the line go in more", tp: "Threes go in more", ft: "Free throws go in more", hnd: "Gets past his man, loses the ball less", swb: "Keeps his speed while he dribbles", pac: "Passes get there, and get picked off less", vsn: "Finds the open man sooner",
+  idf: "Shots near him at the rim miss more", pdf: "Stays in front of his man", stl: "Takes the ball, and gets into passes", blk: "Blocks more shots", orb: "Gets his own team's misses", drb: "Gets their misses",
+  // football
+  tup: "Stays on target with a rusher in his face", ths: "Short throws land where he aims", thm: "Middle throws land where he aims", thd: "Deep throws land where he aims", thp: "Throws further and faster", tor: "Stays on target on the run", awr: "Reads the play sooner",
+  vis: "Sees the hole sooner", elu: "Jukes leave more tacklers behind", pow: "Runs through more tacklers", bsc: "Fumbles less", cth: "Catches more when he's open", rte: "Gets more open when he cuts", rel: "Gets off the line past his man", cit: "Catches more with a man on him", yac: "Keeps his speed after the catch",
+  pbk: "Holds pass blocks longer", rbk: "Holds run blocks longer", pur: "Takes better angles to the ball", prf: "Gets around his blocker sooner", prp: "Pushes through his blocker sooner", rsh: "Gets off run blocks sooner", tak: "Misses fewer tackles", zon: "Breaks on throws sooner in zone", man: "Stays closer to his man", bsk: "Turns more chances into interceptions", bli: "Gets home more on a blitz", prs: "Holds his man up at the line",
+};
+/** The body's own, said per sport. */
+const LEGS: Record<"nba" | "nfl", Record<string, string>> = {
+  nba: { spd: "Runs faster", acc: "Gets to full speed sooner", vrt: "Jumps higher", str: "Wins it when bodies meet", sta: "Stays fresh longer" },
+  nfl: { spd: "Runs faster", acc: "Gets to full speed sooner", agi: "Changes direction quicker", str: "Harder to move, harder to bring down" },
+};
+export const doesWhat = (t: BuilderTable, k: string): string => (("hnd" in t.attrName ? LEGS.nba : LEGS.nfl)[k] ?? DOES[k] ?? t.attrNote[k] ?? "");
+
+export interface Mark {
+  at: number;
+  /** 1 Bronze … 5 Legend; 0 = a move. */
+  tier: number;
+  label: string;
+  /** What else he'd need for it, by rating, that he doesn't have yet. */
+  also: Record<string, number>;
+}
+type Parts = Pick<EngineKit, "badges" | "anims">;
+const short = (r: Ratings, need: Ratings, but: string) => Object.fromEntries(Object.entries(need).filter(([k, v]) => k !== but && (r[k] ?? 0) < v));
+const fits = (b: Build["body"], n: BadgeDef["tiers"][number]["body"]) => !n || (b.ht >= (n.minHt ?? 0) && b.ht <= (n.maxHt ?? 999) && b.wt >= (n.minWt ?? 0) && b.wt <= (n.maxWt ?? 999) && b.arm >= (n.minArm ?? 0));
+const forPos = (a: AnimSet, pos: CareerPos) => {
+  const only = (a as AnimSet & { positions?: string[] }).positions;
+  return !only || only.includes(pos);
+};
+/** Everything on this rating's slider that his body can have. */
+export function marksOf(t: BuilderTable, kit: Parts, b: Build, k: string): Mark[] {
+  const out: Mark[] = [];
+  for (const d of kit.badges) if (d.kind === "skill" && canHave(d, b)) d.tiers.forEach((x, i) => x.need[k] && fits(b.body, x.body) && out.push({ at: x.need[k]!, tier: i + 1, label: `${RARITIES[i]} ${d.name}`, also: short(b.ceil, x.need, k) }));
+  for (const a of kit.anims) if (!a.free && a.need[k] && forPos(a, b.pos) && fits(b.body, a.body)) out.push({ at: a.need[k]!, tier: 0, label: a.name, also: short(b.ceil, a.need, k) });
+  return out.sort((x, y) => x.at - y.at || Object.keys(x.also).length - Object.keys(y.also).length);
+}
+/** The next thing up. One that only waits for this rating comes before one that needs something else too. */
+export function nextMark(marks: Mark[], v: number, max: number): Mark | null {
+  const up = marks.filter((m) => m.at > v && m.at <= max);
+  const near = up[0];
+  if (!near) return null;
+  return up.find((m) => !Object.keys(m.also).length && m.at <= near.at + 6) ?? near;
+}
+/** One badge's five tiers for the gems on the slider: the one he is nearest to raising. */
+export function gemsOf(t: BuilderTable, kit: Parts, b: Build, k: string): { name: string; tiers: number[] } | null {
+  const v = b.ceil[k] ?? BOTTOM;
+  const all = kit.badges.filter((d) => d.kind === "skill" && canHave(d, b) && d.tiers[0]!.need[k] && fits(b.body, d.tiers[0]!.body));
+  // Badges this rating is the first need of, before ones it only helps.
+  const own = all.filter((d) => Object.keys(d.tiers[0]!.need)[0] === k);
+  const wait = (d: BadgeDef) => d.tiers.map((x) => x.need[k]!).find((n) => n > v) ?? 200;
+  const d = [...(own.length ? own : all)].sort((x, y) => wait(x) - wait(y))[0];
+  return d ? { name: d.name, tiers: d.tiers.map((x) => x.need[k]!) } : null;
+}
+/** What the next point costs him, and what it would without his pies. */
+export const nextPrice = (t: BuilderTable, b: Build, k: string): { now: number; usual: number } => {
+  const v = Math.min(99, (b.ceil[k] ?? BOTTOM) + 1);
+  return { now: priceOf(t, k, v, b.pie), usual: priceOf(t, k, v) };
+};
+/** How far this rating could go right now: his body, his points and the builder's top. */
+export const reachable = (t: BuilderTable, b: Build, k: string): number => openSet(t, b, k, openMax(t, b.body, k)).ceil[k]!;
+
+export interface MoveSlot {
+  slot: string;
+  name: string;
+  /** Free ones change nothing in a game. */
+  looks: boolean;
+  moves: { a: AnimSet; open: boolean; short: Ratings }[];
+}
+/** His moves by kind: the ones his ratings open, then the ones they don't yet, nearest first. A pie never closes one. */
+export function moveSlots(t: BuilderTable, kit: Parts, b: Build): MoveSlot[] {
+  const by = new Map<string, MoveSlot>();
+  for (const a of kit.anims) {
+    if (!forPos(a, b.pos) || !fits(b.body, a.body)) continue;
+    const s = by.get(a.slot) ?? { slot: a.slot, name: a.slotName, looks: true, moves: [] };
+    by.set(a.slot, s);
+    const miss = short(b.ceil, a.need, "");
+    s.looks &&= !!a.free;
+    s.moves.push({ a, open: !Object.keys(miss).length, short: miss });
+  }
+  const far = (m: MoveSlot["moves"][number]) => Object.entries(m.short).reduce((n, [k, v]) => n + v - (b.ceil[k] ?? 0), 0);
+  const hard = (m: MoveSlot["moves"][number]) => Object.values(m.a.need).reduce((n, v) => n + v, 0);
+  for (const s of by.values()) s.moves.sort((x, y) => Number(y.open) - Number(x.open) || (x.open ? hard(y) - hard(x) : far(x) - far(y)));
+  return [...by.values()].filter((s) => s.moves.length > 1).sort((x, y) => Number(x.looks) - Number(y.looks));
+}
