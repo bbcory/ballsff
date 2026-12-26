@@ -192,11 +192,16 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
                   {tray.thing?.toggle && <Switch t={tray.thing.toggle} on={wearing(mine, tray.thing.toggle)} num={who.num ?? "1"} onPick={(change) => put(change, tray.thing!.turn)} />}
                   {tray.thing && !tray.thing.cloth && (
                     <Shapes name={tray.thing.what} row={tray.thing.row}>
-                      {tray.thing.items.map((i) => (
-                        <Tile key={i.label} label={i.label} on={wearing(mine, i)} onPick={() => put(i.put, tray.thing!.turn)} shape={SHAPE} says={!tray.thing!.quiet}>
-                          <Shot stage={ready} who={who} outfit={{ ...mine, ...i.put }} part={tray.thing!.part} turn={kind.turn} />
-                        </Tile>
-                      ))}
+                      {tray.thing.items.map((i) => {
+                        const pic = <Shot stage={ready} who={who} outfit={{ ...mine, ...i.put }} part={tray.thing!.part} turn={kind.turn} />;
+                        return i.deed && !i.deed.have() ? (
+                          <NotYet key={i.label} label={i.label} deed={i.deed.says}>{pic}</NotYet>
+                        ) : (
+                          <Tile key={i.label} label={i.label} on={wearing(mine, i)} onPick={() => put(i.put, tray.thing!.turn)} shape={SHAPE} says={!tray.thing!.quiet}>
+                            {pic}
+                          </Tile>
+                        );
+                      })}
                     </Shapes>
                   )}
                   {tray.thing?.cloth && (
@@ -396,6 +401,16 @@ function Tile({ label, on, onPick, shape, yours = false, says = true, children }
       <span className={`grid w-full place-items-center overflow-hidden ${shape}`}>{children}</span>
       {says && <span className="w-full truncate px-0.5 pb-1.5 text-center text-[12px] font-bold leading-none tracking-[-0.01em]">{label}</span>}
     </button>
+  );
+}
+
+/** Not his yet: its shape in the dark, and what he has to do for it. Nothing to tap. */
+function NotYet({ label, deed, children }: { label: string; deed: string; children: ReactNode }) {
+  return (
+    <div role="img" aria-label={`${label}, not yours yet: ${deed}`} className="col-span-2 flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border-2 border-dashed border-foreground/30">
+      <span className={`grid w-full place-items-center overflow-hidden [&_img]:object-contain [&_img]:brightness-0 ${SHAPE}`}>{children}</span>
+      <span className="w-full truncate px-0.5 pb-1.5 text-center text-[12px] font-bold leading-none tracking-[-0.01em]">{deed}</span>
+    </div>
   );
 }
 
