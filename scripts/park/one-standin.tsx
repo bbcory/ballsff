@@ -14,7 +14,7 @@ import type { Lineup } from "@/lib/rebuild/depth";
 import { AirPractice, orderOf, practiceLos, THROWS, type AirEnd, type AirMode, type Room, type Throw } from "@/lib/rebuild/play/air-practice";
 import { runCount, runGood, runLevel, runMode } from "@/lib/rebuild/play/air-run";
 import { OneOver, useOne, type OneHooks } from "@/components/park/football/one-on-one";
-import { ONE } from "@/lib/park/football/one/go";
+import { goOver, ONE } from "@/lib/park/football/one/go";
 import { ALL_PLAYS } from "@/lib/rebuild/play/design";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { FootHearing } from "@/components/rebuild/gameday/audio/play";
@@ -119,7 +119,7 @@ export interface AirFlow {
   best?: number;
   onBest?: (n: number) => void;
 }
-function Screen({ off, def, kit, onClose, start = "alone", flow, room, balls, one, top }: { /** HOOK. */ one?: OneHooks | undefined; top?: React.ReactNode; off: Lineup; def: Lineup; kit: Kit; onClose: () => void; start?: AirMode; flow?: AirFlow | undefined; /** The ground he has: its two sides and its far end (yards). The big field when not given. */ room?: Room | undefined; /** These balls, over and over, and no others. */ balls?: readonly [Throw, AirMode][] | undefined }) {
+function Screen({ off, def, kit, onClose, start = "alone", flow, room, balls, one, top, done }: { /** HOOK. */ one?: OneHooks | undefined; top?: React.ReactNode; /** HOOK: the go is over; the thumb's things are off the screen under what is shown then. */ done?: boolean; off: Lineup; def: Lineup; kit: Kit; onClose: () => void; start?: AirMode; flow?: AirFlow | undefined; /** The ground he has: its two sides and its far end (yards). The big field when not given. */ room?: Room | undefined; /** These balls, over and over, and no others. */ balls?: readonly [Throw, AirMode][] | undefined }) {
   const [row, setRow] = useState(0);
   const [best, setBest] = useState(flow?.best ?? 0);
   const run = useRef({ row: 0, best: flow?.best ?? 0 });
@@ -391,13 +391,13 @@ function Screen({ off, def, kit, onClose, start = "alone", flow, room, balls, on
             Done
           </button>
         </div>
-        <div className="pointer-events-none absolute bottom-6 left-6 h-[116px] w-[116px] rounded-full border-2 border-foreground/30 bg-background/40">
+        <div className={`pointer-events-none absolute bottom-6 left-6 h-[116px] w-[116px] rounded-full border-2 border-foreground/30 bg-background/40 ${done ? "hidden" : ""}`}>
           <div className="absolute left-1/2 top-1/2 h-[52px] w-[52px] rounded-full bg-foreground/85" style={{ transform: `translate(calc(-50% + ${knob[0]}px), calc(-50% + ${knob[1]}px))` }} />
         </div>
-        <button type="button" aria-label="Dive" onPointerDown={go("dive")} className="absolute bottom-6 right-[150px] h-[76px] w-[76px] rounded-full border-2 border-foreground/40 bg-background/70 font-display text-lg text-foreground active:scale-95">
+        <button type="button" aria-label="Dive" onPointerDown={go("dive")} hidden={done} className="absolute bottom-6 right-[150px] h-[76px] w-[76px] rounded-full border-2 border-foreground/40 bg-background/70 font-display text-lg text-foreground active:scale-95">
           DIVE
         </button>
-        <button type="button" aria-label="Jump" onPointerDown={go("jump")} className="absolute bottom-6 right-6 h-[116px] w-[116px] rounded-full bg-primary font-display text-3xl text-primary-foreground active:scale-95">
+        <button type="button" aria-label="Jump" onPointerDown={go("jump")} hidden={done} className="absolute bottom-6 right-6 h-[116px] w-[116px] rounded-full bg-primary font-display text-3xl text-primary-foreground active:scale-95">
           JUMP
         </button>
       </div>
@@ -410,5 +410,5 @@ export function AirPracticeScreen(p: Parameters<typeof Screen>[0]) {
   const one = useOne();
   const [alone, setAlone] = useState(false);
   if (alone) return <Screen {...p} />;
-  return <Screen {...p} flow={undefined} start="covered" one={one.hooks} top={<OneOver go={one.go} best={one.best} was={one.was} got={one.got} onAgain={one.again} onLeave={p.onClose} onAlone={() => setAlone(true)} />} />;
+  return <Screen {...p} flow={undefined} start="covered" one={one.hooks} done={goOver(one.go)} top={<OneOver go={one.go} best={one.best} was={one.was} got={one.got} onAgain={one.again} onLeave={p.onClose} onAlone={() => setAlone(true)} />} />;
 }

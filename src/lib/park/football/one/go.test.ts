@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { goAfter, goOver, goScore, lights, MOST, newGo, nextBall, ONE, pointsOf, type BallFacts } from "./go";
+import { goAfter, goOver, goPoints, goScore, lights, MOST, newGo, nextBall, ONE, pointsOf, shortOf, type BallFacts } from "./go";
 import { bestOne, keepOne, readBest } from "./kept";
 
 const ball = (kind: BallFacts["kind"], more: Partial<BallFacts> = {}): BallFacts => ({ kind, ...more });
@@ -36,6 +36,15 @@ describe("ONE ON ONE: a go", () => {
     expect(goScore(g)).toBe(4);
     expect(goAfter(g, ball("caught", { td: true }))).toBe(g);
     expect(goScore(newGo())).toBe(0);
+  });
+  it("says what each ball was worth, and how far short of his best a score is", () => {
+    const g = goAfter(goAfter(goAfter(newGo(), ball("caught", { over: true, td: true })), ball("knocked")), ball("caught", { perfect: true }));
+    expect(goPoints(g)).toEqual([5, 0, 2]);
+    expect(goPoints(newGo())).toEqual([]);
+    expect(shortOf(32, 35)).toBe(3);
+    expect(shortOf(35, 35)).toBe(0);
+    expect(shortOf(36, 35)).toBe(0);
+    expect(shortOf(4, 0)).toBe(0);
   });
   it("has one light a ball, in order", () => {
     let g = newGo();

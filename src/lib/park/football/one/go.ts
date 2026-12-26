@@ -49,6 +49,10 @@ export interface Go {
 export const newGo = (): Go => ({ balls: [] });
 export const goOver = (g: Go) => g.balls.length >= ONE.balls;
 export const goScore = (g: Go) => g.balls.reduce((n, b) => n + pointsOf(b), 0);
+/** Each ball's points, oldest first: for the end of a go, which shows what every ball was worth. */
+export const goPoints = (g: Go): number[] => g.balls.map(pointsOf);
+/** How many points short of his best before this go that score is. 0: not short of it (as good, or a new best). */
+export const shortOf = (score: number, was: number) => Math.max(0, Math.floor(was) - Math.floor(score));
 /** The go after one more ball. A go that is over takes no more. */
 export const goAfter = (g: Go, b: BallFacts): Go => (goOver(g) ? g : { balls: [...g.balls, b] });
 
