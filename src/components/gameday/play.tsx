@@ -1,6 +1,6 @@
 /** Gameday, Play: two sides, three ways to play, one button. */
 import { useEffect, useState, type ReactNode } from "react";
-import { BookOpen, ChevronRight, Dumbbell, Settings2, Shuffle, SlidersHorizontal } from "lucide-react";
+import { BookOpen, ChevronRight, Dumbbell, Settings2, Shuffle, SlidersHorizontal, Trees } from "lucide-react";
 import { LEVELS as BALL_LEVELS, SidesPicker, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
 import { LEVELS as HOOP_LEVELS, useHoopPrefs } from "@/components/rebuild/nba/gameday/prefs";
 import { useApp } from "@/components/rebuild/app/use-app";
@@ -10,6 +10,7 @@ import type { HomeView } from "@/lib/gameday/core.server";
 import { haptic } from "@/lib/haptics";
 import type { Gameday } from "./app";
 import { Pills } from "@/components/rebuild/app/stage";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { Duel, nextTeam, PointsBar, Sheet, TeamPicker, teamOf } from "./parts";
 import { RankMark } from "./rank-mark";
 
@@ -19,7 +20,9 @@ export type Start =
   | { kind: "search"; sport: RankedSport; mode: "casual" | "ranked"; team: number }
   | { kind: "practice"; sport: RankedSport; team: number }
   | { kind: "how"; sport: RankedSport }
-  | { kind: "controls"; sport: RankedSport };
+  | { kind: "controls"; sport: RankedSport }
+  /** Park, early: only where the arcade look is on (the site admin). */
+  | { kind: "park"; sport: RankedSport };
 
 const MODES: { v: PlayMode; label: string }[] = [
   { v: "cpu", label: "Computer" },
@@ -44,6 +47,8 @@ export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standin
   const [roll] = useState(() => ({ nfl: anyFoe("nfl", app.teams.nfl), nba: anyFoe("nba", app.teams.nba) }));
   const foe = foes[sport] ?? roll[sport];
   const [sheet, setSheet] = useState<"team" | "foe" | "set" | null>(null);
+  const [park, setPark] = useState(false);
+  useEffect(() => setPark(arcadeOn()), []);
   /** What to do once a team is picked. */
   const [then, setThen] = useState<((team: number) => void) | null>(null);
   // Said once, until the first swipe.
@@ -134,6 +139,7 @@ export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standin
                 [Dumbbell, "Practice", () => need((t) => onStart({ kind: "practice", sport, team: t }))],
                 [BookOpen, "How to play", () => onStart({ kind: "how", sport })],
                 [Settings2, "Controls", () => onStart({ kind: "controls", sport })],
+                ...(park && sport === "nba" ? ([[Trees, "Park", () => onStart({ kind: "park", sport })]] as const) : []),
               ] as const
             ).map(([Icon, name, go]) => (
               <button key={name} type="button" onClick={go}>
