@@ -90,8 +90,8 @@ export interface RigCtx {
   rim: THREE.Vector3;
   /** The nearest opponent, for keeping the ball away from him (scene coordinates), or null. */
   threat: THREE.Vector3 | null;
-  /** That man as he is drawn: his hips and his head (arcade moves only). */
-  wall?: readonly [THREE.Vector3, THREE.Vector3] | null;
+  /** That man as he is drawn: his hips, his head and his knees (arcade moves only). */
+  wall?: readonly [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3] | null;
   /** The play is over (a basket, a whistle, somebody else at the line), the last step of play before that, and the step it is now. */
   dead?: boolean;
   /** Arcade rules: he is winding up (which way, on the scene's floor; how far in, of how long, in steps; its name). Never whether he means it. */
@@ -3023,6 +3023,9 @@ export class Rig {
   headAt(out: THREE.Vector3): THREE.Vector3 {
     return this.ath ? this.ath.bones[BI.head]!.getWorldPosition(out) : out.copy(this.root.position).setY(this.root.position.y + this.H * 0.87);
   }
+  kneeAt(h: 0 | 1, out: THREE.Vector3): THREE.Vector3 {
+    return this.ath ? this.ath.bones[h ? BI.shinn : BI.shinp]!.getWorldPosition(out) : out.copy(this.root.position).setY(this.root.position.y + this.H * 0.28);
+  }
   /** Does the hand he has out really get to the ball? */
   private touched = false;
   private touches(on: string) {
@@ -3779,10 +3782,19 @@ export class Rig {
       const [x, z] = [at.x - lerp(hips.x, head.x, t), at.z - lerp(hips.z, head.z, t)];
       const d = Math.hypot(x, z);
       const need = 0.09 * this.H + CT.ballR + 0.05 - d;
-      if (need > 0 && at.y > hips.y - 1.8 && at.y < head.y + 1) {
-        const [mx, mz] = [this.root.position.x - at.x, this.root.position.z - at.z];
-        const m = Math.hypot(mx, mz) || 1;
-        want.set(x / Math.max(d, 0.05) + (0.8 * mx) / m, 0, z / Math.max(d, 0.05) + (0.8 * mz) / m).normalize().multiplyScalar(need * 1.15);
+      const [mx, mz] = [this.root.position.x - at.x, this.root.position.z - at.z];
+      const m = Math.hypot(mx, mz) || 1;
+      const off = (need: number, x: number, z: number, d: number) => _bn.set(x / Math.max(d, 0.05) + (0.8 * mx) / m, 0, z / Math.max(d, 0.05) + (0.8 * mz) / m).normalize().multiplyScalar(need * 1.15);
+      if (need > 0 && at.y > hips.y - 0.5 && at.y < head.y + 1) want.copy(off(need, x, z, d));
+      // (Bent down, his thighs are out in front of him and wide apart.)
+      for (const knee of [wall[2], wall[3]]) {
+        const l = _bp1.copy(knee).sub(hips);
+        const u = clamp(_bp3.copy(at).sub(hips).dot(l) / Math.max(0.01, l.lengthSq()), 0.15, 1);
+        const [tx, ty, tz] = [at.x - hips.x - l.x * u, at.y - hips.y - l.y * u, at.z - hips.z - l.z * u];
+        const R = 0.05 * this.H + CT.ballR;
+        const flat = Math.sqrt(Math.max(0, R * R - ty * ty));
+        const away = Math.hypot(tx, tz);
+        if (flat - away > want.length()) want.copy(off(flat - away, tx, tz, away));
       }
     }
     this.kept.lerp(want, 1 - Math.exp(-dt * (want.lengthSq() > this.kept.lengthSq() ? 30 : 12)));
