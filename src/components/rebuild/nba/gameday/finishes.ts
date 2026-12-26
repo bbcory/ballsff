@@ -207,7 +207,7 @@ const CHOSEN: Record<string, Move[]> = {
   reverse: ["l_rev"],
 };
 /**
- * Career, arcade: what he picked is his signature and not his only one. It is always there on the biggest moment, and otherwise about every
+ * Career, arcade: the dunk or lay-up he picked is his signature and not his only one. It is always there on the biggest moment, and otherwise about every
  * second time and never twice running; in between he does something else of its kind, but never one he would have to pick to have.
  */
 const signs = (p: PPlayer, s: Scene, his: readonly Move[], last: string) => !!s.peak || (!his.includes(last as Move) && roll("sign", s.n, p.id) < 0.85);
@@ -268,10 +268,9 @@ const RELEASE: Record<string, Move> = { set: "j_push", quick: "j_catch", lightni
 const HANG0 = { hang: 0, both: false };
 
 export const formOf = (p: PPlayer): Move => bornWith(p, FORMS);
-/** `n`: this once, and not for as long as he plays. */
-function bornWith(p: PPlayer, forms: typeof FORMS, n?: number): Move {
+function bornWith(p: PPlayer, forms: typeof FORMS): Move {
   const all = forms.map((f) => ({ id: f.id, w: f.w(p) }));
-  let u = (n === undefined ? roll("form", p.id) : roll("form", n, p.id)) * all.reduce((t, x) => t + x.w, 0);
+  let u = roll("form", p.id) * all.reduce((t, x) => t + x.w, 0);
   return (all.find((x) => (u -= x.w) <= 0) ?? all[0]!).id;
 }
 /** One of them, by how well each fits him. `u`: 0…1. */
@@ -287,7 +286,7 @@ function pickShot(p: PPlayer, s: Scene, righty: boolean, st: string, last = "", 
   if (SHOTS[st]) return me(SHOTS[st]!);
   const h = roll("shot", s.n, p.id);
   // (A man has his own shot. But one as loud as the kick is not seen twice running.)
-  const once = (id: Move): Move => (arcade && id === "j_kick" && last === id ? "j_pure" : id);
+  const once = (id: Move): Move => (arcade && !p.cx && id === "j_kick" && last === id ? "j_pure" : id);
   if (arcade && !p.cx) {
     // (Career men keep what they picked.)
     const of = s.move === "back" ? FANCY.back : s.move === "spin" ? FANCY.spin : s.move && h < 0.7 ? FANCY.move : s.far ? FANCY.far : null;
@@ -300,12 +299,9 @@ function pickShot(p: PPlayer, s: Scene, righty: boolean, st: string, last = "", 
   if (s.move === "spin") return me(h < 0.6 ? "j_turn" : "j_fade");
   if (s.move) return me(h < 0.65 ? "j_pull" : formOf(p));
   const own = p.cx?.an?.["jumper"];
-  if (arcade && p.cx && !s.quick) {
-    const his = (own && RELEASE[own]) || formOf(p);
-    // (Another look at the same shot. Not the ones a release he hasn't picked would give him.)
-    return me(signs(p, s, [his], last) ? his : bornWith(p, [...FORMS, ...MOREFORMS].filter((f) => f.id !== his && f.id !== last && !Object.values(RELEASE).includes(f.id)), s.n));
-  }
+  // (Career: he times his thumb to how it looks. The release he picked, or his own form if he has picked none, is what he gets every time.)
   if (own && RELEASE[own]) return me(RELEASE[own]!);
+  if (arcade && p.cx) return me(formOf(p));
   if (s.quick) return me(h < 0.55 ? "j_catch" : once(formOf(p)));
   // (Career: a fadeaway or a turnaround there is a post move he has to pick.)
   if (big(p) && !p.cx && h < 0.2) return me(h < 0.08 ? "j_hook" : h < 0.14 ? "j_turn" : "j_fade");

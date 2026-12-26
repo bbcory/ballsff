@@ -32,7 +32,7 @@ describe("career: the one he picked is his signature", () => {
     for (let n = 0; n < 6000; n += 13) did.unshift(pickFinish(me(), scene(kind, n, over), true, st, did.slice(0, 3), true).id);
     return did;
   };
-  for (const [kind, st, his] of [["dunk", "windmill", "d_wind"], ["jumper", "", "j_high"], ["layup", "euro", "l_euro2"], ["layup", "fingerroll", "l_roll"]] as const)
+  for (const [kind, st, his] of [["dunk", "windmill", "d_wind"], ["layup", "euro", "l_euro2"], ["layup", "fingerroll", "l_roll"]] as const)
     it(`${kind} ${st}: about every second time, never twice running, always when it matters most`, () => {
       const did = go(kind, st);
       const share = did.filter((m) => m === his).length / did.length;
@@ -41,9 +41,24 @@ describe("career: the one he picked is his signature", () => {
       did.slice(1).forEach((m, i) => expect(m === his && did[i] === his).toBe(false));
       expect(new Set(did).size).toBeGreaterThan(5);
       expect(did).not.toContain("d_toma");
-      expect(did).not.toContain("j_catch");
       expect(new Set(go(kind, st, { peak: true }))).toEqual(new Set([his]));
     });
+  it("jumper: always the one he picked, 100 of 100, off the catch too; and his own one form if he picked none", () => {
+    for (const quick of [false, true]) {
+      for (const [pick, is] of [["lightning", "j_high"], ["quick", "j_catch"], ["set", "j_push"]]) {
+        const did = Array.from({ length: 100 }, (_, n) => pickFinish(me(pick), scene("jumper", n * 13, { quick }), true, "", [is!], true).id);
+        expect(new Set(did)).toEqual(new Set([is]));
+      }
+      // (The kick too, twice running and all.)
+      const forms = new Set<string>();
+      for (let k = 0; k < 60; k++) {
+        const p = { ...(me("standard") as object), id: `c${k}` } as never, his = pickFinish(p, scene("jumper", 13, { quick }), true, "", [], true).id as string;
+        for (let n = 0; n < 1300; n += 13) expect(pickFinish(p, scene("jumper", n, { quick }), true, "", [his], true).id).toBe(his);
+        forms.add(his);
+      }
+      expect(forms).toContain("j_kick");
+    }
+  });
   it("knows when he is all alone on the break", () => {
     const at = (x: number) => [{ i: 0, side: 0, x: 25, y: 12, pl: me(), shot: { st: "windmill", read: { dist: 4 } } }, { i: 1, side: 1, x, y: 12, pl: { id: "d" } }] as never;
     const n = (x: number) => { let hit = 0; const f = new Finishes(); for (let i = 1; i <= 40; i++) { f.see({ k: "flip", live: true, n: i * 500 } as never, at(x), () => true, true); if (f.see({ k: "gather", e: 0, kind: "dunk", n: i * 500 + 100 } as never, at(x), () => true, true)!.id === "d_wind") hit++; } return hit; };
