@@ -33,7 +33,8 @@ type Stage = "call" | "play" | "after" | "try" | "over";
 /** How long the line about his job stays up. */
 const HINT = 2000;
 /** The camera when he is against one man: yards behind him, yards up, and how far past him it looks. */
-const CLOSE = { back: 7, height: 4.2, ahead: 7, side: 0.42, near: 0.4 };
+/** The camera of free football: behind him and above; with a ball up, farther out and higher by how far the ball is from him. */
+const FREE = { back: 9.5, height: 5.4, ahead: 7, speed: 4, fast: 6, most: 32, out: 0.22, up: 0.4, z: 0.45 };
 /** The camera on the man who just did it: close and quick, looking at his chest, swung round to his side. */
 const DID = { back: 6.5, height: 4.4, ahead: 0, lookUp: 1, speed: 9, round: 1.1 };
 /** The middle of the field, across (yards). */
@@ -365,20 +366,23 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
     // From the side the field is wider on and a little above: the men who were chasing him are not left standing in front of the lens.
     return { orbit: (e.x < MIDDLE ? 1 : -1) * DID.round, fx: e.x, fy: e.y, back: DID.back, height: DID.height, ahead: DID.ahead, lookUp: DID.lookUp, pan: 1, lift: 0, speed: DID.speed };
   };
+  /**
+   * Free football: behind him, wide enough to run, and never swinging by itself while he runs. When a ball is up it rises and tilts so
+   * that the ball and he are both in the picture the whole flight, and comes back down as the ball reaches him.
+   */
   const close = (s: PlaySim): Partial<CamWant> | undefined => {
-    const d = game.now;
-    const [me, him] = [s.byId.get(mineIs.id), s.byId.get(against?.id ?? "")];
     if (s.result) return did(s);
-    // (The one-on-one has the field's own camera, the same as career's.)
+    // (The engine's one-on-one, where it is on, has its own camera.)
     if (s.oo) return undefined;
-    if (!d || !me || !him || !(s.phase === "pre" || s.phase === "motion" || s.phase === "live")) return undefined;
-    // Between the two of them across, behind him along the field: both stay in the picture when they part.
-    // (And behind whichever of the two is nearer the camera: a man who gets past him is not left standing in front of the lens.)
-    const far = Math.min(6, Math.hypot(him.x - me.x, him.y - me.y));
-    // A step to the side the field is wider on, looking across the two of them: neither stands behind the other.
-    // (Further round the nearer they stand: two men a yard apart need more of an angle to be seen apart.)
-    const orbit = (me.x < MIDDLE ? 1 : -1) * (CLOSE.side + CLOSE.near * (1 - far / 6));
-    return { orbit, fx: me.x * 0.7 + him.x * 0.3, fy: theirs ? Math.max(me.y, him.y) : Math.min(me.y, him.y), back: CLOSE.back + far * 0.5, height: CLOSE.height + far * 0.25, ahead: CLOSE.ahead, pan: 1, lift: 0, speed: s.phase === "live" ? 6 : 3 };
+    const me = s.byId.get(mineIs.id);
+    if (!me || s.ball.held === me.id) return undefined;
+    const a = s.phase === "air" ? s.ball.air : null;
+    if (!a) return { orbit: 0, fx: me.x, fy: me.y, back: FREE.back, height: FREE.height, ahead: FREE.ahead, pan: 1, lift: 0, speed: FREE.speed };
+    const [bx, by] = [s.ball.x, s.ball.y];
+    const far = Math.min(FREE.most, Math.hypot(bx - me.x, by - me.y));
+    // Behind whichever of the two is nearer the camera, looking at the ground half way between them.
+    const fy = theirs ? Math.max(me.y, by) : Math.min(me.y, by);
+    return { orbit: 0, fx: (me.x + bx) / 2, fy, back: FREE.back + far * FREE.out, height: FREE.height + far * FREE.up + s.ball.z * FREE.z, ahead: FREE.ahead * 0.5 + far * 0.5, pan: 1, lift: 0, speed: FREE.fast };
   };
   const say = stage === "after" && said ? said : null;
   const word = say ? say.text : stage === "play" && hint && task ? task : stage === "call" && !ours ? "Their ball" : stage === "try" && !tries ? "Touchdown for them" : "";
@@ -397,7 +401,7 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
         top={null}
         panel={null}
         board={[score[0], score[1], stage === "play" && !g.tryFor ? g.down : 0, stage === "play" ? game.need : 0]}
-        career={calling ? { me: mineIs.id, job: mine && !door.pair ? "qb" : "skill", step, idle: () => false, looks } : now && job ? { me: mineIs.id, job, step, idle: () => false, looks, cam: against ? close : did } : undefined}
+        career={calling ? { me: mineIs.id, job: mine && !door.pair ? "qb" : "skill", step, idle: () => false, looks } : now && job ? { me: mineIs.id, job, step, idle: () => false, looks, cam: close } : undefined}
         onFrame={(live) => {
           // The line about his job is gone at the snap.
           if (hintRef.current && live === sim && sim !== peek?.sim && live.phase !== "pre" && live.phase !== "motion") setHint(false);

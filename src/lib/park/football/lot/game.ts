@@ -15,6 +15,7 @@ import { CORNERS, footballCrew, footballLineup } from "../brain/men";
 import { HABITS } from "@/lib/rebuild/play/duel-field";
 import { CORNER_SAYS, cornerLine, receiverLine } from "./against";
 import { deuceThrows } from "./deuce";
+import { Follower } from "./follow";
 import { callLook, FootBrain, matters, mindOf } from "../brain/mind";
 import { FootPasser } from "../brain/passer";
 import { lineupOf, MEN, ParkDown, type ParkLook } from "../down";
@@ -30,7 +31,9 @@ const CUTS = 1.5;
  * The one switch for both: receiver against corner (the engine's oneOnOne) and the passer's windows (duel-field.ts). False, a down at the
  * Lot is free football again: everybody runs, covers and throws as before either was there, and neither rolls any dice.
  */
-export const LOT_DUELS = true;
+export const LOT_DUELS = false;
+/** Free football: the man on him follows like a man (lot/follow.ts) instead of the engine's cover. Only on downs he goes out for a ball. */
+export const LOT_FOLLOW = true;
 export type LotJob = "qb" | "skill" | "def";
 export interface LotCall {
   play: ParkPlay["id"];
@@ -53,6 +56,8 @@ export interface LotDown {
   against1?: LotAgainst | undefined;
   /** A second person is in this down, one of the other five (`LotGame.other`): what he is in it. Left out, the computer's own five. */
   job1?: LotJob | undefined;
+  /** The corner on him, when that man follows by lot/follow.ts. */
+  follow?: Follower | undefined;
 }
 export interface LotAgainst {
   id: string;
@@ -253,7 +258,9 @@ export class LotGame {
     const task = theirs ? (against ? `You have ${versus}` : look === "blitz" ? "You're coming. Go and get him." : "Guard the middle. After two lights, go and get him.") : against ? `${TASK[play.id]} On you: ${versus}` : mine ? (way && LOT_DUELS ? CORNER_SAYS[way] : `${play.name}. Find the open man.`) : TASK[play.id];
     const v1 = against1 ? `${against1.n} ${against1.j}. ${against1.line}` : "";
     const task1 = !job1 ? undefined : job1 === "def" ? (v1 ? `You have ${v1}` : "Cover your man.") : v1 ? `${TASK[play.id]} On you: ${v1}` : job1 === "qb" ? `${play.name}. Find the open man.` : TASK[play.id];
-    return (this.now = { down, job, theirs, play, look, task, task1, job1, against, against1 });
+    const on = LOT_FOLLOW && !LOT_DUELS && !two && job === "skill" && play.id !== "pitch" ? sim.ents.find((e) => e.side === "d" && e.man === me.id) : undefined;
+    const follow = on ? new Follower(on.id, me.id, on.p) : undefined;
+    return (this.now = { down, job, theirs, play, look, task, task1, job1, against, against1, follow });
   }
 
   /** His five at the line while he chooses, for the picture only: nothing in the game moves or is used up. */
@@ -284,6 +291,7 @@ export class LotGame {
       else if (sim.phase === "live" && job === "skill") deuceThrows(sim, sim.byId.get(who.id)!);
       else if (sim.phase === "run" && !his) (sim.o.play.kind !== "pass" ? botStep(sim) : botRun(sim));
     }
+    d.follow?.step(sim);
     d.down.step();
   }
 
