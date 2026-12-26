@@ -43,12 +43,15 @@ export function YouCard({
   you,
   onPick,
   onCloset,
+  slim = false,
 }: {
   sport: CareerSport;
   picks: ParkPick[];
   you: number | null;
   onPick: (slot: number | null) => void;
   onCloset: () => void;
+  /** One row held sideways: he stands under two cards there. */
+  slim?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [man, setMan] = useState<CareerPlayer | null>(null);
@@ -65,8 +68,8 @@ export function YouCard({
   }, [sport, you]);
   const all = [...picks.map((p) => p.slot), null];
   return (
-    <section className="flex flex-col rounded-2xl border border-border bg-surface p-3.5" aria-label="Who you are">
-      <div className="flex items-center gap-3">
+    <section className={`flex flex-col rounded-2xl border border-border bg-surface p-3.5 ${slim && !open ? "landscape:flex-row landscape:items-center landscape:gap-3 landscape:py-2" : ""}`} aria-label="Who you are">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
         <span className="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-background font-display text-2xl">
           {man ? (
             <Suspense fallback={man.num}>
@@ -95,7 +98,7 @@ export function YouCard({
         </span>
       </div>
       {!open && (
-        <div className={`mt-auto grid gap-2 pt-3 ${picks.length ? "grid-cols-2" : ""}`}>
+        <div className={`mt-auto grid gap-2 pt-3 ${picks.length ? "grid-cols-2" : ""} ${slim ? "landscape:mt-0 landscape:w-[17rem] landscape:shrink-0 landscape:pt-0" : ""}`}>
           <button type="button" onClick={onCloset} className="min-h-12 rounded-xl bg-surface-2 px-2 text-[15px] font-bold">
             Closet
           </button>
@@ -107,7 +110,7 @@ export function YouCard({
         </div>
       )}
       {open && (
-        <div className="mt-3 grid gap-1.5" role="radiogroup" aria-label="Who you are">
+        <div className={`mt-3 grid gap-1.5 ${slim ? "landscape:grid-cols-3" : ""}`} role="radiogroup" aria-label="Who you are">
           {all.map((slot) => {
             const p = picks.find((x) => x.slot === slot);
             return (
