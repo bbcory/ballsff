@@ -2975,6 +2975,8 @@ export class Stage {
   }
   /** Free football: each man of it as he is seen (air-men.ts). What becomes of him is read off him, not told in words. */
   private airMen = new Map<string, AirMan>();
+  private catchFiles: Promise<void> | null = null;
+  private catchesHere = false;
   /** Tight feels: a contact settled at the last moment leaves no time for his hands to be there. The ball doesn't leap into them then: it goes the last bit of its way in the
    *  moment the men stand still, by the wall's clock. `by` = how far off it still was, `was` = where it was seen last and whose it was. */
   private homing: { was: THREE.Vector3; held: string | null; by: THREE.Vector3; t: number; has: number; /** Where his hands had it. */ raw: THREE.Vector3; /** How fast it flew last (yards a second, the rules' own). */ flew: number } | null = null;
@@ -3035,8 +3037,9 @@ export class Stage {
       } else if (r.doing === "ovSlide" && w.t - (this.slider?.at ?? 0) > SLIDES) r.rise(true, e, 1.5, undefined, false, true);
     }
     // (These first, before all the other packs: his very first ball is caught with them. Asked again only if it could not be had.)
-    for (const p of AIR_PACKS) void want(p);
-    if ((w.feel ?? "A") !== "A") for (const p of ONE_PACKS) void want(p);
+    // (What comes after a catch, the dances and the tackles, only once those are here: side by side they would hold up the first catch.)
+    this.catchFiles ??= Promise.all(AIR_PACKS.map((p) => want(p))).then((all) => void (all.every(Boolean) ? (this.catchesHere = true) : (this.catchFiles = null)));
+    if (this.catchesHere && (w.feel ?? "A") !== "A") for (const p of ONE_PACKS) void want(p);
     if (!m) return void this.airMen.get(e.id)?.away(r, w.t);
     if (!has("auUp", "nfl")) return;
     let man = this.airMen.get(e.id);

@@ -20,8 +20,10 @@ describe("the catalogue's packs", () => {
     expect(readdirSync(DIR).filter((f) => f.startsWith("pack-")).sort()).toEqual(want.sort());
     for (const p of names) if (PACKS[p].file) expect(readFileSync(`${DIR}/pack-${p}-${PACKS[p].file}.bin`).byteLength, p).toBe(PACKS[p].bytes);
   });
-  it("add no more than 1.5 MB to either sport", () => {
-    for (const s of ["nba", "nfl"]) expect(names.filter((p) => p.startsWith(s)).reduce((n, p) => n + PACKS[p].bytes, 0), s).toBeLessThan(1_500_000);
+  // (Football 1.55 MB since Dec 26, 2026, by the lead's word: ONE ON ONE's dances, tackles and long lunge came to 1,519,993. For the time being: moves nothing calls any more go
+  //  out, and then it is 1.5 MB again.)
+  it("add no more than 1.5 MB to basketball and 1.55 MB to football", () => {
+    for (const [s, most] of [["nba", 1_500_000], ["nfl", 1_550_000]] as const) expect(names.filter((p) => p.startsWith(s)).reduce((n, p) => n + PACKS[p].bytes, 0), s).toBeLessThan(most);
   });
   it("name every move once, and each has a core move to stand in for it", () => {
     for (const s of ["nba", "nfl"]) {
