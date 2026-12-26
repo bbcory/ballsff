@@ -13,6 +13,8 @@ import { hsAsk } from "@/lib/career/nba/world/hs";
 import { givePack } from "@/lib/career/nba/world/league";
 import { fineOf } from "@/lib/rebuild/nba/play/career";
 import { HoopSim, toPlayer } from "@/lib/rebuild/nba/play/sim";
+import { ParkGame } from "@/lib/park/game/game";
+import { testSquad } from "@/lib/park/game/teams";
 import { loadScenes } from "@/lib/career/story";
 
 const q = new URLSearchParams(location.search);
@@ -50,7 +52,31 @@ function Tired() {
   }, []);
   return on ? <NbaPractice onClose={again} online={on} /> : null;
 }
-const Page = () => (m === "tired" ? <Tired /> : m === "career" ? <Career /> : m === "park" ? <ParkPlay onClose={again} /> : <NbaPractice open={m as "game" | "half" | "def"} team={Number(q.get("team") ?? 3)} onClose={again} />);
+/** ?m=circle: Park, his team on fire and he is let through on his own again and again (the tip about the circle). */
+function Circle() {
+  const [on] = useState<any>(() => {
+    const g = new ParkGame({ seed: 5, squad: testSquad(), seats: [0], foe: "rattlers" });
+    const s = g.sim;
+    let [acc, t] = [0, 0];
+    const frame = (dt: number) => {
+      for (acc += Math.min(dt, 0.1); acc >= 1 / 60; acc -= 1 / 60) {
+        g.step();
+        const me = g.manOf(0)!;
+        if (s.phase !== "live" || s.park!.check || me.side !== 0) continue;
+        s.arc!.fire[me.team] = s.n + 300;
+        if (s.ball.state !== "held" || s.ball.holder !== me.i || me.act !== "idle") continue;
+        s.park!.clear = true;
+        if (++t % 240 === 60) [me.x, me.y] = [25, 36];
+        if (t % 240 >= 60) (g.stick(0, 0, -1), s.ents.forEach((e, i) => e.side === 1 && ([e.x, e.y] = [i % 2 ? 6 : 44, 30])));
+      }
+    };
+    const kit = (ab: string, c: string) => ({ c, c2: "#ffffff", ab, city: ab, name: ab });
+    const pad: any = { stick: () => undefined, shootDown: () => g.shootDown(0), shootUp: () => g.shootUp(0), pass: (to = -1) => g.pass(0, to), dribble: (k: any, lr: any) => g.dribble(0, k, lr), callPlay: () => undefined, contest: () => undefined, steal: () => undefined, swap: () => undefined, take: () => undefined, callCover: () => undefined };
+    return { sim: s, team: 0, pad, kits: [kit("YOU", "#1d4ed8"), kit("RIM", "#b91c1c")], final: () => s.final(), career: () => ({ big: "SHOOT", top: "PASS", low: "MOVE", cards: false }), frame };
+  });
+  return <NbaPractice onClose={again} online={on} />;
+}
+const Page = () => (m === "circle" ? <Circle /> : m === "tired" ? <Tired /> : m === "career" ? <Career /> : m === "park" ? <ParkPlay onClose={again} /> : <NbaPractice open={m as "game" | "half" | "def"} team={Number(q.get("team") ?? 3)} onClose={again} />);
 // (The pause menu asks the router whether the page may be left.)
 const router = createRouter({ routeTree: createRootRoute({ component: Page }), history: createMemoryHistory({ initialEntries: ["/"] }) });
 createRoot(document.getElementById("root")!).render(

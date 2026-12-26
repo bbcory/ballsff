@@ -5,6 +5,7 @@
 import { cueFor, onFire } from "@/lib/rebuild/nba/play/arcade";
 import { rimDist } from "@/lib/rebuild/nba/play/court";
 import type { Ent, HoopSim, MoveKind } from "@/lib/rebuild/nba/play/sim";
+import { circles } from "@/lib/rebuild/nba/play/glass";
 import { canGlass } from "@/lib/rebuild/nba/play/stunts";
 import { glassSoon, type Act, type Role } from "./thumb";
 
@@ -28,7 +29,7 @@ export type Learned = Record<string, number>;
 const knows = (l: Learned, k: Lesson) => (l[k] ?? 0) >= TEACH.done || (l[`saw_${k}`] ?? 0) >= TEACH.most;
 
 /** Park, once: his team is on fire and he is alone on his way in. Until he has done it, or been shown it three times. */
-export const glassTime = (s: HoopSim, me: Ent, l: Learned): boolean => !!s.park && onFire(s, me.team) && !l["glass"] && (l["saw_glass"] ?? 0) < 3 && (glassSoon(s, me) || canGlass(s, me));
+export const glassTime = (s: HoopSim, me: Ent, l: Learned): boolean => !!s.park && s.park.clear !== false && onFire(s, me.team) && !l["glass"] && (l["saw_glass"] ?? 0) < 3 && (glassSoon(s, me) || circles(s, me));
 /** What everybody has to know before anything else is said, in this order. */
 const FIRST: readonly Lesson[] = ["attack", "pass", "cross"];
 /** The lesson for this very moment, or null. `mark` = who a tap would go to. (One a possession at the most: thumb-help.tsx.) */

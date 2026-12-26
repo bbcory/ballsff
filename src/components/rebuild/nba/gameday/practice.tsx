@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pause, RefreshCw, Settings2 } from "lucide-react";
 import { freshSeed } from "@/lib/games/rng";
 import { haptic } from "@/lib/haptics";
-import { canGlass } from "@/lib/rebuild/nba/play/stunts";
+import { circles } from "@/lib/rebuild/nba/play/glass";
 import { CT, spotName } from "@/lib/rebuild/nba/play/court";
 import { tapeOf } from "@/lib/rebuild/nba/play/tape";
 import { CALLS, COVER_HINT, COVER_NAME, FLICKS, HoopSim, HZ, MOVE_NAME, PLAY_HINT, PLAY_NAME, toPlayer, type Cover, type Ent, type Ev, type Grade, type MoveKind, type PlayId, type PPlayer } from "@/lib/rebuild/nba/play/sim";
@@ -420,7 +420,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   /** Presses what a swipe, a tap or a flick of MOVE meant. */
   const doAct = (a: Act, role: Role, s: HoopSim, me: Ent) => {
     const p = pad.current;
-    const l = a.k === "move" && a.kind === "spin" && s.arc?.rules.stunts && canGlass(s, me) ? "glass" : lessonOf(a, role);
+    const l = a.k === "move" && a.kind === "spin" && s.arc?.rules.stunts && circles(s, me) ? "glass" : lessonOf(a, role);
     if (l) help.current?.did(l);
     if (a.k === "move") moved.current = performance.now();
     const floor = (way: [number, number]) => court.current?.steer(...way) ?? way;
@@ -881,8 +881,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         else (cutAt.current = -1), pointRef.current(...thumb.current);
       }
       const wait = later.current;
-      if (wait && (now > wait.until || (wait.glass && !glassSoon(s, me) && !canGlass(s, me)))) later.current = null;
-      else if (wait && roleOf(s, me, !!onlineRef.current?.career) === "ball" && s.ball.holder === me.i && me.act === "idle" && (!wait.glass || canGlass(s, me))) {
+      if (wait && (now > wait.until || (wait.glass && !glassSoon(s, me) && !circles(s, me)))) later.current = null;
+      else if (wait && roleOf(s, me, !!onlineRef.current?.career) === "ball" && s.ball.holder === me.i && me.act === "idle" && (!wait.glass || circles(s, me))) {
         later.current = null;
         const a = wait.w === "tap" ? null : moveFor(wait.w, s, me);
         if (a) act.current(a, "ball", s, me);

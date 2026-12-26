@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { NbaPack } from "@/lib/rebuild/nba/pack";
 import { HoopSim, toPlayer, type Ent } from "@/lib/rebuild/nba/play/sim";
+import { circles } from "@/lib/rebuild/nba/play/glass";
+import { canGlass } from "@/lib/rebuild/nba/play/stunts";
 import { glassTime, LESSON, lessonFor, lessonOf, TEACH } from "./teach";
 import { actFor, canScreen, coming, cutWay, finishing, glassSoon, manAt, moveFor, REACH, roleOf, SLIDE, slideOver, walled } from "./thumb";
 
@@ -100,6 +102,15 @@ describe("basketball's right thumb", () => {
     expect(glassTime(s, me, {})).toBe(false);
     s.arc!.fire[me.team] = s.n + 600;
     expect(glassTime(s, me, {})).toBe(true);
+    // A defender under the rim: no throw in the arcade game, but there is in Park, on fire. Only for the circle; a crossover stays one.
+    [me.y, me.vy] = [21, -16];
+    [s.side(1)[0]!.x, s.side(1)[0]!.y] = [25, 7];
+    me.pl = { ...me.pl, a: { ...me.pl.a, ath: 88, hnd: 85 } };
+    expect([canGlass(s, me), circles(s, me)]).toEqual([false, true]);
+    expect(actFor("left", "ball", s, me, at, ...far)).toMatchObject({ k: "move", kind: "behind" });
+    s.arc!.fire[me.team] = -1;
+    expect(circles(s, me)).toBe(false);
+    s.arc!.fire[me.team] = s.n + 600;
     expect([glassTime(s, me, { glass: 1 }), glassTime(s, me, { saw_glass: 3 })]).toEqual([false, false]);
   });
   it("no swipe does nothing: a loose ball is gone up for, and one before the catch waits for it", () => {

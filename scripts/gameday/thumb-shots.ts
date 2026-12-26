@@ -72,6 +72,14 @@ for (const a of plays) {
       if (["attack", "cut", "block"].includes(s.lesson)) await swipe(0, -60);
       else if (["cross", "stay"].includes(s.lesson)) await swipe(60, 0);
       else if (s.lesson === "back") await swipe(0, 60);
+      else if (s.lesson === "glass") {
+        const c = (i: number) => at(W * 0.68 + 26 * Math.sin((i * Math.PI) / 5), H * 0.55 - 26 * Math.cos((i * Math.PI) / 5));
+        await touch("touchStart", [c(0)]);
+        for (let i = 1; i <= 11; i++) await touch("touchMove", [c(i)]);
+        await touch("touchEnd", []);
+        await Bun.sleep(500);
+        await shot("circled");
+      }
       else {
         const p = s.lesson === "pass" && s.ring ? { x: s.ring[0], y: s.ring[1] } : at(W * 0.68, H * 0.55);
         await touch("touchStart", [p]);
