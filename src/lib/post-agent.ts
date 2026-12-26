@@ -10,6 +10,8 @@
  * I/O lives in post-agent.server.ts; Buffer calls in buffer.server.ts.
  */
 
+import { planFun, type Use } from "./post-agent-rotation";
+
 export type PostPlatform = "x" | "tiktok";
 export type PostFormat = "image" | "video";
 
@@ -44,21 +46,6 @@ export interface PlannedPost {
   /** Eastern clock time, HH:MM. Off the hour on purpose (fewer scheduled posts compete). */
   time: string;
 }
-
-/**
- * The TikTok rotation by weekday (Sun = 0): [late morning, afternoon, evening]. Fits the NFL week:
- * Monday replays Sunday, Tuesday recaps the week, Thursday previews TNF, Sunday morning is pre-kickoff.
- * Any of them that can't be made on the day (offseason, thin week) is swapped for a backup when written.
- */
-export const TIKTOK_WEEK: Record<number, [VideoTemplate, VideoTemplate, VideoTemplate]> = {
-  0: ["go-nuclear", "would-you-rather", "perfect-season"],
-  1: ["points-replay", "fleece-or-fair", "stat-shock"],
-  2: ["perfect-lineup", "would-you-rather", "power-12"],
-  3: ["guess-the-player", "fleece-or-fair", "perfect-season"],
-  4: ["stat-by-stat", "odd-one-out", "sim-10000"],
-  5: ["blind-rank", "fleece-or-fair", "random-week-bracket"],
-  6: ["birthday-picks", "stat-shock", "guess-the-player"],
-};
 
 /**
  * The day's informative TikTok (Sun = 0). "game" = Game Day Breakdown, timed off that day's last kickoff
@@ -98,15 +85,16 @@ export function gameDayTime(day: string, kickoffs: readonly string[]): string | 
 const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 
 /**
- * One day's posts: 4 on X, 5 on TikTok (3 from TIKTOK_WEEK, 1 informative from INFO_WEEK, 1 app spotlight). X: morning list, lunch take, afternoon trade, evening take
- * (the evening take gives way to a Big Moment when one happens). TikTok: TIKTOK_WEEK; Sunday's
+ * One day's posts: 4 on X, 5 on TikTok (3 for fun from post-agent-rotation.ts, 1 informative from INFO_WEEK, 1 app spotlight). X: morning list, lunch take, afternoon trade, evening take
+ * (the evening take gives way to a Big Moment when one happens). `uses` = videos already
+ * made or planned, so nothing repeats too soon. Sunday's
  * afternoon TikTok moves to just before the games (games own 1–7 PM).
  */
-export function planDay(day: string, kickoffs: readonly string[] = []): PlannedPost[] {
+export function planDay(day: string, kickoffs: readonly string[] = [], uses: readonly Use[] = []): PlannedPost[] {
   const dow = new Date(`${day}T12:00:00Z`).getUTCDay();
   const list = LIST_TOPIC[dow]!;
   const sunday = dow === 0;
-  const [a, b, c] = TIKTOK_WEEK[dow]!;
+  const [a, b, c] = planFun(day, uses) as [VideoTemplate, VideoTemplate, VideoTemplate];
   // Sunday's informative one goes out before the 1 PM games. A Game Day Breakdown goes out at the game's own time.
   const [first, fallback] = INFO_WEEK[dow]!;
   const game = first === "game" ? gameDayTime(day, kickoffs) : null;

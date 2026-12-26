@@ -3398,3 +3398,9 @@ Checked on Big Balls and Big Balls Dynasty; Cory approved all three. `goat-ladde
 - New only: LED boards, ribbon, scoreboard, lamps, shot clock, fire and bursts are brighter than white so they glow; shaped seats, stitched padding with round edges, an aluminium board frame, a lacquered rim, a pebbled ball.
 - Slow phones: `stepDown` at quality 2 drops the glow and color and puts ordinary brightness back (`Arena3D.plain`). New remembers its own quality (`bb-hoop-quality-new`), so testing it never lowers Classic.
 - Color rule: the finish must not move skin tones. Checked against Classic on the same frame.
+
+### Post Agent: how the fun TikToks are chosen (Dec 26, 2026)
+- On Dec 25 the Random Week Bracket went out three times (slots 11, 12, 13), twice as the same bracket. One was planned; Blind Rank and Fleece or Fair couldn't be made and both fell through a fixed list of four backups that never looked at what had gone out.
+- `src/lib/post-agent-rotation.ts` replaces the weekday list and the backups. Every pick comes from all 15 fun templates: those that suit the day, longest wait first. Never twice in a day; three days apart, then two, then one if nothing else can be made; otherwise the slot is left empty.
+- A planned template is skipped at writing time if a video already made is too close to it. Informative backups go longest wait first.
+- Bracket: position (RB, WR, QB, TE) and weeks change every episode. Blind Rank: position changes every episode and moves on when a position has no fresh players. Fleece or Fair tries six starting points instead of one.

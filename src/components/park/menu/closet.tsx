@@ -16,6 +16,7 @@ import { KindIcon } from "./closet-icons";
 import { PrintTile } from "./print-tile";
 import { type Colors, dye, KINDS, type Kind, type KindId, tintOf, wearing, WHY_EMPTY } from "./closet-items";
 import type { StageMan } from "./squad-stage";
+import { waitForHim, type Word } from "./stage-wait";
 import type { Part, Stage } from "./squad-stage-view";
 
 /** Whoever "You" is: his size, face, hair and number. */
@@ -34,49 +35,50 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
   const [kindId, setKind] = useState<KindId>("fits");
   const [whole, setWhole] = useState(false);
   const [stage, setStage] = useState<Stage | null>(null);
-  const [failed, setFailed] = useState(false);
-  // (The page puts what is in it on the screen a moment after it opens: the canvas says when it is there.)
-  const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
+  // (The page puts what is in it on the screen a moment after it opens: his place says when it is there.)
+  const [place, setPlace] = useState<HTMLDivElement | null>(null);
+  const [word, setWord] = useState<Word>("wait");
+  const wait = useRef<ReturnType<typeof waitForHim> | null>(null);
   const drag = useRef<{ x: number; far: number } | null>(null);
   const who = useMemo(() => me ?? meOf(testSquad()[0]!), [me]);
   const kind = KINDS.find((k) => k.id === kindId)!;
 
+  // Never a dead screen: a try that doesn't come to anything is made again by itself, then there is a button (stage-wait.ts).
   useEffect(() => {
-    if (!canvas) return;
-    let gone = false;
-    let mineOnly: Stage | null = null;
-    void import("./squad-stage-view")
-      .then(({ openStage }) => openStage(canvas, 0))
-      .then((s) => {
-        if (gone) return s.stop();
-        mineOnly = s;
+    if (!place) return;
+    const w = waitForHim<Stage>({
+      open: async () => {
+        const { openStage } = await import("./squad-stage-view");
+        const canvas = document.createElement("canvas");
+        canvas.className = "block h-full w-full";
+        place.replaceChildren(canvas);
+        return openStage(canvas, 0);
+      },
+      got: (s) => {
         setStage(s);
-        void loadStreet(0).catch(() => undefined);
-      })
-      .catch((e: unknown) => {
-        console.error("closet", e);
-        if (!gone) setFailed(true);
-      });
-    return () => {
-      gone = true;
-      mineOnly?.stop();
-      setStage(null);
-    };
-  }, [canvas]);
+        if (s) void loadStreet(0).catch(() => undefined);
+      },
+      say: setWord,
+      away: () => document.hidden,
+    });
+    wait.current = w;
+    return () => (w.stop(), place.replaceChildren());
+  }, [place]);
   useEffect(() => stage?.show([{ ...who, outfit: mine }]), [stage, who, mine]);
   // (Come to the prints with one on his back only, he stands with his back to you: from the front it looked as if nothing was on him.)
   const behind = useRef(false);
   behind.current = kind.id === "prints" && (mine.back ?? "none") !== "none" && (mine.front ?? "none") === "none" && !mine.number;
   useEffect(() => (whole ? stage?.look("full") : stage?.look(kind.part, behind.current ? 3.1 : kind.turn)), [stage, kind, whole]);
-  // He is there once the stage has drawn him (his first picture is the long one: the screen says so meanwhile).
-  const [shown, setShown] = useState(false);
+  // He stands there in his own first; then everything else is got ready behind him, and the small pictures come.
+  const [done, setReady] = useState<Stage | null>(null);
+  const ready = done === stage ? done : null;
+  const him = useRef<StageMan>({ ...who });
+  him.current = { ...who, outfit: mine };
   useEffect(() => {
-    if (!stage) return setShown(false);
-    let id = 0;
-    const look = () => (stage.there() ? setShown(true) : (id = requestAnimationFrame(look)));
-    look();
-    return () => cancelAnimationFrame(id);
-  }, [stage]);
+    if (word !== "there" || !stage) return;
+    void stage.ahead(him.current);
+    setReady(stage);
+  }, [word, stage]);
 
   const wear = (next: Outfit) => {
     if (outfitText(next) === outfitText(mine)) return;
@@ -129,8 +131,16 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
           }}
           onPointerCancel={() => (drag.current = null)}
         >
-          {!failed && !shown && <p className="pointer-events-none absolute inset-0 grid place-items-center text-center text-[15px] text-muted-foreground">Getting your player ready…</p>}
-          {failed ? <p className="grid h-full place-items-center px-16 text-center text-[15px] text-muted-foreground">Your phone can't draw your player here. What you pick still counts.</p> : <canvas ref={setCanvas} role="img" aria-label="Your player in what you picked" className="block h-full w-full" />}
+          <div ref={setPlace} role="img" aria-label="Your player in what you picked" className="h-full w-full" />
+          {word === "wait" && <p className="pointer-events-none absolute inset-0 grid place-items-center text-center text-[15px] text-muted-foreground">Getting your player ready…</p>}
+          {word === "stuck" && (
+            <div role="status" className="absolute inset-0 grid place-content-center justify-items-center gap-3 px-16 text-center text-[15px]">
+              <p>Your player isn't showing up. What you pick still counts.</p>
+              <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => wait.current?.again()} className="min-h-11 rounded-2xl bg-surface-2 px-5 font-bold">
+                Try again
+              </button>
+            </div>
+          )}
         </div>
         <div className="pointer-events-none absolute inset-y-0 left-0 flex flex-col gap-1.5 *:pointer-events-auto">
           <button type="button" onClick={onClose} className="flex h-11 w-[3.6rem] shrink-0 items-center justify-center rounded-2xl bg-primary text-[14px] font-bold text-primary-foreground">
@@ -151,7 +161,7 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
 
       <div key={kindId} role="group" aria-label={kind.label} className="max-h-[55%] min-h-[30%] shrink-0 overflow-y-auto overscroll-contain rounded-3xl bg-surface/45 p-2.5 landscape:h-full landscape:max-h-none landscape:w-[50%]">
         {kind.id === "fits" ? (
-          <FitWall mine={mine} who={who} stage={stage} onWear={wear} />
+          <FitWall mine={mine} who={who} stage={ready} onWear={wear} />
         ) : !things.length ? (
           <p className="grid h-full place-items-center text-[16px] font-semibold text-muted-foreground">{WHY_EMPTY[kind.id]}</p>
         ) : (
@@ -173,7 +183,7 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
                   <Row row={t.row} swipe={!!t.swipe && t.items.length > t.row}>
                     {t.items.map((i) => (
                       <Tile key={i.label} label={i.label} on={wearing(mine, i)} onPick={() => put(i.put)} shape={t.row > 5 ? "aspect-[5/4]" : t.row > 3 ? "aspect-[5/4] landscape:aspect-[3/2]" : "aspect-[4/3] landscape:aspect-[2/1]"} says={!t.quiet}>
-                        <Shot stage={stage} who={who} outfit={{ ...mine, ...i.put }} part={t.part} turn={kind.turn} />
+                        <Shot stage={ready} who={who} outfit={{ ...mine, ...i.put }} part={t.part} turn={kind.turn} />
                       </Tile>
                     ))}
                   </Row>

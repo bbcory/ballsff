@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+
+import { addDays, planDay } from "../src/lib/post-agent";
+import { FUN_SLOTS, FUN_TEMPLATES, gapTo, planFun, rankFun, tryOrder, type Use } from "../src/lib/post-agent-rotation";
+
+const days = (from: string, n: number) => Array.from({ length: n }, (_, i) => addDays(from, i));
+const run = (from: string, n: number, broken: readonly string[] = []) => {
+  const uses: Use[] = [];
+  for (const day of days(from, n)) for (const slot of FUN_SLOTS) {
+    const plan = planFun(day, uses)[slot - 11]!;
+    const t = tryOrder(plan, day, slot, uses, []).find((x) => !broken.includes(x));
+    if (t) uses.push({ day, slot, template: t });
+  }
+  return uses;
+};
+
+describe("fun TikTok rotation", () => {
+  it("never repeats within two days, uses everything, and leans on nothing", () => {
+    const uses = run("2026-12-26", 28);
+    expect(uses).toHaveLength(84);
+    const count = new Map<string, number>();
+    uses.forEach((u, i) => {
+      expect(gapTo(u.template, u.day, uses.filter((_, j) => j !== i)), `${u.day} ${u.template}`).toBeGreaterThanOrEqual(3);
+      count.set(u.template, (count.get(u.template) ?? 0) + 1);
+    });
+    expect(count.size).toBe(Object.keys(FUN_TEMPLATES).length);
+    for (const [t, n] of count) expect(n, t).toBeLessThanOrEqual(8);
+  });
+  it("still never doubles up in a day when half the templates can't be made", () => {
+    const uses = run("2026-12-26", 14, ["blind-rank", "fleece-or-fair", "odd-one-out", "stat-shock", "guess-the-player", "birthday-picks", "sim-10000"]);
+    expect(uses).toHaveLength(42);
+    uses.forEach((u, i) => expect(gapTo(u.template, u.day, uses.filter((_, j) => j !== i))).toBeGreaterThanOrEqual(1));
+  });
+  it("Dec 25: two failures don't become two more brackets", () => {
+    const made: Use[] = [{ day: "2026-12-24", slot: 11, template: "stat-by-stat" }, { day: "2026-12-24", slot: 12, template: "fleece-or-fair" }, { day: "2026-12-24", slot: 13, template: "sim-10000" }];
+    const planned: Use[] = [{ day: "2026-12-25", slot: 12, template: "fleece-or-fair" }, { day: "2026-12-25", slot: 13, template: "random-week-bracket" }];
+    const first = tryOrder("blind-rank", "2026-12-25", 11, made, planned);
+    expect(first[0]).toBe("blind-rank");
+    expect(first).not.toContain("random-week-bracket");
+    // The Fleece went out the day before, so it isn't tried first either.
+    expect(tryOrder("fleece-or-fair", "2026-12-25", 12, made, [planned[1]!])[0]).not.toBe("fleece-or-fair");
+  });
+  it("skips a planned template that a backup already used that day", () => {
+    const made: Use[] = [{ day: "2026-12-25", slot: 11, template: "random-week-bracket" }];
+    expect(tryOrder("random-week-bracket", "2026-12-25", 13, made, [])).not.toContain("random-week-bracket");
+  });
+  it("keeps football-week videos on their days when they can be", () => {
+    for (const day of days("2026-12-26", 7)) for (const slot of FUN_SLOTS) {
+      const d = new Date(`${day}T12:00:00Z`).getUTCDay();
+      const f = FUN_TEMPLATES[rankFun(day, slot, [])[0]!] as { days?: readonly number[] };
+      expect(!f.days || f.days.includes(d)).toBe(true);
+    }
+  });
+  it("leaves slots that are already laid out alone", () => {
+    const uses: Use[] = [{ day: "2026-12-28", slot: 12, template: "guess-the-player" }];
+    const p = planDay("2026-12-28", [], uses);
+    expect(p.find((x) => x.slot === 12)!.template).toBe("guess-the-player");
+    expect(p.filter((x) => x.template === "guess-the-player")).toHaveLength(1);
+  });
+});
