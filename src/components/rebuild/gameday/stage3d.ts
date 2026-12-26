@@ -1829,7 +1829,7 @@ export class Rig {
     const R = BALL_R;
     // (Free football: his hands to the ball, and all of it at the speed of arms; everything below, the ball too, goes by where they are then.)
     if (this.airy) {
-      if (tb || this.arms[0].k || this.arms[1].k || this.eyed > 0) this.goForIt(tb, R, o.dt);
+      if (tb || this.arms[0].k || this.arms[1].k || this.eyesOn > 0) this.goForIt(tb, R, o.dt);
       ath.steady(o.dt, this.arms[0].k || this.arms[1].k ? 15 : own ? 12 : 9, [wasFresh, wasFresh]);
     }
     const tk = this.taking;
@@ -1927,7 +1927,7 @@ export class Rig {
   /** He is in a down of free football. */
   airy = false;
   private hipWas: number | null = null;
-  private eyed = 0;
+  private eyesOn = 0;
   private seenAt: readonly [number, number, number] | null = null;
   toBall: ToBall | null = null;
   /** His shoulders (left, right) and chest as they were drawn last (scene). */
@@ -1941,10 +1941,10 @@ export class Rig {
   private goForIt(to: ToBall | null, r: number, dt: number) {
     const ath = this.ath!;
     // (His head turns to it and away again; it is never there at once.)
-    this.eyed += clamp((to?.eyes ?? 0) - this.eyed, -dt / 0.2, dt / 0.16);
+    this.eyesOn += clamp((to?.eyes ?? 0) - this.eyesOn, -dt / 0.2, dt / 0.16);
     if (to && to.eyes > 0.01) this.seenAt = to.look;
-    if (this.eyed > 0.01 && this.seenAt) {
-      const look = this.seenAt, eyes = this.eyed * this.eyed * (3 - 2 * this.eyed);
+    if (this.eyesOn > 0.01 && this.seenAt) {
+      const look = this.seenAt, eyes = this.eyesOn * this.eyesOn * (3 - 2 * this.eyesOn);
       // (Neck and head share it, and no neck goes further than a neck.)
       for (const [b, w] of [[BI.neck, 0.45], [BI.head, 1]] as const) {
         const q = ath.bones[b]!;

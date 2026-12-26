@@ -58,6 +58,8 @@ export function coming(m: Man, w: Air, ahead = 0.5): { left: number; at: { x: nu
 }
 /** The last bit of its way the ball goes to his hands and not a hand's breadth past them: from this long before. Seen, it is one flight. */
 const BENDS = 0.15;
+/** His hands come up this long before a ball he has to leave his feet for. */
+const EARLY = 0.42;
 
 /** Which jump: by how fast he was going when he pressed, and that way against the way he faces (+ = to his right). Two of a kind take turns. */
 export function jumpFor(speed: number, off: number, nth: number): { id: string; flip: boolean } {
@@ -86,6 +88,7 @@ export class AirMan {
   private had: string | null = null;
   private spent = 0;
   private into = 0.2;
+  private word = 0;
   /** The catch he makes for the contact he is in: which decision it is for, and whether he has begun. */
   private plan: { n: number; c: Chosen | null; on: boolean } | null = null;
   /** His last few catches, newest first. */
@@ -230,7 +233,20 @@ export class AirMan {
         if (u > 0) this.pull = { by: [at[0] - p[0], at[1] - p[1], at[2] - p[2]], k: u * u * (3 - 2 * u) };
       }
     }
-    if (near && !this.was) this.into = Math.max(0.14, Math.min(0.28, near.left));
+    // One he'll have to go up or lay out for: his hands are on their way before his feet are. Pressed late, there would be no time left for an arm.
+    let early = false;
+    if (!near && !c0 && !inAir && b && !b.loose && !w.held && !w.dead && b.needs && b.needs !== "feet" && m.down <= 0) {
+      const left = b.aim.t - w.t, [x, y] = [b.aim.x - m.x - m.vx * left, b.aim.y - m.y - m.vy * left];
+      if (left > -0.1 && left < EARLY && Math.hypot(x, y) < m.tall * (b.needs === "dive" ? 1.3 : 0.6)) {
+        const p = scene(b.aim.x - m.vx * Math.max(0, left), b.aim.y - m.vy * Math.max(0, left), b.aim.z), one = sideOf(me, p, this.was);
+        near = { at: atHand(me, p, null), k: [one === 1 ? 0.4 : 0.6, one === 0 ? 0.4 : 0.6], one: null, left: Math.max(0.12, left) };
+        early = true;
+      }
+    }
+    // (In good time for it, and quicker when he has less of it.)
+    const word = early ? -1 : (c0?.n ?? 0);
+    if (near && (!this.was || word !== this.word)) this.into = Math.max(0.1, Math.min(0.28, near.left * (this.was ? 1.4 : 1)));
+    this.word = word;
     this.was = near;
     if (near) this.went = { h: near, t: w.t };
     // His eyes: on it all the way while he is up, more and more as it comes when he is not.
