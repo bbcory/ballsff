@@ -42,18 +42,21 @@ export function ParkFriends({
   makeWire,
   name,
   versus = false,
+  to,
 }: {
   onClose: () => void;
   makeWire: () => ParkWire;
   name: string;
   /** Test pages only, until the room has the choice drawn: a game this phone makes has people on both teams. */
   versus?: boolean;
+  /** Test pages only: a short game, first to this many. */
+  to?: number;
 }) {
   // (Until closets exist nobody says what he wears: each seat then stands and plays in that seat's own outfit of the
   // squad's three, so two friends never look like twins. Once a phone names an outfit it is carried and worn.)
   // The clothes come down while the friends gather, for every size a player is drawn at in the game.
   useParkClothes();
-  const room = useParkRoom({ makeWire, name, ...(MINE() ? { outfit: MINE()! } : {}) });
+  const room = useParkRoom({ makeWire, name, outfit: MINE() });
   const { host, at, setVersus } = room;
   const on = room.versus;
   useEffect(() => {
@@ -97,6 +100,7 @@ export function ParkFriends({
         key={`${g.go.seed}-${again}`}
         {...g}
         rejoin={again > 0}
+        to={to}
         onLeave={() => setOut(g.go.seed)}
         onDone={room.done}
       />
@@ -107,14 +111,8 @@ export function ParkFriends({
   return <RoomLook room={plain} onClose={onClose} />;
 }
 
-/**
- * What this person picked in the closet, as the room carries it. Somebody who never picked says nothing, and stands and
- * plays in his seat's own stand-in outfit: two friends who both never opened the closet are not twins.
- */
-const MINE = (): string | undefined => {
-  const t = outfitText(myOutfit());
-  return t === outfitText(SQUAD_NOW["you"]!) ? undefined : t;
-};
+/** What this person wears, as the room carries it: the same outfit as in his own games (clothes/mine.ts). */
+const MINE = (): string => outfitText(myOutfit());
 
 /** One game, played through the link. Every phone draws the same copy; one of them runs the game (phone.ts). */
 function FriendsGame({
@@ -125,6 +123,7 @@ function FriendsGame({
   seat,
   wire,
   rejoin,
+  to,
   onLeave,
   onDone,
 }: {
@@ -137,6 +136,7 @@ function FriendsGame({
   wire: Wire;
   /** He left this game and comes back into it: it is already going, on somebody else's phone. */
   rejoin: boolean;
+  to: number | undefined;
   /** Leave game, while it is still going. */
   onLeave: () => void;
   onDone: ParkRoomView["done"];
@@ -150,7 +150,10 @@ function FriendsGame({
       score: [s.score[mine], s.score[1 - mine]] as [number, number],
       makerGone: seat !== 0 && s.here[0] === false,
       // (Numbers from a game that changed phones would not add up to the score: none then.)
-      stats: s.round === 1 && (phone.copy as SquadCopy).stats.length ? (phone.copy as SquadCopy).stats : null,
+      stats:
+        s.round === 1 && (phone.copy as SquadCopy).stats.length
+          ? (phone.copy as SquadCopy).stats
+          : null,
     };
   };
   const foe = parkTeam(go.foe);
@@ -203,6 +206,7 @@ function FriendsGame({
       squad: testSquad().map(named),
       seats,
       foe: go.foe,
+      ...(to ? { to } : {}),
       ...(away ? { away: { squad: away, seats: theirs } } : {}),
     };
     return new ParkPhone({

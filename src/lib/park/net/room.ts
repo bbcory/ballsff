@@ -471,13 +471,16 @@ export class ParkRoom {
       if (this.at === "looking") this.at = "taken";
       // This phone was away too long and the room was taken over (or two took it at once: the one named first in the
       // other's list stays): it follows the new leader as one of the others.
-      const first = Array.isArray(m["m"]) ? text((m["m"][0] as Record<string, unknown> | null)?.["id"], 40) : null;
+      const first = Array.isArray(m["m"])
+        ? text((m["m"][0] as Record<string, unknown> | null)?.["id"], 40)
+        : null;
       const over = m["t"] === this.me.id || (this.took && m["t"] === this.took && id < this.me.id);
       if (this.at !== "in" || this.go || !over || first !== id) return;
       follow = "down";
     } else if (this.leaderId && id !== this.leaderId) {
       // A new leader is followed only when it says it replaces this phone's own, and that one has been silent.
-      if (m["t"] !== this.leaderId || !this.played || this.now - this.leaderAt < 2 * ROOM.beat) return;
+      if (m["t"] !== this.leaderId || !this.played || this.now - this.leaderAt < 2 * ROOM.beat)
+        return;
       follow = "new";
     }
     const list = Array.isArray(m["m"]) ? m["m"] : null;

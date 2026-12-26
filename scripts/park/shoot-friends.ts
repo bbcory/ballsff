@@ -136,7 +136,7 @@ async function play(tag: string, sideways: boolean) {
     mobile: false,
   });
   await call("Page.navigate", {
-    url: `http://127.0.0.1:${port}/friends.html?phones=2&ms=${MS}&lost=${LOST}${sideways ? "&sideways=1" : ""}${VERSUS ? "&versus=1" : ""}`,
+    url: `http://127.0.0.1:${port}/friends.html?phones=2&ms=${MS}&lost=${LOST}${sideways ? "&sideways=1" : ""}${VERSUS === "versus" ? "&versus=1" : ""}${VERSUS === "card" ? "&to=3" : ""}`,
   });
   await Bun.sleep(1500);
   await js(HELP);
@@ -188,6 +188,41 @@ async function play(tag: string, sideways: boolean) {
   await shot(`${tag}5-game-later`);
   console.log("phone 1:", await js("says(0)"));
   console.log("phone 2:", await js("says(1)"));
+  if (VERSUS === "card") {
+    // A short game (first to 3) to its end: the card after it on both phones, then "Again" on both and the next game.
+    if (
+      !(await until(
+        "the card after the game",
+        "[0,1].every((k) => says(k).includes('You win') || says(k).includes('You lost'))",
+        170,
+      ))
+    )
+      return;
+    await Bun.sleep(800);
+    await shot(`${tag}6-card`);
+    console.log("phone 1:", await js("says(0)"));
+    console.log("phone 2:", await js("says(1)"));
+    console.log("friend, Again:", await js("tap(1, 'Again')"));
+    await Bun.sleep(1500);
+    console.log("maker, Again:", await js("tap(0, 'Again')"));
+    await Bun.sleep(700);
+    await shot(`${tag}7-card-after-again`);
+    console.log("phone 1:", await js("says(0)"));
+    console.log("phone 2:", await js("says(1)"));
+    if (
+      !(await until(
+        "the next game on both",
+        "[0,1].every((k) => says(k).includes('FIRST TO'))",
+        30,
+      ))
+    )
+      return;
+    await Bun.sleep(4000);
+    await shot(`${tag}8-next-game`);
+    console.log("phone 1:", await js("says(0)"));
+    console.log("phone 2:", await js("says(1)"));
+    return;
+  }
   if (sideways) return;
   // The phone running the game is taken away.
   await js(

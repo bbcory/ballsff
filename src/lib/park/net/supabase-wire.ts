@@ -46,7 +46,12 @@ export function supabaseWire(): Wire & { close: () => void } {
   return {
     join(channel, hear) {
       if (open.has(channel)) return;
-      const entry: Entry = { ch: null as unknown as RealtimeChannel, ready: false, hear, timer: null };
+      const entry: Entry = {
+        ch: null as unknown as RealtimeChannel,
+        ready: false,
+        hear,
+        timer: null,
+      };
       open.set(channel, entry);
       sub(channel, entry);
     },

@@ -242,8 +242,15 @@ export function useParkRoom({
     if (nextSeed >= 0) setAfter(null);
   }, [nextSeed]);
   const teamAt = PARK_TEAMS.findIndex((t) => t.id === after?.team);
-  const next = after?.won && !after.versus && teamAt >= 0 ? (PARK_TEAMS[teamAt + 1]?.id ?? null) : null;
-  const mineNow = leader ? (want ? "in" : "ask") : st?.members.find((m) => m.id === me.id)?.ready ? "in" : "ask";
+  const next =
+    after?.won && !after.versus && teamAt >= 0 ? (PARK_TEAMS[teamAt + 1]?.id ?? null) : null;
+  const mineNow = leader
+    ? want
+      ? "in"
+      : "ask"
+    : st?.members.find((m) => m.id === me.id)?.ready
+      ? "in"
+      : "ask";
   const go =
     st?.go && st.go.seed !== played && (st.go.ids.includes(me.id) || st.go.away?.includes(me.id))
       ? st.go
