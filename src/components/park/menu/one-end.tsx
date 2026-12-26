@@ -4,6 +4,7 @@
  * works while it is still going on. It holds nothing: the go is Park game's (football/one-on-one.tsx).
  */
 import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { oneEndQuiet, oneEndSound } from "@/components/rebuild/gameday/audio/one-end";
 import { haptic } from "@/lib/haptics";
 import { type BallFacts, MOST, shortOf } from "@/lib/park/football/one/go";
 import { GOLD, goldNow } from "@/lib/park/gold-gloves";
@@ -61,9 +62,16 @@ export function OneEnd({ balls, kinds, score, was, onAgain, onLeave }: {
   const armed = useRef(false);
   const best = score > was;
   useEffect(() => {
-    const t = [setTimeout(() => (armed.current = true), END.armed), setTimeout(() => (setTold(true), best && haptic("success")), END.word)];
-    for (let i = 0; i < balls.length; i++) t.push(setTimeout(() => (setN(i + 1), balls[i]! > 0 && haptic("light")), END.ball * i));
-    return () => t.forEach(clearTimeout);
+    const t = [setTimeout(() => (armed.current = true), END.armed), setTimeout(() => (setTold(true), best && (haptic("success"), oneEndSound("best"))), END.word)];
+    for (let i = 0; i < balls.length; i++) t.push(
+      setTimeout(() => {
+        setN(i + 1);
+        if (balls[i]! > 0) haptic("light");
+        oneEndSound("ball", balls[i]!);
+        if (i === balls.length - 1) oneEndSound("total", score);
+      }, END.ball * i));
+    // (Whatever still rings is gone with it: nothing runs into the next snap.)
+    return () => (t.forEach(clearTimeout), oneEndQuiet());
     // (One end, one count: it is made anew for every go.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -78,6 +86,7 @@ export function OneEnd({ balls, kinds, score, was, onAgain, onLeave }: {
         // (Once: two quick taps are one next go.)
         if (!armed.current) return;
         armed.current = false;
+        oneEndQuiet();
         onAgain();
       }} className="absolute inset-0 flex flex-col items-center justify-center gap-[clamp(.35rem,2dvh,1rem)] pb-[max(.5rem,env(safe-area-inset-bottom))] pt-[max(.5rem,env(safe-area-inset-top))]">
         <span className={`flex h-11 items-center gap-2.5 ${kinds && balls.includes(0) ? "mb-4" : ""}`} aria-hidden>
