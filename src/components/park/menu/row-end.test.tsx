@@ -28,8 +28,9 @@ describe("the end of a game at the Cage", () => {
     expect(html([5, 7])).toContain('aria-label="Again"');
   });
   it("tells what the man always does after a loss, and only then", () => {
-    const html = (lost: Score | null) => renderToStaticMarkup(<RowEnd won={wins(3)} lost={lost} best={4} tells="Jet always goes right" onNext={() => undefined} onLeave={() => undefined} />);
+    const html = (lost: Score | null) => renderToStaticMarkup(<RowEnd won={wins(3)} lost={lost} best={4} against="Jet" tells="Jet always goes right" onNext={() => undefined} onLeave={() => undefined} />);
     expect(html([5, 7])).toContain("Jet always goes right");
+    expect(html([5, 7])).toContain("Lost to Jet");
     expect(html(null)).not.toContain("Jet always");
   });
 });
