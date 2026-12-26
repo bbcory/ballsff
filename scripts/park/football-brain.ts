@@ -16,14 +16,14 @@ for (const id of ids) {
   const pc = (x: string, y: string) => `${((100 * (S[x] ?? 0)) / Math.max(1, S[y] ?? 0)).toFixed(0)}%`;
   for (let n = 0; n < N; n++) {
     let [now, counted] = [1, 0];
-    const { g, secs, won } = playBrain(id, kind as Kind, n, rules, ({ g, r, theirs, was, look, t }) => {
+    const { g, secs, won } = playBrain(id, kind as Kind, n, rules, ({ g, r, theirs, was, look, t, sits, threw }) => {
       const k = theirs ? "c" : "p";
       add("downs"); add("secs", t);
       const mine = now;
       now = g.drives;
       if (was.tryFor) return;
       if (mine !== counted) (add(`${k}drives`), (counted = mine));
-      add(`${k}downs`);
+      add(`${k}downs`); if (threw !== null) (add(`${k}thrown`), add(`${k}at`, threw)); if (sits) add(`${k}sat`);
       if (r.td) add(`${k}td`);
       if (["pass", "inc", "int"].includes(r.kind)) add(`${k}throws`);
       if (r.kind === "pass") (add(`${k}caught`), add(`${k}yards`, r.yards));
@@ -35,7 +35,7 @@ for (const id of ids) {
     add("won", +won); add("secsAll", secs); add("margin", g.score[0] - g.score[1]);
   }
   const t = FOOTBALL_TEAMS.find((x) => x.id === id)!;
-  const side = (k: string, who: string) => `${who}: caught ${pc(`${k}caught`, `${k}throws`)}, picked ${pc(`${k}int`, `${k}throws`)}, ${((S[`${k}yards`] ?? 0) / Math.max(1, S[`${k}caught`] ?? 0)).toFixed(1)} yd a catch, sacked ${pc(`${k}sack`, `${k}downs`)}, away ${pc(`${k}away`, `${k}downs`)}, touchdown drives ${pc(`${k}td`, `${k}drives`)}, blitzed on ${pc(`${k}blitzed`, `${k}downs`)}`;
+  const side = (k: string, who: string) => `${who}: caught ${pc(`${k}caught`, `${k}throws`)}, picked ${pc(`${k}int`, `${k}throws`)}, ${((S[`${k}yards`] ?? 0) / Math.max(1, S[`${k}caught`] ?? 0)).toFixed(1)} yd a catch, sacked ${pc(`${k}sack`, `${k}downs`)}, away ${pc(`${k}away`, `${k}downs`)}, touchdown drives ${pc(`${k}td`, `${k}drives`)}, blitzed on ${pc(`${k}blitzed`, `${k}downs`)}, ball out at ${((S[`${k}at`] ?? 0) / Math.max(1, S[`${k}thrown`] ?? 0)).toFixed(2)} s, sat on ${pc(`${k}sat`, `${k}downs`)}`;
   console.log(`${levelOf(t)}. ${t.name} v ${kind}, ${rules.men} a side, ${N} games: the person won ${((100 * S["won"]!) / N).toFixed(0)}%, by ${(S["margin"]! / N).toFixed(1)} | minutes at 8 s between ${((S["secs"]! / N + 8 * (S["downs"]! / N)) / 60).toFixed(1)}`);
   console.log(`   ${side("c", "they")}`);
   console.log(`   ${side("p", "person")}`);

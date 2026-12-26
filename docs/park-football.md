@@ -11,11 +11,11 @@
 | **Men** | Five a side. Three are the squad. Two are always the computer's: the **snapper**, who blocks and then slips out for a pass, and a **fifth man**. Everybody can catch it. |
 | **You** | One man, your own created player, both ways, all game. Before each play the squad picks who throws; alone, it's you unless you say otherwise. |
 | **Snap and rush** | No line. Until two lights have gone out over the ball, the free man on defense guards the middle; then he and the passer may run. Once every four downs they may send him at once: a blitz. |
-| **Downs** | 50 yards. You start at your own 10. Four downs to get past the middle, then four to score. Never more than eight plays. |
+| **Downs** | 50 yards. You start at your own 6. Four downs to get past the middle, then four to score. Never more than eight plays. |
 | **Scoring** | Touchdown 6. Then one play: from the 3 for 1, from the 10 for 2. A pick can be run back. Tackled in your own end zone: 2 for them, and the ball. |
 | **To win** | First to 26. About 45 plays, eight minutes. |
 | **Kicks** | None. Miss on fourth down, and they have it there. |
-| **After a score** | Two seconds for the scorer, the try, and the other team starts at its own 10. They always get the ball, so you can always answer. |
+| **After a score** | Two seconds for the scorer, the try, and the other team starts at its own 6. They always get the ball, so you can always answer. |
 
 **On defense you** have a man. Jump his route, hit or wrap him, go for the ball, or tap the lights to be the one who rushes.
 
@@ -50,6 +50,11 @@ The rest is today's arcade game: heat, big hits, knockouts, takeovers.
 | Two or three people on one side. Today it is two phones, one on each side | Large. The basketball Park's rooms can be used for getting in |
 
 It goes in like basketball's Park: its own folder, and every line in shared files asleep unless the Park is on, so no other game changes.
+
+## Two answers the rules have
+
+**Throwing short at once, every time.** The ball out long before the count is over beat everything: nothing punished it. Now the defense remembers. After two quick short ones in a row they stand closer and sit on the short throw, harder after three. A run, a deep one, or a throw that waits, and they back off. You can see it before the snap, and what it opens is the grass behind them. The same throw is worth 7.8 yards at first and 5.0 when they sit on it.
+**The blitz.** He starts a step and a half off the ball, so there is time to see him and throw over him. Sending him every time is no longer a way to win; it is a choice, about even.
 
 ## The biggest risk
 

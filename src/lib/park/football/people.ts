@@ -6,7 +6,7 @@ import type { PlayResult } from "@/lib/rebuild/play/sim";
 import type { Player } from "@/lib/rebuild/types";
 import { ParkDown, type ParkLook } from "./down";
 import { playOf, type ParkPlay } from "./plays";
-import { applyFoot, chooseTry, FOOT_RULES, LOT, newFoot, toGo, type FootGame, type FootRules } from "./rules";
+import { applyFoot, chooseTry, FOOT_RULES, LOT, newFoot, sitsOn, toGo, type FootGame, type FootRules } from "./rules";
 
 /** Five (or seven) made-up men with every rating: equal teams, so that only the thumbs differ. */
 export function crew(tag: string, men = 7): Player[] {
@@ -66,7 +66,7 @@ export function playFoot(a: Kind, b: Kind, n: number, teams: readonly [Lineup, L
     pd.newDown();
     const [play, look] = [call(g, calls, po.kind === "good" ? memory[o]!.o : undefined), cover(g, calls, pd.kind === "good" ? memory[d]!.d : undefined)];
     if (look === "blitz") g.blitzed = true;
-    const down = new ParkDown({ off: teams[o], def: teams[d], play, look, men: rules.men, count: rules.count, los: g.yl, rng: makeRng(mixSeed(seed, `d${g.snaps}`)), heat: { o: g.heat[o], d: g.heat[d] }, ...tune });
+    const down = new ParkDown({ off: teams[o], def: teams[d], play, look, men: rules.men, count: rules.count, los: g.yl, rng: makeRng(mixSeed(seed, `d${g.snaps}`)), heat: { o: g.heat[o], d: g.heat[d] }, sits: sitsOn(g), ...tune });
     const { sim } = down;
     sim.control(sim.at("d", tune.who ?? "LB1").id);
     if (sim.heat.o >= 1 && po.fires(g.down, g.yl)) sim.igniteO();
@@ -84,7 +84,7 @@ export function playFoot(a: Kind, b: Kind, n: number, teams: readonly [Lineup, L
     const got = ["run", "pass", "sack"].includes(r.kind) ? Math.min(20, r.yards) : r.kind === "int" ? -10 : 0;
     keep(memory[o]!.o, play.id, got);
     keep(memory[d]!.d, look, got);
-    if (applyFoot(g, r)) {
+    if (applyFoot(g, r, down.threw)) {
       const lead = g.score[o] - g.score[d];
       chooseTry(g, g.score[o] + 1 >= g.rules.to || (lead !== -2 && calls.next() < 0.5) ? 1 : 2);
     }
