@@ -42,7 +42,7 @@ interface SquadSave {
 export const LEAD = { most: 0.25, part: 0.85 };
 
 /**
- * A phone's own jump shot begins on its own screen in the picture of the press (a trial, off unless `SquadCopy.early`).
+ * A phone's own jump shot begins on its own screen in the picture of the press (`SquadCopy.early`; two real phones have not judged it yet).
  * Only a jump shot from `far` feet and more: there this phone's picture knows what the game will make of the press 99
  * times in 100. Nearer the rim it can't tell a lay-up from a dunk from a jump shot (one in eight wrong), and a dunk that
  * turns into a jump shot is worse than a shot that starts late. `wait`: seconds past the usual way there and back
@@ -50,8 +50,8 @@ export const LEAD = { most: 0.25, part: 0.85 };
  *
  * His pass too: the arm and the sound begin in the picture of the press, the ball leaves his hands when the game's word
  * comes (its flight is the game's). Only while the way there and back is under `arm` seconds: on a slower line the arm
- * would be done before the ball goes. A pass the game never makes (one in two hundred) is an arm that swung with the
- * ball still in his hands, a fake.
+ * would be done before the ball goes, and not before this phone has measured that way once. A pass the game never
+ * makes (two in a hundred, counted) is an arm that swung with the ball still in his hands, a fake.
  */
 export const EARLY = { far: 12, wait: 0.2, arm: 0.25 };
 
@@ -245,6 +245,8 @@ export class SquadCopy implements LinkCopy {
   private off: [number, number] = [0, 0];
   private ball: [number, number] = [0, 0];
   private trip = 0.2;
+  /** The way there and back has been measured at least once (until then `trip` is a guess). */
+  private timed = false;
 
   constructor(
     readonly setup: ParkSetup,
@@ -323,6 +325,7 @@ export class SquadCopy implements LinkCopy {
     this.want = [dx, dy];
   }
   lag(ms: number) {
+    this.timed = true;
     this.trip = Math.max(0.05, Math.min(0.5, ms / 1000));
   }
   pressed(p: Press) {
@@ -350,7 +353,7 @@ export class SquadCopy implements LinkCopy {
   private arm(p: Press) {
     const sim = this.sim;
     const me = this.man();
-    if (this.threw || this.mine || this.trip > EARLY.arm) return;
+    if (this.threw || this.mine || !this.timed || this.trip > EARLY.arm) return;
     if (!me || sim.phase !== "live" || this.checking || me.act !== "idle" || me.shot || me.jump > 0 || me.stun > 0 || me.down) return;
     if (sim.ball.state !== "held" || sim.ball.holder !== me.i) return;
     // Who to: the man he tapped, or the one the game would pick from here.

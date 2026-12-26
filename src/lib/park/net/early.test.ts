@@ -132,6 +132,9 @@ describe("a phone's own jump shot begins on its own screen", () => {
 
   it("his pass: no arm at once on a slow line, and one the host never makes is counted as taken back", () => {
     const { copy } = pair();
+    // (Not before the way there and back has been measured.)
+    copy.pressed([IN.pass, -1, 0]);
+    expect(copy.earlyN.arms).toBe(0);
     copy.lag(EARLY.arm * 1000 + 50);
     copy.pressed([IN.pass, -1, 0]);
     expect(copy.earlyN.arms).toBe(0);
