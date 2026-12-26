@@ -21,6 +21,9 @@ export function AfterGame({ kit, sport, ask, result, out, attrName, onDone }: { 
   // "Won" is already on the scoreboard.
   const moment = result.moments.find((m) => m.text.length > 14)?.text;
   const [box, setBox] = useState(false);
+  // (After a beating a school's offer comes last and quietly: story/chapter-nba.ts and nfl/world/scenes-hs.ts have somebody speak first.)
+  const badly = result.score[1] - result.score[0] >= (ask.sport === "nba" ? 25 : 30);
+  const offer = (t: string) => /^New offers?:/.test(t);
   return (
     <Page title={result.won ? "Win" : "Loss"} onBack={onDone} foot={<button type="button" onClick={onDone} className="rx-cta">Done</button>}>
       <div className="cr-score" style={{ "--cr-a": clean(ask.us.c), "--cr-b": clean(ask.them.c) } as React.CSSProperties}>
@@ -117,9 +120,9 @@ export function AfterGame({ kit, sport, ask, result, out, attrName, onDone }: { 
         </>
       )}
       {fired.length > 0 && <p className="mt-4 text-[14px] text-muted-foreground">Badges that showed up: {fired.map(([id, n]) => `${badge(id)}${n > 1 ? ` (${n})` : ""}`).join(", ")}.</p>}
-      {out.notes.map((n) => (
-        <p key={n} className="mt-3 text-[15px] leading-snug">
-          {n}
+      {[...out.notes].sort((a, b) => Number(offer(a)) - Number(offer(b))).map((n) => (
+        <p key={n} className={badly && offer(n) ? "mt-8 border-t border-border pt-4 text-[14px] leading-snug text-muted-foreground" : "mt-3 text-[15px] leading-snug"}>
+          {badly && offer(n) ? `Meanwhile. ${n}` : n}
         </p>
       ))}
     </Page>
