@@ -40,7 +40,7 @@ interface Draft {
   origin: string;
 }
 const draftKey = (sport: CareerSport) => `bb-career-draft-${sport}`;
-function writeDraft(sport: CareerSport, d: Draft | null) {
+export function writeDraft(sport: CareerSport, d: Draft | null) {
   try {
     if (d) localStorage.setItem(draftKey(sport), JSON.stringify(d));
     else localStorage.removeItem(draftKey(sport));
@@ -124,7 +124,7 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
       const save = newCareer(kit, sport, slot, { first: who.first.trim(), last: who.last.trim(), num: who.num, town: who.town.trim(), origin, build: made, look, gear }, startYear(sport, nextDraft(sport, new Date())), newSeed(Math.random()), Date.now());
       // The moves he picked are his from the day his ratings of the day open them; until then he does the plain one.
       const anims = Object.fromEntries(moveSlots(t, kit.engine, made).map((s) => [s.slot, moves[s.slot] ?? s.moves[0]!.a.id]));
-      writeDraft(sport, null);
+      // (What he was so far is let go by whoever keeps him, once he is kept: tab.tsx.)
       onDone({ ...save, player: { ...save.player, anims } });
     } catch (e) {
       setErr(e instanceof Error ? e.message : "That didn't work. Try again.");
