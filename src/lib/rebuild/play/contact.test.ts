@@ -76,7 +76,8 @@ describe("a jump", () => {
       if (!s.end || s.end === end) return;
       end = s.end;
       const c = s.me.contact;
-      if (s.end.kind === "caught" && c?.stance === "jump") high.push(c.at3.high), ahead.push(c.at3.ahead);
+      // (The balls that are thrown for a jump: one over his shoulder comes at his head, and there he takes it.)
+      if (s.end.kind === "caught" && c?.stance === "jump" && ["deep", "fade", "short"].includes(s.kind)) high.push(c.at3.high), ahead.push(c.at3.ahead);
     });
     const at = (a: number[], p: number) => [...a].sort((x, y) => x - y)[Math.floor(p * a.length)]!;
     expect(high.length).toBeGreaterThan(20);
