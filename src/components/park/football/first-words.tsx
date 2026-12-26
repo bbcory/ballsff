@@ -11,7 +11,7 @@ import type { CoverWord } from "@/lib/park/football/one/first-cover";
 /** Every word there is, on either side of the ball. */
 export type Word = FirstWord | CoverWord;
 
-const TEXT: Record<Word, string> = { run: "Run here", jump: "Jump now", take: "Caught! Run", stay: "Stay with him", back: "Run it in", stop: "Get him" };
+const TEXT: Record<Word, string> = { run: "Run here", jump: "Jump now", take: "Caught! Run", stay: "Stay with him", back: "Caught! Run", stop: "Get him" };
 const AT: Record<Word, string> = { stay: "bottom-[152px] left-6", back: "bottom-[152px] left-6", stop: "bottom-[152px] left-6", run: "left-0 top-0", jump: "bottom-[152px] right-6", take: "bottom-[152px] left-6" };
 /** Room for it at the edges of the picture (pixels): beside it, over it, under it. */
 const EDGE = { side: 84, top: 170, foot: 24 };
