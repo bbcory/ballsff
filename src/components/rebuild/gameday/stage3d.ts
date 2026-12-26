@@ -1810,6 +1810,15 @@ export class Rig {
     if (tb || ath.tip[0] || ath.tip[1]) for (const [i, x] of [lean, round].entries()) ath.tip[i] = Math.abs(ath.tip[i]! - x) < 0.002 ? x : ath.tip[i]! + (x - ath.tip[i]!) * soon;
     ath.finish(d, o.dt, this.freshBody);
     if (this.up > 0) (ath.lift = soles), (ath.grounded = false);
+    // (Free football. What the rules lift him by and what the drawing rises by come together: no body goes up or down faster than this.)
+    if (this.airy) {
+      const hip = ath.bones[0]!, y = hip.position.y, most = 9.4 * Math.max(o.dt, 1 / 120);
+      if (this.hipWas !== null && !this.freshBody && Math.abs(y - this.hipWas) > most) {
+        hip.position.y = this.hipWas + Math.sign(y - this.hipWas) * most;
+        ath.root.updateMatrixWorld(true);
+      }
+      this.hipWas = hip.position.y;
+    } else this.hipWas = null;
     const wasFresh = this.freshBody;
     this.freshBody = false;
     // The ball, and his hands on it. Tucked: along the inside of his forearm, against his ribs. Passing: between his
@@ -1818,10 +1827,10 @@ export class Rig {
     ath.bones[0]!.getWorldPosition(_b1);
     [this.shadow.position.x, this.shadow.position.z] = [_b1.x + 0.12, _b1.z + 0.1];
     const R = BALL_R;
-    // (Free football: the drawing's arms at the speed of arms first, then his hands to the ball over them; everything below, the ball too, goes by where they are then.)
+    // (Free football: his hands to the ball, and all of it at the speed of arms; everything below, the ball too, goes by where they are then.)
     if (this.airy) {
-      ath.steady(o.dt, own ? 12 : 9, [wasFresh, wasFresh]);
       if (tb || this.arms[0].k || this.arms[1].k) this.goForIt(tb, R, o.dt);
+      ath.steady(o.dt, this.arms[0].k || this.arms[1].k ? 15 : own ? 12 : 9, [wasFresh, wasFresh]);
     }
     const tk = this.taking;
     const lone = tk && own?.flip ? 0 : 1;
@@ -1917,6 +1926,7 @@ export class Rig {
   up = 0;
   /** He is in a down of free football. */
   airy = false;
+  private hipWas: number | null = null;
   toBall: ToBall | null = null;
   /** His shoulders (left, right) and chest as they were drawn last (scene). */
   joints(): { shoulders: [[number, number, number], [number, number, number]]; chest: [number, number, number] } {
@@ -2160,6 +2170,8 @@ class Sparks {
 
 // ---------------------------------------------------------------- the stage
 
+/** What free football is played with. */
+const AIR_PACKS = AIRPACKS as const;
 export class Stage {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -2823,6 +2835,8 @@ export class Stage {
     const w = sim.free!, m = w.men.find((x) => x.id === e.id);
     // (Down after a bump: up again so that he is on his feet when the game lets him run.)
     if (m && /^ad(Side|Back)$/.test(r.doing) && m.down < 0.45 && r.through > 0.4) r.rise(true, e, 1.6);
+    // (These first, before all the other packs: his very first ball is caught with them. Asked again only if it could not be had.)
+    for (const p of AIR_PACKS) void want(p);
     if (!m || !has("auUp", "nfl")) return;
     let man = this.airMen.get(e.id);
     if (!man) this.airMen.set(e.id, (man = new AirMan(e.id, strHash(e.id) % 4)));
