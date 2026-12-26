@@ -17,7 +17,8 @@ export function setGameSound(enabled: boolean) {
   if (!enabled) crowdBed(false);
 }
 /** The arcade look's sounds (audio/) play on this same engine, and only while it runs. */
-giveEngine(() => (on ? (keeper?.get() ?? null) : null));
+// (Asked for from a game's first frame on: from then any tap counts, wherever on the screen it lands.)
+giveEngine(() => (on && typeof window !== "undefined" ? kept().get() : null));
 
 /** Arcade: its own engine, looked after (audio/keeper.ts), so a call or another app never leaves a game silent for good. */
 let keeper: Keeper | null = null;

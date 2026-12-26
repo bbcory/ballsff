@@ -52,6 +52,8 @@ const GAP = {
   crowd: 0,
   small: 0.4,
   fence: 0.9,
+  // (The two lines meeting: apart from "hit", or it would swallow what happens to him a moment later.)
+  lines: 1,
 } as const;
 type Family = keyof typeof GAP;
 const FAMILY: Record<SoundId, Family> = {
@@ -79,7 +81,7 @@ const FAMILY: Record<SoundId, Family> = {
   padsSoft: "hit",
   pads: "hit",
   padsHard: "hit",
-  line: "hit",
+  line: "lines",
   kick: "hit",
   fallWood: "down",
   fallStone: "down",

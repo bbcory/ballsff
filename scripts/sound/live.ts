@@ -76,7 +76,7 @@ async function run(name: string, query: string, play: string, secs: number) {
   void ask(play);
   for (let i = 0; i < secs * 2; i++) {
     await Bun.sleep(500);
-    if (await ask("window.__wantTap === true && !(window.__wantTap = false)")) for (const type of ["touchStart", "touchEnd"]) await call("Input.dispatchTouchEvent", { type, touchPoints: type === "touchStart" ? [{ x: 420, y: 150 }] : [] });
+    if (await ask("window.__wantTap === true && !(window.__wantTap = false)")) for (const type of ["touchStart", "touchEnd"]) await call("Input.dispatchTouchEvent", { type, touchPoints: type === "touchStart" ? [{ x: 420, y: 90 }] : [] });
   }
   const said = await ask(`(() => { const S = __snd; const f = S.frames.slice(-900).sort((a, b) => a - b); const T = S.tape; const n = T.reduce((a, t) => a + t.length, 0);
     let top = 0, sum = 0, clip = 0; for (const t of T) for (const v of t) { const a = Math.abs(v); if (a > top) top = a; if (a >= 0.999) clip++; sum += v * v; }
@@ -105,7 +105,8 @@ const DUEL = `(async () => { const M = window.__more = { said: [], heard: [] }; 
     for (let i = f.n ?? 0; i < x.events.length; i++) {} };
   let had = 0; const P = Array.prototype.push;
   const each = (x) => { mark(x); if (!x.__tap) { x.__tap = 1; const e = x.events; e.push = function (...a) { for (const w of a) if (/^(oo:|catch$|snap|inc|pass|td)/.test(w)) M.said.push([+(performance.now() / 1000).toFixed(2), w]); return P.apply(this, a); }; } };
-  const t = setInterval(() => { for (; had < __heard.length; had++) { const c = __heard[had]; M.heard.push([+c.at.toFixed(2), c.id, +c.vol.toFixed(2)]); } }, 50);
+  const t = setInterval(() => { for (; had < __heard.length; had++) { const c = __heard[had]; M.heard.push([+c.at.toFixed(2), c.id, +c.vol.toFixed(2), __snd.c ? __snd.c.state : "none"]); } }, 50);
+  setTimeout(() => (window.__wantTap = true), 4000);
   await window.__go(() => false, 6, "", each); clearInterval(t); })()`;
 if (only.includes("duel")) both.push(run(`${tag}-duel`, "go=career&pos=WR", DUEL, 50));
 // The engine taken away in a real browser, twice: put to sleep behind the game's back, then closed. Is it heard again?

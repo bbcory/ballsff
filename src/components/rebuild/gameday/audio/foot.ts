@@ -56,8 +56,8 @@ export class FootEar extends Ear {
     const ball = this.see(s.ball.x, s.ball.y);
     if (word === "oo")
       return this.duel(a ?? "", b ?? "", Number(e.split(":").at(-1)) || 0, this.at(him) ?? ball);
-    // (Held up at the line: his own only, the others' are too far off to see.)
-    if (word === "jam") return void (a === me && this.say("padsSoft", 0.24, this.at(him) ?? ball));
+    // (Held up at the line: his own only, the others' are too far off to see. In the duel it has its own word.)
+    if (word === "jam") return void (a === me && !s.oo && this.say("padsSoft", 0.24, this.at(him) ?? ball));
     if (word === "snap") {
       this.say("leather", 0.16, ball);
       this.say("line", 0.26, ball, 0.2);
@@ -67,8 +67,9 @@ export class FootEar extends Ear {
     // His own feet: a cut you can see him make.
     else if (["juke", "spin", "ankles", "cut", "dodge", "drive"].includes(word))
       this.say(this.stone ? "shoe" : "scuff", 0.12, this.at(him) ?? ball);
-    else if (word === "stiff" || word === "wrap" || word === "shed" || word === "fit")
-      this.say("padsSoft", 0.2, this.at(him) ?? ball);
+    else if (word === "stiff" || word === "wrap") this.say("padsSoft", 0.2, ball);
+    // (A rusher getting free is the person only when they are on defense: else it is somebody in the line.)
+    else if (word === "fit" || (word === "shed" && onD)) this.say("padsSoft", 0.2, this.at(him) ?? ball);
     else if (word === "dive" || word === "lunge") this.ground(this.at(him) ?? ball, 0.24, 0.42);
     else if (word === "strip" || word === "swat") this.say("hands", 0.1, this.at(him) ?? ball);
     else if (word === "ko") {

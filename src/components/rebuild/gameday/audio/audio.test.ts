@@ -324,4 +324,13 @@ describe("football", () => {
     expect(at("lot", "run", { note: "" })).not.toContain("chainFence");
     expect(at("lot", "run", { note: "" })).not.toContain("whistle");
   });
+  it("held up just after the lines have met is still heard, and a rusher's move is not the receiver's", () => {
+    const ear = new FootEar("stadium", dice(2));
+    ear.event("snap", down({}), false, "rb");
+    ear.now = 0.32;
+    ear.event("oo:line:jammed:1:0", down({}), false, "rb");
+    expect(ids(ear.take())).toEqual(["leather", "line", "padsSoft"]);
+    expect(hear("shed", down({}))).toEqual([]);
+    expect(ids(hear("shed", down({}), true))).toEqual(["padsSoft"]);
+  });
 });
