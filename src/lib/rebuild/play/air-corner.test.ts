@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ball, THUMBS } from "../../../../scripts/air/goals";
+import { run } from "../../../../scripts/air/on";
+import { THROWS } from "./air-practice";
 
 /** How many of 150 a good thumb catches, and where the corner is as the ball leaves the hand. */
 const with_ = (level: number, thumb = THUMBS.good) => {
@@ -28,5 +30,26 @@ describe("the computer's corner", () => {
   });
   it("a perfect press is worth it against the best one too", () => {
     expect(with_(0.9, THUMBS.perfect).got).toBeGreaterThan(best.got + 20);
+  });
+});
+
+describe("the corner in a run of balls", () => {
+  it("is at his man and goes up with him most of the time, and never slaps the same ball twice", () => {
+    let balls = 0, fights = 0, behind = 0, n0 = 0;
+    let first = true, near = 9, up = false, ended: unknown = null, swats = 0, most = 0;
+    run(60, 2, 0, THUMBS.good, 0.5, undefined, (s) => {
+      const c = s.cb!, m = s.me;
+      if (s.flying && first) (first = false), (swats = 0), (behind += (c.y - m.y) * s.way < 0 ? 1 : 0);
+      if (s.flying && !s.free.ball!.loose) (near = Math.hypot(c.x - m.x, c.y - m.y)), (up = c.up > 0.05);
+      for (const e of s.free.events.slice(n0)) if (/:swat$/.test(e)) most = Math.max(most, ++swats);
+      n0 = s.free.events.length;
+      if (s.end && s.end !== ended) {
+        [ended, first] = [s.end, true];
+        if (!THROWS[s.kind].past) balls++, (fights += near < 1.5 && up ? 1 : 0);
+      }
+    });
+    expect(fights / balls).toBeGreaterThan(0.7);
+    expect(behind).toBeLessThan(6);
+    expect(most).toBe(1);
   });
 });

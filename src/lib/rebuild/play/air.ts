@@ -597,6 +597,7 @@ function away(w: Air, m: Man) {
   [b.vx, b.vy, b.vz] = [dx * 5 - b.vx * 0.15, dy * 5 - b.vy * 0.15, 1.2];
   b.loose = true;
   b.pull = PULL;
-  [m.spent, m.near, m.told] = [0.4, 9, true];
+  // (Done with it: he doesn't slap the same ball again and again.)
+  [m.spent, m.near, m.told] = [2.5, 9, true];
   w.events.push(`hands:${m.id}:swat`);
 }
