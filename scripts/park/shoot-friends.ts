@@ -482,6 +482,71 @@ async function wayIn() {
   console.log("the field's end:", await js("says(1)"));
 }
 
+// The hop: the real Play Now screen opened from a basketball invitation's link, through Park into the room; and once
+// with the arcade switch off, for the line that says it isn't open.
+async function hop() {
+  await call("Emulation.setDeviceMetricsOverride", {
+    width: 830,
+    height: 880,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await call("Page.navigate", {
+    url: `http://127.0.0.1:${port}/friends.html?phones=2&ms=${MS}&lost=${LOST}`,
+  });
+  await Bun.sleep(1500);
+  await js(HELP);
+  if (
+    !(await until(
+      "the first screen",
+      "window.F && F(0) && [...F(0).querySelectorAll('button')].some((b) => b.textContent.includes('Make a game'))",
+      90,
+    ))
+  )
+    return;
+  await js("tap(0, 'Make a game')");
+  await until("the code", "!!F(0).querySelector('[aria-label^=\"Code\"]')", 10);
+  const code = String(await js("F(0).querySelector('[aria-label^=\"Code\"]').textContent.trim()"));
+  const open = (arcade: number) =>
+    js(
+      `(() => { document.querySelectorAll('iframe')[1].src = '/hop.html?arcade=${arcade}&at=gameday&sport=nba&park=${code}'; return true; })()`,
+    );
+  await open(1);
+  const t = Date.now();
+  const inRoom = await until(
+    "the friend in the room",
+    "says(0).includes('Player') && (F(1).body.innerText || '').includes('" +
+      code.split("").join(" ") +
+      "')",
+    40,
+  );
+  console.log(
+    inRoom
+      ? `HOP: in the room ${((Date.now() - t) / 1000).toFixed(1)} s after opening the link, no tap`
+      : "HOP: NOT in the room",
+  );
+  await Bun.sleep(1500);
+  await shot("hop-1-room");
+  console.log("HOP maker:", await js("says(0)"));
+  console.log("HOP friend:", await js("says(1)"));
+  console.log(
+    "HOP address afterwards:",
+    await js("document.querySelectorAll('iframe')[1].contentWindow.location.search"),
+  );
+  await open(0);
+  await until("the line", "F(1) && says(1).includes('open for you')", 30);
+  await Bun.sleep(800);
+  await shot("hop-2-not-open");
+  console.log(
+    "HOP off:",
+    await js("(F(1).body.innerText || '').replace(/\\s+/g, ' ').slice(0, 600)"),
+  );
+  console.log(
+    "HOP off address:",
+    await js("document.querySelectorAll('iframe')[1].contentWindow.location.search"),
+  );
+}
+
 // A phone's app put away (true) and opened again (false), as the page hears it.
 const away = (k: number, on: boolean) =>
   js(
@@ -717,6 +782,7 @@ else if (WHICH === "footback")
   );
 else if (WHICH === "nocard") await noCard();
 else if (WHICH === "way") await wayIn();
+else if (WHICH === "hop") await hop();
 else if (WHICH === "unseen") {
   // Everything in one turn: football, then the page that says it can't, then basketball.
   await comeBack(

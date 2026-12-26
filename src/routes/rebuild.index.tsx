@@ -1,3 +1,4 @@
+import { invited, INVITE_SHUT_OUT } from "@/lib/park/net/invite";
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { APP_NAME } from "@/lib/app-config";
@@ -53,7 +54,9 @@ export const Route = createFileRoute("/rebuild/")({
 function RebuildApp() {
   const search = Route.useSearch();
   const navigate = useNavigate();
-  const { allowed } = useRebuildAccess();
+  const { allowed, loading } = useRebuildAccess();
+  const [came, setCame] = useState(false);
+  useEffect(() => setCame(!!invited()), []);
   const [app, setApp] = useApp();
   const [replay, setReplay] = useState(false);
   // Storage is only readable once we're on the phone; until then nothing pops up.
@@ -70,8 +73,8 @@ function RebuildApp() {
     void navigate({ to: "/rebuild", search: { ...(to.at === "home" ? {} : to.at === "ranked" ? { at: "gameday" as const, rank: true } : { at: to.at }), ...(to.sport ? { sport: to.sport } : {}), ...(to.begin ? { begin: true } : {}) }, replace: same && !to.begin });
     if (!same) window.scrollTo({ top: 0 });
   };
-  // Loading, or not open to them yet.
-  if (!allowed) return <RebuildShell title="Gameday">{null}</RebuildShell>;
+  // Loading, or not open to them yet. (Park online's: somebody who came by a friend's invitation reads why, instead of an empty page.)
+  if (!allowed) return <RebuildShell title="Gameday">{came && !loading ? <p role="status" className="px-5 py-10 text-center text-sm text-muted-foreground">{INVITE_SHUT_OUT}</p> : null}</RebuildShell>;
   // Someone who came for a game isn't walked through running a franchise.
   const welcome = here && at !== "gameday" && at !== "career" && (replay || !app.seen);
   return (
