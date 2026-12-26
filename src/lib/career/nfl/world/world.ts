@@ -18,7 +18,7 @@ import { COLLEGE_SCENES } from "./scenes-college";
 import { HS_SCENES } from "./scenes-hs";
 import { PRO_SCENES } from "./scenes-pro";
 import { dropGuy, guysAfterDraft, guysAfterGame, guysCollegeSeason, guysEnterClass, guysOnTransfer, guysToCollege, guysView, pitchAct, pitchTodo, seatGuys, starGuy } from "./guys";
-import { HS_GAMES, ORIGINS, createHs, doVisit, hsCast, hsTodos, originOf, refreshInterest, starsAfter, starsShown } from "./hs";
+import { HS_GAMES, ORIGINS, createHs, doVisit, hsCast, hsTodos, originOf, campSeen, refreshInterest, starsAfter, starsShown } from "./hs";
 import { confTable, top25 } from "./league";
 import { mock, newPre, preAct, preTodos, showcaseGame } from "./predraft";
 import { endSeason, faOffers, finishOffseason, firstDraft, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, signMe, stepWeek, syncMe, tradeMe, trimLeague } from "./pro";
@@ -107,7 +107,7 @@ export function nowOf(w: NflWorld, p: CareerPlayer): Now {
 
 // ---------------------------------------------------------------- act
 
-export function actOn(w0: NflWorld, p: CareerPlayer, todo: string, input?: { option?: string; score?: number }): Step<NflWorld> {
+export function actOn(w0: NflWorld, p: CareerPlayer, todo: string, input?: { option?: string; score?: number; show?: boolean }): Step<NflWorld> {
   const w = copy(w0);
   w.n++;
   const facts: Fact[] = [];
@@ -143,7 +143,8 @@ export function actOn(w0: NflWorld, p: CareerPlayer, todo: string, input?: { opt
       notes.push(r.note);
       if (level === "hs" && w.hs) {
         w.hs.run.chose.push(Number(weekly[2]));
-        if (def.id === "camp") refreshInterest(w, w.hs, p, facts, Object.fromEntries(w.hs.offers.slice(0, 0).map((x) => [x, 0])));
+        if (def.id === "camp" && input?.show) notes[notes.length - 1] = campSeen(w, w.hs, p, facts) ?? r.note;
+        else if (def.id === "camp") refreshInterest(w, w.hs, p, facts, Object.fromEntries(w.hs.offers.slice(0, 0).map((x) => [x, 0])));
       } else if (level === "college" && w.col) w.col.run.chose.push(Number(weekly[2]));
       else if (level === "pro" && w.pro) {
         w.pro.chose.push(weekly[2] as string);
@@ -152,6 +153,9 @@ export function actOn(w0: NflWorld, p: CareerPlayer, todo: string, input?: { opt
           if (me) me.tr = clamp((me.tr ?? 60) + (def.hc ?? 0) * 2, 0, 100);
         }
       }
+      // (What a coach thinks of him is written on his people after a game; said now, it has to be true now.)
+      if (input?.show && level === "hs" && w.hs) hsCast(w, w.hs);
+      else if (input?.show && level === "college" && w.col) collegeCast(w);
     }
     return step(w, facts, notes, player);
   }

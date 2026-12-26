@@ -107,7 +107,11 @@ export function fill(text: string, s: StorySave, now: StoryNow): string | null {
   let ok = true;
   const out = text.replace(/\{([^}]+)\}/g, (_, k: string) => {
     let v: string | number | undefined;
-    if (k.startsWith("v:")) v = latest(s.facts as Filed[], k.slice(2))?.v;
+    // (Football files a school by its letters: he texts about Fresno State, not "FRES".)
+    if (k === "v:offer" || k === "v:commit") {
+      const f = latest(s.facts as Filed[], k.slice(2));
+      v = /^(?:Signed with )?(.+?)(?: offered.*)?$/.exec(f?.t ?? "")?.[1] ?? f?.v;
+    } else if (k.startsWith("v:")) v = latest(s.facts as Filed[], k.slice(2))?.v;
     else if (k.startsWith("t:")) v = latest(s.facts as Filed[], k.slice(2))?.t;
     else if (k.startsWith("s:")) v = k === "s:grade" ? now.last?.grade : now.last?.stats[k.slice(2)];
     else if (k === "first") v = p.first;
