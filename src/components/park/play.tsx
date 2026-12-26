@@ -15,27 +15,36 @@ import {
 } from "react";
 import { Check } from "lucide-react";
 import { Sheet } from "@/components/gameday/parts";
-import { useGameClothes, useParkClothes } from "@/components/park/clothes/in-game";
+import { useDressed, useParkClothes } from "@/components/park/clothes/in-game";
+import { SQUAD_NOW } from "@/components/park/clothes/park-outfits";
+import { TEAM_OUTFITS } from "@/components/park/clothes/team-outfits";
 import { isPaused, usePause } from "@/components/rebuild/gameday/sideways";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
 import { setParkCourt, type ParkCourt } from "@/lib/park/court";
 import { ParkGame, type ParkSave } from "@/lib/park/game/game";
-import { PARK_TEAMS, parkTeam, testSquad } from "@/lib/park/game/teams";
+import { gymSides, parkPicks, parkSquadFor, type ParkPick } from "@/lib/park/game/squad";
+import { PARK_TEAMS, parkTeam } from "@/lib/park/game/teams";
+import type { CareerPlayer } from "@/lib/career/contract";
+import { loadCareer } from "@/lib/career/store";
 import {
   beaten,
+  beatenTeams,
   countGame,
   cutOff,
   dropCutOff,
+  GYM,
   keepCutOff,
   keepLast,
+  keepYou,
   lastTeam,
   phone,
   recordOf,
+  whoIsYou,
   winByTwo,
   type ParkRecord,
 } from "@/lib/park/kept";
-import { CALLS } from "@/lib/rebuild/nba/play/sim";
+import { CALLS, type PPlayer } from "@/lib/rebuild/nba/play/sim";
 
 // With friends (up to three phones in one game). Loaded only when somebody asks for it.
 const Friends = lazy(async () => {
@@ -58,6 +67,9 @@ const Friends = lazy(async () => {
   };
 });
 
+/** His career player, drawn. (Brings the 3D with it, so only where there is one.) */
+const Face = lazy(() => import("@/components/career/figure").then((m) => ({ default: m.Figure })));
+
 const STEP = 1 / 60;
 const US: CourtKit = {
   c: "#1d4ed8",
@@ -66,6 +78,14 @@ const US: CourtKit = {
   city: "Home court",
   name: "Your squad",
 };
+const GYM_KIT: CourtKit = {
+  c: "#b45309",
+  c2: "#fff7ed",
+  ab: "GYM",
+  city: "The Old Gym",
+  name: "The Old Gym",
+};
+const nameOf = (foe: string) => (foe === GYM ? GYM_KIT.name : parkTeam(foe).name);
 /** The last basket has this long to itself before the end is said. */
 const LAST_LOOK = 2000;
 /** The court's own thumb buttons and the name over his head (which stays where the game left him), gone once it is over. */
@@ -77,10 +97,10 @@ const RULES =
 const newSeed = () => Math.floor(Math.random() * 1e6);
 
 type Place = ParkCourt["id"];
+/** Three on three. (The Old Gym is five on five, and its own way to play.) */
 const COURTS: { id: Place; name: string; line: string }[] = [
   { id: "cage", name: "The Cage", line: "Street, at night" },
   { id: "shore", name: "The Shore", line: "By the water" },
-  { id: "gym", name: "The Old Gym", line: "Wood and brick" },
 ];
 const COURT_KEY = "bb-park-court";
 const lastCourt = (): Place => {
@@ -105,21 +125,61 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
     }
   };
   const [friends, setFriends] = useState(false);
+  // Who he is: one of his own career players on this phone, or the stand-in.
+  const [picks, setPicks] = useState<ParkPick[]>([]);
+  const [said, setSaid] = useState(() => whoIsYou(phone()));
+  useEffect(() => {
+    let gone = false;
+    parkPicks().then(
+      (l) => !gone && setPicks(l),
+      () => undefined,
+    );
+    return () => void (gone = true);
+  }, []);
+  // (Until he says otherwise he is the first of his own players. One he has deleted since is nobody.)
+  const you =
+    said === null ? null : (picks.find((p) => p.slot === said)?.slot ?? picks[0]?.slot ?? null);
+  /** The men he plays with today, him first: read as a game opens. */
+  const [men, setMen] = useState<PPlayer[] | null>(null);
+  const [as, setAs] = useState<number | null>(null);
+  const opens = useRef(false);
   /** A game the phone cut off, being carried on. */
   const [on, setOn] = useState<(ParkSave & { seed: number }) | null>(null);
   const done = useCallback(() => (setOn(null), setFoe("")), []);
+  const enter = (id: string, slot: number | null, from: typeof on) => {
+    if (opens.current) return;
+    opens.current = true;
+    void parkSquadFor(slot)
+      .catch(() => parkSquadFor(null))
+      .then((squad) => {
+        opens.current = false;
+        setMen(squad);
+        setAs(slot);
+        setOn(from);
+        setFoe(id);
+      });
+  };
   // (Read again every time he comes back from a game.)
   const record = useMemo<ParkRecord>(() => (foe ? {} : recordOf(phone())), [foe]);
   const cut = useMemo(() => (foe ? null : cutOff(phone())), [foe]);
   const last = useMemo(() => (foe ? "" : lastTeam(phone())), [foe]);
-  const next = parkTeam(last);
   /** A new game: whatever was cut off is over with. */
   const play = (id: string) => {
     dropCutOff(phone());
     keepLast(phone(), id);
-    setFoe(id);
+    enter(id, you, null);
   };
-  if (foe) return <Game foe={foe} court={court} from={on} onDone={done} />;
+  if (foe && men)
+    return (
+      <Game
+        foe={foe}
+        court={foe === GYM ? "gym" : court}
+        men={men}
+        you={as}
+        from={on}
+        onDone={done}
+      />
+    );
   if (friends)
     return (
       <Suspense fallback={null}>
@@ -127,7 +187,7 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
       </Suspense>
     );
   return (
-    <Sheet title="Park: 3 on 3" onClose={onClose}>
+    <Sheet title="Park" onClose={onClose}>
       {cut && (
         <div className="rounded-2xl border border-border bg-surface p-4">
           <p className="text-[15px] font-bold leading-snug">
@@ -137,8 +197,7 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
             type="button"
             onClick={() => {
               setCourt(cut.court);
-              setOn({ ...cut.save, seed: cut.seed });
-              setFoe(cut.foe);
+              enter(cut.foe, cut.you ?? null, { ...cut.save, seed: cut.seed });
             }}
             className="rx-cta mt-3"
           >
@@ -149,24 +208,50 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
           </p>
         </div>
       )}
-      {/* Who he is and his closet go here, in one small row. */}
+      <You
+        picks={picks}
+        you={you}
+        onPick={(slot) => {
+          keepYou(phone(), slot);
+          setSaid(slot);
+        }}
+      />
       {/* (A game to go on with is against the team he played last: once is enough.) */}
       {!cut && (
         <div className="mt-4 rounded-2xl border border-border bg-surface p-4">
           <p className="text-[13px] leading-none text-muted-foreground">
             {last ? "Last time you played" : "Start with"}
           </p>
-          <p className="mt-2 font-display text-3xl leading-none">{next.name}</p>
+          <p className="mt-2 font-display text-3xl leading-none">
+            {nameOf(last || PARK_TEAMS[0]!.id)}
+          </p>
           {!last && <p className="mt-2 text-[14px] leading-snug">{RULES}</p>}
-          <button type="button" onClick={() => play(next.id)} className="rx-cta mt-3">
-            {last ? "Play them again" : "Play"}
+          <button
+            type="button"
+            onClick={() => play(last || PARK_TEAMS[0]!.id)}
+            className="rx-cta mt-3"
+          >
+            {last === GYM ? "Play there again" : last ? "Play them again" : "Play"}
           </button>
         </div>
       )}
       <button type="button" onClick={() => setFriends(true)} className="rx-alt mt-3">
         With friends
       </button>
-      <div className="mt-4 grid grid-cols-3 gap-2" role="group" aria-label="Court">
+      <div className="mt-6 rounded-2xl border border-border bg-surface p-4">
+        <h3 className="font-display text-2xl leading-none">The Old Gym: five on five</h3>
+        {!!record[GYM]?.[0] && <Won n={record[GYM][0]} text={wonThere} />}
+        <p className="mt-2 text-[14px] leading-snug">
+          Walk in and get put on a team.{" "}
+          {beatenTeams(record).length > 1 && "Two of them are men you've beaten. "}
+          The whole floor, first to 21, and it never stops.
+        </p>
+        <button type="button" onClick={() => play(GYM)} className="rx-alt mt-3">
+          Play five on five
+        </button>
+      </div>
+      <h3 className="mt-6 font-display text-2xl leading-none">Three on three</h3>
+      <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label="Court">
         {COURTS.map((c) => (
           <button
             key={c.id}
@@ -182,7 +267,6 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
           </button>
         ))}
       </div>
-      <p className="mt-4 text-[13px] font-bold tracking-wide text-muted-foreground">ALL TEAMS</p>
       <div className="mt-2 grid gap-3">
         {PARK_TEAMS.map((t) => (
           <button
@@ -199,12 +283,7 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
               />
               {t.level}. {t.name}
             </span>
-            {!!record[t.id]?.[0] && (
-              <span className="mt-2 flex items-center gap-1.5 text-[14px] font-bold leading-none text-success">
-                <Check className="h-4 w-4" aria-hidden />
-                {beaten(record[t.id]![0])}
-              </span>
-            )}
+            {!!record[t.id]?.[0] && <Won n={record[t.id]![0]} text={beaten} />}
             <span className="mt-2 block text-[14px] leading-snug">{t.strength}</span>
             <span className="mt-1 block text-[14px] leading-snug text-muted-foreground">
               Beat them: {t.weakness}
@@ -217,8 +296,113 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** The Cage, as this team's own. */
+const wonThere = (n: number) =>
+  n === 1 ? "Won here once" : n === 2 ? "Won here twice" : `Won here ${n} times`;
+function Won({ n, text }: { n: number; text: (n: number) => string }) {
+  return (
+    <span className="mt-2 flex items-center gap-1.5 text-[14px] font-bold leading-none text-success">
+      <Check className="h-4 w-4" aria-hidden />
+      {text(n)}
+    </span>
+  );
+}
+
+/** One small row: his face, his name, and who else he could be. (His closet's button goes at the end of it.) */
+function You({
+  picks,
+  you,
+  onPick,
+}: {
+  picks: ParkPick[];
+  you: number | null;
+  onPick: (slot: number | null) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [man, setMan] = useState<CareerPlayer | null>(null);
+  const me = picks.find((p) => p.slot === you);
+  useEffect(() => {
+    let gone = false;
+    setMan(null);
+    if (you !== null)
+      loadCareer("nba", you).then(
+        (s) => !gone && setMan(s?.player ?? null),
+        () => undefined,
+      );
+    return () => void (gone = true);
+  }, [you]);
+  const all = [...picks.map((p) => p.slot), null];
+  return (
+    <div className="mt-4 rounded-2xl border border-border bg-surface p-3">
+      <div className="flex items-center gap-3">
+        <span className="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-background font-display text-2xl">
+          {man ? (
+            <Suspense fallback={man.num}>
+              <Face
+                player={man}
+                colors={{ c: US.c, c2: US.c2, word: "" }}
+                shot="face"
+                className="h-14 w-14"
+              />
+            </Suspense>
+          ) : (
+            (me?.num ?? "1")
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-display text-2xl leading-none">
+            {me?.name ?? "You"}
+          </span>
+          <span className="mt-1 block text-[13px] leading-snug text-muted-foreground">
+            {me
+              ? `Your career player, ${me.pos}`
+              : picks.length
+                ? "A player to try it with"
+                : "Make a player in Career and play as him here"}
+          </span>
+        </span>
+        {picks.length > 0 && (
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+            className="min-h-11 shrink-0 rounded-xl border border-border px-3 text-[14px] font-bold"
+          >
+            Change
+          </button>
+        )}
+      </div>
+      {open && (
+        <div className="mt-3 grid gap-2" role="radiogroup" aria-label="Who you are">
+          {all.map((slot) => {
+            const p = picks.find((x) => x.slot === slot);
+            return (
+              <button
+                key={slot ?? "me"}
+                type="button"
+                role="radio"
+                aria-checked={slot === you}
+                onClick={() => {
+                  onPick(slot);
+                  setOpen(false);
+                }}
+                className={`flex min-h-12 items-center justify-between gap-3 rounded-xl border px-3 text-left ${slot === you ? "border-primary bg-primary/15" : "border-border bg-background"}`}
+              >
+                <span className="min-w-0 truncate text-[15px] font-bold">{p?.name ?? "You"}</span>
+                <span className="shrink-0 text-[13px] text-muted-foreground">
+                  {p ? `${p.pos}, ${p.team}` : "A player to try it with"}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The court, as this team's own. (The gym is nobody's.) */
 function theirCourt(foe: string, court: Place) {
+  if (foe === GYM) return setParkCourt("gym");
   const t = parkTeam(foe);
   setParkCourt(court, false, { name: t.name, ab: t.ab, c: t.c, c2: t.c2 });
 }
@@ -226,16 +410,35 @@ function theirCourt(foe: string, court: Place) {
 function Game({
   foe,
   court,
+  men,
+  you,
   from,
   onDone,
 }: {
+  /** One of the eight teams, or GYM: five on five. */
   foe: string;
   court: Place;
+  /** His squad, him first. */
+  men: PPlayer[];
+  /** Which of his career players he is (null = the stand-in). */
+  you: number | null;
   /** Carried on from here (null = a new game). */
   from: (ParkSave & { seed: number }) | null;
   onDone: () => void;
 }) {
-  useGameClothes(foe);
+  const me = men[0]!;
+  // Street clothes for three on three. Ten men on one floor stay in uniform: nobody could tell the sides apart.
+  useDressed(() =>
+    foe === GYM
+      ? {}
+      : {
+          ...SQUAD_NOW,
+          [me.id]: SQUAD_NOW["you"],
+          ...Object.fromEntries(
+            parkTeam(foe).players.map((p, i) => [p.id, TEAM_OUTFITS[foe]?.[i]]),
+          ),
+        },
+  );
   // The court is asked for as the game opens, so it has to be named before anything below is drawn.
   // (It is the other team's court: the place wears their name and colors.)
   const [{ seed, start }, setRun] = useState(() => {
@@ -257,12 +460,21 @@ function Game({
     theirCourt(foe, court);
     return () => setParkCourt(null);
   }, [foe, court]);
+  /** So that a dropped app costs one play at the most. (Five on five can't be carried on: not kept.) */
+  const keep = useCallback(
+    (g: ParkGame) => foe !== GYM && keepCutOff(phone(), { foe, court, seed, save: g.save(), you }),
+    [foe, court, seed, you],
+  );
   const [shown, game] = useMemo<[OnlineGame, ParkGame]>(() => {
+    const five =
+      foe === GYM ? gymSides(me, beatenTeams(recordOf(phone())), seed, PARK_TEAMS) : null;
     const game = new ParkGame({
       seed,
-      squad: testSquad(),
-      seats: [0],
-      foe,
+      squad: five?.squad ?? men,
+      seats: [five ? five.squad.findIndex((p) => p.id === me.id) : 0],
+      // (A gym game still wants a team's id; it isn't used.)
+      foe: five ? PARK_TEAMS[0]!.id : foe,
+      ...(five ? { gym: { them: five.them } } : {}),
       ...(start
         ? { from: { v: 1, n: start.n, score: start.score, off: start.off, on: start.on } }
         : {}),
@@ -270,7 +482,9 @@ function Game({
     /** Kept after every basket, so a phone that drops the app loses one play at the most. */
     let score = game.sim.score[0] + game.sim.score[1];
     const sim = game.sim;
-    const t = parkTeam(foe);
+    const them: CourtKit = five
+      ? GYM_KIT
+      : (({ c, c2, ab, name }) => ({ c, c2, ab, city: name, name }))(parkTeam(foe));
     const mine = () => ({ me: game.manOf(0), has: game.has(0) });
     const pad: Pad = {
       stick: (dx, dy) => game.stick(0, dx, dy),
@@ -293,8 +507,8 @@ function Game({
       pad,
       // (The end is said here, after the last basket has been seen.)
       quiet: true,
-      kits: [US, { c: t.c, c2: t.c2, ab: t.ab, city: t.name, name: t.name }],
-      note: `${t.name} · first to ${sim.park!.rules.to ?? 21}`,
+      kits: [US, them],
+      note: `${them.name} · first to ${sim.park!.rules.to ?? 21}`,
       final: () => sim.final(),
       career: () => {
         const { me, has } = mine();
@@ -331,11 +545,11 @@ function Game({
         const now = sim.score[0] + sim.score[1];
         if (now === score) return;
         score = now;
-        keepCutOff(phone(), { foe, court, seed, save: game.save() });
+        keep(game);
       },
     };
     return [online, game];
-  }, [foe, court, seed, start]);
+  }, [foe, seed, start, me, men, keep]);
   // Leaving in the middle is asked about once; after the end there is nothing to lose.
   const leave = useCallback(() => (game.over ? onDone() : ask(true)), [game, onDone, ask]);
   return (
@@ -349,7 +563,8 @@ function Game({
             game={game}
             hold={hold}
             asking={asking}
-            onAway={() => keepCutOff(phone(), { foe, court, seed, save: game.save() })}
+            foe={foe}
+            onAway={() => keep(game)}
             onLeave={leave}
             onStay={() => ask(false)}
             onAgain={again}
@@ -367,6 +582,7 @@ function Game({
 
 /** What the court's own screen doesn't say here: who has to take it back, win by two, "Leave?", and how it ended. */
 function Hud({
+  foe,
   game,
   hold,
   asking,
@@ -376,6 +592,7 @@ function Hud({
   onAgain,
   onTeams,
 }: {
+  foe: string;
   game: ParkGame;
   hold: RefObject<boolean>;
   asking: boolean;
@@ -425,7 +642,7 @@ function Hud({
       <>
         {/* (Nothing is left to press on the court.) */}
         <style>{OVER}</style>
-        {ended && <End game={game} onAgain={onAgain} onTeams={onTeams} />}
+        {ended && <End foe={foe} game={game} onAgain={onAgain} onTeams={onTeams} />}
       </>
     );
   if (asking)
@@ -491,23 +708,24 @@ function Card({ label, children }: { label: string; children: ReactNode }) {
 
 /** Over the top and along the bottom: what is between them is the winners putting their hands in, and everybody walking off. */
 function End({
+  foe,
   game,
   onAgain,
   onTeams,
 }: {
+  foe: string;
   game: ParkGame;
   onAgain: () => void;
   onTeams: () => void;
 }) {
   const won = game.winner === 0;
   const [us, them] = game.sim.score;
-  const foe = parkTeam(game.setup.foe);
   // (Read, not counted, here: it was counted as the last basket went in.)
-  const wins = recordOf(phone())[foe.id]?.[0] ?? 0;
+  const wins = recordOf(phone())[foe]?.[0] ?? 0;
   // A game that was carried on has only the rest of his numbers.
   const me = game.setup.from
     ? undefined
-    : game.final().hl.find((l) => l.id === game.setup.squad[0]!.id);
+    : game.final().hl.find((l) => l.id === game.setup.squad[game.setup.seats[0] ?? 0]!.id);
   const n = (v: number, one: string, many = one + "s") => `${v} ${v === 1 ? one : many}`;
   return (
     <div
@@ -524,8 +742,8 @@ function End({
           </span>
         </p>
         <p className="mt-1.5 text-[14px] leading-snug">
-          {foe.name}
-          {wins > 0 && `. ${beaten(wins)}`}
+          {nameOf(foe)}
+          {wins > 0 && `. ${foe === GYM ? wonThere(wins) : beaten(wins)}`}
           {me && (
             <span className="text-muted-foreground">
               . You: {n(me.pts, "point")}, {n(me.orb + me.drb, "rebound")}, {n(me.ast, "assist")}
@@ -539,7 +757,7 @@ function End({
           onClick={onTeams}
           className="min-h-12 rounded-2xl border border-border bg-background/85 px-6 font-bold"
         >
-          Other teams
+          {foe === GYM ? "Back to Park" : "Other teams"}
         </button>
         <button
           type="button"

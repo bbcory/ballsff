@@ -8,17 +8,23 @@ import { parkWinner } from "./game/rules";
 import { PARK_TEAMS } from "./game/teams";
 
 export type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
-/** Team id → [won, lost]. */
+/** The Old Gym's five on five, where the eight teams have their ids: counted by itself, never as one of them. */
+export const GYM = "gym";
+const IDS = [...PARK_TEAMS.map((t) => t.id), GYM];
+/** Team id (or GYM) → [won, lost]. */
 export type ParkRecord = Record<string, [number, number]>;
 export interface CutOff {
   foe: string;
   court: ParkCourt["id"];
   seed: number;
   save: ParkSave;
+  /** Which of his career players he was (the slot), or null for the stand-in. */
+  you?: number | null;
 }
 const RECORD = "bb-park-record";
 const GAME = "bb-park-game";
 const LAST = "bb-park-last";
+const YOU = "bb-park-you";
 
 function read(s: Store | null, key: string): unknown {
   try {
@@ -49,9 +55,9 @@ export function recordOf(s: Store | null): ParkRecord {
   const v = read(s, RECORD);
   const out: ParkRecord = {};
   if (!v || typeof v !== "object") return out;
-  for (const t of PARK_TEAMS) {
-    const r = (v as Record<string, unknown>)[t.id];
-    if (Array.isArray(r)) out[t.id] = [count(r[0]), count(r[1])];
+  for (const id of IDS) {
+    const r = (v as Record<string, unknown>)[id];
+    if (Array.isArray(r)) out[id] = [count(r[0]), count(r[1])];
   }
   return out;
 }
@@ -65,11 +71,24 @@ export function countGame(s: Store | null, foe: string, won: boolean): number {
   return all[foe][0];
 }
 
-/** The team he played last, or "" when he has never played here. */
+/** The team he played last (or GYM), or "" when he has never played here. */
 export const keepLast = (s: Store | null, foe: string) => write(s, LAST, foe);
 export function lastTeam(s: Store | null): string {
   const id = read(s, LAST);
-  return PARK_TEAMS.find((t) => t.id === id)?.id ?? "";
+  return IDS.find((x) => x === id) ?? "";
+}
+
+/** The park teams he has beaten, weakest first. */
+export const beatenTeams = (r: ParkRecord): string[] =>
+  PARK_TEAMS.filter((t) => (r[t.id]?.[0] ?? 0) > 0).map((t) => t.id);
+
+/** Who he plays as: a career player's slot, null = the stand-in on purpose, undefined = he has never said. */
+export const keepYou = (s: Store | null, slot: number | null) =>
+  write(s, YOU, slot === null ? "me" : slot);
+export function whoIsYou(s: Store | null): number | null | undefined {
+  const v = read(s, YOU);
+  if (v === "me") return null;
+  return typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : undefined;
 }
 
 export const keepCutOff = (s: Store | null, g: CutOff) => write(s, GAME, g);
@@ -97,6 +116,7 @@ export function cutOff(s: Store | null): CutOff | null {
     court: g.court,
     seed: g.seed,
     save: { v: 1, n: v.n, score: [v.score[0], v.score[1]], off: v.off, on: [true] },
+    you: whole(g.you) ? g.you : null,
   };
 }
 
