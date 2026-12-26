@@ -3,6 +3,7 @@
  * is, his hands to the ball wherever it is, in to his chest when it is his, how he comes down. It decides nothing. Draw the ball where `ball()` says while it does.
  */
 import { type Air, ballIn, BODY, feetAt, type Man, reach } from "@/lib/rebuild/play/air";
+import { RUNS } from "@/lib/rebuild/play/air-practice";
 import type { Contact } from "@/lib/rebuild/play/contact";
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import { highFor, HighShow } from "./air-highs";
@@ -177,6 +178,7 @@ export class AirMan {
       if (his ? this.has > 0.9 || (this.has > 0.1 && !r.grab) : !this.plan?.on) (r.grab = null), (this.plan = null), r.quit();
     }
     this.hands(r, m, w, rising, other, dt, c, whole);
+    this.lunge(r, m, foe, dt);
   }
   /** The way he is to be turned (map): two men up for one ball fit together only like that. */
   get faces(): number | null {
@@ -185,6 +187,8 @@ export class AirMan {
   /** The rules have done with him: he waits at the side, or runs to where he is wanted next. */
   away(r: Shown, now: number) {
     this.pair.away(r, now);
+    // (What he was about to catch is nothing to him any more: left standing, the next ball was drawn towards him, yards from where it is.)
+    this.pull = this.holds = this.shown = this.was = this.went = this.met = null;
     // (A stumble or a jump of his doesn't hold him either.)
     if (/^(ldTrip|au|hi)/.test(r.doing)) r.quit(0.16);
     [r.up, r.toBall, this.world, this.jump] = [0, null, null, null];
@@ -318,6 +322,18 @@ export class AirMan {
     else if (how === "swat") this.struck = { h: { s: this.was?.one ?? (from(me, b).right > 0 ? 1 : 0), met: b, v: [ball.vx, ball.vz, -ball.vy] }, t: w.t };
   }
 
+  /** The corner's lunge after a catch (air-practice.ts RUNS.lunge), how far he is into it (0 to 1): both arms out for the man, his chest down behind them. */
+  private lunges = 0;
+  private lunge(r: Shown, m: Man, foe: Man | null, dt: number) {
+    // (Still turning round, his chest and his arms are the turn's: both at once would throw his head and his hands.)
+    const on = !!foe && !m.leap && m.down <= 0 && (m.rush ?? 1) >= RUNS.lunge.times && !/^cv/.test(r.doing);
+    this.lunges = Math.max(0, Math.min(1, this.lunges + (on ? dt / 0.1 : -dt / 0.16)));
+    if (!this.lunges || !foe || m.leap || m.down > 0) return void (this.lunges = 0);
+    const k = this.lunges * this.lunges * (3 - 2 * this.lunges), c = r.joints().chest, dx = foe.x - m.x, dy = foe.y - m.y, d = Math.hypot(dx, dy) || 1, far = 0.36 * r.tall;
+    // (At his man, as far as arms go, no farther.)
+    const at: V3 = [c[0] + m.vx * dt + (dx / d) * far, c[1] - 0.04 * r.tall, c[2] - m.vy * dt - (dy / d) * far];
+    r.toBall = { at, k: [k, k], palm: 0, into: 0.1, trunk: [0.8 * k, 0], look: at, eyes: k };
+  }
   private hands(r: Shown, m: Man, w: Air, rising: number, other: Rival | null, dt: number, c0: Contact | null, whole: boolean) {
     this.shown = this.pull = this.holds = null;
     // (As he was drawn last, and as far on as he has gone since: at a full run a picture is a hand's breadth.)
@@ -368,7 +384,8 @@ export class AirMan {
       }
       this.met = null;
     }
-    const ball = b && !w.held && !w.dead ? scene(b.x, b.y, b.z) : null, soon = c0 ? { left: Math.max(0, c0.t - w.t), at: c0.ball, his: c0.ends !== "short" && c0.ends !== "robbed", both: c0.ends === "robbed" && c0.foe?.ends === "bobbled" } : coming(m, w);
+    const ball = b && !w.held && !w.dead ? scene(b.x, b.y, b.z) : null, soon = c0 && !w.held ? { left: Math.max(0, c0.t - w.t), at: c0.ball, his: c0.ends !== "short" && c0.ends !== "robbed", both: c0.ends === "robbed" && c0.foe?.ends === "bobbled" } : coming(m, w);
+    // (Somebody has it: that touch is over, though the rules leave it on him. He would run on with his hands up where it was.)
     // (`both`: it hops between the two of them. The other one is the one who has let it go, but this hand is on it as well.)
     const touches = !!soon && (soon.his || ("both" in soon && !!soon.both));
     let near: Hands | null = null;
@@ -388,7 +405,8 @@ export class AirMan {
       near = { at, k: [one === 1 ? 0 : 1, one === 0 ? 0 : 1], one, left: t };
       if (soon.his) {
         const u = 1 - t / BENDS;
-        if (u > 0) this.pull = { by: [at[0] - p[0], at[1] - p[1], at[2] - p[2]], k: u * u * (3 - 2 * u) };
+        // (A touch that is over stays on him for a moment by the rules: the ball isn't coming to him any more, it is somebody else's to draw.)
+        if (u > 0 && (!c0 || c0.t > w.t - 0.03)) this.pull = { by: [at[0] - p[0], at[1] - p[1], at[2] - p[2]], k: u * u * (3 - 2 * u) };
         if (this.pull) this.holds = { one, to: p, e: 1, rest: null };
       }
     }

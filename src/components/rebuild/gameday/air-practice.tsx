@@ -2,13 +2,15 @@
  * One ball after another (free football, slice A; rules in lib/rebuild/play/air.ts). Left thumb runs him anywhere, right thumb: JUMP, and DIVE. The ball has a tail and
  * one ring where it is meant to be met. Nothing else is on the field.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Repeat } from "lucide-react";
 import { haptic } from "@/lib/haptics";
 import { freshSeed, makeRng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
-import { AirPractice, orderOf, practiceLos, THROWS, type AirEnd, type AirMode, type Room, type Throw } from "@/lib/rebuild/play/air-practice";
+import { AirPractice, oneOnOne, orderOf, practiceLos, RUNS, THROWS, type AirEnd, type AirMode, type AirRun, type Room, type Throw } from "@/lib/rebuild/play/air-practice";
 import { runCount, runGood, runLevel, runMode } from "@/lib/rebuild/play/air-run";
 import { ALL_PLAYS } from "@/lib/rebuild/play/design";
+import { type Feel, PAD, pushed } from "@/lib/rebuild/play/feel";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { FootHearing } from "./audio/play";
 import { useJumpPrefs } from "./prefs";
@@ -16,11 +18,29 @@ import { crowdBed, setGameSound, unlockGameSound } from "./sound";
 import type { Kit } from "./draw";
 import { GameScreen, isPaused, localDelta, localXY } from "./sideways";
 import { AirCam } from "./air-shot";
+import { CatchHits, lungeRing, type Hit } from "./catch-hits";
+import { askedFeel } from "./feel";
 import type { Stage } from "./stage3d";
 
 const SAYS: Record<AirEnd["kind"], string> = { caught: "Caught", saved: "Juggled it, got it", picked: "Picked off", knocked: "Knocked away", dropped: "Dropped", missed: "Incomplete" };
 const MODES: [AirMode, string][] = [["alone", "Alone"], ["covered", "Covered"], ["corner", "You cover"]];
-const STICK = 52;
+/** B and C: what the touch was, and how his run after it ended. */
+const touched = (e: AirEnd) => (e.kind !== "caught" && e.kind !== "saved" ? (e.timed === "early" ? "Too early" : e.timed === "late" ? "Too late" : SAYS[e.kind]) : e.timed === "perfect" ? "Perfect" : e.over ? "Over him" : SAYS[e.kind]);
+const ran = (r: AirRun) => (r.over === "touchdown" ? "Touchdown" : `${r.over === "out" ? "Out of bounds" : r.over === "free" ? "Got away" : r.over === "tackled" ? "Tackled" : SAYS.caught}${r.yards >= 1 ? `, ${Math.round(r.yards)} yards` : ""}`);
+/** The feel of his running (play/feel.ts), one of three; the choice stays on this phone. */
+const FEEL_KEY = "bb-foot-feel";
+/** What its button calls the three. ("Feel A": of three people new to it none knew what that changes.) */
+const RUNS_LIKE: Record<Feel, string> = { A: "smooth", B: "quick", C: "instant" };
+function keptFeel(): Feel {
+  const asked = arcadeOn() ? askedFeel() : null;
+  if (asked) return asked;
+  try {
+    const f = localStorage.getItem(FEEL_KEY);
+    return arcadeOn() && (f === "B" || f === "C") ? f : "A";
+  } catch {
+    return "A";
+  }
+}
 
 /** The ball's light and tail, and the ring where the passer meant it to be met. */
 function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w: number, h: number, tail: [number, number][]) {
@@ -112,7 +132,19 @@ export interface AirFlow {
   best?: number;
   onBest?: (n: number) => void;
 }
-export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flow, room, balls }: { off: Lineup; def: Lineup; kit: Kit; onClose: () => void; start?: AirMode; flow?: AirFlow | undefined; /** The ground he has: its two sides and its far end (yards). The big field when not given. */ room?: Room | undefined; /** These balls, over and over, and no others. */ balls?: readonly [Throw, AirMode][] | undefined }) {
+/**
+ * ONE ON ONE (components/park/football/one-on-one.tsx): somebody else says which ball comes, and is told how each one ended. The lights, the score and the way out are
+ * theirs then, so nothing of this screen's stands at the top but the button for the feel.
+ */
+export interface OneHooks {
+  /** The ball that comes next; null: none yet, the go is over. It is asked again in every picture until there is one. */
+  next(): { mode: AirMode; kind: Throw; level: number; side: 1 | -1 } | null;
+  /** Told in every picture from the ball's end on. */
+  ended(s: { end: AirEnd | null; ran?: { td?: boolean } | null | undefined; ready?: boolean | undefined }): void;
+  /** Shown the ball in every picture, from its line-up on; `at`: where a point of the field is in it (pixels; the fourth: it is in front of the eye). */
+  sees?(s: AirPractice, at: (x: number, y: number, z: number) => readonly [number, number, number, boolean]): void;
+}
+export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flow, room, balls, one, done, board, top }: { one?: OneHooks | undefined; /** Drawn over the picture, inside this screen (it turns with the phone); a touch on it never reaches the stick. */ top?: ReactNode; /** The go is over: nothing for the thumbs on the screen, and the camera stays on him. */ done?: boolean | undefined; /** His points and his best, for a place that has a board of its own. */ board?: readonly [number, number] | undefined; off: Lineup; def: Lineup; kit: Kit; onClose: () => void; start?: AirMode; flow?: AirFlow | undefined; /** The ground he has: its two sides and its far end (yards). The big field when not given. */ room?: Room | undefined; /** These balls, over and over, and no others. */ balls?: readonly [Throw, AirMode][] | undefined }) {
   const [row, setRow] = useState(0);
   const [best, setBest] = useState(flow?.best ?? 0);
   const run = useRef({ row: 0, best: flow?.best ?? 0 });
@@ -122,14 +154,34 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   const [knob, setKnob] = useState<[number, number]>([0, 0]);
   const gl = useRef<HTMLCanvasElement | null>(null), over = useRef<HTMLCanvasElement | null>(null), box = useRef<HTMLDivElement | null>(null);
   const sim = useRef<AirPractice | null>(null), n = useRef(0), thumb = useRef<{ id: number; x: number; y: number } | null>(null), keys = useRef(new Set<string>());
-  const props = useRef({ off, def, kit, mode, flow, room, balls });
-  props.current = { off, def, kit, mode, flow, room, balls };
+  // (ONE ON ONE has a run after the catch, and that is only in B and C: there he never plays in A, and the button goes between those two.)
+  const [chose, setFeel] = useState<Feel>(keptFeel), feel: Feel = one && chose === "A" ? "B" : chose;
+  const props = useRef({ off, def, kit, mode, flow, room, balls, feel, one, done, board });
+  props.current = { off, def, kit, mode, flow, room, balls, feel, one, done, board };
+  const nextFeel = () => {
+    const f: Feel = feel === "A" ? "B" : feel === "B" ? "C" : one ? "B" : "A";
+    setFeel(f);
+    if (sim.current) sim.current.feel = f;
+    try {
+      localStorage.setItem(FEEL_KEY, f);
+    } catch {
+      // Private mode or storage full: the choice holds until the screen closes.
+    }
+  };
   // What is heard (audio/): the words of air.ts, from where they happen.
   const [ears] = useState(() => (arcadeOn() ? new FootHearing() : null));
   const [{ sound }] = useJumpPrefs();
   useEffect(() => setGameSound(sound), [sound]);
   useEffect(() => () => crowdBed(false), []);
   const [eye] = useState(() => new AirCam());
+  // (The go is over: a thumb that is still down has let go.)
+  useEffect(() => {
+    if (!done) return;
+    thumb.current = null;
+    setKnob([0, 0]);
+    sim.current?.thumb(0, 0);
+  }, [done]);
+  const [hits] = useState(() => new CatchHits());
   /** A new world: the picture starts sharp. */
   const cut = useRef(true);
   /** The field has been drawn: until then a plain cover, never its first unfinished pictures. */
@@ -145,16 +197,20 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   const [flying, setFlying] = useState(false);
 
   const next = useCallback(() => {
-    const k = n.current++, { off, def, flow, room, mode, balls } = props.current, was = sim.current;
+    const { off, def, flow, room, mode, balls, one } = props.current, was = sim.current, asked = one ? one.next() : null;
+    if (one && !asked && was) return;
+    const k = n.current++;
     const set = mode === "corner" ? undefined : balls, at = (k: number): AirMode => (set ? set[k % set.length]![1] : flow && mode !== "corner" ? runMode(k, flow.alone, mode) : mode);
     const what = (k: number): Throw => (set ? set[k % set.length]![0] : orderOf(at(k))[k % orderOf(at(k)).length]!);
-    const m = at(k), kind = what(k), level = flow || m === "corner" ? runLevel(run.current.row) : 0.5;
+    const m = asked?.mode ?? (one ? "covered" : at(k)), kind = asked?.kind ?? what(k), level = asked?.level ?? (flow || m === "corner" ? runLevel(run.current.row) : 0.5);
     setSays(null);
-    // The same world goes on: he is where he is. (He covers: one ball at a time still.)
-    if (was && k > 0 && m !== "corner" && was.mode !== "corner") return was.again(kind, { mode: m, level, soon: at(k + 1) === "covered" ? what(k + 1) : null, luck: set && makeRng(500 + (k % set.length)) });
-    const play = ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!;
-    sim.current = new AirPractice({ off, def, play, los: practiceLos(), rng: makeRng(set ? 500 : freshSeed()) }, m, kind, k % 2 ? 1 : -1, level, room, !!flow || !!set);
+    // The same world goes on: he is where he is, on either side of the ball. (ONE ON ONE: every ball from a line-up of its own.)
+    if (!one && was && k > 0 && (m === "corner") === (was.mode === "corner")) return was.again(kind, { mode: m, level, soon: at(k + 1) === "covered" ? what(k + 1) : null, luck: set && makeRng(500 + (k % set.length)) });
+    const play = ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!, side = asked?.side ?? (k % 2 ? 1 : -1), rng = makeRng(set ? 500 : freshSeed());
+    // (The rules make its balls themselves: where they start, how much sooner each comes.)
+    sim.current = one && m === "covered" ? oneOnOne({ off, def, play, rng }, kind, side, level, props.current.feel) : new AirPractice({ off, def, play, los: practiceLos(), rng }, m, kind, side, level, room, !!flow || !!set || m === "corner");
     if (was) sim.current.takes(was);
+    sim.current.feel = props.current.feel;
     cut.current = true;
   }, []);
   useEffect(() => {
@@ -166,9 +222,14 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   }, [mode, next]);
 
   useEffect(() => {
-    let dead = false, raf = 0, stage: Stage | null = null, back: (() => void) | null = null, last = performance.now(), clock = 0, acc = 0, drawn = 0, air = false, told: unknown = null, lined: AirPractice | null = null, wait = 0;
+    let dead = false, raf = 0, stage: Stage | null = null, back: (() => void) | null = null, last = performance.now(), clock = 0, acc = 0, drawn = 0, air = false, told: unknown = null, ends: unknown = null, lined: AirPractice | null = null, wait = 0;
+    let shown = "";
     let tail: [number, number][] = [];
     let heard: { of: AirPractice | null; n: number } = { of: null, n: 0 };
+    /** When the corner began his lunge. */
+    let lunge: number | null = null;
+    /** Which of the run it is: each leaves less time than the one before. */
+    let lunges = 0, runs: unknown = null;
     const size = () => {
       const el = box.current, g = gl.current, o = over.current;
       if (!el || !g || !o || !stage) return;
@@ -189,11 +250,16 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       last = now;
       const s = sim.current;
       if (!s || !stage) return;
-      const held = isPaused();
+      const held = isPaused(), tight = s.feel !== "A";
+      let hit: Hit | null = null;
+      if (ears) ears.feel = s.feel;
+      if (!held) hits.step(dt);
+      // (As he has it the men stand still for a moment, not the picture: catch-hits.ts. In A never.)
+      const go = tight && hits.stopped ? 0 : dt;
       // (Nothing is thrown before he can see it.)
       if (!held && drawn > 3) {
-        clock += dt;
-        acc += dt;
+        clock += go;
+        acc += go;
         // A breath before he goes: where the man is, where the passer is.
         if (lined !== s) [lined, wait] = [s, 0];
         if (s.phase === "pre" && ((wait += dt) > 0.25 || (props.current.flow && n.current > 1))) s.snap();
@@ -209,7 +275,10 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         }
         if (s.end && told !== s.end) {
           told = s.end;
-          setSays(SAYS[s.end.kind]);
+          if (tight) hit = hits.end(s.end, runGood(s.mode, s.end.kind) && s.end.kind !== "knocked");
+          // (A second beat for a perfect one.)
+          if (hit?.perfect) setTimeout(() => haptic("success"), 90);
+          setSays(s.feel === "A" || s.mode === "corner" ? SAYS[s.end.kind] : touched(s.end));
           const good = runGood(s.mode, s.end.kind);
           setTally((t) => ({ good: t.good + (good ? 1 : 0), all: t.all + 1 }));
           const r = run.current;
@@ -218,17 +287,30 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
           setRow(r.row);
           if (r.best > beaten) setBest(r.best), props.current.flow?.onBest?.(r.best);
         }
-        if (s.end && (s.mode === "corner" ? s.t - s.endAt > 0.8 && s.me.down <= 0 : s.ready)) (tail = []), next();
+        if (s.carry?.over && ends !== s.carry) {
+          ends = s.carry;
+          if (s.carry.over === "touchdown") hits.touchdown(), ears?.touchdown();
+          setSays(ran(s.carry));
+          haptic(s.carry.over === "touchdown" ? "success" : s.carry.over === "tackled" ? "medium" : "light");
+        }
+        if (s.end) props.current.one?.ended(s);
+        if (s.end && s.ready) (tail = []), next();
       }
       const now2 = sim.current!;
+      // (A place with a board of its own shows his points and his best on it.)
+      const bd = props.current.board;
+      if (bd && shown !== bd.join()) (shown = bd.join()), stage.score(bd[0], bd[1], 0, 0);
       // (What the clock has left over after its whole steps: the ball in the air is drawn that much farther on.)
       stage.stepPast = acc;
-      stage.aim(eye.shot(now2, held ? 0 : dt, cut.current), dt, cut.current);
+      stage.aim(eye.shot(now2, held ? 0 : dt, cut.current, !!props.current.one), dt, cut.current);
       cut.current = false;
-      stage.frame(now2, props.current.kit, { clock, shake: 0, toGo: 0, side: now2.mode === "corner" ? "d" : "o", me: now2.me.id, plain: true }, dt);
+      const field = stage;
+      if (!held) props.current.one?.sees?.(now2, (x, y, z) => field.project(x, y, z));
+      stage.frame(now2, props.current.kit, { clock, shake: 0, toGo: 0, side: now2.mode === "corner" ? "d" : "o", me: now2.me.id, plain: true, ...(tight ? { punch: hits.punch, squeeze: hits.squeeze, wall: held ? 0 : dt } : {}) }, go);
       // (Pictures without the field or without him don't count. `up`: a stage that builds its paints beside the picture says when it is through.)
       if ((drawn > 0 || ((stage as { up?: boolean }).up !== false && stage.headOf(now2.me.id))) && ++drawn === 3) setReady(true);
-      const up = now2.flying;
+      // (ONE ON ONE: from the snap until the ball is over, the run after the catch too.)
+      const up = props.current.one ? now2.phase !== "pre" && !(now2.carry ? now2.carry.over : now2.end) : now2.flying;
       if (up !== air) setFlying((air = up));
       const st = stage;
       // (Told with the down they were said in: the next ball may be lined up already.)
@@ -236,14 +318,26 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       if (heard.of !== s) heard = { of: s, n: 0 };
       const words = s.free.events.slice(heard.n);
       heard.n = s.free.events.length;
-      ears?.jumpBall(words, s.free, s.me.id, dt, { seen: (x, y, z) => ((p) => (p[3] ? [p[0], p[1]] : null))(st.project(x, y, z)), w: box.current?.clientWidth ?? 1, paused: held });
+      ears?.jumpBall(words, s.free, s.me.id, dt, { seen: (x, y, z) => ((p) => (p[3] ? [p[0], p[1]] : null))(st.project(x, y, z)), w: box.current?.clientWidth ?? 1, feet: st.feetOf(s.me.id), hit, paused: held });
       const o = over.current, c = o?.getContext("2d");
-      if (o && c) paint(c, stage, now2, box.current!.clientWidth, box.current!.clientHeight, tail);
+      if (o && c) {
+        const [w, h] = [box.current!.clientWidth, box.current!.clientHeight];
+        paint(c, stage, now2, w, h, tail);
+        // (Over the JUMP button: 24 from the edges, 116 across.)
+        const lunger = tight && !now2.carry?.over ? now2.free.men.find((x) => x.rush === RUNS.lunge.times) : undefined;
+        if (!lunger) lunge = null;
+        else {
+          if (lunge === null) [lunge, lunges, runs] = [now2.t, runs === now2.carry ? lunges + 1 : 1, now2.carry];
+          lungeRing(c, stage.project(lunger.x, lunger.y, 0), now2.t - lunge, RUNS.lunge.tells[Math.min(lunges, RUNS.lunge.tells.length) - 1]!);
+        }
+        if (tight) hits.draw(c, w, h, stage.ballAt(), [w - 82, h - 158]);
+      }
     };
     raf = requestAnimationFrame(loop);
     const ro = new ResizeObserver(size);
     if (box.current) ro.observe(box.current);
     const down = (e: KeyboardEvent) => {
+      if (props.current.done) return;
       const k = e.key.toLowerCase();
       if ("wasd".includes(k)) keys.current.add(k);
       if (!e.repeat && k === " ") sim.current?.press("jump");
@@ -263,7 +357,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       window.removeEventListener("keyup", upKey);
       back?.();
     };
-  }, [next, ears, eye]);
+  }, [next, ears, eye, hits]);
 
   /** The thumb, as it is on the picture: to the right, and up. */
   const turned = (s: AirPractice, x: number, y: number) => s.thumb(x, -y);
@@ -274,10 +368,11 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     let [x, y] = [px - t.x, py - t.y];
     const d = Math.hypot(x, y);
     // (The stick comes along when the thumb goes past its rim, so a turn back is there at once.)
-    if (d > STICK) [t.x, t.y, x, y] = [px - (x / d) * STICK, py - (y / d) * STICK, (x / d) * STICK, (y / d) * STICK];
+    const feel = sim.current?.feel ?? "A", { rim } = PAD[feel];
+    if (d > rim) [t.x, t.y, x, y] = [px - (x / d) * rim, py - (y / d) * rim, (x / d) * rim, (y / d) * rim];
     setKnob([x, y]);
-    const len = Math.min(1, Math.hypot(x, y) / (STICK * 0.8));
-    if (sim.current) len < 0.12 ? sim.current.thumb(0, 0) : turned(sim.current, (x / (Math.hypot(x, y) || 1)) * len, (y / (Math.hypot(x, y) || 1)) * len);
+    const len = pushed(feel, Math.hypot(x, y));
+    if (sim.current) len === 0 ? sim.current.thumb(0, 0) : turned(sim.current, (x / (Math.hypot(x, y) || 1)) * len, (y / (Math.hypot(x, y) || 1)) * len);
   };
   void localDelta;
   const lift = (e: React.PointerEvent) => {
@@ -298,6 +393,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         style={{ touchAction: "none" }}
         onPointerDownCapture={unlockGameSound}
         onPointerDown={(e) => {
+          if (done) return;
           const [x, y] = localXY(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
           if (thumb.current || x > e.currentTarget.clientWidth * 0.5) return;
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -309,6 +405,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       >
         <canvas ref={gl} className="absolute inset-0 h-full w-full" />
         <canvas ref={over} className="pointer-events-none absolute inset-0 h-full w-full" />
+        {top && <div onPointerDown={(e) => e.stopPropagation()}>{top}</div>}
         {!ready && (
         <div className="absolute inset-0 flex items-center justify-center bg-background text-sm font-semibold text-muted-foreground">
           {stuck ? (
@@ -323,7 +420,9 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
           )}
         </div>
         )}
-        <div className={`absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 transition-opacity duration-150 ${flying ? "pointer-events-none opacity-0" : ""}`} aria-hidden={flying} onPointerDown={(e) => e.stopPropagation()}>
+        <div className={`absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 ${one ? "pt-16" : ""} transition-opacity duration-150 ${flying ? "pointer-events-none opacity-0" : ""}`} aria-hidden={flying} onPointerDown={(e) => e.stopPropagation()}>
+          {!one && (
+          <>
           <div className="flex gap-1 rounded-xl bg-background/85 p-1">
             {flow && (
               <button type="button" onClick={() => (mode === "alone" ? ((n.current = 0), (run.current.row = 0), setRow(0), next()) : setMode("alone"))} className="h-11 rounded-lg px-3 text-[13px] font-bold text-foreground">
@@ -337,13 +436,30 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
             ))}
           </div>
           <div className="pointer-events-none rounded-xl bg-background/85 px-4 py-2 text-center">
-            <div className="font-display text-xl leading-none text-foreground">{says ?? THROWS[sim.current?.kind ?? "chest"].name}</div>
+            {/* (B and C: nothing to read while playing. What the touch was is said on the picture.) */}
+            {(feel === "A" || mode === "corner") && <div className="font-display text-xl leading-none text-foreground">{says ?? THROWS[sim.current?.kind ?? "chest"].name}</div>}
             <div className="mt-1 text-[12px] font-semibold text-muted-foreground">{mode === "corner" ? `${tally.good} of ${tally.all} stopped` : flow ? `In a row ${row} · Best ${best}` : `${tally.good} of ${tally.all} caught`}</div>
           </div>
-          <button type="button" onClick={onClose} className="h-11 rounded-xl bg-background/85 px-4 text-[13px] font-bold text-foreground">
-            Done
-          </button>
+          </>
+          )}
+          <div className="flex gap-2">
+            {arcadeOn() && (
+              <button type="button" aria-label={`You run: ${RUNS_LIKE[feel]}. Tap for the next one`} onClick={nextFeel} className="flex h-11 items-center gap-2 rounded-xl border-2 border-foreground/45 bg-background/85 px-3 text-[13px] font-bold text-foreground active:scale-95">
+                <span>
+                  <span className="text-foreground/70">You run:</span> {RUNS_LIKE[feel]}
+                </span>
+                <Repeat className="h-4 w-4 text-primary" aria-hidden />
+              </button>
+            )}
+            {!one && (
+              <button type="button" onClick={onClose} className="h-11 rounded-xl bg-background/85 px-4 text-[13px] font-bold text-foreground">
+                Done
+              </button>
+            )}
+          </div>
         </div>
+        {!done && (
+        <>
         <div className="pointer-events-none absolute bottom-6 left-6 h-[116px] w-[116px] rounded-full border-2 border-foreground/30 bg-background/40">
           <div className="absolute left-1/2 top-1/2 h-[52px] w-[52px] rounded-full bg-foreground/85" style={{ transform: `translate(calc(-50% + ${knob[0]}px), calc(-50% + ${knob[1]}px))` }} />
         </div>
@@ -353,6 +469,8 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         <button type="button" aria-label="Jump" onPointerDown={go("jump")} className="absolute bottom-6 right-6 h-[116px] w-[116px] rounded-full bg-primary font-display text-3xl text-primary-foreground active:scale-95">
           JUMP
         </button>
+        </>
+        )}
       </div>
     </GameScreen>
   );

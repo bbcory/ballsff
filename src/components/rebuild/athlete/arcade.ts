@@ -954,7 +954,7 @@ export interface Street {
   hat: boolean;
   /** He brings shoes of his own. */
   shod?: boolean | undefined;
-  paint: { key: string; head: string; body: string; uniforms: Record<string, THREE.IUniform> };
+  paint: { key: string; head: string; body: string; gold?: boolean | undefined; uniforms: Record<string, THREE.IUniform> };
 }
 /** The clothes put themselves here when their file has come down. Until then, and for anybody who hasn't picked any, he is in uniform. */
 export const street: {
@@ -970,7 +970,7 @@ export const street: {
     | {
         key: string;
         head: string;
-        body: string;
+        body: string; gold?: boolean | undefined;
         uniforms: () => Record<string, THREE.IUniform>;
         /** Small changes to the paint itself, the same for every man (career football's gear: a chrome helmet, one glove). */
         fix?: (paint: string) => string;
@@ -1376,6 +1376,7 @@ function bodyMat(
   const [glsl, paint] = st ? [GLSL + st.head, fixed.replace("} else { col = vR.rgb", `} ${st.body} else { col = vR.rgb`)] : [GLSL, PAINT];
   // (What he is painted with, for whoever changes one of his colors later: no new version of the paint for that.)
   m.userData["paint"] = u;
+  const gold = !!st?.gold;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
@@ -1390,17 +1391,27 @@ function bodyMat(
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", `#include <common>\n${glsl}`)
       .replace("#include <lights_physical_pars_fragment>", SOFT)
-      .replace("#include <map_fragment>", paint)
+      .replace("#include <map_fragment>", gold ? golden(paint) : paint)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = rough;")
       // A bright edge from behind and above, so he stands out from anything.
       .replace(
         "#include <opaque_fragment>",
-        "{ float rim = smoothstep( 0.58, 0.84, 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ) ) * ( 0.3 + 0.7 * saturate( normal.y + 0.25 ) ); outgoingLight += ( diffuseColor.rgb * 0.75 + 0.07 ) * rim * 0.6 * rimK; }\n#include <opaque_fragment>",
+        (gold ? GOLDEN.light : "") + "{ float rim = smoothstep( 0.58, 0.84, 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ) ) * ( 0.3 + 0.7 * saturate( normal.y + 0.25 ) ); outgoingLight += ( diffuseColor.rgb * 0.75 + 0.07 ) * rim * 0.6 * rimK; }\n#include <opaque_fragment>",
       );
   };
   m.customProgramCacheKey = () => (st ? `arcade-6-${st.key}` : "arcade-6");
   return m;
 }
+/**
+ * Gold, for the one piece that is (gloves: gloveOn 2). What a room would throw back from it, dark below and bright above, and one hard light. It goes
+ * by how the surface lies to the eye, so it runs over his hands as they move; from far off light and dark lie further apart and the hard light is
+ * wider, or it would be yellow. As bright as the light he stands in. Only in the paint when somebody there wears it (`gold`): it costs time to build.
+ */
+const GOLDEN = {
+  glove: `  if ( gloveOn > 1.5 && ax > 0.2 && vR.y < 0.75 ) { float gl = downArm( vR.xyz ) + 0.006; goldK = aa( - gl ) * ( 1.0 - 0.7 * aa( abs( gl - 0.006 ) - 0.0035 ) ) * open; }\n`,
+  light: "if ( goldK > 0.0 ) { vec3 gv = normalize( vViewPosition ), gr = reflect( - gv, normal ); float gh = gr.y * 0.85 + gr.x * 0.35; vec3 gc = mix( vec3( 0.16, 0.060, 0.004 ), vec3( 0.74, 0.35, 0.022 ), smoothstep( -0.60, 0.15, gh ) ); gc = mix( gc, vec3( 1.20, 0.76, 0.14 ), smoothstep( 0.30, 0.55, gh ) ); gc = mix( gc, vec3( 0.50, 0.21, 0.012 ), 0.85 * smoothstep( 0.60, 0.86, gh ) ); float gf = smoothstep( 4.5, 9.0, length( vViewPosition ) ); gc *= mix( vec3( 1.0 ), mix( vec3( 0.50, 0.40, 0.30 ), vec3( 1.25 ), smoothstep( -0.15, 0.45, gh ) ), gf ); gc += vec3( 1.9, 1.7, 1.15 ) * mix( 1.0, 2.2, gf ) * pow( saturate( dot( gr, normalize( vec3( 0.42, 0.62, 0.66 ) ) ) ), mix( 34.0, 9.0, gf ) ); float gl0 = dot( outgoingLight, vec3( 0.3333 ) ) / max( dot( diffuseColor.rgb, vec3( 0.3333 ) ), 0.02 ); outgoingLight = mix( outgoingLight, gc * clamp( gl0, 0.45, 1.05 ), min( goldK, 0.94 ) ); }\n",
+};
+const golden = (paint: string) => paint.replace("float rimK = 1.0;", "float rimK = 1.0, goldK = 0.0;").replace("  float hs = hairAt(", `${GOLDEN.glove}  float hs = hairAt(`);
 /** Two colors too close to tell apart at the edge of a letter. */
 const alike = (a: string, b: string) => {
   const [p, q] = [tint(a), tint(b)];

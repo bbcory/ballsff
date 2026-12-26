@@ -23,6 +23,25 @@ export interface Door {
   line: string;
   onOpen: () => void;
 }
+/** A game of its own beside the next one, with a score to beat: the whole card is the button. */
+export interface Feature {
+  name: string;
+  /** What it is and where the points come from, in a line. (Not "corner": new readers thought of the corner of the field.) */
+  line: string;
+  /** His best, 0 for none yet. */
+  best: number;
+  onOpen: () => void;
+  /** What it is once he knows it, what the number is, and what the button says then. */
+  short: string;
+  under?: string | undefined;
+  /** What is counted. Two of three who didn't know the card asked: 22 of what? */
+  unit?: string | undefined;
+  tap?: string | undefined;
+  /** Whose number it is, when it isn't his own: that man's picture. He is there in the first place, so the line says what the game is only to somebody new. */
+  face?: string | undefined;
+  /** Something that is only got here, by a score. */
+  prize?: { name: string; at: number } | undefined;
+}
 export type Why = "Start with" | "Next up" | "Last time you played";
 
 /** What the first button plays: the next team he hasn't beaten once he has beaten the last one, else the last one again. */
@@ -36,7 +55,49 @@ export const times = (n: number, word: string) => `${word} ${n === 1 ? "once" : 
 
 const Dot = ({ c }: { c: string }) => <span className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-foreground/50" style={{ background: c }} aria-hidden />;
 
-export function ParkSide({ next, who, court, cut, doors, teams, record, onPlay, rules, first }: {
+function FeatureCard({ name, line, best, short, under = "Your best", tap = "Beat it", unit, face, onOpen, prize }: Feature) {
+  const won = !!prize && best >= prize.at;
+  return (
+    <button type="button" onClick={onOpen} aria-label={`${name}. ${best ? `${under}: ${best}` : line}${prize ? `. ${prize.name} ${won ? "won" : `at ${prize.at}`}` : ""}`} className="relative flex w-full items-stretch gap-3 overflow-hidden rounded-2xl border border-border bg-surface p-3.5 text-left active:scale-[.985] landscape:h-full">
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="block font-display text-3xl leading-none">{name}</span>
+        <span className="mt-1.5 block text-[14px] leading-snug">{best ? short : line}</span>
+        {prize && (
+          <span className={`mt-1 flex items-center gap-1 text-[13px] leading-snug ${won ? "font-bold text-warning" : "text-muted-foreground"}`}>
+            {won && <Check className="h-4 w-4 shrink-0" aria-hidden />}
+            {won ? prize.name : `${prize.name} at ${prize.at}`}
+          </span>
+        )}
+        <span className="mt-auto pt-3">
+          <span className="grid min-h-12 w-full place-items-center rounded-xl bg-foreground px-4 text-[1.0625rem] font-bold text-background">{best ? tap : "Try it"}</span>
+        </span>
+      </span>
+      {best > 0 && (
+        <span className="flex shrink-0 flex-col items-center justify-center rounded-xl bg-background px-3 py-1" aria-hidden>
+          {face ? (
+            // (His name with his face, and what the number is with the number: a number alone under a player was read as the one on his shirt.)
+            <>
+              <img src={face} alt="" width={64} height={64} className="h-16 w-16 rounded-b-lg" draggable={false} />
+              <span className="mt-1.5 max-w-[7rem] truncate font-display text-xl leading-none">{under}</span>
+              <span className="mt-2 flex items-baseline gap-1">
+                <span className="font-display text-[2.6rem] leading-[.85] tabular-nums text-warning">{best}</span>
+                <span className="text-[13px] font-bold leading-none">{unit}</span>
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="font-display text-[4.5rem] leading-[.85] tabular-nums text-warning">{best}</span>
+              {unit && <span className="mt-1.5 text-[14px] font-bold leading-none">{unit}</span>}
+              <span className="mt-1.5 text-[13px] font-bold leading-none text-muted-foreground">{under}</span>
+            </>
+          )}
+        </span>
+      )}
+    </button>
+  );
+}
+
+export function ParkSide({ next, who, court, cut, feature, doors, teams, record, onPlay, rules, first }: {
   next: { why: string; name: string; c?: string | undefined; line: string; button: string; onPlay: () => void };
   /** Him: his card, with his closet. */
   who: ReactNode;
@@ -44,6 +105,8 @@ export function ParkSide({ next, who, court, cut, doors, teams, record, onPlay, 
   court?: { value: string; all: readonly { id: string; name: string }[]; onPick: (id: string) => void } | undefined;
   /** A game the phone cut off: it takes the place of the next one. */
   cut?: { line: string; onKeep: () => void } | null | undefined;
+  /** Stands beside the next game; he and the doors then go under the two. */
+  feature?: Feature | undefined;
   doors: readonly Door[];
   teams: readonly SideTeam[];
   record: SideRecord;
@@ -53,10 +116,13 @@ export function ParkSide({ next, who, court, cut, doors, teams, record, onPlay, 
   /** Nothing played yet: the shortest way to say what this is stands where the advice will be. */
   first: string | null;
 }) {
+  // (Beside a game of its own there is no room for where to play in the next one's card: it goes to the doors.)
+  const there = feature && !cut ? court : undefined, here = there?.all.find((c) => c.id === there.value), other = there?.all.find((c) => c.id !== there.value);
+  const ways: readonly Door[] = there && here && other ? [...doors, { name: `At ${here.name}`, line: `Tap for ${other.name}`, onOpen: () => there.onPick(other.id) }] : doors;
   return (
     <>
       {/* (Each as tall as it is: opening the list of players beside it must not push Play off the screen.) */}
-      <div className="grid gap-3 landscape:grid-cols-2 landscape:items-start">
+      <div className={`grid gap-3 landscape:grid-cols-2 ${feature ? "landscape:gap-2" : "landscape:items-start"}`}>
         <section className="flex flex-col rounded-2xl border border-border bg-surface p-3.5" aria-label={cut ? "A game to go on with" : "The next game"}>
           <p className="text-[13px] leading-none text-muted-foreground">{cut ? "Not finished" : next.why}</p>
           <h3 className="mt-1.5 flex items-center gap-2 font-display text-3xl leading-none">
@@ -64,7 +130,7 @@ export function ParkSide({ next, who, court, cut, doors, teams, record, onPlay, 
             <span className="min-w-0 truncate">{cut ? cut.line : next.name}</span>
           </h3>
           <p className="mb-3 mt-1.5 text-[14px] leading-snug">{cut ? "It goes on with a check at the top. A new game takes its place." : (first ?? next.line)}</p>
-          {court && !cut && (
+          {court && !cut && !there && (
             <div className="mb-2 grid grid-cols-2 gap-1.5" role="group" aria-label="Where you play">
               {court.all.map((c) => (
                 <button key={c.id} type="button" aria-pressed={court.value === c.id} onClick={() => court.onPick(c.id)} className={`min-h-11 rounded-xl px-2 text-[14px] font-bold ${court.value === c.id ? "bg-foreground text-background" : "bg-surface-2"}`}>
@@ -77,20 +143,21 @@ export function ParkSide({ next, who, court, cut, doors, teams, record, onPlay, 
             {cut ? "Keep playing" : next.button}
           </button>
         </section>
-        {/* (Held sideways the other doors are under him, beside the next game: all of it is there without scrolling.) */}
-        <div className="grid gap-3 landscape:content-between landscape:gap-2">
+        {feature && <FeatureCard {...feature} />}
+        {/* (Held sideways he and the other doors are beside the next game, or in a row under it and the game of its own: all of it is there without scrolling.) */}
+        <div className={`grid gap-3 landscape:gap-2 ${feature ? "landscape:col-span-2" : "landscape:content-between"}`}>
           {who}
-          <div className={`grid gap-2 ${doors.length > 1 ? "grid-cols-2" : ""}`} role="group" aria-label="Other ways to play">
-            {doors.map((d) => (
+          {ways.length > 0 && <div className={`grid gap-2 ${ways.length > 1 ? "grid-cols-2" : ""} ${ways.length === 3 ? "landscape:grid-cols-3" : ""}`} role="group" aria-label="Other ways to play">
+            {ways.map((d) => (
               <button key={d.name} type="button" onClick={d.onOpen} className="flex min-h-14 items-center gap-1 rounded-2xl border border-border bg-surface px-3.5 py-2 text-left landscape:min-h-12 landscape:px-3">
                 <span className="min-w-0 flex-1">
                   <span className="block text-[15px] font-bold leading-tight">{d.name}</span>
-                  <span className={`mt-0.5 block text-[13px] leading-tight text-muted-foreground ${doors.length > 1 ? "landscape:hidden" : ""}`}>{d.line}</span>
+                  <span className={`mt-0.5 block text-[13px] leading-tight text-muted-foreground ${ways.length > 1 ? "landscape:hidden" : ""}`}>{d.line}</span>
                 </span>
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
               </button>
             ))}
-          </div>
+          </div>}
         </div>
       </div>
       <h3 className="mb-2 mt-5 font-display text-2xl leading-none">All eight, easiest first</h3>

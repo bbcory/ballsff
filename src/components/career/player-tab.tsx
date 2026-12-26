@@ -38,8 +38,8 @@ export interface TabProps {
 /** Basketball files its badges under short codes. */
 const KIND: Record<string, string> = { sht: "Shooting", fin: "Finishing", ply: "Playmaking", def: "Defense", reb: "Rebounding", phy: "Physical", sig: "Takeover" };
 
-export function PlayerTab({ kit, save, set, colors }: TabProps) {
-  const [open, setOpen] = useState<Open>(null);
+export function PlayerTab({ kit, save, set, colors, first = null }: TabProps & { /** The page to open at once. */ first?: "badges" | "skills" | null }) {
+  const [open, setOpen] = useState<Open>(first);
   const p = save.player;
   const t = tableOf(kit, p)!;
   const now = kit.world.now(save.world, p);

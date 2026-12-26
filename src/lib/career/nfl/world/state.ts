@@ -83,6 +83,8 @@ export interface HsState {
   /** School ab → where he'd stand on its depth chart at his position as a freshman, as he is today. */
   spot?: Record<string, number>;
   coach: Coach;
+  /** Schools that saw him up close at a weekend camp: each likes him a bit more from then on. */
+  camps?: string[];
   run: SeasonRun;
 }
 

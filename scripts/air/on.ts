@@ -4,7 +4,7 @@ import { makeRng } from "../../src/lib/games/rng";
 import { AirPractice, orderOf, practiceLos, THROWS, type Room } from "../../src/lib/rebuild/play/air-practice";
 import { L, play } from "./feel";
 import { THUMBS } from "./goals";
-export function run(balls: number, seed: number, alone: number, thumb = THUMBS.good, level = 0.5, room?: Room, each?: (s: AirPractice, k: number) => void) {
+export function run(balls: number, seed: number, alone: number, thumb = THUMBS.good, level = 0.5, room?: Room, each?: (s: AirPractice, k: number) => void, /** He has the ball and runs: true, the thumb has been dealt with. */ carries?: (s: AirPractice) => boolean) {
   const s = new AirPractice({ off: L[0]!, def: L[1]!, play, los: practiceLos(), rng: makeRng(seed) }, alone ? "alone" : "covered", orderOf(alone ? "alone" : "covered")[0]!, 1, level, room, true), r = makeRng(seed + 99);
   const got: Record<string, number> = {}, gaps: number[] = [], leads: number[] = [];
   let k = 0, jump = 0, worst = "", up = false, press = 0, short = 0, side = 0, was = 0, first = true;
@@ -19,7 +19,7 @@ export function run(balls: number, seed: number, alone: number, thumb = THUMBS.g
       const left = b.aim.t - s.free.t, dx = b.aim.x + side - m.x, dy = b.aim.y - short * s.way - m.y, d = Math.hypot(dx, dy), q = Math.min(1, d / Math.max(0.1, left) / m.top + 0.03);
       if (!m.leap) s.run(d < 0.12 ? 0 : (dx / d) * q, d < 0.12 ? 0 : (dy / d) * q);
       if (s.kind !== "chest" && left <= press && !up) (up = true), s.press(THROWS[s.kind].past || s.kind === "low" ? "dive" : "jump");
-    } else s.thumb(0, 1);
+    } else if (!carries?.(s)) s.thumb(0, 1);
     s.step();
     each?.(s, k);
     for (const e of s.ents) {

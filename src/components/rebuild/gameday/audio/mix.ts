@@ -63,6 +63,7 @@ function pump() {
 }
 
 interface Live {
+  id: SoundId;
   src: AudioBufferSourceNode;
   gain: GainNode;
   vol: number;
@@ -170,11 +171,22 @@ export class Mix {
         out = out.connect(p);
       }
       out.connect(this.dry);
-      const l: Live = { src, gain, vol: c.vol, at, end: at + b.duration / c.rate };
+      const l: Live = { id: c.id, src, gain, vol: c.vol, at, end: at + b.duration / c.rate };
       src.onended = () => out.disconnect();
       src.start(at);
       this.live.push(l);
     }
+  }
+  /** These have been overtaken by what happened: away with them, softly. */
+  stop(ids: readonly SoundId[]) {
+    if (!ids.length) return;
+    const t = this.ctx.currentTime;
+    for (const l of [...this.live]) if (ids.includes(l.id)) this.end(l, t);
+  }
+  /** `dry`: nothing comes back from the stands (a practice: nobody is in them). */
+  echoes(dry: boolean) {
+    const to = dry || !this.venue ? 0 : ROOM[this.venue].wet;
+    if (this.wet.gain.value !== to) this.wet.gain.value = to;
   }
   private end(l: Live, t: number) {
     // (One that hasn't begun is simply never heard.)

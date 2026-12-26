@@ -192,11 +192,15 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
                   {tray.thing?.toggle && <Switch t={tray.thing.toggle} on={wearing(mine, tray.thing.toggle)} num={who.num ?? "1"} onPick={(change) => put(change, tray.thing!.turn)} />}
                   {tray.thing && !tray.thing.cloth && (
                     <Shapes name={tray.thing.what} row={tray.thing.row}>
-                      {tray.thing.items.map((i) => (
-                        <Tile key={i.label} label={i.label} on={wearing(mine, i)} onPick={() => put(i.put, tray.thing!.turn)} shape={SHAPE} says={!tray.thing!.quiet}>
-                          <Shot stage={ready} who={who} outfit={{ ...mine, ...i.put }} part={tray.thing!.part} turn={kind.turn} />
-                        </Tile>
-                      ))}
+                      {tray.thing.items.map((i) => {
+                        return i.deed && !i.deed.have() ? (
+                          <NotYet key={i.label} label={i.label} deed={i.deed.says} />
+                        ) : (
+                          <Tile key={i.label} label={i.label} on={wearing(mine, i)} onPick={() => put(i.put, tray.thing!.turn)} shape={SHAPE} says={!tray.thing!.quiet}>
+                            <Shot stage={ready} who={who} outfit={{ ...mine, ...i.put }} part={tray.thing!.part} turn={kind.turn} />
+                          </Tile>
+                        );
+                      })}
                     </Shapes>
                   )}
                   {tray.thing?.cloth && (
@@ -396,6 +400,36 @@ function Tile({ label, on, onPick, shape, yours = false, says = true, children }
       <span className={`grid w-full place-items-center overflow-hidden ${shape}`}>{children}</span>
       {says && <span className="w-full truncate px-0.5 pb-1.5 text-center text-[12px] font-bold leading-none tracking-[-0.01em]">{label}</span>}
     </button>
+  );
+}
+
+/** Not his yet: its shape in the dark, and what he has to do for it. Nothing to tap. (A dark picture of him showed a chest, not gloves.) */
+function NotYet({ label, deed }: { label: string; deed: string }) {
+  return (
+    <div role="img" aria-label={`${label}, not yours yet: ${deed}`} className="col-span-2 flex w-full min-w-0 flex-col overflow-hidden rounded-2xl bg-foreground/20">
+      <span className="min-h-0 w-full flex-1 overflow-hidden pt-1.5 landscape:h-[3.05rem] landscape:flex-none">
+        <DarkGloves />
+      </span>
+      <span className="w-full truncate px-0.5 pb-1.5 text-center text-[12px] font-bold leading-none tracking-[-0.01em]">{deed}</span>
+    </div>
+  );
+}
+
+/** A pair of gloves as one dark shape each: fingers, thumb, and the cuff set off from them. */
+function DarkGloves() {
+  const one = (
+    <>
+      <path d="M12 27V14M18.5 25V9.5M25 25V9.5M31.5 27V13" fill="none" stroke="currentColor" strokeWidth="5.9" strokeLinecap="round" />
+      <path d="M31 38.5C36 37.5 39 33.5 40.5 28.5" fill="none" stroke="currentColor" strokeWidth="7.4" strokeLinecap="round" />
+      <path d="M9.2 24h25.1v12.5a7 7 0 0 1-7 7H16.2a7 7 0 0 1-7-7z" fill="currentColor" />
+      <path d="M12.5 44.9h18.5l2 8.1a1.5 1.5 0 0 1-1.5 1.8H12a1.5 1.5 0 0 1-1.5-1.8z" fill="currentColor" />
+    </>
+  );
+  return (
+    <svg viewBox="0 0 100 58" className="mx-auto h-full max-h-[4.2rem] w-full text-background" aria-hidden>
+      <g transform="translate(3 2)">{one}</g>
+      <g transform="translate(97 2) scale(-1 1)">{one}</g>
+    </svg>
   );
 }
 

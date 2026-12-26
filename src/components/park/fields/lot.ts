@@ -1042,7 +1042,8 @@ export function make(
       board.shout(text, color !== "#e33d3d");
     },
     score(home, away, down, toGo) {
-      board.setScore(home, away);
+      // (With no down it is the practice's score, or the moment after a touchdown: the number jumps.)
+      board.setScore(home, away, !down);
       board.title = down
         ? `${["1ST", "2ND", "3RD", "4TH"][down - 1] ?? down} & ${toGo > 0 ? toGo : "GOAL"}`
         : "THE LOT";

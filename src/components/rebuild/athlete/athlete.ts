@@ -936,6 +936,14 @@ export class Athlete {
   private strides: ArcadeWalk | null = null;
   /** How far round his stride he is (arcade), and the shape he was in as he set off. */
   private stride = 0;
+  /** Where he is in his round of two steps (arcade football), 0 to 1: both ways of running put the left foot down at 0. Set it as a move begins or ends, so that
+   *  the drawing and his legs are at the same step and no foot slips. */
+  get step() {
+    return this.stride;
+  }
+  set step(u: number) {
+    if (Number.isFinite(u)) this.stride = ((u % 1) + 1) % 1;
+  }
   private ways: { id: AnyMove; mirror: boolean; k: number }[] = [];
   private gallop(P: Float32Array, g: Going, vf: number, vl: number, w: number) {
     const { of, v } = gaits(vf, vl, g.arcade === "heavy", g.low);
@@ -1318,7 +1326,7 @@ export class Athlete {
     for (let i = BI.clavp as number; i < BI.thighp; i++) {
       const q = this.bones[i]!.quaternion;
       const was = (this.armWas[i] ??= q.clone());
-      if (!free[i < BI.clavn ? 0 : 1]) q.copy(was.rotateTowards(q, most * Math.max(dt, 1 / 120)));
+      if (!free[i < BI.clavn ? 0 : 1]) q.copy(was.rotateTowards(q, dt > 0 ? most * Math.max(dt, 1 / 120) : 0));
       was.copy(q);
     }
     this.root.updateMatrixWorld(true);
@@ -1620,6 +1628,11 @@ export class Athlete {
       h.raw.copy(at), h.shown.copy(at);
       for (const v of [h.rv, h.v, h.off, h.offV]) v.set(0, 0, 0);
       h.on = true;
+      return;
+    }
+    // (No time has passed, the game stands still: he stays as he was shown. How fast it goes can't be said then, and nothing of it may be kept.)
+    if (dt <= 0) {
+      if (h.off.lengthSq() > 1e-6) this.bend(from, this.root.localToWorld(_p1.copy(at).add(h.off).multiplyScalar(this.H)), true, i < 2 ? 3 : 2);
       return;
     }
     const rv = _p2.copy(at).sub(h.raw).divideScalar(dt);

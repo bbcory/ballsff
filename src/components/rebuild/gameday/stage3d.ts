@@ -29,8 +29,8 @@ import { fenceHold, fenceShot, fenceSwing, swingPan } from "./fence-cam";
 import { bumpOf, landOf, type Side } from "./bumps";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
 import { CLOSE, duelMoves, loads, missOf, OPENED, stanceOf, STILL } from "./duel-moves";
-import { bring } from "@/lib/rebuild/play/contact";
 import { AirBall, AirMan } from "./air-men";
+import { feelOf, type Look, LOOKS } from "./feel";
 import { Arm, type ToBall } from "./in-the-air";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
 import { has, likeOf, packsSoon, ready, want } from "@/components/rebuild/athlete/packs";
@@ -105,6 +105,8 @@ const PS = 1.5;
 const HELD = 0.62;
 /** The same as it comes into his hands. */
 const INHAND = 0.92;
+/** The last bit of a ball's way into his hands takes this long (seconds; tight feels). */
+const HOMES = 0.075;
 /** How long a throw is drawn in his hand after it has left him (seconds), for one that is in the air this long. */
 const _n1 = new THREE.Vector3();
 /** Seconds before it lands that a pass starts to be drawn for how it will end; and how far off a ball a man can be and have a hand on it (yards). */
@@ -928,8 +930,10 @@ export class Rig {
     } else if (this.coast) this.coast = null;
     const rest = this.rest;
     const [ex, ey] = [e.x + (rest?.x ?? 0), e.y + (rest?.y ?? 0)];
-    let nx = ease(this.px, ex + (this.coast?.x ?? 0), k);
-    let ny = ease(this.py, ey + (this.coast?.y ?? 0), k);
+    // (Tight: he is drawn where he is, not a picture behind it.)
+    const near = this.airy && this.taut && Math.hypot(ex - this.px, ey - this.py) < 1.2 ? 1 : k;
+    let nx = ease(this.px, ex + (this.coast?.x ?? 0), near);
+    let ny = ease(this.py, ey + (this.coast?.y ?? 0), near);
     let speed = Math.hypot(mvx, mvy);
     let head = this.coast?.face ?? this.rest?.face ?? this.watch ?? e.dir;
     this.watch = null;
@@ -956,8 +960,8 @@ export class Rig {
     const beaten = e.pose === "down" && e.side === "d" && !sim.result && this.act?.kind !== "tackle" && this.fall < 0.5 && !laid;
     const down = e.pose === "down" && !beaten && !this.risen;
     // (Arcade: with his arms out wide he goes round no faster than a man can, quicker when he is running.)
-    const round = turn(this.face, head) * Math.min(1, dt * 12);
-    const most = arcadeFootball() && (!hasBall || this.airy) ? (e.pose === "cover" ? 5.5 : this.airy ? (/^(au|ld|dv|dg|du|dq|tw|df|ab|ad|ln)/.test(this.doing) ? (/^tw/.test(this.doing) ? 7 : 5) : Math.min(12, 6.5 + speed * 1.2)) : 6.5 + speed * 1.2) * dt : 9;
+    const taut = this.airy && !this.doing ? this.taut : null, round = turn(this.face, head) * Math.min(1, dt * (taut?.eager ?? 12));
+    const most = taut ? taut.turn * dt : arcadeFootball() && (!hasBall || this.airy) ? (e.pose === "cover" ? 5.5 : this.airy ? (/^(au|ld|dv|dg|du|dq|tw|df|ab|ad|ln)/.test(this.doing) ? (/^tw/.test(this.doing) ? 7 : 5) : Math.min(12, 6.5 + speed * 1.2)) : 6.5 + speed * 1.2) * dt : 9;
     this.face += clamp(round, -most, most);
     this.root.position.set(nx + this.nx + this.lx - HALF, 0, -(ny + this.ny + this.ly));
     this.root.rotation.y = -this.face;
@@ -1956,6 +1960,8 @@ export class Rig {
   up = 0;
   /** He is in a down of free football. */
   airy = false;
+  /** How his body follows his legs in a tight feel (feel.ts); null: as ever. */
+  taut: Look | null = null;
   private hipWas: number | null = null;
   private eyesOn = 0;
   private readonly gaze = [new THREE.Quaternion(), new THREE.Quaternion()] as const;
@@ -2914,6 +2920,29 @@ export class Stage {
   }
   /** Free football: each man of it as he is seen (air-men.ts). What becomes of him is read off him, not told in words. */
   private airMen = new Map<string, AirMan>();
+  /** Tight feels: a contact settled at the last moment leaves no time for his hands to be there. The ball doesn't leap into them then: it goes the last bit of its way in the
+   *  moment the men stand still, by the wall's clock. `by` = how far off it still was, `was` = where it was seen last and whose it was. */
+  private homing: { was: THREE.Vector3; held: string | null; by: THREE.Vector3; t: number; has: number; /** Where his hands had it. */ raw: THREE.Vector3; /** How fast it flew last (yards a second, the rules' own). */ flew: number } | null = null;
+  private homes(held: string | null, wall: number, man: { vx: number; vy: number } | undefined, dt: number, flies: number) {
+    const p = this.ball.position, h = (this.homing ??= { was: p.clone(), held, by: new THREE.Vector3(), t: 9, has: 9, raw: p.clone(), flew: 0 });
+    h.has = held && h.held === held ? h.has + wall : 0;
+    // (Also from the one hand into the other, as both close on it: no quicker than hands go.)
+    if (held && h.held === held && h.has < 0.6 && man) h.was.add(_b1.set(man.vx * dt, 0, -man.vy * dt)), h.raw.add(_b1);
+    const over = held && h.held === held && h.has < 0.6 && h.raw.distanceTo(p) > 0.3;
+    h.raw.copy(p);
+    // (In this picture it goes towards his hands as far as it flies in one, no farther: caught clean it is in them at the touch, and only one that is late goes on from there.)
+    if (held && !h.held) h.was.add(_b1.copy(p).sub(h.was).clampLength(0, h.flew * dt + 0.1));
+    if ((held && !h.held) || over) {
+      h.by.copy(h.was).sub(p);
+      // (Farther than any hand could be off: the picture was cut, that is no flight.)
+      h.t = h.by.length() > 4.5 ? 9 : 0;
+    } else h.t += wall;
+    h.held = held;
+    const u = h.t / HOMES;
+    if (held && u < 1) p.addScaledVector(h.by, 1 - u * u * (3 - 2 * u));
+    if (!held) h.flew = flies;
+    h.was.copy(p);
+  }
   private airBall = new AirBall();
   private airborne(sim: PlaySim, e: Ent, r: Rig, dt: number) {
     const w = sim.free!, m = w.men.find((x) => x.id === e.id);
@@ -2929,7 +2958,7 @@ export class Stage {
     const o = m.leap ? w.men.find((x) => x !== m && x.leap?.kind === "jump" && Math.hypot(x.x - m.x, x.y - m.y) < 0.6 * m.tall) : undefined, or = o && this.rigs.get(o.id);
     // (A new jump: what touched him in the last one is over. The word "up" of a thumb between two steps never gets here.)
     if (m.leap && !m.leap.from && !m.bumped && r.touchedOn && w.t - m.leap.at < 0.1) r.touchedOn = null;
-    man.step(r, m, w, dt, o && or ? { ...or.joints(), up: o.up } : null, (dx, dy) => void bring(w, m, dx, dy), w.men.find((x) => x.side !== m.side && Math.hypot(x.x - m.x, x.y - m.y) < 2 * m.tall) ?? null);
+    man.step(r, m, w, dt, o && or ? { ...or.joints(), up: o.up } : null, undefined, w.men.find((x) => x.side !== m.side && Math.hypot(x.x - m.x, x.y - m.y) < 2 * m.tall) ?? null);
     // (Turned so that the dive goes the way he flies, or so that the two of them fit together.)
     const to = man.faces ?? man.face;
     if (to !== null) r.watch = to;
@@ -4953,6 +4982,8 @@ export class Stage {
       rig.nudge(ox, oy, dt);
       rig.lean2(this.leans.get(e.id));
       rig.airy = !!sim.free;
+      // (Only the thumb's own man: the computer's changes his mind all the time, and turned as sharply he would twitch.)
+      rig.taut = sim.free && (sim as { me?: { id: string } }).me?.id === e.id ? LOOKS[feelOf(sim)] : null;
       flatOut(!!sim.free);
       if (sim.free) this.airborne(sim, e, rig, dt);
       else if (rig.up || rig.toBall) (rig.up = 0), (rig.toBall = null);
@@ -5095,7 +5126,11 @@ export class Stage {
       this.ballShadow.scale.set(0.8, 0.8, 1);
     }
 
+    if (sim.free && LOOKS[feelOf(sim)]) this.homes(b.held ?? null, o.wall ?? dt, sim.free.men.find((m) => m.id === b.held), dt, Math.hypot(sim.free.ball?.vx ?? 0, sim.free.ball?.vy ?? 0, sim.free.ball?.vz ?? 0));
+    else this.homing = null;
     this.ball.scale.setScalar(PS * 0.98 * size);
+    // (Pressed together in his hands for a moment as he takes it: free football.)
+    if (o.squeeze) this.ball.scale.multiply(_b1.set(1 + 0.22 * o.squeeze, 1 + 0.22 * o.squeeze, 1 - 0.26 * o.squeeze));
 
     // Paint on the grass.
     const rb = this.ribbons;

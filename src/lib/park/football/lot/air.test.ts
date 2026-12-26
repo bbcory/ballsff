@@ -7,7 +7,9 @@ import { AIR_PRESSES, ENGINE_PRESSES, LOT_PRESSES, LotDoor, type LotSave } from 
 // and their places, and at 0 none of it does anything.
 const snapped = (door: LotDoor) => {
   door.call(0, "deep", false);
-  door.snap(0);
+  // (He goes out for it, so the teammate who throws snaps it when the door's short wait is over.)
+  for (let i = 0; i < 900 && door.stage !== "play"; i++) door.step();
+  if (door.stage !== "play") throw new Error("the down never began");
   for (let i = 0; i < 20; i++) door.step();
   return door;
 };

@@ -9,6 +9,11 @@ import { loadKit } from "@/lib/career/kit";
 import { blankBuild, settle } from "@/lib/career/math";
 import { pieOf } from "@/lib/career/pie";
 import { cardOf, writeCareer } from "@/lib/career/store";
+import { GOLD } from "@/lib/park/gold-gloves";
+import { dayOf, today, TODAY } from "@/lib/park/today";
+// (&man=12.8.15: today's man switched on, here only, with these as his last goes; &beaten=1: he has beaten him already.)
+{ const g = new URLSearchParams(location.search).get("man"); localStorage.removeItem("bb.park.today"); if (g !== null) { TODAY.on = true; localStorage.setItem("bb.park.today", JSON.stringify({ goes: g.split(".").filter(Boolean).map(Number) })); const t = today()!; if (new URLSearchParams(location.search).has("beaten")) localStorage.setItem("bb.park.today", JSON.stringify({ goes: [], day: dayOf(), num: t.num, beaten: true })); console.log(`TODAY ${t.man.n} of ${t.man.team.name}, ${t.num}`); } }
+if (new URLSearchParams(location.search).has("gold")) GOLD.on = true; // (&gold=1: the gold gloves switched on, here only.)
 localStorage.setItem("bb-arcade", "1");
 const q = new URLSearchParams(location.search), sport = (q.get("sport") ?? "nba") as CareerSport, on = q.get("s") === "on", want = q.get("want") ?? "play";
 const kit = await loadKit(sport);
@@ -18,6 +23,7 @@ for (const [slot, [first, last, pos, num]] of ([["Jay", "Rivers", sport === "nba
   await writeCareer(s, cardOf(kit, s) as never);
 }
 for (const k of ["bb-park-record", "bb-park-last", "bb-park-football", "bb-park-you", "bb-park-you-football", "bb-park-game"]) localStorage.removeItem(k);
+localStorage.removeItem("bb.park.one.best"); if (q.has("best")) localStorage.setItem("bb.park.one.best", q.get("best")!);
 if (on) { localStorage.setItem("bb-park-record", JSON.stringify({ sunday: [2, 0], rattlers: [1, 1], deep: [0, 1] })); localStorage.setItem("bb-park-last", JSON.stringify("rattlers")); (await import("@/lib/park/football/lot/kept")).countLot(localStorage, "night", true); (await import("@/lib/park/football/lot/kept")).countLot(localStorage, "moving", true); }
 const Page = sport === "nba" ? (await import("@/components/park/play")).ParkPlay : (await import("@/components/park/football/page")).FootballPark;
 const root = createRootRoute({ component: () => <Page onClose={() => undefined} /> }), router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
@@ -30,9 +36,11 @@ const tap = async (b: HTMLElement | undefined, real = true) => { if (!b) return 
 const words = (document.querySelector("[role=dialog]")?.textContent ?? "").trim().split(/\s+/).length;
 if (want === "play") await tap(find(/^Play( them again| there again)?$/), false);
 if (want === "who") { await tap(find(/^Change player/, /Rivers/)); await tap([...document.querySelectorAll<HTMLElement>("[role=radio]")].find((b) => /Bell/.test(b.textContent ?? "")), !q.has("open")); }
-if (want === "catch") await tap(find(/^Catch practice/), false);
+if (want === "catch") await tap(find(/^Catch practice/, /^One on one/i), false);
 if (want === "gym") await tap(find(/^(Play f|F)ive on five/), false);
 if (want === "friends") await tap(find(/With friends|^Friends/), false);
 if (want === "last") await tap(find(/8\. /, /The Regulars/, /The Keyholders/), false);
 console.log(`WANT ${want} (${sport}, ${on ? "has played" : "new"}, ${innerWidth}x${H}): ${taps} taps, ${scrolled} px to scroll; the page is ${((box?.scrollHeight ?? H) / H).toFixed(1)} screens long, ${words} words`);
+// (&go=18: the game is opened after all, and the picture is of it, so many seconds in. &tapin=^Defense: that button is tapped in it.)
+if (q.has("go")) { find(/^Play( them again| there again)?$/)?.click(); await wait(Number(q.get("go")) * 1000); if (q.has("tapin")) { find(new RegExp(q.get("tapin")!))?.click(); await wait(400); } console.log("IN THE GAME:", [...document.querySelectorAll("button")].map((b) => say(b).trim().slice(0, 60)).join(" | ")); document.title = "done"; await wait(1e6); }
 if (!q.has("stay")) box?.scrollTo(0, 0); await wait(300); document.title = "done";
