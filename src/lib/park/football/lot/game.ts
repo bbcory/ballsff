@@ -64,8 +64,6 @@ export class LotGame {
   /** A touchdown of his team's: 1 or 2 is still to be chosen (`tryFor`). */
   choosing = false;
   private readonly seed: number;
-  private readonly calls: Rng;
-  private readonly eyes: Rng;
   private passer: FootPasser | null = null;
   private free: FootFree | null = null;
 
@@ -75,8 +73,6 @@ export class LotGame {
     this.seed = mixSeed(seed, `lot:${teamId}`);
     this.g = newFoot(first, rules);
     this.brain = new FootBrain(this.team, makeRng(mixSeed(this.seed, "brain")));
-    this.calls = makeRng(mixSeed(this.seed, "calls"));
-    this.eyes = makeRng(mixSeed(this.seed, "eyes"));
     this.mates = crew("Mate", 5).slice(0, 4).map((p, i) => ({ ...p, n: MATES[i]![0], j: MATES[i]![1] }));
   }
 
@@ -99,11 +95,13 @@ export class LotGame {
   start(call?: LotCall): LotDown {
     const { g, mates, me } = this;
     const theirs = g.poss === 1;
+    // Fresh at the top of every down, from the seed and the count of snaps: a phone that takes the game over there plays the same down.
+    const [calls, eyes]: [Rng, Rng] = [makeRng(mixSeed(this.seed, `calls${g.snaps}`)), makeRng(mixSeed(this.seed, `eyes${g.snaps}`))];
     const [thrower, snapper, a, b] = mates as [Player, Player, Player, Player];
     const play = theirs ? this.brain.call(g) : playOf(call?.play ?? "cross");
     // A pitch goes to the last man of the five, and that is always him: with a pitch nobody "throws".
     const mine = !theirs && play.id !== "pitch" && (call?.mine ?? true);
-    const look = theirs ? callLook(g, this.calls) : this.brain.cover(g);
+    const look = theirs ? callLook(g, calls) : this.brain.cover(g);
     if (look === "blitz") g.blitzed = true;
     // The down wants its men in order (down.ts `lineupOf`): who throws, who snaps (and rushes on defense), then three more, the runner last.
     const us = theirs ? [thrower, me, snapper, a, b] : mine ? [me, snapper, thrower, a, b] : [thrower, snapper, a, b, me];
@@ -115,8 +113,8 @@ export class LotGame {
     sim.control(sim.at("d", MEN[g.rules.men].d[0]!).id);
     if (job === "skill") sim.takeOff(me.id, 0);
     else sim.own(me.id);
-    this.passer = theirs ? new FootPasser(this.brain.mind, this.brain.style, this.eyes, toGo(g), matters(g)) : null;
-    this.free = theirs ? null : new FootFree(this.brain.mind, this.eyes);
+    this.passer = theirs ? new FootPasser(this.brain.mind, this.brain.style, eyes, toGo(g), matters(g)) : null;
+    this.free = theirs ? null : new FootFree(this.brain.mind, eyes);
     const task = theirs ? (look === "blitz" ? "You're coming. Go and get him." : "Guard the middle. After two lights, go and get him.") : mine ? `${play.name}. Find the open man.` : TASK[play.id];
     return (this.now = { down, job, theirs, play, look, task });
   }
