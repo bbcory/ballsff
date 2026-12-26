@@ -56,6 +56,7 @@ export function RowEnd({ won, lost, best, against, tells, again = false, onNext,
       says={lost ? `Lost ${text(lost)}. ${row} in a row.` : `Won ${text(won.at(-1) ?? [0, 0])}. ${row} in a row.`}
       button={!lost ? "Next man" : again ? "Run it back" : "Again"}
       stake={lost && again ? `Win and it's ${row + 1}, lose and it's over` : undefined}
+      leave={lost && again ? "Later" : undefined}
       onNext={onNext}
       onLeave={onLeave}
     />

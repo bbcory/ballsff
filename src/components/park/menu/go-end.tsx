@@ -43,7 +43,7 @@ const LOOK: Record<Ball["look"], string> = {
   goal: "border-2 border-dashed border-warning text-warning",
 };
 
-export function GoEnd({ balls, count, unit, small = false, room, total, best, word, says, button, stake, onNext, onLeave }: {
+export function GoEnd({ balls, count, unit, small = false, room, total, best, word, says, button, stake, leave = "Done", onNext, onLeave }: {
   balls: readonly Ball[];
   /** The big number when so many of the counted balls are in. */
   count: (n: number) => ReactNode;
@@ -62,6 +62,8 @@ export function GoEnd({ balls, count, unit, small = false, room, total, best, wo
   button: string;
   /** What hangs on it, small in the button. */
   stake?: string | undefined;
+  /** What the small button says: "Later" where something waits for him. */
+  leave?: string | undefined;
   onNext: () => void;
   onLeave: () => void;
 }) {
@@ -128,7 +130,7 @@ export function GoEnd({ balls, count, unit, small = false, room, total, best, wo
         </span>
       </button>
       <button type="button" onClick={onLeave} className="absolute right-[max(0.75rem,env(safe-area-inset-right))] top-[max(0.75rem,env(safe-area-inset-top))] h-11 rounded-xl bg-background/85 px-4 text-[14px] font-bold">
-        Done
+        {leave}
       </button>
     </div>
   );
