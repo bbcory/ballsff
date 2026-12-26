@@ -18,7 +18,7 @@ const LATE = 0.35;
 /** On a blitz he starts this far off the ball: long enough to be seen coming, and thrown over. */
 const BLITZ = 1.5;
 /** The Lot is about the man with the ball and the man in front of him: just running into each other is a tackle, a move at the right moment is worth more. */
-const [GRIP, MOVES] = [0.18, 0.32];
+const [GRIP, MOVES] = [0.24, 0.44];
 export type ParkLook = "man" | "zone" | "blitz";
 /** Who plays, by men a side. The first name of the defense is the rusher. */
 export const MEN: Record<5 | 6 | 7, { o: Man[]; line: string[]; d: string[] }> = {
@@ -86,7 +86,7 @@ export class ParkDown {
       if (e.side !== "d") continue;
       const his = COVERS[e.role] && sim.ents.find((x) => x.side === "o" && x.role === COVERS[e.role]);
       if (e === this.rusher) put(e, 20.8, o.look === "blitz" ? BLITZ : 4);
-      else if (wide && his) (put(e, his.x + (his.x < 20 ? 0.6 : -0.6), his === this.snapper ? 3.5 : Math.max(2.5, his.y + (o.off5 ?? OFF) - sits * 0.75)), (e.man = his.id));
+      else if (wide && his) (put(e, his.x + (his.x < 20 ? 0.6 : -0.6), his === this.snapper ? 3.5 : Math.max(2.5, his.y + (o.off5 ?? OFF)) - sits * 0.6), (e.man = his.id));
       else {
         const z = ZONE[e.role]!;
         put(e, z[0], (z[2] ? 11 : 6) - sits);

@@ -56,6 +56,8 @@ It goes in like basketball's Park: its own folder, and every line in shared file
 **Throwing short at once, every time.** The ball out long before the count is over beat everything: nothing punished it. Now the defense remembers. After two quick short ones in a row they stand closer and sit on the short throw, harder after three. A run, a deep one, or a throw that waits, and they back off. You can see it before the snap, and what it opens is the grass behind them. The same throw is worth 7.8 yards at first and 5.0 when they sit on it.
 **The blitz.** He starts a step and a half off the ball, so there is time to see him and throw over him. Sending him every time is no longer a way to win; it is a choice, about even.
 
+What they cost: on the same 400 games the better player won 74% before and 69% after. Caught (62%), touchdown drives (55%) and length (under 8 minutes) held. Quick means let go in the first 1.1 seconds; most people take 1.4 or more, so only somebody who does it on purpose ever meets it.
+
 ## The biggest risk
 
 **Whether anybody is open, or everybody is.** Our passing is tuned for eleven men and a line that holds. With four receivers, five defenders and three seconds of peace it could be a catch every time, or never. So before anything is drawn, the computer plays a few hundred games against itself: about six or seven passes in ten caught, half the drives a touchdown, the better thumb winning three games of four. If we can't get there, the format is wrong, and we have lost only the rules.

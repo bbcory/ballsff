@@ -65,7 +65,7 @@ export const sitsOn = (g: FootGame): 0 | 1 | 2 => Math.max(0, Math.min(2, g.quic
 /** Short: less than this in the air. */
 const SHORT = 12;
 /** Early: this long before the count is over (seconds). */
-const EARLY = 0.7;
+const EARLY = 0.9;
 /** Write a down into the game. `threw`: when the ball left his hand (ParkDown.threw), null for a run. True: a touchdown, and the try is to be chosen (unless that won it). */
 export function applyFoot(g: FootGame, r: PlayResult, threw: number | null = null): boolean {
   const [o, d] = [g.poss, other(g.poss)];
