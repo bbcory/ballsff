@@ -1,0 +1,19 @@
+// The made-up people of the Park drawings and benches, and what they wear. Everybody here is invented.
+import type { Outfit } from "@/components/park/clothes/wear";
+export interface Actor { id: string; ht: number; wt: number; look: object; fit?: Partial<Outfit> | null; hat?: Outfit["hat"] }
+export const BASE: Outfit = { top: "hoodie", topA: "#f0b429", topB: "#1b1e26", topP: "block", low: "joggers", lowA: "#1b1e26", lowB: "#f0b429", hat: "none", hatA: "#1b1e26", hatB: "#f0b429", shoe: "#f4f4f2", shoeB: "#f0b429", sole: "#f4f4f2" };
+const hero = (frame: string, hair: object, beard?: object, face: object = {}, head = "a") => ({ head, face, hair, ...(beard ? { beard } : {}), frame });
+const NIGHT: Partial<Outfit> = { topA: "#14151b", topB: "#c22f2f", topP: "block", lowA: "#14151b", lowB: "#c22f2f", hat: "none", hatA: "#c22f2f", hatB: "#14151b", shoe: "#c22f2f", shoeB: "#14151b", sole: "#e8e8e6" };
+export const CAST: Record<string, Actor> = {
+  you: { id: "park-you", ht: 77, wt: 200, look: { skin: "#7d4e34", hero: hero("natural", { style: "twists", color: "#15110f" }, { style: "goatee", color: "#15110f" }) }, fit: { hat: "capback" } },
+  slim: { id: "park-slim", ht: 74, wt: 165, look: { skin: "#c78d63", hero: hero("slight", { style: "curly", color: "#2a1a10" }, undefined, {}, "c") }, fit: { topA: "#d9d4c7", topB: "#c2452d", topP: "stripes", lowA: "#5a6b52", lowB: "#d9d4c7", hat: "beanie", hatA: "#c2452d", hatB: "#a93822", shoe: "#c2452d", shoeB: "#f4f4f2" } },
+  big: { id: "park-big", ht: 82, wt: 300, look: { skin: "#533121", hero: hero("wide", { style: "cornrows", color: "#120e0c" }, { style: "full", color: "#120e0c" }, {}, "n") }, fit: { topA: "#3f5fd6", topB: "#e9ecf4", topP: "slash", lowA: "#2a2e38", lowB: "#3f5fd6", hat: "cap", hatA: "#e9ecf4", hatB: "#3f5fd6", shoe: "#1d2230", shoeB: "#3f5fd6" } },
+  tall: { id: "park-tall", ht: 81, wt: 215, look: { skin: "#e5bb9d", hero: hero("lean", { style: "messy", color: "#5b3a20" }, { style: "stubble", color: "#5b3a20" }, {}, "j") }, fit: { topA: "#6d4bb8", topB: "#241b3a", topP: "patches", lowA: "#d5d0c4", lowB: "#6d4bb8", shoe: "#f4f4f2", shoeB: "#6d4bb8" } },
+  // The computer's team in the drawings.
+  n1: { id: "park-n1", ht: 75, wt: 185, look: { skin: "#a87450", hero: hero("wiry", { style: "buzzfade", color: "#17110d" }, { style: "stubble", color: "#17110d" }, {}, "g") }, fit: NIGHT },
+  n2: { id: "park-n2", ht: 83, wt: 270, look: { skin: "#46281b", hero: hero("strong", { style: "bald", color: "#120e0c" }, { style: "full", color: "#120e0c" }, {}, "f") }, fit: { ...NIGHT, hat: "beanie" } },
+  n3: { id: "park-n3", ht: 79, wt: 210, look: { skin: "#d5a27c", hero: hero("cut", { style: "longdreads", color: "#20130c" }, undefined, {}, "i") }, fit: { ...NIGHT, topP: "slash" } },
+};
+// Things in the closet, on him.
+const TOPS: Partial<Outfit>[] = [{}, { topA: "#1c1f27", topB: "#7a8296", topP: "plain" }, { topA: "#e9e5da", topB: "#2f6b4f", topP: "stripes" }, { topA: "#3f5fd6", topB: "#e9ecf4", topP: "slash" }, { topA: "#cf4b7a", topB: "#2a1533", topP: "patches" }, { topA: "#2f6b4f", topB: "#e9e5da", topP: "block" }];
+TOPS.forEach((t, i) => (CAST[`t${i}`] = { ...CAST["you"]!, fit: { ...CAST["you"]!.fit, ...t } }));

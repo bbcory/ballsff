@@ -6,6 +6,7 @@
  */
 import * as THREE from "three";
 import { type Athlete, BI, fingerSkin, hostOf, shaper } from "./athlete";
+import type { HeroPart } from "./hero-data";
 import { ARCADE_FILES, ARCADE_LEVELS, ARCADE_SHAPES, ARCADE_UP as UP } from "./arcade-data";
 import { FLASH, FLASH_COLS, INK_AT, inkFor, inkSpec } from "./arcade-ink";
 import type { FootballKit } from "./hero-football";
@@ -70,7 +71,7 @@ function flashSheet(): THREE.DataTexture {
     .catch(() => void (sheet = undefined));
   return t;
 }
-interface Shaped extends Part {
+export interface Shaped extends Part {
   shapes: { at: Uint16Array; d: Int8Array; k: number }[];
 }
 type Parts = Record<string, Shaped>;
@@ -99,9 +100,9 @@ function load(level: Level, football: boolean): Promise<void> {
       throw e;
     }));
 }
-function decode(bin: ArrayBuffer, level: number): Parts {
+export function decode(bin: ArrayBuffer, level: number, what: Record<string, HeroPart> = ARCADE_LEVELS[level]!): Parts {
   const out: Parts = {};
-  for (const [name, { v, t, at, m }] of Object.entries(ARCADE_LEVELS[level]!)) {
+  for (const [name, { v, t, at, m }] of Object.entries(what)) {
     let o = at;
     const cut = (n: number) => bin.slice(o, (o += n));
     const rest = Float32Array.from(new Int16Array(cut(v * 6)), (x) => x / 30000);
@@ -138,7 +139,7 @@ function decode(bin: ArrayBuffer, level: number): Parts {
   return out;
 }
 /** The part with his own face and build. */
-function shaped(d: Shaped, w: Partial<Record<string, number>>): Part {
+export function shaped(d: Shaped, w: Partial<Record<string, number>>): Part {
   const pos = d.rest.slice();
   let any = false;
   ARCADE_SHAPES.forEach((k, n) => {
@@ -187,7 +188,7 @@ function shaped(d: Shaped, w: Partial<Record<string, number>>): Part {
 }
 
 // ── what a corner is painted as (after hero-mesh's KIND) ────────────────────
-const K = {
+export const K = {
   ...KIND,
   hair: 20,
   tie: 21,
@@ -201,8 +202,10 @@ const K = {
 } as const;
 
 /** His parts, put together. Hair and what he wears on his head are made round the old head's place and ride up to his. */
-class Pile extends Sheet {
+export class Pile extends Sheet {
   mode: "raw" | "head" | "hair" = "raw";
+  /** Hair goes in under a hat. */
+  tuck: ((x: number, y: number, z: number) => V3) | undefined;
   override add(
     x: number,
     y: number,
@@ -224,6 +227,7 @@ class Pile extends Sheet {
     r2 = 0,
     r3 = 0,
   ): number {
+    if (this.tuck && this.mode === "hair") [x, y, z] = this.tuck(x, y, z);
     if (this.mode !== "raw") {
       let h = 0;
       for (let q = 0; q < 4; q++) if (bi[at + q] === BI.head) h += bw[at + q]! / 255;
@@ -932,6 +936,20 @@ function whiskers(g: Pile, skin: Part, m: HairMap, level: Level) {
   g.mode = was;
 }
 
+// ── everyday clothes ────────────────────────────────────────────────────────
+
+/** What he has on instead of a uniform (components/park/clothes). */
+export interface Street {
+  /** Which of his own skin still shows, by where it is on the resting man. */
+  keep(x: number, y: number, z: number): boolean;
+  dress(o: { g: Pile; part(p: Part, kind: number): void; fit(p: Shaped): Part; skull: Skull; level: Level }): void;
+  tuck?: ((skull: Skull) => (x: number, y: number, z: number) => V3) | undefined;
+  hat: boolean;
+  paint: { key: string; head: string; body: string; uniforms: Record<string, THREE.IUniform> };
+}
+/** The clothes put themselves here when their file has come down. Until then, and for anybody who hasn't picked any, he is in uniform. */
+export const street: { wear?: (gear: HeroSpec["gear"], level: Level) => Street | null } = {};
+
 // ── the paint ───────────────────────────────────────────────────────────────
 
 /** Thickness, arch, half length, tilt of each pair of brows (BROWS in hero-look.ts), in thousandths. */
@@ -973,6 +991,7 @@ interface Paint {
   marks: Record<string, number>;
   ink: Record<string, string>;
   kit: Kit;
+  street?: Street["paint"] | undefined;
 }
 const GLSL = `
 varying vec4 vK; varying vec4 vR; flat varying int vKind; float isSkin = 0.0;
@@ -1311,7 +1330,9 @@ function bodyMat(
     pantsC: { value: tint(l.football?.pants ?? "#ffffff") },
     stripeC: { value: tint(l.football?.stripe ?? "#ffffff") },
     cageC: { value: tint(l.football?.cage ?? "#888888") },
+    ...l.street?.uniforms,
   };
+  const [glsl, paint] = l.street ? [GLSL + l.street.head, PAINT.replace("} else { col = vR.rgb", `} ${l.street.body} else { col = vR.rgb`)] : [GLSL, PAINT];
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
@@ -1324,9 +1345,9 @@ function bodyMat(
         "#include <begin_vertex>\nvK = aK; vR = aR; vKind = int( aK.w * 255.0 + 0.5 );",
       );
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", `#include <common>\n${GLSL}`)
+      .replace("#include <common>", `#include <common>\n${glsl}`)
       .replace("#include <lights_physical_pars_fragment>", SOFT)
-      .replace("#include <map_fragment>", PAINT)
+      .replace("#include <map_fragment>", paint)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = rough;")
       // A bright edge from behind and above, so he stands out from anything.
       .replace(
@@ -1334,7 +1355,7 @@ function bodyMat(
         "{ float rim = smoothstep( 0.58, 0.84, 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ) ) * ( 0.3 + 0.7 * saturate( normal.y + 0.25 ) ); outgoingLight += ( diffuseColor.rgb * 0.75 + 0.07 ) * rim * 0.6 * rimK; }\n#include <opaque_fragment>",
       );
   };
-  m.customProgramCacheKey = () => "arcade-5";
+  m.customProgramCacheKey = () => (l.street ? `arcade-5-${l.street.key}` : "arcade-5");
   return m;
 }
 /** Two colors too close to tell apart at the edge of a letter. */
@@ -1532,10 +1553,12 @@ export function makeArcade(
   // (A skeleton without finger joints keeps the whole hand.)
   const fing = (p: Part): Part => (ath.hasFingers ? p : { ...p, bi: p.bi.map((b) => hostOf(b)) });
   const lid = !!fb?.helmet;
+  const own = fb || l.bust ? null : street.wear?.(l.gear, level);
   // Under pads and a helmet only his arms, neck and face are ever seen.
   part(fing(skin), K.skin, {
     keep: (i) => {
       const [y, z] = [skin.rest[i * 3 + 1]!, skin.rest[i * 3 + 2]!];
+      if (own) return own.keep(skin.rest[i * 3]!, y, z);
       // His waist is always under cloth; a deep crouch must not push it out.
       if (!l.bust && y > 0.45 && y < 0.7 && Math.abs(skin.rest[i * 3]!) < 0.16) return false;
       return fb
@@ -1582,6 +1605,15 @@ export function makeArcade(
       flat(pd["strap"]!, K.gear, "#ececea");
       if (fb.visor) flat(pd["visor"]!, K.rubber, fb.visor);
     }
+  } else if (own) {
+    part(d["shoes"]!, K.shoe, { at: boot });
+    own.dress({ g, part, fit: (p) => shaped(p, w), skull, level });
+    // Only what goes on his face and head.
+    g.mode = "head";
+    const { goggles = "none", gogglesC = "", guard = "none", guardC = "", band = "none", bandC = "" } = l.gear;
+    const face = { goggles, gogglesC, guard, guardC, band: own.hat ? "none" : band, bandC, sock: "no" };
+    wearGear(g, skin, d["shorts"]!, skull, face, { righty: true, level, hair: map.h.len, jersey: (s, t) => [s, t], arcade: true });
+    g.tuck = own.tuck?.(skull);
   } else if (!l.bust) {
     const cut = tailor(l.gear);
     const shorts = shaped(d["shorts"]!, w);
@@ -1628,7 +1660,7 @@ export function makeArcade(
   // (The shortest cuts are paint.)
   if (map.h.len > 0.0026 && !lid) {
     g.mode = "hair";
-    const band = l.bust ? null : bandOf(l.gear, 0.0245, 1.25);
+    const band = l.bust || own?.hat ? null : bandOf(l.gear, 0.0245, 1.25);
     const h = map.h;
     const curly = isCurly(h);
     const combed =
@@ -1651,7 +1683,7 @@ export function makeArcade(
   }
   g.mode = "raw";
   if (map.b.len > 0.0016 && (level < 2 || map.b.len > 0.003)) whiskers(g, skin, map, level);
-  const pic = letters(l.kit, l.bust ? 32 : [1024, 512, 256][level]!, fb);
+  const pic = letters(l.kit, l.bust || own ? 32 : [1024, 512, 256][level]!, fb);
   const shell = fb?.helmet ? shellPic(fb.helmet) : null;
   const lids = clamp(
     1 +
@@ -1679,6 +1711,7 @@ export function makeArcade(
       marks: look.marks,
       ink: l.ap.hero?.ink ?? inkFor(l.ap.tattoos, l.seed),
       kit: l.kit,
+      street: own?.paint,
     },
     pic,
     shell,
