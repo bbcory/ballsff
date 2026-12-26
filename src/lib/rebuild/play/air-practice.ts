@@ -58,7 +58,7 @@ export class AirPractice extends PlaySim {
 
   constructor(o: Omit<PlayOptions, "play" | "look"> & { play: Play }, mode: AirMode, kind: Throw, side: -1 | 1, /** 0 to 1: how good the computer's man is at it. */ readonly level = 0.5) {
     super({ ...o, look: "man", arcade: { o: 0, d: 0 } });
-    const self = this as unknown as { ents: Ent[]; skill: Ent[]; targets: Ent[]; order: Ent[] };
+    const self = this as unknown as { ents: Ent[]; skill: Ent[]; targets: Ent[]; };
     const wr = this.ents.find((e) => e.role === "WR1")!, cb = this.ents.find((e) => e.role === "CB1")!, qb = this.qb;
     const x = FIELD_W / 2 + side * 15.5;
     Object.assign(qb, { x: FIELD_W / 2, y: -6, sx: FIELD_W / 2, sy: -6 });
@@ -66,7 +66,6 @@ export class AirPractice extends PlaySim {
     Object.assign(cb, { x: x - side * 0.6, y: 5, sx: x, sy: 5, man: wr.id });
     const three = mode === "alone" ? [qb, wr] : [qb, wr, cb];
     self.ents = three;
-    self.order = three;
     [self.targets, self.skill] = [[wr], [wr]];
     this.byId = new Map(three.map((e) => [e.id, e]));
     [this.mode, this.kind] = [mode, kind];
