@@ -10,7 +10,7 @@ const turned = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** Flat after this long, whatever the ball does (seconds). */
 const FLAT = 0.15;
 /** Nothing is drawn faster than this (times its own speed): an arm or a leg would leap. */
-const FASTEST = 2;
+const FASTEST = 1.7;
 
 /** Which: by the way he flies against the way he faces (+ = to his right), and where the ball will be. `last` = his last few, newest first. */
 export function diveFor(off: number, from: number, c: Contact | null, last: readonly string[] = []): { id: string; flip: boolean } {
@@ -20,7 +20,7 @@ export function diveFor(off: number, from: number, c: Contact | null, last: read
   if (late && a < 65 && last[0] !== "dvMiss") return { id: "dvMiss", flip: right };
   if (a > 104) return { id: "dvBack", flip: right };
   if (a > 60) return { id: c && c.hands === (right ? "right" : "left") && c.at3.high < 0.75 ? "dvOne" : "dvSide", flip: right };
-  if (a > 14 || (c && a > 6 && Math.abs(c.at3.right) > 0.22)) return { id: "dvDiag", flip: right };
+  if (last[0] !== "dvDiag" && (a > 14 || (c && a > 6 && Math.abs(c.at3.right) > 0.22))) return { id: "dvDiag", flip: right };
   if (c && c.at3.high < 0.3) return { id: "dvScoop", flip: (c.at3.right ?? 0) < 0 };
   return { id: c?.way === "away" && last[0] !== "dvOver" ? "dvOver" : "dvAhead", flip: right };
 }

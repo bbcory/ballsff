@@ -58,6 +58,14 @@ describe("a man who goes up for it, as he is seen", () => {
     expect(jumpFor(6, 1.5, 1)).toEqual({ id: "auSide", flip: true });
     expect(jumpFor(6, 3, 1).id).toBe("auBack");
   });
+  it("never jumps the same way twice running out of a run, wherever the ball is", () => {
+    let was = "";
+    for (let n = 0; n < 60; n++) {
+      const one = jumpFor(6, 0.1, n, { ahead: ((n * 7) % 11) / 11 - 0.5, right: ((n * 5) % 7) / 7 - 0.5 }, was);
+      expect(one.id).not.toBe(was);
+      was = one.id;
+    }
+  });
   it("jumps again for the next ball, also when he presses at the very same moment", () => {
     const man = new AirMan("a"), r = dummy();
     for (const n of [1, 2]) {
