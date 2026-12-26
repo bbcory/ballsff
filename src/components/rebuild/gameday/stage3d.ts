@@ -106,6 +106,8 @@ const PS = 1.5;
 const HELD = 0.62;
 /** The same as it comes into his hands. */
 const INHAND = 0.92;
+/** The last bit of a ball's way into his hands takes this long (seconds; tight feels). */
+const HOMES = 0.075;
 /** How long a throw is drawn in his hand after it has left him (seconds), for one that is in the air this long. */
 const _n1 = new THREE.Vector3();
 /** Seconds before it lands that a pass starts to be drawn for how it will end; and how far off a ball a man can be and have a hand on it (yards). */
@@ -2919,6 +2921,21 @@ export class Stage {
   }
   /** Free football: each man of it as he is seen (air-men.ts). What becomes of him is read off him, not told in words. */
   private airMen = new Map<string, AirMan>();
+  /** Tight feels: a contact settled at the last moment leaves no time for his hands to be there. The ball doesn't leap into them then: it goes the last bit of its way in the
+   *  moment the men stand still, by the wall's clock. `by` = how far off it still was, `was` = where it was seen last and whose it was. */
+  private homing: { was: THREE.Vector3; held: string | null; by: THREE.Vector3; t: number } | null = null;
+  private homes(held: string | null, wall: number) {
+    const p = this.ball.position, h = (this.homing ??= { was: p.clone(), held, by: new THREE.Vector3(), t: 9 });
+    if (held && !h.held) {
+      h.by.copy(h.was).sub(p);
+      // (Farther than any hand could be off: the picture was cut, that is no flight.)
+      h.t = h.by.length() > 3 ? 9 : 0;
+    } else h.t += wall;
+    h.held = held;
+    const u = h.t / HOMES;
+    if (held && u < 1) p.addScaledVector(h.by, 1 - u * u * (3 - 2 * u));
+    h.was.copy(p);
+  }
   private airBall = new AirBall();
   private airborne(sim: PlaySim, e: Ent, r: Rig, dt: number) {
     const w = sim.free!, m = w.men.find((x) => x.id === e.id);
@@ -5099,6 +5116,8 @@ export class Stage {
       this.ballShadow.scale.set(0.8, 0.8, 1);
     }
 
+    if (sim.free && LOOKS[feelOf(sim)]) this.homes(b.held ?? null, o.wall ?? dt);
+    else this.homing = null;
     this.ball.scale.setScalar(PS * 0.98 * size);
     // (Pressed together in his hands for a moment as he takes it: free football.)
     if (o.squeeze) this.ball.scale.multiply(_b1.set(1 + 0.22 * o.squeeze, 1 + 0.22 * o.squeeze, 1 - 0.26 * o.squeeze));

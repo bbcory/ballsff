@@ -81,6 +81,8 @@ export interface Overlay {
   punch?: number | undefined;
   /** The ball pressed together in his hands (0 to 1). */
   squeeze?: number | undefined;
+  /** Seconds that have really passed since the last picture, also while the game stands still. */
+  wall?: number | undefined;
   /** A wash of color over the whole field that fades out (a touchdown in the scoring team's color, a turnover). */
   wash?: { color: string; a: number } | undefined;
   /** First-down marker, yards past the line (0 = none). */
