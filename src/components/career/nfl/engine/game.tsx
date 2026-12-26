@@ -25,6 +25,7 @@ import type { FootballPos, GameResult, Side } from "@/lib/career/contract";
 import { alwaysOn, badgeName, badgeOfPerk, PERKS } from "@/lib/career/nfl/engine/badges";
 import type { DownReport } from "@/lib/career/nfl/engine/down";
 import { CareerSession, gradeOf, type Beat } from "@/lib/career/nfl/engine/session";
+import { DUELS } from "@/lib/rebuild/play/duel";
 import { SKILL } from "@/lib/career/nfl/engine/slices";
 import { comesOn } from "@/components/rebuild/gameday/comes-on";
 import type { GameScreenProps } from "../../slots";
@@ -70,7 +71,7 @@ const HOW_GUARD: string[] = [
   "On his route: only his head moves? A fake, leave it. His hips go too? Flick with him.",
   "Ball coming: tap to swat it, up for the pick, down to hit him as it gets there.",
 ];
-const duels = (pos: FootballPos) => pos === "WR" || pos === "TE" || pos === "CB";
+const duels = (pos: FootballPos) => DUELS.on && (pos === "WR" || pos === "TE" || pos === "CB");
 const howDuel = (pos: FootballPos) => (pos === "CB" ? HOW_GUARD : HOW_DUEL);
 
 /** The stat line a person reads after a game, from the contract's stat keys. */
