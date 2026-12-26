@@ -3477,6 +3477,10 @@ html[data-design="premium"] .chat-bubble.bg-surface-2 { background-image: none; 
 .nbp-meter[data-grade="early"], .nbp-meter[data-grade="late"], .nbp-meter[data-grade="bad"] { border-color: var(--destructive); }
 /* (No button now: he has to take it back first.) */
 .nbp-shoot[data-off] { opacity: .35; border-style: dashed; filter: grayscale(1); }
+/* (Park: it is coming. A gray ring round the button fills; full, and still not gold, is a fake.) */
+.nbp-shoot[data-in="soon"] { border-color: transparent; }
+.nbp-shoot[data-in="soon"]:not(.absolute) { position: relative; }
+.nbp-shoot[data-in="soon"]::before { content: ""; position: absolute; inset: -7px; border-radius: 50%; background: conic-gradient(color-mix(in oklab, var(--foreground) 80%, transparent) calc(var(--soon, 0) * 360deg), color-mix(in oklab, var(--foreground) 22%, transparent) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px)); mask: radial-gradient(farthest-side, transparent calc(100% - 9px), #000 calc(100% - 8px)); }
 .nbp-shoot[data-in="good"] { background: var(--success); border-color: var(--success); color: var(--background); }
 .nbp-shoot[data-in="best"] { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); transform: scale(1.1); box-shadow: 0 0 26px var(--primary); }
 .nbp-shoot[data-in="late"] { background: var(--destructive); border-color: var(--destructive); color: var(--background); }

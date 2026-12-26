@@ -63,7 +63,9 @@ while (Number(sec()) < upTo && !over) {
   for (const [w, at] of since) if (!now.has(w)) { if (!/^\d+(\.\d)?$/.test(w)) console.log(`READ ${at} to ${sec()} s: ${w}`); since.delete(w); }
   const fresh2 = fresh.filter((w) => !/^\d+(\.\d)?$/.test(w) && !seen.has(w)); fresh2.forEach((w) => seen.add(w));
   if (fresh2.length || Number(sec()) - last > 4) { await wait(120); last = Number(sec()); await snap(fresh2.join(" | ").slice(0, 160) || "as before"); }
-  over = foot ? !!air?.carry?.over : !q.has("on") && !!sim && sim.score[0] > 0; await wait(60);
+  // (&soon=1: a picture of a ring that is half full, and of the same button gold.)
+  if (q.has("soon")) for (const b of document.querySelectorAll<HTMLElement>(".nbp-shoot")) { const f = Number(b.style.getPropertyValue("--soon")), i = b.dataset["in"], k = `${b.textContent} ${i}`; if ((i === "best" || (i === "soon" && f > 0.4)) && !seen.has(k)) (seen.add(k), await snap(k)); }
+  over = foot ? !!air?.carry?.over : !q.has("on") && !!sim && sim.score[0] > 0; await wait(q.has("soon") ? 16 : 60);
 }
 await wait(500); await snap(foot ? `ball ${lastEnd}` : `score ${sim?.score.join(" to ")}`); for (const [w, at] of since) console.log(`READ ${at} on: ${w}`);
 console.log(`MINUTE: ${over ? "first basket or catch" : "nothing yet"} at ${sec()} s, ${n} pictures`); document.title = "done";
