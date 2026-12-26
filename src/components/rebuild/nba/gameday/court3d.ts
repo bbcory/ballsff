@@ -895,6 +895,11 @@ export class Court3D {
     return n;
   }
 
+  /** Which of a man's feet are on the floor in the picture: 1 the right, 2 the left (for the sound). */
+  feetOf(i: number): number {
+    return this.rigs[i]?.feet ?? -1;
+  }
+
   /** Floor, walls, lights and the hoop. */
   private build(kit: CourtKit) {
     const { main } = paints(kit);

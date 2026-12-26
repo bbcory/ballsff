@@ -1,0 +1,202 @@
+/**
+ * What is heard, decided before anything is played: a game tells an `Ear` what it saw, and out come `Cue`s, each with how
+ * loud, how far to the side and when. The rules that keep it from being annoying are all here:
+ *   - two of a kind never fall on top of each other (each family has its shortest gap);
+ *   - never the same take twice running, and never at quite the same height or loudness;
+ *   - a whistle waits until it has a moment nearly to itself, or isn't blown at all;
+ *   - the crowd answers one thing at a time: a bigger thing may talk over a smaller one, not the other way round.
+ * Nothing here plays anything (mix.ts does), so a whole game can be counted without a phone (scripts/sound/count.ts).
+ */
+import type { Rand, SoundId } from "./bodies";
+import { takesOf } from "./clips";
+
+/** Where a thing is in the picture: −1 left … 1 right, and how near it is beside his own man (1 = as near as him). */
+export interface Where {
+  pan: number;
+  near: number;
+}
+export interface Cue {
+  id: SoundId;
+  take: number;
+  vol: number;
+  pan: number;
+  /** Played this much quicker (and higher) than it was made. */
+  rate: number;
+  /** Seconds, on the ear's own clock. */
+  at: number;
+}
+/** Where the game is played: what is under them, how much it echoes, who is watching. */
+export type Venue = "arena" | "gym" | "empty" | "cage" | "shore" | "stadium" | "lot";
+export const STREET: Record<Venue, boolean> = {
+  arena: false,
+  gym: false,
+  empty: false,
+  cage: true,
+  shore: true,
+  stadium: false,
+  lot: true,
+};
+
+/** Families, and the least time between two of one. */
+const GAP = {
+  ball: 0.09,
+  hands: 0.16,
+  hoop: 0.07,
+  floor: 0.17,
+  squeak: 1.5,
+  hit: 0.13,
+  down: 0.22,
+  grass: 0.4,
+  whistle: 4,
+  horn: 3,
+  crowd: 0,
+  small: 0.4,
+} as const;
+type Family = keyof typeof GAP;
+const FAMILY: Record<SoundId, Family> = {
+  woodHard: "ball",
+  woodSoft: "ball",
+  stoneHard: "ball",
+  stoneSoft: "ball",
+  woodCross: "ball",
+  stoneCross: "ball",
+  ballTurf: "ball",
+  hands: "hands",
+  leather: "hands",
+  handclap: "hands",
+  swish: "hoop",
+  rimNet: "hoop",
+  rim: "hoop",
+  glass: "hoop",
+  dunk: "hoop",
+  shoe: "floor",
+  cleat: "floor",
+  squeak: "squeak",
+  scuff: "grass",
+  padsSoft: "hit",
+  pads: "hit",
+  padsHard: "hit",
+  line: "hit",
+  kick: "hit",
+  fallWood: "down",
+  fallStone: "down",
+  turf: "down",
+  whistle: "whistle",
+  horn: "horn",
+  tap: "small",
+  cheer: "crowd",
+  roar: "crowd",
+  groan: "crowd",
+  ooh: "crowd",
+  fence: "crowd",
+  fenceOoh: "crowd",
+  murmur: "crowd",
+};
+export const familyOf = (id: SoundId) => FAMILY[id];
+/** The crowd's answers: which sound each is in a full building, in a small gym, and at a fence. */
+export type Answer = "clap" | "cheer" | "roar" | "groan" | "ooh";
+const RANK: Record<Answer, number> = { clap: 0, ooh: 1, groan: 1, cheer: 2, roar: 3 };
+const HOLDS: Record<Answer, number> = { clap: 2.2, ooh: 1.8, groan: 2, cheer: 2.4, roar: 4 };
+const LOUD: Record<Answer, number> = { clap: 0.15, ooh: 0.26, groan: 0.2, cheer: 0.3, roar: 0.46 };
+const VOICE: Record<"full" | "small" | "few", Record<Answer, SoundId | null>> = {
+  full: { clap: "cheer", cheer: "cheer", roar: "roar", groan: "groan", ooh: "ooh" },
+  small: { clap: null, cheer: "cheer", roar: "cheer", groan: null, ooh: "fenceOoh" },
+  few: { clap: null, cheer: "fence", roar: "fence", groan: null, ooh: "fenceOoh" },
+};
+
+const HERE: Where = { pan: 0, near: 1 };
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+
+export class Ear {
+  /** Seconds, whatever the game counts in. Set before anything is said. */
+  now = 0;
+  /** Where a spot of the game is in the picture (floor units of the sport). */
+  see: (x: number, y: number) => Where = () => HERE;
+  /** How stirred the building is, 0 to 1: moves the murmur (mix.ts). Falls off by itself. */
+  stir = 0;
+  private out: Cue[] = [];
+  private last: Partial<Record<Family, number>> = {};
+  private lastTake: Partial<Record<SoundId, number>> = {};
+  /** The last second of what was let through: when, and which. */
+  private recent: { at: number; f: Family }[] = [];
+  private crowdTill = -9;
+  private crowdRank = -1;
+
+  constructor(
+    readonly venue: Venue,
+    protected readonly roll: Rand = Math.random,
+  ) {}
+
+  /** One sound, if it may. `late` = seconds from now. Says whether it was let through. */
+  say(id: SoundId, vol: number, where: Where = HERE, late = 0): boolean {
+    const f = FAMILY[id];
+    let at = this.now + late;
+    // (Far things are quieter, but a thing on the screen is never quite silent.)
+    const v = vol * clamp(where.near, 0.3, 1.2);
+    if (v < 0.012) return false;
+    if (Math.abs(at - (this.last[f] ?? -99)) < GAP[f]) return false;
+    // (A small thing right beside a whistle that is about to go is left out: the whistle has its moment to itself.)
+    if (
+      f !== "crowd" &&
+      f !== "whistle" &&
+      v < 0.3 &&
+      this.recent.some((r) => r.f === "whistle" && Math.abs(r.at - at) < 0.12)
+    )
+      return false;
+    if (f === "whistle") {
+      const free = this.quiet(at);
+      if (free === null) return false;
+      at = free;
+    }
+    this.last[f] = Math.max(at, this.last[f] ?? -99);
+    this.recent = this.recent.filter((r) => r.at > this.now - 1);
+    this.recent.push({ at, f });
+    const takes = takesOf(id);
+    let take = Math.floor(this.roll() * takes);
+    if (takes > 1 && take === this.lastTake[id]) take = (take + 1) % takes;
+    this.lastTake[id] = take;
+    const flat = id === "horn" || f === "crowd" ? 0.015 : 0.05;
+    this.out.push({
+      id,
+      take,
+      vol: v * (1 + (this.roll() - 0.5) * 0.24),
+      pan: clamp(where.pan, -1, 1) * 0.75,
+      rate: 1 + (this.roll() * 2 - 1) * flat,
+      at,
+    });
+    return true;
+  }
+
+  /** The first moment from `at` on with nothing else but the crowd near it, or null when there is none in half a second. */
+  private quiet(at: number): number | null {
+    for (let t = at; t <= at + 0.5; t += 0.05)
+      if (!this.recent.some((r) => r.f !== "crowd" && r.at > t - 0.16 && r.at < t + 0.12)) return t;
+    return null;
+  }
+
+  /** The people watching answer something. `k` = how much of it. */
+  crowd(a: Answer, k = 1, late = 0.12) {
+    this.stir = Math.min(1, this.stir + [0.2, 0.3, 0.45, 0.8][RANK[a]]! * k);
+    if (this.venue === "empty") return;
+    const size = STREET[this.venue] ? "few" : this.venue === "gym" ? "small" : "full";
+    const id = VOICE[size][a];
+    if (!id) return;
+    const at = this.now + late;
+    if (at < this.crowdTill && RANK[a] <= this.crowdRank) return;
+    this.crowdTill = at + HOLDS[a];
+    this.crowdRank = RANK[a];
+    this.say(id, LOUD[a] * k * (size === "full" ? 1 : 0.7), HERE, late);
+  }
+
+  /** Time goes by for the crowd. */
+  calm(dt: number) {
+    this.stir *= Math.exp(-dt / 3.5);
+  }
+
+  /** Everything let through since last asked. */
+  take(): Cue[] {
+    const o = this.out;
+    this.out = [];
+    return o;
+  }
+}

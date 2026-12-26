@@ -87,7 +87,7 @@ export function sideOutfits(ours: readonly { id: string; outfit?: Outfit | undef
       const o = m.outfit ?? plain[i % 3]!;
       const seconds = [o.topB, o.topA, "#1b1e26", "#f4f4f2", "#8b92a3"].filter((x) => apart(x, main) >= CLOSE);
       const second = seconds.find((x) => apart(x, other) >= CLOSE) ?? seconds[0]!;
-      return [m.id, { ...o, topA: main, topB: second, topP: o.topP === "stripes" ? "stripes" : "plain" } as Outfit] as const;
+      return [m.id, { ...o, topA: main, topB: second, topP: o.topP === "stripes" ? "stripes" : "plain", topX: "none" } as Outfit] as const;
     });
   return Object.fromEntries([...wear(ours, a, c), ...wear(theirs, c, a)]);
 }

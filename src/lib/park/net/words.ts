@@ -6,6 +6,8 @@
 import type { PhoneState } from "./phone";
 
 export const WORDS = {
+  /** While a game is beginning, a silent host is waited for this long before anything is said about taking over. */
+  early: 6000,
   /** A picture later than this is worth a word. */
   slow: 900,
   /** How long news stays up. */
@@ -99,11 +101,17 @@ export class ParkWords {
     if (s.role !== "host") {
       if (!this.everPlayed) return "Joining the game…";
       if (s.waiting || now - this.stuckAt > WORDS.slow)
-        return now - this.stuckAt > 2500
-          ? s.host === this.seat
-            ? "Taking over the game…"
-            : `No word from ${this.name(s.host)}'s phone. Taking over in a moment…`
-          : "Bad line. Catching up…";
+        // As a game begins the other phone may still be putting its court up: the link waits longer for it then
+        // (phone.ts, earlyQuiet), and so do the words. Nobody is told his friend is gone in the first seconds.
+        return s.early && s.host !== this.seat && now - this.stuckAt < WORDS.early
+          ? now - this.stuckAt > 2500
+            ? `Waiting for ${this.name(s.host)}'s phone…`
+            : ""
+          : now - this.stuckAt > 2500
+            ? s.host === this.seat
+              ? "Taking over the game…"
+              : `No word from ${this.name(s.host)}'s phone. Taking over in a moment…`
+            : "Bad line. Catching up…";
     }
     if (now - this.newsAt < WORDS.news) return this.news;
     // Still gone: keep saying so, quietly, so nobody wonders why a teammate plays differently. (Only somebody who was
@@ -113,6 +121,9 @@ export class ParkWords {
       .filter(
         (k) =>
           k !== this.seat &&
+          // (A seat nobody has is the computer's from the start: not somebody gone.)
+          !!this.names[k] &&
+          this.names[k] !== "Computer" &&
           s.here[k] === false &&
           (this.out.has(k) || now - this.began > WORDS.late),
       );

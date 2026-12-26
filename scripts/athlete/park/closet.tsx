@@ -4,9 +4,6 @@ import { createRoot } from "react-dom/client";
 import { keepFit } from "@/components/park/clothes/mine";
 import { SQUAD_NOW } from "@/components/park/clothes/park-outfits";
 import type { Me } from "@/components/park/menu/closet";
-import { READY_FITS } from "@/components/park/clothes/ready-fits";
-import { SWATCHES } from "@/components/park/menu/closet-colors";
-import { PRINT_COLORS, PRINT_THINGS } from "@/components/park/menu/closet-prints";
 import type { CareerPlayer } from "@/lib/career/contract";
 import old from "@/lib/career/old-saves.json";
 import { writeCareer } from "@/lib/career/store";
@@ -19,17 +16,7 @@ const all = (old as unknown as { players: { player: CareerPlayer }[] }).players.
 const two = [{ ...all.find((x) => x.pos === "SF")!, look: look0 }, { ...all.find((x) => x.pos === "C")!, first: "Very", last: "Big", num: "50", body: { ...all.find((x) => x.pos === "C")!.body, ht: 86, wt: 330 }, look: { ...look0, skin: "#46281b", head: "n", hair: { style: "bigafro", color: "#120e0c" }, frame: "wide", tattoos: { armL: "s-faith-4" } } }] as unknown as CareerPlayer[];
 // (&fits=2: two outfits already put away.)
 if (q.has("fits")) { const o = SQUAD_NOW["you"]!; keepFit(0, { name: "Friday night", outfit: { ...o, top: "jacket", topA: "#7a1f2b", topB: "#f1ead8", low: "jeans", lowA: "#2c4a78", lowB: "#c98a3a", hat: "bucket", hatA: "#1b1e26", hatB: "#c22f2f" } }); keepFit(1, { name: "", outfit: { ...o, top: "vest", topA: "#e8702a", topB: "#1b1e26", low: "longs", hat: "phones", hatA: "#c22f2f", hatB: "#f4f4f2", shoes: "boots" } }); } else localStorage.removeItem("bb-park-fits");
-// (&lots: as many of everything as is planned, made up here from what there is: 35 prints, 10 patterns, 25 colors, 24 fits.)
-const pats = ["plain", "block", "stripes", "slash", "patches"] as const, hexes = ["#e06a9c", "#2f8f5b", "#f0b429", "#1b1e26", "#e8702a", "#6d4bb8", "#7fc4e8"];
-if (q.has("lots")) {
-  const push = <T,>(a: readonly T[], ...b: T[]) => void (a as T[]).push(...b);
-  push(SWATCHES, ...["#0f766e", "#a3e635", "#b45309", "#7a1f2b", "#d1d5db", "#4a5568", "#fb7185", "#c4b5fd", "#99f6e4", "#fde68a"].map((hex, i) => ({ hex, name: `More ${i + 1}` })));
-  push(READY_FITS, ...Array.from({ length: 16 }, (_, i) => ({ name: `Fit no. ${i + 9}`, outfit: { ...READY_FITS[i % 8]!.outfit, topA: hexes[i % 7]!, lowA: hexes[(i + 3) % 7]! } })));
-  push(PRINT_THINGS, { what: "Prints", row: 6, quiet: true, part: "chest", items: Array.from({ length: 35 }, (_, i) => ({ label: `Print ${i + 1}`, put: { topP: pats[i % 5]!, topB: hexes[i % 7]! } })) });
-  push(PRINT_COLORS, { label: "Print", of: "topB" });
-}
-const { Closet, meOf } = await import("@/components/park/menu/closet"), { KINDS } = await import("@/components/park/menu/closet-items");
-if (q.has("lots")) (KINDS.find((k) => k.id === "tops")!.things.find((t) => t.toggle)!.items as { label: string; put: object; when?: unknown }[]).push(...pats.map((topP, i) => ({ label: `Pattern ${i + 6}`, put: { topP, topB: hexes[i]! } })));
+const { Closet, meOf } = await import("@/components/park/menu/closet");
 let me: Me | undefined;
 if (q.has("career")) {
   for (const [slot, p] of two.entries()) await writeCareer({ v: 1, sport: "nba", slot, seed: 1, created: 0, updated: 0, player: p, facts: [], story: {}, world: {} } as never, { slot, sport: "nba", name: `${p.first} ${p.last}`, num: p.num, pos: p.pos, ovr: 80, team: "", updated: 0 } as never);

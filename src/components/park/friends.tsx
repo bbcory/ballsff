@@ -56,6 +56,7 @@ export function ParkFriends({
   to,
   testCard,
   testGym = false,
+  testEasy = false,
 }: {
   onClose: () => void;
   makeWire: () => ParkWire;
@@ -68,6 +69,8 @@ export function ParkFriends({
   testCard?: unknown;
   /** Test pages only, until the room has the choice drawn: a game this phone makes is the Old Gym, five on five. */
   testGym?: boolean;
+  /** Test pages only: the gym's first two fives of a run can't play, so a picture run sees two wins in a row. */
+  testEasy?: boolean;
 }) {
   // (Until closets exist nobody says what he wears: each seat then stands and plays in that seat's own outfit of the
   // squad's three, so two friends never look like twins. Once a phone names an outfit it is carried and worn.)
@@ -133,15 +136,12 @@ export function ParkFriends({
         {...g}
         rejoin={again > 0}
         to={to}
-        testEasy={testGym}
+        testEasy={testEasy || testGym}
         onLeave={() => setOut(g.go.seed)}
         onDone={room.done}
       />
     );
-  // ("Each other" is not offered until it has been seen working on two screens.)
-  if (versus) return <RoomLook room={room} onClose={onClose} />;
-  const { setVersus: _hidden, ...plain } = room;
-  return <RoomLook room={plain} onClose={onClose} />;
+  return <RoomLook room={room} onClose={onClose} />;
 }
 
 /** What this person wears, as the room carries it: the same outfit as in his own games (clothes/mine.ts). */
@@ -160,6 +160,12 @@ async function ownCard(): Promise<unknown> {
     return undefined;
   }
 }
+
+/** Test pages only: a man with every rating the same, so a picture run can see a win. */
+const rated = <P extends { a: Record<string, number> }>(p: P, v: number): P => ({
+  ...p,
+  a: Object.fromEntries(Object.keys(p.a).map((k) => [k, v])) as P["a"],
+});
 
 /** One game, played through the link. Every phone draws the same copy; one of them runs the game (phone.ts). */
 function FriendsGame({
@@ -211,12 +217,12 @@ function FriendsGame({
   const [gym] = useState(() => {
     const g = go.foe === GYM_ROOM && !go.away ? gymFromRoom(go, to) : null;
     // (Test pages only: the first five of a run can't play, so a picture run sees a win and then a loss.)
-    if (!g || !testEasy || (runIn(go.run, go.ids.length)?.run.wins ?? 0) > 0) return g;
-    const weak = (p: (typeof g.squad)[number]) => ({
-      ...p,
-      a: Object.fromEntries(Object.keys(p.a).map((k) => [k, 25])) as typeof p.a,
-    });
-    return { ...g, gym: { them: g.gym!.them.map(weak) } };
+    if (!g || !testEasy || (runIn(go.run, go.ids.length)?.run.wins ?? 0) > 1) return g;
+    return {
+      ...g,
+      squad: g.squad.map((p) => rated(p, 99)),
+      gym: { them: g.gym!.them.map((p) => rated(p, 25)) },
+    };
   });
   const foe = parkTeam(go.foe);
   // Every man carries his person's name on this phone, and this phone's own is "You". (Names are only drawn.)
@@ -228,7 +234,7 @@ function FriendsGame({
       ? ownMen(
           testSquad().map((p, k) => ({ ...p, id: `away${k}`, n: `Away ${k + 1}` })),
           cards.slice(AWAY),
-        ).map((p, k) => named(p, AWAY + k))
+        ).map((p, k) => named(testEasy ? rated(p, 25) : p, AWAY + k))
       : null,
   );
   // Who wears what, decided once as the game opens: each friend in what his phone said he has on, a spot the computer
@@ -305,7 +311,9 @@ function FriendsGame({
       : {
           seed: go.seed,
           // Everybody as himself: his own player where his phone told one that passes, the stand-in otherwise.
-          squad: ownMen(testSquad(), cards).map(named),
+          squad: ownMen(testSquad(), cards)
+            .map((p) => (testEasy ? rated(p, 99) : p))
+            .map(named),
           seats,
           foe: go.foe,
           ...(to ? { to } : {}),

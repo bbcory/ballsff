@@ -1,5 +1,5 @@
 /**
- * Patterns on clothes: which there are, and where the second color goes. Only paint: no pattern needs a new shape. The names are in people's
+ * The first five patterns on tops (the drawings and the other patterns are in art.ts): which there are, and where the second color goes. Only paint: no pattern needs a new shape. The names are in people's
  * saved outfits and in what friends send each other, so a name stays, and keeps its look.
  *
  * In the paint: no fwidth, no dFdx, no texture2D and no loops (they make the first open slow). A soft edge is `ca( d )`, d in heights of a man, or
@@ -7,9 +7,6 @@
  */
 export const PATTERNS = ["plain", "block", "stripes", "slash", "patches"] as const;
 export type Pattern = (typeof PATTERNS)[number];
-/** Pants, shorts and jeans. */
-export const LOW_PATTERNS = ["plain"] as const;
-export type LowPattern = (typeof LOW_PATTERNS)[number];
 
 /** `topP` is the place in PATTERNS. 0 to 1: how much of the second color this place on a top gets. */
 export const TOP_GLSL = `
@@ -21,10 +18,5 @@ float topMark( vec3 r ) {
   if ( topP == 2 ) { float v = arm ? al - 0.062 : 0.742 - r.y; return max( ca( abs( v ) - 0.011 ), ca( abs( v - 0.026 ) - 0.0052 ) ); }
   if ( topP == 3 ) { float v = ( r.z > 0.0 ? r.x : - r.x ) * 0.72 + r.y - 0.700; return arm ? ( r.x > 0.0 ? 0.0 : 1.0 ) : ca( - v ); }
   if ( topP == 4 ) { vec2 c = vec2( ( r.z > 0.0 ? r.x : 0.7 - r.x ), r.y ) * 17.0; float n = vn( c ) * 0.65 + vn( c * 2.1 + 9.0 ) * 0.35; return smoothstep( 0.52, 0.535, n ); }
-  return 0.0;
-}`;
-/** `lowP` is the place in LOW_PATTERNS. The same for what he has on his legs. */
-export const LOW_GLSL = `
-float lowMark( vec3 r ) {
   return 0.0;
 }`;
