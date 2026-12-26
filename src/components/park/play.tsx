@@ -16,7 +16,7 @@ import {
 import { Check, ChevronRight, User } from "lucide-react";
 import { Sheet } from "@/components/gameday/parts";
 import { useDressed, useParkClothes } from "@/components/park/clothes/in-game";
-import { gameOutfits, myOutfit } from "@/components/park/clothes/mine";
+import { gameOutfits, gymOutfits, myOutfit } from "@/components/park/clothes/mine";
 import type { Me } from "@/components/park/menu/closet";
 import { isPaused, usePause } from "@/components/rebuild/gameday/sideways";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
@@ -489,8 +489,6 @@ function Game({
   onNext: (id: string) => void;
 }) {
   const me = men[0]!;
-  // Street clothes for three on three, his from the closet. Ten men on one floor stay in uniform: nobody could tell the sides apart.
-  useDressed(() => (foe === GYM ? {} : gameOutfits(foe, myOutfit(), me.id)));
   // The court is asked for as the game opens, so it has to be named before anything below is drawn.
   // (It is the other team's court: the place wears their name and colors.)
   const [{ seed, start, gym }, setRun] = useState(() => {
@@ -498,6 +496,12 @@ function Game({
     const seed = from?.seed ?? newSeed();
     return { seed, start: from as ParkSave | null, gym: gymRun(seed) };
   });
+  // Street clothes, his from the closet. In the gym each five is in one color, worked out from the same ten men the game gets.
+  useDressed(() => {
+    if (foe !== GYM) return gameOutfits(foe, myOutfit(), me.id);
+    const five = gymGame(me, beatenTeams(recordOf(phone())), gym, PARK_TEAMS);
+    return gymOutfits(five.squad, five.them, myOutfit(), me.id);
+  }, seed);
   /** Nothing moves while he is asked whether he wants to leave. */
   const hold = useRef(false);
   const [asking, setAsking] = useState(false);
