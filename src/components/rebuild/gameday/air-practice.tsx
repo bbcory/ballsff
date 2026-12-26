@@ -221,6 +221,8 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         if (s.end && (s.mode === "corner" ? s.t - s.endAt > 0.8 && s.me.down <= 0 : s.ready)) (tail = []), next();
       }
       const now2 = sim.current!;
+      // (What the clock has left over after its whole steps: the ball in the air is drawn that much farther on.)
+      stage.stepPast = acc;
       stage.aim(eye.shot(now2, held ? 0 : dt, cut.current), dt, cut.current);
       cut.current = false;
       stage.frame(now2, props.current.kit, { clock, shake: 0, toGo: 0, side: now2.mode === "corner" ? "d" : "o", me: now2.me.id, plain: true }, dt);
