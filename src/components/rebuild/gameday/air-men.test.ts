@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { leap, type LeapKind, newAir, newMan, stepAir, throwBall } from "@/lib/rebuild/play/air";
+import type { Contact } from "@/lib/rebuild/play/contact";
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import nfl_air from "../athlete/packs/nfl-air";
 import { AirBall, AirMan, coming, jumpFor, type Shown } from "./air-men";
@@ -9,13 +10,16 @@ const HALF = FIELD_W / 2, T = 3;
 /** A man in the picture who only stands where the rules had him a step ago (as the stage has him). */
 function dummy() {
   const did: string[] = [], at = { x: 0, y: 0, up: 0 };
-  const r: Shown & { did: string[]; drawn(m: { x: number; y: number; up: number }): void } = {
+  const r: Omit<Shown, "taking"> & { taking: { id: string } | null } & { did: string[]; drawn(m: { x: number; y: number; up: number }): void } = {
     up: 0, toBall: null, heading: 0, tall: T, doing: "", did, hand: { x: 0, y: 1.3, z: -20 },
     drawn: (m) => {
       Object.assign(at, { x: m.x, y: m.y, up: m.up });
       Object.assign(r.hand, { x: m.x - HALF + 0.3, y: 1.6 + m.up, z: -m.y - 0.3 });
     },
     show: (id) => (did.push(id), true),
+    quit: () => void did.push("quit"),
+    grab: null, taking: null,
+    take: (id) => void (did.push(id), Object.assign(r, { taking: { id } })),
     joints: () => {
       const s = (o: number): V3 => [at.x - HALF + o, 0.82 * T + at.up, -at.y];
       return { shoulders: [s(-0.3), s(0.3)], chest: [at.x - HALF, 0.72 * T + at.up, -at.y] };
@@ -39,7 +43,7 @@ function down(high: number, side: number, early: number, o: { kind?: LeapKind; h
     const ev = w.events.splice(0).filter((e) => !e.startsWith("up:"));
     if (touched < 0 && ev.some((e) => /^hands:a:(snap|bobble|off)/.test(e))) touched = i;
     said.push(...ev);
-    man.step(r, m, w, ev);
+    man.step(r, m, w);
     log.push({ t: w.t, at: r.toBall?.at ?? null, k: Math.max(...(r.toBall?.k ?? [0, 0])), ball: man.ball() ?? air.step(w, [man], 1 / 60) ?? [r.hand.x, r.hand.y, r.hand.z] });
   }
   return { r, log, said, touched };
@@ -63,7 +67,7 @@ describe("a man who goes up for it, as he is seen", () => {
         r.drawn(m);
         if (i === 30) leap(w, m, "jump");
         stepAir(w);
-        man.step(r, m, w, w.events.splice(0).filter((e) => !e.startsWith("up:")));
+        man.step(r, m, w);
       }
       expect(r.did.length).toBeGreaterThanOrEqual(n);
       r.did.length = n === 1 ? 1 : r.did.length;
@@ -100,5 +104,44 @@ describe("a man who goes up for it, as he is seen", () => {
     expect(coming(m, w)?.his).toBe(true);
     m.x = 22;
     expect(coming(m, w)?.his ?? false).toBe(false);
+  });
+  it("shows how he comes down, and lets go of his legs as soon as his thumb goes another way", () => {
+    const m = newMan({ id: "a", side: "o", tall: T, x: 20, y: 5, spd: 80, acc: 80, agi: 80, spring: 80, hands: 80, hold: 80 }), w = newAir([m]), man = new AirMan("a"), r = dummy();
+    const doing = r as { doing: string };
+    const go = (n: number, each?: () => void) => { for (let i = 0; i < n; i++) (each?.(), stepAir(w), man.step(r, m, w)); };
+    Object.assign(m, { vy: 7, stick: [0, 1], dir: 0 });
+    leap(w, m, "jump");
+    go(1);
+    doing.doing = "auRun";
+    go(60);
+    expect(m.leap).toBeNull();
+    expect(r.did).not.toContain("quit");
+    go(1, () => (m.stick = [1, 0]));
+    expect(r.did).toContain("quit");
+    // (And after a dive he is on his chest.)
+    m.stick = [0, 1];
+    doing.doing = "";
+    leap(w, m, "dive");
+    go(1);
+    doing.doing = "auDive";
+    go(70);
+    expect(r.did).toContain("ldChest");
+  });
+  it("makes the catch chosen for a contact: begun in time, on the ball's own clock, and moved to it once", () => {
+    const m = newMan({ id: "a", side: "o", tall: T, x: 20, y: 5, spd: 80, acc: 80, agi: 80, spring: 80, hands: 80, hold: 80 }) as ReturnType<typeof newMan> & { contact?: Contact | null }, w = newAir([m]), man = new AirMan("a"), r = dummy();
+    throwBall(w, { x: 20, y: -9, z: 2 }, { x: 20.1, y: 5.8, z: 1.6 }, 1);
+    const at = 1, moved: number[][] = [], clock: number[] = [];
+    for (let i = 0; i < 59; i++) {
+      stepAir(w);
+      m.contact = w.t < at - 0.4 ? null : ({ n: 3, who: "a", at: 0.6, t: at, ball: { x: 20.1, y: 5.8, z: 1.6, vx: 0, vy: 15, vz: -5 }, body: { x: 20, y: 5, up: 0, dir: 0, speed: 0 }, stance: "stand", press: null, way: "still", height: "chest", side: "middle", at3: { ahead: 0.27, right: 0.03, high: 0.53 }, hands: "both", ends: "caught", gap: 0, clean: true, foe: null, by: null, after: "run", lands: null } as Contact);
+      man.step(r, m, w, 1 / 60, null, (dx, dy) => void moved.push([dx, dy]));
+      if (r.grab) clock.push(r.grab.t);
+    }
+    expect(r.did.filter((x) => x.startsWith("ct"))).toHaveLength(1);
+    expect(moved).toHaveLength(1);
+    expect(Math.hypot(...moved[0]!)).toBeLessThanOrEqual(0.6);
+    expect(clock[0]!).toBeGreaterThan(-0.4);
+    for (let i = 1; i < clock.length; i++) expect(clock[i]! - clock[i - 1]!).toBeCloseTo(1 / 60, 4);
+    expect(clock.at(-1)!).toBeCloseTo(-1 / 60, 3);
   });
 });

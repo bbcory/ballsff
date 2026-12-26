@@ -2809,9 +2809,8 @@ export class Stage {
     const falls = l.id !== "adStumble";
     return who.show(l.id, { flip: l.flip, in: 0.07, out: 0.28, ...(falls ? { hold: true, ground: { x: who.spot[0], y: who.spot[1], face: who.heading } } : {}) });
   }
-  /** Free football: each man of it as he is seen (air-men.ts), and the words since the last picture that nobody else has drawn. */
+  /** Free football: each man of it as he is seen (air-men.ts). What becomes of him is read off him, not told in words. */
   private airMen = new Map<string, AirMan>();
-  private airWords: string[] = [];
   private airBall = new AirBall();
   private airborne(sim: PlaySim, e: Ent, r: Rig, dt: number) {
     const w = sim.free!, m = w.men.find((x) => x.id === e.id);
@@ -2824,7 +2823,7 @@ export class Stage {
     const o = m.leap ? w.men.find((x) => x !== m && x.leap?.kind === "jump" && Math.hypot(x.x - m.x, x.y - m.y) < 0.6 * m.tall) : undefined, or = o && this.rigs.get(o.id);
     // (A new jump: what touched him in the last one is over. The word "up" of a thumb between two steps never gets here.)
     if (m.leap && !m.leap.from && !m.bumped && r.touchedOn && w.t - m.leap.at < 0.1) r.touchedOn = null;
-    man.step(r, m, w, this.airWords, dt, o && or ? { ...or.joints(), up: o.up } : null);
+    man.step(r, m, w, dt, o && or ? { ...or.joints(), up: o.up } : null);
   }
   private reach(sim: PlaySim, e: Ent, r: Rig, look: string, left: number, sure = false) {
     if (r.taking && (r.taking.look === look || left < 0.2)) return;
@@ -3985,12 +3984,7 @@ export class Stage {
     const when = (r: Rig) => this.when(sim, r);
     const set = (id: string, slot: string) => (this.anims[id] ? (this.anims[id]![slot] ?? "") : undefined);
     if (ev.startsWith("oo:")) return this.dueled(sim, ev);
-    if (ev.startsWith("air:")) {
-      // (A landing after a bump is that drawing's: the man himself hears nothing of it.)
-      const theirs = this.jostled(sim, ev);
-      if (!theirs) this.airWords.push(ev.slice(4));
-      return theirs;
-    }
+    if (ev.startsWith("air:")) return this.jostled(sim, ev);
     if (ev.startsWith("snag:") && sim.oo) this.pressed = sim;
     // Arcade play (play/arcade.ts): the presses the older game doesn't have, with the moves the pack already holds.
     // (Which one, and what it runs on from: runner.ts.)
@@ -4661,7 +4655,7 @@ export class Stage {
 
     // He went up for it and it never got to him (picked off in front of him, tipped away): he comes down all the same.
     // His own clock only starts when the ball lands in his hands, so without this he hangs in the air.
-    if (arcadeOn()) for (const [id, r] of this.rigs) if (r.grab && r.grab.t < 0 && coming?.to.id !== id && !(fate?.end === "picked" && fate.who === id) && this.fum?.who !== id) r.grab.t = 0.001;
+    if (arcadeOn() && !sim.free) for (const [id, r] of this.rigs) if (r.grab && r.grab.t < 0 && coming?.to.id !== id && !(fate?.end === "picked" && fate.who === id) && this.fum?.who !== id) r.grab.t = 0.001;
 
     if (this.real) this.exchange(sim);
 
@@ -4766,7 +4760,6 @@ export class Stage {
       rig.update(e, sim, dt, o.clock, has, party && e.side === partySide && !this.real, this.laid.has(e.id));
     }
 
-    this.airWords.length = 0;
     // Ball.
     const b = sim.ball;
     let size = 1;
