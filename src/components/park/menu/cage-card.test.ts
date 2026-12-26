@@ -20,4 +20,9 @@ describe("basketball's ONE ON ONE card", () => {
     // (His very first game: no number yet, and the button says it all the same.)
     expect(at([2, 2], 0, 0)).toMatchObject({ line: "Teller is waiting. It's 2 all.", start: "Keep playing", best: 0 });
   });
+  it("reminds him of what he knows about the next man, but a waiting game comes first", () => {
+    expect(cageCard({ won: [1, 2, 3], best: 5 }, "Jet", no, null, "always goes right").short).toBe("Jet is next. You know he always goes right.");
+    expect(cageCard({ won: [], best: 5 }, "Pops", no, null, "never drives").short).toBe("Pops is first. You know he never drives.");
+    expect(cageCard({ won: [], best: 5 }, "Pops", no, [1, 2], "never drives").short).toContain("waiting");
+  });
 });

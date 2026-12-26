@@ -27,12 +27,14 @@ export function rowBalls(won: readonly Score[], best: number, lost: Score | null
   return [...mine, ...Array.from({ length: open }, (_, i): Ball => (i === open - 1 ? { text: String(best + 1), look: "goal" } : { text: "", look: "open" }))];
 }
 
-export function RowEnd({ won, lost, best, onNext, onLeave }: {
+export function RowEnd({ won, lost, best, tells, onNext, onLeave }: {
   /** Every win of this row, oldest first. */
   won: readonly Score[];
   lost: Score | null;
   /** His best row before this one. */
   best: number;
+  /** What the man who beat him always does ("Jet always goes right"): said after a loss, in place of how near his best was. It is why he taps Again. */
+  tells?: string | undefined;
   onNext: () => void;
   onLeave: () => void;
 }) {
@@ -45,7 +47,7 @@ export function RowEnd({ won, lost, best, onNext, onLeave }: {
       room={!!lost && row > 0}
       total={lost ? 0 : row}
       best={first}
-      word={rowWord(row, best, lost)}
+      word={(lost && tells) || rowWord(row, best, lost)}
       says={lost ? `Lost ${text(lost)}. ${row} in a row.` : `Won ${text(won.at(-1) ?? [0, 0])}. ${row} in a row.`}
       button={lost ? "Again" : "Next man"}
       onNext={onNext}
