@@ -203,6 +203,9 @@ export function settle(w: Air, given?: Plan | null) {
   });
   w.men.forEach((m, i) => {
     const p = parts[i], old = m.contact;
+    // (His part in it is over, but he is still up there from it: he keeps it to his landing, or the picture would forget in mid-air that he was robbed.)
+    const past = !!old && !!m.leap && old.press === m.leap.at && old.t <= w.t + 0.02;
+    if (past && (!p || (p.ends === "short" && old.ends !== "short"))) return void (m.steer = null);
     if (!p) return void (m.contact = m.steer = null);
     const { x, ends, gap, mine, taker } = p, o = w.men.filter((q) => q.side !== m.side).map((q) => ({ q, b: at(told, q.id, x.t) })).filter((q) => q.b).sort((q, r) => Math.hypot(q.b!.body.x - x.body.x, q.b!.body.y - x.body.y) - Math.hypot(r.b!.body.x - x.body.x, r.b!.body.y - x.body.y))[0];
     let foe: Contact["foe"] = null;

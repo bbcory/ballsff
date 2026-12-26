@@ -46,6 +46,8 @@ export interface AirEnd {
   bobbled: boolean;
 }
 
+/** Seconds a corner who has lost the ball stumbles back and out of the way. */
+const BEATEN = 0.9;
 /** Seconds the turn at the end of the field takes. */
 export const TURN = 2.7;
 /** How far round it is: it starts softly, goes at one even speed (never more than 90 degrees a second), and ends softly. Each end takes this share of the time. */
@@ -173,9 +175,10 @@ export class AirPractice extends PlaySim {
     if (o.luck) this.o.rng = o.luck;
     const w = this.free, m = this.wr, rng = this.o.rng;
     [this.kind, this.mode, this.level] = [kind, o.mode ?? this.mode, o.level ?? this.level];
+    if (this.cb) this.beaten = { who: this.cb, until: this.endAt + BEATEN, back: -this.way };
     [this.end, this.endAt, this.bobbled, this.gone, this.n0, this.soon] = [null, -1, false, -1, w.events.length, o.soon ?? null];
     this.past = [];
-    for (const x of [m, ...this.corners]) (x.contact = x.steer = x.slide = null), (x.had = false);
+    for (const x of [m, ...this.corners]) (x.contact = x.steer = x.slide = null), (x.had = false), (x.yields = false);
     [w.plan, w.hold, w.stale] = [null, null, false];
     // (Whoever has the last ball keeps it until the next one is about to be thrown: `flick`.)
     this.flicked = false;
@@ -203,6 +206,13 @@ export class AirPractice extends PlaySim {
     return [...this.corners].sort((a, b) => fit(a) - fit(b))[0]!;
   }
   private soon: Throw | null = null;
+  /** The corner of the ball before: he stumbles back and lets the man go before he runs on for another one. */
+  private beaten: { who: Man; until: number; back: number } | null = null;
+  /** Which side of the receiver he gives way to: the one he is on, unless there is no field left there. */
+  private aside(m: Man) {
+    const r = this.wr;
+    return r.x < this.room.left + 3 ? 1 : r.x > this.room.right - 3 ? -1 : m.x >= r.x ? 1 : -1;
+  }
   private flicked = false;
   /** Which way the picture looked when the thumb went down. */
   private meant: number | null = null;
@@ -236,6 +246,12 @@ export class AirPractice extends PlaySim {
     // (The third one runs on ahead for the ball after that one: he stops to catch, they don't, so they get past him.)
     const later = Math.max(w.near + 14, Math.min(w.far - 14, spot + on * 34)), wide = at.x + aside * 2.4;
     for (const c of idle) {
+      const b0 = this.beaten;
+      if (b0?.who === c && this.t < b0.until + 0.35) {
+        c.stick = this.t < b0.until ? [this.aside(c) * 0.75, b0.back * 0.35] : [0, 0];
+        legs(w, c, dt);
+        continue;
+      }
       // The nearest goes there, out of his way as he passes. Not called yet: they stay where they are.
       c.stick = c === next ? toward(c, x, spot) : next && Math.abs(c.y - later) > 3 ? toward(c, wide, later) : [0, 0];
       legs(w, c, dt);
@@ -407,6 +423,13 @@ export class AirPractice extends PlaySim {
     if (this.past.length > 90) this.past.shift();
     if (this.end) {
       const c = w.men.find((x) => x.id === w.held);
+      // Beaten, or the ball is gone: he stumbles back and out of the way first, then he turns after him, a few steps behind.
+      if (c !== m) {
+        m.yields = true;
+        const aside = this.aside(m);
+        if (this.t - this.endAt < BEATEN) return void (m.stick = [aside * 0.75, -this.way * 0.35]);
+        return void (m.stick = Math.hypot(r.x - m.x, r.y - m.y) > 4 ? toward(m, r.x + aside * 2, r.y - this.way * 3, 0.7) : [0, 0]);
+      }
       return void (m.stick = c && c !== m ? toward(m, c.x + c.vx * 0.25, c.y + c.vy * 0.25) : c === m ? [0, -this.way] : [0, 0]);
     }
     if (w.ball && this.gone >= 0 && this.t - this.gone > this.react) return this.fights(m);
