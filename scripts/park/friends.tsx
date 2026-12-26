@@ -25,7 +25,7 @@ const NAMES = ["Cory", "Sam", "Jo"];
 function Phones({ n }: { n: number }) {
   const side = q.get("sideways") === "1";
   const [w, h] = side ? [844, 390] : [390, 844];
-  const rest = `ms=${q.get("ms") ?? 0}&lost=${q.get("lost") ?? 0}${q.get("versus") === "1" ? "&versus=1" : ""}`;
+  const rest = `ms=${q.get("ms") ?? 0}&lost=${q.get("lost") ?? 0}${q.get("versus") === "1" ? "&versus=1" : ""}${q.get("to") ? `&to=${q.get("to")}` : ""}`;
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 12, padding: 12, background: "#111" }}>
       {NAMES.slice(0, n).map((name) => (
@@ -47,6 +47,7 @@ function Page() {
       makeWire={() => localWire({ ms: Number(q.get("ms") ?? 0), lost: Number(q.get("lost") ?? 0) })}
       name={q.get("name") ?? "Player"}
       versus={q.get("versus") === "1"}
+      {...(q.get("to") ? { to: Number(q.get("to")) } : {})}
     />
   );
 }

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { CareerPlayer, Step } from "../../contract";
-import { linkOf, pitchChance } from "./guys";
+import { lastLine, linkOf, pitchChance } from "./guys";
 import type { NflWorld } from "./state";
 import { testPlayer } from "./testkit";
 import { footballWorld as W, setPack } from "./world";
@@ -132,5 +132,59 @@ describe("his guys: college seasons and the draft", () => {
       }
     }
     expect(a.notes.some((n) => /drafted in round|went undrafted|ended with college|signed with the/i.test(n))).toBe(true);
+  }, 600_000);
+});
+
+describe("what Season says about him and his guys", () => {
+  it("a guy's numbers say their year, and the school once he has left it", () => {
+    const log = [{ season: 2028, t: "2028: 600 yds at Army" }, { season: 2029, t: "2029: 201 car, 925 yds, 9 TD at Army" }];
+    const army = { stage: "college" as const, team: "Army", ab: "ARMY", with: false };
+    const pro = { stage: "pro" as const, team: "Seattle Seahawks", ab: "SEA", with: false };
+    const draft = { year: 2030, round: 6, pick: 171, team: "Seattle Seahawks" };
+    const g = { line: "201 car, 925 yds, 9 TD", log };
+    expect(lastLine({ ...g, at: army }, "TCU")).toBe("2029: 201 car, 925 yds, 9 TD");
+    expect(lastLine({ ...g, at: pro, draft }, "TCU")).toBe("2029 at Army: 201 car, 925 yds, 9 TD");
+    // Somebody from his own college team: the log doesn't name the school, his own is it.
+    expect(lastLine({ line: "Didn't see the field", log: [{ season: 2029, t: "2029: Didn't see the field" }], at: pro, draft }, "TCU")).toBe("2029 at TCU: didn't see the field");
+    // Once he has a pro season, that one.
+    expect(lastLine({ line: "88 car, 401 yds", log: [...log, { season: 2030, t: "2030: 88 car, 401 yds, Seattle Seahawks" }], at: pro, draft }, "TCU")).toBe("2030: 88 car, 401 yds");
+    expect(lastLine({ log: [], at: army }, "")).toBeUndefined();
+  });
+  it("nobody is on his high school schedule twice, and the two guys the world picks don't get the same words", () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const { w } = start("QB", seed);
+      const names = w.hs!.run.games.map((g) => g.vs.name);
+      expect(new Set(names).size, names.join()).toBe(names.length);
+    }
+    const { p, w } = start("QB");
+    const a = drive(w, p, (x) => (x.hs?.run.games.filter((g) => g.res).length ?? 0) >= 5);
+    const words = W.guys!(a.w, a.p).guys.map((g) => g.log[0]!.t);
+    expect(new Set(words).size).toBe(2);
+    expect(words.every((t) => t.includes(`for the ${a.w.hs!.team.name}`))).toBe(true);
+    expect(W.season(a.w, a.p).tableName).toBe("Colleges after you");
+  });
+  it("he is always on his own depth chart, with his place, in college and the pros", () => {
+    setPack(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")));
+    const { p, w } = start("WR", 21, 61);
+    let seen = 0;
+    let deep = 0;
+    const look = (x: NflWorld, q: CareerPlayer) => {
+      if (x.stage !== "college" && x.stage !== "pro") return;
+      const s = W.season(x, q);
+      if (!s.depth.length) return;
+      seen++;
+      const me = s.depth.filter((r) => r.me);
+      expect(me.length).toBe(1);
+      expect(me[0]!.name).toBe(`${q.first} ${q.last}`);
+      expect(me[0]!.ovr).toBeGreaterThan(20);
+      expect(s.spot).toBeTruthy();
+      const at = me[0]!.at;
+      if (at !== undefined) deep++, expect(at === 0 || at > s.depth.length - 1).toBe(true);
+      if (at) expect(s.spot).toContain(`You're ${at}`);
+    };
+    const a = drive(w, p, (x) => (look(x, p), x.stage === "pro" && (x.pro?.league.week ?? 0) >= 5), (id, ids) => ids.find((o) => o === "declare") ?? ids[0], 900);
+    expect(a.w.stage).toBe("pro");
+    expect(seen).toBeGreaterThan(20);
+    expect(deep).toBeGreaterThan(0);
   }, 600_000);
 });

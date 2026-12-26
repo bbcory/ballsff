@@ -143,6 +143,52 @@ him late more often: 58 of 100. So being quick decides it, and seeing more is wo
 - faking does better than never faking
 - mashing is still last, defending clearly beats standing there, and delay holds up by itself
 
+## The right thumb (thumb.ts, teach.ts)
+
+| When | Thumb | What happens |
+|---|---|---|
+| He has the ball | Sideways | Crossover; again right away: between the legs, behind the back |
+| | Down | Step back; again: hesitation |
+| | Up | Attack: a spin if his man is in the way, else a burst. Alone on a break: his finish |
+| | Tap a man | Pass to him, or to the nearest man if it is a little off. An empty spot: the man with the white ring |
+| | SCREEN | A teammate sets one (fixed place, only there when one can) |
+| Without it (career, Park) | Tap / any swipe / SCREEN | Call for it / cut / set one |
+| On defense | Sideways / tap / up | Stay in front / steal / block |
+
+- A circle is a spin; on his way in with nobody in front it is the throw off the glass. Park teaches that, on fire.
+- MOVE's flicks are the same three. Everything is recorded as the presses there always were, so old games replay.
+- One lesson a possession at the most, until done twice: attack, pass, crossover first, the rest after. Settings starts it over.
+- Handle decides an attack into a man (300 tries each): at 45 he loses it 18% of the time and gets by 11%; at 75 0% and 82%; at 85 he always gets by.
+
+## Career: what each rating does (ratings.ts), and takeovers (takeover.ts)
+
+Only the person's own man, made in the open builder (`CareerExt.feel`), in the arcade look. Everybody else keeps the old formulas.
+In the same situation at 68 and at 88 (make chance in a hundred unless it says otherwise):
+
+| Rating | 68 | 88 |
+|---|---|---|
+| Lay-up with a man home | 36 | 52 |
+| Close, standing | 47 | 68 |
+| Post, covered at ten feet | 30 | 39 |
+| Open fifteen feet / open three | 40 / 34 | 53 / 46 |
+| Dunk with a man home | lays it up | throws it down |
+| Interior defense: his man misses at the rim | 50 | 77 |
+| Offensive boards a shift | 0.5 | 1.6 |
+| First step: men off balance or down a shift | 1.8 | 3.0 |
+| Vision: his teammates' looks off his passes | 40 | 53 |
+| Stamina, last four minutes of a long shift: speed | 13.9 ft/s | 15.3 ft/s |
+
+Blocks and steals a game with a good thumb at 60 / 75 / 90: guard 0.6 / 0.6 / 1.4 and 1.1 / 2.8 / 3.4; center blocks 1.3 / 2.2 / 3.8.
+
+A takeover he turns on himself changes the next three trips each way. Worth in points over those: finisher 1.8, shooter 1.6 (if he attacks
+with it), playmaker 1.3, stopper 1.3, rebounder 1.0. They were worth 0.1 to 0.5 before. Count again: `scripts/gameday/takeover.ts`.
+
+## Men going down in regular games (plays.ts `breakHim`)
+
+A person's handler puts his man down when he goes the wrong way (as before, a little less often), and now also after a move that set it up,
+if the beat is big enough and his handle is 66 or better. A man who has been down is careful for five minutes. Per 70 trips: a sharp thumb with
+a 92 handle 6.5, an ordinary one with a 78 1.0, a poor handle hardly any. Park goes by its old numbers. Count again: `scripts/gameday/breakers.ts`.
+
 ## Who should win a trip (for the referee)
 Cory: "It shouldn't be happening every single play and good defense should be rewarded, but at the end of the day the best offense beats the best defense, but make it a skill thing." The lead's decision (Dec 25, 2026): **a good player beats an average one 65 to 80% of the time, and the points a trip follow from that.** (The gap first asked for, 1.35 against 0.85, would have him win 99 of 100: about 88 trips each, and one game swings by about 17 points by luck.)
 

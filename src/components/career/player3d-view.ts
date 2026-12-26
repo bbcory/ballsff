@@ -173,6 +173,24 @@ export class PlayerView {
     this.draw(0);
     return this.canvas.toDataURL("image/webp", 0.8);
   }
+  /** Off the page for a moment, between two screens: nothing is drawn, nothing is thrown away. */
+  rest() {
+    cancelAnimationFrame(this.raf);
+    this.onDrawn = null;
+  }
+  /** On the next screen: the same man, in its frame, facing the front again. */
+  wake() {
+    if (this.dead) return;
+    this.last = 0;
+    this.stageHt = 0;
+    this.turn = this.turnTo = 0.32;
+    this.size();
+    this.at = [...this.to];
+    cancelAnimationFrame(this.raf);
+    this.raf = requestAnimationFrame(this.frame);
+  }
+  /** Who stands there, in the words of whoever asked for him (so nobody is built twice). */
+  shown = "";
   /** He has been drawn at least once. */
   onDrawn: (() => void) | null = null;
 

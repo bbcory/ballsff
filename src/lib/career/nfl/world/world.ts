@@ -4,6 +4,7 @@
  * world is copied, changed and handed back, and the same world plus the same action gives the same result.
  */
 import type { RebuildPack } from "@/lib/rebuild/pack";
+import { STARTERS } from "@/lib/rebuild/positions";
 import type { Pos } from "@/lib/rebuild/types";
 import { bookRows, footballStats } from "../../box";
 import type { CareerPlayer, DraftPick, DraftView, Fact, GameAsk, GameMode, GameResult, MateLine, Now, Person, SeasonLine, SeasonView, Step, Todo, WorldKit } from "../../contract";
@@ -758,6 +759,24 @@ export function simOf(ask: GameAsk): GameResult {
 
 // ---------------------------------------------------------------- views
 
+const yearOf = (exp: number) => (exp === 0 ? "Rookie" : `${ord(exp + 1)} yr`);
+type Row = SeasonView["depth"][number];
+/** The first men of a depth chart, and him: below them with his place if he is further down, or last if he isn't on it (the practice squad). */
+function chart(ids: string[], me: string, show: number, row: (id: string) => Row): Row[] {
+  const at = ids.indexOf(me);
+  const top = ids.slice(0, show).map(row);
+  if (at >= 0 && at < show) return top;
+  return [...top, { ...row(me), at: at < 0 ? 0 : at + 1 }];
+}
+/** What his place on the chart means for him. */
+function spotOf(ids: string[], me: string, starters: number, out: string): Pick<SeasonView, "spot"> {
+  const at = ids.indexOf(me) + 1;
+  if (out) return { spot: out };
+  // (Signed, and the coaches haven't made their chart with him on it yet.)
+  if (!at) return ids.length ? { spot: "You're not on the chart yet. The coaches put you on it when the season starts." } : {};
+  return { spot: at <= starters ? "You start." : `You're ${ord(at)}. The first ${starters === 1 ? "one starts" : `${starters} start`}; you play when they need a rest, or when it's decided.` };
+}
+
 export function seasonOf(w: NflWorld, p: CareerPlayer): SeasonView {
   if (w.stage === "hs" && w.hs) {
     const hs = w.hs;
@@ -768,6 +787,7 @@ export function seasonOf(w: NflWorld, p: CareerPlayer): SeasonView {
       stats: { ...hs.run.stats },
       standing: `${record(hs.run).s} · ${starsShown(hs.stars)}-star recruit · ${hs.offers.length} offer${hs.offers.length === 1 ? "" : "s"}`,
       table: hs.offers.slice(0, 8).map((ab) => ({ name: school(ab).name, ab, rec: `Interest ${hs.interest[ab] ?? 0}`, ...(hs.signed === ab ? { me: true } : {}) })),
+      tableName: "Colleges after you",
       depth: [{ name: `${p.first} ${p.last}`, ovr: overallNow(p), year: "SR", me: true }],
       trust: [{ who: hs.coach.name, v: hs.coach.trust }],
       awards: [],
@@ -787,7 +807,8 @@ export function seasonOf(w: NflWorld, p: CareerPlayer): SeasonView {
       stats: { ...col.run.stats },
       standing: `${record(col.run).s}${rank.includes(col.ab) ? ` · No. ${rank.indexOf(col.ab) + 1}` : ""} · ${CONFERENCES[cid].name}`,
       table: cid === "ind" ? [] : conf.map((ab) => ({ name: school(ab).name, ab, rec: `${col.table[ab]?.cw ?? 0}-${col.table[ab]?.cl ?? 0} (${col.table[ab]?.w ?? 0}-${col.table[ab]?.l ?? 0})`, ...(ab === col.ab ? { me: true } : {}) })),
-      depth: col.depth.slice(0, 6).map((id) => {
+      ...spotOf(col.depth, me, STARTERS_AT[p.pos] ?? 1, col.redshirt ? "You're redshirting: practice this year, no games." : ""),
+      depth: chart(col.depth, me, 6, (id) => {
         if (id === me) return { name: `${p.first} ${p.last}`, ovr: overallNow(p), year: ["FR", "SO", "JR", "SR", "5Y"][col.years] ?? "SR", me: true };
         const x = col.roster.find((r) => r.id === id);
         return { name: x?.n ?? "", ovr: x?.ovr ?? 0, year: ["FR", "SO", "JR", "SR", "5Y"][Math.min(4, x?.exp ?? 0)] ?? "SR" };
@@ -831,9 +852,11 @@ export function seasonOf(w: NflWorld, p: CareerPlayer): SeasonView {
       stats: proStats(line as Record<string, number | undefined>),
       standing: tm ? `${rec(t).wn}-${rec(t).l} · ${tm.conf} ${tm.div}` : "Free agent",
       table: div.map(({ x, i }) => ({ name: x.n, ab: x.ab, rec: `${rec(i).wn}-${rec(i).l}`, ...(i === t ? { me: true } : {}) })).sort((a, b) => Number(b.rec.split("-")[0]) - Number(a.rec.split("-")[0])),
-      depth: depthIds.slice(0, 5).map((id) => {
+      ...spotOf(depthIds, meId(p), STARTERS[p.pos as Pos] ?? 1, me?.st === "ps" ? "You're on the practice squad: no games until they call you up." : ""),
+      depth: t < 0 ? [] : chart(depthIds, meId(p), 5, (id) => {
+        if (id === meId(p)) return { name: `${p.first} ${p.last}`, ovr: overallNow(p), year: yearOf(me?.exp ?? 0), me: true };
         const x = save.players.find((y) => y.id === id);
-        return { name: x?.n ?? "", ovr: x?.ovr ?? 0, year: x ? (x.exp === 0 ? "Rookie" : `${x.exp + 1}th yr`.replace(/^1th/, "1st").replace(/^2th/, "2nd").replace(/^3th/, "3rd")) : "", ...(id === meId(p) ? { me: true } : {}) };
+        return { name: x?.n ?? "", ovr: x?.ovr ?? 0, year: x ? yearOf(x.exp) : "" };
       }),
       trust: [{ who: "Head coach", v: me?.tr ?? 60 }],
       awards: [],

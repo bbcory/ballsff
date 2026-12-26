@@ -28,5 +28,7 @@ for (let seed = Number(A); seed <= Number(B); seed++) {
         : "no host";
     }
   });
-  console.log(`seed ${seed}: longest ${Math.round(worst)} ms ${what}; finished ${over}, wrong ${t.wrong}, two hosts ${t.twoHosts}`);
+  console.log(
+    `seed ${seed}: longest ${Math.round(worst)} ms ${what}; finished ${over}, wrong ${t.wrong}, two hosts ${t.twoHosts}`,
+  );
 }
