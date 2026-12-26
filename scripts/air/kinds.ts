@@ -4,6 +4,7 @@ import { run } from "./on";
 import { ball, THUMBS } from "./goals";
 const K = ["short", "deep", "fade", "shoulder"] as Throw[];
 if (process.argv[3]) COVER.high = [Number(process.argv[2]), Number(process.argv[3])];
+if (process.argv[4]) (COVER as { most: number }).most = Number(process.argv[4]);
 for (const level of [0.1, 0.5, 0.9]) for (const who of ["good", "first"] as const) {
   const row = (c: Record<string, [number, number, number]>) => K.map((k) => `${k} ${Math.round((100 * c[k]![0]) / c[k]![1])}`).join(" ") + ` = ${Math.round((200 * K.reduce((a, k) => a + c[k]![0], 0)) / K.reduce((a, k) => a + c[k]![1], 0))}`;
   const none = () => Object.fromEntries(K.map((k) => [k, [0, 0, 0]])) as Record<string, [number, number, number]>, one = none(), out: string[] = [];
