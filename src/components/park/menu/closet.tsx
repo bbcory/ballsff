@@ -121,7 +121,7 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
             </button>
           )}
           {/* (The first time on a phone he is a while coming: never an empty half of the screen without a word.) */}
-          {!failed && !shown && <p className="pointer-events-none absolute inset-0 grid place-items-center text-center text-[15px] text-muted-foreground">Getting your player ready…</p>}
+          {!failed && !shown && <p className="pointer-events-none absolute inset-0 grid animate-pulse place-items-center text-center text-[15px] text-muted-foreground">Getting your player ready…</p>}
         </div>
 
         <div className="flex min-h-0 min-w-0 flex-[6] flex-col gap-2.5">
