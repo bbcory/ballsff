@@ -52,8 +52,8 @@ export class PairMan {
   /** The frame he was at. */
   private at = 0;
   private last: string[] = [];
-  /** The one he caught his last ball with: not the same again, he goes up for it by himself then (air-men.ts), with the other man still in his part. */
-  avoid = "";
+  /** What he caught his last two balls with: not the same again, he goes up for it by himself then (air-men.ts), with the other man still in his part. */
+  avoid: readonly string[] = [];
   /** What a defender makes of the contact he is in, when it isn't a pair: one of these, or (its id begins with "ct") a catch for air-men.ts to make. */
   alone: DefendChosen | null = null;
 
@@ -147,7 +147,7 @@ export class PairMan {
     if (now >= c.t) return;
     // (That ball comes down when he is on the grass again: this jump goes on as it was.)
     if (this.plan?.on && this.plan.press !== null && (c.t > this.plan.lands || now > this.plan.t) && GOT(this.plan.id) === (c.ends === "caught")) return;
-    const two = fc && twoFor(c, fc, m.tall), pair = two && two.find((x) => x.who === m.id), mine = pair && pair.id === this.avoid && GOT(pair.id) && !(this.plan?.on && this.plan.id === pair.id) ? null : pair;
+    const two = fc && twoFor(c, fc, m.tall), pair = two && two.find((x) => x.who === m.id), mine = pair && this.avoid.includes(pair.id) && GOT(pair.id) && !(this.plan?.on && this.plan.id === pair.id) ? null : pair;
     const alone = (this.alone = !mine && m.side === "d" ? chooseDefend(c, this.last) : null), id = mine?.id ?? alone?.id;
     // (A catch on his feet is a catch, a defender's too: air-men.ts.)
     if (id?.startsWith("ct")) this.last.unshift(id);

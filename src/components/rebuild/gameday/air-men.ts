@@ -133,7 +133,7 @@ export class AirMan {
     // (Seen in him, not heard: a press between two steps has no word that gets this far.)
     if (m.leap && m.leap !== this.left) this.leaves(r, m, m.leap.kind);
     this.left = m.leap;
-    this.pair.avoid = this.caught[0] ?? "";
+    this.pair.avoid = this.caught.slice(0, 2);
     const paired = this.pair.step(r, m, foe, w.t, bring);
     // What has become of him, seen in him and in the ball: no word can get lost on its way here. (A landing after a bump is another drawing's.)
     if (this.wasUp && !m.leap) this.lands(r, m);
@@ -142,7 +142,7 @@ export class AirMan {
     // (One of the pair's or the defender's that nobody plays any more: settled anew as he came down, it would hold him for good.)
     if (!paired && !m.leap && /^(tw|df|lnUnder)/.test(r.doing)) r.quit(0.14);
     // (Out of a stumble as soon as he has caught himself and his thumb wants to go on.)
-    if (r.doing === "ldTrip" && !m.leap && (this.tripped += dt) > 0.2 && Math.hypot(...m.stick) > 0.3) r.quit(0.14);
+    if (r.doing === "ldTrip" && !m.leap && (this.tripped += dt) > 0.2 && (Math.hypot(m.vx, m.vy) > 1.8 || Math.hypot(...m.stick) > 0.15 || this.tripped > 0.5)) r.quit(0.14);
     else if (r.doing !== "ldTrip") this.tripped = 0;
     if (w.held === this.id && this.had !== this.id && w.ball) {
       this.touches(r, w, "snap");
@@ -163,8 +163,8 @@ export class AirMan {
     if (this.dive && !this.dive.step(r, m, w.t, dt)) this.dive = null;
     // One at the top of his jump, nobody up there with him: it has a drawing of its own.
     const top = !paired && !this.high && m.leap?.kind === "jump" && m.contact && m.contact.t - w.t > 0.07 ? highFor(m.contact, this.side) : null;
-    // (Not twice running: then it is one of his other jumps.)
-    if (top && top.id !== this.caught[0]) (this.side = top.flip), (this.high = new HighShow(top.id, top.flip, m.leap!.at, m.leap!.len, m.contact!, w.t)), this.high.begin(r), (this.leapt = top.id);
+    // (Not one of his last two: then it is one of his other jumps.)
+    if (top && !this.caught.slice(0, 2).includes(top.id)) (this.side = top.flip), (this.high = new HighShow(top.id, top.flip, m.leap!.at, m.leap!.len, m.contact!, w.t)), this.high.begin(r), (this.leapt = top.id);
     if (this.high && !this.high.step(r, m, w.t, w.held === this.id)) this.high = null;
     this.has = w.held === this.id ? this.has + dt : 0;
     if (bring && !paired) this.into3(m, bring);
