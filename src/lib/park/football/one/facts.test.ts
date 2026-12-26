@@ -14,7 +14,7 @@ describe("ONE ON ONE: what is read of a ball", () => {
   });
   it("takes over the corner, the perfect jump and the touchdown where they stand, and only a plain yes", () => {
     const f = factsOf({ end: { kind: "caught", bobbled: false, over: true, perfect: true }, ran: { td: true } })!;
-    expect(pointsOf(f)).toBe(7);
+    expect(pointsOf(f)).toBe(10);
     const odd = factsOf({ end: { kind: "caught", bobbled: false, over: 1 as unknown as boolean }, ran: null })!;
     expect(odd.over).toBe(false);
     expect(factsOf({ end: { kind: "picked", bobbled: true, over: true } })!.kind).toBe("picked");

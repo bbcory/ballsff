@@ -3,9 +3,9 @@
  * (nothing to read), and when the fourth ball is over the score, his best and AGAIN in one tap. The go itself is lib/park/football/one;
  * the ball, the feel and the hit are the engine's and the practice's screen's.
  */
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { factsOf, type BallSeen } from "@/lib/park/football/one/facts";
-import { goAfter, goOver, goScore, lights, newGo, nextBall, pointsOf, type Go, type Light } from "@/lib/park/football/one/go";
+import { goAfter, goOver, goScore, lights, MOST, newGo, nextBall, pointsOf, type Go, type Light } from "@/lib/park/football/one/go";
 import { bestOne, keepOne } from "@/lib/park/football/one/kept";
 
 /** What the practice's screen is handed: which ball comes (null: wait, the go is over), and each ball's end. */
@@ -63,9 +63,18 @@ export function useOne() {
 /** Over the picture: lights and score at the top; the end of a go in the middle. Only the buttons take a touch. */
 export function OneOver({ go, best, was, got, onAgain, onLeave, onAlone }: { go: Go; best: number; /** His best before this go. */ was: number; got: { n: number; points: number } | null; onAgain: () => void; onLeave: () => void; /** The warm-up without a corner; left out, no button. */ onAlone?: (() => void) | undefined }) {
   const score = goScore(go), over = goOver(go);
+  const ten = got?.points === MOST.ball, tenAt = got?.n;
+  const [big, setBig] = useState(false);
+  useEffect(() => {
+    if (!ten) return;
+    setBig(true);
+    const t = setTimeout(() => setBig(false), 500);
+    return () => clearTimeout(t);
+  }, [ten, tenAt]);
   return (
     <div className="pointer-events-none absolute inset-0 z-30 select-none">
-      <div className="absolute left-1/2 top-[max(0.75rem,env(safe-area-inset-top))] flex -translate-x-1/2 items-center gap-3 rounded-full bg-background/70 px-4 py-2">
+      {/* (A 10, the most a ball can be: the lights and the score big for half a second.) */}
+      <div className={`absolute left-1/2 top-[max(0.75rem,env(safe-area-inset-top))] flex origin-top -translate-x-1/2 items-center gap-3 rounded-full bg-background/70 px-4 py-2 transition-transform duration-150 ${big ? "scale-[1.8]" : ""}`}>
         <div className="flex items-center gap-2" aria-label={`Ball ${Math.min(go.balls.length + 1, 4)} of 4`}>
           {lights(go).map((l, i) => (
             <span key={i} className={`block h-3.5 w-3.5 rounded-full ${LIGHT[l]}`} />

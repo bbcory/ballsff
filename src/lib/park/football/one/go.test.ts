@@ -5,15 +5,18 @@ import { bestOne, keepOne, readBest } from "./kept";
 const ball = (kind: BallFacts["kind"], more: Partial<BallFacts> = {}): BallFacts => ({ kind, ...more });
 
 describe("ONE ON ONE: what a ball is worth", () => {
-  it("a catch 1, over the corner 2, a perfect jump doubles the catch, a touchdown 3 on top", () => {
+  it("a catch 1, over the corner 2, a touchdown 3 on top, a perfect jump doubles the whole ball", () => {
     expect(pointsOf(ball("caught"))).toBe(1);
     expect(pointsOf(ball("saved"))).toBe(1);
     expect(pointsOf(ball("caught", { over: true }))).toBe(2);
     expect(pointsOf(ball("caught", { perfect: true }))).toBe(2);
     expect(pointsOf(ball("caught", { over: true, perfect: true }))).toBe(4);
     expect(pointsOf(ball("caught", { td: true }))).toBe(4);
+    expect(pointsOf(ball("caught", { over: true, td: true }))).toBe(5);
+    expect(pointsOf(ball("caught", { perfect: true, td: true }))).toBe(8);
     expect(pointsOf(ball("caught", { over: true, perfect: true, td: true }))).toBe(MOST.ball);
-    expect(MOST.ball).toBe(7);
+    expect(MOST.ball).toBe(10);
+    expect(MOST.go).toBe(40);
   });
   it("the corner's ball, a drop or a miss is nothing, whatever else is said of it", () => {
     for (const kind of ["picked", "knocked", "dropped", "missed"] as const) expect(pointsOf(ball(kind, { over: true, perfect: true, td: true }))).toBe(0);
