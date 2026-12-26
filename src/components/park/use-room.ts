@@ -66,6 +66,8 @@ export interface ParkRoomView {
   } | null;
   /** A game has been played in this room already. */
   playedOne: boolean;
+  /** This phone is in the room while the others play a game that started without it. False again when that game ends. */
+  without: boolean;
   /**
    * The game just played, for the card that everybody sees after it; null before a game and once the next one starts
    * or the card is put away (`closeAfter`). The room goes on underneath: `seats` shows who is still there and who has
@@ -300,6 +302,8 @@ export function useParkRoom({
           }
         : null,
     playedOne: played >= 0,
+    without:
+      st?.at === "in" && !!st.go && !st.go.ids.includes(me.id) && !st.go.away?.includes(me.id),
     after: after
       ? {
           won: after.won,
