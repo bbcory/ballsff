@@ -94,6 +94,9 @@ export interface LotSave {
   mine1?: boolean;
 }
 
+/** What a seat can do, by the door's own names for it. */
+export type LotThumb = "seat" | "guard" | "call" | "snap" | "tryFor" | "stick" | "press";
+
 export class LotDoor {
   readonly game: LotGame;
   stage: LotStage = "call";
@@ -105,6 +108,13 @@ export class LotDoor {
   private hand: [Rng, Rng];
   private picks: Rng;
   private ticks = 0;
+  /** How many steps this door has taken. Two phones that load the same save, sit the same seats and give the same thumbs at the same count show the same game. */
+  at = 0;
+  /** Steps since the stage changed. */
+  private since = 0;
+  private due: { at: number; k: number; what: LotThumb; args: unknown[] }[] = [];
+  /** Thumbs that arrived after the step they were stamped for (they were given at once). More than a few: load the next save. */
+  late = 0;
   private cast_: LotCast[] = [];
 
   /**
@@ -203,8 +213,41 @@ export class LotDoor {
   }
 
   // ------------------------------------------------ the game moving
+  /**
+   * A thumb for a step that is still to come (or is this one): seat `k` does `what` when the door's count reaches `at`. The phone that runs the
+   * game stamps every thumb a few steps ahead and gives it to itself and to the far phone, which runs the same door from the same save.
+   */
+  stamp(at: number, k: number, what: LotThumb, ...args: unknown[]) {
+    this.due.push({ at, k, what, args });
+  }
+  private give(k: number, what: LotThumb, a: unknown[]) {
+    if (what === "seat") this.seat(k, !!a[0]);
+    else if (what === "guard") this.guard(k, !!a[0]);
+    else if (what === "call") this.call(k, a[0] as ParkPlay["id"], !!a[1]);
+    else if (what === "snap") this.snap(k);
+    else if (what === "tryFor") this.tryFor(k, a[0] === 2 ? 2 : 1);
+    else if (what === "stick") this.stick(k, Number(a[0]) || 0, Number(a[1]) || 0);
+    else this.press(k, String(a[0]), ...(a.slice(1) as (number | string | undefined)[]));
+  }
+  /** True on the step a stage has just begun between downs: a save taken now, loaded with `at` set to this door's, goes on exactly as this one. */
+  get top(): boolean {
+    return this.since === 0 && (this.stage === "call" || this.stage === "try" || this.stage === "over");
+  }
   /** One sixtieth of a second. */
   step() {
+    if (this.due.length) {
+      const now = this.due.filter((d) => d.at <= this.at);
+      if (now.length) {
+        this.due = this.due.filter((d) => d.at > this.at);
+        for (const d of now) ((this.late += d.at < this.at ? 1 : 0), this.give(d.k, d.what, d.args));
+      }
+    }
+    const was = this.stage;
+    this.tick();
+    this.since = this.stage === was ? this.since + 1 : 0;
+    this.at++;
+  }
+  private tick() {
     const { game } = this;
     if (this.stage === "over") return;
     if (this.stage === "call") {
