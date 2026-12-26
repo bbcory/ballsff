@@ -43,20 +43,18 @@ function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w: number
     dot(b.x, b.y, 0.3, "rgba(255,212,71,0.95)");
   }
   if (!s.free.dead && !b.loose) {
-    c.beginPath();
-    let open = false;
-    for (let a = 0; a <= 32; a++) {
-      const p = st.project(b.aim.x + Math.cos((a / 16) * Math.PI) * 1.15, b.aim.y + Math.sin((a / 16) * Math.PI) * 1.15, 0.03);
-      if (!p[3]) return;
-      open ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]);
-      open = true;
+    // (Behind the camera, when he looks back at the ball: no ring then, everything else stays.)
+    const ring = Array.from({ length: 33 }, (_, a) => st.project(b.aim.x + Math.cos((a / 16) * Math.PI) * 1.15, b.aim.y + Math.sin((a / 16) * Math.PI) * 1.15, 0.03));
+    if (ring.every((p) => p[3])) {
+      c.beginPath();
+      ring.forEach((p, a) => (a ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])));
+      c.lineWidth = 7;
+      c.strokeStyle = "rgba(6,10,22,0.55)";
+      c.stroke();
+      c.lineWidth = 3.5;
+      c.strokeStyle = "#ffffff";
+      c.stroke();
     }
-    c.lineWidth = 7;
-    c.strokeStyle = "rgba(6,10,22,0.55)";
-    c.stroke();
-    c.lineWidth = 3.5;
-    c.strokeStyle = "#ffffff";
-    c.stroke();
   }
   const at = st.ballAt();
   const inside = at[3] && at[1] > 0 && at[1] < h && at[0] > 0 && at[0] < w;
