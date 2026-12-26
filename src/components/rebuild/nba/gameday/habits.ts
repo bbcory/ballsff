@@ -13,9 +13,39 @@ export interface Body {
   handle?: string;
   /** The hand he has it in until he goes: 1 his left, -1 his right. (Crossing over to that side, it starts in the other one.) */
   hand?: 1 | -1;
+  /** All of him, from his feet up, so that it is to be seen from the game's camera on a phone: back (radians), to his left (-: right), and out to the ball's side. */
+  back?: number;
+  side?: number;
+  toBall?: number;
+  /** He doesn't dribble while he stands there: he holds it like this (a wind-up, and how far into it). */
+  hold?: readonly [string, number];
+  /** Hops on the spot: how high (feet). */
+  hop?: number;
 }
-const ON: Partial<Record<Habit, string>> = { back: "gd_back", up: "gd_chest", reaches: "gd_low", jumps: "w_toes" };
-const WITH: Partial<Record<Habit, string>> = { shoots: "o_tall", fakes: "o_jab", rim: "o_ankle", waits: "o_yawn" };
+/**
+ * Seen from the game's camera he is a quarter of a phone's height, and whoever is right up on you is behind your own man. A hand held a
+ * little differently says nothing there: it has to be the shape of all of him, or it has to stick out past your man.
+ */
+const ROOMY: Body = { guard: "i_hips", back: 0.1 };
+const WALL: Body = { guard: "gd_chest" };
+const ON: Partial<Record<Habit, Body>> = {
+  back: ROOMY,
+  up: WALL,
+  // (Out to the side the ball is on, an arm down at it.)
+  reaches: { guard: "gd_low", toBall: 0.45, back: -0.1 },
+  jumps: { guard: "w_toes", hop: 0.5 },
+};
+const WITH: Partial<Record<Habit, Body>> = {
+  // (Up at his forehead in both hands: he is not going anywhere.)
+  shoots: { hold: ["t_pump", 0.3] },
+  // (Bent right down at you, a foot stuck out: he wants you to come.)
+  fakes: { handle: "o_jab", back: -0.3 },
+  rim: { handle: "o_ankle" },
+  waits: { handle: "o_yawn" },
+  // (His weight and the ball are there before he goes.)
+  left: { hand: 1, side: 0.25 },
+  right: { hand: -1, side: -0.25 },
+};
 
 /** From here on it is room he gives (feet): the rules' two are 2.7 and 7. */
 const ROOM = 4.8;
@@ -24,17 +54,16 @@ const ROOM = 4.8;
  * `off`: he means to stand off his man just now (a man who has no way of guarding that is his alone changes, and it shows). `away`: how far
  * off he really is, in feet: on his way there, or by the rim where everybody guards close, he says neither.
  */
-export function bodyOf(k: Habit | null, off: boolean, away: number): Body | null {
+export function bodyOf(k: Habit | null, off: boolean, away: number, has: boolean): Body | null {
   if (!k) return null;
-  let guard = ON[k] ?? (k === "shadesLeft" || k === "shadesRight" ? "guard" : off ? "gd_back" : "gd_chest");
-  if ((guard === "gd_back" && away < ROOM) || (guard === "gd_chest" && away >= ROOM)) guard = "guard";
-  const handle = WITH[k];
-  return { guard, ...(handle ? { handle } : {}), ...(k === "left" ? { hand: 1 } : k === "right" ? { hand: -1 } : {}) };
+  if (has) return WITH[k] ?? {};
+  const b = ON[k] ?? (k === "shadesLeft" || k === "shadesRight" ? {} : off ? ROOMY : WALL);
+  return !b.guard || (b === ROOMY && away < ROOM) || (b === WALL && away >= ROOM) ? { guard: "guard" } : b;
 }
 /** What this man's body says, one on one; null for a person's man and in every other game. */
 export function habitBody(sim: HoopSim, e: Ent): Body | null {
   const p = sim.park;
   if (!p?.rules.run || p.people.has(e.i)) return null;
   const o = sim.ents[e.man];
-  return bodyOf(habitOf(sim, e.team), standsOff(sim, e.team), o ? Math.hypot(o.x - e.x, o.y - e.y) : 0);
+  return bodyOf(habitOf(sim, e.team), standsOff(sim, e.team), o ? Math.hypot(o.x - e.x, o.y - e.y) : 0, sim.handler()?.i === e.i);
 }
