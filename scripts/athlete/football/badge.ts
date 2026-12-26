@@ -15,7 +15,7 @@ import { botStep, cpuCarry, PlaySim } from "@/lib/rebuild/play/sim";
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const q = new URLSearchParams(location.search), N = (k: string, d: number) => Number(q.get(k) ?? d);
 const pack = await (await fetch("/rebuild-data/nfl.v7.json")).json();
-await Promise.all([loadAthletes("nfl"), loadHero(1, true), loadHero(2, true), ...["stances", "quarterback", "runs", "jukes", "line", "tackles", "knockouts", "routes", "catches", "coverage", "cheer", "stars", "after"].map((p) => want(`nfl-${p}` as PackId))]);
+await Promise.all([loadAthletes("nfl"), loadHero(1, true), loadHero(2, true), ...["stances", "quarterback", "runs", "jukes", "line", "tackles", "knockouts", "routes", "catches", "coverage", "cheer", "stars", "after", "big"].map((p) => want(`nfl-${p}` as PackId))]);
 const save = (newSave as Any)(pack, 6, 0, 3), L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
 const HALF = FIELD_W / 2;
 const cv = document.getElementById("g") as HTMLCanvasElement, st = new Stage(cv) as Any; st.resize(420, 320, 1);
@@ -33,7 +33,12 @@ function down(p: number, film?: Hit): HTMLCanvasElement[] {
   const sim = new PlaySim({ off: L(p % 32), def: L((p * 5 + 3) % 32), play: list[p % list.length]!, look: p % 3 ? "zone" : "man", los: 20 + ((p * 7) % 60), rng: makeRng(100 + p), arcade: { o: 0, d: 0 } } as Any) as Any;
   const now = new Map<string, Hit>(), was = new Map<string, THREE.Vector3[]>();
   const frame = () => {
-    clock += 1 / 60; st.events(sim, sim.events.splice(0));
+    clock += 1 / 60;
+    // (&loose=1: every other tackle knocks the ball out, half of them for good. &fourth=1: every third down is a fourth.)
+    const ev = sim.events.splice(0) as string[], hit = q.get("loose") && p % 2 === 0 && sim.result && !sim.result.td ? ev.findIndex((x) => /^(run|pass|sack)$/.test(x)) : -1;
+    if (hit >= 0) { if (p % 4 === 0) { sim.result = { ...sim.result, kind: "fum" }; ev[hit] = "fum"; } ev.splice(hit, 0, "fumble"); }
+    if (q.get("fourth")) st.score(0, 0, p % 3 === 1 ? 4 : 1, 10);
+    st.events(sim, ev);
     const him = film ? sim.byId.get(film.who) : null, r = film ? st.rigs.get(film.who) : null;
     const [fx, fy] = r?.root ? [r.root.position.x + him.x * 0 + HALF, -r.root.position.z] : [sim.ball.x, sim.ball.y];
     st.aim({ fx, fy, back: film ? N("back", 6.5) : 13, height: film ? N("high", 3.6) : 5.6, ahead: film ? 0.5 : 3, flip: false, lift: 0, speed: 20, orbit: film ? 0.7 : 0 }, 1 / 60, false);
