@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { haptic } from "@/lib/haptics";
 import { freshSeed, makeRng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
-import { AirPractice, ORDER, THROWS, type AirEnd, type AirMode } from "@/lib/rebuild/play/air-practice";
+import { AirPractice, orderOf, THROWS, type AirEnd, type AirMode } from "@/lib/rebuild/play/air-practice";
 import { ALL_PLAYS } from "@/lib/rebuild/play/design";
 import type { Kit } from "./draw";
 import { GameScreen, isPaused, localDelta, localXY } from "./sideways";
@@ -86,7 +86,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone" }: {
   const next = useCallback(() => {
     const k = n.current++, { off, def, mode } = props.current, was = sim.current?.me.stick;
     const play = ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!;
-    sim.current = new AirPractice({ off, def, play, los: 25, rng: makeRng(freshSeed()) }, mode, ORDER[k % ORDER.length]!, k % 2 ? 1 : -1, 0.5);
+    sim.current = new AirPractice({ off, def, play, los: 25, rng: makeRng(freshSeed()) }, mode, orderOf(mode)[k % orderOf(mode).length]!, k % 2 ? 1 : -1, 0.5);
     // (A thumb that is still down keeps running him.)
     if (was && thumb.current) sim.current.run(was[0], was[1]);
     setSays(null);
@@ -229,7 +229,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone" }: {
             ))}
           </div>
           <div className="pointer-events-none rounded-xl bg-background/85 px-4 py-2 text-center">
-            <div className="font-display text-xl leading-none text-foreground">{says ?? THROWS[ORDER[Math.max(0, n.current - 1) % ORDER.length]!].name}</div>
+            <div className="font-display text-xl leading-none text-foreground">{says ?? THROWS[orderOf(mode)[Math.max(0, n.current - 1) % orderOf(mode).length]!].name}</div>
             <div className="mt-1 text-[12px] font-semibold text-muted-foreground">{mode === "corner" ? `${tally.good} of ${tally.all} stopped` : `${tally.good} of ${tally.all} caught`}</div>
           </div>
           <button type="button" onClick={onClose} className="h-11 rounded-xl bg-background/85 px-4 text-[13px] font-bold text-foreground">

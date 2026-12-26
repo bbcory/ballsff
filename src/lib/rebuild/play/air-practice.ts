@@ -19,6 +19,9 @@ export const THROWS: Record<Throw, { air: number; lead: number; high: number; ou
   chest: { air: 1.05, lead: 0.96, high: 0.68, out: 0, name: "On his numbers" },
 };
 export const ORDER: readonly Throw[] = ["chest", "deep", "fade", "short", "low", "shoulder", "deep", "fade"];
+/** With a man on him the passer only throws what can be fought for. */
+export const FOUGHT: readonly Throw[] = ["short", "deep", "fade", "short", "shoulder", "deep", "fade"];
+export const orderOf = (m: AirMode) => (m === "alone" ? ORDER : FOUGHT);
 export interface AirEnd {
   kind: "caught" | "saved" | "picked" | "knocked" | "dropped" | "missed";
   /** The ball had been off somebody's hands first. */
@@ -166,7 +169,12 @@ export class AirPractice extends PlaySim {
     const was = this.past.find((p) => p.t >= this.t - this.react) ?? this.past[0]!;
     // On top of him he gives ground early and then runs with him, a step inside; passed, he chases.
     const gap = m.y - was.y, up = was.vy > 3, inside = r.x < FIELD_W / 2 ? 0.8 : -0.8;
-    const easy = up || gap < 4.2 ? 1 : 0.3;
+    if (up && gap > 0.4) {
+      // Running with him: his speed, a little less while there is ground to give, and never flat-footed.
+      const x = Math.max(-0.7, Math.min(0.7, (was.x + inside + was.vx * 0.35 - m.x) * 0.5)), y = Math.min(1, (was.vy * (gap > 3.4 ? 0.86 : gap > 2 ? 0.97 : 1.05)) / m.top);
+      return void (m.stick = [x, y]);
+    }
+    const easy = gap < 4.2 ? 1 : 0.3;
     m.stick = toward(m, was.x + inside + was.vx * 0.35, was.y + was.vy * (up ? 0.55 : 0.3) + (gap > 0 ? 1.4 : 0.2), easy);
   }
 }
