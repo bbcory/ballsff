@@ -566,7 +566,7 @@ export function MovesStep({ table: t, engine, build: b, who, colors, picked, onP
           <h3>
             {s.name} {s.looks ? <small>Only looks, changes nothing</small> : pick?.later && <small>{until ? `Until then: ${until.a.name}` : "None until then"}</small>}
           </h3>
-          {moveSays(s.slot) && <p>{moveSays(s.slot)}</p>}
+          {moveSays(s.slot, pick?.a.id) && <p>{moveSays(s.slot, pick?.a.id)}</p>}
           <div role="radiogroup" aria-label={s.name} data-no-swipe-back>
             {s.moves.map((m) => {
               const [k, v] = Object.entries(m.short)[0] ?? [];

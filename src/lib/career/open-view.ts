@@ -93,9 +93,15 @@ export interface MoveSlot {
   /** `later`: open for the man he grows into, not on day one: the rating it waits for, where that starts and where it opens. */
   moves: { a: AnimSet; open: boolean; short: Ratings; later?: { k: string; from: number; at: number } }[];
 }
-/** What a picked move is in a basketball game with the arcade look: his jump shot is his every time, a dunk or a lay-up is his signature. Null: nothing to say. */
-export const moveSays = (slot: string): string | null =>
-  slot === "jumper" ? "Every jump shot he takes" : slot === "dunk" || slot === "layup" ? "His signature: about half of them, always in big moments" : null;
+/** What a picked move is in a basketball game with the arcade look: his jump shot is his every time, a dunk or a lay-up is his signature, a floater comes by where he is. Null: nothing to say. */
+export const moveSays = (slot: string, id?: string): string | null =>
+  slot === "jumper"
+    ? "His every time, except right after a dribble move"
+    : id === "layup.floater"
+      ? "Every shot on the run, 5 to 11 feet out"
+      : slot === "dunk" || slot === "layup"
+        ? "His signature: about half of them, always in big moments"
+        : null;
 
 /** His moves by kind: the ones his ratings open, then the ones they don't yet, nearest first. A pie never closes one. */
 export function moveSlots(t: BuilderTable, kit: Parts, b: Build, young?: Ratings): MoveSlot[] {

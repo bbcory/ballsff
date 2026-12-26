@@ -313,7 +313,7 @@ function Moves({ anims: every, p, table: t, put, onBack }: { anims: AnimSet[]; p
         return (
           <section key={slot} className="mb-5">
             <h2 className="rx-h !mb-2 !mt-0">{name}</h2>
-            {arcade && moveSays(slot) && <p className="-mt-1 mb-2 text-[13px] leading-snug text-muted-foreground">{moveSays(slot)}</p>}
+            {arcade && moveSays(slot, cur) && <p className="-mt-1 mb-2 text-[13px] leading-snug text-muted-foreground">{moveSays(slot, cur)}</p>}
             <ul className="rx-panel rx-rows">
               {list.map((a) => {
                 const ok = animOpen(a, p);
