@@ -105,7 +105,7 @@ describe("a man who goes up for it, as he is seen", () => {
     m.x = 22;
     expect(coming(m, w)?.his ?? false).toBe(false);
   });
-  it("shows how he comes down, and lets go of his legs as soon as his thumb goes another way", () => {
+  it("shows how he comes down, and gives him his legs back the moment he is down", () => {
     const m = newMan({ id: "a", side: "o", tall: T, x: 20, y: 5, spd: 80, acc: 80, agi: 80, spring: 80, hands: 80, hold: 80 }), w = newAir([m]), man = new AirMan("a"), r = dummy();
     const doing = r as { doing: string };
     const go = (n: number, each?: () => void) => { for (let i = 0; i < n; i++) (each?.(), stepAir(w), man.step(r, m, w)); };
@@ -115,8 +115,6 @@ describe("a man who goes up for it, as he is seen", () => {
     doing.doing = "auRun";
     go(60);
     expect(m.leap).toBeNull();
-    expect(r.did).not.toContain("quit");
-    go(1, () => (m.stick = [1, 0]));
     expect(r.did).toContain("quit");
     // (And after a dive he is on his chest.)
     m.stick = [0, 1];

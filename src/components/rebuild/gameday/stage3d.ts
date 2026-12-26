@@ -1818,6 +1818,11 @@ export class Rig {
     ath.bones[0]!.getWorldPosition(_b1);
     [this.shadow.position.x, this.shadow.position.z] = [_b1.x + 0.12, _b1.z + 0.1];
     const R = BALL_R;
+    // (Free football: the drawing's arms at the speed of arms first, then his hands to the ball over them; everything below, the ball too, goes by where they are then.)
+    if (this.airy) {
+      ath.steady(o.dt, own ? 12 : 9, [wasFresh, wasFresh]);
+      if (tb || this.arms[0].k || this.arms[1].k) this.goForIt(tb, R, o.dt);
+    }
     const tk = this.taking;
     const lone = tk && own?.flip ? 0 : 1;
     const both = tk ? !ONE_HAND.has(tk.id) : !(g?.kind === "onehand" || (this.catchStyle === "show" && (g?.kind === "hands" || g?.kind === "stride")));
@@ -1896,10 +1901,9 @@ export class Rig {
       ath.palm(this.ballArm, this.hand);
       this.ballTurn.setFromUnitVectors(ZA, _b3.set(0, 0, 1).applyQuaternion(_bq));
     }
-    if (tb || this.arms[0].k || this.arms[1].k) this.goForIt(tb, R, o.dt);
     // (Not with his hands on the ball: they stay on it.)
-    const held2 = (i: 0 | 1) => wasFresh || this.arms[i].k > 0.02 || !!g || !!tk || (o.hasBall && (passer || fling || giving || i === this.ballArm));
-    if (arcadeFootball()) ath.steady(o.dt, !own ? 7.5 : /^(th|sw|cl|kk|rl)/.test(own.id) ? 17 : 12, [held2(0), held2(1)]);
+    const held2 = (i: 0 | 1) => wasFresh || !!g || !!tk || (o.hasBall && (passer || fling || giving || i === this.ballArm));
+    if (arcadeFootball() && !this.airy) ath.steady(o.dt, !own ? 7.5 : /^(th|sw|cl|kk|rl)/.test(own.id) ? 17 : 12, [held2(0), held2(1)]);
     const e2 = 1 - Math.exp(-o.dt * 16);
     const has = carry || (!!own && o.hasBall);
     for (const i of [0, 1] as const) {
@@ -1911,6 +1915,8 @@ export class Rig {
   /** Free football (in-the-air.ts, air-men.ts): how high his feet are off the grass (yards), and where his hands go, set anew every frame by whoever has a say in it.
    *  Null: his arms are the drawing's. */
   up = 0;
+  /** He is in a down of free football. */
+  airy = false;
   toBall: ToBall | null = null;
   /** His shoulders (left, right) and chest as they were drawn last (scene). */
   joints(): { shoulders: [[number, number, number], [number, number, number]]; chest: [number, number, number] } {
@@ -1943,7 +1949,7 @@ export class Rig {
     for (const s of [0, 1] as const) {
       const sh = ath.bones[s ? BI.armn : BI.armp]!.getWorldPosition(_b1);
       const own = to?.other?.s === s ? to.other : null, at = own?.at ?? to?.at;
-      const go = this.arms[s].step(at ? [at[0] - sh.x, at[1] - sh.y, at[2] - sh.z] : null, own?.k ?? to?.k[s] ?? 0, dt, round);
+      const go = this.arms[s].step(at ? [at[0] - sh.x, at[1] - sh.y, at[2] - sh.z] : null, own?.k ?? to?.k[s] ?? 0, dt, round, to?.into);
       if (!go) continue;
       _b2.set(go[0], go[1], go[2]).add(sh);
       ath.stretch(s, _b3.copy(_b2), this.arms[s].k);
@@ -4758,6 +4764,7 @@ export class Stage {
       if (arcadeFootball() && /^wh/.test(rig.doing) && sim.phase === "live") [ox, oy] = pastHim(e.x - sim.qb.x, e.y - sim.qb.y, rig.through, (this.rigs.get(sim.qb.id)?.slid ?? 1) < 0);
       rig.nudge(ox, oy, dt);
       rig.lean2(this.leans.get(e.id));
+      rig.airy = !!sim.free;
       if (sim.free) this.airborne(sim, e, rig, dt);
       else if (rig.up || rig.toBall) (rig.up = 0), (rig.toBall = null);
       rig.update(e, sim, dt, o.clock, has, party && e.side === partySide && !this.real, this.laid.has(e.id));

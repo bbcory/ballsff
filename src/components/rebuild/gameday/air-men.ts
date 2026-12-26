@@ -85,6 +85,7 @@ export class AirMan {
   private wasUp = false;
   private had: string | null = null;
   private spent = 0;
+  private into = 0.2;
   /** The catch he makes for the contact he is in: which decision it is for, and whether he has begun. */
   private plan: { n: number; c: Chosen | null; on: boolean } | null = null;
   /** His last few catches, newest first. */
@@ -104,11 +105,8 @@ export class AirMan {
     this.left = m.leap;
     // What has become of him, seen in him and in the ball: no word can get lost on its way here. (A landing after a bump is another drawing's.)
     if (this.wasUp && !m.leap) this.lands(r, m);
-    // (Down and free to run: the drawing keeps his legs only as long as his thumb wants to go on the way he came.)
-    if (!m.leap && /^au(Up|Run|Side|Back)/.test(r.doing)) {
-      const n = Math.hypot(...m.stick), off = Math.abs(turned(Math.atan2(m.stick[0], m.stick[1]) - Math.atan2(m.vx, m.vy)));
-      if (n > 0.15 ? off > 0.6 : Math.hypot(m.vx, m.vy) > 1.5) r.quit();
-    }
+    // (Down and free to run: his legs are his own at once. Only one who stands there comes down as it is drawn, until his thumb wants something.)
+    if (!m.leap && /^au(Up|Run|Side|Back)/.test(r.doing) && (Math.hypot(m.vx, m.vy) > 1.8 || Math.hypot(...m.stick) > 0.15)) r.quit();
     if (w.held === this.id && this.had !== this.id && w.ball) this.touches(r, w, "snap");
     if (m.side === "d" && m.spent > this.spent + 0.2 && w.ball?.loose) this.touches(r, w, "swat");
     [this.wasUp, this.had, this.spent] = [!!m.leap, w.held, m.spent];
@@ -224,13 +222,15 @@ export class AirMan {
     if (soon && soon.left < SOON && (soon.his || inAir)) {
       // Where it will be then, from him as he is now: he takes his shoulders along.
       const t = soon.left, up = inAir ? feetAt(m.leap!, w.t + t - m.leap!.at) - m.up : 0, p = scene(soon.at.x - m.vx * t, soon.at.y - m.vy * t, soon.at.z - up);
-      const one = sideOf(me, p, this.was), at = soon.his ? atHand(me, p, one) : shortOf(me, p, one);
+      // (With which hands is settled in the contact.)
+      const one = c0 ? (c0.hands === "both" ? null : c0.hands === "right" ? 1 : 0) : sideOf(me, p, this.was), at = soon.his ? atHand(me, p, one) : shortOf(me, p, one);
       near = { at, k: [one === 1 ? 0 : 1, one === 0 ? 0 : 1], one, left: t };
       if (soon.his) {
         const u = 1 - t / BENDS;
         if (u > 0) this.pull = { by: [at[0] - p[0], at[1] - p[1], at[2] - p[2]], k: u * u * (3 - 2 * u) };
       }
     }
+    if (near && !this.was) this.into = Math.max(0.14, Math.min(0.28, near.left));
     this.was = near;
     if (near) this.went = { h: near, t: w.t };
     // His eyes: on it all the way while he is up, more and more as it comes when he is not.
@@ -245,7 +245,7 @@ export class AirMan {
     const trunk: [number, number] = near ? helps(me, near) : [0, 0];
     if (by) (trunk[0] += by.trunk[0]), (trunk[1] += by.trunk[1]);
     const at = near?.at ?? g?.h.at ?? ball ?? more?.at;
-    r.toBall = at && (near || g || more || by || eyes > 0.01) ? { at, k, palm: near && near.left >= 0.12 ? 0.5 : 1, other: more, trunk, look: ball ?? at, eyes } : null;
+    r.toBall = at && (near || g || more || by || eyes > 0.01) ? { at, k, palm: near && near.left >= 0.12 ? 0.5 : 1, into: this.into, other: more, trunk, look: ball ?? at, eyes } : null;
   }
 }
 

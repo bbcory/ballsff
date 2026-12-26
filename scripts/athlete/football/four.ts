@@ -43,7 +43,7 @@ for (const name of use) {
   let seed = N("seed", 1), hit = await ball(name, seed); for (; seed < N("seed", 1) + 12 && hit.end !== "caught"; ) hit = await ball(name, ++seed);
   const T0 = hit.c?.t ?? hit.s.endAt, sheet = Object.assign(document.createElement("canvas"), { width: 6 * W * 0.4, height: 4 * H * 0.4 }), x2 = sheet.getContext("2d")!;
   for (const [ci, cam] of (["game", "side"] as const).entries()) {
-    const cams = new AirCam(); let n = 0, sn = 0, snap = 0, where = "", palm = [9, 9], bs = 0; const shown: string[] = [], was: (THREE.Vector3 | null)[] = BONES.map(() => null), v = new THREE.Vector3(); let bw: THREE.Vector3 | null = null;
+    st.airMen.clear(); const cams = new AirCam(); let n = 0, sn = 0, snap = 0, where = "", palm = [9, 9], bs = 0; const shown: string[] = [], was: (THREE.Vector3 | null)[] = BONES.map(() => null), v = new THREE.Vector3(); let bw: THREE.Vector3 | null = null;
     const then = await ball(name, seed, async (s, i, words) => {
       const m = s.wr, w = s.free, film = w.t >= T0 - N("before", 1.2) && w.t <= T0 + N("after", 1.6), take = film && i % 2 === 0, cell = Math.floor((w.t - (T0 - 0.45)) / 0.12);
       words(); eye.render = take ? draw : () => undefined;
