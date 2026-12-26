@@ -470,3 +470,6 @@ Jump In stays behind the same gate as the rest of Rebuild; the mode's name in th
 - The quiet edit's win-chance rewrite runs after the reply. Nobody waits on `getScoreboard` in a save.
 - **Where the time goes** (measured on the live app): a tiny read takes the database about 0.1 ms and the round trip 80 to 200 ms, and with 5 to 20 at once each takes 300 to 900 ms, because the database machine is small (60 connections, 256 MB buffers). So a screen's cost is its NUMBER OF TRIPS and how many go out together, not the queries. Never send a pile of preloads beside a screen's own reads: one at a time, after it (see My Team's week and team preloads).
 - A read of `sport_games` or `player_game_scores` must name the sport, or it can't use an index.
+
+### Career box scores (Dec 25, 2026)
+- Every football career game returns `GameResult.box`, and a world keeps teammates' season totals and files each finished season's team (`WorldKit.squads`). Shapes: `docs/career/CONTRACT.md`, "Box scores and teammates' stats". Helpers: `career/box.ts`. A box score must add up, and his line in it is his career line: change one and change the other (`career/nfl/world/box.ts`).
