@@ -67,12 +67,18 @@ const BY = new Map(ANIMS.map((a) => [a.id, a]));
 const open = (a: FootballAnim, p: Pick<CareerPlayer, "now" | "body" | "pos" | "pie">) =>
   sliceOk(a, p.pie) && a.positions.includes(p.pos as FootballPos) && Object.entries(a.need).every(([k, v]) => (p.now[k] ?? 0) >= v) && p.body.ht >= (a.body?.minHt ?? 0) && p.body.wt <= (a.body?.maxWt ?? 999) && p.body.wt >= (a.body?.minWt ?? 0);
 
+const hard = (a: FootballAnim) => Object.values(a.need).reduce((n, v) => n + v, 0);
 /** What the engine draws for him: slot → version. A pick he no longer has the ratings for falls back to the plain one. */
 export function animsOf(p: Pick<CareerPlayer, "now" | "body" | "pos" | "anims" | "pie">): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [slot, id] of Object.entries(p.anims ?? {})) {
     const a = BY.get(id);
     if (a && a.slot === slot && a.v && open(a, p)) out[slot] = a.v;
+    else if (a && p.pie?.open) {
+      // Until the one he picked opens, the best he can do already.
+      const best = ANIMS.filter((x) => x.slot === slot && x.v && !x.free && open(x, p)).sort((x, y) => hard(y) - hard(x))[0];
+      if (best) out[slot] = best.v;
+    }
   }
   return out;
 }

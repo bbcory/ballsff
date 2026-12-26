@@ -118,7 +118,11 @@ const want = sport === "nba" ? { "Three-point": 93, "Mid-range": 88, "Free throw
 for (const [k, v] of Object.entries(want)) { const got = await slide(k, v); if (String(got) !== String(v)) console.log(`  ${k}: wanted ${v}, got ${got}`); }
 await p.js("document.querySelector('.cr-mk-scroll').scrollTo({ top: 0 })");
 await p.shot("6-ratings-spent", 900);
+await p.js("document.querySelectorAll('.cr-op-gem')[3]?.click()");
+await p.shot("6-gem");
 await p.go();
+await p.shot("6-left", 900);
+await p.tap("Spend them for me", 0, 900);
 await p.shot("7-moves");
 await p.go();
 await p.shot("8-takeovers");

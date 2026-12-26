@@ -4364,7 +4364,8 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .cr-op-why { flex: none; padding: 0 .2rem; font-size: .875rem; line-height: 1.35; text-align: center; color: var(--muted-foreground); }
 .cr-op-left { display: flex; flex: none; align-items: center; gap: .55rem; font-size: .9375rem; }
 .cr-op-left > b { font-family: var(--font-display); font-size: 2rem; font-weight: 400; line-height: 1; color: var(--primary); font-variant-numeric: tabular-nums; }
-.cr-op-left button { display: flex; min-height: 2.75rem; align-items: center; gap: .3rem; margin-left: auto; padding: 0 .9rem; border-radius: .9rem; background: color-mix(in oklab, var(--foreground) 6%, transparent); font-size: .875rem; font-weight: 650; }
+.cr-op-left button:last-child { margin-left: auto; }
+.cr-op-left button { display: flex; white-space: nowrap; min-height: 2.75rem; align-items: center; gap: .3rem; padding: 0 .9rem; border-radius: .9rem; background: color-mix(in oklab, var(--foreground) 6%, transparent); font-size: .875rem; font-weight: 650; }
 .cr-op-left button svg { width: 1rem; height: 1rem; }
 .cr-op-rows { display: grid; gap: .35rem; }
 .cr-op-group { display: flex; align-items: center; gap: .45rem; padding: .5rem .2rem .1rem; font-size: .9375rem; font-weight: 700; scroll-margin-top: 0; }
@@ -4381,8 +4382,9 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .cr-op-track { position: relative; height: 2.75rem; margin: 0 .5rem; }
 .cr-op-track > i { position: absolute; left: -.3rem; right: -.3rem; top: 1.65rem; height: .45rem; border-radius: .25rem; background: linear-gradient(90deg, var(--c) var(--v), color-mix(in oklab, var(--foreground) 14%, transparent) var(--v)); }
 .cr-op-track > i::after { content: ""; position: absolute; left: var(--max); right: 0; top: 0; bottom: 0; border-radius: inherit; background: repeating-linear-gradient(135deg, var(--background) 0 .2rem, transparent .2rem .4rem); }
-.cr-op-track > .cr-gem { position: absolute; top: .3rem; width: .95rem; height: 1.08rem; margin-left: -.475rem; pointer-events: none; }
-.cr-op-track > .cr-gem[data-off] { opacity: .5; }
+.cr-op-slide .cr-op-gem { position: absolute; z-index: 1; top: -.35rem; display: grid; width: 1.7rem; height: 1.75rem; margin-left: -.85rem; place-items: end center; border-radius: .5rem; background: none; }
+.cr-op-gem .cr-gem { width: .95rem; height: 1.08rem; }
+.cr-op-gem .cr-gem[data-off] { opacity: .5; }
 .cr-op-track input, .cr-op-size-bar input { position: absolute; left: -.7rem; width: calc(100% + 1.4rem); height: 100%; margin: 0; appearance: none; -webkit-appearance: none; background: none; touch-action: pan-y; cursor: pointer; }
 .cr-op-track input { top: .5rem; }
 .cr-op-track input::-webkit-slider-thumb, .cr-op-size-bar input::-webkit-slider-thumb { -webkit-appearance: none; width: 1.4rem; height: 1.4rem; border: 0; border-radius: 50%; background: var(--foreground); box-shadow: 0 1px .4rem rgb(0 0 0 / .5); }
@@ -4504,7 +4506,6 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
   .cr-op-slide { grid-column: 1 / -1; grid-row: 2; }
   .cr-op-slide button, .cr-op-track { height: 2.5rem; }
   .cr-op-track > i { top: 1.5rem; }
-  .cr-op-track > .cr-gem { top: .2rem; }
   .cr-op-track input { top: .47rem; }
   .cr-op-size-bar { height: 2.2rem; }
   .cr-mk[data-at="done"] .cr-mk-who { width: 40%; }
@@ -4993,3 +4994,6 @@ button.cr-meter::before { content: ""; position: absolute; inset: -.5rem; }
 .rebuild .fixed > button.bg-primary:not([class*="rounded"]), .rebuild .fixed div > button.bg-primary:not([class*="rounded"]) { border-radius: 1.05rem; }
 .rebuild :is(main, [role="dialog"]) :is(div, section, button, a, ul, ol, li, form).border.border-border:not([class*="rounded"], [class*="rb-"], [class*="divide-"]) { border-radius: .95rem; }
 .rebuild main :is(ul, ol, div).divide-y.border.border-border:not([class*="rounded"]) { border-radius: 1.05rem; overflow: hidden; }
+
+.cr-mk-fx b i { font-style: normal; font-weight: 500; color: var(--muted-foreground); }
+.cr-mk-fx small { font-size: .8125rem; color: var(--muted-foreground); }
