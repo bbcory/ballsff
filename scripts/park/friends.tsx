@@ -102,7 +102,10 @@ function Page() {
       <FootFriends
         onClose={() => location.reload()}
         makeWire={() => {
-          const wire = localWire({ ms: Number(q.get("ms") ?? 0), lost: Number(q.get("lost") ?? 0) });
+          const wire = localWire({
+            ms: Number(q.get("ms") ?? 0),
+            lost: Number(q.get("lost") ?? 0),
+          });
           // ?nocard=1: Sam's phone never hears anybody's player, so it can't build the same game.
           if (q.get("nocard") !== "1" || q.get("name") !== "Sam") return wire;
           return {
