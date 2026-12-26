@@ -397,11 +397,13 @@ async function footLeave() {
 
 // A phone's app put away (true) and opened again (false), as the page hears it.
 const away = (k: number, on: boolean) =>
-  js(`(() => { const d = F(${k}); Object.defineProperty(d, 'visibilityState', { configurable: true, get: () => '${on ? "hidden" : "visible"}' }); d.dispatchEvent(new Event('visibilitychange')); return true; })()`);
+  js(
+    `(() => { const d = F(${k}); Object.defineProperty(d, 'visibilityState', { configurable: true, get: () => '${on ? "hidden" : "visible"}' }); d.dispatchEvent(new Event('visibilitychange')); return true; })()`,
+  );
 // Two phones in a game: the friend puts the app away and comes back, then the maker does. `query` picks the game.
 async function comeBack(tag: string, query: string, ready: boolean, field: string) {
   if (!(await intoRoom(query))) return;
-  if (ready) await js("tap(1, \"I'm ready\")");
+  if (ready) await js('tap(1, "I\'m ready")');
   await Bun.sleep(1200);
   console.log("start:", await js("tap(0, 'Play')"));
   if (!(await until("the game on both", field, 45))) return void (await shot(`${tag}-no-game`));
@@ -427,19 +429,18 @@ async function comeBack(tag: string, query: string, ready: boolean, field: strin
   await Bun.sleep(8000);
   await look("5-later");
 }
-// The friend's phone never got the maker's player: it must say so, not play another game.
+// The friend's phone never got the maker's player from the room: the game itself brings it, and both play the same one.
 async function noCard() {
   if (!(await intoRoom("foot=1&men=1&nocard=1&to=6"))) return;
-  await js("tap(1, \"I'm ready\")");
+  await js('tap(1, "I\'m ready")');
   await Bun.sleep(1200);
   console.log("start:", await js("tap(0, 'Play')"));
   await Bun.sleep(9000);
   await shot("nocard-1");
   await both("no card");
-  console.log("go back:", await js("tap(1, 'Go back')"));
-  await Bun.sleep(2500);
-  await shot("nocard-2-after");
-  await both("after go back");
+  await Bun.sleep(6000);
+  await shot("nocard-2-later");
+  await both("no card, later");
 }
 
 // Football for two: the room, the field on both phones, the card, Again.
@@ -614,14 +615,24 @@ else if (WHICH === "each") await each();
 else if (WHICH === "foot") await foot();
 else if (WHICH === "footleave") await footLeave();
 else if (WHICH === "footback")
-  await comeBack("back-foot", "foot=1&men=1", true, "[0,1].every((k) => !!F(k).querySelector('canvas') && !says(k).includes('Joining'))");
+  await comeBack(
+    "back-foot",
+    "foot=1&men=1",
+    true,
+    "[0,1].every((k) => !!F(k).querySelector('canvas') && !says(k).includes('Joining'))",
+  );
+else if (WHICH === "nocard") await noCard();
 else if (WHICH === "unseen") {
   // Everything in one turn: football, then the page that says it can't, then basketball.
-  await comeBack("back-foot", "foot=1&men=1", true, "[0,1].every((k) => !!F(k).querySelector('canvas') && !says(k).includes('Joining'))");
+  await comeBack(
+    "back-foot",
+    "foot=1&men=1",
+    true,
+    "[0,1].every((k) => !!F(k).querySelector('canvas') && !says(k).includes('Joining'))",
+  );
   await noCard();
   await comeBack("back-hoops", "men=1", false, "[0,1].every((k) => says(k).includes('SCREEN'))");
-}
-else if (WHICH === "gym") await gym();
+} else if (WHICH === "gym") await gym();
 else if (WHICH === "men") for (const bent of ["", "high", "long", "nolook"]) await men(bent);
 else {
   if (WHICH !== "wide") await play("tall-", false);

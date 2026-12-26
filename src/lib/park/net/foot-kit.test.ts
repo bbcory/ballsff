@@ -3,6 +3,7 @@ import { makeRng } from "@/lib/games/rng";
 import { crew } from "@/lib/park/football/people";
 import { LotDoor } from "@/lib/park/football/lot/door";
 import {
+  FOOT,
   FOOT_BUTTONS,
   FootCopy,
   FootGame,
@@ -213,6 +214,62 @@ describe("football Park through the link", () => {
       expect(c.door!.picture().score).toEqual(host.door.picture().score);
       // (Between plays the running phone speaks less often, so the far one is told less often how far it may go.)
       expect(c.behind).toBeLessThan(150);
+    },
+  );
+
+  it(
+    "who plays comes from the phone that runs the game: a phone holding other men, or none, still plays the same game",
+    { timeout: 120_000 },
+    () => {
+      const line = new PretendLine(makeRng(4), { ms: 75, lost: 0.3 });
+      const built: [number, unknown][] = [];
+      const phone = (seat: number, men: unknown) =>
+        new ParkPhone({
+          room: "m",
+          seat,
+          line: [0, 3],
+          kit: footKit<LotDoor>((save, m) => {
+            built.push([seat, m]);
+            const g = { ...guest(), n: String(m) };
+            return save
+              ? LotDoor.load(save as never, undefined, g)
+              : new LotDoor("night", 5, undefined, 0, undefined, undefined, false, g);
+          }, men),
+          wire: line.wire(seat),
+          begin: true,
+        });
+      const [a, b] = [phone(0, "Sam"), phone(3, "somebody else")];
+      let now = 0;
+      const run = (seconds: number, each?: () => void) => {
+        for (const end = now + seconds * 1000; now < end; now += 1000 / 60) {
+          line.advance(now);
+          each?.();
+          a.tick(now);
+          b.tick(now);
+        }
+      };
+      // The far phone asks while it has heard of the game but not who plays (as the screen does).
+      const ask = () => {
+        if (b.role !== "host" && copyOf(b).wants && Math.round(now) % 300 < 17)
+          b.press([FOOT.ask, 0, 0]);
+      };
+      run(12, ask);
+      expect(copyOf(b).wants).toBe(false);
+      expect(built.filter(([seat]) => seat === 3).every(([, m]) => m === "Sam")).toBe(true);
+      const name = (p: ParkPhone) =>
+        doorOf(p)!
+          .cast()
+          .find((c) => c.id === "guest")!.n;
+      expect(name(b)).toBe("Sam");
+      // The first phone goes: the other carries on with the same men, not its own.
+      a.close();
+      line.gone(0);
+      const tick = a.tick.bind(a);
+      a.tick = () => {};
+      run(8);
+      void tick;
+      expect(b.role).toBe("host");
+      expect(name(b)).toBe("Sam");
     },
   );
 
