@@ -384,10 +384,10 @@ describe("a dunk in the park", () => {
     d.down = 30;
     expect(parkSlam(g.sim, e, null)).toBe(true);
     d.down = 0;
-    // On fire, only the jump stops it.
+    // On fire it never simply misses, whoever went up with him: it is good, unless the game's own block sends it back.
     g.sim.arc!.fire[e.team] = g.sim.n + 600;
     expect(parkSlam(g.sim, e, null)).toBe(true);
-    expect(parkSlam(g.sim, e, d)).toBe(false);
+    expect(parkSlam(g.sim, e, d)).toBe(true);
   });
 
   it("is made far more often than it is missed", () => {
