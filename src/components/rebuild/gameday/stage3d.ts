@@ -2986,11 +2986,15 @@ export class Stage {
   private airborne(sim: PlaySim, e: Ent, r: Rig, dt: number) {
     const w = sim.free!, m = w.men.find((x) => x.id === e.id);
     // (Down after a bump: up again so that he is on his feet when the game lets him run.)
-    if (m && /^(ad(Side|Back)|moss)/.test(r.doing) && !m.leap && m.down < 0.45 && r.through > 0.4) r.rise(true, e, r.doing.startsWith("moss") ? 2.8 : 1.6);
-    // (After a tackle by the time since: he is on his feet as the next ball may come, run-after.ts.)
-    else if (m && r.doing.startsWith("tk") && w.t - this.fellAt > LIES) r.rise(true, e, /^tk(Side3|Swing|Side1|Front)/.test(r.doing) && !r.doing.endsWith("b") ? 2.4 : 1.6, undefined, false, /^tk(Trip|Back1|Over|Fwd)$/.test(r.doing));
-    // (Mossed, and the next ball is another corner's: he gets up in his own time.)
-    else if (!m && /^(moss|tk)/.test(r.doing) && r.through > 0.9) r.rise(false, e, 1.3);
+    if (m && /^ad(Side|Back)$/.test(r.doing) && m.down < 0.45 && r.through > 0.4) r.rise(true, e, 1.6);
+    // (ONE ON ONE, feels B and C.)
+    else if ((w.feel ?? "A") !== "A") {
+      if (m && r.doing.startsWith("moss") && !m.leap && m.down < 0.45 && r.through > 0.4) r.rise(true, e, 2.8);
+      // (After a tackle by the time since: he is on his feet as the next ball may come, run-after.ts.)
+      else if (m && r.doing.startsWith("tk") && w.t - this.fellAt > LIES) r.rise(true, e, /^tk(Side3|Swing|Side1|Front)/.test(r.doing) && !r.doing.endsWith("b") ? 2.4 : 1.6, undefined, false, /^tk(Trip|Back1|Over|Fwd)$/.test(r.doing));
+      // (Mossed, and the next ball is another corner's: he gets up in his own time.)
+      else if (!m && /^(moss|tk)/.test(r.doing) && r.through > 0.9) r.rise(false, e, 1.3);
+    }
     // (These first, before all the other packs: his very first ball is caught with them. Asked again only if it could not be had.)
     for (const p of AIR_PACKS) void want(p);
     if ((w.feel ?? "A") !== "A") for (const p of ONE_PACKS) void want(p);
