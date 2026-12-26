@@ -1,0 +1,92 @@
+/**
+ * Park football: the rules of a game (docs/park-football.md). A test of the format: rules only, no screen uses it. Pure.
+ *
+ * The engine counts yards to a goal at 100. The Lot is 50 yards, so it is the last 50 of those: our goal line is 50, the middle 75, theirs 100.
+ */
+import type { PlayResult } from "@/lib/rebuild/play/sim";
+
+export const LOT = { own: 50, start: 60, middle: 75, goal: 100 } as const;
+export interface FootRules {
+  /** Men a side. */
+  men: 5 | 6 | 7;
+  /** Seconds before anybody may rush, and before the passer may run. */
+  count: number;
+  /** First to. */
+  to: number;
+}
+export const FOOT_RULES: FootRules = { men: 5, count: 2, to: 26 };
+
+export interface FootGame {
+  rules: FootRules;
+  score: [number, number];
+  poss: 0 | 1;
+  yl: number;
+  down: number;
+  /** This team has reached the middle: the four downs it has now are to score. */
+  over: boolean;
+  /** Playing for the extra: 1 from the 3, 2 from the 10. */
+  tryFor: 0 | 1 | 2;
+  /** The blitz of these four downs is spent. */
+  blitzed: boolean;
+  /** How full each team's meter is. */
+  heat: [number, number];
+  snaps: number;
+  drives: number;
+  /** Who won, once somebody has. */
+  won: 0 | 1 | null;
+}
+export const newFoot = (first: 0 | 1, rules: FootRules = FOOT_RULES): FootGame => ({ rules, score: [0, 0], poss: first, yl: LOT.start, down: 1, over: false, tryFor: 0, blitzed: false, heat: [0, 0], snaps: 0, drives: 1, won: null });
+
+/** Yards to the line that matters now. */
+export const toGo = (g: FootGame) => (g.tryFor || g.over ? LOT.goal : LOT.middle) - g.yl;
+const other = (s: 0 | 1): 0 | 1 => (s === 0 ? 1 : 0);
+
+function points(g: FootGame, side: 0 | 1, n: number) {
+  g.score[side] += n;
+  if (g.score[side] >= g.rules.to) g.won = side;
+}
+function ballTo(g: FootGame, side: 0 | 1, yl: number) {
+  Object.assign(g, { poss: side, yl: Math.max(LOT.own + 1, Math.min(LOT.goal - 1, yl)), down: 1, tryFor: 0, blitzed: false });
+  g.over = g.yl >= LOT.middle;
+  g.drives++;
+}
+/** After a touchdown: which try. */
+export function chooseTry(g: FootGame, n: 1 | 2) {
+  g.tryFor = n;
+  g.yl = LOT.goal - (n === 1 ? 3 : 10);
+}
+/** Write a down into the game. True: a touchdown, and the try is to be chosen (unless that won it). */
+export function applyFoot(g: FootGame, r: PlayResult): boolean {
+  const [o, d] = [g.poss, other(g.poss)];
+  g.snaps++;
+  const lost = r.kind === "int" || r.kind === "fum";
+  const moved = r.kind === "inc" || r.kind === "away" ? 0 : r.kind === "int" ? r.air - (r.ret ?? 0) : r.yards;
+  const at = g.yl + moved;
+  if (g.tryFor) {
+    if (!lost && (r.td || at >= LOT.goal)) points(g, o, g.tryFor);
+    if (g.won === null) ballTo(g, d, LOT.start);
+    return false;
+  }
+  if (r.kind === "int" && at <= LOT.own) {
+    // Run all the way back: theirs, and we start again.
+    points(g, d, 6);
+    if (g.won === null) ballTo(g, o, LOT.start);
+    return false;
+  }
+  // The field turns round for the other team.
+  const turned = LOT.own + LOT.goal - at;
+  if (lost) return (ballTo(g, d, turned), false);
+  if (r.td || at >= LOT.goal) {
+    points(g, o, 6);
+    return g.won === null;
+  }
+  if (at <= LOT.own) {
+    points(g, d, 2);
+    if (g.won === null) ballTo(g, d, LOT.start);
+    return false;
+  }
+  g.yl = at;
+  if (!g.over && at >= LOT.middle) Object.assign(g, { over: true, down: 1, blitzed: false });
+  else if (++g.down > 4) ballTo(g, d, turned);
+  return false;
+}
