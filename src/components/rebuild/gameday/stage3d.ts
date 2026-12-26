@@ -26,6 +26,7 @@ import { type Big, big3, HEAP } from "./big-moments";
 import { blockers, kickOf, kickWait, runKind, runOf, stance3, type RunKind } from "./football-moves3";
 import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM, passOf, pastHim, pocketOf, pumpOf, slideOf, snapOf, stepOf, whiffOf, type Pocket } from "./quarterback";
 import { parkAfter, parkCatch, parkPass } from "./park-moves";
+import { bumpOf, landOf, type Side } from "./bumps";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
 import { CLOSE, duelMoves, loads, missOf, OPENED, stanceOf } from "./duel-moves";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
@@ -788,6 +789,8 @@ export class Rig {
   beat = -1;
   /** Up again after the play. */
   risen = false;
+  /** Free football: where he was touched in the jump he is in. */
+  touchedOn: Side | null = null;
   /** When he last had a hand on the man he covers. */
   touched = -9;
   /** What he last showed he was about to do (arcade). */
@@ -2729,10 +2732,36 @@ export class Stage {
     return Math.round(sim.o.los * 7) + this.toGo * 131 + r.nth * 977;
   }
   /** A man goes for the ball: picks how, once (again only if it turns into another kind of catch in time). */
+  /** Free football: two men up for one ball touch, and what it does to each (bumps.ts). Also how he comes down after it. */
+  private jostled(sim: PlaySim, ev: string): boolean {
+    const men = sim.free?.men;
+    if (!men) return false;
+    if (ev.startsWith("air:up:")) {
+      const r = this.rigs.get(ev.split(":")[2] ?? "");
+      if (r) r.touchedOn = null;
+      return false;
+    }
+    for (const t of bumpOf(ev, men)) {
+      const r = this.rigs.get(t.who), m = men.find((x) => x.id === t.who);
+      if (!r) continue;
+      // (On his feet it is only his running that shows it.)
+      if (!m?.leap || m.leap.kind === "dive" || ready(t.id, "nfl") !== t.id) continue;
+      r.touchedOn = t.side;
+      r.show(t.id, { flip: t.flip, in: 0.05, out: 0.2 });
+    }
+    const who = ev.startsWith("air:land:") ? this.rigs.get(ev.split(":")[2] ?? "") : undefined, l = who && landOf(ev, who.touchedOn);
+    if (!who || !l || ready(l.id, "nfl") !== l.id) return false;
+    who.touchedOn = null;
+    const falls = l.id !== "adStumble";
+    return who.show(l.id, { flip: l.flip, in: 0.07, out: 0.28, ...(falls ? { hold: true, ground: { x: who.spot[0], y: who.spot[1], face: who.heading } } : {}) });
+  }
   /** Free football: a man who has left the ground. (Until the moves made for it are here: the catches that go up and lay out, set to his own clock.) */
   private airborne(sim: PlaySim, e: Ent, r: Rig) {
     const m = sim.free!.men.find((x) => x.id === e.id), l = m?.leap;
-    if (!m || !l) return;
+    // (Down after a bump: up again so that he is on his feet when the game lets him run.)
+    if (m && /^ad(Side|Back)$/.test(r.doing) && m.down < 0.45 && r.through > 0.4) return r.rise(true, e, 1.6);
+    // (Bumped: that first, and then on down.)
+    if (!m || !l || /^ab/.test(r.doing)) return;
     const s = sim.free!.t - l.at, top = LEAP[l.kind].peak;
     r.grab = { kind: l.kind === "dive" ? "dive" : "jump", t: s - top };
     if (s < top) this.reach(sim, e, r, l.kind === "dive" ? "dive" : "jump", Math.max(0.21, top - s));
@@ -3892,6 +3921,7 @@ export class Stage {
     const when = (r: Rig) => this.when(sim, r);
     const set = (id: string, slot: string) => (this.anims[id] ? (this.anims[id]![slot] ?? "") : undefined);
     if (ev.startsWith("oo:")) return this.dueled(sim, ev);
+    if (ev.startsWith("air:")) return this.jostled(sim, ev);
     if (ev.startsWith("snag:") && sim.oo) this.pressed = sim;
     // Arcade play (play/arcade.ts): the presses the older game doesn't have, with the moves the pack already holds.
     // (Which one, and what it runs on from: runner.ts.)

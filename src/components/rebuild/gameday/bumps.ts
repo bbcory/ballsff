@@ -20,6 +20,9 @@ export interface Touch {
 }
 export type Side = "left" | "right" | "front" | "back";
 
+/** (In a down the words of the air have "air:" in front.) */
+const bare = (ev: string) => ev.replace(/^air:/, "");
+
 /** On which side of him the other one is. */
 export function sideOf(m: Bumped, o: { x: number; y: number }): Side {
   const to = Math.atan2(o.x - m.x, o.y - m.y) - m.dir;
@@ -31,7 +34,7 @@ export function sideOf(m: Bumped, o: { x: number; y: number }): Side {
 
 /** `bump:<one>:<other>:<0|1|2>`: what each of the two shows from this moment. A brush (0) shows nothing. */
 export function bumpOf(ev: string, men: readonly Bumped[]): (Touch & { side: Side })[] {
-  const [word, a, b, hard] = ev.split(":");
+  const [word, a, b, hard] = bare(ev).split(":");
   const [m, o] = [men.find((x) => x.id === a), men.find((x) => x.id === b)];
   if (word !== "bump" || !m || !o || !Number(hard)) return [];
   return ([[m, o], [o, m]] as const).map(([x, y]) => {
@@ -42,7 +45,7 @@ export function bumpOf(ev: string, men: readonly Bumped[]): (Touch & { side: Sid
 
 /** `land:<who>:<stumble|fall>` of a man who was touched up there (`side`: where). Null: a landing of his own, nothing to do with anybody. */
 export function landOf(ev: string, side: Side | null): Touch | null {
-  const [word, who, how] = ev.split(":");
+  const [word, who, how] = bare(ev).split(":");
   if (word !== "land" || !who || !side || (how !== "stumble" && how !== "fall")) return null;
   const id = how === "stumble" ? "adStumble" : side === "front" ? "adBack" : "adSide";
   return { who, id, flip: side === "right", air: false };

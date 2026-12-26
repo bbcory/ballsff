@@ -9,7 +9,7 @@ describe("two men up for one ball", () => {
     expect([0, Math.PI, Math.PI / 2, -Math.PI / 2].map((dir) => sideOf(at("a", 0, 0, dir), o))).toEqual(["right", "left", "front", "back"]);
   });
   it("gives each his own piece: shoulder to shoulder they mirror each other", () => {
-    expect(bumpOf("bump:a:b:1", [at("a", 0, 0), at("b", 0.7, 0)]).map((t) => [t.who, t.id, t.flip])).toEqual([["a", "abSide", true], ["b", "abSide", false]]);
+    expect(bumpOf("air:bump:a:b:1", [at("a", 0, 0), at("b", 0.7, 0)]).map((t) => [t.who, t.id, t.flip])).toEqual([["a", "abSide", true], ["b", "abSide", false]]);
   });
   it("one over the other's back: bowed the one, folded the other", () => {
     expect(bumpOf("bump:a:b:2", [at("a", 0, 1), at("b", 0, 0)]).map((t) => t.id)).toEqual(["abBack", "abFront"]);
@@ -19,7 +19,7 @@ describe("two men up for one ball", () => {
     expect(bumpOf("bump:a:c:2", [at("a", 0, 0), at("b", 1, 0)])).toEqual([]);
   });
   it("comes down as he was hit, and leaves a clean landing alone", () => {
-    expect(landOf("land:a:stumble", "right")).toEqual({ who: "a", id: "adStumble", flip: true, air: false });
+    expect(landOf("air:land:a:stumble", "right")).toEqual({ who: "a", id: "adStumble", flip: true, air: false });
     expect([landOf("land:a:fall", "front")?.id, landOf("land:a:fall", "left")?.id]).toEqual(["adBack", "adSide"]);
     expect([landOf("land:a:clean", "left"), landOf("land:a:fall", null)]).toEqual([null, null]);
   });
