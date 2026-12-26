@@ -19,7 +19,7 @@ const TROUBLE = `(()=>{const out=[];const vis=e=>{const r=e.getBoundingClientRec
   if(document.documentElement.scrollWidth>innerWidth+1)out.push('page wider than the screen');
   const top=[...document.querySelectorAll('.rx-page')].filter(vis).at(-1)??document.body;for(const e of top.querySelectorAll('*')){if(!vis(e))continue;const own=[...e.childNodes].filter(x=>x.nodeType===3).map(x=>x.data).join(' ').trim();if(!own)continue;const r=e.getBoundingClientRect(),c=getComputedStyle(e);if(r.width<3||r.height<3)continue;
     if(/undefined|NaN|\\[object|\\bnull\\b/.test(own))out.push('code or blank: '+own.slice(0,60));
-    if((e.scrollWidth>e.clientWidth+2&&c.overflowX==='hidden'&&e.clientWidth>0)||(r.right>innerWidth+2&&r.left<innerWidth&&!e.closest('[data-no-swipe-back],[class*=scroll],[role=tablist]')))out.push('cut off: '+own.slice(0,60));
+    if((e.scrollWidth>e.clientWidth+2&&c.overflowX==='hidden'&&e.clientWidth>0)||(r.right>innerWidth+2&&r.left<innerWidth&&!e.closest('[data-no-swipe-back],[class*=scroll],[role=tablist],[role=radiogroup]')))out.push('cut off: '+own.slice(0,60));
     if(parseFloat(c.fontSize)<10)out.push('tiny '+c.fontSize+': '+own.slice(0,40))}
   for(const b of document.querySelectorAll('.rx-cta')){const r=b.getBoundingClientRect();if(vis(b)&&r.bottom>innerHeight+1)out.push('main button runs off the bottom: '+b.innerText)}
   const cta=[...document.querySelectorAll('.cr-mk-foot .rx-cta,.rx-page .rx-cta')].filter(vis).at(-1);if(document.querySelector('.cr-mk')&&!cta)out.push('no main button on screen');
@@ -351,9 +351,10 @@ async function smash(g: Page) {
   let u = 0;
   while (u < 90 && (await undo())) u++, await sleep(70);
   const start0 = await build();
-  if (!u) bad("nothing to undo after spending");
+  // (Undo only takes back what this screen changed: on Position, straight after coming back, there is nothing.)
+  if (u) bad(`Undo on Position took back ${u} things from other screens`);
   console.log(`  Undo ${u} times to the start; hand now ${start0.body.hand}`);
-  if (JSON.stringify(start0.ceil) !== JSON.stringify(JSON.parse(first).ceil)) bad("Undo to the start didn't give the empty player back");
+  if (JSON.stringify(start0.ceil) !== JSON.stringify(paid.ceil)) bad("Undo on Position changed what he built");
   // 3. Spend it all, then another size, and back.
   await walk(4);
   {
@@ -482,11 +483,39 @@ async function smash(g: Page) {
   if (spots[1]?.hash !== before) bad("the old career changed");
   else console.log("  ok old career beside all of it: not one character different");
 }
+/** Two finished careers with tattoo sleeves, the lightest skin and the darkest: their pages back and forth quickly, then a game with the light one. */
+async function ink(g: Page) {
+  const seed = (at: number, skin: string, last: string) => g.eval<any>(`(async()=>{const K=await import('/src/lib/career/kit.ts'),C=await import('/src/lib/career/core.ts'),M=await import('/src/lib/career/math.ts'),S=await import('/src/lib/career/store.ts'),I=await import('/src/components/rebuild/athlete/arcade-ink.ts');
+    const kit=await K.loadKit('${sport}'),pos='${sport === "nba" ? "SG" : "WR"}',t=kit.engine.tables[pos],build=M.settle(t,M.blankBuild(t,undefined,undefined));const [a,b]=[I.SLEEVES[0].v,I.SLEEVES[4].v];
+    let s=C.newCareer(kit,'${sport}',${at},{first:'Ink',last:'${last}',num:'12',town:'Gary',origin:kit.world.origins[0].id,build,look:{skin:'${skin}',head:'oval',face:{},hair:{style:'fade',color:'#14100e'},beard:{style:'none',color:'#14100e'},shape:{},tattoos:{armL:a,armR:b}},gear:{}},2026,9,1);let next;
+    for(let i=0;i<40;i++){while(s.story.queue[0])s=C.reply(kit,s,s.story.queue[0].id,s.story.queue[0].choices?.[0]?.id);const n=kit.world.now(s.world,s.player).todos[0];next=n?.kind;if(!n||n.kind==='game')break;s=C.act(kit,s,n.id,{...(n.options?.[0]?{option:n.options.find(o=>!o.locked).id}:{}),...(n.kind==='drill'||n.kind==='combine'?{score:60}:{})}).save}
+    await S.writeCareer(s,S.cardOf(kit,s,C.ovrOf(kit,s.player)));return {next,a,b}})()`);
+  console.log("seeded", JSON.stringify([await seed(0, "#ecc9b0", "Light"), await seed(1, "#3b2219", "Dark")]));
+  const quiet = async () => { for (let i = 0; i < 40 && (await g.eval("!!document.querySelector('.cr-story')")); i++) (await g.css(".cr-answers button")) || (await g.css(".cr-story footer button")) || (await g.css(".cr-caption")), await sleep(200); };
+  for (const [i, wait] of [[0, 3500], [1, 3500], [0, 250], [1, 250], [0, 120], [1, 120], [0, 60], [1, 60], [0, 3500], [1, 3500]] as const) {
+    // In the app, not a fresh page: the router's own move, so the shared player is handed on.
+    await g.eval(`(history.pushState({},'','/rebuild/${slot(i)}?view=player'),dispatchEvent(new PopStateEvent('popstate')))`);
+    await sleep(wait);
+    if (wait > 1000) await quiet(), await look(g, `ink-${i ? "dark" : "light"}-page`), console.log("  canvases:", await g.eval("[...document.querySelectorAll('canvas')].map(c=>c.width+'x'+c.height+(c.getContext('webgl2')?.isContextLost()?' LOST':'')).join(' ')"));
+  }
+  await g.go(`/rebuild/${slot(0)}`, 2500);
+  const t0 = Date.now();
+  let shots = 0;
+  while (Date.now() - t0 < 130e3 && shots < 9) {
+    await quiet();
+    if (await g.eval("!!document.querySelector('.cr-next .rx-cta')")) await g.css(".cr-next .rx-cta"), await sleep(1500);
+    if (/moments/i.test(await g.text()) && (await g.eval("!!document.querySelector('.rx-page')"))) await press(g, "moments", "!document.querySelector('.rx-page')"), await sleep(2500);
+    (await g.tap("Take the floor")) || (await g.tap("Check in")) || (await g.tap("Kick off")) || (await g.tap("Keep playing")) || (await g.tap("Got it")) || (await g.tap("Next")) || (await g.tap("Skip"));
+    if (await g.eval("!document.querySelector('.rx-page')&&[...document.querySelectorAll('canvas')].some(c=>c.clientHeight>250)")) await look(g, `ink-game-${++shots}`);
+    await sleep(2500);
+  }
+  if (!shots) bad("never got into the game: " + (await g.text()).slice(0, 300));
+}
 const b = await browser();
 try {
   const g = await b.page("open", W, H);
   await start(g, { "bb-career-sport": sport });
-  await (more.includes("break") ? smash(g) : live(g));
+  await (more.includes("break") ? smash(g) : more.includes("ink") ? ink(g) : live(g));
   await report(g, `open builder ${more.join(" ")}`);
 } catch (e) {
   bad("the check itself stopped: " + (e as Error).message);
