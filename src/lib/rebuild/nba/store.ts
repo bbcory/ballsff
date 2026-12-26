@@ -5,6 +5,7 @@
  */
 import { nbaBiosUrl, nbaPackUrl, NBA_PACK_VERSION, type NbaBios, type NbaPack } from "./pack";
 import { recordOf } from "./league";
+import { mendCoachNames } from "./people";
 import { NBA_SLOT_BASE, NBA_SLOTS, type NbaSave } from "./save";
 
 const DB = "bb-rebuild";
@@ -83,7 +84,9 @@ export async function listNbaSaves(): Promise<(NbaSaveMeta | null)[]> {
 
 export async function loadNbaSave(slot: number): Promise<NbaSave | null> {
   const save = ((await run<NbaSave>(STORE, "readonly", (s) => s.get(key(slot)))) as NbaSave | undefined) ?? null;
-  return save && save.sport === "nba" ? save : null;
+  if (!save || save.sport !== "nba") return null;
+  mendCoachNames(save);
+  return save;
 }
 
 export async function writeNbaSave(save: NbaSave): Promise<void> {

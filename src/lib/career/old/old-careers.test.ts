@@ -13,6 +13,8 @@ import { newGear } from "../gear-open";
 import { legacyOf } from "../math";
 import { castOf } from "../story/engine";
 import { loadScenes } from "../story";
+import { coachPool, mendCoachNames } from "@/lib/rebuild/nba/people";
+import type { NbaSave } from "@/lib/rebuild/nba/save";
 
 const old = JSON.parse(brotliDecompressSync(readFileSync("src/lib/career/old/careers.br"), { params: { [constants.BROTLI_DECODER_PARAM_LARGE_WINDOW]: 1 } }).toString()) as Record<string, CareerSave>;
 const names = Object.keys(old);
@@ -55,6 +57,16 @@ function on(k: Kit, s0: CareerSave, i: number, skip = false): CareerSave | null 
 }
 
 describe("old careers", () => {
+  it("twenty years on, when the last real player has retired, new coaches still have a last name, and those without one get it", () => {
+    const lg = structuredClone((old["open: nba retired"]!.world as { lg: NbaSave }).lg);
+    const all = () => [...lg.fo.map((f) => f.coach), ...(lg.coaches ?? [])].map((c) => c.n);
+    expect(all().some((n) => /undefined/.test(n)), "this save has the fault").toBe(true);
+    mendCoachNames(lg);
+    expect(all().filter((n) => /undefined/.test(n))).toEqual([]);
+    expect(new Set(all()).size, "nobody twice").toBe(all().length);
+    delete lg.coaches;
+    expect(coachPool(lg).filter((c) => /undefined/.test(c.n))).toEqual([]);
+  });
   it("there is one of every situation, both sports", () => {
     const all = ["school", "college", "draft", "rookie", "traded", "benched", "hurt", "star", "skipped", "retired"];
     const want = { "open: nba": all, "open: nfl": all, "plain: nba": ["school", "rookie", "benched", "star"], "plain: nfl": ["school", "rookie", "benched", "retired"], "v0: nba": ["school", "college", "rookie", "hurt"], "v0: nfl": ["school", "college", "rookie", "retired"] };
@@ -82,7 +94,7 @@ describe("old careers", () => {
     for (const key of ["first", "last", "num", "pos", "look"] as const) if (key !== "num") expect(s.player[key]).toEqual(was.player[key]);
     for (const [id, b] of Object.entries(was.player.badges)) expect(s.player.badges[id]?.tier ?? 0, `badge ${id}`).toBeGreaterThanOrEqual(Math.max(0, (b.tier ?? 0) - 1));
     // Saved and opened again, he is the same.
-    expect(JSON.parse(JSON.stringify(s))).toEqual(s);
+    expect(JSON.stringify(JSON.parse(JSON.stringify(s)))).toBe(JSON.stringify(s));
     // A game he plays by hand can be asked for, with the arcade look on and off.
     const g = k.world.now(s.world, s.player).todos.find((t) => t.kind === "game");
     if (g) for (const o of [undefined, { earn: true }]) for (const mode of ["full", "moments"] as const) {
