@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "c8f2f09d",
-  bytes: 64073,
+  file: "ec66297b",
+  bytes: 64181,
   like: {
     bmSack: "clStomp",
     bmDust: "clFlex",

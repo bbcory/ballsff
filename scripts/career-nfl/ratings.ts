@@ -35,7 +35,9 @@ const DEPTH: Record<string, [number, number]> = { ths: [-9, 9], thm: [9, 18], th
 function thumb(d: CareerDown, k: string, rng: Rng) {
   const { sim, me } = d as any;
   if (PLAIN || sim.result || sim.phase === "pre") return autoStep(d, SKILL, rng);
-  if (sim.oo && !d.mine) return autoStep(d, SKILL, rng);
+  if ((sim.oo && !d.mine) || sim.holeOn) return autoStep(d, SKILL, rng);
+  // (Just through it: the way he flicked, before he looks for the next lane.)
+  if (sim.gap?.said && d.mine && sim.t - sim.gap.said.at < 0.6) return void sim.steerDir(0, 0);
   const look = sim.tick % 6 === 0;
   const move = CARRY[k];
   // The answer to the man in front of him is the one he is built for, most of the time and more or less on time.

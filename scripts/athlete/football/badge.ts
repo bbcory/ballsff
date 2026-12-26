@@ -15,7 +15,7 @@ import { botStep, cpuCarry, PlaySim } from "@/lib/rebuild/play/sim";
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const q = new URLSearchParams(location.search), N = (k: string, d: number) => Number(q.get(k) ?? d);
 const pack = await (await fetch("/rebuild-data/nfl.v7.json")).json();
-await Promise.all([loadAthletes("nfl"), loadHero(1, true), loadHero(2, true), ...["stances", "quarterback", "runs", "jukes", "line", "tackles", "knockouts", "routes", "catches", "coverage", "cheer", "stars", "after", "big"].map((p) => want(`nfl-${p}` as PackId))]);
+await Promise.all([loadAthletes("nfl"), loadHero(1, true), loadHero(2, true), ...["stances", "quarterback", "runs", "jukes", "line", "tackles", "knockouts", "routes", "catches", "coverage", "cheer", "stars", "after", "big", "contact"].map((p) => want(`nfl-${p}` as PackId))]);
 const save = (newSave as Any)(pack, 6, 0, 3), L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
 const HALF = FIELD_W / 2;
 const cv = document.getElementById("g") as HTMLCanvasElement, st = new Stage(cv) as Any; st.resize(420, 320, 1);
@@ -32,11 +32,25 @@ function down(p: number, film?: Hit): HTMLCanvasElement[] {
   const pics: HTMLCanvasElement[] = [], rnd = makeRng(9000 + p), run = p % 2 === 0, list = run ? RUN_PLAYS : PASS_PLAYS;
   const sim = new PlaySim({ off: L(p % 32), def: L((p * 5 + 3) % 32), play: list[p % list.length]!, look: p % 3 ? "zone" : "man", los: 20 + ((p * 7) % 60), rng: makeRng(100 + p), arcade: { o: 0, d: 0 } } as Any) as Any;
   const now = new Map<string, Hit>(), was = new Map<string, THREE.Vector3[]>();
+  let jammed = false;
   const frame = () => {
     clock += 1 / 60;
     // (&loose=1: every other tackle knocks the ball out, half of them for good. &fourth=1: every third down is a fourth.)
     const ev = sim.events.splice(0) as string[], hit = q.get("loose") && p % 2 === 0 && sim.result && !sim.result.td ? ev.findIndex((x) => /^(run|pass|sack)$/.test(x)) : -1;
     if (hit >= 0) { if (p % 4 === 0) { sim.result = { ...sim.result, kind: "fum" }; ev[hit] = "fum"; } ev.splice(hit, 0, "fumble"); }
+    // (&jam=1: passes only: at the snap the nearest corner gets his hands on a receiver, or misses him on every second one. &hit=1: whoever covers the man thrown to hits him as it arrives.)
+    if (q.get("jam") && sim.phase === "live" && sim.t > 0.1 && !jammed) {
+      let near = 9, pair = "";
+      for (const w of sim.ents) for (const c of sim.ents) if (/^(WR|SLOT)/.test(w.role) && /^(CB|NB|S)/.test(c.role) && c.side === "d") { const f = Math.hypot(w.x - c.x, w.y - c.y); if (f < near) [near, pair] = [f, `${w.id}:${c.id}`]; }
+      jammed = true;
+      if (pair) { const [w, c] = pair.split(":").map((x) => sim.byId.get(x)); [c.x, c.y] = [w.x + 0.2, w.y + 1.35]; [c.vx, c.vy] = [0, 0]; ev.push(`jam:${pair}:${p % 4 === 3 ? "miss" : "hit"}`); if (p % 4 === 3) c.stun = 0.9; else w.slow = 0.55; }
+    }
+    const got = q.get("hit") ? ev.findIndex((x) => x === "catch" || x === "inc" || x.startsWith("snag")) : -1, tgt = sim.byId.get(sim.result?.target ?? sim.ball.held ?? "");
+    if (got >= 0 && tgt && !(sim as Any).popped) {
+      const c = sim.ents.filter((x: Any) => x.side === "d").sort((a: Any, b: Any) => Math.hypot(a.x - tgt.x, a.y - tgt.y) - Math.hypot(b.x - tgt.x, b.y - tgt.y))[0]!;
+      (sim as Any).popped = true; sim.control(c.id); [c.x, c.y] = [tgt.x + 0.3, tgt.y - 0.9];
+      ev.splice(got, 0, `oo:ball:${["hit", "swat", "pick"][(p >> 1) % 3]}:${ev[got] === "inc" ? 1 : 0}:2`);
+    }
     if (q.get("fourth")) st.score(0, 0, p % 3 === 1 ? 4 : 1, 10);
     st.events(sim, ev);
     const him = film ? sim.byId.get(film.who) : null, r = film ? st.rigs.get(film.who) : null;

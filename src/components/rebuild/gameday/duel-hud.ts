@@ -27,7 +27,11 @@ const beside = (dx: number, dy: number, lean: number): number => {
   return 0.36 * k * Math.max(-1, Math.min(1, dy / 0.8)) * near;
 };
 
-/** A man who stood off, or stands square in front of him: he comes straight at him, so the camera goes well round to the wide side, and stays there until he is past. */
+/**
+ * A man who stood off, or stands square in front of him: he comes straight at him, so the camera goes far round to the wide side, and stays there until
+ * he is past. (Far enough that he is beside him whichever way he opens: at 0.62 a man who opened away from the camera was right behind him.)
+ */
+const OVER = 1.05;
 const over = (s: PlaySim, me: { x: number; y: number }, foe: { x: number; y: number }) =>
   s.phase !== "air" && foe.y > me.y - 0.3 && (s.oo!.stance.up ? s.oo!.stance.side === 0 && Math.abs(foe.x - me.x) < 0.7 : Math.abs(foe.x - me.x) < 1.6);
 
@@ -60,12 +64,62 @@ export function duelShot(s: PlaySim, wide: boolean): CamWant {
   // (A man he has left behind him stays in the picture: his hips are what comes next.)
   const left = foe && s.phase === "live" ? Math.max(0, Math.min(4.2, me.y - foe.y + 1.6)) : 0;
   const [near, height] = air ? [wide ? 7.6 : 9, wide ? 3.6 : 4.6] : [wide ? 5.6 : 7, wide ? 2.7 : 3.5];
-  return { fx: me.x, fy: me.y, back: near + left, height: height + left * 0.28, ahead: air ? 7 : 6.5, flip: false, lift: 0, speed: s.phase === "pre" ? 5 : 9, pan: 1, orbit: !foe ? 0 : over(s, me, foe) ? (me.x < FIELD_W / 2 ? 0.62 : -0.62) : beside(foe.x - me.x, foe.y - me.y, s.oo!.hips) };
+  return { fx: me.x, fy: me.y, back: near + left, height: height + left * 0.28, ahead: air ? 7 : foe && over(s, me, foe) ? 2.5 : 6.5, flip: false, lift: 0, speed: s.phase === "pre" ? 5 : 9, pan: 1, orbit: !foe ? 0 : over(s, me, foe) ? (me.x < FIELD_W / 2 ? OVER : -OVER) : beside(foe.x - me.x, foe.y - me.y, s.oo!.hips) };
 }
 
 const WORD: Record<string, [string, string]> = { by: ["BY HIM", GREEN], jammed: ["HELD UP", RED], even: ["EVEN", WHITE], open: ["OPEN", GREEN], step: ["HALF A STEP", WHITE], covered: ["HE'S ON YOU", RED], trip: ["TOO SOON", RED] };
 /** The same moments from the corner. */
 const HIS: Record<string, [string, string]> = { held: ["GOT HIM", GREEN], beaten: ["BY YOU", RED], read: ["IN HIS POCKET", GREEN], bit: ["YOU BIT", RED], wrong: ["WRONG WAY", RED], jumpy: ["NOTHING THERE", RED], late: ["TOO LATE", RED] };
+
+/** The back against the man in the hole: his screen from the line-up until a moment after it is decided. */
+export const inHole = (s: PlaySim | null | undefined): boolean => !!s?.gap && !s.result && (s.phase === "pre" || s.phase === "motion" || (s.phase === "run" && (!s.gap.said || s.t - s.gap.said.at < 0.6)));
+/** Close behind him and high enough to look over his own line at the man who waits. */
+export function holeShot(s: PlaySim, wide: boolean): CamWant {
+  const me = s.byId.get(s.gap!.me)!, foe = s.byId.get(s.gap!.foe)!, pre = s.phase !== "run";
+  // (A step beside him, so his own back isn't in front of the man he reads.)
+  const off = s.gap!.x < FIELD_W / 2 ? 1.5 : -1.5;
+  return { fx: me.x * 0.35 + s.gap!.x * 0.65 + off, fy: me.y, back: wide ? 5.6 : 7.4, height: wide ? 5 : 6.2, ahead: Math.max(4, foe.y - me.y), flip: false, lift: 0, speed: pre ? 4 : 7, pan: 1, orbit: 0 };
+}
+const AT_HOLE: Record<string, [string, string]> = { through: ["THROUGH", GREEN], there: ["HE'S THERE", RED], soon: ["TOO SOON", RED], late: ["TOO LATE", RED], straight: ["HIT IT", WHITE] };
+export function drawHole(c: CanvasRenderingContext2D, st: Stage, s: PlaySim, w: number, h: number) {
+  const g = s.gap, me = g && s.byId.get(g.me), foe = g && s.byId.get(g.foe);
+  if (!g || !me || !foe || s.result) return;
+  c.save();
+  const l = s.holeOn ? g.show : null;
+  if (l) {
+    // Beside him on the side he shows: open while it is only his shoulders, gold as his hips go too.
+    const real = l.real && s.t >= l.sinks, p = [[1.1, -0.9], [2.9, 0], [1.1, 0.9], [1.6, 0]].map(([x, y]) => st.project(foe.x + l.way * x!, foe.y + y!, 0));
+    if (p.every((q) => q[3])) {
+      c.lineJoin = "round";
+      c.beginPath();
+      p.forEach((q, i) => (i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])));
+      c.closePath();
+      c.lineWidth = 8;
+      c.strokeStyle = INK;
+      c.stroke();
+      if (real) (c.fillStyle = GOLD), c.fill();
+      c.lineWidth = 4;
+      c.strokeStyle = real ? GOLD : WHITE;
+      c.stroke();
+    }
+  }
+  const age = g.said ? s.t - g.said.at : 9;
+  if (g.said && age < 0.5) {
+    const [word, color] = AT_HOLE[g.said.k]!, head = st.headOf(me.id), size = Math.round(Math.min(34, h * 0.07)) * (1 + Math.max(0, 0.12 - age) * 2.5);
+    const x = Math.max(90, Math.min(w - 90, head?.[3] ? head[0] : w / 2)), y = Math.max(84, (head?.[3] ? head[1] : h * 0.4) - 22 - age * 16);
+    c.globalAlpha = Math.min(1, (0.5 - age) * 5);
+    c.font = `800 ${size}px "Barlow Condensed", "Arial Narrow", sans-serif`;
+    c.textAlign = "center";
+    c.lineJoin = "round";
+    c.lineWidth = 6;
+    c.strokeStyle = INK;
+    const text = g.said.k === "through" && g.said.grade === 2 ? "RIGHT THROUGH" : word;
+    c.strokeText(text, x, y);
+    c.fillStyle = color;
+    c.fillText(text, x, y);
+  }
+  c.restore();
+}
 
 /** Where the ball has been on its way to him, on the screen: its tail. */
 const tails = new WeakMap<PlaySim, { t: number; at: [number, number][] }>();
