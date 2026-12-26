@@ -2980,6 +2980,8 @@ export class Rig {
   }
   /** A dunk: his head stays this side of the ring, however far in the game has let him come. His arm does the rest. */
   private readonly off = new THREE.Vector3();
+  /** Higher than the game has him, for a block. */
+  private lifted = false;
   private standOff(e: Ent, cx: RigCtx, dt: number, snap: boolean): THREE.Vector3 {
     // (Holding on to it, he hangs where he was: that has it in already.)
     if (snap || this.rimHold) return this.off.set(0, 0, 0);
@@ -3011,7 +3013,22 @@ export class Rig {
       const flat = Math.hypot(cx.shown.x - this.root.position.x, cx.shown.z - this.root.position.z);
       y = clamp(cx.shown.y - (this.root.position.y + this.H * 1.1), 0, 1.5) * (1 - smooth((flat - 2.6) / 1.6));
     }
-    this.off.y += (y - this.off.y) * (1 - Math.exp(-dt * (y > this.off.y ? 20 : 7)));
+    // (A block is a hand on the ball however short he is: what his own jump and his arm leave between them he gets up there, most of it before it is
+    //  known whether he has it, the last of it when he does.)
+    const r = this.rise;
+    if (r && !r.chase && e.jump > 0 && !cx.has && cx.shown && arcadeMoves() && r.t > r.hit - 8 && r.res !== "by" && r.res !== "foul") {
+      const own = this.root.position.y - this.off.y;
+      const flat = Math.hypot(cx.shown.x - (this.root.position.x - this.off.x), cx.shown.z - (this.root.position.z - this.off.z));
+      const got = r.res === "swat" || r.res === "reject" || r.res === "pin";
+      y = clamp(cx.shown.y - 0.3 - (own + this.H * 1.17), 0, 2.2) * (got ? 1 : 0.6) * (1 - smooth((flat - 2.4) / 1.4)) * (1 - smooth((r.t - r.hit - 5) / 8));
+      this.lifted = true;
+    }
+    this.off.y += (y - this.off.y) * (1 - Math.exp(-dt * (y > this.off.y ? (r && !r.chase ? 30 : 20) : 7)));
+    // (It is his jump that is higher: he has it as he goes up, loses it as he comes down, and lands when he lands. He never hangs there.)
+    if (this.lifted) {
+      this.off.y = Math.min(this.off.y, Math.max(0, e.z) * 1.4);
+      if (this.off.y <= 0 && e.jump <= 0) this.lifted = false;
+    }
     const k = 1 - Math.exp(-dt * (tip ? 26 : x || z ? 16 : 6));
     this.off.x += (x - this.off.x) * k;
     this.off.z += (z - this.off.z) * k;
@@ -3197,7 +3214,7 @@ export class Rig {
       const wild = b?.k === "reach" && b.st === "miss" && b.t < 0.1;
       // (Only a move that really broke him puts him on the floor. Off balance for any other reason, he stays on his feet.)
       const broke = Math.abs(n - this.beaten.n) < 20 ? this.beaten.by : 0;
-      const m = arcadeMoves() ? this.pick(wild ? "lunge" : e.stun < DOWN && bad ? (broke >= 12 ? "nearly" : "lunge") : broke >= 24 ? "ankles" : bad && broke >= 12 ? "fallen" : bad ? "lunge" : "beaten", id, n) : bad ? "x_slip" : "x_back";
+      const m = arcadeMoves() ? this.pick(wild ? "lunge" : e.stun < DOWN && bad ? (broke >= 24 ? "shook" : broke >= 12 ? "nearly" : "lunge") : broke >= 24 ? "ankles" : bad && broke >= 12 ? "fallen" : bad ? "lunge" : "beaten", id, n) : bad ? "x_slip" : "x_back";
       ath.play(m, Math.max(0.55, e.stun / 60 + 0.35), { in: 0.12, out: 0.22, top: !bad, mirror: way(cx.ball) < 0 });
     }
     this.wasStun = e.stun;

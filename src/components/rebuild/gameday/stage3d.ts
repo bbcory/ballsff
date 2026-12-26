@@ -2676,7 +2676,13 @@ export class Stage {
   }
   private oddBall(look: string, m: Man, n: number, last: string | undefined, at: { line: number; hands: number; ball: { ahead: number; right: number }; running: boolean }): { id: string; flip: boolean | null } | null {
     const { ahead, right } = at.ball;
-    if (look === "toe" || look === "dive") return null;
+    if (look === "toe") return null;
+    if (look === "dive") {
+      // (Laid out he gets a whole body's length away: a ball that comes down nearer than that he would dive past. He goes down for it on his feet.)
+      if (ahead > 0.7 || Math.abs(right) > 0.45) return null;
+      const near = (ahead < 0 ? ["ctTurnLow", "ctTurnBack"] : ["ctOutLow", "ctOutFront"]).filter((id) => has(id, "nfl"));
+      return near.length > 1 ? { id: choose([[near[0]!, 1.6], [near[1]!, 0.6]], m, n, last), flip: null } : null;
+    }
     if (Math.abs(right) > 0.3) return catchFor(look, m, n, last, at);
     const jump = look === "jump";
     const of: [string, number][] = ahead < -0.25 ? (jump ? [["ctHighBack", 1.2], ["ctFade", 0.7]] : [["ctTurnBack", 1.1], ["ctTurnLow", 1], ["ctBackHip", 0.4]]) : ahead > 0.38 && at.running && !jump ? [["ctOutFront", 1], ["ctOutLow", 1]] : [];
