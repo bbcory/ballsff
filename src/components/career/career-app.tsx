@@ -164,11 +164,13 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const earn = { earn: sport === "nba" && !!arcade };
   const doTodo = (t: Todo, input?: { option?: string; score?: number }) => work(() => settle(act(kit, save, t.id, input, { show: !!arcade })));
   /** Starring a teammate or letting one go (components/career/guys.tsx). */
-  const guyAct = (todo: "guy:star" | "guy:drop", option: string) => work(() => settle(act(kit, save, todo, { option })));
+  const guyAct = (todo: "guy:star" | "guy:drop", option: string) => work(() => settle(act(kit, save, todo, { option }, { show: !!arcade })));
   const start = (t: Todo) => {
     haptic("light");
+    // (What his coach has to say before the first game is about that game: it is heard before it, not after.)
+    if (arcade && t.kind === "game" && scene && now.stage === "hs" && !save.facts.some((f) => /^game\.(win|loss)$/.test(f.k))) setReading(true);
     if (t.kind === "advance") return doTodo(t);
-    if (t.kind === "draft") return work(() => (settle(act(kit, save, t.id)), setDraft(true)));
+    if (t.kind === "draft") return work(() => (settle(act(kit, save, t.id, undefined, { show: !!arcade })), setDraft(true)));
     setTodo(arcade ? worthAsking(t, now.stage, p.wear) : t);
   };
   /** Straight onto the floor: what to do is said there, and it begins by itself (arcade: one press from his home page to the practice). */
@@ -182,7 +184,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     haptic("medium");
     if (mode === "sim")
       return work(() => {
-        const out = simGame(kit, save, t.id, earn);
+        const out = simGame(kit, save, t.id, { ...earn, show: !!arcade });
         set(out.save);
         setTodo(null);
         setAfter({ ask: out.ask, result: out.result, out, fans: save.story.followers });
@@ -373,7 +375,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           onQuit={() => (playing(null), setGame(null))}
           onDone={(result) => {
             playing(null);
-            const out = finishGame(kit, save, game.todo, game.ask, result);
+            const out = finishGame(kit, save, game.todo, game.ask, result, { show: !!arcade });
             set(out.save);
             setAfter({ ask: game.ask, result, out, fans: save.story.followers });
             setGame(null);
