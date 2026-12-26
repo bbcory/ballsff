@@ -4,6 +4,7 @@
  */
 import * as THREE from "three";
 import { POSES, shape } from "virtual:crowd";
+import type { PeopleLight } from "@/components/park/courts/people";
 import type { FigureLook } from "./people";
 
 /** Where somebody stands: feet, and which way he looks (0 = toward +z). */
@@ -106,13 +107,50 @@ function one(l: FigureLook, night: boolean, m: THREE.Matrix4, out: { p: number[]
     for (const s of [-1, 1]) ball(0.22, s * 0.56, hy - 0.38, hz + 0.02, [0.8, 2.3, 1.1]);
   } else if (head === "bald" && l.age > 60) for (const s of [-1, 1]) ball(0.3, s * 0.42, hy - 0.02, hz - 0.3, [0.75, 0.8, 1]);
 }
+/** The courts' cloth (courts/people.ts), for figures colored by their corners. */
+const lit = (l: PeopleLight) => new THREE.ShaderMaterial({
+  vertexColors: true,
+  uniforms: {
+    key: { value: l.key }, keyC: { value: l.keyC }, reach: { value: l.reach }, shade: { value: l.shade }, rim: { value: l.rim }, haze: { value: l.haze }, thick: { value: l.thick },
+    fade: { value: new THREE.Vector2(...(l.fade ?? [13, 40])) }, mid: { value: new THREE.Vector3(...(l.mid ?? [0, 47, 60])) },
+  },
+  vertexShader: `
+  uniform vec4 key; uniform float reach;
+  varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying float vK;
+  void main() {
+    vec4 w = modelMatrix * vec4(position, 1.0);
+    vW = w.xyz;
+    vN = normalize(mat3(modelMatrix) * normal);
+    vec3 to = key.xyz - w.xyz * key.w;
+    vL = normalize(to);
+    vK = key.w > 0.5 ? 1.0 / (1.0 + dot(to, to) / (reach * reach)) : 1.0;
+    vC = color;
+    gl_Position = projectionMatrix * viewMatrix * w;
+  }`,
+  fragmentShader: `
+  uniform vec2 fade; uniform vec3 mid; uniform vec3 keyC; uniform vec3 shade; uniform vec3 rim; uniform vec3 haze; uniform float thick;
+  varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying float vK;
+  void main() {
+    float near = distance(cameraPosition, vW);
+    if (near < fade.x) discard;
+    vec3 n = normalize(vN);
+    vec3 v = normalize(cameraPosition - vW);
+    vec3 c = vC * (shade + keyC * smoothstep(-0.4, 0.7, dot(n, vL)) * vK);
+    c += rim * pow(1.0 - abs(dot(n, v)), 2.4) * smoothstep(-0.3, 0.5, n.y) * 0.6;
+    c = mix(c, haze, 1.0 - exp(-max(length(vW.xz - mid.xy) - mid.z, 0.0) * thick));
+    c *= 0.35 + 0.65 * smoothstep(fade.x, fade.y, near);
+    gl_FragColor = vec4(c, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`,
+});
 /**
- * All of them, one draw. The same shape as the courts' `People`, so it drops into its place; the scene's own lights light them, so the
- * light handed over isn't used. They stand still: it is for pictures. (The page's vite needs the plugin of crowd-plugin.ts.)
+ * All of them, one draw. The same shape as the courts' `People`, so it drops into its place. With a `light`
+ * they are painted as the courts paint theirs (one lamp or the sun: one group for each lamp); with null the scene's own lights do it. They stand still: it is for pictures. (The page's vite needs the plugin of crowd-plugin.ts.)
  */
 export class CityFigures {
   readonly group = new THREE.Group();
-  constructor(list: readonly Spot[], _light: unknown, keep: <T extends { dispose(): void }>(o: T) => T, night: boolean) {
+  constructor(list: readonly Spot[], light: PeopleLight | null, keep: <T extends { dispose(): void }>(o: T) => T, night: boolean) {
     const out = { p: [] as number[], n: [] as number[], c: [] as number[] };
     const up = new THREE.Vector3(0, 1, 0);
     for (const s of list) {
@@ -123,7 +161,7 @@ export class CityFigures {
     g.setAttribute("position", new THREE.Float32BufferAttribute(out.p, 3));
     g.setAttribute("normal", new THREE.Float32BufferAttribute(out.n, 3));
     g.setAttribute("color", new THREE.Float32BufferAttribute(out.c, 3));
-    const mesh = new THREE.Mesh(g, keep(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })));
+    const mesh = new THREE.Mesh(g, keep(light ? lit(light) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 })));
     mesh.castShadow = mesh.receiveShadow = true;
     this.group.add(mesh);
   }
