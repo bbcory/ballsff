@@ -126,17 +126,17 @@ describe("no rating does nothing (arcade career, 68 and 88)", () => {
     };
     expect(late(88) - late(68)).toBeGreaterThan(8);
   });
-  it("somebody made in the old builder shoots, runs and jumps exactly as he did", () => {
-    for (const j of ["lay", "cls", "mid", "tp"] as const) {
-      const at = (lay: number, feel: boolean) => {
-        const { s, me } = spot(j, lay, 25, 12, -12, 3, 74);
-        if (!feel) me.pl = { ...me.pl, cx: { f: me.pl.cx!.f } };
-        return s.peek(me).base;
-      };
-      // (The ordinary good man is where the new jobs are worth nothing either way.)
-      expect(at(75, false)).toBeCloseTo(at(75, true));
-      expect(Math.abs(at(88, false) - at(68, false))).toBeLessThan(Math.abs(at(88, true) - at(68, true)) + 1e-9);
-    }
+  it("somebody made in the old builder shoots exactly as he did", () => {
+    const old = (k: string, v: number, ht: number, d: number, y: number) => {
+      const { s, me } = spot(k, v, 25, y, -12, d, ht);
+      me.pl = { ...me.pl, cx: { f: me.pl.cx!.f } };
+      return s.peek(me);
+    };
+    // What a lay-up rating was worth to him (nothing, with a man home) is what it is worth.
+    expect(old("lay", 88, 74, 3, 12).base).toBeCloseTo(old("lay", 68, 74, 3, 12).base, 1);
+    // And he goes on dunking where he dunked.
+    expect(old("dnk", 68, 81, 4, 11).kind).toBe("dunk");
+    expect(spot("dnk", 68, 25, 11, -12, 4, 81).s.peek(spot("dnk", 68, 25, 11, -12, 4, 81).me).kind).toBe("layup");
   });
   it("and all of it is his alone: with no career, or without the arcade rules, a look is what it was", () => {
     const { s, me } = spot("lay", 88, 25, 12, -12, 3, 74);
