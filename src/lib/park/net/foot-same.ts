@@ -55,8 +55,8 @@ function make(door: LotDoor, [, what, k, ...a]: Call) {
 const PLAYS = ["cross", "deep", "flood", "pitch"] as const;
 const BUTTONS: Record<string, (string | [string, number])[]> = {
   qb: ["throwAway", "dodge"],
-  skill: ["cut", "callBall", ["juke", 1], ["juke", -1], "spin", "truck", "dive", ["grab", 0]],
-  def: ["lunge", "wrap", "swat", "jump", "dive", ["playBall", 0], "strip"],
+  skill: ["cut", "callBall", ["juke", 1], ["juke", -1], "spin", "truck", "plunge", ["grab", 0]],
+  def: ["lunge", "wrap", "swat", "jumpRoute", "plunge", ["playBall", 0], "strip"],
 };
 
 /** Play `downs` downs of one game for two people with made-up thumbs, and write each one out. */

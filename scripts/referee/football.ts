@@ -118,7 +118,7 @@ class Person {
       if (r.next() < 0.1) this.do("igniteO");
     } else {
       this.do("moveDef", ...this.stick);
-      if (s.phase === "live") one([() => this.do("jump"), () => this.do("rushMove", Math.floor(r.next() * 3)), () => this.do("switchDef")]);
+      if (s.phase === "live") one([() => this.do("jumpRoute"), () => this.do("rushMove", Math.floor(r.next() * 3)), () => this.do("switchDef")]);
       else if (s.phase === "air") one([() => this.do("playBall", 0), () => this.do("playBall", 1), () => this.do("switchDef")]);
       else if (s.phase === "run") one([() => this.do("lunge"), () => this.do("wrap"), () => this.do("strip"), () => this.do("switchDef"), () => this.do("rushMove", Math.floor(r.next() * 3))]);
       if (r.next() < 0.1) this.do("igniteD");
@@ -217,7 +217,7 @@ class Person {
       // Sit under the man the quarterback looks at; jump when he has looked a while.
       const eye = v.eyes && v.ents.find((e) => e.id === v.eyes);
       const held = eye && this.log.slice(-Math.round((this.react + 0.25) * 60) - 1, -Math.round(this.react * 60)).every((x) => x.eyes === v.eyes);
-      if (v.jump && eye && held && hyp(eye.x - me.x, eye.y - me.y) < 9 && this.answers(`eyes${v.eyes}`) === "right") this.do("jump");
+      if (v.jump && eye && held && hyp(eye.x - me.x, eye.y - me.y) < 9 && this.answers(`eyes${v.eyes}`) === "right") this.do("jumpRoute");
       if (this.log.length % 8 === 0) {
         const near = v.ents.filter((e) => e.side === "o" && /WR|SLOT|TE|RB/.test(e.role) && e.y > 0).sort((a, b) => hyp(a.x - me.x, a.y - me.y) - hyp(b.x - me.x, b.y - me.y))[0];
         if (sharp && near && hyp(near.x - me.x, near.y - me.y) < 8) go(near.x + near.vx * 0.3, near.y - 0.8 + near.vy * 0.3);

@@ -42,8 +42,8 @@ export function autoStep(d: CareerDown, skill: number, rng: Rng) {
     const eyes = sim.eyes ? sim.byId.get(sim.eyes) : undefined;
     const target = man ?? (eyes && Math.hypot(eyes.x - me.x, eyes.y - me.y) < 12 ? eyes : undefined);
     const good = man ? sim.breaking(man) : !!target && sim.t > 1.4;
-    if (target && good && rng.next() < skill * 0.32) sim.jump();
-    else if (man && !good && rng.next() < (1 - skill) * 0.02) sim.jump();
+    if (target && good && rng.next() < skill * 0.32) sim.jumpRoute();
+    else if (man && !good && rng.next() < (1 - skill) * 0.02) sim.jumpRoute();
   }
   // Play the ball when it comes his way, hit the man with the ball when he's there.
   const air = sim.ball.air;

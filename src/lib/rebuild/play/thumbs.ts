@@ -32,7 +32,7 @@ const SPAM: Record<string, (s: PlaySim, i: number) => void> = {
   spin: (s) => void s.spin(),
   power: (s) => void s.truck(),
   hurdle: (s) => void s.hurdle?.(),
-  dive: (s) => void s.dive(),
+  dive: (s) => void s.plunge(),
   all: (s, i) => [() => s.juke(1), () => s.spin(), () => s.truck(), () => s.hurdle?.()][i % 4]!(),
 };
 
@@ -138,9 +138,9 @@ export function defenseThumb(sim: PlaySim, k: Thumb, rng: Rng) {
     else if (what === "wrap") sim.wrap?.();
     else if (what === "pick") sim.playBall(1);
     else if (what === "swat") sim.playBall(0);
-    else if (what === "jump") sim.jump();
+    else if (what === "jump") sim.jumpRoute();
     else if (what === "bull") sim.rushMove(0);
-    else if (what === "all") (sim.lunge(), sim.playBall(1), sim.shed(), sim.jump(), sim.rushMove(sim.tick % 3));
+    else if (what === "all") (sim.lunge(), sim.playBall(1), sim.shed(), sim.jumpRoute(), sim.rushMove(sim.tick % 3));
     return;
   }
   // Tied up with a blocker: read how he is set and beat him (or, before, tap in rhythm).
@@ -158,7 +158,7 @@ export function defenseThumb(sim: PlaySim, k: Thumb, rng: Rng) {
       // He plays his job hands off and jumps when he reads it.
       const r = me.man ? sim.byId.get(me.man) : sim.eyes ? sim.byId.get(sim.eyes) : undefined;
       const good = !!r && (me.man ? sim.breaking(r) : sim.t > 1.3 && gapOf(r, me) < 11);
-      if (r && (good ? rng.next() < k * 0.3 : !!me.man && rng.next() < (1 - k) * 0.02)) (sim.jump(), (m.jumped = true));
+      if (r && (good ? rng.next() < k * 0.3 : !!me.man && rng.next() < (1 - k) * 0.02)) (sim.jumpRoute(), (m.jumped = true));
     }
     return;
   }

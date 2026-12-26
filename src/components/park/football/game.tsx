@@ -21,6 +21,7 @@ import { setParkField } from "@/lib/park/field";
 import { ENGINE_PRESSES, LOT_CLOCK, LOT_PRESSES, LotDoor } from "@/lib/park/football/lot/door";
 import type { LotCall, LotDown } from "@/lib/park/football/lot/game";
 import { LotGame } from "@/lib/park/football/lot/game";
+import { overWords } from "@/lib/park/football/lot/over";
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import { footballLineup } from "@/lib/park/football/brain/men";
 import { lineupOf } from "@/lib/park/football/down";
@@ -354,14 +355,16 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
     </div>
   );
   const big = "min-h-12 rounded-2xl px-6 font-bold";
+  const words = overWords(g.won === k, door.pair, game.team.name, drive?.them);
   const panel =
     stage === "over" ? (
       <div className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-center gap-4 bg-background/80 px-4 text-center">
         <div>
-          <div className="font-display text-6xl leading-none">{g.won === k ? "You win" : "They win"}</div>
+          <div className="font-display text-6xl leading-none">{words.head}</div>
           <p className="mt-2 text-[15px] tabular-nums">
-            {score[0]} to {score[1]} · {game.team.name}
-            {wins > 0 && <span className="text-muted-foreground"> · Beaten {wins === 1 ? "once" : `${wins} times`}</span>}
+            {score[0]} to {score[1]}
+            {words.after && ` · ${words.after}`}
+            {!door.pair && wins > 0 && <span className="text-muted-foreground"> · Beaten {wins === 1 ? "once" : `${wins} times`}</span>}
           </p>
         </div>
         <div className="flex justify-center gap-3">
