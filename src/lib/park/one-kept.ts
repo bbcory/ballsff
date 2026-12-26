@@ -23,6 +23,8 @@ export interface OneGame {
   you: number | null;
   /** As it stood after the last basket; null = nothing scored yet, it starts over the same. */
   save: ParkSave | null;
+  /** Which way of playing it was begun under (`PLAYS`). */
+  plays?: number;
 }
 export interface OneKept {
   row: OneRow;
@@ -33,6 +35,11 @@ export interface OneKept {
   offer: readonly OneScore[] | null;
 }
 const KEY = "bb-park-one";
+/**
+ * The men's way of playing, counted up whenever a man with the same number plays differently (or is another man): a game cut off under an
+ * older one can't go on step for step, so it starts anew against the same number, and the row is kept. (1, or nothing: the first 24 men.)
+ */
+export const PLAYS = 2;
 /** No row is longer than this on a phone that tells the truth. */
 const MOST = 500;
 
@@ -60,7 +67,9 @@ function gameOf(v: unknown, row: OneRow): OneGame | null {
     s && s.v === 1 && whole(s.n) && score && (s.off === 0 || s.off === 1)
       ? { v: 1, n: s.n, score: [score[0], score[1]], off: s.off, on: [true] }
       : null;
-  return { number: g.number, seed: g.seed, you: whole(g.you) ? g.you : null, save };
+  // (Begun under an older way of playing: the same man from 0. One that was already over still counts as it ended.)
+  const goes = g.plays === PLAYS || (!!save && over(save.score));
+  return { number: g.number, seed: g.seed, you: whole(g.you) ? g.you : null, save: goes ? save : null, plays: PLAYS };
 }
 /** The wins a loss ended, if they are wins and there are some. */
 function offerOf(v: unknown): readonly OneScore[] | null {
@@ -105,7 +114,7 @@ export function beginOne(s: Store | null, seed: number, you: number | null): One
   const k = keptOne(s);
   if (k.game) return { ...k, game: k.game };
   // (A new game is not the one run back: the offer is gone.)
-  const game: OneGame = { number: k.row.won.length + 1, seed, you, save: null };
+  const game: OneGame = { number: k.row.won.length + 1, seed, you, save: null, plays: PLAYS };
   const v = { row: k.row, game, used: k.used, offer: null };
   write(s, v);
   return v;
@@ -118,7 +127,7 @@ export function backOne(s: Store | null, seed: number, you: number | null): (One
   const k = keptOne(s);
   if (!k.offer) return null;
   const row: OneRow = { won: k.offer, best: k.row.best };
-  const v = { row, game: { number: row.won.length + 1, seed, you, save: null }, used: true, offer: null };
+  const v = { row, game: { number: row.won.length + 1, seed, you, save: null, plays: PLAYS }, used: true, offer: null };
   write(s, v);
   return v;
 }
