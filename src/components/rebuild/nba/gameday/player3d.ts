@@ -21,9 +21,10 @@ import { arcadeMoves, Athlete, BI, bodyOf, Drive, fromStanding, hostOf, infoOf, 
 import { BONES, type Move } from "@/components/rebuild/athlete/athlete-data";
 import { EARNED, plainFinish, roll, type Finish } from "./finishes";
 import { type Fall, fallAt, type Falls, startFall } from "./falls";
+import { Feel, threeOf } from "./feel";
 import { gaitOf, runCheerOf, whyOf, type Why } from "./runs";
 import { boardOf, contestOf, EMOTES, emoteOf, HANDS, passOf, stanceOf } from "./acts";
-import { ready } from "@/components/rebuild/athlete/packs";
+import { has as here, ready } from "@/components/rebuild/athlete/packs";
 import { contestBy, DOWN, fallAt as lieAt, lostTo, RISE, type Rise, riseAt, riseTo, laneOf, moveTell, netAt, passTell, throwIn, tellAt, guardOf, HELD, KIN, LEFTWARD, oneOf, passFlip, passPool, type Pool, slideOf, standOf, takePool, TWO_HANDS } from "./acts2";
 import { DUO } from "./duo";
 import type { Skills } from "../../gameday/fit";
@@ -3311,6 +3312,11 @@ export class Rig {
       return true;
     }
     // (Down to the floor with it already: his hand goes with the ball, not after it.)
+    // (Feel B, his three: over whatever his legs do, until it is done or he has the ball again.)
+    if (on?.startsWith("ef_")) {
+      if (cx.has) ath.quit(0.1);
+      return true;
+    }
     if (on === "catch" || on?.startsWith("c_")) ath.release(arcadeMoves() && cx.has ? 0.09 : 0.18);
 
     // Making something of it (not while he runs: that is for standing there).
@@ -3902,6 +3908,23 @@ export class Rig {
   private lastMove = "";
   private inHand: 0 | 1 = 1;
   private lowBall = false;
+  /** Feel B (FEEL.md), Park only: where the thumb of the one who plays him points, or null (off, and everybody else). */
+  thumb: readonly [number, number] | null = null;
+  private readonly felt = new Feel();
+  /** Feel B: he makes something of every three, and nothing cuts it off. How many he has made. */
+  proud = false;
+  private threes = -1;
+  /** His three has dropped (the court says so, in that very picture). False: not in this feel, or he can't. */
+  dropped(perfect: boolean, id: string): boolean {
+    // (Each man begins with another one.)
+    if (this.threes < 0) this.threes = [...id].reduce((n, c) => n + c.charCodeAt(0), 0);
+    const m = threeOf(this.threes, perfect);
+    if (!this.proud || !this.ath || !arcadeMoves() || !here(m, "nba")) return false;
+    this.threes++;
+    this.bit = null;
+    this.ath.play(m as Move, (infoOf(m as Move).n - 1) / 30, { in: 0.08, out: 0.2, top: true, mirror: !this.righty });
+    return true;
+  }
   /** Starts and runs the move he is in; what it returns is how much lower he gets for it. */
   private moveOn(ath: Athlete, e: Ent, ball: boolean, dt: number): number {
     const kind = MOVES[e.mk] ?? "cross";
@@ -3932,6 +3955,18 @@ export class Rig {
       }
     }
     this.lastMv = e.mv;
+    if (this.thumb && arcadeMoves() && ball) {
+      const f = this.felt.step(this.thumb, [e.vx, e.vy], ath.hand > 0, dt);
+      // (Never over a move he asked for, a wind-up or a shot.)
+      if (f && e.mv <= 0 && !e.shot && (!this.trick || this.trick.k === "feel") && (!ath.playing || ath.playing.startsWith("m_f")) && here(f, "nba")) {
+        this.trick = { k: "feel", t: 0, T: (infoOf(f as Move).n - 1) / 30, hand: ath.hand, sent: false, clip: f as Move };
+        this.inHand = ath.hand > 0 ? 1 : 0;
+        this.lowBall = false;
+        this.ballOff.set(0, 0, 0);
+        this.heldK = 0;
+        ath.play(f as Move, this.trick.T, { in: 0.05, out: 0.12, top: true, mirror: ath.hand < 0 });
+      }
+    }
     const m = this.trick;
     if (!m) return 0;
     m.t += dt;
@@ -3948,6 +3983,7 @@ export class Rig {
     }
     const w = Math.sin(Math.PI * u);
     ath.tip[0] = ath.tip[1] = 0;
+    if (m.k === "feel") return 0.05 * w;
     if (m.clip) return 0.012 * w;
     if (m.k === "burst") {
       ath.tip[1] = 0;
