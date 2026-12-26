@@ -13,6 +13,7 @@
  *
  * sim.ts calls in here at a dozen places, each behind `this.park`. The computer's play for three is in brain.ts.
  */
+import { gapOf, type Habit } from "./stand";
 import { CT, isThree, rimDist } from "@/lib/rebuild/nba/play/court";
 import type { Ent, HoopSim, TripResult } from "@/lib/rebuild/nba/play/sim";
 import { Memory, type Brain } from "./brain";
@@ -32,6 +33,13 @@ export interface ParkRules {
   tops?: [number, number][];
   /** Ones and twos in place of twos and threes. */
   ones?: boolean;
+  /**
+   * One on one: nothing is checked and nobody waits. After a basket the ball is taken out of the net and the game goes on, back past the arc as
+   * after a rebound. "loser": the one who was scored on has it. "winner": who scores keeps it.
+   */
+  run?: "loser" | "winner";
+  /** One on one: the one thing the away man always does (stand.ts). */
+  habit?: Habit;
   /** Who has it first: 0 home, 1 away. */
   first?: 0 | 1;
   /** How each team's computer players think: home, away. */
@@ -124,6 +132,20 @@ export class Park {
   was: [number, number][] = [];
   /** The ball is being checked after a basket (null = it is in play). */
   check: Check | null = null;
+  /** One on one, a basket has just gone in: who takes it out of the net, and for how long it has been (steps). */
+  run: { t: number; to: number } | null = null;
+  /** And until he has it back past the arc nobody can take it off his dribble: he has only just been scored on. */
+  free = false;
+  /** One on one: does this team's man stand off (true) or up on him? What went in against him last decides. */
+  off: [boolean, boolean] = [true, true];
+  /** When the man who keeps reaching last did, and whether the man who always fakes has yet. */
+  reached = -999;
+  faked = false;
+  /** The man who only wants the rim has been left alone out there for so many steps this time: somebody is waiting for him. */
+  sagged = 0;
+  /** How often he has been stopped this time (or the man who shades wrong-footed), and whether the man who waits has just been waiting. */
+  stops = 0;
+  waited = false;
   /** Who won (−1 while it is being played). */
   winner: -1 | 0 | 1 = -1;
   /** Style: the last thing each team did that was worth looking at, and how far the events have been read. */
@@ -148,6 +170,8 @@ export class Park {
   }
 }
 
+/** What a look is worth to somebody who thinks in twos and threes: with ones and twos a far one is twice a near one, not one and a half times. */
+export const worthOf = (sim: HoopSim, three: boolean) => (three ? (sim.park?.rules.ones ? 4 : 3) : 2);
 /** What a basket is worth here. */
 export const parkPts = (sim: HoopSim, three: boolean) => (sim.park!.rules.ones ? (three ? 2 : 1) : three ? 3 : 2);
 
@@ -183,14 +207,23 @@ export function parkAfter(sim: HoopSim, r: TripResult): boolean {
   // (The whole floor: the game's own way on from a basket.)
   if (p.rules.full) return false;
   sim.phase = "live";
-  startCheck(sim);
+  if (p.rules.run && r.k === "make") {
+    for (let k = sim.events.length - 1; k >= 0; k--) {
+      const ev = sim.events[k]!;
+      if (ev.k !== "make") continue;
+      p.off[sim.ents[ev.e]!.team === 0 ? 1 : 0] = ev.kind !== "jumper";
+      break;
+    }
+  }
+  if (p.rules.run) startRun(sim, p.rules.run === "winner");
+  else startCheck(sim);
   return true;
 }
 
 /**
  * THE CHECK. After every basket the play stops: the basket has its moment, everybody walks to his spot (nobody is put anywhere),
  * the defender at the top gives the ball to the man he guards, and it is live. Loser's out: the team that was scored on has it.
- * About two seconds, never more than three (a third of a second more after a dunk); a tap from anybody skips the walk. No clock runs meanwhile, and the person on
+ * Under two seconds, never more than three (a third of a second more after a dunk); a tap from anybody skips the walk. No clock runs meanwhile, and the person on
  * defense is walked to his man like everybody else, so he starts on him.
  */
 export const CHECK = {
@@ -198,19 +231,21 @@ export const CHECK = {
   moment: 45,
   /** After a dunk: longer, and whoever dunked stays where he came down until then, so there is time to see it (both teams; a tap skips it). */
   dunk: 66,
-  walk: 108,
+  walk: 66,
   /** Steps more the walk may take when the two at the top are not there yet; the exchange is that much shorter. */
-  more: 12,
+  more: 60,
   /** Steps of the exchange at the top (the picture of it hangs on the event; the man up top holds the ball in the game throughout). */
-  give: 72,
+  give: 36,
+  /** And never shorter than this, however long the walk was. */
+  least: 30,
   /** Steps before it is live that the defender steps up to him. */
   close: 26,
   /** Feet between the man up top and his defender during the exchange. */
   apart: 6,
   /** How far from the top a man (and his defender) can be and still walk there in time, feet. */
-  reach: 14,
-  /** How fast they come back to their spots, feet a second: a walk, a jog for a man with a long way to go. */
-  pace: [8, 18],
+  reach: 6,
+  /** How fast they come back to their spots, feet a second: a jog, a run for a man with a long way to go. */
+  pace: [12, 24],
 } as const;
 export interface Check {
   /** Steps into it; the step the exchange began (−1 = still walking); the man at the top and his defender. */
@@ -260,6 +295,46 @@ function checkSpots(sim: HoopSim, walked = false): { top: Ent; spots: [number, n
     spots[d.i] = [x + ((CT.rimX - x) / r) * gap, y + ((CT.rimY - y) / r) * gap];
   }
   return { top, spots };
+}
+
+/** One on one: how long a basket has to itself, the longest until somebody has it, and how near he has to be (steps, feet); `start`: the ball up top at the start and after a whistle. */
+export const RUN = { start: 40, net: 16, most: 54, near: 3.4 } as const;
+function startRun(sim: HoopSim, keeps: boolean) {
+  const p = sim.park!;
+  // (Only the roles change; the ball is still in the net. Who scores and keeps it: round and round again.)
+  sim.turnRound();
+  if (keeps) sim.turnRound();
+  const o = sim.side(0);
+  p.free = p.faked = false;
+  p.run = { t: 0, to: o.reduce((x, y) => (rimDist(y.x, y.y) < rimDist(x.x, x.y) ? y : x)).i };
+  p.clear = false;
+  p.held = p.since = p.still = 0;
+  sim.arc!.tell = null;
+}
+/** One step of it: he goes to the ball (his own thumb may say otherwise), the other one gets between him and the rim. */
+export function parkRun(sim: HoopSim) {
+  const p = sim.park!;
+  const r = p.run!;
+  const b = sim.ball;
+  const e = sim.ents[r.to]!;
+  r.t++;
+  sim.ctrl[0] = e.i;
+  [e.tx, e.ty] = [b.x, Math.max(b.y, CT.rimY + 2)];
+  for (const d of sim.side(1)) {
+    const q = rimDist(e.x, e.y) || 1;
+    [d.tx, d.ty] = [e.x + ((CT.rimX - e.x) / q) * 3, e.y + ((CT.rimY - e.y) / q) * 3 + (q < 6 ? 5 : 0)];
+  }
+  const up = e.act !== "idle" || e.z > 0.6 || e.down;
+  if (r.t < RUN.net || (r.t < RUN.most && (up || Math.hypot(e.x - b.x, e.y - b.y) > RUN.near))) return;
+  if (e.down) e.down = 0;
+  e.stun = 0;
+  Object.assign(b, { state: "held", holder: e.i, fl: null });
+  e.caught = 0;
+  sim.clock = PARK.shot * 60;
+  sim.arc!.pace = PARK.shot * 60;
+  sim.events.push({ k: "catch", n: sim.n, e: e.i });
+  p.run = null;
+  p.free = true;
 }
 
 function startCheck(sim: HoopSim) {
@@ -318,7 +393,8 @@ export function parkCheck(sim: HoopSim) {
     // half off him. (Nobody gets a free one for having just been handed the ball.)
     if (by && c.t >= c.given + c.give - CHECK.close) {
       const r = rimDist(top.x, top.y) || 1;
-      walkTo(by, top.x + ((CT.rimX - top.x) / r) * 3, top.y + ((CT.rimY - top.y) / r) * 3, CHECK.pace[0]);
+      const gap = gapOf(sim, by);
+      walkTo(by, top.x + ((CT.rimX - top.x) / r) * gap, top.y + ((CT.rimY - top.y) / r) * gap, CHECK.pace[0]);
     }
     if (c.t >= c.given + c.give) live();
     return;
@@ -346,9 +422,9 @@ export function parkCheck(sim: HoopSim) {
     // He has it.
     Object.assign(b, { state: "held", holder: gets.i, fl: null });
   }
-  if (gets && b.state === "held" && b.holder === gets.i && gets !== top && (far(top) < 7 || c.t > most - 24)) {
+  if (gets && b.state === "held" && b.holder === gets.i && gets !== top && (far(top) < 14 || c.t > most - 24)) {
     // Up to the man at the top, an ordinary pass.
-    Object.assign(b, { state: "pass", holder: -1, to: top.i, pt: 0, px: gets.x, py: gets.y, pz: 4.6, pT: Math.max(10, Math.round(Math.hypot(top.x - gets.x, top.y - gets.y) * 1.3)), pick: -1, lob: false });
+    Object.assign(b, { state: "pass", holder: -1, to: top.i, pt: 0, px: gets.x, py: gets.y, pz: 4.6, pT: Math.max(10, Math.round(Math.hypot(top.x - gets.x, top.y - gets.y) * 1)), pick: -1, lob: false });
     sim.arc!.eye = -1;
     sim.events.push({ k: "pass", n: sim.n, e: gets.i, to: top.i });
     c.gets = -1;
@@ -370,7 +446,7 @@ export function parkCheck(sim: HoopSim) {
   c.gets = -1;
   c.given = c.t;
   p.tops.set(top.i, (p.tops.get(top.i) ?? 0) + 1);
-  c.give = Math.min(CHECK.give, Math.max(CHECK.give - CHECK.more, most + CHECK.give - c.t));
+  c.give = Math.min(CHECK.give, Math.max(CHECK.least, most + CHECK.give - c.t));
   sim.events.push({ k: "check", n: sim.n, e: top.i, by: by && by.side !== top.side ? by.i : -1, T: c.give });
 }
 
@@ -422,7 +498,8 @@ export function parkIn(sim: HoopSim) {
   // The same check as after a basket. The game has just stood everybody in a line-up of its own: after a whistle they are put
   // back where they stood and walk from there; at the very start they are in their places already and only the exchange is left.
   let { top, spots } = checkSpots(sim);
-  const walk = sim.n > 0 && p.was.length === sim.ents.length;
+  // (One on one nobody walks: the two of them are up top, and it goes on.)
+  const walk = !p.rules.run && sim.n > 0 && p.was.length === sim.ents.length;
   if (walk) {
     // (From where they stood: who is nearest the top is asked there too.)
     for (const e of sim.ents) place(e, p.was[e.i]![0], p.was[e.i]![1]);
@@ -444,10 +521,10 @@ export function parkIn(sim: HoopSim) {
   p.held = p.since = 0;
   p.out = -1;
   sim.phase = "live";
-  p.check = { t: 0, given: walk ? -1 : 0, top: top.i, by: top.man, gets: -1, give: CHECK.give, skip: false, spots };
+  p.check = { t: 0, given: walk ? -1 : 0, top: top.i, by: top.man, gets: -1, give: p.rules.run ? RUN.start : CHECK.give, skip: false, spots };
   // (At the very start the ball is his already: that is a turn at the check too.)
   if (!walk) p.tops.set(top.i, (p.tops.get(top.i) ?? 0) + 1);
-  if (!walk) sim.events.push({ k: "check", n: sim.n, e: top.i, by: top.man, T: CHECK.give });
+  if (!walk) sim.events.push({ k: "check", n: sim.n, e: top.i, by: top.man, T: p.rules.run ? RUN.start : CHECK.give });
 }
 
 function place(e: Ent, x: number, y: number) {
@@ -480,6 +557,7 @@ export function parkSteer(sim: HoopSim) {
     if (p.clear) p.since++;
     else if (isThree(h.x, h.y) && h.z < 0.5) {
       p.clear = true;
+      p.free = false;
       p.since = 0;
       // The clock to shoot starts now.
       sim.clock = Math.max(sim.clock, PARK.shot * 60);

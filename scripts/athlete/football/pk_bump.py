@@ -20,6 +20,11 @@ def one(like, name, **kind):
     return add
 
 
+def rests(like, name, **kind):
+    """Drawn and good, but nothing in the game asks for it: not in the pack (football's packs may be 1.5 MB together). To have it back, say `one` again."""
+    return lambda f: f
+
+
 def air(n, keys, p, q, tight=1.2):
     """Legs hanging where p (left) and q (right) say, from his hips' place: nothing is on the grass."""
     leg = lambda k, x: [(f, (x * a, y, z)) for f, a, y, z in k]
@@ -76,7 +81,7 @@ def alone(m, pin, down=DOWN, **k):
     return fight([m], [pin], [down], size=[1], **k)
 
 
-@one("tkSide3", "Down on one foot after a hard bump, it goes from under him, and he is over on his side", hit=True)
+@rests("tkSide3", "Down on one foot after a hard bump, it goes from under him, and he is over on his side", hit=True)
 def adSide():
     """Down on one foot, it goes from under him, and he is over on his side and slides."""
     n = 42
@@ -85,7 +90,7 @@ def adSide():
     return [apart(alone(a, PIN(n, 14, 2), ground_mu=0.5)[0], 0.22, [(0, 0), (6, 0), (16, 1)])]
 
 
-@one("tkFront2", "Down with his weight behind him: heels out ahead, seat first, flat on his back", hit=True)
+@rests("tkFront2", "Down with his weight behind him: heels out ahead, seat first, flat on his back", hit=True)
 def adBack():
     """Down with his weight behind him: his heels go out ahead, seat first, then flat on his back, legs up after it."""
     n = 44
@@ -95,7 +100,7 @@ def adBack():
 
 
 # ── down, two together ──────────────────────────────────────────────────────
-@one("tkFront2", "Hit as he lands: folded over a shoulder, carried back and down under the man", hit=True)
+@rests("tkFront2", "Hit as he lands: folded over a shoulder, carried back and down under the man", hit=True)
 def ldHit():
     """Hit as he lands: his knees are still giving when a shoulder goes in under his ribs; folded over it, carried back, and down under the man."""
     n = 48
@@ -106,7 +111,7 @@ def ldHit():
     return [apart(a, 0.20, [(0, 0), (4, 0), (13, 1)]), apart(b, 0.15, [(0, 0), (16, 0), (28, 1)])]
 
 
-@one("tkBack3", "Comes down on a man: the man folds under him and he rolls off over him", hit=True)
+@rests("tkBack3", "Comes down on a man: the man folds under him and he rolls off over him", hit=True)
 def adOn():
     """Comes down on a man: chest on his shoulders, the man's legs fold, and he rolls off over him. The first is the one on top."""
     n = 50

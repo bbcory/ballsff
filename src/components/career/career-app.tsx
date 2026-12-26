@@ -4,9 +4,11 @@ import { useEffect, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { ArrowUp, CalendarDays, ChevronRight, House, MessageCircle, Settings2, Trophy, UserRound } from "lucide-react";
-import type { CareerSport, Fact, GameAsk, GameResult, Todo } from "@/lib/career/contract";
+import type { CareerSport, Fact, GameAsk, GameResult, Stage, Todo } from "@/lib/career/contract";
 import { act, askFor, badgeBudget, badgesFree, finishGame, ovrOf, reply, simGame, tableOf, type Out } from "@/lib/career/core";
 import { loadCost } from "@/lib/career/math";
+import { goalWords } from "@/lib/career/goals";
+import { towardLine, type Practice } from "@/lib/career/practice";
 import { worthAsking } from "@/lib/career/week";
 import { castOf } from "@/lib/career/story/engine";
 import { followers } from "@/lib/career/stats";
@@ -76,6 +78,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const [drill, setDrill] = useState<{ todo: Todo; Screen: ComponentType<DrillScreenProps> } | null>(null);
   const [draft, setDraft] = useState(false);
   const [reading, setReading] = useState(false);
+  const [did, setDid] = useState<Practice | null>(null);
   const [notes, setNotes] = useState<string[]>([]);
   const [menu, setMenu] = useState(false);
   /** The page of the player to open at once, when his home page sent somebody there. */
@@ -162,13 +165,26 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   };
   /** Basketball's arcade game: the coach's minutes follow how he plays (lib/career/nba/world/minutes.ts). */
   const earn = { earn: sport === "nba" && !!arcade };
+  /** A practice, played or skipped: what it brought stands on his home page until he does the next thing. */
+  const practised = (t: Todo, score: number, skipped = false) => {
+    if (!arcade || t.kind !== "drill") return doTodo(t, { score });
+    work(() => {
+      const out = act(kit, save, t.id, { score }, { show: true, skipped });
+      // (Football's own line says the score and the point again: the card has both.)
+      settle({ ...out, notes: out.notes.filter((n) => !/^[^.]+: \d+\. /.test(n)) });
+      setDid(out.practice ?? null);
+    });
+  };
   const doTodo = (t: Todo, input?: { option?: string; score?: number }) => work(() => settle(act(kit, save, t.id, input, { show: !!arcade })));
   /** Starring a teammate or letting one go (components/career/guys.tsx). */
-  const guyAct = (todo: "guy:star" | "guy:drop", option: string) => work(() => settle(act(kit, save, todo, { option })));
+  const guyAct = (todo: "guy:star" | "guy:drop", option: string) => work(() => settle(act(kit, save, todo, { option }, { show: !!arcade })));
   const start = (t: Todo) => {
     haptic("light");
+    setDid(null);
+    // (What his coach has to say before the first game is about that game: it is heard before it, not after.)
+    if (arcade && t.kind === "game" && scene && now.stage === "hs" && !save.facts.some((f) => /^game\.(win|loss)$/.test(f.k))) setReading(true);
     if (t.kind === "advance") return doTodo(t);
-    if (t.kind === "draft") return work(() => (settle(act(kit, save, t.id)), setDraft(true)));
+    if (t.kind === "draft") return work(() => (settle(act(kit, save, t.id, undefined, { show: !!arcade })), setDraft(true)));
     setTodo(arcade ? worthAsking(t, now.stage, p.wear) : t);
   };
   /** Straight onto the floor: what to do is said there, and it begins by itself (arcade: one press from his home page to the practice). */
@@ -182,7 +198,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     haptic("medium");
     if (mode === "sim")
       return work(() => {
-        const out = simGame(kit, save, t.id, earn);
+        const out = simGame(kit, save, t.id, { ...earn, show: !!arcade });
         set(out.save);
         setTodo(null);
         setAfter({ ask: out.ask, result: out.result, out, fans: save.story.followers });
@@ -255,7 +271,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
               </button>
             )}
             {freeBadges > 0 && (
-              <button type="button" onClick={() => (arcade && setFirst("badges"), go("player"))} className="cr-ping">
+              <button type="button" onClick={() => (arcade && setFirst("badges"), go("player"))} className={arcade ? "cr-ping mt-1.5" : "cr-ping"}>
                 <i className="cr-gem" data-tier={3} aria-hidden />
                 <span className="min-w-0 flex-1">
                   <b>{freeBadges === 1 ? "1 badge point to use" : `${freeBadges} badge points to use`}</b>
@@ -264,7 +280,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
               </button>
             )}
             {arcade && p.points > 0 && (
-              <button type="button" onClick={() => (setFirst("skills"), go("player"))} className="cr-ping">
+              <button type="button" onClick={() => (setFirst("skills"), go("player"))} className="cr-ping mt-1.5">
                 <ArrowUp className="h-6 w-6 shrink-0 text-success" aria-hidden />
                 <span className="min-w-0 flex-1">
                   <b>{p.points === 1 ? "1 training point to use" : `${p.points} training points to use`}</b>
@@ -272,6 +288,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
                 </span>
               </button>
             )}
+            {did && <Practised did={did} />}
             {next ? (
               <section className="cr-next">
                 <h2>{next.title}</h2>
@@ -280,7 +297,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
                   {next.kind === "game" ? "Get ready" : next.kind === "drill" || next.kind === "combine" ? "Start" : next.kind === "advance" ? "Go on" : next.kind === "draft" ? "Watch it" : "Decide"}
                 </button>
                 {drills(next) && (
-                  <button type="button" onClick={() => doTodo(next, { score: 60 })} className="mt-1 h-11 w-full text-[15px] font-semibold text-muted-foreground">
+                  <button type="button" onClick={() => practised(next, 60, true)} className="mt-1 h-11 w-full text-[15px] font-semibold text-muted-foreground">
                     Skip practice. It counts as an ordinary day.
                   </button>
                 )}
@@ -315,7 +332,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
 
       {todo?.kind === "game" && (
         <Page title={todo.title} onBack={() => setTodo(null)}>
-          <Pregame ask={askFor(kit, save, todo.id, "sim", earn)} canPlay={can.game} onPlay={(m) => void play(todo, m)} />
+          <Pregame stage={now.stage} ask={askFor(kit, save, todo.id, "sim", earn)} canPlay={can.game} onPlay={(m) => void play(todo, m)} />
         </Page>
       )}
       {todo && (todo.kind === "drill" || todo.kind === "combine") && (
@@ -332,7 +349,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
               >
                 {can.drill ? "Start" : "Not ready to play yet"}
               </button>
-              <button type="button" onClick={() => doTodo(todo, { score: 60 })} className="mt-1 h-11 w-full text-[15px] font-semibold text-muted-foreground">
+              <button type="button" onClick={() => practised(todo, 60, true)} className="mt-1 h-11 w-full text-[15px] font-semibold text-muted-foreground">
                 Skip practice. It counts as an ordinary day.
               </button>
             </>
@@ -373,7 +390,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
           onQuit={() => (playing(null), setGame(null))}
           onDone={(result) => {
             playing(null);
-            const out = finishGame(kit, save, game.todo, game.ask, result);
+            const out = finishGame(kit, save, game.todo, game.ask, result, { show: !!arcade });
             set(out.save);
             setAfter({ ask: game.ask, result, out, fans: save.story.followers });
             setGame(null);
@@ -381,7 +398,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         />
         </GameShell>
       )}
-      {drill && <GameShell what="drill" onLeave={() => setDrill(null)}><drill.Screen id={drill.todo.id} player={p} onQuit={() => setDrill(null)} onDone={(score) => (setDrill(null), drill.todo.kind === "drill" && toast(`Practice: ${score} of 100. It goes into your ratings${score >= 60 ? ", and coach saw it" : ""}.`), doTodo(drill.todo, { score }))} /></GameShell>}
+      {drill && <GameShell what="drill" onLeave={() => setDrill(null)}><drill.Screen id={drill.todo.id} player={p} onQuit={() => setDrill(null)} onDone={(score) => (setDrill(null), drill.todo.kind === "drill" && !arcade && toast(`Practice: ${score} of 100. It goes into your ratings${score >= 60 ? ", and coach saw it" : ""}.`), practised(drill.todo, score))} /></GameShell>}
       {after && <AfterGame kit={kit} sport={sport} ask={after.ask} result={after.result} out={after.out} fansWas={after.fans} attrName={tableOf(kit, p)?.attrName ?? {}} onDone={() => (setAfter(null), setReading(save.story.queue.length > 0))} />}
       {cut && !game && (
         <div className="rx-sheet-back" role="dialog" aria-label="Your game was cut off">
@@ -462,6 +479,29 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   );
 }
 
+/** What the practice just now brought: nothing to press, it goes with the next thing he does. */
+function Practised({ did }: { did: Practice }) {
+  const t = did.toward;
+  return (
+    <section className="rx-panel relative z-[2] mt-3 p-4" aria-label="Practice" role="status">
+      <p className="flex items-baseline justify-between gap-3">
+        <b className="font-display text-[1.5rem] leading-none">{did.played ? "Practice" : "Practice skipped"}</b>
+        {did.played && <b className="font-display text-[1.5rem] leading-none tabular-nums text-primary">{did.score}</b>}
+      </p>
+      {t && (
+        <span className="relative mt-3 block h-2.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+          <span className="absolute inset-y-0 left-0 bg-primary/40" style={{ width: `${(t.earned ? 1 : t.to) * 100}%` }} />
+          <span className="absolute inset-y-0 left-0 bg-primary" style={{ width: `${t.from * 100}%` }} />
+        </span>
+      )}
+      <p className="mt-2 text-[15px] leading-snug">
+        {t ? towardLine(t) : did.points ? "A training point earned." : did.played ? "A score of 90 is worth a training point." : "An ordinary day."}
+        {did.trust && ` ${did.trust.who}'s trust: ${did.trust.from} to ${did.trust.to}.`}
+      </p>
+    </section>
+  );
+}
+
 /** Real minutes a full game takes a man who plays `mins` of it (measured: scripts/gameday/career-minutes.ts). */
 const playTime = (mins: number) => Math.max(2, Math.round(mins * 0.55));
 
@@ -489,7 +529,7 @@ function Minutes({ ask }: { ask: GameAsk }) {
   );
 }
 
-function Pregame({ ask, canPlay, onPlay }: { ask: GameAsk; canPlay: boolean; onPlay: (m: "full" | "moments" | "sim") => void }) {
+function Pregame({ stage, ask, canPlay, onPlay }: { stage: Stage; ask: GameAsk; canPlay: boolean; onPlay: (m: "full" | "moments" | "sim") => void }) {
   const arcade = useArcade();
   const [a, b] = ask.home ? [ask.them, ask.us] : [ask.us, ask.them];
   const about = (
@@ -505,6 +545,7 @@ function Pregame({ ask, canPlay, onPlay }: { ask: GameAsk; canPlay: boolean; onP
           ))}
         </ul>
       )}
+      {arcade && ask.sport === "nba" && (ask.goals?.length ?? 0) > 0 && <p className="mt-2 text-[14px] leading-snug text-muted-foreground">{goalWords(stage, ask.goals!.length)}</p>}
     </>
   );
   const ways = (

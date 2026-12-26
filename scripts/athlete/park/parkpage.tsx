@@ -25,6 +25,9 @@ for (const [slot, [first, last, pos, num]] of ([["Jay", "Rivers", sport === "nba
 for (const k of ["bb-park-record", "bb-park-last", "bb-park-football", "bb-park-you", "bb-park-you-football", "bb-park-game"]) localStorage.removeItem(k);
 localStorage.removeItem("bb.park.one.best"); if (q.has("best")) localStorage.setItem("bb.park.one.best", q.get("best")!);
 if (on) { localStorage.setItem("bb-park-record", JSON.stringify({ sunday: [2, 0], rattlers: [1, 1], deep: [0, 1] })); localStorage.setItem("bb-park-last", JSON.stringify("rattlers")); (await import("@/lib/park/football/lot/kept")).countLot(localStorage, "night", true); (await import("@/lib/park/football/lot/kept")).countLot(localStorage, "moving", true); }
+// (&row=2.4: basketball's ONE ON ONE, two wins in a row, his best before it four; &cut=5.3: and a game the phone cut off, or cut=0.0 before the first basket.)
+localStorage.removeItem("bb-park-one"); localStorage.removeItem("bb-park-one-known"); if (q.has("knows")) { const { oneMan } = await import("@/lib/park/game/one"), n = Number(q.get("knows")); localStorage.setItem("bb-park-one-known", JSON.stringify({ men: [oneMan(n).player.id], last: n })); } // (&knows=3: he has lost to the third man.)
+ if (q.has("row")) { const [now, best] = q.get("row")!.split(".").map(Number), cut = q.get("cut")?.split(".").map(Number); localStorage.setItem("bb-park-one", JSON.stringify({ row: { won: Array.from({ length: now! }, () => [7, 4]), best }, game: cut ? { number: now! + 1, seed: 5, you: null, save: cut[0]! + cut[1]! ? { v: 1, n: 6, score: cut, off: 0, on: [true] } : null } : null })); }
 const Page = sport === "nba" ? (await import("@/components/park/play")).ParkPlay : (await import("@/components/park/football/page")).FootballPark;
 const root = createRootRoute({ component: () => <Page onClose={() => undefined} /> }), router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
 createRoot(document.getElementById("root")!).render(<div className="rebuild gmd"><RouterProvider router={router as never} /></div>);
@@ -42,5 +45,12 @@ if (want === "friends") await tap(find(/With friends|^Friends/), false);
 if (want === "last") await tap(find(/8\. /, /The Regulars/, /The Keyholders/), false);
 console.log(`WANT ${want} (${sport}, ${on ? "has played" : "new"}, ${innerWidth}x${H}): ${taps} taps, ${scrolled} px to scroll; the page is ${((box?.scrollHeight ?? H) / H).toFixed(1)} screens long, ${words} words`);
 // (&go=18: the game is opened after all, and the picture is of it, so many seconds in. &tapin=^Defense: that button is tapped in it.)
+// (&cage=lost|again|done: basketball's ONE ON ONE opened from its card and played by nobody until the end of the game is there; again: and RUN IT BACK tapped.)
+if (q.has("cage")) {
+  const kept = () => localStorage.getItem("bb-park-one"), ends = () => [...document.querySelectorAll("button")].filter((b) => /^(Run it back|Again|Next man)/.test(b.getAttribute("aria-label") ?? ""))[0], t0 = performance.now();
+  find(/^One on one/i)?.click(); while (!ends() && performance.now() - t0 < 85000) await wait(100); await wait(1100); console.log(`CAGE after ${((performance.now() - t0) / 1000).toFixed(0)} s: "${ends()?.getAttribute("aria-label")}", ${[...document.querySelectorAll("button")].map((b) => b.textContent?.trim()).filter((x) => x === "Done" || x === "Later").join(", ")}; kept ${kept()}; knows ${localStorage.getItem("bb-park-one-known")}`);
+  if (q.get("cage") !== "lost") { const x = q.get("cage") === "done" ? [...document.querySelectorAll("button")].find((b) => /^(Done|Later)$/.test(b.textContent?.trim() ?? "")) : ends(); x?.click(); await wait(5000); console.log(`CAGE then: kept ${kept()}; ${document.body.innerText.replace(/\s+/g, " ").slice(0, 200)}`); }
+  document.title = "done"; await wait(1e6);
+}
 if (q.has("go")) { find(/^Play( them again| there again)?$/)?.click(); await wait(Number(q.get("go")) * 1000); if (q.has("tapin")) { find(new RegExp(q.get("tapin")!))?.click(); await wait(400); } console.log("IN THE GAME:", [...document.querySelectorAll("button")].map((b) => say(b).trim().slice(0, 60)).join(" | ")); document.title = "done"; await wait(1e6); }
 if (!q.has("stay")) box?.scrollTo(0, 0); await wait(300); document.title = "done";

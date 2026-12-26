@@ -54,6 +54,8 @@ export class PairMan {
   private last: string[] = [];
   /** What he caught his last two balls with: not the same again, he goes up for it by himself then (air-men.ts), with the other man still in his part. */
   avoid: readonly string[] = [];
+  /** Feels B and C: beaten clearly he goes down on his back (two-up.ts MOSSED). */
+  falls = false;
   /** What a defender makes of the contact he is in, when it isn't a pair: one of these, or (its id begins with "ct") a catch for air-men.ts to make. */
   alone: DefendChosen | null = null;
 
@@ -64,6 +66,10 @@ export class PairMan {
   /** With the other man: they have each other already. */
   get two(): boolean {
     return !!this.plan?.on && this.plan.two;
+  }
+  /** Mossed: he goes down in it and stays there until the game wants him up (stage3d.ts, airborne). */
+  get lies(): boolean {
+    return !!this.plan?.on && this.plan.id.startsWith("moss");
   }
   /** The way he has to be turned for the two of them to fit, until they are down. */
   get face(): number | null {
@@ -86,7 +92,7 @@ export class PairMan {
     if (!p?.on || r.doing !== p.id) return void (this.plan = null);
     const told = p.press === null ? p.at + (now - p.t) * 30 : frameAt(p.t - now, p.t - p.press, p.id, p.lands - p.t);
     this.at = Math.max(this.at, Math.min(this.at + MOST, told));
-    if (r.frame(this.at)) (this.plan = null), r.quit();
+    if (r.frame(this.at) && !this.lies) (this.plan = null), r.quit();
   }
 
   /** The ball is decided and the rules have him give way (`yields`): off the man at once, arms and all, while his legs take him aside. */
@@ -124,6 +130,7 @@ export class PairMan {
     }
     this.at = Math.max(0, f);
     const over = r.frame(this.at), wants = Math.hypot(m.vx, m.vy) > 1.8 || Math.hypot(...m.stick) > 0.15;
+    if (this.lies && !m.leap) return true;
     if (over || (!m.leap && wants && f > (p.press === null ? p.at + 6 : DOWN + GIVES))) {
       this.plan = null;
       r.quit(0.12);
@@ -147,7 +154,7 @@ export class PairMan {
     if (now >= c.t) return;
     // (That ball comes down when he is on the grass again: this jump goes on as it was.)
     if (this.plan?.on && this.plan.press !== null && (c.t > this.plan.lands || now > this.plan.t) && GOT(this.plan.id) === (c.ends === "caught")) return;
-    const two = fc && twoFor(c, fc, m.tall), pair = two && two.find((x) => x.who === m.id), mine = pair && this.avoid.includes(pair.id) && GOT(pair.id) && !(this.plan?.on && this.plan.id === pair.id) ? null : pair;
+    const two = fc && twoFor(c, fc, m.tall, undefined, this.falls), pair = two && two.find((x) => x.who === m.id), mine = pair && this.avoid.includes(pair.id) && GOT(pair.id) && !(this.plan?.on && this.plan.id === pair.id) ? null : pair;
     const alone = (this.alone = !mine && m.side === "d" ? chooseDefend(c, this.last) : null), id = mine?.id ?? alone?.id;
     // (A catch on his feet is a catch, a defender's too: air-men.ts.)
     if (id?.startsWith("ct")) this.last.unshift(id);

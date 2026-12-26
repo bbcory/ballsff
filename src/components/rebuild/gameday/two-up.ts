@@ -17,10 +17,15 @@ export interface TwoEnd {
   ends: string;
   foe: { id: string; far: number; hands: boolean; up: boolean } | null;
   by: string | null;
+  press?: number | null;
+  /** What comes after for him (play/contact.ts). */
+  after?: string;
 }
+/** MOSSED (feels B and C): the loser goes down for it (`after` "down"): knocked off balance up there and flat on his back, one or the other (pk_moss.py). */
+export const MOSSED = ["mossBack", "mossSit"] as const;
 export interface TwoShown {
   who: string;
-  id: "twOver" | "twKnock" | "twUnder" | "twBack" | "twFront" | "dfBehind";
+  id: "twOver" | "twKnock" | "twUnder" | "twBack" | "twFront" | "dfBehind" | (typeof MOSSED)[number];
   /** Made with the other man on the winner's left; turned over for his right. */
   flip: boolean;
   /** Which way he is turned as it is drawn (map, as `dir`). */
@@ -30,7 +35,7 @@ export interface TwoShown {
 }
 
 /** Both of them, or null when this isn't two men up beside each other with one of them taking it, or knocking it away from the other. */
-export function twoFor(a: TwoEnd, b: TwoEnd, tall: number, most = 0.6): [TwoShown, TwoShown] | null {
+export function twoFor(a: TwoEnd, b: TwoEnd, tall: number, most = 0.6, moss = false): [TwoShown, TwoShown] | null {
   const got = (e: TwoEnd) => (e.ends === "caught" ? 2 : e.ends === "knocked" ? 1 : 0), [win, lose] = got(a) >= got(b) ? [a, b] : [b, a];
   if (!got(win) || got(lose) || win.stance !== "jump" || lose.stance !== "jump") return null;
   if (win.foe?.id !== lose.who || lose.foe?.id !== win.who || Math.abs(win.t - lose.t) > 0.12) return null;
@@ -46,10 +51,12 @@ export function twoFor(a: TwoEnd, b: TwoEnd, tall: number, most = 0.6): [TwoShow
   if (far > most * 2) return null;
   // The loser goes most of the way, the winner the rest: his hands have a ball to be at.
   const his = far > most ? most / far : 1, rest = 1 - his, caught = win.ends === "caught";
+  // (Which of the two falls goes by when the winner pressed: it stays the same when the ball is settled anew.)
+  const falls = moss && caught && lose.after === "down" ? MOSSED[Math.round((win.press ?? win.t) * 60) % 2]! : null;
   return [
     { who: win.who, id: over ? (caught ? "twBack" : "dfBehind") : caught ? "twOver" : "twKnock", flip: right, face: dir, bring: [-want[0] * rest, -want[1] * rest] },
     // (Facing the other way, his near side is the other one. In front of him, only which arm he throws up.)
-    { who: lose.who, id: over ? "twFront" : "twUnder", flip: over ? right : right !== faces, face: dir + (faces ? Math.PI : 0), bring: [want[0] * his, want[1] * his] },
+    { who: lose.who, id: falls ?? (over ? "twFront" : "twUnder"), flip: over ? right : right !== faces, face: dir + (faces ? Math.PI : 0), bring: [want[0] * his, want[1] * his] },
   ];
 }
 

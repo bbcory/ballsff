@@ -15,6 +15,19 @@ describe("two men up for one ball", () => {
   it("the one who knocks it away is over the other as well, with a hand of his own for it", () => {
     for (const ends of ["robbed", "short", "bobbled"]) expect(twoFor(end("wr", "cb", 0, 0, ends), end("cb", "wr", -0.9, 0, "knocked"), H)!.map((s) => [s.who, s.id])).toEqual([["cb", "twKnock"], ["wr", "twUnder"]]);
   });
+  it("mossed: the loser who goes down for it falls on his back, one way or the other, and only where it is asked for", () => {
+    const falls: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      const [w, l] = twoFor(end("wr", "cb", 0, 0, "caught", { press: i / 60 }), end("cb", "wr", -0.9, 0, "robbed", { press: i / 60, after: "down" }), H, undefined, true)!;
+      expect(w.id.startsWith("tw")).toBe(true);
+      falls.push(l.id);
+    }
+    expect(falls).toEqual(["mossBack", "mossSit", "mossBack", "mossSit", "mossBack", "mossSit"]);
+    // (Knocked away, nobody has been mossed.)
+    expect(twoFor(end("wr", "cb", 0, 0, "robbed", { after: "down" }), end("cb", "wr", -0.9, 0, "knocked"), H, undefined, true)![1].id).not.toContain("moss");
+    // (Feel A: as it always was.)
+    expect(twoFor(end("wr", "cb", 0, 0, "caught"), end("cb", "wr", -0.9, 0, "robbed", { after: "down" }), H)![1].id).toBe("twUnder");
+  });
   it("is made for the side the loser is on, and brings them to just touching", () => {
     for (const [x, y, flip] of [[-1, 0.2, false], [0.6, -0.3, true], [-0.4, 0.1, false]] as const) {
       const [r, c] = [end("wr", "cb", 0, 0, "caught"), end("cb", "wr", x, y, "short")], [a, b] = twoFor(r, c, H)!;

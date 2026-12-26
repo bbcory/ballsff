@@ -18,7 +18,7 @@ import { crowdBed, setGameSound, unlockGameSound } from "./sound";
 import type { Kit } from "./draw";
 import { GameScreen, isPaused, localDelta, localXY } from "./sideways";
 import { AirCam } from "./air-shot";
-import { CatchHits, lungeRing, type Hit } from "./catch-hits";
+import { CatchHits, CLOSES, lungeRing, type Hit } from "./catch-hits";
 import { askedFeel } from "./feel";
 import type { Stage } from "./stage3d";
 
@@ -183,7 +183,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   }, [done]);
   const [hits] = useState(() => new CatchHits());
   /** A new world: the picture starts sharp. */
-  const cut = useRef(true);
+  const cut = useRef(true), goEnds = useRef(true);
   /** The field has been drawn: until then a plain cover, never its first unfinished pictures. */
   const [ready, setReady] = useState(false);
   /** It still isn't there after half a minute: say so, and a way back. (Should it come after all, he plays.) */
@@ -198,7 +198,8 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
 
   const next = useCallback(() => {
     const { off, def, flow, room, mode, balls, one } = props.current, was = sim.current, asked = one ? one.next() : null;
-    if (one && !asked && was) return;
+    // (The go is over: the next touchdown is the first again.)
+    if (one && !asked && was) return void (goEnds.current = true);
     const k = n.current++;
     const set = mode === "corner" ? undefined : balls, at = (k: number): AirMode => (set ? set[k % set.length]![1] : flow && mode !== "corner" ? runMode(k, flow.alone, mode) : mode);
     const what = (k: number): Throw => (set ? set[k % set.length]![0] : orderOf(at(k))[k % orderOf(at(k)).length]!);
@@ -226,6 +227,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     let shown = "";
     let tail: [number, number][] = [];
     let heard: { of: AirPractice | null; n: number } = { of: null, n: 0 };
+    let told2: { of: AirPractice | null; n: number } = { of: null, n: 0 };
     /** When the corner began his lunge. */
     let lunge: number | null = null;
     /** Which of the run it is: each leaves less time than the one before. */
@@ -276,6 +278,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         if (s.end && told !== s.end) {
           told = s.end;
           if (tight) hit = hits.end(s.end, runGood(s.mode, s.end.kind) && s.end.kind !== "knocked");
+          if (hit && (hit.perfect || hit.over)) stage.cheer(s, false);
           // (A second beat for a perfect one.)
           if (hit?.perfect) setTimeout(() => haptic("success"), 90);
           setSays(s.feel === "A" || s.mode === "corner" ? SAYS[s.end.kind] : touched(s.end));
@@ -289,7 +292,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         }
         if (s.carry?.over && ends !== s.carry) {
           ends = s.carry;
-          if (s.carry.over === "touchdown") hits.touchdown(), ears?.touchdown();
+          if (s.carry.over === "touchdown") hits.touchdown(), ears?.touchdown(), stage.cheer(s, true, s.way);
           setSays(ran(s.carry));
           haptic(s.carry.over === "touchdown" ? "success" : s.carry.over === "tackled" ? "medium" : "light");
         }
@@ -302,8 +305,13 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       if (bd && shown !== bd.join()) (shown = bd.join()), stage.score(bd[0], bd[1], 0, 0);
       // (What the clock has left over after its whole steps: the ball in the air is drawn that much farther on.)
       stage.stepPast = acc;
+      if (goEnds.current && props.current.one) (goEnds.current = false), stage.newGo();
       stage.aim(eye.shot(now2, held ? 0 : dt, cut.current, !!props.current.one), dt, cut.current);
       cut.current = false;
+      // (What happens in the run after a catch is told to the stage in words, as a down tells it: the lunge, the cut, the tackle, over the line. In A there is no such run.)
+      if (told2.of !== now2) told2 = { of: now2, n: 0 };
+      if (tight && now2.events.length > told2.n) stage.events(now2, now2.events.slice(told2.n).filter((e) => /^air:(lunge|cut|tackle|ran|td):/.test(e)));
+      told2.n = now2.events.length;
       const field = stage;
       if (!held) props.current.one?.sees?.(now2, (x, y, z) => field.project(x, y, z));
       stage.frame(now2, props.current.kit, { clock, shake: 0, toGo: 0, side: now2.mode === "corner" ? "d" : "o", me: now2.me.id, plain: true, ...(tight ? { punch: hits.punch, squeeze: hits.squeeze, wall: held ? 0 : dt } : {}) }, go);
@@ -328,7 +336,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         if (!lunger) lunge = null;
         else {
           if (lunge === null) [lunge, lunges, runs] = [now2.t, runs === now2.carry ? lunges + 1 : 1, now2.carry];
-          lungeRing(c, stage.project(lunger.x, lunger.y, 0), now2.t - lunge, RUNS.lunge.tells[Math.min(lunges, RUNS.lunge.tells.length) - 1]!);
+          lungeRing(c, stage.project(lunger.x, lunger.y, 0), now2.t - lunge, CLOSES * RUNS.lunge.tells[Math.min(lunges, RUNS.lunge.tells.length) - 1]!);
         }
         if (tight) hits.draw(c, w, h, stage.ballAt(), [w - 82, h - 158]);
       }

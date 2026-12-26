@@ -9,6 +9,7 @@ import { newCareer, newSeed, type Kit } from "@/lib/career/core";
 import { POS_LONG } from "@/lib/career/stats";
 import { Page } from "@/components/rebuild/app/frame";
 import { haptic } from "@/lib/haptics";
+import { useArcade } from "./arcade-place";
 import { LookEditor, randomLook } from "./look-editor";
 import { BuildScreen, StylePicker } from "./maker";
 import { NameStep, newWho } from "./name-step";
@@ -49,10 +50,11 @@ export function CreatePlayer({ kit, sport, slot, onBack, onDone }: { kit: Kit; s
     setBuild({ ...b, pie: b.pie! });
   };
   const named = who.first.trim() && who.last.trim() && who.num !== "" && who.town.trim();
+  const arcade = useArcade();
   const start = () => {
     haptic("light");
     try {
-      onDone(newCareer(kit, sport, slot, { first: who.first.trim(), last: who.last.trim(), num: who.num, town: who.town.trim(), origin, build: build!, look, gear }, startYear(sport, nextDraft(sport, new Date())), newSeed(Math.random()), Date.now()));
+      onDone(newCareer(kit, sport, slot, { first: who.first.trim(), last: who.last.trim(), num: who.num, town: who.town.trim(), origin, build: build!, look, gear }, startYear(sport, nextDraft(sport, new Date())), newSeed(Math.random()), Date.now(), !!arcade));
     } catch (e) {
       setErr(e instanceof Error ? e.message : "That didn't work. Try again.");
     }
