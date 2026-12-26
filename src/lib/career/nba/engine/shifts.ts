@@ -57,6 +57,8 @@ export const BALL = {
   more: 0.08,
   /** Meanwhile they still find him when he calls on this share of trips. (Not by how open he is: away from the ball he nearly always is.) */
   anyway: 0.3,
+  /** In college, and for a center anywhere, he ended up with more of it than his rating is worth: they look elsewhere sooner and find him less. */
+  tight: { less: 0.04, anyway: 0.12 },
   /** What is left of how well they look for him meanwhile (sim.cred; 0 is a stranger). */
   cold: -45,
 } as const;
@@ -65,8 +67,11 @@ export class Ball {
   /** They are looking for somebody else. */
   off = false;
   readonly most: number;
-  constructor(ovr: number) {
-    this.most = Math.min(0.42, BALL.at60 + Math.max(0, ovr - 60) * BALL.point) + BALL.more;
+  /** The share of trips they still find him on when he calls, once they have had enough. */
+  readonly anyway: number;
+  constructor(ovr: number, tight = false) {
+    this.anyway = tight ? BALL.tight.anyway : BALL.anyway;
+    this.most = Math.min(0.42, BALL.at60 + Math.max(0, ovr - 60) * BALL.point) + BALL.more - (tight ? BALL.tight.less : 0);
   }
   /** A trip of his team's is over: did he finish it (a shot, the line, a turnover)? True = they have just had enough. */
   trip(his: boolean): boolean {
@@ -101,6 +106,7 @@ export class Coach {
     let turns = 0;
     for (let k = 0; k < 24 - Math.ceil(300 / this.slot); k++) if (this.on(k)) turns++;
     if (!turns) this.give(8);
+    this.told = inp.grid.map((five) => five.includes(this.i));
   }
   private get grid() {
     return this.e.sides[this.side].inp.grid;
@@ -127,7 +133,29 @@ export class Coach {
       if (Math.abs(a - b) > 10) return false;
       this.decided = false;
     }
-    return e.planned(this.side, e.left, a - b).on.includes(this.i);
+    const s = e.sides[this.side];
+    if (!s.on.includes(this.i) && e.per < 4) this.pay(e);
+    const plan = e.planned(this.side, e.left, a - b);
+    this.enough = plan.why === "plan" && !this.on(this.at(e.per, e.left)) && this.ahead(e) >= this.slot * 0.75;
+    return !this.enough && plan.on.includes(this.i);
+  }
+  /** Covering again would be too much. */
+  private enough = false;
+  /** The night's first plan, slot by slot: what he was told before the game. */
+  private readonly told: boolean[];
+  /**
+   * How far he is ahead of it (seconds): he covered for a man in foul trouble, or waited for a whistle to come out. The coach evens it out:
+   * a later turn goes to somebody else, and somebody else covers next time.
+   */
+  private ahead(w: When): number {
+    const now = this.at(w.per, w.left);
+    let due = 0;
+    for (let s = 0; s < now; s++) if (this.told[s]) due += this.slot;
+    return this.e.sides[this.side].st[this.i]![BX.min]! - due;
+  }
+  private pay(w: When) {
+    const s = this.at(w.per, w.left);
+    if (this.on(s) && this.ahead(w) >= this.slot * 0.75) this.take(s);
   }
   /** His turn ran out while he stood at the table waiting for a whistle: it is still his. */
   keep(w: When) {
@@ -137,10 +165,10 @@ export class Coach {
   send() {
     const s = this.e.sides[this.side];
     // (Free to go in at last: the plan is read again.)
-    if (this.kept && !this.hold && !this.decided) s.slot = -1;
+    if (this.kept && !this.hold && !this.decided && !this.enough) s.slot = -1;
     this.kept = false;
     this.e.sendOn();
-    if (s.on.includes(this.i) && !this.was && (this.hold || this.decided)) {
+    if (s.on.includes(this.i) && !this.was && (this.hold || this.decided || this.enough)) {
       const rest = s.inp.order.filter((x) => !s.on.includes(x) && s.st[x]![BX.pf]! < 6);
       if (rest.length) this.e.trade(this.side, this.i, this.like(rest));
       this.kept = true;
