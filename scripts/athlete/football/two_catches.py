@@ -68,6 +68,11 @@ def ball_of(m, tuck, one=False, held=None):
     return b
 
 
+def grip_(n, tuck):
+    """How far a wrist may bend: a good way round a ball, little once an arm is free."""
+    return [(0, 42), (A - 4, 76), (tuck[0], 76), (tuck[1], 44), (n - 1, 42)]
+
+
 def done(name, m, tuck, one=False, top=False, o=None):
     TUCK[name] = tuck
     (ONE.add if one else ONE.discard)(name)
@@ -87,11 +92,11 @@ def top(name, ball, grip="up", b0=(0.05, 0, 0), b=(0.1, 0, 0), b2=(0.34, 0, 0), 
         keys.append(pre)
     sw = 0.022 if ball[0] >= 0 else -0.022
     keys += [(A - 3, dict(e="snap", h=(sw, h + 0.012, 0.015), t=(0.14, 0, 0.06 * np.sign(sw)), b=b, eye=eye, **on(ball, grip, hands, elbow), **free)), (A, dict(e="io", h=(sw * 1.3, h, 0.02))),
-             (A + 3, dict(e="snap", h=(0, h - 0.035, -0.01), b=tuple(np.array(b) * 0.6 + np.array(b2) * 0.4), **on(tuple(np.array(ball) * 0.45 + np.array(chest) * 0.55), grip if one else grip, hands, elbow))),
+             (A + 3, dict(e="snap", h=(0, h - 0.035, -0.01), b=tuple(np.array(b) * 0.6 + np.array(b2) * 0.4), **on(tuple(np.array(ball) * 0.45 + np.array(chest) * 0.55), grip, hands, elbow))),
              (tuck[0], dict(e="io", h=(-sw * 0.8, h - 0.015, 0), t=(0.18, 0, -0.05 * np.sign(sw)), b=b2, eye=(0, 0.72, 1.0), **(on(chest, then) if not one else {**on(chest, "hug", "r"), **GUARDL}))),
              (tuck[1], dict(e="io", h=(0.01, 0.468, 0.01), t=(0.15, 0, 0.03), b=(0.16, 0, 0.12), eye=(0, 0.9, 5), **AWAY, **GUARDL)),
              (n - 1, dict(e="io", b=(0.10, 0, 0), h=(0, 0.485, 0), eye=(0, 0.95, 6), **AWAY, **FREE))]
-    m = draw(n, keys, (0, 0), tight=tight, quick_=0.095)  # (he is running underneath it)
+    m = draw(n, keys, (0, 0), tight=tight, quick_=0.095, wrist=k1(grip_(n, tuck), n))  # (he is running underneath it)
     return done(name, m, tuck, one, True)
 
 
@@ -99,7 +104,7 @@ def top(name, ball, grip="up", b0=(0.05, 0, 0), b=(0.1, 0, 0), b2=(0.34, 0, 0), 
 @move
 def ctPunch():
     # arms shot out straight, elbows locked, and ripped back in
-    return top("ctPunch", (0, 0.80, 0.42), b=(0.42, 0, 0), b2=(-0.14, 0, -0.35), h=0.45, tuck=(15, 22), tight=1.3)
+    return top("ctPunch", (0, 0.92, 0.40), b=(0.16, 0, 0), b2=(-0.14, 0, -0.35), h=0.45, tuck=(15, 22), tight=1.3)
 
 
 @move
@@ -123,13 +128,13 @@ def ctPeek():
 @move
 def ctLace():
     # off his shoelaces: chest down between his knees
-    return top("ctLace", (0, 0.50, 0.33), "scoop", b0=(0.25, 0, 0), b=(0.95, 0, 0), b2=(0.55, 0, 0), eye=(0, 0.25, 1.0), eye0=(0, 0.7, 2.5), h=0.43, tuck=(18, 26), n=34)
+    return top("ctLace", (0, 0.52, 0.41), "scoop", b0=(0.25, 0, 0), b=(0.78, 0, 0), b2=(0.38, 0, 0), chest=(0, 0.78, 0.23), eye=(0, 0.25, 1.0), eye0=(0, 0.7, 2.5), h=0.43, tuck=(18, 26), n=34)
 
 
 @move
 def ctHip():
     # low and behind his right hip: twists down to it, one hand over the other
-    return top("ctHip", (-0.24, 0.60, 0.17), "scoop", b0=(0.1, 0, -0.1), b=(0.42, 0.30, -0.50), b2=(0.36, 0.05, 0), eye=(-1.0, 0.45, 0.7), h=0.45, tuck=(17, 25), n=33, tight=1.1)
+    return top("ctHip", (-0.21, 0.63, 0.25), "scoop", b0=(0.1, 0, -0.1), b=(0.36, 0.28, -0.72), b2=(0.36, 0.05, 0), eye=(-1.0, 0.45, 0.7), h=0.45, tuck=(17, 25), n=33, tight=1.1)
 
 
 @move
@@ -140,10 +145,10 @@ def ctPluck():
 
 @move
 def ctUpfield():
-    # has turned to run before it is all the way in, and the free hand is already in somebody's face
+    # has turned to run before it is all the way in, both hands over it
     m = draw(31, [(0, dict(h=(0, 0.485, 0), t=(0.14, 0, 0), **LEGS, b=(0.05, 0, 0.3), eye=(3, 1.1, 2), **LOOSE)), (A - 3, dict(e="snap", h=(0.02, 0.475, 0), b=(0.04, 0, 0.66), eye=(2.2, 1.0, 1.4), **on((0.08, 0.84, 0.33), "side"))), (A, dict(e="io", h=(0.03, 0.465, 0))),
-                  (14, dict(e="snap", h=(0, 0.45, 0), b=(0.10, 0, 0.2), **on(CHEST, "hug"))), (20, dict(e="snap", h=(-0.02, 0.44, 0.03), t=(0.20, 0, -0.1), b=(0.24, 0.10, -0.55), eye=(0, 0.9, 4), **AWAY, l=(0.06, 0.88, 0.36), lf=(0, 0.75, 0.65), lp=(-0.2, -0.5, 0.85), le=(1, -0.2, 0))), (25, dict(e="io", h=(0, 0.455, 0.02))),
-                  (30, dict(e="io", h=(0, 0.485, 0), t=(0.14, 0, 0), b=(0.10, 0, 0), eye=(0, 0.95, 6), **AWAY, **FREE))], (0, 0), tight=1.2)
+                  (14, dict(e="snap", h=(0, 0.45, 0), b=(0.10, 0, 0.2), **on(CHEST, "hug"))), (20, dict(e="snap", h=(-0.02, 0.44, 0.03), t=(0.20, 0, -0.1), b=(0.24, 0.10, -0.55), eye=(0, 0.9, 4), **AWAY, **GUARDL)), (25, dict(e="io", h=(0, 0.455, 0.02))),
+                  (30, dict(e="io", h=(0, 0.485, 0), t=(0.14, 0, 0), b=(0.10, 0, 0), eye=(0, 0.95, 6), **AWAY, **FREE))], (0, 0), tight=1.2, wrist=58)
     return done("ctUpfield", m, (14, 20), top=True)
 
 
@@ -163,7 +168,7 @@ def ctFinger():
 @move
 def ctDropIn():
     # falls in by his left hip: head right round, both hands low
-    return top("ctDropIn", (0.23, 0.66, 0.19), "basket", b0=(0.05, 0, 0.35), b=(0.18, -0.22, 0.72), b2=(0.30, 0, 0.1), eye=(1.4, 0.75, 0.3), eye0=(3, 1.6, -2), tuck=(17, 25), n=33)
+    return top("ctDropIn", (0.20, 0.68, 0.25), "basket", b0=(0.05, 0, 0.35), b=(0.16, -0.22, 0.88), b2=(0.30, 0, 0.1), eye=(1.4, 0.75, 0.3), eye0=(3, 1.6, -2), tuck=(17, 25), n=33)
 
 
 @move
@@ -182,7 +187,7 @@ def ctThief():
 @move
 def ctReachIn():
     # low and in front, one arm under and one over
-    return top("ctReachIn", (0.10, 0.62, 0.38), "top", b0=(0.15, 0, 0.1), b=(0.52, -0.10, 0.28), b2=(0.36, 0, 0), eye=(0.8, 0.45, 1.2), eye0=(2, 0.9, 2), h=0.455, tuck=(17, 24), n=32)
+    return top("ctReachIn", (0.10, 0.63, 0.41), "top", b0=(0.15, 0, 0.1), b=(0.52, -0.10, 0.28), b2=(0.36, 0, 0), eye=(0.8, 0.45, 1.2), eye0=(2, 0.9, 2), h=0.455, tuck=(17, 24), n=32)
 
 
 @move
@@ -207,7 +212,7 @@ def ctRake():
 @move
 def ctScoop1():
     # one hand down by the grass, palm up
-    return top("ctScoop1", (-0.20, 0.46, 0.30), "basket", b0=(0.2, 0, 0), b=(0.80, 0.20, 0.20), b2=(0.40, 0, 0), eye=(-0.5, 0.25, 0.9), eye0=(-0.8, 0.8, 2), h=0.44, tuck=(19, 27), n=35, hands="r", elbow=(1, 0.1, -0.5), other=dict(l=(0.38, 0.86, -0.12), lf=(0.7, 0.5, -0.4), lp=(0, -0.6, 0.7), le=(0.5, 0.2, -0.85)))
+    return top("ctScoop1", (-0.27, 0.47, 0.34), "basket", b0=(0.2, 0, 0), b=(0.80, 0.20, 0.20), b2=(0.40, 0, 0), eye=(-0.5, 0.25, 0.9), eye0=(-0.8, 0.8, 2), h=0.44, tuck=(19, 27), n=35, hands="r", elbow=(1, 0.1, -0.5), other=dict(l=(0.33, 0.66, 0.02), lf=(0.5, 0.0, 0.6), lp=(0, -0.6, 0.7), le=(0.5, 0.2, -0.85)))
 
 
 @move
@@ -217,19 +222,19 @@ def ctPin():
 
 
 # ── up for it: two feet or one, hangs, and lands wide and low ───────────────────────────────────────────────────────────
-def leap(name, ball, grip, air, b, legs, up=0.80, vel=1.9, side=0.0, tuck=(23, 30), n=37, hands="lr", eye=(0, 1.8, 1.0), t2=(0.42, 0, 0.1), elbow=None, other=None, chest=CHEST, spin=None, tight=1.2, take=("p",), hold=15):
+def leap(name, ball, grip, air, b, legs, up=0.80, vel=1.9, side=0.0, tuck=(23, 30), n=37, hands="lr", eye=(0, 1.8, 1.0), t2=(0.42, 0, 0.1), elbow=None, other=None, chest=CHEST, spin=None, tight=1.2, take=("p",), hold=15, quick_=0.126, low=(0.25, 0.58, 0.02)):
     """air = his trunk up there; legs = (left ankle, right ankle) at the top."""
     one = hands != "lr"
     v = ([(0, vel), (A, vel * 0.7), (22, vel * 0.35), (n - 1, vel * 0.75)], [(0, side * 0.5), (A, side), (22, side * 0.3), (n - 1, 0)])
     L_, N_ = legs
     down = dict(h=(0, 0.375, 0.02), t=t2, b=(0.30, 0, 0))
     keys = [(0, dict(h=(0, 0.45, 0), t=(0.24, 0, 0), b=(0.10, 0, 0), eye=(eye[0] * 1.5, 1.8, 3), **LOOSE)),
-            (3, dict(e="snap", h=(0, 0.405, 0), t=(0.34, 0, 0), b=(0.16, 0, 0), **two(r=(0.25, 0.58, 0.02), rf=(0, 0.0, 1), re=(1, 0.1, -0.4)))),
+            (3, dict(e="snap", h=(0, 0.405, 0), t=(0.34, 0, 0), b=(0.16, 0, 0), **two(r=low, rf=(0, 0.0, 1), re=(1, 0.1, -0.4)))),
             (A - 2, dict(e="snap", h=(0, up, 0), t=air, b=b, eye=eye, **on(ball, grip, hands, elbow), **(other or {}))), (hold, dict(e="io", h=(0, up - 0.04, 0))),
             (21, dict(e="inn", h=(0, 0.47, 0.01), t=tuple(np.array(air) * 0.3 + np.array(t2) * 0.5), eye=(0, 0.9, 1.5), **({**on(chest, "hug", "r"), **GUARDL} if one else on(chest, "hug")))),
             (25, dict(e="snap", **down)), (tuck[1], dict(e="io", h=(0, 0.45, 0.02), t=(0.30, 0, 0), b=(0.14, 0, 0), eye=(0, 0.9, 5), **AWAY, **GUARDL)), (n - 1, dict(e="io", h=(0, 0.485, 0.02), t=(0.24, 0, 0), b=(0.10, 0, 0), eye=(0, 0.95, 6), **AWAY, **FREE))]
     push = [(s, -3, 4.6, 0.03, 0.0) for s in take]
-    m = draw(n, keys, v, push + [("n", 20.6, 27, 0.10, 0.05, -0.2), ("p", 21.4, 31, 0.11, -0.04, 0.2)], tight=tight, every=9, stance=5, swing=0.5, eyes=0.85)
+    m = draw(n, keys, v, push + [("n", 20.6, 27, 0.10, 0.05, -0.2), ("p", 21.4, 31, 0.11, -0.04, 0.2)], tight=tight, every=9, stance=5, swing=0.5, eyes=0.85, quick_=quick_, wrist=k1(grip_(n, tuck), n))
     g = up - 0.50
     for s, x, a in (("p", 1, L_), ("n", -1, N_)):
         at0 = m.loc(m.ank[s])
@@ -254,7 +259,7 @@ def ctSplit():
 @move
 def ctAbove():
     # over the top of a man: one knee driven high, off the other foot
-    return leap("ctAbove", (0.04, 1.17, 0.17), "up", (0.06, -0.10, 0.10), (-0.14, -0.06, 0.12), ((0.09, 0.05, -0.14, 1.0), (0.10, 0.36, 0.17, 0.4)), 0.86, vel=2.2, elbow=(1, 0.05, 0.1))
+    return leap("ctAbove", (0.04, 1.08, 0.21), "up", (0.06, -0.10, 0.10), (-0.14, -0.06, 0.12), ((0.09, 0.05, -0.14, 1.0), (0.10, 0.36, 0.17, 0.4)), 0.82, vel=2.2, quick_=0.118, low=(0.22, 0.82, 0.22), elbow=(1, 0.05, 0.1))
 
 
 @move
@@ -281,7 +286,7 @@ def ctBackHip():
     n = 34
     m = draw(n, [(0, dict(h=(0, 0.46, 0), t=(0.22, 0, 0), b=(0.10, 0, 0), eye=(3, 1.4, -2), **LOOSE)), (A - 3, dict(e="snap", h=(0.03, 0.395, -0.04), t=(0.10, -0.14, 0.55), b=(0.14, -0.10, 0.80), eye=(2.2, 0.85, -0.2), **on((0.13, 0.76, 0.28), "side"))), (A, dict(e="io")),
                  (17, dict(e="snap", h=(0, 0.40, 0), t=(0.34, 0, 0.35), b=(0.30, 0, 0.25), eye=(0.5, 0.75, 1), **on(CHEST, "hug"))), (25, dict(e="io", h=(0, 0.45, 0.03), t=(0.34, 0.05, 0), b=(0.14, 0, 0), eye=(0, 0.9, 5), **AWAY, **GUARDL)), (n - 1, dict(e="io", h=(0, 0.485, 0.02), t=(0.26, 0, 0), b=(0.10, 0, 0), eye=(0, 0.95, 6), **AWAY, **FREE))],
-             ([(0, 3.0), (3, 2.2), (6, 1.2), (A, 0.9), (17, 2.0), (n - 1, 2.6)], 0.0), [("p", -1, 4, 0.08, 0.05, 0.3), ("n", 6, 13.4, 0.13, 0.0, 0.2), ("p", 14.6, 19.5, 0.07, 0.02)], tight=1.2, every=9, swing=0.4)
+             ([(0, 3.0), (3, 2.2), (6, 1.2), (A, 0.9), (17, 2.0), (n - 1, 2.6)], 0.0), [("p", -1, 4, 0.08, 0.05, 0.3), ("n", 6, 13.4, 0.13, 0.0, 0.2), ("p", 14.6, 19.5, 0.07, 0.02)], tight=1.2, every=9, swing=0.4, wrist=k1(grip_(n, (18, 25)), n))
     return done("ctBackHip", m, (18, 25))
 
 
@@ -290,7 +295,7 @@ def edge(name, ball, grip, lean, b, steps, fwd, left, n=34, hands="lr", tuck=(18
     one = hands != "lr"
     m = draw(n, [(0, dict(h=(0, 0.475, 0), t=(0.20, -0.05, 0), b=(0.08, 0, 0), eye=(2, 1.4, 1.5), **LOOSE)), (A - 3, dict(e="snap", h=(0.09, low, 0), t=(0.08, lean, 0.05), b=b, eye=eye, **on(ball, grip, hands, elbow), **(other or {}))), (A + 1, dict(e="io")),
                  (17, dict(e="io", h=(0.10, low - 0.04, 0), t=(0.20, lean * 0.8, 0.05), b=(0.20, 0, 0.1), eye=(0.5, 0.1, 0.5), **({**on(CHEST, "hug", "r"), **GUARDL} if one else on(CHEST, "hug")))), (26, dict(e="io", h=(0.02, 0.45, 0.02), t=(0.22, 0, 0), b=(0.12, 0, 0), eye=(0, 0.9, 5), **AWAY, **GUARDL)), (n - 1, dict(e="io", h=(0, 0.48, 0), **AWAY, **FREE))],
-             (fwd, left), steps, tight=1.15, every=9, push=push, swing=0.3)
+             (fwd, left), steps, tight=1.15, every=9, push=push, swing=0.3, wrist=k1(grip_(n, tuck), n))
     return done(name, m, tuck, one)
 
 
@@ -309,14 +314,14 @@ def ctDrag():
 @move
 def ctLean1():
     # one hand out over the line, one leg holding him in
-    return edge("ctLean1", (-0.30, 0.98, 0.22), "up", 0.55, (0.0, 0.26, -0.2), [("p", -4, 1.5, 0.02), ("p", 5, 20, 0.04, 0.0, -0.1), ("n", -6, 0.5, 0.04), ("n", 21.5, 27, 0.08, 0.02)], [(0, 1.1), (A, 0.35), (20, 0.25), (33, 0.7)], [(0, -0.8), (A, -0.30), (20, -0.15), (33, 0)], hands="r", eye=(-1.3, 1.2, 1.0), tuck=(19, 27), elbow=(0.9, -0.1, 0.2), other=dict(l=(0.40, 0.80, -0.05), lf=(0.8, 0.4, -0.2), lp=(0, -0.7, 0.6), le=(0.5, -0.1, -0.85)))
+    return edge("ctLean1", (-0.30, 0.98, 0.22), "up", 0.55, (0.0, 0.26, -0.2), [("p", -4, 1.5, 0.02), ("p", 5, 20, 0.04, 0.0, -0.1), ("n", -6, 0.5, 0.04), ("n", 21.5, 27, 0.08, 0.02)], [(0, 1.1), (A, 0.35), (20, 0.25), (33, 0.7)], [(0, -0.8), (A, -0.30), (20, -0.15), (33, 0)], hands="r", eye=(-1.3, 1.2, 1.0), tuck=(19, 27), elbow=(0.9, -0.1, 0.2), other=dict(l=(0.33, 0.64, 0.02), lf=(0.5, -0.2, 0.6), lp=(0, -0.7, 0.6), le=(0.5, -0.1, -0.85)))
 
 
 # ── with a man on him ───────────────────────────────────────────────────────
 def crowd(name, ball, grip, k1_, k2_, n=35, tuck=(24, 31), fwd=((0, 1.8), (A, 0.9), (20, 0.5), (34, 1.6)), steps=None, eye=(0, 0.95, 1.2), wrap=None):
     m = draw(n, [(0, dict(h=(0, 0.465, 0), t=(0.24, 0, 0), b=(0.10, 0, 0), eye=(0, 1.2, 2), **LOOSE)), (A - 3, {**on(ball, grip), "e": "snap", "eye": eye, **k1_}), (A, dict(e="io")), (16, {**on((0, 0.755, 0.215), "hug"), "e": "hit", "eye": (0, 0.45, 1.2), **k2_}), (tuck[0], dict(e="io")),
                  (tuck[1], dict(e="io", h=(0, 0.455, 0.03), t=(0.34, 0, 0), b=(0.14, 0, 0), eye=(0, 0.9, 5), **AWAY, **GUARDL)), (n - 1, dict(e="io", h=(0, 0.48, 0.02), t=(0.26, 0, 0), **AWAY, **FREE))],
-             (list(fwd), 0.0), steps or [("p", 0, 6, 0.06, 0.02), ("n", 10, 20, 0.10, 0.06), ("p", 13, 24, 0.11, -0.05)], tight=1.2, every=9, swing=0.5)
+             (list(fwd), 0.0), steps or [("p", 0, 6, 0.06, 0.02), ("n", 10, 20, 0.10, 0.06), ("p", 13, 24, 0.11, -0.05)], tight=1.2, every=9, swing=0.5, wrist=k1(grip_(n, tuck), n))
     return done(name, m, tuck)
 
 
@@ -362,6 +367,8 @@ def laid(name, kind, ball, grip, tr, shoves, hold, start, n=34, hands="lr", tuck
     if hasattr(m, "P"):
         u.P, u.yaw = m.P, m.yaw
     u.tuck(w=[(0, 0), (tuck[0], 0), (tuck[1], 1), (n - 1, 1)])
+    bend(u, k1(grip_(n, tuck), n))
+    elbows(u)
     calm(u, most=0.098, turn=0.055)
     GROUND.add(name)
     return done(name, u, tuck, hands != "lr")
@@ -413,7 +420,7 @@ def ctSwing():
     # one fist through the air at nothing, and spins off it
     n = 46
     return draw(n, [(0, P(STAND, h=(0, 0.46, 0), t=(0.24, 0, 0), eye=(0, 0.6, 1.2), **on((0, 0.78, 0.30)))), (9, dict(e="snap", h=(-0.05, 0.45, -0.04), t=(-0.04, 0.16, -0.55), b=(-0.10, 0.05, -0.30), n=(0.20, ANK, -0.10, 0, 0.5), r=(0.32, 0.98, -0.12), rf=(0.1, 0.8, -0.3), rp=(-0.2, -0.3, 0.9), re=(1, 0, -0.3), l=(0.18, 0.72, 0.24), eye=(0, 0.8, 3))), (12, dict(e="io")),
-                    (20, dict(e="snap", h=(0.04, 0.39, 0.04), t=(0.50, -0.10, 0.45), b=(0.24, 0, 0.35), p=(0.19, ANK, 0.16, 0, 0.1), r=(0.02, 0.56, 0.30), rf=(-0.6, -0.6, 0.5), rp=(-0.4, 0, -0.9), re=(1, 0.2, 0.1), l=(0.35, 0.64, -0.12), eye=(0.6, 0.2, 1.5))), (27, dict(e="io")), (36, P(STAND, e="io", t=(0.24, 0, 0.1), eye=(1, 0.4, 2))), (n - 1, P(STAND, e="io"))], (0, 0), tight=1.1).out()
+                    (20, dict(e="snap", h=(0.04, 0.39, 0.04), t=(0.50, -0.10, 0.45), b=(0.24, 0, 0.35), p=(0.19, ANK, 0.16, 0, 0.1), r=(0.02, 0.56, 0.30), rf=(-0.6, -0.6, 0.5), rp=(-0.4, 0, -0.9), re=(1, 0.2, 0.1), l=(0.35, 0.64, -0.12), eye=(0.6, 0.2, 1.5))), (27, dict(e="io")), (36, P(STAND, e="io", t=(0.24, 0, 0.1), eye=(1, 0.4, 2))), (n - 1, P(STAND, e="io"))], (0, 0), tight=1.1, tame=True).out()
 
 
 INFO = dict(
