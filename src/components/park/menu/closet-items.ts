@@ -100,7 +100,7 @@ export const KINDS: readonly Kind[] = [
     id: "hats", label: "Hats", part: "head",
     things: [
       {
-      what: "Hats and headbands", row: 5, part: "head",
+      what: "Hats and headbands", row: 6, part: "head",
       items: [
         { label: "None", put: { hat: "none", band: "none" } }, { label: "Cap", put: { hat: "cap" } }, { label: "Backward", put: { hat: "capback" } }, { label: "Beanie", put: { hat: "beanie" } }, { label: "Bucket", put: { hat: "bucket" } },
         { label: "Durag", put: { hat: "wrap" } }, { label: "Bandana", put: { hat: "bandana" } }, { label: "Phones", put: { hat: "phones" } }, { label: "Wide", put: { hat: "none", band: "wide" } }, { label: "Thin", put: { hat: "none", band: "thin" } }, { label: "Tied", put: { hat: "none", band: "tie" } },
