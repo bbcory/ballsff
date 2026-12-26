@@ -638,6 +638,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     take: (i) => sim.current?.take(tmRef.current, i),
     callCover: (c) => sim.current?.callCover(tmRef.current, c),
   };
+  const checkWas = useRef(false);
   const flatRef = useRef(false);
   flatRef.current = no3d;
   const gearRef = useRef(false);
@@ -912,6 +913,15 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         setDuty(roleOf(s, me, !!onlineRef.current?.career));
         const cl = onlineRef.current?.career?.() ?? null;
         setLab((was) => (was?.big === cl?.big && was?.top === cl?.top && was?.low === cl?.low && was?.cards === cl?.cards ? was : cl));
+        // (Park: the check is over and the ball is live. He should feel it.)
+        if (s.park) {
+          const checking = !!s.park.check;
+          if (checkWas.current && !checking && s.phase === "live") {
+            buzz("medium");
+            sfx.tick();
+          }
+          checkWas.current = checking;
+        }
         // (The park has no clock: what it is played to, and when the next basket can win it. `q` 0 says so to the board.)
         if (s.park) setBoard({ h: s.score[0], a: s.score[1], q: 0, t: parkBoard(s) });
         else if (s.game) setBoard({ h: s.score[0], a: s.score[1], q: s.q, t: clockText(s.gclock) });
@@ -1287,7 +1297,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           </button>
         )}
 
-        {hint && !final && (
+        {hint && !final && !sim.current?.park?.check && (
           <div className={`pointer-events-none absolute ${hint === "def" ? "bottom-[192px]" : "bottom-[124px]"} text-right font-display text-[15px] uppercase leading-[1.3] text-foreground drop-shadow`} style={{ right: "calc(var(--side-r, 0px) + 26px)" }}>
             {[...HINT[hint], ...(online?.career && hint !== "def" ? [HOLD_HINT] : [])].map((l) => (
               <div key={l}>{l}</div>

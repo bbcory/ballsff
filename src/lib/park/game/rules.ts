@@ -100,6 +100,8 @@ export class Park {
   still = 0;
   /** A basket was just scored: the man taking it out, until he has it. */
   out = -1;
+  /** Where everybody stood on the last step that was played (a whistle's check starts the walk from there). */
+  was: [number, number][] = [];
   /** The ball is being checked after a basket (null = it is in play). */
   check: Check | null = null;
   /** Who won (−1 while it is being played). */
@@ -173,6 +175,8 @@ export const CHECK = {
   walk: 108,
   /** Steps of the exchange at the top (the picture of it hangs on the event; the man up top holds the ball in the game throughout). */
   give: 72,
+  /** Feet between the man up top and his defender during the exchange. */
+  apart: 6,
   /** How fast they come back to their spots, feet a second: a walk, a jog for a man with a long way to go. */
   pace: [8, 13],
 } as const;
@@ -204,7 +208,9 @@ function checkSpots(sim: HoopSim): { top: Ent; spots: [number, number][] } {
     const d = sim.ents[e.man];
     if (!d || d.side === e.side) continue;
     const r = rimDist(x, y) || 1;
-    spots[d.i] = [x + ((CT.rimX - x) / r) * 4, y + ((CT.rimY - y) / r) * 4];
+    // (The two at the top stand a step further apart than the others, so the ball can be seen going between them.)
+    const gap = e === top ? CHECK.apart : 4;
+    spots[d.i] = [x + ((CT.rimX - x) / r) * gap, y + ((CT.rimY - y) / r) * gap];
   }
   return { top, spots };
 }
@@ -327,17 +333,13 @@ export function parkIn(sim: HoopSim) {
     for (const e of sim.ents) if (e.team === 0 && ids.includes(e.pl.id)) p.people.add(e.i);
     if (p.rules.first === 1 && sim.offTeam === 0) sim.turnRound();
   }
-  const o = sim.side(0);
-  const handle = (e: Ent) => e.pl.a.hnd * 0.6 + e.pl.a.pas * 0.4;
-  const top = personOf(sim, 0) ?? o.reduce((x, y) => (handle(y) > handle(x) ? y : x));
-  let k = 0;
-  for (const e of o) {
-    const [x, y] = e === top ? PARK.top : PARK.wings[k++ % 2]!;
+  // The same check as after a basket. The game has just stood everybody in a line-up of its own: after a whistle they are put
+  // back where they stood and walk from there; at the very start they are in their places already and only the exchange is left.
+  const { top, spots } = checkSpots(sim);
+  const walk = sim.n > 0 && p.was.length === sim.ents.length;
+  for (const e of sim.ents) {
+    const [x, y] = walk ? p.was[e.i]! : spots[e.i]!;
     place(e, x, y);
-    const d = sim.ents[e.man];
-    if (!d || d.side === e.side) continue;
-    const r = rimDist(x, y) || 1;
-    place(d, x + ((CT.rimX - x) / r) * 4, y + ((CT.rimY - y) / r) * 4);
   }
   const b = sim.ball;
   b.state = "held";
@@ -347,10 +349,12 @@ export function parkIn(sim: HoopSim) {
   b.y = top.y;
   sim.ctrl[0] = top.i;
   if (sim.human[1]) sim.ctrl[1] = top.man;
-  p.clear = true;
+  p.clear = false;
   p.held = p.since = 0;
   p.out = -1;
   sim.phase = "live";
+  p.check = { t: 0, given: walk ? -1 : 0, top: top.i, by: top.man, gets: -1, skip: false, spots };
+  if (!walk) sim.events.push({ k: "check", n: sim.n, e: top.i, by: top.man, T: CHECK.give });
 }
 
 function place(e: Ent, x: number, y: number) {
@@ -370,6 +374,7 @@ export function parkSteer(sim: HoopSim) {
   const b = sim.ball;
   style(sim);
   if (sim.phase !== "live") return;
+  p.was = sim.ents.map((e) => [e.x, e.y]);
   if (p.check) {
     // Everybody is walked to his spot, whoever plays him (after this step his buttons are his again).
     sim.ctrl[0] = sim.ctrl[1] = -1;
