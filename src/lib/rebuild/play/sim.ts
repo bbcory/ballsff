@@ -636,6 +636,11 @@ export class PlaySim {
       base[role] = [turned(spots.RB[0]) + 0.5, role === "LB1" ? 4 : 6];
     }
     if (look === "allout") base["S2"] = [26.8, 3];
+    const own = this.manSafety();
+    if (own) {
+      base[own === "S1" ? "S2" : "S1"] = [...L.S1];
+      base[own] = [turned(spots.TE[0]) + 0.4, 4.2];
+    }
     // Against a tight formation two of them can want the same spot: the one farther back in the list steps off it.
     const spotsD = Object.values(base);
     spotsD.forEach((x, i) => {
@@ -783,6 +788,15 @@ export class PlaySim {
     return this.ents.find((e) => e.side === side && e.role === role);
   }
 
+  /**
+   * Arcade career: a safety the person plays has a man of his own when the call is man coverage, the tight end, and the other safety has the deep
+   * middle. (He was always the free one, so his Man coverage and Press never did anything.)
+   */
+  private manSafety(): "S1" | "S2" | null {
+    if (this.o.look !== "man") return null;
+    const e = this.ents.find((x) => x.side === "d" && (x.role === "S1" || x.role === "S2") && this.mine(x));
+    return e ? (e.role as "S1" | "S2") : null;
+  }
   /** Who covers whom, who rushes, who blocks. */
   private assign() {
     const { look, rng } = this.o;
@@ -853,7 +867,7 @@ export class PlaySim {
       man("CB3", "SLOT");
       // The linebacker on the tight end's side has him; when the formation is turned around that's still LB2, who
       // lined up on that side with it.
-      man("LB2", "TE");
+      man(this.manSafety() ?? "LB2", "TE");
       man(look === "allout" ? "S1" : LOOKS[look].rush.includes("LB1") ? "S2" : "LB1", "RB");
     }
     if (this.lit.d) this.hurryRush();
@@ -3108,11 +3122,12 @@ export class PlaySim {
       // threatening him (past 12 yards). He does not come down and sit on an in or a slant; that used to put a second
       // defender on whichever route was deepest, so nobody underneath was ever open against man.
       const read = this.keyed >= 2 ? this.targets.find((r) => r.role === this.o.play.read) : undefined;
-      if (e.role === "S1" && read && (!deepest || deepest === read || deepest.y < 16)) {
+      const last = this.manSafety() ? e.role.startsWith("S") : e.role === "S1";
+      if (last && read && (!deepest || deepest === read || deepest.y < 16)) {
         // They know who this is going to: the free safety leaves the middle and gets over the top of him.
         this.go(e, MID * 0.25 + read.x * 0.75, Math.max(9, read.y + 3), e.top * 0.92, dt);
       }
-      else if (e.role === "S1" && deepest) {
+      else if (last && deepest) {
         const lean = clamp((deepest.y - 10) / 10, 0, 0.45);
         this.go(e, MID * (1 - lean) + deepest.x * lean, Math.max(15, deepest.y + 6 + this.known * ARC.known.deep), e.top * 0.9, dt);
       }

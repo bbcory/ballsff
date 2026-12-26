@@ -26,9 +26,14 @@ export const SURGE = 40;
 const over = (v: number) => (v <= 60 ? 0 : v <= 88 ? v - 60 : v <= 100 ? 28 + (v - 88) * 0.25 : 31 + (v - 100));
 export const up = (p: Player, key: AttrKey, k: number) => over(p.a[key] ?? 60) * k;
 
-/** How well known he is: 0 at 60, 1 at 80 (one rating more must not cost him at another), and for a star it goes on growing, or he would run away. */
-const known = (p: Player) => Math.max(0, Math.min(1, (p.ovr - 60) / 20)) * (1 + Math.max(0, p.ovr - 86) * STAR);
-const STAR = 0.03;
+/**
+ * How well known he is (its square is what counts): nothing at 60, 1 at 80, and from there on in the shape of the bonuses, so that he stays close to what
+ * he would be without any of this at every overall. More, and a 97 is worse than he was; less, and an 88 runs away.
+ */
+const known = (p: Player) => {
+  const o = p.ovr;
+  return Math.sqrt(o <= 60 ? 0 : o <= 80 ? ((o - 60) / 20) ** 2 : o <= 88 ? 1 + (o - 80) * 0.0375 : 1.3 + (o - 88) * 0.013);
+};
 
 /** Off a blocker: the right move against how he is set. */
 export const RUSH = {
