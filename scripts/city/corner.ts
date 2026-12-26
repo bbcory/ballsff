@@ -40,7 +40,7 @@ await Promise.all([faces(), letters()]);
 
 const scene = new THREE.Scene();
 const t0 = performance.now();
-const place = corner({ night, keep, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), lite: q.get("lite") === "1" });
+const place = corner({ night, keep, aniso: Math.min(8, r.capabilities.getMaxAnisotropy()), lite: q.get("lite") === "1", upright: Ht > W });
 stats["builtMs"] = Math.round(performance.now() - t0);
 scene.add(place.group, ...place.lights);
 const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
@@ -81,11 +81,14 @@ if (q.get("four") !== "0")
     await loadFull();
     const where = place.spots;
     // (The two furthest off take the lightest build.)
+    const STEP: Record<string, 1 | -1> = { "city-dad": 1, "city-pell": -1 };
+    const LOOK: Record<string, number> = { "city-dad": -47, "city-pell": -36 };
     const far: Record<string, 1 | 2> = { "city-amos": 2, "city-dad": 2 };
     for (const p of [...FULL, ...NEAR]) {
       const spot = where[p.id];
       if (!spot) continue;
-      const one = person(p, night, false, far[p.id] ?? 1);
+      // (Dad and Mrs. Pell are caught in a step, and both look over at you.)
+      const one = person(STEP[p.id] ? { ...p, step: STEP[p.id]! } : p, night, false, far[p.id] ?? 1, LOOK[p.id] ?? 0);
       keep({ dispose: one.gone });
       const [x, y, z, turn] = spot;
       one.ath.root.position.set(x, one.seat ? 1.7 - one.seat : y, z);
@@ -103,8 +106,8 @@ if (q.get("four") !== "0")
 // The camera: behind the player and a little above, down the street to the sea. Upright it stands further back and looks up more.
 const wide = W > Ht;
 const cam = new THREE.PerspectiveCamera(num("fov", wide ? 38 : 66), W / Ht, 0.5, 9000);
-cam.position.set(num("cx", wide ? 3.6 : 0.4), num("cy", wide ? 6.3 : 4.8), num("cz", wide ? 35 : 37));
-cam.lookAt(num("lx", wide ? -0.5 : -1.5), num("ly", wide ? 6.4 : 22), num("lz", -60));
+cam.position.set(num("cx", wide ? 3.6 : 6), num("cy", wide ? 6.3 : 5.2), num("cz", wide ? 35 : 31));
+cam.lookAt(num("lx", wide ? -0.5 : -9), num("ly", wide ? 6.4 : 11), num("lz", wide ? -60 : -40));
 
 const grade = night ? { cool: "-0.012, 0.0, 0.03", warm: "0.02, 0.008, -0.004", edge: "0.3, 0.34, 0.55", edgeK: 0.5, sat: 1.14, punch: 0.2 } : { cool: "0.0, 0.008, 0.028", warm: "0.03, 0.014, -0.012", edge: "0.62, 0.5, 0.5", edgeK: 0.32, sat: 1.12, punch: 0.16 };
 const picture = Picture.can(r) ? new Picture(4, finish(grade)) : null;

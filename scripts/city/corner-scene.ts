@@ -10,7 +10,7 @@ import { at, chunk, col, cones, dots, People, roll, sky, softDot, TAU, type Keep
 import { Atlas, Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-kit";
 import { ground, sea, seaY, type Caster, type Slab } from "./corner-ground";
 import { cuts, walls } from "./corner-paint";
-import { FIGURES, type FigureLook } from "./people";
+import { FIGURES, type FigureLook, type FigurePose } from "./people";
 import { CityFigures, type Spot } from "./figures";
 
 export const SUN: V3 = [0.5, 0.27, -0.83];
@@ -27,7 +27,7 @@ export interface Corner {
   counts: { people: number; wallsUsed: number; cutsUsed: number };
 }
 
-export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: boolean }): Corner {
+export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: boolean; upright?: boolean }): Corner {
   const { night, keep } = o;
   const group = new THREE.Group();
   const u = { n: { value: night ? 1 : 0 }, t: { value: 0 } };
@@ -437,19 +437,20 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
 
   // ── the people ───────────────────────────────────────────────────────────
   const R = Math.PI / 2;
-  const seen: [FigureLook["id"], number, number, number, number][] = [
-    ["grandpa", -19.5, -112, Math.PI, 0.5],
-    ["skater", 24.6, -30, R, 0.5],
-    ["twin-a", 20.4, -96, 2.4, 0.5],
-    ["twin-b", 22.7, -96.4, -2.4, 0.5],
-    ["runner", 24.8, -19, R, 0.5],
+  // Half of them are on their way somewhere, caught in a step.
+  const seen: [FigureLook["id"], number, number, number, number, FigurePose?][] = [
+    ["grandpa", -19.5, -112, 0.05, 0.5, "walk"],
+    ["skater", 20, -34, 0.12, 0.5, "walk"],
+    ["twin-a", 6, -70, -R, 0, "walk"],
+    ["twin-b", 8.6, -70.8, -R, 0, "walk"],
+    ["runner", 18.5, -60, Math.PI, 0.5, "walk"],
     ["student", -13.6, -22, -R, 0.5],
-    ["fisher", 9, -211.5, Math.PI, 0.5],
+    ["fisher", 9, -206, R, 0.5, "walk"],
     ["hooper", 23.4, -40, R, 0.5],
-    ["painter", -19.5, -30, -R, 0.5],
+    ["painter", -19.5, -36, Math.PI - 0.1, 0.5, "carry"],
     ["busker", -15, -60.7, 0.2, 0.5],
-    ["teen", -17.7, -121.6, 2.2, 0.5],
-    ["shopkeeper", -22.4, -104, R, 0.5],
+    ["teen", -15.2, -52, 0.1, 0.5, "walk"],
+    ["shopkeeper", -21, -24, Math.PI, 0.5, "carry"],
   ];
   const cast: (Person & { lamp: number })[] = [];
   const nearest = (x: number, z: number) => lamps.reduce((best, l, i) => (Math.hypot(l.at[0] - x, l.at[2] - z) < Math.hypot(lamps[best]!.at[0] - x, lamps[best]!.at[2] - z) ? i : best), 0);
@@ -458,10 +459,10 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
     if (pose !== 1) casters.push({ pole: [x, z], h: 5.6 * size, r: 0.75 });
   };
   const spots: Spot[] = [];
-  for (const [id, x, z, turn, y] of seen) {
+  for (const [id, x, z, turn, y, pose] of seen) {
     const f = FIGURES.find((q) => q.id === id)!;
-    spots.push({ look: f, x, y, z, turn });
-    if (!f.pose.startsWith("sit")) casters.push({ pole: [x, z], h: 5.6 * f.size, r: 0.75 });
+    spots.push({ look: f, x, y, z, turn, ...(pose ? { pose } : {}) });
+    if (pose || !f.pose.startsWith("sit")) casters.push({ pole: [x, z], h: 5.6 * f.size, r: 0.75 });
   }
   // More of the street: a friend who talks with his hands, somebody out with the dog, people on the far corner.
   stand(24.7, 0.5, -52, R, "#f3e6cc", "#3c4466", 2, 1.02);
@@ -598,11 +599,12 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
       players.tick(t, 0.78, 0);
     },
     spots: {
-      you: [-2.6, 0, 17, Math.PI - 0.5],
+      // (Held upright the phone sees a narrower street: you and Junie stand nearer its middle.)
+      you: o.upright ? [3, 0, 19, Math.PI + 0.2] : [-2.6, 0, 17, Math.PI - 0.5],
       "city-lou": [16.4, 0.5, 2, -R],
       "city-dee": [13.2, 0.5, 2, R],
       "city-amos": [28.2, 0.5, -41.5, R],
-      "city-junie": [-7.4, 0, 11.5, 0.72],
+      "city-junie": o.upright ? [-1.6, 0, 13, 0.6] : [-7.4, 0, 11.5, 0.72],
       "city-dad": [-6.5, 0, -36, 0.9],
       "city-renata": [-18.4, 0.5, -4.6, R],
       "city-moe": [-15.6, 0.5, -4.4, -R],
