@@ -12,7 +12,7 @@ export interface Beat {
   title: string;
   line: string;
 }
-const [INK, CREAM, WHITE, PLUM, PINE, SUN, CORAL, DENIM, ASH, COAL] = ["#20242c", "#f3e6cc", "#f4f4f0", "#4b2142", "#1f5a4c", "#f0b84a", "#e8735a", "#4a6f9e", "#8b919c", "#3a3f49"];
+const [INK, CREAM, WHITE, PLUM, BRICK, SUN, CORAL, DENIM, ASH, COAL] = ["#20242c", "#f3e6cc", "#f4f4f0", "#4b2142", "#7d332c", "#f0b84a", "#e8735a", "#4a6f9e", "#8b919c", "#3a3f49"];
 
 /** Narrow and hard: everything on this face has been worked for. Rows that take an hour, a cut brow, tired eyes, a mouth that gives nothing away. */
 const bell: Hero = {
@@ -29,9 +29,9 @@ const with_ = (h: Hero, face: Record<string, number>): Hero => ({ ...h, face: { 
 const HOODIE = wear(["hoodie", ASH, COAL], ["joggers", INK, ASH], ["runner", "#d9d6cc", PLUM, WHITE], ["none", ASH, COAL]);
 const SUNDAY = wear(["tee", ASH, COAL], ["shorts", INK, ASH], ["runner", "#d9d6cc", PLUM, WHITE], ["none", ASH, COAL], { socks: "high", sockC: WHITE, wrist: "right", wristC: PLUM });
 const LOUD = wear(["tee", SUN, CORAL], ["jeans", DENIM, SUN], ["hightop", CORAL, WHITE, WHITE], ["none", SUN, CORAL], { front: "smile", printC: CORAL });
-const CLEATS = wear(["tee", SUN, CORAL], ["jeans", DENIM, SUN], ["runner", WHITE, PINE, WHITE], ["none", SUN, CORAL]);
+const CLEATS = wear(["tee", SUN, CORAL], ["jeans", DENIM, SUN], ["runner", WHITE, BRICK, WHITE], ["none", SUN, CORAL]);
 const BB = { body: PLUM, edge: CREAM, num: "4" };
-const FB = { body: PINE, edge: CREAM, num: "11", pants: CREAM };
+const FB = { body: BRICK, edge: "#a9d6ea", num: "27", pants: CREAM };
 
 const b = (id: string, hero: Hero, more: Partial<FullPerson>): FullPerson => ({
   id: `two-bell-${id}`, name: "Marcus Bell", age: 17, doing: "Counts his shots", story: "The rival", size: 0.95,
