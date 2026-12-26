@@ -111,6 +111,11 @@ export interface PhoneState {
   met: boolean[];
   /** Nothing is arriving from the host, or this phone is about to take over. */
   waiting: boolean;
+  /**
+   * The game has only just begun on the host's phone (its page may still be putting the court up): this phone gives it
+   * longer before it takes over, so a pause now is not yet "no word from his phone".
+   */
+  early: boolean;
   over: boolean;
   score: [number, number];
   /** The score went backwards without the host changing: nothing should count. */
@@ -310,6 +315,10 @@ export class ParkPhone {
       waiting:
         !this.isOver &&
         (this.claimAt !== null || (this.role === "guest" && this.now - this.heardHost > 700)),
+      early:
+        this.role === "guest" &&
+        this.leftAt === null &&
+        (this.firstPicture < 0 || this.heardHost - this.firstPicture < PARK_NET.earlyFor),
       over: this.isOver,
       score: [this.score[0], this.score[1]],
       disputed: this.disputed,

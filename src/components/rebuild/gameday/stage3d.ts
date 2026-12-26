@@ -2440,6 +2440,18 @@ export class Stage {
   private closet = new Map<string, Rig>();
   private keys = new Map<string, string>();
   /** Men still to be made, a few a picture. */
+  /**
+   * A screen with a loop of its own (borrowStage sets it): hold the first picture until the players' paints are built off
+   * the frame. Left off, every frame() draws, as a tool that draws one picture and reads it back needs.
+   */
+  ahead = false;
+  /** The men's paints built off the frame so far: each with the version (its key) it was built as. */
+  private painted = new WeakMap<THREE.Material, string>();
+  /** A build is going on; and the first one is through (no picture is drawn before that). */
+  private painting = false;
+  private ready = false;
+  private readonly late: THREE.Object3D[] = [];
+  private readonly fresh: [THREE.Material, string][] = [];
   private toMake: Ent[] = [];
   private keyOf(e: Ent, m: TeamMats): string {
     return [e.id, e.role, e.p.n, e.p.j, e.p.wt, e.p.ht, JSON.stringify(m.paint), JSON.stringify(this.gear[e.id] ?? 0), JSON.stringify(this.looks[e.id] ?? 0)].join("|");
@@ -4041,6 +4053,50 @@ export class Stage {
   /** Where the last screen that used this stadium left its clock: a new screen starts at nought, but the lights and the big
    *  board go by one time, or a celebration would hang there until the new clock caught up. */
   private skew = 0;
+  /**
+   * Builds off the frame whatever paint the men have that isn't built yet: a man's own, his clothes' or his gear's, a
+   * version that only arrives later (career gear comes a moment after him). Returns what to leave out of this picture,
+   * or null to leave the picture as it is: before the first picture, and while nobody is running a play, the picture
+   * simply waits for the build; in the middle of a play the game goes on and the piece joins it when it is built. A
+   * paint counts as new when its material is new or its key (customProgramCacheKey) has changed.
+   */
+  private aheadOf(sim: PlaySim): THREE.Object3D[] | null {
+    const late = this.late;
+    late.length = 0;
+    const fresh = this.fresh;
+    fresh.length = 0;
+    this.rigGroup.traverseVisible((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      if (!m) return;
+      let miss = false;
+      for (const x of Array.isArray(m) ? m : [m]) {
+        const key = Object.hasOwn(x, "customProgramCacheKey") ? x.customProgramCacheKey() : "";
+        if (this.painted.get(x) === key) continue;
+        miss = true;
+        fresh.push([x, key]);
+      }
+      if (miss) late.push(o);
+    });
+    // (The first one waits until every man is made, so that it is one build and not three.)
+    if (!this.painting && (fresh.length || !this.ready) && (this.ready || !this.toMake.length)) {
+      this.painting = true;
+      const these = fresh.slice();
+      const done = () => {
+        for (const [x, key] of these) this.painted.set(x, key);
+        this.painting = false;
+        this.ready = true;
+      };
+      // (For the picture it is drawn into first: built for the screen it would be built again. Never for ever.)
+      this.renderer.setRenderTarget(this.look.first);
+      const built = this.renderer.compileAsync(this.scene, this.camera);
+      this.renderer.setRenderTarget(null);
+      void Promise.race([built, new Promise((ok) => setTimeout(ok, 20000))]).then(done, done);
+    }
+    if (!this.ready) return null;
+    const running = sim.phase !== "pre" && sim.phase !== "motion" && !sim.result;
+    return late.length && !running ? null : late;
+  }
+
   frame(sim: PlaySim, kit: Kit, o: Overlay, dt: number) {
     if (this.skew) o = { ...o, clock: o.clock + this.skew };
     this.toGo = o.toGo;
@@ -4584,12 +4640,21 @@ export class Stage {
     this.arena?.shine({ sun: this.sun, hemi: this.hemi, rim: this.rimLight }, this.scene, this.flash, this.flashColor);
 
     // Close-ups only (the shot after a score, or a camera right on top of a man): the lens settles on him.
-    const tight = (c.lookUp > 1 && c.height < 3.4) || c.back < 6.5;
+    // Never while somebody plays: from the line-up to the whistle everything is sharp, however close the camera stands (a man he has
+    // to read may be the one farther away). Only once the play is over.
+    const tight = !!sim.result && ((c.lookUp > 1 && c.height < 3.4) || c.back < 6.5);
     this.near = ease(this.near, tight ? 1 : 0, dt * 3);
     const man = b.held ? this.rigs.get(b.held)?.root.position : undefined;
     const focus = { at: _b1.copy(man ?? this.ball.position).setY(1.8).sub(this.camera.position).dot(this.camera.getWorldDirection(_b2)), k: this.near };
+    // The arcade players' paint takes a phone seconds to build, and built by the picture that first shows it the whole
+    // page stood still. So it is built off the frame, and what isn't built yet is not drawn: see aheadOf().
+    const late = this.ahead && arcadeFootball() ? this.aheadOf(sim) : this.late;
+    if (!late) return;
+    for (const o of late) o.visible = false;
     if (this.tier.shadow && this.drawn++ % this.tier.every === 0) this.renderer.shadowMap.needsUpdate = true;
     this.look.render(this.scene, this.camera, focus, 1.2, (this.arena?.glow ?? 1) * (0.6 + this.flash * 0.5 + this.hype * 0.15), o.clock);
+    for (const o of late) o.visible = true;
+    late.length = 0;
   }
 
   /** Career: what the man he is playing needs to see on the grass. His route, his block, the quarterback's eyes, the end he reads. */
@@ -4730,6 +4795,7 @@ export function borrowStage(at: HTMLCanvasElement): Lent {
   at.style.display = "none";
   at.parentNode?.insertBefore(canvas, at);
   const stage = p?.stage ?? new Stage(canvas);
+  stage.ahead = true;
   if (p) stage.rest();
   let over = false;
   return {
