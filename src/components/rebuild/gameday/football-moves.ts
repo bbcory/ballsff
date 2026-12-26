@@ -111,7 +111,7 @@ const AHEAD = new Set(["tkBack1", "tkBack2", "tkBack3", "sack1", "tkTrip", "tkSi
 export function tackleMove(h: Hit, m: Man, when: number, last: string | undefined, set: string | undefined): string {
   const a = Math.abs(h.from);
   // (A passer looks upfield and meets nearly everybody in front of him: at him the side begins sooner, or he is only ever sacked one way.)
-  const where = a < (h.sack ? 0.6 : 0.85) ? "front" : a > 2.25 ? "back" : "side";
+  const where = a < (h.sack && arcadeFootball() ? 0.6 : 0.85) ? "front" : a > 2.25 ? "back" : "side";
   if (set !== undefined) {
     // His own way of tackling, from wherever he got there.
     const by: Record<string, Record<string, string[]>> = {
