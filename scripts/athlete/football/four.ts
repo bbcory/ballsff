@@ -9,6 +9,8 @@ import { type PackId, want } from "@/components/rebuild/athlete/packs";
 import { PACKS } from "@/components/rebuild/athlete/packs/index";
 import { AirCam } from "@/components/rebuild/gameday/air-shot";
 import { makeRng } from "@/lib/games/rng";
+import { fightsOf } from "@/components/rebuild/gameday/air-pair";
+import { FIGHTS } from "@/components/rebuild/gameday/two-up";
 import { AirPractice, FOUR } from "@/lib/rebuild/play/air-practice";
 import { autoDepth, lineupFrom } from "@/lib/rebuild/depth";
 import { PASS_PLAYS } from "@/lib/rebuild/play/design";
@@ -29,7 +31,9 @@ const said: Any[] = [], use = Object.keys(BALLS).filter((k) => !q.get("only") ||
 /** One ball, the computer's thumb. The same seed is the same ball. */
 async function ball(name: string, seed: number, see?: (s: Any, i: number, before: () => void) => Promise<void> | void) {
   const [kind, mode] = BALLS[name]!, s = new AirPractice({ off: L(6), def: L(20), play: PASS_PLAYS[0]!, los: 25, rng: makeRng(500 + Object.keys(BALLS).indexOf(name) + (seed - 1) * 10) } as Any, mode, kind, N("side", 1) as 1, 0.5) as Any; s.snap();
-  let c: Any = null, went = false; const all: string[] = [];
+  let c: Any = null, went = false, moss = false, told = false; const all: string[] = [];
+  // (&fight=twOne : that one of the fights for one ball, as if all the others had just been.)
+  if (q.get("fight")) fightsOf(s.free).last = Object.values(FIGHTS).flatMap((k) => Object.values(k).flat()).map((x: Any) => x.join()).filter((x: string) => !x.startsWith(q.get("fight")!));
   for (let i = 0; i < 520 && !(s.endAt > 0 && s.t > s.endAt + 1.9); i++) {
     // (A right thumb, the same as scripts/air/four.ts.)
     const b = s.free.ball, m = s.wr;
@@ -38,7 +42,12 @@ async function ball(name: string, seed: number, see?: (s: Any, i: number, before
       if (!m.leap) s.run(d < 0.12 ? 0 : (dx / d) * k, d < 0.12 ? 0 : (dy / d) * k);
       if (s.kind !== "shoulder" && left <= 0.27 && !went) (went = true), s.press(s.kind === "wide" ? "dive" : "jump");
     } else if (!s.end) s.thumb(0, 1); else s.wr.stick = [0, s.wr.vy < 0 ? -0.8 : 0.8];
-    s.step(g); const ev = s.events.splice(0) as string[]; clock += g; all.push(...ev.filter((e: string) => /^air:(hands|land|bump|up)/.test(e)).map((e: string) => e.slice(4).replace(s.wr.id, "me").replace(s.cb?.id ?? "-", "him")));
+    s.step(g); const ev = s.events.splice(0) as string[];
+    // (&moss=1: as if the rules laid the beaten corner down, 1.5 seconds. &then=tackle or td: 0.7 seconds after the catch that word is said.)
+    const cb = s.cb, won = s.wr.contact?.ends === "caught" || s.free.held === s.wr.id;
+    if (q.get("moss") && cb?.contact && won) { cb.contact.after = "down"; if (cb.leap) moss = true; else if (moss) (moss = false), (cb.down = 1.5); }
+    if (q.get("then") && s.end && !told && s.t > s.endAt + 0.35) { const m = s.wr, back = q.get("from") !== "side"; told = true; if (q.get("then") === "tackle") { Object.assign(cb, back ? { x: m.x + 0.2, y: m.y - 1.2 * s.way } : { x: m.x - 1.2, y: m.y + 0.2 }); ev.push(`air:tackle:${m.id}:${cb.id}`); } else ev.push(`air:td:${m.id}`); }
+    if (told) for (const m of [s.wr, ...(q.get("then") === "tackle" ? [cb] : [])]) Object.assign(m, { vx: 0, vy: 0, stick: [0, 0] }); clock += g; all.push(...ev.filter((e: string) => /^air:(hands|land|bump|up)/.test(e)).map((e: string) => e.slice(4).replace(s.wr.id, "me").replace(s.cb?.id ?? "-", "him")));
     if (s.wr.contact) c = s.wr.contact;
     if (see) await see(s, i, () => st.events(s, ev));
   }
@@ -51,7 +60,7 @@ for (const name of use) {
   for (const [ci, cam] of (["game", "side"] as const).entries()) {
     st.airMen.clear(); const cams = new AirCam(); let n = 0, sn = 0, snap = 0, where = "", palm = [9, 9], bs = 0; const shown: string[] = [], was: (THREE.Vector3 | null)[] = BONES.map(() => null), v = new THREE.Vector3(); let bw: THREE.Vector3 | null = null;
     const then = await ball(name, seed, async (s, i, words) => {
-      const m = s.wr, w = s.free, film = w.t >= T0 - N("before", 1.2) && w.t <= T0 + N("after", 1.6), take = film && i % 2 === 0, cell = Math.floor((w.t - (T0 - 0.45)) / 0.12);
+      const m = s.wr, w = s.free, film = w.t >= T0 - N("before", 1.2) && w.t <= T0 + N("after", 1.6), take = film && i % 2 === 0, cell = Math.floor((w.t - (T0 - N("lead", 0.45))) / N("every", 0.12));
       words(); eye.render = take ? draw : () => undefined;
       if (cam === "game") st.aim(cams.shot(s, g, i === 0), g, i === 0);
       else st.aim({ fx: m.x, fy: m.y, back: N("back", 7.5), height: 1.9, ahead: 0, flip: false, lift: 0, speed: 99, orbit: (m.x > 26 ? 1 : -1) * N("orbit", Math.PI / 2), lookUp: 1.9 }, g, true);

@@ -247,3 +247,11 @@ press (`frameAt`), never at more than twice its speed: pressed later than 0.13 s
 - **The ball decided** (`man.yields`): the corner is off the man at once, `twLetGo` or `twMissed` by turns, from the waist up while the game takes him aside. They are apart about
   0.3 to 0.4 seconds after they land.
 - Measured on 400 balls (Dec 26, with the ten dives in): the corner's leaps 86 without this part, 39 with it, none of them in these moves; picture and result disagree 13 and 10 times.
+
+## Feel first: mossed, and after the catch (BB Players/FEEL.md)
+- **Mossed** (`pk_moss.py`, pack nfl-moss): when the loser of a fight goes down for it (`contact.after` "down", the other one has it) he gets `mossBack` or `mossSit` by turns instead of his
+  half of the pair: over backwards in the air, on his back at frame 17. He lies there as long as the rules say (`man.down`), and gets up in the last 0.45 seconds of it.
+- **Brought down** (`run-after.ts`): the word `air:tackle:<runner>:<tackler>`. From behind `tkTrip` or `tkBack1`, from the side `tkSide3` or `tkTrip`, a little faster than in the big game. Both are
+  on one spot of the grass from then on: the rules have to stop them both.
+- **In the end zone**: the word `air:td:<who>`. Five short ones, everybody keeps his own, 1.3 seconds.
+- To see them without the rules: `four.html?arcade=1&only=over&moss=1`, `&then=tackle`, `&then=td`.
