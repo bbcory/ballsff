@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-// The backs of 16 real downs, moved as stage3d.ts moves them (which way they face, how fast they turn), and how fast their planted feet slide; no browser.
+// The backs of 16 real downs, turning to run by speed alone (stage3d.ts did that until Stage.backs() went by the man and the ball), and how fast their planted feet slide; no browser.
 // bun scripts/athlete/football/slide-real.ts ; SHOW=1 prints two of the turns frame by frame.
 import { readFileSync } from "node:fs";
 import * as THREE from "three";

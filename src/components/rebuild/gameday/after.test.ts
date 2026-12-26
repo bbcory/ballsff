@@ -51,6 +51,27 @@ describe("life after the whistle", () => {
       for (const a of on) for (const b of on) if (a.m.id < b.m.id && a.w === b.w) expect(Math.hypot(a.m.x - b.m.x, a.m.y - b.m.y)).toBeGreaterThanOrEqual(8);
     }
   });
+  it("sends one of his own to each man on the grass, and says whom he is going to", () => {
+    for (let n = 0; n < 60; n++) {
+      const all = men(["o1", "d4"]);
+      const p = plans(all, { ...ENDS["stop"]!, n }, home);
+      const going = all.filter((m) => p.get(m.id)![0]!.help);
+      expect(new Set(going.map((m) => p.get(m.id)![0]!.help)).size).toBe(going.length);
+      for (const m of going) {
+        const him = all.find((x) => x.id === p.get(m.id)![0]!.help)!;
+        expect([him.down, m.down, him.side]).toEqual([true, false, m.side]);
+      }
+      expect(going.length).toBeGreaterThan(0);
+    }
+  });
+  it("lets only a beaten man hang his head", () => {
+    for (let n = 0; n < 60; n++)
+      for (const e of [ENDS["gain"]!, ENDS["stop"]!, ENDS["pick"]!]) {
+        const all = men();
+        const p = plans(all, { ...e, n }, home);
+        for (const m of all) if (p.get(m.id)!.some((l) => l.way === "afHang")) expect(toneOf(m.side, e)).toBe("sad");
+      }
+  });
   it("lets nobody walk through anybody", () => {
     // Two men straight at each other, and one past a man on the ground.
     const go = (b: { down: boolean; vx: number }) => {

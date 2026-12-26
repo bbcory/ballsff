@@ -1,84 +1,131 @@
-/** What hangs in the closet: every tab, every thing in it as a change to an outfit, and which colors it has. No screen in here. */
-import type { Outfit } from "@/components/park/clothes/wear";
+/**
+ * What hangs in the closet, by kind: every thing as a change to an outfit, and which colors it has. No screen in here. A kind shows all it has
+ * at once, so a thing is two taps away: its kind, and itself.
+ */
+import { SHOE_WAYS } from "./closet-colors";
+import { PRINT_COLORS, PRINT_THINGS } from "./closet-prints";
 import type { Part } from "./squad-stage-view";
+import { apart } from "@/components/park/clothes/mine";
+import { closed, type Outfit } from "@/components/park/clothes/wear";
 
 export interface Item {
   label: string;
   /** What changes when you put it on. */
   put: Partial<Outfit>;
+  when?: (o: Outfit) => boolean;
 }
-export interface Shelf {
-  title?: string;
+export type ColorField = "topA" | "topB" | "lowA" | "lowB" | "hatA" | "hatB" | "shoe" | "shoeB" | "sole" | "bandC" | "glassC" | "wristC" | "sleeveC" | "bagC";
+export interface Things {
+  /** What these are, for somebody who can't see them. */
+  what: string;
   items: readonly Item[];
-  /** Only with some clothes: a number needs a T-shirt, a headband no hat. */
-  when?: (o: Outfit) => boolean;
-}
-export interface Tint {
-  label: string;
-  of: "topA" | "topB" | "lowA" | "lowB" | "hatA" | "hatB" | "shoe" | "shoeB" | "sole" | "bandC" | "glassC" | "wristC" | "sockC" | "sleeveC";
-  when?: (o: Outfit) => boolean;
-}
-export interface Tab {
-  id: string;
-  label: string;
-  /** Where the camera goes. */
+  /** How many in a row. More than that (`swipe`) go on sideways, half of the next one showing. */
+  row: number;
+  swipe?: boolean;
+  /** Something to turn on or off that belongs to them, set apart in front: his number. */
+  toggle?: Item & { off: Partial<Outfit> };
+  /** Told by their pictures alone. */
+  quiet?: boolean;
+  /** Where their pictures are taken from. */
   part: Part;
-  shelves: readonly Shelf[];
-  tints: readonly Tint[];
+  when?: (o: Outfit) => boolean;
 }
-const bare = (o: Outfit) => o.hat === "none";
+export interface Colors {
+  label: string;
+  of: ColorField;
+  when?: (o: Outfit) => boolean;
+}
+export type KindId = "fits" | "tops" | "pants" | "shoes" | "hats" | "prints" | "face" | "chains" | "arms" | "bags";
+export interface Kind {
+  id: KindId;
+  label: string;
+  /** Where the camera goes, and how far he turns (0.3 is how he always stands, 3 his back). */
+  part: Part;
+  turn?: number;
+  things: readonly Things[];
+  colors: readonly Colors[];
+}
 /** Bare arms. */
-const arms = (o: Outfit) => o.top === "tee" || o.top === "tank" || o.top === "vest";
-const shirt = (o: Outfit) => o.top !== "hoodie";
-export const TABS: readonly Tab[] = [
+const arms = (o: Outfit) => o.top === "tee" || o.top === "polo" || o.top === "tank" || o.top === "vest";
+/** Takes a pattern: a jacket and a vest are cut from their two colors. */
+const soft = (o: Outfit) => o.top !== "jacket" && !closed(o.top);
+const hatted = (o: Outfit) => o.hat !== "none";
+const banded = (o: Outfit) => !hatted(o) && (o.band ?? "none") !== "none";
+const sides = (of: "wrist" | "sleeve"): Item[] => (["none", "left", "right", "both"] as const).map((v) => ({ label: `${v === "none" ? "No" : v === "both" ? "Both" : v === "left" ? "Left" : "Right"} ${of === "wrist" ? "band" : "sleeve"}${v === "both" ? "s" : ""}`, put: { [of]: v } }));
+export const KINDS: readonly Kind[] = [
+  { id: "fits", label: "Fits", part: "full", things: [], colors: [] },
   {
     id: "tops", label: "Tops", part: "top",
-    shelves: [
-      { items: [{ label: "T-shirt", put: { top: "tee" } }, { label: "Tank top", put: { top: "tank" } }, { label: "Hoodie", put: { top: "hoodie" } }, { label: "Jacket", put: { top: "jacket" } }, { label: "Vest", put: { top: "vest" } }] },
-      { title: "Pattern", when: (o) => o.top !== "jacket" && o.top !== "vest", items: [{ label: "Plain", put: { topP: "plain" } }, { label: "Two colors", put: { topP: "block" } }, { label: "Stripes", put: { topP: "stripes" } }, { label: "Slash", put: { topP: "slash" } }, { label: "Patches", put: { topP: "patches" } }] },
-      { title: "Number", when: shirt, items: [{ label: "Your number", put: { number: true } }, { label: "No number", put: { number: false } }] },
+    things: [
+      { what: "Tops", row: 5, part: "top", items: [{ label: "T-shirt", put: { top: "tee" } }, { label: "Long", put: { top: "ltee" } }, { label: "Tank", put: { top: "tank" } }, { label: "Polo", put: { top: "polo" } }, { label: "Hoodie", put: { top: "hoodie" } }, { label: "Open", put: { top: "zipped" } }, { label: "Jacket", put: { top: "jacket" } }, { label: "Puffer", put: { top: "puffer" } }, { label: "Vest", put: { top: "vest" } }] },
+      { what: "Pattern", row: 4, swipe: true, part: "chest", toggle: { label: "Number", put: { number: true }, off: { number: false }, when: (o) => o.top !== "hoodie" && o.top !== "zipped" }, items: ([["Plain", "plain"], ["Halves", "block"], ["Stripes", "stripes"], ["Slash", "slash"], ["Patches", "patches"]] as const).map(([label, topP]) => ({ label, put: { topP }, when: soft })) },
     ],
-    tints: [{ label: "Main", of: "topA" }, { label: "Second", of: "topB" }],
+    colors: [{ label: "Main", of: "topA" }, { label: "Trim", of: "topB" }],
   },
   {
     id: "pants", label: "Pants", part: "legs",
-    shelves: [{ items: [{ label: "Shorts", put: { low: "shorts" } }, { label: "Joggers", put: { low: "joggers" } }, { label: "Jeans", put: { low: "jeans" } }] }],
-    tints: [{ label: "Main", of: "lowA" }, { label: "Stripe", of: "lowB" }],
+    things: [{ what: "Pants", row: 3, part: "legs", items: [{ label: "Shorts", put: { low: "shorts" } }, { label: "Long", put: { low: "longs" } }, { label: "Joggers", put: { low: "joggers" } }, { label: "Jeans", put: { low: "jeans" } }, { label: "Track", put: { low: "track" } }, { label: "Cargo", put: { low: "cargo" } }] }],
+    colors: [{ label: "Main", of: "lowA" }, { label: "Trim", of: "lowB" }],
+  },
+  {
+    id: "shoes", label: "Shoes", part: "shoes", turn: 0.75,
+    things: [
+      { what: "Shoes", row: 6, part: "feet", items: [{ label: "Classic", put: { shoes: "plain" } }, { label: "Runner", put: { shoes: "runner" } }, { label: "Low", put: { shoes: "court" } }, { label: "High-top", put: { shoes: "hightop" } }, { label: "Boots", put: { shoes: "boots" } }, { label: "Slides", put: { shoes: "slides" } }] },
+      { what: "Colors that go together", row: 6, swipe: true, quiet: true, part: "feet", items: SHOE_WAYS.map(({ name, ...put }) => ({ label: name, put })) },
+      { what: "Socks", row: 4, part: "calves", when: (o) => o.low === "shorts", items: [{ label: "Short", put: { socks: "low" } }, { label: "White", put: { socks: "high", sockC: "#f4f4f2" } }, { label: "Black", put: { socks: "high", sockC: "#1b1e26" } }, { label: "Red", put: { socks: "high", sockC: "#c22f2f" } }] },
+    ],
+    colors: [{ label: "Main", of: "shoe" }, { label: "Trim", of: "shoeB" }],
   },
   {
     id: "hats", label: "Hats", part: "head",
-    shelves: [
-      { items: [{ label: "No hat", put: { hat: "none" } }, { label: "Cap", put: { hat: "cap" } }, { label: "Cap, backwards", put: { hat: "capback" } }, { label: "Beanie", put: { hat: "beanie" } }, { label: "Bucket hat", put: { hat: "bucket" } }] },
-      { title: "Headband", when: bare, items: [{ label: "None", put: { band: "none" } }, { label: "Wide", put: { band: "wide" } }, { label: "Thin", put: { band: "thin" } }, { label: "Tied", put: { band: "tie" } }] },
-    ],
-    tints: [{ label: "Main", of: "hatA", when: (o) => !bare(o) }, { label: "Second", of: "hatB", when: (o) => !bare(o) }, { label: "Headband", of: "bandC", when: (o) => bare(o) && (o.band ?? "none") !== "none" }],
+    things: [{
+      what: "Hats and headbands", row: 5, part: "head",
+      items: [
+        { label: "None", put: { hat: "none", band: "none" } }, { label: "Cap", put: { hat: "cap" } }, { label: "Backward", put: { hat: "capback" } }, { label: "Beanie", put: { hat: "beanie" } }, { label: "Bucket", put: { hat: "bucket" } },
+        { label: "Wrap", put: { hat: "wrap" } }, { label: "Phones", put: { hat: "phones" } }, { label: "Wide", put: { hat: "none", band: "wide" } }, { label: "Thin", put: { hat: "none", band: "thin" } }, { label: "Tied", put: { hat: "none", band: "tie" } },
+      ],
+    }],
+    colors: [{ label: "Main", of: "hatA", when: hatted }, { label: "Trim", of: "hatB", when: hatted }, { label: "Band", of: "bandC", when: banded }],
+  },
+  // (Drawings and patterns for all of it: only once there are some.)
+  ...(PRINT_THINGS.length ? [{ id: "prints", label: "Prints", part: "top", things: PRINT_THINGS, colors: PRINT_COLORS } as const] : []),
+  {
+    id: "face", label: "Face", part: "head",
+    things: [{ what: "Glasses", row: 5, part: "head", items: [{ label: "None", put: { glasses: "none" } }, { label: "Round", put: { glasses: "round" } }, { label: "Square", put: { glasses: "square" } }, { label: "Shades", put: { glasses: "shades" } }, { label: "Visor", put: { glasses: "visor" } }] }],
+    colors: [{ label: "Frame", of: "glassC", when: (o) => (o.glasses ?? "none") !== "none" }],
   },
   {
-    id: "shoes", label: "Shoes", part: "feet",
-    shelves: [{ items: [{ label: "Classic", put: { shoes: "plain" } }, { label: "Runner", put: { shoes: "runner" } }, { label: "High-top", put: { shoes: "hightop" } }] },
-      { title: "Socks", when: (o) => o.low === "shorts", items: [{ label: "Short", put: { socks: "low" } }, { label: "High", put: { socks: "high" } }] }],
-    tints: [{ label: "Main", of: "shoe" }, { label: "Second", of: "shoeB" }, { label: "Sole", of: "sole" }, { label: "Socks", of: "sockC", when: (o) => o.low === "shorts" && o.socks === "high" }],
+    id: "chains", label: "Chains", part: "top",
+    // (A vest and a puffer are closed up to his chin: a chain would be under it.)
+    things: [{ what: "Chains", row: 3, part: "chest", when: (o) => !closed(o.top), items: [{ label: "None", put: { chain: "none" } }, { label: "Gold", put: { chain: "gold" } }, { label: "Silver", put: { chain: "silver" } }] }],
+    colors: [],
   },
   {
-    id: "extras", label: "Extras", part: "head",
-    shelves: [
-      { title: "Glasses", items: [{ label: "None", put: { glasses: "none" } }, { label: "Round", put: { glasses: "round" } }, { label: "Square", put: { glasses: "square" } }, { label: "Shades", put: { glasses: "shades" } }, { label: "Visor", put: { glasses: "visor" } }] },
-      { title: "Chain", items: [{ label: "None", put: { chain: "none" } }, { label: "Gold", put: { chain: "gold" } }, { label: "Silver", put: { chain: "silver" } }] },
-      { title: "Arm sleeve", when: arms, items: [{ label: "None", put: { sleeve: "none" } }, { label: "Left", put: { sleeve: "left" } }, { label: "Right", put: { sleeve: "right" } }, { label: "Both", put: { sleeve: "both" } }] },
-      { title: "Wristbands", when: arms, items: [{ label: "None", put: { wrist: "none" } }, { label: "Left", put: { wrist: "left" } }, { label: "Right", put: { wrist: "right" } }, { label: "Both", put: { wrist: "both" } }] },
-    ],
-    tints: [{ label: "Glasses", of: "glassC", when: (o) => (o.glasses ?? "none") !== "none" }, { label: "Wristbands", of: "wristC", when: (o) => arms(o) && (o.wrist ?? "none") !== "none" }, { label: "Sleeve", of: "sleeveC", when: (o) => arms(o) && (o.sleeve ?? "none") !== "none" }],
+    id: "arms", label: "Arms", part: "arms",
+    things: [{ what: "Arm sleeves", row: 4, part: "arms", when: arms, items: sides("sleeve") }, { what: "Wristbands", row: 4, part: "arms", when: arms, items: sides("wrist") }],
+    colors: [{ label: "Sleeve", of: "sleeveC", when: (o) => arms(o) && (o.sleeve ?? "none") !== "none" }, { label: "Band", of: "wristC", when: (o) => arms(o) && (o.wrist ?? "none") !== "none" }],
+  },
+  {
+    id: "bags", label: "Bags", part: "top", turn: 2.7,
+    things: [{ what: "Bags", row: 3, part: "top", when: (o) => !closed(o.top), items: [{ label: "None", put: { bag: "none" } }, { label: "Shoulder", put: { bag: "yes" } }] }],
+    colors: [{ label: "Bag", of: "bagC", when: (o) => !closed(o.top) && o.bag === "yes" }],
   },
 ];
-/** Cloth, not app theme. */
-export const SWATCHES: readonly { hex: string; name: string }[] = [
-  { hex: "#f4f4f2", name: "White" }, { hex: "#e0d3b8", name: "Sand" }, { hex: "#8b92a3", name: "Grey" }, { hex: "#1b1e26", name: "Black" },
-  { hex: "#1d4ed8", name: "Blue" }, { hex: "#7fc4e8", name: "Sky" }, { hex: "#1f2a5c", name: "Navy" }, { hex: "#2f8f5b", name: "Green" }, { hex: "#4b5b3a", name: "Olive" },
-  { hex: "#f0b429", name: "Yellow" }, { hex: "#e8702a", name: "Orange" }, { hex: "#c22f2f", name: "Red" }, { hex: "#e06a9c", name: "Pink" }, { hex: "#6d4bb8", name: "Purple" }, { hex: "#6b4630", name: "Brown" },
-];
+/** Why a kind has nothing to pick right now. */
+export const WHY_EMPTY: Partial<Record<KindId, string>> = { chains: "Not with a zip up to his chin", arms: "Only with bare arms", bags: "Not with a zip up to his chin" };
 /** What an outfit has when it doesn't say. */
-const PLAIN: Partial<Outfit> = { shoes: "plain", band: "none", glasses: "none", chain: "none", wrist: "none", socks: "low", sleeve: "none", number: false };
-export const wearing = (o: Outfit, i: Item): boolean => Object.entries(i.put).every(([k, v]) => (o[k as keyof Outfit] ?? PLAIN[k as keyof Outfit]) === v);
-export const tintOf = (o: Outfit, t: Tint): string => o[t.of] ?? (t.of === "bandC" || t.of === "wristC" || t.of === "sleeveC" ? o.topB : t.of === "sockC" ? "#f4f4f2" : "#15171c");
-/** Where a picture of a thing is taken from: a chain hangs on his chest, wristbands and glasses are not in the same place. */
-export const shotPart = (tab: Tab, s: Shelf): Part => (s.title === "Chain" ? "top" : s.title === "Wristbands" || s.title === "Arm sleeve" ? "full" : s.title === "Socks" ? "legs" : tab.part);
+const PLAIN: Partial<Outfit> = { shoes: "plain", band: "none", glasses: "none", chain: "none", wrist: "none", socks: "low", sockC: "#f4f4f2", sleeve: "none", bag: "none", number: false };
+export const wearing = (o: Outfit, i: Item): boolean =>
+  Object.entries(i.put).every(([k, v]) => {
+    const has = o[k as keyof Outfit] ?? PLAIN[k as keyof Outfit];
+    return typeof has === "string" && typeof v === "string" ? has.toLowerCase() === v.toLowerCase() : has === v;
+  });
+/** Two colors worn against each other: a pattern, a number or a stripe in the same color as the cloth is gone. */
+const PAIRS: readonly (readonly [ColorField, ColorField])[] = [["topA", "topB"], ["lowA", "lowB"], ["hatA", "hatB"], ["shoe", "shoeB"]];
+/** A color picked. When it is what the other half has already, the other half takes the old one: the two change places. */
+export function dye(o: Outfit, of: ColorField, hex: string): Partial<Outfit> {
+  const pair = PAIRS.find((p) => p.includes(of));
+  const other = pair && (pair[0] === of ? pair[1] : pair[0]);
+  return { [of]: hex, ...(other && apart(tintOf(o, other), hex) < 24 ? { [other]: tintOf(o, of) } : {}) };
+}
+export const tintOf = (o: Outfit, of: ColorField): string => o[of] ?? (of === "bandC" || of === "wristC" || of === "sleeveC" ? o.topB : of === "bagC" ? "#1b1e26" : "#15171c");

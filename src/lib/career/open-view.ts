@@ -4,8 +4,9 @@
  */
 import type { AnimSet, BadgeDef, Build, BuilderTable, CareerPos, EngineKit, Ratings } from "./contract";
 import { RARITIES } from "./contract";
+import { RATED } from "@/lib/rebuild/play/rated";
 import { canHave } from "./math";
-import { BOTTOM, forIdle, isIdle, onePoint, openMax, openSet, pointsLeft, tapUp } from "./open";
+import { BOTTOM, counts, forIdle, isIdle, onePoint, openMax, openSet, pointsLeft, tapUp } from "./open";
 
 /** What each rating does in a game, in a few plain words. */
 const DOES: Record<string, string> = {
@@ -15,7 +16,7 @@ const DOES: Record<string, string> = {
   idf: "Shots near him at the rim miss more", pdf: "Stays in front of his man", stl: "Takes the ball, and gets into passes", blk: "Blocks more shots", orb: "Gets his own team's misses", drb: "Gets their misses",
   // football
   tup: "Stays on target with a rusher in his face", ths: "Short throws land where he aims", thm: "Middle throws land where he aims", thd: "Deep throws land where he aims", thp: "Throws further and faster", tor: "Stays on target on the run", awr: "Reads the play sooner",
-  vis: "Sees the hole sooner", elu: "Jukes leave more tacklers behind", pow: "Runs through more tacklers", bsc: "Fumbles less", cth: "Catches more when he's open", rte: "Gets more open when he cuts", rel: "Gets off the line past his man", cit: "Catches more with a man on him", yac: "Keeps his speed after the catch",
+  vis: "Sees the hole sooner", elu: "Jukes leave more tacklers behind", pow: "Runs through more tacklers", bsc: "Fumbles less", cth: "Catches more when he's open", rte: "Gets more open when he cuts", rel: "Gets off the line past his man", cit: "Catches more with a man on him", yac: "Harder to bring down after the catch",
   pbk: "Holds pass blocks longer", rbk: "Holds run blocks longer", pur: "Takes better angles to the ball", prf: "Gets around his blocker sooner", prp: "Pushes through his blocker sooner", rsh: "Gets off run blocks sooner", tak: "Misses fewer tackles", zon: "Gets to throws in his area sooner", man: "Stays closer to his man", bsk: "Turns more chances into interceptions", bli: "Reaches the quarterback more when he's sent", prs: "Holds his man up at the line",
 };
 /** The body's own, said per sport. */
@@ -23,7 +24,14 @@ const LEGS: Record<"nba" | "nfl", Record<string, string>> = {
   nba: { spd: "Runs faster", acc: "Gets to full speed sooner", vrt: "Jumps higher", str: "Wins it when bodies meet", sta: "Stays fresh longer" },
   nfl: { spd: "Runs faster", acc: "Gets to full speed sooner", agi: "Changes direction quicker", str: "Harder to move, harder to bring down" },
 };
-export const doesWhat = (t: BuilderTable, k: string): string => (("hnd" in t.attrName ? LEGS.nba : LEGS.nfl)[k] ?? DOES[k] ?? t.attrNote[k] ?? "");
+/** Only with Football gameplay's own rules for him (rated.ts): without them his awareness has no job when he plays with or for the ball. The line follows the switch. */
+const WAITS = (t: BuilderTable, k: string) => k === "awr" && ["RB", "WR", "TE"].includes(t.pos) && !RATED.has(t.pos);
+/** The same for this man: a rating that waits for another one says so. */
+export const doesFor = (t: BuilderTable, b: Pick<Build, "ceil">, k: string): string => {
+  const o = t.open.only?.[k];
+  return o && !counts(t, b.ceil, k) ? `${doesWhat(t, k)}. Counts from ${o.at} ${(t.attrName[o.k] ?? o.k).toLowerCase()}` : doesWhat(t, k);
+};
+export const doesWhat = (t: BuilderTable, k: string): string => (WAITS(t, k) ? "Nothing you'd notice in a game yet" : ("hnd" in t.attrName ? LEGS.nba : LEGS.nfl)[k] ?? DOES[k] ?? t.attrNote[k] ?? "");
 
 export interface Mark {
   at: number;

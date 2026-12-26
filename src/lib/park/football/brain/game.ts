@@ -47,7 +47,7 @@ export function playBrain(teamId: string, kind: Kind, n: number, rules: FootRule
     const play = theirs ? brain.call(g) : callPlay(g, calls, undefined, good ? 1.5 : 0, mem.o);
     const look = theirs ? callLook(g, calls, undefined, good ? 1.5 : 0, mem.d) : brain.cover(g);
     if (look === "blitz") g.blitzed = true;
-    const down = new ParkDown({ off: lineups[g.poss], def: lineups[theirs ? 0 : 1], play, look, men: rules.men, count: rules.count, los: g.yl, rng: makeRng(mixSeed(seed, `d${g.snaps}`)), heat: { o: g.heat[g.poss], d: g.heat[theirs ? 0 : 1] }, sits: sitsOn(g) });
+    const down = new ParkDown({ off: lineups[g.poss], def: lineups[theirs ? 0 : 1], play, look, men: rules.men, count: rules.count, los: g.yl, rng: makeRng(mixSeed(seed, `d${g.snaps}`)), heat: { o: g.heat[g.poss], d: g.heat[theirs ? 0 : 1] }, sits: sitsOn(g), easy: g.tryFor === 1 });
     const { sim } = down;
     const sitter = theirs && sit ? new FootFree(mindOf(7), eyes, true) : null;
     const passer = theirs ? new FootPasser(brain.mind, brain.style, eyes, toGo(g), matters(g)) : null;

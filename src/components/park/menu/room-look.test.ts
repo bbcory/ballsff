@@ -25,6 +25,9 @@ describe("the squad in the waiting room", () => {
     expect(m.map((x) => x.id)).toEqual(["you", "mate1", "mate2"]);
     expect(standing([], 1).map((x) => x.id)).toEqual(["away0", "away1", "away2"]);
   });
+  it("stands somebody as the man he keeps, whatever his place in the row", () => {
+    expect(standing([seat({ spot: "mate2" }), seat({ spot: "mate1" })]).slice(0, 2).map((x) => x.id)).toEqual(["mate2", "mate1"]);
+  });
   it("says one thing about each", () => {
     expect([seat({ kind: "computer", ready: true }), seat({ host: true }), seat({ ready: true }), seat({})].map(wordFor)).toEqual(["for now", "Host", "Ready", "Getting ready"]);
   });

@@ -58,7 +58,8 @@ const host = Bun.serve({
     return new Response(small.get(file)!, { headers: { ...head, "Content-Encoding": "gzip" } });
   },
 });
-const SITE = `http://127.0.0.1:${host.port}`;
+// SITE=http://127.0.0.1:5333: a running test server instead of the finished build (to look, not to time).
+const SITE = process.env["SITE"] ?? `http://127.0.0.1:${host.port}`;
 
 // ---------------------------------------------------------------- the browser
 const dbg = 9940 + Math.floor(Math.random() * 50),
@@ -196,6 +197,7 @@ window.__drawn = () => window.__gl.some(({ gl, cv }) => {
 });
 // What each kind of graphics call has cost since it was last asked (the long ones are a shader being built).
 window.__glt = {};
+window.__WHO = ${JSON.stringify(!!process.env["WHO"])};
 for (const P of [WebGL2RenderingContext.prototype, WebGLRenderingContext.prototype])
   for (const k of ["compileShader", "linkProgram", "getProgramParameter", "getProgramInfoLog", "getShaderInfoLog", "getShaderParameter", "getUniformLocation", "getActiveUniform", "useProgram", "drawElements", "drawArrays", "drawElementsInstanced", "drawArraysInstanced", "texImage2D", "texSubImage2D", "texStorage2D", "bufferData", "readPixels", "clear", "finish", "getError"]) {
     const f = P[k];
@@ -207,7 +209,22 @@ for (const P of [WebGL2RenderingContext.prototype, WebGLRenderingContext.prototy
       // (Which shader a long wait was for: three writes each one's name at its top.)
       if (d > 250 && k === "getProgramInfoLog") {
         const src = (this.getAttachedShaders(a[0]) ?? []).map((sh) => this.getShaderSource(sh) ?? "");
-        (window.__slow ??= []).push((d / 1000).toFixed(1) + " s " + ((src.join("").match(/#define SHADER_NAME (\\S+)/) ?? [])[1] ?? "?") + " (" + Math.round(src.join("").length / 1000) + "k letters" + (/USE_SKINNING/.test(src.join("")) ? ", a man" : "") + ")");
+        (window.__slow ??= []).push((d / 1000).toFixed(1) + " s " + ((src.join("").match(/#define SHADER_NAME (\\S+)/) ?? [])[1] ?? "?") + " (" + Math.round(src.join("").length / 1000) + "k letters" + (/USE_SKINNING/.test(src.join("")) ? ", a man" : "") + ")" + (window.__WHO ? " BY " + (new Error().stack ?? "").split("\\n").slice(2, 9).map((l) => l.trim().replace(/^at /, "").replace(/\\(?http.*\\/assets\\//, "(").slice(0, 60)).join(" < ") : ""));
+      }
+      // (Every shader as it is handed over, for DUMP: which versions there are and when each one comes.)
+      // (Built off the frame: how long from handing it over until the driver says it is done.)
+      if (k === "linkProgram") (window.__linked ??= new WeakMap()).set(a[0], t);
+      if (k === "getProgramParameter" && a[1] === 0x91b1 && r && window.__linked?.has(a[0])) {
+        const took = t - window.__linked.get(a[0]);
+        window.__linked.delete(a[0]);
+        if (took > 250) {
+          const n = (this.getAttachedShaders(a[0]) ?? []).map((sh) => this.getShaderSource(sh) ?? "").join("");
+          (window.__slow ??= []).push((took / 1000).toFixed(1) + " s off the frame, " + Math.round(n.length / 1000) + "k letters" + (/USE_SKINNING/.test(n) ? ", a man" : ""));
+        }
+      }
+      if (k === "linkProgram") {
+        const src = (this.getAttachedShaders(a[0]) ?? []).map((sh) => this.getShaderSource(sh) ?? "");
+        (window.__progs ??= []).push({ at: Math.round(performance.now()), src });
       }
       return r;
     };
@@ -218,6 +235,30 @@ window.__gltSaid = () => { const s = Object.entries(window.__glt).filter((e) => 
 // ---------------------------------------------------------------- the walk
 const fresh = () => (asked = new Map());
 const MB = (n: number) => (n / 1048576).toFixed(2);
+/** Which shaders were built since this was last asked: how long the page stood still for them, and (DUMP=<folder>) their text. */
+const built = async (tag: string, note = "graphics calls") => {
+  if (process.env["DUMP"]) {
+    const progs = JSON.parse(String(await ask(`JSON.stringify(window.__progs ?? [])`))) as {
+      at: number;
+      src: string[];
+    }[];
+    await ask(`window.__progs = []`);
+    progs.forEach((g, i) => {
+      const name = (g.src.join("").match(/#define SHADER_NAME (\S+)/) ?? [])[1] ?? "none";
+      g.src.forEach((x, j) =>
+        writeFileSync(
+          join(
+            process.env["DUMP"]!,
+            `${tag}-${String(i).padStart(2, "0")}-${name}-${g.at}ms-${j}.glsl`,
+          ),
+          x,
+        ),
+      );
+    });
+  }
+  const gl = String(await ask(`window.__gltSaid()`));
+  if (gl) console.log(`      ${note}: ${gl}`);
+};
 /** Waits until the page says so, with a picture every second of what is on the screen and what words are on it. */
 const wait = async (tag: string, done: string, max = 150) => {
   const t0 = Date.now();
@@ -255,8 +296,7 @@ const wait = async (tag: string, done: string, max = 150) => {
   for (const a of line.sort((x, y) => y.bytes - x.bytes).slice(0, Number(process.env["TOP"] ?? 6)))
     console.log(`      ${MB(a.bytes).padStart(6)} MB  ${a.url.slice(0, 90)}`);
   if (process.env["WORDS"]) console.log(`      on the screen: ${seen.join(" | ")}`);
-  const gl = String(await ask(`window.__gltSaid()`));
-  if (gl) console.log(`      graphics calls: ${gl}`);
+  await built(tag);
   return got;
 };
 const tap = (name: string) => ask(`window.__btn(${JSON.stringify(name)})?.click()`);
@@ -277,6 +317,28 @@ console.log(
   ),
 );
 for (const store of (process.env["STORES"] ?? "empty,full").split(",")) {
+  // PAGE="career.html?arcade=1&go=cpu": one screen of another finished build, from its address to its first picture.
+  if (process.env["PAGE"]) {
+    console.log(
+      `== ${store} store, ${MBIT} megabits, ${DELAY} ms, processor ${RATE} times slower: ${process.env["PAGE"]}`,
+    );
+    fresh();
+    await call("Page.navigate", { url: "about:blank" });
+    void call("Page.navigate", { url: `${SITE}/${process.env["PAGE"]}` });
+    // TAP="Kick off": a screen with a button before its game; the wait is counted from the tap.
+    const press = process.env["TAP"];
+    if (press) {
+      const find = `[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === ${JSON.stringify(press)})`;
+      await wait(`${store}-page-before`, `!!${find}`);
+      await Bun.sleep(4000);
+      fresh();
+      await ask(`${find}?.click()`);
+    }
+    await wait(`${store}-page`, `!!window.__drawn && window.__drawn()`);
+    await Bun.sleep(Number(process.env["PLAY"] ?? 2.5) * 1000);
+    await built(`${store}-page-play`, "BUILT AFTER THE FIRST PICTURE");
+    continue;
+  }
   console.log(`== ${store} store, ${MBIT} megabits, ${DELAY} ms, processor ${RATE} times slower`);
   const all: { url: string; bytes: number; kept: boolean; status: number }[] = [];
   fresh();
@@ -301,13 +363,17 @@ for (const store of (process.env["STORES"] ?? "empty,full").split(",")) {
   fresh();
   await tap("Play");
   all.push(...(await wait(`${store}-3-cage`, `window.__drawn()`)));
-  await ask(`new Promise((ok) => setTimeout(ok, 2500))`);
+  // PLAY=40: he plays that many seconds; a shader built now is a game standing still.
+  await Bun.sleep(Number(process.env["PLAY"] ?? 2.5) * 1000);
+  await built(`${store}-3-cage-play`, "BUILT IN THE GAME");
   all.push(...asked.values());
   await leave();
   fresh();
   await tap("Play five on five");
   all.push(...(await wait(`${store}-4-gym`, `window.__drawn()`)));
-  await ask(`new Promise((ok) => setTimeout(ok, 2500))`);
+  // PLAY=40: he plays that many seconds; a shader built now is a game standing still.
+  await Bun.sleep(Number(process.env["PLAY"] ?? 2.5) * 1000);
+  await built(`${store}-4-gym-play`, "BUILT IN THE GAME");
   all.push(...asked.values());
   await leave();
   // What was asked for more than once in this go.

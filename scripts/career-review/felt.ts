@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { makeRng } from "@/lib/games/rng";
 import type { Build, BuilderTable, CareerPlayer, Pie, Ratings, Slice } from "@/lib/career/contract";
 import { blankBuild } from "@/lib/career/math";
+import { BADGES } from "@/lib/career/nba/engine/badges";
 import { FEEL } from "@/lib/career/nba/engine/attrs";
 import { CareerGame } from "@/lib/career/nba/engine/game";
 import { toGame } from "@/lib/career/nba/engine/player";
@@ -16,7 +17,7 @@ import { TABLES } from "@/lib/career/nba/engine/tables";
 import { Thumb } from "@/lib/career/nba/engine/thumb";
 import { cueFor } from "@/lib/rebuild/nba/play/arcade";
 import { CT, rimDist } from "@/lib/rebuild/nba/play/court";
-import { openOverall, openRest, openSet, openStyles, rolesOf, scratch, spendFor } from "@/lib/career/open";
+import { openMax, openOverall, openRest, openSet, openStyles, rolesOf, scratch, spendFor } from "@/lib/career/open";
 import { openName } from "@/lib/career/open-names";
 import { abilitiesOf, pieOf } from "@/lib/career/pie";
 import { autoStep } from "@/lib/career/nfl/engine/auto";
@@ -27,7 +28,8 @@ const [pos = "SG", games = "12", only = ""] = process.argv.slice(2), G = Number(
 const t = { ...TABLES, ...tables() }[pos as "SG"] as unknown as BuilderTable, attrs = t.groups.flatMap((g) => g.attrs), mid = blankBuild(t).body, want = only.split(",").filter(Boolean);
 const look: any = { skin: "#7a4f35", hair: { style: "twists", color: "#17120f" }, beard: { style: "goatee", color: "#17120f" }, face: {}, shape: {}, tattoos: {} };
 const man = (r: Ratings): CareerPlayer => ({ id: "me-1", first: "A", last: "B", num: "1", town: "", origin: "", sport: nba ? "nba" : "nfl", open: true, pos: pos as any, age: 26, body: mid, ceil: { ...r, ...(nba ? { [FEEL]: 86 } : {}) }, now: { ...r, ...(nba ? { [FEEL]: 86 } : {}) }, part: {}, points: 0, breaks: 0, look, gear: {}, badges: {}, loadouts: [[], []], loadout: 0, anims: {}, persona: { me: 0, loud: 0, brand: 0 }, wear: 0 });
-const AROUND: Ratings = t.start(spendFor(t, scratch(t, mid), rolesOf(t)[0]!), 23);
+// (WITH=dnk:88,lay:80 : somebody who already has those, for a rating that only counts together with another.)
+const AROUND: Ratings = { ...t.start(spendFor(t, scratch(t, mid), rolesOf(t)[0]!), 23), ...Object.fromEntries((process.env["WITH"] ?? "").split(",").filter(Boolean).map((x) => [x.split(":")[0]!, Number(x.split(":")[1])])) };
 /** What the thumb is after with the ball: to the rim, a short stop, a man on his back. Everything else as the scripted thumb does it. */
 const AIM: Record<string, "rim" | "short" | "post" | "hands"> = { stl: "hands", blk: "hands", lay: "rim", dnk: "rim", str: "rim", vrt: "rim", swb: "rim", cls: "short", pst: "post" };
 class Purpose {
@@ -60,19 +62,26 @@ class Purpose {
 /** The two skills a pie has the most of. */
 const chosenTwo = (pie: Pie) => [...t.pies.skill].sort((a, b) => pie.skill[b.k]! - pie.skill[a.k]!).slice(0, 2) as [Slice, Slice];
 /** A tally: [sum, how many]. A rate is sum / many; a count a game has the games as its many. */
-class Tally { m = new Map<string, [number, number]>(); add(k: string, v: number, n = 1) { const x = this.m.get(k) ?? [0, 0]; x[0] += v; x[1] += n; this.m.set(k, x); } }
+class Tally { m = new Map<string, [number, number]>(); /** Counted apart, when set (his takeover is on, or not). */ tag = ""; add(k: string, v: number, n = 1) { if (this.tag) { const y = this.m.get(k + this.tag) ?? [0, 0]; y[0] += v; y[1] += n; this.m.set(k + this.tag, y); } const x = this.m.get(k) ?? [0, 0]; x[0] += v; x[1] += n; this.m.set(k, x); } }
 const squad = (tag: string, lvl: number): any[] => Array.from({ length: 10 }, (_, k) => { const big = k % 5, v = lvl - (k >= 5 ? 6 : 0); return { id: `${tag}${k}`, n: `${tag} Player${k}`, j: String(k + 10), p: NBA[big], ht: 74 + big * 2.5, wt: 190 + big * 16, a: { ins: v + big * 2, mid: v, tp: v - big * 3, ft: v, hnd: v - big * 4, pas: v - big * 3, orb: v - 12 + big * 5, drb: v - 8 + big * 4, idf: v - 8 + big * 4, pdf: v - big * 2, stl: v, blk: v - 12 + big * 5, ath: v, iq: v }, td: { us: 50, t3: 35, rim: 45, fd: 40 } }; });
 function hoops(p: CareerPlayer, seed: number, T: Tally, k: string) {
   const at = NBA.indexOf(pos), us = squad("u", 76).map((x, k) => (k === at ? toGame(p) : x)), side = (roster: any[], ab: string) => ({ name: ab, ab, c: "#112233", c2: "#ffffff", ovr: 78, roster });
   const g = new CareerGame({ sport: "nba", mode: "full", level: "pro", seed, player: p, us: side(us, "US"), them: side(squad("t", 76), "TH"), home: true, role: { starter: true, share: 0.75 }, trust: 60, chem: 60 } as any, { arcade: true, shifts: true, flow: true, plays: true, stunts: true } as any), rng = makeRng(seed + 5);
+  T.add("Takeovers a game", 0);
   const c: Record<string, number> = { "Times he gets past his man": 0, "Times he leaves his man behind": 0, "Dunks": 0, "Times he loses the ball": 0, "Steals": 0, "Blocks": 0, "Offensive rebounds": 0, "Defensive rebounds": 0, "Times his man gets past him": 0, "Assists": 0, "Points": 0 };
   while (g.carry()) {
     const h: any = g.hoop!, th = new Purpose(h, rng, AIM[k]); let seen = 0, passed = -999, to = -1;
     for (let i = 0; i < 60 * 60 * 8; i++) {
       th.press();
+      // (MODE=take: he never has it, or taps it as soon as it is full.)
+      const tk = (p as { take?: string }).take;
+      if (tk === "tap") { T.tag = h.n < h.sigUntil ? " | on" : " | off"; if (i % 6 === 0) T.add("Takeover on, of his time", h.n < h.sigUntil ? 100 : 0); }
+      if (tk === "no") h.sigHeat = 0;
+      else if (tk && h.sigReady && h.phase === "live") { if (h.takeOver()) T.add("Takeovers a game", 1, 0); }
       const done = g.tick(), me = h.me();
       if (me && h.phase === "live") {
         const v = Math.hypot(me.vx, me.vy), has = h.ball.state === "held" && h.ball.holder === me.i;
+        if (i % 6 === 0) T.add("Time on the floor he is tired", (h.energy?.[me.team]?.[me.ri] ?? 1) < 0.62 ? 100 : 0);
         if (v > 8 && (h.energy?.[me.team]?.[me.ri] ?? 1) < 0.62) T.add("Running speed when he is tired", v * 0.6818);
         if (v > 8) T.add(has ? "Speed with the ball" : "Running speed", v * 0.6818);
       }
@@ -104,13 +113,15 @@ function hoops(p: CareerPlayer, seed: number, T: Tally, k: string) {
     }
     g.settle();
   }
+  T.tag = "";
   const b = g.byHand; c["Offensive rebounds"] = b.orb; c["Defensive rebounds"] = b.drb; c["Assists"] = b.ast; c["Points"] = b.pts; c["Blocks"] = b.blk;
   for (const [k, v] of Object.entries(c)) if (k !== "Times his man gets past him") T.add(k, v);
+  const [us2, them2] = g.score ?? [0, 0]; T.add("His team wins by", us2 - them2);
 }
 const HOOP: Record<string, string[]> = {
   cls: ["Lay-ups from a stop that go in", "Short shots that go in", "Open shots near the basket", "Covered shots near the basket"], lay: ["Lay-ups that go in"], dnk: ["Shots at the rim that are dunks", "Dunks", "Dunks that go in"], pst: ["Covered shots near the basket", "Open shots near the basket", "Post shots that go in", "Lay-ups from a stop that go in", "Short shots that go in"], mid: ["Mid-range shots that go in"], tp: ["Threes that go in"], ft: ["Free throws that go in"],
   hnd: ["Dribble moves that beat his man", "Times he gets past his man", "Times he loses the ball"], swb: ["Speed with the ball", "Times he gets past his man"], pac: ["Passes picked off", "A teammate's shot off his pass", "Assists"], vsn: ["A teammate's shot off his pass", "Assists", "Passes picked off"],
-  idf: ["Shots at the rim against him"], pdf: ["Jump shots against him", "Dribble moves that beat him"], stl: ["Steals"], blk: ["Blocks"], orb: ["Offensive rebounds"], drb: ["Defensive rebounds"], spd: ["Running speed", "Speed with the ball"], acc: ["Times he leaves his man behind", "Times he gets past his man"], vrt: ["Shots at the rim that are dunks", "Dunks", "Blocks", "Offensive rebounds"], str: ["Lay-ups that go in", "Offensive rebounds", "Points"], sta: ["Running speed when he is tired", "Running speed", "Threes that go in", "Mid-range shots that go in", "Points"],
+  idf: ["Shots at the rim against him"], pdf: ["Jump shots against him", "Dribble moves that beat him"], stl: ["Steals"], blk: ["Blocks"], orb: ["Offensive rebounds"], drb: ["Defensive rebounds"], spd: ["Running speed", "Speed with the ball"], acc: ["Times he leaves his man behind", "Times he gets past his man"], vrt: ["Shots at the rim that are dunks", "Dunks", "Blocks", "Offensive rebounds"], str: ["Lay-ups that go in", "Offensive rebounds", "Points"], sta: ["Time on the floor he is tired", "Running speed when he is tired", "Running speed", "Threes that go in", "Mid-range shots that go in", "Points"],
 };
 const save = nba ? null : newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")), 6, 0, 3), team = (x: number) => ({ name: "", ab: save!.teams[x]!.ab, c: "", c2: "", ovr: 80, roster: rosterOf(save!, x) });
 function football(p: CareerPlayer, seed: number, T: Tally, _k: string) {
@@ -150,7 +161,19 @@ if (MODE) {
   const whole = (b: Build, open: boolean): CareerPlayer => ({ ...man(b.ceil), body: b.body, pie: b.pie, ...(open ? {} : { open: undefined, sig: abilitiesOf(t, b.pie!).main.ability.id }) }) as CareerPlayer;
   const people: [string, CareerPlayer][] = [];
   const aims: string[] = [];
-  if (MODE === "hand") {
+  if (MODE === "take" || MODE === "badges") {
+    // One ordinary good man (78 in everything he has), so that nothing but the takeover or the badges differs.
+    const even = Object.fromEntries(attrs.map((k) => [k, Math.min(78, openMax(t, mid, k))]));
+    const base = (pie: object) => ({ ...whole({ pos: pos as never, body: mid, ceil: even, pie: { ...pieOf(t, t.pies.sets.skill.at(-1)!, t.pies.sets.body.at(-1)!), open: true, ...pie } } as Build, true) });
+    if (MODE === "take") {
+      people.push(["never", { ...base({}), take: "no" } as never]);
+      for (const s of t.pies.skill) people.push([`${s.main.name} (${s.name})`, { ...base({ main: s.main.id, also: s.main.id }), take: "tap" } as never]);
+    } else
+      for (const tier of [0, 1, 3, 5]) {
+        const ids = BADGES.filter((d) => d.kind === "skill" && (!d.positions || d.positions.includes(pos as never))).map((d) => d.id);
+        people.push([`every badge at ${tier}`, { ...base({}), take: "no", loadouts: [ids, []], badges: Object.fromEntries(ids.map((id) => [id, { tier, xp: 0 }])) } as never]);
+      }
+  } else   if (MODE === "hand") {
     // Every point spent by hand, down two different lists, and each man played the way he was built.
     const pie = pieOf(t, t.pies.sets.skill.find((x) => Math.max(...x) < 45 && Math.max(...x) > 30)!, t.pies.sets.body.at(-1)!);
     for (const [tag, aim, list] of [["slasher", "dnk", "dnk,vrt,lay,hnd,swb,spd,acc,pdf,tp"], ["bully", "pst", "pst,str,cls,mid,ft,sta,drb,idf,pac"]] as const) {
@@ -170,7 +193,9 @@ if (MODE) {
   } else for (const st of openStyles(t).slice(0, 3)) {
     const { open: _, ...pie } = st.build.pie!;
     const old = t.fill({ ...st.build, pie, ceil: blankBuild(t, st.build.body, pie as never).ceil } as Build);
-    people.push([`before ${Math.round(t.overall(old.ceil))} ${openName(t, st.build).name}`, whole(old, false)], [`open   ${openOverall(t, st.build.ceil)} ${openName(t, st.build).name}`, whole(st.build, true)]);
+    // Both at the same number on the card, or it says nothing.
+    const n = Math.round(t.overall(old.ceil)), now = openRest(t, { ...scratch(t, st.build.body, st.build.pie), cap: n });
+    people.push([`before ${n} ${openName(t, st.build).name}`, whole(old, false)], [`open   ${openOverall(t, now.ceil)} ${openName(t, now).name}`, whole(now, true)]);
   }
   const seen = people.map(([, p], n) => { const T = Array.from({ length: G }, (_, i) => { const T = new Tally(); (nba ? hoops : football)(p, 1 + i, T, aims[n] ?? ""); return T; }); return T; });
   for (const [n] of people) console.log(n);

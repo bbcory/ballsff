@@ -10,6 +10,7 @@ import type { HomeView } from "@/lib/gameday/core.server";
 import { haptic } from "@/lib/haptics";
 import type { Gameday } from "./app";
 import { Pills } from "@/components/rebuild/app/stage";
+import { askOnTap } from "@/components/rebuild/gameday/turn";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { Duel, nextTeam, PointsBar, Sheet, TeamPicker, teamOf } from "./parts";
 import { RankMark } from "./rank-mark";
@@ -49,6 +50,8 @@ export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standin
   const [sheet, setSheet] = useState<"team" | "foe" | "set" | null>(null);
   const [park, setPark] = useState(false);
   useEffect(() => setPark(arcadeOn()), []);
+  // iPhone gives a game the phone's tilt only when asked inside a tap: on the first one here, between games.
+  useEffect(askOnTap, []);
   /** What to do once a team is picked. */
   const [then, setThen] = useState<((team: number) => void) | null>(null);
   // Said once, until the first swipe.
@@ -130,10 +133,10 @@ export function PlayTab({ g, onFriend, onRank }: { /** Your rank and the standin
         <button type="button" disabled={blocked} onClick={start} className="rx-cta">
           {cta}
         </button>
-        {park && sport === "nba" && (
+        {park && (
           <button type="button" onClick={() => onStart({ kind: "park", sport })} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-border bg-surface text-[15px] font-bold">
             <Trees className="h-[1.1rem] w-[1.1rem] text-primary" aria-hidden />
-            Park: 3 on 3 (early, only you)
+            Park: {sport === "nba" ? "3 on 3" : "5 on 5"} (early, only you)
           </button>
         )}
         {blocked ? (

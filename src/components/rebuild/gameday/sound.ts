@@ -113,6 +113,8 @@ export const sfx = {
   /** A signature ability showed up. */
   star: () => (tone("triangle", 1320, 1320, 0.14, 0.14), tone("triangle", 1760, 1760, 0.3, 0.14, 0.1), tone("sine", 2640, 2640, 0.35, 0.06, 0.1)),
   tick: () => tone("sine", 900, 700, 0.04, 0.08),
+  /** The shot clock running out on his own team. */
+  clock: () => tone("square", 1250, 1250, 0.09, 0.07),
 };
 
 /** Basketball's own sounds: leather on hardwood, the net, the rim, sneakers, the horn. */
