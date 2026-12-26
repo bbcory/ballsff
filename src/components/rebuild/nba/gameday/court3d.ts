@@ -2257,6 +2257,8 @@ export class Court3D {
     const back = clamp(Math.max(deep, b.y), 14, 80);
     const far = Math.max(0, back - 28);
     const cz = (five ? Math.max(back + (wide ? 40 : 51) + far * 0.16, wide ? 72 : 86) : clamp(f.y + (wide ? 37 : 48), wide ? 52 : 64, 104)) + near * 1.25;
+    // (The Old Gym is a room: its end wall is 13 feet past the baseline, and the picture stays this side of it.)
+    const room = sim.park?.rules.full ? CT.len + 10 : Infinity;
     const cy = Math.min(40, (five ? (wide ? 21.5 : 27) + (cz - 72) * 0.3 : (wide ? 15.5 : 20) + (cz - 52) * 0.3) + rise);
     // In the backcourt it looks a few steps ahead of the ball, not at the far basket, so the man bringing it up is
     // in the middle of the picture and not at its bottom edge.
@@ -2266,7 +2268,7 @@ export class Court3D {
     const there = this.snap || (!!this.turnAt && this.swing <= dt);
     const k = there ? 1 : 1 - Math.exp(-dt * (this.swing < 1.2 ? 4.5 : 3));
     // The arcade building is worth seeing: a touch lower and flatter, so the basket and the stands behind it are in the picture.
-    this.camPos.lerp(this.tmp.set(X(f.x) * 0.36, this.arc ? cy * 0.94 : cy, cz), k);
+    this.camPos.lerp(this.tmp.set(X(f.x) * 0.36, room < Infinity ? Math.min(cy, 26) : this.arc ? cy * 0.94 : cy, Math.min(cz, room)), k);
     // (The park: a man who goes that high takes the picture up with him, a little, and it comes back down as he does. Nothing turns.)
     const air = sim.park ? Math.max(0, ...sim.ents.map((e) => (e.shot?.kind === "dunk" ? e.z - 2.5 : 0))) * 0.55 : 0;
     this.camLook.lerp(this.tmp.set(X(f.x) * 0.55, (this.arc ? 4.5 : 3.6) + air, lookZ), k);
@@ -2308,6 +2310,8 @@ export class Court3D {
       this.cam.position.lerpVectors(from, this.cam.position, s);
       this.cam.position.x += way * Math.sin(Math.PI * s) * 33;
       this.cam.position.y += Math.sin(Math.PI * s) * 17;
+      // (...and under the gym's roof beams.)
+      if (room < Infinity) this.cam.position.y = Math.min(this.cam.position.y, 26.5);
       this.looked.lerpVectors(look, this.looked, s);
       // What a thumb means is what the picture shows, all the way round (`steer`).
       if (u >= 1) this.turnAt = null;

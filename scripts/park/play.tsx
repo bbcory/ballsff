@@ -13,7 +13,7 @@ import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
 import { setParkCourt } from "@/lib/park/court";
 import { ParkGame } from "@/lib/park/game/game";
-import { gymSides } from "@/lib/park/game/squad";
+import { gymSides, parkSquad } from "@/lib/park/game/squad";
 import { PARK_TEAMS } from "@/lib/park/game/teams";
 import { CALLS } from "@/lib/rebuild/nba/play/sim";
 
@@ -39,11 +39,14 @@ function Gym() {
   const [n, setN] = useState(0);
   const shown = useMemo<OnlineGame>(() => {
     const seed = Number(q.get("seed") ?? Math.floor(Math.random() * 1e6)) + n;
-    const sides = gymSides(null, (q.get("beaten") ?? "").split(",").filter(Boolean), seed, PARK_TEAMS);
+    // (`three=<team id>`: the park's three on three instead, on the Cage, for watching a game the computer plays.)
+    const three = q.get("three");
+    const sides = three ? { squad: parkSquad(), them: [] } : gymSides(null, (q.get("beaten") ?? "").split(",").filter(Boolean), seed, PARK_TEAMS);
     const seat = sides.squad.findIndex((p) => p.id === "you");
-    const game = new ParkGame({ seed, squad: sides.squad, seats: q.get("watch") ? [] : [seat], foe: "sunday", gym: { them: sides.them } });
+    const game = new ParkGame({ seed, squad: sides.squad, seats: q.get("watch") ? [] : [seat], foe: three ?? "sunday", ...(three ? {} : { gym: { them: sides.them } }) });
+    Object.assign(window, { __park: game, __hoop: game.sim });
     const sim = game.sim;
-    setParkCourt("gym", false);
+    setParkCourt(three ? "cage" : "gym", false);
     const mine = () => ({ me: game.manOf(0), has: game.has(0) });
     const pad: Pad = {
       stick: (dx, dy) => game.stick(0, dx, dy),
@@ -94,7 +97,7 @@ function Gym() {
 }
 
 function Page() {
-  if (q.get("gym")) return <Gym />;
+  if (q.get("gym") || q.get("three")) return <Gym />;
   return <ParkPlay onClose={() => location.reload()} />;
 }
 /** Starts the page. (Kept as a function: a build that drops unused top-level statements keeps a call.) */
