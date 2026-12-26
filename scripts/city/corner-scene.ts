@@ -59,8 +59,8 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   const moon = new THREE.Vector3(...MOON).normalize();
 
   // ── what things are made with ────────────────────────────────────────────
-  const T = new Twin(H);
-  const F = new Faces(H);
+  let T = new Twin(H);
+  let F = new Faces(H);
   const C = new Faces(H);
   const X = new Faces(H);
   const sheet = new Atlas(2048, 2048);
@@ -382,18 +382,25 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   slung([-24, 18.5, -60], [26, 18, -62], 3, 16);
   slung([-24, 21, -46], [26, 20, -48], 2.6, 15, true);
   slung([-24, 15, -112], [28, 15.5, -108], 3, 14);
-  // The tram on Gull Lane, coming out from behind the coral block, its lamps on the rails.
+  // The tram on Gull Lane, its lamps on the rails. A piece of its own, so it can come, stand at the stop and go (`tramAt`).
   const tx = -5;
+  const [street, streetF] = [T, F];
+  T = new Twin(H);
+  F = new Faces(H);
   F.wall([tx - 34, 1.2, -79], [tx, 1.2, -79], 9, L.tram, { cell: 6, glow: c3(2.4, 2.0, 1.4) });
   F.wall([tx, 1.2, -79], [tx, 1.2, -87], 9, L.tramFront, { cell: 6, glow: c3(3.2, 2.9, 2.2) });
   box(tx - 34, tx, 10.2, 10.8, -87, -79, col("#d9cdb8"));
   box(tx - 31, tx - 3, 0.3, 1.2, -86.5, -79.5, col("#23262c"));
   bar([tx - 14, 10.8, -83], [tx - 17, 16.9, -83], 0.07, col("#2b2f36"));
+  const [tramT, tramF] = [T, F];
+  T = street;
+  F = streetF;
   bar([-700, 17, -83], [700, 17, -83], 0.04, col("#2b2f36"));
-  block({ x0: tx - 34, x1: tx, y0: 1, y1: 10.8, z0: -87, z1: -79 });
+  const tramHalos: Parameters<typeof dots>[0] = [];
+  const tramBeams: Parameters<typeof cones>[0] = [];
   if (night) {
-    for (const z of [-80.5, -85.5]) halos.push({ at: [tx + 0.2, 3.5, z], size: 4, kind: 0, c: c3(1.0, 0.95, 0.75) });
-    beams.push({ from: [tx + 0.3, 3.5, -83], to: [tx + 34, 0.3, -83], r0: 0.8, r1: 6, c: c3(0.7, 0.66, 0.5) });
+    for (const z of [-80.5, -85.5]) tramHalos.push({ at: [tx + 0.2, 3.5, z], size: 4, kind: 0, c: c3(1.0, 0.95, 0.75) });
+    tramBeams.push({ from: [tx + 0.3, 3.5, -83], to: [tx + 34, 0.3, -83], r0: 0.8, r1: 6, c: c3(0.7, 0.66, 0.5) });
   }
 
   // ── far off ──────────────────────────────────────────────────────────────
@@ -454,10 +461,11 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
     night ? ["twin-a", -12.4, -75.4, R, 0.5] : ["twin-a", 6, -70, -R, 0, "walk"],
     night ? ["twin-b", -10.4, -76.6, R + 0.5, 0.5] : ["twin-b", 8.6, -70.8, -R, 0, "walk"],
     ["runner", 15, -104, Math.PI, 0.5, "walk"],
-    ["student", -13.6, -22, -R, 0.5],
+    // (Nobody stands in the line of sight behind your head: two there read as one body in another.)
+    ["student", -2.5, -75, R, 0, "walk"],
     ["fisher", 9, -206, R, 0.5, "walk"],
     ["hooper", 14.2, -44, R, 0.5],
-    ["painter", -19.5, -36, Math.PI - 0.1, 0.5, "carry"],
+    night ? ["painter", -19, -120, Math.PI - 0.1, 0.5, "carry"] : ["painter", -13.4, -36, Math.PI - 0.1, 0.5, "carry"],
     ["busker", -15, -60.7, 0.2, 0.5],
     night ? ["teen", 15.4, -45, R, 0.5] : ["teen", -15.2, -52, 0.1, 0.5, "walk"],
     night ? ["shopkeeper", -19, -106, 0.2, 0.5] : ["shopkeeper", -22, -46, Math.PI, 0.5, "carry"],
@@ -588,6 +596,34 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   for (let i = 0; i < 16; i++) smoke.push({ at: [23.5, 14, -2.5], size: 3.2, kind: 1, c: night ? c3(0.3, 0.24, 0.2) : c3(1.5, 1.3, 1.1), rise: 20 });
   for (let i = 0; i < 6; i++) smoke.push({ at: [22.5, 5.2, -1.5], size: 1.4, kind: 1, c: night ? c3(0.5, 0.36, 0.22) : c3(1.3, 1.2, 1.1), rise: 4 });
   group.add(dots(smoke, keep, u.t, false));
+  // The tram: its body, its lamps, and the dark it throws on the road (long toward us by day, under it at night).
+  const tram = new THREE.Group();
+  tram.add(tramT.mesh(keep, u.n), tramF.mesh(wallTex, "solid", keep, u));
+  if (tramHalos.length) tram.add(dots(tramHalos, keep, u.t));
+  if (tramBeams.length && !o.lite) tram.add(cones(tramBeams, keep, u.t, 0.2));
+  {
+    const sun = new THREE.Vector3(...SUN).normalize();
+    const reach = night ? 0 : 10.8 / Math.tan(Math.asin(sun.y));
+    const [dx, dz] = night ? [0, 0] : [(-sun.x / Math.hypot(sun.x, sun.z)) * reach, (-sun.z / Math.hypot(sun.x, sun.z)) * reach];
+    // (A soft sheet from the tram's foot to where its roof's shadow ends, a little wider than the tram.)
+    const [x0, x1, z0, z1] = [tx - 37, tx + 3, night ? -89 : -85, night ? -77 : -79];
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute([x0, 0.08, z0, x1, 0.08, z0, x1 + dx, 0.08, z1 + dz, x0 + dx, 0.08, z1 + dz], 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+    g.setIndex([0, 2, 1, 0, 3, 2]);
+    const dark = new THREE.Mesh(keep(g), keep(new THREE.MeshBasicMaterial({ map: softDot(keep), color: night ? 0x000000 : 0x060a18, transparent: true, opacity: night ? 0.6 : 0.62, depthWrite: false, side: THREE.DoubleSide })));
+    dark.renderOrder = -1;
+    tram.add(dark);
+  }
+  group.add(tram);
+  /** Where the tram is at a moment (feet along the lane from its stop), or null while it is away: 50 seconds a round, 8 of them standing. */
+  const tramAt = (t: number): number | null => {
+    const p = ((t % 50) + 50) % 50;
+    if (p < 22) return null;
+    if (p < 34) return -210 * ((34 - p) / 12) ** 2;
+    if (p < 42) return 0;
+    return 170 * ((p - 42) / 8) ** 2;
+  };
   if (halos.length) group.add(dots(halos, keep, u.t));
   if (beams.length && !o.lite) group.add(cones(beams, keep, u.t, 0.2));
 
@@ -602,6 +638,9 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
     lights: [key, fill, back],
     tick(t) {
       u.t.value = t;
+      const dx = tramAt(t);
+      tram.visible = dx !== null;
+      tram.position.x = dx ?? 0;
       for (const p of crowds) p.tick(t, 0.05, 0);
       players.tick(t, 0.78, 0);
     },

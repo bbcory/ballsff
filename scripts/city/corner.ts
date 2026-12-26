@@ -1,6 +1,9 @@
 // The City's first street corner, as a picture: /corner.html?hour=day|night&w=844&h=390 (corner-shot.ts opens it).
 //   man=0 leaves the full player out; lite=1 the lighter build (nothing in the air). When it is done the page's title
 //   says "done" and window.STATS has the draws, triangles and memory of the last picture.
+//   live=1: the page then keeps drawing, with the hour going on (the tram comes, stands and goes, the wind is in the
+//   palms and flags), and `live.hold(seconds)` and `live.one(pictures)` measure it (corner-live.md says how). pr=2 sets
+//   how many dots a point of the screen has; t=40 the moment of the still picture.
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { finish, letters } from "@/components/park/courts/kit";
@@ -31,7 +34,7 @@ try {
 
 const cv = document.getElementById("c") as HTMLCanvasElement;
 const r = new THREE.WebGLRenderer({ canvas: cv, antialias: false, preserveDrawingBuffer: true });
-r.setPixelRatio(window.devicePixelRatio || 1);
+r.setPixelRatio(num("pr", window.devicePixelRatio || 1));
 r.setSize(W, Ht);
 r.toneMappingExposure = night ? 1.12 : 1.0;
 const trash: { dispose(): void }[] = [];
@@ -121,7 +124,7 @@ const draw = () => {
 };
 let ms = 0;
 for (let i = 0; i < 24; i++) {
-  place.tick(40 + i / 30);
+  place.tick(num("t", 40) + i / 30);
   const a = performance.now();
   draw();
   if (i > 3) ms = Math.max(0, performance.now() - a);
@@ -154,3 +157,66 @@ Object.assign(stats, {
   said,
 });
 document.title = "done";
+
+// ── moving, and measured ─────────────────────────────────────────────────
+if (q.get("live") === "1") {
+  const gl = r.getContext();
+  const dot = new Uint8Array(4);
+  const heap = () => +(((performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0) / 1048576).toFixed(1);
+  /** The middle one, the one 95 of 100 are quicker than, and the worst (ms). */
+  const cut = (a: number[]) => {
+    const s = [...a].sort((x, y) => x - y);
+    const at = (k: number) => +(s[Math.min(s.length - 1, Math.floor(s.length * k))] ?? 0).toFixed(2);
+    return { mid: at(0.5), p95: at(0.95), worst: at(1), over17: a.filter((x) => x > 17.2).length, over33: a.filter((x) => x > 33.8).length };
+  };
+  const start = performance.now();
+  const hour = () => num("t", 40) + (performance.now() - start) / 1000;
+  let [gaps, work, last, on] = [[] as number[], [] as number[], 0, false];
+  const step = (now: number) => {
+    const a = performance.now();
+    place.tick(hour());
+    draw();
+    if (on) {
+      if (last) gaps.push(now - last);
+      work.push(performance.now() - a);
+    }
+    last = now;
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+  const geometry = () => {
+    const done = new Set<string>();
+    let bytes = 0;
+    scene.traverse((o) => {
+      const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+      if (!g || done.has(g.uuid)) return;
+      done.add(g.uuid);
+      for (const a of Object.values(g.attributes)) bytes += (a as THREE.BufferAttribute).array.byteLength;
+      if (g.index) bytes += g.index.array.byteLength;
+    });
+    return +(bytes / 1048576).toFixed(1);
+  };
+  (window as unknown as { live: unknown }).live = {
+    /** Lets it run for so many seconds as the screen asks for pictures: how far apart they came, and the page's own share of each. */
+    async hold(seconds = 60) {
+      const before = heap();
+      [gaps, work, last, on] = [[], [], 0, true];
+      await new Promise((ok) => setTimeout(ok, seconds * 1000));
+      on = false;
+      const total = gaps.reduce((a, b) => a + b, 0);
+      return { hour: stats["hour"], size: `${W}x${Ht} x${r.getPixelRatio()}`, seconds, pictures: gaps.length, aSecond: +((gaps.length / total) * 1000).toFixed(1), apart: cut(gaps), pageWork: cut(work), draws: r.info.render.calls, triangles: r.info.render.triangles, picturesMB: stats["MB"], shapesMB: geometry(), pageMB: [before, heap()], builtMs: stats["builtMs"] };
+    },
+    /** One picture with the chip's share in it: drawn, then waited for (one dot is read back), so many times in a row. */
+    one(pictures = 200) {
+      const ms: number[] = [];
+      for (let i = 0; i < pictures; i++) {
+        const a = performance.now();
+        place.tick(hour() + i / 60);
+        draw();
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
+        ms.push(performance.now() - a);
+      }
+      return { hour: stats["hour"], size: `${W}x${Ht} x${r.getPixelRatio()}`, onePicture: cut(ms.slice(5)) };
+    },
+  };
+}
