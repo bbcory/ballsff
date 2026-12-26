@@ -10,5 +10,5 @@ export function cageCard(row: { won: readonly unknown[]; best: number }, next: s
   const line = "One man at the Cage, first to 7. Win and a better one comes.";
   return now
     ? { name: "One on one", line, short: `${next} is next. He's better than the last one.`, best: now, unit: wins(now), under: "In a row", tap: "Next man", onOpen }
-    : { name: "One on one", line, short: line, best: row.best, unit: wins(row.best), under: "Your best row", tap: "Beat it", onOpen };
+    : { name: "One on one", line, short: "First to 7. Win and a better man comes.", best: row.best, unit: wins(row.best), under: "Best row", tap: "Beat it", onOpen };
 }
