@@ -603,10 +603,10 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
       "city-dee": [13.2, 0.5, 2, R],
       "city-amos": [28.2, 0.5, -41.5, R],
       "city-junie": [-7.4, 0, 11.5, 0.72],
-      "city-dad": [-20.5, 0.5, -27, 0.1],
+      "city-dad": [-6.5, 0, -36, 0.9],
       "city-renata": [-18.4, 0.5, -4.6, R],
       "city-moe": [-15.6, 0.5, -4.4, -R],
-      "city-pell": [-16, 0.5, -15, 0.25],
+      "city-pell": [14, 0.5, -15, 0.15],
     },
     counts: { people: cast.length + game.length + spots.length, wallsUsed: sheet.used, cutsUsed: holes.used },
   };
