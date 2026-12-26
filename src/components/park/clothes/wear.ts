@@ -747,16 +747,17 @@ function printed(gear: GearPick) {
  * everybody on the floor, uniforms too: one version to build. Whoever makes men says first who they are: `dressGame` for a game, `withPaint` for
  * a stage. The closet shows him in his own first and gets everything ready behind him.
  */
-type Paint = { key: string; head: string; body: string };
+type Paint = { key: string; head: string; body: string; gold?: boolean };
 const HEAD_TEXT = `${HEAD_GLSL}\nuniform float hatSeam;`;
 const texts = new Map<string, Paint>();
-/** What an outfit needs of it, as words: k33 a garment, t2 a two-color pattern, h-1 a kind of hat, f3 a worked-out form, pattern, drawing, n1 a number. */
+/** What an outfit needs of it, as words: k33 a garment, t2 a two-color pattern, h-1 a kind of hat, f3 a worked-out form, pattern, drawing, n1 a number, gold what is of gold. */
 export function needsOf(gear: GearPick): string[] {
   const [top, low] = [gear["clTop"], gear["clLow"]];
   if (!top || !low) return [];
   const out = [`k${top === "hoodie" ? KINDS.top : KINDS[top as "tee"]}`, `k${low === "joggers" ? KINDS.low : KINDS[low as "jeans"]}`];
   const shoes = gear["clShoes"] ?? "plain";
   if (shoes !== "plain") out.push(`k${KINDS[shoes as "runner"]}`);
+  if (gear["clGold"]) out.push("gold");
   const hat = gear["clHat"] ?? "none";
   if (hat !== "none" && hat !== "phones") out.push(`k${KINDS.hat}`, `h${hatSeamOf(gear)}`);
   if ((gear["clChain"] ?? "none") !== "none") out.push(`k${KINDS.chain}`);
@@ -795,7 +796,7 @@ export function paintFor(needs: Iterable<string> | "all"): Paint {
       .replace(/\bUSE_FORM\b/g, String(some("f")))
       .replace(/\bUSE_DRAWING\b/g, String(on("drawing")))
       .replace(/\bUSE_NUMBER\b/g, String(some("n")));
-  const made = { key, head: cut(HEAD_TEXT), body: cut(BODY_GLSL) };
+  const made = { key, head: cut(HEAD_TEXT), body: cut(BODY_GLSL), ...(all ? GOLD.on : has.has("gold")) ? { gold: true } : {} };
   texts.set(key, made);
   return made;
 }
