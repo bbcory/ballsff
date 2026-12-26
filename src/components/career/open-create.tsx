@@ -6,11 +6,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { CAREER_POSITIONS, nextDraft, startYear, type Build, type CareerLook, type CareerPos, type CareerSave, type CareerSport } from "@/lib/career/contract";
 import { newCareer, newSeed, type Kit } from "@/lib/career/core";
-import { blankBuild } from "@/lib/career/math";
-import { openBody, openSpent, rolesOf, scratch, spendFor, takeovers, twoOf } from "@/lib/career/open";
+import { blankBuild, fillRest } from "@/lib/career/math";
+import { openBody, openSpent, pointsLeft, rolesOf, scratch, spendFor, takeovers, twoOf } from "@/lib/career/open";
 import { moveSlots } from "@/lib/career/open-view";
 import { pieOf } from "@/lib/career/pie";
 import { Page } from "@/components/rebuild/app/frame";
+import { Sheet } from "@/components/rebuild/app/sheet";
 import { haptic } from "@/lib/haptics";
 import { LookEditor, randomLook } from "./look-editor";
 import { NameStep, newWho } from "./name-step";
@@ -52,7 +53,9 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   const moved = (a: Build, b: Build) => (a.pos !== b.pos ? "pos" : a.body !== b.body ? "body" : a.pie !== b.pie ? "pie" : Object.keys(a.ceil).filter((k) => a.ceil[k] !== b.ceil[k]).join());
   const set = (b: Build) => setPast((p) => (p.length > 1 && moved(p.at(-2)!, p.at(-1)!) === moved(p.at(-1)!, b) && moved(p.at(-1)!, b) !== "pie" ? [...p.slice(0, -1), b] : [...p.slice(-60), b]));
   const go = (to: OpenStep) => (haptic("light"), setErr(null), setWay((w) => [...w, to]));
-  const next = () => go(OPEN_STEPS[OPEN_STEPS.indexOf(step) + 1]!);
+  /** Points still in his pocket when he moves on: he is asked once, and can go on without. */
+  const [ask, setAsk] = useState(false);
+  const next = () => (step === "ratings" && pointsLeft(t, build) > 0 ? (haptic("light"), setAsk(true)) : go(OPEN_STEPS[OPEN_STEPS.indexOf(step) + 1]!));
   const start = () => {
     haptic("medium");
     try {
@@ -122,6 +125,22 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
       {(step === "skill" || step === "body") && <PieStep key={step} {...props} kind={step} />}
       {step === "size" && <SizeStep {...props} />}
       {step === "ratings" && <RatingsStep {...props} said={was && single && <Did table={t} was={was} now={build} k={single} />} />}
+      {ask && (
+        <Sheet title={`${pointsLeft(t, build)} ${pointsLeft(t, build) === 1 ? "point" : "points"} left`} onClose={() => setAsk(false)}>
+          <p className="cr-op-why">They only count if you use them. Spent for you, they go where they help what you already raised.</p>
+          <div className="mt-3 grid gap-2">
+            <button type="button" className="rx-cta" onClick={() => (setAsk(false), set(fillRest(t, build)), go("moves"))}>
+              Spend them for me
+            </button>
+            <button type="button" className="rx-alt" onClick={() => setAsk(false)}>
+              I'll spend them
+            </button>
+            <button type="button" className="cr-op-quick" onClick={() => (setAsk(false), go("moves"))}>
+              Go on without them
+            </button>
+          </div>
+        </Sheet>
+      )}
       {step === "moves" && <MovesStep {...props} picked={moves} onPick={(s, id) => setMoves({ ...moves, [s]: id })} />}
       {step === "take" && <TakeoverStep {...props} picked={two} onPick={setTwo} />}
       {step === "compare" && <CompareStep {...props} others={others} />}

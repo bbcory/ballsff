@@ -18,6 +18,7 @@ import { POS_NAME } from "@/lib/rebuild/nba/types";
 import { ATTR_NOTE, FEEL, feelAt, overall22, to14 } from "./attrs";
 import { LIKE } from "./like-data";
 import { fill } from "../../math";
+import { shapedStart } from "../../open";
 import { openName } from "../../open-names";
 import { BODY_SETS, skillSets } from "../../pie";
 import { arcadeOn } from "@/lib/rebuild/arcade";
@@ -400,7 +401,14 @@ function table(pos: HoopsPos): BuilderTable {
     get starters() {
       return startersOf(pos);
     },
-    start: startOf,
+    start(b, age) {
+      const flat = startOf(b, age);
+      if (!b.pie?.open) return flat;
+      const out = shapedStart(this, b, flat);
+      // Somebody built to dunk can dunk in his first game: the plainest one asks for 60 and 60.
+      if ((b.ceil["dnk"] ?? 0) >= 84 && (b.ceil["vrt"] ?? 0) >= 66) for (const k of ["dnk", "vrt"]) out[k] = Math.max(out[k]!, 60);
+      return out;
+    },
   };
 }
 

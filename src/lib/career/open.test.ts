@@ -4,8 +4,10 @@ import type { Body, BuilderTable, Ratings } from "./contract";
 import { TABLES } from "./nba/engine/tables";
 import { tables } from "./nfl/engine/tables";
 import { pieOf } from "./pie";
-import { alwaysOn, BOTTOM, costOf, limitsMoved, openBest, openBody, openLeft, openMax, openOverall, openPie, openSet, overallFor, pieFrom, priceOf, rolesOf, scratch, spendFor, takeovers } from "./open";
+import { alwaysOn, BOTTOM, costOf, limitsMoved, openBest, openBody, openLeft, openMax, openOverall, onePoint, openPie, openSet, openStyles, overallFor, pointsLeft, skillsOf, pieFrom, priceOf, rolesOf, scratch, spendFor, takeovers } from "./open";
 import { openName } from "./open-names";
+import { fillRest } from "./math";
+import { animsOn } from "./nba/engine/anims";
 
 const ALL = [...Object.values(TABLES), ...Object.values(tables())] as BuilderTable[];
 const attrs = (t: BuilderTable) => t.groups.flatMap((g) => g.attrs);
@@ -174,4 +176,47 @@ describe("the open builder", () => {
       }
     }
   }, 60_000);
+
+  it("he is himself from day one: young and weaker, but best at what he was built for", () => {
+    for (const t of ALL)
+      for (const st of openStyles(t)) {
+        const young = t.start(st.build, 17);
+        const flat = t.start({ ...st.build, pie: { ...st.build.pie!, open: undefined } } as never, 17);
+        const at = `${t.pos} ${openName(t, st.build).name}`;
+        // The same overall the position always started at, give or take two.
+        expect(Math.abs(openOverall(t, young) - openOverall(t, flat)), at).toBeLessThanOrEqual(2);
+        for (const k of attrs(t)) expect(young[k]!, `${at} ${k}`).toBeLessThanOrEqual(st.build.ceil[k]!);
+        const [main] = skillsOf(t, st.build.ceil, st.build.pie);
+        // The picture and the words agree: his main skill is the biggest slice.
+        const cut = pieFrom(t, st.build.ceil, st.build.pie).skill;
+        expect(cut[main!.slice.k], at).toBe(Math.max(...Object.values(cut)));
+        const mean = (ks: string[]) => ks.reduce((n, k) => n + young[k]!, 0) / ks.length;
+        const rest = t.pies.skill.filter((x) => x.k !== main!.slice.k).flatMap((x) => x.attrs);
+        // (Somebody even has no such side.)
+        const grown = (ks: string[]) => ks.reduce((n, k) => n + st.build.ceil[k]!, 0) / ks.length;
+        if (grown(main!.slice.attrs) > grown(rest) + 8) expect(mean(main!.slice.attrs), at).toBeGreaterThan(mean(rest) + 6);
+        // And he grows into all of it.
+        for (const k of attrs(t)) expect(t.start(st.build, 26)[k]!, `${at} ${k}`).toBeGreaterThanOrEqual(st.build.ceil[k]! - 1);
+      }
+    const pg = TABLES.PG as BuilderTable;
+    let jet = openSet(pg, openSet(pg, scratch(pg, mid(pg, 70), pieOf(pg, [50, 15, 15, 10, 10], [20, 40, 20, 20])), "dnk", 99), "vrt", 95);
+    jet = spendFor(pg, jet, rolesOf(pg).find((r) => r.skill.join() === "fin" && r.body === "vrt")!);
+    const first = animsOn({ now: pg.start(jet, 17), body: jet.body, pie: jet.pie!, anims: { dunk: "dunk.windmill" } });
+    expect(first["dunk"], "a small guard built to dunk dunks in his first game").toBeTruthy();
+  });
+
+  it("a hundred points for the whole build, and every one of them is felt", () => {
+    for (const t of ALL) {
+      const b = scratch(t, mid(t), pieOf(t, t.pies.sets.skill[0]!, t.pies.sets.body[0]!));
+      expect(pointsLeft(t, b), t.pos).toBe(100);
+      for (const k of attrs(t)) {
+        expect(onePoint(t, b, k), `${t.pos} ${k}`).toBeGreaterThanOrEqual(2);
+        expect(openSet(t, b, k, BOTTOM + onePoint(t, b, k)).ceil[k], `${t.pos} ${k}`).toBe(BOTTOM + onePoint(t, b, k));
+      }
+      const some = openSet(t, b, attrs(t)[2]!, 80);
+      const done = fillRest(t, some);
+      expect(done.ceil[attrs(t)[2]!]).toBeGreaterThanOrEqual(some.ceil[attrs(t)[2]!]!);
+      expect(pointsLeft(t, done), t.pos).toBeLessThanOrEqual(3);
+    }
+  });
 });

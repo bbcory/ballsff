@@ -132,6 +132,23 @@ export function costOf(t: BuilderTable, k: string, v: number, pie?: Pie): number
 export const openPool = (t: BuilderTable) => t.open.pool;
 export const openSpent = (t: BuilderTable, r: Ratings, pie?: Pie) => know(t).attrs.reduce((n, k) => n + costOf(t, k, r[k] ?? BOTTOM, pie), 0);
 export const openLeft = (t: BuilderTable, b: Pick<Build, "ceil" | "pie">) => openPool(t) - openSpent(t, b.ceil, b.pie);
+/** The screens count in points of which he has a hundred: one of them buys several of a cheap rating and one of a dear one. */
+export const POINTS = 100;
+const unit = (t: BuilderTable) => openPool(t) / POINTS;
+export const pointsLeft = (t: BuilderTable, b: Pick<Build, "ceil" | "pie">) => Math.max(0, Math.round(openLeft(t, b) / unit(t)));
+/** What one point buys him here right now: how many of this rating (at least one). */
+export function onePoint(t: BuilderTable, b: Pick<Build, "ceil" | "pie" | "body">, k: string, pie: Pie | undefined = b.pie): number {
+  const from = b.ceil[k] ?? BOTTOM;
+  const max = openMax(t, b.body, k);
+  let [n, paid] = [0, 0];
+  while (from + n < max) {
+    const next = priceOf(t, k, from + n + 1, pie);
+    if (n && paid + next > unit(t)) break;
+    paid += next;
+    n++;
+  }
+  return n;
+}
 const topOf = (b: Pick<Build, "cap">) => b.cap ?? TOP;
 
 /** Nothing spent yet, with the pies he cut (or none yet). */
@@ -263,6 +280,39 @@ export function openStyles(t: BuilderTable): OpenStyle[] {
   return out;
 }
 
+// ---------------------------------------------------------------- who he is on day one
+
+/** How far under its top his best rating is on day one, and the lowest any rating starts. */
+const YOUNG = { near: 13, low: 25 };
+/**
+ * A young player's ratings in the shape of his build: what he put the most into starts closest to its top, what he skipped starts far down. So the
+ * shooter shoots and the dunker dunks in his first game. `flat` is where the position's own table would start him: his overall comes out the same,
+ * only the shape is his.
+ */
+export function shapedStart(t: BuilderTable, b: Pick<Build, "ceil" | "pie">, flat: Ratings): Ratings {
+  const { attrs } = know(t);
+  // What he is about comes first, even where he bought something else just as high: a dunker's dunk before his passing.
+  const [main, second] = skillsOf(t, b.ceil, b.pie);
+  const about: Record<string, number> = {};
+  for (const k of main!.slice.attrs) about[k] = 0.22;
+  for (const k of second!.slice.attrs) about[k] = 0.1;
+  // (At 17 the legs are well ahead of the skills.)
+  for (const x of t.pies.body) for (const k of x.attrs) about[k] = 0.2;
+  const [goal, top] = [roleOf(t, flat).overall, roleOf(t, b.ceil).overall];
+  const high = Math.max(...attrs.map((k) => b.ceil[k] ?? BOTTOM));
+  if (goal >= top - 0.5) return { ...flat };
+  // Grown up he is his build: the older he starts, the less he is under it anywhere.
+  const near = Math.min(YOUNG.near, (top - goal) * 0.5);
+  const at = (far: number, by = near): Ratings =>
+    Object.fromEntries(attrs.map((k) => { const c = b.ceil[k] ?? BOTTOM; return [k, clamp(Math.round(c - by - far * Math.max(0, (high - c) / Math.max(1, high - BOTTOM) + 0.25 - (c >= 78 ? (about[k] ?? 0) : 0)) ** 0.8), Math.min(YOUNG.low, c), c)]; }));
+  // How far down what he skipped starts: as far as it takes to land on the same overall. A build with few weak spots gives a little everywhere too.
+  let [lo, hi] = [0, 90];
+  for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (roleOf(t, at(m)).overall > goal) lo = m; else hi = m; }
+  let more = near;
+  while (roleOf(t, at(hi, more)).overall > goal + 0.5 && more < 45) more += 0.5;
+  return { ...flat, ...at(hi, more) };
+}
+
 // ---------------------------------------------------------------- what he really bought, as a pie (his finished picture and his name)
 
 /** Whole percents that add up to 100. */
@@ -274,13 +324,18 @@ function percents(list: number[]): number[] {
   for (let n = 100 - out.reduce((a, b) => a + b, 0), i = 0; n > 0; n--, i++) out[order[i]!.i]!++;
   return out;
 }
-/** His pies: how far up he took each side of his game, not how much it cost (a cheap skill is as big a part of him as a dear one). */
-export function pieFrom(t: BuilderTable, ceil: Ratings): Pie {
+/**
+ * His pies, as he turned out. The skill pie is cut by the same scores that name his main and second skill, so the biggest slice is always the main
+ * one. The physical pie is how far up he took each side.
+ */
+export function pieFrom(t: BuilderTable, ceil: Ratings, pie?: Pie): Pie {
   const cut = (list: Slice[]) => {
     const p = percents(list.map((s) => s.attrs.reduce((n, k) => n + (Math.max(0, (ceil[k] ?? BOTTOM) - BOTTOM) / (99 - BOTTOM)) ** 2, 0) / s.attrs.length));
     return Object.fromEntries(list.map((s, i) => [s.k, p[i]!]));
   };
-  return { skill: cut(t.pies.skill), body: cut(t.pies.body) };
+  const by = new Map(skillsOf(t, ceil, pie).map((x) => [x.slice.k, x.score]));
+  const skill = percents(t.pies.skill.map((s) => Math.exp(by.get(s.k)! / 16)));
+  return { skill: Object.fromEntries(t.pies.skill.map((s, i) => [s.k, skill[i]!])), body: cut(t.pies.body) };
 }
 
 // ---------------------------------------------------------------- takeovers and always-on abilities, by ratings alone
