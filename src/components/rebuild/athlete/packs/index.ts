@@ -24,10 +24,13 @@ import nfl_jukes from "./nfl-jukes";
 import nfl_jukes2 from "./nfl-jukes2";
 import nfl_line from "./nfl-line";
 import nfl_tackles from "./nfl-tackles";
+import nfl_two from "./nfl-two";
 import nfl_knockouts from "./nfl-knockouts";
 import nfl_after from "./nfl-after";
 import nfl_big from "./nfl-big";
+import nfl_bump from "./nfl-bump";
 import nfl_contact from "./nfl-contact";
+import nfl_defend from "./nfl-defend";
 import nfl_fpark from "./nfl-fpark";
 import nfl_stars from "./nfl-stars";
 import nfl_kicks from "./nfl-kicks";
@@ -39,6 +42,11 @@ import nfl_pregame from "./nfl-pregame";
 import nfl_park from "./nfl-park";
 import nfl_wild from "./nfl-wild";
 import nfl_duel from "./nfl-duel";
+import nfl_air from "./nfl-air";
+import nfl_land from "./nfl-land";
+import nfl_dive from "./nfl-dive";
+import nfl_cut from "./nfl-cut";
+import nfl_high from "./nfl-high";
 
 export interface Pack {
   file: string;
@@ -71,10 +79,13 @@ export const PACKS = {
   "nfl-jukes2": nfl_jukes2 as Pack,
   "nfl-line": nfl_line as Pack,
   "nfl-tackles": nfl_tackles as Pack,
+  "nfl-two": nfl_two as Pack,
   "nfl-knockouts": nfl_knockouts as Pack,
   "nfl-after": nfl_after as Pack,
   "nfl-big": nfl_big as Pack,
+  "nfl-bump": nfl_bump as Pack,
   "nfl-contact": nfl_contact as Pack,
+  "nfl-defend": nfl_defend as Pack,
   "nfl-fpark": nfl_fpark as Pack,
   "nfl-stars": nfl_stars as Pack,
   "nfl-kicks": nfl_kicks as Pack,
@@ -86,5 +97,10 @@ export const PACKS = {
   "nfl-park": nfl_park as Pack,
   "nfl-wild": nfl_wild as Pack,
   "nfl-duel": nfl_duel as Pack,
+  "nfl-air": nfl_air as Pack,
+  "nfl-land": nfl_land as Pack,
+  "nfl-dive": nfl_dive as Pack,
+  "nfl-cut": nfl_cut as Pack,
+  "nfl-high": nfl_high as Pack,
 };
 export type PackId = keyof typeof PACKS;

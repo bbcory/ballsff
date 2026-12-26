@@ -12,7 +12,7 @@ export interface Shown {
   top?: boolean;
 }
 /** Where the corner's body points while he runs with him: this far round from straight up the field, to the side his hips are open to. */
-export const OPENED = 1.3;
+export const OPENED = 1.6;
 
 /** How the corner stands while the line is still to be won. */
 export function stanceOf(s: Stance): { id: string; way: Way | 0 } {
@@ -27,25 +27,25 @@ export const loads = (s: Stance, punch: number, t: number) => s.up && s.side ===
 export function duelMoves(ev: string, stance: Stance, guard = false): Shown[] {
   const all = shownFor(ev, stance);
   // (Nobody threw his hands at him unless the thumb said so: there is nothing to knock away.)
-  return guard && !ev.startsWith("oo:d:") ? all.filter((m) => m.who === "me" || m.id === "cbOpen").map((m) => (m.id === "dlKnock" ? { ...m, id: m.way ? "dlSide" : "dlGo" } : m)) : all;
+  return guard && !ev.startsWith("oo:d:") ? all.filter((m) => m.who === "me" || m.id === "cbTurn").map((m) => (m.id === "dlKnock" ? { ...m, id: m.way ? "dlSide" : "dlGo" } : m)) : all;
 }
 function shownFor(ev: string, stance: Stance): Shown[] {
   const [, what, a, b, c] = ev.split(":");
-  const way = (Math.sign(Number(what === "hips" || what === "lean" ? a : b)) || 0) as Way | 0;
+  const way = (Math.sign(Number(what === "hips" || what === "lean" || what === "trip" ? a : b)) || 0) as Way | 0;
   const away = (way ? -way : 0) as Way | 0;
   if (what === "line") {
     if (a === "jammed") return [{ who: "me", id: "dlJam", way: 0 }];
     if (a === "even") return way ? [{ who: "me", id: "dlSide", way }] : [{ who: "me", id: "dlGo", way: 0 }];
     return [{ who: "me", id: stance.up && stance.side === 0 ? "dlKnock" : way ? "dlSide" : "dlGo", way }, ...(stance.up ? [{ who: "foe", id: "cbBite", way: away || 1 } as const] : [])];
   }
-  if (what === "hips") return way ? [{ who: "foe", id: "cbOpen", way, top: true }] : [];
+  if (what === "hips") return way ? [{ who: "foe", id: "cbTurn", way, top: true }] : [];
   if (what === "break") {
-    // (Straight on or stopping has no side: his own running shows that.)
+    // (No side: he has stopped dead, or he is past him straight on. The stage knows which by how fast he goes: STILL.)
     if (a === "covered") return [...(way ? [{ who: "me", id: "dlStuck", way } as const] : []), { who: "foe", id: "cbSit", way: 0 }];
-    if (a === "open") return [...(way ? [{ who: "me", id: "dlBreak", way } as const] : []), { who: "foe", id: Number(c) === 2 ? "cbTrip" : "cbBite", way: away || 1 }];
+    if (a === "open") return [{ who: "me", id: way ? "dlBreak" : "dlStop", way }, { who: "foe", id: Number(c) === 2 ? "cbTrip" : "cbBite", way: away || 1 }];
     return way ? [{ who: "me", id: "dlSink", way }] : [];
   }
-  if (what === "trip") return [{ who: "me", id: "dlStutter", way: 0 }];
+  if (what === "trip") return [{ who: "me", id: "dlTrip", way }];
   // A person's corner: the receiver's head, and what his answer made of him.
   if (what === "lean") return way ? [{ who: "me", id: "dlHead", way, top: true }] : [];
   if (what === "d") {
@@ -65,5 +65,7 @@ export function missOf(ev: string, pressed: boolean): { id: string; frame: numbe
   const m = /^oo:catch:0:([0-3]):\d$/.exec(ev);
   return m && pressed ? { id: MISSED[Number(m[1]) as Hands], frame: GETS_THERE } : null;
 }
+/** No side to a break: under this he has stopped (yards a second), over it he is going by. */
+export const STILL = 3;
 /** "He's on you" is only drawn with a man there to run into (yards). */
 export const CLOSE = 2;

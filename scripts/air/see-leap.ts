@@ -19,7 +19,7 @@ export function watch(mode: AirMode, kind: Throw, seed: number, shot: (s: AirPra
     // (stage3d.ts `aim`, then where its `frame` puts the camera: three's own axes, x across, y up, z toward the near end.)
     const w = shot(s), k = c.set ? 1 / 60 : 9, side = w.flip ? -1 : 1;
     c.set = true;
-    [c.fx, c.fy, c.back, c.height, c.ahead, c.look, c.orbit] = [ease(c.fx, w.fx, k * w.speed), ease(c.fy, w.fy, k * w.speed), ease(c.back, w.back, k * 2.6), ease(c.height, w.height, k * 2.6), ease(c.ahead, w.ahead, k * 2.6), ease(c.look, w.lookUp ?? 0, k * 3), ease(c.orbit, w.orbit ?? 0, k * 2.2)];
+    [c.fx, c.fy, c.back, c.height, c.ahead, c.look, c.orbit] = [ease(c.fx, w.fx, k * w.speed), ease(c.fy, w.fy, k * w.speed), ease(c.back, w.back, k * 2.6), ease(c.height, w.height, k * 2.6), ease(c.ahead, w.ahead, k * 2.6), ease(c.look, w.lookUp ?? 0, k * 3), ease(c.orbit, w.orbit ?? 0, k * ((w as { round?: number }).round ?? 2.2))];
     const b = s.free.ball;
     if (!b) return;
     const eye: V = [c.fx + Math.sin(c.orbit) * c.back, c.height, -(c.fy - side * Math.cos(c.orbit) * c.back)], to: V = [c.fx, c.look, -(c.fy + side * c.ahead)];
@@ -39,8 +39,9 @@ export function watch(mode: AirMode, kind: Throw, seed: number, shot: (s: AirPra
   const fly = seen.filter((x) => !x.over), after = seen.filter((x) => x.over);
   let first = 0;
   for (const x of [...fly].reverse()) { if (!x.ball) break; first = x.left; }
-  const air = seen.filter((x) => x.air), hit = after[0] ?? fly.at(-1)!;
-  return { first, lost: air.filter((x) => !x.ball).length / 60, out: air.filter((x) => x.out).length / 60, big: air.length ? Math.max(...air.map((x) => x.man)) : 0, round: hit.wide, hitMan: hit.man, most: Math.max(0, ...seen.map((x) => x.wide)), turn: Math.max(0, ...seen.map((x) => x.turn)) };
+  // (Off his feet, up to 0.3 s after the ball was due: one that has been dropped and rolls under a button after that is not the camera's.)
+  const air = seen.filter((x) => x.air && x.left > -0.3), hit = after[0] ?? fly.at(-1)!, base0 = fly.find((x) => x.air) ?? hit;
+  return { first, lost: air.filter((x) => !x.ball).length / 60, out: air.filter((x) => x.out).length / 60, big: air.length ? Math.max(...air.map((x) => x.man)) : 0, round: hit.wide, hitMan: hit.man, grew: hit.man / base0.man, most: Math.max(0, ...seen.map((x) => x.wide)), turn: Math.max(0, ...seen.map((x) => x.turn)), span: hit.left };
 }
 /** Slice A's four balls (CATCH.md), then every other one with the press it gets. */
 export const BALLS: [string, AirMode, Throw, ("jump" | "dive")?][] = [
