@@ -14,6 +14,7 @@
  * Pure.
  */
 import type { AnimSet, BuilderTable, CareerPlayer, Pie, Ratings, Slice, SliceAbility, Tier } from "./contract";
+import { alwaysOn, takeovers, twoOf } from "./open";
 
 /** All these functions need from a table: its two pies. */
 type Cut = Pick<BuilderTable, "pies">;
@@ -111,6 +112,11 @@ export function shapeOf(t: Cut, pie: Pie): Shape {
  * from the other. A specialist: everything his slice has, one of them his alone. An even build: one from every slice.
  */
 export function choicesOf(t: Cut, pie: Pie): { main: Held[]; second: Held[] } {
+  if (pie.open) {
+    // Every one there is: his ratings say how far each has come, not his pie.
+    const all = (of: (s: Slice) => (SliceAbility | undefined)[]) => ranked(t, pie, "skill").flatMap((x) => of(x.slice).filter((a): a is SliceAbility => !!a).map((ability): Held => ({ slice: x.slice, ability, pct: x.pct, level: 3 })));
+    return { main: all((s) => [s.main, s.alt?.main, s.alt?.pure]), second: all((s) => [s.second, s.alt?.second]) };
+  }
   const s = ranked(t, pie, "skill");
   const [a, c] = [s[0]!, s[1] ?? s[0]!];
   const main = (x: typeof a, ability: SliceAbility | undefined): Held[] => (ability ? [{ slice: x.slice, ability, pct: x.pct, level: level(x.x, MAIN_AT) }] : []);
@@ -147,8 +153,18 @@ export const topTier = (h: Pick<Held, "level">): Tier => TOP[h.level];
 
 type Carried = { slice: Slice; ability: SliceAbility; tier: Tier };
 /** What he carries into a game, or null for a player made before pies. */
-export function carried(t: Cut | undefined, p: Pick<CareerPlayer, "pie" | "now">): { main: Carried; second: Carried; edge: Carried | null } | null {
+export function carried(t: Cut | undefined, p: Pick<CareerPlayer, "pie" | "now">): { main: Carried; second: Carried; edge: Carried | null; /** Open builder: his second takeover. */ also?: Carried } | null {
   if (!t || !p.pie) return null;
+  if (p.pie.open) {
+    // By his ratings and what he picked, whatever the pie. Somebody young has grown into nothing yet: he starts at Bronze.
+    const { pie } = p;
+    const all = takeovers(t, p.now);
+    const grown = (x: { slice: Slice; ability: SliceAbility; tier: Tier }): Carried => ({ slice: x.slice, ability: x.ability, tier: Math.max(1, x.tier) as Tier });
+    const [main, also] = twoOf(all, [pie.main, pie.also].filter((x): x is string => !!x), true);
+    const on = alwaysOn(t, p.now);
+    const edge = abilitiesOf(t, pie).edge;
+    return { main: grown(main!), ...(also ? { also: grown(also) } : {}), second: grown(on.find((x) => x.ability.id === pie.second) ?? on[0]!), edge: edge ? { slice: edge.slice, ability: edge.ability, tier: tierNow(edge, p.now) } : null };
+  }
   const a = abilitiesOf(t, p.pie);
   const one = (h: Held): Carried => ({ slice: h.slice, ability: h.ability, tier: tierNow(h, p.now) });
   return { main: one(a.main), second: one(a.second), edge: a.edge ? one(a.edge) : null };
@@ -193,4 +209,4 @@ export function bodyName(t: Cut, pie: Pie): string {
 }
 
 /** Can a player with this pie have this move, ratings aside? */
-export const sliceOk = (a: Pick<AnimSet, "slice">, pie: Pie | undefined) => !pie || !a.slice || a.slice.any.some((k) => (pie.skill[k] ?? pie.body[k] ?? 0) >= a.slice!.pct);
+export const sliceOk = (a: Pick<AnimSet, "slice">, pie: Pie | undefined) => !pie || !!pie.open || !a.slice || a.slice.any.some((k) => (pie.skill[k] ?? pie.body[k] ?? 0) >= a.slice!.pct);

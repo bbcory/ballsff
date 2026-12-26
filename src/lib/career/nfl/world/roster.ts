@@ -8,7 +8,10 @@
 import { buildAttrs } from "@/lib/rebuild/ratings";
 import { POS_ATTRS, ovrFrom, archetypeFor, clampRating } from "@/lib/rebuild/positions";
 import type { Attrs, Player, Pos } from "@/lib/rebuild/types";
-import type { CareerPlayer, Level } from "../../contract";
+import type { CareerPlayer, FootballPos, Level } from "../../contract";
+import { openOverall } from "../../open";
+import { withLift } from "../engine/me";
+import { tables } from "../engine/tables";
 import { clamp, madeUpName, rngFor } from "./util";
 
 /** How many of each position a sim roster carries (enough for the engine's lineup plus a little depth). */
@@ -75,7 +78,7 @@ export function asEnginePlayer(p: CareerPlayer, team = 0): Player {
   const pos = p.pos as Pos;
   const a: Attrs = {};
   for (const k of POS_ATTRS[pos]) a[k] = clampRating(p.now[k] ?? 45);
-  return {
+  return withLift({
     id: meId(p),
     n: `${p.first} ${p.last}`,
     p: pos,
@@ -91,13 +94,13 @@ export function asEnginePlayer(p: CareerPlayer, team = 0): Player {
     dp: 0,
     h: "",
     e: "",
-    ovr: ovrFrom(pos, a),
-    pot: ovrFrom(pos, { ...a, ...Object.fromEntries(POS_ATTRS[pos].map((k) => [k, clampRating(p.ceil[k] ?? a[k] ?? 45)])) }),
+    ovr: p.open ? openOverall(tables()[pos as FootballPos], p.now) : ovrFrom(pos, a),
+    pot: p.open ? openOverall(tables()[pos as FootballPos], p.ceil) : ovrFrom(pos, { ...a, ...Object.fromEntries(POS_ATTRS[pos].map((k) => [k, clampRating(p.ceil[k] ?? a[k] ?? 45)])) }),
     dev: 2,
     arch: archetypeFor(pos, a),
     a,
     st: "act",
-  };
+  }, p);
 }
 
 export const meId = (p: { id: string }) => (p.id.startsWith("me-") ? p.id : `me-${p.id}`);

@@ -54,11 +54,9 @@ export const TEAM_OUTFITS: Readonly<Record<string, Three>> = {
     { top: "tee", topP: "plain", low: "joggers", lowA: "#2c2440", lowB: "#6a4fb3", hat: "none", number: true },
     {},
   ),
-  // All alike and all dark: nothing to read.
-  watch: three(
-    { ...hoodie, topA: "#2b2f4a", topB: "#9fb4ff", lowA: "#1d2034", lowB: "#2b2f4a", hat: "beanie", hatA: "#1d2034", hatB: "#2b2f4a", shoe: "#1d2034", shoeB: "#9fb4ff", sole: "#9fb4ff" },
-    { hatB: "#9fb4ff" },
-  ),
+  // All alike and quiet: dark, with their pale blue only where the game's camera looks down on them (shoulders, sleeves, hats), because on the
+  // Cage at night an all-dark man is gone.
+  watch: three({ ...hoodie, topA: "#2b2f4a", topB: "#9fb4ff", topP: "block", lowA: "#1d2034", lowB: "#9fb4ff", hat: "beanie", hatA: "#9fb4ff", hatB: "#2b2f4a", shoe: "#1d2034", shoeB: "#9fb4ff", sole: "#9fb4ff" }),
   // Their court: black and gold, each in his own way.
   regulars: three(
     { ...hoodie, topA: "#101010", topB: "#d4af37", topP: "block", lowA: "#101010", lowB: "#d4af37", hatA: "#101010", hatB: "#d4af37", shoe: "#d4af37", shoeB: "#101010", sole: "#f4f4f2", chain: "gold" },

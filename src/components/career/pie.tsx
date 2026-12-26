@@ -40,7 +40,7 @@ export function PieChart({ slices, cut, lead, label, numbers, className }: { sli
         </g>
       ))}
       {parts.map(({ s, to }) => {
-        const [x, y] = pt(to, 48);
+        const [x, y] = pt(to, lead ? 48 : 41);
         return <line key={s.k} x1="50" y1="50" x2={x} y2={y} className="cr-pie-cut" />;
       })}
       {numbers &&
@@ -216,8 +216,15 @@ export function AbilityPicker({ table: t, pie, now, onPie }: { table: BuilderTab
     <div className="cr-abilities">
       <HowTakeovers table={t} held={has.main} now={at(has.main)} />
       <h2 className="rx-h !mb-1">Pick your takeover</h2>
-      <p className="cr-fine !mb-3 !mt-0">You carry one. Tap one to see its numbers.</p>
-      {group(choices.main, true, has.main.ability.id, (main) => onPie({ ...pie, main }))}
+      <p className="cr-fine !mb-3 !mt-0">{pie.open ? "You carry two. This is the first. Tap one to see its numbers." : "You carry one. Tap one to see its numbers."}</p>
+      {group(choices.main, true, has.main.ability.id, (main) => onPie({ ...pie, main, ...(pie.also === main ? { also: has.main.ability.id } : {}) }))}
+      {pie.open && (
+        <>
+          <h2 className="rx-h !mb-1">Pick your second takeover</h2>
+          <p className="cr-fine !mb-3 !mt-0">Any other one.</p>
+          {group(choices.main.filter((h) => h.ability.id !== has.main.ability.id), true, pie.also ?? "", (also) => onPie({ ...pie, also }))}
+        </>
+      )}
       <h2 className="rx-h !mb-1">Pick your always-on ability</h2>
       <p className="cr-fine !mb-3 !mt-0">Smaller than a takeover, but it works on every play. Nothing to fill.</p>
       {group(choices.second, false, has.second.ability.id, (second) => onPie({ ...pie, second }))}
@@ -270,7 +277,7 @@ export function PieView({ table: t, player: p, onChange }: { table: BuilderTable
         {pie("skill", "Skills")}
         {pie("body", "Body")}
       </div>
-      <p className="mt-5 text-[13px] leading-snug text-muted-foreground">Your pies are who you are, so they don't change. Ceiling raises can push a skill a few points past its slice.</p>
+      <p className="mt-5 text-[13px] leading-snug text-muted-foreground">Your pies are who you are, so they don't change. {p.pie.open ? "They set what was cheap to build. Only your size sets the limits." : "Ceiling raises can push a skill a few points past its slice."}</p>
     </>
   );
 }

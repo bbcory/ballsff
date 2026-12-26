@@ -1,4 +1,5 @@
 /** What draws the squad (squad-stage.tsx). Loaded only when a squad is shown. Colors here are light and paint, not app theme. */
+import type { Move } from "@/components/rebuild/athlete/athlete-data";
 import * as THREE from "three";
 import { Athlete, Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { loadHero, makeHero } from "@/components/rebuild/athlete/hero";
@@ -9,7 +10,8 @@ import type { StageMan } from "./squad-stage";
 
 const LEVEL = 1;
 /** How each spot stands, so three men never stand alike. */
-const POSES = ["i_hips", "i_tall", "i_shake"] as const;
+// (Basketball's own standing moves: the shared list of names only knows the ones both sports have.)
+const POSES = ["i_hips", "i_tall", "i_shake"] as string[] as Move[];
 interface Up {
   key: string;
   ath: Athlete;
@@ -48,7 +50,7 @@ export async function openStage(canvas: HTMLCanvasElement) {
     cam.aspect = w / h;
     // Far enough back for the tallest man and for a third of the width each.
     const half = Math.tan((cam.fov * Math.PI) / 360);
-    const d = Math.max(8.1 / (2 * half), (3 * 3.5) / (2 * half * cam.aspect));
+    const d = Math.max(8.1 / (2 * half), (3 * 3.95) / (2 * half * cam.aspect));
     step = (2 * d * half * cam.aspect) / 3;
     cam.position.set(0, 4.4, d);
     cam.lookAt(0, 3.6, 0);

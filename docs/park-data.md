@@ -28,7 +28,7 @@ For the lead to take to Cory. No table is made by a chat. Each chat adds its own
 - The computer's eight teams each have their own (`team-outfits.ts`). Your squad wears stand-ins (`park-outfits.ts`) until closets are saved.
 - A game decides once, as it opens, who wears what (`dressGame`). What isn't loaded by then is a plain uniform for that whole game.
 
-## Several phones in one game (Park online)
+## Several phones in one game (Park online): what the database needs for several phones in one game
 
 Written by the Park online chat. **Nothing here has been run.** No chat changes the database: the lead takes this to Cory.
 Rewards and outfits are another chat's list; this is only the room a game is played in.

@@ -12,7 +12,9 @@ import { aiValue, bestFor, makePick, onClock } from "@/lib/rebuild/draft";
 import { POS_ATTRS, ovrFrom } from "@/lib/rebuild/positions";
 import type { RebuildSave } from "@/lib/rebuild/season";
 import type { Player, Pos } from "@/lib/rebuild/types";
-import type { CareerPlayer, DraftPick, DraftView, Fact } from "../../contract";
+import type { CareerPlayer, DraftPick, DraftView, Fact, FootballPos } from "../../contract";
+import { openOverall } from "../../open";
+import { tables } from "../engine/tables";
 import { hashId } from "@/lib/rebuild/ratings";
 import { asEnginePlayer, meId, overallNow } from "./roster";
 import type { NflWorld } from "./state";
@@ -99,7 +101,7 @@ export interface GradeParts {
 }
 
 /** His overall at his ceilings, the way scouts project it. */
-export const ceilingOvr = (p: CareerPlayer) => ovrFrom(p.pos as Pos, Object.fromEntries(POS_ATTRS[p.pos as Pos].map((k) => [k, p.ceil[k] ?? p.now[k] ?? 50])));
+export const ceilingOvr = (p: CareerPlayer) => (p.open ? openOverall(tables()[p.pos as FootballPos], p.ceil) : ovrFrom(p.pos as Pos, Object.fromEntries(POS_ATTRS[p.pos as Pos].map((k) => [k, p.ceil[k] ?? p.now[k] ?? 50]))));
 
 export function gradeParts(w: NflWorld, p: CareerPlayer, injuries: number): GradeParts {
   const ovr = overallNow(p);

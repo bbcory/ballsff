@@ -502,4 +502,20 @@ describe("career football: one down, graded on his own job", () => {
     s.choose(0);
     expect([s.next()!.down.sim.o.play.id, s.next()!.hot]).toEqual([list[0], true]);
   });
+
+  it("two takeovers take turns on one meter, the first one first", () => {
+    const b = T.WR.starters[0]!.build;
+    const [first, second] = [T.WR.pies.skill[0]!.main.id, T.WR.pies.skill[2]!.main.id];
+    const s = new CareerSession(ask("WR", "full", 11, { player: { ...player("WR"), now: b.ceil, open: true, pie: { ...b.pie!, open: true, main: first, also: second } } as CareerPlayer }));
+    s.arcade = [0, 0];
+    const seen: string[] = [];
+    const thumb = makeRng(5);
+    for (let n = 0; n < 60 && seen.length < 3; n++) {
+      s.heat = s.hotLeft ? s.heat : 1;
+      if (!s.next()) break;
+      if (s.takeOver()) seen.push(s.sig!.id);
+      s.done(autoDown(s.next()!.down, 0.7, thumb));
+    }
+    expect(seen).toEqual([first, second, first]);
+  }, 60_000);
 });

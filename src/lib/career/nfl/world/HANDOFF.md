@@ -133,3 +133,15 @@ Before this pass the same careers went 82% in round one (ordinary running backs 
 Great careers (an All-American, a big award) still go in round one; a backup who never started is usually a
 late-round pick or undrafted. Re-run with `scripts/draft-check.ts` in this folder (one position a process, four at once); `scripts/gameday/career-life.ts`
 runs one whole career.
+
+## Box scores and teammates (Dec 25, 2026)
+Every game has a box score now, his team and the other, and it adds up. A simmed game: `simCareerGame` returns `box` from
+`box.ts` (`simBox`), which takes the engine's stat lines, puts his career line in, and then evens out the rest (his
+passes are shared out to the receivers, a receiver's catches come off the quarterback's teammates, sacks and picks
+match across the line, touchdowns stay near the score). A played game: the engine's `CareerSession.result()` fills it.
+A week he sits out: `simWithout` runs an engine game without him (`collegeWithout` uses it, no more `quickScore`).
+`run.ts` keeps `SeasonRun.boxes` (one per game) and `SeasonRun.mates` (season totals), and `squadOf` turns a finished
+season into a `Squad` in `w.squads`. Pro years: the league's own box of his team's game is kept in `pro.boxes` (cleared
+when `boxYear` changes), and after a game he plays himself the league's stat lines for that game are swapped for the
+real box, so teammates' season totals are the sum of the box scores. Size: a college season's boxes are about 43 KB,
+all past teams of a whole career about 23 KB. Tests: `box.test.ts`, `mates.test.ts`.
