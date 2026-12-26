@@ -28,7 +28,7 @@ import { parkAfter, parkCatch, parkPass } from "./park-moves";
 import { bumpOf, landOf, type Side } from "./bumps";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
 import { CLOSE, duelMoves, loads, missOf, OPENED, stanceOf, STILL } from "./duel-moves";
-import { AirMan } from "./air-men";
+import { AirBall, AirMan } from "./air-men";
 import { Arm, type ToBall } from "./in-the-air";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
 import { has, likeOf, packsSoon, ready, want } from "@/components/rebuild/athlete/packs";
@@ -2809,6 +2809,7 @@ export class Stage {
   /** Free football: each man of it as he is seen (air-men.ts), and the words since the last picture that nobody else has drawn. */
   private airMen = new Map<string, AirMan>();
   private airWords: string[] = [];
+  private airBall = new AirBall();
   private airborne(sim: PlaySim, e: Ent, r: Rig, dt: number) {
     const w = sim.free!, m = w.men.find((x) => x.id === e.id);
     // (Down after a bump: up again so that he is on his feet when the game lets him run.)
@@ -4817,7 +4818,9 @@ export class Stage {
       const f = sim.free.ball, flat = Math.hypot(f.vx, f.vy);
       this.loose = this.hop = null;
       this.fum = this.meet = null;
-      this.ball.position.set(f.x - HALF, Math.max(0.17 * PS, f.z), -f.y);
+      // (The last bit of its way into the hands that will have it: air-men.ts.)
+      const seen = this.airBall.step(sim.free, this.airMen.values(), dt)!;
+      this.ball.position.set(seen[0], Math.max(0.17 * PS, seen[1]), seen[2]);
       this.ball.rotation.order = "YXZ";
       this.ball.rotation.set(Math.atan2(f.vz, Math.max(2, flat)) * 0.8, -Math.atan2(f.vx, f.vy), this.spin);
       this.ballShadow.visible = true;
