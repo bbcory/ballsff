@@ -676,6 +676,13 @@ export class Rig {
     return this.own?.id ?? "";
   }
   /** How far through his made move he is (1 = none). */
+  /** Puts the move he is in at this frame of it (30 a second); true: that is its end. */
+  frame(f: number): boolean {
+    if (!this.own || !this.ath) return true;
+    const n = lengthOf(this.own.id as FootballMove) * 30;
+    this.ath.seek(clamp(f / n, 0, 1));
+    return f >= n;
+  }
   get through() {
     return this.own && this.ath ? this.ath.through : 1;
   }
@@ -938,7 +945,7 @@ export class Rig {
     const down = e.pose === "down" && !beaten && !this.risen;
     // (Arcade: with his arms out wide he goes round no faster than a man can, quicker when he is running.)
     const round = turn(this.face, head) * Math.min(1, dt * 12);
-    const most = arcadeFootball() && !hasBall ? (e.pose === "cover" ? 5.5 : this.airy && /^(au|ld|dv|dg|du|dq)/.test(this.doing) ? 5 : 6.5 + speed * 1.2) * dt : 9;
+    const most = arcadeFootball() && (!hasBall || this.airy) ? (e.pose === "cover" ? 5.5 : this.airy ? (/^(au|ld|dv|dg|du|dq|tw|df|ab|ad|ln)/.test(this.doing) ? (/^tw/.test(this.doing) ? 7 : 5) : Math.min(12, 6.5 + speed * 1.2)) : 6.5 + speed * 1.2) * dt : 9;
     this.face += clamp(round, -most, most);
     this.root.position.set(nx + this.nx + this.lx - HALF, 0, -(ny + this.ny + this.ly));
     this.root.rotation.y = -this.face;
@@ -1836,7 +1843,7 @@ export class Rig {
     const R = BALL_R;
     // (Free football: his hands to the ball, and all of it at the speed of arms; everything below, the ball too, goes by where they are then.)
     if (this.airy) {
-      if (tb || this.arms[0].k || this.arms[1].k || this.eyesOn > 0) this.goForIt(tb, R, o.dt);
+      if (tb || this.arms[0].k || this.arms[1].k || this.eyesOn > 0 || this.gaze[1].w < 0.9999) this.goForIt(tb, R, o.dt);
       ath.steady(o.dt, this.arms[0].k || this.arms[1].k ? 15 : own ? 12 : 9, [wasFresh, wasFresh]);
     }
     const tk = this.taking;
@@ -1951,7 +1958,7 @@ export class Rig {
     if (one !== null) return on[one]!.toArray();
     _b3.set(aim[0], aim[1], aim[2]);
     // (Hands that are still apart: it is on the nearer one, and comes between them as they close.)
-    const apart = clamp((on[0]!.distanceTo(on[1]!) - 0.6 * R) / (1.6 * R), 0, 1), left = clamp(0.5 + (on[1]!.distanceTo(_b3) - on[0]!.distanceTo(_b3)) / (2 * R), 0, 1);
+    const apart = clamp((on[0]!.distanceTo(on[1]!) - 0.6 * R) / (1.6 * R), 0, 1), left = clamp(0.5 + (on[1]!.distanceTo(_b3) - on[0]!.distanceTo(_b3)) / (0.7 * R), 0, 1);
     return on[1]!.clone().lerp(on[0]!, 0.5 + (left - 0.5) * apart).toArray();
   }
   private arms = [new Arm(), new Arm()] as const;
@@ -1962,7 +1969,7 @@ export class Rig {
     // (His head turns to it and away again; it is never there at once.)
     this.eyesOn += clamp((to?.eyes ?? 0) - this.eyesOn, -dt / 0.2, dt / 0.2);
     if (to && to.eyes > 0.01) this.seenAt = to.look;
-    if (this.eyesOn > 0.01 && this.seenAt) {
+    if (this.seenAt && (this.eyesOn > 0.01 || this.gaze[1].w < 0.9999)) {
       const look = this.seenAt, eyes = this.eyesOn * this.eyesOn * (3 - 2 * this.eyesOn);
       // (Neck and head share it, and no neck goes further than a neck.)
       for (const [b, w] of [[BI.neck, 0.45], [BI.head, 1]] as const) {
@@ -1978,7 +1985,10 @@ export class Rig {
         const was = this.gaze[b === BI.neck ? 0 : 1]!;
         _d1.copy(was.rotateTowards(_d1, 7 * dt));
         q.parent!.getWorldQuaternion(_d2);
-        q.quaternion.premultiply(_d3.copy(_d2).invert().multiply(_d1).multiply(_d2));
+        // (A ball that goes by behind him changes from the one shoulder to the other: his head goes round to it at the speed of a neck.)
+        const g = this.gaze[b === BI.neck ? 0 : 1];
+        g.rotateTowards(_d3.copy(_d2).invert().multiply(_d1).multiply(_d2), 6 * dt);
+        q.quaternion.premultiply(g);
         q.updateWorldMatrix(false, true);
       }
     }
@@ -2200,7 +2210,7 @@ class Sparks {
 // ---------------------------------------------------------------- the stage
 
 /** What free football is played with. */
-const AIR_PACKS = ["nfl-air", "nfl-catches", "nfl-dive", "nfl-land"] as const;
+const AIR_PACKS = ["nfl-air", "nfl-catches", "nfl-dive", "nfl-land", "nfl-two", "nfl-defend", "nfl-coverage"] as const;
 export class Stage {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -2866,16 +2876,18 @@ export class Stage {
     if (m && /^ad(Side|Back)$/.test(r.doing) && m.down < 0.45 && r.through > 0.4) r.rise(true, e, 1.6);
     // (These first, before all the other packs: his very first ball is caught with them. Asked again only if it could not be had.)
     for (const p of AIR_PACKS) void want(p);
-    if (!m || !has("auUp", "nfl")) return;
+    if (!m) return void this.airMen.get(e.id)?.away(r, w.t);
+    if (!has("auUp", "nfl")) return;
     let man = this.airMen.get(e.id);
     if (!man) this.airMen.set(e.id, (man = new AirMan(e.id, strHash(e.id) % 4)));
     // The other man, if he is up there too.
     const o = m.leap ? w.men.find((x) => x !== m && x.leap?.kind === "jump" && Math.hypot(x.x - m.x, x.y - m.y) < 0.6 * m.tall) : undefined, or = o && this.rigs.get(o.id);
     // (A new jump: what touched him in the last one is over. The word "up" of a thumb between two steps never gets here.)
     if (m.leap && !m.leap.from && !m.bumped && r.touchedOn && w.t - m.leap.at < 0.1) r.touchedOn = null;
-    man.step(r, m, w, dt, o && or ? { ...or.joints(), up: o.up } : null, (dx, dy) => void bring(w, m, dx, dy));
-    // (Turned so that the dive goes the way he flies.)
-    if (man.face !== null) r.watch = man.face;
+    man.step(r, m, w, dt, o && or ? { ...or.joints(), up: o.up } : null, (dx, dy) => void bring(w, m, dx, dy), w.men.find((x) => x.side !== m.side && Math.hypot(x.x - m.x, x.y - m.y) < 2 * m.tall) ?? null);
+    // (Turned so that the dive goes the way he flies, or so that the two of them fit together.)
+    const to = man.faces ?? man.face;
+    if (to !== null) r.watch = to;
   }
   private reach(sim: PlaySim, e: Ent, r: Rig, look: string, left: number, sure = false) {
     if (r.taking && (r.taking.look === look || left < 0.2)) return;

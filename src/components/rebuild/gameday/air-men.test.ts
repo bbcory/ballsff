@@ -18,7 +18,7 @@ function dummy() {
     },
     show: (id) => (did.push(id), true),
     quit: () => void did.push("quit"),
-    grab: null, taking: null,
+    frame: () => false, grab: null, taking: null,
     take: (id) => void (did.push(id), Object.assign(r, { taking: { id } })),
     joints: () => {
       const s = (o: number): V3 => [at.x - HALF + o, 0.82 * T + at.up, -at.y];
