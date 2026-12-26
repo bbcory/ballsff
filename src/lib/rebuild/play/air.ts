@@ -128,7 +128,9 @@ export interface Man {
   yields?: boolean;
   /** How much worse his jump may be timed than the receiver's and he still gets a hand on it (seconds). Between two people: he has to be a little better. */
   edge?: number;
-  /** The computer's man: how good he is when both have a hand at it. */
+  /** A defender with a receiver this near only holds on to it this close to the top of his jump (instead of BESIDE). */
+  grip?: { near: number; top: number };
+  /** How good he is when both have a hand at it. */
   fights?: number;
   /** The computer's defender: mostly he knocks it away. */
   plain?: boolean;
@@ -600,12 +602,12 @@ function hands(w: Air) {
     const best = took[0]!, foe = tries.filter((t) => t.m.side !== best.m.side && (t.took || t.gap <= t.snap)).sort((p, q) => worth(q) - worth(p))[0];
     const lead = foe ? worth(best) - worth(foe) : 9;
     // The computer's corner has a hand at it too, and the better claim: he gets it away before it is in.
-    if (foe?.m.plain && foe.m.leap && lead < 0) return away(w, foe.m);
+    if (foe && foe.m.side === "d" && foe.m.fights !== undefined && foe.m.leap && lead < 0) return away(w, foe.m);
     // Two pairs of hands on it at once and nobody clearly better: up it goes again.
     // (Once. The second time the better of the two has it, however little better.)
     if (lead < 0.16 && !b.shared && !(over && best.m === over)) return (b.shared = true), pop(w, best.m, "bobble", foe?.m);
     // With a receiver at his side a defender only gets a hand on it, unless he is right at the very top of his jump.
-    const rule = best.m.plain ? BESIDE.plain : BESIDE;
+    const rule = best.m.grip ?? (best.m.plain ? BESIDE.plain : BESIDE);
     const beside = best.m.side === "d" && w.men.some((m) => m.side === "o" && hyp(m.x - best.m.x, m.y - best.m.y) < rule.near);
     if (best.m.side === "d" && (over || best.time < 2 || (beside && off(best.m, best.m.leap?.meets?.t ?? w.t) > rule.top)) && (best.m.leap || beside)) return away(w, best.m);
     w.held = best.m.id;

@@ -149,10 +149,10 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     const what = (k: number): Throw => (set ? set[k % set.length]![0] : orderOf(at(k))[k % orderOf(at(k)).length]!);
     const m = at(k), kind = what(k), level = flow || m === "corner" ? Math.min(0.9, 0.1 + run.current.row * 0.05) : 0.5;
     setSays(null);
-    // The same world goes on: he is where he is. (He covers: one ball at a time still.)
-    if (was && k > 0 && m !== "corner" && was.mode !== "corner") return was.again(kind, { mode: m, level, soon: at(k + 1) === "covered" ? what(k + 1) : null, luck: set && makeRng(500 + (k % set.length)) });
+    // The same world goes on: he is where he is, on either side of the ball.
+    if (was && k > 0 && (m === "corner") === (was.mode === "corner")) return was.again(kind, { mode: m, level, soon: at(k + 1) === "covered" ? what(k + 1) : null, luck: set && makeRng(500 + (k % set.length)) });
     const play = ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!;
-    sim.current = new AirPractice({ off, def, play, los: practiceLos(), rng: makeRng(set ? 500 : freshSeed()) }, m, kind, k % 2 ? 1 : -1, level, room, !!flow || !!set);
+    sim.current = new AirPractice({ off, def, play, los: practiceLos(), rng: makeRng(set ? 500 : freshSeed()) }, m, kind, k % 2 ? 1 : -1, level, room, !!flow || !!set || m === "corner");
     if (was) sim.current.takes(was);
     cut.current = true;
   }, []);
@@ -216,7 +216,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
           setRow(r.row);
           if (r.row > r.best) (r.best = r.row), setBest(r.best), props.current.flow?.onBest?.(r.best);
         }
-        if (s.end && (s.mode === "corner" ? s.t - s.endAt > 0.8 && s.me.down <= 0 : s.ready)) (tail = []), next();
+        if (s.end && s.ready) (tail = []), next();
       }
       const now2 = sim.current!;
       stage.aim(eye.shot(now2, held ? 0 : dt, cut.current), dt, cut.current);
