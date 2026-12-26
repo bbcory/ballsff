@@ -1,4 +1,5 @@
 /** The camera of free football while one ball is thrown to one man. Pure, so that how long the ball can be seen can be measured (scripts/air/see.ts). */
+import { parkField } from "@/lib/park/field";
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import type { AirPractice } from "@/lib/rebuild/play/air-practice";
 import { leapShot } from "./air-leap";
@@ -52,7 +53,7 @@ const SWING = (80 * Math.PI) / 180;
  * followed at once, the look from the side goes out and comes back gently.
  */
 /** He has scored and stays there: so far round to his front the camera comes (radians), in so long (seconds), and so much nearer (yards). His face and his dance are seen. */
-const SCORED = { round: (125 * Math.PI) / 180, in: 0.95, near: 2.2 } as const;
+const SCORED = { round: (150 * Math.PI) / 180, in: 0.95, near: 2.2, /** The end zone is so deep, and the camera stays this far before its end (behind it are people, or a fence). */ deep: 10, before: 0.7 } as const;
 export class AirCam {
   private scored = 0;
   private lean = 0;
@@ -65,7 +66,9 @@ export class AirCam {
     if (!this.scored) return want;
     // (Round by the inside of the field: outside there are people, or a fence.)
     const u = this.scored * this.scored * (3 - 2 * this.scored), side = (s.me.x > FIELD_W / 2 ? -1 : 1) * (Math.cos(s.heading) >= 0 ? 1 : -1);
-    return { ...want, back: (want.back ?? 9) - SCORED.near * u, orbit: (want.orbit ?? 0) + side * SCORED.round * u, round: 30 };
+    // (Only as far round as there is room in front of him: scored deep in the end zone, it stays more beside him.)
+    const back = (want.back ?? 9) - SCORED.near * u, f = parkField(), end = (s.way > 0 ? (f ? f.from + f.len : 100) + SCORED.deep : (f ? f.from : 0) - SCORED.deep) - s.o.los, room = (end - s.me.y) * s.way - SCORED.before, most = Math.min(SCORED.round, Math.acos(Math.max(-1, Math.min(1, -room / back))));
+    return { ...want, back, orbit: (want.orbit ?? 0) + side * most * u, round: 30 };
   }
   private follow(s: AirPractice, dt: number, cut: boolean): CamWant {
     const base = airShot(s), slow = base.round ?? 2.2, look = LOOKS[feelOf(s)];
