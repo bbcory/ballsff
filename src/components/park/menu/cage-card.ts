@@ -10,7 +10,7 @@ export function cageCard(row: { won: readonly unknown[]; best: number }, next: s
   const line = "One man at the Cage, first to 7. Win and a better one comes.";
   if (cut) {
     // (Said before he taps, or he thinks a new man comes.)
-    const [his, theirs] = cut, waits = `${next} is waiting. ${his === theirs ? `It's ${his}-${theirs}` : his > theirs ? `You're up ${his}-${theirs}` : `You're down ${his}-${theirs}`}.`;
+    const [his, theirs] = cut, waits = `${next} is waiting. ${his === theirs ? `It's ${his} all` : his > theirs ? `You're up ${his} to ${theirs}` : `You're down ${his} to ${theirs}`}.`;
     return { name: "One on one", line: waits, short: waits, best: now || row.best, unit: wins(now || row.best), under: now ? "In a row" : "Best row", tap: "Keep playing", start: "Keep playing", onOpen };
   }
   return now
