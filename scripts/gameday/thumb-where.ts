@@ -17,7 +17,7 @@ for (let seed = 1; seed <= Number(N); seed++) {
     t.press(); g.step(); if (g.has(0) && s.phase === "live" && g.cleared) ballSteps++;
     for (; seen < s.events.length; seen++) { const e = s.events[seen];
       if (e.k === "trip") { trips++; move = null; touch = false; }
-      if (e.k === "move" && e.e === me.i) { moves++; const caught = e.beat >= 12; if (move && !move.done) add(`move ${move.kind}`, 0); move = { kind: caught ? "that beats him" : "that doesn't", n: e.n, done: false }; }
+      if (e.k === "move" && e.e === me.i) { moves++; /* (With the uneven reader: whether he went for it, not what the freeze would have been.) */ const caught = process.env["READS"] ? !!s.ents[me.man]?.__see?.out : e.beat >= 12; if (move && !move.done) add(`move ${move.kind}`, 0); move = { kind: caught ? "that beats him" : "that doesn't", n: e.n, done: false }; }
       if (e.k === "release" && e.e === me.i && e.kind !== "ft") last = { grade: e.kind === "dunk" ? "dunk" : e.grade, kind: e.kind, open: s.openness(me), three: e.three, chance: e.chance, move };
       if ((e.k === "make" || e.k === "miss" || e.k === "block") && last && (e.e === me.i || e.k !== "make")) { const p = e.k === "make" ? e.pts : 0; add(`release ${last.kind} ${last.grade}`, p); add(`look ${last.open > 0.2 ? "open" : last.open > -0.4 ? "half covered" : "covered"}`, p); add(last.move && s.n - last.move.n < 150 ? `shot after a move ${last.move.kind}` : "shot with no move before it", p); if (last.move) last.move.done = true; last = null; }
       if (e.k === "pass" && e.e === me.i) add("passes", 0); if (e.k === "make" && e.e !== me.i && s.ents[e.e].side === 0 && s.ents[e.e].from === me.i) add("made off his pass", e.pts);
