@@ -68,9 +68,9 @@ export class ParkDown {
     const stays = (e: Ent) => (e.side === "o" ? (M.o as string[]).includes(e.role) || M.line.includes(e.role) : M.d.includes(e.role));
     sim.ents = sim.ents.filter(stays);
     sim.byId = new Map(sim.ents.map((e) => [e.id, e]));
-    sim.skill = sim.skill.filter(stays);
+    Object.assign(sim, { skill: sim.skill.filter(stays) });
     sim.targets = sim.targets.filter(stays);
-    for (const e of sim.ents) e.mark = e.blk = e.eng = e.man = undefined;
+    for (const e of sim.ents) for (const k of ["mark", "blk", "eng", "man"] as const) delete e[k];
     const put = (e: Ent, x: number, y: number) => Object.assign(e, { x, y, sx: x, sy: y });
     for (const e of sim.ents) if (e.side === "o") (M.line.includes(e.role) ? put(e, 22.5, -1) : put(e, ...o.play.at[e.role as Man]));
     this.snapper = sim.at("o", "TE");
