@@ -131,7 +131,7 @@ const AWAY = `(async () => { const nap = (n) => new Promise((r) => setTimeout(r,
 if (only.includes("away")) both.push(run(`${tag}-away`, "go=hoops&mode=game", AWAY, 32));
 // Two minutes each of the real Park and career basketball, played by a thumb. Written down beside the sound: what the game said, where the
 // ball was in the picture and whether it could be seen, every dribble the picture showed (scripts/sound/explain.ts reads it).
-const HOOPS = (park: boolean) => `(async () => { const nap = (n) => new Promise((r) => setTimeout(r, n));
+const HOOPS = (park: boolean, fouls = false) => `(async () => { const nap = (n) => new Promise((r) => setTimeout(r, n));
   const url = (re) => performance.getEntriesByType("resource").map((r) => r.name).find((n) => re.test(n));
   const L = (window.__log2 = { said: [], ball: [], bounce: [], heard: [], words: [] }); const now = () => +(performance.now() / 1000).toFixed(3); let had = 0, seen = 0, of = null, thumb = null, was = "";
   for (let i = 0; i < 100 && !(url(/nba\\/play\\/sim\\.ts/) && url(/gameday\\/court3d\\.ts/)); i++) await nap(200);
@@ -144,10 +144,12 @@ const HOOPS = (park: boolean) => `(async () => { const nap = (n) => new Promise(
   const tb = C.Court3D.prototype.takeBounces; C.Court3D.prototype.takeBounces = function () { const n = tb.call(this); if (n) L.bounce.push([now(), n]); return n; };
   const fr = C.Court3D.prototype.frame; C.Court3D.prototype.frame = function (h, ...a) { const o = fr.call(this, h, ...a); const t = now();
     if (h !== of) { of = h; seen = 0; }
-    for (; seen < h.events.length; seen++) { const e = h.events[seen]; L.said.push([t, e.k, e.how ?? e.kind ?? e.v?.toFixed?.(1) ?? "", e.e ?? -1, e.lost ? 1 : 0]); }
+    for (; seen < h.events.length; seen++) { const e = h.events[seen]; L.said.push([t, e.k, e.how ?? e.kind ?? e.v?.toFixed?.(1) ?? e.shots ?? "", e.e ?? -1, e.lost ? 1 : 0]); }
     const p = this.ballOn(), w = innerWidth, me = h.ctrl[h.offTeam === 0 ? 0 : 1];
     L.ball.push([t, +this.ball.position.y.toFixed(2), p && p[0] > 0 && p[0] < Math.max(w, innerHeight) && p[1] > 0 && p[1] < Math.max(w, innerHeight) ? 1 : 0, h.ball.state[0], h.ball.state === "held" ? h.ball.holder : -1, me, h.phase[0]]);
     for (; had < __heard.length; had++) { const c = __heard[had]; L.heard.push([+c.at.toFixed(3), c.id, +c.vol.toFixed(2)]); } return o; };
+  // (A foul every nine seconds of live play, by the man on the ball: on the floor, then with a free throw, in turn. The game's own call.)
+  if (${fouls}) { let k = 0; setInterval(() => { const h = of; if (!h || h.phase !== "live" || h.ball.state !== "held") return; const on = h.ents[h.ball.holder], by = h.ents[on.man]; if (by) h.whistle(on, by, k++ % 2 ? 1 : 0); }, 9000); }
   setInterval(() => { const b = [...document.querySelectorAll("button")].find((x) => /^(take the floor|tip off|start|continue|next quarter|next half|keep going|play on|let.s go|keep playing|back to|got it|skip|check in|ready)/i.test(x.innerText.trim())); if (b) { L.words.push([now(), "pressed " + b.innerText.trim().slice(0, 30)]); b.click(); }
     const x = document.body.innerText.replace(/\\s+/g, " ").slice(0, 160); if (x !== was) { was = x; } }, 700); })()`;
 if (only.includes("parkhoops")) {
@@ -155,6 +157,7 @@ if (only.includes("parkhoops")) {
   await yard.listen();
   both.push(run(`${tag}-park-hoops`, "three=sunday&seed=11", HOOPS(true), 100, "play.html", (yard.httpServer!.address() as { port: number }).port));
 }
+if (only.includes("fouls")) both.push(run(`${tag}-fouls`, "go=hoops&mode=game", HOOPS(false, true), 75));
 if (only.includes("career")) both.push(run(`${tag}-career-hoops`, "go=hoopcareer&mode=full", HOOPS(false), 100));
 await Promise.all(both);
 await stop();

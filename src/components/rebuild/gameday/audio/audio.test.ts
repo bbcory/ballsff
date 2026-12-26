@@ -157,6 +157,12 @@ describe("basketball", () => {
     expect(hear({ k: "clock", lost: true })).toEqual(["whistle"]);
     expect(hear({ k: "clock" })).toEqual(["horn"]);
   });
+  it("no whistle for a bump that is played on; one for a foul that stops play or sends him to the line", () => {
+    const bump = { k: "foul", on: 0, by: 5, shots: 0 };
+    expect(hear(bump, sim({ phase: "live" }))).toEqual([]);
+    expect(hear(bump, sim({ phase: "dead" }))).toEqual(["whistle"]);
+    expect(hear({ ...bump, shots: 1 }, sim({ phase: "live" }))).toEqual(["whistle"]);
+  });
   it("nobody has a whistle or a horn at a street court", () => {
     for (const ev of [
       { k: "foul", on: 0, by: 5, shots: 2 },
