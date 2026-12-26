@@ -188,10 +188,10 @@ const bestKept = () => {
 };
 /** The Lot as the practice's ground, in yards from its line (the Lot's 62): sideline to sideline, and two yards short of the fence behind the far end zone. */
 const ROOM = { left: 0, right: FIELD_W, far: 46 };
-/** A team's five with this man third, which is the first corner: as the corners take turns he has the first ball and the last. Nobody named: as they stand. */
-function cornerFirst(crew: ReturnType<typeof footballCrew>, id?: string) {
-  const at = id ? crew.findIndex((p) => p.id === id) : -1;
-  if (at >= 0 && at !== 2) [crew[2], crew[at]] = [crew[at]!, crew[2]!];
+/** A team's five with this man third, which is the corner on him (`on`), or anywhere but third. Nobody named: as they stand. */
+function cornerIs(crew: ReturnType<typeof footballCrew>, id: string | undefined, on: boolean) {
+  const at = id ? crew.findIndex((p) => p.id === id) : -1, to = on ? 2 : 3;
+  if (at >= 0 && (at === 2) !== on) [crew[to], crew[at]] = [crew[at]!, crew[to]!];
   return lineupOf(crew);
 }
 /** Balls alone before the corner comes by himself. */
@@ -207,9 +207,9 @@ function Practice({ seed, me, onLeave }: { seed: number; me?: LotYou | undefined
   const game = useMemo(() => new LotGame(foe, seed, me), [foe, seed, me]);
   useDressed(() => footballOutfits(foe, [game.me].map((x) => ({ id: x.id })), myOutfit(), game.me.id), seed);
   // (His practice wants its receiver third of the five, and a corner of the Lot's on him.)
-  const [off, def] = useMemo(() => {
+  const [off, his, others] = useMemo(() => {
     const [thrower, snapper, a, b] = game.mates as [typeof game.me, typeof game.me, typeof game.me, typeof game.me];
-    return [lineupOf([thrower, snapper, game.me, a, b]), cornerFirst(footballCrew(game.team, 5), man?.id)];
+    return [lineupOf([thrower, snapper, game.me, a, b]), cornerIs(footballCrew(game.team, 5), man?.id, true), cornerIs(footballCrew(game.team, 5), man?.id, false)];
   }, [game, man]);
   const them = { name: "Practice", nick: "Practice", ab: "PRA", c: game.team.c, c2: game.team.c2 };
   const kept = (n: number) => {
@@ -222,6 +222,8 @@ function Practice({ seed, me, onLeave }: { seed: number; me?: LotYou | undefined
   // ONE ON ONE (BB Players/FEEL.md) is what opens: him against one corner, four balls a go. The old run of balls is the warm-up behind its small button.
   const one = useOne();
   const [alone, setAlone] = useState(false);
+  // (Today's man has the first ball of a go and the last; a teammate of his the two between. The screen asks for the defense as it makes each ball.)
+  const ball = one.go.balls.length, def = !man || ball === 0 || ball >= 3 ? his : others;
   if (alone) return <AirPracticeScreen off={off} def={def} kit={kitFor(US, them)} onClose={onLeave} flow={{ alone: ALONE, best: bestKept(), onBest: kept }} room={ROOM} />;
   return (
     <AirPracticeScreen
