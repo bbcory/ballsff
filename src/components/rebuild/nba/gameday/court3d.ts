@@ -1423,7 +1423,10 @@ export class Court3D {
         this.rigs.forEach((m, i) => {
           if (i === him || i === thrower) return;
           m.headAt(_fp);
-          const [hx, hz] = [(_fp.x + m.root.position.x) / 2 - f.from.x, (_fp.z + m.root.position.z) / 2 - f.from.z];
+          // (Where he is at the height the ball comes by: bent over or leaning in, his head is a good foot from his hips.)
+          m.hipsAt(_hipsAt);
+          const high = clamp(((f.from.y + to.y) / 2 + arc * 0.7 - _hipsAt.y) / Math.max(0.5, _fp.y - _hipsAt.y), 0, 1);
+          const [hx, hz] = [lerp(_hipsAt.x, _fp.x, high) - f.from.x, lerp(_hipsAt.z, _fp.z, high) - f.from.z];
           const w0 = clamp((hx * dx + hz * dz) / (l * l), 0, 1);
           const then = (Math.max(0, w0 - w) * N) / 60;
           // (Where he will be when it comes by, a little sooner and a little later.)
