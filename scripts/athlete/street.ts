@@ -17,6 +17,13 @@ await Promise.all([loadAthletes("nba"), arcadeReady(), loadHero(1), loadHero(2)]
 const { want } = await import("@/components/rebuild/athlete/packs");
 await Promise.all(["lobs", "falls", "runs", "defense", "reads", "offball", "cheer", "dunks", "layups", "jumpers", "passes", "dribble", "handle", "stars", "street"].map((p) => want(`nba-${p}` as never)));
 const kits = [{ c: "#8a1538", c2: "#f4f4f2", ab: "MOR", city: "Morrow", name: "Rams" }, { c: "#1d4f91", c2: "#f4f4f2", ab: "BAY", city: "Bay", name: "Pilots" }] as const;
+// (&clothes=1: as Cory sees them, both teams in what they wear there.)
+if (q.has("clothes")) {
+  const [{ dressGame, loadStreet }, { SQUAD_NOW }, { TEAM_OUTFITS }] = await Promise.all([import("@/components/park/clothes/wear"), import("@/components/park/clothes/park-outfits"), import("@/components/park/clothes/team-outfits")]);
+  await Promise.all([loadStreet(1), loadStreet(2)]);
+  const them = PARK_TEAMS[num("foe", 0)]!;
+  dressGame({ ...Object.fromEntries(testSquad().map((p) => [p.id, SQUAD_NOW[p.id]])), ...Object.fromEntries(them.players.map((p, i) => [p.id, TEAM_OUTFITS[them.id]?.[i]])) }).on();
+}
 const cv = document.getElementById("c") as HTMLCanvasElement, court = new Court3D(cv, kits[0], kits[1]), c3 = court as any;
 court.resize(PW * BIG, PH * BIG);
 const who = q.get("who") ?? "good", seed = num("seed", 1);
@@ -27,7 +34,7 @@ if (KIND === "clip" && q.has("find")) {
     let saw = 0;
     while (!g.over && s.n < 36000) {
       th.press(); g.step();
-      for (const e of s.events.slice(saw)) { const f = fin.see(e, s.ents, () => true, true, e.k === "gather" && s.n < s.arc.fire[s.ents[e.e].team]); if (f && new RegExp(q.get("re")!).test(f.id)) found.push(`seed=${sd}&foe=${foe} ${(e.n / 60).toFixed(0)}s ${f.id} ${s.ents[e.e].shot.read.dist.toFixed(0)}ft`); }
+      for (const e of s.events.slice(saw)) { if (new RegExp(q.get("re")!).test(e.k === "down" && e.slide ? "slide" : e.k === "block" && (s.ents[e.by].pl.a.blk >= 80 || s.n < s.arc.fire[s.ents[e.by].team]) && e.how === "swat" ? "fence" : "-")) found.push(`seed=${sd}&foe=${foe} ${(e.n / 60).toFixed(0)}s ${e.k}`); const f = fin.see(e, s.ents, () => true, true, e.k === "gather" && s.n < s.arc.fire[s.ents[e.e].team]); if (f && new RegExp(q.get("re")!).test(f.id)) found.push(`seed=${sd}&foe=${foe} ${(e.n / 60).toFixed(0)}s ${f.id} ${s.ents[e.e].shot.read.dist.toFixed(0)}ft`); }
       saw = s.events.length;
     }
     await new Promise((ok) => setTimeout(ok));
@@ -95,7 +102,12 @@ for (let f = 0; f < num("s", 600) * 60 && over < N * GAP + 2; f++) {
   // (&kind=block : every shot a man sends into the fence who has earned it.)
   if (KIND === "block") for (const e of fresh as any[]) if (e.k === "block" && c3.rigs[e.by].wild && e.how !== "pin" && rows.length < EACH && s.n > num("from", 0) * 60) rows.push({ i: q.has("floor") ? -1 : e.by, f0: f, say: `block ${e.how} ${(s.n / 60).toFixed(0)}s blk ${s.ents[e.by]!.pl.a.blk}`, shots: [], on: [] });
   // (&kind=down : a breaker by a man on fire. &give=1 with it, or with &kind=clip&re=d_nape: the game is asked for one, where Park does not do it yet.)
-  if (KIND === "down") for (const e of fresh as any[]) if (e.k === "down" && e.how === "ankles" && rows.length < EACH) rows.push({ i: q.has("floor") ? -1 : e.e, f0: f, say: `${e.how} ${(s.n / 60).toFixed(0)}s T ${e.T}`, shots: [], on: [] });
+  if (KIND === "down") for (const e of fresh as any[]) if (e.k === "down" && e.slide && rows.length < EACH) rows.push({ i: q.has("floor") ? -1 : e.e, f0: f, say: `${e.how} ${(s.n / 60).toFixed(0)}s T ${e.T}`, shots: [], on: [] });
+  // (&kind=five : the park's five own moves, the first of each in this game. Game 7 against team 6 has them all.)
+  if (KIND === "five") for (const e of fresh as any[]) {
+    const [i, id] = e.k === "gather" ? [e.e, c3.rigs[e.e].finish?.id ?? ""] : e.k === "down" && e.slide ? [e.e, "bk_slide"] : e.k === "block" && c3.rigs[e.by].wild && e.how === "swat" ? [e.by, "g_fence"] : [0, ""];
+    if (/^(d_line|d_wild|d_nape|bk_slide|g_fence)$/.test(id) && !rows.some((x) => x.say.startsWith(id))) rows.push({ i, f0: f, say: `${id} ${(s.n / 60).toFixed(0)}s`, shots: [], on: [] });
+  }
   const all = KIND === "off" && over > 0;
   if (all && !rows.length) rows.push({ i: -1, f0: f, say: `over ${s.score.join("-")}`, shots: [], on: [] });
   const due = rows.filter((r) => r.shots.length < N && (f - r.f0) % GAP === 0);
@@ -103,7 +115,7 @@ for (let f = 0; f < num("s", 600) * 60 && over < N * GAP + 2; f++) {
   { const b = c3.ball?.position, p = (window as any).at_; if (b && p && s.n > 60) { const d = b.distanceTo(p) * 12; if (d > ((window as any).most_?.in ?? 0) && (s as any).park.check) (window as any).most_ = { in: +d.toFixed(1), sec: +(s.n / 60).toFixed(2), given: (s as any).park.check.given, t: (s as any).park.check.t, st: s.ball.state }; } (window as any).at_ = b?.clone(); }
   for (const r of due) {
     if (r.i < 0) { r.shots.push(KIND === "ck" && q.has("close") ? await createImageBitmap(cv, PW * BIG / 2 - 320, PH * BIG - 480, 640, 480, { resizeWidth: 640, resizeHeight: 296 }) : await createImageBitmap(cv, 0, 0, PW * BIG, PH * BIG, { resizeWidth: 640, resizeHeight: 296 })); r.on.push(s.ents.map((_, i) => c3.rigs[i].ath?.playing || c3.rigs[i].walks || "-").join(" ")); continue; }
-    const v = new THREE.Vector3().copy(c3.rigs[r.i].root.position).setY(KIND === "clip" || KIND === "block" ? c3.rigs[r.i].root.position.y + 4 : 3.4).project(c3.cam);
+    const v = new THREE.Vector3().copy(c3.rigs[r.i].root.position).setY(KIND === "clip" || KIND === "block" || KIND === "five" ? c3.rigs[r.i].root.position.y + 4 : 3.4).project(c3.cam);
     r.on.push(c3.rigs[r.i].ath?.playing || c3.rigs[r.i].handle[1]);
     r.shots.push(await createImageBitmap(cv, Math.round((v.x + 1) / 2 * PW * BIG - W / 2), Math.round((1 - v.y) / 2 * PH * BIG - H / 2), W, H));
   }
@@ -114,7 +126,7 @@ for (let f = 0; f < num("s", 600) * 60 && over < N * GAP + 2; f++) {
     const k = /^er?_(yap|shoo)$/.test(p) ? p : !p && /^o_(beckon|where|yawn|ankle|sway)$/.test(h) ? h : "";
     if (k && k !== was[i] && (!q.has("re") || new RegExp(q.get("re")!).test(k))) {
       count[k] = (count[k] ?? 0) + 1;
-      if (KIND !== "off" && KIND !== "ck" && KIND !== "clip" && KIND !== "block" && KIND !== "down" && KIND !== "play" && (KIND === "talk") === /^er?_/.test(k) && rows.filter((x) => x.say.startsWith(k)).length < EACH) rows.push({ i, f0: f, say: `${k} ${(s.n / 60).toFixed(0)}s man ${i}`, shots: [], on: [] });
+      if (KIND !== "off" && KIND !== "ck" && KIND !== "clip" && KIND !== "block" && KIND !== "down" && KIND !== "play" && KIND !== "five" && (KIND === "talk") === /^er?_/.test(k) && rows.filter((x) => x.say.startsWith(k)).length < EACH) rows.push({ i, f0: f, say: `${k} ${(s.n / 60).toFixed(0)}s man ${i}`, shots: [], on: [] });
     }
     was[i] = k;
   });

@@ -28,6 +28,8 @@ export interface ParkRules {
    * two baskets: nothing is taken back, nothing is checked, and the game is the arcade game's own that never stops (`flow`).
    */
   full?: boolean;
+  /** A game carried on: how often each man has had the ball at a check so far (man, times). */
+  tops?: [number, number][];
   /** Ones and twos in place of twos and threes. */
   ones?: boolean;
   /** Who has it first: 0 home, 1 away. */
@@ -393,6 +395,7 @@ export function parkIn(sim: HoopSim) {
     const ids = p.rules.persons ?? (sim.career ? [sim.career.id] : []);
     for (const e of sim.ents) if (e.team === 0 && ids.includes(e.pl.id)) p.people.add(e.i);
     for (const e of sim.ents) if (e.team === 1 && p.rules.persons1?.includes(e.pl.id)) p.people.add(e.i);
+    for (const [i, times] of p.rules.tops ?? []) if (sim.ents[i]) p.tops.set(i, times);
     if (p.rules.first === 1 && sim.offTeam === 0) sim.turnRound();
   }
   // The same check as after a basket. The game has just stood everybody in a line-up of its own: after a whistle they are put
@@ -421,6 +424,8 @@ export function parkIn(sim: HoopSim) {
   p.out = -1;
   sim.phase = "live";
   p.check = { t: 0, given: walk ? -1 : 0, top: top.i, by: top.man, gets: -1, give: CHECK.give, skip: false, spots };
+  // (At the very start the ball is his already: that is a turn at the check too.)
+  if (!walk) p.tops.set(top.i, (p.tops.get(top.i) ?? 0) + 1);
   if (!walk) sim.events.push({ k: "check", n: sim.n, e: top.i, by: top.man, T: CHECK.give });
 }
 

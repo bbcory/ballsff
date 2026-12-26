@@ -152,3 +152,9 @@ sentence to show.
 - `SeasonView.schedule[i].box` is that game's box score, also for a game he sat out, and `SeasonView.team` is every teammate's totals this season (`MateLine` = a box line plus `gp`, `year`, `ovr`).
 - `WorldKit.squads(w)` gives every finished season's team (`Squad {season, stage, team, ab, record, mates}`), for Legacy. Optional: a world without it shows no "Your teams".
 - Shared helpers are in `src/lib/career/box.ts` (`MateBook`, `addToBook`, `bookRows`, `boxTables`). The screens are `components/career/box-score.tsx`. Football is done. Basketball has none yet.
+
+## His guys (Dec 25, 2026)
+- `WorldKit.guys(w, p)` gives `GuysView`: the teammates and rivals the world follows for the whole career (`Guy`: bond, where he is, his latest season in a line, a log, his draft), the teammates he could star now, and how many more he may star (three at most). Optional: a world without it shows nothing.
+- Starring and letting go are actions with no todo: `act(w, p, "guy:star", { option: rosterId })`, `act(w, p, "guy:drop", { option: guyId })`. Asking one to come along is a normal decision todo, `guy:pitch`, that the world puts first after he signs or transfers.
+- **The draft rule changed, by the owner's call:** the class is the real class plus him **plus his guys and his rival** (made-up players who earned it: overall 60 and up). Generated players still only fill the back otherwise. They are ordinary league players from then on.
+- The screen is `components/career/guys.tsx` (`GuysCard`), on Season → Team and on Legacy. Football is done. Basketball has none yet.
