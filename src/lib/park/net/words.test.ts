@@ -66,6 +66,20 @@ describe("the one line about the line", () => {
     );
   });
 
+  it("the first word from a friend's phone at the start of a game is not him coming back", () => {
+    const w = new ParkWords(0, NAMES);
+    w.say(st({ role: "host", k: 1, here: [true, false, false] }), 100);
+    expect(w.say(st({ role: "host", k: 2, here: [true, true, false] }), 400)).toBe("");
+    expect(w.say(st({ role: "host", k: 3, here: [true, true, true] }), 700)).toBe("");
+    // A phone that never arrives at all is said after a few seconds.
+    const v = new ParkWords(0, NAMES);
+    v.say(st({ role: "host", k: 1, here: [true, true, false] }), 100);
+    expect(v.say(st({ role: "host", k: 2, here: [true, true, false] }), 3000)).toBe("");
+    expect(v.say(st({ role: "host", k: 3, here: [true, true, false] }), 6500)).toBe(
+      "The computer plays for Jo.",
+    );
+  });
+
   it("says when a teammate's phone drops and when he is back", () => {
     const w = new ParkWords(0, NAMES);
     w.say(st({ role: "host", k: 10 }), 0);
