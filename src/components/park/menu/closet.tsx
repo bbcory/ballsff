@@ -406,8 +406,8 @@ function Tile({ label, on, onPick, shape, yours = false, says = true, children }
 /** Not his yet: its shape in the dark, and what he has to do for it. Nothing to tap. (A dark picture of him showed a chest, not gloves.) */
 function NotYet({ label, deed }: { label: string; deed: string }) {
   return (
-    <div role="img" aria-label={`${label}, not yours yet: ${deed}`} className="col-span-2 flex w-full min-w-0 flex-col overflow-hidden rounded-2xl bg-surface-2">
-      <span className={`grid w-full place-items-center overflow-hidden pt-1 ${SHAPE}`}>
+    <div role="img" aria-label={`${label}, not yours yet: ${deed}`} className="col-span-2 flex w-full min-w-0 flex-col overflow-hidden rounded-2xl bg-foreground/20">
+      <span className="min-h-0 w-full flex-1 overflow-hidden pt-1.5 landscape:h-[3.05rem] landscape:flex-none">
         <DarkGloves />
       </span>
       <span className="w-full truncate px-0.5 pb-1.5 text-center text-[12px] font-bold leading-none tracking-[-0.01em]">{deed}</span>
@@ -425,7 +425,7 @@ function DarkGloves() {
     </>
   );
   return (
-    <svg viewBox="0 0 100 58" className="h-full w-full text-background" aria-hidden>
+    <svg viewBox="0 0 100 58" className="mx-auto h-full max-h-[4.2rem] w-full text-background" aria-hidden>
       <g transform="translate(3 2)">{one}</g>
       <g transform="translate(97 2) scale(-1 1)">{one}</g>
     </svg>
