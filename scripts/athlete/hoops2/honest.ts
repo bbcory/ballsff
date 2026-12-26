@@ -29,7 +29,7 @@ const me = (at: number) => { const pos = POS[at]!, t = (TABLES as Any)[pos], b =
 
 const cv = document.createElement("canvas"); document.body.append(cv);
 const found: Record<string, { n: number; at: string[] }> = {}, of: Record<string, number> = {}, cuts: Record<string, number> = {};
-let steps = 0;
+let steps = 0; const GAP3 = num("gap", 3); // (&gap=1: a picture every step)
 const RIM = 10, V = () => new THREE.Vector3();
 const film = (q.get("film") ?? "").split(";").filter(Boolean), look = (q.get("look") ?? "").split(";").filter(Boolean), rows: { t: string; pics: HTMLCanvasElement[] }[] = [], eye = new THREE.PerspectiveCamera(42, 1, 0.5, 400);
 
@@ -61,14 +61,14 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
     // (&at=1/0:10368 films that very moment, whatever the list says of it; &cam=6,5,-9 = where from: along the court, up, across it, from the ball.)
     const draw = look.length + film.length > 0 || !!q.get("at");
     if (q.get("at") === `${tag}:${sim.n}`) { const N = sim.n; later.push({ n: N + num("after", 22), f: () => void rows.push({ t: `${tag}:${N}`, pics: past.filter((x) => x.pic && x.n >= N - num("before", 14)).map((x) => x.pic!) }) }); }
-    court.frame(sim, kits, 1 / 60, -1, draw && steps % 3 === 0);
+    court.frame(sim, kits, 1 / 60, -1, draw && steps % GAP3 === 0);
     steps++;
     const n = sim.n, B = court.ball.position.clone(), rigs = court.rigs;
     if (sim.phase === "dead" || court.snap || fresh.some((e: Any) => /^(foul|ft|period|sub|clock|final|trip)$/.test(e.k))) quiet = 12; else quiet = Math.max(0, quiet - 1);
     const s: Snap = { n, ball: B, state: sim.ball.state, holder: sim.ball.state === "held" ? sim.ball.holder : -1, palms: rigs.map((r: Any) => [r.ath.palm(0, V()), r.ath.palm(1, V())]), on: rigs.map((r: Any) => r.ath.playing ?? ""), thru: rigs.map((r: Any) => r.ath.through), root: rigs.map((r: Any) => r.root.position.clone()),
       chest: rigs.map((r: Any) => r.ath.bones[BI.head].getWorldPosition(V())), hips: rigs.map((r: Any) => r.ath.bones[BI.hips].getWorldPosition(V())), stun: sim.ents.map((e: Any) => e.stun), yaw: rigs.map((r: Any) => r.yaw) };
     const was = past.at(-1);
-    if (draw && steps % 3 === 0) {
+    if (draw && steps % GAP3 === 0) {
       // (On the ball; or on the man who has just been put on the floor, with &film=down.)
       const fell = film.includes("down") ? sim.events.findLast((e: Any) => e.k === "down" && n - e.n < 110) : null, F = fell ? s.root[fell.e]! : B, up = F.z > 0 ? -1 : 1; const cam = q.get("cam")?.split(",").map(Number); if (cam) eye.position.set(F.x + cam[0]!, cam[1]!, F.z + cam[2]! * up); else eye.position.set(F.x + (fell ? 10 : 13), fell ? 6 : 8, F.z + (fell ? 6 : 9) * up); eye.lookAt(F.x, fell ? 2.4 : Math.min(8, Math.max(4, B.y)), F.z); eye.updateMatrixWorld(); court.renderer.render(court.scene, eye);
       const c = Object.assign(document.createElement("canvas"), { width: 190, height: 190 }), g = c.getContext("2d")!, H = cv.height; g.drawImage(cv, (cv.width - H) / 2, 0, H, H, 0, 0, 190, 190); g.fillStyle = "#fff"; g.font = "11px sans-serif"; g.fillText(`${n} ${sim.ball.state} ${s.holder >= 0 ? s.on[s.holder] : ""}`, 3, 11); s.pic = c;

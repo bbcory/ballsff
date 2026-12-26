@@ -3272,7 +3272,9 @@ export class Rig {
       this.blew += dt;
       return true;
     }
-    if (this.blew === 0) {
+    // (Not while it is still up there near him: he goes for it again first, and is annoyed about it after.)
+    const again = arcadeMoves() && !cx.has && cx.ballState === "loose" && cx.ball.y > 3 && Math.hypot(cx.ball.x - this.root.position.x, cx.ball.z - this.root.position.z) < 9;
+    if (this.blew === 0 && !again) {
       this.blew = 0.001;
       if (!cx.has && e.jump <= 0 && arcadeMoves()) {
         const m = ready<Move>("x_blown", "nba");
@@ -3689,7 +3691,7 @@ export class Rig {
       at.addScaledVector(d, s.kind === "dunk" ? k : k * 0.4);
     }
     // (It comes to them over a beat from wherever it was, and they to it.)
-    this.ballK = Math.min(1, this.ballK + dt / (cx.out ? 0.2 : arcadeMoves() ? clamp(this.ballGap.length() / 26, 0.12, 0.3) : 0.12));
+    this.ballK = Math.min(1, this.ballK + dt / (cx.out ? 0.2 : arcadeMoves() && this.ballGap.length() > 1.5 ? clamp(this.ballGap.length() / 50, 0.06, 0.14) : 0.12));
     // (Handed to him from across the floor, at the line: it is just there.)
     // (The arcade way it goes along with his hands meanwhile, and is not left behind where he picked it up.)
     if (this.ballK < 1 && arcadeMoves()) {

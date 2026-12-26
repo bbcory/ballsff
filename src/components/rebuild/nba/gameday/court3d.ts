@@ -1583,7 +1583,8 @@ export class Court3D {
       // (Suddenly somewhere else: not where it was going at the pace it was going, however fast that is.)
       this.slip.copy(this.shown).addScaledVector(this.going, dt * 0.8).sub(at);
       this.slipT = 0;
-      this.slipD = clamp(this.slip.length() / 26, 0.05, 0.3);
+      // (Just become a man's: it is in his hands within a few steps, faster the further it was.)
+      this.slipD = holder >= 0 && whose !== this.whose && arcadeMoves() ? clamp(this.slip.length() / 50, 0.05, 0.14) : clamp(this.slip.length() / 26, 0.05, 0.3);
       // (A pass is there when it is there.)
       if (b.state === "pass") this.slipD = Math.min(this.slipD, Math.max(0.05, ((b.pT - b.pt) / 60) * 0.7), b.pt <= 1 ? Math.max(0.04, this.slip.length() / 40) : 1);
     }
