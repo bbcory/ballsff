@@ -33,12 +33,14 @@ export const HOLE = {
   burstFor: 0.4,
   slip: 0.45,
   /** Who waits behind him: across from the hole and how deep, nearest first. One after another, each with something to read. */
-  behindHim: [[-2.2, 5.2], [2.4, 7.4], [0, 11.5]] as const,
+  behindHim: [[-1.9, 4.6], [2, 6.2], [0, 9.5]] as const,
   /** Not through: he has him lined up, and the man is there this much faster. */
   lined: 0.14,
   meets: 1.3,
   /** A right move in time can't be stopped while his legs are fresh: the worth it needs (arcade.ts, how tired the last moves have made him). */
-  fresh: 0.78,
+  fresh: 0.86,
+  /** The men behind him come this much faster than on an ordinary run: it is their one chance at him. */
+  chase: 1.07,
   /** Straight at it: it is quick, and he is only half a step wrong. */
   straight: 0.3,
 } as const;

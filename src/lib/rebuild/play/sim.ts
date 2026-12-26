@@ -2990,7 +2990,7 @@ export class PlaySim {
         // "time to reach where he'll be" settle it.) A defender who can't win the race just runs him down from behind.
         const star = this.mine(carrier);
         const met = this.gap?.foe === e.id && !!this.gap.said && this.gap.said.k !== "through" && this.t - this.gap.said.at < 0.8;
-        const sp = e.top * (1.05 + (A(e.p, "pur", 70) - 75) * 0.006 + (star ? CROWD.quick(star) : 0)) * (met ? HOLE.meets : 1);
+        const sp = e.top * (1.05 + (A(e.p, "pur", 70) - 75) * 0.006 + (star ? CROWD.quick(star) : 0)) * (met ? HOLE.meets : this.gap?.said ? HOLE.chase : 1);
         let lead = dist(e.x, e.y, carrier.x, carrier.y) / sp;
         for (let i = 0; i < 3; i++) lead = Math.min(2.2, dist(e.x, e.y, carrier.x + carrier.vx * lead, carrier.y + carrier.vy * lead) / sp);
         // Near the line there are blockers and cutbacks to respect, so nobody takes a perfect angle there; in the open field they do.
@@ -3392,7 +3392,7 @@ export class PlaySim {
       else if (this.gap?.said && !this.dirVec && this.t - this.gap.said.at < 0.75) {
         // Through it (or into it): the way he flicked, and up.
         const { way, k, at } = this.gap.said, t = this.t - at;
-        this.go(carrier, clamp(this.gap.x + way * (k === "through" ? HOLE.side : 0.9), 1, FIELD_W - 1), t < 0.45 ? Math.max(1.6, carrier.y + 2.2) : carrier.y + 7, sp, dt);
+        this.go(carrier, clamp(this.gap.x + (k === "late" ? (this.gap.show?.way ?? 0) * 1.4 : way * (k === "through" ? HOLE.side : 0.9)), 1, FIELD_W - 1), t < 0.45 ? Math.max(1.6, carrier.y + 2.2) : carrier.y + 7, sp, dt);
       } else if (this.dirVec) this.go(carrier, clamp(carrier.x + this.dirVec[0] * 6, 0.4, FIELD_W - 0.4), carrier.y + this.dirVec[1] * 6, sp, dt);
       else if (run && !this.steered && carrier.y < run.aim[1] && this.runT < 1.8) this.go(carrier, run.aim[0], run.aim[1] + 1, sp, dt);
       else this.go(carrier, clamp(carrier.x + this.steer * 7, 1, FIELD_W - 1), carrier.y + 6 - Math.abs(this.steer) * 3.4, sp, dt);
