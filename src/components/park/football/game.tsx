@@ -18,7 +18,8 @@ import { PlayField } from "@/components/rebuild/gameday/play-field";
 import { GameScreen as Screen, usePause } from "@/components/rebuild/gameday/sideways";
 import { heroLook } from "@/lib/career/hero-look";
 import { setParkField } from "@/lib/park/field";
-import { LotGame, type LotCall, type LotDown } from "@/lib/park/football/lot/game";
+import { LOT_CLOCK, LotDoor } from "@/lib/park/football/lot/door";
+import type { LotCall, LotDown } from "@/lib/park/football/lot/game";
 import { countLot, nextLotTeam, phone } from "@/lib/park/football/lot/kept";
 import type { ParkPlay } from "@/lib/park/football/plays";
 import { TRY, type FootRules } from "@/lib/park/football/rules";
@@ -27,8 +28,7 @@ import type { Team } from "@/lib/rebuild/types";
 
 const US = { name: "Your five", nick: "You", ab: "YOU", c: "#1d5fd0", c2: "#f4f5f7" };
 type Stage = "call" | "play" | "after" | "try" | "over";
-/** How long the ball waits at the line when he isn't the one who snaps it, and how long the line about his job stays up. */
-const BEAT = 1000;
+/** How long the line about his job stays up. */
 const HINT = 2000;
 
 export function LotFootball({ team, seed, me, onLeave, lite, rules }: { /** The team he starts against. */ team: string; seed: number; /** His own football player; left out, a stand-in. */ me?: LotYou | undefined; /** Out of the game: back to the teams. */ onLeave: () => void; lite?: boolean | undefined; /** Left out: the Lot's own (first to 26). */ rules?: FootRules | undefined }) {
@@ -76,18 +76,27 @@ export function LotFootball({ team, seed, me, onLeave, lite, rules }: { /** The 
 }
 
 function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: string; seed: number; me?: LotYou | undefined; rules?: FootRules | undefined; onLeave: () => void; onAgain: () => void; onNext: (team: string) => void }) {
-  const game = useMemo(() => new LotGame(team, seed, me, 0, rules), [team, seed, me, rules]);
+  // The whole game is behind its front door (lib/park/football/lot/door.ts): this screen shows it, steps it and hands it his choices.
+  const door = useMemo(() => new LotDoor(team, seed, me, 0, rules, undefined, true), [team, seed, me, rules]);
+  const game = door.game;
   // Street clothes (Park menu's): his own outfit, his four in his color, the other five in theirs. Late clothes mean pads all game.
   useDressed(() => footballOutfits(team, [game.me, ...game.mates].map((p) => ({ id: p.id })), myOutfit(), game.me.id), seed);
   /** His career face and hair, where he has them (the stand-in has none). */
   const looks = useMemo(() => (me?.look ? { [me.id]: { skin: me.look.skin, hair: me.look.hair, hero: heroLook(me.look) } } : undefined), [me]);
   const ink = useMemo(() => myOutfit().topA, []);
-  const [stage, setStage] = useState<Stage>("call");
-  const [now, setNow] = useState<LotDown | null>(null);
+  /** Drawn again when the door has moved on: another stage, another down, the ball ready to be snapped. */
+  const [, redraw] = useState(0);
+  const seen = useRef("");
+  const stage: Stage = door.stage === "line" ? "play" : door.stage;
+  /** The down on the field: the one being played, or the last one until the next lines up. */
+  const shown = useRef<LotDown | null>(null);
+  if (game.now) shown.current = game.now;
+  const now = shown.current;
   /** Who throws when it is his team's ball: kept from play to play, his to change. */
   const [mine, setMine] = useState(true);
-  /** The ball may be snapped for him (a teammate throws, or their ball), and the line about his job is up. */
-  const [go, setGo] = useState(false);
+  /** The ball may be snapped for him (a teammate throws, or their ball). */
+  const go = door.stage === "play" || door.set;
+  /** The line about his job is up. */
   const [hint, setHint] = useState(false);
   /** Times he has beaten them, counted when the game ended. */
   const [wins, setWins] = useState(0);
@@ -112,31 +121,42 @@ function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: strin
   const calling = (stage === "call" || stage === "try") && game.ours && !game.over;
   const theirs = calling ? false : now ? now.theirs : !game.ours;
   const kit = theirs ? kitForDefense(US, them) : kitFor(US, them);
-  const lineUp = (call?: LotCall) => {
-    setNow(game.start(call));
-    setGo(false);
-    setHint(true);
-    setStage("play");
-    later(() => setGo(true), BEAT);
-    later(() => setHint(false), HINT);
+  const lined = useRef<LotDown | null>(null);
+  const counted = useRef(false);
+  /** After anything that may have moved the door on. */
+  const sync = () => {
+    const key = `${door.stage}:${g.snaps}:${door.set}:${game.choosing}`;
+    if (key === seen.current) return;
+    seen.current = key;
+    if (game.now && game.now !== lined.current) {
+      lined.current = game.now;
+      setHint(true);
+      later(() => setHint(false), HINT);
+    }
+    if (door.stage === "over" && !counted.current) {
+      counted.current = true;
+      setWins(countLot(phone(), team, g.won === 0));
+    }
+    redraw((n) => n + 1);
   };
-  // Their ball: nothing to choose, so they come to the line by themselves.
+  const lineUp = (call: LotCall) => (door.call(0, call.play, call.mine), sync());
+  // Their ball: nothing to choose and nobody on the field to step, so the door's short wait is run here.
   useEffect(() => {
-    if (stage !== "call" || game.ours || game.over) return;
-    const t = setTimeout(() => lineUp(), 700);
+    if (door.stage !== "call" || game.ours || game.over) return;
+    const t = setTimeout(() => {
+      for (let i = 0; i <= LOT_CLOCK.theirs && door.stage === "call"; i++) door.step();
+      sync();
+    }, 700);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stage, g.snaps]);
-
-  const onResult = () => {
-    if (!game.now) return;
-    game.finish();
-    setStage("after");
-    later(() => {
-      if (game.over) setWins(countLot(phone(), team, g.won === 0));
-      setStage(game.over ? "over" : game.choosing ? "try" : "call");
-    }, 1700);
+  }, [door.stage, g.snaps]);
+  /** One step of everything, from the field's own loop (which stands still while the game is paused). */
+  const step = () => {
+    if (calling) peek?.step();
+    door.step();
+    sync();
   };
+
   // While he chooses he looks at his five at the line, not at where the last play ended.
   const peek = useMemo(() => (calling ? game.peek(mine) : null), [calling, game, mine, g.snaps, g.yl]);
   const sim = calling ? (peek?.sim ?? null) : (now?.down.sim ?? null);
@@ -147,7 +167,7 @@ function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: strin
       <span className="text-muted-foreground">
         {them.ab} {g.score[1]}
       </span>
-      <span className="text-[11px] font-semibold text-muted-foreground">{game.where()}</span>
+      {stage !== "over" && <span className="text-[11px] font-semibold text-muted-foreground">{game.where()}</span>}
       <span ref={lights} className="flex gap-1" aria-hidden>
         <i className="h-2.5 w-2.5 rounded-full bg-primary" />
         <i className="h-2.5 w-2.5 rounded-full bg-primary" />
@@ -190,7 +210,7 @@ function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: strin
         <div className="grid grid-cols-[auto_1fr_1fr] items-center gap-2">
           <div className="pr-2 font-display text-3xl leading-none">Touchdown</div>
           {([1, 2] as const).map((n) => (
-            <button key={n} type="button" onClick={() => (game.tryFor(n), setStage("call"))} className="h-14 border border-border bg-background px-3 text-left active:bg-muted">
+            <button key={n} type="button" onClick={() => (door.tryFor(0, n), sync())} className="h-14 border border-border bg-background px-3 text-left active:bg-muted">
               <b className="block text-[15px]">{n === 1 ? "One more" : "Two more"}</b>
               <span className="text-[12px] text-muted-foreground">From the {TRY[n]}</span>
             </button>
@@ -223,14 +243,14 @@ function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: strin
         kit={kit}
         side={theirs ? "d" : "o"}
         locked={stage !== "play"}
-        ready={stage === "play" && go}
+        ready={go}
         toGo={stage === "play" ? game.need : 0}
-        onResult={onResult}
+        onResult={sync}
         bug={bug}
         top={null}
         panel={null}
         board={[g.score[0], g.score[1], stage === "play" && !g.tryFor ? g.down : 0, stage === "play" ? game.need : 0]}
-        career={calling ? { me: game.me.id, job: mine ? "qb" : "skill", step: () => peek?.step(), idle: () => false, looks } : now ? { me: game.me.id, job: now.job, step: () => game.step(), idle: () => false, looks } : undefined}
+        career={calling ? { me: game.me.id, job: mine ? "qb" : "skill", step, idle: () => false, looks } : now ? { me: game.me.id, job: now.job, step, idle: () => false, looks } : undefined}
         onFrame={() => {
           // The count: two lights over the ball. When both are out he may come (and the passer may run).
           const el = lights.current, d = game.now?.down;

@@ -101,7 +101,11 @@ export class LotDoor {
   private ticks = 0;
   private cast_: LotCast[] = [];
 
-  constructor(teamId: string, seed: number, me?: Player, first: 0 | 1 = 0, rules: FootRules = FOOT_RULES, from?: LotSave) {
+  /**
+   * `screen`: one person on his own phone, with the game's screen in front of it. His choices then wait for him as long as he likes, and the
+   * screen is what snaps the ball (its own button when he throws, `set` when he doesn't): the door watches for it.
+   */
+  constructor(teamId: string, seed: number, me?: Player, first: 0 | 1 = 0, rules: FootRules = FOOT_RULES, from?: LotSave, readonly screen = false) {
     this.game = from ? LotGame.from(from.game, me) : new LotGame(teamId, seed, me, first, rules);
     // The computer playing his man while he is away: an ordinary person's thumbs, with numbers of their own.
     // (New at every down, like everything else that rolls dice here: a game picked up at the top of a down goes on the same.)
@@ -173,17 +177,19 @@ export class LotDoor {
     if (this.stage === "call") {
       if (!game.ours) {
         if (--this.left <= 0) this.lineUp();
-      } else if (away || --this.left <= 0) this.lineUp({ play: PLAYS[this.picks.int(PLAYS.length)]!, mine: away ? false : this.mine });
+      } else if (away || (!this.screen && --this.left <= 0)) this.lineUp({ play: PLAYS[this.picks.int(PLAYS.length)]!, mine: away ? false : this.mine });
       return;
     }
     if (this.stage === "try") {
-      if (away || --this.left <= 0) this.tryFor(0, game.g.score[0] - game.g.score[1] === -2 ? 2 : 1);
+      if (away || (!this.screen && --this.left <= 0)) this.tryFor(0, game.g.score[0] - game.g.score[1] === -2 ? 2 : 1);
       return;
     }
     if (this.stage === "line") {
       // (His own snap is taken for him when he is away, or has waited as long as anybody will.)
+      if (game.now && game.now.down.sim.phase !== "pre") return this.go(); // (the screen snapped it)
       if (away && this.left > LOT_CLOCK.beat) this.left = LOT_CLOCK.beat;
-      if (--this.left <= 0) this.go();
+      if (this.left > 0) this.left--;
+      if (this.left <= 0 && (away || !this.screen)) this.go();
       return;
     }
     if (this.stage === "after") {
@@ -213,8 +219,13 @@ export class LotDoor {
     this.stage = "line";
     this.left = d.job === "qb" ? LOT_CLOCK.snap : LOT_CLOCK.beat;
   }
+  /** Lined up and the wait before a snap that isn't his is over: the screen may snap it. */
+  get set(): boolean {
+    return this.stage === "line" && this.left <= 0;
+  }
   private go() {
-    this.game.now?.down.sim.snap();
+    const sim = this.game.now?.down.sim;
+    if (sim?.phase === "pre") sim.snap();
     this.stage = "play";
     this.left = 0;
     this.ticks = 0;

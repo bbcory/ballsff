@@ -11,7 +11,7 @@ import { LADDER } from "../../src/lib/park/football/brain/mind";
 
 // After the four: from=<first game number> and trials like lean=0, level=3 (for the teams named), form=-4.
 const [which = "all", kind = "average", games = "20", who = "me", ...more] = process.argv.slice(2);
-const opt = Object.fromEntries(more.map((m) => m.split("=") as [string, string]));
+const opt = Object.fromEntries(more.map((m: string) => m.split("=") as [string, string]));
 const from = Number(opt["from"] ?? 0);
 if (opt["lean"]) menTune.lean = Number(opt["lean"]);
 const ids = which === "all" ? [...FOOTBALL_TEAMS].sort((a, b) => a.level - b.level).map((t) => t.id) : which.split(",");
