@@ -364,6 +364,42 @@ describe("the room before a game", () => {
     expect(more[2]!.state().go).toEqual(go);
   });
 
+  it("football: the room holds two, one a side, a third is told it is full, and it can't be made a squad again", () => {
+    const t = table(75, 0);
+    const a = t.open(0, "A", true);
+    t.run(2);
+    a.pick("lot-night");
+    const b = t.open(1, "B", false);
+    t.run(3);
+    const sides = (r: ParkRoom) => r.state().members.map((m) => `${m.name}${m.side ?? 0}`);
+    expect(a.state().versus).toBe(true);
+    expect(sides(a)).toEqual(["A0", "B1"]);
+    expect(sides(b)).toEqual(["A0", "B1"]);
+    const late = t.open(2, "Late", false);
+    t.run(4);
+    expect(late.state().at).toBe("full");
+    // The friend can't change sides, the maker can't make it one squad.
+    b.swap();
+    a.setVersus(false);
+    t.run(3);
+    expect(sides(a)).toEqual(["A0", "B1"]);
+    expect(a.state().versus).toBe(true);
+    a.start(9);
+    t.run(2);
+    const go = { seed: 9, ids: ["id0"], foe: "lot-night", away: ["id1"] };
+    expect(a.state().go).toEqual(go);
+    expect(b.state().go).toEqual(go);
+  });
+  it("football asked for when a friend is already in the room: he goes to the other team", () => {
+    const t = table(75, 0);
+    const a = t.open(0, "A", true);
+    const b = t.open(1, "B", false);
+    t.run(3);
+    a.pick("lot-night");
+    t.run(3);
+    expect(b.state().members.map((m) => `${m.name}${m.side ?? 0}`)).toEqual(["A0", "B1"]);
+  });
+
   it("people on both teams switched off again: everybody is back on one squad, and the start has no other team", () => {
     const t = table(75, 0);
     const a = t.open(0, "A", true);

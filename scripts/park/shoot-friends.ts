@@ -355,6 +355,48 @@ async function each() {
   }
 }
 
+// Football for two: the room, the field on both phones, the card, Again.
+async function foot() {
+  if (!(await intoRoom("foot=1&to=6"))) return;
+  await shot("foot-1-room");
+  await both("room");
+  console.log("ready:", await js('tap(1, "I\'m ready")'));
+  await Bun.sleep(1200);
+  console.log("start:", await js("tap(0, 'Play')"));
+  const FIELD =
+    "[0,1].every((k) => !!F(k).querySelector('canvas') && !says(k).includes('Joining'))";
+  for (const n of [1, 2]) {
+    if (!(await until(`game ${n} on both`, FIELD, 40))) {
+      await shot(`foot-no-game-${n}`);
+      return;
+    }
+    await Bun.sleep(3000);
+    await shot(`foot-${n * 2}-game-${n}`);
+    await both(`game ${n}`);
+    if (n === 2) return;
+    // Nobody presses: the computer picks for whoever lets his time run out. Pictures along the way.
+    for (let i = 0; i < 150; i++) {
+      if ((await js(CARD)) === true) break;
+      if (i === 12 || i === 30 || i === 60) {
+        await shot(`foot-2-game-1-${i}`);
+        await both(`after ${i * 1.5} s`);
+      }
+      await Bun.sleep(1500);
+    }
+    if ((await js(CARD)) !== true) {
+      await shot("foot-no-card");
+      await both("no card in time");
+      return;
+    }
+    await Bun.sleep(800);
+    await shot("foot-3-card");
+    await both("card");
+    console.log("friend, Again:", await js("tap(1, 'Again')"));
+    await Bun.sleep(1500);
+    console.log("maker, Again:", await js("tap(0, 'Again')"));
+  }
+}
+
 async function play(tag: string, sideways: boolean) {
   const [w, h] = sideways ? [890, 830] : [830, 880];
   await call("Emulation.setDeviceMetricsOverride", {
@@ -469,6 +511,7 @@ async function play(tag: string, sideways: boolean) {
 console.log(`park-online friends, ${MS} ms each way, ${LOST} lost`);
 if (WHICH === "gymtap") await gymTap();
 else if (WHICH === "each") await each();
+else if (WHICH === "foot") await foot();
 else if (WHICH === "gym") await gym();
 else if (WHICH === "men") for (const bent of ["", "high", "long", "nolook"]) await men(bent);
 else {

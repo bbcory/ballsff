@@ -97,6 +97,8 @@ export function gymSetup(seed: number, go: GymGo, to?: number): ParkSetup {
     seats: go.places.map((p) => sides.squad.findIndex((m) => m.id === PLACES[p])),
     foe: PARK_TEAMS[0]!.id,
     gym: { them: sides.them },
+    // How many in a row this five had won before this game: the same on every phone, since it is the room's own run.
+    ...(go.run.wins > 0 ? { wins: go.run.wins } : {}),
     ...(to ? { to } : {}),
   };
 }
