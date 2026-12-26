@@ -37,7 +37,7 @@ if (KIND === "clip" && q.has("find")) {
 const g = new ParkGame({ seed, squad: testSquad(), seats: who === "none" ? [] : [0], foe: PARK_TEAMS[num("foe", 0)]!.id });
 const s = g.sim, thumb = who === "none" ? null : new ParkThumb(g, makeRng(seed * 31 + 1), who as never, false);
 const rows: { i: number; f0: number; say: string; shots: ImageBitmap[]; on: string[] }[] = [], count: Record<string, number> = {}, was: string[] = [];
-let seen = 0, over = 0;
+let seen = 0, over = 0; const plays: string[] = [];
 // &kind=check : the check up top three times over where the game starts, then live. &side=1 from beside them, else as the phone shows it. Each frame:
 // how far the ball is from the hand that has it and how far it went -> window.check.
 if (KIND === "check") {
@@ -107,12 +107,14 @@ for (let f = 0; f < num("s", 600) * 60 && over < N * GAP + 2; f++) {
     r.on.push(c3.rigs[r.i].ath?.playing || c3.rigs[r.i].handle[1]);
     r.shots.push(await createImageBitmap(cv, Math.round((v.x + 1) / 2 * PW * BIG - W / 2), Math.round((1 - v.y) / 2 * PH * BIG - H / 2), W, H));
   }
+  // (&kind=play&re=x_windmill : whoever is drawn doing it.)
+  if (KIND === "play") s.ents.forEach((_, i) => { const p = String(c3.rigs[i].ath?.playing ?? ""); if (p !== plays[i] && new RegExp(q.get("re")!).test(p)) { count[p] = (count[p] ?? 0) + 1; if (rows.length < EACH && s.n > num("from", 0) * 60) rows.push({ i, f0: f, say: `${p} ${(s.n / 60).toFixed(0)}s man ${i}`, shots: [], on: [] }); } plays[i] = p; });
   s.ents.forEach((_, i) => {
     const r = c3.rigs[i], h = s.ball.state === "held" && s.ball.holder === i && r.ath?.ballBeat !== undefined ? String(r.handle?.[1] ?? "") : "", p = String(r.ath?.playing ?? "");
     const k = /^er?_(yap|shoo)$/.test(p) ? p : !p && /^o_(beckon|where|yawn|ankle|sway)$/.test(h) ? h : "";
     if (k && k !== was[i] && (!q.has("re") || new RegExp(q.get("re")!).test(k))) {
       count[k] = (count[k] ?? 0) + 1;
-      if (KIND !== "off" && KIND !== "ck" && KIND !== "clip" && KIND !== "block" && KIND !== "down" && (KIND === "talk") === /^er?_/.test(k) && rows.filter((x) => x.say.startsWith(k)).length < EACH) rows.push({ i, f0: f, say: `${k} ${(s.n / 60).toFixed(0)}s man ${i}`, shots: [], on: [] });
+      if (KIND !== "off" && KIND !== "ck" && KIND !== "clip" && KIND !== "block" && KIND !== "down" && KIND !== "play" && (KIND === "talk") === /^er?_/.test(k) && rows.filter((x) => x.say.startsWith(k)).length < EACH) rows.push({ i, f0: f, say: `${k} ${(s.n / 60).toFixed(0)}s man ${i}`, shots: [], on: [] });
     }
     was[i] = k;
   });

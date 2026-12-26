@@ -229,6 +229,27 @@ def _():
     return m
 
 
+# ── shaken so badly that he goes backwards ──────────────────────────────────
+@P("x_windmill", "x_back", "Crossed over: both arms go round, two steps back, and he just stays up", tags=["beaten"])
+def _():
+    from defense import LOW, STUN
+
+    # (Arms at full length going over backwards, one half a turn behind the other. Never straight up, nor straight back behind him.)
+    def mill(a):
+        y, z = 0.84 + 0.25 * np.cos(a), 0.05 + 0.17 * np.sin(a)
+        return arm(-0.40 + 0.07 * abs(np.cos(a)), y, z, (-0.62, 0.70 * np.cos(a), 0.55 * np.sin(a) + 0.2), (0.15, -0.6 * np.sin(a) - 0.2, 0.75), (-0.45, -0.75, -0.35))
+    # (The game moves him back; a foot that is down goes forward under him as fast as that, and steps behind him again.)
+    rt = [(0, 0.20, FL, -0.04, 0), (2, 0.20, FL + 0.01, 0.02, 0.3), (5, 0.19, 0.13, -0.16, 0.5), (8, 0.21, FL, -0.25, 0.15), (17, 0.21, FL, 0.10, 0), (20, 0.20, 0.10, 0.0, 0.3), (24, 0.21, FL, -0.06, 0), (33, 0.20, FL, -0.04, 0)]
+    lt = [(0, 0.20, FL, 0.04, 0), (7, 0.20, FL, 0.21, -0.1), (9, 0.19, 0.09, 0.16, 0.0), (13, 0.20, 0.17, -0.12, 0.6), (16.5, 0.24, FL, -0.27, 0.1), (25, 0.22, FL, 0.03, 0), (33, 0.20, FL, 0.04, 0)]
+    m = draw(34, [(3, dict(B=(0.45, -0.04, -0.08, 0.10, -0.10), s=(-0.10, 0, -0.08), R=mill(2.6), L=mill(1.0), e=(-0.5, 1.2, 3))), (5.5, dict(B=(0.47, -0.10, -0.30, 0.14, -0.14), s=(-0.22, 0.1, -0.08), c=(-0.12, 0, 0), R=mill(1.2), L=mill(-0.5), e=(0, 1.5, 3))),
+        (9, dict(B=(0.47, -0.13, -0.36, 0.0, 0.10), s=(-0.26, 0, 0.12), c=(-0.12, 0, 0), R=mill(-0.8), L=mill(-2.5), e=(0, 1.5, 3))), (13, dict(B=(0.48, -0.14, -0.40, -0.10, 0.16), s=(-0.26, 0, 0.14), c=(-0.12, 0, 0), R=mill(-2.9), L=mill(-4.6), e=(0, 1.4, 3))),
+        (17.5, dict(B=(0.375, -0.10, -0.10, -0.05, -0.12), s=(-0.06, 0, -0.12), c=(0.0, 0, 0), R=mill(-5.0), L=mill(-6.6), e=(0, 1.0, 3))), (22, dict(B=(0.36, -0.07, 0.36, 0, 0.0), s=(0.22, 0, 0), c=(0.05, 0, 0), R=at(OUT, -0.06, 0.05), L=at(OUT, -0.08, 0.10), e=(0, 0.9, 3))), (27, dict(B=(0.385, -0.06, 0.36), s=(0.18, 0, 0), A=OUT))],
+        right=rt, left=lt, marks=STUN, start=LOW, end=LOW, knees=0.6)
+    m["c"] = np.zeros_like(m["c"])
+    m["c"][26:] = 3
+    return m
+
+
 if __name__ == "__main__":
     import arcade_fire
 
