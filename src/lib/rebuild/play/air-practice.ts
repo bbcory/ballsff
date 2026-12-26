@@ -56,6 +56,8 @@ export class AirPractice extends PlaySim {
   readonly cb: Man | null;
   end: AirEnd | null = null;
   readonly room: Room;
+  /** The picture starts anew with this ball (false: he simply runs on). */
+  cut = true;
   /** When it ended. */
   endAt = -1;
   private bobbled = false;
@@ -99,6 +101,7 @@ export class AirPractice extends PlaySim {
   /** One ball after another in one run: he starts where that man is, at this depth, still going as he was; the passer is behind him, the corner beside him. */
   stands(was: Man, y: number) {
     const m = this.wr, [dx, dy] = [was.x - m.x, y - m.y];
+    this.cut = y !== was.y;
     Object.assign(m, { x: was.x, y, vx: was.vx, vy: was.vy, dir: was.dir, down: was.down, slow: was.slow });
     if (this.cb) Object.assign(this.cb, { x: Math.max(this.room.left + 1, Math.min(this.room.right - 1, this.cb.x + dx)), y: this.cb.y + dy });
     Object.assign(this.qb, { y: this.qb.y + dy, sy: this.qb.y + dy });
