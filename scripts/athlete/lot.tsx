@@ -29,7 +29,7 @@ if (q.get("two")) {
   const other = lotPlayer({ ...testPlayer("CB", 72, { seed: 9 }), first: "Far", last: "Phone", num: "7" });
   const door = new LotDoor(q.get("team") ?? "night", Number(q.get("seed") ?? 1), me, 0, rules, undefined, false, other);
   door.seat(1, true);
-  drive = { door: null, seat, step: false, call: (play, mine) => void door.call(seat, play, mine), snap: () => void door.snap(seat), tryFor: (n) => void door.tryFor(seat, n), press: (what, ...a) => void door.press(seat, what, ...a), stick: (x, y) => door.stick(seat, x, y) };
+  drive = { door: null, seat, step: false, them: q.get("them") ?? undefined, note: q.get("note") ?? undefined, call: (play, mine) => void door.call(seat, play, mine), snap: () => void door.snap(seat), tryFor: (n) => void door.tryFor(seat, n), press: (what, ...a) => void door.press(seat, what, ...a), stick: (x, y) => door.stick(seat, x, y) };
   // (Arrives a moment later, as a far phone's door does; then sixty steps a second, a few at a time.)
   setTimeout(() => (drive!.door = door), 1500);
   setInterval(() => { for (let i = 0; i < 3 && drive!.door; i++) door.step(); }, 50);
