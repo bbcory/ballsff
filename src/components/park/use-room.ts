@@ -55,8 +55,19 @@ export interface ParkRoomView {
 const newSeed = () => Math.floor(Math.random() * 1e6);
 const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
-export function useParkRoom({ makeWire, name, outfit }: { makeWire: () => ParkWire; name: string; outfit?: string }): ParkRoomView {
-  const me = useMemo<Member>(() => ({ id: newId(), name: name.trim() || "Player", ...(outfit ? { outfit } : {}) }), [name, outfit]);
+export function useParkRoom({
+  makeWire,
+  name,
+  outfit,
+}: {
+  makeWire: () => ParkWire;
+  name: string;
+  outfit?: string;
+}): ParkRoomView {
+  const me = useMemo<Member>(
+    () => ({ id: newId(), name: name.trim() || "Player", ...(outfit ? { outfit } : {}) }),
+    [name, outfit],
+  );
   const wire = useRef<ParkWire | null>(null);
   const room = useRef<ParkRoom | null>(null);
   const [st, setSt] = useState<RoomState | null>(null);
@@ -117,12 +128,30 @@ export function useParkRoom({ makeWire, name, outfit }: { makeWire: () => ParkWi
     code: st?.code ?? "",
     seats: Array.from({ length: ROOM.seats }, (_, k): RoomSeat => {
       const m = st?.members[k];
-      return m ? { name: m.name, kind: "person", you: m.id === me.id, host: k === 0, ready: m.ready === true, ...(m.outfit ? { outfit: m.outfit } : {}) } : { name: "Computer", kind: "computer", you: false, host: false, ready: true };
+      return m
+        ? {
+            name: m.name,
+            kind: "person",
+            you: m.id === me.id,
+            host: k === 0,
+            ready: m.ready === true,
+            ...(m.outfit ? { outfit: m.outfit } : {}),
+          }
+        : { name: "Computer", kind: "computer", you: false, host: false, ready: true };
     }),
     host: st?.leader ?? false,
     by: st?.by ?? "",
     team: st?.foe ?? PARK_TEAMS[0]!.id,
-    game: go && st && wire.current ? { code: st.code, go, me, names: go.ids.map((id) => st.members.find((m) => m.id === id)?.name ?? "A player"), wire: wire.current } : null,
+    game:
+      go && st && wire.current
+        ? {
+            code: st.code,
+            go,
+            me,
+            names: go.ids.map((id) => st.members.find((m) => m.id === id)?.name ?? "A player"),
+            wire: wire.current,
+          }
+        : null,
     playedOne: played >= 0,
     make: () => open(newCode(), true),
     join: (code) => open(code, false),

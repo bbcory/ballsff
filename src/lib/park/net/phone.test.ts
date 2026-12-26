@@ -478,7 +478,11 @@ describe("a far phone's own man", () => {
   const setup = { seed: 5, squad: testSquad(), seats: [0, 1, 2], foe: "sunday" };
   const live = () => {
     const g = new SquadGame(setup, null);
-    for (let n = 0; n < 3000 && !(g.g.sim.phase === "live" && !g.g.checking && g.g.manOf(1)!.act === "idle"); n++)
+    for (
+      let n = 0;
+      n < 3000 && !(g.g.sim.phase === "live" && !g.g.checking && g.g.manOf(1)!.act === "idle");
+      n++
+    )
       g.step();
     expect(g.g.sim.phase).toBe("live");
     return g;
@@ -528,7 +532,8 @@ describe("a far phone's own man", () => {
     // Play (the computer has every man) until a basket is followed by a check.
     for (let k = 0; k < 3; k++) g.seat(k, false);
     let n = 0;
-    for (; n < 60 * 240 && !(g.g.checking && g.g.sim.score[0] + g.g.sim.score[1] > 0); n++) g.step();
+    for (; n < 60 * 240 && !(g.g.checking && g.g.sim.score[0] + g.g.sim.score[1] > 0); n++)
+      g.step();
     expect(g.g.checking).toBe(true);
     const c = new SquadCopy(setup, 1);
     c.apply(g.picture());

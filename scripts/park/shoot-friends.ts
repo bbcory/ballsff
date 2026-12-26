@@ -6,15 +6,36 @@ import { tmpdir } from "node:os";
 import { createServer } from "vite";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const [MS = "75", LOST = "0.05", WHICH = "tall"] = process.argv.slice(2);
-const out = "../../source/shots/park-online", dbg = 9870 + Math.floor(Math.random() * 60), dir = `${tmpdir()}/bb-park-online-${dbg}`;
+const out = "../../source/shots/park-online",
+  dbg = 9870 + Math.floor(Math.random() * 60),
+  dir = `${tmpdir()}/bb-park-online-${dbg}`;
 if (!existsSync(out)) mkdirSync(out, { recursive: true });
-const lab = await createServer({ configFile: "scripts/park/vite.friends.config.ts", server: { port: 5900 + Math.floor(Math.random() * 90), strictPort: false }, logLevel: "error" });
+const lab = await createServer({
+  configFile: "scripts/park/vite.friends.config.ts",
+  server: { port: 5900 + Math.floor(Math.random() * 90), strictPort: false },
+  logLevel: "error",
+});
 await lab.listen();
 const port = (lab.httpServer!.address() as { port: number }).port;
-const chrome = Bun.spawn(["C:/Program Files/Google/Chrome/Application/chrome.exe", "--headless=new", `--remote-debugging-port=${dbg}`, `--user-data-dir=${dir}`, "--no-first-run", "--mute-audio", "--hide-scrollbars", "about:blank"], { stdout: "ignore", stderr: "ignore" });
+const chrome = Bun.spawn(
+  [
+    "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    "--headless=new",
+    `--remote-debugging-port=${dbg}`,
+    `--user-data-dir=${dir}`,
+    "--no-first-run",
+    "--mute-audio",
+    "--hide-scrollbars",
+    "about:blank",
+  ],
+  { stdout: "ignore", stderr: "ignore" },
+);
 const stop = async (why = "") => {
   if (why) console.log("stopped:", why);
-  Bun.spawnSync(["taskkill", "/F", "/T", "/PID", String(chrome.pid)], { stdout: "ignore", stderr: "ignore" });
+  Bun.spawnSync(["taskkill", "/F", "/T", "/PID", String(chrome.pid)], {
+    stdout: "ignore",
+    stderr: "ignore",
+  });
   await chrome.exited;
   try {
     rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
@@ -34,9 +55,17 @@ setInterval(() => {
   }
 }, 1000);
 for (let i = 0; i < 80; i++)
-  if (await fetch(`http://127.0.0.1:${dbg}/json/version`).then((r) => r.ok, () => false)) break;
+  if (
+    await fetch(`http://127.0.0.1:${dbg}/json/version`).then(
+      (r) => r.ok,
+      () => false,
+    )
+  )
+    break;
   else await Bun.sleep(200);
-const page = (await (await fetch(`http://127.0.0.1:${dbg}/json/new?about:blank`, { method: "PUT" })).json()) as { webSocketDebuggerUrl: string };
+const page = (await (
+  await fetch(`http://127.0.0.1:${dbg}/json/new?about:blank`, { method: "PUT" })
+).json()) as { webSocketDebuggerUrl: string };
 const ws = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise((ok) => (ws.onopen = ok));
 let id = 0;
@@ -44,12 +73,23 @@ const waits = new Map<number, (v: any) => void>();
 ws.onmessage = (e) => {
   const m = JSON.parse(String(e.data));
   if (m.id) waits.get(m.id)?.(m.result ?? m.error);
-  else if (m.method === "Runtime.exceptionThrown") console.log("page error:", String(m.params.exceptionDetails?.exception?.description ?? m.params.exceptionDetails?.text).slice(0, 400));
+  else if (m.method === "Runtime.exceptionThrown")
+    console.log(
+      "page error:",
+      String(
+        m.params.exceptionDetails?.exception?.description ?? m.params.exceptionDetails?.text,
+      ).slice(0, 400),
+    );
 };
-const call = (method: string, params: object = {}) => new Promise<any>((ok) => (waits.set(++id, ok), ws.send(JSON.stringify({ id, method, params }))));
-const js = async (expression: string) => (await call("Runtime.evaluate", { expression, returnByValue: true }))?.result?.value;
+const call = (method: string, params: object = {}) =>
+  new Promise<any>((ok) => (waits.set(++id, ok), ws.send(JSON.stringify({ id, method, params }))));
+const js = async (expression: string) =>
+  (await call("Runtime.evaluate", { expression, returnByValue: true }))?.result?.value;
 const shot = async (name: string) => {
-  writeFileSync(`${out}/${name}.png`, Buffer.from((await call("Page.captureScreenshot", { format: "png" })).data, "base64"));
+  writeFileSync(
+    `${out}/${name}.png`,
+    Buffer.from((await call("Page.captureScreenshot", { format: "png" })).data, "base64"),
+  );
   console.log("picture", name);
 };
 await call("Runtime.enable");
@@ -70,20 +110,50 @@ const until = async (what: string, expression: string, secs: number) => {
 
 async function play(tag: string, sideways: boolean) {
   const [w, h] = sideways ? [890, 830] : [830, 880];
-  await call("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
-  await call("Page.navigate", { url: `http://127.0.0.1:${port}/friends.html?phones=2&ms=${MS}&lost=${LOST}${sideways ? "&sideways=1" : ""}` });
+  await call("Emulation.setDeviceMetricsOverride", {
+    width: w,
+    height: h,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await call("Page.navigate", {
+    url: `http://127.0.0.1:${port}/friends.html?phones=2&ms=${MS}&lost=${LOST}${sideways ? "&sideways=1" : ""}`,
+  });
   await Bun.sleep(1500);
   await js(HELP);
-  if (!(await until("the first screen", "[0,1].every((k) => window.F && F(k) && [...F(k).querySelectorAll('button')].some((b) => b.textContent.includes('Make a game')))", 150))) return;
+  if (
+    !(await until(
+      "the first screen",
+      "[0,1].every((k) => window.F && F(k) && [...F(k).querySelectorAll('button')].some((b) => b.textContent.includes('Make a game')))",
+      150,
+    ))
+  )
+    return;
   await Bun.sleep(600);
   await shot(`${tag}1-door`);
-  console.log("make:", await js("tap(0, 'Make a game')"), "join:", await js("tap(1, 'Join with a code')"));
+  console.log(
+    "make:",
+    await js("tap(0, 'Make a game')"),
+    "join:",
+    await js("tap(1, 'Join with a code')"),
+  );
   await until("the code", "!!F(0).querySelector('[aria-label^=\"Code\"]')", 10);
   await Bun.sleep(400);
   const code = await js("F(0).querySelector('[aria-label^=\"Code\"]').textContent.trim()");
   await shot(`${tag}2-code-and-join`);
-  console.log("code", code, "typed:", await js(`type(1, ${JSON.stringify(String(code).toLowerCase())})`), "join:", await js("tap(1, 'Join')"));
-  await until("both in the room", "says(0).includes('Sam') && says(1).includes('Waiting for Cory')", 12);
+  console.log(
+    "code",
+    code,
+    "typed:",
+    await js(`type(1, ${JSON.stringify(String(code).toLowerCase())})`),
+    "join:",
+    await js("tap(1, 'Join')"),
+  );
+  await until(
+    "both in the room",
+    "says(0).includes('Sam') && says(1).includes('Waiting for Cory')",
+    12,
+  );
   await Bun.sleep(400);
   await shot(`${tag}3-room`);
   console.log("phone 1:", await js("says(0)"));
@@ -98,7 +168,9 @@ async function play(tag: string, sideways: boolean) {
   console.log("phone 2:", await js("says(1)"));
   if (sideways) return;
   // The phone running the game is taken away.
-  await js("document.querySelectorAll('iframe')[0].remove(); window.F = (k) => document.querySelectorAll('iframe')[0].contentDocument; true");
+  await js(
+    "document.querySelectorAll('iframe')[0].remove(); window.F = (k) => document.querySelectorAll('iframe')[0].contentDocument; true",
+  );
   await Bun.sleep(2700);
   await shot(`${tag}6-host-gone-2.7s`);
   console.log("2.7 s after:", await js("says(0)"));

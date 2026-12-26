@@ -2,7 +2,18 @@ import { describe, expect, it } from "vitest";
 import type { PhoneState } from "./phone";
 import { ParkWords } from "./words";
 
-const base: PhoneState = { role: "guest", round: 1, host: 0, here: [true, true, true, false, false, false], waiting: false, over: false, score: [0, 0], disputed: false, ignored: 0, k: 10 };
+const base: PhoneState = {
+  role: "guest",
+  round: 1,
+  host: 0,
+  here: [true, true, true, false, false, false],
+  waiting: false,
+  over: false,
+  score: [0, 0],
+  disputed: false,
+  ignored: 0,
+  k: 10,
+};
 const st = (o: Partial<PhoneState>): PhoneState => ({ ...base, ...o });
 const NAMES = ["Cory", "Sam", "Jo"];
 
@@ -24,7 +35,9 @@ describe("the one line about the line", () => {
     w.say(st({ k: 10 }), 0);
     expect(w.say(st({ k: 10 }), 800)).toBe("");
     expect(w.say(st({ k: 10 }), 1000)).toBe("Bad line. Catching up…");
-    expect(w.say(st({ k: 10, waiting: true }), 2600)).toBe("No word from Cory's phone. Taking over in a moment…");
+    expect(w.say(st({ k: 10, waiting: true }), 2600)).toBe(
+      "No word from Cory's phone. Taking over in a moment…",
+    );
     // The picture comes back: the line goes away.
     expect(w.say(st({ k: 16 }), 2700)).toBe("");
   });
@@ -32,30 +45,44 @@ describe("the one line about the line", () => {
   it("names who dropped and who runs the game now, to the new host and to the others", () => {
     const sam = new ParkWords(1, NAMES);
     sam.say(st({ k: 10 }), 0);
-    expect(sam.say(st({ role: "host", round: 2, host: 1, k: 11, here: [false, true, true] }), 3000)).toBe("Cory's phone dropped. Your phone runs the game now.");
+    expect(
+      sam.say(st({ role: "host", round: 2, host: 1, k: 11, here: [false, true, true] }), 3000),
+    ).toBe("Cory's phone dropped. Your phone runs the game now.");
     const jo = new ParkWords(2, NAMES);
     jo.say(st({ k: 10 }), 0);
-    expect(jo.say(st({ round: 2, host: 1, k: 11, here: [false, true, true] }), 3000)).toBe("Cory's phone dropped. Sam's phone runs the game now.");
+    expect(jo.say(st({ round: 2, host: 1, k: 11, here: [false, true, true] }), 3000)).toBe(
+      "Cory's phone dropped. Sam's phone runs the game now.",
+    );
     // The news stays up four seconds, then the quiet reminder that the computer has his man.
-    expect(jo.say(st({ round: 2, host: 1, k: 300, here: [false, true, true] }), 8000)).toBe("The computer plays for Cory.");
+    expect(jo.say(st({ round: 2, host: 1, k: 300, here: [false, true, true] }), 8000)).toBe(
+      "The computer plays for Cory.",
+    );
     // And the old host, when his phone is back, is told what happened.
     const cory = new ParkWords(0, NAMES);
     cory.say(st({ role: "host", k: 10 }), 0);
-    expect(cory.say(st({ role: "guest", round: 2, host: 1, k: 400 }), 9000)).toBe("Your line dropped. Sam's phone runs the game now.");
+    expect(cory.say(st({ role: "guest", round: 2, host: 1, k: 400 }), 9000)).toBe(
+      "Your line dropped. Sam's phone runs the game now.",
+    );
   });
 
   it("says when a teammate's phone drops and when he is back", () => {
     const w = new ParkWords(0, NAMES);
     w.say(st({ role: "host", k: 10 }), 0);
-    expect(w.say(st({ role: "host", k: 16, here: [true, true, false] }), 100)).toBe("Jo's phone dropped. The computer plays for them.");
-    expect(w.say(st({ role: "host", k: 400, here: [true, true, false] }), 6000)).toBe("The computer plays for Jo.");
+    expect(w.say(st({ role: "host", k: 16, here: [true, true, false] }), 100)).toBe(
+      "Jo's phone dropped. The computer plays for them.",
+    );
+    expect(w.say(st({ role: "host", k: 400, here: [true, true, false] }), 6000)).toBe(
+      "The computer plays for Jo.",
+    );
     expect(w.say(st({ role: "host", k: 406, here: [true, true, true] }), 6100)).toBe("Jo is back.");
     expect(w.say(st({ role: "host", k: 800, here: [true, true, true] }), 11000)).toBe("");
   });
 
   it("says so when the phones did not agree on the score", () => {
     const w = new ParkWords(1, NAMES);
-    expect(w.say(st({ over: true, disputed: true }), 0)).toBe("The phones didn't agree on the score. This game doesn't count.");
+    expect(w.say(st({ over: true, disputed: true }), 0)).toBe(
+      "The phones didn't agree on the score. This game doesn't count.",
+    );
     expect(w.say(st({ over: true }), 100)).toBe("");
   });
 });

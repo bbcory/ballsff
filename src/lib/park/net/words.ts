@@ -42,22 +42,43 @@ export class ParkWords {
     if (was && !s.over) {
       if (s.round !== was.round && s.round > 1) {
         const old = this.name(was.host);
-        this.tell(s.host === this.seat ? (was.host === this.seat ? "" : `${old}'s phone dropped. Your phone runs the game now.`) : was.host === this.seat ? `Your line dropped. ${this.name(s.host)}'s phone runs the game now.` : `${old}'s phone dropped. ${this.name(s.host)}'s phone runs the game now.`, now);
+        this.tell(
+          s.host === this.seat
+            ? was.host === this.seat
+              ? ""
+              : `${old}'s phone dropped. Your phone runs the game now.`
+            : was.host === this.seat
+              ? `Your line dropped. ${this.name(s.host)}'s phone runs the game now.`
+              : `${old}'s phone dropped. ${this.name(s.host)}'s phone runs the game now.`,
+          now,
+        );
       } else
         for (let k = 0; k < this.names.length; k++) {
           if (k === this.seat || k === s.host || s.here[k] === was.here[k]) continue;
-          this.tell(s.here[k] ? `${this.name(k)} is back.` : `${this.name(k)}'s phone dropped. The computer plays for them.`, now);
+          this.tell(
+            s.here[k]
+              ? `${this.name(k)} is back.`
+              : `${this.name(k)}'s phone dropped. The computer plays for them.`,
+            now,
+          );
         }
     }
-    if (s.over) return s.disputed ? "The phones didn't agree on the score. This game doesn't count." : "";
+    if (s.over)
+      return s.disputed ? "The phones didn't agree on the score. This game doesn't count." : "";
     if (s.role !== "host") {
       if (!this.everPlayed) return "Joining the game…";
-      if (s.waiting || now - this.stuckAt > WORDS.slow) return now - this.stuckAt > 2500 ? `No word from ${this.name(s.host)}'s phone. Taking over in a moment…` : "Bad line. Catching up…";
+      if (s.waiting || now - this.stuckAt > WORDS.slow)
+        return now - this.stuckAt > 2500
+          ? `No word from ${this.name(s.host)}'s phone. Taking over in a moment…`
+          : "Bad line. Catching up…";
     }
     if (now - this.newsAt < WORDS.news) return this.news;
     // Still gone: keep saying so, quietly, so nobody wonders why a teammate plays differently.
     const gone = this.names.map((_, k) => k).filter((k) => k !== this.seat && s.here[k] === false);
-    if (gone.length) return gone.length === 1 ? `The computer plays for ${this.name(gone[0]!)}.` : "The computer plays for your teammates.";
+    if (gone.length)
+      return gone.length === 1
+        ? `The computer plays for ${this.name(gone[0]!)}.`
+        : "The computer plays for your teammates.";
     return "";
   }
 

@@ -656,7 +656,8 @@ export class ParkPhone {
     const game = this.game;
     if (!game?.look) return;
     this.copy.apply(game.look());
-    for (; this.eyeEv < game.events.length; this.eyeEv++) this.copy.happened(game.events[this.eyeEv]);
+    for (; this.eyeEv < game.events.length; this.eyeEv++)
+      this.copy.happened(game.events[this.eyeEv]);
     this.copy.ease(dt);
   }
 

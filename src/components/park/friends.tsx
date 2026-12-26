@@ -22,25 +22,61 @@ import { CALLS, IN, MOVES } from "@/lib/rebuild/nba/play/sim";
 
 export type { ParkWire } from "./use-room";
 
-const US: CourtKit = { c: "#1d4ed8", c2: "#f8fafc", ab: "YOU", city: "Home court", name: "Your squad" };
+const US: CourtKit = {
+  c: "#1d4ed8",
+  c2: "#f8fafc",
+  ab: "YOU",
+  city: "Home court",
+  name: "Your squad",
+};
 
-export function ParkFriends({ onClose, makeWire, name }: { onClose: () => void; makeWire: () => ParkWire; name: string }) {
+export function ParkFriends({
+  onClose,
+  makeWire,
+  name,
+}: {
+  onClose: () => void;
+  makeWire: () => ParkWire;
+  name: string;
+}) {
   const room = useParkRoom({ makeWire, name });
   if (room.game) return <FriendsGame key={room.game.go.seed} {...room.game} onDone={room.done} />;
   return <FriendsPages room={room} onClose={onClose} />;
 }
 
 /** One game, played through the link. Every phone draws the same copy; one of them runs the game (phone.ts). */
-function FriendsGame({ code, go, me, names, wire, onDone }: { code: string; go: Go; me: Member; names: string[]; wire: Wire; onDone: () => void }) {
+function FriendsGame({
+  code,
+  go,
+  me,
+  names,
+  wire,
+  onDone,
+}: {
+  code: string;
+  go: Go;
+  me: Member;
+  names: string[];
+  wire: Wire;
+  onDone: () => void;
+}) {
   const seat = go.ids.indexOf(me.id);
   const foe = parkTeam(go.foe);
-  const court = () => setParkCourt("cage", false, { name: foe.name, ab: foe.ab, c: foe.c, c2: foe.c2 });
+  const court = () =>
+    setParkCourt("cage", false, { name: foe.name, ab: foe.ab, c: foe.c, c2: foe.c2 });
   // The court is asked for as the game opens, so it is named before anything below is drawn.
   const phone = useMemo(() => {
     court();
     const seats = go.ids.map((_, k) => k);
     const setup: ParkSetup = { seed: go.seed, squad: testSquad(), seats, foe: go.foe };
-    return new ParkPhone({ room: `${code}-${go.seed}`, seat, line: seats, kit: squadKit(setup, seat), wire, begin: true });
+    return new ParkPhone({
+      room: `${code}-${go.seed}`,
+      seat,
+      line: seats,
+      kit: squadKit(setup, seat),
+      wire,
+      begin: true,
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, go.seed]);
   useEffect(() => {
@@ -70,14 +106,24 @@ function FriendsGame({ code, go, me, names, wire, onDone }: { code: string; go: 
     const pad: Pad = {
       stick: (dx, dy) => phone.stick(dx, dy),
       // Off the ball the big button sends him to set a screen; with it (or a loose ball) it shoots (or jumps).
-      shootDown: () => (mine().has || sim.loose() ? phone.press([IN.shootDown, 0, 0]) : call(CALLS.pick)),
+      shootDown: () =>
+        mine().has || sim.loose() ? phone.press([IN.shootDown, 0, 0]) : call(CALLS.pick),
       // The release says which step of the shot this phone was showing, so a good release counts as one on any line.
       shootUp: () => {
         const m = mine().me;
-        phone.press([IN.shootUp, phone.role !== "host" && m?.shot && m.shot.rel < 0 ? Math.max(1, Math.round(m.shot.t)) : 0, 0]);
+        phone.press([
+          IN.shootUp,
+          phone.role !== "host" && m?.shot && m.shot.rel < 0
+            ? Math.max(1, Math.round(m.shot.t))
+            : 0,
+          0,
+        ]);
       },
       pass: (to = -1) => (mine().has ? phone.press([IN.pass, to, 0]) : call(CALLS.ball)),
-      dribble: (kind, lr = 0) => (mine().has ? phone.press([IN.move, kind ? MOVES.indexOf(kind) + 1 : 0, Math.sign(lr)]) : call(CALLS.cut)),
+      dribble: (kind, lr = 0) =>
+        mine().has
+          ? phone.press([IN.move, kind ? MOVES.indexOf(kind) + 1 : 0, Math.sign(lr)])
+          : call(CALLS.cut),
       callPlay: () => undefined,
       contest: () => phone.press([IN.contest, 0, 0]),
       steal: () => phone.press([IN.steal, 0, 0]),
@@ -95,8 +141,21 @@ function FriendsGame({ code, go, me, names, wire, onDone }: { code: string; go: 
       career: () => {
         const { me: m, has } = mine();
         if (!m) return null;
-        if (m.side === 1) return { big: "BLOCK", top: "STEAL", low: sim.handler()?.man !== m.i ? "TAKE" : "", cards: false };
-        return has ? { big: copy.checking ? "CHECK" : sim.park?.clear ? "SHOOT" : "TAKE IT BACK", top: "PASS", low: "MOVE", cards: false } : { big: "SCREEN", top: "CALL", low: "CUT", cards: false };
+        if (m.side === 1)
+          return {
+            big: "BLOCK",
+            top: "STEAL",
+            low: sim.handler()?.man !== m.i ? "TAKE" : "",
+            cards: false,
+          };
+        return has
+          ? {
+              big: copy.checking ? "CHECK" : sim.park?.clear ? "SHOOT" : "TAKE IT BACK",
+              top: "PASS",
+              low: "MOVE",
+              cards: false,
+            }
+          : { big: "SCREEN", top: "CALL", low: "CUT", cards: false };
       },
       // The game can't be paused for one of three: every drawn frame moves the link on.
       frame: () => phone.tick(performance.now()),
@@ -108,7 +167,19 @@ function FriendsGame({ code, go, me, names, wire, onDone }: { code: string; go: 
 }
 
 /** The one line about the line, who has to take it back, and the way out when it is over. */
-function FriendsHud({ phone, copy, seat, names, onDone }: { phone: ParkPhone; copy: SquadCopy; seat: number; names: string[]; onDone: () => void }) {
+function FriendsHud({
+  phone,
+  copy,
+  seat,
+  names,
+  onDone,
+}: {
+  phone: ParkPhone;
+  copy: SquadCopy;
+  seat: number;
+  names: string[];
+  onDone: () => void;
+}) {
   const words = useMemo(() => new ParkWords(seat, names), [seat, names]);
   const [line, setLine] = useState("");
   const [over, setOver] = useState(false);
@@ -126,8 +197,13 @@ function FriendsHud({ phone, copy, seat, names, onDone }: { phone: ParkPhone; co
   }, [phone, words]);
   const sim = copy.sim;
   const say = line ? (
-    <div role="status" className="pointer-events-none absolute inset-x-0 top-[calc(var(--safe-top,0px)+96px)] z-[81] flex justify-center px-3">
-      <span className="rounded-full border border-border bg-background/90 px-4 py-1.5 text-center text-[13px] font-bold leading-snug">{line}</span>
+    <div
+      role="status"
+      className="pointer-events-none absolute inset-x-0 top-[calc(var(--safe-top,0px)+96px)] z-[81] flex justify-center px-3"
+    >
+      <span className="rounded-full border border-border bg-background/90 px-4 py-1.5 text-center text-[13px] font-bold leading-snug">
+        {line}
+      </span>
     </div>
   ) : null;
   if (over) {
@@ -139,7 +215,11 @@ function FriendsHud({ phone, copy, seat, names, onDone }: { phone: ParkPhone; co
           <span className="rounded-full border border-border bg-background/90 px-4 py-1.5 text-[15px] font-bold">
             {s[0] > s[1] ? "You won" : "They won"} {s[0]}-{s[1]}
           </span>
-          <button type="button" onClick={onDone} className="min-h-12 rounded-2xl bg-primary px-7 font-bold text-primary-foreground">
+          <button
+            type="button"
+            onClick={onDone}
+            className="min-h-12 rounded-2xl bg-primary px-7 font-bold text-primary-foreground"
+          >
             Back to your friends
           </button>
         </div>

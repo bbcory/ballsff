@@ -66,18 +66,31 @@ export interface RoomState {
 /** A new code. `pick` gives numbers from 0 up to (not including) 1. */
 export function newCode(pick: () => number = Math.random): string {
   let s = "";
-  for (let k = 0; k < ROOM.codeLength; k++) s += ROOM.letters[Math.floor(pick() * ROOM.letters.length) % ROOM.letters.length];
+  for (let k = 0; k < ROOM.codeLength; k++)
+    s += ROOM.letters[Math.floor(pick() * ROOM.letters.length) % ROOM.letters.length];
   return s;
 }
 /** What somebody typed, as a code: capitals, only our letters, at most five. */
 export function cleanCode(typed: string): string {
-  return [...typed.toUpperCase()].filter((c) => ROOM.letters.includes(c)).join("").slice(0, ROOM.codeLength);
+  return [...typed.toUpperCase()]
+    .filter((c) => ROOM.letters.includes(c))
+    .join("")
+    .slice(0, ROOM.codeLength);
 }
 export const roomChannel = (code: string) => `park-room-${code}`;
 
-const text = (v: unknown, most: number): string | null => (typeof v === "string" && v.length > 0 && v.length <= most ? v : null);
-const cleanOutfit = (v: unknown): string | undefined => (typeof v === "string" && v.length > 0 && v.length <= ROOM.outfit ? v : undefined);
-const cleanName = (v: unknown): string => (typeof v === "string" ? v.replace(/[\u0000-\u001f]/g, "").trim().slice(0, ROOM.name) : "") || "Player";
+const text = (v: unknown, most: number): string | null =>
+  typeof v === "string" && v.length > 0 && v.length <= most ? v : null;
+const cleanOutfit = (v: unknown): string | undefined =>
+  typeof v === "string" && v.length > 0 && v.length <= ROOM.outfit ? v : undefined;
+const cleanName = (v: unknown): string =>
+  (typeof v === "string"
+    ? [...v]
+        .filter((c) => c.charCodeAt(0) >= 32)
+        .join("")
+        .trim()
+        .slice(0, ROOM.name)
+    : "") || "Player";
 
 export interface RoomOptions {
   wire: Wire;
@@ -116,7 +129,12 @@ export class ParkRoom {
   constructor(o: RoomOptions) {
     this.code = o.code;
     const outfit = cleanOutfit(o.me.outfit);
-    this.me = { id: o.me.id, name: cleanName(o.me.name), ready: false, ...(outfit ? { outfit } : {}) };
+    this.me = {
+      id: o.me.id,
+      name: cleanName(o.me.name),
+      ready: false,
+      ...(outfit ? { outfit } : {}),
+    };
     this.leader = o.make;
     this.wire = o.wire;
     this.foe = o.foe;
@@ -146,7 +164,14 @@ export class ParkRoom {
     if (this.closed) return;
     this.now = now;
     if (this.born < 0) this.born = now;
-    if (this.at === "none" || this.at === "full" || this.at === "gone" || this.at === "taken" || this.at === "started") return;
+    if (
+      this.at === "none" ||
+      this.at === "full" ||
+      this.at === "gone" ||
+      this.at === "taken" ||
+      this.at === "started"
+    )
+      return;
     if (this.leader) {
       // A new room listens first: if the code is already somebody's, this phone picks another.
       if (this.at === "looking") {
@@ -155,14 +180,17 @@ export class ParkRoom {
       }
       if (!this.go) {
         const before = this.members.length;
-        this.members = this.members.filter((m) => m.id === this.me.id || now - (this.heard.get(m.id) ?? -1e9) < ROOM.memberQuiet);
+        this.members = this.members.filter(
+          (m) => m.id === this.me.id || now - (this.heard.get(m.id) ?? -1e9) < ROOM.memberQuiet,
+        );
         if (this.members.length !== before) this.changed();
       }
       // While a game is played the room says nothing (the game's own messages show who is there). The start itself is
       // repeated for a few seconds first, so everybody gets it.
       if (this.go && now - this.goAt > ROOM.startFor) return;
     } else {
-      if (this.at === "looking" && this.leaderAt < 0 && now - this.born > ROOM.findFor) this.at = "none";
+      if (this.at === "looking" && this.leaderAt < 0 && now - this.born > ROOM.findFor)
+        this.at = "none";
       // Playing: nobody is waiting on the room, and the leader is silent on purpose.
       if (this.go && !this.back) return;
       if (this.at === "in" && now - this.leaderAt > ROOM.leaderQuiet) this.at = "gone";
@@ -170,8 +198,24 @@ export class ParkRoom {
     }
     if (now - this.said < ROOM.beat) return;
     this.said = now;
-    if (this.leader) this.wire.send(this.channel, { y: "R", id: this.me.id, n: this.me.name, v: this.v, m: this.members, f: this.foe, ...(this.go ? { go: this.go } : {}) });
-    else this.wire.send(this.channel, { y: "H", id: this.me.id, n: this.me.name, r: this.me.ready ? 1 : 0, ...(this.me.outfit ? { o: this.me.outfit } : {}) });
+    if (this.leader)
+      this.wire.send(this.channel, {
+        y: "R",
+        id: this.me.id,
+        n: this.me.name,
+        v: this.v,
+        m: this.members,
+        f: this.foe,
+        ...(this.go ? { go: this.go } : {}),
+      });
+    else
+      this.wire.send(this.channel, {
+        y: "H",
+        id: this.me.id,
+        n: this.me.name,
+        r: this.me.ready ? 1 : 0,
+        ...(this.me.outfit ? { o: this.me.outfit } : {}),
+      });
   }
 
   /** This phone's person says he is ready (or not). */
@@ -279,7 +323,12 @@ export class ParkRoom {
       if (!mid || members.some((y) => y.id === mid)) return;
       const r = x as Record<string, unknown>;
       const outfit = cleanOutfit(r["outfit"]);
-      members.push({ id: mid, name: cleanName(r["name"]), ready: r["ready"] === true, ...(outfit ? { outfit } : {}) });
+      members.push({
+        id: mid,
+        name: cleanName(r["name"]),
+        ready: r["ready"] === true,
+        ...(outfit ? { outfit } : {}),
+      });
     }
     const v = m["v"];
     if (members[0]!.id !== id || typeof v !== "number" || !Number.isInteger(v)) return;
@@ -293,7 +342,17 @@ export class ParkRoom {
       const seed = g["seed"];
       const ids = Array.isArray(g["ids"]) ? g["ids"].map((v) => text(v, 40)) : null;
       const gf = text(g["foe"], 40);
-      if (typeof seed === "number" && Number.isInteger(seed) && seed >= 0 && ids && ids.length >= 1 && ids.length <= ROOM.seats && ids.every((v) => v) && gf) go = { seed, ids: ids as string[], foe: gf };
+      if (
+        typeof seed === "number" &&
+        Number.isInteger(seed) &&
+        seed >= 0 &&
+        ids &&
+        ids.length >= 1 &&
+        ids.length <= ROOM.seats &&
+        ids.every((v) => v) &&
+        gf
+      )
+        go = { seed, ids: ids as string[], foe: gf };
     }
     if (!mine) {
       // Not on the list: there is no seat left, or they are already playing. Until the leader has heard this phone it is just looking.

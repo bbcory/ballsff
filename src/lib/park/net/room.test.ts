@@ -12,7 +12,13 @@ function table(ms = 75, lost = 0.1, seed = 4) {
     line,
     rooms,
     open(k: number, name: string, make: boolean, code = "HOOPS") {
-      const r = new ParkRoom({ wire: line.wire(k), code, me: { id: `id${k}`, name }, make, foe: "sunday" });
+      const r = new ParkRoom({
+        wire: line.wire(k),
+        code,
+        me: { id: `id${k}`, name },
+        make,
+        foe: "sunday",
+      });
       rooms[k] = r;
       return r;
     },
@@ -192,10 +198,21 @@ describe("the room before a game", () => {
     const a = t.open(0, "A", true);
     t.run(2);
     const line = t.line;
-    const b = new ParkRoom({ wire: line.wire(1), code: "HOOPS", me: { id: "id1", name: "B", outfit: '{"top":"hoodie"}' }, make: false, foe: "sunday" });
+    const b = new ParkRoom({
+      wire: line.wire(1),
+      code: "HOOPS",
+      me: { id: "id1", name: "B", outfit: '{"top":"hoodie"}' },
+      make: false,
+      foe: "sunday",
+    });
     t.rooms[1] = b;
     t.run(3);
-    expect(a.state().members[1]).toEqual({ id: "id1", name: "B", ready: false, outfit: '{"top":"hoodie"}' });
+    expect(a.state().members[1]).toEqual({
+      id: "id1",
+      name: "B",
+      ready: false,
+      outfit: '{"top":"hoodie"}',
+    });
     b.ready(true);
     a.ready(true);
     t.run(3);
@@ -215,7 +232,25 @@ describe("the room before a game", () => {
     const bad = t.line.wire(7);
     bad.join(roomChannel("HOOPS"), () => undefined);
     t.run(1);
-    for (const m of [null, 5, "x", {}, { y: "R" }, { y: "R", id: "evil", n: "E", v: 99, m: [{ id: "evil", name: "E" }], f: "x", go: { seed: 1, ids: ["evil"], foe: "x" } }, { y: "R", id: "id0", v: 1e9, m: "no", f: "x" }, { y: "H", id: 4 }, { y: "B", id: "id0x" }])
+    for (const m of [
+      null,
+      5,
+      "x",
+      {},
+      { y: "R" },
+      {
+        y: "R",
+        id: "evil",
+        n: "E",
+        v: 99,
+        m: [{ id: "evil", name: "E" }],
+        f: "x",
+        go: { seed: 1, ids: ["evil"], foe: "x" },
+      },
+      { y: "R", id: "id0", v: 1e9, m: "no", f: "x" },
+      { y: "H", id: 4 },
+      { y: "B", id: "id0x" },
+    ])
       bad.send(roomChannel("HOOPS"), m);
     t.run(3);
     expect(names(a)).toEqual(["A", "B"]);

@@ -5,7 +5,12 @@
 // The phones talk through the browser itself (src/lib/park/net/local-wire.ts). For scripts: `__room` is what the page shows.
 import "@/styles.css";
 import { createRoot } from "react-dom/client";
-import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { ParkFriends } from "@/components/park/friends";
 import { localWire } from "@/lib/park/net/local-wire";
 
@@ -24,19 +29,34 @@ function Phones({ n }: { n: number }) {
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 12, padding: 12, background: "#111" }}>
       {NAMES.slice(0, n).map((name) => (
-        <iframe key={name} title={name} src={`friends.html?name=${name}&${rest}`} style={{ width: w, height: h, border: "1px solid #444", borderRadius: 18 }} />
+        <iframe
+          key={name}
+          title={name}
+          src={`friends.html?name=${name}&${rest}`}
+          style={{ width: w, height: h, border: "1px solid #444", borderRadius: 18 }}
+        />
       ))}
     </div>
   );
 }
 
 function Page() {
-  return <ParkFriends onClose={() => location.reload()} makeWire={() => localWire({ ms: Number(q.get("ms") ?? 0), lost: Number(q.get("lost") ?? 0) })} name={q.get("name") ?? "Player"} />;
+  return (
+    <ParkFriends
+      onClose={() => location.reload()}
+      makeWire={() => localWire({ ms: Number(q.get("ms") ?? 0), lost: Number(q.get("lost") ?? 0) })}
+      name={q.get("name") ?? "Player"}
+    />
+  );
 }
 
 const phones = Number(q.get("phones") ?? 0);
-if (phones > 0) createRoot(document.getElementById("root")!).render(<Phones n={Math.min(3, phones)} />);
+if (phones > 0)
+  createRoot(document.getElementById("root")!).render(<Phones n={Math.min(3, phones)} />);
 else {
-  const router = createRouter({ routeTree: createRootRoute({ component: Page }), history: createMemoryHistory({ initialEntries: ["/"] }) });
+  const router = createRouter({
+    routeTree: createRootRoute({ component: Page }),
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+  });
   createRoot(document.getElementById("root")!).render(<RouterProvider router={router as never} />);
 }

@@ -110,7 +110,12 @@ export class SquadGame implements LinkGame {
     return this.g.sim.phase !== "live";
   }
   private extra() {
-    return { q: this.lights(), c: this.g.cleared, w: this.done ? this.done.w : this.g.winner, ...(this.g.checking ? { k: 1 as const } : {}) };
+    return {
+      q: this.lights(),
+      c: this.g.cleared,
+      w: this.done ? this.done.w : this.g.winner,
+      ...(this.g.checking ? { k: 1 as const } : {}),
+    };
   }
   picture(): SquadPicture {
     const sim = this.g.sim;
