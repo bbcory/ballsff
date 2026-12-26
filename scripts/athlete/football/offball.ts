@@ -1,6 +1,8 @@
 // The men WITHOUT the ball, for the eye: offball.html?arcade=1&tag=now films three downs from the game's own camera, snap to whistle: a deep pass, a run,
 // and a zone. -> shots/critic/offball-<tag>-<deep|run|zone>.png: on top what a player sees, below every receiver, corner and safety cut out of those same
 // pictures, one row each (empty = the camera doesn't show him). &every=0.35 seconds, &p=12,4,9 other downs, &only=zone.
+// &count=30: no pictures; plays so many passing downs, every other one a zone, and counts whirls: a corner or safety who faces the passer (or the ball),
+// shows him his back, and faces him again within two seconds, snap to whistle. -> window.whirls: how many, a hundred men, and where (down:role:second).
 import * as THREE from "three";
 import { Stage, stageReady } from "@/components/rebuild/gameday/stage3d";
 import { loadAthletes } from "@/components/rebuild/athlete/athlete";
@@ -42,6 +44,33 @@ const MEN = /^(WR|TE|CB|S\d|FS|SS|NB|S$)/;
 const every = N("every", 0.35), [cw, ch] = [118, 132], only = q.get("only");
 const picks = (q.get("p") ?? "12,4,9").split(",").map(Number);
 const said: string[] = [];
+if (q.get("count")) {
+  const where: string[] = [], turns: string[] = []; let men = 0; eye.render = () => {};
+  for (let p = N("from", 0); p < N("from", 0) + N("count", 30); p++) {
+    const sim = new PlaySim({ off: L(p % 32), def: L((p * 5 + 3) % 32), play: PASS_PLAYS[(p * 3) % PASS_PLAYS.length]!, look: p % 2 ? "zone" : "man", los: 25 + ((p * 7) % 40), rng: makeRng(100 + p), arcade: { o: 0, d: 0 } } as Any) as Any;
+    const his = new Map<string, { front: boolean; left: number; n: number }>(); let t = 0;
+    const frame = () => { clock += g; st.events(sim, sim.events.splice(0)); aim(camOf(sim), t === 0); st.frame(sim, kit, { clock, shake: 0, toGo: 10, side: "o", plain: false }, g); };
+    for (let k = 0; k < 40; k++) frame();
+    sim.snap();
+    for (let k = 0; k < 900 && !sim.result && sim.phase !== "run"; k++) {
+      botStep(sim); sim.step(); frame(); t += g;
+      const to = sim.ball.air ? { x: sim.ball.air.x1, y: sim.ball.air.y1 } : sim.qb;
+      for (const e of sim.ents) {
+        if (e.side !== "d" || !/^(CB|S\d|FS|SS|NB|S$)/.test(e.role) || e.blk) continue;
+        const r = st.rigs.get(e.id); if (!r?.root || Math.hypot(to.x - e.x, to.y - e.y) < 3) continue;
+        let a = r.turning - Math.atan2(to.x - e.x, to.y - e.y); a = Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+        const h = his.get(e.role) ?? his.set(e.role, { front: a < 1.6, left: -9, n: 0 }).get(e.role)!;
+        // (Well round, both ways: a man on the edge of it isn't turning to and fro.)
+        if (h.front && a > 2) { h.front = false; h.left = t; h.n++; }
+        else if (!h.front && a < 1.1) { h.front = true; if (t - h.left < 2) where.push(`${p}${p % 2 ? "z" : "m"}:${e.role}:${h.left.toFixed(1)}-${t.toFixed(1)}`); }
+      }
+    }
+    for (const [role, h] of his) { men++; if (h.n > 1) turns.push(`${p}:${role} ${h.n}`); }
+    document.title = `down ${p}`; await new Promise((ok) => setTimeout(ok));
+  }
+  (globalThis as Any).whirls = { men, whirls: where.length, "a hundred men": +((where.length / men) * 100).toFixed(1), "turned more than once": turns.length, where };
+  document.title = "done"; throw new Error("counted, nothing to film");
+}
 for (const [i, kind] of (["deep", "run", "zone"] as const).entries()) {
   if (only && only !== kind) continue;
   const p = picks[i]!, rnd = makeRng(5 + p), plays = kind === "run" ? RUN_PLAYS : PASS_PLAYS;
@@ -73,7 +102,7 @@ for (const [i, kind] of (["deep", "run", "zone"] as const).entries()) {
   sim.snap();
   for (let k = 0, after = 0; k < 900 && after < 42; k++) {
     if (sim.result) after++;
-    else if (kind === "deep" && sim.phase === "live") { const w = [...sim.targets].sort((a: Any, b: Any) => b.y - a.y)[0]; if (sim.t > 2.2 && w) sim.throwAt(w.x + w.vx * 1.4, w.y + w.vy * 1.4 + 6, "lob", 0.6); }
+    else if (kind === "deep" && sim.phase === "live") { const w = [...sim.targets].sort((a: Any, b: Any) => b.y - a.y)[0]; if (w && (w.y > 15 || sim.t > 3.4)) sim.throwAt(w.x + w.vx * 1.6, w.y + w.vy * 1.6 + 2, "lob", 0.8); }
     else if (sim.phase === "run" && kind !== "run") cpuCarry(sim);
     else botStep(sim);
     sim.step(); frame();
