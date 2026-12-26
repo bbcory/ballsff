@@ -14,7 +14,8 @@ import type { ParkSetup } from "./game";
 import type { Habit } from "./stand";
 import { PARK_TEAMS, type ParkTeam } from "./teams";
 
-export const ONE = { to: 7, by: 1 } as const;
+/** To what; and after how many steps of play (four minutes) the next basket wins, whoever makes it. */
+export const ONE = { to: 7, by: 1, last: 4 * 60 * 60 } as const;
 /**
  * Who comes, in order: the team, his place in it, how many points better he is here than with his team (every rating), and the one thing he
  * always does (stand.ts). The points are not a straight line, because the men are not alike: what counts is that each is beaten less often than
@@ -64,7 +65,7 @@ export function oneMan(number: number): OneMan {
 /** His game against the man with this number. (Ones and twos; who was scored on has the ball; the man on the ball cuts you off.) */
 export const oneSetup = (you: PPlayer, number: number, seed: number): ParkSetup => {
   const m = oneMan(number);
-  return { seed, squad: [you], seats: [0], foe: m.team.id, away: { squad: [m.player], seats: [] }, awayBrain: m.brain, ones: true, to: ONE.to, by: ONE.by, run: "loser", habit: m.habit, ahead: true };
+  return { seed, squad: [you], seats: [0], foe: m.team.id, away: { squad: [m.player], seats: [] }, awayBrain: m.brain, ones: true, to: ONE.to, by: ONE.by, last: ONE.last, run: "loser", habit: m.habit, ahead: true };
 };
 
 /** His points and the other man's. */

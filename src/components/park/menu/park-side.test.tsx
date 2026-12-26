@@ -52,4 +52,10 @@ describe("Park's page", () => {
     expect(nextUp(PARK_TEAMS, a, { [a]: [0, 1] }).id).toBe(a);
     expect(nextUp(PARK_TEAMS, "nobody", {})).toEqual({ id: a, why: "Start with" });
   });
+  it("has the open bill before the advice, and how many of the eight he has beaten, for whoever can't see the dots", () => {
+    const html = page(FOOTBALL_TEAMS, { next: { why: "Next up", name: FOOTBALL_TEAMS[1]!.name, line: "Get ahead early.", bill: "They beat you 26 to 22.", button: "Play", onPlay: no }, record: { [FOOTBALL_TEAMS[0]!.id]: [1, 0] } });
+    expect(html.indexOf("They beat you 26 to 22.")).toBeGreaterThan(0);
+    expect(html.indexOf("They beat you 26 to 22.")).toBeLessThan(html.indexOf("Get ahead early."));
+    expect(html).toContain('aria-label="1 of 8 beaten"');
+  });
 });

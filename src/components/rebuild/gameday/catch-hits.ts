@@ -41,6 +41,20 @@ export function lungeRing(c: CanvasRenderingContext2D, at: readonly [number, num
   c.restore();
 }
 
+/** He covers: the ring at his feet, bright gold as long as he is right on his man, thin and pale when he isn't. As the ball is thrown it stays as it was then. */
+export function closeRing(c: CanvasRenderingContext2D, at: readonly [number, number, number, boolean], on: boolean) {
+  if (!at[3]) return;
+  const r = Math.max(22, at[2] * 0.95);
+  c.save();
+  for (const [wide, col] of on ? ([[9, "rgba(5, 9, 20, 0.55)"], [5.5, "#ffd447"]] as const) : ([[5, "rgba(5, 9, 20, 0.35)"], [2.5, "rgba(255, 255, 255, 0.6)"]] as const)) {
+    c.beginPath();
+    [c.lineWidth, c.strokeStyle] = [wide, col];
+    c.ellipse(at[0], at[1], r, r * 0.36, 0, 0, Math.PI * 2);
+    c.stroke();
+  }
+  c.restore();
+}
+
 export class CatchHits {
   private t = 99;
   private hit: Hit | null = null;
@@ -49,13 +63,14 @@ export class CatchHits {
   private mark: { off: number; t: number } | null = null;
 
   /** The ball is decided. `his` = the thumb's man has it. Gives what the touch is called; null: no touch of his. */
-  end(e: Pick<AirEnd, "timed" | "off" | "over">, his: boolean): Hit | null {
+  end(e: Pick<AirEnd, "timed" | "off" | "over">, his: boolean, /** What it is called when he covers: a hand on it, or his. */ word?: string): Hit | null {
     if (e.timed === "early" || e.timed === "late") this.mark = { off: e.off, t: 0 };
     if (!his) return null;
     this.t = 0;
     this.hit = { perfect: e.timed === "perfect", over: e.over };
     this.stop = this.hit.perfect ? HIT.stopPerfect : e.timed === null && !e.over ? 0 : HIT.stop;
-    if (this.hit.over || this.hit.perfect) this.says = { text: this.hit.over ? (this.hit.perfect ? "PERFECT MOSS" : "MOSSED") : "PERFECT", gold: this.hit.perfect, t: 0 };
+    if (word) (this.says = { text: this.hit.perfect ? `PERFECT ${word}` : word, gold: this.hit.perfect, t: 0 }), (this.stop = Math.max(this.stop, HIT.stop));
+    else if (this.hit.over || this.hit.perfect) this.says = { text: this.hit.over ? (this.hit.perfect ? "PERFECT MOSS" : "MOSSED") : "PERFECT", gold: this.hit.perfect, t: 0 };
     return this.hit;
   }
   /** Over the line with it. (What the catch was is said to its end first: one after the other, each to be read.) */

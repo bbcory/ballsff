@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { makeRng } from "../../games/rng";
 import { setParkField } from "../../park/field";
 import { L, one, play } from "../../../../scripts/air/feel";
+import { dances } from "../../../../scripts/air/dance";
 import { duel, share, type Duel } from "../../../../scripts/air/run-on";
 import { AirPractice, practiceLos, RUNS } from "./air-practice";
 import { type Feel, TIMED } from "./feel";
@@ -122,5 +123,18 @@ describe("the catch is his own, and he runs on with it (B and C)", () => {
       expect(at(f, 0.47), f).toBeLessThan(0.2);
     }
     for (const t of RUNS.lunge.tells) expect(t).toBeGreaterThanOrEqual(0.3);
+  });
+  it("after a touchdown the corner leaves the man who dances to the camera", () => {
+    for (const f of ["B", "C"] as const) {
+      const o = dances(f, 40);
+      expect(o.seen, f).toBeGreaterThan(1000);
+      expect(o.way, f).toBeLessThan(0.08);
+      expect(o.late, f).toBeLessThan(0.02);
+      // (Five yards off on the outside he may stay.)
+      expect(o.end, f).toBeGreaterThan(4.5);
+      expect(o.step, f).toBeLessThan(0.3);
+      // (Nor does the lunge's speed stay in his legs.)
+      expect(o.fast, f).toBeLessThan(1);
+    }
   });
 });

@@ -9,6 +9,8 @@ import type { Ent, HoopSim } from "@/lib/rebuild/nba/play/sim";
 export interface Body {
   /** How he stands on the man with the ball. */
   guard?: string;
+  /** He doesn't get down into a stance for it: he stands and walks along upright. (Sliding, a man's arms go out wide, and he looks like everybody.) */
+  tall?: boolean;
   /** How he stands with the ball himself. */
   handle?: string;
   /** The hand he has it in until he goes: 1 his left, -1 his right. (Crossing over to that side, it starts in the other one.) */
@@ -26,14 +28,14 @@ export interface Body {
  * Seen from the game's camera he is a quarter of a phone's height, and whoever is right up on you is behind your own man. A hand held a
  * little differently says nothing there: it has to be the shape of all of him, or it has to stick out past your man.
  */
-const ROOMY: Body = { guard: "i_hips", back: 0.1 };
+const ROOMY: Body = { guard: "i_hips", tall: true, back: 0.1 };
 const WALL: Body = { guard: "gd_chest" };
 const ON: Partial<Record<Habit, Body>> = {
   back: ROOMY,
   up: WALL,
   // (Out to the side the ball is on, an arm down at it.)
   reaches: { guard: "gd_low", toBall: 0.45, back: -0.1 },
-  jumps: { guard: "w_toes", hop: 0.5 },
+  jumps: { guard: "w_toes", tall: true, hop: 0.5 },
 };
 const WITH: Partial<Record<Habit, Body>> = {
   // (Up at his forehead in both hands: he is not going anywhere.)
@@ -60,10 +62,13 @@ export function bodyOf(k: Habit | null, off: boolean, away: number, has: boolean
   const b = ON[k] ?? (k === "shadesLeft" || k === "shadesRight" ? {} : off ? ROOMY : WALL);
   return !b.guard || (b === ROOMY && away < ROOM) || (b === WALL && away >= ROOM) ? { guard: "guard" } : b;
 }
-/** What this man's body says, one on one; null for a person's man and in every other game. */
+/** Against a man who keeps reaching he has it out at his side, an arm before it: so one sees the ball, and what the other one is after. */
+const AWAY: Body = { handle: "o_shield" };
+/** What this man's body says, one on one; null in every other game, and for a person's man (but for the ball he keeps from a man who reaches). */
 export function habitBody(sim: HoopSim, e: Ent): Body | null {
   const p = sim.park;
-  if (!p?.rules.run || p.people.has(e.i)) return null;
+  if (!p?.rules.run) return null;
   const o = sim.ents[e.man];
+  if (p.people.has(e.i)) return o && sim.handler()?.i === e.i && habitOf(sim, o.team) === "reaches" ? AWAY : null;
   return bodyOf(habitOf(sim, e.team), standsOff(sim, e.team), o ? Math.hypot(o.x - e.x, o.y - e.y) : 0, sim.handler()?.i === e.i);
 }

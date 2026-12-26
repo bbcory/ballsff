@@ -159,4 +159,38 @@ describe("one on one at the Cage", () => {
     expect(afterOne(row, [4, 7])).toEqual({ lost: [4, 7], won: row.won, next: { won: [], best: 3 } });
     expect(afterOne(row, null).next).toEqual({ won: [], best: 3 });
   });
+  it("an even seed gives him the ball first: his very first game here takes one (components/park/cage-one.tsx)", () => {
+    for (const seed of [0, 2, 48, 999998]) expect(new ParkGame(oneSetup(testSquad()[0]!, 1, seed)).sim.offTeam).toBe(0);
+    expect(new ParkGame(oneSetup(testSquad()[0]!, 1, 7)).sim.offTeam).toBe(1);
+  });
+  it("after four minutes the next basket wins, whoever makes it: said once, kept in the save, and he has more points for it", () => {
+    let seen = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      // (Late already, and behind: carried on twice, so what was played before is added up.)
+      const late = { v: 1 as const, n: 9000, ago: ONE.last - 9000 - 600, score: [seed % 2 ? 1 : 5, seed % 2 ? 5 : 1] as [number, number], off: 0 as const, on: [true] };
+      let g = ParkGame.load(oneSetup(you, 5, seed), late);
+      expect(g.sudden).toBe(false);
+      const t = new ParkThumb(g, makeRng(seed), "good");
+      const run = (n: number) => {
+        for (let k = 0; k < n && !g.over && !g.sudden; k++) t.press(), g.step();
+      };
+      run(1200);
+      if (g.over) continue;
+      expect(g.sudden).toBe(true);
+      expect(g.sim.events.filter((e) => e.k === "sudden").length).toBe(1);
+      const before = [...g.sim.score];
+      g = ParkGame.load(oneSetup(you, 5, seed), g.save());
+      const t2 = new ParkThumb(g, makeRng(seed), "good");
+      for (let k = 0; k < 60 * 120 && !g.over; k++) t2.press(), g.step();
+      expect(g.over).toBe(true);
+      expect(g.sudden).toBe(true);
+      expect(g.sim.events.filter((e) => e.k === "make").length).toBe(1);
+      const [a, b] = g.sim.score;
+      expect(g.winner).toBe(a > b ? 0 : 1);
+      expect(Math.max(a, b)).toBe(ONE.to);
+      expect(Math.min(a, b)).toBe(before[g.winner === 0 ? 1 : 0]);
+      seen++;
+    }
+    expect(seen).toBeGreaterThan(2);
+  });
 });
