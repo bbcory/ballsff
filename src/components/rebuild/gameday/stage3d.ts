@@ -44,14 +44,22 @@ import { buildStadium, type Stadium } from "./stadium3d";
 import type { Arena } from "./arcade-stadium";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { footballLook } from "@/lib/rebuild/play/looks";
+import { parkField } from "@/lib/park/field";
 
 /** The arcade field and stadium (docs/arcade-style.md). It only comes down for somebody who has that look switched on. */
 let arcade: typeof import("./arcade-stadium") | null = null;
+/** A Park field in the stadium's place (lib/park/field.ts): only loaded for a game that is played on one. */
+let parkFields: typeof import("@/components/park/fields/own-arena") | null = null;
+const fieldKey = () => {
+  const f = parkField();
+  return f ? `${f.id}:${f.lite}` : "";
+};
 /** Wait for this before making a stage: without it an arcade player's first field could be the plain one, with the old
  *  figures on it until the men had come down. (Nobody waits longer than nine seconds for them, as in basketball.) */
 export const stageReady = async (): Promise<void> => {
   if (!arcadeOn()) return;
   const men = Promise.all([loadAthletes("nfl"), loadHero(2, true), loadHero(1, true)]).catch(() => undefined);
+  if (parkField()) parkFields ??= await import("@/components/park/fields/own-arena").catch(() => null);
   arcade ??= await import("./arcade-stadium").catch(() => null);
   await Promise.race([men, new Promise((ok) => setTimeout(ok, 9000))]);
 };
@@ -2090,6 +2098,8 @@ export class Stage {
   private sparks: Pick<Sparks, "points" | "emit" | "burst" | "step">;
   /** The arcade look's field, stands, rings and sparks, in place of the plain ones (null = the plain ones). */
   private arena: Arena | null = null;
+  /** The Park field it was built on ("" = the stadium): a stage is only handed on to a game on the same one. */
+  field = "";
   /** For overlay3d.ts: the stage throws its own dust and confetti. */
   get arcade() {
     return !!this.arena;
@@ -2171,9 +2181,14 @@ export class Stage {
     this.fieldMat = this.turf(null);
     this.shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex(), transparent: true, depthWrite: false });
     this.scene.add(this.fieldGroup);
+    const park = parkField();
+    this.field = fieldKey();
     if (arcade && arcadeOn()) {
-      this.arena = new arcade.Arena();
+      // (A Park field has the stadium's names and calls; it lays its near goal line at 0, the game's is at `from`.)
+      const Field = park && parkFields ? (parkFields.ownArena(park.id, { len: park.len, wid: FIELD_W }, park.lite, { fence: true }) as unknown as typeof arcade.Arena) : arcade.Arena;
+      this.arena = new Field();
       this.stadium = this.arena.stadium;
+      if (park && parkFields) this.stadium.group.position.z -= park.from;
       this.fieldGroup.add(this.stadium.group);
       this.scene.add(this.arena.over);
     } else this.buildStadium();
@@ -4682,7 +4697,7 @@ export function borrowStage(at: HTMLCanvasElement): Lent {
     const stage = new Stage(at);
     return { stage, canvas: at, back: () => stage.dispose() };
   }
-  if (parked?.stage.lost) clearPark();
+  if (parked && (parked.stage.lost || parked.stage.field !== fieldKey())) clearPark();
   const p = parked;
   parked = null;
   if (p) clearTimeout(p.gone);
