@@ -35,6 +35,10 @@ export interface PeopleLight {
   rim: THREE.Color;
   haze: THREE.Color;
   thick: number;
+  /** Nearer the lens than the first they are not drawn, and they are dim up to the second (a court: 13 and 40 feet). */
+  fade?: [number, number];
+  /** The middle of the place across and along, and how far from it haze begins (a court: 0, 47, 60). */
+  mid?: [number, number, number];
 }
 
 const SKINS = ["#f0b98d", "#d99b6c", "#b57a4c", "#8f5a36", "#6b4027", "#f5c9a4"];
@@ -474,6 +478,8 @@ export class People {
         rim: { value: l.rim },
         haze: { value: l.haze },
         thick: { value: l.thick },
+        fade: { value: new THREE.Vector2(...(l.fade ?? [13, 40])) },
+        mid: { value: new THREE.Vector3(...(l.mid ?? [0, 47, 60])) },
       },
       vertexShader: `
       uniform float t; uniform float loud; uniform float hush; uniform float climb; uniform vec4 key; uniform float reach;
@@ -504,9 +510,9 @@ export class People {
         p.y += beat * (0.04 * aMood.x + up * (0.7 - sit * 0.3)) * step(0.5, position.y) + sit * up * 0.7;
         // The fence gives a foot: the keen ones pull themselves up it.
         p.y += grip * climb * step(0.45, aMood.w) * (1.2 + aMood.y * 1.6);
-        vec4 w = instanceMatrix * vec4(p, 1.0);
+        vec4 w = modelMatrix * (instanceMatrix * vec4(p, 1.0));
         vW = w.xyz;
-        vN = normalize(mat3(instanceMatrix) * n);
+        vN = normalize(mat3(modelMatrix) * (mat3(instanceMatrix) * n));
         vec3 to = key.xyz - w.xyz * key.w;
         vL = normalize(to);
         vK = key.w > 0.5 ? 1.0 / (1.0 + dot(to, to) / (reach * reach)) : 1.0;
@@ -519,12 +525,12 @@ export class People {
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
       fragmentShader: `
-      uniform vec3 keyC; uniform vec3 shade; uniform vec3 rim; uniform vec3 haze; uniform float thick; uniform float loud;
+      uniform vec2 fade; uniform vec3 mid; uniform vec3 keyC; uniform vec3 shade; uniform vec3 rim; uniform vec3 haze; uniform float thick; uniform float loud;
       varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying float vK; varying float vLit;
       void main() {
         float near = distance(cameraPosition, vW);
         // Whoever stands right in front of the lens is not there.
-        if (near < 13.0) discard;
+        if (near < fade.x) discard;
         vec3 n = normalize(vN);
         vec3 v = normalize(cameraPosition - vW);
         // Cloth: two soft steps, nothing shines.
@@ -533,9 +539,9 @@ export class People {
         float edge = pow(1.0 - abs(dot(n, v)), 2.4) * smoothstep(-0.3, 0.5, n.y);
         c += rim * edge * (0.6 + loud * 0.5);
         c = mix(c, vec3(1.5, 1.55, 1.7), vLit);
-        float far = max(length(vW.xz - vec2(0.0, 47.0)) - 60.0, 0.0);
+        float far = max(length(vW.xz - mid.xy) - mid.z, 0.0);
         c = mix(c, haze, 1.0 - exp(-far * thick));
-        c *= 0.35 + 0.65 * smoothstep(13.0, 40.0, near);
+        c *= 0.35 + 0.65 * smoothstep(fade.x, fade.y, near);
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

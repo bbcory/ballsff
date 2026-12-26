@@ -5,7 +5,7 @@ import { HoopSim } from "@/lib/rebuild/nba/play/sim";
 import { ParkGame, parkOptions, type ParkSetup } from "./game";
 import { ARC } from "@/lib/rebuild/nba/play/arcade";
 import { AIR, PARK, parkAir, parkBoard, parkSlam, parkWinner, SLIDE } from "./rules";
-import { PARK_PAR, parkOverall, parkSquad } from "./squad";
+import { gymSides, PARK_PAR, parkOverall, parkSquad } from "./squad";
 import { PARK_TEAMS, testSquad } from "./teams";
 import { ParkThumb } from "./thumbs";
 
@@ -384,10 +384,10 @@ describe("a dunk in the park", () => {
     d.down = 30;
     expect(parkSlam(g.sim, e, null)).toBe(true);
     d.down = 0;
-    // On fire, only the jump stops it.
+    // On fire it never simply misses, whoever went up with him: it is good, unless the game's own block sends it back.
     g.sim.arc!.fire[e.team] = g.sim.n + 600;
     expect(parkSlam(g.sim, e, null)).toBe(true);
-    expect(parkSlam(g.sim, e, d)).toBe(false);
+    expect(parkSlam(g.sim, e, d)).toBe(true);
   });
 
   it("is made far more often than it is missed", () => {
@@ -462,6 +462,37 @@ describe("only on fire", () => {
       }, () => t.press());
     }
     expect(slides).toBeGreaterThan(0);
+  });
+});
+
+describe("the Old Gym", () => {
+  it("is five on five on the whole floor, to 21, with nothing taken back and nothing checked", () => {
+    for (const seed of [1, 2]) {
+      const sides = gymSides(null, ["deep"], seed, PARK_TEAMS);
+      expect(sides.squad.length).toBe(5);
+      expect(sides.them.length).toBe(5);
+      expect(new Set([...sides.squad, ...sides.them].map((p) => p.id)).size).toBe(10);
+      // He is on it, with a man from the team he has beaten, and none of his own are on the other side.
+      expect(sides.squad.some((p) => p.id === "you")).toBe(true);
+      expect(sides.squad.some((p) => p.id.startsWith("deep"))).toBe(true);
+      const g = new ParkGame({ seed, squad: sides.squad, seats: [], foe: "sunday", gym: { them: sides.them } });
+      expect(g.sim.ents.length).toBe(10);
+      let far = 0;
+      let uncleared = 0;
+      play(g, (x) => {
+        far = Math.max(far, ...x.sim.ents.map((e) => e.y));
+        if (!x.cleared || x.checking) uncleared++;
+      });
+      const [a, b] = g.sim.score;
+      expect(g.over).toBe(true);
+      expect(Math.max(a, b)).toBeGreaterThanOrEqual(21);
+      expect(Math.abs(a - b)).toBeGreaterThanOrEqual(2);
+      // Both ends of the floor are used, and there is no check, no take-back, no free throw and no quarter.
+      expect(far).toBeGreaterThan(70);
+      expect(uncleared).toBe(0);
+      expect(g.sim.events.some((e) => e.k === "check" || e.k === "ft" || e.k === "period")).toBe(false);
+      expect(g.sim.events.some((e) => e.k === "flip")).toBe(true);
+    }
   });
 });
 
