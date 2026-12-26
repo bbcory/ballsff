@@ -4,12 +4,12 @@ import { ArrowUp, Sparkles } from "lucide-react";
 import type { CareerSport, GameAsk, GameResult } from "@/lib/career/contract";
 import { RARITIES } from "@/lib/career/contract";
 import type { Kit, Out } from "@/lib/career/core";
-import { gameLine } from "@/lib/career/stats";
+import { followers, gameLine } from "@/lib/career/stats";
 import { clean, letter } from "./bits";
 import { BoxPage } from "./box-score";
 import { Page } from "@/components/rebuild/app/frame";
 
-export function AfterGame({ kit, sport, ask, result, out, attrName, onDone }: { kit: Kit; sport: CareerSport; ask: GameAsk; result: GameResult; out: Out; attrName: Record<string, string>; onDone: () => void }) {
+export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, onDone }: { kit: Kit; sport: CareerSport; ask: GameAsk; result: GameResult; out: Out; /** His followers before the game. */ fansWas?: number | undefined; attrName: Record<string, string>; onDone: () => void }) {
   const line = gameLine(sport, ask.player.pos, result.stats);
   const fired = Object.entries(result.fired).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 4);
   // What moved the furthest toward its next point tonight.
@@ -21,6 +21,9 @@ export function AfterGame({ kit, sport, ask, result, out, attrName, onDone }: { 
   // "Won" is already on the scoreboard.
   const moment = result.moments.find((m) => m.text.length > 14)?.text;
   const [box, setBox] = useState(false);
+  // (After a beating a school's offer comes last and quietly: story/chapter-nba.ts and nfl/world/scenes-hs.ts have somebody speak first.)
+  const badly = result.score[1] - result.score[0] >= (ask.sport === "nba" ? 25 : 30);
+  const offer = (t: string) => /^(New offers?|A college wants you|Colleges want you):/.test(t);
   return (
     <Page title={result.won ? "Win" : "Loss"} onBack={onDone} foot={<button type="button" onClick={onDone} className="rx-cta">Done</button>}>
       <div className="cr-score" style={{ "--cr-a": clean(ask.us.c), "--cr-b": clean(ask.them.c) } as React.CSSProperties}>
@@ -117,10 +120,15 @@ export function AfterGame({ kit, sport, ask, result, out, attrName, onDone }: { 
           </ul>
         </>
       )}
+      {fansWas !== undefined && out.save.story.followers !== fansWas && (
+        <p className="mt-4 text-[14px] text-muted-foreground">
+          Followers: {followers(fansWas)} to {followers(out.save.story.followers)}. {out.save.story.followers > fansWas ? "People saw you play. A better night brings more." : "A night like that loses a few."}
+        </p>
+      )}
       {fired.length > 0 && <p className="mt-4 text-[14px] text-muted-foreground">Badges that showed up: {fired.map(([id, n]) => `${badge(id)}${n > 1 ? ` (${n})` : ""}`).join(", ")}.</p>}
-      {out.notes.map((n) => (
-        <p key={n} className="mt-3 text-[15px] leading-snug">
-          {n}
+      {[...out.notes].sort((a, b) => Number(offer(a)) - Number(offer(b))).map((n) => (
+        <p key={n} className={badly && offer(n) ? "mt-8 border-t border-border pt-4 text-[14px] leading-snug text-muted-foreground" : "mt-3 text-[15px] leading-snug"}>
+          {badly && offer(n) ? `Meanwhile. ${n}` : n}
         </p>
       ))}
     </Page>

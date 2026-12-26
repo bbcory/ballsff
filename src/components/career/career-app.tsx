@@ -4,7 +4,8 @@ import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { CalendarDays, ChevronRight, House, MessageCircle, Settings2, Trophy, UserRound } from "lucide-react";
 import type { CareerSport, Fact, GameAsk, GameResult, Todo } from "@/lib/career/contract";
-import { act, askFor, finishGame, ovrOf, reply, simGame, tableOf, type Out } from "@/lib/career/core";
+import { act, askFor, badgeBudget, finishGame, ovrOf, reply, simGame, tableOf, type Out } from "@/lib/career/core";
+import { loadCost } from "@/lib/career/math";
 import { castOf } from "@/lib/career/story/engine";
 import { followers } from "@/lib/career/stats";
 import { toast } from "sonner";
@@ -68,7 +69,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const { state, open, again } = useCareer(sport, slot);
   useFirsts(open?.save);
   const [todo, setTodo] = useState<Todo | null>(null);
-  const [after, setAfter] = useState<{ ask: GameAsk; result: GameResult; out: Out } | null>(null);
+  const [after, setAfter] = useState<{ ask: GameAsk; result: GameResult; out: Out; fans?: number } | null>(null);
   const [game, setGame] = useState<{ ask: GameAsk; todo: string; Screen: ComponentType<GameScreenProps> } | null>(null);
   const [drill, setDrill] = useState<{ todo: Todo; Screen: ComponentType<DrillScreenProps> } | null>(null);
   const [draft, setDraft] = useState(false);
@@ -122,6 +123,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const colors = { c: team?.c ?? "#2a2724", c2: team?.c2 ?? "#d9b45b", word: team?.ab ?? p.last };
   const scene = save.story.queue[0];
   const next = now.todos[0];
+  /** Badge points he has and hasn't placed (none where the sport has no badges yet). */
+  const freeBadges = kit.engine.badges.length ? Math.max(0, badgeBudget(kit, save) - loadCost(p.loadouts[p.loadout] ?? [], p, kit.engine.badges)) : 0;
 
   const settle = (out: Out) => {
     set(out.save);
@@ -167,7 +170,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         const out = simGame(kit, save, t.id, earn);
         set(out.save);
         setTodo(null);
-        setAfter({ ask: out.ask, result: out.result, out });
+        setAfter({ ask: out.ask, result: out.result, out, fans: save.story.followers });
       });
     const Screen = await loadGameScreen(sport);
     if (!Screen) return;
@@ -230,10 +233,19 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
               <button type="button" onClick={() => (haptic("light"), setReading(true))} className="cr-ping">
                 <Face name={scene.kind === "feed" ? "?" : scene.name || "?"} size={38} />
                 <span className="min-w-0 flex-1">
-                  <b>{scene.kind === "feed" ? "People are talking about you" : scene.kind === "headline" ? scene.title : scene.kind === "group" ? (scene.title ?? "Team chat") : scene.name}</b>
+                  <b>{scene.kind === "feed" ? "People are talking about you" : scene.kind === "headline" ? scene.title : scene.kind === "group" ? (scene.title ?? "Team chat") : scene.from === "hsCoach" || scene.from === "coach" ? `Coach ${scene.name}` : scene.name}</b>
                   <span>{scene.kind === "scene" ? "Wants to see you" : scene.kind === "press" || scene.kind === "interview" ? "Has a question" : scene.kind === "call" ? "Calling" : scene.kind === "show" ? "Is talking about you" : scene.beats[0]?.t}</span>
                 </span>
                 {save.story.queue.length > 1 && <i>{save.story.queue.length}</i>}
+              </button>
+            )}
+            {freeBadges > 0 && (
+              <button type="button" onClick={() => go("player")} className="cr-ping">
+                <i className="cr-gem" data-tier={3} aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <b>{freeBadges === 1 ? "1 badge point to use" : `${freeBadges} badge points to use`}</b>
+                  <span>Pick badges under Player</span>
+                </span>
               </button>
             )}
             {next ? (
@@ -337,14 +349,14 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
             playing(null);
             const out = finishGame(kit, save, game.todo, game.ask, result);
             set(out.save);
-            setAfter({ ask: game.ask, result, out });
+            setAfter({ ask: game.ask, result, out, fans: save.story.followers });
             setGame(null);
           }}
         />
         </GameShell>
       )}
       {drill && <GameShell what="drill" onLeave={() => setDrill(null)}><drill.Screen id={drill.todo.id} player={p} onQuit={() => setDrill(null)} onDone={(score) => (setDrill(null), drill.todo.kind === "drill" && toast(`Practice: ${score} of 100. It goes into your ratings${score >= 60 ? ", and coach saw it" : ""}.`), doTodo(drill.todo, { score }))} /></GameShell>}
-      {after && <AfterGame kit={kit} sport={sport} ask={after.ask} result={after.result} out={after.out} attrName={tableOf(kit, p)?.attrName ?? {}} onDone={() => (setAfter(null), setReading(save.story.queue.length > 0))} />}
+      {after && <AfterGame kit={kit} sport={sport} ask={after.ask} result={after.result} out={after.out} fansWas={after.fans} attrName={tableOf(kit, p)?.attrName ?? {}} onDone={() => (setAfter(null), setReading(save.story.queue.length > 0))} />}
       {cut && !game && (
         <div className="rx-sheet-back" role="dialog" aria-label="Your game was cut off">
           <div className="rx-sheet">
@@ -444,7 +456,7 @@ function Minutes({ ask }: { ask: GameAsk }) {
       </span>
       {more > mins && <p className="mt-2.5 text-[15px] leading-snug">Play well tonight and it can be {more} minutes. Coach leaves a hot hand in.</p>}
       <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground">
-        {base === undefined ? "Everybody here is playing for a job. Coach sets the minutes." : rival ? (rival.ahead ? `You're rated ${rival.mine}. ${rival.name}, ahead of you at ${pos}, is ${rival.ovr}.` : `You're rated ${rival.mine}, first at ${pos}. ${rival.name}, behind you, is ${rival.ovr}.`) : "You're the only one at your spot."}
+        {base === undefined ? "Everybody here is playing for a job. Coach sets the minutes." : rival ? (rival.ahead ? `You're rated ${rival.mine}. ${rival.name}, ahead of you at ${pos}, is ${rival.ovr}.` : `You're rated ${rival.mine}, first at ${pos}. ${rival.name}, next at ${pos}, is ${rival.ovr}.`) : "You're the only one at your spot."}
         {base === undefined ? "" : up > 0 ? ` Your play has earned you ${up} ${up === 1 ? "minute" : "minutes"} more than your rating gets.` : up < 0 ? ` Your last games cost you ${-up} ${up === -1 ? "minute" : "minutes"}.` : " A good night adds a minute or two to the next one. A bad one costs them."}
       </p>
     </section>

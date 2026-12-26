@@ -3,7 +3,7 @@ import { makeRng } from "@/lib/games/rng";
 import { PretendLine } from "./line";
 import { PARK_NET, ParkPhone } from "./phone";
 import { testSquad } from "@/lib/park/game/teams";
-import { gymFromRoom, gymNext, gymSetup, runIn, runOut } from "./gym";
+import { gymFromRoom, gymNext, gymSetup, gymSpots, runIn, runOut } from "./gym";
 import { SquadCopy, SquadGame } from "./park-kit";
 import { hoopBench, parkBench, plainRoster, Table } from "./table";
 import type { LinkCopy, LinkGame, LinkKit, Press } from "./types";
@@ -732,6 +732,14 @@ describe("friends in the Old Gym, five on five", () => {
     const g3 = gymNext({ ids: ["b", "c"], run: runOut(g2) }, false, ["b", "c", "d"], 9);
     expect(g3.run.wins).toBe(0);
     expect(who(gymSetup(9, g3))).toEqual(["mate1", "mate2", "you"]);
+    // The room can say beforehand who will be which man.
+    expect(gymSpots(last, ["b", "c"])).toEqual(["mate1", "mate2"]);
+    expect(gymSpots({ ids: ["b", "c"], run: runOut(g2) }, ["b", "c", "d"])).toEqual([
+      "mate1",
+      "mate2",
+      "you",
+    ]);
+    expect(gymSpots(null, ["a", "b"])).toEqual(["you", "mate1"]);
     // And all of it survives the trip through the room's numbers.
     expect(runIn(runOut(g3), 3)).toEqual(g3);
   });

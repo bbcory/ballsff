@@ -1,0 +1,207 @@
+/**
+ * Park football · the game somebody plays: five on five in the Lot, he is ONE man all game, against one of the computer's eight teams
+ * (docs/park-football.md, "the smallest version worth playing"). Pure: the screen (components/park/football) draws it and passes thumbs on.
+ *
+ * It is the measured game (brain/game.ts) with the modeled person taken out and a real one put in his place. Between plays he picks one of
+ * four plays and says who throws. With the ball in his hand he is the passer; when a teammate throws he is a receiver who gets open and
+ * calls for it (the pitch is always his); on defense he is the free man: guard the middle, jump a throw, and after the count go and get him.
+ * The computer's team thinks with its own head (brain/), the same before every game and never by the score.
+ */
+import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
+import { cpuQuarterback } from "@/lib/career/nfl/engine/down";
+import { botRun, botStep, cpuCarry, type PlayResult } from "@/lib/rebuild/play/sim";
+import type { Player } from "@/lib/rebuild/types";
+import { FootFree } from "../brain/free";
+import { footballLineup } from "../brain/men";
+import { callLook, FootBrain, matters, mindOf } from "../brain/mind";
+import { FootPasser } from "../brain/passer";
+import { lineupOf, MEN, ParkDown, type ParkLook } from "../down";
+import { crew } from "../people";
+import { PARK_PLAYS, playOf, type ParkPlay } from "../plays";
+import { applyFoot, chooseTry, FOOT_RULES, LOT, newFoot, sitsOn, toGo, type FootGame, type FootRules } from "../rules";
+import { footballTeam, type FootballTeam } from "../teams";
+
+/** What he is this down. (The field screen's own three: components/rebuild/gameday/play-field `career.job`.) */
+export type LotJob = "qb" | "skill" | "def";
+export interface LotCall {
+  play: ParkPlay["id"];
+  /** He throws it himself; false, the teammate who throws does and he goes out for it. */
+  mine: boolean;
+}
+export interface LotDown {
+  down: ParkDown;
+  job: LotJob;
+  /** Their ball. */
+  theirs: boolean;
+  play: ParkPlay;
+  look: ParkLook;
+  /** In a line, what he is there to do. */
+  task: string;
+}
+export interface LotLine {
+  /** What happened, short. */
+  text: string;
+  good: boolean;
+}
+/** How well the teammate who throws knows him: he is looked for first, and calling for it gets it (career's quarterback, chem). */
+const KNOWN = 85;
+const TASK: Record<ParkPlay["id"], string> = {
+  cross: "Cut across the middle and call for it.",
+  deep: "Go deep. Call for it when you have a step.",
+  flood: "Get to the sideline and call for it.",
+  pitch: "The pitch is yours. Get outside.",
+};
+
+export class LotGame {
+  readonly g: FootGame;
+  readonly team: FootballTeam;
+  readonly brain: FootBrain;
+  /** His four teammates: who throws when he doesn't, who snaps, and two more. */
+  readonly mates: Player[];
+  now: LotDown | null = null;
+  /** The last down in words. */
+  last: LotLine | null = null;
+  /** A touchdown of his team's: 1 or 2 is still to be chosen (`tryFor`). */
+  choosing = false;
+  private readonly seed: number;
+  private readonly calls: Rng;
+  private readonly eyes: Rng;
+  private passer: FootPasser | null = null;
+  private free: FootFree | null = null;
+
+  /** `me`: his own football player, or left out a stand-in. `first`: who has the ball first (0: he does). */
+  constructor(teamId: string, seed: number, readonly me: Player = stand(), first: 0 | 1 = 0, rules: FootRules = FOOT_RULES) {
+    this.team = footballTeam(teamId);
+    this.seed = mixSeed(seed, `lot:${teamId}`);
+    this.g = newFoot(first, rules);
+    this.brain = new FootBrain(this.team, makeRng(mixSeed(this.seed, "brain")));
+    this.calls = makeRng(mixSeed(this.seed, "calls"));
+    this.eyes = makeRng(mixSeed(this.seed, "eyes"));
+    this.mates = crew("Mate", 5).slice(0, 4).map((p, i) => ({ ...p, n: MATES[i]![0], j: MATES[i]![1] }));
+  }
+
+  get ours(): boolean {
+    return this.g.poss === 0;
+  }
+  /** Yards to the line that matters now. */
+  get need(): number {
+    return toGo(this.g);
+  }
+  get over(): boolean {
+    return this.g.won !== null;
+  }
+  /** The plays he may pick from (four big buttons, never a book). */
+  get plays(): readonly ParkPlay[] {
+    return PARK_PLAYS;
+  }
+
+  /** Line up the next down. With his team's ball `call` is his choice; with theirs it is left out. */
+  start(call?: LotCall): LotDown {
+    const { g, mates, me } = this;
+    const theirs = g.poss === 1;
+    const [thrower, snapper, a, b] = mates as [Player, Player, Player, Player];
+    const play = theirs ? this.brain.call(g) : playOf(call?.play ?? "cross");
+    // A pitch goes to the last man of the five, and that is always him: with a pitch nobody "throws".
+    const mine = !theirs && play.id !== "pitch" && (call?.mine ?? true);
+    const look = theirs ? callLook(g, this.calls) : this.brain.cover(g);
+    if (look === "blitz") g.blitzed = true;
+    // The down wants its men in order (down.ts `lineupOf`): who throws, who snaps (and rushes on defense), then three more, the runner last.
+    const us = theirs ? [thrower, me, snapper, a, b] : mine ? [me, snapper, thrower, a, b] : [thrower, snapper, a, b, me];
+    const lineups = [lineupOf(us), footballLineup(this.team, g.rules.men)] as const;
+    const down = new ParkDown({ off: lineups[theirs ? 1 : 0], def: lineups[theirs ? 0 : 1], play, look, men: g.rules.men, count: g.rules.count, los: g.yl, rng: makeRng(mixSeed(this.seed, `d${g.snaps}`)), heat: { o: g.heat[g.poss], d: g.heat[theirs ? 0 : 1] }, sits: sitsOn(g) });
+    const { sim } = down;
+    const job: LotJob = theirs ? "def" : mine ? "qb" : "skill";
+    // Whoever defends has the free man: him, or the computer team's own head.
+    sim.control(sim.at("d", MEN[g.rules.men].d[0]!).id);
+    if (job === "skill") sim.takeOff(me.id, 0);
+    else sim.own(me.id);
+    this.passer = theirs ? new FootPasser(this.brain.mind, this.brain.style, this.eyes, toGo(g), matters(g)) : null;
+    this.free = theirs ? null : new FootFree(this.brain.mind, this.eyes);
+    const task = theirs ? (look === "blitz" ? "You're coming. Go and get him." : "Guard the middle. After two lights, go and get him.") : mine ? `${play.name}. Find the open man.` : TASK[play.id];
+    return (this.now = { down, job, theirs, play, look, task });
+  }
+
+  /** His five at the line while he chooses, for the picture only: nothing in the game moves or is used up. */
+  peek(mine = true): ParkDown {
+    const { g, mates, me } = this;
+    const [thrower, snapper, a, b] = mates as [Player, Player, Player, Player];
+    const down = new ParkDown({ off: lineupOf(mine ? [me, snapper, thrower, a, b] : [thrower, snapper, a, b, me]), def: footballLineup(this.team, g.rules.men), play: playOf("cross"), look: "man", men: g.rules.men, count: g.rules.count, los: g.yl, rng: makeRng(mixSeed(this.seed, `peek${g.snaps}`)), heat: { o: 0, d: 0 }, sits: 0 });
+    down.sim.control(down.sim.at("d", MEN[g.rules.men].d[0]!).id);
+    down.sim.own(me.id);
+    return down;
+  }
+
+  /** One step of the down, where the screen would have stepped it: everybody he is not, then the down. */
+  step() {
+    const d = this.now;
+    if (!d) return;
+    const { sim } = d.down;
+    if (sim.result) return;
+    const his = sim.carrier()?.id === this.me.id && sim.ball.held === this.me.id;
+    if (d.theirs) this.passer!.step(d.down);
+    else {
+      this.free!.step(sim);
+      const caught = sim.phase === "run" && sim.o.play.kind !== "run" && !sim.scramble && sim.ball.held !== sim.qb.id;
+      if (caught && !his) cpuCarry(sim);
+      else if (sim.phase === "live" && d.job === "skill") cpuQuarterback(sim, sim.byId.get(this.me.id)!, KNOWN);
+      else if (sim.phase === "run" && !his) (sim.o.play.kind !== "pass" ? botStep(sim) : botRun(sim));
+    }
+    d.down.step();
+  }
+
+  /** The down is over: write it into the game. */
+  finish(): LotLine {
+    const d = this.now!;
+    const { g } = this;
+    const { sim } = d.down;
+    const r: PlayResult = sim.result ?? { kind: "away", yards: 0, air: 0, td: false, note: "" };
+    const [o, df] = [g.poss, d.theirs ? 0 : 1] as [0 | 1, 0 | 1];
+    [g.heat[o], g.heat[df]] = [Math.min(1, sim.heat.o), Math.min(1, sim.heat.d)];
+    const got = ["run", "pass", "sack"].includes(r.kind) ? Math.min(20, r.yards) : r.kind === "int" ? -10 : 0;
+    this.brain.saw(d.theirs, d.play.id, d.look, got);
+    const was = { score: [...g.score], poss: g.poss, down: g.down, over: g.over, tryFor: g.tryFor };
+    const td = applyFoot(g, r, d.down.threw);
+    if (td && d.theirs) chooseTry(g, this.brain.tryFor(g, g.score[1] - g.score[0]));
+    this.choosing = td && !d.theirs;
+    this.now = null;
+    return (this.last = lineOf(r, d.theirs, was, g));
+  }
+  /** After his team's touchdown: one from the 3, or two from the 10. */
+  tryFor(n: 1 | 2) {
+    if (!this.choosing) return;
+    this.choosing = false;
+    chooseTry(this.g, n);
+  }
+  /** Where they are, for the board: "2nd down · 9 to the middle". */
+  where(): string {
+    const { g } = this;
+    if (this.choosing) return "Touchdown";
+    if (g.tryFor) return `Try for ${g.tryFor} · from the ${LOT.goal - g.yl}`;
+    return `${["1st", "2nd", "3rd", "4th"][g.down - 1] ?? "4th"} down · ${toGo(g)} to ${g.over ? "score" : "the middle"}`;
+  }
+}
+
+/** Four men who are always there. */
+const MATES: [string, string][] = [["Deuce", "2"], ["Brick", "55"], ["Wheels", "11"], ["Mitts", "80"]];
+/** Somebody to be when he has no football player of his own: a little of everything. */
+export function stand(): Player {
+  const p = crew("You", 5)[3]!;
+  return { ...p, id: "you", n: "You", j: "1", a: { ...p.a, ths: 84, thm: 82, thd: 80, thp: 84, tup: 80, tor: 80, cth: 84, tak: 80, prf: 80, bli: 80 } } as Player;
+}
+
+function lineOf(r: PlayResult, theirs: boolean, was: { score: number[]; poss: 0 | 1; down: number; over: boolean; tryFor: number }, g: FootGame): LotLine {
+  const us = g.score[0] - was.score[0]!, them = g.score[1] - was.score[1]!;
+  const yd = (n: number) => `${Math.abs(Math.round(n))} ${Math.abs(Math.round(n)) === 1 ? "yard" : "yards"}`;
+  if (was.tryFor) return us || them ? { text: `Good. ${us || them} more.`, good: us > 0 } : { text: "No good.", good: theirs };
+  if (us >= 6) return { text: theirs ? "Run all the way back. Touchdown." : "Touchdown.", good: true };
+  if (them >= 6) return { text: theirs ? "Touchdown for them." : "Picked off and run back.", good: false };
+  if (us === 2 || them === 2) return { text: "Tackled behind the goal line. Two points.", good: us > 0 };
+  if (r.kind === "int") return { text: theirs ? "Picked off. Your ball." : "Picked off.", good: theirs };
+  if (r.kind === "fum") return { text: theirs ? "They dropped it. Your ball." : "Fumbled away.", good: theirs };
+  const turned = g.poss !== was.poss;
+  const first = !turned && !was.over && g.over;
+  const what = r.kind === "sack" ? `Sacked, ${yd(r.yards)} back` : r.kind === "inc" || r.kind === "away" ? "Incomplete" : r.yards >= 0 ? `${yd(r.yards)}` : `${yd(r.yards)} back`;
+  const then = first ? " Past the middle: four downs to score." : turned ? (theirs ? " Stopped them. Your ball." : " Out of downs. Their ball.") : "";
+  const good = theirs ? turned || r.yards <= 2 : first || (!turned && r.yards >= 4);
+  return { text: `${what}.${then}`, good };
+}

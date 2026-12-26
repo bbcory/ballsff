@@ -104,6 +104,11 @@ export interface PhoneState {
   here: boolean[];
   /** Seats that are not here because their phone said so itself (the app put away, the game paused or left): not a lost line. */
   away: boolean[];
+  /**
+   * Seats whose phone has been heard at least once in this game. One that hasn't (its page is still putting the court
+   * up) may be "not here" for a moment with the computer on its man: that is not a phone that dropped.
+   */
+  met: boolean[];
   /** Nothing is arriving from the host, or this phone is about to take over. */
   waiting: boolean;
   over: boolean;
@@ -159,6 +164,8 @@ export class ParkPhone {
   private who = (1 << MOST_SEATS) - 1;
   /** One bit a seat: its phone said goodbye itself. The host keeps it and says it in every picture. */
   private byes = 0;
+  /** The seats whose phone has been heard at least once in this game (a page still loading the court has not). */
+  private met = 0;
   private held: Saved | null;
   private offers = 0;
   private offerAt = -1e9;
@@ -296,6 +303,10 @@ export class ParkPhone {
       host: this.host,
       here,
       away: Array.from({ length: MOST_SEATS }, (_, s) => (this.byes & (1 << s)) !== 0),
+      met: Array.from(
+        { length: MOST_SEATS },
+        (_, s) => s === this.seat || s === this.host || (this.met & (1 << s)) !== 0,
+      ),
       waiting:
         !this.isOver &&
         (this.claimAt !== null || (this.role === "guest" && this.now - this.heardHost > 700)),
@@ -604,6 +615,7 @@ export class ParkPhone {
       }
     if (int(m["w"])) this.who = m["w"];
     if (int(m["g"]) && m["bye"] !== 1) this.byes = m["g"];
+    if (int(m["n"])) this.met |= m["n"];
     const base = isId(m["b"]) ? m["b"] : null;
     if (this.held && this.held.id[0] < this.round && newer(this.held.id, base)) this.offer();
     if (k <= this.lastK) return;
@@ -794,6 +806,7 @@ export class ParkPhone {
       b: this.base,
       w,
       g: this.byes & ~(1 << this.seat),
+      n: this.met | (1 << this.seat),
       f: this.following(),
       sc,
       o: game.over() ? 1 : 0,
@@ -841,6 +854,7 @@ export class ParkPhone {
       return;
     }
     this.heard[seat] = this.now;
+    this.met |= 1 << seat;
     this.byes &= ~(1 << seat);
     this.followAt[seat] = this.now;
     if (!this.present[seat]) {
