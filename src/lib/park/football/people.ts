@@ -41,6 +41,8 @@ function call(g: FootGame, r: Rng, mem?: Memory): ParkPlay {
   const n = toGo(g);
   const w: [ParkPlay["id"], number][] = n <= 4 ? [["cross", 3], ["flood", 3], ["pitch", 3], ["deep", 0]] : n <= 10 ? [["cross", 4], ["flood", 3], ["pitch", 2], ["deep", 1]] : [["cross", 3], ["flood", 3], ["pitch", 2], ["deep", 3]];
   if (mem) for (const y of w) y[1] *= Math.pow(Math.max(0.5, recall(mem, y[0])) / 6, 1.5);
+  // They stand closer: a good player sees it, and goes over them or round them.
+  if (mem && sitsOn(g)) for (const y of w) y[1] = y[0] === "deep" ? y[1] * 3 + 2 : y[0] === "pitch" ? y[1] * 1.5 : y[1] * 0.4;
   let x = r.next() * w.reduce((s, y) => s + y[1], 0);
   return playOf((w.find((y) => (x -= y[1]) < 0) ?? w[0]!)[0]);
 }
