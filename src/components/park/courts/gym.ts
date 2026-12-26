@@ -197,7 +197,7 @@ class Gym extends Spot {
   private bk: Baker;
   private air: THREE.Object3D[] = [];
   /** Nothing is drawn nearer the near end than x, further along than y, or higher than z (see `seen`). */
-  private leave = { value: new THREE.Vector3(-1e9, 1e9, 1e9) };
+  private leave = { value: new THREE.Vector4(-1e9, 1e9, 1e9, 1e9) };
   private lampDots: THREE.Object3D | null = null;
   /**
    * The five-on-five camera follows the ball 40 to 50 feet behind it and turns high over the middle: at a baseline it
@@ -213,10 +213,13 @@ class Gym extends Spot {
   onWall?: (end: number, gone: boolean) => void;
   private seen(eye: THREE.Vector3) {
     const [near, far, top] = [eye.z < -WALL_Z + 1.5, eye.z > CT.len + WALL_Z - 1.5, eye.y > 27];
+    // (Up among the trusses the roof boards themselves stay, so the top of the picture is the dark roof and not nothing;
+    // only a camera above the roof loses them.)
     this.leave.value.set(
       near ? -WALL_Z + 3.2 : -1e9,
       far ? CT.len + WALL_Z - 3.2 : 1e9,
       top ? 27.8 : 1e9,
+      eye.y > ROOF - 0.5 ? 1e9 : ROOF - 0.5,
     );
     if (this.lampDots) this.lampDots.visible = !top && !this.noAir;
     this.onWall?.(0, near);

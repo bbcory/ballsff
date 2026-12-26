@@ -111,7 +111,7 @@ export class Hoops {
       }),
     );
     // (What holds a board to a wall can be left out at one end: see `noStruts`.)
-    const back = { value: new THREE.Vector3(-1e9, 1e9, 1e9) };
+    const back = { value: new THREE.Vector4(-1e9, 1e9, 1e9, 1e9) };
     if (look.kind === "wall") leaveOut(hardM, back);
     this.strutsOff = (far) => {
       back.value.x = this.off[far ? 1 : 0] ? CT.boardY + 0.05 : -1e9;
