@@ -13,7 +13,7 @@ Working notes for whoever carries it on: `docs/park-game-notes.md`.
 - **First to 21, win by two. Twos and threes.** No clock, no quarters. A game takes a little over three minutes.
 - **Loser's out, and a check after every basket.** The play stops: the basket has its moment, everybody walks to his place,
   one of the team that was scored on takes the ball out of the net and throws it up top, the man up top and his defender
-  exchange it (the picture of that hangs on the `check` event), the defender steps up to him, and it is live. Three seconds at
+  exchange it (the picture of that hangs on the `check` event), the defender steps up to him, and it is live. Under two seconds as a rule, three seconds at
   the most; a tap skips the walk. No clock runs. The person on defense is walked to his man too, so he starts on him.
 - **Take it back** only when nothing stopped the play: after a defensive rebound or a steal the ball has to go past the arc
   (on the dribble or with a pass) before that team can shoot. The line lights up until it has. An offensive rebound can go
@@ -147,6 +147,45 @@ onto another phone that takes the game over; the play itself starts again with a
 Underneath, the full-court game knows one person a team. So one seat at a time gets its full one-player controls (the man on
 the ball, or guarding it, or whoever pressed last); the other seats' men are steered from their sticks. That works and is
 tested, but a second and third person have never been played by hand. People on both teams are being built by Park online.
+
+## One on one at the Cage
+
+`one.ts` (who comes, the row) and `stand.ts` (how he guards, and the one thing he does). Him against one man, first to 7, ones and twos, no win
+by two. Win and the next man comes; lose and the row is over. Walking out is a loss (`afterOne(row, null)`). The row and the best row are only
+worked out here; nothing is saved yet.
+
+- **Nothing is checked** (`ParkRules.run`). Who scores keeps the ball: about a third of a second after the basket he has it, and he takes it back
+  past the arc himself. Until he is there nobody can strip his dribble (`Park.free`). The only checks left are the start and after a whistle.
+- **He can't guard both.** Up on you he takes the jumper away, a step and a half off he takes the way to the rim away. What went in against him
+  last is what he takes away next (no dice), and he stands that way before it is live, so it can be seen.
+- **A dunk is for a man who has left the other one standing** (`leftStanding`): from no more than 8.5 feet, with him down, frozen or 5 feet away.
+  On fire, a throw off the glass to himself still goes.
+- **Each of the 24 men always does one thing** (`Habit`), every time, and each has an answer:
+  - goes left / goes right: stand on that side and he is stopped. Stopped twice, he throws up a bad one.
+  - never drives / shoots at once / always stops for the short one: be right up on him and little is left of the shot.
+  - only wants the rim: stay off him out there and wait for him; he is stopped.
+  - holds it until the clock is low: be right up on him as he goes; he is stopped.
+  - shades one side: go the other way and he is on the wrong foot.
+  - stands off: shoot. Up on you: go by. Goes up at every fake: fake. Keeps reaching: go as he leans. Always shows it first: stay down.
+- With ones and twos a shot from past the arc is worth twice a near one, and the computer's men count it so (`worthOf`).
+
+Counted with the scripted good thumb and the test squad's first man, 200 games a man, give or take 7 (`scripts/gameday/row.ts`):
+
+| Man | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Wins in 100 | 98 | 93 | 85 | 67 | 55 | 55 | 55 | 54 | 46 | 61 | 50 | 51 |
+
+| Man | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Wins in 100 | 48 | 53 | 43 | 41 | 44 | 38 | 34 | 37 | 31 | 22 | 14 | 13 |
+
+The average thumb: 84, 58, 54, 30, 17 against the first five. About half of a good thumb's rows end by the fourth man, about half of an average
+one's by the second. A game is 0.9 to 1.7 minutes with the good thumb. Dunks are at most 19 in 100 baskets for it, 21 for the average one against
+the first five.
+
+**What finding out is worth** (`KNOW=1`: a thumb that uses what he always does; average thumb, 120 games against 100, one step before the last
+change of points): Jet 33 to 68, Lantern 10 to 59, Slip 22 to 47, Lefty 20 to 45, Pops 82 to 98, Doc 34 to 48, Hammer 17 to 27, Magpie 8 to 18.
+Within chance: Net, Owl, Rain, Knock. Not counted: stands off, up on you, goes up at fakes, reaches, shows it first (the script has no answer to them).
 
 ## Not done yet
 - The second and third seat have only ever been pressed by tests.

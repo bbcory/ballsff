@@ -167,22 +167,39 @@ export function eligible(sc: Scene, s: StorySave, now: StoryNow): boolean {
   return sc.if.every((c) => holds(c, s, now));
 }
 
+/** Belongs to what has just happened: tomorrow it would be too late for it. */
+const timely = (c: Cond): boolean => ("any" in c ? c.any.some(timely) : "last" in c || ("fact" in c && c.within !== undefined));
+
+/**
+ * One at a time (arcade): after a step at most one of them speaks, and the others wait for the days after. First what belongs to tonight, the
+ * main line before the rest; then the main line that can wait. While something is unread only the main line joins it, up to two.
+ */
+function oneOf(all: Scene[], here: StorySave, now: StoryNow, roll: number): Scene[] {
+  const taken = new Set(all.flatMap((x) => (x.insteadOf ? [x.insteadOf] : [])));
+  const can = all.filter((x) => !taken.has(x.id) && !(x.insteadOf && here.story.seen[x.insteadOf]) && eligible(x, here, now));
+  const rank = (x: Scene) => x.rank ?? 1, soon = (x: Scene) => x.if.some(timely);
+  const worth = (x: Scene) => (rank(x) === 3 ? (soon(x) ? 5 : 3) : rank(x) === 2 ? (soon(x) ? 4 : 2) : 1);
+  const unread = here.story.queue.length;
+  if (unread > 1) return [];
+  return can.filter((x) => (unread || here.storyMode === "light" ? rank(x) > (unread ? 2 : 1) : rank(x) > 1 || roll < 0.6)).sort((a, b) => worth(b) - worth(a) || b.if.length - a.if.length);
+}
+
 /**
  * After a step: which scenes reach him. Full shows up to three (main line first, then what belongs right now, then one
  * ordinary one about every other step); Light only the main line and rank 2, one at a time; Off none.
  * Returns a new story state with them queued; the caller applies nothing until each is answered.
  */
-export function advance(all: Scene[], s: StorySave, now: StoryNow): StoryState {
+export function advance(all: Scene[], s: StorySave, now: StoryNow, one = false): StoryState {
   const st: StoryState = { ...s.story, step: s.story.step + 1, seen: { ...s.story.seen }, queue: [...s.story.queue] };
   if (s.storyMode === "off") return st;
   const here: StorySave = { ...s, story: st };
   const rng = makeRng(mixSeed(s.seed, `story${st.step}`));
-  const can = all.filter((x) => eligible(x, here, now));
+  const can = one ? [] : all.filter((x) => !x.insteadOf && eligible(x, here, now));
   const by = (r: number) => rng.shuffle(can.filter((x) => (x.rank ?? 1) === r));
   // Conditions make a scene specific: the more it asks for, the more it's about this career and not anybody's.
   const pointed = (xs: Scene[]) => xs.sort((a, b) => b.if.length - a.if.length);
-  const order = s.storyMode === "light" ? [...by(3), ...by(2)] : [...by(3), ...pointed(by(2)), ...(rng.next() < 0.6 ? pointed(by(1)).slice(0, 4) : [])];
-  const max = s.storyMode === "light" ? 1 : 3;
+  const order = one ? oneOf(all, here, now, rng.next()) : s.storyMode === "light" ? [...by(3), ...by(2)] : [...by(3), ...pointed(by(2)), ...(rng.next() < 0.6 ? pointed(by(1)).slice(0, 4) : [])];
+  const max = one || s.storyMode === "light" ? 1 : 3;
   const threads = new Set<string>();
   let n = 0;
   let plain = 0;
@@ -196,6 +213,7 @@ export function advance(all: Scene[], s: StorySave, now: StoryNow): StoryState {
     if ((sc.rank ?? 1) === 1) plain++;
     st.queue.push(p);
     st.seen[sc.id] = { at: st.step };
+    if (sc.insteadOf) st.seen[sc.insteadOf] = { at: st.step };
     n++;
   }
   return st;

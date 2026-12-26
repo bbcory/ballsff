@@ -175,6 +175,7 @@ export function actOn(w0: NflWorld, p: CareerPlayer, todo: string, input?: { opt
       const me = leagueMe(w.pro.league, p);
       if (me) me.tr = clamp((me.tr ?? 60) + r.trust, 0, 100);
     }
+    if (input?.show && w.stage === "college" && w.col) collegeCast(w);
     notes.push(`${def?.name ?? "Practice"}: ${score}. ${r.points ? `${r.points} training point${r.points === 1 ? "" : "s"}.` : "Nothing earned this time."}`);
     if (score >= 90) facts.push({ k: "drill.best", v: drill[3] as string, t: `Best rep of the day in ${def?.name ?? "practice"}` });
     return step(w, facts, notes, player);

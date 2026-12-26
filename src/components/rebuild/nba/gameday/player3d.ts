@@ -32,6 +32,7 @@ import type { Skills } from "../../gameday/fit";
 import { fineOf } from "@/lib/rebuild/nba/play/career";
 import { skillsOf } from "./finishes";
 import { dribbleOf, handleOf } from "./handle";
+import type { Body } from "./habits";
 import { SAID, showOf } from "./street";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { street } from "@/components/rebuild/athlete/arcade";
@@ -89,6 +90,8 @@ export interface RigCtx {
   rim: THREE.Vector3;
   /** The nearest opponent, for keeping the ball away from him (scene coordinates), or null. */
   threat: THREE.Vector3 | null;
+  /** That man as he is drawn: his hips and his head (arcade moves only). */
+  wall?: readonly [THREE.Vector3, THREE.Vector3] | null;
   /** The play is over (a basket, a whistle, somebody else at the line), the last step of play before that, and the step it is now. */
   dead?: boolean;
   /** Arcade rules: he is winding up (which way, on the scene's floor; how far in, of how long, in steps; its name). Never whether he means it. */
@@ -99,6 +102,8 @@ export interface RigCtx {
   n?: number;
   /** This is the park. */
   park?: boolean;
+  /** One on one at the Cage: the one way he stands (habits.ts). */
+  habit?: Body | null;
   /** The park: he stands there with the ball and nobody presses him. */
   show?: boolean;
 }
@@ -3541,7 +3546,7 @@ export class Rig {
     if (!this.stood || dead !== this.stood.dead || Math.abs(n - this.stood.at) >= 12) {
       const near = Math.hypot(cx.rim.x - this.root.position.x, cx.rim.z - this.root.position.z);
       const away = Math.hypot(cx.ball.x - this.root.position.x, cx.ball.z - this.root.position.z);
-      this.stood = { at: n, dead, stand: standOf(e, n, { dead, guard, near, ball: cx.ballState === "held" && !cx.has ? away : 99 }), guard: guardOf(e, n, cx.onBall, away), slide: this.stood && v > 1 ? this.stood.slide : slideOf(e.pl.id) };
+      this.stood = { at: n, dead, stand: standOf(e, n, { dead, guard, near, ball: cx.ballState === "held" && !cx.has ? away : 99 }), guard: cx.onBall && cx.habit?.guard ? ready(cx.habit.guard, "nba") : guardOf(e, n, cx.onBall, away), slide: this.stood && v > 1 ? this.stood.slide : slideOf(e.pl.id) };
     }
     return { stand: this.stood.stand, guard: this.stood.guard, slide: this.stood.slide };
   }
@@ -3753,6 +3758,26 @@ export class Rig {
   private wholeK = 0;
   /** The ball as he last saw it before it was his (once it is, `cx.ball` is wherever the last man had it). */
   private ballWas = new THREE.Vector3();
+  /** How far the ball is held off the man in front of him. */
+  private readonly kept = new THREE.Vector3();
+  /** Held out wide where the other man is standing, the ball was inside him. It stays outside of him, on the near side and a little toward himself. */
+  private clearOf(at: THREE.Vector3, wall: RigCtx["wall"], dt: number) {
+    const want = _bs.set(0, 0, 0);
+    if (arcadeMoves() && wall) {
+      const [hips, head] = wall;
+      const t = clamp((at.y - hips.y) / Math.max(0.3, head.y - hips.y), 0, 1);
+      const [x, z] = [at.x - lerp(hips.x, head.x, t), at.z - lerp(hips.z, head.z, t)];
+      const d = Math.hypot(x, z);
+      const need = 0.09 * this.H + CT.ballR + 0.05 - d;
+      if (need > 0 && at.y > hips.y - 1.8 && at.y < head.y + 1) {
+        const [mx, mz] = [this.root.position.x - at.x, this.root.position.z - at.z];
+        const m = Math.hypot(mx, mz) || 1;
+        want.set(x / Math.max(d, 0.05) + (0.8 * mx) / m, 0, z / Math.max(d, 0.05) + (0.8 * mz) / m).normalize().multiplyScalar(need * 1.15);
+      }
+    }
+    this.kept.lerp(want, 1 - Math.exp(-dt * (want.lengthSq() > this.kept.lengthSq() ? 30 : 12)));
+    at.add(this.kept);
+  }
   /** The ball where his hands have it, and his hands right on it. */
   private holdBall(ath: Athlete, e: Ent, cx: RigCtx, dt: number) {
     const g = ath.holding();
@@ -3798,13 +3823,14 @@ export class Rig {
     if (this.ballK < 1 && arcadeMoves()) {
       if (this.ballGap.length() < 24) at.addScaledVector(this.ballGap, 1 - smooth(this.ballK));
     } else if (this.ballK < 1 && this.ballWas.distanceTo(at) < 3) at.lerp(this.ballWas, 1 - smooth(this.ballK));
+    this.clearOf(at, s ? null : cx.wall, dt);
     for (const h of [0, 1] as const)
       if (this.onBallK[h]! > 0.02) {
         const w = ath.bones[h ? BI.handn : BI.handp]!;
         w.getWorldPosition(this.pull[h]).negate();
         // (A hand still a long way off is on its way there by itself: pulled the rest of it in one go, the arm would snap.)
         const far = Math.abs(ath.palm(h, _bp1).distanceTo(at) - r);
-        ath.hug(h, at, r, this.onBallK[h]! * (1 - smooth((far - 0.35) / 1.1)));
+        ath.hug(h, at, r, this.onBallK[h]! * (1 - smooth((far - 0.35 - this.kept.length()) / 1.1)));
         this.pull[h].add(w.getWorldPosition(_bn));
         this.pullK[h] = 1;
       }
@@ -3865,7 +3891,7 @@ export class Rig {
     ath.sink = s || this.up > 0.05 || e.stun > 0 ? 0 : ball ? 0.016 + mv + 0.012 * (1 - clamp(v / 14, 0, 1)) : guard && !cx.dead ? 0.012 : live && !cx.dead ? 0.022 * clamp(v / 4, 0, 1) * (1 - clamp(v / 15, 0, 1)) + 0.006 : 0.004;
     // (Drawn aside, he walks there.)
     const { vx, vz } = this.aside;
-    ath.move({ dt, vf: (vf + vx * this.sin + vz * this.cos) / H, vl: (vl + vx * this.cos - vz * this.sin) / H, af: this.acf / H, al: this.acr / H, low: low && !cx.dead, ball, hoops: true, ...(arcadeMoves() ? this.standing(e, cx, guard, v) : { stand: stanceOf(e.pl.id, !!cx.dead, cx.stop ?? 0) }), ...(arcadeMoves() ? { gait: this.walks || this.running(e, cx, v, dt) } : {}), ...(ball && arcadeMoves() ? { handle: this.handleNow((cx.show ? showOf : handleOf)(e.pl.id, cx.n ?? 0)) } : {}), snap, clock, seed: (this.hsh % 97) / 97, turn: this.toTurn, rate: 11, ...(ball ? { safe: this.side > 0 ? -1 : 1 } : {}) });
+    ath.move({ dt, vf: (vf + vx * this.sin + vz * this.cos) / H, vl: (vl + vx * this.cos - vz * this.sin) / H, af: this.acf / H, al: this.acr / H, low: low && !cx.dead, ball, hoops: true, ...(arcadeMoves() ? this.standing(e, cx, guard, v) : { stand: stanceOf(e.pl.id, !!cx.dead, cx.stop ?? 0) }), ...(arcadeMoves() ? { gait: this.walks || this.running(e, cx, v, dt) } : {}), ...(ball && arcadeMoves() ? { handle: this.handleNow(cx.habit?.handle ?? (cx.show ? showOf : handleOf)(e.pl.id, cx.n ?? 0)) } : {}), snap, clock, seed: (this.hsh % 97) / 97, turn: this.toTurn, rate: 11, ...(ball ? { safe: this.side > 0 ? -1 : 1 } : {}) });
     // (Going behind his back, or into a windmill, an arm really does go that fast: only the way in and out is eased.)
     this.inFinish = whole && s && this.now && !this.rimHold ? this.inFinish + dt : 0;
     ath.soft = !(arcadeMoves() ? this.trick?.clip : OVER.has(this.trick?.clip ?? "")) && this.inFinish < 0.1;
@@ -3876,6 +3902,7 @@ export class Rig {
     if (!cx.has) this.ballWas.copy((arcadeMoves() && cx.shown) || cx.ball);
     else if (ball || !whole) this.ballWas.copy(this.ballPos);
     if (!whole || !cx.has) this.stick.set(0, 0, 0);
+    if (!cx.has || snap) this.kept.set(0, 0, 0);
     if (!whole || !cx.has) this.onBallK[0] = this.onBallK[1] = this.ballK = 0;
     if (snap || this.seen.distanceTo(cx.ball) > 14) this.seen.copy(cx.ball);
     else this.seen.lerp(cx.ball, 1 - Math.exp(-dt * 13));
@@ -3890,7 +3917,15 @@ export class Rig {
     const w = 20 - 9 * smooth(this.softT / 0.12);
     if (ball) {
       ath.flow(dt, snap, undefined, w);
+      this.ballPos.sub(this.kept);
       this.realBall(ath, dt);
+      // (On its way out of a wind-up, or across in front of him: the same, and the hand it is in goes with it.)
+      this.clearOf(this.ballPos, cx.wall, dt);
+      if (this.kept.lengthSq() > 1e-4) {
+        const h = ath.hand > 0 ? 1 : 0;
+        if (ath.palm(h, _bp1).distanceTo(this.ballPos) < CT.ballR + 1.2) ath.stretch(h, ath.bones[h ? BI.handn : BI.handp]!.getWorldPosition(_bp2).add(this.kept), 1);
+        this.toLocal(this.ballPos, this.bl);
+      }
       // (Picked up out of a dribble it starts from where it was seen last.)
       if (arcadeMoves()) this.ballWas.copy(this.ballPos);
     } else if (whole && cx.has) this.holdBall(ath, e, cx, dt);

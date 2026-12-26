@@ -43,10 +43,12 @@ const LOOK: Record<Ball["look"], string> = {
   goal: "border-2 border-dashed border-warning text-warning",
 };
 
-export function GoEnd({ balls, count, small = false, room, total, best, word, says, button, onNext, onLeave }: {
+export function GoEnd({ balls, count, unit, small = false, room, total, best, word, says, button, stake, leave = "Done", onNext, onLeave }: {
   balls: readonly Ball[];
   /** The big number when so many of the counted balls are in. */
   count: (n: number) => ReactNode;
+  /** What the big number counts, small under it. */
+  unit?: string | undefined;
   /** More than a number on a ball: a little smaller. */
   small?: boolean;
   /** There is a word under one of the balls. */
@@ -58,6 +60,10 @@ export function GoEnd({ balls, count, small = false, room, total, best, word, sa
   /** All of it, for somebody who can't see it. */
   says: string;
   button: string;
+  /** What hangs on it, small in the button. */
+  stake?: string | undefined;
+  /** What the small button says: "Later" where something waits for him. */
+  leave?: string | undefined;
   onNext: () => void;
   onLeave: () => void;
 }) {
@@ -93,7 +99,7 @@ export function GoEnd({ balls, count, small = false, room, total, best, word, sa
       <style>{CSS}</style>
       {/* (The picture stays: dark at the edges and behind the number, him in between.) */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,color-mix(in_oklab,var(--background)_62%,transparent),color-mix(in_oklab,var(--background)_84%,transparent))]" aria-hidden />
-      <button type="button" autoFocus aria-label={button} onClick={() => {
+      <button type="button" autoFocus aria-label={stake ? `${button}. ${stake}` : button} onClick={() => {
         // (Once: two quick taps are one next go.)
         if (!armed.current) return;
         armed.current = false;
@@ -111,16 +117,20 @@ export function GoEnd({ balls, count, small = false, room, total, best, word, sa
         <span className="relative" aria-hidden>
           {told && best && [0, 90].map((ms) => <i key={ms} className="one-ring absolute left-1/2 top-1/2 aspect-square w-[min(92vw,34rem)] rounded-full border-[6px] border-warning" style={{ animationDelay: `${ms}ms`, opacity: 0 } as CSSProperties} />)}
           <span key={told && best ? "best" : n} className={`relative block font-display text-[clamp(8rem,46dvh,13rem)] leading-[.82] tabular-nums ${told && best ? "one-slam text-warning" : `one-hit ${best && all ? "text-warning" : "text-foreground"}`}`}>{count(n)}</span>
+          {unit && <span className="relative mt-1.5 block text-center text-[15px] font-bold leading-none text-foreground/85">{unit}</span>}
         </span>
         <span className={`h-8 font-display text-3xl leading-none ${told ? "one-word" : "invisible"} ${best ? "text-warning" : "text-foreground/85"}`} aria-hidden>
           {word}
         </span>
         <span className="one-call grid h-14 min-w-[14rem] place-items-center rounded-2xl bg-primary px-8 font-display text-3xl leading-none text-primary-foreground" aria-hidden>
-          {button}
+          <span>
+            {button}
+            {stake && <span className="mt-0.5 block text-center font-sans text-[14px] font-bold leading-none">{stake}</span>}
+          </span>
         </span>
       </button>
       <button type="button" onClick={onLeave} className="absolute right-[max(0.75rem,env(safe-area-inset-right))] top-[max(0.75rem,env(safe-area-inset-top))] h-11 rounded-xl bg-background/85 px-4 text-[14px] font-bold">
-        Done
+        {leave}
       </button>
     </div>
   );
