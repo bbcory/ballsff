@@ -4,15 +4,20 @@
 //   BITE=12    a dribble move leaves him where he was for this many steps, more or fewer by handle against defense
 //   LANE=2.2   a dunk needs a lane: nobody on his feet within this many feet of the way to the rim, and a run-up. Else it is a lay-up, or a shot over him
 //   STILL=0.4 what is left of a move's freeze when his feet were still, and WITH=0.2 when they were going the same way (all of it when they were going the other way)
+//   REL=1.6   a release counts this much more, good and bad alike (about the same for an ordinary thumb)
+//   CATCH=0.1 a teammate this open (or more) who gets it from the person's man shoots at once, and it is a good look: the pass is what made it
+//   PASS=0.15 thrown out of two men, what the look it finds is worth more
+//   OFF=0.12  a jump shot within a second of a move that beat his man, what it is worth more
 //   SLIDE=1.2  quicker feet (1.04 as it is)
 import { ARC } from "@/lib/rebuild/nba/play/arcade";
 import { fineOf } from "@/lib/rebuild/nba/play/career";
 import { CT, rimDist } from "@/lib/rebuild/nba/play/court";
+import { SHOT } from "@/lib/rebuild/nba/play/shot";
 import { HoopSim } from "@/lib/rebuild/nba/play/sim";
 const E = (k: string, d = 0) => Number(process.env[k] ?? d), A = E("AHEAD"), FLOOR = E("FLOOR", 0), HOLD = E("HOLD"), TOP = E("TOP", 1), BITE = E("BITE"), LANE = E("LANE"), P = HoopSim.prototype as any, was = P.was, readAt = P.readAt;
 const c = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 if (process.env["SLIDE"]) (ARC as any).slide = Number(process.env["SLIDE"]);
-export const TRIAL = " " + (["AHEAD", "FLOOR", "TOP", "HOLD", "BITE", "STILL", "WITH", "LANE", "SLIDE"].filter((k) => process.env[k]).map((k) => `${k.toLowerCase()} ${process.env[k]}`).join(" ") || "as it is");
+export const TRIAL = " " + (["AHEAD", "FLOOR", "TOP", "HOLD", "BITE", "STILL", "WITH", "LANE", "REL", "CATCH", "PASS", "OFF", "SLIDE"].filter((k) => process.env[k]).map((k) => `${k.toLowerCase()} ${process.env[k]}`).join(" ") || "as it is");
 if (A) P.was = function (this: any, lag: number) {
   const h = this.handler(), d = h ? this.ents[h.man] : null, old = was.call(this, lag); if (!h || !d || h.side === d.side || !old) return old;
   const r = rimDist(h.x, h.y); if (r > 30) return old;
@@ -39,3 +44,20 @@ if (process.env["STILL"]) P.doMove = function (this: any, e: any, sx: number, sy
   const d = this.ents[e.man], had = d?.stun ?? 0, v = d ? [d.vx, d.vy] : [0, 0]; doMove.call(this, e, sx, sy, ...rest); if (!d || d.side === e.side || d.down || d.stun <= had || (!e.mvx && !e.mvy)) return;
   const l = Math.hypot(e.mvx, e.mvy) || 1, go = (v[0]! * e.mvx + v[1]! * e.mvy) / l, good = d.pl.a.pdf - 80, k = go < -2 ? c(1 - good * 0.035, 0.45, 1) : go > 2 ? E("WITH", 0.2) : c(E("STILL", 0.4) - good * 0.012, 0.15, 1); d.stun = Math.max(had, Math.round(d.stun * k));
 };
+if (E("REL")) { const S = SHOT as any, k = E("REL"); S.perfect = S.perfect.map((v: number) => v * k); S.good = S.good.map((v: number) => v - (k - 1) * 0.05); S.off *= k; S.offMax *= k; }
+const step = P.step;
+if (process.env["CATCH"]) P.step = function (this: any) {
+  step.call(this); const b = this.ball; if (this.phase !== "live" || b.state !== "held") return; const h = this.ents[b.holder], me = this.me?.(); if (!me || h === me || h.side !== 0 || h.team !== me.team || h.from !== me.i || h.act !== "idle" || h.caught > 3) return;
+  if (this.park && !this.park.clear) return; if (this.openness(h) >= E("CATCH")) this.gather(h, true);
+};
+if (E("PASS") || E("OFF")) {
+  const st = P.step, rd = P.readAt;
+  P.step = function (this: any) {
+    const n0 = this.events.length; st.call(this); const me = this.me?.(); if (!me) return;
+    for (let i = n0; i < this.events.length; i++) { const e = this.events[i]; if (e.k === "pass" && e.e === me.i && this.ents.filter((d: any) => d.side !== me.side && !d.down && Math.hypot(d.x - me.x, d.y - me.y) < 7).length > 1) this.__out = { to: e.to, n: this.n }; if (e.k === "move" && e.e === me.i) this.__off = e.beat >= 12 ? this.n : -999; }
+  };
+  P.readAt = function (this: any, e: any, ...rest: any[]) {
+    const r = rd.call(this, e, ...rest), o = this.__out; if (E("PASS") && o && o.to === e.i && this.n - o.n < 110) r.base = c(r.base + E("PASS"), 0.01, 0.985);
+    if (E("OFF") && r.kind === "jumper" && e === this.me?.() && this.n - (this.__off ?? -999) < 60) r.base = c(r.base + E("OFF"), 0.01, 0.985); return r;
+  };
+}
