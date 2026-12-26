@@ -21,7 +21,7 @@ const at = (v: number): Player => ({ ...L[0]!.QB, ovr: v, a: Object.fromEntries(
 
 describe("career ratings in the arcade game", () => {
   it("add nothing at 60 or under, and grow from there", () => {
-    for (const f of [RUSH.drive, RUSH.bull, RUSH.past, RUSH.shed, RUSH.forgive, RUSH.again, RUSH.burst, RUSH.jump, RUSH.fix, CHASE, TACKLE.again, TACKLE.reach, TACKLE.stop, BAT.odds, RESPECT.pass, RESPECT.run, CARRY.first, CARRY.shake, CARRY.truck, CARRY.through, CARRY.fall, CARRY.arms, CARRY.burst, CARRY.next, CARRY.string, CARRY.sees, CARRY.fix, COVER.jam, COVER.stays, COVER.back, COVER.sooner, COVER.close, COVER.sees, COVER.match, COVER.range, COVER.arms, COVER.swat, COVER.pick, COVER.sheds, COVER.jars, COVER.fills, COVER.blitz, COVER.past, PASS.calm, PASS.steady, PASS.move, PASS.moveSoft, PASS.shrug, PASS.slip, PASS.feet, PASS.saved, PASS.known, PASS.rushed, ...[5, 15, 25].flatMap((y) => [(p: Player) => PASS.true(p, y), (p: Player) => PASS.soft(p, y)]), CARRY.turns, FEET.release, FEET.off, FEET.out, FEET.keep, SHADOWED.cut, SHADOWED.ball, SHADOWED.after, CARRY.loose, (p: Player) => HOLD.flat(p, true), (p: Player) => HOLD.flat(p, false), CARRY.turn, CARRY.keeps, HANDS.hard, HANDS.crowd, ROUTE, HOLD.pass, HOLD.run, KEYED, STACKED]) {
+    for (const f of [RUSH.drive, RUSH.bull, RUSH.past, RUSH.shed, RUSH.forgive, RUSH.again, RUSH.burst, RUSH.jump, RUSH.fix, CHASE, TACKLE.again, TACKLE.reach, TACKLE.stop, BAT.odds, RESPECT.pass, RESPECT.run, CARRY.first, CARRY.shake, CARRY.truck, CARRY.through, CARRY.fall, CARRY.arms, CARRY.burst, CARRY.next, CARRY.string, CARRY.sees, CARRY.fix, COVER.jam, COVER.stays, COVER.back, COVER.sooner, COVER.close, COVER.sees, COVER.match, COVER.range, COVER.arms, COVER.swat, COVER.pick, COVER.sheds, COVER.jars, (p: Player) => COVER.chases(p, true), (p: Player) => COVER.chases(p, false), COVER.blitz, COVER.past, PASS.calm, PASS.steady, PASS.move, PASS.moveSoft, PASS.shrug, PASS.slip, PASS.feet, PASS.saved, PASS.known, PASS.rushed, ...[5, 15, 25].flatMap((y) => [(p: Player) => PASS.true(p, y), (p: Player) => PASS.soft(p, y)]), CARRY.turns, FEET.release, FEET.off, FEET.out, FEET.keep, SHADOWED.cut, SHADOWED.ball, SHADOWED.after, CARRY.loose, (p: Player) => HOLD.flat(p, true), (p: Player) => HOLD.flat(p, false), CARRY.turn, CARRY.keeps, HANDS.hard, HANDS.crowd, ROUTE, HOLD.pass, HOLD.run, KEYED, STACKED]) {
       expect([f(at(45)), f(at(60))]).toEqual([0, 0]);
       expect(f(at(88))).toBeGreaterThan(f(at(68)));
       expect(f(at(68))).toBeGreaterThan(0);
@@ -51,6 +51,11 @@ describe("career ratings in the arcade game", () => {
       if (arcade) g.arcade = [0, 0];
       expect([pos, arcade, !!g.next()!.down.sim.o.rated]).toEqual([pos, arcade, arcade && RATED.has(pos)]);
     }
+  });
+  it("tell 68 from 88, and don't make a star out of this world: past 88 a point adds a quarter, and the defense minds him more and more", () => {
+    const f = CARRY.first;
+    expect(f(at(99)) - f(at(88))).toBeLessThan((f(at(88)) - f(at(68))) * 0.2);
+    expect(KEYED(at(92)) - KEYED(at(88))).toBeGreaterThan(CARRY.first(at(92)) - CARRY.first(at(88)));
   });
   it("never leave him a defense that cannot get off its blocks, or legs nobody has", () => {
     expect(STACKED(at(99))).toBeLessThan(1);

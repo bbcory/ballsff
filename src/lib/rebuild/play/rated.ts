@@ -11,11 +11,22 @@ import type { AttrKey, Player } from "../types";
  */
 export const RATED = new Set<string>(["EDGE", "RB", "WR", "TE", "QB", "LB", "CB", "S"]);
 
-/** Points over 60, each worth `k`. */
-export const up = (p: Player, key: AttrKey, k: number) => Math.max(0, (p.a[key] ?? 60) - 60) * k;
+/**
+ * A takeover: the ratings it is named after count this many points higher while it is on. (Only here, on top of what the game's own formulas and his
+ * badges do with it, so it shows in the very things those ratings are for.)
+ */
+export const SURGE = 40;
 
-/** How well known he is: 0 at 60, all of it from 80 on (one rating more must not cost him at another). */
-const known = (p: Player) => Math.max(0, Math.min(1, (p.ovr - 60) / 20));
+/**
+ * Points over 60, each worth `k`. They are here to tell 68 from 88: from there to 99 a point adds only a quarter (the game's own formulas do the
+ * rest), or a star would be out of this world. Past 100 there is only a takeover, and that counts in full.
+ */
+const over = (v: number) => (v <= 60 ? 0 : v <= 88 ? v - 60 : v <= 100 ? 28 + (v - 88) * 0.25 : 31 + (v - 100));
+export const up = (p: Player, key: AttrKey, k: number) => over(p.a[key] ?? 60) * k;
+
+/** How well known he is: 0 at 60, 1 at 80 (one rating more must not cost him at another), and for a star it goes on growing, or he would run away. */
+const known = (p: Player) => Math.max(0, Math.min(1, (p.ovr - 60) / 20)) * (1 + Math.max(0, p.ovr - 86) * STAR);
+const STAR = 0.03;
 
 /** Off a blocker: the right move against how he is set. */
 export const RUSH = {
@@ -49,7 +60,7 @@ export const BAT = { odds: (p: Player) => up(p, "bsk", 0.0036), near: (p: Player
  * They know who he is, the passer too (`rid`: how often he gets rid of it with this man on him: a pressure and no sack): the better he is as a whole, the more help the line gives against him (seconds more on a pass, on a run). It keeps what a good
  * one gets done in a game about where it was, while each rating by itself still shows.
  */
-export const RESPECT = { pass: (p: Player) => known(p) * 2.6, run: (p: Player) => known(p) * 1.1, rid: (p: Player) => known(p) * 0.5 };
+export const RESPECT = { pass: (p: Player) => known(p) * 2.6, run: (p: Player) => known(p) * 1.1, rid: (p: Player) => Math.min(0.85, known(p) * 0.5) };
 
 /** With the ball in his hands (a back, a receiver, a tight end). The game takes the best of three ratings against a tackler; here each has its own say. */
 export const CARRY = {
@@ -112,8 +123,10 @@ export const COVER = {
   /** This much less of a block's time on a run (Run stopping, some Strength), and how much more often his hits knock the ball loose (Strength). */
   sheds: (p: Player) => Math.min(0.7, up(p, "rsh", 0.012) + up(p, "str", 0.009)),
   jars: (p: Player) => up(p, "str", 0.0022),
-  /** Coming up to a run: speed over his own (Run stopping). */
-  fills: (p: Player) => up(p, "rsh", 0.004),
+  /** Going to the ball: speed over his own (Pursuit), or coming up to a run if that is more (Run stopping). The two don't add up: he would be everywhere. */
+  chases: (p: Player, run: boolean) => Math.max(up(p, "pur", 0.0022), run ? up(p, "rsh", 0.0022) : 0),
+  /** A sure tackler's second try, and his reach, are worth this much of an edge rusher's: he gets to far more of them. */
+  grip: 0.42,
   /** Sent after the passer: speed over his own (Blitzing), and this much less of the time somebody who picks him up can hold him. */
   blitz: (p: Player) => up(p, "bli", 0.007),
   past: (p: Player) => Math.min(0.85, up(p, "bli", 0.028)),
@@ -161,4 +174,4 @@ export const HOLD = { pass: (p: Player) => up(p, "pbk", 0.05), run: (p: Player) 
 /** The defense knows who has it: tackles on a good one are surer, by this at most, so that all of it together stays about where it was. */
 export const KEYED = (p: Player) => known(p) ** 2 * 0.56;
 /** And the front gets off its blocks that much sooner when he is the one running (a share of the time they hold). */
-export const STACKED = (p: Player) => known(p) ** 2 * 0.45;
+export const STACKED = (p: Player) => Math.min(0.85, known(p) ** 2 * 0.45);
