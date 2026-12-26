@@ -1,19 +1,24 @@
 /** Career — Season: where he stands, what's coming, and before the draft, where the draft world has him. */
+import { GuysCard, type GuyAct } from "./guys";
 import { useState } from "react";
 import type { CareerSave, DraftView } from "@/lib/career/contract";
 import type { Kit } from "@/lib/career/core";
 import { mainStats, readStat, STAT_NAME } from "@/lib/career/stats";
 import { Pills } from "@/components/rebuild/app/stage";
+import { ChevronRight } from "lucide-react";
 import { clean } from "./bits";
+import { BoxPage, StatTables } from "./box-score";
 
-export function SeasonTab({ kit, save, onDraft }: { kit: Kit; save: CareerSave; onDraft?: (() => void) | undefined }) {
+export function SeasonTab({ kit, save, onDraft, onGuy }: { kit: Kit; save: CareerSave; onDraft?: (() => void) | undefined; onGuy?: GuyAct | undefined }) {
   const p = save.player;
   const s = kit.world.season(save.world, p);
   const now = kit.world.now(save.world, p);
   const d = kit.world.draft(save.world, p);
-  const [part, setPart] = useState<"games" | "depth" | "draft">(d ? "draft" : "games");
+  const [part, setPart] = useState<"games" | "stats" | "depth" | "draft">(d ? "draft" : "games");
   const gp = s.schedule.filter((g) => g.result).length;
-  const options = [{ v: "games", label: "Games" }, { v: "depth", label: "Team" }, ...(d ? [{ v: "draft" as const, label: "Draft" }] : [])] as const;
+  const [open, setOpen] = useState<number | null>(null);
+  const game = open === null ? undefined : s.schedule[open];
+  const options = [{ v: "games", label: "Games" }, ...(s.team ? [{ v: "stats" as const, label: "Stats" }] : []), { v: "depth", label: "Team" }, ...(d ? [{ v: "draft" as const, label: "Draft" }] : [])] as const;
   return (
     <>
       <div className="mb-3 mt-1">
@@ -31,27 +36,44 @@ export function SeasonTab({ kit, save, onDraft }: { kit: Kit; save: CareerSave; 
       <Pills label="Show" value={part} options={options} onPick={setPart} />
       {part === "games" && (
         <ol className="rx-panel rx-rows mt-3">
-          {s.schedule.map((g, i) => (
-            <li key={i} className="flex min-h-[3.25rem] items-center gap-3 px-4 text-[15px]" data-next={g.next ? "1" : undefined}>
-              <span className="w-16 shrink-0 text-[13px] text-muted-foreground">{g.when}</span>
-              <span className={`min-w-0 flex-1 truncate ${g.next ? "font-bold" : ""}`}>
-                {g.home ? "" : "at "}
-                {g.vs}
-              </span>
-              {g.result ? (
-                <span className="tabular-nums">
-                  <b className={g.won ? "text-success" : "text-muted-foreground"}>{g.won ? "W" : "L"}</b> {g.result.replace(/^[WLT] (?=\d)/, "")}
+          {s.schedule.map((g, i) => {
+            const row = (
+              <>
+                <span className="w-16 shrink-0 text-[13px] text-muted-foreground">{g.when}</span>
+                <span className={`min-w-0 flex-1 truncate ${g.next ? "font-bold" : ""}`}>
+                  {g.home ? "" : "at "}
+                  {g.vs}
                 </span>
-              ) : g.next ? (
-                <span className="text-[13px] font-semibold text-primary">Next</span>
-              ) : null}
-            </li>
-          ))}
+                {g.result ? (
+                  <span className="tabular-nums">
+                    <b className={g.won ? "text-success" : "text-muted-foreground"}>{g.won ? "W" : "L"}</b> {g.result.replace(/^[WLT] (?=\d)/, "")}
+                  </span>
+                ) : g.next ? (
+                  <span className="text-[13px] font-semibold text-primary">Next</span>
+                ) : null}
+              </>
+            );
+            return (
+              <li key={i} data-next={g.next ? "1" : undefined}>
+                {g.box ? (
+                  <button type="button" onClick={() => setOpen(i)} aria-label={`Box score, ${g.when}, ${g.vs}`} className="flex min-h-[3.25rem] w-full items-center gap-3 pl-4 pr-2.5 text-left text-[15px]">
+                    {row}
+                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                  </button>
+                ) : (
+                  <div className="flex min-h-[3.25rem] items-center gap-3 px-4 text-[15px]">{row}</div>
+                )}
+              </li>
+            );
+          })}
           {!s.schedule.length && <li className="px-4 py-3 text-[15px] text-muted-foreground">No games on the calendar.</li>}
         </ol>
       )}
+      {game?.box && <BoxPage sport={save.sport} box={game.box} us={now.team?.name ?? "Us"} them={game.vs} head={`${game.won ? "Won" : "Lost"} ${(game.result ?? "").replace(/^[WLT] (?=\d)/, "")}${game.home ? "" : ` at ${game.vs}`}`} onBack={() => setOpen(null)} />}
+      {part === "stats" && <StatTables sport={save.sport} lines={s.team ?? []} games empty="No games in the book yet. Everyone's stats show up here after the first one." />}
       {part === "depth" && (
         <>
+          <GuysCard kit={kit} save={save} onAct={onGuy} />
           <h2 className="rx-h !mb-2">Your spot</h2>
           <ol className="rx-panel rx-rows">
             {s.depth.map((x, i) => (

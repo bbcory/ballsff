@@ -4,7 +4,8 @@ import { isThree } from "@/lib/rebuild/nba/play/court";
 import { HoopSim } from "@/lib/rebuild/nba/play/sim";
 import { ParkGame, parkOptions, type ParkSetup } from "./game";
 import { ARC } from "@/lib/rebuild/nba/play/arcade";
-import { AIR, PARK, parkAir, parkBoard, parkSlam, parkWinner } from "./rules";
+import { AIR, PARK, parkAir, parkBoard, parkSlam, parkWinner, SLIDE } from "./rules";
+import { gymAfter, gymGame, gymRun, gymSides, PARK_PAR, parkOverall, parkSquad } from "./squad";
 import { PARK_TEAMS, testSquad } from "./teams";
 import { ParkThumb } from "./thumbs";
 
@@ -383,10 +384,10 @@ describe("a dunk in the park", () => {
     d.down = 30;
     expect(parkSlam(g.sim, e, null)).toBe(true);
     d.down = 0;
-    // On fire, only the jump stops it.
+    // On fire it never simply misses, whoever went up with him: it is good, unless the game's own block sends it back.
     g.sim.arc!.fire[e.team] = g.sim.n + 600;
     expect(parkSlam(g.sim, e, null)).toBe(true);
-    expect(parkSlam(g.sim, e, d)).toBe(false);
+    expect(parkSlam(g.sim, e, d)).toBe(true);
   });
 
   it("is made far more often than it is missed", () => {
@@ -414,6 +415,139 @@ describe("the scoreboard", () => {
     expect(parkBoard(g.sim)).toBe("POINT");
     g.sim.score[0] = g.sim.score[1] = 10;
     expect(parkBoard(g.sim)).toBe("21");
+  });
+});
+
+describe("the squad", () => {
+  it("is the stand-in and two teammates at the park's own level, with the ids the clothes are hung on", () => {
+    const s = parkSquad();
+    expect(s.map((p) => p.id)).toEqual(["you", "mate1", "mate2"]);
+    expect(parkOverall(s[0]!)).toBe(PARK_PAR);
+    for (const p of s) expect(Math.abs(parkOverall(p) - PARK_PAR)).toBeLessThanOrEqual(1);
+    // A guard gets the two kinds he isn't.
+    expect(new Set(s.map((p) => p.p)).size).toBe(3);
+  });
+
+  it("fits the teammates to whoever he is: the other two kinds, and half the way toward his own rating", () => {
+    const big = { ...parkSquad()[2]!, id: "me" };
+    const strong = { ...big, a: Object.fromEntries(Object.entries(big.a).map(([k, v]) => [k, Math.min(99, v + 10)])) as typeof big.a };
+    const s = parkSquad(strong);
+    expect(s[0]).toBe(strong);
+    expect(s.slice(1).map((p) => p.id)).toEqual(["mate1", "mate2"]);
+    expect(s.slice(1).some((p) => p.p === strong.p)).toBe(false);
+    const gap = parkOverall(strong) - PARK_PAR;
+    expect(gap).toBeGreaterThan(4);
+    for (const m of s.slice(1)) expect(Math.abs(parkOverall(m) - (PARK_PAR + gap / 2))).toBeLessThanOrEqual(1.5);
+  });
+});
+
+describe("only on fire", () => {
+  it("sends a man who is broken down sliding, for a second and a half at the most", () => {
+    let slides = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const g = new ParkGame(setup(seed, "rattlers", [0]));
+      const t = new ParkThumb(g, makeRng(seed), "good");
+      // (On fire all game, so that there is something to see in six games.)
+      let seen = 0;
+      play(g, (x) => {
+        x.sim.arc!.fire[0] = x.sim.n + 600;
+        for (; seen < x.sim.events.length; seen++) {
+          const e = x.sim.events[seen]!;
+          if (e.k !== "down" || e.how !== "ankles" || x.sim.ents[e.by]!.team !== 0) continue;
+          slides++;
+          expect(e.T).toBeLessThanOrEqual(SLIDE.steps);
+          expect(x.sim.ents[e.e]!.down).toBeLessThanOrEqual(SLIDE.steps);
+          expect(Math.hypot(x.sim.ents[e.e]!.vx, x.sim.ents[e.e]!.vy)).toBeGreaterThan(20);
+        }
+      }, () => t.press());
+    }
+    expect(slides).toBeGreaterThan(0);
+  });
+});
+
+describe("the Old Gym", () => {
+  it("is five on five on the whole floor, to 21, with nothing taken back and nothing checked", () => {
+    for (const seed of [1, 2]) {
+      const sides = gymSides(null, ["deep"], seed, PARK_TEAMS);
+      expect(sides.squad.length).toBe(5);
+      expect(sides.them.length).toBe(5);
+      expect(new Set([...sides.squad, ...sides.them].map((p) => p.id)).size).toBe(10);
+      // He is on it, with a man from the team he has beaten, and none of his own are on the other side.
+      expect(sides.squad.some((p) => p.id === "you")).toBe(true);
+      expect(sides.squad.some((p) => p.id.startsWith("deep"))).toBe(true);
+      const g = new ParkGame({ seed, squad: sides.squad, seats: [], foe: "sunday", gym: { them: sides.them } });
+      expect(g.sim.ents.length).toBe(10);
+      let far = 0;
+      let uncleared = 0;
+      play(g, (x) => {
+        far = Math.max(far, ...x.sim.ents.map((e) => e.y));
+        if (!x.cleared || x.checking) uncleared++;
+      });
+      const [a, b] = g.sim.score;
+      expect(g.over).toBe(true);
+      expect(Math.max(a, b)).toBeGreaterThanOrEqual(21);
+      expect(Math.abs(a - b)).toBeGreaterThanOrEqual(2);
+      // Both ends of the floor are used, and there is no check, no take-back, no free throw and no quarter.
+      expect(far).toBeGreaterThan(70);
+      expect(uncleared).toBe(0);
+      expect(g.sim.events.some((e) => e.k === "check" || e.k === "ft" || e.k === "period")).toBe(false);
+      expect(g.sim.events.some((e) => e.k === "flip")).toBe(true);
+    }
+  });
+});
+
+describe("a finished game that is carried on", () => {
+  it("is still finished, with the same winner and score", () => {
+    const setup = { seed: 4, squad: testSquad(), seats: [] as number[], foe: "hands" };
+    const g = new ParkGame(setup);
+    play(g);
+    expect(g.over).toBe(true);
+    const again = ParkGame.load(setup, JSON.parse(JSON.stringify(g.save())));
+    expect(again.over).toBe(true);
+    expect(again.winner).toBe(g.winner);
+    expect([...again.sim.score]).toEqual([...g.sim.score]);
+  });
+});
+
+describe("turns at the check, carried on", () => {
+  it("gives the next check to the person who has had it least, after a load too", () => {
+    const st = { seed: 6, squad: testSquad(), seats: [0, 1], foe: "sunday", first: 0 as const };
+    const g = new ParkGame(st);
+    do g.step(); while (g.checking);
+    const first = [...g.sim.park!.tops].find(([, n]) => n > 0)![0];
+    const save = JSON.parse(JSON.stringify(g.save()));
+    expect(save.tops).toEqual([[first, 1]]);
+    // (An old save has no turns in it, and still loads.)
+    expect(ParkGame.load(st, { ...save, tops: undefined }).checking).toBe(true);
+    const on = ParkGame.load(st, { ...save, off: 0 });
+    do on.step(); while (on.checking);
+    const people = [...on.sim.park!.people].filter((i) => on.sim.ents[i]!.team === 0);
+    expect(people.length).toBe(2);
+    expect(on.sim.park!.tops.get(people.find((i) => i !== first)!)).toBe(1);
+  });
+});
+
+describe("winner stays in the Old Gym", () => {
+  const ids = (ps: { id: string }[]) => ps.map((p) => p.id).sort().join();
+  it("keeps his five while they win, brings up a new five, and puts him on another team when he loses", () => {
+    const beaten = ["sunday", "deep", "hands"];
+    let run = gymRun(3);
+    const first = gymGame(null, beaten, run, PARK_TEAMS);
+    run = gymAfter(run, true);
+    const second = gymGame(null, beaten, run, PARK_TEAMS);
+    expect(run.wins).toBe(1);
+    expect(ids(second.squad)).toBe(ids(first.squad));
+    expect(ids(second.them)).not.toBe(ids(first.them));
+    run = gymAfter(run, false);
+    const third = gymGame(null, beaten, run, PARK_TEAMS);
+    expect(run.wins).toBe(0);
+    expect(third.squad.some((p) => p.id === "you")).toBe(true);
+    expect(ids(third.squad)).not.toBe(ids(first.squad));
+    // Nobody is on both sides, whoever he has beaten and whichever team he is put on.
+    for (let k = 0; k < 12; k++) {
+      const g = gymGame(null, beaten.slice(0, k % 4), { wins: 0, side: k, game: k * 3 }, PARK_TEAMS);
+      expect(new Set([...g.squad, ...g.them].map((p) => p.id)).size).toBe(10);
+    }
   });
 });
 

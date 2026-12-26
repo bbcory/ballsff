@@ -6,6 +6,8 @@ import { useCallback, useState } from "react";
 import type { Amount } from "@/lib/rebuild/nba/play/franchise";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { newPicture, setNewPicture } from "./look";
+import { startOver } from "./teach";
+import { SwipePicture } from "./thumb-help";
 
 export type CamAngle = "standard" | "zoom" | "wide" | "sky";
 export const CAMS: { v: CamAngle; label: string }[] = [
@@ -96,6 +98,7 @@ function Pick<T extends string | number>({ title, value, options, onPick }: { ti
 export function HoopSettings({ prefs, update }: { prefs: HoopPrefs; update: (next: Partial<HoopPrefs>) => void }) {
   const [pic, setPic] = useState(newPicture);
   const [arcade] = useState(arcadeOn);
+  const [again, setAgain] = useState(false);
   return (
     <div>
       <Pick title="Difficulty (against the computer)" value={prefs.level} options={LEVELS} onPick={(level) => update({ level })} />
@@ -114,10 +117,28 @@ export function HoopSettings({ prefs, update }: { prefs: HoopPrefs; update: (nex
       <Pick title="Sound" value={prefs.sound ? "on" : "off"} options={[{ v: "on", label: "On" }, { v: "off", label: "Off" }]} onPick={(v) => update({ sound: v === "on" })} />
       <Pick title="Vibration" value={prefs.buzz ? "on" : "off"} options={[{ v: "on", label: "On" }, { v: "off", label: "Off" }]} onPick={(v) => update({ buzz: v === "on" })} />
       {arcade && <Pick title="Right thumb" value={prefs.moves} options={[{ v: "swipe", label: "Swipes" }, { v: "buttons", label: "Buttons" }]} onPick={(moves) => update({ moves })} />}
-      <div className="mt-3 text-[11px] font-semibold text-muted-foreground">Dribble moves</div>
+      <div className="mt-3 text-[11px] font-semibold text-muted-foreground">{arcade ? "How to play" : "Dribble moves"}</div>
       {arcade && prefs.moves === "swipe" ? (
+        <>
+          <SwipePicture />
+          <p className="mt-1.5 text-[12px] leading-snug">
+            Swipe anywhere on the right half. Up attacks the basket, sideways is a crossover, down is a step back. Swipe again right away to string another on. Tap a teammate to pass; tap the floor and the man with the ring gets it. SCREEN brings a teammate over. On defense: sideways stays in front of him, a tap steals, up blocks.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              startOver();
+              setAgain(true);
+            }}
+            disabled={again}
+            className="mt-2 h-10 w-full border border-border bg-surface-2 text-xs font-semibold"
+          >
+            {again ? "You'll see the tips again in your next game" : "Show me the swipes again"}
+          </button>
+        </>
+      ) : arcade ? (
         <p className="mt-1 text-[12px] leading-snug">
-          Swipe anywhere on the right half. Sideways is a crossover that way, up is a burst, down is a step back, a circle is a spin. Swipe again right away to string another on. Tap a teammate to pass to him, or tap the floor to pass where the stick points. On defense: sideways cuts him off, a tap reaches for the ball, up is a jump.
+          Flick MOVE up to attack the basket, sideways for a crossover, down for a step back. Or tap it and the stick picks. Again right away strings another on.
         </p>
       ) : <p className="mt-1 text-[12px] leading-snug">
         Tap MOVE and the stick picks: across is a crossover, at the rim a blow-by, back a step back, still a hesitation. Flick MOVE up for an in and out, sideways for behind the back, down for a spin. Tap again right away to string another on, like between the legs.

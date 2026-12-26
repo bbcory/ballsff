@@ -192,5 +192,67 @@ def _():
     return cheer(42, k, wide=0.15)
 
 
+# ── a block that goes into the fence ────────────────────────────────────────
+@P("g_fence", "g_block", "Sends it into the fence, and spins right round after it", tags=["park", "earned"])
+def _():
+    from defense import BAL, KICK, OPEN, RISE, TALL, leap
+
+    w = 2 * np.pi
+    back = arm(-0.34, 1.02, -0.16, (-0.45, 0.75, -0.5), (0.2, 0.35, 0.9), (-0.7, 0.1, 0.35))
+    thru = arm(0.02, 1.02, 0.31, (0.70, 0.45, 0.50), (0.55, 0.0, -0.8), (-0.75, -0.2, 0.4))
+    # (both arms thrown wide by the turn, and the one that did it left out there)
+    fling = arm(-0.41, 0.92, 0.04, (-0.93, 0.35, 0.05), (0.1, -0.35, 0.93), (-0.3, -0.85, -0.3))
+    low = arm(-0.38, 0.72, 0.02, (-0.90, -0.15, 0.25), (0.2, -0.95, 0.1), (-0.4, -0.5, -0.7))
+    end_ = arm(-0.36, 0.96, 0.16, (-0.62, 0.70, 0.35), (0.2, -0.45, 0.87), (-0.5, -0.8, -0.2))
+    k = [(3, dict(R=RISE, L=RISE)), (6.5, dict(B=(0.562, 0, -0.16, -0.75, 0.10), s=(-0.18, -0.35, 0.06), c=(-0.08, -0.2, 0), R=back, L=at(RISE, 0, 0.03))), (8, dict(B=(0.562, 0, -0.06, -0.38, 0.05))), (9.3, dict(B=(0.562, 0, 0.02, 0.0), s=(0, 0.05, 0), R=at(TALL, -0.02, 0, 0.04), L=BAL)),
+        (11, dict(B=(0.56, 0, 0.06, 1.35, -0.14), s=(0.04, 0.35, -0.08), c=(0, 0.2, 0), R=thru, L=low)), (13, dict(B=(0.56, 0, 0.04, 3.55, -0.18), s=(0.0, 0.2, -0.08), c=(0, 0.1, 0), R=fling, L=low)), (14, dict(B=(0.56, 0, 0.04, 4.55, -0.15))), (15, dict(B=(0.558, 0, 0.04, 5.45, -0.10), s=(0.0, 0.1, -0.04), R=fling, L=low))]
+    land = [(17, dict(B=(0.535, -0.01, 0.06, w - 0.15), R=fling, L=low)), (20, dict(B=(0.375, -0.085, 0.40, w), s=(0.20, -0.12, 0), c=(0.02, -0.1, 0), R=end_, L=low, e=(0, 1.3, 3))), (24, dict(B=(0.42, -0.07, 0.30, w), s=(0.12, -0.08, 0), c=(0.02, -0.05, 0), R=at(end_, 0.02, -0.08), L=low, e=(0, 1.3, 3)))]
+    return leap(k, KICK, OPEN, land=land)
+
+
+# ── the man a breaker sent away ─────────────────────────────────────────────
+@P("bk_slide", "x_slip", "Broken by a man on fire: slides off on his back, going round and round", tags=["park", "earned"])
+def _():
+    import arcade_falls as A
+
+    T = -2 * np.pi
+    H = [(0, *A.STAND), (3, -0.02, 0.44, -0.05, -0.25, -0.10, 0.12), (5, -0.02, 0.36, -0.06, -0.95, -0.30, 0.08), (7, -0.01, 0.14, -0.06, -1.42, -0.70, 0), (9, 0, 0.13, -0.06, -1.50, -1.15, 0), (12, 0, 0.10, -0.06, -1.50, -1.90, 0),
+         (18, 0, 0.10, -0.06, -1.50, -3.50, 0.04), (24, 0, 0.10, -0.06, -1.50, -5.05, -0.04), (30, 0, 0.10, -0.06, -1.40, T + 0.15, 0), (34, 0, 0.13, -0.06, -0.30, T, 0), (37, 0, 0.24, -0.06, 0.60, T, 0), (42, *A.STAND[:4], T, 0)]
+    up = lambda x, d, s: [(0, 0.2, FL, x, 0), (3 + d, 0.17, 0.18, 0.24, -0.5), (6 + d, 0.18, 0.50, 0.30, -1.0), (11, 0.24, 0.52, 0.20, -0.9), (16, 0.17 + s, 0.46, 0.28, -0.9), (21, 0.24 - s, 0.53, 0.20, -0.8), (26, 0.20, 0.46, 0.26, -0.8), (31, 0.20, 0.10, 0.36, -0.4), (34, 0.19, FL, 0.16, 0), (38, 0.2, 0.07, 0.05, 0), (42, 0.2, FL, x, 0)]
+    slap, wave = A.flr(-0.42, -0.26, (-0.8, 0.0, -0.5), (-0.3, 0.3, -0.8)), ("c", (-0.40, 0.86, 0.20), (-0.75, 0.45, 0.5), (0.2, -0.3, 0.92), (-0.4, -0.8, -0.3))
+    was, A.arcade_moves.Arc = A.arcade_moves.Arc, A.Fallen
+    try:
+        a = lambda o: [A.at(0, A.READY_), A.at(4, A.HIGH), A.at(8, slap), A.at(12, slap), A.at(18, wave if o else slap), A.at(24, slap if o else wave), A.at(30, slap), A.at(34, A.flr(-0.26, -0.20, (-0.95, -0.1, -0.1))), A.at(38, A.DROP), A.at(42, A.READY_)]
+        m = A.fall(43, A.M, H, [(0, 0.15, 0, 0), (6, 0.25, 0, 0), (12, 0.15, 0, 0), (24, 0.20, 0, 0), (34, 0.4, 0, 0), (42, 0.15, 0, 0)], [(0, 0.05, 0, 0), (8, 0.15, 0, 0), (24, 0.12, 0, 0), (42, 0.05, 0, 0)], up(-0.04, 0, 0.05), up(0.04, 1, -0.03), a(0), a(1), [A.AHEAD(0), (6, (0, 3, 2)), (12, (0.3, 3, 1.5)), (24, (-0.3, 3, 1.5)), (33, (0.5, 1.5, 3)), A.AHEAD(42)], own=True)
+    finally:
+        A.arcade_moves.Arc = was
+    return m
+
+
+# ── shaken so badly that he goes backwards ──────────────────────────────────
+@P("x_windmill", "x_back", "Crossed over: both arms go round, two steps back, and he just stays up", tags=["beaten"])
+def _():
+    from defense import LOW, STUN
+
+    # (Arms at full length going over backwards, one half a turn behind the other. Never straight up, nor straight back behind him.)
+    def mill(a):
+        y, z = 0.84 + 0.25 * np.cos(a), 0.05 + 0.17 * np.sin(a)
+        return arm(-0.40 + 0.07 * abs(np.cos(a)), y, z, (-0.62, 0.70 * np.cos(a), 0.55 * np.sin(a) + 0.2), (0.15, -0.6 * np.sin(a) - 0.2, 0.75), (-0.45, -0.75, -0.35))
+    # (The game moves him back; a foot that is down goes forward under him as fast as that, and steps behind him again.)
+    rt = [(0, 0.20, FL, -0.04, 0), (2, 0.20, FL + 0.01, 0.02, 0.3), (5, 0.19, 0.13, -0.16, 0.5), (8, 0.21, FL, -0.25, 0.15), (17, 0.21, FL, 0.10, 0), (20, 0.20, 0.10, 0.0, 0.3), (24, 0.21, FL, -0.06, 0), (33, 0.20, FL, -0.04, 0)]
+    lt = [(0, 0.20, FL, 0.04, 0), (7, 0.20, FL, 0.21, -0.1), (9, 0.19, 0.09, 0.16, 0.0), (13, 0.20, 0.17, -0.12, 0.6), (16.5, 0.24, FL, -0.27, 0.1), (25, 0.22, FL, 0.03, 0), (33, 0.20, FL, 0.04, 0)]
+    m = draw(34, [(3, dict(B=(0.45, -0.04, -0.08, 0.10, -0.10), s=(-0.10, 0, -0.08), R=mill(2.6), L=mill(1.0), e=(-0.5, 1.2, 3))), (5.5, dict(B=(0.47, -0.10, -0.30, 0.14, -0.14), s=(-0.22, 0.1, -0.08), c=(-0.12, 0, 0), R=mill(1.2), L=mill(-0.5), e=(0, 1.5, 3))),
+        (9, dict(B=(0.47, -0.13, -0.36, 0.0, 0.10), s=(-0.26, 0, 0.12), c=(-0.12, 0, 0), R=mill(-0.8), L=mill(-2.5), e=(0, 1.5, 3))), (13, dict(B=(0.48, -0.14, -0.40, -0.10, 0.16), s=(-0.26, 0, 0.14), c=(-0.12, 0, 0), R=mill(-2.9), L=mill(-4.6), e=(0, 1.4, 3))),
+        (17.5, dict(B=(0.375, -0.10, -0.10, -0.05, -0.12), s=(-0.06, 0, -0.12), c=(0.0, 0, 0), R=mill(-5.0), L=mill(-6.6), e=(0, 1.0, 3))), (22, dict(B=(0.36, -0.07, 0.36, 0, 0.0), s=(0.22, 0, 0), c=(0.05, 0, 0), R=at(OUT, -0.06, 0.05), L=at(OUT, -0.08, 0.10), e=(0, 0.9, 3))), (27, dict(B=(0.385, -0.06, 0.36), s=(0.18, 0, 0), A=OUT))],
+        right=rt, left=lt, marks=STUN, start=LOW, end=LOW, knees=0.6)
+    m["c"] = np.zeros_like(m["c"])
+    m["c"][26:] = 3
+    return m
+
+
 if __name__ == "__main__":
+    import arcade_fire
+
+    for id_, m_ in arcade_fire.make().items():
+        P.moves[id_] = (lambda m_=m_: m_, {})
     P.write()

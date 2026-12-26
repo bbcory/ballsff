@@ -11,7 +11,7 @@ export const OUT = process.env["OUT"] ?? `${tmpdir()}/bb-modes-shots`;
 export const sleep = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 
 /** In the page: could a thumb press this? (What is further down is brought up first.) */
-const REACH = "const reach=(b)=>{if(b.disabled||!b.getClientRects().length)return false;const at=()=>{const r=b.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]};let [x,y]=at();if(x<0||y<0||x>innerWidth||y>innerHeight){b.scrollIntoView({block:'center'});[x,y]=at()}const e=document.elementFromPoint(x,y);return !!e&&(b===e||b.contains(e)||e.contains(b))}";
+const REACH = "const reach=(b)=>{if(b.disabled||!b.getClientRects().length)return false;const at=()=>{const r=b.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]};let [x,y]=at();if(x<0||y<0||x>innerWidth||y>innerHeight){b.scrollIntoView({block:'center'});[x,y]=at()}const hit=()=>{const e=document.elementFromPoint(x,y);return !!e&&(b===e||b.contains(e)||e.contains(b))};if(hit())return true;/* Under a bar at the bottom: a person scrolls it up. */b.scrollIntoView({block:'center'});[x,y]=at();return hit()}";
 
 export class Page {
   errors: string[] = [];

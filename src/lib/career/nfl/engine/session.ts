@@ -21,6 +21,7 @@ import { DEF_LOOKS, type DefLook, type Play, type Slot } from "@/lib/rebuild/pla
 import type { PlayResult } from "@/lib/rebuild/play/sim";
 import { encodePlayed, Game, type PlayLog, type Question } from "@/lib/rebuild/sim";
 import type { Player, StatLine } from "@/lib/rebuild/types";
+import { footballBox } from "../../box";
 import type { FootballPos, GameAsk, GameResult, GrowthEvent } from "../../contract";
 import { animsOf } from "./anims";
 import { alwaysOn, badgeOfPerk, perksOf, perksOfReal, signatureOf, xpFrom } from "./badges";
@@ -89,6 +90,8 @@ const PAR: Record<Job, number> = { qb: 0.55, skill: 0.6, def: 0.12 };
  * used to stand there.
  */
 const HAND: Record<FootballPos, number> = { QB: 0.6, RB: 0.88, WR: 0.76, TE: 0.95, EDGE: 0.2, LB: 0.17, CB: 0.18, S: 0.18 };
+/** Below this share of the snaps he is a deep backup: in only when the game is decided (college.ts `shareAt`). */
+export const DEEP = 0.2;
 export const gradeOf = (pos: FootballPos, mean: number) => Math.round(clamp(70 + 24 * (mean - HAND[pos]), 0, 100));
 /** The trust that opens each change at the line: a play called in at first, the whole line of scrimmage in the end. */
 export type AtLine = "audible" | "flip" | "motion" | "hot" | "protect";
@@ -251,7 +254,12 @@ export class CareerSession {
         const share = clamp(this.ask.role.share, 0, 1);
         // (Dressed is dressed: a man with any role at all gets a drive by his unit's second time out.)
         this.unitDrives++;
-        this.inDrive = share >= 0.95 || (mixSeed(this.ask.seed, `drive:${this.drive}`) % 1000) / 1000 < share || (share > 0 && this.unitDrives === 2 && !this.played);
+        // The first man off the bench has a series planned for him. Anyone deeper only gets in once the game is decided
+        // (three scores either way after half-time): a fifth-stringer doesn't wander on in the second quarter.
+        const margin = q.score[this.side] - q.score[this.side === 0 ? 1 : 0];
+        const decided = q.q >= 3 && Math.abs(margin) >= 17;
+        const roll = (mixSeed(this.ask.seed, `drive:${this.drive}`) % 1000) / 1000 < share;
+        this.inDrive = share >= 0.95 || (share >= DEEP ? roll || (this.unitDrives === 2 && !this.played) : share > 0 && decided);
         if (this.inDrive) this.played = true;
         this.game.L[this.side] = this.inDrive ? this.mine.inn : this.mine.out;
       }
@@ -595,6 +603,13 @@ export class CareerSession {
     const [us, them] = this.score;
     const out: GameResult = { mode: this.ask.mode, won: us > them, score: [us, them], stats, grade, plays: this.reports.length + this.simSnaps, growth, badgeXp: xpFrom(this.pos, feats), fired, wear, moments: this.momentsOf(res.plays ?? []) };
     (out as GameResult & { feats?: Record<string, number> }).feats = feats;
+    // The box score: the engine played every snap of this game, his included, so everyone's line is already true.
+    const named = new Map([...(this.ask.us.roster as Player[]), ...(this.ask.them.roster as Player[]), this.me].map((p) => [p.id, { id: p.id, n: p.n, p: p.p, j: p.j }]));
+    out.box = footballBox(res.players, { ...res.side, [this.me.id]: this.side }, this.side, (id) => named.get(id), this.me.id);
+    const mine = out.box.us.find((l) => l.me);
+    const kept = Object.fromEntries(Object.entries(stats).filter(([, x]) => x));
+    if (mine) mine.stats = kept;
+    else if (Object.keys(kept).length > 1) out.box.us.push({ id: this.me.id, name: this.me.n, pos: this.me.p, num: this.me.j, me: true, stats: kept });
     // A real injury is rare and comes from the hits he took, never from the story.
     const roll = makeRng(mixSeed(this.ask.seed, "career-hurt"));
     if (roll.next() < clamp(hits * 0.0016 * (1 + this.ask.player.wear / 60), 0, 0.06)) {

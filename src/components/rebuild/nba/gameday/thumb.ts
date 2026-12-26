@@ -3,13 +3,16 @@
  * buttons do (practice.tsx `Pad`), so nothing here can do more than a button could. How a touch becomes a word is football's
  * swipe.ts. Tests: thumb.test.ts.
  *
- *   with the ball     sideways: crossover, between the legs or behind the back, that way     up: burst, then an in and out
- *                     down: step back, then a hesitation     circle: spin     tap: pass (the man under the thumb, or where the stick points)
- *                     all alone on his way in: a circle throws it off the glass to himself; the other swipes do nothing there
- *   off the ball      (career) tap: call for it     down: set a screen     any other swipe: cut
- *   on offense        (career) held still: a teammate comes and sets him a screen, with the ball or without it
+ *   with the ball     sideways: crossover, between the legs or behind the back, that way     down: step back, then a hesitation
+ *                     up: attack. He goes at the basket: round his man if he is in the way (a spin), else a burst, then an in and out
+ *                     tap: pass, to the man under the thumb or the nearest one if it is a little off; on empty floor to the man with the ring
+ *                     (a circle is a spin too, for those who know it)
+ *                     all alone on his way in any swipe is the best finish he has; a circle throws it off the glass
+ *   nobody has it     a swipe goes up for the rebound; with the ball on its way to him it waits for the catch
+ *   off the ball      (career, Park) tap: call for it     any swipe: cut     the SCREEN button: he sets one
  *   on defense        with the arrow showing, a swipe goes just the way the thumb did: along it cuts him off
  *                     no arrow: sideways slides him     up: jump     tap: steal, or take over one of your own men
+ * What teaches it: teach.ts and thumb-help.tsx. The MOVE button's flicks are the same three (`moveFor`).
  */
 import { cueFor } from "@/lib/rebuild/nba/play/arcade";
 import { CT } from "@/lib/rebuild/nba/play/court";
@@ -19,18 +22,21 @@ import type { Swipe } from "../../gameday/swipe";
 
 export type Role = "ball" | "off" | "def" | "";
 export type Act =
-  | { k: "move"; kind: MoveKind; /** Which way on the screen; null = the way the stick has him going. */ way: [number, number] | null }
+  | { k: "move"; kind: MoveKind; /** Which way on the screen; null = the way the stick has him going. */ way: [number, number] | null; /** At the basket, wherever that is on the screen. */ rim?: true }
   | { k: "pass"; to: number }
   | { k: "call" }
   | { k: "cut" }
-  | { k: "screen" }
   | { k: "slide"; way: [number, number] }
   | { k: "steal" }
   | { k: "take"; i: number }
-  | { k: "jump" };
+  | { k: "jump" }
+  /** All alone on his way in: he goes up when he is there, and it is let go in time (`finishing`). */
+  | { k: "finish" }
+  /** A ball off the rim: he goes up for it. */
+  | { k: "board" };
 
-/** How near a tap has to be to a man, in pixels: generous to a teammate you throw to, tight for a man you would switch to instead of reaching. */
-export const REACH = { pass: 64, take: 34, clear: 52 };
+/** How near a tap has to be to a man, in pixels: generous to a teammate you throw to (the nearest one gets it), tight for a man you would switch to instead of reaching. */
+export const REACH = { pass: 110, take: 34, clear: 52 };
 /**
  * How long a sideways swipe pushes him that way on defense (steps of a sixtieth): a moment, and on until the move it answers is over,
  * because that is when the game looks at which way he was going. Never longer than `most`.
@@ -72,28 +78,60 @@ export function manAt(men: Iterable<Ent>, at: (e: Ent) => [number, number] | nul
   return best;
 }
 
-/** Held still this long (ms) it is a hold, and never was a tap (swipe.ts lets go of those sooner). `slip` = how far a thumb at rest may wander. */
-export const HOLD = { ms: 380, slip: 10 };
-/** Career: does a hold mean anything for him now? */
-export const holds = (role: Role, career: boolean) => career && (role === "ball" || role === "off");
+/** The ball is on its way to him: what he swipes now is for when he has it. */
+export const coming = (s: HoopSim, me: Ent) => me.side === 0 && s.phase === "live" && s.ball.state === "pass" && s.ball.to === me.i;
 
 /** What he did last, while another move still strings onto it. */
 const lastMove = (e: Ent): MoveKind | undefined => (e.since2 < 75 ? MOVES[e.mk] : undefined);
 
+/** Somebody is in his way to the basket: right up on him, on that side, and on his feet. */
+export function walled(s: HoopSim, me: Ent): boolean {
+  const d = s.ents[me.man];
+  if (!d || d.side === me.side || d.stun > 0 || d.down) return false;
+  const [dx, dy, rx, ry] = [d.x - me.x, d.y - me.y, CT.rimX - me.x, CT.rimY - me.y];
+  const near = Math.hypot(dx, dy);
+  return near < 4.4 && dx * rx + dy * ry > 0.4 * near * Math.hypot(rx, ry);
+}
+/** On his way to that finish: "up" = press SHOOT now, "go" = let it go now, "wait" = not yet, null = it is over, or somebody got back. */
+export function finishing(s: HoopSim, me: Ent, since: number, pressed: boolean): "up" | "go" | "wait" | null {
+  const sh = me.shot;
+  // (A dunk lets itself go at the top.)
+  if (pressed) return sh ? (sh.auto || sh.rel >= 0 ? null : sh.t >= sh.ideal ? "go" : "wait") : s.n - since > 6 ? null : "wait";
+  if (s.phase !== "live" || s.ball.state !== "held" || s.ball.holder !== me.i || me.act !== "idle" || s.n - since > 90) return null;
+  const rim = Math.hypot(me.x - CT.rimX, me.y - CT.rimY);
+  // (Somebody is in the way after all: it is his again.)
+  if (walled(s, me)) return null;
+  return rim < 10 && s.peek(me).kind !== "jumper" ? "up" : "wait";
+}
+/** A swipe (or a flick of the MOVE button) with the ball. */
+export function moveFor(w: Exclude<Swipe, "tap">, s: HoopSim, me: Ent): Extract<Act, { k: "move" | "finish" }> {
+  const last = lastMove(me);
+  const quick = Math.hypot(me.vx, me.vy);
+  // The game reads any dribble move here as the throw off the glass, and a man who only wanted to go faster would lose the ball.
+  if (s.arc?.rules.stunts && canGlass(s, me)) return w === "spin" ? { k: "move", kind: "spin", way: null } : { k: "finish" };
+  if (w === "spin") return { k: "move", kind: "spin", way: null };
+  if (w === "up") return { k: "move", kind: last !== "spin" && walled(s, me) ? "spin" : last === "burst" || quick > 9 ? "inout" : "burst", way: null, rim: true };
+  // (Nobody throws the same one twice in a row, so a second swipe the same way is the next one in the string.)
+  const kind: MoveKind = w === "down" ? (last === "back" ? "hesi" : "back") : last === "cross" ? "between" : last === "between" || quick > 8 ? "behind" : "cross";
+  return { k: "move", kind, way: WAY[w] };
+}
+/** A small SCREEN button: with the ball, a teammate near enough to come and set one; without it (career), he goes and sets it. */
+export function canScreen(s: HoopSim, me: Ent, role: Role): boolean {
+  if (s.phase !== "live" || me.side !== 0 || s.park?.check) return false;
+  if (role === "off") return s.ball.state === "held" && Math.hypot(me.x - CT.rimX, me.y - CT.rimY) < 36;
+  if (role !== "ball" || s.ball.state !== "held" || s.ball.holder !== me.i || me.act !== "idle" || s.play === "pnr") return false;
+  const rim = Math.hypot(me.x - CT.rimX, me.y - CT.rimY);
+  return rim > 12 && rim < 34 && s.side(0).some((m) => m !== me && Math.hypot(m.x - me.x, m.y - me.y) < 26);
+}
+
 export function actFor(w: Swipe, role: Role, s: HoopSim, me: Ent, at: (e: Ent) => [number, number] | null, x: number, y: number, /** Career: he plays one man. */ career = false, /** The way the thumb really went (any length). */ went?: [number, number]): Act | null {
   if (role === "ball") {
-    const last = lastMove(me);
-    const quick = Math.hypot(me.vx, me.vy);
     if (w === "tap") return { k: "pass", to: manAt(s.side(0).filter((m) => m !== me), at, x, y, REACH.pass)?.i ?? -1 };
-    if (s.ball.holder !== me.i) return null;
-    // The game reads any dribble move here as the throw off the glass, and a man who only wanted to go faster would lose the ball.
-    if (s.arc?.rules.stunts && canGlass(s, me)) return w === "spin" ? { k: "move", kind: "spin", way: null } : null;
-    if (w === "spin") return { k: "move", kind: "spin", way: null };
-    // (Nobody throws the same one twice in a row, so a second swipe the same way is the next one in the string.)
-    const kind: MoveKind = w === "up" ? (last === "burst" || quick > 9 ? "inout" : "burst") : w === "down" ? (last === "back" ? "hesi" : "back") : last === "cross" ? "between" : last === "between" || quick > 8 ? "behind" : "cross";
-    return { k: "move", kind, way: WAY[w] };
+    return s.ball.holder === me.i ? moveFor(w, s, me) : null;
   }
-  if (role === "off") return w === "tap" ? { k: "call" } : w === "down" ? { k: "screen" } : { k: "cut" };
+  // A ball off the rim is anybody's: a swipe is a jump for it.
+  if (role !== "def" && w !== "tap" && s.phase === "live" && s.loose()) return { k: "board" };
+  if (role === "off") return w === "tap" ? { k: "call" } : { k: "cut" };
   if (role === "def") {
     const m = went ? Math.hypot(...went) : 0;
     const way = (d: "left" | "right" | "up" | "down"): [number, number] => (went && m > 1 ? [went[0] / m, went[1] / m] : WAY[d]);
@@ -101,7 +139,7 @@ export function actFor(w: Swipe, role: Role, s: HoopSim, me: Ent, at: (e: Ent) =
     if (w !== "tap" && w !== "spin" && cueFor(s, me).go) return { k: "slide", way: way(w) };
     if (w === "left" || w === "right") return { k: "slide", way: way(w) };
     if (w === "up") return { k: "jump" };
-    if (w !== "tap") return null;
+    if (w === "down") return { k: "slide", way: way(w) };
     const own = career ? null : manAt(s.side(1).filter((m) => m !== me), at, x, y, REACH.take);
     const h = s.handler();
     const ball = h ? at(h) : null;
@@ -110,12 +148,3 @@ export function actFor(w: Swipe, role: Role, s: HoopSim, me: Ent, at: (e: Ent) =
   }
   return null;
 }
-
-/** Career only, under the others. */
-export const HOLD_HINT = "Hold: get a screen";
-/** The few words for the first times. */
-export const HINT: Record<Exclude<Role, "">, readonly string[]> = {
-  ball: ["↔ Crossover · ↑ Burst · ↓ Step back", "⟳ Spin · Tap a man: pass"],
-  off: ["Tap: call for it", "↑ Cut · ↓ Set a screen"],
-  def: ["Swipe with the arrow: cut him off", "Tap: steal · ↑ Block", "Green: it's coming · Gold: now"],
-};

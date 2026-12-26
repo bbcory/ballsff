@@ -4,7 +4,8 @@
  */
 import type { Player } from "@/lib/rebuild/types";
 import type { RebuildSave } from "@/lib/rebuild/season";
-import type { DraftPick, Person, SeasonLine, Stage } from "../../contract";
+import type { MateBook } from "../../box";
+import type { BoxScore, DraftPick, Person, SeasonLine, Squad, Stage, Guy } from "../../contract";
 import type { Rec } from "./league";
 
 export const WORLD_VERSION = 1;
@@ -50,6 +51,9 @@ export interface SeasonRun {
   chose: number[];
   /** Did the weekly drill (index of the game it goes with). */
   drilled?: number[];
+  /** This season's box scores by game id (gone with the season), and his teammates' totals from them. */
+  boxes?: Record<string, BoxScore>;
+  mates?: MateBook;
 }
 
 export interface Coach {
@@ -76,6 +80,8 @@ export interface HsState {
   signed: string | null;
   /** A coach's promise made in recruiting ("start as a freshman"). */
   promise: Record<string, string>;
+  /** School ab → where he'd stand on its depth chart at his position as a freshman, as he is today. */
+  spot?: Record<string, number>;
   coach: Coach;
   run: SeasonRun;
 }
@@ -165,6 +171,20 @@ export interface ProState {
   unsigned?: number;
   /** Starter or backup as last reported, and a change waiting a second week before it's news. */
   role?: { now: "starter" | "backup"; pending?: "starter" | "backup" };
+  /** One league season's box scores of his team's games, by the league's game id, and which season (emptied at the next season's first game). */
+  boxes?: Record<string, BoxScore>;
+  boxYear?: number;
+}
+
+/** A guy as the world keeps him. `src` is his id on the roster he plays on (a box score line's id). */
+export interface GuyState extends Guy {
+  src: string;
+  /** The fall of his senior year of high school. */
+  cls: number;
+  /** Asked to come along already (once per move). */
+  asked?: boolean;
+  /** Where he signs if nobody talks him out of it. */
+  bound?: string;
 }
 
 export interface NflWorld {
@@ -187,6 +207,14 @@ export interface NflWorld {
   pro?: ProState;
   /** Every finished season. */
   hist: SeasonLine[];
+  /** His team in every finished season: who he played with and what they did. */
+  squads?: Squad[];
+  /** His guys: teammates and rivals followed for the whole career (guys.ts). */
+  guys?: GuyState[];
+  /** What each teammate has done WITH him this season, by roster id (guys.ts `linkOf`). */
+  links?: Record<string, number>;
+  /** A school he has just signed with or transferred to, while he can still ask his guys to come. */
+  pitch?: string;
   cast: Person[];
   /** Each college season's score for the draft grade's production part. */
   prod?: { year: number; sc: number; power: boolean; gs: number }[];
