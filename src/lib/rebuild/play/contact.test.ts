@@ -129,6 +129,19 @@ describe("the thumb on his feet", () => {
     expect(go([0, -1], 0.08).same).toBe(true);
   });
 });
+describe("at the end of the field", () => {
+  it("a thumb pushed toward the end still gets him up at once after a dive", () => {
+    const ups: number[] = [];
+    let last: number | null = null;
+    run(24, 3, 24, THUMBS.good, 0.5, undefined, (s) => {
+      const g = s.me.ground;
+      if (g) last = g.at;
+      else if (last !== null) ups.push(s.free.t - last), (last = null);
+    });
+    expect(ups.length).toBeGreaterThan(4);
+    expect(Math.max(...ups)).toBeLessThan(0.55);
+  });
+});
 describe("a dive and a pair in the air", () => {
   it("he keeps facing as he did, flies where the thumb points, and slides on a little on the grass", () => {
     const m = man(), w = newAir([m]);
@@ -171,6 +184,30 @@ describe("a dive and a pair in the air", () => {
     expect(most).toBeLessThan(0.26);
   });
 });
+describe("after the touch", () => {
+  it("whoever has just had his hand on the ball still says so two pictures later, and nothing bounces off a man without it", () => {
+    let n0 = 0, touches = 0, wrong = 0;
+    const wait: { who: string; what: string; at: number }[] = [];
+    run(70, 4, 0, THUMBS.first, 0.5, undefined, (s) => {
+      const w = s.free;
+      for (let i = wait.length - 1; i >= 0; i--) {
+        if (w.t - wait[i]!.at <= 0.03) continue;
+        const x = wait.splice(i, 1)[0]!, ends = w.men.find((m) => m.id === x.who)?.contact?.ends;
+        touches++;
+        if (ends !== { snap: "caught", pick: "caught", bobble: "bobbled", swat: "knocked" }[x.what]) wrong++;
+      }
+      for (const e of w.events.slice(n0)) {
+        expect(e).not.toMatch(/:off$/);
+        const [, who, what] = /^hands:(.+):(snap|pick|bobble|swat)/.exec(e) ?? [];
+        if (who) wait.push({ who, what: what!, at: w.t });
+      }
+      n0 = w.events.length;
+    });
+    expect(touches).toBeGreaterThan(50);
+    // (One that is caught or tipped again within those two pictures says the new thing.)
+    expect(wrong / touches).toBeLessThan(0.04);
+  });
+});
 describe("nothing a body can't do", () => {
   it("nobody goes farther, higher or turns more from one picture to the next than a man can", () => {
     const was = new Map<string, [number, number, number, number]>(), most = [0, 0, 0];
@@ -210,12 +247,12 @@ describe("between two balls", () => {
     // (Never faster than 90 degrees a second.)
     expect((most * 180) / Math.PI).toBeLessThan(90);
   });
-  it("the thumb keeps what it meant while the picture turns, until it is let go or the picture stands", () => {
+  it("the thumb keeps what it meant while the picture turns, until it is let go or the turn is three quarters over", () => {
     const seen: number[] = [];
     let before = 0, wayBefore = 1;
     run(8, 6, 8, THUMBS.good, 0.5, undefined, (s) => {
       if (s.flying) return;
-      if (s.way !== wayBefore && Math.abs(s.heading - before) > 0.4 && Math.abs(s.heading - before) < 2.7) seen.push(s.me.stick[1] * wayBefore);
+      if (s.way !== wayBefore && Math.abs(s.heading - before) > 0.4 && Math.abs(s.heading - before) < 2.4) seen.push(s.me.stick[1] * wayBefore);
       if (Math.abs(Math.sin(s.heading)) < 1e-6 && Math.cos(s.heading) * s.way > 0) (wayBefore = s.way), (before = s.heading);
     });
     expect(seen.length).toBeGreaterThan(10);
