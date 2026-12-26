@@ -559,6 +559,86 @@ describe("the room after a game", () => {
   });
 });
 
+describe("a service that is slow to join the phone to the channel", () => {
+  // The real wire: nothing is sent or heard until the service says the channel is joined.
+  const slow = (t: ReturnType<typeof table>, k: number) => {
+    const w = t.line.wire(k);
+    const gate = { up: false };
+    return {
+      gate,
+      wire: {
+        join: (c: string, hear: (m: unknown) => void) => w.join(c, (m) => gate.up && hear(m)),
+        leave: (c: string) => w.leave(c),
+        send: (c: string, m: unknown) => void (gate.up && w.send(c, m)),
+        up: () => gate.up,
+      },
+    };
+  };
+
+  it("six seconds to get on the line is not 'no game with that code': he is in the room once it is up", () => {
+    const t = table(75, 0.1);
+    const a = t.open(0, "Cory", true);
+    t.run(3);
+    const s = slow(t, 1);
+    const b = new ParkRoom({
+      wire: s.wire,
+      code: "HOOPS",
+      me: { id: "id1", name: "Sam" },
+      make: false,
+      foe: "sunday",
+    });
+    t.rooms[1] = b;
+    t.run(6);
+    expect(b.state().at).toBe("looking");
+    s.gate.up = true;
+    t.run(3);
+    expect(b.state().at).toBe("in");
+    expect(names(a)).toEqual(["Cory", "Sam"]);
+  });
+
+  it("never on the line: it says it can't reach the service, not that the code is wrong, and gets in if it comes up after all", () => {
+    const t = table(75, 0);
+    t.open(0, "Cory", true);
+    t.run(3);
+    const s = slow(t, 1);
+    const b = new ParkRoom({
+      wire: s.wire,
+      code: "HOOPS",
+      me: { id: "id1", name: "Sam" },
+      make: false,
+      foe: "sunday",
+    });
+    t.rooms[1] = b;
+    t.run(11);
+    expect(b.state().at).toBe("looking");
+    t.run(2);
+    expect(b.state().at).toBe("offline");
+    s.gate.up = true;
+    t.run(3);
+    expect(b.state().at).toBe("in");
+  });
+
+  it("the maker's own phone not on the line: no code that can't work is shown; it says so", () => {
+    const t = table(75, 0);
+    const s = slow(t, 0);
+    const a = new ParkRoom({
+      wire: s.wire,
+      code: "HOOPS",
+      me: { id: "id0", name: "Cory" },
+      make: true,
+      foe: "sunday",
+    });
+    t.rooms[0] = a;
+    t.run(5);
+    expect(a.state().at).toBe("looking");
+    t.run(8);
+    expect(a.state().at).toBe("offline");
+    s.gate.up = true;
+    t.run(3);
+    expect(a.state().at).toBe("in");
+  });
+});
+
 describe("everybody's own player in the room", () => {
   const card = (k: number) => ({ j: String(k), ht: 70 + k, a: { iq: 80 } });
   const cards = (r: ParkRoom) =>

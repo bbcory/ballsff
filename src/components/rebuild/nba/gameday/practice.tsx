@@ -333,6 +333,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   /** How many times the phone took the graphics away: the court comes back lighter twice, the third time the screen says so. */
   const [lost, setLost] = useState(0);
   const [up, setUp] = useState(false);
+  /** The court that has been shown (a new one, after the phone took the old one's graphics away, is built again first). */
+  const shownCourt = useRef<object | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -624,7 +626,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         // Game night is in the arena; a shootaround is in the gym.
         made = new m.Court3D(cv, floor, mode === "shoot" || (online?.gym && arcadeOn()) ? undefined : kits?.[1], camPref, lost > 0);
         court.current = made;
-        setUp(true);
+        // (Not up yet: its paints are built first, off the frame, and the loop below says when they are.)
       } catch (e) {
         reportClientError(e, { boundary: "basketball court" });
         setNo3d(true);
@@ -802,6 +804,12 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         canvas.current.dataset["w"] = String(w);
         canvas.current.dataset["h"] = String(h);
         c.resize(w, h);
+      }
+      // The first time a place is opened its paints are built before anything is drawn: the game waits, the page doesn't freeze.
+      if (c && !c.built(s, kits)) return;
+      if (c && shownCourt.current !== c) {
+        shownCourt.current = c;
+        setUp(true);
       }
       // Before the tip: the scene is drawn instead of the game, which hasn't taken a step yet.
       if (c) {
@@ -1142,7 +1150,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         {apart && !intro.on && <style>{"[data-opening] > :not(canvas):not([data-opening-layer]) { visibility: hidden }"}</style>}
 
         {(!up || no3d) && (
-          <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-muted-foreground">
+          <div className={`absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-muted-foreground ${failed || no3d ? "" : "animate-pulse"}`}>
             {failed ? "Couldn't load the game. Check your connection and try again." : no3d ? lost ? "Your phone ran out of graphics memory. Close other apps, then come back and try again." : "This phone's browser can't draw the 3D court." : "Loading the court…"}
           </div>
         )}

@@ -29,14 +29,15 @@ const me = (at: number) => { const pos = POS[at]!, t = (TABLES as Any)[pos], b =
 
 const cv = document.createElement("canvas"); document.body.append(cv);
 const found: Record<string, { n: number; at: string[] }> = {}, of: Record<string, number> = {}, cuts: Record<string, number> = {};
-let steps = 0;
+let steps = 0; const GAP3 = num("gap", 3); // (&gap=1: a picture every step)
 const RIM = 10, V = () => new THREE.Vector3();
 const film = (q.get("film") ?? "").split(";").filter(Boolean), look = (q.get("look") ?? "").split(";").filter(Boolean), rows: { t: string; pics: HTMLCanvasElement[] }[] = [], eye = new THREE.PerspectiveCamera(42, 1, 0.5, 400);
 
 /** Everything one stretch of play is watched with: `frame` after each step. */
 function watch(court: Any, sim: Any, kits: Any, tag: string) {
   type Snap = { n: number; ball: THREE.Vector3; state: string; holder: number; palms: THREE.Vector3[][]; on: string[]; thru: number[]; root: THREE.Vector3[]; chest: THREE.Vector3[]; hips: THREE.Vector3[]; stun: number[]; yaw: number[]; pic?: HTMLCanvasElement };
-  const mine_: number[] = []; const past: Snap[] = [], KEEP = 90, began: { id: string; n: number }[] = []; let seen = sim.events.length, quiet = 0;
+  let glass = -99; // (A lob off the glass turns there, as it should.)
+  const mine_: number[] = [], flight: THREE.Vector3[] = []; const past: Snap[] = [], KEEP = 90, began: { id: string; n: number }[] = []; let seen = sim.events.length, quiet = 0;
   const later: { n: number; f: () => void }[] = [];
   const note = (k: string, n: number, i: number, more = "") => {
     const x = (found[k] ??= { n: 0, at: [] }); x.n++; if (x.at.length < 20) x.at.push(`${tag}:${n} ${more}`);
@@ -60,19 +61,31 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
     // (&at=1/0:10368 films that very moment, whatever the list says of it; &cam=6,5,-9 = where from: along the court, up, across it, from the ball.)
     const draw = look.length + film.length > 0 || !!q.get("at");
     if (q.get("at") === `${tag}:${sim.n}`) { const N = sim.n; later.push({ n: N + num("after", 22), f: () => void rows.push({ t: `${tag}:${N}`, pics: past.filter((x) => x.pic && x.n >= N - num("before", 14)).map((x) => x.pic!) }) }); }
-    court.frame(sim, kits, 1 / 60, -1, draw && steps % 3 === 0);
+    court.frame(sim, kits, 1 / 60, -1, draw && steps % GAP3 === 0);
     steps++;
     const n = sim.n, B = court.ball.position.clone(), rigs = court.rigs;
     if (sim.phase === "dead" || court.snap || fresh.some((e: Any) => /^(foul|ft|period|sub|clock|final|trip)$/.test(e.k))) quiet = 12; else quiet = Math.max(0, quiet - 1);
     const s: Snap = { n, ball: B, state: sim.ball.state, holder: sim.ball.state === "held" ? sim.ball.holder : -1, palms: rigs.map((r: Any) => [r.ath.palm(0, V()), r.ath.palm(1, V())]), on: rigs.map((r: Any) => r.ath.playing ?? ""), thru: rigs.map((r: Any) => r.ath.through), root: rigs.map((r: Any) => r.root.position.clone()),
       chest: rigs.map((r: Any) => r.ath.bones[BI.head].getWorldPosition(V())), hips: rigs.map((r: Any) => r.ath.bones[BI.hips].getWorldPosition(V())), stun: sim.ents.map((e: Any) => e.stun), yaw: rigs.map((r: Any) => r.yaw) };
     const was = past.at(-1);
-    if (draw && steps % 3 === 0) {
+    if (draw && steps % GAP3 === 0) {
       // (On the ball; or on the man who has just been put on the floor, with &film=down.)
       const fell = film.includes("down") ? sim.events.findLast((e: Any) => e.k === "down" && n - e.n < 110) : null, F = fell ? s.root[fell.e]! : B, up = F.z > 0 ? -1 : 1; const cam = q.get("cam")?.split(",").map(Number); if (cam) eye.position.set(F.x + cam[0]!, cam[1]!, F.z + cam[2]! * up); else eye.position.set(F.x + (fell ? 10 : 13), fell ? 6 : 8, F.z + (fell ? 6 : 9) * up); eye.lookAt(F.x, fell ? 2.4 : Math.min(8, Math.max(4, B.y)), F.z); eye.updateMatrixWorld(); court.renderer.render(court.scene, eye);
       const c = Object.assign(document.createElement("canvas"), { width: 190, height: 190 }), g = c.getContext("2d")!, H = cv.height; g.drawImage(cv, (cv.width - H) / 2, 0, H, H, 0, 0, 190, 190); g.fillStyle = "#fff"; g.font = "11px sans-serif"; g.fillText(`${n} ${sim.ball.state} ${s.holder >= 0 ? s.on[s.holder] : ""}`, 3, 11); s.pic = c;
     }
     past.push(s); if (past.length > KEEP) past.shift();
+
+    // ── a pass flies, it doesn't swerve: how far it ends up from where it was going a fifth of a second before (football's count, passes.ts), and how
+    //    far it bows out sideways inside any fifth of a second on its way ──
+    if (s.state === "pass") { if (was?.state !== "pass" || sim.ball.pt <= 1) flight.length = 0; if (sim.ball.lob && sim.arc?.stunt?.glass) glass = n; if (sim.ball.pt > Math.max(2, sim.ball.lob ? 0 : (court.fly?.hold ?? 0) + 1)) flight.push(B); }
+    else if (flight.length) {
+      const f = flight.splice(0), k = 12, i = f.length - 1 - k; let bow = 0, at = 0;
+      if (quiet === 0 && n - glass > 4) {
+        if (i >= 2) { const [a, b, c] = [f[i - 2]!, f[i - 1]!, f[i]!], go = c.clone().addScaledVector(c.clone().sub(b), k).addScaledVector(c.clone().addScaledVector(b, -2).add(a), (k * (k + 1)) / 2), d = f.at(-1)!.distanceTo(go); count("flown"); if (d > 3) note("a pass turns at the end", n, s.holder, `${d.toFixed(1)} ft of ${f.length} steps`); }
+        for (let j = k; j < f.length; j++) { const [a, m, c] = [f[j - k]!, f[j - k / 2]!, f[j]!], [x, z] = [c.x - a.x, c.z - a.z], l = Math.hypot(x, z); const d = l > 2 ? Math.abs((m.x - a.x) * z - (m.z - a.z) * x) / l : 0; if (d > bow) [bow, at] = [d, j]; }
+        if (bow > 0.6) note("a pass swerves", n, s.holder, `${bow.toFixed(2)} ft at step ${at} of ${f.length}`);
+      }
+    }
 
     // ── the ball by itself: it never moves more than it can in a sixtieth of a second ──
     if (was && quiet === 0 && was.n === n - 1) {

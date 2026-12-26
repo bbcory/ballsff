@@ -4,7 +4,7 @@
  * and every screen's words written out to be read. guys: "Your guys" and the rival at each level, on a career played ahead by the rules.
  */
 import { browser, sleep, type Page } from "./drive";
-import { BALL_BOT, press, report, start } from "./modes";
+import { BALL_BOT, press, report, scene, start } from "./modes";
 const [what = "first", , ...more] = process.argv.slice(2);
 const [W, H] = (more.find((m) => m.startsWith("size="))?.slice(5) ?? "390x844").split("x").map(Number) as [number, number];
 const bads: string[] = [];
@@ -132,12 +132,73 @@ async function guys(g: Page) {
   }
 }
 
+/** The cards round a career game, on four shapes of screen: is the one gold button always there to press? cards 1 */
+async function cards(g: Page) {
+  const shapes = [[390, 844], [844, 390], [375, 667], [667, 375]] as const;
+  const each = async (name: string, words: string) => {
+    for (const [w, h] of shapes) {
+      await g.size(w, h);
+      await sleep(900);
+      const at = await g.eval<{ there: boolean; more: number }>(`(()=>{const l=[...document.querySelectorAll('button')].filter(b=>b.innerText.trim().toLowerCase()===${JSON.stringify(words.toLowerCase())}&&b.getClientRects().length);const b=l.at(-1);if(!b)return {there:false,more:-1};const r=b.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;const h=x>0&&y>0&&x<innerWidth&&y<innerHeight?document.elementFromPoint(x,y):null;let p=b.parentElement;while(p&&!(p.scrollHeight>p.clientHeight+3&&/auto|scroll/.test(getComputedStyle(p).overflowY)))p=p.parentElement;const whole=r.left>=-1&&r.top>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1;return {there:!!h&&(b===h||b.contains(h))&&whole,more:p?p.scrollHeight-p.clientHeight:0}})()`);
+      console.log(`  ${name} ${w}x${h}: ${words} ${at.there ? "is on the screen" : "IS NOT ON THE SCREEN"}, ${at.more} px more to scroll`);
+      if (!at.there) bad(`${name}, ${w}x${h}: ${words} isn't on the screen`);
+      await g.shot(`${name}-${w}x${h}`);
+    }
+    await g.size(W, H);
+    await sleep(700);
+  };
+  for (const [sport, pos, slot] of ([["nfl", "QB", "cf0"], ["nba", "PG", "cb0"]] as const).filter(([s]) => !more.length || more.includes(s))) {
+    console.log(`== ${sport}`);
+    await g.eval(`(async()=>{const K=await import('/src/lib/career/kit.ts'),C=await import('/src/lib/career/core.ts'),S=await import('/src/lib/career/store.ts');const kit=await K.loadKit('${sport}');const t=kit.engine.tables['${pos}'];
+      let s=C.newCareer(kit,'${sport}',0,{first:'Danny',last:'Okafor',num:'11',town:'Gary',origin:kit.world.origins[0].id,build:t.starters[1].build,look:{skin:'#e8b894',head:'a',face:{},hair:{style:'short',color:'#5a3a22'},beard:{style:'none',color:'#5a3a22'},shape:{},tattoos:{armL:'b',armR:'s1'}},gear:{}},2026,21,1);
+      for(let i=0;i<8;i++){while(s.story.queue[0])s=C.reply(kit,s,s.story.queue[0].id,s.story.queue[0].choices?.[0]?.id);const n=kit.world.now(s.world,s.player).todos[0];if(!n||n.kind==='game')break;s=C.act(kit,s,n.id,{...(n.options?.[0]?{option:n.options.find(o=>!o.locked).id}:{}),score:65}).save}
+      await S.writeCareer(s,S.cardOf(kit,s,60))})()`);
+    await g.eval("localStorage.setItem('bb-career-toured','1')");
+    await g.go(`/rebuild/${slot}`, 3500);
+    for (let i = 0; i < 12 && (await g.eval("!!document.querySelector('.cr-story')")); i++) (await g.css(".cr-answers button")) || (await g.css(".cr-story footer button")) || (await g.css(".cr-caption")), await sleep(300);
+    await g.shot(`${sport}-home`);
+    await g.css(".cr-next .rx-cta");
+    if (!(await g.until("document.querySelector('.rx-page .rx-choice')", 8000))) return bad(`${sport}: no way to the game: ${(await words(g)).slice(0, 160)}`);
+    await press(g, "Just the moments", "!document.querySelector('.rx-page')");
+    if (sport === "nfl") {
+      if (!(await g.until("[...document.querySelectorAll('button')].some(b=>/^kick off$/i.test(b.innerText.trim()))", 30000))) return bad("nfl: the card before the kick never came");
+      await sleep(1500);
+      await each("nfl-before", "Kick off");
+      // (The scripted thumb presses every gold button: not the last one, that's what is looked at.)
+      await g.eval("document.addEventListener('click',e=>{if(e.target.closest?.('button')?.innerText.trim()==='Done'){e.stopImmediatePropagation();e.preventDefault()}},true)");
+      await g.eval(BALL_BOT);
+    } else {
+      if (!(await scene(g, "nba"))) return bad("the court never came");
+      await g.eval(`(async()=>{const [B,R,S]=await Promise.all([import('/src/lib/rebuild/nba/play/bot.ts'),import('/src/lib/games/rng.ts'),import('/src/lib/rebuild/nba/play/sim.ts')]);const rng=R.makeRng(5),of=new WeakMap(),f=S.HoopSim.prototype.step;S.HoopSim.prototype.step=function(){if(this.career){let t=of.get(this);if(!t)of.set(this,(t=new B.WholeThumb(this,this.career.team,rng,'ordinary','ordinary')));t.press()}return f.call(this)}})()`);
+    }
+    await g.eval("window.__spy?.();window.__fast=1");
+    const t0 = Date.now();
+    let over = false;
+    while (Date.now() - t0 < 100e3 && !over) {
+      over = await g.eval<boolean>(`/Your grade/i.test(document.body.innerText)&&[...document.querySelectorAll('button')].some(b=>b.innerText.trim()==='${sport === "nfl" ? "Done" : "Continue"}')`);
+      if (over) break;
+      if (await g.eval("!!window.__want")) await g.eval("window.__want=null");
+      (await g.tap("Take the floor")) || (await g.tap("Check in")) || (await g.tap("Keep playing")) || (await g.tap("See your night")) || (sport === "nfl" && (await g.eval("(()=>{const b=[...document.querySelectorAll('.rb-cta')].filter(b=>b.getClientRects().length&&b.innerText.trim()!=='Done').at(-1);b?.click();return !!b})()"))) || (await g.tap("Got it"));
+      await g.eval(`document.querySelector('[aria-label$="Tap to go on."]')?.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))`);
+      await sleep(450);
+    }
+    await g.eval("window.__fast=0;clearInterval(window.__bot)");
+    if (!over) {
+      await g.shot(`${sport}-not-over`);
+      bad(`${sport}: no end card in the time given: ${(await g.text()).replace(/\n+/g, " | ").slice(-160)}`);
+      continue;
+    }
+    await sleep(1200);
+    await each(`${sport}-end`, sport === "nfl" ? "Done" : "Continue");
+  }
+}
+
 const b = await browser();
 try {
   const g = await b.page("first", W, H);
   await start(g, { "bb-career-sport": "nfl" });
   await g.eval("Object.keys(localStorage).filter(k=>/tour|hint|moves$|career/i.test(k)).forEach(k=>localStorage.removeItem(k))");
-  await (what === "guys" ? guys(g) : first(g));
+  await (what === "guys" ? guys(g) : what === "cards" ? cards(g) : first(g));
   await report(g, `football as a newcomer: ${what}`);
 } catch (e) {
   bad("the check itself stopped: " + (e as Error).message);

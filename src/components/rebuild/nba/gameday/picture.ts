@@ -87,6 +87,10 @@ export class Picture {
     this.scene.add(this.quad);
   }
 
+  /** Where the game is drawn first. (A paint built ahead of its first picture has to be built for this, not for the screen.) */
+  get target(): THREE.WebGLRenderTarget {
+    return this.full;
+  }
   resize(r: THREE.WebGLRenderer) {
     r.getDrawingBufferSize(this.size);
     this.full.setSize(this.size.x, this.size.y);
