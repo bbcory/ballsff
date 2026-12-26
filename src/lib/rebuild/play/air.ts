@@ -131,6 +131,8 @@ export interface Man {
   yields?: boolean;
   /** B and C: beaten so clearly in this jump (when he pressed) that he comes down on his back and lies there. */
   mossed?: number | null;
+  /** B and C: taken over somebody in this jump (when he pressed): he comes down clean. */
+  clean?: number | null;
   /** B and C: after the man with the ball he is this many times as fast. */
   rush?: number;
   /** How much worse his jump may be timed than the receiver's and he still gets a hand on it (seconds). Between two people: he has to be a little better. */
@@ -177,6 +179,8 @@ export interface Air {
   t: number;
   /** How they run, all of them (feel.ts). Not there: A. */
   feel?: Feel;
+  /** B and C: whoever has the ball next takes it over this man, who was up for it with his hands at it (contact.ts). */
+  over?: string | null;
   men: Man[];
   ball: Ball | null;
   /** Who has it. */
@@ -560,15 +564,15 @@ export function legs(w: Air, m: Man, dt: number) {
   // (Said at the contact, and kept.)
   const said = m.contact && m.contact.press === l.at && w.t >= m.contact.t ? m.contact.after : null;
   const how = said === "stumble" ? "stumble" : said === "feet" ? "clean" : l.kind === "dive" || m.bumped?.hard === 2 ? "fall" : m.bumped?.hard === 1 ? "stumble" : "clean";
-  const mossed = m.mossed === l.at;
+  const mossed = m.mossed === l.at, clean = m.clean === l.at && m.bumped?.hard !== 2;
   m.leap = m.lift = null;
   m.up = 0;
   // He slides on a little.
   if (l.kind === "dive") [m.vx, m.vy] = [m.vx * 0.5, m.vy * 0.5];
   if (mossed) [m.down, m.ground, m.vx, m.vy, m.mossed] = [MOSSED, { at: w.t, from: w.t + MOSSED - LEAP.rises, up: w.t + MOSSED, why: "knock" }, m.vx * 0.4, m.vy * 0.4, null];
   else if (how === "fall") [m.down, m.ground] = [9, { at: w.t, from: 0, up: null, why: l.kind === "dive" ? "dive" : "knock" }];
-  else m.slow = how === "stumble" ? 0.4 : 0.05;
-  w.events.push(`land:${m.id}:${mossed ? "fall" : how}`);
+  else m.slow = how === "stumble" && !clean ? 0.4 : 0.05;
+  w.events.push(`land:${m.id}:${mossed ? "fall" : clean && how === "stumble" ? "clean" : how}`);
 }
 
 const touched = new WeakMap<Man, Map<string, number>>();
