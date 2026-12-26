@@ -94,7 +94,7 @@ function hoopAsk(): any {
     });
   const t: any = (HOOP as any).SG;
   const hb = t.starters[0].build;
-  const me = { ...player, sport: "nba", pos: "SG", body: hb.body, ceil: hb.ceil, now: t.start(hb, 24), wear: 0 };
+  const me = { ...player, sport: "nba", pos: "SG", body: hb.body, ceil: hb.ceil, now: t.start(hb, 24), wear: 0, ...(q.get("sig") ? { pie: hb.pie, now: hb.ceil, sig: t.pies.skill[1].main.id } : {}) };
   const us = squad("u");
   us[1] = toGame(me) as any;
   const s2 = (name: string, ab: string, c: string, roster: any) => ({ name, ab, c, c2: "#ffffff", ovr: 78, roster });

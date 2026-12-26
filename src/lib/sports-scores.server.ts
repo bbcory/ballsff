@@ -580,6 +580,9 @@ async function writeGames(allRows: ReturnType<typeof eventRows>) {
   const quietChanged = await onlyChanged(db, "sport_games", quiet as unknown as Array<Record<string, unknown>>, {
     keys: ["sport", "competition", "external_id"],
     inKey: "external_id",
+    // Dec 25, 2026: without the sport this read walked every sport's games (21,000 times a day, the database's
+    // single biggest cost). A batch is always one sport (withoutStepBacks relies on that too).
+    ...(sportOf ? { scope: { sport: sportOf } } : {}),
     heartbeat: { field: "updated_at", maxAgeMs: 90_000 },
   });
   const rows = [...live, ...(quietChanged as unknown as typeof allRows)];

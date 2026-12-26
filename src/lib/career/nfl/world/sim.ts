@@ -15,6 +15,7 @@ import { POS_ATTRS, ovrFrom } from "@/lib/rebuild/positions";
 import { simGame } from "@/lib/rebuild/sim";
 import type { Player, Pos, StatLine } from "@/lib/rebuild/types";
 import type { FootballPos, GameAsk, GameResult, GrowthEvent, Level } from "../../contract";
+import { roleLift } from "../engine/me";
 import { simBadgeXp } from "../engine/badges";
 import { simGrowth } from "../engine/growth";
 import { asEnginePlayer, meId, teamOvr } from "./roster";
@@ -68,7 +69,7 @@ function lifted(roster: Player[], by: number): Player[] {
   return roster.map((p) => {
     const a = { ...p.a };
     for (const k of Object.keys(a) as (keyof typeof a)[]) a[k] = clamp(Math.round((a[k] ?? 50) + by), 25, 99);
-    return { ...p, a, ovr: ovrFrom(p.p, a) };
+    return { ...p, a, ovr: ovrFrom(p.p, a) + roleLift(p) };
   });
 }
 

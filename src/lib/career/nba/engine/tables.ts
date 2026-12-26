@@ -363,6 +363,9 @@ export function addUnlocks(k: string, list: Unlock[]) {
 
 // ---------------------------------------------------------------- the table
 
+/** The open builder's points at each position (career/open.ts). Found by scripts/career-review/open-tune.ts. */
+const OPEN_POOL: Record<HoopsPos, number> = { PG: 2800, SG: 2950, SF: 3050, PF: 3100, C: 2850 };
+
 function table(pos: HoopsPos): BuilderTable {
   return {
     pos,
@@ -378,6 +381,7 @@ function table(pos: HoopsPos): BuilderTable {
     cost: costOf,
     links: LINKS,
     pool: POOL,
+    open: { pool: OPEN_POOL[pos], lead: 1.3, rest: 0.85, side: 1.4, offside: 0.8, every: 0.2, body: 0.035, price: [1, 0.45], legs: 1, scale: [1.12, -1.6] },
     pies: { skill: SKILL, body: BODY_SLICES, sets: { skill: skillSets(SKILL.map((s) => s.k), SETS[pos].rest, SETS[pos].skip), body: BODY_SETS }, badges: BADGE_SLICE, soft: { least: 0, most: 0.2, aim: 91 } },
     fill(b) {
       return fill(this, b, LEAN[pos]);

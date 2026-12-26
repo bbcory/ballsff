@@ -130,6 +130,8 @@ export interface Build {
   pie?: Pie;
   /** The most overall his ceilings may add up to. Left out: what the builder gives (career/math.ts BUILDER_TOP). */
   cap?: number;
+  /** Made in the open builder (career/open.ts): only his body limits a rating; his pies set what a point costs. */
+  open?: true;
 }
 
 /** Percent by slice, 100 in each (career/pie.ts). `lead` settles which of two even skill slices comes first. */
@@ -186,6 +188,8 @@ export interface CareerPlayer {
   age: number;
   body: Body;
   ceil: Ratings;
+  /** Made in the open builder (career/open.ts). Missing on everybody made before: they keep the rules they were made under. */
+  open?: true;
   /** How he cut his pies when he was made. Missing on careers from before pies. */
   pie?: Pie;
   /**
@@ -243,6 +247,26 @@ export interface BuilderTable {
   links: { a: string; b: string; ratio: number }[];
   /** Points everyone gets to spend. */
   pool: number;
+  /** The open builder's numbers (career/open.ts): the pool, and how a role counts what is its own and what isn't. */
+  open: {
+    pool: number;
+    /** How much more a role counts its own skills, and how much less the others. */
+    lead: number;
+    rest: number;
+    /** The same for the side of his body it leans on, and the other sides. */
+    side: number;
+    offside: number;
+    /** Share of the overall spread evenly over every rating, so none counts for nothing. */
+    every: number;
+    /** The least any rating of his body counts for (0…1 of the overall). */
+    body: number;
+    /** How a rating's price follows its worth: the power, and the part of the price that is the same for all. */
+    price: [number, number];
+    /** What legs and strength cost next to a skill worth the same. */
+    legs: number;
+    /** From the average to the overall: times, plus (the league's own stretch). */
+    scale: [number, number];
+  };
   overall(r: Ratings): number;
   /** The slices of his two pies. Together they hold every attribute once. */
   pies: {

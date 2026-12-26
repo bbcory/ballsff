@@ -34,7 +34,7 @@ import { hash, Rig, type Bit, type RigCtx, type TeamLook } from "./player3d";
 
 /** Career: the celebration sets a created player can pick (lib/career/nba/engine/anims.ts), as the rig's moments. */
 const CELEBRATE: Record<string, Bit> = { flex: "slam", three: "three", pump: "cheer", shrug: "shrug", quiet: "quiet", point: "point", salute: "salute", rock: "rock" };
-import { LIT_FOR, litBy, litNow, type Lit } from "./comes-on";
+import { LIT_FOR, LIT_SEEN, litBy, litNow, type Lit } from "./comes-on";
 import { realReady } from "./mocap";
 import type { Ent, Ev, HoopSim } from "@/lib/rebuild/nba/play/sim";
 
@@ -1234,6 +1234,7 @@ export class Court3D {
   /** Seconds it has been his. */
   private hisT = 9;
   private lastHeld = -1;
+  private lowPass = false;
   private readonly dodge = new Map<number, number>();
   private readonly at = new THREE.Vector3();
   /** The ball as it is seen. The game has it at a man's middle, or gives it to one who is not touching it yet; here it leaves the hand it was
@@ -1286,8 +1287,19 @@ export class Court3D {
       at.z -= (side * dx) / l;
       at.y += over * smooth(u / 0.2) * (1 - smooth((u - 0.86) / 0.14));
       // (Thrown off the bottom of a dribble: up into his hand first, and away from there.)
-      const by_ = this.lastHeld >= 0 && b.pt < 7 ? palm(this.lastHeld, false) : null;
-      if (by_) at.lerp(by_, 1 - smooth(b.pt / 7));
+      // (Out of his hand already: gone. Only a ball that was down at the floor waits the few steps it takes the two to meet.)
+      const by_ = this.lastHeld >= 0 && b.pt < 9 ? palm(this.lastHeld, false) : null;
+      // (Not with anybody right in front of it there, himself first of all: it would go from his far hand through him.)
+      if (by_ && b.pt <= 1)
+        this.lowPass =
+          this.shown.distanceTo(by_) > 1.1 &&
+          b.pT > 17 &&
+          !this.rigs.some((r) => {
+            const [rx, rz] = [r.root.position.x - by_.x, r.root.position.z - by_.z];
+            const long = (rx * dx + rz * dz) / l;
+            return long > 0.2 && long < 4 && Math.abs(rx * dz - rz * dx) / l < 1.2;
+          });
+      if (by_) at.lerp(by_, 1 - smooth(this.lowPass ? (b.pt - 2.5) / 5.5 : b.pt / 7));
     } else if (b.state === "shot" && b.fl && blockBy >= 0 && !(sim.arc?.rules as { stunts?: boolean } | undefined)?.stunts) {
       // Knocked away: it is his hand that does it, and the ball is there when it does.
       const to = palm(blockBy, false);
@@ -1407,18 +1419,26 @@ export class Court3D {
     return yes;
   }
   /** His takeover has just come on: what he is going to make of it, as soon as nothing is asked of him. */
-  private comes: { i: number; id: Lit; n: number } | null = null;
+  private comes: { i: number; id: Lit; n: number; at: number; seen: number } | null = null;
   private makesOfIt(sim: HoopSim, holder: number) {
     const c = this.comes, e = c && sim.ents[c.i], r = c && this.rigs[c.i];
     if (!c || !e || !r) return;
     const since = sim.n - c.n;
     if (since < 0 || since > LIT_FOR) return void (this.comes = null);
+    // (Play set up again can cut him off as he begins: then it was never seen, and he has another go.)
+    if (c.at >= 0) {
+      if (r.glad) c.seen++;
+      if (c.seen >= LIT_SEEN) return void (this.comes = null);
+      if (r.glad || sim.n - c.at < 15) return;
+      c.at = -1;
+      c.seen = 0;
+    }
     const b = sim.ball;
     const busy = holder === c.i || !!e.shot || e.jump > 0 || (b.state === "pass" && b.to === c.i) || (sim.phase === "live" && holder >= 0 && e.man === holder);
     const how = litNow({ idle: r.idle, busy, pace: r.pace, since });
     if (!how) return;
     r.act("cheer", undefined, how === "stand" ? c.id : undefined, sim.n);
-    this.comes = null;
+    c.at = sim.n;
   }
   private together(sim: HoopSim, dt: number, holder: number) {
     this.makesOfIt(sim, holder);
@@ -1442,7 +1462,7 @@ export class Court3D {
   /** The building and the players answer: boards, crowd, a fist pump, hands on heads. */
   private react(sim: HoopSim, ev: Ev) {
     const lit = arcadeMoves() ? litBy(ev, sim.ents) : undefined;
-    if (lit) this.comes = { i: (ev as { e: number }).e, id: lit, n: ev.n };
+    if (lit) this.comes = { i: (ev as { e: number }).e, id: lit, n: ev.n, at: -1, seen: 0 };
     const a = this.arena;
     // The crowd is the home team's (team 0 in a game, the offense on the practice floor).
     const home = (i: number) => (sim.ents[i]?.team ?? 0) === 0;
@@ -1453,11 +1473,11 @@ export class Court3D {
       // (Which way he slides is on the game's floor: turned round for the away team, as a wind-up is. The falls drawn for it once they are here.)
       const [x, z] = this.flip ? [-(own.dx ?? 0), -(own.dy ?? 0)] : [own.dx ?? 0, own.dy ?? 0];
       if (ev.k === "down" && has("bk_sit", "nba")) this.rigs[ev.e]?.fall(ev.how, x, z, ev.T, ev.n);
+      else this.rigs[own.e]?.falls(own.T ?? 60, x, z);
       // (Broken: the man with the ball has a moment to look at him.)
       if (ev.k === "down" && ev.how === "ankles") this.rigs[ev.by]?.admires(this.rigs[ev.e]!.root.position, ev.n);
       // (Dunked on: a knee goes into him.)
       if (ev.k === "down" && ev.how !== "ankles" && ev.how !== "stumble") this.rigs[ev.by]?.hits(this.rigs[ev.e]?.root.position);
-      else this.rigs[own.e]?.falls(own.T ?? 60, x, z);
     }
     else if (own.k === "dive") this.rigs[own.e]?.act("dive", undefined, own.ok ? "ok" : "lost", own.n);
     if (ev.k === "pass") {

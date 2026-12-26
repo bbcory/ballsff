@@ -38,21 +38,24 @@ for (const [ki, kind] of ["fin", "sht", "ply", "def", "reb"].entries()) {
     while (left-- > 0) {
       const i = sim.ents.findIndex((e: Any) => e.pl.id === sim.career?.id), cx = i >= 0 ? sim.ents[i].pl.cx : null;
       if (cx) { cx.kind = kind; cx.sig = "test-takeover"; cx.hot ??= {}; if (sim.sigHeat < 85 && sim.n > sim.sigUntil) sim.sigHeat = 85; }
+      // (It waits for his tap now: he taps the moment it is full.)
+      const had = sim.ball.state === "held" && sim.ball.holder === i, tapped = !!sim.sigReady && sim.takeOver();
       t.press(); const over = game.tick(), fresh = sim.events.slice(seen); seen = sim.events.length;
       const lit = fresh.find((e: Any) => e.k === "badge" && e.id === "test-takeover");
-      if (lit) { done(); now = { n: sim.n, why: fresh.filter((e: Any) => e.k !== "badge").map((e: Any) => (e.k === "make" ? `${e.kind} make` : e.k)).join("+") || "a play", from: 0, on: "", frames: 0, worst: 0, pics: [] }; }
+      if (lit) { done(); now = { n: sim.n, why: (tapped ? `tapped ${had ? "with the ball" : "without it"}, ` : "") + (fresh.filter((e: Any) => e.k !== "badge").map((e: Any) => (e.k === "make" ? `${e.kind} make` : e.k)).join("+") || "in play"), from: 0, on: "", frames: 0, worst: 0, pics: [] }; }
       court.events(sim, fresh); court.frame(sim, kits, 1 / 60, -1, !!shoot && !!now);
       if (i >= 0) {
         const r = court.rigs[i], on = r.ath?.playing ?? "", hip = r.ath.bones[BI.hips].getWorldPosition(V()) as THREE.Vector3;
         const hands = [0, 1].map((h) => r.ath.palm(h, V()).sub(hip)) as THREE.Vector3[];
         if (now) {
-          const his = /^e_|^er_/.test(on);
+          const his = /^er?_/.test(on) && !!court.comes && court.comes.at >= 0;
           if (his && !now.on) [now.on, now.from] = [on, sim.n];
           if (now.on && on === now.on) { now.frames++; if (was) now.worst = Math.max(now.worst, ...hands.map((p, h) => p.distanceTo(was![h]!) / (sim.ents[i].pl.ht / 12)));
             if (shoot && now.frames % 9 === 1 && now.pics.length < 10 && rows.filter((x) => x.t.startsWith(kind)).length < 2) {
               const f = r.yaw; eye.position.set(hip.x + Math.sin(f) * 13 + 3, hip.y + 2, hip.z + Math.cos(f) * 13); eye.lookAt(hip); eye.updateMatrixWorld();
               court.renderer.render(court.scene, eye); const c = Object.assign(document.createElement("canvas"), { width: 190, height: 190 }); const H = cv.height; c.getContext("2d")!.drawImage(cv, (cv.width - H) / 2, 0, H, H, 0, 0, 190, 190); now.pics.push(c);
             } }
+          if (now.on && on !== now.on && court.comes && now.frames < 24) [now.on, now.frames] = ["", 0]; // (cut off as he began: another go)
           if ((now.on && on !== now.on) || sim.n - now.n > 420) done();
         }
         was = hands;
