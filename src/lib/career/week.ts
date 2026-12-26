@@ -23,7 +23,10 @@ export function worthAsking(t: Todo, stage: Stage, wear: number): Todo {
  * alone adds, so nobody talks his way to a pro star's following from a high school bench.
  */
 export function followersFrom(sport: CareerSport, option: string | undefined, now: number, near: number): number {
-  const pct = FANS[sport][option ?? ""] ?? 0;
+  return moreFans(now, FANS[sport][option ?? ""] ?? 0, near);
+}
+/** That many percent more, less of it the further he is past the size his play is worth. */
+export function moreFans(now: number, pct: number, near: number): number {
   if (!pct) return now;
   const room = Math.max(0.03, Math.min(1, 2 - now / Math.max(1, near)));
   return now + Math.max(1, Math.round((now * pct * room) / 100));

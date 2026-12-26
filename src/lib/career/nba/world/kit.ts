@@ -23,7 +23,7 @@ import { SCENES } from "./scenes";
 import { CONFS, SCHOOLS, stateOf } from "./schools";
 import { simGame } from "./sim";
 import { Log, type HoopsWorld, type HStep } from "./state";
-import { autoScore, trust } from "./week";
+import { autoScore, train, trust } from "./week";
 
 const copy = (w: HoopsWorld): HoopsWorld => structuredClone(w);
 
@@ -210,6 +210,11 @@ export const kit: WorldKit<HoopsWorld> = {
     return { ...out, post: out["fin"]!, ft: out["sht"]! };
   },
   toward: (w) => w.tp,
+  give(w0, part) {
+    const w = copy(w0), log = new Log();
+    train(w, log, part);
+    return { world: w, points: log.points };
+  },
 
   nudge(w0, who, by) {
     const w = copy(w0);

@@ -4,9 +4,10 @@ import { useEffect, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
 import { ArrowUp, CalendarDays, ChevronRight, House, MessageCircle, Settings2, Trophy, UserRound } from "lucide-react";
-import type { CareerSport, Fact, GameAsk, GameResult, Todo } from "@/lib/career/contract";
+import type { CareerSport, Fact, GameAsk, GameResult, Stage, Todo } from "@/lib/career/contract";
 import { act, askFor, badgeBudget, badgesFree, finishGame, ovrOf, reply, simGame, tableOf, type Out } from "@/lib/career/core";
 import { loadCost } from "@/lib/career/math";
+import { goalWords } from "@/lib/career/goals";
 import { towardLine, type Practice } from "@/lib/career/practice";
 import { worthAsking } from "@/lib/career/week";
 import { castOf } from "@/lib/career/story/engine";
@@ -331,7 +332,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
 
       {todo?.kind === "game" && (
         <Page title={todo.title} onBack={() => setTodo(null)}>
-          <Pregame ask={askFor(kit, save, todo.id, "sim", earn)} canPlay={can.game} onPlay={(m) => void play(todo, m)} />
+          <Pregame stage={now.stage} ask={askFor(kit, save, todo.id, "sim", earn)} canPlay={can.game} onPlay={(m) => void play(todo, m)} />
         </Page>
       )}
       {todo && (todo.kind === "drill" || todo.kind === "combine") && (
@@ -528,7 +529,7 @@ function Minutes({ ask }: { ask: GameAsk }) {
   );
 }
 
-function Pregame({ ask, canPlay, onPlay }: { ask: GameAsk; canPlay: boolean; onPlay: (m: "full" | "moments" | "sim") => void }) {
+function Pregame({ stage, ask, canPlay, onPlay }: { stage: Stage; ask: GameAsk; canPlay: boolean; onPlay: (m: "full" | "moments" | "sim") => void }) {
   const arcade = useArcade();
   const [a, b] = ask.home ? [ask.them, ask.us] : [ask.us, ask.them];
   const about = (
@@ -544,6 +545,7 @@ function Pregame({ ask, canPlay, onPlay }: { ask: GameAsk; canPlay: boolean; onP
           ))}
         </ul>
       )}
+      {arcade && ask.sport === "nba" && (ask.goals?.length ?? 0) > 0 && <p className="mt-2 text-[14px] leading-snug text-muted-foreground">{goalWords(stage, ask.goals!.length)}</p>}
     </>
   );
   const ways = (

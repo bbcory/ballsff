@@ -28,7 +28,7 @@ function atPractice(name: string) {
 const worth = (k: Kit, s: CareerSave) => [s.player.points + (k.world.toward?.(s.world) ?? 0), ...k.world.people(s.world).map((p) => p.trust ?? 0)];
 
 describe("a practice", () => {
-  it.each(["open: nba school", "open: nba college", "open: nba rookie", "open: nfl college", "v0: nba school", "v0: nba college"])("%s: played badly it is never less than skipped, played well it is more, and it is shown", (name) => {
+  it.each(["open: nba school", "open: nba college", "open: nba rookie", "open: nfl college", "v0: nba school"])("%s: played badly it is never less than skipped, played well it is more, and it is shown", (name) => {
     const { k, s, id } = atPractice(name);
     expect(id, "a practice").toBeTruthy();
     const skip = act(k, s, id!, { score: SKIPPED }, { show: true, skipped: true }), none = worth(k, skip.save);

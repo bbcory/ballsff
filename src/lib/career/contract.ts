@@ -642,6 +642,8 @@ export interface WorldKit<W = unknown> {
   coaching?(w: W): Record<string, number>;
   /** How far he is to his next training point, 0…1 (a sport that gives them in parts). */
   toward?(w: W): number;
+  /** That much of a training point on top (0…1), and the whole ones it made. */
+  give?(w: W, part: number): { world: W; points: number };
   /** The story changed how a coach feels about him (−100…100 step, usually 3 to 8). Move that coach's trust by about a third of it. */
   nudge?(w: W, who: "coach" | "posCoach", by: number): W;
   /** What goes on the shelf card for this career. */
