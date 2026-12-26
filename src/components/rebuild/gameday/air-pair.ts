@@ -90,7 +90,7 @@ export class PairMan {
     if (!p.on) {
       if (f < 0) return false;
       // (Late into it: the less there is left, the quicker, but never at once.)
-      r.show(p.id, { flip: p.flip, in: p.press === null ? 0.11 : f > 1.5 ? 0.13 : 0.05, out: 0.2, hold: true });
+      r.show(p.id, { flip: p.flip, in: r.doing.startsWith("ld") ? 0.18 : p.press === null ? 0.11 : f > 1.5 ? 0.13 : /^(df|tw|sw|ab)/.test(r.doing) ? 0.1 : 0.05, out: 0.2, hold: true });
       if (r.doing !== p.id) return (this.plan = null), false;
       p.on = true;
       this.last.unshift(p.id);

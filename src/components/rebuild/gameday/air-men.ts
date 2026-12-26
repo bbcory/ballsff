@@ -249,14 +249,16 @@ export class AirMan {
       }
       this.met = null;
     }
-    const ball = b && !w.held && !w.dead ? scene(b.x, b.y, b.z) : null, soon = c0 ? { left: Math.max(0, c0.t - w.t), at: c0.ball, his: c0.ends !== "short" && c0.ends !== "robbed" } : coming(m, w);
+    const ball = b && !w.held && !w.dead ? scene(b.x, b.y, b.z) : null, soon = c0 ? { left: Math.max(0, c0.t - w.t), at: c0.ball, his: c0.ends !== "short" && c0.ends !== "robbed", both: c0.ends === "robbed" && c0.foe?.ends === "bobbled" } : coming(m, w);
+    // (`both`: it hops between the two of them. The other one is the one who has let it go, but this hand is on it as well.)
+    const touches = !!soon && (soon.his || ("both" in soon && !!soon.both));
     let near: Hands | null = null;
     // (On his feet: one that won't be his he doesn't reach for at all. It is his legs that are short of it.)
     if (soon && soon.left < SOON && (soon.his || inAir)) {
       // Where it will be then, from him as he is now: he takes his shoulders along.
       const t = soon.left, up = inAir ? feetAt(m.leap!, w.t + t - m.leap!.at) - m.up : 0, p = scene(soon.at.x - m.vx * t, soon.at.y - m.vy * t, soon.at.z - up);
       // (With which hands is settled in the contact.)
-      const one = this.pair.one !== undefined ? this.pair.one : c0 ? (c0.hands === "both" ? null : c0.hands === "right" ? 1 : 0) : sideOf(me, p, this.was), at = soon.his ? atHand(me, p, one) : shortOf(me, p, one);
+      const one = this.pair.one !== undefined ? this.pair.one : c0 ? (c0.hands === "both" ? null : c0.hands === "right" ? 1 : 0) : sideOf(me, p, this.was), at = touches ? atHand(me, p, one) : shortOf(me, p, one);
       near = { at, k: [one === 1 ? 0 : 1, one === 0 ? 0 : 1], one, left: t };
       if (soon.his) {
         const u = 1 - t / BENDS;
