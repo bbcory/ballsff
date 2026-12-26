@@ -300,3 +300,20 @@ roughs on `fieldArena`, which builds the stadium and hides it.
   each measured once as a second build on a warm page, so only a rough guide.
 - Nothing shipped makes one yet: the Park football screen has to ask for it in place of `Arena` (stage3d.ts takes
   whatever module it is given as "./arcade-stadium"; how a shipped screen hands it over is not built).
+
+### The Roof (Dec 26)
+`src/components/park/fields/roof.ts`, to the Lot's pattern: built from length and width, its own ground, the fence at
+the sideline (shared helper `fence.ts`; the Lot still has its own copy), a board at both ends, `roofPieces(size)` for
+the rules (fence, and two things to go over: a vent in the near half, a skylight's edge in the far half; drawn with
+the same switch as the Lot's cars), three answers (touchdown: every window round about flashes and the board shouts;
+big hit: the fence rings, the light jolts, everybody starts; on fire: the sun on the roof goes to embers).
+- The sun is low and to the left (`FieldPlace.sun`, which only a place's own arena reads), so the men throw long
+  shadows across the turf and nothing bright is where the ball flies. The deck and the walls throw painted shade.
+- Round the edges: a plant deck with stairs and people on both, people sitting along the walls, washing lines, a water
+  tank, aerials, a stair hut with its door lit, bulbs on wires. The city: roofs next door below ours all the way
+  round, most towers lower than we are, a few tall ones at the sides.
+- It runs only on its own arena (`own=1` on the bench). The old rough is gone.
+Numbers at 50 by 40 yards: whole frame with 22 men 98 draws, 443k triangles; one plain picture with 14 men 59 draws,
+290k (stadium with 22: 73, 297k); lighter build stepped down 68 draws, 165k. Seen: the short-field picture and one
+from the side. Not seen: touchdown, upright, lighter build, the vent and skylight close up, any of the three answers
+moving. Typecheck not run to the end by this chat.

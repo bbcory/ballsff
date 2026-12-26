@@ -11,6 +11,7 @@
 import * as THREE from "three";
 import type { Kit } from "@/components/rebuild/gameday/draw";
 import { make as lotMake } from "./lot";
+import { make as roofMake } from "./roof";
 import {
   at,
   Baker,
@@ -69,6 +70,8 @@ export interface FieldPlace {
   celebrate?(text: string, color: string): void;
   /** `at` = where on the field it happened, in the place's own feet (across, along). */
   event?(ev: string, at?: [number, number]): void;
+  /** Where the sun stands for the men's shadows, in the game's yards (a place with its own arena; else the hour's). */
+  sun?: [number, number, number];
   /** The score, and the down and yards to go (0 = between downs). */
   score?(home: number, away: number, down: number, toGo: number): void;
   /** What a hit throws up off this ground, as a color (the stadium's is grass). */
@@ -370,180 +373,6 @@ function sand(g: THREE.Group, keep: Keep, t: { value: number }) {
 // ── the Roof ────────────────────────────────────────────────────────────────
 
 const DUSK_HAZE = col("#8a4f78");
-function roof(g: THREE.Group, keep: Keep, t: { value: number }) {
-  const bk = new Baker({
-    shade: col("#2a2046"),
-    top: col("#4a3560"),
-    sun: { from: [0.1, 0.16, -1], c: col("#ff9a4a").multiplyScalar(1.1) },
-    haze: DUSK_HAZE,
-    thick: 0.0009,
-    clear: 500,
-    mid: [0, -150],
-  });
-  const box = boxer(bk);
-  const hard = new Mass();
-  const lamp = new Mass();
-  const rnd = roll(41);
-  const concrete = col("#8a8f9c");
-  const steel = col("#4a5068");
-  // The parapet round the roof's edge, with a lit strip on its inside.
-  const [X, Z0, Z1] = [186, 144, -444];
-  for (const s of [-1, 1]) {
-    box(hard, 3, 5, Z0 - Z1, concrete, s * X, 2.5, (Z0 + Z1) / 2);
-    box(lamp, 0.3, 0.5, Z0 - Z1, col("#ffd28a"), s * (X - 1.7), 4.2, (Z0 + Z1) / 2, { glow: true });
-  }
-  for (const z of [Z0, Z1]) {
-    box(hard, X * 2, 5, 3, concrete, 0, 2.5, z);
-    box(lamp, X * 2, 0.5, 0.3, col("#ffd28a"), 0, 4.2, z - Math.sign(z) * 1.7, { glow: true });
-  }
-  // Seats on scaffold down both sides: three steps of plank.
-  for (const s of [-1, 1])
-    for (let r = 0; r < 3; r++) {
-      box(hard, 4.6, 0.4, 350, col("#a8703a"), s * (80 + r * 6), 1.5 + r * 3.4, -150);
-      for (let z = 20; z > -330; z -= 25)
-        box(hard, 0.3, 1.6 + r * 3.4, 0.3, steel, s * (82 + r * 6), (1.6 + r * 3.4) / 2, z);
-    }
-  // What a roof has: plant in grey boxes, two water tanks on legs, the stair head with its door lit, a landing pad.
-  for (const [x, z, w, h] of [
-    [-140, -40, 26, 12],
-    [-150, -110, 18, 9],
-    [142, -250, 30, 13],
-    [150, -320, 16, 8],
-    [-136, -380, 22, 10],
-  ] as const) {
-    box(hard, w, h, w * 0.8, col("#6a7080"), x, h / 2, z, { r: 0.5 });
-    box(hard, w * 0.5, 1.2, w * 0.5, steel, x, h + 0.6, z, { r: 0.3 });
-  }
-  for (const [x, z] of [
-    [146, -70],
-    [-148, -250],
-  ] as const) {
-    for (const [dx, dz] of [
-      [-6, -6],
-      [6, -6],
-      [-6, 6],
-      [6, 6],
-    ] as const)
-      box(hard, 0.9, 14, 0.9, steel, x + dx, 7, z + dz);
-    hard.add(new THREE.CylinderGeometry(10, 10, 16, 12), bk.lit(col("#7a4f3a")), at(x, 22, z));
-    hard.add(new THREE.ConeGeometry(11.4, 6, 12), bk.lit(col("#4a3040")), at(x, 33, z));
-  }
-  box(hard, 22, 14, 18, concrete, 140, 7, 60, { r: 0.4 });
-  box(lamp, 0.3, 9, 6, col("#ffe2a8"), 128.8, 5, 60, { glow: true });
-  hard.add(
-    new THREE.CylinderGeometry(34, 34, 0.5, 28),
-    bk.lit(col("#3a4050")),
-    at(-130, 0.3, -180),
-  );
-  hard.add(
-    new THREE.TorusGeometry(30, 0.9, 5, 36).rotateX(Math.PI / 2),
-    col("#ffc23a"),
-    at(-130, 0.7, -180),
-  );
-  // The city: towers all round, their feet far below, a few taller than the roof; lit windows on the faces that look in.
-  for (let i = 0; i < 64; i++) {
-    const a = (i / 64) * TAU + rnd() * 0.08;
-    const far = 330 + rnd() * 900 + (i % 3) * 200;
-    const [x, z] = [Math.sin(a) * far, -150 + Math.cos(a) * far * 1.25];
-    // (The sun goes down behind the far end: nothing tall stands in front of it.)
-    const low = Math.abs(x) < 260 && z < -500;
-    const top = low ? -60 - rnd() * 120 : -110 + rnd() * rnd() * 520;
-    const w = 60 + rnd() * 70;
-    const c = mixed(
-      col(["#2a2550", "#3a2f5a", "#22304e", "#40304a"][i % 4]!),
-      DUSK_HAZE,
-      Math.min(0.6, far / 2600),
-    );
-    hard.add(chunk(w, 900, w, 1), bk.lit(c, 0.9), at(x, top - 450, z));
-    if (rnd() < 0.3) box(hard, 2, 40, 2, steel, x, top + 20, z);
-    const [nx, nz] = [-Math.sin(a), -Math.cos(a)];
-    for (let f = 0; f < 7; f++)
-      for (let k = -2; k <= 2; k++)
-        if (rnd() < 0.42)
-          lamp.add(
-            new THREE.PlaneGeometry(w * 0.13, 7),
-            col(rnd() < 0.75 ? "#ffc878" : "#9fd0ff").multiplyScalar(0.55),
-            at(
-              x + nx * (w / 2 + 0.6) + nz * k * w * 0.17,
-              top - 14 - f * 22,
-              z + nz * (w / 2 + 0.6) - nx * k * w * 0.17,
-              0,
-              Math.atan2(nx, nz),
-            ),
-          );
-  }
-  g.add(solid(hard, keep));
-  const glow = solid(lamp, keep);
-  (glow.material as THREE.MeshBasicMaterial).color.setScalar(1.7);
-  g.add(glow);
-  // Two lights standing up into the dusk from the far corners, and bulbs on wires over the seats.
-  g.add(
-    cones(
-      [-1, 1].map((s) => ({
-        from: [s * 176, 6, -436] as [number, number, number],
-        to: [s * 60, 900, -900] as [number, number, number],
-        r0: 3,
-        r1: 70,
-        c: col("#ffd9a0"),
-      })),
-      keep,
-      t,
-      0.2,
-    ),
-  );
-  const bulbs: Parameters<typeof dots>[0] = [];
-  for (const s of [-1, 1])
-    for (let z = 20; z > -330; z -= 6.5)
-      bulbs.push({
-        at: [s * 99, 17 - Math.sin((((20 - z) % 50) / 50) * Math.PI) * 3, z],
-        size: 2.4,
-        kind: 2,
-        c: col(Math.round(z / 6.5) % 3 ? "#ffd9a0" : "#ff7a5c").multiplyScalar(0.9),
-      });
-  g.add(dots(bulbs, keep, t));
-  const people = new People(
-    sideline(
-      [
-        { x: 80, y: 0.1, pose: 1, step: 3.6, near: 2 },
-        { x: 86, y: 3.5, pose: 1, step: 3.6, near: 99 },
-        { x: 92, y: 6.9, pose: 1, step: 3.6, near: 99 },
-      ],
-      col("#ff7a5c"),
-      false,
-      13,
-    ),
-    {
-      key: new THREE.Vector4(0, 14, -4, 1),
-      keyC: col("#ffe0c0").multiplyScalar(1.5),
-      reach: 34,
-      shade: col("#3a2a50"),
-      rim: col("#ff9a4a").multiplyScalar(0.45),
-      haze: DUSK_HAZE,
-      thick: 0.006,
-      fade: [3.5, 10],
-      mid: [0, 0, 70],
-    },
-    keep,
-    13,
-  );
-  g.add(people.group);
-  crowds.set(g, people);
-  g.add(
-    sky(
-      {
-        low: col("#ff9a52"),
-        mid: col("#b84a72"),
-        high: col("#241f58"),
-        orb: [0.08, 0.07, -1],
-        orbC: col("#ffd08a").multiplyScalar(1.5),
-        orbSize: 0.004,
-        stars: 0.35,
-      },
-      keep,
-    ),
-  );
-}
-
 export const LOOKS: Record<FieldId, Look> = {
   lot: {
     grassA: "#2c2f48",
@@ -564,7 +393,7 @@ export const LOOKS: Record<FieldId, Look> = {
     grassB: "#3f8a3e",
     walk: "#8a8f9c",
     fog: ["#8a4f78", 260, 1300],
-    make: (g, keep, t) => roof(g, keep, t),
+    make: roofMake,
   },
 };
 /** A rough's people, so the arena can move them. */
