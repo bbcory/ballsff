@@ -57,6 +57,8 @@ export interface ParkSave {
   score: [number, number];
   /** Who has the ball: 0 the squad, 1 the computer. */
   off: 0 | 1;
+  /** How often each man has been given the ball at a check (man, times), so the people's turns go on where they were. Older saves have none. */
+  tops?: [number, number][];
   /** Which seats are people right now. */
   on: boolean[];
 }
@@ -104,7 +106,7 @@ export function parkOptions(s: ParkSetup): SimOptions {
     human: [ids.length > 0, ids1.length > 0],
     arcade: { plays: true, stunts: true, ...(s.read ? { read: true } : {}) },
     ...(ids.length || ids1.length ? { career: { team: 0 as const, id: ids[0] ?? s.squad[0]!.id, chem: 75, trust: 40, key: 0, par: Math.max(0, 6 * (1 - foe.brain.adapt * 1.1)) } } : {}),
-    park: { to: s.to ?? 21, by: s.by ?? 2, ...(s.ones ? { ones: true } : {}), first: from ? from.off : (s.first ?? ((s.seed & 1) as 0 | 1)), brains: [s.mates ?? MATES, s.away ? (s.mates ?? MATES) : foe.brain], persons: ids, ...(ids1.length ? { persons1: ids1 } : {}) },
+    park: { to: s.to ?? 21, by: s.by ?? 2, ...(s.ones ? { ones: true } : {}), first: from ? from.off : (s.first ?? ((s.seed & 1) as 0 | 1)), ...(from?.tops ? { tops: from.tops } : {}), brains: [s.mates ?? MATES, s.away ? (s.mates ?? MATES) : foe.brain], persons: ids, ...(ids1.length ? { persons1: ids1 } : {}) },
   };
 }
 
@@ -172,7 +174,7 @@ export class ParkGame {
 
   /** What a new host needs to carry this game on (`new ParkGame({ ...setup, from: save })`). Plain data, cheap, any time. */
   save(): ParkSave {
-    return { v: 1, n: this.sim.n, score: [this.sim.score[0], this.sim.score[1]], off: this.sim.offTeam, on: this.seats.map((s) => !!s && s.on) };
+    return { v: 1, n: this.sim.n, score: [this.sim.score[0], this.sim.score[1]], off: this.sim.offTeam, tops: [...this.sim.park!.tops], on: this.seats.map((s) => !!s && s.on) };
   }
   /** A game carried on from a save, on any machine. */
   static load(setup: ParkSetup, save: ParkSave): ParkGame {

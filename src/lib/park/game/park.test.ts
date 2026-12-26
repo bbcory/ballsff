@@ -509,6 +509,24 @@ describe("a finished game that is carried on", () => {
   });
 });
 
+describe("turns at the check, carried on", () => {
+  it("gives the next check to the person who has had it least, after a load too", () => {
+    const st = { seed: 6, squad: testSquad(), seats: [0, 1], foe: "sunday", first: 0 as const };
+    const g = new ParkGame(st);
+    do g.step(); while (g.checking);
+    const first = [...g.sim.park!.tops].find(([, n]) => n > 0)![0];
+    const save = JSON.parse(JSON.stringify(g.save()));
+    expect(save.tops).toEqual([[first, 1]]);
+    // (An old save has no turns in it, and still loads.)
+    expect(ParkGame.load(st, { ...save, tops: undefined }).checking).toBe(true);
+    const on = ParkGame.load(st, { ...save, off: 0 });
+    do on.step(); while (on.checking);
+    const people = [...on.sim.park!.people].filter((i) => on.sim.ents[i]!.team === 0);
+    expect(people.length).toBe(2);
+    expect(on.sim.park!.tops.get(people.find((i) => i !== first)!)).toBe(1);
+  });
+});
+
 describe("winner stays in the Old Gym", () => {
   const ids = (ps: { id: string }[]) => ps.map((p) => p.id).sort().join();
   it("keeps his five while they win, brings up a new five, and puts him on another team when he loses", () => {
