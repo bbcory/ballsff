@@ -30,6 +30,7 @@ import { AirPracticeScreen } from "@/components/rebuild/gameday/air-practice";
 import { OneOver, useOne } from "./one-on-one";
 import { goScore } from "@/lib/park/football/one/go";
 import { countLot, nextLotTeam, phone } from "@/lib/park/football/lot/kept";
+import { keepScore } from "@/lib/park/last-score";
 import type { ParkPlay } from "@/lib/park/football/plays";
 import { TRY, type FootRules } from "@/lib/park/football/rules";
 import type { LotYou } from "@/lib/park/football/you";
@@ -341,6 +342,7 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
     if (door.stage === "over" && !counted.current && !drive) {
       counted.current = true;
       setWins(countLot(phone(), team, g.won === 0));
+      keepScore(phone(), "nfl", team, g.score);
     }
     redraw((n) => n + 1);
   };
