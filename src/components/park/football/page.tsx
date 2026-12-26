@@ -88,7 +88,7 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
           // (Free football's first piece, Park game's: him and a ball machine at the Lot.)
           { name: "Catch practice", line: "Run under it. Catch it.", onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true })) },
           // (Park online's: two phones, one person a side. Behind its own switch, off until the lead turns it: lib/park/net/foot-on.ts.)
-          ...(footFriendsOn() ? [{ name: "With a friend", line: "One on one, two phones", onOpen: () => as((me) => setFriend(me)) }] : []),
+          ...(footFriendsOn() ? [{ name: "With a friend", line: "Against each other, two phones", onOpen: () => as((me) => setFriend(me)) }] : []),
         ]}
         teams={FOOTBALL_TEAMS}
         record={record}

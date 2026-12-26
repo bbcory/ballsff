@@ -179,7 +179,7 @@ function FootRoom({ room, onClose }: { room: ParkRoomView; onClose: () => void }
       </Page>
     ) : (
       <Page title="Football with a friend" onBack={onClose}>
-        <p className="text-xl font-bold">One on one at the Lot</p>
+        <p className="text-xl font-bold">Against each other at the Lot</p>
         <p className="max-w-xs text-sm text-muted-foreground">
           Two phones, five a side, first to {FOOT_RULES.to}. {FOOT_WHO}
         </p>

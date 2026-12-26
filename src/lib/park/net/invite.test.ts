@@ -15,7 +15,7 @@ describe("the invitation", () => {
     const code = newCode();
     for (const game of ["hoops", "foot"] as const) {
       const link = inviteLink(code, game);
-      expect(link.startsWith("https://bbsports.app/rebuild?park=")).toBe(true);
+      expect(link.startsWith("https://bbsports.app/rebuild?at=gameday&sport=")).toBe(true);
       expect(readInvite(new URL(link).search)).toEqual({ code, game });
       // The message has the link and the bare code both.
       expect(inviteText(code, game)).toContain(link);

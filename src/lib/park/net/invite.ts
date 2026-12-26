@@ -3,7 +3,7 @@
  * tap: the link opens Gameday with the code in the address, and the friends' screen takes it from there and joins.
  *
  *   maker:   room.share() sends `inviteText(code, game)`
- *   friend:  taps the link -> the app opens at /rebuild?park=ABCDE (and &pg=foot for football)
+ *   friend:  taps the link -> the app opens Play Now of that sport with &park=ABCDE (and &pg=foot for football)
  *   the app: `invited()` says which game's friends screen to open (see docs/park-online.md, "The way in"); that
  *            screen calls `takeInvite(game)` once and joins.
  */
@@ -18,7 +18,7 @@ export const cleanCode = (v: unknown): string => {
 };
 
 export const inviteLink = (code: string, game: InviteGame, site = SITE): string =>
-  `${site}/rebuild?park=${code}${game === "foot" ? "&pg=foot" : ""}`;
+  `${site}/rebuild?at=gameday&sport=${game === "foot" ? "nfl&pg=foot" : "nba"}&park=${code}`;
 
 /** What the maker sends: the link first (one tap), the code after it for whoever would rather type. */
 export const inviteText = (code: string, game: InviteGame, site = SITE): string =>
