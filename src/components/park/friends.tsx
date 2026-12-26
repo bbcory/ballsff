@@ -580,9 +580,10 @@ function FriendsHud({
           </span>
         </div>
       )}
-      {!line && !sim.park?.clear && !copy.checking && sim.phase === "live" && (
+      {/* (His own is said at the arc: practice.tsx.) */}
+      {!line && !sim.park?.clear && !copy.checking && sim.phase === "live" && sim.offTeam !== mine && (
         <div className="pointer-events-none absolute left-3 top-[66px] z-20 rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-bold tracking-wide">
-          {sim.offTeam === mine ? "TAKE IT BACK PAST THE ARC" : "THEY HAVE TO TAKE IT BACK"}
+          THEY HAVE TO TAKE IT BACK
         </div>
       )}
     </>

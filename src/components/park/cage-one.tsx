@@ -8,14 +8,15 @@ import { useDressed } from "@/components/park/clothes/in-game";
 import { gameOutfits, myOutfit } from "@/components/park/clothes/mine";
 import { RowEnd } from "@/components/park/menu/row-end";
 import { isPaused, usePause } from "@/components/rebuild/gameday/sideways";
+import { COMES } from "@/components/rebuild/nba/gameday/comes-in";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
 import { setParkCourt } from "@/lib/park/court";
 import { ParkGame } from "@/lib/park/game/game";
 import { ONE, oneMan, oneSetup } from "@/lib/park/game/one";
 import { phone } from "@/lib/park/kept";
-import { backOne, beginOne, endOne, keepOne, type OneGame } from "@/lib/park/one-kept";
-import { habitLine, metMan } from "@/lib/park/one-known";
+import { backOne, beginOne, endOne, keepOne, keptOne, type OneGame } from "@/lib/park/one-kept";
+import { habitLine, knownMen, metMan } from "@/lib/park/one-known";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 
 const STEP = 1 / 60;
@@ -28,6 +29,14 @@ const OVER =
 const newSeed = () => Math.floor(Math.random() * 1e6);
 type Ended = ReturnType<typeof endOne>;
 
+/** Nobody has been played here on this phone yet. */
+const neverHere = () => {
+  const k = keptOne(phone());
+  return !k.game && !k.offer && !k.row.won.length && !k.row.best && !knownMen(phone()).men.length;
+};
+/** An even seed gives him the ball first (game.ts): for his very first game, to try walking and shooting in peace. */
+const hisBall = (seed: number) => seed - (seed % 2);
+
 /** The Cage, in his team's colors and under his own name. */
 function hisCourt(number: number) {
   const m = oneMan(number), t = m.team;
@@ -36,10 +45,25 @@ function hisCourt(number: number) {
 
 /** `me`: his player. `you`: which of his career players that is (null = the stand-in). */
 export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; onDone: () => void }) {
+  /**
+   * The next man comes in (comes-in.ts draws it, this holds the clock): `came` is how far into it, 0 to 1; at 1 the game is on. Only for a
+   * game that begins against a new man: `comes` is that game. Any touch or key calls it off, at any moment.
+   */
+  const comes = useRef<OneGame | null>(null);
+  const came = useRef(1);
+  useEffect(() => {
+    const off = () => void (came.current = 1);
+    window.addEventListener("pointerdown", off, true);
+    window.addEventListener("keydown", off, true);
+    return () => (window.removeEventListener("pointerdown", off, true), window.removeEventListener("keydown", off, true));
+  }, []);
   // The game he was in if the phone cut one off, else a new one against the row's next man: written down as begun before it is drawn.
   const [run, setRun] = useState<OneGame>(() => {
     // (Opened from the card where a rematch waits: that one.)
-    const g = (backOne(phone(), newSeed(), you) ?? beginOne(phone(), newSeed(), you)).game;
+    const kept = keptOne(phone()).game, back = backOne(phone(), newSeed(), you);
+    const g = (back ?? beginOne(phone(), neverHere() ? hisBall(newSeed()) : newSeed(), you)).game;
+    // (A new man comes in. One he was already playing, or plays again, is standing there.)
+    if (!kept && !back) comes.current = g;
     hisCourt(g.number);
     return g;
   });
@@ -61,6 +85,7 @@ export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; 
   const [shown, game] = useMemo<[OnlineGame, ParkGame]>(() => {
     const setup = oneSetup(me, run.number, run.seed);
     const game = run.save ? ParkGame.load(setup, run.save) : new ParkGame(setup);
+    came.current = comes.current === run && !run.save ? 0 : 1;
     const sim = game.sim;
     let score = sim.score[0] + sim.score[1];
     const has = () => game.has(0);
@@ -93,11 +118,18 @@ export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; 
       career: () => {
         const me = game.manOf(0);
         if (!me) return null;
-        if (me.side === 1) return { big: "BLOCK", top: "STEAL", low: sim.handler()?.man !== me.i ? "TAKE" : "", cards: false };
+        // (There is nobody else to take: that button came up for half a second after every basket of his.)
+        if (me.side === 1) return { big: "BLOCK", top: "STEAL", low: "", cards: false };
         return { big: game.checking ? "CHECK" : game.cleared ? "SHOOT" : "TAKE IT BACK", top: "", low: "MOVE", cards: false };
       },
-      frame(dt) {
+      nextIn: () => (came.current < 1 ? came.current : null),
+      frame(dt, there) {
         if (isPaused() || hold.current || game.over) return;
+        // (The game waits for him; the clock only runs once the court is there to see him on.)
+        if (came.current < 1) {
+          if (there !== false) came.current = Math.min(1, came.current + Math.min(dt, 0.1) / COMES.secs);
+          return;
+        }
         acc += Math.min(dt, 0.1);
         let k = 0;
         while (acc >= STEP && k++ < 6) {
@@ -123,7 +155,10 @@ export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; 
     ask(false);
     setEnded(null);
     // (The same man again, once a row, if that is on offer: one-kept.ts knows.)
-    setRun((backOne(phone(), newSeed(), you) ?? beginOne(phone(), newSeed(), you)).game);
+    const back = backOne(phone(), newSeed(), you);
+    const g = (back ?? beginOne(phone(), newSeed(), you)).game;
+    comes.current = back ? null : g;
+    setRun(g);
   }, [ask, you]);
   // Leaving in the middle is asked about once; after the end there is nothing to lose.
   const leave = useCallback(() => (game.over ? onDone() : ask(true)), [game, onDone, ask]);
@@ -158,6 +193,8 @@ export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; 
   );
 }
 
+/** How long NEXT BASKET WINS stands (ms). */
+const NEXT_WINS = 3200;
 /** What the court's own screen doesn't say here: who has to take it back, "Leave?", and how it ended. */
 function Hud({ game, hold, asking, ended, against, tells, onAway, onLeave, onStay, onWalk, onNext, onDone }: {
   game: ParkGame;
@@ -177,6 +214,11 @@ function Hud({ game, hold, asking, ended, against, tells, onAway, onLeave, onSta
 }) {
   const [, tick] = useState(0);
   const [seen, setSeen] = useState(false);
+  // After four minutes the next basket wins: said once, as it begins. (A game that comes back already there doesn't say it again.)
+  const late = useRef<{ game: ParkGame; was: boolean; until: number }>({ game, was: game.sudden, until: 0 });
+  if (late.current.game !== game) late.current = { game, was: game.sudden, until: 0 };
+  if (game.sudden && !late.current.was) late.current = { game, was: true, until: Date.now() + NEXT_WINS };
+  const nextWins = !game.over && Date.now() < late.current.until;
   useEffect(() => {
     const id = setInterval(() => tick((v) => v + 1), 120);
     return () => clearInterval(id);
@@ -242,12 +284,24 @@ function Hud({ game, hold, asking, ended, against, tells, onAway, onLeave, onSta
       </div>
     );
   const sim = game.sim;
-  if (game.cleared || game.checking || sim.phase !== "live") return null;
+  // (His own is said at the arc: practice.tsx.)
+  const his = !(game.cleared || game.checking || sim.phase !== "live" || sim.offTeam === 0);
+  if (!his && !nextWins) return null;
   return (
-    <div className="pointer-events-none absolute left-3 top-[66px] z-20 flex flex-col items-start gap-1.5">
-      <span className="rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-bold tracking-wide">
-        {sim.offTeam === 0 ? "TAKE IT BACK PAST THE ARC" : "HE HAS TO TAKE IT BACK"}
-      </span>
-    </div>
+    <>
+      {nextWins && (
+        <div className="pointer-events-none absolute inset-x-0 top-[22%] z-20 flex justify-center">
+          {/* (The court's own pop, held as long as the words stand: by itself it is gone in a second and a half.) */}
+          <span className="nbp-pop rounded-2xl border border-border bg-background/85 px-5 py-2 font-display text-4xl leading-none text-primary" style={{ animationDuration: `${NEXT_WINS}ms` }}>NEXT BASKET WINS</span>
+        </div>
+      )}
+      {his && (
+        <div className="pointer-events-none absolute left-3 top-[66px] z-20 flex flex-col items-start gap-1.5">
+          <span className="rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-bold tracking-wide">
+            HE HAS TO TAKE IT BACK
+          </span>
+        </div>
+      )}
+    </>
   );
 }

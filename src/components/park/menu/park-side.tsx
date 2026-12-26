@@ -57,6 +57,17 @@ export const times = (n: number, word: string) => `${word} ${n === 1 ? "once" : 
 
 const Dot = ({ c }: { c: string }) => <span className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-foreground/50" style={{ background: c }} aria-hidden />;
 
+/** How far he is: the eight teams as dots, easiest first, the ones he has beaten in their color, a ring round the next. Nothing to read. */
+function Eight({ teams, record, now }: { teams: readonly SideTeam[]; record: SideRecord; now: string }) {
+  const beaten = (t: SideTeam) => (record[t.id]?.[0] ?? 0) > 0, n = teams.filter(beaten).length;
+  return (
+    <span role="img" aria-label={`${n} of ${teams.length} beaten`} className="flex gap-1.5 pr-0.5">
+      {teams.map((t) => (
+        <i key={t.id} className={`h-3 w-3 rounded-full ${beaten(t) ? "border border-foreground/50" : "border-2 border-foreground/35"} ${t.name === now ? "outline outline-2 outline-offset-2 outline-foreground" : ""}`} style={beaten(t) ? { background: t.c } : undefined} />
+      ))}
+    </span>
+  );
+}
 function FeatureCard({ name, line, best, short, under = "Your best", tap = "Beat it", start = "Try it", unit, face, onOpen, prize }: Feature) {
   const won = !!prize && best >= prize.at;
   return (
@@ -100,7 +111,7 @@ function FeatureCard({ name, line, best, short, under = "Your best", tap = "Beat
 }
 
 export function ParkSide({ next, who, court, cut, feature, doors, teams, record, onPlay, rules, first }: {
-  next: { why: string; name: string; c?: string | undefined; line: string; button: string; onPlay: () => void };
+  next: { why: string; name: string; c?: string | undefined; line: string; /** How the last game against them ended: the open bill, before the advice. */ bill?: string | null | undefined; button: string; onPlay: () => void };
   /** Him: his card, with his closet. */
   who: ReactNode;
   /** Where the next game is played, when there is a choice. */
@@ -126,12 +137,20 @@ export function ParkSide({ next, who, court, cut, feature, doors, teams, record,
       {/* (Each as tall as it is: opening the list of players beside it must not push Play off the screen.) */}
       <div className={`grid gap-3 landscape:grid-cols-2 ${feature ? "landscape:gap-2" : "landscape:items-start"}`}>
         <section className="flex flex-col rounded-2xl border border-border bg-surface p-3.5" aria-label={cut ? "A game to go on with" : "The next game"}>
-          <p className="text-[13px] leading-none text-muted-foreground">{cut ? "Not finished" : next.why}</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[13px] leading-none text-muted-foreground">{cut ? "Not finished" : next.why}</p>
+            <Eight teams={teams} record={record} now={next.name} />
+          </div>
           <h3 className="mt-1.5 flex items-center gap-2 font-display text-3xl leading-none">
             {!cut && next.c && <Dot c={next.c} />}
             <span className="min-w-0 truncate">{cut ? cut.line : next.name}</span>
           </h3>
-          <p className="mb-3 mt-1.5 text-[14px] leading-snug">{cut ? "It goes on with a check at the top. A new game takes its place." : (first ?? next.line)}</p>
+          <p className="mb-3 mt-1.5 text-[14px] leading-snug">{cut ? "It goes on with a check at the top. A new game takes its place." : (first ?? (
+                  <>
+                    {next.bill && <b className="font-bold">{next.bill} </b>}
+                    {next.line}
+                  </>
+                ))}</p>
           {court && !cut && !there && (
             <div className="mb-2 grid grid-cols-2 gap-1.5" role="group" aria-label="Where you play">
               {court.all.map((c) => (

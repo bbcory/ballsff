@@ -90,8 +90,8 @@ export interface RigCtx {
   rim: THREE.Vector3;
   /** The nearest opponent, for keeping the ball away from him (scene coordinates), or null. */
   threat: THREE.Vector3 | null;
-  /** That man as he is drawn: his hips and his head (arcade moves only). */
-  wall?: readonly [THREE.Vector3, THREE.Vector3] | null;
+  /** That man as he is drawn: his hips, his head and his knees (arcade moves only). */
+  wall?: readonly [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3] | null;
   /** The play is over (a basket, a whistle, somebody else at the line), the last step of play before that, and the step it is now. */
   dead?: boolean;
   /** Arcade rules: he is winding up (which way, on the scene's floor; how far in, of how long, in steps; its name). Never whether he means it. */
@@ -1550,6 +1550,7 @@ export class Rig {
     if (this.rise || this.reached.lengthSq() > 0) this.root.position.add(this.reachOut(cx, dt));
     if (arcadeMoves()) this.root.position.add(this.standOff(e, cx, dt, snap));
     this.root.rotation.y = this.yaw;
+    if (arcadeMoves()) this.leanOut(e, cx, dt, snap);
     this.cos = Math.cos(this.yaw);
     this.sin = Math.sin(this.yaw);
 
@@ -1668,6 +1669,8 @@ export class Rig {
       const t = this.toLocal(cx.threat, _a);
       if (t.length() < 9 && Math.abs(t.x) > 0.7) this.side = t.x > 0 ? -1 : 1;
     }
+    // (One on one, the man who always goes one way has it in that hand, whoever stands where.)
+    if (has && cx.habit?.hand && e.mv <= 0) this.side = cx.habit.hand;
     if (has && e.mv > 0) {
       // A dribble move takes the ball the way he is going.
       const lx = (flip ? -e.mvx : e.mvx) * this.cos - (flip ? -e.mvy : e.mvy) * this.sin;
@@ -2478,7 +2481,7 @@ export class Rig {
     // ── the ball in his hands ─────────────────────────────────────────────
     if (has) {
       if (!this.hadBall || snap) {
-        this.ath?.takeBall(this.toLocal(cx.ball, _a).x > 0 ? -1 : 1);
+        this.ath?.takeBall(cx.habit?.hand ? -cx.habit.hand : this.toLocal(cx.ball, _a).x > 0 ? -1 : 1);
         this.toLocal(cx.ball, this.bl);
         this.dribK = 0;
       }
@@ -2726,7 +2729,7 @@ export class Rig {
     this.bit = null;
     // (The shot is over for him, whatever the game still counts of it.)
     this.lost = !!e.shot;
-    ath.play(id as Move, (infoOf(id as Move).n - 1) / 30, { in: 0.07, out: 0.2, mirror: !this.righty });
+    ath.play(id as Move, (infoOf(id as Move).n - 1) / 30, { in: 0.09, out: 0.2, mirror: !this.righty });
     ath.grounded = this.up > 0;
     return true;
   }
@@ -3031,6 +3034,9 @@ export class Rig {
   get offFloor(): boolean {
     return /^p_bounce1?$/.test((this.ath?.playing as string) ?? "");
   }
+  kneeAt(h: 0 | 1, out: THREE.Vector3): THREE.Vector3 {
+    return this.ath ? this.ath.bones[h ? BI.shinn : BI.shinp]!.getWorldPosition(out) : out.copy(this.root.position).setY(this.root.position.y + this.H * 0.28);
+  }
   /** Does the hand he has out really get to the ball? */
   private touched = false;
   private touches(on: string) {
@@ -3055,6 +3061,23 @@ export class Rig {
   /** Higher than the game has him, for a block. */
   private lifted = false;
   private carried = 0;
+  /** One on one: what he always does, with all of him (habits.ts). Only while he stands or slides, and gone before he does anything. */
+  private readonly leaned = { back: 0, side: 0, hop: 0, on: false };
+  private leanOut(e: Ent, cx: RigCtx, dt: number, snap: boolean) {
+    const [l, b] = [this.leaned, cx.habit];
+    if (!l.on && !(b && (b.back || b.side || b.toBall || b.hop))) return;
+    if (!l.on) (l.on = true), (this.root.rotation.order = "YXZ");
+    const free = !!b && !cx.dead && !e.shot && !e.down && e.jump <= 0 && e.mv <= 0 && e.act === "idle" && (cx.has || cx.onBall) && !this.rimHold;
+    const k = free ? 1 - smooth((Math.hypot(e.vx, e.vy) - 4) / 5) : 0;
+    const out = b?.toBall && cx.onBall ? b.toBall * clamp(this.toLocal(cx.ball, _bp1).x / 0.8, -1, 1) : 0;
+    const ease = snap ? 1 : 1 - Math.exp(-dt * (free ? 7 : 16));
+    l.back += (k * (b?.back ?? 0) - l.back) * ease;
+    l.side += (k * ((b?.side ?? 0) + out) - l.side) * ease;
+    l.hop += (k * (b?.hop ?? 0) - l.hop) * ease;
+    this.root.rotation.x = -l.back;
+    this.root.rotation.z = -l.side;
+    this.root.position.y += l.hop * Math.abs(Math.sin((cx.n ?? 0) * 0.13));
+  }
   private standOff(e: Ent, cx: RigCtx, dt: number, snap: boolean): THREE.Vector3 {
     // (Holding on to it, he hangs where he was: that has it in already.)
     if (snap || this.rimHold) return this.off.set(0, 0, 0);
@@ -3455,10 +3478,13 @@ export class Rig {
     // (Down off the glass with it, or up off the floor with it.)
     if (/^(k_pin|n_dive)/.test(this.ath?.playing ?? "")) return true;
     if ((cx.tell || cx.out) && e.act === "idle" && e.mv <= 0) return true;
+    if (this.shows(e, cx)) return true;
     const b = this.bit;
     if (b?.k === "stop") return b.t < 0.05 || (!!e.lock && b.t < 0.62);
     return b?.k === "show" && b.t < 0.3 && e.mv <= 0;
   }
+  /** One on one: he stands there with it in both hands, up where he is going to shoot it from (habits.ts). */
+  private shows = (e: Ent, cx: RigCtx) => !!cx.habit?.hold && cx.has && !cx.dead && e.act === "idle" && e.mv <= 0 && !e.shot && Math.hypot(e.vx, e.vy) < 2.5;
   /** Which way he faces the rim from here, as `yaw` has it. */
   private rimward(e: Ent, flip: boolean) {
     return Math.PI / 2 - Math.atan2(CT.rimY - e.y, CT.rimX - e.x) + (flip ? Math.PI : 0);
@@ -3496,6 +3522,13 @@ export class Rig {
     }
     if (b?.k === "stop" && b.t < 0.05) ath.play(ready<Move>("t_stop", "nba"), 0.72, { in: 0.06, out: 0.18, mirror: !right });
     else if (b?.k === "show" && b.t < 0.05) ath.play(ready<Move>(b.st === "go" ? "t_pumpgo" : "t_pump", "nba"), 0.4, { in: 0.09, out: 0.12, top: b.st !== "go", mirror: !right });
+    const up = cx.habit?.hold;
+    if (up && b?.k !== "stop" && this.shows(e, cx)) {
+      const id = ready<Move>(up[0], "nba");
+      if (ath.playing !== id) ath.play(id, 1, { hold: true, in: 0.2, out: 0.12, from: up[1], mirror: !right });
+      ath.seek(up[1] + 0.02 * Math.sin((cx.n ?? 0) * 0.09));
+      return true;
+    }
     const now = ath.playing;
     if (!now?.startsWith("t_")) return null;
     if (this.holding(e, cx)) return true;
@@ -3769,10 +3802,19 @@ export class Rig {
       const [x, z] = [at.x - lerp(hips.x, head.x, t), at.z - lerp(hips.z, head.z, t)];
       const d = Math.hypot(x, z);
       const need = 0.09 * this.H + CT.ballR + 0.05 - d;
-      if (need > 0 && at.y > hips.y - 1.8 && at.y < head.y + 1) {
-        const [mx, mz] = [this.root.position.x - at.x, this.root.position.z - at.z];
-        const m = Math.hypot(mx, mz) || 1;
-        want.set(x / Math.max(d, 0.05) + (0.8 * mx) / m, 0, z / Math.max(d, 0.05) + (0.8 * mz) / m).normalize().multiplyScalar(need * 1.15);
+      const [mx, mz] = [this.root.position.x - at.x, this.root.position.z - at.z];
+      const m = Math.hypot(mx, mz) || 1;
+      const off = (need: number, x: number, z: number, d: number) => _bn.set(x / Math.max(d, 0.05) + (0.8 * mx) / m, 0, z / Math.max(d, 0.05) + (0.8 * mz) / m).normalize().multiplyScalar(need * 1.15);
+      if (need > 0 && at.y > hips.y - 0.5 && at.y < head.y + 1) want.copy(off(need, x, z, d));
+      // (Bent down, his thighs are out in front of him and wide apart.)
+      for (const knee of [wall[2], wall[3]]) {
+        const l = _bp1.copy(knee).sub(hips);
+        const u = clamp(_bp3.copy(at).sub(hips).dot(l) / Math.max(0.01, l.lengthSq()), 0.15, 1);
+        const [tx, ty, tz] = [at.x - hips.x - l.x * u, at.y - hips.y - l.y * u, at.z - hips.z - l.z * u];
+        const R = 0.05 * this.H + CT.ballR;
+        const flat = Math.sqrt(Math.max(0, R * R - ty * ty));
+        const away = Math.hypot(tx, tz);
+        if (flat - away > want.length()) want.copy(off(flat - away, tx, tz, away));
       }
     }
     this.kept.lerp(want, 1 - Math.exp(-dt * (want.lengthSq() > this.kept.lengthSq() ? 30 : 12)));
@@ -3891,7 +3933,9 @@ export class Rig {
     ath.sink = s || this.up > 0.05 || e.stun > 0 ? 0 : ball ? 0.016 + mv + 0.012 * (1 - clamp(v / 14, 0, 1)) : guard && !cx.dead ? 0.012 : live && !cx.dead ? 0.022 * clamp(v / 4, 0, 1) * (1 - clamp(v / 15, 0, 1)) + 0.006 : 0.004;
     // (Drawn aside, he walks there.)
     const { vx, vz } = this.aside;
-    ath.move({ dt, vf: (vf + vx * this.sin + vz * this.cos) / H, vl: (vl + vx * this.cos - vz * this.sin) / H, af: this.acf / H, al: this.acr / H, low: low && !cx.dead, ball, hoops: true, ...(arcadeMoves() ? this.standing(e, cx, guard, v) : { stand: stanceOf(e.pl.id, !!cx.dead, cx.stop ?? 0) }), ...(arcadeMoves() ? { gait: this.walks || this.running(e, cx, v, dt) } : {}), ...(ball && arcadeMoves() ? { handle: this.handleNow(cx.habit?.handle ?? (cx.show ? showOf : handleOf)(e.pl.id, cx.n ?? 0)) } : {}), snap, clock, seed: (this.hsh % 97) / 97, turn: this.toTurn, rate: 11, ...(ball ? { safe: this.side > 0 ? -1 : 1 } : {}) });
+    // (One on one: hands on his hips, he walks along with his man like that. In a hurry he runs like everybody.)
+    const upright = !!cx.habit?.tall && cx.onBall && !cx.dead && e.stun <= 0;
+    ath.move({ dt, vf: (vf + vx * this.sin + vz * this.cos) / H, vl: (vl + vx * this.cos - vz * this.sin) / H, af: this.acf / H, al: this.acr / H, low: low && !cx.dead && !upright, ball, hoops: true, ...(arcadeMoves() ? { ...this.standing(e, cx, guard, v), ...(upright ? { stand: ready<Move>(cx.habit!.guard!, "nba") } : {}) } : { stand: stanceOf(e.pl.id, !!cx.dead, cx.stop ?? 0) }), ...(arcadeMoves() ? { gait: this.walks || this.running(e, cx, v, dt) } : {}), ...(ball && arcadeMoves() ? { handle: this.handleNow(cx.habit?.handle ?? (cx.show ? showOf : handleOf)(e.pl.id, cx.n ?? 0)) } : {}), snap, clock, seed: (this.hsh % 97) / 97, turn: this.toTurn, rate: 11, ...(ball ? { safe: this.side > 0 ? -1 : 1 } : {}) });
     // (Going behind his back, or into a windmill, an arm really does go that fast: only the way in and out is eased.)
     this.inFinish = whole && s && this.now && !this.rimHold ? this.inFinish + dt : 0;
     ath.soft = !(arcadeMoves() ? this.trick?.clip : OVER.has(this.trick?.clip ?? "")) && this.inFinish < 0.1;

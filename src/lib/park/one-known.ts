@@ -19,7 +19,7 @@ export const HABIT_SAYS: Readonly<Record<Habit, string>> = {
   shoots: "never drives",
   rim: "always goes to the rim",
   pulls: "always stops short and shoots",
-  fakes: "always fakes before he shoots",
+  fakes: "always fakes first",
   quick: "always shoots right away",
   waits: "always waits for the clock",
 };
