@@ -255,7 +255,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         onLeave={onQuit}
       />
     ) : stage === "ready" && w && game.coach ? (
-      <Card title={w.title} note={w.note} us={ask.us.ab} them={ask.them.ab} score={[us, them]} line={stretchN.current ? stats : planLine(ask, game.coach.minutes())} go={stretchN.current ? "Keep playing" : "Take the floor"} onGo={go} alt="Sim to my next shift" onAlt={simShift} onLeave={onQuit} />
+      <Card title={w.title} note={stretchN.current || !own ? w.note : `${w.note} The meter at the top right is your takeover, ${own.name}. It fills as you play well: tap it when it is full.`} us={ask.us.ab} them={ask.them.ab} score={[us, them]} line={stretchN.current ? stats : planLine(ask, game.coach.minutes())} go={stretchN.current ? "Keep playing" : "Take the floor"} onGo={go} alt="Sim my shift" onAlt={simShift} onLeave={onQuit} />
     ) : stage === "ready" && w ? (
       <Card
         title={w.title}
@@ -274,7 +274,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         onLeave={onQuit}
       />
     ) : stage === "final" && result ? (
-      <Final result={result} us={ask.us.ab} them={ask.them.ab} level={LEVEL_MINUTES[ask.level]} goals={ask.goals?.map((g) => g.t) ?? []} notes={game.grader.notes} sat={game.sat} onDone={() => onDone(result)} />
+      <Final result={result} us={ask.us.ab} them={ask.them.ab} level={LEVEL_MINUTES[ask.level]} goals={ask.goals?.map((g) => g.t) ?? []} notes={game.grader.notes} sat={game.satPlain ? null : game.sat} onDone={() => onDone(result)} />
     ) : null;
   const hud = stage === "play" && shown && (
     <>
@@ -343,7 +343,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
 
 const surname = (n: string) => n.split(" ").slice(1).join(" ") || n;
 /** What the coach has in mind for the night, for the first card. */
-const planLine = (ask: GameScreenProps["ask"], plan: number) => `${ask.role.starter ? "Starting" : "Off the bench"}. The plan is about ${Math.round(plan)} minutes.`;
+const planLine = (ask: GameScreenProps["ask"], plan: number) => `${ask.role.starter ? "Starting" : "Off the bench"}. The plan is about ${ask.role.mins ?? Math.round(plan)} minutes.`;
 
 function Card({ title, note, us, them, score, line, go, onGo, alt, onAlt, onLeave }: { title: string; note: string; us: string; them: string; score: [number, number]; line: string; go: string; onGo: () => void; alt: string; onAlt: () => void; onLeave: () => void }) {
   const pause = usePause(onLeave);
@@ -465,7 +465,7 @@ function Final({ result, us, them, level, goals, notes, sat, onDone }: { result:
         {/* (Always on the screen, however much there is to read above it.) */}
         <div className="sticky -bottom-4 -mx-4 -mb-4 mt-1 bg-background px-4 pb-4 pt-3">
           <button type="button" onClick={onDone} className="h-11 w-full bg-primary text-sm font-semibold text-primary-foreground">
-            Continue
+            See what it earned you
           </button>
         </div>
       </div>
