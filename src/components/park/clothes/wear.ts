@@ -92,6 +92,8 @@ const ONE_OF = {
   bag: ["none", "yes"],
   gloves: ["none", "both"],
 } as const;
+/** Drawings that were drawn anew under another name: an outfit kept or sent with the old one has the new one on. */
+const REDRAWN = new Map<unknown, string>([["fireball", "fuse"], ["gator", "bones"]]);
 const PRINTED: Record<string, readonly { v: string }[]> = { topX: [...TILES, ...SHADES], lowX: [...TILES, ...LEGS], front: PRINTS, back: PRINTS, hatX: TILES, hatF: PRINTS, shoeX: [...TILES, ...SHOE_LOOKS], numX: NUMBERS };
 const COLORS = ["topA", "topB", "lowA", "lowB", "hatA", "hatB", "shoe", "shoeB", "sole"] as const;
 /** An outfit as text, to save it or send it to the other phones of a game. */
@@ -114,6 +116,7 @@ export function readOutfit(text: string | undefined): Outfit | undefined {
   for (const k of [...COLORS, "top", "low", "hat", "topP"]) out[k] = o[k];
   for (const k of ["chain", "wrist", "shoes", "band", "glasses", "socks", "sleeve", "bag", "gloves"] as const) if (known(k)) out[k] = o[k];
   for (const k of ["wristC", "bandC", "glassC", "sockC", "sleeveC", "bagC", "gloveC", "printC", "shoeC2"]) if (hex(o[k])) out[k] = o[k];
+  for (const k of ["front", "back", "hatF"]) o[k] = REDRAWN.get(o[k]) ?? o[k];
   for (const [k, l] of Object.entries(PRINTED)) if (o[k] === "none" || l.some((x) => x.v === o[k])) out[k] = o[k];
   if (typeof o["number"] === "boolean") out["number"] = o["number"];
   return out as unknown as Outfit;
