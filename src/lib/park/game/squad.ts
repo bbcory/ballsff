@@ -106,6 +106,9 @@ export async function parkSquadFor(slot: number | null, as: ParkAs = "grown"): P
   return parkSquad(save ? parkYou(save.player, as) : null);
 }
 
+/** The Old Gym's other five: how far their ratings are moved (`lift`), and how much that differs from game to game (`vary` a step, five steps). */
+export const GYM = { lift: 5, vary: 1 } as const;
+
 /**
  * The Old Gym: pickup, five on five. He is put on a team: himself, two men he knows (one from each of the first two park
  * teams he has beaten; before he has beaten anybody, from the first two teams), and two of the gym's own. The other five
@@ -125,5 +128,9 @@ export function gymSides(you: PPlayer | null | undefined, beaten: readonly strin
     if (!them.some((q) => q.id === p.id)) them.push(p);
   }
   const bySize = (a: PPlayer, b: PPlayer) => a.ht - b.ht;
-  return { squad: [me, ...mates].sort(bySize), them: them.sort(bySize) };
+  // How good the other five are today: every rating of all five moved by the same amount, a different amount by the seed, so
+  // one day's five are a handful and the next day's are not. Fixed before the game, never changed by the score.
+  const by = GYM.lift + ((((seed % 5) + 5) % 5) - 2) * GYM.vary;
+  const lifted = (q: PPlayer): PPlayer => ({ ...q, a: Object.fromEntries(Object.entries(q.a).map(([a, v]) => [a, Math.max(30, Math.min(99, v + by))])) as NAttrs });
+  return { squad: [me, ...mates].sort(bySize), them: them.map(lifted).sort(bySize) };
 }
