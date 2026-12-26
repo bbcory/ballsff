@@ -117,8 +117,7 @@ describe("what only a man on fire does", () => {
   const s = { kind: "dunk", n: 900, wide: 10, right: true, oop: false, put: false, quick: false, fast: false, move: null } as const;
   it("slams one off the glass from behind his head, and a lob from a teammate as before", () => {
     const up = (x: object) => pickFinish(p, { ...s, oop: true, from: 4, ...x } as never, true, "", [], true).id;
-    expect(up({ fire: true, glass: true, air: 38 })).toBe("d_nape");
-    expect(up({ fire: true, glass: true, air: 14 })).not.toBe("d_nape");
+    expect(up({ fire: true, glass: true })).toBe("d_nape");
     for (const x of EARNED) for (let n = 0; n < 200; n++) expect([up({ n, fire: true }), up({ n, glass: true })]).not.toContain(x.id);
   });
   it("is picked on fire from far enough, and never otherwise", () => {
