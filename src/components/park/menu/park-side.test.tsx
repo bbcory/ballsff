@@ -32,7 +32,7 @@ describe("Park's page", () => {
     expect(html).not.toContain("The Cage");
   });
   it("has a game with a score to beat right after Play, and says the score instead of explaining it", () => {
-    const one = { name: "One on one", line: "Catch it over him.", short: "Four balls.", best: 0, onOpen: no };
+    const one = { name: "One on one", line: "Catch it over him.", short: "Four balls.", unit: "points", best: 0, onOpen: no };
     const at = order(page(FOOTBALL_TEAMS, { feature: one }), ">Play<", "One on one", "Try it", "him</i>");
     expect(at.every((v) => v >= 0)).toBe(true);
     expect(at).toEqual([...at].sort((a, b) => a - b));
