@@ -7,6 +7,13 @@ describe("ONE ON ONE: what is read of a ball", () => {
     expect(factsOf({ end: null })).toBeNull();
     expect(factsOf({ end: null, ran: { td: true } })).toBeNull();
   });
+  it("waits for the run after a catch, and not after a ball that got away", () => {
+    expect(factsOf({ end: { kind: "caught", over: true }, ran: null, ready: false })).toBeNull();
+    expect(factsOf({ end: { kind: "knocked" }, ran: null, ready: false })).toEqual({ kind: "knocked", over: false, perfect: false, td: false });
+    expect(factsOf({ end: { kind: "caught", over: true }, ran: { td: true }, ready: false })).toEqual({ kind: "caught", over: true, perfect: false, td: true });
+    // (No run in this feel: the catch is over when the next ball may come.)
+    expect(factsOf({ end: { kind: "caught" }, ran: null, ready: true })).toEqual({ kind: "caught", over: false, perfect: false, td: false });
+  });
   it("is a plain catch from rules that say no more yet", () => {
     const f = factsOf({ end: { kind: "caught", bobbled: false } })!;
     expect(f).toEqual({ kind: "caught", over: false, perfect: false, td: false });
