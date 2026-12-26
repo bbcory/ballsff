@@ -16,9 +16,9 @@ describe("the catch is his own, and he runs on with it (B and C)", () => {
       // (Most of these are over a corner who lies on his back.)
       expect(share(straight!, td), f).toBeLessThan(0.27);
       expect(share(cut!, td), f).toBeGreaterThan(0.28);
-      // (Counted over all levels: 50 in B, 69 in C.)
-      expect(share(cut!, td), f).toBeLessThan(f === "B" ? 0.65 : 0.8);
-      expect(share(all!, td), f).toBeGreaterThan(share(cut!, td) + 0.1);
+      // (Counted over all levels: 55 in B, 76 in C.)
+      expect(share(cut!, td), f).toBeLessThan(f === "B" ? 0.7 : 0.88);
+      expect(share(all!, td), f).toBeGreaterThan(share(cut!, td) + 0.05);
       // (Brought down or over the line both stand still, that is how it is drawn; and nobody is ever put somewhere else.)
       expect(Math.max(...all!.map((d) => d.still)), f).toBeLessThan(0.01);
       expect(Math.max(...all!.map((d) => d.jump)), f).toBeLessThan(0.4);
@@ -110,5 +110,11 @@ describe("the catch is his own, and he runs on with it (B and C)", () => {
       expect(far[far.length >> 1], f).toBeGreaterThan(18);
       expect(far[far.length >> 1], f).toBeLessThan(28);
     }
+  });
+  it("the later in his lunge a man dares to cut, the longer the corner is lost", () => {
+    const { dares } = RUNS.cut, { tells } = RUNS.lunge;
+    for (const f of ["B", "C"] as const) expect(dares[f][0] + dares[f][1]).toBeGreaterThan(dares[f][0] + dares[f][1] * 0.5 + 0.2);
+    // (And there is time for an eye and a hand in each of them.)
+    for (const t of tells) expect(t).toBeGreaterThanOrEqual(0.3);
   });
 });

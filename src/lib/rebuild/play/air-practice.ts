@@ -69,11 +69,12 @@ export interface AirRun {
  * Then he LUNGES: as soon as he is within `at` yards, `times` as fast for `lasts` seconds, `most` times in a run, not again for `rests`. For the first `tells` seconds of it he can't
  * grab: that is the moment to answer it, and each time it is shorter, but never shorter than an eye and a
  * hand on a phone need (0.3): the last one is hard, not a trick.
- * A hard CUT (`turn` radians or more) in that moment, or with him within `near` yards and running, loses him: he is off his balance, going on the wrong way, for `loses` seconds (the
- * first time in a run, the second, the third), and then starts from standing. Right after the landing it counts as well (`less` seconds: he hasn't got going yet, so it is worth as
+ * A hard CUT (`turn` radians or more) in that moment loses him: he is off his balance, going on the wrong way, and then starts from standing. For how long is the skill in it (`dares`:
+ * seconds as the lunge begins, and so many more as his hand is there): early is safe and brings little, late wins the run. Without a lunge, with him within `near` yards and running, it
+ * is `loses` seconds. Right after the landing it counts as well (`less` seconds: he hasn't got going yet, so it is worth as
  * much), and costs nothing. Farther off a cut does nothing; not again for `rests`, but always in answer to a lunge. Brought down this near to the line (`falls`) he falls over it.
  */
-export const RUNS = { grab: 1.2, rush: 1.05, grace: 0.4, lunge: { at: 3.8, times: 1.8, lasts: 0.6, tells: [0.46, 0.34, 0.3], most: 3, rests: 0.6 }, late: 0.5, falls: 1, most: 6.5, cut: { turn: Math.PI / 3, within: 0.2, near: 2, loses: [0.45, 0.4, 0.35], less: 0.36, rests: 1.5 }, stands: { tackled: 1.4, touchdown: 1.45, out: 0.45, down: 0.2, free: 0.2 } } as const;
+export const RUNS = { grab: 1.2, rush: 1.05, grace: 0.4, lunge: { at: 3.8, times: 1.8, lasts: 0.6, tells: [0.46, 0.34, 0.3], most: 3, rests: 0.6 }, late: 0.5, falls: 1, most: 6.5, cut: { turn: Math.PI / 3, within: 0.2, near: 2, loses: 0.45, dares: { B: [0.1, 0.65], C: [0.05, 0.65] }, less: { B: 0.36, C: 0.32 }, rests: 1.5 }, stands: { tackled: 1.4, touchdown: 1.45, out: 0.45, down: 0.2, free: 0.2 } } as const;
 
 /** Seconds a corner who has lost the ball stumbles back and out of the way. */
 const BEATEN = 0.9;
@@ -199,7 +200,7 @@ export class AirPractice extends PlaySim {
   private throwAt0: number;
   /** Before the snap: the ball comes so many seconds sooner (ONE ON ONE at the Lot, where he would else be at the end zone with it). */
   sooner(by: number) {
-    if (this.phase === "pre") this.throwAt0 = Math.max(0.3, this.throwAt0 - by);
+    if (this.phase === "pre") this.throwAt0 = Math.max(0.12, this.throwAt0 - by);
   }
   /** A Park field begins at its near goal line: no farther back than that. */
   private back = ((f) => (f ? f.from + 2 - this.o.los : -30))(parkField());
@@ -468,17 +469,19 @@ export class AirPractice extends PlaySim {
     const since = this.t - c.at, far = d ? Math.hypot(d.x - m.x, d.y - m.y) : 99, up = !!d && d.down <= 0 && !d.leap && !m.leap && this.chases;
     if (this.both === null && d && !m.leap && !d.leap && d.down <= 0) this.both = this.t;
     // The cut: from the thumb on, not once his body has turned.
-    const q = RUNS.cut, old = this.past.find((p) => p.t >= this.t - q.within) ?? this.past[0], [tx, ty] = m.stick, v = Math.hypot(tx, ty), was = old ? Math.hypot(old.vx, old.vy) : 0, l = this.lost, first = this.both === null || this.t - this.both < RUNS.grace;
+    const q = RUNS.cut, f = this.feel === "C" ? "C" : "B", old = this.past.find((p) => p.t >= this.t - q.within) ?? this.past[0], [tx, ty] = m.stick, v = Math.hypot(tx, ty), was = old ? Math.hypot(old.vx, old.vy) : 0, l = this.lost, first = this.both === null || this.t - this.both < RUNS.grace;
     if (d && up && !first && this.lunged < RUNS.lunge.most && this.t >= Math.max(l.until, (this.leans ?? -9) + RUNS.lunge.rests) && far <= RUNS.lunge.at) (this.leans = this.t + RUNS.lunge.lasts), this.lunged++, w.events.push(`lunge:${d.id}`);
-    const lunges = this.leans !== null && this.t < this.leans, winds = lunges && this.t < this.leans! - RUNS.lunge.lasts + RUNS.lunge.tells[Math.min(this.lunged, RUNS.lunge.tells.length) - 1]!;
+    const lunges = this.leans !== null && this.t < this.leans, into = lunges ? this.t - this.leans! + RUNS.lunge.lasts : 0, tells = RUNS.lunge.tells[Math.max(1, Math.min(this.lunged, RUNS.lunge.tells.length)) - 1]!, winds = lunges && into < tells;
+    // How late in it he dares: 0 as it begins, 1 as the hand is there.
+    const dared = Math.min(1, into / tells);
     if (d) d.rush = lunges ? RUNS.lunge.times : RUNS.rush;
     // (Off his balance no longer: from standing.)
     if (d && l.n && !l.stood && this.t >= l.until) (l.stood = true), ([d.vx, d.vy] = [0, 0]);
     const turns = !!old && v > 0.5 && was > 0.5 * m.top && (tx * old.vx + ty * old.vy) / (v * was) <= Math.cos(q.turn);
-    if (d && up && turns && !l.turned && (far < q.near || winds) && (first || winds || (far >= RUNS.grab && Math.hypot(d.vx, d.vy) > 0.5 * d.top)) && (first || winds || (!lunges && this.t > l.until + q.rests - q.loses[0]!))) {
+    if (d && up && turns && !l.turned && (far < q.near || winds) && (first || winds || (far >= RUNS.grab && Math.hypot(d.vx, d.vy) > 0.5 * d.top)) && (first || winds || (!lunges && this.t > l.until + q.rests - q.loses))) {
       // (Hardly going yet: he starts the way the man was going.)
       const [gx, gy] = Math.hypot(d.vx, d.vy) > 1 ? [d.vx, d.vy] : [old!.vx, old!.vy], n = Math.hypot(gx, gy) || 1;
-      this.lost = { until: this.t + (first ? q.less : q.loses[Math.min(l.n, q.loses.length - 1)]!), n: l.n + 1, way: [gx / n, gy / n], turned: true, stood: false };
+      this.lost = { until: this.t + (first ? q.less[f] : winds ? q.dares[f][0] + q.dares[f][1] * dared : q.loses), n: l.n + 1, way: [gx / n, gy / n], turned: true, stood: false };
       if (lunges) this.leans = this.t;
       w.events.push(`cut:${m.id}:${d.id}`);
       return;
@@ -629,6 +632,6 @@ export function oneOnOne(o: { off: PlayOptions["off"]; def: PlayOptions["def"]; 
   const s = new AirPractice({ ...o, los: ONE.los }, "covered", kind, side, level, { left: 0, right: FIELD_W, far: ONE.far });
   s.feel = feel;
   // (A short one is far enough out as it is.)
-  if (kind !== "short") s.sooner(ONE.sooner[feel]);
+  if (kind !== "short") s.sooner(ONE.sooner[feel] + (kind === "deep" || kind === "shoulder" ? 0.35 : 0));
   return s;
 }

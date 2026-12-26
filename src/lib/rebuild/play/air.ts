@@ -564,15 +564,15 @@ export function legs(w: Air, m: Man, dt: number) {
   // (Said at the contact, and kept.)
   const said = m.contact && m.contact.press === l.at && w.t >= m.contact.t ? m.contact.after : null;
   const how = said === "stumble" ? "stumble" : said === "feet" ? "clean" : l.kind === "dive" || m.bumped?.hard === 2 ? "fall" : m.bumped?.hard === 1 ? "stumble" : "clean";
-  const mossed = m.mossed === l.at, clean = m.clean === l.at && m.bumped?.hard !== 2;
+  const mossed = m.mossed === l.at, clean = m.clean === l.at;
   m.leap = m.lift = null;
   m.up = 0;
   // He slides on a little.
   if (l.kind === "dive") [m.vx, m.vy] = [m.vx * 0.5, m.vy * 0.5];
   if (mossed) [m.down, m.ground, m.vx, m.vy, m.mossed] = [MOSSED, { at: w.t, from: w.t + MOSSED - LEAP.rises, up: w.t + MOSSED, why: "knock" }, m.vx * 0.4, m.vy * 0.4, null];
-  else if (how === "fall") [m.down, m.ground] = [9, { at: w.t, from: 0, up: null, why: l.kind === "dive" ? "dive" : "knock" }];
+  else if (how === "fall" && !clean) [m.down, m.ground] = [9, { at: w.t, from: 0, up: null, why: l.kind === "dive" ? "dive" : "knock" }];
   else m.slow = how === "stumble" && !clean ? 0.4 : 0.05;
-  w.events.push(`land:${m.id}:${mossed ? "fall" : clean && how === "stumble" ? "clean" : how}`);
+  w.events.push(`land:${m.id}:${mossed ? "fall" : clean ? "clean" : how}`);
 }
 
 const touched = new WeakMap<Man, Map<string, number>>();

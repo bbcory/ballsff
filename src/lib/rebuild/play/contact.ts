@@ -19,8 +19,8 @@
  * farther at `t`. At most BRING yards in all and PULLS yards a second, spread over the time that is left; it works for both men of a pair. Never more, never after `t`.
  */
 
-import { GRABS, TIMED } from "./feel";
-import { BODY, lifted, offBy, reach, snapOf, stepAir, type Air, type Man } from "./air";
+import { GRABS } from "./feel";
+import { BODY, lifted, reach, snapOf, stepAir, type Air, type Man } from "./air";
 
 /** Seconds before the ball is at a man on his feet when it is settled; and how far the drawing may have him moved, yards. */
 export const AHEAD = 0.35;
@@ -184,7 +184,7 @@ export function settle(w: Air, given?: Plan | null) {
       w.hold = { a: m.id, b: o.x.id, from: plan.t - 0.1, until: plan.t + 0.1 };
     }
   }
-  // B and C: taken over a man who was up for this ball himself, his hands at it as it was taken. Well timed, that one comes down on his back. (Known before the touch: the fall
+  // B and C: taken over a man who was up for this ball himself, his hands at it as it was taken. That one comes down on his back, and he lands clean whatever happened up there. (Known before the touch: the fall
   // begins in the air.)
   if (w.feel && w.feel !== "A") {
     const win = plan?.what === "snap" ? w.men.find((x) => x.id === plan!.who) : null;
@@ -195,8 +195,7 @@ export function settle(w: Air, given?: Plan | null) {
       const q = at(first, m.id, plan!.t);
       if (!q || Math.abs(q.t - plan!.t) > 0.02 || q.body.up < OVER_HIM.up || q.gap > OVER_HIM.near * m.tall) continue;
       w.over = m.id;
-      const off = offBy(win, plan!.t);
-      if (win.leap?.kind === "jump" && off !== null && Math.abs(off) <= TIMED.good) (m.mossed = m.leap.at), (win.clean = win.leap.at);
+      if (win.leap?.kind === "jump") (m.mossed = m.leap.at), (win.clean = win.leap.at);
     }
   }
   // Then: how all of it looks when it is carried out, to the landing. That is what the pictures are told.
@@ -235,7 +234,7 @@ export function settle(w: Air, given?: Plan | null) {
       foe = { id: o.q.id, far: Math.hypot(ahead, right) * m.tall, ahead, right, side: word(ahead, right), hands: !!nq && nq.gap <= snapOf(o.q) && Math.abs(nq.t - x.t) < 0.12, up: o.b.body.up > 0.05, feet: o.b.body.up, press: o.q.leap?.at ?? null, ends: parts[w.men.indexOf(o.q)]?.ends ?? null };
     }
     const by = ends === "robbed" ? taker!.id : ends === "bobbled" ? (mine ? (plan!.other ?? foe?.id ?? null) : plan!.who) : null;
-    const land = how.get(m.id), after: Contact["after"] = !m.leap ? "run" : m.mossed === m.leap.at ? "down" : m.clean === m.leap.at && land !== "fall" ? "feet" : land === "fall" || m.leap.kind === "dive" ? "down" : land === "stumble" ? "stumble" : "feet";
+    const land = how.get(m.id), after: Contact["after"] = !m.leap ? "run" : m.mossed === m.leap.at ? "down" : m.clean === m.leap.at ? "feet" : land === "fall" || m.leap.kind === "dive" ? "down" : land === "stumble" ? "stumble" : "feet";
     const now = describe(w, m, x, ends, gap, !!plan?.clean && mine, foe, by, after);
     // (The same as it was: the same number, so that the picture keeps its move.)
     m.contact = old && old.ends === now.ends && old.press === now.press && old.hands === now.hands && old.height === now.height && old.side === now.side && old.after === now.after && Math.abs(old.t - now.t) < 0.03 ? { ...now, n: old.n } : now;
