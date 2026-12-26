@@ -58,7 +58,7 @@ export const BODY = {
   /** Laid out: his shoulders this high over his feet's height, this far ahead of them, and how far the arms go. */
   lay: { shoulder: 0.2, ahead: 0.36, arm: 0.44 },
   /** What he takes on the run without a press: between these heights, this near; in front of him and to his sides as far as an arm goes. Up to `over` he puts his arms up for it, `up` around him. */
-  chest: { lo: 0.32, hi: 0.86, near: 0.24, arm: 0.4, over: 1.14, up: 0.3 },
+  chest: { lo: 0.32, hi: 0.86, near: 0.24, arm: 0.4, over: 1.14, up: 0.2 },
   /** How far past his fingertips the ball still snaps in, in shares of his height: poor hands, the best. */
   snap: [0.07, 0.17] as const,
   /** Two men are never nearer than this. */

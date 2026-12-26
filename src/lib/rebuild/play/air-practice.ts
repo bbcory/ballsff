@@ -21,16 +21,18 @@ export type Throw = "deep" | "fade" | "shoulder" | "short" | "low" | "chest" | "
 export const THROWS: Record<Throw, { air: number; lead: number; high: number; out: number; name: string; past?: number; turn?: number }> = {
   deep: { air: 2.5, lead: 1, high: 1.35, out: 0, name: "Deep" },
   fade: { air: 2.2, lead: 0.92, high: 1.5, out: 1.6, name: "Fade" },
-  shoulder: { air: 2.65, lead: 1.05, high: 1.05, out: 0.4, name: "Over the shoulder" },
+  shoulder: { air: 2.65, lead: 1.03, high: 0.8, out: 0.4, name: "Over the shoulder" },
   short: { air: 1.55, lead: 0.5, high: 1.3, out: 0, name: "Short" },
   low: { air: 1.3, lead: 1.12, high: 0.22, out: 0.6, name: "Low" },
   chest: { air: 1.05, lead: 0.96, high: 0.68, out: 0, name: "On his numbers" },
-  over: { air: 2.3, lead: 1, high: 0.42, out: 0, name: "Overthrown", past: 3.8 },
-  wide: { air: 2, lead: 1, high: 0.42, out: 0, name: "Far to the side", past: 3.8, turn: 0.45 },
+  over: { air: 2.3, lead: 1, high: 0.42, out: 0, name: "Overthrown", past: 4.1 },
+  wide: { air: 2, lead: 1, high: 0.42, out: 0, name: "Far to the side", past: 4.1, turn: 0.45 },
 };
 export const ORDER: readonly Throw[] = ["chest", "deep", "over", "fade", "short", "wide", "shoulder", "low", "deep", "over", "fade", "wide"];
 /** With a man on him the passer only throws what can be fought for. */
 export const FOUGHT: readonly Throw[] = ["short", "deep", "fade", "over", "short", "shoulder", "deep", "wide", "fade"];
+/** CATCH.md, slice A: over the shoulder on the run, a high one in a jump, a full stretch dive to the side, one over a corner who jumps too. Again and again. */
+export const FOUR: readonly [Throw, AirMode][] = [["shoulder", "alone"], ["fade", "alone"], ["wide", "alone"], ["fade", "covered"]];
 export const orderOf = (m: AirMode) => (m === "alone" ? ORDER : FOUGHT);
 /** The ground he has, in the down's own yards. */
 export interface Room {
@@ -105,7 +107,7 @@ export class AirPractice extends PlaySim {
     Object.assign(cb, { x: x - side * 0.6, y: 5.5, sx: x, sy: 5.5, man: wr.id });
     // (The second passer, at the far end, and the second corner: whoever is in this lineup.)
     const spare = (side: "o" | "d", first: string) => this.ents.find((e) => e.side === side && e.role === first) ?? this.ents.find((e) => e.side === side && ![qb, wr, cb].includes(e))!;
-    const two = spare("o", "RB"), cb2 = spare("d", "CB2"), mine = mode === "corner", cb3 = this.ents.find((e) => e.side === "d" && e !== cb && e !== cb2)!;
+    const two = spare("o", "RB"), cb2 = spare("d", "CB2"), mine = mode === "corner", rest = this.ents.filter((e) => e.side === "d" && e !== cb && e !== cb2), cb3 = rest.find((e) => /^(CB|NB|DB|FS|SS|S\d?$)/.test(e.role)) ?? rest.find((e) => e.role.startsWith("LB")) ?? rest[0]!;
     if (!mine) Object.assign(two, { x: mid, y: this.room.far - 2, sx: mid, sy: this.room.far - 2, dir: Math.PI, pose: "set" });
     Object.assign(cb2, { x: x - side * 3, y: 30, sx: x - side * 3, sy: 30, pose: "set" });
     Object.assign(cb3, { x: x - side * 5, y: 58, sx: x - side * 5, sy: 58, pose: "set" });
@@ -286,7 +288,8 @@ export class AirPractice extends PlaySim {
     const to = {
       x: Math.max(this.room.left + 2.2, Math.min(this.room.right - 2.2, k.past ? m.x + Math.sin(way) * far : m.x + vx * k.air * k.lead + out * k.out)),
       y: Math.max(w.near + 1.5, Math.min(this.room.far - 1.5, k.past ? m.y + Math.cos(way) * far : m.y + vy * k.air * k.lead)),
-      z: m.tall * k.high,
+      // (With a corner on him one over the shoulder is put up where only a jump gets it.)
+      z: m.tall * (this.cb && this.kind === "shoulder" ? 1.05 : k.high),
     };
     this.gone = this.t;
     throwBall(w, { x: this.qb.x + 0.3, y: this.qb.y + 0.4 * this.way, z: TALL * 0.95 }, to, k.air);

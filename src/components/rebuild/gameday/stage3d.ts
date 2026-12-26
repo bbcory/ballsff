@@ -4714,7 +4714,7 @@ export class Stage {
     } else if (sim.free?.ball && !b.held && sim.phase !== "pre") {
       // Free football: the ball is where it is, at the height it is.
       // (Half as big again while it is up, so that the eye keeps it.)
-      size = 1.5;
+      size = sim.free.dead ? 1 : 1.5;
       const f = sim.free.ball, flat = Math.hypot(f.vx, f.vy);
       this.loose = this.hop = null;
       this.fum = this.meet = null;

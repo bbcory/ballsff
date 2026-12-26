@@ -18,7 +18,7 @@
  * farther at `t`. At most BRING yards in all, spread over the time that is left. Never more, never after `t`.
  */
 
-import { reach, snapOf, stepAir, type Air, type Man } from "./air";
+import { BODY, reach, snapOf, stepAir, type Air, type Man } from "./air";
 
 /** Seconds before the ball is at a man on his feet when it is settled; and how far the drawing may have him moved, yards. */
 export const AHEAD = 0.35;
@@ -89,6 +89,7 @@ export interface Plan {
 }
 /** A free ball this near his hands is his: the rules bring him the rest of the way, no faster than this (yards a second). */
 const PULLS = 4;
+const STEP = 0.25;
 const LOOK = 1.3;
 interface Trace {
   t: number;
@@ -161,8 +162,9 @@ function pulled(w: Air, trace: Map<string, Trace[]>): Plan | null {
     // (Not the computer's man, and not a ball that is off somebody's hands already: that one he has to get by himself.)
     if (m.plain || w.ball!.loose || (m.bumped && m.bumped.hard > 0 && w.t - m.bumped.at < 0.3)) continue;
     for (const x of trace.get(m.id)!) {
-      if (x.gap > BRING + 0.2) continue;
-      const time = x.t - w.t, dx = x.ball.x - x.body.x, dy = x.ball.y - x.body.y, flat = Math.hypot(dx, dy) || 1, most = Math.min(BRING, time * PULLS, flat);
+      // (On his feet a small one, and not to a ball over his head: that one is what JUMP is for.)
+      if (x.gap > BRING + 0.2 || (!m.leap && x.ball.z > BODY.chest.hi * m.tall)) continue;
+      const time = x.t - w.t, dx = x.ball.x - x.body.x, dy = x.ball.y - x.body.y, flat = Math.hypot(dx, dy) || 1, most = Math.min(m.leap ? BRING : STEP, time * PULLS, flat);
       const at = (far: number) => reach({ ...m, spent: 0, dir: x.body.dir }, x.ball, x.t, x.body.up, x.body.x + (dx / flat) * far, x.body.y + (dy / flat) * far);
       let far = 0.1;
       while (far < most && (at(far) ?? 9) > 0) far += 0.1;

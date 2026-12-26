@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { haptic } from "@/lib/haptics";
 import { freshSeed, makeRng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
-import { AirPractice, orderOf, practiceLos, THROWS, type AirEnd, type AirMode, type Room } from "@/lib/rebuild/play/air-practice";
+import { AirPractice, orderOf, practiceLos, THROWS, type AirEnd, type AirMode, type Room, type Throw } from "@/lib/rebuild/play/air-practice";
 import { ALL_PLAYS } from "@/lib/rebuild/play/design";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { FootHearing } from "./audio/play";
@@ -111,7 +111,7 @@ export interface AirFlow {
   best?: number;
   onBest?: (n: number) => void;
 }
-export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flow, room }: { off: Lineup; def: Lineup; kit: Kit; onClose: () => void; start?: AirMode; flow?: AirFlow | undefined; /** The ground he has: its two sides and its far end (yards). The big field when not given. */ room?: Room | undefined }) {
+export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flow, room, balls }: { off: Lineup; def: Lineup; kit: Kit; onClose: () => void; start?: AirMode; flow?: AirFlow | undefined; /** The ground he has: its two sides and its far end (yards). The big field when not given. */ room?: Room | undefined; /** These balls, over and over, and no others. */ balls?: readonly [Throw, AirMode][] | undefined }) {
   const [row, setRow] = useState(0);
   const [best, setBest] = useState(flow?.best ?? 0);
   const run = useRef({ row: 0, best: flow?.best ?? 0 });
@@ -121,8 +121,8 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   const [knob, setKnob] = useState<[number, number]>([0, 0]);
   const gl = useRef<HTMLCanvasElement | null>(null), over = useRef<HTMLCanvasElement | null>(null), box = useRef<HTMLDivElement | null>(null);
   const sim = useRef<AirPractice | null>(null), n = useRef(0), thumb = useRef<{ id: number; x: number; y: number } | null>(null), keys = useRef(new Set<string>());
-  const props = useRef({ off, def, kit, mode, flow, room });
-  props.current = { off, def, kit, mode, flow, room };
+  const props = useRef({ off, def, kit, mode, flow, room, balls });
+  props.current = { off, def, kit, mode, flow, room, balls };
   // What is heard (audio/): the words of air.ts, from where they happen.
   const [ears] = useState(() => (arcadeOn() ? new FootHearing() : null));
   const [{ sound }] = useJumpPrefs();
@@ -143,14 +143,15 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   const [flying, setFlying] = useState(false);
 
   const next = useCallback(() => {
-    const k = n.current++, { off, def, flow, room, mode } = props.current, was = sim.current;
-    const at = (k: number): AirMode => (flow && mode !== "corner" ? (k < flow.alone ? "alone" : "covered") : mode);
-    const m = at(k), kind = orderOf(m)[k % orderOf(m).length]!, level = flow || m === "corner" ? Math.min(0.9, 0.1 + run.current.row * 0.05) : 0.5;
+    const k = n.current++, { off, def, flow, room, mode, balls } = props.current, was = sim.current;
+    const set = mode === "corner" ? undefined : balls, at = (k: number): AirMode => (set ? set[k % set.length]![1] : flow && mode !== "corner" ? (k < flow.alone ? "alone" : "covered") : mode);
+    const what = (k: number): Throw => (set ? set[k % set.length]![0] : orderOf(at(k))[k % orderOf(at(k)).length]!);
+    const m = at(k), kind = what(k), level = flow || m === "corner" ? Math.min(0.9, 0.1 + run.current.row * 0.05) : 0.5;
     setSays(null);
     // The same world goes on: he is where he is. (He covers: one ball at a time still.)
-    if (was && k > 0 && m !== "corner" && was.mode !== "corner") return was.again(kind, { mode: m, level, soon: at(k + 1) === "covered" ? orderOf("covered")[(k + 1) % orderOf("covered").length]! : null });
+    if (was && k > 0 && m !== "corner" && was.mode !== "corner") return was.again(kind, { mode: m, level, soon: at(k + 1) === "covered" ? what(k + 1) : null });
     const play = ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!;
-    sim.current = new AirPractice({ off, def, play, los: practiceLos(), rng: makeRng(freshSeed()) }, m, kind, k % 2 ? 1 : -1, level, room, !!flow);
+    sim.current = new AirPractice({ off, def, play, los: practiceLos(), rng: makeRng(freshSeed()) }, m, kind, k % 2 ? 1 : -1, level, room, !!flow || !!set);
     if (was) sim.current.takes(was);
     cut.current = true;
   }, []);
