@@ -49,6 +49,8 @@ export interface DownSetup {
   double?: boolean | undefined;
   /** The engine's difficulty lean for this down (+ helps the offense, − the defense). See session.ts TUNE.ease. */
   ease?: number | undefined;
+  /** Receiver against corner (rebuild/play/duel.ts): which way his last breaks went. Arcade only. */
+  duel?: { seen: readonly (-1 | 1)[] } | undefined;
   /** The arcade way to play (rebuild/play/arcade.ts), with both meters as they stand. */
   arcade?: ArcadeStart | undefined;
 }
@@ -126,7 +128,7 @@ export class CareerDown {
   constructor(s: DownSetup) {
     this.s = s;
     this.job = jobOf(s.pos);
-    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.double ? { double: true } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}), ...(s.arcade ? { arcade: s.arcade, ...(RATED.has(s.pos) ? { rated: s.me, ...(s.keen ? { keen: s.keen } : {}) } : {}) } : {}) });
+    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.double ? { double: true } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}), ...(s.arcade && s.duel ? { oneOnOne: { me: s.me, seen: s.duel.seen } } : {}), ...(s.arcade ? { arcade: s.arcade, ...(RATED.has(s.pos) ? { rated: s.me, ...(s.keen ? { keen: s.keen } : {}) } : {}) } : {}) });
     const me = this.sim.byId.get(s.me);
     if (!me) throw new Error("career: he is not on the field for this down");
     this.me = me;
@@ -594,6 +596,15 @@ export function cpuQuarterback(sim: PlaySim, me: Ent, chem: number, fed = 0) {
   const start = quick ? 0.95 : 1.35;
   if (sim.phase !== "live") return;
   const since = sim.t - sim.callAt;
+  // Receiver against corner (duel.ts): he looks at him first and gives him time to win it. Won, it comes, at once.
+  const oo = sim.oo?.me === me.id ? sim.oo : null;
+  if (oo) {
+    const won = sim.t < oo.won || (oo.line?.says === "by" && sim.t - oo.line.at < 1.2 && sim.t > 0.8);
+    const p = sim.open[me.id] ?? 0;
+    sim.eyes = me.id;
+    if (sim.t > 0.8 && won && (p >= 0.6 || (sim.rings[me.id] ?? 0) === 2)) return void sim.throwTo(me.id, 0.2, [0, 0], me.y > 17 ? "lob" : me.y > 5 ? "touch" : "bullet");
+    if (sim.t < 3 && sim.pressure < 0.82) return;
+  }
   // He sees the arm go up a beat after it does, sooner when they know each other.
   const heard = since >= clamp(0.22 - chem * 0.0014, 0.1, 0.22) && since < CALL_LASTS;
   if (sim.t < (heard ? Math.min(start, 0.75) : start)) return;

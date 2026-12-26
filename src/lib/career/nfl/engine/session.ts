@@ -244,6 +244,11 @@ export class CareerSession {
   }
 
   /** The engine is about to snap it: is this one his to play? */
+  /** Receiver against corner: every down he plays is his business, so the others are counted, not played. Which way he broke lately, newest first. */
+  private get duels(): boolean {
+    return !!this.arcade && (this.pos === "WR" || this.pos === "TE");
+  }
+  private broke: (-1 | 1)[] = [];
   private asked(q: Question): string | null | undefined {
     if (q.kind !== "off" && q.kind !== "def") return null;
     if (q.off !== this.lastOff) {
@@ -278,6 +283,11 @@ export class CareerSession {
         return null;
       }
     } else if (!this.inDrive) return null;
+    // (About half his offense's snaps are runs, or go to the other side: he is out there, and they are over in no time.)
+    if (this.duels && this.ask.mode === "full" && (mixSeed(this.ask.seed, `his:${q.off}:${q.q}:${q.clock}:${q.down}:${q.yl}`) % 100) < (q.down === 3 && q.togo > 3 ? 15 : 55)) {
+      this.simSnaps++;
+      return null;
+    }
     if (this.ask.mode !== "full" && !this.moment(q)) {
       this.simSnaps++;
       return null;
@@ -327,6 +337,10 @@ export class CareerSession {
     const slot = this.slot();
     const feature = clamp(0.1 + this.ask.chem / 400 + this.ask.trust / 600 + (this.ask.mode === "moments" ? 0.25 : 0), 0, 0.8);
     let play = pickOffPlay(q.down, q.togo, q.yl, this.rng);
+    if (this.duels && slot) {
+      for (let i = 0; i < 30 && !(play.kind === "pass" && play.routes[slot]); i++) play = pickOffPlay(q.down, q.togo, q.yl, this.rng);
+      return play;
+    }
     if (!slot || this.rng.next() > feature) return play;
     // (Arcade career: a receiver who has had his share already isn't fed screens and first reads on top of it. Another play, if this one was his.)
     if (this.arcade && this.pos !== "RB" && RATED.has(this.pos) && this.fed() > 1.1) {
@@ -418,7 +432,7 @@ export class CareerSession {
   }
 
   private make(q: Question, off: Lineup, def: Lineup, play: Play, look: DefLook, seed: number): CareerDown {
-    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.trustNow, fed: this.fed(), help: this.help, double: this.doubled(seed), perks: this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, keen: this.arcade ? keenOf(this.pos, this.me.id, this.reports, this.me.ovr) : undefined, ...(this.arcade ? { arcade: startOf(this.arcade, this.ball, 1, q.down, q.yl) } : {}), ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
+    return new CareerDown({ off, def, play, look, los: q.yl, togo: q.togo, rng: makeRng(mixSeed(seed, play.id)), me: this.me.id, pos: this.pos, chem: this.trustNow, fed: this.fed(), help: this.help, double: this.doubled(seed), perks: this.hotLeft > 0 && this.sig?.hot ? { ...this.perks, [this.me.id]: sum(this.perks[this.me.id] ?? {}, this.sig.hot) } : this.perks, hot: this.sig && this.hotLeft > 0 ? this.sig.ab : null, duel: this.duels ? { seen: this.broke } : undefined, keen: this.arcade ? keenOf(this.pos, this.me.id, this.reports, this.me.ovr) : undefined, ...(this.arcade ? { arcade: startOf(this.arcade, this.ball, 1, q.down, q.yl) } : {}), ease: this.pos === "EDGE" ? 0.15 : (this.job === "def" ? -1 : 1) * TUNE.ease[this.job], seen: this.job === "def" ? undefined : this.called });
   }
 
   /**
@@ -501,6 +515,7 @@ export class CareerSession {
     if (this.job !== "def") this.called.unshift(s.o.play.id);
     this.from = this.game.plays.length;
     this.snapNo++;
+    if (s.oo?.breaks.length) this.broke = [...s.oo.breaks, ...this.broke].slice(0, 4);
     this.beat = null;
     this.game.answer(encodePlayed({ k: r.kind, y: r.yards, air: r.air, who: r.kind === "sack" || r.kind === "away" ? undefined : r.target, by: r.by, td: r.td, oob: r.note === "Out of bounds", pid: s.o.play.id, ret: r.kind === "int" ? (r.defTd ? 100 : (r.ret ?? 0)) : undefined }));
     this.game.advance();
