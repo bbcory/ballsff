@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { makeRng } from "@/lib/games/rng";
 import type { Man } from "@/lib/rebuild/play/air";
 import { type AirMode, AirPractice, orderOf, practiceLos } from "@/lib/rebuild/play/air-practice";
+import type { Feel } from "@/lib/rebuild/play/feel";
 import { L, play } from "../../../../scripts/air/feel";
 import { AirMan, type Shown } from "./air-men";
 
@@ -16,11 +17,12 @@ function rig(m: Man): Shown {
   return r;
 }
 /** Ten balls with one thumb and one luck. `stage`: nobody looks; a picture that starts from nothing; one that remembers other catches. */
-function run(mode: AirMode, stage: "none" | "new" | "other") {
+function run(mode: AirMode, stage: "none" | "new" | "other", feel: Feel) {
   const O = orderOf(mode), s = new AirPractice({ off: L[0]!, def: L[1]!, play, los: practiceLos(), rng: makeRng(11) }, mode, O[0]!, 1, 0.5, undefined, true), men = new Map<string, [AirMan, Shown]>(), out: string[] = [], drawn: string[] = [];
   let k = 0, up = false;
+  s.feel = feel;
   s.snap();
-  for (let i = 0; i < 60 * 120 && k < 10; i++) {
+  for (let i = 0; i < 60 * 200 && k < 10; i++) {
     const m = s.me, b = s.free.ball;
     if (s.flying && b && !b.loose) {
       const left = b.aim.t - s.free.t, dx = b.aim.x - m.x, dy = b.aim.y - 0.35 * s.way - m.y, d = Math.hypot(dx, dy) || 1, q = Math.min(1, d / Math.max(0.1, left) / m.top + 0.03) / d;
@@ -47,9 +49,9 @@ function run(mode: AirMode, stage: "none" | "new" | "other") {
 }
 
 describe("the picture reads the game and never writes into it", () => {
-  for (const mode of ["covered", "alone", "corner"] as const)
-    it(`${mode}: ends the same to the last place with a stage, without one, and with one that remembers other catches`, () => {
-      const [none, fresh, other] = (["none", "new", "other"] as const).map((x) => run(mode, x));
+  for (const [mode, feel] of [["covered", "A"], ["alone", "A"], ["corner", "A"], ["covered", "B"], ["corner", "B"], ["covered", "C"], ["corner", "C"]] as const)
+    it(`${mode}, ${feel}: ends the same to the last place with a stage, without one, and with one that remembers other catches`, () => {
+      const [none, fresh, other] = (["none", "new", "other"] as const).map((x) => run(mode, x, feel));
       expect(none!.k).toBe(10);
       expect(fresh!.out).toEqual(none!.out);
       expect(other!.out).toEqual(none!.out);
