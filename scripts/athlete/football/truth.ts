@@ -17,7 +17,7 @@ import { botStep, cpuCarry, PlaySim } from "@/lib/rebuild/play/sim";
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const q = new URLSearchParams(location.search), N = (k: string, d: number) => Number(q.get(k) ?? d);
 const pack = await (await fetch("/rebuild-data/nfl.v7.json")).json();
-await Promise.all([loadAthletes("nfl"), loadHero(1, true), loadHero(2, true), ...["stances", "quarterback", "runs", "jukes", "jukes2", "line", "tackles", "knockouts", "routes", "catches", "coverage", "cheer"].map((p) => want(`nfl-${p}` as PackId))]);
+await Promise.all([loadAthletes("nfl"), loadHero(1, true), loadHero(2, true), ...["stances", "quarterback", "runs", "jukes", "jukes2", "line", "tackles", "knockouts", "routes", "catches", "coverage", "cheer", "stars"].map((p) => want(`nfl-${p}` as PackId))]);
 const save = (newSave as Any)(pack, 6, 0, 3), L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
 const st = new Stage(document.getElementById("g") as HTMLCanvasElement) as Any; const film = q.get("film"), strips: [string, HTMLCanvasElement[]][] = []; if (film) st.resize(560, 420, 1); else st.resize(96, 64, 1), (st.renderer.render = () => {}), (st.composer = null), (st.look.render = () => {});
 const kit = { oc: "#1d3f8f", oc2: "#f2c230", dc: "#7a1230", ez: "#1d3f8f", ezName: "HOME" } as Any;
@@ -49,7 +49,7 @@ for (const p of list) {
   const d = down(p), { sim } = d;
   let evs: string[] = [], loose: Any = null;
   const pics: HTMLCanvasElement[] = [];
-  const frame = () => { clock += 1 / 60; evs = sim.events.splice(0); st.events(sim, evs); st.aim({ fx: film && loose ? st.ball.position.x + 26.65 : sim.ball.x, fy: film && loose ? -st.ball.position.z : sim.ball.y, back: film ? N("back", 7) : 13, height: film ? 5 : 5.6, ahead: film ? 1 : 3, flip: false, lift: 0, speed: 6, orbit: N("orbit", 0) }, 1 / 60, !!film); st.frame(sim, kit, { clock, shake: 0, toGo: 10, side: "o", plain: true }, 1 / 60); };
+  const frame = () => { clock += 1 / 60; evs = sim.events.splice(0); st.events(sim, evs); st.aim({ fx: film && loose ? st.ball.position.x + 26.65 : sim.ball.x, fy: film && loose ? -st.ball.position.z : sim.ball.y, back: film ? N("back", 7) : 13, height: film ? 5 : 5.6, ahead: film ? 1 : 3, flip: false, lift: 0, speed: 6, orbit: N("orbit", 0) }, 1 / 60, !!film); st.frame(sim, kit, { clock, shake: 0, toGo: 10, side: "o", plain: false }, 1 / 60); };
   for (let i = 0; i < 12; i++) frame();
   sim.snap();
   let give: Any = null, hit: Any = null, after = 0, last = new THREE.Vector3();

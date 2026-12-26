@@ -1295,12 +1295,19 @@ export class HoopSim {
         if (real) {
           // Two people: the move is under way, and until it is over the other one can answer it.
           const T = reading(this) ? (turn ? Math.max(20, READ.turned - since0) : READ.T) : ARC.personT;
-          this.arc.tell = len > 1 || reading(this) ? { k: "move", e: e.i, to: -1, dx: e.mvx / (len || 1), dy: e.mvy / (len || 1), move: kind, t: turn && reading(this) ? READ.open - 5 : 0, T, fake: false, n: this.n, beat, ...(reading(this) ? { turned: turn } : {}) } : null;
+          this.arc.tell = len > 1 || reading(this) ? { k: "move", e: e.i, to: -1, dx: e.mvx / (len || 1), dy: e.mvy / (len || 1), move: kind, t: turn && reading(this) ? READ.open - 5 : 0, T, fake: false, n: this.n, beat, ...(reading(this) ? { turned: turn } : {}), ...(playing2(this) ? { caught: leaning(this, d, e.mvx, e.mvy) } : {}) } : null;
+          if (this.arc.tell?.caught) this.arc.safe = { e: e.i, until: this.n + e.mv + PLAYS2.safe };
           beat = 0;
         } else {
           const said = this.arc.settling?.said;
           beat = arcRead(this, e, d, e.mvx, e.mvy, beat, this.arc.settling);
-          if (playing2(this)) beat = breakHim(this, e, d, beat, reading(this) ? said === "wrong" : leaning(this, d, e.mvx, e.mvy), kind, e.mvx, e.mvy, reading(this) && said === undefined);
+          if (playing2(this)) {
+            // (`read`: only a person has been asked anything. The computer's men are judged by their feet.)
+            const asked = reading(this) && this.ctrl[1] === d.i;
+            const caught = leaning(this, d, e.mvx, e.mvy);
+            if (caught) this.arc.safe = { e: e.i, until: this.n + e.mv + PLAYS2.safe };
+            beat = breakHim(this, e, d, beat, asked ? said === "wrong" : caught, kind, e.mvx, e.mvy, asked && said === undefined, caught);
+          }
           if (timed && beat >= 24) heatUp(this, e, "ankles");
         }
       }

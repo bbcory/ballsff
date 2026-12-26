@@ -275,7 +275,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   const hud = stage === "play" && shown && (
     <>
       {note && (
-        <div key={note.n} className="pointer-events-none absolute inset-x-0 top-[58px] text-center">
+        <div key={`note${note.n}`} className="pointer-events-none absolute inset-x-0 top-[58px] text-center">
           <span className={`nbp-pop inline-block rounded-md bg-background/80 px-2.5 py-1 text-[12px] font-bold ${note.v > 0 ? "text-success" : "text-destructive"}`}>
             {note.v > 0 ? "+" : "−"} {note.t}
           </span>
@@ -287,13 +287,19 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
         </div>
       )}
       {word && game.leaving === null && (
-        <div key={word.n} className="pointer-events-none absolute inset-x-0 top-[118px] text-center">
+        <div key={`word${word.n}`} className="pointer-events-none absolute inset-x-0 top-[118px] text-center">
           <span className="nbp-pop inline-block rounded-md bg-primary px-3 py-1.5 text-[13px] font-extrabold text-primary-foreground">{word.text}</span>
         </div>
       )}
-      {badge && (
-        <div key={badge.n} className="pointer-events-none absolute inset-x-0 top-[88px] flex justify-center">
-          {badge.sig && own ? <TakeoverCall name={own.name} icon={own.icon} i={own.i} note={own.note} brief /> : <span className="nbp-pop inline-block rounded-md border border-primary bg-background/85 px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-primary">{badge.name}</span>}
+      {/* (Over live play, so above the meter he just tapped: in the middle it stood on top of his own man.) */}
+      {badge?.sig && own && (
+        <div key={`badge${badge.n}`} className="pointer-events-none absolute top-[8px]" style={{ right: "calc(var(--side-r, 0px) + 8px)" }}>
+          <TakeoverCall name={own.name} icon={own.icon} i={own.i} note={own.note} brief />
+        </div>
+      )}
+      {badge && !(badge.sig && own) && (
+        <div key={`badge${badge.n}`} className="pointer-events-none absolute inset-x-0 top-[88px] flex justify-center">
+          <span className="nbp-pop inline-block rounded-md border border-primary bg-background/85 px-2.5 py-1 text-[11px] font-extrabold tracking-wide text-primary">{badge.name}</span>
         </div>
       )}
       {(own || heat.keyed) && (
@@ -437,7 +443,7 @@ function Final({ result, us, them, level, goals, notes, sat, onDone }: { result:
             {Object.entries(result.fired)
               .sort((a, b) => b[1] - a[1])
               .slice(0, 6)
-              .map(([id, n]) => `${BADGE_BY_ID.get(id)?.name ?? id}${n > 1 ? ` ×${n}` : ""}`)
+              .map(([id, n]) => `${ABILITY_NAME.get(id) ?? BADGE_BY_ID.get(id)?.name ?? id}${n > 1 ? ` ×${n}` : ""}`)
               .join(" · ")}
           </div>
         )}

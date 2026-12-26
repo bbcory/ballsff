@@ -4546,6 +4546,11 @@ button.cr-meter::before { content: ""; position: absolute; inset: -.5rem; }
 .cr-call small { display: block; font-size: .7188rem; font-weight: 650; line-height: 1.1; color: color-mix(in oklab, var(--c) 70%, var(--foreground)); }
 .cr-call b { display: block; margin-top: .1rem; font-family: var(--font-display); font-size: 1.6rem; font-weight: 400; line-height: 1; }
 .cr-call em { display: block; margin-top: .15rem; font-style: normal; font-size: .75rem; line-height: 1.25; }
+.cr-call[data-brief] { max-width: 19rem; gap: .5rem; padding: .2rem .8rem .2rem .3rem; border-radius: .9rem; }
+.cr-call[data-brief] .cr-emblem { width: 2rem; height: 2rem; }
+.cr-call[data-brief] small { display: none; }
+.cr-call[data-brief] b { margin-top: 0; font-size: 1.15rem; }
+.cr-call[data-brief] em { margin-top: 0; font-size: .7rem; }
 .cr-call[data-brief] { animation: cr-call .45s cubic-bezier(.2, 1.3, .4, 1) both, cr-call-out .4s 2.7s ease-in forwards; }
 @keyframes cr-call-out { to { opacity: 0; visibility: hidden; } }
 @keyframes cr-call { from { opacity: 0; transform: scale(.7); } }

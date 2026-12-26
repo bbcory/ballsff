@@ -18,7 +18,7 @@ import { botStep, PlaySim } from "@/lib/rebuild/play/sim";
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const q = new URLSearchParams(location.search), N = (k: string, d: number) => Number(q.get(k) ?? d);
 const pack = await (await fetch("/rebuild-data/nfl.v7.json")).json();
-await Promise.all([loadAthletes("nfl"), loadHero(1, true), loadHero(2, true), ...["stances", "quarterback", "runs", "jukes", "line", "tackles", "knockouts", "routes", "catches", "coverage", "cheer"].map((p) => want(`nfl-${p}` as PackId))]);
+await Promise.all([loadAthletes("nfl"), loadHero(1, true), loadHero(2, true), ...["stances", "quarterback", "runs", "jukes", "line", "tackles", "knockouts", "routes", "catches", "coverage", "cheer", "stars"].map((p) => want(`nfl-${p}` as PackId))]);
 const save = (newSave as Any)(pack, 6, 0, 3), L = (t: number) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t));
 const st = new Stage(document.getElementById("g") as HTMLCanvasElement) as Any; const film = q.get("film"); if (film) st.resize(560, 420, 1); else st.resize(96, 64, 1), (st.renderer.render = () => {}), (st.composer = null), (st.look.render = () => {});
 const kit = { oc: "#1d3f8f", oc2: "#f2c230", dc: "#7a1230", ez: "#1d3f8f", ezName: "HOME" } as Any;
@@ -30,7 +30,7 @@ const frame = (sim: Any) => {
   st.events(sim, sim.events.splice(0));
   const him = film && sim.ball.air ? sim.byId.get(sim.ball.air.to) : null; if (him) look = [him.x, him.y];
   st.aim({ fx: film ? look[0] : sim.ball.x, fy: film ? look[1] : sim.ball.y, back: film ? N("back", 8) : 13, height: film ? N("high", 7.5) : 5.6, ahead: film ? 1 : 3, flip: false, lift: 0, speed: 6, orbit: N("orbit", 0) }, 1 / 60, !!film);
-  st.frame(sim, kit, { clock, shake: 0, toGo: 10, side: "o", plain: true }, 1 / 60);
+  st.frame(sim, kit, { clock, shake: 0, toGo: 10, side: "o", plain: false }, 1 / 60);
 };
 const FT = 1 / 3, v = new THREE.Vector3(), w = new THREE.Vector3();
 /** From the ball's skin to the nearest of his hands, and to his chest: feet as drawn. */
