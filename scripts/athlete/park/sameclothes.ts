@@ -1,4 +1,4 @@
-// The clothes drawn with the whole paint and with only what he wears, point by point: park/sameclothes.html (&was=1: against wear-was.ts, an older one)
+// The clothes drawn with the whole paint and with only what he wears, point by point: park/sameclothes.html (&uniform=1: men in uniform, by themselves and beside dressed ones; &was=1: against wear-was.ts, an older one)
 import * as THREE from "three";
 import { Athlete, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { loadHero, makeHero } from "@/components/rebuild/athlete/hero";
@@ -13,7 +13,7 @@ const W = 360, H = 480, r = new THREE.WebGLRenderer({ antialias: true, preserveD
 const draw = (w: typeof now, all: boolean, who: string, level: 0 | 1 | 2, an: number, d: number) => {
   street.wear = undefined as never; void w.loadStreet(level);
   const c = CAST[who]!, ap = appearanceOf({ id: c.id, ht: c.ht, wt: c.wt, look: c.look } as never), ath = new Athlete(6.5, ap.build, "arcade", true), fit = { ...BASE, ...c.fit }, scene = new THREE.Scene(), key = new THREE.DirectionalLight(0xffffff, 3); key.position.set(4, 11, 8); scene.background = new THREE.Color("#c98d4c"); scene.add(new THREE.HemisphereLight(), key, ath.root);
-  const m = w.withPaint(all ? "all" : [fit], () => makeHero(ath, { ap, build: ap.build, gear: w.gearOfOutfit(fit), level, seed: 11, kit: { body: "#8a1538", edge: "#f4f4f2", ink: "#f4f4f2", word: "", num: "7", name: "", shoe: fit.shoe, accent: fit.shoeB, sole: fit.sole, sock: "#ffffff", side: 1 } } as never));
+  const bare = new URLSearchParams(location.search).has("uniform"), m = w.withPaint(bare ? (all ? [] : [fit]) : all ? "all" : [fit], () => makeHero(ath, { ap, build: ap.build, gear: bare ? {} : w.gearOfOutfit(fit), level, seed: 11, kit: { body: "#8a1538", edge: "#f4f4f2", ink: "#f4f4f2", word: "", num: "7", name: "", shoe: fit.shoe, accent: fit.shoeB, sole: fit.sole, sock: "#ffffff", side: 1 } } as never));
   cam.position.set(Math.sin(an) * d, 3.55 + d * 0.07, Math.cos(an) * d); cam.lookAt(0, 3.55, 0); r.render(scene, cam);
   const px = new Uint8Array(W * H * 4), gl = r.getContext(); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); const url = r.domElement.toDataURL(); (m as { dispose(): void }).dispose(); return { px, url };
 };
