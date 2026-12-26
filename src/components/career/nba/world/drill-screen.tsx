@@ -3,6 +3,7 @@
  * the same thumbs as a game. What happens in each is lib/career/nba/world/drills.ts; this draws it, passes the buttons
  * through and hands the score back. Leaving early counts for nothing.
  */
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { useMemo, useRef, useState } from "react";
 import { Drill, drillIdOf } from "@/lib/career/nba/world/drills";
 import { isPaused, usePause, useSideways } from "@/components/rebuild/gameday/sideways";
@@ -149,7 +150,7 @@ function Ready({ drill, onStart, onLeave }: { drill: Drill; onStart: () => void;
       <div className="w-[min(480px,94%)] border border-border bg-background p-4 text-center">
         <div className="font-display text-3xl leading-none">{drill.def.name}</div>
         <p className="mx-auto mt-2 max-w-[42ch] text-[14px] leading-snug text-muted-foreground">{drill.def.how}</p>
-        {side && <p className="mx-auto mt-2 text-[14px] font-semibold">Turn your phone sideways, top to the left.</p>}
+        {side && <p className="mx-auto mt-2 text-[14px] font-semibold">{arcadeOn() ? "Turn your phone sideways." : "Turn your phone sideways, top to the left."}</p>}
         <div className="mt-4 flex gap-2">
           <button type="button" onClick={pause} className="h-12 border border-border px-4 text-sm font-semibold">
             Leave
