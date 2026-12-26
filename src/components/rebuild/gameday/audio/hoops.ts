@@ -25,6 +25,20 @@ const EXACT = 0.5;
 const SHOUT = 12;
 
 export class HoopEar extends Ear {
+  /** Which of the two sides has been told that one more basket does it, and whether the gate has been heard. */
+  private told: [boolean, boolean] = [false, false];
+  private came = false;
+  /** To a number (the park's games): one more basket, whatever it is worth, and it is over. Heard once for each side, after the basket itself. */
+  private nearly(s: HoopSim, ev: { e: number }) {
+    const rules = s.park?.rules;
+    const t = s.ents[ev.e]?.team;
+    if (!rules || t === undefined || this.told[t]) return;
+    const [his, other] = [s.score[t]!, s.score[1 - t]!];
+    const over = (v: number) => v >= rules.to && v - other >= rules.by;
+    if (over(his) || !over(his + 1)) return;
+    this.told[t] = true;
+    this.say("gamePoint", 0.36, undefined, 0.95);
+  }
   /** The last ball each let go, and the last man each put on the floor. */
   private let = new Map<number, number>();
   private put = new Map<number, number>();
@@ -136,6 +150,7 @@ export class HoopEar extends Ear {
         return;
       }
       const b = this.goes(ev, hoop);
+      this.nearly(s, ev);
       if (!people) return;
       if (b === "over") this.goWild(0.14);
       else if (this.stone) {
@@ -170,7 +185,13 @@ export class HoopEar extends Ear {
         his ? 0.6 : 0.38,
         this.at(s.ents[ev.by]),
       );
-      if (people && ours(ev.by)) this.crowd("cheer", 0.8, 0.3);
+      // (At a fence not for every ball that changes hands: for his own, one of them, now and then.)
+      if (people && this.stone) {
+        if (ev.by === this.mine && this.now - this.shouted > SHOUT) {
+          this.shouted = this.now;
+          this.oneOf(0.32, 0.3);
+        }
+      } else if (people && ours(ev.by)) this.crowd("cheer", 0.8, 0.3);
     } else if (ev.k === "release") this.let.set(ev.e, Math.abs(ev.err));
     else if (ev.k === "down") {
       if (ev.how !== "stumble" && ev.how !== "spun") this.put.set(ev.by, ev.n);
@@ -200,8 +221,15 @@ export class HoopEar extends Ear {
         this.whistle(ev.k === "charge" ? TO_FLOOR + 0.25 : 0.06);
     } else if (ev.k === "period" || ev.k === "final") {
       if (!s.park) this.say("horn", 0.2);
-      if (ev.k === "final" && people && (this.stone || s.score[0] > s.score[1]))
-        this.crowd("roar", 1, 0.5);
+      if (ev.k === "final" && people) {
+        // (By his own side: at the fence they are for him. Losing never sounds like winning.)
+        const us = s.ents[this.mine]?.team ?? 0;
+        const won = s.score[us]! > s.score[1 - us]!;
+        if (!this.stone) {
+          if (s.score[0] > s.score[1]) this.crowd("roar", 1, 0.5);
+        } else if (won) this.goWild(0.4);
+        else this.say("fenceAww", 0.34, undefined, 0.6);
+      }
     }
   }
   private whistle(late: number) {
@@ -213,6 +241,12 @@ export class HoopEar extends Ear {
     this.calm(dt);
     this.mine = me;
     if (dt <= 0) return;
+    // One on one: the next man comes in by the gate. (Asked of the first picture: what the game says before that nobody passes on.)
+    if (!this.came) {
+      this.came = true;
+      if (s.park?.rules?.run && s.n < 90 && s.score[0] + s.score[1] === 0 && this.venue === "cage")
+        this.say("gate", 0.3, undefined, 0.05);
+    }
     for (const e of s.ents) {
       const was = this.vel.get(e.i);
       // (A quarter of the way each frame at 60: what he has been doing for the last few hundredths of a second.)

@@ -24,6 +24,8 @@ export interface Cue {
   rate: number;
   /** Seconds, on the ear's own clock. */
   at: number;
+  /** Not from its beginning, but from here on (seconds into it). */
+  from?: number;
 }
 /** Where the game is played: what is under them, how much it echoes, who is watching. */
 export type Venue = "arena" | "gym" | "empty" | "cage" | "shore" | "stadium" | "lot";
@@ -84,6 +86,10 @@ const FAMILY: Record<SoundId, Family> = {
   shout: "crowd",
   wild: "crowd",
   fenceHand: "fence",
+  fenceAww: "crowd",
+  gamePoint: "crowd",
+  gate: "fence",
+  fenceRise: "crowd",
   fenceHands: "fence",
   pickedOff: "steal",
   swish: "hoop",
@@ -320,6 +326,13 @@ export class Ear {
     this.say("wild", 0.62, HERE, late);
     // (Only the Cage has a fence with people's hands on it.)
     if (this.venue === "cage") this.say("fenceHands", 0.4, HERE, late + 0.1);
+  }
+  /** Something that has to be over at a moment (`end` seconds from now) and is `long`: with less time than that only the last of it is heard. */
+  protected until(id: SoundId, vol: number, long: number, end: number) {
+    if (end <= 0.2 || !this.say(id, vol, HERE, Math.max(0, end - long))) return;
+    const c = this.out[this.out.length - 1]!;
+    c.rate = 1;
+    if (end < long) c.from = long - end;
   }
   /** One of them says something, if they aren't at it already. */
   protected oneOf(vol: number, late: number) {

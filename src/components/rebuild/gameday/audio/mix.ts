@@ -15,6 +15,8 @@ import { echo, ROOM } from "./room";
 
 /** Voices at once. */
 const MOST = 14;
+/** All of them at once. */
+const ROARS = new Set<SoundId>(["roar", "wild", "fenceRoar"]);
 /** Milliseconds of making between two breaths. */
 const SLICE = 3;
 
@@ -77,6 +79,12 @@ export class Mix {
   private wet: GainNode;
   private room: ConvolverNode;
   private live: Live[] = [];
+  /** When the people last went up all together (the engine's clock). */
+  private roared = -99;
+  /** Seconds since that began. */
+  get sinceRoar() {
+    return this.ctx.currentTime - this.roared;
+  }
   private bed: { gain: GainNode; src: AudioBufferSourceNode[] } | null = null;
   private venue: Venue | null = null;
   constructor(readonly ctx: AudioContext) {
@@ -164,6 +172,10 @@ export class Mix {
       src.playbackRate.value = c.rate;
       const gain = this.ctx.createGain();
       gain.gain.value = c.vol;
+      // (In the middle of it: no click.)
+      if (c.from)
+        (gain.gain.setValueAtTime(0, at), gain.gain.linearRampToValueAtTime(c.vol, at + 0.12));
+      if (ROARS.has(c.id)) this.roared = at;
       let out: AudioNode = src.connect(gain);
       if (c.pan && familyOf(c.id) !== "crowd" && this.ctx.createStereoPanner) {
         const p = this.ctx.createStereoPanner();
@@ -171,9 +183,16 @@ export class Mix {
         out = out.connect(p);
       }
       out.connect(this.dry);
-      const l: Live = { id: c.id, src, gain, vol: c.vol, at, end: at + b.duration / c.rate };
+      const l: Live = {
+        id: c.id,
+        src,
+        gain,
+        vol: c.vol,
+        at,
+        end: at + (b.duration - (c.from ?? 0)) / c.rate,
+      };
       src.onended = () => out.disconnect();
-      src.start(at);
+      src.start(at, c.from ?? 0);
       this.live.push(l);
     }
   }
