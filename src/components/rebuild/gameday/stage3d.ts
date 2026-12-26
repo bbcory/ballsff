@@ -2474,6 +2474,8 @@ export class Stage {
   get up(): boolean {
     return !this.ahead || !arcadeFootball() || this.ready;
   }
+  /** The last picture asked for was not drawn: its paint is still being built (see aheadOf). */
+  blank = false;
   private readonly late: THREE.Object3D[] = [];
   private readonly fresh: [THREE.Material, string][] = [];
   private toMake: Ent[] = [];
@@ -5092,6 +5094,7 @@ export class Stage {
     // The arcade players' paint takes a phone seconds to build, and built by the picture that first shows it the whole
     // page stood still. So it is built off the frame, and what isn't built yet is not drawn: see aheadOf().
     const late = this.ahead && arcadeFootball() ? this.aheadOf(sim) : this.late;
+    this.blank = !late;
     if (!late) return;
     for (const o of late) o.visible = false;
     if (this.tier.shadow && this.drawn++ % this.tier.every === 0) this.renderer.shadowMap.needsUpdate = true;
