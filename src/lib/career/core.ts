@@ -6,6 +6,7 @@
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import type { Build, CareerPlayer, CareerSave, CareerSport, EngineKit, Fact, GameAsk, GameMode, GameResult, Stage, Step, WorldKit } from "./contract";
 import { badgesAfter, birthday, blankBuild, budget, capOf, clamp, growFrom, labelsOf, loadCost, type BadgeUp, type Gain } from "./math";
+import { overallFor } from "./open";
 import { categories, fitBadges } from "./badge-points";
 import { abilitiesOf } from "./pie";
 import { advance, answer, newStory, relOf } from "./story/engine";
@@ -31,7 +32,7 @@ export interface Out {
 export const SLOTS = 3;
 export const tableOf = (k: Kit, p: Pick<CareerPlayer, "pos">) => k.engine.tables[p.pos];
 /** His overall today. Never past what he has earned the right to (math.ts `capOf`). */
-export const ovrOf = (k: Kit, p: CareerPlayer) => Math.min(capOf(p), Math.round(tableOf(k, p)?.overall(p.now) ?? 0));
+export const ovrOf = (k: Kit, p: CareerPlayer) => Math.min(capOf(p), Math.round(tableOf(k, p) ? overallFor(tableOf(k, p)!, p, p.now) : 0));
 
 export interface NewPlayer {
   first: string;
@@ -66,6 +67,7 @@ export function newCareer(k: Kit, sport: CareerSport, slot: number, n: NewPlayer
     ...(n.build.pie ? { pie: n.build.pie, ...(sport === "nba" ? { sig: abilitiesOf(t, n.build.pie).main.ability.id } : {}) } : {}),
     // Made with a top: the builder gives 95, and the rest is earned.
     marks: [],
+    ...(n.build.open ? { open: true as const } : {}),
     now: t.start(n.build, age),
     part: {},
     points: 0,
