@@ -97,6 +97,8 @@ const own = (sim: HoopSim, e: Ent) => sim.park!.people.has(e.i);
 /** The two men without the ball: room for three, the way out when it has to be taken back, and a cut when it is there. */
 export function parkOffense(sim: HoopSim) {
   const p = sim.park!;
+  // (The whole floor is the arcade game's own five-man play.)
+  if (p.rules.full) return;
   const h = sim.handler();
   if (!h || h.side !== 0) return;
   const br = p.brain(h.team);
@@ -189,6 +191,7 @@ function spot(e: Ent, taken: readonly [number, number][], room: number, side = 0
 /** The computer's ball handler. */
 export function parkBall(sim: HoopSim, side: 0 | 1) {
   const p = sim.park!;
+  if (p.rules.full) return cpuArcade(sim, side);
   const a = sim.arc!;
   const b = sim.ball;
   const h = b.state === "held" ? sim.ents[b.holder] : null;
@@ -405,6 +408,7 @@ function forces(sim: HoopSim, h: Ent, br: Brain): boolean {
 /** Team defense for three, on top of the game's own man to man: the scheme, help on a drive, and who takes the open man. */
 export function parkDefense(sim: HoopSim) {
   const p = sim.park!;
+  if (p.rules.full) return;
   const h = sim.handler();
   if (!h || h.side !== 0) return;
   const ds = sim.side(1);

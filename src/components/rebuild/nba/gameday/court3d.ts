@@ -1920,7 +1920,7 @@ export class Court3D {
     this.clock += dt;
     const b = sim.ball;
     // (The park has one basket: nothing turns round when the ball changes hands.)
-    const flip = sim.game && sim.offTeam === 1 && !sim.park;
+    const flip = sim.game && sim.offTeam === 1 && !(sim.park && !sim.park.rules.full);
     if (flip !== this.flip) {
       this.swing = 0;
       // Same picture as a moment ago, then swing round to the other basket.

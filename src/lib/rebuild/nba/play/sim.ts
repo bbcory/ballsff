@@ -519,7 +519,7 @@ export class HoopSim {
   }
   /** Out on the break. */
   breaking(): boolean {
-    return !this.park && this.n < this.breakUntil;
+    return !(this.park && !this.park.rules.full) && this.n < this.breakUntil;
   }
 
   constructor(opts: SimOptions) {

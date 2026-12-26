@@ -58,7 +58,24 @@ Plain-words doc: docs/park-game.md (rules, teams, the measured table). This page
 - Park online owns the seats part of game.ts, `persons1` / `parkPin` in rules.ts and one line in sim.ts `pin()` (people on both teams).
 - Career mode testing owns the Park page, src/components/park/play.tsx. `parkPicks()` and `parkSquadFor(slot | null)` are for it.
 
+## Late on Dec 25
+- The squad is at 81 and the lead has closed the balance until Cory speaks: good 92, 66, 58, 66 and average 86, 47, 37, 39
+  against teams 1, 4, 5, 8 (100 games a cell).
+- Every whistle is followed by the check now (a bump on the floor used to line the men up and go on). Found by calling a
+  foul by hand on the page: sit down and look at things, it finds what tests don't.
+- Several people in a squad: they take turns at the check (`park.tops`), and a computer teammate throws it to any person who
+  called and is open (`park.calls`, read from the game's `call` events, so it needs nothing from the seats code). A person's
+  call to another PERSON shows nowhere yet: Park online is asked to light it on the passer's phone.
+- The slide: by a team on fire, or by anybody whose move was timed with a freeze of 24 or more (`SLIDE.beat`). About once in
+  two games, which is nearly every fall, since there is only about half a fall a game.
+- On fire a dunk is a basket or a block, never a plain miss (`parkSlam` answers before it looks at who jumped).
+- My tools cannot hold a stick or swipe on a page, and cannot screenshot two courts at once. For "by hand" with two seats use
+  a rules-level script with every seat pressing, and say so.
+
 ## Still open
+- The Old Gym: five on five, the WHOLE floor, nothing taken back, to 21, pickup, no whistles for little things; the person is
+  put on a team, two of his four being men from Park teams he has beaten. First version playable before anything is measured.
+  The three-man brain does not stretch to five; the arcade game's own five-man play with `flow` is the place to start.
 - The table at 81, and correcting the number if it is off.
 - Three builds as different as can be (a shooter, a dunker, a big man) against team 4, and what each scored on, once the page has the pick.
 - Looking at, on the court: the exchange that starts a game, the walk after a whistle, the slide, off the glass on fire, the flat block into the fence.

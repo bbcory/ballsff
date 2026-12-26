@@ -23,6 +23,11 @@ export interface ParkRules {
   /** Points that win it (21), and by how many (2). */
   to?: number;
   by?: number;
+  /**
+   * The Old Gym: five on five on the WHOLE floor. To 21, win by two, no free throws, and the park's air, style and fence, but
+   * two baskets: nothing is taken back, nothing is checked, and the game is the arcade game's own that never stops (`flow`).
+   */
+  full?: boolean;
   /** Ones and twos in place of twos and threes. */
   ones?: boolean;
   /** Who has it first: 0 home, 1 away. */
@@ -162,7 +167,7 @@ export function parkBoard(sim: HoopSim): string {
 export function parkAfter(sim: HoopSim, r: TripResult): boolean {
   const p = sim.park!;
   p.mem[sim.offTeam === 0 ? 1 : 0].saw(sim, r);
-  if (r.k !== "make") return false;
+  if (r.k !== "make" && r.k !== "ft") return false;
   const w = parkWinner(sim.score, p.rules);
   if (w >= 0) {
     p.winner = w;
@@ -170,6 +175,8 @@ export function parkAfter(sim: HoopSim, r: TripResult): boolean {
     sim.events.push({ k: "final", n: sim.n });
     return true;
   }
+  // (The whole floor: the game's own way on from a basket.)
+  if (p.rules.full) return false;
   sim.phase = "live";
   startCheck(sim);
   return true;
@@ -347,6 +354,7 @@ export function parkCheck(sim: HoopSim) {
 /** The game has just turned the floor end for end, as it does for two baskets. Here there is one: turn it back. */
 export function parkUnturn(sim: HoopSim) {
   const b = sim.ball;
+  if (sim.park!.rules.full) return;
   for (const e of sim.ents) {
     e.x = CT.w - e.x;
     e.y = CT.len - e.y;
@@ -377,6 +385,10 @@ export function personOf(sim: HoopSim, side: 0 | 1): Ent | null {
 /** A check at the top: the game's start, and after every whistle. Three spots, a man on each, the ball up top. */
 export function parkIn(sim: HoopSim) {
   const p = sim.park!;
+  if (p.rules.full) {
+    if (sim.n === 0) for (const e of sim.ents) if (e.team === 0 && (p.rules.persons ?? []).includes(e.pl.id)) p.people.add(e.i);
+    return;
+  }
   if (sim.n === 0) {
     const ids = p.rules.persons ?? (sim.career ? [sim.career.id] : []);
     for (const e of sim.ents) if (e.team === 0 && ids.includes(e.pl.id)) p.people.add(e.i);
@@ -428,7 +440,7 @@ export function parkSteer(sim: HoopSim) {
   const p = sim.park!;
   const b = sim.ball;
   style(sim);
-  if (sim.phase !== "live") return;
+  if (sim.phase !== "live" || p.rules.full) return;
   p.was = sim.ents.map((e) => [e.x, e.y]);
   if (p.check) {
     // Everybody is walked to his spot, whoever plays him (after this step his buttons are his again).
