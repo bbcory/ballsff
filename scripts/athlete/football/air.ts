@@ -60,9 +60,9 @@ for (const [row, nm] of names.entries()) {
     st.frame(sim, kit, { clock, shake: 0, toGo: 10, side: "o", plain: false }, g); st.ball.visible = false;
     if (want) { x2.drawImage(st.renderer.domElement, n * W * z, row * H * z, W * z, H * z); x2.fillStyle = "#fff"; x2.font = "11px sans-serif"; x2.fillText(n ? `${(w.t - (T0 - t.early)).toFixed(2)} ${r.doing}` : nm, n * W * z + 3, row * H * z + 12); n++; }
     // (Sixty a second, his own heights: the same measure as the bar's.)
-    for (const s of [0, 1] as const) { r.ath.palm(s, v); if (ev.some((x) => /:(snap|pick)$/.test(x))) (snap = w.t), (palm = Math.min(palm, v.distanceTo(ball.position) - 0.144)); const h = past[s]!; h.push(v.clone().sub(r.root.position).divideScalar(r.tall)); if (h.length > 3) h.shift(); if (h.length === 3 && w.t > start) worst = Math.max(worst, h[2]!.clone().sub(h[1]!).sub(h[1]!.clone().sub(h[0]!)).length() * 3600); }
+    for (const s of [0, 1] as const) { r.ath.palm(s, v); if (!s && ev.some((x) => /:(snap|pick)$/.test(x))) snap = w.t; if (snap > 0 && w.t > snap + 0.07 && w.t < snap + 0.09) palm = Math.min(palm, v.distanceTo(ball.position) - 0.144); const h = past[s]!; h.push(v.clone().sub(r.root.position).divideScalar(r.tall)); if (h.length > 3) h.shift(); if (h.length === 3 && w.t > start) worst = Math.max(worst, h[2]!.clone().sub(h[1]!).sub(h[1]!.clone().sub(h[0]!)).length() * 3600); }
   }
-  said.push({ throw: nm, words, shown: [...shown], "after the press": snap < 0 ? null : +(snap - (T0 - t.early)).toFixed(2), "palm from its skin, heights": snap < 0 ? null : +(palm / r.tall).toFixed(3), "hardest jerk of a hand": Math.round(worst) });
+  said.push({ throw: nm, words, shown: [...shown], "after the press": snap < 0 ? null : +(snap - (T0 - t.early)).toFixed(2), "palm from its skin 0.08 s later, heights": snap < 0 ? null : +(palm / r.tall).toFixed(3), "hardest jerk of a hand": Math.round(worst) });
 }
 await fetch(`/shot?name=${q.get("save") ?? "air/a"}`, { method: "POST", body: await new Promise<Blob>((ok) => sheet.toBlob((b) => ok(b!))) });
 (window as Any).lot = said; document.title = "done"; void BI;

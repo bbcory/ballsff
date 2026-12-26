@@ -85,10 +85,24 @@ export function handsTo(m: Man3, b: Flying, was: Hands | null): Hands | null {
   return { at, one, left: when, k: [one === 1 ? 0 : k, one === 0 ? 0 : k] };
 }
 
+/** The rules let it snap in from a bit past his fingertips. Where his hands really have it then: on the way from there to him, as far out as they get. */
+export function atHand(m: Man3, p: V3, one: 0 | 1 | null): V3 {
+  const out = () => Math.max(...(one === null ? [short(m, 0, p), short(m, 1, p)] : [short(m, one, p)]));
+  const [l, r] = m.shoulders, to: V3 = one === null ? [(l[0] + r[0]) / 2, (l[1] + r[1]) / 2, (l[2] + r[2]) / 2] : m.shoulders[one];
+  for (let i = 0; i < 6; i++) {
+    const over = out() + 0.01, n = far(p, to) || 1;
+    if (over <= 0.01) break;
+    p = [p[0] + ((to[0] - p[0]) / n) * over, p[1] + ((to[1] - p[1]) / n) * over, p[2] + ((to[2] - p[2]) / n) * over];
+  }
+  return p;
+}
+/** It flies into them in this long: seen, never a jump. */
+export const SNAP = 0.07;
 /** It is his: out of the air and down to his chest in this long. The first part is a snap, then he has it and only brings it in. */
 export const IN = 0.3;
 /** Where the ball is while he brings it in: `t` seconds after it met his hands at `met`, `chest` = where he will hold it. It gives a little with the throw first. */
 export function broughtIn(met: V3, v: V3, chest: V3, t: number): V3 {
+  t = Math.max(0, t);
   const give = 0.05 * Math.sin(Math.PI * Math.min(1, t / 0.12)), n = Math.hypot(...v) || 1, k = smooth((t - 0.05) / (IN - 0.05));
   return [0, 1, 2].map((i) => (met[i]! + (v[i]! / n) * give) * (1 - k) + chest[i]! * k) as unknown as V3;
 }

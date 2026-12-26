@@ -4,7 +4,7 @@
  */
 import type { Air, Man } from "@/lib/rebuild/play/air";
 import { FIELD_W } from "@/lib/rebuild/play/design";
-import { broughtIn, type Flying, type Hands, handsTo, helps, IN, letGo, type Man3, type ToBall, type V3 } from "./in-the-air";
+import { atHand, broughtIn, type Flying, type Hands, handsTo, helps, IN, letGo, type Man3, SNAP, type ToBall, type V3 } from "./in-the-air";
 
 /** What it needs of a man in the picture (Rig). */
 export interface Shown {
@@ -13,7 +13,7 @@ export interface Shown {
   heading: number;
   readonly tall: number;
   readonly doing: string;
-  show(id: string, o: { flip?: boolean; in?: number; out?: number; far?: number; ground?: { x: number; y: number; face: number } | null }): boolean;
+  show(id: string, o: { flip?: boolean; in?: number; out?: number; far?: number; speed?: number; ground?: { x: number; y: number; face: number } | null }): boolean;
   /** Shoulders (left, right) and chest, as they were drawn last. */
   joints(): { shoulders: [V3, V3]; chest: V3 };
 }
@@ -37,7 +37,7 @@ export class AirMan {
   /** The last he reached for, and when. */
   private went: { h: Hands; t: number } | null = null;
   /** It is his: where it met his hands (from his chest), when, and with which hand. */
-  private met: { at: V3; t: number; one: 0 | 1 | null } | null = null;
+  private met: { at: V3; hand: V3 | null; t: number; one: 0 | 1 | null } | null = null;
   private shown: V3 | null = null;
   private upWas = 0;
   constructor(readonly id: string) {}
@@ -53,10 +53,10 @@ export class AirMan {
       else if (what === "land") {
         // (Clean: the jump he is in comes down by itself. A dive is drawn to its end.)
         if (how === "stumble") r.show("ldTrip", { flip: this.nth % 2 === 1, in: 0.08, out: 0.25 });
-        else if (how === "fall" && r.doing !== "auDive") r.show("ldBack", { in: 0.1, out: 0.3, ground: { x: m.x, y: m.y, face: r.heading } });
+        else if (how === "fall" && r.doing !== "auDive") r.show("ldBack", { in: 0.1, out: 0.3, speed: 1.35, ground: { x: m.x, y: m.y, face: r.heading } });
       } else if (what === "hands" && (how === "snap" || how === "pick") && w.ball) {
         const c = r.joints().chest, b = scene(w.ball.x, w.ball.y, w.ball.z);
-        this.met = { at: [b[0] - c[0], b[1] - c[1], b[2] - c[2]], t: w.t, one: this.was?.one ?? null };
+        this.met = { at: [b[0] - c[0], b[1] - c[1], b[2] - c[2]], hand: null, t: w.t, one: this.was?.one ?? null };
       }
     }
     if (w.held !== this.id) this.met = null;
@@ -86,14 +86,18 @@ export class AirMan {
     const j = r.joints(), c = j.chest, H = r.tall, b = w.ball;
     const ahead = [Math.sin(r.heading), -Math.cos(r.heading)] as const;
     if (this.met) {
-      const { at: from, t: since, one } = this.met, t = w.t - since;
+      const { t: since, one } = this.met, t = w.t - since - SNAP;
       // (In, and then his arms are the game's again: he has it tucked away.)
       const k = t < IN ? 1 : 1 - (t - IN) / 0.12;
       if (k > 0) {
+        const his: Man3 = { shoulders: j.shoulders, v: [0, 0, 0], ahead, H };
+        const hand = (this.met.hand ??= atHand(his, [this.met.at[0] + c[0], this.met.at[1] + c[1], this.met.at[2] + c[2]], one).map((x, i) => x - c[i]!) as unknown as V3);
+        // Into his hands first, and with them to his chest.
+        const u = Math.min(1, Math.max(0, 1 + t / SNAP)), from = hand.map((x, i) => x * u + this.met!.at[i]! * (1 - u)) as unknown as V3;
         const at = broughtIn([from[0] + c[0], from[1] + c[1], from[2] + c[2]], [0, 0, 0], [c[0] + ahead[0] * 0.17 * H, c[1] - 0.12 * H, c[2] + ahead[1] * 0.17 * H], t);
         // (The other hand comes to it on the way in.)
-        const two = Math.min(1, t / 0.14) * k;
-        r.toBall = { at, k: one === null ? [k, k] : one === 1 ? [two, k] : [k, two], palm: 1, trunk: [0, 0], look: at, eyes: Math.max(0, 1 - t / 0.2) };
+        const two = Math.min(1, Math.max(0, t / 0.14)) * k;
+        r.toBall = { at, k: one === null ? [k, k] : one === 1 ? [two, k] : [k, two], palm: 1, trunk: [0, 0], look: at, eyes: Math.max(0, Math.min(1, 1 - t / 0.2)) };
         this.shown = at;
         return;
       }

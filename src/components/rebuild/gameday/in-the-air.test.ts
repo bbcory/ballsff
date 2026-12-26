@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PULL } from "@/lib/rebuild/play/air";
-import { broughtIn, type Flying, from, handsTo, IN, later, letGo, type Man3, REACH, short } from "./in-the-air";
+import { atHand, broughtIn, type Flying, from, handsTo, IN, later, letGo, type Man3, REACH, short } from "./in-the-air";
 
 const H = 2;
 /** Standing at 0, facing away from the camera (up the field is minus z), feet `up` yards off the grass. */
@@ -44,6 +44,15 @@ describe("hands that go to the ball", () => {
     }
     expect(k).toBe(1);
     expect(most).toBeLessThan(0.16);
+  });
+  it("has a ball that snaps in from past his fingertips where his hands really get to", () => {
+    for (const p of [[0, 2.9, -0.3], [0.9, 2.3, -0.3], [0.5, 2.2, 0.6]] as const) for (const one of [null, 1] as const) {
+      const h = atHand(man(), p, one);
+      for (const s of one === null ? ([0, 1] as const) : [one]) expect(short(man(), s, h)).toBeLessThan(0.03);
+      expect(Math.hypot(h[0] - p[0], h[1] - p[1], h[2] - p[2])).toBeLessThan(0.75);
+    }
+    // (One he has already is left where it is.)
+    expect(atHand(man(), [0, 2.2, -0.2], null)).toEqual([0, 2.2, -0.2]);
   });
   it("leaves a ball alone that he can't get to, and tries for one that is nearly his", () => {
     expect(handsTo(man(), still(0, 4, 0), null)).toBeNull();
