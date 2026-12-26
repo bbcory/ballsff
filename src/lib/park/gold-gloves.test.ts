@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { gearOfOutfit, type Outfit, outfitText, readOutfit } from "@/components/park/clothes/wear";
+import { gearOfOutfit, needsOf, type Outfit, outfitText, paintFor, readOutfit } from "@/components/park/clothes/wear";
+import { roundUp } from "@/components/park/clothes/wardrobes";
 import { SQUAD_NOW } from "@/components/park/clothes/park-outfits";
 import { KINDS, traysOf } from "@/components/park/menu/closet-items";
 import { endWord } from "@/components/park/menu/one-end";
@@ -36,5 +37,12 @@ describe("gold gloves", () => {
     const plain = gearOfOutfit({ ...gold, gloves: "both", gloveC: "#ff0000" });
     expect(plain["clGlove"]).toBe("#ff0000");
     expect(plain["clGold"]).toBeUndefined();
+  });
+  it("cost nobody else anything: their paint is only built in where somebody wears them", () => {
+    GOLD.on = true;
+    const plain = needsOf(gearOfOutfit({ ...gold, gloves: "both" })), his = needsOf(gearOfOutfit(gold));
+    expect(his).toEqual(expect.arrayContaining([...plain, "gold"]));
+    expect([paintFor(plain).gold, paintFor(roundUp(plain)).gold, paintFor(roundUp(his)).gold]).toEqual([undefined, undefined, true]);
+    expect(paintFor(his).key).not.toBe(paintFor(plain).key);
   });
 });
