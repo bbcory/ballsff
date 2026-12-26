@@ -129,7 +129,8 @@ export class HoopEar extends Ear {
     } else if (ev.k === "foul" || ev.k === "charge") {
       if (ev.k === "charge") this.say(this.fall, 0.34, this.at(s.ents[ev.by]), TO_FLOOR);
       // (In the park nobody has a whistle.)
-      this.whistle(ev.k === "charge" ? TO_FLOOR + 0.25 : 0.2);
+      // Nor is it blown for a bump that is played on (non-stop basketball, no free throws): a whistle nobody stops for is what sounds random.
+      if (ev.k === "charge" || ev.shots > 0 || s.phase !== "live") this.whistle(ev.k === "charge" ? TO_FLOOR + 0.25 : 0.06);
     } else if (ev.k === "period" || ev.k === "final") {
       if (!s.park) this.say("horn", 0.2);
       if (ev.k === "final" && people && (this.stone || s.score[0] > s.score[1]))
