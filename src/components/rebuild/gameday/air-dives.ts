@@ -12,7 +12,13 @@ const FLAT = 0.15;
 /** Nothing is drawn faster than this (times its own speed): an arm or a leg would leap. */
 const FASTEST = 1.7;
 
-/** Which: by the way he flies against the way he faces (+ = to his right), and where the ball will be. `last` = his last few, newest first. */
+/** The way he stretches (radians, as `dir`): to the ball if the rules have settled that he gets to it, else the way he flies. He is carried the way he flies all the same. */
+export function stretches(way: number, c: Contact | null): number {
+  if (!c || c.ends === "short") return way;
+  const { ahead, right } = c.at3, to = c.body.dir + Math.atan2(right, ahead);
+  return Math.hypot(ahead, right) < 0.3 ? way : way + Math.max(-1.3, Math.min(1.3, turned(to - way)));
+}
+/** Which: by the way he stretches against the way he faces (+ = to his right), and where the ball will be. `last` = his last few, newest first. */
 export function diveFor(off: number, from: number, c: Contact | null, last: readonly string[] = []): { id: string; flip: boolean } {
   const a = (Math.abs(turned(off)) * 180) / Math.PI, right = turned(off) > 0, late = c?.ends === "short";
   // (Drawn to his left.)

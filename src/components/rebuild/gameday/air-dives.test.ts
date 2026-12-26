@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { leap, newAir, newMan, stepAir } from "@/lib/rebuild/play/air";
-import { diveFor, DiveShow, facing, frameOf, handsOf } from "./air-dives";
+import { diveFor, DiveShow, facing, frameOf, handsOf, stretches } from "./air-dives";
 import { DIVES } from "./dives";
 
 const rad = (d: number) => (d * Math.PI) / 180;
@@ -16,6 +16,12 @@ describe("the dives of free football", () => {
     expect(diveFor(rad(-80), 0, null)).toEqual({ id: "dvSide", flip: false });
     expect(handsOf(DIVES["dvSide"]!, false).right).toBeLessThan(-0.6);
     expect(handsOf(DIVES["dvSide"]!, true).right).toBeGreaterThan(0.6);
+  });
+  it("stretches to the ball and not the way he runs, when he gets to it", () => {
+    const c = (ahead: number, right: number, ends = "caught") => ({ ends, at3: { ahead, right, high: 0.5 }, body: { dir: 0.2 } }) as unknown as Parameters<typeof stretches>[1];
+    expect(stretches(0.2, c(0.5, 0.5))).toBeCloseTo(0.2 + Math.PI / 4);
+    expect(stretches(0.2, c(0.5, 0.5, "short"))).toBe(0.2);
+    expect(stretches(0.2, null)).toBe(0.2);
   });
   it("is flat at once, has it as the ball is there, is down as the rules have him down, and never goes back", () => {
     for (const d of Object.values(DIVES)) for (const lead of [null, 0.02, 0.13, 0.3, 0.5]) {

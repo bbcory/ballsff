@@ -5,7 +5,7 @@
 import { type Air, ballIn, BODY, feetAt, type Man, reach } from "@/lib/rebuild/play/air";
 import type { Contact } from "@/lib/rebuild/play/contact";
 import { FIELD_W } from "@/lib/rebuild/play/design";
-import { DiveShow, diveFor, handsOf } from "./air-dives";
+import { DiveShow, diveFor, handsOf, stretches } from "./air-dives";
 import { type Chosen, chooseCatch } from "./catch-choice";
 import { atHand, broughtIn, from, type Hands, helps, IN, IN_LOW, letGo, type Man3, shortOf, sideOf, SNAP, SOON, type ToBall, type V3 } from "./in-the-air";
 import { beside, follow, type Rival, type Struck } from "./up-together";
@@ -241,10 +241,10 @@ export class AirMan {
     const v = Math.hypot(m.vx, m.vy), l = m.leap!;
     if (kind === "dive") {
       // (Air-dives.ts: on the clock of the rules, until he runs again.)
-      const one = diveFor(turned(l.way - m.dir), l.from, m.contact, this.last);
+      const to = stretches(l.way, m.contact), one = diveFor(turned(to - m.dir), l.from, m.contact, this.last);
       this.last.unshift(one.id);
       this.last.length = Math.min(this.last.length, 8);
-      this.dive = new DiveShow(one.id, one.flip, l.at, l.len, l.way);
+      this.dive = new DiveShow(one.id, one.flip, l.at, l.len, to);
       this.dive.begin(r, l.from > 0);
       return;
     }
