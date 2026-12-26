@@ -390,6 +390,16 @@ async function smash(g: Page) {
   await sleep(400);
   const p1 = await points();
   console.log(`  8 quick taps on plus: ${now[q]} 45 to ${(await build()).ceil[q]}, points ${p0} to ${p1}`);
+  const m0 = (await build()).ceil[q];
+  const tapOf = (w: string) => g.eval(`[...document.querySelectorAll('button')].find(b=>(b.getAttribute('aria-label')??'')===${JSON.stringify(now[q]!)}+${JSON.stringify(w)})?.click()`);
+  await tapOf(" down one"), await sleep(250);
+  const m1 = (await build()).ceil[q];
+  await tapOf(": one point more"), await sleep(250);
+  const m2 = (await build()).ceil[q];
+  await tapOf(" down one"), await sleep(250);
+  const m3 = (await build()).ceil[q];
+  console.log(`  minus ${m0}>${m1}, plus >${m2}, minus >${m3}`);
+  if (m3 !== m1) bad(`minus right after plus: ${m1} became ${m3}`);
   if (p0 - p1 > 8 || (await build()).ceil[q] <= 45) bad(`8 quick taps on plus cost ${p0 - p1} points`);
   // Spend for me from a half-spent build, one Undo after it, and another body after it.
   const half = await build();
@@ -428,9 +438,25 @@ async function smash(g: Page) {
   if ((await saved(g, 0)) !== null) bad("a half-made player was saved as a career");
   if (await press(g, "New career", "document.querySelector('[role=radiogroup][aria-label=Position]')")) {
     await sleep(700);
-    const back0 = await build();
-    console.log("  opened again after closing in the middle:", JSON.stringify(back0?.ceil) === JSON.stringify(JSON.parse(mid).ceil) ? "he is still there" : "a new empty player (what was made is gone)");
-    await look(g, "break-opened-again");
+    const asked = await look(g, "break-opened-again");
+    if (!/Go on with him/.test(await g.text())) bad("closed in the middle: he isn't asked for");
+    else {
+      await g.tap("Go on", true);
+      await sleep(1200);
+      const at2 = await title(g);
+      for (let i = 0; i < 12 && !(await build()); i++) await back(g), await sleep(400);
+      const back0 = await build();
+      console.log("  closed on Your look, came back on:", at2, "| the same man:", JSON.stringify(back0) === mid);
+      if (JSON.stringify(back0) !== mid) bad("closed in the middle: he came back different");
+      // Closed again; this time he starts over, and the old one must not come back a third time.
+      await g.go("/rebuild?at=career", 2000);
+      await press(g, "New career", "document.querySelector('[role=radiogroup][aria-label=Position]')");
+      await sleep(600);
+      await g.tap("Start over", true);
+      await sleep(500);
+      if (Object.values<number>((await build())?.ceil ?? { x: 99 }).some((x) => x > 45)) bad("Start over didn't start over");
+    }
+    void asked;
   }
   void list;
   // 7. Start pressed five times in a blink makes one career.
