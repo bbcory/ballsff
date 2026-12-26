@@ -246,11 +246,37 @@ const put = (s: Slice, ceil: Ratings) => s.attrs.reduce((n, k) => n + (ceil[k] ?
  * more into another one himself.
  */
 export function openRest(t: BuilderTable, b: Build): Build {
+  const plain = restOf(t, b);
+  // What he raised says what kind of man he is: a dunker and a post scorer share their pies, and shouldn't come out the same. So what goes with it
+  // is wanted more and the rest less, as far as that costs him two points of overall at the most.
+  const mine = new Set(know(t).attrs.filter((k) => (b.ceil[k] ?? BOTTOM) >= RAISED));
+  if (!mine.size) return plain;
+  const near = new Set([...mine].flatMap((k) => GOES_WITH[k] ?? []));
+  const least = Math.min(openOverall(t, plain.ceil), topOf(b)) - 2;
+  for (const by of [7, 4, 2.4, 1.6]) {
+    const x = restOf(t, b, (k) => (mine.has(k) ? 1 : near.has(k) ? by : 1 / by));
+    if (openOverall(t, x.ceil) >= least) return x;
+  }
+  return plain;
+}
+/** Raised by himself: from here on a rating says who he is. */
+const RAISED = 70;
+/** What comes with what, in both sports. */
+const GOES_WITH: Record<string, string[]> = {
+  dnk: ["vrt", "lay", "acc", "spd"], lay: ["hnd", "acc", "cls", "swb"], cls: ["pst", "str", "lay"], pst: ["cls", "str", "mid"], mid: ["ft", "hnd", "tp"], tp: ["ft", "mid", "sta"], ft: ["mid", "tp"],
+  hnd: ["swb", "acc", "mid"], swb: ["hnd", "spd", "acc"], pac: ["vsn", "hnd"], vsn: ["pac", "hnd"], idf: ["blk", "str", "drb"], pdf: ["stl", "acc", "spd"], stl: ["pdf", "acc", "vsn"], blk: ["idf", "vrt", "drb"], orb: ["drb", "str", "vrt", "cls"], drb: ["orb", "str", "idf"],
+  spd: ["acc"], acc: ["spd", "agi"], agi: ["acc"], vrt: ["dnk", "blk"], str: ["pst", "idf", "pow", "prp", "rsh", "prs", "tup"], sta: ["pdf", "tp", "spd"],
+  ths: ["thm", "awr"], thm: ["ths", "awr", "tup"], thd: ["thp", "tor"], thp: ["thd", "thm"], tup: ["awr", "thm", "str"], tor: ["elu", "spd", "acc"], vis: ["awr", "agi"], elu: ["agi", "acc"], pow: ["str", "bsc"], bsc: ["pow", "str"],
+  cth: ["awr", "bsc", "rte"], rte: ["agi", "rel", "cth"], rel: ["rte", "acc"], cit: ["str", "cth", "vrt"], yac: ["elu", "spd", "acc"], pbk: ["rbk", "str"], rbk: ["pbk", "str"],
+  prf: ["acc", "agi", "spd"], prp: ["str", "rsh"], rsh: ["str", "tak"], tak: ["pur", "str"], pur: ["tak", "spd"], zon: ["awr", "bsk"], man: ["agi", "spd", "prs"], prs: ["str", "man"], bsk: ["zon", "awr"], bli: ["acc", "prf", "tak"], awr: ["pur", "zon", "vis", "tup"],
+};
+function restOf(t: BuilderTable, b: Build, lean: (k: string) => number = () => 1): Build {
+  const all = rolesOf(t).map((r) => ({ ...r, weight: Object.fromEntries(Object.entries(r.weight).map(([k, w]) => [k, w * lean(k)])) }));
   const want = chosen(t, b.pie);
   const against = want && t.pies.skill.some((s) => s !== want && put(s, b.ceil) > put(want, b.ceil) + 4);
   const best = (l: Build[]) => l.reduce((x, y) => (openOverall(t, y.ceil) > openOverall(t, x.ceil) ? y : x));
-  if (!want || against) return best(rolesOf(t).map((r) => spendFor(t, b, r)));
-  const roles = rolesOf(t).filter((r) => r.skill.includes(want.k));
+  if (!want || against) return best(all.map((r) => spendFor(t, b, r)));
+  const roles = all.filter((r) => r.skill.includes(want.k));
   // Each time another skill stands out more than the one he picked, that one is wanted less: size stops a small forward's rebounding, and what is
   // left then goes round to his passing and his defense, not into making him a better finisher than rebounder.
   let tries = roles.map((r) => ({ weight: { ...r.weight }, x: spendFor(t, b, r) }));
