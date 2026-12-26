@@ -72,8 +72,9 @@ export function jumpFor(speed: number, off: number, nth: number, /** Where the b
   // (Drawn to his left.)
   if (a > 0.75) return { id: "auSide", flip: off > 0 };
   // Straight on: turned to one that comes from behind him, over to one beside him; the rest take turns.
-  if (at && at.ahead < -0.02) return { id: "auTurn", flip: Math.abs(at.right) > 0.05 ? at.right > 0 : nth % 2 === 1 };
-  if (at && Math.abs(at.right) > 0.17) return { id: "auLean", flip: at.right > 0 };
+  // (He is brought a good way to it: only one that is still behind him then needs the turn.)
+  if (at && (at.ahead < -0.16 || (at.ahead < -0.04 && nth % 3 === 0))) return { id: "auTurn", flip: Math.abs(at.right) > 0.05 ? at.right > 0 : nth % 2 === 1 };
+  if (at && Math.abs(at.right) > 0.2) return { id: "auLean", flip: at.right > 0 };
   return { id: (["auRun2", "auRun", "auHang"] as const)[nth % 3]!, flip: (nth >> 1) % 2 === 1 };
 }
 
@@ -116,7 +117,7 @@ export class AirMan {
     // What has become of him, seen in him and in the ball: no word can get lost on its way here. (A landing after a bump is another drawing's.)
     if (this.wasUp && !m.leap) this.lands(r, m);
     // (Down and free to run: his legs are his own at once. Only one who stands there comes down as it is drawn, until his thumb wants something.)
-    if (!m.leap && /^au(Up|Run|Side|Back)/.test(r.doing) && (Math.hypot(m.vx, m.vy) > 1.8 || Math.hypot(...m.stick) > 0.15)) r.quit(0.12);
+    if (!m.leap && /^au/.test(r.doing) && (Math.hypot(m.vx, m.vy) > 1.8 || Math.hypot(...m.stick) > 0.15)) r.quit(0.12);
     // (Out of a stumble as soon as he has caught himself and his thumb wants to go on.)
     if (r.doing === "ldTrip" && !m.leap && (this.tripped += dt) > 0.2 && Math.hypot(...m.stick) > 0.3) r.quit(0.14);
     else if (r.doing !== "ldTrip") this.tripped = 0;

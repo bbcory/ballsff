@@ -119,6 +119,7 @@ describe("a man who goes up for it, as he is seen", () => {
     // (A dive is one of the dives, turned so that it goes the way he flies.)
     m.stick = [0, 1];
     doing.doing = "";
+    r.show = (id) => (r.did.push(id), (doing.doing = id), true);
     leap(w, m, "dive");
     go(1);
     expect(r.did.at(-1)).toMatch(/^dv/);
