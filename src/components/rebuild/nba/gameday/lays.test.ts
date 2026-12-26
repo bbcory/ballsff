@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import pack from "@/components/rebuild/athlete/packs/nba-layups";
+import { BASKETBALL } from "../../gameday/fit";
+import { pickFinish, skillsOf } from "./finishes";
+
+const man = (lay: number, ht: number, id: string) => ({ id, ht, wt: 200, n: "x", a: { ins: lay, mid: 70, tp: 70, ft: 70, hnd: lay, pas: 70, orb: 60, drb: 60, idf: 60, pdf: 60, stl: 60, blk: 60, ath: 74, iq: 70 }, td: {} }) as never;
+/** What share of his lay-ups are plain, good, and only the best's. */
+function mix(lay: number, ht = 77) {
+  const c = [0, 0, 0], ids = new Map<string, number>();
+  let n = 0;
+  for (let m = 0; m < 40; m++) {
+    let last: string[] = [];
+    for (let k = 0; k < 40; k++, n++) {
+      const f = pickFinish(man(lay, ht, `m${m}`), { kind: "layup", n: m * 1000 + k * 37, wide: (k * 13) % 70, right: k % 2 === 0, oop: false, put: k % 9 === 0, quick: k % 5 === 0, fast: k % 6 === 0, move: null, foot: undefined } as never, true, "", last, true);
+      const show = BASKETBALL.get(f.id)![1];
+      c[show <= -0.4 ? 0 : show >= 0.6 ? 2 : 1]!++;
+      ids.set(f.id, (ids.get(f.id) ?? 0) + 1);
+      last = [f.id, ...last].slice(0, 5);
+    }
+  }
+  return { plain: c[0]! / n, best: c[2]! / n, ids };
+}
+describe("lay-ups by how good a finisher he is", () => {
+  it("tells a good one from a poor one", () => {
+    const [poor, ok, good] = [mix(45), mix(66), mix(92)];
+    expect(skillsOf(man(92, 77, "a")).of["layup"]).toBeGreaterThan(0.8);
+    expect(poor.plain).toBeGreaterThan(0.55);
+    expect(poor.best).toBeLessThan(0.05);
+    expect(good.best).toBeGreaterThan(0.6);
+    expect(good.plain).toBeLessThan(0.12);
+    expect(ok.best).toBeGreaterThan(poor.best);
+    expect(ok.best).toBeLessThan(good.best);
+  });
+  it("leaves nobody with one lay-up for all of it", () => {
+    for (const lay of [45, 66, 92]) for (const ht of [73, 78, 84]) expect(Math.max(...mix(lay, ht).ids.values()) / 1600).toBeLessThan(0.34);
+  });
+  it("uses every one of the pack somewhere", () => {
+    const seen = new Set([45, 66, 80, 92].flatMap((l) => [73, 78, 84].flatMap((h) => [...mix(l, h).ids.keys()])));
+    for (const id of Object.keys(pack.like).filter((x) => !/2$/.test(x) && x !== "l_360")) expect(seen).toContain(id);
+  });
+});
