@@ -14,7 +14,7 @@ import { setParkCourt } from "@/lib/park/court";
 import { ParkGame } from "@/lib/park/game/game";
 import { ONE, oneMan, oneSetup } from "@/lib/park/game/one";
 import { phone } from "@/lib/park/kept";
-import { beginOne, endOne, keepOne, type OneGame } from "@/lib/park/one-kept";
+import { backOne, beginOne, endOne, keepOne, type OneGame } from "@/lib/park/one-kept";
 import { habitLine, metMan } from "@/lib/park/one-known";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 
@@ -38,7 +38,8 @@ function hisCourt(number: number) {
 export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; onDone: () => void }) {
   // The game he was in if the phone cut one off, else a new one against the row's next man: written down as begun before it is drawn.
   const [run, setRun] = useState<OneGame>(() => {
-    const g = beginOne(phone(), newSeed(), you).game;
+    // (Opened from the card where a rematch waits: that one.)
+    const g = (backOne(phone(), newSeed(), you) ?? beginOne(phone(), newSeed(), you)).game;
     hisCourt(g.number);
     return g;
   });
@@ -117,11 +118,12 @@ export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; 
     };
     return [online, game];
   }, [me, run, man]);
-  /** The next man after a win, the first again after a loss: a new game, begun as it opens. */
+  /** The next man after a win, the same one if he may run it back, the first again when the row is over: a new game, begun as it opens. */
   const next = useCallback(() => {
     ask(false);
     setEnded(null);
-    setRun(beginOne(phone(), newSeed(), you).game);
+    // (The same man again, once a row, if that is on offer: one-kept.ts knows.)
+    setRun((backOne(phone(), newSeed(), you) ?? beginOne(phone(), newSeed(), you)).game);
   }, [ask, you]);
   // Leaving in the middle is asked about once; after the end there is nothing to lose.
   const leave = useCallback(() => (game.over ? onDone() : ask(true)), [game, onDone, ask]);
@@ -212,7 +214,7 @@ function Hud({ game, hold, asking, ended, against, tells, onAway, onLeave, onSta
         <style>{OVER}</style>
         {ended && seen && (
           <div className="absolute inset-0 z-[70]" style={{ touchAction: "none" }}>
-            <RowEnd against={against} tells={tells} won={ended.won} lost={ended.lost} best={ended.best} onNext={onNext} onLeave={onDone} />
+            <RowEnd again={ended.back} against={against} tells={tells} won={ended.won} lost={ended.lost} best={ended.best} onNext={onNext} onLeave={onDone} />
           </div>
         )}
       </>
