@@ -30,7 +30,7 @@ export interface Legs {
 }
 export const LEGS: Readonly<Record<Exclude<Feel, "A">, Legs>> = {
   B: { go: 0.12, stop: 0.12, face: 0.12, top: 1, sheds: 1.8 },
-  C: { go: 0.05, stop: 0.05, face: 0.06, top: 1.1, sheds: 2 },
+  C: { go: 0.05, stop: 0.045, face: 0.06, top: 1.1, sheds: 2 },
 };
 /** The stick: how far the thumb has to be from its middle for full speed, how far the middle lets it go before it comes along, and where it begins (pixels). */
 export const PAD: Readonly<Record<Feel, { full: number; rim: number; dead: number }>> = {
