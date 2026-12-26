@@ -2929,7 +2929,7 @@ export class Stage {
     const o = { flip: t.flip, hold: true, speed: t.speed, ground: { x, y, face: him.heading } };
     him.show(t.id, { ...o, in: 0.08 });
     // (The further off he is, the longer he takes into it: nobody is snapped there.)
-    return foe.show(`${t.id}b`, { ...o, in: clamp(0.08 + 0.1 * Math.abs(Math.hypot(foe.spot[0] - x, foe.spot[1] - y) - 1.3), 0.12, 0.24), far: him.tall / foe.tall });
+    return foe.show(`${t.id}b`, { ...o, in: clamp(0.08 + 0.1 * Math.abs(Math.hypot(foe.spot[0] - x, foe.spot[1] - y) - 1.3), over ? 0.2 : 0.12, 0.24), far: him.tall / foe.tall });
   }
   /** Free football: two men up for one ball touch, and what it does to each (bumps.ts). Also how he comes down after it. */
   private jostled(sim: PlaySim, ev: string): boolean {
