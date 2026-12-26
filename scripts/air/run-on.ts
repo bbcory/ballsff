@@ -1,36 +1,49 @@
-/** After the catch (B and C): how long he runs, how it ends, how good the jumps were.   bun scripts/air/run-on.ts */
-import type { AirEnd, AirPractice, AirRun } from "../../src/lib/rebuild/play/air-practice";
+/** ONE ON ONE at the Lot (B and C): a new line-up for every ball, he catches it, and then it is him and the corner to the end zone.   bun scripts/air/run-on.ts [balls] */
+import { makeRng } from "../../src/lib/games/rng";
+import { setParkField } from "../../src/lib/park/field";
+import { AirPractice, orderOf, THROWS, type AirEnd, type AirMode, type AirRun } from "../../src/lib/rebuild/play/air-practice";
+import { FIELD_W } from "../../src/lib/rebuild/play/design";
 import type { Feel } from "../../src/lib/rebuild/play/feel";
+import { L, play } from "./feel";
 import { THUMBS } from "./goals";
-import { run } from "./on";
-/** `wiggles`: he cuts every so often instead of running straight on. */
-export function runOn(f: Feel, level: number, wiggles: boolean, balls = 40, seeds = [1, 2, 3], alone = 0) {
-  const runs: AirRun[] = [], ends: AirEnd[] = [];
-  let slow = 0, jump = 0, cut: { of: AirRun | null; at: number; way: number } = { of: null, at: -1, way: 0 };
-  for (const seed of seeds) {
-    let had: AirRun | null = null, end: AirEnd | null = null;
-    const o = run(balls, seed, alone ? balls : 0, THUMBS.good, level, undefined, (s: AirPractice) => {
-      if (s.feel !== f) s.feel = f;
-      if (s.end && s.end !== end) ends.push((end = s.end));
-      if (s.carry && s.carry !== had && s.carry.over) runs.push((had = s.carry)), (slow = Math.max(slow, s.carry.overAt - s.carry.at));
-    }, (s) => {
-      if (!wiggles || !s.carry || s.carry.over) return false;
-      const m = s.me, at = (x: { x: number; y: number }) => Math.hypot(x.x - m.x, x.y - m.y), c = [...(s as unknown as { corners: { x: number; y: number }[] }).corners].filter((x) => (x.y - m.y) * s.way > -0.5).sort((p, q) => at(p) - at(q))[0];
-      // (Straight at him; this near one hard cut to the side with more field, then up the field again.)
-      if (cut.of !== s.carry) cut = { of: s.carry, at: -1, way: 0 };
-      if (c && cut.at < 0 && at(c) < 4) cut = { of: s.carry, at: s.t, way: m.x < 12 ? 1 : m.x > 41 ? -1 : c.x > m.x ? -1 : 1 };
-      const cuts = cut.at >= 0 && s.t - cut.at < 0.3;
-      if (cut.at >= 0 && s.t - cut.at > 0.8) cut.at = -1;
-      s.run(cuts ? cut.way : 0, cuts ? 0.15 * s.way : s.way);
-      return true;
-    });
-    jump = Math.max(jump, o.jump);
+/** When he cuts: this near to him (yards), and how exact that is. `straight`: he doesn't. */
+export const CUTS = { straight: null, good: { at: 1.6, sd: 0.25 }, first: { at: 1.7, sd: 0.9 } } as const;
+export interface Duel { end: AirEnd; run: AirRun | null; gap: number; far: number; cuts: number; jump: number; moss: boolean; still: number }
+export function duel(f: Feel, level: number, who: "good" | "first", cut: keyof typeof CUTS, balls: number, mode: AirMode = "covered"): Duel[] {
+  setParkField("lot");
+  const out: Duel[] = [], O = orderOf(mode), K = CUTS[cut], T = THUMBS[who];
+  for (let n = 0; n < balls; n++) {
+    const r = makeRng(n * 31 + 7), s = new AirPractice({ off: L[0]!, def: L[1]!, play, los: 52, rng: makeRng(n + 1) }, mode, O[n % O.length]!, n % 2 ? 1 : -1, level, { left: 0, right: FIELD_W, far: 56 });
+    s.feel = f; s.snap();
+    const dive = !!THROWS[s.kind].past || s.kind === "low", press = 0.27 + r.normal() * T.sd, short = T.short + r.normal() * T.off, side = r.normal() * T.off;
+    let up = false, d: Duel | null = null, at = 9, jump = 0, turn = { until: -1, way: 1, next: 0 }; const roll = () => (at = K ? K.at + r.normal() * K.sd : -9), was = new Map<string, [number, number]>(); roll();
+    for (let i = 0; i < 60 * 20 && !(s.end && (!s.carry || s.ready)); i++) {
+      const m = s.me, b = s.free.ball, c = s.cb, W = s.way, gap = c ? Math.hypot(c.x - m.x, c.y - m.y) : 99;
+      if (s.flying && b && !b.loose) {
+        const left = b.aim.t - s.free.t, dx = b.aim.x + side - m.x, dy = b.aim.y - short * W - m.y, q = Math.hypot(dx, dy), go = Math.min(1, q / Math.max(0.1, left) / m.top + 0.03);
+        if (!m.leap) s.run(q < 0.12 ? 0 : (dx / q) * go, q < 0.12 ? 0 : (dy / q) * go);
+        if (s.kind !== "chest" && left <= press && !up) (up = true), s.press(dive ? "dive" : "jump");
+      } else if (s.carry && !s.carry.over) {
+        // Straight for the line; as the corner is this near, one hard cut to the side with the field (away from him if there is room), then on.
+        if (!m.leap && gap < at && s.t > turn.next) (turn = { until: s.t + 0.22, way: m.x < 9 ? 1 : m.x > FIELD_W - 9 ? -1 : c!.x > m.x ? -1 : 1, next: s.t + 1.4 }), roll();
+        s.run(s.t < turn.until ? turn.way : 0, s.t < turn.until ? 0.2 * W : W);
+      } else s.run(0, W);
+      const had = s.end; s.step();
+      for (const e of s.ents) { const p = was.get(e.id); if (p) jump = Math.max(jump, Math.hypot(e.x - p[0], e.y - p[1])); if (p && d && (s.carry?.over === "tackled" || s.carry?.over === "touchdown") && s.t - s.carry.overAt > 0.03 && (e.id === m.id || (s.carry.over === "tackled" && e.id === c?.id))) d.still = Math.max(d.still, Math.hypot(e.x - p[0], e.y - p[1])); was.set(e.id, [e.x, e.y]); }
+      if (s.end && !had) out.push((d = { end: s.end, run: s.carry, gap: c ? Math.hypot(c.x - m.x, c.y - m.y) : 99, far: 48 - m.y, cuts: 0, jump: 0, moss: c?.mossed != null, still: 0 }));
+    }
+    if (d) (d.cuts = s.free.events.filter((e) => e.startsWith("cut:")).length), (d.jump = jump);
   }
-  return { runs, ends, slow, jump };
+  setParkField(null);
+  return out;
 }
-if (import.meta.main) for (const f of ["B", "C"] as const) for (const level of [0.1, 0.5, 0.9]) for (const w of [false, true]) {
-  const o = runOn(f, level, w), by: Record<string, number> = {}, t: Record<string, number> = {}, y = o.runs.map((r) => r.yards).sort((a, b) => a - b), s = o.runs.map((r) => r.overAt - r.at).sort((a, b) => a - b), n = o.ends.filter((e) => e.kind === "caught").length;
-  for (const r of o.runs) by[r.over!] = (by[r.over!] ?? 0) + 1;
-  for (const e of o.ends) t[`${e.timed}${e.kind === "caught" ? "" : " (no catch)"}`] = (t[`${e.timed}${e.kind === "caught" ? "" : " (no catch)"}`] ?? 0) + 1;
-  console.log(f, level, w ? "cuts" : "straight", `| ${n} caught, over a man ${o.ends.filter((e) => e.over).length} |`, JSON.stringify(by), `| yards ${[0.25, 0.5, 0.9].map((p) => y[Math.floor(p * (y.length - 1))]?.toFixed(0)).join(" / ")} | seconds ${[0.5, 0.9, 1].map((p) => s[Math.floor(p * (s.length - 1))]?.toFixed(1)).join(" / ")} | farthest step ${o.jump.toFixed(2)}`, w ? "" : JSON.stringify(t));
+export const share = (o: readonly Duel[], is: (d: Duel) => boolean) => o.filter(is).length / Math.max(1, o.length);
+if (import.meta.main) {
+  const N = Number(process.argv[2]) || 160, pc = (x: number) => `${Math.round(100 * x)}`;
+  for (const f of ["B", "C"] as const) for (const level of [0.2, 0.5, 0.9]) for (const [who, cut] of [["good", "good"], ["good", "straight"], ["first", "first"]] as const) {
+    const o = duel(f, level, who, cut, N), got = o.filter((d) => d.run), feet = got.filter((d) => d.run!.over !== "down"), clean = feet.filter((d) => !d.end.over && d.gap >= 1), hard = feet.filter((d) => d.end.over || d.gap < 1), td = (d: Duel) => d.run!.over === "touchdown", pts = (d: Duel) => (d.run ? (1 + (d.end.over ? 1 : 0) + (td(d) ? 3 : 0)) * (d.end.perfect ? 2 : 1) : 0);
+    const sum = o.map(pts), four = Array.from({ length: Math.floor(sum.length / 4) }, (_, i) => sum.slice(i * 4, i * 4 + 4).reduce((a, b) => a + b, 0)).sort((a, b) => a - b), t = got.map((d) => d.run!.overAt - d.run!.at).sort((a, b) => a - b), how: Record<string, number> = {};
+    for (const d of got) how[d.run!.over!] = (how[d.run!.over!] ?? 0) + 1;
+    console.log(f, level, `${who} thumb, ${cut === "straight" ? "straight on" : "cuts"}`.padEnd(24), `caught ${pc(got.length / o.length)} | perfect ${pc(share(got, (d) => d.end.perfect))} | over him ${pc(share(got, (d) => d.end.over))}, mossed ${pc(share(got, (d) => d.moss))} | touchdown: clean ${pc(share(clean, td))} of ${clean.length}, contested ${pc(share(hard, td))} of ${hard.length}, all ${pc(share(got, td))} |`, JSON.stringify(how), `| to the line ${[0.1, 0.5, 0.9].map((p) => [...got].map((d) => d.far).sort((a, b) => a - b)[Math.floor(p * (got.length - 1))]!.toFixed(0)).join("/")} | gap ${[0.1, 0.5, 0.9].map((p) => [...got].map((d) => d.gap).sort((a, b) => a - b)[Math.floor(p * (got.length - 1))]!.toFixed(1)).join("/")} | run ${t[t.length >> 1]?.toFixed(1)} s, most ${t[t.length - 1]?.toFixed(1)} | a go: half ${four[four.length >> 1]}, best tenth ${four[Math.floor(four.length * 0.9)]}, most ${four[four.length - 1]} | cuts ${(got.reduce((a, d) => a + d.cuts, 0) / got.length).toFixed(1)}, step ${Math.max(...o.map((d) => d.jump)).toFixed(2)}, still ${Math.max(...o.map((d) => d.still)).toFixed(3)}`);
+  }
 }

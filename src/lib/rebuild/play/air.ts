@@ -18,7 +18,7 @@
  */
 
 import { settle, type Contact, type Plan } from "./contact";
-import { type Feel, GRABS, LEGS, stride } from "./feel";
+import { type Feel, GRABS, LEGS, stride, TIMED } from "./feel";
 
 export const LEAP = {
   jump: { off: 0, peak: 0.26, len: 0.56 },
@@ -113,7 +113,7 @@ export interface Man {
   /** The thumb: a direction, length 0 to 1. */
   stick: [number, number];
   /** B and C (feel.ts): the ball snaps in from only this share of the way, his hands reach this much farther (shares of his height). Not there: A. */
-  grabs?: { snap: number; reach: number };
+  grabs?: { snap: number; reach: number; spot: number };
   /** How far the thumb itself is pushed, where the way it points has been cut short (at the end of the field): enough to get him up. */
   asks?: number;
   up: number;
@@ -129,6 +129,10 @@ export interface Man {
   bumped: { hard: 0 | 1 | 2; at: number } | null;
   /** The ball is decided and he is done with it: he doesn't stand in the other one's way any more, he is the one who gives way, to the side. */
   yields?: boolean;
+  /** B and C: beaten so clearly in this jump (when he pressed) that he comes down on his back and lies there. */
+  mossed?: number | null;
+  /** B and C: after the man with the ball he is this many times as fast. */
+  rush?: number;
   /** How much worse his jump may be timed than the receiver's and he still gets a hand on it (seconds). Between two people: he has to be a little better. */
   edge?: number;
   /** The computer's man: how good he is when both have a hand at it. */
@@ -296,12 +300,21 @@ export function throwBall(w: Air, from: { x: number; y: number; z: number }, to:
 
 /** B or C, and not as it always was. */
 const quickOf = (w: Air) => (w.feel && w.feel !== "A" ? w.feel : null);
+/** Seconds his press was off the best moment for a ball that is at him at `t` (over 0: too early). Null: he isn't off his feet. */
+export const offBy = (m: Man, t: number) => (m.leap ? t - m.leap.at - LEAP[m.leap.kind].peak : null);
+/** The rare one (feel.ts TIMED). */
+export function perfectTouch(m: Man, b: { x: number; y: number }, t: number): boolean {
+  const o = m.leap?.from ? null : offBy(m, t);
+  return o !== null && Math.abs(o) <= TIMED.perfect && (m.leap!.kind === "dive" || hyp(b.x - m.x, b.y - m.y) <= (m.grabs?.spot ?? 0) * m.tall);
+}
+/** How long he lies there when he has been beaten like that, seconds. */
+const MOSSED = 1.5;
 /** How they run and catch from now on, all of them. */
 export function setFeel(w: Air, men: readonly Man[], f: Feel) {
   if (f === "A") delete w.feel;
   else w.feel = f;
   for (const m of men) if (f === "A") delete m.grabs;
-  else m.grabs = { snap: GRABS[f].snap, reach: GRABS[f].reach };
+  else m.grabs = { snap: GRABS[f].snap, reach: GRABS[f].reach, spot: GRABS[f].spot };
 }
 
 /** The oldest press that still counts from when it was made, in steps. */
@@ -510,7 +523,7 @@ export function legs(w: Air, m: Man, dt: number) {
     if (m.leap) {
       if (n > 0.2 && m.leap.kind === "jump") [m.vx, m.vy] = [m.vx + (sx / n) * drift * dt, m.vy + (sy / n) * drift * dt];
     } else if (quick) {
-      const most = m.top * quick.top, go = most * len * (m.slow > 0.06 ? 0.62 : 1), want = n > 0.08;
+      const most = m.top * quick.top * (m.rush ?? 1), go = most * len * (m.slow > 0.06 ? 0.62 : 1), want = n > 0.08;
       [m.vx, m.vy] = stride(quick, m.vx, m.vy, want ? (sx / n) * go : 0, want ? (sy / n) * go : 0, most, Math.sqrt(m.accel / QUICK), dt);
       // He faces where the thumb points, at once; standing, he looks for the ball.
       const b = w.ball, look = want ? Math.atan2(sx, sy) : b && !w.held && !w.dead ? Math.atan2(b.x - m.x, b.y - m.y) : m.dir, a = Math.atan2(Math.sin(look - m.dir), Math.cos(look - m.dir)), most1 = ((want ? 1 : 0.4) * Math.PI * dt) / quick.face;
@@ -547,13 +560,15 @@ export function legs(w: Air, m: Man, dt: number) {
   // (Said at the contact, and kept.)
   const said = m.contact && m.contact.press === l.at && w.t >= m.contact.t ? m.contact.after : null;
   const how = said === "stumble" ? "stumble" : said === "feet" ? "clean" : l.kind === "dive" || m.bumped?.hard === 2 ? "fall" : m.bumped?.hard === 1 ? "stumble" : "clean";
+  const mossed = m.mossed === l.at;
   m.leap = m.lift = null;
   m.up = 0;
   // He slides on a little.
   if (l.kind === "dive") [m.vx, m.vy] = [m.vx * 0.5, m.vy * 0.5];
-  if (how === "fall") [m.down, m.ground] = [9, { at: w.t, from: 0, up: null, why: l.kind === "dive" ? "dive" : "knock" }];
+  if (mossed) [m.down, m.ground, m.vx, m.vy, m.mossed] = [MOSSED, { at: w.t, from: w.t + MOSSED - LEAP.rises, up: w.t + MOSSED, why: "knock" }, m.vx * 0.4, m.vy * 0.4, null];
+  else if (how === "fall") [m.down, m.ground] = [9, { at: w.t, from: 0, up: null, why: l.kind === "dive" ? "dive" : "knock" }];
   else m.slow = how === "stumble" ? 0.4 : 0.05;
-  w.events.push(`land:${m.id}:${how}`);
+  w.events.push(`land:${m.id}:${mossed ? "fall" : how}`);
 }
 
 const touched = new WeakMap<Man, Map<string, number>>();
@@ -645,7 +660,7 @@ function hands(w: Air) {
     w.held = best.m.id;
     b.loose = false;
     best.m.told = true;
-    w.events.push(`hands:${best.m.id}:${best.m.side === "d" ? "pick" : "snap"}:${best.m.leap && best.time === 2 ? 2 : 1}`);
+    w.events.push(`hands:${best.m.id}:${best.m.side === "d" ? "pick" : "snap"}:${(quickOf(w) ? perfectTouch(best.m, b, w.t) : best.m.leap && best.time === 2) ? 2 : 1}`);
     return;
   }
   for (const t of tries) {
