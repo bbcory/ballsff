@@ -2823,7 +2823,10 @@ export class Stage {
           // (With time for all of it he takes any of them, and the ball goes to that hand. Short of time, one that is quick to be there.)
           const behind = Math.abs(turn(this.rigs.get(f.to)?.heading ?? 0, Math.atan2(d.x - f.toAt[0], d.y - f.toAt[1]))) > 1.7;
           const any = f.left > 0.4 ? swat2(m, this.when(sim, r), r.last["swat"], { behind, far: 1 }) : null;
-          const s = any && SWAT_AT[any] ? { id: any, flip: ball.right < 0 !== SWAT_AT[any]![1] < 0, at: SWAT_AT[any]![3] / 30 } : swatFor(m, this.when(sim, r), r.last["swat"], { ball, left: f.left });
+          // (Any of them, as long as its hand gets near enough: more than that and the ball would have to come to him.)
+          const its = any ? SWAT_AT[any] : undefined;
+          const far = its ? Math.hypot(ball.ahead - its[0], Math.abs(ball.right) - Math.abs(its[1])) : 9;
+          const s = any && SWAT_AT[any] && far < 0.3 ? { id: any, flip: ball.right < 0 !== SWAT_AT[any]![1] < 0, at: SWAT_AT[any]![3] / 30 } : swatFor(m, this.when(sim, r), r.last["swat"], { ball, left: f.left });
           r.swing = !s ? null : { id: s.id, flip: s.flip, at: s.at, air };
         }
         const s = r.swing?.air === air ? r.swing : null;
