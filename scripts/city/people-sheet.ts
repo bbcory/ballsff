@@ -126,5 +126,40 @@ for (const night of [false, true])
   }
 x.drawImage(cv, 0, 0);
 pictures.push(out.toDataURL("image/jpeg", 0.88));
+// The four at each level: whole and close up, with what each costs.
+const [LW, LH] = [240, [420, 300]];
+r.setSize(LW * 6, LH[0]! + LH[1]! + LH[0]! + LH[1]!);
+const costs: string[] = [];
+FULL.forEach((p, i) => ([0, 1, 2] as const).forEach((level, k) => {
+  const [s, m] = [scenes[0]!, person(p, false, true, level)];
+  s.add(m.ath.root);
+  const [cx, top] = [((i % 2) * 3 + k) * LW, Math.floor(i / 2) * (LH[0]! + LH[1]!)];
+  m.ath.root.rotation.y = 0.35;
+  m.ath.root.updateMatrixWorld(true);
+  const h = m.ath.headAnchor.getWorldPosition(new THREE.Vector3());
+  const all = LH[0]! * 2 + LH[1]! * 2;
+  for (const [j, y, dist, x0, z0] of [[0, 3.35, 19, 0, 0], [1, h.y + 0.6 * p.size, 6.4, h.x, h.z]] as const) {
+    cam.aspect = LW / LH[j]!;
+    cam.updateProjectionMatrix();
+    cam.position.set(x0, y + dist * 0.05, z0 + dist);
+    cam.lookAt(x0, y, z0);
+    const y0 = all - top - (j ? LH[0]! : 0) - LH[j]!;
+    r.setViewport(cx, y0, LW, LH[j]!);
+    r.setScissor(cx, y0, LW, LH[j]!);
+    r.render(s, cam);
+  }
+  let n = 0;
+  m.ath.root.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g) n += (g.index?.count ?? g.getAttribute("position").count) / 3; });
+  costs.push(`${p.name} ${level}: ${Math.round(n)}`);
+  s.remove(m.ath.root);
+  m.gone();
+}));
+console.error("triangles " + costs.join(", "));
+[out.width, out.height] = [cv.width, cv.height];
+x.drawImage(cv, 0, 0);
+x.font = "14px sans-serif";
+x.fillStyle = "#20242c";
+costs.forEach((t, i) => x.fillText(t, ((Math.floor(i / 3) % 2) * 3 + (i % 3)) * LW + 8, Math.floor(i / 6) * (LH[0]! + LH[1]!) + 18));
+pictures.push(out.toDataURL("image/jpeg", 0.9));
 (window as unknown as { SHEETS: string }).SHEETS = pictures.join("|");
 document.title = "done";
