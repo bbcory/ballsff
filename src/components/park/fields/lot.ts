@@ -122,6 +122,7 @@ function paint(size: FieldSize, kit: Kit | null, lite: boolean): HTMLCanvasEleme
   }
 
   // The field, sprayed on: end zones in the two squads' colors with their names, fat lines, numbers every ten yards.
+  // (The numbers stand the way the game camera looks, up the field, so they are read while playing.)
   const zone = (z0: number, ink: string, name: string, far: boolean) => {
     c.save();
     c.globalAlpha = 0.62;
@@ -173,7 +174,6 @@ function paint(size: FieldSize, kit: Kit | null, lite: boolean): HTMLCanvasEleme
     for (const s of [-1, 1]) {
       c.save();
       c.translate(px(s * H * 0.66), pz(-y * 3));
-      c.rotate((s * Math.PI) / 2);
       word(c, n, 0, 0, 9 * PX, "#f4f1e6", { lean: 0 });
       c.restore();
     }
