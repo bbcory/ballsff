@@ -26,6 +26,7 @@ import { newPicture } from "./look";
 import { arenaEnv, Flames, Picture, WOOD_HEAD, WOOD_VERT } from "./picture";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import type { ArcadeSet } from "./arcade-scene";
+import { parkCourt } from "@/lib/park/court";
 import type { TallCamera } from "./arcade-camera";
 import { flowing } from "@/lib/rebuild/nba/play/flow";
 import type { HoopShot, ShowCam } from "./pregame/basketball-show";
@@ -416,12 +417,20 @@ const lerpN = (a: number, b: number, t: number) => a + (b - a) * t;
 /** The arcade look's own code, once it is asked for. Empty = the court looks the way it always has. */
 let arcade: typeof import("./arcade-scene") | null = null;
 /** Before a court is made: brings the arcade look in if it is switched on. Not finding it is no reason not to play. */
-export async function arcadeReady(): Promise<void> {
+export async function arcadeReady(lite = false): Promise<void> {
   if (!arcadeOn()) {
     arcade = null;
     return;
   }
   try {
+    const park = parkCourt();
+    if (park) {
+      const p = await import("@/components/park/courts/park-scene");
+      p.choose(park.id, park.lite || lite);
+      await p.ready();
+      arcade = p as unknown as typeof import("./arcade-scene");
+      return;
+    }
     const m = await import("./arcade-scene");
     await m.ready();
     arcade = m;

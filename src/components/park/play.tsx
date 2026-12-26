@@ -7,6 +7,7 @@ import { Sheet } from "@/components/gameday/parts";
 import { isPaused } from "@/components/rebuild/gameday/sideways";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
+import { setParkCourt } from "@/lib/park/court";
 import { ParkGame } from "@/lib/park/game/game";
 import { PARK_TEAMS, parkTeam, testSquad } from "@/lib/park/game/teams";
 import { CALLS } from "@/lib/rebuild/nba/play/sim";
@@ -16,7 +17,7 @@ const US: CourtKit = {
   c: "#1d4ed8",
   c2: "#f8fafc",
   ab: "YOU",
-  city: "Your squad",
+  city: "Home court",
   name: "Your squad",
 };
 const newSeed = () => Math.floor(Math.random() * 1e6);
@@ -58,7 +59,12 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
 }
 
 function Game({ foe, onDone }: { foe: string; onDone: () => void }) {
-  const [seed, setSeed] = useState(newSeed);
+  // The court is asked for as the game opens, so it has to be named before anything below is drawn.
+  const [seed, setSeed] = useState(() => (setParkCourt("cage"), newSeed()));
+  useEffect(() => {
+    setParkCourt("cage");
+    return () => setParkCourt(null);
+  }, []);
   const shown = useMemo<OnlineGame>(() => {
     const game = new ParkGame({ seed, squad: testSquad(), seats: [0], foe });
     const sim = game.sim;
