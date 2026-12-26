@@ -8,6 +8,7 @@
  * nothing, and the ball is over at once.
  */
 import type { AirEnd, AirMode, Throw } from "@/lib/rebuild/play/air-practice";
+import { type Break, BREAKS } from "@/lib/rebuild/play/cover-one";
 
 export const ONE = {
   /** Balls a go. */
@@ -27,6 +28,11 @@ export const ONE = {
   sooner: { B: 0.6, C: 0.75 },
 } as const;
 
+/**
+ * He covers: the same four balls, the same most a ball and a go can be. A hand on it 2, an interception 3 and 2 more for taking it back to the end zone, a perfect press doubles; and
+ * brought down where he caught it is still 1. Caught and away: nothing.
+ */
+export const COVER = { stop: 1, hand: 2, pick: 3, back: 2, /** Yards after the catch that still are "where he caught it". */ yards: 5 } as const;
 /** What the rules say of one ball when it is over (the run after the catch too). */
 export interface BallFacts {
   kind: AirEnd["kind"];
@@ -36,10 +42,18 @@ export interface BallFacts {
   perfect?: boolean | undefined;
   /** He ran it into the end zone. */
   td?: boolean | undefined;
+  /** He was the corner in this one. */
+  cover?: boolean | undefined;
+  /** The receiver caught it and was brought down where he stood. */
+  stopped?: boolean | undefined;
 }
 /** His, in his hands, however it got there. */
 export const caught = (b: BallFacts) => b.kind === "caught" || b.kind === "saved";
 export function pointsOf(b: BallFacts): number {
+  if (b.cover) {
+    const n = b.kind === "picked" ? COVER.pick + (b.td ? COVER.back : 0) : b.kind === "knocked" ? COVER.hand : caught(b) ? (b.stopped ? COVER.stop : 0) : COVER.stop;
+    return n * (b.perfect ? ONE.perfect : 1);
+  }
   if (!caught(b)) return 0;
   return ((b.over ? ONE.over : ONE.catch) + (b.td ? ONE.td : 0)) * (b.perfect ? ONE.perfect : 1);
 }
@@ -62,17 +76,20 @@ export const goAfter = (g: Go, b: BallFacts): Go => (goOver(g) ? g : { balls: [.
 
 /** One light a ball, for the top of the screen: nothing to read. */
 export type Light = "next" | "none" | "catch" | "over" | "td";
-export const lightOf = (b: BallFacts): Light => (!caught(b) ? "none" : b.td ? "td" : b.over ? "over" : "catch");
+export const lightOf = (b: BallFacts): Light => (b.cover ? (b.kind === "picked" ? (b.td ? "td" : "over") : pointsOf(b) ? "catch" : "none") : !caught(b) ? "none" : b.td ? "td" : b.over ? "over" : "catch");
 export const lights = (g: Go): Light[] => Array.from({ length: ONE.balls }, (_, i) => (g.balls[i] ? lightOf(g.balls[i] as BallFacts) : "next"));
 
 /** What the passer throws in a go: only what can be fought for, a different order each go. */
 const THROWN: readonly Throw[] = ["fade", "short", "deep", "shoulder", "over", "wide"];
 /** The ball that comes next in this go (null: the go is over). `n`: how many goes he has played this visit; it only turns the order. */
-export function nextBall(g: Go, n = 0): { mode: AirMode; kind: Throw; level: number; side: 1 | -1 } | null {
+export function nextBall(g: Go, n = 0, /** He covers. */ cover = false): { mode: AirMode; kind: Throw; level: number; side: 1 | -1; /** Which way the receiver breaks. */ breaks?: Break } | null {
   if (goOver(g)) return null;
   const k = g.balls.length, L = ONE.level;
+  // (Each way once in a go, in another order each go: he can't count on it, and he meets them all.)
+  const way = BREAKS[(k * (n % 2 ? 3 : 1) + n + (n >> 2)) % BREAKS.length] as Break;
   return {
-    mode: "covered",
+    ...(cover ? { breaks: way } : {}),
+    mode: cover ? "corner" : "covered",
     kind: THROWN[(k + n * 3) % THROWN.length] as Throw,
     level: Math.min(L.most, L.first + goScore(g) * L.point),
     side: (k + n) % 2 ? 1 : -1,

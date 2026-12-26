@@ -25,10 +25,15 @@ export function endWord(score: number, was: number, man: (Today & { now: boolean
   return short ? (short <= NEAR ? `${short} short of your best` : "") : score ? "Even with your best" : "";
 }
 
+/** The same for the corner's side: his best, or how near he was to it. */
+export const coverEnd = (score: number, was: number) => {
+  const short = shortOf(score, was);
+  return score > was ? "New best" : short ? (short <= NEAR ? `${short} short of your best` : "") : score ? "Even with your best" : "";
+};
 /** Under a ball that was worth nothing: what became of it. */
 const LOST: Record<BallFacts["kind"], string> = { caught: "", saved: "", dropped: "Dropped", picked: "Picked", knocked: "Swatted", missed: "Missed" };
 
-export function OneEnd({ balls, kinds, score, was, onAgain, onLeave }: {
+export function OneEnd({ balls, kinds, score, was, cover = false, onAgain, onLeave }: {
   /** The points of each ball, in order. */
   balls: readonly number[];
   /** How each ended, in the same order: a zero then says why. */
@@ -36,26 +41,28 @@ export function OneEnd({ balls, kinds, score, was, onAgain, onLeave }: {
   score: number;
   /** His best before this go. */
   was: number;
+  /** He was the corner: today's man and the gloves belong to the other side of it. */
+  cover?: boolean;
   onAgain: () => void;
   onLeave: () => void;
 }) {
   // (What it did to today's man is looked up once, before it counts as one of his goes.)
-  const [man] = useState(() => todayAfter(score));
+  const [man] = useState(() => (cover ? null : todayAfter(score)));
   const counted = useRef(false);
   useEffect(() => {
-    if (!counted.current) countGo(score);
+    if (!counted.current && !cover) countGo(score);
     counted.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const best = score > was || !!man?.now;
   return (
     <GoEnd
-      balls={balls.map((b, i): Ball => ({ text: String(b), look: b >= MOST.ball ? "gold" : b ? "full" : "ring", points: b, under: !b && kinds?.[i] ? LOST[kinds[i]] : "" }))}
+      balls={balls.map((b, i): Ball => ({ text: String(b), look: b >= MOST.ball ? "gold" : b ? "full" : "ring", points: b, under: !b && kinds?.[i] ? (cover ? "Caught" : LOST[kinds[i]]) : "" }))}
       count={(n) => (n >= balls.length ? score : balls.slice(0, n).reduce((a, b) => a + b, 0))}
       room={!!kinds && balls.includes(0)}
       total={score}
       best={best}
-      word={endWord(score, was, man)}
+      word={cover ? coverEnd(score, was) : endWord(score, was, man)}
       says={`${score} points.`}
       button="Again"
       onNext={onAgain}
