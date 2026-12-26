@@ -2233,6 +2233,10 @@ export class PlaySim {
     qb.dir = Math.atan2(tx - qb.x, ty - qb.y);
     // Defenders see it and break, each after his own reaction time.
     for (const e of this.ents) if (e.side === "d" && e.pose !== "rush") e.react = this.reactOf(e, r);
+    // (Receiver against corner, a person's corner who read him right: he is with him, so he goes when the ball goes.)
+    const g = this.oo?.guard && this.oo.me === r.id ? this.byId.get(this.oo.foe) : undefined;
+    this.ooWith = !!g && this.oo!.said?.k === "read";
+    if (g && this.ooWith) g.react = 0;
     this.events.push(`throw:${kind}`);
     return true;
   }
@@ -3465,7 +3469,7 @@ export class PlaySim {
     } else {
       const [cx, cy] = this.contestPoint(e, air.x0, air.y0, air.x1, air.y1, air.kind, air.to);
       const own = this.mine(e);
-      this.go(e, cx, cy, e.top * 1.02 * (own ? 1 + COVER.close(own) : 1), dt);
+      this.go(e, cx, cy, e.top * (this.ooWith && this.oo?.foe === e.id ? 1.16 : 1.02) * (own ? 1 + COVER.close(own) : 1), dt);
     }
     e.pose = "run";
     return true;
@@ -3607,6 +3611,8 @@ export class PlaySim {
     return true;
   }
   private later: { at: number; say: string } | null = null;
+  /** A person's corner was in his pocket as the ball left. */
+  private ooWith = false;
   /** A corner on the ball in the air: 0 swat, 1 pick, 2 hit him as it comes. Only the first press inside the last half second counts. */
   onBall(play: BallPlay): boolean {
     this.rec("d", "onBall", play);
@@ -3830,8 +3836,10 @@ export class PlaySim {
     // Running with him, on the side his hips are open to, a step on top.
     const behind = gap < -0.4 || Math.abs(e.x - r.x) > 2.2;
     // (A person's corner: on the outside shoulder, where the camera sees past him to the man he has to read.)
-    const at = oo.guard ? (r.x < MID ? -1.15 : 1.15) : oo.hips * 0.75;
-    this.go(e, clamp(r.x + at + r.vx * 0.12, 0.6, FIELD_W - 0.6), r.y + 0.9 + r.vy * 0.16, e.top * (chase && off > 1.9 ? DUEL.chase : behind ? 1.04 : 1), dt);
+    // Read right, he is in his pocket: on the side the man breaks to, between him and the ball, until the man's next look.
+    const tight = oo.guard && !!oo.last && oo.said?.k === "read" && !(oo.lean && !oo.lean.answered);
+    const at = tight ? oo.last!.way * 0.75 : oo.guard ? (r.x < MID ? -1.15 : 1.15) : oo.hips * 0.75;
+    this.go(e, clamp(r.x + at + r.vx * 0.12, 0.6, FIELD_W - 0.6), r.y + (tight ? 0.5 : 0.9) + r.vy * 0.16, e.top * (chase && off > 1.9 ? DUEL.chase : behind ? 1.04 : 1), dt);
     e.dir = oo.hips * 0.95;
   }
   private steerMe(e: Ent, car: Ent | undefined, dt: number): boolean {
