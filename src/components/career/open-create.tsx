@@ -3,7 +3,7 @@
  * career like any other (core.ts newCareer), with `open` on him.
  * Not in the app yet (open-maker.tsx says when).
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CAREER_POSITIONS, nextDraft, startYear, type Build, type CareerLook, type CareerPos, type CareerSave, type CareerSport } from "@/lib/career/contract";
 import { newCareer, newSeed, type Kit } from "@/lib/career/core";
 import { blankBuild, fillRest } from "@/lib/career/math";
@@ -105,8 +105,19 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   useEffect(() => void document.querySelector(".rx-page-body")?.scrollTo({ top: 0 }), [step]);
 
   /** What moved last: while it's the same thing, it's the same step back. */
-  const moved = (a: Build, b: Build) => (a.pos !== b.pos ? "pos" : a.body !== b.body ? "body" : a.pie !== b.pie ? "pie" : Object.keys(a.ceil).filter((k) => a.ceil[k] !== b.ceil[k]).join());
-  const set = (b: Build) => setPast((p) => (p.length > 1 && moved(p.at(-2)!, p.at(-1)!) === moved(p.at(-1)!, b) && moved(p.at(-1)!, b) !== "pie" ? [...p.slice(0, -1), b] : [...p.slice(-60), b]));
+  const moved = (a: Build, b: Build) => (a.pos !== b.pos ? "pos" : a.body !== b.body ? (a.body.ht !== b.body.ht ? "ht" : a.body.wt !== b.body.wt ? "wt" : "arm") : a.pie !== b.pie ? "pie" : Object.keys(a.ceil).filter((k) => a.ceil[k] !== b.ceil[k]).join());
+  // One press or one drag is one step back, on every screen: a new touch starts a new one.
+  const touch = useRef(true);
+  useEffect(() => {
+    const down = () => void (touch.current = true);
+    window.addEventListener("pointerdown", down, true);
+    return () => window.removeEventListener("pointerdown", down, true);
+  }, []);
+  const set = (b: Build) => {
+    const same = !touch.current;
+    touch.current = false;
+    setPast((p) => (same && p.length > 1 && moved(p.at(-2)!, p.at(-1)!) === moved(p.at(-1)!, b) && moved(p.at(-1)!, b) !== "pie" ? [...p.slice(0, -1), b] : [...p.slice(-120), b]));
+  };
   const go = (to: OpenStep) => (haptic("light"), setErr(null), setWay((w) => [...w, to]));
   /** Points still in his pocket when he moves on: he is asked once, and can go on without. */
   const [ask, setAsk] = useState(false);
@@ -173,7 +184,7 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
       {left && (
         <Sheet title="Go on with him?" onClose={() => setLeft(null)}>
           <p className="cr-op-why">
-            {openName(kit.engine.tables[left.build.pos]!, left.build).name}. You got as far as {TITLE[left.way.at(-1)!].toLowerCase()}.
+            {openName(kit.engine.tables[left.build.pos]!, left.build).name}. You left him at {TITLE[left.way.at(-1)!].toLowerCase()}.
           </p>
           <div className="mt-3 grid gap-2">
             <button type="button" className="rx-cta" onClick={() => (haptic("light"), carryOn(left))}>

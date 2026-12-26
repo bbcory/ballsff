@@ -36,7 +36,7 @@ const color = (i: number) => `var(--pie-${i + 1})`;
 const low = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 /** Him, his number and his name. The number and the name come from what he has bought so far. */
-export function Him({ table: t, build: b, who, colors, turn = 0, plain, stage, today, children }: { /** Somebody already playing: his ratings today. */ today?: Ratings | undefined; table: BuilderTable; build: Build; who: Look; colors: Colors; turn?: number; /** Before anything is bought: only him. */ plain?: boolean; /** His size is what is being chosen: it has to show. */ stage?: number; children?: ReactNode }) {
+export function Him({ table: t, build: b, who, colors, turn = 0, plain, stage, today, children }: {  /** Somebody already playing: his ratings today. */ today?: Ratings | undefined; table: BuilderTable; build: Build; who: Look; colors: Colors; turn?: number; /** Before anything is bought: only him. */ plain?: boolean; /** His size is what is being chosen: it has to show. */ stage?: number; children?: ReactNode }) {
   const ovr = openOverall(t, b.ceil);
   const best = useMemo(() => Math.max(ovr, openBest(t, b.body, b.cap, b.pie)), [t, b.body, b.cap, b.pie, ovr]);
   const young = useMemo(() => openOverall(t, today ?? t.start(b, 17)), [t, b, today]);
@@ -50,11 +50,10 @@ export function Him({ table: t, build: b, who, colors, turn = 0, plain, stage, t
             <b>{ovr}</b>
             <span>
               {" "}
-              / {best}{" "}
               <small>
-                grown up
+                {today ? "Now" : "Starts at"} {young},
                 <br />
-                {today ? "now" : "starts at"} {young}
+                can become {ovr}
               </small>
             </span>
           </p>
@@ -168,14 +167,11 @@ function Limits({ table: t, from, build: b }: { table: BuilderTable; from: Build
           </p>
         ))
       ) : (
-        <p>
-          <span>Nothing</span>
-        </p>
+        <small>{m.up.length || m.down.length ? "Nothing" : up ? "Move a slider to see which ratings can." : "And which ones can't."}</small>
       )}
       {rows.length > 4 && <small>and {rows.length - 4} more</small>}
     </div>
   );
-  if (!m.up.length && !m.down.length) return <p className="cr-op-why">Move a slider to see which ratings can go higher, and which can't go as high.</p>;
   return (
     <div className="cr-op-limits" aria-live="polite">
       {col(m.up, true)}
@@ -316,8 +312,8 @@ const Row = memo(function Row({ table: t, engine, build: b, k, tint, left, onSet
         </span>
         {v < max && (
           <span>
-            1 point: <b data-cheap={buys.now > buys.usual ? "1" : undefined}>+{buys.now}</b>
-            {buys.now !== buys.usual && <i>, usually +{buys.usual}</i>}
+            1 point adds <b data-cheap={buys.now > buys.usual ? "1" : undefined}>{buys.now}</b>
+            {buys.now !== buys.usual && <i>(usually {buys.usual})</i>}
           </span>
         )}
       </p>
@@ -401,7 +397,10 @@ export function RatingsStep({ table: t, engine, build: b, who, colors, onBuild, 
 export function PieStep({ table: t, engine, build: b, onBuild, kind, foot }: StepProps & { kind: "skill" | "body"; foot: ReactNode }) {
   const pie = b.pie!;
   const list = t.pies[kind];
-  const rows = ranked(t, pie, kind);
+  const by = ranked(t, pie, kind);
+  // In the order they had when he came in: a row that moves away under the thumb gets the next press wrong.
+  const order = useRef(by.map((x) => x.slice.k)).current;
+  const rows = order.map((k) => by.find((x) => x.slice.k === k)!);
   const points = useMemo(() => (kind === "skill" ? maxPoints(t, { pos: b.pos, pie }, engine.badges) : {}), [t, b.pos, pie, engine.badges, kind]);
   const sets = t.pies.sets[kind];
   const at = sets.findIndex((c) => c.every((v, i) => pie[kind][list[i]!.k] === v));
@@ -409,7 +408,7 @@ export function PieStep({ table: t, engine, build: b, onBuild, kind, foot }: Ste
   return (
     <div className="cr-mk" data-step="open" data-at="pie" data-tall="1">
       <div className="cr-mk-stand cr-op-pie">
-        <PieChart slices={list} cut={pie[kind]} lead={rows.slice(0, 2).map((x) => x.slice.k)} label={kind === "skill" ? "His skill pie" : "His physical pie"} />
+        <PieChart slices={list} cut={pie[kind]} lead={by.slice(0, 2).map((x) => x.slice.k)} label={kind === "skill" ? "His skill pie" : "His physical pie"} />
       </div>
       <div className="cr-mk-side">
         <p className="cr-op-why">{kind === "skill" ? "Soon you get 100 points for his ratings. A bigger slice makes its ratings cost less, and lets him use more badges there. Nothing gets locked." : "The same for his body: a bigger slice costs less to raise."}</p>
@@ -429,7 +428,7 @@ export function PieStep({ table: t, engine, build: b, onBuild, kind, foot }: Ste
                     <small>
                       {kind === "skill" ? `${points[s.k] ?? 0} badge points` : s.attrs.map((k, i) => (i ? low(doesWhat(t, k)) : doesWhat(t, k))).join(", ")}
                     </small>
-                    <small data-cheap={off < 0 ? "1" : undefined}>{off === 0 ? "Usual price" : off < 0 ? `Costs ${-off}% less` : `Costs ${off}% more`}</small>
+                    <small data-cheap={off < 0 ? "1" : undefined}>{off === 0 ? "Usual price" : off <= -15 ? "Much cheaper" : off < 0 ? "Cheaper" : off < 25 ? "Costs more" : "Costs a lot more"}</small>
                   </span>
                   <button type="button" aria-label={`More ${low(s.name)}`} disabled={!up} onClick={() => up && cut(up.pie)}>
                     <Plus aria-hidden />
@@ -580,7 +579,7 @@ export function MovesStep({ table: t, engine, build: b, who, colors, picked, onP
                     </small>
                   ) : m.later ? (
                     <small>
-                      Opens at {m.later.at} {low(t.attrName[m.later.k] ?? m.later.k)}, he starts at {m.later.from}
+                      Opens at {m.later.at} {low(t.attrName[m.later.k] ?? m.later.k)}. His starts at {m.later.from}
                     </small>
                   ) : (
                     !s.looks && <small>From day one</small>
