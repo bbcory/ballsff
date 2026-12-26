@@ -123,7 +123,7 @@ export class CareerDown {
   constructor(s: DownSetup) {
     this.s = s;
     this.job = jobOf(s.pos);
-    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.double ? { double: true } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}), ...(s.arcade ? { arcade: s.arcade } : {}) });
+    this.sim = new PlaySim({ off: s.off, def: s.def, play: s.play, look: s.look, los: s.los, rng: s.rng, seen: s.seen, ...(s.ease ? { ease: s.ease } : {}), ...(s.double ? { double: true } : {}), ...(s.perks ? { perks: s.perks } : {}), ...(s.hot !== undefined ? { abilities: { [s.me]: s.hot } } : {}), ...(s.arcade ? { arcade: s.arcade, rated: s.me } : {}) });
     const me = this.sim.byId.get(s.me);
     if (!me) throw new Error("career: he is not on the field for this down");
     this.me = me;

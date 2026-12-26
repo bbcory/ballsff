@@ -26,7 +26,7 @@ export interface Fate {
 }
 
 /** A copy that shares nothing the down can change. (Players are only ever read: shared.) */
-function copyOf(sim: PlaySim): PlaySim | null {
+export function copyOf(sim: PlaySim): PlaySim | null {
   const rng = sim.o.rng.copy?.();
   if (!rng) return null;
   const seen = new Map<object, unknown>([[sim.o, { ...sim.o, rng }]]);
