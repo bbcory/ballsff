@@ -371,6 +371,16 @@ function sees(sim: HoopSim, h: Ent, br: Brain): boolean {
     if (rng.next() < (closing(sim, br, h.team) ? 0.5 : (br.feed ?? 0) * 0.12)) return quick(sim, h, star, 16), true;
   }
   if (!br.mate) return false;
+  // Anybody in the squad who has called for it and is open gets it, whichever of them called: the one with more room first.
+  // (The game underneath hears one person at a time; with several in a squad the others were never heard.)
+  const asked = [...p.people]
+    .map((i) => sim.ents[i]!)
+    .filter((e) => e.side === 0 && e !== h && sim.n - (p.calls.get(e.i) ?? -999) < CALL_FOR && sim.n - (p.calls.get(e.i) ?? -999) > 8)
+    .sort((x, y) => sim.openness(y) - sim.openness(x))[0];
+  if (asked && h.caught > 12 && sim.openness(asked) > -0.2 && sim.passRisk(h, asked).p < 0.2) {
+    p.calls.delete(asked.i);
+    return quick(sim, h, asked, 9), true;
+  }
   // A person's teammate with nothing on: back to him before he dances with it.
   const me = [...p.people].map((i) => sim.ents[i]!).filter((e) => e.side === 0 && e !== h).sort((x, y) => sim.openness(y) - sim.openness(x))[0];
   if (!me || h.caught < 45 || (mine > 1.05 && rim > 6)) return false;

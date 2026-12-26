@@ -105,6 +105,9 @@ export class Park {
   still = 0;
   /** A basket was just scored: the man taking it out, until he has it. */
   out = -1;
+  /** When each person's man last called for the ball, and how many checks each has been given (several people in a squad). */
+  readonly calls = new Map<number, number>();
+  readonly tops = new Map<number, number>();
   /** Where everybody stood on the last step that was played (a whistle's check starts the walk from there). */
   was: [number, number][] = [];
   /** The ball is being checked after a basket (null = it is in play). */
@@ -211,9 +214,12 @@ export interface Check {
 
 /** Where everybody stands for a check: the man who gets it at the top, a wing each side, a defender on each. */
 function checkSpots(sim: HoopSim, walked = false): { top: Ent; spots: [number, number][] } {
+  const p0 = sim.park!;
   const o = sim.side(0);
   const handle = (e: Ent) => e.pl.a.hnd * 0.6 + e.pl.a.pas * 0.4;
-  const best = personOf(sim, 0) ?? o.reduce((x, y) => (handle(y) > handle(x) ? y : x));
+  // (Several people in the squad take turns at it: whoever has been given it least.)
+  const turn = o.filter((e) => p0.people.has(e.i)).sort((x, y) => (p0.tops.get(x.i) ?? 0) - (p0.tops.get(y.i) ?? 0))[0];
+  const best = turn ?? o.reduce((x, y) => (handle(y) > handle(x) ? y : x));
   // Who takes it at the top: the person, or their best handler, unless he (or the man who guards him) is so far from there that
   // he couldn't walk it in time. Then it is whoever can.
   const away = (e: Ent) => {
@@ -331,6 +337,7 @@ export function parkCheck(sim: HoopSim) {
   if (!has) Object.assign(b, { state: "held", holder: top.i, fl: null });
   c.gets = -1;
   c.given = c.t;
+  p.tops.set(top.i, (p.tops.get(top.i) ?? 0) + 1);
   c.give = Math.min(CHECK.give, Math.max(CHECK.give - CHECK.more, CHECK.walk + CHECK.give - c.t));
   sim.events.push({ k: "check", n: sim.n, e: top.i, by: by && by.side !== top.side ? by.i : -1, T: c.give });
 }
@@ -496,6 +503,7 @@ function style(sim: HoopSim) {
     let who: Ent | undefined;
     let what = "";
     if (ev.k === "make") [who, what] = [sim.ents[ev.e], ev.oop ? "oop" : ev.over !== undefined ? "poster" : ev.kind === "dunk" ? "dunk" : ev.pts === (p.rules.ones ? 2 : 3) ? "three" : "two"];
+    else if (ev.k === "call" && ev.what === 0) p.calls.set(ev.e, ev.n);
     else if (ev.k === "lob" && ev.how === "slam") {
       // Off the glass to himself by a man whose team is on fire: the same long air as his other dunks then, so that it can be
       // seen going down. (Where his jump began moves with it, so he doesn't drop on the step it changes: he just goes on rising.)
