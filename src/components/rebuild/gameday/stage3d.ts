@@ -187,6 +187,10 @@ export interface CamWant {
   speed: number;
   /** Swing the camera round the point by this much (radians): the hero shot after a score. */
   orbit?: number | undefined;
+  /** All of it at this pace (per second) instead: a camera that moves by its own clock. */
+  rate?: number | undefined;
+  /** The point it looks at swings round with it, so that it always looks past him. */
+  round?: boolean | undefined;
   /** Look at a point this high above the grass instead of at the grass (a low shot of a standing player). */
   lookUp?: number | undefined;
 }
@@ -2150,7 +2154,7 @@ export class Stage {
   private ringN = 0;
   private w = 390;
   private h = 700;
-  private cam = { fx: HALF, fy: 0, back: 26, height: 18, ahead: 12, lift: 0, side: 1, set: false, orbit: 0, pan: 0.55, lookUp: 0 };
+  private cam = { fx: HALF, fy: 0, back: 26, height: 18, ahead: 12, lift: 0, side: 1, set: false, orbit: 0, round: false, pan: 0.55, lookUp: 0 };
   private v = new THREE.Vector3();
   private v2 = new THREE.Vector3();
   private ray = new THREE.Raycaster();
@@ -4349,20 +4353,22 @@ export class Stage {
   /** Move the camera toward where PlayField wants it. */
   aim(want: CamWant, dt: number, snap = false) {
     const c = this.cam;
-    const k = snap || !c.set ? 1 : dt * want.speed;
+    const k = snap || !c.set ? 1 : dt * (want.rate ?? want.speed), r = want.rate;
     c.set = true;
     // (A cut to another shot starts sharp.)
     if (snap) this.near = 0;
     c.fx = ease(c.fx, want.fx, k);
     c.fy = ease(c.fy, want.fy, k);
-    c.back = ease(c.back, want.back, snap ? 1 : dt * 2.6);
-    c.height = ease(c.height, want.height + (want.orbit === undefined ? (this.arena?.pile ?? 0) : 0), snap ? 1 : dt * 2.6);
-    c.ahead = ease(c.ahead, want.ahead, snap ? 1 : dt * 2.6);
+    c.back = ease(c.back, want.back, snap ? 1 : dt * (r ?? 2.6));
+    c.height = ease(c.height, want.height + (want.orbit === undefined ? (this.arena?.pile ?? 0) : 0), snap ? 1 : dt * (r ?? 2.6));
+    c.ahead = ease(c.ahead, want.ahead, snap ? 1 : dt * (r ?? 2.6));
     c.lift = ease(c.lift, want.lift, snap ? 1 : dt * 6);
     c.side = want.flip ? -1 : 1;
-    c.orbit = ease(c.orbit, want.orbit ?? 0, snap ? 1 : dt * 2.2);
+    // (Until it is all the way back.)
+    c.round = !!want.round || (c.round && Math.abs(c.orbit) > 0.002);
+    c.orbit = ease(c.orbit, want.orbit ?? 0, snap ? 1 : dt * (r ?? 2.2));
     c.pan = ease(c.pan, want.pan ?? 0.55, snap ? 1 : dt * 3);
-    c.lookUp = ease(c.lookUp, want.lookUp ?? 0, snap ? 1 : dt * 3);
+    c.lookUp = ease(c.lookUp, want.lookUp ?? 0, snap ? 1 : dt * (r ?? 3));
   }
 
   /** Which of a man's feet are on the grass in the picture: 1 the right, 2 the left; −1 = it doesn't say (for the sound). */
@@ -4477,7 +4483,8 @@ export class Stage {
     const sy = o.shake > 0.2 ? Math.cos(o.clock * 70) * o.shake * 0.03 : 0;
     this.camera.position.set(panX + sx + Math.sin(c.orbit) * c.back, c.height + sy, -(c.fy - c.side * Math.cos(c.orbit) * c.back));
     this.camera.up.set(0, 1, 0);
-    this.camera.lookAt(panX * 1.0, c.lookUp, -(c.fy + c.side * c.ahead));
+    if (c.round) this.camera.lookAt(panX - Math.sin(c.orbit) * c.ahead, c.lookUp, -(c.fy + c.side * Math.cos(c.orbit) * c.ahead));
+    else this.camera.lookAt(panX * 1.0, c.lookUp, -(c.fy + c.side * c.ahead));
     if (Math.abs(c.lift) > 0.5) this.camera.setViewOffset(this.w, this.h, 0, c.lift, this.w, this.h);
     else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();

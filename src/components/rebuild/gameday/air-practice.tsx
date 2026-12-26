@@ -14,7 +14,7 @@ import { useJumpPrefs } from "./prefs";
 import { crowdBed, setGameSound, unlockGameSound } from "./sound";
 import type { Kit } from "./draw";
 import { GameScreen, isPaused, localDelta, localXY } from "./sideways";
-import { airShot } from "./air-shot";
+import { Looking } from "./air-shot";
 import type { Stage } from "./stage3d";
 
 const SAYS: Record<AirEnd["kind"], string> = { caught: "Caught", saved: "Juggled it, got it", picked: "Picked off", knocked: "Knocked away", dropped: "Dropped", missed: "Incomplete" };
@@ -124,6 +124,8 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   const [{ sound }] = useJumpPrefs();
   useEffect(() => setGameSound(sound), [sound]);
   useEffect(() => () => crowdBed(false), []);
+  const [eye] = useState(() => new Looking());
+  const jumpBtn = useRef<HTMLButtonElement | null>(null), diveBtn = useRef<HTMLButtonElement | null>(null), look = useRef<number | null>(null);
   /** The field has been drawn: until then a plain cover, never its first unfinished pictures. */
   const [ready, setReady] = useState(false);
   /** A ball is on its way: nothing at the top of the picture, that is where it comes from. */
@@ -207,7 +209,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         if (s.end && s.t - s.endAt > 0.8) (tail = []), next(), (fresh = sim.current?.anew ?? true);
       }
       const now2 = sim.current!;
-      stage.aim(airShot(now2), dt, fresh);
+      stage.aim(eye.shot(now2, held ? 0 : dt), dt, fresh);
       fresh = false;
       stage.frame(now2, props.current.kit, { clock, shake: 0, toGo: 0, side: now2.mode === "corner" ? "d" : "o", me: now2.me.id, plain: true }, dt);
       if (++drawn === 3) setReady(true);
@@ -229,10 +231,12 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     const down = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
       if ("wasd".includes(k)) keys.current.add(k);
+      if (k === "e") eye.held = true;
       if (!e.repeat && k === " ") sim.current?.press("jump");
       if (!e.repeat && k === "shift") sim.current?.press("dive");
     };
     const upKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() === "e") eye.held = false;
       keys.current.delete(e.key.toLowerCase());
       if (!keys.current.size && !thumb.current) sim.current?.run(0, 0);
     };
@@ -246,7 +250,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       window.removeEventListener("keyup", upKey);
       back?.();
     };
-  }, [next, ears]);
+  }, [next, ears, eye]);
 
   /** The picture is turned round when he covers: his left is the field's right. */
   const turned = (s: AirPractice, x: number, y: number) => (s.mode === "corner" ? s.run(-x, y) : s.run(x, -y));
@@ -272,6 +276,21 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   const go = (kind: "jump" | "dive") => (e: React.PointerEvent) => {
     e.stopPropagation();
     if (sim.current?.press(kind)) haptic("medium");
+  };
+  /** The thumb slides from LOOK onto JUMP or DIVE: that is the press, once. */
+  const slide = (e: React.PointerEvent) => {
+    if (look.current !== e.pointerId) return;
+    const on = (el: HTMLElement | null) => ((r) => !!r && e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom)(el?.getBoundingClientRect());
+    const kind = on(jumpBtn.current) ? "jump" : on(diveBtn.current) ? "dive" : null;
+    if (!kind) return;
+    look.current = null;
+    [eye.held, eye.stay] = [false, true];
+    if (sim.current?.press(kind)) haptic("medium");
+  };
+  const lookUp = (e: React.PointerEvent) => {
+    if (look.current !== e.pointerId) return;
+    look.current = null;
+    eye.held = false;
   };
   return (
     <GameScreen className="flex select-none flex-col bg-background">
@@ -317,10 +336,28 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         <div className="pointer-events-none absolute bottom-6 left-6 h-[116px] w-[116px] rounded-full border-2 border-foreground/30 bg-background/40">
           <div className="absolute left-1/2 top-1/2 h-[52px] w-[52px] rounded-full bg-foreground/85" style={{ transform: `translate(calc(-50% + ${knob[0]}px), calc(-50% + ${knob[1]}px))` }} />
         </div>
-        <button type="button" aria-label="Dive" onPointerDown={go("dive")} className="absolute bottom-6 right-[150px] h-[76px] w-[76px] rounded-full border-2 border-foreground/40 bg-background/70 font-display text-lg text-foreground active:scale-95">
+        {mode !== "corner" && (
+          <button
+            type="button"
+            aria-label="Look at the ball"
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              e.currentTarget.setPointerCapture(e.pointerId);
+              look.current = e.pointerId;
+              eye.held = true;
+            }}
+            onPointerMove={slide}
+            onPointerUp={lookUp}
+            onPointerCancel={lookUp}
+            className="absolute bottom-[152px] right-11 h-[76px] w-[76px] rounded-full border-2 border-foreground/40 bg-background/70 font-display text-lg text-foreground active:scale-95"
+          >
+            LOOK
+          </button>
+        )}
+        <button ref={diveBtn} type="button" aria-label="Dive" onPointerDown={go("dive")} className="absolute bottom-6 right-[150px] h-[76px] w-[76px] rounded-full border-2 border-foreground/40 bg-background/70 font-display text-lg text-foreground active:scale-95">
           DIVE
         </button>
-        <button type="button" aria-label="Jump" onPointerDown={go("jump")} className="absolute bottom-6 right-6 h-[116px] w-[116px] rounded-full bg-primary font-display text-3xl text-primary-foreground active:scale-95">
+        <button ref={jumpBtn} type="button" aria-label="Jump" onPointerDown={go("jump")} className="absolute bottom-6 right-6 h-[116px] w-[116px] rounded-full bg-primary font-display text-3xl text-primary-foreground active:scale-95">
           JUMP
         </button>
       </div>
