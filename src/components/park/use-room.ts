@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PARK_TEAMS } from "@/lib/park/game/teams";
 import { gymAfter } from "@/lib/park/game/squad";
-import { GYM_ROOM, gymNext, runIn, runOut } from "@/lib/park/net/gym";
+import { GYM_ROOM, gymNext, gymSpots, runIn, runOut } from "@/lib/park/net/gym";
 import { manIn } from "@/lib/park/net/man";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 import {
@@ -41,6 +41,11 @@ export interface RoomSeat {
    * has none, or what his phone said was not a Park player; he is the stand-in then.
    */
   man?: PPlayer;
+  /**
+   * The Old Gym only: which man of the five he will be in the next game ("you", "mate1", "mate2"). A person keeps his
+   * man through a visit, so this is not always his place in the row.
+   */
+  spot?: string;
 }
 
 export interface ParkRoomView {
@@ -319,6 +324,13 @@ export function useParkRoom({
     // (`shown` is worked out from the same members.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [members]);
+  const spots =
+    st && st.foe === GYM_ROOM && !st.versus
+      ? gymSpots(
+          st.last?.foe === GYM_ROOM ? st.last : null,
+          st.members.map((m) => m.id),
+        )
+      : [];
   const team = (side: 0 | 1) => {
     const on = (st?.members ?? []).flatMap((m, k) => ((m.side ?? 0) === side ? [{ m, k }] : []));
     return Array.from({ length: ROOM.seats }, (_, j): RoomSeat => {
@@ -332,6 +344,7 @@ export function useParkRoom({
             ready: x.m.ready === true,
             ...(x.m.outfit ? { outfit: x.m.outfit } : {}),
             ...(men.get(x.m.id) ? { man: men.get(x.m.id)! } : {}),
+            ...(spots[x.k] ? { spot: spots[x.k]! } : {}),
           }
         : { name: "Computer", kind: "computer", you: false, host: false, ready: true };
     });
