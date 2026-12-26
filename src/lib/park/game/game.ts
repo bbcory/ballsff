@@ -13,6 +13,7 @@ import { CALL_FOR } from "@/lib/rebuild/nba/play/ai";
 import { cueFor, type Cue } from "@/lib/rebuild/nba/play/arcade";
 import { HoopSim, IN, MOVES, type Ent, type MoveKind, type PPlayer, type SimOptions } from "@/lib/rebuild/nba/play/sim";
 import type { Brain } from "./brain";
+import { parkWinner } from "./rules";
 import { MATES, parkTeam, type ParkTeam } from "./teams";
 
 export interface ParkSetup {
@@ -119,6 +120,14 @@ export class ParkGame {
   constructor(readonly setup: ParkSetup) {
     this.foe = parkTeam(setup.foe);
     this.sim = new HoopSim(setup.gym ? gymOptions(setup) : parkOptions(setup));
+    // Carried on from a save of a game that was already won: it is still won, with that score. (A new host taking over right
+    // on the last basket used to play on until somebody scored again.)
+    const won = setup.from ? parkWinner(setup.from.score, this.sim.park!.rules) : -1;
+    if (won >= 0) {
+      this.sim.park!.winner = won;
+      this.sim.phase = "final";
+      this.sim.events.push({ k: "final", n: this.sim.n });
+    }
     this.seats = setup.seats.map((k) => ({ team: 0 as const, id: setup.squad[k]!.id, on: true, x: 0, y: 0, called: -999 }));
     if (setup.away?.seats.length) {
       while (this.seats.length < AWAY) this.seats.push(null);

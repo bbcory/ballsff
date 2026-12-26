@@ -496,6 +496,19 @@ describe("the Old Gym", () => {
   });
 });
 
+describe("a finished game that is carried on", () => {
+  it("is still finished, with the same winner and score", () => {
+    const setup = { seed: 4, squad: testSquad(), seats: [] as number[], foe: "hands" };
+    const g = new ParkGame(setup);
+    play(g);
+    expect(g.over).toBe(true);
+    const again = ParkGame.load(setup, JSON.parse(JSON.stringify(g.save())));
+    expect(again.over).toBe(true);
+    expect(again.winner).toBe(g.winner);
+    expect([...again.sim.score]).toEqual([...g.sim.score]);
+  });
+});
+
 describe("winner stays in the Old Gym", () => {
   const ids = (ps: { id: string }[]) => ps.map((p) => p.id).sort().join();
   it("keeps his five while they win, brings up a new five, and puts him on another team when he loses", () => {
