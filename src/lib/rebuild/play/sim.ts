@@ -17,7 +17,7 @@ import { keyOn, runThreat } from "./ai";
 import { catchLook, SECURE } from "./catch-look";
 import { ARC, BALL_MORE, BEATS, EARN, FIRE, GRACE_MAX, HIT_MAX, heatAfter, SHAPE, type ArcadeStart, type How, type Move } from "./arcade";
 import { koOf, koWord, trucked, type KoMan } from "./ko";
-import { atBreak, atGuard, atLine, byMore, DUEL, EDGE, GUARD, holdsFor, lineMore, opensTo, theBall, theCatch, type Flick, type Hands, type Lean, type Play as BallPlay, type Stance, type Way } from "./duel";
+import { atBreak, atGuard, atLine, byMore, DUEL, EDGE, GUARD, holdsFor, lineMore, opensTo, theBall, TIGHT, theCatch, type Flick, type Hands, type Lean, type Play as BallPlay, type Stance, type Way } from "./duel";
 import { BAT, CARRY, CHASE, COVER, CROWD, FEET, HANDS, HOLD, KEYED, PASS, RESPECT, ROUTE, RUSH, SHADOWED, STACKED, SURGE, TACKLE } from "./rated";
 import { LANE_ENDS, laneAfter, LaneFinder, laneHold, type Lane } from "./sight";
 import { abilityOf, type Ability } from "./stars";
@@ -3225,7 +3225,8 @@ export class PlaySim {
           this.open[r.id] = p;
           void free;
           const odds = p;
-          const ring: Ring = odds >= RING_OPEN ? 2 : odds >= RING_TIGHT ? 1 : 0;
+          // (Receiver against corner: he has just beaten him. The passer sees that.)
+          const ring: Ring = this.oo && !this.oo.guard && r.id === this.oo.me && this.t < this.oo.won ? 2 : odds >= RING_OPEN ? 2 : odds >= RING_TIGHT ? 1 : 0;
           this.rings[r.id] = ring;
         }
       }
@@ -3688,9 +3689,13 @@ export class PlaySim {
       oo.line = { says, way, at: this.t };
       if (says === "by") {
         this.shake(foe, DUEL.by[grade - 1]! + lineMore(me.p, foe.p), -way as Way | 0);
+        // (He turns and gives chase: a step or two behind, not out of the picture.)
+        [foe.bdx, foe.bdy] = [-way * 0.35, 0.6];
         this.ooQuick = DUEL.burstFor;
         this.ooHead = [way * 0.45, 0.9];
-        this.hipsTo((way || opensTo(oo.stance, this.o.oneOnOne!.seen, 0.5)) as Way, 0.12);
+        // Mostly he opens the way you went. Now and then, and more often when that is what you did last time, he sits on you coming back.
+        const sits = way !== 0 && this.o.rng.next() < (this.o.oneOnOne!.seen[0] === -way ? 0.5 : 0.25);
+        this.hipsTo((way ? (sits ? -way : way) : opensTo(oo.stance, this.o.oneOnOne!.seen, this.o.rng.next())) as Way, 0.12 + this.o.rng.next() * 0.25);
         this.earn("o", EARN.beat[grade === 2 ? 1 : 0]);
       } else if (says === "jammed") this.ooSlow = DUEL.jam;
       else this.ooHead = [way * 0.35, 0.95];
@@ -3727,6 +3732,7 @@ export class PlaySim {
       this.hipsTo((way || oo.hips || 1) as Way, long);
       this.earn("o", EARN.beat[grade === 2 ? 1 : 0]);
       this.onTimeAt = this.t;
+      if (oo.won) this.rings[me.id] = 2;
     } else if (says === "step") {
       this.shake(foe, beat, 0);
       if (way) this.hipsTo(way, DUEL.opens);
@@ -3737,6 +3743,14 @@ export class PlaySim {
     }
     this.say(`oo:break:${says}:${way}:${grade}`);
     return true;
+  }
+  /** Receiver against corner, the ball on its way: what the moment asks for. A receiver: 0 safe hands, 1 up over him, 2 on the run, 3 toes. A corner: 1 the pick, 2 the hit. */
+  get ooAsks(): 0 | 1 | 2 | 3 {
+    const oo = this.oo, a = this.ball.air, foe = oo && this.byId.get(oo.foe);
+    if (!oo || !a || !foe) return 0;
+    const left = Math.max(0, a.dur - a.t), room = Math.max(0, dist(foe.x, foe.y, a.x1, a.y1) - (foe.beat > 0 ? Math.max(0, left - foe.beat) : left) * foe.top);
+    if (oo.guard) return room < TIGHT ? 1 : 2;
+    return Math.min(a.x1, FIELD_W - a.x1) < EDGE ? 3 : room < TIGHT ? 1 : 2;
   }
   /** The corner's feet are somewhere else for this long. */
   private shake(foe: Ent, long: number, going: Way | 0) {
@@ -3803,10 +3817,12 @@ export class PlaySim {
       return;
     }
     // He guesses again: his hips come round the other way, and that is the moment.
-    if (!oo.guard && oo.hips !== 0 && !this.ooTo && this.t > oo.until && !(this.ball.air)) this.hipsTo(-oo.hips as Way, 0.1);
+    // (Only once he is close enough for it to be read.)
+    const off = dist(e.x, e.y, r.x, r.y), chase = !oo.guard && oo.line.says === "by" && !oo.last;
+    if (!oo.guard && oo.hips !== 0 && !this.ooTo && this.t > oo.until && !(chase && off > 3) && !(this.ball.air)) this.hipsTo(-oo.hips as Way, 0.1);
     // Running with him, on the side his hips are open to, a step on top.
     const behind = gap < -0.4 || Math.abs(e.x - r.x) > 2.2;
-    this.go(e, clamp(r.x + oo.hips * 0.75 + r.vx * 0.12, 0.6, FIELD_W - 0.6), r.y + 0.9 + r.vy * 0.16, e.top * (behind ? 1.04 : 1), dt);
+    this.go(e, clamp(r.x + oo.hips * 0.75 + r.vx * 0.12, 0.6, FIELD_W - 0.6), r.y + 0.9 + r.vy * 0.16, e.top * (chase && off > 1.9 ? DUEL.chase : behind ? 1.04 : 1), dt);
     e.dir = oo.hips * 0.95;
   }
   private steerMe(e: Ent, car: Ent | undefined, dt: number): boolean {

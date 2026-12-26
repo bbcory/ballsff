@@ -15,6 +15,16 @@ const WHITE = "#ffffff", GOLD = "#ffd447", RED = "#ff5a4f", GREEN = "#5dff9b", I
 /** Is this the duel's screen right now: from the line-up until the ball is somebody's. */
 export const inDuel = (s: PlaySim | null | undefined): boolean => !!s?.oo && !s.result && (s.phase === "pre" || s.phase === "motion" || s.phase === "live" || (s.phase === "air" && s.ball.air?.to === s.oo.me));
 
+/**
+ * A little to one side, so the two of them are next to each other in the picture and never one behind the other: the man in front of him, from that
+ * man's side; the man behind him, from the free side. (`near` = the one the camera is behind, `other` = the other one; both in the way the camera looks.)
+ */
+const beside = (dx: number, dy: number, lean: number): number => {
+  const k = Math.max(-1, Math.min(1, (Math.abs(dx) > 0.25 ? dx : lean || dx) / 0.5));
+  const near = Math.max(0, 1 - Math.max(0, Math.abs(dx) - 1.4) / 1.6);
+  return 0.36 * k * Math.max(-1, Math.min(1, dy / 0.8)) * near;
+};
+
 /** Close behind him, his man big in front of him; a little farther back and up when the ball is coming, so he sees where. */
 export function duelShot(s: PlaySim, wide: boolean): CamWant {
   if (s.oo!.guard) {
@@ -28,7 +38,7 @@ export function duelShot(s: PlaySim, wide: boolean): CamWant {
   // (A man he has left behind him stays in the picture: his hips are what comes next.)
   const left = foe && s.phase === "live" ? Math.max(0, Math.min(4.2, me.y - foe.y + 1.6)) : 0;
   const [near, height] = air ? [wide ? 7.6 : 9, wide ? 3.6 : 4.6] : [wide ? 5.6 : 7, wide ? 2.7 : 3.5];
-  return { fx: me.x, fy: me.y, back: near + left, height: height + left * 0.28, ahead: air ? 7 : 6.5, flip: false, lift: 0, speed: s.phase === "pre" ? 5 : 9, pan: 1 };
+  return { fx: me.x, fy: me.y, back: near + left, height: height + left * 0.28, ahead: air ? 7 : 6.5, flip: false, lift: 0, speed: s.phase === "pre" ? 5 : 9, pan: 1, orbit: foe ? beside(foe.x - me.x, foe.y - me.y, s.oo!.hips) : 0 };
 }
 
 const WORD: Record<string, [string, string]> = { by: ["BY HIM", GREEN], jammed: ["HELD UP", RED], even: ["EVEN", WHITE], open: ["OPEN", GREEN], step: ["HALF A STEP", WHITE], covered: ["HE'S ON YOU", RED], trip: ["TOO SOON", RED] };
