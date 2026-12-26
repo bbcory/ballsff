@@ -55,3 +55,15 @@ describe("light worked into paint", () => {
     expect(out.r).toBeLessThan(0.05);
   });
 });
+
+describe("whose court it is", () => {
+  it("carries the owner with the court, and forgets both together", async () => {
+    const { parkCourt, setParkCourt } = await import("@/lib/park/court");
+    setParkCourt("cage", false, { name: "Rim Rattlers", ab: "RIM", c: "#b3261e", c2: "#1b1b1b" });
+    expect(parkCourt()).toEqual({ id: "cage", lite: false, owner: { name: "Rim Rattlers", ab: "RIM", c: "#b3261e", c2: "#1b1b1b" } });
+    setParkCourt("cage", true);
+    expect(parkCourt()).toEqual({ id: "cage", lite: true });
+    setParkCourt(null);
+    expect(parkCourt()).toBeNull();
+  });
+});

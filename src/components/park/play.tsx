@@ -58,13 +58,20 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** The Cage, as this team's own. */
+function theirCourt(foe: string) {
+  const t = parkTeam(foe);
+  setParkCourt("cage", false, { name: t.name, ab: t.ab, c: t.c, c2: t.c2 });
+}
+
 function Game({ foe, onDone }: { foe: string; onDone: () => void }) {
   // The court is asked for as the game opens, so it has to be named before anything below is drawn.
-  const [seed, setSeed] = useState(() => (setParkCourt("cage"), newSeed()));
+  // (It is the other team's court: the place wears their name and colors.)
+  const [seed, setSeed] = useState(() => (theirCourt(foe), newSeed()));
   useEffect(() => {
-    setParkCourt("cage");
+    theirCourt(foe);
     return () => setParkCourt(null);
-  }, []);
+  }, [foe]);
   const shown = useMemo<OnlineGame>(() => {
     const game = new ParkGame({ seed, squad: testSquad(), seats: [0], foe });
     const sim = game.sim;
