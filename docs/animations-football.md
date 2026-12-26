@@ -241,4 +241,7 @@ press (`frameAt`), never at more than twice its speed: pressed later than 0.13 s
 - One he doesn't get: `within` puts his hand at the end of his arm towards it, and nobody is brought to it. Laid out he is like anybody (dives.ts): a diving pick is `dvSide`.
   `swDive` and `swFly` are not for this: the yards he flies are drawn into them, and the game carries him now.
 - On his feet with somebody going over him: `ducks` in two-up.ts → `lnUnder` (pack nfl-land).
-- Nothing calls these yet. Football catch animations places the moves.
+- **Played by `PairMan`** (air-pair.ts), one for each man of free football, asked by air-men.ts before anything else. It keeps a drawing on the contact's clock: never back, never more
+  than one frame a picture, the same end = the same move, and never one that shows another end than he has (`GOT`). A corner who is done plays his to its end (`away`).
+  The two are turned the way the pair is drawn (`face`).
+- Measured on 400 balls with Checking's meters: the corner's leaps 97 before, 8 to 13 now. Picture and result disagree 14 to 16 times, 4 before: not good enough yet.
