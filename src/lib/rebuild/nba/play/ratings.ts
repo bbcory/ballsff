@@ -9,6 +9,8 @@ import { clamp, rimDist } from "./court";
 import { crowd } from "./plays";
 import { readShot, type ShotRead } from "./shot";
 import type { Ent, HoopSim } from "./sim";
+import { FULL, taking } from "./takeover";
+import { ARC } from "./arcade";
 
 export const FEEL = {
   /** Stamina: how much quicker or slower he tires for each point away from 78, and the least and most of it. */
@@ -42,6 +44,10 @@ export const FEEL = {
   /** Passing: how much faster it gets there (feet a second) and what a pass on the money adds to the shot (pac); steps his man is late (vsn). */
   pac: [0.7, 0.003],
   vsn: 1.2,
+  /** And what a teammate's shot off his pass is worth, because he saw him before anybody else did (vsn). */
+  sees: 0.006,
+  /** First step (acc): how many steps further behind any move toward the basket or across leaves his man. */
+  gone: 0.4,
   /** His pull on a rebound at each end, on top of what it was. */
   board: 0.6,
   tired: { speed: 0.11, jump: 0.16, shot: 0.12, window: 0.8 },
@@ -70,6 +76,15 @@ const over = (sim: HoopSim, e: Ent, v: number) => (full(sim, e) ? v - FEEL.mid :
 
 /** What kind of shot it is for him, and what his own finishing and shooting make of it. */
 export function hisShot(sim: HoopSim, e: Ent, r: ShotRead, open: number, speed: number, toward: number, lob: boolean): ShotRead {
+  const take = lob ? null : taking(sim, e);
+  if (take === "fin" || (take === "sht" && r.kind === "jumper")) {
+    // (A takeover at full power, takeover.ts: he goes up from further out whoever is there; a hand in his face is nothing.)
+    const f = fineOf(e.pl);
+    const T = FULL.fin.legs;
+    const x = readShot(e.pl.a, e.pl.ht, e.x, e.y, take === "fin" ? Math.max(open, 0) : Math.max(open, FULL.sht.open), speed, toward, false, take === "fin" ? { ...f, dnk: Math.min(99, f.dnk + T), vrt: Math.min(99, f.vrt + T) } : e.pl.cx?.f, ARC.reach);
+    if (take === "fin" ? x.spot === 0 : x.kind === "jumper") x.base = clamp(x.base + FULL[take].make, 0.01, 0.985);
+    return x;
+  }
   if (!full(sim, e)) return r;
   const f = fineOf(e.pl);
   const home = r.spot === 0 && !lob ? crowd(sim, e) : 0;
@@ -101,6 +116,8 @@ export const springs = (sim: HoopSim, e: Ent): number => over(sim, e, fineOf(e.p
 export const handles = (sim: HoopSim, e: Ent): number => clamp(1 + over(sim, e, fineOf(e.pl).swb) * FEEL.swb, 0.8, 1.12);
 export const zips = (sim: HoopSim, e: Ent): number => over(sim, e, fineOf(e.pl).pac) * FEEL.pac[0];
 /** A pass on the money, or one the shooter has to reach for. */
-export const onTheMoney = (sim: HoopSim, passer: Ent): number => over(sim, passer, fineOf(passer.pl).pac) * FEEL.pac[1];
+export const onTheMoney = (sim: HoopSim, passer: Ent): number => over(sim, passer, fineOf(passer.pl).pac) * FEEL.pac[1] + over(sim, passer, fineOf(passer.pl).vsn) * FEEL.sees;
+/** How much further behind his first step leaves his man (steps of a sixtieth). */
+export const leaves = (sim: HoopSim, e: Ent): number => over(sim, e, fineOf(e.pl).acc) * FEEL.gone;
 export const seesIt = (sim: HoopSim, e: Ent): number => Math.round(over(sim, e, fineOf(e.pl).vsn) * FEEL.vsn);
 export const boards = (sim: HoopSim, e: Ent): number => over(sim, e, e.side === 0 ? e.pl.a.orb : e.pl.a.drb) * FEEL.board;

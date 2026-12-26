@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { NbaPack } from "@/lib/rebuild/nba/pack";
 import { HoopSim, toPlayer, type Ent } from "@/lib/rebuild/nba/play/sim";
-import { SWIPE, SwipeReader } from "../../gameday/swipe";
-import { actFor, cutWay, HINT, HOLD, HOLD_HINT, holds, manAt, REACH, roleOf, SLIDE, slideOver } from "./thumb";
+import { LESSON, lessonFor, lessonOf, TEACH } from "./teach";
+import { actFor, canScreen, cutWay, manAt, moveFor, REACH, roleOf, SLIDE, slideOver, walled } from "./thumb";
 
 const pack = JSON.parse(readFileSync("public/rebuild-data/nba.v1.json", "utf8")) as NbaPack;
 const five = (t: number) => pack.players.filter((p) => p.t === t && p.r !== "tw" && !p.out).sort((a, b) => b.mpg - a.mpg).slice(0, 5).map(toPlayer);
@@ -24,13 +24,29 @@ describe("basketball's right thumb", () => {
     [me.vx, me.vy, me.since2] = [0, 0, 999];
     const kind = (w: "left" | "right" | "up" | "down" | "spin") => {
       const a = actFor(w, "ball", s, me, at, ...far);
-      return a?.k === "move" ? `${a.kind} ${a.way ?? "stick"}` : a?.k;
+      return a?.k === "move" ? `${a.kind} ${a.rim ? "rim" : (a.way ?? "stick")}` : a?.k;
     };
-    expect([kind("left"), kind("right"), kind("up"), kind("down"), kind("spin")]).toEqual(["cross -1,0", "cross 1,0", "burst 0,-1", "back 0,1", "spin stick"]);
+    for (const d of s.side(1)) [d.x, d.y] = [2, 45];
+    expect([kind("left"), kind("right"), kind("up"), kind("down"), kind("spin")]).toEqual(["cross -1,0", "cross 1,0", "burst rim", "back 0,1", "spin stick"]);
     s.dribble(0, "cross", 1);
     me.since2 = 10;
     expect(kind("left")).toBe("between -1,0");
-    expect(kind("up")).toBe("burst 0,-1");
+    expect(kind("up")).toBe("burst rim");
+  });
+  it("up is one thing, attack: round a man who is in the way, straight at the basket when nobody is; the MOVE button's flicks are the same", () => {
+    const s = game();
+    const me = s.ents[s.ctrl[0]]!;
+    const d = s.ents[me.man]!;
+    [me.x, me.y, me.vx, me.vy, me.since2] = [25, 28, 0, 0, 999];
+    [d.x, d.y, d.stun] = [25, 25, 0];
+    expect(walled(s, me)).toBe(true);
+    expect(moveFor("up", s, me)).toMatchObject({ kind: "spin", rim: true });
+    // Beside him, behind him, further off or on his heels already: there is room.
+    for (const [x, y, stun] of [[25, 31, 0], [25, 20, 0], [28.5, 28, 0], [25, 25, 20]] as const) {
+      [d.x, d.y, d.stun] = [x, y, stun];
+      expect(moveFor("up", s, me)).toMatchObject({ kind: "burst", rim: true });
+    }
+    expect(moveFor("up", s, me)).toEqual(actFor("up", "ball", s, me, at, ...far));
   });
   it("a tap throws to the man under it, with room to miss by a thumb; a tap on nobody goes where the stick points", () => {
     const s = game();
@@ -40,6 +56,7 @@ describe("basketball's right thumb", () => {
     // (Everybody else out of the way.)
     for (const m of s.side(0)) if (m !== mate) [m.x, m.y] = [m.x + 90, m.y];
     expect(actFor("tap", "ball", s, me, at, x + 40, y - 40)).toEqual({ k: "pass", to: mate.i });
+    expect(actFor("tap", "ball", s, me, at, x + REACH.pass - 4, y)).toEqual({ k: "pass", to: mate.i });
     expect(actFor("tap", "ball", s, me, at, x + REACH.pass + 2, y)).toEqual({ k: "pass", to: -1 });
     expect(manAt(s.side(0), () => null, x, y, 99)).toBeNull();
   });
@@ -52,12 +69,14 @@ describe("basketball's right thumb", () => {
     me.pl = { ...me.pl, a: { ...me.pl.a, ath: 90, hnd: 85 } };
     expect((["up", "left", "right", "down", "spin"] as const).map((w) => actFor(w, "ball", s, me, at, ...far)?.k ?? null)).toEqual([null, null, null, null, "move"]);
   });
-  it("off the ball in a career game the same places call, cut and screen", () => {
+  it("off the ball in a career game a tap calls for it and any swipe cuts; a screen is the button", () => {
     const s = game();
     const me = s.side(0).find((m) => m.i !== s.ctrl[0])!;
     expect(roleOf(s, me, true)).toBe("off");
     expect(roleOf(s, me, false)).toBe("");
-    expect((["tap", "up", "left", "down"] as const).map((w) => actFor(w, "off", s, me, at, ...far)?.k)).toEqual(["call", "cut", "cut", "screen"]);
+    expect((["tap", "up", "left", "down"] as const).map((w) => actFor(w, "off", s, me, at, ...far)?.k)).toEqual(["call", "cut", "cut", "cut"]);
+    expect(canScreen(s, me, "off")).toBe(true);
+    expect(canScreen(s, me, "def")).toBe(false);
   });
   it("a cut runs to the rim by itself until he is there, the ball finds him, or the other thumb takes over", () => {
     const s = game();
@@ -106,14 +125,37 @@ describe("basketball's right thumb", () => {
     };
     expect([later(5, false), later(SLIDE.least, false), later(SLIDE.least, true), later(SLIDE.most - 1, true), later(SLIDE.most, true)]).toEqual([false, true, false, false, true]);
   });
-  it("held still it is a screen for him, in career, on offense, and it can't be a tap as well", () => {
-    expect([holds("ball", true), holds("off", true), holds("def", true), holds("ball", false)]).toEqual([true, true, false, false]);
-    expect(HOLD.ms).toBeGreaterThan(SWIPE.tapMs);
-    const r = new SwipeReader(0, 100, 100);
-    expect(r.up(HOLD.ms, 101, 100)).toBeNull();
-    expect(HOLD_HINT.length).toBeLessThan(40);
+  it("the SCREEN button is there with the ball only when somebody is near enough to set one, and not while he is", () => {
+    const s = game();
+    const me = s.ents[s.ctrl[0]]!;
+    [me.x, me.y, me.act] = [25, 30, "idle"];
+    expect(canScreen(s, me, "ball")).toBe(true);
+    s.play = "pnr";
+    expect(canScreen(s, me, "ball")).toBe(false);
+    s.play = "motion";
+    for (const m of s.side(0)) if (m !== me) [m.x, m.y] = [25, 70];
+    expect(canScreen(s, me, "ball")).toBe(false);
   });
-  it("the hints are short", () => {
-    for (const l of Object.values(HINT).flat()) expect(l.length).toBeLessThan(42);
+  it("teaches one thing at a time, when it is some use, until he has done it twice", () => {
+    const s = game();
+    const me = s.ents[s.ctrl[0]]!;
+    const d = s.ents[me.man]!;
+    [me.x, me.y, me.act, d.x, d.y] = [25, 28, "idle", 25, 24.5];
+    expect(lessonFor(s, me, "ball", {}, null)).toBe("attack");
+    expect(lessonFor(s, me, "ball", { attack: 1 }, null)).toBe("attack");
+    expect(lessonFor(s, me, "ball", { attack: TEACH.done }, null)).toBe("cross");
+    expect(lessonFor(s, me, "ball", { attack: 2, cross: 2 }, null)).toBe("back");
+    expect(lessonFor(s, me, "ball", { attack: 2, cross: 2, back: 2 }, null)).toBeNull();
+    // Shown ten times and never done: he doesn't want it.
+    expect(lessonFor(s, me, "ball", { saw_attack: TEACH.most }, null)).toBe("cross");
+    s.phase = "ft";
+    expect(lessonFor(s, me, "ball", {}, null)).toBeNull();
+    for (const l of Object.values(LESSON)) expect(l.say.split(" ").length).toBeLessThanOrEqual(4);
+  });
+  it("counts what he did as the lesson it was", () => {
+    expect(lessonOf({ k: "move", kind: "spin", way: null, rim: true }, "ball")).toBe("attack");
+    expect(lessonOf({ k: "move", kind: "behind", way: [1, 0] }, "ball")).toBe("cross");
+    expect(lessonOf({ k: "move", kind: "spin", way: null }, "ball")).toBeNull();
+    expect([lessonOf({ k: "slide", way: [1, 0] }, "def"), lessonOf({ k: "jump" }, "def"), lessonOf({ k: "steal" }, "def")]).toEqual(["stay", "block", "steal"]);
   });
 });
