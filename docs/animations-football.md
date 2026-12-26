@@ -232,8 +232,11 @@ were 12, and the same twice running 0 times where it was 59 (in 40 games, 519 mo
 ## Catching, rebuilt: two men up, and the defender (Dec 26, BB Players/CATCH.md)
 Everything here is drawn round ONE moment, the contact of play/contact.ts: frame 8 (`CONTACT`, two-up.ts). Before it a drawing is stretched to the time the man had since his
 press (`frameAt`), never at more than twice its speed: pressed later than 0.13 seconds before it he comes in partway; from it on it runs at real speed; down again at frame 17, his own landing after that. In the air the hips stay at half his height, the rest is the game's.
-- **Two up beside each other** (`pk_two.py`, pack nfl-two; `twoFor` in two-up.ts): winner and loser, not receiver and corner. `twOver` has both hands above the other's, `twUnder` one
-  arm that stops short, bent away. Always chosen as a pair. `bring` puts the loser 0.28 of a height beside the winner; drawn to stay clear of each other from the press to the landing (measured on bare limbs at 0.28: never touching; at 0.25 two shins graze as they land).
-- **The defender alone** (`pk_defend.py`, pack nfl-defend; `chooseDefend` in defend-choice.ts): `dfSpike`, `dfWall`, `dfCross`, `dfBehind`, `dfPick`, `dfPickOne`, with the older swats
+- **Two up for it** (`pk_two.py`, pack nfl-two; `twoFor` in two-up.ts): winner and loser, not receiver and corner, always chosen together. Beside each other: `twOver` (takes it,
+  both hands above the other's) or `twKnock` (slaps it away) with `twUnder` (one arm that stops short, bent away). From behind a man, both going the same way: `twBack` or `dfBehind`
+  with `twFront` (shoved forward under him). `bring` puts them where they are drawn: 0.28 of a height beside, 0.26 in front; there no limb goes through another, facing each other too.
+  On the real rules (3 times 70 covered balls) 102 of 112 balls that one of two jumping men gets have a pair; in the other 10 they are too far apart.
+- **The defender alone** (`pk_defend.py`, pack nfl-defend; `chooseDefend` in defend-choice.ts): `dfSpike`, `dfWall`, `dfCross`, `dfBehind`, `dfBack` (over his own head), `dfPick`, `dfPickOne`, with the older swats
   and picks for balls on his feet or laid out. Where each hand is: defend-at.ts, written by `bun scripts/athlete/football/defend-at.ts`; run it after new ones.
-- Nothing calls these yet. Football catch animations places the moves. A pick laid out on the grass is not drawn.
+- One he doesn't get: `within` puts his hand at the end of his arm towards it, and nobody is brought to it. Balls in a dive that he gets are not chosen here yet (Basketball's dives).
+- Nothing calls these yet. Football catch animations places the moves.

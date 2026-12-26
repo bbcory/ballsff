@@ -6,8 +6,8 @@
 
 /** The frame both have the ball at, and the one they are down again on (30 a second). */
 export const CONTACT = 8, DOWN = 17;
-/** Middle to middle as they are drawn, in heights. */
-export const GAP = 0.28;
+/** Middle to middle as they are drawn, in heights: side by side, and one behind the other. */
+export const GAP = 0.28, AHEAD = 0.26;
 /** What is needed of a man's contact (play/contact.ts has more). */
 export interface TwoEnd {
   who: string;
@@ -20,37 +20,39 @@ export interface TwoEnd {
 }
 export interface TwoShown {
   who: string;
-  id: "twOver" | "twUnder";
+  id: "twOver" | "twKnock" | "twUnder" | "twBack" | "twFront" | "dfBehind";
   /** Made with the other man on the winner's left; turned over for his right. */
   flip: boolean;
   /** Yards his feet should be brought by the contact (never more than `most`). */
   bring: [number, number];
 }
 
-/** Both of them, or null when this isn't two men up beside each other with one of them taking it. */
+/** Both of them, or null when this isn't two men up beside each other with one of them taking it, or knocking it away from the other. */
 export function twoFor(a: TwoEnd, b: TwoEnd, tall: number, most = 0.6): [TwoShown, TwoShown] | null {
-  const [win, lose] = a.ends === "caught" ? [a, b] : [b, a];
-  if (win.ends !== "caught" || (lose.ends !== "robbed" && lose.ends !== "short") || win.stance !== "jump" || lose.stance !== "jump") return null;
+  const got = (e: TwoEnd) => (e.ends === "caught" ? 2 : e.ends === "knocked" ? 1 : 0), [win, lose] = got(a) >= got(b) ? [a, b] : [b, a];
+  if (!got(win) || got(lose) || win.stance !== "jump" || lose.stance !== "jump") return null;
   if (win.foe?.id !== lose.who || lose.foe?.id !== win.who || Math.abs(win.t - lose.t) > 0.12) return null;
   const [dx, dy] = [lose.body.x - win.body.x, lose.body.y - win.body.y], { dir } = win.body;
-  // His right hand side on the map, and how far the other one is that way.
-  const [rx, ry] = [Math.cos(dir), -Math.sin(dir)], right = dx * rx + dy * ry >= 0;
-  const side = (right ? 1 : -1) * GAP * tall, want = [rx * side - dx, ry * side - dy] as const;
+  // The winner's right and ahead on the map, and how far the other one is each way.
+  const [rx, ry, fx, fy] = [Math.cos(dir), -Math.sin(dir), Math.sin(dir), Math.cos(dir)], across = dx * rx + dy * ry, on = dx * fx + dy * fy, right = across >= 0;
+  const faces = Math.cos(lose.body.dir - dir) < 0;
+  // From behind him, both going the same way: over his back. (He has him in front of him and more so than beside him.)
+  const over = !faces && on > Math.abs(across);
+  const want = over ? [fx * AHEAD * tall - dx, fy * AHEAD * tall - dy] as const : ((side) => [rx * side - dx, ry * side - dy] as const)((right ? 1 : -1) * GAP * tall);
   const far = Math.hypot(want[0], want[1]);
-  // (Too far to be put beside him: they are not at it together, whatever the words say.)
+  // (Too far to be put there: they are not at it together, whatever the words say.)
   if (far > most * 2) return null;
   // The loser goes most of the way, the winner the rest: his hands have a ball to be at.
-  const his = far > most ? most / far : 1, rest = 1 - his;
-  const turn = Math.cos(lose.body.dir - dir) < 0;
+  const his = far > most ? most / far : 1, rest = 1 - his, caught = win.ends === "caught";
   return [
-    { who: win.who, id: "twOver", flip: right, bring: [-want[0] * rest, -want[1] * rest] },
-    // (Facing the other way, his near side is the other one.)
-    { who: lose.who, id: "twUnder", flip: right !== turn, bring: [want[0] * his, want[1] * his] },
+    { who: win.who, id: over ? (caught ? "twBack" : "dfBehind") : caught ? "twOver" : "twKnock", flip: right, bring: [-want[0] * rest, -want[1] * rest] },
+    // (Facing the other way, his near side is the other one. In front of him, only which arm he throws up.)
+    { who: lose.who, id: over ? "twFront" : "twUnder", flip: over ? right : right !== faces, bring: [want[0] * his, want[1] * his] },
   ];
 }
 
 /** How much faster than drawn the way up may be played before a hand goes further in one picture than a hand can (measured: under 0.46 yards at 60 a second). */
-const FASTEST = 2, SLOWER: Readonly<Record<string, number>> = { dfCross: 1.4 };
+const FASTEST = 2, SLOWER: Readonly<Record<string, number>> = { dfCross: 1.4, twKnock: 1.9 };
 /** Where in his drawing a man is, `t` = seconds until the contact (under 0: since), `lead` = seconds from his press to it. Before it the drawing is stretched to the time
  *  he had, or hurried; pressed too late for that he comes into it partway (blend him in). From the contact on it runs at real speed. */
 export function frameAt(t: number, lead: number, id = ""): number {

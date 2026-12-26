@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type AskedD, chooseDefend, DEFENDS, defends } from "./defend-choice";
+import { type AskedD, chooseDefend, DEFENDS, defends, within } from "./defend-choice";
 
 const ask = (stance: AskedD["stance"], ends: AskedD["ends"], ahead: number, right: number, high: number, more: Partial<AskedD> = {}): AskedD => ({ n: 1, stance, ends, at3: { ahead, right, high }, hands: "both", foe: null, ...more });
 
@@ -29,6 +29,11 @@ describe("what a defender makes of a ball", () => {
   });
   it("a hand past a man's shoulder needs a man", () => {
     expect(defends(ask("jump", "knocked", 0.4, -0.09, 0.86)).some((x) => x.id === "dfBehind")).toBe(false);
+  });
+  it("always goes for one he doesn't get to, in a jump, wherever it is", () => {
+    for (const [a, r, h] of [[-1.2, -0.1, 1.4], [0.6, 0.75, 1.1], [-0.33, -0.13, 1], [2, 0, 0.4]] as const) expect(chooseDefend(ask("jump", "short", a, r, h), []), `${a} ${r} ${h}`).not.toBeNull();
+    const w = within({ ahead: 2, right: 0, high: 0.82 });
+    expect(w.ahead).toBeCloseTo(0.4);
   });
   it("has nothing for a ball he is nowhere near", () => {
     expect(chooseDefend(ask("stand", "knocked", 1.5, 0, 2.2), [])).toBeNull();

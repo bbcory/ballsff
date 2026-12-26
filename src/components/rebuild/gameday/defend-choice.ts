@@ -12,7 +12,8 @@ export type AskedD = Pick<Contact, "n" | "stance" | "at3" | "hands" | "ends" | "
 export interface DefendChosen {
   id: string;
   flip: boolean;
-  /** What is left for his body (ahead, to his right) and his arm (up), in shares of his height. */
+  /** (Where he doesn't get it: only from the drawing to the end of his arm. His body stays where it is then, nobody is brought to a ball he misses.)
+   *  What is left for his body (ahead, to his right) and his arm (up), in shares of his height. */
   left: { ahead: number; right: number; up: number };
   /** The frame his hand is on it. */
   frame: number;
@@ -38,6 +39,7 @@ export const DEFENDS: Readonly<Record<string, One>> = {
   dfWall: up("dfWall", "knocked"),
   dfCross: up("dfCross", "knocked", { one: true }),
   dfBehind: up("dfBehind", "knocked", { one: true, behind: true }),
+  dfBack: up("dfBack", "knocked", { one: true }),
   dfPick: up("dfPick", "caught"),
   dfPickOne: up("dfPickOne", "caught", { one: true }),
   swJab: swat("swJab", "grass", { one: true }),
@@ -49,23 +51,34 @@ export const DEFENDS: Readonly<Record<string, One>> = {
   ctPickLow: { feet: "grass", end: "caught", at: HANDS_AT["ctPickLow"]!, frame: 11 },
 };
 /** How far his body may be brought and his arm go from where it is drawn (shares of his height). Laid out he has more of both: the dive is stretched to it. */
-const BODY = { grass: 0.24, jump: 0.26, dive: 0.6 } as const;
+const BODY = { grass: 0.24, jump: 0.3, dive: 0.6 } as const;
 const ARM = { grass: 0.24, jump: 0.34, dive: 0.6 } as const;
+/** His shoulder over his soles, and as far from it as a hand comes (shares of his height). */
+const SHOULDER = 0.82, REACH = 0.4;
+/** A ball he doesn't get to: the place his hand goes instead, towards it as far as it comes. */
+export function within(at: AskedD["at3"]): AskedD["at3"] {
+  const [x, y, z] = [at.ahead, at.right, at.high - SHOULDER], d = Math.hypot(x, y, z), f = d > REACH ? REACH / d : 1;
+  return { ahead: x * f, right: y * f, high: SHOULDER + z * f };
+}
 /** As good as the best: among these they take turns. */
 const AS_GOOD = 0.16;
 
-export function defends(c: AskedD): (DefendChosen & { score: number })[] {
+/** `more` = how much further than it should be, when nothing is nearer: his hand has to be on it, his arm does the rest. */
+export function defends(c: AskedD, more = 1): (DefendChosen & { score: number })[] {
   const feet = c.stance === "jump" ? "jump" : c.stance === "stand" || c.stance === "run" ? "grass" : "dive";
   // (Too late, or somebody was there first: he goes for it all the same, and his hand is short of it.)
   const end = c.ends === "caught" ? "caught" : "knocked";
+  const gets = c.ends === "caught" || c.ends === "knocked", want = gets ? c.at3 : within(c.at3);
+  // (Not there anyway: the nearest will do, however far that is. He always goes for it.)
+  const room = gets ? more : 9;
   const ahead = !!c.foe && c.foe.far < 1.6;
   const all: (DefendChosen & { score: number })[] = [];
   for (const [id, m] of Object.entries(DEFENDS)) {
     if (m.feet !== feet || m.end !== end || (m.behind && !ahead)) continue;
     for (const flip of [false, true]) {
-      const left = { ahead: c.at3.ahead - m.at[0], right: c.at3.right - (flip ? -m.at[1] : m.at[1]), up: c.at3.high - m.at[2] };
+      const left = { ahead: want.ahead - m.at[0], right: want.right - (flip ? -m.at[1] : m.at[1]), up: want.high - m.at[2] };
       const slide = Math.hypot(left.ahead, left.right);
-      if (slide > BODY[feet] || Math.abs(left.up) > ARM[feet]) continue;
+      if (slide > BODY[feet] * room || Math.abs(left.up) > ARM[feet] * room) continue;
       const odd = (m.one && end === "caught" && c.hands === "both" ? 0.12 : 0) + (!m.one && c.hands !== "both" ? 0.08 : 0) - (m.behind ? 0.05 : 0);
       all.push({ id, flip, left, frame: m.frame, score: slide + Math.abs(left.up) * 0.6 + odd });
     }
@@ -74,7 +87,9 @@ export function defends(c: AskedD): (DefendChosen & { score: number })[] {
 }
 /** The one he makes. `last` = his last few, newest first: never the same twice running if another will do. */
 export function chooseDefend(c: AskedD, last: readonly string[]): DefendChosen | null {
-  const all = defends(c), best = all[0];
+  let all = defends(c);
+  if (!all.length) all = defends(c, 1.7);
+  const best = all[0];
   if (!best) return null;
   // (Each only once, on its better side.)
   const good = all.filter((x, i) => x.score <= best.score + AS_GOOD && all.findIndex((y) => y.id === x.id) === i);

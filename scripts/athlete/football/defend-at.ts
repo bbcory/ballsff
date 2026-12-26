@@ -15,7 +15,7 @@ const { CONTACT } = await import("../../../src/components/rebuild/gameday/two-up
 const pack = (await import("../../../src/components/rebuild/athlete/packs/nfl-defend")).default, two = (await import("../../../src/components/rebuild/athlete/packs/nfl-two")).default;
 await loadAthletes("nfl");
 await Promise.all([want("nfl-defend"), want("nfl-two")]);
-const BOTH = new Set(["dfWall", "dfPick", "twOver"]), H = 6.5, dt = 1 / 60;
+const BOTH = new Set(["dfWall", "dfPick", "twOver", "twBack"]), H = 6.5, dt = 1 / 60;
 const at = (id: string) => {
   const build = padBuild(0.35), ath = new Athlete(H, build, null, false), drive = new Drive();
   ath.pad(build);
@@ -41,6 +41,6 @@ const ids = [...Object.keys(pack.like), ...Object.keys(two.like)], got = ids.map
 const rows = ids.map((id, i) => `  ${id}: [${got[i]!.it.join(", ")}],\n`), palms = ids.map((id, i) => `  ${id}: { left: [${got[i]!.left.join(", ")}], right: [${got[i]!.right.join(", ")}], hands: "${BOTH.has(id) ? "both" : "right"}" },\n`);
 writeFileSync(
   `${ROOT}src/components/rebuild/gameday/defend-at.ts`,
-  `// Written by scripts/athlete/football/defend-at.ts, from the moves as the game plays them.\n/** Where his hand (or the middle of both) is at the contact: ahead of him, to his right and up from his soles, in his heights, before any flip. How high he has jumped is not in it. */\nexport const DEFEND_AT: Readonly<Record<string, readonly [ahead: number, right: number, up: number]>> = {\n${rows.join("")}};\n/** The same for each palm, and which of them is after the ball. (twUnder's never gets there: that is where it stops.) */\nexport const PALMS_AT: Readonly<Record<string, { left: readonly [number, number, number]; right: readonly [number, number, number]; hands: "both" | "right" }>> = {\n${palms.join("")}};\n`,
+  `// Written by scripts/athlete/football/defend-at.ts, from the moves as the game plays them.\n/** Where his hand (or the middle of both) is at the contact: ahead of him, to his right and up from his soles, in his heights, before any flip. How high he has jumped is not in it. */\nexport const DEFEND_AT: Readonly<Record<string, readonly [ahead: number, right: number, up: number]>> = {\n${rows.join("")}};\n/** The same for each palm, and which of them is after the ball. (twUnder's and twFront's never get there: that is where it stops.) */\nexport const PALMS_AT: Readonly<Record<string, { left: readonly [number, number, number]; right: readonly [number, number, number]; hands: "both" | "right" }>> = {\n${palms.join("")}};\n`,
 );
 console.log(rows.join(""));
