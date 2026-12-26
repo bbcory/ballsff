@@ -7,6 +7,7 @@ import { ArrowUp, CalendarDays, ChevronRight, House, MessageCircle, Settings2, T
 import type { CareerSport, Fact, GameAsk, GameResult, Todo } from "@/lib/career/contract";
 import { act, askFor, badgeBudget, badgesFree, finishGame, ovrOf, reply, simGame, tableOf, type Out } from "@/lib/career/core";
 import { loadCost } from "@/lib/career/math";
+import { towardLine, type Practice } from "@/lib/career/practice";
 import { worthAsking } from "@/lib/career/week";
 import { castOf } from "@/lib/career/story/engine";
 import { followers } from "@/lib/career/stats";
@@ -76,6 +77,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const [drill, setDrill] = useState<{ todo: Todo; Screen: ComponentType<DrillScreenProps> } | null>(null);
   const [draft, setDraft] = useState(false);
   const [reading, setReading] = useState(false);
+  const [did, setDid] = useState<Practice | null>(null);
   const [notes, setNotes] = useState<string[]>([]);
   const [menu, setMenu] = useState(false);
   /** The page of the player to open at once, when his home page sent somebody there. */
@@ -162,11 +164,22 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   };
   /** Basketball's arcade game: the coach's minutes follow how he plays (lib/career/nba/world/minutes.ts). */
   const earn = { earn: sport === "nba" && !!arcade };
+  /** A practice, played or skipped: what it brought stands on his home page until he does the next thing. */
+  const practised = (t: Todo, score: number, skipped = false) => {
+    if (!arcade || t.kind !== "drill") return doTodo(t, { score });
+    work(() => {
+      const out = act(kit, save, t.id, { score }, { show: true, skipped });
+      // (Football's own line says the score and the point again: the card has both.)
+      settle({ ...out, notes: out.notes.filter((n) => !/^[^.]+: \d+\. /.test(n)) });
+      setDid(out.practice ?? null);
+    });
+  };
   const doTodo = (t: Todo, input?: { option?: string; score?: number }) => work(() => settle(act(kit, save, t.id, input, { show: !!arcade })));
   /** Starring a teammate or letting one go (components/career/guys.tsx). */
   const guyAct = (todo: "guy:star" | "guy:drop", option: string) => work(() => settle(act(kit, save, todo, { option }, { show: !!arcade })));
   const start = (t: Todo) => {
     haptic("light");
+    setDid(null);
     // (What his coach has to say before the first game is about that game: it is heard before it, not after.)
     if (arcade && t.kind === "game" && scene && now.stage === "hs" && !save.facts.some((f) => /^game\.(win|loss)$/.test(f.k))) setReading(true);
     if (t.kind === "advance") return doTodo(t);
@@ -274,6 +287,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
                 </span>
               </button>
             )}
+            {did && <Practised did={did} />}
             {next ? (
               <section className="cr-next">
                 <h2>{next.title}</h2>
@@ -282,7 +296,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
                   {next.kind === "game" ? "Get ready" : next.kind === "drill" || next.kind === "combine" ? "Start" : next.kind === "advance" ? "Go on" : next.kind === "draft" ? "Watch it" : "Decide"}
                 </button>
                 {drills(next) && (
-                  <button type="button" onClick={() => doTodo(next, { score: 60 })} className="mt-1 h-11 w-full text-[15px] font-semibold text-muted-foreground">
+                  <button type="button" onClick={() => practised(next, 60, true)} className="mt-1 h-11 w-full text-[15px] font-semibold text-muted-foreground">
                     Skip practice. It counts as an ordinary day.
                   </button>
                 )}
@@ -334,7 +348,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
               >
                 {can.drill ? "Start" : "Not ready to play yet"}
               </button>
-              <button type="button" onClick={() => doTodo(todo, { score: 60 })} className="mt-1 h-11 w-full text-[15px] font-semibold text-muted-foreground">
+              <button type="button" onClick={() => practised(todo, 60, true)} className="mt-1 h-11 w-full text-[15px] font-semibold text-muted-foreground">
                 Skip practice. It counts as an ordinary day.
               </button>
             </>
@@ -383,7 +397,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         />
         </GameShell>
       )}
-      {drill && <GameShell what="drill" onLeave={() => setDrill(null)}><drill.Screen id={drill.todo.id} player={p} onQuit={() => setDrill(null)} onDone={(score) => (setDrill(null), drill.todo.kind === "drill" && toast(`Practice: ${score} of 100. It goes into your ratings${score >= 60 ? ", and coach saw it" : ""}.`), doTodo(drill.todo, { score }))} /></GameShell>}
+      {drill && <GameShell what="drill" onLeave={() => setDrill(null)}><drill.Screen id={drill.todo.id} player={p} onQuit={() => setDrill(null)} onDone={(score) => (setDrill(null), drill.todo.kind === "drill" && !arcade && toast(`Practice: ${score} of 100. It goes into your ratings${score >= 60 ? ", and coach saw it" : ""}.`), practised(drill.todo, score))} /></GameShell>}
       {after && <AfterGame kit={kit} sport={sport} ask={after.ask} result={after.result} out={after.out} fansWas={after.fans} attrName={tableOf(kit, p)?.attrName ?? {}} onDone={() => (setAfter(null), setReading(save.story.queue.length > 0))} />}
       {cut && !game && (
         <div className="rx-sheet-back" role="dialog" aria-label="Your game was cut off">
@@ -461,6 +475,29 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         </Sheet>
       )}
     </div>
+  );
+}
+
+/** What the practice just now brought: nothing to press, it goes with the next thing he does. */
+function Practised({ did }: { did: Practice }) {
+  const t = did.toward;
+  return (
+    <section className="rx-panel relative z-[2] mt-3 p-4" aria-label="Practice" role="status">
+      <p className="flex items-baseline justify-between gap-3">
+        <b className="font-display text-[1.5rem] leading-none">{did.played ? "Practice" : "Practice skipped"}</b>
+        {did.played && <b className="font-display text-[1.5rem] leading-none tabular-nums text-primary">{did.score}</b>}
+      </p>
+      {t && (
+        <span className="relative mt-3 block h-2.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+          <span className="absolute inset-y-0 left-0 bg-primary/40" style={{ width: `${(t.earned ? 1 : t.to) * 100}%` }} />
+          <span className="absolute inset-y-0 left-0 bg-primary" style={{ width: `${t.from * 100}%` }} />
+        </span>
+      )}
+      <p className="mt-2 text-[15px] leading-snug">
+        {t ? towardLine(t) : did.points ? "A training point earned." : did.played ? "A score of 90 is worth a training point." : "An ordinary day."}
+        {did.trust && ` ${did.trust.who}'s trust: ${did.trust.from} to ${did.trust.to}.`}
+      </p>
+    </section>
   );
 }
 

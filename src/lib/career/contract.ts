@@ -640,6 +640,8 @@ export interface WorldKit<W = unknown> {
   scenes?: Scene[];
   /** How good his staff is with each growth group (the keys of `GrowthTable.groups`): 1 = ordinary, about 0.8 to 1.3. */
   coaching?(w: W): Record<string, number>;
+  /** How far he is to his next training point, 0…1 (a sport that gives them in parts). */
+  toward?(w: W): number;
   /** The story changed how a coach feels about him (−100…100 step, usually 3 to 8). Move that coach's trust by about a third of it. */
   nudge?(w: W, who: "coach" | "posCoach", by: number): W;
   /** What goes on the shelf card for this career. */

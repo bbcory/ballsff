@@ -3,6 +3,7 @@
  * one plus what to show. The sport's world decides what happens around him, its engine says what growth and badges are
  * worth, and the story reacts. Pure: saving is store.ts.
  */
+import { isPractice, practiceOf, SKIPPED, type Practice } from "./practice";
 import { followersFrom, isWeek, moved } from "./week";
 import { newGear } from "./gear-open";
 import { makeRng, mixSeed } from "@/lib/games/rng";
@@ -31,6 +32,8 @@ export interface Out {
   facts: Fact[];
   /** Moves he can do now and couldn't before (open builder). `mine`: he picked it when he was made. */
   moves?: { name: string; mine: boolean }[];
+  /** What a practice brought (arcade). */
+  practice?: Practice;
 }
 /** Moves that opened between then and now, the ones he picked first. */
 function movesOpened(k: Kit, was: CareerPlayer, is: CareerPlayer): Pick<Out, "moves"> {
@@ -169,9 +172,10 @@ function tellGear(k: Kit, s: CareerSave, notes: string[]): CareerSave {
 
 /** A choice, a drill, or moving the calendar on. */
 /** `show` (the arcade look): what a week's answer promises happens to the numbers he is shown, and is said (week.ts). */
-export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: string; score?: number }, o?: { show?: boolean }): Out {
+export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: string; score?: number }, o?: { show?: boolean; /** The practice was skipped, not played. */ skipped?: boolean }): Out {
   const week = !!o?.show && isWeek(todo);
-  const step = k.world.act(s.world, s.player, todo, week ? { ...input, show: true } : input);
+  const drill = !!o?.show && isPractice(todo);
+  const step = k.world.act(s.world, s.player, todo, week || drill ? { ...input, ...(drill ? { score: Math.max(SKIPPED, input?.score ?? SKIPPED) } : {}), show: true } : input);
   let from = s;
   const badges: BadgeUp[] = [];
   if (step.results?.length) {
@@ -202,7 +206,8 @@ export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: stri
   }
   const { moves } = movesOpened(k, s.player, save.player);
   for (const m of moves?.filter((x) => x.mine) ?? []) notes.push(`${m.name} is open. He uses it from now on.`);
-  return { save: tellGear(k, save, notes), notes, facts: step.facts, points: unlocked(k, s.player, save.player), ...(moves ? { moves } : {}), ...(n ? { badges } : {}) };
+  const look = (x: CareerSave) => ({ people: k.world.people(x.world), points: x.player.points, ...(k.world.toward ? { toward: k.world.toward(x.world) } : {}) });
+  return { save: tellGear(k, save, notes), notes, facts: step.facts, ...(drill ? { practice: practiceOf(look(s), look(mid), input?.score ?? SKIPPED, input?.score !== undefined && !o?.skipped) } : {}), points: unlocked(k, s.player, save.player), ...(moves ? { moves } : {}), ...(n ? { badges } : {}) };
 }
 
 /** How well he's taught: his staff, and how much film he watches. */

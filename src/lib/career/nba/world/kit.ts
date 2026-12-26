@@ -209,6 +209,8 @@ export const kit: WorldKit<HoopsWorld> = {
     if (w.origin === "latebloomer" && w.hist.length < 6) for (const g of ["fin", "sht", "ply", "def", "reb"]) out[g] = out[g]! * 1.12;
     return { ...out, post: out["fin"]!, ft: out["sht"]! };
   },
+  toward: (w) => w.tp,
+
   nudge(w0, who, by) {
     const w = copy(w0);
     if (who === "coach") trust(w, by / 3, 0);
