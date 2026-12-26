@@ -13,12 +13,12 @@ const man = menOf("nfl")[flag("heavy") ? 2 : 1]!;
 /** The turn each is tried with (degrees). */
 const DEG: Record<string, number> = { brSlant: 45, brCorner: 48, brPost: 40, brBound: 40, brLean: 72, brOut: 90, brClub: 90, brCross: 90, brShake: 80, ckStop: 0, ckOff: 90 };
 const deg = (id: string) => DEG[id] ?? (/^ckBack/.test(id) ? 176 : /^ckWheel/.test(id) ? 135 : /90/.test(id) ? 90 : 45);
-export function trial(id: string | null, turn: number, late: number, side: 1 | -1, kind: "turn" | "stop" | "start", top: boolean, skip: number | null = null, seed = 0) {
+export function trial(id: string | null, turn: number, late: number, side: 1 | -1, kind: "turn" | "stop" | "start", top: boolean, skip: number | null = null, seed = 0, then?: readonly [number, number]) {
   const ath = man.fresh() as any, H = ath.H as number, a = (turn * side * Math.PI) / 180, on: [number, number] = [Math.sin(a), Math.cos(a)];
   const m = newMan({ id: "a", side: "o", tall: YD, x: 26, y: 40, spd: 88, acc: 88, agi: 88, spring: 88, hands: 88, hold: 80 }), air = newAir([m]), c = new Cuts(seed, (x) => (id === "*" ? true : x === id), skip);
   let [n, old, made] = [-1, 0, ""], past: THREE.Vector3[] = []; const steps: { s: number; t: number; f: number }[] = [], now2: (null | { s: number; t: number; f: number })[] = [null, null], at = new THREE.Vector3(), leap = [0, 0, 0], hopped = [false, false]; let hops = 0; const hopAt: string[] = [];
   for (let i = 0; i < 150; i++) {
-    const t = i * g - 1.2 - late; m.stick = kind === "start" ? (t < 0 ? [0, 0] : on) : t < 0 ? [0, 1] : kind === "stop" ? [0, 0] : on;
+    const t = i * g - 1.2 - late; m.stick = then && t >= then[0] ? [Math.sin((then[1] * side * Math.PI) / 180), Math.cos((then[1] * side * Math.PI) / 180)] : kind === "start" ? (t < 0 ? [0, 0] : on) : t < 0 ? [0, 1] : kind === "stop" ? [0, 0] : on;
     const [vx, vy, x, y] = [m.vx, m.vy, m.x, m.y]; stepAir(air); at.x -= ((m.x - x) / YD) * H; at.z += ((m.y - y) / YD) * H; [m.x, m.y] = [26, 40];
     const p = c.step({ stick: m.stick, vx: m.vx, vy: m.vy, dir: m.dir, top: m.top, free: !!id, stride: ath.step });
     if (p && p.n !== n) (made ||= p.id + (p.top ? "^" : "")), (n = p.n), ath.play(p.id, packClip(p.id, "nfl")!.n / 30, { mirror: p.flip, in: p.in, out: 0.12, hold: true, top: p.top || top });
@@ -70,6 +70,15 @@ if (flag("chosen")) {
     }
     console.log(id.padEnd(8), start.toFixed(3), "->", best.toFixed(3), JSON.stringify(st));
   }
+} else if (flag("double")) {
+  // His thumb changes once more in the middle of a cut: how long after the first, and which way then.
+  const says = (l: ReturnType<typeof trial>[]) => { const o = l.map((x) => x.worst.s).sort((x, y) => x - y), at = (q: number) => o[Math.floor((o.length - 1) * q)]!.toFixed(2); return `one step: middle ${at(0.5)}, nine of ten ${at(0.9)}, most ${at(1)}, whole ${(l.reduce((x, y) => x + y.all, 0) / l.length).toFixed(2)}, hurried ${(l.reduce((x, y) => x + y.hops, 0) / l.length).toFixed(1)}, leap ${[0, 1, 2].map((j) => Math.max(...l.map((x) => x.leap[j]!)).toFixed(2)).join("/")}`; };
+  let [n, ok] = [0, 0];
+  for (const [name, a, b] of [["90 and the other 90", 90, -90], ["45 zigzag", 45, -30], ["right back twice", 178, 0], ["90, then on ahead", 90, 0], ["135, then on ahead", 135, 20], ["45, then more of it", 45, 120]] as const) for (const t2 of [0.1, 0.2, 0.3, 0.42]) {
+    const run = (id: string | null) => ([-1, 1] as const).flatMap((side) => Array.from({ length: 28 }, (_, k) => trial(id, a, k * 0.0167, side, "turn", false, null, k, [t2, b]))), l = run("*"); n += l.length; ok += l.filter((x) => x.worst.s <= 0.15).length;
+    console.log(name.padEnd(20), t2.toFixed(2), says(l), ...(flag("bare") ? ["\n                without ", says(run(null))] : []));
+  }
+  console.log(`${ok} of ${n} hold (0.15)`);
 } else if (flag("each")) {
   // One cut at a time, in step, at each of its angles: only the places in his stride where it is the right foot's turn.
   for (const id of ids) for (const turn of /^br/.test(id) ? [Math.max(36, drawnOf(id)!.from + 2), (drawnOf(id)!.from + drawnOf(id)!.to) / 2, drawnOf(id)!.to - 3] : /45/.test(id) ? [36, 45, 60] : /90/.test(id) ? [65, 80, 95, 110] : /Wheel/.test(id) ? [112, 125, 140, 155] : [145, 160, 176]) {
