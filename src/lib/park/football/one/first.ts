@@ -53,7 +53,7 @@ export function firstWord(s: FirstSeen, done: FirstDone): FirstWord | null {
   return done.run || best <= 0 ? null : "run";
 }
 
-const KEY = "bb.park.one.first";
+const KEY = "bb.park.one.first", COVER = "bb.park.one.first.cover";
 type Store = Pick<Storage, "getItem" | "setItem">;
 const store = (): Store | null => {
   try {
@@ -63,16 +63,16 @@ const store = (): Store | null => {
   }
 };
 /** He has never played a whole go: no best score and no first one behind him. (A phone that keeps nothing: the words once a visit.) */
-export function isFirst(best: number, s: Store | null = store()): boolean {
+export function isFirst(best: number, s: Store | null = store(), cover = false): boolean {
   try {
-    return best <= 0 && !s?.getItem(KEY);
+    return best <= 0 && !s?.getItem(cover ? COVER : KEY);
   } catch {
     return best <= 0;
   }
 }
-export function firstOver(s: Store | null = store()): void {
+export function firstOver(s: Store | null = store(), cover = false): void {
   try {
-    s?.setItem(KEY, "1");
+    s?.setItem(cover ? COVER : KEY, "1");
   } catch {
     // (Nothing kept.)
   }
