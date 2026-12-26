@@ -108,5 +108,23 @@ x.font = "14px sans-serif";
 x.fillStyle = "#20242c";
 FIGURES.forEach((l, i) => [`${l.id}, ${l.age}`, l.doing].forEach((t, k) => x.fillText(t, 740 + ((i % 8) - 3.5) * 181 - 70, Math.floor(i / 8) * FH + 18 + k * 17)));
 pictures.push(out.toDataURL("image/jpeg", 0.88));
+// The same, in the light of the corner: its low sun, and one lamp in front of each eight.
+const v3 = (a: number, b: number, c: number) => new THREE.Color(a, b, c);
+for (const night of [false, true])
+  for (const row of [0, 1]) {
+    const s = scenes[night ? 1 : 0]!;
+    const light = night
+      ? { key: new THREE.Vector4(3, 13, 7, 1), keyC: v3(3.4, 2.3, 1.2), reach: 16, shade: v3(0.05, 0.065, 0.12), rim: v3(0.1, 0.13, 0.22), haze: v3(0.03, 0.045, 0.095), thick: 0.0018, fade: [1.5, 2.5] as [number, number], mid: [0, 0, 90] as [number, number, number] }
+      : { key: new THREE.Vector4(0.5, 0.27, -0.83, 0), keyC: v3(2, 1.5, 0.98), reach: 1, shade: v3(0.44, 0.48, 0.62), rim: v3(0.7, 0.45, 0.2), haze: v3(1.3, 0.98, 0.72), thick: 0.0018, fade: [1.5, 2.5] as [number, number], mid: [0, 0, 90] as [number, number, number] };
+    const f = new CityFigures(FIGURES.slice(row * 8, row * 8 + 8).map((look, i) => ({ look, x: (i - 3.5) * 3.3, y: 0, z: 0, turn: 0.35 })), light, (o) => o, night);
+    s.add(f.group);
+    const y = FH * (3 - row - (night ? 2 : 0));
+    r.setViewport(0, y, FW, FH);
+    r.setScissor(0, y, FW, FH);
+    r.render(s, flat);
+    s.remove(f.group);
+  }
+x.drawImage(cv, 0, 0);
+pictures.push(out.toDataURL("image/jpeg", 0.88));
 (window as unknown as { SHEETS: string }).SHEETS = pictures.join("|");
 document.title = "done";
