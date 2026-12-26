@@ -42,6 +42,8 @@ export interface ParkRules {
   habit?: Habit;
   /** After this many steps of play the next basket wins, whoever makes it. */
   last?: number;
+  /** The first game somebody ever plays here: the gold on his shot bar is wide until he has made a basket (`WIDE`). The door says so, nobody else. */
+  wide?: boolean;
   /** A game carried on: how many steps had been played before (the game underneath counts from 0 again). */
   ago?: number;
   /** Who has it first: 0 home, 1 away. */
@@ -151,6 +153,8 @@ export class Park {
   stops = 0;
   /** The next basket wins (`ParkRules.last`): from the step it began. The event `sudden` says so once. */
   sudden = false;
+  /** Half of the wide gold, in steps, while it lasts; 0 = the ordinary bar. */
+  wide = 0;
   waited = false;
   /** Who won (−1 while it is being played). */
   winner: -1 | 0 | 1 = -1;
@@ -204,6 +208,8 @@ export function parkAfter(sim: HoopSim, r: TripResult): boolean {
   const p = sim.park!;
   p.mem[sim.offTeam === 0 ? 1 : 0].saw(sim, r);
   if (r.k !== "make" && r.k !== "ft") return false;
+  // (His first basket: from here on the bar is everybody's.)
+  if (p.wide && r.k === "make" && p.people.has(r.e)) p.wide = 0;
   let w = parkWinner(sim.score, p.rules);
   // (Long enough: this basket wins it, however the score stood. It takes him to what the game is played to, so whoever has won is always the one
   // with more, on the board, in the row and in what is kept.)
@@ -494,6 +500,8 @@ export function personOf(sim: HoopSim, side: 0 | 1): Ent | null {
   return null;
 }
 
+/** Half of the wide gold, in steps of a sixtieth: a release a sixth of a second off is still in it. (About two and a half times a good shooter's.) */
+export const WIDE = 10;
 /** A check at the top: the game's start, and after every whistle. Three spots, a man on each, the ball up top. */
 export function parkIn(sim: HoopSim) {
   const p = sim.park!;
@@ -502,6 +510,7 @@ export function parkIn(sim: HoopSim) {
     return;
   }
   if (sim.n === 0) {
+    if (p.rules.wide) p.wide = WIDE;
     const ids = p.rules.persons ?? (sim.career ? [sim.career.id] : []);
     for (const e of sim.ents) if (e.team === 0 && ids.includes(e.pl.id)) p.people.add(e.i);
     for (const e of sim.ents) if (e.team === 1 && p.rules.persons1?.includes(e.pl.id)) p.people.add(e.i);
