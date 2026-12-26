@@ -189,6 +189,10 @@ describe("the arcade game", () => {
     const left = sim.arc!.fire[1];
     heatUp(sim, us, "block");
     expect(sim.arc!.fire[1]).toBeLessThan(left);
+    // And it is said once when it goes out.
+    for (let k = 0; k < left - sim.n + 30; k++) sim.step();
+    if (!onFire(sim, 1)) expect(sim.events.filter((e) => e.k === "cold" && e.team === 1).length).toBe(1);
+    expect(sim.events.filter((e) => e.k === "cold").length).toBeGreaterThan(0);
   });
 
   it("no way of scoring always works: every one-trick offense is stopped more than half the time", () => {
