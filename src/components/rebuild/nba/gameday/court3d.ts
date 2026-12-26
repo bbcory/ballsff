@@ -466,7 +466,7 @@ export interface Guest {
 }
 
 /** Seconds the mark takes to the man who is you now. */
-const GOES = 0.3;
+const GOES = 0.2;
 /** How far over the joint his head sits on the sign ends (feet): his head, his hair, and a hand. */
 const SIGN = 1.12;
 
