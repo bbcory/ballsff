@@ -4765,6 +4765,8 @@ button.cr-meter::before { content: ""; position: absolute; inset: -.5rem; }
 [data-place="show"] > header > span { padding: .5rem .85rem; border-radius: .7rem; font-weight: 700; line-height: 1.2; color: var(--background); background: var(--foreground); }
 
 .cr-paper, .cr-feed { display: flex; width: 100%; max-width: 36rem; margin: 0 auto; flex-direction: column; padding-top: var(--safe-top, 0px); }
+.cr-feed { overflow-y: auto; overscroll-behavior: contain; }
+.cr-feed > * { flex: none; }
 .cr-paper { background: oklch(.94 .012 85); color: oklch(.2 .01 80); }
 .cr-paper-in { min-height: 0; flex: 1; padding: .7rem 1.25rem; overflow-y: auto; animation: cr-say .4s .06s backwards; }
 .cr-paper-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.1rem; padding-bottom: .55rem; border-bottom: 3px double oklch(.2 .01 80 / .5); font-size: .8125rem; font-weight: 600; }
