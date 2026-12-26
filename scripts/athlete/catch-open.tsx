@@ -7,6 +7,8 @@ import { createRoot } from "react-dom/client";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { FootballPark } from "@/components/park/football/page";
 localStorage.setItem("bb-arcade", "1");
+// ?ahead=0: as it was before the menu built anything ahead (warm.ts lotAhead leaves a phone that saves data alone).
+if (new URLSearchParams(location.search).get("ahead") === "0") Object.defineProperty(navigator, "connection", { value: { saveData: true } });
 const root = createRootRoute({ component: () => <FootballPark onClose={() => undefined} /> });
 const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
 createRoot(document.getElementById("root")!).render(

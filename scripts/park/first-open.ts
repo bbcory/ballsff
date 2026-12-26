@@ -345,16 +345,19 @@ for (const store of (process.env["STORES"] ?? "empty,full").split(",")) {
             ["cover off", `!!document.querySelector("canvas") && !document.body.innerText.includes("Getting the field ready")`],
             ["first ball thrown", `!!document.querySelector('div.opacity-0[aria-hidden="true"]')`],
             ["field seen", `!!window.__drawn && window.__drawn()`],
-            ["first ball he can see", `!!document.querySelector('div.opacity-0[aria-hidden="true"]')`],
+            ["first ball he can see", `!!document.querySelector('div.opacity-0[aria-hidden="true"]') && !!window.__drawn && window.__drawn()`],
           ]
         : [];
     if (steps.length) {
       const t0 = Date.now();
       const at: string[] = [];
       void (async () => {
-        for (const [name, when] of steps) {
-          while (!(await ask(when)) && Date.now() - t0 < 150000) await Bun.sleep(25);
-          at.push(`${name} ${((Date.now() - t0) / 1000).toFixed(2)} s`);
+        // (Each by itself: the field may be seen before the first ball or after it.)
+        const left = new Map(steps);
+        while (left.size && Date.now() - t0 < 150000) {
+          for (const [name, when] of left)
+            if (await ask(when)) (left.delete(name), at.push(`${name} ${((Date.now() - t0) / 1000).toFixed(2)} s`));
+          await Bun.sleep(25);
         }
         await ask(`window.__stepsDone = true`);
       })();

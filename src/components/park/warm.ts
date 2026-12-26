@@ -36,6 +36,9 @@ export function lotAhead(): () => void {
   let stop = () => void (over = true);
   if (typeof window === "undefined" || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return stop;
   void (async () => {
+    // (Only once the phone has nothing else to do: somebody passing through the page pays nothing for it.)
+    await new Promise<void>((ok) => ("requestIdleCallback" in window ? void requestIdleCallback(() => ok(), { timeout: 2000 }) : void setTimeout(ok, 600)));
+    if (over) return;
     const [stages, field, wear, outfits, mine, wardrobes, lot, men, down, plays, rules, draw, rng] = await Promise.all([
       import("@/components/rebuild/gameday/stage3d"),
       import("@/lib/park/field"),
@@ -51,11 +54,16 @@ export function lotAhead(): () => void {
       import("@/components/rebuild/gameday/draw"),
       import("@/lib/games/rng"),
     ]);
-    await Promise.all([wear.loadStreet(1), wear.loadStreet(2)]);
     // (A game somewhere has a field of its own already: not this one's business.)
     if (over || field.parkField() || !stages.canStage()) return;
     field.setParkField("lot");
-    await stages.stageReady();
+    stop = () => {
+      if (over) return;
+      over = true;
+      field.setParkField(null);
+    };
+    // (The clothes, the men and the Lot's own code come down side by side.)
+    await Promise.all([wear.loadStreet(1), wear.loadStreet(2), stages.stageReady()]);
     if (over) return;
     const game = new lot.LotGame("night", 1);
     const worn = wear.dressGame(outfits.footballOutfits("night", [{ id: game.me.id }], mine.myOutfit(), game.me.id), wardrobes.roundUp);
