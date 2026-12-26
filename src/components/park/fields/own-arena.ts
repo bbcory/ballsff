@@ -19,6 +19,7 @@ import {
 } from "@/components/rebuild/gameday/arcade-marks";
 import { HALF, lumOf, punch, teamsOf, type Teams } from "@/components/rebuild/gameday/arcade-paint";
 import type { Kit } from "@/components/rebuild/gameday/draw";
+import { SeeMen } from "@/components/rebuild/gameday/see-men";
 import {
   FIELDS,
   LOOKS,
@@ -62,20 +63,6 @@ const finishOf = (h: Hour) => {
   c = clamp( c, 0.0, 1.0 ); c = mix( c * 12.92, 1.055 * pow( c, vec3( 1.0 / 2.4 ) ) - 0.055, step( 0.0031308, c ) );
   c = mix( c, c * c * ( 3.0 - 2.0 * c ), ${h.finish.contrast.toFixed(3)} );`;
 };
-
-/** Anybody nearer than the man with the ball goes thin inside a soft oval round him (as arcade-stadium.ts has it). */
-const SEE_GLSL = `
-uniform vec4 uSee; uniform vec3 uSeeK; uniform float uSolid; float seeA = 1.0;
-float seeDot( vec2 p ) { vec2 a = mod( floor( p ), 4.0 ), b = mod( a, 2.0 ), c = floor( a * 0.5 ); return ( ( b.x * 2.0 + b.y * 3.0 - 4.0 * b.x * b.y ) * 4.0 + ( c.x * 2.0 + c.y * 3.0 - 4.0 * c.x * c.y ) + 0.5 ) / 16.0; }
-void main() {
-  if ( uSeeK.y > 0.01 && uSolid < 0.5 ) {
-    float front = uSeeK.x - vViewPosition.z;
-    if ( front > 0.0 ) {
-      seeA = 1.0 - uSeeK.y * ( 1.0 - smoothstep( 0.55, 1.0, length( ( gl_FragCoord.xy - uSee.xy ) / uSee.zw ) ) ) * smoothstep( 0.0, 0.8, front );
-      float dot4 = seeDot( gl_FragCoord.xy ) - 0.5;
-      if ( uSeeK.z > 0.5 ) { if ( seeA < 0.999 ) seeA += dot4 * 0.25; if ( seeA < 0.03 ) discard; } else if ( seeA + dot4 < 0.5 ) discard;
-    }
-  }`;
 
 /** The class the stage makes in place of `Arena`. */
 export function ownArena(
@@ -126,13 +113,8 @@ export function ownArena(
     private rain = 0;
     private paper: THREE.Color[] = [];
     private score: { x: number; z: number; e: number } | null = null;
-    private see = {
-      uSee: { value: new THREE.Vector4(0, 0, 1, 1) },
-      uSeeK: { value: new THREE.Vector3(0, 0, 1) },
-    };
-    private wide = new THREE.Vector2(1, 1);
-    private watched: THREE.Object3D | null = null;
-    private solid = new Map<THREE.Object3D, { value: number }>();
+    /** Anybody nearer than the man with the ball goes thin inside a soft oval round him: the stadium's own, not a copy. */
+    private see = new SeeMen();
 
     constructor() {
       const set = (globalThis as { __HOUR?: HourId }).__HOUR;
@@ -330,74 +312,10 @@ export function ownArena(
     }
 
     seeThrough(bodies: THREE.Object3D) {
-      for (const root of bodies.children) if (!this.solid.has(root)) this.learn(root);
+      this.see.learnAll(bodies);
     }
-    /** And whoever is in the hit with him: nobody looks through the two men of a tackle. */
-    private also: readonly THREE.Object3D[] = [];
-    private learn(root: THREE.Object3D) {
-      // (His for good: the stage keeps a man's body from one down to the next, and his paint goes on listening to the
-      // first one it was given.)
-      const own = (root.userData["solid"] ??= { value: 0 }) as { value: number };
-      own.value = root === this.watched || this.also.includes(root) ? 1 : 0;
-      root.traverse((o) => {
-        const m = (o as THREE.SkinnedMesh).isSkinnedMesh
-          ? ((o as THREE.SkinnedMesh).material as THREE.MeshStandardMaterial)
-          : null;
-        if (!m?.isMeshStandardMaterial || m.userData["see"]) return;
-        m.userData["see"] = true;
-        const [paint, key] = [m.onBeforeCompile, m.customProgramCacheKey()];
-        m.onBeforeCompile = (sh, r) => {
-          paint.call(m, sh, r);
-          Object.assign(sh.uniforms, this.see, { uSolid: own });
-          sh.fragmentShader = sh.fragmentShader
-            .replace("void main() {", SEE_GLSL)
-            .replace(
-              "#include <opaque_fragment>",
-              "#include <opaque_fragment>\ngl_FragColor.a = uSeeK.z > 0.5 ? seeA : 1.0;",
-            );
-        };
-        m.alphaToCoverage = true;
-        m.customProgramCacheKey = () => `${key}-see`;
-        m.needsUpdate = true;
-      });
-      for (const old of this.solid.keys()) if (!old.parent) this.solid.delete(old);
-      this.solid.set(root, own);
-    }
-    watch(
-      who: THREE.Object3D | null,
-      chest: THREE.Vector3 | null,
-      top: number,
-      camera: THREE.PerspectiveCamera,
-      dt: number,
-      also: readonly THREE.Object3D[] = [],
-    ) {
-      const k = this.see.uSeeK.value;
-      k.y += ((chest ? 0.93 : 0) - k.y) * (1 - Math.exp(-dt * (chest ? 6 : 5)));
-      if (!chest) return;
-      if (
-        who !== this.watched ||
-        also.length !== this.also.length ||
-        also.some((r, i) => r !== this.also[i])
-      ) {
-        [this.watched, this.also] = [who, also];
-        for (const [root, own] of this.solid)
-          own.value = root === who || also.includes(root) ? 1 : 0;
-      }
-      const tall = Math.max(1, top);
-      const v = chest
-        .clone()
-        .setY(Math.min(chest.y, tall * 0.5))
-        .applyMatrix4(camera.matrixWorldInverse);
-      const z = Math.max(1, -v.z);
-      const yard = this.wide.y / (2 * Math.tan((camera.fov * Math.PI) / 360)) / z;
-      v.applyMatrix4(camera.projectionMatrix);
-      this.see.uSee.value.set(
-        (v.x * 0.5 + 0.5) * this.wide.x,
-        (v.y * 0.5 + 0.5) * this.wide.y,
-        yard * 2.1,
-        yard * (1.1 + tall * 0.45),
-      );
-      k.x = z - 0.55;
+    watch(...a: Parameters<SeeMen["watch"]>) {
+      this.see.watch(...a);
     }
 
     /** Light for the men on the field: the hour's key, its colored shade, a bright edge from past the play. */
@@ -422,8 +340,7 @@ export function ownArena(
 
     /** A phone that can't keep up: what is in the air goes first, then half the people. */
     level(n: number, high: number, wide = high) {
-      this.wide.set(wide, high);
-      this.see.uSeeK.value.z = n < 3 ? 1 : 0;
+      this.see.size(wide, high, n < 3);
       this.high.value = high * 0.62;
       if (n >= 2) this.place.noAir?.();
       if (n >= 3) this.place.thin?.(0.55);

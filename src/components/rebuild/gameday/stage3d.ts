@@ -2197,10 +2197,9 @@ export class Stage {
     this.field = fieldKey();
     if (arcade && arcadeOn()) {
       // (A Park field has the stadium's names and calls; it lays its near goal line at 0, the game's is at `from`.)
-      const Field = park && parkFields ? (parkFields.ownArena(park.id, { len: park.len, wid: FIELD_W }, park.lite, { fence: true }) as unknown as typeof arcade.Arena) : arcade.Arena;
+      const Field = park && parkFields ? (parkFields.ownArena(park.id, { len: park.len, wid: FIELD_W, from: park.from }, park.lite, { fence: true }) as unknown as typeof arcade.Arena) : arcade.Arena;
       this.arena = new Field();
       this.stadium = this.arena.stadium;
-      if (park && parkFields) this.stadium.group.position.z -= park.from;
       this.fieldGroup.add(this.stadium.group);
       this.scene.add(this.arena.over);
     } else this.buildStadium();

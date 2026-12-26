@@ -358,7 +358,8 @@ for (const store of (process.env["STORES"] ?? "empty,full").split(",")) {
   all.push(...(await wait(`${store}-2-closet`, `window.__drawn()`)));
   await ask(`new Promise((ok) => setTimeout(ok, 1500))`);
   all.push(...asked.values());
-  await tap("Back");
+  // (The closet's way out is "Done" since it has a Front and a Back of the shirt; it was "Back".)
+  await tap((await ask(`!!window.__btn("Done")`)) ? "Done" : "Back");
   for (let i = 0; i < 100 && !(await ask(`!!window.__btn("Play")`)); i++) await Bun.sleep(100);
   fresh();
   await tap("Play");
