@@ -4,5 +4,10 @@
  "thLeap": [],
  "thPeekR": [],
  "thPeekL": [],
- "qbPitchLot": []
+ "qbPitchLot": [],
+ "ctLotOver": [],
+ "ctLotFence": [],
+ "ctLotPop": [],
+ "clLotHere": [],
+ "clLotDust": []
 }

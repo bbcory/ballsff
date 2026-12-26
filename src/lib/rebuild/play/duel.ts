@@ -19,6 +19,8 @@ export type Flick = "left" | "right" | "up" | "down" | "tap";
 export type Grade = 2 | 1 | 0;
 
 export const DUEL = {
+  /** The ball to him is at least this long in the air: time to see where, choose, and press. */
+  air: 0.95,
   /** Beaten off the line he runs him down this much faster than his legs, until he is a step or two behind. */
   chase: 1.28,
   /** At the line: the flick counts until here (seconds after the snap); up to `quick` it is a perfect one. */
@@ -91,6 +93,18 @@ export const byMore = (r: Player, d: Player) => Math.max(-0.16, Math.min(0.2, (a
 export const lineMore = (r: Player, d: Player) => Math.max(-0.12, Math.min(0.16, (a(r, "rel") - a(d, "prs")) * 0.005));
 /** How long his hips stay where they are: the better he is, the less there is to read. */
 export const holdsFor = (d: Player, roll: number) => (DUEL.holds[0] + (DUEL.holds[1] - DUEL.holds[0]) * roll) * (1 - Math.max(-0.2, Math.min(0.3, (a(d, "man") - 78) * 0.012)));
+
+/** How the last few corners stood on him, newest first: never the same picture three times running, and what he has just seen comes less. */
+export function stands(press: number, stood: readonly Stance[], roll: number): Stance {
+  const all: [Stance, number][] = [[{ side: 0, up: false }, 1 - press], [{ side: 0, up: true }, press * 0.34], [{ side: -1, up: true }, press * 0.33], [{ side: 1, up: true }, press * 0.33]];
+  const w = all.map(([s, x]) => {
+    const was = stood.slice(0, 3).map((o) => o.side === s.side && o.up === s.up);
+    return was[0] && was[1] ? 0 : x * (was[0] ? 0.45 : 1) * (was[1] ? 0.7 : 1) * (was[2] ? 0.85 : 1);
+  });
+  let at = roll * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < all.length; i++) if ((at -= w[i]!) < 0) return { ...all[i]![0] };
+  return { ...all[0]![0] };
+}
 
 /** Which way he opens first: the side he stands on, unless the last two breaks went one way: then he is waiting for it. */
 export function opensTo(stance: Stance, seen: readonly Way[], roll: number): Way {
