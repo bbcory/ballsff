@@ -32,24 +32,33 @@ team logos. Shop names, slogans and banners are invented.
 `cornerOf(city + name)` gives each boss team its own corner, the same one every time: which four shops are on the
 corners, the second neon color, what is overhead (a train line, a water tower and roof sign, or both), and the slogan
 on the wall. The team's two colors do the rest (lane, half circle, board, banner, mural, pole wrap, fence bulbs).
-What reacts: the board on the fence shows the score and every call ("SLAM DUNK"), lamps and board pulse, people jump.
+What reacts, and only this (Cory: a few strong answers, then calm again):
+- every call goes up on the board on the fence, and the lamps pulse with it;
+- a dunk or an alley-oop: the chain net is whipped about (`Hoops.whip`), the fence behind that basket rings out from the
+  middle and settles in about a second, the people go off and the ones on the fence pull themselves up it;
+- a block: the fence rattles, half as hard;
+- a squad on fire: the pools of light on the court and the light on the players go to embers and breathe. The place is
+  only told when it starts ("ON FIRE"), so it holds ten seconds and fades; a call for when it ends would be better.
+
+The people (`people.ts`) are built from poses: fingers in the fence, arms folded, filming with the phone's light on,
+hands in a pocket, two ways of sitting; hoods, caps, a beanie, big hair; every one a different height and build. Seven
+casts near the court and two plain ones further back: nine draws.
 
 ## Numbers (this PC, same page, same game, phone picture 844x390 at 2x; whole frame with ten players)
 Measured the way the arena was (`renderer.info` after a frame), plus the time of 300 frames of play with the page
 waiting for the graphics chip after each one. A PC is not a phone: these compare the two, they don't promise 60 on an iPhone.
 
-| | Draws | Triangles | Pictures in memory | Frame |
+| | Draws | Triangles | Pictures in memory | Frame (median) |
 |---|---|---|---|---|
-| Arcade arena, full | 100 | 936,000 | 52.6 MB | 6.5 ms |
-| **The Cage, full** | **94** | **595,000** | **51.7 MB** | **6.5 ms** |
-| Arcade arena, stepped all the way down | 65 | 439,000 | 52.6 MB | 5.0 ms |
-| The Cage, lighter build | 92 | 507,000 | 34.8 MB | 6.1 ms (median) |
-| **The Cage, lighter build, stepped all the way down** | **57** | **195,000** | **34.8 MB** | **3.1 ms** |
-| The Shore (rough) | 84 | 539,000 | 40.5 MB | 4.3 ms |
-| The Old Gym (rough) | 88 | 585,000 | 43.5 MB | 4.3 ms |
+| Arcade arena, full | 90 | 665,000 | 59.3 MB | 6.4 ms |
+| **The Cage, full** | **90** | **626,000** | **58.4 MB** | **6.7 ms** |
+| Arcade arena, stepped all the way down | 55 | 339,000 | 59.3 MB | 5.4 ms |
+| **The Cage, lighter build, stepped all the way down** | **48** | **97,000** | **41.4 MB** | **4.8 ms** |
 
-Other chats' jobs were running on the PC while these were timed, so the times move by a millisecond or so from run to
-run; draws, triangles and memory are exact.
+These are with the arcade players on (Park is arcade only), measured Dec 25 late evening. Other chats' jobs were
+running on the PC, so the times move by a millisecond or so; draws, triangles and memory are exact. The Shore and the
+Gym (roughs) were last measured with the old players: 84 and 88 draws, 40.5 and 43.5 MB. The weak-phone row is the
+closest this PC gets to one: it is the build a weak phone is given, not a measurement on a weak phone.
 
 Quality rules it keeps: nothing blurred during play; the fence is not drawn close to the lens so it never crosses the
 play; anybody right in front of the camera isn't drawn; the middle behind each basket is kept dark and calm (a street

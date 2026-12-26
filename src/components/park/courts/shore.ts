@@ -291,14 +291,14 @@ class Shore extends Spot {
       { key: new THREE.Vector4(...new THREE.Vector3(...SUN).normalize().toArray(), 0), keyC: col("#fff0d8").multiplyScalar(0.95), reach: 1, shade: col("#6a7fa8").multiplyScalar(0.75), rim: col("#d8ecff").multiplyScalar(0.18), haze: HAZE, thick: 0.0022 },
       this.keep,
       9,
-      !ctx.lite,
+      ctx.lite,
     );
-    Object.assign(this.people.u, { t: this.u.t, loud: this.u.loud, hush: this.u.hush });
     this.group.add(this.people.group);
   }
 
   protected live() {
     this.ground.uPlay.value.set(this.ball.x * 0.5, this.ball.y);
+    this.people.tick(this.u.t.value, this.u.loud.value, this.u.hush.value);
   }
   override thin(part: number) {
     this.people.thin(part);

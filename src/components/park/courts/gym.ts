@@ -381,8 +381,7 @@ class Gym extends Spot {
         const [shirt, legs] = dress(rnd, ctx.k.main, 0.3);
         all.push({ x, y: 0, z: end ? CT.len + WALL_Z - 3 - rnd() * 2 : -WALL_Z + 3 + rnd() * 2, turn: (end ? Math.PI : 0) + (rnd() - 0.5), shirt, legs, k: 0.5, pose: 0, size: 1 });
       }
-    this.people = new People(ctx.lite ? all.filter((_, i) => i % 2 === 0) : all, { key: new THREE.Vector4(0, 26, CT.half, 1), keyC: col("#ffe0b0").multiplyScalar(1.25), reach: 70, shade: col("#3a2a24"), rim: col("#ffe9c4").multiplyScalar(0.22), haze: col("#2a1c16"), thick: 0 }, this.keep, 5, !ctx.lite);
-    Object.assign(this.people.u, { t: this.u.t, loud: this.u.loud, hush: this.u.hush });
+    this.people = new People(ctx.lite ? all.filter((_, i) => i % 2 === 0) : all, { key: new THREE.Vector4(0, 26, CT.half, 1), keyC: col("#ffe0b0").multiplyScalar(1.25), reach: 70, shade: col("#3a2a24"), rim: col("#ffe9c4").multiplyScalar(0.22), haze: col("#2a1c16"), thick: 0 }, this.keep, 5, ctx.lite);
     this.group.add(this.people.group);
   }
 
@@ -405,6 +404,7 @@ class Gym extends Spot {
 
   protected live() {
     this.ground.uPlay.value.set(this.ball.x * 0.5, this.ball.y);
+    this.people.tick(this.u.t.value, this.u.loud.value, this.u.hush.value);
     this.ground.uCourt.value = 1 - this.mood.show * 0.7;
   }
   override noBeams() {

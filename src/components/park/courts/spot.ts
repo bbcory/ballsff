@@ -54,6 +54,8 @@ export abstract class Spot {
   readonly group = new THREE.Group();
   mood: Mood = { show: 0, late: false, hush: false, run: false };
   protected readonly u = { t: { value: 0 }, loud: { value: 0 }, hush: { value: 0 } };
+  /** 0 to 1: a squad is on fire and the place glows with it (park-scene.ts turns the lights on the players too). */
+  heat = 0;
   protected hype = 0;
   protected winning = 0;
   protected end = 0;

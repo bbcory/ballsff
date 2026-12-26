@@ -49,7 +49,7 @@ export function cornerOf(name: string): Corner {
   const pick = (n: number, shift: number) => ((h >>> shift) % 97) % n;
   const first = pick(6, 2);
   return {
-    shops: [0, 1, 2, 3].map((i) => (first + i * (1 + pick(2, 9))) % 6),
+    shops: [0, 1, 2, 3].map((i) => (first + i * (pick(2, 9) ? 5 : 1)) % 6),
     neon: col(NEONS[pick(NEONS.length, 5)]!),
     over: pick(3, 13) as Corner["over"],
     slogan: SLOGANS[pick(SLOGANS.length, 17)]!,
@@ -451,32 +451,87 @@ function paintHalf(ctx: PlaceCtx): HTMLCanvasElement {
   }
   c.globalAlpha = 1;
 
-  // Cracks: a few long ones, dark with a pale lip.
-  const crack = (x: number, y: number, dir: number, len: number) => {
-    const pts: [number, number][] = [[x, y]];
-    for (let d = 0; d < len; d += 1.6) {
-      dir += (rnd() - 0.5) * 0.9;
-      x += Math.cos(dir) * 1.6;
-      y += Math.sin(dir) * 1.6;
-      pts.push([x, y]);
-    }
-    for (const [ink, w, off] of [
-      ["rgba(170,180,230,0.3)", 0.1, 0.07],
-      ["rgba(8,8,26,0.8)", 0.13, 0],
-    ] as const) {
-      c.strokeStyle = ink;
-      c.lineWidth = w * PX;
-      c.lineJoin = "round";
+  // Patches: where the paint was rolled on again, a shade off the old, with a hard edge.
+  for (const [x0, y0, x1, y1, ink] of [
+    [2, 27, 13, 38.5, "#4650a6"],
+    [31, 21, 41.5, 28, "#6a8acc"],
+    [39, 36, 50, 47, "#333a80"],
+  ] as const) {
+    c.fillStyle = ink;
+    c.globalAlpha = 0.7;
+    box(x0, y0, x1, y1);
+    c.globalAlpha = 0.25;
+    c.fillStyle = "#ffffff";
+    box(x0, y0, x1, y0 + 0.12);
+    box(x0, y0, x0 + 0.12, y1);
+    c.globalAlpha = 1;
+  }
+  // Cracks: hairlines that wander and fork, darker where they open up; two old ones sealed with a band of tar.
+  const crack = (x: number, y: number, dir: number, len: number, w = 0.075, fork = true) => {
+    c.lineCap = "round";
+    for (let d = 0; d < len; d += 0.7) {
+      const nd = dir + (rnd() - 0.5) * 1.3;
+      const [nx, ny] = [x + Math.cos(nd) * 0.7, y + Math.sin(nd) * 0.7];
+      const open = 0.45 + 0.55 * Math.sin((d / len) * Math.PI);
+      c.strokeStyle = `rgba(10,9,28,${0.35 + 0.4 * open})`;
+      c.lineWidth = w * PX * (0.5 + open * (0.6 + rnd() * 0.8));
       c.beginPath();
-      pts.forEach(([a, b], i) => (i ? c.lineTo(px(a) + off * PX, py(b) + off * PX) : c.moveTo(px(a) + off * PX, py(b) + off * PX)));
+      c.moveTo(px(x), py(y));
+      c.lineTo(px(nx), py(ny));
       c.stroke();
+      if (fork && rnd() < 0.09) crack(nx, ny, nd + (rnd() < 0.5 ? 0.9 : -0.9), 2 + rnd() * 4, w * 0.7, false);
+      dir = dir * 0.8 + nd * 0.2;
+      [x, y] = [nx, ny];
     }
   };
-  crack(-8, 8, 0.2, 22);
-  crack(34, 40, -2.2, 18);
-  crack(52, 3, 2.6, 16);
-  crack(12, 44, -0.7, 12);
-  crack(44, 26, 0.4, 14);
+  crack(-8, 8, 0.2, 20);
+  crack(34, 40, -2.2, 15);
+  crack(52, 3, 2.6, 13);
+  crack(12, 44, -0.7, 10);
+  crack(44, 26, 0.4, 11);
+  crack(20, 31, 1.2, 8, 0.06);
+  for (const [x0, y0, dir0, len] of [
+    [-9, 20, 0.15, 30],
+    [28, 47, -1.75, 17],
+  ] as const) {
+    let [x, y, dir] = [x0 as number, y0 as number, dir0 as number];
+    c.strokeStyle = "rgba(12,11,30,0.62)";
+    c.lineWidth = 0.34 * PX;
+    c.lineJoin = c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(px(x), py(y));
+    for (let d = 0; d < len; d += 2) {
+      dir += (rnd() - 0.5) * 0.5;
+      x += Math.cos(dir) * 2;
+      y += Math.sin(dir) * 2;
+      c.lineTo(px(x), py(y));
+    }
+    c.stroke();
+  }
+  // Chalk by the benches: who has next, and the games so far.
+  c.save();
+  c.globalAlpha = 0.6;
+  c.strokeStyle = "#f2f0ff";
+  c.lineCap = "round";
+  c.lineWidth = 0.12 * PX;
+  word(c, "NEXT", px(54.5), py(38.2), 1.15 * PX, "#f2f0ff", { lean: 0.05 });
+  for (let g = 0; g < 3; g++)
+    for (let i = 0; i < 5; i++) {
+      const [x, y] = [52.2 + i * 0.42, 40 + g * 1.9];
+      c.beginPath();
+      if (i < 4) {
+        c.moveTo(px(x + (rnd() - 0.5) * 0.1), py(y));
+        c.lineTo(px(x + (rnd() - 0.5) * 0.1), py(y + 1.2));
+      } else {
+        c.moveTo(px(52), py(y + 1));
+        c.lineTo(px(53.7), py(y + 0.2));
+      }
+      if (g < 2 || i < 3) c.stroke();
+    }
+  c.beginPath();
+  c.arc(px(-5.5), py(40), 1.6 * PX, 0.3, 5.6);
+  c.stroke();
+  c.restore();
 
   // Their name sprayed through a stencil on the blacktop behind the baseline, either side of the post.
   c.globalAlpha = 0.9;
@@ -512,6 +567,8 @@ function paintHalf(ctx: PlaceCtx): HTMLCanvasElement {
   puddle(17, 24, 2.2, 6);
   puddle(-5, 28, 2.6, 7);
   puddle(38, 9, 1.8, 8);
+  puddle(21, 43, 3.4, 9);
+  puddle(46, 30, 2.4, 10);
   c.globalCompositeOperation = "source-over";
   return h.cv;
 }
@@ -525,7 +582,9 @@ const FLOODS: [number, number, number][] = [
 ];
 
 const GROUND_HEAD = `
-uniform vec2 uPlay; uniform vec3 uBoss; uniform vec3 uNeon; uniform float uLoud; uniform float uCourt;
+uniform vec2 uPlay; uniform vec3 uBoss; uniform vec3 uNeon; uniform float uLoud; uniform float uCourt; uniform float uFire; uniform float uT;
+/** Where each floodlight is aimed: four pools, and dark between them. */
+const vec2 AIM[4] = vec2[4](vec2(-13.0, 16.0), vec2(13.0, 16.0), vec2(-13.0, 78.0), vec2(13.0, 78.0));
 const vec3 FL[4] = vec3[4](${FLOODS.map((f) => `vec3(${f.map((v) => v.toFixed(1)).join(", ")})`).join(", ")});
 `;
 const groundBody = (lite: boolean) => `
@@ -555,14 +614,17 @@ const groundBody = (lite: boolean) => `
   for (int i = 0; i < 4; i++) {
     vec3 d = FL[i] - vFl;
     float q = dot(d, d);
-    lamps += (d.y / sqrt(q)) / (1.0 + q / 1900.0);
-    ${lite ? "" : "streak += pow(max(dot(r, d / sqrt(q)), 0.0), 140.0) + 0.2 * pow(max(dot(r, d / sqrt(q)), 0.0), 16.0);"}
+    vec2 dd = vFl.xz - AIM[i];
+    lamps += exp(-dot(dd, dd) / 470.0);
+    ${lite ? "" : "streak += pow(max(dot(r, d / sqrt(q)), 0.0), 120.0) + 0.3 * pow(max(dot(r, d / sqrt(q)), 0.0), 14.0);"}
   }
   float far = length((vFl.xz - uPlay) * vec2(1.0, 0.86));
   float pool = 1.0 - smoothstep(5.0, 46.0, far);
-  float on = clamp(lamps * 1.2, 0.0, 1.0) * (0.4 + 0.6 * pool);
+  float on = clamp(lamps * 0.86, 0.0, 1.1) * (0.72 + 0.28 * pool);
   vec3 shade = vec3(0.075, 0.075, 0.21);
-  vec3 lit = shade + vec3(1.28, 1.0, 0.7) * on;
+  // (A squad on fire: the whole court goes to embers, breathing.)
+  float ember = uFire * (0.75 + 0.25 * sin(uT * 5.0));
+  vec3 lit = shade + mix(vec3(1.28, 1.0, 0.7), vec3(1.55, 0.58, 0.26), ember * 0.6) * on;
   outgoingLight = paint * mix(shade * 0.9 + lit * 0.22, lit, sun) * uCourt;
   // What glows near it: the boss's board and banner on the fence, the shop windows on the far pavement.
   float atFence = exp(-abs(e - ${FEN_Z}.0) * 0.2) * smoothstep(34.0, 10.0, ax) * step(8.0, ax);
@@ -587,7 +649,7 @@ const groundBody = (lite: boolean) => `
   sheen += tube * 0.8 * open * smoothstep(8.5, 11.0, hit.y) * smoothstep(16.0, 12.0, hit.y);
   // The glow of the town at the end of the street.
   sheen += vec3(0.5, 0.2, 0.5) * 0.35 * (1.0 - open) * smoothstep(40.0, 0.0, hit.y);
-  outgoingLight += sheen * fr * (0.12 + 0.88 * wet) * (0.45 + 0.55 * sun);`
+  outgoingLight += sheen * fr * (0.2 + 0.8 * wet) * (0.45 + 0.55 * sun);`
   }
   if (uReflK > 0.0) {
     vec3 rf = mirror(1.0);
@@ -613,7 +675,14 @@ class Cage extends Spot {
   private callT = 0;
   private score = "";
   private pts: [number, number] = [0, 0];
-  readonly ground = { uPlay: { value: new THREE.Vector2(0, 20) }, uBoss: { value: new THREE.Color() }, uNeon: { value: new THREE.Color() }, uLoud: { value: 0 }, uCourt: { value: 1 } };
+  /** The fence when something big hits near it: how hard, and where. */
+  private shake = { uShake: { value: 0 }, uHit: { value: new THREE.Vector2(0, -FEN_Z) }, uT: this.u.t };
+  private slam = 0;
+  private fire = 0;
+  private boardMesh: THREE.Mesh | null = null;
+  /** The basket answers a big one too (the chain net whips): set by whoever made the hoops. */
+  onBig: ((end: number) => void) | null = null;
+  readonly ground = { uPlay: { value: new THREE.Vector2(0, 20) }, uBoss: { value: new THREE.Color() }, uNeon: { value: new THREE.Color() }, uLoud: { value: 0 }, uCourt: { value: 1 }, uFire: { value: 0 }, uT: this.u.t };
 
   constructor(private readonly ctx: PlaceCtx) {
     super();
@@ -910,12 +979,14 @@ class Cage extends Spot {
     const tone = (x: number, z: number) => this.bk.at(col("#8a90b0"), x, 6, z, -Math.sign(x) * 0.5, 0.3, z < 47 ? 0.5 : -0.5, 1.6);
     const run = (a: [number, number, number], b: [number, number, number], len: number) => {
       // In pieces, so each takes the light where it stands.
-      const n = Math.ceil(len / 18);
+      const n = Math.ceil(len / 6);
       for (let i = 0; i < n; i++) {
         const p = (u: number): [number, number, number] => [a[0] + (b[0] - a[0]) * u, 0.5, a[2] + (b[2] - a[2]) * u];
         const [p0, p1] = [p(i / n), p((i + 1) / n)];
         const c0 = tone((p0[0] + p1[0]) / 2, (p0[2] + p1[2]) / 2);
-        s.put(p0, p1, FEN_H - 0.5, [(len * (i / n)) / 1.5, 0, (len * ((i + 1) / n)) / 1.5, (FEN_H - 0.5) / 1.5], c0.clone().multiplyScalar(0.8), c0);
+        const H3 = (FEN_H - 0.5) / 3;
+        for (let r = 0; r < 3; r++)
+          s.put([p0[0], 0.5 + r * H3, p0[2]], [p1[0], 0.5 + r * H3, p1[2]], H3, [(len * (i / n)) / 1.5, (r * H3) / 1.5, (len * ((i + 1) / n)) / 1.5, ((r + 1) * H3) / 1.5], c0.clone().multiplyScalar(0.8 + r * 0.067), c0.clone().multiplyScalar(0.867 + r * 0.067));
       }
     };
     run([-FEN_X, 0, -FEN_Z], [FEN_X, 0, -FEN_Z], W);
@@ -924,7 +995,20 @@ class Cage extends Spot {
     run([FEN_X, 0, -FEN_Z], [FEN_X, 0, CT.len + FEN_Z], L);
     const m = this.keep(new THREE.MeshBasicMaterial({ map: t, vertexColors: true, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }));
     m.onBeforeCompile = (sh) => {
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying float vNear;").replace("#include <project_vertex>", "#include <project_vertex>\nvNear = -mvPosition.z;");
+      Object.assign(sh.uniforms, this.shake);
+      sh.vertexShader = sh.vertexShader
+        .replace("#include <common>", "#include <common>\nvarying float vNear; uniform float uShake; uniform vec2 uHit; uniform float uT;")
+        .replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+          {
+            // Hit: it rings out from where it was struck, most in the middle of its height, and dies away.
+            float d = distance(position.xz, uHit);
+            float a = uShake * exp(-d * 0.035) * sin(uT * 34.0 - d * 0.8) * 0.7 * smoothstep(0.5, 5.0, position.y) * (1.0 - 0.5 * smoothstep(8.0, 12.0, position.y));
+            if (abs(position.x) > ${(FEN_X - 0.5).toFixed(1)}) transformed.x += a; else transformed.z += a;
+          }`,
+        )
+        .replace("#include <project_vertex>", "#include <project_vertex>\nvNear = -mvPosition.z;");
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vNear;").replace("#include <opaque_fragment>", "diffuseColor.a *= smoothstep(14.0, 44.0, vNear);\n#include <opaque_fragment>");
     };
     m.customProgramCacheKey = () => "park-cage-fence";
@@ -946,7 +1030,7 @@ class Cage extends Spot {
     const one = col("#ffffff");
     s.put([-27.5, 6.4, -FEN_Z + 0.3], [-11.5, 6.4, -FEN_Z + 0.3], 5, [0, 0, 1, 1], one);
     s.put([27.5, 6.4, CT.len + FEN_Z - 0.3], [11.5, 6.4, CT.len + FEN_Z - 0.3], 5, [0, 0, 1, 1], one);
-    const mesh = new THREE.Mesh(this.keep(s.build()), m);
+    const mesh = (this.boardMesh = new THREE.Mesh(this.keep(s.build()), m));
     mesh.frustumCulled = false;
     // Its case, so it is a thing and not a picture.
     const cs = new Mass();
@@ -996,9 +1080,9 @@ class Cage extends Spot {
     const { ctx } = this;
     const rnd = roll(131);
     const all: Person[] = [];
-    const add = (x: number, y: number, z: number, turn: number, pose: 0 | 1 | 2, dim = 1, team = 0.3) => {
+    const add = (x: number, y: number, z: number, turn: number, pose: 0 | 1 | 2, dim = 0.85, team = 0.16, far = false) => {
       const [shirt, legs] = dress(rnd, ctx.k.main, team, dim);
-      all.push({ x: x + (rnd() - 0.5) * 0.5, y, z: z + (rnd() - 0.5) * 0.5, turn: turn + (rnd() - 0.5) * 0.5, shirt, legs, k: 0.45 + rnd() * 0.55, pose, size: 0.93 + rnd() * 0.17 });
+      all.push({ x: x + (rnd() - 0.5) * 0.5, y, z: z + (rnd() - 0.5) * 0.5, turn: turn + (rnd() - 0.5) * 0.5, shirt, legs, k: 0.45 + rnd() * 0.55, pose, size: 0.88 + rnd() * 0.24, far });
     };
     for (const end of [0, 1]) {
       const z = (d: number) => (end ? CT.len + d : -d);
@@ -1007,14 +1091,14 @@ class Cage extends Spot {
       for (let x = -33; x <= 33; x += 2.5) {
         if (rnd() < 0.12) continue;
         add(x, 0, z(FEN_Z + 1.5), turn, rnd() < 0.62 ? 2 : 0);
-        if (rnd() < 0.45) add(x + 1.2, 0, z(FEN_Z + 4.6), turn, 0, 0.8);
+        if (rnd() < 0.45) add(x + 1.2, 0, z(FEN_Z + 4.6), turn, 0, 0.8, 0.3, true);
       }
-      for (const x of [-21, -12, 3, 11, 22]) add(x, 0, z(CURB - 2.5), turn + (rnd() - 0.5), 0, 0.7);
+      for (const x of [-21, -12, 3, 11, 22]) add(x, 0, z(CURB - 2.5), turn + (rnd() - 0.5), 0, 0.7, 0.3, true);
     }
     // Along the right-hand fence, and on the bleachers on the left.
     for (let z = -4; z <= CT.len + 4; z += 3.1) if (rnd() > 0.2) add(FEN_X + 1.6, 0, z, -Math.PI / 2, rnd() < 0.6 ? 2 : 0);
-    for (let r = 0; r < 3; r++) for (let z = 17.5; z <= 77; z += 2.35) if (rnd() > 0.22) add(-30.3 - r * 2.1, 0.12 + r * 1.25, z, Math.PI / 2, 1, 1, 0.45);
-    for (let z = -2; z <= CT.len + 2; z += 4.2) if (rnd() > 0.35) add(-FEN_X - 1.6, 0, z, Math.PI / 2, rnd() < 0.5 ? 2 : 0, 0.8);
+    for (let r = 0; r < 3; r++) for (let z = 17.5; z <= 77; z += 2.35) if (rnd() > 0.22) add(-30.3 - r * 2.1, 0.12 + r * 1.25, z, Math.PI / 2, 1, 0.9, 0.25);
+    for (let z = -2; z <= CT.len + 2; z += 4.2) if (rnd() > 0.35) add(-FEN_X - 1.6, 0, z, Math.PI / 2, rnd() < 0.5 ? 2 : 0, 0.8, 0.3, true);
     // Whoever is waiting for next, on the two benches.
     for (const zc of [30, 64]) for (let i = 0; i < 5; i++) if (i !== 2) add(31.4, 0.15, zc - 5 + i * 2.5, -Math.PI / 2, 1, 1, zc === 64 ? 1 : 0);
     this.people = new People(
@@ -1022,9 +1106,8 @@ class Cage extends Spot {
       { key: new THREE.Vector4(0, 16, CT.half, 1), keyC: col("#ffd2a0").multiplyScalar(1.5), reach: 52, shade: col("#1a1a3c"), rim: mixed(ctx.k.glow, this.cn.neon, 0.5).multiplyScalar(0.35), haze: HAZE.clone().multiplyScalar(0.55), thick: 0.0042 },
       this.keep,
       7,
-      !ctx.lite,
+      ctx.lite,
     );
-    Object.assign(this.people.u, { t: this.u.t, loud: this.u.loud, hush: this.u.hush });
     this.group.add(this.people.group);
   }
 
@@ -1046,9 +1129,10 @@ class Cage extends Spot {
       // Steam from two covers in the road.
       for (const [x, d] of [
         [-16, CURB + 13],
+        [-29.5, FEN_Z + 7.5],
         [9, SHOPS + 16],
       ] as const)
-        for (let i = 0; i < 12; i++) list.push({ at: [end ? -x : x, 0.5, z(d)], size: 7, kind: 1, c: mixed(col("#8a7ab8"), cn.neon, 0.15).multiplyScalar(0.34), rise: 17 });
+        for (let i = 0; i < 12; i++) list.push({ at: [end ? -x : x, 0.5, z(d)], size: 7, kind: 1, c: mixed(col("#8a7ab8"), cn.neon, 0.15).multiplyScalar(0.5), rise: 17 });
       // Bulbs on a wire from the fence to the lamp posts, sagging.
       for (const s of [-1, 1])
         for (let i = 0; i <= 12; i++) {
@@ -1090,6 +1174,17 @@ class Cage extends Spot {
   override shout(text: string, mine = true) {
     this.call = { text, mine };
     this.callT = 2.4;
+    if (/ON FIRE/.test(text)) this.fire = 10;
+    const big = /DUNK|OOP|GLASS/.test(text);
+    if (big || /BLOCK/.test(text)) {
+      // The fence behind that basket takes it; a dunk whips the chains too and has the fence row climbing.
+      this.slam = big ? 1 : 0.5;
+      this.shake.uHit.value.set(0, this.end ? CT.len + FEN_Z : -FEN_Z);
+      if (big) {
+        this.onBig?.(this.end);
+        this.hype = Math.max(this.hype, 1);
+      }
+    }
     this.paintBoard();
   }
   override setScore(home: number, away: number) {
@@ -1105,6 +1200,14 @@ class Cage extends Spot {
     g.uPlay.value.set(this.ball.x * 0.5, this.ball.y);
     g.uLoud.value = this.u.loud.value;
     g.uCourt.value = 1 - this.mood.show * 0.7;
+    const was = this.slam;
+    this.slam = Math.max(0, this.slam - dt * 0.8);
+    this.shake.uShake.value = this.slam * this.slam;
+    this.fire = Math.max(0, this.fire - dt);
+    this.heat += (Math.min(1, this.fire) - this.heat) * Math.min(1, dt * 2.5);
+    g.uFire.value = this.heat;
+    if (this.boardMesh) this.boardMesh.position.y = Math.sin(clock * 34) * 0.14 * this.shake.uShake.value;
+    this.people.tick(clock, this.u.loud.value, this.u.hush.value, was > 0.55 ? 1 : 0);
     if (this.callT > 0 && (this.callT -= dt) <= 0) {
       this.call = null;
       this.paintBoard();
@@ -1140,6 +1243,7 @@ class Cage extends Spot {
 export function make(ctx: PlaceCtx): Made {
   const spot = new Cage(ctx);
   const hoops = new Hoops({ kind: "street", main: ctx.k.main, trim: ctx.k.letter, net: "chain", shade: col("#1a1a3c") }, ctx.keep);
+  spot.onBig = (end) => hoops.whip(end);
   return {
     spot,
     hoops,

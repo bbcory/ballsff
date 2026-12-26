@@ -8,6 +8,7 @@
 import { Court3D } from "@/components/rebuild/nba/gameday/court3d";
 import * as courtMod from "@/components/rebuild/nba/gameday/court3d";
 import { loadAthletes } from "@/components/rebuild/athlete/athlete";
+import { loadHero } from "@/components/rebuild/athlete/hero";
 import { HoopSim } from "@/lib/rebuild/nba/play/sim";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 import type * as THREE from "three";
@@ -16,7 +17,8 @@ const num = (k: string, d: number) => Number(q.get(k) ?? d);
 if (q.get("dpr")) Object.defineProperty(window, "devicePixelRatio", { value: num("dpr", 1), configurable: true });
 for (const k of ["bb-hoop-quality", "bb-hoop-quality-new", "bb-hoop-quality-arcade"]) localStorage.removeItem(k);
 localStorage.setItem("bb-arcade", "1");
-await Promise.all([loadAthletes("nba"), courtMod.arcadeReady()]);
+// (The arcade players: Park is arcade only.)
+await Promise.all([loadAthletes("nba"), courtMod.arcadeReady(), loadHero(1), loadHero(2)]);
 const names = ["Holloway", "Pruitt", "Lang", "Osei", "Tran", "Beck", "Dorsey", "Whit", "Amari", "Cole"];
 const man = (i: number): PPlayer => ({ id: "c" + i, n: "M " + names[i], j: String(4 + i * 3), p: "SG", ht: 76 + (i % 5) * 2, wt: 205 + (i % 5) * 12, a: new Proxy({}, { get: () => 75, has: () => true }), td: { us: 50, t3: 50, rim: 50, fd: 50 } }) as unknown as PPlayer;
 const POS = ["PG", "SG", "SF", "PF", "C"] as const;
@@ -30,11 +32,11 @@ const sim = q.get("game")
   ? new HoopSim({ seed: num("seed", 3), off: [], teams: [roster("h"), roster("a")], mode: "game", quarter: 4, human: [false, false] })
   : new HoopSim({ seed: num("seed", 5), off: [0, 1, 2, 3, 4].slice(0, men).map(man), def: [5, 6, 7, 8, 9].slice(0, men).map(man), mode: "half", human: [false, false] });
 const TEAMS = [
-  { c: "#c2182f", c2: "#f4f4f2", ab: "RDH", city: "Red Hook", name: "Wreckers" },
-  { c: "#1d4f91", c2: "#f7b500", ab: "HAR", city: "Harbor", name: "Tide" },
-  { c: "#0c0c0e", c2: "#f7b500", ab: "KST", city: "Kingston", name: "Kings Row" },
-  { c: "#0b6b3a", c2: "#f2d04a", ab: "OAK", city: "Oakford", name: "Timber" },
-  { c: "#6a2bd6", c2: "#ffffff", ab: "NVA", city: "Northside", name: "Nova" },
+  { c: "#c2182f", c2: "#f4f4f2", ab: "IRN", city: "Ironside", name: "Wreckers" },
+  { c: "#1d4f91", c2: "#f7b500", ab: "TDE", city: "Lowtide", name: "Breakers" },
+  { c: "#0c0c0e", c2: "#f7b500", ab: "CRW", city: "Crownhill", name: "Night Owls" },
+  { c: "#0b6b3a", c2: "#f2d04a", ab: "TMB", city: "Mossgate", name: "Timber" },
+  { c: "#6a2bd6", c2: "#ffffff", ab: "NVA", city: "Upblock", name: "Nova" },
 ];
 const kit = num("kit", 0);
 const kits = [TEAMS[kit], TEAMS[(kit + 1) % TEAMS.length]] as [never, never];
@@ -121,6 +123,20 @@ if (q.get("bench")) {
   const n = ms.length;
   stats.bench = { frames: n, ms: +(ms.reduce((a, b) => a + b, 0) / n).toFixed(2), median: +ms[n >> 1]!.toFixed(2), worst5pc: +ms[Math.floor(n * 0.95)]!.toFixed(2), calls: Math.round(calls / n), triangles: Math.round(tris / n), ...paint(), geometries: info.memory.geometries, textures: info.memory.textures, programs: info.programs?.length };
 }
-Object.assign(window, { lab: { court, sim, step, shot, stats, kits, info, paint } });
+/** Nobody on the floor and no ball: the place by itself, from wherever `view` put the camera (for the menu's pictures). */
+const empty = async (name: string, p: [number, number, number], l: [number, number, number]) => {
+  const c = court as unknown as { rigs: { root: THREE.Object3D; blob: THREE.Object3D }[]; ball: THREE.Object3D; ballBlob: THREE.Object3D; mark: THREE.Object3D; job: THREE.Object3D; cam: THREE.PerspectiveCamera; picture: { render(r: unknown, s: unknown, c: unknown): void } | null; mirror(): void };
+  court.view(p, l);
+  step(false);
+  for (const o of [...c.rigs.flatMap((r) => [r.root, r.blob]), c.ball, c.ballBlob, c.mark, c.job]) o.visible = false;
+  inside.renderer.shadowMap.needsUpdate = true;
+  c.mirror();
+  if (c.picture) c.picture.render(inside.renderer, inside.scene, c.cam);
+  else inside.renderer.render(inside.scene, c.cam);
+  await shot(name);
+  court.view();
+};
+if (q.get("empty")) await empty(q.get("empty")!, [num("ax", 0), num("ay", 4.6), num("az", 44)], [num("lx", 0), num("ly", 6.5), num("lz", 0)]);
+Object.assign(window, { lab: { empty, court, sim, step, shot, stats, kits, info, paint } });
 document.getElementById("o")!.textContent = JSON.stringify(stats, null, 1);
 document.title = "done";

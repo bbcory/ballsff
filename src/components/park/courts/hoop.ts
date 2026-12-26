@@ -25,7 +25,7 @@ export interface HoopLook {
 
 export class Hoops {
   readonly list: Hoop[] = [];
-  private nets: { t: THREE.IUniform; w: THREE.IUniform }[] = [];
+  private nets: { t: THREE.IUniform; w: THREE.IUniform; k: THREE.IUniform }[] = [];
 
   constructor(look: HoopLook, keep: Keep) {
     const hard = new Mass();
@@ -130,8 +130,9 @@ export class Hoops {
       }
       const t = { value: 9 };
       const w = { value: 0 };
-      this.nets.push({ t, w });
-      const net = new THREE.Mesh(netG, keep(netMat(netT, t, w, look)));
+      const k = { value: 1 };
+      this.nets.push({ t, w, k });
+      const net = new THREE.Mesh(netG, keep(netMat(netT, t, w, k, look)));
       net.frustumCulled = false;
       net.renderOrder = 2;
       rim.add(net);
@@ -152,7 +153,14 @@ export class Hoops {
     this.nets.forEach((n, i) => {
       n.t.value = i === end ? t : 9;
       n.w.value = clock + i;
+      // (A whipped net is back to an ordinary one by the next basket.)
+      if (t > 2.5) n.k.value = 1;
     });
+  }
+  /** A huge dunk: the net at that basket is thrown about, not just pulled through. */
+  whip(end: number) {
+    const n = this.nets[end];
+    if (n) n.k.value = 2.6;
   }
 }
 
@@ -199,12 +207,12 @@ function cords(): HTMLCanvasElement {
   return cv;
 }
 
-function netMat(map: THREE.Texture, t: THREE.IUniform, w: THREE.IUniform, look: HoopLook) {
+function netMat(map: THREE.Texture, t: THREE.IUniform, w: THREE.IUniform, k: THREE.IUniform, look: HoopLook) {
   const chain = look.net === "chain";
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
-    uniforms: { map: { value: map }, t, w, shade: { value: look.shade } },
-    vertexShader: `uniform float t; uniform float w; varying vec2 vUv;
+    uniforms: { map: { value: map }, t, w, k, shade: { value: look.shade } },
+    vertexShader: `uniform float t; uniform float w; uniform float k; varying vec2 vUv;
     void main() {
       vUv = uv;
       // 0 at the iron, 1 at the bottom.
@@ -213,8 +221,8 @@ function netMat(map: THREE.Texture, t: THREE.IUniform, w: THREE.IUniform, look: 
       // The ball goes down through it; then the bottom ${chain ? "swings out and rattles back" : "snaps up and settles"}.
       float ball = t * 5.5;
       r += ${chain ? "0.2" : "0.24"} * exp(-pow((d - ball) * 3.4, 2.0)) * step(t, 0.5);
-      float snap = exp(-t * ${chain ? "2.6" : "4.2"}) * sin(max(0.0, t - 0.1) * ${chain ? "15.0" : "20.0"}) * step(0.1, t);
-      float len = ${chain ? "1.55" : "1.72"} * (1.0 - snap * ${chain ? "0.2" : "0.42"});
+      float snap = exp(-t * ${chain ? "2.6" : "4.2"}) * sin(max(0.0, t - 0.1) * ${chain ? "15.0" : "20.0"}) * step(0.1, t) * k;
+      float len = ${chain ? "1.55" : "1.72"} * (1.0 - clamp(snap, -1.0, 1.0) * ${chain ? "0.2" : "0.42"});
       r += snap * ${chain ? "0.3" : "0.2"} * d;
       vec3 p = vec3(position.x * r, 0.0, position.z * r);
       p.y = -0.08 - d * len;

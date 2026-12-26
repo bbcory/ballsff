@@ -17,10 +17,10 @@ describe("park places", () => {
 
 describe("a boss team's corner of the city", () => {
   it("is the same corner every time for the same team", () => {
-    expect(cornerOf("Red HookWreckers")).toEqual(cornerOf("Red HookWreckers"));
+    expect(cornerOf("IronsideWreckers")).toEqual(cornerOf("IronsideWreckers"));
   });
   it("has four different shops that exist", () => {
-    for (const name of ["Red HookWreckers", "HarborTide", "KingstonKings Row", "OakfordTimber", "NorthsideNova", "a", ""]) {
+    for (const name of ["IronsideWreckers", "LowtideBreakers", "CrownhillNight Owls", "OakfordTimber", "NorthsideNova", "a", ""]) {
       const c = cornerOf(name);
       expect(new Set(c.shops).size).toBe(4);
       for (const s of c.shops) expect(SHOPS_ALL[s]).toBeDefined();
@@ -28,7 +28,7 @@ describe("a boss team's corner of the city", () => {
     }
   });
   it("differs from one team to the next", () => {
-    const all = ["Red HookWreckers", "HarborTide", "KingstonKings Row", "OakfordTimber", "NorthsideNova", "EastgateForge", "MillbrookOwls", "UptownAces"].map((n) => JSON.stringify(cornerOf(n)));
+    const all = ["IronsideWreckers", "LowtideBreakers", "CrownhillNight Owls", "OakfordTimber", "NorthsideNova", "EastgateForge", "MillbrookOwls", "UptownAces"].map((n) => JSON.stringify(cornerOf(n)));
     expect(new Set(all).size).toBeGreaterThanOrEqual(6);
   });
 });

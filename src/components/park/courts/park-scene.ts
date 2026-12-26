@@ -36,6 +36,9 @@ export async function ready(): Promise<void> {
   ARCADE_FINISH = m.FINISH;
 }
 
+const EMBER = new THREE.Color("#ffb070");
+const FLAME = new THREE.Color("#ff5a22");
+
 export class ParkSet {
   readonly arena: Spot;
   readonly hoops: Hoops;
@@ -100,6 +103,10 @@ export class ParkSet {
     this.arena.mood = s.mood;
     this.arena.tick(dt, clock);
     const on = 1 - s.mood.show * 0.74;
+    // A squad on fire: the light on the players goes to embers with the ground.
+    const heat = this.arena.heat;
+    this.key.color.set(L.key.c).lerp(EMBER, heat * 0.5);
+    this.back.forEach((l, i) => l.color.set(L.back[i]!.c).lerp(FLAME, heat * 0.8));
     this.key.intensity = this.keyI * on;
     this.sky.intensity = L.sky.i * (0.25 + 0.75 * on);
     this.hoops.tick(clock, s.end, s.netT);
