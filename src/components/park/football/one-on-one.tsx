@@ -99,7 +99,7 @@ export function OneOver({ go, was, got, closed, onAgain, onLeave, onAlone, board
       )}
       {onAlone && !over && (
         <button type="button" onClick={onAlone} className="pointer-events-auto absolute left-[max(0.75rem,env(safe-area-inset-left))] top-[max(0.75rem,env(safe-area-inset-top))] h-9 rounded-lg bg-background/60 px-3 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-          Alone
+          Warm up
         </button>
       )}
       {/* (Made anew for each go: it counts up once when it appears.) */}
