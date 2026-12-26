@@ -21,6 +21,8 @@ import {
   type Go,
   type Member,
   type RoomState,
+  cardMark,
+  FOOT_ROOM,
 } from "@/lib/park/net/room";
 import type { Wire } from "@/lib/park/net/types";
 
@@ -270,6 +272,14 @@ export function useParkRoom({
   const begin = (r: ParkRoom, onlyReady: boolean) => {
     const s = r.state();
     const seed = newSeed();
+    // Football for two plays the same game on both phones, so both must build the same two men: the start names
+    // the player each person brought, as the maker's phone holds it (0: none, he is the stand-in).
+    if (s.foe.startsWith(`${FOOT_ROOM}-`))
+      return r.start(
+        seed,
+        onlyReady,
+        [0, 1].map((side) => cardMark(s.members.find((m) => (m.side ?? 0) === side)?.card)),
+      );
     if (s.foe !== GYM_ROOM || s.versus) return r.start(seed, onlyReady);
     const ids = s.members
       .filter((m) => !onlyReady || m.id === me.id || m.ready === true)

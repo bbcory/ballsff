@@ -93,7 +93,8 @@ list.forEach((o, i) => {
   const fbB = q.get("fb") && wt ? padBuild((wt - 190) / 130) : null;
   const ath = new Athlete(HT, fbB ?? (Object.keys(o.hero).length ? (q.get("wt") ? ap.build : PLAIN_BUILD) : ap.build), AR ? "arcade" : null, !!AR);
   const t0 = performance.now();
-  const man = makeHero(ath, { ap, build: fbB ?? (Object.keys(o.hero).length ? (q.get("wt") ? ap.build : PLAIN_BUILD) : ap.build), gear: { ...(slot && w0 !== "cloth" ? GEAR_DEFAULT : {}), ...o.gear }, level, seed: (i * 2654435761) >>> 0, kit: { body: "#8a1538", edge: "#f4f4f2", ink: "#f4f4f2", word: "MORRIS", num: String(4 + i), name: "HOLLOWAY", shoe: o.gear?.["shoeC"] ?? "#f4f4f2", accent: o.gear?.["trimC"] ?? "#15171c", sole: o.gear?.["soleC"] ?? "#f4f4f2", sock: "#f4f4f2", side: i % 5 }, ...(q.get("fb") ? { football: fbKit(i) } : {}) });
+  // (One paint for the whole sheet: everything there is.)
+  const man = WEAR.withPaint("all", () => makeHero(ath, { ap, build: fbB ?? (Object.keys(o.hero).length ? (q.get("wt") ? ap.build : PLAIN_BUILD) : ap.build), gear: { ...(slot && w0 !== "cloth" ? GEAR_DEFAULT : {}), ...o.gear }, level, seed: (i * 2654435761) >>> 0, kit: { body: "#8a1538", edge: "#f4f4f2", ink: "#f4f4f2", word: "MORRIS", num: String(4 + i), name: "HOLLOWAY", shoe: o.gear?.["shoeC"] ?? "#f4f4f2", accent: o.gear?.["trimC"] ?? "#15171c", sole: o.gear?.["soleC"] ?? "#f4f4f2", sock: "#f4f4f2", side: i % 5 }, ...(q.get("fb") ? { football: fbKit(i) } : {}) }));
   ms += performance.now() - t0;
   scene.add(ath.root);
   const d = new Drive();

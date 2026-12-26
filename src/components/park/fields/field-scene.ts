@@ -56,6 +56,8 @@ export const FIELDS: Record<FieldId, { name: string; line: string; hour: string 
 export interface FieldSize {
   len: number;
   wid: number;
+  /** The game's yard at the place's near goal line (football Park plays on the game's yards 50 to 100). None = 0. */
+  from?: number;
 }
 /** The pieces of a place that are part of the game and can be left out (the Lot: its fence, its two cars). */
 export interface FieldPieces {
@@ -78,6 +80,8 @@ export interface FieldPlace {
   /** What a hit throws up off this ground, as a color (the stadium's is grass). */
   dust?: number;
   tick?(clock: number, hype: number): void;
+  /** Once a frame: where the camera is, in the place's own feet. Whatever it has gone behind is left out of the picture. */
+  seen?(eye: THREE.Vector3): void;
   noAir?(): void;
   thin?(part: number): void;
 }

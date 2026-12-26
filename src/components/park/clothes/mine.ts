@@ -67,6 +67,8 @@ const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 
 /** How far apart two colors look, 0 to about 440. Under `CLOSE` you can't tell two men apart in a fast play. */
 export const apart = (a: string, b: string): number => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]!));
 export const CLOSE = 105;
+/** Another color on top: a print in that very color would only be its outline. Then it takes the second one. */
+const inSight = (o: Outfit): Outfit => (o.printC && apart(o.printC, o.topA) < CLOSE ? { ...o, printC: o.topB } : o);
 
 /**
  * People on both teams: everybody in what they picked, but each side in one color on top, its first person's. When the two are too near each
@@ -87,7 +89,7 @@ export function sideOutfits(ours: readonly { id: string; outfit?: Outfit | undef
       const o = m.outfit ?? plain[i % 3]!;
       const seconds = [o.topB, o.topA, "#1b1e26", "#f4f4f2", "#8b92a3"].filter((x) => apart(x, main) >= CLOSE);
       const second = seconds.find((x) => apart(x, other) >= CLOSE) ?? seconds[0]!;
-      return [m.id, { ...o, topA: main, topB: second, topP: o.topP === "stripes" ? "stripes" : "plain", topX: "none" } as Outfit] as const;
+      return [m.id, inSight({ ...o, topA: main, topB: second, topP: o.topP === "stripes" ? "stripes" : "plain", topX: "none" })] as const;
     });
   return Object.fromEntries([...wear(ours, a, c), ...wear(theirs, c, a)]);
 }
@@ -117,11 +119,11 @@ export function gameOutfits(foe: string, mine: Outfit, you = "you"): Record<stri
   const mates = (["mate1", "mate2"] as const).map((id) => {
     const o = SQUAD_NOW[id]!;
     const topB = apart(o.topB, mine.topA) < CLOSE ? "#1b1e26" : o.topB;
-    return [id, { ...o, topA: mine.topA, topB, ...(o.hat === "none" ? {} : { hatB: mine.topA }) }] as const;
+    return [id, inSight({ ...o, topA: mine.topA, topB, ...(o.hat === "none" ? {} : { hatB: mine.topA }) })] as const;
   });
   return {
     [you]: mine,
     ...Object.fromEntries(mates),
-    ...Object.fromEntries(t.players.map((p, i) => [p.id, theirs && (near ? { ...theirs[i]!, topA: theirs[i]!.topB, topB: theirs[i]!.topA } : theirs[i])])),
+    ...Object.fromEntries(t.players.map((p, i) => [p.id, theirs && (near ? inSight({ ...theirs[i]!, topA: theirs[i]!.topB, topB: theirs[i]!.topA }) : theirs[i])])),
   };
 }

@@ -279,7 +279,7 @@ export class Person {
       const to = old.eyes ? sim.byId.get(old.eyes) : undefined;
       if (to && !this.jumped && old.jump && (me.man ? me.man === to.id : gap(to, me) < 9)) {
         this.jumped = true;
-        if (r.next() < this.T.read * 0.75) this.do(sim, "d", "jump");
+        if (r.next() < this.T.read * 0.75) this.do(sim, "d", "jumpRoute");
       }
       return;
     }
@@ -378,7 +378,7 @@ export class Person {
     if (now.t < this.nextMash) return;
     this.nextMash = now.t + 0.09 + r.next() * 0.1;
     if (now.locked) this.do(sim, "d", "rushMove", r.int(3));
-    else if (sim.phase === "live") now.jump && r.next() < 0.3 && this.do(sim, "d", "jump");
+    else if (sim.phase === "live") now.jump && r.next() < 0.3 && this.do(sim, "d", "jumpRoute");
     else if (now.air) this.do(sim, "d", "playBall", r.int(2));
     else if (c) this.do(sim, "d", r.next() < 0.15 ? "switchDef" : r.next() < 0.6 ? "lunge" : "wrap");
   }

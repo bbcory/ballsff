@@ -1687,8 +1687,8 @@ export class PlaySim {
    * the ball coming to you; wrong and he runs by you. In a zone: break on the man the quarterback is looking at. If the
    * ball goes there you're on it as it leaves his hand; if it doesn't you've left your grass open.
    */
-  jump() {
-    this.rec("d", "jump");
+  jumpRoute() {
+    this.rec("d", "jumpRoute");
     const e = this.hero && this.hero === this.userDef ? this.byId.get(this.hero) : undefined;
     if (e && this.seenT !== null && this.phase === "air" && this.seenT < this.thrownAt && this.jumpCd <= 0 && !this.rushes(e) && e.stun <= 0) {
       // Online: he had gone before the ball left; it only got here now. If he read the right man, he is on it.
@@ -1970,8 +1970,8 @@ export class PlaySim {
    * Give yourself up. A quarterback slides: down where he is, no hit. Anyone
    * else dives forward for the last couple of yards and is down where he lands.
    */
-  dive() {
-    this.rec("o", "dive");
+  plunge() {
+    this.rec("o", "plunge");
     const c = this.carrier();
     if (!c || !this.hasBall() || this.diveT > 0) return false;
     if (c === this.qb && !(this.runner === c && c.y < 2)) {
@@ -4600,7 +4600,8 @@ export function applyInput(sim: PlaySim, i: Input) {
   else if (a === "igniteO") sim.igniteO();
   else if (a === "igniteD") sim.igniteD();
   else if (a === "grab") sim.grab(n(0) as Hands);
-  else if (a === "dive") sim.dive();
+  // ("dive" and "jump" are what these two presses were called until Dec 26, 2026: a down recorded before is read the same.)
+  else if (a === "plunge" || a === "dive") sim.plunge();
   else if (a === "control") sim.control(String(x[0]));
   else if (a === "moveDef") sim.moveDef(n(0), n(1));
   else if (a === "switchDef") sim.switchDef(n(0));
@@ -4618,7 +4619,7 @@ export function applyInput(sim: PlaySim, i: Input) {
   else if (a === "chop") sim.chop();
   else if (a === "own") sim.own(String(x[0]));
   else if (a === "rushMove") sim.rushMove(n(0));
-  else if (a === "jump") sim.jump();
+  else if (a === "jumpRoute" || a === "jump") sim.jumpRoute();
   else if (a === "keep") sim.keep();
   else if (a === "moveMe") sim.moveMe(n(0), n(1));
   else if (a === "cut") sim.cut();
@@ -4810,7 +4811,7 @@ export function cpuCarry(sim: PlaySim) {
   if (!near) return;
   // The man in front of him: some he sees, some he doesn't.
   const sees = (Math.round(near.sx * 7 + near.sy * 13 + c.sx * 3) + sim.ents.length) % 5;
-  if (goal < 2.4 && nd < 2.6 && goal > 0.2) sim.dive();
+  if (goal < 2.4 && nd < 2.6 && goal > 0.2) sim.plunge();
   else if (sim.arc) cpuMove(sim, c);
   else if (nd < 1.7 && sees < 2) {
     if (A(c.p, "pow", 60) > A(c.p, "elu", 60) + 8) sim.truck();

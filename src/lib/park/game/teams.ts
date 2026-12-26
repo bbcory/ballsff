@@ -71,7 +71,8 @@ export const PARK_TEAMS: ParkTeam[] = [
     about: "Three friends who have played here every Sunday for twenty years.",
     strength: "They go after every miss. Give them one shot, not two.",
     weakness: "Nobody helps. Beat your man and the lane is empty.",
-    men: [["Pops", "guard", { ath: 68, pdf: 68, stl: 66, tp: 74 }], ["Deacon", "wing", { ath: 70, orb: 76, drb: 74, ins: 78, wt: 228 }], ["Big Earl", "big", { ath: 62, orb: 90, drb: 86, wt: 268, blk: 66, idf: 72 }]],
+    men: [["Pops", "guard", { ath: 58, pdf: 68, stl: 66, tp: 74 }], ["Deacon", "wing", { ath: 60, orb: 76, drb: 74, ins: 78, wt: 228 }], ["Big Earl", "big", { ath: 52, orb: 90, drb: 86, wt: 268, blk: 66, idf: 72 }]],
+    // (Their legs are twenty years older too: with ten more, somebody on his first day won 3 of 10 here. Now it is half.)
     brain: { help: 0, rotate: 0, set: "post", rate: 0.35 },
   }),
   team({

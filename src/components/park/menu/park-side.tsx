@@ -1,0 +1,125 @@
+/**
+ * Park's own page, for both sports the same way: the next game and one button for it, who he is, the other doors, then the eight teams, easiest
+ * first. Held sideways the first three are on the screen together. It holds nothing and opens nothing: the page hands it what there is, and what
+ * a tap does (components/park/play.tsx, components/park/football/page.tsx).
+ */
+import { Check, ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
+
+export interface SideTeam {
+  id: string;
+  name: string;
+  level: number;
+  /** Their color. */
+  c: string;
+  /** How to beat them. */
+  weakness: string;
+}
+/** Won and lost, by team. */
+export type SideRecord = Readonly<Record<string, readonly [won: number, lost: number] | undefined>>;
+/** Another way in: friends, five on five, practice. The name says it by itself: held sideways there is only room for that. */
+export interface Door {
+  name: string;
+  line: string;
+  onOpen: () => void;
+}
+export type Why = "Start with" | "Next up" | "Last time you played";
+
+/** What the first button plays: the next team he hasn't beaten once he has beaten the last one, else the last one again. */
+export function nextUp(teams: readonly { id: string }[], last: string, record: SideRecord): { id: string; why: Why } {
+  const at = teams.findIndex((t) => t.id === last);
+  if (at < 0) return { id: teams[0]!.id, why: "Start with" };
+  const after = teams.slice(at + 1).find((t) => !record[t.id]?.[0]);
+  return record[last]?.[0] && after ? { id: after.id, why: "Next up" } : { id: last, why: "Last time you played" };
+}
+export const times = (n: number, word: string) => `${word} ${n === 1 ? "once" : n === 2 ? "twice" : `${n} times`}`;
+
+const Dot = ({ c }: { c: string }) => <span className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-foreground/50" style={{ background: c }} aria-hidden />;
+
+export function ParkSide({ next, who, court, cut, doors, teams, record, onPlay, rules, first }: {
+  next: { why: string; name: string; c?: string | undefined; line: string; button: string; onPlay: () => void };
+  /** Him: his card, with his closet. */
+  who: ReactNode;
+  /** Where the next game is played, when there is a choice. */
+  court?: { value: string; all: readonly { id: string; name: string }[]; onPick: (id: string) => void } | undefined;
+  /** A game the phone cut off: it takes the place of the next one. */
+  cut?: { line: string; onKeep: () => void } | null | undefined;
+  doors: readonly Door[];
+  teams: readonly SideTeam[];
+  record: SideRecord;
+  onPlay: (id: string) => void;
+  /** All of the rules, at the end. */
+  rules: string;
+  /** Nothing played yet: the shortest way to say what this is stands where the advice will be. */
+  first: string | null;
+}) {
+  return (
+    <>
+      {/* (Each as tall as it is: opening the list of players beside it must not push Play off the screen.) */}
+      <div className="grid gap-3 landscape:grid-cols-2 landscape:items-start">
+        <section className="flex flex-col rounded-2xl border border-border bg-surface p-3.5" aria-label={cut ? "A game to go on with" : "The next game"}>
+          <p className="text-[13px] leading-none text-muted-foreground">{cut ? "Not finished" : next.why}</p>
+          <h3 className="mt-1.5 flex items-center gap-2 font-display text-3xl leading-none">
+            {!cut && next.c && <Dot c={next.c} />}
+            <span className="min-w-0 truncate">{cut ? cut.line : next.name}</span>
+          </h3>
+          <p className="mb-3 mt-1.5 text-[14px] leading-snug">{cut ? "It goes on with a check at the top. A new game takes its place." : (first ?? next.line)}</p>
+          {court && !cut && (
+            <div className="mb-2 grid grid-cols-2 gap-1.5" role="group" aria-label="Where you play">
+              {court.all.map((c) => (
+                <button key={c.id} type="button" aria-pressed={court.value === c.id} onClick={() => court.onPick(c.id)} className={`min-h-11 rounded-xl px-2 text-[14px] font-bold ${court.value === c.id ? "bg-foreground text-background" : "bg-surface-2"}`}>
+                  {c.name}
+                </button>
+              ))}
+            </div>
+          )}
+          <button type="button" onClick={cut ? cut.onKeep : next.onPlay} className="rx-cta mt-auto">
+            {cut ? "Keep playing" : next.button}
+          </button>
+        </section>
+        {/* (Held sideways the other doors are under him, beside the next game: all of it is there without scrolling.) */}
+        <div className="grid gap-3 landscape:content-between landscape:gap-2">
+          {who}
+          <div className={`grid gap-2 ${doors.length > 1 ? "grid-cols-2" : ""}`} role="group" aria-label="Other ways to play">
+            {doors.map((d) => (
+              <button key={d.name} type="button" onClick={d.onOpen} className="flex min-h-14 items-center gap-1 rounded-2xl border border-border bg-surface px-3.5 py-2 text-left landscape:min-h-12 landscape:px-3">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-bold leading-tight">{d.name}</span>
+                  <span className={`mt-0.5 block text-[13px] leading-tight text-muted-foreground ${doors.length > 1 ? "landscape:hidden" : ""}`}>{d.line}</span>
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      <h3 className="mb-2 mt-5 font-display text-2xl leading-none">All eight, easiest first</h3>
+      <div className="grid gap-2 landscape:grid-cols-2">
+        {teams.map((t) => {
+          const [won, lost] = record[t.id] ?? [0, 0];
+          return (
+            <button key={t.id} type="button" onClick={() => onPlay(t.id)} aria-label={`Play ${t.name}${won ? `, ${times(won, "beaten")}` : ""}`} className="block w-full rounded-2xl border border-border bg-surface px-3.5 py-3 text-left">
+              <span className="flex items-center gap-2 font-display text-xl leading-none">
+                <Dot c={t.c} />
+                <span className="min-w-0 flex-1 truncate">
+                  {t.level}. {t.name}
+                </span>
+                {won > 0 ? (
+                  <span className="flex shrink-0 items-center gap-1 font-sans text-[13px] font-bold text-success">
+                    <Check className="h-4 w-4" aria-hidden />
+                    {times(won, "Beaten")}
+                  </span>
+                ) : (
+                  lost > 0 && <span className="shrink-0 font-sans text-[13px] font-bold text-muted-foreground">{times(lost, "Lost")}</span>
+                )}
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+              </span>
+              <span className="mt-1.5 block text-[13px] leading-snug text-muted-foreground">{t.weakness}</span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-5 text-[14px] leading-snug text-muted-foreground">{rules}</p>
+    </>
+  );
+}

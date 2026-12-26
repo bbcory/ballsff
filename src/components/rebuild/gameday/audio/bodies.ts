@@ -515,6 +515,12 @@ export const MAKERS = {
       rush(o, r, 0.1, 0.2, 2400, 1500, 0.8, 0.12)
     ),
   ),
+  /** The same on a street court: no boards to boom, his clothes and hands scrape. */
+  fallStreet: whole(0.42, (o, r) => {
+    body(o, r, 0.002);
+    body(o, r, near(r, 0.1, 0.2), 0.42);
+    rush(o, r, 0.03, 0.26, 2500, 1500, 0.7, 0.2, 0.12, 1.6);
+  }),
   /** The table's horn: a low reed, on and off like a switch. */
   horn: whole(1.05, (o, r) => {
     const T = 0.85;
@@ -816,6 +822,7 @@ export const TAKES: Record<SoundId, number> = {
   squeak: 6,
   shoe: 5,
   fallWood: 2,
+  fallStreet: 3,
   horn: 1,
   tap: 2,
   padsSoft: 4,

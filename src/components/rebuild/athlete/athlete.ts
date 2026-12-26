@@ -50,7 +50,8 @@ let moves: Int16Array | null = null;
 const wait: Partial<Record<Sport, Promise<void>>> = {};
 
 async function file(name: keyof typeof FILES): Promise<ArrayBuffer> {
-  const r = await fetch(`/rebuild-data/athlete/${name}-${FILES[name]}.bin`);
+  // (A line that went dead ends here, so that asking again asks anew.)
+  const r = await fetch(`/rebuild-data/athlete/${name}-${FILES[name]}.bin`, { signal: AbortSignal.timeout?.(45000) ?? null });
   if (!r.ok) throw new Error(`athlete ${name} ${r.status}`);
   return r.arrayBuffer();
 }

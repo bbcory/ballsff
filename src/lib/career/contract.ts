@@ -706,6 +706,8 @@ export interface CareerSave<W = unknown> {
   facts: FiledFact[];
   /** The story engine's own state (scenes seen, flags, relationships). Main chat owns it. */
   story: StoryState;
+  /** Gear he has earned and been told about (gear-open.ts). Missing in older careers: they are told once. */
+  gearTold?: string[];
   /** Full, Light or Off. */
   storyMode: "full" | "light" | "off";
 }

@@ -20,10 +20,18 @@ const POSES: Pose[] = ["set", "run", "block", "rush", "drop", "throw", "catch", 
 const PHASES: Phase[] = ["pre", "motion", "live", "air", "run", "ret", "done"];
 const ACTS = ["hit", "shed", "swat"] as const;
 
-export const OFF_ACTIONS = ["snap", "audible", "sendMotion", "moveQb", "steerRun", "steerDir", "juke", "truck", "spin", "grab", "dive", "throwAway", "throwTo", "throwAt", "hurdle", "dodge", "igniteO", "look"] as const;
-export const DEF_ACTIONS = ["control", "coverage", "moveDef", "switchDef", "shed", "lunge", "strip", "swat", "playBall", "wrap", "igniteD", "rushMove", "jump"] as const;
+export const OFF_ACTIONS = ["snap", "audible", "sendMotion", "moveQb", "steerRun", "steerDir", "juke", "truck", "spin", "grab", "dive", "throwAway", "throwTo", "throwAt", "hurdle", "dodge", "igniteO", "look", "plunge"] as const;
+export const DEF_ACTIONS = ["control", "coverage", "moveDef", "switchDef", "shed", "lunge", "strip", "swat", "playBall", "wrap", "igniteD", "rushMove", "jump", "jumpRoute"] as const;
 /** Presses that only mean something in the arcade game: refused in any other. */
-const ARC_ACTIONS = new Set<string>(["hurdle", "dodge", "igniteO", "look", "wrap", "igniteD", "rushMove", "jump"]);
+const ARC_ACTIONS = new Set<string>(["hurdle", "dodge", "igniteO", "look", "wrap", "igniteD", "rushMove", "jump", "jumpRoute"]);
+/**
+ * Two presses got names of their own on Dec 26, 2026 (the carrier's "dive" is "plunge", the corner's "jump" is "jumpRoute").
+ * A phone that has not loaded the new game yet only knows the old words, so they are still what goes over the line; both are
+ * taken when they come in. (Send the new words once no old phone can be on the other end.)
+ * Until then "jump" and "dive" are still taken on this line: when the jump and the dive of the ball in the air ever go over
+ * it, they need words of their own here (not "jump" and "dive"), or an old phone reads them as these two presses.
+ */
+const OLD_WORD: Record<string, string> = { plunge: "dive", jumpRoute: "jump" };
 const HOWS: How[] = ["low", "square", "side", "wrap"];
 const CUES = ["cut", "power"] as const;
 const ALL_ACTIONS = new Set<string>([...OFF_ACTIONS, ...DEF_ACTIONS]);
@@ -379,7 +387,8 @@ export function makeMirror(o: PlayOptions, send: (i: NetInput) => void): PlaySim
           // For a ball in the air that is how far along the ball was on this screen, which keeps its own clock.
           const seen = TARGET.get(target);
           const ball = target.ball.air && seen?.air !== undefined && (prop === "grab" || prop === "playBall") ? target.ball.air.t - seen.air : null;
-          send(target.arc && seen && !STICK_KIND[prop] ? [prop, ...flat, `@${Math.max(0, seen.k + Math.round((ball ?? seen.age) * 60))}`] : [prop, ...flat]);
+          const word = OLD_WORD[prop] ?? prop;
+          send(target.arc && seen && !STICK_KIND[prop] ? [word, ...flat, `@${Math.max(0, seen.k + Math.round((ball ?? seen.age) * 60))}`] : [word, ...flat]);
           return true;
         };
       }

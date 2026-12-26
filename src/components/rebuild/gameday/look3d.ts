@@ -443,6 +443,10 @@ export class Finish {
     this.quad.render(this.renderer);
   }
   private readonly hidden: THREE.Object3D[] = [];
+  /** What the scene is drawn into first: a paint built ahead has to be built for this, not for the screen. */
+  get first(): THREE.WebGLRenderTarget | null {
+    return this.scene;
+  }
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, focus: Focus, exposure: number, glow: number, clock: number) {
     const r = this.renderer;
     const from = this.scene;

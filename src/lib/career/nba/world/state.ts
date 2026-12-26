@@ -157,7 +157,7 @@ export interface ProState {
   form?: Form;
   cs: Record<string, number>;
   /** His club and its coach at the last step, to notice a firing. */
-  cn?: [number, string];
+  cn?: [number, string, (0 | 1)?];
 }
 
 export interface HoopsWorld {

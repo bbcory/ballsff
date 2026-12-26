@@ -7,6 +7,7 @@ import { haptic } from "@/lib/haptics";
 import { freshSeed, makeRng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
 import { AirPractice, orderOf, practiceLos, THROWS, type AirEnd, type AirMode, type Room, type Throw } from "@/lib/rebuild/play/air-practice";
+import { runCount, runGood, runLevel, runMode } from "@/lib/rebuild/play/air-run";
 import { ALL_PLAYS } from "@/lib/rebuild/play/design";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { FootHearing } from "./audio/play";
@@ -145,9 +146,9 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
 
   const next = useCallback(() => {
     const k = n.current++, { off, def, flow, room, mode, balls } = props.current, was = sim.current;
-    const set = mode === "corner" ? undefined : balls, at = (k: number): AirMode => (set ? set[k % set.length]![1] : flow && mode !== "corner" ? (k < flow.alone ? "alone" : "covered") : mode);
+    const set = mode === "corner" ? undefined : balls, at = (k: number): AirMode => (set ? set[k % set.length]![1] : flow && mode !== "corner" ? runMode(k, flow.alone, mode) : mode);
     const what = (k: number): Throw => (set ? set[k % set.length]![0] : orderOf(at(k))[k % orderOf(at(k)).length]!);
-    const m = at(k), kind = what(k), level = flow || m === "corner" ? Math.min(0.9, 0.1 + run.current.row * 0.05) : 0.5;
+    const m = at(k), kind = what(k), level = flow || m === "corner" ? runLevel(run.current.row) : 0.5;
     setSays(null);
     // The same world goes on: he is where he is. (He covers: one ball at a time still.)
     if (was && k > 0 && m !== "corner" && was.mode !== "corner") return was.again(kind, { mode: m, level, soon: at(k + 1) === "covered" ? what(k + 1) : null, luck: set && makeRng(500 + (k % set.length)) });
@@ -209,12 +210,13 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         if (s.end && told !== s.end) {
           told = s.end;
           setSays(SAYS[s.end.kind]);
-          const good = s.mode === "corner" ? s.end.kind === "picked" || s.end.kind === "knocked" : s.end.kind === "caught" || s.end.kind === "saved";
+          const good = runGood(s.mode, s.end.kind);
           setTally((t) => ({ good: t.good + (good ? 1 : 0), all: t.all + 1 }));
           const r = run.current;
-          r.row = good ? r.row + 1 : 0;
+          const beaten = r.best;
+          Object.assign(r, runCount(r, good));
           setRow(r.row);
-          if (r.row > r.best) (r.best = r.row), setBest(r.best), props.current.flow?.onBest?.(r.best);
+          if (r.best > beaten) setBest(r.best), props.current.flow?.onBest?.(r.best);
         }
         if (s.end && (s.mode === "corner" ? s.t - s.endAt > 0.8 && s.me.down <= 0 : s.ready)) (tail = []), next();
       }
