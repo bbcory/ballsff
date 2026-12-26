@@ -32,10 +32,11 @@ dressGame(footballOutfits(team, s.ents.filter((e: Any) => e.side === "o").map((e
 const aim = (c: Any, snap: boolean) => st.aim({ flip: false, lift: 0, speed: 6, orbit: 0, ...c }, g, snap);
 let man: Any = null, said = "", began = -1, over = 0, worst = 0;
 // (&game=1: the pictures are the game's own camera after a score, as play-field.tsx asks for it, whole and uncut, with the score bar's place marked.)
-const GAME = N("game", 0) > 0, CW = GAME ? 422 : 190;
+// (&game=2: the Lot's own shot after a score instead, park/football/game.tsx `did`: that is what a Lot game shows.)
+const LOT = N("game", 0) > 1, GAME = N("game", 0) > 0, CW = GAME ? 422 : 190;
 const cols = N("n", GAME ? 8 : 14), sheet = Object.assign(document.createElement("canvas"), { width: cols * CW, height: 460 }), x = sheet.getContext("2d")!; let n = 0;
 const log: string[] = [], bone = new THREE.Vector3();
-const frame = (show = false) => { clock += g; st.events(s, s.events.splice(0)); const f = man ?? s.qb, r = st.rigs.get(f.id); aim(GAME && s.result?.td ? { fx: s.ball.x, fy: s.ball.y, back: 10.5, height: 2.4, ahead: 0, lift: 20, speed: 4, lookUp: 2.4, orbit: Math.PI + Math.sin((clock * 1000) / 1400) * 0.9 } : { fx: r?.spot[0] ?? f.x, fy: r?.spot[1] ?? f.y, back: 10, height: 6.4, ahead: 5 }, clock < 0.05); eye.render = show ? draw : () => undefined; st.frame(s, kit, { clock, shake: 0, toGo: 10, side: "o", plain: false, me: N("who", 1) ? man?.id : "nobody" }, g); };
+const frame = (show = false) => { clock += g; st.events(s, s.events.splice(0)); const f = man ?? s.qb, r = st.rigs.get(f.id); aim(LOT && s.result?.td && man ? { orbit: (man.x < 20 ? 1 : -1) * 1.1, fx: man.x, fy: man.y, back: 6.5, height: 4.4, ahead: 0, lookUp: 1, pan: 1, lift: 0, speed: 9 } : GAME && s.result?.td ? { fx: s.ball.x, fy: s.ball.y, back: 10.5, height: 2.4, ahead: 0, lift: 20, speed: 4, lookUp: 2.4, orbit: Math.PI + Math.sin((clock * 1000) / 1400) * 0.9 } : { fx: r?.spot[0] ?? f.x, fy: r?.spot[1] ?? f.y, back: 10, height: 6.4, ahead: 5 }, clock < 0.05); eye.render = show ? draw : () => undefined; st.frame(s, kit, { clock, shake: 0, toGo: 10, side: "o", plain: false, me: N("who", 1) ? man?.id : "nobody" }, g); };
 for (let k = 0; k < 50; k++) frame();
 s.snap();
 for (let k = 0; k < 900 && over < N("after", 175); k++) {

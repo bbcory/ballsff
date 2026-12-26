@@ -8,9 +8,8 @@ import { gearOfOutfit, needsOf, paintFor, type Outfit } from "./wear";
 
 describe("the fixed wardrobes of the players' paint", () => {
   const all = wardrobes();
-  it("are three, and the last holds the others", () => {
-    expect(all).toHaveLength(3);
-    for (const w of all) for (const k of w) expect(all[2]).toContain(k);
+  it("are one", () => {
+    expect(all).toHaveLength(1);
   });
   it("give every team one, with nothing left over, and say which", () => {
     const got: string[] = [];
@@ -26,9 +25,9 @@ describe("the fixed wardrobes of the players' paint", () => {
         expect(paintFor(roundUp(needs(t.id))).key).toBe(paintFor(all[at]!).key);
       }
     console.log(got.join("\n"));
-    // One for every team on the courts, one for every team in the Lot: one build a sport, then never again.
+    // The same one for every team, courts and Lot: one build, then never again.
     for (const t of PARK_TEAMS) expect(wardrobeOf(courtNeeds(t.id)).at).toBe(0);
-    for (const t of FOOTBALL_TEAMS) expect(wardrobeOf(lotNeeds(t.id)).at).toBe(1);
+    for (const t of FOOTBALL_TEAMS) expect(wardrobeOf(lotNeeds(t.id)).at).toBe(0);
   });
   it("add what a person wears that no wardrobe holds, as one paint against every team of a sport", () => {
     for (const fit of READY_FITS) {
@@ -47,11 +46,11 @@ describe("the fixed wardrobes of the players' paint", () => {
   it("leave a game where nobody is dressed without any clothes in the paint", () => {
     expect(roundUp([])).toEqual([]);
   });
-  it("at the Lot one man dressed gets the Lot's wardrobe, the same paint as a whole Lot game", () => {
+  it("one man dressed at the Lot gets the same paint as a whole game, there or on the courts", () => {
     const one = lotNeeds(FOOTBALL_TEAMS[0]!.id).slice(0, 3);
-    expect(wardrobeOf(one, true).at).toBe(1);
     setParkField("lot");
-    expect(paintFor(roundUp(one)).key).toBe(paintFor(all[1]!).key);
+    expect(paintFor(roundUp(one)).key).toBe(paintFor(all[0]!).key);
     setParkField(null);
+    expect(paintFor(roundUp(courtNeeds(PARK_TEAMS[0]!.id))).key).toBe(paintFor(all[0]!).key);
   });
 });
