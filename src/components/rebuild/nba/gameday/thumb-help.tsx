@@ -4,7 +4,7 @@
  */
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { Ent, HoopSim, MoveKind } from "@/lib/rebuild/nba/play/sim";
-import { CALLED, glassTime, learn, LESSON, lessonFor, readLearned, TEACH, type Learned, type Lesson } from "./teach";
+import { CALLED, glassTime, learn, LESSON, lessonFor, readLearned, STAYS, TEACH, type Learned, type Lesson } from "./teach";
 import type { Role } from "./thumb";
 
 interface Floor {
@@ -40,10 +40,13 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
   };
   useImperativeHandle(ref, () => ({
     did(k) {
-      learn(k);
       const q = st.current;
+      // (Walking and shooting are done all the time: written down once.)
+      if (STAYS.includes(k) && ((q.l ??= readLearned())[k] ?? 0) > 0) return;
+      learn(k);
       q.l = readLearned();
-      if (q.on === k) stop(performance.now(), 2500);
+      // (From walking to shooting there is no waiting: he stands there with the ball.)
+      if (q.on === k) (stop(performance.now(), STAYS.includes(k) ? 600 : 2500), STAYS.includes(k) && (q.trip = ""));
     },
     named(kind) {
       if (!teach || learn(`named_${kind}`) > TEACH.names) return;
@@ -72,7 +75,10 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
           q.l ??= readLearned();
           // (One new line a possession, whatever came of it; and it goes when the ball does.)
           const trip = `${s.trips} ${s.offTeam}`;
-          if (q.on && (t > q.until || trip !== q.trip || b.state !== "held")) stop(t);
+          const stays = !!q.on && STAYS.includes(q.on);
+          if (q.on && !stays && (t > q.until || trip !== q.trip || b.state !== "held")) stop(t);
+          // (SHOOT is only his while he has the ball; it is said again the next time.)
+          else if (q.on === "shoot" && (role !== "ball" || lessonFor(s, me, role, q.l, null) !== "shoot") && b.state === "held") (stop(t, 300), (q.trip = ""));
           // (Off the glass is there for a second and seldom: it doesn't wait its turn.)
           const glass = !q.on && role === "ball" && glassTime(s, me, q.l);
           if (!q.on && (glass || (t > q.rest && trip !== q.trip))) {
@@ -84,7 +90,7 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
               q.l[`saw_${k}`] = learn(`saw_${k}`);
               setNow(k);
             }
-          } else if (q.on && (role === "def") !== ["stay", "steal", "block"].includes(q.on)) stop(t, 1500);
+          } else if (q.on && !stays && (role === "def") !== ["stay", "steal", "block"].includes(q.on)) stop(t, 1500);
         }
       }
       const m = q.who >= 0 ? s.ents[q.who] : null;
@@ -116,7 +122,7 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
         <span className="nbp-thumb" data-go="tap" />
       </div>
       {now && (
-        <div key={now} data-lesson={now} className="nbp-lesson pointer-events-none absolute flex w-[104px] flex-col items-center justify-end gap-0.5" style={{ right: "calc(var(--side-r, 0px) + 12px)" }}>
+        <div key={now} data-lesson={now} className="nbp-lesson pointer-events-none absolute flex w-[104px] flex-col items-center justify-end gap-0.5" style={now === "walk" ? { left: "calc(var(--side-l, 0px) + 56px)" } : { right: "calc(var(--side-r, 0px) + 12px)" }}>
           {now !== "pass" && (
             <span className="relative block h-[52px] w-14" aria-hidden>
               <span className="nbp-thumb left-1/2 top-1/2" data-go={LESSON[now].go} />

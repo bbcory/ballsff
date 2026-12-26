@@ -13,6 +13,17 @@ let sim: ParkGame["sim"] | null = null, live = 0, paused = 0, before = 0; const 
 ParkGame.prototype.step = function (this: ParkGame) { sim = this.sim; if (!/Loading the court/.test(document.body.textContent ?? "")) (live || (before = paused)), live ||= performance.now(); if (live && performance.now() - live > slow * 1000 + (paused - before)) { if (!thumbs.has(this)) thumbs.set(this, new ParkThumb(this, makeRng(3), "average")); thumbs.get(this)!.press(); } step0.call(this); };
 // (&ball=1: he begins with the ball, 0: the other one; by chance otherwise, from the seed.)
 if (q.has("ball")) { const r = Math.random; Math.random = () => { const v = r(), k = Math.floor(v * 1e6); return (k & 1) === (q.get("ball") === "1" ? 0 : 1) ? v : (k ^ 1) / 1e6 + 1e-7; }; }
+// (&person=1: real touches: a moment after a line is there he does what it says, and otherwise nothing.)
+if (q.has("person")) {
+  Element.prototype.setPointerCapture = () => undefined; let busy = false;
+  const send = (el: Element, type: string, x: number, y: number, id: number) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: id, clientX: x, clientY: y, pointerType: "touch", isPrimary: true })), nap = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+  setInterval(() => void (async () => {
+    const k = document.querySelector<HTMLElement>("[data-lesson]")?.dataset["lesson"]; if (busy || !k) return; busy = true; await nap(1500);
+    if (k === "walk") { const el = document.elementFromPoint(140, 250)!; send(el, "pointerdown", 140, 250, 5); for (let i = 1; i <= 8; i++) (send(el, "pointermove", 140 + i * 6, 250 - i * 3, 5), await nap(40)); await nap(500); send(el, "pointerup", 188, 226, 5); }
+    if (k === "shoot") { const el = [...document.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Shoot" && b.getBoundingClientRect().width > 60)!; const r = el.getBoundingClientRect(); send(el, "pointerdown", r.x + 40, r.y + 40, 6); await nap(620); send(el, "pointerup", r.x + 40, r.y + 40, 6); }
+    console.log("DID", k); await nap(300); busy = false;
+  })(), 100);
+}
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms)); let n = 0;
 const snap = async (why: string) => { const t = performance.now(); document.title = `snap:${name}-${String(++n).padStart(2, "0")}`; while (document.title !== "snapped") await wait(20); paused += performance.now() - t; console.log(`PIC ${n} at ${sec()} s: ${why}`); };
 const root = createRootRoute({ component: () => <ParkPlay onClose={() => undefined} /> }), router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });

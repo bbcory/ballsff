@@ -219,6 +219,22 @@ describe("basketball's right thumb", () => {
     expect(lessonFor(s, me, "ball", {}, null)).toBeNull();
     for (const l of Object.values(LESSON)) expect(l.say.split(" ").length).toBeLessThanOrEqual(4);
   });
+  it("one on one: how he walks, how he shoots, then the rest, and nothing waits for a pass nobody can throw", () => {
+    const s = game();
+    const me = s.ents[s.ctrl[0]]!;
+    const d = s.ents[me.man]!;
+    [me.x, me.y, me.act, d.x, d.y] = [25, 28, "idle", 25, 24.5];
+    Object.defineProperty(s, "ents", { value: Object.assign([...s.ents].slice(0, 2), { [me.i]: me, [d.i]: d }) });
+    (s.ents as { length: number }).length = 2;
+    if (!s.ents[me.man]) Object.assign(me, { man: s.ents.findIndex((e) => e && e !== me) });
+    expect(lessonFor(s, me, "ball", {}, null)).toBe("walk");
+    expect(lessonFor(s, me, "def", {}, null)).toBe("walk");
+    expect(lessonFor(s, me, "ball", { walk: 1 }, null)).toBe("shoot");
+    // On defense it isn't said how to shoot, and nothing else before he knows.
+    expect(lessonFor(s, me, "def", { walk: 1 }, null)).toBeNull();
+    expect(lessonFor(s, me, "ball", { walk: 1, shoot: 1 }, null)).toBe("attack");
+    expect(lessonFor(s, me, "ball", { walk: 1, shoot: 1, attack: 2, cross: 2 }, null)).not.toBe("pass");
+  });
   it("counts what he did as the lesson it was", () => {
     expect(lessonOf({ k: "move", kind: "spin", way: null, rim: true }, "ball")).toBe("attack");
     expect(lessonOf({ k: "move", kind: "behind", way: [1, 0] }, "ball")).toBe("cross");

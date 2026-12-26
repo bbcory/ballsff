@@ -722,6 +722,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         setTip(false);
         if (ev.perfect && e.team === myTeamRef.current) setWord({ id: ev.n, text: "PERFECT", good: true });
         if (meter.current && ev.e === s.ctrl[0]) meter.current.dataset["grade"] = ev.grade;
+        if (ev.e === s.ctrl[sideRef.current]) help.current?.did("shoot");
         setCall({ id: ev.n, grade: ev.grade, made: null, line: `${spotName(e.x, e.y)} · ${Math.round(ev.chance * 100)}% look` });
       } else if (ev.k === "make" || ev.k === "miss") {
         const made = ev.k === "make";
@@ -1126,6 +1127,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const STICK_FULL = 0.58;
   /** With swipes on, a quick tap on a teammate over here throws it to him too: told from the stick when the thumb lifts, so it never costs him the stick. */
   const tapAt = useRef({ t: 0, x: 0, y: 0, far: 0 });
+  /** The touch that was told as walking. */
+  const walked = useRef(-1);
   const stickDown = (e: React.PointerEvent) => {
     if (!root.current) return;
     const [x, y] = localXY(e.clientX, e.clientY, root.current.getBoundingClientRect());
@@ -1149,6 +1152,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       }
     }
     if (stickId.current !== null) return;
+    walked.current = -1;
     stickId.current = e.pointerId;
     tapAt.current = { t: performance.now(), x, y, far: 0 };
     stickAt.current = [e.clientX, e.clientY];
@@ -1179,6 +1183,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     // A small dead zone so a resting thumb doesn't creep; a full run by a little past half way out.
     const v = m < STICK_DEAD ? 0 : Math.min(1, (m - STICK_DEAD) / (R * STICK_FULL - STICK_DEAD));
     point(m ? (dx / m) * v : 0, m ? (dy / m) * v : 0);
+    // (He walks: once a touch.)
+    if (v > 0.5 && walked.current !== e.pointerId) (walked.current = e.pointerId), help.current?.did("walk");
   };
   const stickUp = (e: React.PointerEvent) => {
     if (stickId.current !== e.pointerId) return;
@@ -1238,7 +1244,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
 
         {/* Over the shooter: his name, and the call on his last release. */}
         {who && (
-          <div ref={tag} className="pointer-events-none absolute left-0 top-0 flex flex-col items-center gap-0.5 whitespace-nowrap">
+          <div ref={tag} style={{ transform: "translate(-999px,-999px)" }} className="pointer-events-none absolute left-0 top-0 flex flex-col items-center gap-0.5 whitespace-nowrap">
             {call && GRADE_WORD[call.grade] && !(arcade && (call.grade === "perfect" || call.grade === "good")) && (
               <div key={call.id} className={`nbp-pop font-display text-3xl leading-none drop-shadow ${GRADE_CLASS[call.grade]}`}>
                 {GRADE_WORD[call.grade]}
