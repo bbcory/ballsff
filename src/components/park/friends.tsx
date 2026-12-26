@@ -16,6 +16,7 @@ import { ParkPhone } from "@/lib/park/net/phone";
 import type { Go, Member } from "@/lib/park/net/room";
 import type { Wire } from "@/lib/park/net/types";
 import { ParkWords } from "@/lib/park/net/words";
+import { useParkClothes } from "./clothes/in-game";
 import { TEAM_OUTFITS } from "./clothes/team-outfits";
 import { dressGame, outfitText, readOutfit } from "./clothes/wear";
 import { SQUAD_NOW } from "./clothes/park-outfits";
@@ -45,6 +46,8 @@ export function ParkFriends({
   name: string;
 }) {
   // (Until closets exist everybody wears the stand-in outfit; the room carries it so friends see each other dressed.)
+  // The clothes come down while the friends gather, for every size a player is drawn at in the game.
+  useParkClothes();
   const room = useParkRoom({ makeWire, name, outfit: OUTFIT });
   if (room.game) return <FriendsGame key={room.game.go.seed} {...room.game} onDone={room.done} />;
   return <RoomLook room={room} onClose={onClose} />;
