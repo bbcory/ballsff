@@ -777,6 +777,8 @@ export class Rig {
   beat = -1;
   /** Up again after the play. */
   risen = false;
+  /** When he last had a hand on the man he covers. */
+  touched = -9;
   /** What he last showed he was about to do (arcade). */
   told: string | null = null;
   /** Where he is walking back to after the play (sim yards), and what he looks at when he gets there. */
@@ -3441,6 +3443,37 @@ export class Stage {
     c.show("cbJam", { flip: left, in: 0.07, out: 0.25, from: 3 / 30 });
     return r.show("wrJam", { flip: !left, in: 0.07, out: 0.25 });
   }
+  /** His hands, not his shoulder: a late one from behind (`oo:ball:swat`), the pick over the man's back (`oo:ball:pick`), one on his hip while they run
+   *  (`oo:d:held`). Only when they really are where the picture has them. */
+  private reaches(sim: PlaySim, ev: string): boolean {
+    const [, about, what, worked] = ev.split(":");
+    const d = sim.byId.get(sim.userDef ?? ""), c = d && this.rigs.get(d.id);
+    if (!d || !c) return false;
+    const e = about === "ball" ? sim.byId.get(sim.result?.target ?? sim.ball.held ?? "") : sim.ents.filter((x) => x.side !== d.side && /^(WR|SLOT|TE|RB)/.test(x.role)).sort((a, b) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y))[0];
+    const r = e && this.rigs.get(e.id);
+    if (!e || !r || e.side === d.side) return false;
+    const [dx, dy] = [r.spot[0] - c.spot[0], r.spot[1] - c.spot[1]];
+    const far = Math.hypot(dx, dy), to = turn(c.heading, Math.atan2(dx, dy)), own = (...ids: string[]) => ids.every((id) => ready(id, "nfl") === id);
+    if (about === "d") {
+      // (His hand goes out to his left as drawn.)
+      if (far > 1.7 || Math.abs(to) > 1.5 || c.doing || this.now - c.touched < 2 || !own("cbHip")) return false;
+      c.touched = this.now;
+      return c.show("cbHip", { top: true, flip: to > 0, in: 0.14, out: 0.25 });
+    }
+    if (far > 2.2) return false;
+    if (what === "pick" && worked === "1") {
+      if (!own("cbOver", "wrRobbed")) return false;
+      if (!/^ctPick/.test(c.doing) && Math.abs(to) < 1.2) c.show("cbOver", { flip: c.ballArm === 0, in: 0.08, out: 0.25 });
+      r.grab = null;
+      return r.show("wrRobbed", { flip: turn(r.heading, Math.atan2(-dx, -dy)) > 0, in: 0.08, out: 0.3 });
+    }
+    if (what !== "swat" || Math.abs(to) > 1 || !own("cbLate", "cbLateMiss", "wrPopDrop")) return false;
+    if (worked !== "1") return c.show("cbLateMiss", { in: 0.1, out: 0.3, ground: { x: c.spot[0], y: c.spot[1], face: c.heading } });
+    // (Told as his hand gets there.)
+    c.show("cbLate", { top: Math.hypot(d.vx, d.vy) > 2, flip: to < 0, in: 0.06, out: 0.22, from: 5 / 26 });
+    r.grab = null;
+    return r.show("wrPopDrop", { flip: to > 0, in: 0.08, out: 0.3 });
+  }
   /** `oo:ball:hit:<worked>:…`: the corner's shoulder and the ball get there together (pk_contact.py). It comes just before the word that it was caught or not. */
   private arrives(sim: PlaySim, worked: boolean): boolean {
     const [e, d] = [sim.byId.get(sim.result?.target ?? sim.ball.held ?? ""), sim.byId.get(sim.userDef ?? "")];
@@ -3819,6 +3852,7 @@ export class Stage {
     if (ev === "td") return true;
     if (ev.startsWith("jam:") && this.jam(sim, ev)) return false;
     if (ev.startsWith("oo:ball:hit:")) return this.arrives(sim, ev.split(":")[3] === "1");
+    if (ev.startsWith("oo:ball:") || ev.startsWith("oo:d:held:")) return this.reaches(sim, ev);
     if (ev === "snap" || ev.startsWith("release:") || ev.startsWith("jam:")) {
       if (sim.t > 0.6) return false;
       const one = ev.split(":")[1];

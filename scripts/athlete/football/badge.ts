@@ -49,7 +49,7 @@ function down(p: number, film?: Hit): HTMLCanvasElement[] {
     if (got >= 0 && tgt && !(sim as Any).popped) {
       const c = sim.ents.filter((x: Any) => x.side === "d").sort((a: Any, b: Any) => Math.hypot(a.x - tgt.x, a.y - tgt.y) - Math.hypot(b.x - tgt.x, b.y - tgt.y))[0]!;
       (sim as Any).popped = true; sim.control(c.id); [c.x, c.y] = [tgt.x + 0.3, tgt.y - 0.9];
-      ev.splice(got, 0, `oo:ball:hit:${ev[got] === "catch" ? 0 : 1}:2`);
+      ev.splice(got, 0, `oo:ball:${["hit", "swat", "pick"][(p >> 1) % 3]}:${ev[got] === "inc" ? 1 : 0}:2`);
     }
     if (q.get("fourth")) st.score(0, 0, p % 3 === 1 ? 4 : 1, 10);
     st.events(sim, ev);
