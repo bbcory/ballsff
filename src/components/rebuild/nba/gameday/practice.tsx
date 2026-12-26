@@ -546,7 +546,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     }
     if (n >= 3) return;
     setHint(duty);
-    const t = setTimeout(() => setHint(""), 6000);
+    // (Park: three men spread wide, and the words sit on the right-hand one. Shorter there.)
+    const t = setTimeout(() => setHint(""), sim.current?.park ? 3500 : 6000);
     return () => clearTimeout(t);
   }, [duty, swipes]);
   const [hand, setHand] = useState(false);
@@ -903,7 +904,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         const r = s.peek(me);
         const man = s.ents[me.man];
         const hasIt = me.side === 0 && s.ball.state === "held" && s.ball.holder === me.i && s.phase === "live";
-        setFin(hasIt && r.kind === "dunk" ? "DUNK" : hasIt && r.kind === "layup" ? "LAY-UP" : "");
+        // (Park: nothing to finish until the ball has been taken back; the button says so itself.)
+        setFin(s.park && !s.park.clear ? "" : hasIt && r.kind === "dunk" ? "DUNK" : hasIt && r.kind === "layup" ? "LAY-UP" : "");
         setRead(me.side === 1 ? (man ? `Guarding ${surname(man.pl.n)}` : "") : `${spotName(me.x, me.y)} · ${Math.round(r.base * 100)}%`);
         if (s.phase === "ft" && me.side === 0) setRead(`Free throw · ${Math.round((0.474 + (me.pl.a.ft - 35) * 0.00746) * 100)}%`);
         setLoose(s.loose());
