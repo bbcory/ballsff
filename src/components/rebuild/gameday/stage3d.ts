@@ -832,7 +832,7 @@ export class Rig {
     let head = this.coast?.face ?? this.rest?.face ?? this.watch ?? e.dir;
     this.watch = null;
     // (He has made up his mind how he takes this one: he stays turned the way it is made for until he has it. The ball is on its way to those hands.)
-    if (this.taking && this.grab && this.grab.t < 0.05) head = this.facing ??= head;
+    if (arcadeFootball() && this.taking && this.grab && this.grab.t < 0.05) head = this.facing ??= head;
     else this.facing = null;
     // Going a long way across, he goes round the line, not through it.
     const ty = Math.abs(ex - this.px) > 5 && !this.big ? (e.side === "o" ? Math.min(ey, -3.6) : Math.max(ey, 6)) : ey;
