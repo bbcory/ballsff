@@ -50,7 +50,7 @@ export async function openStage(canvas: HTMLCanvasElement) {
     cam.aspect = w / h;
     // Far enough back for the tallest man and for a third of the width each.
     const half = Math.tan((cam.fov * Math.PI) / 360);
-    const d = Math.max(8.1 / (2 * half), (3 * 3.95) / (2 * half * cam.aspect));
+    const d = Math.max(8.1 / (2 * half), (3 * 4.3) / (2 * half * cam.aspect));
     step = (2 * d * half * cam.aspect) / 3;
     cam.position.set(0, 4.4, d);
     cam.lookAt(0, 3.6, 0);

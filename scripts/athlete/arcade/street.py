@@ -49,6 +49,18 @@ def shorts2(p):
     q=mir(p); y=q[:,1]; h=torso(q)-.0135+.0075*ramp(y,.518,.542); h=both(h,y-.585,.004); ax=axis(q); x,z=q[:,0]-ax[:,0]-.005,(q[:,2]-ax[:,2])/1.05; a=np.arctan2(z,x); t=np.clip((.52-y)/.20,0,1); r=.0800+.0125*t; f=.0032*t*np.sin(a*5+.6)+.0016*t*np.sin(a*9+2)
     R=np.hypot(x,z)-r-f; l=both(R,y-.545,.02); l=both(l,.3180+.005*np.cos(a)-y,.005); d=add(h,l,.030)
     gap=.0030+.0075*np.clip((.490-y)/.13,0,1)-q[:,0]; d=both(d,np.where(y<.497,gap,gap-(y-.497)*2.5),.007); return cut(d,np.maximum(np.maximum(R+.0078,gap+.0075),y-.400),.004)   # (the wall between his legs stays whole)
+# ---- two more shoes: a low runner on a thick wave of a sole, and a high-top laced up the ankle
+def runner(p):
+    q=mir(p); c=.1130; z=q[:,2]
+    sole=box(q,(c,.0215,.0410),(.0470,.0215,.1060),.0190); sole=add(sole,ell(q,(c,.036,.1190),(.0450,.0270,.0320)),.012); sole=sole-.0030*np.sin(z*70+.6)*ramp(q[:,1],.004,.020)*ramp(-q[:,1],-.044,-.034); sole=cut(sole,box(q,(c,-.004,.050),(.0600,.0085,.0170),.005),.004)
+    up=ell(q,(c,.0500,.0860),(.0405,.0330,.0560)); up=add(up,box(q,(c,.0560,.0040),(.0410,.0330,.0520),.030),.030); up=add(up,ell(q,(c,.0760,-.0420),(.0300,.0300,.0170)),.014)
+    up=both(up,q[:,1]-.0960-.20*np.maximum(z-.012,0)-.30*np.maximum(-.030-z,0),.009); up=add(up,box(q,(c,.1030,.0400),(.0180,.0140,.0070),.006,turn(-30)),.007); up=cut(up,cone(q,(c-.0025,.088,-.004),(c-.0025,.140,-.004),.0375,.0400),.006)
+    return add(up,sole,.0040)
+def hightop(p):
+    q=mir(p); c=.1130; sole=box(q,(c,.0165,.0420),(.0450,.0165,.1010),.0145); sole=add(sole,ell(q,(c,.030,.1180),(.0440,.0240,.0290)),.010); sole=cut(sole,box(q,(c,-.004,.055),(.0600,.0065,.0140),.004),.004)
+    up=ell(q,(c,.0440,.0880),(.0415,.0360,.0530)); up=add(up,box(q,(c,.0540,.0060),(.0415,.0400,.0530),.034),.030); up=add(up,cone(q,(c-.002,.070,-.004),(c-.0030,.158,-.006),.0440,.0530),.018); up=add(up,cone(q,(c-.001,.062,.052),(c-.0020,.150,.020),.0290,.0330),.024)
+    up=up-.0032*np.exp(-((q[:,1]-.1580)/.0085)**2); up=both(up,q[:,1]-.1700-.12*np.maximum(q[:,2]-.004,0),.008); up=add(up,box(q,(c-.002,.176,.0330),(.0180,.0170,.0070),.0065,turn(-14)),.007); up=cut(up,cone(q,(c-.0030,.132,-.006),(c-.0030,.200,-.006),.0420,.0485),.006)
+    return add(up,sole,.0035)
 # ---- a chain with a round plate, lying on whatever is under it
 def lie(top,pts,r): P=seat(top,np.array(pts,F),6); return P+slope(top,P,3e-3)*r*.7
 def chain_on(top):
@@ -56,14 +68,15 @@ def chain_on(top):
     def f(p): q=mir(p); d=np.minimum(path(q,P.tolist(),[.0056]*len(P)),path(q,B.tolist(),[.0056]*len(B)))-.0012*np.sin((q[:,1]*1.0+q[:,0]*.35-q[:,2]*.4)*620); return add(d,ell(q,C,(.0170,.0170,.0060)),.003)
     return f
 chain=chain_on(lambda p:tee_out(mir(p))); chainh=chain_on(lambda p:hoodie_out(mir(p)))
-WEAR=dict(hoodie=hoodie,joggers=joggers,tee=tee,shorts=shorts2,chain=chain,chainh=chainh); UPPER=('hoodie','tee','chain','chainh')
-BOX=dict(tee=((-.27,.50,-.14),(.27,.90,.14),.0042),shorts=((-.21,.30,-.15),(.21,.61,.15),.0042),chain=((-.09,.70,-.12),(.09,.90,.14),.0028),chainh=((-.10,.70,-.14),(.10,.90,.15),.0028),hoodie=((-.36,.52,-.15),(.36,.91,.24),.0042),joggers=((-.20,.10,-.14),(.20,.62,.14),.0042))
-WANT2=dict(tee=(5600,2300,760),shorts=(4200,1900,680),chain=(2200,700,170),chainh=(2200,700,170),hoodie=(8200,3300,1000),joggers=(5000,2100,700))
+WEAR=dict(hoodie=hoodie,joggers=joggers,tee=tee,shorts=shorts2,runner=runner,hightop=hightop,chain=chain,chainh=chainh); UPPER=('hoodie','tee','chain','chainh')
+BOX=dict(runner=((-.18,-.01,-.12),(.18,.15,.19),.0036),hightop=((-.18,-.01,-.12),(.18,.21,.18),.0036),tee=((-.27,.50,-.14),(.27,.90,.14),.0042),shorts=((-.21,.30,-.15),(.21,.61,.15),.0042),chain=((-.09,.70,-.12),(.09,.90,.14),.0028),chainh=((-.10,.70,-.14),(.10,.90,.15),.0028),hoodie=((-.36,.52,-.15),(.36,.91,.24),.0042),joggers=((-.20,.10,-.14),(.20,.62,.14),.0042))
+WANT2=dict(runner=(5000,2300,800),hightop=(5200,2400,820),tee=(5600,2300,760),shorts=(4200,1900,680),chain=(2200,700,170),chainh=(2200,700,170),hoodie=(8200,3300,1000),joggers=(5000,2100,700))
 def soft(p):
     """him without face or hands' detail: the way cloth moves out when he is heavier, so a pocket or a crease goes along whole"""
     q=mir(p); d=torso(q); a,l=limbs(q); return add(add(d,neck(q),.060),add(a,l,.030),.060)
 def share(X,k):
     """what goes with which joint: as his skin does, but a hem lets go of the legs under it"""
+    if k in('runner','hightop'): return weights(X,'shoes')
     W=weights(X,'skin'); hips=ID['hips']
     if k in UPPER:
         for n in('thighp','thighn'): w=W[:,ID[n]]*.62; W[:,ID[n]]-=w; W[:,hips]+=w
@@ -96,7 +109,7 @@ if __name__=='__main__':
             if (fn*N[T[:,0]]).sum()<0: T=T[:,::-1]
             X=X.astype(F); W=share(X,k); ao=np.zeros(len(X)); n=len(X)
             for h,w in((.012,.4),(.028,.35),(.055,.25)): ao+=w*np.clip(everything((X+N*h).astype(F),[f,joggers if k in UPPER else hoodie,shoe] if k in('hoodie','joggers') else [tee,shorts2,shoe])/h,0,1)
-            a,b=mask(k,mir(X),X); D=moves(X,slope(soft,X,9e-3),share(X,'tee') if k in('chain','chainh') else W,k); D={n:d*(.5 if n in('thin','sticks','chicken') else 1) for n,d in D.items()}; i=np.argsort(-W,1)[:,:4]; w=np.take_along_axis(W,i,1); w/=w.sum(1,keepdims=True); wi=np.round(w*255).astype(int); wi[:,0]+=255-wi.sum(1); by=lambda v:np.round(np.clip(v,0,1)*255).astype('u1').tobytes()
+            a,b=mask(k,mir(X),X); D={} if k in('runner','hightop') else moves(X,slope(soft,X,9e-3),share(X,'tee') if k in('chain','chainh') else W,k); D={n:d*(.5 if n in('thin','sticks','chicken') else 1) for n,d in D.items()}; i=np.argsort(-W,1)[:,:4]; w=np.take_along_axis(W,i,1); w/=w.sum(1,keepdims=True); wi=np.round(w*255).astype(int); wi[:,0]+=255-wi.sum(1); by=lambda v:np.round(np.clip(v,0,1)*255).astype('u1').tobytes()
             s=b''.join([np.round(X*30000).astype('<i2').tobytes(),np.zeros((n,2),'<i2').tobytes(),T.astype('<u2').tobytes(),np.round(N*127).astype('i1').tobytes(),i.astype('u1').tobytes(),wi.astype('u1').tobytes(),by(ao),by(a),by(b)]); s+=b'\0'*(-len(s)%4); meta[k]=dict(v=n,t=len(T),at=len(raw)); raw+=s; meta[k]['m']=len(raw)
             for key in KEYS:
                 d=D.get(key); d=np.zeros((n,3)) if d is None else d; s=np.abs(d).max()+1e-9; hit=np.nonzero(np.abs(d).max(1)>(6e-5,1e-4,2e-4)[lod])[0]; z=np.array([len(hit)],'<u4').tobytes()+np.array([s],'<f4').tobytes()+hit.astype('<u2').tobytes()+np.round(d[hit]/s*127).astype('i1').tobytes(); raw+=z+b'\0'*(-len(z)%4)
