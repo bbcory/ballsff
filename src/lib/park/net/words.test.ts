@@ -9,6 +9,7 @@ const base: PhoneState = {
   here: [true, true, true, false, false, false],
   away: [false, false, false, false, false, false],
   met: [true, true, true, false, false, false],
+  early: false,
   waiting: false,
   over: false,
   score: [0, 0],
@@ -106,6 +107,25 @@ describe("the one line about the line", () => {
     expect(v.say(st({ role: "host", k: 2, here: [true, true, false] }), 3000)).toBe("");
     expect(v.say(st({ role: "host", k: 3, here: [true, true, false] }), 10_500)).toBe(
       "The computer plays for Jo.",
+    );
+  });
+
+  it("the other phone still putting its court up as a game begins is waited for, not given up on", () => {
+    const w = new ParkWords(1, NAMES);
+    w.say(st({ k: 1, early: true }), 100);
+    // Three seconds of silence right at the start: no bad line, no taking over.
+    expect(w.say(st({ k: 1, early: true, waiting: true }), 1500)).toBe("");
+    expect(w.say(st({ k: 1, early: true, waiting: true }), 3200)).toBe("Waiting for Cory's phone…");
+    // Still nothing after six: now it is said as it is.
+    expect(w.say(st({ k: 1, early: true, waiting: true }), 6500)).toBe(
+      "No word from Cory's phone. Taking over in a moment…",
+    );
+    // The same silence later in the game is said after two and a half seconds, as before.
+    const later = new ParkWords(1, NAMES);
+    later.say(st({ k: 1 }), 100);
+    expect(later.say(st({ k: 1, waiting: true }), 1500)).toBe("Bad line. Catching up…");
+    expect(later.say(st({ k: 1, waiting: true }), 3200)).toBe(
+      "No word from Cory's phone. Taking over in a moment…",
     );
   });
 
