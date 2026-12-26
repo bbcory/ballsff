@@ -67,6 +67,7 @@ import {
 } from "@/lib/engine-queries";
 import { lastMyTeam, rememberMyTeam, storedActiveLeagueId } from "@/lib/my-team-cache";
 import { startActiveHoopsWeekFn } from "@/lib/hoops.functions";
+import { needsOverride, seatLineup } from "@/lib/commish-edit";
 import { rosterAddDrop, saveTeamLineup, setPlayerTradeBlock } from "@/lib/engine.functions";
 import { clearPendingAdd, getPendingAdd, type PendingAdd } from "@/lib/pending-add";
 import type { PlayerRow } from "@/lib/lineup.server";
@@ -124,6 +125,8 @@ function compactTime(iso: string) {
   return hours < 24 ? `${hours}h` : `${Math.round(hours / 24)}d`;
 }
 
+/** His game is on or over. */
+const hasStarted = (p: PlayerRow | null | undefined) => Boolean(p && (p.gameStatus === "in" || p.gameStatus === "post"));
 const isStarterSlot = (slot: string) => slot !== "BN" && slot !== "IR";
 const PERIODS: Record<string, number> = { nhl: 3, mlb: 9 };
 
@@ -190,48 +193,43 @@ function MyTeamPage() {
   const matchup = useQuery({ ...myMatchupQuery(activeLeagueId), enabled: Boolean(activeLeagueId && !editingOther && week === currentWeek) });
   // Load the weeks either side once this one is in, so the week arrows switch at once.
   const teamWeekReady = Boolean(teamWeek.data);
-  // Then the rest of this team's season, nearest first, a beat apart (Dec 15, 2026, Cory: flipping weeks was
-  // slow). Finished weeks are served from their saved copy, so each is a quick read, and they stay on the phone.
+  // Two weeks each way, nearest first, ONE AT A TIME (Dec 25, 2026). They used to go out together with the screen's
+  // own reads: 8 weeks and 2 teams at once is 60-odd trips to a small database, and every one of them, including
+  // the screen you were waiting for, came back slower. Not while a commissioner goes team to team on one week.
   useEffect(() => {
-    if (!teamWeekReady || !activeLeagueId || !teamId || !week) return;
-    const last = Math.min(totalWeeks, Math.max(currentWeek ?? week, week));
-    const order: number[] = [];
-    for (let d = 1; d <= Math.max(last, totalWeeks); d++) for (const w of [week + d, week - d]) if (w >= firstWeek && w <= last && !order.includes(w)) order.push(w);
-    // Four weeks each way (Dec 18, 2026): the whole season per team per look was a flood of server work.
-    const timers = order.slice(0, 8).map((w, i) => window.setTimeout(() => {
-      if (document.visibilityState !== "visible") return;
-      void qc.prefetchQuery({ ...teamWeekQuery(activeLeagueId, teamId, w, isPastWeek(w)), staleTime: isPastWeek(w) ? 30 * 60_000 : 60_000 });
-    }, i < 2 ? 0 : 250 * (i - 1)));
-    return () => timers.forEach((t) => window.clearTimeout(t));
+    if (!teamWeekReady || !activeLeagueId || !teamId || !week || commishEdit) return;
+    let stop = false;
+    const order = [week + 1, week - 1, week + 2, week - 2].filter((w) => w >= firstWeek && w <= totalWeeks);
+    const t = window.setTimeout(async () => {
+      for (const w of order) {
+        if (stop || document.visibilityState !== "visible") return;
+        await qc.prefetchQuery({ ...teamWeekQuery(activeLeagueId, teamId, w, isPastWeek(w)), staleTime: isPastWeek(w) ? 30 * 60_000 : 60_000 });
+      }
+    }, 900);
+    return () => { stop = true; window.clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [teamWeekReady, activeLeagueId, teamId, week, firstWeek, totalWeeks, currentWeek, qc]);
-  // Load the other teams for this week in the background, so flipping between teams doesn't wait:
-  // the two next to this one first, then the rest a beat apart. Once per league + week + starting team.
+  }, [teamWeekReady, activeLeagueId, teamId, week, firstWeek, totalWeeks, currentWeek, commishEdit, qc]);
+  // The team on each side, so flipping doesn't wait: right away while a commissioner is going team to team (the
+  // next one first), later and one at a time otherwise. Only two: every team on every visit (Dec 5) was a lot of
+  // extra server work for the whole league on a Sunday morning; don't widen this again without measuring.
   const teamIdsKey = leagueTeams.map((t) => t.id).join(",");
-  const warmedTeams = useRef("");
   useEffect(() => {
     if (!teamWeekReady || !activeLeagueId || !teamId || !week || leagueTeams.length < 2 || leagueTeams.length > 16) return;
-    const key = `${activeLeagueId}:${week}`;
-    if (warmedTeams.current === key) return;
-    warmedTeams.current = key;
+    let stop = false;
     const at = Math.max(0, leagueTeams.findIndex((t) => t.id === teamId));
-    // Nearest first, alternating right and left.
-    const order: string[] = [];
-    for (let d = 1; d < leagueTeams.length; d++) {
-      const id = leagueTeams[(at + (d % 2 ? (d + 1) / 2 : -d / 2) + leagueTeams.length * 2) % leagueTeams.length]!.id;
-      if (id !== teamId && !order.includes(id)) order.push(id);
-    }
+    const near = (d: number) => leagueTeams[(at + d + leagueTeams.length) % leagueTeams.length]!.id;
+    const ids = [...new Set([near(1), near(-1)])].filter((id) => id !== teamId);
     const dynastyTaxi = sport === "nfl" && activeLeague?.isDynasty !== false;
-    // Only the team on each side. Loading every team on every visit (Dec 5) was a lot of extra
-    // server work for the whole league on a Sunday morning; don't widen this again without measuring.
-    const timers = order.slice(0, 2).map((id, i) => window.setTimeout(() => {
-      if (document.visibilityState !== "visible") return;
-      void qc.prefetchQuery({ ...teamWeekQuery(activeLeagueId, id, week, isPastWeek(week)), staleTime: isPastWeek(week) ? 30 * 60_000 : 60_000 });
-      if (dynastyTaxi && i < 2) { const tq = taxiBoardQuery(activeLeagueId, id, true); void qc.prefetchQuery({ queryKey: tq.queryKey, queryFn: tq.queryFn!, staleTime: 60_000 }); }
-    }, i < 2 ? 150 : 600 + i * 350));
-    return () => timers.forEach((t) => window.clearTimeout(t));
+    const t = window.setTimeout(async () => {
+      for (const id of ids) {
+        if (stop || document.visibilityState !== "visible") return;
+        await qc.prefetchQuery({ ...teamWeekQuery(activeLeagueId, id, week, isPastWeek(week)), staleTime: isPastWeek(week) ? 30 * 60_000 : 60_000 });
+        if (dynastyTaxi && !stop) { const tq = taxiBoardQuery(activeLeagueId, id, true); await qc.prefetchQuery({ queryKey: tq.queryKey, queryFn: tq.queryFn!, staleTime: 60_000 }); }
+      }
+    }, commishEdit ? 0 : 3_500);
+    return () => { stop = true; window.clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [teamWeekReady, activeLeagueId, week, teamIdsKey, qc]);
+  }, [teamWeekReady, activeLeagueId, teamId, week, teamIdsKey, commishEdit, qc]);
   const rosterNews = useQuery(breakingNewsQuery(30, sport));
   const watch = useQuery(leagueWatchlistQuery(activeLeagueId));
   const leagueRules = useQuery(leagueSettingsQuery(activeLeagueId));
@@ -291,21 +289,38 @@ function MyTeamPage() {
   // A lineup you just saved is the truth until the server's copy catches up. Without this, a copy of the team
   // that was built a moment before the save could arrive after it and snap the screen back to the old lineup,
   // which looked exactly like the save not working.
-  const [saved, setSaved] = useState<{ key: string; slots: Record<string, string | null>; until: number } | null>(null);
-  const holding = Boolean(saved && saved.key === viewKey && Date.now() < saved.until && sameSpots(saved.slots, serverOriginal) === false);
+  // One per team and week, so a commissioner can save one team, fix the next and come back.
+  const [savedAll, setSavedAll] = useState<Record<string, { slots: Record<string, string | null>; until: number }>>({});
+  const saved = savedAll[viewKey] ?? null;
+  const setSaved = (key: string, v: { slots: Record<string, string | null>; until: number } | null) =>
+    setSavedAll((cur) => {
+      const next = { ...cur };
+      if (v) next[key] = v; else delete next[key];
+      return next;
+    });
+  // Someone in the saved lineup has since left the team (dropped, traded): the server's copy is the better one.
+  const allHere = useMemo(() => {
+    if (!saved || !data) return true;
+    const here = new Set([...data.slots.flatMap((x) => (x.player ? [x.player.id] : [])), ...(data.unassigned ?? []).map((p) => p.id)]);
+    return Object.values(saved.slots).every((id) => !id || here.has(id));
+  }, [saved, data]);
+  const holding = Boolean(saved && allHere && Date.now() < saved.until && sameSpots(saved.slots, serverOriginal) === false);
   const original = holding && saved ? saved.slots : serverOriginal;
   useEffect(() => {
     if (!saved) return;
-    const state = saved.key !== viewKey || Date.now() >= saved.until ? null : sameSpots(saved.slots, serverOriginal);
+    const state = Date.now() >= saved.until ? null : sameSpots(saved.slots, serverOriginal);
     // Caught up, a different screen, a different set of spots, or it has been long enough: back to the server's copy.
-    if (state !== false) return setSaved(null);
+    if (state === null || !allHere) return setSaved(viewKey, null);
+    // On screen it matches, but that can be the copy this phone just filled in itself: a slower, older answer may
+    // still arrive, so keep holding until the time is up.
+    if (state === true) return;
     const t = setTimeout(() => {
       void teamWeek.refetch();
-      setSaved((cur) => (cur ? { ...cur } : cur));
+      setSavedAll((cur) => ({ ...cur }));
     }, 2500);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [saved, serverOriginal, viewKey]);
+  }, [savedAll, allHere, serverOriginal, viewKey]);
   // Live games refetch this screen every 10 s. Keep the moves you've made but
   // haven't saved; take the server's copy for every slot you didn't touch.
   // A different team or week starts clean.
@@ -357,7 +372,11 @@ function MyTeamPage() {
   }, [data]);
   const playerById = useMemo(() => new Map(roster.map((player) => [player.id, player])), [roster]);
 
-  const quickSaves = speedOn("quickSaves");
+  // A commissioner going team to team never waits on a save; everyone else follows the speed switch.
+  const quickSaves = speedOn("quickSaves") || (isCommish && commishEdit);
+  type LineupSave = { key: string; teamId: string; week: number; name: string; override: boolean; slots: Record<string, string | null> };
+  const viewNow = useRef(viewKey);
+  viewNow.current = viewKey;
   const save = useMutation({
     meta: { speedLabel: "Lineup save" },
     // A save that never reached the server (signal dropped) is sent again by itself, twice at most.
@@ -366,52 +385,74 @@ function MyTeamPage() {
     retryDelay: saveRetryDelay,
     // Quick saves (speed switch): the lineup counts as saved the moment Save is tapped, so the bar
     // goes away at once. If the server then says no, onError puts the unsaved changes back.
-    onMutate: () => {
+    onMutate: (sent: LineupSave) => {
       const before = lastOriginal.current;
-      if (!quickSaves) return { before, quick: false };
-      const sent = { key: viewKey, slots: { ...draft } };
-      lastOriginal.current = sent;
-      setSaved({ ...sent, until: Date.now() + 60_000 });
-      return { before, quick: true };
+      if (!quickSaves) return { before, quick: false, copyKey: null, copy: undefined };
+      // The phone's own copy of that team shows the new lineup too, so flipping away and back does as well.
+      const copyKey = ["engine", "teamweek", activeLeagueId, sent.teamId, sent.week];
+      const copy = qc.getQueryData<NonNullable<typeof data>>(copyKey);
+      if (copy) qc.setQueryData(copyKey, seatLineup(copy as never, sent.slots));
+      lastOriginal.current = { key: sent.key, slots: sent.slots };
+      setSaved(sent.key, { slots: sent.slots, until: Date.now() + 60_000 });
+      return { before, quick: true, copyKey, copy };
     },
-    mutationFn: async () => {
-      // Exactly what was sent, and for which screen: a move made while the save is in flight is NOT part of it and
-      // stays unsaved (it used to be counted as saved and then quietly dropped).
-      const sent = { key: viewKey, slots: { ...draft } };
+    // Everything the save needs travels with it. It used to read the screen when it ran, so a retry after
+    // flipping to the next team would have sent the wrong team's lineup.
+    mutationFn: async (sent: LineupSave) => {
       await saveTeamLineup({
         data: {
           leagueId: activeLeagueId!,
-          teamId: teamId!,
-          week: week!,
-          override: isCommish && override,
+          teamId: sent.teamId,
+          week: sent.week,
+          override: sent.override,
           assignments: Object.entries(sent.slots).map(([slotId, playerId]) => ({ slotId, playerId })),
         },
       });
       return sent;
     },
     onSuccess: (sent) => {
-      logAction("Lineup saved", { week });
-      haptic("success"); toast.success("Lineup saved.");
+      logAction("Lineup saved", { week: sent.week });
+      haptic("success"); toast.success(sent.key === viewNow.current ? "Lineup saved." : `${sent.name}: lineup saved.`);
       // Saved: what was sent is now the lineup, whatever copy of the team arrives next.
-      if (sent.key === viewKey) {
-        lastOriginal.current = sent;
-        setSaved({ ...sent, until: Date.now() + 20_000 });
-      }
+      setSaved(sent.key, { slots: sent.slots, until: Date.now() + 45_000 });
+      if (sent.key === viewNow.current) lastOriginal.current = { key: sent.key, slots: sent.slots };
       void invalidateLineup(qc, activeLeagueId);
     },
-    onError: (e: Error, _v, ctx) => {
+    onError: (e: Error, sent, ctx) => {
       if (ctx?.quick) {
+        setSaved(sent.key, null);
+        if (ctx.copyKey && ctx.copy) qc.setQueryData(ctx.copyKey, ctx.copy);
+        haptic("warning");
+        // Already on another team: that team's changes are gone from the screen, so say whose it was.
+        if (sent.key !== viewNow.current) {
+          void qc.invalidateQueries({ queryKey: ["engine", "teamweek", activeLeagueId, sent.teamId] });
+          toast.error(`${sent.name} didn't save. ${e.message || "Go back and try again."}`, { duration: 10_000 });
+          return;
+        }
         // Roll back: the screen compares against the lineup from before the tap again, so every
         // move made is still there and shows as unsaved.
-        if (ctx.before && ctx.before.key === viewKey) lastOriginal.current = ctx.before;
-        setSaved(null);
-        haptic("warning");
+        if (ctx.before && ctx.before.key === sent.key) lastOriginal.current = ctx.before;
         toast.error(`${e.message || "Your lineup didn't save."} Your changes are still here: tap Save to try again.`, { duration: 8000 });
         return;
       }
       toast.error(e.message || "Your lineup didn't save. Try again.");
     },
   });
+  /** Save what's on screen. `next` runs straight away when saves are quick, otherwise once the server says yes. */
+  function saveNow(next?: () => void) {
+    if (!teamId || !week) return;
+    const byId = new Map(roster.map((p) => [p.id, p]));
+    const auto = isCommish && commishEdit && needsOverride({
+      before: original,
+      after: draft,
+      started: (id) => hasStarted(byId.get(id)),
+      lineupStatus: data?.status,
+      pastWeek: isPastWeek(week),
+    });
+    const sent: LineupSave = { key: viewKey, teamId, week, name: data?.team?.name ?? "That team", override: isCommish && (override || auto), slots: { ...draft } };
+    save.mutate(sent, next && !quickSaves ? { onSuccess: next } : undefined);
+    if (next && quickSaves) next();
+  }
 
   const fillWeekFn = useServerFn(startActiveHoopsWeekFn);
   const fillWeek = useMutation({
@@ -465,9 +506,10 @@ function MyTeamPage() {
     return id ? playerById.get(id) ?? null : null;
   };
 
+  // Editing as commissioner is past the locks already: no separate "override" to find first.
+  const locksOff = isCommish && (override || commishEdit);
   function playerLocked(player: PlayerRow | null | undefined) {
-    if (isCommish && override) return false;
-    return Boolean(player && (player.gameStatus === "in" || player.gameStatus === "post"));
+    return !locksOff && hasStarted(player);
   }
   function canMove(player: PlayerRow | null | undefined, destination: string) {
     if (!player) return true;
@@ -486,7 +528,8 @@ function MyTeamPage() {
           id: p.id,
           projected: p.projected ?? 0,
           available: p.gameStatus === "pre" && !notPlaying(p.injury ?? ""),
-          locked: playerLocked(p),
+          // "Best lineup" never benches someone for having played, even with the locks off.
+          locked: hasStarted(p),
         },
       ]),
     );
@@ -505,7 +548,7 @@ function MyTeamPage() {
   // Don't lose an unsaved lineup to a stray tab tap.
   useBlocker({
     shouldBlockFn: async () => {
-      if (!dirtyNow || save.isPending) return false;
+      if (!dirtyNow || (save.isPending && !quickSaves)) return false;
       const leave = await askConfirm({
         title: "Leave without saving?",
         description: "Your lineup changes haven't been saved.",
@@ -570,7 +613,7 @@ function MyTeamPage() {
       .map((o) => ({ ...o, best: o === best }))
       .sort((a, b) => Number(b.best) - Number(a.best) || Number(isStarterSlot(b.slot)) - Number(isStarterSlot(a.slot)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sheet, draft, slots, playerById, override]);
+  }, [sheet, draft, slots, playerById, override, commishEdit]);
 
   function applyMove(targetId: string) {
     if (!sheet) return;
@@ -692,12 +735,12 @@ function MyTeamPage() {
         <div className="sticky top-0 z-20 -mx-1 flex items-center gap-1.5 rounded-xl border border-primary/40 bg-surface-1/95 px-2 py-1.5 shadow-sm backdrop-blur">
           <Button variant="outline" size="sm" className="h-9 w-9 shrink-0 p-0" aria-label="Previous team" onClick={() => void step(-1)}><ChevronLeft className="h-4 w-4" /></Button>
           <div className="min-w-0 flex-1 text-center">
-            <p className="text-[9px] font-bold uppercase tracking-widest text-primary">Commissioner · {teamIndex + 1} of {leagueTeams.length}</p>
+            <p className="text-[9px] font-bold uppercase tracking-widest text-primary">{teamIndex + 1} of {leagueTeams.length} · locks off</p>
             <p className="truncate text-[13px] font-bold">{teamName}</p>
           </div>
           {dirty ? (
-            <Button size="sm" className="h-9 shrink-0 px-3 text-xs" disabled={save.isPending} onClick={() => save.mutate(undefined, { onSuccess: () => void step(1, true) })}>
-              {save.isPending ? "Saving…" : <>Save & next <ChevronRight className="ml-0.5 h-3.5 w-3.5" /></>}
+            <Button size="sm" className="h-9 shrink-0 px-3 text-xs" disabled={save.isPending && !quickSaves} onClick={() => saveNow(() => void step(1, true))}>
+              {save.isPending && !quickSaves ? "Saving…" : <>Save & next <ChevronRight className="ml-0.5 h-3.5 w-3.5" /></>}
             </Button>
           ) : (
             <Button size="sm" className="h-9 shrink-0 px-3 text-xs" onClick={() => void step(1)}>Next <ChevronRight className="ml-0.5 h-3.5 w-3.5" /></Button>
@@ -947,9 +990,9 @@ function MyTeamPage() {
               onOpen: () => setTaxiOpen(true),
             } : null}
             picks={fullPicks}
-            dirty={dirty && teamId === myTeamId}
-            saving={save.isPending}
-            onSave={() => save.mutate()}
+            dirty={dirty && !viewOnly}
+            saving={save.isPending && !quickSaves}
+            onSave={() => saveNow()}
           />
           {bench.length > 0 && (
             <CompactGroup
@@ -1036,7 +1079,7 @@ function MyTeamPage() {
           <div className="flex items-center gap-2 rounded-2xl border border-primary/50 bg-card/95 p-2 shadow-[var(--shadow-glow)] backdrop-blur">
             <span className="flex-1 pl-1 text-xs"><b>{changedSlots.size}</b> unsaved change{changedSlots.size === 1 ? "" : "s"}</span>
             <Button variant="ghost" size="sm" className="h-9 text-xs" onClick={() => setDraft(original)}>Undo</Button>
-            <Button className="h-9 px-5 text-xs" onClick={() => save.mutate()} disabled={save.isPending}>{save.isPending ? "Saving…" : "Save lineup"}</Button>
+            <Button className="h-9 px-5 text-xs" onClick={() => saveNow()} disabled={save.isPending && !quickSaves}>{save.isPending && !quickSaves ? "Saving…" : "Save lineup"}</Button>
           </div>
         </div>
       )}

@@ -28,6 +28,9 @@ export interface TabProps {
   colors: { c: string; c2: string; word: string };
 }
 
+/** Basketball files its badges under short codes. */
+const KIND: Record<string, string> = { sht: "Shooting", fin: "Finishing", ply: "Playmaking", def: "Defense", reb: "Rebounding", phy: "Physical", sig: "Takeover" };
+
 export function PlayerTab({ kit, save, set, colors }: TabProps) {
   const [open, setOpen] = useState<Open>(null);
   const p = save.player;
@@ -200,7 +203,7 @@ function Badges({ kit, save, put, onBack }: { kit: Kit; save: CareerSave; put: (
           <i style={{ width: `${(used / max) * 100}%` }} />
         </span>
       </div>
-      <Chips label="Kind" value={g} options={groups.map((x) => ({ v: x, label: x }))} onPick={setG} />
+      <Chips label="Kind" value={g} options={groups.map((x) => ({ v: x, label: KIND[x] ?? x }))} onPick={setG} />
       <div className="cr-badges">
         {defs.filter((d) => d.group === g).map((d) => {
           const b = p.badges[d.id] ?? { xp: 0, tier: 0 };

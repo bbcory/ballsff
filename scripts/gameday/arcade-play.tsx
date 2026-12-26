@@ -15,6 +15,7 @@ import { TABLES as HOOP } from "@/lib/career/nba/engine/tables";
 import { toGame } from "@/lib/career/nba/engine/player";
 import { NbaPractice } from "@/components/rebuild/nba/gameday/practice";
 import { Stage } from "@/components/rebuild/gameday/stage3d";
+import { CareerSession } from "@/lib/career/nfl/engine/session";
 import { KickMeter } from "@/components/rebuild/gameday/kick-meter";
 import { kitFor } from "@/components/rebuild/gameday/draw";
 import { autoDepth, lineupFrom } from "@/lib/rebuild/depth";
@@ -45,6 +46,14 @@ Stage.prototype.frame = function (this: any, ...a: any[]) {
   (frame0 as any).apply(this, a);
   W.__drawn?.(this, a[0]);
 };
+// Career football, `hot=1`: his takeover is a hair from full after every down, so the next good play of his earns it.
+if (new URLSearchParams(location.search).get("hot")) {
+  const done0 = CareerSession.prototype.done;
+  CareerSession.prototype.done = function (this: any, r: any) {
+    if (this.hotLeft <= 0) this.heat = 0.999;
+    done0.call(this, r);
+  };
+}
 const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
 W.__btn = (t: string) => [...document.querySelectorAll("button")].find((b) => (b as HTMLElement).innerText.trim().toUpperCase().startsWith(t));
 W.__log = [] as string[];
@@ -73,7 +82,7 @@ const pack = await (await fetch("/rebuild-data/nfl.v7.json")).json();
 const save0 = newSave(pack, 6, 0, Number(q.get("seed") ?? 3));
 const pos = (q.get("pos") ?? "QB") as "QB";
 const b = tables()[pos].starters[0]!.build;
-const player: any = { id: "me-1", first: "Test", last: "Player", num: "7", town: "", origin: "", sport: "nfl", pos, age: 24, body: b.body, ceil: b.ceil, now: tables()[pos].start(b, 24), part: {}, points: 0, breaks: 0, look: { skin: "#8d5524", head: "a", face: {}, hair: { style: "", color: "" }, beard: { style: "", color: "" }, shape: {}, tattoos: {} }, gear: {}, badges: {}, loadouts: [[], []], loadout: 0, anims: {}, persona: { me: 0, loud: 0, brand: 0 }, wear: 10 };
+const player: any = { id: "me-1", first: "Test", last: "Player", num: "7", town: "", origin: "", sport: "nfl", pos, age: 24, body: b.body, ceil: b.ceil, now: tables()[pos].start(b, 24), part: {}, points: 0, breaks: 0, look: { skin: "#8d5524", head: "a", face: {}, hair: { style: "", color: "" }, beard: { style: "", color: "" }, shape: {}, tattoos: {} }, gear: {}, badges: {}, loadouts: [[], []], loadout: 0, anims: {}, persona: { me: 0, loud: 0, brand: 0 }, wear: 10, ...((b as any).pie ? { pie: (b as any).pie } : {}) };
 const side = (t: number) => ({ name: save0.teams[t]!.nick, ab: save0.teams[t]!.ab, c: save0.teams[t]!.c, c2: save0.teams[t]!.c2, ovr: 80, roster: rosterOf(save0, t) });
 const ask: any = { sport: "nfl", mode: q.get("mode") ?? "full", level: "pro", seed: 11, player, us: side(6), them: side(20), home: true, role: { starter: !q.get("share"), share: Number(q.get("share") ?? 1) }, trust: 70, chem: 70 };
 function hoopAsk(): any {
@@ -85,7 +94,7 @@ function hoopAsk(): any {
     });
   const t: any = (HOOP as any).SG;
   const hb = t.starters[0].build;
-  const me = { ...player, sport: "nba", pos: "SG", body: hb.body, ceil: hb.ceil, now: t.start(hb, 24), wear: 0 };
+  const me = { ...player, sport: "nba", pos: "SG", body: hb.body, ceil: hb.ceil, now: t.start(hb, 24), wear: 0, ...(q.get("sig") ? { pie: hb.pie, now: hb.ceil, sig: t.pies.skill[1].main.id } : {}) };
   const us = squad("u");
   us[1] = toGame(me) as any;
   const s2 = (name: string, ab: string, c: string, roster: any) => ({ name, ab, c, c2: "#ffffff", ovr: 78, roster });

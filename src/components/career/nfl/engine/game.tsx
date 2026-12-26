@@ -11,6 +11,7 @@ import { ResultBanner } from "@/components/rebuild/gameday/banner";
 import { kitFor, kitForDefense, PERK_TAGS } from "@/components/rebuild/gameday/draw";
 import { LineBar, MotionTell, type Tray } from "@/components/rebuild/gameday/line-bar";
 import { PlayField, type FieldPhase } from "@/components/rebuild/gameday/play-field";
+import { TakeoverOn } from "./takeover-on";
 import { Sideline } from "./sideline";
 import { MovesPicker, useJumpPrefs } from "@/components/rebuild/gameday/prefs";
 import { GameScreen as Screen } from "@/components/rebuild/gameday/sideways";
@@ -74,7 +75,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
     return s;
   });
   const [beat, setBeat] = useState<Beat | null>(null);
-  const [stage, setStage] = useState<"intro" | "sideline" | "huddle" | "play" | "after" | "final">("intro");
+  const [stage, setStage] = useState<"intro" | "sideline" | "takeover" | "huddle" | "play" | "after" | "final">("intro");
   const [rep, setRep] = useState<DownReport | null>(null);
   const [ready, setReady] = useState(false);
   const [phase, setPhase] = useState<FieldPhase>("pre");
@@ -121,8 +122,25 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
     } else {
       setBeat(b);
       // (Arcade: he came off for a few snaps. A moment on the sideline before he goes back in.)
-      setStage(b.sat && b.sat.snaps > 0 && b.sat.lines.length > 0 ? "sideline" : "huddle");
+      if (b.sat && b.sat.snaps > 0 && b.sat.lines.length > 0) setStage("sideline");
+      else toCard(b);
     }
+  };
+  /** The down whose takeover has had its moment (downs played before it): it never gets a second one, even if the beat is made again. */
+  const starred = useRef(-1);
+  // (Arcade: a takeover he has just earned is seen before the play card covers him.)
+  const toCard = (b: Beat | null) => {
+    const show = !!b?.lit && arcadeOn() && !!sess.sig?.icon && starred.current !== sess.reports.length;
+    if (show) starred.current = sess.reports.length;
+    setStage(show ? "takeover" : "huddle");
+  };
+  // He turns his takeover on, on the play card. The same down comes back with it on, after its moment.
+  const turnOn = () => {
+    if (!sess.takeOver()) return;
+    const b = sess.next();
+    if (!b) return;
+    setBeat(b);
+    toCard(b);
   };
   // What he wears today, for the gear's owner to draw (rebuild/gameday/gear3d.ts). The world side registers its
   // dresser when its own module loads, so load it before the first snap.
@@ -137,7 +155,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
   const lit = !!beat?.hot;
   const under = useMemo(() => (lit && own ? groundArt(own.icon, own.i) : undefined), [lit, own?.icon, own?.i]);
   const comes = beat?.lit ? comesOn(pos, sess.sig?.slice) : undefined;
-  const career = useMemo(() => (down ? { me: sess.me.id, under, comes, job, step: () => down.step(), idle: () => down.idle, anims: sess.anims, gear, looks } : undefined), [down, sess, job, gear, looks, under, comes]);
+  const career = useMemo(() => (down ? { me: sess.me.id, under, comes, star: stage === "takeover", job, step: () => down.step(), idle: () => down.idle, anims: sess.anims, gear, looks } : undefined), [down, sess, job, gear, looks, under, comes, stage]);
   // After a down, move on by itself if the person doesn't.
   useEffect(() => {
     if (stage !== "after" || !rep) return;
@@ -282,7 +300,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
         sim={sim}
         kit={kit}
         side={onD ? "d" : "o"}
-        locked={stage === "huddle" || stage === "sideline" || (stage === "after" && !sim.result)}
+        locked={stage === "huddle" || stage === "sideline" || stage === "takeover" || (stage === "after" && !sim.result)}
         ready={ready}
         toGo={stage === "after" ? 0 : q.togo}
         opening={sess.reports.length === 0 && g.q === 1 && stage === "huddle" ? `${ask.seed}:${ask.us.ab}:${ask.them.ab}` : undefined}
@@ -291,8 +309,8 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
         tap={prefs.tap}
         sound={prefs.sound}
         buzz={prefs.buzz}
-        bug={stage === "sideline" ? null : header}
-        calling={!!walk}
+        bug={stage === "sideline" || stage === "takeover" ? null : header}
+        calling={!!walk || stage === "takeover"}
         career={walk ? { me: sess.me.id, job, step: () => walk.step(), idle: () => false, anims: sess.anims, gear, looks } : was ? was.career : career}
         busy={atLine && !!tray}
         onLine={redraw}
@@ -308,7 +326,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
               : undefined
         }
         top={
-          stage === "sideline" ? null : stage === "after" && r && rep ? (
+          stage === "sideline" || stage === "takeover" ? null : stage === "after" && r && rep ? (
             <div className="mx-3 mt-3 flex flex-col items-center gap-1.5">
               <ResultBanner r={r} def={onD} />
               <span className="jp-chip">{rep.line}</span>
@@ -320,7 +338,8 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
             </div>
           ) : stage === "huddle" ? (
             <div className="mt-2 flex flex-col items-center gap-1">
-              {own && (beat.lit ? <TakeoverCall {...own} /> : <TakeoverMeter {...own} fill={beat.hot ? beat.hotLeft / sess.sig!.downs : beat.heat} on={beat.hot} left={`${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} />)}
+              {own && !beat.ready && (beat.lit && starred.current !== sess.reports.length ? <TakeoverCall {...own} /> : <TakeoverMeter {...own} fill={beat.hot ? beat.hotLeft / sess.sig!.downs : beat.heat} on={beat.hot} left={`${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} />)}
+              {own?.note && starred.current === sess.reports.length && <span className="jp-chip">{own.note}</span>}
               {beat.why && <span className="jp-first-down">{beat.why}</span>}
               {beat.since.length > 0 && !beat.sat && (
                 <div className="max-w-md border-l-4 border-[var(--tm-ink)] bg-background/90 px-3 py-1.5 text-left text-xs leading-5">
@@ -341,7 +360,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
           )
         }
         panel={
-          stage === "sideline" ? null : stage === "after" ? (
+          stage === "sideline" || stage === "takeover" ? null : stage === "after" ? (
             <button type="button" onClick={() => rep && (sess.done(rep), toNext())} className="rb-cta w-full">
               {sess.over ? "Final whistle" : "Next snap"}
             </button>
@@ -372,6 +391,11 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
                   </div>
                 )}
               </div>
+              {own && beat.ready && (
+                <div className="flex shrink-0 items-center">
+                  <TakeoverMeter {...own} fill={1} on={false} ready onTap={turnOn} />
+                </div>
+              )}
               <button type="button" onClick={() => (setStage("play"), job === "qb" ? undefined : setReady(true))} className="jp-snap !ml-0">
                 {job === "qb" ? "BREAK" : "READY"}
                 <span>{job === "qb" ? "then tap to snap" : "the ball is snapped for you"}</span>
@@ -396,6 +420,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
           ) : null
         }
       />
+      {stage === "takeover" && own && <TakeoverOn key={sess.reports.length} own={own} who={ask.player.last} onDone={() => setStage("huddle")} />}
       {stage === "sideline" && beat.sat && <Sideline
           key={sess.reports.length}
           sat={beat.sat}
@@ -405,7 +430,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
             const s: [number, number] = at ? (ask.home ? [at.us, at.them] : [at.them, at.us]) : (was?.score ?? [0, 0]);
             return <ScoreBug home={asTeam(home)} away={asTeam(away)} score={s} q={at?.q ?? was?.q ?? 1} clock={at?.left ?? was?.clock ?? 900} onClose={onQuit} />;
           }}
-          onBack={() => setStage("huddle")}
+          onBack={() => toCard(beat)}
         />}
     </Screen>
   );

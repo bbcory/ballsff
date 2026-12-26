@@ -37,7 +37,7 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
   const mine_: number[] = []; const past: Snap[] = [], KEEP = 90, began: { id: string; n: number }[] = []; let seen = sim.events.length, quiet = 0;
   const later: { n: number; f: () => void }[] = [];
   const note = (k: string, n: number, i: number, more = "") => {
-    const x = (found[k] ??= { n: 0, at: [] }); x.n++; if (x.at.length < 8) x.at.push(`${tag}:${n} ${more}`);
+    const x = (found[k] ??= { n: 0, at: [] }); x.n++; if (x.at.length < 20) x.at.push(`${tag}:${n} ${more}`);
     if (look.includes(k) && rows.filter((r) => r.t.startsWith(k)).length < num("g", 2)) {
       const pics = past.filter((s) => s.pic && s.n >= n - num("before", 14) && s.n <= n + num("after", 22)).map((s) => s.pic!); void i; rows.push({ t: `${k}  ${tag}:${n}  ${more}`, pics });
     }
@@ -78,7 +78,7 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
       const r = court.ctx.rim, flat = Math.hypot(B.x - r.x, B.z - r.z), ring = Math.hypot(flat - 0.75, B.y - RIM); if (s.holder < 0 && ring < 0.16) note("ball through the rim", n, -1, `${ring.toFixed(2)} ${s.state} ${sim.ball.fl ? `${sim.ball.fl.kind} ${sim.ball.fl.make ? "goes in" : "misses"} ${sim.ball.fl.t}/${sim.ball.fl.T}` : ""}`);
       if (s.state === "shot" || s.state === "pass" || s.state === "loose") for (let i = 0; i < 10; i++) {
         const a = s.hips[i]!, c = s.chest[i]!, ab = c.clone().sub(a), t = Math.max(0, Math.min(1, B.clone().sub(a).dot(ab) / (ab.lengthSq() || 1))), dd = B.distanceTo(a.clone().addScaledVector(ab, t));
-        const w = was.hips[i]!.clone().lerp(was.chest[i]!, t).distanceTo(was.ball); if (dd < 0.45 && w >= 0.45) note("ball through a body", n, i, `${s.state} ${dd.toFixed(2)} ${sim.ball.pick === i ? "the man who picks it off" : sim.ball.to === i ? "the man it is for" : sim.ents[sim.ball.to]?.from === i ? "the man who threw it" : "somebody else"} ${(sim.ball.pt / (sim.ball.pT || 1)).toFixed(2)}`);
+        const w = was.hips[i]!.clone().lerp(was.chest[i]!, t).distanceTo(was.ball); if (dd < 0.45 && w >= 0.45) note("ball through a body", n, i, `${s.state}${s.state === "pass" ? ` ${sim.ball.pt}/${sim.ball.pT}${(court as Any).lowPass ? " waited" : ""}` : ""} ${dd.toFixed(2)} ${sim.ball.pick === i ? "the man who picks it off" : sim.ball.to === i ? "the man it is for" : sim.ents[sim.ball.to]?.from === i ? "the man who threw it" : "somebody else"} ${(sim.ball.pt / (sim.ball.pT || 1)).toFixed(2)}`);
       }
       // Into a man's hands from too far away.
       if (s.holder >= 0 && was.holder !== s.holder && sim.phase === "live") {
@@ -86,6 +86,12 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
       }
       // Held, and not in a hand. (Dribbling, it is on its way down or up. So it is as he picks it up into a dunk, and as a catch ends in a dribble.)
       if (s.holder >= 0 && was.holder === s.holder && /^(j_|l_|d_|c_|r_|t_|p_|pass|catch)/.test(s.on[s.holder]!)) { const g = Math.min(...s.palms[s.holder]!.map((p) => p.distanceTo(B))), g0 = Math.min(...was.palms[s.holder]!.map((p) => p.distanceTo(was.ball))); if (rigs[s.holder].ath.holding() && s.thru[s.holder]! > 0.1 && s.thru[s.holder]! < 0.9 && g > 1.1 && g0 <= 1.1 && n > (mine_[s.holder] ?? 0) + 14) note("held, but in no hand", n, s.holder, `${g.toFixed(1)} ft ${s.on[s.holder]}`); }
+    }
+
+    // ── a hand thrown further in one step than a man can (a fifth of his height, against his own hips: Checking moves' count) ──
+    if (was && quiet === 0 && was.n === n - 1) for (let i = 0; i < 10; i++) {
+      const m = Math.max(...[0, 1].map((k) => s.palms[i]![k]!.clone().sub(s.hips[i]!).distanceTo(was.palms[i]![k]!.clone().sub(was.hips[i]!)))) / rigs[i].H;
+      if (m > 0.2 && m < 1.5) note("a hand jerks", n, i, `${m.toFixed(2)} ${was.on[i] || "nothing"}>${s.on[i] || "nothing"}${s.holder === i ? " with the ball" : ""}`);
     }
 
     // ── one move cut off by another ──

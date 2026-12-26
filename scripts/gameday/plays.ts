@@ -13,6 +13,8 @@ for (let g = 0; g < G; g++) {
   const human: [boolean, boolean] = who === "solo" ? [true, false] : who === "two" ? [true, true] : [false, false];
   const sim = new HoopSim({ seed: 900 + g, off: [], teams: [ros((g * 5) % 30), ros((g * 5 + 7) % 30)] as any, mode: "game", quarter: 4, human, ease: who === "solo" ? 0.3 : 0, arcade: { flow: true, soft: 2, ...(process.env["OLD"] ? {} : { plays: true }), ...(process.env["STUNTS"] ? { stunts: true } : {}), ...(process.env["READ"] ? { read: true } : {}) } });
   const P = ([0, 1] as const).filter((t) => human[t]).map((t) => new WholeThumb(sim, t, makeRng(g * 7 + t + 1), "sharp", "sharp"));
+  // (MOVES=0 or 3: how often the first person makes a dribble move, against how often a good player does.)
+  if (process.env["MOVES"] && P[0]) P[0].moves = Number(process.env["MOVES"]);
   while (sim.phase !== "final") { for (const p of P) p.press(); sim.step(); }
   for (const e of sim.events as any[]) {
     const t = sim.ents[["down", "charge", "block"].includes(e.k) ? e.by : e.e]?.team; if (t === undefined) continue;
