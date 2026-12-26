@@ -12,6 +12,7 @@ import { FootFriendsDoor } from "@/components/park/foot-friends-door";
 import { useYou, YouCard } from "@/components/park/you";
 import { heroLook } from "@/lib/career/hero-look";
 import { lastLotTeam, lotRecord, phone } from "@/lib/park/football/lot/kept";
+import { MOST } from "@/lib/park/football/one/go";
 import { bestOne } from "@/lib/park/football/one/kept";
 import { goldPrize } from "@/lib/park/gold-gloves";
 import { FOOTBALL_TEAMS, footballTeam } from "@/lib/park/football/teams";
@@ -23,7 +24,8 @@ import { invited } from "@/lib/park/net/invite";
 const game = () => import("./game");
 const LotFootball = lazy(() => game().then((m) => ({ default: m.LotFootball })));
 const Closet = lazy(() => import("@/components/park/menu/closet").then((m) => ({ default: m.Closet })));
-const ONE_IS = "One corner, four balls. Catch it over him and take it in.";
+/** (Not "corner": new readers thought of the corner of the field. And they asked how four throws make 22.) */
+const ONE_IS = `Catch four throws over one defender. Up to ${MOST.ball} points each.`;
 const closetMan = (p: LotYou): Me => ({ id: p.id, ht: p.ht, wt: p.wt, num: p.j, ...(p.look ? { look: { skin: p.look.skin, hair: p.look.hair, hero: heroLook(p.look) } as NonNullable<Me["look"]> } : {}) });
 
 export function FootballPark({ onClose }: { onClose: () => void }) {
@@ -95,9 +97,10 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
         feature={{
           name: "One on one",
           line: ONE_IS,
+          unit: "points",
           ...(man && !man.beaten
-            ? { best: man.num, under: man.man.n, tap: `Beat his ${man.num}`, face: `/park/men/${man.man.id}.webp`, short: `Four balls over one corner. ${man.man.n} is only here today.` }
-            : { best, prize: goldPrize(), short: man ? `You beat ${man.man.n}. Tomorrow it's somebody else.` : "One corner, four balls." }),
+            ? { best: man.num, under: man.man.n, tap: `Beat his ${man.num}`, face: `/park/men/${man.man.id}.webp`, short: `Four throws over one defender. ${man.man.n} is only here today.` }
+            : { best, prize: goldPrize(), short: man ? `You beat ${man.man.n}. Tomorrow it's somebody else.` : ONE_IS }),
           onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true })),
         }}
         doors={[

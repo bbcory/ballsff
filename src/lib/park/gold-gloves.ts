@@ -6,10 +6,10 @@
 import { bestOne } from "./football/one/kept";
 
 /**
- * `at` is the only place the number stands. 30 is NOT the one it goes out with: counted, a good thumb's middle go is 11 or 12, one in ten is
- * 19 or 20, and 30 came once in 240. It becomes what he reaches in one go of forty, counted again with the new rules.
+ * `at` is the only place the number stands: what a good thumb reaches in one go of forty, counted with the rules of Dec 26, 2026 (30 came once in
+ * 240). NOT FINAL: touchdowns are to get harder, then it drops a little and is counted again before this is switched on.
  */
-export const GOLD: { on: boolean; readonly at: number; readonly name: string; readonly hex: string } = { on: false, at: 30, name: "Gold gloves", hex: "#e0a92e" };
+export const GOLD: { on: boolean; readonly at: number; readonly name: string; readonly hex: string } = { on: false, at: 21, name: "Gold gloves", hex: "#e0a92e" };
 /** His: he has had that score, also before there were any. */
 export const goldMine = (best: number = bestOne()): boolean => GOLD.on && best >= GOLD.at;
 /** This go is the one that got them. */

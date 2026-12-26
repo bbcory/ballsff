@@ -34,6 +34,8 @@ export interface Feature {
   /** What it is once he knows it, what the number is, and what the button says then. */
   short: string;
   under?: string | undefined;
+  /** What is counted. Two of three who didn't know the card asked: 22 of what? */
+  unit?: string | undefined;
   tap?: string | undefined;
   /** Whose number it is, when it isn't his own: that man's picture. He is there in the first place, so the line says what the game is only to somebody new. */
   face?: string | undefined;
@@ -53,7 +55,7 @@ export const times = (n: number, word: string) => `${word} ${n === 1 ? "once" : 
 
 const Dot = ({ c }: { c: string }) => <span className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-foreground/50" style={{ background: c }} aria-hidden />;
 
-function FeatureCard({ name, line, best, short, under = "Your best", tap = "Beat it", face, onOpen, prize }: Feature) {
+function FeatureCard({ name, line, best, short, under = "Your best", tap = "Beat it", unit, face, onOpen, prize }: Feature) {
   const won = !!prize && best >= prize.at;
   return (
     <button type="button" onClick={onOpen} aria-label={`${name}. ${best ? `${under}: ${best}` : line}${prize ? `. ${prize.name} ${won ? "won" : `at ${prize.at}`}` : ""}`} className="relative flex w-full items-stretch gap-3 overflow-hidden rounded-2xl border border-border bg-surface p-3.5 text-left active:scale-[.985] landscape:h-full">
@@ -79,12 +81,13 @@ function FeatureCard({ name, line, best, short, under = "Your best", tap = "Beat
               <span className="mt-1.5 max-w-[7rem] truncate font-display text-xl leading-none">{under}</span>
               <span className="mt-2 flex items-baseline gap-1">
                 <span className="font-display text-[2.6rem] leading-[.85] tabular-nums text-warning">{best}</span>
-                <span className="text-[13px] font-bold leading-none">points</span>
+                <span className="text-[13px] font-bold leading-none">{unit}</span>
               </span>
             </>
           ) : (
             <>
               <span className="font-display text-[4.5rem] leading-[.85] tabular-nums text-warning">{best}</span>
+              {unit && <span className="mt-1.5 text-[14px] font-bold leading-none">{unit}</span>}
               <span className="mt-1.5 text-[13px] font-bold leading-none text-muted-foreground">{under}</span>
             </>
           )}
