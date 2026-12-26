@@ -13,7 +13,8 @@ export function ahead(f: Feel, steps: number, level = 0.5) {
     for (const g of now) {
       g.man.stick = [...m.stick];
       if (m.leap || m.down > 0) g.air = true;
-      if (m.slide || s.free.men.some((x) => x !== m && Math.hypot(x.x - m.x, x.y - m.y) < 1)) g.hit = true;
+      // (Brought down, or over the line: the rules have him stand still at once.)
+      if (m.slide || s.carry?.over || s.free.men.some((x) => x !== m && Math.hypot(x.x - m.x, x.y - m.y) < 1)) g.hit = true;
       legs(g.w, g.man, 1 / 60);
       g.w.t += 1 / 60;
       if (++g.n >= steps) off[g.air ? "pressed" : g.hit ? "touched" : "feet"].push(Math.hypot(g.man.x - m.x, g.man.y - m.y));

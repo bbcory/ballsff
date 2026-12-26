@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { makeRng } from "../../games/rng";
 import { setParkField } from "../../park/field";
 import { L, one, play } from "../../../../scripts/air/feel";
-import { duel, share } from "../../../../scripts/air/run-on";
+import { duel, share, type Duel } from "../../../../scripts/air/run-on";
 import { AirPractice, practiceLos, RUNS } from "./air-practice";
 import { TIMED } from "./feel";
 
@@ -10,7 +10,7 @@ afterEach(() => setParkField(null));
 describe("the catch is his own, and he runs on with it (B and C)", () => {
   it("is a duel to the end zone: straight on he is mostly caught, a cut at the right moment gets him loose", () => {
     for (const f of ["B", "C"] as const) {
-      const [cuts, straight] = (["good", "straight"] as const).map((c) => duel(f, 0.5, "good", c, 120).filter((d) => d.run)), td = (d: (typeof cuts)[number]) => d.run!.over === "touchdown";
+      const [cuts, straight] = (["good", "straight"] as const).map((c) => duel(f, 0.5, "good", c, 120).filter((d) => d.run)), td = (d: Duel) => d.run!.over === "touchdown";
       expect(cuts!.length, f).toBeGreaterThan(70);
       expect([...cuts!, ...straight!].every((d) => d.run!.over !== null), f).toBe(true);
       expect(share(straight!, td), f).toBeLessThan(0.45);
