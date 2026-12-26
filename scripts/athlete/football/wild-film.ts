@@ -31,9 +31,11 @@ const them = { name: game.team.name, nick: game.team.name, ab: game.team.ab, c: 
 dressGame(footballOutfits(team, s.ents.filter((e: Any) => e.side === "o").map((e: Any) => ({ id: e.id })), FOOTBALL_OUTFITS[team === "keys" ? "night" : "keys"]![0]!)).on();
 const aim = (c: Any, snap: boolean) => st.aim({ flip: false, lift: 0, speed: 6, orbit: 0, ...c }, g, snap);
 let man: Any = null, said = "", began = -1, over = 0, worst = 0;
-const cols = N("n", 14), sheet = Object.assign(document.createElement("canvas"), { width: cols * 190, height: 460 }), x = sheet.getContext("2d")!; let n = 0;
+// (&game=1: the pictures are the game's own camera after a score, as play-field.tsx asks for it, whole and uncut, with the score bar's place marked.)
+const GAME = N("game", 0) > 0, CW = GAME ? 422 : 190;
+const cols = N("n", GAME ? 8 : 14), sheet = Object.assign(document.createElement("canvas"), { width: cols * CW, height: 460 }), x = sheet.getContext("2d")!; let n = 0;
 const log: string[] = [], bone = new THREE.Vector3();
-const frame = (show = false) => { clock += g; st.events(s, s.events.splice(0)); const f = man ?? s.qb, r = st.rigs.get(f.id); aim({ fx: r?.spot[0] ?? f.x, fy: r?.spot[1] ?? f.y, back: 10, height: 6.4, ahead: 5 }, clock < 0.05); eye.render = show ? draw : () => undefined; st.frame(s, kit, { clock, shake: 0, toGo: 10, side: "o", plain: false, me: N("who", 1) ? man?.id : "nobody" }, g); };
+const frame = (show = false) => { clock += g; st.events(s, s.events.splice(0)); const f = man ?? s.qb, r = st.rigs.get(f.id); aim(GAME && s.result?.td ? { fx: s.ball.x, fy: s.ball.y, back: 10.5, height: 2.4, ahead: 0, lift: 20, speed: 4, lookUp: 2.4, orbit: Math.PI + Math.sin((clock * 1000) / 1400) * 0.9 } : { fx: r?.spot[0] ?? f.x, fy: r?.spot[1] ?? f.y, back: 10, height: 6.4, ahead: 5 }, clock < 0.05); eye.render = show ? draw : () => undefined; st.frame(s, kit, { clock, shake: 0, toGo: 10, side: "o", plain: false, me: N("who", 1) ? man?.id : "nobody" }, g); };
 for (let k = 0; k < 50; k++) frame();
 s.snap();
 for (let k = 0; k < 900 && over < N("after", 175); k++) {
@@ -45,7 +47,13 @@ for (let k = 0; k < 900 && over < N("after", 175); k++) {
   const r = man && st.rigs.get(man.id);
   if (r && r.doing === "clFence") { if (began < 0) began = over; for (const b of r.ath.bones) worst = Math.max(worst, Math.abs(b.getWorldPosition(bone).x) - 20.5); }
   if (r && s.result && over % 5 === 0) log.push(`${over} ${r.doing || "-"} at ${r.spot.map((v: number) => v.toFixed(1))} gap ${(SIDE > 0 ? 40.5 - r.spot[0] : r.spot[0] + 0.5).toFixed(1)} v ${Math.hypot(man.vx, man.vy).toFixed(1)} lit ${s.lit.o ? 1 : 0} wild ${r.wild ? 1 : 0} mood ${r.mood ?? "-"}`);
-  if (r && s.result && over % Math.round(170 / cols) === 1 && n < cols) {
+  if (GAME && r && s.result && over % Math.round(170 / cols) === 1 && n < cols) {
+    frame(true); clock -= g;
+    x.drawImage(st.renderer.domElement, 0, 0, W * 2, H * 2, n * CW, 0, CW, 195); x.fillStyle = "rgba(255,0,0,0.35)"; x.fillRect(n * CW + 150, 2, 122, 18); x.fillStyle = "#fff"; x.font = "12px sans-serif"; x.fillText(`${(over / 60).toFixed(2)} ${r.doing}`, n * CW + 4, 210);
+    // (Each one whole as well, the size of the phone: wild-<tag>-<n>.png.)
+    const one = Object.assign(document.createElement("canvas"), { width: W, height: H }); one.getContext("2d")!.drawImage(st.renderer.domElement, 0, 0, W, H);
+    await fetch(`/shot?name=lot/wild-${tag}-${n}`, { method: "POST", body: await new Promise<Blob>((ok) => one.toBlob((b) => ok(b!), "image/jpeg", 0.8)) }); n++;
+  } else if (r && s.result && over % Math.round(170 / cols) === 1 && n < cols) {
     eye.render = draw; aim({ fx: r.spot[0] + SIDE * 0.8, fy: r.spot[1], back: 8, height: 2.6, ahead: 0, lookUp: 1.5, speed: 99, orbit: N("orbit", 0.25) }, true); st.frame(s, kit, { clock, shake: 0, toGo: 10, side: "o", plain: false, me: man.id }, 0);
     x.drawImage(st.renderer.domElement, (W * 2 - 646) / 2, 0, 646, 780, n * 190, 0, 190, 229); x.fillStyle = "#fff"; x.font = "12px sans-serif"; x.fillText(`${(over / 60).toFixed(2)} ${r.doing}`, n * 190 + 4, 14);
     aim({ fx: r.spot[0] + SIDE * 0.5, fy: r.spot[1], back: 7, height: 3, ahead: 0, lookUp: 1.5, speed: 99, orbit: -SIDE * 0.9 }, true); st.frame(s, kit, { clock, shake: 0, toGo: 10, side: "o", plain: false, me: man.id }, 0); x.drawImage(st.renderer.domElement, (W * 2 - 646) / 2, 0, 646, 780, n * 190, 231, 190, 229); n++;

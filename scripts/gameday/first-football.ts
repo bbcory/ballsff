@@ -188,7 +188,7 @@ async function days(g: Page) {
       if (fresh && /drill|practice|rep/i.test(await words(g))) await g.shot(`page-${++n}`);
       if (!named && part === 1 && (await g.eval("!!document.querySelector('.cr-input')"))) await type(g, "First", "Danny"), await type(g, "Last", "Okafor"), await sleep(500), (named = true);
       // A drill is played badly but played; anything else is the main button.
-      (await g.eval("(()=>{if(document.querySelector('[aria-label=Hand],.cr-mk,.cr-mk-foot'))return false;const l=[...document.querySelectorAll('.rx-page button')].filter(b=>b.getClientRects().length&&/^(Left|Right|In|Out|Post|Run|Pass|Now|Go|Tap|Catch|Hit)$/i.test(b.innerText.trim()));if(!l.length)return false;l[Math.floor(Math.random()*l.length)].click();return true})()")) || (await main(g)) || (await g.tap("Skip it for an average day")) || (await g.css(".rx-page .rx-choice"));
+      (await g.eval("(()=>{if(document.querySelector('[aria-label=Hand],.cr-mk,.cr-mk-foot'))return false;const l=[...document.querySelectorAll('.rx-page button')].filter(b=>b.getClientRects().length&&/^(Left|Right|In|Out|Post|Run|Pass|Now|Go|Tap|Catch|Hit)$/i.test(b.innerText.trim()));if(!l.length)return false;l[Math.floor(Math.random()*l.length)].click();return true})()")) || (await main(g)) || (await g.tap("Got it", true)) || (await g.tap("Skip it for an average day")) || (await g.css(".rx-page .rx-choice"));
     } else {
       if (!thumbs) await g.eval(THUMBS.replace("A.THUMB", "A.autoStep")), (thumbs = true), await g.shot(`card-${part}`);
       await g.eval("window.__fast=1");

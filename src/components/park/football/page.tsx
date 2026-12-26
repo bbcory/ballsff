@@ -25,11 +25,19 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
   useParkClothes();
   // (While he chooses, the game's own code is fetched ahead.)
   useEffect(() => void game().catch(() => undefined), []);
+  // (And the Lot and the men's paint are made ahead on the stage the game will take: park/warm.ts. Stopped at his tap.)
+  const ahead = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    let gone = false;
+    void import("@/components/park/warm").then((m) => !gone && (ahead.current = m.lotAhead()));
+    return () => ((gone = true), ahead.current());
+  }, []);
   /** Who he is, read as something opens: one tap, one opening. */
   const opens = useRef(false);
   const as = (then: (me: LotYou) => void) => {
     if (opens.current) return;
     opens.current = true;
+    ahead.current();
     void sure()
       .then(lotYou)
       .then(then)

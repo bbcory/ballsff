@@ -897,6 +897,11 @@ export class Court3D {
     return n;
   }
 
+  /** The ball is at the floor in the picture, or as good as (for the sound: a dribble is heard where it is seen). */
+  get ballLow(): boolean {
+    return this.ball.position.y < 1.2;
+  }
+
   /** Which of a man's feet are on the floor in the picture: 1 the right, 2 the left (for the sound). */
   feetOf(i: number): number {
     return this.rigs[i]?.feet ?? -1;

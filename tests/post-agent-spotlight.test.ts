@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { addDays, checkPost } from "../src/lib/post-agent";
 import { spareSpot } from "../src/lib/post-agent-spare";
-import { SPOT_ORDER, SPOTS, build, onScreen, spotFor } from "../src/lib/post-agent-videos/app-spotlight";
+import { SPOT_BENCH, SPOT_ORDER, SPOTS, build, onScreen, spotFor } from "../src/lib/post-agent-videos/app-spotlight";
 import { writeWithoutAi } from "../src/lib/post-agent-writer";
 import { input } from "./post-agent-videos/fixture";
 
@@ -10,17 +10,19 @@ const days = Array.from({ length: 200 }, (_, i) => addDays("2026-12-27", i));
 
 describe("app spotlight", () => {
   const recorder = readFileSync("scripts/post-render/capture.mjs", "utf8");
-  it("shows every feature, each one the render job can record", () => {
-    expect(new Set(SPOT_ORDER)).toEqual(new Set(Object.keys(SPOTS)));
-    expect(SPOT_ORDER).toHaveLength(Object.keys(SPOTS).length);
+  it("has a recording for every feature, and each is either in the rotation or on the bench", () => {
+    expect(new Set([...SPOT_ORDER, ...SPOT_BENCH])).toEqual(new Set(Object.keys(SPOTS)));
+    for (const f of SPOT_BENCH) expect(SPOT_ORDER).not.toContain(f);
     for (const f of Object.keys(SPOTS)) expect(recorder, f).toMatch(new RegExp(`async ${f}\\(page|\\b${f}: \\(page`));
   });
-  it("shows nothing twice until everything has been shown, then in another sport", () => {
-    const season = days.slice(0, 34).map((d) => spotFor(d));
-    for (let i = 0; i < 17; i++) {
-      expect(new Set(season.slice(i, i + 17).map((x) => x.feature)).size).toBe(17);
-      if (SPOTS[season[i]!.feature].sports.length > 1) expect(season[i + 17]!.sport, season[i]!.feature).not.toBe(season[i]!.sport);
-    }
+  it("comes back no sooner than a week, and in another sport", () => {
+    const season = days.slice(0, 35).map((d) => spotFor(d));
+    season.forEach((x, i) => {
+      const next = season.findIndex((y, k) => k > i && y.feature === x.feature);
+      if (next < 0) return;
+      expect(next - i, x.feature).toBeGreaterThanOrEqual(7);
+      if (SPOTS[x.feature].sports.length > 1) expect(season[next]!.sport, x.feature).not.toBe(x.sport);
+    });
     for (let i = 1; i < days.length; i++) expect(spotFor(days[i]!).feature, days[i]).not.toBe(spotFor(days[i - 1]!).feature);
   });
   it("never shows a feature that isn't public yet", () => {

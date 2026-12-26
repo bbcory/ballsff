@@ -466,7 +466,51 @@ function Minutes({ ask }: { ask: GameAsk }) {
 }
 
 function Pregame({ ask, canPlay, onPlay }: { ask: GameAsk; canPlay: boolean; onPlay: (m: "full" | "moments" | "sim") => void }) {
+  const arcade = useArcade();
   const [a, b] = ask.home ? [ask.them, ask.us] : [ask.us, ask.them];
+  const about = (
+    <>
+      {ask.role.mins !== undefined ? <Minutes ask={ask} /> : <p className="mt-1.5 text-center text-[14px] text-muted-foreground">{ask.role.starter ? "You're starting." : ask.role.share > 0.3 ? "You're coming off the bench." : "Be ready. You may not get much."}</p>}
+      {(ask.goals?.length ?? 0) > 0 && <h2 className="rx-h !mb-2 mt-5">{ask.goals!.length === 1 ? "Tonight's goal" : "Tonight's goals"}</h2>}
+      {(ask.goals?.length ?? 0) > 0 && (
+        <ul className="rx-panel rx-rows">
+          {ask.goals!.map((g) => (
+            <li key={g.k} className="flex min-h-12 items-center px-4 text-[15px]">
+              {g.t}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+  const ways = (
+    <>
+      <h2 className="rx-h !mb-2 mt-5">How do you want to play it?</h2>
+      <div className="grid gap-3" data-ways={arcade ? "1" : undefined}>
+        <button type="button" disabled={!canPlay} onClick={() => onPlay("full")} className="rx-choice disabled:opacity-45">
+          <span className="min-w-0 flex-1">
+            <b>Play the game</b>
+            <span>{canPlay ? ask.role.mins !== undefined ? `Every minute coach gives you${arcade ? "" : ", start to finish"}. About ${playTime(ask.role.mins)} minutes of your time.` : "Every play you're out there for. About ten minutes." : "Not ready yet"}</span>
+          </span>
+          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+        </button>
+        <button type="button" disabled={!canPlay} onClick={() => onPlay("moments")} className="rx-choice disabled:opacity-45">
+          <span className="min-w-0 flex-1">
+            <b>Just the moments</b>
+            <span>{canPlay ? ask.role.mins !== undefined ? arcade ? "Four to six short spells that decide it. About three minutes." : "You play four to six short spells that decide it. The rest of your minutes are played for you. About three minutes." : "The four to six that decide it. About three minutes." : "Not ready yet"}</span>
+          </span>
+          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+        </button>
+        <button type="button" onClick={() => onPlay("sim")} className="rx-choice">
+          <span className="min-w-0 flex-1">
+            <b>Sim it</b>
+            <span>Your ratings decide. You learn a little less than playing.</span>
+          </span>
+          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+        </button>
+      </div>
+    </>
+  );
   return (
     <>
       <div className="cr-versus" style={{ "--cr-a": a.c, "--cr-b": b.c } as React.CSSProperties}>
@@ -481,41 +525,9 @@ function Pregame({ ask, canPlay, onPlay }: { ask: GameAsk; canPlay: boolean; onP
         </span>
       </div>
       {ask.stakes && <p className="mt-4 text-center text-[17px] font-semibold leading-snug">{ask.stakes}</p>}
-      {ask.role.mins !== undefined ? <Minutes ask={ask} /> : <p className="mt-1.5 text-center text-[14px] text-muted-foreground">{ask.role.starter ? "You're starting." : ask.role.share > 0.3 ? "You're coming off the bench." : "Be ready. You may not get much."}</p>}
-      {(ask.goals?.length ?? 0) > 0 && <h2 className="rx-h !mb-2 mt-5">{ask.goals!.length === 1 ? "Tonight's goal" : "Tonight's goals"}</h2>}
-      {(ask.goals?.length ?? 0) > 0 && (
-        <ul className="rx-panel rx-rows">
-          {ask.goals!.map((g) => (
-            <li key={g.k} className="flex min-h-12 items-center px-4 text-[15px]">
-              {g.t}
-            </li>
-          ))}
-        </ul>
-      )}
-      <h2 className="rx-h !mb-2 mt-5">How do you want to play it?</h2>
-      <div className="grid gap-3">
-        <button type="button" disabled={!canPlay} onClick={() => onPlay("full")} className="rx-choice disabled:opacity-45">
-          <span className="min-w-0 flex-1">
-            <b>Play the game</b>
-            <span>{canPlay ? ask.role.mins !== undefined ? `Every minute coach gives you, start to finish. About ${playTime(ask.role.mins)} minutes of your time.` : "Every play you're out there for. About ten minutes." : "Not ready yet"}</span>
-          </span>
-          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
-        </button>
-        <button type="button" disabled={!canPlay} onClick={() => onPlay("moments")} className="rx-choice disabled:opacity-45">
-          <span className="min-w-0 flex-1">
-            <b>Just the moments</b>
-            <span>{canPlay ? ask.role.mins !== undefined ? "You play four to six short spells that decide it. The rest of your minutes are played for you. About three minutes." : "The four to six that decide it. About three minutes." : "Not ready yet"}</span>
-          </span>
-          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
-        </button>
-        <button type="button" onClick={() => onPlay("sim")} className="rx-choice">
-          <span className="min-w-0 flex-1">
-            <b>Sim it</b>
-            <span>Your ratings decide. You learn a little less than playing.</span>
-          </span>
-          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
-        </button>
-      </div>
+      {/* (Arcade: what there is to press comes first, what there is to read after it.) */}
+      {arcade ? ways : about}
+      {arcade ? about : ways}
     </>
   );
 }
