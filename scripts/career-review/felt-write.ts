@@ -7,7 +7,7 @@ for (const f of readdirSync(dir).filter((x) => x.endsWith(".jsonl"))) for (const
   // The thing it moves the most in the right direction. (Better dunkers try harder dunks, so a lower share going in isn't "worse": how many he throws down says it.)
   const every = (r.all ?? []).map((x) => /^(.*) (-?[\d.]+)\/(-?[\d.]+)\/(-?[\d.]+) \(z ([\d.]+)\)$/.exec(x)).filter((x) => !!x).map((x) => ({ m: x[1]!, v: [+x[2]!, +x[3]!, +x[4]!] as [number, number, number], z: +x[5]! })).filter((x) => x.m !== "Points");
   // Where one of them is what the rating is plainly for, that one: close shot and post control both decide the ones with a man on him, which is nearly all of them.
-  const PLAIN: Record<string, string> = { cls: "Covered shots near the basket", pst: "Covered shots near the basket", dnk: "Shots at the rim that are dunks", vrt: "Shots at the rim that are dunks" };
+  const PLAIN: Record<string, string> = { cls: "Covered shots near the basket", pst: "Covered shots near the basket", dnk: "Shots at the rim that are dunks", vrt: "Shots at the rim that are dunks", acc: "Times he leaves his man behind", sta: "Running speed when he is tired", vsn: "A teammate's shot off his pass" };
   const good = every.filter((x) => x.m === PLAIN[r.k] && x.z > 2.2 && x.v[2] > x.v[0])[0] ?? every.filter((x) => (LESS.test(x.m) ? x.v[2] < x.v[0] : x.v[2] > x.v[0])).sort((x, y) => y.z - x.z)[0];
   if (good) [r.best, r.sure] = [good, good.z > 2.2];
   const b = r.best, less = !!b && LESS.test(b.m), right = !!b && (less ? b.v[2] < b.v[0] : b.v[2] > b.v[0]), ok = r.sure && right;

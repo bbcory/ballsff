@@ -29,7 +29,7 @@ const look: any = { skin: "#7a4f35", hair: { style: "twists", color: "#17120f" }
 const man = (r: Ratings): CareerPlayer => ({ id: "me-1", first: "A", last: "B", num: "1", town: "", origin: "", sport: nba ? "nba" : "nfl", open: true, pos: pos as any, age: 26, body: mid, ceil: { ...r, ...(nba ? { [FEEL]: 86 } : {}) }, now: { ...r, ...(nba ? { [FEEL]: 86 } : {}) }, part: {}, points: 0, breaks: 0, look, gear: {}, badges: {}, loadouts: [[], []], loadout: 0, anims: {}, persona: { me: 0, loud: 0, brand: 0 }, wear: 0 });
 const AROUND: Ratings = t.start(spendFor(t, scratch(t, mid), rolesOf(t)[0]!), 23);
 /** What the thumb is after with the ball: to the rim, a short stop, a man on his back. Everything else as the scripted thumb does it. */
-const AIM: Record<string, "rim" | "short" | "post" | "hands"> = { stl: "hands", blk: "hands", lay: "rim", dnk: "rim", str: "rim", vrt: "rim", swb: "rim", acc: "rim", cls: "short", pst: "post" };
+const AIM: Record<string, "rim" | "short" | "post" | "hands"> = { stl: "hands", blk: "hands", lay: "rim", dnk: "rim", str: "rim", vrt: "rim", swb: "rim", cls: "short", pst: "post" };
 class Purpose {
   private th: Thumb;
   private last = 0;
@@ -65,7 +65,7 @@ const squad = (tag: string, lvl: number): any[] => Array.from({ length: 10 }, (_
 function hoops(p: CareerPlayer, seed: number, T: Tally, k: string) {
   const at = NBA.indexOf(pos), us = squad("u", 76).map((x, k) => (k === at ? toGame(p) : x)), side = (roster: any[], ab: string) => ({ name: ab, ab, c: "#112233", c2: "#ffffff", ovr: 78, roster });
   const g = new CareerGame({ sport: "nba", mode: "full", level: "pro", seed, player: p, us: side(us, "US"), them: side(squad("t", 76), "TH"), home: true, role: { starter: true, share: 0.75 }, trust: 60, chem: 60 } as any, { arcade: true, shifts: true, flow: true, plays: true, stunts: true } as any), rng = makeRng(seed + 5);
-  const c: Record<string, number> = { "Times he gets past his man": 0, "Dunks": 0, "Times he loses the ball": 0, "Steals": 0, "Blocks": 0, "Offensive rebounds": 0, "Defensive rebounds": 0, "Times his man gets past him": 0, "Assists": 0, "Points": 0 };
+  const c: Record<string, number> = { "Times he gets past his man": 0, "Times he leaves his man behind": 0, "Dunks": 0, "Times he loses the ball": 0, "Steals": 0, "Blocks": 0, "Offensive rebounds": 0, "Defensive rebounds": 0, "Times his man gets past him": 0, "Assists": 0, "Points": 0 };
   while (g.carry()) {
     const h: any = g.hoop!, th = new Purpose(h, rng, AIM[k]); let seen = 0, passed = -999, to = -1;
     for (let i = 0; i < 60 * 60 * 8; i++) {
@@ -73,6 +73,7 @@ function hoops(p: CareerPlayer, seed: number, T: Tally, k: string) {
       const done = g.tick(), me = h.me();
       if (me && h.phase === "live") {
         const v = Math.hypot(me.vx, me.vy), has = h.ball.state === "held" && h.ball.holder === me.i;
+        if (v > 8 && (h.energy?.[me.team]?.[me.ri] ?? 1) < 0.62) T.add("Running speed when he is tired", v * 0.6818);
         if (v > 8) T.add(has ? "Speed with the ball" : "Running speed", v * 0.6818);
       }
       for (; seen < h.events.length; seen++) {
@@ -92,6 +93,8 @@ function hoops(p: CareerPlayer, seed: number, T: Tally, k: string) {
         if (e.k === "pass" && mine) { passed = e.n; to = e.to; T.add("Passes picked off", 0); }
         if (e.k === "steal" && mine) { if (e.how === "pass") T.add("Passes picked off", 100, 0); c["Times he loses the ball"]!++; }
         if (e.k === "steal" && e.by === me.i) c["Steals"]!++;
+        // (First step, stamina and vision are counted where Basketball gameplay says they show, Dec 26.)
+        if ((e.k === "down" && e.by === me.i) || (e.k === "move" && mine && e.beat >= 12)) c["Times he leaves his man behind"]!++;
         if (e.k === "move" && mine) { if (e.beat > 8) c["Times he gets past his man"]!++; T.add("Dribble moves that beat his man", e.beat > 8 ? 100 : 0); }
         if (e.k === "move" && theirs && who.man !== undefined && me.man === who.i) T.add("Dribble moves that beat him", e.beat > 8 ? 100 : 0);
         if (e.k === "make" && mine && e.kind === "dunk") c["Dunks"]!++;
@@ -107,7 +110,7 @@ function hoops(p: CareerPlayer, seed: number, T: Tally, k: string) {
 const HOOP: Record<string, string[]> = {
   cls: ["Lay-ups from a stop that go in", "Short shots that go in", "Open shots near the basket", "Covered shots near the basket"], lay: ["Lay-ups that go in"], dnk: ["Shots at the rim that are dunks", "Dunks", "Dunks that go in"], pst: ["Covered shots near the basket", "Open shots near the basket", "Post shots that go in", "Lay-ups from a stop that go in", "Short shots that go in"], mid: ["Mid-range shots that go in"], tp: ["Threes that go in"], ft: ["Free throws that go in"],
   hnd: ["Dribble moves that beat his man", "Times he gets past his man", "Times he loses the ball"], swb: ["Speed with the ball", "Times he gets past his man"], pac: ["Passes picked off", "A teammate's shot off his pass", "Assists"], vsn: ["A teammate's shot off his pass", "Assists", "Passes picked off"],
-  idf: ["Shots at the rim against him"], pdf: ["Jump shots against him", "Dribble moves that beat him"], stl: ["Steals"], blk: ["Blocks"], orb: ["Offensive rebounds"], drb: ["Defensive rebounds"], spd: ["Running speed", "Speed with the ball"], acc: ["Running speed", "Times he gets past his man"], vrt: ["Shots at the rim that are dunks", "Dunks", "Blocks", "Offensive rebounds"], str: ["Lay-ups that go in", "Offensive rebounds", "Points"], sta: ["Running speed", "Threes that go in", "Mid-range shots that go in", "Points"],
+  idf: ["Shots at the rim against him"], pdf: ["Jump shots against him", "Dribble moves that beat him"], stl: ["Steals"], blk: ["Blocks"], orb: ["Offensive rebounds"], drb: ["Defensive rebounds"], spd: ["Running speed", "Speed with the ball"], acc: ["Times he leaves his man behind", "Times he gets past his man"], vrt: ["Shots at the rim that are dunks", "Dunks", "Blocks", "Offensive rebounds"], str: ["Lay-ups that go in", "Offensive rebounds", "Points"], sta: ["Running speed when he is tired", "Running speed", "Threes that go in", "Mid-range shots that go in", "Points"],
 };
 const save = nba ? null : newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")), 6, 0, 3), team = (x: number) => ({ name: "", ab: save!.teams[x]!.ab, c: "", c2: "", ovr: 80, roster: rosterOf(save!, x) });
 function football(p: CareerPlayer, seed: number, T: Tally, _k: string) {
