@@ -932,7 +932,7 @@ export class Rig {
     const down = e.pose === "down" && !beaten && !this.risen;
     // (Arcade: with his arms out wide he goes round no faster than a man can, quicker when he is running.)
     const round = turn(this.face, head) * Math.min(1, dt * 12);
-    const most = arcadeFootball() && !hasBall ? (e.pose === "cover" ? 5.5 : 6.5 + speed * 1.2) * dt : 9;
+    const most = arcadeFootball() && !hasBall ? (e.pose === "cover" ? 5.5 : this.airy && /^(au|ld)/.test(this.doing) ? 5 : 6.5 + speed * 1.2) * dt : 9;
     this.face += clamp(round, -most, most);
     this.root.position.set(nx + this.nx + this.lx - HALF, 0, -(ny + this.ny + this.ly));
     this.root.rotation.y = -this.face;
@@ -1934,6 +1934,17 @@ export class Rig {
   joints(): { shoulders: [[number, number, number], [number, number, number]]; chest: [number, number, number] } {
     const at = (b: number): [number, number, number] => (this.ath ? this.ath.bones[b]!.getWorldPosition(_b1) : _b1.copy(this.root.position).setY(0.8 * this.tall)).toArray() as [number, number, number];
     return { shoulders: [at(BI.armp), at(BI.armn)], chest: at(BI.chest) };
+  }
+  /** The middle of a ball in his hands as they are drawn: between his palms, or on the one that has it. */
+  inPalms(one: 0 | 1 | null, aim: readonly [number, number, number]): [number, number, number] {
+    const ath = this.ath;
+    if (!ath) return [aim[0], aim[1], aim[2]];
+    const R = BALL_R, on = ([0, 1] as const).map((s) => (ath.palm(s, _b1, _b2), _b1.clone().addScaledVector(_b2, R * 0.85)));
+    if (one !== null) return on[one]!.toArray();
+    _b3.set(aim[0], aim[1], aim[2]);
+    // (Hands that are still apart: it is on the nearer one, and comes between them as they close.)
+    const apart = clamp((on[0]!.distanceTo(on[1]!) - 0.6 * R) / (1.6 * R), 0, 1), left = clamp(0.5 + (on[1]!.distanceTo(_b3) - on[0]!.distanceTo(_b3)) / (2 * R), 0, 1);
+    return on[1]!.clone().lerp(on[0]!, 0.5 + (left - 0.5) * apart).toArray();
   }
   private arms = [new Arm(), new Arm()] as const;
   private faced = 0;
@@ -4821,6 +4832,7 @@ export class Stage {
       // Caught in his hands first, then brought in.
       this.ball.position.copy(holder.hands).lerp(holder.hand, holder.gather);
       // (Free football: out of the air and in to his chest, as his hands bring it.)
+      if (sim.free) this.airMen.get(b.held!)?.settle(holder);
       const his = sim.free && this.airMen.get(b.held!)?.ball();
       if (his) this.ball.position.set(...his);
       if (this.real) this.ball.quaternion.slerp(holder.ballTurn, 1 - Math.exp(-dt * 22));
@@ -4845,6 +4857,7 @@ export class Stage {
       this.loose = this.hop = null;
       this.fum = this.meet = null;
       // (The last bit of its way into the hands that will have it: air-men.ts.)
+      for (const [id, a] of this.airMen) if (this.rigs.has(id)) a.settle(this.rigs.get(id)!);
       const seen = this.airBall.step(sim.free, this.airMen.values(), dt)!;
       this.ball.position.set(seen[0], Math.max(0.17 * PS, seen[1]), seen[2]);
       this.ball.rotation.order = "YXZ";
