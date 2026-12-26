@@ -62,9 +62,9 @@ function needs(v: Venue): SoundId[] {
     v === "stadium"
       ? FOOT
       : v === "lot"
-        ? ([...FOOT, "fallStone", "shoe", "stoneSoft"] as const)
+        ? ([...FOOT, "fallStone", "shoe", "stoneSoft", "chainFence"] as const)
         : v === "cage" || v === "shore"
-          ? [...STONE, ...HOOPS]
+          ? [...STONE, ...(v === "cage" ? (["chainNet", "chainFence"] as const) : []), ...HOOPS]
           : [...WOOD, ...HOOPS];
   return [...play, ...people];
 }
@@ -74,7 +74,7 @@ let engine: Engine = () => null;
 let mix: Mix | null = null;
 let venue: Venue = "arena";
 /** sound.ts hands over its audio engine (one for the whole app). */
-export const useEngine = (e: Engine) => void (engine = e);
+export const giveEngine = (e: Engine) => void (engine = e);
 function desk(): Mix | null {
   const c = engine();
   if (!c) return null;

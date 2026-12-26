@@ -26,6 +26,7 @@ import {
   INFO_TEMPLATES, normalizeSettings, ordinal, planDay, playBracket, postCast, QUEUE_AHEAD_MS, REWRITE_MS, round1, seeded, spoils, summaryLine, teamAccent, teamColor, tradeStamp, VOICE, WRITE_AHEAD_MS, writeFrom,
   type PostAgentSettings, type PostPlatform, type PostTemplate, allowedNumbers, numbersIn,
 } from "./post-agent";
+import { gapTo, isFun, LOOK_BACK_DAYS, tryOrder, type Use } from "./post-agent-rotation";
 import type { VideoExtra } from "./post-agent-videos/shared";
 import { finishedWeek, fullRecapWeek, gameState, recapWeek, seasonCohort, settledAt, upcomingAt, type Timing } from "./post-agent-timing";
 
@@ -68,6 +69,15 @@ export async function saveSettings(next: PostAgentSettings) {
 
 /* --------------------------------------------------------------- planning */
 
+/** TikToks of the last three weeks, today and tomorrow: made (or on their way out), or only planned. Dropped ones don't count. */
+async function videoUses(today: string): Promise<Array<Use & { made: boolean }>> {
+  const conn = await db();
+  const { data, error } = await conn.from("post_queue").select("day, slot, template, status").eq("platform", "tiktok")
+    .in("status", ["planned", "ready", "rendering", "rendered", "queued", "posted"]).gte("day", addDays(today, -LOOK_BACK_DAYS)).limit(500);
+  if (error) throw new Error(`post history: ${error.message}`);
+  return ((data ?? []) as Array<Use & { status: string }>).map((r) => ({ day: r.day, slot: r.slot, template: r.template, made: r.status !== "planned" }));
+}
+
 /** Lay out today and tomorrow. Existing rows are never touched. */
 export async function ensurePlan(now = Date.now()) {
   const conn = await db();
@@ -76,8 +86,13 @@ export async function ensurePlan(now = Date.now()) {
   const { data: games } = await conn.from("nfl_games").select("kickoff")
     .gte("kickoff", new Date(now - 36 * 3_600_000).toISOString()).lte("kickoff", new Date(now + 72 * 3_600_000).toISOString());
   const kickoffs = ((games ?? []) as Array<{ kickoff: string | null }>).map((g) => g.kickoff).filter((k): k is string => Boolean(k));
-  const rows = [today, addDays(today, 1)].flatMap((day) =>
-    planDay(day, kickoffs).map((p) => ({ day, slot: p.slot, platform: p.platform, format: p.format, template: p.template, kind: p.kind, post_at: easternToUtc(day, p.time) })),
+  // Today first, then tomorrow around it: each day sees what went out before it and what is already laid out.
+  const uses = await videoUses(today);
+  const rows = [today, addDays(today, 1)].flatMap((day) => {
+    const plan = planDay(day, kickoffs, uses);
+    for (const p of plan) if (p.platform === "tiktok" && !uses.some((u) => u.day === day && u.slot === p.slot)) uses.push({ day, slot: p.slot, template: p.template, made: false });
+    return plan.map((p) => ({ day, slot: p.slot, platform: p.platform, format: p.format, template: p.template, kind: p.kind, post_at: easternToUtc(day, p.time) }));
+  }
   // A slot added after its time has passed (a new slot planned mid-day) would only be dropped as late.
   ).filter((r) => Date.parse(r.post_at) > now);
   const { error } = await conn.from("post_queue").upsert(rows, { onConflict: "day,platform,slot", ignoreDuplicates: true });
@@ -307,8 +322,9 @@ caption: the X post, max 270 characters, says what he did with the real numbers,
 const POS_ROTATION = ["WR", "RB", "QB", "TE"] as const;
 
 function buildFleece(row: QueueRow, snap: Snapshot, forecasts: Forecast[], recent: Set<string>, timing: Timing, picks: typeof import("./content-picks"), episode: number): Built | BuildFail {
-  const seed = daySeed(row.day, 41);
-  for (const kind of ["trade_trap", "trade_fair", "trade_idea"] as const) {
+  // A few starting points, not one: the picker returns a single trade per seed, and a two-for-one is no use here.
+  for (const n of [0, 1, 2, 3, 4, 5]) for (const kind of ["trade_trap", "trade_fair", "trade_idea"] as const) {
+    const seed = daySeed(row.day, 41) + n * 7;
     const t = picks.pickTrade(kind, snap.pool.players.filter((p) => !recent.has(p.id) && isRelevantNow(p, snap)), snap.intel, { now: timing.postAt, recent, week: snap.pool.week }, seed, forecasts);
     if (!t || t.a.length !== 1 || t.b.length !== 1) continue;
     const byId = new Map(snap.pool.players.map((p) => [p.id, p]));
@@ -336,7 +352,17 @@ caption: the TikTok caption, max 300 characters, asks viewers if they'd take it,
 }
 
 function buildBlindRank(row: QueueRow, snap: Snapshot, recent: Set<string>, episode: number, through: number): Built | BuildFail {
-  const pos = POS_ROTATION[daySeed(row.day) % POS_ROTATION.length]!;
+  // The position moves on with each episode; if everyone good at it was just in a post, the next position goes.
+  let why = "";
+  for (let i = 0; i < POS_ROTATION.length; i++) {
+    const b = blindRankAt(POS_ROTATION[(episode + i) % POS_ROTATION.length]!, row, snap, recent, episode, through);
+    if (!("fail" in b)) return b;
+    why ||= b.fail;
+  }
+  return { fail: why };
+}
+
+function blindRankAt(pos: string, row: QueueRow, snap: Snapshot, recent: Set<string>, episode: number, through: number): Built | BuildFail {
   const pool = snap.pool.players.filter((p) => p.pos === pos && p.games >= 5 && p.ppg > 0).sort((a, b) => b.ppg - a.ppg).slice(0, pos === "QB" || pos === "TE" ? 18 : 36);
   if (pool.length < 10) return { fail: `Not enough ${pos}s with 5+ games for Blind Rank.` };
   const rand = seeded(daySeed(row.day, 77));
@@ -368,13 +394,14 @@ caption: the TikTok caption, max 300 characters, dares viewers to rank them blin
 }
 
 function buildBracket(row: QueueRow, snap: Snapshot, episode: number, through: number): Built | BuildFail {
-  const pos = (["RB", "WR"] as const)[daySeed(row.day) % 2]!;
+  // A new position and new weeks every episode, so no two brackets are the same.
+  const pos = (["RB", "WR", "QB", "TE"] as const)[episode % 4]!;
   const players = snap.pool.players.filter((p) => p.pos === pos && p.games >= 6 && healthy(p)).sort((a, b) => b.ppg - a.ppg).slice(0, 8);
   if (players.length < 8) return { fail: `Not enough ${pos}s with 6+ games for the bracket.` };
   const last = through;
   const playedWeeks = Array.from({ length: Math.max(0, last) }, (_, i) => i + 1);
   if (playedWeeks.length < 4) return { fail: "Too few weeks played for a random-week bracket." };
-  const { log, champ } = playBracket(players.map((p) => weekPoints(snap.intel, p.id)), playedWeeks, seeded(daySeed(row.day, 9)));
+  const { log, champ } = playBracket(players.map((p) => weekPoints(snap.intel, p.id)), playedWeeks, seeded(daySeed(row.day, 9 + episode * 101)));
   const facts = {
     ids: players.map((p) => p.id), position: pos, seeds: players.map((p, i) => ({ seed: i + 1, ...playerFacts(p, snap.intel) })),
     games: log.map(([a, b, week, pa, pb, w]) => ({ week, a: players[a]!.name, aPoints: pa, b: players[b]!.name, bPoints: pb, winner: players[w]!.name })),
@@ -584,9 +611,7 @@ async function buildVideo(row: QueueRow, template: PostTemplate, snap: Snapshot,
   return { template, data: r.data, facts: r.facts, ask: r.ask, ...(r.forbid ? { forbid: r.forbid } : {}) };
 }
 
-/** If today's TikTok can't be built (offseason, thin week, missing data), one of these goes out instead. */
-const VIDEO_BACKUPS: PostTemplate[] = ["fleece-or-fair", "blind-rank", "random-week-bracket", "perfect-season"];
-/** An informative slot that can't be made tries these, in order (Game Day only on its own slot: it needs the timing). */
+/** An informative slot that can't be made tries these, the one that has waited longest first (Game Day only on its own slot: it needs the timing). */
 const INFO_BACKUPS: PostTemplate[] = ["intel-report", "start-sit", "waiver-wire"];
 
 
@@ -685,6 +710,7 @@ export async function writeDue(now = Date.now(), max = 4) {
   const full = await snapshot();
   if (!full) return { written: 0, dropped: 0, error: "no Lab snapshot" };
   const recent = await recentIds(now);
+  const uses = await videoUses(easternDay(now));
   const picks = await import("./content-picks");
   const { buildForecasts } = await import("./prediction-engine");
   const { packageValue } = await import("./trade-engine");
@@ -733,16 +759,20 @@ export async function writeDue(now = Date.now(), max = 4) {
           : videoBuilder(template) ? await buildVideo(row, template, v, recent, await extraFor(), await episode(template), timing, through)
           : { fail: `Unknown template ${template}` };
       };
-      built = moment ?? await one(row.template);
-      // A TikTok that can't be made today is swapped for one that can; the first reason is kept for the admin page.
-      if ("fail" in built && row.platform === "tiktok") {
-        const why = built.fail;
-        // An informative slot stays informative (another of the four, or nothing); a fun one gets a fun backup.
-        const info = (INFO_TEMPLATES as readonly string[]).includes(row.template);
-        for (const alt of (info ? INFO_BACKUPS : VIDEO_BACKUPS).filter((t) => t !== row.template)) {
-          const b = await one(alt).catch((e) => ({ fail: String(e) }));
-          if (!("fail" in b)) { built = { ...b, swap: `Swapped from ${row.template}: ${why}` }; break; }
-        }
+      // Fun slots go through the rotation (post-agent-rotation.ts): the planned one unless it just went out, then
+      // whichever has waited longest. An informative slot stays informative (another of the four, or nothing).
+      const others = uses.filter((u) => !(u.day === row.day && u.slot === row.slot));
+      const order: PostTemplate[] = row.platform !== "tiktok" ? [row.template]
+        : isFun(row.template) ? tryOrder(row.template, row.day, row.slot, others.filter((u) => u.made), others.filter((u) => !u.made))
+        : (INFO_TEMPLATES as readonly string[]).includes(row.template) ? [row.template, ...INFO_BACKUPS.filter((t) => t !== row.template).sort((a, b) => Math.min(99, gapTo(b, row.day, others)) - Math.min(99, gapTo(a, row.day, others)))]
+        : [row.template];
+      // The first reason is kept for the admin page.
+      let why = order[0] === row.template ? "" : "It went out too recently.";
+      built = moment ?? { fail: why || "Nothing could be made for this slot." };
+      if (!moment) for (const t of order) {
+        const b = await one(t).catch((e): BuildFail => ({ fail: `Couldn't build it: ${e instanceof Error ? e.message : String(e)}` }));
+        if (!("fail" in b)) { built = t === row.template ? b : { ...b, swap: `Swapped from ${row.template}: ${why}` }; break; }
+        built = { fail: (why ||= b.fail) };
       }
     } catch (e) {
       built = { fail: `Couldn't build it: ${e instanceof Error ? e.message : String(e)}` };
@@ -753,7 +783,9 @@ export async function writeDue(now = Date.now(), max = 4) {
       continue;
     }
     for (const id of (built.facts["ids"] as string[]) ?? []) recent.add(id);
+    const use = uses.find((u) => row.platform === "tiktok" && u.day === row.day && u.slot === row.slot);
     const w = await writePost(built, row.platform, daySeed(row.day, row.slot), ai);
+    if (use) Object.assign(use, w.ok ? { template: built.template, made: true } : { template: "" });
     if (!w.ok) {
       await conn.from("post_queue").update({ status: "dropped", facts: built.facts, data: built.data, error: w.error, updated_at: nowIso() }).eq("id", row.id).eq("status", "planned");
       dropped++;

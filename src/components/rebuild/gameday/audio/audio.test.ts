@@ -180,6 +180,30 @@ describe("basketball", () => {
     expect(one(5, "arena", 0, { mv: 5, mk: 1 }).id).toBe("woodCross");
     expect(one(18, "arena", 0).vol).toBeGreaterThan(one(18, "arena", 3).vol * 1.4);
   });
+  it("another man's dribble is heard only at his own man's feet, a pass only into his own hands", () => {
+    const from5 = (y: number) => {
+      const s = sim({ ball: { state: "held", holder: 5, x: 25, y } });
+      s.ents[5]!.y = y;
+      const ear = new HoopEar("arena", dice(2));
+      ear.bounce(s, 0);
+      ear.events(s, [{ k: "catch", n: 100, e: 5 } as Ev]);
+      return ids(ear.take()).length;
+    };
+    expect(from5(24)).toBe(1);
+    expect(from5(40)).toBe(0);
+    const ear = new HoopEar("arena", dice(2));
+    ear.bounce(sim(), 0);
+    ear.events(sim(), [{ k: "catch", n: 100, e: 0 } as Ev]);
+    expect(ids(ear.take())).toContain("hands");
+  });
+  it("the Cage's net and fence are chain, the Shore's net is cord", () => {
+    const make = { k: "make", e: 0, pts: 2, swish: true, kind: "jumper", grade: "good" };
+    expect(hear(make, sim({ park: {} }), "cage")).toContain("chainNet");
+    expect(hear({ ...make, kind: "dunk", swish: false }, sim({ park: {} }), "cage")).toContain("chainFence");
+    const ear = new HoopEar("shore", dice(2));
+    ear.events(sim({ park: {} }), [{ n: 100, ...make } as unknown as Ev]);
+    expect(ids(ear.take())).toContain("swish");
+  });
   it("a man put down is heard on the boards, one who only gets spun round isn't", () => {
     expect(hear({ k: "down", e: 5, by: 0, how: "flat", dx: 0, dy: 1, T: 60 })).toContain(
       "fallWood",
@@ -287,5 +311,26 @@ describe("football", () => {
     expect(run(9)).toBeGreaterThan(5);
     // (Somebody on his heels: that is a chase, and full of other things to hear.)
     expect(run(9, 2)).toBe(0);
+  });
+  it("on the lot, out of bounds is into the fence; in the stadium it is only grass", () => {
+    const at = (venue: "lot" | "stadium", e: string, o: object) => {
+      const ear = new FootEar(venue, dice(2));
+      ear.event(e, down({ note: "Out of bounds", ...o }), false, "rb");
+      return ids(ear.take());
+    };
+    expect(at("lot", "run", {})).toContain("chainFence");
+    expect(at("lot", "inc", { kind: "inc" })).toEqual(["chainFence"]);
+    expect(at("stadium", "run", {})).not.toContain("chainFence");
+    expect(at("lot", "run", { note: "" })).not.toContain("chainFence");
+    expect(at("lot", "run", { note: "" })).not.toContain("whistle");
+  });
+  it("held up just after the lines have met is still heard, and a rusher's move is not the receiver's", () => {
+    const ear = new FootEar("stadium", dice(2));
+    ear.event("snap", down({}), false, "rb");
+    ear.now = 0.32;
+    ear.event("oo:line:jammed:1:0", down({}), false, "rb");
+    expect(ids(ear.take())).toEqual(["leather", "line", "padsSoft"]);
+    expect(hear("shed", down({}))).toEqual([]);
+    expect(ids(hear("shed", down({}), true))).toEqual(["padsSoft"]);
   });
 });

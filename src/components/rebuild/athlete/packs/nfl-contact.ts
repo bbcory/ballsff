@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "776c260d",
-  bytes: 37817,
+  file: "3d910ea6",
+  bytes: 37727,
   like: {
     cbJam: "blPunch",
     wrJam: "rlRip",

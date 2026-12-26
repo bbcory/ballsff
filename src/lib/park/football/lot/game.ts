@@ -8,6 +8,7 @@
  * The computer's team thinks with its own head (brain/), the same before every game and never by the score.
  */
 import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
+import { DUELS } from "@/lib/rebuild/play/duel";
 import { botRun, botStep, cpuCarry, type PlayResult } from "@/lib/rebuild/play/sim";
 import type { Player } from "@/lib/rebuild/types";
 import { FootFree } from "../brain/free";
@@ -210,11 +211,11 @@ export class LotGame {
     // And a person who covers a man has that man to stop, one on one (the corner's side of the same thing).
     const holds = covers ? (theirs ? me : him) : undefined;
     // (Person against person: until the engine's one-on-one takes a person at both ends, the two play it as plain cover.)
-    const duel = two ? undefined : meets ? { me: meets[0].id, seen: this.seen[meets[1]] } : holds && play.id !== "pitch" ? { me: holds.id, seen: [], guard: true } : undefined;
+    const duel = two || !DUELS.on ? undefined : meets ? { me: meets[0].id, seen: this.seen[meets[1]] } : holds && play.id !== "pitch" ? { me: holds.id, seen: [], guard: true } : undefined;
     const down = new ParkDown({ off: lineups[theirs ? 1 : 0], def: lineups[theirs ? 0 : 1], play, look, men: g.rules.men, count: g.rules.count, los: g.yl, rng: makeRng(mixSeed(this.seed, `d${g.snaps}`)), heat: { o: g.heat[g.poss], d: g.heat[theirs ? 0 : 1] }, sits: sitsOn(g), easy: g.tryFor === 1, duel });
     const { sim } = down;
     // He throws: every receiver's cut is a window he has to hit, and the free man goes with his eyes (rebuild/play/duel-field.ts).
-    if (mine) sim.readBreaks({ base: CUTS });
+    if (mine && DUELS.on) sim.readBreaks({ base: CUTS });
     const job: LotJob = theirs ? "def" : mine ? "qb" : "skill";
     // Whoever defends has one man of the five: a person his own (a corner, or the free man if he chose that), the computer's head the free man.
     const guard = theirs ? me : him;

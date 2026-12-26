@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { DUELS } from "@/lib/rebuild/play/duel";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { makeRng } from "@/lib/games/rng";
 import { autoDepth, lineupFrom } from "@/lib/rebuild/depth";
 import { callCode, callFor, DEF_LOOKS, PASS_PLAYS, RUN_PLAYS } from "@/lib/rebuild/play/design";
@@ -503,6 +504,9 @@ describe("career football: one down, graded on his own job", () => {
   }, 60_000);
 
   it("what a receiver and a corner win in the one-on-one counts for them, and losing at the line never does", () => {
+    // (Off for everybody since Dec 26, 2026; its own rules are still held to.)
+    DUELS.on = true;
+    onTestFinished(() => void (DUELS.on = false));
     for (const [pos, wins] of [["WR", ["cut:perfect", "shook"]], ["CB", ["jumped.route", "jam"]]] as const) {
       const s = new CareerSession(ask(pos, "full", 21)), thumb = makeRng(3), got: Record<string, number> = {};
       s.arcade = [0, 0];
