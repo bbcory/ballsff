@@ -415,6 +415,9 @@ describe("the scoreboard", () => {
     expect(parkBoard(g.sim)).toBe("POINT");
     g.sim.score[0] = g.sim.score[1] = 10;
     expect(parkBoard(g.sim)).toBe("21");
+    // Once the next basket wins it for anybody, it says so (under NEXT), until the game is over.
+    g.sim.park!.sudden = true;
+    expect(parkBoard(g.sim)).toBe("WINS");
   });
 });
 

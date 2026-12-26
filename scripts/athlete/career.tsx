@@ -98,7 +98,8 @@ const drillOf = () => loadDrillScreen(sport);
 const gameOf = () => loadGameScreen(sport);
 
 const kit = (await loadKit(sport))!;
-const save = make(kit);
+// (&old=file.json beside this page: a career saved by an older version, opened as it is.)
+const save = q.get("old") ? ((await (await fetch(q.get("old")!)).json()) as CareerSave) : make(kit);
 if (go === "front" && !q.get("cards")) await deleteCareer(sport, 0);
 else await writeCareer(save, cardOf(kit, save, 71));
 const root = createRootRoute({ component: () => <Screen kit={kit} save={save} /> });
