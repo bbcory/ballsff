@@ -20,8 +20,10 @@ export const HIT = {
 } as const;
 const smooth = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 
+/** The ring is closed at this share of the time until he can grab (RUNS.lunge.tells): the last good moment is as it closes, after it a cut is worth less and less. */
+export const CLOSES = 0.78;
 /**
- * The corner throws himself forward: "cut now". A ring in the grass round his feet that closes until he can grab (`tells` seconds). One colour from
+ * The corner throws himself forward: "cut now". A ring in the grass round his feet that closes in `tells` seconds. One colour from
  * the first picture on: any moment of it is the right one. `at` = his feet on the picture
  * (x, y, pixels a yard, in sight), `t` = seconds into it.
  */
