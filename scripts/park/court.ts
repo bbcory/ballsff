@@ -247,6 +247,93 @@ if (q.get("empty"))
     [num("ax", 0), num("ay", 4.6), num("az", 44)],
     [num("lx", 0), num("ly", 6.5), num("lz", 0)],
   );
-Object.assign(window, { lab: { empty, court, sim, step, shot, stats, kits, info, paint } });
+/**
+ * Opens and leaves the place again and again, as somebody changing courts does (cycle=10): each time a new canvas, a
+ * new court, the first picture, thirty more, then let go. For each go: how long to the first picture (the build, and
+ * the first frame with its shaders), what the graphics chip still held after letting go, and how many listeners and
+ * how much memory were left over. window.lab.hold has the numbers.
+ */
+const hold = async (n: number) => {
+  const count = { on: 0, off: 0 };
+  const [on, off] = [
+    EventTarget.prototype.addEventListener,
+    EventTarget.prototype.removeEventListener,
+  ];
+  EventTarget.prototype.addEventListener = function (...a: Parameters<typeof on>) {
+    count.on++;
+    return on.apply(this, a);
+  };
+  EventTarget.prototype.removeEventListener = function (...a: Parameters<typeof off>) {
+    count.off++;
+    return off.apply(this, a);
+  };
+  const heap = () =>
+    +(
+      ((performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ??
+        0) / 1048576
+    ).toFixed(1);
+  const rows: Record<string, number>[] = [];
+  const px = new Uint8Array(4);
+  for (let i = 0; i < n; i++) {
+    const c2 = document.createElement("canvas");
+    c2.style.cssText = `width:${W}px;height:${H}px`;
+    document.body.appendChild(c2);
+    const t0 = performance.now();
+    const one = new Court3D(c2, kits[0], q.get("gym") ? undefined : kits[1]);
+    one.resize(W, H);
+    const t1 = performance.now();
+    const r = (one as unknown as Inside).renderer;
+    one.frame(sim, kits, 1 / 60, 0, true);
+    const gl = r.getContext();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const t2 = performance.now();
+    for (let k = 0; k < 30; k++) one.frame(sim, kits, 1 / 60, 0, true);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const t3 = performance.now();
+    const had = { ...r.info.memory };
+    // (Which pictures are still held afterward: every one the scene uses is asked to say when it is let go.)
+    const alive = new Map<THREE.Texture, string>();
+    const sc = (one as unknown as Inside).scene;
+    const note = (v: unknown, where: string) => {
+      const tx = v as THREE.Texture;
+      if (!tx?.isTexture || alive.has(tx)) return;
+      const im = tx.image as { width?: number; height?: number } | undefined;
+      alive.set(tx, `${where} ${im?.width ?? "?"}x${im?.height ?? "?"}`);
+      tx.addEventListener("dispose", () => alive.delete(tx));
+    };
+    note(sc.environment, "scene.environment");
+    note(sc.background, "scene.background");
+    sc.traverse((o) => {
+      const ms = (o as THREE.Mesh).material;
+      for (const m of Array.isArray(ms) ? ms : ms ? [ms] : []) {
+        for (const [k, v] of Object.entries(m)) note(v, `${o.type}.${m.type}.${k}`);
+        for (const [k, u] of Object.entries((m as THREE.ShaderMaterial).uniforms ?? {}))
+          note((u as THREE.IUniform).value, `${o.type}.${m.type}.u.${k}`);
+      }
+    });
+    one.dispose();
+    if (i === n - 1) (window as unknown as { kept: string[] }).kept = [...alive.values()];
+    c2.remove();
+    await new Promise((ok) => setTimeout(ok, 250));
+    rows.push({
+      build: Math.round(t1 - t0),
+      first: Math.round(t2 - t1),
+      frame: +((t3 - t2) / 30).toFixed(1),
+      geometries: had.geometries,
+      textures: had.textures,
+      geometriesLeft: r.info.memory.geometries,
+      texturesLeft: r.info.memory.textures,
+      listeners: count.on - count.off,
+      heapMB: heap(),
+      programs: r.info.programs?.length ?? 0,
+    });
+  }
+  [EventTarget.prototype.addEventListener, EventTarget.prototype.removeEventListener] = [on, off];
+  return rows;
+};
+const held = q.get("cycle") ? await hold(num("cycle", 10)) : null;
+Object.assign(window, {
+  lab: { empty, court, sim, step, shot, stats, kits, info, paint, hold, held },
+});
 document.getElementById("o")!.textContent = JSON.stringify(stats, null, 1);
 document.title = "done";
