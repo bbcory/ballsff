@@ -18,6 +18,7 @@ import { Sheet } from "@/components/gameday/parts";
 import { useDressed, useParkClothes } from "@/components/park/clothes/in-game";
 import { gameOutfits, myOutfit } from "@/components/park/clothes/mine";
 import type { Me } from "@/components/park/menu/closet";
+import { warmPark } from "@/components/park/warm";
 import { isPaused, usePause } from "@/components/rebuild/gameday/sideways";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
@@ -148,6 +149,8 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   // Who he is: one of his own career players on this phone, or the stand-in.
   const [picks, setPicks] = useState<ParkPick[]>([]);
   const [said, setSaid] = useState(() => whoIsYou(phone()));
+  // (While he chooses: what the game and the closet will ask for is fetched ahead, quietly.)
+  useEffect(() => warmPark(), []);
   useEffect(() => {
     let gone = false;
     parkPicks().then(

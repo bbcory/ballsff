@@ -57,6 +57,15 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
     };
   }, [canvas]);
   useEffect(() => stage?.show([{ ...who, outfit: mine }]), [stage, who, mine]);
+  // He is there once the stage has drawn him (his first picture is the long one: the screen says so meanwhile).
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (!stage) return setShown(false);
+    let id = 0;
+    const look = () => (stage.there() ? setShown(true) : (id = requestAnimationFrame(look)));
+    look();
+    return () => cancelAnimationFrame(id);
+  }, [stage]);
   useEffect(() => stage?.look(tab.part === "legs" ? "full" : tab.part), [stage, tab]);
 
   const put = (change: Partial<Outfit>) => {
@@ -101,6 +110,8 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
           onPointerCancel={() => (drag.current = null)}
         >
           {failed ? <p className="grid h-full place-items-center text-center text-[15px] text-muted-foreground">Your phone can't draw your player here. What you pick still counts.</p> : <canvas ref={setCanvas} role="img" aria-label="Your player in what you picked" className="block h-full w-full" />}
+          {/* (The first time on a phone he is a while coming: never an empty half of the screen without a word.) */}
+          {!failed && !shown && <p className="pointer-events-none absolute inset-0 grid place-items-center text-center text-[15px] text-muted-foreground">Getting your player ready…</p>}
         </div>
 
         <div className="flex min-h-0 min-w-0 flex-[6] flex-col gap-2.5">
