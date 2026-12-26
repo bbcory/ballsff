@@ -7,7 +7,7 @@
  * a corner there are three who take turns: the one who was beaten stays behind, another has gone ahead and is waiting. (He covers: still one ball at a time.)
  */
 import type { Rng } from "@/lib/games/rng";
-import { ballIn, fallsTo, leap, legs, newAir, LEAP, newMan, press, PULL, stepAir, throwBall, type Air, type LeapKind, type Man } from "./air";
+import { ballIn, fallsTo, leap, legs, newAir, LEAP, newMan, press, stepAir, throwBall, type Air, type LeapKind, type Man } from "./air";
 import { parkField } from "@/lib/park/field";
 import { FIELD_W, type Play } from "./design";
 import { PlaySim, type Ent, type PlayOptions } from "./sim";
@@ -47,9 +47,19 @@ export interface AirEnd {
 }
 
 /** Seconds the turn at the end of the field takes. */
-export const TURN = 0.6;
+export const TURN = 2.7;
+/** How far round it is: it starts softly, goes at one even speed (never more than 90 degrees a second), and ends softly. Each end takes this share of the time. */
+const SOFT = 1 / 6;
+const swung = (k: number) => {
+  const v = 1 / (1 - SOFT), ends = (x: number) => (v * x * x) / (2 * SOFT);
+  return k < SOFT ? ends(k) : k > 1 - SOFT ? 1 - ends(1 - k) : v * (k - SOFT / 2);
+};
+/** After a catch at the end of the field: so long the picture stays with him before it turns. */
+export const STAYS = 0.6;
+/** The last ball leaves his hands this long before the next one is thrown. */
+export const FLICK = 0.3;
 /** Yards of field a ball needs in front of him: his run before it, and its flight. */
-const ROOM: Record<Throw, number> = { deep: 36, fade: 33, shoulder: 38, short: 20, low: 25, chest: 22, over: 38, wide: 33 };
+const ROOM: Record<Throw, number> = { deep: 31, fade: 28, shoulder: 32, short: 18, low: 22, chest: 18, over: 34, wide: 29 };
 /** Where the balls are thrown from: the 25 in a stadium. A Park field is a piece of the yards (field.ts), so from inside of it. */
 export const practiceLos = () => ((f) => (f ? f.from + 12 : 25))(parkField());
 
@@ -117,6 +127,8 @@ export class AirPractice extends PlaySim {
     if (both && mode === "alone") Object.assign(cb, { x: side0, y: 14, sx: side0, sy: 14 }), Object.assign(cb2, { x: side0, y: 17, sx: side0, sy: 17 }), Object.assign(cb3, { x: side0, y: 20, sx: side0, sy: 20 });
     const three = mine ? [qb, wr, cb] : mode === "alone" && !both ? [qb, two, wr] : [qb, two, wr, cb, cb2, cb3];
     this.throwers = mine ? [qb] : [qb, two];
+    // (A run of balls begins at his own end, so that as many as possible fit before he has to turn round.)
+    if (both) for (const e of [qb, wr, ...(mode === "alone" ? [] : [cb])]) (e.y += this.back + 8), (e.sy = e.y);
     self.ents = three;
     [self.targets, self.skill] = [[wr], [wr]];
     this.byId = new Map(three.map((e) => [e.id, e]));
@@ -163,30 +175,34 @@ export class AirPractice extends PlaySim {
     this.past = [];
     for (const x of [m, ...this.corners]) (x.contact = x.steer = x.slide = null), (x.had = false);
     [w.plan, w.hold, w.stale] = [null, null, false];
-    // Whoever has the last ball tosses it aside.
-    if (w.held && w.ball) {
-      Object.assign(w.ball, { vx: Math.cos(this.heading) * 4 * (m.x > this.mid ? -1 : 1), vy: -this.way * 1.5, vz: 2.5, pull: PULL, loose: true });
-      [w.held, w.dead] = [null, true];
-    }
+    // (Whoever has the last ball keeps it until the next one is about to be thrown: `flick`.)
+    this.flicked = false;
     // Not enough field left in front of him, and more behind: he turns round, by the side where the field is.
     const ahead = this.way > 0 ? w.far - m.y : m.y - w.near, behind = w.far - w.near - ahead, turn = ahead < ROOM[kind] && behind > ahead;
     if (turn) {
+      // (He lands, tucks it in and runs a few steps first.)
       this.from = this.heading;
       this.to = this.from + Math.PI * (m.x > this.mid ? -1 : 1) * this.way;
-      this.turnAt = this.t;
+      this.turnAt = this.t + STAYS;
       this.way = this.way > 0 ? -1 : 1;
     }
     (this as unknown as { qb: Ent }).qb = this.throwers[this.way > 0 ? 0 : 1]!;
     if (this.mode === "covered") {
-      // The one who is ahead of him takes him; the other one is done with him.
-      const lead = (c: Man) => (c.y - m.y) * this.way, fit = (c: Man) => (c.down > 0 ? 50 : 0) + (lead(c) < 1.5 ? 25 - lead(c) : Math.abs(lead(c) - 6));
-      this.cb = [...this.corners].sort((a, b) => fit(a) - fit(b))[0]!;
+      this.cb = this.best();
       this.moods(rng);
     } else this.cb = null;
     w.men = this.cb ? [m, this.cb] : [m];
-    this.throwAt0 = this.t + (this.cb ? 1.05 : 0.8) + (turn ? TURN : 0) + rng.next() * 0.2;
+    this.throwAt0 = this.t + (turn ? STAYS + TURN + (this.cb ? 0.7 : 0.45) : this.cb ? 1.05 : 0.8) + rng.next() * 0.2;
+  }
+  /** The corner who takes him: one with room in front of him, who isn't run past before he has turned. The one beside him is done with him. */
+  private best() {
+    const m = this.wr, lead = (c: Man) => (c.y - m.y) * this.way, fit = (c: Man) => (c.down > 0 ? 50 : 0) + (lead(c) < 4 ? 30 - lead(c) : Math.abs(lead(c) - 8)) + Math.max(0, Math.abs(c.x - m.x) - 4);
+    return [...this.corners].sort((a, b) => fit(a) - fit(b))[0]!;
   }
   private soon: Throw | null = null;
+  private flicked = false;
+  /** Which way the picture looked when the thumb went down. */
+  private meant: number | null = null;
   private get mid() {
     return (this.room.left + this.room.right) / 2;
   }
@@ -200,7 +216,7 @@ export class AirPractice extends PlaySim {
         continue;
       }
       // He comes along some way behind him; the other one goes back to his own end, off to the side.
-      const y = his ? Math.max(w.near + 1, Math.min(w.far - 1, m.y - W * 13)) : i ? w.far - 2 : Math.max(w.near + 1, -6), x = his ? this.mid : this.mid + (m.x > this.mid ? -4 : 4);
+      const y = his ? Math.max(w.near + 1, Math.min(w.far - 1, m.y - W * 13)) : i ? w.far - 2 : w.near + 2, x = his ? this.mid : this.mid + (m.x > this.mid ? -4 : 4);
       const go = his && this.gone < 0 && this.t > this.throwAt0 - 0.35 ? 0 : 7;
       const dx = x - e.x, dy = y - e.y, d = Math.hypot(dx, dy), v = d < 1.2 ? 0 : go, k = Math.min(1, 14 * dt / Math.max(0.01, Math.hypot((dx / (d || 1)) * v - e.vx, (dy / (d || 1)) * v - e.vy)));
       [e.vx, e.vy] = [e.vx + ((dx / (d || 1)) * v - e.vx) * k, e.vy + ((dy / (d || 1)) * v - e.vy) * k];
@@ -214,10 +230,11 @@ export class AirPractice extends PlaySim {
     const left = W > 0 ? w.far - at.y : at.y - w.near, on = left < ROOM[this.soon ?? this.kind] && w.far - w.near - left > left ? -W : W;
     const spot = Math.max(w.near + 2, Math.min(w.far - 2, at.y + on * 12)), aside = at.x > this.mid ? -2.5 : 2.5, x = Math.max(w.left + 2, Math.min(w.right - 2, at.x + aside));
     const idle = this.corners.filter((c) => !w.men.includes(c)), next = this.mode === "covered" || this.soon ? [...idle].sort((p, q) => Math.abs(p.y - spot) - Math.abs(q.y - spot))[0] : null;
-    const middle = (w.near + w.far) / 2;
+    // (The third one runs on ahead for the ball after that one: he stops to catch, they don't, so they get past him.)
+    const later = Math.max(w.near + 14, Math.min(w.far - 14, spot + on * 34)), wide = at.x + aside * 2.4;
     for (const c of idle) {
-      // The nearest goes there; another one to the middle of the field, where he is on hand for the way back. Not called yet: they stay where they are.
-      c.stick = c === next ? toward(c, x, spot) : next && Math.abs(c.y - middle) > 14 ? toward(c, this.mid + aside * 3, middle, 0.7) : [0, 0];
+      // The nearest goes there, out of his way as he passes. Not called yet: they stay where they are.
+      c.stick = c === next ? toward(c, x, spot) : next && Math.abs(c.y - later) > 3 ? toward(c, wide, later) : [0, 0];
       legs(w, c, dt);
     }
   }
@@ -234,8 +251,8 @@ export class AirPractice extends PlaySim {
   thumb(right: number, up: number) {
     this.thumbs = [right, up];
   }
-  press(kind: LeapKind): boolean {
-    return this.phase === "live" && press(this.free, this.me, kind);
+  press(kind: LeapKind, /** Steps ago (online). */ ago = 0): boolean {
+    return this.phase === "live" && press(this.free, this.me, kind, ago);
   }
   override snap() {
     if (this.phase === "pre") (this.phase = "live"), this.events.push("snap");
@@ -245,21 +262,37 @@ export class AirPractice extends PlaySim {
     const w = this.free, n0 = w.events.length;
     this.t += dt;
     this.tick++;
-    const k = Math.min(1, (this.t - this.turnAt) / TURN);
-    this.heading = this.from + (this.to - this.from) * k * k * (3 - 2 * k);
+    // The picture turns round only while he is on his feet, and nothing is thrown before it stands.
+    if (this.t - dt <= this.turnAt && this.t > this.turnAt && (this.me.leap || this.me.down > 0)) (this.turnAt = this.t), (this.throwAt0 += dt);
+    const k = Math.max(0, Math.min(1, (this.t - this.turnAt) / TURN));
+    this.heading = this.from + (this.to - this.from) * swung(k);
     if (this.thumbs) {
-      const h = this.heading + (this.mode === "corner" ? Math.PI : 0), [x, y] = this.thumbs;
-      this.me.stick = [x * Math.cos(h) + y * Math.sin(h), y * Math.cos(h) - x * Math.sin(h)];
+      // The thumb keeps the meaning it had when it went down, until it is let go or the picture stands again.
+      if (k >= 1 || this.meant === null) this.meant = k >= 0.5 ? this.to : this.from;
+      if (Math.hypot(...this.thumbs) < 0.1) this.meant = null;
+      const h = (this.meant ?? this.heading) + (this.mode === "corner" ? Math.PI : 0), [x, y] = this.thumbs;
+      let up = y * Math.cos(h) - x * Math.sin(h);
+      // (At the end of the field he comes to a stop, he doesn't run into it.)
+      if (!this.flying && this.mode !== "corner") {
+        const left = up > 0 ? w.far - 1 - this.me.y : this.me.y - w.near - 1, most = Math.sqrt(2 * 16 * Math.max(0, left)) / this.me.top;
+        up = Math.max(-most, Math.min(most, up));
+      }
+      this.me.stick = [x * Math.cos(h) + y * Math.sin(h), up];
     }
     // The thrower. (With a corner he waits until that one is there, for a while.)
     const lead = this.cb ? (this.cb.y - this.wr.y) * this.way : 1;
-    if (this.gone < 0 && this.t >= this.throwAt0 && ((lead > 0.3 && lead < 8) || this.t > this.throwAt0 + 1.2)) this.toss();
-    // (The last ball, tossed aside, falls and lies there.)
-    const old = w.ball;
-    if (this.gone < 0 && old) {
-      old.vz -= PULL * dt;
-      [old.x, old.y, old.z] = [old.x + old.vx * dt, old.y + old.vy * dt, old.z + old.vz * dt];
-      if (old.z < 0.15) [old.z, old.vz, old.vx, old.vy] = [0.15, old.vz < -2 ? old.vz * -0.35 : 0, old.vx * 0.8, old.vy * 0.8];
+    // (Run past already, and another one is waiting farther on: that one takes over.)
+    if (this.cb && this.waiting && lead < 0.5 && this.mode === "covered") {
+      const c = this.best(), far = (c.y - this.wr.y) * this.way;
+      if (c !== this.cb && far > 3 && far < 16) (this.cb = c), (w.men = [this.wr, c]), (this.past = []);
+    }
+    if (this.gone < 0 && this.t >= this.throwAt0 && ((lead > 0.3 && lead < COVER.throws) || this.t > this.throwAt0 + 1.4)) this.toss();
+    // The last ball: just before the next throw he flicks it away (`flick:<who>`), and it is in the thrower's hands, behind the picture. It never lies or floats about.
+    if (this.mode !== "corner" && this.gone < 0 && w.ball && (this.flicked || this.t > this.throwAt0 - FLICK)) {
+      if (!this.flicked) (this.flicked = true), w.held && w.events.push(`flick:${w.held}`);
+      const b = w.ball, q = this.qb;
+      Object.assign(b, { x: q.x, y: q.y, z: TALL * 0.6, vx: 0, vy: 0, vz: 0, loose: false });
+      [w.held, w.dead] = [null, true];
     }
     if (this.mode !== "corner") this.others(dt);
     if (this.mode === "corner") this.runs(this.wr);
@@ -340,6 +373,10 @@ export class AirPractice extends PlaySim {
   private get read() {
     return COVER.read[0] + (COVER.read[1] - COVER.read[0]) * this.level;
   }
+  /** The next throw hasn't come yet, and it isn't the first one. */
+  private get waiting() {
+    return this.gone < 0 && this.n0 > 0;
+  }
   /** This near the man he turns and runs with him: the better, the earlier. */
   private get turns() {
     return COVER.turns[0] + (COVER.turns[1] - COVER.turns[0]) * this.level;
@@ -347,8 +384,11 @@ export class AirPractice extends PlaySim {
   /** With the ball coming he goes for it himself: to where it can first be reached, on the ball's side of the man and not behind him, and up so that he is at his top there. */
   private fights(m: Man) {
     const w = this.free, b = w.ball!, r = this.wr;
+    // (Knocked away: he watches it, and runs out what he has.)
+    if (b.loose && m.spent > 0.5) return void (m.stick = [0, 0]);
     if (b.loose || b.aim.z < m.tall * 0.86) return this.plays(m, -0.25);
-    const s = fallsTo(b, m.tall * (COVER.high[0] + (COVER.high[1] - COVER.high[0]) * this.level));
+    // (As high above where it is meant to be caught as he is good, and no higher than he gets.)
+    const s = fallsTo(b, Math.min(m.tall * COVER.most, b.aim.z + m.tall * (COVER.high[0] + (COVER.high[1] - COVER.high[0]) * this.level)));
     const left = s ?? b.aim.t - w.t, p = ballIn(b, left), aside = (m.x < r.x ? -1 : 1) * COVER.aside;
     if (s === null || left < 0.02) return this.plays(m, -0.25);
     const dx = p.x + aside - m.x, dy = p.y - m.y, d = Math.hypot(dx, dy), need = Math.min(1, d / Math.max(0.12, left) / m.top + 0.04);
@@ -372,8 +412,8 @@ export class AirPractice extends PlaySim {
     // (And he reads how fast that was going, so he knows about where the man is by now; a change of mind he only sees late.)
     const y0 = was.y + was.vy * this.react * this.read, x0 = was.x + was.vx * this.react * this.read;
     const gap = (m.y - y0) * W, up = wasV > 3, inside = r.x < this.mid ? 0.8 : -0.8;
-    // (Until then he backs off with his eyes on him.)
-    if (gap > this.turns) return void (m.stick = [Math.max(-0.4, Math.min(0.4, (x0 + inside - m.x) * 0.4)), (gap > 9 ? -0.5 : 0.35) * W]);
+    // (Until then he backs off with his eyes on him. In front of a man who stands he stands too, and comes up slowly from far away: never toward one who may start any moment.)
+    if (gap > this.turns) return void (m.stick = [Math.max(-0.75, Math.min(0.75, (x0 + inside - m.x) * 0.4)), (wasV < 2 && this.waiting ? (gap > COVER.stands ? -0.35 : 0) : gap > 9 ? -0.5 : 0.35) * W]);
     if (up && gap > 0.4) {
       // Running with him: his speed, a little less while there is ground to give, and never flat-footed.
       const x = Math.max(-0.7, Math.min(0.7, (x0 + inside + was.vx * 0.35 - m.x) * 0.5)), y = Math.max(0.3, Math.min(1, (wasV + (this.over - gap) * 2.2) / m.top));
@@ -388,9 +428,9 @@ const faces = (dir: number, to: number, dt: number) => {
   const a = Math.atan2(Math.sin(to - dir), Math.cos(to - dir)), most = 11 * dt;
   return dir + Math.max(-most, Math.min(most, a));
 };
-/** The computer's corner, from the worst to the best: how high he goes to get it (shares of his height), yards to his own side of the ball, how near his man is when he turns to run,
+/** The computer's corner, from the worst to the best: how far above the place it is thrown to he goes to get it (shares of his height; `most`: how high he gets at all), yards to his own side of the ball, how near his man is when he turns to run,
  *  how much of the man's running he reads ahead, yards he stays on top of him. */
-export const COVER = { high: [1.2, 1.47] as [number, number], aside: 0.4, turns: [3.8, 4.5] as [number, number], read: [0.8, 1] as [number, number], over: [1, 2] as [number, number] };
+export const COVER = { /** So far off he stands and waits; the passer waits until he is no farther ahead than this. */ stands: 7, throws: 4.2, high: [-0.08, 0.23] as [number, number], most: 1.62, aside: 0.4, turns: [3.8, 4.5] as [number, number], read: [0.8, 1] as [number, number], over: [1, 2] as [number, number] };
 const toward = (m: Man, x: number, y: number, k = 1): [number, number] => {
   const dx = x - m.x, dy = y - m.y, d = Math.hypot(dx, dy);
   return d < 0.2 ? [0, 0] : [(dx / d) * k * Math.min(1, d / 1.2), (dy / d) * k * Math.min(1, d / 1.2)];

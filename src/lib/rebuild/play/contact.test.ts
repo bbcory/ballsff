@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { run } from "../../../../scripts/air/on";
 import { THUMBS } from "../../../../scripts/air/goals";
-import { bring, BRING, type Contact } from "./contact";
+import { bring, BRING, settle, type Contact } from "./contact";
 import { LEAP, leap, newAir, newMan, press, stepAir, throwBall, type Man } from "./air";
 
 const man = (id = "a", x = 20, y = 0, side: "o" | "d" = "o"): Man => newMan({ id, side, tall: 3, x, y, spd: 85, acc: 85, agi: 85, spring: 80, hands: 80, hold: 80 });
@@ -184,5 +184,75 @@ describe("nothing a body can't do", () => {
     expect(most[0]).toBeLessThan(0.33);
     expect(most[1]).toBeLessThan(0.17);
     expect(most[2]).toBeLessThan(0.5);
+  });
+});
+describe("between two balls", () => {
+  it("he keeps the ball until the next throw, the picture turns only while he is on his feet, and nothing is thrown while it turns", () => {
+    let had = false, turns = 0, was = 0, off = 0, most = 0, w1 = 1;
+    run(24, 6, 12, THUMBS.good, 0.5, undefined, (s) => {
+      const w = s.free, b = w.ball, turning = Math.abs(s.heading - was) > 1e-9;
+      if (w.held === s.me.id) had = true;
+      else if (had) {
+        // (It has gone with a flick, to the thrower: nowhere near him, or it is the next one already.)
+        had = false;
+        expect(w.events.slice(-3).some((e) => e === `flick:${s.me.id}`)).toBe(true);
+        expect(Math.hypot(b!.x - s.qb.x, b!.y - s.qb.y)).toBeLessThan(1);
+      }
+      if (turning) {
+        most = Math.max(most, Math.abs(s.heading - was) * 60);
+        if (Math.abs(s.heading - was) * 60 > 0.3 && (s.me.down > 0 || s.flying)) off++;
+      }
+      if (s.way !== w1) (w1 = s.way), turns++;
+      was = s.heading;
+    });
+    expect(off).toBe(0);
+    expect(turns).toBeLessThan(10);
+    // (Never faster than 90 degrees a second.)
+    expect((most * 180) / Math.PI).toBeLessThan(90);
+  });
+  it("the thumb keeps what it meant while the picture turns, until it is let go or the picture stands", () => {
+    const seen: number[] = [];
+    let before = 0, wayBefore = 1;
+    run(8, 6, 8, THUMBS.good, 0.5, undefined, (s) => {
+      if (s.flying) return;
+      if (s.way !== wayBefore && Math.abs(s.heading - before) > 0.4 && Math.abs(s.heading - before) < 2.7) seen.push(s.me.stick[1] * wayBefore);
+      if (Math.abs(Math.sin(s.heading)) < 1e-6 && Math.cos(s.heading) * s.way > 0) (wayBefore = s.way), (before = s.heading);
+    });
+    expect(seen.length).toBeGreaterThan(10);
+    expect(Math.min(...seen)).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("two phones", () => {
+  const up = (ago: number) => {
+    const m = man(), w = newAir([m]);
+    [m.vy, m.stick] = [7, [0, 0.72]];
+    throwBall(w, { x: 20, y: -20, z: 3 }, { x: 20, y: 11, z: 4.2 }, 1.5);
+    const at = Math.round((1.5 - 0.3) * 60);
+    for (let i = 0; i < at + ago; i++) stepAir(w);
+    leap(w, m, "jump", ago);
+    stepAir(w);
+    return { m, w };
+  };
+  it("a press that was on its way for a while puts him where he would be by now", () => {
+    const [now, late] = [up(0), up(8)];
+    for (let i = 0; i < 8; i++) stepAir(now.w);
+    expect(late.w.t).toBeCloseTo(now.w.t, 5);
+    expect(late.m.leap!.at).toBeCloseTo(now.m.leap!.at, 5);
+    expect(late.m.up).toBeCloseTo(now.m.up, 1);
+    expect(late.m.contact!.ends).toBe(now.m.contact!.ends);
+    expect(Math.abs(late.m.contact!.t - now.m.contact!.t)).toBeLessThan(0.04);
+  });
+  it("what the other phone has decided is carried out, until somebody presses", () => {
+    const { m, w } = up(0), p = w.plan!;
+    expect([p.who, p.what]).toEqual(["a", "snap"]);
+    settle(w, null);
+    expect([w.plan, m.contact!.ends]).toEqual([null, "short"]);
+    settle(w, { ...p, what: "bobble", clean: false });
+    expect(m.contact!.ends).toBe("bobbled");
+    while (w.t < p.t + 0.02) stepAir(w);
+    expect(w.events).toContain("hands:a:bobble");
+    // (Then it is decided here again.)
+    expect(w.given).toBeUndefined();
   });
 });

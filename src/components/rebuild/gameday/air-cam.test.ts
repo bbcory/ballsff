@@ -8,14 +8,14 @@ describe("the camera of the practice as it goes on", () => {
     const cam = new AirCam();
     let was: number | null = null, fast = 0, far = 0;
     const ways = new Set<number>();
-    run(24, 4, 24, THUMBS.good, 0.5, undefined, (s) => {
+    run(100, 4, 60, THUMBS.good, 0.5, undefined, (s) => {
       const lean = cam.shot(s, 1 / 60, was === null).orbit! + s.heading;
       if (was !== null) fast = Math.max(fast, Math.abs(lean - was) * 60);
       was = lean;
       if (s.me.leap) (far = Math.max(far, Math.abs(lean))), ways.add(s.way);
     });
     expect(ways.size).toBe(2);
-    expect((far * 180) / Math.PI).toBeGreaterThan(10);
-    expect((fast * 180) / Math.PI).toBeLessThan(100);
+    expect((far * 180) / Math.PI).toBeGreaterThan(20);
+    expect((fast * 180) / Math.PI).toBeLessThan(81);
   });
 });

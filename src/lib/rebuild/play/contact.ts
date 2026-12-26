@@ -114,9 +114,11 @@ const copy = (w: Air, how: "peek" | "replay"): Air => ({
   plan: how === "peek" ? null : w.plan && { ...w.plan },
   hold: how === "peek" ? null : w.hold,
 });
-const mark = (c: Air, trace: Map<string, Trace[]>) => {
+const mark = (c: Air, trace: Map<string, Trace[]>, flying: Set<string>) => {
   const b = c.ball!;
   for (const m of c.men) {
+    // (A jump only says what happens in it: what comes after his landing is settled when he is on his feet and his thumb counts again.)
+    if (flying.has(m.id) && !m.leap) continue;
     const gap = reach({ ...m, spent: 0 }, b, c.t), v = Math.hypot(m.vx, m.vy);
     trace.get(m.id)!.push({ t: c.t, gap: gap ?? 9, ball: { x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz }, body: { x: m.x, y: m.y, up: m.up, dir: m.dir, way: v > 0.5 ? Math.atan2(m.vx, m.vy) : m.dir, speed: v } });
   }
@@ -128,26 +130,36 @@ const LIFT = 0.16;
 /** Yards a second. */
 const RISE = 2.4;
 
-/** Plays the next moment ahead and settles who gets the ball and how. Called by stepAir whenever something has changed that can change it. */
-export function settle(w: Air) {
+/**
+ * Plays the next moment ahead and settles who gets the ball and how. Called by stepAir whenever something has changed that can change it.
+ *
+ * ONLINE. Two phones' arithmetic differs in the last digit, and this hangs on small margins. So the phone that runs the game sends its `w.plan` (five fields) after every new
+ * one, and the other one hands it in: `settle(w, plan)` (null: nobody gets it). THAT is then carried out, whatever this phone would have said, also through a bump; only the
+ * rest (contacts, lifts, landings) is worked out here. It holds until it has happened or somebody presses. A plan that comes after its moment is done in the next step.
+ */
+export function settle(w: Air, given?: Plan | null) {
+  if (given !== undefined) w.given = given && { ...given };
   w.stale = false;
   w.plan = w.hold = null;
   if (!w.ball || w.held || w.dead) return;
   // First: who gets it, by the rules of the game.
-  const until = w.t + (w.men.some((m) => m.leap) ? LOOK : AHEAD), c = copy(w, "peek"), first = traces(w);
+  const until = w.t + (w.men.some((m) => m.leap) ? LOOK : AHEAD), c = copy(w, "peek"), first = traces(w), flying = new Set(w.men.filter((m) => m.leap).map((m) => m.id));
   let plan: Plan | null = null;
-  while (c.t < until && !plan && !c.dead && !c.held) {
+  while (c.t < until && !plan && !c.dead && !c.held && w.given === undefined) {
     const n = c.events.length;
     stepAir(c);
-    mark(c, first);
+    mark(c, first, flying);
     for (const e of c.events.slice(n)) {
       const [, who, what, how] = /^hands:(.+):(snap|pick|bobble|off|swat)(?::(\d))?$/.exec(e) ?? [];
       if (who) plan = { t: c.t, who, what: what as Plan["what"], clean: how === "2", other: c.popped ?? null };
     }
   }
+  const told0 = w.given && w.men.some((m) => m.id === w.given!.who) ? { ...w.given, t: Math.max(w.given.t, w.t + 1 / 60) } : null;
+  if (told0) plan = told0;
   // (A ball from behind he doesn't snatch behind his ear: he lets it come over him and takes it in front, while nobody else can get at it.)
-  if (plan && (plan.what === "snap" || plan.what === "pick")) plan = inFront(w, plan);
-  w.plan = plan ??= pulled(w, first);
+  if (!told0 && plan && (plan.what === "snap" || plan.what === "pick")) plan = inFront(w, plan);
+  if (!told0 && plan && flying.has(plan.who) && plan.t > w.men.find((m) => m.id === plan!.who)!.leap!.at + w.men.find((m) => m.id === plan!.who)!.leap!.len) plan = null;
+  w.plan = plan ??= w.given === undefined ? pulled(w, first) : null;
   // Two men up for it: he is the higher one, and they keep their distance around it.
   // (A lift from before fades out by his landing, unless he gets a new one.)
   const lands = (m: Man) => (m.leap ? m.leap.at + m.leap.len : w.t);
@@ -172,7 +184,7 @@ export function settle(w: Air) {
   while (d.t < until + 0.7 && (d.t < (plan?.t ?? until) + 0.02 || d.men.some((m) => m.leap)) && !(d.dead && !d.men.some((m) => m.leap))) {
     const n = d.events.length, over = !!d.held || d.dead;
     stepAir(d);
-    if (!over) mark(d, told);
+    if (!over) mark(d, told, flying);
     for (const e of d.events.slice(n)) {
       const [, who, what] = /^land:(.+):(clean|stumble|fall)$/.exec(e) ?? [];
       if (who && !how.has(who)) how.set(who, what!);
@@ -219,8 +231,10 @@ function inFront(w: Air, plan: Plan): Plan {
     const m = c.men.find((x) => x.id === id)!, b = c.ball!, v = Math.hypot(m.vx, m.vy), flat = Math.hypot(b.vx, b.vy), gap = reach({ ...m, spent: 0 }, b, c.t);
     // Only on his feet or in a jump, running the way it flies; as long as his hands reach it well and nobody of the other side has his there.
     if (m.leap?.kind === "dive" || v < 1.5 || (b.vx * m.vx + b.vy * m.vy) / (v * flat || 1) < 0.5) break;
-    if (gap === null || gap > snapOf(m) * (m.leap ? 0.6 : 0) || (m.leap && c.t > m.leap.at + m.leap.len - 0.06)) break;
+    if (m.leap && c.t > m.leap.at + m.leap.len - 0.06) break;
     if (c.t > plan.t + 1e-6 && c.men.some((o) => o.side !== m.side && (reach(o, b, c.t) ?? 9) <= snapOf(o))) break;
+    // (Out of reach for a step as it passes over his head: it comes back into them in front.)
+    if (gap === null || gap > snapOf(m) * (m.leap ? 0.6 : 0)) continue;
     const ahead = ((b.x - m.x) * Math.sin(m.dir) + (b.y - m.y) * Math.cos(m.dir)) / m.tall;
     if (ahead > most) (most = ahead), (best = { ...plan, t: c.t });
     if (ahead >= FRONT) break;

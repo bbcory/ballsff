@@ -35,6 +35,8 @@ export function airShot(s: AirPractice): CamWant {
   return { ...at(0.3, more), back: 9, height: 5 + more * FAR.up, ahead: 6 + more, speed: 7, lookUp: Math.min(FAR.look, 0.8 + high * 0.6), ...round };
 }
 
+/** Whatever asks for it, the look from the side never swings faster than this (radians a second). */
+const SWING = (80 * Math.PI) / 180;
 /**
  * The camera of the practice: the shot above, and round him while he is in the air (air-leap.ts). The two swings are kept apart: the turn at the end of the field has to be
  * followed at once, the look from the side goes out and comes back gently.
@@ -44,7 +46,8 @@ export class AirCam {
   shot(s: AirPractice, dt: number, cut = false): CamWant {
     const base = airShot(s), slow = base.round ?? 2.2, want = leapShot(s, base);
     if (base.round === undefined) return want;
-    this.lean = cut ? 0 : this.lean + ((want.orbit ?? 0) - (base.orbit ?? 0) - this.lean) * (1 - Math.exp(-slow * dt));
+const go = ((want.orbit ?? 0) - (base.orbit ?? 0) - this.lean) * (1 - Math.exp(-slow * dt)), most = SWING * dt;
+    this.lean = cut ? 0 : this.lean + Math.max(-most, Math.min(most, go));
     return { ...want, orbit: (base.orbit ?? 0) + this.lean, round: 30 };
   }
 }

@@ -167,6 +167,8 @@ export interface Air {
   events: string[];
   /** What will be done with the ball, and when (contact.ts). `stale`: something has changed, it has to be settled anew. */
   plan: Plan | null;
+  /** Online: what the phone that runs the game has decided for this ball (null: nobody gets it). It is carried out as it is, until somebody presses. Not there: decided here. */
+  given?: Plan | null | undefined;
   stale: boolean;
   /** This is a copy that looks ahead; who else had a hand on it when it hopped. */
   peek?: boolean;
@@ -277,14 +279,18 @@ export function throwBall(w: Air, from: { x: number; y: number; z: number }, to:
   for (const m of w.men) [m.spent, m.near] = [0, 9];
 }
 
+/** The oldest press that still counts from when it was made, in steps. */
+export const LATE = 18;
 /** JUMP or DIVE. A jump goes the way he was going. A dive goes where the thumb points, a good deal faster, and DIVE pressed in a jump lays him out from there. */
-export function leap(w: Air, m: Man, kind: LeapKind): boolean {
+export function leap(w: Air, m: Man, kind: LeapKind, /** Steps ago (online: a press that was on its way; at most LATE). He is then where he would be by now. */ ago = 0): boolean {
   const out = kind === "dive" && m.leap?.kind === "jump" && !m.told && w.t - m.leap.at > 0.08;
   if ((m.leap && !out) || m.down > 0) return false;
   w.stale = true;
+  // (A new situation: what the other phone said before doesn't hold for it.)
+  w.given = undefined;
   w.plan = m.contact = m.steer = m.slide = null;
   m.brought = 0;
-  const v = hyp(m.vx, m.vy), from = out ? Math.max(0.05, m.up) : 0;
+  const was = [m.vx, m.vy] as const, v = hyp(m.vx, m.vy), from = out ? Math.max(0.05, m.up) : 0;
   const lean = LEAP.still + (1 - LEAP.still) * Math.min(1, v / LEAP.run);
   const l: Leap = kind === "jump"
     ? { kind, at: w.t, speed: v, top: m.tall * (LEAP.high[0] + (LEAP.high[1] - LEAP.high[0]) * m.spring) * lean, len: LEAP.jump.len, from: 0, way: m.dir, meets: null }
@@ -308,15 +314,21 @@ export function leap(w: Air, m: Man, kind: LeapKind): boolean {
     if (best.gap > snapOf(m) + 0.3) best = { a, go: full, gap: 9 };
     [m.vx, m.vy, l.way] = [Math.sin(best.a) * best.go, Math.cos(best.a) * best.go, best.a];
   }
+  if (ago > 0) {
+    const late = Math.min(LATE, ago) / 60;
+    l.at -= late;
+    [m.x, m.y] = [clamp(m.x + (m.vx - was[0]) * late, w.left + 0.4, w.right - 0.4), clamp(m.y + (m.vy - was[1]) * late, w.near + 0.4, w.far - 0.4)];
+    m.up = feetAt(l, w.t - l.at);
+  }
   l.meets = meeting(w, m);
   w.events.push(`up:${m.id}:${kind}`);
   return true;
 }
 /** The button. Done now if he can, else kept for a moment; JUMP while he lies gets him up. True: something comes of it. */
-export function press(w: Air, m: Man, kind: LeapKind): boolean {
+export function press(w: Air, m: Man, kind: LeapKind, ago = 0): boolean {
   // (It is in his hands in the next moment anyway.)
   if (!m.leap && m.contact?.ends === "caught" && m.contact.t - w.t < 0.1 && w.plan) return true;
-  if (leap(w, m, kind)) return true;
+  if (leap(w, m, kind, ago)) return true;
   const g = m.ground;
   if (g && kind === "jump" && (g.up === null || g.up - w.t > LEAP.keeps)) {
     if (g.up === null) w.events.push(`rise:${m.id}`);
@@ -361,7 +373,10 @@ export function stepAir(w: Air, dt = 1 / 60) {
   if (!b || w.held || w.dead) {
     if (w.held && b) {
       // In his hands: at his chest, or over his head while he is still up there.
-      const m = w.men.find((x) => x.id === w.held)!, z = m.up + m.tall * (m.leap ? 0.9 : m.down > 0 ? 0.15 : 0.6);
+      const m = w.men.find((x) => x.id === w.held);
+      // (A corner who has it and isn't in the next play: he simply keeps it.)
+      if (!m) return;
+      const z = m.up + m.tall * (m.leap ? 0.9 : m.down > 0 ? 0.15 : 0.6);
       [b.x, b.y, b.z, b.vx, b.vy, b.vz] = [m.x + Math.sin(m.dir) * 0.3, m.y + Math.cos(m.dir) * 0.3, b.z + (z - b.z) * Math.min(1, dt * 12), m.vx, m.vy, 0];
     }
     return;
@@ -406,10 +421,11 @@ function carry(w: Air) {
   const p = w.plan;
   if (!p) return;
   // (Somebody on his feet has got to it meanwhile, whom nobody reckoned with: that is a new situation.)
-  if (w.men.some((m) => m.id !== p.who && m.id !== p.other && !m.leap && !m.contact && (reach(m, w.ball!, w.t) ?? 9) <= 0)) return void (w.stale = true);
+  if (w.given === undefined && w.men.some((m) => m.id !== p.who && m.id !== p.other && !m.leap && !m.contact && (reach(m, w.ball!, w.t) ?? 9) <= 0)) return void (w.stale = true);
   if (w.t < p.t - 1e-6) return;
   const m = w.men.find((x) => x.id === p.who)!;
   w.plan = null;
+  w.given = undefined;
   for (const x of w.men) x.steer = x.slide = null;
   if (p.what === "swat") away(w, m);
   else if (p.what === "bobble" || p.what === "off") pop(w, m, p.what, w.men.find((x) => x.id === p.other));
@@ -594,6 +610,7 @@ function away(w: Air, m: Man) {
   [b.vx, b.vy, b.vz] = [dx * 5 - b.vx * 0.15, dy * 5 - b.vy * 0.15, 1.2];
   b.loose = true;
   b.pull = PULL;
-  [m.spent, m.near, m.told] = [0.4, 9, true];
+  // (Done with it: he doesn't slap the same ball again and again.)
+  [m.spent, m.near, m.told] = [2.5, 9, true];
   w.events.push(`hands:${m.id}:swat`);
 }

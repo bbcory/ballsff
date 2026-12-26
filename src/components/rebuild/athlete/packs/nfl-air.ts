@@ -1,10 +1,13 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "abc70dc4",
-  bytes: 28161,
+  file: "b165ea21",
+  bytes: 37198,
   like: {
     auUp: "ctJump",
     auRun: "ctJump",
+    auHang: "ctJump",
+    auTurn: "ctJump",
+    auLean: "ctJump",
     auSide: "ctJump",
     auBack: "ctBack",
     auDive: "ctJump",

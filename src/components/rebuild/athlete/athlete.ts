@@ -684,9 +684,7 @@ export class Athlete {
   private lean = [0, 0];
   private one: { id: AnyMove; t: number; T: number; from: number; to: number; mirror: boolean; k: number; in: number; out: number; hold: boolean; at: number; top: boolean; far: number; /** Called off part of the way in: the most of him it still has. */ full?: number } | null = null;
   /** The shape he was in when a new move cut the last one off, and how long ago. */
-  private cut: { p: Float32Array; t: number; at: readonly [number, number, number]; world: boolean; k: number } | null = null;
-  /** (Arcade.) How much of him still belongs to the move that was cut off. */
-  private still = 0;
+  private cut: { p: Float32Array; t: number; at: readonly [number, number, number]; world: boolean } | null = null;
   /** Where he is drawn in the scene and which way that faces. */
   private spot(): readonly [number, number, number] {
     this.root.updateWorldMatrix(true, false);
@@ -793,13 +791,17 @@ export class Athlete {
    *  from the waist up while he is moving; `far` = stretches how far it carries him (two men of different heights on one ground). */
   /** Seconds left in which whatever he starts comes in slowly: he was on his way to the floor and the game took it back. */
   gentle = 0;
+  /** Free football: see `over` in finish(). */
+  seams = false;
+  private over = 0;
   play(id: AnyMove, T = lengthOf(id, this.arc), o: { from?: number; to?: number; mirror?: boolean; in?: number; out?: number; hold?: boolean; top?: boolean; far?: number } = {}) {
     if (!this.one) this.below = this.going < 0.4 ? 1 : 0;
+    if (this.seams) this.over = Math.max(this.over, this.one?.k ?? 0);
     // One move cut off by another goes on from the shape he is in.
     // (Arcade: even one that had only just begun. Two starting within a frame or two of each other would pop.)
     if (this.one && this.one.k > (this.solid ? 0.02 : 0.25)) {
       // (On ground of its own, a move stays where it was in the world, not where he is by now.)
-      this.cut = { p: this.pose.slice(), t: 0, at: this.spot(), world: !!this.ground, k: this.one.top ? 0 : this.one.k };
+      this.cut = { p: this.pose.slice(), t: 0, at: this.spot(), world: !!this.ground };
     }
     // (Arcade poses are further apart: a little longer from one into the next, or his hands snap across.)
     const slow = this.solid ? 1.6 : 1;
@@ -1060,12 +1062,10 @@ export class Athlete {
     // What he was doing, seen from the ground his move is drawn on.
     this.ground = g.from ?? null;
     if (g.from) shift(P, g.from, false);
-    this.still = 0;
     if (this.cut) {
       const c = this.cut;
       c.t += g.dt;
       const w = 1 - smooth(c.t / 0.22);
-      if (this.solid && this.one && w > 0 && !g.snap) this.still = w * c.k;
       if (w <= 0 || g.snap || !this.one) this.cut = null;
       else {
         const p = _cut;
@@ -1127,8 +1127,9 @@ export class Athlete {
     const hip = bones[0]!.position.set(P[h]!, (this.grounded ? Math.min(P[h + 1]!, 0.562) : P[h + 1]!) + this.lift, P[h + 2]!);
     // (Falls are worked out on bare bones: the arcade man is thicker, and lying down he would be a hand deep in the grass.)
     if (this.solid && this.ground) hip.y = Math.max(hip.y, LYING);
-    // (One move out of another: the turn and the lean of his run stay out of it until the new one has him, or they would be back for a moment.)
-    const free = 1 - Math.max((this.one?.k ?? 0) * (this.one?.top ? this.below : 1), this.still);
+    // (From one move straight into the next his hips stay the move's: they don't turn the way he runs for the moment between.)
+    if (this.over > 0) this.over = Math.max(0, this.over - dt * 1.5);
+    const free = 1 - Math.max(this.over, this.one?.k ?? 0) * (this.one?.top ? this.below : 1);
     // Hips turn the way he runs; the trunk turns back.
     if (Math.abs(this.twist) > 0.01) {
       const t = this.twist * free;

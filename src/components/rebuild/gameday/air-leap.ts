@@ -37,6 +37,10 @@ export const LEAP_CAM = {
   ease: { orbit: 2.2, back: 2.6 },
   /** A ball that needs a dive: the swing starts when it is thrown, and is there this long before the ball is due (seconds). */
   early: 0.15,
+  /** Such a dive is seen from this far off the way he flies (radians); never more swing than `most`, never slower than `least` a second. */
+  seen: 22 * DEG,
+  most: 40 * DEG,
+  least: 8 * DEG,
   /** And how fast it goes back from there when it is over (radians a second). */
   back: 40 * DEG,
 };
@@ -69,30 +73,44 @@ export function contactOf(s: AirPractice): LeapContact | null {
  * taken once, from where the ball comes down as he sees it, and kept when the contact arrives: it never changes over
  * in the middle. If he doesn't dive there is nothing here any more and the shot there is comes back by its easing.
  */
-interface Early { aim: number; from: number; due: number; side: number; /** How far round it has got, and since when it is going back. */ got: number; off: number | null; h: number }
+interface Early { aim: number; due: number; /** Which side of the picture he is to fly to (1 right, -1 left). */ side: number; /** How far round it is (radians, signed) and how fast it is going there. */ got: number; rate: number; last: number; off: boolean; h: number }
 const EARLY = new WeakMap<object, Early>();
-function early(s: AirPractice, base: CamWant): Early | null {
-  const b = s.free.ball, now = s.free.t, had = EARLY.get(s);
-  if (!LEAP_CAM.on || s.mode === "corner") return null;
-  if (b && s.flying && b.needs === "dive") {
-    if (had && had.aim === b.aim.t) return ((had.off = null), had);
-    const m = s.me, o = base.orbit ?? 0, f = base.flip ? -1 : 1;
-    const x = (b.aim.x - m.x) * f * Math.cos(o) + (b.aim.y - m.y) * Math.sin(o);
-    const e = { aim: b.aim.t, from: now, due: Math.max(now + 0.2, b.aim.t - LEAP_CAM.early), side: 0, got: 0, off: null, h: 0 };
-    // (Still out to one side from the ball before: the same side again, never across behind him in one go.)
-    e.side = had && now < had.aim + 2.5 ? had.side : Math.abs(x) > 0.5 ? -Math.sign(x) : (m.x - 26.67) * f * Math.cos(o) > 0 ? -1 : 1;
+function early(s: AirPractice, base: CamWant, c: LeapContact | null): Early | null {
+  const b = s.free.ball, now = s.free.t, m = s.me, C = LEAP_CAM;
+  let e = EARLY.get(s) ?? null;
+  if (!C.on || s.mode === "corner") return null;
+  const coming = !!b && s.flying && b.needs === "dive", diving = !!e && (m.leap?.kind === "dive" || (m.down > 0 && now < e.aim + 4));
+  if (coming && (!e || e.aim !== b!.aim.t)) {
+    // (Still out from the ball before: it goes on from where it is.)
+    e = { aim: b!.aim.t, due: Math.max(now + 0.2, b!.aim.t - C.early), side: 0, got: e && now < e.aim + 2.5 ? e.got : 0, rate: 0, last: now, off: false, h: 0 };
     EARLY.set(s, e);
+  }
+  if (!e) return null;
+  const dt = Math.max(0, Math.min(0.1, now - e.last)), h = (s as { heading?: number }).heading ?? 0;
+  e.last = now;
+  if (coming || (diving && s.flying)) {
+    // The way he will fly, as the picture there is sees it (0 = straight away from the camera): to the ball's landing
+    // while he still runs, his real flight once he is off.
+    const o = base.orbit ?? 0, f = base.flip ? -1 : 1, way = diving && c ? c.body.way ?? c.body.dir : null;
+    const [dx, dy] = way !== null ? [Math.sin(way), Math.cos(way)] : [b!.aim.x - m.x, b!.aim.y - m.y];
+    const fly = Math.atan2(dx * f * Math.cos(o) + dy * Math.sin(o), -dx * f * Math.sin(o) + dy * Math.cos(o));
+    // He is to cross the picture at `seen` to its depth: only as much swing as that still takes, toward the side he
+    // flies to anyway (straight ahead: the side with more field), chosen once.
+    e.side ||= Math.abs(fly) > 3 * DEG ? Math.sign(fly) : (m.x - 26.67) * f * Math.cos(o) > 0 ? 1 : -1;
+    const want = e.side * clamp(C.seen - e.side * fly, 0, C.most), left = want - e.got;
+    e.rate = Math.min(C.swing, Math.max(C.least, Math.abs(left) / Math.max(0.1, e.due - now)));
+    e.got += Math.sign(left) * Math.min(Math.abs(left), e.rate * dt);
+    e.off = false;
     return e;
   }
-  // (Decided: it holds only while he is in that dive, or lying from it.)
-  if (!had) return null;
-  if (s.me.leap?.kind === "dive" || (s.me.down > 0 && now < had.aim + 4)) return ((had.off = null), had);
+  e.rate = 0;
+  // (Decided: it holds while he is in that dive, or lying from it.)
+  if (diving) return ((e.off = false), e);
   // Over, or he never dived: back at an even pace, not all at once (the easing would make a whip of that).
   // (Not while he turns round at the end of the field: the picture is turning with him then, one thing at a time.)
-  const h = (s as { heading?: number }).heading ?? 0;
-  if (had.off !== null && h === had.h) had.got = Math.max(0, had.got - LEAP_CAM.back * (now - had.off));
-  [had.off, had.h] = [now, h];
-  return had.got > 0 ? had : null;
+  if (e.off && h === e.h) e.got = Math.sign(e.got) * Math.max(0, Math.abs(e.got) - C.back * dt);
+  [e.off, e.h] = [true, h];
+  return e.got ? e : null;
 }
 
 /** How far along it is (0 to 1, and how fast that grows a second), which leap, how much of it, and which way round. */
@@ -118,14 +136,12 @@ export function leapLook(s: AirPractice, c = contactOf(s), base?: CamWant): { ki
 
 /** The shot there is, as it should be while he is in the air. On his feet (or with it off) it is given back untouched. */
 export function leapShot(s: AirPractice, base: CamWant): CamWant {
-  const c = contactOf(s), look = leapLook(s, c, base), pre = early(s, base);
+  const c = contactOf(s), look = leapLook(s, c, base), pre = early(s, base, c);
   const C = LEAP_CAM, eased = (base as { round?: number }).round ?? C.ease.orbit;
   if (pre) {
-    // From the throw: round him only, at one even speed. Closer and lower come with the dive itself.
-    const all = C.round.dive, speed = Math.min(all / (pre.due - pre.from), C.swing);
-    const now = pre.off === null ? (pre.got = Math.min(all, speed * Math.max(0, s.free.t - pre.from))) : pre.got;
-    const orbit = (base.orbit ?? 0) + (now + (pre.off === null && now < all ? speed / eased : 0)) * pre.side * (base.flip ? -1 : 1);
-    if (pre.off !== null) return { ...base, orbit };
+    // From the throw: round him only, at one even speed (and ahead by what the easing will lag). Closer and lower come with the dive itself.
+    const orbit = (base.orbit ?? 0) + (pre.got + (pre.rate / eased) * Math.sign(pre.got || pre.side)) * (base.flip ? -1 : 1);
+    if (pre.off) return { ...base, orbit };
     if (!look || !c || look.kind !== "dive") return { ...base, orbit };
     const lead = (r: number) => look.go + look.rate / r;
     return { ...base, back: base.back * (1 - (1 - C.near.dive) * look.k * lead(C.ease.back)), height: base.height * (1 - (1 - C.low) * look.k * lead(C.ease.back)), orbit };
@@ -137,7 +153,7 @@ export function leapShot(s: AirPractice, base: CamWant): CamWant {
   const all = C.round[kind] * Math.abs(way), speed = Math.min(all / Math.max(0.05, c.t - c.at), C.swing);
   const now = Math.min(all, speed * Math.max(0, s.free.t - c.at));
   // (It was out to one side for a ball that asked for a dive, and he jumped: it stays on that side.)
-  const had = EARLY.get(s), sign = had && s.free.t < had.aim + 2.5 ? had.side : Math.sign(way);
+  const had = EARLY.get(s), sign = had && had.got && s.free.t < had.aim + 2.5 ? Math.sign(had.got) : Math.sign(way);
   const round = (now + (now < all ? speed / eased : 0)) * sign * k;
   // (What is wanted now, plus what the stage's easing will lag behind while it is still moving.)
   const lead = (r: number) => go + rate / r;
