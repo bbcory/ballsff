@@ -16,6 +16,8 @@ const room: RoomView = { at: s === "door" || s === "join" ? "door" : s === "none
 if (s === "both" || s === "bothguest") Object.assign(room, { at: "in", code: "KWRTB", host: s === "both", by: "Cory", team: "rattlers", versus: true, setVersus: no, swap: no, seats: s === "both" ? [seat({ name: "Cory", you: true, host: true }), seat({ name: "Tommy K", ready: true }), pc] : [seat({ name: "Dre", you: true, outfit: him }), pc, pc], others: s === "both" ? [seat({ name: "Dre", ready: true }), seat({ name: "Big Mo" }), pc] : [seat({ name: "Cory", host: true }), seat({ name: "Tommy K", ready: true }), pc] });
 if (s === "host") Object.assign(room, { versus: false, setVersus: no, others: [], swap: no });
 if (own.length) room.seats.filter((x) => x.kind === "person").forEach((x, i) => (x.man = own[i % 2]));
+// (&gym: the choice between three on three and the Old Gym, the gym picked.)
+if (q.has("gym")) Object.assign(room, { mode: q.get("gym") || "gym", setMode: no, setVersus: undefined });
 createRoot(document.getElementById("root")!).render(<div className="rebuild gmd"><RoomLook room={room} onClose={no} /></div>);
 setTimeout(() => { if (s === "join") [...document.querySelectorAll("button")].find((b) => /code/.test(b.textContent ?? ""))?.click(); }, 800);
 // (&tap=Send the code: pressed once it is up; &tap=back leaves.)

@@ -32,6 +32,14 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
   const drag = useRef<number | null>(null);
   const who = useMemo(() => me ?? meOf(testSquad()[0]!), [me]);
+  // Said for a moment after each change, then out of the way of his hat.
+  const [said, setSaid] = useState(false);
+  useEffect(() => {
+    if (!past.length) return setSaid(false);
+    setSaid(true);
+    const id = window.setTimeout(() => setSaid(false), 2000);
+    return () => window.clearTimeout(id);
+  }, [past]);
   const tab = TABS.find((t) => t.id === tabId)!;
   const tints = tab.tints.filter((t) => t.when?.(mine) ?? true);
   const tint = tints[Math.min(slot, tints.length - 1)];
@@ -113,7 +121,7 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
         >
           {failed ? <p className="grid h-full place-items-center text-center text-[15px] text-muted-foreground">Your phone can't draw your player here. What you pick still counts.</p> : <canvas ref={setCanvas} role="img" aria-label="Your player in what you picked" className="block h-full w-full" />}
           <p role="status" className="pointer-events-none absolute left-0 top-0">
-            {past.length > 0 && <span className="rounded-xl bg-background/80 px-1.5 py-1 text-[14px] font-semibold text-muted-foreground">Saved for your next game</span>}
+            {said && <span className="rounded-xl bg-background/80 px-1.5 py-1 text-[14px] font-semibold text-muted-foreground">Saved for your next game</span>}
           </p>
           {!failed && tab.part !== "legs" && (
             <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => setWhole(!whole)} className="absolute bottom-1 right-1 min-h-11 rounded-2xl bg-surface/90 px-3.5 text-[14px] font-bold">
