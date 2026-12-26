@@ -325,13 +325,14 @@ export class AirMan {
   /** The corner's lunge after a catch (air-practice.ts RUNS.lunge), how far he is into it (0 to 1): both arms out for the man, his chest down behind them. */
   private lunges = 0;
   private lunge(r: Shown, m: Man, foe: Man | null, dt: number) {
-    const on = !!foe && !m.leap && m.down <= 0 && (m.rush ?? 1) >= RUNS.lunge.times;
+    // (Still turning round, his chest and his arms are the turn's: both at once would throw his head and his hands.)
+    const on = !!foe && !m.leap && m.down <= 0 && (m.rush ?? 1) >= RUNS.lunge.times && !/^cv/.test(r.doing);
     this.lunges = Math.max(0, Math.min(1, this.lunges + (on ? dt / 0.1 : -dt / 0.16)));
     if (!this.lunges || !foe || m.leap || m.down > 0) return void (this.lunges = 0);
     const k = this.lunges * this.lunges * (3 - 2 * this.lunges), c = r.joints().chest, dx = foe.x - m.x, dy = foe.y - m.y, d = Math.hypot(dx, dy) || 1, far = 0.36 * r.tall;
-    // (At his man, as far as arms go, no farther. Still turning round, his chest is the turn's: both at once would throw his head.)
+    // (At his man, as far as arms go, no farther.)
     const at: V3 = [c[0] + m.vx * dt + (dx / d) * far, c[1] - 0.04 * r.tall, c[2] - m.vy * dt - (dy / d) * far];
-    r.toBall = { at, k: [k, k], palm: 0, into: 0.1, trunk: [/^cv/.test(r.doing) ? 0 : 0.8 * k, 0], look: at, eyes: k };
+    r.toBall = { at, k: [k, k], palm: 0, into: 0.1, trunk: [0.8 * k, 0], look: at, eyes: k };
   }
   private hands(r: Shown, m: Man, w: Air, rising: number, other: Rival | null, dt: number, c0: Contact | null, whole: boolean) {
     this.shown = this.pull = this.holds = null;
