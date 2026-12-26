@@ -35,6 +35,12 @@ describe("what a defender makes of a ball", () => {
     const w = within({ ahead: 2, right: 0, high: 0.82 });
     expect(w.ahead).toBeCloseTo(0.4);
   });
+  it("a ball that hops between them has his hand on it as well: one that is there, or none of these", () => {
+    const foe = { id: "wr", far: 0.9, hands: true, up: true, ends: "bobbled" } as unknown as AskedD["foe"];
+    expect(chooseDefend(ask("jump", "robbed", -0.9, 0.9, 1.6, { foe }), [])).toBeNull();
+    const c = chooseDefend(ask("jump", "robbed", 0.2, 0.05, 1.1, { foe }), [])!;
+    expect(Math.hypot(c.left.ahead, c.left.right)).toBeLessThan(0.3);
+  });
   it("laid out he is like anybody", () => {
     for (const st of ["dive", "stretch"] as const) for (const e of ["caught", "knocked", "short"] as const) expect(chooseDefend(ask(st, e, 0.3, -0.3, 0.6), [])).toBeNull();
   });

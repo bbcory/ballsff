@@ -167,7 +167,7 @@ export class AirMan {
   private catches(r: Shown, m: Man, w: Air, c: Contact | null, bring?: (dx: number, dy: number) => void): boolean {
     if (c && (c.stance === "stand" || c.stance === "run") && this.plan?.n !== c.n) {
       // Settled anew: another ball for him, or the same one otherwise. (What he has begun he goes on with, if it is still that one.)
-      const his = this.pair.alone, one = !his ? chooseCatch(c, this.last) : his.id.startsWith("ct") ? his : null;
+      const his = this.pair.alone, one = !his ? (c.ends === "short" ? null : chooseCatch(c, this.last)) : his.id.startsWith("ct") ? his : null;
       this.plan = { n: c.n, c: one, on: !!r.taking && !!one && r.taking.id === one.id };
       if (one && bring) {
         const [s, k] = [Math.sin(c.body.dir), Math.cos(c.body.dir)], { ahead, right } = one.left;

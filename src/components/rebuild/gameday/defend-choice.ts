@@ -53,6 +53,8 @@ const BODY = { grass: 0.24, jump: 0.3 } as const;
 const ARM = { grass: 0.24, jump: 0.34 } as const;
 /** His shoulder over his soles, and as far from it as a hand comes (shares of his height). */
 const SHOULDER = 0.82, REACH = 0.4;
+/** Is his hand on it? Also when it hops between the two of them and it is the other one who has let it go. */
+export const onIt = (c: AskedD) => c.ends === "caught" || c.ends === "knocked" || c.ends === "bobbled" || (c.ends === "robbed" && c.foe?.ends === "bobbled");
 /** A ball he doesn't get to: the place his hand goes instead, towards it as far as it comes. */
 export function within(at: AskedD["at3"]): AskedD["at3"] {
   const [x, y, z] = [at.ahead, at.right, at.high - SHOULDER], d = Math.hypot(x, y, z), f = d > REACH ? REACH / d : 1;
@@ -68,7 +70,7 @@ export function defends(c: AskedD, more = 1): (DefendChosen & { score: number })
   const feet = c.stance === "jump" ? "jump" : "grass";
   // (Too late, or somebody was there first: he goes for it all the same, and his hand is short of it.)
   const end = c.ends === "caught" ? "caught" : "knocked";
-  const gets = c.ends === "caught" || c.ends === "knocked", want = gets ? c.at3 : within(c.at3);
+  const gets = onIt(c), want = gets ? c.at3 : within(c.at3);
   // (Not there anyway: the nearest will do, however far that is. He always goes for it.)
   const room = gets ? more : 9;
   const ahead = !!c.foe && c.foe.far < 1.6;

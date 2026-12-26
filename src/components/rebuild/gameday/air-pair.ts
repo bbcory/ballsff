@@ -4,7 +4,7 @@
  */
 import type { Man } from "@/lib/rebuild/play/air";
 import type { Contact } from "@/lib/rebuild/play/contact";
-import { chooseDefend, type DefendChosen } from "./defend-choice";
+import { chooseDefend, type DefendChosen, onIt } from "./defend-choice";
 import { CONTACT, DOWN, ducks, frameAt, twoFor } from "./two-up";
 
 /** What it needs of a man in the picture (Rig). */
@@ -37,6 +37,8 @@ interface Plan {
   /** The frame his hand is on it. */
   at: number;
   on: boolean;
+  /** Chosen so that his hand is on it. */
+  hand: boolean;
 }
 
 export class PairMan {
@@ -115,7 +117,7 @@ export class PairMan {
       if (this.plan?.on || !fc || !foe || m.leap || m.down > 0 || now >= fc.t) return;
       // Somebody goes over the top of him.
       const left = fc.t - now, d = ducks(fc, { x: m.x + m.vx * left, y: m.y + m.vy * left, dir: m.dir, speed: Math.hypot(m.vx, m.vy) }, m.tall);
-      this.plan = d && { key, id: d.id, flip: d.flip, two: false, t: fc.t, press: null, lands: fc.t, at: d.frame, on: false };
+      this.plan = d && { key, id: d.id, flip: d.flip, two: false, t: fc.t, press: null, lands: fc.t, at: d.frame, on: false, hand: false };
       return;
     }
     if (now >= c.t) return;
@@ -127,21 +129,22 @@ export class PairMan {
     if (id?.startsWith("ct")) this.last.unshift(id);
     if (!id || id.startsWith("ct")) {
       // (What he has begun he goes on with, by the new times, unless it shows another end than it is going to have for him.)
-      const p = this.plan, fine = !!p?.on && c.stance === "jump" && p.press !== null && GOT(p.id) === (c.ends === "caught");
+      const p = this.plan, fine = !!p?.on && c.stance === "jump" && p.press !== null && GOT(p.id) === (c.ends === "caught") && !(m.side === "d" && onIt(c) && !p.hand);
       return void (this.plan = fine ? { ...p!, key, t: c.t, lands: c.lands ?? p!.lands } : null);
     }
     const up = c.stance === "jump", was = this.plan;
     if (was?.on && up && was.press !== null) {
       // Settled anew while he is up there. The same end for him: he goes on with what he has begun. And with hardly any time left nobody begins something else.
-      const like = GOT(was.id) === GOT(id), late = c.t - now < 0.08;
+      // (Not when his hand ought to be on it now: the one he is in may be going somewhere else.)
+      const like = GOT(was.id) === GOT(id) && !(onIt(c) && !was.hand), late = c.t - now < 0.08;
       if ((like && (late || (!mine && !was.two))) || (mine && was.two && was.id === id)) return void (this.plan = { ...was, key, t: c.t, lands: c.lands ?? was.lands });
     }
     const same = was?.on && was.id === id && was.flip === (mine ?? alone)!.flip;
-    this.plan = { key, id, flip: (mine ?? alone)!.flip, two: !!mine, t: c.t, press: up ? (c.press ?? c.at) : null, lands: c.lands ?? c.t + (DOWN - CONTACT) / 30, at: alone?.frame ?? CONTACT, on: !!same };
+    this.plan = { key, id, flip: (mine ?? alone)!.flip, two: !!mine, t: c.t, press: up ? (c.press ?? c.at) : null, lands: c.lands ?? c.t + (DOWN - CONTACT) / 30, at: alone?.frame ?? CONTACT, on: !!same, hand: onIt(c) };
     if (!bring || this.brought === c.n) return;
     this.brought = c.n;
     if (mine) bring(...mine.bring);
-    else if (alone && (c.ends === "caught" || c.ends === "knocked")) {
+    else if (alone && onIt(c)) {
       const [s, k] = [Math.sin(c.body.dir), Math.cos(c.body.dir)], { ahead, right } = alone.left;
       bring((s * ahead + k * right) * m.tall, (k * ahead - s * right) * m.tall);
     }
