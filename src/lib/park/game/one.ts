@@ -4,7 +4,8 @@
  * game does to the row. The game itself is the park's (game.ts), with nothing checked and nobody else on the floor.
  *
  * The men get better in what they can do and in how well they let go of a shot, never by luck: a good thumb beats the first nearly always,
- * and its row mostly ends at the fourth; an ordinary one's at the second or third (counted: docs/park-game.md).
+ * and about half its rows end by the fifth, without the one second chance; an ordinary one's by the third (counted: docs/park-game.md).
+ * The first is softer than the rest by a good bit: whoever is new here should seldom go home with nothing.
  */
 import type { NAttrs } from "@/lib/rebuild/nba/types";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
@@ -20,7 +21,7 @@ export const ONE = { to: 7, by: 1 } as const;
  * the last (scripts/gameday/row.ts counts it). After the last of them it starts over with the fourth, better still.
  */
 const LINE: readonly (readonly [string, number, number, Habit])[] = [
-  ["sunday", 0, -6, "shoots"], ["sunday", 1, -2, "back"], ["sunday", 2, 7, "fakes"], ["rattlers", 0, 34, "right"],
+  ["sunday", 0, -13, "shoots"], ["sunday", 1, -2, "back"], ["sunday", 2, 7, "fakes"], ["rattlers", 0, 34, "right"],
   ["rattlers", 2, 30, "rim"], ["watch", 0, 28, "pulls"], ["light", 2, 36, "back"], ["deep", 2, 27, "pulls"],
   ["screen", 0, 34, "left"], ["watch", 2, 33, "right"], ["deep", 0, 35, "left"], ["hands", 0, 22, "reaches"],
   ["regulars", 1, 36, "reaches"], ["screen", 1, 36, "shadesRight"], ["hands", 1, 23, "fakes"], ["hands", 2, 26, "shadesLeft"],
