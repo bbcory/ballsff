@@ -1,4 +1,5 @@
 /** Career — Legacy: every season, everything won, and what it adds up to. */
+import { GuysCard, type GuyAct } from "./guys";
 import { useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import type { CareerSave, SeasonLine, Squad } from "@/lib/career/contract";
@@ -10,7 +11,7 @@ import { SquadPage } from "./box-score";
 const BAR = 74;
 const STAGE: Record<string, string> = { hs: "High school", college: "College", pro: "Pro", predraft: "Before the draft", retired: "After" };
 
-export function LegacyTab({ kit, save }: { kit: Kit; save: CareerSave; colors: unknown }) {
+export function LegacyTab({ kit, save, onGuy }: { kit: Kit; save: CareerSave; colors: unknown; onGuy?: GuyAct | undefined }) {
   const p = save.player;
   const lines = kit.world.history(save.world);
   const squads = kit.world.squads?.(save.world) ?? [];
@@ -106,6 +107,7 @@ export function LegacyTab({ kit, save }: { kit: Kit; save: CareerSave; colors: u
       ) : (
         <p className="cr-empty">Your first season goes here when it's over.</p>
       )}
+      <GuysCard kit={kit} save={save} onAct={onGuy} />
       {squads.length > 0 && (
         <>
           <h2 className="rx-h !mb-2">Your teams</h2>

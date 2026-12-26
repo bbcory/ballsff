@@ -442,6 +442,40 @@ export interface Squad {
   mates: MateLine[];
 }
 
+/**
+ * One of "his guys": a teammate he plays well with (picked by the world, or starred by him), or his rival. The world
+ * follows each one for the whole career: where he signs, what he does there, whether he is drafted and by whom.
+ */
+export interface Guy {
+  id: string;
+  name: string;
+  pos: string;
+  kind: "mate" | "rival";
+  /** 0…100: how close the two of them are (a rival: how much the two of them have been through). */
+  bond: number;
+  /** He starred him himself (the world picked the others). */
+  mine?: boolean;
+  /** Recruiting stars while he is in high school. */
+  stars?: number;
+  ovr?: number;
+  /** Where he is now, and whether that is his own team. */
+  at: { stage: Stage; team: string; ab: string; with: boolean };
+  /** His latest season in a line ("58 catches, 791 yards, 6 TD"). */
+  line?: string;
+  /** What has happened to him, oldest first. */
+  log: { season: number; t: string }[];
+  draft?: { year: number; round: number | null; pick: number | null; team: string };
+  /** Out of football. */
+  done?: boolean;
+}
+export interface GuysView {
+  guys: Guy[];
+  /** Teammates he could star right now, the ones he has done the most with first. */
+  add: { id: string; name: string; pos: string; note: string }[];
+  /** How many more he can star. */
+  room: number;
+}
+
 /** What comes back from a game, however it was played. */
 export interface GameResult {
   mode: GameMode;
@@ -592,6 +626,8 @@ export interface WorldKit<W = unknown> {
   people(w: W): Person[];
   /** His teams in finished seasons, oldest first: who he played with and what they did. */
   squads?(w: W): Squad[];
+  /** His guys (teammates and rivals the world follows). Star one with `act(w, p, "guy:star", { option: id })`, let one go with `"guy:drop"`. */
+  guys?(w: W, p: CareerPlayer): GuysView;
   draft(w: W, p: CareerPlayer): DraftView | null;
   /** Draft night, pick by pick, once it has happened. */
   draftNight(w: W): DraftPick[] | null;

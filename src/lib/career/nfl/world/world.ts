@@ -16,6 +16,7 @@ import { FOOTBALL_GEAR } from "./gear";
 import { COLLEGE_SCENES } from "./scenes-college";
 import { HS_SCENES } from "./scenes-hs";
 import { PRO_SCENES } from "./scenes-pro";
+import { dropGuy, guysAfterDraft, guysAfterGame, guysCollegeSeason, guysEnterClass, guysOnTransfer, guysToCollege, guysView, pitchAct, pitchTodo, seatGuys, starGuy } from "./guys";
 import { HS_GAMES, ORIGINS, createHs, doVisit, hsCast, hsTodos, originOf, refreshInterest, starsAfter, starsShown } from "./hs";
 import { confTable, top25 } from "./league";
 import { mock, newPre, preAct, preTodos, showcaseGame } from "./predraft";
@@ -98,6 +99,8 @@ export function nowOf(w: NflWorld, p: CareerPlayer): Now {
   } else if (w.stage === "retired") {
     when = "Retired";
   }
+  const pitch = w.stage === "hs" || w.stage === "college" ? pitchTodo(w) : null;
+  if (pitch) todos = [pitch, ...todos];
   return { stage: w.stage, season: (w.stage === "pro" || w.stage === "retired") && w.pro ? proYear(w.pro) : w.year, when, team: teamOf(w), todos };
 }
 
@@ -112,6 +115,14 @@ export function actOn(w0: NflWorld, p: CareerPlayer, todo: string, input?: { opt
   const opt = input?.option;
 
   if (todo === "skip") return skipAhead(w, p, opt ?? "week");
+
+  // His guys: star one, let one go, ask one to come along.
+  if (todo.startsWith("guy:")) {
+    if (todo === "guy:star") starGuy(w, p, opt, notes);
+    else if (todo === "guy:drop") dropGuy(w, opt);
+    else if (todo === "guy:pitch") pitchAct(w, opt, notes);
+    return { world: w, facts, notes };
+  }
 
   // The weekly choice at every level.
   const weekly = /^(hs|c|p):choice:(.+)$/.exec(todo);
@@ -202,6 +213,8 @@ function actHs(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefin
     if (hs.top3.length === Math.min(3, hs.offers.length)) facts.push({ k: "top3", v: hs.top3.join(","), t: `Top three: ${hs.top3.map((ab) => school(ab).name).join(", ")}` });
   } else if ((todo === "hs:sign" || todo === "hs:walkon") && opt) {
     hs.signed = opt;
+    // His guys can be asked to come along, each once.
+    if ((w.guys ?? []).some((g) => !g.done && g.kind === "mate")) w.pitch = opt;
     facts.push({ k: "commit", v: opt, t: `Signed with ${school(opt).name}` });
     if (todo === "hs:walkon") facts.push({ k: "walkon", v: opt, t: `Walked on at ${school(opt).name}` });
   } else if (todo === "hs:campus" && hs.signed) {
@@ -213,6 +226,8 @@ function actHs(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefin
     // A promise is checked against the room on the day he arrives: it holds only if it was true then.
     const promised = !!hs.promise[ab];
     const col = collegeYear(w, p, ab, year, undefined, promised);
+    guysToCollege(w, col, notes);
+    seatGuys(w, p, col);
     if (promised) col.promise = { what: hs.promise[ab] as string, by: 6 };
     const o = originOf(w.origin);
     col.coach.trust = clamp(col.coach.trust + (o.trust - 60) / 2, 0, 100);
@@ -303,8 +318,11 @@ function actCollege(w: NflWorld, p: CareerPlayer, todo: string, opt: string | un
 function nextCollegeYear(w: NflWorld, p: CareerPlayer, ab: string, facts: Fact[], notes: string[], player: NonNullable<Step<NflWorld>["player"]>) {
   const prev = w.col as ColState;
   const year = prev.run.year + 1;
+  guysCollegeSeason(w, prev, notes);
   w.year = year;
   const col = collegeYear(w, p, ab, year, prev);
+  if (ab !== prev.ab) guysOnTransfer(w, ab);
+  seatGuys(w, p, col);
   if (ab !== prev.ab) col.coach.trust = 48;
   w.col = col;
   collegeCast(w);
@@ -317,6 +335,8 @@ function nextCollegeYear(w: NflWorld, p: CareerPlayer, ab: string, facts: Fact[]
 
 /** He declares: the league (and its real draft class) is set up now. */
 function declare(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: string[]) {
+  if (w.col) guysCollegeSeason(w, w.col, notes);
+  delete w.pitch;
   w.stage = "predraft";
   w.pre = newPre();
   w.pre.showcase = showcaseGame(w);
@@ -336,6 +356,7 @@ function buildLeague(w: NflWorld, p: CareerPlayer, notes: string[]) {
   const league = makeLeague(pack, w.seed, draftYear);
   w.year = league.draft?.y ?? draftYear;
   w.pro = { league, t: -1, seasons: 0, chose: [], filed: [], seen: [], phase: "season", decided: [], starts: {} };
+  guysEnterClass(w, league);
   enterClass(w, league, p, w.injuries ?? 0);
   mock(w, league, p, "Declared");
   void notes;
@@ -355,8 +376,10 @@ function draftNight(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: string[]
   syncMe(save, p);
   enterClass(w, save, p, w.injuries ?? 0);
   const projected = w.mocks[w.mocks.length - 1]?.pick ?? null;
+  guysEnterClass(w, save);
   const res = runDraft(w, save, p, w.seed);
   w.night = res.picks;
+  guysAfterDraft(w, save, res.picks, res.team, notes);
   facts.push(...draftFacts(res, save, projected));
   const me = save.players.find((x) => x.id === meId(p));
   if (res.at == null || !me) {
@@ -669,6 +692,7 @@ export function playedOn(w0: NflWorld, p: CareerPlayer, todo: string, r: GameRes
     const g = hs.run.games.find((x) => x.id === todo && !x.res);
     if (g) {
       addGame(hs.run, g, r, true);
+      guysAfterGame(w, p, r.box, r.grade, notes);
       const before = starsShown(hs.stars);
       hs.stars = starsAfter(hs.stars, r.grade);
       hs.starsLine.push(Math.round(hs.stars * 10) / 10);
@@ -688,6 +712,7 @@ export function playedOn(w0: NflWorld, p: CareerPlayer, todo: string, r: GameRes
   } else if (w.stage === "college" && w.col) {
     const backup = !isStarter(w.col, p);
     collegePlayed(w, p, todo, r, facts, notes);
+    if (w.col.phase === "season" || r.box) guysAfterGame(w, p, r.box, r.grade, notes);
     collegeCast(w);
     void backup;
     const g = w.col.run.games.find((x) => x.id === todo);
@@ -956,6 +981,7 @@ export const footballWorld: WorldKit<NflWorld> = {
   history: (w) => w.hist,
   people: peopleOf,
   squads: (w) => w.squads ?? [],
+  guys: guysView,
   draft: draftOf,
   draftNight: (w): DraftPick[] | null => w.night ?? null,
   gear: FOOTBALL_GEAR,

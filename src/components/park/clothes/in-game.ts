@@ -4,9 +4,7 @@
  * decided once, as the game opens: late or missing clothes mean a uniform all game.
  */
 import { useEffect, useState } from "react";
-import { parkTeam } from "@/lib/park/game/teams";
-import { SQUAD_NOW } from "./park-outfits";
-import { TEAM_OUTFITS } from "./team-outfits";
+import { gameOutfits, myOutfit } from "./mine";
 import { dressGame, loadStreet, type Outfit } from "./wear";
 
 export function useParkClothes(): void {
@@ -24,5 +22,5 @@ export function useDressed(who: () => Record<string, Outfit | undefined>): void 
     return () => worn.off();
   }, [worn]);
 }
-/** Three on three in Park: your squad and the team they play. */
-export const useGameClothes = (foe: string): void => useDressed(() => ({ ...SQUAD_NOW, ...Object.fromEntries(parkTeam(foe).players.map((p, i) => [p.id, TEAM_OUTFITS[parkTeam(foe).id]?.[i]])) }));
+/** Three on three in Park: you in what you picked in the closet, your side in your color, and the team you play. `you`: your player's id. */
+export const useGameClothes = (foe: string, you?: string): void => useDressed(() => gameOutfits(foe, myOutfit(), you));

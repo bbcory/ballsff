@@ -8,7 +8,12 @@ import { arcadeAppearance } from "@/components/rebuild/nba/gameday/arcade-looks"
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import type { StageMan } from "./squad-stage";
 
-const LEVEL = 1;
+export type Stage = Awaited<ReturnType<typeof openStage>>;
+
+/** What the camera is on: how high (a share of him), how much of him fills the picture from top to bottom, and at least from side to side. */
+export type Part = "full" | "top" | "legs" | "head" | "feet";
+type Shot = [high: number, tall: number, wide: number];
+const PARTS: Record<Part, Shot> = { full: [0.55, 1.24, 0.66], top: [0.755, 0.68, 0.64], legs: [0.3, 0.62, 0.5], head: [0.925, 0.35, 0.35], feet: [0.095, 0.3, 0.47] };
 /** How each spot stands, so three men never stand alike. */
 // (Basketball's own standing moves: the shared list of names only knows the ones both sports have.)
 const POSES = ["i_hips", "i_tall", "i_shake"] as string[] as Move[];
@@ -18,7 +23,8 @@ interface Up {
   man: { meshes: THREE.SkinnedMesh[]; dispose(): void };
   seed: number;
 }
-export async function openStage(canvas: HTMLCanvasElement) {
+/** `level`: how finely he is made (0 for one man close up). */
+export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
   await Promise.all([loadAthletes("nba"), loadHero(LEVEL)]);
   const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -43,11 +49,25 @@ export async function openStage(canvas: HTMLCanvasElement) {
   const cam = new THREE.PerspectiveCamera(22, 1, 0.1, 200);
   const up: (Up | undefined)[] = [];
   let step = 4;
+  let seats = 3;
+  // One man alone: where the camera is, where it is going, and how far he is turned.
+  let at: Shot = [...PARTS.full];
+  let to: Part = "full";
+  let [turnNow, turnTo] = [0.3, 0.3];
+  /** The camera on one man. */
+  const frameOn = ([y, tall, wide]: Readonly<Shot>, H: number) => {
+    const half = Math.tan((cam.fov * Math.PI) / 360);
+    const d = Math.max((tall * H) / (2 * half), (wide * H) / (2 * half * cam.aspect));
+    cam.position.set(0, y * H + d * 0.05, d);
+    cam.lookAt(0, y * H, 0);
+    cam.updateProjectionMatrix();
+  };
   const size = () => {
     const { clientWidth: w, clientHeight: h } = canvas;
     if (!w || !h) return;
     r.setSize(w, h, false);
     cam.aspect = w / h;
+    if (seats === 1) return;
     // Far enough back for the tallest man and for a third of the width each.
     const half = Math.tan((cam.fov * Math.PI) / 360);
     const d = Math.max(8.1 / (2 * half), (3 * 4.3) / (2 * half * cam.aspect));
@@ -68,7 +88,34 @@ export async function openStage(canvas: HTMLCanvasElement) {
     u.ath.root.removeFromParent();
     up[i] = undefined;
   };
+  /** Makes one man, standing nowhere yet. */
+  const make = (m: StageMan, k: string): Up => {
+    const ap = appearanceOf({ id: m.id, ht: m.ht, wt: m.wt, ...(m.look ? { look: m.look } : {}) } as Parameters<typeof appearanceOf>[0]);
+    const ath = new Athlete(m.ht / 12, ap.build, "arcade", true);
+    const seed = [...m.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+    const blue = "#1d4ed8";
+    const man = makeHero(ath, { ap: arcadeAppearance(ap, m.id), build: ap.build, gear: gearForGame(m.outfit, [LEVEL]), level: LEVEL, seed, kit: { body: blue, edge: "#f8fafc", ink: "#f8fafc", word: "", num: m.num ?? "1", name: "", shoe: m.outfit?.shoe ?? "#f8fafc", accent: m.outfit?.shoeB ?? blue, sole: m.outfit?.sole ?? "#f8fafc", sock: "#f8fafc", side: 1 } });
+    return { key: k, ath, man, seed };
+  };
+  /** One step of standing there. */
+  const stand = (u: Up, dt: number, t: number, pose: string) => {
+    const a = u.ath;
+    const mesh = u.man.meshes[0]!;
+    const first = !mesh.userData["seen"];
+    mesh.userData["seen"] = true;
+    a.shape[0] = a.shape[1] = "easy";
+    a.root.updateMatrixWorld(true);
+    a.move({ dt, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: first, clock: t + (u.seed % 7), seed: (u.seed % 97) / 97, hoops: true, stand: pose as Move });
+    const d = new Drive();
+    d.look = 0;
+    a.finish(d, dt, first);
+    a.flow(dt, first);
+  };
   const show = async (men: readonly StageMan[]) => {
+    if (men.length !== seats) {
+      seats = men.length;
+      size();
+    }
     const mine = ++turn;
     // (Clothes that don't come: he stands there in a uniform.)
     await Promise.all(men.map((m) => (m.outfit ? loadStreet(LEVEL, piecesOf(m.outfit)).catch(() => undefined) : null)));
@@ -77,15 +124,11 @@ export async function openStage(canvas: HTMLCanvasElement) {
       const k = JSON.stringify(m);
       if (up[i]?.key === k) return;
       drop(i);
-      const ap = appearanceOf({ id: m.id, ht: m.ht, wt: m.wt, ...(m.look ? { look: m.look } : {}) } as Parameters<typeof appearanceOf>[0]);
-      const ath = new Athlete(m.ht / 12, ap.build, "arcade", true);
-      const seed = [...m.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
-      const blue = "#1d4ed8";
-      const man = makeHero(ath, { ap: arcadeAppearance(ap, m.id), build: ap.build, gear: gearForGame(m.outfit, [LEVEL]), level: LEVEL, seed, kit: { body: blue, edge: "#f8fafc", ink: "#f8fafc", word: "", num: m.num ?? "1", name: "", shoe: m.outfit?.shoe ?? "#f8fafc", accent: m.outfit?.shoeB ?? blue, sole: m.outfit?.sole ?? "#f8fafc", sock: "#f8fafc", side: 1 } });
+      const u = make(m, k);
       // (The shape of somebody, not a person yet.)
-      if (m.dark) for (const x of man.meshes) x.material = shape;
-      scene.add(ath.root);
-      up[i] = { key: k, ath, man, seed };
+      if (m.dark) for (const x of u.man.meshes) x.material = shape;
+      scene.add(u.ath.root);
+      up[i] = u;
     });
     for (let i = men.length; i < up.length; i++) drop(i);
   };
@@ -97,27 +140,67 @@ export async function openStage(canvas: HTMLCanvasElement) {
     if (document.hidden || t - last < 15) return;
     const dt = Math.min(0.05, (t - last) / 1000 || 0);
     last = t;
+    const alone = seats === 1 ? up[0] : undefined;
+    if (alone) {
+      const k = 1 - Math.exp(-dt * 8);
+      turnNow += (turnTo - turnNow) * k;
+      at = at.map((v, i) => v + (PARTS[to][i]! - v) * k) as Shot;
+      alone.ath.root.position.set(0, 0, 0);
+      alone.ath.root.rotation.y = turnNow;
+      frameOn(at, alone.ath.H);
+    }
     up.forEach((u, i) => {
       if (!u) return;
-      const a = u.ath;
-      a.root.position.set((i - (up.length - 1) / 2) * step, 0, i === 1 ? 0.5 : 0);
-      // The two outside turn a little toward the middle.
-      a.root.rotation.y = (1 - i) * 0.24;
-      a.shape[0] = a.shape[1] = "easy";
-      a.root.updateMatrixWorld(true);
-      const first = !u.man.meshes[0]!.userData["seen"];
-      a.move({ dt, vf: 0, vl: 0, af: 0, al: 0, low: false, ball: false, snap: first, clock: t / 1000 + (u.seed % 7), seed: (u.seed % 97) / 97, hoops: true, stand: POSES[i % 3]! });
-      const d = new Drive();
-      d.look = 0;
-      a.finish(d, dt, first);
-      a.flow(dt, first);
-      u.man.meshes[0]!.userData["seen"] = true;
+      if (u !== alone) {
+        u.ath.root.position.set((i - (up.length - 1) / 2) * step, 0, i === 1 ? 0.5 : 0);
+        // The two outside turn a little toward the middle.
+        u.ath.root.rotation.y = (1 - i) * 0.24;
+      }
+      stand(u, dt, t / 1000, alone ? "i_tall" : POSES[i % 3]!);
     });
     r.render(scene, cam);
   };
   raf = requestAnimationFrame(frame);
   return {
     show: (m: readonly StageMan[]) => void show(m),
+    /** One man alone: turn him (radians), and come closer to a part of him. */
+    spin: (by: number) => void (turnTo += by),
+    look(p: Part) {
+      to = p;
+      // Back round to the front, the short way.
+      turnTo = Math.round(turnTo / (Math.PI * 2)) * Math.PI * 2 + 0.3;
+    },
+    /** A small picture of a man in something, for a shelf: drawn between two frames, so nothing shows of it. Empty when it can't be. */
+    async shot(m: StageMan, part: Part): Promise<string> {
+      if (m.outfit) await loadStreet(LEVEL, piecesOf(m.outfit)).catch(() => undefined);
+      await new Promise((ok) => requestAnimationFrame(ok));
+      const px = Math.min(canvas.width, canvas.height, 224);
+      const out = document.createElement("canvas");
+      const g = out.getContext("2d");
+      if (dead || px < 32 || !g) return "";
+      const u = make(m, "shot");
+      const [was, aspect] = [up.map((x) => x?.ath.root.visible), cam.aspect];
+      for (const x of up) if (x) x.ath.root.visible = false;
+      scene.add(u.ath.root);
+      u.ath.root.rotation.y = 0.3;
+      for (let i = 0; i < 3; i++) stand(u, 1 / 60, 1, "i_tall");
+      cam.aspect = 1;
+      frameOn(PARTS[part], u.ath.H);
+      const dpr = r.getPixelRatio();
+      r.setViewport(0, 0, px / dpr, px / dpr);
+      r.render(scene, cam);
+      out.width = out.height = px;
+      g.drawImage(canvas, 0, canvas.height - px, px, px, 0, 0, px, px);
+      u.man.dispose();
+      u.ath.root.removeFromParent();
+      up.forEach((x, i) => x && (x.ath.root.visible = was[i] ?? true));
+      cam.aspect = aspect;
+      r.setViewport(0, 0, canvas.width / dpr, canvas.height / dpr);
+      if (up[0] && seats === 1) frameOn(at, up[0].ath.H);
+      else size();
+      r.render(scene, cam);
+      return out.toDataURL("image/webp", 0.85);
+    },
     stop() {
       dead = true;
       cancelAnimationFrame(raf);
