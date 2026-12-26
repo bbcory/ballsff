@@ -59,6 +59,10 @@ export const HABIT = {
   /** `pulls`: feet from the rim. `waits`: seconds left when he goes. `quick`, `shoots`: steps after it is live again. */
   pull: [10, 16],
   wait: 7,
+  /** `left`, `right`: steps after it is live before he goes. */
+  hand: 54,
+  /** And until then he takes no jump shot from out there: he is going to his side. */
+  goesBy: 240,
   quick: 14,
   aim: 75,
   /** Stopped: this near (feet), this far over to his side (feet), or left alone by this much out there (feet); and how long it holds him (steps). */
@@ -166,6 +170,8 @@ export function plays(sim: HoopSim, h: Ent): boolean {
     sim.gather(h, true);
     return true;
   }
+  // (He stands up top with it for a moment before he goes: long enough to see which hand it is in.)
+  if ((k === "left" || k === "right") && p.since < HABIT.hand) return still();
   if (k === "waits" && left > HABIT.wait) {
     p.waited = true;
     return still();
@@ -176,7 +182,7 @@ export function plays(sim: HoopSim, h: Ent): boolean {
     return true;
   }
   // (Those who are going to the rim don't stand and think about it.)
-  if ((k === "rim" || k === "pulls" || k === "waits" || k === "left" || k === "right") && p.since === 24 && k !== "waits") sim.drive = Math.max(sim.drive, sim.n + 62);
+  if ((k === "rim" || k === "pulls" || k === "waits" || k === "left" || k === "right") && p.since === (k === "left" || k === "right" ? HABIT.hand : 24) && k !== "waits") sim.drive = Math.max(sim.drive, sim.n + 62);
   return false;
 }
 /**
@@ -243,5 +249,5 @@ export function sideOf(sim: HoopSim, h: Ent) {
 export const mayShoot = (sim: HoopSim, h: Ent, left: number): boolean => {
   const k = habitOf(sim, h.team);
   const rim = rimDist(h.x, h.y);
-  return left < 2 || !(k === "rim" || (k === "pulls" && !(rim > HABIT.pull[0] && rim < HABIT.pull[1])) || ((k === "left" || k === "right") && rim > 20 && sim.park!.since < 90));
+  return left < 2 || !(k === "rim" || (k === "pulls" && !(rim > HABIT.pull[0] && rim < HABIT.pull[1])) || ((k === "left" || k === "right") && rim > 20 && sim.park!.since < HABIT.goesBy));
 };

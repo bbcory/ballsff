@@ -20,9 +20,9 @@ export const ONE = { to: 7, by: 1 } as const;
  * the last (scripts/gameday/row.ts counts it). After the last of them it starts over with the fourth, better still.
  */
 const LINE: readonly (readonly [string, number, number, Habit])[] = [
-  ["sunday", 0, -6, "shoots"], ["sunday", 1, -2, "back"], ["sunday", 2, 7, "fakes"], ["rattlers", 0, 28, "right"],
+  ["sunday", 0, -6, "shoots"], ["sunday", 1, -2, "back"], ["sunday", 2, 7, "fakes"], ["rattlers", 0, 34, "right"],
   ["rattlers", 2, 30, "rim"], ["watch", 0, 28, "pulls"], ["light", 2, 36, "back"], ["deep", 2, 27, "pulls"],
-  ["screen", 0, 30, "left"], ["watch", 2, 33, "right"], ["deep", 0, 31, "left"], ["hands", 0, 22, "reaches"],
+  ["screen", 0, 34, "left"], ["watch", 2, 33, "right"], ["deep", 0, 35, "left"], ["hands", 0, 22, "reaches"],
   ["regulars", 1, 36, "reaches"], ["screen", 1, 36, "shadesRight"], ["hands", 1, 23, "fakes"], ["hands", 2, 26, "shadesLeft"],
   ["light", 0, 28, "waits"], ["regulars", 2, 39, "waits"], ["regulars", 0, 36, "fakes"], ["deep", 1, 24, "quick"],
   ["rattlers", 1, 22, "jumps"], ["screen", 2, 32, "jumps"], ["light", 1, 26, "up"], ["watch", 1, 34, "up"],
