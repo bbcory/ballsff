@@ -28,6 +28,8 @@ const ARC_ACTIONS = new Set<string>(["hurdle", "dodge", "igniteO", "look", "wrap
  * Two presses got names of their own on Dec 26, 2026 (the carrier's "dive" is "plunge", the corner's "jump" is "jumpRoute").
  * A phone that has not loaded the new game yet only knows the old words, so they are still what goes over the line; both are
  * taken when they come in. (Send the new words once no old phone can be on the other end.)
+ * Until then "jump" and "dive" are still taken on this line: when the jump and the dive of the ball in the air ever go over
+ * it, they need words of their own here (not "jump" and "dive"), or an old phone reads them as these two presses.
  */
 const OLD_WORD: Record<string, string> = { plunge: "dive", jumpRoute: "jump" };
 const HOWS: How[] = ["low", "square", "side", "wrap"];
