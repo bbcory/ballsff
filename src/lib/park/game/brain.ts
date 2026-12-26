@@ -211,7 +211,7 @@ export function parkBall(sim: HoopSim, side: 0 | 1) {
   if (!p.clear) return takeBack(sim, h);
   if (p.since <= 1) callSet(sim, h, br);
   // On fire, with the lane open: off the glass to himself, about every other time it is there.
-  if (!a.tell && sim.n % 4 === 0 && sim.n < a.fire[h.team] && glassy(sim, h)) return offGlass(sim, h, h);
+  if (!a.tell && sim.n % 4 === 0 && sim.n < a.fire[h.team] && parkGlassy(sim, h)) return offGlass(sim, h, h);
   if (!a.tell && sim.n % 6 === 0 && (h.lock ?? 0) === 0) {
     if (sees(sim, h, br)) return;
     if (forces(sim, h, br)) return;
@@ -326,8 +326,8 @@ function value(sim: HoopSim, m: Ent, br: Brain): number {
   return w + clamp(0.13 - br.touch * 0.016, 0, 0.1) * (isThree(m.x, m.y) ? 3 : 2);
 }
 
-/** On fire and on his way in with nobody in front of him: the moment to throw it off the glass to himself. */
-function glassy(sim: HoopSim, h: Ent): boolean {
+/** On fire and on his way in with nobody in front of him: the moment to throw it off the glass to himself. Wider than the arcade game's canGlass; for the computer here, and for a person's press in the Park if the screen wants it. */
+export function parkGlassy(sim: HoopSim, h: Ent): boolean {
   const r = rimDist(h.x, h.y);
   if (r < 8 || r > 19 || sim.toward(h) < 0.6 || h.pl.a.ath < 70) return false;
   if (canGlass(sim, h)) return true;

@@ -12,6 +12,7 @@ import * as THREE from "three";
 import type { Kit } from "@/components/rebuild/gameday/draw";
 import { make as lotMake } from "./lot";
 import { make as roofMake } from "./roof";
+import { make as sandMake } from "./sand";
 import {
   at,
   Baker,
@@ -160,7 +161,7 @@ function sideline(
 }
 
 /** A palm: fat rings up a leaning trunk and a crown of drooping fronds. */
-function palm(
+export function palm(
   m: Mass,
   bk: Baker,
   rnd: () => number,
@@ -208,171 +209,6 @@ function palm(
 // ── the Sand ────────────────────────────────────────────────────────────────
 
 const DAY_HAZE = col("#cfe6f4");
-function sand(g: THREE.Group, keep: Keep, t: { value: number }) {
-  const bk = new Baker({
-    shade: col("#6a7f9c"),
-    top: col("#3c4a5a"),
-    sun: { from: [-26, 62, 30], c: col("#fff0d4").multiplyScalar(0.9) },
-    haze: DAY_HAZE,
-    thick: 0.0011,
-    clear: 420,
-    mid: [0, -150],
-  });
-  const box = boxer(bk);
-  const m = new Mass();
-  const rnd = roll(29);
-  const white = col("#f6f4ee");
-  const coral = col("#ff6b4a");
-  const SAND = col("#ecd9a8");
-  // Beach all round; the sea down the left, darker where the sand is wet, with a line of foam; dunes down the right.
-  floor(m, -160, 700, 1400, -1900, -0.3, SAND, mixed(SAND, DAY_HAZE, 0.3));
-  floor(m, -196, 700, -160, -1900, -0.28, col("#c9b384"));
-  floor(m, -4000, 700, -190, -1900, -0.26, col("#35b6c8"), col("#1b78c4"));
-  for (let z = 640; z > -1800; z -= 46)
-    floor(m, -203 - (rnd() - 0.5) * 8, z, -190 - rnd() * 5, z - 40, -0.2, white);
-  for (let i = 0; i < 16; i++)
-    m.add(
-      new THREE.SphereGeometry(1, 10, 6).scale(70 + rnd() * 60, 16 + rnd() * 16, 90 + rnd() * 60),
-      bk.lit(mixed(SAND, col("#d9c088"), rnd() * 0.6)),
-      at(250 + rnd() * 240, -4, 160 - i * 54),
-    );
-  // Huts in a row on legs, each its own color, and palms between them and the field; a few palms by the water.
-  const paints = ["#ff6b4a", "#2fb7b4", "#ffc23a", "#f6f4ee", "#5aa0ff", "#ff9ad0"];
-  for (let i = 0; i < 9; i++) {
-    const z = 30 - i * 44;
-    const c = col(paints[i % 6]!);
-    for (const [dx, dz] of [
-      [-5, -5],
-      [5, -5],
-      [-5, 5],
-      [5, 5],
-    ] as const)
-      box(m, 0.7, 5, 0.7, col("#8a6a4a"), 150 + dx, 2.5, z + dz);
-    box(m, 14, 10, 14, c, 150, 10, z, { r: 0.4 });
-    m.add(
-      new THREE.ConeGeometry(11.4, 6, 4).rotateY(Math.PI / 4),
-      bk.lit(i % 2 ? white : mixed(c, white, 0.5)),
-      at(150, 18, z),
-    );
-    box(m, 0.3, 6, 4.4, col("#3d5a6c"), 142.9, 9, z);
-  }
-  for (const [x, z, h, l] of [
-    [118, 4, 26, -0.4],
-    [112, -92, 22, 0.3],
-    [122, -176, 28, -0.3],
-    [114, -268, 24, 0.4],
-    [-112, -40, 24, 0.5],
-    [-118, -214, 27, -0.4],
-    [96, -372, 25, 0.2],
-    [-70, -388, 22, -0.3],
-  ] as const)
-    palm(m, bk, rnd, x, z, h, l);
-  // Sunshades down both sides with a lounger each, towels between.
-  for (const s of [-1, 1])
-    for (let z = 8, i = 0; z > -320; z -= 37, i++) {
-      const ux = s * (94 + (i % 2) * 7);
-      box(m, 0.3, 8, 0.3, white, ux, 4, z);
-      const c2 = col(paints[(i + (s > 0 ? 1 : 3)) % 6]!);
-      m.add(
-        new THREE.ConeGeometry(5.6, 2, 10, 1, true),
-        (p, n, out) =>
-          bk.lit(
-            Math.floor(((Math.atan2(p.x - ux, p.z - z) + Math.PI) / TAU) * 10) % 2 ? c2 : white,
-          )(p, n, out),
-        at(ux, 8.5, z),
-      );
-      box(m, 2.4, 0.5, 6.4, col("#d9b888"), ux + s * 2, 0.9, z + 3, { r: 0.2 });
-      box(m, 7, 0.1, 3.4, col(paints[(i + 2) % 6]!), s * 80, 0.06, z - 17, { r: 0.03 });
-    }
-  // A lifeguard's chair past the far end, a pier out into the water, sails.
-  for (const [dx, dz] of [
-    [-4, -4],
-    [4, -4],
-    [-4, 4],
-    [4, 4],
-  ] as const)
-    box(m, 0.8, 16, 0.8, white, -40 + dx, 8, -384 + dz);
-  box(m, 11, 1, 11, white, -40, 16.4, -384, { r: 0.2 });
-  box(m, 11, 8, 9, coral, -40, 21, -385, { r: 0.4 });
-  box(m, 16, 2.4, 300, col("#b88d5c"), -330, 2, -300);
-  for (let d = 0; d < 300; d += 30)
-    for (const dx of [-7, 7]) box(m, 1.6, 12, 1.6, col("#7a5a3a"), -330 + dx, -3, -160 - d);
-  for (const [x, z, s] of [
-    [-520, -120, 1],
-    [-800, -420, 1.4],
-    [-460, -700, 1.2],
-    [-1100, 60, 1.6],
-  ] as const) {
-    m.add(
-      new THREE.SphereGeometry(1, 12, 6, 0, TAU, Math.PI / 2, Math.PI / 2).scale(4, 4 * s, 22 * s),
-      bk.lit(white),
-      at(x, 3 * s, z),
-    );
-    const p = (dz: number, y: number) => V(x, y * s, z + dz * s);
-    m.quad(p(-1, 6), p(-22, 7), p(-1, 62), p(-1, 62), bk.at(white, x, 30, z, 1, 0.3, 0));
-    m.quad(p(2, 6), p(19, 7), p(2, 48), p(2, 48), bk.at(coral, x, 30, z, 1, 0.3, 0));
-  }
-  // Across the bay: hills.
-  for (let i = -5; i <= 5; i++)
-    m.add(
-      new THREE.SphereGeometry(1, 10, 6).scale(
-        520 + ((i * 31 + 99) % 200),
-        110 + ((i * 17 + 50) % 90),
-        200,
-      ),
-      bk.lit(col("#5fae6a")),
-      at(i * 480 + ((i * 53) % 120), -12, -3600),
-    );
-  g.add(solid(m, keep));
-  const people = new People(
-    sideline(
-      [
-        { x: 74, y: 0.06, pose: 1, ground: true, step: 4.4, near: 2 },
-        { x: 84, y: 0, pose: 0, step: 4.2, near: 4 },
-        { x: 100, y: 0, pose: 0, step: 7, near: 99 },
-      ],
-      coral,
-      true,
-      9,
-    ),
-    {
-      key: new THREE.Vector4(...new THREE.Vector3(-26, 62, 30).normalize().toArray(), 0),
-      keyC: col("#fff0d8").multiplyScalar(0.95),
-      reach: 1,
-      shade: col("#6a7fa8").multiplyScalar(1.05),
-      rim: col("#d8ecff").multiplyScalar(0.18),
-      haze: DAY_HAZE,
-      thick: 0.004,
-      fade: [3.5, 10],
-      mid: [0, 0, 130],
-    },
-    keep,
-    9,
-    false,
-    true,
-  );
-  g.add(people.group);
-  crowds.set(g, people);
-  g.add(
-    sky(
-      {
-        low: col("#e6f3fb"),
-        mid: col("#8fd0f8"),
-        high: col("#2580e0"),
-        orb: [-0.26, 0.62, 0.3],
-        orbC: col("#fff4d0").multiplyScalar(1.6),
-        orbSize: 0.0009,
-        stars: 0,
-      },
-      keep,
-    ),
-  );
-  void t;
-}
-
-// ── the Roof ────────────────────────────────────────────────────────────────
-
-const DUSK_HAZE = col("#8a4f78");
 export const LOOKS: Record<FieldId, Look> = {
   lot: {
     grassA: "#2c2f48",
@@ -386,7 +222,7 @@ export const LOOKS: Record<FieldId, Look> = {
     grassB: "#e4cf9a",
     walk: "#ecd9a8",
     fog: ["#cfe6f4", 320, 1500],
-    make: (g, keep, t) => sand(g, keep, t),
+    make: sandMake,
   },
   roof: {
     grassA: "#4f9a48",

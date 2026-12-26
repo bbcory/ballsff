@@ -500,3 +500,26 @@ export function solid(m: Mass, keep: Keep, o: { glow?: number; side?: THREE.Side
   mesh.frustumCulled = false;
   return mesh;
 }
+
+/**
+ * Lets one of three.js's own materials leave out whatever lies past three lines: nearer the near end than `x`, further
+ * than `y` along the place, or higher than `z` (`cut`, shared by every material that is given it). No extra draws.
+ */
+export function leaveOut(m: THREE.Material, cut: { value: THREE.Vector3 }) {
+  const [before, key] = [m.onBeforeCompile, m.customProgramCacheKey()];
+  m.onBeforeCompile = (sh, r) => {
+    before.call(m, sh, r);
+    sh.uniforms["uLeave"] = cut;
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vLeave;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLeave = position;");
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vLeave; uniform vec3 uLeave;")
+      .replace(
+        "void main() {",
+        "void main() {\nif (vLeave.z < uLeave.x || vLeave.z > uLeave.y || vLeave.y > uLeave.z) discard;",
+      );
+  };
+  m.customProgramCacheKey = () => `${key}-leave`;
+  m.needsUpdate = true;
+}

@@ -18,11 +18,11 @@ export const PATTERNS = ["plain", "block", "stripes", "slash", "patches"] as con
 export type Pattern = (typeof PATTERNS)[number];
 /** One set of clothes, as the closet and saves know it. Colors are hex. */
 export interface Outfit {
-  top: "hoodie" | "tee";
+  top: "hoodie" | "tee" | "tank";
   topA: string;
   topB: string;
   topP: Pattern;
-  low: "joggers" | "shorts";
+  low: "joggers" | "shorts" | "jeans";
   lowA: string;
   lowB: string;
   hat: "none" | "cap" | "capback" | "beanie";
@@ -45,8 +45,8 @@ export interface Outfit {
   wristC?: string;
 }
 const ONE_OF = {
-  top: ["hoodie", "tee"],
-  low: ["joggers", "shorts"],
+  top: ["hoodie", "tee", "tank"],
+  low: ["joggers", "shorts", "jeans"],
   hat: ["none", "cap", "capback", "beanie"],
   topP: PATTERNS,
   chain: ["none", "gold", "silver"],
@@ -88,7 +88,7 @@ const waits: Record<string, Promise<void> | undefined> = {};
 /** Every piece of clothing there is. */
 export const PIECES: readonly string[] = Object.keys(STREET_FILES[1]!);
 /** The pieces an outfit is made of. */
-export const piecesOf = (o: Pick<Outfit, "top" | "low" | "chain" | "shoes">): string[] => [o.top, o.low, ...((o.shoes ?? "plain") === "plain" ? [] : [o.shoes!]), ...((o.chain ?? "none") === "none" ? [] : [o.top === "tee" ? "chain" : "chainh"])];
+export const piecesOf = (o: Pick<Outfit, "top" | "low" | "chain" | "shoes">): string[] => [o.top, o.low, ...((o.shoes ?? "plain") === "plain" ? [] : [o.shoes!]), ...((o.chain ?? "none") === "none" ? [] : [o.top === "hoodie" ? "chainh" : "chain"])];
 function piece(level: Level, k: string): Promise<void> {
   const id = `${level}${k}`;
   return (waits[id] ??= fetch(`/rebuild-data/arcade/${STREET_FILES[level]![k]}`)
@@ -144,7 +144,7 @@ function hat(g: Pile, sk: Skull, kind: string, level: Level) {
   };
   const place = (az: number, el: number, r: number): V3 => [HC[0] + Math.sin(az) * Math.sin(el) * r, HC[1] + Math.cos(el) * r, HC[2] + Math.cos(az) * Math.sin(el) * r];
   // [share of the way up from the rim, off his head, which part]
-  const prof: [number, number, number][] = kind === "beanie" ? [[0, -0.0042, 0], [0, 0.0062, 0], [0.001, 0.0085, 2], [0.03, 0.0125, 2], [0.2, 0.0135, 2], [0.255, 0.0115, 2], [0.262, 0.0065, 1]] : [[0, -0.0042, 0], [0, 0.0042, 0], [0.001, 0.0062, 1], [0.03, 0.0082, 1]];
+  const prof: [number, number, number][] = kind === "beanie" ? [[0, -0.0042, 0], [0, 0.0083, 0], [0.0012, 0.0085, 2], [0.03, 0.0125, 2], [0.2, 0.0135, 2], [0.255, 0.0115, 2], [0.262, 0.0065, 1]] : [[0, -0.0042, 0], [0, 0.006, 0], [0.0012, 0.0062, 1], [0.03, 0.0082, 1]];
   const from = prof.at(-1)![0];
   for (let e = 1; e <= E; e++) prof.push([lerp(from, 1, e / E), kind === "beanie" ? 0.0075 + 0.013 * smooth((e / E - 0.25) / 0.75) : 0.009, 1]);
   const rows: V3[][] = prof.map(([t, off]) =>
@@ -169,6 +169,8 @@ function hat(g: Pile, sk: Skull, kind: string, level: Level) {
       const q = Math.hypot(...n);
       n = i === rows.length - 1 || q < 1e-9 ? [0, 1, 0] : [n[0] / q, n[1] / q, n[2] / q];
       if (n[0] * (p[0] - HC[0]) + n[1] * (p[1] - HC[1]) + n[2] * (p[2] - HC[2]) < 0) n = [-n[0], -n[1], -n[2]];
+      // (The lip underneath looks down. Left to the sum above, some of it looked up and caught the light.)
+      if (i < 2) n = [Math.sin((j / A) * Math.PI * 2) * 0.5 * i, i ? -0.866 : -1, Math.cos((j / A) * Math.PI * 2) * 0.5 * i];
       g.add(...p, ...n, j / A - turn / (Math.PI * 2), prof[i]![0], HEAD, ONE, 0, i < 1 ? 110 : 245, 0, 0, KINDS.hat, 0, 0, 0, prof[i]![2]);
     }),
   );
@@ -269,7 +271,7 @@ const tuckUnder = (kind: string) => (sk: Skull) => (x: number, y: number, z: num
 
 // ── the paint ───────────────────────────────────────────────────────────────
 
-const KINDS = { top: 30, low: 31, hat: 32, tee: 33, shorts: 34, chain: 35, runner: 36, hightop: 37 } as const;
+const KINDS = { top: 30, low: 31, hat: 32, tee: 33, shorts: 34, chain: 35, runner: 36, hightop: 37, tank: 38, jeans: 39 } as const;
 const HEAD_GLSL = `
 uniform vec3 topA, topB, lowA, lowB, hatA, hatB, chainC; uniform float printOn; uniform int topP;
 /** Knitted cuffs and hems: soft ribs, gone before they could shimmer. */
@@ -296,6 +298,18 @@ const BODY_GLSL = `else if ( kind == ${KINDS.top} ) {
   if ( printOn > 0.5 ) { bool front = r.z > -0.004; vec2 uv = vec2( ( front ? r.x : - r.x ) / 0.30 + 0.5, ( r.y - 0.575 ) / 0.30 ); if ( uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0 && ax < 0.12 ) { vec3 t = texture2D( kitT, vec2( uv.x * 0.5 + ( front ? 0.0 : 0.5 ), uv.y ) ).rgb; col = mix( col, t, smoothstep( 0.02, 0.10, distance( t, topA ) ) ); } }
   col = mix( col, topB, step( 0.1385, ax ) * step( al, 0.120 ) * aa( 0.1005 - al ) ); col = mix( col, topB * ribs( atan( r.x, r.z ) * 40.0 ), smoothstep( 0.4, 0.6, vK.y ) );
   col = mix( col, topA * 0.42, smoothstep( 0.4, 0.6, vK.z ) ); rough = 0.84; col *= mix( 0.62, 1.0, vK.x );
+} else if ( kind == ${KINDS.tank} ) {
+  // A tank top: the shirt's paint without its sleeves, and a line of the second color round every opening.
+  vec3 r = vR.xyz; col = mix( topA, topB, topMark( r ) );
+  if ( printOn > 0.5 ) { bool front = r.z > -0.004; vec2 uv = vec2( ( front ? r.x : - r.x ) / 0.30 + 0.5, ( r.y - 0.575 ) / 0.30 ); if ( uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0 && ax < 0.12 ) { vec3 t = texture2D( kitT, vec2( uv.x * 0.5 + ( front ? 0.0 : 0.5 ), uv.y ) ).rgb; col = mix( col, t, smoothstep( 0.02, 0.10, distance( t, topA ) ) ); } }
+  vec3 pc = ( vec3( ax, r.yz ) - vec3( 0.16055, 0.79948, 0.01148 ) ) / vec3( 0.0640, 0.0980, 0.1200 ); vec3 nc = ( r - vec3( 0.0, 0.8820, 0.022 ) ) / vec3( 0.0600, 0.0760, 0.0740 );
+  col = mix( col, topB, aa( min( ( length( pc ) - 1.0 ) * 0.075, ( length( nc ) - 1.0 ) * 0.065 ) - 0.0075 ) * step( 0.68, r.y ) );
+  col = mix( col, topA * 0.42, smoothstep( 0.4, 0.6, vK.z ) ); rough = 0.82; col *= mix( 0.62, 1.0, vK.x );
+} else if ( kind == ${KINDS.jeans} ) {
+  // Denim: worn lighter down the front of the leg, a seam down the side, a turned-up hem that shows its pale inside.
+  vec3 r = vR.xyz; float cx = mix( 0.110, 0.082, clamp( ( r.y - 0.10 ) / 0.42, 0.0, 1.0 ) ); float worn = smoothstep( 0.02, 0.06, r.z ) * exp( - pow( ( ax - cx ) / 0.034, 2.0 ) ) * smoothstep( 0.16, 0.30, r.y ) * ( 1.0 - smoothstep( 0.44, 0.54, r.y ) );
+  col = mix( lowA, lowA * 1.5 + 0.05, worn * 0.6 ); col = mix( col, lowB, aa( abs( r.z - 0.006 ) - 0.0016 ) * step( 0.02, ax - cx ) * 0.85 ); col = mix( col, lowA * 0.4 + 0.42, aa( r.y - 0.1525 ) );
+  rough = 0.9; col *= mix( 0.60, 1.0, vK.x );
 } else if ( kind == ${KINDS.shorts} ) {
   vec3 r = vR.xyz; col = lowA; float out1 = ax - mix( 0.095, 0.080, clamp( ( r.y - 0.32 ) / 0.20, 0.0, 1.0 ) );
   col = mix( col, lowB, aa( abs( r.z - 0.006 ) - 0.0150 ) * step( 0.025, out1 ) ); col = mix( col, lowB, aa( r.y - 0.3320 ) );
@@ -316,7 +330,7 @@ const BODY_GLSL = `else if ( kind == ${KINDS.top} ) {
   rough = 0.84; col *= mix( 0.62, 1.0, vK.x );
 } else if ( kind == ${KINDS.hat} ) {
   float a = vMapUv.x * 6.28318;
-  if ( vR.w < 0.5 ) { col = hatA * 0.12; rimK = 0.0; }
+  if ( vR.w < 0.5 ) { col = ( hatSeam > 0.5 ? hatA : hatB ) * 0.3; rimK = 0.0; }
   else if ( vR.w > 2.5 ) { col = hatB; col *= 1.0 - 0.16 * aa( abs( fract( vMapUv.y * 4.0 ) - 0.5 ) - 0.05 ) * step( 0.1, vMapUv.y ); }
   else if ( vR.w > 1.5 ) col = hatB * ribs( a * 34.0 );
   else { col = hatA; if ( hatSeam > 0.5 ) { float s = abs( fract( vMapUv.x * 6.0 + 0.5 ) - 0.5 ) * ( 1.02 - vMapUv.y ); col *= 1.0 - 0.28 * aa( s - 0.012 ); col = mix( col, hatB, step( 0.955, vMapUv.y ) );
@@ -334,7 +348,8 @@ function wear(gear: GearPick, level: Level): Street | null {
   const [top, low] = [files[gear["clTop"]], files[gear["clLow"]]];
   if (!top || !low) return null;
   // (Bare arms, bare legs.)
-  const bare = gear["clTop"] === "tee";
+  const tank = gear["clTop"] === "tank";
+  const bare = gear["clTop"] === "tee" || tank;
   const legs = gear["clLow"] === "shorts";
   const metal = gear["clChain"] ?? "none";
   const links = metal === "none" ? undefined : files[bare ? "chain" : "chainh"];
@@ -347,7 +362,7 @@ function wear(gear: GearPick, level: Level): Street | null {
     shod: !!feet,
     also: bare ? { wrist: gear["clWrist"] ?? "none", wristC: gear["clWristC"] ?? "" } : undefined,
     print: bare && gear["clNum"] === "yes" ? { body: hexOf(gear["clTopA"], "#2b2f38"), ink: hexOf(gear["clTopB"], "#e8e4da") } : undefined,
-    keep: (x, y, z, sock) => (legs && y > (shape === "hightop" ? 0.15 : sock - 0.012) && y < 0.322 && Math.abs(x) < 0.2) || (bare ? (Math.abs(x) < 0.1 && y > 0.872) || (Math.abs(x) < 0.07 && y > 0.815) || (Math.abs(x) > 0.15 && y > 0.46 && downArm(x, y, z) > 0.08) : false) || (Math.abs(x) < 0.1 && y > 0.872) || (Math.abs(x) < 0.058 && y > 0.838) || (y < 0.75 && Math.abs(x) > 0.2 && downArm(x, y, z) > 0.3),
+    keep: (x, y, z, sock) => (legs && y > (shape === "hightop" ? 0.15 : sock - 0.012) && y < 0.322 && Math.abs(x) < 0.2) || (bare ? (Math.abs(x) < 0.1 && y > 0.872) || (Math.abs(x) < 0.07 && y > 0.815) || (Math.abs(x) > (tank ? 0.085 : 0.15) && y > (tank ? 0.7 - 1.2 * Math.max(0, Math.abs(x) - 0.13) : 0.46) && downArm(x, y, z) > (tank ? -0.09 : 0.08)) : false) || (Math.abs(x) < 0.1 && y > 0.872) || (Math.abs(x) < 0.058 && y > 0.838) || (y < 0.75 && Math.abs(x) > 0.2 && downArm(x, y, z) > 0.3),
     slim: legs
       ? (x, y, z, out, sock) => {
           if (y > 0.42 || Math.abs(x) > 0.2) return;
@@ -361,8 +376,8 @@ function wear(gear: GearPick, level: Level): Street | null {
         }
       : undefined,
     dress({ g, part, fit, socks, skull, level }) {
-      part(fit(top), bare ? KINDS.tee : KINDS.top);
-      part(fit(low), legs ? KINDS.shorts : KINDS.low);
+      part(fit(top), tank ? KINDS.tank : bare ? KINDS.tee : KINDS.top);
+      part(fit(low), legs ? KINDS.shorts : gear["clLow"] === "jeans" ? KINDS.jeans : KINDS.low);
       // (A high-top hides his sock; a low shoe needs one that goes down into it.)
       if (shape === "runner") socks(legs ? { low: 0.062 } : { low: 0.062, top: 0.116 });
       else if (legs && shape !== "hightop") socks();
@@ -381,7 +396,7 @@ function wear(gear: GearPick, level: Level): Street | null {
     },
     tuck: hats ? tuckUnder(kind) : undefined,
     paint: {
-      key: "street-3",
+      key: "street-4",
       head: `${HEAD_GLSL}\nuniform float hatSeam;`,
       body: BODY_GLSL,
       uniforms: {

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { PARK_TEAMS } from "@/lib/park/game/teams";
-import { apart, CLOSE, gameOutfits, keepOutfit, myOutfit, sideOutfits } from "./mine";
+import { gymSides } from "@/lib/park/game/squad";
+import { apart, CLOSE, gameOutfits, gymOutfits, keepOutfit, myOutfit, sideOutfits } from "./mine";
 import { SQUAD_NOW } from "./park-outfits";
 import type { Outfit } from "./wear";
 
@@ -38,6 +39,19 @@ describe("what you wear", () => {
       for (const v of Object.values(o)) expect(apart(v.topA, v.topB)).toBeGreaterThanOrEqual(CLOSE);
     }
     expect(Object.keys(sideOutfits([{ id: "a" }], [{ id: "d" }]))).toEqual(["a", "d"]);
+  });
+  it("dresses the Old Gym's ten, whoever they are, in two colors", () => {
+    for (let seed = 0; seed < 12; seed++) {
+      const { squad, them } = gymSides(null, [], seed, PARK_TEAMS);
+      const mine: Outfit = { ...start, topA: seed % 2 ? "#c22f2f" : "#2f8f5b" };
+      const o = gymOutfits(squad, them, mine);
+      expect(Object.keys(o).sort()).toEqual([...squad, ...them].map((p) => p.id).sort());
+      expect(o["you"]).toEqual(mine);
+      expect(new Set(squad.map((p) => o[p.id]!.topA))).toEqual(new Set([mine.topA]));
+      const theirs = new Set(them.map((p) => o[p.id]!.topA));
+      expect(theirs.size).toBe(1);
+      expect(apart([...theirs][0]!, mine.topA)).toBeGreaterThanOrEqual(CLOSE);
+    }
   });
   it("never has both sides in one color, whatever you pick", () => {
     for (const c of ["#1d4ed8", "#c22f2f", "#f0b429", "#2f6b4f", "#e9e5da", "#1c1f27", "#6d4bb8", "#e07a2c", "#cf4b7a", "#7a8296", "#7fc4e8", "#8a5a3a"])
