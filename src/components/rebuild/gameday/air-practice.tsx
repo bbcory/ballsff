@@ -17,6 +17,7 @@ import { crowdBed, setGameSound, unlockGameSound } from "./sound";
 import type { Kit } from "./draw";
 import { GameScreen, isPaused, localDelta, localXY } from "./sideways";
 import { AirCam } from "./air-shot";
+import { CatchHits, type Hit } from "./catch-hits";
 import { askedFeel } from "./feel";
 import type { Stage } from "./stage3d";
 
@@ -157,6 +158,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   useEffect(() => setGameSound(sound), [sound]);
   useEffect(() => () => crowdBed(false), []);
   const [eye] = useState(() => new AirCam());
+  const [hits] = useState(() => new CatchHits());
   /** A new world: the picture starts sharp. */
   const cut = useRef(true);
   /** The field has been drawn: until then a plain cover, never its first unfinished pictures. */
@@ -217,11 +219,16 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       last = now;
       const s = sim.current;
       if (!s || !stage) return;
-      const held = isPaused();
+      const held = isPaused(), tight = s.feel !== "A";
+      let hit: Hit | null = null;
+      if (ears) ears.feel = s.feel;
+      if (!held) hits.step(dt);
+      // (Slow for a moment as he has it: catch-hits.ts. In A never.)
+      const go = dt * (tight ? hits.rate : 1);
       // (Nothing is thrown before he can see it.)
       if (!held && drawn > 3) {
-        clock += dt;
-        acc += dt;
+        clock += go;
+        acc += go;
         // A breath before he goes: where the man is, where the passer is.
         if (lined !== s) [lined, wait] = [s, 0];
         if (s.phase === "pre" && ((wait += dt) > 0.25 || (props.current.flow && n.current > 1))) s.snap();
@@ -237,6 +244,9 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         }
         if (s.end && told !== s.end) {
           told = s.end;
+          if (tight) hit = hits.end(s.end, runGood(s.mode, s.end.kind) && s.end.kind !== "knocked");
+          // (A second beat for a perfect one.)
+          if (hit?.perfect) setTimeout(() => haptic("success"), 90);
           setSays(s.feel === "A" || s.mode === "corner" ? SAYS[s.end.kind] : touched(s.end));
           const good = runGood(s.mode, s.end.kind);
           setTally((t) => ({ good: t.good + (good ? 1 : 0), all: t.all + 1 }));
@@ -248,6 +258,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         }
         if (s.carry?.over && ends !== s.carry) {
           ends = s.carry;
+          if (s.carry.over === "touchdown") hits.touchdown(), ears?.touchdown();
           setSays(ran(s.carry));
           haptic(s.carry.over === "touchdown" ? "success" : s.carry.over === "tackled" ? "medium" : "light");
         }
@@ -256,7 +267,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       const now2 = sim.current!;
       stage.aim(eye.shot(now2, held ? 0 : dt, cut.current), dt, cut.current);
       cut.current = false;
-      stage.frame(now2, props.current.kit, { clock, shake: 0, toGo: 0, side: now2.mode === "corner" ? "d" : "o", me: now2.me.id, plain: true }, dt);
+      stage.frame(now2, props.current.kit, { clock, shake: 0, toGo: 0, side: now2.mode === "corner" ? "d" : "o", me: now2.me.id, plain: true, ...(tight ? { punch: hits.punch } : {}) }, go);
       // (Pictures without the field or without him don't count. `up`: a stage that builds its paints beside the picture says when it is through.)
       if ((drawn > 0 || ((stage as { up?: boolean }).up !== false && stage.headOf(now2.me.id))) && ++drawn === 3) setReady(true);
       const up = now2.flying;
@@ -267,9 +278,14 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       if (heard.of !== s) heard = { of: s, n: 0 };
       const words = s.free.events.slice(heard.n);
       heard.n = s.free.events.length;
-      ears?.jumpBall(words, s.free, s.me.id, dt, { seen: (x, y, z) => ((p) => (p[3] ? [p[0], p[1]] : null))(st.project(x, y, z)), w: box.current?.clientWidth ?? 1, feet: st.feetOf(s.me.id), paused: held });
+      ears?.jumpBall(words, s.free, s.me.id, dt, { seen: (x, y, z) => ((p) => (p[3] ? [p[0], p[1]] : null))(st.project(x, y, z)), w: box.current?.clientWidth ?? 1, feet: st.feetOf(s.me.id), hit, paused: held });
       const o = over.current, c = o?.getContext("2d");
-      if (o && c) paint(c, stage, now2, box.current!.clientWidth, box.current!.clientHeight, tail);
+      if (o && c) {
+        const [w, h] = [box.current!.clientWidth, box.current!.clientHeight];
+        paint(c, stage, now2, w, h, tail);
+        // (Over the JUMP button: 24 from the edges, 116 across.)
+        if (tight) hits.draw(c, w, h, stage.ballAt(), [w - 82, h - 158]);
+      }
     };
     raf = requestAnimationFrame(loop);
     const ro = new ResizeObserver(size);
@@ -294,7 +310,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       window.removeEventListener("keyup", upKey);
       back?.();
     };
-  }, [next, ears, eye]);
+  }, [next, ears, eye, hits]);
 
   /** The thumb, as it is on the picture: to the right, and up. */
   const turned = (s: AirPractice, x: number, y: number) => s.thumb(x, -y);
@@ -369,7 +385,8 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
             ))}
           </div>
           <div className="pointer-events-none rounded-xl bg-background/85 px-4 py-2 text-center">
-            <div className="font-display text-xl leading-none text-foreground">{says ?? THROWS[sim.current?.kind ?? "chest"].name}</div>
+            {/* (B and C: nothing to read while playing. What the touch was is said on the picture.) */}
+            {(feel === "A" || mode === "corner") && <div className="font-display text-xl leading-none text-foreground">{says ?? THROWS[sim.current?.kind ?? "chest"].name}</div>}
             <div className="mt-1 text-[12px] font-semibold text-muted-foreground">{mode === "corner" ? `${tally.good} of ${tally.all} stopped` : flow ? `In a row ${row} · Best ${best}` : `${tally.good} of ${tally.all} caught`}</div>
           </div>
           <div className="flex gap-2">

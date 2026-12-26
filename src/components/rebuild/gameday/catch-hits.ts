@@ -1,0 +1,120 @@
+/**
+ * The catch hits (BB Players/FEEL.md), feels B and C: in the picture of the touch a burst of light at his hands, the camera comes in a little, and time goes slowly for a
+ * moment, short enough not to be a stop. Timed perfectly it is brighter and says so; over a man it says MOSSED. A miss is quiet: a thin mark over JUMP shows early or late.
+ * It shows what the rules have said (AirEnd) and decides nothing. Its own clock is the wall's: slow time doesn't slow it down.
+ */
+import type { AirEnd } from "@/lib/rebuild/play/air-practice";
+
+export interface Hit {
+  perfect: boolean;
+  over: boolean;
+}
+export const HIT = {
+  /** Time goes at this rate for so long (seconds), and is itself again a moment later. */
+  slow: 0.3, slowFor: 0.08, slowOut: 0.05,
+  /** The camera is in after this long, and out again. */
+  in: 0.1, stays: 0.06, out: 0.32,
+  /** How far in it comes (the stage's `punch`). */
+  punch: 1.7, perfect: 2.6,
+  light: 0.3, word: 0.5, wordOut: 0.14, mark: 0.9,
+} as const;
+const smooth = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
+
+export class CatchHits {
+  private t = 99;
+  private hit: Hit | null = null;
+  private says: { text: string; gold: boolean; t: number } | null = null;
+  private mark: { off: number; t: number } | null = null;
+
+  /** The ball is decided. `his` = the thumb's man has it. Gives what the touch is called; null: no touch of his. */
+  end(e: Pick<AirEnd, "timed" | "off" | "over">, his: boolean): Hit | null {
+    if (e.timed === "early" || e.timed === "late") this.mark = { off: e.off, t: 0 };
+    if (!his) return null;
+    this.t = 0;
+    this.hit = { perfect: e.timed === "perfect", over: e.over };
+    if (this.hit.over || this.hit.perfect) this.says = { text: this.hit.over ? (this.hit.perfect ? "PERFECT MOSS" : "MOSSED") : "PERFECT", gold: this.hit.perfect, t: 0 };
+    return this.hit;
+  }
+  touchdown() {
+    this.says = { text: "TOUCHDOWN", gold: true, t: 0 };
+  }
+  /** A new world, or another feel: nothing of the last one. */
+  clear() {
+    this.t = 99;
+    this.hit = this.says = this.mark = null;
+  }
+  /** Once a drawn picture, in the wall's seconds. */
+  step(dt: number) {
+    this.t += dt;
+    if (this.says && (this.says.t += dt) > HIT.word + HIT.wordOut) this.says = null;
+    if (this.mark && (this.mark.t += dt) > HIT.mark) this.mark = null;
+  }
+  /** How fast the game's time goes now (1: as ever). */
+  get rate(): number {
+    return this.t < HIT.slowFor ? HIT.slow : HIT.slow + (1 - HIT.slow) * smooth((this.t - HIT.slowFor) / HIT.slowOut);
+  }
+  /** How far the camera is in. */
+  get punch(): number {
+    if (!this.hit) return 0;
+    const t = this.t, k = t < HIT.in ? smooth(t / HIT.in) : 1 - smooth((t - HIT.in - HIT.stays) / HIT.out);
+    return k * (this.hit.perfect ? HIT.perfect : HIT.punch);
+  }
+
+  /** Over the picture. `ball` = where the ball is on it (x, y, pixels a yard, in sight), `jump` = the middle of the top of the JUMP button. */
+  draw(c: CanvasRenderingContext2D, w: number, h: number, ball: readonly [number, number, number, boolean], jump: readonly [number, number]) {
+    c.save();
+    if (this.hit && this.t < HIT.light && ball[3]) this.burst(c, ball[0], ball[1], Math.max(16, Math.min(44, ball[2] * 0.7)));
+    const s = this.says;
+    if (s) {
+      const pop = 1 + 0.35 * (1 - smooth(s.t / 0.09)), size = Math.min(h * 0.17, (w * 0.62) / Math.max(5, s.text.length * 0.56)) * pop;
+      c.globalAlpha = Math.min(1, s.t / 0.03) * (1 - smooth((s.t - HIT.word) / HIT.wordOut));
+      c.font = `${size}px ${getComputedStyle(c.canvas).getPropertyValue("--font-display") || "Impact, sans-serif"}`;
+      [c.textAlign, c.textBaseline, c.lineJoin, c.lineWidth] = ["center", "middle", "round", size * 0.16];
+      c.strokeStyle = "rgba(5, 9, 20, 0.9)";
+      c.strokeText(s.text, w / 2, h * 0.2);
+      c.fillStyle = s.gold ? "#ffd447" : "#ffffff";
+      c.fillText(s.text, w / 2, h * 0.2);
+    }
+    const m = this.mark;
+    if (m) {
+      // (Left of the middle: too early. Right of it: too late.)
+      const half = 46, [x, y] = jump, at = Math.max(-1, Math.min(1, -m.off / 0.25)) * half;
+      c.globalAlpha = 1 - smooth((m.t - HIT.mark + 0.25) / 0.25);
+      c.lineCap = "round";
+      for (const [a, b, wide, col] of [[-half, half, 7, "rgba(5, 9, 20, 0.75)"], [-half, half, 3, "rgba(255, 255, 255, 0.55)"], [-6, 6, 4, "#5fe08a"]] as const) {
+        c.beginPath();
+        [c.lineWidth, c.strokeStyle] = [wide, col];
+        c.moveTo(x + a, y), c.lineTo(x + b, y);
+        c.stroke();
+      }
+      c.beginPath();
+      [c.lineWidth, c.strokeStyle] = [4, "#ff7a59"];
+      c.moveTo(x + at, y - 9), c.lineTo(x + at, y + 9);
+      c.stroke();
+    }
+    c.restore();
+  }
+  private burst(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
+    const u = this.t / HIT.light, gold = this.hit!.perfect, big = r * (gold ? 3.6 : 2.5), k = (1 - u) ** 2;
+    const g = c.createRadialGradient(x, y, 0, x, y, big * (0.55 + 0.45 * smooth(u * 2)));
+    g.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+    g.addColorStop(0.35, gold ? "rgba(255, 220, 90, 0.75)" : "rgba(210, 232, 255, 0.55)");
+    g.addColorStop(1, "rgba(255, 220, 120, 0)");
+    c.globalAlpha = k;
+    c.fillStyle = g;
+    c.fillRect(x - big, y - big, big * 2, big * 2);
+    // Sparks straight out of it, and a ring that is gone at once.
+    const n = gold ? 14 : 9, from = r * (0.7 + 2.2 * smooth(u * 1.4)), long = r * (gold ? 1.3 : 0.8) * (1 - u);
+    [c.lineCap, c.lineWidth, c.strokeStyle] = ["round", gold ? 4 : 3, gold ? "#ffe27a" : "#ffffff"];
+    c.beginPath();
+    for (let i = 0; i < n; i++) {
+      const a = ((i + (i % 2) * 0.3) / n) * Math.PI * 2 + 0.4;
+      c.moveTo(x + Math.cos(a) * from, y + Math.sin(a) * from), c.lineTo(x + Math.cos(a) * (from + long), y + Math.sin(a) * (from + long));
+    }
+    c.stroke();
+    c.beginPath();
+    c.lineWidth = 5 * (1 - u);
+    c.arc(x, y, r * (0.8 + 2.4 * smooth(u * 1.2)), 0, Math.PI * 2);
+    c.stroke();
+  }
+}
