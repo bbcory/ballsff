@@ -592,7 +592,10 @@ describe("a saved game", () => {
     expect(again.n).toBe(sim.n);
     expect(again.score).toEqual(sim.score);
     expect(again.ents.map((e) => [e.x, e.y])).toEqual(sim.ents.map((e) => [e.x, e.y]));
-    expect(() => playTape(JSON.stringify({ ...tape, score: [99, 0] }))).toThrow(/rules have changed/);
+    expect(() => playTape(JSON.stringify({ ...tape, score: [99, 0] }))).toThrow(/: the game's rules have changed since$/);
+    // (Saved where the sums come out differently, or before that was written down: that may be why, and it says so.)
+    expect(() => playTape(JSON.stringify({ ...tape, score: [99, 0], sums: "other" }))).toThrow(/: it was played in another kind of browser/);
+    expect(() => playTape(JSON.stringify({ ...tape, score: [99, 0], sums: undefined }))).toThrow(/rules have changed since, or it was played in another kind of browser/);
     expect(() => playTape("{}")).toThrow(/Not a saved/);
   });
 });

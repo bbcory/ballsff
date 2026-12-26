@@ -1272,6 +1272,8 @@ export class Court3D {
   private hisT = 9;
   private lastHeld = -1;
   private lowPass = false;
+  /** What a shot is about to do, for whoever has a hand up at it. */
+  private readonly goesTo = new THREE.Vector3();
   /** Which side of each man it is going by, on this pass. */
   private readonly bySide = new Map<number, number>();
   private byOf = -1;
@@ -1378,6 +1380,10 @@ export class Court3D {
       // Knocked away: it is his hand that does it, and the ball is there when it does.
       const to = palm(blockBy, false);
       if (to) at.lerp(to, smooth(b.fl.t / Math.max(1, b.fl.T)));
+    } else if (arcadeMoves() && b.state === "shot" && b.fl && blockBy >= 0 && b.fl.t < 6) {
+      // (The same where he has gone up for it by the game's word: he is there, and it gives the last of the way to his palm. Never more than that.)
+      const to = palm(blockBy, false);
+      if (to) at.add(to.sub(at).multiplyScalar(0.8).clampLength(0, 0.9).multiplyScalar(1 - smooth((b.fl.t - 1) / 5)));
     }
     // Somebody else's now, or suddenly somewhere else: on from where it was seen, at the pace it had, and over to there as fast as a ball goes.
     const whose = holder >= 0 ? `${holder}` : b.state === "pass" ? `pass ${b.to}` : b.state;
@@ -1994,6 +2000,16 @@ export class Court3D {
       this.rigs[blockBy]?.knocks(sim.ents[blockBy]!, b.fl.T - b.fl.t);
     }
     cx.shown = this.shown.y > -50 ? this.shown : undefined;
+    // (Let go: the way it flies. About to be: up and toward the basket.)
+    const shooter = holder >= 0 && sim.ents[holder]!.shot ? sim.ents[holder]!.shot : null;
+    cx.goes = undefined;
+    if (arcadeMoves() && cx.shown && b.state === "shot") cx.goes = this.goesTo.copy(this.going).multiplyScalar(0.1);
+    else if (arcadeMoves() && cx.shown && shooter && shooter.kind !== "dunk") {
+      this.goesTo.copy(cx.rim).sub(cx.shown).setY(0);
+      const l = this.goesTo.length() || 1;
+      this.goesTo.multiplyScalar(Math.min(1.4, l) / l).setY(2.2);
+      cx.goes = this.goesTo;
+    }
     // (Once it is over the game stops where it is: they still come down.)
     if (!arcadeMoves() || sim.phase !== "final") this.landing = null;
     else (this.landing ??= new Landing(sim.ents)).step(dt);

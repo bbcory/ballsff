@@ -96,6 +96,19 @@ function near<T extends { id: string; far: number }>(of: T[], m: Man, when: numb
 }
 /** Nobody knows how high it comes: then it comes about chest high, and a hand by the grass has to be the only one that gets there. */
 const plain = (h: number, usual: number) => Math.max(0, Math.abs(h - usual) - 0.25);
+/** How far a waist-up catch's hands are from their place in HANDS_AT when he runs at an angle to the way he faces: his hips and trunk lean with the run, and
+ *  the higher and the further out the hands, the more they go along. `hands`: [ahead, right, up] as he holds them (right turned over for a flipped one);
+ *  `angle`: from the way he faces to the way he runs, + to his right (radians); `speed`: heights a second. To add. Fitted to all 27 of them
+ *  (scripts/athlete/football/hands-angle.ts); good to about 0.03. */
+export function swung(hands: readonly [number, number, number], angle: number, speed: number): { ahead: number; right: number; up: number } {
+  const [f, r, u] = hands;
+  // (Further round than this he backs up, and his hips face the other way.)
+  const a = Math.atan2(Math.sin(angle), Math.cos(angle));
+  const h = Math.max(-1.35, Math.min(1.35, Math.abs(a) > 1.95 ? a - Math.sign(a) * Math.PI : a));
+  const k = Math.min(1, speed / 2.4);
+  return { ahead: k * (h * h * (0.07 - 0.168 * u) - 0.241 * h * r), right: k * h * (0.22 * u + 0.288 * f - 0.114), up: k * (0.01 * h * h - 0.302 * h * r) };
+}
+
 /** The catches whose hands are where the ball will be, the nearest ones taking turns; `off` = how far the ball still is from those hands. */
 export function catchFor(look: string, m: Man, when: number, last: string | undefined, at: { line: number; hands: number; ball: BallAt; steal?: boolean }): { id: string; flip: boolean; off: { ahead: number; right: number; up: number } } | null {
   const soft = up(at.hands, 72, 94);

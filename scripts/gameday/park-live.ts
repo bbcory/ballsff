@@ -62,7 +62,7 @@ async function own(g: Page) {
   await sleep(7000);
   await shot(g, "page-him");
   if (!/Bo Longball/i.test(await g.text())) bad("his career player isn't who he is from the start");
-  await g.tap("Change", true);
+  await g.tap("Change player", true);
   await sleep(500);
   await shot(g, "page-change");
   await g.tap("Tiny Rocket");

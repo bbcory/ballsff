@@ -55,6 +55,8 @@ export async function listCareers(sport: CareerSport): Promise<(CareerCard | nul
   for (let i = 0; i < SLOTS; i++) out.push(((await run("readonly", (_, c) => c.get(key(sport, i) ) as IDBRequest<CareerCard | undefined>)) ?? null));
   return out;
 }
+/** Where a new player goes: the spot he was made for, or the first open one when somebody has it by now. -1 = all full. Never on top of anybody. */
+export const spotFor = (now: readonly (CareerCard | null)[], slot: number): number => (now[slot] ? now.findIndex((c) => !c) : slot);
 export async function loadCareer(sport: CareerSport, slot: number): Promise<CareerSave | null> {
   const s = await run("readonly", (x) => x.get(key(sport, slot)) as IDBRequest<CareerSave | undefined>);
   return s && s.v === 1 && s.sport === sport ? s : null;

@@ -673,7 +673,7 @@ const _y = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** Arcade football: the fastest his hips come round (radians a second). */
-const HIPS = 11;
+const HIPS = 9;
 export class Athlete {
   readonly root = new THREE.Group();
   readonly bones: THREE.Bone[] = [];
@@ -927,7 +927,7 @@ export class Athlete {
   private gallop(P: Float32Array, g: Going, vf: number, vl: number, w: number) {
     const { of, v } = gaits(vf, vl, g.arcade === "heavy", g.low);
     // (From one way of going into another over a few frames: a man being pushed about changes his mind all the time.)
-    const e = g.snap || this.calm >= 1 ? 1 : 1 - Math.exp(-(this.calm > 0.2 ? 24 : 13) * g.dt);
+    const e = g.snap || this.calm >= 1 ? 1 : 1 - Math.exp(-9 * g.dt);
     for (const m of this.ways) m.k *= 1 - e;
     for (const [gait, k, mirror] of of) {
       const id = g.run?.[gait] ?? gait;
@@ -964,14 +964,13 @@ export class Athlete {
     // watching. (Low, on defense, he slides instead until it's a real run.)
     let ang = v > 0.05 ? Math.atan2(g.vl, g.vf) : 0;
     if (Math.abs(ang) > 1.95) ang = ang > 0 ? ang - Math.PI : ang + Math.PI;
-    // (Arcade: he opens up as soon as side steps can no longer keep up, and the further round the faster he goes.)
-    const open = g.arcade ? smooth((v - (g.low ? 0.5 : 0.2)) / 0.4) : g.low ? smooth((v - 1.7) / 0.5) : smooth((v - 0.55) / 0.5);
+    // (Arcade: a low one opens up as soon as side steps can no longer keep up, and the further round the faster he goes.)
+    const open = g.arcade ? smooth((v - (g.low ? 0.5 : 0.55)) / (g.low ? 0.4 : 0.5)) : g.low ? smooth((v - 1.7) / 0.5) : smooth((v - 0.55) / 0.5);
     const most = g.arcade ? 1.15 + 0.2 * smooth((v - 1) / 0.8) : 1.15;
     const want = clamp(ang, -most, most) * (g.arcade ? 1 : 0.88) * open;
-    // (Out of his stance his hips go round with the very first step.)
-    // (And never faster than hips turn: from a backpedal into a run they come all the way round, over a step or two.)
-    const round = (want - this.twist) * ease(g.arcade ? (this.calm > 0 ? 34 : 18) : 10);
-    this.twist += g.arcade && !g.snap && this.calm <= 0 ? clamp(round, -HIPS * g.dt, HIPS * g.dt) : round;
+    // (Arcade: never faster than hips turn: from a backpedal into a run they come all the way round, over a step or two.)
+    const round = (want - this.twist) * ease(g.arcade ? 15 : 10);
+    this.twist += g.arcade && !g.snap ? clamp(round, -HIPS * g.dt, HIPS * g.dt) : round;
     const [c, s] = [Math.cos(this.twist), Math.sin(this.twist)];
 
     // Standing still for a moment: he settles. Anything else and he goes, from exactly the pose he is in.
@@ -1237,8 +1236,8 @@ export class Athlete {
       const l = s ? BI.thighn : BI.thighp;
       const toe = sank ? _a.copy(_toe[s]) : bones[l + 3]!.getWorldPosition(_a);
       const off = this.off[s]!;
-      // (Between two ways of going neither may say so: on the grass is on the grass.)
-      const down = planted && (P[h + 3 + s]! > 0.5 || (steps && toe.y - floorY < 0.022 * H));
+      // (Between two ways of going neither may say so: on the grass is on the grass, unless he stands on the other one.)
+      const down = planted && (P[h + 3 + s]! > 0.5 || (steps && toe.y - floorY < 0.022 * H && !(P[h + 4 - s]! > 0.5)));
       let rise = 0;
       if (snap) off.set(0, (this.hop[s] = 0), 0);
       if (this.hop[s]! > 0 && planted) {
@@ -1274,9 +1273,10 @@ export class Athlete {
       const trod = this.trod[s]!;
       const moves = !snap && dt > 0 && Math.hypot(toe.x - trod.x, toe.z - trod.z) > 0.3 * H * dt;
       trod.copy(toe);
-      const swing = this.arc && !down && planted && (this.going > 0.12 || moves) && !this.grounded ? 1 : 0;
+      const swing = (this.arc || steps) && !down && planted && (this.going > 0.12 || moves) && !this.grounded ? 1 : 0;
       this.clear[s] = snap ? 0 : this.clear[s]! + (swing - this.clear[s]!) * (1 - Math.exp(-(swing ? 34 : 26) * dt));
-      const up = Math.max(rise, low < 0 ? -low : 0, this.clear[s]! * 0.034 * H - (toe.y - floorY));
+      // (Football: a step is that high above the grass, also for a foot that was drawn in it.)
+      const up = Math.max(rise + (steps && low < 0 ? -low : 0), low < 0 ? -low : 0, this.clear[s]! * 0.034 * H - (toe.y - floorY));
       if (sank || off.lengthSq() > 1e-6 || up > 0) this.bend(l, _t.copy(an).add(off).setY(an.y + up), true);
     }
     this.regrounded();
