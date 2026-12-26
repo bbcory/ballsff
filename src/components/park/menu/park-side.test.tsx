@@ -37,7 +37,8 @@ describe("Park's page", () => {
     expect(at.every((v) => v >= 0)).toBe(true);
     expect(at).toEqual([...at].sort((a, b) => a - b));
     const played = page(FOOTBALL_TEAMS, { feature: { ...one, best: 22, prize: { name: "Gold gloves", at: 30 } } });
-    expect(played).toContain("Beat 22");
+    expect(played).toContain("Your best: 22");
+    expect(played).toContain("Beat it");
     expect(played).toContain("Gold gloves at 30");
     expect(played).not.toContain("Catch it over him.");
     expect(page(FOOTBALL_TEAMS, { feature: { ...one, best: 31, prize: { name: "Gold gloves", at: 30 } } })).not.toContain("at 30<");

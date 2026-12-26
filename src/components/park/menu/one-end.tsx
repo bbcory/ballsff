@@ -61,7 +61,12 @@ export function OneEnd({ balls, score, was, onAgain, onLeave }: {
       <style>{CSS}</style>
       {/* (The picture stays: dark at the edges and behind the number, him in between.) */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,color-mix(in_oklab,var(--background)_62%,transparent),color-mix(in_oklab,var(--background)_84%,transparent))]" aria-hidden />
-      <button type="button" autoFocus aria-label="Again" onClick={() => armed.current && onAgain()} className="absolute inset-0 flex flex-col items-center justify-center gap-[clamp(.35rem,2dvh,1rem)] pb-[max(.5rem,env(safe-area-inset-bottom))] pt-[max(.5rem,env(safe-area-inset-top))]">
+      <button type="button" autoFocus aria-label="Again" onClick={() => {
+        // (Once: two quick taps are one next go.)
+        if (!armed.current) return;
+        armed.current = false;
+        onAgain();
+      }} className="absolute inset-0 flex flex-col items-center justify-center gap-[clamp(.35rem,2dvh,1rem)] pb-[max(.5rem,env(safe-area-inset-bottom))] pt-[max(.5rem,env(safe-area-inset-top))]">
         <span className="flex h-11 items-center gap-2" aria-hidden>
           {balls.map((b, i) => (
             <span key={i} className={`grid h-11 w-11 place-items-center rounded-full font-display text-2xl leading-none ${i < n ? "one-ball" : "invisible"} ${b ? "bg-foreground text-background" : "border-2 border-foreground/35 text-foreground/55"}`}>

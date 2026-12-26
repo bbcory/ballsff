@@ -61,7 +61,7 @@ function FeatureCard({ name, line, best, onOpen, prize }: Feature) {
           </span>
         )}
         <span className="mt-auto pt-3">
-          <span className="grid min-h-12 w-full place-items-center rounded-xl bg-foreground px-4 text-[1.0625rem] font-bold text-background">{best ? `Beat ${best}` : "Try it"}</span>
+          <span className="grid min-h-12 w-full place-items-center rounded-xl bg-foreground px-4 text-[1.0625rem] font-bold text-background">{best ? "Beat it" : "Try it"}</span>
         </span>
       </span>
       {best > 0 && (
@@ -96,7 +96,7 @@ export function ParkSide({ next, who, court, cut, feature, doors, teams, record,
   return (
     <>
       {/* (Each as tall as it is: opening the list of players beside it must not push Play off the screen.) */}
-      <div className={`grid gap-3 landscape:grid-cols-2 ${feature ? "" : "landscape:items-start"}`}>
+      <div className={`grid gap-3 landscape:grid-cols-2 ${feature ? "landscape:gap-2" : "landscape:items-start"}`}>
         <section className="flex flex-col rounded-2xl border border-border bg-surface p-3.5" aria-label={cut ? "A game to go on with" : "The next game"}>
           <p className="text-[13px] leading-none text-muted-foreground">{cut ? "Not finished" : next.why}</p>
           <h3 className="mt-1.5 flex items-center gap-2 font-display text-3xl leading-none">
