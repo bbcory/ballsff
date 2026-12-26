@@ -10,7 +10,7 @@ import { CONTACT, DOWN, ducks, frameAt, twoFor } from "./two-up";
 /** What it needs of a man in the picture (Rig). */
 export interface Played {
   readonly doing: string;
-  show(id: string, o: { flip?: boolean; in?: number; out?: number; hold?: boolean }): boolean;
+  show(id: string, o: { flip?: boolean; in?: number; out?: number; hold?: boolean; top?: boolean }): boolean;
   /** Puts what he is doing at this frame of it (30 a second). True: that was its end. */
   frame(f: number): boolean;
   quit(): void;
@@ -46,6 +46,9 @@ export class PairMan {
   private plan: Plan | null = null;
   private key = "";
   private brought = -1;
+  /** He has let the man go already, for this ball. */
+  private gone = false;
+  private turns = 0;
   /** The frame he was at. */
   private at = 0;
   private last: string[] = [];
@@ -84,8 +87,22 @@ export class PairMan {
     if (r.frame(this.at)) (this.plan = null), r.quit();
   }
 
+  /** The ball is decided and the rules have him give way (`yields`): off the man at once, arms and all, while his legs take him aside. */
+  private letsGo(r: Played, m: Man, foe: Man | null): boolean {
+    if (!m.yields) return (this.gone = false);
+    if (this.gone || m.leap || m.down > 0 || (this.plan?.on && this.at < DOWN + 1)) return false;
+    this.gone = true;
+    // (Only with somebody there to let go of; and nobody claps his hands lying down, or out of a dive.)
+    if (!foe || Math.hypot(foe.x - m.x, foe.y - m.y) > 0.8 * m.tall || (r.doing && !/^(tw|df|au|ab|sw)/.test(r.doing))) return false;
+    this.plan = null;
+    // (Drawn with the man on his right.)
+    const right = (foe.x - m.x) * Math.cos(m.dir) - (foe.y - m.y) * Math.sin(m.dir) >= 0;
+    return r.show(this.turns++ % 2 ? "twMissed" : "twLetGo", { flip: !right, top: true, in: 0.09, out: 0.3 });
+  }
+
   /** Once a picture. `foe` = the other man, if there is one near. `bring` = has the rules move him. True: he is in one of these. */
   step(r: Played, m: Man, foe: Man | null, now: number, bring?: (dx: number, dy: number) => void): boolean {
+    if (this.letsGo(r, m, foe)) return false;
     this.choose(m, foe, now, bring);
     const p = this.plan;
     if (!p) return false;
