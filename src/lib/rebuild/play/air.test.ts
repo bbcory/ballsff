@@ -107,6 +107,24 @@ describe("free football: the ball in the air", () => {
     for (let i = 0; i < 60; i++) stepAir(w);
     expect(m.y).toBeLessThan(26);
   });
+  it("a dive goes as far as the ball needs: standing on the spot he goes down on it, a stride away he gets there", () => {
+    for (const [y, vy] of [[0, 0], [-1.6, 6]] as const) {
+      const m = newMan(body("a", "o", 20, y)), w = newAir([m]);
+      m.vy = vy;
+      m.stick = vy ? [0, 0.7] : [0, 0];
+      throwBall(w, { x: 20, y: -18, z: 3 }, { x: 20, y: 0.6, z: 0.6 }, 1.2);
+      m.y = y - vy * 0.9;
+      while (!w.held && !w.dead) (1.2 - w.t <= 0.3 && leap(w, m, "dive"), stepAir(w));
+      expect(w.held, `from ${y}`).toBe("a");
+    }
+  });
+  it("a man who was there first keeps his place when somebody runs into him", () => {
+    const [still, runs] = [newMan(body("a", "o", 20, 0)), newMan(body("b", "d", 20, -3))], w = newAir([still, runs]);
+    [runs.vy, runs.stick] = [9, [0, 1]];
+    for (let i = 0; i < 30; i++) (i === 14 && (runs.stick = [0, 0]), stepAir(w));
+    expect(Math.abs(still.y)).toBeLessThan(1);
+    expect(w.events.some((e) => /^bump:.*:2$/.test(e))).toBe(true);
+  });
   it("the same presses give the same ball, and every throw comes to an end", () => {
     const save = newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")) as RebuildPack, 6, 0, 3), L = [6, 20].map((t) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t)));
     const play = ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!;
