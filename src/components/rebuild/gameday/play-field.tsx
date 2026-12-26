@@ -216,9 +216,9 @@ function camFor(s: PlaySim, onD: boolean, cover: number, h: number, wide: boolea
 }
 
 /** What the right thumb does, for the first few downs. */
-function DuelHint({ n, air, how }: { n: number; air: boolean; how: "off" | "side" | "square" }) {
+function DuelHint({ n, air, how, guard }: { n: number; air: boolean; how: "off" | "side" | "square"; guard: boolean }) {
   if (n > 5) return null;
-  const rows = air ? ["Tap: safe hands", "\u2191 Up over him", "\u2193 On the run", "\u2190 \u2192 Toes at the line"] : how !== "off" ? [how === "side" ? "At the line: flick away from him" : "He's square: flick as his hands come", "Then: flick away from his hips"] : ["He turns his hips: flick the other way"];
+  const rows = guard ? (air ? ["Tap: swat it", "\u2191 Go for the pick", "\u2193 Hit him as it comes"] : ["Flick with him as he goes", "Only his head? A fake. His hips too? Go"]) : air ? ["Tap: safe hands", "\u2191 Up over him", "\u2193 On the run", "\u2190 \u2192 Toes at the line"] : how !== "off" ? [how === "side" ? "At the line: flick away from him" : "He's square: flick as his hands come", "Then: flick away from his hips"] : ["He turns his hips: flick the other way"];
   return (
     <div className="pointer-events-none jp-glass rounded-2xl px-3 py-2 font-display text-[13px] uppercase leading-[1.35] text-foreground">
       {rows.map((r) => (
@@ -479,6 +479,16 @@ export function PlayField({
   const doSwipe = (w: Swipe | null) => {
     const s = simRef.current;
     if (!w || !s || s.result) return;
+    if (inDuel(s) && s.oo!.guard) {
+      // The corner: the picture is turned round, so left on the screen is right on the field.
+      const f = w === "left" ? "right" : w === "right" ? "left" : w === "spin" ? "tap" : w;
+      const was = s.oo!.said;
+      if (s.phase === "pre") f !== "tap" && s.shade(f);
+      else if (s.phase === "live") s.answer(f);
+      else if (s.phase === "air") s.onBallAs(w === "up" ? 1 : w === "down" ? 2 : 0);
+      if (cb.current.buzz && s.oo?.said !== was) haptic(s.oo!.said!.k === "held" || s.oo!.said!.k === "read" ? "medium" : "light");
+      return;
+    }
     if (inDuel(s)) {
       if (s.phase === "live") {
         const was = s.oo?.line, had = s.oo?.last;
@@ -508,6 +518,9 @@ export function PlayField({
   const [isBullet, setIsBullet] = useState(false);
   /** Offense, ball in the air: the CATCH button is up. */
   const [airNow, setAirNow] = useState(false);
+  /** A corner on his receiver, the ball on its way to him: swat, pick or hit. */
+  const [theirBall, setTheirBall] = useState(false);
+  const theirRef = useRef(false);
   /** That throw went to a man who was open: the catch is his, a timed tap only adds a clean catch on the run. */
   const [airOpen, setAirOpen] = useState(false);
   const airRef = useRef(false);
@@ -756,6 +769,8 @@ export function PlayField({
         if (nowKey(n) !== arcKey.current) (arcKey.current = nowKey(n)), setArcNow(n);
         if (n.mode === "rush" && s.tellNow !== tellRef.current) setTell((tellRef.current = s.tellNow));
       }
+      const theirs = onD && s.phase === "air" && inDuel(s) && s.oo!.guard;
+      if (theirs !== theirRef.current) setTheirBall((theirRef.current = theirs));
       if (up !== airRef.current) {
         setAirNow((airRef.current = up));
         if (up) setAirOpen(s.catchIsOpen);
@@ -876,9 +891,9 @@ export function PlayField({
         else if (cm && s.phase === "live") Object.assign(want, { fx: cm.x, fy: Math.max(s.qb.y + 3, cm.y - 2), pan: 0.8 });
         // Somebody else has it: he has a block to throw, so keep him and the man he's after in the picture.
         else if (cm && s.phase === "run" && !ballMine(s)) Object.assign(want, { fx: cm.x * 0.6 + s.ball.x * 0.4, fy: Math.min(cm.y - 1, s.ball.y + 6), back: want.back + 3, height: want.height + 5, pan: 0.8 });
-        // Receiver against corner: close behind him, from the line-up until the ball is somebody's.
-        if (cm && inDuel(s)) Object.assign(want, duelShot(s, v.w > v.h));
         Object.assign(want, cb.current.career?.cam?.(s, want));
+        // Receiver against corner: close behind him, from the line-up until the ball is somebody's.
+        if (cb.current.career && inDuel(s)) Object.assign(want, duelShot(s, v.w > v.h));
         // A new down opens on a high, wide shot off to one side and settles in behind your team.
         // (Not when the play on the same down changed: that flew the camera in from the stands on every tap of the sheet.)
         const was = camSim.current;
@@ -931,11 +946,23 @@ export function PlayField({
       setReplaying(false);
       return;
     }
-    if (cb.current.locked || cb.current.covered || cb.current.calling) return;
     const s = simRef.current;
+    // (While the coach's card is up a corner picks his side of the receiver; nothing else on the field answers yet.)
+    const shading = !!s && s.phase === "pre" && inDuel(s) && s.oo!.guard && cb.current.side === "d";
+    if ((cb.current.locked && !shading) || cb.current.covered || cb.current.calling) return;
     if (!s) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     const [px, py] = at(e);
+    // Receiver against corner, he the corner: the right half is his flicks, before the snap too (which side of him he stands on).
+    if (cb.current.side === "d" && inDuel(s) && s.oo!.guard && !flick.current) {
+      const [lx, ly, lw] = localXY(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
+      if (lx > lw * 0.42) {
+        if (s.phase === "air") s.onBall(0);
+        flick.current = { id: e.pointerId, read: new SwipeReader(performance.now(), lx, ly) };
+        return;
+      }
+    }
+    if (cb.current.locked) return;
     if (cb.current.side === "d" && s.phase !== "pre" && !s.result) {
       // During the play the whole right half of the field is the action button, and a quick tap on the left half switches.
       const [lx, ly, lw] = localXY(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
@@ -1301,15 +1328,15 @@ export function PlayField({
       {side === "d" && phase === "live" && <div className="pointer-events-none absolute inset-y-0 right-0 z-[5] w-1/2 border-l border-dashed border-foreground/15" />}
       <div ref={deck} className="pointer-events-none absolute inset-x-0 bottom-0 z-10 select-none px-2.5 pb-[calc(0.6rem+var(--safe-bottom,0px))]" style={{ touchAction: "none", paddingLeft: "calc(0.625rem + var(--side-l, 0px))", paddingRight: "calc(0.625rem + var(--side-r, 0px))" }}>
         {phase === "pre" && !calling && !covered && !locked && (arcNow.heat >= 10 || arcNow.lit) && meter}
-        {arc && !(career && padMode && arcNow.mode !== "tackle") && (phase === "live" || phase === "run") && arcNow.mode && arcNow.mode !== "pass" ? (
+        {inDuel(sim) && (phase === "live" || airNow || theirBall) ? (
+          <div className="flex items-end justify-between">
+            {pad}
+            <DuelHint n={duels.current} air={airNow || theirBall} guard={!!sim?.oo?.guard} how={!sim?.oo?.stance.up ? "off" : sim.oo.stance.side ? "side" : "square"} />
+          </div>
+        ) : arc && !(career && padMode && arcNow.mode !== "tackle") && (phase === "live" || phase === "run") && arcNow.mode && arcNow.mode !== "pass" ? (
           <div className="flex items-end justify-between">
             {pad}
             <ArcadePad inward={sim ? inward(sim) : 1} swipes={swipes} hint={hint} air={airOpen} one={!!career} now={arcNow} tell={tell} sim={() => simRef.current} ring={catchRing} />
-          </div>
-        ) : inDuel(sim) && (phase === "live" || airNow) ? (
-          <div className="flex items-end justify-between">
-            {pad}
-            <DuelHint n={duels.current} air={airNow} how={!sim?.oo?.stance.up ? "off" : sim.oo.stance.side ? "side" : "square"} />
           </div>
         ) : career && padMode && (phase === "live" || phase === "run") ? (
           <div className="flex items-end justify-between">

@@ -34,6 +34,8 @@ type Stage = "call" | "play" | "after" | "try" | "over";
 const HINT = 2000;
 /** The camera when he is against one man: yards behind him, yards up, and how far past him it looks. */
 const CLOSE = { back: 7, height: 4.2, ahead: 7, side: 0.42, near: 0.4 };
+/** The camera on the man who just did it: close and quick, looking at his chest, swung round to his side. */
+const DID = { back: 6.5, height: 4.4, ahead: 0, lookUp: 1, speed: 9, round: 1.1 };
 /** The middle of the field, across (yards). */
 const MIDDLE = 20;
 
@@ -251,10 +253,23 @@ function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: strin
    * The man he is against: the camera close behind him, that man big in front, from the line-up until the ball is thrown.
    * (A receiver looks up the field over his own shoulder at his corner; covering, he looks back at the man he has.)
    */
+  /** The play is over: the camera belongs to whoever just did it. The scorer, the man who picked it off, the man who made the stop. */
+  const did = (s: PlaySim): Partial<CamWant> | undefined => {
+    const r = s.result;
+    if (!r) return undefined;
+    const stop = r.kind === "sack" || r.kind === "int" || ((r.kind === "run" || r.kind === "pass" || r.kind === "inc") && r.yards <= 0 && !r.td);
+    const e = r.td && !r.defTd ? s.byId.get(s.ball.held ?? "") : stop || r.defTd ? s.byId.get(r.by ?? "") : undefined;
+    if (!e) return undefined;
+    // From the side the field is wider on and a little above: the men who were chasing him are not left standing in front of the lens.
+    return { orbit: (e.x < MIDDLE ? 1 : -1) * DID.round, fx: e.x, fy: e.y, back: DID.back, height: DID.height, ahead: DID.ahead, lookUp: DID.lookUp, pan: 1, lift: 0, speed: DID.speed };
+  };
   const close = (s: PlaySim): Partial<CamWant> | undefined => {
     const d = game.now;
     const [me, him] = [s.byId.get(game.me.id), s.byId.get(d?.against?.id ?? "")];
-    if (!d || !me || !him || s.result || !(s.phase === "pre" || s.phase === "motion" || s.phase === "live")) return undefined;
+    if (s.result) return did(s);
+    // (The one-on-one has the field's own camera, the same as career's.)
+    if (s.oo) return undefined;
+    if (!d || !me || !him || !(s.phase === "pre" || s.phase === "motion" || s.phase === "live")) return undefined;
     // Between the two of them across, behind him along the field: both stay in the picture when they part.
     // (And behind whichever of the two is nearer the camera: a man who gets past him is not left standing in front of the lens.)
     const far = Math.min(6, Math.hypot(him.x - me.x, him.y - me.y));
@@ -280,7 +295,7 @@ function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: strin
         top={null}
         panel={null}
         board={[g.score[0], g.score[1], stage === "play" && !g.tryFor ? g.down : 0, stage === "play" ? game.need : 0]}
-        career={calling ? { me: game.me.id, job: mine ? "qb" : "skill", step, idle: () => false, looks } : now ? { me: game.me.id, job: now.job, step, idle: () => false, looks, cam: now.against ? close : undefined } : undefined}
+        career={calling ? { me: game.me.id, job: mine ? "qb" : "skill", step, idle: () => false, looks } : now ? { me: game.me.id, job: now.job, step, idle: () => false, looks, cam: now.against ? close : did } : undefined}
         onFrame={(live) => {
           // The line about his job is gone at the snap.
           if (hintRef.current && live === game.now?.down.sim && live.phase !== "pre" && live.phase !== "motion") setHint(false);

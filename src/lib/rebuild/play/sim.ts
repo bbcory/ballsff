@@ -17,7 +17,7 @@ import { keyOn, runThreat } from "./ai";
 import { catchLook, SECURE } from "./catch-look";
 import { ARC, BALL_MORE, BEATS, EARN, FIRE, GRACE_MAX, HIT_MAX, heatAfter, SHAPE, type ArcadeStart, type How, type Move } from "./arcade";
 import { koOf, koWord, trucked, type KoMan } from "./ko";
-import { atBreak, atLine, byMore, DUEL, EDGE, holdsFor, lineMore, opensTo, theCatch, type Flick, type Hands, type Stance, type Way } from "./duel";
+import { atBreak, atGuard, atLine, byMore, DUEL, EDGE, GUARD, holdsFor, lineMore, opensTo, theBall, theCatch, type Flick, type Hands, type Lean, type Play as BallPlay, type Stance, type Way } from "./duel";
 import { BAT, CARRY, CHASE, COVER, CROWD, FEET, HANDS, HOLD, KEYED, PASS, RESPECT, ROUTE, RUSH, SHADOWED, STACKED, SURGE, TACKLE } from "./rated";
 import { LANE_ENDS, laneAfter, LaneFinder, laneHold, type Lane } from "./sight";
 import { abilityOf, type Ability } from "./stars";
@@ -262,7 +262,7 @@ export interface PlayOptions {
   /** Arcade career: the man the person plays. Every rating of his does something (sight.ts). Left out, nothing here changes. */
   rated?: string | undefined;
   /** Arcade: this receiver (a person's) and the man on him play the game inside the game (duel.ts). `seen` = which way his last breaks went, newest first. */
-  oneOnOne?: { me: string; seen: readonly Way[] } | undefined;
+  oneOnOne?: { me: string; seen: readonly Way[]; /** `me` is the corner: the receiver on him is the computer's. */ guard?: boolean } | undefined;
   /** His takeover is on: these ratings of his count for far more than they are (rated.ts SURGE). */
   surge?: readonly AttrKey[] | undefined;
   /** How much more than usual the defense minds him, for what he has done to it lately (career/nfl/engine/keen.ts). */
@@ -2855,7 +2855,7 @@ export class PlaySim {
     }
     for (const e of this.order) {
       if (e.side !== "d") continue;
-      if (this.oo && e.id === this.oo.foe && this.phase === "live" && e.stun <= 0) {
+      if (this.oo && e.id === this.oo.foe && this.phase === "live" && e.stun <= 0 && !(this.oo.guard && Math.hypot(...this.defMove) >= 0.35)) {
         this.ooFoe(e, dt);
         continue;
       }
@@ -3493,7 +3493,16 @@ export class PlaySim {
     /** Seconds he is still open for: the passer sees that. */
     won: number;
     breaks: Way[];
+    /** A person's corner: he is the one who flicks. What the receiver is up to, for him to read: `lean`, and when he goes off the line, which way. */
+    guard: boolean;
+    lean: Lean | null;
+    off: { way: Way; at: number };
+    /** What his last answer was. */
+    said: { k: "held" | "beaten" | "read" | "bit" | "wrong" | "jumpy" | "late"; grade: 0 | 1 | 2; at: number } | null;
   } | null = null;
+  private ooNext = 0;
+  /** A corner's play on the ball, and when he pressed. */
+  private ooBall: { play: BallPlay; at: number } | null = null;
   private ooHead: [number, number] = [0, 1];
   private ooSlow = 0;
   private ooQuick = 0;
@@ -3507,12 +3516,18 @@ export class PlaySim {
   private faceUp() {
     this.oo = null;
     const o = this.o.oneOnOne;
-    const me = o && this.arc && this.o.play.kind === "pass" ? this.byId.get(o.me) : undefined;
-    if (!o || !me || !this.routeOf(me)) return;
+    if (!o || !this.arc || this.o.play.kind !== "pass") return;
+    const him = this.byId.get(o.me);
+    // (A corner: the receiver he has; in a zone the widest one on his side.)
+    const outs = this.skill.filter((e) => !!this.routeOf(e) && !/^(RB|QB)$/.test(e.role));
+    const me = o.guard ? (outs.find((e) => e.id === him?.man) ?? outs.sort((a, b) => Math.abs(a.x - (him?.x ?? MID)) - Math.abs(b.x - (him?.x ?? MID)))[0]) : him;
+    if (!him || !me || !this.routeOf(me) || (o.guard && this.rushes(him))) return;
     // The man on him; in a zone the nearest one picks him up and goes with him.
     const foes = this.ents.filter((d) => d.side === "d" && !this.rushes(d) && !d.role.startsWith("DL"));
-    const foe = foes.find((d) => d.man === me.id) ?? foes.filter((d) => !d.man).sort((a, b) => dist(a.x, a.y, me.x, me.y) + (a.role.startsWith("CB") ? 0 : 6) - (dist(b.x, b.y, me.x, me.y) + (b.role.startsWith("CB") ? 0 : 6)))[0];
+    const foe = (o.guard ? him : undefined) ?? foes.find((d) => d.man === me.id) ?? foes.filter((d) => !d.man).sort((a, b) => dist(a.x, a.y, me.x, me.y) + (a.role.startsWith("CB") ? 0 : 6) - (dist(b.x, b.y, me.x, me.y) + (b.role.startsWith("CB") ? 0 : 6)))[0];
     if (!foe) return;
+    // (Whoever had this man before has none now, and the corner nobody else.)
+    if (o.guard) for (const d of foes) if (d !== foe && d.man === me.id) foe.man ? (d.man = foe.man) : delete d.man;
     // Out wide, alone with him: he changes places with whoever stands farthest out on the nearer side, and so do the men on them.
     const wide = this.skill.filter((e) => e !== me && e.y > -4 && Math.sign(e.x - MID) === (Math.sign(me.x - MID) || 1)).sort((a, b) => Math.abs(b.x - MID) - Math.abs(a.x - MID))[0];
     if (wide && Math.abs(wide.x - MID) > Math.abs(me.x - MID)) {
@@ -3528,14 +3543,144 @@ export class PlaySim {
     const stance: Stance = { side, up };
     Object.assign(foe, { x: clamp(me.x + side * 0.95, 1.5, FIELD_W - 1.5), y: up ? 1.1 : 5.2 });
     [foe.sx, foe.sy] = [foe.x, foe.y];
-    this.oo = { me: me.id, foe: foe.id, stance, punch: DUEL.punch[0] + (DUEL.punch[1] - DUEL.punch[0]) * rng.next(), line: up ? null : { says: "even", way: 0, at: 0 }, hips: 0, since: 0, until: 0, last: null, won: 0, breaks: [] };
+    const seenOff = side !== 0 ? (-side as Way) : r2 < 0.5 ? -1 : 1;
+    this.oo = { guard: !!o.guard, lean: null, off: { way: o.guard && rng.next() < 0.2 && side !== 0 ? side : seenOff, at: GUARD.off[0] + (GUARD.off[1] - GUARD.off[0]) * r1 }, said: null, me: me.id, foe: foe.id, stance, punch: DUEL.punch[0] + (DUEL.punch[1] - DUEL.punch[0]) * rng.next(), line: up ? null : { says: "even", way: 0, at: 0 }, hips: 0, since: 0, until: 0, last: null, won: 0, breaks: [] };
     [this.ooHead, this.ooSlow, this.ooQuick, this.ooTo] = [[0, 1], 0, 0, 0];
+    [this.ooNext, this.ooBall, this.later, this.ooFaked] = [o.guard ? GUARD.first[0] + (GUARD.first[1] - GUARD.first[0]) * rng.next() : 0, null, null, 0];
   }
+  /** A corner before the snap: which side of him he stands on, square, or off. (`f` in the world's left and right, not the screen's.) */
+  shade(f: Flick): boolean {
+    this.rec("d", "shade", f);
+    const oo = this.oo, me = oo && this.byId.get(oo.me), foe = oo && this.byId.get(oo.foe);
+    if (!oo?.guard || !me || !foe || this.phase !== "pre") return false;
+    oo.stance = f === "down" ? { side: 0, up: false } : { side: f === "left" ? -1 : f === "right" ? 1 : 0, up: true };
+    oo.line = oo.stance.up ? null : { says: "even", way: 0, at: 0 };
+    // He sees where you stand and goes the other way. Mostly.
+    if (oo.stance.side) oo.off.way = this.o.rng.next() < 0.8 ? (-oo.stance.side as Way) : (oo.stance.side as Way);
+    Object.assign(foe, { x: clamp(me.x + oo.stance.side * 0.95, 1.5, FIELD_W - 1.5), y: oo.stance.up ? 1.1 : 5.2 });
+    [foe.sx, foe.sy] = [foe.x, foe.y];
+    this.say(`oo:shade:${oo.stance.side}:${oo.stance.up ? 1 : 0}`);
+    return true;
+  }
+  /** A corner's flick: his hands at the line, his feet on the way, and with the ball in the air what he does about it (tap swat, up pick, down hit). */
+  answer(f: Flick): boolean {
+    this.rec("d", "answer", f);
+    const oo = this.oo, me = oo && this.byId.get(oo.me), foe = oo && this.byId.get(oo.foe);
+    if (!oo?.guard || !me || !foe) return false;
+    if (this.phase === "air") return false;
+    if (this.phase !== "live") return false;
+    const way = (f === "left" ? -1 : f === "right" ? 1 : 0) as Way | 0;
+    const told = (k: NonNullable<typeof oo.said>["k"], grade: 0 | 1 | 2) => ((oo.said = { k, grade, at: this.t }), this.say(`oo:d:${k}:${way}:${grade}`));
+    if (!oo.line) {
+      const off = Math.abs(this.t + GUARD.contact - oo.off.at), grade = off <= GUARD.hands[0] ? 2 : off <= GUARD.hands[1] ? 1 : 0;
+      if (grade && way === oo.off.way) {
+        oo.line = { says: "jammed", way: oo.off.way, at: this.t };
+        this.ooSlow = DUEL.jam * (grade === 2 ? 1.35 : 1);
+        this.hipsTo(oo.off.way, 0.3);
+        told("held", grade);
+        this.earn("d", EARN.hit[0]);
+        this.later = { at: this.t + GUARD.contact, say: `jam:${me.id}:${foe.id}:hit` };
+      } else {
+        oo.line = { says: "by", way: oo.off.way, at: this.t };
+        this.shake(foe, GUARD.wrong + lineMore(me.p, foe.p), way || (-oo.off.way as Way));
+        this.ooQuick = DUEL.burstFor;
+        this.ooHead = [oo.off.way * 0.45, 0.9];
+        this.hipsTo(oo.off.way, GUARD.wrong);
+        told("beaten", 0);
+        this.say(`jam:${me.id}:${foe.id}:miss`);
+      }
+      return true;
+    }
+    const { says, grade } = atGuard(way, oo.lean, this.t);
+    if (oo.lean && says !== "jumpy") oo.lean.answered = true;
+    told(says, grade);
+    if (says === "read") {
+      // In his pocket: he breaks right into him.
+      foe.beat = 0;
+      this.ooSlow = grade === 2 ? 0.34 : 0.18;
+      this.hipsTo(way as Way, 0.02);
+      oo.won = 0;
+      this.earn("d", EARN.play[grade - 1]!);
+    } else this.shake(foe, (says === "bit" ? GUARD.bit : says === "wrong" ? GUARD.lost : GUARD.jumpy) + (says === "jumpy" ? 0 : byMore(me.p, foe.p)), way);
+    if (says === "bit" || says === "wrong") oo.won = this.t + 1.1;
+    return true;
+  }
+  private later: { at: number; say: string } | null = null;
+  /** A corner on the ball in the air: 0 swat, 1 pick, 2 hit him as it comes. Only the first press inside the last half second counts. */
+  onBall(play: BallPlay): boolean {
+    this.rec("d", "onBall", play);
+    const oo = this.oo, air = this.ball.air;
+    if (!oo?.guard || !air || air.to !== oo.me || this.ooBall || air.dur - air.t > 0.5) return false;
+    this.ooBall = { play, at: this.t };
+    this.events.push("swat");
+    return true;
+  }
+  /** Which it is, once the thumb has said so: the moment was the press. */
+  onBallAs(play: BallPlay): boolean {
+    this.rec("d", "onBallAs", play);
+    if (!this.ooBall || this.t - this.ooBall.at > 0.24) return false;
+    this.ooBall.play = play;
+    return true;
+  }
+  /** The computer's receiver against a person's corner: off the line, a look, a break. Everything he does he shows first. */
+  private ooPlan(e: Ent, foe: Ent) {
+    const oo = this.oo!, { rng } = this.o;
+    if (this.later && this.t >= this.later.at) (this.say(this.later.say), (this.later = null));
+    if (!oo.line && this.t >= oo.off.at) {
+      // Nobody touched him.
+      const side = oo.stance.side, easy = side !== oo.off.way;
+      oo.line = { says: easy ? "by" : "even", way: oo.off.way, at: this.t };
+      this.ooHead = [oo.off.way * 0.45, 0.9];
+      if (easy) (this.shake(foe, GUARD.late + lineMore(e.p, foe.p), -oo.off.way as Way), (this.ooQuick = 0.35));
+      this.hipsTo(oo.off.way, easy ? GUARD.late : 0.1);
+      oo.said = { k: "late", grade: 0, at: this.t };
+      this.say(`oo:line:${oo.line.says}:${oo.off.way}:1`);
+    }
+    if (!oo.line) return;
+    const l = oo.lean;
+    if (!l && this.t >= this.ooNext && e.y > 2.5) {
+      // Away from the sideline when he is near it; else either way. After a fake it is real, and the other way.
+      const near = Math.min(e.x, FIELD_W - e.x) < 5, last = this.ooFaked;
+      const way = (last ? -last : near ? Math.sign(MID - e.x) || 1 : rng.next() < 0.5 ? -1 : 1) as Way;
+      const real = last ? true : rng.next() >= GUARD.fakes, hides = clamp((A(e.p, "rte", 75) - 78) * 0.004, -0.04, 0.07);
+      oo.lean = { way, real, at: this.t, sinks: this.t + GUARD.sink + hides, goes: this.t + GUARD.goes + hides * 0.6, answered: false };
+      this.say(`oo:lean:${way}:${real ? 1 : 0}`);
+    } else if (l && this.t >= l.goes) {
+      if (l.real) {
+        this.ooHead = [l.way * 0.94, 0.34];
+        const v = Math.hypot(e.vx, e.vy) * 0.85;
+        if (!oo.last || oo.last.at < l.at) {
+          [e.vx, e.vy] = [this.ooHead[0] * v, this.ooHead[1] * v];
+          oo.last = { says: l.answered && oo.said?.k === "read" ? "covered" : "open", way: l.way, grade: 1, at: this.t };
+          oo.breaks.unshift(l.way);
+          this.say(`oo:break:${oo.last.says}:${l.way}:1`);
+          this.ooQuick = 0.3;
+          if (l.answered && oo.said?.k !== "read") oo.won = this.t + 1.1;
+        }
+        // Nobody answered: he is late, now.
+        if (!l.answered && this.t >= l.goes + GUARD.after) {
+          l.answered = true;
+          this.shake(foe, GUARD.slow + byMore(e.p, foe.p), oo.hips);
+          oo.won = this.t + 1;
+          oo.said = { k: "late", grade: 0, at: this.t };
+          this.say(`oo:d:late:${l.way}:0`);
+          this.hipsTo(l.way, GUARD.slow);
+        }
+      }
+      if (this.t >= l.goes + (l.real ? GUARD.after : 0.02)) {
+        this.ooFaked = l.real ? 0 : l.way;
+        // Bitten on the fake: he goes the other way at once.
+        this.ooNext = this.t + (l.real ? GUARD.next[0] + (GUARD.next[1] - GUARD.next[0]) * rng.next() : l.answered && oo.said?.k === "bit" ? 0.02 : 0.22 + rng.next() * 0.3);
+        oo.lean = null;
+      }
+    }
+  }
+  private ooFaked: Way | 0 = 0;
   /** A flick of the right thumb while he runs his route. Tap: he calls for it. */
   flick(f: Flick): boolean {
     this.rec("o", "flick", f);
     const oo = this.oo, me = oo && this.byId.get(oo.me), foe = oo && this.byId.get(oo.foe);
-    if (!oo || !me || !foe || this.phase !== "live") return false;
+    if (!oo || oo.guard || !me || !foe || this.phase !== "live") return false;
     if (f === "tap") return this.callBall();
     const way = (f === "left" ? -1 : f === "right" ? 1 : 0) as Way | 0;
     if (!oo.line) {
@@ -3550,6 +3695,7 @@ export class PlaySim {
       } else if (says === "jammed") this.ooSlow = DUEL.jam;
       else this.ooHead = [way * 0.35, 0.95];
       this.say(`oo:line:${says}:${way}:${grade}`);
+      if (says !== "even") this.say(`jam:${me.id}:${foe.id}:${says === "by" ? "miss" : "hit"}`);
       return true;
     }
     if (this.ooSlow > 0) return false;
@@ -3603,13 +3749,14 @@ export class PlaySim {
   /** Where his route goes without a stick: the way he last broke. True: he has been moved. */
   private ooMe(e: Ent, dt: number): boolean {
     const oo = this.oo!, foe = this.byId.get(oo.foe)!;
-    const [dx, dy] = this.stickNow();
+    const [dx, dy] = oo.guard ? [0, 0] : this.stickNow();
     const held = Math.hypot(dx, dy) >= 0.2;
+    if (oo.guard) this.ooPlan(e, foe);
     // Up on him with no flick at all: he runs into a pair of hands.
-    if (!oo.line && this.t > (oo.stance.side === 0 ? oo.punch + DUEL.punchWin[1] : DUEL.line)) {
+    if (!oo.guard && !oo.line && this.t > (oo.stance.side === 0 ? oo.punch + DUEL.punchWin[1] : DUEL.line)) {
       oo.line = { says: "jammed", way: 0, at: this.t };
       this.ooSlow = DUEL.jam;
-      this.say("oo:line:jammed:0:0");
+      this.say("oo:line:jammed:0:0", `jam:${e.id}:${foe.id}:hit`);
     }
     this.ooSlow = Math.max(0, this.ooSlow - dt);
     this.ooQuick = Math.max(0, this.ooQuick - dt);
@@ -3656,7 +3803,7 @@ export class PlaySim {
       return;
     }
     // He guesses again: his hips come round the other way, and that is the moment.
-    if (oo.hips !== 0 && !this.ooTo && this.t > oo.until && !(this.ball.air)) this.hipsTo(-oo.hips as Way, 0.1);
+    if (!oo.guard && oo.hips !== 0 && !this.ooTo && this.t > oo.until && !(this.ball.air)) this.hipsTo(-oo.hips as Way, 0.1);
     // Running with him, on the side his hips are open to, a step on top.
     const behind = gap < -0.4 || Math.abs(e.x - r.x) > 2.2;
     this.go(e, clamp(r.x + oo.hips * 0.75 + r.vx * 0.12, 0.6, FIELD_W - 0.6), r.y + 0.9 + r.vy * 0.16, e.top * (behind ? 1.04 : 1), dt);
@@ -4025,6 +4172,21 @@ export class PlaySim {
       if (d && dD < 1.1 && rng.next() < clamp(0.12 + (A(d.p, "bsk", 62) - 70) * 0.007, 0.04, 0.4) * (d.ab === "hawk" ? 1.5 : 1) * (1 + this.pk(d, "picks"))) return this.pickedOff(d, base);
       return this.finish({ ...base, kind: "inc", note: air.y1 > r.y + 1 ? "Overthrown" : "Off target" });
     }
+    // A person's corner against this receiver: it is his thumb, and what he did about it in time (duel.ts).
+    const gd = this.oo?.guard && this.oo.me === r.id ? this.byId.get(this.oo.foe) : undefined;
+    if (gd && gd.stun <= 0) {
+      const b = this.ooBall, off = b ? this.t - b.at : 9, timing = off <= 0.12 ? 2 : off <= 0.2 ? 1 : 0;
+      const room = Math.max(0, dist(gd.x, gd.y, air.x1, air.y1)), says = theBall(gd.p, room, b ? b.play : null, timing, rng.next());
+      this.ooBall = null;
+      if (b) this.say(`oo:ball:${["swat", "pick", "hit"][b.play]}:${says === "caught" || says === "past" ? 0 : 1}:${timing}`);
+      if (says === "pick") return this.pickedOff(gd, base);
+      if (says === "swat" || says === "hit") {
+        this.fire(gd, "breakup");
+        if (b) this.earn("d", EARN.play[timing === 2 ? 1 : 0]);
+        return this.finish({ ...base, kind: "inc", by: gd.id, note: says === "hit" ? `${gd.p.n} knocks it loose` : `Broken up by ${gd.p.n}` });
+      }
+      if (says === "past") gd.stun = 0.8;
+    }
     // 0 = the receiver clearly has the spot, 1 = your defender clearly does.
     // (Arcade: how well the press was timed counts as much as who got there.)
     const sharp = this.arc && mine && this.t - this.ballAt <= 0.22;
@@ -4039,7 +4201,7 @@ export class PlaySim {
     const place = dR <= 1.7 ? (air.place ?? 0) : 0;
     if (grabbed) p += perfect ? 0.08 : 0.05;
     let contested = false;
-    if (d && odds.contested) {
+    if (d && odds.contested && !gd) {
       contested = true;
       // Attacking the ball matters most when somebody is there to take it away.
       if (grabbed) p += perfect ? 0.1 : 0.07;
@@ -4075,10 +4237,11 @@ export class PlaySim {
     if (way === 1 && contested) p += clamp(0.12 + (A(r.p, "cit", 68) - 75) * 0.005, 0.04, 0.24);
     if (way === 2) p -= (contested ? 0.16 : 0.03) * (perfect ? 0.5 : 1);
     // Receiver against corner: the catch is his thumb's too. Read right and in time it is one, whatever the dice would say (duel.ts).
-    const oo = this.oo?.me === r.id ? this.oo : null;
+    const oo = this.oo?.me === r.id && !this.oo.guard ? this.oo : null;
     const duel = oo ? theCatch(r.p, d ? dD : 9, Math.min(air.x1, FIELD_W - air.x1) < EDGE, this.grabKind, perfect ? 2 : grabbed ? 1 : this.grabAt === -1 && gap < 90 ? -1 : 0, rng.next()) : null;
     if (duel) this.say(`oo:catch:${duel.got ? 1 : 0}:${this.grabKind}:${perfect ? 2 : grabbed ? 1 : 0}`);
-    if (duel ? !duel.got : rng.next() >= clamp(p, 0.03, 0.995)) {
+    // (A person's corner who didn't stop it: caught. Losing it was his, not the dice's.)
+    if (duel ? !duel.got : gd ? false : rng.next() >= clamp(p, 0.03, 0.995)) {
       if (d && dD < 1.7) {
         this.fire(d, "breakup");
         return this.finish({ ...base, kind: "inc", by: d.id, note: `Broken up by ${d.p.n}` });
@@ -4226,6 +4389,10 @@ export function applyInput(sim: PlaySim, i: Input) {
   else if (a === "moveMe") sim.moveMe(n(0), n(1));
   else if (a === "cut") sim.cut();
   else if (a === "grabAs") sim.grabAs(n(0) as Hands);
+  else if (a === "answer") sim.answer(String(x[0]) as Flick);
+  else if (a === "shade") sim.shade(String(x[0]) as Flick);
+  else if (a === "onBall") sim.onBall(n(0) as BallPlay);
+  else if (a === "onBallAs") sim.onBallAs(n(0) as BallPlay);
   else if (a === "flick") sim.flick(String(x[0]) as Flick);
   else if (a === "throwAway") sim.throwAway();
   else if (a === "throwTo") sim.throwTo(String(x[0]), n(1), [n(2), n(3)], x[4] as ThrowKind | undefined);

@@ -393,6 +393,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
                   {sess.sig && !own && <span className="ml-2 text-[var(--tm-ink)]">{beat.hot ? `${sess.sig.name} is on` : `${sess.sig.name} ${Math.round(beat.heat * 100)}%`}</span>}
                 </div>
                 <div className="mt-0.5 text-[15px] font-semibold leading-snug">{down.task}</div>
+                {sim?.oo?.guard && <div className="text-xs text-muted-foreground">Flick the field to pick your side of him. Up: right in his face. Down: give ground.</div>}
                 {beat.options.length > 1 && (
                   <div className="mt-1.5 flex gap-1.5">
                     {beat.options.map((o, i) => (
