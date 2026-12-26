@@ -7,13 +7,15 @@ import { Ear, STREET, type Venue } from "./ear";
 const CROSS = new Set(["cross", "between", "behind", "spin"]);
 /** Feet a second: a run, flat out. */
 const RUN = 14;
-const SPRINT = 18;
+/** How near another man's dribble has to be to his own man to be heard, in feet. */
+const NEAR = 9;
 /** From being knocked over to the floor, in seconds: the falls are drawn with it 7 to 10 frames of 30 in (arcade_falls.py). */
 const TO_FLOOR = 0.28;
 
 export class HoopEar extends Ear {
   private vel = new Map<number, [number, number]>();
-  private feetWas = 0;
+  /** The man the person has. */
+  private mine = -1;
   private made = -99;
   private stone: boolean;
   private countAt = 0;
@@ -33,6 +35,10 @@ export class HoopEar extends Ear {
   bounce(s: HoopSim, me: number) {
     const e = s.ball.state === "held" ? s.ents[s.ball.holder] : undefined;
     if (!e) return;
+    this.mine = me;
+    // (Another man's only when it is at his own man's feet: the one he is guarding.)
+    const m = s.ents[me];
+    if (e.i !== me && (!m || Math.hypot(e.x - m.x, e.y - m.y) > NEAR)) return;
     const v = Math.hypot(e.vx, e.vy);
     const hard = e.mv > 0 ? 1 : clamp01((v - 3) / RUN);
     const how = e.mv > 0 && CROSS.has(MOVES[e.mk] ?? "") ? "Cross" : hard > 0.45 ? "Hard" : "Soft";
@@ -55,14 +61,24 @@ export class HoopEar extends Ear {
           0.12 + 0.2 * clamp01(ev.v / 22),
           this.see(s.ball.x, s.ball.y),
         );
-    } else if (ev.k === "catch") this.say("hands", 0.11, this.at(s.ents[ev.e]));
+    } else if (ev.k === "catch") {
+      // (Into his own hands. The rest of the passing is seen; heard, it was 130 slaps a game.)
+      if (ev.e === this.mine) this.say("hands", 0.14, this.at(s.ents[ev.e]));
+    }
     else if (ev.k === "tip") this.say("hands", 0.22, this.at(s.ents[ev.by]));
     else if (ev.k === "make" || (ev.k === "ft" && ev.made && s.n - this.made > 12)) {
       this.made = s.n;
       const big = ev.k === "make" && (ev.kind === "dunk" || !!ev.oop || ev.over !== undefined);
-      if (ev.k === "make" && ev.kind === "dunk") this.say("dunk", 0.62, hoop);
-      else if (ev.k === "ft" || ev.swish) this.say("swish", 0.4, hoop);
-      else this.say("rimNet", 0.36, hoop);
+      const chain = this.venue === "cage";
+      if (ev.k === "make" && ev.kind === "dunk") {
+        this.say("dunk", 0.62, hoop);
+        // (The fence behind the Cage's basket shakes with it in the picture.)
+        if (chain) this.say("chainFence", 0.13, hoop, 0.12);
+      } else if (ev.k === "ft" || ev.swish) this.say(chain ? "chainNet" : "swish", 0.4, hoop);
+      else if (chain) {
+        this.say("rim", 0.28, hoop);
+        this.say("chainNet", 0.32, hoop, 0.11);
+      } else this.say("rimNet", 0.36, hoop);
       if (!people || ev.k === "ft") return;
       if (ours(ev.e))
         this.crowd(
@@ -118,6 +134,7 @@ export class HoopEar extends Ear {
   /** Once a drawn frame. `down` = which of his feet are on the floor in the picture (1 right, 2 left), −1 = the picture doesn't say. */
   frame(s: HoopSim, me: number, down: number, dt: number) {
     this.calm(dt);
+    this.mine = me;
     if (dt <= 0) return;
     for (const e of s.ents) {
       const was = this.vel.get(e.i);
@@ -134,19 +151,11 @@ export class HoopEar extends Ear {
         turn > 13 &&
         Math.hypot(was[0], was[1]) > RUN * 0.8 &&
         e.z < 0.1 &&
-        (e.i === me || this.roll() < 0.05)
+        e.i === me
       )
-        this.say("squeak", e.i === me ? 0.07 : 0.045, this.at(e));
+        this.say("squeak", 0.07, this.at(e));
       was[0] += (e.vx - was[0]) * k;
       was[1] += (e.vy - was[1]) * k;
-    }
-    const m = s.ents[me];
-    if (m && down >= 0) {
-      const v = Math.hypot(m.vx, m.vy);
-      // (His own flat-out running, very softly, and not under the ball: that has its own beat. Every step of a game was 1,300 sounds.)
-      if (down & ~this.feetWas && v > SPRINT && !(s.ball.state === "held" && s.ball.holder === me))
-        this.say("shoe", 0.05 + 0.03 * clamp01((v - SPRINT) / 6), this.at(m));
-      this.feetWas = down;
     }
     // The murmur follows the game: up as the ball gets near the rim late in a close one.
     if (s.game && !s.park && s.q >= 4 && Math.abs(s.score[0] - s.score[1]) <= 6)
