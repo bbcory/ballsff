@@ -511,6 +511,9 @@ export function PlayField({
   const [isBullet, setIsBullet] = useState(false);
   /** Offense, ball in the air: the CATCH button is up. */
   const [airNow, setAirNow] = useState(false);
+  /** A corner on his receiver, the ball on its way to him: swat, pick or hit. */
+  const [theirBall, setTheirBall] = useState(false);
+  const theirRef = useRef(false);
   /** That throw went to a man who was open: the catch is his, a timed tap only adds a clean catch on the run. */
   const [airOpen, setAirOpen] = useState(false);
   const airRef = useRef(false);
@@ -756,6 +759,8 @@ export function PlayField({
         if (nowKey(n) !== arcKey.current) (arcKey.current = nowKey(n)), setArcNow(n);
         if (n.mode === "rush" && s.tellNow !== tellRef.current) setTell((tellRef.current = s.tellNow));
       }
+      const theirs = onD && s.phase === "air" && inDuel(s) && s.oo!.guard;
+      if (theirs !== theirRef.current) setTheirBall((theirRef.current = theirs));
       if (up !== airRef.current) {
         setAirNow((airRef.current = up));
         if (up) setAirOpen(s.catchIsOpen);
@@ -1310,10 +1315,10 @@ export function PlayField({
       {side === "d" && phase === "live" && <div className="pointer-events-none absolute inset-y-0 right-0 z-[5] w-1/2 border-l border-dashed border-foreground/15" />}
       <div ref={deck} className="pointer-events-none absolute inset-x-0 bottom-0 z-10 select-none px-2.5 pb-[calc(0.6rem+var(--safe-bottom,0px))]" style={{ touchAction: "none", paddingLeft: "calc(0.625rem + var(--side-l, 0px))", paddingRight: "calc(0.625rem + var(--side-r, 0px))" }}>
         {phase === "pre" && !calling && !covered && !locked && (arcNow.heat >= 10 || arcNow.lit) && meter}
-        {inDuel(sim) && (phase === "live" || airNow || (phase === "air" && !!sim?.oo?.guard)) ? (
+        {inDuel(sim) && (phase === "live" || airNow || theirBall) ? (
           <div className="flex items-end justify-between">
             {pad}
-            <DuelHint n={duels.current} air={airNow || phase === "air"} guard={!!sim?.oo?.guard} how={!sim?.oo?.stance.up ? "off" : sim.oo.stance.side ? "side" : "square"} />
+            <DuelHint n={duels.current} air={airNow || theirBall} guard={!!sim?.oo?.guard} how={!sim?.oo?.stance.up ? "off" : sim.oo.stance.side ? "side" : "square"} />
           </div>
         ) : arc && !(career && padMode && arcNow.mode !== "tackle") && (phase === "live" || phase === "run") && arcNow.mode && arcNow.mode !== "pass" ? (
           <div className="flex items-end justify-between">

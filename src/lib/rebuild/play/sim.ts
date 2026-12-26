@@ -3509,7 +3509,7 @@ export class PlaySim {
   private ooTo: Way | 0 = 0;
   private ooToAt = 0;
   /** The same for a line-up made by hand (Park football), once everybody stands where he should. */
-  meet(o: NonNullable<PlayOptions["oneOnOne"]>) {
+  meetMan(o: NonNullable<PlayOptions["oneOnOne"]>) {
     this.o = { ...this.o, oneOnOne: o };
     this.faceUp();
   }
@@ -3527,7 +3527,7 @@ export class PlaySim {
     const foe = (o.guard ? him : undefined) ?? foes.find((d) => d.man === me.id) ?? foes.filter((d) => !d.man).sort((a, b) => dist(a.x, a.y, me.x, me.y) + (a.role.startsWith("CB") ? 0 : 6) - (dist(b.x, b.y, me.x, me.y) + (b.role.startsWith("CB") ? 0 : 6)))[0];
     if (!foe) return;
     // (Whoever had this man before has none now, and the corner nobody else.)
-    if (o.guard) for (const d of foes) if (d !== foe && d.man === me.id) d.man = foe.man;
+    if (o.guard) for (const d of foes) if (d !== foe && d.man === me.id) foe.man ? (d.man = foe.man) : delete d.man;
     // Out wide, alone with him: he changes places with whoever stands farthest out on the nearer side, and so do the men on them.
     const wide = this.skill.filter((e) => e !== me && e.y > -4 && Math.sign(e.x - MID) === (Math.sign(me.x - MID) || 1)).sort((a, b) => Math.abs(b.x - MID) - Math.abs(a.x - MID))[0];
     if (wide && Math.abs(wide.x - MID) > Math.abs(me.x - MID)) {
@@ -3546,7 +3546,7 @@ export class PlaySim {
     const seenOff = side !== 0 ? (-side as Way) : r2 < 0.5 ? -1 : 1;
     this.oo = { guard: !!o.guard, lean: null, off: { way: o.guard && rng.next() < 0.2 && side !== 0 ? side : seenOff, at: GUARD.off[0] + (GUARD.off[1] - GUARD.off[0]) * r1 }, said: null, me: me.id, foe: foe.id, stance, punch: DUEL.punch[0] + (DUEL.punch[1] - DUEL.punch[0]) * rng.next(), line: up ? null : { says: "even", way: 0, at: 0 }, hips: 0, since: 0, until: 0, last: null, won: 0, breaks: [] };
     [this.ooHead, this.ooSlow, this.ooQuick, this.ooTo] = [[0, 1], 0, 0, 0];
-    [this.ooNext, this.ooBall] = [GUARD.first[0] + (GUARD.first[1] - GUARD.first[0]) * rng.next(), null];
+    [this.ooNext, this.ooBall, this.later, this.ooFaked] = [o.guard ? GUARD.first[0] + (GUARD.first[1] - GUARD.first[0]) * rng.next() : 0, null, null, 0];
   }
   /** A corner before the snap: which side of him he stands on, square, or off. (`f` in the world's left and right, not the screen's.) */
   shade(f: Flick): boolean {

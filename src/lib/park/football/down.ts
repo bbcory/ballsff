@@ -107,7 +107,7 @@ export class ParkDown {
     sim.zoneOf = (e) => (wide && e.role !== "S1" && e.role !== this.rusher.role ? undefined : spot(e.role));
     // Who is coming, for the men who block and for the one who throws: he, and only from the count on.
     sim.rushes = (e) => e.role === this.rusher.role && this.left <= 0;
-    if (o.duel) sim.meet(o.duel);
+    if (o.duel) sim.meetMan(o.duel);
     // One man, all game: nobody is switched to somebody else.
     sim.switchDef = () => false;
   }
