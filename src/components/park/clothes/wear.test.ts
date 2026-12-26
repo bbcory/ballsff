@@ -91,11 +91,11 @@ describe("everyday clothes", () => {
     expect(gearOfOutfit(o)["band"]).toBe("wide");
     expect(gearOfOutfit(fit)["band"]).toBe("none");
   });
-  it("takes an outfit from another phone only if it knows all of it", () => {
+  it("takes an outfit from another phone only if it is one", () => {
     const mine = SQUAD_NOW["you"]!;
     expect(readOutfit(outfitText(mine))).toEqual(mine);
     expect(outfitText(mine).length).toBeLessThan(600);
-    for (const bad of [undefined, "", "{", "null", "[]", "7", "x".repeat(601), JSON.stringify({ ...mine, top: "cape" }), JSON.stringify({ ...mine, topA: "red" }), JSON.stringify({ ...mine, topA: undefined })]) expect(readOutfit(bad)).toBeUndefined();
+    for (const bad of [undefined, "", "{", "null", "[]", "7", "x".repeat(601), JSON.stringify({ ...mine, top: 7 }), JSON.stringify({ ...mine, topA: "red" }), JSON.stringify({ ...mine, topA: undefined })]) expect(readOutfit(bad)).toBeUndefined();
     expect(readOutfit(JSON.stringify({ ...mine, chain: "huge", secret: 1 }))).toEqual({ ...mine, chain: undefined });
   });
   it("travels as gear", () => {

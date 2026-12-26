@@ -111,6 +111,8 @@ export function readOutfit(text: string | undefined): Outfit | undefined {
   }
   const hex = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
   const known = (k: keyof typeof ONE_OF) => (ONE_OF[k] as readonly unknown[]).includes(o[k]);
+  // (A garment this app doesn't know, from a newer or an older one: a plain one there, and everything else he has on stays.)
+  for (const [k, plain] of [["top", "tee"], ["low", "shorts"], ["hat", "none"], ["topP", "plain"]] as const) if (typeof o[k] === "string" && !known(k)) o[k] = plain;
   if (!COLORS.every((k) => hex(o[k])) || !(["top", "low", "hat", "topP"] as const).every(known)) return undefined;
   const out: Record<string, unknown> = {};
   for (const k of [...COLORS, "top", "low", "hat", "topP"]) out[k] = o[k];
@@ -801,7 +803,7 @@ const ask = (needs: Iterable<string> | "all") => {
   return (asked = set !== "all" && !set.size ? null : { needs: set, paint: paintFor(set) });
 };
 /** (arcade.ts's side of it: what every man's paint has, dressed or not.) */
-const seam: { paint?: (Paint & { uniforms: () => Record<string, THREE.IUniform> }) | undefined } = street;
+const seam: { paint?: (Paint & { uniforms: () => Record<string, THREE.IUniform> }) | undefined } = street as object;
 /** Hands it to the men in uniform too, or takes it back. */
 const share = () => void (seam.paint = asked ? { ...asked.paint, uniforms: () => paintOf({}) } : undefined);
 /** The paint for this man: the one of everybody here, which grows if he has on what nobody had said. */

@@ -49,7 +49,17 @@ describe("what the Park's clothes are printed with", () => {
   it("an outfit kept with a drawing that was drawn anew has the new one, and nothing names the old sheet", () => {
     const o = readOutfit(JSON.stringify({ ...FITS[0]!.o, front: "fireball", back: "gator", hatF: "gator" }))!;
     expect([o.front, o.back, o.hatF]).toEqual(["fuse", "bones", "bones"]);
+    // Every name a drawing ever had on main (its first sheet, December 26) puts a drawing on him.
+    const ever = "bolt flames bear star hoops skull wings panther wolf rose sun wave eye smile crown heart ghost alien palm peaks rocket planet butterfly fireball net cherries cactus gator buckets nolook allnet night locked splash clutch daysix".split(" ");
+    for (const v of ever) expect(PRINTS.map((x) => x.v), v).toContain(readOutfit(JSON.stringify({ ...FITS[0]!.o, back: v }))!.back);
     expect(readdirSync("public/rebuild-data/arcade").filter((f) => f.startsWith("cloth-"))).toEqual([CLOTH_FILE]);
+  });
+  it("something nobody knows any more is a plain one, and the rest of what he wears stays", () => {
+    const o = { ...FITS[12]!.o, chain: "gold", shoes: "boots" } as Outfit;
+    const back = readOutfit(JSON.stringify({ ...o, top: "cape", low: "kilt", hat: "tophat", topP: "tartan" }));
+    expect(back).toEqual({ ...o, top: "tee", low: "shorts", hat: "none", topP: "plain" });
+    const { front: _f, topX: _x, shoes: _s, ...rest } = { ...o, front: "", topX: "", shoes: "" };
+    expect(readOutfit(JSON.stringify({ ...o, front: "gone", topX: "gone", shoes: "gone" }))).toEqual(rest);
   });
   it("the fullest outfit there can be still fits, an old one is what it was, and nonsense is left out", () => {
     const long = (l: readonly { v: string }[]) => [...l].sort((p, q) => q.v.length - p.v.length)[0]!.v;
