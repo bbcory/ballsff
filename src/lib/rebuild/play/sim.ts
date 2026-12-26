@@ -20,6 +20,7 @@ import { koOf, koWord, trucked, type KoMan } from "./ko";
 import { DuelField, type FieldOptions } from "./duel-field";
 import { atBreak, atGuard, atLine, byMore, DUEL, EDGE, GUARD, holdsFor, lineMore, opensTo, stands, theBall, TIGHT, theCatch, type Flick, type Hands, type Lean, type Play as BallPlay, type Stance, type Way } from "./duel";
 import type { Air } from "./air";
+import { AirDown } from "./air-down";
 import { atHole, hides, HOLE, holeMore, type HoleSays, type Show } from "./hole";
 import { BAT, CARRY, CHASE, COVER, CROWD, FEET, HANDS, HOLD, KEYED, PASS, RESPECT, ROUTE, RUSH, SHADOWED, STACKED, SURGE, TACKLE } from "./rated";
 import { LANE_ENDS, laneAfter, LaneFinder, laneHold, type Lane } from "./sight";
@@ -272,6 +273,11 @@ export interface PlayOptions {
   oneOnOne?: { me: string; seen: readonly Way[]; /** `me` is the corner: the receiver on him is the computer's. */ guard?: boolean; /** How the corners stood on him lately, newest first. */ stood?: readonly Stance[]; /** He lines up on either side of the field, not always his own. */ both?: boolean } | undefined;
   /** His takeover is on: these ratings of his count for far more than they are (rated.ts SURGE). */
   surge?: readonly AttrKey[] | undefined;
+  /**
+   * Free football in a real down (air-down.ts; BB Players/CATCH.md, slice E): how much of it plays by air.ts. 0 or left out: nothing, exactly as ever. 1: one ball to the
+   * person's receiver, the whistle at the contact.
+   */
+  air?: number | undefined;
   /** How much more than usual the defense minds him, for what he has done to it lately (career/nfl/engine/keen.ts). */
   keen?: number | undefined;
 }
@@ -2202,8 +2208,59 @@ export class PlaySim {
     return [x + (x - nd.e.x) * k, y + (y - nd.e.y) * k];
   }
 
+  /** Free football in a real down (air-down.ts). Null: this down has none. */
+  private inAir: AirDown | null = null;
+  /** One step of it: the person's receiver, the ball that is his, the man on him. True: the down is over. */
+  private stepFree(dt: number): boolean {
+    const own = this.userOff ? this.byId.get(this.userOff) : undefined;
+    if (!this.inAir) {
+      if (this.phase !== "live" || !own || !this.targets.includes(own)) return false;
+      // (With route help he runs the called route when the thumb is off.)
+      this.inAir = new AirDown(this.ents, own, this.o.los, this.ownFeet ? null : this.routePath(own), this.routeOf(own)?.end === "sit");
+      this.free = this.inAir.air;
+    }
+    const a = this.inAir, b = a.air.ball;
+    if (Math.hypot(...this.meMove) >= 0.15) [this.lastMove, this.lastMoveAt] = [this.meMove, this.t];
+    for (const e of a.step(this.stickNow(), dt)) this.events.push(`air:${e}`);
+    const e = this.byId.get(a.me.id) as Ent, m = a.me;
+    Object.assign(e, { x: m.x, y: m.y, vx: m.vx, vy: m.vy, dir: m.dir, pose: m.down > 0 ? "down" : Math.hypot(m.vx, m.vy) > 0.8 ? "run" : "set" });
+    if (!a.thrown || !b) return false;
+    Object.assign(this.ball, { x: b.x, y: b.y, z: b.z, held: a.air.held });
+    const end = a.over(Math.round(this.ball.air?.y1 ?? b.y));
+    if (!end) return false;
+    if (end.kind === "pass") this.events.push("catch");
+    this.finish(end);
+    return true;
+  }
+  private throwFree(r: Ent, kind: ThrowKind) {
+    const qb = this.qb, to = (this.inAir as AirDown).throwTo(kind, qb, this.o.rng);
+    this.thrownAt = this.t;
+    this.ball.air = { x0: qb.x, y0: qb.y, x1: to.x, y1: to.y, t: 0, dur: to.dur, peak: to.peak, to: r.id, kind };
+    this.ball.held = null;
+    this.early = { o: 0, d: 0 };
+    this.phase = "air";
+    qb.pose = "throw";
+    qb.dir = Math.atan2(to.x - qb.x, to.y - qb.y);
+    for (const e of this.ents) if (e.side === "d" && e.pose !== "rush") e.react = this.reactOf(e, r);
+    this.events.push(`throw:${kind}`);
+    return true;
+  }
+  /** Free football: he goes up for it, or lays out for it. `ago`: online, how many steps the press was on its way. Nothing (and not recorded) in a down without it. */
+  leapUp(ago = 0) {
+    return this.leapFree("leapUp", ago);
+  }
+  leapOut(ago = 0) {
+    return this.leapFree("leapOut", ago);
+  }
+  private leapFree(a: "leapUp" | "leapOut", ago: number) {
+    if (!this.o.air) return false;
+    this.rec("o", a, ago);
+    return !!this.inAir && this.phase !== "done" && this.inAir.leap(a === "leapUp" ? "jump" : "dive", ago);
+  }
+
   private launch(r: Ent, ax: number, ay: number, kind: ThrowKind, spray: number, free = false) {
     const qb = this.qb;
+    if (this.inAir?.me.id === r.id) return this.throwFree(r, kind);
     const P = qb.p;
     const v = this.ballSpeed(kind);
     const range = this.armRange;
@@ -2741,6 +2798,7 @@ export class PlaySim {
       if (this.shownRings.length > 12) this.shownRings.shift();
     }
     if (this.phase === "ret") return this.stepReturn(dt);
+    if (this.o.air && this.stepFree(dt)) return;
     const qb = this.qb;
     // Position history for man coverage (defenders chase where the receiver was a moment ago).
     this.hist.push({ t: this.t, pos: Object.fromEntries(this.targets.map((r) => [r.id, [r.x, r.y] as [number, number]])) });
@@ -2826,6 +2884,8 @@ export class PlaySim {
         continue;
       }
       // Career: his feet are yours while the stick is held (and he isn't locked up with a defender).
+      // (Free football: his feet are his, by air.ts.)
+      if (this.inAir && e.id === this.inAir.me.id) continue;
       if (this.oo && e.id === this.oo.me && this.phase === "live" && this.ooMe(e, dt)) continue;
       if (e.id === this.userOff && this.steerMe(e, car, dt)) continue;
       // Backs, receivers and tight ends.
@@ -3278,7 +3338,8 @@ export class PlaySim {
 
     // --- the ball in the air
     const air = this.ball.air;
-    if (air) {
+    if (air && this.inAir?.thrown) air.t += dt;
+    else if (air) {
       air.t += dt;
       const u = clamp(air.t / air.dur, 0, 1);
       this.ball.x = air.x0 + (air.x1 - air.x0) * u;
@@ -4587,6 +4648,8 @@ export function applyInput(sim: PlaySim, i: Input) {
   const n = (k: number) => Number(x[k] ?? 0);
   if (a === "snap") sim.snap();
   else if (a === "moveQb") sim.moveQb(n(0), n(1));
+  else if (a === "leapUp") sim.leapUp(n(0));
+  else if (a === "leapOut") sim.leapOut(n(0));
   else if (a === "steerRun") sim.steerRun(n(0));
   else if (a === "steerDir") sim.steerDir(n(0), n(1));
   else if (a === "juke") sim.juke(n(0));

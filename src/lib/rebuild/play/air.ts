@@ -19,6 +19,8 @@
 
 import { settle, type Contact, type Plan } from "./contact";
 
+/** Raised whenever a number or a rule in here or in contact.ts changes what a ball or a man does: a game that was played by another one can't be played again. */
+export const AIR_VERSION = 1;
 export const LEAP = {
   jump: { off: 0, peak: 0.26, len: 0.56 },
   /** Up and out: he takes off, lies flat in the air and comes down on his chest. */
@@ -124,6 +126,8 @@ export interface Man {
   near: number;
   /** Bumped in this jump: how hard, when. */
   bumped: { hard: 0 | 1 | 2; at: number } | null;
+  /** Somebody else moves him (a real down's coverage): he is only there, with his body and his hands. */
+  outside?: boolean;
   /** The ball is decided and he is done with it: he doesn't stand in the other one's way any more, he is the one who gives way, to the side. */
   yields?: boolean;
   /** How much worse his jump may be timed than the receiver's and he still gets a hand on it (seconds). Between two people: he has to be a little better. */
@@ -375,7 +379,7 @@ function meeting(w: Air, m: Man): Leap["meets"] {
 export function stepAir(w: Air, dt = 1 / 60) {
   w.t += dt;
   for (const m of w.men) {
-    legs(w, m, dt);
+    if (!m.outside || w.peek || w.replay) legs(w, m, dt);
     if (m.wants && w.t - m.wants.at > LEAP.keeps) m.wants = null;
     if (m.wants && leap(w, m, m.wants.kind)) m.wants = null;
   }

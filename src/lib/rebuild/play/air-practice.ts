@@ -7,39 +7,20 @@
  * a corner there are three who take turns: the one who was beaten stays behind, another has gone ahead and is waiting. (He covers: still one ball at a time.)
  */
 import type { Rng } from "@/lib/games/rng";
-import { ballIn, fallsTo, leap, legs, newAir, LEAP, newMan, press, stepAir, topOf, throwBall, type Air, type LeapKind, type Man } from "./air";
+import { ballIn, fallsTo, leap, legs, newAir, LEAP, newMan, press, stepAir, throwBall, type Air, type LeapKind, type Man } from "./air";
 import { parkField } from "@/lib/park/field";
+import { aimOf, manOf, needsOf, TALL, THROWS, type Room, type Throw } from "./air-throw";
+export { TALL, THROWS, type Room, type Throw } from "./air-throw";
 import { FIELD_W, type Play } from "./design";
 import { PlaySim, type Ent, type PlayOptions } from "./sim";
 
 export type AirMode = "alone" | "covered" | "corner";
-export type Throw = "deep" | "fade" | "shoulder" | "short" | "low" | "chest" | "over" | "wide";
-/**
- * Seconds in the air; how much of his own running he is led by; how high it is meant to be met, in shares of his height; yards to the side (to the sideline).
- * `past`: placed by how far HE can get: this many yards past where he is at a full run, `turn` radians to the outside. Only a dive gets there.
- */
-export const THROWS: Record<Throw, { air: number; lead: number; high: number; out: number; name: string; past?: number; turn?: number; jump?: boolean }> = {
-  deep: { air: 2.5, lead: 1, high: 1.35, out: 0, name: "Deep", jump: true },
-  fade: { air: 2.2, lead: 0.92, high: 1.5, out: 1.6, name: "Fade", jump: true },
-  shoulder: { air: 2.65, lead: 1.03, high: 0.8, out: 0.4, name: "Over the shoulder" },
-  short: { air: 1.55, lead: 0.5, high: 1.3, out: 0, name: "Short", jump: true },
-  low: { air: 1.3, lead: 1.12, high: 0.22, out: 0.6, name: "Low" },
-  chest: { air: 1.05, lead: 0.96, high: 0.68, out: 0, name: "On his numbers" },
-  over: { air: 2.3, lead: 1, high: 0.42, out: 0, name: "Overthrown", past: 4.1 },
-  wide: { air: 2, lead: 1, high: 0.42, out: 0, name: "Far to the side", past: 4.1, turn: 0.45 },
-};
 export const ORDER: readonly Throw[] = ["chest", "deep", "over", "fade", "short", "wide", "shoulder", "low", "deep", "over", "fade", "wide"];
 /** With a man on him the passer only throws what can be fought for. */
 export const FOUGHT: readonly Throw[] = ["short", "deep", "fade", "over", "short", "shoulder", "deep", "wide", "fade"];
 /** CATCH.md, slice A: over the shoulder on the run, a high one in a jump, a full stretch dive to the side, one over a corner who jumps too. Again and again. */
 export const FOUR: readonly [Throw, AirMode][] = [["shoulder", "alone"], ["fade", "alone"], ["wide", "alone"], ["fade", "covered"]];
 export const orderOf = (m: AirMode) => (m === "alone" ? ORDER : FOUGHT);
-/** The ground he has, in the down's own yards. */
-export interface Room {
-  left: number;
-  right: number;
-  far: number;
-}
 export interface AirEnd {
   kind: "caught" | "saved" | "picked" | "knocked" | "dropped" | "missed";
   /** The ball had been off somebody's hands first. */
@@ -66,18 +47,6 @@ export const FLICK = 0.3;
 const ROOM: Record<Throw, number> = { deep: 26, fade: 24, shoulder: 27, short: 16, low: 20, chest: 16, over: 33, wide: 28 };
 /** Where the balls are thrown from: the 25 in a stadium. A Park field is a piece of the yards (field.ts), so from inside of it. */
 export const practiceLos = () => ((f) => (f ? f.from + 12 : 25))(parkField());
-
-const A = (e: Ent, k: string, d = 70) => (e.p.a as Partial<Record<string, number>>)[k] ?? d;
-/** How tall a man is as he is drawn (stage3d.ts), in yards. */
-export const TALL = 3;
-const manOf = (e: Ent): Man =>
-  newMan({
-    id: e.id, side: e.side, tall: TALL * Math.max(0.94, Math.min(1.07, (e.p.ht || 73) / 73)), x: e.x, y: e.y, dir: e.side === "o" ? 0 : Math.PI,
-    spd: A(e, "spd", 85), acc: A(e, "acc", 85), agi: A(e, "agi", 80),
-    // (Spring has no number of its own: legs and reach for a ball in a crowd.)
-    spring: A(e, "acc", 85) * 0.5 + (e.side === "o" ? A(e, "cit", 75) : A(e, "bsk", 72)) * 0.5,
-    hands: e.side === "o" ? A(e, "cth", 75) : A(e, "bsk", 68), hold: e.side === "o" ? A(e, "cit", 75) : 70,
-  });
 
 export class AirPractice extends PlaySim {
   override free: Air;
@@ -339,21 +308,11 @@ export class AirPractice extends PlaySim {
     }
   }
   private toss() {
-    const w = this.free, m = this.wr, k = THROWS[this.kind], v = Math.hypot(m.vx, m.vy);
-    // He leads him where he is running; a man who has stopped gets it a little up the field of him.
-    const [vx, vy] = v > 2.5 ? [m.vx, m.vy] : [m.vx, m.top * 0.45 * this.way], out = m.x < (this.room.left + this.room.right) / 2 ? -1 : 1;
-    // (To the outside while there is ground there, else to the inside.)
-    const room = out > 0 ? this.room.right - 2.2 - m.x : m.x - this.room.left - 2.2, deep = m.top * k.air * Math.sin(k.turn ?? 0);
-    const way = Math.atan2(vx, vy) + (room > deep + 1 ? out : -out) * (k.turn ?? 0) * this.way, far = m.top * k.air * 0.97 - ((m.top - Math.min(m.top, v)) ** 2 / m.accel) * 0.5 + (k.past ?? 0);
-    const to = {
-      x: Math.max(this.room.left + 2.2, Math.min(this.room.right - 2.2, k.past ? m.x + Math.sin(way) * far : m.x + vx * k.air * k.lead + out * k.out)),
-      y: Math.max(w.near + 1.5, Math.min(this.room.far - 1.5, k.past ? m.y + Math.cos(way) * far : m.y + vy * k.air * k.lead)),
-      // (With a corner on him one over the shoulder is put up where only a jump gets it.)
-      z: m.tall * (k.jump ? topOf(m) + COVER.reach : this.cb && this.kind === "shoulder" ? 1.05 : k.high),
-    };
+    const w = this.free, m = this.wr;
+    const to = aimOf(w, m, this.kind, { way: this.way, room: this.room, corner: !!this.cb }), k = THROWS[this.kind];
     this.gone = this.t;
     throwBall(w, { x: this.qb.x + 0.3, y: this.qb.y + 0.4 * this.way, z: TALL * 0.95 }, to, k.air);
-    w.ball!.needs = k.past || this.kind === "low" ? "dive" : to.z > m.tall * 0.95 ? "jump" : "feet";
+    w.ball!.needs = needsOf(this.kind, to.z, m.tall);
     this.qb.pose = "throw";
     this.events.push("throw:touch");
   }
@@ -460,7 +419,7 @@ const faces = (dir: number, to: number, dt: number) => {
 };
 /** The computer's corner, from the worst to the best: how far above the place it is thrown to he goes to get it (shares of his height; `most`: how high he gets at all), yards to his own side of the ball, how near his man is when he turns to run,
  *  how much of the man's running he reads ahead, yards he stays on top of him. */
-export const COVER = { /** How much worse his jump may be timed than the man's (seconds). */ edge: [-0.02, 0] as [number, number], /** How good he is when both have a hand at it. */ fights: [-0.3, 0.3] as [number, number], /** How far past his fingertips he still gets at it (0 to 1, as everybody's hands). */ hands: [0.35, 2.2] as [number, number], /** `jump`: thrown so that it passes this far above the feet of the man it is for as he is at his top, falling: his full reach. */ reach: 1.13, /** So far off he stands and waits; the passer waits until he is no farther ahead than this. */ stands: 7, throws: 4.2, high: [0, 0.15] as [number, number], most: 1.72, aside: 0.4, turns: [3.8, 4.5] as [number, number], read: [0.8, 1] as [number, number], over: [1, 2] as [number, number] };
+export const COVER = { /** How much worse his jump may be timed than the man's (seconds). */ edge: [-0.02, 0] as [number, number], /** How good he is when both have a hand at it. */ fights: [-0.3, 0.3] as [number, number], /** How far past his fingertips he still gets at it (0 to 1, as everybody's hands). */ hands: [0.35, 2.2] as [number, number],  /** So far off he stands and waits; the passer waits until he is no farther ahead than this. */ stands: 7, throws: 4.2, high: [0, 0.15] as [number, number], most: 1.72, aside: 0.4, turns: [3.8, 4.5] as [number, number], read: [0.8, 1] as [number, number], over: [1, 2] as [number, number] };
 const toward = (m: Man, x: number, y: number, k = 1): [number, number] => {
   const dx = x - m.x, dy = y - m.y, d = Math.hypot(dx, dy);
   return d < 0.2 ? [0, 0] : [(dx / d) * k * Math.min(1, d / 1.2), (dy / d) * k * Math.min(1, d / 1.2)];
