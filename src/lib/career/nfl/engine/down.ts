@@ -603,7 +603,9 @@ export function cpuQuarterback(sim: PlaySim, me: Ent, chem: number, fed = 0) {
     const won = sim.t < oo.won || (oo.line?.says === "by" && sim.t > 1.75 && sim.t < 2.4 && !oo.last);
     const p = sim.open[me.id] ?? 0;
     sim.eyes = me.id;
-    if (sim.t > 0.9 && won && (p >= 0.6 || (sim.rings[me.id] ?? 0) === 2)) return void sim.throwTo(me.id, 0.2, [0, 0], me.y > 17 ? "lob" : me.y > 5 ? "touch" : "bullet");
+    // (He has beaten his man: it is coming, into a tight window too. Only a man who isn't there at all gets nothing.)
+    const broke = !!oo.last && oo.last.says === "open" && sim.t - oo.last.at > 0.16;
+    if (sim.t > 0.9 && won && (p >= (broke ? 0.3 : 0.6) || (sim.rings[me.id] ?? 0) === 2)) return void sim.throwTo(me.id, 0.2, [0, 0], me.y > 17 ? "lob" : me.y > 5 ? "touch" : "bullet");
     if (sim.t < 3 && sim.pressure < 0.82) return;
   }
   // He sees the arm go up a beat after it does, sooner when they know each other.

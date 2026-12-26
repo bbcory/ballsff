@@ -3508,6 +3508,13 @@ export class PlaySim {
     const foes = this.ents.filter((d) => d.side === "d" && !this.rushes(d) && !d.role.startsWith("DL"));
     const foe = foes.find((d) => d.man === me.id) ?? foes.filter((d) => !d.man).sort((a, b) => dist(a.x, a.y, me.x, me.y) + (a.role.startsWith("CB") ? 0 : 6) - (dist(b.x, b.y, me.x, me.y) + (b.role.startsWith("CB") ? 0 : 6)))[0];
     if (!foe) return;
+    // Out wide, alone with him: he changes places with whoever stands farthest out on the nearer side, and so do the men on them.
+    const wide = this.skill.filter((e) => e !== me && e.y > -4 && Math.sign(e.x - MID) === (Math.sign(me.x - MID) || 1)).sort((a, b) => Math.abs(b.x - MID) - Math.abs(a.x - MID))[0];
+    if (wide && Math.abs(wide.x - MID) > Math.abs(me.x - MID)) {
+      const his = foes.find((d) => d.man === wide.id), spot = [me.x, me.y] as const;
+      if (his && his !== foe) [his.x, his.sx] = [me.x + (his.x - wide.x), me.x + (his.x - wide.x)];
+      for (const [e, x, y] of [[me, wide.x, wide.y], [wide, ...spot]] as const) Object.assign(e, { x, y, sx: x, sy: y });
+    }
     foe.man = me.id;
     const { rng } = this.o;
     const [r1, r2, r3] = [rng.next(), rng.next(), rng.next()];
