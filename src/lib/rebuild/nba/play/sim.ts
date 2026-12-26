@@ -2680,9 +2680,19 @@ export class HoopSim {
           // A man on the floor takes up room: the others go round him, all but the one with the ball, whose lane is open.
           const up = a.down ? b : a;
           const him = a.down ? a : b;
-          if (up.down || up.shot || this.ball.holder === up.i || (this.ball.state === "pass" && this.ball.to === up.i)) continue;
+          if (up.down) continue;
           const [gx, gy] = [up.x - him.x, up.y - him.y];
           const r = Math.hypot(gx, gy);
+          if (up.shot || this.ball.holder === up.i || (this.ball.state === "pass" && this.ball.to === up.i)) {
+            // (He guards nobody from there: it is he who slides out from under, never the man with the ball.)
+            if (r < PLAYS2.under) {
+              const [ox, oy] = r > 0.05 ? [-gx / r, -gy / r] : [Math.sign(CT.rimX - him.x) || 1, 0];
+              const off = Math.min(PLAYS2.under - r, 0.22);
+              him.x += ox * off;
+              him.y += oy * off;
+            }
+            continue;
+          }
           if (r >= PLAYS2.room || r < 0.001) continue;
           const out = Math.min(PLAYS2.room - r, 0.3);
           up.x += (gx / r) * out;
