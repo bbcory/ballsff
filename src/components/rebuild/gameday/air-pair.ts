@@ -17,6 +17,8 @@ export interface Played {
 }
 /** Which of these are made with both hands. */
 const BOTH = new Set(["twOver", "twBack", "dfWall", "dfPick"]);
+/** He has it at the end of these; in all the others he hasn't. The picture must never say the other thing. */
+const GOT = (id: string) => /^(twOver|twBack|dfPick)/.test(id);
 /** On the grass he is his own again this many frames after his feet are down, if he wants on: his knees have given by then. */
 const GIVES = 4;
 
@@ -113,12 +115,16 @@ export class PairMan {
     const alone = (this.alone = !mine && m.side === "d" ? chooseDefend(c, this.last) : null), id = mine?.id ?? alone?.id;
     // (A catch on his feet is a catch, a defender's too: air-men.ts.)
     if (id?.startsWith("ct")) this.last.unshift(id);
-    if (!id || id.startsWith("ct")) return void (this.plan = this.plan?.on && c.stance === "jump" ? this.plan : null);
+    if (!id || id.startsWith("ct")) {
+      // (What he has begun he goes on with, by the new times, unless it shows another end than it is going to have for him.)
+      const p = this.plan, fine = !!p?.on && c.stance === "jump" && p.press !== null && GOT(p.id) === (c.ends === "caught");
+      return void (this.plan = fine ? { ...p!, key, t: c.t, lands: c.lands ?? p!.lands } : null);
+    }
     const up = c.stance === "jump", was = this.plan;
     if (was?.on && up && was.press !== null) {
       // Settled anew while he is up there. The same end for him: he goes on with what he has begun. And with hardly any time left nobody begins something else.
-      const got = (x: string) => /^(twOver|twBack|dfPick)/.test(x), late = c.t - now < 0.08;
-      if (late || (!mine && !was.two && got(was.id) === got(id)) || (mine && was.two && was.id === id)) return void (this.plan = { ...was, key, t: c.t, lands: c.lands ?? was.lands });
+      const like = GOT(was.id) === GOT(id), late = c.t - now < 0.08;
+      if ((like && (late || (!mine && !was.two))) || (mine && was.two && was.id === id)) return void (this.plan = { ...was, key, t: c.t, lands: c.lands ?? was.lands });
     }
     const same = was?.on && was.id === id && was.flip === (mine ?? alone)!.flip;
     this.plan = { key, id, flip: (mine ?? alone)!.flip, two: !!mine, t: c.t, press: up ? (c.press ?? c.at) : null, lands: c.lands ?? c.t + (DOWN - CONTACT) / 30, at: alone?.frame ?? CONTACT, on: !!same };
