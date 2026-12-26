@@ -20,6 +20,8 @@ import { fill } from "../../math";
 import { animUnlocks } from "./anims";
 import { badgeSlices, badgeUnlocks, effectsOf, fillsFrom, HEAT_DOWNS } from "./badges";
 import { LIKE } from "./like-data";
+import { shapedStart } from "../../open";
+import { openName } from "../../open-names";
 import { BODY_SETS, skillSets } from "../../pie";
 import { bodyOf, nameOf, SETS, SKILL } from "./slices";
 
@@ -392,6 +394,7 @@ function makeTable(s: Spec): BuilderTable {
       return { f, v: t / f.keys.length };
     });
   const archetype = (b: Build) => {
+    if (b.pie?.open) return openName(table, b);
     if (b.pie) return nameOf(b);
     // A player made before pies: named from where his points went.
     const p = pushes(b).sort((x, y) => y.v - x.v);
@@ -432,7 +435,7 @@ function makeTable(s: Spec): BuilderTable {
     const t = clamp((age - 18) / 8, 0, 1);
     const out: Ratings = {};
     for (const k of attrs) {
-      const lo = floor(k, b.body);
+      const lo = b.open ? Math.min(floor(k, b.body), b.ceil[k] ?? 45) : floor(k, b.body);
       const hi = Math.max(lo, b.ceil[k] ?? lo);
       const phys = k === "spd" || k === "acc" || k === "agi" || k === "str";
       const f = phys ? lerp(0.5, 1, Math.min(1, t * 1.6)) : lerp(0.2, 1, t);
@@ -460,6 +463,7 @@ function makeTable(s: Spec): BuilderTable {
     cost,
     links: s.links,
     pool: POOL,
+    open: { side: 1.4, offside: 0.7, every: 0.15, body: 0.02, price: [1, 0.35], legs: 1, scale: [1, 0], ...OPEN[s.pos] },
     pies: { skill: SKILL[s.pos], body: bodyOf(s.pos), sets: { skill: skillSets(SKILL[s.pos].map((x) => x.k), SETS[s.pos].rest, SETS[s.pos].skip), body: BODY_SETS }, badges: badgeSlices(s.pos), soft: { least: 0.3, most: 0.55, aim: 94 }, share: 0.88 },
     fill(b) {
       return fill(this, b, lean);
@@ -472,7 +476,7 @@ function makeTable(s: Spec): BuilderTable {
     unlocks: (k) => [...badgeUnlocks(s.pos, k), ...animUnlocks(s.pos, k), ...(UNLOCKS[s.pos]?.[k] ?? [])].sort((a, b) => a.at - b.at),
     like,
     starters: [],
-    start,
+    start: (b, age) => (b.pie?.open ? shapedStart(table, b, start(b, age)) : start(b, age)),
   };
   let made: BuilderTable["starters"] | null = null;
   Object.defineProperty(table, "starters", {
@@ -525,6 +529,22 @@ export function tidy(t: BuilderTable, b: Build): Build {
   for (const k of Object.keys(ceil)) ceil[k] = Math.max(ceil[k] as number, fl[k] as number);
   return { pos: b.pos, body: b.body, ceil };
 }
+
+/**
+ * The open builder at each position (career/open.ts): the pool, and how much a role counts its own skills and the others. Found by
+ * scripts/career-review/open-tune.ts: the most different builds whose overall stays within 5 points of the plain formula (3 on average).
+ */
+const OPEN: Record<FootballPos, { pool: number; lead: number; rest: number; body?: number }> = {
+  QB: { pool: 2150, lead: 2, rest: 0.55 },
+  RB: { pool: 2150, lead: 2, rest: 0.55 },
+  // (His own formula already counts his legs.)
+  WR: { pool: 2150, lead: 3.4, rest: 0.35, body: 0 },
+  TE: { pool: 2080, lead: 2, rest: 0.55 },
+  EDGE: { pool: 1850, lead: 2, rest: 0.55 },
+  LB: { pool: 2150, lead: 2.6, rest: 0.45 },
+  CB: { pool: 2000, lead: 2.6, rest: 0.45 },
+  S: { pool: 2000, lead: 2, rest: 0.55 },
+};
 
 let made: Record<FootballPos, BuilderTable> | null = null;
 /** The eight tables (made once, on first use). */

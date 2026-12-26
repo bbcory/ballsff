@@ -13,6 +13,7 @@ import { Sheet } from "@/components/rebuild/app/sheet";
 import { SPORTS, type SportKey } from "@/lib/rebuild/app";
 import { teamVars } from "./bits";
 import { CreatePlayer } from "./create";
+import { OpenCreate } from "./open-create";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure } from "./figure";
 import { PLAIN_LOOK } from "./look-editor";
@@ -57,6 +58,8 @@ export function CareerTab() {
     }
   };
   const mine = (cards ?? []).filter((c): c is CareerCard => !!c);
+  // The open builder is part of the new look; with that off, making a player is what it was.
+  const Make = arcade ? OpenCreate : CreatePlayer;
   const free = (cards ?? []).findIndex((c) => !c);
   const start = kit === undefined ? "Loading" : failed ? "Didn't load. Try again" : kit === null ? "Not ready yet" : mine.length ? "New career" : "Create your player";
   return (
@@ -106,7 +109,7 @@ export function CareerTab() {
       )}
       <p className="mt-3 text-center text-[12px] text-muted-foreground">{cards && (free < 0 ? "All three spots are full. Delete one to start another." : `${SLOTS - mine.length} of ${SLOTS} spots open. Kept on this phone.`)}</p>
       {making !== null && kit && (
-        <CreatePlayer
+        <Make
           kit={kit}
           sport={sport}
           slot={making}

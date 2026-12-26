@@ -1,0 +1,22 @@
+// The real thing: Park as the app opens it (components/park/play.tsx), a team tapped, played by nobody for a while: park/real.html?team=Rim Rattlers&at=14
+// &late=1: the clothes come too late (everybody has to be in uniform, all game). Its title says "done" at that second of the game.
+import "@/styles.css";
+import { createRoot } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
+import { ParkPlay } from "@/components/park/play";
+import { street } from "@/components/rebuild/athlete/arcade";
+import { streetReady } from "@/components/park/clothes/wear";
+localStorage.setItem("bb-arcade", "1");
+const q = new URLSearchParams(location.search), at = Number(q.get("at") ?? 14), late = q.has("late");
+if (late) { const get = window.fetch.bind(window); window.fetch = ((u: RequestInfo | URL, o?: RequestInit) => (/arcade\/street/.test(String(u)) ? new Promise((ok) => setTimeout(ok, 9000)).then(() => get(u, o)) : get(u, o))) as typeof fetch; }
+const root = createRootRoute({ component: () => <ParkPlay onClose={() => undefined} /> }), router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
+createRoot(document.getElementById("root")!).render(<QueryClientProvider client={new QueryClient()}><RouterProvider router={router as never} /></QueryClientProvider>);
+const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms)), until = async (f: () => unknown, s: number) => { for (let i = 0; i < s * 10 && !f(); i++) await wait(100); return !!f(); };
+const button = () => [...document.querySelectorAll("button")].find((b) => b.textContent?.includes(q.get("team") ?? "Rim Rattlers"));
+await until(button, 15); if (!late) await until(() => streetReady(1) && streetReady(2), 15);
+console.log(`clothes here before the tap: ${streetReady(1) && streetReady(2)}`); button()!.click();
+await until(() => document.querySelector("canvas"), 20); const t0 = performance.now(); let frames = 0; const tick = () => (frames++, requestAnimationFrame(tick)); tick();
+await wait(at * 1000);
+console.log(`at ${at} s: ${Math.round(frames / ((performance.now() - t0) / 1000))} pictures a second on this PC; you wear ${JSON.stringify(street.of?.("you")?.["clTop"] ?? "a uniform")}, clothes here now: ${streetReady(1) && streetReady(2)}`);
+document.title = "done";

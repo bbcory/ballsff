@@ -1,6 +1,6 @@
 /** Career — after a game: the score, his night, what it taught him. */
 import { useState } from "react";
-import { ArrowUp } from "lucide-react";
+import { ArrowUp, Sparkles } from "lucide-react";
 import type { CareerSport, GameAsk, GameResult } from "@/lib/career/contract";
 import { RARITIES } from "@/lib/career/contract";
 import type { Kit, Out } from "@/lib/career/core";
@@ -61,10 +61,17 @@ export function AfterGame({ kit, sport, ask, result, out, attrName, onDone }: { 
           ))}
         </ul>
       )}
-      {((out.gains?.length ?? 0) > 0 || (out.badges?.length ?? 0) > 0 || (out.points?.length ?? 0) > 0) && (
+      {((out.moves?.length ?? 0) > 0 || (out.gains?.length ?? 0) > 0 || (out.badges?.length ?? 0) > 0 || (out.points?.length ?? 0) > 0) && (
         <>
           <h2 className="rx-h !mb-2">You got better</h2>
           <ul className="rx-panel rx-rows">
+            {out.moves?.map((m) => (
+              <li key={m.name} className="flex min-h-12 items-center gap-3 px-4 text-[15px]">
+                <Sparkles className="h-4 w-4 text-primary" aria-hidden />
+                <span className="flex-1 font-semibold">{m.name}</span>
+                <span className="text-muted-foreground">{m.mine ? "He has it now" : "New move open"}</span>
+              </li>
+            ))}
             {out.points?.map((x) => (
               <li key={x.name} className="flex min-h-12 items-center gap-3 px-4 text-[15px]">
                 <i className="cr-gem" data-tier={3} aria-hidden />

@@ -81,11 +81,14 @@ export const animOpen = (a: AnimSet, p: Pick<CareerPlayer, "now" | "body" | "pie
  * The sets that are on for a game, slot → short id. A chosen set he no longer (or doesn't yet) qualify for falls
  * back to the best dunk he can do and the plain set everywhere else; with no dunk he qualifies for, he has none.
  */
+const hard = (a: AnimSet) => Object.values(a.need).reduce((n, v) => n + v, 0);
 export function animsOn(p: Pick<CareerPlayer, "now" | "body" | "anims" | "pie">): Record<string, string> {
   const out: Record<string, string> = {};
   for (const slot of Object.keys(SLOTS)) {
     const want = ANIM_BY_ID.get(p.anims[slot] ?? "");
     let pick = want && want.slot === slot && animOpen(want, p) ? want : undefined;
+    // (From the open builder: until the one he picked opens, the best he can do already.)
+    if (!pick && p.pie?.open && p.anims[slot]) pick = ANIMS.filter((a) => a.slot === slot && animOpen(a, p)).sort((x, y) => hard(y) - hard(x))[0];
     if (!pick && slot === "dunk") pick = [...ANIMS].reverse().find((a) => a.slot === "dunk" && animOpen(a, p) && a.id !== "dunk.two");
     if (!pick) pick = ANIM_BY_ID.get(ANIM_DEFAULT[slot] ?? "");
     if (pick) out[slot] = pick.id.slice(slot.length + 1);

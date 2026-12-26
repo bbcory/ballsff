@@ -57,6 +57,8 @@ const MOVE = process.env["MOVE"] ?? ((process.env["RULES"] ?? "").includes("play
 if (MOVE) for (const k of ["good", "agreed", "slower", "late", "silent", "lobber", "swatter", "grabber"] as const) (SKILL[k] as any).move = Number(MOVE);
 /** AFTER=36 : how long he leaves his thumbs alone after a move, in steps (looking for what it opened). */
 const AFTER = Number(process.env["AFTER"] ?? 36);
+/** LEAN=5.5 : how fast (feet a second) a defender must be sliding before `picker` calls it his moment. */
+const LEAN = Number(process.env["LEAN"] ?? 5.5);
 const hyp = Math.hypot;
 
 /** FEET=auto: on defense both let the computer play their man's feet, and take the stick only to answer an arrow. */
@@ -270,7 +272,7 @@ class Person {
     const bend = gap < 7 && rim > 6 ? 0.75 * side : 0;
     this.push(tx / l + bend, ty / l);
     // (What he saw a moment ago, like everything else: by the time his thumb moves it may be over.)
-    const slid = this.level === "picker" && !!foe && Math.abs(foe.vx) > 2.6, off2 = this.level !== "picker" || slid || (!!foe && (foe as any).rcd > 14);
+    const slid = this.level === "picker" && !!foe && Math.abs(foe.vx) > LEAN, off2 = this.level !== "picker" || slid || (!!foe && (foe as any).rcd > 14);
     const way = slid ? (foe!.vx > 0 ? -1 : 1) : side;
     if (off2 && gap < 5.5 && had > 0.35 && (!(READ || NEWER) || this.level === "crosser" || this.c - this.moved > 84) && this.rng.next() < SKILL[this.level as Exclude<Level, "masher" | "cpu">].move) {
       // (With `read` a crossover shows the ball and a drive doesn't: he goes at his man more often than he crosses over, and not every second.)
