@@ -1,7 +1,7 @@
 /**
  * Draft Night I/O: the public draft feed, cached for everyone.
  *
- * One stored copy per sport in lab_cache (`prodraft:v1:<sport>`), with a
+ * One stored copy per sport in lab_cache (`prodraft:v2:<sport>`), with a
  * per-instance copy in front. How long a copy counts as fresh follows the
  * draft itself: a few seconds while picks are being made, a minute in draft
  * week, half an hour to hours otherwise. A failed or empty feed read never
@@ -18,6 +18,7 @@ import {
   draftWindowSports,
   type DraftLeagueContext,
   type DraftPulse,
+  beforePick,
   type Incumbent,
   type LandingRead,
   type PickProjection,
@@ -33,7 +34,7 @@ async function db() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin as any;
 }
 
-const KEY = (sport: ProDraftSport) => `prodraft:v1:${sport}`;
+const KEY = (sport: ProDraftSport) => `prodraft:v2:${sport}`;
 const memory = new Map<string, { at: number; value: ProDraftPayload }>();
 const inflight = new Map<string, Promise<ProDraftPayload | null>>();
 
@@ -67,8 +68,8 @@ async function prospectBoard(sport: ProDraftSport, year: number): Promise<PoolPl
 /** Each pro team's current players with their dynasty-value rank at their position. Keyed by team code. */
 export async function teamRosters(sport: ProDraftSport): Promise<Map<string, Incumbent[]>> {
   if (sport === "wnba") return new Map();
-  return reuse(`rosters2:${sport}`, 30 * 60_000, async () => {
-    const rows: { id: string; name: string; pos: string; team: string; value: number; age?: number | null }[] = [];
+  return reuse(`rosters3:${sport}`, 30 * 60_000, async () => {
+    const rows: { id: string; feedId?: string | null; name: string; pos: string; team: string; value: number; age?: number | null }[] = [];
     if (sport === "nfl") {
       const { canonicalTeamCode } = await import("./nfl-team-codes");
       const conn = await db();
@@ -79,13 +80,13 @@ export async function teamRosters(sport: ProDraftSport): Promise<Map<string, Inc
       const ids = [...market.entries()].filter(([, v]) => Number(v.value) > 0).map(([id]) => id);
       const pages = await Promise.all(
         Array.from({ length: Math.ceil(ids.length / 300) }, (_, i) => ids.slice(i * 300, i * 300 + 300)).map((part) =>
-          conn.from("nfl_players").select("id, full_name, position, nfl_team, age").in("id", part).in("position", ["QB", "RB", "WR", "TE"]).limit(300).then((r: { data: unknown[] | null }) => r.data ?? []),
+          conn.from("nfl_players").select("id, espn_id, full_name, position, nfl_team, age").in("id", part).in("position", ["QB", "RB", "WR", "TE"]).limit(300).then((r: { data: unknown[] | null }) => r.data ?? []),
         ),
       );
       const data = pages.flat();
       for (const p of (data ?? []) as any[]) {
         const value = Number(market.get(p.id)?.value ?? 0);
-        if (value > 0 && p.nfl_team) rows.push({ id: p.id, name: p.full_name, pos: p.position, team: canonicalTeamCode(p.nfl_team), value, age: typeof p.age === "number" ? p.age : null });
+        if (value > 0 && p.nfl_team) rows.push({ id: p.id, feedId: p.espn_id ? String(p.espn_id) : null, name: p.full_name, pos: p.position, team: canonicalTeamCode(p.nfl_team), value, age: typeof p.age === "number" ? p.age : null });
       }
     } else {
       const values = await (await import("./hoops-dynasty.server")).dailyDynastyValues(sport);
@@ -98,7 +99,7 @@ export async function teamRosters(sport: ProDraftSport): Promise<Map<string, Inc
       const rank = (seen.get(primary) ?? 0) + 1;
       seen.set(primary, rank);
       const list = out.get(r.team) ?? [];
-      list.push({ id: r.id, name: r.name, pos: r.pos, posRank: rank, age: r.age ?? null });
+      list.push({ id: r.id, name: r.name, pos: r.pos, posRank: rank, age: r.age ?? null, ...(r.feedId ? { feedId: r.feedId } : {}) });
       out.set(r.team, list);
     }
     return out;
@@ -128,7 +129,7 @@ async function build(sport: ProDraftSport): Promise<ProDraftPayload | null> {
   for (const p of draft.picks) {
     if (!p.player) continue;
     const team = teamById.get(p.teamId);
-    const roster = team ? rosters.get(code(team.abbr)) ?? [] : [];
+    const roster = beforePick(draft.picks, p, team ? rosters.get(code(team.abbr)) ?? [] : []);
     reads[p.overall] = landingRead(sport, { pos: p.player.pos, overall: p.overall, round: p.round }, team?.short ?? "the new team", roster);
   }
   return { draft, projections: projectPicks(draft, pool), pool: pool.slice(0, 80), reads, builtAt: new Date().toISOString() };
