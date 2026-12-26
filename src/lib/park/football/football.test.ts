@@ -4,7 +4,7 @@ import type { PlayResult } from "@/lib/rebuild/play/sim";
 import { lineupOf, MEN, ParkDown } from "./down";
 import { crew, playFoot } from "./people";
 import { PARK_PLAYS, playOf } from "./plays";
-import { applyFoot, chooseTry, FOOT_RULES, newFoot, toGo } from "./rules";
+import { applyFoot, chooseTry, FOOT_RULES, LOT, newFoot, sitsOn, toGo } from "./rules";
 
 const did = (r: Partial<PlayResult>): PlayResult => ({ kind: "pass", yards: 0, air: 0, td: false, note: "", ...r });
 const teams = [lineupOf(crew("A")), lineupOf(crew("B"))] as const;
@@ -12,7 +12,8 @@ const teams = [lineupOf(crew("A")), lineupOf(crew("B"))] as const;
 describe("park football: the rules", () => {
   it("gives four downs to the middle, then four to score", () => {
     const g = newFoot(0);
-    expect([g.yl, toGo(g)]).toEqual([60, 15]);
+    expect([g.yl, toGo(g)]).toEqual([LOT.start, 19]);
+    g.yl = 60;
     applyFoot(g, did({ yards: 6 }));
     expect([g.down, g.yl, g.over]).toEqual([2, 66, false]);
     applyFoot(g, did({ yards: 10 }));
@@ -27,7 +28,7 @@ describe("park football: the rules", () => {
     chooseTry(g, 2);
     expect(g.yl).toBe(90);
     applyFoot(g, did({ yards: 10, td: true }));
-    expect([g.score, g.poss, g.yl, g.tryFor]).toEqual([[8, 0], 1, 60, 0]);
+    expect([g.score, g.poss, g.yl, g.tryFor]).toEqual([[8, 0], 1, LOT.start, 0]);
   });
   it("two for a man caught in his own end zone, six for a pick taken all the way", () => {
     const g = newFoot(0);
@@ -35,10 +36,29 @@ describe("park football: the rules", () => {
     expect([g.score, g.poss]).toEqual([[0, 2], 1]);
     const h = newFoot(0);
     applyFoot(h, did({ kind: "int", air: 12, ret: 22 }));
-    expect([h.score, h.poss, h.yl]).toEqual([[0, 6], 0, 60]);
+    expect([h.score, h.poss, h.yl]).toEqual([[0, 6], 0, LOT.start]);
     const k = newFoot(0);
+    k.yl = 60;
     applyFoot(k, did({ kind: "int", air: 12, ret: 2 }));
     expect([k.score, k.poss, k.yl]).toEqual([[0, 0], 1, 80]);
+  });
+  it("sits on a team that throws short and early again and again, and backs off as soon as it does something else", () => {
+    const quick = () => did({ yards: 1, air: 4 });
+    const g = newFoot(0);
+    expect(sitsOn(g)).toBe(0);
+    applyFoot(g, quick(), 0.9);
+    expect(sitsOn(g)).toBe(0);
+    applyFoot(g, quick(), 0.9);
+    expect(sitsOn(g)).toBe(1);
+    applyFoot(g, quick(), 0.9);
+    expect(sitsOn(g)).toBe(2);
+    for (const [r, at] of [[quick(), 1.8], [did({ kind: "inc", air: 25 }), 0.9], [did({ kind: "run", yards: 1 }), null]] as const) {
+      const h = newFoot(0);
+      h.quick = [3, 3];
+      applyFoot(h, r, at);
+      // (It's his own doing: what the other team did is remembered as it was.)
+      expect(h.quick).toEqual([0, 3]);
+    }
   });
   it("is over when somebody gets there", () => {
     const g = newFoot(0);
@@ -69,6 +89,13 @@ describe("park football: a down", () => {
       else expect(early).toBeGreaterThan(0.7);
       for (let i = 0; i < 300 && !d.sim.result; i++) d.step();
       expect(d.sim.result?.kind).toBe("sack");
+    }
+  });
+  it("stands closer when it sits on the short one, so a person can see it", () => {
+    for (const look of ["man", "zone"] as const) {
+      const at = [0, 1, 2].map((sits) => new ParkDown({ off: teams[0], def: teams[1], play: playOf("cross"), look, men: 5, count: 2, los: 60, rng: makeRng(3), heat: { o: 0, d: 0 }, sits: sits as 0 | 1 | 2 }).sim.ents.filter((e) => e.side === "d").reduce((y, e) => y + e.y, 0));
+      expect(at[1]!).toBeLessThan(at[0]!);
+      expect(at[2]!).toBeLessThan(at[1]!);
     }
   });
   it("the same game twice is the same game, and somebody wins it", () => {

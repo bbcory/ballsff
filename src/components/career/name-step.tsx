@@ -13,8 +13,17 @@ export interface Who {
   num: string;
   town: string;
 }
+/** The numbers somebody at his position wears. */
+const WEARS: Record<string, [number, number][]> = {
+  QB: [[1, 19]], RB: [[20, 39], [1, 9]], WR: [[1, 19], [80, 89]], TE: [[80, 89], [40, 49]], EDGE: [[90, 99], [50, 59]], LB: [[40, 59], [0, 9]], CB: [[20, 39], [1, 9]], S: [[20, 39], [1, 9]],
+};
+export function numberFor(sport: CareerSport, pos?: string): string {
+  const range = (pos && WEARS[pos]) || (sport === "nba" ? [[0, 45]] : [[1, 49]]);
+  const [lo, hi] = range[Math.random() < 0.7 ? 0 : range.length - 1]!;
+  return String(lo! + Math.floor(Math.random() * (hi! - lo! + 1)));
+}
 /** Only his name is asked for. The rest is filled in, and can be changed. */
-export const newWho = (sport: CareerSport): Who => ({ first: "", last: "", num: String(Math.floor(Math.random() * 55) + (sport === "nba" ? 0 : 1)), town: TOWNS[Math.floor(Math.random() * TOWNS.length)]! });
+export const newWho = (sport: CareerSport, pos?: string): Who => ({ first: "", last: "", num: numberFor(sport, pos), town: TOWNS[Math.floor(Math.random() * TOWNS.length)]! });
 
 export function NameStep({ kit, table: t, build, preview, colors, who, onWho, origin, onOrigin }: { kit: Kit; table: BuilderTable; build: Build; preview: Pick<CareerPlayer, "id" | "last" | "num" | "body" | "look" | "gear" | "sport">; colors: { c: string; c2: string; word: string }; who: Who; onWho: (w: Who) => void; origin: string; onOrigin: (id: string) => void }) {
   const from = kit.world.origins.find((o) => o.id === origin);

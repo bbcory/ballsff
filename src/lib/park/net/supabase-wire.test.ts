@@ -40,7 +40,7 @@ vi.mock("@/integrations/supabase/client", () => ({
     },
   },
 }));
-const { supabaseWire } = await import("./supabase-wire");
+const { supabaseWire, REJOIN_AFTER } = await import("./supabase-wire");
 
 describe("the real wire, against a stand-in for the service", () => {
   beforeEach(() => {
@@ -100,5 +100,49 @@ describe("the real wire, against a stand-in for the service", () => {
     expect(removed.length).toBe(3);
     w.leave("park-b");
     expect(removed.length).toBe(3);
+  });
+
+  it("a channel that stays down is hung up and joined afresh, and what is heard still reaches the same listener", () => {
+    vi.useFakeTimers();
+    try {
+      const w = supabaseWire();
+      const got: unknown[] = [];
+      w.join("park-z", (m) => got.push(m));
+      const first = made[0]!;
+      first.status!("SUBSCRIBED");
+      // Down, and back by itself in time: nothing new is opened.
+      first.status!("CHANNEL_ERROR");
+      vi.advanceTimersByTime(REJOIN_AFTER - 500);
+      first.status!("SUBSCRIBED");
+      vi.advanceTimersByTime(REJOIN_AFTER * 2);
+      expect(made.length).toBe(1);
+      // Down and staying down (a phone back from a minute asleep): a fresh one.
+      first.status!("CLOSED");
+      vi.advanceTimersByTime(REJOIN_AFTER + 10);
+      expect(made.length).toBe(2);
+      expect(removed).toEqual([first]);
+      const second = made[1]!;
+      expect(second.name).toBe("park-z");
+      w.send("park-z", 1);
+      expect(second.sent).toEqual([]);
+      second.status!("SUBSCRIBED");
+      w.send("park-z", 2);
+      expect(second.sent.length).toBe(1);
+      second.hear!({ payload: "hello" });
+      expect(got).toEqual(["hello"]);
+      // The old one saying something late changes nothing; a fresh one that fails too is tried again; leaving stops it.
+      first.status!("CLOSED");
+      w.send("park-z", 3);
+      expect(second.sent.length).toBe(2);
+      second.status!("TIMED_OUT");
+      vi.advanceTimersByTime(REJOIN_AFTER + 10);
+      expect(made.length).toBe(3);
+      made[2]!.status!("TIMED_OUT");
+      w.leave("park-z");
+      vi.advanceTimersByTime(REJOIN_AFTER * 3);
+      expect(made.length).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
