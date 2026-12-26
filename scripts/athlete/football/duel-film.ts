@@ -26,7 +26,7 @@ const kit = { oc: "#1d3f8f", oc2: "#f2c230", dc: "#7a1230", ez: "#1d3f8f", ezNam
 const PLAYS = ALL_PLAYS.filter((p) => p.kind === "pass" && p.routes.WR1), me0 = L(0).WR[0].id;
 const flat = (w: number) => (w < 0 ? "left" : "right") as "left" | "right";
 /** `on` = this down has what it takes; `do` = the thumb, each step; `see` = the word the film begins at; `lead` = seconds before it. */
-interface Case { on: (o: Any) => boolean; do?: (s: Any, o: Any) => void; see: RegExp; lead: number; every?: number; /** A person plays the corner, this well. */ guard?: number }
+interface Case { on: (o: Any) => boolean; do?: (s: Any, o: Any) => void; see: RegExp; lead: number; every?: number; /** The duel has to go on this long after it (seconds). */ whole?: number; /** A person plays the corner, this well. */ guard?: number }
 const line = (s: Any, o: Any) => { if (!o.line && s.t > 0.3 && o.stance.side) s.flick(flat(-o.stance.side)); else if (!o.line && s.t >= o.punch) s.flick("left"); };
 const brk = (away: number) => (s: Any, o: Any) => { line(s, o); if (o.line && o.hips && !o.last && s.t - o.since > 0.2 && s.t - o.line.at > 0.4 && s.byId.get(o.foe).beat <= 0) s.flick(flat(o.hips * away)); };
 const CASES: Record<string, Case> = {
@@ -35,6 +35,9 @@ const CASES: Record<string, Case> = {
   jam: { on: (o) => o.stance.up && !o.stance.side, see: /^oo:line:jammed/, lead: 0.3 },
   hips: { on: () => true, do: line, see: /^oo:hips/, lead: -0.6, every: 0.2 },
   open: { on: () => true, do: brk(-1), see: /^oo:break:open:.*2$/, lead: 0.2 }, covered: { on: () => true, do: brk(1), see: /^oo:break:covered/, lead: 0.2 },
+  run: { on: (o) => !o.stance.up, see: /^oo:hips:1/, lead: 0.15, every: 0.11, whole: 0.9 }, runL: { on: (o) => !o.stance.up, see: /^oo:hips:-1/, lead: 0.15, every: 0.11, whole: 0.9 },
+  trip: { on: () => true, do: (s, o) => { brk(-1)(s, o); if (o.last && s.t - o.last.at > 0.2 && s.t - o.last.at < 0.3) s.flick("left"); }, see: /^oo:trip/, lead: 0.1 },
+  stop: { on: () => true, do: (s, o) => { line(s, o); if (o.line && o.hips && !o.last && s.t - o.line.at > 0.6) s.flick("down"); }, see: /^oo:break:open:0/, lead: 0.15 },
   chase: { on: (o) => o.stance.up && !!o.stance.side, do: brk(-1), see: /^oo:break:open/, lead: -0.7, every: 0.16 },
   head: { on: () => true, guard: 0, see: /^oo:lean:.*0$/, lead: 0.15 }, real: { on: () => true, guard: 0, see: /^oo:lean:.*1$/, lead: 0.15 }, held: { on: () => true, guard: 0.95, see: /^oo:d:held/, lead: 0.3 },
   read: { on: () => true, guard: 0.95, see: /^oo:d:read/, lead: 0.4 }, bit: { on: () => true, guard: 0.3, see: /^oo:d:(bit|wrong)/, lead: 0.4 },
@@ -62,13 +65,17 @@ function down(c: Case, name: string, seed: number, see: (s: Any, said: string[],
 for (const [name, c] of Object.entries(CASES)) {
   if (q.get("only") && !q.get("only")!.split(",").includes(name)) continue;
   let seed = name === "miss" ? N("miss", 2) : N("seed", 1), at = -1; eye.render = () => undefined;
-  for (const end = seed + N("tries", 60); seed < end && at < 0; seed++) { down(c, name, seed, (_, ev, t) => { if (ev.some((e) => c.see.test(e))) at = t; return at >= 0; }); await new Promise((ok) => setTimeout(ok)); }
+  for (const end = seed + N("tries", 60); seed < end && at < 0; seed++) { down(c, name, seed, (s, ev, t) => { if (at < 0 && ev.some((e) => c.see.test(e))) at = t; if (at < 0) return false;
+    // (Nothing to film if the down is over before the strip is.)
+    if (c.whole && s.result) { at = -1; return true; } return t > at + (c.whole ?? 0); }); await new Promise((ok) => setTimeout(ok)); }
   if (at < 0) { said.push({ name, never: true }); continue; }
   seed--; const every = c.every ?? 0.12, z = 0.44, cols = 5, x0 = at - c.lead, sheet = Object.assign(document.createElement("canvas"), { width: cols * W * z, height: 2 * H * z }), x = sheet.getContext("2d")!; let n = 0; const words: string[] = [], shown = new Set<string>();
   down(c, name, seed, (s, ev, t) => {
     words.push(...ev.filter((e) => /^(oo|jam|inc)/.test(e))); const m = st.rigs.get(s.oo?.me), f = st.rigs.get(s.oo?.foe); if (m?.doing) shown.add("me " + m.doing); if (f?.doing) shown.add("foe " + f.doing);
     if (n < 10 && t >= x0 + n * every - 1e-6) { eye.render = draw; st.frame(s, kit, { clock, shake: 0, toGo: 10, side: c.guard !== undefined ? "d" : "o", plain: false, me: c.guard !== undefined ? L(0).CB[0].id : me0 }, 0); eye.render = () => undefined;
-      const X = (n % cols) * W * z, Y = Math.floor(n / cols) * H * z; x.drawImage(st.renderer.domElement, X, Y, W * z, H * z); x.fillStyle = "#fff"; x.font = "12px sans-serif"; x.fillText(`${(t - at).toFixed(2)}  ${m?.doing || m?.held?.id || "-"} / ${f?.doing || f?.held?.id || "-"}`, X + 4, Y + 13); n++; }
+      const X = (n % cols) * W * z, Y = Math.floor(n / cols) * H * z; x.drawImage(st.renderer.domElement, X, Y, W * z, H * z);
+      // (&zoom=1: only the corner, as large as he is on the phone.)
+      if (q.get("zoom") && f) { const p = st.project(f.spot[0], f.spot[1], 1), w = W * z * 0.62, h = H * z * 0.98; x.fillStyle = "#000"; x.fillRect(X, Y, W * z, H * z); x.drawImage(st.renderer.domElement, p[0] - w / 2, p[1] - h / 2, w, h, X, Y, w, h); } x.fillStyle = "#fff"; x.font = "12px sans-serif"; x.fillText(`${(t - at).toFixed(2)}  ${m?.doing || m?.held?.id || "-"} / ${f?.doing || f?.held?.id || "-"}`, X + 4, Y + 13); n++; }
     return n >= 10;
   });
   await fetch(`/shot?name=duel/${tag}-${name}`, { method: "POST", body: await new Promise<Blob>((ok) => sheet.toBlob((b) => ok(b!), "image/png")) });

@@ -26,7 +26,7 @@ import { blockers, kickOf, kickWait, runKind, runOf, stance3, type RunKind } fro
 import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM, passOf, pastHim, pocketOf, pumpOf, slideOf, snapOf, stepOf, whiffOf, type Pocket } from "./quarterback";
 import { parkAfter, parkCatch, parkPass } from "./park-moves";
 import { GUARD } from "@/lib/rebuild/play/duel";
-import { CLOSE, duelMoves, loads, missOf, OPENED, stanceOf } from "./duel-moves";
+import { CLOSE, duelMoves, loads, missOf, OPENED, stanceOf, STILL } from "./duel-moves";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
 import { has, likeOf, packsSoon, ready, want } from "@/components/rebuild/athlete/packs";
 import { LaneLight } from "./lane-light";
@@ -3656,6 +3656,7 @@ export class Stage {
     const oo = sim.oo;
     if (!oo || !arcadeFootball() || sim.result || !has("cbShade", "nfl")) return false;
     const pre = sim.phase === "pre" || sim.phase === "motion";
+    if (r.doing === "cbTurn" && (sim.phase !== "live" || !oo.hips)) r.quit();
     if (pre ? r.going || !!this.waiting : sim.phase !== "live") return false;
     if (pre || !oo.line) {
       const s = stanceOf(oo.stance);
@@ -3680,22 +3681,23 @@ export class Stage {
       return false;
     }
     r.watch = oo.hips && !caught ? oo.hips * OPENED : Math.PI;
+    if (oo.hips && !r.doing) r.show("cbTurn", { flip: oo.hips < 0, top: true, in: 0.12, out: 0.2, hold: true });
     return false;
   }
   private chased: PlaySim | null = null;
   /** A person's corner: what the receiver shows him before he goes. Off the line it is his head; on the way the head comes with its word (`dueled`), real or not, and
    *  only the real one has the hips after it. */
-  private told: { of: object } | null = null;
+  private leanTold: { of: object } | null = null;
   private tells(sim: PlaySim, r: Rig) {
     const oo = sim.oo!;
     if (!arcadeFootball() || sim.phase !== "live" || sim.result || r.taking || !has("dlHead", "nfl")) return;
-    if (!oo.line && sim.t >= oo.off.at - GUARD.lean && this.told?.of !== oo.off) {
-      this.told = { of: oo.off };
+    if (!oo.line && sim.t >= oo.off.at - GUARD.lean && this.leanTold?.of !== oo.off) {
+      this.leanTold = { of: oo.off };
       r.show("dlHead", { flip: oo.off.way > 0, top: true, in: 0.09, out: 0.2 });
     }
     const l = oo.lean;
-    if (l?.real && sim.t >= l.sinks && this.told?.of !== l) {
-      this.told = { of: l };
+    if (l?.real && sim.t >= l.sinks && this.leanTold?.of !== l) {
+      this.leanTold = { of: l };
       r.show("dlSink", { flip: l.way > 0, in: 0.1, out: 0.2 });
     }
   }
@@ -3717,9 +3719,11 @@ export class Stage {
     for (const m of duelMoves(ev, oo.stance, oo.guard)) {
       if (!near && !oo.guard && (m.id === "dlStuck" || m.id === "cbSit")) continue;
       const r = this.rigs.get(oo[m.who]);
-      if (!r || r.taking || (m.top && r.doing && !WAIST_UP.has(r.doing))) continue;
+      if (m.id === "dlStop" && me && Math.hypot(me.vx, me.vy) > STILL) m.id = "dlGo";
+      // (His head is what a person has to see: it goes over whatever he was finishing. The corner's arms wait until he has his feet again: `faces`.)
+      if (!r || r.taking || (m.id === "cbTurn" && !!r.doing && r.doing !== "cbTurn" && r.doing !== "cbLoad")) continue;
       // (Each is made to his own left: turned over when that is the other side of the picture.)
-      r.show(m.id, { flip: m.who === "foe" ? m.way < 0 : m.way > 0, top: !!m.top, in: 0.09, out: 0.25 });
+      r.show(m.id, { flip: m.who === "foe" ? m.way < 0 : m.way > 0, top: !!m.top, in: 0.09, out: 0.25, hold: m.id === "cbTurn" });
     }
     return true;
   }
