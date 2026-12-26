@@ -268,6 +268,22 @@ const RELEASE: Record<string, Move> = { set: "j_push", quick: "j_catch", lightni
 const HANG0 = { hang: 0, both: false };
 
 export const formOf = (p: PPlayer): Move => bornWith(p, FORMS);
+/** Forms of one shape, as they were drawn (the basic one first, then those made like it: arcade_jumpers.py). */
+const FAMILIES = [
+  own("j_pure", "j_cellar", "j_ankles", "j_pose"),
+  own("j_high", "j_heave", "j_pin", "j_behind", "j_rainbow"),
+  own("j_tuck", "j_frog", "j_knees"),
+  own("j_push", "j_star", "j_flick"),
+  own("j_side", "j_sling", "j_archer", "j_twist"),
+  own("j_kick", "j_heel", "j_onehand", "j_flare"),
+  own("j_sweep", "j_split"),
+];
+/** Arcade: the two forms of his one shot, for as long as he plays: with his feet set, and off the dribble. The second is of the same shape as the first. */
+export function pairOf(p: PPlayer): readonly [Move, Move] {
+  const first = bornWith(p, [...FORMS, ...MOREFORMS]);
+  const near = FAMILIES.find((f) => f.includes(first))!.filter((m) => m !== first);
+  return [first, near[Math.floor(roll("form2", p.id) * near.length)]!];
+}
 function bornWith(p: PPlayer, forms: typeof FORMS): Move {
   const all = forms.map((f) => ({ id: f.id, w: f.w(p) }));
   let u = roll("form", p.id) * all.reduce((t, x) => t + x.w, 0);
@@ -285,27 +301,32 @@ function pickShot(p: PPlayer, s: Scene, righty: boolean, st: string, last = "", 
   if (s.kind === "ft") return me(LINE[Math.floor(roll("line", p.id) * LINE.length)]!);
   if (SHOTS[st]) return me(SHOTS[st]!);
   const h = roll("shot", s.n, p.id);
-  // (A man has his own shot. But one as loud as the kick is not seen twice running.)
-  const once = (id: Move): Move => (arcade && !p.cx && id === "j_kick" && last === id ? "j_pure" : id);
+  // (A man has his own shot: one with his feet set, one off the dribble, and never the same of the two twice running.)
+  const his = (): Move => {
+    if (!arcade || p.cx) return formOf(p);
+    const two = pairOf(p);
+    const want = s.quick ? 0 : 1;
+    return two[want] === last ? two[1 - want]! : two[want]!;
+  };
   if (arcade && !p.cx) {
     // (Career men keep what they picked.)
     const of = s.move === "back" ? FANCY.back : s.move === "spin" ? FANCY.spin : s.move && h < 0.7 ? FANCY.move : s.far ? FANCY.far : null;
     const left = of?.filter((x) => x !== last || of.length === 1);
     if (left) return me(byFit(left, roll("fancy", s.n, p.id), p));
     if (s.quick && h < 0.5) return me(byFit(FANCY.quick, roll("fancy", s.n, p.id), p));
-    if (!s.quick && h > 0.2) return me(once(bornWith(p, [...FORMS, ...MOREFORMS])));
+    if (!s.quick && h > 0.2) return me(his());
   }
   if (s.move === "back") return me("j_step");
   if (s.move === "spin") return me(h < 0.6 ? "j_turn" : "j_fade");
-  if (s.move) return me(h < 0.65 ? "j_pull" : formOf(p));
+  if (s.move) return me(h < 0.65 ? "j_pull" : his());
   const own = p.cx?.an?.["jumper"];
   // (Career: he times his thumb to how it looks. The release he picked, or his own form if he has picked none, is what he gets every time.)
   if (own && RELEASE[own]) return me(RELEASE[own]!);
   if (arcade && p.cx) return me(formOf(p));
-  if (s.quick) return me(h < 0.55 ? "j_catch" : once(formOf(p)));
+  if (s.quick) return me(h < 0.55 ? "j_catch" : his());
   // (Career: a fadeaway or a turnaround there is a post move he has to pick.)
   if (big(p) && !p.cx && h < 0.2) return me(h < 0.08 ? "j_hook" : h < 0.14 ? "j_turn" : "j_fade");
-  return me(h > 0.86 ? "j_pull" : once(formOf(p)));
+  return me(h > 0.86 ? "j_pull" : his());
 }
 
 /** 0…1 out of a few words and numbers, the same on every phone. */

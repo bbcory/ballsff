@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import pack from "@/components/rebuild/athlete/packs/nba-again";
-import { Finishes, pickFinish } from "./finishes";
+import jumpers from "@/components/rebuild/athlete/packs/nba-jumpers";
+import { Finishes, pairOf, pickFinish } from "./finishes";
 import { contestBy, DOWNS, feelOf, KIN, POOLS, type Pool } from "./acts2";
 
 const ents = [0, 1].map((i) => ({ i, team: i, side: i, pl: { id: `p${i}`, ht: 78, a: {} } })) as never;
@@ -77,6 +78,32 @@ describe("career: the one he picked is his signature", () => {
       for (let n = 0; n < 600; n += 13) {
         const id = pickFinish(p, scene("jumper", n, { quick }), true, "", [last], true).id as string;
         expect(id === "j_kick" && last === "j_kick").toBe(false);
+        last = id;
+      }
+    }
+  });
+});
+
+describe("a man's own shot, outside career", () => {
+  const like = jumpers.like as Readonly<Record<string, string>>;
+  const base = (m: string) => like[m] ?? m;
+  const men = Array.from({ length: 300 }, (_, k) => ({ id: `p${k}`, ht: 72 + (k % 14), wt: 210, a: { ins: 70, mid: 75, tp: 75, ft: 75, hnd: 70, pas: 70, orb: 60, drb: 60, idf: 60, pdf: 60, stl: 60, blk: 60, ath: 75, iq: 75 } }) as never);
+  const shot = (n: number, quick: boolean) => ({ kind: "jumper", n, wide: 0, right: true, oop: false, put: false, quick, fast: false, move: null }) as never;
+  it("comes in two forms of one shape", () => {
+    for (const p of men) {
+      const [a, b] = pairOf(p);
+      expect(a).not.toBe(b);
+      expect(base(a)).toBe(base(b));
+      expect(pairOf(p)).toEqual([a, b]);
+    }
+  });
+  it("never looks stamped: no form of his own twice running, however many he takes", () => {
+    for (const p of men) {
+      const two: string[] = [...pairOf(p)];
+      let last = "";
+      for (let n = 0; n < 400; n += 13) {
+        const id = pickFinish(p, shot(n, n % 3 === 0), true, "", [last], true).id as string;
+        if (two.includes(id)) expect(id).not.toBe(last);
         last = id;
       }
     }
