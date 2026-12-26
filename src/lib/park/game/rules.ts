@@ -177,6 +177,8 @@ export const CHECK = {
   more: 12,
   /** Steps of the exchange at the top (the picture of it hangs on the event; the man up top holds the ball in the game throughout). */
   give: 72,
+  /** Steps before it is live that the defender steps up to him. */
+  close: 26,
   /** Feet between the man up top and his defender during the exchange. */
   apart: 6,
   /** How far from the top a man (and his defender) can be and still walk there in time, feet. */
@@ -272,6 +274,12 @@ export function parkCheck(sim: HoopSim) {
     for (const e of sim.ents) {
       if (e === top || e === by) [e.tx, e.ty] = [e.x, e.y];
       else walkTo(e, c.spots[e.i]![0], c.spots[e.i]![1], CHECK.pace[0] + 3);
+    }
+    // He has given it back: the defender steps up into his stance, so that when it is live he is ON his man, not a step and a
+    // half off him. (Nobody gets a free one for having just been handed the ball.)
+    if (by && c.t >= c.given + c.give - CHECK.close) {
+      const r = rimDist(top.x, top.y) || 1;
+      walkTo(by, top.x + ((CT.rimX - top.x) / r) * 3, top.y + ((CT.rimY - top.y) / r) * 3, CHECK.pace[0]);
     }
     if (c.t >= c.given + c.give) live();
     return;

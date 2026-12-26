@@ -409,7 +409,9 @@ export function parkDefense(sim: HoopSim) {
     if (!p.clear) {
       // The ball is on its way out. A team that is awake is already up on the men it could go to: nobody gets a free one off the catch.
       const r = rimDist(m.x, m.y) || 1;
-      const k = clamp(br.rotate * 1.2, 0, 1) * (shooter(m) || own(sim, m) ? 1 : 0.4);
+      // (Guarding the line is not a level: every team is up on a man who can shoot it, and on the person. Only how they treat a
+      // man who can't is theirs.)
+      const k = shooter(m) || own(sim, m) ? 0.85 : clamp(br.rotate * 1.2, 0, 1) * 0.4;
       d.tx += (m.x + ((CT.rimX - m.x) / r) * 3 - d.tx) * k;
       d.ty += (m.y + ((CT.rimY - m.y) / r) * 3 - d.ty) * k;
       continue;
@@ -420,6 +422,12 @@ export function parkDefense(sim: HoopSim) {
     const s = sink * (shooter(m) ? 0.5 : 1) - (shooter(m) ? up : 0) - hot * 0.25;
     d.tx += s > 0 ? (CT.rimX - d.tx) * s : (m.x - d.tx) * -s * 1.6;
     d.ty += s > 0 ? (CT.rimY + 3 - d.ty) * s : (m.y - d.ty) * -s * 1.6;
+    // Guarding the line: nobody sinks further than a step and a half off a man who can shoot it from out there (or off the
+    // person). The ball coming back to him finds a defender, not eleven feet of floor. Every team; helping is what costs.
+    if ((shooter(m) || own(sim, m)) && rimDist(m.x, m.y) > 20) {
+      const off = Math.hypot(d.tx - m.x, d.ty - m.y);
+      if (off > 5) [d.tx, d.ty] = [m.x + ((d.tx - m.x) / off) * 5, m.y + ((d.ty - m.y) / off) * 5];
+    }
     if (hot >= 0.42 && rimDist(m.x, m.y) > 9) {
       // He doesn't get it back for nothing: his man is between him and the ball. (The way out is the cut behind, or a screen.)
       const b = Math.hypot(h.x - m.x, h.y - m.y) || 1;
@@ -430,10 +438,11 @@ export function parkDefense(sim: HoopSim) {
     }
   }
   if (!p.clear) {
-    if (on && cpu.includes(on) && p.out >= 0) {
-      // The man taking it out is met at the arc, not under the basket.
-      const k = Math.max(hr, 18) / hr;
-      [on.tx, on.ty] = [CT.rimX + (h.x - CT.rimX) * k * 0.82, Math.min(PARK.deep, CT.rimY + (h.y - CT.rimY) * k * 0.82)];
+    if (on && cpu.includes(on) && on.stun <= 0) {
+      // The man taking it back is not let go: his defender goes out with him, so that he is there when it is cleared. (Every
+      // team: the free shot the moment the ball is past the line was a fault, not a weakness.)
+      [on.tx, on.ty] = [h.x + ((CT.rimX - h.x) / hr) * 3, Math.min(PARK.deep, h.y + ((CT.rimY - h.y) / hr) * 3)];
+      on.late = 0;
     }
     return;
   }
