@@ -4256,7 +4256,7 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .cr-mk { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: .6rem; margin-top: -.8rem; }
 .cr-mk-stand { position: relative; flex: 1 1 34%; min-height: 9rem; margin: 0 -.9rem; }
 .cr-mk-man { position: absolute !important; inset: 0; }
-.cr-mk-who { position: absolute; left: .9rem; top: .3rem; width: 38%; pointer-events: none; }
+.cr-mk-who { position: absolute; z-index: 1; left: .9rem; top: .3rem; width: 38%; pointer-events: none; }
 .cr-mk-who p { display: flex; align-items: baseline; font-family: var(--font-display); line-height: .85; font-variant-numeric: tabular-nums; }
 .cr-mk-who p b { font-size: clamp(3rem, 15vw, 4.2rem); font-weight: 400; }
 .cr-mk-who p span { margin-left: .3rem; font-size: 1.5rem; color: var(--muted-foreground); }
@@ -4410,7 +4410,7 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .cr-op-next { display: flex; justify-content: space-between; gap: .6rem; font-size: .8125rem; line-height: 1.3; }
 .cr-op-next span + span { flex: none; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 .cr-op-next span + span b { color: var(--foreground); }
-.cr-op-next i { font-style: normal; }
+.cr-op-next i { margin-left: .25em; font-style: normal; }
 .cr-op-next span + span b[data-cheap] { color: var(--success); }
 .cr-op-jump { display: grid; gap: .4rem; }
 .cr-op-jump button { display: grid; min-height: 3.4rem; grid-template-columns: .8rem 1fr; align-items: center; column-gap: .7rem; padding: .5rem .9rem; border-radius: 1rem; background: color-mix(in oklab, var(--foreground) 6%, transparent); font-size: 1rem; font-weight: 650; text-align: left; }
@@ -4424,7 +4424,9 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .cr-op-size-bar i { position: absolute; left: -.7rem; right: -.7rem; top: 1.2rem; height: .4rem; border-radius: .2rem; background: color-mix(in oklab, var(--foreground) 14%, transparent); }
 .cr-op-size-bar::before { content: ""; position: absolute; left: var(--was); top: .95rem; width: .2rem; height: .9rem; margin-left: -.1rem; border-radius: .1rem; background: var(--muted-foreground); }
 .cr-op-limits { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
-.cr-op-limits > div { padding: .65rem .8rem; border-radius: 1.1rem; background: color-mix(in oklab, var(--foreground) 6%, transparent); font-size: .875rem; }
+.cr-op-size { user-select: none; -webkit-user-select: none; }
+/* As tall as it gets from the start, so nothing above it moves when the first number comes in. */
+.cr-op-limits > div { min-height: 10.2rem; padding: .65rem .8rem; border-radius: 1.1rem; background: color-mix(in oklab, var(--foreground) 6%, transparent); font-size: .875rem; }
 .cr-op-limits > div > b { color: var(--destructive); }
 .cr-op-limits > div[data-up] > b { color: var(--success); }
 .cr-op-limits p { display: flex; gap: .4rem; margin-top: .3rem; font-variant-numeric: tabular-nums; }
@@ -5032,3 +5034,10 @@ button.cr-meter::before { content: ""; position: absolute; inset: -.5rem; }
 .cr-mk-fx small { font-size: .8125rem; color: var(--muted-foreground); }
 
 .cr-mk-who p span small { font-family: var(--font-sans); font-size: .8125rem; }
+.cr-mk-who p span:has(small) { display: flex; align-items: flex-end; gap: .3rem; white-space: nowrap; }
+.cr-mk-who p span small { line-height: 1.15; }
+.cr-op-or { margin-top: .35rem; font-size: .8125rem; color: var(--muted-foreground); }
+.cr-mk-list button > .cr-op-tier { display: grid; flex: none; min-width: 2.75rem; justify-items: center; gap: .1rem; font-size: .75rem; color: var(--muted-foreground); }
+.cr-op-card:not([data-me]) { background: none; }
+.cr-figure-before { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; user-select: none; }
+.cr-stage-btn { display: flex; min-height: 2.75rem; align-items: center; gap: .4rem; justify-self: end; padding: 0 .85rem; border-radius: 999px; background: color-mix(in oklab, var(--foreground) 8%, transparent); font-size: .8125rem; font-weight: 650; }
