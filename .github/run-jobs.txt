@@ -1,0 +1,2 @@
+bun scripts/air/lot-games.ts all 600
+bun scripts/air/lot-count.ts all 1000
