@@ -28,8 +28,8 @@ export const LEAP = {
   /** From a standstill he gets this share of it; all of it at a run of this speed (yards a second). */
   still: 0.8,
   run: 6,
-  /** A dive carries him this much faster than he ran, and at least this fast. */
-  lunge: [1.32, 7.5] as const,
+  /** A dive carries him this many times as fast as he ran, and at least this fast. */
+  lunge: [1.6, 7.5] as const,
   /** How high a dive takes his body, in shares of his height; how far to either side (radians) and how short it bends itself to get to the ball. */
   flat: 0.28,
   bend: 0.3,
@@ -230,7 +230,7 @@ export function leap(w: Air, m: Man, kind: LeapKind): boolean {
   [m.near, m.bumped, m.spent, m.told] = [9, null, Math.min(m.spent, 0.02), false];
   if (kind === "dive") {
     const [sx, sy] = hyp(...m.stick) > 0.3 ? m.stick : v > 1 ? [m.vx, m.vy] : [Math.sin(m.dir), Math.cos(m.dir)], a = Math.atan2(sx, sy);
-    const full = Math.max(LEAP.lunge[1], v * (out ? 1.12 : LEAP.lunge[0]));
+    const full = Math.max(LEAP.lunge[1], v * (out ? 1.35 : LEAP.lunge[0]));
     // Where the thumb points, all the way, if that gets him to the ball. A thumb isn't that exact: else a little to either side, or not quite as far (a man who
     // stands on the spot goes down on it, he doesn't fly over it).
     let best = { a, go: full, gap: 9 };

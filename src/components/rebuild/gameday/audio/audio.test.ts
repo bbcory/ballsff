@@ -386,6 +386,15 @@ describe("football", () => {
         ids(at("stadium", "up:wr:jump up:cb:jump", "land:cb:clean", "hands:wr:snap")),
       ).not.toContain("ohh");
     });
+    it("they don't gasp at every catch: only at the top of the jump, right on him, and not again for a while", () => {
+      const over = (e: string) => ["up:wr:jump up:cb:jump", e, "land:wr:clean land:cb:clean"];
+      const ohhs = (...es: string[]) =>
+        ids(at("lot", ...es)).filter((x) => x === "fenceOhh").length;
+      expect(ohhs(...over("hands:wr:snap:2"))).toBe(1);
+      expect(ohhs(...over("hands:wr:snap:1"))).toBe(0);
+      expect(ohhs(...Array.from({ length: 8 }, () => over("hands:wr:snap:2")).flat())).toBe(1);
+      expect(ohhs(...Array.from({ length: 24 }, () => over("hands:wr:snap:2")).flat())).toBe(2);
+    });
     it("nothing small plays beside the snap", () =>
       expect(ids(at("stadium", "up:wr:jump", "hands:wr:snap land:cb:clean"))).toEqual([
         "upGrass",
@@ -409,7 +418,8 @@ describe("football", () => {
         ear.event(e, down({}), false, "wr");
       expect(ids(ear.take())).toEqual(["upStone", "snapIn"]);
       const other = new FootEar("lot", dice(2));
-      for (const e of ["air:up:wr:jump", "air:hands:wr:snap"]) other.event(e, down({}), false, "wr");
+      for (const e of ["air:up:wr:jump", "air:hands:wr:snap"])
+        other.event(e, down({}), false, "wr");
       expect(ids(other.take())).toEqual(["upStone", "snapIn"]);
     });
   });
