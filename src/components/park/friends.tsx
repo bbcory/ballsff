@@ -5,6 +5,7 @@
  *
  * `makeWire` is how the phones reach each other: the app's realtime service in the app, a stand-in on test pages.
  */
+import { takeInvite } from "@/lib/park/net/invite";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
@@ -16,7 +17,7 @@ import { phone as thisPhone, whoIsYou } from "@/lib/park/kept";
 import { manOut, ownMen } from "@/lib/park/net/man";
 import { squadKit, type SquadCopy } from "@/lib/park/net/park-kit";
 import { ParkPhone } from "@/lib/park/net/phone";
-import type { Go, Member } from "@/lib/park/net/room";
+import { FOOT_ROOM, type Go, type Member } from "@/lib/park/net/room";
 import { AWAY, type ParkSetup } from "@/lib/park/game/game";
 import type { Wire } from "@/lib/park/net/types";
 import { ParkWords } from "@/lib/park/net/words";
@@ -88,7 +89,13 @@ export function ParkFriends({
     return () => void (gone = true);
   }, [testCard]);
   const room = useParkRoom({ makeWire, name, outfit: MINE(), card });
-  const { host, at, setVersus } = room;
+  const { host, at, setVersus, join } = room;
+  // Opened from an invitation's link: the code is in the address, and he is in with that one tap.
+  useEffect(() => {
+    const code = takeInvite("hoops");
+    if (code) join(code);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const on = room.versus;
   useEffect(() => {
     if (versus && host && at === "in" && !on) setVersus(true);
@@ -141,6 +148,22 @@ export function ParkFriends({
         onLeave={() => setOut(g.go.seed)}
         onDone={room.done}
       />
+    );
+  // A code typed here that belongs to a football room (two people at the Lot): that game has its own screen.
+  if (room.at === "in" && !host && room.team.startsWith(`${FOOT_ROOM}-`))
+    return (
+      <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-4 bg-background px-6 text-center text-foreground">
+        <p className="max-w-xs text-base font-semibold">
+          That code is for a football game. Open football Park, With a friend, and join there.
+        </p>
+        <button
+          type="button"
+          className="min-h-12 w-full max-w-xs rounded-2xl border border-border px-6 text-sm font-semibold"
+          onClick={room.leave}
+        >
+          Back
+        </button>
+      </div>
     );
   return <RoomLook room={room} onClose={onClose} />;
 }

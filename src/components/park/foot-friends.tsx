@@ -28,6 +28,7 @@ import {
   footSnap,
   footTry,
 } from "@/lib/park/net/foot-kit";
+import { takeInvite } from "@/lib/park/net/invite";
 import { ParkPhone } from "@/lib/park/net/phone";
 import { footIn, footOut } from "@/lib/park/net/foot-man";
 import { cardMark, FOOT_ROOM } from "@/lib/park/net/room";
@@ -60,7 +61,13 @@ export function FootFriends({
   useParkClothes();
   const card = useMemo(() => (me ? footOut(me) : undefined), [me]);
   const room = useParkRoom({ makeWire, name, ...(card ? { card } : {}) });
-  const { host, at, team, pick } = room;
+  const { host, at, team, pick, join } = room;
+  // Opened from an invitation's link: the code is in the address, and he is in with that one tap.
+  useEffect(() => {
+    const code = takeInvite("foot");
+    if (code) join(code);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // The maker's phone says what the room is for: football, one person a side.
   const foot = team.startsWith(`${FOOT_ROOM}-`);
   useEffect(() => {
@@ -68,8 +75,17 @@ export function FootFriends({
     if (!foot) pick(`${FOOT_ROOM}-${FOOTBALL_TEAMS[0]!.id}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [host, at, foot]);
+  // A code typed here that belongs to a basketball room: say so. (A football room is basketball for a blink while
+  // its maker's phone is still telling it what it is for, so this waits a moment.)
+  const [wrong, setWrong] = useState(false);
+  const other = at === "in" && !host && !foot;
+  useEffect(() => {
+    if (!other) return void setWrong(false);
+    const t = window.setTimeout(() => setWrong(true), 2500);
+    return () => window.clearTimeout(t);
+  }, [other]);
   const g = room.game;
-  if (g)
+  if (g && foot)
     return (
       <FootGameOn
         key={g.go.seed}
@@ -85,6 +101,17 @@ export function FootFriends({
         {...(to ? { to } : {})}
         onDone={room.done}
       />
+    );
+  if (wrong)
+    return (
+      <Page title="Football with a friend" onBack={room.leave}>
+        <p className="max-w-xs text-base font-semibold">
+          That code is for a basketball game. Open basketball Park, With friends, and join there.
+        </p>
+        <button type="button" className={plain} onClick={room.leave}>
+          Back
+        </button>
+      </Page>
     );
   return <FootRoom room={room} onClose={onClose} />;
 }

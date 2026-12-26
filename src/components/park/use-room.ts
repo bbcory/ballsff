@@ -7,6 +7,7 @@
  *   room.seats[k] = { name, kind: "person" | "computer", you, host, ready, outfit? }
  *   room.game is set while a game is on: hand it to the game screen, and call room.done() when it is over.
  */
+import { inviteText } from "@/lib/park/net/invite";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PARK_TEAMS } from "@/lib/park/game/teams";
 import { gymAfter } from "@/lib/park/game/squad";
@@ -459,7 +460,8 @@ export function useParkRoom({
     share: async () => {
       const code = st?.code ?? "";
       if (!code) return "no";
-      const text = `Play Park with me on BB Sports. Tap With friends, then Join with a code: ${code}`;
+      // The link first (one tap for whoever gets it), the bare code after it.
+      const text = inviteText(code, (st?.foe ?? "").startsWith(`${FOOT_ROOM}-`) ? "foot" : "hoops");
       try {
         if (typeof navigator.share === "function") {
           await navigator.share({ text });
