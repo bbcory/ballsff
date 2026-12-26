@@ -1713,8 +1713,8 @@ export class Court3D {
           this.fx.spawn("ring", rim.x, rim.y - 0.8, rim.z, 0x35e08a, 1, 13, 0.6, 1);
           this.fx.spawn("ring", rim.x, 0.06, rim.z, 0x35e08a, 2, 18, 0.7, 0.8);
         } else if (ev.call === "jumper") {
-          this.fx.spawn("star", rim.x, rim.y - 0.7, rim.z, 0xffffff, 0.8, ev.pts === 3 ? 6 : 4.4, 0.26, 0.9);
-          this.fx.spawn("glow", rim.x, rim.y - 0.8, rim.z, ev.pts === 3 ? col : 0xffffff, 1.4, ev.pts === 3 ? 8 : 5.5, 0.45, 0.85);
+          this.fx.spawn("star", rim.x, rim.y - 0.7, rim.z, 0xffffff, 1.4, ev.pts === 3 ? 8.5 : 6.5, 0.4, 1);
+          this.fx.spawn("glow", rim.x, rim.y - 0.8, rim.z, ev.pts === 3 ? col : 0xffffff, 2.2, ev.pts === 3 ? 11 : 8, 0.55, 0.95);
         } else if (ev.swish) this.fx.spawn("glow", rim.x, rim.y - 0.8, rim.z, 0xffffff, 1, 4.5, 0.45, 0.7);
       } else if (ev.k === "miss" && !ev.air) {
         this.rimT = 0;
