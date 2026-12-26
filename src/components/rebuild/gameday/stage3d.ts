@@ -930,9 +930,9 @@ export class Rig {
     const rest = this.rest;
     const [ex, ey] = [e.x + (rest?.x ?? 0), e.y + (rest?.y ?? 0)];
     // (Tight: he is drawn where he is, not a picture behind it.)
-    const at = this.airy && this.taut && Math.hypot(ex - this.px, ey - this.py) < 1.2 ? 1 : k;
-    let nx = ease(this.px, ex + (this.coast?.x ?? 0), at);
-    let ny = ease(this.py, ey + (this.coast?.y ?? 0), at);
+    const near = this.airy && this.taut && Math.hypot(ex - this.px, ey - this.py) < 1.2 ? 1 : k;
+    let nx = ease(this.px, ex + (this.coast?.x ?? 0), near);
+    let ny = ease(this.py, ey + (this.coast?.y ?? 0), near);
     let speed = Math.hypot(mvx, mvy);
     let head = this.coast?.face ?? this.rest?.face ?? this.watch ?? e.dir;
     this.watch = null;
