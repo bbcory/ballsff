@@ -1,0 +1,53 @@
+/**
+ * A few fixed wardrobes for the players' paint. A game's paint only has what somebody in it wears (wear.ts), and every
+ * different set of garments is a paint of its own, which a phone takes seconds to build the first time. Left at that,
+ * the first game against each differently dressed team waited again. So a game is rounded up to the smallest of these
+ * that holds everything worn in it, and the same few paints come back against every team:
+ *   0 the first teams a person meets on the courts, 1 every team on the courts, 2 every team in the Lot (football),
+ *   3 all of them.
+ * What a person wears himself that none of them holds is added on top: one paint more, until he changes clothes.
+ * Worked out from the teams' own outfits, so a new team or a new look for one can't fall outside (wardrobes.test.ts).
+ */
+import { FOOTBALL_TEAMS } from "@/lib/park/football/teams";
+import { PARK_TEAMS } from "@/lib/park/game/teams";
+import { footballOutfits } from "./football-outfits";
+import { gameOutfits } from "./mine";
+import { SQUAD_NOW } from "./park-outfits";
+import { gearOfOutfit, needsOf, type Outfit } from "./wear";
+
+/** How many of the courts' teams, in the order he meets them, the smallest wardrobe is cut for. */
+export const FIRST_TEAMS = 3;
+const of = (who: Record<string, Outfit | undefined>): string[] => Object.values(who).flatMap((o) => (o ? needsOf(gearOfOutfit(o)) : []));
+/** What a game against this team needs, with a person in the clothes everybody starts in. */
+export const courtNeeds = (team: string): string[] => [...new Set(of(gameOutfits(team, SQUAD_NOW["you"]!)))].sort();
+export const lotNeeds = (team: string): string[] => [
+  ...new Set(of(footballOutfits(team, Array.from({ length: 5 }, (_, i) => ({ id: `w${i}` })), SQUAD_NOW["you"]!, "w0"))),
+].sort();
+let made: readonly (readonly string[])[] | null = null;
+/** The wardrobes, smallest first. */
+export function wardrobes(): readonly (readonly string[])[] {
+  if (made) return made;
+  const join = (...lists: readonly string[][]) => [...new Set(lists.flat())].sort();
+  const courts = PARK_TEAMS.map((t) => courtNeeds(t.id));
+  const lot = FOOTBALL_TEAMS.map((t) => lotNeeds(t.id));
+  const all = [join(...courts.slice(0, FIRST_TEAMS)), join(...courts), join(...lot), join(...courts, ...lot)];
+  return (made = all.sort((a, b) => a.length - b.length));
+}
+/** Which wardrobe a set of needs is rounded up to (its place in `wardrobes()`), and what it leaves out. */
+export function wardrobeOf(needs: Iterable<string>): { at: number; extra: string[] } {
+  const want = [...new Set(needs)];
+  let best = { at: 0, extra: want };
+  for (const [at, w] of wardrobes().entries()) {
+    const extra = want.filter((k) => !w.includes(k));
+    // (The smallest that holds it all; failing that, the one that leaves the least out, the smaller of two alike.)
+    if (!extra.length) return { at, extra };
+    if (at === 0 || extra.length < best.extra.length) best = { at, extra };
+  }
+  return best;
+}
+/** For `dressGame`: a game's needs, rounded up. Nobody dressed stays nobody dressed (no clothes in the paint at all). */
+export function roundUp(needs: readonly string[]): string[] {
+  if (!needs.length) return [];
+  const { at, extra } = wardrobeOf(needs);
+  return [...wardrobes()[at]!, ...extra];
+}
