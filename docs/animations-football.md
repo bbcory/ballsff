@@ -196,3 +196,11 @@ were 12, and the same twice running 0 times where it was 59 (in 40 games, 519 mo
   Nobody gets up from under somebody (`buried()`). `badge.html?…&loose=1` knocks the ball out of every other tackle, `&fourth=1` makes every third down a fourth.
 - After the whistle, second pass: `afUp2` and `afHelp2` pull a man up who lies on his face; help goes to the man who had the ball first, from up to
   13 yards. 24 pull-ups in 80 downs, 63 hung heads. Most sacks never show a sack move: 93 of 131 are knockouts, and none of the rest came from behind.
+
+## Park football: over a tackler's head (Dec 26)
+`pk_fpark.py`, pack nfl-fpark. Drawn and through the bar; **no game plays it yet**, because Park football has no screen.
+- `pkOver`: a hand on the man's back, a whole turn in the air, and he runs on. `pkUnder`: the man he goes over. For a side on fire only.
+- When: the hurdle starts as `hurdle4`, whose first 8 frames it shares. On `beat:hurdle:<runner>:<tackler>:2` (clean) show `pkOver` with
+  `from: 8 / 32`; then the picture never promises what the game hasn't said. The tackler gets `pkUnder` instead of `tkWhLow`, with `from: 8 / 46`.
+- Where: his hand is on the man's back when the man stands 0.76 of a height in front of the place the runner jumped from, facing him.
+- It is 6 frames longer than the hurdle (32, not 26), down on the grass again at frame 20. Whoever writes the rule: a hop of 0.4 seconds from the contact.
