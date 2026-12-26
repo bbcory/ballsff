@@ -5,7 +5,7 @@ import { autoDepth, lineupFrom } from "../depth";
 import type { RebuildPack } from "../pack";
 import { newSave, rosterOf } from "../season";
 import { ALL_PLAYS, FIELD_W, MID } from "./design";
-import { atBreak, atGuard, atLine, DUEL, GUARD, opensTo, theBall, theCatch, type Lean } from "./duel";
+import { atBreak, atGuard, atLine, DUEL, GUARD, opensTo, stands, theBall, theCatch, type Lean } from "./duel";
 import { PlaySim } from "./sim";
 
 const save = newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")) as RebuildPack, 6, 0, 3);
@@ -118,5 +118,21 @@ describe("the corner's side", () => {
       s.answer((s.oo!.off.way < 0) === right ? "left" : "right");
       expect(s.oo!.said?.k).toBe(right ? "held" : "beaten");
     }
+  });
+});
+
+describe("no two downs alike", () => {
+  it("both sides as often, and never the same picture three times running", () => {
+    const rng = makeRng(9), seen: string[] = [];
+    let stood: ReturnType<typeof stands>[] = [];
+    for (let i = 0; i < 4000; i++) {
+      const s = stands(0.66, stood, rng.next());
+      stood = [s, ...stood].slice(0, 3);
+      seen.push(s.up ? String(s.side) : "off");
+    }
+    const n = (k: string) => seen.filter((x) => x === k).length;
+    expect(Math.abs(n("-1") - n("1"))).toBeLessThan(200);
+    for (const k of ["-1", "1", "0", "off"]) expect(n(k)).toBeGreaterThan(600);
+    expect(seen.some((k, i) => i > 1 && k === seen[i - 1] && k === seen[i - 2])).toBe(false);
   });
 });

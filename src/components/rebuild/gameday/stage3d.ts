@@ -2507,7 +2507,7 @@ export class Stage {
 
   private cleared = false;
   /** Nobody stands between the camera and him, nor right in front of it (his takeover's moment). */
-  private clear(id: string | undefined, foe?: string) {
+  private clear(id: string | undefined, foe?: string, land?: readonly [number, number]) {
     const him = id ? this.rigs.get(id) : undefined;
     if (!him && !this.cleared) return;
     this.cleared = !!him;
@@ -2521,7 +2521,14 @@ export class Stage {
       const aside = Math.abs(x * dz - z * dx) / far;
       // (Receiver against corner: only whoever is in the way of the two of them.)
       const hide = !!him && r !== him && (foe ? r !== this.rigs.get(foe) && along > -2 && along < far - 0.35 && aside < 2.4 : Math.hypot(x, z) < far + 1.5 && (along < far - 0.6 || aside < 1.3));
-      r.root.visible = r.shadow.visible = !hide;
+      // (The ball on its way to him: nor anybody in front of where it comes down.)
+      let front = false;
+      if (land && !hide && r !== him && r !== this.rigs.get(foe ?? "")) {
+        const [lx, lz] = [land[0] - HALF - cx, -land[1] - cz], len = Math.hypot(lx, lz) || 1;
+        const to = (x * lx + z * lz) / len;
+        front = to > -2 && to < len + 0.8 && Math.abs(x * lz - z * lx) / len < 2.2;
+      }
+      r.root.visible = r.shadow.visible = !hide && !front;
     }
   }
   private laneLight: LaneLight | null = null;
@@ -4413,6 +4420,11 @@ export class Stage {
     const pre = sim.phase === "pre";
     // (Receiver against corner: nothing drawn over the two of them. He goes where he wins.)
     if (pre && !onD && !o.plain && !sim.oo) this.routes(sim);
+    // Which of them is his: a ring under that man, until the two of them meet.
+    if (sim.oo && !onD && !o.plain && (pre || sim.phase === "motion" || (sim.phase === "live" && !sim.oo.line))) {
+      const foe = sim.byId.get(sim.oo.foe);
+      if (foe) this.ring(foe.x, foe.y, 1.35, 0xff5a4a, 0.9);
+    }
     const me = onD && sim.userDef ? sim.byId.get(sim.userDef) : undefined;
     if (me && (pre || sim.phase === "motion" || sim.phase === "live")) {
       // Your job on defense: the man you have, or the zone you own.
@@ -4483,7 +4495,7 @@ export class Stage {
     }
     this.paintUnder(own, o.under, o.clock, dt);
     const duel = !!sim.oo && !sim.result && (sim.phase === "pre" || sim.phase === "live" || (sim.phase === "air" && sim.ball.air?.to === sim.oo.me));
-    this.clear(o.star ? o.me : duel ? sim.oo!.me : undefined, duel && !o.star ? sim.oo!.foe : undefined);
+    this.clear(o.star ? o.me : duel ? sim.oo!.me : undefined, duel && !o.star ? sim.oo!.foe : undefined, duel && !o.star && b.air && b.air.to === sim.oo!.me ? [b.air.x1, b.air.y1] : undefined);
     if (o.me) this.comesOn(sim, o.me, o.plain && !o.star ? undefined : o.comes, !!o.star);
     // Stars: a thin gold ring at their feet.
     if (sim.phase !== "done") for (const e of sim.ents) if (e.ab && !(o.under && e.id === o.me)) this.ring(e.x, e.y, 1.22, 0xffd21f, 0.7);
