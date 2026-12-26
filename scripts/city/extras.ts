@@ -236,7 +236,7 @@ export function laugh(ath: Athlete, body: readonly THREE.SkinnedMesh[]) {
     head.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.6, side: THREE.DoubleSide })));
   };
   add(0.0235, 0.0015, -0.0215, "#4a1a1c", 0.0022);
-  add(0.0135, -0.0125, -0.0205, "#b5544f", 0.0028);
+  add(0.0135, -0.0125, -0.0205, "#8f4642", 0.0028);
   add(0.021, 0.001, -0.0062, "#efe7da", 0.0032);
 }
 /** Two full wings under the nose, found by the tip of it. */
