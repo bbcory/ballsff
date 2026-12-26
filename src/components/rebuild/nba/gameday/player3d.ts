@@ -81,6 +81,8 @@ export interface RigCtx {
   onBall: boolean;
   /** What is on its way to him was thrown up for him to finish. */
   lob?: boolean;
+  /** Where a pass that is on its way to him is going to be caught. */
+  meet?: THREE.Vector3 | undefined;
   /** The rim the offense is attacking. */
   rim: THREE.Vector3;
   /** The nearest opponent, for keeping the ball away from him (scene coordinates), or null. */
@@ -2809,7 +2811,10 @@ export class Rig {
       const id = ready<Move>(lostTo(gone.st ?? ""), "nba");
       ath.play(id, (infoOf(id).n - 1) / 30, { in: 0.07, out: 0.2, mirror: !this.righty });
     }
-    if (on?.startsWith("v_")) {
+    // (Up again for his own miss: that is what he is doing now.)
+    const again = !s && e.jump > 0;
+    if (on?.startsWith("v_") && again) ath.quit(0.08);
+    else if (on?.startsWith("v_")) {
       ath.grounded = true;
       if (cx.has || (this.up <= 0 && this.going > 3)) ath.quit(0.16);
       return true;
@@ -3489,6 +3494,7 @@ export class Rig {
     } else if (on.startsWith("s_") && this.bit?.at && !cx.has) want[this.toLocal(tipped ?? this.bit.at, _bp1).x > 0 ? 0 : 1] = (arcadeMoves() && this.bit.st === "tip" ? 1 - smooth((this.bit.t - 0.13) / 0.15) : Math.sin(Math.PI * clamp(this.bit.t / 0.3, 0, 1)) * 0.85);
     let soon = false;
     let grabs = false;
+    let coming = false;
     if (arcadeMoves() && !cx.has && cx.shown && e.stun <= 0) {
       const b = this.toLocal(cx.shown, _bp1);
       const [side, up, flat] = [b.x > 0 ? 0 : 1, b.y, Math.hypot(b.x, b.z)] as [0 | 1, number, number];
@@ -3498,10 +3504,14 @@ export class Rig {
         soon = grabs = true;
         this.goK[side] = Math.max(this.goK[side]!, picks);
       } else if (cx.incoming > 0.4 && /^c(_|atch)/.test(on)) {
-        // A pass: his hands come the last of the way to it, both if it is in front of him, or the one it is nearer to.
-        const k = smooth((cx.incoming - 0.4) / 0.45) * (1 - smooth((flat - 3) / 2));
-        want[side] = Math.max(want[side]!, k);
-        if (Math.abs(Math.atan2(b.x, b.z)) < 0.8) want[1 - side] = Math.max(want[1 - side]!, k);
+        // A pass: his hands go to where it is going to be, both if that is in front of him, or the one it is nearer to.
+        const m = cx.meet ? this.toLocal(cx.meet, _bp1) : b;
+        const away = Math.hypot(m.x, m.z);
+        const hand = m.x > 0 ? 0 : 1;
+        const k = smooth((cx.incoming - 0.4) / 0.45) * (1 - smooth((away - (cx.meet ? 3.6 : 3)) / 2));
+        want[hand] = Math.max(want[hand]!, k);
+        if (Math.abs(Math.atan2(m.x, m.z)) < 0.8) want[1 - hand] = Math.max(want[1 - hand]!, k);
+        coming = !!cx.meet;
         soon = true;
       } else if (/^p(_|ass)/.test(on) && this.bit?.k === "pass" && this.bit.t < 0.14) {
         // Thrown off the dribble: the hand on that side goes and gets it first, wherever it is on its way up or down.
@@ -3523,7 +3533,7 @@ export class Rig {
     for (const i of [0, 1] as const) {
       this.goK[i] = lerp(this.goK[i]!, want[i]!, 1 - Math.exp(-dt * quick));
       if (this.goK[i]! > 0.03) {
-        _bp2.copy(onIt ? onIt : on.startsWith("s_") && this.bit?.at ? this.bit.at : soon && cx.shown && cx.shown.distanceTo(cx.ball) < 14 ? cx.shown : this.seen);
+        _bp2.copy(onIt ? onIt : coming ? cx.meet! : on.startsWith("s_") && this.bit?.at ? this.bit.at : soon && cx.shown && cx.shown.distanceTo(cx.ball) < 14 ? cx.shown : this.seen);
         // (A hand up at a shot, or a swipe that misses, stops short of it: only what the game says touched it touches it.)
         const miss = arcadeMoves() && (on.startsWith("s_") ? this.bit?.st === "miss" || this.bit?.st === "short" : on.startsWith("g_") && !this.swat && !this.rise);
         if (miss) _bp2.addScaledVector(_bp1.set(this.root.position.x - _bp2.x, 0, this.root.position.z - _bp2.z).normalize(), 0.85);
@@ -3535,7 +3545,7 @@ export class Rig {
           ath.palm(i, _bp1, _bn);
           _bp2.addScaledVector(_bn, -CT.ballR).add(ath.bones[i ? BI.handn : BI.handp]!.getWorldPosition(_bn)).sub(_bp1);
         }
-        if (tipped || onIt) _bp2.add(ath.bones[i ? BI.handn : BI.handp]!.getWorldPosition(_bn)).sub(ath.palm(i, _bp1));
+        if (tipped || coming || onIt) _bp2.add(ath.bones[i ? BI.handn : BI.handp]!.getWorldPosition(_bn)).sub(ath.palm(i, _bp1));
         // (Behind it and under it by most of a foot.)
         if (this.rise?.chase && e.jump > 0) _bp2.addScaledVector(_bp1.set(-this.sin * 0.8, -0.65, -this.cos * 0.8), this.shortBy);
         ath.stretch(i, _bp2, this.goK[i]!);

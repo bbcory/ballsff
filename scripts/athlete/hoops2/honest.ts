@@ -36,7 +36,8 @@ const film = (q.get("film") ?? "").split(";").filter(Boolean), look = (q.get("lo
 /** Everything one stretch of play is watched with: `frame` after each step. */
 function watch(court: Any, sim: Any, kits: Any, tag: string) {
   type Snap = { n: number; ball: THREE.Vector3; state: string; holder: number; palms: THREE.Vector3[][]; on: string[]; thru: number[]; root: THREE.Vector3[]; chest: THREE.Vector3[]; hips: THREE.Vector3[]; stun: number[]; yaw: number[]; pic?: HTMLCanvasElement };
-  const mine_: number[] = []; const past: Snap[] = [], KEEP = 90, began: { id: string; n: number }[] = []; let seen = sim.events.length, quiet = 0;
+  let glass = -99; // (A lob off the glass turns there, as it should.)
+  const mine_: number[] = [], flight: THREE.Vector3[] = []; const past: Snap[] = [], KEEP = 90, began: { id: string; n: number }[] = []; let seen = sim.events.length, quiet = 0;
   const later: { n: number; f: () => void }[] = [];
   const note = (k: string, n: number, i: number, more = "") => {
     const x = (found[k] ??= { n: 0, at: [] }); x.n++; if (x.at.length < 20) x.at.push(`${tag}:${n} ${more}`);
@@ -73,6 +74,18 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
       const c = Object.assign(document.createElement("canvas"), { width: 190, height: 190 }), g = c.getContext("2d")!, H = cv.height; g.drawImage(cv, (cv.width - H) / 2, 0, H, H, 0, 0, 190, 190); g.fillStyle = "#fff"; g.font = "11px sans-serif"; g.fillText(`${n} ${sim.ball.state} ${s.holder >= 0 ? s.on[s.holder] : ""}`, 3, 11); s.pic = c;
     }
     past.push(s); if (past.length > KEEP) past.shift();
+
+    // ── a pass flies, it doesn't swerve: how far it ends up from where it was going a fifth of a second before (football's count, passes.ts), and how
+    //    far it bows out sideways inside any fifth of a second on its way ──
+    if (s.state === "pass") { if (was?.state !== "pass" || sim.ball.pt <= 1) flight.length = 0; if (sim.ball.lob && sim.arc?.stunt?.glass) glass = n; if (sim.ball.pt > Math.max(2, sim.ball.lob ? 0 : (court.fly?.hold ?? 0) + 1)) flight.push(B); }
+    else if (flight.length) {
+      const f = flight.splice(0), k = 12, i = f.length - 1 - k; let bow = 0, at = 0;
+      if (quiet === 0 && n - glass > 4) {
+        if (i >= 2) { const [a, b, c] = [f[i - 2]!, f[i - 1]!, f[i]!], go = c.clone().addScaledVector(c.clone().sub(b), k).addScaledVector(c.clone().addScaledVector(b, -2).add(a), (k * (k + 1)) / 2), d = f.at(-1)!.distanceTo(go); count("flown"); if (d > 3) note("a pass turns at the end", n, s.holder, `${d.toFixed(1)} ft of ${f.length} steps`); }
+        for (let j = k; j < f.length; j++) { const [a, m, c] = [f[j - k]!, f[j - k / 2]!, f[j]!], [x, z] = [c.x - a.x, c.z - a.z], l = Math.hypot(x, z); const d = l > 2 ? Math.abs((m.x - a.x) * z - (m.z - a.z) * x) / l : 0; if (d > bow) [bow, at] = [d, j]; }
+        if (bow > 0.6) note("a pass swerves", n, s.holder, `${bow.toFixed(2)} ft at step ${at} of ${f.length}`);
+      }
+    }
 
     // ── the ball by itself: it never moves more than it can in a sixtieth of a second ──
     if (was && quiet === 0 && was.n === n - 1) {
