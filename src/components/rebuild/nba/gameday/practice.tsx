@@ -876,11 +876,11 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         if (to) pad.current.stick(...to);
         else (cutAt.current = -1), pointRef.current(...thumb.current);
       }
-      const w = later.current;
-      if (w && now > w.until) later.current = null;
-      else if (w && roleOf(s, me, !!onlineRef.current?.career) === "ball" && s.ball.holder === me.i && me.act === "idle") {
+      const wait = later.current;
+      if (wait && now > wait.until) later.current = null;
+      else if (wait && roleOf(s, me, !!onlineRef.current?.career) === "ball" && s.ball.holder === me.i && me.act === "idle") {
         later.current = null;
-        const a = w.w === "tap" ? null : moveFor(w.w, s, me);
+        const a = wait.w === "tap" ? null : moveFor(wait.w, s, me);
         if (a) act.current(a, "ball", s, me);
       }
       // All alone: he keeps going at it and goes up when he is there.
