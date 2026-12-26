@@ -1952,7 +1952,7 @@ export class Rig {
     if (one !== null) return on[one]!.toArray();
     _b3.set(aim[0], aim[1], aim[2]);
     // (Hands that are still apart: it is on the nearer one, and comes between them as they close.)
-    const apart = clamp((on[0]!.distanceTo(on[1]!) - 0.6 * R) / (1.6 * R), 0, 1), left = clamp(0.5 + (on[1]!.distanceTo(_b3) - on[0]!.distanceTo(_b3)) / (2 * R), 0, 1);
+    const apart = clamp((on[0]!.distanceTo(on[1]!) - 0.6 * R) / (1.6 * R), 0, 1), left = clamp(0.5 + (on[1]!.distanceTo(_b3) - on[0]!.distanceTo(_b3)) / (0.7 * R), 0, 1);
     return on[1]!.clone().lerp(on[0]!, 0.5 + (left - 0.5) * apart).toArray();
   }
   private arms = [new Arm(), new Arm()] as const;
