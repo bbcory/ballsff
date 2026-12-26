@@ -5,6 +5,7 @@
  */
 import * as THREE from "three";
 import { colorsOf, finish, letters, softDot, type ArcadeKit, type Colors, type Keep } from "./kit";
+import { parkCourt } from "@/lib/park/court";
 import type { FloorShine } from "./ground";
 import type { Hoops } from "./hoop";
 import type { Lights, Made, Mood, PlaceCtx, Spot } from "./spot";
@@ -62,8 +63,12 @@ export class ParkSet {
     o: { bright: boolean; aniso: number; shine: FloorShine; clock: THREE.CanvasTexture; shadow: THREE.MeshBasicMaterial },
   ) {
     if (!made) throw new Error("park place not loaded: call ready() first");
-    const k = (this.k = colorsOf(kit));
-    const m = made.make({ kit, k, away: away ? colorsOf(away) : null, bright: o.bright, lite, aniso: lite ? Math.min(2, o.aniso) : o.aniso, shine: o.shine, keep: this.keep, scene });
+    // The place is its owner's, not the home team's: a boss team's court wears the boss's name and colors, whoever
+    // plays on it. (The players' own kits are the game's and are not touched.)
+    const boss = parkCourt()?.owner;
+    const own: ArcadeKit = boss ? { c: boss.c, c2: boss.c2, ab: boss.ab, city: "Home Court", name: boss.name } : kit;
+    const k = (this.k = colorsOf(own));
+    const m = made.make({ kit: own, k, away: away ? colorsOf(away) : null, bright: o.bright, lite, aniso: lite ? Math.min(2, o.aniso) : o.aniso, shine: o.shine, keep: this.keep, scene });
     this.arena = m.spot;
     this.hoops = m.hoops;
     const L = (this.lights = m.lights);
