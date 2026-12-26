@@ -12,6 +12,8 @@ import { Picture } from "@/components/rebuild/nba/gameday/picture";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { faces } from "./corner-paint";
 import { corner, shadowOf } from "./corner-scene";
+import { loadFull, person } from "./full";
+import { FULL } from "./people";
 
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
@@ -70,6 +72,29 @@ if (q.get("man") !== "0")
   } catch (e) {
     said.push("the player: " + String((e as Error)?.stack ?? e).slice(0, 400));
     stats["man"] = "failed";
+  }
+
+// The four of the corner who are made in full: Lou at his grill, Coach Amos on the court's bench, Junie, Dad on his way home.
+if (q.get("four") !== "0")
+  try {
+    await loadFull();
+    const where = { "city-lou": place.spots.lou, "city-amos": place.spots.amos, "city-junie": place.spots.junie, "city-dad": place.spots.dad } as Record<string, [number, number, number, number]>;
+    for (const p of FULL) {
+      const spot = where[p.id];
+      if (!spot) continue;
+      const one = person(p, night);
+      keep({ dispose: one.gone });
+      const [x, y, z, turn] = spot;
+      one.ath.root.position.set(x, one.seat ? 1.7 - one.seat : y, z);
+      one.ath.root.rotation.y = turn;
+      one.ath.root.updateMatrixWorld(true);
+      scene.add(one.ath.root);
+      if (!one.seat && p.id !== "city-lou") scene.add(shadowOf(x, z, night, keep));
+    }
+    stats["four"] = "there";
+  } catch (e) {
+    said.push("the four: " + String((e as Error)?.stack ?? e).slice(0, 400));
+    stats["four"] = "failed";
   }
 
 // The camera: behind the player and a little above, down the street to the sea. Upright it stands further back and looks up more.

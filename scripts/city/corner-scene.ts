@@ -11,6 +11,7 @@ import { Atlas, Faces, Hours, Twin, type Box, type UV, type V3 } from "./corner-
 import { ground, sea, type Caster, type Slab } from "./corner-ground";
 import { cuts, walls } from "./corner-paint";
 import { FIGURES, type FigureLook } from "./people";
+import { CityFigures, type Spot } from "./figures";
 
 export const SUN: V3 = [0.5, 0.27, -0.83];
 export const MOON: V3 = [0.13, 0.34, -0.93];
@@ -220,9 +221,9 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   ball(-23.3, 4.4, -42, 0.42, col("#c9cdd2"), {}, 0);
   // A bench outside it, a balcony slab or two above.
   const seat = (x0: number, x1: number, z0: number, z1: number, backX: number) => {
-    box(x0, x1, 1.95, 2.15, z0, z1, col("#9a6a48"));
-    box(backX - 0.1, backX + 0.1, 2.15, 3.7, z0, z1, col("#9a6a48"));
-    for (const z of [z0 + 0.4, z1 - 0.4]) box(x0 + 0.1, x1 - 0.1, 0.5, 1.95, z - 0.12, z + 0.12, col("#2b2f36"));
+    box(x0, x1, 1.5, 1.7, z0, z1, col("#9a6a48"));
+    box(backX - 0.1, backX + 0.1, 1.7, 3.3, z0, z1, col("#9a6a48"));
+    for (const z of [z0 + 0.4, z1 - 0.4]) box(x0 + 0.1, x1 - 0.1, 0.5, 1.5, z - 0.12, z + 0.12, col("#2b2f36"));
   };
   seat(-23.3, -21.7, -53, -47, -23.3);
   seat(-14.4, -12.8, -25, -19, -12.8);
@@ -232,7 +233,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   tube(-12.9, 14, 0.5, 2.4, 0.36, 0.3, col("#e8735a"));
   ball(-12.9, 2.5, 14, 0.36, col("#e8735a"), {}, 0);
   box(-13.5, -12.3, 1.5, 1.9, 13.8, 14.2, col("#c8423a"));
-  box(-15.7, -14.3, 0.5, 2.1, -61.4, -60, col("#b98a55"));
+  box(-15.7, -14.3, 0.5, 1.6, -61.4, -60, col("#b98a55"));
   // The corner's names on a pole.
   tube(-13.2, -65, 0.5, 11, 0.12, 0.12, col("#8a9096"));
   F.wall([-15, 9.6, -64.9], [-11.4, 9.6, -64.9], 0.84, L.street[0]!, { cell: 9 });
@@ -450,7 +451,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
     ["student", -13.6, -22, -R, 0.5],
     ["fisher", 9, -211.5, Math.PI, 0.5],
     ["nurse", -22.5, -50, R, 0.5],
-    ["hooper", 24.8, -40, R, 0.5],
+    ["hooper", 23.4, -40, R, 0.5],
     ["painter", -19.5, -30, -R, 0.5],
     ["mother", 15.4, 16.4, 2.9, 0.5],
     ["busker", -15, -60.7, 0.2, 0.5],
@@ -463,9 +464,11 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
     cast.push({ x, y, z, turn, shirt: col(shirt), legs: col(legs), k: 0.35, pose, size, lamp: nearest(x, z), ...more });
     if (pose !== 1) casters.push({ pole: [x, z], h: 5.6 * size, r: 0.75 });
   };
+  const spots: Spot[] = [];
   for (const [id, x, z, turn, y] of seen) {
     const f = FIGURES.find((q) => q.id === id)!;
-    stand(x, y, z, turn, night ? f.night.shirt : f.shirt, f.legs, f.pose === "fence" ? 2 : f.pose.startsWith("sit") ? 1 : 0, f.size, f.pose === "sitG" ? { ground: true } : {});
+    spots.push({ look: f, x, y, z, turn });
+    if (!f.pose.startsWith("sit")) casters.push({ pole: [x, z], h: 5.6 * f.size, r: 0.75 });
   }
   // More of the street: a friend who talks with his hands, somebody out with the dog, people on the far corner.
   stand(-15.6, 0.5, 9.2, -2.3, "#27324f", "#5a5f7a", 0, 1.0);
@@ -501,6 +504,13 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
       ? { key: new THREE.Vector4(l.at[0], l.at[1], l.at[2], 1), keyC: l.c.clone().multiplyScalar(1.3), reach: l.r * 1.15, shade: c3(0.05, 0.065, 0.12), rim: c3(0.1, 0.13, 0.22), haze: NIGHT.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] }
       : { key: new THREE.Vector4(SUN[0], SUN[1], SUN[2], 0), keyC: c3(2.0, 1.5, 0.98), reach: 1, shade: c3(0.44, 0.48, 0.62), rim: c3(0.7, 0.45, 0.2), haze: DAY.haze, thick: FAR.thick, fade: [1.5, 2.5], mid: [0, 0, FAR.clear] };
   };
+  // The sixteen: by day one sun for all of them, by night each in the light of the lamp nearest to them.
+  const sets = new Map<number, Spot[]>();
+  for (const sp of spots) {
+    const i = night ? nearest(sp.x, sp.z) : 0;
+    (sets.get(i) ?? sets.set(i, []).get(i)!).push(sp);
+  }
+  for (const [i, list] of sets) group.add(new CityFigures(list, lit(i), keep, night).group);
   const crowds: People[] = [];
   // By day one sun lights everybody; by night each stands in the light of the lamp nearest to them.
   const byLamp = new Map<number, Person[]>();
@@ -587,7 +597,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
       players.tick(t, 0.78, 0);
     },
     spots: { you: [-2.6, 0, 17, Math.PI - 0.5], lou: [19.5, 0.5, 1.5, -2.2], amos: [28.2, 0.5, -41.5, R], junie: [-9.5, 0, 6, 2.2], dad: [-16.5, 0.5, -14, 0.1] },
-    counts: { people: cast.length + game.length, wallsUsed: sheet.used, cutsUsed: holes.used },
+    counts: { people: cast.length + game.length + spots.length, wallsUsed: sheet.used, cutsUsed: holes.used },
   };
 }
 
