@@ -5,14 +5,14 @@
  */
 export const ART_COLS = 10;
 /** The sheet (scripts/athlete/cloth-pack.ts puts it there). */
-export const CLOTH_FILE = "cloth-73e95359.webp";
+export const CLOTH_FILE = "cloth-982b40c9.webp";
 export interface Art {
   v: string;
   label: string;
 }
 const list = (s: string): Art[] => s.split(";").map((x) => ({ v: x.split(":")[0]!.trim(), label: x.split(":")[1]!.trim() }));
 /** Chest and back, in the order they lie on the sheet. */
-export const PRINTS: readonly Art[] = list("bolt:Lightning;flames:Flames;bear:Bear;star:Big star;hoops:HOOPS;skull:Skull;wings:Wings;panther:Panther;wolf:Wolf;rose:Rose;sun:Sunrise;wave:Big wave;eye:Eye;smile:Smile;crown:Crown;heart:Broken heart;ghost:Ghost;alien:Alien;palm:Palms;peaks:Mountains;rocket:Rocket;planet:Planet;butterfly:Butterfly;fireball:Ball on fire;net:Nothing but net;cherries:Cherries;cactus:Cactus;gator:Gator;buckets:BUCKETS;nolook:NO LOOK;allnet:ALL NET;night:NIGHT SHIFT;locked:LOCKED IN;splash:SPLASH;clutch:CLUTCH;daysix:SIXTH MAN");
+export const PRINTS: readonly Art[] = list("bolt:Lightning;flames:Flames;bear:Bear;star:Falling star;hoops:HOOPS;skull:Skull;wings:Wings;panther:Panther;wolf:Wolf;rose:Rose;sun:Sunrise;wave:Big wave;eye:Eye;smile:Wink;crown:Crown;heart:Broken heart;ghost:Ghost;alien:Alien;palm:Palm tree;peaks:Mountains;rocket:Rocket;planet:Planet;butterfly:Butterfly;fuse:Short fuse;net:Nothing but net;cherries:Cherries;cactus:Cactus;bones:Fish bones;buckets:BUCKETS;nolook:NO LOOK;allnet:ALL NET;night:NIGHT SHIFT;locked:LOCKED IN;splash:SPLASH;clutch:CLUTCH;daysix:SIXTH MAN");
 /** Tiles that go on for ever, after the prints. */
 export const TILES: readonly Art[] = list("camo:Camo;plaid:Plaid;checks:Checks;splatter:Splatter;dye:Tie-dye;leopard:Leopard;zebra:Zebra;starry:Stars;zigzag:Zigzag;dots:Dots;bandana:Bandana;marble:Marble;pixels:Pixels;argyle:Diamonds;bolts:Lightning all over;blaze:Flames from the hem;rips:Ripped;patch:Patches");
 /** Worked out by the paint, without a drawing. */
