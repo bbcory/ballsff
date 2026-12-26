@@ -2274,7 +2274,7 @@ export class Court3D {
     else (this.landing ??= new Landing(sim.ents)).step(dt);
     for (let i = 0; i < sim.ents.length; i++) {
       const own = this.landing?.men[i] ?? sim.ents[i]!;
-      const coming = own.team === 1 && arcadeMoves() ? this.nextMan.step(this.nextIn, own, dt, sim.ents[own.man]?.x ?? CT.rimX) : null;
+      const coming = own.team === 1 && arcadeMoves() ? this.nextMan.step(this.nextIn, own, dt, sim.handler()?.i === own.i) : null;
       const e = coming ?? own;
       cx.has = holder === i;
       cx.guard = sim.mode === "half" && e.side === 1;

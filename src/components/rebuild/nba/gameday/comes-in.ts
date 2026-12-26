@@ -10,7 +10,7 @@ export const COMES = {
   secs: 1.2,
   /** The part of it he is on his way: the rest is his stance. */
   way: 0.6,
-  /** Feet to the side he comes from (as many as a phone held upright still shows). */
+  /** Feet he comes (as many as a phone held upright still shows). */
   from: 9,
   /** Called off by a tap, he is on his spot in about this long (seconds). */
   hurry: 0.07,
@@ -23,17 +23,17 @@ export const togo = (u: number): number => {
 };
 
 export class ComesIn {
-  private side: 1 | -1 = 1;
+  private way: readonly [number, number] = [1, 0];
   private left = 0;
   private was = 0;
   private man: Ent | null = null;
-  /** `u`: how far into it (0…1), null = nobody comes. `his`: where the man he plays stands (x). He comes from his own side of him, never through him. */
-  step(u: number | null, e: Ent, dt: number, his: number): Ent | null {
-    if (u !== null && !this.man) this.side = e.x < his ? -1 : 1;
+  /** `u`: how far into it (0…1), null = nobody comes. `has`: he has the ball, and comes from the side with it; else from under the basket, so that he is never behind his man on the way. */
+  step(u: number | null, e: Ent, dt: number, has: boolean): Ent | null {
+    if (u !== null && !this.man) this.way = has ? [1, 0] : [0, -1];
     if (u === null && this.left < 0.02) return (this.man = null);
     this.was = this.man ? this.left : togo(u ?? 1);
     this.left = u === null ? this.left * Math.exp(-dt / COMES.hurry) : togo(u);
     const v = dt > 0 ? ((this.left - this.was) * COMES.from) / dt : 0;
-    return (this.man = { ...e, x: e.x + this.side * COMES.from * this.left, vx: u === null ? 0 : this.side * v, vy: 0 });
+    return (this.man = { ...e, x: e.x + this.way[0] * COMES.from * this.left, y: e.y + this.way[1] * COMES.from * this.left, vx: u === null ? 0 : this.way[0] * v, vy: u === null ? 0 : this.way[1] * v });
   }
 }
