@@ -26,7 +26,7 @@ export interface Door {
 /** A game of its own beside the next one, with a score to beat: the whole card is the button. */
 export interface Feature {
   name: string;
-  /** What it is, in a line, until he has a score. */
+  /** What it is and where the points come from, in a line. (Not "corner": new readers thought of the corner of the field.) */
   line: string;
   /** His best, 0 for none yet. */
   best: number;
@@ -53,7 +53,7 @@ function FeatureCard({ name, line, best, onOpen, prize }: Feature) {
     <button type="button" onClick={onOpen} aria-label={`${name}. ${best ? `Your best: ${best}` : line}${prize ? `. ${prize.name} ${won ? "won" : `at ${prize.at}`}` : ""}`} className="relative flex w-full items-stretch gap-3 overflow-hidden rounded-2xl border border-border bg-surface p-3.5 text-left active:scale-[.985] landscape:h-full">
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="block font-display text-3xl leading-none">{name}</span>
-        <span className="mt-1.5 block text-[14px] leading-snug">{best ? "One corner, four balls." : line}</span>
+        <span className="mt-1.5 block text-[14px] leading-snug">{line}</span>
         {prize && (
           <span className={`mt-1 flex items-center gap-1 text-[13px] leading-snug ${won ? "font-bold text-warning" : "text-muted-foreground"}`}>
             {won && <Check className="h-4 w-4 shrink-0" aria-hidden />}
@@ -67,7 +67,7 @@ function FeatureCard({ name, line, best, onOpen, prize }: Feature) {
       {best > 0 && (
         <span className="flex shrink-0 flex-col items-center justify-center rounded-xl bg-background px-3" aria-hidden>
           <span className="font-display text-[4.5rem] leading-[.85] tabular-nums text-warning">{best}</span>
-          <span className="mt-1.5 text-[13px] font-bold leading-none text-muted-foreground">Your best</span>
+          <span className="mt-1.5 text-[13px] font-bold leading-none text-muted-foreground"><span className="block pb-1.5 text-center text-[14px] text-foreground">points</span>Your best</span>
         </span>
       )}
     </button>
