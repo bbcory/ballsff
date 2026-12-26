@@ -14,6 +14,7 @@ import { Finishes, roll } from "./finishes";
 import { arcadeMoves, infoOf } from "@/components/rebuild/athlete/athlete";
 import type { Move } from "@/components/rebuild/athlete/athlete-data";
 import { Room } from "./room";
+import { CutOff } from "./cutoff";
 import { has, packsSoon } from "@/components/rebuild/athlete/packs";
 import { celebrates } from "./acts";
 import { beatenMan, endOf, feelOf } from "./acts2";
@@ -1330,6 +1331,7 @@ export class Court3D {
   private whose = "";
   /** Seconds it has been his. */
   private hisT = 9;
+  private readonly cuts = new CutOff();
   private lastHeld = -1;
   private lowPass = false;
   /** What a shot is about to do, for whoever has a hand up at it. */
@@ -2291,6 +2293,9 @@ export class Court3D {
     cx.ballState = b.state;
     cx.rim.set(0, CT.rimH, flip ? CT.len - CT.rimY : CT.rimY);
     // (In a check it is in the hands of whoever has it there, whatever the game says.)
+    // (The man who slides with the ball: run into, or beaten.)
+    const cut = arcadeMoves() ? this.cuts.see(sim) : null;
+    if (cut) this.rigs[cut.i]?.act(cut.k, this.rigs[cut.by]!.root.position, cut.how, sim.n);
     const holder = b.state === "held" && !this.check ? b.holder : -1;
     // (He has only just got it: it is where it was drawn, not where the last man to hold one had it.)
     if (holder >= 0 && (holder === this.lastBallOf || !arcadeMoves())) cx.ball.copy(this.lastBall);
