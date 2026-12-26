@@ -239,6 +239,102 @@ async function gym() {
   }
 }
 
+/** Two phones from the door into one room. */
+async function intoRoom(query: string) {
+  await call("Emulation.setDeviceMetricsOverride", {
+    width: 830,
+    height: 880,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await call("Page.navigate", {
+    url: `http://127.0.0.1:${port}/friends.html?phones=2&ms=${MS}&lost=${LOST}&${query}`,
+  });
+  await Bun.sleep(1500);
+  await js(HELP);
+  if (
+    !(await until(
+      "the first screen",
+      "[0,1].every((k) => window.F && F(k) && [...F(k).querySelectorAll('button')].some((b) => b.textContent.includes('Make a game')))",
+      90,
+    ))
+  )
+    return false;
+  await js("tap(0, 'Make a game')");
+  await js("tap(1, 'Join with a code')");
+  await until("the code", "!!F(0).querySelector('[aria-label^=\"Code\"]')", 10);
+  await Bun.sleep(400);
+  const code = await js("F(0).querySelector('[aria-label^=\"Code\"]').textContent.trim()");
+  await js(`type(1, ${JSON.stringify(String(code).toLowerCase())})`);
+  await js("tap(1, 'Join')");
+  if (!(await until("both in the room", "says(0).includes('Sam')", 12))) return false;
+  await Bun.sleep(3000);
+  return true;
+}
+const CARD = "[0,1].every((k) => says(k).includes('You win') || says(k).includes('You lost'))";
+const COURT =
+  "[0,1].every((k) => !says(k).includes('You lost') && !says(k).includes('You win') && says(k).includes('SCREEN'))";
+const both = async (what: string) =>
+  console.log(
+    `${what} | phone 1:`,
+    await js("says(0)"),
+    "\n",
+    `${what} | phone 2:`,
+    await js("says(1)"),
+  );
+
+/** The maker taps the Old Gym himself; a win, "Next five" tapped, a second win: "2 in a row". */
+async function gymTap() {
+  if (!(await intoRoom("men=1&easy=1&to=1"))) return;
+  console.log("the maker taps the gym:", await js("tap(0, 'Old Gym')"));
+  await until(
+    "the friend's phone says the gym",
+    "says(1).includes('Old Gym') || says(1).includes('OLD GYM')",
+    8,
+  );
+  await Bun.sleep(600);
+  await shot("gymtap-1-room");
+  await both("room");
+  console.log("start:", await js("tap(0, 'Play')"));
+  for (const n of [1, 2]) {
+    if (!(await until(`game ${n} on both`, COURT, 30))) return;
+    await Bun.sleep(2500);
+    await shot(`gymtap-${n * 2}-game-${n}`);
+    if (!(await until(`the card after game ${n}`, CARD, 90))) return;
+    await Bun.sleep(800);
+    await shot(`gymtap-${n * 2 + 1}-card-${n}`);
+    await both(`card ${n}`);
+    if (n === 2) return;
+    console.log("friend, Next five:", await js("tap(1, 'Next five')"));
+    await Bun.sleep(1200);
+    console.log("maker, Next five:", await js("tap(0, 'Next five')"));
+  }
+}
+
+/** People on both sides, three on three: the room, the game, the card, Again on both, the next game. */
+async function each() {
+  if (!(await intoRoom("men=1&versus=1&to=1"))) return;
+  await until("one a side", "says(0).includes('Each other') || says(0).includes('each other')", 6);
+  await Bun.sleep(800);
+  await shot("each-1-room");
+  await both("room");
+  console.log("start:", await js("tap(0, 'Play')"));
+  for (const n of [1, 2]) {
+    if (!(await until(`game ${n} on both`, COURT, 30))) return;
+    await Bun.sleep(4000);
+    await shot(`each-${n * 2}-game-${n}`);
+    await both(`game ${n}`);
+    if (n === 2) return;
+    if (!(await until("the card", CARD, 110))) return;
+    await Bun.sleep(800);
+    await shot("each-3-card");
+    await both("card");
+    console.log("friend, Again:", await js("tap(1, 'Again')"));
+    await Bun.sleep(1200);
+    console.log("maker, Again:", await js("tap(0, 'Again')"));
+  }
+}
+
 async function play(tag: string, sideways: boolean) {
   const [w, h] = sideways ? [890, 830] : [830, 880];
   await call("Emulation.setDeviceMetricsOverride", {
@@ -351,7 +447,9 @@ async function play(tag: string, sideways: boolean) {
   console.log("10.7 s after:", await js("says(0)"));
 }
 console.log(`park-online friends, ${MS} ms each way, ${LOST} lost`);
-if (WHICH === "gym") await gym();
+if (WHICH === "gymtap") await gymTap();
+else if (WHICH === "each") await each();
+else if (WHICH === "gym") await gym();
 else if (WHICH === "men") for (const bent of ["", "high", "long", "nolook"]) await men(bent);
 else {
   if (WHICH !== "wide") await play("tall-", false);
