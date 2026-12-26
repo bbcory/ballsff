@@ -3,7 +3,7 @@
  * stands out besides. Standing out = being good at it, and better than his position usually is: everybody is quick, so quick says little. Pure.
  */
 import type { Build, BuilderTable } from "./contract";
-import { BOTTOM, priceOf, skillsOf, usual } from "./open";
+import { isIdle, BOTTOM, priceOf, skillsOf, usual } from "./open";
 
 const HOOPS_NOUN: Record<string, string> = {
   cls: "Finisher", lay: "Slasher", dnk: "Dunker", pst: "Post Scorer", mid: "Shot Maker", tp: "Sharpshooter", ft: "Scorer", hnd: "Ball Handler", swb: "Ball Handler", pac: "Passer", vsn: "Playmaker",
@@ -29,7 +29,7 @@ const BY_POS: Record<string, Record<string, string>> = {
   EDGE: { awr: "Disruptor", bsk: "Ball Disruptor", zon: "Drop Defender" },
   LB: { awr: "Defensive Captain" },
   CB: { prs: "Press Corner", man: "Cover Corner", zon: "Zone Corner", awr: "Smart Corner", bli: "Blitzing Corner", bsk: "Ball-Hawking Corner", tak: "Tackling Corner", pur: "Tackling Corner" },
-  S: { awr: "Center Fielder", prs: "Enforcer", bli: "Blitzing Safety", man: "Cover Safety", tak: "Big Hitter" },
+  S: { awr: "Field General", prs: "Enforcer", bli: "Blitzing Safety", man: "Cover Safety", tak: "Big Hitter" },
 };
 const BALL_WORD: Record<string, string> = {
   spd: "Speedy", acc: "Explosive", agi: "Shifty", str: "Powerful", awr: "Smart", tup: "Poised", ths: "Quick-Release", thm: "Accurate", thd: "Deep-Ball", thp: "Strong-Arm", tor: "Off-Script", elu: "Elusive", bsc: "Dependable", vis: "Patient",
@@ -48,12 +48,12 @@ export function openName(t: BuilderTable, b: Pick<Build, "body" | "ceil" | "pie"
   const stands = (k: string) => (r(k) < 76 ? r(k) - 200 : r(k) - norm[k]! + (r(k) - 76) * 0.5);
   // (Between two the same, the one that costs more to have.)
   const order = (list: string[]) => [...list].sort((x, y) => stands(y) - stands(x) || priceOf(t, y, 90) - priceOf(t, x, 90));
-  const all = t.groups.flatMap((g) => g.attrs);
+  const all = t.groups.flatMap((g) => g.attrs).filter((k) => !isIdle(t, k));
   if (all.every((k) => r(k) <= BOTTOM + 3)) return { name: "Blank slate", note: "No points spent yet." };
   const skills = skillsOf(t, b.ceil, b.pie);
   const main = skills[0]!.slice;
   // (Awareness is cheap and nearly everybody has it: it names a man only where it is his job.)
-  const job = main.attrs.filter((k) => k !== "awr" || ["QB", "LB", "S"].includes(t.pos));
+  const job = main.attrs.filter((k) => !isIdle(t, k)).filter((k) => k !== "awr" || ["QB", "LB", "S"].includes(t.pos));
   const does = order(job.length ? job : main.attrs)[0]!;
   const legs = new Set(t.pies.body.flatMap((x) => x.attrs));
   const others = order(all.filter((k) => !main.attrs.includes(k)));

@@ -10,7 +10,7 @@ import { push } from "@/lib/career/build";
 import { maxPoints } from "@/lib/career/badge-points";
 import { blankBuild, fillRest } from "@/lib/career/math";
 import { pieOf, ranked } from "@/lib/career/pie";
-import { BOTTOM, canSpend, limitsMoved, openBest, openBody, openMax, openOverall, openPie, openSet, pointsLeft, tapDown, tapUp, openStyles, pieShown, skillsOf, sliceFactor, takeovers, takeoversFor, twoOf, type Open } from "@/lib/career/open";
+import { BOTTOM, canSpend, forIdle, isIdle, limitsMoved, openBest, openBody, openMax, openOverall, openPie, openSet, pointsLeft, tapDown, tapUp, openStyles, pieShown, skillsOf, sliceFactor, takeovers, takeoversFor, twoOf, type Open } from "@/lib/career/open";
 import { changes, measured, type Change } from "@/lib/career/felt";
 import { openName } from "@/lib/career/open-names";
 import { doesWhat, gemsOf, marksOf, moveSlots, nextBuy, nextMark } from "@/lib/career/open-view";
@@ -324,7 +324,7 @@ const Row = memo(function Row({ table: t, engine, build: b, k, tint, left, onSet
 export function RatingsStep({ table: t, engine, build: b, who, colors, onBuild, foot, said }: StepProps & { foot: ReactNode; /** What the last change did, from played games. */ said?: ReactNode }) {
   const [pick, setPick] = useState(false);
   const list = useRef<HTMLUListElement>(null);
-  const groups = useMemo(() => [...t.pies.skill.map((s, i) => ({ k: s.k, name: s.name, attrs: s.attrs, tint: color(i) })), { k: "legs", name: "Body", attrs: t.pies.body.flatMap((s) => s.attrs), tint: "var(--primary)" }], [t]);
+  const groups = useMemo(() => [...t.pies.skill.map((s, i) => ({ k: s.k, name: s.name, attrs: s.attrs.filter((k) => !isIdle(t, k)), tint: color(i) })), { k: "legs", name: "Body", attrs: t.pies.body.flatMap((s) => s.attrs), tint: "var(--primary)" }], [t]);
   const left = pointsLeft(t, b);
   const now = useRef(b);
   now.current = b;
@@ -510,7 +510,7 @@ export function CompareStep({ table: t, build: b, who, colors, others, foot }: S
   // Not measured at his position yet: his ratings side by side, and no numbers from games.
   const plain = useMemo(() => {
     if (measured(t)) return [];
-    const l = Object.keys(b.ceil).filter((k) => t.attrName[k]).map((k) => ({ k, from: o.build.ceil[k] ?? BOTTOM, to: b.ceil[k] ?? BOTTOM })).filter((x) => x.from !== x.to).sort((x, y) => Math.abs(y.to - y.from) - Math.abs(x.to - x.from));
+    const l = Object.keys(b.ceil).filter((k) => t.attrName[k] && !isIdle(t, k)).map((k) => ({ k, from: o.build.ceil[k] ?? BOTTOM, to: b.ceil[k] ?? BOTTOM })).filter((x) => x.from !== x.to).sort((x, y) => Math.abs(y.to - y.from) - Math.abs(x.to - x.from));
     return [...l.filter((x) => x.to > x.from).slice(0, 2), ...l.filter((x) => x.to < x.from).slice(0, 2)];
   }, [t, o.build, b]);
   return (
@@ -706,14 +706,14 @@ export function DoneStep({ table: t, engine, sport, build: b, who, colors, picke
   const badges = useMemo(
     () =>
       engine.badges
-        .filter((d) => d.kind === "skill" && (!d.positions || d.positions.includes(b.pos)))
+        .filter((d) => d.kind === "skill" && (!d.positions || d.positions.includes(b.pos)) && !forIdle(t, d.tiers[0]!.need))
         .map((d) => ({ d, tier: d.tiers.filter((x) => Object.entries(x.need).every(([k, v]) => (b.ceil[k] ?? 0) >= v)).length }))
         .filter((x) => x.tier)
         .sort((x, y) => y.tier - x.tier)
         .slice(0, 6),
-    [engine.badges, b],
+    [engine.badges, t, b],
   );
-  const s = Object.keys(b.ceil).filter((k) => t.pies.skill.some((x) => x.attrs.includes(k)) && t.attrName[k]).sort((x, y) => b.ceil[y]! - b.ceil[x]!);
+  const s = Object.keys(b.ceil).filter((k) => t.pies.skill.some((x) => x.attrs.includes(k)) && t.attrName[k] && !isIdle(t, k)).sort((x, y) => b.ceil[y]! - b.ceil[x]!);
   // The best of his main skill first: that is who he is.
   // Only what is really good: 75 and up.
   const good = s.filter((k) => b.ceil[k]! >= 75);

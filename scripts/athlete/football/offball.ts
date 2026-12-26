@@ -68,7 +68,7 @@ if (q.get("count")) {
     for (const [role, h] of his) { men++; if (h.n > 1) turns.push(`${p}:${role} ${h.n}`); }
     document.title = `down ${p}`; await new Promise((ok) => setTimeout(ok));
   }
-  (globalThis as Any).whirls = { men, whirls: where.length, "a hundred men": +((where.length / men) * 100).toFixed(1), "turned more than once": turns.length, where };
+  (globalThis as Any).whirls = { men, whirls: where.length, "a hundred men": +((where.length / men) * 100).toFixed(1), "turned more than once": turns.length, "by man": where.reduce((o, w) => { const r = w.split(":")[1]!; o[r] = (o[r] ?? 0) + 1; return o; }, {} as Record<string, number>), where };
   document.title = "done"; throw new Error("counted, nothing to film");
 }
 for (const [i, kind] of (["deep", "run", "zone"] as const).entries()) {

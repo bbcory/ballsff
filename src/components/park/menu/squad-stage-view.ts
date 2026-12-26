@@ -48,6 +48,7 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
   const shape = new THREE.MeshBasicMaterial({ color: 0x2a3042 });
   const cam = new THREE.PerspectiveCamera(22, 1, 0.1, 200);
   const up: (Up | undefined)[] = [];
+  let there = false;
   let step = 4;
   let seats = 3;
   // How wide a place each man needs: a very heavy one more.
@@ -163,10 +164,13 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
       stand(u, dt, t / 1000, alone ? "i_tall" : POSES[i % 3]!);
     });
     r.render(scene, cam);
+    there ||= up.some(Boolean);
   };
   raf = requestAnimationFrame(frame);
   return {
     show: (m: readonly StageMan[]) => void show(m),
+    /** Whether somebody has been drawn yet (the first picture of a man is the long one: the screen says so meanwhile). */
+    there: () => there,
     /** One man alone: turn him (radians), and come closer to a part of him. */
     spin: (by: number) => void (turnTo += by),
     look(p: Part) {

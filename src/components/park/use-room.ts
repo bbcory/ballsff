@@ -9,6 +9,8 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PARK_TEAMS } from "@/lib/park/game/teams";
+import { manIn } from "@/lib/park/net/man";
+import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 import {
   newCode,
   ParkRoom,
@@ -32,6 +34,11 @@ export interface RoomSeat {
   ready: boolean;
   /** What he wears, as park/clothes/wear.ts wrote it. */
   outfit?: string;
+  /**
+   * His own player, checked (net/man.ts), under his person's name: for standing in the room as himself. Left out: he
+   * has none, or what his phone said was not a Park player; he is the stand-in then.
+   */
+  man?: PPlayer;
 }
 
 export interface ParkRoomView {
@@ -60,6 +67,8 @@ export interface ParkRoomView {
     /** By the game's seat: 0 to 2 the maker's team, and with people on both teams 3 to 5 the other. */
     names: string[];
     outfits: (string | undefined)[];
+    /** Each person's own player as his phone told it, unchecked (net/man.ts `ownMen` checks it). */
+    cards: unknown[];
     /** This phone's seat in the game. */
     seat: number;
     wire: Wire;
@@ -146,11 +155,16 @@ export function useParkRoom({
   makeWire,
   name,
   outfit,
+  card,
 }: {
   makeWire: () => ParkWire;
   name: string;
   outfit?: string;
+  /** His own player (net/man.ts `manOut`), as it is when he makes or joins a room. Left out: the stand-in. */
+  card?: unknown;
 }): ParkRoomView {
+  const mine = useRef(card);
+  mine.current = card;
   const me = useMemo<Member>(
     () => ({ id: newId(), name: name.trim() || "Player", ...(outfit ? { outfit } : {}) }),
     [name, outfit],
@@ -175,7 +189,13 @@ export function useParkRoom({
     (code: string, make: boolean) => {
       room.current?.close();
       if (!wire.current) wire.current = makeWire();
-      const r = new ParkRoom({ wire: wire.current, code, me, make, foe: PARK_TEAMS[0]!.id });
+      const r = new ParkRoom({
+        wire: wire.current,
+        code,
+        me: { ...me, ...(mine.current ? { card: mine.current } : {}) },
+        make,
+        foe: PARK_TEAMS[0]!.id,
+      });
       room.current = r;
       setPlayed(-1);
       setAfter(null);
@@ -258,6 +278,18 @@ export function useParkRoom({
       ? st.go
       : null;
   const mySide: 0 | 1 = st?.members.find((m) => m.id === me.id)?.side ?? 0;
+  // Everybody's own player, checked once each time the room changes (never on every draw).
+  const members = st?.members;
+  const men = useMemo(() => {
+    const all = new Map<string, PPlayer>();
+    (members ?? []).forEach((m, k) => {
+      const man = m.card === undefined ? null : manIn(m.card, "you", shown[k] ?? m.name);
+      if (man) all.set(m.id, man);
+    });
+    return all;
+    // (`shown` is worked out from the same members.)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [members]);
   const team = (side: 0 | 1) => {
     const on = (st?.members ?? []).flatMap((m, k) => ((m.side ?? 0) === side ? [{ m, k }] : []));
     return Array.from({ length: ROOM.seats }, (_, j): RoomSeat => {
@@ -270,6 +302,7 @@ export function useParkRoom({
             host: x.k === 0,
             ready: x.m.ready === true,
             ...(x.m.outfit ? { outfit: x.m.outfit } : {}),
+            ...(men.get(x.m.id) ? { man: men.get(x.m.id)! } : {}),
           }
         : { name: "Computer", kind: "computer", you: false, host: false, ready: true };
     });
@@ -297,6 +330,7 @@ export function useParkRoom({
             me,
             names: seatIds.map((id) => (id ? (shown[member(id)] ?? "A player") : "Computer")),
             outfits: seatIds.map((id) => (id ? st.members[member(id)]?.outfit : undefined)),
+            cards: seatIds.map((id) => (id ? st.members[member(id)]?.card : undefined)),
             seat: seatIds.indexOf(me.id),
             wire: wire.current,
           }
