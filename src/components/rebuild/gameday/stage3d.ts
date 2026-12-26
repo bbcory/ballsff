@@ -25,6 +25,7 @@ import { blockers, kickOf, kickWait, runKind, runOf, stance3, type RunKind } fro
 import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM, passOf, pastHim, pocketOf, pumpOf, slideOf, snapOf, stepOf, whiffOf, type Pocket } from "./quarterback";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
 import { has, likeOf, packsSoon, ready } from "@/components/rebuild/athlete/packs";
+import { LaneLight } from "./lane-light";
 import { giveWay, type Leg, plans, roll, toneOf, waits } from "./after";
 import { footballSkills, type Skills } from "./fit";
 import { ballMove, beatenMove, beatMove, bigHit, bobbles, breakMove, CATCH_AT, choose, catchMove, cheer, dropMove, gesture, idle, isFootballMove, LAID_OUT, lockMove, missMove, ONE_HAND, releaseMove, runBlock, rushMove, scoreMove, staggerMove, stance, swatMove, tackleMove, throwMove, TUCK, WAIST_UP, type Man } from "./football-moves";
@@ -2480,6 +2481,7 @@ export class Stage {
       r.root.visible = r.shadow.visible = !hide;
     }
   }
+  private laneLight: LaneLight | null = null;
   /** A Career player's takeover has just come on: he makes something of it, once, before the snap and only if nothing else is going on. */
   private came: { sim: PlaySim; at: [number, number] } | null = null;
   private comesOn(sim: PlaySim, me: string, id: string | undefined, star: boolean) {
@@ -4275,6 +4277,10 @@ export class Stage {
       }
     }
     if (o.me && !sim.result) this.careerMarks(sim, o.me, o.clock);
+    // The lane he sees (his Vision), as light on the grass.
+    const way = o.me && !sim.result && arcadeFootball() && this.real ? (sim.lane?.path ?? null) : null;
+    if (way && !this.laneLight) this.scene.add((this.laneLight = new LaneLight()).mesh);
+    this.laneLight?.tick(way, (o.me && this.rigs.get(o.me)?.spot) || null, HALF, dt);
     // Open / contested / covered under each receiver while the quarterback has it.
     if (sim.phase === "live" && !onD) {
       for (const r of sim.targets) {

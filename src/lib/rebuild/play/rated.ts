@@ -1,0 +1,111 @@
+/**
+ * Arcade career: what the ratings of the one man the person plays are worth on top of the game's own formulas (`PlayOptions.rated`). The builder's rule
+ * is that a person has to notice 68 against 88 within a game, in the thing the rating is named after. Everything here starts from nothing at 60 and only
+ * grows, so nobody made before plays worse than he did; left out, today's game, franchise and everybody else are exactly what they were. Pure.
+ */
+import type { AttrKey, Player } from "../types";
+
+/**
+ * The positions this has been measured and balanced for. A receiver runs with the ball as a back does, so without this he would have half of it, and be
+ * far too good. A position goes in when it is finished. (The script that measures them adds the one it is working on.)
+ */
+export const RATED = new Set<string>(["EDGE", "RB", "WR", "TE"]);
+
+/** Points over 60, each worth `k`. */
+export const up = (p: Player, key: AttrKey, k: number) => Math.max(0, (p.a[key] ?? 60) - 60) * k;
+
+/** How well known he is: 0 at 60, all of it from 80 on (one rating more must not cost him at another). */
+const known = (p: Player) => Math.max(0, Math.min(1, (p.ovr - 60) / 20));
+
+/** Off a blocker: the right move against how he is set. */
+export const RUSH = {
+  /** Bull: yards the blocker goes back, over this long (Power rush, some Strength), and time off his hold. */
+  drive: (p: Player) => up(p, "prp", 0.085) + up(p, "str", 0.045),
+  driveFor: 0.42,
+  bull: (p: Player) => up(p, "prp", 0.009),
+  /** Around him or across his face: this much more of his hold is gone, which is most of it for the best (Finesse rush). */
+  past: (p: Player) => up(p, "prf", 0.024),
+  /** On a run: through him (Run stopping, some Strength). */
+  shed: (p: Player) => up(p, "rsh", 0.012) + up(p, "str", 0.008),
+  /** The wrong one costs him less, and he is ready again sooner (Agility). */
+  forgive: (p: Player) => up(p, "agi", 0.008),
+  again: (p: Player) => up(p, "agi", 0.014),
+  /** Free: his first steps to the quarterback (Acceleration), for this long. */
+  burst: (p: Player) => up(p, "acc", 0.003),
+  burstFor: 0.9,
+  /** Off with the snap, and past his man before he is set: how often, and when he is by him (Acceleration). */
+  jump: (p: Player) => up(p, "acc", 0.003),
+  jumpAt: 0.9,
+  /** He reads the blocker wrong, sees it in time and changes his hands: how often a wrong move becomes the right one (Awareness). */
+  fix: (p: Player) => up(p, "awr", 0.02),
+};
+/** Chasing the ball: speed over his own (Pursuit). */
+export const CHASE = (p: Player) => up(p, "pur", 0.0035);
+/** He has him, or nearly: a tackle he would have missed that he makes after all, how much farther he reaches, and yards the runner doesn't fall forward (Tackling). */
+export const TACKLE = { again: (p: Player) => up(p, "tak", 0.03), reach: (p: Player) => up(p, "tak", 0.016), stop: (p: Player) => up(p, "tak", 0.055) };
+/** Rushing, with the throw going by him: he gets a hand up (Ball skills), the farther from its way the better he feels it coming (Zone coverage). */
+export const BAT = { odds: (p: Player) => up(p, "bsk", 0.0036), near: (p: Player) => 1.4 + up(p, "zon", 0.035), pick: 0.12 };
+/**
+ * They know who he is, the passer too (`rid`: how often he gets rid of it with this man on him: a pressure and no sack): the better he is as a whole, the more help the line gives against him (seconds more on a pass, on a run). It keeps what a good
+ * one gets done in a game about where it was, while each rating by itself still shows.
+ */
+export const RESPECT = { pass: (p: Player) => known(p) * 2.6, run: (p: Player) => known(p) * 1.1, rid: (p: Player) => known(p) * 0.5 };
+
+/** With the ball in his hands (a back, a receiver, a tight end). The game takes the best of three ratings against a tackler; here each has its own say. */
+export const CARRY = {
+  /** The first man to get to him: how often he simply isn't there (Elusiveness). And every juke and spin after that is worth more. */
+  first: (p: Player) => up(p, "elu", 0.011),
+  shake: (p: Player) => up(p, "elu", 0.005),
+  /** Shoulder down: worth more, and he runs on through it (Power). Going down he falls forward, yards. */
+  truck: (p: Player) => up(p, "pow", 0.009),
+  through: (p: Player) => up(p, "pow", 0.012),
+  fall: (p: Player) => up(p, "pow", 0.036),
+  /** An arm, or a man still held by his blocker, doesn't bring him down (Strength). */
+  arms: (p: Player) => up(p, "str", 0.011),
+  /** His first steps with it: speed over the usual, for this long (Acceleration). */
+  burst: (p: Player) => up(p, "acc", 0.005),
+  burstFor: 1.2,
+  /** One move into the next: less of a wait, and less taken out of it; and every man after the first is that much easier to beat (Agility). */
+  next: (p: Player) => up(p, "agi", 0.0065),
+  string: (p: Player) => Math.min(0.6, up(p, "agi", 0.017)),
+  /** He sees who is coming: seconds sooner than anybody (Awareness). */
+  sees: (p: Player) => up(p, "awr", 0.014),
+  /** The wrong move for how a man comes, and he notices in time: how often it becomes the right one (Awareness). */
+  fix: (p: Player) => Math.min(0.75, up(p, "awr", 0.021)),
+  /** No move at all, and he still turns his shoulder away from a man he saw coming (Awareness). */
+  turns: (p: Player) => up(p, "awr", 0.0045),
+  /** Turned upfield with a catch: the speed he keeps, and gets, for his first steps (After the catch). */
+  turn: (p: Player) => up(p, "yac", 0.0065),
+  turnFor: 1.3,
+  /** And tackles on him after a catch are that much less sure (After the catch). */
+  loose: (p: Player) => up(p, "yac", 0.0075),
+  /** The ball stays where it is: this share of the fumbles never happens (Ball security). */
+  keeps: (p: Player) => Math.min(0.95, up(p, "bsc", 0.034)),
+};
+/** Without it. */
+export const HANDS = {
+  /** On a ball he has to go and get, or with a man on him (Catching; Contested catch only with a man on him). */
+  hard: (p: Player) => up(p, "cth", 0.0065),
+  crowd: (p: Player) => up(p, "cit", 0.006),
+};
+/** Running a route with his own feet. */
+export const FEET = {
+  /** Against a corner up on him at the snap; and his first steps off the line whoever is there: speed over his own, for this long (Release). */
+  release: (p: Player) => up(p, "rel", 0.05),
+  off: (p: Player) => up(p, "rel", 0.0045),
+  offFor: 0.8,
+  /** Out of a cut: speed over his own, for this long (Acceleration), and how much of it he never loses in it (Agility). */
+  out: (p: Player) => up(p, "acc", 0.005),
+  outFor: 0.7,
+  keep: (p: Player) => up(p, "agi", 0.008),
+};
+/** The corner knows him as well: every break is that much harder to win, every catch with a man on him, and the first yards after it. */
+export const SHADOWED = { cut: (p: Player) => known(p) ** 2 * 1.5, ball: (p: Player) => known(p) ** 2 * 0.2, after: (p: Player) => known(p) ** 2 * 0.14 };
+/** A break won by more (Route running), and seconds longer on a man he blocks (Pass blocking, Run blocking). */
+export const ROUTE = (p: Player) => up(p, "rte", 0.045);
+/** `flat`: how often a man he gets to in time goes on his back there and then. */
+export const HOLD = { pass: (p: Player) => up(p, "pbk", 0.05), run: (p: Player) => up(p, "rbk", 0.035), flat: (p: Player, pass: boolean) => up(p, pass ? "pbk" : "rbk", pass ? 0.022 : 0.009) };
+/** The defense knows who has it: tackles on a good one are surer, by this at most, so that all of it together stays about where it was. */
+export const KEYED = (p: Player) => known(p) ** 2 * 0.56;
+/** And the front gets off its blocks that much sooner when he is the one running (a share of the time they hold). */
+export const STACKED = (p: Player) => known(p) ** 2 * 0.45;
