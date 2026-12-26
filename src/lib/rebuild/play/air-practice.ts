@@ -4,6 +4,7 @@
  */
 import type { Rng } from "@/lib/games/rng";
 import { fallsTo, leap, newAir, newMan, stepAir, throwBall, type Air, type LeapKind, type Man } from "./air";
+import { parkField } from "@/lib/park/field";
 import { FIELD_W, type Play } from "./design";
 import { PlaySim, type Ent, type PlayOptions } from "./sim";
 
@@ -27,6 +28,9 @@ export interface AirEnd {
   /** The ball had been off somebody's hands first. */
   bobbled: boolean;
 }
+
+/** Where the balls are thrown from: the 25 in a stadium. A Park field is a piece of the yards (field.ts), so from inside of it. */
+export const practiceLos = () => ((f) => (f ? f.from + 12 : 25))(parkField());
 
 const A = (e: Ent, k: string, d = 70) => (e.p.a as Partial<Record<string, number>>)[k] ?? d;
 /** How tall a man is as he is drawn (stage3d.ts), in yards. */
@@ -86,6 +90,8 @@ export class AirPractice extends PlaySim {
     this.o.rng = rng;
   }
   private throwAt0: number;
+  /** How far down and up the field he can go, from where the balls are thrown: a Park field ends at its fence. */
+  private ends = ((f): [number, number] => (f ? [f.from + 2 - this.o.los, f.from + f.len + 5 - this.o.los] : [-20, 80]))(parkField());
 
   /** The thumb: any way, any time. (dx right, dy up the field, length 0 to 1.) */
   run(dx: number, dy: number) {
@@ -107,6 +113,7 @@ export class AirPractice extends PlaySim {
     if (this.mode === "corner") this.runs(this.wr);
     if (this.cb && this.mode === "covered") this.covers(this.cb);
     stepAir(w, dt);
+    for (const m of w.men) if (m.y < this.ends[0] || m.y > this.ends[1]) [m.y, m.vy] = [Math.max(this.ends[0], Math.min(this.ends[1], m.y)), 0];
     for (const e of w.events.slice(n0)) {
       if (/:(bobble|off)$/.test(e)) this.bobbled = true;
       this.events.push(`air:${e}`);
@@ -130,7 +137,7 @@ export class AirPractice extends PlaySim {
     const [vx, vy] = v > 2.5 ? [m.vx, m.vy] : [m.vx, m.top * 0.45], out = m.x < FIELD_W / 2 ? -1 : 1;
     const to = {
       x: Math.max(2.2, Math.min(FIELD_W - 2.2, m.x + vx * k.air * k.lead + out * k.out)),
-      y: m.y + vy * k.air * k.lead,
+      y: Math.max(this.ends[0] + 1, Math.min(this.ends[1] - 1.5, m.y + vy * k.air * k.lead)),
       z: m.tall * k.high,
     };
     this.gone = this.t;

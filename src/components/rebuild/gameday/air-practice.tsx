@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { haptic } from "@/lib/haptics";
 import { freshSeed, makeRng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
-import { AirPractice, orderOf, THROWS, type AirEnd, type AirMode } from "@/lib/rebuild/play/air-practice";
+import { AirPractice, orderOf, practiceLos, THROWS, type AirEnd, type AirMode } from "@/lib/rebuild/play/air-practice";
 import { ALL_PLAYS } from "@/lib/rebuild/play/design";
 import { arcadeOn } from "@/lib/rebuild/arcade";
 import { FootHearing } from "./audio/play";
@@ -109,7 +109,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     const k = n.current++, { off, def, flow } = props.current, was = sim.current?.me.stick, before = sim.current;
     const mode = flow && props.current.mode !== "corner" ? (k < flow.alone ? "alone" : "covered") : props.current.mode;
     const play = ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!;
-    sim.current = new AirPractice({ off, def, play, los: 25, rng: makeRng(freshSeed()) }, mode, orderOf(mode)[k % orderOf(mode).length]!, k % 2 ? 1 : -1, 0.5);
+    sim.current = new AirPractice({ off, def, play, los: practiceLos(), rng: makeRng(freshSeed()) }, mode, orderOf(mode)[k % orderOf(mode).length]!, k % 2 ? 1 : -1, 0.5);
     // (Park's practice: he is where he was, still moving as he was, and the corner comes in beside him.)
     if (flow && before && mode !== "corner" && before.mode !== "corner") {
       const s = sim.current, [x, y] = [Math.max(2, Math.min(38, before.me.x)), Math.max(0, Math.min(34, before.me.y))];
