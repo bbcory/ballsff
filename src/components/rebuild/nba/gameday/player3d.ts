@@ -3262,7 +3262,7 @@ export class Rig {
     if (ath.playing?.startsWith("x_") && !(cx.has && b?.k === "pick")) return true;
 
     // A hand at the ball.
-    if ((b?.k === "reach" || b?.k === "swat") && b.at && b.t < 0.05 && !on?.startsWith("s_")) ath.play(arcadeMoves() ? (b.st === "tip" ? ready<Move>("s_tip", "nba") : this.pick(b.k === "swat" ? "swat" : "reach", id, b.n)) : b.k === "swat" || (b.n & 1) === 1 ? "s_swipe" : "s_poke", 0.42, { in: 0.05, out: 0.14, top: true, mirror: way(b.at) > 0 });
+    if ((b?.k === "reach" || b?.k === "swat") && b.at && b.t < 0.05 && !on?.startsWith("s_")) ath.play(arcadeMoves() ? (b.st === "tip" ? ready<Move>("s_tip", "nba") : b.st === "under" ? ready<Move>("s_rip", "nba") : b.st === "across" ? "s_swipe" : this.pick(b.k === "swat" ? "swat" : "reach", id, b.n)) : b.k === "swat" || (b.n & 1) === 1 ? "s_swipe" : "s_poke", 0.42, { in: 0.05, out: 0.14, top: true, mirror: way(b.at) > 0 });
     if (ath.playing?.startsWith("s_")) return true;
 
     // Throwing it.
@@ -3490,6 +3490,8 @@ export class Rig {
     return { stand: this.stood.stand, guard: this.stood.guard, slide: this.stood.slide };
   }
   /** In the air, and reaching: the clip has the shape of it, this puts the hand where the ball is. */
+  /** Where the ball he has just knocked loose comes up to him. */
+  gets: THREE.Vector3 | null = null;
   private toBall(ath: Athlete, e: Ent, cx: RigCtx, dt: number) {
     const on = ath.playing ?? "";
     const u = this.actT;
@@ -3498,6 +3500,9 @@ export class Rig {
     // (A finger on it: on the ball as it is seen, for as long as that takes, not on where it was.)
     const tipped = arcadeMoves() && this.bit?.k === "reach" && this.bit.st === "tip" && this.bit.t < 0.13 && cx.shown ? cx.shown : null;
     if (tipped) this.bit!.at?.copy(tipped);
+    // (Taking it out of a dribble: his hand is on it at once, and then where it comes up off the floor.)
+    const took = arcadeMoves() && this.bit?.k === "reach" && (this.bit.st === "under" || this.bit.st === "across") && !cx.has ? (this.gets ?? cx.shown ?? null) : null;
+    if (took) this.bit!.at?.copy(took);
     // (Going up to block it, his eyes are on the ball itself: a beat behind, on a dunk, is three feet behind.)
     const onIt = arcadeMoves() && this.rise && !this.rise.chase && this.rise.t > this.rise.hit - 7 && this.rise.t < this.rise.hit + 5 && cx.shown ? cx.shown : null;
     if (this.rise && on && e.jump > 0 && !cx.has) {
@@ -3514,7 +3519,8 @@ export class Rig {
       const k = Math.sin(Math.PI * clamp(u, 0, 1)) * (1 - smooth((far - 1.6) / 2.2)) * (on[0] === "r" ? 0.85 : 0.65);
       const near = this.toLocal(this.seen, _bp1).x > 0 ? 0 : 1;
       for (const i of [0, 1] as const) if (TWO_HANDS.has(on) || i === near) want[i] = k;
-    } else if (on.startsWith("s_") && this.bit?.at && !cx.has) want[this.toLocal(tipped ?? this.bit.at, _bp1).x > 0 ? 0 : 1] = (arcadeMoves() && this.bit.st === "tip" ? 1 - smooth((this.bit.t - 0.13) / 0.15) : Math.sin(Math.PI * clamp(this.bit.t / 0.3, 0, 1)) * 0.85);
+    } else if (took) want[this.toLocal(took, _bp1).x > 0 ? 0 : 1] = 1;
+    else if (on.startsWith("s_") && this.bit?.at && !cx.has) want[this.toLocal(tipped ?? this.bit.at, _bp1).x > 0 ? 0 : 1] = (arcadeMoves() && this.bit.st === "tip" ? 1 - smooth((this.bit.t - 0.13) / 0.15) : Math.sin(Math.PI * clamp(this.bit.t / 0.3, 0, 1)) * 0.85);
     let soon = false;
     let grabs = false;
     let coming = false;

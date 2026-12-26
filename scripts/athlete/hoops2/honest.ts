@@ -65,7 +65,7 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
     steps++;
     const n = sim.n, B = court.ball.position.clone(), rigs = court.rigs;
     if (sim.phase === "dead" || court.snap || fresh.some((e: Any) => /^(foul|ft|period|sub|clock|final|trip)$/.test(e.k))) quiet = 12; else quiet = Math.max(0, quiet - 1);
-    const s: Snap = { n, ball: B, state: sim.ball.state, holder: sim.ball.state === "held" ? sim.ball.holder : -1, palms: rigs.map((r: Any) => [r.ath.palm(0, V()), r.ath.palm(1, V())]), on: rigs.map((r: Any) => r.ath.playing ?? ""), thru: rigs.map((r: Any) => r.ath.through), root: rigs.map((r: Any) => r.root.position.clone()),
+    const s: Snap = { n, ball: B, state: sim.ball.state, holder: sim.ball.state === "held" && !court.away ? sim.ball.holder : -1, palms: rigs.map((r: Any) => [r.ath.palm(0, V()), r.ath.palm(1, V())]), on: rigs.map((r: Any) => r.ath.playing ?? ""), thru: rigs.map((r: Any) => r.ath.through), root: rigs.map((r: Any) => r.root.position.clone()),
       chest: rigs.map((r: Any) => r.ath.bones[BI.head].getWorldPosition(V())), hips: rigs.map((r: Any) => r.ath.bones[BI.hips].getWorldPosition(V())), stun: sim.ents.map((e: Any) => e.stun), yaw: rigs.map((r: Any) => r.yaw) };
     const was = past.at(-1);
     if (draw && steps % GAP3 === 0) {

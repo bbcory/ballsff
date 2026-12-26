@@ -465,6 +465,9 @@ export interface Guest {
   top?: boolean;
 }
 
+/** Steps until the hand that knocks it loose is on it, and until it is in his hand off the floor. */
+const TAKEN = 5;
+const AWAY = 18;
 /** How far along a bounce pass is when it comes off the floor. */
 const FLOOR_AT = 0.6;
 
@@ -1516,6 +1519,66 @@ export class Court3D {
     this.shown.copy(at);
     return at;
   }
+  /** Knocked out of his dribble: since when, whose it is now, where it was and where it goes. */
+  private away: { n: number; by: number; from: THREE.Vector3; at: THREE.Vector3; side: number } | null = null;
+  private readonly awayTo = new THREE.Vector3();
+  /** Who has just got it that way, and when. */
+  private gotAt = -99;
+  private gotBy = -1;
+  /** Still on its way to him? Anything he does with it, and it is simply his. */
+  private getsAway(sim: HoopSim): boolean {
+    const a = this.away;
+    if (!a) return false;
+    const e = sim.ents[a.by]!;
+    const t = sim.n - a.n;
+    if (t >= 0 && t < AWAY && sim.ball.state === "held" && sim.ball.holder === a.by && !e.shot && e.mv <= 0 && !this.snap) return true;
+    this.away = null;
+    return false;
+  }
+  /** His hand is on it by the fifth step; then down past the other one, off the floor, and up into his hand on the open side. */
+  private goesAway(sim: HoopSim, dt: number): THREE.Vector3 {
+    const a = this.away!;
+    const t = sim.n - a.n;
+    [this.gotAt, this.gotBy] = [sim.n, a.by];
+    const e = sim.ents[a.by]!;
+    const me = this.rigs[a.by]!.root.position;
+    const other = this.rigs[this.lastHeld >= 0 && this.lastHeld !== a.by ? this.lastHeld : e.man]?.root.position ?? a.from;
+    const [ux, uz] = [other.x - me.x, other.z - me.z];
+    const l = Math.hypot(ux, uz) || 1;
+    // (The side of the two of them it is on already.)
+    if (!a.side) a.side = ((a.from.x - me.x) * uz - (a.from.z - me.z) * ux) / l < 0 ? -1 : 1;
+    const left = (AWAY - t) / 60;
+    this.awayTo.set(me.x + (0.5 * ux + 1.25 * a.side * uz) / l + (this.wx(e.x + e.vx) - this.wx(e.x)) * left, 2.9, me.z + (0.5 * uz - 1.25 * a.side * ux) / l + (this.wz(e.y + e.vy) - this.wz(e.y)) * left);
+    const at = this.at;
+    const palm = (to: THREE.Vector3) => [0, 1].map((i) => this.rigs[a.by]!.palmAt(i as 0 | 1, new THREE.Vector3())).sort((p, q) => p.distanceToSquared(to) - q.distanceToSquared(to))[0]!;
+    if (t <= TAKEN) {
+      // (He was taking it across to that side himself: it goes to meet the hand.)
+      const p = palm(this.shown);
+      at.copy(p.sub(a.from).clampLength(0, 3.4).multiplyScalar(smooth(t / TAKEN)).add(a.from));
+      a.at.copy(at);
+    } else {
+      const w = (t - TAKEN) / (AWAY - TAKEN);
+      // (Up into the hand that is there for it, wherever that has got to.)
+      this.awayTo.lerp(palm(this.awayTo), smooth(w * 1.4 - 0.4));
+      at.copy(a.at).lerp(this.awayTo, w);
+      const c = 4 * w * (1 - w) * 0.7 * a.side;
+      at.x += (c * uz) / l;
+      at.z -= (c * ux) / l;
+      at.y = w < 0.5 ? lerp(a.at.y, CT.ballR, (w * 2) ** 1.4) : lerp(CT.ballR, this.awayTo.y, 1 - (2 - w * 2) ** 1.6);
+    }
+    at.y = Math.max(at.y, CT.ballR);
+    if (dt > 0) {
+      at.sub(this.shown).clampLength(0, 77 * dt).add(this.shown);
+      this.going.copy(at).sub(this.shown).divideScalar(dt).clampLength(0, 50);
+    }
+    this.whose = "away";
+    this.hisT = 0;
+    this.slipT = 1;
+    this.aimV.set(0, 0, 0);
+    this.aimed.copy(at);
+    this.shown.copy(at);
+    return at;
+  }
   /** The ball as it is seen. The game has it at a man's middle, or gives it to one who is not touching it yet; here it leaves the hand it was
    *  in, goes round whoever is in the way, and comes into the hand that has it next. It is never anywhere it could not have got to. */
   private showBall(sim: HoopSim, holder: number, dt: number, x: number, y: number, z: number): THREE.Vector3 {
@@ -2020,7 +2083,16 @@ export class Court3D {
       a?.shout("STEAL!", home(ev.by));
       if (sim.arc && ev.how === "pass") this.rigs[ev.by]?.act("pick", undefined, undefined, ev.n);
       // (Out of a man's hands, with nothing before it: his hand goes and gets it.)
-      if (arcadeMoves() && ev.how === "strip" && !this.rigs[ev.by]?.reaching) this.rigs[ev.by]?.act("reach", this.lastBall, "tip", ev.n);
+      // (Out of a man's dribble: up from under it from in front, across it from the side, and it is his off the floor. Too far off to have done it: as before.)
+      const d = sim.ents[ev.by];
+      const h = sim.ents[ev.e];
+      if (arcadeMoves() && ev.how === "strip" && this.lastBallOf === ev.e && d && h && !this.snap && this.shown.y > -50 && Math.hypot(this.wx(d.x) - this.shown.x, this.wz(d.y) - this.shown.z) < 5.5) {
+        const [rx, ry] = [CT.rimX - h.x, CT.rimY - h.y];
+        const [ox, oy] = [d.x - h.x, d.y - h.y];
+        const front = (rx * ox + ry * oy) / ((Math.hypot(rx, ry) || 1) * (Math.hypot(ox, oy) || 1)) > 0.8;
+        this.away = { n: ev.n, by: ev.by, from: this.shown.clone(), at: this.shown.clone(), side: 0 };
+        this.rigs[ev.by]?.act("reach", this.shown, front ? "under" : "across", ev.n);
+      } else if (arcadeMoves() && ev.how === "strip" && !this.rigs[ev.by]?.reaching) this.rigs[ev.by]?.act("reach", this.lastBall, "tip", ev.n);
       if (home(ev.by)) a?.cheer(0.75);
     } else if (ev.k === "foul") {
       if (!this.rigs[ev.by]?.risen("foul", ev.n)) this.rigs[ev.by]?.act((ev.n & 1) === 0 ? "what" : "sad");
@@ -2242,7 +2314,8 @@ export class Court3D {
     cx.ballState = b.state;
     cx.rim.set(0, CT.rimH, flip ? CT.len - CT.rimY : CT.rimY);
     // (In a check it is in the hands of whoever has it there, whatever the game says.)
-    const holder = b.state === "held" && !this.check ? b.holder : -1;
+    const away = this.getsAway(sim);
+    const holder = b.state === "held" && !this.check && !away ? b.holder : -1;
     // (He has only just got it: it is where it was drawn, not where the last man to hold one had it.)
     if (holder >= 0 && (holder === this.lastBallOf || !arcadeMoves())) cx.ball.copy(this.lastBall);
     else if (holder >= 0 && this.shown.y > -50 && this.shown.distanceTo(cx.ball) < 14) cx.ball.copy(this.shown);
@@ -2297,6 +2370,7 @@ export class Court3D {
       const out = (sim.arc as { out?: { t: number; taken: boolean; by: number } | null } | undefined)?.out;
       cx.out = out && out.by === i ? { t: out.t, taken: out.taken } : null;
       cx.onBall = cx.guard && holder >= 0 && e.man === holder;
+      this.rigs[i]!.gets = away && this.away!.by === i && sim.n - this.away!.n > TAKEN + 1 ? this.awayTo : null;
       this.rigs[i]!.offBounce = this.fly.floor && b.to === i;
       cx.incoming = b.state === "pass" && b.to === i && b.pT > 0 ? clamp(b.pt / b.pT, 0, 1) : -1;
       cx.lob = b.lob;
@@ -2349,7 +2423,14 @@ export class Court3D {
       [wbx, by, wbz] = c.ball(hands(c.a), hands(c.b), CT.ballR);
       this.shown.set(wbx, by, wbz);
     } else if (arcadeMoves() && !this.staged) {
-      const at = this.showBall(sim, holder, dt, wbx, by, wbz);
+      // (Just got it: it stays in the hand that has it until that hand is dribbling.)
+      const since = sim.n - this.gotAt;
+      if (!away && holder >= 0 && holder === this.gotBy && since >= 0 && since < 9 && !sim.ents[holder]!.shot) {
+        const p = [0, 1].map((i) => this.rigs[holder]!.palmAt(i as 0 | 1, new THREE.Vector3())).sort((p, q) => p.distanceToSquared(this.shown) - q.distanceToSquared(this.shown))[0]!;
+        const k = smooth(since / 9);
+        [wbx, by, wbz] = [lerp(p.x, wbx, k), lerp(p.y, by, k), lerp(p.z, wbz, k)];
+      }
+      const at = away ? this.goesAway(sim, dt) : this.showBall(sim, holder, dt, wbx, by, wbz);
       [wbx, by, wbz] = [at.x, at.y, at.z];
     }
     if (holder >= 0) this.lastBall.set(wbx, by, wbz);
