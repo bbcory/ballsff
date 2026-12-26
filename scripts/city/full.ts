@@ -14,7 +14,8 @@ import type { FullPerson } from "./people";
 
 const HT = 6.5;
 const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: "", name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
-export const loadFull = (): Promise<void> => Promise.all([loadAthletes("nba"), ...([0, 1, 2] as const).flatMap((l) => [loadHero(l, true), loadStreet(l)]), loadInk(), loadPrints(), want("nba-offball")]).then(() => undefined);
+/** `levels` and `pieces`: only these builds and these clothes are asked for (a page that knows who stands in it and how far off: corner.ts); left out, everything. */
+export const loadFull = (levels: readonly Level[] = [0, 1, 2], pieces?: readonly string[]): Promise<void> => Promise.all([loadAthletes("nba"), ...levels.flatMap((l) => [loadHero(l, !pieces), loadStreet(l, pieces)]), loadInk(), loadPrints(), want("nba-offball")]).then(() => undefined);
 
 /** Somebody of the corner, standing as they stand there. */
 /** Everything of theirs that isn't the player's own body becomes one piece, one draw. (They stand still, so it needs no joints.) */

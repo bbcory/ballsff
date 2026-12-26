@@ -1,42 +1,63 @@
-// Builds the corner as a folder of plain files that any file server can serve (for a private page; nothing in the app):
-//   bun scripts/city/corner-build.ts <folder to make> [folder with city-corner-day.wav and city-corner-night.wav]
-// index.html at the top, everything beside it with relative paths, three.js inside, nothing asked from anywhere else.
-// The players' files are the ones the page asked for when it was last looked at (page-files.txt); if the game's files
-// change their names, open corner.html?live=1 here and list them again.
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+// Builds the corner as a few plain files for a private page (nothing in the app):
+//   bun scripts/city/corner-build.ts <folder to make>
+// index.html, page.js (three.js inside), town.js (the players' files as one script: a private page does not serve plain .bin files),
+// pics.js (the two pictures, as a script) and three fonts, all flat. Nothing is asked from anywhere else, nothing is kept in the browser.
+// In this page the arcade look is always on (window.CITY_PAGE): off this PC the game's own switch says no, and the people would be
+// missing. Only this page's copy is changed; the site's lock (src/lib/rebuild/arcade.ts) stays as it is.
+// The players' files are the ones the page asked for when it was last looked at (page-files.txt); if the game's files change their
+// names or somebody on the street wears something new, open page.html on corner-serve.ts by day and by night and list them again.
+import { cpSync, existsSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build } from "vite";
+import { build, type Plugin } from "vite";
 import { crowd } from "./crowd-plugin";
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url));
-const [out = "", sounds = ""] = process.argv.slice(2);
+const [out = ""] = process.argv.slice(2);
 if (!out) throw new Error("which folder?");
 rmSync(out, { recursive: true, force: true });
-await build({ configFile: false, plugins: [crowd], root: at("."), base: "./", publicDir: false, resolve: { alias: { "@": at("../../src") } }, logLevel: "warn", build: { outDir: out, emptyOutDir: true, target: "es2022", modulePreload: false, rollupOptions: { input: at("./page.html") } } });
-renameSync(join(out, "page.html"), join(out, "index.html"));
-for (const f of readFileSync(at("./page-files.txt"), "utf8").split("\n").map((l) => l.trim()).filter(Boolean)) {
-  const from = at("../../public/" + f);
-  if (!existsSync(from)) throw new Error("missing: " + f);
-  mkdirSync(dirname(join(out, f)), { recursive: true });
-  cpSync(from, join(out, f));
-}
-if (sounds)
-  for (const h of ["day", "night"]) {
-    mkdirSync(join(out, "sound"), { recursive: true });
-    cpSync(join(sounds, `city-corner-${h}.wav`), join(out, "sound", `city-corner-${h}.wav`));
-  }
-let [n, bytes, big] = [0, 0, 0];
-const walk = (d: string) => {
-  for (const e of readdirSync(d, { withFileTypes: true })) {
-    const p = join(d, e.name);
-    if (e.isDirectory()) walk(p);
-    else {
-      const s = statSync(p).size;
-      n++;
-      bytes += s;
-      big = Math.max(big, s);
-    }
-  }
+const SWITCH = /export function arcadeOn\(\)(?:: boolean)? \{/;
+const always: Plugin = {
+  name: "city-page-arcade",
+  enforce: "pre",
+  transform(code, id) {
+    if (!id.replace(/\\/g, "/").split("?")[0]!.endsWith("/src/lib/rebuild/arcade.ts")) return null;
+    if (!SWITCH.test(code)) throw new Error("the arcade switch has changed: corner-build.ts");
+    return code.replace(SWITCH, (m) => m + '\n  if (typeof window !== "undefined" && window["CITY_PAGE" as never]) return true;');
+  },
 };
-walk(out);
-console.log(`${n} files, ${(bytes / 1048576).toFixed(1)} MB in all, the largest ${(big / 1048576).toFixed(1)} MB`);
+await build({ configFile: false, plugins: [always, crowd], root: at("."), base: "./", publicDir: false, resolve: { alias: { "@": at("../../src") } }, logLevel: "warn", build: { outDir: out, emptyOutDir: true, target: "es2022", modulePreload: false, rollupOptions: { input: at("./page.html"), output: { entryFileNames: "page.js", inlineDynamicImports: true } } } });
+renameSync(join(out, "page.html"), join(out, "index.html"));
+// (Everything page.js asks for goes through the page's own TAKE, which knows where each file lies.)
+const js = readFileSync(join(out, "page.js"), "utf8");
+const asks = js.match(/(?<![.\w$])fetch\(/g)?.length ?? 0;
+if (!js.includes("CITY_PAGE") || !asks) throw new Error("page.js is not what it was: " + asks);
+writeFileSync(join(out, "page.js"), js.replace(/(?<![.\w$])fetch\(/g, "TAKE("));
+const files = readFileSync(at("./page-files.txt"), "utf8").split("\n").map((l) => l.trim()).filter(Boolean);
+const [man, parts, pics]: [Record<string, [number, number]>, Buffer[], Record<string, string>] = [{}, [], {}];
+let from = 0;
+for (const f of files) {
+  const file = at("../../public/" + f);
+  if (!existsSync(file)) throw new Error("missing: " + f);
+  if (f.endsWith(".bin")) {
+    const b = readFileSync(file);
+    man[f] = [from, b.length];
+    from += b.length;
+    parts.push(b);
+  } else if (f.endsWith(".webp")) pics[basename(f)] = "data:image/webp;base64," + readFileSync(file).toString("base64");
+  else cpSync(file, join(out, basename(f)));
+}
+writeFileSync(join(out, "town.js"), `window.TOWN="${Buffer.concat(parts).toString("base64")}";\n`);
+writeFileSync(join(out, "pics.js"), `window.PICS=${JSON.stringify(pics)};\n`);
+const html = readFileSync(join(out, "index.html"), "utf8");
+for (const mark of ["/*BUILT*/false", "/*MAN*/{}", "<!--PICS-->"]) if (!html.includes(mark)) throw new Error("page.html has lost " + mark);
+writeFileSync(join(out, "index.html"), html.replace("/*BUILT*/false", "true").replace("/*MAN*/{}", JSON.stringify(man)).replace("<!--PICS-->", '<script src="./pics.js"></script>'));
+let [n, bytes, big] = [0, 0, 0];
+for (const e of readdirSync(out, { withFileTypes: true })) {
+  if (e.isDirectory()) throw new Error("a folder in the page: " + e.name);
+  const s = statSync(join(out, e.name)).size;
+  n++;
+  bytes += s;
+  big = Math.max(big, s);
+  console.log(`${(s / 1024).toFixed(0).padStart(7)} KB  ${e.name}`);
+}
+console.log(`${n} files, ${(bytes / 1048576).toFixed(1)} MB in all, the largest ${(big / 1048576).toFixed(1)} MB; the players' files ${(from / 1048576).toFixed(1)} MB before packing (${Object.keys(man).length} of them)`);

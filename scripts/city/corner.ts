@@ -10,7 +10,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { finish, letters } from "@/components/park/courts/kit";
-import { gearOfOutfit, loadPrints, loadStreet, withPaint, type Outfit } from "@/components/park/clothes/wear";
+import { gearOfOutfit, loadPrints, loadStreet, piecesOf, withPaint, type Outfit } from "@/components/park/clothes/wear";
 import { loadInk } from "@/components/rebuild/athlete/arcade";
 import { Athlete, Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { loadHero, makeHero } from "@/components/rebuild/athlete/hero";
@@ -32,6 +32,8 @@ const num = (k: string, d: number) => Number(q.get(k) ?? d);
 const FIT = q.get("fit") === "1";
 let [W, Ht] = FIT ? [window.innerWidth, window.innerHeight] : [num("w", 844), num("h", 390)];
 const said: string[] = [];
+/** Something failed: kept for STATS, and in the page said on the screen (page.html shows it). */
+const tell = (w: string) => (said.push(w), (window as unknown as { SAY?: (w: string) => void }).SAY?.(w));
 const stats: Record<string, unknown> = { hour: q.get("hour") === "night" ? "night" : "day", w: W, h: Ht };
 (window as unknown as { STATS: unknown }).STATS = stats;
 const LIVE = q.get("live") === "1";
@@ -94,7 +96,7 @@ async function stand(night: boolean): Promise<Stand> {
   if (q.get("man") !== "0")
     try {
       const wear: Outfit = { top: "tee", topA: "#f3e6cc", topB: "#e8735a", topP: "plain", low: "shorts", lowA: "#27324f", lowB: "#f3e6cc", hat: "none", hatA: "#27324f", hatB: "#f3e6cc", shoe: "#f4f4f0", shoeB: "#e8735a", sole: "#f4f4f0", shoes: "court", number: true, socks: "low" };
-      await Promise.all([loadAthletes("nba"), loadHero(1), loadInk(), loadStreet(1).then(loadPrints)]);
+      await Promise.all([loadAthletes("nba"), loadHero(1), loadInk(), loadStreet(1, piecesOf(wear)).then(loadPrints)]);
       const ap = appearanceOf({ id: "city-you", ht: 78, wt: 212 } as Parameters<typeof appearanceOf>[0]);
       const ath = new Athlete(6.5, ap.build, "arcade", true);
       const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: "7", name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
@@ -115,7 +117,7 @@ async function stand(night: boolean): Promise<Stand> {
       both("you", ath.root, dark);
       stats["man"] = "there";
     } catch (e) {
-      said.push("the player: " + String((e as Error)?.stack ?? e).slice(0, 400));
+      tell("the player: " + String((e as Error)?.stack ?? e).slice(0, 400));
       stats["man"] = "failed";
     }
 
@@ -123,7 +125,8 @@ async function stand(night: boolean): Promise<Stand> {
   // on his way home, Renata and Moe laughing outside the shoe store, Mrs. Pell with Biscuit.
   if (q.get("four") !== "0")
     try {
-      await loadFull();
+      // (Only what these eight wear, by day or by night, and only the two builds they are made in: nothing else is asked for.)
+      await loadFull([1, 2], [...new Set([...FULL, ...NEAR].flatMap((p) => [p.day, p.night]).flatMap((o) => (o ? piecesOf(o) : [])))]);
       const where = place.spots;
       // (The two furthest off take the lightest build.)
       const STEP: Record<string, 1 | -1> = { "city-dad": 1, "city-pell": -1 };
@@ -172,7 +175,7 @@ async function stand(night: boolean): Promise<Stand> {
       }
       stats["four"] = "there";
     } catch (e) {
-      said.push("the four: " + String((e as Error)?.stack ?? e).slice(0, 400));
+      tell("the four: " + String((e as Error)?.stack ?? e).slice(0, 400));
       stats["four"] = "failed";
     }
 
@@ -309,10 +312,11 @@ if (LIVE) {
         const old = now;
         now = next;
         old.gone();
+        now.draw();
         if (sound.playing) sound.night(now.night);
         count();
       } catch (e) {
-        said.push("the other hour: " + String((e as Error)?.stack ?? e).slice(0, 400));
+        tell("the other hour: " + String((e as Error)?.stack ?? e).slice(0, 400));
       }
       busy = false;
       label();
@@ -323,7 +327,8 @@ if (LIVE) {
       const speaker = document.createElement("button");
       const show = () => (speaker.textContent = sound.playing ? "Sound off" : "Sound on");
       show();
-      speaker.style.cssText = BOX + "right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));padding:8px 12px";
+      // (60 px up: a private page has a comment bubble in that corner.)
+      speaker.style.cssText = BOX + "right:max(8px,env(safe-area-inset-right));bottom:calc(max(8px,env(safe-area-inset-bottom)) + 60px);padding:8px 12px";
       speaker.onclick = () => {
         if (sound.playing) sound.off();
         else sound.on({ night: now.night });
