@@ -46,6 +46,7 @@ export function ParkFriends({
   name,
   versus = false,
   to,
+  testCard,
 }: {
   onClose: () => void;
   makeWire: () => ParkWire;
@@ -54,6 +55,8 @@ export function ParkFriends({
   versus?: boolean;
   /** Test pages only: a short game, first to this many. */
   to?: number;
+  /** Test pages only: this phone's own player, in place of the one picked on the Park page. */
+  testCard?: unknown;
 }) {
   // (Until closets exist nobody says what he wears: each seat then stands and plays in that seat's own outfit of the
   // squad's three, so two friends never look like twins. Once a phone names an outfit it is carried and worn.)
@@ -64,9 +67,11 @@ export function ParkFriends({
   const [card, setCard] = useState<unknown>(undefined);
   useEffect(() => {
     let gone = false;
-    void ownCard().then((c) => !gone && setCard(c));
+    void (testCard !== undefined ? Promise.resolve(testCard) : ownCard()).then(
+      (c) => !gone && setCard(c),
+    );
     return () => void (gone = true);
-  }, []);
+  }, [testCard]);
   const room = useParkRoom({ makeWire, name, outfit: MINE(), card });
   const { host, at, setVersus } = room;
   const on = room.versus;
