@@ -66,7 +66,7 @@ Plain-words doc: docs/park-game.md (rules, teams, the measured table). This page
 - Several people in a squad: they take turns at the check (`park.tops`), and a computer teammate throws it to any person who
   called and is open (`park.calls`, read from the game's `call` events, so it needs nothing from the seats code). A person's
   call to another PERSON shows nowhere yet: Park online is asked to light it on the passer's phone.
-- The slide: by a team on fire, or by anybody whose move was timed with a freeze of 24 or more (`SLIDE.beat`). About once in
+- The slide: by a team on fire, or by anybody whose last move before the fall was timed with a freeze of 24 or more (`SLIDE.beat`); the `down` event says `slide: true`. 12 of 25 falls in 48 games, so once in four games: there is only half a fall a game. (My first count, "22 of 23", told slides by speed and an ordinary fall is fast too: wrong.) Was: about once in
   two games, which is nearly every fall, since there is only about half a fall a game.
 - On fire a dunk is a basket or a block, never a plain miss (`parkSlam` answers before it looks at who jumped).
 - My tools cannot hold a stick or swipe on a page, and cannot screenshot two courts at once. For "by hand" with two seats use
