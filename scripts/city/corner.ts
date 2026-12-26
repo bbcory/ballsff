@@ -15,7 +15,7 @@ import { Picture } from "@/components/rebuild/nba/gameday/picture";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { faces } from "./corner-paint";
 import { corner, shadowOf } from "./corner-scene";
-import { loadFull, person } from "./full";
+import { alive, loadFull, person, walker } from "./full";
 import { FULL, NEAR } from "./people";
 
 const q = new URLSearchParams(location.search);
@@ -25,7 +25,10 @@ const [W, Ht] = [num("w", 844), num("h", 390)];
 const said: string[] = [];
 const stats: Record<string, unknown> = { hour: night ? "night" : "day", w: W, h: Ht };
 (window as unknown as { STATS: unknown }).STATS = stats;
-(globalThis as { ARCADE_STILL?: boolean }).ARCADE_STILL = true;
+const LIVE = q.get("live") === "1";
+(globalThis as { ARCADE_STILL?: boolean }).ARCADE_STILL = !LIVE;
+/** What moves of the full people when the corner is live: each is told the moment and how long since the last picture. */
+const movers: ((t: number, dt: number) => void)[] = [];
 try {
   localStorage.setItem("bb-arcade", "1");
 } catch {
@@ -91,14 +94,40 @@ if (q.get("four") !== "0")
       const spot = where[p.id];
       if (!spot) continue;
       // (Dad and Mrs. Pell are caught in a step, and both look over at you.)
-      const one = person(STEP[p.id] ? { ...p, step: STEP[p.id]! } : p, night, false, far[p.id] ?? 1, LOOK[p.id] ?? 0);
+      // Live, Dad and Mrs. Pell walk a long loop (two straights and two wide turns, so Biscuit has room); the others breathe and glance.
+      const goes = LIVE && !!STEP[p.id];
+      const one = goes ? walker(p, night, far[p.id] ?? 1) : LIVE ? alive(p, night, far[p.id] ?? 1, LOOK[p.id] ?? 0) : person(STEP[p.id] ? { ...p, step: STEP[p.id]! } : p, night, false, far[p.id] ?? 1, LOOK[p.id] ?? 0);
       keep({ dispose: one.gone });
       const [x, y, z, turn] = spot;
       one.ath.root.position.set(x, one.seat ? 1.7 - one.seat : y, z);
       one.ath.root.rotation.y = turn;
       one.ath.root.updateMatrixWorld(true);
       scene.add(one.ath.root);
-      if (!one.seat && p.id !== "city-lou") scene.add(shadowOf(x, z, night, keep, y));
+      const dark = !one.seat && p.id !== "city-lou" ? shadowOf(x, z, night, keep, y) : null;
+      if (dark) scene.add(dark);
+      if (goes) {
+        const [pace, long, r, side] = [p.id === "city-dad" ? 4.2 : 3.6, 34, 8, p.id === "city-dad" ? 1 : -1];
+        const [fx, fz, nx, nz] = [Math.sin(turn), Math.cos(turn), Math.cos(turn) * side, -Math.sin(turn) * side];
+        const round = 2 * long + 2 * Math.PI * r;
+        movers.push((t, dt) => {
+          const s = (pace * t) % round;
+          let [f, n, h] = [0, 0, 0];
+          if (s < long) [f, n, h] = [s, 0, 0];
+          else if (s < long + Math.PI * r) {
+            const a = (s - long) / r;
+            [f, n, h] = [long + r * Math.sin(a), r * (1 - Math.cos(a)), a];
+          } else if (s < 2 * long + Math.PI * r) [f, n, h] = [2 * long + Math.PI * r - s, 2 * r, Math.PI];
+          else {
+            const a = (s - 2 * long - Math.PI * r) / r;
+            [f, n, h] = [-r * Math.sin(a), r * (1 + Math.cos(a)), Math.PI + a];
+          }
+          const [px, pz] = [x + fx * f + nx * n, z + fz * f + nz * n];
+          one.ath.root.position.set(px, y, pz);
+          one.ath.root.rotation.y = turn + h * side;
+          one.step(dt, pace);
+          dark?.position.set(px, y + 0.06, pz);
+        });
+      } else if (LIVE) movers.push((_t, dt) => one.step(dt, 0));
     }
     stats["four"] = "there";
   } catch (e) {
@@ -172,9 +201,16 @@ if (q.get("live") === "1") {
   const start = performance.now();
   const hour = () => num("t", 40) + (performance.now() - start) / 1000;
   let [gaps, work, last, on] = [[] as number[], [] as number[], 0, false];
+  let was = hour();
+  /** Everything that moves, moved on to this moment. */
+  const move = (t: number) => {
+    place.tick(t);
+    for (const m of movers) m(t, Math.min(0.1, Math.max(0, t - was)));
+    was = t;
+  };
   const step = (now: number) => {
     const a = performance.now();
-    place.tick(hour());
+    move(hour());
     draw();
     if (on) {
       if (last) gaps.push(now - last);
@@ -211,7 +247,7 @@ if (q.get("live") === "1") {
       const ms: number[] = [];
       for (let i = 0; i < pictures; i++) {
         const a = performance.now();
-        place.tick(hour() + i / 60);
+        move(hour() + i / 60);
         draw();
         gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
         ms.push(performance.now() - a);
