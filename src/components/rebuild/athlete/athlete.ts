@@ -672,6 +672,8 @@ const _x = new THREE.Vector3();
 const _y = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 
+/** Arcade football: the fastest his hips come round (radians a second). */
+const HIPS = 9;
 export class Athlete {
   readonly root = new THREE.Group();
   readonly bones: THREE.Bone[] = [];
@@ -705,6 +707,8 @@ export class Athlete {
   /** Fingers closed round something, each hand 0…1. */
   readonly grip = [0, 0];
   /** Each foot's place on the floor while it is planted (scene), and how far it is off the recording. */
+  /** Arcade football: a foot that can't stay where it is any longer is picked up and put down, however fast he goes. It is never dragged. */
+  private steps = false;
   private plant = [new THREE.Vector3(), new THREE.Vector3()];
   private held = [false, false];
   /** A small step to catch his feet up (0 = none, else how far through it), and where it began. */
@@ -949,6 +953,7 @@ export class Athlete {
     const v = Math.hypot(g.vf, g.vl);
     const ease = (r: number) => (g.snap ? 1 : 1 - Math.exp(-r * g.dt));
     this.going = v;
+    this.steps = !!g.arcade;
     if (this.gentle > 0) this.gentle -= g.dt;
     const walk = this.arc ? null : (this.walk ??= new Matcher(g.seed));
     const P = this.pose;
@@ -959,9 +964,13 @@ export class Athlete {
     // watching. (Low, on defense, he slides instead until it's a real run.)
     let ang = v > 0.05 ? Math.atan2(g.vl, g.vf) : 0;
     if (Math.abs(ang) > 1.95) ang = ang > 0 ? ang - Math.PI : ang + Math.PI;
-    const open = g.low ? smooth((v - 1.7) / 0.5) : smooth((v - 0.55) / 0.5);
-    const want = clamp(ang, -1.15, 1.15) * (g.arcade ? 1 : 0.88) * open;
-    this.twist += (want - this.twist) * ease(g.arcade ? 15 : 10);
+    // (Arcade: a low one opens up as soon as side steps can no longer keep up, and the further round the faster he goes.)
+    const open = g.arcade ? smooth((v - (g.low ? 0.5 : 0.55)) / (g.low ? 0.4 : 0.5)) : g.low ? smooth((v - 1.7) / 0.5) : smooth((v - 0.55) / 0.5);
+    const most = g.arcade ? 1.15 + 0.2 * smooth((v - 1) / 0.8) : 1.15;
+    const want = clamp(ang, -most, most) * (g.arcade ? 1 : 0.88) * open;
+    // (Arcade: never faster than hips turn: from a backpedal into a run they come all the way round, over a step or two.)
+    const round = (want - this.twist) * ease(g.arcade ? 15 : 10);
+    this.twist += g.arcade && !g.snap ? clamp(round, -HIPS * g.dt, HIPS * g.dt) : round;
     const [c, s] = [Math.cos(this.twist), Math.sin(this.twist)];
 
     // Standing still for a moment: he settles. Anything else and he goes, from exactly the pose he is in.
@@ -1221,18 +1230,21 @@ export class Athlete {
     // Feet: where one lands it stays until it leaves the ground.
     const keep = Math.exp(-15 * dt);
     const planted = d.legs < 0.5;
+    // (Only on his feet: going down, on the grass or in a tackle they are the move's.)
+    const steps = this.steps && !this.ground && !this.grounded && P[h + 1]! > 0.34;
     for (const s of [0, 1] as const) {
       const l = s ? BI.thighn : BI.thighp;
       const toe = sank ? _a.copy(_toe[s]) : bones[l + 3]!.getWorldPosition(_a);
       const off = this.off[s]!;
-      const down = planted && P[h + 3 + s]! > 0.5;
+      // (Between two ways of going neither may say so: on the grass is on the grass.)
+      const down = planted && (P[h + 3 + s]! > 0.5 || (steps && toe.y - floorY < 0.022 * H));
       let rise = 0;
       if (snap) off.set(0, (this.hop[s] = 0), 0);
       if (this.hop[s]! > 0 && planted) {
         // Catching up: the foot comes off the floor and lands a little past where it belongs.
-        const u = Math.min(1, this.hop[s]! + dt / (this.arc ? 0.2 : 0.25));
+        const u = Math.min(1, this.hop[s]! + dt / (steps ? mix(0.2, 0.11, smooth((this.going - 0.6) / 1.4)) : this.arc ? 0.2 : 0.25));
         off.copy(this.hopOff[s]!).multiplyScalar(1 - 1.4 * smooth(u));
-        rise = Math.sin(Math.PI * u) * (this.arc ? 0.055 : 0.03) * H;
+        rise = (steps ? Math.sin(Math.PI * u) ** 0.5 : Math.sin(Math.PI * u)) * (this.arc || steps ? 0.055 : 0.03) * H;
         this.hop[s] = u >= 1 ? 0 : u;
         this.plant[s]!.set(toe.x + off.x, 0, toe.z + off.z);
       } else if (down && !snap) {
@@ -1240,8 +1252,10 @@ export class Athlete {
         off.set(this.plant[s]!.x - toe.x, 0, this.plant[s]!.z - toe.z);
         // Too far to hold: he steps.
         const m = off.length();
-        const most = 0.11 * H;
-        if (m > (this.going < 0.1 ? 0.022 : 0.055) * H && (this.going < 1.1 || (this.arc && m > most * 0.8)) && !this.hop[1 - s]) {
+        // (With the other one in the air this one waits, further out.)
+        const near = 0.11 * H;
+        const most = steps ? (this.hop[1 - s] ? 0.24 : 0.15) * H : near;
+        if (m > (this.going < 0.1 ? 0.022 : 0.055) * H && (this.going < 1.1 || ((this.arc || steps) && m > near * 0.8)) && !this.hop[1 - s]) {
           this.hop[s] = 0.001;
           this.hopOff[s]!.copy(off);
         }
