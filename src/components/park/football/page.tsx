@@ -88,7 +88,7 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
         first={Object.keys(record).length ? null : FOOTBALL_FIRST}
         who={<YouCard slim sport="nfl" picks={picks} you={you} onPick={choose} onCloset={() => as((me) => setCloset(closetMan(me)))} />}
         // (Park game's: him against one corner at the Lot, four balls a go. The warm-up without a corner is inside it.)
-        feature={{ name: "One on one", line: "One corner, four balls. Catch it over him and take it in.", best, prize: goldPrize(), onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true })) }}
+        feature={{ name: "One on one", short: "One corner, four balls.", line: "One corner, four balls. Catch it over him and take it in.", best, prize: goldPrize(), onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true })) }}
         doors={[
           // (Park online's: two phones, one person a side. Behind its own switch, off until the lead turns it: lib/park/net/foot-on.ts.)
           ...(footFriendsOn() ? [{ name: "With a friend", line: "Against each other, two phones", onOpen: () => as((me) => setFriend(me)) }] : []),

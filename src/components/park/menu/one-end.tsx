@@ -29,7 +29,7 @@ export function endWord(score: number, was: number): string {
 /** Under a ball that was worth nothing: what became of it. */
 const LOST: Record<BallFacts["kind"], string> = { caught: "", saved: "", dropped: "Dropped", picked: "Picked", knocked: "Swatted", missed: "Missed" };
 
-const CSS = `
+export const CSS = `
 @keyframes one-ball { 0% { opacity: 0; transform: translateY(-14px) scale(.5); } 60% { opacity: 1; transform: scale(1.18); } 100% { opacity: 1; transform: none; } }
 @keyframes one-hit { 0% { transform: scale(1.32); } 100% { transform: none; } }
 @keyframes one-slam { 0% { transform: scale(1.9) rotate(-4deg); } 55% { transform: scale(.94) rotate(-1deg); } 100% { transform: none; } }
