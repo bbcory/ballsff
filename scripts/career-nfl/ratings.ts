@@ -35,6 +35,7 @@ const DEPTH: Record<string, [number, number]> = { ths: [-9, 9], thm: [9, 18], th
 function thumb(d: CareerDown, k: string, rng: Rng) {
   const { sim, me } = d as any;
   if (PLAIN || sim.result || sim.phase === "pre") return autoStep(d, SKILL, rng);
+  if (sim.oo && !d.mine) return autoStep(d, SKILL, rng);
   const look = sim.tick % 6 === 0;
   const move = CARRY[k];
   // The answer to the man in front of him is the one he is built for, most of the time and more or less on time.

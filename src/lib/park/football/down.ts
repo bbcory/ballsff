@@ -49,6 +49,8 @@ export interface ParkDownOptions {
   los: number;
   rng: Rng;
   heat: ArcadeStart;
+  /** He is the receiver with a man on him (rebuild/play/duel.ts), by player id, and which way his last breaks went. A pass he runs a route on, nothing else. */
+  duel?: { me: string; seen: readonly (-1 | 1)[] } | undefined;
   /** A try for one: until the count is over the free man stands at the ball and guards nothing. */
   easy?: boolean;
   /** How hard the defense sits on the short throw (rules.ts `sitsOn`). A person can see it: they stand closer. */
@@ -105,6 +107,7 @@ export class ParkDown {
     sim.zoneOf = (e) => (wide && e.role !== "S1" && e.role !== this.rusher.role ? undefined : spot(e.role));
     // Who is coming, for the men who block and for the one who throws: he, and only from the count on.
     sim.rushes = (e) => e.role === this.rusher.role && this.left <= 0;
+    if (o.duel) sim.meet(o.duel);
     // One man, all game: nobody is switched to somebody else.
     sim.switchDef = () => false;
   }

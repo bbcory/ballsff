@@ -17,9 +17,11 @@ export const inDuel = (s: PlaySim | null | undefined): boolean => !!s?.oo && !s.
 
 /** Close behind him, his man big in front of him; a little farther back and up when the ball is coming, so he sees where. */
 export function duelShot(s: PlaySim, wide: boolean): CamWant {
-  const me = s.byId.get(s.oo!.me)!, air = s.phase === "air";
-  const [back, height] = air ? [wide ? 7.6 : 9, wide ? 3.6 : 4.6] : [wide ? 5.6 : 7, wide ? 2.7 : 3.5];
-  return { fx: me.x, fy: me.y, back, height, ahead: air ? 7 : 6.5, flip: false, lift: 0, speed: s.phase === "pre" ? 5 : 9, pan: 1 };
+  const me = s.byId.get(s.oo!.me)!, foe = s.byId.get(s.oo!.foe), air = s.phase === "air";
+  // (A man he has left behind him stays in the picture: his hips are what comes next.)
+  const left = foe && s.phase === "live" ? Math.max(0, Math.min(4.2, me.y - foe.y + 1.6)) : 0;
+  const [near, height] = air ? [wide ? 7.6 : 9, wide ? 3.6 : 4.6] : [wide ? 5.6 : 7, wide ? 2.7 : 3.5];
+  return { fx: me.x, fy: me.y, back: near + left, height: height + left * 0.28, ahead: air ? 7 : 6.5, flip: false, lift: 0, speed: s.phase === "pre" ? 5 : 9, pan: 1 };
 }
 
 const WORD: Record<string, [string, string]> = { by: ["BY HIM", GREEN], jammed: ["HELD UP", RED], even: ["EVEN", WHITE], open: ["OPEN", GREEN], step: ["HALF A STEP", WHITE], covered: ["HE'S ON YOU", RED], trip: ["TOO SOON", RED] };

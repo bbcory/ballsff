@@ -106,6 +106,8 @@ export const HEAT_OTHER = 0.8;
 const HEAT_LOSS = 0.1;
 /** With the tap: this much of the last quarter left (seconds), and one he never used comes on by itself. */
 const HEAT_LATE = 240;
+/** Receiver against corner: of a hundred snaps, how many look for him, usually and when it matters. */
+const HIS = [10, 30] as const;
 /** A defender has fewer plays that are his to make, so each good one charges it more: about three times a game, like everyone else's. */
 const HEAT_DEF = 2.6;
 const SCRIM = new Set(["run", "pass", "inc", "sack", "int", "fum"]);
@@ -283,10 +285,16 @@ export class CareerSession {
         return null;
       }
     } else if (!this.inDrive) return null;
-    // (About half his offense's snaps are runs, or go to the other side: he is out there, and they are over in no time.)
-    if (this.duels && this.ask.mode === "full" && (mixSeed(this.ask.seed, `his:${q.off}:${q.q}:${q.clock}:${q.down}:${q.yl}`) % 100) < (q.down === 3 && q.togo > 3 ? 15 : 55)) {
-      this.simSnaps++;
-      return null;
+    // (Most of his offense's snaps are runs, or go to somebody else: over in no time, and nothing of his happens on them. The ones he plays are the ones
+    // that look for him: about a dozen a game, more of them when it matters.)
+    if (this.duels && this.ask.mode === "full") {
+      const matters = (q.down >= 3 && q.togo > 2) || (q.q >= 4 && q.clock < 180);
+      const counted = mixSeed(this.ask.seed, `his:${q.off}:${q.q}:${q.clock}:${q.down}:${q.yl}`) % 100 >= (matters ? HIS[1] : HIS[0]);
+      this.game.L[this.side] = counted ? this.mine.out : this.mine.inn;
+      if (counted) {
+        this.simSnaps++;
+        return null;
+      }
     }
     if (this.ask.mode !== "full" && !this.moment(q)) {
       this.simSnaps++;

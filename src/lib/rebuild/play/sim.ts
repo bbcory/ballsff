@@ -3499,6 +3499,11 @@ export class PlaySim {
   private ooQuick = 0;
   private ooTo: Way | 0 = 0;
   private ooToAt = 0;
+  /** The same for a line-up made by hand (Park football), once everybody stands where he should. */
+  meet(o: NonNullable<PlayOptions["oneOnOne"]>) {
+    this.o = { ...this.o, oneOnOne: o };
+    this.faceUp();
+  }
   private faceUp() {
     this.oo = null;
     const o = this.o.oneOnOne;
