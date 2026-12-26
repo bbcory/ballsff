@@ -17,6 +17,7 @@ import type { NAttrs, NPos, NTend } from "../types";
 import { cpuOffense, crash, defend, offenseSpots, startSpots } from "./ai";
 import { Arc, ARC, arcBlock, arcContest, arcFeet, arcFloor, arcLateStick, arcLob,  arcReach, arcRead, arcSpot, arcStep, arcWait, cpuArcade, heatUp, isGone, onFire, READ, reading, rushed, softness, takeBall, type ArcadeRules } from "./arcade";
 import { breakHim, charged, crowd, layThere, leaning, playing2, PLAYS2, poster, seenIt, type Fell } from "./plays";
+import { overHim, stopped, thumbSays, yields } from "./rim";
 import { FULL, runs, smothers, taking } from "./takeover";
 import { boards, bursts, FEEL, firstStep, handles, hisDefense, hisShot, isHim, leaves, onTheMoney, seesIt, springs, starts, tired, tiring, zips } from "./ratings";
 import { roomy } from "./glass";
@@ -1032,6 +1033,7 @@ export class HoopSim {
     // (`plays`: through men who are home it is a risk. An open lane, or a man left behind, costs nothing.)
     const home = this.arc && playing2(this) && !lob && r.spot === 0 && taking(this, e) !== "fin" ? crowd(this, e) * (r.kind === "dunk" ? PLAYS2.through : PLAYS2.through * 0.6) : 0;
     r.base = clamp(r.base - home + (r.kind === "dunk" && !lob && dt < 0 ? dt * 2.2 : dt) - keyed - hisDefense(this, e, r) - smothers(this, e), 0.01, 0.985);
+    if (!lob) r.base = overHim(this, e, r, open, speed, dt - keyed - hisDefense(this, e, r) - smothers(this, e));
     return r;
   }
 
@@ -1665,6 +1667,9 @@ export class HoopSim {
     const read = closed < 0 ? { ...s.read, base: clamp(s.read.base + closed, 0.01, 0.985) } : s.read;
     const press = clamp(-open, 0, 1);
     const tm = s.auto ? { grade: "ok" as Grade, delta: 0, err: 0 } : judge(seen - s.ideal, shotRating(e.pl.a, read.spot, read.kind, e.pl.cx?.f), read, press, this.easeFor(e.side));
+    // (Close in over a man: the thumb decides more of it than the rating does. rim.ts)
+    const said = isFt || this.oop ? null : thumbSays(this, read, tm.grade, tm.err, s.auto, open, s.sp ?? 0);
+    if (said !== null) tm.delta = said;
     // A pass that finds a shooter is worth a touch more, as it is in the simulated game.
     // A person who moved the ball to get it gets more of it: up to seven points of chance for an open man at the end
     // of three quick passes. That is what makes finding him worth it next to going one on one.
@@ -2675,9 +2680,19 @@ export class HoopSim {
           // A man on the floor takes up room: the others go round him, all but the one with the ball, whose lane is open.
           const up = a.down ? b : a;
           const him = a.down ? a : b;
-          if (up.down || up.shot || this.ball.holder === up.i || (this.ball.state === "pass" && this.ball.to === up.i)) continue;
+          if (up.down) continue;
           const [gx, gy] = [up.x - him.x, up.y - him.y];
           const r = Math.hypot(gx, gy);
+          if (up.shot || this.ball.holder === up.i || (this.ball.state === "pass" && this.ball.to === up.i)) {
+            // (He guards nobody from there: it is he who slides out from under, never the man with the ball.)
+            if (r < PLAYS2.under) {
+              const [ox, oy] = r > 0.05 ? [-gx / r, -gy / r] : [Math.sign(CT.rimX - him.x) || 1, 0];
+              const off = Math.min(PLAYS2.under - r, 0.22);
+              him.x += ox * off;
+              him.y += oy * off;
+            }
+            continue;
+          }
           if (r >= PLAYS2.room || r < 0.001) continue;
           const out = Math.min(PLAYS2.room - r, 0.3);
           up.x += (gx / r) * out;
@@ -2717,7 +2732,9 @@ export class HoopSim {
             }
           }
         }
-        const wa = air && a.act === "shoot" ? 0 : air && b.act === "shoot" ? 1 : clamp(0.5 + (sa - sb) * 0.07 + (mates ? 0 : str), 0.12, 0.88);
+        const wa = air && a.act === "shoot" ? 0 : air && b.act === "shoot" ? 1 : clamp(0.5 + (sa - sb) * 0.07 + (mates ? 0 : str + yields(this, a, b)), 0.12, 0.88);
+        const stopA = mates || this.ball.holder !== a.i ? 1 : stopped(this, a, b);
+        const stopB = mates || this.ball.holder !== b.i ? 1 : stopped(this, b, a);
         // (`flow`: somebody getting up under another is eased apart, not thrown.)
         const push = flowing(this) ? Math.min(room - d, 0.3) : room - d;
         const ux = dx / d;
@@ -2729,13 +2746,13 @@ export class HoopSim {
         // Take the speed out of whoever ran into the other.
         const va = a.vx * ux + a.vy * uy;
         if (va > 0 && a.act !== "shoot") {
-          a.vx -= ux * va * lose;
-          a.vy -= uy * va * lose;
+          a.vx -= ux * va * lose * stopA;
+          a.vy -= uy * va * lose * stopA;
         }
         const vb = b.vx * ux + b.vy * uy;
         if (vb < 0 && b.act !== "shoot") {
-          b.vx -= ux * vb * lose;
-          b.vy -= uy * vb * lose;
+          b.vx -= ux * vb * lose * stopB;
+          b.vy -= uy * vb * lose * stopB;
         }
       }
     }

@@ -11,6 +11,7 @@
  * they touch the game is one line each in sim.ts, behind `this.arcade`.
  */
 import { picker, swatter } from "./ratings";
+import { holdsOn } from "./rim";
 import { feeds, FULL, taking } from "./takeover";
 import { clamp, CT, isThree, rimDist } from "./court";
 import { fineOf } from "./career";
@@ -538,7 +539,7 @@ export function arcReach(sim: HoopSim, d: Ent) {
   const p = (1 - a.wary[h.team] * 0.6) * (c.steal === 2 ? clean(sim) * clamp((locked ? 0.17 : 0.27) + (reading(sim) && c.ask === "hands" && !locked ? READ.hands * stakes(sim) : 0) + edge * 0.7, 0.06, 0.55) : c.steal === 1 ? clamp(0.1 + edge * 0.4, 0.03, 0.25) : clamp(0.02 + edge * 0.1, 0.005, 0.05)) * (1 - sim.bx(h.pl, "tight")) * calm;
   // (A move that caught him: his hand is late too.)
   const safe = a.safe.e === h.i && sim.n < a.safe.until ? PLAYS2.reachAfter : 1;
-  const hands = picker(sim, d);
+  const hands = picker(sim, d) * holdsOn(sim, h, d);
   const ok = roll < p * safe * hands;
   // (`read`: the right answer always gets at least a finger on it, or there would be nothing in giving it.)
   const tip = !ok && c.steal === 2 && roll < p + (1 - p) * (reading(sim) && c.ask === "hands" && sim.human[0] && !sim.career ? READ.finger * (a.tell?.caught ? READ.late : 1) : finger(sim)) * calm * safe;
