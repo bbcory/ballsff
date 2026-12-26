@@ -240,15 +240,18 @@ export function guysToCollege(w: NflWorld, col: ColState, notes: string[]) {
       notes.push(`${g.name} signed with ${school(ab).name}.`);
     }
   }
-  // The man he'll fight for the job: followed from here like the rest.
+  followRival(w, col);
+}
+
+/** The man he fights for the job at this school: followed like the rest. (Also picks him up in a career begun before guys existed, and at a new school.) */
+function followRival(w: NflWorld, col: ColState) {
   const rival = col.roster.find((x) => x.id === col.rival);
-  if (rival && !(w.guys ?? []).some((g) => g.kind === "rival" && g.src === rival.id)) {
-    const g = addGuy(w, { id: rival.id, name: rival.n, pos: rival.p }, "rival", false, { stage: "college", team: school(col.ab).name, ab: col.ab, with: true });
-    g.id = `guy-rival-${col.ab}`;
-    g.ovr = rival.ovr;
-    g.bond = 20;
-    say(g, year, `Same class, same position, same school: ${school(col.ab).name}`);
-  }
+  if (!rival || (w.guys ?? []).some((g) => g.kind === "rival" && g.src === rival.id)) return;
+  const g = addGuy(w, { id: rival.id, name: rival.n, pos: rival.p }, "rival", false, { stage: "college", team: school(col.ab).name, ab: col.ab, with: true });
+  g.id = `guy-rival-${col.ab}`;
+  g.ovr = rival.ovr;
+  g.bond = 20;
+  say(g, col.run.year, `Same position, same school: ${school(col.ab).name}`);
 }
 
 /** His guys who are at his school are on its roster (the same man every year, a year better). Call after `collegeYear`. */
@@ -266,6 +269,7 @@ export function seatGuys(w: NflWorld, p: CareerPlayer, col: ColState) {
     any = true;
   }
   for (const g of live(w)) if (g.kind === "rival") g.at.with = g.at.ab === col.ab;
+  followRival(w, col);
   if (any) col.depth = depthOrder(w, p, col);
 }
 
