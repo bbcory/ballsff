@@ -26,6 +26,7 @@ import { type Big, big3, HEAP } from "./big-moments";
 import { blockers, kickOf, kickWait, runKind, runOf, stance3, type RunKind } from "./football-moves3";
 import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM, passOf, pastHim, pocketOf, pumpOf, slideOf, snapOf, stepOf, whiffOf, type Pocket } from "./quarterback";
 import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
+import { fenceShot } from "./fence-cam";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
 import { CLOSE, duelMoves, loads, missOf, OPENED, stanceOf } from "./duel-moves";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
@@ -820,6 +821,11 @@ export class Rig {
     const face = _b3.set(0, 0, 1).applyQuaternion(_bq).y < 0.15;
     const k = face ? 1 : -1;
     return { face, x: _b1.x + HALF, y: -_b1.z, heading: Math.hypot(_b2.x, _b2.z) > 0.2 ? Math.atan2(_b2.x * k, -_b2.z * k) : this.face };
+  }
+  /** Where his hips are (the game's yards, and yards up), for the camera at the fence (fence-cam.ts). */
+  hipsAt(): { x: number; y: number; up: number } | null {
+    const p = this.ath?.bones[0]?.getWorldPosition(_b1);
+    return p ? { x: p.x + HALF, y: -p.z, up: p.y } : null;
   }
   /** On his feet, whatever he is doing. */
   get upright() {
@@ -2474,6 +2480,8 @@ export class Stage {
   get up(): boolean {
     return !this.ahead || !arcadeFootball() || this.ready;
   }
+  /** The last picture asked for was not drawn: its paint is still being built (see aheadOf). */
+  blank = false;
   private readonly late: THREE.Object3D[] = [];
   private readonly fresh: [THREE.Material, string][] = [];
   private toMake: Ent[] = [];
@@ -4393,6 +4401,8 @@ export class Stage {
 
   /** Move the camera toward where PlayField wants it. */
   aim(want: CamWant, dt: number, snap = false) {
+    // (The Lot: off to the fence, up it and a flip off it. The camera goes with him: fence-cam.ts.)
+    if (parkField()) for (const r of this.rigs.values()) if (r.wild || r.doing === "clFence") want = fenceShot(want, r.hipsAt(), FIELD_W);
     const c = this.cam;
     const k = snap || !c.set ? 1 : dt * want.speed;
     c.set = true;
@@ -5092,6 +5102,7 @@ export class Stage {
     // The arcade players' paint takes a phone seconds to build, and built by the picture that first shows it the whole
     // page stood still. So it is built off the frame, and what isn't built yet is not drawn: see aheadOf().
     const late = this.ahead && arcadeFootball() ? this.aheadOf(sim) : this.late;
+    this.blank = !late;
     if (!late) return;
     for (const o of late) o.visible = false;
     if (this.tier.shadow && this.drawn++ % this.tier.every === 0) this.renderer.shadowMap.needsUpdate = true;

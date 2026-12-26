@@ -67,7 +67,7 @@ function testCard(name: string): unknown {
 function Phones({ n }: { n: number }) {
   const side = q.get("sideways") === "1";
   const [w, h] = side ? [844, 390] : [390, 844];
-  const rest = `ms=${q.get("ms") ?? 0}&lost=${q.get("lost") ?? 0}${q.get("versus") === "1" ? "&versus=1" : ""}${q.get("to") ? `&to=${q.get("to")}` : ""}${q.get("foot") ? "&foot=1" : ""}${q.get("men") ? "&men=1" : ""}${q.get("gym") ? "&gym=1" : ""}${q.get("easy") ? "&easy=1" : ""}${q.get("bent") ? `&bent=${q.get("bent")}` : ""}`;
+  const rest = `ms=${q.get("ms") ?? 0}&lost=${q.get("lost") ?? 0}${q.get("versus") === "1" ? "&versus=1" : ""}${q.get("to") ? `&to=${q.get("to")}` : ""}${q.get("foot") ? "&foot=1" : ""}${q.get("nocard") ? "&nocard=1" : ""}${q.get("men") ? "&men=1" : ""}${q.get("gym") ? "&gym=1" : ""}${q.get("easy") ? "&easy=1" : ""}${q.get("bent") ? `&bent=${q.get("bent")}` : ""}`;
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 12, padding: 12, background: "#111" }}>
       {NAMES.slice(0, n).map((name) => (
@@ -101,9 +101,21 @@ function Page() {
     return (
       <FootFriends
         onClose={() => location.reload()}
-        makeWire={() =>
-          localWire({ ms: Number(q.get("ms") ?? 0), lost: Number(q.get("lost") ?? 0) })
-        }
+        makeWire={() => {
+          const wire = localWire({
+            ms: Number(q.get("ms") ?? 0),
+            lost: Number(q.get("lost") ?? 0),
+          });
+          // ?nocard=1: Sam's phone never hears anybody's player, so it can't build the same game.
+          if (q.get("nocard") !== "1" || q.get("name") !== "Sam") return wire;
+          return {
+            ...wire,
+            join: (channel: string, hear: (m: unknown) => void) =>
+              wire.join(channel, (m: unknown) => {
+                if (!(m && typeof m === "object" && (m as { y?: unknown }).y === "M")) hear(m);
+              }),
+          };
+        }}
         name={q.get("name") ?? "Player"}
         {...(q.get("to") ? { to: Number(q.get("to")) } : {})}
         {...(q.get("men") === "1" ? { me: footMan(q.get("name") ?? "") } : {})}

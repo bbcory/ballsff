@@ -23,8 +23,10 @@ setInterval(() => { try { process.kill(boss, 0); } catch { void stop("whoever st
 for (let i = 0; i < 80; i++) if (await fetch(`http://127.0.0.1:${dbg}/json/version`).then((r) => r.ok, () => false)) break; else await Bun.sleep(200);
 const page = (await (await fetch(`http://127.0.0.1:${dbg}/json/new?about:blank`, { method: "PUT" })).json()) as { webSocketDebuggerUrl: string }, ws = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise((ok) => (ws.onopen = ok));
+// (A page that breaks before it is done won't get done: on to the next one, others are waiting.)
+let broken = false;
 let id = 0; const waits = new Map<number, (v: any) => void>();
-ws.onmessage = (e) => { const m = JSON.parse(String(e.data)); if (m.id) waits.get(m.id)?.(m.result ?? m.error); else if (m.method === "Runtime.exceptionThrown") console.log("page error:", String(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text).slice(0, 500)); else if (m.method === "Runtime.consoleAPICalled" && m.params.type !== "debug") console.log(m.params.type, m.params.args.map((a: any) => a.value ?? a.description).join(" ").slice(0, 900)); };
+ws.onmessage = (e) => { const m = JSON.parse(String(e.data)); if (m.id) waits.get(m.id)?.(m.result ?? m.error); else if (m.method === "Runtime.exceptionThrown") broken = true, console.log("page error:", String(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text).slice(0, 500)); else if (m.method === "Runtime.consoleAPICalled" && m.params.type !== "debug") console.log(m.params.type, m.params.args.map((a: any) => a.value ?? a.description).join(" ").slice(0, 900)); };
 const call = (method: string, params: object = {}) => new Promise<any>((ok) => (waits.set(++id, ok), ws.send(JSON.stringify({ id, method, params }))));
 await call("Runtime.enable");
 for (const a of process.argv.slice(2)) {
@@ -32,7 +34,7 @@ for (const a of process.argv.slice(2)) {
   await call("Emulation.setDeviceMetricsOverride", { width: w, height: h || 1000, deviceScaleFactor: Number(sc ?? 1), mobile: false });
   await call("Page.navigate", { url: `http://127.0.0.1:${port}/${url}${url.includes("?") ? "&" : "?"}arcade=1` });
   await Bun.sleep(700); let ok = false;
-  for (let i = 0; i < 400 && !ok; i++) { const t = (await call("Runtime.evaluate", { expression: "document.title" }))?.result?.value ?? ""; ok = /^(done|up$)/.test(t); if (t === "up") await Bun.sleep(5000); if (!ok) await Bun.sleep(250); }
+  broken = false; for (let i = 0; i < 400 && !ok && !broken; i++) { const t = (await call("Runtime.evaluate", { expression: "document.title" }))?.result?.value ?? ""; ok = /^(done|up$)/.test(t); if (t === "up") await Bun.sleep(5000); if (!ok) await Bun.sleep(250); }
   // (0 high = as high as the page is.)
   if (name && !h) await call("Emulation.setDeviceMetricsOverride", { width: w, height: (await call("Runtime.evaluate", { expression: "document.querySelector('#root > div').offsetHeight" })).result.value, deviceScaleFactor: Number(sc ?? 1), mobile: false });
   if (name) { await Bun.sleep(400); writeFileSync(`${out}/${name}.png`, Buffer.from((await call("Page.captureScreenshot", { format: "png" })).data, "base64")); }

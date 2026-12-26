@@ -371,17 +371,17 @@ describe("Jump In: one down of passing", () => {
     qb.moveQb(0.7, 0.7);
     for (let i = 0; i < 60 * 6 && qb.phase === "live"; i++) qb.step();
     for (let i = 0; i < 20; i++) qb.step();
-    expect(qb.dive()).toBe(true);
+    expect(qb.plunge()).toBe(true);
     expect(qb.result?.note).toBe("Slides");
     expect(qb.result?.yards).toBe(Math.round(qb.qb.y));
     const rb = new PlaySim({ off: L(6), def: L(20), play: RUN_PLAYS[0]!, look: "deep", los: 30, rng: makeRng(11) });
     rb.snap();
-    expect(rb.dive()).toBe(false); // no ball yet
+    expect(rb.plunge()).toBe(false); // no ball yet
     for (let i = 0; i < 90 && rb.ball.held === rb.qb.id; i++) rb.step();
     for (let i = 0; i < 12 && !rb.result; i++) rb.step();
     if (!rb.result) {
       const y0 = rb.carrier()!.y;
-      expect(rb.dive()).toBe(true);
+      expect(rb.plunge()).toBe(true);
       for (let i = 0; i < 40 && !rb.result; i++) rb.step();
       expect((rb as PlaySim).result?.kind).toBe("run");
       expect(rb.carrier() === undefined || (rb as PlaySim).result!.yards >= Math.floor(y0)).toBe(true);

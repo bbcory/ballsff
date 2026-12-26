@@ -260,7 +260,7 @@ const built = async (tag: string, note = "graphics calls") => {
   if (gl) console.log(`      ${note}: ${gl}`);
 };
 /** Waits until the page says so, with a picture every second of what is on the screen and what words are on it. */
-const wait = async (tag: string, done: string, max = 150) => {
+const wait = async (tag: string, done: string, max = Number(process.env["MAX"] ?? 150)) => {
   const t0 = Date.now();
   const seen: string[] = [];
   let n = 0;
@@ -328,13 +328,47 @@ for (const store of (process.env["STORES"] ?? "empty,full").split(",")) {
     // TAP="Kick off": a screen with a button before its game; the wait is counted from the tap.
     const press = process.env["TAP"];
     if (press) {
-      const find = `[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === ${JSON.stringify(press)})`;
+      const find = `[...document.querySelectorAll("button")].find((b) => b.textContent.trim().startsWith(${JSON.stringify(press)}))`;
       await wait(`${store}-page-before`, `!!${find}`);
-      await Bun.sleep(4000);
+      await Bun.sleep(Number(process.env["SIT"] ?? 4) * 1000);
       fresh();
       await ask(`${find}?.click()`);
     }
-    await wait(`${store}-page`, `!!window.__drawn && window.__drawn()`);
+    // STEPS=catch: catch practice, step by step from the tap: its screen is up, the field's canvas is there, the cover
+    // is off the field (three pictures drawn), the first ball is in the air (the top bar goes for it), the field is
+    // really in the picture, a ball is in the air with the field there. SIT=<seconds> on the menu before the tap (4).
+    const steps: [string, string][] =
+      process.env["STEPS"] === "catch"
+        ? [
+            ["screen up", `document.body.innerText.includes("Getting the field ready") || !!document.querySelector("canvas")`],
+            ["canvas there", `!!document.querySelector("canvas")`],
+            ["cover off", `!!document.querySelector("canvas") && !document.body.innerText.includes("Getting the field ready")`],
+            ["first ball thrown", `!!document.querySelector('div.opacity-0[aria-hidden="true"]')`],
+            ["field seen", `!!window.__drawn && window.__drawn()`],
+            ["first ball he can see", `!!document.querySelector('div.opacity-0[aria-hidden="true"]') && !!window.__drawn && window.__drawn()`],
+          ]
+        : [];
+    if (steps.length) {
+      const t0 = Date.now();
+      const at: string[] = [];
+      void (async () => {
+        // (Each by itself: the field may be seen before the first ball or after it.)
+        const left = new Map(steps);
+        while (left.size && Date.now() - t0 < 150000) {
+          for (const [name, when] of left)
+            if (await ask(when)) (left.delete(name), at.push(`${name} ${((Date.now() - t0) / 1000).toFixed(2)} s`));
+          await Bun.sleep(25);
+        }
+        await ask(`window.__stepsDone = true`);
+      })();
+      await wait(`${store}-page`, `!!window.__stepsDone`);
+      await Bun.sleep(300);
+      console.log(`      steps from the tap: ${at.join(", ")}`);
+      if (process.env["FILES"]) {
+        const got = [...asked.values()].filter((a) => !a.kept && a.status !== 304);
+        for (const a of got.sort((x, y) => y.bytes - x.bytes).slice(0, 40)) console.log(`      ${MB(a.bytes).padStart(6)} MB  ${a.url.slice(0, 110)}`);
+      }
+    } else await wait(`${store}-page`, `!!window.__drawn && window.__drawn()`);
     await Bun.sleep(Number(process.env["PLAY"] ?? 2.5) * 1000);
     await built(`${store}-page-play`, "BUILT AFTER THE FIRST PICTURE");
     continue;

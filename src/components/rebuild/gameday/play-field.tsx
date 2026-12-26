@@ -543,9 +543,9 @@ export function PlayField({
     if (w === "left" || w === "right") s.juke(w === "left" ? -1 : 1);
     else if (w === "spin") s.spin();
     else if (w === "tap") s.truck();
-    else if (w === "up") n.down === "dive" ? s.dive() : s.hurdle();
+    else if (w === "up") n.down === "dive" ? s.plunge() : s.hurdle();
     // (A quarterback who has taken off gives himself up instead.)
-    else n.down === "slide" ? s.dive() : s.juke(0);
+    else n.down === "slide" ? s.plunge() : s.juke(0);
   };
   const [isBullet, setIsBullet] = useState(false);
   /** Offense, ball in the air: the CATCH button is up. */
@@ -1022,10 +1022,10 @@ export function PlayField({
         // lift decides it: a tap swats, a swipe up goes for the interception.
         if (s.phase !== "ret" && defAct(s) !== "swat") {
           if (s.arc && s.lockedBy) void 0;
-          else if (s.arc && s.phase === "live" && s.canJump) s.jump();
+          else if (s.arc && s.phase === "live" && s.canJump) s.jumpRoute();
           else if (s.arc && s.phase === "live") void 0;
           else if (cb.current.career && padRef.current === "rush") void 0;
-          else if (cb.current.career && padRef.current === "cover") s.jump();
+          else if (cb.current.career && padRef.current === "cover") s.jumpRoute();
           else if (defAct(s) === "shed") s.shed();
           else s.lunge();
           a.fired = true;
@@ -1231,7 +1231,7 @@ export function PlayField({
       if (now - t.at < 260 && !(s.arc && swipesRef.current)) {
         if (Math.abs(px - t.x) > 30 && Math.abs(px - t.x) > Math.abs(py - t.y)) s.juke(px - t.x);
         else if (t.y - py > 38) s.truck();
-        else if (py - t.y > 38) s.dive();
+        else if (py - t.y > 38) s.plunge();
       }
     }
   };
@@ -1476,7 +1476,7 @@ export function PlayField({
               <button type="button" onPointerDown={() => simRef.current?.spin()} className={`${round} col-start-2 row-start-2 h-[54px] w-[54px] border-2 border-primary/80 bg-background/70 text-[11px] text-primary`}>
                 SPIN
               </button>
-              <button type="button" onClick={() => simRef.current?.dive()} className={`${round} ${glass} col-start-2 row-start-3 h-[50px] w-[50px] text-[10px]`}>
+              <button type="button" onClick={() => simRef.current?.plunge()} className={`${round} ${glass} col-start-2 row-start-3 h-[50px] w-[50px] text-[10px]`}>
                 {simRef.current?.scramble ? "SLIDE" : "DIVE"}
               </button>
             </div>

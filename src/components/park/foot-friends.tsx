@@ -12,6 +12,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import type { LotDrive } from "@/components/park/football/game";
 import { useParkClothes } from "@/components/park/clothes/in-game";
+import { useSideways } from "@/components/rebuild/gameday/sideways";
 import { useParkRoom, type ParkRoomView } from "@/components/park/use-room";
 import { LotDoor } from "@/lib/park/football/lot/door";
 import { crew } from "@/lib/park/football/people";
@@ -19,6 +20,7 @@ import { FOOT_RULES, type FootRules } from "@/lib/park/football/rules";
 import { FOOTBALL_TEAMS, footballTeam } from "@/lib/park/football/teams";
 import type { LotYou } from "@/lib/park/football/you";
 import {
+  FOOT,
   type FootCopy,
   type FootGame,
   footCall,
@@ -302,11 +304,16 @@ function FootGameOn({
 }) {
   const phone = useMemo(() => {
     const rules: FootRules = { ...FOOT_RULES, ...(to ? { to } : {}) };
-    // Each as himself where his phone said a player that passes the check, the stand-in otherwise: the same two men
-    // on both phones (both check the same words).
-    const first = () => (marks[0] ? footIn(cards[0], "you", names[0]) : null) ?? undefined;
-    const other = () =>
-      (marks[1] ? footIn(cards[1], "guest", names[1]) : null) ?? {
+    // Who plays is said by the phone that runs the game and travels with it (foot-kit.ts, FootSent.m): the other
+    // phone builds its game from those words, so the two can't be playing with different men. Each is himself where
+    // his player passes the check, the stand-in otherwise (both phones check the same words).
+    const held = [0, 1].map((s) =>
+      marks[s] !== 0 && cardMark(cards[s]) === marks[s] ? cards[s] : null,
+    );
+    const pair = (men: unknown) => (Array.isArray(men) ? men : []) as unknown[];
+    const first = (men: unknown) => footIn(pair(men)[0], "you", names[0]) ?? undefined;
+    const other = (men: unknown) =>
+      footIn(pair(men)[1], "guest", names[1]) ?? {
         ...crew("Guest", 5)[4]!,
         id: "guest",
         n: names[1],
@@ -316,10 +323,21 @@ function FootGameOn({
       room: `${code}-${seed}`,
       seat,
       line: [0, 3],
-      kit: footKit<LotDoor>((save) =>
-        save
-          ? LotDoor.load(save as never, first(), other())
-          : new LotDoor(id, seed, first(), seed % 2 ? 1 : 0, rules, undefined, false, other()),
+      kit: footKit<LotDoor>(
+        (save, men) =>
+          save
+            ? LotDoor.load(save as never, first(men), other(men))
+            : new LotDoor(
+                id,
+                seed,
+                first(men),
+                seed % 2 ? 1 : 0,
+                rules,
+                undefined,
+                false,
+                other(men),
+              ),
+        held,
       ),
       wire,
       begin: !rejoin,
@@ -330,9 +348,6 @@ function FootGameOn({
   }, [code, seed]);
   const k = seat === 0 ? 0 : 1;
   const [me, friend] = names;
-  // This phone doesn't hold the player the game was started with: it could only play a different game. (Rare: the
-  // room tells everybody's player on coming in and again to whoever lacks it.)
-  const lacks = [0, 1].some((s) => marks[s] !== 0 && cardMark(cards[s]) !== marks[s]);
   const words = useMemo(
     () => new ParkWords(seat, [me, "", "", friend, "", ""]),
     [seat, me, friend],
@@ -363,8 +378,8 @@ function FootGameOn({
   );
   const [line, setLine] = useState("");
   const [over, setOver] = useState(false);
+  const side = useSideways();
   useEffect(() => {
-    if (lacks) return;
     let on = true;
     let raf = 0;
     const loop = () => {
@@ -377,6 +392,9 @@ function FootGameOn({
     // A page in the background draws no frames: keep the link alive from here too, and say the one line.
     const slow = window.setInterval(() => {
       if (document.visibilityState === "hidden") phone.tick(performance.now());
+      // This phone has heard of the game but not yet who plays in it: ask (the pictures that said so were lost).
+      if (phone.role !== "host" && (phone.copy as FootCopy<LotDoor>).wants)
+        phone.press([FOOT.ask, 0, 0]);
       const s = phone.state();
       setLine(words.say(s, performance.now()));
       setOver(s.over);
@@ -393,7 +411,7 @@ function FootGameOn({
       window.removeEventListener("pagehide", bye);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phone, words, lacks]);
+  }, [phone, words]);
   // The link is closed when the game leaves the screen, and only then.
   useEffect(() => () => phone.close(), [phone]);
   const result = () => {
@@ -405,17 +423,6 @@ function FootGameOn({
       stats: null,
     };
   };
-  if (lacks)
-    return (
-      <Page title="Football with a friend" onBack={() => onDone()}>
-        <p className="max-w-xs text-base font-semibold">
-          Couldn't load your friend's player. Go back and start again.
-        </p>
-        <button type="button" className={plain} onClick={() => onDone()}>
-          Go back
-        </button>
-      </Page>
-    );
   return (
     <>
       <Suspense fallback={null}>
@@ -427,9 +434,19 @@ function FootGameOn({
         />
       </Suspense>
       {line && !over && (
+        // Over the field (which sits at z 1000), and turned with it when the phone is held upright and the field lies on its side.
         <p
           role="status"
-          className="pointer-events-none fixed left-1/2 top-[calc(var(--safe-top,0px)+8px)] z-[80] -translate-x-1/2 rounded-full border border-border bg-background/85 px-4 py-1.5 text-[13px] font-bold text-foreground"
+          className="pointer-events-none fixed z-[1100] whitespace-nowrap rounded-full border border-border bg-background/85 px-4 py-1.5 text-[13px] font-bold text-foreground"
+          style={
+            side
+              ? { top: "50%", right: 118, transform: "translate(50%, -50%) rotate(90deg)" }
+              : {
+                  left: "50%",
+                  top: "calc(var(--safe-top, 0px) + 84px)",
+                  transform: "translateX(-50%)",
+                }
+          }
         >
           {line}
         </p>

@@ -60,6 +60,11 @@ export const FOOT = {
   more: 4,
   /** The fifth. */
   last: 5,
+  /** A far phone that has no word yet of who plays asks for it (not a thumb: the game never sees it). */
+  ask: 6,
+  /** How many pictures in a row say who plays: at the start and when a phone arrives, and after an ask. */
+  men: 8,
+  asked: 3,
   /** A button during a play: this plus its place in FOOT_BUTTONS. */
   button: 10,
   /** What was sent ahead of a button is forgotten after this many steps. */
@@ -87,7 +92,7 @@ export const FOOT_BUTTONS = [
   "spin",
   "truck",
   "hurdle",
-  "dive",
+  "plunge",
   "igniteO",
   "cut",
   "callBall",
@@ -99,7 +104,7 @@ export const FOOT_BUTTONS = [
   "strip",
   "swat",
   "playBall",
-  "jump",
+  "jumpRoute",
   "shed",
   "rushMove",
   "igniteD",
@@ -163,7 +168,7 @@ export type FootIn = [
  * seated (one bit a seat), where the two sticks are].
  */
 export type FootTop = [n: number, save: unknown, i: number, on: number, sticks: number[]];
-/** What travels with every picture. The men are not in it: the other phone has them from its own door. */
+/** What travels with every picture. Where the men are is not in it: the other phone has that from its own door. */
 export interface FootSent {
   n: number;
   /** Calls made so far. */
@@ -174,13 +179,21 @@ export interface FootSent {
   t?: FootTop;
   /** Every call since `t`, when there are few: a phone that has only just arrived starts from here. */
   q?: FootIn[];
+  /**
+   * Who plays (whatever `footKit` was given: the two people's own players), in the first pictures of a game, whenever
+   * a seat's phone arrives, and when a phone asks (FOOT.ask). The far phone builds its game from THESE, never from its
+   * own idea of them: two phones with different men would be playing two different games.
+   */
+  m?: unknown;
 }
 interface FootSave {
   v: 1;
   d: unknown;
   n: number;
+  /** Who plays, so that a phone taking the game over carries on with the same men. */
+  m?: unknown;
 }
-type Make<D> = (save: unknown | null) => D;
+type Make<D> = (save: unknown | null, men: unknown) => D;
 const isTop = (stage: string) => stage === "call" || stage === "try" || stage === "over";
 
 /** A door and what the thumbs last said, stepped the same way on every phone. */
@@ -253,11 +266,16 @@ export class FootGame<D extends FootDoor = FootDoor> implements LinkGame {
     [0, 0],
   ];
   private on = [false, false];
+  /** Who plays, and how many more pictures say so. */
+  private readonly men: unknown;
+  private menFor: number = FOOT.men;
 
-  constructor(make: Make<D>, save: unknown | null) {
+  constructor(make: Make<D>, save: unknown | null, men: unknown = null) {
     const s = save as FootSave | null;
     const ok = !!s && s.v === 1 && Number.isInteger(s.n);
-    this.core = new FootCore(make(ok ? s.d : null), ok ? s.n : 0);
+    // (A game taken over from another phone goes on with the men that phone had.)
+    this.men = ok && s.m !== undefined ? s.m : men;
+    this.core = new FootCore(make(ok ? s.d : null, this.men), ok ? s.n : 0);
     // (Nobody is there until the link says so: a seat's phone is heard first.)
     this.core.door.seat(0, false);
     this.core.door.seat(1, false);
@@ -319,18 +337,22 @@ export class FootGame<D extends FootDoor = FootDoor> implements LinkGame {
   }
   press(seat: number, [code, a, b]: Press) {
     const k = doorSeat(seat);
-    if (k >= 0) this.call(0, k, code, a, b);
+    if (code === FOOT.ask) this.menFor = Math.max(this.menFor, FOOT.asked);
+    else if (k >= 0) this.call(0, k, code, a, b);
   }
   seat(seat: number, person: boolean) {
     const k = doorSeat(seat);
     if (k < 0 || this.on[k] === person) return;
     this.on[k] = person;
+    if (person) this.menFor = FOOT.men;
     this.call(2, k, person ? 1 : 0, 0, 0);
   }
   picture(): FootSent {
     const p = this.now();
     this.sent = this.i;
     const top = p.stage !== "play" || this.playing <= FOOT.topFor;
+    const men = this.menFor > 0;
+    if (men) this.menFor--;
     return {
       n: this.core.n,
       i: this.i,
@@ -339,6 +361,7 @@ export class FootGame<D extends FootDoor = FootDoor> implements LinkGame {
       won: p.won,
       ...(top ? { t: this.top } : {}),
       ...(top && this.since.length <= FOOT.since ? { q: this.since.slice() } : {}),
+      ...(men ? { m: this.men } : {}),
     };
   }
   /** A call just made is told at once: the other phone can't play past it. */
@@ -349,7 +372,7 @@ export class FootGame<D extends FootDoor = FootDoor> implements LinkGame {
     return this.now().stage !== "play";
   }
   save(): FootSave {
-    return { v: 1, d: this.core.door.save(), n: this.core.n };
+    return { v: 1, d: this.core.door.save(), n: this.core.n, m: this.men };
   }
 }
 
@@ -367,8 +390,14 @@ export class FootCopy<D extends FootDoor = FootDoor> implements LinkCopy {
   private owed = 0;
   /** The step this phone's game was last started from: that choice needs no checking again. */
   private from = -1;
+  /** Who plays, as the phone that runs the game said it. Not heard yet: no game can be built here. */
+  private men: { m: unknown } | null = null;
 
   constructor(private readonly make: Make<D>) {}
+  /** This phone has heard of the game but not who plays in it: the screen asks (press [FOOT.ask, 0, 0]). */
+  get wants() {
+    return !!this.told && !this.men;
+  }
   /** The game to draw. Null until this phone has one. */
   get door(): D | null {
     return this.core?.door ?? null;
@@ -378,7 +407,7 @@ export class FootCopy<D extends FootDoor = FootDoor> implements LinkCopy {
     return this.core && this.told ? Math.max(0, this.told.n - this.core.n) : 0;
   }
   private start([n, save, i, on, sticks]: FootTop) {
-    this.core = new FootCore(this.make(save), n);
+    this.core = new FootCore(this.make(save, this.men?.m ?? null), n);
     this.core.set(on, sticks);
     this.from = n;
     this.next = i;
@@ -389,12 +418,13 @@ export class FootCopy<D extends FootDoor = FootDoor> implements LinkCopy {
     const s = picture as FootSent | null;
     if (!s || typeof s !== "object" || !Number.isInteger(s.n) || !Number.isInteger(s.i)) return;
     this.told = s;
+    if ("m" in s && !this.men) this.men = { m: s.m };
     if (s.t && s.t[0] > this.from && this.core) this.tops.set(s.t[0], s.t);
     if (!s.t || !s.q) return;
     for (const c of s.q) if (c[0] >= this.next || !this.core) this.ins.set(c[0], c);
     // No game here yet, or one that can't go on (a call it never got): start from the game as this down began.
     const whole = s.q.length === s.i - s.t[2];
-    if (whole && (!this.core || this.stuck())) {
+    if (whole && this.men && (!this.core || this.stuck())) {
       this.start(s.t);
       this.calls();
     }
@@ -453,7 +483,8 @@ export class FootCopy<D extends FootDoor = FootDoor> implements LinkCopy {
     }
   }
   reset() {
-    // Another phone runs the game now, from the top of a down: this one starts again from what it sends.
+    // Another phone runs the game now, from the top of a down: this one starts again from what it sends. (Who plays
+    // stays: it is the same game.)
     this.core = null;
     this.ins.clear();
     this.tops.clear();
@@ -463,7 +494,10 @@ export class FootCopy<D extends FootDoor = FootDoor> implements LinkCopy {
   }
 }
 
-/** `make`: a new door, or the one a save was taken from (null: a new game). */
-export function footKit<D extends FootDoor>(make: Make<D>): LinkKit {
-  return { game: (save) => new FootGame(make, save), copy: () => new FootCopy(make) };
+/**
+ * `make`: a new door, or the one a save was taken from (null: a new game), with the men it is told. `men`: who plays
+ * as THIS phone holds them; used only where this phone starts the game, and sent from there to the others.
+ */
+export function footKit<D extends FootDoor>(make: Make<D>, men: unknown = null): LinkKit {
+  return { game: (save) => new FootGame(make, save, men), copy: () => new FootCopy(make) };
 }

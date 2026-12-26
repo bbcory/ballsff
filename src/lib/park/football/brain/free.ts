@@ -64,7 +64,7 @@ export class FootFree {
       const to = old.eyes ? sim.byId.get(old.eyes) : undefined;
       if (to && !this.jumped && old.jump && (me.man ? me.man === to.id : gap(to, me) < 9)) {
         this.jumped = true;
-        if (r.next() < this.mind.read * 0.75) sim.jump();
+        if (r.next() < this.mind.read * 0.75) sim.jumpRoute();
       }
       return;
     }

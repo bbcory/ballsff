@@ -7,7 +7,7 @@ import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { BASE, CAST } from "./cast";
 if (localStorage.getItem("bb-arcade") !== "1") { localStorage.setItem("bb-arcade", "1"); location.reload(); }
 (globalThis as any).ARCADE_STILL = true;
-const now = await import("@/components/park/clothes/wear"), old = new URLSearchParams(location.search).has("was"), was = old ? await import(/* @vite-ignore */ ["/src/components/park/clothes", "wear-was.ts"].join("/")) as typeof now : now;
+const now = await import("@/components/park/clothes/wear"), old = new URLSearchParams(location.search).has("was"), was = old ? await Object.values(import.meta.glob("../../../src/components/park/clothes/wear-was.ts"))[0]!() as typeof now : now;
 await Promise.all([loadAthletes("nba"), ...([0, 1, 2] as const).flatMap((l) => [loadHero(l), now.loadStreet(l), was.loadStreet(l)])]);
 const W = 360, H = 480, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), cam = new THREE.PerspectiveCamera(24, W / H, 0.1, 200); r.setSize(W, H); r.toneMapping = THREE.ACESFilmicToneMapping;
 const draw = (w: typeof now, all: boolean, who: string, level: 0 | 1 | 2, an: number, d: number) => {

@@ -5,7 +5,7 @@
  */
 export const ART_COLS = 10;
 /** The sheet (scripts/athlete/cloth-pack.ts puts it there). */
-export const CLOTH_FILE = "cloth-982b40c9.webp";
+export const CLOTH_FILE = "cloth-2488fc0c.webp";
 export interface Art {
   v: string;
   label: string;

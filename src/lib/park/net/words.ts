@@ -90,8 +90,8 @@ export class ParkWords {
             s.here[k]
               ? `${this.name(k)} is back.`
               : s.away[k]
-                ? `${this.name(k)} stepped away. The computer plays for them.`
-                : `${this.name(k)}'s phone dropped. The computer plays for them.`,
+                ? `${this.name(k)} stepped away. The computer plays for ${this.name(k)}.`
+                : `${this.name(k)}'s phone dropped. The computer plays for ${this.name(k)}.`,
             now,
           );
         }

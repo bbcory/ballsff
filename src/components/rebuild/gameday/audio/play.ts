@@ -30,7 +30,13 @@ const HOOPS: readonly SoundId[] = [
   "whistle",
 ];
 const WOOD: readonly SoundId[] = ["woodHard", "woodSoft", "woodCross"];
-const STONE: readonly SoundId[] = ["stoneHard", "stoneSoft", "stoneCross"];
+const STONE: readonly SoundId[] = [
+  "stoneHard",
+  "stoneSoft",
+  "stoneCross",
+  "fallStreet",
+  "handclap",
+];
 const FOOT: readonly SoundId[] = [
   "leather",
   "snapIn",
@@ -186,6 +192,11 @@ export class HoopHearing extends Hearing<HoopEar> {
     if (o.bounces > 0) this.ear.bounce(s, me);
     this.ear.frame(s, me, o.feet, o.paused ? 0 : dt);
     this.send(o.paused);
+  }
+  /** A friend in the squad wants the ball: he claps for it, as people do. */
+  calls() {
+    this.begin();
+    this.ear.say("handclap", 0.3);
   }
   count(left: number, his: boolean) {
     this.begin();
