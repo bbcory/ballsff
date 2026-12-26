@@ -1,0 +1,100 @@
+/**
+ * Which fun TikTok goes out next (Dec 26, 2026). Pure, tested in tests/post-agent-rotation.test.ts.
+ *
+ * There used to be a fixed list per weekday, plus four backups always tried in the same order without looking at
+ * what had already gone out. On Dec 25 two planned videos couldn't be made, both fell through to the Random Week
+ * Bracket, and with the planned one that night it went out three times in a day (twice as the same bracket).
+ *
+ * Now every pick, planned or backup, comes from one list: all the templates that suit the day, the one that has
+ * waited longest first. Never twice in a day, and three days apart whenever anything else can be made.
+ */
+import { seeded, type VideoTemplate } from "./post-agent";
+
+/** Sunday = 0. Left out = any day. `sundayNight` = can be made while Sunday's games are still being counted. */
+interface Fit { days?: readonly number[]; sundayNight?: true }
+
+export const FUN_TEMPLATES = {
+  // Tied to the football week.
+  "points-replay": { days: [1, 2] },
+  "perfect-lineup": { days: [2, 3] },
+  "power-12": { days: [2, 3, 4] },
+  "go-nuclear": { days: [4, 5, 6, 0] },
+  "sim-10000": { days: [3, 4, 5, 6, 0] },
+  "would-you-rather": { days: [2, 3, 4, 5, 6, 0] },
+  // Any day.
+  "fleece-or-fair": {}, "blind-rank": {}, "random-week-bracket": {}, "guess-the-player": {}, "birthday-picks": {}, "stat-shock": {},
+  "stat-by-stat": { sundayNight: true }, "odd-one-out": { sundayNight: true }, "perfect-season": { sundayNight: true },
+} as const satisfies Partial<Record<VideoTemplate, Fit>>;
+export type FunTemplate = keyof typeof FUN_TEMPLATES;
+const ALL = Object.keys(FUN_TEMPLATES) as FunTemplate[];
+export const isFun = (t: string): t is FunTemplate => t in FUN_TEMPLATES;
+
+/** The slots these fill: late morning, afternoon, evening. */
+export const FUN_SLOTS = [11, 12, 13] as const;
+
+/** A video already made, or planned. */
+export interface Use { day: string; slot: number; template: string }
+
+/** Days between two posts of one template: what we want, then what we'll accept before leaving a slot empty. Never 0. */
+export const GAPS = [3, 2, 1] as const;
+/** How far back to look. */
+export const LOOK_BACK_DAYS = 21;
+
+const dayNo = (day: string) => Math.round(Date.parse(`${day}T12:00:00Z`) / 86_400_000);
+const dow = (day: string) => new Date(`${day}T12:00:00Z`).getUTCDay();
+
+/** Days to the nearest other post of this template, before or after. */
+export function gapTo(template: string, day: string, uses: readonly Use[]): number {
+  let gap = Infinity;
+  for (const u of uses) if (u.template === template) gap = Math.min(gap, Math.abs(dayNo(u.day) - dayNo(day)));
+  return gap;
+}
+
+const fits = (t: FunTemplate, day: string, slot: number) => {
+  const f: Fit = FUN_TEMPLATES[t], d = dow(day);
+  return (!f.days || f.days.includes(d)) && (d !== 0 || slot !== 13 || f.sundayNight === true);
+};
+
+/**
+ * Every template worth trying for a slot, best first. Templates that suit the day come first at each gap; ones that
+ * don't are only there so a slot isn't lost (their builders say no when the day really is wrong for them).
+ */
+export function rankFun(day: string, slot: number, uses: readonly Use[]): FunTemplate[] {
+  const rand = seeded(dayNo(day) * 31 + slot * 97);
+  const list = ALL.map((t) => {
+    const gap = gapTo(t, day, uses), f: Fit = FUN_TEMPLATES[t];
+    // One that only suits a few days a week goes ahead of one that can wait for tomorrow.
+    const wait = Math.min(gap, 14) + (f.days && f.days.length <= 3 ? 4 : 0);
+    return { t, gap, ok: fits(t, day, slot), wait, tie: rand() };
+  });
+  const tier = (x: (typeof list)[number]) => { const i = GAPS.findIndex((g) => x.gap >= g); return i < 0 ? 99 : i * 2 + (x.ok ? 0 : 1); };
+  return list.filter((x) => tier(x) < 99).sort((a, b) => tier(a) - tier(b) || b.wait - a.wait || a.tie - b.tie).map((x) => x.t);
+}
+
+/** The day's three, in slot order. Slots already in `uses` keep what they have. */
+export function planFun(day: string, uses: readonly Use[] = []): FunTemplate[] {
+  const seen = [...uses];
+  const out = new Map<number, FunTemplate>();
+  for (const s of FUN_SLOTS) {
+    const has = uses.find((u) => u.day === day && u.slot === s);
+    if (has && isFun(has.template)) out.set(s, has.template);
+  }
+  // Sunday night has the shortest list, so it picks first.
+  const order = dow(day) === 0 ? [13, 11, 12] : [...FUN_SLOTS];
+  for (const s of order) {
+    if (out.has(s)) continue;
+    const t = rankFun(day, s, seen)[0]!;
+    out.set(s, t);
+    seen.push({ day, slot: s, template: t });
+  }
+  return FUN_SLOTS.map((s) => out.get(s)!);
+}
+
+/**
+ * What to try, in order, when a slot is written. The planned one goes first unless a video already made is too close
+ * to it (`made`); everything after it also keeps clear of what is still planned (`planned`).
+ */
+export function tryOrder(planned: string, day: string, slot: number, made: readonly Use[], stillPlanned: readonly Use[]): FunTemplate[] {
+  const rest = rankFun(day, slot, [...made, ...stillPlanned]).filter((t) => t !== planned);
+  return isFun(planned) && gapTo(planned, day, made) >= GAPS[1] ? [planned, ...rest] : rest;
+}
