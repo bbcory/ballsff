@@ -116,19 +116,21 @@ if (only.includes("duel")) both.push(run(`${tag}-duel`, "go=career&pos=WR", DUEL
 // The catch practice, played by a thumb that runs under the ball and presses at about the right moment (now and then too early). Written down: what the game said,
 // what was heard, both on the tape's own clock, and which of his feet the picture has on the grass around a landing.
 const AIR = `(async () => { const M = window.__more = { said: [], heard: [], feet: [] }; let S0 = null, of = null, n = 0, pressed = false, had = 0, seen = 0, near = -9; const tape = () => (__snd.c ? +__snd.c.currentTime.toFixed(3) : 0), now = () => performance.now() / 1000;
-  const OFF = [0.27, 0.3, 0.24, 0.27, 0.46];
+  const OFF = [0.26, 0.26, 0.32, 0.26, 0.26, 0.46]; M.words = []; let told = "", way = 0, legs = 0;
+  const ft = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { if (/PERFECT|MOSS|TOUCH/.test(t) && t !== told) { told = t; M.words.push([tape(), t]); clearTimeout(window.__tw); } window.__tw && clearTimeout(window.__tw); window.__tw = setTimeout(() => (told = ""), 200); return ft.call(this, t, ...a); };
   const frame = (st, s) => { if (!s || !s.free || !s.me) return; const w = s.free, m = s.me, b = w.ball, W = s.way ?? 1;
     if (s !== S0) { S0 = s; seen = 0; }
     for (; seen < w.events.length; seen++) { const e = w.events[seen]; M.said.push([tape(), e, e.split(":")[1] === m.id ? 1 : 0]); if (e.startsWith("land:" + m.id)) near = w.t; }
     if (b && b.aim !== of && s.flying && !w.held) { of = b.aim; pressed = false; n++; M.said.push([tape(), "ball " + s.kind + " " + (b.needs ?? "") + " there in " + (b.aim.t - w.t).toFixed(2), 1]); }
     if (m.leap || w.t - near < 0.3) M.feet.push([tape(), +m.up.toFixed(2), st.feetOf(m.id)]);
-    if (!s.flying) { if (s.mode === "corner" && !s.end) { const x = s.wr.x - m.x, y = s.wr.y + 2.2 - m.y, d = Math.hypot(x, y) || 1; s.run((x / d) * Math.min(1, d), (y / d) * Math.min(1, d)); } else s.run(0, 0.95 * W); }
+    if (!s.flying) { if (s.mode === "corner" && !s.end) { const x = s.wr.x - m.x, y = s.wr.y + 2.2 - m.y, d = Math.hypot(x, y) || 1; s.run((x / d) * Math.min(1, d), (y / d) * Math.min(1, d)); } else { const c = s.carry && !s.carry.over; if (c && m.down <= 0 && !m.leap) { if (w.t - legs > 0.7) { legs = w.t; way = way > 0 ? -1 : 1; M.said.push([tape(), "TURN", 1]); } const a = way * 0.75; s.run(Math.sin(a), Math.cos(a) * W); } else { legs = w.t; s.run(0, 0.95 * W); } } }
     else if (!b.loose) { const left = b.aim.t - w.t, dx = b.aim.x - m.x, dy = b.aim.y - (b.needs === "jump" ? 0.35 * W : 0) - m.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / Math.max(0.1, left) / m.top + 0.03);
-      if (!m.leap && m.down <= 0) s.run(d < 0.12 ? 0 : (dx / d) * k, d < 0.12 ? 0 : (dy / d) * k); if (left <= OFF[n % 5] && !pressed && b.needs !== "feet") { pressed = true; s.press(b.needs === "dive" ? "dive" : "jump"); } }
+      if (!m.leap && m.down <= 0) s.run(d < 0.12 ? 0 : (dx / d) * k, d < 0.12 ? 0 : (dy / d) * k); if (left <= OFF[n % 6] && !pressed && b.needs !== "feet") { pressed = true; s.press(b.needs === "dive" ? "dive" : "jump"); } }
     for (; had < __heard.length; had++) { const c = __heard[had]; M.heard.push([+(tape() + c.at - now()).toFixed(3), c.id, +c.vol.toFixed(2)]); } };
   window.__drawn = frame; setTimeout(() => (window.__wantTap = true), 500); })()`;
 if (only.includes("air")) for (const m of ["alone", "covered"]) both.push(run(`${tag}-air-${m}`, `go=air&mode=${m}`, AIR, 42));
 if (only.includes("catch")) for (const m of ["alone", "covered", "corner"]) both.push(run(`${tag}-catch-${m}`, `go=air&mode=${m}`, AIR, 55));
+if (only.includes("feel")) for (const [n, x] of [["stadium-b", "mode=covered&feel=B"], ["lot-b", "mode=covered&place=lot&feel=B"], ["lot-c", "mode=covered&place=lot&feel=C"]] as const) both.push(run(`${tag}-${n}`, `go=air&${x}`, AIR, 55));
 if (only.includes("lot")) for (const m of ["covered", "corner"]) both.push(run(`${tag}-lot-${m}`, `go=air&place=lot&mode=${m}`, AIR, 50));
 // The engine taken away in a real browser, twice: put to sleep behind the game's back, then closed. Is it heard again?
 const AWAY = `(async () => { const nap = (n) => new Promise((r) => setTimeout(r, n)); (async () => { for (;;) { const h = window.__hoop; if (h) h.human[0] = h.human[1] = false; await nap(200); } })();
