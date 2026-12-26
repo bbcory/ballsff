@@ -16,7 +16,7 @@ import type { Move } from "@/components/rebuild/athlete/athlete-data";
 import { Room } from "./room";
 import { has, packsSoon } from "@/components/rebuild/athlete/packs";
 import { celebrates } from "./acts";
-import { endOf, feelOf } from "./acts2";
+import { beatenMan, endOf, feelOf } from "./acts2";
 import { Duo } from "./duo";
 import { Landing } from "./landing";
 import { Check, CHECK_GAP, CHECK_LONG, checkOf, showsOff, standAcross, talkOf, WalkOff, wayBack } from "./street";
@@ -1444,7 +1444,7 @@ export class Court3D {
   events(sim: HoopSim, evs: readonly Ev[]) {
     for (const ev of evs) {
       if (ev.k === "move" && this.rigs[ev.e]) this.rigs[ev.e]!.movedAt = ev.n;
-      if (ev.k === "move") this.rigs[sim.ents[ev.e]?.man ?? -1]?.beat(ev.timed ? ev.beat : 0, ev.n);
+      if (ev.k === "move" && sim.ents[ev.e]) this.rigs[arcadeMoves() ? beatenMan(sim.ents[ev.e]!, ev.beat, sim.ents) : sim.ents[ev.e]!.man]?.beat(ev.timed ? ev.beat : 0, ev.n);
       this.react(sim, ev);
       if (this.park(sim) && ev.k === "make") this.back = { team: sim.ents[ev.e]?.team ?? 0, n: ev.n };
       const ck = ev as unknown as { k: string; n: number; e: number; by: number; T?: number };

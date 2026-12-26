@@ -3,13 +3,8 @@
  "rlHop": [],
  "rlSwipe": [],
  "rlOver": [],
- "rlUnder": [
-  "a joint jumps 0.17 in a frame",
-  "right forearm in thigh, ordinary man mirrored frame 4: 3.6 in deep"
- ],
- "rlSell": [
-  "a joint jumps 0.17 in a frame"
- ],
+ "rlUnder": [],
+ "rlSell": [],
  "rlSkip": [],
  "rlStack": [],
  "brSlant": [],
