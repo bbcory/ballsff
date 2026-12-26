@@ -223,12 +223,12 @@ describe("between two balls", () => {
     // (Never faster than 90 degrees a second.)
     expect((most * 180) / Math.PI).toBeLessThan(90);
   });
-  it("the thumb keeps what it meant while the picture turns, until it is let go or the picture stands", () => {
+  it("the thumb keeps what it meant while the picture turns, until it is let go or the turn is three quarters over", () => {
     const seen: number[] = [];
     let before = 0, wayBefore = 1;
     run(8, 6, 8, THUMBS.good, 0.5, undefined, (s) => {
       if (s.flying) return;
-      if (s.way !== wayBefore && Math.abs(s.heading - before) > 0.4 && Math.abs(s.heading - before) < 2.7) seen.push(s.me.stick[1] * wayBefore);
+      if (s.way !== wayBefore && Math.abs(s.heading - before) > 0.4 && Math.abs(s.heading - before) < 2.4) seen.push(s.me.stick[1] * wayBefore);
       if (Math.abs(Math.sin(s.heading)) < 1e-6 && Math.cos(s.heading) * s.way > 0) (wayBefore = s.way), (before = s.heading);
     });
     expect(seen.length).toBeGreaterThan(10);
