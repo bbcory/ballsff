@@ -78,7 +78,7 @@ const _n1 = new THREE.Vector3();
 /** Seconds before it lands that a pass starts to be drawn for how it will end; and how far off a ball a man can be and have a hand on it (yards). */
 /** Where the ball is in each catch as it lands in his hands: ahead of him, to his right and up, in heights (measured: passes.html, `hands`). */
 const HANDS_AT: Record<string, readonly [number, number, number]> = {
-  ctMoss: [0.38, 0, 1.3], ctPickOne: [0.06, 0.2, 1.36],
+  ctMoss: [0.44, 0, 1.31], ctDive: [1.64, -0.18, 0.56], ctSpear: [-0.14, 0.53, 1.16], ctToe: [0.18, -0.52, 0.43], ctPickOne: [0.06, 0.2, 1.36],
   ctClimb: [-0.1, -0.11, 1.25], ctReachIn: [0.23, -0.13, 0.35], ctUpfield: [0.27, -0.24, 0.66], ctBrace: [0.28, 0, 0.78], ctRipAway: [0.28, -0.33, 0.66], ctBelly: [0.24, -0.02, 0.5], ctPluck: [0.15, -0.35, 0.57], ctJump: [-0.06, 0, 1.38], ctShoulder: [0.2, -0.29, 0.77], ctAcross: [0.19, -0.27, 0.58], ctTraffic: [0.22, 0.01, 0.97], ctTap: [0.16, -0.51, 0.64], ctPunch: [0.38, 0.03, 0.42], ctRise: [0.08, -0.02, 1.45], ctFrame: [0.4, -0.1, 0.79], ctThread: [0.21, -0.24, 0.82], ctDiveOne: [1.61, 0.08, 0.9], ctDiveFar: [1.61, -0.03, 0.82], ctFinger: [0.11, -0.35, 0.86], ctPeek: [0.14, 0.35, 0.84], ctDrag: [0.12, -0.59, 0.52], ctSplit: [0.02, 0, 1.39], ctSky: [0.08, -0.01, 1.05], ctFade: [-0.1, -0.16, 1.17], ctTurnAir: [-0.16, -0.23, 1.25], ctChest: [0.35, 0, 0.52], ctSlideIn: [1.16, -0.23, 0.47], ctOver: [0.39, 0.02, 0.54], ctLean1: [0.2, 0.42, 0.51], ctTrap: [0.31, -0.02, 0.5],
 };
 const AHEAD = 0.62;
@@ -557,6 +557,14 @@ export class Rig {
   }
 
   /** A step to where the ball is coming, on top of where the game has him (yards): it comes and goes with the ball. */
+  /** Arcade: he has his eyes on a ball that is about to be his, and turns to it, whichever way he runs. */
+  watch: number | null = null;
+  /** The game has put him where the ball came down, all at once: how far that is from where he is drawn, so it can be made up in his next steps. */
+  settle(e: Ent): [number, number] {
+    const d: [number, number] = [this.px + this.lx - e.x, this.py + this.ly - e.y];
+    [this.px, this.py] = [e.x, e.y];
+    return d;
+  }
   private lx = 0;
   private ly = 0;
   lean2(to: readonly [number, number] | undefined) {
@@ -647,6 +655,8 @@ export class Rig {
   get spot(): [number, number] {
     return [this.px + this.nx, this.py + this.ny];
   }
+  /** Going for a pass: the way he will be facing when it gets to him. */
+  private facing: number | null = null;
   /** Starts a made move. False if he can't show it (the plain old bodies). */
   show(id: string, o: { flip?: boolean; ground?: { x: number; y: number; face: number } | null; hold?: boolean; speed?: number; far?: number; in?: number; out?: number; top?: boolean; from?: number } = {}): boolean {
     if (!this.ath || !isFootballMove(id)) return false;
@@ -677,7 +687,7 @@ export class Rig {
    *  up for it, or in front of him). */
   willBe(id: string, high: boolean, dx: number, dy: number, out: THREE.Vector3): THREE.Vector3 {
     const [f, s, h] = HANDS_AT[id] ?? (id === "swat" ? [0.3, 0, 1.12] : high ? [0.06, 0, 1.2] : [0.24, 0, 0.72]);
-    const H = this.tall, a = this.root.rotation.y, side = this.own?.flip ? -s : s;
+    const H = this.tall, a = this.own?.ground ? this.root.rotation.y : this.facing !== null ? -this.facing : this.root.rotation.y, side = this.own?.flip ? -s : s;
     if (this.own?.ground) dx = dy = 0;
     return out.set(this.root.position.x + dx + (-Math.sin(a) * f + Math.cos(a) * side) * H, h * H, this.root.position.z - dy + (-Math.cos(a) * f - Math.sin(a) * side) * H);
   }
@@ -819,7 +829,11 @@ export class Rig {
     let nx = ease(this.px, ex + (this.coast?.x ?? 0), k);
     let ny = ease(this.py, ey + (this.coast?.y ?? 0), k);
     let speed = Math.hypot(mvx, mvy);
-    let head = this.coast?.face ?? this.rest?.face ?? e.dir;
+    let head = this.coast?.face ?? this.rest?.face ?? this.watch ?? e.dir;
+    this.watch = null;
+    // (He has made up his mind how he takes this one: he stays turned the way it is made for until he has it. The ball is on its way to those hands.)
+    if (arcadeFootball() && this.taking && this.grab && this.grab.t < 0.05) head = this.facing ??= head;
+    else this.facing = null;
     // Going a long way across, he goes round the line, not through it.
     const ty = Math.abs(ex - this.px) > 5 && !this.big ? (e.side === "o" ? Math.min(ey, -3.6) : Math.max(ey, 6)) : ey;
     const off = Math.hypot(ex - this.px, ty - this.py);
@@ -2726,11 +2740,20 @@ export class Stage {
   }
   /** The steps men take to be there, and how each of them goes away again. */
   private leans = new Map<string, [number, number]>();
+  /** The ball was in the air the frame before, and who it was for. */
+  private flew: { sim: PlaySim; to: string } | null = null;
   /** Whoever is going to have a hand on it, gets one there. */
   private atBall(sim: PlaySim, f: Fate) {
-    if ((f.end !== "broken" && f.end !== "picked") || !f.who || f.left > 0.36) return;
+    if ((f.end !== "broken" && f.end !== "picked") || !f.who) return;
     const [d, r] = [sim.byId.get(f.who), this.rigs.get(f.who)];
     if (!d || !r) return;
+    // Nobody takes one, or gets up in front of one, with his back to it. (A man chasing his receiver may: he reaches over him.)
+    const air = sim.ball.air;
+    if (air && (f.end === "picked" || Math.hypot(f.x - air.x1, f.y - air.y1) > 1)) {
+      const [bx, by] = [sim.ball.x - d.x, sim.ball.y - d.y];
+      r.watch = Math.hypot(bx, by) > 1 ? Math.atan2(bx, by) : Math.atan2(air.x0 - d.x, air.y0 - d.y);
+    }
+    if (f.left > 0.36) return;
     if (f.end === "picked") {
       r.grab = { kind: r.grab?.kind ?? (f.y > 14 || f.z > 1 ? "jump" : "hands"), t: -f.left };
       if (!r.doing) this.reach(sim, d, r, r.grab.kind, f.left, f.end === "picked");
@@ -3901,6 +3924,13 @@ export class Stage {
       else this.leans.set(id, [l[0] * k, l[1] * k]);
     }
     if (fate) this.atBall(sim, fate);
+    // Caught: the game takes him most of the way to where the ball came down in one step, up to a yard and more. He is drawn going there.
+    const flew = this.flew;
+    this.flew = sim.ball.air ? { sim, to: sim.ball.air.to } : null;
+    if (arcadeFootball() && this.real && flew?.sim === sim && !sim.ball.air && sim.ball.held === flew.to) {
+      const [e, r] = [sim.byId.get(flew.to), this.rigs.get(flew.to)];
+      if (e && r) this.leans.set(flew.to, r.settle(e));
+    }
     this.meeting(sim, dt);
     this.scramble(sim, dt);
 
