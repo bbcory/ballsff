@@ -23,7 +23,7 @@ import { arcadeFootball, RELEASE } from "@/components/rebuild/athlete/football-s
 import { catch2, catchFor, HANDS_AT, SWAT_AT, swatFor, swung, cheer2, COVER_TOP, CUT_TOP, cut2, drop2, DUO, duo2, lost2, pick2, press2, release2, score2, strip2, swat2, turn2, waitsOpen } from "./football-moves2";
 import { blockers, kickOf, kickWait, runKind, runOf, stance3, type RunKind } from "./football-moves3";
 import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM, passOf, pastHim, pocketOf, pumpOf, slideOf, snapOf, stepOf, whiffOf, type Pocket } from "./quarterback";
-import { parkPass, parkPitch } from "./park-moves";
+import { parkPass } from "./park-moves";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
 import { has, likeOf, packsSoon, ready, want } from "@/components/rebuild/athlete/packs";
 import { LaneLight } from "./lane-light";
@@ -3326,7 +3326,7 @@ export class Stage {
     if (run.toss) {
       if (sim.t < 0.08) return;
       this.traded = true;
-      q.show(parkField() ? parkPitch() : "qbPitch", { flip: !right, in: 0.08, out: 0.35 });
+      q.show("qbPitch", { flip: !right, in: 0.08, out: 0.35 });
       return;
     }
     if (sim.t < (run.delay ?? 0) || (run.via && !back.done)) return;
