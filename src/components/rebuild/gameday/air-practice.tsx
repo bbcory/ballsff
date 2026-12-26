@@ -16,6 +16,7 @@ import { crowdBed, setGameSound, unlockGameSound } from "./sound";
 import type { Kit } from "./draw";
 import { GameScreen, isPaused, localDelta, localXY } from "./sideways";
 import { AirCam } from "./air-shot";
+import { feelNow, keepFeel, LOOKS, nextFeel, pushed } from "./feel";
 import type { Stage } from "./stage3d";
 
 const SAYS: Record<AirEnd["kind"], string> = { caught: "Caught", saved: "Juggled it, got it", picked: "Picked off", knocked: "Knocked away", dropped: "Dropped", missed: "Incomplete" };
@@ -130,6 +131,10 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   useEffect(() => setGameSound(sound), [sound]);
   useEffect(() => () => crowdBed(false), []);
   const [eye] = useState(() => new AirCam());
+  // How it feels (feel.ts): a small button to try them against each other. The rules carry it, so every new world is told.
+  const [feel, setFeel] = useState(feelNow);
+  const felt = useRef(feel), ran = useRef(false);
+  felt.current = feel;
   /** A new world: the picture starts sharp. */
   const cut = useRef(true);
   /** The field has been drawn: until then a plain cover, never its first unfinished pictures. */
@@ -189,6 +194,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       last = now;
       const s = sim.current;
       if (!s || !stage) return;
+      (s as { feel?: typeof feel }).feel = felt.current;
       const held = isPaused();
       // (Nothing is thrown before he can see it.)
       if (!held && drawn > 3) {
@@ -274,13 +280,15 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     // (The stick comes along when the thumb goes past its rim, so a turn back is there at once.)
     if (d > STICK) [t.x, t.y, x, y] = [px - (x / d) * STICK, py - (y / d) * STICK, (x / d) * STICK, (y / d) * STICK];
     setKnob([x, y]);
-    const len = Math.min(1, Math.hypot(x, y) / (STICK * 0.8));
+    const share = Math.hypot(x, y) / STICK, len = LOOKS[felt.current] ? pushed(share, ran.current) : Math.min(1, share / 0.8);
+    ran.current = len === 1;
     if (sim.current) len < 0.12 ? sim.current.thumb(0, 0) : turned(sim.current, (x / (Math.hypot(x, y) || 1)) * len, (y / (Math.hypot(x, y) || 1)) * len);
   };
   void localDelta;
   const lift = (e: React.PointerEvent) => {
     if (thumb.current?.id !== e.pointerId) return;
     thumb.current = null;
+    ran.current = false;
     setKnob([0, 0]);
     sim.current?.thumb(0, 0);
   };
@@ -338,9 +346,16 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
             <div className="font-display text-xl leading-none text-foreground">{says ?? THROWS[sim.current?.kind ?? "chest"].name}</div>
             <div className="mt-1 text-[12px] font-semibold text-muted-foreground">{mode === "corner" ? `${tally.good} of ${tally.all} stopped` : flow ? `In a row ${row} · Best ${best}` : `${tally.good} of ${tally.all} caught`}</div>
           </div>
-          <button type="button" onClick={onClose} className="h-11 rounded-xl bg-background/85 px-4 text-[13px] font-bold text-foreground">
-            Done
-          </button>
+          <div className="flex gap-1">
+            {arcadeOn() && (
+              <button type="button" aria-label={`Feel ${feel}. Change`} onClick={() => setFeel((f) => (keepFeel(nextFeel(f)), nextFeel(f)))} className="h-11 w-11 rounded-xl bg-background/85 font-display text-lg text-foreground">
+                {feel}
+              </button>
+            )}
+            <button type="button" onClick={onClose} className="h-11 rounded-xl bg-background/85 px-4 text-[13px] font-bold text-foreground">
+              Done
+            </button>
+          </div>
         </div>
         <div className="pointer-events-none absolute bottom-6 left-6 h-[116px] w-[116px] rounded-full border-2 border-foreground/30 bg-background/40">
           <div className="absolute left-1/2 top-1/2 h-[52px] w-[52px] rounded-full bg-foreground/85" style={{ transform: `translate(calc(-50% + ${knob[0]}px), calc(-50% + ${knob[1]}px))` }} />

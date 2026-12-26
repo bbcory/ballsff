@@ -1,6 +1,7 @@
 /** The camera of free football while one ball is thrown to one man. Pure, so that how long the ball can be seen can be measured (scripts/air/see.ts). */
 import type { AirPractice } from "@/lib/rebuild/play/air-practice";
 import { leapShot } from "./air-leap";
+import { feelOf, LOOKS } from "./feel";
 import type { CamWant } from "./stage3d";
 
 /** How far the camera drops back at most, how far behind the ball it stays and how much farther for a high one, how much it rises, how high it looks. */
@@ -43,10 +44,19 @@ const SWING = (80 * Math.PI) / 180;
  */
 export class AirCam {
   private lean = 0;
+  /** Tight feels: what the shot wants besides being where he is (yards), as far as it has come. */
+  private aside: [number, number] = [0, 0];
   shot(s: AirPractice, dt: number, cut = false): CamWant {
-    const base = airShot(s), slow = base.round ?? 2.2, want = leapShot(s, base);
+    const base = airShot(s), slow = base.round ?? 2.2, look = LOOKS[feelOf(s)];
+    let want = leapShot(s, base);
+    if (look) {
+      // (It is where he is, at once; only what the ball asks for on top comes at the pace it always had. Trailing him, he slips about in the picture as if on ice.)
+      const m = s.me, to = [want.fx - m.x, want.fy - m.y] as const, k = cut ? 1 : 1 - Math.exp(-base.speed * dt);
+      this.aside = [this.aside[0] + (to[0] - this.aside[0]) * k, this.aside[1] + (to[1] - this.aside[1]) * k];
+      want = { ...want, fx: m.x + this.aside[0], fy: m.y + this.aside[1], speed: look.follow, orbit: want.orbit === undefined ? undefined : (base.orbit ?? 0) + (want.orbit - (base.orbit ?? 0)) * look.swing } as CamWant;
+    }
     if (base.round === undefined) return want;
-const go = ((want.orbit ?? 0) - (base.orbit ?? 0) - this.lean) * (1 - Math.exp(-slow * dt)), most = SWING * dt;
+const go = ((want.orbit ?? 0) - (base.orbit ?? 0) - this.lean) * (1 - Math.exp(-slow * dt)), most = SWING * (look ? look.swing : 1) * dt;
     this.lean = cut ? 0 : this.lean + Math.max(-most, Math.min(most, go));
     return { ...want, orbit: (base.orbit ?? 0) + this.lean, round: 30 };
   }
