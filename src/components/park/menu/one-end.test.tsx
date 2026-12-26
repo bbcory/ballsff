@@ -14,8 +14,8 @@ describe("the moment after the fourth ball", () => {
     expect(endWord(3, 0)).toBe("New best");
     expect(endWord(14, 14)).toBe("Even with your best");
     expect(endWord(11, 14)).toBe("3 short of your best");
-    expect(endWord(2, 30)).toBe("Best 30");
-    expect(endWord(0, 0)).toBe("Four more");
+    expect(endWord(9, 14)).toBe("5 short of your best");
+    expect([endWord(17, 35), endWord(8, 14), endWord(0, 0)]).toEqual(["", "", ""]);
   });
   it("reads out the score once, with AGAIN and Done", () => {
     const html = renderToStaticMarkup(<OneEnd balls={[10, 0, 5, 4]} score={19} was={14} onAgain={() => undefined} onLeave={() => undefined} />);
