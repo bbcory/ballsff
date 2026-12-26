@@ -12,7 +12,7 @@ import type { ParkPlay } from "../plays";
 import { applyFoot, chooseTry, FOOT_RULES, newFoot, sitsOn, toGo, type FootGame, type FootRules } from "../rules";
 import { footballTeam } from "../teams";
 import { footballLineup } from "./men";
-import { callLook, callPlay, FootBrain, keep, matters, type Memory } from "./mind";
+import { callLook, callPlay, FootBrain, keep, matters, mindOf, type Memory } from "./mind";
 import { FootFree } from "./free";
 import { FootPasser } from "./passer";
 
@@ -29,7 +29,7 @@ export interface BrainDown {
   threw: number | null;
 }
 /** Side 0 is the person, side 1 the computer's team. 2k and 2k+1 are the same game with the first ball changed over. */
-export function playBrain(teamId: string, kind: Kind, n: number, rules: FootRules = FOOT_RULES, onDown?: (s: BrainDown) => void) {
+export function playBrain(teamId: string, kind: Kind, n: number, rules: FootRules = FOOT_RULES, onDown?: (s: BrainDown) => void, sit = false) {
   const team = footballTeam(teamId);
   const seed = mixSeed(23, `${teamId}${n >> 1}`);
   const g = newFoot((n & 1) as 0 | 1, rules);
@@ -49,6 +49,7 @@ export function playBrain(teamId: string, kind: Kind, n: number, rules: FootRule
     if (look === "blitz") g.blitzed = true;
     const down = new ParkDown({ off: lineups[g.poss], def: lineups[theirs ? 0 : 1], play, look, men: rules.men, count: rules.count, los: g.yl, rng: makeRng(mixSeed(seed, `d${g.snaps}`)), heat: { o: g.heat[g.poss], d: g.heat[theirs ? 0 : 1] }, sits: sitsOn(g) });
     const { sim } = down;
+    const sitter = theirs && sit ? new FootFree(mindOf(7), eyes, true) : null;
     const passer = theirs ? new FootPasser(brain.mind, brain.style, eyes, toGo(g), matters(g)) : null;
     const free = theirs ? null : new FootFree(brain.mind, eyes);
     // Whoever defends has the free man, whatever he is called with this many a side: the person, or the computer team's own head.
@@ -57,7 +58,8 @@ export function playBrain(teamId: string, kind: Kind, n: number, rules: FootRule
     if (sim.heat.d >= 1 && (theirs ? person.fires(g.down, g.yl) : brain.fires(g))) sim.igniteD();
     sim.snap();
     for (let i = 0; i < 1500 && !sim.result; i++) {
-      if (passer) (i & 1 ? (passer.step(down), person.play(sim, "d")) : (person.play(sim, "d"), passer.step(down)));
+      const guard = () => (sitter ? sitter.step(sim) : person.play(sim, "d"));
+      if (passer) (i & 1 ? (passer.step(down), guard()) : (guard(), passer.step(down)));
       else (i & 1 ? (person.play(sim, "o"), free!.step(sim)) : (free!.step(sim), person.play(sim, "o")));
       down.step();
     }

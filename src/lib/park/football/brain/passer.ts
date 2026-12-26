@@ -45,7 +45,8 @@ export class FootPasser {
       // Pulled back on a man: when the moment comes it goes, unless he sees him covered in time.
       if (sim.t < this.aim.at) return;
       const e = sim.byId.get(this.aim.id)!;
-      if (this.mind.checks && (old.rings[e.id] ?? 0) === 0 && sim.t < 3) return void (this.aim = null);
+      // (An impatient team has made up its mind: it goes, covered by then or not.)
+      if (this.mind.checks && this.style.hold >= 0 && (old.rings[e.id] ?? 0) === 0 && sim.t < 3) return void (this.aim = null);
       return void sim.throwTo(e.id, 0, [0, 0], e.y > 20 ? "lob" : e.y > 6 ? "touch" : "bullet");
     }
     if (sim.t < this.mind.start + this.style.hold) return;
@@ -78,7 +79,7 @@ export class FootPasser {
     // Past what is needed a yard is worth less: the line is what the down is for.
     const gain = Math.min(18, Math.max(0, e.y));
     const enough = e.y >= this.need ? 2 * m.far * 4 : 0;
-    return ring * 6 + gain * m.far + enough + (e.role === first ? (this.style.goTo && this.big ? 6 : m.cling) : 0);
+    return ring * 6 + gain * m.far + enough + (e.role === first ? (this.style.goTo && this.big ? 6 : m.cling + (this.style.hold < 0 ? 5 : 0)) : 0);
   }
   /** The man who comes after the count: seen a reaction late, slipped if he reads it, on time if he is good. */
   private slip(sim: PlaySim, old: Frame) {
