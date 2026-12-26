@@ -1,4 +1,5 @@
 /** The camera of free football while one ball is thrown to one man. Pure, so that how long the ball can be seen can be measured (scripts/air/see.ts). */
+import { FIELD_W } from "@/lib/rebuild/play/design";
 import type { AirPractice } from "@/lib/rebuild/play/air-practice";
 import { leapShot } from "./air-leap";
 import { feelOf, LOOKS } from "./feel";
@@ -48,12 +49,23 @@ const SWING = (80 * Math.PI) / 180;
  * The camera of the practice: the shot above, and round him while he is in the air (air-leap.ts). The two swings are kept apart: the turn at the end of the field has to be
  * followed at once, the look from the side goes out and comes back gently.
  */
+/** He has scored and stays there: so far round to his front the camera comes (radians), in so long (seconds), and so much nearer (yards). His face and his dance are seen. */
+const SCORED = { round: (125 * Math.PI) / 180, in: 0.95, near: 2.2 } as const;
 export class AirCam {
+  private scored = 0;
   private lean = 0;
   /** Tight feels: what the shot wants besides being where he is (yards), as far as it has come. */
   private aside: [number, number] = [0, 0];
   private room = 0;
-  shot(s: AirPractice, dt: number, cut = false): CamWant {
+  shot(s: AirPractice, dt: number, cut = false, /** A new line-up comes after this one, with a cut: the camera needn't find its way back. */ fresh = false): CamWant {
+    const want = this.follow(s, dt, cut);
+    this.scored = cut || !fresh || s.carry?.over !== "touchdown" ? 0 : Math.min(1, this.scored + dt / SCORED.in);
+    if (!this.scored) return want;
+    // (Round by the inside of the field: outside there are people, or a fence.)
+    const u = this.scored * this.scored * (3 - 2 * this.scored), side = (s.me.x > FIELD_W / 2 ? -1 : 1) * (Math.cos(s.heading) >= 0 ? 1 : -1);
+    return { ...want, back: (want.back ?? 9) - SCORED.near * u, orbit: (want.orbit ?? 0) + side * SCORED.round * u, round: 30 };
+  }
+  private follow(s: AirPractice, dt: number, cut: boolean): CamWant {
     const base = airShot(s), slow = base.round ?? 2.2, look = LOOKS[feelOf(s)];
     let want = leapShot(s, base);
     if (look) {

@@ -128,7 +128,8 @@ export class CatchHits {
     c.restore();
   }
   private burst(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
-    const u = this.t / HIT.light, gold = this.hit!.perfect, big = r * (gold ? 3.6 : 2.5), k = 1 - smooth(u);
+    // (A plain one has the light and the ring, no rays, so that the big ones are big: rays over a man, golden ones for a perfect one.)
+    const u = this.t / HIT.light, gold = this.hit!.perfect, plain = !gold && !this.hit!.over, big = r * (gold ? 3.6 : plain ? 2.4 : 2.7), k = (1 - smooth(u));
     const g = c.createRadialGradient(x, y, 0, x, y, big * (0.55 + 0.45 * smooth(u * 2)));
     // (Open in the middle: his hands and the ball are to be seen, the light is round them.)
     g.addColorStop(0, "rgba(255, 255, 255, 0.12)");
@@ -142,7 +143,7 @@ export class CatchHits {
     c.fillStyle = g;
     c.fillRect(x - big, y - big, big * 2, big * 2);
     // Sparks straight out of it, and a ring that is gone at once.
-    const n = gold ? 14 : 9, from = r * (0.7 + 2.2 * smooth(u * 1.4)), long = r * (gold ? 1.3 : 0.8) * (1 - u);
+    const n = gold ? 14 : plain ? 0 : 9, from = r * (0.7 + 2.2 * smooth(u * 1.4)), long = r * (gold ? 1.3 : 0.8) * (1 - u);
     [c.lineCap, c.lineWidth, c.strokeStyle] = ["round", gold ? 6 : 4.5, gold ? "#ffe27a" : "#ffffff"];
     c.beginPath();
     for (let i = 0; i < n; i++) {
