@@ -14,6 +14,11 @@ describe("what is seen most", () => {
   it("goes by how tall he is", () => {
     expect([74, 78, 83].map((ht) => contestBy({ ht } as never))).toEqual(["contestSmall", "contest", "contestBig"]);
   });
+  it("has a man on the move do nothing that takes standing still", () => {
+    const runs = [{ i: 0, team: 0, side: 0, vx: 9, vy: 0, pl: { id: "p0", ht: 78, a: {} } }] as never;
+    for (let n = 0; n < 3000; n += 7) for (const f of feelOf({ k: "miss", kind: "jumper", n, e: 0 } as never, runs, new Map())) expect(["e_argh", "e_sad", "e_next", "e_clap"]).toContain(f.id);
+  });
+  it("counts the ways he is beaten as one kind", () => expect(["beaten", "nearly", "lunge", "shook"].map((p) => KIN(p as Pool))).toEqual(Array(4).fill("beaten")));
   it("never lets a man take two misses running the same way", () => {
     const last = new Map<string, string>(), did: string[] = [];
     for (let n = 0; n < 4000; n += 7) for (const f of feelOf({ k: "miss", kind: "jumper", n, e: 0 } as never, ents, last)) did.push(last.get("p0")!), expect(f.i).toBe(0);
