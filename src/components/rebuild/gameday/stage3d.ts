@@ -641,6 +641,10 @@ export class Rig {
   get tall() {
     return this.ath?.H ?? 1;
   }
+  /** A move has him on ground of its own. */
+  get placed(): boolean {
+    return !!this.own?.ground;
+  }
   get heading() {
     return this.face;
   }
@@ -2804,7 +2808,7 @@ export class Stage {
     if (f.end === "broken") return void p.lerp(mitts.near(p, _b3), u);
     const e = sim.byId.get(f.who ?? f.to)!;
     const at = f.who === f.to || !f.whoAt ? f.toAt : f.whoAt;
-    const still = !mitts.own?.ground;
+    const still = !mitts.placed;
     // (Where they are now, and as far as he still has to go.)
     p.addScaledVector(_b3.copy(mitts.hands).sub(w.to).add(_b4.set(still ? at[0] - e.x : 0, 0, still ? e.y - at[1] : 0)), u);
   }
