@@ -571,3 +571,21 @@ describe("the computer's teams", () => {
     for (const s of sum) expect(Math.abs(s - mid) / mid).toBeLessThan(0.06);
   });
 });
+
+describe("his legs in the park", () => {
+  it("turning right round takes him about a fifth of a second, and he faces the new way by then", () => {
+    const g = live(new ParkGame(setup(5, "deep", [0], { first: 0 })));
+    const me = g.manOf(0)!;
+    const alone = () => g.sim.ents.forEach((e) => e !== me && Object.assign(e, { x: 2, y: 44, vx: 0, vy: 0, cd: 99 }));
+    for (let k = 0; k < 600 && !(g.has(0) && g.cleared && g.sim.phase === "live"); k++) g.step();
+    Object.assign(me, { x: 14, y: 36, vx: 0, vy: 0, cd: 0, mv: 0 });
+    g.stick(0, 1, 0);
+    for (let k = 0; k < 40; k++) (alone(), g.step());
+    const top = me.vx;
+    g.stick(0, -1, 0);
+    let n = 0;
+    while (n < 60 && !(me.vx < -top * 0.95 && Math.abs(Math.atan2(Math.sin(me.dir - Math.PI), Math.cos(me.dir - Math.PI))) < 0.15)) (alone(), g.step(), n++);
+    expect(n).toBeGreaterThan(6);
+    expect(n).toBeLessThanOrEqual(14);
+  });
+});

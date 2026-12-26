@@ -568,6 +568,8 @@ export class Court3D {
   private trail: THREE.Mesh[] = [];
   private trailOn = 0;
   private punch = 0;
+  /** The same without the shake: a jump shot has gone in. */
+  private lean = 0;
   private clockTex: THREE.CanvasTexture | null = null;
   private clockText = "";
   /** What the screen's own board says, so the one over the rim says the same (null: worked out here). */
@@ -1704,6 +1706,15 @@ export class Court3D {
           this.fx.spawn("glow", rim.x, rim.y, rim.z, col, 3, 13, 0.6, 0.8);
           // And one across the floor under him.
           this.fx.spawn("ring", rim.x, 0.06, rim.z, col, 2, ev.oop || ev.over !== undefined ? 24 : 16, 0.7, 0.9);
+        } else if (ev.call === "perfect") {
+          // Let go on the very step: a flash at the net, and it runs out over the floor.
+          this.fx.spawn("star", rim.x, rim.y - 0.5, rim.z, 0xffffff, 2, 12, 0.36, 1);
+          this.fx.spawn("glow", rim.x, rim.y - 0.6, rim.z, 0x9dffc8, 3, 15, 0.5, 0.95);
+          this.fx.spawn("ring", rim.x, rim.y - 0.8, rim.z, 0x35e08a, 1, 13, 0.6, 1);
+          this.fx.spawn("ring", rim.x, 0.06, rim.z, 0x35e08a, 2, 18, 0.7, 0.8);
+        } else if (ev.call === "jumper") {
+          this.fx.spawn("star", rim.x, rim.y - 0.7, rim.z, 0xffffff, 1.4, ev.pts === 3 ? 8.5 : 6.5, 0.4, 1);
+          this.fx.spawn("glow", rim.x, rim.y - 0.8, rim.z, ev.pts === 3 ? col : 0xffffff, 2.2, ev.pts === 3 ? 11 : 8, 0.55, 0.95);
         } else if (ev.swish) this.fx.spawn("glow", rim.x, rim.y - 0.8, rim.z, 0xffffff, 1, 4.5, 0.45, 0.7);
       } else if (ev.k === "miss" && !ev.air) {
         this.rimT = 0;
@@ -1930,7 +1941,7 @@ export class Court3D {
     else if (ev.k === "fire") this.lit = { team: ev.team, n: ev.n };
     else if (ev.k === "release") {
       const hot = !!sim.ents[ev.e]?.hot;
-      this.trailOn = (hot || ev.grade === "perfect") && ev.kind !== "ft" ? 1 : 0;
+      this.trailOn = (hot || (sim.arc ? sim.ball.fl?.perfect : ev.grade === "perfect")) && ev.kind !== "ft" ? 1 : 0;
       for (const t of this.trail) (t.material as THREE.MeshBasicMaterial).color.setHex(hot ? 0xff7a1a : 0x35e08a).multiplyScalar(this.picture ? (hot ? 3.2 : 1.9) : 1);
     } else if (ev.k === "hot" && ev.on) {
       const e = sim.ents[ev.e];
@@ -1952,7 +1963,9 @@ export class Court3D {
       else if (own || celebrates(ev.kind, ev.pts, ev.n, him, !!sim.arc?.rules.flow)) this.rigs[ev.e]?.act(own ?? (ev.kind === "dunk" ? "slam" : ev.pts === 3 ? "three" : "cheer"), undefined, own ? "own" : undefined, ev.n);
       if (big && !arcadeMoves()) for (const o of sim.ents) if (o.i !== ev.e && o.team === sim.ents[ev.e]?.team && (o.i + ev.n) % 3 === 0) this.rigs[o.i]?.act("clap");
       if (ev.kind === "dunk") this.rigs[ev.e]?.hangOn();
-      if (ev.kind === "dunk") this.punch = ev.oop || ev.over !== undefined ? 1.7 : 1.25;
+      if (ev.kind === "dunk") this.punch = ev.call ? (ev.call === "over" ? 1.9 : ev.oop ? 1.6 : 1.25) : ev.oop || ev.over !== undefined ? 1.7 : 1.25;
+      // (By kind: a lay-up a little, a jump shot more, a three more than a two, a perfect one the most of them.)
+      else if (ev.call) this.lean = Math.max(this.lean, (ev.call === "perfect" ? 0.95 : ev.call === "jumper" ? 0.5 : 0.25) + (ev.pts === 3 ? 0.2 : 0)) * (home(ev.e) ? 1 : 0.5);
       if (big) a?.shout(ev.glass ? "OFF THE GLASS" : ev.oop ? "ALLEY-OOP" : ev.kind === "dunk" ? "SLAM DUNK" : "THREE!", home(ev.e));
       if (home(ev.e)) a?.cheer(big ? 0.95 : 0.5);
     } else if (ev.k === "block") {
@@ -2598,7 +2611,8 @@ export class Court3D {
     }
     // It leans in a touch while a shot is going up.
     this.shotZoom += ((sim.ents.some((e) => e.shot && e.shot.rel < 0) ? 0.045 : b.state === "shot" ? 0.02 : 0) - this.shotZoom) * Math.min(1, dt * 5);
-    this.cam.zoom = 1 + this.punch * 0.07 + this.shotZoom;
+    this.lean = Math.max(0, this.lean - dt * 1.9);
+    this.cam.zoom = 1 + this.punch * 0.07 + this.lean * 0.075 + this.shotZoom;
     if (this.vig) this.vig.scale.z = 1;
     this.cam.updateProjectionMatrix();
     this.cam.lookAt(this.looked);

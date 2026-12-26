@@ -6,6 +6,7 @@
  * does (cpuOffense), and team defense (defend). A person's own player is never moved from here, and the computer
  * shoots with no timing bonus or penalty, so hands-off is exactly the rating.
  */
+import { headsOff } from "./ahead";
 import { arcTime } from "./arcade";
 import { plants, playing2 } from "./plays";
 import { clamp, CT, rimDist } from "./court";
@@ -416,7 +417,7 @@ export function defend(sim: HoopSim, side: 0 | 1) {
     if (m === h) {
       // On the ball: guard where he was a moment ago (quicker feet and better feel shorten the moment).
       const lag = clamp(9 - (d.pl.a.pdf - 70) * 0.16 - (d.pl.a.iq - 70) * 0.08, 3, 13);
-      const [px, py] = sim.was(lag) ?? [h.x, h.y];
+      const [px, py] = headsOff(sim, h, d, sim.was(lag) ?? [h.x, h.y]);
       const r = rimDist(px, py) || 1;
       const far = r > 24 && h.pl.a.tp < 70 ? 2.2 : 0;
       // In the backcourt he waits for the ball out past the arc (pressure picks up full court).

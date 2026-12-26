@@ -47,6 +47,11 @@ really cool". So these, and no more until Cory asks:
 
 Both teams play by all of it.
 
+**A or B, by the score** (`play/ahead.ts`, kept on the phone, not in the Old Gym or with friends). A is how it always was. In B, for
+both teams: the man on the ball goes where you are going and holds his ground by the rim; what a move does to him is what his feet
+were doing (no dice); a man who is beaten gives way, he is no wall; a dunk needs an open lane, else it is a lay-up; BEAT HIM is said
+when you are past him.
+
 ## You and your teammates
 You are one player all game, as in a career game. Buttons: SHOOT, PASS, MOVE with the ball; SCREEN, CALL, CUT without it;
 BLOCK, STEAL, TAKE (guard the man with the ball) on defense.

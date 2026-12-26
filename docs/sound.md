@@ -40,6 +40,16 @@ Only CC0 or public domain, only with Cory's yes. The originals stay outside the 
    `public/sounds/`, at most 1.5 MB (about two minutes), and its list into `tapes.ts`. Windows' own encoder does it (`convert.ps1`), nothing is installed.
 3. `scripts/sound/pack-check.ts <folder>` tries it on made sounds: every take comes back in its place, 99.8% the same or more.
 
+## A basket, by kind
+`HoopEar.basket()` in `audio/hoops.ts` says which: layup, roll, jumper, perfect, dunk, over. Not by the game's own words, they are too cheap (48 minutes of Park: 111 of 158 dunks
+"over" somebody, 7 with a man on the floor; 40 of a good thumb's 51 jumpers "perfect", 13 let go at the very step). If the `make` event carries `call`, that goes first.
+- The street's people say nothing to an ordinary basket. A perfect one: a single voice and a hand on the fence, at most every 12 seconds. A man put on the floor: all of them.
+- `bun scripts/sound/baskets.ts <wav> [cage|shore|arena]`.
+
+## The ball taken off somebody (basketball)
+`taken` for a strip (a flat hand on it, it is dragged away, it lands in the other's hands), `pickedOff` for a pass. Louder when his own man is in it, and no dribble for a quarter of a
+second after. `bun scripts/sound/steals.ts <wav>`.
+
 ## An iPhone's rules (read Dec 26, 2026; none of it tried on one)
 What `audio/keeper.ts` is built on, and where it was read:
 - The ring switch mutes Web Audio as long as the page's audio session is "ambient" (the default, said out loud since iOS 16.4) and no `<audio>` or
