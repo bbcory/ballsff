@@ -465,6 +465,9 @@ export interface Guest {
 
 const _aim = new THREE.Vector3();
 const _hipsAt = new THREE.Vector3();
+const _fp = new THREE.Vector3();
+const _fv = new THREE.Vector3();
+const _ft = new THREE.Vector3();
 export class Court3D {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -1286,6 +1289,188 @@ export class Court3D {
   private readonly tipAt = new THREE.Vector3();
   private readonly dodge = new Map<number, number>();
   private readonly at = new THREE.Vector3();
+  /** The pass in the air: from where, after how many steps in his hand, and how far it goes out to the side and up on its way. */
+  private readonly fly = { from: new THREE.Vector3(), start: new THREE.Vector3(), of: -1, pt: 99, hold: 0, side: 0, up: 0, set: false, to: new THREE.Vector3(), round: null as null | { a0: number; a1: number; r0: number; r1: number } };
+  /** A pass is one flight. Out of the hand it was in, to where the hands of the man it is for are going to be, and round or over whoever stands
+   *  in between by one curve that is chosen as it leaves: nothing takes hold of it on the way. */
+  private flies(sim: HoopSim, dt: number): THREE.Vector3 {
+    const b = sim.ball;
+    const f = this.fly;
+    const at = this.at;
+    const him = b.pick >= 0 ? b.pick : b.to;
+    const T = Math.max(3, b.pick >= 0 ? b.pT * b.pickAt : b.pT);
+    const near = (i: number, to: THREE.Vector3, out: THREE.Vector3) => {
+      const o = this.rigs[i]!;
+      const [p, q] = [o.palmAt(0, new THREE.Vector3()), o.palmAt(1, new THREE.Vector3())];
+      return out.copy(p.distanceToSquared(to) < q.distanceToSquared(to) ? p : q);
+    };
+    const thrower = this.lastHeld;
+    if (f.of !== b.to || b.pt < f.pt) {
+      f.of = b.to;
+      f.set = false;
+      f.side = f.up = 0;
+      f.start.copy(this.shown);
+      const gap = thrower >= 0 && this.rigs[thrower] ? near(thrower, this.shown, _fp).distanceTo(this.shown) : 0;
+      if (gap > 7) f.start.copy(_fp);
+      // (Down at the floor in a dribble: up into his hand first. A finger on it: it is still there for that.)
+      const tipped = sim.n - this.tippedAt < 4 && b.pT > 11;
+      f.hold = tipped ? 5 : gap > 0.8 && gap <= 7 ? Math.min(Math.ceil(gap / 0.8) + 1, Math.floor(T * 0.35)) : 0;
+      f.from.copy(f.start);
+      // (In the hand that is on the far side of him: he brings it round in front of himself and throws it from there, not out through his own chest.)
+      f.round = null;
+      const me = thrower >= 0 ? this.rigs[thrower] : undefined;
+      if (me && !tipped) {
+        me.hipsAt(_hipsAt).lerp(me.headAt(_fp), 0.5);
+        const [gx, gz] = [this.rigs[him]!.root.position.x - _hipsAt.x, this.rigs[him]!.root.position.z - _hipsAt.z];
+        const g = Math.hypot(gx, gz) || 1;
+        const [ox, oz] = [f.start.x - _hipsAt.x, f.start.z - _hipsAt.z];
+        const [long, lat] = [(ox * gx + oz * gz) / g, (ox * gz - oz * gx) / g];
+        if (long < 0.6 && Math.abs(lat) < 0.95) {
+          // (Angles from the way he throws it; round by the side it is on.)
+          const side = lat < 0 ? -1 : 1;
+          const a0 = Math.atan2(lat, long);
+          const a1 = side * Math.atan2(0.9, 0.65);
+          const [r0, r1] = [Math.hypot(long, lat), 1.11];
+          f.round = { a0, a1, r0, r1 };
+          f.hold = Math.max(f.hold, Math.min(Math.ceil((Math.abs(f.round.a0 - a1) * 1.1 + Math.abs(r1 - r0)) / 0.7), Math.max(2, Math.floor(T * 0.35))));
+        }
+      }
+    }
+    f.pt = b.pt;
+    const tipped = sim.n - this.tippedAt < b.pt + 4;
+    if (b.pt <= f.hold && thrower >= 0 && this.rigs[thrower]) {
+      near(thrower, this.shown, _fp);
+      if (tipped) _fp.sub(f.start).clampLength(0, 0.4).add(f.start);
+      const k = smooth(b.pt / Math.max(1, f.hold));
+      at.copy(f.start).lerp(_fp, k);
+      if (f.round) {
+        const me = this.rigs[thrower]!;
+        me.hipsAt(_hipsAt).lerp(me.headAt(_fv), 0.5);
+        const [gx, gz] = [this.rigs[him]!.root.position.x - _hipsAt.x, this.rigs[him]!.root.position.z - _hipsAt.z];
+        const g = Math.hypot(gx, gz) || 1;
+        const a = lerp(f.round.a0, f.round.a1, k);
+        const far = lerp(f.round.r0, f.round.r1, smooth(k * 2));
+        const [long, lat] = [Math.cos(a) * far, Math.sin(a) * far];
+        at.x = _hipsAt.x + (long * gx + lat * gz) / g;
+        at.z = _hipsAt.z + (long * gz - lat * gx) / g;
+      }
+      f.from.copy(at);
+    } else {
+      // How far he will have come in so many seconds. He is on his way somewhere, and stops when he is there: that says more than how fast he goes.
+      const goes = (i: number, secs: number, out: THREE.Vector3) => {
+        const e = sim.ents[i]!;
+        const v = Math.hypot(e.vx, e.vy);
+        const [gx, gy] = [e.tx - e.x, e.ty - e.y];
+        const g = Math.hypot(gx, gy);
+        // (A man with a thumb on him goes where the thumb says; where the game last sent him means nothing.)
+        const steered = (sim.human[0] && sim.ctrl[0] === i) || (sim.human[1] && sim.ctrl[1] === i);
+        const with_ = steered ? -1 : g > 0.3 && v > 0.5 ? (gx * e.vx + gy * e.vy) / (g * v) : 1;
+        let [mx, my] = [0, 0];
+        if (with_ > 0.2) {
+          const far = Math.min(g, Math.max(v, Math.min(14, g * 3)) * secs);
+          if (g > 0.05) [mx, my] = [(gx / g) * far, (gy / g) * far];
+        } else {
+          // (Turning round, or steered by a thumb: a little of the way he is going.)
+          const t = 0.3 * (1 - Math.exp(-secs / 0.3));
+          [mx, my] = [e.vx * t, e.vy * t];
+        }
+        return out.set(this.wx(e.x + mx) - this.wx(e.x), 0, this.wz(e.y + my) - this.wz(e.y));
+      };
+      const w = clamp((b.pt - f.hold) / Math.max(1, T - f.hold), 0, 1);
+      const left = Math.max(0, T - b.pt) / 60;
+      const o = this.rigs[him]!;
+      // Where his hands will be: in front of him while it is far off, and more and more where they really are.
+      // (The man it is for keeps the pace he has: his hands are out for it as he runs.)
+      const e_ = sim.ents[him]!;
+      _fv.set(this.wx(e_.x + e_.vx) - this.wx(e_.x), 0, this.wz(e_.y + e_.vy) - this.wz(e_.y)).clampLength(0, 24).multiplyScalar(left);
+      const to = _ft.copy(o.root.position).add(_fv);
+      const back = _fp.copy(f.from).sub(to).setY(0);
+      to.addScaledVector(back, Math.min(0.4, 1.3 / (back.length() || 1))).setY(o.root.position.y + 4.6);
+      near(him, this.shown, _fp).add(_fv);
+      // (Not far off that line for them: his hands come to the ball, the ball doesn't come after his hands.)
+      const off = _fp.sub(to);
+      const flat = Math.hypot(off.x, off.z);
+      if (flat > 2) [off.x, off.z] = [(off.x * 2) / flat, (off.z * 2) / flat];
+      to.addScaledVector(off, smooth((w - 0.1) / 0.8));
+      // (In front of him, on the side it comes from: with his hands at his chest it would end inside him.)
+      o.hipsAt(_hipsAt).lerp(o.headAt(_fp), 0.5).add(_fv.multiplyScalar(1));
+      const [ix, iz] = [to.x - _hipsAt.x, to.z - _hipsAt.z];
+      const [bx, bz] = [f.from.x - _hipsAt.x, f.from.z - _hipsAt.z];
+      const bl = Math.hypot(bx, bz) || 1;
+      const inside = 0.95 - Math.hypot(ix, iz);
+      if (inside > 0) (to.x += (bx / bl) * inside), (to.z += (bz / bl) * inside);
+      // (One place, that only drifts: every twitch of his arms and his feet would be a twitch of the ball.)
+      if (!f.set) f.to.copy(to);
+      else f.to.lerp(to, 1 - Math.exp(-dt * 11));
+      to.copy(f.to);
+      const [dx, dz] = [to.x - f.from.x, to.z - f.from.z];
+      const l = Math.hypot(dx, dz) || 1;
+      const first = !f.set;
+      // (How high it goes by itself: what it is judged by is what is drawn.)
+      const arc = Math.min(0.9, (T / 60) * 2);
+      f.set = true;
+      // (A lob goes over everybody as it is.)
+      if (!b.lob && (first || w < 0.8)) {
+        // (Chosen as it leaves. After that it only gives a little, for a man still ahead of it who has moved.)
+        // The one curve: as little of it as gets it past everybody. Not much to the side in a short time, or it would swerve: then it brushes him.
+        const N = T - f.hold;
+        const wide = Math.min(2.2, 0.45 * (N / 12) ** 2);
+        const men: { at: { w: number; lat: number }[]; top: number; low: number }[] = [];
+        this.rigs.forEach((m, i) => {
+          if (i === him || i === thrower) return;
+          m.headAt(_fp);
+          const [hx, hz] = [(_fp.x + m.root.position.x) / 2 - f.from.x, (_fp.z + m.root.position.z) / 2 - f.from.z];
+          const w0 = clamp((hx * dx + hz * dz) / (l * l), 0, 1);
+          const then = (Math.max(0, w0 - w) * N) / 60;
+          // (Where he will be when it comes by, a little sooner and a little later.)
+          const at_ = [0.7, 1, 1.3].flatMap((k) => {
+            goes(i, then * k, _fv);
+            const [mx, mz] = [hx + _fv.x, hz + _fv.z];
+            const wi = (mx * dx + mz * dz) / (l * l);
+            return wi > w + 0.02 && wi < 0.97 ? [{ w: wi, lat: (mx * dz - mz * dx) / l }] : [];
+          });
+          if (at_.length) men.push({ at: at_, top: _fp.y + 0.9, low: m.root.position.y + 2.4 });
+        });
+        let best = 1e9;
+        let [side_, up_] = [f.side, f.up];
+        for (let j = -6; j <= 6; j++)
+          for (const up of N > 20 ? [0, 1, 2, 3, 4, 5] : N > 14 ? [0, 1, 2, 3] : [0, 0.6, 1.2]) {
+            const side = (j / 6) * wide;
+            let bad = Math.abs(side) * 0.12 + up * 0.09 + (first ? 0 : Math.abs(side - f.side) * 0.5 + Math.abs(up - f.up) * 0.3);
+            for (const m of men)
+              for (const p of m.at) {
+                const c = 4 * p.w * (1 - p.w);
+                const y = lerp(f.from.y, to.y, p.w) + (arc + up) * c;
+                if (y > m.top || y < m.low) continue;
+                bad += (Math.max(0, 1.05 - Math.abs(side * c - p.lat)) * 3) / m.at.length;
+              }
+            if (bad < best) [best, side_, up_] = [bad, side, up];
+          }
+        if (first) [f.side, f.up] = [side_, up_];
+        else {
+          f.side += clamp((side_ - f.side) * 0.12, -0.06, 0.06);
+          f.up += clamp((up_ - f.up) * 0.12, -0.08, 0.08);
+        }
+      }
+      const c = 4 * w * (1 - w);
+      at.copy(f.from).lerp(to, w);
+      at.x += (f.side * c * dz) / l;
+      at.z -= (f.side * c * dx) / l;
+      if (b.lob) at.y = lerp(b.z + (f.from.y - 4.6) * (1 - w), to.y, smooth((w - 0.55) / 0.45));
+      else at.y += (arc + f.up) * c;
+    }
+    at.y = Math.max(at.y, CT.ballR);
+    if (dt > 0) at.sub(this.shown).clampLength(0, 77 * dt).add(this.shown);
+    if (dt > 0) this.going.copy(at).sub(this.shown).divideScalar(dt).clampLength(0, 50);
+    const whose = `pass ${b.to}`;
+    this.hisT = whose === this.whose ? this.hisT + dt : 0;
+    this.whose = whose;
+    this.slipT = 1;
+    this.aimV.copy(at).sub(this.aimed);
+    this.aimed.copy(at);
+    this.shown.copy(at);
+    return at;
+  }
   /** The ball as it is seen. The game has it at a man's middle, or gives it to one who is not touching it yet; here it leaves the hand it was
    *  in, goes round whoever is in the way, and comes into the hand that has it next. It is never anywhere it could not have got to. */
   private showBall(sim: HoopSim, holder: number, dt: number, x: number, y: number, z: number): THREE.Vector3 {
@@ -1298,6 +1483,7 @@ export class Court3D {
       const [p, q] = [r.palmAt(0, new THREE.Vector3()), r.palmAt(1, new THREE.Vector3())];
       return both && p.distanceTo(q) < 1.6 ? p.lerp(q, 0.5) : p.distanceToSquared(at) < q.distanceToSquared(at) ? p : q;
     };
+    if (arcadeMoves() && b.state === "pass" && b.pT > 0 && !(b.lob && (sim.arc as { stunt?: { glass?: unknown } | null } | null)?.stunt?.glass) && !this.snap && this.shown.y > -50) return this.flies(sim, dt);
     if (b.state === "pass" && b.pT > 0) {
       const him = b.pick >= 0 ? b.pick : b.to;
       const u = b.pt / b.pT / (b.pick >= 0 ? Math.max(0.05, b.pickAt) : 1);
@@ -2033,6 +2219,7 @@ export class Court3D {
       cx.onBall = cx.guard && holder >= 0 && e.man === holder;
       cx.incoming = b.state === "pass" && b.to === i && b.pT > 0 ? clamp(b.pt / b.pT, 0, 1) : -1;
       cx.lob = b.lob;
+      cx.meet = arcadeMoves() && b.state === "pass" && !b.lob && this.fly.set && this.fly.of === b.to && b.pt > this.fly.hold && i === (b.pick >= 0 ? b.pick : b.to) ? this.fly.to : undefined;
       // (A man who is going to pick it off has his hands out for it too, in the last of it.)
       if (arcadeMoves() && b.state === "pass" && b.pick === i && b.pT > 0) {
         const u = b.pt / b.pT / Math.max(0.05, b.pickAt);
