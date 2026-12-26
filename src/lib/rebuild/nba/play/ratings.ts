@@ -44,6 +44,10 @@ export const FEEL = {
   /** Passing: how much faster it gets there (feet a second) and what a pass on the money adds to the shot (pac); steps his man is late (vsn). */
   pac: [0.7, 0.003],
   vsn: 1.2,
+  /** And what a teammate's shot off his pass is worth, because he saw him before anybody else did (vsn). */
+  sees: 0.006,
+  /** First step (acc): how many steps further behind any move toward the basket or across leaves his man. */
+  gone: 0.4,
   /** His pull on a rebound at each end, on top of what it was. */
   board: 0.6,
   tired: { speed: 0.11, jump: 0.16, shot: 0.12, window: 0.8 },
@@ -112,6 +116,8 @@ export const springs = (sim: HoopSim, e: Ent): number => over(sim, e, fineOf(e.p
 export const handles = (sim: HoopSim, e: Ent): number => clamp(1 + over(sim, e, fineOf(e.pl).swb) * FEEL.swb, 0.8, 1.12);
 export const zips = (sim: HoopSim, e: Ent): number => over(sim, e, fineOf(e.pl).pac) * FEEL.pac[0];
 /** A pass on the money, or one the shooter has to reach for. */
-export const onTheMoney = (sim: HoopSim, passer: Ent): number => over(sim, passer, fineOf(passer.pl).pac) * FEEL.pac[1];
+export const onTheMoney = (sim: HoopSim, passer: Ent): number => over(sim, passer, fineOf(passer.pl).pac) * FEEL.pac[1] + over(sim, passer, fineOf(passer.pl).vsn) * FEEL.sees;
+/** How much further behind his first step leaves his man (steps of a sixtieth). */
+export const leaves = (sim: HoopSim, e: Ent): number => over(sim, e, fineOf(e.pl).acc) * FEEL.gone;
 export const seesIt = (sim: HoopSim, e: Ent): number => Math.round(over(sim, e, fineOf(e.pl).vsn) * FEEL.vsn);
 export const boards = (sim: HoopSim, e: Ent): number => over(sim, e, e.side === 0 ? e.pl.a.orb : e.pl.a.drb) * FEEL.board;

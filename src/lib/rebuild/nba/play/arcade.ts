@@ -225,6 +225,8 @@ export class Arc {
   rushed = { team: -1, until: -1 };
   /** A man whose defender lunged at nothing: nobody is home for him until this step. */
   /** `plays`: a move that caught his man: nobody gets a clean go at the ball for a moment. */
+  /** On fire as of the last step: so that it can be said when it goes out. */
+  burning: [boolean, boolean] = [false, false];
   /** When this trip began (steps). */
   turned = { trip: -1, n: 0 };
   safe = { e: -1, until: -1 };
@@ -683,6 +685,13 @@ function asSeen(sim: HoopSim, d: Ent): Cue | null {
 /** Once a step: a person's move against a person comes to its end, and what the defender is being shown is written down. */
 export function arcStep(sim: HoopSim) {
   const a = sim.arc!;
+  for (const t of [0, 1] as const) {
+    if (a.fire[t] > sim.n) a.burning[t] = true;
+    else if (a.burning[t]) {
+      a.burning[t] = false;
+      sim.events.push({ k: "cold", n: sim.n, team: t });
+    }
+  }
   if (a.turned.trip !== sim.trips) a.turned = { trip: sim.trips, n: sim.n };
   const tell = a.tell;
   if (tell?.beat !== undefined) {

@@ -18,7 +18,7 @@ import { cpuOffense, crash, defend, offenseSpots, startSpots } from "./ai";
 import { Arc, ARC, arcBlock, arcContest, arcFeet, arcFloor, arcLateStick, arcLob,  arcReach, arcRead, arcSpot, arcStep, arcWait, cpuArcade, heatUp, isGone, onFire, READ, reading, rushed, softness, takeBall, type ArcadeRules } from "./arcade";
 import { breakHim, charged, crowd, layThere, leaning, playing2, PLAYS2, poster, seenIt, type Fell } from "./plays";
 import { FULL, runs, smothers, taking } from "./takeover";
-import { boards, bursts, FEEL, firstStep, handles, hisDefense, hisShot, isHim, onTheMoney, seesIt, springs, starts, tired, tiring, zips } from "./ratings";
+import { boards, bursts, FEEL, firstStep, handles, hisDefense, hisShot, isHim, leaves, onTheMoney, seesIt, springs, starts, tired, tiring, zips } from "./ratings";
 import { canGlass, caughtHow, type Caught, chaserOf, cpuChase, dived, glassAt, leapAt, lobHang, offGlass, reachFor, STUNT, stunting, trailer } from "./stunts";
 import { askStep, goesOut, STOP, stopFor, Stops, type StopWhy } from "./stops";
 import { FLOW, flowing, getBack, giveOver, hurrying, leak, outPass, outStep, runOut, stopBall, takeOut, workIt } from "./flow";
@@ -273,7 +273,9 @@ export type Ev =
   | { k: "wall"; n: number; e: number; by: number }
   | { k: "tip"; n: number; e: number; by: number }
   | { k: "show"; n: number; e: number }
-  | { k: "fire"; n: number; team: 0 | 1; e: number };
+  | { k: "fire"; n: number; team: 0 | 1; e: number }
+  /** Arcade: that team's fire has gone out (time was up, or the other side put it out). */
+  | { k: "cold"; n: number; team: 0 | 1 };
 
 /**
  * One recorded input: [step, side, code, a, b]. Codes: 0 stick (a, b = −127…127), 1 SHOOT down, 2 SHOOT up,
@@ -1300,7 +1302,7 @@ export class HoopSim {
         if (more) this.fire(e, "ankle");
         if (less) this.fire(d, "braces");
         if (this.bx(e.pl, "quick")) this.fire(e, "quick");
-        beat = Math.round(clamp((beat + more + (taking(this, e) === "ply" ? FULL.ply.freeze : 0)) * (1 - less), 1, 40));
+        beat = Math.round(clamp((beat + more + (taking(this, e) === "ply" ? FULL.ply.freeze : 0) + (kind === "back" || kind === "hesi" ? 0 : leaves(this, e))) * (1 - less), 1, 40));
         if (timed && beat >= 12) this.charge(e, "beat");
       }
       if (old?.stale) beat = Math.round(beat * 0.4);

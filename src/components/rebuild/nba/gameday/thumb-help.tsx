@@ -1,0 +1,136 @@
+/**
+ * Arcade basketball: everything on the screen that explains the right thumb. The ring at the feet of the man a tap goes to, one lesson
+ * with a moving thumb, the name of the move he just made, and the same swipes as one small picture. What to say when: teach.ts.
+ */
+import { forwardRef, useImperativeHandle, useRef, useState } from "react";
+import type { Ent, HoopSim, MoveKind } from "@/lib/rebuild/nba/play/sim";
+import { CALLED, learn, LESSON, lessonFor, readLearned, TEACH, type Learned, type Lesson } from "./teach";
+import type { Role } from "./thumb";
+
+interface Floor {
+  project(x: number, y: number, z: number): [number, number] | null;
+}
+export interface ThumbHelpHandle {
+  frame(s: HoopSim, me: Ent, role: Role, floor: Floor | null, now: number): void;
+  /** He did it. */
+  did(k: Lesson): void;
+  /** A move of his came off: its name, by him. */
+  named(kind: MoveKind): void;
+}
+
+export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons and names (the ring is always there). */ teach: boolean }>(function ThumbHelp({ teach }, ref) {
+  const ring = useRef<HTMLDivElement>(null);
+  const word = useRef<HTMLDivElement>(null);
+  const spot = useRef<HTMLDivElement>(null);
+  const [now, setNow] = useState<Lesson | null>(null);
+  const [name, setName] = useState<{ id: number; text: string } | null>(null);
+  const st = useRef<{ l: Learned | null; on: Lesson | null; until: number; rest: number; look: number; who: number; since: number }>({ l: null, on: null, until: 0, rest: 0, look: 0, who: -1, since: 0 });
+  const stop = (t: number, rest = TEACH.restMs) => {
+    st.current.on = null;
+    st.current.rest = t + rest;
+    setNow(null);
+  };
+  useImperativeHandle(ref, () => ({
+    did(k) {
+      learn(k);
+      const q = st.current;
+      q.l = readLearned();
+      if (q.on === k) stop(performance.now(), 2500);
+    },
+    named(kind) {
+      if (!teach || learn(`named_${kind}`) > TEACH.names) return;
+      setName({ id: performance.now(), text: CALLED[kind] });
+    },
+    frame(s, me, role, floor, t) {
+      const q = st.current;
+      // Who gets it: looked at ten times a second, and he keeps the ring for a moment so that it doesn't jump about.
+      const b = s.ball;
+      const flying = b.state === "pass" && s.ents[b.to]?.side === 0 && me.side === 0;
+      if (flying) (q.who = b.to), (q.since = t);
+      else if (t - q.look > 100) {
+        q.look = t;
+        const has = role === "ball" && b.state === "held" && b.holder === me.i && s.phase === "live";
+        const to = has ? (s.passTarget(me)?.i ?? -1) : -1;
+        if (!has || q.who < 0 || (to !== q.who && t - q.since > 280)) (q.who = to), (q.since = t);
+        if (teach) {
+          q.l ??= readLearned();
+          if (q.on && t > q.until) stop(t);
+          if (!q.on && t > q.rest) {
+            const k = lessonFor(s, me, role, q.l, s.ents[q.who] ?? null);
+            if (k) {
+              q.on = k;
+              q.until = t + TEACH.showMs;
+              q.l[`saw_${k}`] = learn(`saw_${k}`);
+              setNow(k);
+            }
+          } else if (q.on && (role === "def") !== ["stay", "steal", "block"].includes(q.on)) stop(t, 1500);
+        }
+      }
+      const m = q.who >= 0 ? s.ents[q.who] : null;
+      const p = m && floor ? floor.project(m.x, m.y, 0.1) : null;
+      if (ring.current) {
+        ring.current.style.opacity = p ? "1" : "0";
+        ring.current.dataset["in"] = flying ? "1" : "";
+        if (p) ring.current.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) translate(-50%, -50%)`;
+      }
+      // The pass lesson is drawn on the man himself.
+      if (spot.current) {
+        const c = q.on === "pass" && m && floor ? floor.project(m.x, m.y, 3.4) : null;
+        spot.current.style.opacity = c ? "1" : "0";
+        if (c) spot.current.style.transform = `translate(${c[0].toFixed(1)}px, ${c[1].toFixed(1)}px)`;
+      }
+      if (word.current) {
+        const h = floor?.project(me.x, me.y, me.pl.ht / 24);
+        word.current.style.transform = h ? `translate(${(h[0] + 26).toFixed(1)}px, ${h[1].toFixed(1)}px) translate(0, -50%)` : "translate(-999px, -999px)";
+      }
+    },
+  }));
+  return (
+    <>
+      <div ref={ring} data-who="" className="nbp-who pointer-events-none absolute left-0 top-0 opacity-0" aria-hidden />
+      <div ref={word} className="pointer-events-none absolute left-0 top-0 whitespace-nowrap">
+        {name && <span key={name.id} className="nbp-named font-display text-[17px] uppercase leading-none text-foreground drop-shadow">{name.text}</span>}
+      </div>
+      <div ref={spot} className="pointer-events-none absolute left-0 top-0 opacity-0" aria-hidden>
+        <span className="nbp-thumb" data-go="tap" />
+      </div>
+      {now && (
+        <div key={now} data-lesson={now} className="nbp-lesson pointer-events-none absolute flex items-center gap-3" style={{ right: "calc(var(--side-r, 0px) + 206px)" }}>
+          {now !== "pass" && (
+            <span className="relative block h-14 w-14" aria-hidden>
+              <span className="nbp-thumb left-1/2 top-1/2" data-go={LESSON[now].go} />
+            </span>
+          )}
+          <span className="rounded-lg bg-background/75 px-3 py-2 text-[15px] font-bold leading-none">{LESSON[now].say}</span>
+        </div>
+      )}
+    </>
+  );
+});
+
+/** The swipes as one picture: a phone on its side, the left thumb on the stick, the right one with its three ways and a tap. */
+export function SwipePicture() {
+  const t = "fill-foreground text-[8px] font-bold";
+  return (
+    <svg viewBox="0 0 280 126" className="mt-1 w-full border border-border bg-surface-2" role="img" aria-label="Left thumb moves him. Right thumb with the ball: up attacks, sideways is a crossover, down is a step back, tap a man to pass.">
+      <path d="M128 8V118" className="stroke-border" strokeWidth="1.5" strokeDasharray="4 4" />
+      <circle cx="58" cy="66" r="25" className="fill-none stroke-foreground/50" strokeWidth="2" />
+      <circle cx="66" cy="57" r="10" className="fill-foreground" />
+      <text x="58" y="110" textAnchor="middle" className={t}>Move</text>
+      <g className="fill-none stroke-primary" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M190 48V26M184 32l6-6 6 6" />
+        <path d="M190 78v22M184 94l6 6 6-6" />
+        <path d="M175 63h-20M161 57l-6 6 6 6" />
+        <path d="M205 63h20M219 57l6 6-6 6" />
+      </g>
+      <circle cx="190" cy="63" r="10" className="fill-foreground" />
+      <text x="190" y="18" textAnchor="middle" className={t}>Attack</text>
+      <text x="190" y="115" textAnchor="middle" className={t}>Step back</text>
+      <text x="153" y="82" textAnchor="middle" className={t}>Crossover</text>
+      <ellipse cx="252" cy="44" rx="13" ry="5" className="fill-none stroke-primary" strokeWidth="2" />
+      <path d="M252 42V28" className="stroke-foreground" strokeWidth="5" strokeLinecap="round" />
+      <circle cx="252" cy="20" r="4.5" className="fill-foreground" />
+      <text x="252" y="60" textAnchor="middle" className={t}>Tap: pass</text>
+    </svg>
+  );
+}
