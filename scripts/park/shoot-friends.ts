@@ -395,6 +395,90 @@ async function footLeave() {
   console.log("at the end:", await js("says(0)"));
 }
 
+// The way in, football: the maker makes a game, the friend opens the invitation's link (no typing), both ready, the
+// field. Timed from the maker's first tap. Then the three not yet seen with the field's own drawing of the line: the
+// friend holds his phone the other way round, the maker's phone goes (the longest line), and the field's end.
+async function wayIn() {
+  await call("Emulation.setDeviceMetricsOverride", {
+    width: 830,
+    height: 880,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await call("Page.navigate", {
+    url: `http://127.0.0.1:${port}/friends.html?phones=2&ms=${MS}&lost=${LOST}&foot=1&men=1&to=6`,
+  });
+  await Bun.sleep(1500);
+  await js(HELP);
+  if (
+    !(await until(
+      "the first screen",
+      "[0,1].every((k) => window.F && F(k) && [...F(k).querySelectorAll('button')].some((b) => b.textContent.includes('Make a game')))",
+      90,
+    ))
+  )
+    return;
+  const t0 = Date.now();
+  const since = () => ((Date.now() - t0) / 1000).toFixed(1);
+  await js("tap(0, 'Make a game')");
+  await until("the code", "!!F(0).querySelector('[aria-label^=\"Code\"]')", 10);
+  const code = String(await js("F(0).querySelector('[aria-label^=\"Code\"]').textContent.trim()"));
+  console.log(`code after ${since()} s`);
+  await shot("way-1-maker-room");
+  await both("maker has a code");
+  // The friend holds his phone the other way round, and opens the link he was sent.
+  await js(
+    `(() => { const f = document.querySelectorAll('iframe')[1]; f.contentWindow.localStorage.setItem('bb.turn.v1', JSON.stringify({ way: -1, auto: false, no: false })); f.src = f.src + '&park=${code}&pg=foot'; return true; })()`,
+  );
+  const t1 = Date.now();
+  if (!(await until("both in the room", "says(0).includes('Sam') && says(1).includes('Cory')", 30)))
+    return void (await shot("way-no-room"));
+  console.log(
+    `friend in the room ${((Date.now() - t1) / 1000).toFixed(1)} s after opening the link, no tap`,
+  );
+  await shot("way-2-both");
+  await both("both in the room");
+  await js('tap(1, "I\'m ready")');
+  await Bun.sleep(1200);
+  await js("tap(0, 'Play')");
+  const FIELD =
+    "[0,1].every((k) => !!F(k).querySelector('canvas') && !says(k).includes('Joining'))";
+  if (!(await until("the field on both", FIELD, 45))) return void (await shot("way-no-field"));
+  console.log(`field on both ${since()} s after the maker's first tap`);
+  for (let i = 0; i < 14; i++) {
+    await js(PICK);
+    await Bun.sleep(700);
+  }
+  await shot("way-3-field");
+  await both("in the game");
+  // The maker's phone is gone.
+  await js("document.querySelectorAll('iframe')[0].src = 'about:blank'");
+  for (const [n, wait] of [
+    [4, 3000],
+    [5, 2500],
+    [6, 6000],
+  ] as const) {
+    await Bun.sleep(wait);
+    await shot(`way-${n}-maker-gone`);
+    console.log(`maker gone (${n}):`, await js("says(1)"));
+  }
+  for (let i = 0; i < 300; i++) {
+    if (
+      (await js(
+        "[...F(1).querySelectorAll('button')].some((b) => b.textContent.trim() === 'Leave') && !says(1).includes('Against')",
+      )) === true
+    )
+      break;
+    await js(
+      `(() => { const d = F(1); (d.querySelector('button[class*="h-[70px]"]') || d.querySelector('button[class*="h-14 border"]'))?.click(); })()`,
+    );
+    await Bun.sleep(700);
+  }
+  await Bun.sleep(500);
+  await shot("way-7-field-end");
+  console.log("the field's end:", await js("says(1)"));
+}
+
 // A phone's app put away (true) and opened again (false), as the page hears it.
 const away = (k: number, on: boolean) =>
   js(
@@ -629,6 +713,7 @@ else if (WHICH === "footback")
     "[0,1].every((k) => !!F(k).querySelector('canvas') && !says(k).includes('Joining'))",
   );
 else if (WHICH === "nocard") await noCard();
+else if (WHICH === "way") await wayIn();
 else if (WHICH === "unseen") {
   // Everything in one turn: football, then the page that says it can't, then basketball.
   await comeBack(

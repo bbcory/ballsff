@@ -24,7 +24,8 @@ describe("the invitation", () => {
   });
   it("only five letters are a code", () => {
     expect(cleanCode(" abcde ")).toBe("ABCDE");
-    for (const bad of ["ABCD", "ABCDEF", "AB1DE", "<b>AB", "", null, 5]) expect(cleanCode(bad)).toBe("");
+    for (const bad of ["ABCD", "ABCDEF", "AB1DE", "<b>AB", "", null, 5])
+      expect(cleanCode(bad)).toBe("");
     expect(readInvite("?park=javascript:1")).toBeNull();
     expect(readInvite("?at=gameday")).toBeNull();
   });
