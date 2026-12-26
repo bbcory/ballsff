@@ -27,6 +27,22 @@ function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w: number
   c.clearRect(0, 0, w, h);
   const b = s.free.ball;
   if (!b || s.free.held) return void (tail.length = 0);
+  // Its shadow on the ground under it, and the way it still has to go: where it is over the field can be seen without looking up.
+  const dot = (x: number, y: number, r: number, fill: string) => {
+    c.beginPath();
+    for (let a = 0; a <= 20; a++) {
+      const p = st.project(x + Math.cos((a / 10) * Math.PI) * r, y + Math.sin((a / 10) * Math.PI) * r, 0.03);
+      if (!p[3]) return;
+      a ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]);
+    }
+    c.fillStyle = fill;
+    c.fill();
+  };
+  if (!s.free.dead) {
+    if (!b.loose) for (let k = 1; k < 9; k++) dot(b.x + ((b.aim.x - b.x) * k) / 9, b.y + ((b.aim.y - b.y) * k) / 9, 0.13, "rgba(255,255,255,0.55)");
+    dot(b.x, b.y, 0.62, "rgba(4,8,18,0.7)");
+    dot(b.x, b.y, 0.3, "rgba(255,212,71,0.95)");
+  }
   if (!s.free.dead && !b.loose) {
     c.beginPath();
     let open = false;
@@ -44,15 +60,16 @@ function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w: number
     c.stroke();
   }
   const at = st.ballAt();
-  if (!at[3] || at[1] < 0 || at[0] < 0 || at[0] > w) {
-    // Not in the picture yet: a light at the edge, where it will come in.
-    tail.length = 0;
-    const p = at[3] ? at : st.project(b.x, b.aim.y, 3), x = Math.max(24, Math.min(w - 24, p[0])), g = c.createRadialGradient(x, 74, 2, x, 74, 26);
+  const inside = at[3] && at[1] > 0 && at[1] < h && at[0] > 0 && at[0] < w;
+  if (!inside || at[1] < 44) {
+    // Not in the picture yet, or only just peeping in at the top: a light at the edge, where it comes in.
+    const p = at[3] ? at : st.project(b.x, b.aim.y, 3), x = Math.max(24, Math.min(w - 24, p[0])), y = 30, g = c.createRadialGradient(x, y, 2, x, y, 30);
     g.addColorStop(0, "rgba(255, 236, 150, 0.95)");
     g.addColorStop(1, "rgba(255, 212, 71, 0)");
+    c.globalAlpha = 1;
     c.fillStyle = g;
-    c.fillRect(x - 26, 48, 52, 52);
-    return;
+    c.fillRect(x - 30, 0, 60, 60);
+    if (!inside) return void (tail.length = 0);
   }
   tail.push([at[0], at[1]]);
   if (tail.length > 18) tail.shift();
@@ -121,7 +138,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     // (Park's practice: he is where he was, still moving as he was; the passer comes along, and the corner is there beside him.)
     if (flow && before && mode !== "corner" && before.mode !== "corner") {
       // The field has no end for him: past the middle everything goes back by ten yards, line on line, so nothing is seen of it.
-      const s = sim.current, far = s.room.far - 34, y = before.me.y > far ? before.me.y - Math.ceil((before.me.y - far) / 10) * 10 : Math.max(0, before.me.y);
+      const s = sim.current, far = s.room.far - 38, y = before.me.y > far ? before.me.y - Math.ceil((before.me.y - far) / 10) * 10 : Math.max(0, before.me.y);
       s.stands(before.me, y);
     }
     // (A thumb that is still down keeps running him.)
