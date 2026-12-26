@@ -2,6 +2,8 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@/styles.css";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ParkPlay } from "@/components/park/play";
 import { CareerHoopGame } from "@/components/career/nba/engine/game-screen";
 import { NbaPractice } from "@/components/rebuild/nba/gameday/practice";
 import { newCareer } from "@/lib/career/core";
@@ -27,7 +29,11 @@ function Career() {
   }, []);
   return ask ? <CareerHoopGame ask={ask} onDone={again} onQuit={again} /> : null;
 }
-const Page = () => (m === "career" ? <Career /> : <NbaPractice open={m as "game" | "half" | "def"} team={Number(q.get("team") ?? 3)} onClose={again} />);
+const Page = () => (m === "career" ? <Career /> : m === "park" ? <ParkPlay onClose={again} /> : <NbaPractice open={m as "game" | "half" | "def"} team={Number(q.get("team") ?? 3)} onClose={again} />);
 // (The pause menu asks the router whether the page may be left.)
 const router = createRouter({ routeTree: createRootRoute({ component: Page }), history: createMemoryHistory({ initialEntries: ["/"] }) });
-createRoot(document.getElementById("root")!).render(<RouterProvider router={router as never} />);
+createRoot(document.getElementById("root")!).render(
+  <QueryClientProvider client={new QueryClient()}>
+    <RouterProvider router={router as never} />
+  </QueryClientProvider>,
+);

@@ -23,6 +23,13 @@ export interface ParkRules {
   /** Points that win it (21), and by how many (2). */
   to?: number;
   by?: number;
+  /**
+   * The Old Gym: five on five on the WHOLE floor. To 21, win by two, no free throws, and the park's air, style and fence, but
+   * two baskets: nothing is taken back, nothing is checked, and the game is the arcade game's own that never stops (`flow`).
+   */
+  full?: boolean;
+  /** A game carried on: how often each man has had the ball at a check so far (man, times). */
+  tops?: [number, number][];
   /** Ones and twos in place of twos and threes. */
   ones?: boolean;
   /** Who has it first: 0 home, 1 away. */
@@ -63,8 +70,10 @@ export const parkAir = (sim: HoopSim, e: Ent) => (sim.arc && sim.n < sim.arc.fir
  * the jump stops it. True = nobody did: it is good. (What a met one is worth is the game's own business, as before.)
  */
 export function parkSlam(sim: HoopSim, e: Ent, by: Ent | null): boolean {
-  if (by) return false;
+  // On fire it is good unless it is sent back: a jump timed right can still block it (the game's own chance), but it never
+  // simply misses. So a wild one ends in a basket or in a block, and nothing in between.
   if (sim.arc && sim.n < sim.arc.fire[e.team]) return true;
+  if (by) return false;
   // Whoever was standing in his way when he took off (he has been run into since, so where he stands now says nothing).
   for (const i of sim.park!.setFor.get(e.i) ?? []) {
     const d = sim.ents[i]!;
@@ -88,6 +97,9 @@ function setBodies(sim: HoopSim, e: Ent): number[] {
   return out;
 }
 
+/** A man broken down by a team on fire: how fast he leaves (feet a second; he slows as he goes, about ten feet in all) and for how long (steps). */
+export const SLIDE = { speed: 36, steps: 90, beat: 24 } as const;
+
 /** STYLE: what fills the HEAT bar here on top of the arcade game's own plays. Doing something else than last time is what pays. */
 export const STYLE = { fresh: 7, assist: 5, stale: -3 } as const;
 
@@ -102,6 +114,9 @@ export class Park {
   still = 0;
   /** A basket was just scored: the man taking it out, until he has it. */
   out = -1;
+  /** When each person's man last called for the ball, and how many checks each has been given (several people in a squad). */
+  readonly calls = new Map<number, number>();
+  readonly tops = new Map<number, number>();
   /** Where everybody stood on the last step that was played (a whistle's check starts the walk from there). */
   was: [number, number][] = [];
   /** The ball is being checked after a basket (null = it is in play). */
@@ -154,7 +169,7 @@ export function parkBoard(sim: HoopSim): string {
 export function parkAfter(sim: HoopSim, r: TripResult): boolean {
   const p = sim.park!;
   p.mem[sim.offTeam === 0 ? 1 : 0].saw(sim, r);
-  if (r.k !== "make") return false;
+  if (r.k !== "make" && r.k !== "ft") return false;
   const w = parkWinner(sim.score, p.rules);
   if (w >= 0) {
     p.winner = w;
@@ -162,6 +177,8 @@ export function parkAfter(sim: HoopSim, r: TripResult): boolean {
     sim.events.push({ k: "final", n: sim.n });
     return true;
   }
+  // (The whole floor: the game's own way on from a basket.)
+  if (p.rules.full) return false;
   sim.phase = "live";
   startCheck(sim);
   return true;
@@ -208,9 +225,12 @@ export interface Check {
 
 /** Where everybody stands for a check: the man who gets it at the top, a wing each side, a defender on each. */
 function checkSpots(sim: HoopSim, walked = false): { top: Ent; spots: [number, number][] } {
+  const p0 = sim.park!;
   const o = sim.side(0);
   const handle = (e: Ent) => e.pl.a.hnd * 0.6 + e.pl.a.pas * 0.4;
-  const best = personOf(sim, 0) ?? o.reduce((x, y) => (handle(y) > handle(x) ? y : x));
+  // (Several people in the squad take turns at it: whoever has been given it least.)
+  const turn = o.filter((e) => p0.people.has(e.i)).sort((x, y) => (p0.tops.get(x.i) ?? 0) - (p0.tops.get(y.i) ?? 0))[0];
+  const best = turn ?? o.reduce((x, y) => (handle(y) > handle(x) ? y : x));
   // Who takes it at the top: the person, or their best handler, unless he (or the man who guards him) is so far from there that
   // he couldn't walk it in time. Then it is whoever can.
   const away = (e: Ent) => {
@@ -328,6 +348,7 @@ export function parkCheck(sim: HoopSim) {
   if (!has) Object.assign(b, { state: "held", holder: top.i, fl: null });
   c.gets = -1;
   c.given = c.t;
+  p.tops.set(top.i, (p.tops.get(top.i) ?? 0) + 1);
   c.give = Math.min(CHECK.give, Math.max(CHECK.give - CHECK.more, CHECK.walk + CHECK.give - c.t));
   sim.events.push({ k: "check", n: sim.n, e: top.i, by: by && by.side !== top.side ? by.i : -1, T: c.give });
 }
@@ -335,6 +356,7 @@ export function parkCheck(sim: HoopSim) {
 /** The game has just turned the floor end for end, as it does for two baskets. Here there is one: turn it back. */
 export function parkUnturn(sim: HoopSim) {
   const b = sim.ball;
+  if (sim.park!.rules.full) return;
   for (const e of sim.ents) {
     e.x = CT.w - e.x;
     e.y = CT.len - e.y;
@@ -365,10 +387,15 @@ export function personOf(sim: HoopSim, side: 0 | 1): Ent | null {
 /** A check at the top: the game's start, and after every whistle. Three spots, a man on each, the ball up top. */
 export function parkIn(sim: HoopSim) {
   const p = sim.park!;
+  if (p.rules.full) {
+    if (sim.n === 0) for (const e of sim.ents) if (e.team === 0 && (p.rules.persons ?? []).includes(e.pl.id)) p.people.add(e.i);
+    return;
+  }
   if (sim.n === 0) {
     const ids = p.rules.persons ?? (sim.career ? [sim.career.id] : []);
     for (const e of sim.ents) if (e.team === 0 && ids.includes(e.pl.id)) p.people.add(e.i);
     for (const e of sim.ents) if (e.team === 1 && p.rules.persons1?.includes(e.pl.id)) p.people.add(e.i);
+    for (const [i, times] of p.rules.tops ?? []) if (sim.ents[i]) p.tops.set(i, times);
     if (p.rules.first === 1 && sim.offTeam === 0) sim.turnRound();
   }
   // The same check as after a basket. The game has just stood everybody in a line-up of its own: after a whistle they are put
@@ -397,6 +424,8 @@ export function parkIn(sim: HoopSim) {
   p.out = -1;
   sim.phase = "live";
   p.check = { t: 0, given: walk ? -1 : 0, top: top.i, by: top.man, gets: -1, give: CHECK.give, skip: false, spots };
+  // (At the very start the ball is his already: that is a turn at the check too.)
+  if (!walk) p.tops.set(top.i, (p.tops.get(top.i) ?? 0) + 1);
   if (!walk) sim.events.push({ k: "check", n: sim.n, e: top.i, by: top.man, T: CHECK.give });
 }
 
@@ -416,7 +445,7 @@ export function parkSteer(sim: HoopSim) {
   const p = sim.park!;
   const b = sim.ball;
   style(sim);
-  if (sim.phase !== "live") return;
+  if (sim.phase !== "live" || p.rules.full) return;
   p.was = sim.ents.map((e) => [e.x, e.y]);
   if (p.check) {
     // Everybody is walked to his spot, whoever plays him (after this step his buttons are his again).
@@ -493,18 +522,50 @@ function style(sim: HoopSim) {
     let who: Ent | undefined;
     let what = "";
     if (ev.k === "make") [who, what] = [sim.ents[ev.e], ev.oop ? "oop" : ev.over !== undefined ? "poster" : ev.kind === "dunk" ? "dunk" : ev.pts === (p.rules.ones ? 2 : 3) ? "three" : "two"];
-    else if (ev.k === "block") {
+    else if (ev.k === "call" && ev.what === 0) p.calls.set(ev.e, ev.n);
+    else if (ev.k === "lob" && ev.how === "slam") {
+      // Off the glass to himself by a man whose team is on fire: the same long air as his other dunks then, so that it can be
+      // seen going down. (Where his jump began moves with it, so he doesn't drop on the step it changes: he just goes on rising.)
+      const e = sim.ents[ev.e];
+      const sh = e?.shot;
+      const own = sim.events.slice(Math.max(0, p.read - 40), p.read).some((x) => x.k === "glass" && x.to === ev.e && x.e === ev.e);
+      if (e && sh && sh.kind === "dunk" && sh.rel < 0 && own && sim.n < a.fire[e.team]) {
+        const u = (sh.t - sh.lift) / Math.max(1, sh.ideal - sh.lift);
+        sh.ideal += AIR.fire.hang;
+        if (u > 0 && u < 1) sh.lift = (sh.t - u * sh.ideal) / (1 - u);
+      }
+    } else if (ev.k === "block") {
       [who, what] = [sim.ents[ev.by], "block"];
       // Defense's own fire: a shot at the rim that is blocked doesn't drop at his feet, it goes into the fence.
       const f = sim.ball.fl;
       if (f && sim.ball.state === "shot" && f.kind !== "jumper" && ev.how !== "pin" && !f.make) {
         const l = Math.hypot(f.bx, f.by) || 1;
-        [f.bx, f.by, f.bz] = [(f.bx / l) * 34, (Math.abs(f.by) / l) * 34 + 6, 9];
+        // (Flat, so that it is still in the picture when it hits.)
+        [f.bx, f.by, f.bz] = [(f.bx / l) * 34, (Math.abs(f.by) / l) * 34 + 6, 1.5];
         p.swat = true;
       }
     }
     else if (ev.k === "steal") [who, what] = [sim.ents[ev.by], "steal"];
-    else if (ev.k === "down" && ev.how === "ankles") [who, what] = [sim.ents[ev.by], "ankles"];
+    else if (ev.k === "down" && ev.how === "ankles") {
+      [who, what] = [sim.ents[ev.by], "ankles"];
+      // By a man whose team is on fire: the beaten man slides most of the way across the lane, and is out for a second and a
+      // half at the most. (The event says where he really goes and for how long.)
+      const d = sim.ents[ev.e];
+      // ...or by anybody, when it was the best kind: set up and timed against the way his man was going (the game's own "timed" move).
+      // (His last move before the fall, within three seconds. A team that is not on fire needs the bigger freeze, so about half
+      // of all falls slide and the other falls are still seen.)
+      const last = sim.events.slice(Math.max(0, p.read - 40), p.read).filter((x) => x.k === "move" && x.e === ev.by && ev.n - x.n < 180).pop();
+      const best = !!last && last.k === "move" && last.timed && last.beat >= SLIDE.beat;
+      if (who && d && d.down && (sim.n < a.fire[who.team] || best)) {
+        const v = Math.hypot(d.vx, d.vy) || 1;
+        [d.vx, d.vy] = [(d.vx / v) * SLIDE.speed, (d.vy / v) * SLIDE.speed];
+        d.down = Math.min(d.down, SLIDE.steps);
+        d.stun = Math.min(Math.max(d.stun, d.down), SLIDE.steps);
+        ev.T = d.down;
+        ev.slide = true;
+        if (sim.arc!.gone.e === who.i) sim.arc!.gone.until = Math.min(sim.arc!.gone.until, sim.n + SLIDE.steps);
+      }
+    }
     if (!who || !what || sim.n < a.fire[who.team]) continue;
     const t = who.team;
     let add = what === "two" ? 0 : p.last[t] && p.last[t] !== what ? STYLE.fresh : p.last[t] === what ? STYLE.stale : 0;

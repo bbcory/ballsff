@@ -32,6 +32,7 @@ import { clamp, rngFor } from "./util";
 import { DRILLS_ON, drillsFor } from "./drills";
 import { weekOptions } from "./run";
 import { skipTodo } from "./college";
+import { guysProSeason } from "./guys";
 
 /** Keep the league small enough to save often: box scores and play-by-play are dropped after each step. */
 export function trimLeague(save: RebuildSave) {
@@ -373,6 +374,7 @@ export function endSeason(w: NflWorld, p: CareerPlayer, facts: Fact[], notes: st
   syncMe(save, p);
   const me = leagueMe(save, p);
   const season = save.season;
+  guysProSeason(w, save, me && me.t >= 0 ? me.t : null);
   // His team goes in the book as it finished, before the offseason moves anyone.
   if (me && me.t >= 0 && !pro.filed.includes(season)) {
     const mine = pro.lines?.[String(season)];

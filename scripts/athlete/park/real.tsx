@@ -6,10 +6,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { ParkPlay } from "@/components/park/play";
 import { street } from "@/components/rebuild/athlete/arcade";
-import { streetReady } from "@/components/park/clothes/wear";
+import { SQUAD_NOW } from "@/components/park/clothes/park-outfits";
+import { outfitText, streetReady } from "@/components/park/clothes/wear";
 localStorage.setItem("bb-arcade", "1");
 const q = new URLSearchParams(location.search), at = Number(q.get("at") ?? 14), late = q.has("late");
 if (late) { const get = window.fetch.bind(window); window.fetch = ((u: RequestInfo | URL, o?: RequestInit) => (/arcade\/street/.test(String(u)) ? new Promise((ok) => setTimeout(ok, 9000)).then(() => get(u, o)) : get(u, o))) as typeof fetch; }
+// (&outfit=red: what the closet would have kept.)
+if (q.has("outfit")) localStorage.setItem("bb-park-outfit", outfitText({ ...SQUAD_NOW["you"]!, top: "hoodie", topA: "#c22f2f", topB: "#f4f4f2", topP: "stripes", low: "joggers", hat: "none", band: "wide", bandC: "#f4f4f2", glasses: "shades", shoes: "runner" })); else localStorage.removeItem("bb-park-outfit");
 const root = createRootRoute({ component: () => <ParkPlay onClose={() => undefined} /> }), router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
 createRoot(document.getElementById("root")!).render(<QueryClientProvider client={new QueryClient()}><RouterProvider router={router as never} /></QueryClientProvider>);
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms)), until = async (f: () => unknown, s: number) => { for (let i = 0; i < s * 10 && !f(); i++) await wait(100); return !!f(); };

@@ -65,6 +65,8 @@ export const POOLS = {
   lunge: ["x_lunge", "x_overreach"],
   // The same, when he is on the move again before a man could be down and up: he nearly goes, and doesn't.
   nearly: ["x_skate", "x_overreach", "x_grab"],
+  // Really broken, and still up. On his feet: the game slides him, and a hand on the floor (x_plant) would be dragged along.
+  shook: ["x_windmill", "x_skate", "x_overreach", "x_windmill"],
   pick: ["c_pick", "c_snag"],
   swatBig: ["g_swat", "g_smash", "g_sweep"],
   // From behind (pack nba-chase), by what the game says it was as his hand got there.

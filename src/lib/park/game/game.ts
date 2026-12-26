@@ -13,6 +13,7 @@ import { CALL_FOR } from "@/lib/rebuild/nba/play/ai";
 import { cueFor, type Cue } from "@/lib/rebuild/nba/play/arcade";
 import { HoopSim, IN, MOVES, type Ent, type MoveKind, type PPlayer, type SimOptions } from "@/lib/rebuild/nba/play/sim";
 import type { Brain } from "./brain";
+import { parkWinner } from "./rules";
 import { MATES, parkTeam, type ParkTeam } from "./teams";
 
 export interface ParkSetup {
@@ -37,6 +38,8 @@ export interface ParkSetup {
    * the other team is the computer's team `foe`. (With it, `foe` only names the look, and both teams' computer men think alike.)
    */
   away?: { squad: PPlayer[]; seats: number[] };
+  /** The Old Gym: five on five on the whole floor against these five. (`squad` is then five, and `foe` only names the game.) */
+  gym?: { them: PPlayer[] };
   /** A game carried on from a save (another phone has taken over running it). */
   from?: ParkSave;
 }
@@ -54,6 +57,8 @@ export interface ParkSave {
   score: [number, number];
   /** Who has the ball: 0 the squad, 1 the computer. */
   off: 0 | 1;
+  /** How often each man has been given the ball at a check (man, times), so the people's turns go on where they were. Older saves have none. */
+  tops?: [number, number][];
   /** Which seats are people right now. */
   on: boolean[];
 }
@@ -63,6 +68,25 @@ export type ParkInput = [number, number, number, number, number];
 export const SIT = 20;
 /** The first seat of the other team. */
 export const AWAY = 3;
+
+/**
+ * The Old Gym's game underneath: five on five on the whole floor, the arcade game that never stops, to 21. `squad` is the five
+ * (the person's man among them) and `gym.them` the five they play.
+ */
+export function gymOptions(s: ParkSetup): SimOptions {
+  const ids = s.seats.map((k) => s.squad[k]!.id);
+  return {
+    seed: s.seed,
+    off: [],
+    teams: [s.squad.slice(0, 5), s.gym!.them.slice(0, 5)],
+    mode: "game",
+    quarter: 600,
+    human: [ids.length > 0, false],
+    arcade: { flow: true, plays: true, stunts: true, ...(s.read ? { read: true } : {}) },
+    ...(ids.length ? { career: { team: 0 as const, id: ids[0]!, chem: 75, trust: 40, key: 0, par: 6 } } : {}),
+    park: { full: true, to: s.to ?? 21, by: s.by ?? 2, ...(s.ones ? { ones: true } : {}), brains: [s.mates ?? MATES, s.mates ?? MATES], persons: ids },
+  };
+}
 
 /** The options of the game underneath. */
 export function parkOptions(s: ParkSetup): SimOptions {
@@ -82,7 +106,7 @@ export function parkOptions(s: ParkSetup): SimOptions {
     human: [ids.length > 0, ids1.length > 0],
     arcade: { plays: true, stunts: true, ...(s.read ? { read: true } : {}) },
     ...(ids.length || ids1.length ? { career: { team: 0 as const, id: ids[0] ?? s.squad[0]!.id, chem: 75, trust: 40, key: 0, par: Math.max(0, 6 * (1 - foe.brain.adapt * 1.1)) } } : {}),
-    park: { to: s.to ?? 21, by: s.by ?? 2, ...(s.ones ? { ones: true } : {}), first: from ? from.off : (s.first ?? ((s.seed & 1) as 0 | 1)), brains: [s.mates ?? MATES, s.away ? (s.mates ?? MATES) : foe.brain], persons: ids, ...(ids1.length ? { persons1: ids1 } : {}) },
+    park: { to: s.to ?? 21, by: s.by ?? 2, ...(s.ones ? { ones: true } : {}), first: from ? from.off : (s.first ?? ((s.seed & 1) as 0 | 1)), ...(from?.tops ? { tops: from.tops } : {}), brains: [s.mates ?? MATES, s.away ? (s.mates ?? MATES) : foe.brain], persons: ids, ...(ids1.length ? { persons1: ids1 } : {}) },
   };
 }
 
@@ -97,7 +121,15 @@ export class ParkGame {
 
   constructor(readonly setup: ParkSetup) {
     this.foe = parkTeam(setup.foe);
-    this.sim = new HoopSim(parkOptions(setup));
+    this.sim = new HoopSim(setup.gym ? gymOptions(setup) : parkOptions(setup));
+    // Carried on from a save of a game that was already won: it is still won, with that score. (A new host taking over right
+    // on the last basket used to play on until somebody scored again.)
+    const won = setup.from ? parkWinner(setup.from.score, this.sim.park!.rules) : -1;
+    if (won >= 0) {
+      this.sim.park!.winner = won;
+      this.sim.phase = "final";
+      this.sim.events.push({ k: "final", n: this.sim.n });
+    }
     this.seats = setup.seats.map((k) => ({ team: 0 as const, id: setup.squad[k]!.id, on: true, x: 0, y: 0, called: -999 }));
     if (setup.away?.seats.length) {
       while (this.seats.length < AWAY) this.seats.push(null);
@@ -128,9 +160,21 @@ export class ParkGame {
     return ks;
   }
 
+  /** The seats calling for the ball right now: a person off the ball whose team has it, who asked a moment ago. For the others' screens. */
+  calling(): number[] {
+    const sim = this.sim;
+    const h = sim.handler();
+    if (!h || sim.phase !== "live") return [];
+    return this.seats.flatMap((s, k) => {
+      if (!s?.on || sim.n - s.called >= CALL_FOR) return [];
+      const me = this.manOf(k);
+      return me && me.team === h.team && me !== h ? [k] : [];
+    });
+  }
+
   /** What a new host needs to carry this game on (`new ParkGame({ ...setup, from: save })`). Plain data, cheap, any time. */
   save(): ParkSave {
-    return { v: 1, n: this.sim.n, score: [this.sim.score[0], this.sim.score[1]], off: this.sim.offTeam, on: this.seats.map((s) => !!s && s.on) };
+    return { v: 1, n: this.sim.n, score: [this.sim.score[0], this.sim.score[1]], off: this.sim.offTeam, tops: [...this.sim.park!.tops], on: this.seats.map((s) => !!s && s.on) };
   }
   /** A game carried on from a save, on any machine. */
   static load(setup: ParkSetup, save: ParkSave): ParkGame {

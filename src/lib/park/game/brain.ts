@@ -13,6 +13,7 @@ import { CALL_FOR, worth } from "@/lib/rebuild/nba/play/ai";
 import { cpuArcade, type Tell } from "@/lib/rebuild/nba/play/arcade";
 import { clamp, CT, isThree, rimDist } from "@/lib/rebuild/nba/play/court";
 import { judge, shotRating } from "@/lib/rebuild/nba/play/shot";
+import { canGlass, offGlass } from "@/lib/rebuild/nba/play/stunts";
 import type { Cover, Ent, HoopSim, PlayId, TripResult } from "@/lib/rebuild/nba/play/sim";
 import { PARK } from "./rules";
 
@@ -96,6 +97,8 @@ const own = (sim: HoopSim, e: Ent) => sim.park!.people.has(e.i);
 /** The two men without the ball: room for three, the way out when it has to be taken back, and a cut when it is there. */
 export function parkOffense(sim: HoopSim) {
   const p = sim.park!;
+  // (The whole floor is the arcade game's own five-man play.)
+  if (p.rules.full) return;
   const h = sim.handler();
   if (!h || h.side !== 0) return;
   const br = p.brain(h.team);
@@ -188,6 +191,7 @@ function spot(e: Ent, taken: readonly [number, number][], room: number, side = 0
 /** The computer's ball handler. */
 export function parkBall(sim: HoopSim, side: 0 | 1) {
   const p = sim.park!;
+  if (p.rules.full) return cpuArcade(sim, side);
   const a = sim.arc!;
   const b = sim.ball;
   const h = b.state === "held" ? sim.ents[b.holder] : null;
@@ -206,6 +210,8 @@ export function parkBall(sim: HoopSim, side: 0 | 1) {
   }
   if (!p.clear) return takeBack(sim, h);
   if (p.since <= 1) callSet(sim, h, br);
+  // On fire, with the lane open: off the glass to himself, about every other time it is there.
+  if (!a.tell && sim.n % 4 === 0 && sim.n < a.fire[h.team] && parkGlassy(sim, h)) return offGlass(sim, h, h);
   if (!a.tell && sim.n % 6 === 0 && (h.lock ?? 0) === 0) {
     if (sees(sim, h, br)) return;
     if (forces(sim, h, br)) return;
@@ -320,6 +326,16 @@ function value(sim: HoopSim, m: Ent, br: Brain): number {
   return w + clamp(0.13 - br.touch * 0.016, 0, 0.1) * (isThree(m.x, m.y) ? 3 : 2);
 }
 
+/** On fire and on his way in with nobody in front of him: the moment to throw it off the glass to himself. Wider than the arcade game's canGlass; for the computer here, and for a person's press in the Park if the screen wants it. */
+export function parkGlassy(sim: HoopSim, h: Ent): boolean {
+  const r = rimDist(h.x, h.y);
+  if (r < 8 || r > 19 || sim.toward(h) < 0.6 || h.pl.a.ath < 70) return false;
+  if (canGlass(sim, h)) return true;
+  // (A team on fire needs less room than the arcade game asks for: nobody within a step and a half in front of him.)
+  const [ux, uy] = [(CT.rimX - h.x) / r, (CT.rimY - h.y) / r];
+  return !sim.ents.some((d) => d.side !== h.side && !d.down && d.stun <= 0 && Math.hypot(d.x - h.x, d.y - h.y) < 5.5 && (d.x - h.x) * ux + (d.y - h.y) * uy > 0);
+}
+
 /** A quick pass, wound up like any other (so it can be read and jumped). */
 function quick(sim: HoopSim, h: Ent, m: Ent, T: number) {
   const len = Math.hypot(m.x - h.x, m.y - h.y) || 1;
@@ -358,6 +374,16 @@ function sees(sim: HoopSim, h: Ent, br: Brain): boolean {
     if (rng.next() < (closing(sim, br, h.team) ? 0.5 : (br.feed ?? 0) * 0.12)) return quick(sim, h, star, 16), true;
   }
   if (!br.mate) return false;
+  // Anybody in the squad who has called for it and is open gets it, whichever of them called: the one with more room first.
+  // (The game underneath hears one person at a time; with several in a squad the others were never heard.)
+  const asked = [...p.people]
+    .map((i) => sim.ents[i]!)
+    .filter((e) => e.side === 0 && e !== h && sim.n - (p.calls.get(e.i) ?? -999) < CALL_FOR && sim.n - (p.calls.get(e.i) ?? -999) > 8)
+    .sort((x, y) => sim.openness(y) - sim.openness(x))[0];
+  if (asked && h.caught > 12 && sim.openness(asked) > -0.2 && sim.passRisk(h, asked).p < 0.2) {
+    p.calls.delete(asked.i);
+    return quick(sim, h, asked, 9), true;
+  }
   // A person's teammate with nothing on: back to him before he dances with it.
   const me = [...p.people].map((i) => sim.ents[i]!).filter((e) => e.side === 0 && e !== h).sort((x, y) => sim.openness(y) - sim.openness(x))[0];
   if (!me || h.caught < 45 || (mine > 1.05 && rim > 6)) return false;
@@ -382,6 +408,7 @@ function forces(sim: HoopSim, h: Ent, br: Brain): boolean {
 /** Team defense for three, on top of the game's own man to man: the scheme, help on a drive, and who takes the open man. */
 export function parkDefense(sim: HoopSim) {
   const p = sim.park!;
+  if (p.rules.full) return;
   const h = sim.handler();
   if (!h || h.side !== 0) return;
   const ds = sim.side(1);

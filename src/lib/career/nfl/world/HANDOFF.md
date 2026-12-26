@@ -161,3 +161,15 @@ Three things from the owner's own freshman year at Houston:
   `DEEP`) or simmed (`simCareerGame`: about a quarter of the snaps then, none otherwise, grade 62 for a game he sat).
   The pre-game line says which it is (`benchLine`). A few snaps grade as a few snaps (`gradeLine` no longer flattens a
   short game), and a bench player's last three grades move him on the chart twice as much as a starter's (`depthOrder`).
+
+## His guys (Dec 25, 2026)
+`guys.ts`. The world adds the two teammates he has done the most with at each level (`linkOf`: what the two of them did
+together in a game, summed in `w.links`), he can star three more, and his college rival is added on arrival. In high
+school a guy's stars go up with what they do together (up to a star and a half). After he signs, and after a transfer,
+`guy:pitch` asks each of them once: `pitchChance` = bond and whether the school would take him (never if it sits 14 or
+more above his level). Those who come are put on his roster every year by `seatGuys` (after every `collegeYear`), under
+their own id, so they are in his box scores and season stats. The rest get a seeded season line from how good they are
+for their school (`awayLine`). Everyone grows a few points a year. When he declares, guys at 60 overall and up go into
+the same real class (`guysEnterClass`, called again on draft night), `guysAfterDraft` records who took them, and
+`guysProSeason` (from pro.ts `endSeason`) reads each one's year from the league's own stats. Simplifications to know:
+his guys stay in college as long as he does, and one who isn't drafted is done. Tests: `guys.test.ts`.

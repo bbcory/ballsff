@@ -2539,6 +2539,11 @@ export class Stage {
   private loose: { p: THREE.Vector3; v: THREE.Vector3 } | null = null;
   /** How fast the ball was going (yards a second) on the last frame it was in the air. */
   private lastBall = new THREE.Vector3();
+  /** The score, and the down and yards to go (0 = between downs), for a place that has a board to put them on: a Park
+   *  field (components/park/fields). The stadium has no such call and nothing happens there. */
+  score(home: number, away: number, down = 0, toGo = 0) {
+    (this.arena as { setScore?: (h: number, a: number, d: number, t: number) => void } | null)?.setScore?.(home, away, down, toGo);
+  }
   events(sim: PlaySim, events: string[]) {
     for (const ev of events) {
       this.arena?.event(ev, sim);
@@ -2671,7 +2676,13 @@ export class Stage {
   }
   private oddBall(look: string, m: Man, n: number, last: string | undefined, at: { line: number; hands: number; ball: { ahead: number; right: number }; running: boolean }): { id: string; flip: boolean | null } | null {
     const { ahead, right } = at.ball;
-    if (look === "toe" || look === "dive") return null;
+    if (look === "toe") return null;
+    if (look === "dive") {
+      // (Laid out he gets a whole body's length away: a ball that comes down nearer than that he would dive past. He goes down for it on his feet.)
+      if (ahead > 0.7 || Math.abs(right) > 0.45) return null;
+      const near = (ahead < 0 ? ["ctTurnLow", "ctTurnBack"] : ["ctOutLow", "ctOutFront"]).filter((id) => has(id, "nfl"));
+      return near.length > 1 ? { id: choose([[near[0]!, 1.6], [near[1]!, 0.6]], m, n, last), flip: null } : null;
+    }
     if (Math.abs(right) > 0.3) return catchFor(look, m, n, last, at);
     const jump = look === "jump";
     const of: [string, number][] = ahead < -0.25 ? (jump ? [["ctHighBack", 1.2], ["ctFade", 0.7]] : [["ctTurnBack", 1.1], ["ctTurnLow", 1], ["ctBackHip", 0.4]]) : ahead > 0.38 && at.running && !jump ? [["ctOutFront", 1], ["ctOutLow", 1]] : [];
@@ -2959,6 +2970,12 @@ export class Stage {
           if (this.over > (won ? 0.75 : 1.25) + (m.seed % 97) / 160 - (r.mood && won ? 0.2 : 0)) {
             // (A sack or a big hit that ended it for next to nothing: he has something to say about it before he is up.)
             const glad = /^(sack|tkHit|tkSide3|tkFront2|tkDrive|tkToss).*b$/.test(r.doing) && e.side === "d" && !!sim.result && !sim.result.td && (sim.result.yards ?? 9) < 4 && hash(m.seed, n) < 0.6;
+            // (In this one he never went down himself: nothing to get up from.)
+            if (r.doing === "tkHitb") {
+              if (glad) r.show(koPride(m.seed, n), { in: 0.25, out: 0.35 });
+              else r.quit();
+              return;
+            }
             r.rise(won || r.doing.startsWith("slide"), e, 1, undefined, glad);
           }
           return;
@@ -3642,9 +3659,9 @@ export class Stage {
         }
       }
       // (Falling forward only where the ball is clear of both lines he was after: never past one the game says he didn't reach.)
-      const short = [this.toGo - it.y, 100 - sim.o.los - it.y].some((left) => left > -0.2 && left < 4.5);
+      const short = [this.toGo - it.y, 100 - sim.o.los - it.y].some((left) => left > -0.2 && left < 4.5), close = [this.toGo - it.y, 100 - sim.o.los - it.y].some((left) => left > -0.2 && left < 2.6);
       const load = arcadeFootball() && !short && it.y > -0.5 ? (him.about(it).sk?.of["truck"] ?? 0.5) : 0;
-      const id = this.hard === sim ? bigHit(from, !!res.note?.startsWith("Flipped")) : tackleMove({ more: !!more, from, runner: Math.hypot(it.vx, it.vy), tackler: Math.hypot(by.vx, by.vy), sack: ev === "sack", help: !!help, load, heavier: (by.p.wt || 210) - (it.p.wt || 210) }, foe.about(by), when(foe) + when(him), him.last["down"], set(by.id, "tackle"));
+      const id = this.hard === sim ? bigHit(from, !!res.note?.startsWith("Flipped")) : tackleMove({ more: !!more, from, runner: Math.hypot(it.vx, it.vy), tackler: Math.hypot(by.vx, by.vy), sack: ev === "sack", help: !!help, load, close, heavier: (by.p.wt || 210) - (it.p.wt || 210) }, foe.about(by), when(foe) + when(him), him.last["down"], set(by.id, "tackle"));
       him.last["down"] = foe.last["tackle"] = id;
       // Made with the tackler coming from the runner's left.
       const o = { flip: from > 0, hold: true, in: 0.1, ground: { x: cx, y: cy, face: going } };

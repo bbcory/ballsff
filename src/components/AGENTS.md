@@ -193,3 +193,6 @@
 
 ### Career box scores (Dec 25, 2026)
 - `career/box-score.tsx`: `BoxPage` (one game, both teams), `SquadPage` (a past season's team), `StatTables` (the tables). Opened from the after-game screen, from a finished game in Season, from Season's "Stats" pill and from Legacy's "Your teams". Tables come from `boxTables(sport, lines)`, so basketball needs no new screen. Small-number columns are narrow on purpose (`SLIM`) so a name fits beside seven of them at 390 wide.
+
+### Career: his guys (Dec 25, 2026)
+- `career/guys.tsx` `GuysCard`: the list (Season → Team, Legacy), a guy's page with his story, and "Pick a teammate". It only draws what `kit.world.guys` returns and sends `guy:star` / `guy:drop` through `career-app.tsx` `guyAct`. No sport-specific code in it.

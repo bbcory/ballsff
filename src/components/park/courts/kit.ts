@@ -57,6 +57,8 @@ export class Baker {
       thick: number;
       /** Nothing nearer than this hazes at all. */
       clear?: number;
+      /** The middle that is measured from, across and along (a court: 0, 47). */
+      mid?: [number, number];
     },
   ) {
     this.sunDir = o.sun ? new THREE.Vector3(...o.sun.from).normalize() : null;
@@ -90,7 +92,7 @@ export class Baker {
         b += l.c.b * f;
       }
       out.setRGB(base.r * r * k, base.g * g * k, base.b * b * k);
-      const far = Math.hypot(p.x, p.z - 47) - (o.clear ?? 60);
+      const far = Math.hypot(p.x - (o.mid?.[0] ?? 0), p.z - (o.mid?.[1] ?? 47)) - (o.clear ?? 60);
       if (far > 0) out.lerp(o.haze, 1 - Math.exp(-far * o.thick));
     };
   }
@@ -112,7 +114,8 @@ export class Baker {
   /** Something that glows, only hazed. */
   glow(c: THREE.Color, x: number, z: number, k = 1) {
     const out = c.clone().multiplyScalar(k);
-    const far = Math.hypot(x, z - 47) - (this.o.clear ?? 60);
+    const far =
+      Math.hypot(x - (this.o.mid?.[0] ?? 0), z - (this.o.mid?.[1] ?? 47)) - (this.o.clear ?? 60);
     return far > 0 ? out.lerp(this.o.haze, (1 - Math.exp(-far * this.o.thick)) * 0.7) : out;
   }
 }
@@ -287,7 +290,7 @@ export function cones(
         vec3 sz = cross(sx, ax);
         vY = position.y; vC = aC;
         vec3 ring = sx * position.x + sz * position.z;
-        vW = mix(aFrom, aTo, vY) + ring * mix(aR.x, aR.y, vY);
+        vW = (modelMatrix * vec4(mix(aFrom, aTo, vY) + ring * mix(aR.x, aR.y, vY), 1.0)).xyz;
         vN = ring; vV = cameraPosition - vW;
         gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
       }`,
@@ -392,6 +395,8 @@ export function sky(
     orbC: THREE.Color;
     orbSize: number;
     stars: number;
+    /** How high the lowest color reaches before the middle one has taken over (0.16 unless given). */
+    band?: number;
   },
   keep: Keep,
 ) {
@@ -402,6 +407,7 @@ export function sky(
       depthWrite: false,
       fog: false,
       uniforms: {
+        band: { value: o.band ?? 0.16 },
         low: { value: o.low },
         mid: { value: o.mid },
         high: { value: o.high },
@@ -411,11 +417,11 @@ export function sky(
         stars: { value: o.stars },
       },
       vertexShader: `varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); gl_Position = p.xyww; }`,
-      fragmentShader: `uniform vec3 low; uniform vec3 mid; uniform vec3 high; uniform vec3 orb; uniform vec3 orbC; uniform float orbSize; uniform float stars; varying vec3 vD;
+      fragmentShader: `uniform float band; uniform vec3 low; uniform vec3 mid; uniform vec3 high; uniform vec3 orb; uniform vec3 orbC; uniform float orbSize; uniform float stars; varying vec3 vD;
       void main() {
         vec3 d = normalize(vD);
         float y = max(d.y, 0.0);
-        vec3 c = mix(low, mid, smoothstep(0.0, 0.16, y));
+        vec3 c = mix(low, mid, smoothstep(0.0, band, y));
         c = mix(c, high, smoothstep(0.1, 0.7, y));
         float a = dot(d, orb);
         c += orbC * (smoothstep(1.0 - orbSize, 1.0 - orbSize * 0.82, a) + pow(max(a, 0.0), 24.0) * 0.35 + pow(max(a, 0.0), 4.0) * 0.12);
@@ -493,4 +499,28 @@ export function solid(m: Mass, keep: Keep, o: { glow?: number; side?: THREE.Side
   const mesh = new THREE.Mesh(keep(m.build()), mat);
   mesh.frustumCulled = false;
   return mesh;
+}
+
+/**
+ * Lets one of three.js's own materials leave out whatever lies past three lines: nearer the near end than `x`, further
+ * than `y` along the place, or higher than `z` but under `w` (`cut`, shared by every material that is given it). No
+ * extra draws.
+ */
+export function leaveOut(m: THREE.Material, cut: { value: THREE.Vector4 }) {
+  const [before, key] = [m.onBeforeCompile, m.customProgramCacheKey()];
+  m.onBeforeCompile = (sh, r) => {
+    before.call(m, sh, r);
+    sh.uniforms["uLeave"] = cut;
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vLeave;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLeave = position;");
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vLeave; uniform vec4 uLeave;")
+      .replace(
+        "void main() {",
+        "void main() {\nif (vLeave.z < uLeave.x || vLeave.z > uLeave.y || (vLeave.y > uLeave.z && vLeave.y < uLeave.w)) discard;",
+      );
+  };
+  m.customProgramCacheKey = () => `${key}-leave`;
+  m.needsUpdate = true;
 }

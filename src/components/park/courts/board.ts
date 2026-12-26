@@ -28,7 +28,7 @@ export class Board {
 
   /** `at` = where each copy hangs: its bottom corners left to right as seen, and how tall it is. */
   constructor(
-    private readonly look: BoardLook,
+    private look: BoardLook,
     at: { a: [number, number, number]; b: [number, number, number]; h: number }[],
     keep: Keep,
     glow = 1,
@@ -60,7 +60,9 @@ export class Board {
       c.fillStyle = g;
       c.fillRect(0, 0, 512, 160);
       speed(c, 0, 0, 512, 160, "rgba(255,255,255,0.14)", 60, 0.5);
-      word(c, this.call.text, 256, 80, 104, this.call.mine ? css(k.letter) : "#ffffff", {
+      // (A board whose own letters are dark shouts in pale ones: dark letters with a dark edge ran into one lump.)
+      const pale = k.letter.r * 0.3 + k.letter.g * 0.6 + k.letter.b * 0.1 > 0.2;
+      word(c, this.call.text, 256, 80, 104, this.call.mine && pale ? css(k.letter) : "#fffaf0", {
         max: 470,
         out: k.dark,
         outW: 0.2,
@@ -85,6 +87,12 @@ export class Board {
     this.t.needsUpdate = true;
   }
 
+  /** The words along its top (a down and distance, say): painted the next time it has nothing louder to show. */
+  set title(text: string) {
+    if (text === this.look.title) return;
+    this.look = { ...this.look, title: text };
+    if (!this.call) this.paint();
+  }
   shout(text: string, mine = true) {
     this.call = { text, mine };
     this.callT = 2.4;
