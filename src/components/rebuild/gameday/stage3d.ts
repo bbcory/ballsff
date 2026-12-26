@@ -2428,6 +2428,8 @@ export class Stage {
   private closet = new Map<string, Rig>();
   private keys = new Map<string, string>();
   /** Men still to be made, a few a picture. */
+  /** The paints of the first picture: 0 not asked for, 1 being built, 2 there. */
+  private paints: 0 | 1 | 2 = 0;
   private toMake: Ent[] = [];
   private keyOf(e: Ent, m: TeamMats): string {
     return [e.id, e.role, e.p.n, e.p.j, e.p.wt, e.p.ht, JSON.stringify(m.paint), JSON.stringify(this.gear[e.id] ?? 0), JSON.stringify(this.looks[e.id] ?? 0)].join("|");
@@ -4564,6 +4566,19 @@ export class Stage {
     this.near = ease(this.near, tight ? 1 : 0, dt * 3);
     const man = b.held ? this.rigs.get(b.held)?.root.position : undefined;
     const focus = { at: _b1.copy(man ?? this.ball.position).setY(1.8).sub(this.camera.position).dot(this.camera.getWorldDirection(_b2)), k: this.near };
+    // The arcade players' paint takes a phone seconds to build, and built by the first picture it stood the whole page
+    // still for them. So before the first picture every paint is built off the frame, and nothing is drawn until then.
+    if (arcadeFootball() && this.paints !== 2) {
+      if (!this.paints) {
+        this.paints = 1;
+        const done = () => void (this.paints = 2);
+        this.renderer.setRenderTarget(this.look.first);
+        const built = this.renderer.compileAsync(this.scene, this.camera);
+        this.renderer.setRenderTarget(null);
+        void Promise.race([built, new Promise((ok) => setTimeout(ok, 20000))]).then(done, done);
+      }
+      return;
+    }
     if (this.tier.shadow && this.drawn++ % this.tier.every === 0) this.renderer.shadowMap.needsUpdate = true;
     this.look.render(this.scene, this.camera, focus, 1.2, (this.arena?.glow ?? 1) * (0.6 + this.flash * 0.5 + this.hype * 0.15), o.clock);
   }
