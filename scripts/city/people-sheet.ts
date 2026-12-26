@@ -4,6 +4,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { loadFull, person } from "./full";
 import { CityFigures } from "./figures";
 import { FIGURES, FULL, NEAR } from "./people";
+import { BELL, MANNY } from "./two";
 
 (globalThis as { ARCADE_STILL?: boolean }).ARCADE_STILL = true;
 const [W, ROWS] = [360, [540, 540, 380]];
@@ -216,6 +217,49 @@ pictures.push(nearby);
   r.render(s, c2);
   s.remove(f.group);
   pictures.push(cv.toDataURL("image/jpeg", 0.9));
+}
+// The rival and the friend: four whole, three faces, each on a page of his own.
+for (const [who, about, back] of [[BELL, "Marcus Bell, the rival. 17. Last one off the floor, counts everything.", "#c9c3cf"], [MANNY, "Manny Reyes, the best friend. 17. Never stops talking, until he is ashamed.", "#cfe0ea"]] as const) {
+  const [PW, FH0, FH1] = [1480, 620, 520];
+  r.setSize(PW, FH0 + FH1);
+  const s = scenes[0]!;
+  const was = s.background;
+  s.background = new THREE.Color(back);
+  const view = (px: number, py: number, w: number, h: number, look: [number, number, number], d: number) => {
+    cam.aspect = w / h;
+    cam.updateProjectionMatrix();
+    cam.position.set(look[0], look[1] + d * 0.03, look[2] + d);
+    cam.lookAt(...look);
+    r.setViewport(px, FH0 + FH1 - py - h, w, h);
+    r.setScissor(px, FH0 + FH1 - py - h, w, h);
+    r.render(s, cam);
+  };
+  const faces = who.filter((x) => x.title !== "Street clothes" && x.title !== "In uniform");
+  for (const [i, x0] of who.entries()) {
+    const one = person(x0.p, false, true);
+    s.add(one.ath.root);
+    one.ath.root.rotation.y = 0.35;
+    one.ath.root.updateMatrixWorld(true);
+    view(i * 370, 0, 370, FH0, [0, 3.35, 0], 17.5);
+    const f = faces.indexOf(x0);
+    if (f >= 0) {
+      one.ath.root.rotation.y = 0.22;
+      one.ath.root.updateMatrixWorld(true);
+      const h = one.ath.headAnchor.getWorldPosition(new THREE.Vector3());
+      view(Math.round((f * PW) / 3), FH0, Math.round(PW / 3), FH1, [h.x, h.y + 0.62, h.z], 4.9);
+    }
+    s.remove(one.ath.root);
+    one.gone();
+  }
+  s.background = was;
+  [out.width, out.height] = [cv.width, cv.height];
+  x.drawImage(cv, 0, 0);
+  x.fillStyle = "#20242c";
+  x.font = "700 20px sans-serif";
+  x.fillText(about, 14, 28);
+  who.forEach((b, i) => { x.font = "600 16px sans-serif"; x.fillText(b.title, i * 370 + 14, 56); x.font = "15px sans-serif"; x.fillText(b.line, i * 370 + 14, 77); });
+  faces.forEach((b, i) => { x.font = "600 16px sans-serif"; x.fillText(b.title, (i * PW) / 3 + 14, FH0 + FH1 - 16); });
+  pictures.push(out.toDataURL("image/jpeg", 0.9));
 }
 (window as unknown as { SHEETS: string }).SHEETS = pictures.join("|");
 document.title = "done";

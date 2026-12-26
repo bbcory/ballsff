@@ -256,3 +256,49 @@ export function walrus(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: 
       head.add(w);
     }
 }
+/** A hood, up: round the head and open in front. */
+export function hood(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: string) {
+  const [head, H] = [ath.bones[BI.head]!, ath.H];
+  const tip = noseOf(ath, body);
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.95, side: THREE.DoubleSide });
+  const [y, z] = [tip.y + 0.022 * H, tip.z - 0.088 * H];
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.108 * H, 32, 20, 0, Math.PI * 2, 0.82, Math.PI - 0.82).rotateX(Math.PI / 2).scale(0.93, 1.1, 1), mat);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.079 * H, 0.0095 * H, 10, 36).scale(0.93, 1.1, 1).translate(0, 0, 0.074 * H), mat);
+  for (const m of [shell, rim]) (m.position.set(0, y, z), (m.castShadow = true), head.add(m));
+}
+/** Between two joints: a sleeve of tape from `a` to `b` of the way, `r` thick. */
+function wrap(ath: Athlete, from: number, to: number, a: number, b: number, r: number, color: string): THREE.Mesh {
+  const [A, B] = [from, to].map((i) => ath.root.worldToLocal(ath.bones[i]!.getWorldPosition(new THREE.Vector3()))) as [THREE.Vector3, THREE.Vector3];
+  const d = B.clone().sub(A);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r * ath.H, r * ath.H, d.length() * (b - a), 24, 1, false), new THREE.MeshStandardMaterial({ color, roughness: 0.9 }));
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize());
+  m.position.copy(A).addScaledVector(d, (a + b) / 2);
+  ath.root.add(m);
+  return m;
+}
+export function wristTape(ath: Athlete, words: boolean, r = 0.027) {
+  const m = wrap(ath, BI.forep, BI.handp, 0.45, 0.93, r, "#f6f4ee");
+  if (!words) return;
+  const long = (m.geometry as THREE.CylinderGeometry).parameters.height;
+  // Five lines in marker, all the way round so that they are seen from anywhere; each breaks off where it likes.
+  for (let i = 0; i < 5; i++) for (let k = 0; k < 7; k++) {
+    const w = 0.35 + ((i * 7 + k * 5) % 4) * 0.1;
+    const line = new THREE.Mesh(new THREE.CylinderGeometry(r * ath.H * 1.02, r * ath.H * 1.02, long * 0.07, 6, 1, true, (k / 7) * Math.PI * 2 + i * 0.4, w), new THREE.MeshStandardMaterial({ color: "#23262e", side: THREE.DoubleSide }));
+    line.position.y = long * (0.36 - i * 0.18);
+    m.add(line);
+  }
+}
+export function ankleTape(ath: Athlete) {
+  wrap(ath, BI.shinp, BI.footp, 0.66, 1.02, 0.041, "#dcbf95");
+  for (const a of [0.7, 0.78, 0.86]) wrap(ath, BI.shinp, BI.footp, a, a + 0.012, 0.0418, "#b99a6e");
+}
+export function towel(ath: Athlete) {
+  const H = ath.H;
+  const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).multiplyScalar(H);
+  const chest = ath.root.worldToLocal(ath.bones[BI.neck]!.getWorldPosition(new THREE.Vector3())).divideScalar(H);
+  const [cy, cz] = [chest.y - 0.842, chest.z];
+  const line = new THREE.CatmullRomCurve3([at(0.07, 0.66 + cy, cz + 0.105), at(0.074, 0.76 + cy, cz + 0.092), at(0.075, 0.835 + cy, cz + 0.03), at(0.045, 0.862 + cy, cz - 0.045), at(0, 0.868 + cy, cz - 0.062), at(-0.045, 0.862 + cy, cz - 0.045), at(-0.075, 0.835 + cy, cz + 0.03), at(-0.074, 0.76 + cy, cz + 0.092), at(-0.07, 0.68 + cy, cz + 0.105)]);
+  const m = new THREE.Mesh(new THREE.TubeGeometry(line, 60, 0.021 * H, 12), new THREE.MeshStandardMaterial({ color: "#f4f1ea", roughness: 1 }));
+  m.castShadow = true;
+  ath.root.add(m);
+}
