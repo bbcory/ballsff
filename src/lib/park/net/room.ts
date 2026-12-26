@@ -40,6 +40,8 @@ export interface Member {
   ready?: boolean;
   /** What he wears, as the text the clothes code gives (park/clothes/wear.ts). Carried as it is, never read here. */
   outfit?: string;
+  /** People on both teams: the team he is on (left out: the maker's team, 0). */
+  side?: 0 | 1;
 }
 /** What everybody plays, as the leader said it. The same on every phone, so every phone builds the same game. */
 export interface Go {
@@ -49,6 +51,8 @@ export interface Go {
   ids: string[];
   /** The computer team's id. */
   foe: string;
+  /** People on both teams: who plays for the other team, by seat (seats 3, 4, 5 of the game). Left out: the computer's team `foe`. */
+  away?: string[];
 }
 export interface RoomState {
   code: string;
@@ -60,6 +64,8 @@ export interface RoomState {
   /** The leader's name (for "waiting for Sam to start"). */
   by: string;
   foe: string;
+  /** People on both teams: up to three a side, in place of one squad against the computer. */
+  versus: boolean;
   go: Go | null;
 }
 
@@ -119,6 +125,11 @@ export class ParkRoom {
   private leaderAt = -1;
   private foe: string;
   private go: Go | null = null;
+  private versus = false;
+  /** The team this phone's person would like to be on (people on both teams). */
+  private wish: 0 | 1 | null = null;
+  /** How many more times it is asked: a "no" (that team is full) is not kept waiting to come true much later. */
+  private wishLeft = 0;
   private goSaid = 0;
   /** The leader's list has a number that goes up with every change, so an old one arriving late changes nothing. */
   private v = 0;
@@ -155,7 +166,14 @@ export class ParkRoom {
       members: this.members.map((m) => ({ ...m })),
       by: this.by,
       foe: this.foe,
-      go: this.go ? { ...this.go, ids: [...this.go.ids] } : null,
+      versus: this.versus,
+      go: this.go
+        ? {
+            ...this.go,
+            ids: [...this.go.ids],
+            ...(this.go.away ? { away: [...this.go.away] } : {}),
+          }
+        : null,
     };
   }
 
@@ -199,14 +217,17 @@ export class ParkRoom {
     if (now - this.said < ROOM.beat) return;
     this.said = now;
     if (this.leader) this.sayList();
-    else
+    else {
+      if (this.wish !== null && this.wishLeft-- <= 0) this.wish = null;
       this.wire.send(this.channel, {
         y: "H",
         id: this.me.id,
         n: this.me.name,
         r: this.me.ready ? 1 : 0,
         ...(this.me.outfit ? { o: this.me.outfit } : {}),
+        ...(this.wish !== null ? { s: this.wish } : {}),
       });
+    }
   }
 
   /** The leader's list, and the start once there is one. */
@@ -219,8 +240,34 @@ export class ParkRoom {
       v: this.v,
       m: this.members,
       f: this.foe,
+      ...(this.versus ? { p: 1 } : {}),
       ...(this.go ? { go: this.go } : {}),
     });
+  }
+  /** How many people the room holds: one squad, or two. */
+  private get room(): number {
+    return this.versus ? ROOM.seats * 2 : ROOM.seats;
+  }
+  private on(side: 0 | 1): Member[] {
+    return this.members.filter((m) => (m.side ?? 0) === side);
+  }
+
+  /** The leader chooses: one squad against the computer (false), or people on both teams (true). Not while more are in than a squad holds. */
+  setVersus(on: boolean) {
+    if (!this.leader || this.go || on === this.versus) return;
+    if (!on && this.members.length > ROOM.seats) return;
+    this.versus = on;
+    if (!on) for (const m of this.members) delete m.side;
+    this.changed();
+  }
+  /** People on both teams: go to the other team, if it has a spot. (The one who made the game stays on the first.) */
+  swap() {
+    if (!this.versus || this.go) return;
+    if (this.leader) return;
+    const mine = this.members.find((m) => m.id === this.me.id);
+    this.wish = (mine?.side ?? 0) === 0 ? 1 : 0;
+    this.wishLeft = 3;
+    this.said = -1e9;
   }
 
   /** This phone's person says he is ready (or not). */
@@ -245,7 +292,13 @@ export class ParkRoom {
   /** The leader starts the game with whoever is in. */
   start(seed: number): Go | null {
     if (!this.leader || this.at !== "in") return null;
-    this.go = { seed: Math.floor(seed) >>> 0, ids: this.members.map((m) => m.id), foe: this.foe };
+    const away = this.on(1).map((m) => m.id);
+    this.go = {
+      seed: Math.floor(seed) >>> 0,
+      ids: this.on(0).map((m) => m.id),
+      foe: this.foe,
+      ...(away.length ? { away } : {}),
+    };
     this.goSaid = 0;
     this.changed();
     // Said at once, twice: loading the game can hold this phone's page still for many seconds, and the others must not
@@ -299,6 +352,7 @@ export class ParkRoom {
       const ready = m["r"] === 1;
       const outfit = cleanOutfit(m["o"]);
       const has = this.members.find((x) => x.id === id);
+      const wish = m["s"] === 0 || m["s"] === 1 ? m["s"] : null;
       if (has) {
         if (has.ready !== ready || has.outfit !== outfit) {
           has.ready = ready;
@@ -306,14 +360,33 @@ export class ParkRoom {
           else delete has.outfit;
           this.changed();
         }
+        // He asks for the other team: yes, if it has a spot.
+        if (
+          this.versus &&
+          !this.go &&
+          wish !== null &&
+          wish !== (has.side ?? 0) &&
+          this.on(wish).length < ROOM.seats
+        ) {
+          has.side = wish;
+          this.changed();
+        }
         return;
       }
-      if (this.go || this.members.length >= ROOM.seats) {
+      if (this.go || this.members.length >= this.room) {
         // Somebody the list has no room for still gets an answer at once, so his phone can tell him why.
         this.said = Math.min(this.said, this.now - ROOM.beat + 250);
         return;
       }
-      this.members.push({ id, name: cleanName(m["n"]), ready, ...(outfit ? { outfit } : {}) });
+      // People on both teams: a new one goes where fewer are (the other team first, so two phones are one a side).
+      const side = this.versus && this.on(1).length < this.on(0).length ? 1 : 0;
+      this.members.push({
+        id,
+        name: cleanName(m["n"]),
+        ready,
+        ...(outfit ? { outfit } : {}),
+        ...(side ? { side } : {}),
+      });
       this.changed();
       return;
     }
@@ -326,7 +399,9 @@ export class ParkRoom {
     if (this.leaderId && id !== this.leaderId) return;
     const list = Array.isArray(m["m"]) ? m["m"] : null;
     const foe = text(m["f"], 40);
-    if (!list || !foe || list.length < 1 || list.length > ROOM.seats) return;
+    const versus = m["p"] === 1;
+    const room = versus ? ROOM.seats * 2 : ROOM.seats;
+    if (!list || !foe || list.length < 1 || list.length > room) return;
     const members: Member[] = [];
     for (const x of list) {
       const mid = text((x as Record<string, unknown> | null)?.["id"], 40);
@@ -338,6 +413,7 @@ export class ParkRoom {
         name: cleanName(r["name"]),
         ready: r["ready"] === true,
         ...(outfit ? { outfit } : {}),
+        ...(versus && r["side"] === 1 ? { side: 1 as const } : {}),
       });
     }
     const v = m["v"];
@@ -361,13 +437,17 @@ export class ParkRoom {
         ids.length <= ROOM.seats &&
         ids.every((v) => v) &&
         gf
-      )
-        go = { seed, ids: ids as string[], foe: gf };
+      ) {
+        const away = Array.isArray(g["away"]) ? g["away"].map((v) => text(v, 40)) : null;
+        const ok = !away || (away.length >= 1 && away.length <= ROOM.seats && away.every((v) => v));
+        if (ok)
+          go = { seed, ids: ids as string[], foe: gf, ...(away ? { away: away as string[] } : {}) };
+      }
     }
     if (!mine) {
       // Not on the list: there is no seat left, or they are already playing. Until the leader has heard this phone it is just looking.
       if (go) this.at = "started";
-      else if (members.length >= ROOM.seats) this.at = "full";
+      else if (members.length >= room) this.at = "full";
       return;
     }
     this.at = "in";
@@ -375,6 +455,10 @@ export class ParkRoom {
     this.v = v;
     this.members = members;
     this.foe = foe;
+    this.versus = versus;
+    // The team he asked for: once the list shows him there, he has stopped asking.
+    const me = members.find((x) => x.id === this.me.id);
+    if (this.wish !== null && (!versus || (me?.side ?? 0) === this.wish)) this.wish = null;
     if (go?.seed !== this.go?.seed) this.back = !go;
     this.go = go;
   }

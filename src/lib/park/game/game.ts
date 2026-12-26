@@ -149,6 +149,18 @@ export class ParkGame {
     return ks;
   }
 
+  /** The seats calling for the ball right now: a person off the ball whose team has it, who asked a moment ago. For the others' screens. */
+  calling(): number[] {
+    const sim = this.sim;
+    const h = sim.handler();
+    if (!h || sim.phase !== "live") return [];
+    return this.seats.flatMap((s, k) => {
+      if (!s?.on || sim.n - s.called >= CALL_FOR) return [];
+      const me = this.manOf(k);
+      return me && me.team === h.team && me !== h ? [k] : [];
+    });
+  }
+
   /** What a new host needs to carry this game on (`new ParkGame({ ...setup, from: save })`). Plain data, cheap, any time. */
   save(): ParkSave {
     return { v: 1, n: this.sim.n, score: [this.sim.score[0], this.sim.score[1]], off: this.sim.offTeam, on: this.seats.map((s) => !!s && s.on) };
