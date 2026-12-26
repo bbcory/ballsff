@@ -52,7 +52,7 @@ export interface AirEnd {
 /** He covers: how much of a turn he loses by looking late, and how far inside his dive one to the side or over him is put (yards). */
 const LATE = 1, SURE = 0.6;
 /** He covers: what his corner can do. `slaps`: when his press gets the ball away and when he holds on to it (air.ts); where he stands decides what is in his reach (`hands`). */
-export const YOU = { slaps: { late: 0.05, wide: 0.17, holds: 0.04, deep: -0.05 }, fights: 0.2, hands: 2, sure: 0.6 };
+export const YOU = { slaps: { late: 0.05, wide: 0.17, holds: 0.04, deep: -0.05 }, fights: 0.2, hands: 1.2, sure: 0.6 };
 /** He covers: the next route starts with the person this far in front of the receiver (yards), or after this many seconds all the same. */
 export const PICKS = { from: 2.5, to: 10, waits: 2.5 };
 const routeFor = (rng: Rng, kind: Throw) => {

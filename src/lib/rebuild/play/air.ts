@@ -642,11 +642,30 @@ function pop(w: Air, m: Man, how: "bobble" | "off", other?: Man) {
   for (const x of other ? [m, other] : [m]) [x.spent, x.near, x.told] = [0.22, 9, true];
   w.events.push(`hands:${m.id}:${how}`);
 }
+/** So long after it was knocked away nobody of the other side has it again (seconds). */
+const AGAIN = 0.25;
+/** Would he have his hands on it within that time, knocked away like this? */
+function again(w: Air, m: Man, [vx, vy, vz]: readonly [number, number, number]): boolean {
+  const b = w.ball!;
+  for (let s = 1 / 60; s <= AGAIN; s += 1 / 60) {
+    const up = m.leap ? Math.max(0, feetAt(m.leap, w.t + s - m.leap.at)) : 0;
+    const gap = reach(m, { x: b.x + vx * s, y: b.y + vy * s, z: b.z + vz * s - (PULL * s * s) / 2 }, w.t + s, up, m.x + m.vx * s, m.y + m.vy * s);
+    if (gap !== null && gap <= (m.leap ? snapOf(m) : 0)) return true;
+  }
+  return false;
+}
 /** A defender's hand on it. */
 function away(w: Air, m: Man) {
   const b = w.ball!, v = hyp(m.vx, m.vy);
-  const [dx, dy] = v > 1 ? [m.vx / v, m.vy / v] : [Math.sin(m.dir), Math.cos(m.dir)];
-  [b.vx, b.vy, b.vz] = [dx * 5 - b.vx * 0.15, dy * 5 - b.vy * 0.15, 1.2];
+  const [dx, dy] = v > 1 ? [m.vx / v, m.vy / v] : [Math.sin(m.dir), Math.cos(m.dir)], off = [dx * 5 - b.vx * 0.15, dy * 5 - b.vy * 0.15, 1.2] as const;
+  // A man of the other side who has his hands on it in the very next moment all the same: knocked out of his hands and in them again is nothing anybody has seen.
+  // Against the computer's corner it is his and that hand came too late; a person's corner has knocked it away, and it stays away.
+  for (const x of w.men) {
+    if (x.side === m.side || x.down > 0 || x.spent > 0) continue;
+    if (m.slaps) x.spent = AGAIN;
+    else if (again(w, x, off) && again(w, x, [b.vx, b.vy, b.vz])) return void ([m.spent, m.near, m.told] = [2.5, 9, true]);
+  }
+  [b.vx, b.vy, b.vz] = off;
   b.loose = true;
   b.pull = PULL;
   // (Done with it: he doesn't slap the same ball again and again.)

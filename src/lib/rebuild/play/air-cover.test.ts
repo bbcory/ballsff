@@ -75,4 +75,18 @@ describe("he covers, ball after ball", () => {
     expect(picks / n / 30).toBeLessThan(0.1);
     expect(none / n).toBeLessThanOrEqual(0.25);
   });
+  it("a ball that was knocked away isn't in the other man's hands a moment later", () => {
+    let away = 0, quick = 0;
+    for (const mode of ["covered", "corner"] as const)
+      for (const kind of ["fade", "deep", "short"] as const)
+        for (let seed = 1; seed <= 25; seed++) {
+          let at = 0;
+          one(mode, kind, seed, 0.27, mode === "corner" ? 1 : 0.35, 0.5, (s) => {
+            if (!at && s.free.events.some((e) => e.endsWith(":swat"))) (at = s.free.t), away++;
+            else if (at && s.free.t - at < 0.25 && s.free.held) (at = -9), quick++;
+          });
+        }
+    expect(away).toBeGreaterThan(20);
+    expect(quick).toBeLessThanOrEqual(1);
+  });
 });
