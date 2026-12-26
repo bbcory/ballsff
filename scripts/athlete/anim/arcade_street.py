@@ -193,4 +193,8 @@ def _():
 
 
 if __name__ == "__main__":
+    import arcade_fire
+
+    for id_, m_ in arcade_fire.make().items():
+        P.moves[id_] = (lambda m_=m_: m_, {})
     P.write()
