@@ -55,6 +55,15 @@ const HOW_ARCADE: Record<"ball" | "def", string> = {
   def: "A runner shows what he'll do next. CUT: WRAP him. POWER: HIT him.",
 };
 
+/** Arcade, a receiver or tight end: he against the man on him (rebuild/play/duel.ts), instead of the route by hand. */
+const HOW_DUEL: string[] = [
+  "At the line: look which side he's on. Flick the other way with your right thumb.",
+  "On your route: watch his hips. Fake him one way, then flick the other. The ring turns green when you're open.",
+  "Ball coming: tap for a safe catch, flick up to go over him, down to catch it on the run, sideways for your toes at the line.",
+  "Runs: get to the ringed man and tap BLOCK as he reaches you.",
+];
+const duels = (pos: FootballPos) => pos === "WR" || pos === "TE";
+
 /** The stat line a person reads after a game, from the contract's stat keys. */
 export function lineText(pos: FootballPos, s: Record<string, number>): string {
   const g = (k: string) => s[k] ?? 0;
@@ -201,7 +210,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
               {ask.mode === "moments" ? "You play the snaps that decide it. The rest runs with you in the lineup." : ask.role.share >= 0.95 ? "You play every snap you're on the field for. The rest fast-forwards." : "You play the drives the coach gives you. The rest fast-forwards."}
             </p>
             <ul className="mt-2 space-y-1.5 text-[13px] leading-snug">
-              {[...HOW[pos].filter((x) => !sess.arcade || !x.startsWith("With the ball")), ...(sess.arcade ? [onD ? HOW_ARCADE.def : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : [])] : [])].map((x) => (
+              {[...(sess.arcade && duels(pos) ? HOW_DUEL : HOW[pos]).filter((x) => !sess.arcade || !x.startsWith("With the ball")), ...(sess.arcade ? [onD ? HOW_ARCADE.def : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : [])] : [])].map((x) => (
                 <li key={x}>{x}</li>
               ))}
             </ul>
