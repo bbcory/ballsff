@@ -170,3 +170,6 @@ downs, not in the thick of one. Core 522 KB, packs 50 and 21 KB.
   the limb into himself. 76 moves had one, up to half a yard deep. Those it can't help are left as they were.
 - In real downs with the arcade rules (`check.html?arcade=1&new=1&n=15&seed=5&rules=1`, and seed 6): jumps 0.68 and 0.55 (0.70 and 0.59 before),
   sliding 0.227 and 0.231. With the switch off: 2.48 and 0.299, as before.
+- The game spots the ball where a man was hit, so every tackle ends near there: `reel()` in `hits.py` draws all of them in alike until his hips are
+  1.2 yards from it (1.6 at most). Before, the falls carried him up to 9 yards. One he has left far behind is not drawn in with him.
+- `tkHit` and `tkFront4` are drawn in `hits.py` too. In `tkHit` the man who hits stays on his feet.

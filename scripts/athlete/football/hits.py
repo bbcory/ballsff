@@ -2,7 +2,7 @@
 big hit was a hug: both men stood there and sank. So what the hit does to a man is drawn here (off his feet, how far, which way over),
 and phys.py only has him from the moment he lands. The runner is the first man, the tackler the second; L = he comes from the runner's
 left. No beat in which the contact hangs: the game holds the picture there itself. pk_tackles.py and acore.py take them from here."""
-from acore import apart
+from acore import apart, reach
 from atackle import PI2, fight, into, tackler
 from tackle import OFF
 from phys import *
@@ -96,8 +96,8 @@ def tkHitSide():
 def tkBack1():
     """Run down from behind: he runs on with the man hanging on to him, two strides, then his legs go and he is down full length."""
     n = 54
-    a = limbs(runner(n, [(0, 2.6), (6, 2.0), (15, 1.5), (26, 0.5), (n - 1, 0)], [(0, 0.2), (8, 0.35), (15, 0.75), (n - 1, 0.9)], [(0, 0.52), (9, 0.49), (16, 0.42)]), "long", [(0, 0), (12, 0), (20, 1), (n - 1, 1)])
-    b = comer(n, [(0, 3.0), (6, 2.0), (15, 1.5), (26, 0.5), (n - 1, 0)], (0.05, -0.36), 0.0, [(0, 0.46), (6, 0.38), (14, 0.25)], [(0, 0.42), (6, 0.80), (14, 1.15)], arms="waist", shape="waist", at=(2, 7))
+    a = limbs(runner(n, [(0, 2.4), (5, 1.4), (13, 0.9), (22, 0.2), (28, 0), (n - 1, 0)], [(0, 0.2), (7, 0.38), (13, 0.75), (n - 1, 0.9)], [(0, 0.52), (8, 0.49), (14, 0.42)]), "long", [(0, 0), (10, 0), (18, 1), (n - 1, 1)])
+    b = comer(n, [(0, 2.8), (5, 1.4), (13, 0.9), (22, 0.2), (28, 0), (n - 1, 0)], (0.05, -0.36), 0.0, [(0, 0.46), (6, 0.38), (14, 0.25)], [(0, 0.42), (6, 0.80), (14, 1.15)], arms="waist", shape="waist", at=(2, 7))
     a, b = fight([a, b], [PIN(n, 13, 4), PIN(n, 5, 6)], [[(0, 0.4), (16, 0.14), (32, 0.04), (44, 0.006)], [(0, 0.4), (10, 0.14), (32, 0.04), (44, 0.006)]],
                  grips=[(1, "handp", 0, "hips", 0.125, 2, 16), (1, "handn", 0, "hips", 0.125, 2, 16), (1, "handp", 0, "shinp", 0.08, 19, 44), (1, "handn", 0, "shinn", 0.08, 19, 44)], size=[1, 1.0], ground_mu=0.5)
     return [apart(a, 0.35, [(0, 0), (20, 0), (34, 1)]), apart(b, 0.22, [(0, 0), (16, 0), (30, 1)])]
@@ -135,4 +135,55 @@ def tkBack3():
     return [apart(a, 0.30, [(0, 0), (20, 0), (34, 1)]), apart(b, 0.22, [(0, 0), (16, 0), (30, 1)])]
 
 
-CORE = dict(tkFront2=tkFront2, tkSide3=tkSide3, tkBack1=tkBack1, tkBack3=tkBack3, sack1=sack1)
+def tkFront4():
+    """Stood up and fought over: his legs go on driving but he is walked back two steps, bent over backwards, and put down under the man."""
+    n = 50
+    a = limbs(runner(n, [(0, 0.8), (3, 0), (6, -0.7), (11, -0.9), (n - 1, -0.9)], [(0, 0.25), (6, 0.05), (10, -0.12), (n - 1, -0.12)], [(0, 0.52), (6, 0.505), (10, 0.48), (n - 1, 0.48)]), "sit", [(0, 0), (9, 0), (16, 0.6), (n - 1, 0.3)])
+    flung(a, 10, 19, 0.03, (X, -1.32), (0, -0.9), snap=1.1)
+    b = comer(n, [(0, 1.4), (4, 0.7), (10, 0.9), (18, 0.7), (24, 0)], (0.05, 0.44), PI2, [(0, 0.47), (6, 0.48), (10, 0.47), (20, 0.33)], [(0, 0.40), (6, 0.28), (10, 0.36), (20, 1.35)], turn=[(0, 0), (5, 0.12), (10, -0.10), (18, 0)], at=(11, 19), up=0.05)
+    a, b = fight([a, b], [PIN(n, 19, 2), PIN(n, 19, 2)], [DOWN, DOWN], size=[1, 1.2])
+    return [apart(a, 0.20, [(0, 0), (11, 0), (21, 1)]), reach(b, [(0, 0), (5, 0), (9, 0.8), (13, 0.8), (20, 0)])]
+
+
+def tkHit():
+    """The big hit: a shoulder up through his chest, both feet off the grass, flat on his back; and the man who did it stays on his feet."""
+    n = 44
+    a = limbs(runner(n, 1.0), "curl", [(0, 0.2), (4, 0.7), (11, 0.1), (n - 1, 0.1)])
+    # (His free arm and his legs are left behind where he was hit.)
+    a.arm("p", [(0, (0.24, 0.80, 0.34))], [(0, (0.2, 0.4, 0.9))], [(0, (-0.5, -0.8, 0.3))], [(0, (0.8, -0.4, -0.3))], [(0, 0.3), (4, 1), (11, 1), (18, 0), (n - 1, 0)])
+    flung(a, 0, 14, 0.27, (X, -1.50), (0.12, -0.78), snap=1.8)
+    b = comer(n, [(0, 3.0), (3, 1.2), (7, 0.3), (10, 0), (n - 1, 0)], (-0.05, 0.50), PI2, [(0, 0.43), (3, 0.48), (12, 0.41), (26, 0.44), (n - 1, 0.46)], [(0, 0.55), (3, 0.22), (12, 0.52), (26, 0.34), (n - 1, 0.22)], turn=[(0, 0.35), (4, -0.45), (14, -0.25), (30, 0)], at=(n + 1, n + 2))
+    a, b = fight([a, b], [PIN(n, 15), [(0, 1), (n - 1, 1)]], [DOWN, [(0, 0.5), (n - 1, 0.5)]], size=[1, 1.35])
+    return [apart(a, 0.22, [(0, 0), (3, 0), (11, 1)]), b]
+
+
+FAR = 0.42
+
+
+# (These come out worse drawn in as far as that.)
+LOOSE = dict(tkGang2=0.55, tkDrive=0.60)
+
+
+def reel(men, most=FAR):
+    """The game spots the ball where he was hit, so he ends near there: `most` heights from it (1.2 yards), whatever the fall made of it.
+    All of them are drawn in alike, along the way he went, so they stay on each other as they fell; one he has left far behind is not."""
+    a = men[0]
+    y = axis(Y, a["path"][:, 2])
+    at = rot(y, a["h"])[:, [0, 2]] + a["path"][:, :2]
+    d = at - at[0]
+    end = float(np.linalg.norm(d[-1]))
+    if end <= most:
+        return men
+    way = smooth(d, 2.0)
+    way = (way - way[0]) * (1 - most / end)
+    out = []
+    for m in men:
+        p = m["path"].copy()
+        last = (rot(axis(Y, p[-1:, 2]), m["h"][-1:])[0, [0, 2]] + p[-1, :2])
+        if np.linalg.norm(last - at[-1]) < 2.0:
+            p[:, :2] -= way
+        out.append({**m, "path": p})
+    return out
+
+
+CORE = dict(tkFront2=tkFront2, tkFront4=tkFront4, tkSide3=tkSide3, tkBack1=tkBack1, tkBack3=tkBack3, sack1=sack1)

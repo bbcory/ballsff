@@ -89,10 +89,7 @@ def tkSquare():
 # ── hits ────────────────────────────────────────────────────────────────────
 @one("tkFront2", "The big hit: through his chest, feet off the grass, flat on his back", hit=True)
 def tkHit():
-    a = into(carrier(52, 2.0), ("sit", [(0, 0), (1, 0), (7, 1), (26, 0.8)]))
-    b = into(tackler(52, 3.0, (-0.10, 0.52), PI2, 0.55, 0.43, wide=0.2), ("long", [(0, 0), (5, 0), (16, 0.6)]))
-    return fight([a, b], [OFF(1, 1), OFF(3, 1)], [[(0, 0.22), (6, 0.10), (26, 0.05), (38, 0.006)], GROUNDED],
-                 shoves=[(0, 2, 5, (0, 13, -34), ["chest", "neck", "armp", "armn", "hips"]), (0, 2, 5, (0, 12, -12), ["thighp", "thighn", "shinp", "shinn"]), (1, 2, 6, (0, 2, -6), None)], size=[1, 1.35])
+    return hits.tkHit()
 
 
 @one("tkSide2", "The big hit from the side: carried off his feet", hit=True)
@@ -138,8 +135,9 @@ def tkDrive():
     n = 58
     a = into(backed(n, [(0, 1.5), (4, 0.1), (8, -1.3), (16, -1.7), (n - 1, -1.7)]), ("sit", [(0, 0), (14, 0), (22, 0.9)]))
     b = into(tackler(n, 1.45, (0.07, 0.44), PI2, 0.42, 0.45, up=0.06), ("wrap", [(0, 0), (17, 0), (24, 0.8)]))
-    return fight([a, b], [OFF(14, 3), OFF(15, 3)], [[(0, 0.3), (16, 0.14), (32, 0.04), (44, 0.006)], [(0, 0.35), (18, 0.16), (34, 0.03), (44, 0.006)]],
+    a, b = fight([a, b], [OFF(14, 3), OFF(15, 3)], [[(0, 0.3), (16, 0.14), (32, 0.04), (44, 0.006)], [(0, 0.35), (18, 0.16), (34, 0.03), (44, 0.006)]],
                  grips=[(1, "handp", 0, "hips", 0.125, 3, 38), (1, "handn", 0, "hips", 0.125, 3, 38)], shoves=[(0, 14, 20, (0, 1, -11), ["chest", "neck", "armp", "armn"]), (1, 14, 22, (0, -1, -6), None)], size=[1, 1.25])
+    return [a, hits.reach(b, [(0, 0), (4, 0), (7, 1), (11, 1), (17, 0)])]
 
 
 @one("tkFront3", "Tripped by one hand: stumbles on and goes down full length", hit=True)

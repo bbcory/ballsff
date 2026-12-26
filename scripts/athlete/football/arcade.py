@@ -299,6 +299,8 @@ def make(part=0, of=1):
                 pickle.dump(v, o)
             os.replace(p + ".part", p)
         out[k] = pickle.load(open(p, "rb"))
+        if k[:2] == "tk" or k == "sack1":
+            out[k] = hits.reel(out[k], hits.LOOSE.get(k, hits.FAR))
     if part == 0 or of == 1:
         out = {**{k: [v] for k, v in carry.make().items() if k not in MOVES and k != "run"}, **out}
     for k, v in out.items():

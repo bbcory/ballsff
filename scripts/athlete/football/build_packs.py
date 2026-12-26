@@ -6,7 +6,7 @@ sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(os.path
 import astand
 
 astand.make()
-import arcade, atackle, grass, pack, settle, tackle
+import arcade, atackle, grass, hits, pack, settle, tackle
 from kit import *
 
 CACHE = os.path.join(REPO, "../source/football/cache")
@@ -29,6 +29,8 @@ def make(name):
         if f is None or getattr(f, "hit", False):
             g = f or {**tackle.ALL, **atackle.ALL}[k]
             men = kept(k, lambda: atackle.stop(k, tackle.men(*g())), src)
+            if name == "tackles":
+                men = hits.reel(men, hits.LOOSE.get(k, hits.FAR))
             ground_ = True
         elif getattr(f, "plain", False):
             # (Drawn with somebody else's kit, and right as it is.)
