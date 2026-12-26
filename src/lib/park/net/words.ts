@@ -12,6 +12,12 @@ export const WORDS = {
   news: 4000,
   /** A phone not heard at all this long into a game is not coming: the computer has its man, and that is said. */
   late: 6000,
+  /**
+   * A friend whose page is still putting the court up when the game starts is quiet for a few seconds, and the
+   * computer has his man meanwhile. That is not a dropped phone and not news: nothing is said about seats coming and
+   * going this early (a goodbye he said himself still is).
+   */
+  settle: 10_000,
 };
 
 export class ParkWords {
@@ -71,6 +77,7 @@ export class ParkWords {
         for (let k = 0; k < this.names.length; k++) {
           if (k === this.seat || k === s.host || s.here[k] === was.here[k]) continue;
           if (!s.here[k] && k === this.left && now - this.leftAt < 8000) continue;
+          if (now - this.began < WORDS.settle && !s.away[k] && !this.out.has(k)) continue;
           // "Back" is news only about somebody who was said to be gone: at the start of a game everybody's phone is
           // heard for the first time, and that is nobody coming back.
           if (s.here[k] && !this.out.delete(k)) continue;
