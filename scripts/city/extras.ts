@@ -122,8 +122,47 @@ export function skirt(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: s
   ath.bones[BI.hips]!.attach(mesh);
   return () => (mesh.removeFromParent(), g.dispose(), mat.dispose());
 }
+/** A lead from one place to another, hanging a little. One small piece whose corners are set anew. */
+export function lead(root: THREE.Object3D, color: string): { mesh: THREE.Mesh; set(a: THREE.Vector3, b: THREE.Vector3): void; gone(): void } {
+  const [N, K, R] = [14, 5, 0.035];
+  const g = new THREE.BufferGeometry();
+  const [pos, nor] = [new THREE.BufferAttribute(new Float32Array((N + 1) * K * 3), 3), new THREE.BufferAttribute(new Float32Array((N + 1) * K * 3), 3)];
+  const ix: number[] = [];
+  for (let i = 0; i < N; i++) for (let k = 0; k < K; k++) { const [a, b] = [i * K + k, i * K + ((k + 1) % K)]; ix.push(a, b, a + K, b, b + K, a + K); }
+  g.setAttribute("position", pos);
+  g.setAttribute("normal", nor);
+  g.setIndex(ix);
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.8, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(g, mat);
+  mesh.frustumCulled = false;
+  root.add(mesh);
+  const [t, u, w] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  return {
+    mesh,
+    set(a, b) {
+      t.copy(b).sub(a).normalize();
+      u.set(t.z, 0, -t.x).normalize();
+      w.crossVectors(t, u);
+      const sag = Math.max(0.12, 0.62 - a.distanceTo(b) * 0.08);
+      for (let i = 0; i <= N; i++) {
+        const s = i / N;
+        for (let k = 0; k < K; k++) {
+          const [c, n] = [Math.cos((k / K) * 6.2832), Math.sin((k / K) * 6.2832)];
+          const [nx, ny, nz] = [u.x * c + w.x * n, u.y * c + w.y * n, u.z * c + w.z * n];
+          pos.setXYZ(i * K + k, a.x + (b.x - a.x) * s + nx * R, a.y + (b.y - a.y) * s - sag * 4 * s * (1 - s) * 0.5 + ny * R, a.z + (b.z - a.z) * s + nz * R);
+          nor.setXYZ(i * K + k, nx, ny, nz);
+        }
+      }
+      pos.needsUpdate = nor.needsUpdate = true;
+    },
+    gone: () => (g.dispose(), mat.dispose()),
+  };
+}
 /** Biscuit: small, cream with brown patches, one ear up and one down. Faces +z, about two feet long, in feet. One draw. */
-export function biscuit(fine = true, trots = false): { mesh: THREE.Mesh; /** Where the lead is tied. */ neck: THREE.Vector3; gone(): void } {
+/** `live`: legs, tail and head can move: trot(how far he has come in feet, how much of it, 0 stands). In the shader, so he stays one draw. */
+export function biscuit(fine = true, trots = false, live = false): { mesh: THREE.Mesh; /** Where the lead is tied. */ neck: THREE.Vector3; trot(far: number, how: number): void; gone(): void } {
+  const part: number[] = [];
+  let now = 0;
   const [CREAM, TAN, DARK, RED, WHITE] = ["#f0e2c8", "#a8683c", "#1d1820", "#e8735a", "#ffffff"].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color];
   const [p, n, c] = [[] as number[], [] as number[], [] as number[]];
   const tip = new THREE.Matrix4().makeTranslation(0, 1.55, 0.75).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-0.12, 0.25, 0.2))).multiply(new THREE.Matrix4().makeTranslation(0, -1.55, -0.75));
@@ -132,7 +171,7 @@ export function biscuit(fine = true, trots = false): { mesh: THREE.Mesh; /** Whe
     const g = g0.toNonIndexed();
     p.push(...(g.getAttribute("position").array as unknown as number[]));
     n.push(...(g.getAttribute("normal").array as unknown as number[]));
-    for (let i = 0; i < g.getAttribute("position").count; i++) c.push(col.r, col.g, col.b);
+    for (let i = 0; i < g.getAttribute("position").count; i++) (c.push(col.r, col.g, col.b), part.push(head ? 5 : now));
     g.dispose();
     g0.dispose();
   };
@@ -152,15 +191,19 @@ export function biscuit(fine = true, trots = false): { mesh: THREE.Mesh; /** Whe
     // Trotting: a front leg and the hind leg across from it are ahead, the other two behind.
     const [f, h] = trots ? (x > 0 ? [0.3, -0.24] : [-0.26, 0.26]) : [0, 0];
     const up = trots && f < 0 ? 0.12 : 0;
+    now = x > 0 ? 1 : 2;
     limb(CREAM, [x, 0.95, 0.46], [x, 0.12 + up, 0.5 + f], 0.17, 0.115);
     ball(CREAM, 0.15, [x, 0.1 + up, 0.55 + f], [1, 0.68, 1.35]);
+    now = x > 0 ? 3 : 4;
     ball(CREAM, 0.24, [x, 0.92, -0.5], [0.75, 1.15, 1]);
     limb(CREAM, [x, 0.8, -0.52], [x, 0.45, -0.68 + h * 0.5], 0.17, 0.115);
     limb(CREAM, [x, 0.47, -0.68 + h * 0.5], [x, 0.12, -0.6 + h], 0.12, 0.105);
     ball(CREAM, 0.15, [x, 0.1, -0.53 + h], [1, 0.68, 1.35]);
   }
   // The tail, up and round.
+  now = 6;
   for (let i = 0; i < 8; i++) { const a = i / 7; ball(i > 5 ? CREAM : TAN, 0.11 - a * 0.02, [0, 1.22 + Math.sin(a * 2.4) * 0.42, -0.78 - Math.sin(a * 3) * 0.2 + a * 0.12]); }
+  now = 0;
   ball(CREAM, 0.38, [0, 1.86, 0.88], [1, 0.95, 0.98], undefined, true);
   ball(TAN, 0.24, [0.17, 1.97, 0.98], [0.95, 1.05, 0.95], undefined, true);
   ball(CREAM, 0.21, [0, 1.74, 1.24], [0.98, 0.8, 1.25], undefined, true);
@@ -178,9 +221,38 @@ export function biscuit(fine = true, trots = false): { mesh: THREE.Mesh; /** Whe
   g.setAttribute("normal", new THREE.Float32BufferAttribute(n, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3));
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+  const run = { value: new THREE.Vector2(0, 0) };
+  if (live) {
+    g.setAttribute("aPart", new THREE.Float32BufferAttribute(part, 1));
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms["run"] = run;
+      sh.vertexShader = sh.vertexShader
+        .replace("#include <common>", `#include <common>
+          attribute float aPart; uniform vec2 run;
+          vec2 spin(vec2 v, float a) { float c = cos(a), k = sin(a); return vec2(v.x * c + v.y * k, v.y * c - v.x * k); }
+          // A trot: a front leg goes with the hind leg across from it. x = where in the stride, y = how much.
+          void dog(inout vec3 p, inout vec3 n) {
+            float ph = run.x * 6.28318;
+            if (aPart > 0.5 && aPart < 4.5) {
+              bool hind = aPart > 2.5; bool left = aPart < 1.5 || (aPart > 2.5 && aPart < 3.5);
+              float t = ph + (left == hind ? 3.14159 : 0.0);
+              float a = 0.46 * run.y * cos(t), up = max(0.0, - sin(t)) * run.y;
+              vec2 o = vec2(hind ? 0.88 : 0.95, hind ? -0.5 : 0.46);
+              // Knee first, then the whole leg from the shoulder.
+              vec2 k = vec2(0.5, hind ? -0.62 : 0.48); float w = smoothstep(0.58, 0.42, position.y) * up * 0.75 * (hind ? 0.8 : 1.0);
+              p.yz = k + spin(p.yz - k, - w); n.yz = spin(n.yz, - w);
+              p.yz = o + spin(p.yz - o, a); n.yz = spin(n.yz, a);
+            } else if (aPart > 5.5) { float a = 0.5 * sin(ph * 2.0 + run.y * 0.0) * smoothstep(1.2, 1.6, position.y) * (0.4 + 0.6 * run.y); p.x += a * (position.y - 1.2); }
+            else if (aPart > 4.5) p.y += 0.035 * run.y * sin(ph * 2.0 + 0.6);
+            p.y += 0.045 * run.y * abs(sin(ph));
+          }`)
+        .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\n vec3 dogP = position; dog(dogP, objectNormal);")
+        .replace("#include <begin_vertex>", "vec3 transformed = dogP;");
+    };
+  }
   const mesh = new THREE.Mesh(g, mat);
   mesh.castShadow = mesh.receiveShadow = true;
-  return { mesh, neck: new THREE.Vector3(0, 1.62, 0.42), gone: () => (g.dispose(), mat.dispose()) };
+  return { mesh, neck: new THREE.Vector3(0, 1.62, 0.42), trot: (far, how) => void run.value.set((far / 2.3) % 1, how), gone: () => (g.dispose(), mat.dispose()) };
 }
 /** The tip of the nose, in the head's own space. */
 function noseOf(ath: Athlete, body: readonly THREE.SkinnedMesh[]): THREE.Vector3 {
