@@ -191,12 +191,14 @@ export class Ear {
     const v = vol * clamp(where.near, 0.3, 1.2);
     if (v < 0.012) return false;
     if (Math.abs(at - (this.last[f] ?? -99)) < GAP[f]) return false;
-    // (The ball snapping into his hands is what the press was for: nothing small beside it.)
+    // (The ball snapping into his hands is what the press was for: nothing small beside it. But a man who went up early is down a moment
+    // after it, and a landing nobody hears looks wrong.)
+    const beside = id === "landGrass" || id === "landStone" ? 0.08 : 0.16;
     if (
       f !== "crowd" &&
       f !== "snap" &&
       v < 0.26 &&
-      this.recent.some((q) => q.f === "snap" && at - q.at > -0.08 && at - q.at < 0.16)
+      this.recent.some((q) => q.f === "snap" && at - q.at > -0.08 && at - q.at < beside)
     )
       return false;
     // (A shoe says nothing beside anything else: it is the least of them all.)

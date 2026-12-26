@@ -509,6 +509,16 @@ describe("football", () => {
         expect(ids(fly(6, { ...o, run: true }).cues).filter((x) => x === "cleat").length).toBe(4);
         expect(ids(fly(6, o).cues)).toEqual(["ballIn", "catchTwo"]);
       });
+      it("up early he is down right after the catch: both are heard", () => {
+        const { cues } = fly(2.6, {
+          words: [
+            [1.55, "up:wr:jump"],
+            [2.04, "hands:wr:snap:1"],
+            [2.18, "land:wr:clean"],
+          ],
+        });
+        expect(ids(cues)).toEqual(["ballIn", "upGrass", "snapIn", "landGrass"]);
+      });
       it("one hand sounds like one hand; getting up has its sound when he starts to", () => {
         const ear = new FootEar("stadium", dice(5));
         const m = { ...men["wr"]!, contact: { hands: "left" as const }, ground: { from: 7.2 } };
