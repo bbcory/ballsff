@@ -133,6 +133,14 @@ function cleanCard(v: unknown): { tag: string; card: unknown } | null {
   for (let k = 0; k < t.length; k++) h = Math.imul(h ^ t.charCodeAt(k), 16777619);
   return { tag: (h >>> 0).toString(36), card: JSON.parse(t) as unknown };
 }
+/**
+ * A card as one whole number (0: none, or not a card), for a game that must know every phone holds the very same
+ * card: the maker puts the marks in the start's `run`, and each phone compares what it holds.
+ */
+export const cardMark = (v: unknown): number => {
+  const c = cleanCard(v);
+  return c ? (parseInt(c.tag, 36) >>> 1) || 1 : 0;
+};
 const cleanName = (v: unknown): string =>
   (typeof v === "string"
     ? [...v]
@@ -218,6 +226,7 @@ export class ParkRoom {
     this.leader = o.make;
     this.wire = o.wire;
     this.foe = o.foe;
+    if (isFoot(o.foe)) this.versus = true;
     this.channel = roomChannel(o.code);
     if (this.leader) {
       this.members = [this.me];

@@ -4,6 +4,7 @@
 //   ms=150&lost=0.2                     a bad line between them: delay each way, share of messages lost.
 // The phones talk through the browser itself (src/lib/park/net/local-wire.ts). For scripts: `__room` is what the page shows.
 import { parkSquad } from "@/lib/park/game/squad";
+import { stand } from "@/lib/park/football/lot/game";
 import { manOut } from "@/lib/park/net/man";
 import "@/styles.css";
 import { createRoot } from "react-dom/client";
@@ -81,6 +82,13 @@ function Phones({ n }: { n: number }) {
   );
 }
 
+// ?foot=1&men=1: each pretend phone brings a football player of its own (number, size, a few ratings).
+function footMan(name: string) {
+  const p = stand();
+  const sam = name === "Sam";
+  return { ...p, j: sam ? "88" : "7", ht: sam ? 77 : 71, wt: sam ? 228 : 188, a: { ...p.a, cth: p.a.cth + (sam ? 6 : -2), spd: p.a.spd + (sam ? -3 : 5) } };
+}
+
 function Page() {
   // ?foot=1: football Park for two.
   if (q.get("foot") === "1")
@@ -92,6 +100,7 @@ function Page() {
         }
         name={q.get("name") ?? "Player"}
         {...(q.get("to") ? { to: Number(q.get("to")) } : {})}
+        {...(q.get("men") === "1" ? { me: footMan(q.get("name") ?? "") } : {})}
       />
     );
   return (

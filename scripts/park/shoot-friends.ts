@@ -357,7 +357,7 @@ async function each() {
 
 // Football for two: the room, the field on both phones, the card, Again.
 async function foot() {
-  if (!(await intoRoom("foot=1&to=6"))) return;
+  if (!(await intoRoom("foot=1&men=1&to=6"))) return;
   await shot("foot-1-room");
   await both("room");
   console.log("ready:", await js('tap(1, "I\'m ready")'));
