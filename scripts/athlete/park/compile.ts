@@ -7,7 +7,7 @@ import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { BASE } from "./cast";
 if (localStorage.getItem("bb-arcade") !== "1") { localStorage.setItem("bb-arcade", "1"); location.reload(); }
 (globalThis as any).ARCADE_STILL = true;
-const v = new URLSearchParams(location.search).get("v") ?? "clothes", w = v === "was" ? await import(/* @vite-ignore */ ["/src/components/park/clothes", "wear-was.ts"].join("/")) as typeof import("@/components/park/clothes/wear") : await import("@/components/park/clothes/wear");
+const v = new URLSearchParams(location.search).get("v") ?? "clothes", w = v === "was" ? await Object.values(import.meta.glob("../../../src/components/park/clothes/wear-was.ts"))[0]!() as typeof import("@/components/park/clothes/wear") : await import("@/components/park/clothes/wear");
 await Promise.all([loadAthletes("nba"), loadHero(1), w.loadStreet(1, w.piecesOf(BASE))]);
 const r = new THREE.WebGLRenderer({ antialias: true }), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 1, 0.1, 200); r.setSize(300, 300); cam.position.set(0, 4, 12);
 const key = new THREE.DirectionalLight(); key.castShadow = true; r.shadowMap.enabled = true; scene.add(new THREE.HemisphereLight(), key);

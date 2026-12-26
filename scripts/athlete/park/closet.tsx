@@ -17,7 +17,8 @@ if (q.has("hang")) { const get = window.fetch.bind(window); window.fetch = ((u: 
 const two = [{ ...all.find((x) => x.pos === "SF")!, look: look0 }, { ...all.find((x) => x.pos === "C")!, first: "Very", last: "Big", num: "50", body: { ...all.find((x) => x.pos === "C")!.body, ht: 86, wt: 330 }, look: { ...look0, skin: "#46281b", head: "n", hair: { style: "bigafro", color: "#120e0c" }, frame: "wide", tattoos: { armL: "s-faith-4" } } }] as unknown as CareerPlayer[];
 // (&fits=2: two outfits already put away.)
 if (q.has("fits")) { const o = SQUAD_NOW["you"]!; keepFit(0, { name: "Friday night", outfit: { ...o, top: "jacket", topA: "#7a1f2b", topB: "#f1ead8", low: "jeans", lowA: "#2c4a78", lowB: "#c98a3a", hat: "bucket", hatA: "#1b1e26", hatB: "#c22f2f" } }); keepFit(1, { name: "", outfit: { ...o, top: "vest", topA: "#e8702a", topB: "#1b1e26", low: "longs", hat: "phones", hatA: "#c22f2f", hatB: "#f4f4f2", shoes: "boots" } }); } else localStorage.removeItem("bb-park-fits");
-const { Closet, meOf } = await import("@/components/park/menu/closet");
+// (&was=1: an older closet put beside it as closet-was.tsx, never committed.)
+const { Closet, meOf } = (q.has("was") ? await Object.values(import.meta.glob("../../../src/components/park/menu/closet-was.tsx"))[0]!() : await import("@/components/park/menu/closet")) as typeof import("@/components/park/menu/closet");
 let me: Me | undefined;
 if (q.has("career")) {
   for (const [slot, p] of two.entries()) await writeCareer({ v: 1, sport: "nba", slot, seed: 1, created: 0, updated: 0, player: p, facts: [], story: {}, world: {} } as never, { slot, sport: "nba", name: `${p.first} ${p.last}`, num: p.num, pos: p.pos, ovr: 80, team: "", updated: 0 } as never);
@@ -35,6 +36,6 @@ await wait(100); console.log(`him: ${await until(q.has("hang") ? "stuck" : "ther
 if (q.has("lose")) { const c = document.querySelector("canvas")!; c.getContext("webgl2")!.getExtension("WEBGL_lose_context")!.loseContext(); console.log(`lost: ${await until("getting ready", 8)}`); console.log(`again: ${await until("there", 60)}, a new picture: ${document.querySelector("canvas") !== c}`); }
 if (q.has("hang")) { document.title = "done"; await wait(1e6); }
 const first = await pictures(); if (q.get("tab")) { button(q.get("tab")!)!.click(); await wait(300); }
-for (const t of (q.get("tap") ?? "").split(",").filter(Boolean)) { const b = button(t); if (!b) console.log("NO BUTTON", t); else if (!seen(b)) { const r = b.getBoundingClientRect(); console.log(`SCROLL first: ${t} (${Math.round(r.x)}, ${Math.round(r.y)})`); } b?.click(); await wait(500); }
-const then = await pictures(); await wait(900);
+let taps = 0, scrolls = 0; for (const t of (q.get("tap") ?? "").split(",").filter(Boolean)) { const b = button(t); if (!b) console.log("NO BUTTON", t); else if (!seen(b)) { scrolls++; const r = b.getBoundingClientRect(); console.log(`SCROLL first: ${t} (${Math.round(r.x)}, ${Math.round(r.y)})`); } taps++; b?.click(); await wait(500); }
+console.log(`TAPS ${taps}, to be scrolled to ${scrolls}`); const then = await pictures(); await wait(900);
 console.log(`first shelf ready after ${first} ms, this one after ${then} ms; kept: ${localStorage.getItem("bb-park-outfit") ?? "nothing yet"}`); document.title = "done";
