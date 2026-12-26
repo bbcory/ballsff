@@ -24,12 +24,16 @@ import { countLot, nextLotTeam, phone } from "@/lib/park/football/lot/kept";
 import type { ParkPlay } from "@/lib/park/football/plays";
 import { TRY, type FootRules } from "@/lib/park/football/rules";
 import type { LotYou } from "@/lib/park/football/you";
+import type { CamWant } from "@/components/rebuild/gameday/stage3d";
+import type { PlaySim } from "@/lib/rebuild/play/sim";
 import type { Team } from "@/lib/rebuild/types";
 
 const US = { name: "Your five", nick: "You", ab: "YOU", c: "#1d5fd0", c2: "#f4f5f7" };
 type Stage = "call" | "play" | "after" | "try" | "over";
 /** How long the line about his job stays up. */
 const HINT = 2000;
+/** The camera when he is against one man: yards behind him, yards up, and how far past him it looks. */
+const CLOSE = { back: 7, height: 4.2, ahead: 7 };
 
 export function LotFootball({ team, seed, me, onLeave, lite, rules }: { /** The team he starts against. */ team: string; seed: number; /** His own football player; left out, a stand-in. */ me?: LotYou | undefined; /** Out of the game: back to the teams. */ onLeave: () => void; lite?: boolean | undefined; /** Left out: the Lot's own (first to 26). */ rules?: FootRules | undefined }) {
   const [at, setAt] = useState({ team, n: 0 });
@@ -94,6 +98,8 @@ function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: strin
   const now = shown.current;
   /** Who throws when it is his team's ball: kept from play to play, his to change. */
   const [mine, setMine] = useState(true);
+  /** Without the ball he guards the middle and rushes, instead of covering a man. */
+  const [rush, setRush] = useState(false);
   /** The ball may be snapped for him (a teammate throws, or their ball). */
   const go = door.stage === "play" || door.set;
   /** The line about his job is up. */
@@ -131,7 +137,8 @@ function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: strin
     if (game.now && game.now !== lined.current) {
       lined.current = game.now;
       setHint(true);
-      later(() => setHint(false), HINT);
+      // (Who he is against stays up long enough to read: it is the down.)
+      later(() => setHint(false), game.now?.against ? HINT * 2 : HINT);
     }
     if (door.stage === "over" && !counted.current) {
       counted.current = true;
@@ -230,9 +237,30 @@ function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: strin
               </button>
             ))}
           </div>
+          <div className="col-span-2 flex items-center gap-2 text-[11px] text-muted-foreground">
+            <span>Their ball:</span>
+            {([false, true] as const).map((v) => (
+              <button key={String(v)} type="button" onClick={() => (door.guard(0, v), setRush(v))} aria-pressed={rush === v} className={`h-7 border px-2 font-semibold ${rush === v ? "border-primary text-foreground" : "border-border"}`}>
+                {v ? "Rush him" : "Cover a man"}
+              </button>
+            ))}
+          </div>
         </div>
       </Card>
     ) : null;
+  /**
+   * The man he is against: the camera close behind him, that man big in front, from the line-up until the ball is thrown.
+   * (A receiver looks up the field over his own shoulder at his corner; covering, he looks back at the man he has.)
+   */
+  const close = (s: PlaySim): Partial<CamWant> | undefined => {
+    const d = game.now;
+    const [me, him] = [s.byId.get(game.me.id), s.byId.get(d?.against?.id ?? "")];
+    if (!d || !me || !him || s.result || !(s.phase === "pre" || s.phase === "motion" || s.phase === "live")) return undefined;
+    // Between the two of them across, behind him along the field: both stay in the picture when they part.
+    // (And behind whichever of the two is nearer the camera: a man who gets past him is not left standing in front of the lens.)
+    const far = Math.min(6, Math.hypot(him.x - me.x, him.y - me.y));
+    return { fx: me.x * 0.7 + him.x * 0.3, fy: d.theirs ? Math.max(me.y, him.y) : Math.min(me.y, him.y), back: CLOSE.back + far * 0.5, height: CLOSE.height + far * 0.25, ahead: CLOSE.ahead, pan: 1, lift: 0, speed: s.phase === "live" ? 6 : 3 };
+  };
   const say = stage === "after" && game.last ? game.last : null;
   const word = say ? say.text : stage === "play" && hint && now ? now.task : stage === "call" && !game.ours ? "Their ball" : "";
 
@@ -250,7 +278,7 @@ function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: strin
         top={null}
         panel={null}
         board={[g.score[0], g.score[1], stage === "play" && !g.tryFor ? g.down : 0, stage === "play" ? game.need : 0]}
-        career={calling ? { me: game.me.id, job: mine ? "qb" : "skill", step, idle: () => false, looks } : now ? { me: game.me.id, job: now.job, step, idle: () => false, looks } : undefined}
+        career={calling ? { me: game.me.id, job: mine ? "qb" : "skill", step, idle: () => false, looks } : now ? { me: game.me.id, job: now.job, step, idle: () => false, looks, cam: now.against ? close : undefined } : undefined}
         onFrame={() => {
           // The count: two lights over the ball. When both are out he may come (and the passer may run).
           const el = lights.current, d = game.now?.down;
