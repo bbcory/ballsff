@@ -61,7 +61,20 @@ function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w: number
     c.moveTo(x0, y0), c.lineTo(x1, y1);
     c.stroke();
   }
+  // The ball is brown and the stands are dark: a light round it, and a thin white edge.
+  const r = Math.max(8, Math.min(24, at[2] * 0.3)), g = c.createRadialGradient(at[0], at[1], r * 0.4, at[0], at[1], r * 2.2);
+  g.addColorStop(0, "rgba(255, 240, 170, 0.85)");
+  g.addColorStop(1, "rgba(255, 212, 71, 0)");
   c.globalAlpha = 1;
+  c.fillStyle = g;
+  c.beginPath();
+  c.arc(at[0], at[1], r * 2.2, 0, Math.PI * 2);
+  c.fill();
+  c.lineWidth = 2.5;
+  c.strokeStyle = "#ffffff";
+  c.beginPath();
+  c.arc(at[0], at[1], r, 0, Math.PI * 2);
+  c.stroke();
 }
 
 /**
@@ -87,6 +100,8 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   props.current = { off, def, kit, mode, flow, room };
   /** The field has been drawn: until then a plain cover, never its first unfinished pictures. */
   const [ready, setReady] = useState(false);
+  /** A ball is on its way: nothing at the top of the picture, that is where it comes from. */
+  const [flying, setFlying] = useState(false);
 
   const next = useCallback(() => {
     const k = n.current++, { off, def, flow, room } = props.current, was = sim.current?.me.stick, before = sim.current;
@@ -112,7 +127,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   }, [mode, next]);
 
   useEffect(() => {
-    let dead = false, raf = 0, stage: Stage | null = null, back: (() => void) | null = null, last = performance.now(), clock = 0, acc = 0, fresh = true, drawn = 0, told: AirPractice | null = null, lined: AirPractice | null = null, wait = 0;
+    let dead = false, raf = 0, stage: Stage | null = null, back: (() => void) | null = null, last = performance.now(), clock = 0, acc = 0, fresh = true, drawn = 0, air = false, told: AirPractice | null = null, lined: AirPractice | null = null, wait = 0;
     let tail: [number, number][] = [];
     const size = () => {
       const el = box.current, g = gl.current, o = over.current;
@@ -169,6 +184,8 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       fresh = false;
       stage.frame(now2, props.current.kit, { clock, shake: 0, toGo: 0, side: now2.mode === "corner" ? "d" : "o", me: now2.me.id, plain: true }, dt);
       if (++drawn === 3) setReady(true);
+      const up = !!now2.free.ball && !now2.end;
+      if (up !== air) setFlying((air = up));
       const o = over.current, c = o?.getContext("2d");
       if (o && c) paint(c, stage, now2, box.current!.clientWidth, box.current!.clientHeight, tail);
     };
@@ -241,7 +258,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         <canvas ref={gl} className="absolute inset-0 h-full w-full" />
         <canvas ref={over} className="pointer-events-none absolute inset-0 h-full w-full" />
         {!ready && <div className="absolute inset-0 flex items-center justify-center bg-background text-sm font-semibold text-muted-foreground">Getting the field ready</div>}
-        <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3" onPointerDown={(e) => e.stopPropagation()}>
+        <div className={`absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 transition-opacity duration-150 ${flying ? "pointer-events-none opacity-0" : ""}`} aria-hidden={flying} onPointerDown={(e) => e.stopPropagation()}>
           <div className="flex gap-1 rounded-xl bg-background/85 p-1">
             {flow && (
               <button type="button" onClick={() => (mode === "alone" ? ((n.current = 0), (run.current.row = 0), setRow(0), next()) : setMode("alone"))} className="h-11 rounded-lg px-3 text-[13px] font-bold text-foreground">
