@@ -3,7 +3,9 @@
  * one plus what to show. The sport's world decides what happens around him, its engine says what growth and badges are
  * worth, and the story reacts. Pure: saving is store.ts.
  */
-import { followersFrom, isWeek, moved } from "./week";
+import { GOAL, GOAL_FANS, type GoalPay } from "./goals";
+import { isPractice, practiceOf, SKIPPED, type Practice } from "./practice";
+import { followersFrom, isWeek, moreFans, moved } from "./week";
 import { newGear } from "./gear-open";
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import type { Build, CareerPlayer, CareerSave, CareerSport, EngineKit, Fact, GameAsk, GameMode, GameResult, Stage, Step, WorldKit } from "./contract";
@@ -31,6 +33,10 @@ export interface Out {
   facts: Fact[];
   /** Moves he can do now and couldn't before (open builder). `mine`: he picked it when he was made. */
   moves?: { name: string; mine: boolean }[];
+  /** What a practice brought (arcade). */
+  practice?: Practice;
+  /** What the night's goals paid (arcade). */
+  goalPay?: GoalPay;
 }
 /** Moves that opened between then and now, the ones he picked first. */
 function movesOpened(k: Kit, was: CareerPlayer, is: CareerPlayer): Pick<Out, "moves"> {
@@ -59,7 +65,7 @@ export interface NewPlayer {
   gear: CareerPlayer["gear"];
 }
 /** `year`: startYear(sport, nextDraft(sport, today)). */
-export function newCareer(k: Kit, sport: CareerSport, slot: number, n: NewPlayer, year: number, seed: number, when: number): CareerSave {
+export function newCareer(k: Kit, sport: CareerSport, slot: number, n: NewPlayer, year: number, seed: number, when: number, one = false): CareerSave {
   const t = k.engine.tables[n.build.pos];
   if (!t) throw new Error("That position isn't ready yet.");
   const age = 17;
@@ -98,7 +104,7 @@ export function newCareer(k: Kit, sport: CareerSport, slot: number, n: NewPlayer
   for (const a of Object.keys(player.now)) player.ceil[a] ??= 99;
   for (const a of Object.keys(player.now)) player.now[a] = Math.min(player.now[a]!, player.ceil[a] ?? 99);
   const save: CareerSave = { v: 1, sport, slot, seed, created: when, updated: when, player, world: k.world.create({ player, seed, year }), facts: [], story: newStory(seed, n.last), storyMode: "full" };
-  return tell(k, save);
+  return tell(k, save, undefined, one);
 }
 
 export function storyNow(k: Kit, s: CareerSave, last?: StoryNow["last"]): StoryNow {
@@ -107,8 +113,9 @@ export function storyNow(k: Kit, s: CareerSave, last?: StoryNow["last"]): StoryN
   return { stage: now.stage, when: now.when, season: now.season, team: now.team, people: k.world.people(s.world), ovr, labels: labelsOf(s.facts, { stage: now.stage, season: now.season, ovr }), last };
 }
 /** Lets the story react to where things stand. */
-function tell(k: Kit, s: CareerSave, last?: StoryNow["last"]): CareerSave {
-  return { ...s, story: advance(k.scenes, s, storyNow(k, s, last)) };
+/** `one`: at most one conversation after a step (the arcade look). */
+function tell(k: Kit, s: CareerSave, last?: StoryNow["last"], one = false): CareerSave {
+  return { ...s, story: advance(k.scenes, s, storyNow(k, s, last), one) };
 }
 
 function file(s: CareerSave, facts: Fact[], season: number): CareerSave {
@@ -168,9 +175,10 @@ function tellGear(k: Kit, s: CareerSave, notes: string[]): CareerSave {
 
 /** A choice, a drill, or moving the calendar on. */
 /** `show` (the arcade look): what a week's answer promises happens to the numbers he is shown, and is said (week.ts). */
-export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: string; score?: number }, o?: { show?: boolean }): Out {
+export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: string; score?: number }, o?: { show?: boolean; /** The practice was skipped, not played. */ skipped?: boolean }): Out {
   const week = !!o?.show && isWeek(todo);
-  const step = k.world.act(s.world, s.player, todo, week ? { ...input, show: true } : input);
+  const drill = !!o?.show && isPractice(todo);
+  const step = k.world.act(s.world, s.player, todo, week || drill ? { ...input, ...(drill ? { score: Math.max(SKIPPED, input?.score ?? SKIPPED) } : {}), show: true } : input);
   let from = s;
   const badges: BadgeUp[] = [];
   if (step.results?.length) {
@@ -193,7 +201,7 @@ export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: stri
     const more = moved(stage, seen(s), seen(mid));
     if (more) notes[0] = notes[0] ? `${notes[0]} ${more}` : more;
   }
-  const save = fitLoadouts(k, tell(k, mid));
+  const save = fitLoadouts(k, tell(k, mid, undefined, o?.show));
   const n = step.results?.length ?? 0;
   if (n > 1) {
     const [was, is] = [ovrOf(k, s.player), ovrOf(k, save.player)];
@@ -201,7 +209,8 @@ export function act(k: Kit, s: CareerSave, todo: string, input?: { option?: stri
   }
   const { moves } = movesOpened(k, s.player, save.player);
   for (const m of moves?.filter((x) => x.mine) ?? []) notes.push(`${m.name} is open. He uses it from now on.`);
-  return { save: tellGear(k, save, notes), notes, facts: step.facts, points: unlocked(k, s.player, save.player), ...(moves ? { moves } : {}), ...(n ? { badges } : {}) };
+  const look = (x: CareerSave) => ({ people: k.world.people(x.world), points: x.player.points, ...(k.world.toward ? { toward: k.world.toward(x.world) } : {}) });
+  return { save: tellGear(k, save, notes), notes, facts: step.facts, ...(drill ? { practice: practiceOf(look(s), look(mid), input?.score ?? SKIPPED, input?.score !== undefined && !o?.skipped) } : {}), points: unlocked(k, s.player, save.player), ...(moves ? { moves } : {}), ...(n ? { badges } : {}) };
 }
 
 /** How well he's taught: his staff, and how much film he watches. */
@@ -235,7 +244,7 @@ export function askFor(k: Kit, s: CareerSave, todo: string, mode: GameMode, o?: 
   return { ...a, trust: clamp(a.trust + relOf(s.story, "coach") * 0.08 + tier("ice") * 1.5, 0, 100), chem: clamp(a.chem + room * 0.12 + tier("leader") * 2 + tier("mentor"), 0, 100) };
 }
 
-export function finishGame(k: Kit, s: CareerSave, todo: string, ask: GameAsk, r: GameResult): Out {
+export function finishGame(k: Kit, s: CareerSave, todo: string, ask: GameAsk, r: GameResult, o?: { show?: boolean }): Out {
   const now = k.world.now(s.world, s.player);
   const iron = s.player.badges["iron"]?.tier ?? 0;
   const grown = growFrom(s.player, { ...r, wear: r.wear * (1 - iron * 0.07) }, k.engine, coachingOf(k, s));
@@ -248,15 +257,26 @@ export function finishGame(k: Kit, s: CareerSave, todo: string, ask: GameAsk, r:
   if (!has.has("game.win") && !has.has("game.loss")) extra.push({ k: r.won ? "game.win" : "game.loss", v: ask.them.ab });
   if (!has.has("game.big")) for (const m of r.moments.filter((x) => x.text.length > 14).slice(0, 2)) extra.push({ k: "game.big", v: m.k, t: m.text });
   const followers = followersAfter(s, now.stage, ovrOf(k, s.player), r.grade);
-  const mid2: CareerSave = { ...take(k, mid, step, extra), story: { ...s.story, followers } };
-  const save = fitLoadouts(k, tell(k, mid2, { stats: r.stats, grade: r.grade, won: r.won, score: r.score, opp: ask.them.name }));
+  let mid2: CareerSave = { ...take(k, mid, step, extra), story: { ...s.story, followers } };
+  // The night's goals pay a little (arcade: goals.ts).
+  let goalPay: GoalPay | undefined;
+  const met = r.goals?.filter(Boolean).length ?? 0;
+  if (o?.show && ask.goals?.length && k.world.give && k.world.toward && GOAL[now.stage]) {
+    const from = k.world.toward(mid2.world), g = k.world.give(mid2.world, met * GOAL[now.stage]);
+    const to = k.world.toward(g.world);
+    // (Work pays less late in a career, and this is work: he is told what it really was.)
+    goalPay = { met, each: met ? (to + g.points - from) / met : GOAL[now.stage], toward: { from, to, earned: g.points } };
+    const fans = moreFans(followers, met * GOAL_FANS, followersNear(s, now.stage, ovrOf(k, s.player), 65));
+    mid2 = { ...mid2, world: g.world, player: { ...mid2.player, points: mid2.player.points + g.points }, story: { ...mid2.story, followers: fans } };
+  }
+  const save = fitLoadouts(k, tell(k, mid2, { stats: r.stats, grade: r.grade, won: r.won, score: r.score, opp: ask.them.name }, o?.show));
   const notes = [...(step.notes ?? [])];
-  return { save: tellGear(k, save, notes), gains: grown.gains, badges: b.ups, points: unlocked(k, s.player, save.player), notes, facts: [...extra, ...step.facts], ...movesOpened(k, s.player, save.player) };
+  return { save: tellGear(k, save, notes), ...(goalPay ? { goalPay } : {}), gains: grown.gains, badges: b.ups, points: unlocked(k, s.player, save.player), notes, facts: [...extra, ...step.facts], ...movesOpened(k, s.player, save.player) };
 }
-export function simGame(k: Kit, s: CareerSave, todo: string, o?: { earn?: boolean }): Out & { result: GameResult; ask: GameAsk } {
+export function simGame(k: Kit, s: CareerSave, todo: string, o?: { earn?: boolean; show?: boolean }): Out & { result: GameResult; ask: GameAsk } {
   const ask = askFor(k, s, todo, "sim", o);
   const result = k.world.sim(ask);
-  return { ...finishGame(k, s, todo, ask, result), result, ask };
+  return { ...finishGame(k, s, todo, ask, result, o), result, ask };
 }
 
 /** He read a scene, and answered it if it asked something. */

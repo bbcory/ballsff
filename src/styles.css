@@ -4918,6 +4918,12 @@ button.cr-meter::before { content: ""; position: absolute; inset: -.5rem; }
 .cr-stage[data-arcade] .cr-caption b { position: absolute; left: 1rem; top: -.95rem; margin: 0; padding: .28rem .8rem; border-radius: .7rem; transform: rotate(-1.5deg); color: var(--background); background: var(--foreground); }
 .cr-stage[data-arcade] .cr-caption[data-who="me"] b { color: var(--primary-foreground); background: var(--primary); }
 .cr-stage[data-arcade] .cr-caption p { font-size: clamp(1.1rem, 4.9vw, 1.3rem); font-weight: 600; text-shadow: none; }
+.cr-talk { display: flex; min-height: 0; flex-direction: column; gap: 1.15rem; margin: 0 -.35rem; padding: 1rem .35rem 0; overflow-y: auto; overscroll-behavior: contain; }
+.cr-stage[data-arcade] .cr-talk .cr-caption { flex: none; margin: 0; }
+.cr-stage[data-arcade] .cr-talk .cr-caption p { font-size: 1.0625rem; line-height: 1.36; }
+.cr-stage[data-arcade] .cr-talk .cr-caption[data-who="narrator"] { padding-top: .9rem; padding-bottom: .8rem; }
+.cr-stage:has(.cr-talk) .cr-answers, .cr-stage:has(.cr-talk) .cr-tap { flex: none; }
+@media (orientation: landscape) and (max-height: 560px) { .cr-stage[data-arcade] .cr-talk { gap: .85rem; } .cr-stage[data-arcade] .cr-talk .cr-caption { padding: .8rem .9rem .6rem; } .cr-stage[data-arcade] .cr-talk .cr-caption p { font-size: .9375rem; } .cr-stage:has(.cr-talk) .cr-answers { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: .7rem; } .cr-stage:has(.cr-talk) .cr-answers button { min-height: 2.9rem; padding: .4rem .8rem; font-size: .875rem; } }
 .cr-stage[data-arcade] .cr-answers button { font-weight: 700; background: color-mix(in oklab, var(--foreground) 17%, var(--background)); box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--foreground) 16%, transparent), 0 .25rem 0 color-mix(in oklab, var(--background) 55%, black); backdrop-filter: none; -webkit-backdrop-filter: none; }
 .cr-stage[data-arcade] > header { position: relative; color: var(--foreground); } .cr-stage[data-arcade]:not([data-place="show"]) > header > span { padding: .4rem .8rem; border-radius: .8rem; background: color-mix(in oklab, var(--background) 78%, transparent); }
 .cr-stage[data-arcade] > .cr-face { box-shadow: 0 0 0 .5rem var(--foreground), 0 .6rem 0 .5rem rgb(0 0 0 / .35); }
