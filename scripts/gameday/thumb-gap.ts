@@ -17,6 +17,8 @@ import { WholeThumb } from "@/lib/rebuild/nba/play/bot";
 import { HoopSim, toPlayer } from "@/lib/rebuild/nba/play/sim";
 const [mode = "career", thumb = "good", a = "1", b = "50"] = process.argv.slice(2);
 const KIND: Record<string, [any, any]> = { average: ["slower", "ordinary"], good: ["sharp", "sharp"], masher: ["wild", "wild"], attack: ["sharp", "ordinary"], waits: ["sharp", "ordinary"], /* attack, and he crosses over only when he sees the man's feet going the other way */ feet: ["slower", "ordinary"], /* the same with an ordinary release: only the waiting is good */ finds: ["slower", "ordinary"], /* only finding the open man when a second one comes is good */ quick: ["slower", "ordinary"], /* only the shot off a move is good: he lets it go right after one that beat his man */ hands: ["slower", "sharp"], lost: ["ordinary", "ordinary"], none: ["still", "lazy"], /* good with the ball; on defense: */ hides: ["sharp", "lazy"], /* touches nothing */ chases: ["sharp", "chaser"], /* only moves */ counts: ["sharp", "timer"], /* presses by feel, not by a light */ presses: ["sharp", "mashBoth"] /* presses everything */ };
+/** OVR=97: how good he is in career (82). */
+const OVR = Number(process.env["OVR"] ?? 82);
 const [off, def] = KIND[thumb]!, P5 = ["PG", "SG", "SF", "PF", "C"];
 /** With the ball and a man in front of him: a step one way to get him moving, and the crossover when his feet go with it (seen a quarter of a second late, as a person would). Everything else is the good thumb's. */
 const WAIT = Number(process.env["WAIT"] ?? 110);
@@ -67,7 +69,7 @@ for (let seed = Number(a); seed <= Number(b); seed++) {
   if (mode === "career") {
     const at = process.env["POS"] ? P5.indexOf(process.env["POS"]!) : seed % 5, pos = P5[at]!, s = begin(k!, { seed: seed * 31, pos: pos as any, build: seed % 6 }), t = k!.engine.tables[pos]!, bd = t.starters[seed % 6]!.build, p = s.player as any;
     p.open = true; p.age = 27; p.ceil = { ...p.ceil, ...bd.ceil }; p.now = { ...t.start(bd, 27) };
-    for (let q = 0; q < 40 && Math.round(overall(p)) !== 82; q++) for (const x of Object.keys(p.now)) p.now[x] = Math.min(99, Math.max(30, p.now[x] + (overall(p) < 82 ? 1 : -1)));
+    for (let q = 0; q < 40 && Math.round(overall(p)) !== OVR; q++) for (const x of Object.keys(p.now)) p.now[x] = Math.min(99, Math.max(30, p.now[x] + (overall(p) < OVR ? 1 : -1)));
     const mine = ros((seed * 7) % 30); mine[at] = toGame(p);
     const his = copy(mine), clone = his[at]; his[at] = { ...clone, cx: { ...clone.cx, feel: undefined, sig: undefined, also: undefined } };
     const side = (roster: any[], name: string) => ({ name, ab: name, c: "#112233", c2: "#ffffff", ovr: 78, roster });
