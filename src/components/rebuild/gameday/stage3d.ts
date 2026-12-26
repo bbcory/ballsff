@@ -21,6 +21,7 @@ import { CUT_GOOD, freeWindow, type Ent, type PlaySim, type Ring } from "@/lib/r
 import { ABOUT, bodyShapes, capGeometry, clothBump, fontOf, hangers, hangParts, TALL, HEAD_Y, HIP, isShared, makeBones, padBody, padBuild, paintAthlete, paintHelmet, paintPlayer, SHIN, standing, THIGH, type Bones, type Paint, type Stand } from "./body3d";
 import { arcadeFootball, RELEASE } from "@/components/rebuild/athlete/football-set";
 import { catch2, catchFor, HANDS_AT, SWAT_AT, swatFor, swung, cheer2, COVER_TOP, cut2, drop2, DUO, duo2, lost2, pick2, press2, release2, score2, strip2, swat2, turn2, waitsOpen } from "./football-moves2";
+import { type Big, big3, HEAP } from "./big-moments";
 import { blockers, kickOf, kickWait, runKind, runOf, stance3, type RunKind } from "./football-moves3";
 import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM, passOf, pastHim, pocketOf, pumpOf, slideOf, snapOf, stepOf, whiffOf, type Pocket } from "./quarterback";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
@@ -770,13 +771,15 @@ export class Rig {
   /** Something to celebrate (or not) once he is on his feet. */
   mood: "td" | "score" | "stop" | "first" | "miss" | null = null;
   moodAt = 0;
+  /** What kind of big moment it is about (big-moments.ts). */
+  moment: Big | null = null;
   /** His feet are going. */
   going = false;
   /** Arcade, while a play is being picked: he stands about near his spot (after.ts, `waits`). `up` = he starts that far behind it and walks up. */
   rest: { x: number; y: number; face: number; up: number } | null = null;
   /** He went down in this move and is still lying there. */
   get lying() {
-    return !!this.own && /^(tk|ko(?!U|Flex|Stare)|sack|dive|slide|bxDown|pnCake|ctDive|ctSlide)/.test(this.own.id) && this.ath!.holdsOn;
+    return !!this.own && /^(tk|ko(?!U|Flex|Stare)|sack|dive|slide|bxDown|pnCake|ctDive|ctSlide|lbPile)/.test(this.own.id) && this.ath!.holdsOn;
   }
   /** How he is lying: face down or not, where his hips are (sim yards), and which way he gets up. */
   lies() {
@@ -796,6 +799,7 @@ export class Rig {
   rise(quick: boolean, e: Ent, speed = 1, /** Off his back after a knockout: straight up, or in his own time. */ after?: "koUpPop" | "koUpSlow" | "afUp", /** Face down, and glad of what he did. */ glad = false) {
     if (!this.ath) return;
     const { face, x, y, heading } = this.lies();
+    const heap = this.doing.startsWith("lbPile");
     // From here on this is where he is.
     this.coast = { x: x - e.x - this.nx, y: y - e.y - this.ny, vx: 0, vy: 0, face: heading };
     [this.px, this.py] = [x - this.nx, y - this.ny];
@@ -803,7 +807,7 @@ export class Rig {
     this.risen = true;
     this.fall = 0;
     // (Arcade: as quick as the shape he lay in is let go of (Athlete.play), or for a moment he is half standing: his hips hopped off the grass.)
-    this.show(face ? (glad ? "clFlat" : quick ? "upQuick" : "upFront") : (after ?? "upBack"), { ground: { x, y, face: heading }, in: arcadeFootball() ? 0.12 : 0.32, out: 0.3, speed: speed * (quick ? 1 : 0.95 + (this.seed % 7) * 0.04) });
+    this.show(face ? (glad ? "clFlat" : quick ? "upQuick" : "upFront") : (after ?? "upBack"), { ground: { x, y, face: heading }, in: heap ? 0.24 : arcadeFootball() ? 0.12 : 0.32, out: 0.3, speed: speed * (quick ? 1 : 0.95 + (this.seed % 7) * 0.04) });
   }
   /** Where his chest is (scene). */
   chest(out: THREE.Vector3) {
@@ -2560,6 +2564,7 @@ export class Stage {
   /** The score, and the down and yards to go (0 = between downs), for a place that has a board to put them on: a Park
    *  field (components/park/fields). The stadium has no such call and nothing happens there. */
   score(home: number, away: number, down = 0, toGo = 0) {
+    this.told = down;
     (this.arena as { setScore?: (h: number, a: number, d: number, t: number) => void } | null)?.setScore?.(home, away, down, toGo);
   }
   events(sim: PlaySim, events: string[]) {
@@ -2719,7 +2724,7 @@ export class Stage {
     return f.is && { ...f.is, left: Math.max(0, f.is.left - (air.t - f.at)) };
   }
   /** The ball knocked out of his arm (arcade): out, down, a bounce or two, and the man the game gives it to goes and falls on it. */
-  private fum: { from: THREE.Vector3; to: THREE.Vector3 | null; t: number; who: string; is: "loose" | "going" | "his"; left: number } | null = null;
+  private fum: { from: THREE.Vector3; to: THREE.Vector3 | null; t: number; who: string; is: "loose" | "going" | "his"; left: number; /** Who throws himself on it, since when, who points, and that they have. */ on?: string[]; first?: number; say?: string[]; said?: boolean } | null = null;
   private scramble(sim: PlaySim, dt: number) {
     const f = this.fum;
     const res = sim.result;
@@ -2768,6 +2773,55 @@ export class Stage {
       r.grab = { kind: dive ? "dive" : "hands", t: -FALL_ON };
       [f.is, f.left] = ["going", FALL_ON];
     }
+  }
+  /** The rest of it: whoever is near and on his feet comes and throws himself on the man who has it, one after the other, and a man of each side
+   *  who can't get there is sure he knows whose it is, and shows it. */
+  private heap(sim: PlaySim) {
+    const f = this.fum;
+    const him = f && this.rigs.get(f.who);
+    if (!f?.to || !him || !arcadeFootball() || f.t > 3.2) return;
+    const free = (e: Ent, r: Rig | undefined): r is Rig => !!r?.real && e.id !== f.who && e.id !== sim.result!.target && r.upright && (!r.doing || r.amble) && !(e.pose === "down" && !r.risen);
+    const [bx, by] = [f.to.x + HALF, -f.to.z];
+    if (!f.on && ready("lbPile", "nfl") === "lbPile" && ready("lbPile2", "nfl") === "lbPile2") {
+      const near = sim.ents.flatMap((e) => { const r = this.rigs.get(e.id); return free(e, r) ? [{ id: e.id, side: e.side, d: Math.hypot(r.spot[0] - bx, r.spot[1] - by) }] : []; }).filter((x) => x.d < 9).sort((a, b) => a.d - b.d);
+      // (One of each side if there is one: they are both after it.)
+      const first = near[0];
+      const second = first && (near.find((x) => x.side !== first.side && x.d < 6) ?? near[1]);
+      f.on = [first, second].flatMap((x) => (x ? [x.id] : []));
+      f.say = (["o", "d"] as const).flatMap((s) => near.filter((x) => x.side === s && !f.on!.includes(x.id)).slice(0, 1).map((x) => x.id));
+    }
+    // (They go for the ball, and then for the man who is lying on it.)
+    const down = f.is !== "loose" && LAID_OUT.has(him.doing);
+    const at = down ? him.lies() : { x: bx, y: by };
+    f.on?.forEach((id, i) => {
+      const e = sim.byId.get(id), r = this.rigs.get(id);
+      if (!e || !free(e, r)) return;
+      const [dx, dy] = [at.x - r.spot[0], at.y - r.spot[1]];
+      const d = Math.hypot(dx, dy) || 1, far = HEAP.far * r.tall;
+      // (Up close, but not on top of it, until there is somebody to fall on; the second one lets the first one go.)
+      r.mood = null;
+      r.back = { x: at.x - (dx / d) * far, y: at.y - (dy / d) * far, lx: at.x, ly: at.y, pace: 6.5 };
+      if (!down || f.left > 0.12 || Math.abs(d - far) > 0.5 || (i && f.t < (f.first ?? 99) + 0.3)) return;
+      if (!r.show(HEAP.moves[i]!, { hold: true, in: 0.12, ground: { x: r.spot[0], y: r.spot[1], face: Math.atan2(dx, dy) } })) return;
+      f.first ??= f.t;
+      r.risen = false;
+    });
+    if (f.is === "his" && !f.said && ready("lbPoint", "nfl") === "lbPoint") {
+      f.said = true;
+      for (const id of f.say ?? []) {
+        const e = sim.byId.get(id), r = this.rigs.get(id);
+        if (!e || !free(e, r)) continue;
+        // (His arm goes out to his right: the way his own side is going, or the other way round.)
+        const right = Math.cos(r.heading + Math.PI / 2);
+        if (Math.abs(right) > 0.4) r.show("lbPoint", { in: 0.2, out: 0.35, flip: right > 0 !== (e.side === "o") });
+      }
+    }
+  }
+  /** Somebody lies on top of him. */
+  private buried(r: Rig): boolean {
+    const top = HEAP.moves.indexOf(r.doing as (typeof HEAP.moves)[number]);
+    for (const o of this.rigs.values()) if (o !== r && o.doing.startsWith("lbPile") && HEAP.moves.indexOf(o.doing as (typeof HEAP.moves)[number]) > top && Math.hypot(o.spot[0] - r.spot[0], o.spot[1] - r.spot[1]) < 3.5) return true;
+    return false;
   }
   /** Where that ball is, until he has it. */
   private bounce() {
@@ -2969,6 +3023,8 @@ export class Stage {
     if (sim.phase === "done" || sim.result) {
       r.lock = null;
       if (r.lying) {
+        // (Nobody gets up from under a man who lies on him: the last one on is the first one off.)
+        if (arcadeFootball() && this.buried(r)) return;
         if (arcadeFootball()) {
           // After a knockout: a hitter who kept his feet lets everybody know, and the man he hit is fine.
           const ko = /^ko[A-Z]\w*?(b?)$/.exec(r.doing);
@@ -3012,15 +3068,19 @@ export class Stage {
         const own = this.anims[e.id] ? (this.anims[e.id]!["td"] ?? "") : undefined;
         const [w, was] = [this.when(sim, r), r.last[r.mood === "td" ? "td" : "cheer"]];
         const mood = r.mood;
-        const pick = (at: number, not: string | undefined) => (mood === "td" ? ((own === undefined ? score2(m, at, not) : null) ?? scoreMove(m, at, not, own)) : (cheer2(m, at, not, mood, sim.ball.held === e.id) ?? cheer(m, at, not, mood)));
+        const pick = (at: number, not: string | undefined) => (mood === "td" ? ((own === undefined ? score2(m, at, not) : null) ?? scoreMove(m, at, not, own)) : ((mood === "stop" && r.moment && own === undefined ? big3(m, at, not, r.moment, this.party) : null) ?? cheer2(m, at, not, mood, sim.ball.held === e.id) ?? cheer(m, at, not, mood)));
         let id = pick(w, was);
         // (Never what the man beside him is doing.)
         if (arcadeFootball() && own === undefined) {
           const near = new Set(sim.ents.flatMap((x) => { const o = x !== e && x.side === e.side ? this.rigs.get(x.id) : undefined; return o?.doing && Math.hypot(o.spot[0] - r.spot[0], o.spot[1] - r.spot[1]) < 7 ? [o.doing] : []; }));
+          if (mood === "stop" && this.party) near.add(this.party);
           for (let k = 1; k < 5 && near.has(id); k++) id = pick(w + k * 389, id);
         }
         r.last[r.mood === "td" ? "td" : "cheer"] = id;
-        r.show(id, { in: 0.2, out: 0.35 });
+        // (In all of those the ball is in his right arm.)
+        r.show(id, { in: 0.2, out: 0.35, flip: r.moment === "pick" && sim.ball.held === e.id && r.ballArm === 0 });
+        if (mood === "stop") this.party = id;
+        r.moment = null;
         // (A score is worth more than one.)
         if (r.mood === "td") r.mood = "score";
         r.moodAt = this.over + 2.2 + (m.seed % 11) / 5;
@@ -3687,7 +3747,7 @@ export class Stage {
       if (d && r && !r.doing) r.show("dbLost", { flip: d.bdx * Math.cos(d.dir) > 0, in: 0.12, out: 0.25 });
       return true;
     }
-    if (ev === "td" || ev === "pick" || ev === "inc" || ev === "sack" || ev === "run" || ev === "pass" || ev === "int") this.moods(sim, ev);
+    if (ev === "td" || ev === "pick" || ev === "inc" || ev === "sack" || ev === "run" || ev === "pass" || ev === "int" || (ev === "fum" && arcadeFootball())) this.moods(sim, ev);
     if (ev === "td") return true;
     if (ev === "snap" || ev.startsWith("release:") || ev.startsWith("jam:")) {
       if (sim.t > 0.6) return false;
@@ -3852,6 +3912,11 @@ export class Stage {
     }
   }
 
+  /** Which down it is: as the scoreboard was last told, and as it was when they lined up. */
+  private told = 0;
+  private down = 0;
+  /** What was done about the last big moment, whoever did it. */
+  private party: string | undefined;
   /** Who has something to be happy (or not) about when the play is over. */
   private moods(sim: PlaySim, ev: string) {
     const res = sim.result;
@@ -3868,8 +3933,15 @@ export class Stage {
       give(who, "td", 0.5);
       return;
     }
+    // (Kept from getting it on fourth down, whoever did it: that is worth more than how.)
+    const fourth = this.down === 4 && res.kind !== "int" && res.kind !== "fum" && res.yards < this.toGo;
+    const about: Big | null = !arcadeFootball() ? null : res.kind === "int" ? "pick" : res.kind === "fum" ? "strip" : fourth ? "fourth" : res.kind === "sack" ? "sack" : res.kind === "inc" && res.by ? "broken" : null;
     const luck = hash(strHash(res.by ?? res.target ?? "") % 977, Math.round(sim.o.los) + this.toGo * 13);
-    if (ev === "sack" || res.kind === "int" || (res.kind === "inc" && res.by) || (res.by && res.yards <= 0)) give(res.by ?? sim.ball.held, "stop", ev === "inc" ? 0.6 : 0.8);
+    if (ev === "sack" || res.kind === "int" || (res.kind === "inc" && res.by) || (res.by && res.yards <= 0) || (about && (res.by ?? sim.ball.held))) {
+      give(res.by ?? sim.ball.held, "stop", ev === "inc" ? 0.6 : 0.8);
+      const r = this.rigs.get(res.by ?? sim.ball.held ?? "");
+      if (r) r.moment = about;
+    }
     else if (this.toGo > 0 && res.yards >= this.toGo && luck < 0.6) give(res.target, "first", 0.9);
     if (res.kind === "inc" && res.by && luck < 0.5) give(res.target, "miss", 0.9);
   }
@@ -4014,6 +4086,7 @@ export class Stage {
   frame(sim: PlaySim, kit: Kit, o: Overlay, dt: number) {
     if (this.skew) o = { ...o, clock: o.clock + this.skew };
     this.toGo = o.toGo;
+    if (sim.phase === "pre" || sim.phase === "motion") this.down = this.told;
     this.now = o.clock;
     this.over = sim.result ? this.over + dt : 0;
     if (!sim.result) [this.pair, this.paired, this.ways] = [null, false, null];
@@ -4147,6 +4220,7 @@ export class Stage {
     }
     this.meeting(sim, dt);
     this.scramble(sim, dt);
+    this.heap(sim);
 
     // He went up for it and it never got to him (picked off in front of him, tipped away): he comes down all the same.
     // His own clock only starts when the ball lands in his hands, so without this he hangs in the air.

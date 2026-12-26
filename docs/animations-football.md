@@ -185,3 +185,12 @@ downs, not in the thick of one. Core 522 KB, packs 50 and 21 KB.
   be looking at somebody else's folder without a word about it.
 - `afFlag`: the man a broken-up pass was meant for wants a flag. Nobody is pulled up while somebody lies or stands where the two of them need to be,
   and only a man on his feet gets a pat. In 80 downs: 13 pulled up, 10 pats, 1 flag asked for.
+
+## Big moments on defense, and a loose ball (Dec 26)
+`pk_big.py`, pack nfl-big, 16 moves. Who does which: `gameday/big-moments.ts` (`big3`), by the kind of moment and by his weight; never what was done the
+time before, whoever did it. Counted with `bun scripts/athlete/football/moments.ts 40 masher` (add `before` for how it was): 25 different ones where there
+were 12, and the same twice running 0 times where it was 59 (in 40 games, 519 moments).
+- Sack `bmSack` `bmDust` `bmBin`; broken-up pass `bmDoor` `bmWipe` `bmWave`; fourth down `bmTurn` `bmBye` `bmDig`; forced fumble `bmButter` `bmPocket`; pick `bmRead` `bmLook`.
+- **Fourth down needs a word from the screen**: `stage.score(home, away, down, toGo)` before the snap. Nobody calls it yet, so those three are not seen in the app.
+- A loose ball: `scramble()` sends the man who gets it, `heap()` up to two more on top of him (`lbPile`, `lbPile2`), and one of each side points (`lbPoint`).
+  Nobody gets up from under somebody (`buried()`). `badge.html?…&loose=1` knocks the ball out of every other tackle, `&fourth=1` makes every third down a fourth.
