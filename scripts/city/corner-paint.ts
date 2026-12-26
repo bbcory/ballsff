@@ -289,6 +289,7 @@ export interface Looks {
   posters: UV[];
   street: UV[];
   banner: UV;
+  tonight: UV;
   mural: UV;
   tower: UV;
   farBlock: UV[];
@@ -667,6 +668,21 @@ export function walls(a: Atlas): Looks {
       text(c, name, w / 2, h / 2 + 1, SIGN(34), "#f4f4f0");
     }),
   );
+  // The board that says there is a game tonight (it is lit after dark).
+  const tonight = a.slot(160, 224, (c, g, w, h) => {
+    c.fillStyle = NAVY;
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = SUN;
+    c.fillRect(0, 0, w, 8);
+    c.fillRect(0, h - 8, w, 8);
+    text(c, "GAME NIGHT", w / 2, 34, SIGN(26), CREAM);
+    text(c, "TONIGHT", w / 2, 74, HAND(40), SUN);
+    text(c, "7", w / 2, 130, HAND(78), CORAL);
+    text(c, "AT THE COURT", w / 2, 180, SIGN(22), CREAM);
+    text(c, "WINNER STAYS", w / 2, 204, TEXT(12), SEA);
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, w, h);
+  });
   const banner = a.slot(448, 72, (c, _g, w, h) => {
     c.fillStyle = "#f08a2c";
     c.fillRect(0, 0, w, h);
@@ -815,7 +831,7 @@ export function walls(a: Atlas): Looks {
     }
     worn(c, w, h, 151, 1.2);
   });
-  return { white, railFront, brickBay, brickPlain, barber, door, coralBay, coralPlain, cafe, creamBay, shed, standSign, standMenu, standBody, awnCoral, awnTeal, awnRed, posters, street, banner, mural, tower, farBlock, tram, tramFront, board, planks };
+  return { white, railFront, brickBay, brickPlain, barber, door, coralBay, coralPlain, cafe, creamBay, shed, standSign, standMenu, standBody, awnCoral, awnTeal, awnRed, posters, street, banner, tonight, mural, tower, farBlock, tram, tramFront, board, planks };
 }
 
 export interface Cuts {

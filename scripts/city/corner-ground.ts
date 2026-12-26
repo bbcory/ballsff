@@ -185,6 +185,26 @@ function painting(p: GroundPlan): Atlas {
     c.beginPath();
     c.arc(-16, 20, 1.2, 0, 7);
     c.stroke();
+    // And one on the road itself, in front: squares to hop through, a sun, a line to shoot from.
+    c.strokeStyle = "rgba(255,255,255,0.8)";
+    c.lineWidth = 0.16;
+    for (let k = 0; k < 5; k++) c.strokeRect(3.6, 2.5 + k * 1.8, 1.8, 1.8);
+    c.strokeRect(1.8, 6.1, 1.8, 1.8);
+    c.strokeRect(5.4, 6.1, 1.8, 1.8);
+    c.strokeStyle = "rgba(255,214,70,0.85)";
+    c.beginPath();
+    c.arc(8.2, 4.2, 1.3, 0, 7);
+    c.stroke();
+    for (let k = 0; k < 8; k++) {
+      c.beginPath();
+      c.moveTo(8.2 + Math.cos(k * 0.785) * 1.7, 4.2 + Math.sin(k * 0.785) * 1.7);
+      c.lineTo(8.2 + Math.cos(k * 0.785) * 2.3, 4.2 + Math.sin(k * 0.785) * 2.3);
+      c.stroke();
+    }
+    c.strokeStyle = "rgba(120,220,230,0.8)";
+    c.beginPath();
+    c.arc(-3, -2, 5, 0.3, 2.84);
+    c.stroke();
     // The court: sea-green with a clay lane and white lines, worn pale where the game is played.
     const k = p.court;
     c.fillStyle = "#2e8f8a";

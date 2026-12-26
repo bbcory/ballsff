@@ -82,7 +82,7 @@ if (q.get("four") !== "0")
     const where = place.spots;
     // (The two furthest off take the lightest build.)
     const STEP: Record<string, 1 | -1> = { "city-dad": 1, "city-pell": -1 };
-    const LOOK: Record<string, number> = { "city-dad": -47, "city-pell": -36, "city-moe": 75 };
+    const LOOK = place.looks;
     const far: Record<string, 1 | 2> = { "city-amos": 2, "city-dad": 2 };
     for (const p of [...FULL, ...NEAR]) {
       const spot = where[p.id];

@@ -24,6 +24,8 @@ export interface Corner {
   tick(t: number): void;
   /** Where the full people stand: x, z, which way they face. */
   spots: Record<string, [number, number, number, number]>;
+  /** How far each of the full ones turns the head, to look at you (degrees, to their left +). */
+  looks: Record<string, number>;
   counts: { people: number; wallsUsed: number; cutsUsed: number };
 }
 
@@ -282,6 +284,12 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   if (night) halos.push({ at: [20, 8, 1], size: 6, kind: 0, c: c3(1.0, 0.62, 0.26) });
   // What it puts out on the pavement: the board with today's food, a high table, crates, a mast with the flag.
   F.quad([11.6, 0.5, 9.8], [13.9, 0.5, 9.8], [13.9, 3.7, 9.0], [11.6, 3.7, 9.0], L.standMenu, { cell: 5, glow: c3(1.2, 1.2, 1.2) });
+  // Tonight's game, on a board at the kerb across the street; somebody at a window over the barber's; a ball somebody let roll.
+  F.quad([-15.6, 0.5, 3.4], [-12.6, 0.5, 3.4], [-12.6, 4.7, 2.5], [-15.6, 4.7, 2.5], L.tonight, { cell: 5, glow: c3(1.5, 1.4, 1.2) });
+  box(-15.5, -12.7, 0.5, 4.5, 1.2, 1.4, col("#3a3f48"));
+  F.wall([-23.88, 23, -18], [-23.88, 23, -30], 10, L.coralBay[0]!, { cell: 3, glow: c3(3.6, 2.9, 2.0) });
+  ball(1.4, 0.42, 9.5, 0.42, col("#d9722e"), {}, 1);
+  casters.push({ crown: [1.4, 9.5], h: 0.7, r: 0.5 });
   tube(17.6, 12.6, 0.5, 4.0, 0.14, 0.14, col("#3a3f48"));
   tube(17.6, 12.6, 4.0, 4.16, 1.35, 1.35, col("#f3e6cc"));
   tube(17.6, 12.6, 0.5, 0.62, 0.8, 0.8, col("#3a3f48"));
@@ -442,17 +450,17 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   // Half of them are on their way somewhere, caught in a step.
   const seen: [FigureLook["id"], number, number, number, number, FigurePose?][] = [
     ["grandpa", -19.5, -112, 0.05, 0.5, "walk"],
-    ["skater", 20.5, -71, 0.12, 0.5, "walk"],
-    ["twin-a", 6, -70, -R, 0, "walk"],
-    ["twin-b", 8.6, -70.8, -R, 0, "walk"],
+    night ? ["skater", -14.6, -38, 0.1, 0.5, "walk"] : ["skater", 20.5, -71, 0.12, 0.5, "walk"],
+    night ? ["twin-a", -12.4, -75.4, R, 0.5] : ["twin-a", 6, -70, -R, 0, "walk"],
+    night ? ["twin-b", -10.4, -76.6, R + 0.5, 0.5] : ["twin-b", 8.6, -70.8, -R, 0, "walk"],
     ["runner", 15, -104, Math.PI, 0.5, "walk"],
     ["student", -13.6, -22, -R, 0.5],
     ["fisher", 9, -206, R, 0.5, "walk"],
     ["hooper", 14.2, -44, R, 0.5],
     ["painter", -19.5, -36, Math.PI - 0.1, 0.5, "carry"],
     ["busker", -15, -60.7, 0.2, 0.5],
-    ["teen", -15.2, -52, 0.1, 0.5, "walk"],
-    ["shopkeeper", -21, -24, Math.PI, 0.5, "carry"],
+    night ? ["teen", 15.4, -45, R, 0.5] : ["teen", -15.2, -52, 0.1, 0.5, "walk"],
+    night ? ["shopkeeper", -19, -106, 0.2, 0.5] : ["shopkeeper", -22, -46, Math.PI, 0.5, "carry"],
   ];
   const cast: (Person & { lamp: number })[] = [];
   const nearest = (x: number, z: number) => lamps.reduce((best, l, i) => (Math.hypot(l.at[0] - x, l.at[2] - z) < Math.hypot(lamps[best]!.at[0] - x, lamps[best]!.at[2] - z) ? i : best), 0);
@@ -604,11 +612,13 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
       "city-dee": [12.1, 0.5, 2, R],
       "city-amos": [28.2, 0.5, -41.5, R],
       "city-junie": o.upright ? [-1.6, 0, 13, 0.6] : [-7.4, 0, 11.5, 0.72],
-      "city-dad": [-6.5, 0, -36, 0.9],
-      "city-renata": [-18.4, 0.5, -4.6, R],
-      "city-moe": [-15.6, 0.5, -4.4, -R + 0.5],
+      // (After dark the store is shut and quiet: Renata and Moe stand in the queue at Lou's, Dad comes home the other way.)
+      "city-dad": night ? [4.5, 0, -44, -0.9] : [-6.5, 0, -36, 0.9],
+      "city-renata": night ? [12.3, 0.5, 6.4, 0] : [-18.4, 0.5, -4.6, R],
+      "city-moe": night ? [12.4, 0.5, 9.2, Math.PI] : [-15.6, 0.5, -4.4, -R + 0.5],
       "city-pell": [9.4, 0, -22, 0.12],
     },
+    looks: night ? { "city-dad": 45, "city-pell": -36 } : { "city-dad": -47, "city-pell": -36, "city-moe": 75 },
     counts: { people: cast.length + game.length + spots.length, wallsUsed: sheet.used, cutsUsed: holes.used },
   };
 }
