@@ -21,15 +21,17 @@ LOW = two(r=(0.27, 0.60, -0.04), rf=(0.1, -0.4, 0.9), rp=(-0.9, 0, 0.2), re=(0.9
 WIDE = two(r=(0.37, 0.78, 0.14), rf=(0.6, 0.2, 0.7), rp=(-0.3, -0.8, 0.5), re=(0.7, -0.1, -0.7))  # coming down on them
 
 
-def air(name, legs, fwd, side=0.0, trunk=(-0.02, 0, 0), chest=(-0.12, 0, 0), take=("p", "n"), land=(("n", 0.10, 0.06), ("p", 0.11, -0.05)), n=36, eye=(0, 1.9, 0.9), low=0.375, dip=0.40, after=None, reach=(0, 1.12, 0.17), end=0.485):
+def air(name, legs, fwd, side=0.0, trunk=(-0.02, 0, 0), chest=(-0.12, 0, 0), take=("p", "n"), land=(("n", 0.10, 0.06), ("p", 0.11, -0.05)), n=36, eye=(0, 1.9, 0.9), low=0.375, dip=0.40, tall=None, after=None, reach=(0, 1.12, 0.17), end=0.485):
     """legs = (left, right) ankle at the top, from under his hips' standing place (out, up, ahead, toes down); before = how he comes down is `land`:
     which foot first, and where."""
     v = ([(0, fwd), (TOP_, fwd * 0.92), (DOWN_, fwd * 0.8), (n - 1, after if after is not None else fwd * 0.9)], [(0, side), (DOWN_, side * 0.8), (n - 1, side * 0.3)])
-    keys = [(0, dict(h=(0, 0.45, 0), t=(0.26, 0, 0), b=(0.12, 0, 0), eye=(eye[0], 1.7, 2.5), **LOW)), (1, dict(e="io", h=(0, dip + 0.02, 0), t=(0.28, 0, 0), b=(0.12, 0, 0)))]
+    # (Out of a run he is tall already: no squat, the last leg pushes him off as it is.)
+    h0, p0 = (0.45, 0.26) if tall is None else (tall, 0.10)
+    keys = [(0, dict(h=(0, h0, 0), t=(p0, 0, 0), b=(0.12 if tall is None else 0.0, 0, 0), eye=(eye[0], 1.7, 2.5), **LOW)), (1, dict(e="io", h=(0, dip + 0.02 if tall is None else tall, 0), t=(p0 + 0.02 if tall is None else 0.06, 0, 0), b=(0.12 if tall is None else -0.04, 0, 0)))]
     for f in (3, 6.5, 9, 12, 15, 18, 20.5):
         k = float(np.clip((f - 2) / 5, 0, 1))
         gone = float(np.clip((f - 14) / 6, 0, 1))
-        keys.append((f, dict(e="io", h=(0, {3: 0.51, 20.5: 0.49}.get(f, 0.50), 0), t=tuple(np.array(trunk) * k + np.array([0.20, 0, 0]) * gone), b=tuple(np.array(chest) * k * (1 - gone) + np.array([0.12, 0, 0]) * gone), eye=eye if f < 16 else (eye[0], 0.9, 1.6), **(HIGH(*reach) if f < 14 else WIDE if f > 17 else {}))))
+        keys.append((f, dict(e="io", h=(0, {3: 0.51, 20.5: 0.49}.get(f, 0.50), 0), t=tuple(np.array(trunk) * k * (1 - gone if tall is not None else 1) + np.array([0.20, 0, 0]) * gone), b=tuple(np.array(chest) * k * (1 - gone) + np.array([0.12, 0, 0]) * gone), eye=eye if f < 16 else (eye[0], 0.9, 1.6), **(HIGH(*reach) if f < 14 else WIDE if f > 17 else {}))))
     keys += [(DOWN_ + 0.5, dict(e="io", h=(0, 0.44, 0), t=(0.30, 0, 0), b=(0.16, 0, 0), eye=(0, 0.8, 3))), (27, dict(e="io", h=(0, low, 0.01), t=(0.38, 0, 0), b=(0.16, 0, 0), **two(r=(0.31, 0.62, 0.10), rf=(0.2, -0.2, 0.9), rp=(-0.8, -0.5, 0), re=(0.8, 0, -0.6)))),
              (n - 1, dict(e="io", h=(0, end, 0.01), t=(0.24, 0, 0), b=(0.10, 0, 0), eye=(0, 0.95, 6), **C.LOOSE))]
     first, second = land
@@ -50,10 +52,32 @@ def auUp():
     return air("auUp", ((0.11, 0.14, -0.14, 1.0), (0.11, 0.17, -0.17, 1.1)), 0.35, low=0.36)
 
 
+RUN = dict(tall=0.485, low=0.43, after=2.6)  # out of a run and running on
+KNEE, HANG = (0.10, 0.25, 0.22, 0.5), (0.09, 0.09, -0.12, 1.1)  # one knee up to his waist; the leg he left with long under him
+
+
 @move
 def auRun():
-    # off one foot out of a run: the other knee driven up to his waist, the leg he left with trailing long behind. Comes down running
-    return air("auRun", ((0.10, 0.30, 0.17, 0.5), (0.09, 0.06, -0.30, 1.15)), 2.5, take=("n",), trunk=(0.06, 0, 0.05), chest=(-0.14, 0, -0.08), land=(("p", 0.05, 0.08), ("n", 0.05, 0.05)), low=0.43, after=2.6, eye=(0, 1.9, 1.2))
+    # off one foot out of a run: the other knee driven up to his waist, the leg he left with trailing long behind, chest out. Comes down running
+    return air("auRun", (KNEE, (0.09, 0.17, -0.32, 1.0)), 2.5, take=("n",), trunk=(-0.04, 0, 0.05), chest=(-0.22, 0, -0.06), land=(("p", 0.05, 0.08), ("n", 0.05, 0.05)), eye=(0, 1.9, 1.2), **RUN)
+
+
+@move
+def auHang():
+    # off one foot, and both legs stay long behind him: hips open, back arched, hanging up there
+    return air("auHang", ((0.08, 0.24, -0.27, 1.1), (0.08, 0.10, -0.24, 1.2)), 2.5, take=("n",), trunk=(0.02, 0, 0), chest=(-0.26, 0, 0), land=(("p", 0.05, 0.08), ("n", 0.05, 0.05)), eye=(0, 1.9, 0.9), **RUN)
+
+
+@move
+def auTurn():
+    # for one from behind: his chest comes round to it over his left shoulder, one knee up, the other leg long; he runs on as he comes down
+    return air("auTurn", (KNEE, HANG), 2.5, take=("n",), trunk=(-0.06, 0, 0.34), chest=(-0.20, 0, 0.42), reach=(0.10, 1.12, 0.14), land=(("p", 0.05, 0.08), ("n", 0.05, 0.05)), eye=(0.9, 1.9, 0.2), **RUN)
+
+
+@move
+def auLean():
+    # out of a run and up to his left: the whole of him one long line that way, the near knee up
+    return air("auLean", ((0.17, 0.24, 0.16, 0.5), (0.16, 0.095, -0.13, 1.1)), 2.4, side=0.5, take=("n",), trunk=(-0.02, -0.24, 0.12), chest=(-0.14, -0.18, 0.16), reach=(0.2, 1.10, 0.18), land=(("p", 0.09, 0.08), ("n", 0.05, 0.05)), eye=(1.0, 1.9, 0.9), **RUN)
 
 
 @move
@@ -155,8 +179,8 @@ def auUp2():
 
 @move
 def auRun2():
-    # off one foot, and in the air both knees come up in front of him as if he stepped over something
-    return air("auRun2", ((0.13, 0.26, 0.20, 0.4), (0.12, 0.20, 0.06, 0.7)), 2.5, take=("p",), trunk=(-0.04, 0, -0.10), chest=(-0.12, 0, -0.10), land=(("n", 0.05, 0.08), ("p", 0.05, 0.05)), low=0.43, after=2.6, eye=(0, 1.9, 1.2))
+    # off the other foot, straight up and long: one knee driven up, the leg he left with hanging under him, hips open, chest out
+    return air("auRun2", ((KNEE[0], *HANG[1:]), (HANG[0], *KNEE[1:])), 2.5, take=("p",), trunk=(-0.10, 0, 0), chest=(-0.22, 0, -0.08), land=(("n", 0.05, 0.08), ("p", 0.05, 0.05)), eye=(0, 1.9, 1.2), **RUN)
 
 
-INFO = dict(auUp2=("ctJump", "Jump: long and straight"), auRun2=("ctJump", "Jump: out of a run, knees up"), ldTrip=("miss1", "Down: catches his foot, saves it"), ldBack=("ctDive", "Down: on his back and up again"), auDive=("ctJump", "Dive: laid out in the air"), ldChest=("miss1", "Down: on his chest and up again"), auUp=("ctJump", "Jump: straight up"), auRun=("ctJump", "Jump: out of a run"), auSide=("ctJump", "Jump: to the side"), auBack=("ctBack", "Jump: backwards"))
+INFO = dict(auUp2=("ctJump", "Jump: long and straight"), auRun2=("ctJump", "Jump: out of a run, one knee up"), auHang=("ctJump", "Jump: out of a run, legs long behind"), auTurn=("ctJump", "Jump: out of a run, turned to the ball"), auLean=("ctJump", "Jump: out of a run, over to the side"), ldTrip=("miss1", "Down: catches his foot, saves it"), ldBack=("ctDive", "Down: on his back and up again"), auDive=("ctJump", "Dive: laid out in the air"), ldChest=("miss1", "Down: on his chest and up again"), auUp=("ctJump", "Jump: straight up"), auRun=("ctJump", "Jump: out of a run"), auSide=("ctJump", "Jump: to the side"), auBack=("ctBack", "Jump: backwards"))

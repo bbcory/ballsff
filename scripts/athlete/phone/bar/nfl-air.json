@@ -1,6 +1,9 @@
 {
  "auUp": [],
  "auRun": [],
+ "auHang": [],
+ "auTurn": [],
+ "auLean": [],
  "auSide": [],
  "auBack": [],
  "auDive": [],

@@ -52,9 +52,9 @@ const far = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 describe("a man who goes up for it, as he is seen", () => {
   it("only names moves that are drawn, and picks by how he was going", () => {
-    for (const v of [0, 5]) for (const a of [-3, -1.5, 0, 1.5, 3]) for (const n of [0, 1, 2, 3]) expect(nfl_air.like).toHaveProperty(jumpFor(v, a, n).id);
+    for (const v of [0, 5]) for (const a of [-3, -1.5, 0, 1.5, 3]) for (const n of [0, 1, 2, 3]) for (const at of [null, { ahead: -0.2, right: 0 }, { ahead: 0.2, right: -0.3 }]) expect(nfl_air.like).toHaveProperty(jumpFor(v, a, n, at).id);
     expect(jumpFor(0, 2, 1).id).toMatch(/^auUp/);
-    expect(jumpFor(6, 0.2, 1).id).toMatch(/^auRun/);
+    expect(jumpFor(6, 0.2, 1).id).toMatch(/^au(Run|Hang)/);
     expect(jumpFor(6, 1.5, 1)).toEqual({ id: "auSide", flip: true });
     expect(jumpFor(6, 3, 1).id).toBe("auBack");
   });
@@ -116,14 +116,13 @@ describe("a man who goes up for it, as he is seen", () => {
     go(60);
     expect(m.leap).toBeNull();
     expect(r.did).toContain("quit");
-    // (And after a dive he is on his chest.)
+    // (A dive is one of the dives, turned so that it goes the way he flies.)
     m.stick = [0, 1];
     doing.doing = "";
     leap(w, m, "dive");
     go(1);
-    doing.doing = "auDive";
-    go(70);
-    expect(r.did).toContain("ldChest");
+    expect(r.did.at(-1)).toMatch(/^dv/);
+    expect(man.face).not.toBeNull();
   });
   it("makes the catch chosen for a contact: begun in time, on the ball's own clock, and moved to it once", () => {
     const m = newMan({ id: "a", side: "o", tall: T, x: 20, y: 5, spd: 80, acc: 80, agi: 80, spring: 80, hands: 80, hold: 80 }) as ReturnType<typeof newMan> & { contact?: Contact | null }, w = newAir([m]), man = new AirMan("a"), r = dummy();

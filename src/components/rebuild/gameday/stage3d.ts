@@ -102,6 +102,8 @@ const SUN_AXES = (() => {
 const PS = 1.5;
 /** The ball in somebody's hands: how much of its flying size, and how thick it is then. */
 const HELD = 0.62;
+/** The same as it comes into his hands. */
+const INHAND = 0.92;
 /** How long a throw is drawn in his hand after it has left him (seconds), for one that is in the air this long. */
 const _n1 = new THREE.Vector3();
 /** Seconds before it lands that a pass starts to be drawn for how it will end; and how far off a ball a man can be and have a hand on it (yards). */
@@ -708,14 +710,14 @@ export class Rig {
   /** The hand he is going to get on a pass: which, and how long into the move it meets the ball (seconds). */
   swing: { id: string; flip: boolean; at: number; air: object } | null = null;
   /** Starts a made move. False if he can't show it (the plain old bodies). */
-  show(id: string, o: { flip?: boolean; ground?: { x: number; y: number; face: number } | null; hold?: boolean; speed?: number; far?: number; in?: number; out?: number; top?: boolean; from?: number } = {}): boolean {
+  show(id: string, o: { flip?: boolean; ground?: { x: number; y: number; face: number } | null; hold?: boolean; speed?: number; far?: number; in?: number; out?: number; top?: boolean; from?: number; /** So long it takes in all (seconds). */ secs?: number } = {}): boolean {
     if (!this.ath || !isFootballMove(id)) return false;
     // (Its pack may still be on its way: then what it is like. Settled once, here.)
     if (arcadeFootball()) id = ready(id, "nfl");
     this.act = null;
     this.amble = false;
     this.own = { id, ground: o.ground ? { x: o.ground.x - HALF, z: -o.ground.y, face: o.ground.face } : null, flip: !!o.flip };
-    this.ath.play(id as FootballMove, (lengthOf(id as FootballMove) * (1 - (o.from ?? 0))) / (o.speed ?? 1), { mirror: !!o.flip, in: o.in ?? 0.07, out: o.out ?? 0.2, hold: !!o.hold, far: o.far ?? 1, top: !!o.top, ...(o.from ? { from: o.from } : {}) });
+    this.ath.play(id as FootballMove, o.secs ?? (lengthOf(id as FootballMove) * (1 - (o.from ?? 0))) / (o.speed ?? 1), { mirror: !!o.flip, in: o.in ?? 0.07, out: o.out ?? 0.2, hold: !!o.hold, far: o.far ?? 1, top: !!o.top, ...(o.from ? { from: o.from } : {}) });
     this.taking = null;
     this.nth++;
     return true;
@@ -756,8 +758,12 @@ export class Rig {
     return other.distanceToSquared(at) < out.distanceToSquared(at) ? out.copy(other) : out;
   }
   /** Out of whatever he is doing, on his way again. */
-  quit() {
-    this.ath?.quit(0.2);
+  quit(out = 0.2) {
+    this.ath?.quit(out);
+  }
+  /** Where in a held move he is (0 to 1). */
+  seek(u: number) {
+    this.ath?.seek(u);
   }
   /** On the ground with it: he stays there. */
   stayDown() {
@@ -932,7 +938,7 @@ export class Rig {
     const down = e.pose === "down" && !beaten && !this.risen;
     // (Arcade: with his arms out wide he goes round no faster than a man can, quicker when he is running.)
     const round = turn(this.face, head) * Math.min(1, dt * 12);
-    const most = arcadeFootball() && !hasBall ? (e.pose === "cover" ? 5.5 : this.airy && /^(au|ld)/.test(this.doing) ? 5 : 6.5 + speed * 1.2) * dt : 9;
+    const most = arcadeFootball() && !hasBall ? (e.pose === "cover" ? 5.5 : this.airy && /^(au|ld|dv|dg|du|dq)/.test(this.doing) ? 5 : 6.5 + speed * 1.2) * dt : 9;
     this.face += clamp(round, -most, most);
     this.root.position.set(nx + this.nx + this.lx - HALF, 0, -(ny + this.ny + this.ly));
     this.root.rotation.y = -this.face;
@@ -1928,6 +1934,7 @@ export class Rig {
   airy = false;
   private hipWas: number | null = null;
   private eyesOn = 0;
+  private readonly gaze = [new THREE.Quaternion(), new THREE.Quaternion()] as const;
   private seenAt: readonly [number, number, number] | null = null;
   toBall: ToBall | null = null;
   /** His shoulders (left, right) and chest as they were drawn last (scene). */
@@ -1952,7 +1959,7 @@ export class Rig {
   private goForIt(to: ToBall | null, r: number, dt: number) {
     const ath = this.ath!;
     // (His head turns to it and away again; it is never there at once.)
-    this.eyesOn += clamp((to?.eyes ?? 0) - this.eyesOn, -dt / 0.2, dt / 0.16);
+    this.eyesOn += clamp((to?.eyes ?? 0) - this.eyesOn, -dt / 0.2, dt / 0.2);
     if (to && to.eyes > 0.01) this.seenAt = to.look;
     if (this.eyesOn > 0.01 && this.seenAt) {
       const look = this.seenAt, eyes = this.eyesOn * this.eyesOn * (3 - 2 * this.eyesOn);
@@ -1965,12 +1972,16 @@ export class Rig {
         _b3.set(0, 0, 1).applyQuaternion(_bq);
         _d3.setFromUnitVectors(_b3, _b2);
         const a = 2 * Math.acos(Math.min(1, Math.abs(_d3.w)));
-        _d1.identity().slerp(_d3, Math.min(1, 0.7 / Math.max(a, 0.01)) * w * eyes);
+        // (Far round for one that comes over his shoulder; and no quicker than a head turns.)
+        _d1.identity().slerp(_d3, Math.min(1, 1 / Math.max(a, 0.01)) * w * eyes);
+        const was = this.gaze[b === BI.neck ? 0 : 1]!;
+        _d1.copy(was.rotateTowards(_d1, 7 * dt));
         q.parent!.getWorldQuaternion(_d2);
         q.quaternion.premultiply(_d3.copy(_d2).invert().multiply(_d1).multiply(_d2));
         q.updateWorldMatrix(false, true);
       }
     }
+    else for (const g of this.gaze) g.identity();
     const face = this.root.rotation.y, round = turn(this.faced, face);
     this.faced = face;
     for (const s of [0, 1] as const) {
@@ -2188,7 +2199,7 @@ class Sparks {
 // ---------------------------------------------------------------- the stage
 
 /** What free football is played with. */
-const AIR_PACKS = ["nfl-air", "nfl-catches"] as const;
+const AIR_PACKS = ["nfl-air", "nfl-catches", "nfl-dive", "nfl-land"] as const;
 export class Stage {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -2862,8 +2873,8 @@ export class Stage {
     // (A new jump: what touched him in the last one is over. The word "up" of a thumb between two steps never gets here.)
     if (m.leap && !m.leap.from && !m.bumped && r.touchedOn && w.t - m.leap.at < 0.1) r.touchedOn = null;
     man.step(r, m, w, dt, o && or ? { ...or.joints(), up: o.up } : null, (dx, dy) => void bring(w, m, dx, dy));
-    // (Laid out straight: he lies the way he flies.)
-    if (m.leap?.kind === "dive" && r.doing === "auDive") r.watch = m.leap.way;
+    // (Turned so that the dive goes the way he flies.)
+    if (man.face !== null) r.watch = man.face;
   }
   private reach(sim: PlaySim, e: Ent, r: Rig, look: string, left: number, sure = false) {
     if (r.taking && (r.taking.look === look || left < 0.2)) return;
@@ -4838,6 +4849,8 @@ export class Stage {
       if (this.real) this.ball.quaternion.slerp(holder.ballTurn, 1 - Math.exp(-dt * 22));
       else this.ball.rotation.set(0.3, holder.root.rotation.y, 0);
       size = this.real ? HELD : 1;
+      // (Free football: big as it came, it is still there to be seen in his gloves.)
+      if (sim.free) size += (INHAND - size) * smooth(this.airMen.get(b.held!)?.fresh ?? 0);
       const h = this.hop;
       if (h) {
         // On its way from one pair of hands to another.
@@ -4859,7 +4872,7 @@ export class Stage {
       // (The last bit of its way into the hands that will have it: air-men.ts.)
       for (const [id, a] of this.airMen) if (this.rigs.has(id)) a.settle(this.rigs.get(id)!);
       const seen = this.airBall.step(sim.free, this.airMen.values(), dt)!;
-      if (!sim.free.dead) size = 1.5 - (1.5 - HELD * 1.1) * this.airBall.k;
+      if (!sim.free.dead) size = 1.5 - (1.5 - INHAND) * this.airBall.k;
       this.ball.position.set(seen[0], Math.max(0.17 * PS, seen[1]), seen[2]);
       this.ball.rotation.order = "YXZ";
       this.ball.rotation.set(Math.atan2(f.vz, Math.max(2, flat)) * 0.8, -Math.atan2(f.vx, f.vy), this.spin);

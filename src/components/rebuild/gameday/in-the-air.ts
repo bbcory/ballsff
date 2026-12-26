@@ -104,7 +104,8 @@ export function helps(m: Man3, h: Hands): [number, number] {
   const { right, up, ahead } = from(m, h.at), k = Math.max(...h.k), side = Math.sign(right);
   const lean = Math.max(-0.42, Math.min(0.42, right * 0.75)) * (h.one === null ? 0.7 : 1);
   // (The shoulder of that hand goes towards it: forward for one in front of him, back for one behind.)
-  const round = h.one === null ? 0 : side * Math.max(-0.65, Math.min(0.4, ahead * 1.6 - (ahead < 0.05 ? 0.12 : 0))) * (up > 0.3 && ahead > 0 ? 0.5 : 1);
+  // (With both to one behind him: his chest comes round to it.)
+  const round = h.one === null ? (ahead < 0.05 && up > 0 ? -side * Math.min(0.35, (0.05 - ahead) * 2) : 0) : side * Math.max(-0.65, Math.min(0.4, ahead * 1.6 - (ahead < 0.05 ? 0.12 : 0))) * (up > 0.3 && ahead > 0 ? 0.5 : 1);
   return [lean * k, round * k];
 }
 
