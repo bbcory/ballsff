@@ -193,6 +193,7 @@ with it), playmaker 1.3, stopper 1.3, rebounder 1.0. They were worth 0.1 to 0.5 
 ## Career: how a defense keys on him, and how he is marked (keyed.ts, grade.ts)
 Players from the open builder. A defense used to go by his points alone, so a good thumb was squeezed back to the same number as a poor one. Now:
 - points on few shots bring less of it, volume brings more; it costs him most over a man, little when he is open, and a pass out of it finds a teammate alone. A star is held on to harder.
+- since Dec 26 needing few shots counts for much less (1.2 to 0.35): somebody who waited for his man's feet to be wrong got to 39 points a game at 97. It is 36 now, an average thumb stays at 32 (160 games each, give or take 1.5).
 - the marks are further apart (an ordinary pro night is a 62), and a night played by hand teaches by how it went, as a simmed one does.
 
 A season of 82 for a shooting guard, average and good thumb, points a game (before in brackets, 40 games):

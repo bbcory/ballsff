@@ -165,6 +165,13 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     if (t.kind === "draft") return work(() => (settle(act(kit, save, t.id)), setDraft(true)));
     setTodo(t);
   };
+  /** Straight onto the floor: what to do is said there, and it begins by itself (arcade: one press from his home page to the practice). */
+  const practise = async (t: Todo) => {
+    haptic("light");
+    const Screen = await loadDrillScreen(sport);
+    if (Screen) (setDrill({ todo: t, Screen }), setTodo(null));
+  };
+  const drills = (t: Todo) => arcade && can.drill && (t.kind === "drill" || t.kind === "combine");
   const play = async (t: Todo, mode: "full" | "moments" | "sim") => {
     haptic("medium");
     if (mode === "sim")
@@ -254,9 +261,14 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
               <section className="cr-next">
                 <h2>{next.title}</h2>
                 {next.note && <p>{next.note}</p>}
-                <button type="button" onClick={() => start(next)} className="rx-cta">
+                <button type="button" onClick={() => (drills(next) ? void practise(next) : start(next))} className="rx-cta">
                   {next.kind === "game" ? "Get ready" : next.kind === "drill" || next.kind === "combine" ? "Start" : next.kind === "advance" ? "Go on" : next.kind === "draft" ? "Watch it" : "Decide"}
                 </button>
+                {drills(next) && (
+                  <button type="button" onClick={() => doTodo(next, { score: 60 })} className="mt-1 h-11 w-full text-[15px] font-semibold text-muted-foreground">
+                    Skip practice. It counts as an ordinary day.
+                  </button>
+                )}
                 {now.todos.length > 1 && (
                   <div className="cr-also">
                     {now.todos.slice(1, 3).map((t) => (
@@ -300,10 +312,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
               <button
                 type="button"
                 disabled={!can.drill}
-                onClick={async () => {
-                  const Screen = await loadDrillScreen(sport);
-                  if (Screen) (setDrill({ todo, Screen }), setTodo(null));
-                }}
+                onClick={() => void practise(todo)}
                 className="rx-cta"
               >
                 {can.drill ? "Start" : "Not ready to play yet"}

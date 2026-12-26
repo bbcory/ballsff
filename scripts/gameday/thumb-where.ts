@@ -1,4 +1,5 @@
 // Park, the same three on both sides: what each thing his thumb does with the ball is worth, and how often there is anything to do.   bun scripts/gameday/thumb-where.ts <thumb> <games>
+import { TRIAL } from "./ahead";
 import { makeRng } from "@/lib/games/rng";
 import { ParkGame } from "@/lib/park/game/game";
 import { testSquad } from "@/lib/park/game/teams";
@@ -22,5 +23,5 @@ for (let seed = 1; seed <= Number(N); seed++) {
     }
   }
 }
-console.log(`${thumb}, ${N} games: he has the ball ${(ballSteps / 60 / Number(N)).toFixed(0)} s a game, makes ${(moves / Number(N)).toFixed(1)} moves`);
+console.log(`${TRIAL.trim()}: ${thumb}, ${N} games: he has the ball ${(ballSteps / 60 / Number(N)).toFixed(0)} s a game, makes ${(moves / Number(N)).toFixed(1)} moves`);
 for (const [k, v] of Object.entries(T).sort((p, q) => p[0].localeCompare(q[0]))) console.log(`  ${k.padEnd(36)} ${(v.n / Number(N)).toFixed(1)} a game, ${(v.p / v.n).toFixed(2)} points each`);

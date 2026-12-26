@@ -13,12 +13,12 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { Check, ChevronRight } from "lucide-react";
 import { Sheet } from "@/components/gameday/parts";
 import { useDressed, useParkClothes } from "@/components/park/clothes/in-game";
 import { gameOutfits, gymOutfits, myOutfit } from "@/components/park/clothes/mine";
 import type { Me } from "@/components/park/menu/closet";
 import { warmPark } from "@/components/park/warm";
+import { ParkSide } from "@/components/park/menu/park-side";
 import { useYou, YouCard } from "@/components/park/you";
 import { isPaused, usePause } from "@/components/rebuild/gameday/sideways";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
@@ -104,16 +104,19 @@ const LAST_LOOK = 2000;
 /** The court's own thumb buttons and the name over his head (which stays where the game left him), gone once it is over. */
 const OVER =
   '.nbp-arcade :is(.nbp-shoot, [aria-label="Switch player"], [aria-label="Dribble move"], .nbp-you) { visibility: hidden }';
-/** The rules of the court: with his first game, and at the end of the page after that. */
+/** The rules of the court, at the end of the page. */
 const RULES =
   "You and two teammates. First to 21, win by two. After a basket the ball is checked at the top. After a rebound or a steal on defense, take it back past the arc before you score.";
+/** The same in a line, before his first game, and what the gym is. */
+const FIRST = "You and two teammates. First to 21, win by two.";
+const GYM_LINE = "Five on five, the whole floor. Win and your five stay on.";
 const newSeed = () => Math.floor(Math.random() * 1e6);
 
 type Place = ParkCourt["id"];
 /** Three on three. (The Old Gym is five on five, and its own way to play.) */
-const COURTS: { id: Place; name: string; line: string }[] = [
-  { id: "cage", name: "The Cage", line: "Street, at night" },
-  { id: "shore", name: "The Shore", line: "By the water" },
+const COURTS: { id: Place; name: string }[] = [
+  { id: "cage", name: "The Cage" },
+  { id: "shore", name: "The Shore" },
 ];
 const COURT_KEY = "bb-park-court";
 const lastCourt = (): Place => {
@@ -207,136 +210,54 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
     );
   return (
     <Sheet title="Park" onClose={onClose}>
-      {cut && (
-        <div className="rounded-2xl border border-border bg-surface p-4">
-          <p className="text-[15px] font-bold leading-snug">
-            Your game against {parkTeam(cut.foe).name}: {cut.save.score[0]} to {cut.save.score[1]}
-          </p>
-          <button
-            type="button"
-            onClick={() => {
+      <ParkSide
+        next={{
+          why: next ? "Next up" : last ? "Last time you played" : "Start with",
+          name: nameOf(first),
+          c: first === GYM ? undefined : parkTeam(first).c,
+          line: first === GYM ? GYM_LINE : parkTeam(first).weakness,
+          button: next || !last ? "Play" : last === GYM ? "Play there again" : "Play them again",
+          onPlay: () => play(first),
+        }}
+        first={fresh ? FIRST : null}
+        who={
+          <YouCard
+            sport="nba"
+            picks={picks}
+            you={you}
+            onPick={choose}
+            onCloset={() => void closetMan(you).then(setCloset, () => undefined)}
+          />
+        }
+        court={first === GYM ? undefined : { value: court, all: COURTS, onPick: (id) => pick(id as Place) }}
+        cut={
+          cut && {
+            line: `${cut.save.score[0]} to ${cut.save.score[1]}, ${parkTeam(cut.foe).name}`,
+            onKeep: () => {
               setCourt(cut.court);
               enter(cut.foe, cut.you ?? null, { ...cut.save, seed: cut.seed });
-            }}
-            className="rx-cta mt-3"
-          >
-            Keep playing
-          </button>
-          <p className="mt-2 text-[13px] leading-snug text-muted-foreground">
-            It starts with a check at the top. A new game takes its place.
-          </p>
-        </div>
-      )}
-      <YouCard
-        sport="nba"
-        picks={picks}
-        you={you}
-        onPick={choose}
-        onCloset={() => void closetMan(you).then(setCloset, () => undefined)}
+            },
+          }
+        }
+        doors={[
+          {
+            name: "Five on five",
+            line: record[GYM]?.[0] ? `The Old Gym. ${wonThere(record[GYM][0])}` : "The Old Gym, winners stay on",
+            onOpen: () => play(GYM),
+          },
+          { name: "With friends", line: "Same team, or each other", onOpen: () => setFriends(true) },
+        ]}
+        teams={PARK_TEAMS}
+        record={record}
+        onPlay={play}
+        rules={`${RULES} The Old Gym: walk in and get put on a team, the whole floor, first to 21, and it never stops. Win and your five stay on.${beatenTeams(record).length > 1 ? " Two men from teams you've beaten play with you." : ""}`}
       />
-      {/* (A game to go on with is against the team he played last: once is enough.) */}
-      {!cut && (
-        <div className="mt-4 rounded-2xl border border-border bg-surface p-4">
-          <p className="text-[13px] leading-none text-muted-foreground">
-            {next ? "Next up" : last ? "Last time you played" : "Start with"}
-          </p>
-          <p className="mt-2 font-display text-3xl leading-none">{nameOf(first)}</p>
-          {fresh && <p className="mt-2 text-[14px] leading-snug">{RULES}</p>}
-          <button type="button" onClick={() => play(first)} className="rx-cta mt-3">
-            {next || !last ? "Play" : last === GYM ? "Play there again" : "Play them again"}
-          </button>
-        </div>
-      )}
-      <button type="button" onClick={() => setFriends(true)} className="rx-alt mt-3">
-        With friends
-      </button>
-      <div className="mt-6 rounded-2xl border border-border bg-surface p-4">
-        <h3 className="font-display text-2xl leading-none">The Old Gym: five on five</h3>
-        {!!record[GYM]?.[0] && <Won n={record[GYM][0]} text={wonThere} />}
-        <p className="mt-2 text-[14px] leading-snug">
-          Walk in and get put on a team.{" "}
-          {beatenTeams(record).length > 1 && "Two men from teams you've beaten play with you. "}
-          The whole floor, first to 21, and it never stops. Win and your five stay on.
-        </p>
-        <button type="button" onClick={() => play(GYM)} className="rx-alt mt-3">
-          Play five on five
-        </button>
-      </div>
-      <h3 className="mt-6 font-display text-2xl leading-none">Three on three</h3>
-      <p className="mt-2 text-[14px] leading-snug">Eight teams, easiest first. Play any of them.</p>
-      <p className="mt-4 text-[13px] leading-none text-muted-foreground">Court</p>
-      <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="Court">
-        {COURTS.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            aria-pressed={court === c.id}
-            onClick={() => pick(c.id)}
-            className={`min-h-16 rounded-2xl border p-2 text-center ${court === c.id ? "border-primary bg-primary/15" : "border-border bg-surface"}`}
-          >
-            <span className="block text-[14px] font-bold leading-tight">{c.name}</span>
-            <span className="mt-0.5 block text-[12px] leading-tight text-muted-foreground">
-              {c.line}
-            </span>
-          </button>
-        ))}
-      </div>
-      <p className="mt-4 text-[13px] leading-none text-muted-foreground">Teams</p>
-      <div className="mt-2 grid gap-3">
-        {PARK_TEAMS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => play(t.id)}
-            className="block w-full rounded-2xl border border-border bg-surface p-4 text-left"
-          >
-            <span className="flex items-center gap-2.5 font-display text-2xl leading-none">
-              <span
-                className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-foreground/50"
-                style={{ background: t.c }}
-                aria-hidden
-              />
-              <span className="min-w-0 flex-1">
-                {t.level}. {t.name}
-              </span>
-              <span className="flex shrink-0 items-center gap-0.5 font-sans text-[15px] font-bold text-primary">
-                Play
-                <ChevronRight className="h-4 w-4" aria-hidden />
-              </span>
-            </span>
-            {record[t.id]?.[0] ? (
-              <Won n={record[t.id]![0]} text={beaten} />
-            ) : (
-              !!record[t.id]?.[1] && (
-                <span className="mt-2 block text-[14px] font-bold leading-none text-muted-foreground">
-                  {lost(record[t.id]![1])}
-                </span>
-              )
-            )}
-            <span className="mt-2 block text-[14px] leading-snug">{t.strength}</span>
-            <span className="mt-1 block text-[14px] leading-snug text-muted-foreground">
-              Beat them: {t.weakness}
-            </span>
-          </button>
-        ))}
-      </div>
-      {!fresh && <p className="mt-5 text-[14px] leading-snug text-muted-foreground">{RULES}</p>}
     </Sheet>
   );
 }
 
 const wonThere = (n: number) =>
   n === 1 ? "Won here once" : n === 2 ? "Won here twice" : `Won here ${n} times`;
-const lost = (n: number) => (n === 1 ? "Lost once" : n === 2 ? "Lost twice" : `Lost ${n} times`);
-function Won({ n, text }: { n: number; text: (n: number) => string }) {
-  return (
-    <span className="mt-2 flex items-center gap-1.5 text-[14px] font-bold leading-none text-success">
-      <Check className="h-4 w-4" aria-hidden />
-      {text(n)}
-    </span>
-  );
-}
-
 /** The court, as this team's own. (The gym is nobody's.) */
 function theirCourt(foe: string, court: Place) {
   if (foe === GYM) return setParkCourt("gym");

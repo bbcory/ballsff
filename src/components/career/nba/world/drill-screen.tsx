@@ -12,6 +12,11 @@ import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba
 import type { DrillScreenProps } from "../../slots";
 
 const STEP = 1 / 60;
+/** Seconds what to do stays up before a drill begins by itself (a tap begins it at once). */
+const READ = 3.6;
+/** And this much longer for whoever still has to turn the phone. */
+const TURN = 2.4;
+const upright = () => window.innerHeight > window.innerWidth;
 // Practice gear: paint for the court, not app theme.
 const US: CourtKit = { c: "#2b3240", c2: "#e8e6df", ab: "GYM", city: "Practice", name: "Practice" };
 const THEM: CourtKit = { c: "#d8d5cc", c2: "#2b3240", ab: "STAFF", city: "Staff", name: "Staff" };
@@ -29,6 +34,8 @@ export function HoopDrill({ id, player, onDone, onQuit }: DrillScreenProps) {
   const needle = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const stageRef = useRef(stage);
+  /** Arcade: it begins by itself once the floor is there and what to do could be read. */
+  const read = useRef(0);
   stageRef.current = stage;
 
   const shown = useMemo<OnlineGame>(() => {
@@ -58,7 +65,11 @@ export function HoopDrill({ id, player, onDone, onQuit }: DrillScreenProps) {
       note: drill.def.name,
       final: () => drill.sim.final(),
       career: () => ({ ...drill.words(), cards: false }),
-      frame(dt) {
+      frame(dt, there) {
+        if (stageRef.current === "ready" && there && arcadeOn() && !isPaused() && (read.current += Math.min(dt, 0.1)) >= READ + (upright() ? TURN : 0)) {
+          stageRef.current = "play";
+          setStage("play");
+        }
         if (stageRef.current !== "play" || isPaused()) return;
         acc += dt;
         let k = 0;
@@ -145,6 +156,14 @@ export function HoopDrill({ id, player, onDone, onQuit }: DrillScreenProps) {
 function Ready({ drill, onStart, onLeave }: { drill: Drill; onStart: () => void; onLeave: () => void }) {
   const pause = usePause(onLeave);
   const side = useSideways();
+  if (arcadeOn())
+    return (
+      <button type="button" onClick={onStart} className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-background/60 p-6 text-center" style={{ clipPath: "inset(56px 0 0 0)" }}>
+        <span className="font-display text-5xl leading-none">{drill.def.name}</span>
+        <span className="mt-3 block max-w-[42ch] text-[16px] font-semibold leading-snug">{drill.def.how}</span>
+        {side && <span className="mt-3 block text-[15px] font-semibold text-primary">Turn your phone sideways.</span>}
+      </button>
+    );
   return (
     <div className="absolute inset-0 z-20 flex items-center justify-center bg-background/75 p-3">
       <div className="w-[min(480px,94%)] border border-border bg-background p-4 text-center">

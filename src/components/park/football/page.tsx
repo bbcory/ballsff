@@ -6,10 +6,12 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Sheet } from "@/components/gameday/parts";
 import { useParkClothes } from "@/components/park/clothes/in-game";
 import type { Me } from "@/components/park/menu/closet";
-import { FootballSide } from "@/components/park/menu/football-side";
+import { FOOTBALL_FIRST, FOOTBALL_RULES, footballNext } from "@/components/park/menu/football-side";
+import { ParkSide } from "@/components/park/menu/park-side";
 import { useYou, YouCard } from "@/components/park/you";
 import { heroLook } from "@/lib/career/hero-look";
 import { lastLotTeam, lotRecord, phone } from "@/lib/park/football/lot/kept";
+import { FOOTBALL_TEAMS, footballTeam } from "@/lib/park/football/teams";
 import { lotYou, type LotYou } from "@/lib/park/football/you";
 
 const game = () => import("./game");
@@ -57,18 +59,24 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
         <Closet me={closet} onClose={() => setCloset(null)} />
       </Suspense>
     );
+  const next = footballNext(last ?? "", record);
+  const team = footballTeam(next.id);
+  const seed = () => Math.floor(Math.random() * 1e6);
+  const play = (id: string) => as((me) => setOn({ team: id, me, seed: seed() }));
   return (
     <Sheet title="Park" onClose={onClose}>
-      {/* Free football's first piece (Park game's): him and a ball machine at the Lot, one tap from here. First on the page for now. */}
-      <button type="button" onClick={() => as((me) => setOn({ team: "night", me, seed: Math.floor(Math.random() * 1e6), practice: true }))} className="mb-3 flex min-h-12 w-full items-center justify-between rounded-2xl border border-border bg-primary px-4 text-left font-bold text-primary-foreground">
-        <span>Catch practice</span>
-        <span className="text-[12px] font-semibold opacity-80">Run under it. Catch it.</span>
-      </button>
-      <FootballSide
+      <ParkSide
+        next={{ why: next.why, name: team.name, c: team.c, line: team.weakness, button: next.why === "Last time you played" ? "Play them again" : "Play", onPlay: () => play(next.id) }}
+        first={Object.keys(record).length ? null : FOOTBALL_FIRST}
         who={<YouCard sport="nfl" picks={picks} you={you} onPick={choose} onCloset={() => as((me) => setCloset(closetMan(me)))} />}
+        doors={[
+          // (Free football's first piece, Park game's: him and a ball machine at the Lot.)
+          { name: "Catch practice", line: "Run under it. Catch it.", onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true })) },
+        ]}
+        teams={FOOTBALL_TEAMS}
         record={record}
-        last={last ?? ""}
-        onPlay={(team) => as((me) => setOn({ team, me, seed: Math.floor(Math.random() * 1e6) }))}
+        onPlay={play}
+        rules={FOOTBALL_RULES}
       />
     </Sheet>
   );
