@@ -783,6 +783,8 @@ export class Rig {
   beat = -1;
   /** Up again after the play. */
   risen = false;
+  /** When he last had a hand on the man he covers. */
+  touched = -9;
   /** What he last showed he was about to do (arcade). */
   told: string | null = null;
   /** Where he is walking back to after the play (sim yards), and what he looks at when he gets there. */
@@ -3106,7 +3108,13 @@ export class Stage {
           // After a knockout: a hitter who kept his feet lets everybody know, and the man he hit is fine.
           const ko = /^ko[A-Z]\w*?(b?)$/.exec(r.doing);
           if (ko?.[1] && KNOCKOUTS[r.doing.slice(0, -1)]?.stands) {
-            r.show(koPride(m.seed, n), { in: 0.25, out: 0.35 });
+            // (A sack, a man stopped on fourth down: that has a celebration of its own, and he does that one, not both.)
+            const own = r.moment && r.mood === "stop" ? big3(m, this.when(sim, r), r.last["cheer"], r.moment, this.party) : null;
+            if (own) {
+              this.party = r.last["cheer"] = own;
+              [r.mood, r.moment] = [null, null];
+            }
+            r.show(own ?? koPride(m.seed, n), { in: 0.25, out: 0.35 });
             return;
           }
           if (ko && !ko[1] && !r.doing.endsWith("c")) {
@@ -3117,16 +3125,20 @@ export class Stage {
           const won = /^(tk|ko|sack).*[bcd]$/.test(r.doing) || r.doing === "pnCake";
           // (The one who comes to pull him up is told where to stand as soon as he has landed, not once he could get up by himself.)
           if (!won && this.over > 0.6 && this.pulled(sim, e, r)) return;
-          if (this.over > (won ? 0.75 : 1.25) + (m.seed % 97) / 160 - (r.mood && won ? 0.2 : 0)) {
+          // (With a big moment to be glad about he is up at once: the next play may be called two seconds after the whistle.)
+          const keen = won && !!r.moment;
+          if (this.over > (keen ? 0.5 + (m.seed % 97) / 480 : (won ? 0.75 : 1.25) + (m.seed % 97) / 160 - (r.mood && won ? 0.2 : 0))) {
             // (A sack or a big hit that ended it for next to nothing: he has something to say about it before he is up.)
-            const glad = /^(sack|tkHit|tkSide3|tkFront2|tkDrive|tkToss).*b$/.test(r.doing) && e.side === "d" && !!sim.result && !sim.result.td && (sim.result.yards ?? 9) < 4 && hash(m.seed, n) < 0.6;
+            const glad = /^(sack|tkHit|tkSide3|tkFront2|tkDrive|tkToss).*b$/.test(r.doing) && e.side === "d" && !!sim.result && !sim.result.td && (sim.result.yards ?? 9) < 4 && hash(m.seed, n) < (keen ? 0.3 : 0.6);
+            // (One or the other: beating the turf is his celebration then.)
+            if (glad && keen) [r.mood, r.moment] = [null, null];
             // (In this one he never went down himself: nothing to get up from.)
             if (r.doing === "tkHitb" || r.doing === "tkTossb") {
               if (glad) r.show(hash(m.seed, n + 5) < 0.65 && ready("afOver", "nfl") === "afOver" ? "afOver" : koPride(m.seed, n), { in: 0.25, out: 0.35 });
               else r.quit();
               return;
             }
-            r.rise(won || r.doing.startsWith("slide"), e, 1, undefined, glad);
+            r.rise(won || r.doing.startsWith("slide"), e, keen && !glad ? 1.35 : 1, undefined, glad);
           }
           return;
         }
@@ -3170,7 +3182,7 @@ export class Stage {
         }
         r.last[r.mood === "td" ? "td" : "cheer"] = id;
         // (In all of those the ball is in his right arm.)
-        r.show(id, { in: 0.2, out: 0.35, flip: r.moment === "pick" && sim.ball.held === e.id && r.ballArm === 0 });
+        r.show(id, { in: r.moment === "pick" ? 0.32 : 0.2, out: 0.35, flip: r.moment === "pick" && sim.ball.held === e.id && r.ballArm === 0 });
         if (mood === "stop") this.party = id;
         r.moment = null;
         // (A score is worth more than one.)
@@ -3477,6 +3489,74 @@ export class Stage {
     r.set = true;
   }
 
+  /** The computer's corner is about to jam the person's receiver: his hands start back 0.24 seconds before, so there is something to time a move to. */
+  private punch(sim: PlaySim) {
+    const oo = (sim as unknown as { oo?: { foe?: string; punch?: number } | null }).oo;
+    if (!oo?.foe || !oo.punch || this.punched === oo || sim.phase !== "live" || sim.t < oo.punch - 0.24 || sim.t > oo.punch) return;
+    this.punched = oo;
+    const c = this.rigs.get(oo.foe);
+    if (c?.real && ready("cbJam", "nfl") === "cbJam") c.show("cbJam", { in: 0.08, out: 0.25, from: Math.max(0, (sim.t - oo.punch + 0.24) * 30) / 33 });
+  }
+  private punched: object | null = null;
+  /** `jam:<receiver>:<corner>:hit|miss` (receiver against corner): the two of them together (pk_contact.py), so anybody sees at once how it went. */
+  private jam(sim: PlaySim, ev: string): boolean {
+    const [, a, b, how] = ev.split(":");
+    const [e, d] = [sim.byId.get(a ?? ""), sim.byId.get(b ?? "")];
+    const [r, c] = [e && this.rigs.get(e.id), d && this.rigs.get(d.id)];
+    if (!e || !d || !r || !c || !how || !["cbJam", "wrJam", "cbStumble"].every((id) => ready(id, "nfl") === id)) return false;
+    // (Off his path is away from the man who has his hands on him: as drawn, to his own left.)
+    const at = turn(r.heading, Math.atan2(d.x - e.x, d.y - e.y));
+    const left = Math.abs(at) > 0.12 ? at > 0 : hash(strHash(e.id) % 977, sim.o.los) < 0.5;
+    if (how === "miss") return c.show("cbStumble", { flip: left, in: 0.07, out: 0.25 });
+    // (The word comes as his hands arrive. Where the game knows it beforehand they have been on their way for a while: `punch`.)
+    if (c.doing !== "cbJam") c.show("cbJam", { flip: left, in: 0.07, out: 0.25, from: 6 / 33 });
+    return r.show("wrJam", { flip: !left, in: 0.07, out: 0.25 });
+  }
+  /** His hands, not his shoulder: a late one from behind (`oo:ball:swat`), the pick over the man's back (`oo:ball:pick`), one on his hip while they run
+   *  (`oo:d:held`). Only when they really are where the picture has them. */
+  private reaches(sim: PlaySim, ev: string): boolean {
+    const [, about, what, worked] = ev.split(":");
+    // (Whose corner: the person's own, or the one who has the person's receiver.)
+    const oo = (sim as unknown as { oo?: { me?: string; foe?: string } | null }).oo;
+    const d = sim.byId.get((about === "break" ? oo?.foe : sim.userDef) ?? ""), c = d && this.rigs.get(d.id);
+    if (!d || !c) return false;
+    const e = about === "ball" ? sim.byId.get(sim.result?.target ?? sim.ball.held ?? "") : sim.ents.filter((x) => x.side !== d.side && /^(WR|SLOT|TE|RB)/.test(x.role)).sort((a, b) => Math.hypot(a.x - d.x, a.y - d.y) - Math.hypot(b.x - d.x, b.y - d.y))[0];
+    const r = e && this.rigs.get(e.id);
+    if (!e || !r || e.side === d.side) return false;
+    const [dx, dy] = [r.spot[0] - c.spot[0], r.spot[1] - c.spot[1]];
+    const far = Math.hypot(dx, dy), to = turn(c.heading, Math.atan2(dx, dy)), own = (...ids: string[]) => ids.every((id) => ready(id, "nfl") === id);
+    if (about === "d" || about === "break") {
+      // (His hand goes out to his left as drawn.)
+      if (far > 1.7 || Math.abs(to) > 1.5 || c.doing || this.now - c.touched < 2 || !own("cbHip")) return false;
+      c.touched = this.now;
+      return c.show("cbHip", { top: true, flip: to > 0, in: 0.14, out: 0.25 });
+    }
+    if (far > 2.2) return false;
+    if (what === "pick" && worked === "1") {
+      if (!own("cbOver", "wrRobbed")) return false;
+      if (!/^ctPick/.test(c.doing) && Math.abs(to) < 1.2) c.show("cbOver", { flip: c.ballArm === 0, in: 0.08, out: 0.25 });
+      r.grab = null;
+      return r.show("wrRobbed", { flip: turn(r.heading, Math.atan2(-dx, -dy)) > 0, in: 0.08, out: 0.3 });
+    }
+    if (what !== "swat" || Math.abs(to) > 1 || !own("cbLate", "cbLateMiss", "wrPopDrop")) return false;
+    if (worked !== "1") return c.show("cbLateMiss", { in: 0.1, out: 0.3, ground: { x: c.spot[0], y: c.spot[1], face: c.heading } });
+    // (Told as his hand gets there.)
+    c.show("cbLate", { top: Math.hypot(d.vx, d.vy) > 2, flip: to < 0, in: 0.06, out: 0.22, from: 5 / 26 });
+    r.grab = null;
+    return r.show("wrPopDrop", { flip: to > 0, in: 0.08, out: 0.3 });
+  }
+  /** `oo:ball:hit:<worked>:…`: the corner's shoulder and the ball get there together (pk_contact.py). It comes just before the word that it was caught or not. */
+  private arrives(sim: PlaySim, worked: boolean): boolean {
+    const [e, d] = [sim.byId.get(sim.result?.target ?? sim.ball.held ?? ""), sim.byId.get(sim.userDef ?? "")];
+    const [r, c] = [e && this.rigs.get(e.id), d && this.rigs.get(d.id)];
+    const both = worked ? ["cbPop", "wrPopDrop"] : ["cbPopOff", "wrPopHold"];
+    if (!e || !d || !r || !c || e.side === d.side || !both.every((id) => ready(id, "nfl") === id) || Math.hypot(r.spot[0] - c.spot[0], r.spot[1] - c.spot[1]) > 2) return false;
+    // (He throws the shoulder on the side the man is on.)
+    c.show(both[0]!, { flip: turn(c.heading, Math.atan2(r.spot[0] - c.spot[0], r.spot[1] - c.spot[1])) > 0.1, in: 0.06, out: 0.28 });
+    r.grab = null;
+    r.show(both[1]!, { flip: worked ? turn(r.heading, Math.atan2(d.x - e.x, d.y - e.y)) > 0 : r.ballArm === 0, in: 0.06, out: 0.3 });
+    return true;
+  }
   /** The man across from a receiver gets his hands on him as he comes off the line. */
   private press(sim: PlaySim, e: Ent, now = false) {
     let near = 3;
@@ -3916,6 +3996,9 @@ export class Stage {
     }
     if (ev === "td" || ev === "pick" || ev === "inc" || ev === "sack" || ev === "run" || ev === "pass" || ev === "int" || (ev === "fum" && arcadeFootball())) this.moods(sim, ev);
     if (ev === "td") return true;
+    if (ev.startsWith("jam:") && this.jam(sim, ev)) return false;
+    if (ev.startsWith("oo:ball:hit:")) return this.arrives(sim, ev.split(":")[3] === "1");
+    if (ev.startsWith("oo:ball:") || ev.startsWith("oo:d:held:") || ev.startsWith("oo:break:covered:")) return this.reaches(sim, ev);
     if (ev === "snap" || ev.startsWith("release:") || ev.startsWith("jam:")) {
       if (sim.t > 0.6) return false;
       const one = ev.split(":")[1];
@@ -4411,6 +4494,7 @@ export class Stage {
     this.meeting(sim, dt);
     this.scramble(sim, dt);
     this.heap(sim);
+    if (arcadeFootball()) this.punch(sim);
 
     // He went up for it and it never got to him (picked off in front of him, tipped away): he comes down all the same.
     // His own clock only starts when the ball lands in his hands, so without this he hangs in the air.
