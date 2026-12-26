@@ -26,6 +26,7 @@ import {
   INFO_TEMPLATES, normalizeSettings, ordinal, planDay, playBracket, postCast, QUEUE_AHEAD_MS, REWRITE_MS, round1, seeded, spoils, summaryLine, teamAccent, teamColor, tradeStamp, VOICE, WRITE_AHEAD_MS, writeFrom,
   type PostAgentSettings, type PostPlatform, type PostTemplate, allowedNumbers, numbersIn,
 } from "./post-agent";
+import { spareSpot } from "./post-agent-spare";
 import { gapTo, isFun, LOOK_BACK_DAYS, tryOrder, type Use } from "./post-agent-rotation";
 import type { VideoExtra } from "./post-agent-videos/shared";
 import { finishedWeek, fullRecapWeek, gameState, recapWeek, seasonCohort, settledAt, upcomingAt, type Timing } from "./post-agent-timing";
@@ -849,6 +850,12 @@ export async function finishRender(id: string, ok: boolean, path: string, error?
   if (!row || (row as QueueRow).status !== "rendering") return { ok: false, error: "not rendering" };
   if (!ok) {
     const r = row as QueueRow;
+    // An app screen changed and can't be recorded any more: after two tries the day's spare feature goes instead.
+    const spare = r.template === "app-spotlight" && r.attempts >= 2 ? spareSpot(r.data ?? {}) : null;
+    if (spare) {
+      await conn.from("post_queue").update({ status: "ready", attempts: 0, data: spare.data, facts: spare.facts, caption: spare.caption, error: `Used the spare: ${(error ?? "").slice(0, 280)}`, updated_at: nowIso() }).eq("id", id);
+      return { ok: true };
+    }
     await conn.from("post_queue").update({ status: r.attempts >= 3 ? "failed" : "ready", error: `Render failed: ${(error ?? "").slice(0, 300)}`, updated_at: nowIso() }).eq("id", id);
     return { ok: true };
   }

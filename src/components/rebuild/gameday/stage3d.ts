@@ -25,7 +25,7 @@ import { catch2, catchFor, HANDS_AT, SWAT_AT, swatFor, swung, cheer2, COVER_TOP,
 import { type Big, big3, HEAP } from "./big-moments";
 import { blockers, kickOf, kickWait, runKind, runOf, stance3, type RunKind } from "./football-moves3";
 import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM, passOf, pastHim, pocketOf, pumpOf, slideOf, snapOf, stepOf, whiffOf, type Pocket } from "./quarterback";
-import { parkAfter, parkCatch, parkPass } from "./park-moves";
+import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
 import { CLOSE, duelMoves, loads, missOf, OPENED, stanceOf } from "./duel-moves";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
@@ -41,7 +41,7 @@ import { heroReady, loadHero, makeHero } from "@/components/rebuild/athlete/hero
 import type { HeroLook } from "@/components/rebuild/athlete/hero-look";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import { lastOf } from "./calls";
-import { gearDresser } from "./gear3d";
+import { gearDresser, gearHere } from "./gear3d";
 import type { Kit, Overlay } from "./draw";
 import { bevel, Finish, footballCloth, nightRoom, pbr, releaseMaps, rounded, turfMaterial } from "./look3d";
 import { Pace, savedTier, saveTier, TIERS } from "./pace";
@@ -67,7 +67,7 @@ const fieldKey = () => {
  *  figures on it until the men had come down. (Nobody waits longer than nine seconds for them, as in basketball.) */
 export const stageReady = async (): Promise<void> => {
   if (!arcadeOn()) return;
-  const men = Promise.all([loadAthletes("nfl"), loadHero(2, true), loadHero(1, true)]).catch(() => undefined);
+  const men = Promise.all([loadAthletes("nfl"), loadHero(2, true), loadHero(1, true), gearHere()]).catch(() => undefined);
   if (parkField()) parkFields ??= await import("@/components/park/fields/own-arena").catch(() => null);
   arcade ??= await import("./arcade-stadium").catch(() => null);
   await Promise.race([men, new Promise((ok) => setTimeout(ok, 9000))]);
@@ -609,7 +609,7 @@ export class Rig {
     this.grab = null;
     this.fall = 0;
     this.freshBody = true;
-    this.own = this.taking = this.held = this.lock = this.mood = null;
+    this.own = this.taking = this.held = this.lock = this.mood = this.wild = null;
     this.lost = this.risen = this.set = false;
     this.back = null;
     this.lap = this.lapAt = 0;
@@ -797,6 +797,8 @@ export class Rig {
   /** Something to celebrate (or not) once he is on his feet. */
   mood: "td" | "score" | "stop" | "first" | "miss" | null = null;
   moodAt = 0;
+  /** On his way to the fence at the Lot, and what he does there (stage3d.ts `wild`). */
+  wild: { x: number; y: number; face: number; till: number } | null = null;
   /** (Park.) He has already said what there was to say about his catch. */
   bragged = false;
   /** What kind of big moment it is about (big-moments.ts). */
@@ -2167,7 +2169,7 @@ export class Stage {
     void loadHero(2, true).catch(() => undefined);
     void loadHero(1, true).catch(() => undefined);
     packsSoon("nfl");
-    if (parkField()) void want("nfl-park");
+    if (parkField()) void Promise.all([want("nfl-park"), want("nfl-wild")]);
     void loadAthletes("nfl").catch(() => void setTimeout(() => void loadAthletes("nfl").catch(() => undefined), 4000));
     // (No smooth edges asked of the page itself: the picture is drawn off to one side first, where it has its own.)
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, preserveDrawingBuffer: !!(globalThis as { __KEEP?: boolean }).__KEEP, alpha: false, powerPreference: "high-performance" });
@@ -2216,10 +2218,9 @@ export class Stage {
     this.field = fieldKey();
     if (arcade && arcadeOn()) {
       // (A Park field has the stadium's names and calls; it lays its near goal line at 0, the game's is at `from`.)
-      const Field = park && parkFields ? (parkFields.ownArena(park.id, { len: park.len, wid: FIELD_W }, park.lite, { fence: true }) as unknown as typeof arcade.Arena) : arcade.Arena;
+      const Field = park && parkFields ? (parkFields.ownArena(park.id, { len: park.len, wid: FIELD_W, from: park.from }, park.lite, { fence: true }) as unknown as typeof arcade.Arena) : arcade.Arena;
       this.arena = new Field();
       this.stadium = this.arena.stadium;
-      if (park && parkFields) this.stadium.group.position.z -= park.from;
       this.fieldGroup.add(this.stadium.group);
       this.scene.add(this.arena.over);
     } else this.buildStadium();
@@ -2459,6 +2460,22 @@ export class Stage {
   private closet = new Map<string, Rig>();
   private keys = new Map<string, string>();
   /** Men still to be made, a few a picture. */
+  /**
+   * A screen with a loop of its own (borrowStage sets it): hold the first picture until the players' paints are built off
+   * the frame. Left off, every frame() draws, as a tool that draws one picture and reads it back needs.
+   */
+  ahead = false;
+  /** The men's paints built off the frame so far: each with the version (its key) it was built as. */
+  private painted = new WeakMap<THREE.Material, string>();
+  /** A build is going on; and the first one is through (no picture is drawn before that). */
+  private painting = false;
+  private ready = false;
+  /** His first picture is there, or nothing holds it back: the paints are built (or their 20 seconds are over). Online, a pick counts from here. */
+  get up(): boolean {
+    return !this.ahead || !arcadeFootball() || this.ready;
+  }
+  private readonly late: THREE.Object3D[] = [];
+  private readonly fresh: [THREE.Material, string][] = [];
   private toMake: Ent[] = [];
   private keyOf(e: Ent, m: TeamMats): string {
     return [e.id, e.role, e.p.n, e.p.j, e.p.wt, e.p.ht, JSON.stringify(m.paint), JSON.stringify(this.gear[e.id] ?? 0), JSON.stringify(this.looks[e.id] ?? 0)].join("|");
@@ -3161,6 +3178,30 @@ export class Stage {
         }
         if (this.over > 1.5 + (m.seed % 97) / 70 + (/^(sack|tkFront2|tkSide3)/.test(r.doing) ? 0.5 : 0)) r.rise(r.doing.startsWith("slide") || m.seed % 5 === 0, e);
         return;
+      }
+      // (At the Lot, once a game at most: on fire, and the fence is right there. Off to it, up it and over. Nothing takes him out of it once he is off the ground.)
+      if (r.doing === "clFence") return;
+      if (r.wild) {
+        const w = r.wild;
+        const off = Math.hypot(w.x - r.spot[0], w.y - r.spot[1]);
+        if (off > FLIP.near && this.over < w.till) return;
+        r.wild = r.back = null;
+        // (Not there in time: then not at all, and he is glad about it as anywhere. There is a next play.)
+        if (off > FLIP.far) return void (this.wild = false);
+        r.mood = null;
+        r.last["td"] = "clFence";
+        r.show("clFence", { in: 0.2, out: 0.3, speed: FLIP.speed, flip: r.ballArm === 0, ground: w, from: FLIP.from });
+        return;
+      }
+      // (Only the person's own man: his touchdowns are looked at long enough for it, lib/park/football/lot/door.ts `mine`.)
+      if (parkField() && !this.wild && e.id === this.you && r.mood === "td" && this.over < FLIP.pick && e.pose !== "down" && !r.lying && this.anims[e.id] === undefined) {
+        const w = parkFence({ x: r.spot[0], y: r.spot[1], speed: Math.hypot(e.vx, e.vy), lit: sim.lit[e.side], tall: r.tall, wide: FIELD_W });
+        if (w) {
+          this.wild = true;
+          r.wild = { ...w, till: this.over + FLIP.there };
+          r.back = { x: w.x, y: w.y, lx: w.x + Math.sin(w.face) * 9, ly: w.y, pace: 7 };
+          return;
+        }
       }
       // Nobody runs along with his arms in a celebration.
       // (A ball he couldn't hold: he shakes his head over it walking.)
@@ -4231,6 +4272,10 @@ export class Stage {
   private down = 0;
   /** What was done about the last big moment, whoever did it. */
   private party: string | undefined;
+  /** (Park.) Somebody has been up the fence in this game. */
+  private wild = false;
+  /** The person's own man. */
+  private you = "";
   /** Who has something to be happy (or not) about when the play is over. */
   private moods(sim: PlaySim, ev: string) {
     const res = sim.result;
@@ -4408,6 +4453,50 @@ export class Stage {
   /** Where the last screen that used this stadium left its clock: a new screen starts at nought, but the lights and the big
    *  board go by one time, or a celebration would hang there until the new clock caught up. */
   private skew = 0;
+  /**
+   * Builds off the frame whatever paint the men have that isn't built yet: a man's own, his clothes' or his gear's, a
+   * version that only arrives later (career gear comes a moment after him). Returns what to leave out of this picture,
+   * or null to leave the picture as it is: before the first picture, and while nobody is running a play, the picture
+   * simply waits for the build; in the middle of a play the game goes on and the piece joins it when it is built. A
+   * paint counts as new when its material is new or its key (customProgramCacheKey) has changed.
+   */
+  private aheadOf(sim: PlaySim): THREE.Object3D[] | null {
+    const late = this.late;
+    late.length = 0;
+    const fresh = this.fresh;
+    fresh.length = 0;
+    this.rigGroup.traverseVisible((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      if (!m) return;
+      let miss = false;
+      for (const x of Array.isArray(m) ? m : [m]) {
+        const key = Object.hasOwn(x, "customProgramCacheKey") ? x.customProgramCacheKey() : "";
+        if (this.painted.get(x) === key) continue;
+        miss = true;
+        fresh.push([x, key]);
+      }
+      if (miss) late.push(o);
+    });
+    // (The first one waits until every man is made, so that it is one build and not three.)
+    if (!this.painting && (fresh.length || !this.ready) && (this.ready || !this.toMake.length)) {
+      this.painting = true;
+      const these = fresh.slice();
+      const done = () => {
+        for (const [x, key] of these) this.painted.set(x, key);
+        this.painting = false;
+        this.ready = true;
+      };
+      // (For the picture it is drawn into first: built for the screen it would be built again. Never for ever.)
+      this.renderer.setRenderTarget(this.look.first);
+      const built = this.renderer.compileAsync(this.scene, this.camera);
+      this.renderer.setRenderTarget(null);
+      void Promise.race([built, new Promise((ok) => setTimeout(ok, 20000))]).then(done, done);
+    }
+    if (!this.ready) return null;
+    const running = sim.phase !== "pre" && sim.phase !== "motion" && !sim.result;
+    return late.length && !running ? null : late;
+  }
+
   frame(sim: PlaySim, kit: Kit, o: Overlay, dt: number) {
     if (this.skew) o = { ...o, clock: o.clock + this.skew };
     this.toGo = o.toGo;
@@ -4709,6 +4798,8 @@ export class Stage {
       this.ballShadow.visible = false;
     } else if (sim.free?.ball && !b.held && sim.phase !== "pre") {
       // Free football: the ball is where it is, at the height it is.
+      // (Half as big again while it is up, so that the eye keeps it.)
+      size = 1.5;
       const f = sim.free.ball, flat = Math.hypot(f.vx, f.vy);
       this.loose = this.hop = null;
       this.fum = this.meet = null;
@@ -4823,6 +4914,7 @@ export class Stage {
         this.ring(zone[0], zone[1], zone[2] ? 5.2 : 4.2, 0x78c8ff, 0.12, true);
       }
     }
+    if (o.me) this.you = o.me;
     if (o.me && !sim.result) this.careerMarks(sim, o.me, o.clock);
     // The lane he sees (his Vision), as light on the grass.
     const way = o.me && !sim.result && !sim.holeOn && !(sim.gap?.said && sim.t - sim.gap.said.at < 0.5) && arcadeFootball() && this.real ? (sim.lane?.path ?? null) : null;
@@ -4892,7 +4984,7 @@ export class Stage {
     else this.clear(o.star ? o.me : duel ? sim.oo!.me : undefined, duel && !o.star ? sim.oo!.foe : undefined, duel && !o.star && b.air && b.air.to === sim.oo!.me ? [b.air.x1, b.air.y1] : undefined);
     if (o.me) this.comesOn(sim, o.me, o.plain && !o.star ? undefined : o.comes, !!o.star);
     // Stars: a thin gold ring at their feet.
-    if (sim.phase !== "done") for (const e of sim.ents) if (e.ab && !(o.under && e.id === o.me)) this.ring(e.x, e.y, 1.22, 0xffd21f, 0.7);
+    if (sim.phase !== "done" && !sim.free) for (const e of sim.ents) if (e.ab && !(o.under && e.id === o.me)) this.ring(e.x, e.y, 1.22, 0xffd21f, 0.7);
     // The slingshot's landing spot.
     if (o.aim && sim.phase === "live") {
       const lob = o.aim.kind !== "bullet";
@@ -4997,8 +5089,15 @@ export class Stage {
     this.near = ease(this.near, tight ? 1 : 0, dt * 3);
     const man = b.held ? this.rigs.get(b.held)?.root.position : undefined;
     const focus = { at: _b1.copy(man ?? this.ball.position).setY(1.8).sub(this.camera.position).dot(this.camera.getWorldDirection(_b2)), k: this.near };
+    // The arcade players' paint takes a phone seconds to build, and built by the picture that first shows it the whole
+    // page stood still. So it is built off the frame, and what isn't built yet is not drawn: see aheadOf().
+    const late = this.ahead && arcadeFootball() ? this.aheadOf(sim) : this.late;
+    if (!late) return;
+    for (const o of late) o.visible = false;
     if (this.tier.shadow && this.drawn++ % this.tier.every === 0) this.renderer.shadowMap.needsUpdate = true;
     this.look.render(this.scene, this.camera, focus, 1.2, (this.arena?.glow ?? 1) * (0.6 + this.flash * 0.5 + this.hype * 0.15), o.clock);
+    for (const o of late) o.visible = true;
+    late.length = 0;
   }
 
   /** Career: what the man he is playing needs to see on the grass. His route, his block, the quarterback's eyes, the end he reads. */
@@ -5139,6 +5238,7 @@ export function borrowStage(at: HTMLCanvasElement): Lent {
   at.style.display = "none";
   at.parentNode?.insertBefore(canvas, at);
   const stage = p?.stage ?? new Stage(canvas);
+  stage.ahead = true;
   if (p) stage.rest();
   let over = false;
   return {

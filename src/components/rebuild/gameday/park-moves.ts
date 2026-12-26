@@ -62,5 +62,23 @@ export function parkAfter(caught: string | undefined, yards: number): string | n
   return id && arcadeFootball() && has(id, "nfl") ? id : null;
 }
 
+/** Up the fence and a flip off it (pack nfl-wild): how far from the fence he starts it, in his own heights (scripts/athlete/football/two_wild.py FENCE). */
+const FENCE = 1.1;
+/** Seconds: he is picked for it this soon after the score or not at all; he has this long to get there; then it takes 76 frames less the first tenth, a fifth
+ *  quicker than drawn. All of it has to be over when the next play is set up (lib/park/football/lot/door.ts: `after` + `mine`), or he is gone upside down. */
+export const FLIP = { pick: 0.15, there: 0.5, from: 0.1, speed: 1.2, frames: 76, near: 1, far: 1.6 } as const;
+export const flipLasts = (FLIP.frames / 30) * (1 - FLIP.from) / FLIP.speed;
+/** He has scored, on his feet and running, with his side on fire and the fence near: where he goes to for it, and which way he faces there; or null: anything
+ *  else he would do. Yards on the game's field, `wide` across; the fence stands half a yard outside it, along the end zone too. */
+export function parkFence(p: { x: number; y: number; speed: number; lit: boolean; tall: number; wide: number }): { x: number; y: number; face: number } | null {
+  if (!arcadeFootball() || !p.lit || p.speed < 3.5 || !has("clFence", "nfl")) return null;
+  const right = p.x > p.wide / 2;
+  const gap = right ? p.wide + 0.5 - p.x : p.x + 0.5;
+  // (Further than that he would be jogging over to it, and the next play is waiting.)
+  if (gap > 5.5) return null;
+  const off = FENCE * p.tall - 0.5;
+  return { x: right ? p.wide - off : off, y: p.y + Math.min(2.4, 0.8 + gap * 0.3), face: right ? Math.PI / 2 : -Math.PI / 2 };
+}
+
 /** The pitch at the Lot. */
 export const parkPitch = (): string => (arcadeFootball() && has("qbPitchLot", "nfl") ? "qbPitchLot" : "qbPitch");

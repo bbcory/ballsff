@@ -18,6 +18,7 @@ import { isIdle } from "@/lib/career/open";
 import { NextButton, TakeoverStep } from "./open-maker";
 import { AbilityPicker, OpenAbilities, PieView } from "./pie";
 import { BadgeBoard } from "./badge-board";
+import { moveSays } from "@/lib/career/open-view";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure } from "./figure";
 import { LookEditor } from "./look-editor";
@@ -307,6 +308,7 @@ function lockedBy(a: AnimSet, p: CareerPlayer, t: BuilderTable): string {
 }
 
 function Moves({ anims: every, p, table: t, put, onBack }: { anims: AnimSet[]; p: CareerPlayer; table: BuilderTable; put: (p: CareerPlayer) => void; onBack: () => void }) {
+  const arcade = useArcade();
   // Football's sets say who they're for: a quarterback never sees a pass rusher's moves.
   const anims = every.filter((a) => { const who = (a as AnimSet & { positions?: string[] }).positions; return !who || who.includes(p.pos); });
   const slots = [...new Map(anims.map((a) => [a.slot, a.slotName])).entries()];
@@ -320,6 +322,7 @@ function Moves({ anims: every, p, table: t, put, onBack }: { anims: AnimSet[]; p
         return (
           <section key={slot} className="mb-5">
             <h2 className="rx-h !mb-2 !mt-0">{name}</h2>
+            {arcade && moveSays(slot, cur) && <p className="-mt-1 mb-2 text-[13px] leading-snug text-muted-foreground">{moveSays(slot, cur)}</p>}
             <ul className="rx-panel rx-rows">
               {list.map((a) => {
                 const ok = animOpen(a, p);

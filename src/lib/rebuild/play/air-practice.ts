@@ -4,29 +4,44 @@
  */
 import type { Rng } from "@/lib/games/rng";
 import { fallsTo, leap, newAir, newMan, stepAir, throwBall, type Air, type LeapKind, type Man } from "./air";
+import { parkField } from "@/lib/park/field";
 import { FIELD_W, type Play } from "./design";
 import { PlaySim, type Ent, type PlayOptions } from "./sim";
 
 export type AirMode = "alone" | "covered" | "corner";
-export type Throw = "deep" | "fade" | "shoulder" | "short" | "low" | "chest";
-/** Seconds in the air; how much of his own running he is led by; how high it is meant to be met, in shares of his height; yards to the side (to the sideline). */
-export const THROWS: Record<Throw, { air: number; lead: number; high: number; out: number; name: string }> = {
-  deep: { air: 2, lead: 1, high: 1.35, out: 0, name: "Deep" },
-  fade: { air: 1.75, lead: 0.92, high: 1.5, out: 1.6, name: "Fade" },
-  shoulder: { air: 2.15, lead: 1.06, high: 1.05, out: 0.4, name: "Over the shoulder" },
-  short: { air: 1.35, lead: 0.5, high: 1.3, out: 0, name: "Short" },
-  low: { air: 1.05, lead: 0.98, high: 0.22, out: 0.6, name: "Low" },
+export type Throw = "deep" | "fade" | "shoulder" | "short" | "low" | "chest" | "over" | "wide";
+/**
+ * Seconds in the air; how much of his own running he is led by; how high it is meant to be met, in shares of his height; yards to the side (to the sideline).
+ * `past`: placed by how far HE can get: this many yards past where he is at a full run, `turn` radians to the outside. Only a dive gets there.
+ */
+export const THROWS: Record<Throw, { air: number; lead: number; high: number; out: number; name: string; past?: number; turn?: number }> = {
+  deep: { air: 2.5, lead: 1, high: 1.35, out: 0, name: "Deep" },
+  fade: { air: 2.2, lead: 0.92, high: 1.5, out: 1.6, name: "Fade" },
+  shoulder: { air: 2.65, lead: 1.05, high: 1.05, out: 0.4, name: "Over the shoulder" },
+  short: { air: 1.55, lead: 0.5, high: 1.3, out: 0, name: "Short" },
+  low: { air: 1.3, lead: 1.12, high: 0.22, out: 0.6, name: "Low" },
   chest: { air: 1.05, lead: 0.96, high: 0.68, out: 0, name: "On his numbers" },
+  over: { air: 2.3, lead: 1, high: 0.42, out: 0, name: "Overthrown", past: 3.8 },
+  wide: { air: 2, lead: 1, high: 0.42, out: 0, name: "Far to the side", past: 3.8, turn: 0.45 },
 };
-export const ORDER: readonly Throw[] = ["chest", "deep", "fade", "short", "low", "shoulder", "deep", "fade"];
+export const ORDER: readonly Throw[] = ["chest", "deep", "over", "fade", "short", "wide", "shoulder", "low", "deep", "over", "fade", "wide"];
 /** With a man on him the passer only throws what can be fought for. */
-export const FOUGHT: readonly Throw[] = ["short", "deep", "fade", "short", "shoulder", "deep", "fade"];
+export const FOUGHT: readonly Throw[] = ["short", "deep", "fade", "over", "short", "shoulder", "deep", "wide", "fade"];
 export const orderOf = (m: AirMode) => (m === "alone" ? ORDER : FOUGHT);
+/** The ground he has, in the down's own yards. */
+export interface Room {
+  left: number;
+  right: number;
+  far: number;
+}
 export interface AirEnd {
   kind: "caught" | "saved" | "picked" | "knocked" | "dropped" | "missed";
   /** The ball had been off somebody's hands first. */
   bobbled: boolean;
 }
+
+/** Where the balls are thrown from: the 25 in a stadium. A Park field is a piece of the yards (field.ts), so from inside of it. */
+export const practiceLos = () => ((f) => (f ? f.from + 12 : 25))(parkField());
 
 const A = (e: Ent, k: string, d = 70) => (e.p.a as Partial<Record<string, number>>)[k] ?? d;
 /** How tall a man is as he is drawn (stage3d.ts), in yards. */
@@ -49,6 +64,9 @@ export class AirPractice extends PlaySim {
   readonly wr: Man;
   readonly cb: Man | null;
   end: AirEnd | null = null;
+  readonly room: Room;
+  /** The picture starts anew with this ball (false: he simply runs on). */
+  anew = true;
   /** When it ended. */
   endAt = -1;
   private bobbled = false;
@@ -59,11 +77,13 @@ export class AirPractice extends PlaySim {
   private react: number;
   private past: { t: number; x: number; y: number; vx: number; vy: number }[] = [];
 
-  constructor(o: Omit<PlayOptions, "play" | "look"> & { play: Play }, mode: AirMode, kind: Throw, side: -1 | 1, /** 0 to 1: how good the computer's man is at it. */ readonly level = 0.5) {
+  constructor(o: Omit<PlayOptions, "play" | "look"> & { play: Play }, mode: AirMode, kind: Throw, side: -1 | 1, /** 0 to 1: how good the computer's man is at it. */ readonly level = 0.5, room?: Room | undefined) {
     super({ ...o, look: "man", arcade: { o: 0, d: 0 } });
     const self = this as unknown as { ents: Ent[]; skill: Ent[]; targets: Ent[]; };
     const wr = this.ents.find((e) => e.role === "WR1")!, cb = this.ents.find((e) => e.role === "CB1")!, qb = this.qb;
-    const x = FIELD_W / 2 + side * 15.5;
+    // (To the back of the end zone, unless he has been given less.)
+    this.room = room ?? { left: 0, right: FIELD_W, far: 110 - o.los };
+    const mid = (this.room.left + this.room.right) / 2, x = mid + side * Math.min(15.5, (this.room.right - this.room.left) / 2 - 5);
     Object.assign(qb, { x: FIELD_W / 2, y: -6, sx: FIELD_W / 2, sy: -6 });
     Object.assign(wr, { x, y: 0, sx: x, sy: 0 });
     Object.assign(cb, { x: x - side * 0.6, y: 5.5, sx: x, sy: 5.5, man: wr.id });
@@ -75,18 +95,29 @@ export class AirPractice extends PlaySim {
     this.wr = manOf(wr);
     this.cb = mode === "alone" ? null : manOf(cb);
     this.me = mode === "corner" ? this.cb! : this.wr;
-    this.free = newAir(this.cb ? [this.wr, this.cb] : [this.wr], FIELD_W);
+    this.free = newAir(this.cb ? [this.wr, this.cb] : [this.wr], this.room);
     const rng: Rng = o.rng;
     this.err = rng.normal() * (0.2 - level * 0.13) + (rng.next() < 0.3 * (1 - level) ? 0.14 : 0);
     this.react = 0.45 - level * 0.2;
     // The computer's receiver: up the field, then a change of mind or two.
     const turn = () => (rng.next() < 0.5 ? -1 : 1) * (0.35 + rng.next() * 0.7);
     this.route = [{ at: 0, way: 0 }, { at: 0.6 + rng.next() * 0.35, way: turn() }, { at: 1.15 + rng.next() * 0.3, way: kind === "short" ? Math.PI * 0.8 : turn() * 0.5 }];
-    this.throwAt0 = 1.05 + rng.next() * 0.25;
+    this.throwAt0 = (mode === "alone" ? 0.8 : 1.05) + rng.next() * 0.2;
     this.o.rng = rng;
   }
   private throwAt0: number;
+  /** A Park field begins at its near goal line: no farther back than that. */
+  private back = ((f) => (f ? f.from + 2 - this.o.los : -30))(parkField());
 
+  /** One ball after another in one run: he starts where that man is, at this depth, still going as he was; the passer is behind him, the corner beside him. */
+  stands(was: Man, y: number) {
+    const m = this.wr, [dx, dy] = [was.x - m.x, y - m.y];
+    this.anew = y !== was.y;
+    Object.assign(m, { x: was.x, y, vx: was.vx, vy: was.vy, dir: was.dir, down: was.down, slow: was.slow });
+    if (this.cb) Object.assign(this.cb, { x: Math.max(this.room.left + 1, Math.min(this.room.right - 1, this.cb.x + dx)), y: this.cb.y + dy });
+    Object.assign(this.qb, { y: this.qb.y + dy, sy: this.qb.y + dy });
+    for (const x of this.free.men) Object.assign(this.byId.get(x.id)!, { x: x.x, y: x.y, sx: x.x, sy: x.y });
+  }
   /** The thumb: any way, any time. (dx right, dy up the field, length 0 to 1.) */
   run(dx: number, dy: number) {
     this.me.stick = [dx, dy];
@@ -107,6 +138,7 @@ export class AirPractice extends PlaySim {
     if (this.mode === "corner") this.runs(this.wr);
     if (this.cb && this.mode === "covered") this.covers(this.cb);
     stepAir(w, dt);
+    for (const m of w.men) if (m.y < this.back) [m.y, m.vy] = [this.back, 0];
     for (const e of w.events.slice(n0)) {
       if (/:(bobble|off)$/.test(e)) this.bobbled = true;
       this.events.push(`air:${e}`);
@@ -127,16 +159,26 @@ export class AirPractice extends PlaySim {
   private toss() {
     const w = this.free, m = this.wr, k = THROWS[this.kind], v = Math.hypot(m.vx, m.vy);
     // He leads him where he is running; a man who has stopped gets it a little up the field of him.
-    const [vx, vy] = v > 2.5 ? [m.vx, m.vy] : [m.vx, m.top * 0.45], out = m.x < FIELD_W / 2 ? -1 : 1;
+    const [vx, vy] = v > 2.5 ? [m.vx, m.vy] : [m.vx, m.top * 0.45], out = m.x < (this.room.left + this.room.right) / 2 ? -1 : 1;
+    // (To the outside while there is ground there, else to the inside.)
+    const room = out > 0 ? this.room.right - 2.2 - m.x : m.x - this.room.left - 2.2, deep = m.top * k.air * Math.sin(k.turn ?? 0);
+    const way = Math.atan2(vx, vy) + (room > deep + 1 ? out : -out) * (k.turn ?? 0), far = m.top * k.air * 0.97 - ((m.top - Math.min(m.top, v)) ** 2 / m.accel) * 0.5 + (k.past ?? 0);
     const to = {
-      x: Math.max(2.2, Math.min(FIELD_W - 2.2, m.x + vx * k.air * k.lead + out * k.out)),
-      y: m.y + vy * k.air * k.lead,
+      x: Math.max(this.room.left + 2.2, Math.min(this.room.right - 2.2, k.past ? m.x + Math.sin(way) * far : m.x + vx * k.air * k.lead + out * k.out)),
+      y: Math.min(this.room.far - 1.5, k.past ? m.y + Math.cos(way) * far : m.y + vy * k.air * k.lead),
       z: m.tall * k.high,
     };
     this.gone = this.t;
     throwBall(w, { x: this.qb.x + 0.3, y: this.qb.y + 0.4, z: TALL * 0.95 }, to, k.air);
     [this.qb.pose, this.qb.dir] = ["throw", Math.atan2(to.x - this.qb.x, to.y - this.qb.y)];
     this.events.push("throw:touch");
+  }
+  /** How hard the computer's receiver runs, and how late he looks for the ball: a beginner's one takes it a little easier. */
+  private get effort() {
+    return 0.84 + 0.16 * this.level;
+  }
+  private get effortless() {
+    return 0.25 * (1 - this.level);
   }
   /** Gets under it and goes up for it. */
   private plays(m: Man, off: number) {
@@ -147,14 +189,20 @@ export class AirPractice extends PlaySim {
     m.stick = d < 0.15 ? [0, 0] : [(dx / d) * Math.min(1, need / m.top + 0.04), (dy / d) * Math.min(1, need / m.top + 0.04)];
     if (m.leap || m.down > 0) return;
     const low = b.aim.z < m.tall * 0.32;
+    // One he can't run to: he lays out for it.
+    const away = Math.hypot(b.aim.x - m.x, b.aim.y - m.y) - Math.hypot(m.vx, m.vy) * left;
+    if (!b.loose && b.aim.z < m.tall * 0.86 && left < 0.5 + this.err * 0.5 && away > 0.9) return void (away < 4 && leap(w, m, "dive"));
     if (low ? left < 0.24 + this.err * 0.4 && d < 3.4 && d > 0.5 : left < 0.36 + this.err && d < 2.4 && (b.loose || b.aim.z > m.tall * 0.86)) leap(w, m, low ? "dive" : "jump");
   }
   private runs(m: Man) {
     const w = this.free;
     if (w.held || w.dead) return void (m.stick = w.held === m.id ? [0, 1] : [0, 0]);
-    if (w.ball && this.t - this.gone > 0.3) return this.plays(m, 0);
+    if (w.ball && this.t - this.gone > 0.3 + this.effortless) {
+      this.plays(m, 0);
+      return void (m.leap || (m.stick = [m.stick[0] * this.effort, m.stick[1] * this.effort]));
+    }
     const leg = [...this.route].reverse().find((r) => this.t >= r.at)!;
-    m.stick = [Math.sin(leg.way), Math.cos(leg.way)];
+    m.stick = [Math.sin(leg.way) * this.effort, Math.cos(leg.way) * this.effort];
   }
   private covers(m: Man) {
     const w = this.free, r = this.wr;

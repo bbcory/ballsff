@@ -38,7 +38,7 @@ const draw = (ev: string[], snap = false) => {
   st.frame(sim, kit, { clock, shake: 0, toGo: 10, side: q.get("side") ?? "o", plain: true } as any, g);
 };
 const rnd = { x: makeRng(1) };
-const press = () => { if (!q.get("moves") || sim.phase !== "run" || !(sim.runT > 0.3)) return; const x = rnd.x.next(), y = rnd.x.next(); if (x < 0.028) sim.juke(y < 0.5 ? -1 : 1); else if (x < 0.040) sim.spin(); else if (x < 0.055) sim.truck(); else if (x < 0.058) sim.dive(); };
+const press = () => { if (!q.get("moves") || sim.phase !== "run" || !(sim.runT > 0.3)) return; const x = rnd.x.next(), y = rnd.x.next(); if (x < 0.028) sim.juke(y < 0.5 ? -1 : 1); else if (x < 0.040) sim.spin(); else if (x < 0.055) sim.truck(); else if (x < 0.058) sim.plunge(); };
 // &ko=koFlat the tackle that ends it is that knockout, whatever the game would have called it (the event is put in here).
 // (&ko=koTruck: the first tackler within two yards of the man with the ball is run over, and the pictures are of him, from there on.)
 let over: { x: number; y: number; id: string } | null = null;

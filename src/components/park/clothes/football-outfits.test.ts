@@ -34,6 +34,8 @@ describe("what football's Park teams wear", () => {
         expect(new Set(squad.map((m) => outfitText(o[m.id]!))).size, "no two of yours alike").toBe(5);
         const theirs = new Set(t.men.map((m) => o[m.id]!.topA));
         expect(theirs.size).toBe(1);
+        // (Short Fuse in their yellow had their yellow lightning on it: only an outline.)
+        for (const m of t.men) if ((o[m.id]!.front ?? "none") !== "none") expect(apart(o[m.id]!.printC!, o[m.id]!.topA), `${c}: the print on ${t.name}`).toBeGreaterThanOrEqual(CLOSE);
         expect(apart([...theirs][0]!, c), `${c} against ${t.name}`).toBeGreaterThanOrEqual(CLOSE);
       }
   });

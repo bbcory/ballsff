@@ -55,7 +55,7 @@ describe("arcade football is off unless it's asked for", () => {
         s.snap();
         for (let i = 0; i < 1500 && !s.result; i++) {
           botStep(s);
-          if (press) for (const f of [() => s.hurdle(), () => s.wrap(), () => s.dodge(), () => s.igniteO(), () => s.igniteD(), () => s.jump(), () => s.rushMove(0)]) expect(f()).toBe(false);
+          if (press) for (const f of [() => s.hurdle(), () => s.wrap(), () => s.dodge(), () => s.igniteO(), () => s.igniteD(), () => s.jumpRoute(), () => s.rushMove(0)]) expect(f()).toBe(false);
           s.step();
         }
         return s;

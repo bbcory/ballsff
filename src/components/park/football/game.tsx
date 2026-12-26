@@ -21,6 +21,8 @@ import { setParkField } from "@/lib/park/field";
 import { ENGINE_PRESSES, LOT_CLOCK, LOT_PRESSES, LotDoor } from "@/lib/park/football/lot/door";
 import type { LotCall, LotDown } from "@/lib/park/football/lot/game";
 import { LotGame } from "@/lib/park/football/lot/game";
+import { overWords } from "@/lib/park/football/lot/over";
+import { FIELD_W } from "@/lib/rebuild/play/design";
 import { footballLineup } from "@/lib/park/football/brain/men";
 import { lineupOf } from "@/lib/park/football/down";
 import { AirPracticeScreen } from "@/components/rebuild/gameday/air-practice";
@@ -176,6 +178,8 @@ const bestKept = () => {
     return 0;
   }
 };
+/** The Lot as the practice's ground, in yards from its line (the Lot's 62): sideline to sideline, and two yards short of the fence behind the far end zone. */
+const ROOM = { left: 0, right: FIELD_W, far: 46 };
 /** Balls alone before the corner comes by himself. */
 const ALONE = 6;
 /**
@@ -198,7 +202,7 @@ function Practice({ seed, me, onLeave }: { seed: number; me?: LotYou | undefined
       // (A phone that keeps nothing: the best is this visit's.)
     }
   };
-  return <AirPracticeScreen off={off} def={def} kit={kitFor(US, them)} onClose={onLeave} flow={{ alone: ALONE, best: bestKept(), onBest: kept }} />;
+  return <AirPracticeScreen off={off} def={def} kit={kitFor(US, them)} onClose={onLeave} flow={{ alone: ALONE, best: bestKept(), onBest: kept }} room={ROOM} />;
 }
 
 function Game({ team, seed, me, rules, drive, onLeave, onAgain, onNext }: { team: string; seed: number; me?: LotYou | undefined; rules?: FootRules | undefined; drive?: LotDrive | undefined; onLeave: () => void; onAgain: () => void; onNext: (team: string) => void }) {
@@ -351,14 +355,16 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
     </div>
   );
   const big = "min-h-12 rounded-2xl px-6 font-bold";
+  const words = overWords(g.won === k, door.pair, game.team.name, drive?.them);
   const panel =
     stage === "over" ? (
       <div className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-center gap-4 bg-background/80 px-4 text-center">
         <div>
-          <div className="font-display text-6xl leading-none">{g.won === k ? "You win" : "They win"}</div>
+          <div className="font-display text-6xl leading-none">{words.head}</div>
           <p className="mt-2 text-[15px] tabular-nums">
-            {score[0]} to {score[1]} · {game.team.name}
-            {wins > 0 && <span className="text-muted-foreground"> · Beaten {wins === 1 ? "once" : `${wins} times`}</span>}
+            {score[0]} to {score[1]}
+            {words.after && ` · ${words.after}`}
+            {!door.pair && wins > 0 && <span className="text-muted-foreground"> · Beaten {wins === 1 ? "once" : `${wins} times`}</span>}
           </p>
         </div>
         <div className="flex justify-center gap-3">

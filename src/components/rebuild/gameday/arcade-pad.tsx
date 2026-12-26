@@ -51,7 +51,7 @@ export function ArcadePad({ now, tell, sim, ring, one, swipes, hint, air, inward
         <button type="button" onPointerDown={press((s) => s.spin())} className={`${second} col-start-2 row-start-2 h-[52px] w-[52px] text-[13px]`}>
           SPIN
         </button>
-        <button type="button" onPointerDown={press((s) => (now.down === "hurdle" ? s.hurdle() : s.dive()))} className={`${main} col-start-2 row-start-3 h-[60px] w-[60px] text-[12px]`}>
+        <button type="button" onPointerDown={press((s) => (now.down === "hurdle" ? s.hurdle() : s.plunge()))} className={`${main} col-start-2 row-start-3 h-[60px] w-[60px] text-[12px]`}>
           <Mark>{now.down === "hurdle" ? "▲" : "▼"}</Mark>
           {now.down.toUpperCase()}
         </button>
@@ -64,7 +64,7 @@ export function ArcadePad({ now, tell, sim, ring, one, swipes, hint, air, inward
       <div className="flex items-end gap-2">
         {swap}
         {now.jump && (
-          <button type="button" onPointerDown={press((s) => s.jump())} className={`${main} h-[92px] w-[92px] text-xl`}>
+          <button type="button" onPointerDown={press((s) => s.jumpRoute())} className={`${main} h-[92px] w-[92px] text-xl`}>
             JUMP
             <Sub>the route</Sub>
           </button>

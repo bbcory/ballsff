@@ -3,6 +3,7 @@
  * first: from the empty Career page through the builder, his first days and his first game, always pressing what looks like the main button,
  * and every screen's words written out to be read. guys: "Your guys" and the rival at each level, on a career played ahead by the rules.
  */
+import { readFileSync, writeFileSync } from "node:fs";
 import { browser, sleep, type Page } from "./drive";
 import { BALL_BOT, press, report, scene, start } from "./modes";
 const [what = "first", , ...more] = process.argv.slice(2);
@@ -132,6 +133,78 @@ async function guys(g: Page) {
   }
 }
 
+/** A new career at one position, from the builder through its first games, every different line of words he is shown written out once: days 1 WR part=1.
+ *  One game a run (a run may not take five minutes): KEEP= a file the career is put away in and taken up from. */
+async function days(g: Page) {
+  const pos = more.find((m) => /^(QB|RB|WR|TE|EDGE|LB|CB|S)$/.test(m)) ?? "WR", part = Number(more.find((m) => m.startsWith("part="))?.slice(5) ?? 1), file = process.env["KEEP"]!;
+  const said = new Set<string>();
+  const hear = async (where: string) => {
+    const t = await g.eval<string>(where === "game" ? "[...document.querySelectorAll('.rebuild')].filter(e=>e.getClientRects().length).at(-1)?.innerText??''" : `(${TOP}).innerText`);
+    const fresh = t.split("\n").map((l) => l.trim()).filter((l) => l.length > 3 && !/^[\d\W]+$/.test(l) && !said.has(l.replace(/\d+/g, "#")));
+    for (const l of fresh) said.add(l.replace(/\d+/g, "#"));
+    if (fresh.length) console.log(`  ${where}: ${fresh.join(" | ").slice(0, 1500)}`);
+    if (/undefined|NaN|\[object/.test(t)) bad(`${where}: a code in the words`);
+  };
+  if (part > 1) {
+    await g.go("/rebuild?at=career", 1500);
+    await g.eval(`(async()=>{const K=await import('/src/lib/career/kit.ts'),C=await import('/src/lib/career/core.ts'),S=await import('/src/lib/career/store.ts');const kit=await K.loadKit('nfl');const s=${readFileSync(file, "utf8")};await S.writeCareer(s,S.cardOf(kit,s,C.ovrOf(kit,s.player)))})()`);
+    await g.eval("localStorage.setItem('bb-career-toured','1')");
+    await g.go("/rebuild/cf0", 2500);
+  } else {
+    await g.go("/rebuild?at=career", 3500);
+    if (!(await press(g, "Create your player", "document.querySelector('[role=radiogroup][aria-label=Position]')"))) return bad("no way to make a player");
+    await sleep(1500);
+    await g.eval(`[...document.querySelectorAll('[aria-label=Position] button')].find(b=>b.innerText.trim().split('\\n')[0]==='${pos}').click()`);
+    await sleep(800);
+  }
+  // His thumbs in a game: the ones the engine is measured with, one choice a step, through the same flicks a person makes.
+  const THUMBS = "(async()=>{const at=(f)=>performance.getEntriesByType('resource').map(r=>r.name).find(u=>u.includes(f))??f;const [D,A,R]=await Promise.all([import(at('/src/lib/career/nfl/engine/down.ts')),import(at('/src/lib/career/nfl/engine/auto.ts')),import(at('/src/lib/games/rng.ts'))]);if(window.__thumbed)return;window.__thumbed=1;const rng=R.makeRng(9),f=D.CareerDown.prototype.step;D.CareerDown.prototype.step=function(){if(!this.sim.result)try{A.THUMB(this,0.75,rng)}catch(e){window.__oops??=String(e)}return f.call(this)}})()";
+  let named = false, played = false, last = "", same = 0, thumbs = false;
+  const t0 = Date.now();
+  while (Date.now() - t0 < 225e3) {
+    const st = await g.eval<string>(`(()=>{const q=s=>document.querySelector(s);const t=document.body.innerText;const c=q('.cr-next .rx-cta');const free=(()=>{if(!c)return false;const r=c.getBoundingClientRect(),h=document.elementFromPoint(r.x+r.width/2,Math.min(innerHeight-90,Math.max(5,r.y+r.height/2)));return !!h&&(c===h||c.contains(h)||!!h.closest('main,.rx-hub'))})();
+      return /Your grade/i.test(t)||q('.cr-grade')?'grade':q('.cr-story')?'story':/\\b[1-9] of [1-9]\\b/.test(t.replace(/(Game|Week|Loadout|level) [0-9]+ of [0-9]+/gi,''))&&/Next|Got it/.test(t)&&!q('.rx-page')?'tour':q('.rx-page')&&/Play the game/i.test(t)&&q('.rx-choice')?'pregame':q('.rx-sheet')?'sheet':q('.rx-page')?'page':free?'home':'game'})()`);
+    const key = st + (st === "game" ? (await g.text()).slice(-400) : (await words(g)).slice(0, 260));
+    same = key === last ? same + 1 : 0;
+    if (same === 90) return bad(`stuck on ${st}`), void (await look(g, "stuck"));
+    const fresh = key !== last;
+    last = key;
+    if (fresh || st === "game") await hear(st);
+    // (His home page after the game: one game a run.)
+    if (played && (await g.eval("!!document.querySelector('.cr-next .rx-cta')&&!document.querySelector('.rx-page,.cr-story')"))) break;
+    if (st === "story") (await g.css(".cr-answers button")) || (await g.css(".cr-story footer button")) || (await g.css(".cr-caption"));
+    else if (st === "tour") (await g.tap("Next", true)) || (await g.tap("Got it")) || (await g.tap("Next"));
+    else if (st === "home") {
+      if (played) break;
+      await g.css(".cr-next .rx-cta");
+    } else if (st === "pregame") {
+      await g.shot(`before-${part}`);
+      await press(g, "Just the moments", "!document.querySelector('.rx-page')");
+    } else if (st === "grade") {
+      played = true;
+      await g.shot(`after-${part}`);
+      (await main(g)) || (await g.tap("Done")) || (await g.tap("Continue"));
+    } else if (st === "page" || st === "sheet") {
+      if (fresh && /drill|practice|rep/i.test(await words(g))) await g.shot(`page-${++n}`);
+      if (!named && part === 1 && (await g.eval("!!document.querySelector('.cr-input')"))) await type(g, "First", "Danny"), await type(g, "Last", "Okafor"), await sleep(500), (named = true);
+      // A drill is played badly but played; anything else is the main button.
+      (await g.eval("(()=>{if(document.querySelector('[aria-label=Hand],.cr-mk,.cr-mk-foot'))return false;const l=[...document.querySelectorAll('.rx-page button')].filter(b=>b.getClientRects().length&&/^(Left|Right|In|Out|Post|Run|Pass|Now|Go|Tap|Catch|Hit)$/i.test(b.innerText.trim()));if(!l.length)return false;l[Math.floor(Math.random()*l.length)].click();return true})()")) || (await main(g)) || (await g.tap("Skip it for an average day")) || (await g.css(".rx-page .rx-choice"));
+    } else {
+      if (!thumbs) await g.eval(THUMBS.replace("A.THUMB", "A.autoStep")), (thumbs = true), await g.shot(`card-${part}`);
+      await g.eval("window.__fast=1");
+      if (same % 6 === 3) await g.shot(`game-${part}-${++n % 12}`);
+      (await g.eval("(()=>{const b=[...document.querySelectorAll('button')].find(b=>/Tap to skip/.test(b.innerText));if(b)b.click();return !!b})()")) || (await g.css(".jp-snap")) || (await g.css(".rb-cta")) || (await g.tap("Got it")) || (await g.tap("Keep playing"));
+    }
+    await sleep(st === "game" ? 350 : 600);
+  }
+  await g.eval("window.__fast=0");
+  const oops = await g.eval<string>("window.__oops??''");
+  if (oops) console.log("  (the thumbs:", oops + ")");
+  if (!played) bad(`game ${part} wasn't over in the time given`), await look(g, "time-is-up");
+  if (played && part === 1) for (const tab of ["Player", "Phone", "Season", "Legacy"]) if (await g.tap(tab, true)) await sleep(1200), await hear(tab);
+  writeFileSync(file, await g.eval<string>("(async()=>JSON.stringify(await (await import('/src/lib/career/store.ts')).loadCareer('nfl',0)))()"));
+}
+
 /** The cards round a career game, on four shapes of screen: is the one gold button always there to press? cards 1 */
 async function cards(g: Page) {
   const shapes = [[390, 844], [844, 390], [375, 667], [667, 375]] as const;
@@ -198,7 +271,7 @@ try {
   const g = await b.page("first", W, H);
   await start(g, { "bb-career-sport": "nfl" });
   await g.eval("Object.keys(localStorage).filter(k=>/tour|hint|moves$|career/i.test(k)).forEach(k=>localStorage.removeItem(k))");
-  await (what === "guys" ? guys(g) : what === "cards" ? cards(g) : first(g));
+  await (what === "days" ? days(g) : what === "guys" ? guys(g) : what === "cards" ? cards(g) : first(g));
   await report(g, `football as a newcomer: ${what}`);
 } catch (e) {
   bad("the check itself stopped: " + (e as Error).message);
