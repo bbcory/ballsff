@@ -3650,6 +3650,8 @@ export class Rig {
   /** How much each hand has come to the ball, and how far the ball has come to them. */
   private onBallK = [0, 0];
   private ballK = 0;
+  /** The hand it is in until the other one gets there. */
+  private ballIn: 0 | 1 = 0;
   /** How far it was from them when he picked it up, and how much each hand has of it. */
   private readonly stick = new THREE.Vector3();
   private readonly ballGap = new THREE.Vector3();
@@ -3676,6 +3678,15 @@ export class Rig {
     // (Arcade hands come from further: until both are there it stays with the nearer one, not in the air between them.)
     const w = [g[0], g[1]];
     if (arcadeMoves() && g[0] > 0 && g[1] > 0) for (const s of [0, 1] as const) w[s] = g[s] / (1 + (ath.palm(s, _bp1, _bn).addScaledVector(_bn, r).distanceToSquared(this.ballWas) / 0.16) ** 2);
+    // (And the nearer one keeps it for as long as they are apart: halfway between two hands it would be in neither.)
+    // (Only where both really have it. While one does, it is that one's.)
+    const both = Math.min(g[0], g[1]) / Math.max(g[0], g[1]);
+    if (this.ballK === 0 || both < 0.4) this.ballIn = w[0]! >= w[1]! ? 0 : 1;
+    if (arcadeMoves() && both > 0) {
+      const apart = ath.palm(0, _bp1, _bn).addScaledVector(_bn, r).distanceTo(ath.palm(1, _bp3, _bn).addScaledVector(_bn, r));
+      w[1 - this.ballIn] = w[1 - this.ballIn]! * (1 - smooth((apart - 0.3) / 0.9) * smooth((both - 0.4) / 0.4));
+      w[this.ballIn] = Math.max(w[this.ballIn]!, 0.001);
+    }
     for (const s of [0, 1] as const) at.addScaledVector(ath.palm(s, _bp1, _bn).addScaledVector(_bn, r), (this.ballW[s] = w[s]! / (w[0]! + w[1]!)));
     if (this.ballK === 0) this.ballGap.copy(this.ballWas).sub(at);
     const s = e.shot;
@@ -4170,6 +4181,7 @@ const _kq2 = new THREE.Quaternion();
 const _kq3 = new THREE.Quaternion();
 const BONE_AT: Readonly<Record<string, number>> = Object.fromEntries(BONES.map((b, i) => [b, i]));
 const _bp2 = new THREE.Vector3();
+const _bp3 = new THREE.Vector3();
 const _bn = new THREE.Vector3();
 const clock01 = (x: number) => x - Math.floor(x);
 const _qp = new THREE.Quaternion();
