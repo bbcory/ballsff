@@ -138,6 +138,10 @@ WANT2=dict(longs=(4600,2000,700),boots=(5200,2400,820),bag=(2600,1000,300),bagh=
 def soft(p):
     """him without face or hands' detail: the way cloth moves out when he is heavier, so a pocket or a crease goes along whole"""
     q=mir(p); d=torso(q); a,l=limbs(q); return add(add(d,neck(q),.060),add(a,l,.030),.060)
+LOOSE=('tee','tank','vest')
+def hang(X):
+    """where cloth takes its size from when he is heavier: under the widest of his belly it hangs straight down from there, it doesn't go back in with him"""
+    P=X.copy(); P[:,1]=np.maximum(P[:,1],.612); return P
 def share(X,k):
     """what goes with which joint: as his skin does, but a hem lets go of the legs under it"""
     if k in('runner','hightop','boots'): return weights(X,'shoes')
@@ -178,7 +182,7 @@ if __name__=='__main__':
             if (fn*N[T[:,0]]).sum()<0: T=T[:,::-1]
             X=X.astype(F); W=share(X,k); ao=np.zeros(len(X)); n=len(X)
             for h,w in((.012,.4),(.028,.35),(.055,.25)): ao+=w*np.clip(everything((X+N*h).astype(F),[f,joggers if k in UPPER else hoodie,shoe] if k in('hoodie','joggers','jeans') else [tee,shorts2,shoe])/h,0,1)
-            a,b=mask(k,mir(X),X); D={} if k in('runner','hightop','boots') else moves(X,slope(soft,X,9e-3),share(X,'tee') if k in('chain','chainh') else W,'shorts' if k=='longs' else k); D={n:d*(.5 if n in('thin','sticks','chicken') else 1) for n,d in D.items()}; i=np.argsort(-W,1)[:,:4]; w=np.take_along_axis(W,i,1); w/=w.sum(1,keepdims=True); wi=np.round(w*255).astype(int); wi[:,0]+=255-wi.sum(1); by=lambda v:np.round(np.clip(v,0,1)*255).astype('u1').tobytes()
+            a,b=mask(k,mir(X),X); D={} if k in('runner','hightop','boots') else moves(hang(X),slope(soft,hang(X),9e-3),share(hang(X),k),k) if k in LOOSE else moves(X,slope(soft,X,9e-3),share(X,'tee') if k in('chain','chainh') else W,'shorts' if k=='longs' else k); D={n:d*(.5 if n in('thin','sticks','chicken') else 1) for n,d in D.items()}; i=np.argsort(-W,1)[:,:4]; w=np.take_along_axis(W,i,1); w/=w.sum(1,keepdims=True); wi=np.round(w*255).astype(int); wi[:,0]+=255-wi.sum(1); by=lambda v:np.round(np.clip(v,0,1)*255).astype('u1').tobytes()
             s=b''.join([np.round(X*30000).astype('<i2').tobytes(),np.zeros((n,2),'<i2').tobytes(),T.astype('<u2').tobytes(),np.round(N*127).astype('i1').tobytes(),i.astype('u1').tobytes(),wi.astype('u1').tobytes(),by(ao),by(a),by(b)]); s+=b'\0'*(-len(s)%4); meta[k]=dict(v=n,t=len(T),at=len(raw)); raw+=s; meta[k]['m']=len(raw)
             for key in KEYS:
                 d=D.get(key); d=np.zeros((n,3)) if d is None else d; s=np.abs(d).max()+1e-9; hit=np.nonzero(np.abs(d).max(1)>(6e-5,1e-4,2e-4)[lod])[0]; z=np.array([len(hit)],'<u4').tobytes()+np.array([s],'<f4').tobytes()+hit.astype('<u2').tobytes()+np.round(d[hit]/s*127).astype('i1').tobytes(); raw+=z+b'\0'*(-len(z)%4)

@@ -56,8 +56,15 @@ export function drawOverlay3d(c: CanvasRenderingContext2D, st: Stage, w: number,
     c.fillStyle = star ? GOLD : "#ffffff";
     c.fillText(text, x, y);
   };
+  // One man played (career, Park): a teammate whose name would sit on his goes without it before the snap (the man who snaps to him).
+  const mine = o.me && !onD ? st.headOf(o.me) : null;
+  const onMine = (id: string) => {
+    const p = id !== o.me && mine?.[3] ? st.headOf(id) : null;
+    return !!p && !!mine && Math.abs(p[0] - mine[0]) < 44 && Math.abs(p[1] - mine[1]) < 40;
+  };
   if (!o.plain) for (const e of sim.ents) {
     const isT = sim.targets.includes(e);
+    if (sim.phase === "pre" && onMine(e.id)) continue;
     if (onD) {
       if (sim.phase === "pre" && e.side === "d" && (!e.role.startsWith("DL") || e.role === "DL0" || e.role === "DL3" || e.id === sim.userDef)) tag(e.id, e.id === sim.userDef ? 12 : 10, !!e.ab);
     } else if (sim.phase === "pre" && (sim.skill.includes(e) || e === sim.qb)) tag(e.id, 11, !!e.ab);
@@ -70,7 +77,8 @@ export function drawOverlay3d(c: CanvasRenderingContext2D, st: Stage, w: number,
   if (o.me && !onD && sim.phase !== "done") {
     const p = st.headOf(o.me);
     if (p?.[3]) {
-      const y = p[1] - 14 - Math.sin(o.clock * 6) * 3;
+      // (Before the snap his name is over his head: the pointer goes above it, not on it.)
+      const y = p[1] - 14 - (sim.phase === "pre" ? 15 : 0) - Math.sin(o.clock * 6) * 3;
       c.fillStyle = "#ffffff";
       c.beginPath();
       c.moveTo(p[0], y + 9);
