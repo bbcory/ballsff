@@ -242,7 +242,7 @@ export type Ev =
   /** Arcade career: his legs have gone (once each time it happens). */
   | { k: "tired"; n: number; e: number }
   /** `plays`: `e` was put down by `by` and slides the way (dx, dy) on the game's floor; he is out of it for `T` steps. */
-  | { k: "down"; n: number; e: number; by: number; how: Fell; dx: number; dy: number; T: number }
+  | { k: "down"; n: number; e: number; by: number; how: Fell; dx: number; dy: number; T: number; slide?: boolean }
   /** `stunts`: `e` leaves the floor after `on`'s shot; his hand and the ball meet in `hit` steps. */
   | { k: "up"; n: number; e: number; on: number; how: "block" | "chase"; hit: number; early: boolean }
   /** `stunts`: `e` is running down `on`, who is going up. */
@@ -519,7 +519,7 @@ export class HoopSim {
   }
   /** Out on the break. */
   breaking(): boolean {
-    return !this.park && this.n < this.breakUntil;
+    return !(this.park && !this.park.rules.full) && this.n < this.breakUntil;
   }
 
   constructor(opts: SimOptions) {
@@ -2057,6 +2057,8 @@ export class HoopSim {
             this.sideOut = false;
             this.lineUp();
             this.clock = Math.max(this.clock, this.shotClock(true));
+            // (Park: the same team's ball, and it is checked at the top like any other.)
+            if (this.park) parkIn(this);
           } else if (!this.game) this.newTrip();
           else if (this.gclock <= 0) this.endPeriod();
           else {

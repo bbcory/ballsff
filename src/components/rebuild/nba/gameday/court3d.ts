@@ -36,6 +36,8 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { hash, Rig, type Bit, type RigCtx, type TeamLook } from "./player3d";
 
 /** Career: the celebration sets a created player can pick (lib/career/nba/engine/anims.ts), as the rig's moments. */
+/** How long a friend's call for the ball is shown on the others' screens, in steps (two seconds). */
+export const CALL_SHOWN = 120;
 const CELEBRATE: Record<string, Bit> = { flex: "slam", three: "three", pump: "cheer", shrug: "shrug", quiet: "quiet", point: "point", salute: "salute", rock: "rock" };
 import { LIT_FOR, LIT_SEEN, litBy, litNow, type Lit } from "./comes-on";
 import { realReady } from "./mocap";
@@ -510,6 +512,8 @@ export class Court3D {
   private jobMat: THREE.MeshBasicMaterial;
   private wasMe = -1;
   private openRings: THREE.Mesh[] = [];
+  /** Park, several people in a squad: a friend who has called for the ball (a ring at his feet, an arrow over him). */
+  private callMarks: { ring: THREE.Mesh; arrow: THREE.Mesh }[] = [];
   private fireAt = 0;
   private hoops: THREE.Group[] = [];
   private ringInMat: THREE.MeshBasicMaterial;
@@ -637,6 +641,20 @@ export class Court3D {
       o.visible = false;
       this.openRings.push(o);
       this.scene.add(o);
+    }
+
+    const callGeo = new THREE.RingGeometry(1.7, 2.3, 40);
+    const callTip = new THREE.ConeGeometry(0.75, 1.5, 4);
+    const callMat = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide });
+    this.disposables.push(callGeo, callTip, callMat);
+    for (let i = 0; i < 2; i++) {
+      const ring = new THREE.Mesh(callGeo, callMat);
+      ring.rotation.x = -Math.PI / 2;
+      const arrow = new THREE.Mesh(callTip, callMat);
+      arrow.rotation.x = Math.PI;
+      ring.visible = arrow.visible = false;
+      this.callMarks.push({ ring, arrow });
+      this.scene.add(ring, arrow);
     }
 
     const tGeo = new THREE.SphereGeometry(1, 8, 6);
@@ -1533,6 +1551,9 @@ export class Court3D {
   }
   private landing: Landing | null = null;
   private trailAt = 0;
+  /** The park: a blocked shot on its way into the fence with fire behind it, and how fast it was going a step ago. */
+  private sent = false;
+  private flew: [number, number] = [0, 0];
   /** The park: his team is on fire. */
   private burning(sim: HoopSim, i: number) {
     const f = (sim.arc as { fire?: readonly number[] } | null | undefined)?.fire;
@@ -1658,7 +1679,7 @@ export class Court3D {
     else if (own.k === "down") {
       // (Which way he slides is on the game's floor: turned round for the away team, as a wind-up is. The falls drawn for it once they are here.)
       const [x, z] = this.flip ? [-(own.dx ?? 0), -(own.dy ?? 0)] : [own.dx ?? 0, own.dy ?? 0];
-      if (ev.k === "down" && has("bk_sit", "nba")) this.rigs[ev.e]?.fall(ev.how, x, z, ev.T, ev.n);
+      if (ev.k === "down" && has("bk_sit", "nba")) this.rigs[ev.e]?.fall(ev.how, x, z, ev.T, ev.n, ev.how === "ankles" && ev.T >= 70 && this.park(sim) && this.burning(sim, ev.by) ? "bk_slide" : "");
       else this.rigs[own.e]?.falls(own.T ?? 60, x, z);
       // (Broken: the man with the ball has a moment to look at him.)
       if (ev.k === "down" && ev.how === "ankles") this.rigs[ev.by]?.admires(this.rigs[ev.e]!.root.position, ev.n);
@@ -1716,6 +1737,10 @@ export class Court3D {
       if (home(ev.e)) a?.cheer(big ? 0.95 : 0.5);
     } else if (ev.k === "block") {
       this.punch = 0.7;
+      if (this.rigs[ev.by]?.wild && ev.how !== "pin") {
+        this.sent = true;
+        this.punch = 1.2;
+      }
       a?.shout("BLOCKED!", home(ev.by));
       if (home(ev.by)) a?.cheer(0.9);
       // (Told what it was, and to a man who was told he was going up for it: his own jump has the rest of it, and so has the man he did it to.)
@@ -1917,7 +1942,7 @@ export class Court3D {
     this.clock += dt;
     const b = sim.ball;
     // (The park has one basket: nothing turns round when the ball changes hands.)
-    const flip = sim.game && sim.offTeam === 1 && !sim.park;
+    const flip = sim.game && sim.offTeam === 1 && !(sim.park && !sim.park.rules.full);
     if (flip !== this.flip) {
       this.swing = 0;
       this.stay = this.clock - this.hitAt < 0.2 ? 0.6 : 0;
@@ -1974,6 +1999,7 @@ export class Court3D {
       cx.stop = sim.phase === "live" ? sim.n : cx.stop;
       cx.n = sim.n;
       cx.park = !!this.park(sim);
+      this.rigs[i]!.wild = cx.park && (e.pl.a.blk >= 80 || this.burning(sim, i));
       const tell = sim.arc?.tell;
       // (A person's own move is on its way already: that one is its own picture.)
       cx.tell = tell && tell.e === i && tell.beat === undefined ? { k: tell.k, move: tell.move, x: flip ? -tell.dx : tell.dx, z: flip ? -tell.dy : tell.dy, t: tell.t, T: tell.T, n: tell.n } : null;
@@ -2041,10 +2067,29 @@ export class Court3D {
     this.ball.position.set(wbx, by, wbz);
     this.ball.rotation.x = this.spin;
     this.ballBlob.position.set(wbx, 0.03, wbz);
+    // (The park: a block that goes into the fence. The fence feels it.)
+    const fence = !!(this.park(sim) as { swat?: boolean } | null)?.swat;
+    if (fence && b.state === "loose") {
+      const turned = this.flew[0] * b.vx < -4 || this.flew[1] * b.vy < -4;
+      if (turned && Math.hypot(...this.flew) > 12 && (b.x < 5 || b.x > CT.w - 5 || b.y > 41)) {
+        this.fx.spawn("star", wbx, by, wbz, this.sent ? 0xffc23a : 0xffffff, 1.6, this.sent ? 11 : 6, 0.45, 1);
+        this.fx.spawn("glow", wbx, by, wbz, this.sent ? 0xff7a1a : 0xffffff, 2, this.sent ? 13 : 7, 0.5, 0.8);
+        this.punch = Math.max(this.punch, this.sent ? 1.6 : 0.8);
+        this.sent = false;
+      }
+      this.flew = [b.vx, b.vy];
+    } else {
+      this.flew = [0, 0];
+      if (b.state === "held" || b.state === "pass") this.sent = false;
+    }
     // (The park's own dunks leave a trail: off the ball, and off his feet.)
     this.trailAt += dt;
     if (this.trailAt > 0.022) {
       this.trailAt = 0;
+      if (this.sent && b.state === "loose") {
+        this.fx.spawn("glow", wbx, by, wbz, 0xffa31a, 2.4, 0.5, 0.5, 0.8);
+        this.fx.spawn("glow", wbx, by, wbz, 0xff5a1a, 1.4, 2.2, 0.32, 0.4);
+      }
       for (const r of this.rigs) {
         if (!r.burns) continue;
         const { x, y, z } = r.root.position;
@@ -2162,6 +2207,22 @@ export class Court3D {
       }
     }
     for (let i = used; i < this.openRings.length; i++) this.openRings[i]!.visible = false;
+    // A friend has called for the ball (the park, several people in a squad): for two seconds, or until it is on its way to him.
+    let called = 0;
+    if (sim.park && me && me.side === 0 && sim.phase === "live") {
+      for (const i of sim.park.people) {
+        const m = sim.ents[i]!;
+        const at = sim.park.calls.get(i);
+        if (m === me || m.team !== me.team || at === undefined || sim.n - at > CALL_SHOWN || sim.ball.holder === i || called >= this.callMarks.length) continue;
+        const c = this.callMarks[called++]!;
+        const beat = Math.sin(this.clock * 10);
+        c.ring.visible = c.arrow.visible = true;
+        c.ring.position.set(this.wx(m.x), 0.05, this.wz(m.y));
+        c.ring.scale.setScalar(1.1 + beat * 0.12);
+        c.arrow.position.set(this.wx(m.x), 9.4 + m.z + beat * 0.35, this.wz(m.y));
+      }
+    }
+    for (let i = called; i < this.callMarks.length; i++) this.callMarks[i]!.ring.visible = this.callMarks[i]!.arrow.visible = false;
     // On fire: he smokes and glows wherever he goes.
     if (this.flames) this.flames.tick(dt, sim.ents.filter((m) => m.hot).map((m) => ({ x: this.wx(m.x) + this.stepped(m.i, "x"), z: this.wz(m.y) + this.stepped(m.i, "z") })));
     else if (this.clock - this.fireAt > 0.07) {

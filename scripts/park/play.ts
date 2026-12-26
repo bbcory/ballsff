@@ -5,7 +5,7 @@
  */
 import { makeRng } from "../../src/lib/games/rng";
 import { ParkGame } from "../../src/lib/park/game/game";
-import { parkOverall, parkSquad } from "../../src/lib/park/game/squad";
+import { gymSides, parkOverall, parkSquad } from "../../src/lib/park/game/squad";
 import { man, PARK_TEAMS, testSquad } from "../../src/lib/park/game/teams";
 import { ParkThumb, type Skill } from "../../src/lib/park/game/thumbs";
 
@@ -31,7 +31,9 @@ for (const t of PARK_TEAMS) {
   const games = Number(N);
   for (let g = 0; g < games; g++) {
     const seed = Number(FROM) + g;
-    const game = new ParkGame({ seed, squad: squad(), seats: WHO === "none" ? [] : [0], foe: t.id, ...(env["ONES"] ? { ones: true } : {}) });
+    // GYM=1: the Old Gym, five on five on the whole floor (the team named only decides who has "been beaten").
+    const sides = env["GYM"] ? gymSides(null, [t.id], seed, PARK_TEAMS) : null;
+    const game = new ParkGame({ seed, squad: sides ? sides.squad : squad(), seats: WHO === "none" ? [] : [sides ? sides.squad.findIndex((p) => p.id === "you") : 0], foe: t.id, ...(sides ? { gym: { them: sides.them } } : {}), ...(env["ONES"] ? { ones: true } : {}) });
     const thumb = WHO === "none" ? null : new ParkThumb(game, makeRng(seed * 31 + 1), WHO as Skill, !!env["STEER"]);
     const sim = game.sim;
     let seen = 0;

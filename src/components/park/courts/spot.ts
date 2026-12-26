@@ -60,6 +60,7 @@ export abstract class Spot {
   heat = 0;
   /** How brightly the three-point line is lit (the ground reads it), and the camera's turn (for what must face it). */
   readonly arcU = { value: 0 };
+  private arcK = 0;
   turn = 0;
   protected hype = 0;
   protected winning = 0;
@@ -100,7 +101,9 @@ export abstract class Spot {
     u.hush.value += ((this.mood.hush ? 1 : 0) - u.hush.value) * Math.min(1, dt * 2.2);
     // The line to clear: up fast, breathing while it is wanted, gone the moment the ball is past it.
     const lit = this.mood.clear ? 0.78 + 0.22 * Math.sin(clock * 7) : 0;
-    this.arcU.value += (lit - this.arcU.value) * Math.min(1, dt * 9);
+    this.arcK += (lit - this.arcK) * Math.min(1, dt * 9);
+    // (Only the basket being played: above zero is the near one, below zero the far one.)
+    this.arcU.value = this.arcK * (this.end ? -1 : 1);
     this.live(dt, clock);
   }
   protected abstract live(dt: number, clock: number): void;

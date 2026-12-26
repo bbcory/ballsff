@@ -105,3 +105,55 @@ export async function parkSquadFor(slot: number | null, as: ParkAs = "grown"): P
   const save = slot === null ? null : await loadCareer("nba", slot);
   return parkSquad(save ? parkYou(save.player, as) : null);
 }
+
+/** The Old Gym's other five: how far their ratings are moved (`lift`), and how much that differs from game to game (`vary` a step, five steps). */
+export const GYM = { lift: 5, vary: 1 } as const;
+
+/** The gym's own men who get put on his team, two at a time. (Names only: they play as the park's stand-in teammates do.) */
+const GYM_MEN: readonly (readonly [string, string])[] = [["Tee", "Moose"], ["Dez", "Big Lou"], ["Smitty", "Sal"], ["Kip", "Truck"]];
+
+/**
+ * Winner stays. `wins` is how many in a row his five have won (shown on the page), `side` which team he has been put on and
+ * `game` which five come up next. Kept by the page between games; a new visit starts with `gymRun(seed)`.
+ */
+export interface GymRun {
+  wins: number;
+  side: number;
+  game: number;
+}
+export const gymRun = (seed: number): GymRun => ({ wins: 0, side: seed, game: seed });
+/** After the last basket: win and his five stay on while the next five come up; lose and he sits, and is put on another team. */
+export const gymAfter = (run: GymRun, won: boolean): GymRun => (won ? { wins: run.wins + 1, side: run.side, game: run.game + 1 } : { wins: 0, side: run.side + 1, game: run.game + 1 });
+/** The two sides of the next game of a run. */
+export const gymGame = (you: PPlayer | null | undefined, beaten: readonly string[], run: GymRun, teams: readonly { id: string; players: PPlayer[] }[]) => gymSides(you, beaten, run.game, teams, run.side);
+
+/**
+ * The Old Gym: pickup, five on five. He is put on a team: himself, two men he knows (one from each of the first two park
+ * teams he has beaten; before he has beaten anybody, from the first two teams), and two of the gym's own. The other five
+ * are men from the park teams he hasn't had on his side, a different five by the seed. Everybody lines up small to big, so
+ * each guards a man his own size.
+ */
+export function gymSides(you: PPlayer | null | undefined, beaten: readonly string[], seed: number, teams: readonly { id: string; players: PPlayer[] }[], side = seed): { squad: PPlayer[]; them: PPlayer[] } {
+  const me = you ?? rated("you", "You", 1, "guard", PARK_PAR);
+  // (`side` says which team he has been put on: the same number, the same four with him. `seed` says which five come up.
+  // The more park teams he has beaten, the more men there are to be put with: two of them, a different two by `side`.)
+  const won = beaten.filter((id, k, all) => teams.some((t) => t.id === id) && all.indexOf(id) === k);
+  const turned = won.map((_, k) => won[(k + Math.abs(side)) % won.length]!);
+  const known = [...turned, ...teams.map((t) => t.id)].filter((id, k, all) => all.indexOf(id) === k).slice(0, 2);
+  const pick = (id: string, k: number) => teams.find((t) => t.id === id)!.players[k % 3]!;
+  const kinds = (["guard", "wing", "big"] as const).filter((k) => k !== kindOf(me));
+  const own = GYM_MEN[Math.abs(side) % GYM_MEN.length]!;
+  const mates = [pick(known[0]!, side), pick(known[1]!, side + 1), rated("mate1", own[0], 7, kinds[0]!, PARK_PAR), rated("mate2", own[1], 44, kinds[1]!, PARK_PAR)];
+  const rest = teams.filter((t) => !known.includes(t.id));
+  const them = Array.from({ length: 5 }, (_, k) => rest[(seed + k * 2) % rest.length]!.players[(seed + k) % 3]!).filter((p, k, all) => all.findIndex((q) => q.id === p.id) === k);
+  for (let k = 0; them.length < 5 && k < 30; k++) {
+    const p = rest[k % rest.length]!.players[Math.floor(k / rest.length) % 3]!;
+    if (!them.some((q) => q.id === p.id)) them.push(p);
+  }
+  const bySize = (a: PPlayer, b: PPlayer) => a.ht - b.ht;
+  // How good the other five are today: every rating of all five moved by the same amount, a different amount by the seed, so
+  // one day's five are a handful and the next day's are not. Fixed before the game, never changed by the score.
+  const by = GYM.lift + ((((seed % 5) + 5) % 5) - 2) * GYM.vary;
+  const lifted = (q: PPlayer): PPlayer => ({ ...q, a: Object.fromEntries(Object.entries(q.a).map(([a, v]) => [a, Math.max(30, Math.min(99, v + by))])) as NAttrs });
+  return { squad: [me, ...mates].sort(bySize), them: them.map(lifted).sort(bySize) };
+}

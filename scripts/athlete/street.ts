@@ -11,6 +11,8 @@ localStorage.setItem("bb-arcade", "1");
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => Number(q.get(k) ?? d);
 const W = num("w", 230), H = num("h", 260), N = num("n", 8), GAP = num("gap", 10), EACH = num("each", 2), PW = 844, PH = 390, BIG = num("big", 2), KIND = q.get("kind") ?? "show";
 const { loadHero } = await import("@/components/rebuild/athlete/hero");
+// (&court=cage, shore or gym: where the park is really played. Left out: the arena.)
+if (q.has("court")) { const { setParkCourt } = await import("@/lib/park/court"); setParkCourt(q.get("court") as never, false, { name: "Night Watch", ab: "NW", c: "#1d4f91", c2: "#f4f4f2" }); }
 await Promise.all([loadAthletes("nba"), arcadeReady(), loadHero(1), loadHero(2)]);
 const { want } = await import("@/components/rebuild/athlete/packs");
 await Promise.all(["lobs", "falls", "runs", "defense", "reads", "offball", "cheer", "dunks", "layups", "jumpers", "passes", "dribble", "handle", "stars", "street"].map((p) => want(`nba-${p}` as never)));
@@ -84,6 +86,10 @@ for (let f = 0; f < num("s", 600) * 60 && over < N * GAP + 2; f++) {
   if (KIND === "ck" && fresh.some((e) => e.k === "make") && s.n > num("from", 0) * 60 && rows.length < EACH && !g.over) rows.push({ i: -1, f0: f, say: `${(s.n / 60).toFixed(0)}s`, shots: [], on: [] });
   // (&kind=clip&re=d_line : from the moment anybody starts it, &w= &h= round him. With &find=12 : in how many games, and where, without drawing.)
   if (KIND === "clip") for (const e of fresh as any[]) if (e.k === "gather" && rows.length < EACH && new RegExp(q.get("re")!).test(c3.rigs[e.e].finish?.id ?? "") && s.n > num("from", 0) * 60) rows.push({ i: q.has("floor") ? -1 : e.e, f0: f, say: `${c3.rigs[e.e].finish.id} ${(s.n / 60).toFixed(0)}s from ${s.ents[e.e]!.shot!.read.dist.toFixed(0)} ft`, shots: [], on: [] });
+  // (&kind=block : every shot a man sends into the fence who has earned it.)
+  if (KIND === "block") for (const e of fresh as any[]) if (e.k === "block" && c3.rigs[e.by].wild && e.how !== "pin" && rows.length < EACH && s.n > num("from", 0) * 60) rows.push({ i: q.has("floor") ? -1 : e.by, f0: f, say: `block ${e.how} ${(s.n / 60).toFixed(0)}s blk ${s.ents[e.by]!.pl.a.blk}`, shots: [], on: [] });
+  // (&kind=down : a breaker by a man on fire. &give=1 with it, or with &kind=clip&re=d_nape: the game is asked for one, where Park does not do it yet.)
+  if (KIND === "down") for (const e of fresh as any[]) if (e.k === "down" && e.how === "ankles" && rows.length < EACH) rows.push({ i: q.has("floor") ? -1 : e.e, f0: f, say: `${e.how} ${(s.n / 60).toFixed(0)}s T ${e.T}`, shots: [], on: [] });
   const all = KIND === "off" && over > 0;
   if (all && !rows.length) rows.push({ i: -1, f0: f, say: `over ${s.score.join("-")}`, shots: [], on: [] });
   const due = rows.filter((r) => r.shots.length < N && (f - r.f0) % GAP === 0);
@@ -91,7 +97,7 @@ for (let f = 0; f < num("s", 600) * 60 && over < N * GAP + 2; f++) {
   { const b = c3.ball?.position, p = (window as any).at_; if (b && p && s.n > 60) { const d = b.distanceTo(p) * 12; if (d > ((window as any).most_?.in ?? 0) && (s as any).park.check) (window as any).most_ = { in: +d.toFixed(1), sec: +(s.n / 60).toFixed(2), given: (s as any).park.check.given, t: (s as any).park.check.t, st: s.ball.state }; } (window as any).at_ = b?.clone(); }
   for (const r of due) {
     if (r.i < 0) { r.shots.push(KIND === "ck" && q.has("close") ? await createImageBitmap(cv, PW * BIG / 2 - 320, PH * BIG - 480, 640, 480, { resizeWidth: 640, resizeHeight: 296 }) : await createImageBitmap(cv, 0, 0, PW * BIG, PH * BIG, { resizeWidth: 640, resizeHeight: 296 })); r.on.push(s.ents.map((_, i) => c3.rigs[i].ath?.playing || c3.rigs[i].walks || "-").join(" ")); continue; }
-    const v = new THREE.Vector3().copy(c3.rigs[r.i].root.position).setY(KIND === "clip" ? c3.rigs[r.i].root.position.y + 4 : 3.4).project(c3.cam);
+    const v = new THREE.Vector3().copy(c3.rigs[r.i].root.position).setY(KIND === "clip" || KIND === "block" ? c3.rigs[r.i].root.position.y + 4 : 3.4).project(c3.cam);
     r.on.push(c3.rigs[r.i].ath?.playing || c3.rigs[r.i].handle[1]);
     r.shots.push(await createImageBitmap(cv, Math.round((v.x + 1) / 2 * PW * BIG - W / 2), Math.round((1 - v.y) / 2 * PH * BIG - H / 2), W, H));
   }
@@ -100,7 +106,7 @@ for (let f = 0; f < num("s", 600) * 60 && over < N * GAP + 2; f++) {
     const k = /^er?_(yap|shoo)$/.test(p) ? p : !p && /^o_(beckon|where|yawn|ankle|sway)$/.test(h) ? h : "";
     if (k && k !== was[i] && (!q.has("re") || new RegExp(q.get("re")!).test(k))) {
       count[k] = (count[k] ?? 0) + 1;
-      if (KIND !== "off" && KIND !== "ck" && KIND !== "clip" && (KIND === "talk") === /^er?_/.test(k) && rows.filter((x) => x.say.startsWith(k)).length < EACH) rows.push({ i, f0: f, say: `${k} ${(s.n / 60).toFixed(0)}s man ${i}`, shots: [], on: [] });
+      if (KIND !== "off" && KIND !== "ck" && KIND !== "clip" && KIND !== "block" && KIND !== "down" && (KIND === "talk") === /^er?_/.test(k) && rows.filter((x) => x.say.startsWith(k)).length < EACH) rows.push({ i, f0: f, say: `${k} ${(s.n / 60).toFixed(0)}s man ${i}`, shots: [], on: [] });
     }
     was[i] = k;
   });
