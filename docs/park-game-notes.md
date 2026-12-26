@@ -108,3 +108,12 @@ Plain-words doc: docs/park-game.md (rules, teams, the measured table). This page
 | good person | 95% | 55% | 93% | 65% | 93% | 93% | 63% | 83% |
 
 Games last 7 to 10 minutes. **It is not a ladder yet.** What a team does decides more than how well it thinks: throwing short and early (Crosswalk), sending the rusher every time it is allowed (Short Fuse) and speed going deep (Last Bus) each beat an average person, at any level. Nothing was tuned toward a ladder; that is the next job, and it has to come from the thinking and the styles, never from better odds.
+
+**Second pass, 80 games a team (Dec 26).** The teams are measured in the order they really are (`LADDER` in `brain/mind.ts`; the teams file still has the first guess), and one rule of the passer changed: a team whose whole game is the quick throw doesn't wait for a better look (with the wait, Crosswalk lost 93 of 100 to an average person; without, it wins 71).
+
+| | 1 Night Class | 2 Moving Day | 3 Cold Storage | 4 Double Parked | 5 Last Bus | 6 Crosswalk | 7 Short Fuse | 8 Keyholders |
+|---|---|---|---|---|---|---|---|---|
+| average person wins | 95% | 85% | 70% | 60% | 43% | 29% | 23% | 41% |
+| good person wins | 96% | 94% | 95% | 83% | 58% | 48% | 64% | 79% |
+
+Wanted: average about 85 down to 35, good about 95 down to 60. Close for 1 to 5. Crosswalk and Short Fuse are harder than the last team because the quick throw and the blitz are the two strongest things in the format; that is for the rules (Football gameplay), not for the teams. Left there on purpose: five or seven a side and one man all game are not chosen yet, and either changes every number. One run again: `bun scripts/park/football-brain.ts all average 80`.
