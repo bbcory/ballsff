@@ -27,6 +27,8 @@ export const PARK_NET = {
   /** And in the first seconds after that first picture: the host's page can still stand still while its court and players load. */
   earlyQuiet: 8000,
   earlyFor: 8000,
+  /** No tick for this long means the page was asleep. */
+  slept: 1500,
   lineGap: 1500,
   /** A seat silent this long is played by the computer. */
   seatQuiet: 2000,
@@ -348,6 +350,9 @@ export class ParkPhone {
         this.becomeHost();
       }
     }
+    // The page stood still (a phone freezes an app that was put away, and its clock with it): what it last heard is
+    // old only because it wasn't listening. The host gets a fresh wait before this phone thinks of taking the game.
+    if (now - this.last > PARK_NET.slept) this.heardHost = now;
     const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     if (this.role === "host") {

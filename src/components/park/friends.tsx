@@ -22,7 +22,7 @@ import { myOutfit, sideOutfits } from "./clothes/mine";
 import { dressGame, outfitText, readOutfit } from "./clothes/wear";
 import { SQUAD_NOW } from "./clothes/park-outfits";
 import { RoomLook } from "./menu/room-look";
-import { useParkRoom, type ParkWire } from "./use-room";
+import { useParkRoom, type ParkRoomView, type ParkWire } from "./use-room";
 import { CALLS, IN, MOVES } from "@/lib/rebuild/nba/play/sim";
 import { isPaused } from "@/components/rebuild/gameday/sideways";
 import { sfx } from "@/components/rebuild/gameday/sound";
@@ -139,8 +139,18 @@ function FriendsGame({
   rejoin: boolean;
   /** Leave game, while it is still going. */
   onLeave: () => void;
-  onDone: () => void;
+  onDone: ParkRoomView["done"];
 }) {
+  // What the card after the game needs: who won, as this phone's team sees it, and whether the maker's phone was gone.
+  const result = () => {
+    const s = phone.state();
+    const mine = seat >= AWAY ? 1 : 0;
+    return {
+      won: s.score[mine] > s.score[1 - mine],
+      score: [s.score[mine], s.score[1 - mine]] as [number, number],
+      makerGone: seat !== 0 && s.here[0] === false,
+    };
+  };
   const foe = parkTeam(go.foe);
   // Every man carries his person's name on this phone, and this phone's own is "You". (Names are only drawn.)
   const named = (p: ReturnType<typeof testSquad>[number], k: number) =>
@@ -284,14 +294,22 @@ function FriendsGame({
       },
       // The game can't be paused for one of three: every drawn frame moves the link on.
       frame: () => phone.tick(performance.now()),
-      over: <FriendsHud phone={phone} copy={copy} seat={seat} names={names} onDone={onDone} />,
+      over: (
+        <FriendsHud
+          phone={phone}
+          copy={copy}
+          seat={seat}
+          names={names}
+          onDone={() => onDone(result())}
+        />
+      ),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phone]);
   return (
     <NbaPractice
       key={go.seed}
-      onClose={() => (phone.state().over ? onDone() : onLeave())}
+      onClose={() => (phone.state().over ? onDone(result()) : onLeave())}
       online={shown}
     />
   );
@@ -337,6 +355,13 @@ function FriendsHud({
     }, 150);
     return () => window.clearInterval(id);
   }, [phone, words]);
+  // The game is over: the last play can be seen for a moment, then everybody is back together on the card after it.
+  useEffect(() => {
+    if (!over) return;
+    const id = window.setTimeout(onDone, 2500);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [over]);
   const sim = copy.sim;
   // A teammate calling for the ball: the one who has it is told who, with a short sound the moment it starts.
   const me = copy.man();

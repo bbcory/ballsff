@@ -20,6 +20,9 @@ export const ROOM = {
   memberQuiet: 4000,
   /** The leader not heard this long: the room is gone. */
   leaderQuiet: 15000,
+  /** Back in the room after a game with no word from the leader for this long: the next on the list takes the room over (each one further down a moment later). */
+  takeAfter: 5000,
+  takeGap: 1500,
   /** A code nobody answers on for this long does not exist. */
   findFor: 4000,
   /** A new room listens this long first, in case the code is already somebody's. */
@@ -127,6 +130,10 @@ export class ParkRoom {
   private go: Go | null = null;
   private versus = false;
   private lateSaid = -1e9;
+  /** A game has been played in this room and this phone is back from it. */
+  private played = false;
+  /** The leader this phone replaced, said with every list so the others follow. */
+  private took = "";
   /** The team this phone's person would like to be on (people on both teams). */
   private wish: 0 | 1 | null = null;
   /** How many more times it is asked: a "no" (that team is full) is not kept waiting to come true much later. */
@@ -212,7 +219,8 @@ export class ParkRoom {
         this.at = "none";
       // Playing: nobody is waiting on the room, and the leader is silent on purpose.
       if (this.go && !this.back) return;
-      if (this.at === "in" && now - this.leaderAt > ROOM.leaderQuiet) this.at = "gone";
+      if (this.at === "in" && this.played && this.takeDue(now)) this.takeOver();
+      else if (this.at === "in" && now - this.leaderAt > ROOM.leaderQuiet) this.at = "gone";
       if (this.at !== "looking" && this.at !== "in") return;
     }
     if (now - this.said < ROOM.beat) return;
@@ -231,6 +239,39 @@ export class ParkRoom {
     }
   }
 
+  /** The members after the leader who are still being heard, in the list's order (this phone counts as heard). */
+  private alive(): Member[] {
+    return this.members.filter(
+      (m) =>
+        m.id !== this.leaderId &&
+        (m.id === this.me.id || this.now - (this.heard.get(m.id) ?? -1e9) < ROOM.memberQuiet),
+    );
+  }
+  /** After a game, the leader gone: is it this phone's turn to take the room over? */
+  private takeDue(now: number): boolean {
+    const k = this.alive().findIndex((m) => m.id === this.me.id);
+    return k >= 0 && now - this.leaderAt > ROOM.takeAfter + ROOM.takeGap * k;
+  }
+  /**
+   * The one who made the game left and it has been played: this phone is the maker now, with the same code and
+   * whoever is still there. (The others follow a new list only when it names the leader it replaces.)
+   */
+  private takeOver() {
+    const old = this.leaderId;
+    const rest = this.alive().filter((m) => m.id !== this.me.id);
+    const mine = this.members.find((m) => m.id === this.me.id);
+    this.leader = true;
+    this.leaderId = this.me.id;
+    this.by = this.me.name;
+    this.took = old;
+    this.members = [{ ...this.me, ...(mine?.side ? { side: mine.side } : {}) }, ...rest];
+    // (The maker is on the first team.)
+    delete this.members[0]!.side;
+    this.go = null;
+    for (const m of this.members) this.heard.set(m.id, this.now);
+    this.changed();
+  }
+
   /** The leader's list, and the start once there is one. */
   private sayList() {
     if (this.go) this.goSaid++;
@@ -242,6 +283,7 @@ export class ParkRoom {
       m: this.members,
       f: this.foe,
       ...(this.versus ? { p: 1 } : {}),
+      ...(this.took ? { t: this.took } : {}),
       ...(this.go ? { go: this.go } : {}),
     });
   }
@@ -290,13 +332,21 @@ export class ParkRoom {
     this.said = -1e9;
   }
 
-  /** The leader starts the game with whoever is in. */
-  start(seed: number): Go | null {
+  /**
+   * The leader starts the game with whoever is in the room; with `onlyReady`, with those who have said they are in
+   * (the others stay in the room and the computer plays their places).
+   */
+  start(seed: number, onlyReady = false): Go | null {
     if (!this.leader || this.at !== "in") return null;
-    const away = this.on(1).map((m) => m.id);
+    const plays = (m: Member) => !onlyReady || m.id === this.me.id || m.ready === true;
+    const away = this.on(1)
+      .filter(plays)
+      .map((m) => m.id);
     this.go = {
       seed: Math.floor(seed) >>> 0,
-      ids: this.on(0).map((m) => m.id),
+      ids: this.on(0)
+        .filter(plays)
+        .map((m) => m.id),
       foe: this.foe,
       ...(away.length ? { away } : {}),
     };
@@ -314,15 +364,27 @@ export class ParkRoom {
    * The game is over and this phone is back in the room. On the leader's phone the room is open again and he can start
    * another; on the others it shows the room and waits for him (their `go` stays the game just played until he does).
    */
-  again() {
+  again(leaderGone = false) {
     this.back = true;
     this.said = -1e9;
+    // Everybody says again whether he is in for the next one.
+    this.me.ready = false;
     if (this.leader) {
       if (!this.go) return;
       this.go = null;
-      for (const m of this.members) this.heard.set(m.id, this.now);
+      this.played = true;
+      for (const m of this.members) {
+        m.ready = false;
+        this.heard.set(m.id, this.now);
+      }
       this.changed();
-    } else this.leaderAt = this.now;
+    } else {
+      if (!this.played) for (const m of this.members) this.heard.set(m.id, this.now);
+      this.played = true;
+      // (The game itself saw the leader's phone go: no need to wait the whole time for a word from him, only long
+      // enough to hear who else is back.)
+      this.leaderAt = leaderGone ? this.now - ROOM.takeAfter + 2 * ROOM.beat : this.now;
+    }
   }
 
   /** Leave: the leader's leaving ends the room for everybody. */
@@ -344,12 +406,18 @@ export class ParkRoom {
           this.members = this.members.filter((x) => x.id !== id);
           this.changed();
         }
+      } else if (id === this.leaderId && this.at === "in" && this.played && this.back) {
+        // After a game the room outlives its maker: the next on the list takes it, without the long wait.
+        this.heard.delete(id);
+        this.leaderAt = Math.min(this.leaderAt, this.now - ROOM.takeAfter + ROOM.beat);
       } else if (id === this.leaderId && this.at === "in" && !this.go) this.at = "gone";
+      else this.heard.delete(id);
       return;
     }
     if (m["y"] === "H") {
-      if (!this.leader || this.at !== "in") return;
+      // (The others listen to each other too: after a game, one of them may have to take the room over.)
       this.heard.set(id, this.now);
+      if (!this.leader || this.at !== "in") return;
       const ready = m["r"] === 1;
       const outfit = cleanOutfit(m["o"]);
       const has = this.members.find((x) => x.id === id);
@@ -397,12 +465,21 @@ export class ParkRoom {
       return;
     }
     if (m["y"] !== "R") return;
+    let follow: "" | "new" | "down" = "";
     if (this.leader) {
       // Another phone made a room with this code first.
       if (this.at === "looking") this.at = "taken";
-      return;
+      // This phone was away too long and the room was taken over (or two took it at once: the one named first in the
+      // other's list stays): it follows the new leader as one of the others.
+      const first = Array.isArray(m["m"]) ? text((m["m"][0] as Record<string, unknown> | null)?.["id"], 40) : null;
+      const over = m["t"] === this.me.id || (this.took && m["t"] === this.took && id < this.me.id);
+      if (this.at !== "in" || this.go || !over || first !== id) return;
+      follow = "down";
+    } else if (this.leaderId && id !== this.leaderId) {
+      // A new leader is followed only when it says it replaces this phone's own, and that one has been silent.
+      if (m["t"] !== this.leaderId || !this.played || this.now - this.leaderAt < 2 * ROOM.beat) return;
+      follow = "new";
     }
-    if (this.leaderId && id !== this.leaderId) return;
     const list = Array.isArray(m["m"]) ? m["m"] : null;
     const foe = text(m["f"], 40);
     const versus = m["p"] === 1;
@@ -424,6 +501,15 @@ export class ParkRoom {
     }
     const v = m["v"];
     if (members[0]!.id !== id || typeof v !== "number" || !Number.isInteger(v)) return;
+    if (follow) {
+      // (Only now, with a list that reads right.) A new leader's lists are counted from its own start.
+      this.v = -1;
+      if (follow === "down") {
+        this.leader = false;
+        this.took = "";
+        this.played = true;
+      }
+    }
     this.leaderId = id;
     this.leaderAt = this.now;
     this.by = cleanName(m["n"]);

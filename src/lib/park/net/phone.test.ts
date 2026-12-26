@@ -605,6 +605,92 @@ describe("a host whose page stands still in a game's first seconds", () => {
   }, 60_000);
 });
 
+describe("the app put away for a minute in the middle of a game", () => {
+  const finish = (t: Table) => {
+    expect(t.run(1200)).toBe(true);
+    const r = t.results();
+    expect(r.map((x) => x.over)).toEqual([true, true, true]);
+    expect(new Set(r.map((x) => x.score.join("-"))).size).toBe(1);
+    expect(r.every((x) => !x.disputed)).toBe(true);
+    expect(t.wrong).toBe(0);
+    return r;
+  };
+
+  it("a friend's: the computer has his man at once, the game never changes hands, and he is back in it within two seconds", () => {
+    const t = squad(41, 75, 0.1);
+    t.run(30);
+    t.sleep(2);
+    t.run(1);
+    expect(t.phone(0)!.state().here[2]).toBe(false);
+    expect(t.phone(0)!.state().away[2]).toBe(true);
+    t.run(59);
+    const before = t.phone(0)!.state().score.join("-");
+    t.wake(2);
+    let claimed = 0;
+    t.run(2, (x) => {
+      if (x.phone(2)!.state().round !== 1) claimed++;
+    });
+    expect(claimed).toBe(0);
+    const s = t.phone(2)!.state();
+    expect(s.role).toBe("guest");
+    expect(s.waiting).toBe(false);
+    expect(t.phone(0)!.state().here[2]).toBe(true);
+    expect(t.results().map((x) => x.round)).toEqual([1, 1, 1]);
+    expect(before).toBeDefined();
+    finish(t);
+    expect(t.results().every((x) => x.round === 1 && x.host === 0)).toBe(true);
+    expect(t.twoHosts).toBe(0);
+  }, 120_000);
+
+  it("the one whose phone runs the game: the next takes it at once with the score kept, and he comes back as a player, not as a second host", () => {
+    const t = squad(42, 75, 0.1);
+    t.run(30);
+    const score = t.phone(0)!.state().score;
+    t.sleep(0);
+    t.run(3);
+    expect(t.phone(1)!.role).toBe("host");
+    expect(t.phone(2)!.state().host).toBe(1);
+    expect(t.phone(1)!.state().score[0]).toBeGreaterThanOrEqual(score[0]);
+    expect(t.phone(1)!.state().score[1]).toBeGreaterThanOrEqual(score[1]);
+    t.run(57);
+    t.wake(0);
+    t.run(3);
+    expect(t.phone(0)!.role).toBe("guest");
+    expect(t.phone(0)!.state().host).toBe(1);
+    expect(t.phone(0)!.state().waiting).toBe(false);
+    expect(t.phone(1)!.state().here[0]).toBe(true);
+    const r = finish(t);
+    expect(r.every((x) => x.round === 2 && x.host === 1)).toBe(true);
+    expect(t.twoHosts).toBe(0);
+  }, 120_000);
+
+  it("a phone that froze without getting to say so: a friend's doesn't take the game when it wakes; the host's finds the others have moved on and joins them", () => {
+    const t = squad(43, 75, 0.1);
+    t.run(30);
+    t.sleep(1, false);
+    t.run(60);
+    t.wake(1);
+    // Not for a moment does it think the game is its own to take (no "Taking over the game…" on waking).
+    let claimed = 0;
+    t.run(3, (x) => {
+      if (x.phone(1)!.state().round !== 1) claimed++;
+    });
+    expect(claimed).toBe(0);
+    expect(t.results().map((x) => x.round)).toEqual([1, 1, 1]);
+    expect(t.phone(1)!.role).toBe("guest");
+    t.run(10);
+    t.sleep(0, false);
+    t.run(60);
+    expect(t.phone(1)!.role).toBe("host");
+    t.wake(0);
+    t.run(4);
+    expect(t.phone(0)!.role).toBe("guest");
+    expect(t.hosts().length).toBe(1);
+    const r = finish(t);
+    expect(r.every((x) => x.round === 2 && x.host === 1)).toBe(true);
+  }, 120_000);
+});
+
 // ── people on both teams: one person a side, each on his own phone (a first, rough version) ──
 
 describe("people on both teams through the link", () => {

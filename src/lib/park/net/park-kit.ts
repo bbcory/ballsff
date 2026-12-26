@@ -24,6 +24,12 @@ export interface SquadPicture {
   k?: 1;
   /** Who is calling for the ball, one bit a seat. Left out when nobody is. */
   a?: number;
+  /**
+   * Only once the game is over: each seat's numbers for the card after it (points, rebounds, assists, steals, blocks,
+   * threes), null where nobody sat. They count from when this phone began running the game: the small save a new
+   * host starts from carries the score, not who scored it.
+   */
+  x?: (number[] | null)[];
 }
 interface SquadSave {
   p: ParkSave;
@@ -119,6 +125,13 @@ export class SquadGame implements LinkGame {
   calm() {
     return this.g.sim.phase !== "live";
   }
+  /** Each seat's numbers, as the card after the game shows them. */
+  stats(): (number[] | null)[] {
+    return Array.from({ length: this.seats }, (_, k) => {
+      const m = this.g.manOf(k);
+      return m ? [m.st.pts, m.st.orb + m.st.drb, m.st.ast, m.st.stl, m.st.blk, m.st.tpm] : null;
+    });
+  }
   private asks(): number {
     return this.g.calling().reduce((b, k) => b | (1 << k), 0);
   }
@@ -129,6 +142,7 @@ export class SquadGame implements LinkGame {
       w: this.done ? this.done.w : this.g.winner,
       ...(this.g.checking ? { k: 1 as const } : {}),
       ...(this.asks() ? { a: this.asks() } : {}),
+      ...(this.over() ? { x: this.stats() } : {}),
     };
   }
   picture(): SquadPicture {
@@ -157,6 +171,8 @@ export class SquadCopy implements LinkCopy {
   /** The ball is being checked at the top. */
   checking = false;
   private asking = 0;
+  /** Each seat's numbers once the game is over (from the phone that ran it); empty before. */
+  stats: (number[] | null)[] = [];
   /**
    * This phone's own man is drawn ahead of the host's picture by where its own stick is taking him, so he answers
    * the thumb at once. `lead` 0 turns it off (he then waits for the picture like everybody else).
@@ -194,6 +210,7 @@ export class SquadCopy implements LinkCopy {
     this.winner = p.w;
     this.checking = p.k === 1;
     this.asking = typeof p.a === "number" ? p.a : 0;
+    if (Array.isArray(p.x)) this.stats = p.x;
     // The game's own note of who called (rules.ts `calls`), kept the same here: what the game screen lights a caller from.
     const calls = this.sim.park?.calls;
     // (The step is the one this phone first saw him calling at, so the screen's short sound comes once a call, not
