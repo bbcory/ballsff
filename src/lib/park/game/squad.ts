@@ -7,7 +7,7 @@
  *
  * READING ONLY. Nothing here writes to a career save, and nothing that happens in the park goes back into one.
  */
-import type { CareerPlayer } from "@/lib/career/contract";
+import type { CareerPlayer, CareerSport } from "@/lib/career/contract";
 import { toGame } from "@/lib/career/nba/engine/player";
 import { listCareers, loadCareer } from "@/lib/career/store";
 import { overallOf } from "@/lib/rebuild/nba/ratings";
@@ -94,9 +94,9 @@ export function parkSquad(you?: PPlayer | null): PPlayer[] {
   return [me, ...others.map((k, i) => rated(`mate${i + 1}`, NAMES[k][0], NAMES[k][1], k, want))];
 }
 
-/** The basketball career players on this phone, for the page's pick. (Reads the cards only.) */
-export async function parkPicks(): Promise<ParkPick[]> {
-  const cards = await listCareers("nba");
+/** The career players on this phone (basketball's, or football's for the Lot), for the page's pick. (Reads the cards only.) */
+export async function parkPicks(sport: CareerSport = "nba"): Promise<ParkPick[]> {
+  const cards = await listCareers(sport);
   return cards.flatMap((c) => (c ? [{ slot: c.slot, name: c.name, num: c.num, pos: c.pos, ovr: c.ovr, team: c.team }] : []));
 }
 
