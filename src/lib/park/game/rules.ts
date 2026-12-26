@@ -40,6 +40,10 @@ export interface ParkRules {
   run?: "loser" | "winner";
   /** One on one: the one thing the away man always does (stand.ts). */
   habit?: Habit;
+  /** After this many steps of play the next basket wins, whoever makes it. */
+  last?: number;
+  /** A game carried on: how many steps had been played before (the game underneath counts from 0 again). */
+  ago?: number;
   /** Who has it first: 0 home, 1 away. */
   first?: 0 | 1;
   /** How each team's computer players think: home, away. */
@@ -145,6 +149,8 @@ export class Park {
   sagged = 0;
   /** How often he has been stopped this time (or the man who shades wrong-footed), and whether the man who waits has just been waiting. */
   stops = 0;
+  /** The next basket wins (`ParkRules.last`): from the step it began. The event `sudden` says so once. */
+  sudden = false;
   waited = false;
   /** Who won (−1 while it is being played). */
   winner: -1 | 0 | 1 = -1;
@@ -197,7 +203,13 @@ export function parkAfter(sim: HoopSim, r: TripResult): boolean {
   const p = sim.park!;
   p.mem[sim.offTeam === 0 ? 1 : 0].saw(sim, r);
   if (r.k !== "make" && r.k !== "ft") return false;
-  const w = parkWinner(sim.score, p.rules);
+  let w = parkWinner(sim.score, p.rules);
+  // (Long enough: this basket wins it, however the score stood. It takes him to what the game is played to, so whoever has won is always the one
+  // with more, on the board, in the row and in what is kept.)
+  if (w < 0 && p.sudden && r.k === "make") {
+    w = sim.ents[r.e]!.team;
+    sim.score[w] = p.rules.to ?? PARK.to;
+  }
   if (w >= 0) {
     p.winner = w;
     sim.phase = "final";
@@ -545,6 +557,10 @@ export function parkSteer(sim: HoopSim) {
   style(sim);
   if (sim.phase !== "live" || p.rules.full) return;
   p.was = sim.ents.map((e) => [e.x, e.y]);
+  if (p.rules.last && !p.sudden && sim.n + (p.rules.ago ?? 0) >= p.rules.last && sim.ball.state !== "shot" && !p.run) {
+    p.sudden = true;
+    sim.events.push({ k: "sudden", n: sim.n });
+  }
   if (p.check) {
     // Everybody is walked to his spot, whoever plays him (after this step his buttons are his again).
     sim.ctrl[0] = sim.ctrl[1] = -1;
