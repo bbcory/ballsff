@@ -27,6 +27,7 @@ import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM
 import { FLIP, parkAfter, parkCatch, parkFence, parkPass } from "./park-moves";
 import { fenceHold, fenceShot, fenceSwing, swingPan } from "./fence-cam";
 import { bumpOf, landOf, type Side } from "./bumps";
+import { bringDown, DANCE, danceOf } from "./run-after";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
 import { CLOSE, duelMoves, loads, missOf, OPENED, stanceOf, STILL } from "./duel-moves";
 import { AirBall, AirMan } from "./air-men";
@@ -2245,6 +2246,8 @@ class Sparks {
 
 /** What free football is played with. */
 const AIR_PACKS = ["nfl-air", "nfl-catches", "nfl-dive", "nfl-land", "nfl-two", "nfl-defend", "nfl-coverage", "nfl-cut", "nfl-high"] as const;
+/** Those of ONE ON ONE (feels B and C): mossed, brought down, over the line. In A nobody asks for them. */
+const ONE_PACKS = ["nfl-moss", "nfl-tackles"] as const;
 export class Stage {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -2895,10 +2898,27 @@ export class Stage {
     return Math.round(sim.o.los * 7) + this.toGo * 131 + r.nth * 977;
   }
   /** A man goes for the ball: picks how, once (again only if it turns into another kind of catch in time). */
+  /** Free football, after the catch (run-after.ts): one corner has him, `air:tackle:<runner>:<tackler>`. Both on one spot of the grass from here on, as in every tackle. */
+  private broughtDown(runner: string, tackler: string): boolean {
+    const [him, foe] = [this.rigs.get(runner), this.rigs.get(tackler)];
+    if (!him || !foe) return false;
+    const [x, y] = him.spot, from = turn(him.heading, Math.atan2(foe.spot[0] - x, foe.spot[1] - y)), t = bringDown(from, him.last["down"]);
+    him.last["down"] = foe.last["tackle"] = t.id;
+    const o = { flip: t.flip, hold: true, speed: t.speed, ground: { x, y, face: him.heading } };
+    him.show(t.id, { ...o, in: 0.08 });
+    // (The further off he is, the longer he takes into it: nobody is snapped there.)
+    return foe.show(`${t.id}b`, { ...o, in: clamp(0.08 + 0.1 * Math.abs(Math.hypot(foe.spot[0] - x, foe.spot[1] - y) - 1.3), 0.08, 0.24), far: him.tall / foe.tall });
+  }
   /** Free football: two men up for one ball touch, and what it does to each (bumps.ts). Also how he comes down after it. */
   private jostled(sim: PlaySim, ev: string): boolean {
     const men = sim.free?.men;
     if (!men) return false;
+    if (ev.startsWith("air:tackle:")) return this.broughtDown(ev.split(":")[2] ?? "", ev.split(":")[3] ?? "");
+    if (ev.startsWith("air:td:")) {
+      const id = ev.split(":")[2] ?? "", r = this.rigs.get(id), e = sim.byId.get(id);
+      // (Everybody has his own; short, he plays again at once.)
+      return !!r && !!e && r.show(danceOf(r.about(e).seed), { in: 0.12, out: 0.25, secs: DANCE });
+    }
     if (ev.startsWith("air:up:")) {
       const r = this.rigs.get(ev.split(":")[2] ?? "");
       if (r) r.touchedOn = null;
@@ -2947,9 +2967,12 @@ export class Stage {
   private airborne(sim: PlaySim, e: Ent, r: Rig, dt: number) {
     const w = sim.free!, m = w.men.find((x) => x.id === e.id);
     // (Down after a bump: up again so that he is on his feet when the game lets him run.)
-    if (m && /^ad(Side|Back)$/.test(r.doing) && m.down < 0.45 && r.through > 0.4) r.rise(true, e, 1.6);
+    if (m && /^(ad(Side|Back)|moss)/.test(r.doing) && !m.leap && m.down < 0.45 && r.through > 0.4) r.rise(true, e, 1.6);
+    // (Mossed, and the next ball is another corner's: he gets up in his own time.)
+    else if (!m && r.doing.startsWith("moss") && r.through > 0.9) r.rise(false, e, 1.3);
     // (These first, before all the other packs: his very first ball is caught with them. Asked again only if it could not be had.)
     for (const p of AIR_PACKS) void want(p);
+    if ((w.feel ?? "A") !== "A") for (const p of ONE_PACKS) void want(p);
     if (!m) return void this.airMen.get(e.id)?.away(r, w.t);
     if (!has("auUp", "nfl")) return;
     let man = this.airMen.get(e.id);

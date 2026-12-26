@@ -256,7 +256,7 @@ export class AirMan {
     // (Clean: the jump he is in comes down by itself.)
     this.jump = null;
     // (Those drawings have a landing of their own, a stumble too; only a fall is not in them.)
-    if (/^ad/.test(r.doing) || this.dive || (this.pair.on && m.down <= 0)) return;
+    if (/^ad/.test(r.doing) || this.dive || (this.pair.on && (m.down <= 0 || this.pair.lies))) return;
     if (m.down > 0) r.show("ldBack", { in: 0.1, out: m.side === "d" ? 0.4 : 0.3, speed: 1.52, ground: { x: m.x, y: m.y, face: r.heading } });
     else if (m.slow > 0.3) r.show("ldTrip", { flip: this.nth % 2 === 1, in: 0.08, out: 0.25 });
   }
