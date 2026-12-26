@@ -2,6 +2,7 @@
  * Park in the app, its first door: three on three against the computer's teams. Only where the arcade look is on (the site admin), from
  * Gameday's basketball page. The menu, the courts and playing with friends come in its place later (BB Players/PARK.md).
  */
+import { invited } from "@/lib/park/net/invite";
 import {
   lazy,
   Suspense,
@@ -141,6 +142,10 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
     }
   };
   const [friends, setFriends] = useState(false);
+  // (Park online's: opened from a friend's invitation, straight to that room.)
+  useEffect(() => {
+    if (invited()?.game === "hoops") setFriends(true);
+  }, []);
   /** The man in the closet, while it is open. */
   const [closet, setCloset] = useState<Me | null>(null);
   // Who he is: one of his own career players on this phone, or the stand-in.
