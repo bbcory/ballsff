@@ -56,6 +56,15 @@ const HOW_ARCADE: Record<"ball" | "buttons" | "def", string> = {
   def: "A runner shows what he'll do next. CUT: WRAP him. POWER: HIT him.",
 };
 
+/** Arcade, a receiver or tight end: he against the man on him (rebuild/play/duel.ts), instead of the route by hand. */
+const HOW_DUEL: string[] = [
+  "At the line: look which side he's on. Flick the other way with your right thumb.",
+  "On your route: watch his hips. Fake him one way, then flick the other. The ring turns green when you're open.",
+  "Ball coming: tap for a safe catch, flick up to go over him, down to catch it on the run, sideways for your toes at the line.",
+  "Runs: get to the ringed man and tap BLOCK as he reaches you.",
+];
+const duels = (pos: FootballPos) => pos === "WR" || pos === "TE";
+
 /** The stat line a person reads after a game, from the contract's stat keys. */
 export function lineText(pos: FootballPos, s: Record<string, number>): string {
   const g = (k: string) => s[k] ?? 0;
@@ -204,7 +213,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
             {/* (Asked this once, so above the reading: under it nobody would see it before Kick off.) */}
             {askThumb && <MovesPicker value={prefs.moves ?? "swipe"} onChange={(moves) => setPrefs({ moves })} />}
             <ul className="mt-2 space-y-1.5 text-[13px] leading-snug">
-              {[...HOW[pos].filter((x) => !sess.arcade || !x.startsWith("With the ball")), ...(sess.arcade ? [onD ? HOW_ARCADE.def : prefs.moves === "buttons" ? HOW_ARCADE.buttons : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : [])] : [])].map((x) => (
+              {[...(sess.arcade && duels(pos) ? HOW_DUEL : HOW[pos]).filter((x) => !sess.arcade || !x.startsWith("With the ball")), ...(sess.arcade ? [onD ? HOW_ARCADE.def : prefs.moves === "buttons" ? HOW_ARCADE.buttons : HOW_ARCADE.ball, ...(pos === "QB" ? ["A free rusher about to hit you: DODGE as he arrives."] : [])] : [])].map((x) => (
                 <li key={x}>{x}</li>
               ))}
             </ul>
@@ -350,7 +359,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
             </div>
           ) : stage === "huddle" ? (
             <div className="mt-2 flex flex-col items-center gap-1">
-              {own && !beat.ready && (beat.lit && starred.current !== sess.reports.length ? <TakeoverCall {...own} /> : <TakeoverMeter {...own} fill={beat.hot ? beat.hotLeft / sess.sig!.downs : beat.heat} on={beat.hot} left={`${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} />)}
+              {own && !beat.ready && (beat.lit && starred.current !== sess.reports.length ? <TakeoverCall {...own} /> : <TakeoverMeter {...own} fill={beat.hot ? beat.hotLeft / sess.lasts : beat.heat} on={beat.hot} left={`${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} />)}
               {own?.note && starred.current === sess.reports.length && <span className="jp-chip">{own.note}</span>}
               {beat.why && <span className="jp-first-down">{beat.why}</span>}
               {beat.since.length > 0 && !beat.sat && (
@@ -361,13 +370,13 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
                 </div>
               )}
             </div>
-          ) : (
+          ) : sim?.oo && stage === "play" && phase !== "pre" ? null : (
             <div className="mt-2 flex flex-col items-center gap-1">
               {atLine && <MotionTell sim={sim} />}
               {!tray && <span className="jp-chip">{down.task}</span>}
               {atLine && tools.length === 0 && <span className="jp-chip">Tap the field to snap</span>}
               {atLine && !tray && tools.length > 0 && <span className="jp-chip">They&apos;re showing {LOOK_NAME[sim.o.look].toLowerCase()}</span>}
-              {own ? beat.hot && phase === "pre" && <TakeoverMeter {...own} fill={beat.hotLeft / sess.sig!.downs} on left={`${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} /> : beat.hot && sess.sig && <span className="jp-first-down">{sess.sig.name} is on</span>}
+              {own ? beat.hot && phase === "pre" && <TakeoverMeter {...own} fill={beat.hotLeft / sess.lasts} on left={`${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} /> : beat.hot && sess.sig && <span className="jp-first-down">{sess.sig.name} is on</span>}
             </div>
           )
         }

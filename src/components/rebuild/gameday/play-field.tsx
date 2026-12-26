@@ -19,9 +19,11 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Slot } from "@/lib/rebuild/play/design";
 import { haptic } from "@/lib/haptics";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { FootHearing } from "./audio/play";
 import { crowdBed, setGameSound, sfx, unlockGameSound } from "./sound";
 import { botStep, cpuCarry, DT, isRunDrag, slingshot, type PlayResult, type PlaySim } from "@/lib/rebuild/play/sim";
 import { FIELD_W } from "@/lib/rebuild/play/design";
+import { drawDuel, duelShot, inDuel } from "./duel-hud";
 import { drawFrame, fitView, Fx, toWorld, type Kit, type View } from "./draw";
 import { arcadeNow, arcadeWord, drawArcade, koSays, NOTHING, nowKey, stageWord, type ArcadeNow } from "./arcade-hud";
 import { ArcadeMeter, ArcadePad, DodgeButton } from "./arcade-pad";
@@ -51,8 +53,11 @@ const FULL_PULL = 150;
 /** One line under your thumb saying what the big button is for right now. */
 const D_HINT = { shed: "Blocked: tap the right side to get free", swat: "Right side: tap = SWAT, swipe up = PICK", hit: "HIT = sure tackle. STRIP = go for the ball", cover: "Your job: the blue line or ring", ret: "You picked it! Run it back" } as const;
 
+/** Today's sounds; and none, for the arcade look, which has its own ears (audio/). */
+const plain = sfx;
+const none = Object.fromEntries(Object.keys(sfx).map((k) => [k, () => undefined])) as unknown as typeof sfx;
 /** Sound and vibration for one moment of a down. Good and bad depend on which side you're on. */
-function react(e: string, s: PlaySim, onD: boolean, buzz: boolean) {
+function react(e: string, s: PlaySim, onD: boolean, buzz: boolean, sfx: typeof plain, crowdBed: (on: boolean) => void) {
   const b = (k: Parameters<typeof haptic>[0]) => buzz && haptic(k);
   const r = s.result;
   const offGood = e === "td" || ((e === "pass" || e === "run") && (r?.yards ?? 0) >= 15);
@@ -210,6 +215,19 @@ function camFor(s: PlaySim, onD: boolean, cover: number, h: number, wide: boolea
   return w;
 }
 
+/** What the right thumb does, for the first few downs. */
+function DuelHint({ n, air, how }: { n: number; air: boolean; how: "off" | "side" | "square" }) {
+  if (n > 5) return null;
+  const rows = air ? ["Tap: safe hands", "\u2191 Up over him", "\u2193 On the run", "\u2190 \u2192 Toes at the line"] : how !== "off" ? [how === "side" ? "At the line: flick away from him" : "He's square: flick as his hands come", "Then: flick away from his hips"] : ["He turns his hips: flick the other way"];
+  return (
+    <div className="pointer-events-none jp-glass rounded-2xl px-3 py-2 font-display text-[13px] uppercase leading-[1.35] text-foreground">
+      {rows.map((r) => (
+        <div key={r}>{r}</div>
+      ))}
+    </div>
+  );
+}
+
 export function PlayField({
   sim,
   kit,
@@ -247,7 +265,7 @@ export function PlayField({
    * his own feet and a CUT button, the ball is snapped for him once `ready` is true, and the run controls only
    * appear when the ball is his. Left out, nothing on this screen changes.
    */
-  career?: { me: string; /** Painted on the ground under him while his takeover is on (career/takeover.tsx). */ under?: { key: string; canvas: HTMLCanvasElement; color: string } | undefined; /** The move he makes of it, on the snap it comes on for (comes-on.ts). */ comes?: string | undefined; /** That move on its own, the camera on him, before the play card comes up. */ star?: boolean | undefined; job: "qb" | "skill" | "def"; step: () => void; /** Arcade: nothing the person does matters any more this down, so it is hurried along. */ idle?: (() => boolean) | undefined; /** Which version of each move a player uses (stage3d.ts `anims`). */ anims?: Record<string, Partial<Record<string, string>>> | undefined; /** What players wear beyond the kit, by player id (gear3d.ts). */ gear?: Record<string, Record<string, string>> | undefined; /** Created players' own skin and hair, by player id. */ looks?: Record<string, HeadLook> | undefined } | undefined;
+  career?: { me: string; /** Painted on the ground under him while his takeover is on (career/takeover.tsx). */ under?: { key: string; canvas: HTMLCanvasElement; color: string } | undefined; /** The move he makes of it, on the snap it comes on for (comes-on.ts). */ comes?: string | undefined; /** That move on its own, the camera on him, before the play card comes up. */ star?: boolean | undefined; job: "qb" | "skill" | "def"; step: () => void; /** Arcade: nothing the person does matters any more this down, so it is hurried along. */ idle?: (() => boolean) | undefined; /** Which version of each move a player uses (stage3d.ts `anims`). */ anims?: Record<string, Partial<Record<string, string>>> | undefined; /** What players wear beyond the kit, by player id (gear3d.ts). */ gear?: Record<string, Record<string, string>> | undefined; /** Created players' own skin and hair, by player id. */ looks?: Record<string, HeadLook> | undefined; /** His own camera, laid over the field's (Park: close behind him, the man he is against in front). */ cam?: ((sim: PlaySim, want: CamWant) => Partial<CamWant> | undefined) | undefined } | undefined;
   /** The down being played. A new object = a new down. */
   sim: PlaySim | null;
   kit: Kit;
@@ -388,6 +406,10 @@ export function PlayField({
   /** Career: which buttons he has right now (career-pad.tsx), and how the man blocking him is set. */
   const [padMode, setPadMode] = useState<PadMode | null>(null);
   const padRef = useRef<PadMode | null>(null);
+  /** Downs of receiver against corner he has played here: the words about the flicks go away after a few. */
+  const duels = useRef(0);
+  const dueled = useRef<PlaySim | null>(null);
+  if (sim?.oo && dueled.current !== sim) (dueled.current = sim), duels.current++;
   /** Arcade: which buttons are up and how full the meter is (arcade-hud.ts). */
   const [arcNow, setArcNow] = useState<ArcadeNow>(NOTHING);
   const arcKey = useRef("");
@@ -395,6 +417,9 @@ export function PlayField({
   const [tell, setTell] = useState<0 | 1 | 2>(0);
   const tellRef = useRef<0 | 1 | 2>(0);
   useEffect(() => setGameSound(sound), [sound]);
+  // The arcade look's own ears (audio/): what is heard, from where and how loud. His man: the one he plays, or whoever has the ball.
+  const [ears] = useState(() => (arcadeOn() ? new FootHearing() : null));
+  const myMan = (s: PlaySim, onD: boolean) => cb.current.career?.me ?? (onD ? (s.phase === "ret" ? s.ball.held : s.userDef) : s.ball.held) ?? null;
   // Leaving the field stops the crowd.
   useEffect(() => () => crowdBed(false), []);
   const readyFor = useRef(0);
@@ -454,6 +479,17 @@ export function PlayField({
   const doSwipe = (w: Swipe | null) => {
     const s = simRef.current;
     if (!w || !s || s.result) return;
+    if (inDuel(s)) {
+      if (s.phase === "live") {
+        const was = s.oo?.line, had = s.oo?.last;
+        s.flick(w === "spin" ? "tap" : w);
+        const now = s.oo;
+        if (cb.current.buzz && (now?.line !== was || now?.last !== had)) haptic((now?.last !== had ? now?.last?.says === "open" : now?.line?.says === "by") ? "medium" : "light");
+      }
+      // The ball is coming: the press was when the thumb landed, the way it goes says how he catches it.
+      else if (s.phase === "air") s.grabAs(w === "up" ? 1 : w === "down" ? 2 : w === "left" || w === "right" ? 3 : 0);
+      return;
+    }
     if (cb.current.side === "d") {
       const k = s.lockedBy ? rushFor(w, inward(s)) : null;
       if (k !== null) s.rushMove(k);
@@ -625,6 +661,8 @@ export function PlayField({
         }
       }
       const frameEvents = s.events.splice(0);
+      const o0 = stage.current;
+      ears?.frame(s, myMan(s, onD), dt, { seen: o0 ? (x, y, z) => { const p = o0.project(x, y, z); return p[3] ? [p[0], p[1]] : null; } : undefined, w: view.current.w, feet: o0?.feetOf(myMan(s, onD)) ?? -1, paused: held || replayAt.current !== null });
       if (frameEvents.some((e) => e === "motion" || e === "set" || e === "audible" || e === "shift")) cb.current.onLine?.();
       for (const e of frameEvents) {
         // On defense the screen moves you to the play: the ball's in the air, or somebody just got it.
@@ -698,7 +736,8 @@ export function PlayField({
           }
         }
         bits.current.on(e, s, kit);
-        react(e, s, onD, cb.current.buzz);
+        if (ears) ears.event(e, s, onD, myMan(s, onD));
+        react(e, s, onD, cb.current.buzz, ears ? none : plain, ears ? () => undefined : crowdBed);
       }
       stage.current?.events(s, s.arc ? frameEvents.map(stageWord) : frameEvents);
       // The ball is up: show CATCH, with a ring that closes as it comes down (press as the ring meets the button).
@@ -837,6 +876,9 @@ export function PlayField({
         else if (cm && s.phase === "live") Object.assign(want, { fx: cm.x, fy: Math.max(s.qb.y + 3, cm.y - 2), pan: 0.8 });
         // Somebody else has it: he has a block to throw, so keep him and the man he's after in the picture.
         else if (cm && s.phase === "run" && !ballMine(s)) Object.assign(want, { fx: cm.x * 0.6 + s.ball.x * 0.4, fy: Math.min(cm.y - 1, s.ball.y + 6), back: want.back + 3, height: want.height + 5, pan: 0.8 });
+        // Receiver against corner: close behind him, from the line-up until the ball is somebody's.
+        if (cm && inDuel(s)) Object.assign(want, duelShot(s, v.w > v.h));
+        Object.assign(want, cb.current.career?.cam?.(s, want));
         // A new down opens on a high, wide shot off to one side and settles in behind your team.
         // (Not when the play on the same down changed: that flew the camera in from the stands on every tap of the sheet.)
         const was = camSim.current;
@@ -857,7 +899,8 @@ export function PlayField({
         // (Bodies move at the speed the down does: slow motion used to slow the play and not the players' own moves.)
         o3.frame(s, kit, overlay, fx.current.freeze > 0 ? dt * 0.1 : fx.current.slow > 0 ? dt * 0.35 : dt);
         over.current(c, o3, v.w, v.h, s, kit, overlay);
-        if (s.arc && !cb.current.calling) drawArcade(c, o3, s, { swipe: swipesRef.current, side: cb.current.side ?? "o", mine, w: v.w, h: v.h, clock: fx.current.clock });
+        if (s.oo && !cb.current.calling) drawDuel(c, o3, s, v.w, v.h);
+        if (s.arc && !cb.current.calling && !inDuel(s)) drawArcade(c, o3, s, { swipe: swipesRef.current, side: cb.current.side ?? "o", mine, w: v.w, h: v.h, clock: fx.current.clock });
       } else if (coming.current) {
         // (Arcade look: evening dark for the moment before the field is there, never a flash of the plain flat one.)
         c.fillStyle = "#0a0f2c";
@@ -924,6 +967,15 @@ export function PlayField({
       // Before the snap: a tap on a defender takes him, a drag walks your man to where you want him.
       if (!s.result) touch.current = { kind: "steer", id: e.pointerId, at: performance.now(), x: px, y: py };
       return;
+    }
+    // Receiver against corner: the right half is the flicks (at the line, the breaks, the catch), the left half his feet.
+    if (inDuel(s) && s.phase !== "pre" && !flick.current) {
+      const [lx, ly, lw] = localXY(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
+      if (lx > lw * 0.42) {
+        if (s.phase === "air") s.grab(0);
+        flick.current = { id: e.pointerId, read: new SwipeReader(performance.now(), lx, ly) };
+        return;
+      }
     }
     if (s.arc && swipesRef.current && s.phase === "run" && ballMine(s) && !flick.current) {
       // The ball is his: anywhere on the right half is the moves, anywhere on the left half steers.
@@ -1253,6 +1305,11 @@ export function PlayField({
           <div className="flex items-end justify-between">
             {pad}
             <ArcadePad inward={sim ? inward(sim) : 1} swipes={swipes} hint={hint} air={airOpen} one={!!career} now={arcNow} tell={tell} sim={() => simRef.current} ring={catchRing} />
+          </div>
+        ) : inDuel(sim) && (phase === "live" || airNow) ? (
+          <div className="flex items-end justify-between">
+            {pad}
+            <DuelHint n={duels.current} air={airNow} how={!sim?.oo?.stance.up ? "off" : sim.oo.stance.side ? "side" : "square"} />
           </div>
         ) : career && padMode && (phase === "live" || phase === "run") ? (
           <div className="flex items-end justify-between">
