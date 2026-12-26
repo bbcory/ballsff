@@ -34,6 +34,10 @@ export const ROOM = {
   letters: "ABCDEFGHJKLMNPQRSTUVWXYZ",
   name: 16,
   outfit: 600,
+  /** A person's own player, as text, at most (net/man.ts). */
+  card: 3200,
+  /** Cards kept, at most (a room is six people). */
+  cards: 12,
 };
 
 export interface Member {
@@ -45,6 +49,11 @@ export interface Member {
   outfit?: string;
   /** People on both teams: the team he is on (left out: the maker's team, 0). */
   side?: 0 | 1;
+  /**
+   * His own player, as his phone told it (net/man.ts `manOut`). Carried as it is and never read here: whoever uses it
+   * checks it first (`manIn`). Said once, phone to phone, not in the leader's list. Left out: none known (yet).
+   */
+  card?: unknown;
 }
 /** What everybody plays, as the leader said it. The same on every phone, so every phone builds the same game. */
 /** A run as the room carries it: one to six whole numbers from 0 up, or nothing. */
@@ -107,6 +116,20 @@ const text = (v: unknown, most: number): string | null =>
   typeof v === "string" && v.length > 0 && v.length <= most ? v : null;
 const cleanOutfit = (v: unknown): string | undefined =>
   typeof v === "string" && v.length > 0 && v.length <= ROOM.outfit ? v : undefined;
+/** A card as the room carries it: a plain thing that fits in its text limit, with a short mark that names it. */
+function cleanCard(v: unknown): { tag: string; card: unknown } | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  let t: string;
+  try {
+    t = JSON.stringify(v);
+  } catch {
+    return null;
+  }
+  if (!t || t.length > ROOM.card) return null;
+  let h = 2166136261;
+  for (let k = 0; k < t.length; k++) h = Math.imul(h ^ t.charCodeAt(k), 16777619);
+  return { tag: (h >>> 0).toString(36), card: JSON.parse(t) as unknown };
+}
 const cleanName = (v: unknown): string =>
   (typeof v === "string"
     ? [...v]
@@ -134,6 +157,14 @@ export class ParkRoom {
   private readonly channel: string;
   private now = 0;
   private born = -1;
+  /** This phone's own player and everybody else's, as far as heard. */
+  private readonly mine: { tag: string; card: unknown } | null;
+  private readonly cards = new Map<string, { tag: string; card: unknown }>();
+  /** Whose card this phone still lacks, and when it last asked and last told. */
+  private readonly want = new Set<string>();
+  private asked = -1e9;
+  private told = -1e9;
+  private tell = true;
   private said = -1e9;
   private at: RoomState["at"] = "looking";
   private members: Member[] = [];
@@ -170,6 +201,7 @@ export class ParkRoom {
       ready: false,
       ...(outfit ? { outfit } : {}),
     };
+    this.mine = cleanCard(o.me.card);
     this.leader = o.make;
     this.wire = o.wire;
     this.foe = o.foe;
@@ -187,7 +219,10 @@ export class ParkRoom {
       code: this.code,
       at: this.at,
       leader: this.leader,
-      members: this.members.map((m) => ({ ...m })),
+      members: this.members.map((m) => {
+        const c = m.id === this.me.id ? this.mine : this.cards.get(m.id);
+        return { ...m, ...(c ? { card: c.card } : {}) };
+      }),
       by: this.by,
       foe: this.foe,
       versus: this.versus,
@@ -207,6 +242,7 @@ export class ParkRoom {
     if (this.closed) return;
     this.now = now;
     if (this.born < 0) this.born = now;
+    this.cardTick();
     if (
       this.at === "none" ||
       this.at === "full" ||
@@ -250,10 +286,53 @@ export class ParkRoom {
         id: this.me.id,
         n: this.me.name,
         r: this.me.ready ? 1 : 0,
+        ...(this.mine ? { c: this.mine.tag } : {}),
         ...(this.me.outfit ? { o: this.me.outfit } : {}),
         ...(this.wish !== null ? { s: this.wish } : {}),
       });
     }
+  }
+
+  /**
+   * Everybody's own player: told once on coming in, and again only to somebody who says he lacks it. Each phone's
+   * beat carries a short mark of its card, so a phone that missed it (or came in later) knows to ask.
+   */
+  private cardTick() {
+    if (this.at !== "in" || (this.go && !this.back)) return;
+    if (this.mine && this.tell && this.now - this.told >= ROOM.beat) {
+      this.tell = false;
+      this.told = this.now;
+      this.wire.send(this.channel, { y: "M", id: this.me.id, c: this.mine.tag, k: this.mine.card });
+    }
+    if (this.want.size && this.now - this.asked >= ROOM.beat) {
+      this.asked = this.now;
+      this.wire.send(this.channel, { y: "W", id: this.me.id, w: [...this.want].slice(0, 6) });
+    }
+  }
+  private hearCard(id: string, m: Record<string, unknown>): boolean {
+    if (m["y"] === "M") {
+      const c = cleanCard(m["k"]);
+      if (c && c.tag === m["c"] && (this.cards.has(id) || this.cards.size < ROOM.cards)) {
+        this.cards.set(id, c);
+        this.want.delete(id);
+        this.changed();
+      }
+      return true;
+    }
+    if (m["y"] === "W") {
+      if (Array.isArray(m["w"]) && m["w"].includes(this.me.id)) this.tell = true;
+      return true;
+    }
+    if (m["y"] === "H" || m["y"] === "R") {
+      // The mark of his card rides on his beat: one this phone doesn't hold is asked for; none means he has no card.
+      const tag = text(m["c"], 12);
+      if (tag && this.cards.get(id)?.tag !== tag) this.want.add(id);
+      else if (!tag) {
+        this.want.delete(id);
+        if (this.cards.delete(id)) this.changed();
+      }
+    }
+    return false;
   }
 
   /** The members after the leader who are still being heard, in the list's order (this phone counts as heard). */
@@ -297,6 +376,7 @@ export class ParkRoom {
       id: this.me.id,
       n: this.me.name,
       v: this.v,
+      ...(this.mine ? { c: this.mine.tag } : {}),
       m: this.members,
       f: this.foe,
       ...(this.versus ? { p: 1 } : {}),
@@ -419,6 +499,7 @@ export class ParkRoom {
     const m = raw as Record<string, unknown>;
     const id = text(m["id"], 40);
     if (!id || id === this.me.id) return;
+    if (this.hearCard(id, m)) return;
     if (m["y"] === "B") {
       if (this.leader) {
         if (!this.go && this.members.some((x) => x.id === id)) {

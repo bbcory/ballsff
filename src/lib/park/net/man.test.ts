@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GROWN, PARK_PAR, parkOverall, parkSquad } from "@/lib/park/game/squad";
 import { PARK_TEAMS } from "@/lib/park/game/teams";
-import { MAN, manIn, manOut } from "./man";
+import { MAN, manIn, manOut, ownMen } from "./man";
 
 const standIn = () => parkSquad()[0]!;
 const said = (change: (m: Record<string, unknown>) => void = () => undefined) => {
@@ -104,5 +104,23 @@ describe("a person's own player, told to the other phones", () => {
     )[0]!;
     expect(parkOverall(best)).toBeGreaterThan(PARK_PAR + GROWN.most);
     expect(manIn(JSON.parse(JSON.stringify(manOut(best))), "you", "Sam")).toBeNull();
+  });
+
+  it("a team of the friends' game: each person as himself where his phone told a player that passes, the stand-in otherwise", () => {
+    const base = parkSquad();
+    const mine = { ...base[2]!, j: "33", ht: 82, look: { hair: { style: "afro" as const } } };
+    const team = ownMen(base, [
+      JSON.parse(JSON.stringify(manOut(mine))),
+      { j: "1", a: "nonsense" },
+      undefined,
+    ]);
+    // The seat's id and name stay (clothes and the name over his head go by them); the man is his own.
+    expect(team.map((p) => p.id)).toEqual(base.map((p) => p.id));
+    expect(team[0]!.n).toBe(base[0]!.n);
+    expect([team[0]!.j, team[0]!.ht, team[0]!.p]).toEqual(["33", 82, mine.p]);
+    expect(team[0]!.a).toEqual(mine.a);
+    expect(team[0]!.look).toEqual({ hair: { style: "afro" } });
+    expect(team[1]).toBe(base[1]);
+    expect(team[2]).toBe(base[2]);
   });
 });

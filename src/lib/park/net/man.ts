@@ -116,6 +116,14 @@ function cleanLook(v: unknown): LookPatch | undefined {
 }
 
 /**
+ * A team of the friends' game: each seat's stand-in, or the person's own player where his phone told one that passes
+ * (`cards` by seat; the stand-in's id is kept, so the clothes and everything else that goes by id still fits).
+ */
+export function ownMen(standIns: readonly PPlayer[], cards: readonly unknown[]): PPlayer[] {
+  return standIns.map((p, k) => (cards[k] === undefined ? null : manIn(cards[k], p.id, p.n)) ?? p);
+}
+
+/**
  * What another phone said his man is, checked: a Park player with this `id` and `name`, or null (he then plays as the
  * stand-in). Never throws, whatever it is given.
  */
