@@ -8,7 +8,7 @@
  *    man-to-man of the open field (arcade.ts) starts right on the line.
  * The thumb decides who wins it; ratings decide how much time there is and how much is won.
  */
-import type { Player } from "../pack";
+import type { Player } from "../types";
 import type { Way } from "./duel";
 
 export const HOLE = {
@@ -30,8 +30,13 @@ export const HOLE = {
   beat: [1.25, 0.85] as const,
   side: 1.9,
   burst: 1.16,
-  burstFor: 0.7,
-  slip: 0.75,
+  burstFor: 0.4,
+  slip: 0.45,
+  /** Not through: he has him lined up, and the man is there this much faster. */
+  lined: 0.14,
+  meets: 1.3,
+  /** A right move in time can't be stopped while his legs are fresh: the worth it needs (arcade.ts, how tired the last moves have made him). */
+  fresh: 0.78,
   /** Straight at it: it is quick, and he is only half a step wrong. */
   straight: 0.3,
 } as const;

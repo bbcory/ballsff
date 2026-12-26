@@ -1050,7 +1050,9 @@ export class PlaySim {
     this.mv = null;
     const sure = this.mine(e);
     // (The back's own down: the right move, in time, is the thumb's. No dice on it.)
-    if (this.gap?.me === c.id && timed && fits === 2 && !held) p = 0;
+    const lined = this.gap?.me === c.id && e.id === this.gap.foe && this.gap.said?.k !== "through";
+    if (lined) p = Math.min(0.97, p + HOLE.lined);
+    else if (this.gap?.me === c.id && timed && fits === 2 && !held && mv!.worth >= HOLE.fresh) p = 0;
     if (this.o.rng.next() >= p && !(sure && this.luck(TACKLE.again(sure) * (e.role.startsWith("DL") ? 1 : COVER.grip)))) {
       // He gets away.
       if (mv && fits > 0) {
@@ -2987,7 +2989,8 @@ export class PlaySim {
         // Pursue on an angle that actually cuts him off: where will he be when I can get there? (Three passes of
         // "time to reach where he'll be" settle it.) A defender who can't win the race just runs him down from behind.
         const star = this.mine(carrier);
-        const sp = e.top * (1.05 + (A(e.p, "pur", 70) - 75) * 0.006 + (star ? CROWD.quick(star) : 0));
+        const met = this.gap?.foe === e.id && !!this.gap.said && this.gap.said.k !== "through" && this.t - this.gap.said.at < 0.8;
+        const sp = e.top * (1.05 + (A(e.p, "pur", 70) - 75) * 0.006 + (star ? CROWD.quick(star) : 0)) * (met ? HOLE.meets : 1);
         let lead = dist(e.x, e.y, carrier.x, carrier.y) / sp;
         for (let i = 0; i < 3; i++) lead = Math.min(2.2, dist(e.x, e.y, carrier.x + carrier.vx * lead, carrier.y + carrier.vy * lead) / sp);
         // Near the line there are blockers and cutbacks to respect, so nobody takes a perfect angle there; in the open field they do.
@@ -3558,7 +3561,7 @@ export class PlaySim {
     const foe = men.sort((a, b) => Math.abs(a.x - x) + a.y * 0.5 + (a.role.startsWith("LB") ? 0 : 7) - (Math.abs(b.x - x) + b.y * 0.5 + (b.role.startsWith("LB") ? 0 : 7)))[0];
     if (!foe) return;
     foe.immune = 99;
-    foe.mark = undefined;
+    delete foe.mark;
     this.gap = { me: me.id, foe: foe.id, x, from: -1, show: null, shown: 0, said: null };
   }
   /** Still to be decided: he has the ball, and the man in the hole is waiting for him. */
@@ -3579,7 +3582,8 @@ export class PlaySim {
     const g = this.gap!, me = this.byId.get(g.me)!, foe = this.byId.get(g.foe)!;
     g.said = { k: says, way, grade, at: this.t };
     foe.immune = this.t + 1.5;
-    foe.readAt = this.t;
+    // (Everybody has seen where he goes: whoever is free comes.)
+    for (const e of this.ents) if (e.side === "d" && !e.blk) e.readAt = Math.min(e.readAt, this.t + 0.05);
     this.say(`hole:${says}:${way}:${grade}:${g.foe}`);
     if (says === "through") {
       foe.beat = HOLE.beat[grade === 2 ? 0 : 1] + holeMore(me.p, foe.p);
@@ -3588,8 +3592,6 @@ export class PlaySim {
       this.slipT = HOLE.slip;
       this.fire(me, "juke");
       this.earn("o", EARN.beat[grade === 2 ? 1 : 0]);
-      // (Everybody else has just seen where he goes.)
-      for (const e of this.ents) if (e.side === "d" && e !== foe && !e.blk) e.readAt = Math.max(e.readAt, this.t + 0.22);
     } else if (says === "straight") {
       foe.beat = HOLE.straight * (grade ? 1.6 : 1);
       this.slipT = 0.3;
@@ -3610,7 +3612,7 @@ export class PlaySim {
     for (const e of this.ents) {
       if (e.side !== "d" || e === foe) continue;
       if (e.blk) e.shedAt = Math.max(e.shedAt, this.t + 0.8);
-      else (e.readAt = Math.max(e.readAt, this.t + 0.15)), (e.winAt = Math.max(e.winAt ?? 0, this.t + 0.5));
+      else (e.readAt = this.t + 0.1), (e.winAt = Math.max(e.winAt ?? 0, this.t + 0.5));
     }
     const l = g.show;
     if (!l && this.t >= this.gapNext) {
