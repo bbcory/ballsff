@@ -20,9 +20,9 @@ export function trial(id: string | null, turn: number, late: number, side: 1 | -
   for (let i = 0; i < 150; i++) {
     const t = i * g - 1.2 - late; m.stick = kind === "start" ? (t < 0 ? [0, 0] : on) : t < 0 ? [0, 1] : kind === "stop" ? [0, 0] : on;
     const [vx, vy, x, y] = [m.vx, m.vy, m.x, m.y]; stepAir(air); at.x -= ((m.x - x) / YD) * H; at.z += ((m.y - y) / YD) * H; [m.x, m.y] = [26, 40];
-    const p = c.step({ stick: m.stick, vx: m.vx, vy: m.vy, dir: m.dir, top: m.top, free: !!id, stride: (ath as any).stride });
+    const p = c.step({ stick: m.stick, vx: m.vx, vy: m.vy, dir: m.dir, top: m.top, free: !!id, stride: ath.step });
     if (p && p.n !== n) (made ||= p.id + (p.top ? "^" : "")), (n = p.n), ath.play(p.id, packClip(p.id, "nfl")!.n / 30, { mirror: p.flip, in: p.in, out: 0.12, hold: true, top: p.top || top });
-    if (p?.stride != null) (ath as any).stride = p.stride;
+    if (p?.stride != null) ath.step = p.stride;
     if (p) ath.seek(p.at); else if (ath.playing) ath.quit(0.12);
     ath.root.position.copy(at); ath.root.rotation.y = -m.dir; ath.root.updateMatrixWorld(true);
     const [sn, cs] = [Math.sin(m.dir), Math.cos(m.dir)], own = (u: number, v: number) => [-(u * cs - v * sn) / YD, (u * sn + v * cs) / YD] as [number, number], [vl, vf] = own(m.vx, m.vy), [al, af] = own((m.vx - vx) / g, (m.vy - vy) / g);

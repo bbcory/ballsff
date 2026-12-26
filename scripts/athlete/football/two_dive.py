@@ -7,7 +7,7 @@ import two_catches as C
 from two_kit import *
 
 MOVES = {}
-MARKS = dict(dvSide=(4.5, 9, 18), dvAhead=(4.5, 9, 18), dvDiag=(4.5, 9, 18), dvScoop=(4.5, 8, 13), dvOver=(4.5, 9, 18), dvOne=(4.5, 9, 18), dvBack=(4.5, 9, 18), dvTop=(5, 9, 18), dvMiss=(4.5, 9, 18), dvFeet=(5, 9, 18))
+MARKS = dict(dvSide=(4.5, 9, 18), dvAhead=(4.5, 9, 18), dvDiag=(4.5, 9, 18), dvScoop=(5, 8, 13), dvOver=(4.5, 9, 18), dvOne=(4.5, 9, 18), dvBack=(5.6, 9, 18), dvTop=(5, 9, 18), dvMiss=(4.5, 9, 18), dvFeet=(5, 9, 18))
 # Which way he flies (degrees from ahead, to his left), with which hands, how he stays down, how he gets up and how he does that when JUMP is pressed: dive_table.py gives it
 # to the game.
 AHEAD, SIDE, DIAG, BACK, FEET, MISS = (("dg" + x, "du" + x, "dq" + x) for x in ("Ahead", "Side", "Diag", "Back", "Feet", "Miss"))
@@ -259,7 +259,7 @@ def dvScoop():
         (4.5, dict(h=(0, 0.255, 0.06), lay=1.16, roll=0.16, bow=0.10, b=(-0.10, 0.06, 0.12), p=(0.15, 0.33, 0.05, 1.1), n=(0.13, 0.44, -0.10, 1.2), eye=(-0.3, 1.5, 1.0), l=hand(0.05, 1.00, 0.32, **up), r=hand(0.19, 1.02, 0.29, **up))),
         (8, dict(h=(0, 0.195, 0.05), lay=1.42, roll=0.32, bow=0.0, b=(-0.24, 0.13, 0.22), p=(0.19, 0.40, -0.08, 1.3), n=(0.19, 0.40, -0.18, 1.4), eye=(-0.4, 1.5, 0.9), l=hand(-0.17, 1.05, 0.23, **up), r=hand(0.31, 1.08, 0.17, **up))),
         (11, dict(h=(0, 0.168, 0.03), lay=1.53, roll=0.22, bow=0.02, b=(-0.30, 0.10, 0.14), p=(0.17, 0.41, -0.14, 1.4), n=(0.18, 0.35, -0.25, 1.45), eye=(-0.2, 1.4, 1.1), l=hand(-0.06, 1.04, 0.21, **up), r=hand(0.18, 1.05, 0.19, **up)))]
-    return dive(0, at=lambda f: f if f < 13 else {18: 13, 20: 15.5, 22.5: 19, 28: 28}[f], air=air)
+    return dive(0, at=lambda f: {2: 2.3, 4.5: 5.0}.get(f, f) if f < 13 else {18: 13, 20: 15.5, 22.5: 19, 28: 28}[f], air=air)
 
 
 def tweak(air, *more):
@@ -293,8 +293,8 @@ def dvOne():
 @move
 def dvBack():
     # behind him: whips round against his own run and goes out backward for it, over his hip on to his side
-    return dive(125, air=tweak(AIR_SIDE,
-        dict(b=(-0.14, -0.10, 0.34), roll=0.10), dict(b=(-0.28, -0.12, 0.42), roll=0.16, n=(0.16, 0.35, 0.10, 1.0)), dict(b=(-0.30, -0.08, 0.40), roll=0.22, n=(0.17, 0.31, 0.14, 0.9)),
+    return dive(125, at=lambda f: {2: 2.0, 4.5: 5.6, 7: 8.4}.get(f, f), air=tweak(AIR_SIDE,
+        dict(b=(-0.10, -0.08, 0.24), roll=0.10), dict(b=(-0.28, -0.12, 0.42), roll=0.16, n=(0.16, 0.35, 0.10, 1.0)), dict(b=(-0.30, -0.08, 0.40), roll=0.22, n=(0.17, 0.31, 0.14, 0.9)),
         dict(b=(-0.20, 0.02, 0.28), n=(0.17, 0.32, 0.10, 1.0)), dict(b=(-0.06, 0.14, 0.14), n=(0.16, 0.38, 0.0, 1.2))))
 
 
@@ -398,8 +398,8 @@ def pops(way, from_=None, empty=False):
     m = [(0, from_ or lying(way)),
          (4, dict(h=(0, 0.240, -0.02), lay=-0.02 if sits else 0.98, roll=0.25 * k, bow=0.24, b=(0.16, 0, 0), eye=(0, 0.9, 3), l=((0.30, 0.60, 0.16), (0.2, -0.4, 0.9), (-0.4, -0.8, 0.2), PUSH), r=GO["r"],
                   **(dict(splay=0.4, p=foot(0.13, 0.185, 0.28, 0.08, 0.1), n=foot(0.12, 0.185, 0.05, 0.08, 0.9)) if sits else dict(p=(0.11, 0.22, 0.0, 1.0), n=(0.13, 0.22, 0.04, 0.9))))),
-         (8, dict(**(dict(splay=0.0) if sits else {}), h=(0, 0.355, 0.0), lay=0.20, roll=0.03 * k, bow=0.44, b=(0.30, 0, 0), p=foot(0.13, 0.310, 0.06, 0.64, 0.1), n=foot(0.15, 0.310, -0.08, 0.64, 0.3), l=((0.30, 0.68, 0.14), (0.2, 0.2, 0.95), (-0.7, -0.6, 0.2), PUSH))),
-         (12, dict(h=(0, 0.415, 0.0), lay=0.04, roll=0.0, bow=0.38, b=(0.24, 0, 0), p=foot(0.13, 0.37, 0.06, 0.42, 0.05), n=foot(0.15, 0.37, -0.09, 0.42, 0.3), eye=(0, 0.95, 5)))]
+         (8, dict(**(dict(splay=0.0) if sits else {}), h=(0, 0.355, 0.0), lay=0.10 if sits else 0.20, roll=0.03 * k, bow=0.36 if sits else 0.44, b=(0.20 if sits else 0.30, 0, 0), p=foot(0.13, 0.310, 0.06, 0.64, 0.1), n=foot(0.15, 0.310, -0.08, 0.64, 0.3), l=((0.30, 0.68, 0.14), (0.2, 0.2, 0.95), (-0.7, -0.6, 0.2), PUSH))),
+         (12, dict(h=(0, 0.415, 0.0), lay=0.04, roll=0.0, bow=0.34 if sits else 0.38, b=(0.14 if sits else 0.24, 0, 0), p=foot(0.13, 0.37, 0.06, 0.42, 0.05), n=foot(0.15, 0.37, -0.09, 0.42, 0.3), eye=(0, 0.95, 5)))]
     return body(13, bare(m) if empty else m).out()
 
 

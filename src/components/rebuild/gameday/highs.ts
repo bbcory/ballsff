@@ -15,6 +15,6 @@ export interface High {
 }
 
 export const HIGHS: Readonly<Record<string, High>> = {
-  hiRun: { frames: 36, contact: 9, until: 15, left: [0.138, 1.100, -0.079], right: [0.156, 1.102, -0.071] },
-  hiUp: { frames: 36, contact: 9, until: 15, left: [0.162, 1.094, -0.081], right: [0.177, 1.089, -0.073] },
+  hiRun: { frames: 36, contact: 9, until: 15, left: [0.143, 1.106, -0.111], right: [0.158, 1.096, -0.111] },
+  hiUp: { frames: 36, contact: 9, until: 15, left: [0.168, 1.100, -0.111], right: [0.177, 1.084, -0.109] },
 };
