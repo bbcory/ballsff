@@ -60,6 +60,8 @@ export interface LotDrive {
   tryFor(n: 1 | 2): void;
   press(what: string, ...args: (number | string | undefined)[]): void;
   stick(x: number, y: number): void;
+  /** The friend across the field, as the scoreboard names him (up to 12 letters); without it, THEM. */
+  them?: string | undefined;
 }
 /**
  * The camera of free football: behind him, wide enough to run, and never swinging by itself while he runs. When a ball is up it rises and
@@ -333,7 +335,7 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
     <div className="pointer-events-none mx-auto mt-1 flex w-fit items-center gap-3 rounded-xl border border-border bg-background/85 px-3 py-1 text-[13px] font-bold tabular-nums">
       <span>YOU {score[0]}</span>
       <span className="text-muted-foreground">
-        {k === 0 ? them.ab : "THEM"} {score[1]}
+        {door.pair ? (drive?.them?.trim().slice(0, 12) || "THEM") : them.ab} {score[1]}
       </span>
       {stage !== "over" && <span className="text-[11px] font-semibold text-muted-foreground">{game.where()}</span>}
       <span ref={lights} className="flex gap-1" aria-hidden>
