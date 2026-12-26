@@ -124,7 +124,7 @@ def throw(n=34, coil=1.0, leg=1.0, slot=1.0, out=0.0, bow=0.42, kick=1.0, low=0.
         # everything back over his right leg, front arm at the target
         (r0, dict(e="hit", h=(-0.055 * c, 0.44 - 0.03 * c, -0.11 * c), t=(-0.12 * c + lean, 0.26 * c, -1.05 * c), b=(-0.16 * c, 0.10 * c, -0.35 * c), p=(0.10, ANK + 0.20 * leg, 0.12, 0.35, 0.2), l=(0.10, 0.96, 0.30), lf=(0, 0.3, 0.95), lp=(-0.2, -1, 0), le=(1, 0, 0),
                   r=(0.27 + out * 0.5, 0.80 + 0.10 * slot, -0.16), rf=(0.35, 0.75, -0.5), rp=(0.2, 0.4, 0.9), re=(1, 0.05, -0.35))),
-        (r0 + 2, dict(e="io", p=(0.13, ANK, 0.26 * max(leg, 0.5), 0.0, 0.1))),
+        (r0 + 2, dict(e="io", p=(0.13, ANK, 0.26 * min(max(leg, 0.5), 1.2), 0.0, 0.1))),
         # let go: hips first, arm last, right up off the floor
         (r1, dict(e="inn", h=(0.02, 0.475 - low, 0.06), t=(bow * 0.55 + lean, -0.16 + 0.05 * out, 0.25), b=(0.12, -0.10, 0.50), l=(0.34, 0.72, 0.06), lf=(0, 0, 1), le=(0.9, 0, -0.6), n=(0.16, ANK + 0.03, -0.12, 0.9, 0.2),
                   r=(0.13 + out, 0.72 + 0.42 * slot, 0.17), rf=(-0.1, 0.8, 0.55), rp=(0, -0.45, 0.9), re=(1, 0.2, 0.2))),
@@ -152,7 +152,7 @@ def thQuick():
 @raw
 def thDeep():
     # everything he has: the ball down by his hip behind him, off the grass as it goes
-    m = throw(42, 1.45, 1.6, 1.12, 0.0, 0.66, 1.7, -0.04, 1.4)
+    m = throw(42, 1.35, 1.45, 1.12, 0.0, 0.62, 1.6, -0.03, 1.4)
     return m.out()
 
 

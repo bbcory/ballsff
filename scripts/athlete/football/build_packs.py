@@ -6,7 +6,7 @@ sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(os.path
 import astand
 
 astand.make()
-import arcade, atackle, pack, settle, tackle
+import arcade, atackle, grass, pack, settle, tackle
 from kit import *
 
 CACHE = os.path.join(REPO, "../source/football/cache")
@@ -42,7 +42,7 @@ def make(name):
             f.__name__ = k
             r = kept(k, lambda: arcade.raw(f)(), src)
             men, ground_ = r if isinstance(r, list) else [r], getattr(f, "ground", False)
-        men = [settle.kept(m) for m in men]
+        men = [grass.clear(settle.kept(m)) for m in men]
         men[0].update(like=like, name=title, **({"ground": True} if ground_ else {}))
         for m in men[1:]:
             m["ground"] = ground_

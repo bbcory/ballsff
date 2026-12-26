@@ -166,3 +166,7 @@ downs, not in the thick of one. Core 522 KB, packs 50 and 21 KB.
   trying a move by hand, put `scripts/athlete/football` first on the path, or the other `arcade.py` is loaded and the physics are softer.
 - `film.html`: `ko=` shows a knockout, `measure=1` writes down where everybody lands. `check.html`: `rules=1` plays by the arcade rules, `why=`
   lists what jumps.
+- `grass.py` is run on every move after `settle.py`: a hand, elbow, knee or foot in the grass is lifted out of it, unless that makes him rougher or pushes
+  the limb into himself. 76 moves had one, up to half a yard deep. Those it can't help are left as they were.
+- In real downs with the arcade rules (`check.html?arcade=1&new=1&n=15&seed=5&rules=1`, and seed 6): jumps 0.68 and 0.55 (0.70 and 0.59 before),
+  sliding 0.227 and 0.231. With the switch off: 2.48 and 0.299, as before.

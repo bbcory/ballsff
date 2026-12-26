@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "eeab31ca",
-  bytes: 110939,
+  file: "3786ce38",
+  bytes: 111095,
   like: {
     tkWhLow: "miss1",
     tkWhSquare: "miss3",

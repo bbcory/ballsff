@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "ef23c158",
-  bytes: 62138,
+  file: "30e41768",
+  bytes: 62142,
   like: {
     koFlat: "tkFront2",
     koFlatb: "tkFront2b",
