@@ -2949,6 +2949,8 @@ export class Rig {
   }
   /** A dunk: his head stays this side of the ring, however far in the game has let him come. His arm does the rest. */
   private readonly off = new THREE.Vector3();
+  /** Higher than the game has him, for a block. */
+  private lifted = false;
   private standOff(e: Ent, cx: RigCtx, dt: number, snap: boolean): THREE.Vector3 {
     // (Holding on to it, he hangs where he was: that has it in already.)
     if (snap || this.rimHold) return this.off.set(0, 0, 0);
@@ -2988,8 +2990,14 @@ export class Rig {
       const flat = Math.hypot(cx.shown.x - (this.root.position.x - this.off.x), cx.shown.z - (this.root.position.z - this.off.z));
       const got = r.res === "swat" || r.res === "reject" || r.res === "pin";
       y = clamp(cx.shown.y - 0.3 - (own + this.H * 1.17), 0, 2.2) * (got ? 1 : 0.6) * (1 - smooth((flat - 2.4) / 1.4)) * (1 - smooth((r.t - r.hit - 5) / 8));
+      this.lifted = true;
     }
     this.off.y += (y - this.off.y) * (1 - Math.exp(-dt * (y > this.off.y ? (r && !r.chase ? 30 : 20) : 7)));
+    // (It is his jump that is higher: he has it as he goes up, loses it as he comes down, and lands when he lands. He never hangs there.)
+    if (this.lifted) {
+      this.off.y = Math.min(this.off.y, Math.max(0, e.z) * 1.4);
+      if (this.off.y <= 0 && e.jump <= 0) this.lifted = false;
+    }
     const k = 1 - Math.exp(-dt * (tip ? 26 : x || z ? 16 : 6));
     this.off.x += (x - this.off.x) * k;
     this.off.z += (z - this.off.z) * k;
