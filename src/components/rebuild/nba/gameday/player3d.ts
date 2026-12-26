@@ -19,7 +19,7 @@ import { headwear } from "./hair";
 import { lookOf, PLAIN, type Look } from "./looks";
 import { arcadeMoves, Athlete, BI, bodyOf, Drive, fromStanding, hostOf, infoOf, shaper, toStanding, type Build, type HandShape } from "@/components/rebuild/athlete/athlete";
 import { BONES, type Move } from "@/components/rebuild/athlete/athlete-data";
-import { plainFinish, roll, type Finish } from "./finishes";
+import { EARNED, plainFinish, roll, type Finish } from "./finishes";
 import { type Fall, fallAt, type Falls, startFall } from "./falls";
 import { gaitOf, runCheerOf, whyOf, type Why } from "./runs";
 import { boardOf, contestOf, EMOTES, emoteOf, HANDS, passOf, stanceOf } from "./acts";
@@ -30,7 +30,9 @@ import type { Skills } from "../../gameday/fit";
 import { fineOf } from "@/lib/rebuild/nba/play/career";
 import { skillsOf } from "./finishes";
 import { dribbleOf, handleOf } from "./handle";
+import { SAID, showOf } from "./street";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { street } from "@/components/rebuild/athlete/arcade";
 import { heroReady, makeHero } from "@/components/rebuild/athlete/hero";
 import { gearOf } from "@/components/rebuild/athlete/hero-look";
 import { addClip, M, MO_N, realReady, strideOf, type ClipId } from "./mocap";
@@ -89,6 +91,10 @@ export interface RigCtx {
   out?: { t: number; taken: boolean } | null;
   stop?: number | undefined;
   n?: number;
+  /** This is the park. */
+  park?: boolean;
+  /** The park: he stands there with the ball and nobody presses him. */
+  show?: boolean;
 }
 
 // ── the painted texture ─────────────────────────────────────────────────────
@@ -1391,7 +1397,7 @@ export class Rig {
 
     // The new man, when his files are here: the old body stays only as something to measure by.
     if (isNew && ap && this.ath && this.fit) {
-      const gear = { ...gearOf(ap), ...e.pl.cx?.gear };
+      const gear = { ...gearOf(ap), ...e.pl.cx?.gear, ...street.of?.(e.pl.id) };
       const build = this.fit;
       const kit = { body: team.body, edge: team.edge, ink: team.ink, word: team.word, num, name, shoe: gear["shoeC"] ?? st.shoe, accent: gear["trimC"] ?? st.accent, sole: gear["soleC"] ?? st.sole, sock: gear["sockC"] ?? st.sock, side: [...team.word].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 5 };
       const make = (a: Appearance) => makeHero(this.ath!, { ap: arcadeOn() ? arcadeAppearance(a, e.pl.id) : a, build, kit, gear, level, seed: h });
@@ -1480,6 +1486,7 @@ export class Rig {
       this.bit = null;
     }
     this.hanging(e, wx, wz, dt, snap);
+    if (cx.park) this.hammers(e, dt, snap);
     const high = this.up;
     const K = (rate: number) => (snap ? 1 : ease(rate, dt));
 
@@ -2638,6 +2645,10 @@ export class Rig {
   readonly aside = { x: 0, z: 0, vx: 0, vz: 0 };
   /** Turned to a teammate (duo.ts), whatever the game says. */
   facing: number | null = null;
+  /** The park, once it is over: how he walks off (street.ts). */
+  walks = "";
+  /** The park's check: whether the ball is in his hands, though the game has it elsewhere. Null when he is in no check. */
+  grips: boolean | null = null;
   /** Nothing has him: he can be asked into something. */
   /** What he is making of something, if he is. */
   get glad(): string {
@@ -2647,9 +2658,20 @@ export class Rig {
   get idle() {
     return !!this.ath && !this.ath.playing && !this.bit && !this.rimHold && this.up < 0.05;
   }
+  /** Up there in one of the park's own (finishes.ts EARNED), until it is through. */
+  get burns() {
+    return this.up > 0.5 && !this.rimHold && !!this.now && EARNED.some((x) => x.id === this.now!.id);
+  }
+  /** Both feet on the floor and his hands off the rim: he can be walked somewhere, whatever his arms are doing. */
+  get down() {
+    return !this.rimHold && this.up < 0.05;
+  }
   get pace() {
     return this.going;
   }
+  /** How high the game had him a step ago, and what is left of a height it took from him all at once (feet). */
+  private zWas = 0;
+  private airLeft = 0;
   private slipX = 0;
   private slipZ = 0;
   private rimHold: { t: number; T: number; x: number; z: number; yaw: number; low: number; v: number; from: number } | null = null;
@@ -2662,7 +2684,16 @@ export class Rig {
   private hanging(e: Ent, wx: number, wz: number, dt: number, snap: boolean) {
     const g = this.rimHold;
     if (snap || !g) {
-      this.up = e.z;
+      // (Arcade: straight from one jump into the next the game has him on the floor from one step to the next. He is seen to come down to it.)
+      const fell = this.zWas - e.z;
+      this.zWas = e.z;
+      if (snap || !arcadeMoves()) this.airLeft = 0;
+      else {
+        if (fell > 0.6) this.airLeft += fell;
+        this.airLeft *= Math.exp(-dt * 14);
+        if (this.airLeft < 0.02) this.airLeft = 0;
+      }
+      this.up = e.z + this.airLeft;
       this.rimHold = null;
       const k = snap ? 0 : Math.exp(-dt * 5);
       this.slipX *= k;
@@ -2684,9 +2715,32 @@ export class Rig {
     this.slipX *= Math.exp(-dt * 5);
     this.slipZ *= Math.exp(-dt * 5);
     if (this.up <= e.z) {
-      this.up = e.z;
+      this.up = this.zWas = e.z;
+      this.airLeft = 0;
       this.rimHold = null;
     }
+  }
+  /** The park sends a man so high that the rim is down by his knees at the top of it. So he comes down with the ball: in the last of the way
+   *  there his hand is brought to the rim, and he falls on from where that was. Only drawn. */
+  private hammer: { up: number; v: number } | null = null;
+  private hammers(e: Ent, dt: number, snap: boolean) {
+    const s = e.shot;
+    if (this.rimHold || snap) return void (this.hammer = null);
+    if (s?.kind === "dunk" && s.t <= s.ideal && this.now?.id.startsWith("d_")) {
+      const u = (s.t - s.lift) / Math.max(1, s.ideal - s.lift);
+      const to = CT.rimH + 0.35 - 1.12 * this.H;
+      const from = this.up;
+      if (u > 0.6 && from > to) this.up = lerp(from, to, smooth((u - 0.6) / 0.4));
+      this.hammer = { up: this.up, v: 0 };
+      return;
+    }
+    const h = this.hammer;
+    if (!h) return;
+    h.v += 32 * dt;
+    h.up = Math.max(0, h.up - h.v * dt);
+    if (h.up >= this.up) this.hammer = null;
+    else this.up = h.up;
+    if (this.up <= 0) this.hammer = null;
   }
   /** The moves made whole (scripts/athlete/anim/hoops.py, rim.py): body, hands and ball together, steered by the game's own
    *  clock. Returns true while one of them has him. */
@@ -3227,10 +3281,10 @@ export class Rig {
       return true;
     }
     // (He scored and is on his way back already: waist up, over the run. His teammates' own cheers are for standing there.)
-    const glad = (mood === "cheer" || mood === "three" || mood === "slam") && !b!.st;
+    const glad = (mood === "cheer" || mood === "three" || mood === "slam") && (!b!.st || SAID.has(b!.st));
     const over = () => {
       b!.went = true;
-      const m = ready<Move>(runCheerOf(id, b!.n), "nba");
+      const m = ready<Move>(SAID.has(b!.st ?? "") ? b!.st! : runCheerOf(id, b!.n), "nba");
       ath.play(m, (infoOf(m).n - 1) / 30, { in: 0.16, out: 0.24, top: true, mirror: !this.righty });
       return true;
     };
@@ -3247,13 +3301,13 @@ export class Rig {
       return over();
     }
     if (on?.startsWith("e_")) {
-      if (this.going > 7 || cx.has || (!cx.dead && cx.guard && cx.onBall)) ath.quit(0.25);
+      if ((this.going > 7 && !(b?.ran && SAID.has(on))) || cx.has || (!cx.dead && cx.guard && cx.onBall)) ath.quit(0.25);
       return true;
     }
     if (mood && !b!.went && !this.rimHold && b!.t < 0.7 && !cx.has && this.going < 7) {
       b!.went = true;
       const m = b!.st?.startsWith("e_") ? ready<Move>(b!.st, "nba") : arcadeMoves() && b!.st !== "own" && (mood === "cheer" || mood === "three" || mood === "slam") ? this.pick(mood, id, b!.n) : emoteOf(mood, b!.st === "own", b!.n, id, arcadeMoves());
-      ath.play(m, (infoOf(m).n - 1) / 30 / 1.12, { in: 0.2, out: 0.3, top: true, mirror: !this.righty && !(m in DUO) });
+      ath.play(m, (infoOf(m).n - 1) / 30 / 1.12, { in: 0.2, out: 0.3, top: true, mirror: !this.righty && !(m in DUO) && (m as string) !== "e_stack" });
       return true;
     }
 
@@ -3619,7 +3673,7 @@ export class Rig {
     }
     const busy = ball ? (ath.flight < 0 ? (ath.hand > 0 ? 1 : 0) : -1) : -1;
     const g = whole ? ath.holding() : null;
-    for (const i of [0, 1] as const) ath.shape[i] = g ? (g[i] > 0.3 ? "ball" : "open") : whole && ath.playing && handsOf(ath.playing) ? handsOf(ath.playing)! : cx.dead && !cx.has ? "easy" : busy === i || (cx.has && !ball) ? "ball" : (low && vf < 7) || e.jump > 0 || e.hands > 0 || cx.incoming >= 0 ? "open" : vf > 11 && !ball ? "fist" : "easy";
+    for (const i of [0, 1] as const) ath.shape[i] = this.grips !== null ? (this.grips ? "ball" : "open") : g ? (g[i] > 0.3 ? "ball" : "open") : whole && ath.playing && handsOf(ath.playing) ? handsOf(ath.playing)! : cx.dead && !cx.has ? "easy" : busy === i || (cx.has && !ball) ? "ball" : (low && vf < 7) || e.jump > 0 || e.hands > 0 || cx.incoming >= 0 ? "open" : vf > 11 && !ball ? "fist" : "easy";
     ath.ballBeat = this.drib;
     const mv = this.moveOn(ath, e, ball, dt);
     // Nobody on a basketball floor stands up straight while the ball is live.
@@ -3628,7 +3682,7 @@ export class Rig {
     ath.sink = s || this.up > 0.05 || e.stun > 0 ? 0 : ball ? 0.016 + mv + 0.012 * (1 - clamp(v / 14, 0, 1)) : guard && !cx.dead ? 0.012 : live && !cx.dead ? 0.022 * clamp(v / 4, 0, 1) * (1 - clamp(v / 15, 0, 1)) + 0.006 : 0.004;
     // (Drawn aside, he walks there.)
     const { vx, vz } = this.aside;
-    ath.move({ dt, vf: (vf + vx * this.sin + vz * this.cos) / H, vl: (vl + vx * this.cos - vz * this.sin) / H, af: this.acf / H, al: this.acr / H, low: low && !cx.dead, ball, hoops: true, ...(arcadeMoves() ? this.standing(e, cx, guard, v) : { stand: stanceOf(e.pl.id, !!cx.dead, cx.stop ?? 0) }), ...(arcadeMoves() ? { gait: this.running(e, cx, v, dt) } : {}), ...(ball && arcadeMoves() ? { handle: this.handleNow(handleOf(e.pl.id, cx.n ?? 0)) } : {}), snap, clock, seed: (this.hsh % 97) / 97, turn: this.toTurn, rate: 11, ...(ball ? { safe: this.side > 0 ? -1 : 1 } : {}) });
+    ath.move({ dt, vf: (vf + vx * this.sin + vz * this.cos) / H, vl: (vl + vx * this.cos - vz * this.sin) / H, af: this.acf / H, al: this.acr / H, low: low && !cx.dead, ball, hoops: true, ...(arcadeMoves() ? this.standing(e, cx, guard, v) : { stand: stanceOf(e.pl.id, !!cx.dead, cx.stop ?? 0) }), ...(arcadeMoves() ? { gait: this.walks || this.running(e, cx, v, dt) } : {}), ...(ball && arcadeMoves() ? { handle: this.handleNow((cx.show ? showOf : handleOf)(e.pl.id, cx.n ?? 0)) } : {}), snap, clock, seed: (this.hsh % 97) / 97, turn: this.toTurn, rate: 11, ...(ball ? { safe: this.side > 0 ? -1 : 1 } : {}) });
     // (Going behind his back, or into a windmill, an arm really does go that fast: only the way in and out is eased.)
     this.inFinish = whole && s && this.now && !this.rimHold ? this.inFinish + dt : 0;
     ath.soft = !(arcadeMoves() ? this.trick?.clip : OVER.has(this.trick?.clip ?? "")) && this.inFinish < 0.1;
@@ -3951,12 +4005,20 @@ export class Rig {
 
   /** The scene before a game: one move of the catalogue, by name. A loop goes round until he is given another. */
   private part: { id: string; t: number; loop: number; from: number; waits: boolean } | null = null;
-  scene(id: Move, o: { flip: boolean; top: boolean; in: number; from?: number }) {
+  scene(id: Move, o: { flip: boolean; top: boolean; in: number; from?: number; secs?: number }) {
     const { n, loop } = infoOf(id);
     // (Asked for as the shot was cut to, and again by its first moment.)
     if (this.part?.id === id && this.part.t < 0.12) return;
     this.part = { id, t: 0, loop: loop ? n / 30 : 0, from: o.from ?? 0, waits: !!loop && !o.top };
-    this.ath?.play(id, loop ? 1 : ((n - 1) / 30) * (1 - (o.from ?? 0)), { in: o.in, out: 0.25, top: o.top, mirror: o.flip, from: o.from ?? 0, hold: !!loop || id === "catch" });
+    this.ath?.play(id, loop ? 1 : (o.secs ?? (n - 1) / 30) * (1 - (o.from ?? 0)), { in: o.in, out: 0.25, top: o.top, mirror: o.flip, from: o.from ?? 0, hold: !!loop || id === "catch" || !!o.secs });
+  }
+  in(id: string) {
+    return this.part?.id === id && this.ath?.playing === id;
+  }
+  /** Out of a scene he was told to hold to its end. */
+  leaves() {
+    if (this.part && this.ath?.playing === this.part.id) this.ath.quit(0.16);
+    this.part = null;
   }
   /** His arms are where they belong at once, not on their way there. */
   settle() {

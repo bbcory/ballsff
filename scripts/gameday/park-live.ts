@@ -51,11 +51,55 @@ async function toEnd(g: Page, ms = 100e3) {
   return done;
 }
 
+/** Only the ends: a game carried on at 20-20 (win by two), leaving it, and a whole game's end, picture by picture. */
+async function ends(g: Page) {
+  await g.eval(`localStorage.setItem('bb-park-game',JSON.stringify({foe:'sunday',court:'cage',seed:5,save:{v:1,n:900,score:[20,20],off:0,on:[true]}}))`);
+  if (!(await open(g))) return;
+  await g.eval(HOOK);
+  if (!(await press(g, "Keep playing", "document.querySelector('canvas')"))) return bad("20 to 20 is not offered");
+  await scene(g, "nba");
+  await g.until("window.__pg&&window.__pg.sim.n>40", 40000, 30);
+  await shot(g, "win-by-two");
+  if (!/WIN BY TWO/.test(await g.text())) bad("20-20 and no WIN BY TWO");
+  await g.eval("document.querySelector('[aria-label=Pause]')?.click()");
+  await sleep(300);
+  await g.tap("Leave game");
+  await sleep(500);
+  await shot(g, "leave-asked");
+  if (!/Leave\?/.test(await g.text())) bad("Leave game doesn't ask");
+  await g.tap("Leave", true);
+  await sleep(1200);
+  if (/Your game against/.test(await g.text())) bad("a game he left is still offered");
+  for (const which of ["whole", "carried"]) {
+    if (which === "carried") {
+      await g.eval(`localStorage.setItem('bb-park-game',JSON.stringify({foe:'sunday',court:'shore',seed:8,save:{v:1,n:900,score:[19,12],off:0,on:[true]}}))`);
+      await open(g);
+      await g.eval(HOOK);
+      await press(g, "Keep playing", "document.querySelector('canvas')");
+      await scene(g, "nba");
+      await g.until("window.__pg&&window.__pg.sim.n>5", 40000, 30);
+    } else if (!(await pick(g))) return;
+    // (The walk off the court is in a pack that comes in the background. A person has it long before his game is over; a race to the end doesn't.)
+    const there = await g.eval<boolean>("(async()=>{const P=await import(performance.getEntriesByType('resource').map(r=>r.name).find(u=>/athlete\\/packs\\.ts/.test(u))??'/src/components/rebuild/athlete/packs.ts');for(let i=0;i<160&&!P.has('e_stack','nba');i++)await new Promise(r=>setTimeout(r,250));return P.has('e_stack','nba')})()");
+    if (!there) bad("the walk-off never loaded in 40 seconds");
+    if (!(await toEnd(g))) return bad("the game never ended in the time given");
+    const t = Date.now();
+    for (const at of [0.2, 1.3, 2.4, 3.6, 5, 6.5]) {
+      await sleep(Math.max(0, at * 1000 - (Date.now() - t)));
+      await shot(g, `${which}-end-${at}s`);
+    }
+    console.log("  the end:", (await g.text()).replace(/\n+/g, " | ").slice(-120));
+    await g.tap("Other teams");
+    await sleep(1000);
+  }
+}
+
 const b = await browser();
 try {
   const g = await b.page("park", W, H);
   await start(g, { "bb-gameday-sport": "nba" });
-  if ((await open(g))) {
+  if (more.includes("ends")) await ends(g);
+  else if (await open(g)) {
     await shot(g, "teams");
     const list = await g.text();
     const kept = await g.eval<string>("JSON.stringify(Object.keys(localStorage).sort())");
@@ -106,11 +150,33 @@ try {
       if (paused) await g.tap("Resume", true);
       await g.eval("window.__thumb=1");
       // To the end, and what the end says.
+      // The app is dropped in the middle: the same score and the right ball come back.
+      const fresh = await k<boolean>(g, "p.sim.score[0]+p.sim.score[1]===0");
+      if (fresh) await g.eval("window.__fast=1"), await g.until("window.__pg.sim.score[0]+window.__pg.sim.score[1]>0", 40000, 50), await g.eval("window.__fast=0");
+      await sleep(500);
+      const held = await k<number[]>(g, "[...p.sim.score,p.sim.offTeam]");
+      await g.eval("window.__thumb=0");
+      await open(g);
+      const offer = await g.text();
+      await shot(g, "dropped");
+      console.log("  dropped at", held.join("-"), "| the page offers:", offer.match(/Your game against[^\n]*/)?.[0] ?? "nothing");
+      await g.eval(HOOK);
+      if (!(await press(g, "Keep playing", "document.querySelector('canvas')"))) bad("a dropped game is not offered again");
+      else {
+        await scene(g, "nba");
+        await g.until("window.__pg&&window.__pg.sim.n>5", 40000, 30);
+        const now = await k<number[]>(g, "[...p.sim.score,p.sim.offTeam]");
+        now.join() === held.join() ? ok(`carried on at ${now.join("-")}`) : bad(`carried on at ${now.join("-")}, not ${held.join("-")}`);
+      }
+      await g.eval("window.__noted=0;window.__two=setInterval(()=>{const p=window.__pg;if(!p||p.over)return;const s=Math.min(...p.sim.score)>=20,t=/WIN BY TWO/.test(document.body.innerText);if(s&&t)window.__noted=1;if(!s&&t)window.__noted=-1},300)");
       if (!(await toEnd(g))) bad("the game never ended in the time given");
       await sleep(250);
+      if (/You win|You lost/.test(await g.text())) bad("the end card covers the last basket at once");
       await shot(g, "end-at-once");
       await sleep(2500);
       await shot(g, "end");
+      await sleep(1800);
+      await shot(g, "end-walking-off");
       const end = await g.text();
       console.log("  the end:", end.replace(/\n+/g, " | ").slice(-260));
       if (!/you win|you won|they win|you lost|victory|defeat/i.test(end)) bad("the end doesn't say who won");
@@ -127,8 +193,12 @@ try {
           if (!(await toEnd(g, 60e3))) bad(`game ${i + 2} never ended`);
           await sleep(1200);
           mem.push(await g.heap());
+          await sleep(1500);
         }
       }
+      const drawn = await g.eval<number>("document.querySelectorAll('canvas').length");
+      console.log(`  canvases on the page: ${drawn}, win by two said: ${await g.eval("window.__noted")} (1 = when it should, 0 = never came up, -1 = too early)`);
+      if ((await g.eval("window.__noted")) === -1) bad("WIN BY TWO before 20-20");
       console.log("  run it back: seconds to the next game", wait.join(", "), "| memory after each game", mem.join(", "), "MB");
       if (mem.length > 3 && mem.at(-1)! - mem[1]! > 12 * (mem.length - 2)) bad(`memory grows with every game: ${mem.join(", ")} MB`);
       // Back to the teams: is anything remembered?
@@ -138,7 +208,11 @@ try {
       const now = await g.eval<string>("JSON.stringify(Object.keys(localStorage).sort())");
       const played = await k<unknown[]>(g, "K.wins");
       console.log("  played:", JSON.stringify(played), "| new in the phone's store:", now === kept ? "nothing" : now);
-      if (list.replace(/\s+/g, " ").slice(-600) === (await g.text()).replace(/\s+/g, " ").slice(-600)) bad(`${played.length} games played and the list of teams looks the same`);
+      const rec = JSON.parse(await g.eval<string>("localStorage.getItem('bb-park-record')??'{}'"));
+      const won = played.filter((x: any) => x[0] === 0).length;
+      console.log("  record on the phone:", JSON.stringify(rec), "| won", won);
+      if ((rec.sunday?.[0] ?? 0) !== won || (rec.sunday?.[1] ?? 0) !== played.length - won) bad("the record doesn't match the games played");
+      if (won && !/Beaten/.test(await g.text())) bad("no win mark on the team");
       // Leaving in the middle.
       if (await pick(g)) {
         await sleep(1500);
@@ -148,9 +222,23 @@ try {
         await sleep(700);
         await shot(g, "paused");
         if ((await k<number>(g, "p.sim.n")) !== at) bad("it plays on behind the pause menu");
-        if (!/isn't saved|throws|ends it|lose|counts|waits|kept/i.test(await g.text())) bad("Leave game doesn't say what happens to this game");
         await g.tap("Leave game");
+        await sleep(500);
+        await shot(g, "leave-asked");
+        if (!/Leave\?/.test(await g.text())) bad("Leave game doesn't ask");
+        const stood = await k<number>(g, "p.sim.n");
+        await sleep(600);
+        if ((await k<number>(g, "p.sim.n")) !== stood) bad("it plays on behind the question");
+        await g.tap("Keep playing");
+        await sleep(700);
+        if ((await k<number>(g, "p.sim.n")) === stood) bad("Keep playing doesn't go on");
+        await g.eval("document.querySelector('[aria-label=Pause]')?.click()");
+        await sleep(300);
+        await g.tap("Leave game");
+        await sleep(300);
+        await g.tap("Leave", true);
         await sleep(1200);
+        if (/Your game against/.test(await g.text())) bad("a game he left is still offered");
         await shot(g, "left");
         if (await g.eval("!!document.querySelector('[aria-label=Pause]')")) bad("Leave game didn't leave");
       }

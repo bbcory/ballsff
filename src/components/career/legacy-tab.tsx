@@ -1,9 +1,11 @@
 /** Career — Legacy: every season, everything won, and what it adds up to. */
-import { useMemo } from "react";
-import type { CareerSave, SeasonLine } from "@/lib/career/contract";
+import { useMemo, useState } from "react";
+import { ChevronRight } from "lucide-react";
+import type { CareerSave, SeasonLine, Squad } from "@/lib/career/contract";
 import type { Kit } from "@/lib/career/core";
 import { legacyOf } from "@/lib/career/math";
 import { mainStats, readStat, STAT_SHORT } from "@/lib/career/stats";
+import { SquadPage } from "./box-score";
 
 const BAR = 74;
 const STAGE: Record<string, string> = { hs: "High school", college: "College", pro: "Pro", predraft: "Before the draft", retired: "After" };
@@ -11,6 +13,8 @@ const STAGE: Record<string, string> = { hs: "High school", college: "College", p
 export function LegacyTab({ kit, save }: { kit: Kit; save: CareerSave; colors: unknown }) {
   const p = save.player;
   const lines = kit.world.history(save.world);
+  const squads = kit.world.squads?.(save.world) ?? [];
+  const [squad, setSquad] = useState<Squad | null>(null);
   const leg = useMemo(() => legacyOf(save.facts, lines), [save.facts, lines]);
   const pick = save.facts.filter((f) => f.k === "draft.pick").at(-1);
   const undrafted = save.facts.some((f) => f.k === "draft.undrafted");
@@ -102,6 +106,28 @@ export function LegacyTab({ kit, save }: { kit: Kit; save: CareerSave; colors: u
       ) : (
         <p className="cr-empty">Your first season goes here when it's over.</p>
       )}
+      {squads.length > 0 && (
+        <>
+          <h2 className="rx-h !mb-2">Your teams</h2>
+          <ul className="rx-panel rx-rows">
+            {[...squads].reverse().map((q) => (
+              <li key={`${q.season}${q.stage}${q.ab}`}>
+                <button type="button" onClick={() => setSquad(q)} className="flex min-h-14 w-full items-center gap-3 pl-4 pr-2.5 text-left text-[15px]">
+                  <span className="w-11 shrink-0 tabular-nums text-muted-foreground">{q.season}</span>
+                  <span className="min-w-0 flex-1">
+                    <b className="block truncate">{q.team}</b>
+                    <span className="block text-[13px] text-muted-foreground">
+                      {q.record} · everyone's stats
+                    </span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {squad && <SquadPage sport={save.sport} squad={squad} onBack={() => setSquad(null)} />}
       {moments.length > 0 && (
         <>
           <h2 className="rx-h !mb-2">Moments</h2>

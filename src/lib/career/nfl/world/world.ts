@@ -5,7 +5,8 @@
  */
 import type { RebuildPack } from "@/lib/rebuild/pack";
 import type { Pos } from "@/lib/rebuild/types";
-import type { CareerPlayer, DraftPick, DraftView, Fact, GameAsk, GameMode, GameResult, Now, Person, SeasonLine, SeasonView, Step, Todo, WorldKit } from "../../contract";
+import { bookRows, footballStats } from "../../box";
+import type { CareerPlayer, DraftPick, DraftView, Fact, GameAsk, GameMode, GameResult, MateLine, Now, Person, SeasonLine, SeasonView, Step, Todo, WorldKit } from "../../contract";
 import { ORIGINS as CONTRACT_ORIGINS } from "../../contract";
 import { hofVote as sharedHofVote, legacyOf } from "../../math";
 import { COLLEGE_AWARDS, STARTERS_AT, canDeclare, confOf, closeSeason, collegeCast, collegePlayed, collegeTodos, collegeWithout, collegeYear, isStarter, mustLeave, placeOf, portalOffers, seasonScore, shareAt, tagOf } from "./college";
@@ -20,7 +21,7 @@ import { confTable, top25 } from "./league";
 import { mock, newPre, preAct, preTodos, showcaseGame } from "./predraft";
 import { endSeason, faOffers, finishOffseason, firstDraft, leagueMe, makeLeague, proAsk, proPlace, proPlayed, proTodos, proYear, resignOffer, signMe, stepWeek, syncMe, tradeMe, trimLeague } from "./pro";
 import { makeRoster, meId, overallNow } from "./roster";
-import { WEEK_CHOICES, addGame, applyChoice, avgGrade, castName, personOf, record, seasonLine, setPerson } from "./run";
+import { WEEK_CHOICES, addGame, applyChoice, avgGrade, castName, personOf, record, seasonLine, setPerson, squadOf } from "./run";
 import { CONFERENCES, school } from "./schools";
 import { quickScore, simCareerGame } from "./sim";
 import { WORLD_VERSION, type ColState, type HsState, type NflWorld, type PreState, type ProState, type SchedGame } from "./state";
@@ -209,17 +210,21 @@ function actHs(w: NflWorld, p: CareerPlayer, todo: string, opt: string | undefin
     const year = w.start + 1;
     w.year = year;
     w.stage = "college";
-    const col = collegeYear(w, p, ab, year);
-    if (hs.promise[ab]) col.promise = { what: hs.promise[ab] as string, by: 6 };
+    // A promise is checked against the room on the day he arrives: it holds only if it was true then.
+    const promised = !!hs.promise[ab];
+    const col = collegeYear(w, p, ab, year, undefined, promised);
+    if (promised) col.promise = { what: hs.promise[ab] as string, by: 6 };
     const o = originOf(w.origin);
     col.coach.trust = clamp(col.coach.trust + (o.trust - 60) / 2, 0, 100);
     w.col = col;
     // The high school season goes into the book.
     w.hist.push(seasonLine("hs", hs.run, hs.team, `${record(hs.run).s} senior year`, [], overallNow(p)));
+    const squad = squadOf("hs", hs.run, hs.team, meId(p), (id) => (id === meId(p) ? { year: "SR", ovr: overallNow(p) } : { year: "SR" }));
+    if (squad) (w.squads ??= []).push(squad);
     collegeCast(w);
     facts.push({ k: "stage", v: "college", t: `Freshman at ${school(ab).name}` });
     facts.push({ k: "depth", v: placeOf(col, p), t: `${ord(placeOf(col, p))} on the depth chart` });
-    notes.push(isStarter(col, p) ? "You're starting from day one." : `You're ${ord(placeOf(col, p))} on the depth chart. Win the job.`);
+    notes.push(isStarter(col, p) ? "You're starting from day one." : promised ? `You're ${ord(placeOf(col, p))} on the depth chart, right behind the starter${(STARTERS_AT[p.pos] ?? 1) > 1 ? "s" : ""}, as they told you. Win the job.` : `You're ${ord(placeOf(col, p))} on the depth chart. Nobody promised you a spot here. Win one.`);
     player.age = p.age + 1;
     player.points = (player.points ?? 0) + OFFSEASON_POINTS;
     player.wear = Math.max(0, p.wear - 20);
@@ -733,7 +738,8 @@ export function seasonOf(w: NflWorld, p: CareerPlayer): SeasonView {
     const hs = w.hs;
     const next = hs.run.games.findIndex((g) => !g.res);
     return {
-      schedule: hs.run.games.map((g, i) => ({ when: g.when, vs: g.vs.name, ab: g.vs.ab, home: g.home, ...(g.res ? { result: `${g.res.won ? "W" : "L"} ${g.res.us}-${g.res.them}`, won: g.res.won } : {}), ...(i === next ? { next: true } : {}) })),
+      schedule: hs.run.games.map((g, i) => ({ when: g.when, vs: g.vs.name, ab: g.vs.ab, home: g.home, ...(g.res ? { result: `${g.res.won ? "W" : "L"} ${g.res.us}-${g.res.them}`, won: g.res.won } : {}), ...(i === next ? { next: true } : {}), ...boxAt(hs.run, g.id) })),
+      team: bookRows(hs.run.mates ?? {}, meId(p), (id) => (id === meId(p) ? { year: "SR", ovr: overallNow(p) } : { year: "SR" })),
       stats: { ...hs.run.stats },
       standing: `${record(hs.run).s} · ${starsShown(hs.stars)}-star recruit · ${hs.offers.length} offer${hs.offers.length === 1 ? "" : "s"}`,
       table: hs.offers.slice(0, 8).map((ab) => ({ name: school(ab).name, ab, rec: `Interest ${hs.interest[ab] ?? 0}`, ...(hs.signed === ab ? { me: true } : {}) })),
@@ -751,7 +757,8 @@ export function seasonOf(w: NflWorld, p: CareerPlayer): SeasonView {
     const rank = top25(col.table, col.strength, col.run.year);
     const me = meId(p);
     return {
-      schedule: col.run.games.map((g, i) => ({ when: g.when, vs: g.vs.name, ab: g.vs.ab, home: g.home, ...(g.res ? { result: `${g.res.won ? "W" : "L"} ${g.res.us}-${g.res.them}`, won: g.res.won } : {}), ...(i === next ? { next: true } : {}) })),
+      schedule: col.run.games.map((g, i) => ({ when: g.when, vs: g.vs.name, ab: g.vs.ab, home: g.home, ...(g.res ? { result: `${g.res.won ? "W" : "L"} ${g.res.us}-${g.res.them}`, won: g.res.won } : {}), ...(i === next ? { next: true } : {}), ...boxAt(col.run, g.id) })),
+      team: bookRows(col.run.mates ?? {}, me, collegeMore(col, p)),
       stats: { ...col.run.stats },
       standing: `${record(col.run).s}${rank.includes(col.ab) ? ` · No. ${rank.indexOf(col.ab) + 1}` : ""} · ${CONFERENCES[cid].name}`,
       table: cid === "ind" ? [] : conf.map((ab) => ({ name: school(ab).name, ab, rec: `${col.table[ab]?.cw ?? 0}-${col.table[ab]?.cl ?? 0} (${col.table[ab]?.w ?? 0}-${col.table[ab]?.l ?? 0})`, ...(ab === col.ab ? { me: true } : {}) })),
@@ -793,8 +800,9 @@ export function seasonOf(w: NflWorld, p: CareerPlayer): SeasonView {
         const played = g.hs != null && g.as != null;
         const us = home ? g.hs : g.as;
         const them = home ? g.as : g.hs;
-        return { when: g.po ? ["Wild Card", "Divisional", "Conference", "Championship"][g.po - 1] ?? "Playoffs" : `Week ${g.week}`, vs: o?.n ?? "", ab: o?.ab ?? "", home, ...(played ? { result: `${(us ?? 0) > (them ?? 0) ? "W" : (us ?? 0) < (them ?? 0) ? "L" : "T"} ${us}-${them}`, won: (us ?? 0) > (them ?? 0) } : {}), ...(i === nextIdx ? { next: true } : {}) };
+        return { when: g.po ? ["Wild Card", "Divisional", "Conference", "Championship"][g.po - 1] ?? "Playoffs" : `Week ${g.week}`, vs: o?.n ?? "", ab: o?.ab ?? "", home, ...(played ? { result: `${(us ?? 0) > (them ?? 0) ? "W" : (us ?? 0) < (them ?? 0) ? "L" : "T"} ${us}-${them}`, won: (us ?? 0) > (them ?? 0) } : {}), ...(i === nextIdx ? { next: true } : {}), ...(w.pro?.boxes?.[g.id] ? { box: w.pro.boxes[g.id] as import("../../contract").BoxScore } : {}) };
       }),
+      team: t >= 0 ? proMates(w.pro, p) : [],
       stats: proStats(line as Record<string, number | undefined>),
       standing: tm ? `${rec(t).wn}-${rec(t).l} · ${tm.conf} ${tm.div}` : "Free agent",
       table: div.map(({ x, i }) => ({ name: x.n, ab: x.ab, rec: `${rec(i).wn}-${rec(i).l}`, ...(i === t ? { me: true } : {}) })).sort((a, b) => Number(b.rec.split("-")[0]) - Number(a.rec.split("-")[0])),
@@ -807,6 +815,32 @@ export function seasonOf(w: NflWorld, p: CareerPlayer): SeasonView {
     };
   }
   return { schedule: [], stats: {}, standing: "", depth: [], trust: [], awards: [] };
+}
+
+/** A finished game's box score, when he was in it. */
+const boxAt = (run: { boxes?: Record<string, import("../../contract").BoxScore> }, id: string) => (run.boxes?.[id] ? { box: run.boxes[id] as import("../../contract").BoxScore } : {});
+
+/** What the world knows about each man on his college team: class year and overall. */
+export const collegeMore = (col: ColState, p: CareerPlayer) => (id: string) => {
+  if (id === meId(p)) return { year: ["FR", "SO", "JR", "SR", "5Y"][col.years] ?? "SR", ovr: overallNow(p) };
+  const x = col.roster.find((r) => r.id === id);
+  return x ? { year: ["FR", "SO", "JR", "SR", "5Y"][Math.min(4, x.exp)] ?? "SR", ovr: x.ovr } : undefined;
+};
+
+/** His pro team this season from the league's own book (his own row from the games as he played them). */
+export function proMates(pro: ProState, p: CareerPlayer): MateLine[] {
+  const save = pro.league;
+  const me = leagueMe(save, p);
+  if (!me || me.t < 0) return [];
+  const mine = pro.lines?.[String(save.season)];
+  return save.players
+    .filter((x) => x.t === me.t)
+    .map((x): MateLine => {
+      const own = x.id === me.id;
+      const l = save.stats[x.id];
+      return { id: x.id, name: x.n, pos: x.p, num: x.j, ...(own ? { me: true } : {}), gp: own ? (mine?.gp ?? 0) : (l?.gp ?? 0), stats: own ? { ...(mine?.stats ?? {}) } : footballStats(l), ovr: x.ovr, year: x.exp === 0 ? "Rookie" : `Year ${x.exp + 1}` };
+    })
+    .filter((m) => m.gp > 0 && Object.keys(m.stats).length > 0);
 }
 
 function proStats(l: Record<string, number | undefined>): Record<string, number> {
@@ -921,6 +955,7 @@ export const footballWorld: WorldKit<NflWorld> = {
   season: seasonOf,
   history: (w) => w.hist,
   people: peopleOf,
+  squads: (w) => w.squads ?? [],
   draft: draftOf,
   draftNight: (w): DraftPick[] | null => w.night ?? null,
   gear: FOOTBALL_GEAR,

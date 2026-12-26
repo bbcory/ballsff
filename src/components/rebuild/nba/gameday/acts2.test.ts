@@ -4,7 +4,7 @@ import { ARCADE } from "@/components/rebuild/athlete/arcade-moves-data";
 import { likeOf } from "@/components/rebuild/athlete/packs";
 import { PACKS } from "@/components/rebuild/athlete/packs/index";
 import * as A from "./acts2";
-import { DOWN, fallAt, lostTo, RISE, type Rise, riseAt, riseTo, laneOf, moveTell, netAt, passPool, passTell, TELL, tellAt, throwIn } from "./acts2";
+import { beatenMan, DOWN, fallAt, lostTo, RISE, type Rise, riseAt, riseTo, laneOf, moveTell, netAt, passPool, passTell, TELL, tellAt, throwIn } from "./acts2";
 
 const known = new Set([...Object.keys(ARCADE), ...Object.entries(PACKS).flatMap(([p, x]) => (p.startsWith("nba-") ? Object.keys(x.like) : []))]);
 const lists = { WAITS: A.WAITS, OFF_GUARD: A.OFF_GUARD, DEAD: A.DEAD, GUARDS: A.GUARDS } as const;
@@ -138,5 +138,15 @@ describe("winding up", () => {
 describe("picking one of a list", () => {
   it("always finds something, whatever he did last", () => {
     for (const pool of Object.keys(A.POOLS) as A.Pool[]) for (const last of A.POOLS[pool]) for (let n = 0; n < 6; n++) expect(A.POOLS[pool]).toContain(A.oneOf(pool, "him", n, last));
+  });
+});
+
+describe("who a move has beaten", () => {
+  const man = (i: number, side: number, stun: number, x: number) => ({ i, side, stun, x, y: 0, man: 1 });
+  it("is the man guarding him", () => expect(beatenMan(man(0, 0, 0, 0), 26, [man(0, 0, 0, 0), man(1, 1, 25, 3), man(2, 1, 25, 4)])).toBe(1));
+  it("is the one who lost his feet, if they switched in the same step", () => expect(beatenMan(man(0, 0, 0, 0), 26, [man(0, 0, 0, 0), man(1, 1, 0, 6), man(2, 1, 25, 3)])).toBe(2));
+  it("is nobody else for a move that did nothing, or somebody far away", () => {
+    expect(beatenMan(man(0, 0, 0, 0), 0, [man(0, 0, 0, 0), man(1, 1, 0, 6), man(2, 1, 0, 3)])).toBe(1);
+    expect(beatenMan(man(0, 0, 0, 0), 26, [man(0, 0, 0, 0), man(1, 1, 0, 6), man(2, 1, 40, 30)])).toBe(1);
   });
 });
