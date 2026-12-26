@@ -66,6 +66,16 @@ describe("free football: the ball in the air", () => {
       expect(Math.hypot(m.vx - x * m.top, m.vy - y * m.top)).toBeLessThan(0.2);
     }
   });
+  it("the ground has an end: he stops there and can turn round", () => {
+    const m = newMan(body("a", "o")), w = newAir([m], { left: 0, right: 40, far: 30 });
+    m.stick = [0.7, 0.7];
+    for (let i = 0; i < 600; i++) stepAir(w);
+    expect([m.x, m.y]).toEqual([39.6, 29.6]);
+    expect([m.vx, m.vy].every((v) => v < 1)).toBe(true);
+    m.stick = [0, -1];
+    for (let i = 0; i < 60; i++) stepAir(w);
+    expect(m.y).toBeLessThan(26);
+  });
   it("the same presses give the same ball, and every throw comes to an end", () => {
     const save = newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")) as RebuildPack, 6, 0, 3), L = [6, 20].map((t) => lineupFrom(autoDepth(rosterOf(save, t)), rosterOf(save, t)));
     const play = ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!;

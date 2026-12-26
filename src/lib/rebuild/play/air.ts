@@ -116,10 +116,14 @@ export interface Air {
   /** The ball is on the grass. */
   dead: boolean;
   events: string[];
-  wide: number;
+  /** The ground: nobody gets past its sides or its two ends (yards; the near end is behind the passer). */
+  left: number;
+  right: number;
+  near: number;
+  far: number;
 }
 
-export const newAir = (men: Man[], wide = 53.3): Air => ({ t: 0, men, ball: null, held: null, dead: false, events: [], wide });
+export const newAir = (men: Man[], g: Partial<Pick<Air, "left" | "right" | "near" | "far">> = {}): Air => ({ t: 0, men, ball: null, held: null, dead: false, events: [], left: 0, right: 53.3, near: -15, far: 90, ...g });
 export interface Body {
   id: string;
   side: "o" | "d";
@@ -274,8 +278,11 @@ function legs(w: Air, m: Man, dt: number) {
       m.dir += clamp(a, -11 * dt, 11 * dt);
     }
   }
-  m.x = clamp(m.x + m.vx * dt, 0.4, w.wide - 0.4);
-  m.y += m.vy * dt;
+  const [x, y] = [m.x + m.vx * dt, m.y + m.vy * dt];
+  [m.x, m.y] = [clamp(x, w.left + 0.4, w.right - 0.4), clamp(y, w.near + 0.4, w.far - 0.4)];
+  // (At a side or an end he stops there: his legs don't go on running into it.)
+  if (m.x !== x) m.vx = 0;
+  if (m.y !== y) m.vy = 0;
   const l = m.leap;
   if (!l) return void (m.up = 0);
   const s = w.t - l.at;
