@@ -1,0 +1,51 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { PARK_TEAMS } from "@/lib/park/game/teams";
+import { apart, CLOSE, gameOutfits, keepOutfit, myOutfit, sideOutfits } from "./mine";
+import { SQUAD_NOW } from "./park-outfits";
+import type { Outfit } from "./wear";
+
+const store = new Map<string, string>();
+beforeEach(() => {
+  store.clear();
+  (globalThis as { window?: unknown }).window = { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) } };
+});
+const start = SQUAD_NOW["you"]!;
+describe("what you wear", () => {
+  it("starts with something, and remembers what you picked", () => {
+    expect(myOutfit()).toEqual(start);
+    const mine: Outfit = { ...start, top: "hoodie", topA: "#2f6b4f", glasses: "shades" };
+    keepOutfit(mine);
+    expect(myOutfit()).toEqual(mine);
+  });
+  it("shrugs at anything else it finds there", () => {
+    store.set("bb-park-outfit", '{"top":"cape"}');
+    expect(myOutfit()).toEqual(start);
+  });
+  it("dresses you, your side in your color, and all three of theirs", () => {
+    const o = gameOutfits("rattlers", { ...start, topA: "#2f6b4f" }, "career-7");
+    expect(o["career-7"]!.topA).toBe("#2f6b4f");
+    expect([o["mate1"]!.topA, o["mate2"]!.topA]).toEqual(["#2f6b4f", "#2f6b4f"]);
+    expect(Object.keys(o)).toHaveLength(6);
+  });
+  it("puts each side in one color when people play each other", () => {
+    const pick = ["#1d4ed8", "#1f2a5c", "#f4f4f2", "#c22f2f", "#8b92a3"];
+    for (const x of pick) for (const y of pick) for (const second of pick) {
+      const o = sideOutfits([{ id: "a", outfit: { ...start, topA: x, topB: second } }, { id: "b", outfit: { ...start, topA: "#f0b429" } }, { id: "c" }], [{ id: "d", outfit: { ...start, topA: y, topB: second } }, { id: "e" }, { id: "f" }]);
+      expect(o["a"]!.topA).toBe(x);
+      expect(new Set(["a", "b", "c"].map((i) => o[i]!.topA)).size).toBe(1);
+      expect(new Set(["d", "e", "f"].map((i) => o[i]!.topA)).size).toBe(1);
+      expect(apart(o["a"]!.topA, o["d"]!.topA), `${x} and ${y}`).toBeGreaterThanOrEqual(CLOSE);
+      for (const v of Object.values(o)) expect(apart(v.topA, v.topB)).toBeGreaterThanOrEqual(CLOSE);
+    }
+    expect(Object.keys(sideOutfits([{ id: "a" }], [{ id: "d" }]))).toEqual(["a", "d"]);
+  });
+  it("never has both sides in one color, whatever you pick", () => {
+    for (const c of ["#1d4ed8", "#c22f2f", "#f0b429", "#2f6b4f", "#e9e5da", "#1c1f27", "#6d4bb8", "#e07a2c", "#cf4b7a", "#7a8296", "#7fc4e8", "#8a5a3a"])
+      for (const t of PARK_TEAMS) {
+        const o = gameOutfits(t.id, { ...start, topA: c });
+        for (const p of t.players) expect(apart(o[p.id]!.topA, c), `${c} against ${t.name}`).toBeGreaterThan(CLOSE * 0.8);
+        // And a pattern or a number still shows on your teammates.
+        for (const m of ["mate1", "mate2"]) expect(apart(o[m]!.topA, o[m]!.topB)).toBeGreaterThan(80);
+      }
+  });
+});

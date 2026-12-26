@@ -72,6 +72,14 @@ Plain-words doc: docs/park-game.md (rules, teams, the measured table). This page
 - My tools cannot hold a stick or swipe on a page, and cannot screenshot two courts at once. For "by hand" with two seats use
   a rules-level script with every seat pressing, and say so.
 
+## The Old Gym, measured lightly (Dec 26)
+- The other five have every rating moved by `GYM.lift` (5), and by one more or less from game to game (`GYM.vary`, five steps
+  by the seed), fixed before the game. 40 games a cell: lift 4 good 85, average 48; lift 5 good 70, average 43; lift 6 good
+  58, average 33. Kept 5. (Plus or minus 15 at 40 games.)
+- Is the person left running along: no, with a scripted person who calls for it. He touches the ball on 86% of his side's
+  trips, has it about a quarter of the time his side has it, takes half its shots, and his longest wait is about 7 seconds
+  a game (8.3 the worst in 12 games). Not known: a person who never calls.
+
 ## Still open
 - The Old Gym: five on five, the WHOLE floor, nothing taken back, to 21, pickup, no whistles for little things; the person is
   put on a team, two of his four being men from Park teams he has beaten. First version playable before anything is measured.
