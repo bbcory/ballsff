@@ -942,13 +942,17 @@ function whiskers(g: Pile, skin: Part, m: HairMap, level: Level) {
 export interface Street {
   /** Which of his own skin still shows, by where it is on the resting man. */
   keep(x: number, y: number, z: number, sock: number): boolean;
-  dress(o: { g: Pile; part(p: Part, kind: number): void; fit(p: Shaped): Part; socks(): void; skull: Skull; level: Level }): void;
+  /** Where cloth goes round his leg he is a little slimmer than the cloth, whatever his build. */
+  slim?: ((x: number, y: number, z: number, out: number[], sock: number) => void) | undefined;
+  dress(o: { g: Pile; part(p: Part, kind: number): void; fit(p: Shaped): Part; socks(into?: { low: number; top?: number }): void; skull: Skull; level: Level }): void;
   /** What of his other gear still goes on (wristbands on bare arms). */
   also?: HeroSpec["gear"] | undefined;
   /** His number on the front and back, in these colors. */
   print?: { body: string; ink: string } | undefined;
   tuck?: ((skull: Skull) => (x: number, y: number, z: number) => V3) | undefined;
   hat: boolean;
+  /** He brings shoes of his own. */
+  shod?: boolean | undefined;
   paint: { key: string; head: string; body: string; uniforms: Record<string, THREE.IUniform> };
 }
 /** The clothes put themselves here when their file has come down. Until then, and for anybody who hasn't picked any, he is in uniform. */
@@ -1462,9 +1466,12 @@ export function makeArcade(
 ): { meshes: THREE.SkinnedMesh[]; dispose(): void } {
   const level = (men[l.level] ? l.level : men[1] ? 1 : men[0] ? 0 : 2) as Level;
   const d = men[level]!;
-  const fb = l.football && !l.bust && pads[level] ? l.football : undefined;
+  const own = l.bust ? null : street.wear?.(l.gear, level);
+  // (In street clothes a football player has no pads and no helmet on; he keeps his own size and his gloves.)
+  const ball = l.football && !l.bust && pads[level] ? l.football : undefined;
+  const fb = own ? undefined : ball;
   const pd = pads[level];
-  const size = fb ? ((l.build.chest - 0.97) / 0.27) * 1.5 - 0.3 : (l.build.chest - 1) / 0.27;
+  const size = ball ? ((l.build.chest - 0.97) / 0.27) * 1.5 - 0.3 : (l.build.chest - 1) / 0.27;
   const { w: body, k: thick } = fleshOf(l.ap.hero ?? {}, size, l.seed, !!l.ap.hero);
   // His joints stay where his build puts them; thickness comes from his body type.
   const ease = (v: number, k: number) => 1 + (v - 1) * k;
@@ -1561,26 +1568,29 @@ export function makeArcade(
   // (A skeleton without finger joints keeps the whole hand.)
   const fing = (p: Part): Part => (ath.hasFingers ? p : { ...p, bi: p.bi.map((b) => hostOf(b)) });
   const lid = !!fb?.helmet;
-  const socks = () =>
+  // (`into` a low shoe: further down, and slim enough there for the shoe whatever leg is in it.)
+  const socks = (into?: { low: number; top?: number }) => {
+    const [low, high] = [into?.low ?? 0.095, into?.top ?? top];
     // The cuff comes down to where he wears it.
     part(shaped(d["sock"]!, w), K.sock, {
-      k1: Math.round((top / 0.3) * 255),
+      k1: Math.round((high / 0.3) * 255),
       at: (x, y, z, out) => {
-        out[1] = 0.095 + ((y - 0.095) / 0.167) * (top - 0.095);
+        out[1] = low + ((y - 0.095) / 0.167) * (high - low);
         const t = clamp((out[1]! - 0.042) / 0.26);
         const [cx, cz, c0] = [
           Math.sign(x) * lerp(0.1105, 0.0799, t),
           lerp(0.0054, 0.0168, t),
           clamp((y - 0.042) / 0.26),
         ];
-        const k = lerp(0.8, 1, smooth((top - 0.12) / 0.14));
+        const k = lerp(0.8, 1, smooth((high - 0.12) / 0.14)) * (into ? lerp(0.74, 1, smooth((out[1]! - 0.088) / 0.05)) : 1);
         out[0] = cx + (x - Math.sign(x) * lerp(0.1105, 0.0799, c0)) * k;
         out[2] = cz + (z - lerp(0.0054, 0.0168, c0)) * k;
       },
     });
-  const own = fb || l.bust ? null : street.wear?.(l.gear, level);
+  };
   // Under pads and a helmet only his arms, neck and face are ever seen.
   part(fing(skin), K.skin, {
+    ...(own?.slim ? { at: (x: number, y: number, z: number, out: number[]) => own.slim!(x, y, z, out, top) } : {}),
     keep: (i) => {
       const [y, z] = [skin.rest[i * 3 + 1]!, skin.rest[i * 3 + 2]!];
       if (own) return own.keep(skin.rest[i * 3]!, y, z, top);
@@ -1631,7 +1641,7 @@ export function makeArcade(
       if (fb.visor) flat(pd["visor"]!, K.rubber, fb.visor);
     }
   } else if (own) {
-    part(d["shoes"]!, K.shoe, { at: boot });
+    if (!own.shod) part(d["shoes"]!, K.shoe, { at: boot });
     own.dress({ g, part, fit: (p) => shaped(p, w), socks, skull, level });
     // Only what goes on his face and head.
     g.mode = "head";
@@ -1711,7 +1721,7 @@ export function makeArcade(
     {
       lid: [0.0118 * lids, 0.0088 * (0.6 + 0.4 * lids), 0.0104 * lids - heavy2],
       look: gaze,
-      football: fb,
+      football: fb ?? (own && ball ? { ...ball, sleeves: {} } : undefined),
       skin: l.ap.skin,
       map,
       hair: look.hair.color,

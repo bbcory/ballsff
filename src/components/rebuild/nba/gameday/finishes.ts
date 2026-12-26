@@ -306,7 +306,11 @@ export function roll(...of: (string | number)[]): number {
  * What nobody could really do (pack nba-street): in the park, with his team on fire, and only from as far out as each needs. Nothing else is
  * ever picked for those, so they are seen about as often as a man gets there on fire.
  */
-export const EARNED: readonly { id: string; from: number; hang: number }[] = [{ id: "d_line", from: 12.5, hang: 0.45 }];
+export const EARNED: readonly { id: string; from: number; hang: number }[] = [
+  { id: "d_line", from: 12.5, hang: 0.45 },
+  // (Not with a foot under the rim: he needs the air for it.)
+  { id: "d_wild", from: 5, hang: 0.4 },
+];
 
 /** The pick. `not` = what he, and the game, did last (newest first): not again if there is anything else. */
 export function pickFinish(p: PPlayer, s: Scene, righty: boolean, st = "", not: readonly string[] = [], arcade = false): Finish {

@@ -19,13 +19,13 @@ export const ROOM = {
   /** A member not heard this long is off the list. */
   memberQuiet: 4000,
   /** The leader not heard this long: the room is gone. */
-  leaderQuiet: 6000,
+  leaderQuiet: 15000,
   /** A code nobody answers on for this long does not exist. */
   findFor: 4000,
   /** A new room listens this long first, in case the code is already somebody's. */
   listenFirst: 1200,
-  /** The leader repeats "started" this long, then the room is silent until the game is over. */
-  startFor: 8000,
+  /** The leader says "started" on this many beats (and twice at once), then the room is silent until the game is over. */
+  startFor: 8,
   codeLength: 5,
   /** No I, O, 0 or 1: nothing that reads two ways when it is said out loud or typed. */
   letters: "ABCDEFGHJKLMNPQRSTUVWXYZ",
@@ -119,9 +119,9 @@ export class ParkRoom {
   private leaderAt = -1;
   private foe: string;
   private go: Go | null = null;
+  private goSaid = 0;
   /** The leader's list has a number that goes up with every change, so an old one arriving late changes nothing. */
   private v = 0;
-  private goAt = -1;
   /** Back in the room after a game (a member's phone says "I'm here" again). */
   private back = true;
   private closed = false;
@@ -187,7 +187,7 @@ export class ParkRoom {
       }
       // While a game is played the room says nothing (the game's own messages show who is there). The start itself is
       // repeated for a few seconds first, so everybody gets it.
-      if (this.go && now - this.goAt > ROOM.startFor) return;
+      if (this.go && this.goSaid >= ROOM.startFor) return;
     } else {
       if (this.at === "looking" && this.leaderAt < 0 && now - this.born > ROOM.findFor)
         this.at = "none";
@@ -198,16 +198,7 @@ export class ParkRoom {
     }
     if (now - this.said < ROOM.beat) return;
     this.said = now;
-    if (this.leader)
-      this.wire.send(this.channel, {
-        y: "R",
-        id: this.me.id,
-        n: this.me.name,
-        v: this.v,
-        m: this.members,
-        f: this.foe,
-        ...(this.go ? { go: this.go } : {}),
-      });
+    if (this.leader) this.sayList();
     else
       this.wire.send(this.channel, {
         y: "H",
@@ -216,6 +207,20 @@ export class ParkRoom {
         r: this.me.ready ? 1 : 0,
         ...(this.me.outfit ? { o: this.me.outfit } : {}),
       });
+  }
+
+  /** The leader's list, and the start once there is one. */
+  private sayList() {
+    if (this.go) this.goSaid++;
+    this.wire.send(this.channel, {
+      y: "R",
+      id: this.me.id,
+      n: this.me.name,
+      v: this.v,
+      m: this.members,
+      f: this.foe,
+      ...(this.go ? { go: this.go } : {}),
+    });
   }
 
   /** This phone's person says he is ready (or not). */
@@ -241,8 +246,13 @@ export class ParkRoom {
   start(seed: number): Go | null {
     if (!this.leader || this.at !== "in") return null;
     this.go = { seed: Math.floor(seed) >>> 0, ids: this.members.map((m) => m.id), foe: this.foe };
-    this.goAt = this.now;
+    this.goSaid = 0;
     this.changed();
+    // Said at once, twice: loading the game can hold this phone's page still for many seconds, and the others must not
+    // sit in the room meanwhile wondering where the leader went. (Said again on the next beats, counted, not timed.)
+    this.sayList();
+    this.sayList();
+    this.said = this.now;
     return this.state().go;
   }
 
