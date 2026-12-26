@@ -166,7 +166,7 @@ export const SPOT_ORDER: readonly SpotFeature[] = [
 ];
 /** Fantasy football tools make no sense once the season is over: the game that goes out instead. */
 const OFF_SEASON: Partial<Record<SpotFeature, SpotFeature>> = { trade: "higher", leaders: "match", injuries: "path" };
-const START = Date.UTC(2026, 11, 26);
+const START = Date.UTC(2026, 11, 27);
 /** How many looks build.py has. */
 export const BACKDROPS = 5, ENDINGS = 3;
 
@@ -185,7 +185,7 @@ export function spotOf(feature: string, sport: string, seed: number, episode: nu
   const s = SPOTS[feature as SpotFeature];
   if (!s) return null;
   const rand = seeded(seed);
-  const hook = pick(s.hooks, rand)!, ask = pick(s.ask, rand)!;
+  const hook = pick([...s.hooks], rand)!, ask = pick([...s.ask], rand)!;
   return {
     data: {
       episode, feature, sport, name: s.name, hook, ask, colors: [...s.colors[episode % s.colors.length]!], backdrop: episode % BACKDROPS, ending: episode % ENDINGS,

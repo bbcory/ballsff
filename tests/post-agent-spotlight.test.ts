@@ -6,7 +6,7 @@ import { SPOT_ORDER, SPOTS, build, onScreen, spotFor } from "../src/lib/post-age
 import { writeWithoutAi } from "../src/lib/post-agent-writer";
 import { input } from "./post-agent-videos/fixture";
 
-const days = Array.from({ length: 200 }, (_, i) => addDays("2026-12-26", i));
+const days = Array.from({ length: 200 }, (_, i) => addDays("2026-12-27", i));
 
 describe("app spotlight", () => {
   const recorder = readFileSync("scripts/post-render/capture.mjs", "utf8");
