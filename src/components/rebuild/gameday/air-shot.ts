@@ -3,7 +3,7 @@ import type { AirPractice } from "@/lib/rebuild/play/air-practice";
 import type { CamWant } from "./stage3d";
 
 /** How far the camera drops back at most, how far behind the ball it stays and how much farther for a high one, how much it rises, how high it looks. */
-const FAR = { most: 13, over: 6, rise: 1.6, up: 0.12, look: 5.5 };
+const FAR = { most: 9, over: 6, rise: 1.6, up: 0.1, look: 6.5 };
 /** Behind him and wide enough to run. With the ball on its way: farther back and higher the higher it is, so that the ball and he are both in the picture. */
 export function airShot(s: AirPractice): CamWant {
   const m = s.me, w = s.free, b = w.ball, up = b && !w.held && !w.dead ? b : null;
