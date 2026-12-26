@@ -1,0 +1,103 @@
+"""Pack nfl-cut: turning, stopping and starting in free football (BB Players/CATCH.md, slice C), on the way the rules really take him (play/air.ts), going to his left; the game
+turns them over for the right. Drawn at full speed. The game goes through them by how much of the turn is behind him and not by a clock."""
+import two_routes as R
+from two_kit import *
+import two_kit
+
+MOVES = {}
+TOP, ACC, SPIN = 9.3 / 2.05, 32 / 2.05, 11.0  # heights a second, a second; radians a second
+
+
+def move(f):
+    MOVES[f.__name__] = f
+    return f
+
+
+def real(n, v0, deg, go=TOP):
+    """How the rules carry him: running straight ahead at v0, and at frame 0 the thumb points `deg` to his left (go = how fast it wants him to be; 0: it lets go)."""
+    v, d, a = np.array([0.0, v0]), 0.0, np.radians(deg)
+    want, fwd, left, yaw = np.array([np.sin(a), np.cos(a)]) * go, [], [], []
+    for i in range(n * 2):
+        if i % 2 == 0:
+            left.append(v[0]), fwd.append(v[1]), yaw.append(d)
+        e = want - v
+        far = np.linalg.norm(e)
+        if far > 1e-6:
+            v = v + e / far * min(far, ACC * (1.45 if v @ e < 0 else 1) / 60)
+        if np.linalg.norm(v) > 0.3:
+            t = np.arctan2(v[0], v[1])
+            x = np.arctan2(np.sin(t - d), np.cos(t - d))
+            d += np.clip(x, -SPIN / 60, SPIN / 60)
+    return dict(vel=(np.array(fwd), np.array(left)), yaw=np.array(yaw))
+
+
+def spot(w, x, z, turn):
+    """A foot at a place on the grass (left and ahead of where he was at frame 0), and the way it points."""
+    return (0, 0, (turn, x, z))
+
+
+def cut(n, keys, plan, w, **k):
+    return R.out(two_kit.draw(n, keys, feet=plan, **{"mask": True, "tight": 1.12, "every": 6.4, "stance": 3.6, **w, **k}))
+
+
+RUNS = P(R.GONE, **R.MID, h=(0, 0.47, 0.02), t=(0.34, 0.04, -0.05))
+OFF = lambda **k: P(R.GONE, e="io", **{"h": (0, 0.455, 0.05), "t": (0.50, -0.03, 0), **k})
+LEAD = dict(l=(0.29, 0.66, -0.06), lf=(0.2, -0.3, -0.9), lp=(-0.9, 0, 0), le=(1, 0.2, -0.4), r=(0.09, 0.80, 0.30), rf=(-0.1, 0.65, 0.75), rp=(-0.9, 0, 0), re=(1, -0.1, 0))
+WIDE = two(r=(0.38, 0.74, 0.10), rf=(0.75, 0.1, 0.6), rp=(-0.2, -0.95, 0.1), re=(0.7, 0.2, -0.7))
+
+
+@move
+def ckBack():
+    # right back the way he came: heels in, he sits against his own speed, his head is round first, and off the far foot low
+    w = real(17, TOP, 176)
+    z = np.cumsum(w["vel"][0])[6] / 30
+    return cut(17, [
+        (0, P(RUNS, h=(0, 0.44, -0.02), t=(0.12, 0.02, -0.05))),
+        (3.5, dict(e="snap", h=(-0.03, 0.385, -0.08), t=(-0.16, 0.05, 0.10), b=(0.10, 0.02, 0.15), eye=(1.5, 0.75, 3), **WIDE)),
+        (7, dict(e="snap", h=(-0.02, 0.345, -0.05), t=(0.12, -0.16, 0.30), b=(0.22, -0.05, 0.50), eye=(4, 0.7, -0.5), l=(0.30, 0.66, -0.14), lf=(0.4, -0.3, -0.85), lp=(-0.6, 0.6, 0), le=(0.8, 0.3, -0.4), r=(0.22, 0.70, 0.24), rf=(-0.2, 0.35, 0.9), rp=(-0.8, -0.3, 0), re=(1, 0, -0.1))),
+        (11, dict(e="snap", h=(0.03, 0.385, 0.05), t=(0.52, -0.30, 0.12), b=(0.14, -0.05, 0.20), eye=(1.5, 0.8, 4), **LEAD)),
+        (16, OFF())],
+        [("p", -1.4, 1.6, 0.04, 0.08), ("n", 2.3, 9.0, *spot(w, -0.13, z + 0.09, 0.8)), ("p", 5.4, 8.0, *spot(w, 0.14, z - 0.12, 1.4)), ("p", 11.4, 14.6, 0.03, 0.02)], w)
+
+
+@move
+def ckWheel():
+    # three quarters round, on the run: over the outside foot like a man on a pole, inside shoulder down, his free arm whips him round
+    w = real(16, TOP, 135)
+    z = np.cumsum(w["vel"][0])[5] / 30
+    return cut(16, [
+        (0, P(RUNS, h=(0, 0.45, 0.0), t=(0.20, 0.02, -0.10))),
+        (3, dict(e="snap", h=(-0.05, 0.385, -0.05), t=(0.06, -0.10, -0.12), b=(0.10, -0.02, -0.05), eye=(3, 0.8, 2.5), l=(0.20, 0.72, 0.26), lf=(0.0, 0.3, 0.95), lp=(-0.8, -0.4, 0), le=(0.9, -0.2, -0.3), r=(0.35, 0.74, 0.08), rf=(0.7, 0.1, 0.6), rp=(-0.1, -0.95, 0.2), re=(0.5, 0.2, -0.85))),
+        (7, dict(e="snap", h=(0.05, 0.360, 0.0), t=(0.34, -0.46, 0.20), b=(0.12, -0.16, 0.35), eye=(3.5, 0.75, 1.5), l=(0.42, 0.58, 0.0), lf=(0.5, -0.8, 0.1), lp=(-0.3, 0.2, -0.9), le=(0.7, 0.5, -0.5), r=(0.20, 0.78, 0.26), rf=(-0.3, 0.45, 0.8), rp=(-0.8, -0.3, 0.2), re=(1, 0.1, 0))),
+        (11, dict(e="snap", h=(0.03, 0.40, 0.05), t=(0.54, -0.24, 0.05), b=(0.10, -0.05, 0.10), eye=(1, 0.85, 5), **LEAD)),
+        (15, OFF())],
+        [("p", -1.4, 1.4, 0.04, 0.06), ("n", 2.1, 7.4, *spot(w, -0.12, z + 0.05, 0.6)), ("p", 7.2, 10.8, 0.05, 0.06)], w)
+
+
+@move
+def ckStop():
+    # stops dead out of full speed: three stabs, chest back, arms out wide; it throws him up on his toes, and he stands ready on both feet
+    w = real(20, TOP, 0, 0.0)
+    z = np.cumsum(w["vel"][0])[-1] / 30
+    return cut(20, [
+        (0, P(RUNS, h=(0, 0.45, -0.02), t=(0.14, 0.0, 0.0))),
+        (4, dict(e="snap", h=(0.0, 0.355, -0.10), t=(-0.20, 0.03, 0.0), b=(0.12, 0.0, 0.0), eye=(0, 0.85, 4), **WIDE)),
+        (8, dict(e="snap", h=(0.0, 0.345, -0.01), t=(0.40, 0.0, 0.0), b=(0.16, 0, 0), l=(0.34, 0.60, 0.20), lf=(0.4, -0.2, 0.9), lp=(-0.4, -0.9, 0), le=(0.9, 0.2, -0.4), r=(0.34, 0.58, 0.20), rf=(0.4, -0.2, 0.9), rp=(-0.4, -0.9, 0), re=(0.9, 0.2, -0.4))),
+        (13, dict(e="io", h=(0.0, 0.415, 0.0), t=(0.26, 0.0, 0.0), b=(0.10, 0, 0), l=(0.25, 0.68, 0.22), r=(0.25, 0.66, 0.22))),
+        (19, dict(e="io", h=(0.0, 0.40, 0.0), t=(0.30, 0.0, 0.0), eye=(0, 0.9, 5)))],
+        [("n", -0.8, 3.4, 0.05, 0.10), ("p", 4.6, 30, *spot(w, 0.16, z + 0.10, 0.12)), ("n", 7.4, 30, *spot(w, -0.17, z - 0.04, -0.2)), ("p", 60, 64), ("n", 70, 74)], w)
+
+
+@move
+def ckOff():
+    # out of standing, off to the side: falls that way first, the far leg drives him, and the first step crosses over
+    w = real(14, 0.0, 90)
+    return cut(14, [
+        (0, P(R.GONE, h=(0, 0.42, 0.0), t=(0.28, 0, 0), b=(0.10, 0, 0), l=(0.25, 0.68, 0.22), lf=(0.1, 0.2, 0.95), lp=(-0.7, -0.6, 0), le=(0.9, 0.0, -0.4), r=(0.25, 0.66, 0.22), rf=(0.1, 0.2, 0.95), rp=(-0.7, -0.6, 0), re=(0.9, 0.0, -0.4), eye=(0, 0.9, 5))),
+        (2.5, dict(e="snap", h=(0.05, 0.365, 0.02), t=(0.36, -0.42, 0.10), b=(0.08, -0.05, 0.30), eye=(3, 0.8, 2), l=(0.30, 0.63, 0.08), lf=(0.3, -0.1, 0.9), lp=(-0.9, 0.2, 0), le=(0.9, 0.2, -0.4), r=(0.17, 0.72, 0.28), rf=(-0.1, 0.4, 0.9), rp=(-0.9, -0.2, 0), re=(1, 0, -0.1))),
+        (6, dict(e="hit", h=(0.02, 0.395, 0.07), t=(0.70, -0.14, -0.20), b=(0.06, 0.0, -0.20), eye=(0.5, 0.8, 5), l=(0.14, 0.78, 0.29), lf=(0, 0.6, 0.8), r=(0.31, 0.66, -0.03), rf=(0, -0.3, -0.95), rp=(-0.9, 0, 0), re=(0.9, 0.2, -0.4))),
+        (13, OFF())],
+        [("p", -20, 0.8, *spot(w, 0.15, 0.05, 0.1)), ("n", -20, 5.0, *spot(w, -0.16, -0.03, 0.3)), ("p", 3.2, 6.8, 0.0, 0.0), ("n", 8.4, 12.0, 0.02, 0.0)], w)
+
+
+INFO = dict(ckBack=("brBack", "Right back the way he came, running"), ckWheel=("brBack", "Three quarters round, running"), ckStop=("brStutter", "Stops dead, and is ready"), ckOff=("rlFire", "Off to the side out of standing"))

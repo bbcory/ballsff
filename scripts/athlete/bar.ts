@@ -227,7 +227,11 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
         [goL, goF] = [(G[i + 1]![0]! - G[i]![0]!) * 30 * flip, (G[i + 1]![1]! - G[i]![1]!) * 30];
         ath.root.rotation.y = (x >= last ? G[last]![2]! : at(x, 2)) * flip;
         ath.root.position.set(at(x, 0) * flip * H, 0, at(x, 1) * H);
-      } else ath.root.position.addScaledVector(v.set(goL, 0, goF), dt * H);
+      } else {
+        ath.root.position.addScaledVector(v.set(goL, 0, goF), dt * H);
+        // (A turn in free football, ck: the rules go on turning him, whatever is drawn.)
+        if (/^ck[A-Z]/.test(id)) ath.root.rotation.y = (x >= last ? G[last]![2]! : at(x, 2)) * flip;
+      }
       const y = ath.root.rotation.y;
       [ml, mf] = [goL * Math.cos(y) - goF * Math.sin(y), goL * Math.sin(y) + goF * Math.cos(y)];
     } else ath.root.position.addScaledVector(v.set(ml, 0, mf), dt * H);
