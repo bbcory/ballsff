@@ -9,6 +9,8 @@ import { loadKit } from "@/lib/career/kit";
 import { blankBuild, settle } from "@/lib/career/math";
 import { pieOf } from "@/lib/career/pie";
 import { cardOf, writeCareer } from "@/lib/career/store";
+import { GOLD } from "@/lib/park/gold-gloves";
+if (new URLSearchParams(location.search).has("gold")) GOLD.on = true; // (&gold=1: the gold gloves switched on, here only.)
 localStorage.setItem("bb-arcade", "1");
 const q = new URLSearchParams(location.search), sport = (q.get("sport") ?? "nba") as CareerSport, on = q.get("s") === "on", want = q.get("want") ?? "play";
 const kit = await loadKit(sport);
@@ -18,6 +20,7 @@ for (const [slot, [first, last, pos, num]] of ([["Jay", "Rivers", sport === "nba
   await writeCareer(s, cardOf(kit, s) as never);
 }
 for (const k of ["bb-park-record", "bb-park-last", "bb-park-football", "bb-park-you", "bb-park-you-football", "bb-park-game"]) localStorage.removeItem(k);
+localStorage.removeItem("bb.park.one.best"); if (q.has("best")) localStorage.setItem("bb.park.one.best", q.get("best")!);
 if (on) { localStorage.setItem("bb-park-record", JSON.stringify({ sunday: [2, 0], rattlers: [1, 1], deep: [0, 1] })); localStorage.setItem("bb-park-last", JSON.stringify("rattlers")); (await import("@/lib/park/football/lot/kept")).countLot(localStorage, "night", true); (await import("@/lib/park/football/lot/kept")).countLot(localStorage, "moving", true); }
 const Page = sport === "nba" ? (await import("@/components/park/play")).ParkPlay : (await import("@/components/park/football/page")).FootballPark;
 const root = createRootRoute({ component: () => <Page onClose={() => undefined} /> }), router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ["/"] }) });
@@ -30,7 +33,7 @@ const tap = async (b: HTMLElement | undefined, real = true) => { if (!b) return 
 const words = (document.querySelector("[role=dialog]")?.textContent ?? "").trim().split(/\s+/).length;
 if (want === "play") await tap(find(/^Play( them again| there again)?$/), false);
 if (want === "who") { await tap(find(/^Change player/, /Rivers/)); await tap([...document.querySelectorAll<HTMLElement>("[role=radio]")].find((b) => /Bell/.test(b.textContent ?? "")), !q.has("open")); }
-if (want === "catch") await tap(find(/^Catch practice/), false);
+if (want === "catch") await tap(find(/^Catch practice/, /^One on one/i), false);
 if (want === "gym") await tap(find(/^(Play f|F)ive on five/), false);
 if (want === "friends") await tap(find(/With friends|^Friends/), false);
 if (want === "last") await tap(find(/8\. /, /The Regulars/, /The Keyholders/), false);

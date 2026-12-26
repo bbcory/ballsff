@@ -26,6 +26,8 @@ import { FIELD_W } from "@/lib/rebuild/play/design";
 import { footballLineup } from "@/lib/park/football/brain/men";
 import { lineupOf } from "@/lib/park/football/down";
 import { AirPracticeScreen } from "@/components/rebuild/gameday/air-practice";
+import { OneOver, useOne } from "./one-on-one";
+import { goScore } from "@/lib/park/football/one/go";
 import { countLot, nextLotTeam, phone } from "@/lib/park/football/lot/kept";
 import type { ParkPlay } from "@/lib/park/football/plays";
 import { TRY, type FootRules } from "@/lib/park/football/rules";
@@ -207,7 +209,24 @@ function Practice({ seed, me, onLeave }: { seed: number; me?: LotYou | undefined
       // (A phone that keeps nothing: the best is this visit's.)
     }
   };
-  return <AirPracticeScreen off={off} def={def} kit={kitFor(US, them)} onClose={onLeave} flow={{ alone: ALONE, best: bestKept(), onBest: kept }} room={ROOM} />;
+  // ONE ON ONE (BB Players/FEEL.md) is what opens: him against one corner, four balls a go. The old run of balls is the warm-up behind its small button.
+  const one = useOne();
+  const [alone, setAlone] = useState(false);
+  if (alone) return <AirPracticeScreen off={off} def={def} kit={kitFor(US, them)} onClose={onLeave} flow={{ alone: ALONE, best: bestKept(), onBest: kept }} room={ROOM} />;
+  return (
+    <AirPracticeScreen
+      off={off}
+      def={def}
+      kit={kitFor(US, them)}
+      onClose={onLeave}
+      start="covered"
+      room={ROOM}
+      one={one.hooks}
+      done={one.closed}
+      board={[goScore(one.go), one.best]}
+      top={<OneOver closed={one.closed} go={one.go} best={one.best} was={one.was} got={one.got} onAgain={one.again} onLeave={onLeave} onAlone={() => setAlone(true)} />}
+    />
+  );
 }
 
 function Game({ team, seed, me, rules, drive, onLeave, onAgain, onNext }: { team: string; seed: number; me?: LotYou | undefined; rules?: FootRules | undefined; drive?: LotDrive | undefined; onLeave: () => void; onAgain: () => void; onNext: (team: string) => void }) {
