@@ -7,7 +7,8 @@ const { id, paths } = JSON.parse(readFileSync(new URL("./look.json", import.meta
 const out = process.argv[2];
 mkdirSync(out, { recursive: true });
 const CHROME = process.env.CHROME_PATH || ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium"].find((p) => existsSync(p));
-const me = await showcase();
+// Not published yet (the live app doesn't know the account): try again on the next push.
+const me = await showcase().catch((e) => { console.log(`waiting: ${e.message}`); process.exit(0); });
 const browser = await chromium.launch({ executablePath: CHROME, args: ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, locale: "en-US", timezoneId: "America/New_York", colorScheme: "dark" });
 await signIn(ctx, me);

@@ -82,6 +82,7 @@ jobs:
         if: steps.ask.outputs.go == 'yes'
         run: |
           cd scripts/post-render && npm ci --silent && node look.mjs "$RUNNER_TEMP/look"
+          test -f "$RUNNER_TEMP/look/notes.txt" || exit 0
           cd "$RUNNER_TEMP/look" && git init -q -b showcase-look && git add -A
           git -c user.name=showcase -c user.email=showcase@users.noreply.github.com commit -qm "Showcase screens"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" showcase-look
