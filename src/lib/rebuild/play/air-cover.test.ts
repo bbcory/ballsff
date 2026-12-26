@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { coverRun } from "../../../../scripts/air/cover-on";
 import { makeRng } from "../../games/rng";
-import { L, play } from "../../../../scripts/air/feel";
+import { L, one, play } from "../../../../scripts/air/feel";
 import { AirPractice, PICKS, practiceLos } from "./air-practice";
 
 describe("he covers, ball after ball", () => {
@@ -56,5 +56,23 @@ describe("he covers, ball after ball", () => {
       }
       expect(caught, kind).toBeGreaterThan(17);
     }
+  });
+  it("a press stops the ball for about a fifth of a second, picks it off for less than half of that, and he needs one", () => {
+    let stops = 0, picks = 0, none = 0, n = 0;
+    for (const kind of ["short", "deep", "fade", "shoulder", "wide"] as const)
+      for (let seed = 1; seed <= 5; seed++, n++) {
+        for (let p = 0.7; p > -0.07; p -= 1 / 30) {
+          const k = one("corner", kind, seed, p, 1, 0.5, undefined, "jump").end?.kind ?? "missed";
+          if (k === "picked") picks++;
+          if (k !== "caught" && k !== "saved") stops++;
+        }
+        const k = one("corner", kind, seed, null, 1, 0.5).end?.kind ?? "missed";
+        if (k !== "caught" && k !== "saved") none++;
+      }
+    expect(stops / n / 30).toBeGreaterThan(0.17);
+    expect(stops / n / 30).toBeLessThan(0.3);
+    expect(picks / n / 30).toBeGreaterThan(0.02);
+    expect(picks / n / 30).toBeLessThan(0.1);
+    expect(none / n).toBeLessThanOrEqual(0.25);
   });
 });
