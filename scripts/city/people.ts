@@ -129,7 +129,7 @@ export const NEAR: readonly FullPerson[] = [
       skin: "#9a6845", build: { ...HERS.build, waist: 0.92, legs: 0.92 },
       hero: {
         head: "a", face: { ...HERS.face, smile: 0.3, open: -0.35, cheeks: 0.2 }, frame: "lean", flesh: { seat: 0.35, guns: -0.6 },
-        hair: { style: "locbun", color: "#15110f" }, beard: { style: "none", color: "#15110f" }, brow: { style: 5, color: "#15110f" }, eye: "#2a1509", marks: { moles: 0.4 },
+        hair: { style: "locbun", color: "#15110f" }, beard: { style: "none", color: "#15110f" }, brow: { style: 5, color: "#15110f" }, eye: "#2a1509", marks: { blush: 0.2 },
       },
     },
     day: NURSE, night: { ...NURSE, top: "zipped", topA: CREAM, topB: TEAL }, pose: "i_tall", holds: null, head: 1.1, hands: 0.8, feet: 0.84, close: 0.07, earrings: SUN,

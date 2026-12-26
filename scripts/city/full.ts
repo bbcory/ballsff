@@ -17,6 +17,37 @@ const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: "
 export const loadFull = (): Promise<void> => Promise.all([loadAthletes("nba"), ...([0, 1, 2] as const).flatMap((l) => [loadHero(l), loadStreet(l)]), loadInk(), loadPrints(), want("nba-offball")]).then(() => undefined);
 
 /** Somebody of the corner, standing as they stand there. */
+/** Everything of theirs that isn't the player's own body becomes one piece, one draw. (They stand still, so it needs no joints.) */
+function joined(root: THREE.Object3D): () => void {
+  root.updateMatrixWorld(true);
+  const inv = root.matrixWorld.clone().invert();
+  const [p, n, c] = [[] as number[], [] as number[], [] as number[]];
+  const own: THREE.Mesh[] = [];
+  root.traverse((o) => { if ((o as THREE.Mesh).isMesh && !(o as THREE.SkinnedMesh).isSkinnedMesh) own.push(o as THREE.Mesh); });
+  for (const o of own) {
+    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    g.applyMatrix4(inv.clone().multiply(o.matrixWorld));
+    const [at, no, co] = [g.getAttribute("position"), g.getAttribute("normal"), g.getAttribute("color")];
+    const col = (o.material as THREE.MeshStandardMaterial).color;
+    for (let i = 0; i < at.count; i++) {
+      p.push(at.getX(i), at.getY(i), at.getZ(i));
+      n.push(no.getX(i), no.getY(i), no.getZ(i));
+      c.push(col.r * (co ? co.getX(i) : 1), col.g * (co ? co.getY(i) : 1), col.b * (co ? co.getZ(i) : 1));
+    }
+    g.dispose();
+  }
+  for (const o of own) o.removeFromParent();
+  if (!p.length) return () => undefined;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(n, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3));
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(g, mat);
+  mesh.castShadow = mesh.receiveShadow = true;
+  root.add(mesh);
+  return () => (g.dispose(), mat.dispose());
+}
 /** `bench`: something under whoever sits, where the place has nothing of its own. `level`: how finely they are built, as in a game (0 the finest, 1, 2). */
 export function person(p: FullPerson, night: boolean, bench = false, level: Level = 0): { ath: Athlete; seat: number; gone(): void } {
   const o = night ? p.night : p.day;
@@ -114,7 +145,7 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     boat.add(floor, fish, tail, lemon);
   }
   if (p.holds === "dog") {
-    const dog = biscuit();
+    const dog = biscuit(level === 0);
     dog.mesh.position.set(2.0, 0, 1.1);
     dog.mesh.rotation.y = 0.35;
     ath.root.add(dog.mesh);
@@ -129,6 +160,7 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     const plank = thing(new THREE.BoxGeometry(2.6, 0.16, 1.0), "#a5533c", new THREE.Vector3(0, seat - 0.14, -0.4));
     for (const x of [-1.1, 1.1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.5, 0.9), new THREE.MeshStandardMaterial({ color: "#4a4f58" })); leg.position.set(x, -0.8, 0); plank.add(leg); }
   }
+  bits.push(joined(ath.root));
   ath.root.updateMatrixWorld(true);
   return { ath, seat, gone: () => bits.forEach((b) => b()) };
 }

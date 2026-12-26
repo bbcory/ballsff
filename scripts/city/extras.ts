@@ -123,7 +123,7 @@ export function skirt(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: s
   return () => (mesh.removeFromParent(), g.dispose(), mat.dispose());
 }
 /** Biscuit: small, cream with brown patches, one ear up and one down. Faces +z, about two feet long, in feet. One draw. */
-export function biscuit(): { mesh: THREE.Mesh; /** Where the lead is tied. */ neck: THREE.Vector3; gone(): void } {
+export function biscuit(fine = true): { mesh: THREE.Mesh; /** Where the lead is tied. */ neck: THREE.Vector3; gone(): void } {
   const [CREAM, TAN, DARK, RED, WHITE] = ["#f0e2c8", "#a8683c", "#1d1820", "#e8735a", "#ffffff"].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color];
   const [p, n, c] = [[] as number[], [] as number[], [] as number[]];
   const tip = new THREE.Matrix4().makeTranslation(0, 1.55, 0.75).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-0.12, 0.25, 0.2))).multiply(new THREE.Matrix4().makeTranslation(0, -1.55, -0.75));
@@ -137,11 +137,11 @@ export function biscuit(): { mesh: THREE.Mesh; /** Where the lead is tied. */ ne
     g0.dispose();
   };
   const ball = (col: THREE.Color, r: number, at: [number, number, number], s: [number, number, number] = [1, 1, 1], turn: [number, number, number] = [0, 0, 0], head = false) =>
-    put(new THREE.SphereGeometry(r, r > 0.15 ? 20 : 10, r > 0.15 ? 14 : 8).scale(...s).applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...turn))).translate(...at), col, head);
+    put(new THREE.SphereGeometry(r, ...((r > 0.15 ? (fine ? [20, 14] : [12, 8]) : fine ? [10, 8] : [7, 5]) as [number, number])).scale(...s).applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...turn))).translate(...at), col, head);
   const limb = (col: THREE.Color, a: [number, number, number], b: [number, number, number], r0: number, r1: number) => {
     const [A, B] = [new THREE.Vector3(...a), new THREE.Vector3(...b)];
     const d = B.clone().sub(A);
-    put(new THREE.CylinderGeometry(r1, r0, d.length(), 14).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), col);
+    put(new THREE.CylinderGeometry(r1, r0, d.length(), fine ? 14 : 8).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), col);
   };
   ball(CREAM, 0.4, [0, 1.02, 0], [0.92, 0.92, 1.6]);
   ball(CREAM, 0.4, [0, 1.08, 0.42], [0.95, 1.05, 0.95]);
@@ -169,7 +169,7 @@ export function biscuit(): { mesh: THREE.Mesh; /** Where the lead is tied. */ ne
   }
   ball(TAN, 0.2, [0.25, 2.24, 0.82], [0.62, 1.4, 0.38], [-0.1, 0, -0.25], true);
   ball(TAN, 0.2, [-0.37, 1.98, 0.88], [0.4, 1.2, 0.8], [0, 0, -0.35], true);
-  put(new THREE.TorusGeometry(0.275, 0.045, 8, 24).rotateX(1.05).translate(0, 1.42, 0.63), RED);
+  put(new THREE.TorusGeometry(0.275, 0.045, fine ? 8 : 5, fine ? 24 : 14).rotateX(1.05).translate(0, 1.42, 0.63), RED);
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
   g.setAttribute("normal", new THREE.Float32BufferAttribute(n, 3));

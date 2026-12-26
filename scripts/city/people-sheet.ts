@@ -152,13 +152,13 @@ NEAR.forEach((p, i) => ([0, 1, 2] as const).forEach((level, k) => {
     r.setScissor(cx, y0, LW, LH[j]!);
     r.render(s, cam);
   }
-  let n = 0;
-  m.ath.root.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g) n += (g.index?.count ?? g.getAttribute("position").count) / 3; });
-  costs.push(`${p.name} ${level}: ${Math.round(n)}`);
+  let [n, draws] = [0, 0];
+  m.ath.root.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g) draws++; if (g) n += (g.index?.count ?? g.getAttribute("position").count) / 3; });
+  costs.push(`${p.name} ${level}: ${Math.round(n)}, ${draws} draws`);
   s.remove(m.ath.root);
   m.gone();
 }));
-console.error("triangles " + costs.join(", "));
+console.error("triangles " + costs.join("; "));
 [out.width, out.height] = [cv.width, cv.height];
 x.drawImage(cv, 0, 0);
 x.font = "14px sans-serif";
