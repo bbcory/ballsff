@@ -26,6 +26,7 @@ import {
   People,
   roll,
   sky,
+  leaveOut,
   solid,
   star,
   TAU,
@@ -751,7 +752,11 @@ export function make(
           glow: true,
         });
     }
-  g.add(solid(hard, keep));
+  // On defense near a goal line the game's camera stands behind that end line, where the people, the trucks and the
+  // wall are. Whatever is behind the end line it has gone behind is left out (the gym does the same with its end wall).
+  const leave = { value: new THREE.Vector4(-1e9, 1e9, 1e9, 1e9) };
+  const hardMesh = solid(hard, keep);
+  g.add(hardMesh);
   const sheet = keep(new THREE.CanvasTexture(paintFronts(lite)));
   sheet.colorSpace = THREE.SRGBColorSpace;
   sheet.anisotropy = lite ? 2 : 4;
@@ -775,6 +780,7 @@ export function make(
   headMesh.frustumCulled = false;
   headM.color.setScalar(0.12);
   g.add(glow, headMesh);
+  for (const m of [hardMesh, picMesh, glow, headMesh]) leaveOut(m.material as THREE.Material, leave);
   const air: THREE.Object3D[] = [];
   if (!lite) {
     air.push(
@@ -923,6 +929,7 @@ export function make(
     1.2,
   );
   g.add(board.mesh);
+  leaveOut(board.mesh.material as THREE.Material, leave);
 
   // ── people: at the ropes down both sides, on the cars behind, and a knot behind each end line ──
   // (A longer field has more people along it: the ones drawn in detail are spread thinner, so the cost stays put.)
@@ -1069,6 +1076,12 @@ export function make(
       u.uFire.value = heat;
       board.tick(dt);
       people.tick(clock, Math.min(1, hype + (td > 0 ? 0.9 : 0) + hit * 0.95), 0);
+    },
+    seen(eye) {
+      // (A few feet past the line before anything goes, so that a camera right on it changes nothing.)
+      const [near, far] = [eye.z > EZ + 4, eye.z < -L - EZ - 4];
+      leave.value.set(far ? -L - EZ - 3 : -1e9, near ? EZ + 3 : 1e9, 1e9, 1e9);
+      people.between(far ? -L - EZ - 3 : -1e9, near ? EZ + 3 : 1e9);
     },
     noAir() {
       for (const o of air) o.visible = false;

@@ -4,6 +4,7 @@
 //   ms=150&lost=0.2                     a bad line between them: delay each way, share of messages lost.
 // The phones talk through the browser itself (src/lib/park/net/local-wire.ts). For scripts: `__room` is what the page shows.
 import { parkSquad } from "@/lib/park/game/squad";
+import { stand } from "@/lib/park/football/lot/game";
 import { manOut } from "@/lib/park/net/man";
 import "@/styles.css";
 import { createRoot } from "react-dom/client";
@@ -13,6 +14,7 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
+import { FootFriends } from "@/components/park/foot-friends";
 import { ParkFriends } from "@/components/park/friends";
 import { localWire } from "@/lib/park/net/local-wire";
 
@@ -65,7 +67,7 @@ function testCard(name: string): unknown {
 function Phones({ n }: { n: number }) {
   const side = q.get("sideways") === "1";
   const [w, h] = side ? [844, 390] : [390, 844];
-  const rest = `ms=${q.get("ms") ?? 0}&lost=${q.get("lost") ?? 0}${q.get("versus") === "1" ? "&versus=1" : ""}${q.get("to") ? `&to=${q.get("to")}` : ""}${q.get("men") ? "&men=1" : ""}${q.get("gym") ? "&gym=1" : ""}${q.get("easy") ? "&easy=1" : ""}${q.get("bent") ? `&bent=${q.get("bent")}` : ""}`;
+  const rest = `ms=${q.get("ms") ?? 0}&lost=${q.get("lost") ?? 0}${q.get("versus") === "1" ? "&versus=1" : ""}${q.get("to") ? `&to=${q.get("to")}` : ""}${q.get("foot") ? "&foot=1" : ""}${q.get("men") ? "&men=1" : ""}${q.get("gym") ? "&gym=1" : ""}${q.get("easy") ? "&easy=1" : ""}${q.get("bent") ? `&bent=${q.get("bent")}` : ""}`;
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 12, padding: 12, background: "#111" }}>
       {NAMES.slice(0, n).map((name) => (
@@ -80,7 +82,33 @@ function Phones({ n }: { n: number }) {
   );
 }
 
+// ?foot=1&men=1: each pretend phone brings a football player of its own (number, size, a few ratings).
+function footMan(name: string) {
+  const p = stand();
+  const sam = name === "Sam";
+  return {
+    ...p,
+    j: sam ? "88" : "7",
+    ht: sam ? 77 : 71,
+    wt: sam ? 228 : 188,
+    a: { ...p.a, cth: (p.a.cth ?? 0) + (sam ? 6 : -2), spd: (p.a.spd ?? 0) + (sam ? -3 : 5) },
+  };
+}
+
 function Page() {
+  // ?foot=1: football Park for two.
+  if (q.get("foot") === "1")
+    return (
+      <FootFriends
+        onClose={() => location.reload()}
+        makeWire={() =>
+          localWire({ ms: Number(q.get("ms") ?? 0), lost: Number(q.get("lost") ?? 0) })
+        }
+        name={q.get("name") ?? "Player"}
+        {...(q.get("to") ? { to: Number(q.get("to")) } : {})}
+        {...(q.get("men") === "1" ? { me: footMan(q.get("name") ?? "") } : {})}
+      />
+    );
   return (
     <ParkFriends
       onClose={() => location.reload()}

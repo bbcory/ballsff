@@ -3,7 +3,7 @@ import type { Move } from "@/components/rebuild/athlete/athlete-data";
 import * as THREE from "three";
 import { Athlete, Drive, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { loadHero, makeHero } from "@/components/rebuild/athlete/hero";
-import { gearForGame, loadPrints, loadStreet, piecesOf } from "@/components/park/clothes/wear";
+import { gearForGame, loadPrints, loadStreet, piecesOf, withPaint } from "@/components/park/clothes/wear";
 import { arcadeAppearance } from "@/components/rebuild/nba/gameday/arcade-looks";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
 import type { StageMan } from "./squad-stage";
@@ -86,6 +86,21 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
   size();
   let dead = false;
   let turn = 0;
+  /** The paint for everything there is in the closet: begun once he stands there in his own, and used by everybody made after that. */
+  let everything: Promise<void> | null = null;
+  const keep: Up[] = [];
+  const lost = () => r.getContext().isContextLost();
+  /** Builds somebody's paint off the frame. A card that let go of the picture never says it is done, so that is watched for: it was 45 seconds of nothing, for every tap. */
+  const built = (o: THREE.Object3D): Promise<void> =>
+    new Promise((ok) => {
+      const end = () => (clearInterval(id), clearTimeout(late), ok());
+      const id = setInterval(() => (dead || lost()) && end(), 250);
+      const late = setTimeout(end, 45000);
+      // (It throws at once on a picture that is lost already.)
+      Promise.resolve()
+        .then(() => r.compileAsync(o, cam, o === scene ? null : scene))
+        .then(end, end);
+    });
   const drop = (i: number) => {
     const u = up[i];
     if (!u) return;
@@ -128,11 +143,12 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
     await Promise.all(men.map((m) => (m.outfit ? loadStreet(LEVEL, piecesOf(m.outfit)).catch(() => undefined) : null)));
     if (dead || mine !== turn) return;
     let fresh = false;
+    const worn = everything ? "all" : men.map((m) => m.outfit);
     men.forEach((m, i) => {
       const k = JSON.stringify(m);
       if (up[i]?.key === k) return;
       drop(i);
-      const u = make(m, k);
+      const u = withPaint(worn, () => make(m, k));
       // (The shape of somebody, not a person yet.)
       if (m.dark) for (const x of u.man.meshes) x.material = shape;
       scene.add(u.ath.root);
@@ -143,8 +159,7 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
     // (or the word that he is on his way), where it used to freeze the page. A phone that can't goes straight on.
     if (fresh) {
       building++;
-      const done = () => void building--;
-      void Promise.race([r.compileAsync(scene, cam), new Promise((ok) => setTimeout(ok, 45000))]).then(done, done);
+      void built(scene).then(() => void building--);
     }
     for (let i = men.length; i < up.length; i++) drop(i);
   };
@@ -174,7 +189,7 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
       }
       stand(u, dt, t / 1000, alone ? "i_tall" : POSES[i % 3]!);
     });
-    if (building) return;
+    if (building || lost()) return;
     r.render(scene, cam);
     there ||= up.some(Boolean);
   };
@@ -183,6 +198,20 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
     show: (m: readonly StageMan[]) => void show(m),
     /** Whether somebody has been drawn yet (the first picture of a man is the long one: the screen says so meanwhile). */
     there: () => there,
+    lost,
+    /**
+     * Gets the paint of every garment, print and pattern ready behind him, once (seconds, off the frame). The small pictures wait for it; asked
+     * for before he stands there it would only keep him waiting.
+     */
+    ahead(m: StageMan): Promise<void> {
+      return (everything ??= (async () => {
+        const u = withPaint("all", () => make(m, "ahead"));
+        await built(u.ath.root);
+        // (Kept until the end: a paint nobody uses any more is thrown away.)
+        if (dead) u.man.dispose();
+        else keep.push(u);
+      })());
+    },
     /** One man alone: turn him (radians), and come closer to a part of him. */
     spin: (by: number) => void (turnTo += by),
     look(p: Part, turn = 0.3) {
@@ -195,14 +224,15 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
       if (m.outfit) await Promise.all([loadStreet(LEVEL, piecesOf(m.outfit)), loadPrints()]).catch(() => undefined);
       if (dead) return "";
       // (His paint first, off the frame: this draws him at once, and the first time that stood the page still for seconds.)
-      const u = make(m, "shot");
-      await Promise.race([r.compileAsync(u.ath.root, cam, scene), new Promise((ok) => setTimeout(ok, 45000))]).catch(() => undefined);
+      const u = withPaint(everything ? "all" : [m.outfit], () => make(m, "shot"));
+      await everything;
+      await built(u.ath.root);
       while (building && !dead) await new Promise((ok) => setTimeout(ok, 60));
       await new Promise((ok) => requestAnimationFrame(ok));
       const px = Math.min(canvas.width, canvas.height, 224);
       const out = document.createElement("canvas");
       const g = out.getContext("2d");
-      if (dead || px < 32 || !g) {
+      if (dead || lost() || px < 32 || !g) {
         u.man.dispose();
         return "";
       }
@@ -233,6 +263,7 @@ export async function openStage(canvas: HTMLCanvasElement, LEVEL: 0 | 1 = 1) {
       cancelAnimationFrame(raf);
       watch.disconnect();
       up.forEach((_, i) => drop(i));
+      for (const u of keep) u.man.dispose();
       floor.geometry.dispose();
       floor.material.dispose();
       shape.dispose();

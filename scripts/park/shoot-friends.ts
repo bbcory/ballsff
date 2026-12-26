@@ -355,6 +355,90 @@ async function each() {
   }
 }
 
+const PICK = `[0,1].forEach((k) => { const d = F(k); if (!d) return; (d.querySelector('button[class*="h-[70px]"]') || d.querySelector('button[class*="h-14 border"]'))?.click(); })`;
+// Football for two, one of them leaves in the middle: what the other sees, and that his game goes on to its card.
+async function footLeave() {
+  if (!(await intoRoom("foot=1&men=1&to=6"))) return;
+  console.log("ready:", await js("tap(1, \"I'm ready\")"));
+  await Bun.sleep(1200);
+  console.log("start:", await js("tap(0, 'Play')"));
+  const FIELD = "[0,1].every((k) => !!F(k).querySelector('canvas') && !says(k).includes('Joining'))";
+  if (!(await until("the game on both", FIELD, 40))) return;
+  for (let i = 0; i < 28; i++) {
+    await js(PICK);
+    await Bun.sleep(700);
+  }
+  await shot("leave-1-before");
+  await both("before");
+  // The friend's phone is gone (its page is closed).
+  await js("document.querySelectorAll('iframe')[1].src = 'about:blank'");
+  for (const [n, wait] of [[2, 1500], [3, 3000], [4, 8000]] as const) {
+    await Bun.sleep(wait);
+    await shot(`leave-${n}-after`);
+    console.log(`after he left (${n}):`, await js("says(0)"));
+  }
+  for (let i = 0; i < 260; i++) {
+    if ((await js("says(0).includes('You win') || says(0).includes('You lost')")) === true) break;
+    await js(`(() => { const d = F(0); (d.querySelector('button[class*="h-[70px]"]') || d.querySelector('button[class*="h-14 border"]'))?.click(); })()`);
+    await js("tap(0, 'Leave')");
+    await Bun.sleep(700);
+  }
+  await Bun.sleep(1200);
+  await shot("leave-5-end");
+  console.log("at the end:", await js("says(0)"));
+}
+
+// Football for two: the room, the field on both phones, the card, Again.
+async function foot() {
+  if (!(await intoRoom("foot=1&men=1&to=6"))) return;
+  await shot("foot-1-room");
+  await both("room");
+  console.log("ready:", await js('tap(1, "I\'m ready")'));
+  await Bun.sleep(1200);
+  console.log("start:", await js("tap(0, 'Play')"));
+  const FIELD =
+    "[0,1].every((k) => !!F(k).querySelector('canvas') && !says(k).includes('Joining'))";
+  for (const n of [1, 2]) {
+    if (!(await until(`game ${n} on both`, FIELD, 40))) {
+      await shot(`foot-no-game-${n}`);
+      return;
+    }
+    await Bun.sleep(3000);
+    await shot(`foot-${n * 2}-game-${n}`);
+    await both(`game ${n}`);
+    if (n === 2) return;
+    // Nobody presses: the computer picks for whoever lets his time run out. Pictures along the way.
+    for (let i = 0; i < 300; i++) {
+      if ((await js(CARD)) === true) break;
+      // Whoever has a choice takes the first one at once, so the downs follow each other quickly.
+      await js(PICK);
+      // The field's own end: one button, Leave, which goes to the card.
+      if ((await js("[0,1].some((k) => [...F(k).querySelectorAll('button')].some((b) => b.textContent.trim() === 'Leave'))")) === true) {
+        await Bun.sleep(600);
+        await shot("foot-2b-end");
+        await both("the field's end");
+        await js("[0,1].forEach((k) => tap(k, 'Leave'))");
+      }
+      if (i === 20 || i === 70 || i === 150) {
+        await shot(`foot-2-game-1-${i}`);
+        await both(`after ${i * 0.7} s`);
+      }
+      await Bun.sleep(700);
+    }
+    if ((await js(CARD)) !== true) {
+      await shot("foot-no-card");
+      await both("no card in time");
+      return;
+    }
+    await Bun.sleep(800);
+    await shot("foot-3-card");
+    await both("card");
+    console.log("friend, Again:", await js("tap(1, 'Again')"));
+    await Bun.sleep(1500);
+    console.log("maker, Again:", await js("tap(0, 'Again')"));
+  }
+}
+
 async function play(tag: string, sideways: boolean) {
   const [w, h] = sideways ? [890, 830] : [830, 880];
   await call("Emulation.setDeviceMetricsOverride", {
@@ -469,6 +553,8 @@ async function play(tag: string, sideways: boolean) {
 console.log(`park-online friends, ${MS} ms each way, ${LOST} lost`);
 if (WHICH === "gymtap") await gymTap();
 else if (WHICH === "each") await each();
+else if (WHICH === "foot") await foot();
+else if (WHICH === "footleave") await footLeave();
 else if (WHICH === "gym") await gym();
 else if (WHICH === "men") for (const bent of ["", "high", "long", "nolook"]) await men(bent);
 else {

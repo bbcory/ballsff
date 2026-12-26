@@ -300,8 +300,9 @@ export class FootGame<D extends FootDoor = FootDoor> implements LinkGame {
     this.since = [];
     this.events.push(["t", ...this.top]);
   }
+  /** Over once the door has shown the last play and turned to its end: the link stops stepping a game that is over. */
   over() {
-    return this.core.door.over() !== null;
+    return this.core.door.over() !== null && this.now().stage === "over";
   }
   score(): [number, number] {
     const [a, b] = this.now().score;

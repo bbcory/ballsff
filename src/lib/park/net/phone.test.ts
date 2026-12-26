@@ -121,6 +121,37 @@ describe("the link, on a game that only counts", () => {
     expect(game.lates.filter((l) => l >= 4).length).toBeGreaterThan(game.lates.length / 2);
   });
 
+  it("a slow picture that is lost is asked for at once: the far screen never stands for long on a bad line", () => {
+    // A game where nothing much goes on, so pictures are far apart (about half a second), with three messages in ten lost.
+    const stands = (ask: boolean) => {
+      const was = PARK_NET.late;
+      (PARK_NET as { late: number }).late = ask ? was : 1e9;
+      const line = new PretendLine(makeRng(8), { ms: 75, lost: 0.3 });
+      const kit: LinkKit = {
+        game: (s) => Object.assign(new Counter(s as never), { calm: () => true }),
+        copy: () => new CounterCopy(),
+      };
+      const phones = [0, 1].map(
+        (seat) =>
+          new ParkPhone({ room: "r", seat, line: [0, 1], kit, wire: line.wire(seat), begin: true }),
+      );
+      let [longest, k, since] = [0, -1, 0];
+      for (let now = 0; now < 55_000; now += 1000 / 60) {
+        line.advance(now);
+        for (const p of phones) p.tick(now);
+        const at = phones[1]!.state().k;
+        if (at !== k) [k, since] = [at, now];
+        else if (now > 3000) longest = Math.max(longest, now - since);
+      }
+      (PARK_NET as { late: number }).late = was;
+      expect(phones[0]!.role).toBe("host");
+      return longest;
+    };
+    // Without asking, three lost in a row stand for close to two seconds. With it, a second and a quarter at the worst (the asking can be lost too).
+    expect(stands(false)).toBeGreaterThan(1700);
+    expect(stands(true)).toBeLessThan(1300);
+  });
+
   it("things that happen once reach every phone once, in order", () => {
     const r = room([0, 1, 2], 150, 0.2);
     r.run(70);
@@ -358,9 +389,8 @@ describe("today's five-on-five, three people sharing a team, a whole game agains
     expect(t.twoHosts).toBe(0);
     // The far phones' picture is about the delay plus half the gap between pictures old, and never stands still for long.
     expect(t.ageSum / t.ageN).toBeLessThan(75 + 130);
-    // (With one message in ten lost, two whole pictures in a row can be: then it stands until the third, about 1.7 s. Which game that
-    // happens in is luck, and changes with every change of the rules.)
-    expect(t.longest).toBeLessThan(2000);
+    // (A slow picture that is lost is asked for at once, so even two lost in a row don't stand for long.)
+    expect(t.longest).toBeLessThan(1300);
   }, 120_000);
 
   it("survives a player closing the app, then the host closing the app, and all three finish with the same result", () => {
@@ -427,7 +457,7 @@ describe("the squad game: three friends against a computer team, to 21", () => {
     expect(t.wrong).toBe(0);
     expect(t.twoHosts).toBe(0);
     // (That includes the wait for the word that it is over: the end is said several times quickly.)
-    expect(t.longest).toBeLessThan(1500);
+    expect(t.longest).toBeLessThan(1100);
   }, 120_000);
 
   it("survives a player closing the app and then the host closing the app: all three finish with the same result", () => {
@@ -746,6 +776,27 @@ describe("friends in the Old Gym, five on five", () => {
     expect(runIn(runOut(g3), 3)).toEqual(g3);
   });
 
+  it("the wins in a row before this game reach the game, the same on every phone, and a new phone running it keeps them", () => {
+    const ids = ["a", "b"];
+    // Three games won: the room's run says 3 before the fourth.
+    let run = runOut(gymNext(null, false, ids, 5));
+    for (let g = 0; g < 3; g++) run = runOut(gymNext({ ids, run }, true, ids, 6 + g));
+    const go = { seed: 9, ids, run };
+    const [one, two] = [gymFromRoom(go), gymFromRoom(JSON.parse(JSON.stringify(go)))];
+    expect(one.wins).toBe(3);
+    expect(two.wins).toBe(3);
+    // In the game itself, and in the game another phone starts from a save of it.
+    const game = new SquadGame(one, null);
+    expect(game.g.sim.park?.rules.wins).toBe(3);
+    for (let i = 0; i < 300; i++) game.step();
+    expect(new SquadGame(two, game.save() as never).g.sim.park?.rules.wins).toBe(3);
+    // And on a phone that only draws.
+    expect(new SquadCopy(two, 0).sim.park?.rules.wins).toBe(3);
+    // A fresh run, or one just lost: nothing.
+    expect(gymFromRoom({ seed: 9, ids }).wins).toBeUndefined();
+    expect(gymSetup(9, gymNext({ ids, run }, false, ids, 12)).wins).toBeUndefined();
+  });
+
   it("numbers that are not a run are refused, and the game then starts a fresh run instead of falling over", () => {
     const bad = [
       [0, 9, -1, 0, 1, 2],
@@ -780,7 +831,7 @@ describe("friends in the Old Gym, five on five", () => {
     expect(Math.max(...r[0]!.score)).toBeGreaterThanOrEqual(21);
     expect(t.wrong).toBe(0);
     expect(t.twoHosts).toBe(0);
-    expect(t.longest).toBeLessThan(1500);
+    expect(t.longest).toBeLessThan(1100);
   }, 180_000);
 
   it("the phone running the game closes: the next takes over with the score kept, and both finish alike", () => {

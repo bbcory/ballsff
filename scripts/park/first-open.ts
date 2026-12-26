@@ -209,7 +209,7 @@ for (const P of [WebGL2RenderingContext.prototype, WebGLRenderingContext.prototy
       // (Which shader a long wait was for: three writes each one's name at its top.)
       if (d > 250 && k === "getProgramInfoLog") {
         const src = (this.getAttachedShaders(a[0]) ?? []).map((sh) => this.getShaderSource(sh) ?? "");
-        (window.__slow ??= []).push((d / 1000).toFixed(1) + " s " + ((src.join("").match(/#define SHADER_NAME (\\S+)/) ?? [])[1] ?? "?") + " (" + Math.round(src.join("").length / 1000) + "k letters" + (/USE_SKINNING/.test(src.join("")) ? ", a man" : "") + ")" + (window.__WHO ? " BY " + (new Error().stack ?? "").split("\\n").slice(2, 9).map((l) => l.trim().replace(/^at /, "").replace(/\\(?http.*\\/assets\\//, "(").slice(0, 60)).join(" < ") : ""));
+        (window.__slow ??= []).push((d / 1000).toFixed(1) + " s " + ((src.join("").match(/#define SHADER_NAME (\\S+)/) ?? [])[1] ?? "?") + " (" + Math.round(src.join("").length / 1000) + "k letters" + (/USE_SKINNING/.test(src.join("")) ? ", a man" : "") + ")" + (window.__WHO ? " BY " + (new Error().stack ?? "").split("\\n").slice(2, 22).map((l) => l.trim().replace(/^at /, "").replace(/\\(?http.*\\/assets\\//, "(").slice(0, 60)).join(" < ") : ""));
       }
       // (Every shader as it is handed over, for DUMP: which versions there are and when each one comes.)
       // (Built off the frame: how long from handing it over until the driver says it is done.)
@@ -358,7 +358,8 @@ for (const store of (process.env["STORES"] ?? "empty,full").split(",")) {
   all.push(...(await wait(`${store}-2-closet`, `window.__drawn()`)));
   await ask(`new Promise((ok) => setTimeout(ok, 1500))`);
   all.push(...asked.values());
-  await tap("Back");
+  // (The closet's way out is "Done" since it has a Front and a Back of the shirt; it was "Back".)
+  await tap((await ask(`!!window.__btn("Done")`)) ? "Done" : "Back");
   for (let i = 0; i < 100 && !(await ask(`!!window.__btn("Play")`)); i++) await Bun.sleep(100);
   fresh();
   await tap("Play");

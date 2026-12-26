@@ -38,12 +38,14 @@ localStorage.setItem("bb-hoop-moves", "1");
 localStorage.setItem("bb-career-sport", sport);
 
 const LOOK = { skin: "#8d5a3c", head: "a", face: {}, hair: { style: "short", color: "#15110f" }, beard: { style: "goatee", color: "#15110f" }, shape: {}, tattoos: {} };
+// (&dressed=1, football: things nobody can miss, to see that his gear is there.)
+const DRESSED: Record<string, string> = sport === "nfl" && new URLSearchParams(location.search).has("dressed") ? { helmetFinish: "chrome", visor: "gold", mask: "robot", gloves: "qb", towel: "front", towelColor: "#ff2d9b" } : {};
 function make(kit: Kit): CareerSave {
   const pos = sport === "nba" ? "SG" : "WR";
   const t = kit.engine.tables[pos]!;
   const pie = t.pies.sets.skill[0] ? pieOf(t, t.pies.sets.skill[0], t.pies.sets.body.at(-1)!) : undefined;
   const build = settle(t, blankBuild(t, undefined, pie));
-  return newCareer(kit, sport, 0, { first: "Jay", last: "Rivers", num: "7", town: "Akron", origin: kit.world.origins[0]!.id, build, look: LOOK as never, gear: { home: {} } }, 2026, 7, 1);
+  return newCareer(kit, sport, 0, { first: "Jay", last: "Rivers", num: "7", town: "Akron", origin: kit.world.origins[0]!.id, build, look: LOOK as never, gear: { home: DRESSED } }, 2026, 7, 1);
 }
 const say = (t: string, who = "coach") => ({ who, name: who === "narrator" ? "" : "Coach Hale", t });
 const scene = (place: string) => ({

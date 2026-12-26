@@ -200,7 +200,7 @@ export class PlayerView {
     if (this.rig) await new Promise((ok) => requestAnimationFrame(ok));
     if (this.dead || n !== this.seq) return;
     await Promise.all([loadAthletes("nba"), v.sport === "nfl" ? loadAthletes("nfl") : null, loadHero(0, v.sport === "nfl").catch(() => undefined)]);
-    if (this.arcade && v.sport === "nfl") this.dresser ??= await import("./nfl/world/arcade-gear").then((m) => m.dressArcadePlayer, () => null);
+    if (this.arcade && v.sport === "nfl") this.dresser ??= await import("./nfl/world/arcade-gear").then((m) => ((this.paintOn = m.gearPaintOn), m.dressArcadePlayer), () => null);
     if (this.dead || n !== this.seq) return;
     const team: TeamLook = { body: v.colors.c, edge: v.colors.c2, ink: ink(v.colors.c), word: v.colors.word };
     const ent = entOf(v);
@@ -212,8 +212,12 @@ export class PlayerView {
     this.ent = ent;
     const holder = new THREE.Group();
     holder.add(rig.root);
-    if (v.sport === "nfl") this.suitUp(v, rig);
-    else {
+    if (v.sport === "nfl") {
+      // (Painted with the gear's lines in it from the start: one version of the paint, not two.)
+      const off = this.paintOn?.();
+      this.suitUp(v, rig);
+      off?.();
+    } else {
       // What he wears: cut from his own body, so it fits whatever build he has.
       if (!modern) dress(rig.skin.geometry, v.wear ?? {}, { H: rig.H, reach: 1, righty: v.look.hand !== "left" });
       rig.finishStanding();
@@ -254,6 +258,7 @@ export class PlayerView {
   }
   /** The arcade man's football gear, once it has come down. */
   private dresser: GearDresser | null = null;
+  private paintOn: (() => () => void) | null = null;
   /** Football: his own head (face, hair, beard) on the body in pads. */
   private suitUp(v: ViewOf, rig: Rig) {
     const { H, body: ath, build } = rig;

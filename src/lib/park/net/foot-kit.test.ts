@@ -240,6 +240,8 @@ describe("football Park through the link", () => {
       expect(next.game!.over()).toBe(true);
       expect(Math.max(...next.game!.score())).toBeGreaterThanOrEqual(26);
       expect(next.state().over).toBe(true);
+      // The game is stepped on until the screen has its end: not stopped at the last touchdown.
+      expect(doorOf(next)!.picture().stage).toBe("over");
     },
   );
 });

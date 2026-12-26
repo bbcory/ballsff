@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { ROOM } from "@/lib/park/net/room";
 import { SWATCHES } from "../menu/closet-colors";
 import { KINDS } from "../menu/closet-items";
@@ -46,6 +46,11 @@ describe("what the Park's clothes are printed with", () => {
       }
   });
 
+  it("an outfit kept with a drawing that was drawn anew has the new one, and nothing names the old sheet", () => {
+    const o = readOutfit(JSON.stringify({ ...FITS[0]!.o, front: "fireball", back: "gator", hatF: "gator" }))!;
+    expect([o.front, o.back, o.hatF]).toEqual(["fuse", "bones", "bones"]);
+    expect(readdirSync("public/rebuild-data/arcade").filter((f) => f.startsWith("cloth-"))).toEqual([CLOTH_FILE]);
+  });
   it("the fullest outfit there can be still fits, an old one is what it was, and nonsense is left out", () => {
     const long = (l: readonly { v: string }[]) => [...l].sort((p, q) => q.v.length - p.v.length)[0]!.v;
     const full = { ...FITS[0]!.o, hat: "capback", topP: "patches", low: "joggers", number: true, chain: "silver", shoes: "hightop", band: "thin", bandC: "#123456", glasses: "shades", glassC: "#123456", wrist: "right", wristC: "#123456", socks: "high", sockC: "#123456", sleeve: "right", sleeveC: "#123456", bag: "yes", bagC: "#123456", topX: long(TILES), lowX: long(TILES), front: long(PRINTS), back: long(PRINTS), hatX: long(TILES), hatF: long(PRINTS), shoeX: long(TILES), shoeC2: "#123456", printC: "#123456", numX: long(NUMBERS) } as Outfit;

@@ -21,6 +21,7 @@ import { setParkField } from "@/lib/park/field";
 import { ENGINE_PRESSES, LOT_CLOCK, LOT_PRESSES, LotDoor } from "@/lib/park/football/lot/door";
 import type { LotCall, LotDown } from "@/lib/park/football/lot/game";
 import { LotGame } from "@/lib/park/football/lot/game";
+import { FIELD_W } from "@/lib/rebuild/play/design";
 import { footballLineup } from "@/lib/park/football/brain/men";
 import { lineupOf } from "@/lib/park/football/down";
 import { AirPracticeScreen } from "@/components/rebuild/gameday/air-practice";
@@ -60,6 +61,8 @@ export interface LotDrive {
   tryFor(n: 1 | 2): void;
   press(what: string, ...args: (number | string | undefined)[]): void;
   stick(x: number, y: number): void;
+  /** The friend across the field, as the scoreboard names him (up to 12 letters); without it, THEM. */
+  them?: string | undefined;
 }
 /**
  * The camera of free football: behind him, wide enough to run, and never swinging by itself while he runs. When a ball is up it rises and
@@ -174,6 +177,8 @@ const bestKept = () => {
     return 0;
   }
 };
+/** The Lot as the practice's ground, in yards from its line (the Lot's 62): sideline to sideline, and two yards short of the fence behind the far end zone. */
+const ROOM = { left: 0, right: FIELD_W, far: 46 };
 /** Balls alone before the corner comes by himself. */
 const ALONE = 6;
 /**
@@ -196,7 +201,7 @@ function Practice({ seed, me, onLeave }: { seed: number; me?: LotYou | undefined
       // (A phone that keeps nothing: the best is this visit's.)
     }
   };
-  return <AirPracticeScreen off={off} def={def} kit={kitFor(US, them)} onClose={onLeave} flow={{ alone: ALONE, best: bestKept(), onBest: kept }} />;
+  return <AirPracticeScreen off={off} def={def} kit={kitFor(US, them)} onClose={onLeave} flow={{ alone: ALONE, best: bestKept(), onBest: kept }} room={ROOM} />;
 }
 
 function Game({ team, seed, me, rules, drive, onLeave, onAgain, onNext }: { team: string; seed: number; me?: LotYou | undefined; rules?: FootRules | undefined; drive?: LotDrive | undefined; onLeave: () => void; onAgain: () => void; onNext: (team: string) => void }) {
@@ -333,7 +338,7 @@ function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door:
     <div className="pointer-events-none mx-auto mt-1 flex w-fit items-center gap-3 rounded-xl border border-border bg-background/85 px-3 py-1 text-[13px] font-bold tabular-nums">
       <span>YOU {score[0]}</span>
       <span className="text-muted-foreground">
-        {k === 0 ? them.ab : "THEM"} {score[1]}
+        {door.pair ? (drive?.them?.trim().slice(0, 12) || "THEM") : them.ab} {score[1]}
       </span>
       {stage !== "over" && <span className="text-[11px] font-semibold text-muted-foreground">{game.where()}</span>}
       <span ref={lights} className="flex gap-1" aria-hidden>
