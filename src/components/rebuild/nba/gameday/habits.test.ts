@@ -16,20 +16,23 @@ describe("one on one: his habit in his body", () => {
         const b = habitBody(game.sim, his)!;
         all.add(n === 1 ? `with ${b.handle}` : `on ${b.guard}`);
       }
-      expect(all.size).toBe(1);
-      return [...all][0];
+      return [...all].sort();
     });
-    expect(seen).toEqual(["with o_tall", "on gd_back", "on gd_low"]);
+    // (Deacon only says it where he really gives room.)
+    expect(seen).toEqual([["with o_tall"], ["on gd_back", "on guard"], ["on gd_low"]]);
   });
   it("a man without a way of guarding of his own shows whether he is up on you or off you", () => {
-    expect(bodyOf("shoots", true)!.guard).toBe("gd_back");
-    expect(bodyOf("shoots", false)!.guard).toBe("gd_chest");
-    expect(bodyOf("back", false)!.guard).toBe("gd_back");
-    expect(bodyOf(null, true)).toBeNull();
+    expect(bodyOf("shoots", true, 7)!.guard).toBe("gd_back");
+    expect(bodyOf("shoots", false, 2.7)!.guard).toBe("gd_chest");
+    expect(bodyOf("back", true, 7)!.guard).toBe("gd_back");
+    expect(bodyOf(null, true, 7)).toBeNull();
+    // Never room that isn't there, nor a wall he isn't.
+    expect(bodyOf("back", true, 3.5)!.guard).toBe("guard");
+    expect(bodyOf("up", false, 6)!.guard).toBe("guard");
   });
   it("where nothing drawn says it, nothing is promised; left and right are hands", () => {
-    expect(bodyOf("jumps", false)).toEqual({});
-    expect(bodyOf("left", true)!.hand).toBe(1);
-    expect(bodyOf("right", true)!.hand).toBe(-1);
+    expect(bodyOf("jumps", false, 2.7)).toEqual({ guard: "guard" });
+    expect(bodyOf("left", true, 7)!.hand).toBe(1);
+    expect(bodyOf("right", true, 7)!.hand).toBe(-1);
   });
 });
