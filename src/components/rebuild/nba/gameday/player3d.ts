@@ -2724,7 +2724,7 @@ export class Rig {
     this.bit = null;
     // (The shot is over for him, whatever the game still counts of it.)
     this.lost = !!e.shot;
-    ath.play(id as Move, (infoOf(id as Move).n - 1) / 30, { in: 0.07, out: 0.2, mirror: !this.righty });
+    ath.play(id as Move, (infoOf(id as Move).n - 1) / 30, { in: 0.09, out: 0.2, mirror: !this.righty });
     ath.grounded = this.up > 0;
     return true;
   }
