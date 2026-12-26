@@ -14,6 +14,7 @@ import { Finishes, roll } from "./finishes";
 import { arcadeMoves, infoOf } from "@/components/rebuild/athlete/athlete";
 import type { Move } from "@/components/rebuild/athlete/athlete-data";
 import { Room } from "./room";
+import { CutOff } from "./cutoff";
 import { has, packsSoon } from "@/components/rebuild/athlete/packs";
 import { celebrates } from "./acts";
 import { beatenMan, endOf, feelOf } from "./acts2";
@@ -467,6 +468,8 @@ export interface Guest {
 
 /** Seconds the mark takes to the man who is you now. */
 const GOES = 0.3;
+/** How far over the joint his head sits on the sign ends (feet): his head, his hair, and a hand. */
+const SIGN = 1.12;
 
 const _aim = new THREE.Vector3();
 const _hipsAt = new THREE.Vector3();
@@ -1328,6 +1331,7 @@ export class Court3D {
   private whose = "";
   /** Seconds it has been his. */
   private hisT = 9;
+  private readonly cuts = new CutOff();
   private lastHeld = -1;
   private lowPass = false;
   /** What a shot is about to do, for whoever has a hand up at it. */
@@ -2068,8 +2072,16 @@ export class Court3D {
 
   /** Arcade: where "YOU" is written: over his head, and on its way there just after he has become you. */
   youAt(e: Ent): [number, number] | null {
-    // (His head as he is drawn: in a check he stands a step to the side of where the game has him.)
-    this.tmp.set(this.wx(e.x) + this.stepped(e.i, "x"), e.z + e.pl.ht / 12 + 0.5, this.wz(e.y) + this.stepped(e.i, "z")).project(this.cam);
+    // (A hand above his own head as he is drawn, bent down or in the air or a step aside in a check. Hung where a man standing up would have his, it
+    //  pointed at whoever stood behind him. Eased up and down: his head nods as he runs, the sign doesn't.)
+    const rig = this.rigs[e.i];
+    if (rig) rig.headAt(this.tmp).setY(this.tmp.y + SIGN);
+    else this.tmp.set(this.wx(e.x), e.z + e.pl.ht / 12 + 0.5, this.wz(e.y));
+    const near = e.i === this.saidOf && Math.abs(this.tmp.y - this.saidY) < 4;
+    this.saidY = near ? this.saidY + (this.tmp.y - this.saidY) * (1 - Math.exp(-(this.clock - this.saidWhen) * 12)) : this.tmp.y;
+    this.saidWhen = this.clock;
+    this.tmp.y = this.saidY;
+    this.tmp.project(this.cam);
     const p: [number, number] | null = this.tmp.z > 1 ? null : [(this.tmp.x * 0.5 + 0.5) * this.w, (-this.tmp.y * 0.5 + 0.5) * this.h];
     if (!p) return null;
     if (e.i !== this.saidOf) {
@@ -2081,6 +2093,8 @@ export class Court3D {
     return this.saidAt;
   }
   private saidOf = -1;
+  private saidY = 0;
+  private saidWhen = 0;
   private saidGo = -9;
   private saidFrom: [number, number] | null = null;
   private saidAt: [number, number] | null = null;
@@ -2279,6 +2293,9 @@ export class Court3D {
     cx.ballState = b.state;
     cx.rim.set(0, CT.rimH, flip ? CT.len - CT.rimY : CT.rimY);
     // (In a check it is in the hands of whoever has it there, whatever the game says.)
+    // (The man who slides with the ball: run into, or beaten.)
+    const cut = arcadeMoves() ? this.cuts.see(sim) : null;
+    if (cut) this.rigs[cut.i]?.act(cut.k, this.rigs[cut.by]!.root.position, cut.how, sim.n);
     const holder = b.state === "held" && !this.check ? b.holder : -1;
     // (He has only just got it: it is where it was drawn, not where the last man to hold one had it.)
     if (holder >= 0 && (holder === this.lastBallOf || !arcadeMoves())) cx.ball.copy(this.lastBall);
@@ -2564,7 +2581,8 @@ export class Court3D {
     if (me && me.i !== this.wasMe) {
       // (Arcade: the mark itself goes over to him, across the floor, and the eye goes with it.)
       if (this.loud && this.wasMe >= 0 && this.mark.position.lengthSq() > 0) (this.markFrom.copy(this.mark.position), (this.markGo = 0));
-      if (this.wasMe >= 0 && sim.mode === "half") this.fx.spawn("ring", this.wx(me.x), 0.05, this.wz(me.y), 0xffc83a, 1.4, 6.5, 0.45, 0.9);
+      // (And nothing gold at the feet of the next one before it is there: people took him for the one.)
+      if (!this.loud && this.wasMe >= 0 && sim.mode === "half") this.fx.spawn("ring", this.wx(me.x), 0.05, this.wz(me.y), 0xffc83a, 1.4, 6.5, 0.45, 0.9);
       this.wasMe = me.i;
     }
     this.paintUnder(me && !(this.ringOut.visible && cueOn === me) ? me : undefined, dt);

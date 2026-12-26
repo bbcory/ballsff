@@ -6,9 +6,10 @@
  * own light and whether the ball has been taken back. A save is the park game's own: the score, who has the ball and
  * which seats are people. Loading it costs the possession, never the score.
  */
-import type { Cue } from "@/lib/rebuild/nba/play/arcade";
+import { READ, type Cue } from "@/lib/rebuild/nba/play/arcade";
+import { IDEAL, LIFT, perfectHalf, SHOT, shotRating } from "@/lib/rebuild/nba/play/shot";
 import { GuestLink, HostLink, type Snap } from "@/lib/rebuild/nba/play/net";
-import { IN, topOf, type Ent, type Ev, type HoopSim } from "@/lib/rebuild/nba/play/sim";
+import { IN, topOf, type Ent, type Ev, type HoopSim, type ShotState } from "@/lib/rebuild/nba/play/sim";
 import { AWAY, ParkGame, type ParkSave, type ParkSetup } from "@/lib/park/game/game";
 import type { LinkCopy, LinkGame, LinkKit, Press } from "./types";
 
@@ -39,6 +40,15 @@ interface SquadSave {
 
 /** How far ahead a phone draws its own man: never more than `most` seconds of running, and `part` of his top speed. */
 export const LEAD = { most: 0.25, part: 0.85 };
+
+/**
+ * A phone's own jump shot begins on its own screen in the picture of the press (a trial, off unless `SquadCopy.early`).
+ * Only a jump shot from `far` feet and more: there this phone's picture knows what the game will make of the press 99
+ * times in 100. Nearer the rim it can't tell a lay-up from a dunk from a jump shot (one in eight wrong), and a dunk that
+ * turns into a jump shot is worse than a shot that starts late. `wait`: seconds past the usual way there and back
+ * before a shot the game never spoke of is taken back.
+ */
+export const EARLY = { far: 12, wait: 0.2 };
 
 const BUTTONS = new Set<number>([
   IN.shootDown,
@@ -178,6 +188,12 @@ export class SquadCopy implements LinkCopy {
    * the thumb at once. `lead` 0 turns it off (he then waits for the picture like everybody else).
    */
   lead = LEAD.most;
+  /** His own jump shot begins at once on this phone (see EARLY). */
+  early = false;
+  /** The shot this phone began by itself and the host hasn't spoken of yet, and how long it still waits for that word. */
+  private mine: { shot: ShotState; left: number } | null = null;
+  /** Early shots: begun here, then what the host's word made of each (it stood, taken back, another kind), and release marks moved. */
+  readonly earlyN = { begun: 0, stood: 0, back: 0, other: 0, moved: 0, why: [] as string[] };
   private want: [number, number] = [0, 0];
   private off: [number, number] = [0, 0];
   private ball: [number, number] = [0, 0];
@@ -201,9 +217,37 @@ export class SquadCopy implements LinkCopy {
   }
   apply(picture: unknown) {
     const p = picture as SquadPicture;
+    // (A shot this phone began by itself is put aside for the picture: what the host says of it is taken whole, with
+    // the host's own release mark and windows, and only its clock is kept.)
+    const m = this.mine;
+    const mine = m ? this.man() : null;
+    if (mine) mine.shot = null;
     if (this.link.apply(p.s)) this.ball = [0, 0];
+    else if (m && mine) (mine.shot = m.shot), (mine.act = "shoot");
     // On this phone "the man in hand" is always this seat's own, whoever the host's game has in hand.
     const me = this.man();
+    if (m && me && me.shot !== m.shot) {
+      const has = this.sim.ball.state === "held" && this.sim.ball.holder === me.i;
+      if (me.shot) {
+        // The host's word: he is shooting. The same kind goes on from where this phone has it; another kind starts as told.
+        if (me.shot.kind !== m.shot.kind) this.earlyN.other++;
+        else {
+          this.earlyN.stood++;
+          if (me.shot.ideal !== m.shot.ideal) this.earlyN.moved++;
+          if (me.shot.rel < 0) me.shot.t = Math.max(me.shot.t, m.shot.t);
+        }
+        this.mine = null;
+      } else if (!has || this.sim.phase !== "live" || p.k === 1 || m.left <= 0) {
+        // The host says otherwise (the ball isn't his any more, the whistle), or never spoke of it: taken back.
+        this.earlyN.back++;
+        this.earlyN.why.push(!has ? "the ball wasn't his any more" : m.left <= 0 ? "the host never spoke of it" : "a whistle");
+        this.mine = null;
+      } else {
+        // This picture is older than his press: the shot goes on.
+        me.shot = m.shot;
+        me.act = "shoot";
+      }
+    }
     if (me) this.sim.ctrl[0] = this.sim.ctrl[1] = me.i;
     if (this.sim.arc) this.sim.arc.remote = p.q[this.seat] ?? null;
     if (this.sim.park) this.sim.park.clear = p.c;
@@ -234,9 +278,30 @@ export class SquadCopy implements LinkCopy {
   lag(ms: number) {
     this.trip = Math.max(0.05, Math.min(0.5, ms / 1000));
   }
+  pressed(p: Press) {
+    if (!this.early || p[0] !== IN.shootDown || this.mine) return;
+    const sim = this.sim;
+    const me = this.man();
+    // What the game itself asks before a shot begins (sim.ts `gather`), on this phone's picture.
+    if (!me || sim.phase !== "live" || this.checking || me.act !== "idle" || me.shot) return;
+    // (In a move, off his feet or off balance the game may not take the press: he waits for its word as before.)
+    if (me.mv > 0 || me.jump > 0 || me.stun > 0 || me.down) return;
+    if (sim.ball.state !== "held" || sim.ball.holder !== me.i || (sim.park && !sim.park.clear)) return;
+    const r = sim.peek(me);
+    if (r.kind !== "jumper" || r.dist < EARLY.far) return;
+    const read = !!sim.arc?.rules.read;
+    // (The windows are this phone's guess for the moment before the host says them: his rating from there, nobody on him.)
+    const pw = perfectHalf(shotRating(me.pl.a, r.spot, "jumper", me.pl.cx?.f), "jumper");
+    const shot = { kind: "jumper", t: 0, ideal: IDEAL.jumper + (read ? READ.hang : 0), lift: LIFT.jumper + (read ? READ.feet : 0), rel: -1, read: r, pw, gw: pw + SHOT.goodPad, auto: false, open: 0, gx: me.x, gy: me.y } as ShotState;
+    me.shot = shot;
+    me.act = "shoot";
+    this.mine = { shot, left: this.trip * 1.5 + EARLY.wait };
+    this.earlyN.begun++;
+  }
   ease(dt: number) {
     const sim = this.sim;
     const me = this.man();
+    if (this.mine) this.mine.left -= dt;
     if (me) [me.x, me.y] = [me.x - this.off[0], me.y - this.off[1]];
     this.link.ease(dt);
     if (!me) return;
@@ -271,6 +336,7 @@ export class SquadCopy implements LinkCopy {
     this.sim.events.push(event as Ev);
   }
   reset() {
+    this.mine = null;
     this.off = [0, 0];
     this.ball = [0, 0];
     this.link = new GuestLink(this.sim, 0);

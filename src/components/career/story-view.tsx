@@ -36,7 +36,9 @@ export function StoryView({ scene, me, colors, onDone, onSkipAll, more }: { scen
   const arcade = useArcade();
   const end = useRef<HTMLDivElement>(null);
   const lines = linesOf(scene, pick);
-  const all = shown >= lines.length;
+  // (Arcade: a talk is read as a whole, not a line a tap: what he hears, what he answers, what comes back.)
+  const talk = !!arcade && ["scene", "call", "show", "press", "interview"].includes(scene.kind);
+  const all = talk || shown >= lines.length;
   const asking = all && !pick && !!scene.choices?.length;
   const phone = scene.kind === "text" || scene.kind === "group";
   const paper = scene.kind === "headline" || scene.kind === "feed" || scene.kind === "show";
@@ -197,10 +199,21 @@ export function StoryView({ scene, me, colors, onDone, onSkipAll, more }: { scen
           {skip}
         </header>
         {call || show ? <Face name={scene.name} size={132} /> : <span className="flex-1" />}
-        <div className="cr-caption" data-who={l.who} key={`${shown}${pick}`}>
-          {l.who !== "narrator" && <b>{l.who === "me" ? me.first : l.name}</b>}
-          <p>{l.t}</p>
-        </div>
+        {talk ? (
+          <div className="cr-talk" key={pick ?? ""}>
+            {(pick ? lines.slice(scene.beats.length) : lines).map((x, i) => (
+              <div key={i} className="cr-caption" data-who={x.who} style={{ animationDelay: `${i * 260}ms` }}>
+                {x.who !== "narrator" && <b>{x.who === "me" ? me.first : x.name}</b>}
+                <p>{x.t}</p>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="cr-caption" data-who={l.who} key={`${shown}${pick}`}>
+            {l.who !== "narrator" && <b>{l.who === "me" ? me.first : l.name}</b>}
+            <p>{l.t}</p>
+          </div>
+        )}
         {buttons}
         {!asking && (
           <span className="cr-tap" aria-hidden>

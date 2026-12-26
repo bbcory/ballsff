@@ -28,7 +28,7 @@ import { AHEAD, aside, byHisFeet, givesWay, onTheFloor, openLane, turnShare } fr
 import { callOf, isPerfect, type Call } from "./call";
 import { FLOW, flowing, getBack, giveOver, hurrying, leak, outPass, outStep, runOut, stopBall, takeOut, workIt } from "./flow";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
-import { Park, parkAfter, parkAir, parkBall, parkCheck, parkSlam, parkDefense, parkIn, parkOffense, parkPin, parkPts, parkSteer, parkUnturn, type ParkRules } from "@/lib/park/game/rules";
+import { Park, parkAfter, parkAir, parkBall, parkCheck, parkSlam, parkDefense, parkIn, parkOffense, parkPin, parkPts, parkRun, parkSteer, parkUnturn, type ParkRules } from "@/lib/park/game/rules";
 import { dunkReach, flightSteps, FOOT_AFTER, FOOT_STEPS, FOOT_WINDOW, strideSteps, HOLD_MAX, IDEAL, judge, LIFT, perfectHalf, readFt, readShot, SHOT, shotRating, type Foot, type Grade, type ShotKind, type ShotRead } from "./shot";
 
 export type { Grade, ShotKind, ShotRead } from "./shot";
@@ -1381,6 +1381,7 @@ export class HoopSim {
    * his hands are better than the handle; a reach at nothing leaves him leaning. `mine` = a person pressed it.
    */
   doReach(d: Ent, mine: boolean) {
+    if (!mine && this.park?.free) return;
     if (mine && this.arc) return arcReach(this, d);
     if ((mine ? d.rcd : d.cd) > 0 || d.stun > 0 || d.jump > 0) {
       // Mashing: a beat off balance.
@@ -1437,7 +1438,7 @@ export class HoopSim {
 
   /** The ball changes hands and the trip is over. */
   turnover(k: "steal" | "clock", e: Ent | null, by: Ent | null, how: "pass" | "strip" = "strip", lost = false) {
-    if (this.phase !== "live") return;
+    if (this.phase !== "live" || (this.park?.free && k === "steal" && how === "strip")) return;
     const b = this.ball;
     if (k === "steal" && e && by) {
       e.st.tov++;
@@ -2120,6 +2121,8 @@ export class HoopSim {
         // A timeout: nothing more this step.
       } else if (this.park?.check) {
         parkCheck(this);
+      } else if (this.park?.run) {
+        parkRun(this);
       } else if (this.arc?.out) {
         outStep(this);
       } else if (this.loose()) {

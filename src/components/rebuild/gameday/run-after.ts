@@ -22,7 +22,14 @@ export function bringDown(from: number, last: string | undefined, n = 0, over = 
 
 /** In the end zone: big ones, on the spot; the camera comes round to his front, the ball in his arm. Everybody has his own and keeps it. */
 export const DANCES = ["clArms", "clThrice", "clRound", "clFlex", "clRoar", "clSky"] as const;
-export const danceOf = (seed: number): string => DANCES[Math.abs(Math.trunc(seed)) % DANCES.length]!;
+/** Scoring again in the same go gets more each time: the second, the third; and for all four his knees and a kiss to the sky, only then. (Pack nfl-cheer; the ones that can be read
+ *  from far off with the ball in one arm.) */
+export const MORE = { second: ["clAxe", "clPlane", "clSurf"], third: ["clStar", "clHeel"], all: "clKneeSlide" } as const;
+/** `nth` = which touchdown of his this is in the go (left out: nobody counts, it is his own). */
+export function danceOf(seed: number, nth = 1): string {
+  const s = Math.abs(Math.trunc(seed));
+  return nth >= 4 ? MORE.all : nth === 3 ? MORE.third[s % MORE.third.length]! : nth === 2 ? MORE.second[s % MORE.second.length]! : DANCES[s % DANCES.length]!;
+}
 /** Nobody does it for longer than this (seconds). */
 export const DANCE = 1.45;
 /** Brought down: he and his man lie there until so long after it (seconds). The fall takes about 0.8, and the next ball may come after 1.4. */

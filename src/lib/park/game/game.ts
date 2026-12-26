@@ -27,6 +27,8 @@ export interface ParkSetup {
   to?: number;
   by?: number;
   ones?: boolean;
+  /** One on one (rules.ts `run`): no checks; who has the ball after a basket. */
+  run?: "loser" | "winner";
   /** Who has it first (left out: the seed decides). */
   first?: 0 | 1;
   /** How the squad's computer men think (left out: good teammates). */
@@ -40,6 +42,8 @@ export interface ParkSetup {
    * the other team is the computer's team `foe`. (With it, `foe` only names the look, and both teams' computer men think alike.)
    */
   away?: { squad: PPlayer[]; seats: number[] };
+  /** How that team's computer men think (left out: as the squad's do). */
+  awayBrain?: Brain;
   /** How many games in a row his team had won before this one (sim.park.wins: for the drawing only, no rule reads it). */
   wins?: number;
   /** The Old Gym: five on five on the whole floor against these five. (`squad` is then five, and `foe` only names the game.) */
@@ -112,7 +116,7 @@ export function parkOptions(s: ParkSetup): SimOptions {
     human: [ids.length > 0, ids1.length > 0],
     arcade: { plays: true, stunts: true, ...(s.read ? { read: true } : {}), ...(s.ahead ? { ahead: true } : {}) },
     ...(ids.length || ids1.length ? { career: { team: 0 as const, id: ids[0] ?? s.squad[0]!.id, chem: 75, trust: 40, key: 0, par: Math.max(0, 6 * (1 - foe.brain.adapt * 1.1)) } } : {}),
-    park: { to: s.to ?? 21, by: s.by ?? 2, ...(s.ones ? { ones: true } : {}), first: from ? from.off : (s.first ?? ((s.seed & 1) as 0 | 1)), ...(from?.tops ? { tops: from.tops } : {}), brains: [s.mates ?? MATES, s.away ? (s.mates ?? MATES) : foe.brain], persons: ids, ...(ids1.length ? { persons1: ids1 } : {}), ...(s.wins && s.wins > 0 ? { wins: s.wins } : {}) },
+    park: { to: s.to ?? 21, by: s.by ?? 2, ...(s.ones ? { ones: true } : {}), ...(s.run ? { run: s.run } : {}), first: from ? from.off : (s.first ?? ((s.seed & 1) as 0 | 1)), ...(from?.tops ? { tops: from.tops } : {}), brains: [s.mates ?? MATES, s.away ? (s.awayBrain ?? s.mates ?? MATES) : foe.brain], persons: ids, ...(ids1.length ? { persons1: ids1 } : {}), ...(s.wins && s.wins > 0 ? { wins: s.wins } : {}) },
   };
 }
 

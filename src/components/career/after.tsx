@@ -5,6 +5,7 @@ import type { CareerSport, GameAsk, GameResult } from "@/lib/career/contract";
 import { RARITIES } from "@/lib/career/contract";
 import type { Kit, Out } from "@/lib/career/core";
 import { followers, gameLine } from "@/lib/career/stats";
+import { towardLine } from "@/lib/career/practice";
 import { isOffer, newsOf } from "@/lib/career/week";
 import { useArcade } from "./arcade-place";
 import { clean, letter } from "./bits";
@@ -24,6 +25,7 @@ export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, onD
   const moment = result.moments.find((m) => m.text.length > 14)?.text;
   const [box, setBox] = useState(false);
   // (After a beating a school's offer comes last and quietly: story/chapter-nba.ts and nfl/world/scenes-hs.ts have somebody speak first.)
+  const pay = out.goalPay;
   const badly = result.score[1] - result.score[0] >= (ask.sport === "nba" ? 25 : 30);
   const offer = isOffer;
   // A new star and the schools that called are what a senior year is about: first, not last (arcade).
@@ -80,10 +82,19 @@ export function AfterGame({ kit, sport, ask, result, out, fansWas, attrName, onD
           {ask.goals!.map((g, i) => (
             <li key={g.k} className="flex min-h-12 items-center justify-between px-4 text-[15px]">
               <span>{g.t}</span>
-              <b className={result.goals?.[i] ? "text-primary" : "text-muted-foreground"}>{result.goals?.[i] ? "Done" : "Missed"}</b>
+              <b className={result.goals?.[i] ? "text-primary" : "text-muted-foreground"}>{result.goals?.[i] ? (pay ? `Done, +${Math.round(pay.each * 100)}%` : "Done") : "Missed"}</b>
             </li>
           ))}
         </ul>
+      )}
+      {pay && pay.met > 0 && (
+        <>
+          <span className="relative mt-3 block h-2.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+            <span className="absolute inset-y-0 left-0 bg-primary/40" style={{ width: `${(pay.toward.earned ? 1 : pay.toward.to) * 100}%` }} />
+            <span className="absolute inset-y-0 left-0 bg-primary" style={{ width: `${pay.toward.from * 100}%` }} />
+          </span>
+          <p className="mt-2 text-[15px] leading-snug">{towardLine(pay.toward)}</p>
+        </>
       )}
       {((out.moves?.length ?? 0) > 0 || (out.gains?.length ?? 0) > 0 || (out.badges?.length ?? 0) > 0 || (out.points?.length ?? 0) > 0) && (
         <>

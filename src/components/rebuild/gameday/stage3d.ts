@@ -2266,7 +2266,7 @@ const AIR_PACKS = ["nfl-air", "nfl-catches", "nfl-dive", "nfl-land", "nfl-two", 
 /** What a man who was still getting up makes up on the rules, yards a second. */
 const CATCHES = 7;
 /** Those of ONE ON ONE (feels B and C): mossed, brought down, over the line. In A nobody asks for them. */
-const ONE_PACKS = ["nfl-moss", "nfl-tackles", "nfl-over", "nfl-stars"] as const;
+const ONE_PACKS = ["nfl-moss", "nfl-tackles", "nfl-over", "nfl-stars", "nfl-cheer"] as const;
 export class Stage {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -2946,6 +2946,7 @@ export class Stage {
     }
     if (/^air:ran:.*:(touchdown|out|free)$/.test(ev)) for (const x of men) if (this.rigs.get(x.id)?.doing === "ovLunge") this.slider = { who: x.id, at: 0 };
     if (ev.startsWith("air:ran:") && ev.endsWith(":touchdown")) {
+      if (this.tds !== null) this.tds++;
       const id = ev.split(":")[2] ?? "", m = men.find((x) => x.id === id), foe = m && men.find((x) => x.side !== m.side && x.down <= 0 && !x.leap && Math.hypot(x.x - m.x, x.y - m.y) < GOT_HIM);
       // (With his man on him, on his feet: he is brought down, and falls over the line with it. No dance then: he is glad of it down there.)
       if (m && foe && !m.leap && this.broughtDown(id, foe.id, sim.free!.t, true)) return true;
@@ -2999,6 +3000,12 @@ export class Stage {
   }
   /** He has just got over the line with it: his dance waits until his feet are down (run-after.ts). */
   private scored: string | null = null;
+  /** ONE ON ONE: touchdowns in this go; null where nobody counts them. */
+  private tds: number | null = null;
+  /** A go begins. */
+  newGo() {
+    this.tds = 0;
+  }
   /** When the last tackle was (the clock of free football). */
   private fellAt = -9;
   private tackles = 0;
@@ -3042,7 +3049,7 @@ export class Stage {
     // (In the end zone, once he stands on it: instead of the step he would come down with.)
     if (this.scored === e.id && !m.leap) {
       this.scored = null;
-      if (w.held === e.id && m.down <= 0) r.show(danceOf(r.about(e).seed), { in: 0.12, out: 0.25, secs: DANCE });
+      if (w.held === e.id && m.down <= 0) r.show(danceOf(r.about(e).seed, this.tds ?? 1), { in: 0.12, out: 0.25, secs: DANCE });
     }
     // (Turned so that the dive goes the way he flies, or so that the two of them fit together.)
     const to = man.faces ?? man.face;

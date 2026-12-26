@@ -148,6 +148,30 @@ Underneath, the full-court game knows one person a team. So one seat at a time g
 the ball, or guarding it, or whoever pressed last); the other seats' men are steered from their sticks. That works and is
 tested, but a second and third person have never been played by hand. People on both teams are being built by Park online.
 
+## One on one at the Cage
+
+`one.ts`: him against one man, first to 7, ones and twos, no win by two. Win and the next man comes, better than the last; lose and the row is
+over. Walking out is a loss (`afterOne(row, null)`). The row and the best row are only worked out here; nothing is saved yet.
+
+- **Nothing is checked** (`ParkRules.run`). The man who was scored on takes the ball out of the net, about a third of a second after the basket, and
+  takes it back past the arc himself. Until he is there nobody can strip his dribble (`Park.free`). A thumb that reaches anyway sees the hand go
+  out and come back. The only checks left are the start and after a whistle, two thirds of a second each.
+- **Who scores keeps it** is there too (`run: "winner"`) but isn't used: it made the good thumb win 100 of 100 against the first and the tenth man.
+- With ones and twos a shot from past the arc is worth twice a near one, and the computer's men now count it so (`worthOf`).
+- **The men**: thirteen of the teams' men in a fixed order, some of them better here than with their team. After the thirteenth it starts over with
+  the fourth, 6 points better each time round.
+
+Counted with the scripted thumbs and the test squad's first man, 100 games a man (`scripts/gameday/row.ts`; give or take 10):
+
+| Man | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Good thumb wins | 96 | 94 | 81 | 61 | 50 | 44 | 37 | 38 | 32 | 27 | 22 | 14 | 5 |
+| Average thumb wins | 81 | 49 | 35 | 54 | 45 | 40 | | | | | | | |
+
+Half of a good thumb's rows end by the fourth man, half of an average one's by the second or third. A game is 1.2 to 1.9 minutes, the longest 4.
+Known: from the fourth man on more than half of all baskets are dunks; the average thumb does better against the fourth than against the third; and
+his own player's ratings move all of this, which has not been counted.
+
 ## Not done yet
 - The second and third seat have only ever been pressed by tests.
 - A person's own thumb for throwing it off the glass on fire (today it is MOVE alone on the way in, on fire or not).
