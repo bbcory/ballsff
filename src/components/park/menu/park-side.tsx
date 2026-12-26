@@ -26,7 +26,7 @@ export interface Door {
 /** A game of its own beside the next one, with a score to beat: the whole card is the button. */
 export interface Feature {
   name: string;
-  /** What it is, in a line, until he has a score. */
+  /** What it is and where the points come from, in a line. (Not "corner": new readers thought of the corner of the field.) */
   line: string;
   /** His best, 0 for none yet. */
   best: number;

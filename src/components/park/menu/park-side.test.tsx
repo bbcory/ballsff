@@ -32,7 +32,7 @@ describe("Park's page", () => {
     expect(html).not.toContain("The Cage");
   });
   it("has a game with a score to beat right after Play, and says the score instead of explaining it", () => {
-    const one = { name: "One on one", line: "Catch it over him.", short: "Four balls.", best: 0, onOpen: no };
+    const one = { name: "One on one", line: "Catch it over him.", short: "Four balls.", unit: "points", best: 0, onOpen: no };
     const at = order(page(FOOTBALL_TEAMS, { feature: one }), ">Play<", "One on one", "Try it", "him</i>");
     expect(at.every((v) => v >= 0)).toBe(true);
     expect(at).toEqual([...at].sort((a, b) => a - b));
@@ -40,7 +40,7 @@ describe("Park's page", () => {
     expect(played).toContain("Your best: 22");
     expect(played).toContain("Beat it");
     expect(played).toContain("Gold gloves at 30");
-    expect(played).not.toContain("Catch it over him.");
+    expect(played).toContain(">points<");
     expect(page(FOOTBALL_TEAMS, { feature: { ...one, best: 31, prize: { name: "Gold gloves", at: 30 } } })).not.toContain("at 30<");
   });
   it("stays short: what has to be read is under 190 words", () => {
