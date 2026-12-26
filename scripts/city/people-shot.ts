@@ -3,8 +3,9 @@
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
+import { crowd } from "./crowd-plugin";
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url));
-const v = await createServer({ configFile: false, root: at("."), publicDir: at("../../public"), resolve: { alias: { "@": at("../../src") } }, server: { host: "127.0.0.1", port: 5371, strictPort: true, fs: { strict: false } }, cacheDir: "/tmp/vite-city", logLevel: "error" });
+const v = await createServer({ configFile: false, plugins: [crowd], root: at("."), publicDir: at("../../public"), resolve: { alias: { "@": at("../../src") } }, server: { host: "127.0.0.1", port: 5371, strictPort: true, fs: { strict: false } }, cacheDir: "/tmp/vite-city", logLevel: "error" });
 await v.listen();
 const c = spawn("google-chrome", ["--headless=new", "--no-sandbox", "--disable-dev-shm-usage", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--window-size=1500,1000", "--remote-debugging-port=9223", "--user-data-dir=/tmp/chrome-city", "about:blank"], { stdio: "ignore" });
 type Tab = { webSocketDebuggerUrl: string };
@@ -27,10 +28,13 @@ await send("Page.addScriptToEvaluateOnNewDocument", { source: "try{localStorage.
 const page = async () => { await send("Page.navigate", { url: "http://127.0.0.1:5371/people-sheet.html?arcade=1" }); };
 await page();
 let shot = "";
-for (let i = 0; i < 600 && !shot; i++) { await Bun.sleep(1000); shot = String((await send("Runtime.evaluate", { expression: "window.SHEET||''" })).result?.result?.value ?? ""); }
-console.log(shot ? "PICTURE" : "no picture");
-for (let i = shot.indexOf(",") + 1; shot && i < shot.length; i += 2000) console.log(shot.slice(i, i + 2000));
-console.log("END");
+for (let i = 0; i < 600 && !shot; i++) { await Bun.sleep(1000); shot = String((await send("Runtime.evaluate", { expression: "window.SHEETS||''" })).result?.result?.value ?? ""); }
+if (!shot) console.log("no picture");
+for (const [n, one] of (shot ? shot.split("|") : []).entries()) {
+  console.log(`PICTURE ${n + 1}`);
+  for (let i = one.indexOf(",") + 1; i < one.length; i += 2000) console.log(one.slice(i, i + 2000));
+  console.log("END");
+}
 ws.close();
 c.kill();
 await v.close();

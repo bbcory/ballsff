@@ -1,0 +1,94 @@
+/**
+ * City — the sixteen standing figures, each exactly as people.ts says, in the courts' own shapes, with four more heads (bald, a bun, a
+ * tail, long hair). All of them are one shape and one draw, colored by its corners and lit by the scene's own lights. For pictures.
+ */
+import * as THREE from "three";
+import { POSES, shape } from "virtual:crowd";
+import type { FigureLook } from "./people";
+
+/** Where somebody stands: feet, and which way he looks (0 = toward +z). */
+export interface Spot {
+  look: FigureLook;
+  x: number;
+  y?: number;
+  z: number;
+  turn: number;
+}
+const DARK = "#17131c";
+function one(l: FigureLook, night: boolean, m: THREE.Matrix4, out: { p: number[]; n: number[]; c: number[] }) {
+  const pose = POSES[l.pose]!;
+  const head = (night && l.night.head) || l.head;
+  const known = !["bald", "bun", "tail", "long"].includes(head);
+  const bare = !!l.bare && !night;
+  const g = shape(pose, known ? head : "short", true, bare || !!l.shorts);
+  const [P, N, K, A] = ["position", "normal", "aPart", "aArm"].map((k) => g.getAttribute(k) as THREE.BufferAttribute) as [THREE.BufferAttribute, THREE.BufferAttribute, THREE.BufferAttribute, THREE.BufferAttribute];
+  const sh = 4.72 - pose.drop;
+  const [hy, hz] = [sh + 1.02, pose.lean + 0.06];
+  const second = (night && l.night.second) || l.second;
+  const paint = [night ? l.night.shirt : l.shirt, l.skin, l.hair, l.legs, l.shoes, DARK, "#ffffff", second].map((c) => new THREE.Color(c));
+  // A child's head is big for the rest.
+  const big = 1 + Math.max(0, 0.9 - l.size) * 0.75;
+  const v = new THREE.Vector3();
+  const nm = new THREE.Matrix3().getNormalMatrix(m);
+  const put = (x: number, y: number, z: number, nx: number, ny: number, nz: number, part: number) => {
+    if (y > sh + 0.45) [x, y, z] = [x * big, sh + 0.45 + (y - sh - 0.45) * big, hz + (z - hz) * big];
+    v.set(x, y, z).applyMatrix4(m);
+    out.p.push(v.x, v.y, v.z);
+    v.set(nx, ny, nz).applyMatrix3(nm).normalize();
+    out.n.push(v.x, v.y, v.z);
+    const c = paint[part]!;
+    out.c.push(c.r, c.g, c.b);
+  };
+  for (let t = 0; t < P.count; t += 3) {
+    let part = K.getX(t);
+    const xs = [0, 1, 2].map((i) => P.getX(t + i));
+    const y = P.getY(t);
+    // (Nobody here wears dark glasses: the bar across both eyes stays off. Its short ends are the only narrow ones that far out.)
+    if (part === 5 && A.getX(t) === 0 && y > hy - 0.12 && xs.some((x) => Math.abs(x) > 0.42)) continue;
+    if (head === "bald" && part === 2) continue;
+    if (part === 1 && A.getX(t) !== 0 && !bare) {
+      // A long sleeve, down to his hand.
+      const s = Math.sign(A.getX(t));
+      const h = (s > 0 ? pose.right : (pose.left ?? pose.right)).hand;
+      const [hx, hh, hd] = [s * h[0], h[1] - pose.drop, h[2] + (h[1] > 4 ? pose.lean * 0.5 : 0)];
+      const mid = [0, 1, 2].reduce((d, i) => d + Math.hypot(P.getX(t + i) - hx, P.getY(t + i) - hh, P.getZ(t + i) - hd) / 3, 0);
+      if (mid > 0.3) part = 0;
+    }
+    if (part === 1 && A.getX(t) === 0 && !l.shorts && y < sh) part = 3;
+    for (let i = 0; i < 3; i++) put(P.getX(t + i), P.getY(t + i), P.getZ(t + i), N.getX(t + i), N.getY(t + i), N.getZ(t + i), part);
+  }
+  g.dispose();
+  const add = (b0: THREE.BufferGeometry) => {
+    const b = b0.index ? b0.toNonIndexed() : b0;
+    const [p, n] = [b.getAttribute("position"), b.getAttribute("normal")];
+    for (let i = 0; i < p.count; i++) put(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), 2);
+  };
+  const ball = (r: number, x: number, y: number, z: number, s: [number, number, number] = [1, 1, 1]) => add(new THREE.SphereGeometry(r, 12, 9).scale(...s).translate(x, y, z));
+  if (head === "bun") (ball(0.3, 0, hy + 0.66, hz - 0.42), ball(0.64, 0, hy + 0.05, hz - 0.12, [1, 1, 0.98]));
+  else if (head === "tail") {
+    ball(0.64, 0, hy + 0.05, hz - 0.12);
+    ball(0.2, 0, hy + 0.32, hz - 0.74);
+    ball(0.24, 0, hy - 0.08, hz - 0.9, [0.9, 1.7, 0.8]);
+    ball(0.15, 0, hy - 0.5, hz - 0.88, [0.9, 1.7, 0.8]);
+  } else if (head === "long") {
+    ball(0.66, 0, hy + 0.04, hz - 0.12);
+    ball(0.6, 0, hy - 0.45, hz - 0.3, [1.08, 1.35, 0.62]);
+    for (const s of [-1, 1]) ball(0.22, s * 0.56, hy - 0.38, hz + 0.02, [0.8, 2.3, 1.1]);
+  } else if (head === "bald" && l.age > 60) for (const s of [-1, 1]) ball(0.3, s * 0.42, hy - 0.02, hz - 0.3, [0.75, 0.8, 1]);
+}
+export function figures(spots: readonly Spot[], night: boolean): { mesh: THREE.Mesh; gone(): void } {
+  const out = { p: [] as number[], n: [] as number[], c: [] as number[] };
+  const up = new THREE.Vector3(0, 1, 0);
+  for (const s of spots) {
+    const [h, w] = [s.look.size, s.look.size * s.look.wide];
+    one(s.look, night, new THREE.Matrix4().compose(new THREE.Vector3(s.x, s.y ?? 0, s.z), new THREE.Quaternion().setFromAxisAngle(up, s.turn), new THREE.Vector3(w, h, w)), out);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(out.p, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(out.n, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(out.c, 3));
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
+  const mesh = new THREE.Mesh(g, mat);
+  mesh.castShadow = mesh.receiveShadow = true;
+  return { mesh, gone: () => (g.dispose(), mat.dispose()) };
+}
