@@ -24,7 +24,7 @@ export interface CutOff {
 const RECORD = "bb-park-record";
 const GAME = "bb-park-game";
 const LAST = "bb-park-last";
-const YOU = "bb-park-you";
+const YOU = { nba: "bb-park-you", nfl: "bb-park-you-football" } as const;
 
 function read(s: Store | null, key: string): unknown {
   try {
@@ -83,10 +83,10 @@ export const beatenTeams = (r: ParkRecord): string[] =>
   PARK_TEAMS.filter((t) => (r[t.id]?.[0] ?? 0) > 0).map((t) => t.id);
 
 /** Who he plays as: a career player's slot, null = the stand-in on purpose, undefined = he has never said. */
-export const keepYou = (s: Store | null, slot: number | null) =>
-  write(s, YOU, slot === null ? "me" : slot);
-export function whoIsYou(s: Store | null): number | null | undefined {
-  const v = read(s, YOU);
+export const keepYou = (s: Store | null, slot: number | null, sport: keyof typeof YOU = "nba") =>
+  write(s, YOU[sport], slot === null ? "me" : slot);
+export function whoIsYou(s: Store | null, sport: keyof typeof YOU = "nba"): number | null | undefined {
+  const v = read(s, YOU[sport]);
   if (v === "me") return null;
   return typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : undefined;
 }
