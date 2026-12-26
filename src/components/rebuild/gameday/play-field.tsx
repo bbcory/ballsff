@@ -347,6 +347,9 @@ export function PlayField({
     return () => q.removeEventListener?.("change", set);
   }, []);
   const intro = useOpening(opening, "nfl", () => cb.current.sound && sfx.cheer(true));
+  /** Arcade, before the snap: a finger that came down on a receiver, until it is a tap (snap) or a hold (his hot route). */
+  const hold = useRef<{ id: number; timer: ReturnType<typeof setTimeout> } | null>(null);
+  useEffect(() => () => void (hold.current && clearTimeout(hold.current.timer)), []);
   /** Downs already reported (kept across re-renders so a result is never sent twice). */
   const camSim = useRef<PlaySim | null>(null);
   /** The down whose first moments are his alone (career, a takeover coming on). */
@@ -801,7 +804,7 @@ export function PlayField({
           replayAt.current = null;
           setReplaying(false);
         }
-      } else if (o3 && intro.frame(o3, isPaused() ? 0 : dt, s.phase !== "pre" || !!s.result || covered, () => (MOVES.every((m) => has(m, "nfl")) ? footballShow(s, onD ? "d" : "o", !kit.mid || kit.mid.ab === kit.abs?.[0]) : null), (shot, cam, cut) => {
+      } else if (o3 && intro.frame(o3, isPaused() ? 0 : dt, s.phase !== "pre" || !!s.result || covered, () => (MOVES.every((m) => has(m, "nfl")) ? footballShow(s, onD ? "d" : "o") : null), (shot, cam, cut) => {
         // Before the first snap: the scene's own men and camera, or the game's camera for its last shot. Nothing of the game on top.
         const game = camFor(s, onD, 0, v.h, v.w > v.h);
         if (!cam && cut) o3.aim({ ...game, back: game.back * 1.45, height: game.height * 1.7, orbit: onD ? -0.22 : 0.22, speed: 9 }, dt, true);
@@ -962,6 +965,20 @@ export function PlayField({
           }
           if (d < bd) [best, bd] = [r.role as Slot, d];
         }
+        // Arcade: a quick tap always snaps, wherever it lands; holding on a man is what picks him. (A thumb going for the
+        // snap used to give the nearest receiver a new route.) With his tray already open a tap still goes to the next man.
+        if (best && s.arc && !cb.current.busy) {
+          const slot = best;
+          if (hold.current) clearTimeout(hold.current.timer);
+          const timer = setTimeout(() => {
+            hold.current = null;
+            if (simRef.current !== s || s.phase !== "pre" || cb.current.covered || cb.current.calling) return;
+            if (cb.current.buzz) haptic("medium");
+            cb.current.onPick?.(slot);
+          }, 340);
+          hold.current = { id: e.pointerId, timer };
+          return;
+        }
         if (best) return cb.current.onPick(best);
       }
       // With a tray open a tap on the grass only puts it away.
@@ -1019,6 +1036,12 @@ export function PlayField({
   };
   const onUp = (e: PEvent) => {
     const s = simRef.current;
+    if (hold.current?.id === e.pointerId) {
+      clearTimeout(hold.current.timer);
+      hold.current = null;
+      if (s && s.phase === "pre" && !cb.current.locked && !cb.current.covered && !cb.current.calling) s.snap();
+      return;
+    }
     const a = act.current;
     if (flick.current?.id === e.pointerId) {
       const [lx, ly] = localXY(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
@@ -1085,6 +1108,10 @@ export function PlayField({
 
   /** The system took the touch away (a call, a gesture, a second finger on some phones): drop it, throw nothing. */
   const onCancel = (e: PEvent) => {
+    if (hold.current?.id === e.pointerId) {
+      clearTimeout(hold.current.timer);
+      hold.current = null;
+    }
     if (act.current?.id === e.pointerId) act.current = null;
     if (flick.current?.id === e.pointerId) flick.current = null;
     const t = touch.current;

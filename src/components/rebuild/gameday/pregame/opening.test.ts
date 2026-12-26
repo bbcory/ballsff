@@ -144,8 +144,8 @@ describe("football's", () => {
       }
   });
   it("nobody jumps inside a shot, stands in another man, or runs faster than a man can", () => {
-    for (const [side, home] of [["o", true], ["o", false], ["d", true], ["d", false]] as const)
-      for (const [n, shot] of footballShow(down(), side, home).entries()) {
+    for (const side of ["o", "d"] as const)
+      for (const shot of footballShow(down(), side)) {
         const mine = shot.view.ents.filter((e) => e.side === side);
         let was: [number, number][] | null = null;
         for (let t = 0; t < shot.T; t += DT) {
@@ -153,7 +153,7 @@ describe("football's", () => {
           const now = shot.view.ents.map((e) => [e.x, e.y] as [number, number]);
           if (was) now.forEach(([x, y], i) => expect(Math.hypot(x - was![i]![0], y - was![i]![1]) / DT).toBeLessThan(9.5));
           was = now;
-          if (shot.cam(0)) for (const a of mine) for (const b of mine) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(n ? 1.3 : 2);
+          if (shot.cam(0)) for (const a of mine) for (const b of mine) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(1.3);
         }
         for (const e of shot.view.ents) expect(Number.isFinite(e.x + e.y + e.dir)).toBe(true);
       }

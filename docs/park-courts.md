@@ -159,3 +159,33 @@ it: the Park game chat will ask for that if it needs the floor to do it (the gro
 ### Later
 The team's own arena that grows, the stage, football's street, beach and rooftop. Sound for every place. The people
 from the player's own body once the menu chat's street clothes are joined.
+
+## The line to clear, and what must face the camera (Dec 25, late)
+`Mood.clear` (spot.ts): while it is true the three-point line is lit gold at both baskets, on every place, and breathes;
+false and it is gone in a tenth of a second. The ground does it (`uArc`, added by `layGround`; a place only has to hand
+over `uArc: this.arcU` with its ground's other numbers). The courts are ready; what is missing is the game saying so:
+`court3d.ts` builds the mood in `moodOf` and has to add `clear: <the ball must go out past the arc>` there.
+`Spot.turn` is the camera's turn (park-scene.ts sets it every frame): anything that must read the right way up from
+both baskets turns by it, as the Gym's middle letter does.
+
+## What carries over to football's places
+- **The way in.** A place stands exactly where the arcade look's own set stands, with the same names and calls, so
+  today's game is played on it untouched and nothing shared changes until the lead joins it. For basketball that was
+  `arcade-scene.ts` (`ArcadeSet`: `arena`, `hoops`, `frame`, `plain`, `dispose`). Football's is the arcade stadium beside
+  `gameday/stage3d.ts` (`arcade-stadium.ts`, `arcade-ground.ts`, `arcade-air.ts`, `arcade-people.ts`, `arcade-paint.ts`,
+  `arcade-marks.ts`, `arcade-hours.ts`): read how `stage3d.ts` makes and calls it first, and copy that surface.
+- **A test page that swaps it in** by sending the one import somewhere else (`scripts/park/vite.park.config.ts`,
+  `stand-in.ts`), with `at=`, `bench=`, `empty=` and a `/shot` saver. The arena on the same page is the measure.
+- **The kit** (`kit.ts`, `people.ts`, `board.ts`, `ground.ts`' idea): `Baker` (light worked into paint, one draw for a
+  block of city), `Sheet` (pictures), `People` (poses, street or beach clothes, near and far), `cones`, `dots`, `sky`,
+  `finish`, `Board`. All of it is sport-free except `ground.ts` (a basketball half court laid twice) and `hoop.ts`.
+  A field needs its own ground: one sheet with the yard lines and the place's surface, and the same `paint / wet / sun /
+  mirror` body idea.
+- **What the camera sees decides where the work goes.** Find out first what football's camera shows (how high, how
+  much sky, which side of the field) with a debug view, before modelling anything.
+- **Rules that held:** the middle behind the play calm and darker than the ball; people dimmer than players; a board
+  where the game's own panel doesn't cover it; three reactions a place and then calm; every name made up; each place
+  its own file, loaded only when chosen, with a lighter build; stay under the arena's (here: the stadium's) draws,
+  triangles and picture memory, measured on the same page; people in detail only where the camera is close.
+- **What cost time:** shader words (`patch` is reserved; `35.5.0`), Python writing Windows line ends, a queue that can
+  take half an hour (light.sh for lint and one test file), reading a picture before the page said "done".
