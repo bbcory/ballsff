@@ -676,9 +676,18 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         buzz("warning");
         setWord({ id: ev.n, text: ev.lost ? "LOST IT OUT OF BOUNDS" : "SHOT CLOCK", good: (sideRef.current === 1) });
       } else if (ev.k === "move" && ev.e === s.ctrl[0] && sideRef.current === 0) {
+        // (Arcade: what his thumb just did, small and by him, until he knows it.)
+        if (s.arc && performance.now() - moved.current < 900) {
+          moved.current = -9999;
+          help.current?.named(ev.move);
+        }
         const won = ev.timed && ev.beat >= 12;
         buzz(won ? "medium" : "light");
-        setWord({ id: ev.n, text: won ? (ev.beat >= 24 && !s.arc?.rules.plays ? "BROKE HIS ANKLES" : `${MOVE_NAME[ev.move].toUpperCase()} · BEAT HIM`) : MOVE_NAME[ev.move].toUpperCase(), good: won });
+        if (s.arc) {
+          if (won) setWord({ id: ev.n, text: "BEAT HIM", good: true });
+          continue;
+        }
+        setWord({ id: ev.n, text: won ? (ev.beat >= 24 ? "BROKE HIS ANKLES" : `${MOVE_NAME[ev.move].toUpperCase()} · BEAT HIM`) : MOVE_NAME[ev.move].toUpperCase(), good: won });
       } else if (ev.k === "down") {
         // (A stumble says nothing by itself: the move has its own word. Nor does somebody else's.)
         const by = s.ents[ev.by]?.team === myTeamRef.current;
@@ -695,9 +704,6 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         setWord({ id: ev.n, text: ev.how === "tipped" ? "BROKEN UP" : "OFF HIS HANDS", good: !ours });
       } else if (ev.k === "dive") {
         setWord({ id: ev.n, text: ev.ok ? `${surname(s.ents[ev.e]!.pl.n).toUpperCase()} DIVES FOR IT` : "COULDN'T GET IT", good: ev.ok === (s.ents[ev.e]?.team === myTeamRef.current) });
-      } else if (ev.k === "move" && s.arc && ev.e === s.ctrl[0] && sideRef.current === 0 && performance.now() - moved.current < 700) {
-        moved.current = -9999;
-        help.current?.named(ev.move);
       } else if (ev.k === "tired") {
         buzz("warning");
         setWord({ id: ev.n, text: "HEAVY LEGS", good: false });
@@ -865,7 +871,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
       }
       // The arcade game: the buttons light for what he can do, and an arrow says which way the ball is going.
       if (s.arc) arc.current?.frame(s, me, c, { big: shootBtn.current, small: smallBtn.current, heat: heat.current }, () => buzz("light"));
-      if (s.arc) help.current?.frame(s, me, roleOf(s, me, !!onlineRef.current?.career), c, now);
+      if (s.arc && c) help.current?.frame(s, me, roleOf(s, me, !!onlineRef.current?.career), c, now);
       // The shot meter beside him: fills while SHOOT is held, the bands are where to let go.
       const mt = meter.current;
       if (mt) {

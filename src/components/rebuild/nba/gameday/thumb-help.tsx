@@ -20,11 +20,12 @@ export interface ThumbHelpHandle {
 
 export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons and names (the ring is always there). */ teach: boolean }>(function ThumbHelp({ teach }, ref) {
   const ring = useRef<HTMLDivElement>(null);
+  const point = useRef<SVGSVGElement>(null);
   const word = useRef<HTMLDivElement>(null);
   const spot = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState<Lesson | null>(null);
   const [name, setName] = useState<{ id: number; text: string } | null>(null);
-  const st = useRef<{ l: Learned | null; on: Lesson | null; until: number; rest: number; look: number; who: number; since: number }>({ l: null, on: null, until: 0, rest: 0, look: 0, who: -1, since: 0 });
+  const st = useRef<{ l: Learned | null; on: Lesson | null; until: number; rest: number; look: number; who: number; since: number; n: number }>({ l: null, on: null, until: 0, rest: 0, look: 0, who: -1, since: 0, n: -1 });
   const stop = (t: number, rest = TEACH.restMs) => {
     st.current.on = null;
     st.current.rest = t + rest;
@@ -52,7 +53,11 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
         const has = role === "ball" && b.state === "held" && b.holder === me.i && s.phase === "live";
         const to = has ? (s.passTarget(me)?.i ?? -1) : -1;
         if (!has || q.who < 0 || (to !== q.who && t - q.since > 280)) (q.who = to), (q.since = t);
-        if (teach) {
+        // (Not behind a card, a pause or the loading screen: the game has to be moving.)
+        const going = q.n >= 0 && s.n > q.n;
+        q.n = s.n;
+        if (teach && !going && q.on) stop(t, 1000);
+        if (teach && going) {
           q.l ??= readLearned();
           if (q.on && t > q.until) stop(t);
           if (!q.on && t > q.rest) {
@@ -73,6 +78,12 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
         ring.current.dataset["in"] = flying ? "1" : "";
         if (p) ring.current.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) translate(-50%, -50%)`;
       }
+      // (An arrow over his head as well: his feet can be behind somebody.)
+      if (point.current) {
+        const h = m && floor ? floor.project(m.x, m.y, m.pl.ht / 12 + 1.1) : null;
+        point.current.style.opacity = h ? "1" : "0";
+        if (h) point.current.style.transform = `translate(${h[0].toFixed(1)}px, ${h[1].toFixed(1)}px) translate(-50%, -100%)`;
+      }
       // The pass lesson is drawn on the man himself.
       if (spot.current) {
         const c = q.on === "pass" && m && floor ? floor.project(m.x, m.y, 3.4) : null;
@@ -88,14 +99,17 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
   return (
     <>
       <div ref={ring} data-who="" className="nbp-who pointer-events-none absolute left-0 top-0 opacity-0" aria-hidden />
+      <svg ref={point} viewBox="0 0 26 18" className="pointer-events-none absolute left-0 top-0 h-[18px] w-[26px] opacity-0 drop-shadow" aria-hidden>
+        <path d="M2 2h22L13 16z" fill="var(--foreground)" stroke="var(--background)" strokeWidth="2.5" strokeLinejoin="round" />
+      </svg>
       <div ref={word} className="pointer-events-none absolute left-0 top-0 whitespace-nowrap">
-        {name && <span key={name.id} className="nbp-named font-display text-[17px] uppercase leading-none text-foreground drop-shadow">{name.text}</span>}
+        {name && <span key={name.id} className="nbp-named font-display text-[21px] uppercase leading-none text-foreground drop-shadow">{name.text}</span>}
       </div>
       <div ref={spot} className="pointer-events-none absolute left-0 top-0 opacity-0" aria-hidden>
         <span className="nbp-thumb" data-go="tap" />
       </div>
       {now && (
-        <div key={now} data-lesson={now} className="nbp-lesson pointer-events-none absolute flex items-center gap-3" style={{ right: "calc(var(--side-r, 0px) + 206px)" }}>
+        <div key={now} data-lesson={now} className="nbp-lesson pointer-events-none absolute flex flex-row-reverse items-center gap-2" style={{ right: "calc(var(--side-r, 0px) + 12px)" }}>
           {now !== "pass" && (
             <span className="relative block h-14 w-14" aria-hidden>
               <span className="nbp-thumb left-1/2 top-1/2" data-go={LESSON[now].go} />

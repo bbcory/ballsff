@@ -54,8 +54,8 @@ for (const a of plays) {
   const end = Date.now() + Math.floor(195000 / plays.length);
   let last = "";
   while (Date.now() < end) {
-    const s = await ask(`(() => { const o = (q) => document.querySelector(q); const who = o('.nbp-who'); const r = who && who.style.opacity === '1' ? who.getBoundingClientRect() : null; const go = [...document.querySelectorAll('button')].find((b) => /^(play|start|let's go|continue|tip off|skip|ok|got it|next)/i.test(b.textContent.trim()) && b.offsetParent); return { live: !!o('[data-swipes]'), lesson: o('[data-lesson]')?.dataset.lesson ?? '', name: o('.nbp-named')?.textContent ?? '', screen: !!o('[aria-label="Set a screen"]'), ring: r ? [r.x + r.width / 2, r.y + r.height / 2] : null, go: go ? go.textContent.trim() : '', said: [...document.querySelectorAll('.nbp-pop')].map((e) => e.textContent).join(' | ') }; })()`);
-    if (!s?.live) {
+    const s = await ask(`(() => { const o = (q) => document.querySelector(q); const who = o('.nbp-who'); const r = who && who.style.opacity === '1' ? who.getBoundingClientRect() : null; const go = [...document.querySelectorAll('button')].find((b) => /^(take the floor|play|start|let's go|continue|tip off|skip|ok|got it|next)/i.test(b.textContent.trim()) && b.offsetParent); return { live: !!o('[data-swipes]'), lesson: o('[data-lesson]')?.dataset.lesson ?? '', name: o('.nbp-named')?.textContent ?? '', screen: !!o('[aria-label="Set a screen"]'), ring: r ? [r.x + r.width / 2, r.y + r.height / 2] : null, go: go ? go.textContent.trim() : '', said: [...document.querySelectorAll('.nbp-pop')].map((e) => e.textContent).join(' | ') }; })()`);
+    if (!s?.live || /^take the floor/i.test(s.go)) {
       if (s?.go) await ask(`(() => { [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(s.go)})?.click(); })()`);
       await Bun.sleep(300);
       continue;
@@ -65,6 +65,7 @@ for (const a of plays) {
     if (s.screen) await keep("screen");
     if (/HEAVY|CHARGE/.test(s.said)) await keep(/HEAVY/.test(s.said) ? "heavy" : "charge");
     if (s.lesson && s.lesson !== last) {
+      await Bun.sleep(350);
       await keep(`lesson-${s.lesson}`);
       if (["attack", "cut", "block"].includes(s.lesson)) await swipe(0, -60);
       else if (["cross", "stay"].includes(s.lesson)) await swipe(60, 0);
@@ -74,8 +75,8 @@ for (const a of plays) {
         await touch("touchStart", [p]);
         await touch("touchEnd", []);
       }
-      await Bun.sleep(130);
-      const n = await ask("document.querySelector('.nbp-named')?.textContent ?? ''");
+      let n = "";
+      for (let i = 0; i < 12 && !n; i++) (await Bun.sleep(70)), (n = await ask("document.querySelector('.nbp-named')?.textContent ?? ''"));
       if (n) await keep(`name-${n.replace(/ /g, "-").toLowerCase()}`);
     }
     last = s.lesson;
