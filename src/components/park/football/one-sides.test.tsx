@@ -11,5 +11,7 @@ describe("ONE ON ONE, changing sides", () => {
     expect(html({ onSide: nothing, cover: true })).toContain("Play receiver");
     expect(html({ onSide: nothing, quiet: true })).toMatch(/aria-hidden="true"[^>]*class="[^"]*!pointer-events-none opacity-0/);
     expect(html({})).not.toContain("Play corner");
+    // ("You run" stands in the second row, air-practice.tsx: once this one lay right on top of it.)
+    expect(html({ onSide: nothing })).toContain("+6.5rem)");
   });
 });
