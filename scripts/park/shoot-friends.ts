@@ -355,37 +355,33 @@ async function each() {
   }
 }
 
-// Football for two: the room, the game's board on both phones, the card, Again.
+// Football for two: the room, the field on both phones, the card, Again.
 async function foot() {
   if (!(await intoRoom("foot=1&to=6"))) return;
   await shot("foot-1-room");
   await both("room");
   console.log("ready:", await js('tap(1, "I\'m ready")'));
-  await Bun.sleep(1500);
-  await shot("foot-2-ready");
-  await both("ready");
+  await Bun.sleep(1200);
   console.log("start:", await js("tap(0, 'Play')"));
+  const FIELD =
+    "[0,1].every((k) => !!F(k).querySelector('canvas') && !says(k).includes('Joining'))";
   for (const n of [1, 2]) {
-    if (!(await until(`game ${n} on both`, "[0,1].every((k) => says(k).includes('ball'))", 30)))
+    if (!(await until(`game ${n} on both`, FIELD, 40))) {
+      await shot(`foot-no-game-${n}`);
       return;
-    await Bun.sleep(2500);
-    await shot(`foot-${n * 2 + 1}-game-${n}`);
+    }
+    await Bun.sleep(3000);
+    await shot(`foot-${n * 2}-game-${n}`);
     await both(`game ${n}`);
     if (n === 2) return;
-    let seen = false;
-    for (let i = 0; i < 400; i++) {
+    // Nobody presses: the computer picks for whoever lets his time run out. Pictures along the way.
+    for (let i = 0; i < 150; i++) {
       if ((await js(CARD)) === true) break;
-      // Whoever has the choice takes it at once.
-      await js("[0,1].forEach((k) => tap(k, 'Deep') || tap(k, 'Go for 1'))");
-      if (
-        !seen &&
-        (await js("[0,1].some((k) => says(k).includes('The field comes here'))")) === true
-      ) {
-        seen = true;
-        await shot("foot-3b-play");
-        await both("play");
+      if (i === 12 || i === 30 || i === 60) {
+        await shot(`foot-2-game-1-${i}`);
+        await both(`after ${i * 1.5} s`);
       }
-      await Bun.sleep(500);
+      await Bun.sleep(1500);
     }
     if ((await js(CARD)) !== true) {
       await shot("foot-no-card");
@@ -393,11 +389,10 @@ async function foot() {
       return;
     }
     await Bun.sleep(800);
-    await shot("foot-4-card");
+    await shot("foot-3-card");
     await both("card");
     console.log("friend, Again:", await js("tap(1, 'Again')"));
     await Bun.sleep(1500);
-    await shot("foot-4b-friend-in");
     console.log("maker, Again:", await js("tap(0, 'Again')"));
   }
 }

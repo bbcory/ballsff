@@ -4,17 +4,17 @@
  * so it holds two. The game runs through the link (lib/park/net/foot-kit.ts): both phones play the same football game
  * from the same thumbs.
  *
- * THE FIELD IS NOT HERE YET. Park game's football screen draws from a game it steps itself; it is getting a way to be
- * handed one from outside (`drive`). Until then a game with a friend shows the board only: the score, the down, who
- * has the ball, what each person does, the choice of play, and the one line about the line. `FootBoard` is the one
- * place that changes when the field comes.
+ * The field is Park game's football screen (football/game.tsx), handed the game from outside (`drive`): it steps
+ * nothing itself and everything it presses goes through the link.
  *
  * Everybody is a stand-in player for now: sending each person's own football player needs the same checking
  * basketball's has (net/man.ts), not written yet.
  */
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import type { LotDrive } from "@/components/park/football/game";
+import { useParkClothes } from "@/components/park/clothes/in-game";
 import { useParkRoom, type ParkRoomView } from "@/components/park/use-room";
-import { LotDoor, type LotPicture } from "@/lib/park/football/lot/door";
+import { LotDoor } from "@/lib/park/football/lot/door";
 import { crew } from "@/lib/park/football/people";
 import { FOOT_RULES, type FootRules } from "@/lib/park/football/rules";
 import { FOOTBALL_TEAMS, footballTeam } from "@/lib/park/football/teams";
@@ -23,8 +23,9 @@ import {
   type FootGame,
   footCall,
   footKit,
+  footPress,
+  footSnap,
   footTry,
-  FOOT_PLAYS,
 } from "@/lib/park/net/foot-kit";
 import { ParkPhone } from "@/lib/park/net/phone";
 import { FOOT_ROOM } from "@/lib/park/net/room";
@@ -34,12 +35,9 @@ import { ParkWords } from "@/lib/park/net/words";
 type ParkWire = Wire & { close(): void };
 /** What each person does, said once and plainly. */
 export const FOOT_WHO = "You catch, they cover. Then the other way round.";
-const PLAY_NAMES: Record<(typeof FOOT_PLAYS)[number], string> = {
-  cross: "Cross",
-  deep: "Deep",
-  flood: "Flood",
-  pitch: "Pitch",
-};
+const LotFootball = lazy(() =>
+  import("@/components/park/football/game").then((m) => ({ default: m.LotFootball })),
+);
 
 export function FootFriends({
   makeWire,
@@ -53,6 +51,8 @@ export function FootFriends({
   /** Test pages only: a shorter game. */
   to?: number;
 }) {
+  // (The street clothes come down while they are in the room.)
+  useParkClothes();
   const room = useParkRoom({ makeWire, name });
   const { host, at, team, pick } = room;
   // The maker's phone says what the room is for: football, one person a side.
@@ -309,25 +309,51 @@ function FootGameOn({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, seed]);
   const k = seat === 0 ? 0 : 1;
+  const [me, friend] = names;
   const words = useMemo(
-    () => new ParkWords(seat, [names[0], "", "", names[1], "", ""]),
-    [seat, names],
+    () => new ParkWords(seat, [me, "", "", friend, "", ""]),
+    [seat, me, friend],
   );
-  const [, frame] = useState(0);
+  // The game this phone shows: the real one where it runs, its own copy of it elsewhere.
+  const door = () =>
+    phone.role === "host" && phone.game
+      ? (phone.game as FootGame<LotDoor>).door
+      : (phone.copy as FootCopy<LotDoor>).door;
+  // What the field is handed: always this one object; only its door changes (football/game.tsx, LotDrive).
+  const drive = useMemo<LotDrive>(
+    () => ({
+      door: null,
+      seat: k,
+      step: false,
+      call: (play, mine) => phone.press(footCall(play, mine)),
+      snap: () => phone.press(footSnap()),
+      tryFor: (n) => phone.press(footTry(n)),
+      press: (what, ...args) => {
+        for (const p of footPress(what, args, drive.door?.cast() ?? [])) phone.press(p);
+      },
+      stick: (x, y) => phone.stick(x, y),
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [phone],
+  );
   const [line, setLine] = useState("");
+  const [over, setOver] = useState(false);
   useEffect(() => {
     let on = true;
+    let raf = 0;
     const loop = () => {
       if (!on) return;
       phone.tick(performance.now());
-      frame((v) => (v + 1) % 1e6);
+      drive.door = door();
       raf = requestAnimationFrame(loop);
     };
-    let raf = requestAnimationFrame(loop);
+    raf = requestAnimationFrame(loop);
     // A page in the background draws no frames: keep the link alive from here too, and say the one line.
     const slow = window.setInterval(() => {
       if (document.visibilityState === "hidden") phone.tick(performance.now());
-      setLine(words.say(phone.state(), performance.now()));
+      const s = phone.state();
+      setLine(words.say(s, performance.now()));
+      setOver(s.over);
     }, 150);
     const seen = () => (document.visibilityState === "hidden" ? phone.away() : phone.back());
     const bye = () => phone.away();
@@ -339,141 +365,37 @@ function FootGameOn({
       window.clearInterval(slow);
       document.removeEventListener("visibilitychange", seen);
       window.removeEventListener("pagehide", bye);
-      phone.close();
     };
-  }, [phone, words]);
-  const s = phone.state();
-  const result = () => ({
-    won: s.score[k]! > s.score[1 - k]!,
-    score: [s.score[k]!, s.score[1 - k]!] as [number, number],
-    makerGone: seat !== 0 && s.here[0] === false,
-    stats: null,
-  });
-  // The game is over: the last play can be read for a moment, then both are back together on the card.
-  const over = s.over;
-  useEffect(() => {
-    if (!over) return;
-    const id = window.setTimeout(() => onDone(result()), 2500);
-    return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [over]);
-  // The game this phone draws: the real one where it runs, its own copy of it elsewhere.
-  const door =
-    phone.role === "host" && phone.game
-      ? (phone.game as FootGame<LotDoor>).door
-      : (phone.copy as FootCopy<LotDoor>).door;
+  }, [phone, words]);
+  // The link is closed when the game leaves the screen, and only then.
+  useEffect(() => () => phone.close(), [phone]);
+  const result = () => {
+    const s = phone.state();
+    return {
+      won: s.score[k]! > s.score[1 - k]!,
+      score: [s.score[k]!, s.score[1 - k]!] as [number, number],
+      makerGone: seat !== 0 && s.here[0] === false,
+      stats: null,
+    };
+  };
   return (
-    <div className="fixed inset-0 z-[60] flex flex-col items-center bg-background px-5 pb-[calc(var(--safe-bottom,0px)+20px)] pt-[calc(var(--safe-top,0px)+16px)] text-center text-foreground">
-      {door ? (
-        <FootBoard
-          pic={door.picture()}
-          k={k}
-          names={names}
-          onCall={(play) => phone.press(footCall(play, false))}
-          onTry={(n) => phone.press(footTry(n))}
+    <>
+      <Suspense fallback={null}>
+        <LotFootball
+          team={team}
+          seed={seed}
+          drive={drive}
+          onLeave={() => (phone.state().over ? onDone(result()) : onDone())}
         />
-      ) : (
-        <p className="mt-24 text-base font-semibold">Joining the game…</p>
-      )}
-      {line && (
+      </Suspense>
+      {line && !over && (
         <p
           role="status"
-          className="mt-4 rounded-full border border-border px-4 py-1.5 text-[13px] font-bold"
+          className="pointer-events-none fixed left-1/2 top-[calc(var(--safe-top,0px)+8px)] z-[80] -translate-x-1/2 rounded-full border border-border bg-background/85 px-4 py-1.5 text-[13px] font-bold text-foreground"
         >
           {line}
         </p>
-      )}
-      <div className="mt-auto flex w-full flex-col items-center gap-2">
-        {over ? (
-          <button type="button" className={big} onClick={() => onDone(result())}>
-            Back to your friend
-          </button>
-        ) : (
-          <button type="button" className={plain} onClick={() => onDone()}>
-            Leave game
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** The game in words, until the field is here: the score, the down, who does what, and the choice when it is his. */
-function FootBoard({
-  pic,
-  k,
-  names,
-  onCall,
-  onTry,
-}: {
-  pic: LotPicture;
-  k: 0 | 1;
-  names: [string, string];
-  onCall: (play: (typeof FOOT_PLAYS)[number]) => void;
-  onTry: (n: 1 | 2) => void;
-}) {
-  const mine = pic.poss === k;
-  const job = pic.job[k];
-  const friend = names[1 - k]!;
-  const turn = pic.turn === k;
-  const secs = Math.ceil(pic.left / 60);
-  return (
-    <>
-      <div className="flex w-full max-w-xs items-center justify-between rounded-2xl border border-border px-5 py-3">
-        <span className="text-sm font-bold">You</span>
-        <span className="text-3xl font-black">
-          {pic.score[k]} - {pic.score[1 - k]}
-        </span>
-        <span className="text-sm font-bold">{friend}</span>
-      </div>
-      <p className="mt-3 text-sm text-muted-foreground">
-        {pic.stage === "over"
-          ? "Final"
-          : `${mine ? "Your ball" : `${friend}'s ball`} · ${["", "1st", "2nd", "3rd", "4th"][pic.down] ?? ""} and ${pic.need}`}
-      </p>
-      <p className="mt-6 text-2xl font-black">
-        {pic.stage === "over"
-          ? pic.won === k
-            ? "You win"
-            : `${friend} wins`
-          : job === "skill"
-            ? "You catch"
-            : job === "def"
-              ? "You cover"
-              : mine
-                ? "You catch next"
-                : "You cover next"}
-      </p>
-      {pic.stage === "after" && pic.line && (
-        <p className="mt-3 max-w-xs text-base font-semibold">{pic.line.text}</p>
-      )}
-      {pic.stage === "call" && turn && (
-        <div className="mt-6 w-full max-w-xs">
-          <p className="mb-2 text-sm font-semibold">Pick the play ({secs})</p>
-          <div className="grid grid-cols-2 gap-2">
-            {FOOT_PLAYS.map((p) => (
-              <button key={p} type="button" className={plain} onClick={() => onCall(p)}>
-                {PLAY_NAMES[p]}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-      {pic.stage === "call" && !turn && (
-        <p className="mt-6 text-sm text-muted-foreground">{friend} picks the play…</p>
-      )}
-      {pic.stage === "try" && turn && (
-        <div className="mt-6 flex w-full max-w-xs gap-2">
-          <button type="button" className={plain} onClick={() => onTry(1)}>
-            Go for 1
-          </button>
-          <button type="button" className={plain} onClick={() => onTry(2)}>
-            Go for 2
-          </button>
-        </div>
-      )}
-      {(pic.stage === "line" || pic.stage === "play") && (
-        <p className="mt-6 text-sm text-muted-foreground">The field comes here.</p>
       )}
     </>
   );

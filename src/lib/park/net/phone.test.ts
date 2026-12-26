@@ -131,7 +131,10 @@ describe("the link, on a game that only counts", () => {
         game: (s) => Object.assign(new Counter(s as never), { calm: () => true }),
         copy: () => new CounterCopy(),
       };
-      const phones = [0, 1].map((seat) => new ParkPhone({ room: "r", seat, line: [0, 1], kit, wire: line.wire(seat), begin: true }));
+      const phones = [0, 1].map(
+        (seat) =>
+          new ParkPhone({ room: "r", seat, line: [0, 1], kit, wire: line.wire(seat), begin: true }),
+      );
       let [longest, k, since] = [0, -1, 0];
       for (let now = 0; now < 55_000; now += 1000 / 60) {
         line.advance(now);
