@@ -4,12 +4,14 @@
  * they are read where it was agreed they would stand, and a ball whose rules don't say them yet simply doesn't have them.
  */
 import type { AirEnd } from "@/lib/rebuild/play/air-practice";
-import type { BallFacts } from "./go";
+import { COVER, type BallFacts } from "./go";
 
 /** The few things read of the practice: its end, and the run after the catch once it is over. */
 export interface BallSeen {
   end: { kind: AirEnd["kind"]; bobbled?: boolean; over?: boolean; perfect?: boolean } | null;
-  ran?: { td?: boolean } | null | undefined;
+  ran?: { td?: boolean; yards?: number } | null | undefined;
+  /** "corner": he covers. */
+  mode?: string | undefined;
   /** The next ball may come (the practice's `ready`). A catch with no run after it (feel A) is over by this. */
   ready?: boolean | undefined;
 }
@@ -17,6 +19,8 @@ export interface BallSeen {
 export function factsOf(s: BallSeen): BallFacts | null {
   const e = s.end;
   if (!e) return null;
-  if ((e.kind === "caught" || e.kind === "saved") && !s.ran && s.ready === false) return null;
+  const cover = s.mode === "corner", had = e.kind === "caught" || e.kind === "saved";
+  if ((had || (cover && e.kind === "picked")) && !s.ran && s.ready === false) return null;
+  if (cover) return { kind: e.kind, cover, perfect: e.perfect === true, td: e.kind === "picked" && s.ran?.td === true, stopped: had && !!s.ran && !s.ran.td && (s.ran.yards ?? 99) <= COVER.yards };
   return { kind: e.kind, over: e.over === true, perfect: e.perfect === true, td: s.ran?.td === true };
 }

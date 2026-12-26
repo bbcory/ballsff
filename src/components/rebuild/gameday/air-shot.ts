@@ -62,12 +62,12 @@ export class AirCam {
   private room = 0;
   shot(s: AirPractice, dt: number, cut = false, /** A new line-up comes after this one, with a cut: the camera needn't find its way back. */ fresh = false): CamWant {
     const want = this.follow(s, dt, cut);
-    this.scored = cut || !fresh || s.carry?.over !== "touchdown" ? 0 : Math.min(1, this.scored + dt / SCORED.in);
+    this.scored = cut || !fresh || s.carry?.over !== "touchdown" || (s.mode === "corner" && s.free.held !== s.me.id) ? 0 : Math.min(1, this.scored + dt / SCORED.in);
     if (!this.scored) return want;
     // (Round by the inside of the field: outside there are people, or a fence.)
-    const u = this.scored * this.scored * (3 - 2 * this.scored), side = (s.me.x > FIELD_W / 2 ? -1 : 1) * (Math.cos(s.heading) >= 0 ? 1 : -1);
+    const u = this.scored * this.scored * (3 - 2 * this.scored), way = s.mode === "corner" ? -s.way : s.way, side = (s.me.x > FIELD_W / 2 ? -1 : 1) * way;
     // (Only as far round as there is room in front of him: scored deep in the end zone, it stays more beside him.)
-    const back = (want.back ?? 9) - SCORED.near * u, f = parkField(), end = (s.way > 0 ? (f ? f.from + f.len : 100) + SCORED.deep : (f ? f.from : 0) - SCORED.deep) - s.o.los, room = (end - s.me.y) * s.way - SCORED.before, most = Math.min(SCORED.round, Math.acos(Math.max(-1, Math.min(1, -room / back))));
+    const back = (want.back ?? 9) - SCORED.near * u, f = parkField(), end = (way > 0 ? (f ? f.from + f.len : 100) + SCORED.deep : (f ? f.from : 0) - SCORED.deep) - s.o.los, room = (end - s.me.y) * way - SCORED.before, most = Math.min(SCORED.round, Math.acos(Math.max(-1, Math.min(1, -room / back))));
     return { ...want, back, orbit: (want.orbit ?? 0) + side * most * u, round: 30 };
   }
   private follow(s: AirPractice, dt: number, cut: boolean): CamWant {
