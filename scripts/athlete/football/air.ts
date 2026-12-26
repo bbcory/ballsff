@@ -35,12 +35,14 @@ const man = (role: string, i: number, j: string) => { const rig = new Rig({ id: 
 const him = man("WR1", 0, "11"), A = him.ath, H0 = A.H as number, G3 = 10.7, R = 0.144;
 const ball = new THREE.Mesh(new THREE.SphereGeometry(R, 16, 12), new THREE.MeshStandardMaterial({ color: "#7a4322" })); ball.scale.set(1, 1, 1.7); ball.castShadow = true; S.add(ball);
 /** Frame f (30 a second, between two too) of a draft on him, facing up the field. */
-const pose = (m: Any, f: number, flip: boolean) => {
+/** The game's part: how high he is, f frames after he pressed (heights): off the grass at 2, top at 10.5, down at 22.5. */
+const rise = (f: number) => N("high", 0.36) * Math.max(0, f < 2 || f > 22.5 ? 0 : 1 - (f < 10.5 ? (10.5 - f) / 8.5 : (f - 10.5) / 12) ** 2);
+const pose = (m: Any, f: number, flip: boolean, jumps: boolean) => {
   const o = m.men[0], i = Math.min(m.n - 2, Math.floor(f)), u = Math.min(1, f - i), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), mix = (a: number[], k: number, w: number) => a[i * w + k]! * (1 - u) + a[(i + 1) * w + k]! * u;
   him.root.position.set(0, 0, 0); him.root.rotation.y = Math.PI; him.root.scale.x = Math.abs(him.root.scale.x) * (flip ? -1 : 1); const k = Math.abs(him.root.scale.x);
   A.root.position.set(o.path ? (mix(o.path, 0, 3) * H0) / k : 0, 0, o.path ? (mix(o.path, 1, 3) * H0) / k : 0); A.root.rotation.y = o.path ? mix(o.path, 2, 3) : 0;
   for (let b = 0; b < 25; b++) A.bones[b].quaternion.copy(qa.fromArray(o.q, (i * 25 + b) * 4).slerp(qb.fromArray(o.q, ((i + 1) * 25 + b) * 4), u)).normalize();
-  A.bones[0].position.set(mix(o.h, 0, 3) * H0, mix(o.h, 1, 3) * H0, mix(o.h, 2, 3) * H0); A.root.updateMatrixWorld(true);
+  A.bones[0].position.set(mix(o.h, 0, 3) * H0, (mix(o.h, 1, 3) + (jumps ? rise(f) : 0)) * H0, mix(o.h, 2, 3) * H0); A.root.updateMatrixWorld(true);
 };
 const cam = new THREE.PerspectiveCamera(N("fov", 40), W / H, 0.1, 300), v = new THREE.Vector3(), v2 = new THREE.Vector3(), said: Any[] = [];
 const SH = [BI.armp, BI.armn], CHEST = BI.chest;
@@ -50,7 +52,7 @@ names.forEach((nm, row) => {
   const v0: V3 = [(land[0] - from[0]) / fly, (land[1] - from[1]) / fly + 0.5 * G3 * fly, (land[2] - from[2]) / fly];
   let was: Hands | null = null, met: { at: V3; v: V3; t: number } | null = null, gone = -1, last: Hands | null = null, shown = 0, best = 9, step = 0, prev: V3 | null = null, chest0 = new THREE.Vector3();
   for (let i = 0; i * dt <= 1.25; i++) {
-    const t = i * dt, tb = t - t0.at + fly; pose(m, Math.min(m.n - 1.01, t * 30), !!t0.flip);
+    const t = i * dt, tb = t - t0.at + fly; pose(m, Math.min(m.n - 1.01, t * 30), !!t0.flip, t0.does !== "auDive");
     const bp: V3 = [from[0] + v0[0] * tb, from[1] + v0[1] * tb - 0.5 * G3 * tb * tb, from[2] + v0[2] * tb], bv: V3 = [v0[0], v0[1] - G3 * tb, v0[2]];
     const sh = [SH[0], SH[1]].map((b) => { A.bones[b!].getWorldPosition(v); return [v.x, v.y, v.z] as V3; }) as [V3, V3], ch = A.bones[CHEST].getWorldPosition(new THREE.Vector3());
     const mv: V3 = i ? [(ch.x - chest0.x) / dt, (ch.y - chest0.y) / dt, (ch.z - chest0.z) / dt] : [0, 0, 0]; chest0 = ch;
