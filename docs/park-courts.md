@@ -161,10 +161,12 @@ The team's own arena that grows, the stage, football's street, beach and rooftop
 from the player's own body once the menu chat's street clothes are joined.
 
 ## The line to clear, and what must face the camera (Dec 25, late)
-`Mood.clear` (spot.ts): while it is true the three-point line is lit gold at both baskets, on every place, and breathes;
+`Mood.clear` (spot.ts): while it is true the three-point line of the basket being played is lit gold, on every place, and breathes;
 false and it is gone in a tenth of a second. The ground does it (`uArc`, added by `layGround`; a place only has to hand
 over `uArc: this.arcU` with its ground's other numbers). The courts are ready; what is missing is the game saying so:
-`court3d.ts` builds the mood in `moodOf` and has to add `clear: <the ball must go out past the arc>` there.
+`court3d.ts` builds the mood in `moodOf` and has to add `clear` there. The Park game chat gave the moment:
+`!!sim.park && !sim.park.clear && !sim.park.check && sim.phase === "live"`, and will add it and take out its own strip
+over the line (`backArc`) in the same commit, so there are never two.
 `Spot.turn` is the camera's turn (park-scene.ts sets it every frame): anything that must read the right way up from
 both baskets turns by it, as the Gym's middle letter does.
 
