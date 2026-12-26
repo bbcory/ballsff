@@ -159,6 +159,8 @@ export function ownArena(
           y < 9 && (burst as (...a: unknown[]) => void)(x, y, z, ...r)
         )) as typeof this.sparks.burst;
       this.park.scale.setScalar(1 / 3);
+      // (Only the place moves to where the game plays; dust, rings and paper stay in the game's own yards.)
+      this.park.position.z = -(size.from ?? 0);
       this.place =
         look.make(this.park, (o) => (this.trash.push(o), o), this.parkT, size, lite, pieces) ?? {};
       this.sunAt.set(...(this.place.sun ?? h.key.at));
@@ -240,7 +242,7 @@ export function ownArena(
       else if (ev === "dive" || ev === "lunge" || ev.startsWith("catch:dive"))
         this.dust(x, z, 8, 1.2, way);
       // (For the place: where it happened, in its own feet from the middle of the field and the near goal line.)
-      this.place.event?.(ev, [(b.x - HALF) * 3, -(b.y + sim.o.los) * 3]);
+      this.place.event?.(ev, [(b.x - HALF) * 3, -(b.y + sim.o.los - (size.from ?? 0)) * 3]);
     }
 
     private celebrate(text: string, color: string) {

@@ -18,7 +18,8 @@ if (q.get("dpr"))
   Object.defineProperty(window, "devicePixelRatio", { value: num("dpr", 1), configurable: true });
 for (const k of ["bb-hoop-quality", "bb-hoop-quality-new", "bb-hoop-quality-arcade"])
   localStorage.removeItem(k);
-localStorage.setItem("bb-arcade", "1");
+// (arcade=0: the classic look on the arena, for comparing; the Park itself is arcade only.)
+localStorage.setItem("bb-arcade", q.get("arcade") === "0" ? "0" : "1");
 // (The arcade players: Park is arcade only.)
 await Promise.all([loadAthletes("nba"), courtMod.arcadeReady(), loadHero(1), loadHero(2)]);
 const names = [
