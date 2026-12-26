@@ -337,7 +337,7 @@ export class CareerGame {
         const ends = c.ends(e);
         const [k, title] = first ? ["tip", "You're starting"] : e.per >= 4 ? ["ot", "Overtime"] : sat || this.rode ? ["in", "You're in"] : ["on", "You're staying in"];
         // (Not his turn by the plan: somebody else is in foul trouble.)
-        const until = ends.left >= e.left ? "Somebody's in foul trouble. Coach needs you out there." : ends.left > 0 ? `Out there until about ${clockText(ends.left)}, if it goes to plan.` : e.per === 3 ? "You're closing this one." : "You have it to the horn.";
+        const until = ends.left >= e.left ? "Somebody's in foul trouble. Coach needs you out there." : ends.left > 0 ? `Out there until about ${clockText(ends.left)}, if it goes to plan.` : e.per === 3 ? "You're closing this one." : "You play to the end of the quarter.";
         opened = this.open({ per: e.per, from: e.left, to: 0, k, title, note: until });
         if (opened) break;
       } else this.rode = true;
@@ -755,7 +755,7 @@ export function runsFor(grid: number[][], idx: number, QUARTER = 720): Stretch[]
       to: last[1],
       k: "run",
       title: last[1] === 0 ? `${clockText(from)} left in the ${Q_NAME[q]}` : `${Q_NAME[q]![0]!.toUpperCase()}${Q_NAME[q]!.slice(1)} quarter, ${clockText(from)} on the clock`,
-      note: q === 3 && last[1] === 0 ? "Winning time. You're closing." : last[1] === 0 ? "You have it to the horn." : "Your run, until coach comes for you.",
+      note: q === 3 && last[1] === 0 ? "Winning time. You're closing." : last[1] === 0 ? "You play to the end of the quarter." : "Your run, until coach comes for you.",
     });
   }
   return out;

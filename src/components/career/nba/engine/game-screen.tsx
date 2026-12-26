@@ -343,7 +343,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
 
 const surname = (n: string) => n.split(" ").slice(1).join(" ") || n;
 /** What the coach has in mind for the night, for the first card. */
-const planLine = (ask: GameScreenProps["ask"], plan: number) => `${ask.role.starter ? "Starting" : "Off the bench"}. The plan is about ${Math.round(plan)} minutes.`;
+const planLine = (ask: GameScreenProps["ask"], plan: number) => `${ask.role.starter ? "Starting" : "Off the bench"}. The plan is about ${ask.role.mins ?? Math.round(plan)} minutes.`;
 
 function Card({ title, note, us, them, score, line, go, onGo, alt, onAlt, onLeave }: { title: string; note: string; us: string; them: string; score: [number, number]; line: string; go: string; onGo: () => void; alt: string; onAlt: () => void; onLeave: () => void }) {
   const pause = usePause(onLeave);
