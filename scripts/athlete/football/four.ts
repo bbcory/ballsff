@@ -29,9 +29,15 @@ const said: Any[] = [], use = Object.keys(BALLS).filter((k) => !q.get("only") ||
 /** One ball, the computer's thumb. The same seed is the same ball. */
 async function ball(name: string, seed: number, see?: (s: Any, i: number, before: () => void) => Promise<void> | void) {
   const [kind, mode] = BALLS[name]!, s = new AirPractice({ off: L(6), def: L(20), play: PASS_PLAYS[0]!, los: 25, rng: makeRng(500 + Object.keys(BALLS).indexOf(name) + (seed - 1) * 10) } as Any, mode, kind, N("side", 1) as 1, 0.5) as Any; s.snap();
-  let c: Any = null; const all: string[] = [];
+  let c: Any = null, went = false; const all: string[] = [];
   for (let i = 0; i < 520 && !(s.endAt > 0 && s.t > s.endAt + 1.9); i++) {
-    if (!s.end) s.runs(s.wr); else s.wr.stick = [0, s.wr.vy < 0 ? -0.8 : 0.8];
+    // (A right thumb, the same as scripts/air/four.ts.)
+    const b = s.free.ball, m = s.wr;
+    if (!s.end && b && !b.loose && !s.free.held) {
+      const left = b.aim.t - s.free.t, dx = b.aim.x - m.x, dy = b.aim.y - 0.3 * s.way - m.y, d = Math.hypot(dx, dy), k = Math.min(1, d / Math.max(0.1, left) / m.top + 0.03);
+      if (!m.leap) s.run(d < 0.12 ? 0 : (dx / d) * k, d < 0.12 ? 0 : (dy / d) * k);
+      if (s.kind !== "shoulder" && left <= 0.27 && !went) (went = true), s.press(s.kind === "wide" ? "dive" : "jump");
+    } else if (!s.end) s.thumb(0, 1); else s.wr.stick = [0, s.wr.vy < 0 ? -0.8 : 0.8];
     s.step(g); const ev = s.events.splice(0) as string[]; clock += g; all.push(...ev.filter((e: string) => /^air:(hands|land|bump|up)/.test(e)).map((e: string) => e.slice(4).replace(s.wr.id, "me").replace(s.cb?.id ?? "-", "him")));
     if (s.wr.contact) c = s.wr.contact;
     if (see) await see(s, i, () => st.events(s, ev));

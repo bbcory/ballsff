@@ -1829,7 +1829,7 @@ export class Rig {
     const R = BALL_R;
     // (Free football: his hands to the ball, and all of it at the speed of arms; everything below, the ball too, goes by where they are then.)
     if (this.airy) {
-      if (tb || this.arms[0].k || this.arms[1].k) this.goForIt(tb, R, o.dt);
+      if (tb || this.arms[0].k || this.arms[1].k || this.eyed > 0) this.goForIt(tb, R, o.dt);
       ath.steady(o.dt, this.arms[0].k || this.arms[1].k ? 15 : own ? 12 : 9, [wasFresh, wasFresh]);
     }
     const tk = this.taking;
@@ -1927,6 +1927,8 @@ export class Rig {
   /** He is in a down of free football. */
   airy = false;
   private hipWas: number | null = null;
+  private eyed = 0;
+  private seenAt: readonly [number, number, number] | null = null;
   toBall: ToBall | null = null;
   /** His shoulders (left, right) and chest as they were drawn last (scene). */
   joints(): { shoulders: [[number, number, number], [number, number, number]]; chest: [number, number, number] } {
@@ -1938,17 +1940,21 @@ export class Rig {
   /** His hands to a point, laid over whatever he is doing, at the speed of an arm; and his eyes on it. */
   private goForIt(to: ToBall | null, r: number, dt: number) {
     const ath = this.ath!;
-    if (to && to.eyes > 0.01) {
+    // (His head turns to it and away again; it is never there at once.)
+    this.eyed += clamp((to?.eyes ?? 0) - this.eyed, -dt / 0.2, dt / 0.16);
+    if (to && to.eyes > 0.01) this.seenAt = to.look;
+    if (this.eyed > 0.01 && this.seenAt) {
+      const look = this.seenAt, eyes = this.eyed * this.eyed * (3 - 2 * this.eyed);
       // (Neck and head share it, and no neck goes further than a neck.)
       for (const [b, w] of [[BI.neck, 0.45], [BI.head, 1]] as const) {
         const q = ath.bones[b]!;
         q.getWorldPosition(_b1);
-        _b2.set(to.look[0], to.look[1], to.look[2]).sub(_b1).normalize();
+        _b2.set(look[0], look[1], look[2]).sub(_b1).normalize();
         q.getWorldQuaternion(_bq);
         _b3.set(0, 0, 1).applyQuaternion(_bq);
         _d3.setFromUnitVectors(_b3, _b2);
         const a = 2 * Math.acos(Math.min(1, Math.abs(_d3.w)));
-        _d1.identity().slerp(_d3, Math.min(1, 0.7 / Math.max(a, 0.01)) * w * to.eyes);
+        _d1.identity().slerp(_d3, Math.min(1, 0.7 / Math.max(a, 0.01)) * w * eyes);
         q.parent!.getWorldQuaternion(_d2);
         q.quaternion.premultiply(_d3.copy(_d2).invert().multiply(_d1).multiply(_d2));
         q.updateWorldMatrix(false, true);
