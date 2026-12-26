@@ -20,6 +20,8 @@ export const skillsOf = (p: PPlayer): Skills => hoopSkills(p, fineOf(p) as unkno
 export interface Scene {
   /** The park: his team is on fire, and how far out he went up from (feet). */
   fire?: boolean;
+  /** It came to him off the glass. */
+  glass?: boolean;
   from?: number;
   kind: ShotKind;
   /** The game step he went up on. */
@@ -306,7 +308,9 @@ export function roll(...of: (string | number)[]): number {
  * What nobody could really do (pack nba-street): in the park, with his team on fire, and only from as far out as each needs. Nothing else is
  * ever picked for those, so they are seen about as often as a man gets there on fire.
  */
-export const EARNED: readonly { id: string; from: number; hang: number }[] = [
+export const EARNED: readonly { id: string; from: number; hang: number; glass?: boolean }[] = [
+  // (Thrown off the glass to himself: from anywhere.)
+  { id: "d_nape", from: 0, hang: 0.5, glass: true },
   { id: "d_line", from: 12.5, hang: 0.45 },
   // (Not with a foot under the rim: he needs the air for it.)
   { id: "d_wild", from: 5, hang: 0.4 },
@@ -315,8 +319,8 @@ export const EARNED: readonly { id: string; from: number; hang: number }[] = [
 /** The pick. `not` = what he, and the game, did last (newest first): not again if there is anything else. */
 export function pickFinish(p: PPlayer, s: Scene, righty: boolean, st = "", not: readonly string[] = [], arcade = false): Finish {
   if (s.kind === "jumper" || s.kind === "ft") return pickShot(p, s, righty, st, not[0], arcade);
-  const earned = arcade && s.fire && s.kind === "dunk" && !p.cx?.an?.["dunk"] && !s.oop ? EARNED.find((x) => s.from! >= x.from) : undefined;
-  if (earned) return { id: earned.id as Move, mirror: !righty, hang: earned.hang * (big(p) ? 1.15 : 1), both: false };
+  const earned = arcade && s.fire && s.kind === "dunk" && !p.cx?.an?.["dunk"] && !!s.glass === s.oop ? EARNED.find((x) => !!x.glass === s.oop && (s.oop || s.from! >= x.from)) : undefined;
+  if (earned) return { id: earned.id as Move, mirror: !righty, hang: earned.hang * (big(p) ? 1.15 : 1), both: !!earned.glass };
   const set = s.foot ? ([`l_${s.foot}`] as Move[]) : CHOSEN[st];
   const rows = set ? set.map((id) => (arcade && STEPPED.get(id)) || ROW.get(id)!) : s.kind === "layup" && s.oop && arcade ? LOBLAYS : s.kind === "layup" ? (p.cx ? [...PLAIN_LAY.map((id) => ROW.get(id)!), ...(arcade ? LAID.filter((r) => FREE_LAY.has(r.id)) : [])] : arcade ? [...LAYUPS, ...LAID] : LAYUPS) : s.oop ? (arcade ? (s.high ? HIGH : [...OOPS, ...LOBS]) : OOPS) : s.put ? (arcade ? [...PUTS, ...BACKS] : PUTS) : arcade ? [...DUNKS, ...SHOW] : DUNKS;
   // (A lay-up shows what kind of finisher he is; and a poor one has only a few, so he may do one again.)
@@ -349,6 +353,7 @@ export class Finishes {
   private got: number[] = [];
   private reb: number[] = [];
   private lob: number[] = [];
+  private glass: number[] = [];
   /** When a lob last got to him, high over his head. */
   private high: number[] = [];
   private moved: { n: number; k: MoveKind }[] = [];
@@ -363,7 +368,7 @@ export class Finishes {
       this.got[ev.to] = ev.n;
       this.lob[ev.to] = ev.lob ? ev.n : -9999;
     } else if (ev.k === "lob") this.high[ev.e] = ev.n;
-    else if (ev.k === "glass") this.got[ev.to] = this.lob[ev.to] = ev.n;
+    else if (ev.k === "glass") this.got[ev.to] = this.lob[ev.to] = this.glass[ev.to] = ev.n;
     else if (ev.k === "reb") {
       this.got[ev.e] = ev.n;
       if (ev.off) this.reb[ev.e] = ev.n;
@@ -392,6 +397,7 @@ export class Finishes {
       move: mv && ev.n - mv.n < 75 ? mv.k : null,
       foot: e.shot?.foot,
       fire,
+      glass: ago(this.glass) < 90,
       from: two ? 0 : (e.shot?.read.dist ?? 0),
     };
     if (ev.kind === "jumper" || ev.kind === "ft") {

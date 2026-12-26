@@ -86,6 +86,8 @@ for (let f = 0; f < num("s", 600) * 60 && over < N * GAP + 2; f++) {
   if (KIND === "clip") for (const e of fresh as any[]) if (e.k === "gather" && rows.length < EACH && new RegExp(q.get("re")!).test(c3.rigs[e.e].finish?.id ?? "") && s.n > num("from", 0) * 60) rows.push({ i: q.has("floor") ? -1 : e.e, f0: f, say: `${c3.rigs[e.e].finish.id} ${(s.n / 60).toFixed(0)}s from ${s.ents[e.e]!.shot!.read.dist.toFixed(0)} ft`, shots: [], on: [] });
   // (&kind=block : every shot a man sends into the fence who has earned it.)
   if (KIND === "block") for (const e of fresh as any[]) if (e.k === "block" && c3.rigs[e.by].wild && e.how !== "pin" && rows.length < EACH && s.n > num("from", 0) * 60) rows.push({ i: q.has("floor") ? -1 : e.by, f0: f, say: `block ${e.how} ${(s.n / 60).toFixed(0)}s blk ${s.ents[e.by]!.pl.a.blk}`, shots: [], on: [] });
+  // (&kind=down : a breaker by a man on fire. &give=1 with it, or with &kind=clip&re=d_nape: the game is asked for one, where Park does not do it yet.)
+  if (KIND === "down") for (const e of fresh as any[]) if (e.k === "down" && e.how === "ankles" && rows.length < EACH) rows.push({ i: q.has("floor") ? -1 : e.e, f0: f, say: `${e.how} ${(s.n / 60).toFixed(0)}s T ${e.T}`, shots: [], on: [] });
   const all = KIND === "off" && over > 0;
   if (all && !rows.length) rows.push({ i: -1, f0: f, say: `over ${s.score.join("-")}`, shots: [], on: [] });
   const due = rows.filter((r) => r.shots.length < N && (f - r.f0) % GAP === 0);
@@ -102,7 +104,7 @@ for (let f = 0; f < num("s", 600) * 60 && over < N * GAP + 2; f++) {
     const k = /^er?_(yap|shoo)$/.test(p) ? p : !p && /^o_(beckon|where|yawn|ankle|sway)$/.test(h) ? h : "";
     if (k && k !== was[i] && (!q.has("re") || new RegExp(q.get("re")!).test(k))) {
       count[k] = (count[k] ?? 0) + 1;
-      if (KIND !== "off" && KIND !== "ck" && KIND !== "clip" && KIND !== "block" && (KIND === "talk") === /^er?_/.test(k) && rows.filter((x) => x.say.startsWith(k)).length < EACH) rows.push({ i, f0: f, say: `${k} ${(s.n / 60).toFixed(0)}s man ${i}`, shots: [], on: [] });
+      if (KIND !== "off" && KIND !== "ck" && KIND !== "clip" && KIND !== "block" && KIND !== "down" && (KIND === "talk") === /^er?_/.test(k) && rows.filter((x) => x.say.startsWith(k)).length < EACH) rows.push({ i, f0: f, say: `${k} ${(s.n / 60).toFixed(0)}s man ${i}`, shots: [], on: [] });
     }
     was[i] = k;
   });

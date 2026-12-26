@@ -49,8 +49,8 @@ export interface Fall {
   n: number;
 }
 /** `left`: how far to his left he slides, −1 … 1. (Drawn going to his right; straight back, either way round.) */
-export function startFall(how: Falls, id: string, n: number, T: number, left: number, last: string): Fall & { mirror: boolean; own: string } {
-  const own = fallOf(how, id, n, last, (x) => ready<string>(x, "nba") === x);
+export function startFall(how: Falls, id: string, n: number, T: number, left: number, last: string, only = ""): Fall & { mirror: boolean; own: string } {
+  const own = only && ready<string>(only, "nba") === only ? only : fallOf(how, id, n, last, (x) => ready<string>(x, "nba") === x);
   const m = ready<Move>(own, "nba");
   return { id: m, own, k: 0, T, marks: infoOf(m).marks as readonly number[], n: infoOf(m).n, mirror: Math.abs(left) > 0.3 ? left > 0 : roll("fallside", id, n) < 0.5 };
 }

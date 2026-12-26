@@ -3974,9 +3974,9 @@ export class Rig {
   private who = "";
   private dropY = 0;
   /** He is put down (arcade: `down`): how, which way he slides on the scene's floor, and for how many steps in all. */
-  fall(how: Falls, x: number, z: number, T: number, n: number) {
+  fall(how: Falls, x: number, z: number, T: number, n: number, only = "") {
     if (!this.ath || !arcadeMoves()) return;
-    const f = startFall(how, this.who, n, T, (x * this.cos - z * this.sin) / (Math.hypot(x, z) || 1), this.fellLast);
+    const f = startFall(how, this.who, n, T, (x * this.cos - z * this.sin) / (Math.hypot(x, z) || 1), this.fellLast, only);
     this.fellLast = f.own;
     this.fell = { ...f, free: how === "braced" || how === "bounced" };
     this.rise = this.lying = null;
