@@ -755,11 +755,11 @@ describe("friends in the Old Gym, five on five", () => {
     expect(two.wins).toBe(3);
     // In the game itself, and in the game another phone starts from a save of it.
     const game = new SquadGame(one, null);
-    expect(game.g.sim.park?.wins).toBe(3);
+    expect(game.g.sim.park?.rules.wins).toBe(3);
     for (let i = 0; i < 300; i++) game.step();
-    expect(new SquadGame(two, game.save() as never).g.sim.park?.wins).toBe(3);
+    expect(new SquadGame(two, game.save() as never).g.sim.park?.rules.wins).toBe(3);
     // And on a phone that only draws.
-    expect(new SquadCopy(two, 0).sim.park?.wins).toBe(3);
+    expect(new SquadCopy(two, 0).sim.park?.rules.wins).toBe(3);
     // A fresh run, or one just lost: nothing.
     expect(gymFromRoom({ seed: 9, ids }).wins).toBeUndefined();
     expect(gymSetup(9, gymNext({ ids, run }, false, ids, 12)).wins).toBeUndefined();
