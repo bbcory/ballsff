@@ -1039,7 +1039,13 @@ export async function saveLineup(
     }
     const removed = [...before].filter((id) => !now.has(id));
     const added = [...now].filter((id) => !before.has(id));
-    if (removed.length || added.length) await quietHistoryRewrite(leagueId, week, teamId, removed, added).catch((e) => console.error("[quiet-lineup] history rewrite failed", e));
+    if (removed.length || added.length) {
+      // Dec 25, 2026: after the reply. It builds the whole league's board and rewrites up to 1,000 readings, and
+      // the person saving used to wait for all of it.
+      const rewrite = () => quietHistoryRewrite(leagueId, week, teamId, removed, added).catch((e) => console.error("[quiet-lineup] history rewrite failed", e));
+      const { runInBackground } = await import("./background.server");
+      if (!runInBackground(rewrite)) await rewrite();
+    }
   }
 
   if (opts.override && opts.userId && moved > 0 && !opts.quiet) {
