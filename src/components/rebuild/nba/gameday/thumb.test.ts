@@ -4,7 +4,7 @@ import type { NbaPack } from "@/lib/rebuild/nba/pack";
 import { HoopSim, toPlayer, type Ent } from "@/lib/rebuild/nba/play/sim";
 import { circles } from "@/lib/rebuild/nba/play/glass";
 import { canGlass } from "@/lib/rebuild/nba/play/stunts";
-import { glassTime, LESSON, lessonFor, lessonOf, STAYS, TEACH, goldSteal } from "./teach";
+import { defends, glassTime, LESSON, lessonFor, lessonOf, STAYS, TEACH, goldSteal } from "./teach";
 import { actFor, canMove, canScreen, coming, cutWay, finishing, glassSoon, manAt, moveFor, REACH, roleOf, SLIDE, slideOver, tooSoon, walled } from "./thumb";
 
 const pack = JSON.parse(readFileSync("public/rebuild-data/nba.v1.json", "utf8")) as NbaPack;
@@ -255,6 +255,9 @@ describe("basketball's right thumb", () => {
     const other = s.ents.find((e) => e.side === me.side && e !== me)!;
     expect(lessonFor(s, other, "def", { walk: 1 }, null)).toBeNull();
     expect(lessonFor(s, me, "def", { walk: 1 }, null)).toBe("guard");
+    // (Who has long been defending is told nothing.)
+    for (const l of [{ steal: 12 }, { steal: 7, block: 5 }, { stay: 2 }]) expect([defends(l), lessonFor(s, me, "def", { walk: 1, ...l }, null)]).toEqual([true, null]);
+    expect([defends({}), defends({ guard: 1, steal: 3 }), defends({ take: 1 }), defends({ saw_take: 3 })]).toEqual([false, false, true, true]);
     // Then what to watch for, near him, until he has seen it or three times.
     expect(lessonFor(s, me, "def", { walk: 1, guard: 1 }, null)).toBe("take");
     for (const l of [{ take: 1 }, { saw_take: 3 }]) expect(lessonFor(s, me, "def", { walk: 1, guard: 1, ...l }, null)).toBeNull();
