@@ -172,4 +172,5 @@ downs, not in the thick of one. Core 522 KB, packs 50 and 21 KB.
   sliding 0.227 and 0.231. With the switch off: 2.48 and 0.299, as before.
 - The game spots the ball where a man was hit, so every tackle ends near there: `reel()` in `hits.py` draws all of them in alike until his hips are
   1.2 yards from it (1.6 at most). Before, the falls carried him up to 9 yards. One he has left far behind is not drawn in with him.
-- `tkHit`, `tkFront4`, `tkToss`, `tkTrip` and `sack2` are drawn in `hits.py` too. In `tkHit` and `tkToss` the tackler stays on his feet.
+- `tkHit`, `tkFront4`, `tkToss`, `tkTrip`, `tkSwing`, `tkGang2`, `sack2` and `sack3` are drawn in `hits.py` too. In `tkHit` and `tkToss` the tackler stays on his feet.
+- `tkSling` is new: from behind, and he ends at the spot or behind it. Nothing in the game picks it yet.

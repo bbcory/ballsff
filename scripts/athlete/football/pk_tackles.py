@@ -150,6 +150,11 @@ def tkHaul():
     return hits.tkHaul()
 
 
+@one("tkBack3", "From behind for nothing: swung off his feet and laid down where he was caught", hit=True)
+def tkSling():
+    return hits.tkSling()
+
+
 @one("tkSwing", "Picked up from the side and thrown down", hit=True)
 def tkToss():
     return hits.tkToss()
@@ -162,7 +167,4 @@ def sack2():
 
 @one("tkSwing", "Sacked from the side: caught high and slung round", hit=True)
 def sack3():
-    a = into(carrier(54, 0.3), ("long", [(0, 0), (5, 0), (14, 0.9)]))
-    b = into(tackler(54, 2.5, (0.36, -0.10), -PI2 * 0.42, 0.28, 0.48, "wrap"), ("wrap", [(0, 0), (4, 0), (10, 1)]))
-    return fight([a, b], [OFF(2, 2), OFF(3, 2)], [[(0, 0.22), (10, 0.08), (30, 0.03), (40, 0.006)], GROUNDED],
-                 grips=[(1, "handp", 0, "chest", 0.135, 2, 32), (1, "handn", 0, "chest", 0.135, 2, 32)], shoves=[(1, 3, 13, (-5, 0, 6), None), (1, 10, 18, (-2, -3, 0), None)], size=[1, 1.35])
+    return hits.sack3()
