@@ -75,7 +75,7 @@ export const FULL: readonly FullPerson[] = [
     look: {
       skin: "#a87450", build: { shoulders: 0.8, chest: 0.86, waist: 0.94, arms: 0.9, legs: 0.92, neck: 0.8 },
       hero: {
-        head: "q", face: { age: -1, eyes: 0.5, open: 0.35, jaw: -0.6, chin: -0.5, brow: -1, browy: 0.4, browa: -0.35, eyea: -0.1, nose: -0.5, nlen: -0.5, bridge: -0.5, lips: -0.3, cheeks: 0.15, bones: -0.6, smile: 0.35, headl: -0.3 }, frame: "soft", flesh: { belly: -0.4 },
+        head: "q", face: { eyes: 0.5, open: 0.35, jaw: -0.35, chin: -0.05, heft: 0.25, brow: -1, browy: 0.4, browa: -0.35, eyea: -0.1, nose: -0.5, nlen: -0.5, bridge: -0.5, lips: -0.3, cheeks: 0.15, bones: -0.6, smile: 0.35, headl: -0.3 }, frame: "soft", flesh: { belly: -0.4 },
         hair: { style: "longbraids", color: "#241812" }, beard: { style: "none", color: "#241812" }, brow: { style: 7, color: "#35231a" }, eye: "#7a4a1e", marks: { freckles: 0.8, blush: 0.4 },
       },
     },
