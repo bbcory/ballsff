@@ -10,11 +10,26 @@ import type { CamWant } from "./stage3d";
 interface Stage {
   project(x: number, y: number, up: number): [number, number, number, boolean];
   headOf(id: string): [number, number, number, boolean] | null | undefined;
+  ballAt?(): [number, number, number, boolean];
 }
 const WHITE = "#ffffff", GOLD = "#ffd447", RED = "#ff5a4f", GREEN = "#5dff9b", INK = "rgba(6, 10, 22, 0.8)";
 
 /** Is this the duel's screen right now: from the line-up until the ball is somebody's. */
 export const inDuel = (s: PlaySim | null | undefined): boolean => !!s?.oo && !s.result && (s.phase === "pre" || s.phase === "motion" || s.phase === "live" || (s.phase === "air" && s.ball.air?.to === s.oo.me));
+
+/**
+ * A little to one side, so the two of them are next to each other in the picture and never one behind the other: the man in front of him, from that
+ * man's side; the man behind him, from the free side. (`near` = the one the camera is behind, `other` = the other one; both in the way the camera looks.)
+ */
+const beside = (dx: number, dy: number, lean: number): number => {
+  const k = Math.max(-1, Math.min(1, (Math.abs(dx) > 0.25 ? dx : lean || dx) / 0.5));
+  const near = Math.max(0, 1 - Math.max(0, Math.abs(dx) - 1.4) / 1.6);
+  return 0.36 * k * Math.max(-1, Math.min(1, dy / 0.8)) * near;
+};
+
+/** A man who stood off, or stands square in front of him: he comes straight at him, so the camera goes well round to the wide side, and stays there until he is past. */
+const over = (s: PlaySim, me: { x: number; y: number }, foe: { x: number; y: number }) =>
+  s.phase !== "air" && foe.y > me.y - 0.3 && (s.oo!.stance.up ? s.oo!.stance.side === 0 && Math.abs(foe.x - me.x) < 0.7 : Math.abs(foe.x - me.x) < 1.6);
 
 /** Close behind him, his man big in front of him; a little farther back and up when the ball is coming, so he sees where. */
 /**
@@ -45,12 +60,49 @@ export function duelShot(s: PlaySim, wide: boolean): CamWant {
   // (A man he has left behind him stays in the picture: his hips are what comes next.)
   const left = foe && s.phase === "live" ? Math.max(0, Math.min(4.2, me.y - foe.y + 1.6)) : 0;
   const [near, height] = air ? [wide ? 7.6 : 9, wide ? 3.6 : 4.6] : [wide ? 5.6 : 7, wide ? 2.7 : 3.5];
-  return { fx: me.x, fy: me.y, back: near + left, height: height + left * 0.28, ahead: air ? 7 : 6.5, flip: false, lift: 0, speed: s.phase === "pre" ? 5 : 9, pan: 1, orbit: swing(s, me, foe) };
+  return { fx: me.x, fy: me.y, back: near + left, height: height + left * 0.28, ahead: air ? 7 : 6.5, flip: false, lift: 0, speed: s.phase === "pre" ? 5 : 9, pan: 1, orbit: !foe ? 0 : over(s, me, foe) ? (me.x < FIELD_W / 2 ? 0.62 : -0.62) : beside(foe.x - me.x, foe.y - me.y, s.oo!.hips) };
 }
 
 const WORD: Record<string, [string, string]> = { by: ["BY HIM", GREEN], jammed: ["HELD UP", RED], even: ["EVEN", WHITE], open: ["OPEN", GREEN], step: ["HALF A STEP", WHITE], covered: ["HE'S ON YOU", RED], trip: ["TOO SOON", RED] };
 /** The same moments from the corner. */
 const HIS: Record<string, [string, string]> = { held: ["GOT HIM", GREEN], beaten: ["BY YOU", RED], read: ["IN HIS POCKET", GREEN], bit: ["YOU BIT", RED], wrong: ["WRONG WAY", RED], jumpy: ["NOTHING THERE", RED], late: ["TOO LATE", RED] };
+
+/** Where the ball has been on its way to him, on the screen: its tail. */
+const tails = new WeakMap<PlaySim, { t: number; at: [number, number][] }>();
+/** The ball in the air can always be found: a light round it and a tail behind it. */
+function drawBall(c: CanvasRenderingContext2D, st: Stage, s: PlaySim, w: number, h: number) {
+  const b = st.ballAt?.();
+  if (!b?.[3]) return;
+  let tail = tails.get(s);
+  if (!tail) tails.set(s, (tail = { t: -1, at: [] }));
+  if (s.t !== tail.t) (tail.t = s.t), tail.at.push([b[0], b[1]]), tail.at.length > 16 && tail.at.shift();
+  c.lineCap = "round";
+  for (let i = 1; i < tail.at.length; i++) {
+    const k = i / tail.at.length, [x0, y0] = tail.at[i - 1]!, [x1, y1] = tail.at[i]!;
+    if (Math.hypot(x1 - x0, y1 - y0) > w * 0.3) continue;
+    c.globalAlpha = 0.75 * k;
+    c.strokeStyle = GOLD;
+    c.lineWidth = 2 + 7 * k;
+    c.beginPath();
+    c.moveTo(x0, y0), c.lineTo(x1, y1);
+    c.stroke();
+  }
+  // Over the top of the picture or off its side: the light waits at the edge, where it will come in.
+  const x = Math.max(14, Math.min(w - 14, b[0])), y = Math.max(74, Math.min(h - 14, b[1])), r = Math.max(9, Math.min(26, b[2] * 0.3));
+  const g = c.createRadialGradient(x, y, r * 0.3, x, y, r * 2);
+  g.addColorStop(0, "rgba(255, 236, 150, 0.75)");
+  g.addColorStop(1, "rgba(255, 212, 71, 0)");
+  c.globalAlpha = 1;
+  c.fillStyle = g;
+  c.beginPath();
+  c.arc(x, y, r * 2, 0, Math.PI * 2);
+  c.fill();
+  c.lineWidth = 2.5;
+  c.strokeStyle = WHITE;
+  c.beginPath();
+  c.arc(x, y, r, 0, Math.PI * 2);
+  c.stroke();
+}
 
 export function drawDuel(c: CanvasRenderingContext2D, st: Stage, s: PlaySim, w: number, h: number) {
   const oo = s.oo;
@@ -58,6 +110,7 @@ export function drawDuel(c: CanvasRenderingContext2D, st: Stage, s: PlaySim, w: 
   const foe = s.byId.get(oo.foe), me = s.byId.get(oo.me);
   if (!foe || !me) return;
   c.save();
+  if (s.phase === "air" && s.ball.air?.to === me.id) drawBall(c, st, s, w, h);
   if (oo.guard && s.phase === "live") {
     // What the receiver shows, on the grass beside him on the side he looks to: an open arrow while it is only his head, real or not; filled in gold as
     // his hips go too, and then it is real. (Off the line there is no fake: gold at once.)

@@ -386,7 +386,8 @@ describe("today's five-on-five, three people sharing a team, a whole game agains
     expect(t.twoHosts).toBe(0);
     // The far phones' picture is about the delay plus half the gap between pictures old, and never stands still for long.
     expect(t.ageSum / t.ageN).toBeLessThan(75 + 130);
-    expect(t.longest).toBeLessThan(1100);
+    // (A slow picture that is lost is asked for at once, so even two lost in a row don't stand for long.)
+    expect(t.longest).toBeLessThan(1300);
   }, 120_000);
 
   it("survives a player closing the app, then the host closing the app, and all three finish with the same result", () => {

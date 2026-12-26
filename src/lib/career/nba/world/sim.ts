@@ -15,6 +15,12 @@ import { asLeague, meId, mePlayer, overall } from "./ratings";
 import { simBadgeXp } from "../engine/badges";
 import { ageCurve } from "../engine/growth";
 
+/**
+ * A game he sims should be the night an ordinary thumb would have had: by hand more of the offense goes through him than the box gave him. Added to
+ * his share of it (`td.us`), for a player from the open builder. Measured: scripts/gameday/first-week.ts.
+ */
+export const BY_HAND: Record<Level, number> = { hs: 36, college: 27, pro: 18 };
+
 /** Minutes, trip length against the pros, and the make-chance lift that puts each level's shooting where it really is. */
 export const LEVELS: Record<Level, { mins: number; slow: number; off: number; us: number; fd: number; t3: number; ft: number }> = {
   hs: { mins: 32, slow: 1.12, off: 0.012, us: 20, fd: 26, t3: 2, ft: 8 },
@@ -83,7 +89,11 @@ export function sidesOf(ask: GameAsk) {
   const gap = overall(ask.player) - rest.reduce((s, v) => s + v, 0) / Math.max(1, rest.length);
   const star = ask.level === "pro" ? 0 : clamp(gap * (ask.level === "hs" ? 3 : 1.6), -8, 40);
   const lift = (ask.trust - 50) * 0.1 + (ask.chem - 50) * 0.06 + star;
-  const mine = us.map((p) => atLevel(asLeague(p.id === id ? mePlayer(ask.player, lift) : p), ask.level));
+  const more = ask.player.open ? BY_HAND[ask.level] : 0;
+  const mine = us.map((p) => {
+    const x = atLevel(asLeague(p.id === id ? mePlayer(ask.player, lift) : p), ask.level);
+    return more && p.id === id ? { ...x, td: { ...x.td, us: x.td.us + more } } : x;
+  });
   const theirs = them.map((p) => atLevel(asLeague(p), ask.level));
   const all = [...mine, ...theirs];
   const idx = (p: NPlayer) => all.indexOf(p);

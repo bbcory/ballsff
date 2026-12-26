@@ -25,6 +25,7 @@ import type { FootballPos, GameResult, Side } from "@/lib/career/contract";
 import { alwaysOn, badgeName, badgeOfPerk, PERKS } from "@/lib/career/nfl/engine/badges";
 import type { DownReport } from "@/lib/career/nfl/engine/down";
 import { CareerSession, gradeOf, type Beat } from "@/lib/career/nfl/engine/session";
+import { DUELS } from "@/lib/rebuild/play/duel";
 import { SKILL } from "@/lib/career/nfl/engine/slices";
 import { comesOn } from "@/components/rebuild/gameday/comes-on";
 import type { GameScreenProps } from "../../slots";
@@ -70,7 +71,7 @@ const HOW_GUARD: string[] = [
   "On his route: only his head moves? A fake, leave it. His hips go too? Flick with him.",
   "Ball coming: tap to swat it, up for the pick, down to hit him as it gets there.",
 ];
-const duels = (pos: FootballPos) => pos === "WR" || pos === "TE" || pos === "CB";
+const duels = (pos: FootballPos) => DUELS.on && (pos === "WR" || pos === "TE" || pos === "CB");
 const howDuel = (pos: FootballPos) => (pos === "CB" ? HOW_GUARD : HOW_DUEL);
 
 /** The stat line a person reads after a game, from the contract's stat keys. */
@@ -408,7 +409,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
             <div className="flex items-stretch gap-2 rounded-xl border border-white/15 bg-background/85 p-2 backdrop-blur-md">
               <div className="min-w-0 flex-1 px-1">
                 <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-                  {ord(q.down)} &amp; {q.togo} on {spot(q.yl)} · {onD ? `Coach calls ${LOOK_NAME[sim.o.look].toLowerCase()}` : `Coach calls ${play.name}`}
+                  {ord(q.down)} &amp; {q.togo} on {spot(q.yl)} · {onD ? sim.oo?.guard ? "You and him" : `Coach calls ${LOOK_NAME[sim.o.look].toLowerCase()}` : `Coach calls ${play.name}`}
                   {grade != null && <span className="ml-2 text-foreground">Grade {letter(grade)}</span>}
                   {job === "skill" && <span className="ml-2 text-foreground">QB trust {Math.round(sess.trustNow)}</span>}
                   {sess.sig && !own && <span className="ml-2 text-[var(--tm-ink)]">{beat.hot ? `${sess.sig.name} is on` : `${sess.sig.name} ${Math.round(beat.heat * 100)}%`}</span>}

@@ -18,7 +18,7 @@ import { PlayField } from "@/components/rebuild/gameday/play-field";
 import { GameScreen as Screen, usePause } from "@/components/rebuild/gameday/sideways";
 import { heroLook } from "@/lib/career/hero-look";
 import { setParkField } from "@/lib/park/field";
-import { LOT_CLOCK, LotDoor } from "@/lib/park/football/lot/door";
+import { ENGINE_PRESSES, LOT_CLOCK, LOT_PRESSES, LotDoor } from "@/lib/park/football/lot/door";
 import type { LotCall, LotDown } from "@/lib/park/football/lot/game";
 import { countLot, nextLotTeam, phone } from "@/lib/park/football/lot/kept";
 import type { ParkPlay } from "@/lib/park/football/plays";
@@ -33,13 +33,72 @@ type Stage = "call" | "play" | "after" | "try" | "over";
 /** How long the line about his job stays up. */
 const HINT = 2000;
 /** The camera when he is against one man: yards behind him, yards up, and how far past him it looks. */
-const CLOSE = { back: 7, height: 4.2, ahead: 7, side: 0.42, near: 0.4 };
+/** The camera of free football: behind him and above; with a ball up, farther out and higher by how far the ball is from him. */
+const FREE = { back: 9.5, height: 5.4, ahead: 7, speed: 4, fast: 6, most: 32, out: 0.22, up: 0.4, z: 0.45 };
 /** The camera on the man who just did it: close and quick, looking at his chest, swung round to his side. */
 const DID = { back: 6.5, height: 4.4, ahead: 0, lookUp: 1, speed: 9, round: 1.1 };
 /** The middle of the field, across (yards). */
 const MIDDLE = 20;
 
-export function LotFootball({ team, seed, me, onLeave, lite, rules }: { /** The team he starts against. */ team: string; seed: number; /** His own football player; left out, a stand-in. */ me?: LotYou | undefined; /** Out of the game: back to the teams. */ onLeave: () => void; lite?: boolean | undefined; /** Left out: the Lot's own (first to 26). */ rules?: FootRules | undefined }) {
+/**
+ * The game comes from outside (two phones, Park online's link): this screen then only shows `door` and hands every choice and press to
+ * these, never to the door or its sim. The door is stepped from outside, as many steps at a time as it likes, and may be another object
+ * from one frame to the next (the other phone took the game over, a save was loaded): it is read again every frame.
+ */
+export interface LotDrive {
+  /** The door to show. Null for a moment on a phone that has just arrived. */
+  door: LotDoor | null;
+  /** Whose phone this is: 0 the one the game was made for, 1 the one who joined (one of the other five). */
+  seat: 0 | 1;
+  step: false;
+  call(play: ParkPlay["id"], mine: boolean): void;
+  snap(): void;
+  tryFor(n: 1 | 2): void;
+  press(what: string, ...args: (number | string | undefined)[]): void;
+  stick(x: number, y: number): void;
+}
+const STICKS: ReadonlySet<string> = new Set(["moveQb", "moveMe", "moveDef", "steerDir"]);
+/** How many frames the same stick is not sent again. */
+const STICK_AGAIN = 15;
+const fronts = new WeakMap<PlaySim, { of: LotDrive; sim: PlaySim }>();
+/**
+ * The sim as the field may have it when the game is not this screen's: everything can be read, and whatever the field presses goes to
+ * the link instead (the stick as a stick, sent when it changes; a press the door does not know is dropped). One front per sim.
+ */
+function front(sim: PlaySim, drive: LotDrive): PlaySim {
+  const had = fronts.get(sim);
+  if (had?.of === drive) return had.sim;
+  const bound = new Map<PropertyKey, unknown>();
+  let [lx, ly, n] = [NaN, NaN, 0];
+  const made = new Proxy(sim, {
+    get(t, p) {
+      if (typeof p === "string" && ENGINE_PRESSES.has(p)) {
+        let f = bound.get(p);
+        if (!f) {
+          f = (...a: (number | string | undefined)[]) => {
+            if (p === "snap") drive.snap();
+            else if (STICKS.has(p)) {
+              const [x, y] = [Number(a[0]) || 0, Number(a[1]) || 0];
+              if (x !== lx || y !== ly || ++n >= STICK_AGAIN) ([lx, ly, n] = [x, y, 0]), drive.stick(x, y);
+            } else if (LOT_PRESSES.has(p)) drive.press(p, ...a);
+            return true;
+          };
+          bound.set(p, f);
+        }
+        return f;
+      }
+      const v = Reflect.get(t, p, t);
+      if (typeof v !== "function") return v;
+      let f = bound.get(p);
+      if (!f) bound.set(p, (f = (v as (...a: unknown[]) => unknown).bind(t)));
+      return f;
+    },
+  });
+  fronts.set(sim, { of: drive, sim: made });
+  return made;
+}
+
+export function LotFootball({ team, seed, me, onLeave, lite, rules, drive }: { /** The team he starts against. */ team: string; seed: number; /** His own football player; left out, a stand-in. */ me?: LotYou | undefined; /** Out of the game: back to the teams. */ onLeave: () => void; lite?: boolean | undefined; /** Left out: the Lot's own (first to 26). */ rules?: FootRules | undefined; /** The game comes from outside (two phones). Left out: this screen keeps and steps its own. */ drive?: LotDrive | undefined }) {
   const [at, setAt] = useState({ team, n: 0 });
   // The football stage asks which field when it makes its arena; with none it builds the stadium.
   useMemo(() => setParkField("lot", !!lite), [lite]);
@@ -65,7 +124,7 @@ export function LotFootball({ team, seed, me, onLeave, lite, rules }: { /** The 
   }, [dressed]);
   return (
     <Screen team={US as unknown as Team} leaveNote="This game isn't kept." className="flex select-none flex-col bg-background" style={{ touchAction: "none" }}>
-      {dressed && <Game key={`${at.team}:${at.n}`} team={at.team} seed={seed + at.n * 7919} me={me} rules={rules} onLeave={onLeave} onAgain={() => setAt((a) => ({ ...a, n: a.n + 1 }))} onNext={(id) => setAt((a) => ({ team: id, n: a.n + 1 }))} />}
+      {dressed && <Game key={`${at.team}:${at.n}`} team={at.team} seed={seed + at.n * 7919} me={me} rules={rules} drive={drive} onLeave={onLeave} onAgain={() => setAt((a) => ({ ...a, n: a.n + 1 }))} onNext={(id) => setAt((a) => ({ team: id, n: a.n + 1 }))} />}
       {field !== "there" && (
         <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-background text-center" role="status">
           <p className="animate-pulse font-display text-3xl">Loading the field…</p>
@@ -83,21 +142,48 @@ export function LotFootball({ team, seed, me, onLeave, lite, rules }: { /** The 
   );
 }
 
-function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: string; seed: number; me?: LotYou | undefined; rules?: FootRules | undefined; onLeave: () => void; onAgain: () => void; onNext: (team: string) => void }) {
+function Game({ team, seed, me, rules, drive, onLeave, onAgain, onNext }: { team: string; seed: number; me?: LotYou | undefined; rules?: FootRules | undefined; drive?: LotDrive | undefined; onLeave: () => void; onAgain: () => void; onNext: (team: string) => void }) {
   // The whole game is behind its front door (lib/park/football/lot/door.ts): this screen shows it, steps it and hands it his choices.
-  const door = useMemo(() => new LotDoor(team, seed, me, 0, rules, undefined, true), [team, seed, me, rules]);
+  const own = useMemo(() => (drive ? null : new LotDoor(team, seed, me, 0, rules, undefined, true)), [team, seed, me, rules, !drive]);
+  const [, tick] = useState(0);
+  // Somebody else's game: it moves without this screen, so look at it ten times a second (another door, another stage, a door at all).
+  const looked = useRef("");
+  const lookedAt = useRef<LotDoor | null>(null);
+  useEffect(() => {
+    if (!drive) return;
+    const t = setInterval(() => {
+      const d = drive.door;
+      const key = d ? `${d.stage}:${d.game.g.snaps}:${d.set}` : "";
+      if (key !== looked.current || d !== lookedAt.current) ((looked.current = key), (lookedAt.current = d), tick((n) => n + 1));
+    }, 100);
+    return () => clearInterval(t);
+  }, [drive]);
+  const door = drive ? drive.door : own;
+  if (!door) return <p className="absolute inset-0 z-40 flex items-center justify-center bg-background font-display text-3xl" role="status">Joining the game…</p>;
+  return <Play door={door} team={team} seed={seed} me={me} drive={drive} onLeave={onLeave} onAgain={onAgain} onNext={onNext} />;
+}
+
+function Play({ door, team, seed, me, drive, onLeave, onAgain, onNext }: { door: LotDoor; team: string; seed: number; me?: LotYou | undefined; drive?: LotDrive | undefined; onLeave: () => void; onAgain: () => void; onNext: (team: string) => void }) {
   const game = door.game;
+  /** Whose phone: everything below is his side of it. */
+  const k = drive?.seat ?? 0;
+  const mineIs = (k === 1 ? game.other : game.me) ?? game.me;
   // Street clothes (Park menu's): his own outfit, his four in his color, the other five in theirs. Late clothes mean pads all game.
   useDressed(() => footballOutfits(team, [game.me, ...game.mates].map((p) => ({ id: p.id })), myOutfit(), game.me.id), seed);
+  // (Seat 1 is one of the other five: he is dressed as they are. His own outfit on that side is Park menu's to add.)
   /** His career face and hair, where he has them (the stand-in has none). */
-  const looks = useMemo(() => (me?.look ? { [me.id]: { skin: me.look.skin, hair: me.look.hair, hero: heroLook(me.look) } } : undefined), [me]);
+  const looks = useMemo(() => (me?.look && k === 0 ? { [me.id]: { skin: me.look.skin, hair: me.look.hair, hero: heroLook(me.look) } } : undefined), [me, k]);
   const ink = useMemo(() => myOutfit().topA, []);
   /** Drawn again when the door has moved on: another stage, another down, the ball ready to be snapped. */
   const [, redraw] = useState(0);
   const seen = useRef("");
+  const lined = useRef<LotDown | null>(null);
   const stage: Stage = door.stage === "line" ? "play" : door.stage;
   /** The down on the field: the one being played, or the last one until the next lines up. */
   const shown = useRef<LotDown | null>(null);
+  // (Another door than last time, two phones: nothing of the old one's downs is kept.)
+  const of = useRef(door);
+  if (of.current !== door) [of.current, shown.current, lined.current, seen.current] = [door, null, null, ""];
   if (game.now) shown.current = game.now;
   const now = shown.current;
   /** Who throws when it is his team's ball: kept from play to play, his to change. */
@@ -123,17 +209,25 @@ function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: strin
   const overRef = useRef(false);
   overRef.current = stage === "over";
   useEffect(() => {
-    const away = () => void (document.hidden && !overRef.current && pauseRef.current());
+    // (Somebody else's game goes on without him: nothing to pause.)
+    const away = () => void (document.hidden && !overRef.current && !drive && pauseRef.current());
     document.addEventListener("visibilitychange", away);
     return () => document.removeEventListener("visibilitychange", away);
   }, []);
 
   const them = { name: game.team.name, nick: game.team.name, ab: game.team.ab, c: game.team.c, c2: game.team.c2 };
   const g = game.g;
-  const calling = (stage === "call" || stage === "try") && game.ours && !game.over;
-  const theirs = calling ? false : now ? now.theirs : !game.ours;
-  const kit = theirs ? kitForDefense(US, them) : kitFor(US, them);
-  const lined = useRef<LotDown | null>(null);
+  /** His team has the ball. */
+  const ours = k === 0 ? game.ours : !game.ours;
+  const calling = (stage === "call" || stage === "try") && ours && !game.over;
+  /** He is on defense. */
+  const theirs = calling ? false : now ? (k === 0 ? now.theirs : !now.theirs) : !ours;
+  // (The colors go by who has the ball, not by who is looking.)
+  const kit = (k === 0 ? theirs : !theirs) ? kitForDefense(US, them) : kitFor(US, them);
+  const [job, task, against, said] = k === 0 ? [now?.job, now?.task, now?.against, game.last] : [now?.job1, now?.task1, now?.against1, game.last1];
+  const score: [number, number] = [g.score[k]!, g.score[1 - k]!];
+  /** After a touchdown: whose it is to say one or two. */
+  const tries = stage === "try" && (game.choosing1 ? 1 : 0) === k;
   const counted = useRef(false);
   /** After anything that may have moved the door on. */
   const sync = () => {
@@ -145,16 +239,16 @@ function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: strin
       setHint(true);
       later(() => setHint(false), HINT);
     }
-    if (door.stage === "over" && !counted.current) {
+    if (door.stage === "over" && !counted.current && !drive) {
       counted.current = true;
       setWins(countLot(phone(), team, g.won === 0));
     }
     redraw((n) => n + 1);
   };
-  const lineUp = (call: LotCall) => (door.call(0, call.play, call.mine), sync());
+  const lineUp = (call: LotCall) => (drive ? drive.call(call.play, call.mine) : door.call(0, call.play, call.mine), sync());
   // Their ball: nothing to choose and nobody on the field to step, so the door's short wait is run here.
   useEffect(() => {
-    if (door.stage !== "call" || game.ours || game.over) return;
+    if (drive || door.stage !== "call" || game.ours || game.over) return;
     const t = setTimeout(() => {
       for (let i = 0; i <= LOT_CLOCK.theirs && door.stage === "call"; i++) door.step();
       sync();
@@ -162,22 +256,27 @@ function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: strin
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [door.stage, g.snaps]);
+  // (Somebody else's game moves between this screen's frames too.)
+  useEffect(() => void (drive && sync()));
   /** One step of everything, from the field's own loop (which stands still while the game is paused). */
   const step = () => {
     if (calling) peek?.step();
-    door.step();
+    if (!drive) door.step();
     sync();
   };
 
   // While he chooses he looks at his five at the line, not at where the last play ended.
-  const peek = useMemo(() => (calling ? game.peek(mine) : null), [calling, game, mine, g.snaps, g.yl]);
-  const sim = calling ? (peek?.sim ?? null) : (now?.down.sim ?? null);
-  const next = g.won === 0 ? nextLotTeam(team) : undefined;
+  // (Seat 1 has no such look yet: he sees where the last play ended.)
+  const peek = useMemo(() => (calling && k === 0 ? game.peek(mine && !door.pair) : null), [calling, game, mine, g.snaps, g.yl, k, door.pair]);
+  const real = calling && peek ? peek.sim : (now?.down.sim ?? null);
+  // Somebody else's game: the field reads the sim and presses the link (never the peek, which is this screen's own).
+  const sim = real && drive && real !== peek?.sim ? front(real, drive) : real;
+  const next = g.won === 0 && !drive ? nextLotTeam(team) : undefined;
   const bug = (
     <div className="pointer-events-none mx-auto mt-1 flex w-fit items-center gap-3 rounded-xl border border-border bg-background/85 px-3 py-1 text-[13px] font-bold tabular-nums">
-      <span>YOU {g.score[0]}</span>
+      <span>YOU {score[0]}</span>
       <span className="text-muted-foreground">
-        {them.ab} {g.score[1]}
+        {k === 0 ? them.ab : "THEM"} {score[1]}
       </span>
       {stage !== "over" && <span className="text-[11px] font-semibold text-muted-foreground">{game.where()}</span>}
       <span ref={lights} className="flex gap-1" aria-hidden>
@@ -197,19 +296,21 @@ function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: strin
     stage === "over" ? (
       <div className="pointer-events-auto absolute inset-0 flex flex-col items-center justify-center gap-4 bg-background/80 px-4 text-center">
         <div>
-          <div className="font-display text-6xl leading-none">{g.won === 0 ? "You win" : "They win"}</div>
+          <div className="font-display text-6xl leading-none">{g.won === k ? "You win" : "They win"}</div>
           <p className="mt-2 text-[15px] tabular-nums">
-            {g.score[0]} to {g.score[1]} · {game.team.name}
+            {score[0]} to {score[1]} · {game.team.name}
             {wins > 0 && <span className="text-muted-foreground"> · Beaten {wins === 1 ? "once" : `${wins} times`}</span>}
           </p>
         </div>
         <div className="flex justify-center gap-3">
           <button type="button" onClick={onLeave} className={`${big} border border-border bg-background/85`}>
-            Other teams
+            {drive ? "Leave" : "Other teams"}
           </button>
-          <button type="button" onClick={onAgain} className={`${big} ${next ? "border border-border bg-background/85" : "bg-primary text-primary-foreground"}`}>
-            Run it back
-          </button>
+          {!drive && (
+            <button type="button" onClick={onAgain} className={`${big} ${next ? "border border-border bg-background/85" : "bg-primary text-primary-foreground"}`}>
+              Run it back
+            </button>
+          )}
           {next && (
             <button type="button" onClick={() => onNext(next.id)} className={`${big} bg-primary text-primary-foreground`}>
               Next team: {next.name}
@@ -217,25 +318,25 @@ function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: strin
           )}
         </div>
       </div>
-    ) : stage === "try" ? (
+    ) : stage === "try" && tries ? (
       <Card>
         <div className="grid grid-cols-[auto_1fr_1fr] items-center gap-2">
           <div className="pr-2 font-display text-3xl leading-none">Touchdown</div>
           {([1, 2] as const).map((n) => (
-            <button key={n} type="button" onClick={() => (door.tryFor(0, n), sync())} className="h-14 border border-border bg-background px-3 text-left active:bg-muted">
+            <button key={n} type="button" onClick={() => (drive ? drive.tryFor(n) : door.tryFor(0, n), sync())} className="h-14 border border-border bg-background px-3 text-left active:bg-muted">
               <b className="block text-[15px]">{n === 1 ? "One more" : "Two more"}</b>
               <span className="text-[12px] text-muted-foreground">From the {TRY[n]}</span>
             </button>
           ))}
         </div>
       </Card>
-    ) : stage === "call" && game.ours ? (
+    ) : stage === "call" && ours ? (
       <Card>
         {/* One row, low: his own man stands just above it. */}
         <div className="grid grid-cols-[1fr_auto] gap-2">
           {/* Park menu's: four small fields drawn from the plays themselves, his own line in his outfit's color. */}
-          <PlayPicker plays={game.plays} me={(p) => (mine && p.id !== "pitch" ? "QB" : "SLOT")} color={ink} onPick={(id) => lineUp({ play: id, mine })} />
-          <div className="flex h-[70px] flex-col justify-between text-[12px]">
+          <PlayPicker plays={game.plays} me={(p) => (mine && !door.pair && p.id !== "pitch" ? "QB" : "SLOT")} color={ink} onPick={(id) => lineUp({ play: id, mine })} />
+          <div className={`h-[70px] flex-col justify-between text-[12px] ${door.pair ? "hidden" : "flex"}`}>
             {([true, false] as const).map((v) => (
               <button key={String(v)} type="button" onClick={() => setMine(v)} aria-pressed={mine === v} className={`h-[33px] border px-2 text-left font-semibold ${mine === v ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}>
                 {v ? "You throw" : `${game.mates[0]!.n} throws`}
@@ -243,9 +344,11 @@ function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: strin
             ))}
           </div>
           {/* What he is without the ball: his last answer stands, and nothing waits for one. */}
-          <button type="button" onClick={() => (door.guard(0, !rush), setRush(!rush))} className="col-span-2 -mt-1 h-5 w-fit text-left text-[11px] text-muted-foreground">
-            Their ball: you {rush ? "rush the passer" : "cover a man"} · <span className="underline">change</span>
-          </button>
+          {!drive && (
+            <button type="button" onClick={() => (door.guard(0, !rush), setRush(!rush))} className="col-span-2 -mt-1 h-5 w-fit text-left text-[11px] text-muted-foreground">
+              Their ball: you {rush ? "rush the passer" : "cover a man"} · <span className="underline">change</span>
+            </button>
+          )}
         </div>
       </Card>
     ) : null;
@@ -263,23 +366,26 @@ function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: strin
     // From the side the field is wider on and a little above: the men who were chasing him are not left standing in front of the lens.
     return { orbit: (e.x < MIDDLE ? 1 : -1) * DID.round, fx: e.x, fy: e.y, back: DID.back, height: DID.height, ahead: DID.ahead, lookUp: DID.lookUp, pan: 1, lift: 0, speed: DID.speed };
   };
+  /**
+   * Free football: behind him, wide enough to run, and never swinging by itself while he runs. When a ball is up it rises and tilts so
+   * that the ball and he are both in the picture the whole flight, and comes back down as the ball reaches him.
+   */
   const close = (s: PlaySim): Partial<CamWant> | undefined => {
-    const d = game.now;
-    const [me, him] = [s.byId.get(game.me.id), s.byId.get(d?.against?.id ?? "")];
     if (s.result) return did(s);
-    // (The one-on-one has the field's own camera, the same as career's.)
+    // (The engine's one-on-one, where it is on, has its own camera.)
     if (s.oo) return undefined;
-    if (!d || !me || !him || !(s.phase === "pre" || s.phase === "motion" || s.phase === "live")) return undefined;
-    // Between the two of them across, behind him along the field: both stay in the picture when they part.
-    // (And behind whichever of the two is nearer the camera: a man who gets past him is not left standing in front of the lens.)
-    const far = Math.min(6, Math.hypot(him.x - me.x, him.y - me.y));
-    // A step to the side the field is wider on, looking across the two of them: neither stands behind the other.
-    // (Further round the nearer they stand: two men a yard apart need more of an angle to be seen apart.)
-    const orbit = (me.x < MIDDLE ? 1 : -1) * (CLOSE.side + CLOSE.near * (1 - far / 6));
-    return { orbit, fx: me.x * 0.7 + him.x * 0.3, fy: d.theirs ? Math.max(me.y, him.y) : Math.min(me.y, him.y), back: CLOSE.back + far * 0.5, height: CLOSE.height + far * 0.25, ahead: CLOSE.ahead, pan: 1, lift: 0, speed: s.phase === "live" ? 6 : 3 };
+    const me = s.byId.get(mineIs.id);
+    if (!me || s.ball.held === me.id) return undefined;
+    const a = s.phase === "air" ? s.ball.air : null;
+    if (!a) return { orbit: 0, fx: me.x, fy: me.y, back: FREE.back, height: FREE.height, ahead: FREE.ahead, pan: 1, lift: 0, speed: FREE.speed };
+    const [bx, by] = [s.ball.x, s.ball.y];
+    const far = Math.min(FREE.most, Math.hypot(bx - me.x, by - me.y));
+    // Behind whichever of the two is nearer the camera, looking at the ground half way between them.
+    const fy = theirs ? Math.max(me.y, by) : Math.min(me.y, by);
+    return { orbit: 0, fx: (me.x + bx) / 2, fy, back: FREE.back + far * FREE.out, height: FREE.height + far * FREE.up + s.ball.z * FREE.z, ahead: FREE.ahead * 0.5 + far * 0.5, pan: 1, lift: 0, speed: FREE.fast };
   };
-  const say = stage === "after" && game.last ? game.last : null;
-  const word = say ? say.text : stage === "play" && hint && now ? now.task : stage === "call" && !game.ours ? "Their ball" : "";
+  const say = stage === "after" && said ? said : null;
+  const word = say ? say.text : stage === "play" && hint && task ? task : stage === "call" && !ours ? "Their ball" : stage === "try" && !tries ? "Touchdown for them" : "";
 
   return (
     <>
@@ -288,17 +394,17 @@ function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: strin
         kit={kit}
         side={theirs ? "d" : "o"}
         locked={stage !== "play"}
-        ready={go}
+        ready={go && !drive}
         toGo={stage === "play" ? game.need : 0}
         onResult={sync}
         bug={bug}
         top={null}
         panel={null}
-        board={[g.score[0], g.score[1], stage === "play" && !g.tryFor ? g.down : 0, stage === "play" ? game.need : 0]}
-        career={calling ? { me: game.me.id, job: mine ? "qb" : "skill", step, idle: () => false, looks } : now ? { me: game.me.id, job: now.job, step, idle: () => false, looks, cam: now.against ? close : did } : undefined}
+        board={[score[0], score[1], stage === "play" && !g.tryFor ? g.down : 0, stage === "play" ? game.need : 0]}
+        career={calling ? { me: mineIs.id, job: mine && !door.pair ? "qb" : "skill", step, idle: () => false, looks } : now && job ? { me: mineIs.id, job, step, idle: () => false, looks, cam: close } : undefined}
         onFrame={(live) => {
           // The line about his job is gone at the snap.
-          if (hintRef.current && live === game.now?.down.sim && live.phase !== "pre" && live.phase !== "motion") setHint(false);
+          if (hintRef.current && live === sim && sim !== peek?.sim && live.phase !== "pre" && live.phase !== "motion") setHint(false);
           // The count: two lights over the ball. When both are out he may come (and the passer may run).
           const el = lights.current, d = game.now?.down;
           if (!el || !d) return;

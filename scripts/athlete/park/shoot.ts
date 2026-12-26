@@ -32,7 +32,7 @@ for (const a of process.argv.slice(2)) {
   await call("Emulation.setDeviceMetricsOverride", { width: w, height: h || 1000, deviceScaleFactor: Number(sc ?? 1), mobile: false });
   await call("Page.navigate", { url: `http://127.0.0.1:${port}/${url}${url.includes("?") ? "&" : "?"}arcade=1` });
   await Bun.sleep(700); let ok = false;
-  for (let i = 0; i < 400 && !ok; i++) { ok = /^done/.test((await call("Runtime.evaluate", { expression: "document.title" }))?.result?.value ?? ""); if (!ok) await Bun.sleep(250); }
+  for (let i = 0; i < 400 && !ok; i++) { const t = (await call("Runtime.evaluate", { expression: "document.title" }))?.result?.value ?? ""; ok = /^(done|up$)/.test(t); if (t === "up") await Bun.sleep(5000); if (!ok) await Bun.sleep(250); }
   // (0 high = as high as the page is.)
   if (name && !h) await call("Emulation.setDeviceMetricsOverride", { width: w, height: (await call("Runtime.evaluate", { expression: "document.querySelector('#root > div').offsetHeight" })).result.value, deviceScaleFactor: Number(sc ?? 1), mobile: false });
   if (name) { await Bun.sleep(400); writeFileSync(`${out}/${name}.png`, Buffer.from((await call("Page.captureScreenshot", { format: "png" })).data, "base64")); }
