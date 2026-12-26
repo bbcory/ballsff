@@ -9,7 +9,9 @@ import type { AttrKey, Player } from "../types";
  * The positions this has been measured and balanced for. A receiver runs with the ball as a back does, so without this he would have half of it, and be
  * far too good. A position goes in when it is finished. (The script that measures them adds the one it is working on.)
  */
-export const RATED = new Set<string>(["EDGE", "RB", "WR", "TE", "QB", "LB", "CB", "S"]);
+// (Off for now, Dec 26, 2026: a 92 running back had 3,410 yards and 61 touchdowns in a season. All eight go back in with the mend:
+// "EDGE", "RB", "WR", "TE", "QB", "LB", "CB", "S".)
+export const RATED = new Set<string>();
 
 /** Points over 60, each worth `k`. */
 export const up = (p: Player, key: AttrKey, k: number) => Math.max(0, (p.a[key] ?? 60) - 60) * k;
@@ -98,6 +100,12 @@ export const COVER = {
   /** Guarding grass he breaks on a throw this much sooner (Zone coverage), and gets there faster (Acceleration): speed over his own. */
   sooner: (p: Player) => Math.min(0.75, up(p, "zon", 0.022)),
   close: (p: Player) => up(p, "acc", 0.006),
+  /** In his area he is on the man, not on the grass: this much nearer (Zone coverage). */
+  match: (p: Player) => Math.min(0.32, up(p, "zon", 0.011)),
+  /** A safety: how much farther off a throw is still his to go and get (Zone coverage), yards. */
+  range: (p: Player) => up(p, "zon", 0.22),
+  /** A throw going by him: yards farther he reaches for it (Ball skills). */
+  arms: (p: Player) => up(p, "bsk", 0.032),
   /** He jumps a route that isn't coming, and sees it in time (Awareness). */
   sees: (p: Player) => Math.min(0.8, up(p, "awr", 0.024)),
   /** Playing the ball: knocked down, or his (Ball skills). */
