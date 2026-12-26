@@ -150,3 +150,18 @@ describe("a dive and a pair in the air", () => {
     expect(most).toBeLessThan(0.26);
   });
 });
+describe("nothing a body can't do", () => {
+  it("nobody goes farther, higher or turns more from one picture to the next than a man can", () => {
+    const was = new Map<string, [number, number, number, number]>(), most = [0, 0, 0];
+    run(60, 8, 6, THUMBS.first, 0.5, undefined, (s) => {
+      for (const e of s.ents) {
+        const up = s.free.men.find((m) => m.id === e.id)?.up ?? 0, p = was.get(e.id);
+        if (p) [Math.hypot(e.x - p[0], e.y - p[1]), Math.abs(up - p[2]), Math.abs(Math.atan2(Math.sin(e.dir - p[3]), Math.cos(e.dir - p[3])))].forEach((x, i) => (most[i] = Math.max(most[i]!, x)));
+        was.set(e.id, [e.x, e.y, up, e.dir]);
+      }
+    });
+    expect(most[0]).toBeLessThan(0.33);
+    expect(most[1]).toBeLessThan(0.17);
+    expect(most[2]).toBeLessThan(0.5);
+  });
+});

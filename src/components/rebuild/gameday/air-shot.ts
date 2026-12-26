@@ -1,5 +1,6 @@
 /** The camera of free football while one ball is thrown to one man. Pure, so that how long the ball can be seen can be measured (scripts/air/see.ts). */
 import type { AirPractice } from "@/lib/rebuild/play/air-practice";
+import { leapShot } from "./air-leap";
 import type { CamWant } from "./stage3d";
 
 /** How far the camera drops back at most, how far behind the ball it stays and how much farther for a high one, how much it rises, how high it looks. */
@@ -32,4 +33,18 @@ export function airShot(s: AirPractice): CamWant {
     return { ...at(0.25, far), back: CALM.back, height: CALM.height + far * 0.08, ahead: 6 + far, speed: CALM.speed, lookUp: Math.min(FAR.look, 0.8 + high * 0.6), ...round };
   }
   return { ...at(0.3, more), back: 9, height: 5 + more * FAR.up, ahead: 6 + more, speed: 7, lookUp: Math.min(FAR.look, 0.8 + high * 0.6), ...round };
+}
+
+/**
+ * The camera of the practice: the shot above, and round him while he is in the air (air-leap.ts). The two swings are kept apart: the turn at the end of the field has to be
+ * followed at once, the look from the side goes out and comes back gently.
+ */
+export class AirCam {
+  private lean = 0;
+  shot(s: AirPractice, dt: number, cut = false): CamWant {
+    const base = airShot(s), slow = 2.2, want = leapShot(s, { ...base, round: slow });
+    if (base.round === undefined) return want;
+    this.lean = cut ? 0 : this.lean + ((want.orbit ?? 0) - (base.orbit ?? 0) - this.lean) * (1 - Math.exp(-slow * dt));
+    return { ...want, orbit: (base.orbit ?? 0) + this.lean, round: base.round };
+  }
 }

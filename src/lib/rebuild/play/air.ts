@@ -20,7 +20,7 @@
 import { settle, type Contact, type Plan } from "./contact";
 
 export const LEAP = {
-  jump: { off: 0.03, peak: 0.26, len: 0.56 },
+  jump: { off: 0, peak: 0.26, len: 0.56 },
   /** Up and out: he takes off, lies flat in the air and comes down on his chest. */
   dive: { off: 0, peak: 0.2, len: 0.6 },
   /** On his feet: this long before the ball is there his hands are on it, and the thumb comes too late to turn him off. */
@@ -214,8 +214,14 @@ export function feetAt(l: Leap, s: number): number {
   const c = LEAP[l.kind];
   if (l.from > 0) return s >= l.len ? 0 : l.from * Math.cos((Math.max(0, s) / l.len) * (Math.PI / 2));
   if (s <= c.off || s >= l.len) return 0;
-  return s < c.peak ? l.top * Math.sin(((s - c.off) / (c.peak - c.off)) * (Math.PI / 2)) : l.top * Math.cos(((s - c.peak) / (l.len - c.peak)) * (Math.PI / 2));
+  // (Up: quick, but no quicker than a body goes: a jump's start is spread over its first pictures.)
+  const up = (s - c.off) / (c.peak - c.off);
+  return s < c.peak ? l.top * (l.kind === "jump" ? rise(up) : Math.sin(up * (Math.PI / 2))) : l.top * Math.cos(((s - c.peak) / (l.len - c.peak)) * (Math.PI / 2));
 }
+/** 0 to 1: at one speed for most of the way, soft at the top. */
+const rise = (u: number) => (u < 0.6 ? u / 0.8 : 1 - (1 - u) ** 2 / 0.64);
+/** No body goes up or down faster than this, yards a second. */
+const FASTEST = 9.9;
 /** What he is lifted or lowered by at this moment. */
 export function lifted(m: Man, t: number) {
   const l = m.lift;
@@ -464,7 +470,7 @@ export function legs(w: Air, m: Man, dt: number) {
   const l = m.leap;
   if (!l) return void (m.up = 0);
   const s = w.t - l.at;
-  m.up = Math.max(0, feetAt(l, s) + lifted(m, w.t));
+  m.up = clamp(Math.max(0, feetAt(l, s) + lifted(m, w.t)), m.up - FASTEST * dt, m.up + FASTEST * dt);
   // His try is over: past the time his hands are any good, and nothing.
   if (!m.told && s > (l.kind === "dive" ? l.len - 0.06 : LEAP.jump.len - 0.08) && w.held !== m.id) (m.told = true), w.events.push(`hands:${m.id}:nothing`);
   if (s < l.len) return;

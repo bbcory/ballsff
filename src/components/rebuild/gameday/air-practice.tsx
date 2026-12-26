@@ -14,7 +14,7 @@ import { useJumpPrefs } from "./prefs";
 import { crowdBed, setGameSound, unlockGameSound } from "./sound";
 import type { Kit } from "./draw";
 import { GameScreen, isPaused, localDelta, localXY } from "./sideways";
-import { airShot } from "./air-shot";
+import { AirCam } from "./air-shot";
 import type { Stage } from "./stage3d";
 
 const SAYS: Record<AirEnd["kind"], string> = { caught: "Caught", saved: "Juggled it, got it", picked: "Picked off", knocked: "Knocked away", dropped: "Dropped", missed: "Incomplete" };
@@ -128,6 +128,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   const [{ sound }] = useJumpPrefs();
   useEffect(() => setGameSound(sound), [sound]);
   useEffect(() => () => crowdBed(false), []);
+  const [eye] = useState(() => new AirCam());
   /** A new world: the picture starts sharp. */
   const cut = useRef(true);
   /** The field has been drawn: until then a plain cover, never its first unfinished pictures. */
@@ -149,9 +150,9 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     const m = at(k), kind = what(k), level = flow || m === "corner" ? Math.min(0.9, 0.1 + run.current.row * 0.05) : 0.5;
     setSays(null);
     // The same world goes on: he is where he is. (He covers: one ball at a time still.)
-    if (was && k > 0 && m !== "corner" && was.mode !== "corner") return was.again(kind, { mode: m, level, soon: at(k + 1) === "covered" ? what(k + 1) : null });
+    if (was && k > 0 && m !== "corner" && was.mode !== "corner") return was.again(kind, { mode: m, level, soon: at(k + 1) === "covered" ? what(k + 1) : null, luck: set && makeRng(500 + (k % set.length)) });
     const play = ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!;
-    sim.current = new AirPractice({ off, def, play, los: practiceLos(), rng: makeRng(freshSeed()) }, m, kind, k % 2 ? 1 : -1, level, room, !!flow || !!set);
+    sim.current = new AirPractice({ off, def, play, los: practiceLos(), rng: makeRng(set ? 500 : freshSeed()) }, m, kind, k % 2 ? 1 : -1, level, room, !!flow || !!set);
     if (was) sim.current.takes(was);
     cut.current = true;
   }, []);
@@ -218,7 +219,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         if (s.end && (s.mode === "corner" ? s.t - s.endAt > 0.8 && s.me.down <= 0 : s.ready)) (tail = []), next();
       }
       const now2 = sim.current!;
-      stage.aim(airShot(now2), dt, cut.current);
+      stage.aim(eye.shot(now2, held ? 0 : dt, cut.current), dt, cut.current);
       cut.current = false;
       stage.frame(now2, props.current.kit, { clock, shake: 0, toGo: 0, side: now2.mode === "corner" ? "d" : "o", me: now2.me.id, plain: true }, dt);
       // (Pictures without the field or without him don't count. `up`: a stage that builds its paints beside the picture says when it is through.)
@@ -258,7 +259,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       window.removeEventListener("keyup", upKey);
       back?.();
     };
-  }, [next, ears]);
+  }, [next, ears, eye]);
 
   /** The thumb, as it is on the picture: to the right, and up. */
   const turned = (s: AirPractice, x: number, y: number) => s.thumb(x, -y);
