@@ -1,7 +1,7 @@
 /**
- * The catch hits (BB Players/FEEL.md), feels B and C: in the picture of the touch a burst of light at his hands, the camera comes in a little, and time goes slowly for a
- * moment, short enough not to be a stop. Timed perfectly it is brighter and says so; over a man it says MOSSED. A miss is quiet: a thin mark over JUMP shows early or late.
- * It shows what the rules have said (AirEnd) and decides nothing. Its own clock is the wall's: slow time doesn't slow it down.
+ * The catch hits (BB Players/FEEL.md), feels B and C: in the picture of the touch a burst of light round his hands, and the game stands still for three pictures (five for
+ * a perfect one) while the camera comes in, the light opens and the ball is pressed together. The picture never stands, only the men do. Timed perfectly it is brighter and says so; over a man it says MOSSED. A miss is quiet: a thin mark over JUMP shows early or late.
+ * It shows what the rules have said (AirEnd) and decides nothing. Its own clock is the wall's: the stop doesn't stop it. A plain ball on his feet with nobody near has the light and no stop.
  */
 import type { AirEnd } from "@/lib/rebuild/play/air-practice";
 
@@ -10,8 +10,8 @@ export interface Hit {
   over: boolean;
 }
 export const HIT = {
-  /** Time goes at this rate for so long (seconds), and is itself again a moment later. */
-  slow: 0.3, slowFor: 0.08, slowOut: 0.05,
+  /** The game stands still for so long (seconds: three pictures at sixty a second), a perfect one longer (five). Then full speed at once. */
+  stop: 0.055, stopPerfect: 0.088,
   /** The camera is in after this long, and out again. */
   in: 0.1, stays: 0.06, out: 0.32,
   /** How far in it comes (the stage's `punch`). */
@@ -23,6 +23,7 @@ const smooth = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 export class CatchHits {
   private t = 99;
   private hit: Hit | null = null;
+  private stop = 0;
   private says: { text: string; gold: boolean; t: number } | null = null;
   private mark: { off: number; t: number } | null = null;
 
@@ -32,6 +33,7 @@ export class CatchHits {
     if (!his) return null;
     this.t = 0;
     this.hit = { perfect: e.timed === "perfect", over: e.over };
+    this.stop = this.hit.perfect ? HIT.stopPerfect : e.timed === null && !e.over ? 0 : HIT.stop;
     if (this.hit.over || this.hit.perfect) this.says = { text: this.hit.over ? (this.hit.perfect ? "PERFECT MOSS" : "MOSSED") : "PERFECT", gold: this.hit.perfect, t: 0 };
     return this.hit;
   }
@@ -57,9 +59,14 @@ export class CatchHits {
     if (this.says && (this.says.t += dt) > (this.then ? HIT.word : HIT.word + HIT.wordOut)) (this.says = this.then), (this.then = null);
     if (this.mark && (this.mark.t += dt) > HIT.mark) this.mark = null;
   }
-  /** How fast the game's time goes now (1: as ever). */
-  get rate(): number {
-    return this.t < HIT.slowFor ? HIT.slow : HIT.slow + (1 - HIT.slow) * smooth((this.t - HIT.slowFor) / HIT.slowOut);
+  /** The game stands still just now. */
+  get stopped(): boolean {
+    return this.t < this.stop;
+  }
+  /** How far the ball is pressed together in his hands (0 to 1). */
+  get squeeze(): number {
+    const u = this.t / Math.max(0.06, this.stop + 0.04);
+    return this.hit && u < 1 ? Math.sin(Math.PI * Math.min(1, u * 0.8 + 0.2)) : 0;
   }
   /** How far the camera is in. */
   get punch(): number {
@@ -105,8 +112,10 @@ export class CatchHits {
   private burst(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
     const u = this.t / HIT.light, gold = this.hit!.perfect, big = r * (gold ? 3.6 : 2.5), k = 1 - smooth(u);
     const g = c.createRadialGradient(x, y, 0, x, y, big * (0.55 + 0.45 * smooth(u * 2)));
-    g.addColorStop(0, "rgba(255, 255, 255, 1)");
-    g.addColorStop(0.18, gold ? "rgba(255, 240, 170, 0.95)" : "rgba(240, 248, 255, 0.85)");
+    // (Open in the middle: his hands and the ball are to be seen, the light is round them.)
+    g.addColorStop(0, "rgba(255, 255, 255, 0.12)");
+    g.addColorStop(0.12, "rgba(255, 255, 255, 0.3)");
+    g.addColorStop(0.24, gold ? "rgba(255, 240, 170, 0.95)" : "rgba(240, 248, 255, 0.85)");
     g.addColorStop(0.45, gold ? "rgba(255, 205, 60, 0.6)" : "rgba(170, 215, 255, 0.4)");
     g.addColorStop(1, "rgba(255, 220, 120, 0)");
     c.globalAlpha = k;
