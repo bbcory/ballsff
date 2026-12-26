@@ -324,3 +324,18 @@ there stand in two groups at the corners, three deep; the board moved to the rig
 orange from low down (`sky()` took a `band` for how high the lowest color reaches; the other places keep 0.16).
 14 men: 61 draws, 294k triangles in one plain picture. The skylight was looked at once, close up: a raised kerb with
 lit glass and three bars, plain but clear. The upright and lighter-build pictures were not taken again.
+
+### The Sand (Dec 26)
+`src/components/park/fields/sand.ts`, to the same pattern: a field raked and limed into a beach late in the afternoon,
+the sea down the left (its own small shader: foam coming in, the sun in winking specks) with the sun over it, wet sand
+at the water's edge, a net on driftwood posts at each sideline (`fence.ts`), sunshades, loungers, towels and huts on
+legs down the right, sunshades and boards stood in the sand on the left, palms, a beach bar with the board on its roof
+and a lifeguard's chair past the far end, a pier, sails, hills across the bay. `sandPieces(size)`: the net, and an
+upturned boat (near half) and a driftwood log (far half) to go over. Three answers: touchdown (the bay glitters, the
+huts' and bar's lights flash, the board shouts), big hit (the net rings, the light jolts, everybody starts), on fire
+(the sun on the sand goes to embers). Dust is sand. The old rough is gone; all three fields now run on `ownArena`, and
+`fieldArena` in field-scene.ts is no longer needed by any of them (still there; the bench uses it without `own=1`).
+Numbers at 50 by 40 yards: whole frame with 22 men 99 draws, 412k triangles; one plain picture with 14 men 62 draws,
+259k (stadium with 22: 73, 297k); lighter build stepped down 69 draws, 164k. Seen: the short-field picture and an
+early one from the side. Not seen: touchdown, tackle, upright, lighter build, the boat, any answer moving, the sea
+moving.
