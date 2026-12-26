@@ -40,7 +40,7 @@ export const PARK = {
   shot: 12,
   grace: 75,
   /** The check: where the ball starts, and the two wings. */
-  top: [25, 32.5] as readonly [number, number],
+  top: [25, 30.4] as readonly [number, number],
   wings: [[42.5, 21.5], [7.5, 21.5]] as readonly (readonly [number, number])[],
   /** The cage: how far up the floor anybody goes. */
   deep: 45.5,
@@ -173,12 +173,16 @@ export const CHECK = {
   /** Steps the basket has to itself before the exchange may begin; the longest the walk may take. */
   moment: 45,
   walk: 108,
+  /** Steps more the walk may take when the two at the top are not there yet; the exchange is that much shorter. */
+  more: 12,
   /** Steps of the exchange at the top (the picture of it hangs on the event; the man up top holds the ball in the game throughout). */
   give: 72,
   /** Feet between the man up top and his defender during the exchange. */
   apart: 6,
+  /** How far from the top a man (and his defender) can be and still walk there in time, feet. */
+  reach: 14,
   /** How fast they come back to their spots, feet a second: a walk, a jog for a man with a long way to go. */
-  pace: [8, 13],
+  pace: [8, 18],
 } as const;
 export interface Check {
   /** Steps into it; the step the exchange began (−1 = still walking); the man at the top and his defender. */
@@ -188,6 +192,8 @@ export interface Check {
   by: number;
   /** Who takes it out of the net (−1 once it is on its way to the top, or there). */
   gets: number;
+  /** How long this one's exchange is (steps). */
+  give: number;
   /** Somebody tapped: no more waiting for the walk. */
   skip: boolean;
   /** Where each man is going. */
@@ -195,10 +201,18 @@ export interface Check {
 }
 
 /** Where everybody stands for a check: the man who gets it at the top, a wing each side, a defender on each. */
-function checkSpots(sim: HoopSim): { top: Ent; spots: [number, number][] } {
+function checkSpots(sim: HoopSim, walked = false): { top: Ent; spots: [number, number][] } {
   const o = sim.side(0);
   const handle = (e: Ent) => e.pl.a.hnd * 0.6 + e.pl.a.pas * 0.4;
-  const top = personOf(sim, 0) ?? o.reduce((x, y) => (handle(y) > handle(x) ? y : x));
+  const best = personOf(sim, 0) ?? o.reduce((x, y) => (handle(y) > handle(x) ? y : x));
+  // Who takes it at the top: the person, or their best handler, unless he (or the man who guards him) is so far from there that
+  // he couldn't walk it in time. Then it is whoever can.
+  const away = (e: Ent) => {
+    const d = sim.ents[e.man];
+    return Math.max(Math.hypot(e.x - PARK.top[0], e.y - PARK.top[1]), d && d.side !== e.side ? Math.hypot(d.x - PARK.top[0], d.y - PARK.top[1] + CHECK.apart) : 0);
+  };
+  const cost = (e: Ent) => Math.max(0, away(e) - CHECK.reach) * 3 + (e === best ? 0 : 6) + (e.down ? 30 : 0);
+  const top = walked ? o.reduce((x, y) => (cost(y) < cost(x) ? y : x)) : best;
   const spots: [number, number][] = sim.ents.map((e) => [e.x, e.y]);
   // (Each of the other two takes the wing on the side he is already on, so nobody crosses.)
   const rest = o.filter((e) => e !== top).sort((x, y) => y.x - x.x);
@@ -219,11 +233,11 @@ function startCheck(sim: HoopSim) {
   const p = sim.park!;
   // The other team's ball. (Only the roles change; the ball is still in the net.)
   sim.turnRound();
-  const { top, spots } = checkSpots(sim);
+  const { top, spots } = checkSpots(sim, true);
   // Whoever of them is nearest takes it out of the net.
   const cost = (e: Ent) => rimDist(e.x, e.y) + (e.down ? 40 : 0) + e.stun * 0.1 + (e.act !== "idle" ? 6 : 0);
   const gets = sim.side(0).reduce((x, y) => (cost(y) < cost(x) ? y : x));
-  p.check = { t: 0, given: -1, top: top.i, by: top.man, gets: gets.i, skip: false, spots };
+  p.check = { t: 0, given: -1, top: top.i, by: top.man, gets: gets.i, give: CHECK.give, skip: false, spots };
   p.clear = false;
   sim.arc!.tell = null;
 }
@@ -247,24 +261,32 @@ export function parkCheck(sim: HoopSim) {
     if (sim.human[1]) sim.ctrl[1] = top.man;
     for (const e of sim.ents) e.late = 0;
   };
+  /** A man on his way to his spot, at a walk (the computer runs a man to where he is told; told to go a step ahead, he walks). */
+  const walkTo = (e: Ent, x: number, y: number, v: number) => {
+    const d = Math.hypot(x - e.x, y - e.y);
+    const k = Math.min(1, v / 5.5 / (d || 1));
+    [e.tx, e.ty] = [e.x + (x - e.x) * k, e.y + (y - e.y) * k];
+  };
   if (c.given >= 0) {
-    // The exchange: nobody moves, and the man up top has it all the while.
-    for (const e of sim.ents) if (e === top || e === by) [e.tx, e.ty] = [e.x, e.y];
-    if (c.t >= c.given + CHECK.give) live();
+    // The exchange: the two at the top stand, and the man up top has it all the while. Anybody still on his way goes on walking.
+    for (const e of sim.ents) {
+      if (e === top || e === by) [e.tx, e.ty] = [e.x, e.y];
+      else walkTo(e, c.spots[e.i]![0], c.spots[e.i]![1], CHECK.pace[0] + 3);
+    }
+    if (c.t >= c.given + c.give) live();
     return;
   }
   // The walk: everybody to his spot at a walk, a jog for a man with a long way to go. (The computer runs a man to where he is told
   // as fast as he can; told to go a step and a half ahead, he walks.)
-  const left = Math.max(20, CHECK.walk - c.t) / 60;
+  // (Each man is given the pace that has him there a little before the walk may end: nobody is ever short and put there.)
+  const left = Math.max(10, CHECK.walk - 10 - c.t) / 60;
   for (const e of sim.ents) {
     e.cut = 0;
     let [x, y] = c.spots[e.i]!;
     // The man taking it out goes to the ball first.
     if (e.i === c.gets && b.state !== "held" && b.state !== "pass") [x, y] = [b.x, Math.max(b.y, CT.rimY + 1)];
     const d = Math.hypot(x - e.x, y - e.y);
-    const v = Math.min(CHECK.pace[1], Math.max(CHECK.pace[0], d / left));
-    const k = Math.min(1, v / 5.5 / (d || 1));
-    [e.tx, e.ty] = [e.x + (x - e.x) * k, e.y + (y - e.y) * k];
+    walkTo(e, x, y, Math.min(CHECK.pace[1], Math.max(CHECK.pace[0], d / left)));
   }
   const gets = sim.ents[c.gets] ?? null;
   if (gets && (b.state === "net" || b.state === "loose") && ((Math.hypot(gets.x - b.x, gets.y - b.y) < 3.2 && b.z < 8) || c.t > 40)) {
@@ -280,11 +302,13 @@ export function parkCheck(sim: HoopSim) {
   }
   const has = b.state === "held" && b.holder === top.i;
   const there = far(top) < 1.2 && (!by || far(by) < 1.6);
-  if (!(c.skip || (c.t >= CHECK.moment && has && there) || c.t >= CHECK.walk)) return;
+  // (A man who is nearly there at the limit gets a few steps more, and the exchange is that much shorter: three seconds in all.)
+  if (!(c.skip || (c.t >= CHECK.moment && has && there) || c.t >= CHECK.walk + (there ? 0 : CHECK.more))) return;
   // The two of them are in their places (or it has taken long enough, or somebody tapped): anybody who isn't where he should be
   // by now is put there, and the ball is the top man's.
   for (const e of sim.ents) {
-    if (e.act !== "idle" || (far(e) < 6 && e !== top && e !== by && !c.skip)) continue;
+    // (Only the two at the top have to be there for it. The others walk on, unless he tapped to get on with it.)
+    if (e.act !== "idle" || (e !== top && e !== by && !c.skip)) continue;
     if (far(e) > 1.5) place(e, c.spots[e.i]![0], c.spots[e.i]![1]);
     if (e.down) e.down = 0;
     e.stun = 0;
@@ -292,7 +316,8 @@ export function parkCheck(sim: HoopSim) {
   if (!has) Object.assign(b, { state: "held", holder: top.i, fl: null });
   c.gets = -1;
   c.given = c.t;
-  sim.events.push({ k: "check", n: sim.n, e: top.i, by: by && by.side !== top.side ? by.i : -1, T: CHECK.give });
+  c.give = Math.min(CHECK.give, Math.max(CHECK.give - CHECK.more, CHECK.walk + CHECK.give - c.t));
+  sim.events.push({ k: "check", n: sim.n, e: top.i, by: by && by.side !== top.side ? by.i : -1, T: c.give });
 }
 
 /** The game has just turned the floor end for end, as it does for two baskets. Here there is one: turn it back. */
@@ -335,8 +360,13 @@ export function parkIn(sim: HoopSim) {
   }
   // The same check as after a basket. The game has just stood everybody in a line-up of its own: after a whistle they are put
   // back where they stood and walk from there; at the very start they are in their places already and only the exchange is left.
-  const { top, spots } = checkSpots(sim);
+  let { top, spots } = checkSpots(sim);
   const walk = sim.n > 0 && p.was.length === sim.ents.length;
+  if (walk) {
+    // (From where they stood: who is nearest the top is asked there too.)
+    for (const e of sim.ents) place(e, p.was[e.i]![0], p.was[e.i]![1]);
+    ({ top, spots } = checkSpots(sim, true));
+  }
   for (const e of sim.ents) {
     const [x, y] = walk ? p.was[e.i]! : spots[e.i]!;
     place(e, x, y);
@@ -353,7 +383,7 @@ export function parkIn(sim: HoopSim) {
   p.held = p.since = 0;
   p.out = -1;
   sim.phase = "live";
-  p.check = { t: 0, given: walk ? -1 : 0, top: top.i, by: top.man, gets: -1, skip: false, spots };
+  p.check = { t: 0, given: walk ? -1 : 0, top: top.i, by: top.man, gets: -1, give: CHECK.give, skip: false, spots };
   if (!walk) sim.events.push({ k: "check", n: sim.n, e: top.i, by: top.man, T: CHECK.give });
 }
 
