@@ -55,8 +55,8 @@ export const FEEL = {
   gone: 0.4,
   /** His pull on a rebound at each end, on top of what it was. */
   board: 0.3,
-  /** At the far end each point is worth less (over this, this share of it): the best season on the boards is about fifteen a game, not twenty. */
-  crowded: [80, 0],
+  /** At the far end each point over this takes some back again (he is there first anyway, with his height and his jump): the best season on the boards is about eighteen a game, not more. */
+  crowded: [80, 2.5],
   /** And what going up in time for one is worth, for everybody in such a game (it was made for a game nobody has a career in). */
   up: 0.45,
   /**
@@ -148,8 +148,9 @@ export const seesIt = (sim: HoopSim, e: Ent): number => Math.round(over(sim, e, 
 export const boards = (sim: HoopSim, e: Ent): number => {
   const v = e.side === 0 ? e.pl.a.orb : e.pl.a.drb;
   const past = Math.max(0, v - FEEL.crowded[0]!);
-  // (What the points past it gave him in the ordinary game, 0.45 each, comes off as well.)
-  return full(sim, e) ? (v - past * (1 - FEEL.crowded[1]!) - FEEL.mid) * FEEL.board - past * (1 - FEEL.crowded[1]!) * 0.45 : 0;
+  return full(sim, e) ? (v - past - FEEL.mid) * FEEL.board - past * FEEL.crowded[1]! : 0;
 };
+/** His rating where it says how high he gets a hand on it: past the point where it is crowded it says no more. */
+export const grabs = (sim: HoopSim, e: Ent, rate: number): number => (full(sim, e) ? Math.min(rate, FEEL.crowded[0]!) : rate);
 /** What being in the air for it counts. */
 export const inTheAir = (sim: HoopSim, pull: number): number => (bothWays(sim) ? pull * FEEL.up : pull);
