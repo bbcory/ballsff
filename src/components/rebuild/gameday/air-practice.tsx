@@ -127,6 +127,13 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   useEffect(() => () => crowdBed(false), []);
   /** The field has been drawn: until then a plain cover, never its first unfinished pictures. */
   const [ready, setReady] = useState(false);
+  /** It still isn't there after half a minute: say so, and a way back. (Should it come after all, he plays.) */
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    if (ready) return;
+    const t = setTimeout(() => setStuck(true), 30_000);
+    return () => clearTimeout(t);
+  }, [ready]);
   /** A ball is on its way: nothing at the top of the picture, that is where it comes from. */
   const [flying, setFlying] = useState(false);
 
@@ -212,7 +219,8 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       stage.aim(airShot(now2), dt, fresh);
       fresh = false;
       stage.frame(now2, props.current.kit, { clock, shake: 0, toGo: 0, side: now2.mode === "corner" ? "d" : "o", me: now2.me.id, plain: true }, dt);
-      if (++drawn === 3) setReady(true);
+      // (Pictures without the field or without him don't count. `up`: a stage that builds its paints beside the picture says when it is through.)
+      if ((drawn > 0 || ((stage as { up?: boolean }).up !== false && stage.headOf(now2.me.id))) && ++drawn === 3) setReady(true);
       const up = !!now2.free.ball && !now2.end;
       if (up !== air) setFlying((air = up));
       const st = stage;
@@ -294,7 +302,20 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       >
         <canvas ref={gl} className="absolute inset-0 h-full w-full" />
         <canvas ref={over} className="pointer-events-none absolute inset-0 h-full w-full" />
-        {!ready && <div className="absolute inset-0 flex items-center justify-center bg-background text-sm font-semibold text-muted-foreground">Getting the field ready</div>}
+        {!ready && (
+        <div className="absolute inset-0 flex items-center justify-center bg-background text-sm font-semibold text-muted-foreground">
+          {stuck ? (
+            <div className="flex flex-col items-center gap-3 text-center">
+              <span>The field isn't loading on this phone right now.</span>
+              <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={onClose} className="h-11 rounded-xl bg-primary px-5 text-[13px] font-bold text-primary-foreground">
+                Go back
+              </button>
+            </div>
+          ) : (
+            "Getting the field ready"
+          )}
+        </div>
+        )}
         <div className={`absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 transition-opacity duration-150 ${flying ? "pointer-events-none opacity-0" : ""}`} aria-hidden={flying} onPointerDown={(e) => e.stopPropagation()}>
           <div className="flex gap-1 rounded-xl bg-background/85 p-1">
             {flow && (
