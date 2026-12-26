@@ -123,5 +123,9 @@ function Page() {
     </div>
   );
 }
-const router = createRouter({ routeTree: createRootRoute({ component: Page }), history: createMemoryHistory({ initialEntries: ["/"] }) });
-createRoot(document.getElementById("root")!).render(<RouterProvider router={router as never} />);
+/** Draws the page. (Called by the test site too, which keeps only what somebody asks for.) */
+export function show() {
+  const router = createRouter({ routeTree: createRootRoute({ component: Page }), history: createMemoryHistory({ initialEntries: ["/"] }) });
+  createRoot(document.getElementById("root")!).render(<RouterProvider router={router as never} />);
+}
+if (location.pathname.endsWith("play.html")) show();
