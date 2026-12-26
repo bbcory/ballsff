@@ -105,7 +105,8 @@ describe("he covers, ball after ball", () => {
         return (o.k - (o.got["caught"] ?? 0) - (o.got["saved"] ?? 0)) / o.k;
       });
       expect(most, f).toBeLessThan(0.4);
-      expect(all[0], f).toBeGreaterThan(0.25);
+      // (Sixty balls are few: counted over 240 it is 45 of 100 in B and 37 in C.)
+      expect(all[0], f).toBeGreaterThan(0.2);
       expect(all[0], f).toBeLessThan(0.6);
       expect(all[1], f).toBeLessThan(all[0]!);
     }
