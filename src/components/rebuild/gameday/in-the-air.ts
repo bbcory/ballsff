@@ -98,13 +98,12 @@ export function atHand(m: Man3, p: V3, one: 0 | 1 | null): V3 {
 }
 /** It flies into them in this long: seen, never a jump. */
 export const SNAP = 0.07;
-/** It is his: out of the air and down to his chest in this long. The first part is a snap, then he has it and only brings it in. */
-export const IN = 0.3;
-/** Where the ball is while he brings it in: `t` seconds after it met his hands at `met`, `chest` = where he will hold it. It gives a little with the throw first. */
-export function broughtIn(met: V3, v: V3, chest: V3, t: number): V3 {
-  t = Math.max(0, t);
-  const give = 0.05 * Math.sin(Math.PI * Math.min(1, t / 0.12)), n = Math.hypot(...v) || 1, k = smooth((t - 0.05) / (IN - 0.05));
-  return [0, 1, 2].map((i) => (met[i]! + (v[i]! / n) * give) * (1 - k) + chest[i]! * k) as unknown as V3;
+/** It is his. He has it up there a moment, for everybody to see, and then brings it down to his chest: this long, all of it. One he takes at his chest goes straight in. */
+export const IN = 0.46, IN_LOW = 0.24;
+/** Where the ball is while he brings it in: `t` seconds after it was in his hands at `met`, `chest` = where he will hold it. `high` = he took it over his shoulders. */
+export function broughtIn(met: V3, chest: V3, t: number, high: boolean): V3 {
+  const stay = high ? 0.13 : 0.02, k = smooth((t - stay) / ((high ? IN : IN_LOW) - stay));
+  return [0, 1, 2].map((i) => met[i]! * (1 - k) + chest[i]! * k) as unknown as V3;
 }
 /** Not his: his hands close where it was and fall away. How firmly they are still there, `t` seconds after it went by. */
 export const letGo = (t: number) => 1 - smooth((t - 0.05) / 0.22);
@@ -116,6 +115,8 @@ export interface ToBall {
   /** Each hand, left and right, 0 to 1; and how much the palm turns to that point. */
   k: readonly [number, number];
   palm: number;
+  /** One hand has something else to do: the stroke of a swat, the man beside him. */
+  other?: { s: 0 | 1; at: V3; k: number; palm: number } | null;
   /** His trunk helps: leaned to his right, turned to his left (radians). */
   trunk: readonly [number, number];
   /** What he looks at, and how much. */
@@ -131,20 +132,25 @@ export function helps(m: Man3, h: Hands): [number, number] {
   return [lean * k, round * k];
 }
 
-/** The fastest a hand goes round its shoulder (heights a second), and how soon it has left what the drawing had it do. */
-const FAST = 6.2, INTO = 0.11, OUT = 0.2;
-/** One arm: it never whips to a ball. It sets off, goes there at the speed of an arm, and stays with it. */
+/** How soon an arm has left what the drawing had it do, how soon it is back; and how quickly a hand gets where it is sent (a spring, one a second). */
+const INTO = 0.15, OUT = 0.22, QUICK = 24;
+/** One arm: it never whips to a ball. It sets off, gets faster, slows down as it is there, and stays with it. */
 export class Arm {
   k = 0;
+  private line = 0;
   private at: [number, number, number] | null = null;
+  private v: [number, number, number] = [0, 0, 0];
   /** `to` = from his shoulder to the ball (yards), `want` = how much of the arm it should have. Gives where the hand is sent now. */
-  step(to: V3 | null, want: number, H: number, dt: number): V3 | null {
-    this.k = Math.max(0, Math.min(1, this.k + Math.max(-dt / OUT, Math.min(dt / INTO, (to ? want : 0) - this.k))));
+  step(to: V3 | null, want: number, dt: number): V3 | null {
+    this.line = Math.max(0, Math.min(1, this.line + Math.max(-dt / OUT, Math.min(dt / INTO, (to ? want : 0) - this.line))));
+    this.k = smooth(this.line);
     if (this.k <= 0.001) return (this.at = null);
     if (to) {
-      if (!this.at) this.at = [...to];
-      const d = Math.hypot(to[0] - this.at[0], to[1] - this.at[1], to[2] - this.at[2]), most = FAST * H * dt, f = d > most ? most / d : 1;
-      for (const i of [0, 1, 2] as const) this.at[i] += (to[i] - this.at[i]) * f;
+      if (!this.at) [this.at, this.v] = [[...to], [0, 0, 0]];
+      for (const i of [0, 1, 2] as const) {
+        this.v[i] += (QUICK * QUICK * (to[i] - this.at[i]) - 2 * QUICK * this.v[i]) * dt;
+        this.at[i] += this.v[i] * dt;
+      }
     }
     return this.at;
   }

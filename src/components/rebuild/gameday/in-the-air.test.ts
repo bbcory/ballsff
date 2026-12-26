@@ -61,13 +61,13 @@ describe("hands that go to the ball", () => {
     // (The same ball, half a yard off the grass.)
     expect(handsTo(man(0.5), still(0, 1.64 + REACH * H + 0.2, -0.05), null)!.left).toBe(0);
   });
-  it("brings it in from where it met his hands to his chest without a jump", () => {
+  it("holds it up there for a moment, then brings it in to his chest without a jump", () => {
     const met = [0, 2.4, -0.2] as const, chest = [0.1, 1.4, -0.3] as const;
-    expect(broughtIn(met, [0, 0, 18], chest, 0)[1]).toBeCloseTo(2.4);
-    broughtIn(met, [0, 0, 18], chest, IN).forEach((x, i) => expect(x).toBeCloseTo(chest[i]!));
+    expect(broughtIn(met, chest, 0.12, true)[1]).toBeCloseTo(2.4);
+    broughtIn(met, chest, IN, true).forEach((x, i) => expect(x).toBeCloseTo(chest[i]!));
     for (let t = 0, was = 2.4; t < IN; t += 1 / 60) {
-      const y = broughtIn(met, [0, 0, 18], chest, t)[1];
-      expect(Math.abs(y - was)).toBeLessThan(0.12);
+      const y = broughtIn(met, chest, t, true)[1];
+      expect(Math.abs(y - was)).toBeLessThan(0.09);
       was = y;
     }
     expect([letGo(0), letGo(0.3)]).toEqual([1, 0]);

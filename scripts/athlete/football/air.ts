@@ -30,7 +30,7 @@ const THROWS: Record<string, Throw> = {
   "over his right shoulder, on the way down": { run: [0, 0], at: [0.55, 2.7, 0], early: 0.5 }, "one hand, behind him": { run: [0, 0.6], at: [0.4, 2.8, -0.35], early: 0.36 },
   "on the run, over his head": { run: [0, 1], at: [0, 3.0, 0.1], early: 0.35 }, "on the run, wide left, one hand": { run: [0, 1], at: [-0.8, 2.6, 0], early: 0.33 },
   "running to his left": { run: [-1, 0.1], at: [-0.1, 2.9, 0.1], early: 0.35 }, "little spring": { run: [0, 1], at: [0, 2.7, 0.1], early: 0.35, spring: 55 },
-  "far too soon": { run: [0, 0], at: [0, 2.9, 0.1], early: 0.8 }, "low, laid out": { run: [0, 1], at: [0, 0.6, 1.3], early: 0.24, kind: "dive" },
+  "far too soon": { run: [0, 0], at: [0, 2.9, 0.1], early: 0.8 }, "low, laid out": { run: [0, 1], at: [0, 0.75, 1.1], early: 0.22, kind: "dive" },
 };
 const names = Object.keys(THROWS).filter((_, i) => !q.get("only") || q.get("only")!.split(",").includes(String(i))), cols = 10, z = N("z", 0.45);
 const sheet = Object.assign(document.createElement("canvas"), { width: cols * W * z, height: names.length * H * z }), x2 = sheet.getContext("2d")!, said: Any[] = [];
@@ -40,7 +40,7 @@ for (const [row, nm] of names.entries()) {
   const t = THROWS[nm]!, sim = new PlaySim({ off: L(0), def: L(3), play: PASS_PLAYS[0]!, look: "man", los: 30, rng: makeRng(5) } as Any) as Any; sim.snap(); for (let i = 0; i < 3; i++) sim.step(); sim.events.splice(0);
   const e = sim.ents.find((x: Any) => x.role === "WR1"), others = sim.ents.filter((x: Any) => x !== e);
   st.frame(sim, kit, { clock, shake: 0, toGo: 10, side: "o", plain: false }, g); const r = st.rigs.get(e.id);
-  const m = newMan({ id: e.id, side: "o", tall: r.tall, x: 24, y: 12, spd: 88, acc: 88, agi: 88, spring: t.spring ?? 92, hands: 92, hold: 80 }), w = newAir([m]), man = new AirMan(e.id);
+  const m = newMan({ id: e.id, side: "o", tall: r.tall, x: t.run[0] < 0 ? 40 : 24, y: 12, spd: 88, acc: 88, agi: 88, spring: t.spring ?? 92, hands: 92, hold: 80 }), w = newAir([m]), man = new AirMan(e.id, row);
   // Where he will be when the ball is there, found by letting him run it once.
   const T0 = 1.6, FLY = 1.05, ghost = newAir([{ ...m, stick: [...t.run] as [number, number], leap: null }]);
   while (ghost.t < T0) { if (Math.abs(ghost.t - (T0 - t.early)) < g / 2) leap(ghost, ghost.men[0]!, t.kind ?? "jump"); stepAir(ghost); }
@@ -60,7 +60,7 @@ for (const [row, nm] of names.entries()) {
     st.frame(sim, kit, { clock, shake: 0, toGo: 10, side: "o", plain: false }, g); st.ball.visible = false;
     if (want) { x2.drawImage(st.renderer.domElement, n * W * z, row * H * z, W * z, H * z); x2.fillStyle = "#fff"; x2.font = "11px sans-serif"; x2.fillText(n ? `${(w.t - (T0 - t.early)).toFixed(2)} ${r.doing}` : nm, n * W * z + 3, row * H * z + 12); n++; }
     // (Sixty a second, his own heights: the same measure as the bar's.)
-    for (const s of [0, 1] as const) { r.ath.palm(s, v); if (!s && ev.some((x) => /:(snap|pick)$/.test(x))) snap = w.t; if (snap > 0 && w.t > snap + 0.07 && w.t < snap + 0.09) palm = Math.min(palm, v.distanceTo(ball.position) - 0.144); const h = past[s]!; h.push(v.clone().sub(r.root.position).divideScalar(r.tall)); if (h.length > 3) h.shift(); if (h.length === 3 && w.t > start) worst = Math.max(worst, h[2]!.clone().sub(h[1]!).sub(h[1]!.clone().sub(h[0]!)).length() * 3600); }
+    for (const s of [0, 1] as const) { r.ath.palm(s, v); if (!s && ev.some((x) => /:(snap|pick)/.test(x))) snap = w.t; if (snap > 0 && w.t > snap + 0.07 && w.t < snap + 0.09) palm = Math.min(palm, v.distanceTo(ball.position) - 0.144); const h = past[s]!; h.push(v.clone().sub(r.root.position).divideScalar(r.tall)); if (h.length > 3) h.shift(); if (h.length === 3 && w.t > start) worst = Math.max(worst, h[2]!.clone().sub(h[1]!).sub(h[1]!.clone().sub(h[0]!)).length() * 3600); }
   }
   said.push({ throw: nm, words, shown: [...shown], "after the press": snap < 0 ? null : +(snap - (T0 - t.early)).toFixed(2), "palm from its skin 0.08 s later, heights": snap < 0 ? null : +(palm / r.tall).toFixed(3), "hardest jerk of a hand": Math.round(worst) });
 }
