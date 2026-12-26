@@ -16,8 +16,11 @@ const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => Number(q.get(k) ?? d);
 if (q.get("dpr"))
   Object.defineProperty(window, "devicePixelRatio", { value: num("dpr", 1), configurable: true });
+// (was=3: a phone remembered as slow, the way the game itself remembers it, so the court takes its steps down before
+// its first picture. slow-phone.ts asks for this.)
 for (const k of ["bb-hoop-quality", "bb-hoop-quality-new", "bb-hoop-quality-arcade"])
-  localStorage.removeItem(k);
+  if (q.get("was")) localStorage.setItem(k, JSON.stringify({ q: num("was", 3), at: Date.now() }));
+  else localStorage.removeItem(k);
 // (arcade=0: the classic look on the arena, for comparing; the Park itself is arcade only.)
 localStorage.setItem("bb-arcade", q.get("arcade") === "0" ? "0" : "1");
 // (The arcade players: Park is arcade only.)
@@ -332,9 +335,34 @@ const hold = async (n: number) => {
   [EventTarget.prototype.addEventListener, EventTarget.prototype.removeEventListener] = [on, off];
   return rows;
 };
+/**
+ * How many colors the floor has, in the lower middle of the picture (colors told apart coarsely, 16 steps a channel).
+ * A floor that was never painted is one color; a real one has its wood or blacktop, its lines and its players.
+ */
+const colors = () => {
+  step(true);
+  const gl = inside.renderer.getContext();
+  const [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight];
+  const [x, y, cw, ch] = [
+    Math.floor(w * 0.2),
+    Math.floor(h * 0.08),
+    Math.floor(w * 0.6),
+    Math.floor(h * 0.42),
+  ];
+  const px = new Uint8Array(cw * ch * 4);
+  step(true);
+  gl.readPixels(x, y, cw, ch, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  const seenC = new Map<number, number>();
+  for (let i = 0; i < px.length; i += 4) {
+    const k = ((px[i]! >> 4) << 8) | ((px[i + 1]! >> 4) << 4) | (px[i + 2]! >> 4);
+    seenC.set(k, (seenC.get(k) ?? 0) + 1);
+  }
+  // (Only colors that cover at least a five-hundredth of it: a stray point is not paint.)
+  return [...seenC.values()].filter((n) => n > (cw * ch) / 500).length;
+};
 const held = q.get("cycle") ? await hold(num("cycle", 10)) : null;
 Object.assign(window, {
-  lab: { empty, court, sim, step, shot, stats, kits, info, paint, hold, held },
+  lab: { empty, court, sim, step, shot, stats, kits, info, paint, hold, held, colors },
 });
 document.getElementById("o")!.textContent = JSON.stringify(stats, null, 1);
 document.title = "done";
