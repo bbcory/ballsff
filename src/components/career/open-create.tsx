@@ -1,0 +1,245 @@
+/**
+ * Career — making him in the open builder: the steps in order, one Undo for all of them, and what each hands to the next. What comes out is a
+ * career like any other (core.ts newCareer), with `open` on him.
+ * Not in the app yet (open-maker.tsx says when).
+ */
+import { useEffect, useMemo, useState } from "react";
+import { CAREER_POSITIONS, nextDraft, startYear, type Build, type CareerLook, type CareerPos, type CareerSave, type CareerSport } from "@/lib/career/contract";
+import { newCareer, newSeed, type Kit } from "@/lib/career/core";
+import { blankBuild, fillRest } from "@/lib/career/math";
+import { canSpend, openBody, openSpent, pointsLeft, rolesOf, scratch, spendFor, takeoversFor, twoOf } from "@/lib/career/open";
+import { moveSlots } from "@/lib/career/open-view";
+import { pieOf } from "@/lib/career/pie";
+import { POS_LONG } from "@/lib/career/stats";
+import { askConfirm } from "@/components/confirm-host";
+import { Page } from "@/components/rebuild/app/frame";
+import { openName } from "@/lib/career/open-names";
+import { Sheet } from "@/components/rebuild/app/sheet";
+import { haptic } from "@/lib/haptics";
+import { LookEditor, randomLook } from "./look-editor";
+import { NameStep, newWho } from "./name-step";
+import { CompareStep, Did, DoneStep, MovesStep, NextButton, PieStep, PositionStep, RatingsStep, SizeStep, TakeoverStep } from "./open-maker";
+
+export const OPEN_STEPS = ["pos", "skill", "body", "size", "ratings", "moves", "take", "compare", "done", "look", "name"] as const;
+export type OpenStep = (typeof OPEN_STEPS)[number];
+const TITLE: Record<OpenStep, string> = { pos: "Position", skill: "Skill pie", body: "Physical pie", size: "Size", ratings: "Ratings", moves: "Moves", take: "Takeovers", compare: "Compare", done: "Your player", look: "Your look", name: "Your name" };
+const NEXT: Record<OpenStep, string> = { pos: "Next: his skills", skill: "Next: his body", body: "Next: his size", size: "Next: his ratings", ratings: "Next: his moves", moves: "Next: his takeovers", take: "Next: compare him", compare: "Keep this one", done: "That's him", look: "Next: his name", name: "Start senior year" };
+const COLORS = { c: "#22201d", c2: "#d9b45b", word: "CAREER" };
+
+/** Who he is making, half done: kept on this phone only. */
+interface Draft {
+  v: 1;
+  way: OpenStep[];
+  build: Build;
+  look: CareerLook;
+  gear: Record<string, Record<string, string>>;
+  moves: Record<string, string>;
+  two: string[];
+  base: Build | null;
+  who: ReturnType<typeof newWho>;
+  origin: string;
+}
+const draftKey = (sport: CareerSport) => `bb-career-draft-${sport}`;
+function writeDraft(sport: CareerSport, d: Draft | null) {
+  try {
+    if (d) localStorage.setItem(draftKey(sport), JSON.stringify(d));
+    else localStorage.removeItem(draftKey(sport));
+  } catch {
+    // No room or no storage: he can still finish him in one go.
+  }
+}
+function readDraft(sport: CareerSport, kit: Kit): Draft | null {
+  try {
+    const d = JSON.parse(localStorage.getItem(draftKey(sport)) ?? "null") as Draft | null;
+    const t = d && kit.engine.tables[d.build.pos];
+    if (d?.v !== 1 || !t || !d.build.pie?.open || !d.way.length || !d.way.every((x) => x === "pos" || OPEN_STEPS.includes(x)) || !d.look || !d.who) return null;
+    // (The rules may have moved since: whatever his size doesn't hold any more comes down.)
+    return { ...d, build: openBody(t, d.build, d.build.body) };
+  } catch {
+    return null;
+  }
+}
+
+export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Kit; sport: CareerSport; slot: number; onBack: () => void; onDone: (s: CareerSave) => void; /** The walk-through starts at this position. */ from?: CareerPos }) {
+  const fresh = (pos: CareerPos, hand: "left" | "right" = "right"): Build => {
+    const t = kit.engine.tables[pos]!;
+    const body = { ...blankBuild(t).body, hand };
+    return scratch(t, body, pieOf(t, t.pies.sets.skill[1]!, t.pies.sets.body.at(-1)!));
+  };
+  /** Somebody he was making when the app was closed. He says whether to go on with him. */
+  const [left, setLeft] = useState<Draft | null>(() => (from ? null : readDraft(sport, kit)));
+  const [way, setWay] = useState<OpenStep[]>(["pos"]);
+  const step = way.at(-1)!;
+  /** Every build he has been, the last one now. Moving one slider is one step back, however far it went. */
+  const [past, setPast] = useState<Build[]>(() => [fresh(from ?? CAREER_POSITIONS[sport].find((p) => kit.engine.tables[p])!)]);
+  const build = past.at(-1)!;
+  const t = kit.engine.tables[build.pos]!;
+  // (His own body type is his to pick later: until then nothing hides what his size does.)
+  const [look, setLook] = useState<CareerLook>(() => ({ ...randomLook(), frame: "natural", flesh: {}, shape: {} }));
+  const [gear, setGear] = useState<Record<string, Record<string, string>>>({ home: {} });
+  const [moves, setMoves] = useState<Record<string, string>>({});
+  const [two, setTwo] = useState<string[]>([]);
+  /** The style he started from, if he did. */
+  const [base, setBase] = useState<Build | null>(null);
+  const [who, setWho] = useState(() => newWho(sport));
+  const [origin, setOrigin] = useState(kit.world.origins[0]!.id);
+  const [err, setErr] = useState<string | null>(null);
+  const man = useMemo(() => ({ id: "me-new", last: who.last || "Player", num: who.num || "0", sport, body: build.body, look, gear }), [who.last, who.num, sport, build.body, look, gear]);
+  // Kept on the phone at every change, so a call in the middle costs nothing. From the second step on: before that there is nobody yet.
+  useEffect(() => {
+    if (!left && way.length > 1) writeDraft(sport, { v: 1, way, build, look, gear, moves, two, base, who, origin });
+  }, [left, sport, way, build, look, gear, moves, two, base, who, origin]);
+  const carryOn = (d: Draft) => {
+    setPast([d.build]);
+    setLook(d.look);
+    setGear(d.gear);
+    setMoves(d.moves);
+    setTwo(d.two);
+    setBase(d.base);
+    setWho(d.who);
+    setOrigin(d.origin);
+    setWay(d.way);
+    setLeft(null);
+  };
+  // A new step starts at its top.
+  useEffect(() => void document.querySelector(".rx-page-body")?.scrollTo({ top: 0 }), [step]);
+
+  /** What moved last: while it's the same thing, it's the same step back. */
+  const moved = (a: Build, b: Build) => (a.pos !== b.pos ? "pos" : a.body !== b.body ? "body" : a.pie !== b.pie ? "pie" : Object.keys(a.ceil).filter((k) => a.ceil[k] !== b.ceil[k]).join());
+  const set = (b: Build) => setPast((p) => (p.length > 1 && moved(p.at(-2)!, p.at(-1)!) === moved(p.at(-1)!, b) && moved(p.at(-1)!, b) !== "pie" ? [...p.slice(0, -1), b] : [...p.slice(-60), b]));
+  const go = (to: OpenStep) => (haptic("light"), setErr(null), setWay((w) => [...w, to]));
+  /** Points still in his pocket when he moves on: he is asked once, and can go on without. */
+  const [ask, setAsk] = useState(false);
+  const next = () => (step === "ratings" && canSpend(t, build) ? (haptic("light"), setAsk(true)) : go(OPEN_STEPS[OPEN_STEPS.indexOf(step) + 1]!));
+  /** Somebody else in his place. With points of his own spent that is asked first: one stray tap must not cost him his player. */
+  const replace = async (as: string, then: () => void) => {
+    const his = openSpent(t, build.ceil, build.pie) > 0 && !(base && Object.keys(build.ceil).every((k) => build.ceil[k] === base.ceil[k]));
+    if (!his || (await askConfirm({ title: `Start over as ${as}?`, description: "Everything you built goes.", confirmLabel: "Start over", cancelLabel: "Keep him" }))) then();
+  };
+  const start = () => {
+    haptic("medium");
+    try {
+      const [main, also] = twoOf(takeoversFor(t, build), two, true).map((x) => x.ability.id);
+      const made: Build = { ...build, pie: { ...build.pie!, ...(main ? { main } : {}), ...(also ? { also } : {}) } };
+      const save = newCareer(kit, sport, slot, { first: who.first.trim(), last: who.last.trim(), num: who.num, town: who.town.trim(), origin, build: made, look, gear }, startYear(sport, nextDraft(sport, new Date())), newSeed(Math.random()), Date.now());
+      // The moves he picked are his from the day his ratings of the day open them; until then he does the plain one.
+      const anims = Object.fromEntries(moveSlots(t, kit.engine, made).map((s) => [s.slot, moves[s.slot] ?? s.moves[0]!.a.id]));
+      writeDraft(sport, null);
+      onDone({ ...save, player: { ...save.player, anims } });
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "That didn't work. Try again.");
+    }
+  };
+  /** The build before the last change, when that was one rating: what it did can be said. */
+  const was = past.at(-2);
+  const last = was && moved(was, build);
+  const single = last && last in build.ceil ? last : null;
+  // Who to compare him with: where he started, and somebody his size with no strong side.
+  const even = useMemo(() => (step === "compare" ? spendFor(t, scratch(t, build.body, pieOf(t, t.pies.sets.skill.at(-1)!, t.pies.sets.body.at(-1)!)), rolesOf(t)[0]!) : null), [step, t, build.body]);
+  const others = [...(base && base !== build ? [{ name: "Where he started", build: base }] : []), ...(even ? [{ name: "An all-around player", build: even }] : [])];
+  const named = who.first.trim() && who.last.trim() && who.num !== "" && who.town.trim();
+  const button = <NextButton onClick={next}>{NEXT[step]}</NextButton>;
+  const props = { table: t, engine: kit.engine, sport, build, who: man, colors: COLORS, onBuild: set, foot: button };
+  /** Came here from a style, with nothing changed: the way into the builder. */
+  const quick = way.at(-2) === "pos";
+  const undo = past.length > 1 && step !== "look" && step !== "name";
+  return (
+    <Page
+      title={TITLE[step]}
+      onBack={() => (setErr(null), way.length === 1 ? onBack() : setWay(way.slice(0, -1)))}
+      right={
+        undo ? (
+          <button type="button" onClick={() => (haptic("light"), setPast((p) => p.slice(0, -1)))} className="min-h-11 w-[2.6rem] text-right text-[14px] font-semibold text-muted-foreground">
+            Undo
+          </button>
+        ) : (
+          <span className="w-[2.6rem]" />
+        )
+      }
+      foot={
+        step === "look" ? (
+          button
+        ) : step === "name" ? (
+          <>
+            {err && <p className="mb-2 text-center text-[13px] text-muted-foreground">{err}</p>}
+            <button type="button" disabled={!named} onClick={start} className="rx-cta">
+              {NEXT.name}
+            </button>
+          </>
+        ) : undefined
+      }
+      fill={step !== "name"}
+    >
+      {left && (
+        <Sheet title="Go on with him?" onClose={() => setLeft(null)}>
+          <p className="cr-op-why">
+            {openName(kit.engine.tables[left.build.pos]!, left.build).name}. You got as far as {TITLE[left.way.at(-1)!].toLowerCase()}.
+          </p>
+          <div className="mt-3 grid gap-2">
+            <button type="button" className="rx-cta" onClick={() => (haptic("light"), carryOn(left))}>
+              Go on
+            </button>
+            <button type="button" className="rx-alt" onClick={() => (haptic("light"), writeDraft(sport, null), setLeft(null))}>
+              Start over
+            </button>
+          </div>
+        </Sheet>
+      )}
+      {step === "pos" && (
+        <PositionStep
+          tables={kit.engine.tables}
+          sport={sport}
+          build={build}
+          who={man}
+          colors={COLORS}
+          onPos={(p) => p !== build.pos && replace(`${/^[aeiou]/i.test(POS_LONG[p]) ? "an" : "a"} ${POS_LONG[p].toLowerCase()}`, () => (setMoves({}), setTwo([]), setBase(null), setPast([fresh(p, build.body.hand)])))}
+          onHand={(hand) => setPast([...past.slice(0, -1), openSpent(t, build.ceil, build.pie) ? openBody(t, build, { ...build.body, hand }) : { ...build, body: { ...build.body, hand } }])}
+          onStyle={(b) => replace("this style", () => (setMoves({}), setTwo([]), setBase(b), setPast([b]), go("done")))}
+          foot={button}
+        />
+      )}
+      {(step === "skill" || step === "body") && <PieStep key={step} {...props} kind={step} />}
+      {step === "size" && <SizeStep {...props} />}
+      {step === "ratings" && <RatingsStep {...props} said={was && single && <Did table={t} was={was} now={build} k={single} />} />}
+      {ask && (
+        <Sheet title={`${pointsLeft(t, build)} ${pointsLeft(t, build) === 1 ? "point" : "points"} left`} onClose={() => setAsk(false)}>
+          <p className="cr-op-why">They only count if you use them. Spent for you, they go where they help what you already raised.</p>
+          <div className="mt-3 grid gap-2">
+            <button type="button" className="rx-cta" onClick={() => (setAsk(false), set(fillRest(t, build)), go("moves"))}>
+              Spend them for me
+            </button>
+            <button type="button" className="rx-alt" onClick={() => setAsk(false)}>
+              I'll spend them
+            </button>
+            <button type="button" className="cr-op-quick" onClick={() => (setAsk(false), go("moves"))}>
+              Go on without them
+            </button>
+          </div>
+        </Sheet>
+      )}
+      {step === "moves" && <MovesStep {...props} picked={moves} onPick={(s, id) => setMoves({ ...moves, [s]: id })} />}
+      {step === "take" && <TakeoverStep {...props} picked={two} onPick={setTwo} />}
+      {step === "compare" && <CompareStep {...props} others={others} />}
+      {step === "done" && (
+        <DoneStep
+          {...props}
+          picked={two}
+          foot={
+            quick ? (
+              <>
+                {button}
+                <button type="button" onClick={() => go("skill")} className="rx-alt">
+                  Change him first
+                </button>
+              </>
+            ) : (
+              button
+            )
+          }
+        />
+      )}
+      {step === "look" && <LookEditor player={man} colors={COLORS} gear={kit.world.gear} onLook={setLook} onGear={setGear} />}
+      {step === "name" && <NameStep kit={kit} table={t} build={build} preview={man} colors={COLORS} who={who} onWho={setWho} origin={origin} onOrigin={setOrigin} />}
+    </Page>
+  );
+}

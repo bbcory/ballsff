@@ -24,12 +24,13 @@ describe("ankle breakers", () => {
   it("a man who went the wrong way goes down, and is out of the play well over a second", () => {
     let fell = 0;
     let stumbled = 0;
-    for (let seed = 1; seed < 60; seed++) {
+    for (let seed = 1; seed < 240; seed++) {
       const { sim, h, d } = facing(seed);
       const T = breakHim(sim, h, d, 26, true, "cross", 6, 0);
       const ev = sim.events.at(-1)!;
-      expect(ev.k).toBe("down");
-      if (ev.k === "down" && ev.how === "ankles") {
+      // (Beaten, and he kept his feet.)
+      if (ev.k !== "down") continue;
+      if (ev.how === "ankles") {
         fell++;
         expect(T).toBeGreaterThanOrEqual(72);
         expect(T).toBeLessThanOrEqual(108);
@@ -40,19 +41,36 @@ describe("ankle breakers", () => {
         expect(d.jump).toBe(0);
       } else stumbled++;
     }
-    expect(fell).toBeGreaterThan(12);
-    expect(stumbled).toBeGreaterThan(4);
+    // It is not every time: some go down, more lose a step, and most of them keep their feet.
+    expect(fell).toBeGreaterThan(8);
+    expect(stumbled).toBeGreaterThan(fell);
+    expect(fell + stumbled).toBeLessThan(200);
   });
-  it("a man who wasn't fooled only stumbles, whatever the handle", () => {
-    for (let seed = 1; seed < 20; seed++) {
-      const { sim, h, d } = facing(seed);
-      breakHim(sim, h, d, 33, false, "cross", 6, 0);
-      const ev = sim.events.at(-1)!;
-      expect(ev.k === "down" && ev.how).toBe("stumble");
-    }
+  it("a man who wasn't fooled goes down seldom, more after a move that set it up, and never for a poor handle, in Park, or for the computer", () => {
+    const falls = (hnd: number, combo: number, beat: number, more: { park?: boolean; side?: boolean } = {}) => {
+      let [n, stumbled] = [0, 0];
+      for (let seed = 1; seed < 200; seed++) {
+        const { sim, h, d } = facing(seed);
+        h.pl = { ...h.pl, a: { ...h.pl.a, hnd } };
+        h.combo = combo;
+        if (more.park) Object.assign(sim, { park: {} });
+        if (more.side) (sim.human as [boolean, boolean])[0] = false;
+        breakHim(sim, h, d, beat, false, "cross", 6, 0);
+        const ev = sim.events.at(-1)!;
+        if (ev.k === "down") ev.how === "ankles" ? n++ : stumbled++;
+      }
+      expect(stumbled).toBeLessThan(110);
+      return n / 199;
+    };
+    expect(falls(92, 1, 31)).toBeGreaterThan(0.4);
+    expect(falls(92, 1, 31)).toBeLessThan(0.6);
+    expect(falls(92, 0, 36)).toBeGreaterThan(0.05);
+    expect(falls(92, 0, 36)).toBeLessThan(0.2);
+    expect(falls(73, 1, 31)).toBeLessThan(0.35);
+    expect([falls(92, 0, 31), falls(92, 1, 28), falls(64, 2, 36), falls(92, 1, 36, { park: true }), falls(92, 1, 36, { side: true })]).toEqual([0, 0, 0, 0, 0]);
   });
   it("the shot is really easier while he is down, and not after", () => {
-    for (let seed = 1; seed < 60; seed++) {
+    for (let seed = 1; seed < 240; seed++) {
       const { sim, h, d } = facing(seed);
       const before = sim.peek(h).base;
       d.stun = breakHim(sim, h, d, 26, true, "cross", 6, 0);

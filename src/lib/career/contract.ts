@@ -128,6 +128,10 @@ export interface Build {
   ceil: Ratings;
   /** How he cut his pies. Missing on players made before pies existed. */
   pie?: Pie;
+  /** The most overall his ceilings may add up to. Left out: what the builder gives (career/math.ts BUILDER_TOP). */
+  cap?: number;
+  /** Made in the open builder (career/open.ts): only his body limits a rating; his pies set what a point costs. */
+  open?: true;
 }
 
 /** Percent by slice, 100 in each (career/pie.ts). `lead` settles which of two even skill slices comes first. */
@@ -138,6 +142,10 @@ export interface Pie {
   /** The abilities he chose from his archetype's list, by id. Missing = the first of each list. */
   main?: string;
   second?: string;
+  /** Cut in the open builder (career/open.ts): it sets prices and badge points, and limits nothing. */
+  open?: true;
+  /** With `open`: his second takeover. */
+  also?: string;
 }
 export interface SliceAbility {
   id: string;
@@ -184,8 +192,15 @@ export interface CareerPlayer {
   age: number;
   body: Body;
   ceil: Ratings;
+  /** Made in the open builder (career/open.ts). Missing on everybody made before: they keep the rules they were made under. */
+  open?: true;
   /** How he cut his pies when he was made. Missing on careers from before pies. */
   pie?: Pie;
+  /**
+   * What he has earned past the builder's top, one point of overall each (career/math.ts `capOf`). Missing on everybody made
+   * before there was a top (Dec 25, 2026): they have none, and lose nothing.
+   */
+  marks?: string[];
   /** Where each attribute is today. Never above `ceil`. */
   now: Ratings;
   /** Progress toward the next point, by attribute, 0…1. */
@@ -236,6 +251,26 @@ export interface BuilderTable {
   links: { a: string; b: string; ratio: number }[];
   /** Points everyone gets to spend. */
   pool: number;
+  /** The open builder's numbers (career/open.ts): the pool, and how a role counts what is its own and what isn't. */
+  open: {
+    pool: number;
+    /** How much more a role counts its own skills, and how much less the others. */
+    lead: number;
+    rest: number;
+    /** The same for the side of his body it leans on, and the other sides. */
+    side: number;
+    offside: number;
+    /** Share of the overall spread evenly over every rating, so none counts for nothing. */
+    every: number;
+    /** The least any rating of his body counts for (0…1 of the overall). */
+    body: number;
+    /** How a rating's price follows its worth: the power, and the part of the price that is the same for all. */
+    price: [number, number];
+    /** What legs and strength cost next to a skill worth the same. */
+    legs: number;
+    /** From the average to the overall: times, plus (the league's own stretch). */
+    scale: [number, number];
+  };
   overall(r: Ratings): number;
   /** The slices of his two pies. Together they hold every attribute once. */
   pies: {
@@ -350,7 +385,16 @@ export interface GameAsk {
   them: Side;
   home: boolean;
   /** His role today: starter or not, and the share of his side's snaps or minutes he gets (0…1). */
-  role: { starter: boolean; share: number };
+  role: {
+    starter: boolean;
+    share: number;
+    /** When minutes are earned: about how many he can expect tonight, of how many, how many a hot night could make it, the share his rating alone gets him, and the man at his spot he is measured against. */
+    mins?: number;
+    of?: number;
+    more?: number;
+    base?: number;
+    rival?: { name: string; ovr: number; mine: number; ahead: boolean };
+  };
   /** 0…100. More trust = more of the game plan, audibles, the ball. */
   trust: number;
   /** How much teammates look for him, 0…100. */
@@ -365,6 +409,71 @@ export interface GameAsk {
 export interface GrowthEvent {
   group: string;
   amount: number;
+}
+
+/** One player's line in a box score, by the sport's stat keys (CONTRACT.md; kickers add `fgm`, `fga`, `xpm`, `xpa`). */
+export interface BoxLine {
+  id: string;
+  name: string;
+  pos: string;
+  num?: string;
+  me?: boolean;
+  stats: Record<string, number>;
+}
+/** A game's box score: everyone on each side who did something. Whichever way the game was played, the lines add up. */
+export interface BoxScore {
+  us: BoxLine[];
+  them: BoxLine[];
+}
+/** A teammate's season so far (or a finished one). */
+export interface MateLine extends BoxLine {
+  gp: number;
+  /** Class year in school ("JR"), seasons in the league as a pro. */
+  year?: string;
+  ovr?: number;
+}
+/** One finished season's team, for looking back. */
+export interface Squad {
+  season: number;
+  stage: Stage;
+  team: string;
+  ab: string;
+  record: string;
+  mates: MateLine[];
+}
+
+/**
+ * One of "his guys": a teammate he plays well with (picked by the world, or starred by him), or his rival. The world
+ * follows each one for the whole career: where he signs, what he does there, whether he is drafted and by whom.
+ */
+export interface Guy {
+  id: string;
+  name: string;
+  pos: string;
+  kind: "mate" | "rival";
+  /** 0…100: how close the two of them are (a rival: how much the two of them have been through). */
+  bond: number;
+  /** He starred him himself (the world picked the others). */
+  mine?: boolean;
+  /** Recruiting stars while he is in high school. */
+  stars?: number;
+  ovr?: number;
+  /** Where he is now, and whether that is his own team. */
+  at: { stage: Stage; team: string; ab: string; with: boolean };
+  /** His latest season in a line ("58 catches, 791 yards, 6 TD"). */
+  line?: string;
+  /** What has happened to him, oldest first. */
+  log: { season: number; t: string }[];
+  draft?: { year: number; round: number | null; pick: number | null; team: string };
+  /** Out of football. */
+  done?: boolean;
+}
+export interface GuysView {
+  guys: Guy[];
+  /** Teammates he could star right now, the ones he has done the most with first. */
+  add: { id: string; name: string; pos: string; note: string }[];
+  /** How many more he can star. */
+  room: number;
 }
 
 /** What comes back from a game, however it was played. */
@@ -388,8 +497,12 @@ export interface GameResult {
   injury?: { what: string; weeks: number };
   /** Things worth a headline or a scene, biggest first ("game-winning touchdown with 0:04 left"). `k` is a fact key. */
   moments: { k: string; text: string }[];
+  /** The role he went into the game with, when minutes are earned (the shared core fills it in). */
+  role?: GameAsk["role"];
   /** Did he meet each of `ask.goals`, in order. */
   goals?: boolean[];
+  /** Both teams' box score. The world keeps it for the season and adds his teammates' lines to their totals. */
+  box?: BoxScore;
 }
 
 // ---------------------------------------------------------------- what the WORLD side supplies
@@ -503,7 +616,7 @@ export interface WorldKit<W = unknown> {
   /** Do a todo that is not a game (a choice with its option, a drill with its score 0…100, "advance"). */
   act(w: W, p: CareerPlayer, todo: string, input?: { option?: string; score?: number }): Step<W>;
   /** The game a "game" todo stands for. */
-  ask(w: W, p: CareerPlayer, todo: string, mode: GameMode): GameAsk;
+  ask(w: W, p: CareerPlayer, todo: string, mode: GameMode, o?: { earn?: boolean }): GameAsk;
   /** A game's result from ratings alone (mode "sim"). */
   sim(ask: GameAsk): GameResult;
   /** Take a finished game into the world. */
@@ -511,6 +624,10 @@ export interface WorldKit<W = unknown> {
   season(w: W, p: CareerPlayer): SeasonView;
   history(w: W): SeasonLine[];
   people(w: W): Person[];
+  /** His teams in finished seasons, oldest first: who he played with and what they did. */
+  squads?(w: W): Squad[];
+  /** His guys (teammates and rivals the world follows). Star one with `act(w, p, "guy:star", { option: id })`, let one go with `"guy:drop"`. */
+  guys?(w: W, p: CareerPlayer): GuysView;
   draft(w: W, p: CareerPlayer): DraftView | null;
   /** Draft night, pick by pick, once it has happened. */
   draftNight(w: W): DraftPick[] | null;
@@ -538,7 +655,9 @@ export interface Step<W> {
 }
 
 export interface SeasonView {
-  schedule: { when: string; vs: string; ab: string; home: boolean; result?: string; won?: boolean; next?: boolean }[];
+  schedule: { when: string; vs: string; ab: string; home: boolean; result?: string; won?: boolean; next?: boolean; /** The box score of a finished game he was in. */ box?: BoxScore }[];
+  /** Everyone on his team with a stat this season, him included. */
+  team?: MateLine[];
   /** His totals this season by stat key. */
   stats: Record<string, number>;
   /** Where the team stands, in a line, and a short table if there is one. */

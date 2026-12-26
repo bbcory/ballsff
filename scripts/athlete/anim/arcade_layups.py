@@ -83,6 +83,45 @@ def layups(C):
     o["l_spin2"] = F(L=14, Rl=22, N=33, E=44, lead="n", own=True, ball=[(0, (-0.10, 0.60, 0.22)), (5, (-0.16, 0.66, 0.22)), (10, (-0.18, 0.72, 0.20)), (14, (-0.18, 0.88, 0.20)), (18, (-0.14, 1.04, 0.18)), (22, (-0.10, 1.16, 0.20))],
         right=([(0, SIDE, HIPR), (6, LOAD, HIPR), (14, LOAD, OUTR), (18, WAITER, SOFT), (22, PUSH, (-0.4, -0.4, 0.8))], 22), left=([(0, SIDE, (-0.8, -0.5, -0.2))], 0), off="out",
         legs=[(17, "ball"), (22, "knee"), (28, "long")], hips=[(0, 0.02, -6.283, 0), (4, 0.03, -5.65, 0), (8, 0.05, -4.2, 0), (12, 0.05, -2.2, 0.03), (16, 0.02, -0.75, 0.05), (19, 0, -0.1, 0), (22, 0, 0, 0), (44, 0, 0, 0)], spine=[(0, 0.10, 0, 0), (8, 0.12, 0.1, 0), (14, 0.05, 0, 0), (22, -0.08, 0, -0.08)], chest=[(0, 0, 0, 0), (14, 0, 0.1, 0), (22, 0, 0.25, -0.08)], land="stag")
+    FING = ((0, -0.92, -0.38), (0, 0.42, 0.9))
+    # ── only a man who really can (finishes.ts: STARLAY) ──
+    # shown high in the right, brought down under the block, and in with the left
+    o["l_bait"] = F(L=10, Rl=21, N=32, E=43, lead="n", ends="roll", ball=[(0, (-0.02, 0.56, 0.22)), (5, (-0.05, 0.74, 0.30)), (10, (-0.10, 0.94, 0.29)), (12, (-0.10, 1.04, 0.29)), (15, (-0.02, 0.78, 0.32)), (18, (0.24, 0.86, 0.30)), (21, (0.21, 1.12, 0.28))],
+        right=([(0, BOTH, HIPR), (10, BOTH, OUTR), (12, BOTH, OUTR), (15, BOTH, OUTR)], 15), left=([(0, BOTH, HIPR), (10, BOTH, OUTR), (15, BOTH, OUTR), (18, TRAY, SOFT), (21, FING, (-0.4, -0.9, 0.2))], 21), off="wing",
+        legs=[(12, "stride"), (16, "hug"), (21, "side"), (26, "long")], hips=[(0, 0, 0, 0), (12, -0.05, -0.15, -0.08), (17, 0.08, 0.2, 0.08), (21, 0, 0.1, 0.12), (32, 0, 0, 0), (43, 0, 0, 0)], spine=[(0, 0.05, 0, 0), (12, -0.12, 0, 0), (16, 0.24, 0, 0), (21, -0.06, 0, 0.10)], chest=[(0, 0, 0, 0), (12, -0.06, 0.15, 0), (16, 0.12, 0, 0), (21, 0, -0.25, 0.05)], land="wide")
+    # the ball swung all the way round, down by his hip and over the top
+    o["l_mill"] = F(L=10, Rl=21, N=32, E=43, lead="n", ball=[(0, (-0.09, 0.55, 0.18)), (10, (-0.16, 0.86, 0.26)), (12, (-0.28, 0.66, 0.20)), (14, (-0.40, 0.70, 0.00)), (16, (-0.40, 0.94, -0.12)), (18, (-0.27, 1.14, -0.02)), (21, (-0.10, 1.17, 0.20))],
+        right=([(0, SIDE, HIPR), (10, ((-0.5, -0.8, 0.1), (-0.2, 0.0, 1)), OUTR), (12, ((-0.3, -0.9, 0.2), (-0.6, -0.5, 0.6)), (-0.4, -0.4, -0.8)), (14, ((-0.1, -0.9, 0.3), (-0.9, -0.2, -0.2)), (-0.2, -0.3, -0.9)), (16, ((-0.1, -0.7, -0.6), (-0.6, 0.6, -0.5)), (-0.4, -0.2, -0.9)), (18, WAITER, SOFT), (21, PUSH, (-0.5, -0.4, 0.7))], 21), left=GUIDE, off="wing",
+        legs=[(12, "knee"), (17, "pike"), (22, "trail"), (27, "long")], hips=[(0, 0, 0, 0), (14, 0.04, -0.35, 0.05), (18, -0.06, -0.15, 0), (21, 0, 0.1, 0), (43, 0, 0, 0)], spine=[(0, 0.05, 0, 0), (14, 0.08, -0.2, 0), (18, -0.16, 0, 0), (21, 0.02, 0, 0)], chest=[(0, 0, 0, 0), (14, 0, -0.25, 0), (18, -0.10, 0, 0), (21, 0.02, 0.2, 0)], land="wide")
+    # off the wrong foot, a beat before anybody jumps
+    o["l_wrong"] = F(L=10, Rl=17, N=28, E=39, lead="p", ball=[(0, (-0.09, 0.56, 0.20)), (10, (-0.15, 0.96, 0.24)), (13, (-0.14, 1.10, 0.24)), (17, (-0.10, 1.19, 0.22))],
+        right=([(0, SIDE, HIPR), (10, LOAD, OUTR), (13, WAITER, SOFT), (17, PUSH, (-0.4, -0.4, 0.8))], 17), left=GUIDE, off="shield", legs=[(13, "glide"), (17, "stride"), (22, "long")],
+        hips=[(0, 0, 0, 0), (13, 0.06, 0.28, 0.10), (17, 0.02, 0.32, 0.14), (28, 0, 0, 0), (39, 0, 0, 0)], spine=[(0, 0.10, 0, 0), (13, 0.02, 0.05, 0.08), (17, -0.06, 0, 0.12)], chest=[(0, 0, 0, 0), (17, 0, 0.35, 0.06)], land="stag")
+    # way up over everybody, high off the glass, falling away under it
+    o["l_rainbow"] = F(L=10, Rl=20, N=31, E=42, lead="n", hold=5, ball=[(0, (-0.08, 0.55, 0.19)), (10, (-0.15, 0.88, 0.16)), (14, (-0.17, 1.08, 0.06)), (17, (-0.15, 1.17, 0.04)), (20, (-0.12, 1.23, 0.10))],
+        right=([(0, SIDE, HIPR), (10, LOAD, OUTR), (14, WAITER, SOFT), (17, WAITER, SOFT), (20, ((0, -0.85, -0.5), (0, 0.8, -0.55)), (-0.3, -0.4, 0.85))], 20), left=GUIDE, off="out", look=(0, 2.0, 1.0),
+        legs=[(13, "knee"), (18, "back"), (24, "long")], hips=[(0, 0, 0, 0), (14, -0.14, 0, 0), (20, -0.20, 0.1, 0), (31, 0, 0, 0), (42, 0, 0, 0)], spine=[(0, 0.05, 0, 0), (14, -0.16, 0, 0), (20, -0.22, 0, -0.05)], chest=[(0, 0, 0, 0), (14, -0.08, 0, 0), (20, -0.12, 0.2, 0)], land="wide")
+    # pulled down between his knees in the air, then back up and in
+    o["l_dip"] = F(L=10, Rl=22, N=33, E=44, lead="n", ends="roll", ball=[(0, (-0.08, 0.55, 0.19)), (10, (-0.05, 0.86, 0.26)), (13, (0, 0.70, 0.33)), (16, (0, 0.57, 0.35)), (19, (-0.05, 0.82, 0.36)), (22, (-0.10, 1.13, 0.30))],
+        right=([(0, SIDE, HIPR), (10, BOTH, OUTR), (16, BOTH, OUTR), (19, BOTH, OUTR), (22, FING, (-0.4, -0.9, 0.2))], 22), left=([(0, SIDE, OUTR), (10, BOTH, OUTR), (16, BOTH, OUTR), (19, BOTH, OUTR)], 19), off="wing",
+        legs=[(13, "frogup"), (17, "frogup"), (22, "trail"), (28, "long")], hips=[(0, 0, 0, 0), (15, 0.12, 0, 0), (22, -0.04, 0, 0), (44, 0, 0, 0)], spine=[(0, 0.05, 0, 0), (15, 0.32, 0, 0), (22, -0.12, 0, -0.06)], chest=[(0, 0, 0, 0), (15, 0.18, 0, 0), (22, -0.06, 0.25, 0)], land="wide")
+    # ── a man who only wants it to go in (PLAINLAY) ──
+    # stops, looks at it, and pushes it up there off both feet
+    o["l_careful"] = F(L=10, Rl=18, N=29, E=40, two=True, ball=[(0, (-0.03, 0.55, 0.2)), (10, (-0.09, 0.84, 0.24)), (14, (-0.10, 0.96, 0.26)), (18, (-0.09, 1.08, 0.29))],
+        right=([(0, BOTH, HIPR), (10, LOAD, OUTR), (18, PUSH, (-0.6, -0.6, 0.5))], 18), left=([(0, BOTH, HIPR), (10, ((-0.95, -0.15, -0.2), (0, 0.85, 0.5)), OUTR), (16, ((-0.95, -0.1, -0.2), (0, 0.9, 0.4)), OUTR)], 16), off="shield",
+        legs=[(13, "long"), (18, "long"), (23, "long")], spine=[(0, 0.18, 0, 0), (12, 0.06, 0, 0), (18, 0.02, 0, 0)], land="wide")
+    # both hands round it all the way, swung up and out to the side of him, past the man: from behind, both arms are over there
+    o["l_shelf"] = F(L=10, Rl=18, N=29, E=40, lead="n", ball=[(0, (0.05, 0.56, 0.21)), (10, (0.02, 0.70, 0.30)), (14, (-0.17, 0.92, 0.27)), (18, (-0.29, 1.07, 0.21))],
+        right=([(0, BOTH, HIPR), (10, BOTH, OUTR), (14, BOTH, OUTR), (18, ((-0.62, -0.72, -0.2), (-0.25, 0.7, 0.65)), OUTR)], 18), left=([(0, BOTH, HIPR), (10, BOTH, OUTR), (14, BOTH, OUTR), (18, ((-0.80, 0.05, -0.55), (0.25, 0.85, 0.4)), (-0.6, -0.6, 0.4))], 18),
+        legs=[(13, "side"), (18, "side"), (23, "long")], hips=[(0, 0, 0, 0), (10, 0, 0.20, -0.05), (14, 0, -0.10, 0.10), (18, 0, -0.18, 0.16), (29, 0, 0, 0), (40, 0, 0, 0)], spine=[(0, 0.10, 0, 0), (10, 0.12, 0.12, -0.05), (18, 0.0, -0.22, 0.10)], chest=[(0, 0, 0, 0), (18, 0, -0.22, 0.06)], land="stag")
+    # put up from his shoulder like a shot, the other arm stuck out
+    o["l_put"] = F(L=10, Rl=18, N=29, E=40, lead="n", ball=[(0, (-0.09, 0.56, 0.18)), (10, (-0.19, 0.86, 0.10)), (13, (-0.20, 0.90, 0.09)), (18, (-0.12, 1.12, 0.27))],
+        right=([(0, SIDE, HIPR), (10, WAITER, (-0.8, -0.6, 0.1)), (13, WAITER, (-0.8, -0.6, 0.1)), (18, PUSH, (-0.6, -0.5, 0.5))], 18), left=([(0, SIDE, (-0.8, -0.5, -0.2))], 7), off="wing",
+        legs=[(13, "bent"), (18, "bent"), (23, "long")], hips=[(0, 0, 0, 0), (13, 0.02, -0.40, 0.06), (18, 0.02, 0.05, 0), (40, 0, 0, 0)], spine=[(0, 0.10, 0, 0), (13, 0.10, -0.12, 0.05), (18, 0.06, 0.05, 0)], chest=[(0, 0, 0, 0), (13, 0, -0.2, 0.06), (18, 0, 0.25, 0)], land="wide")
+    # no time: heaved up at it from his waist
+    o["l_heave"] = F(L=10, Rl=17, N=28, E=39, lead="n", ball=[(0, (-0.02, 0.55, 0.21)), (10, (-0.05, 0.60, 0.33)), (13, (-0.08, 0.72, 0.41)), (17, (-0.05, 1.00, 0.42))],
+        right=([(0, BOTH, HIPR), (10, BOTH, OUTR), (13, TRAY, (-0.7, -0.7, 0.0)), (17, ((0, -0.95, -0.2), (0, 0.3, 0.95)), (-0.6, -0.8, 0.1))], 17), left=([(0, BOTH, HIPR), (10, BOTH, OUTR)], 10), off="out",
+        legs=[(12, "trail"), (17, "trail"), (22, "long")], hips=[(0, 0, 0, 0), (13, 0.16, 0, 0), (17, 0.10, 0, 0), (39, 0, 0, 0)], spine=[(0, 0.12, 0, 0), (13, 0.22, 0, 0), (17, 0.10, 0, 0)], chest=[(0, 0, 0, 0), (13, 0.08, 0, 0), (17, 0.0, 0.2, 0)], land="stag")
     return o
 
 
@@ -102,6 +141,15 @@ NAMES = {
     "l_hop2": ("l_hop", "Hop step"),
     "l_spin2": ("l_spin", "Spin and up"),
     "l_360": ("l_over", "Three-sixty layup"),
+    "l_bait": ("l_switch", "Shows it high, brings it under to the other hand"),
+    "l_mill": ("l_over", "Swung all the way round"),
+    "l_wrong": ("l_quick", "Off the wrong foot"),
+    "l_rainbow": ("l_high", "High off the glass, falling back"),
+    "l_dip": ("l_under", "Down between his knees and up again"),
+    "l_careful": ("l_power", "Stops and pushes it up"),
+    "l_shelf": ("l_power", "Both hands, swung up and out round him"),
+    "l_put": ("l_over", "Put up from his shoulder"),
+    "l_heave": ("l_scoop", "Heaved up from his waist"),
 }
 BOTHFEET = {"l_two", "l_drop", "l_hop2"}
 

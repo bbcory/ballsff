@@ -1,0 +1,580 @@
+/**
+ * Park · courts — the people round a court. They stand right at the fence, a few steps from the players, so they are
+ * built like the players are: big head and hands, wide shoulders, a real stance. Each is put together from a pose
+ * (where the joints are) and what is on his head, so there are people with their fingers in the fence, arms folded,
+ * hands in a hoodie's pocket, filming on a phone, and two ways of sitting. Seven such casts near the court and three
+ * plain ones for whoever stands or sits further back: ten draws at most, however many people there are. No two the same height, build
+ * or colors. They shift their weight, and when it gets loud they are off the ground with their arms up.
+ */
+import * as THREE from "three";
+import { roll, TAU, type Keep } from "./kit";
+
+export interface Person {
+  x: number;
+  y: number;
+  z: number;
+  turn: number;
+  shirt: THREE.Color;
+  legs: THREE.Color;
+  /** How lively he is, 0 to 1. */
+  k: number;
+  /** 0 on his feet, 1 sitting, 2 at the fence with his hands on it. */
+  pose: 0 | 1 | 2;
+  size: number;
+  /** Further back than the first row: a plainer figure will do. */
+  far?: boolean;
+  /** Sitting on the ground, not on a seat. */
+  ground?: boolean;
+}
+export interface PeopleLight {
+  /** w = 1: a place the light comes from (it thins with distance, `reach` feet). w = 0: a direction (the sun). */
+  key: THREE.Vector4;
+  keyC: THREE.Color;
+  reach: number;
+  shade: THREE.Color;
+  rim: THREE.Color;
+  haze: THREE.Color;
+  thick: number;
+  /** Nearer the lens than the first they are not drawn, and they are dim up to the second (a court: 13 and 40 feet). */
+  fade?: [number, number];
+  /** The middle of the place across and along, and how far from it haze begins (a court: 0, 47, 60). */
+  mid?: [number, number, number];
+}
+
+const SKINS = ["#f0b98d", "#d99b6c", "#b57a4c", "#8f5a36", "#6b4027", "#f5c9a4"];
+const HAIRS = ["#1d1730", "#3a2130", "#5b2f22", "#14112a", "#c98a3a", "#8a4a26"];
+
+type V3 = [number, number, number];
+/** Where one side's joints are; the other side is the mirror of it unless given. */
+interface Arm {
+  elbow: V3;
+  hand: V3;
+  /** How far the arm swings up when he jumps (1 = from his side to over his head). */
+  raise: number;
+}
+interface Pose {
+  /** How far the whole body is dropped (sitting). */
+  drop: number;
+  knee: V3;
+  foot: V3;
+  /** Lean of the body forward, in feet at the shoulder. */
+  lean: number;
+  right: Arm;
+  left?: Arm;
+  phone?: boolean;
+}
+const POSES: Record<string, Pose> = {
+  fence: {
+    drop: 0,
+    knee: [0.42, 1.62, 0.1],
+    foot: [0.46, 0.2, 0],
+    lean: 0.25,
+    right: { elbow: [1.05, 4.5, 0.85], hand: [0.8, 5.45, 1.3], raise: 0.25 },
+    left: { elbow: [1.1, 4.1, 0.8], hand: [0.7, 4.9, 1.32], raise: 0.3 },
+  },
+  fold: {
+    drop: 0,
+    knee: [0.46, 1.62, 0.04],
+    foot: [0.56, 0.2, 0.05],
+    lean: -0.08,
+    right: { elbow: [1.05, 3.7, 0.3], hand: [-0.3, 3.95, 0.72], raise: 1 },
+    left: { elbow: [1.05, 3.65, 0.3], hand: [-0.42, 3.72, 0.66], raise: 1 },
+  },
+  film: {
+    drop: 0,
+    knee: [0.42, 1.62, 0.05],
+    foot: [0.5, 0.2, 0],
+    lean: 0.05,
+    right: { elbow: [1.0, 4.35, 0.7], hand: [0.5, 5.3, 1.0], raise: 0.2 },
+    left: { elbow: [1.1, 3.75, -0.05], hand: [0.95, 2.95, 0.25], raise: 1 },
+    phone: true,
+  },
+  pocket: {
+    drop: 0,
+    knee: [0.44, 1.62, 0.05],
+    foot: [0.54, 0.2, 0.02],
+    lean: 0,
+    right: { elbow: [1.12, 3.72, -0.12], hand: [0.72, 3.25, 0.5], raise: 1 },
+  },
+  sitA: {
+    drop: 1.52,
+    knee: [0.5, 3.05, 1.42],
+    foot: [0.52, 1.72, 1.5],
+    lean: 0.75,
+    right: { elbow: [0.95, 4.0, 0.95], hand: [0.3, 3.55, 1.5], raise: 0.9 },
+  },
+  sitB: {
+    drop: 1.52,
+    knee: [0.62, 3.05, 1.4],
+    foot: [0.74, 1.72, 1.62],
+    lean: -0.2,
+    right: { elbow: [1.08, 3.72, 0.34], hand: [0.62, 3.3, 1.08], raise: 1 },
+  },
+  // Hands on a low rail.
+  rail: {
+    drop: 0,
+    knee: [0.44, 1.62, 0.08],
+    foot: [0.52, 0.2, -0.1],
+    lean: 0.3,
+    right: { elbow: [1.05, 3.9, 0.55], hand: [0.8, 3.5, 1.1], raise: 0.9 },
+  },
+  // On the ground, knees up, arms round them.
+  sitG: {
+    drop: 2.75,
+    knee: [0.46, 4.15, 1.25],
+    foot: [0.5, 2.95, 2.2],
+    lean: 0.55,
+    right: { elbow: [0.98, 3.75, 0.75], hand: [0.38, 4.05, 1.4], raise: 0.9 },
+  },
+};
+type Head = "hood" | "cap" | "short" | "big" | "beanie" | "back" | "sun";
+
+/** One figure. Parts: 0 top, 1 skin, 2 hair, 3 legs, 4 shoes, 5 dark (eyes, phone), 6 lit, 7 a second cloth (cap, tee). */
+/** `beach` = dressed for the sun: shorts, bare arms, nothing under the top, sunglasses on some. */
+function figure(pose: Pose, head: Head, fine: boolean, beach = false): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const part: number[] = [];
+  const arm: number[] = [];
+  const pivot = 4.72 - pose.drop;
+  const put = (g0: THREE.BufferGeometry, p: number, side = 0, raise = 0) => {
+    const g = g0.index ? g0.toNonIndexed() : g0;
+    pos.push(...(g.getAttribute("position").array as unknown as number[]));
+    nor.push(...(g.getAttribute("normal").array as unknown as number[]));
+    for (let i = 0; i < g.getAttribute("position").count; i++) {
+      part.push(p);
+      arm.push(side * raise, pivot);
+    }
+    if (g !== g0) g.dispose();
+    g0.dispose();
+  };
+  const seg = fine ? 12 : 5;
+  const up = new THREE.Vector3(0, 1, 0);
+  const q = new THREE.Quaternion();
+  /** A fat tapered limb from a to b, with a ball at the far end so joints are round. */
+  const limb = (
+    a: V3,
+    b: V3,
+    r0: number,
+    r1: number,
+    p: number,
+    side = 0,
+    raise = 0,
+    joint = fine,
+  ) => {
+    const A = new THREE.Vector3(...a);
+    const B = new THREE.Vector3(...b);
+    const d = B.clone().sub(A);
+    const g = new THREE.CylinderGeometry(r1, r0, d.length(), seg, 1, true);
+    g.applyQuaternion(q.setFromUnitVectors(up, d.clone().normalize()));
+    g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+    put(g, p, side, raise);
+    if (joint) put(new THREE.SphereGeometry(r1, seg, fine ? 6 : 3).translate(...b), p, side, raise);
+  };
+  const ball = (r: number, at: V3, p: number, s: V3 = [1, 1, 1], side = 0, raise = 0) =>
+    put(
+      new THREE.SphereGeometry(r, seg, fine ? 8 : 4).scale(...s).translate(...at),
+      p,
+      side,
+      raise,
+    );
+  const D = pose.drop;
+  const hipY = 3.05 - D;
+  const sh = 4.72 - D;
+  const L = pose.lean;
+
+  // Legs: thigh, shin, a big shoe.
+  for (const s of [-1, 1]) {
+    const hip: V3 = [s * 0.36, hipY, 0];
+    const knee: V3 = [s * pose.knee[0], pose.knee[1] - D, pose.knee[2]];
+    const foot: V3 = [s * pose.foot[0], pose.foot[1] + (D ? -D : 0) + (D ? 0 : 0), pose.foot[2]];
+    limb(hip, knee, 0.4, 0.31, 3);
+    limb(knee, [foot[0], foot[1] + 0.22, foot[2]], 0.3, 0.24, beach ? 1 : 3, 0, 0, false);
+    put(
+      new THREE.SphereGeometry(0.36, seg, fine ? 5 : 3)
+        .scale(0.95, 0.62, 1.7)
+        .translate(foot[0], foot[1] + 0.02, foot[2] + 0.22),
+      4,
+    );
+  }
+  // The body: hips, a waist, a chest wider than both, shoulders with some round to them.
+  const V = (x: number, y: number) => new THREE.Vector2(x, y);
+  const hood = head === "hood";
+  const body = new THREE.LatheGeometry(
+    fine
+      ? [
+          V(0.05, -0.12),
+          V(0.6, -0.05),
+          V(0.66, 0.35),
+          V(hood ? 0.7 : 0.6, 0.8),
+          V(0.84, 1.45),
+          V(0.8, 1.72),
+          V(0.42, 1.92),
+          V(0.24, 2.0),
+        ]
+      : [V(0.05, -0.1), V(0.64, 0), V(0.62, 0.8), V(0.84, 1.5), V(0.3, 2.0)],
+    seg,
+  ).scale(1.14, 1, 0.74);
+  // (Leaning: the top of it goes forward.)
+  const bp = body.getAttribute("position");
+  for (let i = 0; i < bp.count; i++) bp.setZ(i, bp.getZ(i) + (bp.getY(i) / 2) * L);
+  put(body.translate(0, hipY - 0.1, 0), 0);
+  for (const s of [-1, 1]) ball(0.36, [s * 0.9, sh, L * 0.82], 0, [1, 0.9, 0.95]);
+  if (hood && fine) {
+    // The pocket across the front, and the hood lying on the shoulders.
+    put(
+      new THREE.SphereGeometry(0.5, seg, 4)
+        .scale(1.15, 0.5, 0.42)
+        .translate(0, hipY + 0.62, 0.42 + L * 0.3),
+      0,
+    );
+    ball(0.5, [0, sh + 0.18, L - 0.34], 0, [1.25, 0.7, 0.9]);
+  } else if (fine && head !== "back" && !beach) {
+    // A tee showing under an open top.
+    put(new THREE.BoxGeometry(0.42, 1.25, 0.1).translate(0, hipY + 1.2, 0.56 + L * 0.62), 7);
+  }
+  // Arms: sleeve to the elbow, forearm, a big hand.
+  for (const s of [-1, 1]) {
+    const a = s > 0 ? pose.right : (pose.left ?? pose.right);
+    const m = (v: V3): V3 => [s * v[0], v[1] - D, v[2] + (v[1] > 4 ? L * 0.5 : 0)];
+    const S: V3 = [s * 0.94, sh, L * 0.82];
+    const E = m(a.elbow);
+    const H = m(a.hand);
+    // (In the sun: a vest on some, short sleeves on the rest.)
+    limb(S, E, 0.32, 0.26, beach && (head === "big" || head === "back") ? 1 : 0, s, a.raise);
+    limb(E, H, 0.25, 0.2, beach || head === "big" || head === "cap" ? 1 : 0, s, a.raise, false);
+    ball(0.25, H, 1, [1, 1, 1.1], s, a.raise);
+    if (pose.phone && s > 0) {
+      // The phone, its back to the court and its light on.
+      put(
+        new THREE.BoxGeometry(0.4, 0.74, 0.1).translate(H[0] - 0.05, H[1] + 0.34, H[2] + 0.18),
+        5,
+        s,
+        a.raise,
+      );
+      put(
+        new THREE.CircleGeometry(0.1, 6).translate(H[0] + 0.03, H[1] + 0.56, H[2] + 0.24),
+        6,
+        s,
+        a.raise,
+      );
+    }
+  }
+  // Neck and head: big, a little forward, with ears, a nose and a brow.
+  const hy = sh + 1.02;
+  const hz = L + 0.06;
+  limb([0, sh + 0.1, L * 0.9], [0, sh + 0.5, hz], 0.26, 0.24, 1, 0, 0, false);
+  ball(0.62, [0, hy, hz], 1, [0.94, 1.04, 0.96]);
+  if (fine) {
+    for (const s of [-1, 1]) {
+      ball(0.14, [s * 0.58, hy - 0.04, hz - 0.02], 1, [0.5, 1, 0.8]);
+      put(
+        new THREE.CircleGeometry(0.085, 8)
+          .scale(1, 1.3, 1)
+          .translate(s * 0.23, hy + 0.02, hz + 0.585),
+        5,
+      );
+      put(
+        new THREE.BoxGeometry(0.24, 0.06, 0.06)
+          .rotateZ(s * 0.12)
+          .translate(s * 0.24, hy + 0.23, hz + 0.57),
+        5,
+      );
+    }
+    ball(0.1, [0, hy - 0.1, hz + 0.6], 1, [0.9, 0.8, 1]);
+    put(new THREE.BoxGeometry(0.2, 0.04, 0.05).translate(0, hy - 0.31, hz + 0.55), 5);
+  }
+  const dome = (r: number, part0: number, squash = 1, tilt = -0.25, cut = 0.5) =>
+    put(
+      new THREE.SphereGeometry(r, seg, fine ? 4 : 3, 0, TAU, 0, Math.PI * cut)
+        .scale(1, squash, 1)
+        .rotateX(tilt)
+        .translate(0, hy + 0.05, hz - 0.02),
+      part0,
+    );
+  if (beach && fine && (head === "cap" || head === "sun" || head === "big")) {
+    // Sunglasses: one dark bar across both eyes.
+    put(new THREE.BoxGeometry(0.98, 0.26, 0.1).translate(0, hy + 0.03, hz + 0.56), 5);
+  }
+  if (head === "sun") {
+    // A sun hat: a low crown and a wide soft brim.
+    dome(0.66, 7, 0.8, -0.1);
+    put(
+      new THREE.CylinderGeometry(1.25, 1.32, 0.08, fine ? 12 : 6)
+        .rotateX(0.1)
+        .translate(0, hy + 0.3, hz),
+      7,
+    );
+  } else if (head === "hood") {
+    // Up over the head, the face looking out of it.
+    ball(0.8, [0, hy + 0.1, hz - 0.25], 0, [1, 1.06, 1]);
+    put(
+      new THREE.TorusGeometry(0.62, 0.15, fine ? 6 : 4, fine ? 14 : 7)
+        .scale(1, 1.08, 1)
+        .translate(0, hy + 0.03, hz + 0.26),
+      0,
+    );
+  } else if (head === "cap" || head === "back") {
+    dome(0.66, 7, 0.95, -0.12);
+    const bill = new THREE.CylinderGeometry(
+      0.52,
+      0.52,
+      0.07,
+      fine ? 8 : 5,
+      1,
+      false,
+      -Math.PI / 2,
+      Math.PI,
+    ).scale(1, 1, 1.25);
+    put(
+      head === "back"
+        ? bill.rotateY(Math.PI).translate(0, hy + 0.2, hz - 0.5)
+        : bill.rotateX(0.12).translate(0, hy + 0.22, hz + 0.46),
+      7,
+    );
+    dome(0.64, 2, 0.8, -1.0, 0.36);
+  } else if (head === "short") dome(0.67, 2, 1.02, -0.3, 0.52);
+  else if (head === "big") {
+    ball(0.86, [0, hy + 0.3, hz - 0.2], 2, [1.06, 0.95, 0.92]);
+  } else {
+    // A beanie with a fat fold and a bobble.
+    dome(0.68, 7, 1.25, -0.2, 0.5);
+    put(
+      new THREE.TorusGeometry(0.66, 0.13, 5, fine ? 10 : 6)
+        .rotateX(Math.PI / 2 - 0.2)
+        .translate(0, hy + 0.12, hz - 0.03),
+      7,
+    );
+    if (fine) ball(0.17, [0, hy + 0.95, hz - 0.2], 7);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute("aPart", new THREE.Float32BufferAttribute(part, 1));
+  g.setAttribute("aArm", new THREE.Float32BufferAttribute(arm, 2));
+  return g;
+}
+
+/** Near the court, then (the last two) further back. */
+const STREET: { pose: keyof typeof POSES; head: Head; fine: boolean; for: 0 | 1 | 2 }[] = [
+  { pose: "fence", head: "hood", fine: true, for: 2 },
+  { pose: "fence", head: "big", fine: true, for: 2 },
+  { pose: "fold", head: "cap", fine: true, for: 0 },
+  { pose: "film", head: "short", fine: true, for: 0 },
+  { pose: "pocket", head: "beanie", fine: true, for: 0 },
+  { pose: "sitA", head: "back", fine: true, for: 1 },
+  { pose: "sitB", head: "hood", fine: true, for: 1 },
+  { pose: "fold", head: "short", fine: false, for: 0 },
+  { pose: "pocket", head: "cap", fine: false, for: 0 },
+  { pose: "sitB", head: "short", fine: false, for: 1 },
+];
+/** The same for a place in the sun. */
+const BEACH: typeof STREET = [
+  { pose: "rail", head: "sun", fine: true, for: 2 },
+  { pose: "rail", head: "big", fine: true, for: 2 },
+  { pose: "fold", head: "cap", fine: true, for: 0 },
+  { pose: "film", head: "short", fine: true, for: 0 },
+  { pose: "pocket", head: "sun", fine: true, for: 0 },
+  { pose: "sitG", head: "back", fine: true, for: 1 },
+  { pose: "sitB", head: "big", fine: true, for: 1 },
+  { pose: "fold", head: "short", fine: false, for: 0 },
+  { pose: "pocket", head: "cap", fine: false, for: 0 },
+  { pose: "sitB", head: "short", fine: false, for: 1 },
+];
+
+export class People {
+  readonly group = new THREE.Group();
+  /** `climb` = 0 to 1: the ones at the fence pull themselves up it (a huge play). */
+  readonly u = {
+    t: { value: 0 },
+    loud: { value: 0 },
+    hush: { value: 0 },
+    climb: { value: 0 },
+    /** Nobody standing nearer the ends than this is drawn (see `between`). */
+    cut: { value: new THREE.Vector2(-1e9, 1e9) },
+  };
+  private list: THREE.InstancedMesh[] = [];
+
+  /** `plain` = a weak phone: everybody is one of the two plain figures (or sits). */
+  constructor(
+    all: Person[],
+    light: PeopleLight,
+    keep: Keep,
+    seed = 7,
+    plain = false,
+    /** Dressed for the sun. */
+    beach = false,
+  ) {
+    const CASTS = beach ? BEACH : STREET;
+    const rnd = roll(seed);
+    const mat = keep(this.mat(light));
+    const hands: Person[][] = CASTS.map(() => []);
+    for (const p of all) {
+      const far = p.far || plain;
+      const every = CASTS.map((c, i) => [c, i] as const);
+      // (Whoever sits further back is a plainer figure too.)
+      const seats = every.filter(([c]) => c.for === 1);
+      const near = seats.filter(([c]) => c.fine === !far);
+      const sits = near.length ? near : seats;
+      const asked = sits.filter(([c]) => (c.pose === "sitG") === !!p.ground);
+      const fit =
+        p.pose === 1
+          ? asked.length
+            ? asked
+            : sits
+          : every.filter(([c]) => (far ? !c.fine : c.for === p.pose));
+      hands[fit[Math.floor(rnd() * fit.length)]![1]]!.push(p);
+    }
+    hands.forEach((h, ci) => {
+      if (!h.length) return;
+      // Shuffled: a phone that must draw fewer loses a few from everywhere.
+      for (let j = h.length - 1; j > 0; j--) {
+        const k = Math.floor(rnd() * (j + 1));
+        [h[j], h[k]] = [h[k]!, h[j]!];
+      }
+      const c = CASTS[ci]!;
+      const g = keep(figure(POSES[c.pose]!, c.head, c.fine && !plain, beach));
+      const n = h.length;
+      const im = new THREE.InstancedMesh(g, mat, n);
+      const m4 = new THREE.Matrix4();
+      const q = new THREE.Quaternion();
+      const up = new THREE.Vector3(0, 1, 0);
+      const shirt = new Float32Array(n * 3);
+      const legs = new Float32Array(n * 3);
+      const skin = new Float32Array(n * 3);
+      const hair = new Float32Array(n * 3);
+      const mood = new Float32Array(n * 4);
+      const col = new THREE.Color();
+      h.forEach((f, i) => {
+        // Tall and slight, short and broad, and everything between.
+        const wide = f.size * (0.86 + rnd() * 0.36);
+        im.setMatrixAt(
+          i,
+          m4.compose(
+            new THREE.Vector3(f.x, f.y, f.z),
+            q.setFromAxisAngle(up, f.turn),
+            new THREE.Vector3(wide, f.size, wide * (0.92 + rnd() * 0.16)),
+          ),
+        );
+        f.shirt.toArray(shirt, i * 3);
+        f.legs.toArray(legs, i * 3);
+        col.set(SKINS[Math.floor(rnd() * SKINS.length)]!).toArray(skin, i * 3);
+        col.set(HAIRS[Math.floor(rnd() * HAIRS.length)]!).toArray(hair, i * 3);
+        mood.set([f.k, rnd(), f.pose, rnd()], i * 4);
+      });
+      g.setAttribute("aShirt", new THREE.InstancedBufferAttribute(shirt, 3));
+      g.setAttribute("aLegs", new THREE.InstancedBufferAttribute(legs, 3));
+      g.setAttribute("aSkin", new THREE.InstancedBufferAttribute(skin, 3));
+      g.setAttribute("aHair", new THREE.InstancedBufferAttribute(hair, 3));
+      g.setAttribute("aMood", new THREE.InstancedBufferAttribute(mood, 4));
+      im.frustumCulled = false;
+      keep(im);
+      this.list.push(im);
+      this.group.add(im);
+    });
+  }
+
+  private mat(l: PeopleLight) {
+    return new THREE.ShaderMaterial({
+      uniforms: {
+        ...this.u,
+        key: { value: l.key },
+        keyC: { value: l.keyC },
+        reach: { value: l.reach },
+        shade: { value: l.shade },
+        rim: { value: l.rim },
+        haze: { value: l.haze },
+        thick: { value: l.thick },
+        fade: { value: new THREE.Vector2(...(l.fade ?? [13, 40])) },
+        mid: { value: new THREE.Vector3(...(l.mid ?? [0, 47, 60])) },
+      },
+      vertexShader: `
+      uniform float t; uniform float loud; uniform float hush; uniform float climb; uniform vec4 key; uniform float reach; uniform vec2 cut;
+      attribute float aPart; attribute vec2 aArm; attribute vec3 aSkin; attribute vec3 aHair; attribute vec3 aShirt; attribute vec3 aLegs; attribute vec4 aMood;
+      varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying float vK; varying float vLit;
+      void main() {
+        vec3 p = position; vec3 n = normal;
+        float ph = aMood.y * 6.2832;
+        float sit = step(0.5, aMood.z) * step(aMood.z, 1.5);
+        float grip = step(1.5, aMood.z);
+        float up = clamp(aMood.x * loud * 1.4, 0.0, 1.0) * (1.0 - hush);
+        float beat = abs(sin(t * (2.4 + loud * 3.8) + ph));
+        if (aArm.x != 0.0) {
+          // Arms go up over the head when it is good; one in four keeps a hand down.
+          float a = up * 2.5 * abs(aArm.x) * (aMood.w > 0.75 && aArm.x < 0.0 ? 0.25 : 1.0) * (0.85 + 0.15 * sin(t * 9.0 + ph));
+          vec3 pv = vec3(sign(aArm.x) * 0.94, aArm.y, 0.0);
+          float cs = cos(-a), sn = sin(-a);
+          p -= pv;
+          p.yz = vec2(p.y * cs - p.z * sn, p.y * sn + p.z * cs);
+          n.yz = vec2(n.y * cs - n.z * sn, n.y * sn + n.z * cs);
+          p += pv;
+        }
+        // Weight from foot to foot; a nod of the head; bouncing when it is good; up off the seat for a big one.
+        float high = max(position.y - 0.5, 0.0);
+        float sway = sin(t * 1.2 + ph) * 0.03 * (1.0 - hush * 0.7) + sin(t * 5.2 + ph) * 0.045 * up;
+        p.x += high * sway;
+        p.z += high * 0.02 * sin(t * 0.8 + ph * 2.0);
+        p.y += beat * (0.04 * aMood.x + up * (0.7 - sit * 0.3)) * step(0.5, position.y) + sit * up * 0.7;
+        // The fence gives a foot: the keen ones pull themselves up it.
+        p.y += grip * climb * step(0.45, aMood.w) * (1.2 + aMood.y * 1.6);
+        vec4 w = modelMatrix * (instanceMatrix * vec4(p, 1.0));
+        vW = w.xyz;
+        vN = normalize(mat3(modelMatrix) * (mat3(instanceMatrix) * n));
+        vec3 to = key.xyz - w.xyz * key.w;
+        vL = normalize(to);
+        vK = key.w > 0.5 ? 1.0 / (1.0 + dot(to, to) / (reach * reach)) : 1.0;
+        vLit = step(5.5, aPart) * step(aPart, 6.5);
+        vC = aPart < 0.5 ? aShirt : aPart < 1.5 ? aSkin : aPart < 2.5 ? aHair : aPart < 3.5 ? aLegs : aPart < 4.5 ? vec3(0.8, 0.8, 0.86) : aPart < 5.5 ? vec3(0.035, 0.03, 0.08) : aPart < 6.5 ? vec3(1.0) : mix(aLegs, vec3(0.9, 0.88, 0.84), step(0.5, aMood.w));
+        // Never as loud as a jersey: the color of what they wear is held back a little.
+        if (aPart < 0.5 || aPart > 6.5) vC = mix(vec3(dot(vC, vec3(0.3, 0.6, 0.1))), vC, 0.74);
+        // Darker toward the feet and under the chin: where the light doesn't get.
+        vC *= 0.62 + 0.38 * smoothstep(0.2, 3.2, position.y);
+        gl_Position = projectionMatrix * viewMatrix * w;
+        // (Somebody the camera has gone behind: put out of the picture altogether.)
+        float along = instanceMatrix[3].z;
+        if (along < cut.x || along > cut.y) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      }`,
+      fragmentShader: `
+      uniform vec2 fade; uniform vec3 mid; uniform vec3 keyC; uniform vec3 shade; uniform vec3 rim; uniform vec3 haze; uniform float thick; uniform float loud;
+      varying vec3 vC; varying vec3 vN; varying vec3 vL; varying vec3 vW; varying float vK; varying float vLit;
+      void main() {
+        float near = distance(cameraPosition, vW);
+        // Whoever stands right in front of the lens is not there.
+        if (near < fade.x) discard;
+        vec3 n = normalize(vN);
+        vec3 v = normalize(cameraPosition - vW);
+        // Cloth: two soft steps, nothing shines.
+        float k = smoothstep(-0.4, 0.7, dot(n, vL));
+        vec3 c = vC * (shade + keyC * k * vK);
+        float edge = pow(1.0 - abs(dot(n, v)), 2.4) * smoothstep(-0.3, 0.5, n.y);
+        c += rim * edge * (0.6 + loud * 0.5);
+        c = mix(c, vec3(1.5, 1.55, 1.7), vLit);
+        float far = max(length(vW.xz - mid.xy) - mid.z, 0.0);
+        c = mix(c, haze, 1.0 - exp(-far * thick));
+        c *= 0.35 + 0.65 * smoothstep(fade.x, fade.y, near);
+        gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    });
+  }
+
+  /** `climb` eases in and out by itself. */
+  tick(t: number, loud: number, hush: number, climb = 0) {
+    const u = this.u;
+    u.t.value = t;
+    u.loud.value = loud;
+    u.hush.value = hush;
+    u.climb.value += (climb - u.climb.value) * (climb > u.climb.value ? 0.2 : 0.06);
+  }
+  /** Only those standing between these two lines along the place are drawn (a camera that has gone behind a wall). */
+  between(lo: number, hi: number) {
+    this.u.cut.value.set(lo, hi);
+  }
+  thin(part: number) {
+    for (const m of this.list) m.count = Math.floor(m.instanceMatrix.count * part);
+  }
+  get count() {
+    return this.list.reduce((t, m) => t + m.count, 0);
+  }
+}

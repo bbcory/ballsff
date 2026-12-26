@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import pack from "@/components/rebuild/athlete/packs/nba-falls";
-import { type Fell, fallAt, fallOf, FALLS } from "./falls";
+import { type Falls, fallAt, fallOf, FALLS } from "./falls";
 
 describe("falls", () => {
   const M = [0, 7, 12, 30, 42];
@@ -22,8 +22,12 @@ describe("falls", () => {
       expect(fallAt(M, T - 24, T)).toBeCloseTo(30);
     }
   });
+  it("leaves out one that isn't here, and does with the only one there is", () => {
+    for (let n = 0; n < 40; n++) expect(fallOf("flat", "p1", n, "pf_star", (x) => x !== "pf_over")).toBe("pf_star");
+    expect(FALLS.flat).toContain(fallOf("flat", "p1", 1, "", () => false));
+  });
   it("has more than one of each, all in the pack, and nobody falls the same way twice running", () => {
-    for (const how of Object.keys(FALLS) as Fell[]) {
+    for (const how of Object.keys(FALLS) as Falls[]) {
       expect(FALLS[how].length).toBeGreaterThan(1);
       for (const id of FALLS[how]) expect(Object.keys(pack.like)).toContain(id);
       let last = "";

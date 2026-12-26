@@ -2,35 +2,42 @@
 // frame exactly 1/60 s, so a busy PC changes nothing about what is measured. `__spy()` hooks the 3D scenes once they exist.
 (() => {
   const rAF = window.requestAnimationFrame.bind(window), now = performance.now.bind(performance);
-  let list = [], ids = 1, virt = 0, base = now(), busy = false;
+  // One clock that only ever goes forward, however often `__fast` is turned on and off: real time plus whatever we ran ahead by.
+  let list = [], ids = 1, ahead = 0, base = 0, virt = 0, fast = false, busy = false;
   const ch = new MessageChannel();
-  let was = false;
-  // Our clock takes over exactly where the real one is, and never goes back.
-  const on = () => { if (!was) (was = true), (base = now() + 20), (virt = 0); return base + virt; };
-  performance.now = () => (window.__fast ? on() : now() + (was ? skew() : 0));
-  const skew = () => (off ??= Math.max(0, base + virt - now()));
-  let off = null;
-  const turn = () => {
+  const time = () => (fast ? base + virt : now() + ahead);
+  performance.now = time;
+  const wake = () => { if (!busy) (busy = true), ch.port2.postMessage(0); };
+  Object.defineProperty(window, "__fast", {
+    get: () => fast,
+    set(v) {
+      if (!!v === fast) return;
+      if (v) (base = time()), (virt = 0), (fast = true), wake();
+      else (ahead = Math.max(ahead, base + virt - now())), (fast = false);
+    },
+  });
+  ch.port1.onmessage = () => {
     busy = false;
-    if (!window.__fast) { const l = list; list = []; for (const x of l) window.requestAnimationFrame(x.f); return; }
-    off = null;
-    virt += 1000 / 60;
     const l = list;
     list = [];
-    for (const x of l) if (x) try { x.f(base + virt); } catch (e) { setTimeout(() => { throw e; }); }
-    if (list.length && !busy) (busy = true), ch.port2.postMessage(0);
+    // Whoever was waiting for our clock waits for the real one now.
+    if (!fast) return void l.forEach((x) => (real.set(x.id, window.requestAnimationFrame(x.f))));
+    virt += 1000 / 60;
+    for (const x of l) try { x.f(time()); } catch (e) { setTimeout(() => { throw e; }); }
+    if (list.length) wake();
   };
-  ch.port1.onmessage = turn;
+  const real = new Map();
+  let last = 0;
   window.requestAnimationFrame = (f) => {
-    if (!window.__fast) return rAF((t) => f(window.__fast ? on() : was ? t + skew() : t));
-    on();
-    const id = ids++;
-    list.push({ id: 1e9 + id, f });
-    if (!busy) (busy = true), ch.port2.postMessage(0);
-    return 1e9 + id;
+    // (Asked for on the real clock, but we may have sped up before it comes.)
+    if (!fast) return rAF((t) => (fast ? (list.push({ id: 1e9 + ids++, f }), wake()) : f((last = Math.max(last, t + ahead)))));
+    const id = 1e9 + ids++;
+    list.push({ id, f });
+    wake();
+    return id;
   };
   const cAF = window.cancelAnimationFrame.bind(window);
-  window.cancelAnimationFrame = (id) => (id > 1e9 ? (list = list.filter((x) => x.id !== id)) : cAF(id));
+  window.cancelAnimationFrame = (id) => (id > 1e9 ? ((list = list.filter((x) => x.id !== id)), real.has(id) && cAF(real.get(id))) : cAF(id));
 
   const S = (window.__s = { frames: 0, ms: 0, slow: 0, men: {}, moves: {}, frozen: [], dt: [9, 0], bad: [], gap: {}, slide: {}, old: [], size: {}, views: 0, events: {} });
   const add = (l, x) => l.length < 60 && !l.includes(x) && l.push(x);

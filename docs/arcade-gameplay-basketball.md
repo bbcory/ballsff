@@ -77,6 +77,7 @@ Cory: "I'm not a fan of the game constantly stopping, like after a score or rebo
 - **After a rebound, a block or a steal** the man with it can go at once, even on his way down. Two teammates run wide, one runs through the middle, one trails.
 - **Getting back**: the first defender home protects the basket, the second stops the ball, the rest find a man. If the ball gets past its defender on the way up, whoever is ahead of it takes it, and that leaves somebody open. On about one shot in five a defender leaves early for a long pass, and the shooting team always keeps a man back.
 - **Whistles**: a bump on the floor is played on (he is behind the play and they get more time). A foul on a shot is one free throw worth all of them, and the box score counts it as two or three.
+- **Standing there with it** beyond the arc, the others stop running and play for you: every second and a half one comes to get it, then the big man screens your man, then somebody cuts. Nobody stands on top of you, and the defense goes with its own men.
 - **Subs** come in at the line, between quarters, or far from the ball while the camera turns.
 - **The camera** goes round the players in one swing of about a second, inside the building. A thumb always means what the picture shows, and a held stick never turns round by itself, on a slow phone either: each stick message says which way the floor was when it was sent.
 
@@ -85,11 +86,11 @@ What still stops the game: free throws and the end of a quarter.
 ## Breaking somebody down (`ArcadeRules.plays`, plays.ts)
 Cory: "I break someone and they just stay right on me." Measured, he was right: half a second after a break the man was 4.2 feet away and a shot was worth no more than any other. He was frozen for less than half a second, slid along beside the ball, blocked the way past, and the other four came at once.
 
-- **A stumble**: he is off balance for half a second and a step and a half away. Most moves that beat somebody do this.
+- **A stumble**: he is off balance for 0.6 seconds and a step and a half away, and your shot is a little better while it lasts. A move that really beats him does this, and most of those he never answers.
 - **An ankle breaker**: he is on the floor for 1.2 to 1.8 seconds. Only when he went the wrong way or had just reached at nothing, and then by handle against defense. He bothers no shot from there, blocks nobody and isn't handed anybody. The others take most of a second to see it, and whoever then comes leaves his own man.
 - **What it is worth**: your shot reads as open straight away and is really better (about 1.2 points against 0.7), and the lane is there if you drive. When he is up again it is over.
 - **The same move** three times running is expected: it does far less, and he may simply take the ball. A move that broke somebody hardly does it again for 45 seconds.
-- **Posters**: a dunk over a man who is late or badly placed puts him down for two thirds of a second to a second and a half: flat, carried under the rim, sat down or spun off. A man who has stood set in front of it can take the charge, and a block timed right still stops it.
+- **Posters**: decided as the two of them meet, a sixth of a second before the top of the jump; from there it is good. A dunk over a man who is late or badly placed puts him down for two thirds of a second to a second and a half: flat, carried under the rim, sat down or spun off. A man who has stood set in front of it can take the charge, and a block timed right still stops it.
 
 ## Above the rim and on the floor (`ArcadeRules.stunts`, stunts.ts)
 The same buttons, each doing the obvious thing where you are.
@@ -143,18 +144,32 @@ him late more often: 58 of 100. So being quick decides it, and seeing more is wo
 - mashing is still last, defending clearly beats standing there, and delay holds up by itself
 
 ## Who should win a trip (for the referee)
-Cory: "It shouldn't be happening every single play and good defense should be rewarded, but at the end of the day the best offense beats the best defense, but make it a skill thing." The lead's numbers for that, and what my test players get. Two people, equal teams, `flow plays stunts read` on, `soft` 2, four 4-minute quarters. "Good" and "average" are the two players we agreed on.
+Cory: "It shouldn't be happening every single play and good defense should be rewarded, but at the end of the day the best offense beats the best defense, but make it a skill thing." The lead's decision (Dec 25, 2026): **a good player beats an average one 65 to 80% of the time, and the points a trip follow from that.** (The gap first asked for, 1.35 against 0.85, would have him win 99 of 100: about 88 trips each, and one game swings by about 17 points by luck.)
 
-| | Aim | Feet left to the game | Steering |
+Two people, equal teams, `flow plays stunts read` on, `soft` 3 (the default with `read`), four 4-minute quarters, 60 to 160 games a line:
+
+| | Feet left to the game | Steering |
+|---|---|---|
+| Good against average, games won | 73% | 78% |
+| Points a trip, good against average | 1.30 and 1.17 | 1.29 and 1.15 |
+| Good against good | 47%, 1.22 a trip each | not run |
+| Never answering, against a good player | wins 22% | wins 25% |
+| The same without `read` (`soft` 2), good against average | 64% | 74% |
+
+**A good player who also throws every lob the moment it is there** (the referee's test; good on good, no dribble moves, 60 games a line, points a trip): with `stunts`, as in the app, 1.30 against 1.27 without the habit. Without `stunts` every lob goes in by itself: he scored 1.51 and won nine in ten (10 games) until the rule that a man has to have cut for it held there too; now 1.38 against 1.30.
+
+**What a dribble move is worth.** It is about the moment. A man who has just reached, or is sliding hard the other way as it begins, is there to be beaten; a man who is set and square loses almost nothing. Good attacker, points a trip:
+
+| | Never a move | His usual moves | Three times as many |
 |---|---|---|---|
-| Good attack, good defense, points a trip | 1.05 to 1.15 | 1.08 | 1.05 |
-| Good attack, average defense | 1.3 to 1.4 | 1.24 | 1.20 |
-| Average attack, good defense | 0.8 to 0.9 | 1.04 | 0.96 |
-| Average attack, average defense | | 1.16 | not run since the last change |
-| Good against average, games won | 65 to 80% | 86% | 95% |
-| A defender who never answers a move, against a good player, games won | clearly loses | 27% | 13% (before the last change) |
+| Against the computer, as in the app (22 games) | 1.30 | 1.38 | 1.35 |
+| Two people, average defender (60 games, feet left to the game) | 1.32 | 1.29 | |
+| Two people, good defender | 1.29 | 1.19 | |
+| The same with `read`: average, good | 1.34, 1.33 | 1.33, 1.28 | |
 
-**Two of these cannot both hold.** A game is about 88 trips each and a trip is worth 0, 2 or 3, so one game swings by about 17 points either way by luck. 1.35 against 0.85 is 44 points a game: the better player would win 99 of 100. For him to win 75 of 100 the gap can only be about 0.13 a trip.
+The test attacker "picks his moment" from the defender's reach and speed. Counts a game, both teams: against the computer 4.7 real ankle breakers and 7.7 stumbles; two good people with `read` 4.6 and 12. Good beats average: without `read` 72%, steering 75%; with it 73% and 83% (still too high).
+
+The numbers below are from before all of that: twice as much rode on each answer.
 
 **What the rest of a trip is worth after each answer** (40 games): to a drive, right 0.90, none 1.38, wrong 1.52. To a crossover, right 1.03, none 1.37.
 

@@ -181,3 +181,62 @@ describe("the real shot clock", () => {
     }
   });
 });
+
+describe("standing there with the ball", () => {
+  /** He passes to the nearest man and holds it. `at` = how far into the game. */
+  function stand(seed: number, wait: number) {
+    const sim = new HoopSim(opts(seed, { human: [true, false] }));
+    for (let k = 0; k < wait; k++) sim.step();
+    for (let k = 0; k < 3000 && !(sim.offTeam === 0 && sim.phase === "live" && sim.ball.state === "held" && !sim.arc!.out && sim.ball.y > 36); k++) sim.step();
+    const h = sim.ents[sim.ball.holder]!;
+    const t = sim.side(0).filter((e) => e !== h).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0]!;
+    sim.pass(0, t.i);
+    const trip = sim.trips;
+    for (let k = 0; k < 90; k++) sim.step();
+    const gone = sim.ents.map(() => 0);
+    let near = 0;
+    let clump = 0;
+    let n = 0;
+    let was = sim.ents.map((e) => [e.x, e.y]);
+    for (let k = 0; k < 480 && sim.trips === trip && sim.phase === "live"; k++) {
+      sim.step();
+      sim.ents.forEach((e, i) => (gone[i]! += Math.hypot(e.x - was[i]![0]!, e.y - was[i]![1]!)));
+      was = sim.ents.map((e) => [e.x, e.y]);
+      const us = sim.side(0);
+      if (us.some((a) => us.some((b) => a.i < b.i && Math.hypot(a.x - b.x, a.y - b.y) < 2))) near++;
+      const them = sim.side(1);
+      // (Three of them within five feet of each other.)
+      if (them.some((a) => them.filter((b) => Math.hypot(a.x - b.x, a.y - b.y) < 5).length > 2)) clump++;
+      n++;
+    }
+    return { n, near: near / n, clump: clump / n, moved: sim.side(0).filter((e) => e.i !== sim.ball.holder && gone[e.i]! > 12).length };
+  }
+  it("the others play for him: nobody stands on him, they keep moving, and the defense stays with its men", () => {
+    const all = [0, 2400].flatMap((wait) => [1, 2, 3, 4, 5, 6].map((seed) => stand(seed, wait))).filter((x) => x.n > 200);
+    expect(all.length).toBeGreaterThan(6);
+    const mean = (k: "near" | "clump" | "moved") => all.reduce((a, x) => a + x[k], 0) / all.length;
+    expect(mean("near")).toBeLessThan(0.08);
+    expect(mean("clump")).toBeLessThan(0.25);
+    expect(mean("moved")).toBeGreaterThan(2.5);
+  });
+});
+
+describe("from the tip, touching nothing at all", () => {
+  it("within a second and a half somebody is clearly on his way to him, and the screen is there by three", () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const sim = new HoopSim(opts(seed, { human: [true, false] }));
+      const h = sim.ents[sim.ball.holder]!;
+      const start = new Map(sim.side(0).map((e) => [e.i, Math.hypot(e.x - h.x, e.y - h.y)]));
+      let came = 0;
+      let screen = false;
+      for (let k = 0; k < 190; k++) {
+        sim.step();
+        if (k <= 90) for (const e of sim.side(0)) if (e !== h) came = Math.max(came, start.get(e.i)! - Math.hypot(e.x - h.x, e.y - h.y));
+        const d = sim.ents[h.man]!;
+        if (sim.side(0).some((e) => e !== h && Math.hypot(e.x - d.x, e.y - d.y) < 4)) screen = true;
+      }
+      expect(came, `seed ${seed}`).toBeGreaterThan(5);
+      expect(screen, `seed ${seed}`).toBe(true);
+    }
+  });
+});

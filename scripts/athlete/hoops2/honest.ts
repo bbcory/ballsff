@@ -1,9 +1,11 @@
+// (&real=1: a career game with everything the career screen switches on: non-stop, men on the floor, stunts, shifts. Without it, as this page always counted.)
 // Does the picture say what happened? Real career games (or ordinary ones, &mode=game) played by a person's thumb under the arcade rules, and at every
 // event of the game what is on the screen just then, and just before and after. Each way the two can disagree is counted, for a whole game (48 minutes), with
 // where to find the first few: seed:step. honest.html?seeds=1,2&min=8 (minutes of play each) &look=<name>;<name> films the first of those, and &film=block;pass the first of those
 // events whether anything is wrong with them or not (&to=h1).
 // The answer is in window.honest and on the page. With another copy's rules: PLAY=<it> and play.lib.config.ts, &flow=1.
 import { arcadeReady, Court3D } from "@/components/rebuild/nba/gameday/court3d";
+import { beatenMan } from "@/components/rebuild/nba/gameday/acts2";
 import { BI, loadAthletes } from "@/components/rebuild/athlete/athlete";
 import { loadHero } from "@/components/rebuild/athlete/hero";
 import { want } from "@/components/rebuild/athlete/packs";
@@ -37,7 +39,7 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
   const mine_: number[] = []; const past: Snap[] = [], KEEP = 90, began: { id: string; n: number }[] = []; let seen = sim.events.length, quiet = 0;
   const later: { n: number; f: () => void }[] = [];
   const note = (k: string, n: number, i: number, more = "") => {
-    const x = (found[k] ??= { n: 0, at: [] }); x.n++; if (x.at.length < 8) x.at.push(`${tag}:${n} ${more}`);
+    const x = (found[k] ??= { n: 0, at: [] }); x.n++; if (x.at.length < 20) x.at.push(`${tag}:${n} ${more}`);
     if (look.includes(k) && rows.filter((r) => r.t.startsWith(k)).length < num("g", 2)) {
       const pics = past.filter((s) => s.pic && s.n >= n - num("before", 14) && s.n <= n + num("after", 22)).map((s) => s.pic!); void i; rows.push({ t: `${k}  ${tag}:${n}  ${more}`, pics });
     }
@@ -64,7 +66,8 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
       chest: rigs.map((r: Any) => r.ath.bones[BI.head].getWorldPosition(V())), hips: rigs.map((r: Any) => r.ath.bones[BI.hips].getWorldPosition(V())), stun: sim.ents.map((e: Any) => e.stun), yaw: rigs.map((r: Any) => r.yaw) };
     const was = past.at(-1);
     if (draw && steps % 3 === 0) {
-      const up = B.z > 0 ? -1 : 1; eye.position.set(B.x + 13, 8, B.z + 9 * up); eye.lookAt(B.x, Math.min(8, Math.max(4, B.y)), B.z); eye.updateMatrixWorld(); court.renderer.render(court.scene, eye);
+      // (On the ball; or on the man who has just been put on the floor, with &film=down.)
+      const fell = film.includes("down") ? sim.events.findLast((e: Any) => e.k === "down" && n - e.n < 110) : null, F = fell ? s.root[fell.e]! : B, up = F.z > 0 ? -1 : 1; eye.position.set(F.x + (fell ? 10 : 13), fell ? 6 : 8, F.z + (fell ? 6 : 9) * up); eye.lookAt(F.x, fell ? 2.4 : Math.min(8, Math.max(4, B.y)), F.z); eye.updateMatrixWorld(); court.renderer.render(court.scene, eye);
       const c = Object.assign(document.createElement("canvas"), { width: 190, height: 190 }), g = c.getContext("2d")!, H = cv.height; g.drawImage(cv, (cv.width - H) / 2, 0, H, H, 0, 0, 190, 190); g.fillStyle = "#fff"; g.font = "11px sans-serif"; g.fillText(`${n} ${sim.ball.state} ${s.holder >= 0 ? s.on[s.holder] : ""}`, 3, 11); s.pic = c;
     }
     past.push(s); if (past.length > KEEP) past.shift();
@@ -74,10 +77,10 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
       const d = B.distanceTo(was.ball);
       if (d > 1.3) note("ball hops", n, s.holder, `${d.toFixed(1)} ft ${was.state}>${s.state} ${s.holder >= 0 ? s.on[s.holder] : was.holder >= 0 ? was.on[was.holder] : ""}`);
       // The ring: its middle line closer to the ball's middle than the ball is thick, by a good part.
-      const r = court.ctx.rim, flat = Math.hypot(B.x - r.x, B.z - r.z), ring = Math.hypot(flat - 0.75, B.y - RIM); if (s.holder < 0 && ring < 0.16) note("ball through the rim", n, -1, `${ring.toFixed(2)}`);
+      const r = court.ctx.rim, flat = Math.hypot(B.x - r.x, B.z - r.z), ring = Math.hypot(flat - 0.75, B.y - RIM); if (s.holder < 0 && ring < 0.16) note("ball through the rim", n, -1, `${ring.toFixed(2)} ${s.state} ${sim.ball.fl ? `${sim.ball.fl.kind} ${sim.ball.fl.make ? "goes in" : "misses"} ${sim.ball.fl.t}/${sim.ball.fl.T}` : ""}`);
       if (s.state === "shot" || s.state === "pass" || s.state === "loose") for (let i = 0; i < 10; i++) {
         const a = s.hips[i]!, c = s.chest[i]!, ab = c.clone().sub(a), t = Math.max(0, Math.min(1, B.clone().sub(a).dot(ab) / (ab.lengthSq() || 1))), dd = B.distanceTo(a.clone().addScaledVector(ab, t));
-        const w = was.hips[i]!.clone().lerp(was.chest[i]!, t).distanceTo(was.ball); if (dd < 0.45 && w >= 0.45) note("ball through a body", n, i, `${s.state} ${dd.toFixed(2)} ${sim.ball.pick === i ? "the man who picks it off" : sim.ball.to === i ? "the man it is for" : sim.ents[sim.ball.to]?.from === i ? "the man who threw it" : "somebody else"} ${(sim.ball.pt / (sim.ball.pT || 1)).toFixed(2)}`);
+        const w = was.hips[i]!.clone().lerp(was.chest[i]!, t).distanceTo(was.ball); if (dd < 0.45 && w >= 0.45) note("ball through a body", n, i, `${s.state}${s.state === "pass" ? ` ${sim.ball.pt}/${sim.ball.pT}${(court as Any).lowPass ? " waited" : ""}` : ""} ${dd.toFixed(2)} ${sim.ball.pick === i ? "the man who picks it off" : sim.ball.to === i ? "the man it is for" : sim.ents[sim.ball.to]?.from === i ? "the man who threw it" : "somebody else"} ${(sim.ball.pt / (sim.ball.pT || 1)).toFixed(2)}`);
       }
       // Into a man's hands from too far away.
       if (s.holder >= 0 && was.holder !== s.holder && sim.phase === "live") {
@@ -87,13 +90,19 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
       if (s.holder >= 0 && was.holder === s.holder && /^(j_|l_|d_|c_|r_|t_|p_|pass|catch)/.test(s.on[s.holder]!)) { const g = Math.min(...s.palms[s.holder]!.map((p) => p.distanceTo(B))), g0 = Math.min(...was.palms[s.holder]!.map((p) => p.distanceTo(was.ball))); if (rigs[s.holder].ath.holding() && s.thru[s.holder]! > 0.1 && s.thru[s.holder]! < 0.9 && g > 1.1 && g0 <= 1.1 && n > (mine_[s.holder] ?? 0) + 14) note("held, but in no hand", n, s.holder, `${g.toFixed(1)} ft ${s.on[s.holder]}`); }
     }
 
+    // ── a hand thrown further in one step than a man can (a fifth of his height, against his own hips: Checking moves' count) ──
+    if (was && quiet === 0 && was.n === n - 1) for (let i = 0; i < 10; i++) {
+      const m = Math.max(...[0, 1].map((k) => s.palms[i]![k]!.clone().sub(s.hips[i]!).distanceTo(was.palms[i]![k]!.clone().sub(was.hips[i]!)))) / rigs[i].H;
+      if (m > 0.2 && m < 1.5) note("a hand jerks", n, i, `${m.toFixed(2)} ${was.on[i] || "nothing"}>${s.on[i] || "nothing"}${s.holder === i ? " with the ball" : ""}`);
+    }
+
     // ── one move cut off by another ──
     for (let i = 0; i < 10; i++) {
       const a = was?.on[i] ?? "", b = s.on[i]!; if (a === b) continue;
       if (b) began[i] = { id: b, n };
       if (!a || !was || quiet) continue;
-      // (Wind-ups, waiting stances and reactions are there to be cut off. A move with a result in it is not.)
-      if (/^(j_|l_|d_|k_|g_|r_|s_|x_|v_|p_|pass|c_|catch|m_)/.test(a) && was.thru[i]! < 0.55 && was.thru[i]! > 0.04 && !(/^(c_|catch|r_)/.test(a) && /^(j_|l_|d_|m_|p_|pass|t_)/.test(b))) { const key = `${a[0] === "p" ? "p_" : a.slice(0, 2)} by ${b ? (b[0] === "p" ? "p_" : b.slice(0, 2)) : "nothing"}`; cuts[key] = (cuts[key] ?? 0) + 1; if (/^(j_|l_|d_|k_|x_)/.test(a)) note("cut off halfway", n, i, `${a} at ${was.thru[i]!.toFixed(2)} by ${b || "nothing"}`); }
+      // (Wind-ups, waiting stances and reactions are there to be cut off. A move with a result in it is not, unless it was only shown.)
+      if (/^(j_|l_|d_|k_|g_|r_|s_|x_|v_|p_|pass|c_|catch|m_)/.test(a) && was.thru[i]! < 0.55 && was.thru[i]! > 0.04 && !(/^(c_|catch|r_)/.test(a) && /^(j_|l_|d_|m_|p_|pass|t_)/.test(b))) { const key = `${a[0] === "p" ? "p_" : a.slice(0, 2)} by ${b ? (b[0] === "p" ? "p_" : b.slice(0, 2)) : "nothing"}`; cuts[key] = (cuts[key] ?? 0) + 1; if (/^(j_|l_|d_|k_|x_)/.test(a) && !/^t_pump/.test(b) && !(a[0] === "k" && /^[gk]_/.test(b)) && !(b === "v_strip" && sim.events.some((e: Any) => e.k === "block" && e.e === i && n - e.n < 14))) note("cut off halfway", n, i, `${a} at ${was.thru[i]!.toFixed(2)} by ${b || "nothing"}`); }
     }
 
     // ── what each thing that happened looks like ──
@@ -127,7 +136,7 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
       if (e.k === "steal") {
         count(`steal, ${e.how}`); wait(N + 10, () => { const g = near(e.by, N - 6, N + 8); if (g.d > 1.0) note(`steal (${e.how}), and no hand near it`, N, e.by, `${g.d.toFixed(1)} ft`); if (!playing(e.by, N - 14, N + 8, e.how === "strip" ? /^s_/ : /^(c_|catch|s_|x_lane|r_)/)) note(`steal (${e.how}), and he isn't drawn taking it`, N, e.by, snap(N)?.on[e.by] || "nothing"); });
       }
-      if (e.k === "tip") { count("tip"); wait(N + 8, () => { const g = near(e.by, N - 6, N + 6); if (g.d > 1.2) note("tipped, and no hand near it", N, e.by, `${g.d.toFixed(1)} ft`); }); }
+      if (e.k === "tip") { count("tip"); wait(N + 12, () => { const g = near(e.by, N - 6, N + 8); if (g.d > 1.2) note("tipped, and no hand near it", N, e.by, `${g.d.toFixed(1)} ft`); }); }
       // (Told as the shot comes down: the nearest they were while it went up is when it happened.)
       if (e.k === "foul") { count("foul"); const d = Math.min(...past.filter((x) => x.n >= N - 50 && x.n < N).map((x) => x.root[e.by]!.distanceTo(x.root[e.on]!))); if (d > 3.6) note("foul, and they are apart", N, e.by, `${d.toFixed(1)} ft`); }
       if (e.k === "reb") { count("rebound"); if (!playing(e.e, N - 12, N + 6, /^(r_|c_|catch|n_)/)) wait(N + 7, () => { if (!playing(e.e, N - 12, N + 6, /^(r_|c_|catch|n_|k_pin)/)) note("rebound, and he isn't drawn taking it", N, e.e, snap(N)?.on[e.e] || "nothing"); }); }
@@ -142,16 +151,20 @@ function watch(court: Any, sim: Any, kits: Any, tag: string) {
         });
       }
       if (e.k === "move") {
-        const h = sim.ents[e.e], d = h ? sim.ents[h.man] : null; if (!d) continue; const beat = e.timed && e.beat >= 12, di = d.i;
-        if (beat) count("beaten"); wait(N + 14, () => {
-          const fell = playing(di, N - 2, N + 13, /^x_(slip|plant|trip|spill)/), shown = playing(di, N - 2, N + 13, /^x_/);
-          if (e.timed && e.beat >= 24 && !shown) note("BROKE HIS ANKLES, and it doesn't show", N, di, `${snap(N + 6)?.on[di] || "nothing"} beat ${e.beat} stun ${snap(N)?.stun[di]}`);
-          else if (beat && !shown) note("BEAT HIM, and it doesn't show", N, di, `${snap(N + 6)?.on[di] || "nothing"} beat ${e.beat}`);
-          if (!e.timed && fell) note("falls down for a move that did nothing", N, di);
+        const h = sim.ents[e.e], d = h ? sim.ents[beatenMan(h, e.beat, sim.ents)] : null; if (!d) continue; const beat = e.timed && e.beat >= 12, di = d.i;
+        if (beat) count("beaten");
+        // (Said as he makes it. A man with a thumb on him has half a second more to answer it, and may not be beaten at all: what came of it is his stun.)
+        const thumb = !!sim.human[1] && sim.ctrl[1] === di, late = thumb ? 44 : 14;
+        wait(N + late, () => {
+          const l = past.filter((x) => x.n >= N && x.n <= N + late), was_ = Math.max(...l.map((x) => x.stun[di]!)), him = !thumb || was_ >= 12;
+          const fell = playing(di, N - 2, N + late, /^(x_(slip|plant|trip|spill)|bk_|pf_)/), shown = playing(di, N - 2, N + late, /^(x|bk|pf)_/);
+          if (him && e.timed && e.beat >= 24 && !shown) note("BROKE HIS ANKLES, and it doesn't show", N, di, `${snap(N + 6)?.on[di] || "nothing"} beat ${e.beat} stun ${was_}`);
+          else if (him && beat && !shown) note("BEAT HIM, and it doesn't show", N, di, `${snap(N + 6)?.on[di] || "nothing"} beat ${e.beat}`);
+          if (!e.timed && fell && !thumb) note("falls down for a move that did nothing", N, di);
         });
       }
       // (Put on the floor by the rules' own word, for so many steps: he is down there well inside it, and up when it is over.)
-      if (e.k === "down") { count("down"); const D = e.e, T = e.T; wait(N + Math.min(T, 60) - 4, () => { const l = past.filter((x) => x.n > N + 12 && x.n < N + T - 26); if (T > 60 && l.length && !l.some((x) => x.hips[D]!.y < 2)) note("knocked down, and he is on his feet", N, D, `${e.how} ${T} ${snap(N + 20)?.on[D] || "nothing"}`); }); }
+      if (e.k === "down") { if (e.T > 60 || !film.includes("down")) count("down"); const D = e.e, T = e.T; wait(N + Math.min(T, 60) - 4, () => { const l = past.filter((x) => x.n > N + 12 && x.n < N + T - 26); if (T > 60 && l.length && !l.some((x) => x.hips[D]!.y < 2)) note("knocked down, and he is on his feet", N, D, `${e.how} ${T} ${snap(N + 20)?.on[D] || "nothing"}`); }); }
       if (e.k === "wall") { count("wall"); wait(N + 10, () => { const a = snap(N + 8)?.root; if (a && a[e.by]!.distanceTo(a[e.e]!) > 4.2) note("walled off by a man who isn't there", N, e.by, `${a[e.by]!.distanceTo(a[e.e]!).toFixed(1)} ft`); }); }
     }
 
@@ -182,7 +195,7 @@ for (const seed of seeds) {
   } else {
     const at = seed % 5, us = ros(12), side = (t: number, roster: Any) => ({ name: data.teams[t].ab, ab: data.teams[t].ab, c: data.teams[t].c, c2: data.teams[t].c2, ovr: 78, roster });
     const { toGame } = (await import("@/lib/career/nba/engine/player")) as Any, player = me(at); us[at] = toGame(player);
-    const game = new CareerGame({ sport: "nba", mode: "full", level: "pro", seed, player, us: side(12, us), them: side(7, ros(7)), home: true, role: { starter: true, share: 0.7 }, trust: 60, chem: 60 } as Any, { ease: 0.3, cpu: 0, arcade: true } as Any), rng = makeRng(seed + 5);
+    const game = new CareerGame({ sport: "nba", mode: "full", level: "pro", seed, player, us: side(12, us), them: side(7, ros(7)), home: true, role: { starter: true, share: 0.7 }, trust: 60, chem: 60 } as Any, { ease: 0.3, cpu: 0, arcade: true, ...(q.has("real") ? { shifts: true, flow: true, plays: true, stunts: true } : {}) } as Any), rng = makeRng(seed + 5);
     let k = 0; while (left > 0 && game.carry()) { const sim = game.hoop as Any, t = new Thumb(sim, rng, num("skill", 0.7)); await run(() => t.press(), () => game.tick(), sim, `${seed}/${k++}`); game.settle(); }
   }
 }

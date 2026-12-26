@@ -18,6 +18,11 @@ export const FLOW = {
   windup: 23,
   again: 24,
   /** Steps a beaten offense keeps doing what it was doing before it turns and runs back (smart players less). */
+  /** Career: how keyed on him a defense has to be (0 to 1) before his man leaves the rest to the others. */
+  shadow: 0.3,
+  /** Steps he has to stand with it before they stop running and play for him, and how long one go of it lasts. */
+  look: 22,
+  beat: 300,
   asleep: 14,
   /** Steps the men right on top of a rebound or a steal take to get going again. */
   beaten: 18,
@@ -172,12 +177,67 @@ export function leak(sim: HoopSim) {
 }
 
 /** Running back, not sliding: a defender this far from where he has to be, with the ball still on its way up. */
-export const hurrying = (sim: HoopSim, e: Ent) => e.side === 1 && flowing(sim) && e.y > 20 && (sim.handler()?.y ?? 0) > 27;
+export const hurrying = (sim: HoopSim, e: Ent) => e.side === 1 && flowing(sim) && ((e.y > 20 && (sim.handler()?.y ?? 0) > 27) || shadow(sim, e));
+
+/** Career: the man on somebody the whole defense is watching. He stays with him, wherever the others are needed. */
+function shadow(sim: HoopSim, d: Ent): boolean {
+  const me = sim.career ? sim.me() : null;
+  return !!me && me.side === 0 && d.man === me.i && sim.attention() > FLOW.shadow && Math.hypot(d.x - me.x, d.y - me.y) > 4;
+}
+
+/** Nobody is running any more: the man with the ball has stopped to look, out beyond the arc. It stays so for the rest of the trip. */
+const isSet = (sim: HoopSim) => sim.arc!.setUp === sim.trips;
+
+/**
+ * He stands there with it, so the others don't: somebody clearly comes to get it within a second, the big man is there to screen by about two and
+ * a half, and one cuts; and nobody stands on top of him. (Before `defend`, so that their men go with them.)
+ */
+export function workIt(sim: HoopSim) {
+  const a = sim.arc!;
+  const h = sim.handler();
+  if (!h || sim.ball.state !== "held") return;
+  const slow = Math.hypot(h.vx, h.vy) < 4;
+  a.held = a.on2 === h.i && slow ? a.held + 1 : 0;
+  a.on2 = h.i;
+  if (h.y > 29 && a.held > FLOW.look) a.setUp = sim.trips;
+  if (!isSet(sim) || h.y < 25) return;
+  const mates = sim.side(0).filter((e) => e !== h && !(sim.human[0] && sim.ctrl[0] === e.i && sim.steering(0)) && e !== (sim.career ? sim.me() : null));
+  if (!mates.length) return;
+  // One go of it, over and over with other men: somebody comes right up to him for it, the big man is on his way to screen at the same time and
+  // stays until he has been used, and the man furthest off cuts behind all that.
+  const go = Math.floor(a.held / FLOW.beat);
+  const t = a.held % FLOW.beat;
+  const d = sim.ents[h.man];
+  const big = mates.reduce((x, y) => (y.pl.ht > x.pl.ht ? y : x));
+  const near = mates.filter((e) => e !== big).sort((x, y) => Math.hypot(x.x - h.x, x.y - h.y) - Math.hypot(y.x - h.x, y.y - h.y));
+  if (t === FLOW.look + 1 || a.comes < 0 || !near.some((e) => e.i === a.comes)) a.comes = near[go % Math.min(2, near.length)]?.i ?? -1;
+  const screens = !!d && t > 34 && t < 230;
+  if (screens) {
+    big.cut = 0;
+    big.tx = d.x + (h.x < CT.rimX ? 2.6 : -2.6);
+    big.ty = d.y + 0.6;
+  }
+  const comes = t > FLOW.look && t < 150 ? near.find((e) => e.i === a.comes) : undefined;
+  if (comes) {
+    comes.cut = 0;
+    comes.tx = clamp(h.x + (comes.x < h.x ? -9 : 9), 4, CT.w - 4);
+    comes.ty = Math.max(24, h.y - 3);
+  }
+  if (t === 120 && near.length > 1) sim.startCut(near[near.length - 1]!);
+  // He has given it up, or it was never his: out of the way.
+  for (const e of mates) {
+    const r = Math.hypot(e.x - h.x, e.y - h.y);
+    if (e.cut > 0 || r > 6 || e === comes || (e === big && screens)) continue;
+    const s = e.x < h.x || (e.x === h.x && e.i % 2) ? -1 : 1;
+    e.tx = clamp(h.x + s * 13, 4, CT.w - 4);
+    e.ty = Math.max(20, h.y - 9);
+  }
+}
 
 /** Running out: one wide on each side, one through the middle, the last man behind the ball. They spread first and then they fly. */
 export function runOut(sim: HoopSim) {
   const h = sim.handler();
-  if (!h || h.y < 34) return;
+  if (!h || h.y < 34 || isSet(sim)) return;
   const mates = sim.side(0).filter((e) => e !== h && !(sim.human[0] && sim.ctrl[0] === e.i && sim.steering(0))).sort((x, y) => x.y - y.y);
   const wide = (h.i + sim.trips) % 2 ? [5, 45] : [45, 5];
   if (mates.length > 1 && (mates[0]!.x - mates[1]!.x) * (wide[0]! - wide[1]!) < 0) wide.reverse();
@@ -192,10 +252,11 @@ export function runOut(sim: HoopSim) {
 /** Getting back: the basket first, then the ball, then a man each. (After `defend`, which only knows who has whom.) */
 export function getBack(sim: HoopSim) {
   const h = sim.handler();
-  if (!h || h.y < 33 || sim.cover === "press") return;
+  if (!h || h.y < 33 || sim.cover === "press" || isSet(sim)) return;
   const free = sim.side(1).filter((d) => !(sim.human[1] && sim.ctrl[1] === d.i && sim.steering(1)));
   const on = sim.ents[h.man];
-  const deep = free.filter((d) => d !== on).sort((x, y) => rimDist(x.x, x.y) - rimDist(y.x, y.y));
+  const him = sim.career && sim.attention() > FLOW.shadow ? sim.me() : null;
+  const deep = free.filter((d) => d !== on && !(him && him.side === 0 && d.man === him.i)).sort((x, y) => rimDist(x.x, x.y) - rimDist(y.x, y.y));
   deep.forEach((d, k) => {
     if (d.late > 0) return;
     if (k === 0) [d.tx, d.ty] = [CT.rimX, 9];

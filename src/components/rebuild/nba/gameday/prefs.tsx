@@ -4,7 +4,10 @@
  */
 import { useCallback, useState } from "react";
 import type { Amount } from "@/lib/rebuild/nba/play/franchise";
+import { arcadeOn } from "@/lib/rebuild/arcade";
 import { newPicture, setNewPicture } from "./look";
+import { startOver } from "./teach";
+import { SwipePicture } from "./thumb-help";
 
 export type CamAngle = "standard" | "zoom" | "wide" | "sky";
 export const CAMS: { v: CamAngle; label: string }[] = [
@@ -32,9 +35,11 @@ export interface HoopPrefs {
   amount: Amount;
   /** Seen the short how-to. */
   guide: boolean;
+  /** Arcade: swipes for the right thumb, or a button for each thing. */
+  moves: "swipe" | "buttons";
 }
 const KEY = "bb-hoop-prefs";
-const START: HoopPrefs = { cam: "standard", level: "pro", sound: true, buzz: true, quarter: 4, amount: 2, guide: false };
+const START: HoopPrefs = { cam: "standard", level: "pro", sound: true, buzz: true, quarter: 4, amount: 2, guide: false, moves: "swipe" };
 
 export function readHoopPrefs(): HoopPrefs {
   try {
@@ -47,6 +52,7 @@ export function readHoopPrefs(): HoopPrefs {
       quarter: v.quarter === 3 || v.quarter === 5 ? v.quarter : 4,
       amount: ([2, 4, 6, 12, "crunch"] as Amount[]).includes(v.amount as Amount) ? v.amount! : START.amount,
       guide: v.guide === true,
+      moves: v.moves === "buttons" ? "buttons" : "swipe",
     };
   } catch {
     return { ...START };
@@ -91,6 +97,8 @@ function Pick<T extends string | number>({ title, value, options, onPick }: { ti
 /** The settings, for the start screen and the pause button in a game. */
 export function HoopSettings({ prefs, update }: { prefs: HoopPrefs; update: (next: Partial<HoopPrefs>) => void }) {
   const [pic, setPic] = useState(newPicture);
+  const [arcade] = useState(arcadeOn);
+  const [again, setAgain] = useState(false);
   return (
     <div>
       <Pick title="Difficulty (against the computer)" value={prefs.level} options={LEVELS} onPick={(level) => update({ level })} />
@@ -108,10 +116,33 @@ export function HoopSettings({ prefs, update }: { prefs: HoopPrefs; update: (nex
       <p className="mt-1 text-[11px] text-muted-foreground">New adds glowing lights, richer color and a real wood floor. Starts with your next game.</p>
       <Pick title="Sound" value={prefs.sound ? "on" : "off"} options={[{ v: "on", label: "On" }, { v: "off", label: "Off" }]} onPick={(v) => update({ sound: v === "on" })} />
       <Pick title="Vibration" value={prefs.buzz ? "on" : "off"} options={[{ v: "on", label: "On" }, { v: "off", label: "Off" }]} onPick={(v) => update({ buzz: v === "on" })} />
-      <div className="mt-3 text-[11px] font-semibold text-muted-foreground">Dribble moves</div>
-      <p className="mt-1 text-[12px] leading-snug">
+      {arcade && <Pick title="Right thumb" value={prefs.moves} options={[{ v: "swipe", label: "Swipes" }, { v: "buttons", label: "Buttons" }]} onPick={(moves) => update({ moves })} />}
+      <div className="mt-3 text-[11px] font-semibold text-muted-foreground">{arcade ? "How to play" : "Dribble moves"}</div>
+      {arcade && prefs.moves === "swipe" ? (
+        <>
+          <SwipePicture />
+          <p className="mt-1.5 text-[12px] leading-snug">
+            Swipe anywhere on the right half. Up attacks the basket, sideways is a crossover, down is a step back. Swipe again right away to string another on. Tap a teammate to pass; tap the floor and the man with the ring gets it. SCREEN brings a teammate over. On defense: sideways stays in front of him, a tap steals, up blocks.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              startOver();
+              setAgain(true);
+            }}
+            disabled={again}
+            className="mt-2 h-10 w-full border border-border bg-surface-2 text-xs font-semibold"
+          >
+            {again ? "You'll see the tips again in your next game" : "Show me the swipes again"}
+          </button>
+        </>
+      ) : arcade ? (
+        <p className="mt-1 text-[12px] leading-snug">
+          Flick MOVE up to attack the basket, sideways for a crossover, down for a step back. Or tap it and the stick picks. Again right away strings another on.
+        </p>
+      ) : <p className="mt-1 text-[12px] leading-snug">
         Tap MOVE and the stick picks: across is a crossover, at the rim a blow-by, back a step back, still a hesitation. Flick MOVE up for an in and out, sideways for behind the back, down for a spin. Tap again right away to string another on, like between the legs.
-      </p>
+      </p>}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 /** Gameday without another person: a game against the computer, practice, how to play and your controls. */
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { JumpInExhibition } from "@/components/rebuild/gameday/exhibition";
 import { HowToPlay } from "@/components/rebuild/gameday/how-to-play";
 import { JumpInPractice } from "@/components/rebuild/gameday/practice";
@@ -32,7 +32,15 @@ const HOOP_ARCADE: [string, string][] = [
   ["Heat", "Blocks, steals, dunks, threes and stops fill the bar under your score. Fill it and your whole team is on fire for 15 seconds. When you're behind, it fills faster. A steal or a block puts out most of theirs."],
 ];
 
+const ParkPlay = lazy(() => import("@/components/park/play").then((m) => ({ default: m.ParkPlay })));
+
 export function Solo({ start, onClose, onPractice }: { start: Exclude<Start, { kind: "search" }>; onClose: () => void; onPractice: () => void }) {
+  if (start.kind === "park")
+    return (
+      <Suspense fallback={null}>
+        <ParkPlay onClose={onClose} />
+      </Suspense>
+    );
   if (start.kind === "controls") return start.sport === "nfl" ? <BallControls onClose={onClose} /> : <HoopControls onClose={onClose} />;
   if (start.kind === "how") {
     if (start.sport === "nfl") return <HowToPlay onClose={onClose} onPractice={onPractice} />;

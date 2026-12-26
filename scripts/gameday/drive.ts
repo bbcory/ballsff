@@ -10,6 +10,9 @@ export const BASE = process.env["BASE"] ?? "http://127.0.0.1:5261";
 export const OUT = process.env["OUT"] ?? `${tmpdir()}/bb-modes-shots`;
 export const sleep = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 
+/** In the page: could a thumb press this? (What is further down is brought up first.) */
+const REACH = "const reach=(b)=>{if(b.disabled||!b.getClientRects().length)return false;const at=()=>{const r=b.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]};let [x,y]=at();if(x<0||y<0||x>innerWidth||y>innerHeight){b.scrollIntoView({block:'center'});[x,y]=at()}const hit=()=>{const e=document.elementFromPoint(x,y);return !!e&&(b===e||b.contains(e)||e.contains(b))};if(hit())return true;/* Under a bar at the bottom: a person scrolls it up. */b.scrollIntoView({block:'center'});[x,y]=at();return hit()}";
+
 export class Page {
   errors: string[] = [];
   failed: string[] = [];
@@ -46,12 +49,12 @@ export class Page {
     return false;
   }
   text = () => this.eval<string>("document.body.innerText");
-  /** Presses the last visible button (or link) whose words or label hold this. */
+  /** Presses the last button (or link) a thumb could reach whose words or label hold this. One under something else doesn't count. */
   tap(words: string, exact = false) {
-    return this.eval<boolean>(`(()=>{const w=${JSON.stringify(words.toLowerCase())};const l=[...document.querySelectorAll('button,a,[role=button]')].filter(b=>b.offsetParent!==null||b.getClientRects().length).filter(b=>!b.disabled).filter(b=>[b.innerText,b.getAttribute('aria-label')].some(t=>{t=(t??'').trim().toLowerCase().replace(/\\s+/g,' ');return ${exact ? "t===w" : "t.includes(w)"}}));const b=l.at(-1);if(!b)return false;b.click();return true})()`);
+    return this.eval<boolean>(`(()=>{${REACH};const w=${JSON.stringify(words.toLowerCase())};const l=[...document.querySelectorAll('button,a,[role=button]')].filter(b=>[b.innerText,b.getAttribute('aria-label')].some(t=>{t=(t??'').trim().toLowerCase().replace(/\\s+/g,' ');return ${exact ? "t===w" : "t.includes(w)"}})).filter(reach);const b=l.at(-1);if(!b)return false;b.click();return true})()`);
   }
   css(sel: string, n = 0) {
-    return this.eval<boolean>(`(()=>{const l=[...document.querySelectorAll(${JSON.stringify(sel)})];const b=l.at(${n});if(!b)return false;b.click();return true})()`);
+    return this.eval<boolean>(`(()=>{${REACH};const l=[...document.querySelectorAll(${JSON.stringify(sel)})].filter(reach);const b=l.at(${n});if(!b)return false;b.click();return true})()`);
   }
   async shot(label: string) {
     mkdirSync(OUT, { recursive: true });

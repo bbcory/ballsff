@@ -1,0 +1,478 @@
+/**
+ * Park online: the room before a game. Somebody makes a game and gets a short code; friends type the code; everybody
+ * sees who is in; the one who made it picks the computer team and starts. Nothing is stored anywhere: the room is
+ * only what the phones in it say to each other over the wire, once a second. No table, no server.
+ *
+ * The one who made it is the "leader". He keeps the list: who is in, in which seat, which team they play. The others
+ * say "I'm here" and show his list. A phone not heard for four seconds is taken off the list. If the leader is not
+ * heard for six seconds the room is gone, and the others are told so.
+ *
+ * Pure: time comes in through tick(now). Tested on the pretend line (room.test.ts).
+ */
+import type { Wire } from "./types";
+
+export const ROOM = {
+  /** Most people in a room: one squad. */
+  seats: 3,
+  /** How often a phone says it is here, and the leader says who is in. */
+  beat: 1000,
+  /** A member not heard this long is off the list. */
+  memberQuiet: 4000,
+  /** The leader not heard this long: the room is gone. */
+  leaderQuiet: 15000,
+  /** A code nobody answers on for this long does not exist. */
+  findFor: 4000,
+  /** A new room listens this long first, in case the code is already somebody's. */
+  listenFirst: 1200,
+  /** The leader says "started" on this many beats (and twice at once), then the room is silent until the game is over. */
+  startFor: 8,
+  codeLength: 5,
+  /** No I, O, 0 or 1: nothing that reads two ways when it is said out loud or typed. */
+  letters: "ABCDEFGHJKLMNPQRSTUVWXYZ",
+  name: 16,
+  outfit: 600,
+};
+
+export interface Member {
+  id: string;
+  name: string;
+  /** He has said he is ready. (Carried for the menu to show; the first version starts when the leader says so.) */
+  ready?: boolean;
+  /** What he wears, as the text the clothes code gives (park/clothes/wear.ts). Carried as it is, never read here. */
+  outfit?: string;
+  /** People on both teams: the team he is on (left out: the maker's team, 0). */
+  side?: 0 | 1;
+}
+/** What everybody plays, as the leader said it. The same on every phone, so every phone builds the same game. */
+export interface Go {
+  /** A number of its own for every game in the room. */
+  seed: number;
+  /** Who plays, by seat. Seats past the end are the computer's. */
+  ids: string[];
+  /** The computer team's id. */
+  foe: string;
+  /** People on both teams: who plays for the other team, by seat (seats 3, 4, 5 of the game). Left out: the computer's team `foe`. */
+  away?: string[];
+}
+export interface RoomState {
+  code: string;
+  /** "looking": no word from the room yet. "in": in it. The rest are why not. */
+  at: "looking" | "in" | "none" | "full" | "started" | "gone" | "taken";
+  leader: boolean;
+  /** Who is in, by seat. */
+  members: Member[];
+  /** The leader's name (for "waiting for Sam to start"). */
+  by: string;
+  foe: string;
+  /** People on both teams: up to three a side, in place of one squad against the computer. */
+  versus: boolean;
+  go: Go | null;
+}
+
+/** A new code. `pick` gives numbers from 0 up to (not including) 1. */
+export function newCode(pick: () => number = Math.random): string {
+  let s = "";
+  for (let k = 0; k < ROOM.codeLength; k++)
+    s += ROOM.letters[Math.floor(pick() * ROOM.letters.length) % ROOM.letters.length];
+  return s;
+}
+/** What somebody typed, as a code: capitals, only our letters, at most five. */
+export function cleanCode(typed: string): string {
+  return [...typed.toUpperCase()]
+    .filter((c) => ROOM.letters.includes(c))
+    .join("")
+    .slice(0, ROOM.codeLength);
+}
+export const roomChannel = (code: string) => `park-room-${code}`;
+
+const text = (v: unknown, most: number): string | null =>
+  typeof v === "string" && v.length > 0 && v.length <= most ? v : null;
+const cleanOutfit = (v: unknown): string | undefined =>
+  typeof v === "string" && v.length > 0 && v.length <= ROOM.outfit ? v : undefined;
+const cleanName = (v: unknown): string =>
+  (typeof v === "string"
+    ? [...v]
+        .filter((c) => c.charCodeAt(0) >= 32)
+        .join("")
+        .trim()
+        .slice(0, ROOM.name)
+    : "") || "Player";
+
+export interface RoomOptions {
+  wire: Wire;
+  code: string;
+  me: Member;
+  /** This phone made the room. */
+  make: boolean;
+  /** The computer team to begin with (the leader's). */
+  foe: string;
+}
+
+export class ParkRoom {
+  readonly code: string;
+  readonly me: Member;
+  readonly leader: boolean;
+  private readonly wire: Wire;
+  private readonly channel: string;
+  private now = 0;
+  private born = -1;
+  private said = -1e9;
+  private at: RoomState["at"] = "looking";
+  private members: Member[] = [];
+  private heard = new Map<string, number>();
+  private by = "";
+  private leaderId = "";
+  private leaderAt = -1;
+  private foe: string;
+  private go: Go | null = null;
+  private versus = false;
+  /** The team this phone's person would like to be on (people on both teams). */
+  private wish: 0 | 1 | null = null;
+  /** How many more times it is asked: a "no" (that team is full) is not kept waiting to come true much later. */
+  private wishLeft = 0;
+  private goSaid = 0;
+  /** The leader's list has a number that goes up with every change, so an old one arriving late changes nothing. */
+  private v = 0;
+  /** Back in the room after a game (a member's phone says "I'm here" again). */
+  private back = true;
+  private closed = false;
+
+  constructor(o: RoomOptions) {
+    this.code = o.code;
+    const outfit = cleanOutfit(o.me.outfit);
+    this.me = {
+      id: o.me.id,
+      name: cleanName(o.me.name),
+      ready: false,
+      ...(outfit ? { outfit } : {}),
+    };
+    this.leader = o.make;
+    this.wire = o.wire;
+    this.foe = o.foe;
+    this.channel = roomChannel(o.code);
+    if (this.leader) {
+      this.members = [this.me];
+      this.by = this.me.name;
+      this.leaderId = this.me.id;
+    }
+    this.wire.join(this.channel, (m) => this.hear(m));
+  }
+
+  state(): RoomState {
+    return {
+      code: this.code,
+      at: this.at,
+      leader: this.leader,
+      members: this.members.map((m) => ({ ...m })),
+      by: this.by,
+      foe: this.foe,
+      versus: this.versus,
+      go: this.go
+        ? {
+            ...this.go,
+            ids: [...this.go.ids],
+            ...(this.go.away ? { away: [...this.go.away] } : {}),
+          }
+        : null,
+    };
+  }
+
+  /** Call a few times a second. */
+  tick(now: number) {
+    if (this.closed) return;
+    this.now = now;
+    if (this.born < 0) this.born = now;
+    if (
+      this.at === "none" ||
+      this.at === "full" ||
+      this.at === "gone" ||
+      this.at === "taken" ||
+      this.at === "started"
+    )
+      return;
+    if (this.leader) {
+      // A new room listens first: if the code is already somebody's, this phone picks another.
+      if (this.at === "looking") {
+        if (now - this.born < ROOM.listenFirst) return;
+        this.at = "in";
+      }
+      if (!this.go) {
+        const before = this.members.length;
+        this.members = this.members.filter(
+          (m) => m.id === this.me.id || now - (this.heard.get(m.id) ?? -1e9) < ROOM.memberQuiet,
+        );
+        if (this.members.length !== before) this.changed();
+      }
+      // While a game is played the room says nothing (the game's own messages show who is there). The start itself is
+      // repeated for a few seconds first, so everybody gets it.
+      if (this.go && this.goSaid >= ROOM.startFor) return;
+    } else {
+      if (this.at === "looking" && this.leaderAt < 0 && now - this.born > ROOM.findFor)
+        this.at = "none";
+      // Playing: nobody is waiting on the room, and the leader is silent on purpose.
+      if (this.go && !this.back) return;
+      if (this.at === "in" && now - this.leaderAt > ROOM.leaderQuiet) this.at = "gone";
+      if (this.at !== "looking" && this.at !== "in") return;
+    }
+    if (now - this.said < ROOM.beat) return;
+    this.said = now;
+    if (this.leader) this.sayList();
+    else {
+      if (this.wish !== null && this.wishLeft-- <= 0) this.wish = null;
+      this.wire.send(this.channel, {
+        y: "H",
+        id: this.me.id,
+        n: this.me.name,
+        r: this.me.ready ? 1 : 0,
+        ...(this.me.outfit ? { o: this.me.outfit } : {}),
+        ...(this.wish !== null ? { s: this.wish } : {}),
+      });
+    }
+  }
+
+  /** The leader's list, and the start once there is one. */
+  private sayList() {
+    if (this.go) this.goSaid++;
+    this.wire.send(this.channel, {
+      y: "R",
+      id: this.me.id,
+      n: this.me.name,
+      v: this.v,
+      m: this.members,
+      f: this.foe,
+      ...(this.versus ? { p: 1 } : {}),
+      ...(this.go ? { go: this.go } : {}),
+    });
+  }
+  /** How many people the room holds: one squad, or two. */
+  private get room(): number {
+    return this.versus ? ROOM.seats * 2 : ROOM.seats;
+  }
+  private on(side: 0 | 1): Member[] {
+    return this.members.filter((m) => (m.side ?? 0) === side);
+  }
+
+  /** The leader chooses: one squad against the computer (false), or people on both teams (true). Not while more are in than a squad holds. */
+  setVersus(on: boolean) {
+    if (!this.leader || this.go || on === this.versus) return;
+    if (!on && this.members.length > ROOM.seats) return;
+    this.versus = on;
+    if (!on) for (const m of this.members) delete m.side;
+    this.changed();
+  }
+  /** People on both teams: go to the other team, if it has a spot. (The one who made the game stays on the first.) */
+  swap() {
+    if (!this.versus || this.go) return;
+    if (this.leader) return;
+    const mine = this.members.find((m) => m.id === this.me.id);
+    this.wish = (mine?.side ?? 0) === 0 ? 1 : 0;
+    this.wishLeft = 3;
+    this.said = -1e9;
+  }
+
+  /** This phone's person says he is ready (or not). */
+  ready(on: boolean) {
+    if (this.me.ready === on) return;
+    this.me.ready = on;
+    if (this.leader) this.changed();
+    else this.said = -1e9;
+  }
+
+  /** The leader picks the computer team. */
+  pick(foe: string) {
+    if (!this.leader || this.go || foe === this.foe) return;
+    this.foe = foe;
+    this.changed();
+  }
+  private changed() {
+    this.v++;
+    this.said = -1e9;
+  }
+
+  /** The leader starts the game with whoever is in. */
+  start(seed: number): Go | null {
+    if (!this.leader || this.at !== "in") return null;
+    const away = this.on(1).map((m) => m.id);
+    this.go = {
+      seed: Math.floor(seed) >>> 0,
+      ids: this.on(0).map((m) => m.id),
+      foe: this.foe,
+      ...(away.length ? { away } : {}),
+    };
+    this.goSaid = 0;
+    this.changed();
+    // Said at once, twice: loading the game can hold this phone's page still for many seconds, and the others must not
+    // sit in the room meanwhile wondering where the leader went. (Said again on the next beats, counted, not timed.)
+    this.sayList();
+    this.sayList();
+    this.said = this.now;
+    return this.state().go;
+  }
+
+  /**
+   * The game is over and this phone is back in the room. On the leader's phone the room is open again and he can start
+   * another; on the others it shows the room and waits for him (their `go` stays the game just played until he does).
+   */
+  again() {
+    this.back = true;
+    this.said = -1e9;
+    if (this.leader) {
+      if (!this.go) return;
+      this.go = null;
+      for (const m of this.members) this.heard.set(m.id, this.now);
+      this.changed();
+    } else this.leaderAt = this.now;
+  }
+
+  /** Leave: the leader's leaving ends the room for everybody. */
+  close() {
+    if (this.closed) return;
+    this.closed = true;
+    if (this.at === "in") this.wire.send(this.channel, { y: "B", id: this.me.id });
+    this.wire.leave(this.channel);
+  }
+
+  private hear(raw: unknown) {
+    if (this.closed || !raw || typeof raw !== "object") return;
+    const m = raw as Record<string, unknown>;
+    const id = text(m["id"], 40);
+    if (!id || id === this.me.id) return;
+    if (m["y"] === "B") {
+      if (this.leader) {
+        if (!this.go && this.members.some((x) => x.id === id)) {
+          this.members = this.members.filter((x) => x.id !== id);
+          this.changed();
+        }
+      } else if (id === this.leaderId && this.at === "in" && !this.go) this.at = "gone";
+      return;
+    }
+    if (m["y"] === "H") {
+      if (!this.leader || this.at !== "in") return;
+      this.heard.set(id, this.now);
+      const ready = m["r"] === 1;
+      const outfit = cleanOutfit(m["o"]);
+      const has = this.members.find((x) => x.id === id);
+      const wish = m["s"] === 0 || m["s"] === 1 ? m["s"] : null;
+      if (has) {
+        if (has.ready !== ready || has.outfit !== outfit) {
+          has.ready = ready;
+          if (outfit) has.outfit = outfit;
+          else delete has.outfit;
+          this.changed();
+        }
+        // He asks for the other team: yes, if it has a spot.
+        if (
+          this.versus &&
+          !this.go &&
+          wish !== null &&
+          wish !== (has.side ?? 0) &&
+          this.on(wish).length < ROOM.seats
+        ) {
+          has.side = wish;
+          this.changed();
+        }
+        return;
+      }
+      if (this.go || this.members.length >= this.room) {
+        // Somebody the list has no room for still gets an answer at once, so his phone can tell him why.
+        this.said = Math.min(this.said, this.now - ROOM.beat + 250);
+        return;
+      }
+      // People on both teams: a new one goes where fewer are (the other team first, so two phones are one a side).
+      const side = this.versus && this.on(1).length < this.on(0).length ? 1 : 0;
+      this.members.push({
+        id,
+        name: cleanName(m["n"]),
+        ready,
+        ...(outfit ? { outfit } : {}),
+        ...(side ? { side } : {}),
+      });
+      this.changed();
+      return;
+    }
+    if (m["y"] !== "R") return;
+    if (this.leader) {
+      // Another phone made a room with this code first.
+      if (this.at === "looking") this.at = "taken";
+      return;
+    }
+    if (this.leaderId && id !== this.leaderId) return;
+    const list = Array.isArray(m["m"]) ? m["m"] : null;
+    const foe = text(m["f"], 40);
+    const versus = m["p"] === 1;
+    const room = versus ? ROOM.seats * 2 : ROOM.seats;
+    if (!list || !foe || list.length < 1 || list.length > room) return;
+    const members: Member[] = [];
+    for (const x of list) {
+      const mid = text((x as Record<string, unknown> | null)?.["id"], 40);
+      if (!mid || members.some((y) => y.id === mid)) return;
+      const r = x as Record<string, unknown>;
+      const outfit = cleanOutfit(r["outfit"]);
+      members.push({
+        id: mid,
+        name: cleanName(r["name"]),
+        ready: r["ready"] === true,
+        ...(outfit ? { outfit } : {}),
+        ...(versus && r["side"] === 1 ? { side: 1 as const } : {}),
+      });
+    }
+    const v = m["v"];
+    if (members[0]!.id !== id || typeof v !== "number" || !Number.isInteger(v)) return;
+    this.leaderId = id;
+    this.leaderAt = this.now;
+    this.by = cleanName(m["n"]);
+    const mine = members.some((x) => x.id === this.me.id);
+    const g = m["go"] as Record<string, unknown> | undefined;
+    let go: Go | null = null;
+    if (g && typeof g === "object") {
+      const seed = g["seed"];
+      const ids = Array.isArray(g["ids"]) ? g["ids"].map((v) => text(v, 40)) : null;
+      const gf = text(g["foe"], 40);
+      if (
+        typeof seed === "number" &&
+        Number.isInteger(seed) &&
+        seed >= 0 &&
+        ids &&
+        ids.length >= 1 &&
+        ids.length <= ROOM.seats &&
+        ids.every((v) => v) &&
+        gf
+      ) {
+        const away = Array.isArray(g["away"]) ? g["away"].map((v) => text(v, 40)) : null;
+        const ok = !away || (away.length >= 1 && away.length <= ROOM.seats && away.every((v) => v));
+        if (ok)
+          go = { seed, ids: ids as string[], foe: gf, ...(away ? { away: away as string[] } : {}) };
+      }
+    }
+    if (!mine) {
+      // Not on the list: there is no seat left, or they are already playing. Until the leader has heard this phone it is just looking.
+      if (go) this.at = "started";
+      else if (members.length >= room) this.at = "full";
+      return;
+    }
+    this.at = "in";
+    if (v < this.v) return;
+    this.v = v;
+    this.members = members;
+    this.foe = foe;
+    this.versus = versus;
+    // The team he asked for: once the list shows him there, he has stopped asking.
+    const me = members.find((x) => x.id === this.me.id);
+    if (this.wish !== null && (!versus || (me?.side ?? 0) === this.wish)) this.wish = null;
+    if (go?.seed !== this.go?.seed) this.back = !go;
+    this.go = go;
+  }
+}
+
+/**
+ * The names to show, in the members' order. Two phones signed in to the same account have the same name, so the second
+ * "Cory" is shown as "Cory 2" (and the third as "Cory 3"): on every phone alike, since everybody has the same list.
+ */
+export function shownNames(members: readonly Member[]): string[] {
+  const seen = new Map<string, number>();
+  return members.map((m) => {
+    const n = (seen.get(m.name) ?? 0) + 1;
+    seen.set(m.name, n);
+    return n > 1 ? `${m.name} ${n}` : m.name;
+  });
+}

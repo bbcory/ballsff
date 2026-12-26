@@ -53,3 +53,31 @@ describe("how a pass is going to end", () => {
     expect(asked).toBeGreaterThan(20);
   });
 });
+
+describe("arcade: what an incomplete pass is called", () => {
+  it("is only a drop when the ball was near enough to him to be his", () => {
+    let [drops, wide] = [0, 0];
+    for (let p = 0; p < 800; p++) {
+      const r = makeRng(700 + p);
+      const sim = new PlaySim({ off: L(p % 32), def: L((p * 5 + 3) % 32), play: PASS_PLAYS[p % PASS_PLAYS.length]!, look: p % 3 ? "zone" : "man", los: 30, rng: makeRng(100 + p), arcade: { o: 0, d: 0 } } as never);
+      sim.snap();
+      let far = 0;
+      for (let k = 0; k < 500 && !sim.result && sim.phase !== "run" && sim.phase !== "ret"; k++) {
+        if (sim.phase === "live" && sim.t > 1.1) {
+          const t = sim.targets[Math.floor(r.next() * sim.targets.length)];
+          if (t) sim.throwAt(t.x + t.vx * 0.6 + r.normal() * 1.8, t.y + t.vy * 0.6 + r.normal() * 1.8, "bullet", 0.4);
+        }
+        sim.step();
+        const air = sim.ball.air;
+        const to = air && sim.byId.get(air.to);
+        if (air && to) far = Math.hypot(to.x - air.x1, to.y - air.y1);
+      }
+      if (sim.result?.kind !== "inc" || sim.result.by) continue;
+      // (He moves up to a fifth of a yard in the last step.)
+      if (sim.result.note === "Dropped") (drops++, expect(far, `down ${p}`).toBeLessThan(2));
+      else if (/Off target|Overthrown/.test(sim.result.note)) wide++;
+    }
+    expect(drops).toBeGreaterThan(2);
+    expect(wide).toBeGreaterThan(2);
+  });
+});

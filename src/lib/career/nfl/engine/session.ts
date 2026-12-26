@@ -12,6 +12,8 @@
  *
  * Pure and seeded. No drawing.
  */
+import { Rotation, WHY, type Why } from "./rotation";
+import { WalkOff, type OffFor } from "./walkoff";
 import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
 import { pickOffPlay, quickChecks, suggestPlays, type Pick } from "@/lib/rebuild/play/ai";
@@ -19,6 +21,7 @@ import { DEF_LOOKS, type DefLook, type Play, type Slot } from "@/lib/rebuild/pla
 import type { PlayResult } from "@/lib/rebuild/play/sim";
 import { encodePlayed, Game, type PlayLog, type Question } from "@/lib/rebuild/sim";
 import type { Player, StatLine } from "@/lib/rebuild/types";
+import { footballBox } from "../../box";
 import type { FootballPos, GameAsk, GameResult, GrowthEvent } from "../../contract";
 import { animsOf } from "./anims";
 import { alwaysOn, badgeOfPerk, perksOf, perksOfReal, signatureOf, xpFrom } from "./badges";
@@ -28,6 +31,17 @@ import { CareerDown, jobOf, type DownReport, type Job } from "./down";
 import { lineupOf, lineups, onScale } from "./me";
 
 /** A down waiting to be played by hand. */
+/** What went on while he sat (rotation on): only plays the engine really ran, oldest first. */
+export interface Sat {
+  snaps: number;
+  why: string;
+  /** `good` = for his team (1), against it (−1), or neither. `his` = the man in for him had the ball. */
+  lines: { q: number; left: number; text: string; us: number; them: number; good: 1 | 0 | -1; his: boolean }[];
+  /** Him coming off and the other man going on, or null (he starts on the sideline, or it is a different personnel group). */
+  walk: WalkOff | null;
+  /** The man in for him, and what he did. */
+  relief: { name: string; line: string } | null;
+}
 export interface Beat {
   q: Question;
   down: CareerDown;
@@ -37,12 +51,16 @@ export interface Beat {
   why?: string | undefined;
   /** What happened since his last snap, one line each (the fast-forward). */
   since: string[];
+  /** Rotation on: how many of his side's snaps he sat since his last one, and why, in the coach's words. */
+  sat?: Sat | undefined;
   /** His signature ability is hot for this snap; and how full the meter is, 0…1. */
   hot: boolean;
   heat: number;
   /** Snaps of it left, this one included, and whether this is the first. */
   hotLeft: number;
   lit: boolean;
+  /** Full and waiting for his tap (`takeOver`). Only with the arcade rules: without them it comes on by itself. */
+  ready: boolean;
 }
 
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
@@ -72,6 +90,8 @@ const PAR: Record<Job, number> = { qb: 0.55, skill: 0.6, def: 0.12 };
  * used to stand there.
  */
 const HAND: Record<FootballPos, number> = { QB: 0.6, RB: 0.88, WR: 0.76, TE: 0.95, EDGE: 0.2, LB: 0.17, CB: 0.18, S: 0.18 };
+/** Below this share of the snaps he is a deep backup: in only when the game is decided (college.ts `shareAt`). */
+export const DEEP = 0.2;
 export const gradeOf = (pos: FootballPos, mean: number) => Math.round(clamp(70 + 24 * (mean - HAND[pos]), 0, 100));
 /** The trust that opens each change at the line: a play called in at first, the whole line of scrimmage in the end. */
 export type AtLine = "audible" | "flip" | "motion" | "hot" | "protect";
@@ -82,6 +102,8 @@ export const HEAT_PER_POINT = 0.12;
 export const HEAT_OWN = 1.25;
 export const HEAT_OTHER = 0.8;
 const HEAT_LOSS = 0.1;
+/** With the tap: this much of the last quarter left (seconds), and one he never used comes on by itself. */
+const HEAT_LATE = 240;
 /** A defender has fewer plays that are his to make, so each good one charges it more: about three times a game, like everyone else's. */
 const HEAT_DEF = 2.6;
 const SCRIM = new Set(["run", "pass", "inc", "sack", "int", "fum"]);
@@ -164,7 +186,13 @@ export class CareerSession {
   /** Badge effects for everyone who can be on the field: his own equipped badges, and real players' best five. */
   private perks: Record<string, Partial<Record<string, number>>> = {};
   /** His signature ability: how full the meter is (0…1) and how many snaps of heat are left. */
-  readonly sig: ReturnType<typeof signatureOf>;
+  /** His one or two takeovers. One meter, one button: they take turns, the first one first. */
+  private readonly sigs: NonNullable<ReturnType<typeof signatureOf>>[];
+  private turn = 0;
+  /** The one that is on, or that fills now. */
+  get sig(): NonNullable<ReturnType<typeof signatureOf>> | null {
+    return this.sigs[this.turn % Math.max(1, this.sigs.length)] ?? null;
+  }
   heat = 0;
   hotLeft = 0;
   private beat: Beat | null = null;
@@ -179,7 +207,12 @@ export class CareerSession {
   /** What today's calls for the ball have done to the quarterback's trust, on top of the chemistry they came in with. */
   private ear = 0;
 
-  constructor(raw: GameAsk) {
+  /** Who is on the field, snap by snap (rotation.ts), and what he has sat out since his last down. */
+  private rota: Rotation | null = null;
+  private out: { n: number; why: Partial<Record<Why, number>>; first?: OffFor } = { n: 0, why: {} };
+
+  /** `rotate`: he comes and goes by the snap, for football reasons. Left out he is in or out for whole drives, as it always was. */
+  constructor(raw: GameAsk, opts: { rotate?: boolean } = {}) {
     const { ask, me } = onScale(raw);
     this.ask = ask;
     this.pos = ask.player.pos as FootballPos;
@@ -191,8 +224,9 @@ export class CareerSession {
     this.rng = makeRng(mixSeed(ask.seed, "career-coach"));
     for (const p of [...(ask.us.roster as Player[]), ...(ask.them.roster as Player[])]) if (ask.level === "pro" && p.id !== this.me.id && p.ovr >= 74) this.perks[p.id] = perksOfReal(p);
     this.perks[this.me.id] = perksOf(ask.player);
-    this.sig = signatureOf(ask.player);
+    this.sigs = [signatureOf(ask.player), signatureOf(ask.player, "also")].filter((x): x is NonNullable<typeof x> => !!x);
     this.budget = 4 + (mixSeed(ask.seed, "moments") % 3);
+    if (opts.rotate) this.rota = new Rotation(this.pos, clamp(ask.role.share, 0, 1), mixSeed(ask.seed, "rotation"), ask.trust);
     const [home, away] = this.side === 0 ? [this.mine.inn, this.them] : [this.them, this.mine.inn];
     this.game = new Game(home, away, makeRng(mixSeed(ask.seed, "career-game")), { keepPlays: true, ask: (q) => this.asked(q) });
     this.game.advance();
@@ -220,13 +254,28 @@ export class CareerSession {
         const share = clamp(this.ask.role.share, 0, 1);
         // (Dressed is dressed: a man with any role at all gets a drive by his unit's second time out.)
         this.unitDrives++;
-        this.inDrive = share >= 0.95 || (mixSeed(this.ask.seed, `drive:${this.drive}`) % 1000) / 1000 < share || (share > 0 && this.unitDrives === 2 && !this.played);
+        // The first man off the bench has a series planned for him. Anyone deeper only gets in once the game is decided
+        // (three scores either way after half-time): a fifth-stringer doesn't wander on in the second quarter.
+        const margin = q.score[this.side] - q.score[this.side === 0 ? 1 : 0];
+        const decided = q.q >= 3 && Math.abs(margin) >= 17;
+        const roll = (mixSeed(this.ask.seed, `drive:${this.drive}`) % 1000) / 1000 < share;
+        this.inDrive = share >= 0.95 || (share >= DEEP ? roll || (this.unitDrives === 2 && !this.played) : share > 0 && decided);
         if (this.inDrive) this.played = true;
         this.game.L[this.side] = this.inDrive ? this.mine.inn : this.mine.out;
       }
     }
     if (q.side !== this.side || (this.job === "def") !== (q.kind === "def")) return null;
-    if (!this.inDrive) return null;
+    if (this.rota) {
+      const why = this.rota.next({ drive: this.drive, q: q.q, clock: q.clock, down: q.down, togo: q.togo, yl: q.yl, margin: q.score[this.side] - q.score[this.side === 0 ? 1 : 0] });
+      this.game.L[this.side] = why ? this.mine.out : this.mine.inn;
+      if (why) {
+        const d = this.job === "def";
+        if (!this.out.n) this.out.first = { side: d ? "d" : "o", off: d ? this.them : this.mine.out, def: d ? this.mine.out : this.them, los: q.yl, down: q.down, togo: q.togo, seed: mixSeed(this.ask.seed, `off:${this.snapNo}`) };
+        this.out.n++;
+        this.out.why[why] = (this.out.why[why] ?? 0) + 1;
+        return null;
+      }
+    } else if (!this.inDrive) return null;
     if (this.ask.mode !== "full" && !this.moment(q)) {
       this.simSnaps++;
       return null;
@@ -327,9 +376,36 @@ export class CareerSession {
         play = coach;
       } else play = this.coachPlay(q);
     }
+    // One he never used comes on by itself late in the game.
+    if (this.waiting && q.q >= 4 && q.clock <= HEAT_LATE) this.light();
     const down = this.make(q, off, def, play, look, seed);
-    this.beat = { q, down, options, why: this.ask.mode === "moments" ? this.why : undefined, since, hot: this.hotLeft > 0, heat: this.hotLeft > 0 ? 1 : this.heat, hotLeft: this.hotLeft, lit: this.hotLeft > 0 && this.hotLeft === this.sig?.downs };
+    const most = Object.entries(this.out.why).sort((a, b) => b[1] - a[1])[0]?.[0] as Why | undefined;
+    const sat = most ? this.satOut(this.out.n, WHY[most], this.out.first) : undefined;
+    this.out = { n: 0, why: {} };
+    this.beat = { q, down, options, ...(sat ? { sat } : {}), why: this.ask.mode === "moments" ? this.why : undefined, since, hot: this.hotLeft > 0, heat: this.hotLeft > 0 ? 1 : this.heat, hotLeft: this.hotLeft, lit: this.hotLeft > 0 && this.hotLeft === this.sig?.downs, ready: this.waiting };
     return this.beat;
+  }
+
+  /** Full, and waiting for his tap. */
+  private get waiting(): boolean {
+    return !!this.arcade && !!this.sig && this.heat >= 1 && this.hotLeft <= 0;
+  }
+  private light() {
+    if (this.sig) [this.hotLeft, this.heat] = [this.sig.downs, 0];
+  }
+
+  /**
+   * He taps his takeover: it is on for the down that is up and the ones after it. The down is set up again with it on, same play, same look, so
+   * read the beat again. False = nothing to turn on, or the ball is already live.
+   */
+  takeOver(): boolean {
+    const b = this.beat;
+    if (!b || !this.waiting || b.down.sim.phase !== "pre") return false;
+    this.light();
+    const { play, look } = b.down.sim.o;
+    const down = this.make(b.q, this.job === "def" ? this.them : this.mine.inn, this.job === "def" ? this.mine.inn : this.them, play, look, mixSeed(this.ask.seed, `down:${this.snapNo}`));
+    this.beat = { ...b, down, hot: true, heat: 1, hotLeft: this.hotLeft, lit: true, ready: false };
+    return true;
   }
 
   private make(q: Question, off: Lineup, def: Lineup, play: Play, look: DefLook, seed: number): CareerDown {
@@ -393,16 +469,21 @@ export class CareerSession {
     const r: PlayResult = report.result;
     const s = b.down.sim;
     this.reports.push(report);
+    const his = r.target === this.me.id;
+    this.rota?.did({ drive: this.drive, carried: his && (r.kind === "run" || r.kind === "pass") ? r.yards - (r.kind === "pass" ? r.air : 0) : 0, lost: his && r.kind === "fum" });
     if (this.arcade) this.arcade = bookHeat(this.ball, r.heat, this.arcade);
     if (this.job === "skill") this.ear = clamp(this.ear * 0.97 + report.ear, -25, 25);
     // The signature ability charges from his good plays, burns for a few snaps, then starts again from empty.
     if (this.sig) {
-      if (this.hotLeft > 0) this.hotLeft--;
+      if (this.hotLeft > 0) {
+        // It is over: the other one is next.
+        if (--this.hotLeft === 0) this.turn++;
+      }
       else {
         // A good play of his own kind (the slice the ability comes from) counts for more, any other for a little less.
         const mine = !this.sig.own || Object.keys(report.feats).some((k) => this.sig!.own!.has(k));
-        this.heat = clamp(this.heat + Math.max(0, report.score) * HEAT_PER_POINT * (mine ? HEAT_OWN : HEAT_OTHER) * (this.job === "def" ? HEAT_DEF : 1) - (report.score < -1 ? HEAT_LOSS : 0), 0, 1);
-        if (this.heat >= 1) [this.hotLeft, this.heat] = [this.sig.downs, 0];
+        this.heat = clamp(this.heat + Math.max(0, report.score) * HEAT_PER_POINT * (mine ? HEAT_OWN : HEAT_OTHER) * (this.job === "def" ? HEAT_DEF : 1) - (report.score < -1 && !this.waiting ? HEAT_LOSS : 0), 0, 1);
+        if (this.heat >= 1 && !this.arcade) this.light();
       }
     }
     if (this.job !== "def") this.called.unshift(s.o.play.id);
@@ -416,6 +497,32 @@ export class CareerSession {
     if (!this.game.over && this.game.waiting && this.game.halfLeft > 150 && this.game.clock > TUNE.clock + 20) this.game.clock -= TUNE.clock;
   }
 
+  /** The time he sat, from the engine's own play list. */
+  private satOut(snaps: number, why: string, first?: OffFor): Sat {
+    const plays = this.game.plays;
+    let [h, a] = [0, 0];
+    for (const p of plays.slice(0, this.from)) if (p.s) [h, a] = p.s;
+    const men = (l: Lineup) => new Map(Object.values(l).flatMap((x) => (Array.isArray(x) ? x : [x]) as Player[]).filter(Boolean).map((p) => [p.id, p]));
+    const [inn, out] = [men(this.mine.inn), men(this.mine.out)];
+    const walk = first ? WalkOff.of(first, this.me, this.mine.inn, this.arcade ? { o: 0, d: 0 } : undefined) : null;
+    // (The man seen running on is the man named.)
+    const sub = walk?.sub.p ?? [...out.values()].find((p) => !inn.has(p.id) && p.p === this.me.p) ?? null;
+    let [car, yds, td] = [0, 0, 0];
+    const lines: Sat["lines"] = [];
+    for (const p of plays.slice(this.from)) {
+      if (p.s) [h, a] = p.s;
+      const his = !!sub && p.w === sub.id && p.o === this.side;
+      if (his && (p.k === "run" || p.k === "pass")) (car++, (yds += p.y), (td += +!!p.td));
+      const ours = p.o === this.side;
+      const bad = p.k === "int" || p.k === "fum" || p.k === "sack" || p.k === "turnover" || p.k === "fgx";
+      const big = p.td || p.k === "fg" || ((p.k === "run" || p.k === "pass") && p.y >= 12);
+      const good = p.k === "int" || p.k === "fum" ? (ours ? -1 : 1) : big ? (ours ? 1 : -1) : bad ? (ours ? -1 : 1) : 0;
+      lines.push({ q: p.q, left: p.t, text: p.txt, us: this.side === 0 ? h : a, them: this.side === 0 ? a : h, good, his });
+    }
+    const name = sub ? (sub.n.split(" ").slice(1).join(" ") || sub.n) : "";
+    const line = !car ? "" : this.pos === "RB" ? `${car} ${car === 1 ? "touch" : "touches"}, ${yds} yards${td ? `, ${td === 1 ? "a touchdown" : `${td} touchdowns`}` : ""}` : `${car} ${car === 1 ? "catch" : "catches"}, ${yds} yards${td ? ", and a score" : ""}`;
+    return { snaps, why, walk: this.reports.length ? walk : null, lines: lines.slice(-7), relief: sub ? { name, line: this.job === "def" || this.pos === "QB" ? "" : line } : null };
+  }
   /** What happened while he wasn't playing, one line a drive or a kick. */
   private sideline(): string[] {
     const plays = this.game.plays.slice(this.from);
@@ -487,7 +594,7 @@ export class CareerSession {
     for (const r of this.reports) for (const k of r.perks) {
       // A badge he wears, or the always-on ability it came from (filed by its name).
       const b = badgeOfPerk(k, this.pos, worn);
-      const id = b && worn.includes(b) ? b : (from[k] ?? (this.sig?.hot?.[k] ? this.sig.name : b));
+      const id = b && worn.includes(b) ? b : (from[k] ?? (this.sigs.find((x) => x.hot?.[k])?.name ?? b));
       if (id) fired[id] = (fired[id] ?? 0) + 1;
     }
     // Wear: every snap costs a little, every hit more.
@@ -496,6 +603,13 @@ export class CareerSession {
     const [us, them] = this.score;
     const out: GameResult = { mode: this.ask.mode, won: us > them, score: [us, them], stats, grade, plays: this.reports.length + this.simSnaps, growth, badgeXp: xpFrom(this.pos, feats), fired, wear, moments: this.momentsOf(res.plays ?? []) };
     (out as GameResult & { feats?: Record<string, number> }).feats = feats;
+    // The box score: the engine played every snap of this game, his included, so everyone's line is already true.
+    const named = new Map([...(this.ask.us.roster as Player[]), ...(this.ask.them.roster as Player[]), this.me].map((p) => [p.id, { id: p.id, n: p.n, p: p.p, j: p.j }]));
+    out.box = footballBox(res.players, { ...res.side, [this.me.id]: this.side }, this.side, (id) => named.get(id), this.me.id);
+    const mine = out.box.us.find((l) => l.me);
+    const kept = Object.fromEntries(Object.entries(stats).filter(([, x]) => x));
+    if (mine) mine.stats = kept;
+    else if (Object.keys(kept).length > 1) out.box.us.push({ id: this.me.id, name: this.me.n, pos: this.me.p, num: this.me.j, me: true, stats: kept });
     // A real injury is rare and comes from the hits he took, never from the story.
     const roll = makeRng(mixSeed(this.ask.seed, "career-hurt"));
     if (roll.next() < clamp(hits * 0.0016 * (1 + this.ask.player.wear / 60), 0, 0.06)) {

@@ -427,7 +427,8 @@ export class ArcadeArena {
 
     // Benches either side of the scorer's table, and what the front row sits on.
     for (const z of [19, 75]) {
-      slim(1.6, 0.5, 27, 32.4, 1.5, z, mixed(k.main, night, 0.25));
+      // (The seat is 1.6 feet up, a quarter of an ordinary man: how the sitting moves are made.)
+      slim(1.6, 0.5, 27, 32.4, 1.37, z, mixed(k.main, night, 0.25));
       slim(0.5, 2, 27, 33.3, 2.3, z, mixed(k.main, night, 0.35));
       slim(0.7, 0.3, 27.4, 33.3, 3.4, z, mixed(k.trim, night, 0.15));
     }
@@ -819,8 +820,9 @@ export class ArcadeArena {
         [19, mixed(new THREE.Color("#ffffff"), o.away.main, 0.25)],
         [75, k.main],
       ] as const) {
+        // (The seat next to the table is left free on both: a career's own player sits there, bench-show.ts.)
         for (let i = 0; i < 9; i++)
-          near.push({
+          if (i !== (z === 19 ? 8 : 0)) near.push({
             x: 32.3,
             y: 0.45,
             z: z - 11.2 + i * 2.8,
@@ -834,7 +836,7 @@ export class ArcadeArena {
         near.push({
           x: 31.2,
           y: 0,
-          z: z + 14.6,
+          z: z + (z === 19 ? -14.6 : 14.6),
           turn: -Math.PI / 2,
           shirt: suit,
           k: 0.15,

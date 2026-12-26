@@ -23,16 +23,21 @@ export type Pair = [string, string];
  * How strong a school's average starter is, on the pro scale. A college starter at a good program is about where a
  * mid-round pick is (60 to 66); only the best players on the best teams reach the 70s the first round is drafted from.
  */
-export const COLLEGE_BASE = 49;
-export const COLLEGE_PER_PULL = 0.22;
+/*
+ * Dec 25, 2026: the spread from the weakest program to the best went from 12 points to 19. At 12 a mid-table team beat a
+ * top-five one about one time in six in the game engine; a 10-point gap (Houston at Alabama) makes it about one in
+ * fourteen, which is what such a game is. A middle program (pull 70) sits where it did.
+ */
+export const COLLEGE_BASE = 40.6;
+export const COLLEGE_PER_PULL = 0.34;
 
 /** How strong each school is this year (average starter, 0–99), from its pull plus a seeded swing. */
 export function schoolStrengths(seed: number, year: number): Record<string, number> {
   const out: Record<string, number> = {};
   for (const s of SCHOOLS) {
     const rng = rngFor(seed, "str", s.ab, year);
-    // Pull 40 → about 53, pull 96 → about 65; a program can be up or down a few points in a given year.
-    out[s.ab] = Math.round((COLLEGE_BASE + s.p * COLLEGE_PER_PULL + rng.normal() * 2.6) * 10) / 10;
+    // Pull 40 → about 54, pull 96 → about 73; a program can be up or down a couple of points in a given year.
+    out[s.ab] = Math.round((COLLEGE_BASE + s.p * COLLEGE_PER_PULL + rng.normal() * 2.2) * 10) / 10;
   }
   return out;
 }

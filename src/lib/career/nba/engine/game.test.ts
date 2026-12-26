@@ -5,26 +5,10 @@ import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { CALLS, HoopSim } from "@/lib/rebuild/nba/play/sim";
 import { CareerGame, momentsFor, runsFor } from "./game";
 import { toGame } from "./player";
-import { mePlayer } from "./player.test";
+import { askFor, mePlayer, squad } from "./made-up";
 import { Thumb } from "./thumb";
 
-const POS = ["PG", "SG", "SF", "PF", "C"] as const;
-export function squad(tag: string, lvl: number, n = 10): PPlayer[] {
-  return Array.from({ length: n }, (_, k) => {
-    const pos = POS[k % 5]!;
-    const big = k % 5;
-    const v = lvl - (k >= 5 ? 6 : 0);
-    return { id: `${tag}${k}`, n: `${tag.toUpperCase()} Player${k}`, j: String(k + 10), p: pos, ht: 74 + big * 2.5, wt: 190 + big * 16, a: { ins: v + big * 2, mid: v, tp: v - big * 3, ft: v, hnd: v - big * 4, pas: v - big * 3, orb: v - 12 + big * 6, drb: v - 8 + big * 5, idf: v - 10 + big * 5, pdf: v - big * 2, stl: v - 5, blk: v - 16 + big * 6, ath: v, iq: v }, td: { us: 50, t3: 40 - big * 6, rim: 45 + big * 6, fd: 40 } };
-  });
-}
-export function askFor(mode: GameMode, seed = 11, over: Partial<GameAsk> = {}): GameAsk {
-  const player = over.player ?? mePlayer(1, 1, 25);
-  const side = (tag: string, name: string, lvl: number) => ({ name, ab: tag.toUpperCase(), c: "#112233", c2: "#ffffff", ovr: lvl + 2, roster: squad(tag, lvl) });
-  const ask: GameAsk = { sport: "nba", mode, level: "pro", seed, player, us: side("u", "Us", 76), them: side("t", "Them", 76), home: true, role: { starter: true, share: 0.7 }, trust: 60, chem: 60, ...over };
-  // The world hands him over already on his team's roster (in place of the teammate at his position).
-  const at = ["PG", "SG", "SF", "PF", "C"].indexOf(ask.player.pos);
-  return { ...ask, us: { ...ask.us, roster: (ask.us.roster as PPlayer[]).map((p, k) => (k === at ? toGame(ask.player) : p)) } };
-}
+export { askFor, squad };
 /** Play a whole career game with a scripted thumb. */
 export function playOut(ask: GameAsk, skill = 0.7) {
   const game = new CareerGame(ask);

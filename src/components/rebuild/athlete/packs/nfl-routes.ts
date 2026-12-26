@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "5c87f05f",
-  bytes: 84898,
+  file: "a5a9c7fd",
+  bytes: 86069,
   like: {
     rlBlast: "rlFire",
     rlHop: "rlFire",
@@ -35,5 +35,7 @@ export default {
     rcLock: "blDrive",
     rcCrack: "rlFire",
     rcShield: "rlFire",
+    brReady: "stRb2",
+    brCall: "stRb2",
   },
 };

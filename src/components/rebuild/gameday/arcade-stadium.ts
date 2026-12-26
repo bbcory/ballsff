@@ -9,6 +9,7 @@
  * Nearly everything that stands still is one mesh with its light baked into its colors, so the whole place is about twenty draws.
  */
 import * as THREE from "three";
+import { SeeMen } from "./see-men";
 
 import { FIELD_W } from "@/lib/rebuild/play/design";
 import type { PlaySim } from "@/lib/rebuild/play/sim";
@@ -603,9 +604,10 @@ function standing(t: Teams, h: Home): Baked {
         true,
       );
   }
-  // Both sidelines: benches with backs, a tent, tables with orange tubs, and heaters.
+  // Both sidelines: benches with backs, a tent, tables with orange tubs, and heaters. (The offense's on the left, whoever is at home:
+  // the field turns round with the ball, and the people on the benches turn with it.)
   for (const sx of [-1, 1]) {
-    const col = sx < 0 ? t.home : t.away;
+    const col = sx < 0 ? t.near : t.far;
     for (const k of [-1, 0, 1]) {
       const z = -50 + k * 11.5;
       b.add(box(1.1, 0.3, 9.6, 0.12), WHITE, [sx * (HALF + 7.2), 0.75, z]).add(
@@ -790,26 +792,6 @@ const finishOf = (h: Hour) => {
   c = clamp( c, 0.0, 1.0 ); c = mix( c * 12.92, 1.055 * pow( c, vec3( 1.0 / 2.4 ) ) - 0.055, step( 0.0031308, c ) );
   c = mix( c, c * c * ( 3.0 - 2.0 * c ), ${h.finish.contrast.toFixed(3)} );`;
 };
-
-// ---------------------------------------------------------------- seeing the man with the ball
-
-/**
- * Past the line the camera comes down behind the runner, and two linemen can stand right in front of him. Anybody nearer
- * than he is goes thin inside a soft oval round him. It is done with the smooth-edge samples every dot already has (and a
- * fine screen of dots where a phone has none), so nothing has to be sorted and nothing jumps.
- */
-const SEE_GLSL = `
-uniform vec4 uSee; uniform vec3 uSeeK; uniform float uSolid; float seeA = 1.0;
-float seeDot( vec2 p ) { vec2 a = mod( floor( p ), 4.0 ), b = mod( a, 2.0 ), c = floor( a * 0.5 ); return ( ( b.x * 2.0 + b.y * 3.0 - 4.0 * b.x * b.y ) * 4.0 + ( c.x * 2.0 + c.y * 3.0 - 4.0 * c.x * c.y ) + 0.5 ) / 16.0; }
-void main() {
-  if ( uSeeK.y > 0.01 && uSolid < 0.5 ) {
-    float front = uSeeK.x - vViewPosition.z;
-    if ( front > 0.0 ) {
-      seeA = 1.0 - uSeeK.y * ( 1.0 - smoothstep( 0.55, 1.0, length( ( gl_FragCoord.xy - uSee.xy ) / uSee.zw ) ) ) * smoothstep( 0.0, 0.8, front );
-      float dot4 = seeDot( gl_FragCoord.xy ) - 0.5;
-      if ( uSeeK.z > 0.5 ) { if ( seeA < 0.999 ) seeA += dot4 * 0.25; if ( seeA < 0.03 ) discard; } else if ( seeA + dot4 < 0.5 ) discard;
-    }
-  }`;
 
 // ---------------------------------------------------------------- the arena
 
@@ -1244,7 +1226,7 @@ export class Arena {
         { sharp: 8 },
       );
     }
-    const house = `${h}${h2}${a}${t.homeName}${t.awayName}${t.mark}`;
+    const house = `${h}${h2}${a}${css(t.near)}${t.homeName}${t.awayName}${t.mark}`;
     if (house !== this.built || !same) {
       this.built = house;
       this.crowd!.dress(t);
@@ -1506,81 +1488,14 @@ export class Arena {
 
   /** Yards the camera goes up over a finished pile, so he is seen from above and not through five men. The stage eases to it. */
   pile = 0;
-  private see = {
-    uSee: { value: new THREE.Vector4(0, 0, 1, 1) },
-    uSeeK: { value: new THREE.Vector3(0, 0, 1) },
-  };
-  private wide = new THREE.Vector2(1, 1);
+  private men = new SeeMen();
   /** Everybody on the field learns to go thin (once for each new body). */
   seeThrough(bodies: THREE.Object3D) {
-    for (const root of bodies.children) if (!this.solid.has(root)) this.learn(root);
+    this.men.learnAll(bodies);
   }
-  private watched: THREE.Object3D | null = null;
-  /** For each man, whether he is the one being watched. */
-  private solid = new Map<THREE.Object3D, { value: number }>();
-  private learn(root: THREE.Object3D) {
-    const own = { value: 0 };
-    root.traverse((o) => {
-      const m = (o as THREE.SkinnedMesh).isSkinnedMesh
-        ? ((o as THREE.SkinnedMesh).material as THREE.MeshStandardMaterial)
-        : null;
-      if (!m?.isMeshStandardMaterial || m.userData["see"]) return;
-      m.userData["see"] = true;
-      const [paint, key] = [m.onBeforeCompile, m.customProgramCacheKey()];
-      m.onBeforeCompile = (sh, r) => {
-        paint.call(m, sh, r);
-        Object.assign(sh.uniforms, this.see, { uSolid: own });
-        sh.fragmentShader = sh.fragmentShader
-          .replace("void main() {", SEE_GLSL)
-          .replace(
-            "#include <opaque_fragment>",
-            "#include <opaque_fragment>\ngl_FragColor.a = uSeeK.z > 0.5 ? seeA : 1.0;",
-          );
-      };
-      m.alphaToCoverage = true;
-      m.customProgramCacheKey = () => `${key}-see`;
-      m.needsUpdate = true;
-    });
-    // (Men who have left the field, on a new down with new bodies, are forgotten.)
-    for (const old of this.solid.keys()) if (!old.parent) this.solid.delete(old);
-    this.solid.set(root, own);
-  }
-  /**
-   * Once a frame, after the camera has moved: where the man with the ball is (null = nobody to keep in view). It comes and
-   * goes over about a third of a second, and stays on the last place he was while it goes.
-   */
-  watch(
-    who: THREE.Object3D | null,
-    chest: THREE.Vector3 | null,
-    top: number,
-    camera: THREE.PerspectiveCamera,
-    dt: number,
-  ) {
-    const k = this.see.uSeeK.value;
-    k.y += ((chest ? 0.93 : 0) - k.y) * (1 - Math.exp(-dt * (chest ? 6 : 5)));
-    if (!chest) return;
-    // (Never himself, however he is lying.)
-    if (who !== this.watched) {
-      this.watched = who;
-      for (const [root, own] of this.solid) own.value = root === who ? 1 : 0;
-    }
-    // The middle of him, standing or on the ground.
-    const tall = Math.max(1, top);
-    const v = chest
-      .clone()
-      .setY(Math.min(chest.y, tall * 0.5))
-      .applyMatrix4(camera.matrixWorldInverse);
-    const z = Math.max(1, -v.z);
-    const yard = this.wide.y / (2 * Math.tan((camera.fov * Math.PI) / 360)) / z;
-    v.applyMatrix4(camera.projectionMatrix);
-    this.see.uSee.value.set(
-      (v.x * 0.5 + 0.5) * this.wide.x,
-      (v.y * 0.5 + 0.5) * this.wide.y,
-      yard * 2.1,
-      yard * (1.1 + tall * 0.45),
-    );
-    // (The man he is wrestling with is as near as he is, and stays solid.)
-    k.x = z - 0.55;
+  /** Once a frame, after the camera has moved (see-men.ts). */
+  watch(...a: Parameters<SeeMen["watch"]>) {
+    this.men.watch(...a);
   }
 
   /** The runner's feet: a small puff every few strides, bigger the faster he goes. */
@@ -1669,8 +1584,7 @@ export class Arena {
 
   /** What this phone can carry (pace.ts): beams go first, then the short grass, mist and rain, then half of the upper deck. */
   level(n: number, high: number, wide = high) {
-    this.wide.set(wide, high);
-    this.see.uSeeK.value.z = n < 3 ? 1 : 0;
+    this.men.size(wide, high, n < 3);
     this.lvl = n;
     this.high.value = high * 0.62;
     this.air.level(n);

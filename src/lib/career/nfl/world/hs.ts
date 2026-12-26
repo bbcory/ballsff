@@ -11,6 +11,9 @@ import { school, schoolsIn } from "./schools";
 import { newRun, otherHs, hsTeam, weekOptions, castName, setPerson } from "./run";
 import type { HsState, NflWorld, SchedGame } from "./state";
 import { clamp, rngFor } from "./util";
+import { STARTERS_AT, promisedAt, spotAt } from "./college";
+
+const nth = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 
 export const HS_GAMES = 5;
 export const MAX_VISITS = 2;
@@ -99,6 +102,8 @@ export function refreshInterest(w: NflWorld, hs: HsState, p: CareerPlayer, facts
       fresh.push(s.ab);
     }
   }
+  // Where he'd stand at each school that has offered, as he is today.
+  for (const ab of hs.offers) (hs.spot ??= {})[ab] = spotAt(w.seed, ab, p, w.start + 1).place;
   // Best programs first.
   hs.offers.sort((a, b) => school(b).p - school(a).p || a.localeCompare(b));
   for (const ab of fresh.sort((a, b) => school(b).p - school(a).p)) facts.push({ k: "offer", v: ab, t: `${school(ab).name} offered` });
@@ -153,7 +158,8 @@ function visitTodo(hs: HsState): Todo {
 
 function offerNote(_w: NflWorld, hs: HsState, ab: string): string {
   const s = school(ab);
-  return [s.nick, `Interest ${hs.interest[ab] ?? 0}`, hs.promise[ab] ?? ""].filter(Boolean).join(" · ");
+  const place = hs.spot?.[ab];
+  return [s.nick, `Interest ${hs.interest[ab] ?? 0}`, place ? `You'd be ${nth(place)} on the chart` : "", hs.promise[ab] ?? ""].filter(Boolean).join(" · ");
 }
 
 function scoutsLine(hs: HsState): string {
@@ -170,9 +176,16 @@ function walkOnOptions(w: NflWorld): string[] {
 export function doVisit(w: NflWorld, hs: HsState, p: CareerPlayer, ab: string, facts: Fact[]): string[] {
   hs.visits.push(ab);
   const notes: string[] = [`Visited ${school(ab).name}.`];
-  if (needAt(w.seed, ab, p.pos, w.start) >= 0.62) {
-    hs.promise[ab] = "Promised a real shot to start as a freshman";
-    notes.push(`${school(ab).name}'s coaches told you you'd compete to start right away.`);
+  // What they tell him is what their room at his position says (college.ts `spotAt`), not a sales line.
+  const spot = spotAt(w.seed, ab, p, w.start + 1);
+  (hs.spot ??= {})[ab] = spot.place;
+  if (promisedAt(p.pos, spot.place)) {
+    hs.promise[ab] = spot.place <= (STARTERS_AT[p.pos] ?? 1) ? "Promised the starting job is yours to lose" : "Promised a real shot to start as a freshman";
+    const first = spot.place <= (STARTERS_AT[p.pos] ?? 1);
+    notes.push(`${school(ab).name}'s coaches showed you the depth chart: you'd be ${nth(spot.place)} of ${spot.of} at ${p.pos}. ${first ? "They told you the job is yours to lose." : "They told you you'd compete to start right away."}`);
+  } else {
+    delete hs.promise[ab];
+    notes.push(`${school(ab).name}'s coaches were straight with you: you'd be ${nth(spot.place)} of ${spot.of} at ${p.pos} as a freshman. You'd have to wait or win it.`);
   }
   facts.push({ k: "visit", v: ab, t: `Took an official visit to ${school(ab).name}` });
   refreshInterest(w, hs, p, facts);

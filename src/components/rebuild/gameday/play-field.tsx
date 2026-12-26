@@ -27,7 +27,7 @@ import { arcadeNow, arcadeWord, drawArcade, koSays, NOTHING, nowKey, stageWord, 
 import { ArcadeMeter, ArcadePad, DodgeButton } from "./arcade-pad";
 import { CareerPad, padOf, type PadMode } from "./career-pad";
 import { AIM_KEY, camPref, movesPref, type TapThrow } from "./prefs";
-import { SwipeReader, type Swipe } from "./swipe";
+import { rushFor, SwipeReader, type Swipe } from "./swipe";
 import type { drawOverlay3d } from "./overlay3d";
 import { Tape } from "./replay";
 import { isPaused, isSideways, localDelta, localXY } from "./sideways";
@@ -92,7 +92,7 @@ function react(e: string, s: PlaySim, onD: boolean, buzz: boolean) {
 /** How many times each first-snaps reminder shows on this device. */
 const COACH_TIMES = 3;
 const COACH_KEY = "bb-jumpin-coach";
-type Coach = "pass" | "run" | "swipe";
+type Coach = "pass" | "run" | "swipe" | "rush";
 function coachCount(kind: Coach): number {
   try {
     const v = JSON.parse(localStorage.getItem(COACH_KEY) ?? "{}") as Record<string, unknown>;
@@ -160,6 +160,15 @@ function camWide(s: PlaySim, onD: boolean, h: number, cover: number): CamWant {
  * Where the 3D camera wants to be for this moment of the down. Behind your own team, high and wide while the
  * quarterback reads the field, then down and in close behind whoever has the ball.
  */
+/** Close on one man from in front of him and a little outside, where nobody stands between; `on` = it has begun, and creeps in. */
+export function starShot(e: { x: number; y: number; role: string }, onD: boolean, on: boolean): CamWant {
+  // (A man in the line has another a yard in front of him: him from the side.)
+  const line = /^(OL|DL|TE)/.test(e.role);
+  const out = e.x < FIELD_W / 2 ? -1 : 1;
+  const turn = (line ? 1.75 : 2.6) * out;
+  return { fx: e.x, fy: e.y, back: on ? 4.6 : 5.6, height: 2.1, ahead: 0, flip: onD, lift: 0, speed: 3, orbit: turn, pan: 1, lookUp: 1.1 };
+}
+
 function camFor(s: PlaySim, onD: boolean, cover: number, h: number, wide: boolean): CamWant {
   if (wide) return camWide(s, onD, h, cover);
   const b = s.ball;
@@ -237,7 +246,7 @@ export function PlayField({
    * his own feet and a CUT button, the ball is snapped for him once `ready` is true, and the run controls only
    * appear when the ball is his. Left out, nothing on this screen changes.
    */
-  career?: { me: string; /** Painted on the ground under him while his takeover is on (career/takeover.tsx). */ under?: { key: string; canvas: HTMLCanvasElement; color: string } | undefined; job: "qb" | "skill" | "def"; step: () => void; /** Arcade: nothing the person does matters any more this down, so it is hurried along. */ idle?: (() => boolean) | undefined; /** Which version of each move a player uses (stage3d.ts `anims`). */ anims?: Record<string, Partial<Record<string, string>>> | undefined; /** What players wear beyond the kit, by player id (gear3d.ts). */ gear?: Record<string, Record<string, string>> | undefined; /** Created players' own skin and hair, by player id. */ looks?: Record<string, HeadLook> | undefined } | undefined;
+  career?: { me: string; /** Painted on the ground under him while his takeover is on (career/takeover.tsx). */ under?: { key: string; canvas: HTMLCanvasElement; color: string } | undefined; /** The move he makes of it, on the snap it comes on for (comes-on.ts). */ comes?: string | undefined; /** That move on its own, the camera on him, before the play card comes up. */ star?: boolean | undefined; job: "qb" | "skill" | "def"; step: () => void; /** Arcade: nothing the person does matters any more this down, so it is hurried along. */ idle?: (() => boolean) | undefined; /** Which version of each move a player uses (stage3d.ts `anims`). */ anims?: Record<string, Partial<Record<string, string>>> | undefined; /** What players wear beyond the kit, by player id (gear3d.ts). */ gear?: Record<string, Record<string, string>> | undefined; /** Created players' own skin and hair, by player id. */ looks?: Record<string, HeadLook> | undefined } | undefined;
   /** The down being played. A new object = a new down. */
   sim: PlaySim | null;
   kit: Kit;
@@ -318,10 +327,11 @@ export function PlayField({
     }
   }, []);
   /** Camera feel: shake, a beat of slow motion, a held frame on a big hit, a zoom punch, and a color wash on a score or a turnover. */
-  const fx = useRef({ shake: 0, clock: 0, slow: 0, freeze: 0, punch: 0, wash: 0, washColor: "#ffffff" });
+  const fx = useRef({ shake: 0, clock: 0, slow: 0, freeze: 0, /** A knockout's held frame is on its way: seconds until it starts. */ koIn: 0, punch: 0, wash: 0, washColor: "#ffffff" });
   const bits = useRef(new Fx());
   const calm = useRef(false);
   /** A knockout's word, up for just under a second and gone with its down. */
+  const koOn = useRef<{ of: PlaySim; on: string } | null>(null);
   const [ko, setKo] = useState<{ text: string; of: PlaySim } | null>(null);
   useEffect(() => {
     if (!ko) return;
@@ -337,8 +347,13 @@ export function PlayField({
     return () => q.removeEventListener?.("change", set);
   }, []);
   const intro = useOpening(opening, "nfl", () => cb.current.sound && sfx.cheer(true));
+  /** Arcade, before the snap: a finger that came down on a receiver, until it is a tap (snap) or a hold (his hot route). */
+  const hold = useRef<{ id: number; timer: ReturnType<typeof setTimeout> } | null>(null);
+  useEffect(() => () => void (hold.current && clearTimeout(hold.current.timer)), []);
   /** Downs already reported (kept across re-renders so a result is never sent twice). */
   const camSim = useRef<PlaySim | null>(null);
+  /** The down whose first moments are his alone (career, a takeover coming on). */
+  const starOf = useRef<PlaySim | null>(null);
   /** The line of scrimmage of a down whose opening camera move is still to come (the call sheet is covering it). */
   const introFor = useRef<number | null>(null);
   /** The tape of this down, and where a replay of it has got to (null = not replaying). */
@@ -419,17 +434,29 @@ export function PlayField({
         /* private mode: locked */
       }
     }
-    if (phase !== "run" || arcNow.mode !== "run" || !swipesRef.current || !sim || hinted.current === sim) return void (phase !== "run" && setHint(false));
+    const doing = arcNow.mode === "run" && phase === "run" ? ("swipe" as const) : arcNow.mode === "rush" ? ("rush" as const) : null;
+    if (!doing || !swipesRef.current || !sim || hinted.current === sim) return void (!doing && setHint(false));
     hinted.current = sim;
-    if (coachCount("swipe") >= COACH_TIMES) return;
-    bumpCoach("swipe");
+    if (coachCount(doing) >= COACH_TIMES) return;
+    bumpCoach(doing);
     setHint(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, sim, arcNow.mode]);
-  /** The swipe, as the runner's move. */
+  /** On defense: which way on the screen the ball is from your man (the picture is turned round, so left and right are too). */
+  const inward = (s: PlaySim): -1 | 1 => {
+    const me = s.userDef ? s.byId.get(s.userDef) : undefined;
+    return me && me.x < (s.carrier() ?? s.qb).x ? -1 : 1;
+  };
+  /** The swipe, as the runner's move (or, on defense, the way past the man blocking him). */
   const doSwipe = (w: Swipe | null) => {
     const s = simRef.current;
-    if (!w || !s || s.result || s.phase !== "run") return;
+    if (!w || !s || s.result) return;
+    if (cb.current.side === "d") {
+      const k = s.lockedBy ? rushFor(w, inward(s)) : null;
+      if (k !== null) s.rushMove(k);
+      return;
+    }
+    if (s.phase !== "run") return;
     const n = arcadeNow(s, "o", ballMine(s));
     if (n.mode !== "run") return;
     if (w === "left" || w === "right") s.juke(w === "left" ? -1 : 1);
@@ -569,6 +596,7 @@ export function PlayField({
       fx.current.slow = Math.max(0, fx.current.slow - dt);
       // A held frame on the big hits: the play stops dead for a few hundredths of a second, then carries on.
       fx.current.freeze = Math.max(0, fx.current.freeze - dt);
+      if (fx.current.koIn > 0 && (fx.current.koIn -= dt) <= 0) fx.current.freeze = 0.1;
       // A solo game stops while the pause menu is up. (The catch is never slowed down: it has to play the same online.)
       const held = isPaused() && !cb.current.human;
       acc += fx.current.freeze > 0 || held ? 0 : dt * (fx.current.slow > 0 ? 0.35 : s.arc && cb.current.career?.idle?.() ? 1.5 : 1);
@@ -615,10 +643,10 @@ export function PlayField({
         // The hit lands: hold the frame (never online, where both phones share one clock) and punch the camera in.
         const solo = !cb.current.human;
         if (e === "sack" || e === "pick" || e === "fumble" || e === "truck" || e === "broken") {
-          if (solo) fx.current.freeze = 0.09;
+          if (solo && fx.current.koIn <= 0) fx.current.freeze = 0.09;
           fx.current.punch = 1;
         } else if (e === "pass" || e === "run") {
-          if (solo) fx.current.freeze = 0.045;
+          if (solo && fx.current.koIn <= 0) fx.current.freeze = 0.045;
           fx.current.punch = Math.max(fx.current.punch, 0.45);
         } else if (e === "td") {
           fx.current.punch = 1;
@@ -647,7 +675,8 @@ export function PlayField({
           }
           if (e.startsWith("ko:")) {
             // (Never held online, where both phones share one clock, or with motion turned down.)
-            if (!cb.current.human && !calm.current) fx.current.freeze = 0.1;
+            // It starts a few frames in, when both men are in the pose: held on the first one he would still be running.
+            if (!cb.current.human && !calm.current) fx.current.koIn = 0.07;
             fx.current.punch = 1;
             fx.current.shake = 12;
             // One big word, in place of the small ones over the two men.
@@ -655,6 +684,8 @@ export function PlayField({
             bits.current.tags = bits.current.tags.filter((t) => t.id !== by && t.id !== on);
             const says = koSays(e);
             if (says) setKo({ text: says, of: s });
+            // (Not the tackler a runner flattened: that play goes on without him.)
+            if (!e.startsWith("ko:koTruck")) koOn.current = { of: s, on: on ?? "" };
           }
           if (e.startsWith("fire:")) {
             fx.current.wash = 0.6;
@@ -750,6 +781,8 @@ export function PlayField({
         flip: onD,
         me: cb.current.career?.me,
         under: cb.current.career?.under,
+        comes: cb.current.career?.comes,
+        star: cb.current.career?.star,
         cut: cb.current.career?.job === "skill" && s.phase === "live" && !cb.current.calling ? s.nextBreak() : undefined,
         aim: aim && t?.kind === "aim" ? { x: aim.x, y: aim.y, kind: aim.kind, on: aim.on, free: freeAim.current, settle: Math.min(1, (now - t.dragAt) / 450), pull: [t.x, t.y, t.cx, t.cy] as [number, number, number, number] } : undefined,
       };
@@ -788,6 +821,9 @@ export function PlayField({
         o3.gear = cb.current.career?.gear ?? NO_ANIMS;
         o3.looks = cb.current.career?.looks ?? NO_LOOKS;
         const want = camFor(s, onD, cover, v.h, v.w > v.h);
+        // A knockout that ended the down: in low and close on the man it happened to, so it can be seen through a pile.
+        const hit = koOn.current?.of === s && s.result && !calm.current ? s.byId.get(koOn.current.on) : undefined;
+        if (hit) Object.assign(want, { fx: hit.x, fy: hit.y, back: 7.4, height: 3.1, ahead: 0, pan: 0.9, speed: 9, lift: Math.max(want.lift, 18) });
         // Career, a back or receiver: the camera is on him until the ball is somebody's.
         const cm = cb.current.career?.job === "skill" ? s.byId.get(cb.current.career.me) : undefined;
         if (cm && (s.phase === "pre" || s.phase === "motion")) want.fx = (want.fx + cm.x) / 2;
@@ -798,9 +834,15 @@ export function PlayField({
         // (Not when the play on the same down changed: that flew the camera in from the stands on every tap of the sheet.)
         const was = camSim.current;
         const sameDown = !!was && was !== s && !was.result && was.phase === "pre" && was.o.los === s.o.los;
+        // Career: his takeover has just come on. A cut to him from the front, a slow push in, and a cut back.
+        const star = cb.current.career?.star && !calm.current && s.phase === "pre" ? s.byId.get(cb.current.career.me) : undefined;
+        const starred = starOf.current;
+        starOf.current = star ? s : null;
         const hidden = cb.current.covered;
         if (hidden) introFor.current = s.o.los;
-        if (((was !== s && !sameDown) || (introFor.current !== null && !hidden)) && s.phase === "pre") {
+        if (star) o3.aim(starShot(star, onD, starred === s), dt, starred !== s);
+        else if (starred === s) o3.aim(want, dt, true);
+        else if (((was !== s && !sameDown) || (introFor.current !== null && !hidden)) && s.phase === "pre") {
           introFor.current = null;
           o3.aim({ ...want, back: want.back * 1.45, height: want.height * 1.7, orbit: onD ? -0.22 : 0.22, speed: 9 }, dt, true);
         } else o3.aim(want, dt, was !== s && !sameDown);
@@ -848,6 +890,11 @@ export function PlayField({
       // During the play the whole right half of the field is the action button, and a quick tap on the left half switches.
       const [lx, ly, lw] = localXY(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
       if (lx > lw * 0.5) {
+        if (s.arc && swipesRef.current && s.lockedBy) {
+          // Held up: the swipe is the way he tries to get past.
+          if (!flick.current) flick.current = { id: e.pointerId, read: new SwipeReader(performance.now(), lx, ly) };
+          return;
+        }
         const a = { id: e.pointerId, at: performance.now(), x: lx, y: ly, fired: false };
         act.current = a;
         // Getting off a block or making the tackle can't wait for the finger to lift. With the ball in the air the
@@ -918,6 +965,20 @@ export function PlayField({
           }
           if (d < bd) [best, bd] = [r.role as Slot, d];
         }
+        // Arcade: a quick tap always snaps, wherever it lands; holding on a man is what picks him. (A thumb going for the
+        // snap used to give the nearest receiver a new route.) With his tray already open a tap still goes to the next man.
+        if (best && s.arc && !cb.current.busy) {
+          const slot = best;
+          if (hold.current) clearTimeout(hold.current.timer);
+          const timer = setTimeout(() => {
+            hold.current = null;
+            if (simRef.current !== s || s.phase !== "pre" || cb.current.covered || cb.current.calling) return;
+            if (cb.current.buzz) haptic("medium");
+            cb.current.onPick?.(slot);
+          }, 340);
+          hold.current = { id: e.pointerId, timer };
+          return;
+        }
         if (best) return cb.current.onPick(best);
       }
       // With a tray open a tap on the grass only puts it away.
@@ -975,6 +1036,12 @@ export function PlayField({
   };
   const onUp = (e: PEvent) => {
     const s = simRef.current;
+    if (hold.current?.id === e.pointerId) {
+      clearTimeout(hold.current.timer);
+      hold.current = null;
+      if (s && s.phase === "pre" && !cb.current.locked && !cb.current.covered && !cb.current.calling) s.snap();
+      return;
+    }
     const a = act.current;
     if (flick.current?.id === e.pointerId) {
       const [lx, ly] = localXY(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
@@ -1041,6 +1108,10 @@ export function PlayField({
 
   /** The system took the touch away (a call, a gesture, a second finger on some phones): drop it, throw nothing. */
   const onCancel = (e: PEvent) => {
+    if (hold.current?.id === e.pointerId) {
+      clearTimeout(hold.current.timer);
+      hold.current = null;
+    }
     if (act.current?.id === e.pointerId) act.current = null;
     if (flick.current?.id === e.pointerId) flick.current = null;
     const t = touch.current;
@@ -1174,12 +1245,12 @@ export function PlayField({
         {arc && !(career && padMode && arcNow.mode !== "tackle") && (phase === "live" || phase === "run") && arcNow.mode && arcNow.mode !== "pass" ? (
           <div className="flex items-end justify-between">
             {pad}
-            <ArcadePad swipes={swipes} hint={hint} air={airOpen} one={!!career} now={arcNow} tell={tell} sim={() => simRef.current} ring={catchRing} />
+            <ArcadePad inward={sim ? inward(sim) : 1} swipes={swipes} hint={hint} air={airOpen} one={!!career} now={arcNow} tell={tell} sim={() => simRef.current} ring={catchRing} />
           </div>
         ) : career && padMode && (phase === "live" || phase === "run") ? (
           <div className="flex items-end justify-between">
             {pad}
-            <CareerPad mode={padMode} tell={tell} sim={() => simRef.current} ring={catchRing} />
+            <CareerPad mode={padMode} swipes={arc && swipes && padMode === "rush" ? { hint, inward: sim ? inward(sim) : 1 } : undefined} tell={tell} sim={() => simRef.current} ring={catchRing} />
           </div>
         ) : side === "d" && phase === "live" ? (
           <div className="flex items-end justify-between">

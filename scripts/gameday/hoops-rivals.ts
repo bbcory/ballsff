@@ -6,7 +6,7 @@
  */
 import { readFileSync } from "node:fs";
 import { makeRng } from "../../src/lib/games/rng";
-import { cueFor } from "../../src/lib/rebuild/nba/play/arcade";
+import { cueFor, READ } from "../../src/lib/rebuild/nba/play/arcade";
 import { PERSON, WholeThumb, type Buttons, type DefStyle, type OffStyle } from "../../src/lib/rebuild/nba/play/bot";
 import { GuestLink, HostLink, type NetInput, type Snap } from "../../src/lib/rebuild/nba/play/net";
 import { HoopSim, toPlayer, type PPlayer } from "../../src/lib/rebuild/nba/play/sim";
@@ -23,6 +23,8 @@ const roster = (t: number, edge = 0): PPlayer[] => {
 };
 /** One number of the average player changed: NOTICE, MISREAD or REACT (what the referee calls borrowing), or LATE for a good one 83 ms slower. */
 const env = process.env;
+// (Trying numbers of `read` without touching the rules: READX='{"take":0.1}')
+if (env["READX"]) Object.assign(READ, JSON.parse(env["READX"]!));
 if (env["NOTICE"]) Object.assign(PERSON.ordinary, { sees: PERSON.sharp.sees });
 if (env["MISREAD"]) Object.assign(PERSON.ordinary, { wrong: PERSON.sharp.wrong, jumpy: PERSON.sharp.jumpy });
 if (env["REACT"]) Object.assign(PERSON.ordinary, { react: PERSON.sharp.react, sd: PERSON.sharp.sd, least: PERSON.sharp.least });
@@ -65,6 +67,10 @@ for (let g = 0; g < games; g++) {
     };
   } else b = new WholeThumb(sim, second, makeRng(seed * 31 + 2), ...KIND[B]!);
   if (A === "silent") a.silent = true;
+  // (MOVES=0 or 3: how often A makes a dribble move, against how often a good player does.)
+  // (LOBS=1: A throws every lob the moment it is there.)
+  if (process.env["LOBS"]) a.lobs = true;
+  if (process.env["MOVES"]) a.moves = Number(process.env["MOVES"]);
   if (B === "silent") b.silent = true;
   if (process.env["STEER"]) a.steers = b.steers = true;
   let lead = 0;

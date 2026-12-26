@@ -4,7 +4,7 @@ import { ChevronRight, Lock } from "lucide-react";
 import { RARITIES, type AnimSet, type BadgeDef, type Build, type BuilderTable, type CareerPlayer, type CareerSave } from "@/lib/career/contract";
 import { badgeBudget, featsOf, ovrOf, tableOf, type Kit } from "@/lib/career/core";
 import { categories, spendOf, usedIn } from "@/lib/career/badge-points";
-import { animOpen, breakthrough, breakWorth, buildOf, raiseMax, canHave, loadCost, place, retoolOk, retoolPoints, tierFor, toggleBadge, attrsOf } from "@/lib/career/math";
+import { animOpen, breakthrough, buildOf, raisedTo, canHave, loadCost, place, retoolOk, retoolPoints, tierFor, toggleBadge, attrsOf } from "@/lib/career/math";
 import { abilitiesOf, carried, sliceOk } from "@/lib/career/pie";
 import { feet, POS_LONG } from "@/lib/career/stats";
 import { Page } from "@/components/rebuild/app/frame";
@@ -27,6 +27,9 @@ export interface TabProps {
   set: (s: CareerSave) => void;
   colors: { c: string; c2: string; word: string };
 }
+
+/** Basketball files its badges under short codes. */
+const KIND: Record<string, string> = { sht: "Shooting", fin: "Finishing", ply: "Playmaking", def: "Defense", reb: "Rebounding", phy: "Physical", sig: "Takeover" };
 
 export function PlayerTab({ kit, save, set, colors }: TabProps) {
   const [open, setOpen] = useState<Open>(null);
@@ -77,6 +80,8 @@ export function PlayerTab({ kit, save, set, colors }: TabProps) {
         {row("look", "Look and gear", "Hair, build, tattoos, what you wear")}
         {canTool && row("retool", "Re-tool your build", "Once a year, before the first game", true)}
       </ul>
+      {/* (Only where the new builder is the one he'd get.) */}
+      {arcade && !p.open && <p className="mt-3 px-1 text-[13px] leading-snug text-muted-foreground">Made in the earlier builder, so he plays the way he always has{p.pie ? ", with one takeover" : ""}. Players you make now have two.</p>}
       <Wear v={p.wear} />
       {open === "skills" && <Skills kit={kit} p={p} put={put} onBack={() => setOpen(null)} />}
       {open === "pie" && p.pie && (
@@ -116,7 +121,7 @@ export function PlayerTab({ kit, save, set, colors }: TabProps) {
 
 const carriedNames = (t: BuilderTable, p: CareerPlayer) => {
   const c = carried(t, p);
-  return c ? `${c.main.ability.name} and ${c.second.ability.name}` : "";
+  return c ? `${c.main.ability.name}${c.also ? `, ${c.also.ability.name}` : ""} and ${c.second.ability.name}` : "";
 };
 
 function Wear({ v }: { v: number }) {
@@ -153,13 +158,13 @@ function Skills({ kit, p, put, onBack }: { kit: Kit; p: CareerPlayer; put: (p: C
         {[...group.attrs, ...(g === t.groups[0]!.k ? Object.keys(p.now).filter((k) => !attrsOf(t).includes(k)) : [])].map((k) => {
           const now = p.now[k] ?? 0;
           const ceil = p.ceil[k] ?? 0;
-          const can = !t.attrName[k] ? false : raise ? ceil < raiseMax(t, p, k) : p.points > 0 && now < ceil;
+          const can = !t.attrName[k] ? false : raise ? raisedTo(t, p, k) > ceil : p.points > 0 && now < ceil;
           return (
             <li key={k}>
               <button type="button" disabled={!can} onClick={() => (haptic("light"), put(raise ? breakthrough(p, k, t) : place(p, k)))} className="cr-skill">
                 <span>
                   <b>{t.attrName[k] ?? "Feel for the game"}</b>
-                  <small>{!t.attrName[k] ? "Comes from playing and film" : raise ? (can ? `Ceiling ${ceil}, up ${Math.min(breakWorth(ceil), raiseMax(t, p, k) - ceil)}` : "As far as your build can go") : now >= ceil ? "At its ceiling" : `Can reach ${ceil}`}</small>
+                  <small>{!t.attrName[k] ? "Comes from playing and film" : raise ? (can ? `Ceiling ${ceil}, up ${raisedTo(t, p, k) - ceil}` : "As far as your build can go") : now >= ceil ? "At its ceiling" : `Can reach ${ceil}`}</small>
                 </span>
                 <Bar now={now} ceil={ceil} />
                 <strong>{now}</strong>
@@ -200,7 +205,7 @@ function Badges({ kit, save, put, onBack }: { kit: Kit; save: CareerSave; put: (
           <i style={{ width: `${(used / max) * 100}%` }} />
         </span>
       </div>
-      <Chips label="Kind" value={g} options={groups.map((x) => ({ v: x, label: x }))} onPick={setG} />
+      <Chips label="Kind" value={g} options={groups.map((x) => ({ v: x, label: KIND[x] ?? x }))} onPick={setG} />
       <div className="cr-badges">
         {defs.filter((d) => d.group === g).map((d) => {
           const b = p.badges[d.id] ?? { xp: 0, tier: 0 };
@@ -267,6 +272,9 @@ function Badges({ kit, save, put, onBack }: { kit: Kit; save: CareerSave; put: (
 function lockedBy(a: AnimSet, p: CareerPlayer, t: BuilderTable): string {
   if (!sliceOk(a, p.pie)) return `Not for your archetype. It takes a build with ${a.slice!.any.map((k) => [...t.pies.skill, ...t.pies.body].find((s) => s.k === k)?.name.toLowerCase()).filter(Boolean).join(" or ")} at ${a.slice!.pct}%`;
   const size = [a.body?.minHt ? `${feet(a.body.minHt)} or taller` : "", a.body?.maxHt ? `${feet(a.body.maxHt)} or shorter` : "", a.body?.maxWt ? `${a.body.maxWt} lb or less` : ""].filter(Boolean);
+  // One rating short: where it opens, and where he is.
+  const miss = Object.entries(a.need).filter(([k, v]) => (p.now[k] ?? 0) < v);
+  if (p.pie?.open && miss.length) return `Opens at ${miss.map(([k, v]) => `${v} ${(t.attrName[k] ?? k).toLowerCase()} (he's at ${p.now[k] ?? 0})`).join(" and ")}${p.anims[a.slot] === a.id ? ". You picked this one" : ""}`;
   return `Needs ${[...Object.entries(a.need).map(([k, v]) => `${t.attrName[k] ?? k} ${v}`), ...size].join(", ")}`;
 }
 
@@ -279,7 +287,8 @@ function Moves({ anims: every, p, table: t, put, onBack }: { anims: AnimSet[]; p
       {!slots.length && <p className="text-[15px] text-muted-foreground">Moves aren't in for this sport yet.</p>}
       {slots.map(([slot, name]) => {
         const list = anims.filter((a) => a.slot === slot);
-        const cur = p.anims[slot] ?? list.find((a) => animOpen(a, p))?.id;
+        const want = list.find((a) => a.id === p.anims[slot]);
+        const cur = want && (animOpen(want, p) || !p.pie?.open) ? want.id : p.pie?.open && want ? [...list].filter((a) => animOpen(a, p)).sort((x, y) => Object.values(y.need).reduce((n, v) => n + v, 0) - Object.values(x.need).reduce((n, v) => n + v, 0))[0]?.id : (p.anims[slot] ?? list.find((a) => animOpen(a, p))?.id);
         return (
           <section key={slot} className="mb-5">
             <h2 className="rx-h !mb-2 !mt-0">{name}</h2>

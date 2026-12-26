@@ -132,7 +132,11 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
       }),
     );
   };
+  /** Basketball's arcade game: the coach's minutes follow how he plays (lib/career/nba/world/minutes.ts). */
+  const earn = { earn: sport === "nba" && !!arcade };
   const doTodo = (t: Todo, input?: { option?: string; score?: number }) => work(() => settle(act(kit, save, t.id, input)));
+  /** Starring a teammate or letting one go (components/career/guys.tsx). */
+  const guyAct = (todo: "guy:star" | "guy:drop", option: string) => work(() => settle(act(kit, save, todo, { option })));
   const start = (t: Todo) => {
     haptic("light");
     if (t.kind === "advance") return doTodo(t);
@@ -143,7 +147,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     haptic("medium");
     if (mode === "sim")
       return work(() => {
-        const out = simGame(kit, save, t.id);
+        const out = simGame(kit, save, t.id, earn);
         set(out.save);
         setTodo(null);
         setAfter({ ask: out.ask, result: out.result, out });
@@ -151,7 +155,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     const Screen = await loadGameScreen(sport);
     if (!Screen) return;
     setTodo(null);
-    setGame({ ask: askFor(kit, save, t.id, mode), todo: t.id, Screen });
+    setGame({ ask: askFor(kit, save, t.id, mode, earn), todo: t.id, Screen });
   };
   const readAll = () => {
     let s = save;
@@ -173,7 +177,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
             <span className="block truncate font-display text-[1.3rem] leading-none">
               {p.first} {p.last}
             </span>
-            <span className="mt-1 block truncate text-[12px] text-muted-foreground">
+            {/* (Room under the line for its tails: cut to its own height it lost the bottom of every g and p.) */}
+            <span className="mt-0.5 block truncate text-[12px] leading-snug text-muted-foreground">
               {now.stage === "retired" ? "Retired" : `${team?.name ?? "Between teams"}, ${now.when}`}
             </span>
           </span>
@@ -243,15 +248,15 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         )}
         {view === "player" && <PlayerTab kit={kit} save={save} set={set} colors={colors} />}
         {view === "phone" && <PhoneTab save={save} onRead={() => setReading(true)} />}
-        {view === "season" && <SeasonTab kit={kit} save={save} onDraft={kit.world.draftNight(save.world) ? () => setDraft(true) : undefined} />}
-        {view === "legacy" && <LegacyTab kit={kit} save={save} colors={colors} />}
+        {view === "season" && <SeasonTab kit={kit} save={save} onDraft={kit.world.draftNight(save.world) ? () => setDraft(true) : undefined} onGuy={guyAct} />}
+        {view === "legacy" && <LegacyTab kit={kit} save={save} colors={colors} onGuy={guyAct} />}
       </main>
       </FiguresOff.Provider>
       <Dock label="Career" value={view} items={TABS} onPick={go} />
 
       {todo?.kind === "game" && (
         <Page title={todo.title} onBack={() => setTodo(null)}>
-          <Pregame ask={askFor(kit, save, todo.id, "sim")} canPlay={can.game} onPlay={(m) => void play(todo, m)} />
+          <Pregame ask={askFor(kit, save, todo.id, "sim", earn)} canPlay={can.game} onPlay={(m) => void play(todo, m)} />
         </Page>
       )}
       {todo && (todo.kind === "drill" || todo.kind === "combine") && (
@@ -389,6 +394,33 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   );
 }
 
+/** Real minutes a full game takes a man who plays `mins` of it (measured: scripts/gameday/career-minutes.ts). */
+const playTime = (mins: number) => Math.max(2, Math.round(mins * 0.55));
+
+/** Before a game: starter or bench, how many minutes and why, and what would earn more. */
+function Minutes({ ask }: { ask: GameAsk }) {
+  const { starter, mins = 0, of = 48, more = 0, base, share, rival } = ask.role;
+  const up = base === undefined ? 0 : Math.round((share - base) * of);
+  const pos = ask.player.pos;
+  return (
+    <section className="rx-panel mt-4 p-4" aria-label="Your minutes">
+      <p className="font-display text-[1.7rem] leading-none">{starter ? "Starting" : "Off the bench"}</p>
+      <p className="mt-1 text-[16px] font-semibold leading-snug">
+        About {mins} of {of} minutes
+      </p>
+      <span className="relative mt-3 block h-2.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+        <span className="absolute inset-y-0 left-0 bg-primary/35" style={{ width: `${(more / of) * 100}%` }} />
+        <span className="absolute inset-y-0 left-0 bg-primary" style={{ width: `${(mins / of) * 100}%` }} />
+      </span>
+      {more > mins && <p className="mt-2.5 text-[15px] leading-snug">Earn {more} by playing well. Coach leaves a hot hand in.</p>}
+      <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground">
+        {base === undefined ? "Everybody here is playing for a job. Coach sets the minutes." : rival ? (rival.ahead ? `You're rated ${rival.mine}. ${rival.name}, ahead of you at ${pos}, is ${rival.ovr}.` : `You're rated ${rival.mine}, first at ${pos}. ${rival.name}, behind you, is ${rival.ovr}.`) : "You're the only one at your spot."}
+        {base === undefined ? "" : up > 0 ? ` Your play has earned you ${up} extra.` : up < 0 ? ` Your last games cost you ${-up}.` : " A good night adds a minute or two to the next one. A bad one costs them."}
+      </p>
+    </section>
+  );
+}
+
 function Pregame({ ask, canPlay, onPlay }: { ask: GameAsk; canPlay: boolean; onPlay: (m: "full" | "moments" | "sim") => void }) {
   const [a, b] = ask.home ? [ask.them, ask.us] : [ask.us, ask.them];
   return (
@@ -405,7 +437,7 @@ function Pregame({ ask, canPlay, onPlay }: { ask: GameAsk; canPlay: boolean; onP
         </span>
       </div>
       {ask.stakes && <p className="mt-4 text-center text-[17px] font-semibold leading-snug">{ask.stakes}</p>}
-      <p className="mt-1.5 text-center text-[14px] text-muted-foreground">{ask.role.starter ? "You're starting." : ask.role.share > 0.3 ? "You're coming off the bench." : "Be ready. You may not get much."}</p>
+      {ask.role.mins !== undefined ? <Minutes ask={ask} /> : <p className="mt-1.5 text-center text-[14px] text-muted-foreground">{ask.role.starter ? "You're starting." : ask.role.share > 0.3 ? "You're coming off the bench." : "Be ready. You may not get much."}</p>}
       {(ask.goals?.length ?? 0) > 0 && (
         <ul className="rx-panel rx-rows mt-4">
           {ask.goals!.map((g) => (
@@ -419,13 +451,13 @@ function Pregame({ ask, canPlay, onPlay }: { ask: GameAsk; canPlay: boolean; onP
         <button type="button" disabled={!canPlay} onClick={() => onPlay("full")} className="rx-choice disabled:opacity-45">
           <span>
             <b>Play the game</b>
-            <span>{canPlay ? "Every play you're out there for. About ten minutes." : "Not ready yet"}</span>
+            <span>{canPlay ? ask.role.mins !== undefined ? `Every minute coach gives you, start to finish. About ${playTime(ask.role.mins)} minutes of your time.` : "Every play you're out there for. About ten minutes." : "Not ready yet"}</span>
           </span>
         </button>
         <button type="button" disabled={!canPlay} onClick={() => onPlay("moments")} className="rx-choice disabled:opacity-45">
           <span>
             <b>Just the moments</b>
-            <span>{canPlay ? "The four to six that decide it. About three minutes." : "Not ready yet"}</span>
+            <span>{canPlay ? ask.role.mins !== undefined ? "You play four to six short spells that decide it. The rest of your minutes are played for you. About three minutes." : "The four to six that decide it. About three minutes." : "Not ready yet"}</span>
           </span>
         </button>
         <button type="button" onClick={() => onPlay("sim")} className="rx-choice">

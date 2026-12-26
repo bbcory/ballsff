@@ -1,10 +1,12 @@
 /** Career — after a game: the score, his night, what it taught him. */
-import { ArrowUp } from "lucide-react";
+import { useState } from "react";
+import { ArrowUp, Sparkles } from "lucide-react";
 import type { CareerSport, GameAsk, GameResult } from "@/lib/career/contract";
 import { RARITIES } from "@/lib/career/contract";
 import type { Kit, Out } from "@/lib/career/core";
 import { gameLine } from "@/lib/career/stats";
 import { clean, letter } from "./bits";
+import { BoxPage } from "./box-score";
 import { Page } from "@/components/rebuild/app/frame";
 
 export function AfterGame({ kit, sport, ask, result, out, attrName, onDone }: { kit: Kit; sport: CareerSport; ask: GameAsk; result: GameResult; out: Out; attrName: Record<string, string>; onDone: () => void }) {
@@ -12,9 +14,13 @@ export function AfterGame({ kit, sport, ask, result, out, attrName, onDone }: { 
   const fired = Object.entries(result.fired).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 4);
   // What moved the furthest toward its next point tonight.
   const close = Object.entries(out.save.player.part).filter(([k, v]) => v > 0.25 && attrName[k] && !out.gains?.some((g) => g.k === k)).sort((a, b) => b[1] - a[1]).slice(0, 4);
-  const badge = (id: string) => kit.engine.badges.find((b) => b.id === id)?.name ?? id;
+  // (An ability of his shows up beside the badges, under its own name.)
+  const pies = kit.engine.tables[ask.player.pos]?.pies;
+  const ability = (id: string) => [...(pies?.skill ?? []), ...(pies?.body ?? [])].flatMap((s) => [s.main, s.second, s.alt?.main, s.alt?.second, s.alt?.pure]).find((a) => a?.id === id)?.name;
+  const badge = (id: string) => kit.engine.badges.find((b) => b.id === id)?.name ?? ability(id) ?? id;
   // "Won" is already on the scoreboard.
   const moment = result.moments.find((m) => m.text.length > 14)?.text;
+  const [box, setBox] = useState(false);
   return (
     <Page title={result.won ? "Win" : "Loss"} onBack={onDone} foot={<button type="button" onClick={onDone} className="rx-cta">Done</button>}>
       <div className="cr-score" style={{ "--cr-a": clean(ask.us.c), "--cr-b": clean(ask.them.c) } as React.CSSProperties}>
@@ -39,6 +45,12 @@ export function AfterGame({ kit, sport, ask, result, out, attrName, onDone }: { 
         </dl>
       </div>
       {moment && <p className="mt-4 text-[15px] font-semibold leading-snug">{moment}</p>}
+      {result.box && (
+        <button type="button" onClick={() => setBox(true)} className="rx-alt mt-4">
+          Box score
+        </button>
+      )}
+      {box && result.box && <BoxPage sport={sport} box={result.box} us={ask.us.name} them={ask.them.name} head={`${result.won ? "Won" : "Lost"} ${result.score[0]}-${result.score[1]}`} onBack={() => setBox(false)} />}
       {(ask.goals?.length ?? 0) > 0 && (
         <ul className="rx-panel rx-rows mt-4">
           {ask.goals!.map((g, i) => (
@@ -49,10 +61,17 @@ export function AfterGame({ kit, sport, ask, result, out, attrName, onDone }: { 
           ))}
         </ul>
       )}
-      {((out.gains?.length ?? 0) > 0 || (out.badges?.length ?? 0) > 0 || (out.points?.length ?? 0) > 0) && (
+      {((out.moves?.length ?? 0) > 0 || (out.gains?.length ?? 0) > 0 || (out.badges?.length ?? 0) > 0 || (out.points?.length ?? 0) > 0) && (
         <>
           <h2 className="rx-h !mb-2">You got better</h2>
           <ul className="rx-panel rx-rows">
+            {out.moves?.map((m) => (
+              <li key={m.name} className="flex min-h-12 items-center gap-3 px-4 text-[15px]">
+                <Sparkles className="h-4 w-4 text-primary" aria-hidden />
+                <span className="flex-1 font-semibold">{m.name}</span>
+                <span className="text-muted-foreground">{m.mine ? "He has it now" : "New move open"}</span>
+              </li>
+            ))}
             {out.points?.map((x) => (
               <li key={x.name} className="flex min-h-12 items-center gap-3 px-4 text-[15px]">
                 <i className="cr-gem" data-tier={3} aria-hidden />

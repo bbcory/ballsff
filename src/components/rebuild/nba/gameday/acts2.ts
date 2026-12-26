@@ -6,7 +6,9 @@
 import type { Move } from "@/components/rebuild/athlete/athlete-data";
 import { ready } from "@/components/rebuild/athlete/packs";
 import type { Ent, Ev, PPlayer } from "@/lib/rebuild/nba/play/sim";
+import type { Skills } from "../../gameday/fit";
 import { roll } from "./finishes";
+import { leaning } from "./handle";
 
 const big = (p: PPlayer) => p.ht >= 81;
 
@@ -63,6 +65,8 @@ export const POOLS = {
   lunge: ["x_lunge", "x_overreach"],
   // The same, when he is on the move again before a man could be down and up: he nearly goes, and doesn't.
   nearly: ["x_skate", "x_overreach", "x_grab"],
+  // Really broken, and still up. On his feet: the game slides him, and a hand on the floor (x_plant) would be dragged along.
+  shook: ["x_windmill", "x_skate", "x_overreach", "x_windmill"],
   pick: ["c_pick", "c_snag"],
   swatBig: ["g_swat", "g_smash", "g_sweep"],
   // From behind (pack nba-chase), by what the game says it was as his hand got there.
@@ -80,6 +84,9 @@ export const POOLS = {
   passNear: ["p_hand", "p_shovel"],
   passBack: ["p_back", "p_drop"],
   passLob: ["p_lob", "p_over"],
+  // (Pack nba-lobs.) Up off the backboard, and going up for a lob.
+  passGlass: ["p_glass", "p_glass2", "p_glass"],
+  takeLob: ["c_lob", "c_lob1", "c_lob"],
   passOne: ["p_one", "p_push", "p_scoop"],
   passLook: ["p_nolook", "p_back"],
   // Catches: standing, on the run, off to one side, up high, big men, and a ball that is simply there.
@@ -99,10 +106,10 @@ export type Pool = keyof typeof POOLS;
 export const KIN = (p: Pool) => (/^pass/.test(p) ? "pass" : /^(take|got)/.test(p) ? "take" : /^board/.test(p) ? "board" : p === "wide" ? "contest" : p === "three" || p === "slam" ? "cheer" : p);
 /** One of a pool, by the step it happened on, and never the one he did last. (Its own name, whether or not its pack is here yet: two
  *  phones must agree on what came before. `ready` turns it into what can be shown.) */
-export function oneOf(pool: Pool, id: string, n: number, last = ""): string {
+export function oneOf(pool: Pool, id: string, n: number, last = "", sk?: Skills): string {
   // (A list of one has nothing else to offer: the same again.)
   const all = POOLS[pool] as readonly string[], l = all.length > 1 ? all.filter((m) => m !== last) : all;
-  return l[Math.floor(roll(pool, n, id) * l.length)]!;
+  return leaning(l, roll(pool, n, id), sk);
 }
 /** A wind-up, or a lunge, by which way it goes from him: `a` radians, + = to his left. `right` = the ball is in his right hand. */
 export interface Aim {
@@ -182,6 +189,7 @@ const TO_RIGHT = new Set(["p_bounce1", "p_drop"]);
 export function passPool(side: number, far: number, hands: number, st?: string, going = 0): Pool {
   const a = Math.abs(side);
   if (st === "onehand" && a < 0.7) return "passOne";
+  if (st === "glass") return "passGlass";
   if (st === "nolook") return "passLook";
   // (Further round than he can throw it across himself.)
   if (a > 1.85) return "passBack";
@@ -234,3 +242,17 @@ export function fallAt(t: number, T: number, n: number, m: number): number {
 export const lostTo = (how: string): string => (how === "reject" ? "v_back" : how === "pin" ? "v_pinned" : "v_strip");
 /** Held stances, that the game's clock runs. */
 export const HELD = new Set<string>([...POOLS.up, ...POOLS.box]);
+
+/** Who a move has beaten. Mostly the man guarding him; but the defense may have switched in the same step, and then it is the one who has lost his
+ *  feet over it, not the one who has just taken over. (`stun` runs down by one in the step it is given.) */
+export function beatenMan(h: { man: number; side: number; x: number; y: number }, beat: number, ents: readonly { i: number; side: number; stun: number; x: number; y: number }[]): number {
+  const mine = ents[h.man];
+  const hit = (o: { stun: number }) => o.stun >= beat - 1;
+  if (beat < 4 || (mine && hit(mine))) return h.man;
+  let [best, far] = [h.man, 9];
+  for (const o of ents) {
+    const d = Math.hypot(o.x - h.x, o.y - h.y);
+    if (o.side !== h.side && hit(o) && d < far) [best, far] = [o.i, d];
+  }
+  return best;
+}
