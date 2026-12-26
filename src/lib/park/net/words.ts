@@ -78,6 +78,8 @@ export class ParkWords {
           if (k === this.seat || k === s.host || s.here[k] === was.here[k]) continue;
           if (!s.here[k] && k === this.left && now - this.leftAt < 8000) continue;
           if (now - this.began < WORDS.settle && !s.away[k] && !this.out.has(k)) continue;
+          // A phone not heard yet in this game, or heard just now for the first time: its page was loading. No news.
+          if (!s.away[k] && !this.out.has(k) && (!s.met[k] || !was.met[k])) continue;
           // "Back" is news only about somebody who was said to be gone: at the start of a game everybody's phone is
           // heard for the first time, and that is nobody coming back.
           if (s.here[k] && !this.out.delete(k)) continue;
