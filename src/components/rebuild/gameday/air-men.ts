@@ -391,7 +391,8 @@ export class AirMan {
       near = { at, k: [one === 1 ? 0 : 1, one === 0 ? 0 : 1], one, left: t };
       if (soon.his) {
         const u = 1 - t / BENDS;
-        if (u > 0) this.pull = { by: [at[0] - p[0], at[1] - p[1], at[2] - p[2]], k: u * u * (3 - 2 * u) };
+        // (A touch that is over stays on him for a moment by the rules: the ball isn't coming to him any more, it is somebody else's to draw.)
+        if (u > 0 && (!c0 || c0.t > w.t - 0.03)) this.pull = { by: [at[0] - p[0], at[1] - p[1], at[2] - p[2]], k: u * u * (3 - 2 * u) };
         if (this.pull) this.holds = { one, to: p, e: 1, rest: null };
       }
     }
