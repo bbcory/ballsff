@@ -103,7 +103,7 @@ export function ownArena(
     glow = 1;
     finish: string;
     readonly sunAt = new THREE.Vector3();
-    sunAxes: readonly THREE.Vector3[];
+    sunAxes: readonly THREE.Vector3[] = [];
     readonly cold = false;
     private hour: Hour;
     private shared: Shared = {
@@ -140,16 +140,6 @@ export function ownArena(
       this.finish = finishOf(h);
       this.glow = h.glow;
       // (Where the sun stands, and the two directions its shadows are snapped along.)
-      this.sunAt.set(...h.key.at);
-      const m = new THREE.Matrix4().lookAt(
-        this.sunAt,
-        new THREE.Vector3(),
-        new THREE.Vector3(0, 1, 0),
-      );
-      this.sunAxes = [
-        new THREE.Vector3().setFromMatrixColumn(m, 0),
-        new THREE.Vector3().setFromMatrixColumn(m, 1),
-      ];
       this.rings = new Rings(this.shared);
       this.ribbons = new ArcadeRibbons(this.shared);
       this.sparks = new ArcadeSparks(this.shared, this.high);
@@ -171,6 +161,16 @@ export function ownArena(
       this.park.scale.setScalar(1 / 3);
       this.place =
         look.make(this.park, (o) => (this.trash.push(o), o), this.parkT, size, lite, pieces) ?? {};
+      this.sunAt.set(...(this.place.sun ?? h.key.at));
+      const m = new THREE.Matrix4().lookAt(
+        this.sunAt,
+        new THREE.Vector3(),
+        new THREE.Vector3(0, 1, 0),
+      );
+      this.sunAxes = [
+        new THREE.Vector3().setFromMatrixColumn(m, 0),
+        new THREE.Vector3().setFromMatrixColumn(m, 1),
+      ];
       this.group.add(this.park);
       this.stadium = {
         group: this.group,
