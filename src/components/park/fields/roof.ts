@@ -200,6 +200,8 @@ export function make(
   const FENCE = where.fence.x * 3;
   const FH = where.fence.high * 3;
   const [XE, ZN, ZF] = [H + EDGE, EZ + EDGE, -L - EZ - EDGE];
+  /** Half the width of the open middle of the far end. */
+  const GAP = H * 0.52;
   /** The plant deck: a step up along the left edge of the far half, with stairs at its near end. */
   const DECK = { x0: -XE, x1: -(H + 13), z0: -L * 0.5, z1: ZF, h: 8 };
   const bk = new Baker({
@@ -294,7 +296,11 @@ export function make(
   // The tower we stand on, going down out of sight, and the wall round its top.
   box(hard, 2 * XE + 3, 700, ZN - ZF + 3, col("#6a6078"), 0, -350.5, (ZN + ZF) / 2, { r: 1 });
   for (const s of [-1, 1]) box(hard, 1.5, 3.5, ZN - ZF, wall, s * (XE - 0.75), 1.75, (ZN + ZF) / 2);
-  for (const z of [ZN - 0.75, ZF + 0.75]) box(hard, 2 * XE, 3.5, 1.5, wall, 0, 1.75, z);
+  box(hard, 2 * XE, 3.5, 1.5, wall, 0, 1.75, ZN - 0.75);
+  // The far end is open in the middle: only a low edge there, and then the drop and the city.
+  for (const s of [-1, 1])
+    box(hard, XE - GAP, 3.5, 1.5, wall, s * (GAP + (XE - GAP) / 2), 1.75, ZF + 0.75);
+  box(hard, 2 * GAP, 1.1, 1.5, wall, 0, 0.55, ZF + 0.75);
   // The fence at the sideline (posts and rails; the link is one sheet further down), or a low rail with it left out.
   for (const s of [-1, 1])
     if (fenceOn) {
@@ -536,10 +542,59 @@ export function make(
   }
   for (let x = -XE - 40; x < XE + 40;) {
     const w = 70 + rnd() * 70;
-    tower(x + w / 2, ZF - 70 - rnd() * 30, w, 80 + rnd() * 30, -30 - rnd() * 100, n++);
+    if (Math.abs(x + w / 2) > GAP + 50 + w / 2)
+      tower(x + w / 2, ZF - 70 - rnd() * 30, w, 80 + rnd() * 30, -30 - rnd() * 100, n++);
     tower(x + w / 2, ZN + 80 + rnd() * 30, w, 80, -40 - rnd() * 90, n++, 0.25);
     x += w + 14;
   }
+  // Straight out from the open far end: a street far below running away from us, lamps down both kerbs, a cross
+  // street or two, and the buildings that line it with their windows lit, lower near us and mixed further out.
+  const STREET = -230;
+  lamp.add(
+    new THREE.PlaneGeometry(64, 4400),
+    col("#ffb070").multiplyScalar(0.11),
+    at(0, STREET - 1, ZF - 2300, -Math.PI / 2),
+  );
+  for (const d of [1500, 2700])
+    lamp.add(
+      new THREE.PlaneGeometry(2400, 50),
+      col("#ffb070").multiplyScalar(0.09),
+      at(0, STREET - 1, ZF - d, -Math.PI / 2),
+    );
+  for (let d = 200; d < 4400; d += lite ? 150 : 75)
+    for (const s of [-1, 1])
+      bulbs.push({
+        at: [s * 30, STREET + 8, ZF - d],
+        size: 13,
+        kind: 0,
+        c: col(d % 300 < 75 ? "#ff6a5a" : "#ffd9a0").multiplyScalar(0.8),
+      });
+  for (const d of [1500, 2700])
+    for (let x = -1100; x <= 1100; x += lite ? 220 : 110)
+      if (Math.abs(x) > 40)
+        bulbs.push({
+          at: [x, STREET + 8, ZF - d - 22],
+          size: 13,
+          kind: 0,
+          c: col("#ffd9a0").multiplyScalar(0.7),
+        });
+  for (const s of [-1, 1])
+    for (let d = 60; d < 3600;) {
+      const dep = 110 + rnd() * 120;
+      if (!((d < 1500 && d + dep > 1470) || (d < 2700 && d + dep > 2670))) {
+        const w = 110 + rnd() * 80;
+        tower(
+          s * (GAP + 48 + w / 2),
+          ZF - d - dep / 2,
+          w,
+          dep,
+          d < 500 ? -40 - rnd() * 110 : -170 + rnd() * 190,
+          n++,
+          0.5,
+        );
+      }
+      d += dep + 10;
+    }
   // Further out: towers, some of them taller than we are (none between the roof and the low sun).
   for (let i = 0; i < (lite ? 34 : 60); i++) {
     const a = (i / (lite ? 34 : 60)) * TAU + rnd() * 0.1;
@@ -549,6 +604,8 @@ export function make(
     // (Most of the city is below us: the skyline lies under the eye, and a few tall ones stand up at the sides.)
     const tall = i % 6 === 0 && Math.abs(x) > 330;
     const top = sunward ? -120 - rnd() * 160 : tall ? 120 + rnd() * 380 : -190 + rnd() * 210;
+    // (Nothing stands in the street.)
+    if (z < ZF && Math.abs(x) < GAP + 130) continue;
     tower(x, z, 70 + rnd() * 80, 70 + rnd() * 80, top, n++, 0.36);
   }
   g.add(solid(hard, keep));
@@ -574,8 +631,8 @@ export function make(
 
   // ── the board: on a frame on the far wall, right of the middle, and its twin at the near end ──
   for (const [x, z] of [
-    [H * 0.2, ZF + 1.5],
-    [-H * 0.2 - 34, ZN - 1.5],
+    [H * 0.56, ZF + 1.5],
+    [-H * 0.56 - 34, ZN - 1.5],
   ] as const)
     for (const dx of [2, 32]) box(hard, 0.5, 14, 0.5, steel, x + dx, 7, z, { r: 0.05 });
   const board = new Board(
@@ -589,8 +646,8 @@ export function make(
       star: col("#ffd9a0"),
     },
     [
-      { a: [H * 0.2, 13, ZF + 2.2], b: [H * 0.2 + 34, 13, ZF + 2.2], h: 10.6 },
-      { a: [-H * 0.2, 13, ZN - 2.2], b: [-H * 0.2 - 34, 13, ZN - 2.2], h: 10.6 },
+      { a: [H * 0.56, 13, ZF + 2.2], b: [H * 0.56 + 34, 13, ZF + 2.2], h: 10.6 },
+      { a: [-H * 0.56, 13, ZN - 2.2], b: [-H * 0.56 - 34, 13, ZN - 2.2], h: 10.6 },
     ],
     keep,
     1.1,
@@ -655,9 +712,14 @@ export function make(
     [-L - EZ, -1, 0, 0.9],
     [EZ, 1, Math.PI, 0.45],
   ] as const) {
-    for (let r = 0; r < 2; r++)
-      for (let x = -H * 1.1; x <= H * 1.1; x += 2.5)
-        if (rnd() < (r ? share * 0.4 : share * 0.9))
+    // (At the far end they stand in two groups at the corners, three deep, and the middle is left free.)
+    const open = out < 0;
+    for (let r = 0; r < (open ? 3 : 2); r++)
+      for (let x = -XE + 8; x <= XE - 8; x += 2.5)
+        if (
+          !(open && Math.abs(x) < GAP + 2) &&
+          rnd() < (open ? 0.92 - r * 0.2 : r ? share * 0.4 : share * 0.9)
+        )
           add(
             x + (rnd() - 0.5) * 0.6,
             0,
@@ -667,7 +729,8 @@ export function make(
             r > 0 || Math.round(x / 2.5) % 7 !== 0,
           );
     for (let x = -XE + 6; x < XE - 14; x += 3)
-      if (rnd() < share * 0.6) add(x, 3.5, zl + out * (EDGE - 1.6), turn, 1, true);
+      if (!(open && Math.abs(x) < GAP + 2) && rnd() < share * 0.6)
+        add(x, 3.5, zl + out * (EDGE - 1.6), turn, 1, true);
   }
   const people = new People(
     lite ? all.filter((_, i) => i % 2 === 0) : all,
@@ -690,11 +753,12 @@ export function make(
   g.add(
     sky(
       {
-        low: col("#ff9a52"),
-        mid: col("#b84a72"),
+        low: col("#ffa24e"),
+        mid: col("#e0567e"),
         high: col("#2a2460"),
         orb: SUN,
-        orbC: col("#ffd08a").multiplyScalar(1.5),
+        orbC: col("#ffb878").multiplyScalar(0.9),
+        band: 0.045,
         orbSize: 0.004,
         stars: lite ? 0 : 0.3,
       },

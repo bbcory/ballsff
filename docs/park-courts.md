@@ -317,3 +317,10 @@ Numbers at 50 by 40 yards: whole frame with 22 men 98 draws, 443k triangles; one
 290k (stadium with 22: 73, 297k); lighter build stepped down 68 draws, 165k. Seen: the short-field picture and one
 from the side. Not seen: touchdown, upright, lighter build, the vent and skylight close up, any of the three answers
 moving. Typecheck not run to the end by this chat.
+
+**The Roof, second pass (Dec 26).** The far end is open in the middle: a low edge, then a street far below running
+straight away with lamps down both kerbs and two cross streets, lined by buildings with lit windows. The people
+there stand in two groups at the corners, three deep; the board moved to the right corner. The sky is pink over
+orange from low down (`sky()` took a `band` for how high the lowest color reaches; the other places keep 0.16).
+14 men: 61 draws, 294k triangles in one plain picture. The skylight was looked at once, close up: a raised kerb with
+lit glass and three bars, plain but clear. The upright and lighter-build pictures were not taken again.

@@ -395,6 +395,8 @@ export function sky(
     orbC: THREE.Color;
     orbSize: number;
     stars: number;
+    /** How high the lowest color reaches before the middle one has taken over (0.16 unless given). */
+    band?: number;
   },
   keep: Keep,
 ) {
@@ -405,6 +407,7 @@ export function sky(
       depthWrite: false,
       fog: false,
       uniforms: {
+        band: { value: o.band ?? 0.16 },
         low: { value: o.low },
         mid: { value: o.mid },
         high: { value: o.high },
@@ -414,11 +417,11 @@ export function sky(
         stars: { value: o.stars },
       },
       vertexShader: `varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); gl_Position = p.xyww; }`,
-      fragmentShader: `uniform vec3 low; uniform vec3 mid; uniform vec3 high; uniform vec3 orb; uniform vec3 orbC; uniform float orbSize; uniform float stars; varying vec3 vD;
+      fragmentShader: `uniform float band; uniform vec3 low; uniform vec3 mid; uniform vec3 high; uniform vec3 orb; uniform vec3 orbC; uniform float orbSize; uniform float stars; varying vec3 vD;
       void main() {
         vec3 d = normalize(vD);
         float y = max(d.y, 0.0);
-        vec3 c = mix(low, mid, smoothstep(0.0, 0.16, y));
+        vec3 c = mix(low, mid, smoothstep(0.0, band, y));
         c = mix(c, high, smoothstep(0.1, 0.7, y));
         float a = dot(d, orb);
         c += orbC * (smoothstep(1.0 - orbSize, 1.0 - orbSize * 0.82, a) + pow(max(a, 0.0), 24.0) * 0.35 + pow(max(a, 0.0), 4.0) * 0.12);
