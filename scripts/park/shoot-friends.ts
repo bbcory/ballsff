@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { createServer } from "vite";
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const [MS = "75", LOST = "0.05", WHICH = "tall"] = process.argv.slice(2);
+const [MS = "75", LOST = "0.05", WHICH = "tall", VERSUS = ""] = process.argv.slice(2);
 const out = "../../source/shots/park-online",
   dbg = 9870 + Math.floor(Math.random() * 60),
   dir = `${tmpdir()}/bb-park-online-${dbg}`;
@@ -73,6 +73,19 @@ const waits = new Map<number, (v: any) => void>();
 ws.onmessage = (e) => {
   const m = JSON.parse(String(e.data));
   if (m.id) waits.get(m.id)?.(m.result ?? m.error);
+  else if (
+    m.method === "Runtime.consoleAPICalled" &&
+    (m.params.type === "error" || m.params.type === "warning")
+  )
+    console.log(
+      `page ${m.params.type}:`,
+      (m.params.args ?? [])
+        .map((a: { value?: unknown; description?: string }) =>
+          String(a.value ?? a.description ?? ""),
+        )
+        .join(" ")
+        .slice(0, 300),
+    );
   else if (m.method === "Runtime.exceptionThrown")
     console.log(
       "page error:",
@@ -117,7 +130,7 @@ async function play(tag: string, sideways: boolean) {
     mobile: false,
   });
   await call("Page.navigate", {
-    url: `http://127.0.0.1:${port}/friends.html?phones=2&ms=${MS}&lost=${LOST}${sideways ? "&sideways=1" : ""}`,
+    url: `http://127.0.0.1:${port}/friends.html?phones=2&ms=${MS}&lost=${LOST}${sideways ? "&sideways=1" : ""}${VERSUS ? "&versus=1" : ""}`,
   });
   await Bun.sleep(1500);
   await js(HELP);
@@ -151,7 +164,7 @@ async function play(tag: string, sideways: boolean) {
   );
   await until(
     "both in the room",
-    "says(0).includes('Sam') && says(1).includes('Waiting for Cory')",
+    "says(0).includes('Sam') && (says(1).includes('Waiting for Cory') || says(1).includes(\"I'm ready\"))",
     12,
   );
   await Bun.sleep(400);
@@ -159,8 +172,11 @@ async function play(tag: string, sideways: boolean) {
   console.log("phone 1:", await js("says(0)"));
   console.log("phone 2:", await js("says(1)"));
   console.log("start:", await js("tap(0, 'Play')"));
-  await until("a court on both", "[0,1].every((k) => F(k).querySelector('canvas'))", 60);
-  await Bun.sleep(9000);
+  // What the second phone says in the first seconds after the start (it has to get into the game by itself).
+  for (let k = 0; k < 9; k++) {
+    await Bun.sleep(1000);
+    console.log(`  ${k + 1} s:`, String(await js("says(1)")).slice(0, 110));
+  }
   await shot(`${tag}4-game`);
   await Bun.sleep(12000);
   await shot(`${tag}5-game-later`);

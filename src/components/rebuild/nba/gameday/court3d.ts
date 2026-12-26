@@ -1530,6 +1530,9 @@ export class Court3D {
   }
   private landing: Landing | null = null;
   private trailAt = 0;
+  /** The park: a blocked shot on its way into the fence with fire behind it, and how fast it was going a step ago. */
+  private sent = false;
+  private flew: [number, number] = [0, 0];
   /** The park: his team is on fire. */
   private burning(sim: HoopSim, i: number) {
     const f = (sim.arc as { fire?: readonly number[] } | null | undefined)?.fire;
@@ -1540,9 +1543,9 @@ export class Court3D {
   private checked = "";
   private across: { a: number; b: number; off: readonly [readonly [number, number], readonly [number, number]]; at: readonly [readonly [number, number], readonly [number, number]]; k: number } | null = null;
   private back: { team: number; n: number } | null = null;
-  /** How far a man in a check is drawn from where the game has him: what is painted round his feet goes with him. */
+  /** How far a man in a check, or walking off, is drawn from where the game has him: what is painted round his feet goes with him. */
   private stepped(i: number, way: "x" | "z") {
-    return this.across && (this.across.a === i || this.across.b === i) ? (this.rigs[i]?.aside[way] ?? 0) : 0;
+    return this.off || (this.across && (this.across.a === i || this.across.b === i)) ? (this.rigs[i]?.aside[way] ?? 0) : 0;
   }
   private checks(sim: HoopSim, dt: number) {
     // (From the basket until the two of them have the ball between them.)
@@ -1655,7 +1658,7 @@ export class Court3D {
     else if (own.k === "down") {
       // (Which way he slides is on the game's floor: turned round for the away team, as a wind-up is. The falls drawn for it once they are here.)
       const [x, z] = this.flip ? [-(own.dx ?? 0), -(own.dy ?? 0)] : [own.dx ?? 0, own.dy ?? 0];
-      if (ev.k === "down" && has("bk_sit", "nba")) this.rigs[ev.e]?.fall(ev.how, x, z, ev.T, ev.n);
+      if (ev.k === "down" && has("bk_sit", "nba")) this.rigs[ev.e]?.fall(ev.how, x, z, ev.T, ev.n, ev.how === "ankles" && ev.T >= 70 && this.park(sim) && this.burning(sim, ev.by) ? "bk_slide" : "");
       else this.rigs[own.e]?.falls(own.T ?? 60, x, z);
       // (Broken: the man with the ball has a moment to look at him.)
       if (ev.k === "down" && ev.how === "ankles") this.rigs[ev.by]?.admires(this.rigs[ev.e]!.root.position, ev.n);
@@ -1713,6 +1716,10 @@ export class Court3D {
       if (home(ev.e)) a?.cheer(big ? 0.95 : 0.5);
     } else if (ev.k === "block") {
       this.punch = 0.7;
+      if (this.rigs[ev.by]?.wild && ev.how !== "pin") {
+        this.sent = true;
+        this.punch = 1.2;
+      }
       a?.shout("BLOCKED!", home(ev.by));
       if (home(ev.by)) a?.cheer(0.9);
       // (Told what it was, and to a man who was told he was going up for it: his own jump has the rest of it, and so has the man he did it to.)
@@ -1746,7 +1753,7 @@ export class Court3D {
       if (!this.rigs[ev.by]?.risen("foul", ev.n)) this.rigs[ev.by]?.act((ev.n & 1) === 0 ? "what" : "sad");
       this.shared(sim, ev.on, ev.n, 0.5);
     } else if (ev.k === "ft") this.shared(sim, ev.e, ev.n, 0.35);
-    else if (ev.k === "final" && !sim.opts.start) {
+    else if (ev.k === "final" && (!sim.opts.start || this.park(sim))) {
       if (sim.score[0] > sim.score[1]) this.win();
       const won = sim.score[0] > sim.score[1] ? 0 : 1;
       if (this.park(sim) && has("e_stack", "nba")) this.off = new WalkOff(sim.ents.map((o) => ({ id: o.pl.id, won: o.team === won })), (infoOf("e_stack" as Move).n - 1) / 30 / 1.12, (i) => this.rigs[i]?.act("cheer", undefined, "e_stack", ev.n));
@@ -1913,7 +1920,7 @@ export class Court3D {
     this.clock += dt;
     const b = sim.ball;
     // (The park has one basket: nothing turns round when the ball changes hands.)
-    const flip = sim.game && sim.offTeam === 1 && !sim.park;
+    const flip = sim.game && sim.offTeam === 1 && !(sim.park && !sim.park.rules.full);
     if (flip !== this.flip) {
       this.swing = 0;
       // Same picture as a moment ago, then swing round to the other basket.
@@ -1969,6 +1976,7 @@ export class Court3D {
       cx.stop = sim.phase === "live" ? sim.n : cx.stop;
       cx.n = sim.n;
       cx.park = !!this.park(sim);
+      this.rigs[i]!.wild = cx.park && (e.pl.a.blk >= 80 || this.burning(sim, i));
       const tell = sim.arc?.tell;
       // (A person's own move is on its way already: that one is its own picture.)
       cx.tell = tell && tell.e === i && tell.beat === undefined ? { k: tell.k, move: tell.move, x: flip ? -tell.dx : tell.dx, z: flip ? -tell.dy : tell.dy, t: tell.t, T: tell.T, n: tell.n } : null;
@@ -2036,10 +2044,29 @@ export class Court3D {
     this.ball.position.set(wbx, by, wbz);
     this.ball.rotation.x = this.spin;
     this.ballBlob.position.set(wbx, 0.03, wbz);
+    // (The park: a block that goes into the fence. The fence feels it.)
+    const fence = !!(this.park(sim) as { swat?: boolean } | null)?.swat;
+    if (fence && b.state === "loose") {
+      const turned = this.flew[0] * b.vx < -4 || this.flew[1] * b.vy < -4;
+      if (turned && Math.hypot(...this.flew) > 12 && (b.x < 5 || b.x > CT.w - 5 || b.y > 41)) {
+        this.fx.spawn("star", wbx, by, wbz, this.sent ? 0xffc23a : 0xffffff, 1.6, this.sent ? 11 : 6, 0.45, 1);
+        this.fx.spawn("glow", wbx, by, wbz, this.sent ? 0xff7a1a : 0xffffff, 2, this.sent ? 13 : 7, 0.5, 0.8);
+        this.punch = Math.max(this.punch, this.sent ? 1.6 : 0.8);
+        this.sent = false;
+      }
+      this.flew = [b.vx, b.vy];
+    } else {
+      this.flew = [0, 0];
+      if (b.state === "held" || b.state === "pass") this.sent = false;
+    }
     // (The park's own dunks leave a trail: off the ball, and off his feet.)
     this.trailAt += dt;
     if (this.trailAt > 0.022) {
       this.trailAt = 0;
+      if (this.sent && b.state === "loose") {
+        this.fx.spawn("glow", wbx, by, wbz, 0xffa31a, 2.4, 0.5, 0.5, 0.8);
+        this.fx.spawn("glow", wbx, by, wbz, 0xff5a1a, 1.4, 2.2, 0.32, 0.4);
+      }
       for (const r of this.rigs) {
         if (!r.burns) continue;
         const { x, y, z } = r.root.position;

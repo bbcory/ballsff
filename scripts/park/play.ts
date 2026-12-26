@@ -5,10 +5,24 @@
  */
 import { makeRng } from "../../src/lib/games/rng";
 import { ParkGame } from "../../src/lib/park/game/game";
-import { PARK_TEAMS, testSquad } from "../../src/lib/park/game/teams";
+import { gymSides, parkOverall, parkSquad } from "../../src/lib/park/game/squad";
+import { man, PARK_TEAMS, testSquad } from "../../src/lib/park/game/teams";
 import { ParkThumb, type Skill } from "../../src/lib/park/game/thumbs";
 
 const [TEAM = "all", WHO = "good", N = "20", FROM = "1"] = process.argv.slice(2);
+// OVR=57: the person is a guard rated about that (every rating moved by the same amount), with teammates fitted to him.
+const squad = () => {
+  const want = Number(process.env["OVR"] ?? 0);
+  if (!want) return parkSquad();
+  let by = 0;
+  let me = man("you", "You", 1, "guard");
+  for (let k = 0; k < 60 && parkOverall(me) !== want; k++) {
+    by += parkOverall(me) < want ? 1 : -1;
+    me = man("you", "You", 1, "guard");
+    me.a = Object.fromEntries(Object.entries(me.a).map(([a, v]) => [a, Math.max(30, Math.min(99, v + by))])) as typeof me.a;
+  }
+  return parkSquad(me);
+};
 const env = process.env;
 console.log(`park-game ${env["COMMIT"] ?? ""} ${TEAM} ${WHO} ${N} games from seed ${FROM}${env["STEER"] ? " steering" : ""}${env["ONES"] ? " ones and twos" : ""}`);
 for (const t of PARK_TEAMS) {
@@ -17,7 +31,9 @@ for (const t of PARK_TEAMS) {
   const games = Number(N);
   for (let g = 0; g < games; g++) {
     const seed = Number(FROM) + g;
-    const game = new ParkGame({ seed, squad: testSquad(), seats: WHO === "none" ? [] : [0], foe: t.id, ...(env["ONES"] ? { ones: true } : {}) });
+    // GYM=1: the Old Gym, five on five on the whole floor (the team named only decides who has "been beaten").
+    const sides = env["GYM"] ? gymSides(null, [t.id], seed, PARK_TEAMS) : null;
+    const game = new ParkGame({ seed, squad: sides ? sides.squad : squad(), seats: WHO === "none" ? [] : [sides ? sides.squad.findIndex((p) => p.id === "you") : 0], foe: t.id, ...(sides ? { gym: { them: sides.them } } : {}), ...(env["ONES"] ? { ones: true } : {}) });
     const thumb = WHO === "none" ? null : new ParkThumb(game, makeRng(seed * 31 + 1), WHO as Skill, !!env["STEER"]);
     const sim = game.sim;
     let seen = 0;

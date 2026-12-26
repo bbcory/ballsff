@@ -37,15 +37,55 @@ Plain-words doc: docs/park-game.md (rules, teams, the measured table). This page
 - Doubling and denying the man who scores most of their baskets: it moves a few shots to the mates, not enough.
 - Tighter pick-up beyond the arc while the ball is taken back: small.
 
-## Next three steps (agreed with the lead)
-Targets: good 55 to 65% against teams 5 to 8 and 70 to 80% against 1 to 4; average 40 to 50% in the middle and about 60%
-against team 1; each step up a little harder. Dunks nobody answers must still go in: fewer free runs, not more misses.
-1. Force him to the help, and the helper set BEFORE the drive. Check with `V=1` that the squad's dunks made a game fall
-   (about 4.5 now against teams 7 and 8) while "them" stays.
-2. The top teams run their best play every trip (their offense is about 1.05 a trip against a good defender, 1.3 against an average one).
-3. Even out the ladder: Quick Hands gambles too much; Sunday Shift is too strong against a weak defender.
+## Balance: where it rests (Dec 25, late)
+- The lead stopped the balance work on the teams. What sets the difficulty is the squad's own rating, `PARK_PAR` in squad.ts
+  (the teams' men are about 85): at 85 good wins 76 to 96%, at 79 it is 92, 61, 49, 50 against teams 1, 4, 5, 8, at 75 it is
+  83, 55, 35. About four and a half points of wins for a point of rating against the upper teams. It is at 81.
+- Measured and taken out again, each over 100 games on teams 1, 4, 5, 8: the teams letting go of shots better (nothing for
+  good); sitting on what a man keeps scoring with (hurt average, not good: he just scores the other way); going away from the
+  defender who keeps stopping them (dropped by the lead whatever it did: it takes the ball out of the good player's hands);
+  help when a man is broken down (the scripted player shoots in 0.6 s, a helper needs 0.9).
+- Kept as plain fixes: a man standing in the lane at take-off stops a dunk (he used to be shoved and never counted), and every
+  team guards the line. No more bodies in the lane than that: Cory wants dunks.
+- Do NOT edit rules.ts, brain.ts, teams.ts or squad.ts while a measurement runs: each team is a new process and reads the files then.
+- 40 games a cell is noise as big as what is being looked for. Use `park-100`-style runs: 100 games, teams 1, 4, 5, 8.
+
+## Other chats that read this code
+- Basketball animations (court3d.ts) reads `park.check` (`given`, `top`, `by`, `spots`), `park.still` and the `check` event
+  (`T` is 60 to 72 steps). Keep those names.
+- Park menu and outfits looks clothes up by player id: the stand-in is "you", a career player has his own id, the teammates
+  are always "mate1" and "mate2".
+- Park online owns the seats part of game.ts, `persons1` / `parkPin` in rules.ts and one line in sim.ts `pin()` (people on both teams).
+- Career mode testing owns the Park page, src/components/park/play.tsx. `parkPicks()` and `parkSquadFor(slot | null)` are for it.
+
+## Late on Dec 25
+- The squad is at 81 and the lead has closed the balance until Cory speaks: good 92, 66, 58, 66 and average 86, 47, 37, 39
+  against teams 1, 4, 5, 8 (100 games a cell).
+- Every whistle is followed by the check now (a bump on the floor used to line the men up and go on). Found by calling a
+  foul by hand on the page: sit down and look at things, it finds what tests don't.
+- Several people in a squad: they take turns at the check (`park.tops`), and a computer teammate throws it to any person who
+  called and is open (`park.calls`, read from the game's `call` events, so it needs nothing from the seats code). A person's
+  call to another PERSON shows nowhere yet: Park online is asked to light it on the passer's phone.
+- The slide: by a team on fire, or by anybody whose last move before the fall was timed with a freeze of 24 or more (`SLIDE.beat`); the `down` event says `slide: true`. 12 of 25 falls in 48 games, so once in four games: there is only half a fall a game. (My first count, "22 of 23", told slides by speed and an ordinary fall is fast too: wrong.) Was: about once in
+  two games, which is nearly every fall, since there is only about half a fall a game.
+- On fire a dunk is a basket or a block, never a plain miss (`parkSlam` answers before it looks at who jumped).
+- My tools cannot hold a stick or swipe on a page, and cannot screenshot two courts at once. For "by hand" with two seats use
+  a rules-level script with every seat pressing, and say so.
+
+## The Old Gym, measured lightly (Dec 26)
+- The other five have every rating moved by `GYM.lift` (5), and by one more or less from game to game (`GYM.vary`, five steps
+  by the seed), fixed before the game. 40 games a cell: lift 4 good 85, average 48; lift 5 good 70, average 43; lift 6 good
+  58, average 33. Kept 5. (Plus or minus 15 at 40 games.)
+- Is the person left running along: no, with a scripted person who calls for it. He touches the ball on 86% of his side's
+  trips, has it about a quarter of the time his side has it, takes half its shots, and his longest wait is about 7 seconds
+  a game (8.3 the worst in 12 games). Not known: a person who never calls.
 
 ## Still open
-- Fire and the block into the fence had not been seen on the page when this was written.
-- Walking to the check waits for its move (Basketball animations).
-- Second and third seat: tested, never played by hand. picture()/apply() for far phones: Park online uses HostLink over `.sim`.
+- The Old Gym: five on five, the WHOLE floor, nothing taken back, to 21, pickup, no whistles for little things; the person is
+  put on a team, two of his four being men from Park teams he has beaten. First version playable before anything is measured.
+  The three-man brain does not stretch to five; the arcade game's own five-man play with `flow` is the place to start.
+- The table at 81, and correcting the number if it is off.
+- Three builds as different as can be (a shooter, a dunker, a big man) against team 4, and what each scored on, once the page has the pick.
+- Looking at, on the court: the exchange that starts a game, the walk after a whistle, the slide, off the glass on fire, the flat block into the fence.
+- A person's thumb for off the glass on fire (agree with Basketball gameplay).
+- The Old Gym's five on five, if the lead says so: the three-man brain does not stretch to five by itself.
