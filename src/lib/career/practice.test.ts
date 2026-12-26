@@ -21,7 +21,7 @@ function atPractice(name: string) {
   const k = kits[s.sport], find = () => k.world.now(s.world, s.player).todos.find((x) => x.kind === "drill");
   for (let i = 0; i < 6 && !find(); i++) {
     const t = k.world.now(s.world, s.player).todos.find((x) => x.id !== "skip")!;
-    s = t.kind === "game" ? simGame(k, s, t.id).save : act(k, s, t.id, { option: t.options?.find((o) => !o.locked)?.id }).save;
+    s = t.kind === "game" ? simGame(k, s, t.id).save : act(k, s, t.id, { option: t.options?.find((o) => !o.locked)?.id ?? "" }).save;
   }
   return { k, s, id: find()?.id };
 }

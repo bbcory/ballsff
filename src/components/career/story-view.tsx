@@ -201,9 +201,9 @@ export function StoryView({ scene, me, colors, onDone, onSkipAll, more }: { scen
         {call || show ? <Face name={scene.name} size={132} /> : <span className="flex-1" />}
         {talk ? (
           <div className="cr-talk" key={pick ?? ""}>
-            {(pick ? lines.slice(scene.beats.length) : lines).map((x, i) => (
+            {(pick ? lines.slice(scene.beats.length) : lines).map((x, i, said) => (
               <div key={i} className="cr-caption" data-who={x.who} style={{ animationDelay: `${i * 260}ms` }}>
-                {x.who !== "narrator" && <b>{x.who === "me" ? me.first : x.name}</b>}
+                {x.who !== "narrator" && (said[i - 1]?.who !== x.who || said[i - 1]?.name !== x.name) && <b>{x.who === "me" ? me.first : x.name}</b>}
                 <p>{x.t}</p>
               </div>
             ))}
