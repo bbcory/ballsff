@@ -221,6 +221,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     let shown = "";
     let tail: [number, number][] = [];
     let heard: { of: AirPractice | null; n: number } = { of: null, n: 0 };
+    let told2: { of: AirPractice | null; n: number } = { of: null, n: 0 };
     /** When the corner began his lunge. */
     let lunge: number | null = null;
     /** Which of the run it is: each leaves less time than the one before. */
@@ -297,6 +298,10 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       if (bd && shown !== bd.join()) (shown = bd.join()), stage.score(bd[0], bd[1], 0, 0);
       stage.aim(eye.shot(now2, held ? 0 : dt, cut.current, !!props.current.one), dt, cut.current);
       cut.current = false;
+      // (What happens in the run after a catch is told to the stage in words, as a down tells it: the lunge, the cut, the tackle, over the line. In A there is no such run.)
+      if (told2.of !== now2) told2 = { of: now2, n: 0 };
+      if (tight && now2.events.length > told2.n) stage.events(now2, now2.events.slice(told2.n).filter((e) => /^air:(lunge|cut|tackle|ran|td):/.test(e)));
+      told2.n = now2.events.length;
       stage.frame(now2, props.current.kit, { clock, shake: 0, toGo: 0, side: now2.mode === "corner" ? "d" : "o", me: now2.me.id, plain: true, ...(tight ? { punch: hits.punch, squeeze: hits.squeeze, wall: held ? 0 : dt } : {}) }, go);
       // (Pictures without the field or without him don't count. `up`: a stage that builds its paints beside the picture says when it is through.)
       if ((drawn > 0 || ((stage as { up?: boolean }).up !== false && stage.headOf(now2.me.id))) && ++drawn === 3) setReady(true);
