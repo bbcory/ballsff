@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { GYM_ROOM, gymFromRoom, gymNext, runOut } from "./gym";
 import { makeRng } from "@/lib/games/rng";
 import { PretendLine } from "./line";
 import { cleanCode, newCode, ParkRoom, ROOM, roomChannel, shownNames } from "./room";
@@ -310,10 +311,12 @@ describe("the room before a game", () => {
     // The one who is left still has his game: the same start, still "in", nothing for a screen to close on.
     expect(b.state().at).toBe("in");
     expect(b.state().go).toEqual({ seed: 4, ids: ["id0", "id1", "id2"], foe: "sunday" });
-    // Only when he comes back to the room after the game is he told the maker has gone.
+    // Back in the room after the game, with the maker gone: the room is his now, under the same code.
     b.again();
     t.run(ROOM.leaderQuiet / 1000 + 2);
-    expect(b.state().at).toBe("gone");
+    expect(b.state().at).toBe("in");
+    expect(b.state().leader).toBe(true);
+    expect(names(b)).toEqual(["B"]);
   });
 
   it("people on both teams: the maker switches it on, the second phone lands on the other team, up to three a side", () => {
@@ -375,5 +378,247 @@ describe("the room before a game", () => {
     a.start(8);
     t.run(2);
     expect(b.state().go).toEqual({ seed: 8, ids: ["id0", "id1"], foe: "sunday" });
+  });
+
+  it("a code typed after the game has begun says so, even long after the start", () => {
+    const t = table(75, 0);
+    const a = t.open(0, "A", true);
+    t.open(1, "B", false);
+    t.run(3);
+    a.start(9);
+    t.run(30);
+    const late = t.open(2, "Late", false);
+    t.run(4);
+    expect(late.state().at).toBe("started");
+  });
+});
+
+describe("the room after a game", () => {
+  const three = (lost = 0.1) => {
+    const t = table(75, lost);
+    const a = t.open(0, "Cory", true);
+    t.run(2);
+    const b = t.open(1, "Sam", false);
+    t.run(2);
+    const c = t.open(2, "Jo", false);
+    t.run(4);
+    b.ready(true);
+    c.ready(true);
+    t.run(3);
+    a.start(5);
+    t.run(20);
+    expect([b, c].map((r) => r.state().go?.seed)).toEqual([5, 5]);
+    return { t, a, b, c };
+  };
+
+  it("everybody comes back to the same room and code, is asked again whether he is in, and the maker starts the next one", () => {
+    const { t, a, b, c } = three();
+    for (const r of [a, b, c]) r.again();
+    t.run(4);
+    for (const r of [a, b, c]) {
+      expect(r.state().at).toBe("in");
+      expect(r.state().go).toBeNull();
+      expect(names(r)).toEqual(["Cory", "Sam", "Jo"]);
+      expect(r.state().members.map((m) => m.ready === true)).toEqual([false, false, false]);
+    }
+    b.ready(true);
+    c.ready(true);
+    t.run(3);
+    expect(a.state().members.map((m) => m.ready === true)).toEqual([false, true, true]);
+    a.start(6);
+    t.run(3);
+    expect([b, c].map((r) => r.state().go?.seed)).toEqual([6, 6]);
+  });
+
+  it("the maker doesn't wait for ever: he can start with those who said they are in, and the other stays in the room", () => {
+    const { t, a, b, c } = three();
+    for (const r of [a, b, c]) r.again();
+    t.run(3);
+    b.ready(true);
+    t.run(3);
+    a.start(8, true);
+    t.run(3);
+    const go = { seed: 8, ids: ["id0", "id1"], foe: "sunday" };
+    expect(b.state().go).toEqual(go);
+    expect(c.state().go).toEqual(go);
+    expect(c.state().at).toBe("in");
+    // After that game he is still one of the three.
+    a.again();
+    b.again();
+    t.run(4);
+    expect(names(a)).toEqual(["Cory", "Sam", "Jo"]);
+    expect(c.state().go).toBeNull();
+  });
+
+  it("somebody who left frees his place, and a new friend can take it with the same code", () => {
+    const { t, a, b } = three();
+    t.close(2);
+    a.again();
+    b.again();
+    t.run(7);
+    expect(names(a)).toEqual(["Cory", "Sam"]);
+    expect(names(b)).toEqual(["Cory", "Sam"]);
+    const d = t.open(3, "Max", false);
+    t.run(4);
+    expect(d.state().at).toBe("in");
+    expect(names(b)).toEqual(["Cory", "Sam", "Max"]);
+  });
+
+  it("the maker left during the game: the next on the list is the maker now, same code, and starts the next game", () => {
+    const { t, b, c } = three();
+    t.close(0);
+    t.run(10);
+    // The game told both that the maker's phone was gone.
+    b.again(true);
+    c.again(true);
+    t.run(6);
+    expect(b.state().leader).toBe(true);
+    expect(c.state().leader).toBe(false);
+    for (const r of [b, c]) {
+      expect(r.state().at).toBe("in");
+      expect(r.state().by).toBe("Sam");
+      expect(r.state().go).toBeNull();
+      expect(names(r)).toEqual(["Sam", "Jo"]);
+    }
+    c.ready(true);
+    t.run(3);
+    b.start(7);
+    t.run(3);
+    expect(c.state().go).toEqual({ seed: 7, ids: ["id1", "id2"], foe: "sunday" });
+    // And a new friend finds the room under the old code.
+    b.again();
+    c.again();
+    t.run(3);
+    const d = t.open(3, "Max", false);
+    t.run(4);
+    expect(names(c)).toEqual(["Sam", "Jo", "Max"]);
+  });
+
+  it("the maker leaves from the card after the game: the room goes on with the next person as the maker", () => {
+    const { t, a, b, c } = three();
+    for (const r of [a, b, c]) r.again();
+    t.run(4);
+    t.close(0);
+    t.run(5);
+    expect(b.state().leader).toBe(true);
+    for (const r of [b, c]) {
+      expect(r.state().at).toBe("in");
+      expect(names(r)).toEqual(["Sam", "Jo"]);
+    }
+  });
+
+  it("nobody told them the maker was gone: they find out by the silence, a little later, and only one becomes the maker", () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const t = table(75, 0.1, seed);
+      const a = t.open(0, "Cory", true);
+      t.run(2);
+      const b = t.open(1, "Sam", false);
+      t.run(2);
+      const c = t.open(2, "Jo", false);
+      t.run(4);
+      a.start(5);
+      t.run(15);
+      t.close(0);
+      b.again();
+      c.again();
+      t.run(14);
+      const leaders = [b, c].filter((r) => r.state().leader);
+      expect(leaders.length).toBe(1);
+      for (const r of [b, c]) {
+        expect(r.state().at).toBe("in");
+        expect(r.state().by).toBe(leaders[0]!.state().by);
+        expect(names(r).sort()).toEqual(["Jo", "Sam"]);
+      }
+    }
+  });
+
+  it("the maker's phone was only cut off for a while: it comes back as one of the others, not as a second maker", () => {
+    const { t, a, b, c } = three(0);
+    t.line.cut(0, true);
+    b.again(true);
+    c.again(true);
+    a.again();
+    t.run(8);
+    expect(b.state().leader).toBe(true);
+    t.line.cut(0, false);
+    t.run(6);
+    expect(a.state().leader).toBe(false);
+    expect([a, b, c].filter((r) => r.state().leader).length).toBe(1);
+    for (const r of [a, b, c]) expect(names(r)).toEqual(["Sam", "Jo", "Cory"]);
+  });
+
+  it("before any game the maker leaving still closes the room: nobody takes over a game that was never played", () => {
+    const t = table(75, 0);
+    t.open(0, "Cory", true);
+    t.run(2);
+    const b = t.open(1, "Sam", false);
+    t.run(3);
+    t.close(0);
+    t.run(3);
+    expect(b.state().at).toBe("gone");
+  });
+});
+
+describe("friends in the Old Gym, in the room", () => {
+  it("the room carries the run; winner stays, a new maker carries it on from what his own phone holds, and nobody changes man", () => {
+    const t = table(75, 0.1);
+    const a = t.open(0, "Cory", true);
+    t.run(2);
+    const b = t.open(1, "Sam", false);
+    t.run(2);
+    const c = t.open(2, "Jo", false);
+    t.run(4);
+    a.pick(GYM_ROOM);
+    b.ready(true);
+    c.ready(true);
+    t.run(3);
+    const ids = a.state().members.map((m) => m.id);
+    a.start(9, false, runOut(gymNext(a.state().last, false, ids, 9)));
+    t.run(20);
+    // Every phone builds the same ten men from what the room said, with three people in the five.
+    const sides = [a, b, c].map((r) => gymFromRoom(r.state().go!));
+    expect(new Set(sides.map((x) => JSON.stringify([x.squad, x.gym, x.seats]))).size).toBe(1);
+    expect(sides[0]!.seats.length).toBe(3);
+    const man = (r: ParkRoom, id: string, s = gymFromRoom(r.state().go!)) =>
+      s.squad[s.seats[r.state().go!.ids.indexOf(id)]!]!.id;
+    const [samWas, joWas] = [man(b, ids[1]!), man(c, ids[2]!)];
+    // They won. The maker leaves from the card; the next person is the maker.
+    for (const r of [a, b, c]) r.again();
+    t.run(4);
+    t.close(0);
+    t.run(5);
+    expect(b.state().leader).toBe(true);
+    // His own phone still holds the game just played, though the room is open again.
+    expect(b.state().go).toBeNull();
+    expect(b.state().last?.seed).toBe(9);
+    c.ready(true);
+    t.run(3);
+    const now = b.state().members.map((m) => m.id);
+    const next = gymNext(b.state().last, true, now, 10);
+    expect(next.run.wins).toBe(1);
+    b.start(10, false, runOut(next));
+    t.run(20);
+    const again = [b, c].map((r) => gymFromRoom(r.state().go!));
+    expect(new Set(again.map((x) => JSON.stringify([x.squad, x.gym, x.seats]))).size).toBe(1);
+    // The same five stay on (two people now, the computer the rest) against another five, and Sam and Jo are who they were.
+    expect(again[0]!.squad.map((p) => p.id)).toEqual(sides[0]!.squad.map((p) => p.id));
+    expect(again[0]!.gym!.them.map((p) => p.id)).not.toEqual(sides[0]!.gym!.them.map((p) => p.id));
+    expect([man(b, ids[1]!), man(c, ids[2]!)]).toEqual([samWas, joWas]);
+  });
+
+  it("a run that isn't a few whole numbers is not carried", () => {
+    const t = table(75, 0);
+    const a = t.open(0, "Cory", true);
+    t.run(2);
+    const b = t.open(1, "Sam", false);
+    t.run(3);
+    a.start(4, false, [1.5, Number.NaN]);
+    expect(a.state().go?.run).toBeUndefined();
+    a.again();
+    t.run(3);
+    a.start(5, false, [0, 3, -1, 0, 1, 3]);
+    t.run(6);
+    expect(b.state().go?.seed).toBe(5);
+    expect(b.state().go?.run).toBeUndefined();
   });
 });

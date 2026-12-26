@@ -46,7 +46,7 @@ const stop = async (why = "") => {
   process.exit(why ? 1 : 0);
 };
 const boss = process.ppid;
-setTimeout(() => void stop("four minutes are up"), 240000);
+setTimeout(() => void stop("four minutes are up"), 285000);
 setInterval(() => {
   try {
     process.kill(boss, 0);
@@ -86,6 +86,12 @@ ws.onmessage = (e) => {
         .join(" ")
         .slice(0, 300),
     );
+  else if (m.method === "Log.entryAdded" && m.params.entry?.level === "error")
+    console.log(
+      "page log:",
+      String(m.params.entry.text).slice(0, 200),
+      String(m.params.entry.url ?? "").slice(-120),
+    );
   else if (m.method === "Runtime.exceptionThrown")
     console.log(
       "page error:",
@@ -106,6 +112,7 @@ const shot = async (name: string) => {
   console.log("picture", name);
 };
 await call("Runtime.enable");
+await call("Log.enable");
 const HELP = `
   window.F = (k) => document.querySelectorAll('iframe')[k].contentDocument;
   window.tap = (k, text) => { const b = [...F(k).querySelectorAll('button')].find((b) => b.textContent.trim().startsWith(text)); if (!b) return false; b.click(); return true; };
@@ -118,6 +125,12 @@ const until = async (what: string, expression: string, secs: number) => {
     await Bun.sleep(250);
   }
   console.log("NEVER:", what);
+  console.log(
+    "the page says:",
+    await js(
+      "document.readyState + ' | files ' + performance.getEntriesByType('resource').length + ' | ' + (document.body.innerText || '').slice(0, 200) + ' | frames ' + document.querySelectorAll('iframe').length + ' | ' + [0, 1].map((k) => { try { return window.says ? says(k) : 'no helper'; } catch (e) { return 'frame ' + k + ': ' + e; } }).join(' | ')",
+    ),
+  );
   return false;
 };
 
@@ -130,7 +143,7 @@ async function play(tag: string, sideways: boolean) {
     mobile: false,
   });
   await call("Page.navigate", {
-    url: `http://127.0.0.1:${port}/friends.html?phones=2&ms=${MS}&lost=${LOST}${sideways ? "&sideways=1" : ""}${VERSUS ? "&versus=1" : ""}`,
+    url: `http://127.0.0.1:${port}/friends.html?phones=2&ms=${MS}&lost=${LOST}${sideways ? "&sideways=1" : ""}${VERSUS === "versus" ? "&versus=1" : ""}${VERSUS === "card" ? "&to=3" : ""}`,
   });
   await Bun.sleep(1500);
   await js(HELP);
@@ -138,7 +151,7 @@ async function play(tag: string, sideways: boolean) {
     !(await until(
       "the first screen",
       "[0,1].every((k) => window.F && F(k) && [...F(k).querySelectorAll('button')].some((b) => b.textContent.includes('Make a game')))",
-      150,
+      90,
     ))
   )
     return;
@@ -182,6 +195,41 @@ async function play(tag: string, sideways: boolean) {
   await shot(`${tag}5-game-later`);
   console.log("phone 1:", await js("says(0)"));
   console.log("phone 2:", await js("says(1)"));
+  if (VERSUS === "card") {
+    // A short game (first to 3) to its end: the card after it on both phones, then "Again" on both and the next game.
+    if (
+      !(await until(
+        "the card after the game",
+        "[0,1].every((k) => says(k).includes('You win') || says(k).includes('You lost'))",
+        170,
+      ))
+    )
+      return;
+    await Bun.sleep(800);
+    await shot(`${tag}6-card`);
+    console.log("phone 1:", await js("says(0)"));
+    console.log("phone 2:", await js("says(1)"));
+    console.log("friend, Again:", await js("tap(1, 'Again')"));
+    await Bun.sleep(1500);
+    console.log("maker, Again:", await js("tap(0, 'Again')"));
+    await Bun.sleep(700);
+    await shot(`${tag}7-card-after-again`);
+    console.log("phone 1:", await js("says(0)"));
+    console.log("phone 2:", await js("says(1)"));
+    if (
+      !(await until(
+        "the next game on both",
+        "[0,1].every((k) => !says(k).includes('You lost') && !says(k).includes('You win') && says(k).includes('SCREEN'))",
+        30,
+      ))
+    )
+      return;
+    await Bun.sleep(4000);
+    await shot(`${tag}8-next-game`);
+    console.log("phone 1:", await js("says(0)"));
+    console.log("phone 2:", await js("says(1)"));
+    return;
+  }
   if (sideways) return;
   // The phone running the game is taken away.
   await js(

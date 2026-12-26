@@ -123,6 +123,21 @@ export class Table {
     c.phone = null;
     this.line.gone(seat);
   }
+  private frozen = new Set<number>();
+  /**
+   * The app put away, as a phone does it: the page says goodbye if `said` (it usually gets to), then stands still, with
+   * no clock and no line. Back: the line returns and the page is told it is in front again, before its clock moves.
+   */
+  sleep(seat: number, said = true) {
+    if (said) this.chair(seat).phone?.away();
+    this.frozen.add(seat);
+    this.line.cut(seat, true);
+  }
+  wake(seat: number) {
+    this.frozen.delete(seat);
+    this.line.cut(seat, false);
+    this.chair(seat).phone?.back();
+  }
   /** Lose (or get back) the connection without the phone knowing. */
   cut(seat: number, down: boolean) {
     this.line.cut(seat, down);
@@ -142,7 +157,7 @@ export class Table {
     this.line.advance(this.now);
     for (const c of this.chairs) {
       const p = c.phone;
-      if (!p) continue;
+      if (!p || this.frozen.has(c.seat)) continue;
       const view = p.role === "host" ? p.game : p.copy;
       if (view && view !== c.view) {
         c.view = view;
