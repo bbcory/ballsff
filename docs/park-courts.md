@@ -9,7 +9,7 @@ team logos. Shop names, slogans and banners are invented.
 |---|---|---|---|
 | **The Cage** (`cage.ts`) | Squad against the computer's boss teams | Night. Chain-link all round, wet blacktop under four floodlights, a street with lit shops running away behind each basket, people on the fence and in three rows of bleachers, a chain net. It is the boss team's: their color in the lane, their name on the board and banner on the fence, their mural across the street. | Built, playable on the test page, measured |
 | **The Shore** (`shore.ts`) | 3 on 3 against people, winner stays | Full sun. Sea-green court with a coral border and sand drifted into its corners, shade of palm fronds across one side, a low rail people lean on, sunshades, its own board on two posts, open water with light on the waves, floats, sails, a pier, a town across the bay. | Third pass, measured (82 draws, 534k triangles, 47.6 MB, 5.1 ms; lighter build stepped down 42 draws, 103k, 38.7 MB). People in beach clothes in groups at the rail and on towels; gulls go up on a dunk; a warm glow on the players when on fire. Left: the sky |
-| **The Old Gym** (`gym.ts`) | 5 on 5 pickup | Brick, a padded end wall, banners, a bulb scoreboard that shows the score and the calls, wooden bleachers right by the line, afternoon sun through tall windows lying in gold on a worn floor with other sports' lines on it. Old brick held darker than the players. | Midway (85 draws, 480k triangles, 50.5 MB, 5.2 ms; lighter build stepped down 43 draws, 93k, 41.7 MB) |
+| **The Old Gym** (`gym.ts`) | 5 on 5 pickup | Brick, a padded end wall, banners, a bulb scoreboard that shows the score and the calls, wooden bleachers right by the line, afternoon sun through tall windows lying in gold on a worn floor with other sports' lines on it. Old brick held darker than the players. | At the standard, waiting on the lead (86 draws, 542k triangles, 50.9 MB, 4.6 ms; the lighter build was last measured before the standing row: 43 draws, 93k, 41.7 MB) |
 | Your team's arena, the stage, football's street, beach and rooftop | | | Not started |
 
 ## Where things are (`src/components/park/courts/`)
@@ -144,11 +144,17 @@ fire, the far basket's end looked at, the lighter build measured. Left: the sky 
 far end's people have the sun behind them and are dim.
 
 ### Left on the Old Gym
-Done Dec 25 night: its own `Board` over the door right of each basket, brick aged and darker, the new people (the two
-rows by the floor detailed, the three behind plain: with all five detailed it was over the arena's triangles), three
-answers (net and bleachers on a dunk, the hanging lamps and the hall's light shaken by it, a glow on the players when on
-fire), the lighter build measured. Left: the far basket's end and the upright view looked at properly; the floor's
-window light and the walls judged again by the lead and Cory; the pads and doors are plain.
+Done Dec 25 night, second half: a standing row along each end wall in front of the pads with a gap under the basket,
+the bleachers 2 ft closer to the line (the scorer's table went), the board moved in beside the basket with two banners
+beyond it over the door, the letter in the middle circle as one whole picture (two painted halves made a Q an O), wear
+on pads (scuffed low band, tape) and doors (kick plates, push bars). Left: the middle letter does not turn with the
+camera, so from the far basket it is upside down (the arena turns its badge: `ParkSet.frame` has the turn); the lighter
+build measured again; whatever the lead and Cory see.
+
+### The check after a score (Cory, Dec 25, after playing the Cage)
+Park stops after every score and the ball is checked at the top: two or three seconds in which the people may talk and
+settle. Nothing new is built for it. Off a defensive rebound the three-point line is to light up until the ball is past
+it: the Park game chat will ask for that if it needs the floor to do it (the ground's light is where it would go).
 
 ### Later
 The team's own arena that grows, the stage, football's street, beach and rooftop. Sound for every place. The people

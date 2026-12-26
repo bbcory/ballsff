@@ -58,7 +58,7 @@ export const FINISH = finish({
 function paintHalf(ctx: PlaceCtx): HTMLCanvasElement {
   const h = halfPaint(ctx.lite ? 12 : 24);
   const { c, px, py, PX, box } = h;
-  const { k, kit } = ctx;
+  const { k } = ctx;
   const rnd = roll(33);
   c.fillStyle = "#4a2f22";
   c.fillRect(0, 0, h.cv.width, h.cv.height);
@@ -113,17 +113,6 @@ function paintHalf(ctx: PlaceCtx): HTMLCanvasElement {
   c.strokeStyle = "#fbf6e8";
   c.fillStyle = "#fbf6e8";
   lines(h, 0.27);
-  // The house's letter at half court (its upper half is the other end's).
-  c.save();
-  c.beginPath();
-  c.rect(px(15), py(38), 20 * PX, 9 * PX);
-  c.clip();
-  word(c, kit.ab.toUpperCase().slice(0, 1), px(CT.rimX), py(CT.half), 9 * PX, css(k.letter), {
-    out: "#3a1c10",
-    outW: 0.14,
-    lean: 0,
-  });
-  c.restore();
   // Where the varnish is worn through: paler, under the basket, at the line, and where everybody cuts.
   for (const [x, y, rx, ry, a] of [
     [25, 6, 8, 4.5, 0.2],
@@ -255,6 +244,34 @@ class Gym extends Spot {
     this.room();
     this.crowd();
     this.group.add(this.board.mesh);
+    // The house's letter in the middle circle: one whole picture (two painted halves made a Q into an O).
+    const [lc, l] = canvas(256, 256);
+    word(l, ctx.kit.ab.toUpperCase().slice(0, 1), 128, 128, 150, css(ctx.k.letter), {
+      out: "#3a1c10",
+      outW: 0.14,
+      lean: 0,
+    });
+    const lt = this.keep(new THREE.CanvasTexture(lc));
+    lt.colorSpace = THREE.SRGBColorSpace;
+    const letter = new THREE.Mesh(
+      this.keep(new THREE.PlaneGeometry(11, 11)),
+      this.keep(
+        new THREE.MeshBasicMaterial({
+          map: lt,
+          transparent: true,
+          depthWrite: false,
+          fog: false,
+          color: 0xbfae98,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+          polygonOffsetUnits: -2,
+        }),
+      ),
+    );
+    letter.rotation.x = -Math.PI / 2;
+    letter.position.set(0, 0.014, CT.half);
+    letter.renderOrder = -1;
+    this.group.add(letter);
     if (!ctx.lite) this.light();
   }
 
@@ -399,12 +416,27 @@ class Gym extends Spot {
           z(WALL_Z - 0.4),
           { r: 0.3 },
         );
+        // Years of backs and shoes: a scuffed band low down, and tape over a tear on one pad in three.
+        box(hard, 3.5, 1.5, 0.74, mixed(k.deep, col("#1a0f0c"), 0.7), x, 1, z(WALL_Z - 0.4), {
+          r: 0.2,
+        });
+        if ((x / 4) % 3 === 0)
+          box(hard, 1.5, 0.3, 0.76, col("#b8b09a"), x + 0.6, 3.9 + (x % 8) * 0.1, z(WALL_Z - 0.4), {
+            r: 0.05,
+          });
       }
       box(hard, 62, 0.4, 0.5, k.trim, 0, 6.7, z(WALL_Z - 0.3));
       // Double doors in both corners, a lit sign over each.
       for (const s of [-1, 1]) {
         box(hard, 6.4, 8, 0.4, col("#5a3a26"), s * 34, 4, z(WALL_Z - 0.2), { r: 0.08 });
         box(hard, 0.2, 7.6, 0.5, col("#2a1a10"), s * 34, 3.9, z(WALL_Z - 0.25));
+        // Dented kick plates and a push bar on each leaf.
+        for (const dx of [-1.6, 1.6]) {
+          box(hard, 2.8, 1.5, 0.46, col("#8a8478"), s * 34 + dx, 0.85, z(WALL_Z - 0.2), {
+            r: 0.05,
+          });
+          box(hard, 2.4, 0.22, 0.6, col("#b0aa9c"), s * 34 + dx, 3.5, z(WALL_Z - 0.2), { r: 0.06 });
+        }
         for (const dx of [-1.6, 1.6])
           box(
             lamp,
@@ -421,11 +453,12 @@ class Gym extends Spot {
       }
       // Banners: three either side of the basket, hung where the eye lands.
       for (let i = 0; i < 6; i++) {
-        // (The sixth would hang behind the board.)
+        // (Right of the basket the board has the wall; two banners hang beyond it, higher, over the door.)
         if (i === 5) continue;
-        const x = (i < 3 ? -24.5 + i * 6.2 : 12.1 + (i - 3) * 6.2) * sx;
-        const a: [number, number, number] = [x - 2.3 * face, 7.3, z(WALL_Z - 0.6)];
-        const b: [number, number, number] = [x + 2.3 * face, 7.3, z(WALL_Z - 0.6)];
+        const x = (i < 3 ? -24.5 + i * 6.2 : 27 + (i - 3) * 5.6) * sx;
+        const up = i < 3 ? 7.3 : 9.7;
+        const a: [number, number, number] = [x - 2.3 * face, up, z(WALL_Z - 0.6)];
+        const b: [number, number, number] = [x + 2.3 * face, up, z(WALL_Z - 0.6)];
         cloth.put(
           a,
           b,
@@ -436,11 +469,11 @@ class Gym extends Spot {
       }
       // The old board over one door, and the house's shield over the other.
       boards.push({
-        a: [sx * 27 - 6.4 * face, 9.3, z(WALL_Z - 0.7)],
-        b: [sx * 27 + 6.4 * face, 9.3, z(WALL_Z - 0.7)],
+        a: [sx * 17 - 6.4 * face, 9.3, z(WALL_Z - 0.7)],
+        b: [sx * 17 + 6.4 * face, 9.3, z(WALL_Z - 0.7)],
         h: 4.6,
       });
-      box(hard, 13.4, 5.2, 0.5, col("#241a14"), sx * 27, 11.6, z(WALL_Z - 0.4), { r: 0.2 });
+      box(hard, 13.4, 5.2, 0.5, col("#241a14"), sx * 17, 11.6, z(WALL_Z - 0.4), { r: 0.2 });
       // A rack of balls and a mop bucket: somebody still looks after this floor.
       for (let i = 0; i < 4; i++)
         hard.add(
@@ -456,7 +489,7 @@ class Gym extends Spot {
     // Bleachers down both sides: five rows of worn wood, pulled out.
     for (const s of [-1, 1])
       for (let r = 0; r < 5; r++) {
-        const x = s * (30.6 + r * 2.3);
+        const x = s * (28.8 + r * 2.3);
         box(
           hard,
           1.5,
@@ -489,9 +522,6 @@ class Gym extends Spot {
           CT.half,
         );
       }
-    // A wooden rail in front of them, and the scorer's table.
-    box(hard, 6.4, 2.8, 2.2, col("#6a4428"), 28.2, 1.4, CT.half, { ry: Math.PI / 2, r: 0.2 });
-    box(hard, 6.6, 0.24, 2.5, k.main, 28.2, 2.9, CT.half, { ry: Math.PI / 2 });
 
     this.bright = ctx.bright;
     this.board = new Board(
@@ -637,7 +667,7 @@ class Gym extends Spot {
           if (rnd() < 0.38 + r * 0.06) continue;
           const [shirt, legs] = dress(rnd, ctx.k.main, 0.4);
           all.push({
-            x: s * (30.6 + r * 2.3) + (rnd() - 0.5) * 0.3,
+            x: s * (28.8 + r * 2.3) + (rnd() - 0.5) * 0.3,
             y: 0.2 + r * 1.2,
             z: z + (rnd() - 0.5) * 0.5,
             turn: -s * (Math.PI / 2) + (rnd() - 0.5) * 0.5,
@@ -650,6 +680,23 @@ class Gym extends Spot {
             size: 0.93 + rnd() * 0.17,
           });
         }
+    // Standing room: a row along each end wall in front of the pads, leaning in, with a gap left under the basket.
+    for (const end of [0, 1])
+      for (let x = -31; x <= 31; x += 2.3) {
+        if (Math.abs(x) < 7.5 || rnd() < 0.12) continue;
+        const [shirt, legs] = dress(rnd, ctx.k.main, 0.3, 0.9);
+        all.push({
+          x: x + (rnd() - 0.5) * 0.5,
+          y: 0,
+          z: end ? CT.len + WALL_Z - 2.2 - rnd() * 0.5 : -WALL_Z + 2.2 + rnd() * 0.5,
+          turn: (end ? Math.PI : 0) + (rnd() - 0.5) * 0.5 - x * 0.012 * (end ? -1 : 1),
+          shirt,
+          legs,
+          k: 0.5 + rnd() * 0.5,
+          pose: 0,
+          size: 0.88 + rnd() * 0.24,
+        });
+      }
     // A few on their feet by the doors.
     for (const end of [0, 1])
       for (const x of [-30, -27.5, 29, 31.5, 38]) {
