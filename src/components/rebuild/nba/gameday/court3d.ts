@@ -1592,6 +1592,9 @@ export class Court3D {
         this.sentFrom.copy(this.shown);
       }
       const to = this.sentAt >= 0 ? palm(run.to, true) : null;
+      // (Right there under it: his hands are on it by the time it is his.)
+      const by = this.sentAt < 0 && taker.act === "idle" && !taker.down ? smooth((run.t - 6) / (RUN.net - 6)) * (1 - smooth((Math.hypot(taker.x - b.x, taker.y - b.y) - 2) / 1.4)) : 0;
+      if (by > 0) at.lerp(palm(run.to, true) ?? at, by);
       if (to) {
         const u = clamp((run.t - this.sentAt) / (GIVEN - this.sentAt), 0, 1);
         const high = Math.min(3.5, this.sentFrom.distanceTo(to) * 0.14);
@@ -1603,7 +1606,10 @@ export class Court3D {
       const him = b.pick >= 0 ? b.pick : b.to;
       const u = b.pt / b.pT / (b.pick >= 0 ? Math.max(0.05, b.pickAt) : 1);
       const to = palm(him, b.pick < 0);
-      const end = smooth((u - 0.15) / 0.85);
+      // (Off the glass to himself: up to the board and back the way it really goes, whoever it is for. His hands are still down by his hips meanwhile, and
+      //  drawn to them it never got there. He takes it out of the air once it is his: below.)
+      this.glassed = arcadeMoves() && !!b.lob && !!(sim.arc as { stunt?: { glass?: unknown } | null } | null)?.stunt?.glass;
+      const end = this.glassed ? 0 : smooth((u - 0.15) / 0.85);
       if (to) at.lerp(to, end);
       // Round a man in the way (of where it is drawn), on the side it was going to go by him on already.
       if (b.pt <= 1) this.dodge.clear();
@@ -1696,13 +1702,20 @@ export class Court3D {
       this.slipT = 1;
       this.slip.set(0, 0, 0);
       this.going.set(0, 0, 0);
-    } else if (whose !== this.whose || (!hit && _aim.copy(at).sub(this.aimed).distanceTo(this.aimV) > 0.9)) {
+      this.took = null;
+    } else if (whose !== this.whose || (!hit && !this.took && _aim.copy(at).sub(this.aimed).distanceTo(this.aimV) > 0.9)) {
+      this.took = null;
       // (Suddenly somewhere else: not where it was going at the pace it was going, however fast that is.)
       this.slip.copy(this.shown).addScaledVector(this.going, dt * 0.8).sub(at);
       this.slipT = 0;
       // (Just become a man's: it is in his hands within a few steps, faster the further it was.)
       this.slipD = holder >= 0 && whose !== this.whose && arcadeMoves() ? clamp(this.slip.length() / 50, 0.05, 0.14) : clamp(this.slip.length() / 26, 0.05, 0.3);
       if (back) this.slipD = clamp(this.slip.length() / 55, 0.14, 0.5);
+      // (Off the floor, the rim or out of the net into his hands: below.)
+      if (holder >= 0 && (this.whose === "loose" || this.whose === "net" || (this.glassed && this.whose.startsWith("pass"))) && arcadeMoves() && !back) {
+        this.took = { t: 0, T: clamp(0.12 + this.slip.length() * 0.025, 0.14, 0.24), from: this.shown.clone(), go: this.going.clone().clampLength(0, 34) };
+        this.slipT = 1;
+      }
       this.tossed = back ? Math.min(3.5, this.slip.length() * 0.14) : 0;
       // (A pass is there when it is there.)
       if (b.state === "pass") this.slipD = Math.min(this.slipD, Math.max(0.05, ((b.pT - b.pt) / 60) * 0.7), b.pt <= 1 ? Math.max(0.04, this.slip.length() / 40) : 1);
@@ -1715,6 +1728,18 @@ export class Court3D {
     this.slipT = Math.min(1, this.slipT + dt / this.slipD);
     at.addScaledVector(this.slip, 1 - (this.tossed ? this.slipT : smooth(this.slipT)));
     at.y += 4 * this.tossed * this.slipT * (1 - this.slipT);
+    // It goes on the way it was going and is taken along by his hands, evenly: it doesn't stop dead and jump up to them.
+    const k = this.took;
+    // (His hands are suddenly somewhere else meanwhile: from here on again, the way it is going now.)
+    if (k && k.t > 0 && this.hisT > 0 && this.aimV.length() > 1.5) Object.assign(k, { t: 0, T: Math.max(0.12, k.T - k.t), from: this.shown.clone(), go: this.going.clone().clampLength(0, 34) });
+    if (k) {
+      k.t += dt;
+      const on = (1 - Math.exp(-14 * k.t)) / 14;
+      _aim.copy(k.from).addScaledVector(k.go, on);
+      _aim.y = Math.max(CT.ballR, _aim.y - 16 * k.t * k.t);
+      at.lerpVectors(_aim, at, smooth(k.t / k.T));
+      if (k.t >= k.T) this.took = null;
+    }
     at.y = Math.max(at.y, CT.ballR);
     // A miss comes off the outside of the ring, whoever has it next: on its way to his hands it never goes down through the hoop.
     if (b.state === "loose" || (holder >= 0 && !sim.ents[holder]!.shot && this.hisT < 0.3)) {
@@ -1775,9 +1800,13 @@ export class Court3D {
   /** After a basket, one on one: the step it was thrown to him on (−1 = not), and from where. */
   private sentAt = -1;
   private readonly sentFrom = new THREE.Vector3();
+  /** The pass on its way comes off the glass. */
+  private glassed = false;
+  /** A ball nobody had, just become somebody's: how long it has been, from where and how fast it came. */
+  private took: { t: number; T: number; from: THREE.Vector3; go: THREE.Vector3 } | null = null;
   /** How high a ball goes that is thrown back to him. */
   private tossed = 0;
-  private readonly wall = [new THREE.Vector3(), new THREE.Vector3()] as const;
+  private readonly wall = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] as const;
   /** The shot whose block he has been shown making. */
   private knocked: unknown = null;
 
@@ -2495,7 +2524,7 @@ export class Court3D {
           if (d < best) {
             best = d;
             cx.threat = this.threat.set(this.wx(o.x), 0, this.wz(o.y));
-            if (arcadeMoves() && d < 6) cx.wall = [this.rigs[o.i]!.hipsAt(this.wall[0]), this.rigs[o.i]!.headAt(this.wall[1])];
+            if (arcadeMoves() && d < 6) cx.wall = [this.rigs[o.i]!.hipsAt(this.wall[0]), this.rigs[o.i]!.headAt(this.wall[1]), this.rigs[o.i]!.kneeAt(0, this.wall[2]), this.rigs[o.i]!.kneeAt(1, this.wall[3])];
           }
         }
         cx.show = this.shows = showsOff(this.park(sim)?.still ?? 0, best, this.shows);
