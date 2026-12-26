@@ -57,19 +57,7 @@ function play(g: ParkGame, seats: number[], max = 60 * 900) {
   return { n, shots: shots.map((s) => s.n) };
 }
 
-/**
- * The other team's buttons need one line in the game underneath (sim.ts `pin()` calling `parkPin`), which waits for that
- * file's owner. Until it is in, these are skipped: asked of the game itself, not of the source.
- */
-function awayHooked(): boolean {
-  const g = new ParkGame(setup(3));
-  for (let n = 0; n < 400 && g.checking; n++) g.step();
-  g.step();
-  const me = g.manOf(AWAY)!;
-  return g.sim.ctrl[me.side] === me.i;
-}
-
-describe.runIf(awayHooked())("people on both teams", () => {
+describe("people on both teams", () => {
   it("seats 3 to 5 are the other team's men, and the squad's seats are as they were", () => {
     const g = new ParkGame(setup(11, [0, 1], [0, 2]));
     expect(g.manOf(0)!.team).toBe(0);

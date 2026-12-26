@@ -1,0 +1,99 @@
+/**
+ * Park · what the phone remembers: how often each team was beaten, and a game that was cut off in the middle (the phone dropped the app).
+ * Kept on this phone only. Pure but for the store it is handed, so it can be tested; a phone that keeps nothing (private mode) just forgets.
+ */
+import type { ParkCourt } from "./court";
+import type { ParkSave } from "./game/game";
+import { parkWinner } from "./game/rules";
+import { PARK_TEAMS } from "./game/teams";
+
+export type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+/** Team id → [won, lost]. */
+export type ParkRecord = Record<string, [number, number]>;
+export interface CutOff {
+  foe: string;
+  court: ParkCourt["id"];
+  seed: number;
+  save: ParkSave;
+}
+const RECORD = "bb-park-record";
+const GAME = "bb-park-game";
+
+function read(s: Store | null, key: string): unknown {
+  try {
+    return JSON.parse(s?.getItem(key) ?? "null");
+  } catch {
+    return null;
+  }
+}
+function write(s: Store | null, key: string, v: unknown) {
+  try {
+    if (v === null) s?.removeItem(key);
+    else s?.setItem(key, JSON.stringify(v));
+  } catch {
+    /* Full, or a phone that keeps nothing: not remembered, still played. */
+  }
+}
+/** This phone's store, or null where there is none. */
+export function phone(): Store | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+const count = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v > 0 ? v : 0);
+export function recordOf(s: Store | null): ParkRecord {
+  const v = read(s, RECORD);
+  const out: ParkRecord = {};
+  if (!v || typeof v !== "object") return out;
+  for (const t of PARK_TEAMS) {
+    const r = (v as Record<string, unknown>)[t.id];
+    if (Array.isArray(r)) out[t.id] = [count(r[0]), count(r[1])];
+  }
+  return out;
+}
+/** A game is over: counted once, and no longer one to go on with. Answers how often this team has been beaten now. */
+export function countGame(s: Store | null, foe: string, won: boolean): number {
+  const all = recordOf(s);
+  const [w, l] = all[foe] ?? [0, 0];
+  all[foe] = won ? [w + 1, l] : [w, l + 1];
+  write(s, RECORD, all);
+  dropCutOff(s);
+  return all[foe][0];
+}
+
+export const keepCutOff = (s: Store | null, g: CutOff) => write(s, GAME, g);
+export const dropCutOff = (s: Store | null) => write(s, GAME, null);
+/** The game that was cut off, if there is one that can still be played. Anything odd in the store is no game. */
+export function cutOff(s: Store | null): CutOff | null {
+  const g = read(s, GAME) as Partial<CutOff> | null;
+  const v = g?.save;
+  if (!g || !v || v.v !== 1 || !PARK_TEAMS.some((t) => t.id === g.foe)) return null;
+  if (g.court !== "cage" && g.court !== "shore" && g.court !== "gym") return null;
+  const whole = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0;
+  if (
+    !whole(g.seed) ||
+    !whole(v.n) ||
+    !Array.isArray(v.score) ||
+    v.score.length !== 2 ||
+    !v.score.every(whole)
+  )
+    return null;
+  if ((v.off !== 0 && v.off !== 1) || parkWinner(v.score, { brains: [] as never }) >= 0)
+    return null;
+  // (He is the one coming back to it, whoever was on his seat.)
+  return {
+    foe: g.foe!,
+    court: g.court,
+    seed: g.seed,
+    save: { v: 1, n: v.n, score: [v.score[0], v.score[1]], off: v.off, on: [true] },
+  };
+}
+
+/** From one basket short of the target for both: the next one doesn't have to be the last. */
+export const winByTwo = (score: readonly [number, number], to = 21, by = 2) =>
+  by > 1 && Math.min(score[0], score[1]) >= to - 1;
+export const beaten = (n: number) =>
+  n === 1 ? "Beaten once" : n === 2 ? "Beaten twice" : `Beaten ${n} times`;

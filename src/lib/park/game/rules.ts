@@ -88,6 +88,9 @@ function setBodies(sim: HoopSim, e: Ent): number[] {
   return out;
 }
 
+/** A man broken down by a team on fire: how fast he leaves (feet a second; he slows as he goes, about ten feet in all) and for how long (steps). */
+export const SLIDE = { speed: 36, steps: 90 } as const;
+
 /** STYLE: what fills the HEAT bar here on top of the arcade game's own plays. Doing something else than last time is what pays. */
 export const STYLE = { fresh: 7, assist: 5, stale: -3 } as const;
 
@@ -181,6 +184,8 @@ export const CHECK = {
   more: 12,
   /** Steps of the exchange at the top (the picture of it hangs on the event; the man up top holds the ball in the game throughout). */
   give: 72,
+  /** Steps before it is live that the defender steps up to him. */
+  close: 26,
   /** Feet between the man up top and his defender during the exchange. */
   apart: 6,
   /** How far from the top a man (and his defender) can be and still walk there in time, feet. */
@@ -276,6 +281,12 @@ export function parkCheck(sim: HoopSim) {
     for (const e of sim.ents) {
       if (e === top || e === by) [e.tx, e.ty] = [e.x, e.y];
       else walkTo(e, c.spots[e.i]![0], c.spots[e.i]![1], CHECK.pace[0] + 3);
+    }
+    // He has given it back: the defender steps up into his stance, so that when it is live he is ON his man, not a step and a
+    // half off him. (Nobody gets a free one for having just been handed the ball.)
+    if (by && c.t >= c.given + c.give - CHECK.close) {
+      const r = rimDist(top.x, top.y) || 1;
+      walkTo(by, top.x + ((CT.rimX - top.x) / r) * 3, top.y + ((CT.rimY - top.y) / r) * 3, CHECK.pace[0]);
     }
     if (c.t >= c.given + c.give) live();
     return;
@@ -491,12 +502,26 @@ function style(sim: HoopSim) {
       const f = sim.ball.fl;
       if (f && sim.ball.state === "shot" && f.kind !== "jumper" && ev.how !== "pin" && !f.make) {
         const l = Math.hypot(f.bx, f.by) || 1;
-        [f.bx, f.by, f.bz] = [(f.bx / l) * 34, (Math.abs(f.by) / l) * 34 + 6, 9];
+        // (Flat, so that it is still in the picture when it hits.)
+        [f.bx, f.by, f.bz] = [(f.bx / l) * 34, (Math.abs(f.by) / l) * 34 + 6, 1.5];
         p.swat = true;
       }
     }
     else if (ev.k === "steal") [who, what] = [sim.ents[ev.by], "steal"];
-    else if (ev.k === "down" && ev.how === "ankles") [who, what] = [sim.ents[ev.by], "ankles"];
+    else if (ev.k === "down" && ev.how === "ankles") {
+      [who, what] = [sim.ents[ev.by], "ankles"];
+      // By a man whose team is on fire: the beaten man slides most of the way across the lane, and is out for a second and a
+      // half at the most. (The event says where he really goes and for how long.)
+      const d = sim.ents[ev.e];
+      if (who && d && d.down && sim.n < a.fire[who.team]) {
+        const v = Math.hypot(d.vx, d.vy) || 1;
+        [d.vx, d.vy] = [(d.vx / v) * SLIDE.speed, (d.vy / v) * SLIDE.speed];
+        d.down = Math.min(d.down, SLIDE.steps);
+        d.stun = Math.min(Math.max(d.stun, d.down), SLIDE.steps);
+        ev.T = d.down;
+        if (sim.arc!.gone.e === who.i) sim.arc!.gone.until = Math.min(sim.arc!.gone.until, sim.n + SLIDE.steps);
+      }
+    }
     if (!who || !what || sim.n < a.fire[who.team]) continue;
     const t = who.team;
     let add = what === "two" ? 0 : p.last[t] && p.last[t] !== what ? STYLE.fresh : p.last[t] === what ? STYLE.stale : 0;

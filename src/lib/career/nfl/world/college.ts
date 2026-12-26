@@ -52,7 +52,7 @@ export const MAX_YEARS = 5;
 const BOWLS = ["Desert Classic", "Gulf Coast Bowl", "Mountain Bowl", "Bayou Classic", "Harbor Bowl", "Lone Prairie Bowl", "Twin Rivers Bowl", "Pinewood Bowl", "Sunset Classic", "Capital City Bowl"];
 
 /** A fresh college year at school `ab`. Used at signing, after a transfer and every new season. */
-export function collegeYear(w: NflWorld, p: CareerPlayer, ab: string, year: number, prev?: ColState): ColState {
+export function collegeYear(w: NflWorld, p: CareerPlayer, ab: string, year: number, prev?: ColState, promised = false): ColState {
   const strength = schoolStrengths(w.seed, year);
   const str = strength[ab] ?? 60;
   const roster = makeRoster(w.seed, `${ab}:${year}`, str, "college", year);
@@ -88,6 +88,11 @@ export function collegeYear(w: NflWorld, p: CareerPlayer, ab: string, year: numb
     awards: [],
     transfers: prev?.transfers ?? 0,
   };
+  if (promised) {
+    holdPromise(p, col);
+    col.coach.trust = 58;
+    col.pos.trust = 58;
+  }
   col.depth = depthOrder(w, p, col);
   return col;
 }
@@ -141,13 +146,44 @@ export function depthOrder(w: NflWorld, p: CareerPlayer, col: ColState): string[
   const recent = col.run.grades.slice(-3);
   const form = recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length - 60 : 0;
   const trust = (col.coach.trust + col.pos.trust) / 2;
-  const mine = overallNow(p) + (trust - 50) / 10 + form / 8 + col.years * 0.6;
+  // A man off the bench is judged harder on what he does with his snaps: three big games in mop-up time are worth
+  // about nine points, enough to pass the men just ahead of him. A starter's form moves him half as much.
+  const bench = col.depth.length > 0 && col.depth.indexOf(me) + 1 > (STARTERS_AT[p.pos] ?? 1);
+  const mine = overallNow(p) + (trust - 50) / 10 + form / (bench ? 4 : 8) + col.years * 0.6;
   const rng = rngFor(w.seed, "depth", col.ab, col.run.year, col.week);
   const others = col.roster.filter((x) => x.p === p.pos).map((x) => ({ id: x.id, v: x.ovr + x.exp * 0.6 + rng.normal() * 0.8 }));
   return [{ id: me, v: mine }, ...others].sort((a, b) => b.v - a.v).map((x) => x.id);
 }
 
 export const placeOf = (col: ColState, p: CareerPlayer) => col.depth.indexOf(meId(p)) + 1;
+
+/**
+ * Where he would stand at a school the fall he arrives, from that school's real room at his position (the same roster
+ * `collegeYear` builds). Recruiting goes by this, so what a coach says in his living room is what he finds on campus.
+ */
+export function spotAt(seed: number, ab: string, p: CareerPlayer, year: number): { place: number; of: number } {
+  const str = schoolStrengths(seed, year)[ab] ?? 60;
+  const room = makeRoster(seed, `${ab}:${year}`, str, "college", year).filter((x) => x.p === p.pos);
+  const mine = overallNow(p);
+  return { place: 1 + room.filter((x) => x.ovr + x.exp * 0.6 > mine).length, of: room.length + 1 };
+}
+
+/** A promise is only made where he'd be a starter or the first man behind one. */
+export const promisedAt = (pos: string, place: number) => place <= (STARTERS_AT[pos] ?? 1) + 1;
+
+/**
+ * The promise kept on arrival: the men who would have stood between him and the first spot off the bench are the ones
+ * who left (that is why the school needed him). He still has to win the job from the starters.
+ */
+function holdPromise(p: CareerPlayer, col: ColState) {
+  const n = STARTERS_AT[p.pos] ?? 1;
+  const mine = overallNow(p);
+  const room = col.roster.filter((x) => x.p === p.pos).sort((a, b) => b.ovr + b.exp * 0.6 - (a.ovr + a.exp * 0.6));
+  for (const x of room.slice(n)) {
+    const top = Math.floor(mine - x.exp * 0.6 - 2);
+    if (x.ovr > top) x.ovr = top;
+  }
+}
 
 /** How many start at his position (two safeties, three receivers…). */
 export const STARTERS_AT: Record<string, number> = { QB: 1, RB: 1, WR: 3, TE: 1, EDGE: 2, LB: 2, CB: 2, S: 2 };
@@ -203,15 +239,24 @@ export function skipTodo(regular: boolean): Todo {
   };
 }
 
+/** Before a game, for a man who isn't starting: when he can expect to get in, and what it's worth. */
+function benchLine(col: ColState, p: CareerPlayer): string {
+  if (isStarter(col, p)) return "";
+  const place = placeOf(col, p);
+  const back = place - (STARTERS_AT[p.pos] ?? 1);
+  return back === 1
+    ? `You're ${ord(place)} on the chart: first off the bench, with a series planned for you. Coaches grade every snap`
+    : `You're ${ord(place)} on the chart: you only get in if the game is decided either way. A few good snaps move you up`;
+}
+
 function stakesOf(col: ColState, g: SchedGame, p: CareerPlayer): string {
-  if (g.stakes) return g.stakes;
+  if (g.stakes) return [g.stakes, benchLine(col, p)].filter(Boolean).join(". ");
   const rank = col.ranks[col.ranks.length - 1];
   const theirs = top25(col.table, col.strength, col.run.year).indexOf(g.vs.ab);
   const bits: string[] = [];
   if (rank) bits.push(`You're No. ${rank}`);
   if (theirs >= 0) bits.push(`they're No. ${theirs + 1}`);
-  if (!isStarter(col, p)) bits.push(`you're ${ord(placeOf(col, p))} on the chart`);
-  return bits.join(", ") || `${CONFERENCES[confOf(col)].name} play`;
+  return [bits.join(", ") || (g.kind === "conf" ? `${CONFERENCES[confOf(col)].name} play` : "Non-conference game"), benchLine(col, p)].filter(Boolean).join(". ");
 }
 
 // ---------------------------------------------------------------- a game

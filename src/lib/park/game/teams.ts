@@ -9,6 +9,7 @@
 import type { NAttrs, NPos } from "@/lib/rebuild/nba/types";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 import type { Brain } from "./brain";
+import { parkSquad } from "./squad";
 
 export interface ParkTeam {
   id: string;
@@ -29,7 +30,7 @@ export interface ParkTeam {
   brain: Brain;
 }
 
-type Kind = "guard" | "wing" | "big";
+export type Kind = "guard" | "wing" | "big";
 const BASE: Record<Kind, { p: NPos; ht: number; wt: number; a: NAttrs }> = {
   guard: { p: "PG", ht: 74, wt: 185, a: { ins: 72, mid: 76, tp: 77, ft: 80, hnd: 84, pas: 80, orb: 40, drb: 55, idf: 50, pdf: 76, stl: 76, blk: 40, ath: 78, iq: 75 } },
   wing: { p: "SF", ht: 78, wt: 212, a: { ins: 76, mid: 75, tp: 75, ft: 76, hnd: 74, pas: 70, orb: 55, drb: 66, idf: 64, pdf: 76, stl: 70, blk: 55, ath: 80, iq: 75 } },
@@ -37,7 +38,7 @@ const BASE: Record<Kind, { p: NPos; ht: number; wt: number; a: NAttrs }> = {
 };
 
 type Tweak = Partial<NAttrs> & { ht?: number; wt?: number; us?: number; t3?: number; rim?: number };
-function man(id: string, n: string, j: number, kind: Kind, t: Tweak = {}): PPlayer {
+export function man(id: string, n: string, j: number, kind: Kind, t: Tweak = {}): PPlayer {
   const b = BASE[kind];
   const { ht, wt, us, t3, rim, ...a } = t;
   return { id, n, j: String(j), p: b.p, ht: ht ?? b.ht, wt: wt ?? b.wt, a: { ...b.a, ...a }, td: { us: us ?? 50, t3: t3 ?? (kind === "big" ? 12 : 42), rim: rim ?? (kind === "big" ? 70 : 45), fd: 40 } };
@@ -136,7 +137,7 @@ export const parkTeam = (id: string): ParkTeam => PARK_TEAMS.find((t) => t.id ==
 /** How a person's computer teammates play: they see him, they help, and they don't hold it. */
 export const MATES: Brain = { patience: 0.85, vision: 0.8, motion: 0.75, help: 0.4, rotate: 0.55, adapt: 0.3, set: "spread", rate: 0, scheme: "man", mate: true };
 
-/** A squad to play with until people bring their own players: a guard, a wing and a big man. */
+/** The squad a person plays with until he brings his own player: the stand-in and his two teammates (squad.ts). */
 export function testSquad(): PPlayer[] {
-  return [man("you", "You", 1, "guard"), man("mate1", "Tee", 7, "wing"), man("mate2", "Moose", 44, "big")];
+  return parkSquad();
 }
