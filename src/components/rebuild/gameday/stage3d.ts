@@ -79,7 +79,7 @@ const _n1 = new THREE.Vector3();
 /** Where the ball is in each catch as it lands in his hands: ahead of him, to his right and up, in heights (measured: passes.html, `hands`). */
 const HANDS_AT: Record<string, readonly [number, number, number]> = {
   ctMoss: [0.44, 0, 1.31], ctDive: [1.64, -0.18, 0.56], ctSpear: [-0.14, 0.53, 1.16], ctToe: [0.18, -0.52, 0.43], ctPickOne: [0.06, 0.2, 1.36],
-  ctClimb: [-0.1, -0.11, 1.25], ctReachIn: [0.23, -0.13, 0.35], ctUpfield: [0.27, -0.24, 0.66], ctBrace: [0.28, 0, 0.78], ctRipAway: [0.28, -0.33, 0.66], ctBelly: [0.24, -0.02, 0.5], ctPluck: [0.15, -0.35, 0.57], ctJump: [-0.06, 0, 1.38], ctShoulder: [0.2, -0.29, 0.77], ctAcross: [0.19, -0.27, 0.58], ctTraffic: [0.22, 0.01, 0.97], ctTap: [0.16, -0.51, 0.64], ctPunch: [0.38, 0.03, 0.42], ctRise: [0.08, -0.02, 1.45], ctFrame: [0.4, -0.1, 0.79], ctThread: [0.21, -0.24, 0.82], ctDiveOne: [1.61, 0.08, 0.9], ctDiveFar: [1.61, -0.03, 0.82], ctFinger: [0.11, -0.35, 0.86], ctPeek: [0.14, 0.35, 0.84], ctDrag: [0.12, -0.59, 0.52], ctSplit: [0.02, 0, 1.39], ctSky: [0.08, -0.01, 1.05], ctFade: [-0.1, -0.16, 1.17], ctTurnAir: [-0.16, -0.23, 1.25], ctChest: [0.35, 0, 0.52], ctSlideIn: [1.16, -0.23, 0.47], ctOver: [0.39, 0.02, 0.54], ctLean1: [0.2, 0.42, 0.51], ctTrap: [0.31, -0.02, 0.5],
+  ctClimb: [-0.1, -0.11, 1.25], ctReachIn: [0.23, -0.13, 0.35], ctUpfield: [0.27, -0.24, 0.66], ctBrace: [0.28, 0, 0.78], ctRipAway: [0.28, -0.33, 0.66], ctBelly: [0.24, -0.02, 0.5], ctPluck: [0.15, -0.35, 0.57], ctJump: [-0.06, 0, 1.38], ctShoulder: [0.2, -0.29, 0.77], ctAcross: [0.19, -0.27, 0.58], ctTraffic: [0.22, 0.01, 0.97], ctTap: [0.16, -0.51, 0.64], ctPunch: [0.38, 0.03, 0.42], ctRise: [0.08, -0.02, 1.45], ctFrame: [0.24, -0.23, 0.88], ctBucket: [0.4, 0.02, 0.63], ctThread: [0.21, -0.24, 0.82], ctDiveOne: [1.61, 0.08, 0.9], ctDiveFar: [1.61, -0.03, 0.82], ctFinger: [0.11, -0.35, 0.86], ctPeek: [0.14, 0.35, 0.84], ctDrag: [0.12, -0.59, 0.52], ctSplit: [0.02, 0, 1.39], ctSky: [0.08, -0.01, 1.05], ctFade: [-0.1, -0.16, 1.17], ctTurnAir: [-0.16, -0.23, 1.25], ctChest: [0.35, 0, 0.52], ctSlideIn: [1.16, -0.23, 0.47], ctOver: [0.39, 0.02, 0.54], ctLean1: [0.2, 0.42, 0.51], ctTrap: [0.31, -0.02, 0.5],
 };
 const AHEAD = 0.62;
 /** Seconds from when a man goes down for a ball on the ground until it is in his hands (its catch lands there: CATCH_AT). */
@@ -2637,6 +2637,9 @@ export class Stage {
   private reach(sim: PlaySim, e: Ent, r: Rig, look: string, left: number, sure = false) {
     if (r.taking && (r.taking.look === look || left < 0.2)) return;
     if (r.taking && LAID_OUT.has(r.taking.id)) return;
+    // (Arcade: he has gone for it one way and stays with it, whatever it looks like as it comes nearer: the ball is on its way to those hands. Only
+    //  one he has to leave his feet for after all changes his mind, and while there is time.)
+    if (arcadeFootball() && r.taking && !(look === "dive" && left > 0.3)) return;
     const from = turn(r.heading, Math.atan2(sim.qb.x - e.x, sim.qb.y - e.y));
     const line = (e.x > HALF) === Math.cos(r.heading) >= 0 ? 1 : -1;
     const hands = (e.p.a as Partial<Record<string, number>>)["cth"] ?? 65;
@@ -2792,9 +2795,18 @@ export class Stage {
     const k = all > 0.01 ? clamp((air.t - w.at) / all, 0, 1) : 1;
     const share = clamp((air.t + f.left) / air.dur, 0, 1);
     const p = this.ball.position.lerpVectors(w.from, w.to, k);
-    p.y += Math.sin(k * Math.PI) * air.peak * 1.15 * share * share;
+    // (As a thrown ball falls: a parabola. A wave of the same height came down too late and then too steeply.)
+    p.y += 4 * k * (1 - k) * air.peak * 1.15 * share * share;
     // And on to his very hands: by then they are where they were going to be, or an inch or two off.
-    if (mitts && f.left < 0.15) p.lerp(f.end === "broken" ? mitts.near(p, _b3) : mitts.hands, smooth(1 - f.left / 0.15));
+    // (Only by what the guess was off, and not pulled to them: that had it speed up as it came, and brake.)
+    if (!mitts || f.left >= 0.15) return;
+    const u = smooth(1 - f.left / 0.15);
+    if (f.end === "broken") return void p.lerp(mitts.near(p, _b3), u);
+    const e = sim.byId.get(f.who ?? f.to)!;
+    const at = f.who === f.to || !f.whoAt ? f.toAt : f.whoAt;
+    const still = !mitts.own?.ground;
+    // (Where they are now, and as far as he still has to go.)
+    p.addScaledVector(_b3.copy(mitts.hands).sub(w.to).add(_b4.set(still ? at[0] - e.x : 0, 0, still ? e.y - at[1] : 0)), u);
   }
   private ends(sim: PlaySim, f: Fate, mitts: Rig | undefined, out: THREE.Vector3): THREE.Vector3 {
     if (mitts) {
