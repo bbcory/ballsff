@@ -42,11 +42,11 @@ function down(p: number, film?: Hit): HTMLCanvasElement[] {
   };
   for (let i = 0; i < 14; i++) frame();
   sim.snap();
-  for (let k = 0, after = 0; k < 900 && after < 210; k++) {
+  for (let k = 0, after = 0; k < 900 && after < N("after", 210); k++) {
     if (sim.result) after++; else {
       if (q.get("favor") && !run && p % 4 === 1 && sim.phase === "live") { const w = [...sim.targets].sort((a: Any, b: Any) => b.y - a.y)[0]; if (sim.t > 1.7 && w) sim.throwAt(w.x + w.vx, Math.max(30, w.y + w.vy), "bullet", 0.6); }
       else if (q.get("hold") && !run && sim.phase === "live") { /* (&hold=1: he never throws, so somebody gets him.) */ } else if (run || sim.phase !== "run") botStep(sim); else cpuCarry(sim); if (sim.phase === "run" && rnd.next() < 0.015) sim.truck(); }
-    sim.step(); show = !!film && k >= film.k - 6 && (k - film.k) % (film.move === "clFlat" ? 12 : 6) === 0 && pics.length < 10; frame();
+    sim.step(); show = !!film && k >= film.k - 6 && (k - film.k) % (film.move === "clFlat" ? 12 : N("gap", 6)) === 0 && pics.length < 10; frame();
     if (show) { const c = Object.assign(document.createElement("canvas"), { width: 190, height: 170 }); c.getContext("2d")!.drawImage(cv, 70, 30, 280, 250, 0, 0, 190, 170); pics.push(c); }
     if (film) continue;
     for (const e of sim.ents) {
