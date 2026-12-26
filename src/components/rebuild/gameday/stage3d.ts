@@ -3057,7 +3057,13 @@ export class Stage {
           // After a knockout: a hitter who kept his feet lets everybody know, and the man he hit is fine.
           const ko = /^ko[A-Z]\w*?(b?)$/.exec(r.doing);
           if (ko?.[1] && KNOCKOUTS[r.doing.slice(0, -1)]?.stands) {
-            r.show(koPride(m.seed, n), { in: 0.25, out: 0.35 });
+            // (A sack, a man stopped on fourth down: that has a celebration of its own, and he does that one, not both.)
+            const own = r.moment && r.mood === "stop" ? big3(m, this.when(sim, r), r.last["cheer"], r.moment, this.party) : null;
+            if (own) {
+              this.party = r.last["cheer"] = own;
+              [r.mood, r.moment] = [null, null];
+            }
+            r.show(own ?? koPride(m.seed, n), { in: 0.25, out: 0.35 });
             return;
           }
           if (ko && !ko[1] && !r.doing.endsWith("c")) {
@@ -3068,16 +3074,20 @@ export class Stage {
           const won = /^(tk|ko|sack).*[bcd]$/.test(r.doing) || r.doing === "pnCake";
           // (The one who comes to pull him up is told where to stand as soon as he has landed, not once he could get up by himself.)
           if (!won && this.over > 0.6 && this.pulled(sim, e, r)) return;
-          if (this.over > (won ? 0.75 : 1.25) + (m.seed % 97) / 160 - (r.mood && won ? 0.2 : 0)) {
+          // (With a big moment to be glad about he is up at once: the next play may be called two seconds after the whistle.)
+          const keen = won && !!r.moment;
+          if (this.over > (keen ? 0.5 + (m.seed % 97) / 480 : (won ? 0.75 : 1.25) + (m.seed % 97) / 160 - (r.mood && won ? 0.2 : 0))) {
             // (A sack or a big hit that ended it for next to nothing: he has something to say about it before he is up.)
-            const glad = /^(sack|tkHit|tkSide3|tkFront2|tkDrive|tkToss).*b$/.test(r.doing) && e.side === "d" && !!sim.result && !sim.result.td && (sim.result.yards ?? 9) < 4 && hash(m.seed, n) < 0.6;
+            const glad = /^(sack|tkHit|tkSide3|tkFront2|tkDrive|tkToss).*b$/.test(r.doing) && e.side === "d" && !!sim.result && !sim.result.td && (sim.result.yards ?? 9) < 4 && hash(m.seed, n) < (keen ? 0.3 : 0.6);
+            // (One or the other: beating the turf is his celebration then.)
+            if (glad && keen) [r.mood, r.moment] = [null, null];
             // (In this one he never went down himself: nothing to get up from.)
             if (r.doing === "tkHitb" || r.doing === "tkTossb") {
               if (glad) r.show(hash(m.seed, n + 5) < 0.65 && ready("afOver", "nfl") === "afOver" ? "afOver" : koPride(m.seed, n), { in: 0.25, out: 0.35 });
               else r.quit();
               return;
             }
-            r.rise(won || r.doing.startsWith("slide"), e, 1, undefined, glad);
+            r.rise(won || r.doing.startsWith("slide"), e, keen && !glad ? 1.35 : 1, undefined, glad);
           }
           return;
         }
@@ -3106,7 +3116,7 @@ export class Stage {
         }
         r.last[r.mood === "td" ? "td" : "cheer"] = id;
         // (In all of those the ball is in his right arm.)
-        r.show(id, { in: 0.2, out: 0.35, flip: r.moment === "pick" && sim.ball.held === e.id && r.ballArm === 0 });
+        r.show(id, { in: r.moment === "pick" ? 0.32 : 0.2, out: 0.35, flip: r.moment === "pick" && sim.ball.held === e.id && r.ballArm === 0 });
         if (mood === "stop") this.party = id;
         r.moment = null;
         // (A score is worth more than one.)

@@ -204,3 +204,5 @@ were 12, and the same twice running 0 times where it was 59 (in 40 games, 519 mo
   `from: 8 / 32`; then the picture never promises what the game hasn't said. The tackler gets `pkUnder` instead of `tkWhLow`, with `from: 8 / 46`.
 - Where: his hand is on the man's back when the man stands 0.76 of a height in front of the place the runner jumped from, facing him.
 - It is 6 frames longer than the hurdle (32, not 26), down on the grass again at frame 20. Whoever writes the rule: a hop of 0.4 seconds from the contact.
+- A hitter who kept his feet after a knockout does the celebration of the moment (`big3`) in place of the flex or the stare, not after it: most sacks are
+  knockouts, and it began 2.6 seconds after the whistle. Now 1.1 to 1.7.
