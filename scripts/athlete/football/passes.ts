@@ -38,6 +38,10 @@ const hand = (r: Any) => (r?.ath ? Math.min(...[0, 1].map((s) => (r.ath.palm(s, 
 const chest = (r: Any) => (r?.ath ? r.chest(w).distanceTo(st.ball.position) / FT : 99);
 interface Pass { down: number; kind: string; end: string; note: string; hand: number; jump: number; near: number; chest: number; by: number; bend: number; slip: number; shows: string; lie: string }
 const all: Pass[] = [];
+// (Why a ball bends: where it was heading a fifth of a second before the end, against where his hands really were: feet. By what was wrong with the guess.)
+const aims: { down: number; bend: number; off: number; id: string; early: string; place: number; turned: number; pose: number; local: number[] }[] = [];
+let aim: { left: number; to: THREE.Vector3; id: string; yaw: number; at: THREE.Vector3 } | null = null;
+{ const f = st.fly; st.fly = function (sim: Any, fate: Any, mitts: Any, dt: number) { f.call(this, sim, fate, mitts, dt); if (mitts && fate.end === "caught") { const e = sim.byId.get(fate.to); if (fate.left > 0.2 || !aim) aim = { left: fate.left, to: this.flight.to.clone(), id: mitts.taking?.id ?? "", yaw: mitts.root.rotation.y, at: new THREE.Vector3(mitts.root.position.x + fate.toAt[0] - e.x, 0, mitts.root.position.z - (fate.toAt[1] - e.y)) }; } }; }
 const at0: Record<string, number[][]> = {}; let asked = 0, spent = 0;
 { const f = st.look2; if (f) st.look2 = function (...a: Any[]) { const t = performance.now(), had = this.fate, r = f.apply(this, a); if (this.fate !== had && this.fate) asked++, spent = Math.max(spent, performance.now() - t); return r; }; }
 for (const p of film ? film.split(",").map(Number) : Array.from({ length: N("n", 100) }, (_, i) => N("from", 0) + i)) {
@@ -72,6 +76,13 @@ for (const p of film ? film.split(",").map(Number) : Array.from({ length: N("n",
     if (sim.ball.air && air && sim.ball.air.dur - sim.ball.air.t < 0.4) nearest = Math.min(nearest, hand(to)), body = Math.min(body, chest(to));
     if (was && !sim.ball.air && !got) {
       const res = sim.result, held = sim.ball.held, end = held ? (sim.byId.get(held).side === "o" ? "caught" : "picked") : res?.kind === "away" ? "away" : res?.by ? "broken" : /Dropped/.test(res?.note ?? "") ? "dropped" : "missed";
+      if (end === "caught" && aim) {
+        const r = st.rigs.get(held), H = r.tall, id = r.taking?.id ?? "", y = r.root.rotation.y, turn = Math.abs(Math.atan2(Math.sin(y - aim.yaw), Math.cos(y - aim.yaw)));
+        const a = r.hands.clone().sub(r.root.position), loc = [(-a.x * Math.sin(y) - a.z * Math.cos(y)) / H, ((r.own?.flip ? -1 : 1) * (a.x * Math.cos(y) - a.z * Math.sin(y))) / H, a.y / H];
+        const said = r.willBe(id, was.kind !== "bullet" && was.y1 > 12, 0, 0, new THREE.Vector3());
+        aims.push({ down: p, bend: turned, off: aim.to.distanceTo(r.hands) / FT, id, early: aim.id, place: Math.hypot(aim.at.x - r.root.position.x, aim.at.z - r.root.position.z) / FT, turned: turn, pose: said.distanceTo(r.hands) / FT, local: loc });
+      }
+      aim = null;
       if (held) { const r = st.rigs.get(held), d = v.copy(r.hands).sub(r.root.position), s = Math.sin(r.root.rotation.y), c = Math.cos(r.root.rotation.y), H = r.tall; (at0[r.taking?.id ?? "-"] ??= []).push([(-d.x * s - d.z * c) / H, ((r.own?.flip ? -1 : 1) * (d.x * c - d.z * s)) / H, d.y / H]); }
       const who = held ?? res?.by, m = who ? st.rigs.get(who) : undefined;
       got = { down: p, kind: `${was.kind}${was.y1 < 0.5 ? " screen" : was.y1 > 18 ? " deep" : ""}`, end, note: res?.note ?? "", hand: hand(held ? st.rigs.get(held) : to), jump: step, near: Math.min(nearest, hand(to)), chest: Math.min(body, chest(to)), by: end === "picked" || end === "broken" ? hand(m) : 0, bend: turned, slip, shows: "", lie: "" };
@@ -104,7 +115,7 @@ const of = (e: string) => all.filter((p) => p.end === e), lies = all.filter((p) 
   "ball to hand when caught, ft (middle, 9 in 10)": [mid(of("caught").map((p) => p.hand), 0.5), mid(of("caught").map((p) => p.hand), 0.9)], "ball's biggest step then, ft": [mid(of("caught").map((p) => p.jump), 0.5), mid(of("caught").map((p) => p.jump), 0.9)],
   "swerve in the last fifth of a second, ft": [mid(of("caught").map((p) => p.bend), 0.5), mid(of("caught").map((p) => p.bend), 0.9)], "he is moved in one frame, ft": [mid(of("caught").map((p) => p.slip), 0.5), mid(of("caught").map((p) => p.slip), 0.9)],
   "ball to the picker's hand": [mid(of("picked").map((p) => p.by), 0.5), mid(of("picked").map((p) => p.by), 0.9)], "to the hand that broke it up": [mid(of("broken").map((p) => p.by), 0.5), mid(of("broken").map((p) => p.by), 0.9)],
-  "looks ahead": [asked, +spent.toFixed(1)], hands: Object.fromEntries(Object.entries(at0).map(([k, l]) => [k, [l.length, ...[0, 1, 2].map((i) => +(l.reduce((a, b) => a + b[i]!, 0) / l.length).toFixed(2))]])),
+  aims, "looks ahead": [asked, +spent.toFixed(1)], hands: Object.fromEntries(Object.entries(at0).map(([k, l]) => [k, [l.length, ...[0, 1, 2].map((i) => +(l.reduce((a, b) => a + b[i]!, 0) / l.length).toFixed(2))]])),
   notes: count(all.filter((p) => p.end === "missed" || p.end === "away"), (p) => p.note.replace(/ by .*/, "")),
   list: lies.slice(0, N("list", 12)).map((p) => `down ${p.down} ${p.kind} ${p.end} "${p.note}" ${p.lie}: hand ${p.hand.toFixed(1)} near ${p.near.toFixed(1)} chest ${p.chest.toFixed(1)} by ${p.by.toFixed(1)} jump ${p.jump.toFixed(1)} bend ${p.bend.toFixed(1)} slip ${p.slip.toFixed(1)} ${p.shows}`),
 };
