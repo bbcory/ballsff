@@ -57,10 +57,31 @@ def threes():
     return out
 
 
+def slams():
+    """He comes down off a dunk (feel B): the floor hits him, deep and wide, and what he makes of it comes up out of that. From the picture his feet are down."""
+    K = kit()
+    arm, at, fist = K.arm, K.at, K.fist
+    P = K.Pack("nba-feel")
+    CATCH = arm(-0.34, 0.50, 0.24, (-0.2, -0.3, 0.9), (0.1, -0.95, 0.2), (-0.7, -0.4, -0.5))
+    FALL = dict(B=(0.47, -0.02, 0.10), s=(0.10, 0, 0), c=(0.02, 0, 0), A=arm(-0.36, 0.92, 0.12, (-0.5, 0.7, 0.4), (0.2, -0.6, 0.8), (-0.7, -0.6, -0.2)), e=(0, 0.6, 3))
+    DEEP = dict(B=(0.315, -0.07, 0.52), s=(0.30, 0, 0), c=(0.12, 0, 0), A=CATCH, e=(0, 0.5, 2.5))
+    go = lambda n, keys: K.draw(n, [(3, DEEP), *keys], wide=0.27, stag=0.06, knees=0.6, start=FALL, end=dict(B=(0.47, -0.04, 0.16), s=(0.08, 0, 0), c=(0.02, 0, 0), A=K.READY, e=K.LOOK))
+    # both fists down past his knees, all of him in it, head up
+    D = fist(-0.34, 0.42, 0.18, (0.2, -0.8, 0.5), (0.9, 0.0, 0.3), (-0.8, 0.1, -0.5))
+    P("ef_slamroar", "e_roar", "Dunk: lands, both fists down", hands="fist")(lambda: go(21, [(8, dict(B=(0.40, -0.05, 0.40), A=D, s=(0.20, 0, 0), c=(0.02, 0, 0), e=(0, 1.1, 3))), (15, dict(B=(0.42, -0.05, 0.36), A=at(D, 0, 0.02), s=(0.16, 0, 0), e=(0, 1.15, 3)))]))
+    # one fist up out of the crouch
+    U = fist(-0.22, 1.16, 0.12, (0.0, 0.98, 0.1), (0.9, 0.0, 0.3), (-0.8, -0.3, 0.2))
+    P("ef_slamfist", "e_fist", "Dunk: lands, and up with a fist", hands="fist")(lambda: go(21, [(9, dict(B=(0.52, 0.0, 0.0, 0.15, 0.06), R=U, L=fist(-0.26, 0.62, 0.10, (0.2, 0.4, 0.9), (0.9, 0, -0.3), (-0.7, -0.4, -0.6)), s=(-0.08, 0.10, 0.08), c=(-0.06, 0, 0), e=(0, 1.3, 3))), (15, dict(R=at(U, 0, -0.03), B=(0.51, 0.0, 0.0, 0.15, 0.06)))]))
+    # one hand on the floor, the other thrown out behind him, and only then he looks up
+    G, B_ = arm(-0.24, 0.10, 0.40, (0.0, -0.35, 0.94), (0.0, -0.94, -0.35), (-0.9, 0.2, -0.3)), arm(-0.52, 0.82, -0.10, (-0.9, 0.35, -0.2), (0.1, -0.9, 0.3), (-0.3, -0.9, -0.2))
+    P("ef_slamhand", "e_what", "Dunk: lands, a hand on the floor")(lambda: go(23, [(6, dict(B=(0.30, -0.08, 0.72, 0.10, -0.08), R=G, L=B_, s=(0.34, 0.05, 0), c=(0.14, 0, 0), e=(0, 0.4, 2.5))), (13, dict(B=(0.31, -0.08, 0.68, 0.10, -0.08), R=G, L=at(B_, 0, 0.02), s=(0.30, 0.05, 0), c=(0.0, 0, 0), e=(0.4, 1.0, 3)))]))
+    return {k: {**f(), **m, "v": (0, 0)} for k, (f, m) in P.moves.items()}
+
+
 NAMES = dict(m_fcross=("m_cross", "Feel: snatched across as he turns"), m_fpound=("m_inout", "Feel: one hard pound as he turns"), m_fgo=("m_hesi", "Feel: shoved ahead, gone"), m_fstop=("m_hesi", "Feel: stopped dead"))
 if __name__ == "__main__":
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     import pack
 
     o = feel()
-    pack.write("nba-feel", {**{k: dict(o[k], like=a, name=b) for k, (a, b) in NAMES.items()}, **threes()})
+    pack.write("nba-feel", {**{k: dict(o[k], like=a, name=b) for k, (a, b) in NAMES.items()}, **threes(), **slams()})
