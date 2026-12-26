@@ -48,4 +48,28 @@ describe("the invitation", () => {
     expect(invited()).toBeNull();
     expect(takeInvite("hoops")).toBe("");
   });
+  it("leaves the address the moment it is read, and nothing else of the address goes with it", () => {
+    const went: string[] = [];
+    const w = {
+      location: {
+        href: "https://bbsports.app/rebuild?at=gameday&sport=nfl&pg=foot&park=QWERT",
+        search: "?at=gameday&sport=nfl&pg=foot&park=QWERT",
+      },
+      history: {
+        state: null,
+        replaceState: (_s: unknown, _t: string, to: string) => went.push(to),
+      },
+    };
+    const g = globalThis as { window?: unknown };
+    const before = g.window;
+    g.window = w;
+    try {
+      resetInvite();
+      expect(invited()).toEqual({ code: "QWERT", game: "foot" });
+      expect(went).toEqual(["/rebuild?at=gameday&sport=nfl"]);
+    } finally {
+      g.window = before;
+      resetInvite("");
+    }
+  });
 });
