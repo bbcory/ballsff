@@ -32,6 +32,9 @@ export const HOLE = {
   burst: 1.16,
   burstFor: 0.4,
   slip: 0.45,
+  /** The line drives its men apart there, so that he can see down it: how far to each side it is clear, and how fast it opens (yards a second). */
+  clear: 2.9,
+  opens: 4.2,
   /** Who waits behind him: across from the hole and how deep, nearest first. One after another, each with something to read. */
   behindHim: [[-1.9, 4.6], [2, 6.2], [0, 9.5]] as const,
   /** Not through: he has him lined up, and the man is there this much faster. */

@@ -69,7 +69,9 @@ export const inHole = (s: PlaySim | null | undefined): boolean => !!s?.gap && !s
 /** Close behind him and high enough to look over his own line at the man who waits. */
 export function holeShot(s: PlaySim, wide: boolean): CamWant {
   const me = s.byId.get(s.gap!.me)!, foe = s.byId.get(s.gap!.foe)!, pre = s.phase !== "run";
-  return { fx: me.x * 0.6 + s.gap!.x * 0.4, fy: me.y, back: wide ? 6.2 : 8, height: wide ? 4.5 : 5.6, ahead: Math.max(4, foe.y - me.y + 1), flip: false, lift: 0, speed: pre ? 4 : 7, pan: 1, orbit: 0 };
+  // (A step beside him, so his own back isn't in front of the man he reads.)
+  const off = s.gap!.x < FIELD_W / 2 ? 1.5 : -1.5;
+  return { fx: me.x * 0.35 + s.gap!.x * 0.65 + off, fy: me.y, back: wide ? 5.6 : 7.4, height: wide ? 5 : 6.2, ahead: Math.max(4, foe.y - me.y), flip: false, lift: 0, speed: pre ? 4 : 7, pan: 1, orbit: 0 };
 }
 const AT_HOLE: Record<string, [string, string]> = { through: ["THROUGH", GREEN], there: ["HE'S THERE", RED], soon: ["TOO SOON", RED], late: ["TOO LATE", RED], straight: ["HIT IT", WHITE] };
 export function drawHole(c: CanvasRenderingContext2D, st: Stage, s: PlaySim, w: number, h: number) {

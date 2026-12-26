@@ -3310,7 +3310,7 @@ export class PlaySim {
       const kind = this.o.play.kind === "run" || this.scramble ? ("run" as const) : ("pass" as const);
       this.moveCd = Math.max(0, this.moveCd - dt);
       this.seeLane(carrier, dt);
-      if (this.gap) this.stepHole(dt);
+      if (this.gap) this.openHole(dt), this.stepHole(dt);
       if (run && this.ball.held === qb.id && (carrier !== qb || this.t < (run.delay ?? 0))) {
         // Before the exchange: (a wait on a draw, a false step on a counter,) to the mesh point, then the ball is his.
         const wait = run.delay ?? 0;
@@ -3599,6 +3599,17 @@ export class PlaySim {
     } else if (says === "straight") {
       foe.beat = HOLE.straight * (grade ? 1.6 : 1);
       this.slipT = 0.3;
+    }
+  }
+  /** The hole itself: whoever is blocking or blocked there goes to his side of it. */
+  private openHole(dt: number) {
+    const g = this.gap!;
+    if (this.t < 0.12 || (g.said && this.t - g.said.at > 0.5)) return;
+    for (const e of this.ents) {
+      if (e.id === g.foe || e === this.qb || e.id === g.me || !(e.role.startsWith("OL") || e.role === "TE" || e.role.startsWith("DL") || e.blk)) continue;
+      const d = e.x - g.x;
+      if (e.y > 3.4 || e.y < -3 || Math.abs(d) >= HOLE.clear) continue;
+      e.x = clamp(e.x + (d < 0 ? -1 : 1) * Math.min(HOLE.clear - Math.abs(d), HOLE.opens * dt), 1, FIELD_W - 1);
     }
   }
   /** The man in the hole and everybody round it, while it is being decided. */
