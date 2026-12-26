@@ -47,6 +47,10 @@ export function cut2(m: Man, when: number, last: string | undefined, c: Cut): st
   return pick(long ? [["brPost", 1.1], ["brCorner", 1], ["brBound", 0.8], ["brSlant", 0.4]] : [["brSlant", 1.3], ["brChop", 0.9], ["brBound", 0.4], ["brCorner", 0.3], ["brLean", 0.5]], m, when, last);
 }
 
+/** He has got where he was going and nobody has thrown it: how he stands there, open. `long` = he has been waiting a while. Until the pack is here he
+ *  stands as a receiver lines up. */
+export const waitsOpen = (m: Man, when: number, long: boolean) => (has("brReady", "nfl") ? pick([["brReady", 1.4], ["brCall", long ? 1 : 0.4]], m, when, undefined) : null) ?? "stWr2";
+
 // ── catching ────────────────────────────────────────────────────────────────
 // (The ball is in his hands at CATCH_AT in every one of them, as in football-moves.ts.)
 /** Between which frames each is put away. */
