@@ -46,8 +46,10 @@ function Tired() {
       const sim = new HoopSim({ seed: 4, off: [], teams: [us, ros(9)], mode: "game", quarter: 12, human: [true, false], arcade: { flow: true, plays: true, stunts: true, clock: 2 }, career: { team: 0, id: "me", chem: 60, trust: 60 }, start } as any);
       const kit = (t: number) => ({ c: pack.teams[t].c, c2: pack.teams[t].c2, ab: pack.teams[t].ab, city: "Home", name: "Side" });
       let acc = 0;
+      // (Not before the court is there to see it on.)
+      const from = performance.now() + 14000;
       const pad: any = new Proxy({}, { get: (_, k: string) => (...a: any[]) => (sim as any)[k === "callPlay" ? "setPlay" : k]?.(0, ...a) });
-      setOn({ sim, team: 0, pad, kits: [kit(3), kit(9)], final: () => sim.final(), career: () => ({ big: "SHOOT", top: "PASS", low: "MOVE", cards: false }), frame: (dt: number) => { for (acc += Math.min(dt, 0.1); acc >= 1 / 60; acc -= 1 / 60) sim.step(); } });
+      setOn({ sim, team: 0, pad, kits: [kit(3), kit(9)], final: () => sim.final(), career: () => ({ big: "SHOOT", top: "PASS", low: "MOVE", cards: false }), frame: (dt: number) => { if (performance.now() < from) return; for (acc += Math.min(dt, 0.1); acc >= 1 / 60; acc -= 1 / 60) sim.step(); } });
     })();
   }, []);
   return on ? <NbaPractice onClose={again} online={on} /> : null;

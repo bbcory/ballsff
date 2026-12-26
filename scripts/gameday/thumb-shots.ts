@@ -16,7 +16,7 @@ const stop = async (why = "") => {
   try { rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* still letting go */ }
   process.exit(why ? 1 : 0);
 };
-setTimeout(() => void stop("time is up"), 290000);
+setTimeout(() => void stop("time is up"), Number(process.env["SECS"] ?? 290) * 1000);
 for (let i = 0; i < 80; i++) if (await fetch(`http://127.0.0.1:${dbg}/json/version`).then((r) => r.ok, () => false)) break; else await Bun.sleep(200);
 const page = (await (await fetch(`http://127.0.0.1:${dbg}/json/new?about:blank`, { method: "PUT" })).json()) as { webSocketDebuggerUrl: string };
 const ws = new WebSocket(page.webSocketDebuggerUrl);
@@ -51,7 +51,7 @@ for (const a of plays) {
     await touch("touchEnd", []);
   };
   const seen: Record<string, number> = {};
-  const end = Date.now() + Math.floor(245000 / plays.length);
+  const end = Date.now() + Math.floor((Number(process.env["SECS"] ?? 290) - 45) * 1000 / plays.length);
   let last = "";
   let [busy, turn] = [0, 0];
   while (Date.now() < end) {

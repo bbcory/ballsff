@@ -57,7 +57,7 @@ export const ThumbHelp = forwardRef<ThumbHelpHandle, { /** The little lessons an
       const q = st.current;
       // Who gets it: looked at ten times a second, and he keeps the ring for a moment so that it doesn't jump about.
       const b = s.ball;
-      const flying = b.state === "pass" && s.ents[b.to]?.side === 0 && me.side === 0;
+      const flying = b.state === "pass" && b.to !== me.i && s.ents[b.to]?.side === 0 && me.side === 0;
       if (flying) (q.who = b.to), (q.since = t);
       else if (t - q.look > 100) {
         q.look = t;
