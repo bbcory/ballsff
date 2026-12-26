@@ -21,7 +21,7 @@ const gl = WebGL2RenderingContext.prototype, draw = gl.drawElements; let draws =
 const button = () => q.has("gym") ? [...document.querySelectorAll("h3")].find((h) => h.textContent?.includes("Old Gym"))?.closest("section,div")?.querySelector("button") ?? undefined : [...document.querySelectorAll("button")].find((b) => b.textContent?.includes(q.get("team") ?? "Rim Rattlers"));
 await until(button, 15); if (!late) await until(() => streetReady(1) && streetReady(2), 15);
 console.log(`clothes here before the tap: ${streetReady(1) && streetReady(2)}`); button()!.click();
-await until(() => document.querySelector("canvas"), 20); const t0 = performance.now(); let frames = 0; draws = corners = 0; const tick = () => (frames++, requestAnimationFrame(tick)); tick();
+await until(() => document.querySelector("canvas"), 20); const t0 = performance.now(); let frames = 0; draws = corners = 0; let last = performance.now(), stall = 0, sixty = 0; const tick = () => { const n = performance.now(); stall = Math.max(stall, n - last); last = n; if (++frames === 60) sixty = n - t0; requestAnimationFrame(tick); }; tick();
 await wait(at * 1000);
-console.log(`a frame: ${Math.round(draws / frames)} draws, ${Math.round(corners / 3 / frames)} triangles; at ${at} s: ${Math.round(frames / ((performance.now() - t0) / 1000))} pictures a second on this PC; you wear ${JSON.stringify(street.of?.("you")?.["clTop"] ?? "a uniform")}, clothes here now: ${streetReady(1) && streetReady(2)}`);
+console.log(`the first 60 pictures took ${Math.round(sixty)} ms, the longest wait ${Math.round(stall)} ms; a frame: ${Math.round(draws / frames)} draws, ${Math.round(corners / 3 / frames)} triangles; at ${at} s: ${Math.round(frames / ((performance.now() - t0) / 1000))} pictures a second on this PC; you wear ${JSON.stringify(street.of?.("you")?.["clTop"] ?? "a uniform")}, clothes here now: ${streetReady(1) && streetReady(2)}`);
 document.title = "done";
