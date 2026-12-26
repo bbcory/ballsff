@@ -23,6 +23,8 @@ export interface Person {
   size: number;
   /** Further back than the first row: a plainer figure will do. */
   far?: boolean;
+  /** Sitting on the ground, not on a seat. */
+  ground?: boolean;
 }
 export interface PeopleLight {
   /** w = 1: a place the light comes from (it thins with distance, `reach` feet). w = 0: a direction (the sun). */
@@ -104,11 +106,28 @@ const POSES: Record<string, Pose> = {
     lean: -0.2,
     right: { elbow: [1.08, 3.72, 0.34], hand: [0.62, 3.3, 1.08], raise: 1 },
   },
+  // Hands on a low rail.
+  rail: {
+    drop: 0,
+    knee: [0.44, 1.62, 0.08],
+    foot: [0.52, 0.2, -0.1],
+    lean: 0.3,
+    right: { elbow: [1.05, 3.9, 0.55], hand: [0.8, 3.5, 1.1], raise: 0.9 },
+  },
+  // On the ground, knees up, arms round them.
+  sitG: {
+    drop: 2.75,
+    knee: [0.46, 4.15, 1.25],
+    foot: [0.5, 2.95, 2.2],
+    lean: 0.55,
+    right: { elbow: [0.98, 3.75, 0.75], hand: [0.38, 4.05, 1.4], raise: 0.9 },
+  },
 };
-type Head = "hood" | "cap" | "short" | "big" | "beanie" | "back";
+type Head = "hood" | "cap" | "short" | "big" | "beanie" | "back" | "sun";
 
 /** One figure. Parts: 0 top, 1 skin, 2 hair, 3 legs, 4 shoes, 5 dark (eyes, phone), 6 lit, 7 a second cloth (cap, tee). */
-function figure(pose: Pose, head: Head, fine: boolean): THREE.BufferGeometry {
+/** `beach` = dressed for the sun: shorts, bare arms, nothing under the top, sunglasses on some. */
+function figure(pose: Pose, head: Head, fine: boolean, beach = false): THREE.BufferGeometry {
   const pos: number[] = [];
   const nor: number[] = [];
   const part: number[] = [];
@@ -166,7 +185,7 @@ function figure(pose: Pose, head: Head, fine: boolean): THREE.BufferGeometry {
     const knee: V3 = [s * pose.knee[0], pose.knee[1] - D, pose.knee[2]];
     const foot: V3 = [s * pose.foot[0], pose.foot[1] + (D ? -D : 0) + (D ? 0 : 0), pose.foot[2]];
     limb(hip, knee, 0.4, 0.31, 3);
-    limb(knee, [foot[0], foot[1] + 0.22, foot[2]], 0.3, 0.24, 3, 0, 0, false);
+    limb(knee, [foot[0], foot[1] + 0.22, foot[2]], 0.3, 0.24, beach ? 1 : 3, 0, 0, false);
     put(
       new THREE.SphereGeometry(0.36, seg, fine ? 5 : 3)
         .scale(0.95, 0.62, 1.7)
@@ -206,7 +225,7 @@ function figure(pose: Pose, head: Head, fine: boolean): THREE.BufferGeometry {
       0,
     );
     ball(0.5, [0, sh + 0.18, L - 0.34], 0, [1.25, 0.7, 0.9]);
-  } else if (fine && head !== "back") {
+  } else if (fine && head !== "back" && !beach) {
     // A tee showing under an open top.
     put(new THREE.BoxGeometry(0.42, 1.25, 0.1).translate(0, hipY + 1.2, 0.56 + L * 0.62), 7);
   }
@@ -217,8 +236,9 @@ function figure(pose: Pose, head: Head, fine: boolean): THREE.BufferGeometry {
     const S: V3 = [s * 0.94, sh, L * 0.82];
     const E = m(a.elbow);
     const H = m(a.hand);
-    limb(S, E, 0.32, 0.26, 0, s, a.raise);
-    limb(E, H, 0.25, 0.2, head === "big" || head === "cap" ? 1 : 0, s, a.raise, false);
+    // (In the sun: a vest on some, short sleeves on the rest.)
+    limb(S, E, 0.32, 0.26, beach && (head === "big" || head === "back") ? 1 : 0, s, a.raise);
+    limb(E, H, 0.25, 0.2, beach || head === "big" || head === "cap" ? 1 : 0, s, a.raise, false);
     ball(0.25, H, 1, [1, 1, 1.1], s, a.raise);
     if (pose.phone && s > 0) {
       // The phone, its back to the court and its light on.
@@ -268,7 +288,18 @@ function figure(pose: Pose, head: Head, fine: boolean): THREE.BufferGeometry {
         .translate(0, hy + 0.05, hz - 0.02),
       part0,
     );
-  if (head === "hood") {
+  if (beach && fine && (head === "cap" || head === "sun" || head === "big")) {
+    // Sunglasses: one dark bar across both eyes.
+    put(new THREE.BoxGeometry(0.98, 0.26, 0.1).translate(0, hy + 0.03, hz + 0.56), 5);
+  }
+  if (head === "sun") {
+    // A sun hat: a low crown and a wide soft brim.
+    dome(0.66, 7, 0.8, -0.1);
+    put(
+      new THREE.CylinderGeometry(1.25, 1.32, 0.08, fine ? 12 : 6).rotateX(0.1).translate(0, hy + 0.3, hz),
+      7,
+    );
+  } else if (head === "hood") {
     // Up over the head, the face looking out of it.
     ball(0.8, [0, hy + 0.1, hz - 0.25], 0, [1, 1.06, 1]);
     put(
@@ -319,7 +350,7 @@ function figure(pose: Pose, head: Head, fine: boolean): THREE.BufferGeometry {
 }
 
 /** Near the court, then (the last two) further back. */
-const CASTS: { pose: keyof typeof POSES; head: Head; fine: boolean; for: 0 | 1 | 2 }[] = [
+const STREET: { pose: keyof typeof POSES; head: Head; fine: boolean; for: 0 | 1 | 2 }[] = [
   { pose: "fence", head: "hood", fine: true, for: 2 },
   { pose: "fence", head: "big", fine: true, for: 2 },
   { pose: "fold", head: "cap", fine: true, for: 0 },
@@ -327,6 +358,18 @@ const CASTS: { pose: keyof typeof POSES; head: Head; fine: boolean; for: 0 | 1 |
   { pose: "pocket", head: "beanie", fine: true, for: 0 },
   { pose: "sitA", head: "back", fine: true, for: 1 },
   { pose: "sitB", head: "hood", fine: true, for: 1 },
+  { pose: "fold", head: "short", fine: false, for: 0 },
+  { pose: "pocket", head: "cap", fine: false, for: 0 },
+];
+/** The same for a place in the sun. */
+const BEACH: typeof STREET = [
+  { pose: "rail", head: "sun", fine: true, for: 2 },
+  { pose: "rail", head: "big", fine: true, for: 2 },
+  { pose: "fold", head: "cap", fine: true, for: 0 },
+  { pose: "film", head: "short", fine: true, for: 0 },
+  { pose: "pocket", head: "sun", fine: true, for: 0 },
+  { pose: "sitG", head: "back", fine: true, for: 1 },
+  { pose: "sitB", head: "big", fine: true, for: 1 },
   { pose: "fold", head: "short", fine: false, for: 0 },
   { pose: "pocket", head: "cap", fine: false, for: 0 },
 ];
@@ -338,15 +381,30 @@ export class People {
   private list: THREE.InstancedMesh[] = [];
 
   /** `plain` = a weak phone: everybody is one of the two plain figures (or sits). */
-  constructor(all: Person[], light: PeopleLight, keep: Keep, seed = 7, plain = false) {
+  constructor(
+    all: Person[],
+    light: PeopleLight,
+    keep: Keep,
+    seed = 7,
+    plain = false,
+    /** Dressed for the sun. */
+    beach = false,
+  ) {
+    const CASTS = beach ? BEACH : STREET;
     const rnd = roll(seed);
     const mat = keep(this.mat(light));
     const hands: Person[][] = CASTS.map(() => []);
     for (const p of all) {
       const far = p.far || plain;
-      const fit = CASTS.map((c, i) => [c, i] as const).filter(([c]) =>
-        p.pose === 1 ? c.for === 1 : far ? !c.fine : c.for === p.pose,
-      );
+      const every = CASTS.map((c, i) => [c, i] as const);
+      const sits = every.filter(([c]) => c.for === 1);
+      const asked = sits.filter(([c]) => (c.pose === "sitG") === !!p.ground);
+      const fit =
+        p.pose === 1
+          ? asked.length
+            ? asked
+            : sits
+          : every.filter(([c]) => (far ? !c.fine : c.for === p.pose));
       hands[fit[Math.floor(rnd() * fit.length)]![1]]!.push(p);
     }
     hands.forEach((h, ci) => {
@@ -357,7 +415,7 @@ export class People {
         [h[j], h[k]] = [h[k]!, h[j]!];
       }
       const c = CASTS[ci]!;
-      const g = keep(figure(POSES[c.pose]!, c.head, c.fine && !plain));
+      const g = keep(figure(POSES[c.pose]!, c.head, c.fine && !plain, beach));
       const n = h.length;
       const im = new THREE.InstancedMesh(g, mat, n);
       const m4 = new THREE.Matrix4();

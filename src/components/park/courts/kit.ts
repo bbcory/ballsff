@@ -195,7 +195,11 @@ export function dress(
   team: THREE.Color,
   share: number,
   dim = 1,
+  /** Bright things for a day in the sun. */
+  beach = false,
 ): [THREE.Color, THREE.Color] {
+  const SUN = ["#ffffff", "#ffd23a", "#ff7a5c", "#3fc7c0", "#5aa0ff", "#ff9ad0", "#9be06a", "#ffb347", "#f2ede0"];
+  const SHORTS = ["#2a6fb0", "#e8e2d0", "#3a3a4a", "#ff7a5c", "#2f8f7a", "#d9b25a", "#ffffff"];
   const TOPS = [
     "#e9e6f2",
     "#2f3350",
@@ -212,10 +216,12 @@ export function dress(
   const top =
     rnd() < share
       ? team.clone().multiplyScalar(0.55 + rnd() * 0.3)
-      : new THREE.Color(TOPS[Math.floor(rnd() * TOPS.length)]!);
+      : new THREE.Color((beach ? SUN : TOPS)[Math.floor(rnd() * (beach ? SUN : TOPS).length)]!);
   return [
     top.multiplyScalar(dim),
-    new THREE.Color(LEGS[Math.floor(rnd() * LEGS.length)]!).multiplyScalar(dim),
+    new THREE.Color(
+      (beach ? SHORTS : LEGS)[Math.floor(rnd() * (beach ? SHORTS : LEGS).length)]!,
+    ).multiplyScalar(dim),
   ];
 }
 
