@@ -73,21 +73,22 @@ export function carried(n: number, v0: number, deg: number, go: number): (readon
 const ROUTE = [[0, 0.6], [0.5, 5], [1, 11]] as const;
 const FAST = 9.3;
 const TURNS: readonly Drawn[] = [
-  { id: "brSlant", n: 23, from: 30, to: 62, map: ROUTE, step: { foot: "outer", lands: -0.6, latest: 4.5, on: 9.2, next: "inner", in: 0.4 } },
-  { id: "brCorner", n: 27, from: 34, to: 66, map: ROUTE, step: { foot: "outer", lands: -0.6, latest: 4.5, on: 9.2, next: "inner", in: 0.4 } },
-  { id: "brPost", n: 28, from: 30, to: 54, map: ROUTE, step: { foot: "outer", lands: -0.6, latest: 4.5, on: 9.2, next: "inner", in: 0.4 } },
-  { id: "brBound", n: 27, from: 30, to: 54, map: ROUTE, step: { foot: "outer", lands: -0.6, latest: 4.5, on: 9.2, next: "inner", in: 0.4 } },
-  { id: "brLean", n: 25, from: 50, to: 100, map: ROUTE, step: { foot: "outer", lands: -0.6, latest: 4.5, on: 9.2, next: "inner", in: 0.4 } },
-  { id: "brOut", n: 25, from: 62, to: 116, map: ROUTE, step: { foot: "outer", lands: -0.6, latest: 4.5, on: 9.2, next: "inner", in: 0.4 } },
-  { id: "brClub", n: 27, from: 62, to: 112, map: ROUTE, step: { foot: "outer", lands: -0.6, latest: 4.5, on: 9.2, next: "inner", in: 0.4 } },
-  { id: "brCross", n: 26, from: 62, to: 116, map: ROUTE, step: { foot: "outer", lands: -0.6, latest: 4.5, on: 9.2, next: "inner", in: 0.4 } },
-  { id: "brShake", n: 28, from: 58, to: 108, map: ROUTE, step: { foot: "outer", lands: -0.6, latest: 4.5, on: 9.2, next: "inner", in: 0.4 } },
-  { id: "ck45", n: 15, from: 30, to: 68, map: carried(15, FAST, 45, FAST), step: { foot: "outer", lands: 2.8, latest: 4.5, on: 8.4, next: "inner", in: 0.4 } },
-  { id: "ck45x", n: 15, from: 30, to: 68, map: carried(15, FAST, 45, FAST), step: { foot: "inner", lands: 2.8, latest: 4.5, on: 7.6, next: "outer", in: 6 } },
-  { id: "ck90", n: 15, from: 60, to: 114, map: carried(15, FAST, 90, FAST), step: { foot: "outer", lands: 2, latest: 5, on: 10.4, next: "inner", in: 2 } },
-  { id: "ck90x", n: 15, from: 60, to: 114, map: carried(15, FAST, 90, FAST), step: { foot: "inner", lands: 2.8, latest: 5, on: 9.2, next: "outer", in: 0.4 } },
-  { id: "ckWheel", n: 16, from: 108, to: 166, map: carried(16, FAST, 135, FAST), step: { foot: "outer", lands: 2.1, latest: 5, on: 12, next: "outer", in: 1.6 } },
-  { id: "ckBack", n: 17, from: 138, to: 181, map: carried(17, FAST, 176, FAST), step: { foot: "outer", lands: 1.9, latest: 7, early: -7, on: 15.3, next: "outer", in: 4.1 } },
+  { id: "brSlant", n: 23, from: 30, to: 62, map: ROUTE, step: { foot: "outer", lands: -1.4, latest: 4.5, on: 8.4, next: "inner", in: 0.4 } },
+  { id: "brCorner", n: 27, from: 34, to: 66, map: ROUTE, step: { foot: "outer", lands: -1.4, latest: 4.5, on: 8.4, next: "inner", in: 0.4 } },
+  { id: "brPost", n: 28, from: 30, to: 54, map: ROUTE, step: { foot: "outer", lands: 0.2, latest: 4.5, on: 8.8, next: "inner", in: 0.4 } },
+  // (A long floating stride: all of him in it would throw his hips up faster than a body goes.)
+  { id: "brBound", n: 27, from: 30, to: 54, map: ROUTE },
+  { id: "brLean", n: 25, from: 50, to: 100, map: ROUTE, step: { foot: "outer", lands: 1.8, latest: 4.5, on: 9.2, next: "inner", in: 0.4 } },
+  { id: "brOut", n: 25, from: 62, to: 116, map: ROUTE, step: { foot: "outer", lands: -2.2, latest: 4.5, on: 6.8, next: "inner", in: 0.4 } },
+  { id: "brClub", n: 27, from: 62, to: 112, map: ROUTE, step: { foot: "outer", lands: -2.2, latest: 4.5, on: 7.2, next: "inner", in: 0.4 } },
+  { id: "brCross", n: 26, from: 62, to: 116, map: ROUTE, step: { foot: "outer", lands: 0.2, latest: 4.5, on: 8.4, next: "inner", in: 0.4 } },
+  { id: "brShake", n: 28, from: 58, to: 94, map: ROUTE, step: { foot: "outer", lands: -2.2, latest: 4.5, on: 6.8, next: "inner", in: 0.4 } },
+  { id: "ck45", n: 15, from: 30, to: 56, map: carried(15, FAST, 45, FAST), step: { foot: "outer", lands: 3.2, latest: 4.5, on: 10.4, next: "inner", in: 0.4 } },
+  { id: "ck45x", n: 15, from: 30, to: 68, map: carried(15, FAST, 45, FAST), step: { foot: "inner", lands: 1.2, latest: 4.5, on: 6, next: "outer", in: 6 } },
+  { id: "ck90", n: 15, from: 60, to: 100, map: carried(15, FAST, 90, FAST), step: { foot: "outer", lands: 2.4, latest: 5, on: 9.2, next: "inner", in: 2 } },
+  { id: "ck90x", n: 15, from: 60, to: 114, map: carried(15, FAST, 90, FAST), step: { foot: "inner", lands: 2.8, latest: 5, on: 11.2, next: "outer", in: 0.4 } },
+  { id: "ckWheel", n: 16, from: 108, to: 166, map: carried(16, FAST, 135, FAST), step: { foot: "outer", lands: 2.5, latest: 5, on: 13.2, next: "outer", in: 4.8 } },
+  { id: "ckBack", n: 17, from: 138, to: 181, map: carried(17, FAST, 176, FAST), step: { foot: "outer", lands: 0.3, latest: 8, early: -8, on: 15.3, next: "outer", in: 1.7 } },
 ];
 /** For the meter that finds the numbers in `step` (scripts/athlete/football/slip.ts). */
 export const drawnOf = (id: string) => TURNS.find((d) => d.id === id);
@@ -194,7 +195,7 @@ export class Cuts {
     const d = (firm.length ? firm : fit).reduce((a, b) => (ago(b) < ago(a) ? b : a)), all = firm.length > 0;
     this.made.set(d.id, this.nth);
     const first = all && !loose ? this.inStep(d, m.stride, flip)! : 0;
-    const play: Playing = { id: d.id, flip, in: (this.on ? 0.06 : 0.05) + 0.008 * first, top: !all, n: this.nth, at: 0, stride: null };
+    const play: Playing = { id: d.id, flip, in: (this.on ? 0.1 : 0.05) + 0.008 * first, top: !all, n: this.nth, at: 0, stride: null };
     this.on = { d, play, goal, all: Math.max(0.5, Math.hypot(goal[0] - m.vx, goal[1] - m.vy)), frame: first, loose: false, first };
     play.at = this.on.frame / (d.n - 1);
     return play;
