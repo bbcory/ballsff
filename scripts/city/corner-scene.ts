@@ -24,6 +24,8 @@ export interface Corner {
   tick(t: number): void;
   /** Where the full people stand: x, z, which way they face. */
   spots: Record<string, [number, number, number, number]>;
+  /** The two who stand elsewhere when the phone is held upright: where they stand in the wide view and in the upright one. */
+  both: Record<string, [[number, number, number, number], [number, number, number, number]]>;
   /** How far each of the full ones turns the head, to look at you (degrees, to their left +). */
   looks: Record<string, number>;
   counts: { people: number; wallsUsed: number; cutsUsed: number };
@@ -651,6 +653,8 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   const fill = new THREE.HemisphereLight(night ? "#5f7fc0" : "#cfe0ff", night ? "#3a2a30" : "#b08a6a", night ? 0.75 : 1.25);
   const back = new THREE.DirectionalLight(night ? "#7fa0e0" : "#ffd6a0", night ? 0.9 : 0.8);
   back.position.set(8, 6, 12);
+  const YOU: [[number, number, number, number], [number, number, number, number]] = [[-2.6, 0, 17, Math.PI - 0.5], [3, 0, 19, Math.PI + 0.2]];
+  const JUNIE: [[number, number, number, number], [number, number, number, number]] = [[-7.4, 0, 11.5, 0.72], [-1.6, 0, 13, 0.6]];
   return {
     group,
     lights: [key, fill, back],
@@ -682,17 +686,18 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
     },
     spots: {
       // (Held upright the phone sees a narrower street: you and Junie stand nearer its middle.)
-      you: o.upright ? [3, 0, 19, Math.PI + 0.2] : [-2.6, 0, 17, Math.PI - 0.5],
+      you: YOU[o.upright ? 1 : 0],
       "city-lou": [16.4, 0.5, 2, -R],
       "city-dee": [12.1, 0.5, 2, R],
       "city-amos": [28.2, 0.5, -41.5, R],
-      "city-junie": o.upright ? [-1.6, 0, 13, 0.6] : [-7.4, 0, 11.5, 0.72],
+      "city-junie": JUNIE[o.upright ? 1 : 0],
       // (After dark the store is shut and quiet: Renata and Moe stand in the queue at Lou's, Dad comes home the other way.)
       "city-dad": night ? [4.5, 0, -44, -0.9] : [-6.5, 0, -36, 0.9],
       "city-renata": night ? [9.3, 0, 2.4, -R] : [-18.4, 0.5, -4.6, R],
       "city-moe": night ? [6.5, 0, 2.2, R] : [-15.6, 0.5, -4.4, -R + 0.5],
       "city-pell": night ? [-8.5, 0, -30, 0.12] : [9.4, 0, -22, 0.12],
     },
+    both: { you: YOU, "city-junie": JUNIE },
     looks: night ? { "city-dad": 45 } : { "city-dad": -47, "city-pell": -36, "city-moe": 75 },
     counts: { people: cast.length + game.length + spots.length, wallsUsed: sheet.used, cutsUsed: holes.used },
   };
