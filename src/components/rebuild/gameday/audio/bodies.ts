@@ -448,6 +448,26 @@ export const MAKERS = {
     ring(o, 0.001, near(r, 940, 0.03), 0.05, 0.16, 0.002);
     slap(o, r, 0.001, 14, near(r, 1250, 0.12), 0.6);
   }),
+  /** The ball taken off a man in the middle of his dribble: a flat hand on it, it is dragged out of his, and it lands in the other's. */
+  taken: whole(0.36, (o, r) => {
+    slap(o, r, 0.001, 10, near(r, 1900, 0.1), 1.1);
+    ring(o, 0.001, near(r, 430, 0.05), 0.05, 0.7, 0.001, 0.12);
+    ring(o, 0.001, near(r, 942, 0.025), 0.1, 0.42, 0.001);
+    rush(o, r, 0.03, near(r, 0.09, 0.12), 1900, 850, 1.3, 0.34, 0.3, 1.5);
+    const his = near(r, 0.17, 0.1);
+    slap(o, r, his, 13, near(r, 1200, 0.1), 0.5);
+    ring(o, his, near(r, 330, 0.07), 0.045, 0.55, 0.002);
+    ring(o, his, near(r, 942, 0.025), 0.05, 0.14, 0.002);
+  }),
+  /** A pass that never gets there: it smacks into a hand reaching across it, and is pulled in to the other one. */
+  pickedOff: whole(0.26, (o, r) => {
+    slap(o, r, 0.001, 9, near(r, 1700, 0.1), 0.9);
+    ring(o, 0.001, near(r, 365, 0.06), 0.055, 0.8, 0.0012, 0.15);
+    ring(o, 0.001, near(r, 942, 0.025), 0.12, 0.36, 0.0012);
+    const two = near(r, 0.085, 0.12);
+    slap(o, r, two, 12, near(r, 1150, 0.1), 0.42);
+    ring(o, two, near(r, 320, 0.07), 0.04, 0.4, 0.002);
+  }),
   swish: whole(0.34, (o, r) => cord(o, r, 0.004)),
   rimNet: whole(0.6, (o, r) => (iron(o, r, 0.001, 0.35, 0.5), cord(o, r, near(r, 0.1, 0.2), 0.8))),
   /** The street's net is chain: the ball drags it down and it swings back. */
@@ -812,6 +832,8 @@ export const TAKES: Record<SoundId, number> = {
   woodCross: 3,
   stoneCross: 3,
   hands: 4,
+  taken: 3,
+  pickedOff: 3,
   swish: 3,
   rimNet: 3,
   rim: 4,

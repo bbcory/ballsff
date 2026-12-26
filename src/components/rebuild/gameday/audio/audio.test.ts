@@ -256,6 +256,67 @@ describe("basketball", () => {
     ear.now = 99;
     expect(taps(false)).toBe(0);
   });
+  it("a ball stripped and a pass picked off sound different, louder when it is his own man, and no dribble goes on under them", () => {
+    const steal = (e: number, how: "strip" | "pass", me = 0) => {
+      const ear = new HoopEar("cage", dice(2));
+      const ents = [0, 1, 2].map((i) => ({
+        i,
+        x: 20,
+        y: 20,
+        vx: 0,
+        vy: 0,
+        z: 0,
+        mv: 0,
+        team: i,
+        side: i,
+      }));
+      const s = {
+        ents,
+        mode: "half",
+        park: {},
+        score: [0, 0],
+        q: 1,
+        n: 0,
+        ball: { state: "held", holder: 1 },
+      } as unknown as HoopSim;
+      ear.frame(s, me, -1, 1 / 60);
+      ear.events(s, [{ k: "steal", n: 1, e, by: 1 - e, how }] as Ev[]);
+      return ear.take().filter((c) => !c.id.startsWith("fence"));
+    };
+    expect(ids(steal(0, "strip"))).toEqual(["taken"]);
+    expect(ids(steal(0, "pass"))).toEqual(["pickedOff"]);
+    expect(steal(0, "strip")[0]!.vol).toBeGreaterThan(steal(0, "strip", 2)[0]!.vol * 1.3);
+    expect(steal(1, "strip")[0]!.vol).toBeGreaterThan(0.5);
+    const ear = new HoopEar("cage", dice(2));
+    const ents = [0, 1].map((i) => ({
+      i,
+      x: 20,
+      y: 20,
+      vx: 0,
+      vy: 0,
+      z: 0,
+      mv: 0,
+      team: i,
+      side: i,
+    }));
+    const s = {
+      ents,
+      mode: "game",
+      park: {},
+      score: [0, 0],
+      q: 1,
+      n: 0,
+      ball: { state: "held", holder: 1 },
+    } as unknown as HoopSim;
+    ear.now = 5;
+    ear.events(s, [{ k: "steal", n: 1, e: 0, by: 1, how: "strip" }] as Ev[]);
+    ear.now = 5.15;
+    ear.bounce(s, 0);
+    expect(ids(ear.take())).toEqual(["taken"]);
+    ear.now = 5.5;
+    ear.bounce(s, 0);
+    expect(ids(ear.take())).toEqual(["stoneSoft"]);
+  });
 });
 
 describe("football", () => {

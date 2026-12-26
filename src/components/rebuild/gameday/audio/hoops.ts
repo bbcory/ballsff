@@ -17,6 +17,8 @@ export class HoopEar extends Ear {
   /** The man the person has. */
   private mine = -1;
   private made = -99;
+  /** When the ball was last taken off somebody. */
+  private took = -9;
   private stone: boolean;
   private countAt = 0;
   constructor(venue: Venue, roll?: Rand) {
@@ -40,6 +42,8 @@ export class HoopEar extends Ear {
     const e = s.ball.state === "held" ? s.ents[s.ball.holder] : undefined;
     if (!e) return;
     this.mine = me;
+    // (Just taken off somebody: that is what is heard, not the new man's first dribble on top of it.)
+    if (this.now - this.took < 0.25) return;
     // (Another man's only when it is at his own man's feet: the one he is guarding.)
     const m = s.ents[me];
     if (e.i !== me && (!m || Math.hypot(e.x - m.x, e.y - m.y) > NEAR)) return;
@@ -106,7 +110,14 @@ export class HoopEar extends Ear {
       this.say("hands", 0.5, this.at(s.ents[ev.by]));
       if (people && ours(ev.by)) this.crowd(ev.chase || ev.how === "pin" ? "roar" : "cheer");
     } else if (ev.k === "steal") {
-      this.say("hands", 0.36, this.at(s.ents[ev.by]));
+      // (Off a man's dribble, or out of the air: two different things to have happened to him. Louder when his own man is in it.)
+      this.took = this.now;
+      const his = ev.e === this.mine || ev.by === this.mine;
+      this.say(
+        ev.how === "strip" ? "taken" : "pickedOff",
+        his ? 0.6 : 0.38,
+        this.at(s.ents[ev.by]),
+      );
       if (people && ours(ev.by)) this.crowd("cheer", 0.8, 0.3);
     } else if (ev.k === "down") {
       if (ev.how === "stumble") this.say("squeak", 0.09, this.at(s.ents[ev.e]));
@@ -130,7 +141,8 @@ export class HoopEar extends Ear {
       if (ev.k === "charge") this.say(this.fall, 0.34, this.at(s.ents[ev.by]), TO_FLOOR);
       // (In the park nobody has a whistle.)
       // Nor is it blown for a bump that is played on (non-stop basketball, no free throws): a whistle nobody stops for is what sounds random.
-      if (ev.k === "charge" || ev.shots > 0 || s.phase !== "live") this.whistle(ev.k === "charge" ? TO_FLOOR + 0.25 : 0.06);
+      if (ev.k === "charge" || ev.shots > 0 || s.phase !== "live")
+        this.whistle(ev.k === "charge" ? TO_FLOOR + 0.25 : 0.06);
     } else if (ev.k === "period" || ev.k === "final") {
       if (!s.park) this.say("horn", 0.2);
       if (ev.k === "final" && people && (this.stone || s.score[0] > s.score[1]))

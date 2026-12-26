@@ -17,6 +17,8 @@ import { Mix, prepare } from "./mix";
 
 const HOOPS: readonly SoundId[] = [
   "hands",
+  "taken",
+  "pickedOff",
   "swish",
   "rim",
   "rimNet",
