@@ -9,7 +9,7 @@ const save = newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", 
 const play = ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!;
 const SAY: Record<string, string> = { caught: "C", saved: "s", picked: "X", knocked: "k", dropped: "d", missed: "." };
 /** One ball: he runs up the field, then to where he has to be (`short` yards short of it), and presses this long before the ball is due. */
-export function one(mode: AirMode, kind: Throw, seed: number, press: number | null, short = 0.35, level = 0.5) {
+export function one(mode: AirMode, kind: Throw, seed: number, press: number | null, short = 0.35, level = 0.5, each?: (s: AirPractice) => void) {
   const s = new AirPractice({ off: L[0]!, def: L[1]!, play, los: 25, rng: makeRng(seed) }, mode, kind, seed % 2 ? 1 : -1, level);
   s.snap();
   for (let i = 0; i < 600 && !s.end; i++) {
@@ -22,6 +22,7 @@ export function one(mode: AirMode, kind: Throw, seed: number, press: number | nu
       if (press !== null && left <= press) s.press(kind === "low" ? "dive" : "jump");
     }
     s.step();
+    each?.(s);
   }
   return s;
 }

@@ -10,21 +10,12 @@ import { AirPractice, orderOf, THROWS, type AirEnd, type AirMode } from "@/lib/r
 import { ALL_PLAYS } from "@/lib/rebuild/play/design";
 import type { Kit } from "./draw";
 import { GameScreen, isPaused, localDelta, localXY } from "./sideways";
-import type { CamWant, Stage } from "./stage3d";
+import { airShot } from "./air-shot";
+import type { Stage } from "./stage3d";
 
 const SAYS: Record<AirEnd["kind"], string> = { caught: "Caught", saved: "Juggled it, got it", picked: "Picked off", knocked: "Knocked away", dropped: "Dropped", missed: "Incomplete" };
 const MODES: [AirMode, string][] = [["alone", "Alone"], ["covered", "Covered"], ["corner", "You cover"]];
 const STICK = 52;
-
-/** Behind him and wide enough to run. With the ball on its way: farther back and higher the higher it is, so that the ball and he are both in the picture. */
-function shot(s: AirPractice): CamWant {
-  const m = s.me, w = s.free, b = w.ball, up = b && !w.held && !w.dead ? b : null;
-  const flip = s.mode === "corner";
-  if (!up) return { fx: m.x, fy: m.y, back: 8.6, height: 4.8, ahead: 7, flip, lift: 0, speed: 7, pan: 1 };
-  // Behind the ball as far as it goes, and looking up at it: he runs in the lower half of the picture, it comes down through the upper one.
-  const face = flip ? -1 : 1, behind = (m.y - up.y) * face, high = Math.max(0, up.z - 3);
-  return { fx: m.x * 0.7 + up.x * 0.3, fy: m.y, back: Math.max(9, Math.min(14.5, flip ? 10.5 : behind + 6)), height: 5.2 + Math.min(1.4, high * 0.2), ahead: 6, flip, lift: 0, speed: 7, pan: 1, lookUp: Math.min(4.6, 0.6 + high * 0.55) };
-}
 
 /** The ball's light and tail, and the ring where the passer meant it to be met. */
 function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w: number, h: number, tail: [number, number][]) {
@@ -126,7 +117,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone" }: {
         acc += dt;
         // A breath before he goes: where the man is, where the passer is.
         if (lined !== s) [lined, wait] = [s, 0];
-        if (s.phase === "pre" && (wait += dt) > 0.55) s.snap();
+        if (s.phase === "pre" && (wait += dt) > 0.25) s.snap();
         for (; acc >= 1 / 60; acc -= 1 / 60) {
           const k = keys.current, x = (k.has("d") ? 1 : 0) - (k.has("a") ? 1 : 0), y = (k.has("w") ? 1 : 0) - (k.has("s") ? 1 : 0);
           if (k.size) turned(s, x / (Math.hypot(x, y) || 1), -y / (Math.hypot(x, y) || 1));
@@ -143,10 +134,10 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone" }: {
           const good = s.mode === "corner" ? s.end.kind === "picked" || s.end.kind === "knocked" : s.end.kind === "caught" || s.end.kind === "saved";
           setTally((t) => ({ good: t.good + (good ? 1 : 0), all: t.all + 1 }));
         }
-        if (s.end && s.t - s.endAt > 1.25) (tail = []), (fresh = true), next();
+        if (s.end && s.t - s.endAt > 0.8) (tail = []), (fresh = true), next();
       }
       const now2 = sim.current!;
-      stage.aim(shot(now2), dt, fresh);
+      stage.aim(airShot(now2), dt, fresh);
       fresh = false;
       stage.frame(now2, props.current.kit, { clock, shake: 0, toGo: 0, side: now2.mode === "corner" ? "d" : "o", me: now2.me.id, plain: true }, dt);
       const o = over.current, c = o?.getContext("2d");

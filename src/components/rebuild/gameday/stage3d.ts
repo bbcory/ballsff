@@ -4888,7 +4888,7 @@ export class Stage {
     else this.clear(o.star ? o.me : duel ? sim.oo!.me : undefined, duel && !o.star ? sim.oo!.foe : undefined, duel && !o.star && b.air && b.air.to === sim.oo!.me ? [b.air.x1, b.air.y1] : undefined);
     if (o.me) this.comesOn(sim, o.me, o.plain && !o.star ? undefined : o.comes, !!o.star);
     // Stars: a thin gold ring at their feet.
-    if (sim.phase !== "done") for (const e of sim.ents) if (e.ab && !(o.under && e.id === o.me)) this.ring(e.x, e.y, 1.22, 0xffd21f, 0.7);
+    if (sim.phase !== "done" && !sim.free) for (const e of sim.ents) if (e.ab && !(o.under && e.id === o.me)) this.ring(e.x, e.y, 1.22, 0xffd21f, 0.7);
     // The slingshot's landing spot.
     if (o.aim && sim.phase === "live") {
       const lob = o.aim.kind !== "bullet";
