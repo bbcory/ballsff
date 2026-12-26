@@ -34,7 +34,7 @@ export const FIELD = {
    * And what it can be worth at most, with the chance the corner takes it: so that the window is needed. Covered and no window, a beat
    * late, stared down in the window, into a corner who has him or baited it. (Nothing for an open ball or a man nobody covers.)
    */
-  lid: { covered: [0.4, 0.05], late: [0.55, 0.03], stared: [0.55, 0], lost: [0.15, 0.3] } as Record<string, readonly [number, number]>,
+  lid: { covered: [0.4, 0.05], late: [0.55, 0.03], stared: [0.55, 0], lost: [0.15, 0.3] } as const,
   /** A short cut and a deep one, in yards past the line. */
   short: 7,
   deep: 12,
@@ -159,9 +159,9 @@ export class DuelField {
   /** The most a ball that leaves for him now can be worth, and how often the corner takes it instead: null when nothing holds it down. */
   lid(me: string, t: number, manned: boolean): readonly [number, number] | null {
     const c = this.cuts.get(me), s = this.says(me, t);
-    if (s === "open") return this.stared(me, t) ? FIELD.lid.stared! : null;
-    if (s === "lost" || (s === "late" && c?.bait)) return FIELD.lid.lost!;
-    return s === "late" ? FIELD.lid.late! : manned ? FIELD.lid.covered! : null;
+    if (s === "open") return this.stared(me, t) ? FIELD.lid.stared : null;
+    if (s === "lost" || (s === "late" && c?.bait)) return FIELD.lid.lost;
+    return s === "late" ? FIELD.lid.late : manned ? FIELD.lid.covered : null;
   }
   /** What the ball is worth as it leaves for him (`was`: what the sim would have given it). */
   promise(me: string, t: number, was: number, manned: boolean): number {
