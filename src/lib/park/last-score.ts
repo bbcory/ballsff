@@ -11,7 +11,7 @@ export type ParkSport = "hoops" | "football";
 /** [his, theirs], as the game ended. */
 export type LastScore = readonly [number, number];
 
-const KEY = "bb-park-last";
+const KEY = "bb-park-scores";
 /** No more teams than this are remembered; the ones met longest ago go first. */
 const MOST = 200;
 

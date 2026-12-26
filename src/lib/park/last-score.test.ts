@@ -12,16 +12,16 @@ describe("the last score against each team", () => {
     expect(lastScore(null, "hoops", "sunday")).toBeNull();
     const s = store();
     expect(lastScore(s, "hoops", "sunday")).toBeNull();
-    s.setItem("bb-park-last", "{not json");
+    s.setItem("bb-park-scores", "{not json");
     expect(lastScore(s, "hoops", "sunday")).toBeNull();
-    s.setItem("bb-park-last", JSON.stringify({ "hoops:sunday": [21], "hoops:rattlers": "21-3", "hoops:a": [-1, 2], "hoops:b": [2.5, 1], "hoops:c": [21, 18] }));
+    s.setItem("bb-park-scores", JSON.stringify({ "hoops:sunday": [21], "hoops:rattlers": "21-3", "hoops:a": [-1, 2], "hoops:b": [2.5, 1], "hoops:c": [21, 18] }));
     expect(lastScore(s, "hoops", "sunday")).toBeNull();
     expect(lastScore(s, "hoops", "rattlers")).toBeNull();
     expect(lastScore(s, "hoops", "a")).toBeNull();
     expect(lastScore(s, "hoops", "b")).toBeNull();
     // (What can be read beside it still counts.)
     expect(lastScore(s, "hoops", "c")).toEqual([21, 18]);
-    s.setItem("bb-park-last", "[1,2]");
+    s.setItem("bb-park-scores", "[1,2]");
     expect(lastScore(s, "hoops", "c")).toBeNull();
   });
   it("keeps the last one per sport and team, a win or a loss, and the newer one replaces the older", () => {
@@ -55,5 +55,12 @@ describe("the last score against each team", () => {
     expect(lastScore(s, "hoops", "t1")).toBeNull();
     expect(lastScore(s, "hoops", "t2")).toEqual([21, 2]);
     expect(lastScore(s, "hoops", "new")).toEqual([21, 0]);
+  });
+  it("leaves the Park's other notes alone (the team he played last has a key of its own)", () => {
+    const s = store();
+    s.setItem("bb-park-last", JSON.stringify("sunday"));
+    keepLastScore(s, "hoops", "sunday", [21, 8]);
+    expect(s.getItem("bb-park-last")).toBe(JSON.stringify("sunday"));
+    expect(lastScore(s, "hoops", "sunday")).toEqual([21, 8]);
   });
 });
