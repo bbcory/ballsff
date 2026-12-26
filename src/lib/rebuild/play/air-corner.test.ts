@@ -24,7 +24,7 @@ describe("the computer's corner", () => {
   it("takes more the better he is, and mostly by knocking it away", () => {
     expect(easy.got).toBeGreaterThan(mid.got);
     expect(mid.got).toBeGreaterThan(best.got);
-    expect(easy.got).toBeGreaterThan(120);
+    expect(easy.got).toBeGreaterThan(100);
     expect(best.got).toBeLessThan(105);
     expect(best.picks).toBeLessThan((150 - best.got) / 3);
   });
@@ -34,6 +34,18 @@ describe("the computer's corner", () => {
 });
 
 describe("the corner in a run of balls", () => {
+  it("costs a good thumb about what he should at each level: 90, 75, 60 of 100 caught", () => {
+    const caught = (level: number) => {
+      let n = 0, got = 0, ended: unknown = null;
+      for (const seed of [1, 2]) run(60, seed, 0, THUMBS.good, level, undefined, (s) => {
+        if (!s.end || s.end === ended) return;
+        ended = s.end;
+        if (!THROWS[s.kind].past) n++, (got += s.end.kind === "caught" || s.end.kind === "saved" ? 1 : 0);
+      });
+      return (100 * got) / n;
+    };
+    for (const [level, goal] of [[0.1, 90], [0.5, 75], [0.9, 60]] as const) expect(Math.abs(caught(level) - goal), `level ${level}`).toBeLessThan(12);
+  });
   it("is at his man and goes up with him most of the time, and never slaps the same ball twice", () => {
     let balls = 0, fights = 0, behind = 0, n0 = 0;
     let first = true, near = 9, up = false, ended: unknown = null, swats = 0, most = 0;

@@ -114,9 +114,11 @@ const copy = (w: Air, how: "peek" | "replay"): Air => ({
   plan: how === "peek" ? null : w.plan && { ...w.plan },
   hold: how === "peek" ? null : w.hold,
 });
-const mark = (c: Air, trace: Map<string, Trace[]>) => {
+const mark = (c: Air, trace: Map<string, Trace[]>, flying: Set<string>) => {
   const b = c.ball!;
   for (const m of c.men) {
+    // (A jump only says what happens in it: what comes after his landing is settled when he is on his feet and his thumb counts again.)
+    if (flying.has(m.id) && !m.leap) continue;
     const gap = reach({ ...m, spent: 0 }, b, c.t), v = Math.hypot(m.vx, m.vy);
     trace.get(m.id)!.push({ t: c.t, gap: gap ?? 9, ball: { x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz }, body: { x: m.x, y: m.y, up: m.up, dir: m.dir, way: v > 0.5 ? Math.atan2(m.vx, m.vy) : m.dir, speed: v } });
   }
@@ -134,12 +136,12 @@ export function settle(w: Air) {
   w.plan = w.hold = null;
   if (!w.ball || w.held || w.dead) return;
   // First: who gets it, by the rules of the game.
-  const until = w.t + (w.men.some((m) => m.leap) ? LOOK : AHEAD), c = copy(w, "peek"), first = traces(w);
+  const until = w.t + (w.men.some((m) => m.leap) ? LOOK : AHEAD), c = copy(w, "peek"), first = traces(w), flying = new Set(w.men.filter((m) => m.leap).map((m) => m.id));
   let plan: Plan | null = null;
   while (c.t < until && !plan && !c.dead && !c.held) {
     const n = c.events.length;
     stepAir(c);
-    mark(c, first);
+    mark(c, first, flying);
     for (const e of c.events.slice(n)) {
       const [, who, what, how] = /^hands:(.+):(snap|pick|bobble|off|swat)(?::(\d))?$/.exec(e) ?? [];
       if (who) plan = { t: c.t, who, what: what as Plan["what"], clean: how === "2", other: c.popped ?? null };
@@ -147,6 +149,7 @@ export function settle(w: Air) {
   }
   // (A ball from behind he doesn't snatch behind his ear: he lets it come over him and takes it in front, while nobody else can get at it.)
   if (plan && (plan.what === "snap" || plan.what === "pick")) plan = inFront(w, plan);
+  if (plan && flying.has(plan.who) && plan.t > w.men.find((m) => m.id === plan!.who)!.leap!.at + w.men.find((m) => m.id === plan!.who)!.leap!.len) plan = null;
   w.plan = plan ??= pulled(w, first);
   // Two men up for it: he is the higher one, and they keep their distance around it.
   // (A lift from before fades out by his landing, unless he gets a new one.)
@@ -172,7 +175,7 @@ export function settle(w: Air) {
   while (d.t < until + 0.7 && (d.t < (plan?.t ?? until) + 0.02 || d.men.some((m) => m.leap)) && !(d.dead && !d.men.some((m) => m.leap))) {
     const n = d.events.length, over = !!d.held || d.dead;
     stepAir(d);
-    if (!over) mark(d, told);
+    if (!over) mark(d, told, flying);
     for (const e of d.events.slice(n)) {
       const [, who, what] = /^land:(.+):(clean|stumble|fall)$/.exec(e) ?? [];
       if (who && !how.has(who)) how.set(who, what!);
