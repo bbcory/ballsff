@@ -63,14 +63,27 @@ export const parkAir = (sim: HoopSim, e: Ent) => (sim.arc && sim.n < sim.arc.fir
 export function parkSlam(sim: HoopSim, e: Ent, by: Ent | null): boolean {
   if (by) return false;
   if (sim.arc && sim.n < sim.arc.fire[e.team]) return true;
-  const s = e.shot;
-  const [gx, gy] = [s?.gx ?? e.x, s?.gy ?? e.y];
-  for (const d of sim.ents) {
-    if (d.side === e.side || d.down || d.stun > 0 || d.jump > 0 || (d.still ?? 0) < 20) continue;
-    const ahead = (d.x - gx) * (CT.rimX - gx) + (d.y - gy) * (CT.rimY - gy) > 0;
-    if (ahead && Math.hypot(d.x - e.x, d.y - e.y) < 4.2) return false;
+  // Whoever was standing in his way when he took off (he has been run into since, so where he stands now says nothing).
+  for (const i of sim.park!.setFor.get(e.i) ?? []) {
+    const d = sim.ents[i]!;
+    if (!d.down && Math.hypot(d.x - e.x, d.y - e.y) < 6.5) return false;
   }
   return true;
+}
+
+/** A dunk has just started: who is set between him and the rim? Standing, on his feet, there before he left the floor. */
+function setBodies(sim: HoopSim, e: Ent): number[] {
+  const out: number[] = [];
+  const far = rimDist(e.x, e.y);
+  const [ux, uy] = [(CT.rimX - e.x) / (far || 1), (CT.rimY - e.y) / (far || 1)];
+  for (const d of sim.ents) {
+    // (Standing: he may be jostled a little, he may not be on the run.)
+    if (d.side === e.side || d.down || d.stun > 0 || d.jump > 0 || ((d.still ?? 0) < 15 && Math.hypot(d.vx, d.vy) > 3.5)) continue;
+    const along = (d.x - e.x) * ux + (d.y - e.y) * uy;
+    const off = Math.abs((d.x - e.x) * uy - (d.y - e.y) * ux);
+    if (along > 0.5 && along < far + 1 && off < 4.5) out.push(d.i);
+  }
+  return out;
 }
 
 /** STYLE: what fills the HEAT bar here on top of the arcade game's own plays. Doing something else than last time is what pays. */
@@ -92,6 +105,8 @@ export class Park {
   /** Style: the last thing each team did that was worth looking at, and how far the events have been read. */
   readonly last: [string, string] = ["", ""];
   read = 0;
+  /** For each man in the middle of a dunk: the defenders who were set in his way when he took off. */
+  readonly setFor = new Map<number, number[]>();
   /** A shot at the rim was just sent into the fence: until somebody has it, the nearest man of each team goes after it. */
   swat = false;
   /** What each team has seen the other do (brain.ts). */
@@ -258,6 +273,12 @@ export function parkSteer(sim: HoopSim) {
     }
   }
   if (p.out >= 0 && b.state !== "pass") p.out = -1;
+  for (const e of sim.ents) {
+    const sh = e.shot;
+    if (sh && sh.kind === "dunk" && sh.rel < 0) {
+      if (!p.setFor.has(e.i)) p.setFor.set(e.i, setBodies(sim, e));
+    } else if (!sh && p.setFor.size) p.setFor.delete(e.i);
+  }
   if (p.swat) {
     if (b.state === "held" || b.state === "pass") p.swat = false;
     else if (b.state === "loose") {

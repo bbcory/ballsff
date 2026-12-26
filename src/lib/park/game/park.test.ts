@@ -285,13 +285,15 @@ describe("a dunk in the park", () => {
     for (const o of g.sim.ents) if (o.team !== e.team) [o.x, o.y, o.still] = [45, 40, 0];
     expect(parkSlam(g.sim, e, null)).toBe(true);
     expect(parkSlam(g.sim, e, d)).toBe(false);
-    // A body set in his way before he left the floor stops it; one that only just got there doesn't.
-    [d.x, d.y, d.still, d.stun, d.jump] = [25, 9.5, 30, 0, 0];
+    // A body that was set in his way when he took off stops it.
+    g.sim.park!.setFor.set(e.i, [d.i]);
+    [d.x, d.y] = [25, 9.5];
     expect(parkSlam(g.sim, e, null)).toBe(false);
-    d.still = 3;
+    // Not if he has been put on the floor since.
+    d.down = 30;
     expect(parkSlam(g.sim, e, null)).toBe(true);
+    d.down = 0;
     // On fire, only the jump stops it.
-    d.still = 30;
     g.sim.arc!.fire[e.team] = g.sim.n + 600;
     expect(parkSlam(g.sim, e, null)).toBe(true);
     expect(parkSlam(g.sim, e, d)).toBe(false);
