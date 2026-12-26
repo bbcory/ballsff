@@ -1,6 +1,6 @@
 // The first minute as somebody new has it, for the other two games: park/minute2.html?door=three|foot&name=m3 : Park's page with nothing kept, the game tapped, and a person
 // who does only what the screen tells him, a moment after it is there (nothing is said: he drags and taps what he sees, after &lost=8 seconds). A picture of every moment something new
-// is there (the game stands still while it is taken); until his first basket or catch. (The Cage's: minute.tsx.)
+// is there (&pics=0: none, only the time to the first basket, with a new player's thumb: up to 0.15 s off; the game stands still while it is taken); until his first basket or catch. (The Cage's: minute.tsx.)
 import "@/styles.css";
 import { createRoot } from "react-dom/client";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
@@ -27,13 +27,13 @@ AirPractice.prototype.step = function (this: AirPractice) {
   const e = this.end ? `${balls}: ${this.end.kind}` : ""; if (e && e !== lastEnd) (lastEnd = e), console.log("BALL", e, "at", sec());
 };
 const sec = () => ((performance.now() - t0 - paused) / 1000).toFixed(1);
-const snap = async (why: string) => { const t = performance.now(); frozen = true; document.title = `snap:${name}-${String(++n).padStart(2, "0")}`; while (document.title !== "snapped") await wait(20); frozen = false; paused += performance.now() - t; console.log(`PIC ${n} at ${sec()} s: ${why}`); };
+const snap = async (why: string) => { if (q.get("pics") === "0") return; const t = performance.now(); frozen = true; document.title = `snap:${name}-${String(++n).padStart(2, "0")}`; while (document.title !== "snapped") await wait(20); frozen = false; paused += performance.now() - t; console.log(`PIC ${n} at ${sec()} s: ${why}`); };
 Element.prototype.setPointerCapture = () => undefined;
 const send = (el: Element, type: string, x: number, y: number, id: number) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: id, clientX: x, clientY: y, pointerType: "touch", isPrimary: true }));
 const drag = async (x: number, y: number, dx: number, dy: number, id: number, hold = 0) => { const el = document.elementFromPoint(x, y)!; send(el, "pointerdown", x, y, id); for (let i = 1; i <= 6; i++) (send(el, "pointermove", x + (dx * i) / 6, y + (dy * i) / 6, id), await wait(16)); if (hold) await wait(hold); send(el, "pointerup", x + dx, y + dy, id); };
 const button = (re: RegExp) => [...document.querySelectorAll("button")].find((b) => re.test(b.getAttribute("aria-label") ?? b.textContent ?? "") && b.getBoundingClientRect().width > 60);
 if (!foot) {
-  let busy = false, held = false, idle = performance.now(), turn = 0;
+  const off = () => (q.get("pics") === "0" ? Math.round((Math.random() - 0.5) * 300) : 0); let busy = false, held = false, idle = performance.now(), turn = 0;
   setInterval(() => void (async () => {
     if (busy || !sim || !t0 || /Loading the court/.test(document.body.textContent ?? "")) return void (idle = performance.now() * (busy ? 0 : 1) || idle); const k = document.querySelector<HTMLElement>("[data-lesson]")?.dataset["lesson"];
     if (!k && performance.now() - idle < lost * 1000) return; busy = true; await wait(k === "steal" ? 450 : k ? 1200 : 0); const W = innerWidth, H = innerHeight;
@@ -45,10 +45,10 @@ if (!foot) {
     else if (k === "walk") await drag(140, H * 0.65, 50, -20, 5, 500);
     else if (k === "guard") await drag(140, H * 0.65, 30, -40, 5, 900);
     // (He holds it, and lets go when the light is in the gold: near enough.)
-    else if (k === "shoot") { const b = button(/^Shoot$/i); if (b) { const r = b.getBoundingClientRect(); send(b, "pointerdown", r.x + 40, r.y + 40, 6); await wait(400); if (!held) (held = true), await snap("he holds SHOOT"); await wait(200); send(b, "pointerup", r.x + 40, r.y + 40, 6); } }
+    else if (k === "shoot") { const b = button(/^Shoot$/i); if (b) { const r = b.getBoundingClientRect(); send(b, "pointerdown", r.x + 40, r.y + 40, 6); await wait(400); if (!held) (held = true), await snap("he holds SHOOT"); await wait(200 + off()); send(b, "pointerup", r.x + 40, r.y + 40, 6); } }
     // (Nothing said: a drag on the left, then a tap on the biggest button.)
     else if (turn++ % 2 === 0) await drag(140, H * 0.65, 50, -20, 5, 700);
-    else { const b = button(/^(Shoot|Contest|Steal)$/i); if (b) { const r = b.getBoundingClientRect(); send(b, "pointerdown", r.x + 40, r.y + 40, 6); await wait(held && b.getAttribute("aria-label") === "Shoot" ? 600 : 120); send(b, "pointerup", r.x + 40, r.y + 40, 6); } }
+    else { const b = button(/^(Shoot|Contest|Steal)$/i); if (b) { const r = b.getBoundingClientRect(); send(b, "pointerdown", r.x + 40, r.y + 40, 6); await wait(held && b.getAttribute("aria-label") === "Shoot" ? 600 + off() : 120); send(b, "pointerup", r.x + 40, r.y + 40, 6); } }
     console.log("DID", k ?? "something of his own", "at", sec()); await wait(700); idle = performance.now() - (k ? 0 : lost * 1000 - 1500); busy = false;
   })(), 100);
 }
