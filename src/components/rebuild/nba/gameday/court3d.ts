@@ -1311,6 +1311,8 @@ export class Court3D {
       this.rigs[i] = rig;
       // (A gesture after every three of his: feel.ts.)
       rig.proud = true;
+      // (A dunk lands: a short hang, the floor hits him, and he makes something of it. Arcade's moves only, feels A and B.)
+      rig.quick = true;
     });
     this.rigFor = key;
   }
