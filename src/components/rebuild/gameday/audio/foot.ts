@@ -1,4 +1,5 @@
 /** Football: which moments of a down are heard, from where, and how hard (ear.ts says how often). It only reads the game. */
+import { FIELD_W } from "@/lib/rebuild/play/design";
 import type { Ent, PlaySim } from "@/lib/rebuild/play/sim";
 import type { Rand } from "./bodies";
 import { Ear, STREET, type Venue } from "./ear";
@@ -55,8 +56,8 @@ export class FootEar extends Ear {
     const ball = this.see(s.ball.x, s.ball.y);
     if (word === "oo")
       return this.duel(a ?? "", b ?? "", Number(e.split(":").at(-1)) || 0, this.at(him) ?? ball);
-    // (Held up at the line: his own only, the others' are too far off to see.)
-    if (word === "jam") return void (a === me && this.say("padsSoft", 0.24, this.at(him) ?? ball));
+    // (Held up at the line: his own only, the others' are too far off to see. In the duel it has its own word.)
+    if (word === "jam") return void (a === me && !s.oo && this.say("padsSoft", 0.24, this.at(him) ?? ball));
     if (word === "snap") {
       this.say("leather", 0.16, ball);
       this.say("line", 0.26, ball, 0.2);
@@ -66,13 +67,15 @@ export class FootEar extends Ear {
     // His own feet: a cut you can see him make.
     else if (["juke", "spin", "ankles", "cut", "dodge", "drive"].includes(word))
       this.say(this.stone ? "shoe" : "scuff", 0.12, this.at(him) ?? ball);
-    else if (word === "stiff" || word === "wrap" || word === "shed" || word === "fit")
-      this.say("padsSoft", 0.2, this.at(him) ?? ball);
+    else if (word === "stiff" || word === "wrap") this.say("padsSoft", 0.2, ball);
+    // (A rusher getting free is the person only when they are on defense: else it is somebody in the line.)
+    else if (word === "fit" || (word === "shed" && onD)) this.say("padsSoft", 0.2, this.at(him) ?? ball);
     else if (word === "dive" || word === "lunge") this.ground(this.at(him) ?? ball, 0.24, 0.42);
     else if (word === "strip" || word === "swat") this.say("hands", 0.1, this.at(him) ?? ball);
     else if (word === "ko") {
       const on = this.man(s, e.split(":")[3]);
       this.say("padsHard", 0.8, this.at(on) ?? ball);
+      if (this.stone && on && Math.min(on.x, FIELD_W - on.x) < 6) this.say("chainFence", 0.2, this.at(on), 0.3);
       this.ground(this.at(on) ?? ball, 0.42, 0.45);
       this.crowd("ooh", 1.1, 0.18);
     } else if (word === "bighit") this.say("padsHard", 0.66, this.at(this.man(s, b)) ?? ball);
@@ -127,6 +130,7 @@ export class FootEar extends Ear {
       // Everybody can see it: the ball hits the ground, and that is all.
       if (r.note !== "Out of bounds")
         this.say(this.stone ? "stoneSoft" : "ballTurf", 0.24, ball, 0.08);
+      else if (this.stone) this.say("chainFence", 0.16, ball, 0.1);
       return;
     }
     if (word === "td") {
@@ -141,6 +145,8 @@ export class FootEar extends Ear {
           ? s.qb
           : (this.man(s, s.ball.held) ?? this.man(s, r.target));
     const out = r.note === "Out of bounds";
+    // (The lot's fence stands right on the sideline: out of bounds there is into the chain link.)
+    if (out && this.stone) this.say("chainFence", 0.42, ball, 0.05);
     if (!out) {
       this.hit(s, by, on, word === "sack" ? 0.6 : 0);
       this.ground(this.at(on) ?? ball, 0.3);
