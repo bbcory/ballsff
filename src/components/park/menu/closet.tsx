@@ -1,0 +1,194 @@
+/**
+ * The closet (scripts/athlete/park/menu.tsx, screen 8): your player stands there, you turn him with your thumb, tap a thing and he wears it.
+ * Everything is open. What you pick is kept on this phone as you go (clothes/mine.ts) and is what you wear in the next Park game.
+ */
+import { useEffect, useMemo, useRef, useState } from "react";
+import { keepOutfit, myOutfit } from "@/components/park/clothes/mine";
+import { loadStreet, type Outfit, outfitText } from "@/components/park/clothes/wear";
+import { Page } from "@/components/rebuild/app/frame";
+import { testSquad } from "@/lib/park/game/teams";
+import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
+import { type Item, shotPart, SWATCHES, TABS, tintOf, wearing } from "./closet-items";
+import type { StageMan } from "./squad-stage";
+import type { Part, Stage } from "./squad-stage-view";
+
+/** Whoever "You" is: his size, face, hair and number. */
+export type Me = Omit<StageMan, "outfit" | "dark">;
+/** "You" from the squad that goes into the game: the first of it, your own career player or the stand-in. */
+export const meOf = (p: PPlayer): Me => ({ id: p.id, ht: p.ht, wt: p.wt ?? 200, num: p.j, ...(p.look ? { look: p.look } : {}) });
+/** Pictures already taken, by what is on them. */
+const taken = new Map<string, string>();
+
+export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => void }) {
+  const [mine, setMine] = useState<Outfit>(myOutfit);
+  const [past, setPast] = useState<Outfit[]>([]);
+  const [tabId, setTab] = useState(TABS[0]!.id);
+  const [slot, setSlot] = useState(0);
+  const [stage, setStage] = useState<Stage | null>(null);
+  const [failed, setFailed] = useState(false);
+  // (The page puts what is in it on the screen a moment after it opens: the canvas says when it is there.)
+  const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
+  const drag = useRef<number | null>(null);
+  const who = useMemo(() => me ?? meOf(testSquad()[0]!), [me]);
+  const tab = TABS.find((t) => t.id === tabId)!;
+  const tints = tab.tints.filter((t) => t.when?.(mine) ?? true);
+  const tint = tints[Math.min(slot, tints.length - 1)];
+
+  useEffect(() => {
+    if (!canvas) return;
+    let gone = false;
+    let mineOnly: Stage | null = null;
+    void import("./squad-stage-view")
+      .then(({ openStage }) => openStage(canvas, 0))
+      .then((s) => {
+        if (gone) return s.stop();
+        mineOnly = s;
+        setStage(s);
+        void loadStreet(0).catch(() => undefined);
+      })
+      .catch((e: unknown) => {
+        console.error("closet", e);
+        if (!gone) setFailed(true);
+      });
+    return () => {
+      gone = true;
+      mineOnly?.stop();
+      setStage(null);
+    };
+  }, [canvas]);
+  useEffect(() => stage?.show([{ ...who, outfit: mine }]), [stage, who, mine]);
+  useEffect(() => stage?.look(tab.part === "legs" ? "full" : tab.part), [stage, tab]);
+
+  const put = (change: Partial<Outfit>) => {
+    const next = { ...mine, ...change };
+    if (outfitText(next) === outfitText(mine)) return;
+    setPast((p) => [...p.slice(-39), mine]);
+    setMine(next);
+    keepOutfit(next);
+  };
+  const undo = () => {
+    const was = past.at(-1);
+    if (!was) return;
+    setPast((p) => p.slice(0, -1));
+    setMine(was);
+    keepOutfit(was);
+  };
+
+  return (
+    <Page
+      title="Closet"
+      onBack={onClose}
+      fill
+      right={
+        <button type="button" onClick={undo} disabled={!past.length} className="min-h-11 rounded-2xl px-3 text-[15px] font-bold disabled:opacity-35">
+          Undo
+        </button>
+      }
+    >
+      <div className="flex min-h-0 flex-1 flex-col gap-3 landscape:flex-row landscape:gap-5 landscape:mx-[min(0px,calc((36rem-100vw)/2+1.4rem))]">
+        <div
+          className="relative min-h-0 min-w-0 flex-[5] touch-none select-none"
+          onPointerDown={(e) => {
+            drag.current = e.clientX;
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }}
+          onPointerMove={(e) => {
+            if (drag.current === null) return;
+            stage?.spin((e.clientX - drag.current) * 0.012);
+            drag.current = e.clientX;
+          }}
+          onPointerUp={() => (drag.current = null)}
+          onPointerCancel={() => (drag.current = null)}
+        >
+          {failed ? <p className="grid h-full place-items-center text-center text-[15px] text-muted-foreground">Your phone can't draw your player here. What you pick still counts.</p> : <canvas ref={setCanvas} role="img" aria-label="Your player in what you picked" className="block h-full w-full" />}
+        </div>
+
+        <div className="flex min-h-0 min-w-0 flex-[6] flex-col gap-2.5">
+          <div role="tablist" aria-label="Closet" className="grid grid-cols-5 gap-1.5">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={t.id === tab.id}
+                onClick={() => (setTab(t.id), setSlot(0))}
+                className={`min-h-12 rounded-2xl text-[15px] font-bold ${t.id === tab.id ? "bg-foreground text-background" : "bg-surface"}`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            {tab.shelves
+              .filter((s) => s.when?.(mine) ?? true)
+              .map((s) => (
+                <section key={s.title ?? "main"} className="mb-3">
+                  {s.title && <h2 className="mb-1.5 font-display text-xl font-normal leading-none">{s.title}</h2>}
+                  <div className="grid grid-cols-3 gap-2 landscape:grid-cols-4">
+                    {s.items.map((i) => (
+                      <Tile key={i.label} item={i} on={wearing(mine, i)} stage={stage} who={who} outfit={{ ...mine, ...i.put }} part={shotPart(tab, s)} onPick={() => put(i.put)} />
+                    ))}
+                  </div>
+                </section>
+              ))}
+          </div>
+          {tint && (
+            <div className="shrink-0 landscape:flex landscape:items-center landscape:gap-3">
+              {tints.length > 1 && (
+                <div className="mb-2 flex gap-1.5 landscape:mb-0 landscape:shrink-0">
+                  {tints.map((t, i) => (
+                    <button key={t.of} type="button" aria-pressed={t === tint} onClick={() => setSlot(i)} className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-2xl px-3 text-[15px] font-bold ${t === tint ? "bg-surface-2 ring-2 ring-foreground" : "bg-surface"}`}>
+                      <span className="h-4 w-4 rounded-full border border-border" style={{ background: tintOf(mine, t) }} aria-hidden />
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="flex gap-2 overflow-x-auto px-1 py-1" role="group" aria-label={`${tint.label} color`}>
+                {SWATCHES.map((c) => {
+                  const on = tintOf(mine, tint).toLowerCase() === c.hex;
+                  return <button key={c.hex} type="button" aria-label={c.name} aria-pressed={on} onClick={() => put({ [tint.of]: c.hex })} className={`h-12 w-12 shrink-0 rounded-2xl border border-border ${on ? "ring-2 ring-foreground ring-offset-2 ring-offset-background" : ""}`} style={{ background: c.hex }} />;
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </Page>
+  );
+}
+
+/** One thing on the shelf, photographed on him. */
+function Tile({ item, on, stage, who, outfit, part, onPick }: { item: Item; on: boolean; stage: Stage | null; who: Me; outfit: Outfit; part: Part; onPick: () => void }) {
+  const key = `${who.id}|${part}|${outfitText(outfit)}`;
+  const [pic, setPic] = useState(() => taken.get(key) ?? "");
+  useEffect(() => {
+    const had = taken.get(key);
+    if (had) return setPic(had);
+    if (!stage) return;
+    let gone = false;
+    // (A color tried and left again at once isn't worth a picture.)
+    const id = window.setTimeout(() => {
+      if (!gone)
+        void stage.shot({ ...who, outfit }, part).then((p) => {
+          if (p) {
+            if (taken.size > 160) taken.clear();
+            taken.set(key, p);
+          }
+          if (!gone && p) setPic(p);
+        });
+    }, 220);
+    return () => {
+      gone = true;
+      window.clearTimeout(id);
+    };
+    // (`key` says everything about who and what.)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, stage]);
+  return (
+    <button type="button" aria-pressed={on} onClick={onPick} className={`flex flex-col items-center overflow-hidden rounded-2xl bg-surface pb-2 ${on ? "ring-[3px] ring-inset ring-primary" : ""}`}>
+      <span className="grid aspect-[4/3] w-full place-items-center overflow-hidden">{pic && <img src={pic} alt="" className="h-full w-full object-cover" />}</span>
+      <span className="px-1 text-[14px] font-semibold leading-tight">{item.label}</span>
+    </button>
+  );
+}
