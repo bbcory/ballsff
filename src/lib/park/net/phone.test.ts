@@ -522,4 +522,26 @@ describe("a far phone's own man", () => {
         e !== me && expect(Math.hypot(e.x - at[i]![0]!, e.y - at[i]![1]!)).toBeLessThan(0.3),
     );
   });
+
+  it("stands still during the check at the top: the picture says so, and his thumb doesn't lead him", () => {
+    const g = new SquadGame(setup, null);
+    // Play (the computer has every man) until a basket is followed by a check.
+    for (let k = 0; k < 3; k++) g.seat(k, false);
+    let n = 0;
+    for (; n < 60 * 240 && !(g.g.checking && g.g.sim.score[0] + g.g.sim.score[1] > 0); n++) g.step();
+    expect(g.g.checking).toBe(true);
+    const c = new SquadCopy(setup, 1);
+    c.apply(g.picture());
+    expect(c.checking).toBe(true);
+    for (let f = 0; f < 10; f++) c.ease(1 / 60);
+    const at = [c.man()!.x, c.man()!.y];
+    c.steer(1, 0);
+    for (let f = 0; f < 20; f++) c.ease(1 / 60);
+    expect(Math.hypot(c.man()!.x - at[0]!, c.man()!.y - at[1]!)).toBeLessThan(0.3);
+    // The check ends: the very next step's picture is urgent, and says it is live again.
+    for (; n < 60 * 300 && g.g.checking; n++) g.step();
+    expect(g.urgent()).toBe(true);
+    c.apply(g.picture());
+    expect(c.checking).toBe(false);
+  });
 });
