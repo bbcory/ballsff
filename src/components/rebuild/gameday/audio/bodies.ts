@@ -208,12 +208,25 @@ function cord(o: Float32Array, r: Rand, at: number, amp = 1) {
     );
 }
 /** Chain: many small steel links knocking on each other, close together at first, then fewer. `size` = how big the links are (bigger = lower). */
-function links(o: Float32Array, r: Rand, at: number, T: number, many: number, size: number, amp = 1) {
+function links(
+  o: Float32Array,
+  r: Rand,
+  at: number,
+  T: number,
+  many: number,
+  size: number,
+  amp = 1,
+) {
   for (let i = 0; i < many; i++) {
     const u = Math.pow(r(), 1.7);
     const a = amp * between(r, 0.25, 1) * Math.pow(1 - u, 1.3);
     const f = between(r, 1500, 3900) / size;
-    for (const [k, gone, g] of [[1, 0.05, 0.5], [1.51, 0.04, 0.35], [2.27, 0.026, 0.2]] as const) ring(o, at + u * T, f * k, near(r, gone, 0.4), a * g, 0.0006);
+    for (const [k, gone, g] of [
+      [1, 0.05, 0.5],
+      [1.51, 0.04, 0.35],
+      [2.27, 0.026, 0.2],
+    ] as const)
+      ring(o, at + u * T, f * k, near(r, gone, 0.4), a * g, 0.0006);
   }
 }
 /** Football pads: hard plastic shells over foam. `hard` 0 to 1. */
@@ -555,6 +568,73 @@ export const MAKERS = {
       grass(o, r, 0.001, 0.06, 0.4)
     ),
   ),
+  // ── the ball in the air (free football) ──
+  /** The ball snapping into two hands at the top of a jump: a dry crack, the leather's own short note under it, the second hand a hair later. */
+  snapIn: whole(0.24, (o, r) => {
+    slap(o, r, 0.001, 7, near(r, 2700, 0.06), 1);
+    slap(o, r, 0.001, 16, near(r, 1150, 0.06), 0.75);
+    for (const [f, gone, a] of [
+      [318, 0.07, 0.62],
+      [604, 0.06, 0.6],
+      [985, 0.045, 0.42],
+      [1610, 0.03, 0.26],
+    ] as const)
+      ring(o, 0.001, near(r, f, 0.03), near(r, gone, 0.12), a, 0.0009, 0.08);
+    const two = near(r, 0.014, 0.25);
+    slap(o, r, two, 9, near(r, 1900, 0.08), 0.5);
+    ring(o, two, near(r, 420, 0.05), 0.04, 0.3, 0.001);
+    // (The grip closing on it: a short creak of glove, far under the rest.)
+    rush(o, r, 0.035, 0.09, 1500, 1050, 2.2, 0.05, 0.3, 1.5);
+  }),
+  /** Off one hand, then the other: soft pats that don't agree. */
+  bobble: whole(0.42, (o, r) => {
+    for (let i = 0, t = 0.001; i < 3; i++, t += between(r, 0.075, 0.13)) {
+      const a = [0.8, 0.6, 0.42][i]!;
+      ring(o, t, near(r, 330, 0.12), 0.035, 0.6 * a, 0.0025);
+      ring(o, t, near(r, 590, 0.12), 0.025, 0.3 * a, 0.0025);
+      slap(o, r, t, 10, near(r, 1050, 0.2), 0.45 * a);
+    }
+  }),
+  /** A flat hand through a hard ball: a slap, and the hollow "pock" of it. */
+  swatAway: whole(0.16, (o, r) => {
+    slap(o, r, 0.001, 9, near(r, 2000, 0.1), 0.9);
+    ring(o, 0.001, near(r, 455, 0.05), 0.05, 0.7, 0.0012, 0.12);
+    ring(o, 0.001, near(r, 890, 0.05), 0.032, 0.36, 0.0012);
+  }),
+  /** Both feet pushing off: the ground gives, then a little of it flies. */
+  upGrass: whole(0.24, (o, r) => {
+    ring(o, 0.001, near(r, 262, 0.08), 0.05, 0.7, 0.005);
+    ring(o, 0.001, near(r, 395, 0.08), 0.035, 0.4, 0.005);
+    rush(o, r, 0.004, near(r, 0.13, 0.15), 1100, 2300, 0.7, 0.42, 0.25, 2);
+  }),
+  upStone: whole(0.2, (o, r) => {
+    ring(o, 0.001, near(r, 285, 0.08), 0.045, 0.7, 0.003);
+    ring(o, 0.001, near(r, 455, 0.08), 0.03, 0.45, 0.003);
+    rush(o, r, 0.002, near(r, 0.07, 0.2), 2100, 3300, 1.1, 0.32, 0.2, 1.8);
+  }),
+  /** A dive: chest first, then he slides. */
+  slideGrass: whole(0.62, (o, r) => {
+    body(o, r, 0.002, 0.9);
+    pads(o, r, 0.006, 0.1, 0.35);
+    grass(o, r, 0.03, near(r, 0.5, 0.12), 0.42);
+  }),
+  slideStone: whole(0.56, (o, r) => {
+    body(o, r, 0.002, 0.8);
+    pads(o, r, 0.004, 0.5, 0.55);
+    rush(o, r, 0.03, near(r, 0.42, 0.12), 2900, 1700, 0.8, 0.34, 0.08, 1.5);
+    for (let i = 0; i < 5; i++) pads(o, r, between(r, 0.06, 0.32), 0.2, 0.12);
+  }),
+  /** Two men into each other in the air: chest to chest, no ground under it. */
+  bump: whole(0.2, (o, r) => {
+    for (const [f, gone, a] of [
+      [205, 0.06, 0.6],
+      [310, 0.06, 0.9],
+      [468, 0.04, 0.5],
+    ] as const)
+      ring(o, 0.001, near(r, f, 0.09), gone, near(r, a, 0.2), 0.004, 0.08);
+    pads(o, r, 0.004, 0.2, 0.5);
+    rush(o, r, 0.001, 0.05, 900, 600, 0.6, 0.25, 0.1, 2.4);
+  }),
   leather: whole(0.14, (o, r) => {
     ring(o, 0.001, near(r, 290, 0.08), 0.04, 0.6, 0.0015);
     ring(o, 0.001, near(r, 620, 0.06), 0.03, 0.35, 0.0015);
@@ -667,6 +747,32 @@ export const MAKERS = {
     ],
     hands: 5,
   }),
+  /** Somebody has been taken over the top of: "ohhh", and it goes on, and some of them can't believe it. */
+  ohh: crowd({
+    T: 2.5,
+    people: 40,
+    over: 0.28,
+    hold: [1.2, 2.2],
+    line: [170, 265, 175],
+    mouth: [
+      ["oh", "oh"],
+      ["oh", "ah"],
+      ["oo", "oh"],
+    ],
+  }),
+  fenceOhh: crowd({
+    T: 2,
+    people: 9,
+    over: 0.25,
+    hold: [0.8, 1.7],
+    line: [170, 285, 180],
+    mouth: [
+      ["oh", "oh"],
+      ["oh", "ah"],
+      ["oo", "oh"],
+    ],
+    hands: 2,
+  }),
   fenceOoh: crowd({
     T: 1.4,
     people: 8,
@@ -683,6 +789,16 @@ export const MAKERS = {
 export type SoundId = keyof typeof MAKERS;
 /** Different takes of each. */
 export const TAKES: Record<SoundId, number> = {
+  snapIn: 4,
+  bobble: 3,
+  swatAway: 3,
+  upGrass: 3,
+  upStone: 3,
+  slideGrass: 3,
+  slideStone: 3,
+  bump: 3,
+  ohh: 2,
+  fenceOhh: 3,
   woodHard: 5,
   woodSoft: 5,
   stoneHard: 5,

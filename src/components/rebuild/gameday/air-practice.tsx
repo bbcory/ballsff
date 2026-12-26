@@ -8,6 +8,10 @@ import { freshSeed, makeRng } from "@/lib/games/rng";
 import type { Lineup } from "@/lib/rebuild/depth";
 import { AirPractice, orderOf, THROWS, type AirEnd, type AirMode } from "@/lib/rebuild/play/air-practice";
 import { ALL_PLAYS } from "@/lib/rebuild/play/design";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { FootHearing } from "./audio/play";
+import { useJumpPrefs } from "./prefs";
+import { crowdBed, setGameSound, unlockGameSound } from "./sound";
 import type { Kit } from "./draw";
 import { GameScreen, isPaused, localDelta, localXY } from "./sideways";
 import type { CamWant, Stage } from "./stage3d";
@@ -95,6 +99,12 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   const props = useRef({ off, def, kit, mode, flow });
   props.current = { off, def, kit, mode, flow };
 
+  // What is heard (audio/): the words of air.ts, from where they happen.
+  const [ears] = useState(() => (arcadeOn() ? new FootHearing() : null));
+  const [{ sound }] = useJumpPrefs();
+  useEffect(() => setGameSound(sound), [sound]);
+  useEffect(() => () => crowdBed(false), []);
+
   const next = useCallback(() => {
     const k = n.current++, { off, def, flow } = props.current, was = sim.current?.me.stick, before = sim.current;
     const mode = flow && props.current.mode !== "corner" ? (k < flow.alone ? "alone" : "covered") : props.current.mode;
@@ -142,7 +152,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       last = now;
       const s = sim.current;
       if (!s || !stage) return;
-      const held = isPaused();
+      const held = isPaused(), words: string[] = [];
       if (!held) {
         clock += dt;
         acc += dt;
@@ -155,6 +165,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
           const n0 = s.free.events.length;
           s.step();
           for (const e of s.free.events.slice(n0)) {
+            words.push(e);
             if (e.includes(`:${s.me.id}:snap`) || e.includes(`:${s.me.id}:pick`)) haptic("success");
             else if (e.startsWith("hands:") || e.startsWith("bump:")) haptic("light");
           }
@@ -175,6 +186,9 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       stage.aim(shot(now2), dt, fresh);
       fresh = false;
       stage.frame(now2, props.current.kit, { clock, shake: 0, toGo: 0, side: now2.mode === "corner" ? "d" : "o", me: now2.me.id, plain: true }, dt);
+      const st = stage;
+      // (Told with the down they were said in: the next ball may be lined up already.)
+      ears?.jumpBall(words, s.free, s.me.id, dt, { seen: (x, y, z) => ((p) => (p[3] ? [p[0], p[1]] : null))(st.project(x, y, z)), w: box.current?.clientWidth ?? 1, paused: held });
       const o = over.current, c = o?.getContext("2d");
       if (o && c) paint(c, stage, now2, box.current!.clientWidth, box.current!.clientHeight, tail);
     };
@@ -201,7 +215,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
       window.removeEventListener("keyup", upKey);
       back?.();
     };
-  }, [next]);
+  }, [next, ears]);
 
   /** The picture is turned round when he covers: his left is the field's right. */
   const turned = (s: AirPractice, x: number, y: number) => (s.mode === "corner" ? s.run(-x, y) : s.run(x, -y));
@@ -234,6 +248,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
         ref={box}
         className="relative min-h-0 flex-1 overflow-hidden"
         style={{ touchAction: "none" }}
+        onPointerDownCapture={unlockGameSound}
         onPointerDown={(e) => {
           const [x, y] = localXY(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
           if (thumb.current || x > e.currentTarget.clientWidth * 0.5) return;
