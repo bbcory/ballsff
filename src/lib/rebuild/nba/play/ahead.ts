@@ -7,6 +7,7 @@
  * move does to him is what his own feet were doing (all of it when they were going the other way, most of it when they were still, little
  * when he was going along); and a dunk needs a lane. So whoever got past him can see why, and whoever didn't can too.
  */
+import { leftStanding } from "@/lib/park/game/stand";
 import { fineOf } from "./career";
 import { clamp, CT, rimDist } from "./court";
 import type { Ent, HoopSim } from "./sim";
@@ -97,6 +98,7 @@ export const isPast = (h: Ent, d: Ent) => rimDist(h.x, h.y) < rimDist(d.x, d.y) 
 /** Is there a lane to dunk in: nobody on his feet in the way, and a run at it? */
 export function openLane(sim: HoopSim, e: Ent): boolean {
   if (!sim.arc?.rules.ahead) return true;
+  if (sim.park?.rules.run && !leftStanding(sim, e)) return false;
   const r = rimDist(e.x, e.y) || 1;
   const [ux, uy] = [(CT.rimX - e.x) / r, (CT.rimY - e.y) / r];
   if (Math.hypot(e.vx, e.vy) < AHEAD.run[0] && r > AHEAD.run[1]) return false;

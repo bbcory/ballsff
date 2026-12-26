@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { makeRng } from "@/lib/games/rng";
+import { CT } from "@/lib/rebuild/nba/play/court";
 import { ParkGame } from "./game";
 import { afterOne, NO_ROW, ONE, oneMan, oneSetup, riseOf } from "./one";
+import { STAND } from "./stand";
 import { testSquad } from "./teams";
 import { ParkThumb } from "./thumbs";
 
@@ -34,7 +36,7 @@ describe("one on one at the Cage", () => {
   it("never makes him wait: a basket, and within a second somebody has the ball again", () => {
     for (let seed = 1; seed <= 6; seed++) expect(play(4, seed * 5).longest).toBeLessThanOrEqual(75);
   });
-  it("whoever was scored on has it, and it has to go back past the arc", () => {
+  it("who scores keeps the ball, and it has to go back past the arc", () => {
     const { g } = play(3, 11);
     const ev = g.sim.events;
     let seen = 0;
@@ -43,9 +45,46 @@ describe("one on one at the Cage", () => {
       const next = ev.slice(k + 1).find((x) => x.k === "catch");
       if (next?.k !== "catch") return;
       seen++;
-      expect(g.sim.ents[next.e]!.team).not.toBe(g.sim.ents[e.e]!.team);
+      expect(g.sim.ents[next.e]!.team).toBe(g.sim.ents[e.e]!.team);
     });
     expect(seen).toBeGreaterThan(3);
+  });
+  it("a dunk is only for a man who has left the other one standing", () => {
+    let seen = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const g = new ParkGame(oneSetup(you, 4, seed * 7));
+      const t = new ParkThumb(g, makeRng(seed), "good");
+      let at = 0;
+      for (let i = 0; i < 60 * 60 * 4 && !g.over; i++) {
+        t.press();
+        g.step();
+        for (; at < g.sim.events.length; at++) {
+          const e = g.sim.events[at]!;
+          // (On fire he may throw it off the glass to himself: that one is his.)
+          if (e.k !== "gather" || e.kind !== "dunk" || (g.sim as unknown as { oop: boolean }).oop) continue;
+          seen++;
+          const [h, d] = [g.sim.ents[e.e]!, g.sim.ents.find((o) => o.i !== e.e)!];
+          expect(Math.hypot(CT.rimX - h.x, CT.rimY - h.y)).toBeLessThan(STAND.dunk.from + 1);
+          expect(!!d.down || d.stun > STAND.dunk.stun - 2 || Math.hypot(d.x - h.x, d.y - h.y) > STAND.dunk.gone - 1).toBe(true);
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+  it("every man does his one thing every time: who never drives never does, who only wants the rim never shoots from out there", () => {
+    const shots = (number: number) => {
+      const out: { kind: string }[] = [];
+      for (let seed = 1; seed <= 4; seed++) {
+        const { g } = play(number, seed * 11, "average");
+        for (const e of g.sim.events) if (e.k === "gather" && g.sim.ents[e.e]!.team === 1) out.push({ kind: e.kind });
+      }
+      return out;
+    };
+    expect(oneMan(1).habit).toBe("shoots");
+    expect(shots(1).every((s) => s.kind === "jumper")).toBe(true);
+    const rim = Array.from({ length: 24 }, (_, k) => k + 1).find((n) => oneMan(n).habit === "rim")!;
+    const all = shots(rim);
+    expect(all.filter((s) => s.kind === "jumper").length / all.length).toBeLessThan(0.35);
   });
   it("nobody takes it off a man who has just been scored on before he is back past the arc", () => {
     for (let seed = 1; seed <= 8; seed++) {
@@ -67,9 +106,9 @@ describe("one on one at the Cage", () => {
   });
   it("the men come in a fixed order, come back better, and never run out", () => {
     // (The same man, a round later, is better than he was.)
-    for (let n = 4; n < 40; n++) expect(riseOf(n + 10)).toBeGreaterThan(riseOf(n));
+    for (let n = 4; n < 46; n++) expect(riseOf(n + 21)).toBeGreaterThan(riseOf(n));
     expect(oneMan(1).player.n).toBe("Pops");
-    expect(new Set(Array.from({ length: 13 }, (_, k) => oneMan(k + 1).player.id)).size).toBe(13);
+    expect(new Set(Array.from({ length: 24 }, (_, k) => oneMan(k + 1).player.id)).size).toBe(24);
     expect(oneMan(60).player.n).toBeTruthy();
     // (His team's own man isn't touched.)
     expect(oneMan(5).player.a.pdf).toBeGreaterThan(oneMan(5).team.players[2]!.a.pdf);

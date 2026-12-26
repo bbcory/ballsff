@@ -10,17 +10,22 @@ import type { NAttrs } from "@/lib/rebuild/nba/types";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 import type { Brain } from "./brain";
 import type { ParkSetup } from "./game";
+import type { Habit } from "./stand";
 import { PARK_TEAMS, type ParkTeam } from "./teams";
 
 export const ONE = { to: 7, by: 1 } as const;
 /**
- * Who comes, in order: the team, his place in it, and how many points better he is here than with his team (every rating). The points are not
- * a straight line, because the men are not alike: what counts is that each is beaten less often than the last (scripts/gameday/row.ts counts it).
- * After the last of them it starts over with the fourth, better still.
+ * Who comes, in order: the team, his place in it, how many points better he is here than with his team (every rating), and the one thing he
+ * always does (stand.ts). The points are not a straight line, because the men are not alike: what counts is that each is beaten less often than
+ * the last (scripts/gameday/row.ts counts it). After the last of them it starts over with the fourth, better still.
  */
-const LINE: readonly (readonly [string, number, number])[] = [
-  ["sunday", 0, 0], ["sunday", 1, 0], ["rattlers", 0, 3], ["deep", 0, 12], ["watch", 2, 22], ["screen", 0, 16], ["hands", 0, 11],
-  ["rattlers", 1, 22], ["watch", 0, 14], ["deep", 1, 19], ["hands", 2, 18], ["regulars", 0, 24], ["regulars", 1, 20],
+const LINE: readonly (readonly [string, number, number, Habit])[] = [
+  ["sunday", 0, -6, "shoots"], ["sunday", 1, -2, "back"], ["sunday", 2, 4, "reaches"], ["rattlers", 0, 22, "right"],
+  ["rattlers", 2, 25, "rim"], ["regulars", 2, 34, "waits"], ["light", 2, 32, "back"], ["rattlers", 1, 18, "jumps"],
+  ["deep", 2, 21, "pulls"], ["watch", 0, 21, "pulls"], ["deep", 1, 20, "quick"], ["screen", 1, 32, "shadesRight"],
+  ["screen", 0, 26, "left"], ["deep", 0, 27, "left"], ["hands", 2, 22, "shadesLeft"], ["hands", 0, 18, "reaches"],
+  ["watch", 2, 28, "right"], ["regulars", 1, 32, "reaches"], ["screen", 2, 32, "jumps"], ["light", 0, 24, "waits"],
+  ["hands", 1, 19, "fakes"], ["regulars", 0, 32, "fakes"], ["light", 1, 24, "up"], ["watch", 1, 32, "up"],
 ];
 const AGAIN = 3;
 /** Each time round, that much more. */
@@ -34,6 +39,8 @@ export interface OneMan {
   team: ParkTeam;
   player: PPlayer;
   brain: Brain;
+  /** What he always does. */
+  habit: Habit;
 }
 /** The place in the line for this number, and how much better he is than with his team. */
 function placeOf(number: number) {
@@ -46,17 +53,17 @@ export const riseOf = (number: number) => placeOf(number).by;
 /** The man who comes after so many wins: 1 with none. */
 export function oneMan(number: number): OneMan {
   const { man, by } = placeOf(number);
-  const [id, place] = man;
+  const [id, place, , habit] = man;
   const team = PARK_TEAMS.find((t) => t.id === id)!;
   const p = team.players[place]!;
   const a = Object.fromEntries(Object.entries(p.a).map(([r, v]) => [r, Math.max(25, Math.min(99, v + by))])) as NAttrs;
   const u = Math.min(1, (number - 1) / 7);
-  return { number, team, player: { ...p, a }, brain: { ...team.brain, touch: TOUCH[0] + (TOUCH[1] - TOUCH[0]) * u } };
+  return { number, team, player: { ...p, a }, brain: { ...team.brain, touch: TOUCH[0] + (TOUCH[1] - TOUCH[0]) * u }, habit };
 }
-/** His game against the man with this number. (Ones and twos; the one who was scored on takes it out of the net; the man on the ball cuts you off.) */
+/** His game against the man with this number. (Ones and twos; who scores keeps the ball; the man on the ball cuts you off.) */
 export const oneSetup = (you: PPlayer, number: number, seed: number): ParkSetup => {
   const m = oneMan(number);
-  return { seed, squad: [you], seats: [0], foe: m.team.id, away: { squad: [m.player], seats: [] }, awayBrain: m.brain, ones: true, to: ONE.to, by: ONE.by, run: "loser", ahead: true };
+  return { seed, squad: [you], seats: [0], foe: m.team.id, away: { squad: [m.player], seats: [] }, awayBrain: m.brain, ones: true, to: ONE.to, by: ONE.by, run: "winner", habit: m.habit, ahead: true };
 };
 
 /** His points and the other man's. */

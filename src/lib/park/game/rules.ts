@@ -13,6 +13,7 @@
  *
  * sim.ts calls in here at a dozen places, each behind `this.park`. The computer's play for three is in brain.ts.
  */
+import { gapOf, type Habit } from "./stand";
 import { CT, isThree, rimDist } from "@/lib/rebuild/nba/play/court";
 import type { Ent, HoopSim, TripResult } from "@/lib/rebuild/nba/play/sim";
 import { Memory, type Brain } from "./brain";
@@ -37,6 +38,8 @@ export interface ParkRules {
    * after a rebound. "loser": the one who was scored on has it. "winner": who scores keeps it.
    */
   run?: "loser" | "winner";
+  /** One on one: the one thing the away man always does (stand.ts). */
+  habit?: Habit;
   /** Who has it first: 0 home, 1 away. */
   first?: 0 | 1;
   /** How each team's computer players think: home, away. */
@@ -133,6 +136,16 @@ export class Park {
   run: { t: number; to: number } | null = null;
   /** And until he has it back past the arc nobody can take it off his dribble: he has only just been scored on. */
   free = false;
+  /** One on one: does this team's man stand off (true) or up on him? What went in against him last decides. */
+  off: [boolean, boolean] = [true, true];
+  /** When the man who keeps reaching last did, and whether the man who always fakes has yet. */
+  reached = -999;
+  faked = false;
+  /** The man who only wants the rim has been left alone out there for so many steps this time: somebody is waiting for him. */
+  sagged = 0;
+  /** How often he has been stopped this time (or the man who shades wrong-footed), and whether the man who waits has just been waiting. */
+  stops = 0;
+  waited = false;
   /** Who won (−1 while it is being played). */
   winner: -1 | 0 | 1 = -1;
   /** Style: the last thing each team did that was worth looking at, and how far the events have been read. */
@@ -194,6 +207,14 @@ export function parkAfter(sim: HoopSim, r: TripResult): boolean {
   // (The whole floor: the game's own way on from a basket.)
   if (p.rules.full) return false;
   sim.phase = "live";
+  if (p.rules.run && r.k === "make") {
+    for (let k = sim.events.length - 1; k >= 0; k--) {
+      const ev = sim.events[k]!;
+      if (ev.k !== "make") continue;
+      p.off[sim.ents[ev.e]!.team === 0 ? 1 : 0] = ev.kind !== "jumper";
+      break;
+    }
+  }
   if (p.rules.run) startRun(sim, p.rules.run === "winner");
   else startCheck(sim);
   return true;
@@ -282,7 +303,7 @@ function startRun(sim: HoopSim, keeps: boolean) {
   sim.turnRound();
   if (keeps) sim.turnRound();
   const o = sim.side(0);
-  p.free = false;
+  p.free = p.faked = false;
   p.run = { t: 0, to: o.reduce((x, y) => (rimDist(y.x, y.y) < rimDist(x.x, x.y) ? y : x)).i };
   p.clear = false;
   p.held = p.since = p.still = 0;
@@ -370,7 +391,8 @@ export function parkCheck(sim: HoopSim) {
     // half off him. (Nobody gets a free one for having just been handed the ball.)
     if (by && c.t >= c.given + c.give - CHECK.close) {
       const r = rimDist(top.x, top.y) || 1;
-      walkTo(by, top.x + ((CT.rimX - top.x) / r) * 3, top.y + ((CT.rimY - top.y) / r) * 3, CHECK.pace[0]);
+      const gap = gapOf(sim, by);
+      walkTo(by, top.x + ((CT.rimX - top.x) / r) * gap, top.y + ((CT.rimY - top.y) / r) * gap, CHECK.pace[0]);
     }
     if (c.t >= c.given + c.give) live();
     return;
