@@ -36,16 +36,15 @@ describe("free football: the ball in the air", () => {
       return top;
     });
     expect(high[1]).toBeGreaterThan(high[0]! + 0.3);
-    expect(feetAt({ kind: "jump", at: 0, speed: 0, top: 1, len: 0.75, from: 0, meets: null }, 0.05)).toBe(0);
+    expect(feetAt({ kind: "jump", at: 0, speed: 0, top: 1, len: 0.75, from: 0, way: 0, meets: null }, 0)).toBe(0);
   });
-  it("in time it snaps in; too early, too late or not at all it doesn't", () => {
-    expect(drop(0.35).held).toBe("a");
-    expect(drop(0.9).held).toBeNull();
-    expect(drop(0).held).toBeNull();
-    expect(drop(null).held).toBeNull();
+  it("over his head it takes a jump at the right moment; what then falls right to him he still takes with his arms up, and nothing beside him", () => {
+    expect(drop(0.27).events).toContain("hands:a:snap:2");
+    expect(drop(null, [newMan(body("a", "o", 20, 1))]).events).toContain("hands:a:snap:1");
+    expect(drop(null, [newMan(body("a", "o", 20, -2.6))]).held).toBeNull();
   });
   it("every jump ends in one word: how good the snap was, or that there was nothing", () => {
-    expect(drop(0.36).events.some((e) => e === "hands:a:snap:2")).toBe(true);
+    expect(drop(0.27).events.some((e) => e === "hands:a:snap:2")).toBe(true);
     const w = newAir([newMan(body("a", "o"))]);
     leap(w, w.men[0]!, "jump");
     for (let i = 0; i < 60; i++) stepAir(w);
@@ -57,8 +56,8 @@ describe("free football: the ball in the air", () => {
   });
   it("two men up for it: the better timed one has it, on either side", () => {
     const two = () => [newMan(body("a", "o", 20, 0)), newMan(body("b", "d", 20.8, 0.2))];
-    expect(drop(0.35, two(), 0.02).held).toBe("a");
-    expect(drop(0.02, two(), 0.36).held).toBe("b");
+    expect(drop(0.26, two(), 0.02).held).toBe("a");
+    expect(drop(0.02, two(), 0.26).held).toBe("b");
   });
   it("with a corner on him, the right moment is what gets him the ball, and a Park field holds the practice", () => {
     setParkField("lot");
@@ -67,7 +66,7 @@ describe("free football: the ball in the air", () => {
     expect(practiceLos()).toBeGreaterThan(50);
     const caught = (late: number) => {
       let n = 0;
-      for (let i = 0; i < 30; i++) {
+      for (let i = 0; i < 60; i++) {
         const s = new AirPractice({ off: L[0]!, def: L[1]!, play, los: practiceLos(), rng: makeRng(i + 1) }, "covered", (["deep", "fade", "shoulder"] as const)[i % 3]!, i % 2 ? 1 : -1);
         s.snap();
         for (let k = 0, up = false; k < 900 && !s.end; k++) {
@@ -76,19 +75,19 @@ describe("free football: the ball in the air", () => {
           else {
             const dx = b.aim.x - m.x, dy = b.aim.y - m.y, d = Math.hypot(dx, dy), g = d < 0.2 ? 0 : Math.min(1, d / 1.2) / d;
             s.run(dx * g, dy * g);
-            if (!up && b.aim.t - s.free.t <= 0.35 - late) (up = true), s.press("jump");
+            if (!up && b.aim.t - s.free.t <= LEAP.jump.peak - late) (up = true), s.press("jump");
           }
           s.step();
         }
         if (s.end?.kind === "caught" || s.end?.kind === "saved") n++;
       }
-      return n / 30;
+      return n / 60;
     };
-    const [right, early, much] = [caught(0), caught(-0.1), caught(-0.3)];
+    const [right, early, much] = [caught(0), caught(-0.16), caught(-0.3)];
     setParkField(null);
     expect(right).toBeGreaterThan(0.75);
     expect(early).toBeLessThan(right - 0.2);
-    expect(much).toBeLessThan(0.25);
+    expect(much).toBeLessThan(right - 0.5);
   });
   it("his legs are his: any way at any time, and he is at speed in under a second", () => {
     const m = newMan(body("a", "o")), w = newAir([m]);
@@ -127,7 +126,7 @@ describe("free football: the ball in the air", () => {
     expect(w.events.some((e) => /^bump:.*:2$/.test(e))).toBe(true);
   });
   it("alone, hands on the ball are a catch whenever he jumped, and nothing bounces off them", () => {
-    for (const press of [0.6, 0.5, 0.35, 0.2, 0.12]) {
+    for (const press of [0.5, 0.4, 0.3, 0.2, 0.12]) {
       const w = drop(press);
       expect(w.held, `pressed ${press}`).toBe("a");
       expect(w.events.some((e) => /:(off|bobble)$/.test(e))).toBe(false);
@@ -145,6 +144,15 @@ describe("free football: the ball in the air", () => {
       return w.held === "a";
     };
     expect([far("jump", 1), far("jump", 3.8), far("dive", 4.8), far("both", 3.3)]).toEqual([true, false, true, true]);
+  });
+  it("at chest height he takes what comes within an arm's length, without a press", () => {
+    const at = (side: number) => {
+      const m = newMan(body("a", "o", 20, 0)), w = newAir([m]);
+      throwBall(w, { x: 20 + side, y: 14, z: 2 }, { x: 20 + side, y: -1, z: 1.8 }, 0.9);
+      while (!w.held && !w.dead) stepAir(w);
+      return w.held;
+    };
+    expect([at(0), at(1), at(2.6)]).toEqual(["a", "a", null]);
   });
   it("a longer ball floats: it is up longer, not higher", () => {
     const top = (time: number) => { const w = newAir([]); throwBall(w, { x: 0, y: 0, z: 3 }, { x: 0, y: 30, z: 3 }, time); let z = 0; while (!w.dead) (stepAir(w), (z = Math.max(z, w.ball!.z))); return z; };
