@@ -85,7 +85,14 @@ export function lines(h: HalfPaint, w: number) {
   c.beginPath();
   c.arc(px(CT.rimX), py(CT.half), 6 * PX, Math.PI, Math.PI * 2);
   c.stroke();
-  for (const y of [7, 8, 11, 14, 17]) for (const s of [-1, 1]) h.box(CT.rimX + s * (CT.laneHalf + 0.45) - 0.45, y - w / 2, CT.rimX + s * (CT.laneHalf + 0.45) + 0.45, y + w / 2);
+  for (const y of [7, 8, 11, 14, 17])
+    for (const s of [-1, 1])
+      h.box(
+        CT.rimX + s * (CT.laneHalf + 0.45) - 0.45,
+        y - w / 2,
+        CT.rimX + s * (CT.laneHalf + 0.45) + 0.45,
+        y + w / 2,
+      );
 }
 
 /**
@@ -94,14 +101,30 @@ export function lines(h: HalfPaint, w: number) {
  * (toward the eye), `vFl` (where on the ground, in feet) and `mirror(blur)` (who stands there, upside down), and must
  * set `outgoingLight`.
  */
-export function layGround(parent: THREE.Object3D, cv: HTMLCanvasElement, keep: Keep, aniso: number, shine: FloorShine, uniforms: Record<string, THREE.IUniform>, head: string, body: string, key: string, reach = 420) {
+export function layGround(
+  parent: THREE.Object3D,
+  cv: HTMLCanvasElement,
+  keep: Keep,
+  aniso: number,
+  shine: FloorShine,
+  uniforms: Record<string, THREE.IUniform>,
+  head: string,
+  body: string,
+  key: string,
+  reach = 420,
+) {
   const t = keep(new THREE.CanvasTexture(cv));
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = aniso;
   const mat = keep(new THREE.MeshLambertMaterial({ map: t, fog: false }));
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms, shine);
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vFl;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvFl = (modelMatrix * vec4(position, 1.0)).xyz;");
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vFl;")
+      .replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nvFl = (modelMatrix * vec4(position, 1.0)).xyz;",
+      );
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
@@ -115,7 +138,10 @@ export function layGround(parent: THREE.Object3D, cv: HTMLCanvasElement, keep: K
         }
         ${head}`,
       )
-      .replace("#include <shadowmap_pars_fragment>", "#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>")
+      .replace(
+        "#include <shadowmap_pars_fragment>",
+        "#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>",
+      )
       .replace(
         "#include <opaque_fragment>",
         `{

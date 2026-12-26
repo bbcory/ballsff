@@ -7,7 +7,7 @@ import { Sheet } from "@/components/gameday/parts";
 import { isPaused } from "@/components/rebuild/gameday/sideways";
 import type { CourtKit } from "@/components/rebuild/nba/gameday/court3d";
 import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba/gameday/practice";
-import { setParkCourt } from "@/lib/park/court";
+import { setParkCourt, type ParkCourt } from "@/lib/park/court";
 import { ParkGame } from "@/lib/park/game/game";
 import { PARK_TEAMS, parkTeam, testSquad } from "@/lib/park/game/teams";
 import { CALLS } from "@/lib/rebuild/nba/play/sim";
@@ -22,15 +22,56 @@ const US: CourtKit = {
 };
 const newSeed = () => Math.floor(Math.random() * 1e6);
 
+type Place = ParkCourt["id"];
+const COURTS: { id: Place; name: string; line: string }[] = [
+  { id: "cage", name: "The Cage", line: "Street, at night" },
+  { id: "shore", name: "The Shore", line: "By the water" },
+  { id: "gym", name: "The Old Gym", line: "Wood and brick" },
+];
+const COURT_KEY = "bb-park-court";
+const lastCourt = (): Place => {
+  try {
+    const id = localStorage.getItem(COURT_KEY);
+    return COURTS.find((c) => c.id === id)?.id ?? "cage";
+  } catch {
+    return "cage";
+  }
+};
+
 export function ParkPlay({ onClose }: { onClose: () => void }) {
   const [foe, setFoe] = useState("");
-  if (foe) return <Game foe={foe} onDone={() => setFoe("")} />;
+  const [court, setCourt] = useState(lastCourt);
+  const pick = (id: Place) => {
+    setCourt(id);
+    try {
+      localStorage.setItem(COURT_KEY, id);
+    } catch {
+      /* Not remembered, still picked. */
+    }
+  };
+  if (foe) return <Game foe={foe} court={court} onDone={() => setFoe("")} />;
   return (
     <Sheet title="Park: 3 on 3" onClose={onClose}>
       <p className="text-[15px] leading-snug">
         You and two teammates. First to 21, win by two. After a basket the ball is checked at the
         top. After a rebound or a steal on defense, take it back past the arc before you score.
       </p>
+      <div className="mt-4 grid grid-cols-3 gap-2" role="group" aria-label="Court">
+        {COURTS.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            aria-pressed={court === c.id}
+            onClick={() => pick(c.id)}
+            className={`min-h-16 rounded-2xl border p-2 text-center ${court === c.id ? "border-primary bg-primary/15" : "border-border bg-surface"}`}
+          >
+            <span className="block text-[14px] font-bold leading-tight">{c.name}</span>
+            <span className="mt-0.5 block text-[12px] leading-tight text-muted-foreground">
+              {c.line}
+            </span>
+          </button>
+        ))}
+      </div>
       <div className="mt-4 grid gap-3">
         {PARK_TEAMS.map((t) => (
           <button
@@ -58,13 +99,20 @@ export function ParkPlay({ onClose }: { onClose: () => void }) {
   );
 }
 
-function Game({ foe, onDone }: { foe: string; onDone: () => void }) {
+/** The Cage, as this team's own. */
+function theirCourt(foe: string, court: Place) {
+  const t = parkTeam(foe);
+  setParkCourt(court, false, { name: t.name, ab: t.ab, c: t.c, c2: t.c2 });
+}
+
+function Game({ foe, court, onDone }: { foe: string; court: Place; onDone: () => void }) {
   // The court is asked for as the game opens, so it has to be named before anything below is drawn.
-  const [seed, setSeed] = useState(() => (setParkCourt("cage"), newSeed()));
+  // (It is the other team's court: the place wears their name and colors.)
+  const [seed, setSeed] = useState(() => (theirCourt(foe, court), newSeed()));
   useEffect(() => {
-    setParkCourt("cage");
+    theirCourt(foe, court);
     return () => setParkCourt(null);
-  }, []);
+  }, [foe, court]);
   const shown = useMemo<OnlineGame>(() => {
     const game = new ParkGame({ seed, squad: testSquad(), seats: [0], foe });
     const sim = game.sim;

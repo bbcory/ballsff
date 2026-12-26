@@ -9,8 +9,31 @@
 import * as THREE from "three";
 import { CT } from "@/lib/rebuild/nba/play/court";
 import { halfPaint, layGround, lines } from "./ground";
+import { Board } from "./board";
 import { Hoops } from "./hoop";
-import { at, Baker, canvas, chunk, col, cones, css, dots, dress, finish, Mass, mixed, People, roll, Sheet, solid, star, TAU, word, type Lamp, type Person } from "./kit";
+import {
+  at,
+  Baker,
+  canvas,
+  chunk,
+  col,
+  cones,
+  css,
+  dots,
+  dress,
+  finish,
+  Mass,
+  mixed,
+  People,
+  roll,
+  Sheet,
+  solid,
+  star,
+  TAU,
+  word,
+  type Lamp,
+  type Person,
+} from "./kit";
 import { Spot, type Made, type PlaceCtx } from "./spot";
 
 /** The room: half its width, how far the end walls are past the baselines, and the roof. */
@@ -23,12 +46,19 @@ const WIN_STEP = 20;
 const WINS = 6;
 const AMBER = col("#ffdca8");
 
-export const FINISH = finish({ cool: "0.014, 0.004, -0.004", warm: "0.022, 0.012, -0.014", edge: "0.34, 0.2, 0.14", edgeK: 0.8, sat: 1.1, punch: 0.32 });
+export const FINISH = finish({
+  cool: "0.014, 0.004, -0.004",
+  warm: "0.022, 0.012, -0.014",
+  edge: "0.34, 0.2, 0.14",
+  edgeK: 0.8,
+  sat: 1.1,
+  punch: 0.32,
+});
 
 function paintHalf(ctx: PlaceCtx): HTMLCanvasElement {
   const h = halfPaint(ctx.lite ? 12 : 24);
   const { c, px, py, PX, box } = h;
-  const { k, kit } = ctx;
+  const { k } = ctx;
   const rnd = roll(33);
   c.fillStyle = "#4a2f22";
   c.fillRect(0, 0, h.cv.width, h.cv.height);
@@ -83,13 +113,6 @@ function paintHalf(ctx: PlaceCtx): HTMLCanvasElement {
   c.strokeStyle = "#fbf6e8";
   c.fillStyle = "#fbf6e8";
   lines(h, 0.27);
-  // The house's letter at half court (its upper half is the other end's).
-  c.save();
-  c.beginPath();
-  c.rect(px(15), py(38), 20 * PX, 9 * PX);
-  c.clip();
-  word(c, kit.ab.toUpperCase().slice(0, 1), px(CT.rimX), py(CT.half), 9 * PX, css(k.letter), { out: "#3a1c10", outW: 0.14, lean: 0 });
-  c.restore();
   // Where the varnish is worn through: paler, under the basket, at the line, and where everybody cuts.
   for (const [x, y, rx, ry, a] of [
     [25, 6, 8, 4.5, 0.2],
@@ -152,8 +175,20 @@ const GROUND_BODY = `
 
 const BW = 1024;
 const BH = 512;
-const part = (x: number, y: number, w: number, h: number): [number, number, number, number] => [(x + 1) / BW, 1 - (y + h - 1) / BH, (x + w - 1) / BW, 1 - (y + 1) / BH];
-const WON = ["CITY CHAMPS", "LEAGUE CHAMPS", "RIVER CUP", "CITY CHAMPS", "UNBEATEN", "LEAGUE CHAMPS"];
+const part = (x: number, y: number, w: number, h: number): [number, number, number, number] => [
+  (x + 1) / BW,
+  1 - (y + h - 1) / BH,
+  (x + w - 1) / BW,
+  1 - (y + 1) / BH,
+];
+const WON = [
+  "CITY CHAMPS",
+  "LEAGUE CHAMPS",
+  "RIVER CUP",
+  "CITY CHAMPS",
+  "UNBEATEN",
+  "LEAGUE CHAMPS",
+];
 const YEARS = ["1974", "1981", "1988", "1989", "1996", "2003"];
 
 class Gym extends Spot {
@@ -161,18 +196,82 @@ class Gym extends Spot {
   private bk: Baker;
   private air: THREE.Object3D[] = [];
   private lampMat: THREE.MeshBasicMaterial[] = [];
+  /** The old bulb board, over the door right of each basket: the score, or the call of the moment. */
+  private board!: Board;
+  private slam = 0;
+  private bright = true;
+  private fire = 0;
+  /** The net answers a big one too: set by whoever made the hoops. */
+  onBig: ((end: number) => void) | null = null;
   readonly ground = { uPlay: { value: new THREE.Vector2(0, 20) }, uCourt: { value: 1 } };
 
   constructor(private readonly ctx: PlaceCtx) {
     super();
     const lamps: Lamp[] = [];
-    for (const z of [8, 47, 86]) for (const x of [-16, 16]) lamps.push({ at: [x, 29, z], c: col("#ffe2b4").multiplyScalar(0.9), r: 34 });
-    for (let i = 0; i < WINS; i++) lamps.push({ at: [-WALL_X + 6, 22, WIN0 + i * WIN_STEP], c: col("#ffe9c4").multiplyScalar(0.8), r: 22 });
-    lamps.push({ at: [0, 3, 20], c: col("#c89868").multiplyScalar(0.6), r: 30 }, { at: [0, 3, 74], c: col("#c89868").multiplyScalar(0.6), r: 30 });
-    this.bk = new Baker({ shade: col("#2e221e"), top: col("#1c1512"), lamps, haze: col("#2a1c16"), thick: 0, clear: 999 });
-    layGround(this.group, paintHalf(ctx), this.keep, ctx.aniso, ctx.shine, this.ground, GROUND_HEAD, GROUND_BODY, "park-gym-ground", 140);
+    for (const z of [8, 47, 86])
+      for (const x of [-16, 16])
+        lamps.push({ at: [x, 29, z], c: col("#ffe2b4").multiplyScalar(0.9), r: 34 });
+    for (let i = 0; i < WINS; i++)
+      lamps.push({
+        at: [-WALL_X + 6, 22, WIN0 + i * WIN_STEP],
+        c: col("#ffe9c4").multiplyScalar(0.8),
+        r: 22,
+      });
+    lamps.push(
+      { at: [0, 3, 20], c: col("#c89868").multiplyScalar(0.6), r: 30 },
+      { at: [0, 3, 74], c: col("#c89868").multiplyScalar(0.6), r: 30 },
+    );
+    this.bk = new Baker({
+      shade: col("#2e221e"),
+      top: col("#1c1512"),
+      lamps,
+      haze: col("#2a1c16"),
+      thick: 0,
+      clear: 999,
+    });
+    layGround(
+      this.group,
+      paintHalf(ctx),
+      this.keep,
+      ctx.aniso,
+      ctx.shine,
+      this.ground,
+      GROUND_HEAD,
+      GROUND_BODY,
+      "park-gym-ground",
+      140,
+    );
     this.room();
     this.crowd();
+    this.group.add(this.board.mesh);
+    // The house's letter in the middle circle: one whole picture (two painted halves made a Q into an O).
+    const [lc, l] = canvas(256, 256);
+    word(l, ctx.kit.ab.toUpperCase().slice(0, 1), 128, 128, 150, css(ctx.k.letter), {
+      out: "#3a1c10",
+      outW: 0.14,
+      lean: 0,
+    });
+    const lt = this.keep(new THREE.CanvasTexture(lc));
+    lt.colorSpace = THREE.SRGBColorSpace;
+    const letter = new THREE.Mesh(
+      this.keep(new THREE.PlaneGeometry(11, 11)),
+      this.keep(
+        new THREE.MeshBasicMaterial({
+          map: lt,
+          transparent: true,
+          depthWrite: false,
+          fog: false,
+          color: 0xbfae98,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+          polygonOffsetUnits: -2,
+        }),
+      ),
+    );
+    letter.rotation.x = -Math.PI / 2;
+    letter.position.set(0, 0.014, CT.half);
+    letter.renderOrder = -1;
+    this.group.add(letter);
     if (!ctx.lite) this.light();
   }
 
@@ -186,8 +285,23 @@ class Gym extends Spot {
     const white = col("#ffffff");
     const woodC = col("#a8703a");
     const steel = col("#3a3632");
-    const box = (m: Mass, w: number, h: number, d: number, c: THREE.Color, x: number, y: number, z: number, o: { r?: number; rx?: number; ry?: number; rz?: number; glow?: boolean } = {}) =>
-      m.add(chunk(w, h, d, o.r ?? 0.1), o.glow ? c : bk.lit(c), at(x, y, z, o.rx ?? 0, o.ry ?? 0, o.rz ?? 0));
+    const box = (
+      m: Mass,
+      w: number,
+      h: number,
+      d: number,
+      c: THREE.Color,
+      x: number,
+      y: number,
+      z: number,
+      o: { r?: number; rx?: number; ry?: number; rz?: number; glow?: boolean } = {},
+    ) =>
+      m.add(
+        chunk(w, h, d, o.r ?? 0.1),
+        o.glow ? c : bk.lit(c),
+        at(x, y, z, o.rx ?? 0, o.ry ?? 0, o.rz ?? 0),
+      );
+    const boards: { a: [number, number, number]; b: [number, number, number]; h: number }[] = [];
     const Z0 = -WALL_Z;
     const Z1 = CT.len + WALL_Z;
     const L = Z1 - Z0;
@@ -198,10 +312,22 @@ class Gym extends Spot {
       const n = Math.ceil(len / 12);
       for (let i = 0; i < n; i++)
         for (let j = 0; j < 3; j++) {
-          const p = (u: number): [number, number, number] => [a[0] + (b[0] - a[0]) * u, j * 12, a[1] + (b[1] - a[1]) * u];
+          const p = (u: number): [number, number, number] => [
+            a[0] + (b[0] - a[0]) * u,
+            j * 12,
+            a[1] + (b[1] - a[1]) * u,
+          ];
           const [p0, p1] = [p(i / n), p((i + 1) / n)];
           const mid = [(p0[0] + p1[0]) / 2, (p0[2] + p1[2]) / 2] as const;
-          brick.put(p0, p1, 12, [(len * (i / n)) / 8, (j * 12) / 8, (len * ((i + 1) / n)) / 8, ((j + 1) * 12) / 8], bk.at(white, mid[0], j * 12 + 1, mid[1], nx, 0.15, nz, 1.5), bk.at(white, mid[0], j * 12 + 12, mid[1], nx, 0.15, nz, 1.5));
+          brick.put(
+            p0,
+            p1,
+            12,
+            [(len * (i / n)) / 8, (j * 12) / 8, (len * ((i + 1) / n)) / 8, ((j + 1) * 12) / 8],
+            // (Held well under the players: old brick drinks the light, and more of it the higher it goes.)
+            bk.at(white, mid[0], j * 12 + 1, mid[1], nx, 0.15, nz, 0.92 - j * 0.1),
+            bk.at(white, mid[0], j * 12 + 12, mid[1], nx, 0.15, nz, 0.82 - j * 0.1),
+          );
         }
     };
     wall([-WALL_X, Z0], [WALL_X, Z0], 0, 1);
@@ -210,30 +336,58 @@ class Gym extends Spot {
     wall([WALL_X, Z0], [WALL_X, Z1], -1, 0);
 
     // The roof: dark boards, steel trusses across, lamps hanging in tin shades.
-    hard.quad(new THREE.Vector3(-WALL_X, ROOF, Z0), new THREE.Vector3(WALL_X, ROOF, Z0), new THREE.Vector3(WALL_X, ROOF, Z1), new THREE.Vector3(-WALL_X, ROOF, Z1), col("#1a120e"));
+    hard.quad(
+      new THREE.Vector3(-WALL_X, ROOF, Z0),
+      new THREE.Vector3(WALL_X, ROOF, Z0),
+      new THREE.Vector3(WALL_X, ROOF, Z1),
+      new THREE.Vector3(-WALL_X, ROOF, Z1),
+      col("#1a120e"),
+    );
     for (let z = Z0 + 10; z < Z1; z += 20) {
       box(hard, WALL_X * 2, 1, 0.7, steel, 0, 33, z);
       box(hard, WALL_X * 2, 0.6, 0.6, steel, 0, 30, z);
-      for (let x = -40; x <= 40; x += 8) box(hard, 0.4, 3.4, 0.4, steel, x, 31.5, z, { rz: x % 16 ? 0.5 : -0.5 });
+      for (let x = -40; x <= 40; x += 8)
+        box(hard, 0.4, 3.4, 0.4, steel, x, 31.5, z, { rz: x % 16 ? 0.5 : -0.5 });
     }
     for (const z of [8, 47, 86])
       for (const x of [-16, 16]) {
         box(hard, 0.2, 5, 0.2, steel, x, 32.5, z);
-        hard.add(new THREE.ConeGeometry(2.6, 1.8, 10, 1, true), bk.lit(col("#4a5a4a")), at(x, 29.6, z));
+        hard.add(
+          new THREE.ConeGeometry(2.6, 1.8, 10, 1, true),
+          bk.lit(col("#4a5a4a")),
+          at(x, 29.6, z),
+        );
         lamp.add(new THREE.SphereGeometry(1, 8, 6), AMBER, at(x, 28.9, z));
       }
 
     // Windows: tall, arched, six down the left wall with the sun behind them, the same on the right in shade, two high
     // in each end wall.
-    const window = (x: number, z: number, facing: number, c: THREE.Color, w = 7.4, y0 = 16, y1 = 30) => {
+    const window = (
+      x: number,
+      z: number,
+      facing: number,
+      c: THREE.Color,
+      w = 7.4,
+      y0 = 16,
+      y1 = 30,
+    ) => {
       const M = at(x, 0, z, 0, facing);
-      const put = (m: Mass, g: THREE.BufferGeometry, cc: THREE.Color | ReturnType<Baker["lit"]>, px: number, py: number, pz: number) => m.add(g, cc, M.clone().multiply(at(px, py, pz)));
+      const put = (
+        m: Mass,
+        g: THREE.BufferGeometry,
+        cc: THREE.Color | ReturnType<Baker["lit"]>,
+        px: number,
+        py: number,
+        pz: number,
+      ) => m.add(g, cc, M.clone().multiply(at(px, py, pz)));
       put(lamp, chunk(w, y1 - y0 - w / 2, 0.1, 0.05), c, 0, (y0 + y1 - w / 2) / 2, 0.12);
       put(lamp, new THREE.CircleGeometry(w / 2, 14, 0, Math.PI), c, 0, y1 - w / 2, 0.17);
       // Its stone sill, and the bars across the glass.
       put(hard, chunk(w + 1.6, 0.7, 1, 0.1), bk.lit(col("#cdbfa6")), 0, y0 - 0.35, 0.4);
-      for (const dx of [-w / 6, w / 6]) put(hard, chunk(0.22, y1 - y0, 0.2, 0.04), bk.lit(col("#2c2420")), dx, (y0 + y1) / 2, 0.28);
-      for (let y = y0 + 3; y < y1 - 1; y += 3.2) put(hard, chunk(w, 0.22, 0.2, 0.04), bk.lit(col("#2c2420")), 0, y, 0.28);
+      for (const dx of [-w / 6, w / 6])
+        put(hard, chunk(0.22, y1 - y0, 0.2, 0.04), bk.lit(col("#2c2420")), dx, (y0 + y1) / 2, 0.28);
+      for (let y = y0 + 3; y < y1 - 1; y += 3.2)
+        put(hard, chunk(w, 0.22, 0.2, 0.04), bk.lit(col("#2c2420")), 0, y, 0.28);
     };
     for (let i = 0; i < WINS; i++) {
       window(-WALL_X, WIN0 + i * WIN_STEP, Math.PI / 2, col("#fff1cc"));
@@ -251,44 +405,139 @@ class Gym extends Spot {
       // Pads along the foot of the end wall in the house color, with a strip of the trim.
       for (let x = -40; x <= 40; x += 4) {
         if (Math.abs(Math.abs(x) - 34) < 3.9) continue;
-        box(hard, 3.8, 6.4, 0.7, x % 8 ? mixed(k.deep, col("#2a1410"), 0.35) : mixed(k.deep, col("#2a1410"), 0.5), x, 3.3, z(WALL_Z - 0.4), { r: 0.3 });
+        box(
+          hard,
+          3.8,
+          6.4,
+          0.7,
+          x % 8 ? mixed(k.deep, col("#2a1410"), 0.35) : mixed(k.deep, col("#2a1410"), 0.5),
+          x,
+          3.3,
+          z(WALL_Z - 0.4),
+          { r: 0.3 },
+        );
+        // Years of backs and shoes: a scuffed band low down, and tape over a tear on one pad in three.
+        box(hard, 3.5, 1.5, 0.74, mixed(k.deep, col("#1a0f0c"), 0.7), x, 1, z(WALL_Z - 0.4), {
+          r: 0.2,
+        });
+        if ((x / 4) % 3 === 0)
+          box(hard, 1.5, 0.3, 0.76, col("#b8b09a"), x + 0.6, 3.9 + (x % 8) * 0.1, z(WALL_Z - 0.4), {
+            r: 0.05,
+          });
       }
       box(hard, 62, 0.4, 0.5, k.trim, 0, 6.7, z(WALL_Z - 0.3));
       // Double doors in both corners, a lit sign over each.
       for (const s of [-1, 1]) {
         box(hard, 6.4, 8, 0.4, col("#5a3a26"), s * 34, 4, z(WALL_Z - 0.2), { r: 0.08 });
         box(hard, 0.2, 7.6, 0.5, col("#2a1a10"), s * 34, 3.9, z(WALL_Z - 0.25));
-        for (const dx of [-1.6, 1.6]) box(lamp, 1.4, 2, 0.1, col("#cfe0e8").multiplyScalar(0.5), s * 34 + dx, 5.6, z(WALL_Z - 0.45), { glow: true });
+        // Dented kick plates and a push bar on each leaf.
+        for (const dx of [-1.6, 1.6]) {
+          box(hard, 2.8, 1.5, 0.46, col("#8a8478"), s * 34 + dx, 0.85, z(WALL_Z - 0.2), {
+            r: 0.05,
+          });
+          box(hard, 2.4, 0.22, 0.6, col("#b0aa9c"), s * 34 + dx, 3.5, z(WALL_Z - 0.2), { r: 0.06 });
+        }
+        for (const dx of [-1.6, 1.6])
+          box(
+            lamp,
+            1.4,
+            2,
+            0.1,
+            col("#cfe0e8").multiplyScalar(0.5),
+            s * 34 + dx,
+            5.6,
+            z(WALL_Z - 0.45),
+            { glow: true },
+          );
         box(lamp, 2.6, 0.9, 0.2, col("#4dff8a"), s * 34, 8.9, z(WALL_Z - 0.3), { glow: true });
       }
       // Banners: three either side of the basket, hung where the eye lands.
       for (let i = 0; i < 6; i++) {
-        const x = (i < 3 ? -24.5 + i * 6.2 : 12.1 + (i - 3) * 6.2) * sx;
-        const a: [number, number, number] = [x - 2.3 * face, 7.3, z(WALL_Z - 0.6)];
-        const b: [number, number, number] = [x + 2.3 * face, 7.3, z(WALL_Z - 0.6)];
-        cloth.put(a, b, 8.6, part(i * 150, 0, 150, 282), bk.at(white, x, 12, z(WALL_Z - 1), 0, 0.2, face, 0.62));
+        // (Right of the basket the board has the wall; two banners hang beyond it, higher, over the door.)
+        if (i === 5) continue;
+        const x = (i < 3 ? -24.5 + i * 6.2 : 27 + (i - 3) * 5.6) * sx;
+        const up = i < 3 ? 7.3 : 9.7;
+        const a: [number, number, number] = [x - 2.3 * face, up, z(WALL_Z - 0.6)];
+        const b: [number, number, number] = [x + 2.3 * face, up, z(WALL_Z - 0.6)];
+        cloth.put(
+          a,
+          b,
+          8.6,
+          part(i * 150, 0, 150, 282),
+          bk.at(white, x, 12, z(WALL_Z - 1), 0, 0.2, face, 0.62),
+        );
       }
       // The old board over one door, and the house's shield over the other.
-      cloth.put([sx * 27.5 - 6.5 * face, 9.6, z(WALL_Z - 0.7)], [sx * 27.5 + 6.5 * face, 9.6, z(WALL_Z - 0.7)], 5.4, part(0, 290, 448, 200), white.clone().multiplyScalar(1.1));
-      box(hard, 13.6, 6, 0.5, col("#241a14"), sx * 27.5, 12.3, z(WALL_Z - 0.4), { r: 0.2 });
+      boards.push({
+        a: [sx * 17 - 6.4 * face, 9.3, z(WALL_Z - 0.7)],
+        b: [sx * 17 + 6.4 * face, 9.3, z(WALL_Z - 0.7)],
+        h: 4.6,
+      });
+      box(hard, 13.4, 5.2, 0.5, col("#241a14"), sx * 17, 11.6, z(WALL_Z - 0.4), { r: 0.2 });
       // A rack of balls and a mop bucket: somebody still looks after this floor.
-      for (let i = 0; i < 4; i++) hard.add(new THREE.SphereGeometry(0.42, 8, 6), bk.lit(col("#d9692a")), at(sx * (-37 + i * 0.95), 2.2, z(WALL_Z - 3)));
+      for (let i = 0; i < 4; i++)
+        hard.add(
+          new THREE.SphereGeometry(0.42, 8, 6),
+          bk.lit(col("#d9692a")),
+          at(sx * (-37 + i * 0.95), 2.2, z(WALL_Z - 3)),
+        );
       box(hard, 4.4, 0.16, 1.2, steel, sx * -35.6, 1.7, z(WALL_Z - 3));
-      for (const dx of [-2, 2]) box(hard, 0.16, 1.7, 1, steel, sx * -35.6 + dx, 0.85, z(WALL_Z - 3));
+      for (const dx of [-2, 2])
+        box(hard, 0.16, 1.7, 1, steel, sx * -35.6 + dx, 0.85, z(WALL_Z - 3));
     }
 
     // Bleachers down both sides: five rows of worn wood, pulled out.
     for (const s of [-1, 1])
       for (let r = 0; r < 5; r++) {
-        const x = s * (30.6 + r * 2.3);
-        box(hard, 1.5, 0.24, 84, r % 2 ? woodC : mixed(woodC, col("#c98a4a"), 0.5), x, 1.5 + r * 1.2, CT.half, { r: 0.06 });
-        box(hard, 0.16, 1.2, 84, mixed(woodC, col("#2a1a10"), 0.55), x - s * 0.7, 0.9 + r * 1.2, CT.half);
-        box(hard, 1.1, 0.14, 84, mixed(woodC, col("#2a1a10"), 0.35), x + s * 1.1, 0.3 + r * 1.2, CT.half);
+        const x = s * (28.8 + r * 2.3);
+        box(
+          hard,
+          1.5,
+          0.24,
+          84,
+          r % 2 ? woodC : mixed(woodC, col("#c98a4a"), 0.5),
+          x,
+          1.5 + r * 1.2,
+          CT.half,
+          { r: 0.06 },
+        );
+        box(
+          hard,
+          0.16,
+          1.2,
+          84,
+          mixed(woodC, col("#2a1a10"), 0.55),
+          x - s * 0.7,
+          0.9 + r * 1.2,
+          CT.half,
+        );
+        box(
+          hard,
+          1.1,
+          0.14,
+          84,
+          mixed(woodC, col("#2a1a10"), 0.35),
+          x + s * 1.1,
+          0.3 + r * 1.2,
+          CT.half,
+        );
       }
-    // A wooden rail in front of them, and the scorer's table.
-    box(hard, 6.4, 2.8, 2.2, col("#6a4428"), 28.2, 1.4, CT.half, { ry: Math.PI / 2, r: 0.2 });
-    box(hard, 6.6, 0.24, 2.5, k.main, 28.2, 2.9, CT.half, { ry: Math.PI / 2 });
 
+    this.bright = ctx.bright;
+    this.board = new Board(
+      {
+        title: kit.name.toUpperCase(),
+        band: [k.main, k.deep],
+        letter: k.letter,
+        dark: "#1b1410",
+        home: "#ffb52e",
+        away: "#f2e6c8",
+        star: k.glow,
+      },
+      boards,
+      this.keep,
+      ctx.bright ? 1.15 : 1,
+    );
     this.group.add(solid(hard, this.keep));
     const glow = solid(lamp, this.keep);
     this.lampMat.push(glow.material as THREE.MeshBasicMaterial);
@@ -298,20 +547,51 @@ class Gym extends Spot {
     // Brick: fat courses, four tones, pale mortar.
     const [bc, b] = canvas(256, 256);
     const rnd = roll(5);
-    b.fillStyle = "#c2ae94";
+    b.fillStyle = "#8f7c68";
     b.fillRect(0, 0, 256, 256);
-    const tones = ["#9a4a34", "#8a3f2e", "#a6553a", "#924433", "#7e3a2c"];
+    const tones = ["#7e3c2c", "#6f3326", "#8a4632", "#74382a", "#5e2c22", "#83503c"];
     for (let r = 0; r < 8; r++)
       for (let i = -1; i < 4; i++) {
         b.fillStyle = tones[Math.floor(rnd() * tones.length)]!;
         b.fillRect(i * 64 + (r % 2) * 32 + 2, r * 32 + 2, 60, 28);
         if (i === 3 && r % 2) b.fillRect(-32 + 2, r * 32 + 2, 60, 28);
       }
+    // Age: a few bricks replaced in a paler clay, soot in soft patches, a run of damp down from a sill.
+    b.fillStyle = "#a8684a";
+    for (const [bx, by] of [
+      [66, 34],
+      [194, 130],
+      [34, 194],
+    ] as const)
+      b.fillRect(bx, by, 60, 28);
+    for (const [sx0, sy0, sr] of [
+      [60, 70, 70],
+      [190, 200, 80],
+      [230, 40, 50],
+    ] as const) {
+      const sg = b.createRadialGradient(sx0, sy0, 0, sx0, sy0, sr);
+      sg.addColorStop(0, "rgba(20,10,8,0.34)");
+      sg.addColorStop(1, "rgba(20,10,8,0)");
+      b.fillStyle = sg;
+      b.fillRect(0, 0, 256, 256);
+    }
+    b.fillStyle = "rgba(20,12,10,0.22)";
+    b.fillRect(118, 0, 14, 256);
     const bt = this.keep(new THREE.CanvasTexture(bc));
     bt.colorSpace = THREE.SRGBColorSpace;
     bt.wrapS = bt.wrapT = THREE.RepeatWrapping;
     bt.anisotropy = Math.min(4, ctx.aniso);
-    const bm = new THREE.Mesh(this.keep(brick.build()), this.keep(new THREE.MeshBasicMaterial({ map: bt, vertexColors: true, fog: false, side: THREE.DoubleSide })));
+    const bm = new THREE.Mesh(
+      this.keep(brick.build()),
+      this.keep(
+        new THREE.MeshBasicMaterial({
+          map: bt,
+          vertexColors: true,
+          fog: false,
+          side: THREE.DoubleSide,
+        }),
+      ),
+    );
     bm.frustumCulled = false;
     this.group.add(bm);
 
@@ -319,8 +599,10 @@ class Gym extends Spot {
     const [cv, c] = canvas(BW, BH);
     for (let i = 0; i < 6; i++) {
       const x0 = i * 150;
-      const base = i % 2 ? mixed(k.letter, col("#e8dcc0"), 0.6) : mixed(k.deep, col("#2a1c16"), 0.25);
-      const ink = i % 2 ? css(mixed(k.main, k.deep, 0.5)) : css(mixed(k.letter, col("#ffffff"), 0.3));
+      const base =
+        i % 2 ? mixed(k.letter, col("#e8dcc0"), 0.6) : mixed(k.deep, col("#2a1c16"), 0.25);
+      const ink =
+        i % 2 ? css(mixed(k.main, k.deep, 0.5)) : css(mixed(k.letter, col("#ffffff"), 0.3));
       c.save();
       c.beginPath();
       c.moveTo(x0 + 6, 0);
@@ -359,7 +641,18 @@ class Gym extends Spot {
     const ct = this.keep(new THREE.CanvasTexture(cv));
     ct.colorSpace = THREE.SRGBColorSpace;
     ct.anisotropy = Math.min(4, ctx.aniso);
-    const cm = new THREE.Mesh(this.keep(cloth.build()), this.keep(new THREE.MeshBasicMaterial({ map: ct, vertexColors: true, fog: false, alphaTest: 0.5, side: THREE.DoubleSide })));
+    const cm = new THREE.Mesh(
+      this.keep(cloth.build()),
+      this.keep(
+        new THREE.MeshBasicMaterial({
+          map: ct,
+          vertexColors: true,
+          fog: false,
+          alphaTest: 0.5,
+          side: THREE.DoubleSide,
+        }),
+      ),
+    );
     cm.frustumCulled = false;
     this.group.add(cm);
   }
@@ -373,15 +666,68 @@ class Gym extends Spot {
         for (let z = 6; z <= 88; z += 2.4) {
           if (rnd() < 0.38 + r * 0.06) continue;
           const [shirt, legs] = dress(rnd, ctx.k.main, 0.4);
-          all.push({ x: s * (30.6 + r * 2.3) + (rnd() - 0.5) * 0.3, y: 0.2 + r * 1.2, z: z + (rnd() - 0.5) * 0.5, turn: -s * (Math.PI / 2) + (rnd() - 0.5) * 0.5, shirt, legs, k: 0.45 + rnd() * 0.55, pose: 1, size: 0.93 + rnd() * 0.17 });
+          all.push({
+            x: s * (28.8 + r * 2.3) + (rnd() - 0.5) * 0.3,
+            y: 0.2 + r * 1.2,
+            z: z + (rnd() - 0.5) * 0.5,
+            turn: -s * (Math.PI / 2) + (rnd() - 0.5) * 0.5,
+            shirt,
+            legs,
+            k: 0.45 + rnd() * 0.55,
+            pose: 1,
+            // (The two rows by the floor are the ones anybody looks at.)
+            far: r >= 2,
+            size: 0.93 + rnd() * 0.17,
+          });
         }
+    // Standing room: a row along each end wall in front of the pads, leaning in, with a gap left under the basket.
+    for (const end of [0, 1])
+      for (let x = -31; x <= 31; x += 2.3) {
+        if (Math.abs(x) < 7.5 || rnd() < 0.12) continue;
+        const [shirt, legs] = dress(rnd, ctx.k.main, 0.3, 0.9);
+        all.push({
+          x: x + (rnd() - 0.5) * 0.5,
+          y: 0,
+          z: end ? CT.len + WALL_Z - 2.2 - rnd() * 0.5 : -WALL_Z + 2.2 + rnd() * 0.5,
+          turn: (end ? Math.PI : 0) + (rnd() - 0.5) * 0.5 - x * 0.012 * (end ? -1 : 1),
+          shirt,
+          legs,
+          k: 0.5 + rnd() * 0.5,
+          pose: 0,
+          size: 0.88 + rnd() * 0.24,
+        });
+      }
     // A few on their feet by the doors.
     for (const end of [0, 1])
       for (const x of [-30, -27.5, 29, 31.5, 38]) {
         const [shirt, legs] = dress(rnd, ctx.k.main, 0.3);
-        all.push({ x, y: 0, z: end ? CT.len + WALL_Z - 3 - rnd() * 2 : -WALL_Z + 3 + rnd() * 2, turn: (end ? Math.PI : 0) + (rnd() - 0.5), shirt, legs, k: 0.5, pose: 0, size: 1 });
+        all.push({
+          x,
+          y: 0,
+          z: end ? CT.len + WALL_Z - 3 - rnd() * 2 : -WALL_Z + 3 + rnd() * 2,
+          turn: (end ? Math.PI : 0) + (rnd() - 0.5),
+          shirt,
+          legs,
+          k: 0.5,
+          pose: 0,
+          size: 1,
+        });
       }
-    this.people = new People(ctx.lite ? all.filter((_, i) => i % 2 === 0) : all, { key: new THREE.Vector4(0, 26, CT.half, 1), keyC: col("#ffe0b0").multiplyScalar(1.25), reach: 70, shade: col("#3a2a24"), rim: col("#ffe9c4").multiplyScalar(0.22), haze: col("#2a1c16"), thick: 0 }, this.keep, 5, ctx.lite);
+    this.people = new People(
+      ctx.lite ? all.filter((_, i) => i % 2 === 0) : all,
+      {
+        key: new THREE.Vector4(0, 26, CT.half, 1),
+        keyC: col("#ffe0b0").multiplyScalar(1.25),
+        reach: 70,
+        shade: col("#3a2a24"),
+        rim: col("#ffe9c4").multiplyScalar(0.22),
+        haze: col("#2a1c16"),
+        thick: 0,
+      },
+      this.keep,
+      5,
+      ctx.lite,
+    );
     this.group.add(this.people.group);
   }
 
@@ -390,27 +736,63 @@ class Gym extends Spot {
     const list = [];
     for (let i = 0; i < WINS; i++) {
       const z = WIN0 + i * WIN_STEP;
-      list.push({ from: [-WALL_X + 0.5, 23, z] as [number, number, number], to: [-17, 0, z + 9.7] as [number, number, number], r0: 3.6, r1: 6.4, c: col("#ffd89a") });
+      list.push({
+        from: [-WALL_X + 0.5, 23, z] as [number, number, number],
+        to: [-17, 0, z + 9.7] as [number, number, number],
+        r0: 3.6,
+        r1: 6.4,
+        c: col("#ffd89a"),
+      });
     }
     const shafts = cones(list, this.keep, this.u.t, 0.32);
     const rnd = roll(3);
     const motes: Parameters<typeof dots>[0] = [];
-    for (let i = 0; i < 70; i++) motes.push({ at: [-38 + rnd() * 26, 2 + rnd() * 18, -8 + rnd() * 110], size: 0.5 + rnd() * 0.5, kind: 2, c: col("#ffe6b8").multiplyScalar(0.5) });
-    for (const z of [8, 47, 86]) for (const x of [-16, 16]) motes.push({ at: [x, 28.8, z], size: 11, kind: 0, c: AMBER.clone().multiplyScalar(0.5) });
+    for (let i = 0; i < 70; i++)
+      motes.push({
+        at: [-38 + rnd() * 26, 2 + rnd() * 18, -8 + rnd() * 110],
+        size: 0.5 + rnd() * 0.5,
+        kind: 2,
+        c: col("#ffe6b8").multiplyScalar(0.5),
+      });
+    for (const z of [8, 47, 86])
+      for (const x of [-16, 16])
+        motes.push({ at: [x, 28.8, z], size: 11, kind: 0, c: AMBER.clone().multiplyScalar(0.5) });
     const d = dots(motes, this.keep, this.u.t);
     this.air.push(shafts, d);
     this.group.add(shafts, d);
   }
 
-  protected live() {
+  // Three answers and no more: the net and the bleachers on a dunk, the hanging lamps shaken by it, and a glow on
+  // the players while a squad is on fire.
+  override shout(text: string, mine = true) {
+    this.board.shout(text, mine);
+    if (/ON FIRE/.test(text)) this.fire = 10;
+    if (/DUNK|OOP|GLASS/.test(text)) {
+      this.slam = 1;
+      this.onBig?.(this.end);
+      this.hype = Math.max(this.hype, 1);
+    }
+  }
+  override setScore(home: number, away: number) {
+    this.board.setScore(home, away);
+  }
+  protected live(dt: number, clock: number) {
     this.ground.uPlay.value.set(this.ball.x * 0.5, this.ball.y);
     this.people.tick(this.u.t.value, this.u.loud.value, this.u.hush.value);
-    this.ground.uCourt.value = 1 - this.mood.show * 0.7;
+    this.board.tick(dt);
+    this.slam = Math.max(0, this.slam - dt * 0.7);
+    this.fire = Math.max(0, this.fire - dt);
+    this.heat += (Math.min(1, this.fire) - this.heat) * Math.min(1, dt * 2.5);
+    // The lamps flicker as the floor shakes, and the whole hall dips and comes back with them.
+    const jolt = this.slam * this.slam * (0.5 + 0.5 * Math.sin(clock * 31));
+    if (this.bright) for (const m of this.lampMat) m.color.setScalar(1.7 * (1 - jolt * 0.45));
+    this.ground.uCourt.value = (1 - this.mood.show * 0.7) * (1 - jolt * 0.22);
   }
   override noBeams() {
     for (const o of this.air) o.visible = false;
   }
   override plain() {
+    this.bright = false;
     for (const m of this.lampMat) m.color.setScalar(1);
   }
   override thin(part: number) {
@@ -419,9 +801,22 @@ class Gym extends Spot {
 }
 
 export function make(ctx: PlaceCtx): Made {
+  const spot = new Gym(ctx);
+  const hoops = new Hoops(
+    {
+      kind: "wall",
+      main: ctx.k.main,
+      trim: ctx.k.letter,
+      net: "cord",
+      shade: col("#6a4a3a"),
+      wall: WALL_Z,
+    },
+    ctx.keep,
+  );
+  spot.onBig = (end) => hoops.whip(end);
   return {
-    spot: new Gym(ctx),
-    hoops: new Hoops({ kind: "wall", main: ctx.k.main, trim: ctx.k.letter, net: "cord", shade: col("#6a4a3a"), wall: WALL_Z }, ctx.keep),
+    spot,
+    hoops,
     lights: {
       key: { c: "#fff0d4", i: 3, at: [-16, 44, 15] },
       fixed: false,
