@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import pack from "@/components/rebuild/athlete/packs/nba-street";
-import { pickFinish } from "./finishes";
+import { EARNED, pickFinish } from "./finishes";
 import { Check, checkOf, CHECKS, showOf, showsOff, standAcross, talkOf, WalkOff, type Off } from "./street";
 
 const six = (): Off[] => [
@@ -117,9 +117,10 @@ describe("what only a man on fire does", () => {
   const s = { kind: "dunk", n: 900, wide: 10, right: true, oop: false, put: false, quick: false, fast: false, move: null } as const;
   it("is picked on fire from far enough, and never otherwise", () => {
     expect(pickFinish(p, { ...s, fire: true, from: 15 } as never, true, "", [], true).id).toBe("d_line");
+    expect(pickFinish(p, { ...s, fire: true, from: 9 } as never, true, "", [], true).id).toBe("d_wild");
     for (let n = 0; n < 400; n++) {
-      const ids = [{ fire: false, from: 15 }, { fire: true, from: 8 }, {}].map((x) => pickFinish(p, { ...s, ...x, n } as never, true, "", [], true).id);
-      expect(ids).not.toContain("d_line");
+      const ids = [{ fire: false, from: 15 }, { fire: true, from: 3 }, {}].map((x) => pickFinish(p, { ...s, ...x, n } as never, true, "", [], true).id);
+      for (const x of EARNED) expect(ids).not.toContain(x.id);
       expect(pickFinish(p, { ...s, n, fire: true, from: 15 } as never, true, "", [], false).id).not.toBe("d_line");
     }
   });
