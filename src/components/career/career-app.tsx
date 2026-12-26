@@ -1,4 +1,5 @@
 /** Career — one career, open: Home, Player, Phone, Season, Legacy, and everything that slides over them. */
+import { askOnTap } from "@/components/rebuild/gameday/turn";
 import { useEffect, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@tanstack/react-router";
@@ -76,6 +77,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const [reading, setReading] = useState(false);
   const [notes, setNotes] = useState<string[]>([]);
   const [menu, setMenu] = useState(false);
+  useEffect(askOnTap, []);
   const [busy, setBusy] = useState(false);
   const [bye, setBye] = useState<{ vote: Fact; colors: { c: string; c2: string; word: string } } | null>(null);
   const [tour, setTour] = useState(() => {
