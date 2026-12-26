@@ -55,7 +55,8 @@ export function ParkSide({ next, who, court, cut, doors, teams, record, onPlay, 
 }) {
   return (
     <>
-      <div className="grid gap-3 landscape:grid-cols-2">
+      {/* (Each as tall as it is: opening the list of players beside it must not push Play off the screen.) */}
+      <div className="grid gap-3 landscape:grid-cols-2 landscape:items-start">
         <section className="flex flex-col rounded-2xl border border-border bg-surface p-3.5" aria-label={cut ? "A game to go on with" : "The next game"}>
           <p className="text-[13px] leading-none text-muted-foreground">{cut ? "Not finished" : next.why}</p>
           <h3 className="mt-1.5 flex items-center gap-2 font-display text-3xl leading-none">
