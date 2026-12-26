@@ -3569,7 +3569,8 @@ export class PlaySim {
     const { rng } = this.o;
     const [r1, r2, r3] = [rng.next(), rng.next(), rng.next()];
     const stance = stands(clamp(0.66 + (A(foe.p, "prs", 70) - 76) * 0.012, 0.4, 0.9), o.stood ?? [], r3), { side, up } = stance;
-    Object.assign(foe, { x: clamp(me.x + side * 0.95, 1.5, FIELD_W - 1.5), y: up ? 1.1 : 5.2 });
+    // (A step wider and a little farther off than a real corner would stand: from behind and from the side the two must never be one shape.)
+    Object.assign(foe, { x: clamp(me.x + side * 1.5, 1.5, FIELD_W - 1.5), y: up ? 1.5 : 5.2 });
     [foe.sx, foe.sy] = [foe.x, foe.y];
     const seenOff = side !== 0 ? (-side as Way) : r2 < 0.5 ? -1 : 1;
     this.oo = { guard: !!o.guard, lean: null, off: { way: o.guard && rng.next() < 0.2 && side !== 0 ? side : seenOff, at: GUARD.off[0] + (GUARD.off[1] - GUARD.off[0]) * r1 }, said: null, me: me.id, foe: foe.id, stance, punch: DUEL.punch[0] + (DUEL.punch[1] - DUEL.punch[0]) * rng.next(), line: up ? null : { says: "even", way: 0, at: 0 }, hips: 0, since: 0, until: 0, last: null, won: 0, breaks: [] };

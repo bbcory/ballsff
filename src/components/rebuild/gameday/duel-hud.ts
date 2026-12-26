@@ -21,10 +21,17 @@ export const inDuel = (s: PlaySim | null | undefined): boolean => !!s?.oo && !s.
  * The camera stands a step to the side the field is wider on, looking across the two of them, so neither stands behind the other and his
  * hips can be read: further round the closer they stand, less while the ball is up. (Park game's; one camera for career and Park.)
  */
-const SIDE = { least: 0.42, near: 0.4, over: 1.4, reach: 6, air: 0.5, middle: FIELD_W / 2 };
-function swing(s: PlaySim, a: { x: number; y: number }, b: { x: number; y: number } | undefined): number {
+const SIDE = { least: 0.42, near: 0.4, over: 1.4, reach: 6, air: 0.5, middle: FIELD_W / 2, clear: 0.45, close: 3 };
+/** `a`: the man the camera stands behind. `b`: the other one. `flip`: the camera looks back toward the passer (the corner's side). */
+function swing(s: PlaySim, a: { x: number; y: number }, b: { x: number; y: number } | undefined, flip = false): number {
   const far = b ? Math.min(SIDE.reach, Math.hypot(a.x - b.x, a.y - b.y)) : SIDE.reach;
-  return (a.x < SIDE.middle ? 1 : -1) * (SIDE.least + SIDE.near * (1 - far / SIDE.reach)) * (s.phase === "air" ? SIDE.air : 1);
+  let turn = (a.x < SIDE.middle ? 1 : -1) * (SIDE.least + SIDE.near * (1 - far / SIDE.reach)) * (s.phase === "air" ? SIDE.air : 1);
+  // Standing close, a man shaded to the far side would be exactly behind the other one from here: never look down the line between them.
+  if (b && far < SIDE.close && s.phase !== "air") {
+    const line = -Math.atan2(b.x - a.x, Math.max(0.2, flip ? a.y - b.y : b.y - a.y));
+    if (Math.abs(turn - line) < SIDE.clear) turn = line + SIDE.clear * (Math.abs(line + SIDE.clear) <= Math.abs(line - SIDE.clear) ? 1 : -1);
+  }
+  return turn;
 }
 export function duelShot(s: PlaySim, wide: boolean): CamWant {
   if (s.oo!.guard) {
@@ -32,7 +39,7 @@ export function duelShot(s: PlaySim, wide: boolean): CamWant {
     const c = s.byId.get(s.oo!.foe)!, r = s.byId.get(s.oo!.me)!, up = s.phase === "air";
     const deep = Math.max(c.y, r.y), room = 113 - s.o.los - deep;
     const want = (wide ? 5.4 : 6.8) + (up ? 1.6 : 0), back = Math.max(3.2, Math.min(want, room));
-    return { fx: (c.x + r.x) / 2, fy: deep, back, height: (wide ? 2.7 : 3.5) + (up ? 0.9 : 0) + (want - back) * 0.6 + (s.phase === "pre" || s.phase === "motion" ? SIDE.over : 0), ahead: 6, flip: true, lift: 0, speed: s.phase === "pre" ? 5 : 9, pan: 1, orbit: swing(s, c, r) };
+    return { fx: (c.x + r.x) / 2, fy: deep, back, height: (wide ? 2.7 : 3.5) + (up ? 0.9 : 0) + (want - back) * 0.6 + (s.phase === "pre" || s.phase === "motion" ? SIDE.over : 0), ahead: 6, flip: true, lift: 0, speed: s.phase === "pre" ? 5 : 9, pan: 1, orbit: swing(s, c, r, true) };
   }
   const me = s.byId.get(s.oo!.me)!, foe = s.byId.get(s.oo!.foe), air = s.phase === "air";
   // (A man he has left behind him stays in the picture: his hips are what comes next.)
