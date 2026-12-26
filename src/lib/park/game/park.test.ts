@@ -18,6 +18,11 @@ function play(g: ParkGame, each?: (g: ParkGame) => void, press?: () => void, max
   }
   return g;
 }
+/** Through the check that starts a game (or follows a basket): until the ball is live. */
+function live(g: ParkGame) {
+  for (let k = 0; k < 400 && g.checking; k++) g.step();
+  return g;
+}
 /** Thumbs all over the place on every button, for every seat. */
 function mash(g: ParkGame, seed: number) {
   const r = makeRng(seed);
@@ -207,7 +212,13 @@ describe("three on three at one basket", () => {
     const h = g.sim.handler()!;
     expect(h.team).toBe(1);
     expect(isThree(h.x, h.y)).toBe(true);
+    // The exchange first (its event is the first thing that happens), then it is live and cleared.
+    expect(g.checking).toBe(true);
+    expect(g.sim.events.some((e) => e.k === "check" && e.e === h.i && e.by === h.man)).toBe(true);
+    live(g);
+    expect(g.sim.n).toBe(72);
     expect(g.cleared).toBe(true);
+    expect(g.sim.handler()).toBe(h);
   });
 
   it("does nothing unless it is asked for, and only in a whole arcade game", () => {
@@ -242,7 +253,7 @@ describe("people in seats", () => {
   });
 
   it("moves a second person's man with his own stick", () => {
-    const g = new ParkGame(setup(13, "sunday", [0, 1], { first: 0 }));
+    const g = live(new ParkGame(setup(13, "sunday", [0, 1], { first: 0 })));
     const me = g.manOf(1)!;
     const x0 = me.x;
     for (let k = 0; k < 50; k++) {
@@ -272,7 +283,7 @@ describe("people in seats", () => {
     const on = ParkGame.load(g.setup, save);
     expect(on.sim.score).toEqual(g.sim.score);
     expect(on.sim.offTeam).toBe(g.sim.offTeam);
-    expect(on.cleared).toBe(true);
+    expect(live(on).cleared).toBe(true);
     expect(on.sim.park!.people.size).toBe(1);
     expect(JSON.stringify(save).length).toBeLessThan(300);
     // It is played out to 21 from there, and not cut short.
@@ -294,7 +305,7 @@ describe("people in seats", () => {
 
 describe("his teammates", () => {
   it("don't stand and watch when he stands with the ball: one cuts or screens within a second, and they keep going", () => {
-    const g = new ParkGame(setup(4, "sunday", [0], { first: 0 }));
+    const g = live(new ParkGame(setup(4, "sunday", [0], { first: 0 })));
     const mates = g.sim.ents.filter((e) => e.team === 0 && e.pl.id !== "you");
     const from = mates.map((e) => [e.x, e.y] as const);
     let first = -1;
