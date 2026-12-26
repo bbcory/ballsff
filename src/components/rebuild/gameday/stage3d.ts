@@ -63,6 +63,8 @@ const pickOf = (look: string, left: number, m: Man, n: number, last: string | un
   // (Made with his right hand.)
   return id ? { id, flip: id === "ctPickOne" && Math.abs(from) > 0.25 ? from < 0 : null } : null;
 };
+/** Swats he leaves the ground for, or reaches all the way up in. */
+const LEAPS = new Set(["swTwo", "swSpike", "swOne", "swRake"]);
 /** So many yards across and up the field, as he sees it: ahead of him and to his right, in his heights. */
 const fromHim = (r: Rig, dx: number, dy: number) => {
   const [s, c] = [Math.sin(r.turning), Math.cos(r.turning)];
@@ -2573,6 +2575,9 @@ export class Stage {
         if (d && near) v.set(p.x >= d.x - HALF ? 5 : -5, 4.5, p.z >= -d.y ? 3 : -3);
         else if (near) v.multiplyScalar(0.15).setY(2.2);
         else v.multiplyScalar(0.6);
+        // (Off the very hand that hit it: it had one step left to go.)
+        const hitter = arcadeFootball() && d ? this.rigs.get(d.id) : undefined;
+        if (hitter && /^sw/.test(hitter.doing) && hitter.near(p, _b1).distanceTo(p) < 0.7) p.copy(_b1);
         this.loose = { p, v };
       }
       if (ev === "td") {
@@ -2791,13 +2796,18 @@ export class Stage {
         // (Picked for where the ball will be from him, and begun so that his palm is there when it is; a late one begins partway.)
         if (r.swing?.air !== air) {
           const [wx, wy] = f.whoAt ?? [d.x, d.y];
-          const s = swatFor(m, this.when(sim, r), r.last["swat"], { ball: fromHim(r, f.x - wx, f.y - wy), left: f.left });
+          const ball = fromHim(r, f.x - wx, f.y - wy);
+          // (With time for all of it he takes any of them, and the ball goes to that hand. Short of time, one that is quick to be there.)
+          const behind = Math.abs(turn(this.rigs.get(f.to)?.heading ?? 0, Math.atan2(d.x - f.toAt[0], d.y - f.toAt[1]))) > 1.7;
+          const any = f.left > 0.4 ? swat2(m, this.when(sim, r), r.last["swat"], { behind, far: 1 }) : null;
+          const s = any && SWAT_AT[any] ? { id: any, flip: ball.right < 0 !== SWAT_AT[any]![1] < 0, at: SWAT_AT[any]![3] / 30 } : swatFor(m, this.when(sim, r), r.last["swat"], { ball, left: f.left });
           r.swing = !s ? null : { id: s.id, flip: s.flip, at: s.at, air };
         }
         const s = r.swing?.air === air ? r.swing : null;
         if (s && f.left <= s.at) {
           r.last["swat"] = s.id;
-          r.show(s.id, { flip: s.flip, in: 0.08, out: 0.25, top: Math.hypot(d.vx, d.vy) > 4, from: Math.max(0, s.at - f.left) / lengthOf(s.id as FootballMove) });
+          // (The ones he goes up for need his legs: from the waist up his hand stays two feet short of it.)
+          r.show(s.id, { flip: s.flip, in: 0.08, out: 0.25, top: Math.hypot(d.vx, d.vy) > 4 && !LEAPS.has(s.id), from: Math.max(0, s.at - f.left) / lengthOf(s.id as FootballMove) });
         }
       }
       if (r.swing?.air !== air && f.left < 0.3) {
