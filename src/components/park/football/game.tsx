@@ -214,13 +214,18 @@ function Practice({ seed, me, onLeave }: { seed: number; me?: LotYou | undefined
   const [alone, setAlone] = useState(false);
   if (alone) return <AirPracticeScreen off={off} def={def} kit={kitFor(US, them)} onClose={onLeave} flow={{ alone: ALONE, best: bestKept(), onBest: kept }} room={ROOM} />;
   return (
-    <>
-      <AirPracticeScreen off={off} def={def} kit={kitFor(US, them)} onClose={onLeave} start="covered" room={ROOM} one={one.hooks} done={goOver(one.go)} board={[goScore(one.go), one.best]} />
-      {/* (Over the practice's own screen, which fills the phone: only its buttons take a touch.) */}
-      <div className="pointer-events-none fixed inset-0 z-[70]">
-        <OneOver go={one.go} best={one.best} was={one.was} got={one.got} onAgain={one.again} onLeave={onLeave} onAlone={() => setAlone(true)} />
-      </div>
-    </>
+    <AirPracticeScreen
+      off={off}
+      def={def}
+      kit={kitFor(US, them)}
+      onClose={onLeave}
+      start="covered"
+      room={ROOM}
+      one={one.hooks}
+      done={goOver(one.go)}
+      board={[goScore(one.go), one.best]}
+      top={<OneOver go={one.go} best={one.best} was={one.was} got={one.got} onAgain={one.again} onLeave={onLeave} onAlone={() => setAlone(true)} />}
+    />
   );
 }
 
