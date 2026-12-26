@@ -119,7 +119,8 @@ export const SHARED_CHAPTER: Scene[] = [
   // ---- home
   {
     id: "all.hs.first-offer", kind: "scene", stage: ["hs"], from: "parent", place: "home", rank: 3,
-    if: [{ count: "offer", gte: 1 }, { noFact: "commit" }],
+    // (Not on the night of a loss by thirty or more: somebody has something to say about that first.)
+    if: [{ count: "offer", gte: 1 }, { noFact: "commit" }, { any: [{ last: "margin", gte: -29 }, { noFact: "game.loss", within: 0 }] }],
     beats: [
       { who: "narrator", t: "{parent} read the letter standing up, then sat down and read it again." },
       { who: "parent", t: "It says full. It says it right here. Full." },
