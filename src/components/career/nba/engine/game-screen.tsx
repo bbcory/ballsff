@@ -67,7 +67,7 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
   useEffect(() => {
     if (ref.current) return;
     const lv = LEVEL_EASE[readHoopPrefs().level];
-    const game = new CareerGame(ask, { ease: lv.ease, cpu: lv.cpu, ...(arcadeOn() ? { arcade: true, shifts: true, flow: flowOn(), plays: playsOn(), stunts: stuntsOn(), read: readOn() } : {}) });
+    const game = new CareerGame(ask, { ease: lv.ease, cpu: lv.cpu, ...(arcadeOn() ? { arcade: true, shifts: true, trips: true, flow: flowOn(), plays: playsOn(), stunts: stuntsOn(), read: readOn() } : {}) });
     ref.current = game;
     const on = game.carry();
     if (!on) setResult(game.result());
@@ -104,7 +104,10 @@ export function CareerHoopGame({ ask, onDone, onQuit }: GameScreenProps) {
     if (!on) setResult(g.result());
     benchU.current = 0;
     setOnBench(null);
-    setStage(g.bench ? "bench" : on ? "ready" : "final");
+    // (The second trip of a pair follows straight on: no page between them.)
+    const goesOn = on && !!g.now?.on;
+    if (goesOn) (setNote(null), setBadge(null), setWord(g.word), stretchN.current++);
+    setStage(g.bench ? "bench" : goesOn ? "play" : on ? "ready" : "final");
     setN((v) => v + 1);
   }, []);
 
