@@ -33,13 +33,14 @@ const at = (id: string) => {
   const [r, l, n] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   ath.palm(1, r, n);
   ath.palm(0, l);
-  const p = BOTH.has(id) ? r.add(l).multiplyScalar(0.5) : r;
   // (Three's x is his left.)
-  return [p.z - ath.root.position.z, ath.root.position.x - p.x, p.y - ath.root.position.y].map((x) => +(x / H).toFixed(2) + 0);
+  const of = (p: THREE.Vector3) => [p.z - ath.root.position.z, ath.root.position.x - p.x, p.y - ath.root.position.y].map((x) => +(x / H).toFixed(2) + 0);
+  return { left: of(l), right: of(r), it: of(BOTH.has(id) ? r.clone().add(l).multiplyScalar(0.5) : r) };
 };
-const rows = [...Object.keys(pack.like), ...Object.keys(two.like)].map((id) => `  ${id}: [${at(id).join(", ")}],\n`);
+const ids = [...Object.keys(pack.like), ...Object.keys(two.like)], got = ids.map((id) => at(id));
+const rows = ids.map((id, i) => `  ${id}: [${got[i]!.it.join(", ")}],\n`), palms = ids.map((id, i) => `  ${id}: { left: [${got[i]!.left.join(", ")}], right: [${got[i]!.right.join(", ")}], hands: "${BOTH.has(id) ? "both" : "right"}" },\n`);
 writeFileSync(
   `${ROOT}src/components/rebuild/gameday/defend-at.ts`,
-  `// Written by scripts/athlete/football/defend-at.ts, from the moves as the game plays them.\n/** Where his hand (or the middle of both) is at the contact: ahead of him, to his right and up from his soles, in his heights, before any flip. How high he has jumped is not in it. */\nexport const DEFEND_AT: Readonly<Record<string, readonly [ahead: number, right: number, up: number]>> = {\n${rows.join("")}};\n`,
+  `// Written by scripts/athlete/football/defend-at.ts, from the moves as the game plays them.\n/** Where his hand (or the middle of both) is at the contact: ahead of him, to his right and up from his soles, in his heights, before any flip. How high he has jumped is not in it. */\nexport const DEFEND_AT: Readonly<Record<string, readonly [ahead: number, right: number, up: number]>> = {\n${rows.join("")}};\n/** The same for each palm, and which of them is after the ball. (twUnder's never gets there: that is where it stops.) */\nexport const PALMS_AT: Readonly<Record<string, { left: readonly [number, number, number]; right: readonly [number, number, number]; hands: "both" | "right" }>> = {\n${palms.join("")}};\n`,
 );
 console.log(rows.join(""));
