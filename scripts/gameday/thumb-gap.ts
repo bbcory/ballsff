@@ -15,7 +15,7 @@ import { ParkThumb } from "@/lib/park/game/thumbs";
 import { WholeThumb } from "@/lib/rebuild/nba/play/bot";
 import { HoopSim, toPlayer } from "@/lib/rebuild/nba/play/sim";
 const [mode = "career", thumb = "good", a = "1", b = "50"] = process.argv.slice(2);
-const KIND: Record<string, [any, any]> = { average: ["slower", "ordinary"], good: ["sharp", "sharp"], masher: ["wild", "wild"], attack: ["sharp", "ordinary"], hands: ["slower", "sharp"], lost: ["ordinary", "ordinary"], none: ["still", "lazy"] };
+const KIND: Record<string, [any, any]> = { average: ["slower", "ordinary"], good: ["sharp", "sharp"], masher: ["wild", "wild"], attack: ["sharp", "ordinary"], hands: ["slower", "sharp"], lost: ["ordinary", "ordinary"], none: ["still", "lazy"], /* good with the ball; on defense: */ hides: ["sharp", "lazy"], /* touches nothing */ chases: ["sharp", "chaser"], /* only moves */ counts: ["sharp", "timer"], /* presses by feel, not by a light */ presses: ["sharp", "mashBoth"] /* presses everything */ };
 const [off, def] = KIND[thumb]!, P5 = ["PG", "SG", "SF", "PF", "C"];
 const pack = JSON.parse(readFileSync("public/rebuild-data/nba.v1.json", "utf8"));
 const ros = (t: number) => pack.players.filter((x: any) => x.t === t && x.r !== "tw" && !x.out).sort((p: any, q: any) => q.mpg - p.mpg).slice(0, 10).sort((p: any, q: any) => P5.indexOf(p.p) - P5.indexOf(q.p)).map(toPlayer);
