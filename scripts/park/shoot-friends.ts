@@ -219,7 +219,7 @@ async function play(tag: string, sideways: boolean) {
     if (
       !(await until(
         "the next game on both",
-        "[0,1].every((k) => says(k).includes('FIRST TO'))",
+        "[0,1].every((k) => !says(k).includes('You lost') && !says(k).includes('You win') && says(k).includes('SCREEN'))",
         30,
       ))
     )
