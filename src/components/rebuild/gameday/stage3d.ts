@@ -2542,7 +2542,9 @@ export class Stage {
         const to = (x * lx + z * lz) / len;
         front = to > -2 && to < len + 0.8 && Math.abs(x * lz - z * lx) / len < 2.2;
       }
-      r.root.visible = r.shadow.visible = !hide && !front;
+      // (Nor a teammate who fills a third of the picture because the camera stands next to him.)
+      const big = !!him && !!foe && r !== him && r !== this.rigs.get(foe) && Math.hypot(x, z) < 4.6;
+      r.root.visible = r.shadow.visible = !hide && !front && !big;
     }
   }
   private laneLight: LaneLight | null = null;
