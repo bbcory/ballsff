@@ -21,6 +21,17 @@ export function fit(takes: Takes | undefined, s: Skills | undefined): number {
   return Math.exp(show * (3.6 * (v - 0.5) + 1.5 * Math.min(1, s.more?.[skill] ?? 0)));
 }
 
+/**
+ * How often a lay-up of this grade (its `show`) is his, by how good a finisher he is (0…1): a poor one gets it up there any way he can, seven times in
+ * ten, and never does the hard ones; the best hardly ever does a plain one.
+ */
+export function gradeOf(show: number, s: Skills | undefined): number {
+  const v = Math.min(1, (s?.of["layup"] ?? 0.5) + 0.25 * Math.min(1, s?.more?.["layup"] ?? 0));
+  if (show <= -0.4) return 0.12 + 3 * (1 - v) ** 1.6;
+  if (show >= 0.6) return v < 0.2 ? 0 : 3 * v ** 2.2;
+  return 0.25 + 4.8 * v * (1 - v);
+}
+
 const table = (skill: string, shows: Record<string, number>): [string, Takes][] => Object.entries(shows).map(([id, x]) => [id, [skill, x]]);
 
 export const FOOTBALL: ReadonlyMap<string, Takes> = new Map([
@@ -76,7 +87,8 @@ export function footballSkills(a: Partial<Record<string, number>>, perks?: Parti
 
 export const BASKETBALL: ReadonlyMap<string, Takes> = new Map([
   ...table("dunk", { d_one: -0.4, d_two: -0.5, d_stand: -0.6, d_quick: -0.4, d_drop: -0.2, d_round: 0, d_put: -0.2, d_putone: 0, d_puttwo: 0, d_putleft: 0.3, d_base: 0.1, d_axe: 0.2, d_eagle: 0.2, d_hammer: 0.3, d_cannon: 0.4, d_swing: 0.2, d_stretch: -0.3, d_lean: 0.1, d_clutch: 0.2, d_toma: 0.4, d_rev: 0.4, d_glide: 0.4, d_cradle: 0.5, d_poster: 0.6, d_torch: 0.5, d_pike: 0.4, d_pump: 0.5, d_side: 0.3, d_split: 0.5, d_star: 0.4, d_knees: 0.4, d_cuff: 0.5, d_revone: 0.6, d_mule: 0.4, d_gallop: 0.4, d_switch: 0.6, d_walk: 0.7, d_scoop: 0.7, d_late: 0.8, d_wind: 0.8, d_360: 0.9, d_legs: 1, d_oop: -0.2, d_ooptwo: 0, d_oopside: 0.3, d_oopleft: 0.4, d_oopback: 0.7 }),
-  ...table("layup", { l_over: -0.5, l_quick: -0.3, l_power: -0.2, l_high: 0, l_scoop: 0.1, l_under: 0, l_two: -0.2, l_float: 0.2, l_drop: 0.2, l_runner: 0.2, l_roll: 0.4, l_sweep: 0.2, l_offer: 0.4, l_duck: 0.4, l_inside: 0.3, l_hang: 0.5, l_rev: 0.4, l_switch: 0.5, l_rock: 0.7, l_blind: 0.7, l_360: 0.9 }),
+  // (Lay-ups come in three grades, `gradeOf`: up to -0.4 is what anybody does who only wants it to go in, from 0.6 on is only for a man who really can.)
+  ...table("layup", { l_careful: -1, l_shelf: -1, l_put: -0.9, l_heave: -0.8, l_two: -0.7, l_power: -0.6, l_over: -0.5, l_quick: -0.4, l_high: 0, l_under: 0, l_scoop: 0.1, l_float: 0.2, l_drop: 0.2, l_runner: 0.2, l_sweep: 0.2, l_inside: 0.3, l_duck: 0.4, l_offer: 0.4, l_roll: 0.4, l_wrong: 0.6, l_rev: 0.6, l_hang: 0.6, l_switch: 0.6, l_rainbow: 0.7, l_rock: 0.7, l_blind: 0.8, l_dip: 0.8, l_bait: 0.9, l_mill: 0.9, l_360: 0.9 }),
   ...table("handle", { m_cross: -0.5, m_xlow: 0, m_xwide: 0.2, m_xpull: 0.3, m_xaway: 0.3, m_xhesi: 0.5, m_xinout: 0.5, m_xskip: 0.5, m_xfloat: 0.6, m_shammy: 0.9, m_inout: -0.3, m_inoutlow: 0, m_half: 0.3, m_shoulder: 0.4, m_inoutwide: 0.4, m_inout2: 0.6, m_xtween: 0.7, m_xdouble: 0.8, m_between: -0.4, m_tweenlow: 0, m_tweentall: 0.2, m_tweencross: 0.7, m_tweentwo: 0.8, m_behind: -0.2, m_behindlow: 0.2, m_wrapwide: 0.6, m_behindslide: 0.6, m_btbcross: 0.8, m_behindtween: 0.9, m_hesi: -0.3, m_stutter: 0.2, m_hop: 0.3, m_lookoff: 0.4, m_rocker: 0.4, m_hang: 0.7, m_shimmy: 0.8, m_back: -0.4, m_retreat: -0.2, m_snatch: 0.4, m_hopback: 0.5, m_sidestep: 0.5, m_backtween: 0.8, m_push: -0.4, m_jab: 0, m_dip: 0.4, m_throwby: 0.6 }),
   ...table("shoot", { j_pull: -0.4, j_step: -0.3, j_turn: -0.2, j_catch: -0.2, j_left: 0, j_right: 0, j_lean: 0.2, j_fade: 0.3, j_sidestep: 0.3, j_apart: 0.4, j_away: 0.5, j_into: 0.5, j_under: 0.5, j_fadeup: 0.5, j_double: 0.6, j_hang: 0.6, j_spinaway: 0.6, j_snap: 0.6, j_oneleg: 0.8, j_onelegl: 0.8, j_onelegr: 0.8, j_heave2: -0.7, j_logo: 0.7 }),
   ...table("pass", { p_bounce1: -0.5, pass: -0.3, p_bounce: -0.2, p_push: -0.2, p_shovel: -0.2, p_over: 0, p_hand: 0, p_touch: 0.3, p_one: 0.3, p_hook: 0.3, p_outlet: 0.3, p_back: 0.3, p_drop: 0, p_scoop: 0.5, p_wrap: 0.5, p_skip: 0.6, p_behind: 0.8, p_nolook: 0.9 }),
