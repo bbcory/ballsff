@@ -68,6 +68,9 @@ export function supabaseWire(): Wire & { close: () => void } {
       if (!e?.ready) return;
       void e.ch.send({ type: "broadcast", event: "m", payload: message });
     },
+    up(channel) {
+      return open.get(channel)?.ready === true;
+    },
     close() {
       for (const e of open.values()) {
         if (e.timer) clearTimeout(e.timer);
