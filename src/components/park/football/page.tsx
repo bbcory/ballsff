@@ -96,7 +96,7 @@ export function FootballPark({ onClose }: { onClose: () => void }) {
           name: "One on one",
           line: ONE_IS,
           ...(man && !man.beaten
-            ? { best: man.num, under: man.man.n, tap: "Beat him", face: `/park/men/${man.man.id}.webp`, short: `Four balls over one corner. ${man.man.n} is only here today.` }
+            ? { best: man.num, under: man.man.n, tap: `Beat his ${man.num}`, face: `/park/men/${man.man.id}.webp`, short: `Four balls over one corner. ${man.man.n} is only here today.` }
             : { best, prize: goldPrize(), short: man ? `You beat ${man.man.n}. Tomorrow it's somebody else.` : "One corner, four balls." }),
           onOpen: () => as((me) => setOn({ team: "night", me, seed: seed(), practice: true })),
         }}
