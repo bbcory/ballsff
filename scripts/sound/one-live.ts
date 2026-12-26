@@ -96,6 +96,6 @@ const LOT = `let of = null, S0 = null, seen = 0, n = 0, pressed = false, cut = 9
 const END = `/next man|run it back|again/i.test(document.body.innerText)`;
 // (One after the other: three pages with a court each are more than one browser draws in time.)
 if (want("win")) await run("cage-won", "game=cage&thumb=good&seed=5&row=2&best=4", CAGE, END, "/next man|run it back|again/i", 75);
-if (want("loss")) await run("cage-lost", "game=cage&thumb=none&seed=6&row=7&best=9", CAGE, END, "/next man|run it back|again/i", 75);
+if (want("loss")) await run("cage-lost", "game=cage&thumb=lazy&seed=6&row=7&best=9&theirs=5", CAGE, END, "/next man|run it back|again/i", 75);
 if (want("lot")) await run("lot", "game=lot&feel=B", LOT, `/\\bagain\\b/i.test(document.body.innerText)`, "/again/i", 60);
 await stop();

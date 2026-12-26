@@ -17,8 +17,10 @@ localStorage.setItem("bb-arcade", q.get("arcade") ?? "1");
 if (q.get("row")) localStorage.setItem("bb-park-one", JSON.stringify({ row: { won: Array.from({ length: Number(q.get("row")) }, () => [7, 4]), best: Number(q.get("best") ?? q.get("row")) } }));
 const thumbs = new WeakMap<ParkGame, ParkThumb>(), step0 = ParkGame.prototype.step;
 ParkGame.prototype.step = function (this: ParkGame) {
+  // (`theirs=5`: he starts with so many, so that a loss can be listened to in half a minute.)
+  if (q.get("theirs") && W.__park !== this && this.sim.score[1] === 0) this.sim.score[1] = Number(q.get("theirs"));
   W.__park = this;
-  if (!thumbs.has(this)) thumbs.set(this, new ParkThumb(this, makeRng(Number(q.get("seed") ?? 5)), (q.get("thumb") ?? "good") as Skill));
+  if (q.get("thumb") !== "none" && !thumbs.has(this)) thumbs.set(this, new ParkThumb(this, makeRng(Number(q.get("seed") ?? 5)), (q.get("thumb") ?? "good") as Skill));
   // (`thumb=none`: he stands there, and loses.)
   if (q.get("thumb") !== "none") thumbs.get(this)!.press();
   step0.call(this);

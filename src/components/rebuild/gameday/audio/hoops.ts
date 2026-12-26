@@ -30,14 +30,16 @@ export class HoopEar extends Ear {
   private came = false;
   /** To a number (the park's games): one more basket, whatever it is worth, and it is over. Heard once for each side, after the basket itself. */
   private nearly(s: HoopSim, ev: { e: number }) {
-    const rules = s.park?.rules;
     const t = s.ents[ev.e]?.team;
-    if (!rules || t === undefined || this.told[t]) return;
-    const [his, other] = [s.score[t]!, s.score[1 - t]!];
-    const over = (v: number) => v >= rules.to && v - other >= rules.by;
-    if (over(his) || !over(his + 1)) return;
+    if (t === undefined || this.told[t] || this.wins(s, t, 0) || !this.wins(s, t, 1)) return;
     this.told[t] = true;
     this.say("gamePoint", 0.36, undefined, 0.95);
+  }
+  /** Has this side won, with so many points more than it has? */
+  private wins(s: HoopSim, t: 0 | 1, more: number) {
+    const r = s.park?.rules;
+    const v = s.score[t] + more;
+    return !!r && v >= (r.to ?? 21) && v - s.score[1 - t]! >= (r.by ?? 2);
   }
   /** The last ball each let go, and the last man each put on the floor. */
   private let = new Map<number, number>();
@@ -86,6 +88,8 @@ export class HoopEar extends Ear {
   /** The man the person has. */
   private mine = -1;
   private made = -99;
+  /** Dribbles on one spot, one after another. */
+  private stood = 0;
   /** When the ball was last taken off somebody. */
   private took = -9;
   private stone: boolean;
@@ -117,9 +121,12 @@ export class HoopEar extends Ear {
     const m = s.ents[me];
     if (e.i !== me && (!m || Math.hypot(e.x - m.x, e.y - m.y) > NEAR)) return;
     const v = Math.hypot(e.vx, e.vy);
+    // (He stands there and bounces it: heard three times it is known, and goes on under everything else.)
+    this.stood = v < 3 && e.mv <= 0 ? this.stood + 1 : 0;
+    const told = Math.max(0.35, Math.min(1, 1.6 - 0.2 * this.stood));
     const hard = e.mv > 0 ? 1 : clamp01((v - 3) / RUN);
     const how = e.mv > 0 && CROSS.has(MOVES[e.mk] ?? "") ? "Cross" : hard > 0.45 ? "Hard" : "Soft";
-    this.say(this.bounceOf(how), (0.2 + 0.2 * hard) * (e.i === me ? 1 : 0.6), this.at(e));
+    this.say(this.bounceOf(how), (0.2 + 0.2 * hard) * (e.i === me ? 1 : 0.6) * told, this.at(e));
   }
 
   events(s: HoopSim, evs: readonly Ev[], home = 0) {
@@ -155,7 +162,9 @@ export class HoopEar extends Ear {
       if (b === "over") this.goWild(0.14);
       else if (this.stone) {
         // At the fence nobody claps for two points. For one let go exactly right somebody says so, now and then, with his hand on it.
-        if (b === "perfect" && this.now - this.shouted > SHOUT) {
+        // (Not when it was the last: then they all have.)
+        const last = this.wins(s, (s.ents[ev.e]?.team ?? 0) as 0 | 1, 0);
+        if (b === "perfect" && !last && this.now - this.shouted > SHOUT) {
           this.shouted = this.now;
           this.oneOf(0.36, 0.3);
           if (this.venue === "cage") this.say("fenceHand", 0.24, undefined, 0.42);

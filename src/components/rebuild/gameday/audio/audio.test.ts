@@ -278,6 +278,19 @@ describe("basketball", () => {
       // (A game the phone had cut off goes on: he is there already.)
       expect(first(sim({ n: 2000, park: { rules: run }, score: [3, 2] }))).toEqual([]);
     });
+    it("a man who stands there and bounces it fades under everything else, and is back as he goes", () => {
+      const ear = new HoopEar("cage", dice(4));
+      const s = court([0, 0]);
+      const bounce = (vx: number) => {
+        Object.assign(s.ents[s.ball.holder]!, { vx, vy: 0, mv: 0 });
+        ear.now += 0.6;
+        ear.bounce(s, s.ball.holder);
+        return ear.take()[0]!.vol;
+      };
+      const still = Array.from({ length: 12 }, () => bounce(0));
+      expect(still[11]!).toBeLessThan(still[0]! * 0.5);
+      expect(bounce(12)).toBeGreaterThan(still[0]!);
+    });
     it("a ball taken off him gets no applause, and his own steals only now and then", () => {
       const steal = (by: number) => ({ k: "steal", e: by ? 0 : 5, by, how: "strip" });
       expect(at(5, [[1, 1], steal(5)])).toEqual(["taken"]);
