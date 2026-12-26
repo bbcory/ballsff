@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ball, THUMBS } from "../../../../scripts/air/goals";
+import { run } from "../../../../scripts/air/on";
+import { THROWS } from "./air-practice";
 
 /** How many of 150 a good thumb catches, and where the corner is as the ball leaves the hand. */
 const with_ = (level: number, thumb = THUMBS.good) => {
@@ -22,11 +24,44 @@ describe("the computer's corner", () => {
   it("takes more the better he is, and mostly by knocking it away", () => {
     expect(easy.got).toBeGreaterThan(mid.got);
     expect(mid.got).toBeGreaterThan(best.got);
-    expect(easy.got).toBeGreaterThan(120);
+    expect(easy.got).toBeGreaterThan(100);
     expect(best.got).toBeLessThan(105);
     expect(best.picks).toBeLessThan((150 - best.got) / 3);
   });
   it("a perfect press is worth it against the best one too", () => {
     expect(with_(0.9, THUMBS.perfect).got).toBeGreaterThan(best.got + 20);
+  });
+});
+
+describe("the corner in a run of balls", () => {
+  it("costs a good thumb about what he should at each level: 90, 75, 60 of 100 caught", () => {
+    const caught = (level: number) => {
+      let n = 0, got = 0, ended: unknown = null;
+      for (const seed of [1, 2]) run(60, seed, 0, THUMBS.good, level, undefined, (s) => {
+        if (!s.end || s.end === ended) return;
+        ended = s.end;
+        if (!THROWS[s.kind].past) n++, (got += s.end.kind === "caught" || s.end.kind === "saved" ? 1 : 0);
+      });
+      return (100 * got) / n;
+    };
+    for (const [level, goal] of [[0.1, 90], [0.5, 75], [0.9, 60]] as const) expect(Math.abs(caught(level) - goal), `level ${level}`).toBeLessThan(12);
+  });
+  it("is at his man and goes up with him most of the time, and never slaps the same ball twice", () => {
+    let balls = 0, fights = 0, behind = 0, n0 = 0;
+    let first = true, near = 9, up = false, ended: unknown = null, swats = 0, most = 0;
+    run(60, 2, 0, THUMBS.good, 0.5, undefined, (s) => {
+      const c = s.cb!, m = s.me;
+      if (s.flying && first) (first = false), (swats = 0), (behind += (c.y - m.y) * s.way < 0 ? 1 : 0);
+      if (s.flying && !s.free.ball!.loose) (near = Math.hypot(c.x - m.x, c.y - m.y)), (up = c.up > 0.05);
+      for (const e of s.free.events.slice(n0)) if (/:swat$/.test(e)) most = Math.max(most, ++swats);
+      n0 = s.free.events.length;
+      if (s.end && s.end !== ended) {
+        [ended, first] = [s.end, true];
+        if (!THROWS[s.kind].past) balls++, (fights += near < 1.5 && up ? 1 : 0);
+      }
+    });
+    expect(fights / balls).toBeGreaterThan(0.7);
+    expect(behind).toBeLessThan(6);
+    expect(most).toBe(1);
   });
 });

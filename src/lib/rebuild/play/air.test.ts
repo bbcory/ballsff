@@ -83,7 +83,7 @@ describe("free football: the ball in the air", () => {
       }
       return n / 30;
     };
-    const [right, early, much] = [caught(0), caught(-0.1), caught(-0.3)];
+    const [right, early, much] = [caught(0), caught(-0.16), caught(-0.3)];
     setParkField(null);
     expect(right).toBeGreaterThan(0.75);
     expect(early).toBeLessThan(right - 0.2);

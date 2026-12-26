@@ -47,7 +47,13 @@ export interface AirEnd {
 }
 
 /** Seconds the turn at the end of the field takes. */
-export const TURN = 1.2;
+export const TURN = 2.7;
+/** How far round it is: it starts softly, goes at one even speed (never more than 90 degrees a second), and ends softly. Each end takes this share of the time. */
+const SOFT = 1 / 6;
+const swung = (k: number) => {
+  const v = 1 / (1 - SOFT), ends = (x: number) => (v * x * x) / (2 * SOFT);
+  return k < SOFT ? ends(k) : k > 1 - SOFT ? 1 - ends(1 - k) : v * (k - SOFT / 2);
+};
 /** After a catch at the end of the field: so long the picture stays with him before it turns. */
 export const STAYS = 0.6;
 /** The last ball leaves his hands this long before the next one is thrown. */
@@ -182,13 +188,16 @@ export class AirPractice extends PlaySim {
     }
     (this as unknown as { qb: Ent }).qb = this.throwers[this.way > 0 ? 0 : 1]!;
     if (this.mode === "covered") {
-      // The one who is ahead of him takes him; the other one is done with him.
-      const lead = (c: Man) => (c.y - m.y) * this.way, fit = (c: Man) => (c.down > 0 ? 50 : 0) + (lead(c) < 1.5 ? 25 - lead(c) : Math.abs(lead(c) - 6));
-      this.cb = [...this.corners].sort((a, b) => fit(a) - fit(b))[0]!;
+      this.cb = this.best();
       this.moods(rng);
     } else this.cb = null;
     w.men = this.cb ? [m, this.cb] : [m];
     this.throwAt0 = this.t + (turn ? STAYS + TURN + (this.cb ? 0.7 : 0.45) : this.cb ? 1.05 : 0.8) + rng.next() * 0.2;
+  }
+  /** The corner who takes him: one with room in front of him, who isn't run past before he has turned. The one beside him is done with him. */
+  private best() {
+    const m = this.wr, lead = (c: Man) => (c.y - m.y) * this.way, fit = (c: Man) => (c.down > 0 ? 50 : 0) + (lead(c) < 4 ? 30 - lead(c) : Math.abs(lead(c) - 8)) + Math.max(0, Math.abs(c.x - m.x) - 4);
+    return [...this.corners].sort((a, b) => fit(a) - fit(b))[0]!;
   }
   private soon: Throw | null = null;
   private flicked = false;
@@ -221,10 +230,11 @@ export class AirPractice extends PlaySim {
     const left = W > 0 ? w.far - at.y : at.y - w.near, on = left < ROOM[this.soon ?? this.kind] && w.far - w.near - left > left ? -W : W;
     const spot = Math.max(w.near + 2, Math.min(w.far - 2, at.y + on * 12)), aside = at.x > this.mid ? -2.5 : 2.5, x = Math.max(w.left + 2, Math.min(w.right - 2, at.x + aside));
     const idle = this.corners.filter((c) => !w.men.includes(c)), next = this.mode === "covered" || this.soon ? [...idle].sort((p, q) => Math.abs(p.y - spot) - Math.abs(q.y - spot))[0] : null;
-    const middle = (w.near + w.far) / 2;
+    // (The third one runs on ahead for the ball after that one: he stops to catch, they don't, so they get past him.)
+    const later = Math.max(w.near + 14, Math.min(w.far - 14, spot + on * 34)), wide = at.x + aside * 2.4;
     for (const c of idle) {
-      // The nearest goes there; another one to the middle of the field, where he is on hand for the way back. Not called yet: they stay where they are.
-      c.stick = c === next ? toward(c, x, spot) : next && Math.abs(c.y - middle) > 14 ? toward(c, this.mid + aside * 3, middle, 0.7) : [0, 0];
+      // The nearest goes there, out of his way as he passes. Not called yet: they stay where they are.
+      c.stick = c === next ? toward(c, x, spot) : next && Math.abs(c.y - later) > 3 ? toward(c, wide, later) : [0, 0];
       legs(w, c, dt);
     }
   }
@@ -241,8 +251,8 @@ export class AirPractice extends PlaySim {
   thumb(right: number, up: number) {
     this.thumbs = [right, up];
   }
-  press(kind: LeapKind): boolean {
-    return this.phase === "live" && press(this.free, this.me, kind);
+  press(kind: LeapKind, /** Steps ago (online). */ ago = 0): boolean {
+    return this.phase === "live" && press(this.free, this.me, kind, ago);
   }
   override snap() {
     if (this.phase === "pre") (this.phase = "live"), this.events.push("snap");
@@ -255,7 +265,7 @@ export class AirPractice extends PlaySim {
     // The picture turns round only while he is on his feet, and nothing is thrown before it stands.
     if (this.t - dt <= this.turnAt && this.t > this.turnAt && (this.me.leap || this.me.down > 0)) (this.turnAt = this.t), (this.throwAt0 += dt);
     const k = Math.max(0, Math.min(1, (this.t - this.turnAt) / TURN));
-    this.heading = this.from + (this.to - this.from) * k * k * (3 - 2 * k);
+    this.heading = this.from + (this.to - this.from) * swung(k);
     if (this.thumbs) {
       // The thumb keeps the meaning it had when it went down, until it is let go or the picture stands again.
       if (k >= 1 || this.meant === null) this.meant = k >= 0.5 ? this.to : this.from;
@@ -271,7 +281,12 @@ export class AirPractice extends PlaySim {
     }
     // The thrower. (With a corner he waits until that one is there, for a while.)
     const lead = this.cb ? (this.cb.y - this.wr.y) * this.way : 1;
-    if (this.gone < 0 && this.t >= this.throwAt0 && ((lead > 0.3 && lead < 4.2) || this.t > this.throwAt0 + 1.2)) this.toss();
+    // (Run past already, and another one is waiting farther on: that one takes over.)
+    if (this.cb && this.waiting && lead < 0.5 && this.mode === "covered") {
+      const c = this.best(), far = (c.y - this.wr.y) * this.way;
+      if (c !== this.cb && far > 3 && far < 16) (this.cb = c), (w.men = [this.wr, c]), (this.past = []);
+    }
+    if (this.gone < 0 && this.t >= this.throwAt0 && ((lead > 0.3 && lead < COVER.throws) || this.t > this.throwAt0 + 1.4)) this.toss();
     // The last ball: just before the next throw he flicks it away (`flick:<who>`), and it is in the thrower's hands, behind the picture. It never lies or floats about.
     if (this.mode !== "corner" && this.gone < 0 && w.ball && (this.flicked || this.t > this.throwAt0 - FLICK)) {
       if (!this.flicked) (this.flicked = true), w.held && w.events.push(`flick:${w.held}`);
@@ -358,6 +373,10 @@ export class AirPractice extends PlaySim {
   private get read() {
     return COVER.read[0] + (COVER.read[1] - COVER.read[0]) * this.level;
   }
+  /** The next throw hasn't come yet, and it isn't the first one. */
+  private get waiting() {
+    return this.gone < 0 && this.n0 > 0;
+  }
   /** This near the man he turns and runs with him: the better, the earlier. */
   private get turns() {
     return COVER.turns[0] + (COVER.turns[1] - COVER.turns[0]) * this.level;
@@ -365,8 +384,11 @@ export class AirPractice extends PlaySim {
   /** With the ball coming he goes for it himself: to where it can first be reached, on the ball's side of the man and not behind him, and up so that he is at his top there. */
   private fights(m: Man) {
     const w = this.free, b = w.ball!, r = this.wr;
+    // (Knocked away: he watches it, and runs out what he has.)
+    if (b.loose && m.spent > 0.5) return void (m.stick = [0, 0]);
     if (b.loose || b.aim.z < m.tall * 0.86) return this.plays(m, -0.25);
-    const s = fallsTo(b, m.tall * (COVER.high[0] + (COVER.high[1] - COVER.high[0]) * this.level));
+    // (As high above where it is meant to be caught as he is good, and no higher than he gets.)
+    const s = fallsTo(b, Math.min(m.tall * COVER.most, b.aim.z + m.tall * (COVER.high[0] + (COVER.high[1] - COVER.high[0]) * this.level)));
     const left = s ?? b.aim.t - w.t, p = ballIn(b, left), aside = (m.x < r.x ? -1 : 1) * COVER.aside;
     if (s === null || left < 0.02) return this.plays(m, -0.25);
     const dx = p.x + aside - m.x, dy = p.y - m.y, d = Math.hypot(dx, dy), need = Math.min(1, d / Math.max(0.12, left) / m.top + 0.04);
@@ -390,9 +412,8 @@ export class AirPractice extends PlaySim {
     // (And he reads how fast that was going, so he knows about where the man is by now; a change of mind he only sees late.)
     const y0 = was.y + was.vy * this.react * this.read, x0 = was.x + was.vx * this.react * this.read;
     const gap = (m.y - y0) * W, up = wasV > 3, inside = r.x < this.mid ? 0.8 : -0.8;
-    // (Until then he backs off with his eyes on him. While the next throw is still a while off he comes up to him first.)
-    const waits = wasV < 6 && this.gone < 0 && this.t < this.throwAt0 - 1.3;
-    if (gap > this.turns) return void (m.stick = [Math.max(-0.4, Math.min(0.4, (x0 + inside - m.x) * 0.4)), (gap > 9 || (gap > 5.5 && waits) ? -0.6 : 0.35) * W]);
+    // (Until then he backs off with his eyes on him. In front of a man who stands he stands too, and comes up slowly from far away: never toward one who may start any moment.)
+    if (gap > this.turns) return void (m.stick = [Math.max(-0.75, Math.min(0.75, (x0 + inside - m.x) * 0.4)), (wasV < 2 && this.waiting ? (gap > COVER.stands ? -0.35 : 0) : gap > 9 ? -0.5 : 0.35) * W]);
     if (up && gap > 0.4) {
       // Running with him: his speed, a little less while there is ground to give, and never flat-footed.
       const x = Math.max(-0.7, Math.min(0.7, (x0 + inside + was.vx * 0.35 - m.x) * 0.5)), y = Math.max(0.3, Math.min(1, (wasV + (this.over - gap) * 2.2) / m.top));
@@ -407,9 +428,9 @@ const faces = (dir: number, to: number, dt: number) => {
   const a = Math.atan2(Math.sin(to - dir), Math.cos(to - dir)), most = 11 * dt;
   return dir + Math.max(-most, Math.min(most, a));
 };
-/** The computer's corner, from the worst to the best: how high he goes to get it (shares of his height), yards to his own side of the ball, how near his man is when he turns to run,
+/** The computer's corner, from the worst to the best: how far above the place it is thrown to he goes to get it (shares of his height; `most`: how high he gets at all), yards to his own side of the ball, how near his man is when he turns to run,
  *  how much of the man's running he reads ahead, yards he stays on top of him. */
-export const COVER = { high: [1.2, 1.47] as [number, number], aside: 0.4, turns: [3.8, 4.5] as [number, number], read: [0.8, 1] as [number, number], over: [1, 2] as [number, number] };
+export const COVER = { /** So far off he stands and waits; the passer waits until he is no farther ahead than this. */ stands: 7, throws: 4.2, high: [-0.08, 0.23] as [number, number], most: 1.62, aside: 0.4, turns: [3.8, 4.5] as [number, number], read: [0.8, 1] as [number, number], over: [1, 2] as [number, number] };
 const toward = (m: Man, x: number, y: number, k = 1): [number, number] => {
   const dx = x - m.x, dy = y - m.y, d = Math.hypot(dx, dy);
   return d < 0.2 ? [0, 0] : [(dx / d) * k * Math.min(1, d / 1.2), (dy / d) * k * Math.min(1, d / 1.2)];
