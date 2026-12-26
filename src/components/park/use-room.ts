@@ -47,7 +47,14 @@ export interface ParkRoomView {
   /** The computer team's id. */
   team: string;
   /** A game to play now, or null. */
-  game: { code: string; go: Go; me: Member; names: string[]; wire: Wire } | null;
+  game: {
+    code: string;
+    go: Go;
+    me: Member;
+    names: string[];
+    outfits: (string | undefined)[];
+    wire: Wire;
+  } | null;
   /** A game has been played in this room already. */
   playedOne: boolean;
   make(): void;
@@ -160,6 +167,7 @@ export function useParkRoom({
             names: go.ids.map(
               (id) => shown[st.members.findIndex((m) => m.id === id)] ?? "A player",
             ),
+            outfits: go.ids.map((id) => st.members.find((m) => m.id === id)?.outfit),
             wire: wire.current,
           }
         : null,
