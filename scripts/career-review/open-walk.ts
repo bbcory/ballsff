@@ -190,5 +190,14 @@ await p.js("[...document.querySelectorAll('.rx-page-body')].at(-1)?.scrollTo({ t
 await p.shot("13-abilities-lower");
 await p.tap("Choose other takeovers", 0, 900);
 await p.shot("14-choose", 900);
+await p.go();
+await p.js("document.querySelector('.rx-page button[aria-label=Back]')?.click()");
+await Bun.sleep(700);
+await p.js("document.querySelector('.rx-page button[aria-label=Back]')?.click()");
+await Bun.sleep(700);
+await p.tap("^\\s*Badges", 0, 900);
+await p.shot("15-badges");
+await p.js("document.querySelector('.rx-page h1').textContent = 'Week 1: vs Stonebridge Warriors'");
+await p.shot("15-long-title", 200);
 console.log("after Start senior year:", first);
 await stop();

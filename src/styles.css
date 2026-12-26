@@ -3947,7 +3947,7 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .rx-hub .nb-sec-h h2 { font-size: 1.35rem; }
 .rx-page-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: calc(.4rem + var(--safe-top, 0px)) .8rem .4rem; }
 .rx-page-head h1, .rx-sheet-top h2, .rx-set-h { font-family: "Barlow", system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
-.rx-page-head h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.0625rem; font-weight: 700; }
+.rx-page-head h1 { display: -webkit-box; min-width: 0; overflow: hidden; font-size: 1.0625rem; font-weight: 700; line-height: 1.15; text-align: center; text-wrap: balance; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .rx-page-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: .8rem .9rem calc(1.6rem + var(--safe-bottom, 0px)); }
 .rx-choice { display: flex; width: 100%; align-items: center; gap: 1rem; padding: 1.25rem 1.1rem; border-radius: 1.5rem; text-align: left; background: color-mix(in oklab, var(--foreground) 7%, var(--background)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .08); transition: transform .16s, background .16s; }
 .rx-choice:active { transform: scale(.98); background: color-mix(in oklab, var(--foreground) 11%, var(--background)); }
@@ -4617,11 +4617,11 @@ button.cr-meter::before { content: ""; position: absolute; inset: -.5rem; }
 .cr-fill svg { width: 1rem; height: 1rem; }
 /* Badge points by category. */
 .cr-cats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin-top: .9rem; }
-.cr-cats button { min-width: 0; padding: .65rem .7rem .7rem; border-radius: 1rem; text-align: left; background: color-mix(in oklab, var(--c) 12%, transparent); transition: box-shadow .18s, transform .14s; }
+.cr-cats button { display: flex; min-width: 0; flex-direction: column; padding: .65rem .7rem .7rem; border-radius: 1rem; text-align: left; background: color-mix(in oklab, var(--c) 12%, transparent); transition: box-shadow .18s, transform .14s; }
 .cr-cats button:active { transform: scale(.97); }
 .cr-cats button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--c); }
-.cr-cats span { display: block; overflow: hidden; font-size: .75rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; color: color-mix(in oklab, var(--foreground) 78%, transparent); }
-.cr-cats b { display: block; margin-top: .1rem; font-size: 1.125rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cr-cats span { font-size: .75rem; font-weight: 600; line-height: 1.15; color: color-mix(in oklab, var(--foreground) 78%, transparent); }
+.cr-cats b { display: block; margin-top: auto; padding-top: .1rem; font-size: 1.125rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .cr-cats small { font-size: .75rem; font-weight: 500; color: var(--muted-foreground); }
 .cr-cats i { display: block; height: .3rem; margin-top: .4rem; border-radius: 9px; background: linear-gradient(to right, var(--c) var(--u), color-mix(in oklab, var(--c) 42%, transparent) var(--u) var(--v), color-mix(in oklab, var(--foreground) 12%, transparent) var(--v)); }
 
