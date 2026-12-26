@@ -10,7 +10,7 @@ const turned = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** Flat after this long, whatever the ball does (seconds). */
 const FLAT = 0.15;
 /** Nothing is drawn faster than this (times its own speed): an arm or a leg would leap. */
-const FASTEST = 1.7;
+const FASTEST = 2;
 
 /** The way he stretches (radians, as `dir`): to the ball if the rules have settled that he gets to it, else the way he flies. He is carried the way he flies all the same. */
 export function stretches(way: number, c: Contact | null): number {
@@ -66,7 +66,7 @@ export class DiveShow {
     this.face = facing(this.d, flip, way);
   }
   begin(r: DiveRig, out: boolean) {
-    r.show(this.id, { flip: this.flip, in: 0.08, out: 0.2, hold: true });
+    r.show(this.id, { flip: this.flip, in: 0.06, out: 0.2, hold: true });
     r.seek?.(0);
   }
   /** Once a picture. False: it is over, or something else has him. */
