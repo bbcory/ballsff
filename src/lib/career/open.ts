@@ -136,13 +136,13 @@ const topOf = (b: Pick<Build, "cap">) => b.cap ?? TOP;
 
 /** Nothing spent yet, with the pies he cut (or none yet). */
 export function scratch(t: BuilderTable, body: Body, pie?: Pie): Build {
-  return { pos: t.pos, body, ceil: Object.fromEntries(know(t).attrs.map((k) => [k, BOTTOM])), open: true, ...(pie ? { pie } : {}) };
+  return { pos: t.pos, body, ceil: Object.fromEntries(know(t).attrs.map((k) => [k, BOTTOM])), open: true, ...(pie ? { pie: pie.open ? pie : { ...pie, open: true as const } } : {}) };
 }
 /** He cuts his pies again with points already spent. The ones that got dearer than he can pay for come down, from the dearest. */
 export function openPie(t: BuilderTable, b: Build, pie: Pie): Build {
-  const next: Build = { ...b, pie, ceil: { ...b.ceil } };
+  const next: Build = { ...b, pie: pie.open ? pie : { ...pie, open: true }, ceil: { ...b.ceil } };
   while (openLeft(t, next) < 0) {
-    const k = know(t).attrs.filter((x) => next.ceil[x]! > BOTTOM).sort((x, y) => priceOf(t, y, next.ceil[y]!, pie) - priceOf(t, x, next.ceil[x]!, pie))[0];
+    const k = know(t).attrs.filter((x) => next.ceil[x]! > BOTTOM).sort((x, y) => priceOf(t, y, next.ceil[y]!, next.pie) - priceOf(t, x, next.ceil[x]!, next.pie))[0];
     if (!k) break;
     next.ceil[k]!--;
   }
@@ -229,6 +229,40 @@ export function usual(t: BuilderTable): Ratings {
 }
 export const rolesOf = (t: BuilderTable): readonly Role[] => know(t).roles;
 
+/**
+ * His skills, the one he is most about first: where he is good, and better than his position usually is. Every point guard can pass, so passing
+ * alone doesn't make him a passer. What he set out to be (his pie) counts too.
+ */
+export function skillsOf(t: BuilderTable, r: Ratings, pie?: Pie): { slice: Slice; score: number }[] {
+  const norm = usual(t);
+  return t.pies.skill
+    .map((slice) => ({ slice, score: slice.attrs.reduce((n, k) => n + (r[k] ?? BOTTOM) - norm[k]! + ((r[k] ?? BOTTOM) - 70) * 0.35, 0) / slice.attrs.length + ((pie?.skill[slice.k] ?? 100 / t.pies.skill.length) - 100 / t.pies.skill.length) * 0.3 }))
+    .sort((a, b) => b.score - a.score);
+}
+
+/** A style: a player already filled in, with the pies, the size and the points of his kind. Everything in it can be changed. */
+export interface OpenStyle {
+  note: string;
+  build: Build;
+}
+const styles = new WeakMap<BuilderTable, OpenStyle[]>();
+export function openStyles(t: BuilderTable): OpenStyle[] {
+  const had = styles.get(t);
+  if (had) return had;
+  const lead = (cut: Record<string, number>) => Object.entries(cut).sort((a, b) => b[1] - a[1]).map(([k]) => k);
+  const out = t.starters.filter((s) => s.build.pie).map((s) => {
+    const pie = { skill: s.build.pie!.skill, body: s.build.pie!.body, open: true as const };
+    const [a, b] = lead(pie.skill);
+    const even = Math.max(...Object.values(pie.skill)) - Math.min(...Object.values(pie.skill)) <= 10;
+    const side = lead(pie.body);
+    const legs = pie.body[side[0]!]! - pie.body[side.at(-1)!]! <= 10 ? null : side[0]!;
+    const role = know(t).roles.find((r) => r.body === legs && (even ? !r.skill.length : r.skill.length === 2 && r.skill.includes(a!) && r.skill.includes(b!)))!;
+    return { note: s.note, build: spendFor(t, scratch(t, s.build.body, pie), role) };
+  });
+  styles.set(t, out);
+  return out;
+}
+
 // ---------------------------------------------------------------- what he really bought, as a pie (his finished picture and his name)
 
 /** Whole percents that add up to 100. */
@@ -252,7 +286,7 @@ export function pieFrom(t: BuilderTable, ceil: Ratings): Pie {
 // ---------------------------------------------------------------- takeovers and always-on abilities, by ratings alone
 
 /** Average of a slice's ratings for each rarity, Bronze first. One that used to be for specialists asks for more to begin with. */
-const GROWN = [66, 74, 81, 87, 92];
+const GROWN = [60, 64, 74, 82, 89];
 export interface Open {
   slice: Slice;
   ability: SliceAbility;
@@ -268,8 +302,18 @@ function open(s: Slice, ability: SliceAbility | undefined, r: Ratings, from = 0)
   const tier = a >= GROWN[from]! ? GROWN.filter((v) => a >= v).length : 0;
   return [{ slice: s, ability, tier: tier as Tier, short: tier ? 0 : Math.ceil((GROWN[from]! - a) * s.attrs.length - 1e-9) }];
 }
+/**
+ * The two he has: what he picked, or the two he is best at, from two sides of his game when he can. `any`: also one his ratings of today don't
+ * open yet (he picked it for what he grows into).
+ */
+export function twoOf(all: Open[], picked: string[], any = false): Open[] {
+  const can = any ? all : all.filter((x) => x.tier);
+  const mine = picked.map((id) => can.find((x) => x.ability.id === id)).filter((x): x is Open => !!x).slice(0, 2);
+  for (const other of [true, false]) for (const x of can) if (mine.length < 2 && !mine.includes(x) && (!other || !mine.some((m) => m.slice === x.slice))) mine.push(x);
+  return mine;
+}
 /** Every takeover of the position, the ones he has first. He takes two of the open ones. */
-export const takeovers = (t: BuilderTable, r: Ratings): Open[] =>
+export const takeovers = (t: Pick<BuilderTable, "pies">, r: Ratings): Open[] =>
   t.pies.skill.flatMap((s) => [...open(s, s.main, r), ...open(s, s.alt?.main, r), ...open(s, s.alt?.pure, r, 2)]).sort((a, b) => b.tier - a.tier || a.short - b.short);
-export const alwaysOn = (t: BuilderTable, r: Ratings): Open[] =>
+export const alwaysOn = (t: Pick<BuilderTable, "pies">, r: Ratings): Open[] =>
   t.pies.skill.flatMap((s) => [...open(s, s.second, r), ...open(s, s.alt?.second, r)]).sort((a, b) => b.tier - a.tier || a.short - b.short);

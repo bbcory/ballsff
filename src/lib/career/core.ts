@@ -6,7 +6,7 @@
 import { makeRng, mixSeed } from "@/lib/games/rng";
 import type { Build, CareerPlayer, CareerSave, CareerSport, EngineKit, Fact, GameAsk, GameMode, GameResult, Stage, Step, WorldKit } from "./contract";
 import { badgesAfter, birthday, blankBuild, budget, capOf, clamp, growFrom, labelsOf, loadCost, type BadgeUp, type Gain } from "./math";
-import { overallFor } from "./open";
+import { overallFor, takeovers } from "./open";
 import { categories, fitBadges } from "./badge-points";
 import { abilitiesOf } from "./pie";
 import { advance, answer, newStory, relOf } from "./story/engine";
@@ -64,7 +64,7 @@ export function newCareer(k: Kit, sport: CareerSport, slot: number, n: NewPlayer
     body: n.build.body,
     ceil: { ...blankBuild(t, n.build.body).ceil, ...n.build.ceil },
     // The pies stay with him: they are what his abilities come from and what feats can't push past.
-    ...(n.build.pie ? { pie: n.build.pie, ...(sport === "nba" ? { sig: abilitiesOf(t, n.build.pie).main.ability.id } : {}) } : {}),
+    ...(n.build.pie ? { pie: n.build.pie, ...(sport === "nba" ? { sig: n.build.pie.open ? (n.build.pie.main ?? takeovers(t, n.build.ceil)[0]!.ability.id) : abilitiesOf(t, n.build.pie).main.ability.id } : {}) } : {}),
     // Made with a top: the builder gives 95, and the rest is earned.
     marks: [],
     ...(n.build.open ? { open: true as const } : {}),

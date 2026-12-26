@@ -142,6 +142,10 @@ export interface Pie {
   /** The abilities he chose from his archetype's list, by id. Missing = the first of each list. */
   main?: string;
   second?: string;
+  /** Cut in the open builder (career/open.ts): it sets prices and badge points, and limits nothing. */
+  open?: true;
+  /** With `open`: his second takeover. */
+  also?: string;
 }
 export interface SliceAbility {
   id: string;

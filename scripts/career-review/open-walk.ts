@@ -81,7 +81,19 @@ async function open(query: string) {
   return { js, shot, tap, go, down, type, taps: () => taps };
 }
 console.log(`== ${sport} ${size}: the open builder`);
-const p = await open("&open=1");
+const p = await open(`&open=1&pos=${process.argv[4] ?? (sport === "nba" ? "SG" : "WR")}`);
+await p.shot("0-position", 900);
+await p.tap("Start from a style", 0, 900);
+await p.shot("0-styles");
+await p.js("document.querySelectorAll('.cr-op-style')[1]?.click()");
+await p.shot("0-style-done", 1500);
+await p.js("document.querySelector('.rx-page button[aria-label=Back]')?.click()");
+await Bun.sleep(700);
+await p.js(`[...document.querySelectorAll('.cr-op-ticks button')].find((b) => b.getAttribute("aria-checked") === "false")?.click()`);
+await Bun.sleep(400);
+await p.js(`[...document.querySelectorAll('.cr-op-ticks button')].find((b) => b.textContent.startsWith("${process.argv[4] ?? (sport === "nba" ? "SG" : "WR")}"))?.click()`);
+await Bun.sleep(400);
+await p.go();
 /** Sets a slider the way a thumb does: the value, then the event React listens for. */
 const slide = (label: string, v: number) => p.js(`(() => { const e = [...document.querySelectorAll('input[type=range]')].find((x) => (x.getAttribute('aria-label') || x.closest('label')?.textContent || '').startsWith(${JSON.stringify(label)})); if (!e) return "no slider"; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, ${v}); e.dispatchEvent(new Event('input', { bubbles: true })); return e.value; })()`);
 await p.shot("1-skill", 900);
@@ -105,4 +117,13 @@ await p.go();
 await p.shot("8-takeovers");
 await p.go();
 await p.shot("9-done", 1200);
+await p.go();
+await p.shot("10-look", 1500);
+await p.go();
+await p.type("First name", "Jay");
+await p.type("Last name", "Rivers");
+await p.shot("11-name", 900);
+await p.go();
+await p.shot("12-career", 3000);
+console.log("after Start senior year:", await p.js(`document.body.innerText.replace(/\\s+/g, " ").slice(0, 200)`));
 await stop();

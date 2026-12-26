@@ -4412,6 +4412,17 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
 .cr-op-limits p span:first-child { min-width: 0; flex: 1; }
 .cr-op-limits p span + span, .cr-op-limits small { color: var(--muted-foreground); }
 .cr-op-limits small { display: block; margin-top: .3rem; font-size: .8125rem; }
+.cr-op-ticks { display: grid; grid-template-columns: repeat(3, 1fr); gap: .45rem; }
+.cr-op-ticks[data-n="4"] { grid-template-columns: repeat(4, 1fr); }
+.cr-op-ticks[data-n="2"] { grid-template-columns: 1fr 1fr; }
+.cr-op-ticks button { display: grid; min-height: 3.4rem; place-items: center; align-content: center; border-radius: 1rem; background: color-mix(in oklab, var(--foreground) 6%, transparent); font-size: .9375rem; font-weight: 650; line-height: 1.2; }
+.cr-op-ticks button[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--foreground); }
+.cr-op-ticks small { font-size: .75rem; font-weight: 500; color: var(--muted-foreground); }
+.cr-op-h { margin-top: .4rem; font-family: inherit; font-size: .9375rem; font-weight: 700; letter-spacing: 0; text-transform: none; }
+.cr-op-quick { min-height: 2.75rem; font-size: .875rem; color: var(--muted-foreground); }
+.cr-op-quick b { color: var(--foreground); }
+.cr-op-jump button.cr-op-style { grid-template-columns: 3.4rem 1fr; }
+.cr-op-style .cr-pie { grid-row: 1 / 3; width: 3.4rem; }
 .cr-op-pie .cr-pie { position: absolute; inset: .3rem 0; width: auto; height: calc(100% - .6rem); max-height: 15rem; margin: auto; aspect-ratio: 1; }
 .cr-op-slices { display: grid; gap: .3rem; }
 .cr-op-slices li { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; gap: .35rem; }
@@ -4477,6 +4488,9 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
   .cr-op-track > .cr-gem { top: .2rem; }
   .cr-op-track input { top: .47rem; }
   .cr-op-size-bar { height: 2.2rem; }
+  .cr-mk[data-at="done"] .cr-mk-who { width: 40%; }
+  .cr-mk[data-at="done"] .cr-mk-who p b { font-size: 4rem; }
+  .cr-mk[data-at="done"] .cr-mk-who h2 { font-size: 1.45rem; }
 }
 .cr-emblem { --c: var(--foreground); display: block; width: 3rem; height: 3rem; flex: none; overflow: visible; }
 .cr-emblem-frame { fill: color-mix(in oklab, var(--c) 16%, var(--background)); stroke: color-mix(in oklab, var(--c) 72%, transparent); stroke-width: 2; }

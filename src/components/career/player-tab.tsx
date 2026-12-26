@@ -119,7 +119,7 @@ export function PlayerTab({ kit, save, set, colors }: TabProps) {
 
 const carriedNames = (t: BuilderTable, p: CareerPlayer) => {
   const c = carried(t, p);
-  return c ? `${c.main.ability.name} and ${c.second.ability.name}` : "";
+  return c ? `${c.main.ability.name}${c.also ? `, ${c.also.ability.name}` : ""} and ${c.second.ability.name}` : "";
 };
 
 function Wear({ v }: { v: number }) {
