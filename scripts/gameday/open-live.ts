@@ -312,8 +312,18 @@ async function smash(g: Page) {
   // Another position, late: does he lose everything, and can he get it back?
   await pick(sport === "nba" ? "C" : "QB");
   await sleep(500);
+  // He is asked first now: Keep him, then the same again and Start over.
+  const askedFor = /Start over as/.test(await g.text());
+  if (askedFor) {
+    await look(g, "break-start-over-asked");
+    await g.tap("Keep him");
+    await sleep(500);
+    const kept = await build();
+    if (JSON.stringify(kept.ceil) !== JSON.stringify(spent.ceil) || kept.pos !== spent.pos) bad("Keep him didn't keep him");
+    else console.log("  ok another position after spending: asked first, and Keep him keeps him");
+  } else bad("another position after spending: not asked");
   const other = await build();
-  const could = await undo();
+  const could = askedFor ? false : await undo();
   await sleep(400);
   const got = await build();
   console.log(`  another position after spending: ${other.pos}, ratings kept: ${Object.values<number>(other.ceil).some((x) => x > 45)}, Undo there: ${could}, he is back: ${JSON.stringify(got.ceil) === JSON.stringify(spent.ceil)}`);
