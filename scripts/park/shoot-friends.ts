@@ -153,6 +153,38 @@ const until = async (what: string, expression: string, secs: number) => {
   return false;
 };
 
+/** Football's ONE ON ONE for two: two pretend phones with the computer's thumbs play the eight balls; pictures of a ball in the air, the swap, the second half and the end, and what each phone counted. */
+async function oneTwo() {
+  await call("Emulation.setDeviceMetricsOverride", { width: 1740, height: 440, deviceScaleFactor: 1, mobile: false });
+  await call("Page.navigate", { url: `http://127.0.0.1:${port}/friends.html?phones=2&sideways=1&one=1&auto=1&ms=${MS}&lost=${LOST}${VERSUS ? `&back=${VERSUS}` : ""}` });
+  await Bun.sleep(1500);
+  await js(`window.W = (k) => document.querySelectorAll('iframe')[k].contentWindow; window.T = (k) => W(k).__two; window.F = (k) => document.querySelectorAll('iframe')[k].contentDocument;
+    window.seen = { again: 0, undone: 0, wrong: 0, balls: new Set(), cut: 0 };
+    window.look = () => { for (const k of [0, 1]) { const b = T(k) && T(k).ball; if (!b || seen.balls.has(b)) continue; if (b.left || (b.end && b.ready)) { seen.balls.add(b); seen.again += b.role === 'host' ? b.again : 0; seen.undone += b.role === 'host' ? b.undone : 0; seen.wrong += b.wrong; seen.cut += b.cut ? 1 : 0; } } return JSON.stringify([0, 1].map((k) => T(k) ? { ...T(k).view(), goes: undefined, role: T(k).ball && T(k).ball.role, rows: T(k).ball && T(k).ball.rows.length, done: T(k).ball && T(k).ball.done } : null)); };
+    true`);
+  if (!(await until("both phones on a ball", "[0,1].every((k) => window.T && T(k) && T(k).ball && T(k).ball.role !== 'idle' && T(k).ball.phase === 'live')", 120))) return void (await shot("one-never"));
+  const t0 = Date.now();
+  const took = new Set<string>();
+  const once = async (name: string, when: string) => {
+    if (took.has(name) || !(await js(when))) return;
+    took.add(name);
+    await shot(name);
+    console.log(`${((Date.now() - t0) / 1000).toFixed(1)} s`, await js("look()"));
+  };
+  for (let i = 0; i < 1000 && !(await js("[0,1].every((k) => T(k).over)")); i++) {
+    await js("look()");
+    await once("one-1-ball-in-the-air", "[0,1].every((k) => T(k).ball.flying)");
+    await once("one-2-ball-over", "T(0).ball.role === 'host' && !!T(0).ball.end && !!T(1).ball.end");
+    await once("one-3-swap", "[0,1].every((k) => T(k).view().swap)");
+    await once("one-4-second-half-in-the-air", "T(1).ball.role === 'host' && [0,1].every((k) => T(k).ball.flying)");
+    await Bun.sleep(120);
+  }
+  await Bun.sleep(1500);
+  await shot("one-5-over");
+  console.log(`over after ${((Date.now() - t0) / 1000).toFixed(1)} s`, await js("look()"));
+  console.log("counted:", await js("JSON.stringify({ again: seen.again, endsChanged: seen.undone, comparisonsOff: seen.wrong, neverSeenToTheEnd: seen.cut, balls: seen.balls.size, scores: [0, 1].map((k) => T(k).view().score), goes: T(0).goes.map((g) => g.balls.map((b) => b.kind + (b.td ? '+td' : ''))), same: JSON.stringify(T(0).goes) === JSON.stringify(T(1).goes) })"));
+}
+
 /** Everybody as himself: two phones with players of their own, the room and the game; then what Sam's phone says, bent. */
 async function men(bent: string) {
   const tag = `men-${bent || "plain"}-`;
@@ -780,6 +812,7 @@ else if (WHICH === "footback")
     true,
     "[0,1].every((k) => !!F(k).querySelector('canvas') && !says(k).includes('Joining'))",
   );
+else if (WHICH === "one") await oneTwo();
 else if (WHICH === "nocard") await noCard();
 else if (WHICH === "way") await wayIn();
 else if (WHICH === "hop") await hop();
