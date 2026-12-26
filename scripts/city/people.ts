@@ -26,7 +26,7 @@ export interface FullPerson {
   /** A move of the arcade player to stand (or sit) in; `pack` = the pack it is in. */
   pose: string;
   pack?: "nba-offball";
-  holds: "ball" | "spatula" | "toolbox" | "dog" | null;
+  holds: "ball" | "pass" | "spatula" | "toolbox" | "dog" | null;
   /** Who of FIGURES this is, near the camera: that one stays away then. */
   from?: string;
   /** Where the hands go (his left, his right), in heights: to the left +, up, forward. */
@@ -37,6 +37,16 @@ export interface FullPerson {
   walks?: 1 | -1;
   /** A plate with a fish on the left hand, held out; a spatula is in the right one then. */
   serves?: boolean;
+  /** In uniform (basketball, or football with pads and no helmet on) instead of `day` and `night`. */
+  uniform?: { body: string; edge: string; num: string; pants?: string };
+  /** What the face does just now: brows up +, brows' outer ends up + (angry) or down - (sad), eyes to the left + and up +, how far the lids are open (1). */
+  mood?: { up?: number; slant?: number; look?: [number, number]; open?: number };
+  /** Bends forward from the waist up (radians). */
+  bow?: number;
+  /** White tape round the left wrist, with something written on it or not; tape round the left ankle; the hood up, in this color. */
+  tape?: "words" | "blank";
+  ankle?: boolean;
+  hood?: string;
   /** Laughs out loud: an open mouth (extras.ts). */
   laughs?: boolean;
   /** Smaller hands and feet, legs closer together (radians). */
@@ -54,7 +64,7 @@ export interface FullPerson {
   apron?: string;
 }
 
-const wear = (top: [Outfit["top"], string, string], low: [Outfit["low"], string, string], shoe: [NonNullable<Outfit["shoes"]>, string, string, string], hat: [Outfit["hat"], string, string], more: Partial<Outfit> = {}): Outfit => ({
+export const wear = (top: [Outfit["top"], string, string], low: [Outfit["low"], string, string], shoe: [NonNullable<Outfit["shoes"]>, string, string, string], hat: [Outfit["hat"], string, string], more: Partial<Outfit> = {}): Outfit => ({
   top: top[0], topA: top[1], topB: top[2], topP: "plain", low: low[0], lowA: low[1], lowB: low[2], shoes: shoe[0], shoe: shoe[1], shoeB: shoe[2], sole: shoe[3], hat: hat[0], hatA: hat[1], hatB: hat[2], ...more,
 });
 

@@ -9,12 +9,12 @@ import { Athlete, BI, Drive, loadAthletes } from "@/components/rebuild/athlete/a
 import { type Level, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import { want } from "@/components/rebuild/athlete/packs";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
-import { apron, biscuit, laugh, skirt, walrus } from "./extras";
+import { ankleTape, apron, biscuit, hood, laugh, skirt, walrus, wristTape } from "./extras";
 import type { FullPerson } from "./people";
 
 const HT = 6.5;
 const kit = { body: "#1f8f95", edge: "#f3e6cc", ink: "#f3e6cc", word: "", num: "", name: "", shoe: "#ffffff", accent: "#1f8f95", sole: "#ffffff", sock: "#ffffff" };
-export const loadFull = (): Promise<void> => Promise.all([loadAthletes("nba"), ...([0, 1, 2] as const).flatMap((l) => [loadHero(l), loadStreet(l)]), loadInk(), loadPrints(), want("nba-offball")]).then(() => undefined);
+export const loadFull = (): Promise<void> => Promise.all([loadAthletes("nba"), ...([0, 1, 2] as const).flatMap((l) => [loadHero(l, true), loadStreet(l)]), loadInk(), loadPrints(), want("nba-offball")]).then(() => undefined);
 
 /** Somebody of the corner, standing as they stand there. */
 /** Everything of theirs that isn't the player's own body becomes one piece, one draw. (They stand still, so it needs no joints.) */
@@ -54,7 +54,21 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   const o = night ? p.night : p.day;
   const ap = appearanceOf({ id: p.id, ht: 78, wt: 212, look: p.look });
   const ath = new Athlete(HT * p.size, ap.build, "arcade", true);
-  const man = withPaint("all", () => makeHero(ath, { ap, build: ap.build, gear: gearOfOutfit(o), kit: { ...kit, shoe: o.shoe, accent: o.shoeB, sole: o.sole }, level, seed: 7 }));
+  const man = withPaint("all", () => makeHero(ath, { ap, build: ap.build, gear: p.uniform ? { shoeC: o.shoe, trimC: o.shoeB, soleC: o.sole, sockC: p.uniform.pants ? p.uniform.body : "#f4f4f0" } : gearOfOutfit(o), level, seed: 7,
+    kit: { ...kit, ...(p.uniform ? { body: p.uniform.body, edge: p.uniform.edge, ink: p.uniform.edge, num: p.uniform.num } : {}), shoe: o.shoe, accent: o.shoeB, sole: o.sole, ...(p.uniform?.pants ? { sock: p.uniform.body } : {}) },
+    ...(p.uniform?.pants ? { football: { pants: p.uniform.pants, stripe: p.uniform.body, sock: p.uniform.body, glove: "#ffffff", bare: true, helmet: null, cage: "#22252c", ink: p.uniform.edge, outline: "#101216" } } : {}),
+  }));
+  if (p.mood) for (const m of man.meshes) {
+    const u = (m.material as THREE.Material).userData["paint"] as Record<string, { value: THREE.Vector4 }> | undefined;
+    if (!u) continue;
+    const { up = 0, slant = 0, look: at = [0, 0], open = 1 } = p.mood;
+    u["browK"]!.value.y += up * 0.006;
+    u["browK"]!.value.w += slant * 0.28;
+    u["lookK"]!.value.x = at[0] * 0.0062;
+    u["lookK"]!.value.y = at[1] * 0.0045;
+    u["lidK"]!.value.x *= open;
+    u["lidK"]!.value.z *= open;
+  }
   const bits: (() => void)[] = [() => man.dispose()];
   const d = new Drive();
   if (p.walks) {
@@ -87,12 +101,16 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   }
   const turn = (Math.max(-75, Math.min(75, look)) * Math.PI) / 180;
   if (turn) for (const [b, k] of [[BI.chest, 0.2], [BI.neck, 0.3], [BI.head, 0.5]] as const) (ath.bones[b]!.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), turn * k), ath.root.updateMatrixWorld(true));
+  if (p.bow) for (const [b, k] of [[BI.spine, 0.45], [BI.chest, 0.55]] as const) (ath.bones[b]!.rotateOnWorldAxis(new THREE.Vector3(1, 0, 0), p.bow * k), ath.root.updateMatrixWorld(true));
   if (p.tilt) ath.bones[BI.head]!.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-p.tilt[0], p.tilt[2], -p.tilt[1])));
   ath.root.updateMatrixWorld(true);
   p.reach?.forEach((r, s) => { if (r) ath.stretch(s as 0 | 1, ath.root.localToWorld(new THREE.Vector3(...r).multiplyScalar(ath.H)), 1); });
   if (p.hands) for (const h of [BI.handp, BI.handn]) ath.bones[h]!.scale.setScalar(p.hands);
   if (p.head) ath.bones[BI.head]!.scale.setScalar(p.head);
   ath.root.updateMatrixWorld(true);
+  if (p.tape) wristTape(ath, p.tape === "words");
+  if (p.ankle) ankleTape(ath);
+  if (p.hood) hood(ath, man.meshes, p.hood);
   if (p.laughs) laugh(ath, man.meshes);
   if (p.walrus) walrus(ath, man.meshes, p.walrus);
   if (p.apron) bits.push(apron(ath, man.meshes, p.apron));
@@ -106,11 +124,12 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     ath.root.add(m);
     return m;
   };
-  if (p.holds === "ball") {
+  if (p.holds === "ball" || p.holds === "pass") {
     const r = 0.39;
-    const at = place(0.2, 0.55, 0.03);
-    ath.stretch(0, place(0.27, 0.53, 0.06), 1);
-    ath.hug(0, at, r, 1);
+    // Under his arm, or held out to somebody in both hands.
+    const at = p.holds === "pass" ? place(0, 0.69, 0.29) : place(0.2, 0.55, 0.03);
+    if (p.holds === "pass") for (const s of [0, 1] as const) (ath.stretch(s, place(s ? -0.09 : 0.09, 0.67, 0.25), 1), ath.hug(s, at, r, 1));
+    else (ath.stretch(0, place(0.27, 0.53, 0.06), 1), ath.hug(0, at, r, 1));
     const b = thing(new THREE.SphereGeometry(r, 32, 20), "#c8622b", at);
     for (const [x, y] of [[0, 0], [Math.PI / 2, 0], [0, Math.PI / 2]] as const) { const t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.012, 6, 48), new THREE.MeshStandardMaterial({ color: "#2a1a14" })); t.rotation.set(x, y, 0); b.add(t); }
   }
