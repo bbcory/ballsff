@@ -31,7 +31,7 @@ describe("receiver against corner, as it is drawn", () => {
   it("lets a person's corner be judged by his own answer only", () => {
     expect(duelMoves("oo:break:open:1:1", RIGHT, true).map((m) => m.id)).toEqual(["dlBreak"]);
     expect(duelMoves("oo:d:bit:1:0", RIGHT, true)).toEqual([{ who: "foe", id: "cbBite", way: 1 }]);
-    expect(duelMoves("oo:hips:1", RIGHT, true).map((m) => m.id)).toEqual(["cbOpen"]);
+    expect(duelMoves("oo:hips:1", RIGHT, true).map((m) => m.id)).toEqual(["cbTurn"]);
   });
   it("gives a fake and the real thing the same head", () => {
     expect(duelMoves("oo:lean:1:0", RIGHT, true)).toEqual(duelMoves("oo:lean:1:1", RIGHT, true));

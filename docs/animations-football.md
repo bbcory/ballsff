@@ -225,3 +225,6 @@ were 12, and the same twice running 0 times where it was 59 (in 40 games, 519 mo
 - **After it, on the grass:** `air:land:<who>:stumble` → `adStumble`, `:fall` → `adSide` or (hit from the front) `adBack`, up again before the game lets him run.
   A clean landing, or one after no bump, is the jump's own (nfl-air).
 - Drawn, no word for it yet: `ldHit` (hit as he lands, with `ldHitb`), `adOn` (comes down on a man, `adOnb`): pairs, one frame and one ground as in a tackle.
+- Steered, not drawn (`up-together.ts`, tested; not called by anything yet): `follow` = what a hand does after it has knocked the ball away (spike, tip or slap, by where the
+  ball goes); `beside` = two up side by side with no bump: the higher leans over with a hand on the other's shoulder, the lower is bent away under him, level they go shoulder
+  to shoulder. Both give a trunk and a hand for `Rig.toBall`; a hand that is after the ball stays with it.

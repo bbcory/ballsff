@@ -28,7 +28,7 @@ import { CRADLE, dodgeOf, DRIVEN, dodgeWay, dropOf, fakeOf, holdOf, lookOf, PALM
 import { parkAfter, parkCatch, parkPass } from "./park-moves";
 import { bumpOf, landOf, type Side } from "./bumps";
 import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
-import { CLOSE, duelMoves, loads, missOf, OPENED, stanceOf } from "./duel-moves";
+import { CLOSE, duelMoves, loads, missOf, OPENED, stanceOf, STILL } from "./duel-moves";
 import { cueOf, runnerMove, staggerSpin, type BallKind } from "./runner";
 import { has, likeOf, packsSoon, ready, want } from "@/components/rebuild/athlete/packs";
 import { LaneLight } from "./lane-light";
@@ -3819,6 +3819,7 @@ export class Stage {
     const oo = sim.oo;
     if (!oo || !arcadeFootball() || sim.result || !has("cbShade", "nfl")) return false;
     const pre = sim.phase === "pre" || sim.phase === "motion";
+    if (r.doing === "cbTurn" && (sim.phase !== "live" || !oo.hips)) r.quit();
     if (pre ? r.going || !!this.waiting : sim.phase !== "live") return false;
     if (pre || !oo.line) {
       const s = stanceOf(oo.stance);
@@ -3836,13 +3837,14 @@ export class Stage {
     // (Caught out, or there already, he is square to him: which way he fell for it has to be seen from behind the receiver.)
     const caught = /^cb(Bite|Trip|Sit)$/.test(r.doing);
     const [me, foe] = [sim.byId.get(oo.me), sim.byId.get(oo.foe)];
-    if (!caught && me && foe && me.y - foe.y > 0.8 && foe.vy > 4) {
-      // Behind him: he runs flat out after him, one arm out.
+    if (!caught && me && foe && me.y - foe.y > 0.8 && foe.vy > 4 && Math.hypot(me.x - foe.x, me.y - foe.y) > CLOSE) {
+      // Behind him: he runs flat out after him, one arm out. (Near him again it is his hips that count: chest to that side, his legs run on.)
       r.watch = Math.atan2(foe.vx, foe.vy);
       if (!r.doing && this.chased !== sim) (this.chased = sim), r.show("cbBeat", { top: true, in: 0.14, out: 0.3 });
       return false;
     }
     r.watch = oo.hips && !caught ? oo.hips * OPENED : Math.PI;
+    if (oo.hips && (!r.doing || r.doing === "cbBeat")) r.show("cbTurn", { flip: oo.hips < 0, top: true, in: 0.12, out: 0.2, hold: true });
     return false;
   }
   private chased: PlaySim | null = null;
@@ -3885,9 +3887,11 @@ export class Stage {
     for (const m of duelMoves(ev, oo.stance, oo.guard)) {
       if (!near && !oo.guard && (m.id === "dlStuck" || m.id === "cbSit")) continue;
       const r = this.rigs.get(oo[m.who]);
-      if (!r || r.taking || (m.top && r.doing && !WAIST_UP.has(r.doing))) continue;
+      if (m.id === "dlStop" && me && Math.hypot(me.vx, me.vy) > STILL) m.id = "dlGo";
+      // (His head is what a person has to see: it goes over whatever he was finishing. The corner's arms wait until he has his feet again: `faces`.)
+      if (!r || r.taking || (m.id === "cbTurn" && !!r.doing && r.doing !== "cbTurn" && r.doing !== "cbLoad")) continue;
       // (Each is made to his own left: turned over when that is the other side of the picture.)
-      r.show(m.id, { flip: m.who === "foe" ? m.way < 0 : m.way > 0, top: !!m.top, in: 0.09, out: 0.25 });
+      r.show(m.id, { flip: m.who === "foe" ? m.way < 0 : m.way > 0, top: !!m.top, in: 0.09, out: 0.25, hold: m.id === "cbTurn" });
     }
     return true;
   }

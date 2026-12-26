@@ -231,24 +231,62 @@ def dmRun():
 
 
 # ── the receiver as the corner sees him: his head goes first, real or not; if it is real his hips go down after it ──
+
+
 @move
 def dlHead():
-    # on the run, waist up (the game runs his legs): helmet and near shoulder dip hard to one side, both hands go with them
+    # on the run, waist up (the game runs his legs): helmet, shoulders and both arms thrown right over to one side. He runs at the camera, so all of his top has to go
     B = dict(h=(0, 0.485, 0), t=(0.16, 0, 0), **C.LEGS)
-    return draw(24, [(0, P(B, b=(0.06, 0, 0), eye=(0, 0.95, 5), **C.LOOSE)), (6, dict(e="io", b=(0.10, -0.34, 0.42), eye=(4.5, 0.7, 3), l=(0.40, 0.66, 0.16), lf=(0.6, 0.1, 0.75), lp=(-0.5, -0.6, 0.4), le=(0.8, 0.1, -0.6), r=(0.05, 0.76, 0.32), rf=(-0.5, 0.3, 0.8), rp=(-0.6, -0.4, 0.4), re=(1, -0.1, -0.1))),
-                     (15, dict(e="io")), (23, P(B, e="io", b=(0.06, 0, 0), eye=(0, 0.95, 5), **C.LOOSE))], (0, 0), tight=1.05).out()
+    return draw(30, [(0, P(B, b=(0.06, 0, 0), eye=(0, 0.95, 5), **C.LOOSE)), (7, dict(e="io", h=(0.03, 0.47, 0), b=(0.12, -0.80, 0.45), eye=(6, 0.4, 2), l=(0.46, 0.60, 0.14), lf=(0.7, -0.1, 0.7), lp=(-0.3, -0.8, 0.4), le=(0.8, 0.2, -0.6), r=(-0.06, 0.74, 0.33), rf=(-0.75, 0.25, 0.6), rp=(-0.5, -0.5, 0.5), re=(1, -0.1, 0.0))),
+                     (13, dict(e="io", h=(0.0, 0.48, 0))), (19, dict(e="io", h=(0.03, 0.47, 0), b=(0.12, -0.76, 0.42))), (29, P(B, e="io", b=(0.06, 0, 0), eye=(0, 0.95, 5), **C.LOOSE))], (0, 0), tight=0.95).out()
 
 
 @move
 def dlSink():
-    # his seat drops and his steps get short and wide: now he means it
+    # it is real: his seat drops almost to his knees and the outside foot goes down far out, the whole leg one long line. Nobody can fake that
     n = 20
-    slow = dict(vel=(k1([(0, 2.6), (6, 1.9), (n - 1, 1.6)], n), np.zeros(n)), yaw=np.zeros(n))
-    return R.out(R.draw(n, [(0, P(GONE, **R.MID, h=(0, 0.46, 0.01), t=(0.30, -0.12, 0.15))), (7, two(e="io", h=(0, 0.355, -0.05), t=(0.30, -0.18, 0.15), b=(0.02, -0.06, 0.1), r=(0.33, 0.62, 0.12), rf=(0.4, -0.2, 0.9), rp=(-0.2, -0.95, 0), re=(0.9, 0.3, -0.4), eye=(3, 0.8, 4))), (n - 1, dict(e="io", h=(0, 0.35, -0.03)))],
-                        feet=[("p", 1.4, 5.4, 0.12, 0.05), ("n", 5.8, 10.0, 0.13, 0.05), ("p", 10.4, 14.8, 0.13, 0.05), ("n", 15, 19.4, 0.13, 0.05)], **slow, **FAST, tight=1.1))
+    slow = dict(vel=(k1([(0, 2.6), (6, 1.7), (n - 1, 1.3)], n), np.zeros(n)), yaw=np.zeros(n))
+    return R.out(R.draw(n, [(0, P(GONE, **R.MID, h=(0, 0.45, 0.01), t=(0.30, -0.16, 0.12))), (8, two(e="io", h=(-0.03, 0.325, -0.04), t=(0.34, -0.30, 0.15), b=(0.04, -0.16, 0.12), r=(0.42, 0.58, 0.10), rf=(0.6, -0.3, 0.7), rp=(-0.2, -0.95, 0), re=(0.9, 0.3, -0.4), eye=(3.5, 0.7, 3))), (n - 1, dict(e="io", h=(-0.04, 0.315, -0.02)))],
+                        feet=[("p", 0.4, 4.6, 0.10, 0.05), ("n", 5.4, 13.0, 0.27, 0.05, -0.3), ("p", 13.6, 19.2, 0.12, 0.05)], **slow, **FAST, tight=1.1))
+
+
+@move
+def dlTrip():
+    # too soon: one foot catches the other, he pitches forward with his arms going round, and three long steps save him
+    n = 34
+    slow = dict(vel=(k1([(0, 2.2), (6, 1.5), (16, 1.0), (26, 1.3), (n - 1, 1.9)], n), k1([(0, 0), (6, 0.25), (14, 0), (n - 1, 0)], n)), yaw=np.zeros(n))
+    return R.out(R.draw(n, [(0, P(GONE, **R.MID, h=(0, 0.46, 0.01), t=(0.30, 0.06, -0.1))),
+                            (7, dict(e="hit", h=(0.05, 0.40, 0.10), t=(0.86, -0.18, 0.20), b=(0.10, -0.10, 0.1), eye=(0.3, 0.3, 1.5), l=(0.42, 0.74, 0.16), lf=(0.8, 0.2, 0.5), lp=(0, -0.95, 0.2), le=(0.7, 0.1, -0.7), r=(0.34, 0.96, 0.10), rf=(0.4, 0.9, 0.2), rp=(0, -0.2, 0.95), re=(0.8, -0.3, -0.5))),
+                            (15, dict(e="io", h=(-0.03, 0.37, 0.08), t=(0.92, 0.16, -0.15), b=(0.02, 0.10, -0.1), l=(0.36, 0.94, 0.06), lf=(0.4, 0.9, 0.1), lp=(0, -0.2, 0.95), le=(0.8, -0.3, -0.5), r=(0.42, 0.66, 0.14), rf=(0.8, -0.1, 0.5), rp=(0, -0.95, 0.2), re=(0.7, 0.1, -0.7))),
+                            (25, P(DRIVE, e="io", h=(0, 0.42, 0.05), t=(0.56, 0, 0.1), al=(0.5,), ar=(0.5,))), (33, P(GONE, e="io", t=(0.38, 0, 0)))],
+                        feet=[("n", -1, 3.2, 0.06), ("p", 4.0, 9.4, -0.03, -0.05), ("n", 10.0, 16.4, 0.12, 0.10), ("p", 17.0, 23.4, 0.11, 0.08)], **slow, every=8.5, stance=5.0, tight=1.1))
+
+
+@move
+def dlStop():
+    # both heels in the ground: he sits down behind his feet from a full run, arms thrown forward, and he is standing there
+    n = 26
+    slow = dict(vel=(k1([(0, 2.0), (4, 0.7), (9, 0.08), (n - 1, 0.05)], n), np.zeros(n)), yaw=np.zeros(n))
+    return R.out(R.draw(n, [(0, P(GONE, **R.MID, h=(0, 0.45, -0.02), t=(0.22, 0, 0))),
+                            (7, two(e="hit", h=(0, 0.325, -0.12), t=(0.16, 0, 0), b=(0.16, 0, 0), r=(0.33, 0.70, 0.27), rf=(0.4, 0.1, 0.9), rp=(0, -0.95, 0.1), re=(0.9, 0, -0.4), eye=(0, 0.85, 4))), (14, dict(e="io", h=(0, 0.34, -0.09))),
+                            (n - 1, two(e="io", h=(0, 0.42, -0.02), t=(0.24, 0, 0), b=(0.08, 0, 0), r=(0.23, 0.70, 0.20), rf=(0, 0.4, 0.9), rp=(-0.9, 0, 0.1), re=(1, -0.1, -0.4)))],
+                        feet=[("p", 1.6, 25.6, 0.16, 0.20, 0.2), ("n", 4.6, 25.6, 0.17, 0.10, -0.2)], **slow, **FAST, tight=1.15))
+
+
+@move
+def cbTurn():
+    # running with him, hips open: his body is side on to the camera, so everything goes to the front of him: chest bent far over that way, both arms reaching out that way,
+    # and only his head looks back at his man. (Waist up: the game runs his legs. He stays like this for as long as his hips are open.)
+    n = 56
+    B = dict(h=(0, 0.47, 0), t=(0.20, 0, 0), **C.LEGS)
+    legs = lambda k: dict(p=(0.10, ANK + (0.16 if k > 0 else 0), 0.16 * k, 0.5 if k > 0 else 0.1, 0.1), n=(0.10, ANK + (0.16 if k < 0 else 0), -0.16 * k, 0.5 if k < 0 else 0.1, 0.1))  # (only the catalog and the bar ever see these)
+    out = lambda k, f: dict(e=f, h=(0.022 * k, 0.475 - 0.02 * abs(k), 0), **legs(k), b=(0.50 + 0.05 * k, 0, -0.10 * k), eye=(1.6, 0.95, 1.2), l=(0.17, 0.86 + 0.06 * k, 0.40), lf=(0.0, 0.25, 0.97), lp=(-0.8, -0.5, 0.1), le=(1, 0.05, -0.2), r=(0.19, 0.86 - 0.06 * k, 0.40), rf=(0.0, 0.25, 0.97), rp=(-0.8, -0.5, 0.1), re=(1, 0.05, -0.2))
+    return draw(n, [(0, P(B, b=(0.06, 0, 0), eye=(0, 0.95, 4), **C.LOOSE)), (9, out(1, "io")), (18, out(-1, "io")), (27, out(1, "io")), (36, out(-1, "io")), (45, out(1, "io")), (n - 1, out(-1, "io"))], (0, 0), tight=1.0).out()
 
 
 INFO = dict(
+    cbTurn=("stPunch", "Corner: runs with him, hips open"),
+    dlTrip=("brStutter", "Too soon: over his own feet"), dlStop=("brBack", "Break: stops dead"),
     dlHead=("brStutter", "His head goes (real or not)"), dlSink=("brStutter", "His hips sink: it is real"),
     dmSafe=("ctDrop1", "Too soon: off the heels of his hands"), dmUp=("ctDrop2", "Too soon: up and already coming down"), dmToes=("ctDrop1", "Too late: a foot over the line"), dmRun=("ctDrop1", "Too soon: looks upfield first"),
     dlBreak=("brPlant", "Break: gone"), dlStuck=("brPlant", "Break: runs into him"), cbTrip=("bxTurned", "Corner: loses his feet"), cbSit=("stPunch", "Corner: read it, already there"),

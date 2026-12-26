@@ -1,7 +1,7 @@
 // Written by scripts/athlete/pack.py. Each move, and the core move shown until this pack has come.
 export default {
-  file: "68f1b824",
-  bytes: 27408,
+  file: "31a025d1",
+  bytes: 27364,
   like: {
     abSide: "ctJump",
     abBack: "ctClimb",
