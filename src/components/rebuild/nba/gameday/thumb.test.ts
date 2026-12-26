@@ -240,7 +240,7 @@ describe("basketball's right thumb", () => {
     const me = s.ents[s.ctrl[0]]!;
     [me.x, me.y, me.act] = [25, 28, "idle"];
     expect(lessonFor(s, me, "ball", {}, null)).toBe("attack");
-    s.park = { clear: true, check: null } as never;
+    Object.assign(s, { park: { clear: true, check: null } });
     expect(lessonFor(s, me, "ball", {}, null)).toBe("walk");
     expect(lessonFor(s, me, "ball", { walk: 1 }, null)).toBe("shoot");
     expect(lessonFor(s, me, "def", { walk: 1 }, null)).toBeNull();
