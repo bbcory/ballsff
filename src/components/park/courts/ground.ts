@@ -130,7 +130,7 @@ export function layGround(
         "#include <common>",
         `#include <common>
         varying vec3 vFl;
-        uniform sampler2D tRefl; uniform vec2 uRes; uniform float uReflK;
+        uniform sampler2D tRefl; uniform vec2 uRes; uniform float uReflK; uniform float uArc;
         vec3 mirror(float blur) {
           vec2 suv = gl_FragCoord.xy / uRes;
           suv.y = 1.0 - suv.y;
@@ -150,6 +150,13 @@ export function layGround(
           float sun = getShadowMask();
           vec3 v = normalize(cameraPosition - vFl);
           ${body}
+          if (uArc > 0.0) {
+            // The three-point line, lit: a hot core on the paint and a soft glow either side, at both baskets.
+            float ye = ${CT.half}.0 - abs(vFl.z - ${CT.half}.0);
+            float da = ye > ${CORNER_Y.toFixed(2)} ? abs(length(vec2(vFl.x, ye - ${CT.rimY})) - ${CT.arc}) : abs(abs(vFl.x) - ${CT.corner}.0);
+            if (ye < 0.0) da = 99.0;
+            outgoingLight += vec3(1.0, 0.82, 0.3) * (exp(-da * 2.2) * 1.1 + exp(-da * 0.4) * 0.22) * uArc;
+          }
           diffuseColor.a = 1.0;
         }
         #include <opaque_fragment>`,

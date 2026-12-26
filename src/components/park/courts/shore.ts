@@ -224,7 +224,11 @@ class Shore extends Spot {
   private gullT = -1;
   /** The net answers a big one too: set by whoever made the hoops. */
   onBig: ((end: number) => void) | null = null;
-  readonly ground = { uT: this.u.t, uPlay: { value: new THREE.Vector2(0, 20) } };
+  readonly ground = {
+    uArc: this.arcU,
+    uT: this.u.t,
+    uPlay: { value: new THREE.Vector2(0, 20) },
+  };
 
   constructor(private readonly ctx: PlaceCtx) {
     super();
