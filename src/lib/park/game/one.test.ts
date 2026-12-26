@@ -36,7 +36,7 @@ describe("one on one at the Cage", () => {
   it("never makes him wait: a basket, and within a second somebody has the ball again", () => {
     for (let seed = 1; seed <= 6; seed++) expect(play(4, seed * 5).longest).toBeLessThanOrEqual(75);
   });
-  it("who scores keeps the ball, and it has to go back past the arc", () => {
+  it("whoever was scored on has the ball, and it has to go back past the arc", () => {
     let seen = 0;
     for (const seed of [11, 12, 13]) {
       const { g } = play(3, seed);
@@ -46,7 +46,7 @@ describe("one on one at the Cage", () => {
         const next = ev.slice(k + 1).find((x) => x.k === "catch");
         if (next?.k !== "catch") return;
         seen++;
-        expect(g.sim.ents[next.e]!.team).toBe(g.sim.ents[e.e]!.team);
+        expect(g.sim.ents[next.e]!.team).not.toBe(g.sim.ents[e.e]!.team);
       });
     }
     expect(seen).toBeGreaterThan(8);
