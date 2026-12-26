@@ -187,6 +187,8 @@ export interface CamWant {
   speed: number;
   /** Swing the camera round the point by this much (radians): the hero shot after a score. */
   orbit?: number | undefined;
+  /** `orbit` swings the point it looks at too, so that it always looks past him (free football: which way he runs), and gets there this fast (per second). */
+  round?: number | undefined;
   /** Look at a point this high above the grass instead of at the grass (a low shot of a standing player). */
   lookUp?: number | undefined;
 }
@@ -2150,7 +2152,7 @@ export class Stage {
   private ringN = 0;
   private w = 390;
   private h = 700;
-  private cam = { fx: HALF, fy: 0, back: 26, height: 18, ahead: 12, lift: 0, side: 1, set: false, orbit: 0, pan: 0.55, lookUp: 0 };
+  private cam = { fx: HALF, fy: 0, back: 26, height: 18, ahead: 12, lift: 0, side: 1, set: false, orbit: 0, round: false, pan: 0.55, lookUp: 0 };
   private v = new THREE.Vector3();
   private v2 = new THREE.Vector3();
   private ray = new THREE.Raycaster();
@@ -4360,7 +4362,8 @@ export class Stage {
     c.ahead = ease(c.ahead, want.ahead, snap ? 1 : dt * 2.6);
     c.lift = ease(c.lift, want.lift, snap ? 1 : dt * 6);
     c.side = want.flip ? -1 : 1;
-    c.orbit = ease(c.orbit, want.orbit ?? 0, snap ? 1 : dt * 2.2);
+    c.round = !!want.round;
+    c.orbit = ease(c.orbit, want.orbit ?? 0, snap ? 1 : dt * (want.round ?? 2.2));
     c.pan = ease(c.pan, want.pan ?? 0.55, snap ? 1 : dt * 3);
     c.lookUp = ease(c.lookUp, want.lookUp ?? 0, snap ? 1 : dt * 3);
   }
@@ -4477,7 +4480,8 @@ export class Stage {
     const sy = o.shake > 0.2 ? Math.cos(o.clock * 70) * o.shake * 0.03 : 0;
     this.camera.position.set(panX + sx + Math.sin(c.orbit) * c.back, c.height + sy, -(c.fy - c.side * Math.cos(c.orbit) * c.back));
     this.camera.up.set(0, 1, 0);
-    this.camera.lookAt(panX * 1.0, c.lookUp, -(c.fy + c.side * c.ahead));
+    if (c.round) this.camera.lookAt(panX - Math.sin(c.orbit) * c.ahead, c.lookUp, -(c.fy + c.side * Math.cos(c.orbit) * c.ahead));
+    else this.camera.lookAt(panX * 1.0, c.lookUp, -(c.fy + c.side * c.ahead));
     if (Math.abs(c.lift) > 0.5) this.camera.setViewOffset(this.w, this.h, 0, c.lift, this.w, this.h);
     else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();

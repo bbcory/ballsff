@@ -25,7 +25,7 @@ const STICK = 52;
 function paint(c: CanvasRenderingContext2D, st: Stage, s: AirPractice, w: number, h: number, tail: [number, number][]) {
   c.clearRect(0, 0, w, h);
   const b = s.free.ball;
-  if (!b || s.free.held) return void (tail.length = 0);
+  if (!b || s.free.held || !(s.flying || s.end)) return void (tail.length = 0);
   // Its shadow on the ground under it, and the way it still has to go: where it is over the field can be seen without looking up.
   const dot = (x: number, y: number, r: number, fill: string) => {
     c.beginPath();
@@ -128,6 +128,8 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   const [{ sound }] = useJumpPrefs();
   useEffect(() => setGameSound(sound), [sound]);
   useEffect(() => () => crowdBed(false), []);
+  /** A new world: the picture starts sharp. */
+  const cut = useRef(true);
   /** The field has been drawn: until then a plain cover, never its first unfinished pictures. */
   const [ready, setReady] = useState(false);
   /** It still isn't there after half a minute: say so, and a way back. (Should it come after all, he plays.) */
@@ -141,19 +143,16 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   const [flying, setFlying] = useState(false);
 
   const next = useCallback(() => {
-    const k = n.current++, { off, def, flow, room } = props.current, was = sim.current?.me.stick, before = sim.current;
-    const mode = flow && props.current.mode !== "corner" ? (k < flow.alone ? "alone" : "covered") : props.current.mode;
-    const play = ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!;
-    sim.current = new AirPractice({ off, def, play, los: practiceLos(), rng: makeRng(freshSeed()) }, mode, orderOf(mode)[k % orderOf(mode).length]!, k % 2 ? 1 : -1, flow || mode === "corner" ? Math.min(0.9, 0.1 + run.current.row * 0.05) : 0.5, room);
-    // (Park's practice: he is where he was, still moving as he was; the passer comes along, and the corner is there beside him.)
-    if (flow && before && mode !== "corner" && before.mode !== "corner") {
-      // The field has no end for him: past the middle everything goes back by ten yards, line on line, so nothing is seen of it.
-      const s = sim.current, far = s.room.far - 38, y = before.me.y > far ? before.me.y - Math.ceil((before.me.y - far) / 10) * 10 : Math.max(0, before.me.y);
-      s.stands(before.me, y);
-    }
-    // (A thumb that is still down keeps running him.)
-    if (was && thumb.current) sim.current.run(was[0], was[1]);
+    const k = n.current++, { off, def, flow, room, mode } = props.current, was = sim.current;
+    const at = (k: number): AirMode => (flow && mode !== "corner" ? (k < flow.alone ? "alone" : "covered") : mode);
+    const m = at(k), kind = orderOf(m)[k % orderOf(m).length]!, level = flow || m === "corner" ? Math.min(0.9, 0.1 + run.current.row * 0.05) : 0.5;
     setSays(null);
+    // The same world goes on: he is where he is. (He covers: one ball at a time still.)
+    if (was && k > 0 && m !== "corner" && was.mode !== "corner") return was.again(kind, { mode: m, level, soon: at(k + 1) === "covered" ? orderOf("covered")[(k + 1) % orderOf("covered").length]! : null });
+    const play = ALL_PLAYS.find((p) => p.kind === "pass" && (!p.form || p.form === "spread"))!;
+    sim.current = new AirPractice({ off, def, play, los: practiceLos(), rng: makeRng(freshSeed()) }, m, kind, k % 2 ? 1 : -1, level, room, !!flow);
+    if (was) sim.current.takes(was);
+    cut.current = true;
   }, []);
   useEffect(() => {
     n.current = 0;
@@ -164,7 +163,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
   }, [mode, next]);
 
   useEffect(() => {
-    let dead = false, raf = 0, stage: Stage | null = null, back: (() => void) | null = null, last = performance.now(), clock = 0, acc = 0, fresh = true, drawn = 0, air = false, told: AirPractice | null = null, lined: AirPractice | null = null, wait = 0;
+    let dead = false, raf = 0, stage: Stage | null = null, back: (() => void) | null = null, last = performance.now(), clock = 0, acc = 0, drawn = 0, air = false, told: unknown = null, lined: AirPractice | null = null, wait = 0;
     let tail: [number, number][] = [];
     let heard: { of: AirPractice | null; n: number } = { of: null, n: 0 };
     const size = () => {
@@ -205,8 +204,8 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
             else if (e.startsWith("hands:") || e.startsWith("bump:")) haptic("light");
           }
         }
-        if (s.end && told !== s) {
-          told = s;
+        if (s.end && told !== s.end) {
+          told = s.end;
           setSays(SAYS[s.end.kind]);
           const good = s.mode === "corner" ? s.end.kind === "picked" || s.end.kind === "knocked" : s.end.kind === "caught" || s.end.kind === "saved";
           setTally((t) => ({ good: t.good + (good ? 1 : 0), all: t.all + 1 }));
@@ -215,15 +214,15 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
           setRow(r.row);
           if (r.row > r.best) (r.best = r.row), setBest(r.best), props.current.flow?.onBest?.(r.best);
         }
-        if (s.end && s.t - s.endAt > 0.8) (tail = []), next(), (fresh = sim.current?.anew ?? true);
+        if (s.end && (s.mode === "corner" ? s.t - s.endAt > 0.8 && s.me.down <= 0 : s.ready)) (tail = []), next();
       }
       const now2 = sim.current!;
-      stage.aim(airShot(now2), dt, fresh);
-      fresh = false;
+      stage.aim(airShot(now2), dt, cut.current);
+      cut.current = false;
       stage.frame(now2, props.current.kit, { clock, shake: 0, toGo: 0, side: now2.mode === "corner" ? "d" : "o", me: now2.me.id, plain: true }, dt);
       // (Pictures without the field or without him don't count. `up`: a stage that builds its paints beside the picture says when it is through.)
       if ((drawn > 0 || ((stage as { up?: boolean }).up !== false && stage.headOf(now2.me.id))) && ++drawn === 3) setReady(true);
-      const up = !!now2.free.ball && !now2.end;
+      const up = now2.flying;
       if (up !== air) setFlying((air = up));
       const st = stage;
       // (Told with the down they were said in: the next ball may be lined up already.)
@@ -246,7 +245,7 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     };
     const upKey = (e: KeyboardEvent) => {
       keys.current.delete(e.key.toLowerCase());
-      if (!keys.current.size && !thumb.current) sim.current?.run(0, 0);
+      if (!keys.current.size && !thumb.current) sim.current?.thumb(0, 0);
     };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", upKey);
@@ -260,8 +259,8 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     };
   }, [next, ears]);
 
-  /** The picture is turned round when he covers: his left is the field's right. */
-  const turned = (s: AirPractice, x: number, y: number) => (s.mode === "corner" ? s.run(-x, y) : s.run(x, -y));
+  /** The thumb, as it is on the picture: to the right, and up. */
+  const turned = (s: AirPractice, x: number, y: number) => s.thumb(x, -y);
   const steer = (e: React.PointerEvent) => {
     const t = thumb.current;
     if (!t || t.id !== e.pointerId) return;
@@ -272,14 +271,14 @@ export function AirPracticeScreen({ off, def, kit, onClose, start = "alone", flo
     if (d > STICK) [t.x, t.y, x, y] = [px - (x / d) * STICK, py - (y / d) * STICK, (x / d) * STICK, (y / d) * STICK];
     setKnob([x, y]);
     const len = Math.min(1, Math.hypot(x, y) / (STICK * 0.8));
-    if (sim.current) len < 0.12 ? sim.current.run(0, 0) : turned(sim.current, (x / (Math.hypot(x, y) || 1)) * len, (y / (Math.hypot(x, y) || 1)) * len);
+    if (sim.current) len < 0.12 ? sim.current.thumb(0, 0) : turned(sim.current, (x / (Math.hypot(x, y) || 1)) * len, (y / (Math.hypot(x, y) || 1)) * len);
   };
   void localDelta;
   const lift = (e: React.PointerEvent) => {
     if (thumb.current?.id !== e.pointerId) return;
     thumb.current = null;
     setKnob([0, 0]);
-    sim.current?.run(0, 0);
+    sim.current?.thumb(0, 0);
   };
   const go = (kind: "jump" | "dive") => (e: React.PointerEvent) => {
     e.stopPropagation();

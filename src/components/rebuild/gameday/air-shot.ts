@@ -13,19 +13,23 @@ export const CALM = { on: false, back: 13.5, height: 6.1, most: 9.5, over: 7, sp
 export const COVER = { back: 13.5, height: 6, look: .55, most: 4.6 };
 /** Behind him and wide enough to run. With the ball on its way: farther back and higher the higher it is, so that the ball and he are both in the picture. */
 export function airShot(s: AirPractice): CamWant {
-  const m = s.me, w = s.free, b = w.ball, up = b && !w.held && !w.dead ? b : null;
+  const m = s.me, w = s.free, b = w.ball, up = b && s.flying ? b : null;
   const flip = s.mode === "corner";
   const calm = CALM.on && !flip;
-  if (!up && calm) return { fx: m.x, fy: m.y, back: CALM.back, height: CALM.height, ahead: 7, flip, lift: 0, speed: CALM.speed, pan: 1, lookUp: 0.8 };
   if (!up && flip) return { fx: m.x, fy: m.y, back: COVER.back - 1.2, height: COVER.height - 0.4, ahead: 7, flip, lift: 0, speed: 7, pan: 1 };
-  if (!up) return { fx: m.x, fy: m.y, back: 8.6, height: 4.8, ahead: 7, flip, lift: 0, speed: 7, pan: 1 };
-  if (flip) return { fx: m.x * 0.8 + up.x * 0.2, fy: m.y, back: COVER.back, height: COVER.height, ahead: 6, flip, lift: 0, speed: 7, pan: 1, lookUp: Math.min(COVER.most, 0.6 + Math.max(0, up.z - 3) * COVER.look) };
+  if (flip) return { fx: m.x * 0.8 + up!.x * 0.2, fy: m.y, back: COVER.back, height: COVER.height, ahead: 6, flip, lift: 0, speed: 7, pan: 1, lookUp: Math.min(COVER.most, 0.6 + Math.max(0, up!.z - 3) * COVER.look) };
+  // Always along the way he runs: up the field, or back again after the turn at its end.
+  const [dx, dy] = [Math.sin(s.heading), Math.cos(s.heading)], round = { orbit: -s.heading, round: 30, flip, lift: 0, pan: 1 };
+  if (!up && calm) return { fx: m.x, fy: m.y, back: CALM.back, height: CALM.height, ahead: 7, speed: CALM.speed, lookUp: 0.8, ...round };
+  if (!up) return { fx: m.x, fy: m.y, back: 8.6, height: 4.8, ahead: 7, speed: 7, ...round };
   // It comes from behind him: the camera drops back as it leaves the hand, until it has the ball in front of it too, and rides in with it. He runs in the lower
   // half of the picture, small and then bigger, and it comes down through the upper one.
-  const behind = Math.max(0, m.y - up.y), more = Math.max(0, Math.min(FAR.most, behind + FAR.over + Math.max(0, up.z - 4) * FAR.rise - 9)), high = Math.max(0, up.z - 3);
+  const [bx, by] = [up.x - m.x, up.y - m.y], behind = Math.max(0, -(bx * dx + by * dy)), aside = bx * dy - by * dx;
+  const more = Math.max(0, Math.min(FAR.most, behind + FAR.over + Math.max(0, up.z - 4) * FAR.rise - 9)), high = Math.max(0, up.z - 3);
+  const at = (side: number, back: number) => ({ fx: m.x + dy * aside * side - dx * back, fy: m.y - dx * aside * side - dy * back });
   if (calm) {
     const far = Math.max(0, Math.min(CALM.most, behind + CALM.over + Math.max(0, up.z - 4) * FAR.rise - CALM.back));
-    return { fx: m.x * 0.75 + up.x * 0.25, fy: m.y - far, back: CALM.back, height: CALM.height + far * 0.08, ahead: 6 + far, flip, lift: 0, speed: CALM.speed, pan: 1, lookUp: Math.min(FAR.look, 0.8 + high * 0.6) };
+    return { ...at(0.25, far), back: CALM.back, height: CALM.height + far * 0.08, ahead: 6 + far, speed: CALM.speed, lookUp: Math.min(FAR.look, 0.8 + high * 0.6), ...round };
   }
-  return { fx: m.x * 0.7 + up.x * 0.3, fy: m.y - more, back: 9, height: 5 + more * FAR.up, ahead: 6 + more, flip, lift: 0, speed: 7, pan: 1, lookUp: Math.min(FAR.look, 0.8 + high * 0.6) };
+  return { ...at(0.3, more), back: 9, height: 5 + more * FAR.up, ahead: 6 + more, speed: 7, lookUp: Math.min(FAR.look, 0.8 + high * 0.6), ...round };
 }
