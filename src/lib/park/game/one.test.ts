@@ -37,17 +37,19 @@ describe("one on one at the Cage", () => {
     for (let seed = 1; seed <= 6; seed++) expect(play(4, seed * 5).longest).toBeLessThanOrEqual(75);
   });
   it("who scores keeps the ball, and it has to go back past the arc", () => {
-    const { g } = play(3, 11);
-    const ev = g.sim.events;
     let seen = 0;
-    ev.forEach((e, k) => {
-      if (e.k !== "make") return;
-      const next = ev.slice(k + 1).find((x) => x.k === "catch");
-      if (next?.k !== "catch") return;
-      seen++;
-      expect(g.sim.ents[next.e]!.team).toBe(g.sim.ents[e.e]!.team);
-    });
-    expect(seen).toBeGreaterThan(3);
+    for (const seed of [11, 12, 13]) {
+      const { g } = play(3, seed);
+      const ev = g.sim.events;
+      ev.forEach((e, k) => {
+        if (e.k !== "make") return;
+        const next = ev.slice(k + 1).find((x) => x.k === "catch");
+        if (next?.k !== "catch") return;
+        seen++;
+        expect(g.sim.ents[next.e]!.team).toBe(g.sim.ents[e.e]!.team);
+      });
+    }
+    expect(seen).toBeGreaterThan(8);
   });
   it("a dunk is only for a man who has left the other one standing", () => {
     let seen = 0;
@@ -85,6 +87,39 @@ describe("one on one at the Cage", () => {
     const rim = Array.from({ length: 24 }, (_, k) => k + 1).find((n) => oneMan(n).habit === "rim")!;
     const all = shots(rim);
     expect(all.filter((s) => s.kind === "jumper").length / all.length).toBeLessThan(0.35);
+  });
+  it("what the end screen says of a man is true: he goes to his side, shows it first, and only the reachers reach", () => {
+    const numbers = Array.from({ length: 24 }, (_, k) => k + 1);
+    const watch = (number: number) => {
+      const c = { had: 0, shown: 0, left: 0, right: 0, reach: 0 };
+      for (let seed = 1; seed <= 4; seed++) {
+        const g = new ParkGame(oneSetup(you, number, seed * 17));
+        const t = new ParkThumb(g, makeRng(seed), "average");
+        let [at, x, went, shown] = [0, 0, true, true];
+        for (let i = 0; i < 60 * 60 * 4 && !g.over; i++) {
+          t.press();
+          g.step();
+          const s = g.sim;
+          const h = s.handler();
+          const his = !!h && h.team === 1 && g.cleared && !g.checking && s.phase === "live" && !s.park!.run;
+          if (his && s.park!.since === 2) (x = h.x), (went = shown = false), c.had++;
+          // (From the middle of the floor, where across is across.)
+          if (his && !went && Math.abs(h.x - x) > 3) (went = true), Math.abs(x - CT.rimX) < 8 && c[h.x < x ? "left" : "right"]++;
+          for (; at < s.events.length; at++) {
+            const e = s.events[at]!;
+            if (e.k === "show" && s.ents[e.e]!.team === 1 && !shown) (shown = true), c.shown++;
+            if (e.k === "reach" && s.ents[e.e]!.team === 1) c.reach++;
+          }
+        }
+      }
+      return c;
+    };
+    const first = (k: string) => watch(numbers.find((n) => oneMan(n).habit === k)!);
+    const [l, r, f, reaches, up] = [first("left"), first("right"), first("fakes"), first("reaches"), first("up")];
+    expect(l.left / (l.left + l.right)).toBeGreaterThan(0.9);
+    expect(r.right / (r.left + r.right)).toBeGreaterThan(0.9);
+    expect(f.shown / f.had).toBeGreaterThan(0.85);
+    expect(reaches.reach).toBeGreaterThan(up.reach * 3);
   });
   it("nobody takes it off a man who has just been scored on before he is back past the arc", () => {
     for (let seed = 1; seed <= 8; seed++) {

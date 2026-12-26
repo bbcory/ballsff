@@ -20,7 +20,7 @@ export const ONE = { to: 7, by: 1 } as const;
  * the last (scripts/gameday/row.ts counts it). After the last of them it starts over with the fourth, better still.
  */
 const LINE: readonly (readonly [string, number, number, Habit])[] = [
-  ["sunday", 0, -6, "shoots"], ["sunday", 1, -2, "back"], ["sunday", 2, 4, "reaches"], ["rattlers", 0, 22, "right"],
+  ["sunday", 0, -6, "shoots"], ["sunday", 1, -2, "back"], ["sunday", 2, 4, "fakes"], ["rattlers", 0, 22, "right"],
   ["rattlers", 2, 25, "rim"], ["regulars", 2, 34, "waits"], ["light", 2, 32, "back"], ["rattlers", 1, 18, "jumps"],
   ["deep", 2, 21, "pulls"], ["watch", 0, 21, "pulls"], ["deep", 1, 20, "quick"], ["screen", 1, 32, "shadesRight"],
   ["screen", 0, 26, "left"], ["deep", 0, 27, "left"], ["hands", 2, 22, "shadesLeft"], ["hands", 0, 18, "reaches"],
