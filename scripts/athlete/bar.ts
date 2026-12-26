@@ -201,7 +201,7 @@ function play(m: Man, id: string, o: { mirror: boolean; loop: boolean; vel?: rea
   const total = before + Math.round((o.cut === undefined ? all : all * o.cut) * 60) + 45;
   for (let f = 0; f < total; f++) {
     const t = (f - before) * dt;
-    if (f === before) ath.play(id as never, T, { mirror: o.mirror, hold: o.loop || !!o.down, ...(o.rest ? { in: 0.3 } : {}) });
+    if (f === before) ath.play(id as never, T, { mirror: o.mirror, hold: o.loop || !!o.down, ...(o.rest ? { in: 0.4 } : {}) });
     if (f > before && o.loop && !gone) ath.seek((t / T) % 1);
     const end = o.cut === undefined ? o.loop && t >= all : t >= all * o.cut;
     if (f > before && end && !gone) {
@@ -420,7 +420,7 @@ const SLIGHT = new Set(["qbLookL", "qbLookR"]);
  *  they must still be themselves. */
 const HELD_BY: Record<string, readonly string[]> = { b_sit: ["b_react", "b_up"] };
 /** The pieces of one dive (dv the dive, dg he lies there, du up again) begin and end in each other's pose; and several dives may end in one pose he lies in. */
-const piece = (id: string) => /^d[vgu]([A-Z]\w*)$/.exec(id)?.[1] ?? id;
+const piece = (id: string) => /^d[vguq]([A-Z]\w*)$/.exec(id)?.[1] ?? id;
 const SWAP = [0, 1, 3, 2, 5, 4, 7, 6, 9, 8];
 const apart = (a: Float32Array, b: Float32Array, flip: boolean) => {
   let s = 0;
@@ -458,8 +458,8 @@ export function judge(sport: Sport, list: Move[], only?: Set<string>): Verdict[]
     const o = { loop: m.loop && !down, down, rest: m.loop && down, ...(m.go ? { go: m.go } : {}), ...(m.two && sport === "nfl" ? { two: true } : {}), ...(m.vel ? { vel: m.vel } : {}) };
     for (const man of three) for (const mirror of [false, true]) take(play(man, m.id, { ...o, mirror, look: true }));
     // (Off his feet at the end: he stays there, and nobody cuts a fall short.)
-    // (Getting up after a dive, du: the rules let nothing else begin before he is off the ground.)
-    if (!down) for (const cut of /^du[A-Z]/.test(m.id) ? [0.8] : [0.2, 0.5, 0.8]) {
+    // (Getting up after a dive, du and dq: the rules let nothing else begin before he is off the ground.)
+    if (!down) for (const cut of /^d[uq][A-Z]/.test(m.id) ? [0.8] : [0.2, 0.5, 0.8]) {
       take(play(three[1]!, m.id, { ...o, mirror: false, cut }));
       // (A fall from a dribble move, bk_, is taken back only in its first moments, by a press that was late online; one from a dunk, pf_, never is.
       // Later only a whistle ends it, and then he just gets up.)
