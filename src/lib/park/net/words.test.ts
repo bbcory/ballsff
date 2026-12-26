@@ -92,7 +92,11 @@ describe("the one line about the line", () => {
     const news = "Cory's phone dropped. Your phone runs the game now.";
     expect(sam.say(st({ role: "host", round: 2, host: 1, k: 11 }), 3000)).toBe(news);
     // A moment later the new host marks the old one's seat as empty.
-    expect(sam.say(st({ role: "host", round: 2, host: 1, k: 40, here: [false, true, true] }), 3500)).toBe(news);
-    expect(sam.say(st({ role: "host", round: 2, host: 1, k: 400, here: [false, true, true] }), 9000)).toBe("The computer plays for Cory.");
+    expect(
+      sam.say(st({ role: "host", round: 2, host: 1, k: 40, here: [false, true, true] }), 3500),
+    ).toBe(news);
+    expect(
+      sam.say(st({ role: "host", round: 2, host: 1, k: 400, here: [false, true, true] }), 9000),
+    ).toBe("The computer plays for Cory.");
   });
 });

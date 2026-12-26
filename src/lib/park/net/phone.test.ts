@@ -556,7 +556,13 @@ describe("a far phone's own man", () => {
 
 // (Skipped until the one line the other team's buttons need is in the game underneath: see versus.test.ts.)
 const awayHooked = (() => {
-  const g = new ParkGame({ seed: 3, squad: testSquad(), seats: [0], foe: "sunday", away: { squad: testSquad().map((p, k) => ({ ...p, id: `away${k}` })), seats: [0] } });
+  const g = new ParkGame({
+    seed: 3,
+    squad: testSquad(),
+    seats: [0],
+    foe: "sunday",
+    away: { squad: testSquad().map((p, k) => ({ ...p, id: `away${k}` })), seats: [0] },
+  });
   for (let n = 0; n < 400 && g.checking; n++) g.step();
   g.step();
   const me = g.manOf(3)!;

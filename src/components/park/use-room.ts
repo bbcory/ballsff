@@ -9,7 +9,15 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PARK_TEAMS } from "@/lib/park/game/teams";
-import { newCode, ParkRoom, ROOM, shownNames, type Go, type Member, type RoomState } from "@/lib/park/net/room";
+import {
+  newCode,
+  ParkRoom,
+  ROOM,
+  shownNames,
+  type Go,
+  type Member,
+  type RoomState,
+} from "@/lib/park/net/room";
 import type { Wire } from "@/lib/park/net/types";
 
 export type ParkWire = Wire & { close: () => void };
@@ -149,7 +157,9 @@ export function useParkRoom({
             code: st.code,
             go,
             me,
-            names: go.ids.map((id) => shown[st.members.findIndex((m) => m.id === id)] ?? "A player"),
+            names: go.ids.map(
+              (id) => shown[st.members.findIndex((m) => m.id === id)] ?? "A player",
+            ),
             wire: wire.current,
           }
         : null,
