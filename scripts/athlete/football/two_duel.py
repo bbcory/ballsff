@@ -71,8 +71,8 @@ def cbBite():
     # he has bought it: a huge step the wrong way, all of him hung out over that foot, both arms flung after it, the other leg left straight behind
     return draw(32, [(0, dict(h=(0, 0.42, -0.02), t=(0.26, 0, 0), b=(0.06, 0, 0), p=(0.15, ANK, 0.02, 0.15, 0.2), n=(0.15, ANK, 0.02, 0.15, 0.2), eye=(0, 0.9, 4), l=(0.22, 0.70, 0.22), r=(0.22, 0.70, 0.22), lf=(0, 0.4, 0.9), rf=(0, 0.4, 0.9), lp=(-0.9, 0, 0.1), rp=(-0.9, 0, 0.1), le=(1, -0.2, -0.4), re=(1, -0.2, -0.4))),
                      (4, dict(e="io", h=(0.06, 0.39, 0.0), t=(0.26, -0.14, 0.08), r=(0.10, 0.74, 0.30), rf=(-0.4, 0.3, 0.8), rp=(-0.7, -0.25, 0.4), re=(1, -0.05, -0.1), l=(0.34, 0.80, 0.18), lf=(0.5, 0.4, 0.6), lp=(-0.4, -0.2, 0.8), le=(0.8, -0.3, -0.5), p=(0.30, ANK + 0.05, 0.06, 0.1, 0.4))),
-                     (10, dict(e="io", h=(0.20, 0.335, 0.03), t=(0.26, -0.44, 0.14), b=(0.06, -0.22, 0.15), p=(0.47, ANK, 0.08, 0.0, 0.7), n=(0.21, ANK, 0.0, 0.35, 0.1), eye=(2.2, 0.75, 3), l=(0.43, 0.82, 0.21), lf=(0.72, 0.35, 0.55), lp=(0.1, -0.4, 0.9), le=(0.6, -0.4, -0.6), r=(-0.06, 0.79, 0.33), rf=(-0.85, 0.2, 0.45), rp=(-0.2, -0.5, 0.85), re=(0.95, 0.1, 0.3))),
-                     (14, dict(e="io", h=(0.225, 0.325, 0.03), t=(0.30, -0.50, 0.15))),
+                     (10, dict(e="io", h=(0.20, 0.335, 0.03), t=(0.26, -0.38, 0.12), b=(0.06, -0.22, 0.15), p=(0.47, ANK, 0.08, 0.0, 0.7), n=(0.21, ANK, 0.0, 0.35, 0.1), eye=(2.2, 0.75, 3), l=(0.45, 0.84, 0.18), lf=(0.80, 0.35, 0.45), lp=(0.1, -0.4, 0.9), le=(0.6, -0.4, -0.6), r=(0.03, 0.77, 0.32), rf=(-0.85, 0.2, 0.45), rp=(-0.2, -0.5, 0.85), re=(0.95, 0.1, 0.3))),
+                     (14, dict(e="io", h=(0.225, 0.325, 0.03), t=(0.30, -0.40, 0.12))),
                      # (and sees it: head and arms snap back, the foot can't)
                      (24, dict(e="io", h=(0.17, 0.35, 0.0), t=(0.10, -0.20, -0.25), b=(-0.06, 0.14, -0.25), eye=(-3.0, 0.95, 2.5), l=(0.40, 0.90, 0.12), lf=(0.7, 0.6, 0.3), lp=(0, -0.45, 0.88), le=(0.75, -0.35, -0.5), r=(0.24, 0.78, 0.22), rf=(0.3, 0.4, 0.8), rp=(-0.5, -0.4, 0.7), re=(0.9, -0.1, -0.4))),
                      (31, dict(e="io", h=(0.13, 0.37, 0.0), t=(0.16, -0.10, -0.30)))], (0, 0), tight=0.85).out()
@@ -230,7 +230,26 @@ def dmRun():
                      (33, P(B, e="io", b=(0.14, 0, 0.1), eye=(0.5, 0.6, 2), **C.LOOSE))], (0, 0), tight=1.2).out()
 
 
+# ── the receiver as the corner sees him: his head goes first, real or not; if it is real his hips go down after it ──
+@move
+def dlHead():
+    # on the run, waist up (the game runs his legs): helmet and near shoulder dip hard to one side, both hands go with them
+    B = dict(h=(0, 0.485, 0), t=(0.16, 0, 0), **C.LEGS)
+    return draw(24, [(0, P(B, b=(0.06, 0, 0), eye=(0, 0.95, 5), **C.LOOSE)), (6, dict(e="io", b=(0.10, -0.34, 0.42), eye=(4.5, 0.7, 3), l=(0.40, 0.66, 0.16), lf=(0.6, 0.1, 0.75), lp=(-0.5, -0.6, 0.4), le=(0.8, 0.1, -0.6), r=(0.05, 0.76, 0.32), rf=(-0.5, 0.3, 0.8), rp=(-0.6, -0.4, 0.4), re=(1, -0.1, -0.1))),
+                     (15, dict(e="io")), (23, P(B, e="io", b=(0.06, 0, 0), eye=(0, 0.95, 5), **C.LOOSE))], (0, 0), tight=1.05).out()
+
+
+@move
+def dlSink():
+    # his seat drops and his steps get short and wide: now he means it
+    n = 20
+    slow = dict(vel=(k1([(0, 2.6), (6, 1.9), (n - 1, 1.6)], n), np.zeros(n)), yaw=np.zeros(n))
+    return R.out(R.draw(n, [(0, P(GONE, **R.MID, h=(0, 0.46, 0.01), t=(0.30, -0.12, 0.15))), (7, two(e="io", h=(0, 0.355, -0.05), t=(0.30, -0.18, 0.15), b=(0.02, -0.06, 0.1), r=(0.33, 0.62, 0.12), rf=(0.4, -0.2, 0.9), rp=(-0.2, -0.95, 0), re=(0.9, 0.3, -0.4), eye=(3, 0.8, 4))), (n - 1, dict(e="io", h=(0, 0.35, -0.03)))],
+                        feet=[("p", 1.4, 5.4, 0.12, 0.05), ("n", 5.8, 10.0, 0.13, 0.05), ("p", 10.4, 14.8, 0.13, 0.05), ("n", 15, 19.4, 0.13, 0.05)], **slow, **FAST, tight=1.1))
+
+
 INFO = dict(
+    dlHead=("brStutter", "His head goes (real or not)"), dlSink=("brStutter", "His hips sink: it is real"),
     dmSafe=("ctDrop1", "Too soon: off the heels of his hands"), dmUp=("ctDrop2", "Too soon: up and already coming down"), dmToes=("ctDrop1", "Too late: a foot over the line"), dmRun=("ctDrop1", "Too soon: looks upfield first"),
     dlBreak=("brPlant", "Break: gone"), dlStuck=("brPlant", "Break: runs into him"), cbTrip=("bxTurned", "Corner: loses his feet"), cbSit=("stPunch", "Corner: read it, already there"),
     dlSide=("rlJab", "Release: across, all the way"), dlGo=("rlFire", "Release: straight go"), dlStutter=("rlFire", "Release: stutter"), dlKnock=("rlSwim", "Release: hands knocked away"), dlJam=("rlJab", "Release: jammed"),

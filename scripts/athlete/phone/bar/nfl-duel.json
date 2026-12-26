@@ -4,9 +4,7 @@
  "cbOff": [],
  "cbLoad": [],
  "cbOpen": [],
- "cbBite": [
-  "a joint jumps 0.16 in a frame"
- ],
+ "cbBite": [],
  "cbBeat": [],
  "dlSide": [],
  "dlGo": [],
@@ -20,5 +18,7 @@
  "dmSafe": [],
  "dmUp": [],
  "dmToes": [],
- "dmRun": []
+ "dmRun": [],
+ "dlHead": [],
+ "dlSink": []
 }
