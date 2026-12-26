@@ -57,7 +57,10 @@ export function gymOutfits(squad: readonly { id: string }[], them: readonly { id
     }
     return SQUAD_NOW[id];
   };
-  const dressed = (s: typeof squad) => s.map((m) => ({ id: m.id, outfit: m.id === you ? mine : own(m.id) }));
+  // (A top in halves or patches is as much its second color as its side's: with ten men on the floor that is somebody from nowhere. So here
+  // everybody but you is in one color, with a stripe at the most.)
+  const clear = (o: Outfit | undefined): Outfit | undefined => o && { ...o, topP: o.topP === "stripes" ? "stripes" : "plain" };
+  const dressed = (s: typeof squad) => s.map((m) => ({ id: m.id, outfit: m.id === you ? mine : clear(own(m.id)) }));
   const all = sideOutfits([{ id: you, outfit: mine }, ...dressed(squad).filter((m) => m.id !== you)], dressed(them));
   return { ...all, [you]: mine };
 }

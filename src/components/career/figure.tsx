@@ -5,6 +5,8 @@ import type { PlayerView, Shot } from "./player3d-view";
 
 /** True while a game or a drill is up: the menus' player is taken down so the game has the phone's graphics to itself. */
 export const FiguresOff = createContext(false);
+/** The last picture of him, by who he is: the next screen shows it until its own is lit, so he never goes dark in between. */
+const lastOf = new Map<string, string>();
 export function Figure(p: FigureProps) {
   return useContext(FiguresOff) ? <div className={`cr-figure ${p.className ?? ""}`} aria-hidden /> : <LiveFigure {...p} />;
 }
@@ -13,6 +15,10 @@ function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = f
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<PlayerView | null>(null);
   const [state, setState] = useState<"wait" | "on" | "off">("wait");
+  const slot = `${player.sport}|${player.id}|${shot}`;
+  const slotNow = useRef(slot);
+  slotNow.current = slot;
+  const [before, setBefore] = useState(() => lastOf.get(slot) ?? null);
   const drag = useRef<number | null>(null);
   const gear = player.gear[outfit] ?? {};
   // Everything his looks depend on, so he's only rebuilt when one of them changes.
@@ -27,6 +33,8 @@ function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = f
       .then(({ PlayerView }) => {
         if (gone) return;
         view.current = new PlayerView(el);
+        // (Two frames after he is drawn, so the swap is never to an empty one.)
+        view.current.onDrawn = () => requestAnimationFrame(() => requestAnimationFrame(() => !gone && setBefore(null)));
         ro = new ResizeObserver(() => view.current?.size());
         ro.observe(el);
         setState("on");
@@ -35,6 +43,11 @@ function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = f
     return () => {
       gone = true;
       ro?.disconnect();
+      const pic = view.current?.keep();
+      if (pic) {
+        if (lastOf.size > 6) lastOf.clear();
+        lastOf.set(slotNow.current, pic);
+      }
       view.current?.dispose();
       view.current = null;
     };
@@ -91,7 +104,8 @@ function LiveFigure({ player, colors, shot = "full", outfit = "home", helmet = f
       onPointerUp={() => (drag.current = null)}
       onPointerCancel={() => (drag.current = null)}
     >
-      <canvas ref={canvas} />
+      <canvas ref={canvas} style={before ? { opacity: 0, animation: "none" } : undefined} />
+      {before && <img src={before} alt="" className="cr-figure-before" draggable={false} />}
     </div>
   );
 }

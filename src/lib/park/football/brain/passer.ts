@@ -70,8 +70,9 @@ export class FootPasser {
     // (Sometimes he sees a ring wrong.)
     const ring = this.rng.next() < (1 - m.read) * 0.25 ? (this.rng.int(3) as Ring) : (old.rings[e.id] ?? 0);
     if (ring === 0) return -1;
-    // Contested: never for a team that only throws to the open man, never far, and a patient passer waits for better first.
-    if (ring === 1 && (this.style.safe ? !(late && this.big) : e.y > 18 || (!late && m.far > 0.4))) return -1;
+    // Contested: never for a team that only throws to the open man, never far, and a patient passer waits for better first
+    // (a team whose whole game is the quick throw doesn't wait).
+    if (ring === 1 && (this.style.safe ? !(late && this.big) : e.y > 18 || (!late && m.far > 0.4 && this.style.hold >= 0))) return -1;
     if (e.y > this.style.deep && !(late && this.big)) return -1;
     const first = this.style.goTo && this.big ? GO_TO : sim.o.play.read;
     // Past what is needed a yard is worth less: the line is what the down is for.

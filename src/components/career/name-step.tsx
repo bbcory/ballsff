@@ -30,7 +30,10 @@ export function NameStep({ kit, table: t, build, preview, colors, who, onWho, or
         <Field label="Hometown" value={who.town} max={24} onChange={(town) => onWho({ ...who, town })} />
         <Field label="Number" value={who.num} max={2} number onChange={(num) => onWho({ ...who, num: num.replace(/\D/g, "") })} />
       </div>
-      <Chips label="Where he comes from" value={origin} options={kit.world.origins.map((o) => ({ v: o.id, label: o.name }))} onPick={onOrigin} />
+      <div className="min-w-0">
+        <span className="rx-set-h mb-1.5 block">His story so far</span>
+        <Chips label="Where he comes from" value={origin} options={kit.world.origins.map((o) => ({ v: o.id, label: o.name }))} onPick={onOrigin} />
+      </div>
       <p className="px-1 text-[14px] leading-snug text-muted-foreground">{from?.note}</p>
       <p className="px-1 text-[14px] leading-snug text-muted-foreground">
         {t.archetype(build).name}, {feet(build.body.ht)}, {build.body.wt} lb. He starts around {overallFor(t, build, t.start(build, 17))} overall and can grow to {grown}. Big moments in his career can take him higher.

@@ -71,6 +71,12 @@ export const STYLES: Record<string, Partial<Style>> = {
   // "They've seen your play before." / "When it matters, it goes to Night Shift."
   keys: { goTo: true, blitz: 0.4 },
 };
+/**
+ * Where each team stands by how hard it really is to beat (measured, docs/park-game-notes.md), until the teams file is numbered that way:
+ * a team's level there is the order somebody guessed before anybody had played them.
+ */
+export const LADDER: Record<string, number> = { night: 1, moving: 2, cold: 3, double: 4, bus: 5, cross: 6, fuse: 7, keys: 8 };
+export const levelOf = (t: FootballTeam) => LADDER[t.id] ?? t.level;
 export const styleOf = (id: string): Style => ({ ...PLAIN, ...STYLES[id] });
 
 /** What has worked so far, by play or by coverage: yards each, starting from what everybody expects. */
@@ -122,7 +128,7 @@ export class FootBrain {
   readonly o: Memory = new Map();
   readonly d: Memory = new Map();
   constructor(readonly team: FootballTeam, readonly rng: Rng) {
-    this.mind = mindOf(team.level);
+    this.mind = mindOf(levelOf(team));
     this.style = styleOf(team.id);
   }
   call(g: FootGame) {

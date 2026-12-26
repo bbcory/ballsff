@@ -48,6 +48,8 @@ describe("what you wear", () => {
       expect(Object.keys(o).sort()).toEqual([...squad, ...them].map((p) => p.id).sort());
       expect(o["you"]).toEqual(mine);
       expect(new Set(squad.map((p) => o[p.id]!.topA))).toEqual(new Set([mine.topA]));
+      // (Halves and patches would show the second color as much as the side's own.)
+      for (const p of [...squad, ...them]) if (p.id !== "you") expect(["plain", "stripes"]).toContain(o[p.id]!.topP);
       const theirs = new Set(them.map((p) => o[p.id]!.topA));
       expect(theirs.size).toBe(1);
       expect(apart([...theirs][0]!, mine.topA)).toBeGreaterThanOrEqual(CLOSE);
