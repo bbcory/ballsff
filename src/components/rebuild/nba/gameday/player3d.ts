@@ -3689,7 +3689,7 @@ export class Rig {
     // (Going behind his back, or into a windmill, an arm really does go that fast: only the way in and out is eased.)
     this.inFinish = whole && s && this.now && !this.rimHold ? this.inFinish + dt : 0;
     ath.soft = !(arcadeMoves() ? this.trick?.clip : OVER.has(this.trick?.clip ?? "")) && this.inFinish < 0.1;
-    ath.turning = !!this.fell || ath.playing === "g_fence" || this.inFinish > (this.now?.id.startsWith("l_spin") ? 0 : 0.1);
+    ath.turning = !!this.fell || (ath.playing as string | null) === "g_fence" || this.inFinish > (this.now?.id.startsWith("l_spin") ? 0 : 0.1);
     ath.finish(d, dt, snap);
     this.knee(ath, dt, snap || !s);
     this.shrug(ath, e, cx, dt, snap);
