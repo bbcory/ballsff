@@ -2751,6 +2751,11 @@ export class Rig {
       return true;
     }
     if (!s) this.lost = false;
+    // (Run into, or having run into somebody: that is the end of the dunk he was in.)
+    if (this.fell && !s && arcadeMoves()) {
+      this.now = null;
+      return this.doing(ath, e, cx, dt);
+    }
     // (Arcade: up again before he had finished the last one, it is a new one. And his own miss back in his hands is a rebound, not the end of a dunk.)
     if (arcadeMoves()) {
       if (s && s !== this.shotOf) this.now = null;
@@ -2977,7 +2982,7 @@ export class Rig {
     const f = this.fell;
     if (f) {
       f.k += dt * 60;
-      if (f.k < f.T && (e.stun > 0 || f.free || f.k < 4) && !e.shot && !cx.has && !(f.free && f.k > 6 && this.going > 7)) {
+      if (f.k < f.T && (e.stun > 0 || f.free || f.k < 4) && !e.shot && (!cx.has || (f.free && f.k < 20)) && !(f.free && f.k > 6 && this.going > 7)) {
         if (on !== f.id) ath.play(f.id, 1, { hold: true, in: 0.07, mirror: f.mirror });
         ath.seek(fallAt(f.marks, f.k, f.T) / (f.n - 1));
         this.wasStun = Math.max(this.wasStun, e.stun);
@@ -3925,7 +3930,7 @@ export class Rig {
     if (!this.ath || !arcadeMoves()) return;
     const f = startFall(how, this.who, n, T, (x * this.cos - z * this.sin) / (Math.hypot(x, z) || 1), this.fellLast);
     this.fellLast = f.own;
-    this.fell = { ...f, free: how === "braced" };
+    this.fell = { ...f, free: how === "braced" || how === "bounced" };
     this.rise = this.lying = null;
     this.bit = null;
     this.dropY = this.root.position.y;
