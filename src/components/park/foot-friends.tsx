@@ -12,7 +12,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import type { LotDrive } from "@/components/park/football/game";
 import { useParkClothes } from "@/components/park/clothes/in-game";
-import { useSideways } from "@/components/rebuild/gameday/sideways";
 import { useParkRoom, type ParkRoomView } from "@/components/park/use-room";
 import { LotDoor } from "@/lib/park/football/lot/door";
 import { crew } from "@/lib/park/football/people";
@@ -376,9 +375,7 @@ function FootGameOn({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [phone],
   );
-  const [line, setLine] = useState("");
-  const [over, setOver] = useState(false);
-  const side = useSideways();
+  const [, setLine] = useState("");
   useEffect(() => {
     let on = true;
     let raf = 0;
@@ -396,8 +393,11 @@ function FootGameOn({
       if (phone.role !== "host" && (phone.copy as FootCopy<LotDoor>).wants)
         phone.press([FOOT.ask, 0, 0]);
       const s = phone.state();
-      setLine(words.say(s, performance.now()));
-      setOver(s.over);
+      // The one line about the other phone: the field draws it in its own frame (football/game.tsx, drive.note).
+      // (Kept here too only so that this screen is drawn again when the words change.)
+      const say = s.over ? "" : words.say(s, performance.now());
+      drive.note = say;
+      setLine(say);
     }, 150);
     const seen = () => (document.visibilityState === "hidden" ? phone.away() : phone.back());
     const bye = () => phone.away();
@@ -433,24 +433,6 @@ function FootGameOn({
           onLeave={() => (phone.state().over ? onDone(result()) : onDone())}
         />
       </Suspense>
-      {line && !over && (
-        // Over the field (which sits at z 1000), and turned with it when the phone is held upright and the field lies on its side.
-        <p
-          role="status"
-          className="pointer-events-none fixed z-[1100] whitespace-nowrap rounded-full border border-border bg-background/85 px-4 py-1.5 text-[13px] font-bold text-foreground"
-          style={
-            side
-              ? { top: "50%", right: 118, transform: "translate(50%, -50%) rotate(90deg)" }
-              : {
-                  left: "50%",
-                  top: "calc(var(--safe-top, 0px) + 84px)",
-                  transform: "translateX(-50%)",
-                }
-          }
-        >
-          {line}
-        </p>
-      )}
     </>
   );
 }
