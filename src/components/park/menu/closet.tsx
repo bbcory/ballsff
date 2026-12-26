@@ -419,9 +419,10 @@ function NotYet({ label, deed }: { label: string; deed: string }) {
 function DarkGloves() {
   const one = (
     <>
-      <path d="M12 27V14M18.5 25V9.5M25 25V9.5M31.5 27V13M35 36L41.5 27.5" fill="none" stroke="currentColor" strokeWidth="5.6" strokeLinecap="round" />
+      <path d="M12 27V14M18.5 25V9.5M25 25V9.5M31.5 27V13" fill="none" stroke="currentColor" strokeWidth="5.9" strokeLinecap="round" />
+      <path d="M31 38.5C36 37.5 39 33.5 40.5 28.5" fill="none" stroke="currentColor" strokeWidth="7.4" strokeLinecap="round" />
       <path d="M9.2 24h25.1v12.5a7 7 0 0 1-7 7H16.2a7 7 0 0 1-7-7z" fill="currentColor" />
-      <rect x="11.6" y="45.4" width="20.6" height="7.4" rx="2.4" fill="currentColor" />
+      <path d="M12.5 44.9h18.5l2 8.1a1.5 1.5 0 0 1-1.5 1.8H12a1.5 1.5 0 0 1-1.5-1.8z" fill="currentColor" />
     </>
   );
   return (
