@@ -23,7 +23,7 @@ export function AfterGame({ kit, sport, ask, result, out, attrName, onDone }: { 
   const [box, setBox] = useState(false);
   // (After a beating a school's offer comes last and quietly: story/chapter-nba.ts and nfl/world/scenes-hs.ts have somebody speak first.)
   const badly = result.score[1] - result.score[0] >= (ask.sport === "nba" ? 25 : 30);
-  const offer = (t: string) => /^New offers?:/.test(t);
+  const offer = (t: string) => /^(New offers?|A college wants you|Colleges want you):/.test(t);
   return (
     <Page title={result.won ? "Win" : "Loss"} onBack={onDone} foot={<button type="button" onClick={onDone} className="rx-cta">Done</button>}>
       <div className="cr-score" style={{ "--cr-a": clean(ask.us.c), "--cr-b": clean(ask.them.c) } as React.CSSProperties}>
