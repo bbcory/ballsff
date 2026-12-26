@@ -162,6 +162,7 @@ export class CareerDown {
       return "Stay in and pick up the rusher who comes free.";
     }
     const man = me.man ? sim.byId.get(me.man) : undefined;
+    if (sim.oo?.guard && man) return `${man.p.n.split(" ").slice(-1)[0]} is yours, all the way.`;
     if (me.role.startsWith("DL")) return "Beat your blocker.";
     if (sim.rushes(me)) return "You're blitzing. Get to the quarterback.";
     if (man) return `Man coverage on ${man.p.n.split(" ").slice(-1)[0]}.`;
@@ -169,6 +170,16 @@ export class CareerDown {
     return z ? (z[2] ? "Deep zone. Keep everything in front of you." : "Short zone. Break on the throw.") : "Help over the top.";
   }
 
+  private duelWin(e: string) {
+    const [, what, a, , grade] = e.split(":"), oo = this.sim.oo!;
+    if (oo.me === this.me.id && !oo.guard) {
+      if (what === "break" && a === "open" && Number(grade) > 0) (this.bump(grade === "2" ? "cut:perfect" : "cut:good", 0.6), grade === "2" && this.bump("shook", 0.15));
+      else if (what === "line" && a === "by") this.bump("shook", grade === "2" ? 0.1 : 0.05);
+    } else if (oo.guard && oo.foe === this.me.id && what === "d") {
+      if (a === "read") this.bump("jumped.route", grade === "2" ? 0.3 : 0.2);
+      else if (a === "held") this.bump("jam", grade === "2" ? 0.15 : 0.1);
+    }
+  }
   private bump(k: string, n = 1) {
     this.feats[k] = (this.feats[k] ?? 0) + n;
   }
@@ -278,7 +289,9 @@ export class CareerDown {
       else if (e.startsWith("shook:") && e.split(":")[1] === me.id) this.bump("shook");
       else if (e.startsWith("jumped:") && e.split(":")[2] === me.id) this.bump("jumped.route");
       else if (e.startsWith("shook:") && e.split(":")[2] === me.id) this.bump("got.shook");
-      else if (e.startsWith("jam:") && me.man === e.split(":")[1]) this.bump("jam");
+      // Receiver against corner: what he wins there, in parts of the old ones, since it happens on nearly every down and those once or twice a game.
+      else if (e.startsWith("oo:") && sim.oo) this.duelWin(e);
+      else if (e.startsWith("jam:") && !sim.oo && me.man === e.split(":")[1]) this.bump("jam");
       else if (e.startsWith("catch:") && e.split(":")[2] === me.id) this.bump(`catch.${e.split(":")[1]}`);
       else if (e.startsWith("snag:") && this.thrownTo === me.id) this.bump(e.replace(":", "."));
       else if (e.startsWith("placed:") && this.job === "qb") this.bump(`placed.${e.split(":")[1]}`);
@@ -616,6 +629,8 @@ export function cpuQuarterback(sim: PlaySim, me: Ent, chem: number, fed = 0) {
   if (oo) {
     sim.eyes = me.id;
     if (duelWon(sim)) return void sim.throwTo(me.id, 0.2, [0, 0], me.y > 17 ? "lob" : me.y > 5 ? "touch" : "bullet");
+    // (Never in the middle of a read: what the corner is being shown he gets to answer. Only a man about to be hit can't wait.)
+    if (oo.guard && oo.lean && !oo.lean.answered && sim.pressure < 0.9) return;
     // (Against a person's corner he tries his man late even covered, now and then: it is his down.)
     if (oo.guard && sim.t > 2.5 && oo.stance.side + Math.round(oo.off.at * 100) % 3 !== 0) return void sim.throwTo(me.id, 0.2, [0, 0], me.y > 17 ? "lob" : "touch");
     if (sim.t < 3 && sim.pressure < 0.82) return;
