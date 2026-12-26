@@ -33,6 +33,15 @@ describe("two men up for one ball", () => {
     expect(twoFor(end("wr", "cb", 0, 0, "caught"), end("cb", "wr", -0.9, 0, "robbed", { stance: "run" }), H)).toBeNull();
     expect(twoFor(end("wr", "cb", 0, 0, "robbed"), end("cb", "wr", -0.9, 0, "knocked"), H)).toBeNull();
   });
+  it("pressed very late, he comes in partway and is never hurried past what an arm can do", () => {
+    for (const lead of [0.02, 0.06, 0.1, 0.2]) {
+      for (const [id, most] of [["twOver", 2], ["dfCross", 1.4]] as const) {
+        for (let t = lead; t > 1 / 60; t -= 1 / 60) expect(frameAt(t - 1 / 60, lead, id) - frameAt(t, lead, id)).toBeLessThanOrEqual(most / 2 + 1e-9);
+      }
+    }
+    expect(frameAt(0.06, 0.06)).toBeCloseTo(4.4);
+    expect(frameAt(0, 0.06)).toBe(CONTACT);
+  });
   it("both are at the same frame at the contact, whenever they pressed, and run on at real speed", () => {
     for (const lead of [0.15, 0.27, 0.45]) {
       expect(frameAt(lead, lead)).toBeCloseTo(0);
