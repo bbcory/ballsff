@@ -944,7 +944,7 @@ export interface Street {
   keep(x: number, y: number, z: number, sock: number): boolean;
   /** Where cloth goes round his leg he is a little slimmer than the cloth, whatever his build. */
   slim?: ((x: number, y: number, z: number, out: number[], sock: number) => void) | undefined;
-  dress(o: { g: Pile; part(p: Part, kind: number): void; fit(p: Shaped): Part; socks(into?: { low: number; top?: number }): void; skull: Skull; level: Level }): void;
+  dress(o: { g: Pile; part(p: Part, kind: number): void; fit(p: Shaped): Part; socks(into?: { low?: number; top?: number; kind?: number }): void; skull: Skull; level: Level }): void;
   /** What of his other gear still goes on (wristbands on bare arms). */
   also?: HeroSpec["gear"] | undefined;
   /** His number on the front and back, in these colors. */
@@ -1569,10 +1569,10 @@ export function makeArcade(
   const fing = (p: Part): Part => (ath.hasFingers ? p : { ...p, bi: p.bi.map((b) => hostOf(b)) });
   const lid = !!fb?.helmet;
   // (`into` a low shoe: further down, and slim enough there for the shoe whatever leg is in it.)
-  const socks = (into?: { low: number; top?: number }) => {
+  const socks = (into?: { low?: number; top?: number; kind?: number }) => {
     const [low, high] = [into?.low ?? 0.095, into?.top ?? top];
     // The cuff comes down to where he wears it.
-    part(shaped(d["sock"]!, w), K.sock, {
+    part(shaped(d["sock"]!, w), into?.kind ?? K.sock, {
       k1: Math.round((high / 0.3) * 255),
       at: (x, y, z, out) => {
         out[1] = low + ((y - 0.095) / 0.167) * (high - low);
@@ -1582,7 +1582,7 @@ export function makeArcade(
           lerp(0.0054, 0.0168, t),
           clamp((y - 0.042) / 0.26),
         ];
-        const k = lerp(0.8, 1, smooth((high - 0.12) / 0.14)) * (into ? lerp(0.74, 1, smooth((out[1]! - 0.088) / 0.05)) : 1);
+        const k = lerp(0.8, 1, smooth((high - 0.12) / 0.14)) * (into?.low ? lerp(0.74, 1, smooth((out[1]! - into.low - 0.026) / 0.05)) : 1);
         out[0] = cx + (x - Math.sign(x) * lerp(0.1105, 0.0799, c0)) * k;
         out[2] = cz + (z - lerp(0.0054, 0.0168, c0)) * k;
       },

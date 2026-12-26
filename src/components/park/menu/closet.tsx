@@ -146,7 +146,7 @@ export function Closet({ me, onClose }: { me?: Me | undefined; onClose: () => vo
             // (Sideways the colors stand beside two choices, and under three.)
             <div className={`shrink-0 ${tints.length < 3 ? "landscape:flex landscape:items-center landscape:gap-3" : ""}`}>
               <div className={`mb-2 flex items-center gap-1.5 ${tints.length < 3 ? "landscape:mb-0 landscape:shrink-0" : "landscape:mb-1"}`}>
-                <h2 className="mr-1 font-display text-xl font-normal leading-none">Color</h2>
+                <h2 className={tints.length > 3 ? "sr-only" : "mr-1 font-display text-xl font-normal leading-none"}>Color</h2>
                 {tints.length > 1 &&
                   tints.map((t, i) => (
                     <button key={t.of} type="button" aria-pressed={t === tint} onClick={() => setSlot(i)} className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-2xl px-2 text-[15px] font-bold landscape:px-3 ${t === tint ? "bg-surface-2 ring-2 ring-foreground" : "bg-surface"}`}>
