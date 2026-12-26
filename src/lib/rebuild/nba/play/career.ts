@@ -225,8 +225,8 @@ export const TO_SHOOT: Record<"hs" | "college" | "pro", readonly [full: number, 
 export const SIG_STEPS = 25 * 60;
 /** With the tap: three trips each way, counted as times the ball changes hands. */
 export const SIG_TRIPS = 6;
-/** With the tap: how much faster good plays fill it, so that it comes round about three times a game. */
-export const SIG_FAST = 2.6;
+/** With the tap: how much faster good plays fill it, so that it comes round two or three times a game. */
+export const SIG_FAST = 0.95;
 /** With the tap: one that is full and never used comes on by itself with this much of the game left (steps). */
 export const SIG_LATE = 120 * 60;
 export const SIG_CHARGE = { make: 13, rim: 13, three: 17, dunk: 18, assist: 16, steal: 18, block: 18, stop: 9, reb: 7, oreb: 11, beat: 6, turnover: -12, forced: -8 } as const;
