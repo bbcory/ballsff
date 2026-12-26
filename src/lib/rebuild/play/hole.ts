@@ -19,7 +19,7 @@ export const HOLE = {
   sink: 0.2,
   goes: 0.5,
   /** This long after he has gone a flick is still good; the first part of it, from his hips on, is perfect. */
-  after: 0.2,
+  after: 0.13,
   fakes: 0.4,
   /** At most so many fakes: then it is real. */
   most: 1,
