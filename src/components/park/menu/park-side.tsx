@@ -37,6 +37,8 @@ export interface Feature {
   /** What is counted. Two of three who didn't know the card asked: 22 of what? */
   unit?: string | undefined;
   tap?: string | undefined;
+  /** What the button says while there is no number yet. */
+  start?: string | undefined;
   /** Whose number it is, when it isn't his own: that man's picture. He is there in the first place, so the line says what the game is only to somebody new. */
   face?: string | undefined;
   /** Something that is only got here, by a score. */
@@ -55,7 +57,7 @@ export const times = (n: number, word: string) => `${word} ${n === 1 ? "once" : 
 
 const Dot = ({ c }: { c: string }) => <span className="inline-block h-3.5 w-3.5 shrink-0 rounded-full border border-foreground/50" style={{ background: c }} aria-hidden />;
 
-function FeatureCard({ name, line, best, short, under = "Your best", tap = "Beat it", unit, face, onOpen, prize }: Feature) {
+function FeatureCard({ name, line, best, short, under = "Your best", tap = "Beat it", start = "Try it", unit, face, onOpen, prize }: Feature) {
   const won = !!prize && best >= prize.at;
   return (
     <button type="button" onClick={onOpen} aria-label={`${name}. ${best ? `${under}: ${best}` : line}${prize ? `. ${prize.name} ${won ? "won" : `at ${prize.at}`}` : ""}`} className="relative flex w-full items-stretch gap-3 overflow-hidden rounded-2xl border border-border bg-surface p-3.5 text-left active:scale-[.985] landscape:h-full">
@@ -69,7 +71,7 @@ function FeatureCard({ name, line, best, short, under = "Your best", tap = "Beat
           </span>
         )}
         <span className="mt-auto pt-3">
-          <span className="grid min-h-12 w-full place-items-center rounded-xl bg-foreground px-4 text-[1.0625rem] font-bold text-background">{best ? tap : "Try it"}</span>
+          <span className="grid min-h-12 w-full place-items-center rounded-xl bg-foreground px-4 text-[1.0625rem] font-bold text-background">{best ? tap : start}</span>
         </span>
       </span>
       {best > 0 && (
