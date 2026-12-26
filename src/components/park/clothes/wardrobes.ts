@@ -9,6 +9,7 @@
  * What a person wears himself that none of them holds is added on top: one paint more, until he changes clothes.
  * Worked out from the teams' own outfits, so a new team or a new look for one can't fall outside (wardrobes.test.ts).
  */
+import { parkField } from "@/lib/park/field";
 import { FOOTBALL_TEAMS } from "@/lib/park/football/teams";
 import { PARK_TEAMS } from "@/lib/park/game/teams";
 import { footballOutfits } from "./football-outfits";
@@ -33,20 +34,25 @@ export function wardrobes(): readonly (readonly string[])[] {
   return (made = [join(...courts), join(...lot), join(...courts, ...lot)]);
 }
 /** Which wardrobe a set of needs is rounded up to (its place in `wardrobes()`), and what it leaves out. */
-export function wardrobeOf(needs: Iterable<string>): { at: number; extra: string[] } {
+export function wardrobeOf(needs: Iterable<string>, lot = false): { at: number; extra: string[] } {
   const want = [...new Set(needs)];
-  let best = { at: 0, extra: want };
-  for (const [at, w] of wardrobes().entries()) {
-    const extra = want.filter((k) => !w.includes(k));
+  const all = wardrobes();
+  // (At the Lot the Lot's own comes first: a practice with one man dressed fits the courts' too, and would be a second
+  // paint beside the one a Lot game builds.)
+  const order = lot ? [1, 0, 2] : [0, 1, 2];
+  let best = { at: order[0]!, extra: want };
+  for (const at of order) {
+    const extra = want.filter((k) => !all[at]!.includes(k));
     // (The first that holds it all; failing that, the one that leaves the least out, the earlier of two alike.)
     if (!extra.length) return { at, extra };
-    if (at === 0 || extra.length < best.extra.length) best = { at, extra };
+    if (extra.length < best.extra.length) best = { at, extra };
   }
   return best;
 }
 /** For `dressGame`: a game's needs, rounded up. Nobody dressed stays nobody dressed (no clothes in the paint at all). */
 export function roundUp(needs: readonly string[]): string[] {
   if (!needs.length) return [];
-  const { at, extra } = wardrobeOf(needs);
+  // (Which sport: a football game has said which field it is on before anybody is dressed, lib/park/field.ts.)
+  const { at, extra } = wardrobeOf(needs, parkField()?.id === "lot");
   return [...wardrobes()[at]!, ...extra];
 }

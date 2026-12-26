@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { FOOTBALL_TEAMS } from "@/lib/park/football/teams";
 import { PARK_TEAMS } from "@/lib/park/game/teams";
 import { READY_FITS } from "./ready-fits";
+import { setParkField } from "@/lib/park/field";
 import { courtNeeds, lotNeeds, roundUp, wardrobeOf, wardrobes } from "./wardrobes";
 import { gearOfOutfit, needsOf, paintFor, type Outfit } from "./wear";
 
@@ -45,5 +46,12 @@ describe("the fixed wardrobes of the players' paint", () => {
   });
   it("leave a game where nobody is dressed without any clothes in the paint", () => {
     expect(roundUp([])).toEqual([]);
+  });
+  it("at the Lot one man dressed gets the Lot's wardrobe, the same paint as a whole Lot game", () => {
+    const one = lotNeeds(FOOTBALL_TEAMS[0]!.id).slice(0, 3);
+    expect(wardrobeOf(one, true).at).toBe(1);
+    setParkField("lot");
+    expect(paintFor(roundUp(one)).key).toBe(paintFor(all[1]!).key);
+    setParkField(null);
   });
 });
