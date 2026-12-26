@@ -134,9 +134,18 @@ export const FELT: Record<string, Record<string, Felt>> = {
       "label": "Offensive rebounds",
       "unit": "",
       "at": [
-        1.8,
-        2.5,
-        2.8
+        1.1,
+        2.2,
+        3.2
+      ]
+    },
+    "drb": {
+      "label": "Defensive rebounds",
+      "unit": "",
+      "at": [
+        6.8,
+        9.1,
+        11.5
       ]
     },
     "spd": {
@@ -161,9 +170,9 @@ export const FELT: Record<string, Record<string, Felt>> = {
       "label": "Shots at the rim that are dunks",
       "unit": "%",
       "at": [
-        34.6,
-        48.2,
-        68.5
+        36.8,
+        49.6,
+        69.7
       ]
     },
     "str": {
@@ -328,9 +337,18 @@ export const FELT: Record<string, Record<string, Felt>> = {
       "label": "Offensive rebounds",
       "unit": "",
       "at": [
-        1.6,
-        3.1,
-        3.1
+        0.5,
+        1.8,
+        2.3
+      ]
+    },
+    "drb": {
+      "label": "Defensive rebounds",
+      "unit": "",
+      "at": [
+        6,
+        8.3,
+        10.1
       ]
     },
     "spd": {
@@ -355,9 +373,9 @@ export const FELT: Record<string, Record<string, Felt>> = {
       "label": "Shots at the rim that are dunks",
       "unit": "%",
       "at": [
-        3.9,
-        9.5,
-        34.9
+        4,
+        10,
+        34.7
       ]
     },
     "str": {
@@ -518,6 +536,15 @@ export const FELT: Record<string, Record<string, Felt>> = {
         1.4
       ]
     },
+    "drb": {
+      "label": "Defensive rebounds",
+      "unit": "",
+      "at": [
+        1.3,
+        2.8,
+        5.4
+      ]
+    },
     "spd": {
       "label": "Running speed",
       "unit": " mph",
@@ -540,9 +567,9 @@ export const FELT: Record<string, Record<string, Felt>> = {
       "label": "Shots at the rim that are dunks",
       "unit": "%",
       "at": [
-        30.1,
-        60.6,
-        83.9
+        29.4,
+        62.1,
+        84.5
       ]
     },
     "str": {
@@ -649,13 +676,13 @@ export const FELT: Record<string, Record<string, Felt>> = {
         1.9
       ]
     },
-    "orb": {
-      "label": "Offensive rebounds",
+    "drb": {
+      "label": "Defensive rebounds",
       "unit": "",
       "at": [
-        0.3,
-        0.5,
-        0.6
+        3.4,
+        5.4,
+        7.2
       ]
     },
     "spd": {
@@ -681,8 +708,8 @@ export const FELT: Record<string, Record<string, Felt>> = {
       "unit": "%",
       "at": [
         0.9,
-        3,
-        14.4
+        3.2,
+        13.1
       ]
     },
     "str": {
@@ -901,9 +928,18 @@ export const FELT: Record<string, Record<string, Felt>> = {
       "label": "Offensive rebounds",
       "unit": "",
       "at": [
-        0.2,
         0.3,
-        0.5
+        0.4,
+        0.6
+      ]
+    },
+    "drb": {
+      "label": "Defensive rebounds",
+      "unit": "",
+      "at": [
+        1.5,
+        4.3,
+        5.7
       ]
     },
     "spd": {
@@ -929,8 +965,8 @@ export const FELT: Record<string, Record<string, Felt>> = {
       "unit": "%",
       "at": [
         0,
-        7,
-        18.2
+        6.9,
+        18.6
       ]
     },
     "sta": {
