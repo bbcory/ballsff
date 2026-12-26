@@ -32,7 +32,8 @@ const DRIVE = (["goDrive", "goJog", "goRun"] as const).map((g) => [g, pace(g)] a
 const HEAVY = (["goWalk", "goJog", "goPound"] as const).map((g) => [g, pace(g)] as const);
 
 const top = (g: keyof typeof FULL) => [g, (FULL[g].far * 30) / FULL[g].n] as const;
-const LIGHT_UP: readonly (readonly [Gait, number])[] = [...LIGHT, top("goFull")];
+// (Not by way of the core's sprint, which sits: from its run on he stands up as he gets faster.)
+const LIGHT_UP: readonly (readonly [Gait, number])[] = [...LIGHT.slice(0, 3), top("goFull")];
 const HEAVY_UP: readonly (readonly [Gait, number])[] = [...HEAVY, top("goFullBig")];
 
 /** The most rounds a second his legs make. */

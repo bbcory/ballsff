@@ -100,7 +100,32 @@ def ckOff():
         [("p", -20, 0.4, *spot(w, 0.15, 0.06, 0.1)), ("n", -20, 5.2, *spot(w, -0.17, -0.03, 0.3)), ("p", 3.6, 6.8, 0.0, 0.0), ("n", 8.6, 12.0, 0.02, 0.0)], w)
 
 
-def flat(id_, n, far, hump, *a, **k):
+def pumps(r, n, front, back, bent, out):
+    """His arms as a sprinter's: the elbow stays bent (`bent` = degrees in front, behind), the whole of it goes from the shoulder, chin in front, past the hip behind, and close
+    to him. At one speed nearly all the way: the game lets no arm turn faster than 7.5 radians a second when he only runs."""
+    m = Man(n, 0.0)
+    m.q, m.h = norm(np.array(r["q"], float)), np.array(r["h"], float)
+    x = 2 * np.pi * np.arange(n) / n
+    for s, sg in (("p", -1), ("n", 1)):
+        w = sg * (np.cos(x) + np.cos(3 * x) / 9) / (1 + 1 / 9)
+        u = (w + 1) / 2
+        a, b = np.radians(back + (front - back) * u), np.radians(bent[1] + (bent[0] - bent[1]) * u + 30 * (1 - w * w))  # (closer as it goes past his thigh)
+        A, B, C = (JP[I(j + s)] for j in ("arm", "fore", "hand"))
+        up, fore, o = np.linalg.norm(B - A), np.linalg.norm(C - B), SGN[s]
+        side = np.stack([o * np.sin(np.radians(out + 18 * (1 - w * w))), -np.cos(a), np.sin(a)], 1)
+        # (The forearm comes in across him in front, and goes straight back behind.)
+        lower = np.stack([-o * (-0.10 + 0.42 * u), -np.cos(a + b), np.sin(a + b)], 1)
+        elbow = A + norm(side) * up
+        at = elbow + norm(lower) * fore
+        keys = lambda v: [(i, tuple(v[i])) for i in range(n)]
+        thumb = norm(np.cross(np.cross(norm(lower), [0.0, 0, 1]), norm(lower)) + 1e-6)
+        m.arm(s, keys(at), keys(norm(lower)), keys(norm(np.stack([-o * np.ones(n), 0.15 * np.ones(n), 0.0 * w], 1))), keys(norm(elbow - (A + at) / 2)))
+        # Loosely closed.
+        m.q[:, I("fing" + s)] = axis(norm(np.cross(ALONG[s], PALM[s])), np.full(n, 0.95))
+    return m.q
+
+
+def flat(id_, n, far, hump, swing, *a, **k):
     """One round of a run (pk_runs.py), with a hump of its own: when in the swing the knee is highest, and when the leg is most folded."""
     import pk_runs as PR
     PR.BASE["full"] = (n, far)
@@ -108,6 +133,7 @@ def flat(id_, n, far, hump, *a, **k):
     old, PR.astand.HUMP[:] = list(PR.astand.HUMP), hump
     r = PR.MOVES.pop(id_)()
     PR.astand.HUMP[:] = old
+    r = {**r, "q": pumps(r, n, *swing)}
     return {**r, "path": np.zeros((n, 3)), "drawn": np.stack([np.zeros(n), far * np.arange(n) / n, np.zeros(n)], 1)}
 
 
@@ -118,14 +144,14 @@ EARLY = [(0.63, 1.5), (0.40, 1.25)]
 @move
 def goFull():
     # flat out: tall and leaning into it, heel to his seat, knee up at the hip, the arms long; a round covers two of his height
-    return {**flat("goFull", 14, 2.05, EARLY, (1.58, 2.25, 0.12), 0.19, 0.505, 0.040, 0.27, 0.075, 0.27, 0.40, 1.2, 1.0, coil=0.56, tip=0.05, back=0.03, split=0.26, eye=1.0,
+    return {**flat("goFull", 14, 2.05, EARLY, (50, -64, (96, 66), 20), (1.58, 2.25, 0.12), 0.19, 0.505, 0.040, 0.27, 0.075, 0.27, 0.40, 1.2, 1.0, coil=0.56, tip=0.05, back=0.03, split=0.26, eye=1.0,
                    arms=lambda R: (R.at(R.CHIN, 0, 0.02, 0.0), R.at(R.POCKET, -0.04, 0.05, -0.06))), "like": "goSprint"}
 
 
 @move
 def goFullBig():
     # a big man flat out: shorter and lower over the grass, feet wide, more lean, shoulders going from side to side, elbows out
-    return {**flat("goFullBig", 15, 1.80, [(0.60, 1.5), (0.46, 1.35)], (1.34, 1.95, 0.09), 0.235, 0.484, 0.034, 0.36, 0.120, 0.20, 0.28, 1.1, 0.8, coil=0.50, sway=0.03, tip=0.10, back=0.06, split=0.20, eye=0.95, sway2=0.06,
+    return {**flat("goFullBig", 15, 1.80, [(0.60, 1.5), (0.46, 1.35)], (40, -56, (92, 66), 32), (1.34, 1.95, 0.09), 0.235, 0.484, 0.034, 0.36, 0.120, 0.20, 0.28, 1.1, 0.8, coil=0.50, sway=0.03, tip=0.10, back=0.06, split=0.20, eye=0.95, sway2=0.06,
                    arms=lambda R: (R.at(R.CHIN, -0.05, -0.02, 0.03), R.at(R.POCKET, -0.09, 0.07, -0.03))), "like": "goPound"}
 
 

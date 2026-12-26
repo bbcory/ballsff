@@ -11,24 +11,27 @@ localStorage.setItem("bb-arcade", "1");
 const q = new URLSearchParams(location.search), g = 1 / 60, H = 6.5, YD = 2.05, old = q.has("old");
 await Promise.all([loadAthletes("nfl"), loadHero(1, true), want("nfl-cut")]);
 flatOut(!old);
-const ROWS: [string, number, "light" | "heavy", number, number][] = [["a fast receiver, 9.8", 0, "light", 9.8, 9.8], ["a big lineman, 7.6", 2, "heavy", 7.6, 7.6], ["a receiver, 4 up to 9.8", 0, "light", 4, 9.8], ["a lineman, 3 up to 7.6", 2, "heavy", 3, 7.6]];
+const ROWS: [string, number, "light" | "heavy", number, number][] = [["a fast receiver, 9.8", 0, "light", 9.8, 9.8], ["a receiver, 6.5", 0, "light", 6.5, 6.5], ["a big lineman, 7.6", 2, "heavy", 7.6, 7.6], ["a receiver, 4 up to 9.8", 0, "light", 4, 9.8], ["a lineman, 3 up to 7.6", 2, "heavy", 3, 7.6]];
 const cv = document.getElementById("c") as HTMLCanvasElement, [w, h, cols, foot] = [280, 230, 12, 34]; Object.assign(cv.style, { width: `${w}px`, height: `${h}px` });
 const lines = ROWS.flatMap((r) => (r[3] === r[4] ? [[r, 0], [r, 1]] : [[r, 0]])) as [(typeof ROWS)[number], number][];
 const out = Object.assign(document.createElement("canvas"), { width: w * cols, height: lines.length * (h + foot) }), x2 = out.getContext("2d")!; x2.fillStyle = "#111"; x2.fillRect(0, 0, out.width, out.height);
 for (const [k, [[name, size, how, from, to], view]] of lines.entries()) {
   const s = new Show(cv, "nfl", "ctJump", size, false) as any, ath = s.men[0].ath as Athlete, top = k * (h + foot), up = from !== to;
   s.ball.visible = false; s.r.setPixelRatio(1); s.r.setSize(w, h, false);
-  const most = [0, 0, 0], slid: number[] = [], steps: number[] = [], hips: number[] = [], lean: number[] = []; let n = 0, past: THREE.Vector3[] = [];
+  const most = [0, 0, 0], slid: number[] = [], steps: number[] = [], hips: number[] = [], lean: number[] = [], elbow: number[] = []; let n = 0, past: THREE.Vector3[] = [];
   const down: ({ at: THREE.Vector3; mark: THREE.Mesh; t: number } | null)[] = [null, null];
   for (let i = 0; i < 400 && n < cols; i++) {
     const t = i * g - 2, v = up ? from + (to - from) * Math.max(0, Math.min(1, t / 1.5)) : from;
     ath.root.position.z += (v / YD) * H * g; ath.root.updateMatrixWorld(true);
     ath.move({ dt: g, vf: v / YD, vl: 0, af: up && t > 0 && t < 1.5 ? ((to - from) / 1.5 / YD) * 0.8 : 0, al: 0, low: false, ball: false, snap: i === 0, clock: i * g, seed: 0.3, arcade: how } as never);
-    ath.finish(new Drive(), g, i === 0); ath.steady(g, 7.5, [i < 2, i < 2]); ath.root.updateMatrixWorld(true);
+    // (Loosely closed: the stage would have to say so.)
+    if (!old) ath.shape[0] = ath.shape[1] = v > 5.5 ? "fist" : "easy";
+    ath.finish(new Drive(), g, i === 0); ath.steady(g, Number(q.get("arms") ?? 7.5), [i < 2, i < 2]); ath.root.updateMatrixWorld(true);
     const now = ath.bones.map((b) => b.getWorldPosition(new THREE.Vector3()).multiplyScalar(YD / H)), hip = now[0]!, chest = now[BI.chest]!;
     if (t > -0.5) {
       const d0 = hip.clone().sub(past[0]!), rel = (...js: number[]) => Math.max(...js.map((j) => now[j]!.clone().sub(past[j]!).sub(d0).length()));
       [Math.abs(d0.y), rel(BI.head, BI.chest), rel(BI.handp, BI.handn, BI.footp, BI.footn)].forEach((x, j) => (most[j] = Math.max(most[j]!, x)));
+      const [ua, ub, uc] = [BI.armn, BI.foren, BI.handn].map((j) => now[j]!) as [THREE.Vector3, THREE.Vector3, THREE.Vector3]; elbow.push(ua.clone().sub(ub).angleTo(uc.clone().sub(ub)) * 57.3);
       hips.push(hip.y / YD); lean.push(Math.atan2(chest.z - hip.z, chest.y - hip.y) * 57.3);
       for (const f of [0, 1] as const) {
         const j = f ? BI.toen : BI.toep, toe = now[j]!, was = down[f];
@@ -53,7 +56,7 @@ for (const [k, [[name, size, how, from, to], view]] of lines.entries()) {
   }
   const gaps = steps.slice(1).map((x, i) => x - steps[i]!), avg = (l: number[]) => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length);
   x2.font = "14px monospace"; x2.fillStyle = "#9be29b";
-  x2.fillText(`${name}: a foot that's down slides ${avg(slid).toFixed(2)} yd/s on average, ${Math.max(0, ...slid).toFixed(2)} at most   steps every ${Math.min(...gaps).toFixed(2)} to ${Math.max(...gaps).toFixed(2)} s   hips ${Math.min(...hips).toFixed(2)} to ${Math.max(...hips).toFixed(2)}   leans ${avg(lean).toFixed(0)} deg   most in 1/60 s: hips up ${most[0]!.toFixed(2)}, head ${most[1]!.toFixed(2)}, hands and feet ${most[2]!.toFixed(2)}`, 8, top + h + 22);
+  x2.fillText(`${name}: a foot that's down slides ${avg(slid).toFixed(2)} yd/s on average, ${Math.max(0, ...slid).toFixed(2)} at most   steps every ${Math.min(...gaps).toFixed(2)} to ${Math.max(...gaps).toFixed(2)} s   hips ${Math.min(...hips).toFixed(2)} to ${Math.max(...hips).toFixed(2)}   leans ${avg(lean).toFixed(0)} deg   elbow ${Math.min(...elbow).toFixed(0)} to ${Math.max(...elbow).toFixed(0)} deg   most in 1/60 s: hips up ${most[0]!.toFixed(2)}, head ${most[1]!.toFixed(2)}, hands and feet ${most[2]!.toFixed(2)}`, 8, top + h + 22);
   s.end();
 }
 await fetch(`/shot?name=${q.get("save") ?? "sheets/runs"}`, { method: "POST", body: await new Promise<Blob>((ok) => out.toBlob((b) => ok(b!))) });
