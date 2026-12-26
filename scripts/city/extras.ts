@@ -123,7 +123,7 @@ export function skirt(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: s
   return () => (mesh.removeFromParent(), g.dispose(), mat.dispose());
 }
 /** Biscuit: small, cream with brown patches, one ear up and one down. Faces +z, about two feet long, in feet. One draw. */
-export function biscuit(fine = true): { mesh: THREE.Mesh; /** Where the lead is tied. */ neck: THREE.Vector3; gone(): void } {
+export function biscuit(fine = true, trots = false): { mesh: THREE.Mesh; /** Where the lead is tied. */ neck: THREE.Vector3; gone(): void } {
   const [CREAM, TAN, DARK, RED, WHITE] = ["#f0e2c8", "#a8683c", "#1d1820", "#e8735a", "#ffffff"].map((c) => new THREE.Color(c)) as [THREE.Color, THREE.Color, THREE.Color, THREE.Color, THREE.Color];
   const [p, n, c] = [[] as number[], [] as number[], [] as number[]];
   const tip = new THREE.Matrix4().makeTranslation(0, 1.55, 0.75).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-0.12, 0.25, 0.2))).multiply(new THREE.Matrix4().makeTranslation(0, -1.55, -0.75));
@@ -149,12 +149,15 @@ export function biscuit(fine = true): { mesh: THREE.Mesh; /** Where the lead is 
   ball(TAN, 0.4, [0.03, 1.12, -0.16], [0.95, 0.86, 1.05]);
   limb(CREAM, [0, 1.2, 0.5], [0, 1.62, 0.74], 0.31, 0.25);
   for (const x of [-0.22, 0.22]) {
-    limb(CREAM, [x, 0.95, 0.46], [x, 0.12, 0.5], 0.17, 0.115);
-    ball(CREAM, 0.15, [x, 0.1, 0.55], [1, 0.68, 1.35]);
+    // Trotting: a front leg and the hind leg across from it are ahead, the other two behind.
+    const [f, h] = trots ? (x > 0 ? [0.3, -0.24] : [-0.26, 0.26]) : [0, 0];
+    const up = trots && f < 0 ? 0.12 : 0;
+    limb(CREAM, [x, 0.95, 0.46], [x, 0.12 + up, 0.5 + f], 0.17, 0.115);
+    ball(CREAM, 0.15, [x, 0.1 + up, 0.55 + f], [1, 0.68, 1.35]);
     ball(CREAM, 0.24, [x, 0.92, -0.5], [0.75, 1.15, 1]);
-    limb(CREAM, [x, 0.8, -0.52], [x, 0.42, -0.68], 0.17, 0.115);
-    limb(CREAM, [x, 0.45, -0.68], [x, 0.12, -0.6], 0.115, 0.105);
-    ball(CREAM, 0.15, [x, 0.1, -0.53], [1, 0.68, 1.35]);
+    limb(CREAM, [x, 0.8, -0.52], [x, 0.45, -0.68 + h * 0.5], 0.17, 0.115);
+    limb(CREAM, [x, 0.47, -0.68 + h * 0.5], [x, 0.12, -0.6 + h], 0.12, 0.105);
+    ball(CREAM, 0.15, [x, 0.1, -0.53 + h], [1, 0.68, 1.35]);
   }
   // The tail, up and round.
   for (let i = 0; i < 8; i++) { const a = i / 7; ball(i > 5 ? CREAM : TAN, 0.11 - a * 0.02, [0, 1.22 + Math.sin(a * 2.4) * 0.42, -0.78 - Math.sin(a * 3) * 0.2 + a * 0.12]); }
