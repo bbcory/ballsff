@@ -164,8 +164,10 @@ export class AirPractice extends PlaySim {
     if (w.ball && this.t - this.gone > this.react) return this.plays(m, -0.25);
     // He sees what the man did a moment ago, not what he is doing.
     const was = this.past.find((p) => p.t >= this.t - this.react) ?? this.past[0]!;
-    const deep = m.y > was.y + 2.6 && was.vy > 2;
-    m.stick = toward(m, was.x + was.vx * 0.22, was.y + (deep ? 5 : 1) + was.vy * 0.22, deep ? 0.72 : 1);
+    // On top of him he gives ground early and then runs with him, a step inside; passed, he chases.
+    const gap = m.y - was.y, up = was.vy > 3, inside = r.x < FIELD_W / 2 ? 0.8 : -0.8;
+    const easy = gap > 4.2 && !up ? 0.3 : gap > 5.5 ? 0.6 : 1;
+    m.stick = toward(m, was.x + inside + was.vx * 0.35, was.y + was.vy * (up ? 0.55 : 0.3) + (gap > 0 ? 1.4 : 0.2), easy);
   }
 }
 const toward = (m: Man, x: number, y: number, k = 1): [number, number] => {
