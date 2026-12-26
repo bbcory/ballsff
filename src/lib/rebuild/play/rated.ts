@@ -26,18 +26,20 @@ export const RUSH = {
   burstFor: 0.9,
   /** Off with the snap, and past his man before he is set: how often, and when he is by him (Acceleration). */
   jump: (p: Player) => up(p, "acc", 0.003),
-  jumpAt: 1.45,
+  jumpAt: 0.9,
   /** He reads the blocker wrong, sees it in time and changes his hands: how often a wrong move becomes the right one (Awareness). */
   fix: (p: Player) => up(p, "awr", 0.02),
 };
 /** Chasing the ball: speed over his own (Pursuit). */
 export const CHASE = (p: Player) => up(p, "pur", 0.0035);
 /** He has him, or nearly: a tackle he would have missed that he makes after all, how much farther he reaches, and yards the runner doesn't fall forward (Tackling). */
-export const TACKLE = { again: (p: Player) => up(p, "tak", 0.02), reach: (p: Player) => up(p, "tak", 0.016), stop: (p: Player) => up(p, "tak", 0.1) };
+export const TACKLE = { again: (p: Player) => up(p, "tak", 0.03), reach: (p: Player) => up(p, "tak", 0.016), stop: (p: Player) => up(p, "tak", 0.055) };
 /** Rushing, with the throw going by him: he gets a hand up (Ball skills), the farther from its way the better he feels it coming (Zone coverage). */
 export const BAT = { odds: (p: Player) => up(p, "bsk", 0.0036), near: (p: Player) => 1.4 + up(p, "zon", 0.035), pick: 0.12 };
 /**
- * They know who he is: the better he is as a whole, the more help the line gives against him (seconds more on a pass, on a run). It keeps what a good
+ * They know who he is, the passer too (`rid`: how often he gets rid of it with this man on him: a pressure and no sack): the better he is as a whole, the more help the line gives against him (seconds more on a pass, on a run). It keeps what a good
  * one gets done in a game about where it was, while each rating by itself still shows.
  */
-export const RESPECT = { pass: (p: Player) => Math.max(0, p.ovr - 60) * 0.1, run: (p: Player) => Math.max(0, p.ovr - 60) * 0.04 };
+export const RESPECT = { pass: (p: Player) => known(p) * 2.6, run: (p: Player) => known(p) * 1.1, rid: (p: Player) => known(p) * 0.5 };
+/** 0 at 60, all of it from 80 on: one rating more must not cost him at another. */
+const known = (p: Player) => Math.max(0, Math.min(1, (p.ovr - 60) / 20));

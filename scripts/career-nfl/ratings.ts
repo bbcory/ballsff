@@ -97,20 +97,23 @@ function game(r: Ratings, k: string, seed: number): Tally {
     let top = 0, to10 = 0;
     [seen.was, seen.now, seen.at] = [null, null, 0];
     const rusher = d.job === "def" && s.rushes(d.me) && s.o.play.kind === "pass";
-    let [bk, loose] = [0, 0];
+    let [bk, loose, stun, miss] = [0, 0, 0, 0];
     for (let i = 0; i < 2400 && !s.result; i++) {
       if (s.phase === "pre") s.snap(); else thumb(d, k, rng);
       d.step();
       const v = Math.hypot(d.me.vx, d.me.vy);
       if (v > top) top = v;
       if (!to10 && v > 5.5) to10 = s.t;
+      if (d.job === "def" && s.phase === "run" && d.me.stun > 0.4 && stun <= 0) miss++;
+      stun = d.me.stun;
       if (rusher && s.phase === "live") { const m = d.me.mark ? s.byId.get(d.me.mark) : undefined; if (m && !d.me.free) bk = Math.max(bk, -0.6 - m.y); if (d.me.free && !loose) loose = s.t; }
     }
     const p = d.report(), x = p.result, me = d.me.id;
     g.done(p);
     worth += p.score;
+    if (d.job === "def") { const got = x.by === me && ["run", "pass", "fum"].includes(x.kind) ? 1 : 0; if (miss || got) add(T, "tackles he misses %", 100 * miss, miss + got); }
     if (x.by === me && (x.kind === "run" || x.kind === "pass")) add(T, "yards on his tackles", x.yards);
-    if (rusher) { add(T, "blocker driven back, yards", bk); add(T, "free of his blocker %", loose ? 100 : 0); add(T, "past him in a second and a half %", loose && loose < 1.5 ? 100 : 0); if (loose) add(T, "seconds to get free", loose); }
+    if (rusher) { add(T, "blocker driven back, yards", bk); add(T, "free of his blocker %", loose ? 100 : 0); add(T, "past him in a second %", loose && loose < 1 ? 100 : 0); if (loose) add(T, "seconds to get free", loose); }
     if (/^Batted/.test(x.note) && x.by === me) add(T, "throws batted a game", 1, 0);
     if (top > 5) add(T, "top speed, mph", top * 2.0455);
     for (const [q, v] of Object.entries(p.feats as Record<string, number>)) f[q] = (f[q] ?? 0) + v;
@@ -135,14 +138,14 @@ function game(r: Ratings, k: string, seed: number): Tally {
 const JOB: Record<string, string[]> = {
   tup: ["pass.pressure a game", "sck a game", "throws caught %"], ths: ["short throws caught %"], thm: ["middle throws caught %"], thd: ["deep throws caught %"], thp: ["deep throws caught %", "yards a throw"], tor: ["pass.move a game", "throws caught %"],
   vis: ["yards a run", "runs for nothing %", "runs of 10 or more %"], pow: ["run.broken a game", "yards a run"], bsc: ["fum a game"], cth: ["throws to him caught %"], rte: ["rec.cut a game", "rec.open a game"], rel: ["rec.open a game", "rec.cut a game"], cit: ["rec.tough a game", "throws to him caught %"], yac: ["yards after the catch"], pbk: ["blk.pass a game", "sck a game"], rbk: ["blk.run a game"],
-  pur: ["tkl a game"], prf: ["seconds to get free", "free of his blocker %", "def.pressure a game", "sack a game"], prp: ["blocker driven back, yards", "free of his blocker %", "def.pressure a game", "sack a game"], rsh: ["tkl a game", "tfl a game", "def.tackle a game"], tak: ["yards on his tackles", "tkl a game", "tfl a game", "def.tackle a game"], zon: [...(pos === "EDGE" ? ["throws batted a game"] : []), "def.jumped a game", "pd a game", "dint a game"], man: ["def.blanket a game", "pd a game"], bsk: ["dint a game", "pd a game", "throws batted a game"], bli: ["def.pressure a game", "sack a game"], prs: ["def.jam a game", "def.blanket a game"],
+  pur: ["tkl a game"], prf: ["seconds to get free", "free of his blocker %", "def.pressure a game", "sack a game"], prp: ["blocker driven back, yards", "free of his blocker %", "def.pressure a game", "sack a game"], rsh: ["tkl a game", "tfl a game", "def.tackle a game"], tak: ["tackles he misses %", "yards on his tackles", "tkl a game", "tfl a game", "def.tackle a game"], zon: [...(pos === "EDGE" ? ["throws batted a game"] : []), "def.jumped a game", "pd a game", "dint a game"], man: ["def.blanket a game", "pd a game"], bsk: ["dint a game", "pd a game", "throws batted a game"], bli: ["def.pressure a game", "sack a game"], prs: ["def.jam a game", "def.blanket a game"],
   awr: pos === "EDGE" ? ["rush.move a game", "right moves %", "free of his blocker %", "def.pressure a game"] : pos === "QB" ? ["qb.read a game", "throws caught %", "sck a game"] : ["tkl a game", "rec.open a game", "pd a game"], elu: pos === "QB" ? ["qb.scramble a game", "yards a scramble", "sck a game"] : ["move.ankles a game", "run.broken a game", "yards after the catch"],
-  spd: ["top speed, mph"], acc: [...(pos === "EDGE" ? ["past him in a second and a half %"] : []), "yards a run", "rec.cut a game", "def.pressure a game", "yards a scramble"], agi: [...(pos === "EDGE" ? ["rush.move a game", "free of his blocker %"] : []), "move.ankles a game", "rec.cut a game", "def.blanket a game"], str: [...(pos === "EDGE" ? ["blocker driven back, yards"] : []), "run.broken a game", "rush.move a game", "blk.run a game", "tkl a game"],
+  spd: ["top speed, mph"], acc: [...(pos === "EDGE" ? ["past him in a second %"] : []), "yards a run", "rec.cut a game", "def.pressure a game", "yards a scramble"], agi: [...(pos === "EDGE" ? ["rush.move a game", "free of his blocker %"] : []), "move.ankles a game", "rec.cut a game", "def.blanket a game"], str: [...(pos === "EDGE" ? ["blocker driven back, yards"] : []), "run.broken a game", "rush.move a game", "blk.run a game", "tkl a game"],
 };
 
 // SUM=1 : how he does as a whole, as an average build and at 60 in everything: the first may not run away, the second may not be worse than it was.
 if (process.env["SUM"]) {
-  for (const [name, r] of [["average build", usual], ["all at 60", Object.fromEntries(attrs.map((k) => [k, 60]))]] as [string, Ratings][]) {
+  for (const [name, r] of [["average build", usual], ["all at 60", Object.fromEntries(attrs.map((k) => [k, 60]))], ["all at 70", Object.fromEntries(attrs.map((k) => [k, 70]))]] as [string, Ratings][]) {
     const l = Array.from({ length: G }, (_, i) => game(r, "", 1 + i)), all: Record<string, string[]> = { QB: ["throws caught %", "yards a throw", "picked %", "sck a game", "ryd a game"], RB: ["yards a run", "ryd a game", "recyd a game", "run.broken a game", "fum a game"], WR: ["recyd a game", "throws to him caught %", "rec.open a game", "yards after the catch"], TE: ["recyd a game", "throws to him caught %", "blk.run a game"] };
     console.log(`${pos} ${name}: ${["his grade", "worth of his plays", "team margin", ...(all[pos] ?? ["sack a game", "def.pressure a game", "tkl a game", "tfl a game", "pd a game", "dint a game"])].map((m) => { const v = l.map((T) => T.get(m) ?? [0, 0]), n = m.endsWith("a game") ? G : v.reduce((x, y) => x + y[1], 0); return `${m} ${(v.reduce((x, y) => x + y[0], 0) / Math.max(1, n)).toFixed(1)}`; }).join(", ")}`);
   }

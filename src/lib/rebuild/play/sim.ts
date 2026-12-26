@@ -1204,9 +1204,16 @@ export class PlaySim {
     const p = this.mine(e);
     return p ? 1 + (this.t < this.burstTo ? RUSH.burst(p) : 0) + (this.phase === "run" || this.phase === "air" ? CHASE(p) : 0) : 1;
   }
+  /** The passer feels him coming and throws it away. */
+  private ridOf(e: Ent): boolean {
+    const p = this.mine(e);
+    if (!p || this.o.rng.next() >= RESPECT.rid(p)) return false;
+    this.finish({ kind: "away", yards: 0, air: 0, td: false, note: `Thrown away with ${p.n.split(" ").slice(-1)[0]} on him` });
+    return true;
+  }
   private shove(e: Ent, b: Ent, to: { x: number; y: number }, dt: number) {
     const m = dist(e.x, e.y, to.x, to.y);
-    if (m < 2.8) return;
+    if (m < 4) return;
     const [dx, dy] = [((to.x - e.x) / m) * this.drive.v * dt, ((to.y - e.y) / m) * this.drive.v * dt];
     for (const x of [e, b]) [x.x, x.y] = [clamp(x.x + dx, 0.3, FIELD_W - 0.3), x.y + dy];
   }
@@ -3053,6 +3060,7 @@ export class PlaySim {
           p = Math.max(p, clamp(1 - (d - 0.9) / 5, 0, 1) * (e.y < 1 ? 1 : 0));
           if (d < (this.lungeT > 0 ? 1.5 : 0.95) && e.stun <= 0) {
             if (this.arc && this.slips(e)) continue;
+            if (this.ridOf(e)) return;
             qb.pose = "down";
             // A sack you dive into can knock it loose.
             if (this.lungeT > 0 && this.o.rng.next() < 0.07 * Math.exp(-(A(qb.p, "bsc", 75) - 75) * 0.04)) {
@@ -3067,6 +3075,7 @@ export class PlaySim {
         p = Math.max(p, e.free ? clamp(1 - (d - 0.9) / 5, 0, 1) : clamp(0.6 - (d - 1.5) / 4, 0, 0.6));
         if (d < 0.95) {
           if (this.arc && this.slips(e)) continue;
+          if (this.ridOf(e)) return;
           const loss = Math.round(-qb.y);
           e.pose = "run";
           qb.pose = "down";
