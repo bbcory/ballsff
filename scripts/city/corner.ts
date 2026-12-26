@@ -33,7 +33,7 @@ const cv = document.getElementById("c") as HTMLCanvasElement;
 const r = new THREE.WebGLRenderer({ canvas: cv, antialias: false, preserveDrawingBuffer: true });
 r.setPixelRatio(window.devicePixelRatio || 1);
 r.setSize(W, Ht);
-r.toneMappingExposure = night ? 1.3 : 1.0;
+r.toneMappingExposure = night ? 1.12 : 1.0;
 const trash: { dispose(): void }[] = [];
 const keep = <T extends { dispose(): void }>(o: T): T => (trash.push(o), o);
 await Promise.all([faces(), letters()]);

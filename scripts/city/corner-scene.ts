@@ -14,7 +14,7 @@ import { FIGURES, type FigureLook } from "./people";
 import { CityFigures, type Spot } from "./figures";
 
 export const SUN: V3 = [0.5, 0.27, -0.83];
-export const MOON: V3 = [0.13, 0.34, -0.93];
+export const MOON: V3 = [0.06, 0.17, -0.98];
 const c3 = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 
 export interface Corner {
@@ -567,7 +567,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   group.add(
     sky(
       night
-        ? { low: c3(0.05, 0.075, 0.15), mid: c3(0.02, 0.035, 0.09), high: c3(0.006, 0.012, 0.04), orb: MOON, orbC: c3(2.4, 2.6, 3.0), orbSize: 0.0007, stars: 1, band: 0.2 }
+        ? { low: c3(0.05, 0.075, 0.15), mid: c3(0.02, 0.035, 0.09), high: c3(0.006, 0.012, 0.04), orb: MOON, orbC: c3(1.2, 1.3, 1.55), orbSize: 0.0009, stars: 1, band: 0.2 }
         : { low: c3(1.55, 1.02, 0.62), mid: c3(0.8, 0.74, 0.78), high: c3(0.2, 0.4, 0.82), orb: SUN, orbC: c3(7, 4.4, 2.2), orbSize: 0.0011, stars: 0, band: 0.2 },
       keep,
     ),

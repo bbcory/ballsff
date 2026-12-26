@@ -46,7 +46,7 @@ export class Hours {
     const far = { thick: o.thick, clear: o.clear, mid: [0, 0] as [number, number] };
     this.day = new Baker({ shade: o.dayShade, top: o.dayTop, sun: { from: o.sun, c: o.sunC }, haze: o.dayHaze, ...far });
     this.shade = new Baker({ shade: o.dayShade, top: o.dayTop, haze: o.dayHaze, ...far });
-    this.night = new Baker({ shade: o.nightShade, top: o.nightTop, sun: { from: o.moon, c: o.moonC }, lamps: o.lamps, haze: o.nightHaze, ...far });
+    this.night = new Baker({ shade: o.nightShade, top: o.nightTop, sun: { from: o.moon, c: o.moonC }, lamps: o.lamps.map((l) => ({ ...l, r: l.r * 0.4 })), haze: o.nightHaze, ...far });
   }
 
   /** Whether something stands between this point and the sun. */
