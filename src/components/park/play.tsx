@@ -38,7 +38,7 @@ import {
   type GymRun,
 } from "@/lib/park/game/squad";
 import { PARK_TEAMS, parkTeam } from "@/lib/park/game/teams";
-import {
+import { firstBasket, firstDone,
   beaten,
   beatenTeams,
   countGame,
@@ -378,12 +378,15 @@ function Game({
       ...(!five && keptGuard(phone()) === "B" ? { ahead: true } : {}),
       // (His five's run so far, for the drawing only: no rule reads it.)
       ...(five ? { wins: gym.wins } : {}),
+      // (His very first game: a wide gold on the bar until his first basket.)
+      ...(!five && firstBasket(phone(), "three", !start && !Object.keys(recordOf(phone())).length) ? { wide: true } : {}),
       ...(start
         ? { from: { v: 1, n: start.n, score: start.score, off: start.off, on: start.on } }
         : {}),
     });
     /** Kept after every basket, so a phone that drops the app loses one play at the most. */
     let score = game.sim.score[0] + game.sim.score[1];
+    let wide = game.wide;
     const sim = game.sim;
     const them: CourtKit = five
       ? GYM_KIT
@@ -441,6 +444,7 @@ function Game({
         while (acc >= STEP && k++ < 6) {
           acc -= STEP;
           game.step();
+          if (wide && (game.over || !game.wide)) (wide = false), firstDone(phone(), "three");
           if (!game.over) continue;
           // Counted the moment it is won or lost, once: closing the app on the last basket doesn't take it away.
           acc = 0;

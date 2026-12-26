@@ -14,7 +14,7 @@ import { NbaPractice, type OnlineGame, type Pad } from "@/components/rebuild/nba
 import { setParkCourt } from "@/lib/park/court";
 import { ParkGame } from "@/lib/park/game/game";
 import { ONE, oneMan, oneSetup } from "@/lib/park/game/one";
-import { phone } from "@/lib/park/kept";
+import { firstBasket, firstDone, phone } from "@/lib/park/kept";
 import { backOne, beginOne, endOne, keepOne, keptOne, type OneGame } from "@/lib/park/one-kept";
 import { habitLine, knownMen, metMan } from "@/lib/park/one-known";
 import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
@@ -51,6 +51,8 @@ export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; 
    */
   const comes = useRef<OneGame | null>(null);
   const came = useRef(1);
+  /** Nobody had played here on this phone when this opened. */
+  const firstHere = useRef(false);
   useEffect(() => {
     const off = () => void (came.current = 1);
     window.addEventListener("pointerdown", off, true);
@@ -60,6 +62,7 @@ export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; 
   // The game he was in if the phone cut one off, else a new one against the row's next man: written down as begun before it is drawn.
   const [run, setRun] = useState<OneGame>(() => {
     // (Opened from the card where a rematch waits: that one.)
+    firstHere.current = neverHere();
     const kept = keptOne(phone()).game, back = backOne(phone(), newSeed(), you);
     const g = (back ?? beginOne(phone(), neverHere() ? hisBall(newSeed()) : newSeed(), you)).game;
     // (A new man comes in. One he was already playing, or plays again, is standing there.)
@@ -83,11 +86,13 @@ export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; 
   /** How it ended, from the moment it is won or lost. */
   const [ended, setEnded] = useState<Ended | null>(null);
   const [shown, game] = useMemo<[OnlineGame, ParkGame]>(() => {
-    const setup = oneSetup(me, run.number, run.seed);
+    // (His very first game here: a wide gold on the bar until his first basket.)
+    const setup = { ...oneSetup(me, run.number, run.seed), ...(firstBasket(phone(), "one", firstHere.current) ? { wide: true } : {}) };
     const game = run.save ? ParkGame.load(setup, run.save) : new ParkGame(setup);
     came.current = comes.current === run && !run.save ? 0 : 1;
     const sim = game.sim;
     let score = sim.score[0] + sim.score[1];
+    let wide = game.wide;
     const has = () => game.has(0);
     const pad: Pad = {
       stick: (dx, dy) => game.stick(0, dx, dy),
@@ -135,6 +140,7 @@ export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; 
         while (acc >= STEP && k++ < 6) {
           acc -= STEP;
           game.step();
+          if (wide && (game.over || !game.wide)) (wide = false), firstDone(phone(), "one");
           if (!game.over) continue;
           // Counted the moment it is won or lost, once: closing the app on the last basket doesn't take it away, or give it back.
           acc = 0;
