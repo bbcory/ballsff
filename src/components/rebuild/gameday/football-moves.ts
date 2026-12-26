@@ -128,7 +128,7 @@ export function tackleMove(h: Hit, m: Man, when: number, last: string | undefine
     if (where === "front" && charge > 0.45 && last !== "tkHit" && mixed(m.seed + 9, when) < Math.min(0.8, 0.35 * fit(FOOTBALL.get("tkHit"), m.sk))) return "tkHit";
     // The rest, with the ones only arcade has. (Big men throw and drive; small ones trip and haul.)
     if (h.sack) return choose(where === "front" ? [["sack2", 1], ["tkFront4", 0.5]] : where === "side" ? [["sack3", 1], ["tkSide1", 0.5], ["tkSide3", charge * 0.6]] : [["sack1", 1], ["tkBack3", 0.6], ["tkHaul", 0.6]], m, when, last);
-    if (where === "front") return choose([["tkFwd", (h.load ?? 0) * (0.4 + fast) * (1 - big * 0.7)], ["tkFront1", 0.9], ["tkFront2", 0.15 + charge * 0.7], ["tkFront3", 0.25 + fast * 0.6 + (1 - big) * 0.3], ["tkFront4", 0.8 * (1 - fast)], ["tkDrive", (0.4 + big * 0.8) * (1 - fast * 0.7)], ["tkTrip", 0.15 + fast * 0.7]], m, when, last);
+    if (where === "front") return choose([["rbDrag", Math.max(0, (h.load ?? 0) - 0.45) * (0.5 + fast) * 1.6 * (1 - big)], ["tkFwd", (h.load ?? 0) * (0.4 + fast) * (1 - big * 0.7)], ["tkFront1", 0.9], ["tkFront2", 0.15 + charge * 0.7], ["tkFront3", 0.25 + fast * 0.6 + (1 - big) * 0.3], ["tkFront4", 0.8 * (1 - fast)], ["tkDrive", (0.4 + big * 0.8) * (1 - fast * 0.7)], ["tkTrip", 0.15 + fast * 0.7]], m, when, last);
     if (where === "side") return choose([["tkSide1", 0.9], ["tkSide2", 0.3 + fast * 0.7], ["tkSide3", 0.15 + charge * 0.6 + big * 0.3], ["tkSwing", 0.7 - fast * 0.3], ["tkToss", 0.2 + big * 0.8]], m, when, last);
     return choose([["tkBack1", 1], ["tkBack2", fast], ["tkBack3", 1 - fast * 0.8], ["tkHaul", 1 - fast * 0.4]], m, when, last);
   }

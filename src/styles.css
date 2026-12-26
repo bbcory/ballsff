@@ -4502,7 +4502,7 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
   .cr-op-name small { display: none; }
   .cr-op-next { justify-content: flex-end; font-size: .75rem; }
   .cr-op-next i { display: none; }
-  .cr-op-next span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cr-op-next span:first-child { display: -webkit-box; overflow: hidden; line-height: 1.1; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .cr-op-slide { grid-column: 1 / -1; grid-row: 2; }
   .cr-op-slide button, .cr-op-track { height: 2.5rem; }
   .cr-op-track > i { top: 1.5rem; }
@@ -4511,6 +4511,8 @@ button.rx-row:active, a.rx-row:active { background: color-mix(in oklab, var(--fo
   .cr-mk[data-at="done"] .cr-mk-who { width: 40%; }
   .cr-mk[data-at="done"] .cr-mk-who p b { font-size: 4rem; }
   .cr-mk[data-at="done"] .cr-mk-who h2 { font-size: 1.45rem; }
+  .cr-mk[data-at="done"] .cr-mk-who h2[data-long] { font-size: 1.15rem; }
+  .cr-op-card h3[data-long] { font-size: .95rem; }
 }
 .cr-emblem { --c: var(--foreground); display: block; width: 3rem; height: 3rem; flex: none; overflow: visible; }
 .cr-emblem-frame { fill: color-mix(in oklab, var(--c) 16%, var(--background)); stroke: color-mix(in oklab, var(--c) 72%, transparent); stroke-width: 2; }

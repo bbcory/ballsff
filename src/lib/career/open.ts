@@ -149,6 +149,21 @@ export function onePoint(t: BuilderTable, b: Pick<Build, "ceil" | "pie" | "body"
   }
   return n;
 }
+const with1 = (b: Build, k: string, v: number) => ({ ...b, ceil: { ...b.ceil, [k]: v } });
+/** One tap of plus: as far as one point on the counter takes this rating. The counter always moves with it, so no tap looks free. */
+export function tapUp(t: BuilderTable, b: Build, k: string): number {
+  const [v, max, had] = [b.ceil[k] ?? BOTTOM, openMax(t, b.body, k), pointsLeft(t, b)];
+  let to = v;
+  while (to < max && (to === v || pointsLeft(t, with1(b, k, to + 1)) >= had - 1)) to++;
+  return openSet(t, b, k, to).ceil[k]!;
+}
+/** One tap of minus: a point back. (Right after a plus the screen goes back to exactly where that one started.) */
+export function tapDown(t: BuilderTable, b: Build, k: string): number {
+  const [v, had] = [b.ceil[k] ?? BOTTOM, pointsLeft(t, b)];
+  let to = v;
+  while (to > BOTTOM && (to === v || pointsLeft(t, with1(b, k, to - 1)) <= had + 1)) to--;
+  return to;
+}
 const topOf = (b: Pick<Build, "cap">) => b.cap ?? TOP;
 
 /** Nothing spent yet, with the pies he cut (or none yet). */
@@ -212,6 +227,38 @@ export function spendFor(t: BuilderTable, b: Build, role: Role): Build {
     have -= price;
   }
   return { ...b, ceil };
+}
+/** The skill he picked the most of, or null when no one skill leads. */
+export function chosen(t: BuilderTable, pie: Pie | undefined): Slice | null {
+  const l = t.pies.skill.map((s) => ({ s, v: pie?.skill[s.k] ?? 0 })).sort((a, b) => b.v - a.v);
+  return l[0] && l[0].v > (l[1]?.v ?? 0) ? l[0].s : null;
+}
+/** What he put into a side of his game himself, a rating on average. */
+const put = (s: Slice, ceil: Ratings) => s.attrs.reduce((n, k) => n + (ceil[k] ?? BOTTOM) - BOTTOM, 0) / s.attrs.length;
+/**
+ * Spends all he has left, following what he raised. The skill he picked the most of is still his main one at the end, unless he had already put
+ * more into another one himself.
+ */
+export function openRest(t: BuilderTable, b: Build): Build {
+  const want = chosen(t, b.pie);
+  const against = want && t.pies.skill.some((s) => s !== want && put(s, b.ceil) > put(want, b.ceil) + 4);
+  const best = (l: Build[]) => l.reduce((x, y) => (openOverall(t, y.ceil) > openOverall(t, x.ceil) ? y : x));
+  if (!want || against) return best(rolesOf(t).map((r) => spendFor(t, b, r)));
+  const roles = rolesOf(t).filter((r) => r.skill.includes(want.k));
+  // Each time another skill stands out more than the one he picked, that one is wanted less: size stops a small forward's rebounding, and what is
+  // left then goes round to his passing and his defense, not into making him a better finisher than rebounder.
+  let tries = roles.map((r) => ({ weight: { ...r.weight }, x: spendFor(t, b, r) }));
+  for (let round = 0; ; round++) {
+    const ok = tries.filter(({ x }) => skillsOf(t, x.ceil, x.pie)[0]!.slice === want);
+    if (ok.length || round > 11) return best((ok.length ? ok : tries).map(({ x }) => x));
+    // (The best few are enough to go on with.)
+    if (!round) tries = tries.sort((a, c) => openOverall(t, c.x.ceil) - openOverall(t, a.x.ceil)).slice(0, 5);
+    tries = tries.map(({ weight, x }) => {
+      const over = skillsOf(t, x.ceil, x.pie)[0]!.slice;
+      const w = Object.fromEntries(Object.entries(weight).map(([k, v]) => [k, over.attrs.includes(k) ? v / 2 : Math.max(v, 0.004) * (want.attrs.includes(k) ? 1.5 : 1)]));
+      return { weight: w, x: spendFor(t, b, { skill: [], body: null, weight: w }) };
+    });
+  }
 }
 const bests = new WeakMap<BuilderTable, Map<string, number>>();
 /** The best overall this body and these pies can be built to, with every point spent as well as it can be. */
@@ -366,6 +413,12 @@ export function twoOf(all: Open[], picked: string[], any = false): Open[] {
   const mine = picked.map((id) => can.find((x) => x.ability.id === id)).filter((x): x is Open => !!x).slice(0, 2);
   for (const other of [true, false]) for (const x of can) if (mine.length < 2 && !mine.includes(x) && (!other || !mine.some((m) => m.slice === x.slice))) mine.push(x);
   return mine;
+}
+/** The same list for somebody being made: his main skill's best one leads, then his second skill's, so what he starts with fits who he is. */
+export function takeoversFor(t: BuilderTable, b: Pick<Build, "ceil" | "pie">): Open[] {
+  const all = takeovers(t, b.ceil);
+  const lead = skillsOf(t, b.ceil, b.pie).slice(0, 2).map((x) => all.find((o) => o.slice === x.slice && o.tier)).filter((x): x is Open => !!x);
+  return [...lead, ...all.filter((x) => !lead.includes(x))];
 }
 /** Every takeover of the position, the ones he has first. He takes two of the open ones. */
 export const takeovers = (t: Pick<BuilderTable, "pies">, r: Ratings): Open[] =>

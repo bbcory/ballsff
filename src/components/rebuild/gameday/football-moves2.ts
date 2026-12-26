@@ -99,7 +99,7 @@ export const drop2 = (m: Man, when: number, last: string | undefined) => pick([[
 /** Only from the waist up: his legs go on covering. */
 export const COVER_TOP = new Set(["cvFlip", "cvWhip", "cvBreak", "cvPointBall", "cvPunch", "cvClaw"]);
 /** An interception: the ball is his. `high` = it came to him above his head. */
-export const pick2 = (m: Man, when: number, last: string | undefined, high: boolean) => pick(high ? [["ctPickSky", 1.4], ["ctPickOne", 0.8], ["ctSplit", 0.5], ["ctAbove", 0.6]] : [["ctPickCut", 1.4], ["ctPickLow", 0.6], ["ctPunch", 0.4], ["ctUpfield", 0.4]], m, when, last);
+export const pick2 = (m: Man, when: number, last: string | undefined, high: boolean) => pick(high ? [["ctPickSky", 1.4], ["ctPickOne", 0.25], ["ctRise", 0.6], ["ctSplit", 0.5], ["ctAbove", 0.6]] : [["ctPickCut", 1.4], ["ctPickLow", 0.6], ["ctPunch", 0.4], ["ctUpfield", 0.4]], m, when, last);
 /** A hand on a pass: `behind`, `far` as swatMove has them. */
 export function swat2(m: Man, when: number, last: string | undefined, at: { behind: boolean; far: number }): string | null {
   if (at.far > 1.7) return pick([["swFly", 1], ["swTip", 0.7], ["swDive", 0.6]], m, when, last);

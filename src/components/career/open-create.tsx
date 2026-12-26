@@ -7,10 +7,11 @@ import { useEffect, useMemo, useState } from "react";
 import { CAREER_POSITIONS, nextDraft, startYear, type Build, type CareerLook, type CareerPos, type CareerSave, type CareerSport } from "@/lib/career/contract";
 import { newCareer, newSeed, type Kit } from "@/lib/career/core";
 import { blankBuild, fillRest } from "@/lib/career/math";
-import { openBody, openSpent, pointsLeft, rolesOf, scratch, spendFor, takeovers, twoOf } from "@/lib/career/open";
+import { openBody, openSpent, pointsLeft, rolesOf, scratch, spendFor, takeoversFor, twoOf } from "@/lib/career/open";
 import { moveSlots } from "@/lib/career/open-view";
 import { pieOf } from "@/lib/career/pie";
 import { Page } from "@/components/rebuild/app/frame";
+import { openName } from "@/lib/career/open-names";
 import { Sheet } from "@/components/rebuild/app/sheet";
 import { haptic } from "@/lib/haptics";
 import { LookEditor, randomLook } from "./look-editor";
@@ -23,12 +24,48 @@ const TITLE: Record<OpenStep, string> = { pos: "Position", skill: "Skill pie", b
 const NEXT: Record<OpenStep, string> = { pos: "Next: his skills", skill: "Next: his body", body: "Next: his size", size: "Next: his ratings", ratings: "Next: his moves", moves: "Next: his takeovers", take: "Next: compare him", compare: "Keep this one", done: "That's him", look: "Next: his name", name: "Start senior year" };
 const COLORS = { c: "#22201d", c2: "#d9b45b", word: "CAREER" };
 
+/** Who he is making, half done: kept on this phone only. */
+interface Draft {
+  v: 1;
+  way: OpenStep[];
+  build: Build;
+  look: CareerLook;
+  gear: Record<string, Record<string, string>>;
+  moves: Record<string, string>;
+  two: string[];
+  base: Build | null;
+  who: ReturnType<typeof newWho>;
+  origin: string;
+}
+const draftKey = (sport: CareerSport) => `bb-career-draft-${sport}`;
+function writeDraft(sport: CareerSport, d: Draft | null) {
+  try {
+    if (d) localStorage.setItem(draftKey(sport), JSON.stringify(d));
+    else localStorage.removeItem(draftKey(sport));
+  } catch {
+    // No room or no storage: he can still finish him in one go.
+  }
+}
+function readDraft(sport: CareerSport, kit: Kit): Draft | null {
+  try {
+    const d = JSON.parse(localStorage.getItem(draftKey(sport)) ?? "null") as Draft | null;
+    const t = d && kit.engine.tables[d.build.pos];
+    if (d?.v !== 1 || !t || !d.build.pie?.open || !d.way.length || !d.way.every((x) => x === "pos" || OPEN_STEPS.includes(x)) || !d.look || !d.who) return null;
+    // (The rules may have moved since: whatever his size doesn't hold any more comes down.)
+    return { ...d, build: openBody(t, d.build, d.build.body) };
+  } catch {
+    return null;
+  }
+}
+
 export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Kit; sport: CareerSport; slot: number; onBack: () => void; onDone: (s: CareerSave) => void; /** The walk-through starts at this position. */ from?: CareerPos }) {
   const fresh = (pos: CareerPos, hand: "left" | "right" = "right"): Build => {
     const t = kit.engine.tables[pos]!;
     const body = { ...blankBuild(t).body, hand };
     return scratch(t, body, pieOf(t, t.pies.sets.skill[1]!, t.pies.sets.body.at(-1)!));
   };
+  /** Somebody he was making when the app was closed. He says whether to go on with him. */
+  const [left, setLeft] = useState<Draft | null>(() => (from ? null : readDraft(sport, kit)));
   const [way, setWay] = useState<OpenStep[]>(["pos"]);
   const step = way.at(-1)!;
   /** Every build he has been, the last one now. Moving one slider is one step back, however far it went. */
@@ -46,6 +83,22 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   const [origin, setOrigin] = useState(kit.world.origins[0]!.id);
   const [err, setErr] = useState<string | null>(null);
   const man = useMemo(() => ({ id: "me-new", last: who.last || "Player", num: who.num || "0", sport, body: build.body, look, gear }), [who.last, who.num, sport, build.body, look, gear]);
+  // Kept on the phone at every change, so a call in the middle costs nothing. From the second step on: before that there is nobody yet.
+  useEffect(() => {
+    if (!left && way.length > 1) writeDraft(sport, { v: 1, way, build, look, gear, moves, two, base, who, origin });
+  }, [left, sport, way, build, look, gear, moves, two, base, who, origin]);
+  const carryOn = (d: Draft) => {
+    setPast([d.build]);
+    setLook(d.look);
+    setGear(d.gear);
+    setMoves(d.moves);
+    setTwo(d.two);
+    setBase(d.base);
+    setWho(d.who);
+    setOrigin(d.origin);
+    setWay(d.way);
+    setLeft(null);
+  };
   // A new step starts at its top.
   useEffect(() => void document.querySelector(".rx-page-body")?.scrollTo({ top: 0 }), [step]);
 
@@ -59,11 +112,12 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
   const start = () => {
     haptic("medium");
     try {
-      const [main, also] = twoOf(takeovers(t, build.ceil), two).map((x) => x.ability.id);
+      const [main, also] = twoOf(takeoversFor(t, build), two, true).map((x) => x.ability.id);
       const made: Build = { ...build, pie: { ...build.pie!, ...(main ? { main } : {}), ...(also ? { also } : {}) } };
       const save = newCareer(kit, sport, slot, { first: who.first.trim(), last: who.last.trim(), num: who.num, town: who.town.trim(), origin, build: made, look, gear }, startYear(sport, nextDraft(sport, new Date())), newSeed(Math.random()), Date.now());
       // The moves he picked are his from the day his ratings of the day open them; until then he does the plain one.
       const anims = Object.fromEntries(moveSlots(t, kit.engine, made).map((s) => [s.slot, moves[s.slot] ?? s.moves[0]!.a.id]));
+      writeDraft(sport, null);
       onDone({ ...save, player: { ...save.player, anims } });
     } catch (e) {
       setErr(e instanceof Error ? e.message : "That didn't work. Try again.");
@@ -109,6 +163,21 @@ export function OpenCreate({ kit, sport, slot, onBack, onDone, from }: { kit: Ki
       }
       fill={step !== "name"}
     >
+      {left && (
+        <Sheet title="Go on with him?" onClose={() => setLeft(null)}>
+          <p className="cr-op-why">
+            {openName(kit.engine.tables[left.build.pos]!, left.build).name}. You got as far as {TITLE[left.way.at(-1)!].toLowerCase()}.
+          </p>
+          <div className="mt-3 grid gap-2">
+            <button type="button" className="rx-cta" onClick={() => (haptic("light"), carryOn(left))}>
+              Go on
+            </button>
+            <button type="button" className="rx-alt" onClick={() => (haptic("light"), writeDraft(sport, null), setLeft(null))}>
+              Start over
+            </button>
+          </div>
+        </Sheet>
+      )}
       {step === "pos" && (
         <PositionStep
           tables={kit.engine.tables}

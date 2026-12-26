@@ -15,9 +15,9 @@ export interface Felt {
   /** Fewer is better ("Passes picked off"). */
   less?: true;
 }
-/** Positions nobody measured by themselves borrow the nearest one. */
-const LIKE: Record<string, string> = { PG: "SG", SF: "SG", PF: "C" };
-const of = (pos: string): Record<string, Felt> => FELT[pos] ?? FELT[LIKE[pos] ?? ""] ?? {};
+/** Only his own position's: nobody borrows another one's numbers, and one or two of them are not a measurement. */
+const ENOUGH = 5;
+const of = (pos: string): Record<string, Felt> => (Object.keys(FELT[pos] ?? {}).length >= ENOUGH ? FELT[pos]! : {});
 
 /** What it is worth at `v`: straight between what was measured, and on past the ends at the same slope. */
 function worth(f: Felt, v: number): number {
@@ -66,4 +66,4 @@ export function changes(t: Pick<BuilderTable, "pos">, a: Pick<Build, "ceil">, b:
     .sort((x, y) => y.size - x.size);
 }
 /** Was this position measured? Until it was, the screens say nothing about it: not knowing is not "no difference". */
-export const measured = (t: Pick<BuilderTable, "pos">) => Object.keys(of(t.pos)).length >= 5;
+export const measured = (t: Pick<BuilderTable, "pos">) => Object.keys(of(t.pos)).length > 0;

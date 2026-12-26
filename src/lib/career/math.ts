@@ -3,7 +3,7 @@
  * Works for both sports from what each engine side supplies (EngineKit). Pure.
  */
 import type { AnimSet, BadgeDef, Body, Build, BuilderTable, CareerPlayer, EngineKit, FiledFact, GameResult, Level, Pie, Ratings, SeasonLine, Stage, Tier } from "./contract";
-import { BOTTOM, openBest, openMax, openOverall, openPool, openSpent, rolesOf, spendFor } from "./open";
+import { BOTTOM, openBest, openMax, openOverall, openPool, openRest, openSpent } from "./open";
 import { evenPie, openOf, sliceOf, sliceOk } from "./pie";
 
 export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -148,8 +148,7 @@ export function fill(t: BuilderTable, b: Build, lean: Record<string, number> = {
 /** Spends what he has left for him and keeps everything he raised himself. */
 export function fillRest(t: BuilderTable, b: Build): Build {
   if (!b.pie?.open) return fill(t, b, {}, true);
-  // The role that makes the most of what he already bought.
-  return rolesOf(t).map((r) => spendFor(t, b, r)).reduce((x, y) => (openOverall(t, y.ceil) > openOverall(t, x.ceil) ? y : x));
+  return openRest(t, b);
 }
 
 /**
