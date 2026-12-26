@@ -9,7 +9,7 @@ import type { AttrKey, Player } from "../types";
  * The positions this has been measured and balanced for. A receiver runs with the ball as a back does, so without this he would have half of it, and be
  * far too good. A position goes in when it is finished. (The script that measures them adds the one it is working on.)
  */
-export const RATED = new Set<string>(["EDGE", "RB", "WR", "TE", "QB"]);
+export const RATED = new Set<string>(["EDGE", "RB", "WR", "TE", "QB", "LB", "CB", "S"]);
 
 /** Points over 60, each worth `k`. */
 export const up = (p: Player, key: AttrKey, k: number) => Math.max(0, (p.a[key] ?? 60) - 60) * k;
@@ -87,6 +87,30 @@ export const HANDS = {
   /** On a ball he has to go and get, or with a man on him (Catching; Contested catch only with a man on him). */
   hard: (p: Player) => up(p, "cth", 0.0065),
   crowd: (p: Player) => up(p, "cit", 0.006),
+};
+/** In coverage, and against a man who wants to block him. */
+export const COVER = {
+  /** Up on his man at the snap: how often he gets his hands on him and holds him up (Press). */
+  jam: (p: Player) => up(p, "prs", 0.02),
+  /** His man's breaks are that much harder to win (Man coverage), and a beat he does lose, or time on the ground after a miss, is this much shorter (Agility). */
+  stays: (p: Player) => up(p, "man", 0.028),
+  back: (p: Player) => Math.min(0.7, up(p, "agi", 0.02)),
+  /** Guarding grass he breaks on a throw this much sooner (Zone coverage), and gets there faster (Acceleration): speed over his own. */
+  sooner: (p: Player) => Math.min(0.75, up(p, "zon", 0.022)),
+  close: (p: Player) => up(p, "acc", 0.006),
+  /** He jumps a route that isn't coming, and sees it in time (Awareness). */
+  sees: (p: Player) => Math.min(0.8, up(p, "awr", 0.024)),
+  /** Playing the ball: knocked down, or his (Ball skills). */
+  swat: (p: Player) => up(p, "bsk", 0.009),
+  pick: (p: Player) => up(p, "bsk", 0.011),
+  /** This much less of a block's time on a run (Run stopping, some Strength), and how much more often his hits knock the ball loose (Strength). */
+  sheds: (p: Player) => Math.min(0.7, up(p, "rsh", 0.012) + up(p, "str", 0.009)),
+  jars: (p: Player) => up(p, "str", 0.0022),
+  /** Coming up to a run: speed over his own (Run stopping). */
+  fills: (p: Player) => up(p, "rsh", 0.004),
+  /** Sent after the passer: speed over his own (Blitzing), and this much less of the time somebody who picks him up can hold him. */
+  blitz: (p: Player) => up(p, "bli", 0.007),
+  past: (p: Player) => Math.min(0.85, up(p, "bli", 0.028)),
 };
 /** Throwing. */
 const DEPTH = (yards: number): AttrKey => (yards < 10 ? "ths" : yards < 20 ? "thm" : "thd");
