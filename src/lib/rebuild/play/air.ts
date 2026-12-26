@@ -18,7 +18,7 @@
  */
 
 import { settle, type Contact, type Plan } from "./contact";
-import { type Feel, LEGS, stride } from "./feel";
+import { type Feel, GRABS, LEGS, stride } from "./feel";
 
 export const LEAP = {
   jump: { off: 0, peak: 0.26, len: 0.56 },
@@ -112,6 +112,8 @@ export interface Man {
   hold: number;
   /** The thumb: a direction, length 0 to 1. */
   stick: [number, number];
+  /** B and C (feel.ts): the ball snaps in from only this share of the way, his hands reach this much farther (shares of his height). Not there: A. */
+  grabs?: { snap: number; reach: number };
   /** How far the thumb itself is pushed, where the way it points has been cut short (at the end of the field): enough to get him up. */
   asks?: number;
   up: number;
@@ -273,9 +275,9 @@ export function reach(m: Man, b: { x: number; y: number; z: number }, t: number,
   const dz = b.z - (up + BODY.shoulder * T), d = hyp(flat, dz) || 1;
   // Behind his back an arm is shorter.
   const ahead = flat > 0.01 ? ((dx * fx + dy * fy) / flat) * (flat / d) : 0;
-  return d - T * (ahead >= 0 ? BODY.arm : BODY.arm + (BODY.arm - BODY.back) * ahead);
+  return d - T * ((m.grabs?.reach ?? 0) + (ahead >= 0 ? BODY.arm : BODY.arm + (BODY.arm - BODY.back) * ahead));
 }
-export const snapOf = (m: Man) => m.tall * (BODY.snap[0] + (BODY.snap[1] - BODY.snap[0]) * m.hands);
+export const snapOf = (m: Man) => m.tall * (m.grabs?.snap ?? 1) * (BODY.snap[0] + (BODY.snap[1] - BODY.snap[0]) * m.hands);
 
 /** Where the ball is `s` seconds from now if nobody touches it. */
 export const ballIn = (b: Ball, s: number) => ({ x: b.x + b.vx * s, y: b.y + b.vy * s, z: b.z + b.vz * s - (b.pull * s * s) / 2 });
@@ -290,6 +292,16 @@ export function throwBall(w: Air, from: { x: number; y: number; z: number }, to:
   w.ball = { ...from, pull, vx: (to.x - from.x) / time, vy: (to.y - from.y) / time, vz: (to.z - from.z) / time + (pull * time) / 2, aim: { ...to, t: w.t + time }, loose: false };
   [w.held, w.dead] = [null, false];
   for (const m of w.men) [m.spent, m.near] = [0, 9];
+}
+
+/** B or C, and not as it always was. */
+const quickOf = (w: Air) => (w.feel && w.feel !== "A" ? w.feel : null);
+/** How they run and catch from now on, all of them. */
+export function setFeel(w: Air, men: readonly Man[], f: Feel) {
+  if (f === "A") delete w.feel;
+  else w.feel = f;
+  for (const m of men) if (f === "A") delete m.grabs;
+  else m.grabs = { snap: GRABS[f].snap, reach: GRABS[f].reach };
 }
 
 /** The oldest press that still counts from when it was made, in steps. */
@@ -336,7 +348,7 @@ export function leap(w: Air, m: Man, kind: LeapKind, /** Steps ago (online: a pr
     m.up = feetAt(l, w.t - l.at);
   }
   // Pressed early: he hangs a little longer if that gets him to it. (Not the computer's man.)
-  if (kind === "jump" && w.ball && !m.plain && (meeting(w, m)?.gap ?? 9) > snapOf(m) * 0.6)
+  if (kind === "jump" && w.ball && !m.plain && !quickOf(w) && (meeting(w, m)?.gap ?? 9) > snapOf(m) * 0.6)
     for (const len of LEAP.hangs) {
       l.len = len;
       if ((meeting(w, m)?.gap ?? 9) <= snapOf(m) * 0.6) break;
@@ -423,8 +435,9 @@ export function stepAir(w: Air, dt = 1 / 60) {
 function turnsOff(w: Air, m: Man) {
   const c = m.contact, [sx, sy] = m.stick, n = hyp(sx, sy);
   // (B and C: where the thumb goes he goes, to the last picture. Another way than it was settled for: settled anew.)
-  if (w.feel && w.feel !== "A") {
-    if (!c || m.leap || !m.steer || c.t <= w.t || hyp(sx - m.steer[0], sy - m.steer[1]) < 0.12) return;
+  if (quickOf(w)) {
+    // (In the air too, up to the last moment: his hands are on it then.)
+    if (!c || !m.steer || c.t <= w.t + (m.leap ? 0.1 : 0) || m.leap?.kind === "dive" || hyp(sx - m.steer[0], sy - m.steer[1]) < 0.12) return;
     m.steer = null;
     w.plan = null;
     w.stale = true;
@@ -491,11 +504,11 @@ export function legs(w: Air, m: Man, dt: number) {
     const k = Math.max(0, 1 - dt * 6);
     [m.vx, m.vy] = [m.vx * k, m.vy * k];
   } else {
-    const quick = w.feel && w.feel !== "A" ? LEGS[w.feel] : null;
-    // (In B and C the thumb is never taken from him while he is on his feet; what was settled is settled anew: `turnsOff`.)
-    const [sx, sy] = (quick && !m.leap ? null : m.steer) ?? m.stick, n = hyp(sx, sy), len = Math.min(1, n);
+    const f = quickOf(w), quick = f ? LEGS[f] : null, drift = f ? GRABS[f].drift : LEAP.drift;
+    // (In B and C the thumb is never taken from him; what was settled is settled anew: `turnsOff`.)
+    const [sx, sy] = (quick ? null : m.steer) ?? m.stick, n = hyp(sx, sy), len = Math.min(1, n);
     if (m.leap) {
-      if (n > 0.2 && m.leap.kind === "jump") [m.vx, m.vy] = [m.vx + (sx / n) * LEAP.drift * dt, m.vy + (sy / n) * LEAP.drift * dt];
+      if (n > 0.2 && m.leap.kind === "jump") [m.vx, m.vy] = [m.vx + (sx / n) * drift * dt, m.vy + (sy / n) * drift * dt];
     } else if (quick) {
       const most = m.top * quick.top, go = most * len * (m.slow > 0.06 ? 0.62 : 1), want = n > 0.08;
       [m.vx, m.vy] = stride(quick, m.vx, m.vy, want ? (sx / n) * go : 0, want ? (sy / n) * go : 0, most, Math.sqrt(m.accel / QUICK), dt);
@@ -639,6 +652,12 @@ function hands(w: Air) {
     if (!t.close) continue;
     if (t.m.side === "d") return away(w, t.m);
     // Hands on it, but not right: his to save. (Not really on it, and at the wrong moment: it goes past him untouched. Nothing ever bounces off a man whose hands aren't there.)
+    // (B and C: his or not his. It hops only between two pairs of hands.)
+    if (quickOf(w)) {
+      const foe = w.men.find((x) => x.side !== t.m.side && (reach(x, b, w.t) ?? 9) <= snapOf(x));
+      if (foe && t.time > 0 && !b.shared) return (b.shared = true), pop(w, t.m, "bobble", foe);
+      continue;
+    }
     if (t.m.near <= 0 || t.time > 0) return pop(w, t.m, "bobble");
   }
 }

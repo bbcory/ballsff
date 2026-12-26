@@ -3,6 +3,20 @@
  * pictures, turns round as fast, and what he had the other way is gone, not blended away. A part of the world (`Air.feel`), so a recording and the other phone have it too.
  */
 export type Feel = "A" | "B" | "C";
+/** The jump and the catch: his or not his, and the thumb's doing. A: hangs, 0.6 yards, all of the snap, 4. */
+export interface Grabs {
+  /** Yards the game brings him to the ball at most. */
+  push: number;
+  /** Shares of how far past his hands the ball snaps in, and how much farther his hands reach by themselves (shares of his height). */
+  snap: number;
+  reach: number;
+  /** Steering in the air, yards a second each second. */
+  drift: number;
+}
+export const GRABS: Readonly<Record<Exclude<Feel, "A">, Grabs>> = {
+  B: { push: 0.2, snap: 0.5, reach: 0.03, drift: 9 },
+  C: { push: 0, snap: 0.33, reach: 0.06, drift: 14 },
+};
 export interface Legs {
   /** Seconds from standing to full speed, and from full speed to standing. Turning right round is both. */
   go: number;

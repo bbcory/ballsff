@@ -8,7 +8,7 @@
  */
 import type { Rng } from "@/lib/games/rng";
 import { type Feel, LEGS } from "./feel";
-import { ballIn, fallsTo, leap, legs, newAir, LEAP, newMan, press, stepAir, topOf, throwBall, type Air, type LeapKind, type Man } from "./air";
+import { ballIn, fallsTo, leap, legs, newAir, LEAP, newMan, press, setFeel, stepAir, topOf, throwBall, type Air, type LeapKind, type Man } from "./air";
 import { parkField } from "@/lib/park/field";
 import { FIELD_W, type Play } from "./design";
 import { PlaySim, type Ent, type PlayOptions } from "./sim";
@@ -45,7 +45,26 @@ export interface AirEnd {
   kind: "caught" | "saved" | "picked" | "knocked" | "dropped" | "missed";
   /** The ball had been off somebody's hands first. */
   bobbled: boolean;
+  /** How well the thumb's man timed his jump, caught or not. Null: he didn't jump for it. */
+  timed: "perfect" | "good" | "early" | "late" | null;
+  /** Seconds he was off the best moment (under 0: pressed too late). */
+  off: number;
+  /** Taken with a man of the other side up there or right at it with him. */
+  over: boolean;
 }
+/** He has caught it and runs on under the thumb (B and C, feel.ts): from where, how many yards since, and how it ended. Null: he is still running. */
+export interface AirRun {
+  x: number;
+  y: number;
+  at: number;
+  yards: number;
+  over: "tackled" | "out" | "touchdown" | "down" | "free" | null;
+  overAt: number;
+}
+/** After a catch: so near his man brings him down (yards, middle to middle); so long the one he caught it over is out of it; how late the others see a cut, in shares of their usual delay; this near in front of him they come up slowly; and with nobody near him it is enough after so long, or after so long in all. */
+export const RUNS = { grab: 0.95, beaten: 0.3, late: 0.9, careful: 9, clear: 9, free: 1.6, most: 6.5, rests: 0.45 } as const;
+/** Seconds from the top of his jump that still are perfect, and good. */
+export const TIMED = { perfect: 0.05, good: 0.11 } as const;
 
 /** Seconds a corner who has lost the ball stumbles back and out of the way. */
 const BEATEN = 0.9;
@@ -104,6 +123,13 @@ export class AirPractice extends PlaySim {
   /** When it ended. */
   endAt = -1;
   private bobbled = false;
+  /** What becomes of him after a catch (B and C). */
+  carry: AirRun | null = null;
+  /** The one ahead who comes to meet him. */
+  private stops: Man | null = null;
+  /** His last jump for this ball, and when the ball was nearest to him. */
+  private jumped: number | null = null;
+  private passes = { far: 99, t: 0 };
   private gone = -1;
   private route: { at: number; way: number }[] = [];
   private err = 0;
@@ -168,6 +194,8 @@ export class AirPractice extends PlaySim {
   }
   /** The next ball may come: this one is over, and he is on his feet again. */
   get ready() {
+    // (He runs with it first.)
+    if (this.carry && (!this.carry.over || this.t - this.carry.overAt < RUNS.rests)) return false;
     return !!this.end && this.t - this.endAt > 0.35 && !this.me.leap && this.me.down <= 0 && !this.corners.some((c) => c.leap || (c === this.cb && c.down > 0));
   }
   /**
@@ -180,6 +208,7 @@ export class AirPractice extends PlaySim {
     if (this.cb) this.beaten = { who: this.cb, until: this.endAt + BEATEN, back: -this.way };
     [this.end, this.endAt, this.bobbled, this.gone, this.n0, this.soon] = [null, -1, false, -1, w.events.length, o.soon ?? null];
     this.past = [];
+    [this.carry, this.stops, this.jumped, this.passes] = [null, null, null, { far: 99, t: 0 }];
     for (const x of [m, ...this.corners]) (x.contact = x.steer = x.slide = null), (x.had = false), (x.yields = false);
     [w.plan, w.hold, w.stale] = [null, null, false];
     // (Whoever has the last ball keeps it until the next one is about to be thrown: `flick`.)
@@ -247,7 +276,15 @@ export class AirPractice extends PlaySim {
     const idle = this.corners.filter((c) => !w.men.includes(c)), next = this.mode === "covered" || this.soon ? [...idle].sort((p, q) => Math.abs(p.y - spot) - Math.abs(q.y - spot))[0] : null;
     // (The third one runs on ahead for the ball after that one: he stops to catch, they don't, so they get past him.)
     const later = Math.max(w.near + 14, Math.min(w.far - 14, spot + on * 34)), wide = at.x + aside * 2.4;
+    // (He runs with the ball: the nearest one in front of him comes to meet him.)
+    const meets = this.carry && !this.carry.over ? [...idle].filter((c) => (c.y - m.y) * W > 1.5 || c === this.stops).sort((p, q) => Math.abs(p.y - m.y) - Math.abs(q.y - m.y))[0] : null;
+    if (meets && !this.stops) this.stops = meets;
     for (const c of idle) {
+      if (this.carry && !this.carry.over && c === this.stops) {
+        c.stick = this.hunts(c);
+        legs(w, c, dt);
+        continue;
+      }
       const b0 = this.beaten;
       if (b0?.who === c && this.t < b0.until + 0.35) {
         c.stick = this.t < b0.until ? [this.aside(c) * 0.75, b0.back * 0.35] : [0, 0];
@@ -264,8 +301,7 @@ export class AirPractice extends PlaySim {
     return this.free.feel ?? "A";
   }
   set feel(f: Feel) {
-    if (f === "A") delete this.free.feel;
-    else this.free.feel = f;
+    setFeel(this.free, [this.wr, ...this.corners], f);
   }
   /** The thumb: any way, any time. (dx right, dy up the field, length 0 to 1.) */
   run(dx: number, dy: number) {
@@ -304,7 +340,7 @@ export class AirPractice extends PlaySim {
       const h = (this.meant ?? this.heading) + (this.mode === "corner" ? Math.PI : 0), [x, y] = this.thumbs;
       let up = y * Math.cos(h) - x * Math.sin(h);
       // (At the end of the field he comes to a stop, he doesn't run into it.)
-      if (!this.flying && this.mode !== "corner") {
+      if (!this.flying && this.mode !== "corner" && !(this.carry && !this.carry.over)) {
         const left = up > 0 ? w.far - 1 - this.me.y : this.me.y - w.near - 1, q = this.feel === "A" ? null : LEGS[this.feel], top = this.me.top * (q?.top ?? 1), most = Math.sqrt(2 * (q ? (0.8 * top) / q.stop : 16) * Math.max(0, left)) / top;
         up = Math.max(-most, Math.min(most, up));
       }
@@ -330,6 +366,8 @@ export class AirPractice extends PlaySim {
     if (this.mode === "corner") this.runs(this.wr);
     if (this.cb && this.mode === "covered") this.covers(this.cb);
     stepAir(w, dt);
+    this.times();
+    this.runsOn();
     for (const e of w.events.slice(n0)) {
       if (/:(bobble|off)$/.test(e)) this.bobbled = true;
       this.events.push(`air:${e}`);
@@ -343,9 +381,55 @@ export class AirPractice extends PlaySim {
     if (!this.end && this.gone >= 0 && (w.held || w.dead)) {
       const by = w.held ? w.men.find((m) => m.id === w.held)! : null;
       const swat = w.events.slice(this.n0).some((e) => e.endsWith(":swat"));
-      this.end = { kind: by ? (by.side === "d" ? "picked" : this.bobbled ? "saved" : "caught") : swat ? "knocked" : this.bobbled ? "dropped" : "missed", bobbled: this.bobbled };
+      this.end = { kind: by ? (by.side === "d" ? "picked" : this.bobbled ? "saved" : "caught") : swat ? "knocked" : this.bobbled ? "dropped" : "missed", bobbled: this.bobbled, ...this.howTimed() };
       this.endAt = this.t;
+      if (by && by === this.wr && this.me === by && this.feel !== "A") this.carry = { x: by.x, y: by.y, at: this.t, yards: 0, over: null, overAt: 0 };
     }
+  }
+  /** When he jumped for this ball, and when it was nearest to him. */
+  private times() {
+    const m = this.me, b = this.free.ball;
+    if (this.end || !this.flying || !b || b.loose) return;
+    if (m.leap && this.jumped !== m.leap.at) this.jumped = m.leap.at;
+    const far = Math.hypot(b.x - m.x, b.y - m.y);
+    if (far < this.passes.far) this.passes = { far, t: this.free.t };
+  }
+  private howTimed(): Pick<AirEnd, "timed" | "off" | "over"> {
+    const m = this.me, w = this.free, foe = w.men.find((x) => x.side !== m.side), up = !!foe && Math.hypot(foe.x - m.x, foe.y - m.y) < 1.8 && (foe.up > 0.2 || !!foe.contact?.foe?.hands);
+    if (this.jumped === null || (m.leap ? m.leap.kind === "dive" : w.held === m.id)) return { timed: null, off: 0, over: up && w.held === m.id };
+    const off = (w.held === m.id ? w.t : this.passes.t) - this.jumped - LEAP.jump.peak, a = Math.abs(off);
+    return { timed: a <= TIMED.perfect ? "perfect" : a <= TIMED.good ? "good" : off > 0 ? "early" : "late", off, over: up && w.held === m.id };
+  }
+  /** The goal line he runs for. (On a field without one there: its end.) */
+  private get goal() {
+    const los = this.o.los, w = this.free, f = parkField(), [near, far] = f ? [f.from - los, f.from + f.len - los] : [-los, 100 - los];
+    return this.way > 0 ? Math.min(far, w.far - 1) : Math.max(near, w.near + 1);
+  }
+  /** After the man with the ball: to where he saw him going a moment ago. A cut he sees late, and by then he is on his way to the wrong place. */
+  private hunts(c: Man): [number, number] {
+    const r = this.wr, late = this.react * RUNS.late, old = this.past.find((p) => p.t >= this.t - late) ?? this.past[0]!, far = Math.hypot(r.x - c.x, r.y - c.y), ahead = (c.y - r.y) * this.way > 0;
+    // (From in front he comes up to him; from behind he has to reckon where he will be.)
+    const lead = late + Math.min(0.8, far / (ahead ? 18 : 9));
+    // On the last yards he slows down and squares up: running full tilt he would never get him.
+    return toward(c, old.x + old.vx * lead, old.y + old.vy * lead, ahead && far < RUNS.careful ? 0.45 : 1);
+  }
+  private runsOn() {
+    const c = this.carry, m = this.wr, w = this.free;
+    if (!c || c.over) return;
+    c.yards = (m.y - c.y) * this.way;
+    const ends = (how: NonNullable<AirRun["over"]>) => ((c.over = how), (c.overAt = this.t), void w.events.push(`ran:${m.id}:${how}`));
+    // (Over the line counts in the air as well.)
+    if ((m.y - this.goal) * this.way >= 0) return ends("touchdown");
+    if (m.down > 0) return ends("down");
+    if (m.x <= w.left + 0.41 || m.x >= w.right - 0.41) return ends("out");
+    const since = this.t - c.at, gap = (x: Man) => Math.hypot(x.x - m.x, x.y - m.y), d = [this.cb, this.stops].filter((x): x is Man => !!x && x.down <= 0 && !x.leap && (x !== this.cb || since > RUNS.beaten)).sort((p, q) => gap(p) - gap(q))[0], far = d ? gap(d) : 99;
+    if (d && !m.leap && far < RUNS.grab) {
+      w.events.push(`tackle:${d.id}:${m.id}`);
+      for (const x of [m, d]) [x.down, x.ground, x.vx, x.vy] = [9, { at: w.t, from: 0, up: null, why: "knock" }, x.vx * 0.4, x.vy * 0.4];
+      return ends("tackled");
+    }
+    // Nobody near him any more: he has got away, and it doesn't have to be seen to the end of the field. (Near the goal line it does.)
+    if ((far > RUNS.clear && since > RUNS.free && (this.goal - m.y) * this.way > 14) || since > RUNS.most) ends("free");
   }
   private toss() {
     const w = this.free, m = this.wr, k = THROWS[this.kind], v = Math.hypot(m.vx, m.vy);
@@ -434,6 +518,12 @@ export class AirPractice extends PlaySim {
     if (this.end) {
       const c = w.men.find((x) => x.id === w.held);
       // Beaten, or the ball is gone: he stumbles back and out of the way first, then he turns after him, a few steps behind.
+      // (He runs with it: the one he caught it over gets his feet under him, then he is after him, to where he saw him going.)
+      if (this.carry && !this.carry.over && c !== m) {
+        const since = this.t - this.endAt;
+        m.yields = since < RUNS.beaten;
+        return void (m.stick = since < RUNS.beaten ? [this.aside(m) * 0.4, -this.way * 0.2] : this.hunts(m));
+      }
       if (c !== m) {
         m.yields = true;
         const aside = this.aside(m);
