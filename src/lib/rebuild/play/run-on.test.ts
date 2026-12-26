@@ -13,8 +13,9 @@ describe("the catch is his own, and he runs on with it (B and C)", () => {
       const [cut, straight, all] = (["good", "straight", "twice"] as const).map((c) => duel(f, 0.5, "good", c, 160).filter((d) => d.run && d.run.over !== "down")), td = (d: Duel) => d.run!.over === "touchdown";
       expect(cut!.length, f).toBeGreaterThan(70);
       expect([...cut!, ...straight!, ...all!].every((d) => d.run!.over !== null), f).toBe(true);
-      // (Most of these are over a corner who lies on his back.)
-      expect(share(straight!, td), f).toBeLessThan(0.27);
+      // (With the corner on his feet. Over one who lies on his back he runs in: that is what such a catch is worth.)
+      expect(share(straight!.filter((d) => !d.moss), td), f).toBeLessThan(0.22);
+      expect(share(straight!, td), f).toBeLessThan(0.4);
       expect(share(cut!, td), f).toBeGreaterThan(0.28);
       // (Counted over all levels: 55 in B, 76 in C.)
       expect(share(cut!, td), f).toBeLessThan(f === "B" ? 0.7 : 0.88);
