@@ -36,6 +36,8 @@ export const PARK_NET = {
   claimWait: 400,
   /** A save at least this often (and at every basket, at once). */
   saveEvery: 5000,
+  /** A slow picture this much overdue was lost: the far phone asks for one. */
+  late: 150,
   /** A save or a claim that hasn't been confirmed is sent again this often. */
   again: 600,
   /** A press nobody confirmed in this long is dropped: a jump that comes two seconds late is worse than none. */
@@ -202,6 +204,11 @@ export class ParkPhone {
   private evBase = 0;
   private since = 0;
   private picDue = false;
+  /** The picture just sent was a slow one (nothing much going on), and the same as the far phone last heard it. */
+  private slowPic = false;
+  private slowHeard = false;
+  /** When the far phone last asked for a picture that should have come by now. */
+  private askedAt = -1e9;
   private picAt = -1e9;
   private points = -1;
   private own: { n: number; p: Press | null; x: number; y: number }[] = [];
@@ -458,8 +465,18 @@ export class ParkPhone {
     const gap = this.now - this.lastUp;
     const stick = `${this.stickNow[0]},${this.stickNow[1]}`;
     const fresh = this.lastK < 0;
+    // The pictures are far apart just now and the next one is overdue: it was lost. Ask for one at once, so the screen
+    // doesn't stand until the one after it (with a slow one lost twice in a row that was 1.7 seconds).
+    const ask =
+      !fresh &&
+      this.slowHeard &&
+      !this.isOver &&
+      this.now - this.heardHost > this.every * 4 * STEP * 1000 + PARK_NET.late &&
+      this.now - this.askedAt > PARK_NET.late;
+    if (ask) this.askedAt = this.now;
     const due =
       force ||
+      ask ||
       (this.button && gap >= PARK_NET.button) ||
       (stick !== this.stickSent && gap >= (this.turned() ? PARK_NET.button : PARK_NET.stick)) ||
       // A press the host should have confirmed by now goes again (a lost message is rare on a real line).
@@ -480,6 +497,7 @@ export class ParkPhone {
       b: this.pend.slice(0, 12).map((p) => [p[0], p[1], p[2], p[3], p[4]]),
       e: this.lastEv,
       sv: this.held?.id ?? null,
+      ...(ask ? { q: 1 } : {}),
     });
   }
 
@@ -630,6 +648,7 @@ export class ParkPhone {
     if (k <= this.lastK) return;
     if (m["bye"] !== 1) this.leftAt = null;
     this.lastK = k;
+    this.slowHeard = m["c"] === 1;
     if (this.firstPicture < 0) this.firstPicture = this.now;
     this.copy.apply(m["p"]);
     const e0 = m["e0"];
@@ -728,6 +747,7 @@ export class ParkPhone {
       }
       game.step();
       const slow = game.n - this.woke > 30 && game.calm?.() === true;
+      this.slowPic = slow;
       if (game.n - this.picN >= (slow ? this.every * 4 : this.every) || game.urgent?.())
         this.picDue = true;
     }
@@ -819,6 +839,7 @@ export class ParkPhone {
       f: this.following(),
       sc,
       o: game.over() ? 1 : 0,
+      ...(this.slowPic ? { c: 1 } : {}),
       ...(save ? { s: save } : {}),
       ...(bye ? { bye: 1 } : {}),
     });
@@ -849,7 +870,8 @@ export class ParkPhone {
     const m = raw as Record<string, unknown>;
     if (m["y"] !== "U" || m["s"] !== seat || !int(m["t"]) || m["t"] > this.round) return;
     // A phone that has no picture of this game yet gets one now.
-    if (m["t"] !== this.round || m["k"] === -1) this.picDue = true;
+    // And so does one whose slow picture never came.
+    if (m["t"] !== this.round || m["k"] === -1 || m["q"] === 1) this.picDue = true;
     // Still following an earlier host: not this game's player until it has seen this one.
     if (m["t"] !== this.round) return;
     if (m["bye"] === 1) {

@@ -142,6 +142,15 @@ const cleanName = (v: unknown): string =>
         .slice(0, ROOM.name)
     : "") || "Player";
 
+/**
+ * Football Park for two (net/foot-kit.ts): the room's `foe` is this, a dash and the football team the computer's men
+ * come from. Such a room holds two people, one a side.
+ */
+export const FOOT_ROOM = "lot";
+const isFoot = (foe: string) => foe.startsWith(`${FOOT_ROOM}-`);
+const holds = (foe: string, versus: boolean) =>
+  isFoot(foe) ? 2 : versus ? ROOM.seats * 2 : ROOM.seats;
+
 export interface RoomOptions {
   wire: Wire;
   code: string;
@@ -407,7 +416,7 @@ export class ParkRoom {
   }
   /** How many people the room holds: one squad, or two. */
   private get room(): number {
-    return this.versus ? ROOM.seats * 2 : ROOM.seats;
+    return holds(this.foe, this.versus);
   }
   private on(side: 0 | 1): Member[] {
     return this.members.filter((m) => (m.side ?? 0) === side);
@@ -416,7 +425,7 @@ export class ParkRoom {
   /** The leader chooses: one squad against the computer (false), or people on both teams (true). Not while more are in than a squad holds. */
   setVersus(on: boolean) {
     if (!this.leader || this.go || on === this.versus) return;
-    if (!on && this.members.length > ROOM.seats) return;
+    if (!on && (this.members.length > ROOM.seats || isFoot(this.foe))) return;
     this.versus = on;
     if (!on) for (const m of this.members) delete m.side;
     this.changed();
@@ -424,7 +433,7 @@ export class ParkRoom {
   /** People on both teams: go to the other team, if it has a spot. (The one who made the game stays on the first.) */
   swap() {
     if (!this.versus || this.go) return;
-    if (this.leader) return;
+    if (this.leader || isFoot(this.foe)) return;
     const mine = this.members.find((m) => m.id === this.me.id);
     this.wish = (mine?.side ?? 0) === 0 ? 1 : 0;
     this.wishLeft = 3;
@@ -442,7 +451,14 @@ export class ParkRoom {
   /** The leader picks the computer team. */
   pick(foe: string) {
     if (!this.leader || this.go || foe === this.foe) return;
+    // (A room that already has more than two people can't become football's.)
+    if (isFoot(foe) && this.members.length > 2) return;
     this.foe = foe;
+    if (isFoot(foe)) {
+      // Football is one person a side: the maker on the first team, his friend on the other.
+      this.versus = true;
+      for (const m of this.members) if (m.id !== this.me.id) m.side = 1;
+    }
     this.changed();
   }
   private changed() {
@@ -618,7 +634,7 @@ export class ParkRoom {
     const list = Array.isArray(m["m"]) ? m["m"] : null;
     const foe = text(m["f"], 40);
     const versus = m["p"] === 1;
-    const room = versus ? ROOM.seats * 2 : ROOM.seats;
+    const room = foe ? holds(foe, versus) : 0;
     if (!list || !foe || list.length < 1 || list.length > room) return;
     const members: Member[] = [];
     for (const x of list) {

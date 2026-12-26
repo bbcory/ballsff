@@ -355,6 +355,53 @@ async function each() {
   }
 }
 
+// Football for two: the room, the game's board on both phones, the card, Again.
+async function foot() {
+  if (!(await intoRoom("foot=1&to=6"))) return;
+  await shot("foot-1-room");
+  await both("room");
+  console.log("ready:", await js('tap(1, "I\'m ready")'));
+  await Bun.sleep(1500);
+  await shot("foot-2-ready");
+  await both("ready");
+  console.log("start:", await js("tap(0, 'Play')"));
+  for (const n of [1, 2]) {
+    if (!(await until(`game ${n} on both`, "[0,1].every((k) => says(k).includes('ball'))", 30)))
+      return;
+    await Bun.sleep(2500);
+    await shot(`foot-${n * 2 + 1}-game-${n}`);
+    await both(`game ${n}`);
+    if (n === 2) return;
+    let seen = false;
+    for (let i = 0; i < 400; i++) {
+      if ((await js(CARD)) === true) break;
+      // Whoever has the choice takes it at once.
+      await js("[0,1].forEach((k) => tap(k, 'Deep') || tap(k, 'Go for 1'))");
+      if (
+        !seen &&
+        (await js("[0,1].some((k) => says(k).includes('The field comes here'))")) === true
+      ) {
+        seen = true;
+        await shot("foot-3b-play");
+        await both("play");
+      }
+      await Bun.sleep(500);
+    }
+    if ((await js(CARD)) !== true) {
+      await shot("foot-no-card");
+      await both("no card in time");
+      return;
+    }
+    await Bun.sleep(800);
+    await shot("foot-4-card");
+    await both("card");
+    console.log("friend, Again:", await js("tap(1, 'Again')"));
+    await Bun.sleep(1500);
+    await shot("foot-4b-friend-in");
+    console.log("maker, Again:", await js("tap(0, 'Again')"));
+  }
+}
+
 async function play(tag: string, sideways: boolean) {
   const [w, h] = sideways ? [890, 830] : [830, 880];
   await call("Emulation.setDeviceMetricsOverride", {
@@ -469,6 +516,7 @@ async function play(tag: string, sideways: boolean) {
 console.log(`park-online friends, ${MS} ms each way, ${LOST} lost`);
 if (WHICH === "gymtap") await gymTap();
 else if (WHICH === "each") await each();
+else if (WHICH === "foot") await foot();
 else if (WHICH === "gym") await gym();
 else if (WHICH === "men") for (const bent of ["", "high", "long", "nolook"]) await men(bent);
 else {
