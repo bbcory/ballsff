@@ -1453,11 +1453,11 @@ export class Court3D {
       // (Which way he slides is on the game's floor: turned round for the away team, as a wind-up is. The falls drawn for it once they are here.)
       const [x, z] = this.flip ? [-(own.dx ?? 0), -(own.dy ?? 0)] : [own.dx ?? 0, own.dy ?? 0];
       if (ev.k === "down" && has("bk_sit", "nba")) this.rigs[ev.e]?.fall(ev.how, x, z, ev.T, ev.n);
+      else this.rigs[own.e]?.falls(own.T ?? 60, x, z);
       // (Broken: the man with the ball has a moment to look at him.)
       if (ev.k === "down" && ev.how === "ankles") this.rigs[ev.by]?.admires(this.rigs[ev.e]!.root.position, ev.n);
       // (Dunked on: a knee goes into him.)
       if (ev.k === "down" && ev.how !== "ankles" && ev.how !== "stumble") this.rigs[ev.by]?.hits(this.rigs[ev.e]?.root.position);
-      else this.rigs[own.e]?.falls(own.T ?? 60, x, z);
     }
     else if (own.k === "dive") this.rigs[own.e]?.act("dive", undefined, own.ok ? "ok" : "lost", own.n);
     if (ev.k === "pass") {
