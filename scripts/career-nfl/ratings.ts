@@ -14,6 +14,7 @@ import { CareerSession } from "../../src/lib/career/nfl/engine/session";
 import { tables } from "../../src/lib/career/nfl/engine/tables";
 import { SHAPE, type Move } from "../../src/lib/rebuild/play/arcade";
 import { cpuCarry } from "../../src/lib/rebuild/play/sim";
+import { RATED } from "../../src/lib/rebuild/play/rated";
 import { newSave, rosterOf } from "../../src/lib/rebuild/season";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const [pos = "RB", games = "12", only = ""] = process.argv.slice(2);
@@ -22,6 +23,7 @@ const t = (tables() as any)[pos] as BuilderTable, attrs = t.groups.flatMap((g) =
 const man = (r: Ratings): CareerPlayer => ({ id: "me-1", first: "A", last: "B", num: "1", town: "", origin: "", sport: "nfl", pos, age: 26, body, ceil: r, now: r, part: {}, points: 0, breaks: 0, look: {}, gear: {}, badges: {}, loadouts: [[], []], loadout: 0, anims: {}, persona: { me: 0, loud: 0, brand: 0 }, wear: 0 }) as any;
 const save = newSave(JSON.parse(readFileSync("public/rebuild-data/nfl.v7.json", "utf8")), 6, 0, 3), team = (x: number) => ({ name: "", ab: save.teams[x]!.ab, c: "", c2: "", ovr: 80, roster: rosterOf(save, x) });
 
+RATED.add(pos);
 /** The average of the builds the position offers, at 26. */
 const usual: Ratings = Object.fromEntries(attrs.map((k) => [k, Math.round(t.starters.reduce((s, x) => s + (t.start(x.build, 26)[k] ?? 70), 0) / t.starters.length)]));
 /** With the ball: the move this rating is for. (Awareness: for somebody who makes the same move whatever comes.) */

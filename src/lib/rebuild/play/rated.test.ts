@@ -6,7 +6,11 @@ import type { RebuildPack } from "../pack";
 import { newSave, rosterOf } from "../season";
 import type { AttrKey, Player } from "../types";
 import { ALL_PLAYS } from "./design";
-import { BAT, CARRY, CHASE, HANDS, HOLD, KEYED, RESPECT, ROUTE, RUSH, STACKED, TACKLE } from "./rated";
+import { blankBuild } from "@/lib/career/math";
+import type { CareerPlayer } from "@/lib/career/contract";
+import { CareerSession } from "@/lib/career/nfl/engine/session";
+import { tables } from "@/lib/career/nfl/engine/tables";
+import { BAT, CARRY, CHASE, HANDS, HOLD, KEYED, RATED, RESPECT, ROUTE, RUSH, STACKED, TACKLE } from "./rated";
 import { laneAfter, laneHold } from "./sight";
 import { botStep, PlaySim } from "./sim";
 
@@ -36,6 +40,16 @@ describe("career ratings in the arcade game", () => {
     for (let p = 0; p < 24; p++) {
       for (const me of [L[(p + 1) % 3]!.EDGE[0]!.id, L[p % 3]!.RB[0]!.id]) expect(play(p, { rated: me })).toBe(play(p, {}));
       expect(play(p, { arcade: { o: 0, d: 0 }, rated: "nobody" })).toBe(play(p, { arcade: { o: 0, d: 0 } }));
+    }
+  });
+  it("count for the positions that are finished, in the arcade game only", () => {
+    const team = (x: number) => ({ name: "", ab: save.teams[x]!.ab, c: "", c2: "", ovr: 80, roster: rosterOf(save, x) });
+    for (const pos of ["QB", "RB", "WR", "TE", "EDGE", "LB", "CB", "S"] as const) for (const arcade of [true, false]) {
+      const t = tables()[pos]!, now = t.start(t.starters[0]!.build, 26);
+      const player = { id: "me-1", first: "A", last: "B", num: "1", town: "", origin: "", sport: "nfl", pos, age: 26, body: blankBuild(t).body, ceil: now, now, part: {}, points: 0, breaks: 0, look: {}, gear: {}, badges: {}, loadouts: [[], []], loadout: 0, anims: {}, persona: { me: 0, loud: 0, brand: 0 }, wear: 0 } as unknown as CareerPlayer;
+      const g = new CareerSession({ sport: "nfl", mode: "full", level: "pro", seed: 7, player, us: team(3), them: team(9), home: true, role: { starter: true, share: 1 }, trust: 60, chem: 60 } as unknown as ConstructorParameters<typeof CareerSession>[0]);
+      if (arcade) g.arcade = [0, 0];
+      expect([pos, arcade, !!g.next()!.down.sim.o.rated]).toEqual([pos, arcade, arcade && RATED.has(pos)]);
     }
   });
   it("never leave him a defense that cannot get off its blocks, or legs nobody has", () => {
