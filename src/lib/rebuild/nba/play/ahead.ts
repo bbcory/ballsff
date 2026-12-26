@@ -31,6 +31,8 @@ export const AHEAD = {
   shoulder: 0.32,
   /** The person's own man faces the new way this fast (radians a step): right round in 0.12 s. His legs are as in A (arcade.ts `round`). */
   face: 0.44,
+  /** Turning less than right round is quick as well: from this many degrees it grows in, up to this many, where it is as quick as turning back. */
+  turn: [60, 90],
 } as const;
 
 /** Where the man on the ball guards him from: `old` is where he was a moment ago. */
@@ -48,6 +50,14 @@ export function headsOff(sim: HoopSim, h: Ent, d: Ent, old: [number, number]): [
   x = CT.rimX + ((x - CT.rimX) / q) * w;
   y = CT.rimY + ((y - CT.rimY) / q) * w;
   return [old[0] * (1 - k) + x * k, old[1] * (1 - k) + y * k];
+}
+/** How much of the quickness of turning right round a turn from (vx, vy) to (tx, ty) has, 0 to 1. (Slower than a step a second he isn't turning, he is starting.) */
+export function turnShare(vx: number, vy: number, tx: number, ty: number): number {
+  const v = Math.hypot(vx, vy);
+  const t = Math.hypot(tx, ty);
+  if (v < 3 || t < 0.01) return 0;
+  const deg = (Math.acos(clamp((vx * tx + vy * ty) / (v * t), -1, 1)) * 180) / Math.PI;
+  return clamp((deg - AHEAD.turn[0]) / (AHEAD.turn[1] - AHEAD.turn[0]), 0, 1);
 }
 /** What a move that would have frozen him for `beat` steps does, by which way his feet were going (vx, vy) as it began. */
 export function byHisFeet(sim: HoopSim, e: Ent, d: Ent, beat: number, vx: number, vy: number): number {
