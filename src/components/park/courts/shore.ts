@@ -274,7 +274,10 @@ class Shore extends Spot {
     this.group.add(this.board.mesh);
     // The flock that goes up off the wall at a dunk.
     const g = roll(55);
-    const birds = Array.from({ length: 14 }, () => [(g() - 0.5) * 44, g() * 5, (g() - 0.5) * 8, 0.8 + g() * 0.5] as const);
+    const birds = Array.from(
+      { length: 14 },
+      () => [(g() - 0.5) * 44, g() * 5, (g() - 0.5) * 8, 0.8 + g() * 0.5] as const,
+    );
     for (const wing of [0.9, -0.45]) {
       const fm = new Mass();
       const wc = col("#f4f6fa");
@@ -282,7 +285,8 @@ class Shore extends Spot {
       for (const [bx, by, bz, k] of birds) {
         fm.add(new THREE.SphereGeometry(0.34 * k, 6, 4).scale(1, 0.8, 2.2), wc, at(bx, by, bz));
         for (const s of [-1, 1]) {
-          const P = (dx: number, dy: number, dz: number) => new THREE.Vector3(bx + s * dx * k, by + dy * k, bz + dz * k);
+          const P = (dx: number, dy: number, dz: number) =>
+            new THREE.Vector3(bx + s * dx * k, by + dy * k, bz + dz * k);
           fm.quad(P(0, 0, -0.4), P(0, 0, 0.5), P(2.6, wing, 0.2), P(2.4, wing, -0.5), wc, tip);
         }
       }
@@ -421,14 +425,21 @@ class Shore extends Spot {
         box(0.26, 7.6, 0.26, white, ux, 3.8, uz);
         m.add(
           new THREE.ConeGeometry(4.8, 1.7, 10, 1, true),
-          (p, n, out) => bk.lit(Math.floor(((Math.atan2(p.x - ux, p.z - uz) + Math.PI) / TAU) * 10) % 2 ? c2 : white)(p, n, out),
+          (p, n, out) =>
+            bk.lit(
+              Math.floor(((Math.atan2(p.x - ux, p.z - uz) + Math.PI) / TAU) * 10) % 2 ? c2 : white,
+            )(p, n, out),
           at(ux, 8, uz),
         );
         box(2.3, 0.5, 6, col("#d9b888"), ux + sx * 1.6, 0.9, uz + (end ? -1 : 1) * 0.5, { r: 0.2 });
       }
       // On the water close in: a line of floats, and two small boats at their moorings.
       for (let x = -66; x <= 66; x += 12)
-        m.add(new THREE.SphereGeometry(0.95, 8, 6), bk.lit(x % 24 ? CORAL : white), at(x, 0.25, z(RAIL + 20)));
+        m.add(
+          new THREE.SphereGeometry(0.95, 8, 6),
+          bk.lit(x % 24 ? CORAL : white),
+          at(x, 0.25, z(RAIL + 20)),
+        );
       for (const [x, d, c2] of [
         [-15, 36, col("#2fb7b4")],
         [23, 56, CORAL],
@@ -578,7 +589,13 @@ class Shore extends Spot {
       while (x < 33) {
         const n = 2 + Math.floor(rnd() * 3);
         for (let i = 0; i < n && x < 33; i++, x += 1.95)
-          add(x, 0, z(FEN + 1.25 + rnd() * 0.4), turn - (i - (n - 1) / 2) * 0.2, rnd() < 0.6 ? 2 : 0);
+          add(
+            x,
+            0,
+            z(FEN + 1.25 + rnd() * 0.4),
+            turn - (i - (n - 1) / 2) * 0.2,
+            rnd() < 0.6 ? 2 : 0,
+          );
         x += 1 + rnd() * 2.4;
       }
       // A thinner second row looking over their shoulders.
@@ -647,7 +664,11 @@ class Shore extends Spot {
       const up = Math.floor(t * 9) % 2;
       this.gulls.forEach((m, i) => {
         m.visible = t < 3.2 && i === up;
-        m.position.set(-out * t * 5, 4.2 + t * (9 - t * 1.2), (this.end ? CT.len + RAIL : -RAIL) + out * t * t * 7);
+        m.position.set(
+          -out * t * 5,
+          4.2 + t * (9 - t * 1.2),
+          (this.end ? CT.len + RAIL : -RAIL) + out * t * t * 7,
+        );
       });
       if (t >= 3.2) this.gullT = -1;
     }

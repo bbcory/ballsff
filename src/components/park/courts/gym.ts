@@ -756,16 +756,16 @@ class Gym extends Spot {
 export function make(ctx: PlaceCtx): Made {
   const spot = new Gym(ctx);
   const hoops = new Hoops(
-      {
-        kind: "wall",
-        main: ctx.k.main,
-        trim: ctx.k.letter,
-        net: "cord",
-        shade: col("#6a4a3a"),
-        wall: WALL_Z,
-      },
-      ctx.keep,
-    );
+    {
+      kind: "wall",
+      main: ctx.k.main,
+      trim: ctx.k.letter,
+      net: "cord",
+      shade: col("#6a4a3a"),
+      wall: WALL_Z,
+    },
+    ctx.keep,
+  );
   spot.onBig = (end) => hoops.whip(end);
   return {
     spot,

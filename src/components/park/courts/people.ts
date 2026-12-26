@@ -296,7 +296,9 @@ function figure(pose: Pose, head: Head, fine: boolean, beach = false): THREE.Buf
     // A sun hat: a low crown and a wide soft brim.
     dome(0.66, 7, 0.8, -0.1);
     put(
-      new THREE.CylinderGeometry(1.25, 1.32, 0.08, fine ? 12 : 6).rotateX(0.1).translate(0, hy + 0.3, hz),
+      new THREE.CylinderGeometry(1.25, 1.32, 0.08, fine ? 12 : 6)
+        .rotateX(0.1)
+        .translate(0, hy + 0.3, hz),
       7,
     );
   } else if (head === "hood") {

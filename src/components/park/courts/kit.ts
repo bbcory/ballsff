@@ -198,7 +198,17 @@ export function dress(
   /** Bright things for a day in the sun. */
   beach = false,
 ): [THREE.Color, THREE.Color] {
-  const SUN = ["#ffffff", "#ffd23a", "#ff7a5c", "#3fc7c0", "#5aa0ff", "#ff9ad0", "#9be06a", "#ffb347", "#f2ede0"];
+  const SUN = [
+    "#ffffff",
+    "#ffd23a",
+    "#ff7a5c",
+    "#3fc7c0",
+    "#5aa0ff",
+    "#ff9ad0",
+    "#9be06a",
+    "#ffb347",
+    "#f2ede0",
+  ];
   const SHORTS = ["#2a6fb0", "#e8e2d0", "#3a3a4a", "#ff7a5c", "#2f8f7a", "#d9b25a", "#ffffff"];
   const TOPS = [
     "#e9e6f2",
