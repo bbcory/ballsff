@@ -27,7 +27,7 @@ function night(pos: number, seed: number, tune: GameTune, over: Partial<GameAsk>
 }
 
 describe("just the moments, a trip at a time", () => {
-  it.each([[0, "guard"], [2, "wing"], [4, "big man"]] as const)("%i %s: eight a night, five of them his team's with the ball his, two on defense", (pos) => {
+  it.each([{ pos: 0, who: "guard" }, { pos: 2, who: "wing" }, { pos: 4, who: "big man" }])("$who: eight a night, five of them his team's with the ball his, two on defense", ({ pos }) => {
     let [n, off, atOnce, had, long, defs, mine] = [0, 0, 0, 0, 0, 0, 0];
     for (let seed = 1; seed <= 12; seed++) {
       const { game, spells, r } = night(pos, seed, { ...ARC, trips: true });
@@ -47,7 +47,7 @@ describe("just the moments, a trip at a time", () => {
       expect(reg.filter((x) => !x.on).length, "a page before each pair, no more").toBeLessThanOrEqual(5);
       // The book still adds up: his team's points are its men's points.
       const s = game.eng.sides[game.side];
-      expect(s.st.reduce((a, row) => a + row[BX.pts]!, 0)).toBe(s.score);
+      expect(s.st.reduce((a, row) => a + row[BX.pts]!, 0 as number)).toBe(s.score);
       expect(r.score[0]).toBe(s.score);
       expect(r.score[0]).not.toBe(r.score[1]);
     }
