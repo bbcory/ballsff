@@ -193,6 +193,8 @@ export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; 
   );
 }
 
+/** How long NEXT BASKET WINS stands (ms). */
+const NEXT_WINS = 3200;
 /** What the court's own screen doesn't say here: who has to take it back, "Leave?", and how it ended. */
 function Hud({ game, hold, asking, ended, against, tells, onAway, onLeave, onStay, onWalk, onNext, onDone }: {
   game: ParkGame;
@@ -212,6 +214,11 @@ function Hud({ game, hold, asking, ended, against, tells, onAway, onLeave, onSta
 }) {
   const [, tick] = useState(0);
   const [seen, setSeen] = useState(false);
+  // After four minutes the next basket wins: said once, as it begins. (A game that comes back already there doesn't say it again.)
+  const late = useRef<{ game: ParkGame; was: boolean; until: number }>({ game, was: game.sudden, until: 0 });
+  if (late.current.game !== game) late.current = { game, was: game.sudden, until: 0 };
+  if (game.sudden && !late.current.was) late.current = { game, was: true, until: Date.now() + NEXT_WINS };
+  const nextWins = !game.over && Date.now() < late.current.until;
   useEffect(() => {
     const id = setInterval(() => tick((v) => v + 1), 120);
     return () => clearInterval(id);
@@ -278,12 +285,22 @@ function Hud({ game, hold, asking, ended, against, tells, onAway, onLeave, onSta
     );
   const sim = game.sim;
   // (His own is said at the arc: practice.tsx.)
-  if (game.cleared || game.checking || sim.phase !== "live" || sim.offTeam === 0) return null;
+  const his = !(game.cleared || game.checking || sim.phase !== "live" || sim.offTeam === 0);
+  if (!his && !nextWins) return null;
   return (
-    <div className="pointer-events-none absolute left-3 top-[66px] z-20 flex flex-col items-start gap-1.5">
-      <span className="rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-bold tracking-wide">
-        HE HAS TO TAKE IT BACK
-      </span>
-    </div>
+    <>
+      {nextWins && (
+        <div className="pointer-events-none absolute inset-x-0 top-[22%] z-20 flex justify-center">
+          <span className="nbp-pop rounded-2xl border border-border bg-background/85 px-5 py-2 font-display text-4xl leading-none text-primary">NEXT BASKET WINS</span>
+        </div>
+      )}
+      {his && (
+        <div className="pointer-events-none absolute left-3 top-[66px] z-20 flex flex-col items-start gap-1.5">
+          <span className="rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-bold tracking-wide">
+            HE HAS TO TAKE IT BACK
+          </span>
+        </div>
+      )}
+    </>
   );
 }
