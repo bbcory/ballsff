@@ -34,7 +34,7 @@ import {
   type Lamp,
   type Person,
 } from "../courts/kit";
-import type { FieldPlace, FieldSize } from "./field-scene";
+import type { FieldPieces, FieldPlace, FieldSize } from "./field-scene";
 
 const NIGHT_HAZE = col("#2a1f52");
 const EZ = 30;
@@ -349,16 +349,38 @@ function paintFronts(lite: boolean): HTMLCanvasElement {
   return cv;
 }
 
+/**
+ * Where the Lot's two playable pieces are, in the game's own yards (x across from the middle of the field, z from the
+ * near goal line, going down the field as a negative number; sizes in yards). The rules can read these: the fence is in
+ * play at both sidelines from end line to end line, and one car is parked in each half, by the fence on opposite sides.
+ */
+export function lotPieces(size: FieldSize) {
+  const half = size.wid / 2;
+  return {
+    fence: { x: half + 0.5, from: 10, to: -size.len - 10, high: 4 },
+    cars: [
+      { x: -(half - 2.4), z: -size.len * 0.3, wide: 2.1, long: 5, high: 1.6 },
+      { x: half - 2.4, z: -size.len * 0.7, wide: 2.1, long: 5, high: 1.6 },
+    ],
+  };
+}
+
 export function make(
   g: THREE.Group,
   keep: Keep,
   t: { value: number },
   size: FieldSize,
   lite: boolean,
+  pieces: FieldPieces = {},
 ): FieldPlace {
   const [L, W] = [size.len * 3, size.wid * 3];
   const H = W / 2;
-  const [ROPE, CARS, WALK, SHOP] = [H + 9, H + 28, H + 44, H + 62];
+  const where = lotPieces(size);
+  const [fenceOn, carsOn] = [pieces.fence !== false, !!pieces.cars];
+  /** The fence stands right at the sideline; the people have their fingers in it; the cars are nosed in behind them. */
+  const FENCE = where.fence.x * 3;
+  const FH = where.fence.high * 3;
+  const [ROPE, CARS, WALK, SHOP] = [FENCE, H + 22, H + 38, H + 56];
   const [NEAR, FAR] = [EZ + 26, -L - EZ - 26];
   const floods: [number, number, number][] = [];
   for (const s of [-1, 1]) for (const z of [8, -L / 2, -L - 8]) floods.push([s * (H + 17), 58, z]);
@@ -516,11 +538,18 @@ export function make(
   const seats: [number, number, number, number][] = [];
   const pics = new Sheet();
   for (const s of [-1, 1]) {
-    // Ropes on posts three yards off the line; cars nosed in behind them; then the pavement, the shops, flats above.
-    for (let z = EZ + 6; z >= -L - EZ - 6; z -= 14)
-      box(hard, 0.4, 3.6, 0.4, col("#c9c4b4"), s * ROPE, 1.8, z);
-    for (const y of [3.4, 1.9])
-      box(hard, 0.18, 0.18, L + 2 * EZ + 12, col("#e0a03a"), s * ROPE, y, -L / 2, { r: 0.05 });
+    // A chain-link fence right at the sideline, in play (posts and rails here, the link further down); with the fence
+    // left out, a rope on short posts. Cars nosed in behind the people; then the pavement, the shops, flats above.
+    if (fenceOn) {
+      for (let z = EZ; z >= -L - EZ; z -= 12) box(hard, 0.4, FH, 0.4, steel, s * FENCE, FH / 2, z);
+      for (const y of [FH, 0.5])
+        box(hard, 0.3, 0.3, L + 2 * EZ, steel, s * FENCE, y, -L / 2, { r: 0.08 });
+    } else {
+      for (let z = EZ + 6; z >= -L - EZ - 6; z -= 14)
+        box(hard, 0.4, 3.6, 0.4, col("#c9c4b4"), s * ROPE, 1.8, z);
+      for (const y of [3.4, 1.9])
+        box(hard, 0.18, 0.18, L + 2 * EZ + 12, col("#e0a03a"), s * ROPE, y, -L / 2, { r: 0.05 });
+    }
     for (let z = EZ, i = 0; z > -L - EZ; z -= 11.5, i++) {
       if (i % 4 === 3) continue;
       const cx = s * CARS;
@@ -693,6 +722,29 @@ export function make(
       if (rnd() < 0.7) seats.push([x + (rnd() - 0.5) * 2, big ? 6.2 : 4.05, vz + out * 1.5, turn]);
     }
   }
+  // The two cars parked on the field itself, one in each half by the fence, for a runner to go up and over.
+  if (carsOn)
+    for (const [i, c] of where.cars.entries()) {
+      const [cx, cz] = [c.x * 3, c.z * 3];
+      const body = col(i ? "#b23a48" : "#2f6f6a");
+      box(hard, c.wide * 3, 2.7, c.long * 3, body, cx, 2.3, cz, { r: 0.7 });
+      box(
+        hard,
+        c.wide * 3 - 0.6,
+        c.high * 3 - 3.6,
+        c.long * 1.5,
+        mixed(body, col("#ffffff"), 0.08),
+        cx,
+        c.high * 1.5 + 1.8,
+        cz + 0.8,
+        { r: 0.7 },
+      );
+      box(hard, c.wide * 3 + 0.2, 0.6, c.long * 3 + 0.4, col("#141428"), cx, 1.15, cz, { r: 0.25 });
+      for (const dx of [-2.2, 2.2])
+        box(lamp, 1.1, 0.5, 0.16, col("#ff3a30"), cx + dx, 2.9, cz + c.long * 1.5 + 0.1, {
+          glow: true,
+        });
+    }
   g.add(solid(hard, keep));
   const sheet = keep(new THREE.CanvasTexture(paintFronts(lite)));
   sheet.colorSpace = THREE.SRGBColorSpace;
@@ -758,6 +810,91 @@ export function make(
     g.add(...air);
   }
 
+  // ── the fence's link: fat diamonds, in small pieces so it can ring where it is hit; not drawn close to the lens ──
+  const shake = { uShake: { value: 0 }, uHit: { value: new THREE.Vector2(0, 0) }, uT: t };
+  if (fenceOn) {
+    const [lc, l] = canvas(128, 128);
+    l.strokeStyle = "#c2c8e4";
+    l.lineWidth = 9;
+    l.lineCap = "round";
+    l.beginPath();
+    for (const [a, b, d, e] of [
+      [-10, 54, 54, -10],
+      [-10, 118, 118, -10],
+      [10, 138, 138, 10],
+      [74, 138, 138, 74],
+      [-10, 74, 54, 138],
+      [-10, 10, 118, 138],
+      [10, -10, 138, 118],
+      [74, -10, 138, 54],
+    ] as const) {
+      l.moveTo(a, b);
+      l.lineTo(d, e);
+    }
+    l.stroke();
+    const lt = keep(new THREE.CanvasTexture(lc));
+    lt.colorSpace = THREE.SRGBColorSpace;
+    lt.wrapS = lt.wrapT = THREE.RepeatWrapping;
+    lt.anisotropy = lite ? 2 : 4;
+    const link = new Sheet();
+    const [za, zb] = [EZ, -L - EZ];
+    const n = Math.ceil((za - zb) / 6);
+    const H3 = (FH - 0.5) / 3;
+    for (const s of [-1, 1])
+      for (let i = 0; i < n; i++) {
+        const [p, q] = [za + ((zb - za) * i) / n, za + ((zb - za) * (i + 1)) / n];
+        const tone = bk.at(col("#8a90b0"), s * FENCE, 6, (p + q) / 2, -s, 0.3, 0, 1.6);
+        for (let r = 0; r < 3; r++)
+          link.put(
+            [s * FENCE, 0.5 + r * H3, s > 0 ? q : p],
+            [s * FENCE, 0.5 + r * H3, s > 0 ? p : q],
+            H3,
+            [(za - p) / 1.5, (r * H3) / 1.5, (za - q) / 1.5, ((r + 1) * H3) / 1.5],
+            tone.clone().multiplyScalar(0.8 + r * 0.067),
+            tone.clone().multiplyScalar(0.867 + r * 0.067),
+          );
+      }
+    const lm = keep(
+      new THREE.MeshBasicMaterial({
+        map: lt,
+        vertexColors: true,
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+        side: THREE.DoubleSide,
+      }),
+    );
+    lm.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, shake);
+      sh.vertexShader = sh.vertexShader
+        .replace(
+          "#include <common>",
+          "#include <common>\nvarying float vNear; uniform float uShake; uniform vec2 uHit; uniform float uT;",
+        )
+        .replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+          {
+            // Hit: it rings out from where it was struck, most in the middle of its height, and dies away.
+            float d = distance(position.xz, uHit);
+            transformed.x += uShake * exp(-d * 0.03) * sin(uT * 34.0 - d * 0.8) * 0.9 * smoothstep(0.5, 5.0, position.y) * (1.0 - 0.5 * smoothstep(8.0, 12.0, position.y));
+          }`,
+        )
+        .replace("#include <project_vertex>", "#include <project_vertex>\nvNear = -mvPosition.z;");
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying float vNear;")
+        .replace(
+          "#include <opaque_fragment>",
+          "diffuseColor.a *= smoothstep(2.5, 9.0, vNear);\n#include <opaque_fragment>",
+        );
+    };
+    lm.customProgramCacheKey = () => "park-lot-fence";
+    const lmesh = new THREE.Mesh(keep(link.build()), lm);
+    lmesh.frustumCulled = false;
+    lmesh.renderOrder = 3;
+    g.add(lmesh);
+  }
+
   // ── the board: far end, right of the middle, and its twin at the near end for when the camera looks the other way ──
   const board = new Board(
     {
@@ -803,11 +940,18 @@ export function make(
     while (z > -L - EZ - 4) {
       const n = 2 + Math.floor(rnd() * 3);
       for (let k = 0; k < n && z > -L - EZ - 4; k++, z -= 2.1, i++)
-        add(s * (ROPE + 1.7 + rnd() * 0.5), 0, z, -s * (Math.PI / 2), 0, i % near !== 0);
+        add(
+          s * (ROPE + 1.7 + rnd() * 0.5),
+          0,
+          z,
+          -s * (Math.PI / 2),
+          fenceOn && rnd() < 0.7 ? 2 : 0,
+          i % near !== 0,
+        );
       z -= 0.8 + rnd() * 2.2;
     }
     for (let zz = EZ; zz > -L - EZ; zz -= 6.5)
-      if (rnd() < 0.25) add(s * (ROPE + 5 + rnd() * 3), 0, zz, -s * (Math.PI / 2), 0, true);
+      if (rnd() < 0.2) add(s * (ROPE + 5 + rnd() * 3), 0, zz, -s * (Math.PI / 2), 0, true);
   }
   for (const [x, y, z, turn] of seats) add(x, y, z, turn, 1, rnd() < 0.93);
   // Three deep behind the far end line (the picture people will remember), two deep behind the near one.
@@ -818,7 +962,8 @@ export function make(
     for (let r = 0; r < deep; r++)
       for (let x = -H * 1.1; x <= H * 1.1; x += 2.5)
         // (Thinner behind the near end line: the camera looks that way only on defense and after a score.)
-        if (rnd() < (out < 0 ? 0.85 : 0.6))
+        // (The back rows are thinner: they are heads over shoulders.)
+        if (rnd() < (out < 0 ? (r ? 0.5 : 0.9) : 0.45))
           add(
             x + (rnd() - 0.5) * 0.6,
             0,
@@ -863,6 +1008,7 @@ export function make(
   // ── what it is told, and its three answers: a touchdown, a big hit, a squad on fire ──
   let [td, hit, fire, heat, was] = [0, 0, 0, 0, 0];
   let kitKey = "";
+  let rattle = 0;
   return {
     people,
     ownGround: true,
@@ -885,12 +1031,16 @@ export function make(
         ? `${["1ST", "2ND", "3RD", "4TH"][down - 1] ?? down} & ${toGo > 0 ? toGo : "GOAL"}`
         : "THE LOT";
     },
-    event(ev) {
+    event(ev, at) {
       // A touchdown: every car's headlights and the floods. A big hit: the lights jolt and everybody starts. On fire:
       // the pools of light go to embers for as long as it is hot (ten seconds a time; the game says when it starts).
       if (ev === "td") td = 3.2;
-      else if (ev === "sack" || ev === "truck" || ev.startsWith("ko:")) hit = 1;
-      else if (ev.startsWith("fire:")) fire = 10;
+      else if (ev === "sack" || ev === "truck" || ev.startsWith("ko:")) {
+        hit = 1;
+        // (The fence takes it where it happened: hardest when it was by a sideline.)
+        if (at) shake.uHit.value.set(Math.sign(at[0] || 1) * FENCE, at[1]);
+        rattle = at ? 0.35 + 0.65 * Math.min(1, Math.abs(at[0]) / H) : 0.5;
+      } else if (ev.startsWith("fire:")) fire = 10;
     },
     tick(clock, hype) {
       const dt = Math.min(0.1, Math.max(0, clock - was));
@@ -904,6 +1054,8 @@ export function make(
       const jolt = hit * hit * (0.5 + 0.5 * Math.sin(clock * 31));
       glowM.color.setScalar(1.8 * (1 - jolt * 0.4) * (1 + flash * 0.25)).lerp(EMBER, heat * 0.35);
       u.uDip.value = jolt;
+      rattle = Math.max(0, rattle - dt * 0.8);
+      shake.uShake.value = rattle * rattle;
       u.uFire.value = heat;
       board.tick(dt);
       people.tick(clock, Math.min(1, hype + (td > 0 ? 0.9 : 0) + hit * 0.95), 0);

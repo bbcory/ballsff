@@ -271,3 +271,16 @@ down 69 draws, 178k (stadium 71, 294k). One plain picture without the shadow and
 of men: stadium with 22 men 73 draws, 297k; the Lot with 22 men 76, 369k; with 14 men 60 draws, 328k. So with Park's
 5 to 7 a side it is well under on draws and still about 30k triangles over the stadium with all 22. (Measured before
 the last thinning of the second rope row and the near end; not measured again after it.)
+
+### The Lot's fence and its two cars (Dec 26, early)
+Asked for by the lead from the Park football format (shared notes: park-football.md; Cory has not yet said yes to it).
+Both are pieces that can be left out (`FieldPieces`: `fence`, `cars`), and `lotPieces(size)` in lot.ts gives where they
+are in the game's own yards for the rules to read: the fence half a yard outside each sideline from end line to end
+line, four yards high; one car in each half by the fence on opposite sides (2.1 by 5 yards, 1.6 high).
+- The fence is chain link like the Cage's, in small pieces: a big hit rings it from where the ball was, hardest when
+  that was by a sideline. Close to the lens it is not drawn. The people have their fingers in it. With it left out
+  there is a rope on short posts.
+- The cars are drawn only when asked (`cars=1` on the bench): today's men run straight through them.
+Numbers at 50 by 40 yards with fence and cars: whole frame, 22 men, 102 draws, 445k triangles. One plain picture:
+22 men 79 draws, 332k; **14 men 63 draws, 291k** (stadium with 22 men, same way: 73 draws, 297k). Under on both with
+Park's numbers. The back rows behind the end lines were thinned to get there.

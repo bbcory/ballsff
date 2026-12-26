@@ -55,6 +55,11 @@ export interface FieldSize {
   len: number;
   wid: number;
 }
+/** The pieces of a place that are part of the game and can be left out (the Lot: its fence, its two cars). */
+export interface FieldPieces {
+  fence?: boolean;
+  cars?: boolean;
+}
 /** What a finished place hands back: how it is told things. A rough hands back nothing. */
 export interface FieldPlace {
   people?: People;
@@ -62,7 +67,8 @@ export interface FieldPlace {
   ownGround?: boolean;
   setKit?(kit: Kit): void;
   celebrate?(text: string, color: string): void;
-  event?(ev: string): void;
+  /** `at` = where on the field it happened, in the place's own feet (across, along). */
+  event?(ev: string, at?: [number, number]): void;
   /** The score, and the down and yards to go (0 = between downs). */
   score?(home: number, away: number, down: number, toGo: number): void;
   /** What a hit throws up off this ground, as a color (the stadium's is grass). */
@@ -83,6 +89,7 @@ interface Look {
     t: { value: number },
     size: FieldSize,
     lite: boolean,
+    pieces: FieldPieces,
   ): FieldPlace | void;
 }
 
@@ -592,6 +599,7 @@ export function fieldArena<T extends new () => object>(
   id: FieldId,
   size: FieldSize = { len: 100, wid: 40 },
   lite = false,
+  pieces: FieldPieces = {},
 ): T {
   const look = LOOKS[id];
   const B = Base as unknown as new () => ArenaLike;
@@ -611,7 +619,7 @@ export function fieldArena<T extends new () => object>(
       const sg = this.stadium.group;
       this.park.scale.setScalar(1 / 3);
       const place = (this.place =
-        look.make(this.park, (o) => (this.trash.push(o), o), this.parkT, size, lite) ?? {});
+        look.make(this.park, (o) => (this.trash.push(o), o), this.parkT, size, lite, pieces) ?? {});
       // The stands, the boards, the sky and the posts go out of sight. The field itself stays, in the place's own
       // paint, unless the place has laid its own ground.
       const strip = () => {
@@ -674,7 +682,12 @@ export function fieldArena<T extends new () => object>(
     }
     override event(ev: string, sim: unknown) {
       super.event(ev, sim);
-      this.place.event?.(ev);
+      // (Where the ball is, in the place's feet: the field's own x from its middle, and yards down from the near goal line.)
+      const s = sim as { ball?: { x: number; y: number }; o?: { los: number } } | null;
+      this.place.event?.(
+        ev,
+        s?.ball && s.o ? [(s.ball.x - 20) * 3, -(s.ball.y + s.o.los) * 3] : undefined,
+      );
     }
     /** The score and the down, for the place's board (stage3d.ts passes it on; the stadium has no such call). */
     setScore(home: number, away: number, down = 0, toGo = 0) {
