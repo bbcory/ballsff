@@ -339,3 +339,13 @@ Numbers at 50 by 40 yards: whole frame with 22 men 99 draws, 412k triangles; one
 259k (stadium with 22: 73, 297k); lighter build stepped down 69 draws, 164k. Seen: the short-field picture and an
 early one from the side. Not seen: touchdown, tackle, upright, lighter build, the boat, any answer moving, the sea
 moving.
+
+### The Old Gym lets the camera out (Dec 26)
+Five on five follows the ball from 40 to 50 feet behind it and turns high over the middle, so at a baseline the camera
+stood outside the end wall (the screen was brick) and on its way round it was up in the trusses. Now whatever the
+camera has gone behind or above is not drawn: that end wall with its windows, banners, board, pads, doors and the
+standing row in front of it, the struts and plate of that end's backboard (its painted face, rim and net stay), or the
+roof with its trusses, lamps and their halos. `leaveOut(material, cut)` in kit.ts does it inside the materials the room
+already has (no draws added: 85 in one picture, 88 in play, as before), `People.between(lo, hi)` does it for the
+crowd, `Hoops.noStruts(end, on)` for the boards. The room asks where the camera is once a frame (`Gym.seen`). Seen:
+from behind each end wall and from above the trusses, full and lighter build. Not seen: a change of ends moving.
