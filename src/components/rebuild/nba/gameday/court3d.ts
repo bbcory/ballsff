@@ -737,7 +737,7 @@ export class Court3D {
       const gold = new THREE.RingGeometry(1.5, 2.16, 56);
       this.mark.geometry = gold;
       const dark = new THREE.MeshBasicMaterial({ color: 0x0b0d14, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
-      const through = new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.38, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
+      const through = new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.2, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
       const [under, over] = [new THREE.Mesh(edge, dark), new THREE.Mesh(gold, through)];
       under.position.z = -0.012;
       under.renderOrder = 1;
@@ -2950,8 +2950,8 @@ export class Court3D {
       const { on, through, ball, k } = this.rim;
       on.visible = through.visible = ball.visible = k > 0.02;
       on.material.opacity = k;
-      // (Hidden is hidden, whoever has it: as strong in his hands as in the air. Only in your own there is no need.)
-      const seen = clamp((k - 0.3) / 0.15, 0, 1);
+      // (Hidden is hidden, whoever has it: as strong in his hands as in the air, and in your own as well, with your back to the picture.)
+      const seen = want ? 1 : clamp(k / 0.3, 0, 1);
       through.material.opacity = seen;
       ball.material.opacity = seen * 0.92;
       ball.quaternion.copy(this.ball.quaternion);
