@@ -40,6 +40,8 @@ export interface LotDown {
   look: ParkLook;
   /** In a line, what he is there to do. */
   task: string;
+  /** The same for the second person. */
+  task1?: string | undefined;
   /** The man he is against this down: the one covering him, or the one he covers. Left out when he throws or guards the middle. */
   against?: LotAgainst | undefined;
   against1?: LotAgainst | undefined;
@@ -95,6 +97,8 @@ export class LotGame {
   now: LotDown | null = null;
   /** The last down in words. */
   last: LotLine | null = null;
+  /** The same line as the second person reads it (never kept: it is only shown right after the play). */
+  last1: LotLine | null = null;
   /** A touchdown of his team's: 1 or 2 is still to be chosen (`tryFor`). */
   choosing = false;
   /** Without the ball each seat covers a man he can see; true, he guards the middle and rushes after the count instead. */
@@ -239,7 +243,9 @@ export class LotGame {
     const [against, against1] = [facing(me, job), facing(him, job1)];
     const versus = against ? `${against.n} ${against.j}. ${against.line}` : "";
     const task = theirs ? (against ? `You have ${versus}` : look === "blitz" ? "You're coming. Go and get him." : "Guard the middle. After two lights, go and get him.") : against ? `${TASK[play.id]} On you: ${versus}` : mine ? `${play.name}. Find the open man.` : TASK[play.id];
-    return (this.now = { down, job, theirs, play, look, task, job1, against, against1 });
+    const v1 = against1 ? `${against1.n} ${against1.j}. ${against1.line}` : "";
+    const task1 = !job1 ? undefined : job1 === "def" ? (v1 ? `You have ${v1}` : "Cover your man.") : v1 ? `${TASK[play.id]} On you: ${v1}` : job1 === "qb" ? `${play.name}. Find the open man.` : TASK[play.id];
+    return (this.now = { down, job, theirs, play, look, task, task1, job1, against, against1 });
   }
 
   /** His five at the line while he chooses, for the picture only: nothing in the game moves or is used up. */
@@ -293,6 +299,7 @@ export class LotGame {
     this.now = null;
     this.top = null;
     this.open();
+    this.last1 = d.job1 ? lineOf(r, !d.theirs, was, g, 1) : null;
     return (this.last = lineOf(r, d.theirs, was, g));
   }
   /** After his team's touchdown: one or two, from where the rules say (TRY). */
@@ -318,8 +325,9 @@ export function stand(): Player {
   return { ...p, id: "you", n: "You", j: "1", a: { ...p.a, ths: 84, thm: 82, thd: 80, thp: 84, tup: 80, tor: 80, cth: 84, tak: 80, prf: 80, bli: 80 } } as Player;
 }
 
-function lineOf(r: PlayResult, theirs: boolean, was: { score: number[]; poss: 0 | 1; down: number; over: boolean; tryFor: number }, g: FootGame): LotLine {
-  const us = g.score[0] - was.score[0]!, them = g.score[1] - was.score[1]!;
+function lineOf(r: PlayResult, theirs: boolean, was: { score: number[]; poss: 0 | 1; down: number; over: boolean; tryFor: number }, g: FootGame, k: 0 | 1 = 0): LotLine {
+  // (`k`: whose side reads it. `theirs` is then already his: the ball was the other team's.)
+  const us = g.score[k] - was.score[k]!, them = g.score[1 - k]! - was.score[1 - k]!;
   const yd = (n: number) => `${Math.abs(Math.round(n))} ${Math.abs(Math.round(n)) === 1 ? "yard" : "yards"}`;
   if (was.tryFor) return us || them ? { text: `Good. ${us || them} more.`, good: us > 0 } : { text: "No good.", good: theirs };
   if (us >= 6) return { text: theirs ? "Run all the way back. Touchdown." : "Touchdown.", good: true };
