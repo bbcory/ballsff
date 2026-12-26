@@ -71,6 +71,20 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
     u["lidK"]!.value.x *= open;
     u["lidK"]!.value.z *= open;
   }
+  // A cut in the brow that can be seen on a phone: the game's is a hair wide and near the end of it. (On his right brow.)
+  if (p.look.hero?.brow?.cut) for (const m of man.meshes) {
+    const mat = m.material as THREE.Material;
+    const [was, key] = [mat.onBeforeCompile, mat.customProgramCacheKey()];
+    mat.onBeforeCompile = function (sh, r) {
+      was.call(this, sh, r);
+      const wider = sh.fragmentShader
+        .replace("cutK > 0.5 && q.x > 0.0 ) { float s = abs( q.x + ( q.y - 0.972 ) * 0.35 - 0.0400 );", "cutK > 0.5 && q.x < 0.0 ) { float s = abs( - q.x + ( q.y - 0.972 ) * 0.35 - 0.0375 );")
+        .replace("smoothstep( 0.0007, 0.0011, s )", "smoothstep( 0.0024, 0.0030, s )");
+      if (wider === sh.fragmentShader) console.error("the brow's cut has moved");
+      sh.fragmentShader = wider;
+    };
+    mat.customProgramCacheKey = () => key + "wide-cut";
+  }
   const bits: (() => void)[] = [() => man.dispose()];
   const d = new Drive();
   if (p.walks) {
