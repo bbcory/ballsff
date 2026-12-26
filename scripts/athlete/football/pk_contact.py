@@ -21,6 +21,11 @@ def one(like, name, **kind):
     return add
 
 
+def rests(like, name, **kind):
+    """Drawn and good, but nothing in the game asks for it: not in the pack (football's packs may be 1.5 MB together). To have it back, say `one` again."""
+    return lambda f: f
+
+
 # ── the jam lands ───────────────────────────────────────────────────────────
 @one("blPunch", "Jam, corner: both hands into his chest out of his legs, rides him a step, and turns to run")
 def cbJam():
@@ -49,7 +54,7 @@ def cbStumble():
                vel=([(0, 0.9), (4, 1.1), (9, 0.7), (14, 0.8), (n - 1, 1.8)], [(0, 0), (4, 0.25), (9, 0.15), (13, 0), (n - 1, 0)]), plan=[("n", -4, 2, 0.16, -0.02), ("p", 4, 9.5, 0.21, 0.08), ("n", 8.5, 13.5, 0.18, 0.02), ("p", 13.5, 18, 0.12, 0.05), ("n", 18, 22.5, 0.09, 0.05)], every=8, tight=1.15).out()
 
 
-@one("miss2", "Beaten outright: both hands through the air, falls past him on to a hand and a knee, looks round and has to chase")
+@rests("miss2", "Beaten outright: both hands through the air, falls past him on to a hand and a knee, looks round and has to chase")
 def cbWhiff():
     n = 36
     return act(n, [(0, SQUARE), (2, dict(e="io", h=(0, 0.405, -0.02), l=(0.17, 0.73, 0.20), r=(0.17, 0.73, 0.20))), (6, dict(PALMS, e="hit", h=(0, 0.43, 0.10), t=(0.66, 0, 0.10), b=(0.10, 0, 0.05), l=(0.12, 0.90, 0.37), r=(0.12, 0.88, 0.37), eye=(0, 0.6, 2))),
@@ -115,7 +120,7 @@ def cbLateMiss():
 
 
 # ── going for the pick over his back ────────────────────────────────────────
-@one("ctClimb", "The pick over his back: up behind him, both hands over the man's head, and pulls it down to his chest")
+@rests("ctClimb", "The pick over his back: up behind him, both hands over the man's head, and pulls it down to his chest")
 def cbOver():
     # (The ball is in his hands as it starts: it is told once it has happened.)
     n = 32
