@@ -42,7 +42,10 @@ async function minutes(g: Page) {
     if (/undefined|NaN|\[object/.test(s.words)) bad(`${name}: a code in the words`);
   };
   await g.go("/rebuild?at=career", 0);
+  // (`one`: one practice and one game are enough.)
+  let practised = 0;
   while (Date.now() - t0 < 250e3) {
+    if (more.includes("one") && practised > 1) break;
     const s = await see(g);
     if (s.wait || s.key === last) {
       if (++same > 260) { bad(`nothing happens on: ${s.words.slice(0, 160)}`); await g.shot("stuck"); break; }
@@ -52,8 +55,9 @@ async function minutes(g: Page) {
       const place = await g.eval<string>("document.querySelector('.cr-story')?'Story':/Your grade/i.test(document.body.innerText)?'Grade':document.querySelector('.rx-page')?'Page':document.querySelector('.rx-sheet')?'Sheet':document.querySelector('.cr-next')?'Home':'Game'");
       if (!game || place !== "Game" || n < 42) await note(s, `${place} ${s.title || s.words.slice(0, 24)}`);
       last = s.key;
+      if (place === "Home" && game) await g.eval("window.__fast=0");
       if (played && place === "Home") break;
-      if (place === "Grade") played = true;
+      if (place === "Grade") played = true, await g.eval("window.__fast=0");
     }
     same = 0;
     await sleep(game ? 250 : 120);
@@ -76,13 +80,19 @@ async function minutes(g: Page) {
       continue;
     }
     if (!named && (await g.eval("!!document.querySelector('.cr-input')"))) await type(g, "First", "Danny"), await type(g, "Last", "Okafor"), (named = true), await sleep(250);
-    // A practice: what it says, how long it takes to come, and out again (his thumb here can't shoot free throws).
-    if (await g.eval("[...document.querySelectorAll('button')].filter(b=>b.getClientRects().length).some(b=>b.innerText.trim()==='Leave')&&[...document.querySelectorAll('button')].some(b=>b.innerText.trim()==='Start')&&document.querySelectorAll('canvas').length")) {
-      await g.tap("Leave", true);
-      await sleep(900);
-      await g.tap("Leave game");
+    // A practice: one press brought him here; how long until it begins by itself, then out again (his thumb here can't shoot).
+    if (await g.eval("!!document.querySelector('canvas')&&/\\bSTAFF\\b/.test(document.body.innerText)&&!document.querySelector('.rx-page')")) {
+      practised++;
+      const s0 = Date.now();
+      const begun = await g.until("[...document.querySelectorAll('div')].some(d=>/^1 of \\d+$/.test(d.innerText?.trim()??''))", 15000, 60);
+      console.log(begun ? `  practice begins by itself after ${((Date.now() - s0) / 1000).toFixed(1)} s` : "  !! practice never began by itself");
+      await sleep(400);
+      await g.shot(`practice-${n}`);
+      await g.css("[aria-label=Pause]");
       await sleep(600);
-      if (!(await g.tap("Skip practice"))) await g.css(".cr-next .rx-cta"), await sleep(800), await g.tap("Skip practice");
+      await g.tap("Leave game");
+      await sleep(700);
+      if (!(await g.tap("Skip practice"))) bad("no way to skip a practice from his home page");
       await sleep(300);
       last = "";
       continue;
@@ -152,12 +162,40 @@ async function old(g: Page) {
     for (const x of g.problems()) if (!x.startsWith("warning")) bad(`outfit, arcade ${arcade}: ${x}`);
   }
 }
+/** gear 1: a football career that earned things before gear could open: it is said once, and he can wear it. */
+async function gear(g: Page) {
+  const o = JSON.parse(readFileSync(process.env["OLD"]!, "utf8"));
+  o.cf.facts.push({ k: "title", v: "conf", s: 2025, at: 1 }, { k: "sponsor", v: "Vantor", s: 2025, at: 1 }, { k: "game.rival", v: "won", s: 2025, at: 1 });
+  o.cf.story.queue = [];
+  await g.go("/rebuild?at=career", 800);
+  await g.eval(`(async()=>{const K=await import('/src/lib/career/kit.ts'),C=await import('/src/lib/career/core.ts'),S=await import('/src/lib/career/store.ts');const s=${JSON.stringify(o.cf)};const kit=await K.loadKit('nfl');s.slot=0;await S.writeCareer(s,S.cardOf(kit,s,C.ovrOf(kit,s.player)));localStorage.setItem('bb-career-toured','1')})()`);
+  await g.go("/rebuild/cf0", 2000);
+  await g.css(".cr-next .rx-cta");
+  await sleep(900);
+  await g.css(".rx-page .rx-choice");
+  await sleep(1500);
+  await g.shot("gear-said");
+  const t = await g.text();
+  /New to wear/.test(t) ? console.log("  ok said:", t.match(/New to wear[^\n]*/)?.[0]) : bad("nothing said about the gear he earned");
+  await g.go("/rebuild/cf0?view=player", 2000);
+  await g.tap("Look and gear");
+  await sleep(1500);
+  await g.tap("Head", true);
+  await sleep(1500);
+  for (const what of ["Chrome", "Old school"]) {
+    const was = await g.eval<string>(`(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.innerText.trim().startsWith('${what}'));if(!b)return 'not there';b.scrollIntoView({block:'center'});if(b.disabled)return 'locked: '+b.innerText;b.click();return 'open'})()`);
+    was === "open" ? console.log(`  ok ${what} is open`) : bad(`${what}: ${was}`);
+    await sleep(900);
+  }
+  await g.shot("gear-worn");
+  console.log("  still locked:", await g.eval("[...document.querySelectorAll('button:disabled')].filter(b=>b.getClientRects().length).map(b=>b.innerText.replace(/\\n+/g,': ')).join(' | ')"));
+}
 const b = await browser();
 try {
   const g = await b.page("first-minutes", W, H);
   await start(g, { "bb-career-sport": sport });
   await g.eval("Object.keys(localStorage).filter(k=>/tour|hint|moves$|career-|thumb/i.test(k)&&k!=='bb-career-sport').forEach(k=>localStorage.removeItem(k))");
-  await (what === "old" ? old(g) : minutes(g));
+  await (what === "old" ? old(g) : what === "gear" ? gear(g) : minutes(g));
 } catch (e) {
   bad("the check itself stopped: " + (e as Error).message);
 } finally {

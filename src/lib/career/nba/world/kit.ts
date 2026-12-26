@@ -16,7 +16,7 @@ import { AGENTS, draftView, logMock, preAct, preTodos, showAsk, showPlayed, star
 import { GEAR } from "./gear";
 import { goingTo, hsAct, hsAsk, hsPlayed, hsTodos, ORIGINS, rankOf, startHs, starsOf } from "./hs";
 import { isStar, runLeague, startLeague, syncMe, teamView } from "./league";
-import { madeName, YEAR } from "./people";
+import { madeName, proCoach, YEAR } from "./people";
 import { proAct, proAsk, proPlayed, proRole, proTodos, startPro } from "./pro";
 import { fullNameOf, meId, overall } from "./ratings";
 import { SCENES } from "./scenes";
@@ -300,7 +300,7 @@ function seasonView(w: HoopsWorld, p: CareerPlayer): SeasonView {
     standing: `${row.w}-${row.l}, ${spot} in the ${CONF_NAME[save.teams[t]!.conf]}`,
     table: rows.slice(0, 10).concat(spot > 10 ? [row] : []).map((r) => ({ name: save.teams[r.t]!.n, ab: save.teams[r.t]!.ab, rec: `${r.w}-${r.l}`, ...(r.t === t ? { me: true } : {}) })),
     depth: role.list.filter((y) => y.p === me.p || y.id === me.id).sort((a, b) => (role.mins[b.id] ?? 0) - (role.mins[a.id] ?? 0) || b.ovr - a.ovr).map((y) => ({ name: y.n, ovr: Math.round(y.ovr), year: y.exp === 0 ? "Rookie" : `Year ${y.exp + 1}`, ...(y.id === me.id ? { me: true } : {}) })),
-    trust: [{ who: `${save.fo[t]!.coach.n}, head coach`, v: Math.round(x.pro.trust) }],
+    trust: [{ who: `${proCoach(w.seed, t, save.fo[t]!.coach)}, head coach`, v: Math.round(x.pro.trust) }],
     awards: s.gp < 10 ? [] : [{ name: "Most Valuable Player", odds: odds(place(mvpRace(save, 25))) }, { name: "Defensive Player of the Year", odds: odds(place(dpoyRace(save, 25))) }, ...(me.exp === 0 ? [{ name: "Rookie of the Year", odds: odds(place(rookieRace(save, 20))) }] : []), ...(s.gs < s.gp / 2 ? [{ name: "Sixth Man of the Year", odds: odds(place(sixthRace(save, 15))) }] : [])],
   };
 }
@@ -334,7 +334,7 @@ function people(w: HoopsWorld): Person[] {
     const me = byId(w.lg, w.id)!;
     if (me.t >= 0) {
       const tm = w.lg.teams[me.t]!;
-      out.push({ role: "coach", name: w.lg.fo[me.t]!.coach.n, trust: Math.round(w.pro!.trust), note: tm.n });
+      out.push({ role: "coach", name: proCoach(w.seed, me.t, w.lg.fo[me.t]!.coach), trust: Math.round(w.pro!.trust), note: tm.n });
       out.push({ role: "posCoach", name: named(`pos:${me.t}`), note: `${tm.n} assistant` });
       out.push({ role: "gm", name: named(`gm:${me.t}`), note: `${tm.n} front office` });
       out.push({ role: "owner", name: named(`owner:${me.t}`), note: tm.n });
