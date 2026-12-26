@@ -390,8 +390,9 @@ export class AirPractice extends PlaySim {
     // (And he reads how fast that was going, so he knows about where the man is by now; a change of mind he only sees late.)
     const y0 = was.y + was.vy * this.react * this.read, x0 = was.x + was.vx * this.react * this.read;
     const gap = (m.y - y0) * W, up = wasV > 3, inside = r.x < this.mid ? 0.8 : -0.8;
-    // (Until then he backs off with his eyes on him.)
-    if (gap > this.turns) return void (m.stick = [Math.max(-0.4, Math.min(0.4, (x0 + inside - m.x) * 0.4)), (gap > 9 || (gap > 5.5 && wasV < 6) ? -0.6 : gap > 6.5 ? 0 : 0.35) * W]);
+    // (Until then he backs off with his eyes on him. While the next throw is still a while off he comes up to him first.)
+    const waits = wasV < 6 && this.gone < 0 && this.t < this.throwAt0 - 1.3;
+    if (gap > this.turns) return void (m.stick = [Math.max(-0.4, Math.min(0.4, (x0 + inside - m.x) * 0.4)), (gap > 9 || (gap > 5.5 && waits) ? -0.6 : 0.35) * W]);
     if (up && gap > 0.4) {
       // Running with him: his speed, a little less while there is ground to give, and never flat-footed.
       const x = Math.max(-0.7, Math.min(0.7, (x0 + inside + was.vx * 0.35 - m.x) * 0.5)), y = Math.max(0.3, Math.min(1, (wasV + (this.over - gap) * 2.2) / m.top));
