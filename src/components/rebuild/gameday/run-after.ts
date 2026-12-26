@@ -40,3 +40,5 @@ export const AFTER_HIM = 0.4;
 export const SLIDES = 1;
 /** Over the line with the corner this near (yards): he has him (the rules' own RUNS.grab, and a little). */
 export const GOT_HIM = 1.2;
+/** A lunge from nearer than this (yards) is a step and both arms, not a bound. */
+export const CLOSE_UP = 1.6;
