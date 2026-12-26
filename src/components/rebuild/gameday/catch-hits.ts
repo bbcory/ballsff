@@ -16,7 +16,7 @@ export const HIT = {
   in: 0.1, stays: 0.06, out: 0.32,
   /** How far in it comes (the stage's `punch`). */
   punch: 1.7, perfect: 2.6,
-  light: 0.3, word: 0.5, wordOut: 0.14, mark: 0.9,
+  light: 0.42, word: 0.5, wordOut: 0.14, mark: 0.9,
 } as const;
 const smooth = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 
@@ -63,11 +63,11 @@ export class CatchHits {
   /** Over the picture. `ball` = where the ball is on it (x, y, pixels a yard, in sight), `jump` = the middle of the top of the JUMP button. */
   draw(c: CanvasRenderingContext2D, w: number, h: number, ball: readonly [number, number, number, boolean], jump: readonly [number, number]) {
     c.save();
-    if (this.hit && this.t < HIT.light && ball[3]) this.burst(c, ball[0], ball[1], Math.max(16, Math.min(44, ball[2] * 0.7)));
+    if (this.hit && this.t < HIT.light && ball[3]) this.burst(c, ball[0], ball[1], Math.max(24, Math.min(64, ball[2] * 1.05)));
     const s = this.says;
     if (s) {
       const pop = 1 + 0.35 * (1 - smooth(s.t / 0.09)), size = Math.min(h * 0.17, (w * 0.62) / Math.max(5, s.text.length * 0.56)) * pop;
-      c.globalAlpha = Math.min(1, s.t / 0.03) * (1 - smooth((s.t - HIT.word) / HIT.wordOut));
+      c.globalAlpha = Math.min(1, 0.7 + s.t / 0.06) * (1 - smooth((s.t - HIT.word) / HIT.wordOut));
       c.font = `${size}px ${getComputedStyle(c.canvas).getPropertyValue("--font-display") || "Impact, sans-serif"}`;
       [c.textAlign, c.textBaseline, c.lineJoin, c.lineWidth] = ["center", "middle", "round", size * 0.16];
       c.strokeStyle = "rgba(5, 9, 20, 0.9)";
@@ -95,17 +95,20 @@ export class CatchHits {
     c.restore();
   }
   private burst(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
-    const u = this.t / HIT.light, gold = this.hit!.perfect, big = r * (gold ? 3.6 : 2.5), k = (1 - u) ** 2;
+    const u = this.t / HIT.light, gold = this.hit!.perfect, big = r * (gold ? 3.6 : 2.5), k = 1 - smooth(u);
     const g = c.createRadialGradient(x, y, 0, x, y, big * (0.55 + 0.45 * smooth(u * 2)));
-    g.addColorStop(0, "rgba(255, 255, 255, 0.95)");
-    g.addColorStop(0.35, gold ? "rgba(255, 220, 90, 0.75)" : "rgba(210, 232, 255, 0.55)");
+    g.addColorStop(0, "rgba(255, 255, 255, 1)");
+    g.addColorStop(0.18, gold ? "rgba(255, 240, 170, 0.95)" : "rgba(240, 248, 255, 0.85)");
+    g.addColorStop(0.45, gold ? "rgba(255, 205, 60, 0.6)" : "rgba(170, 215, 255, 0.4)");
     g.addColorStop(1, "rgba(255, 220, 120, 0)");
     c.globalAlpha = k;
+    // (Light on light: added to the picture, not laid over him.)
+    c.globalCompositeOperation = "lighter";
     c.fillStyle = g;
     c.fillRect(x - big, y - big, big * 2, big * 2);
     // Sparks straight out of it, and a ring that is gone at once.
     const n = gold ? 14 : 9, from = r * (0.7 + 2.2 * smooth(u * 1.4)), long = r * (gold ? 1.3 : 0.8) * (1 - u);
-    [c.lineCap, c.lineWidth, c.strokeStyle] = ["round", gold ? 4 : 3, gold ? "#ffe27a" : "#ffffff"];
+    [c.lineCap, c.lineWidth, c.strokeStyle] = ["round", gold ? 6 : 4.5, gold ? "#ffe27a" : "#ffffff"];
     c.beginPath();
     for (let i = 0; i < n; i++) {
       const a = ((i + (i % 2) * 0.3) / n) * Math.PI * 2 + 0.4;
@@ -113,7 +116,8 @@ export class CatchHits {
     }
     c.stroke();
     c.beginPath();
-    c.lineWidth = 5 * (1 - u);
+    c.globalAlpha = k * 0.4;
+    c.lineWidth = 7 * (1 - u);
     c.arc(x, y, r * (0.8 + 2.4 * smooth(u * 1.2)), 0, Math.PI * 2);
     c.stroke();
   }
