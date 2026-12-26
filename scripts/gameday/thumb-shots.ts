@@ -64,7 +64,8 @@ for (const a of plays) {
     const keep = async (k: string) => { if (!seen[k]) await shot(k); seen[k] = (seen[k] ?? 0) + 1; };
     if (s.ring) await keep("ring");
     if (s.screen) await keep("screen");
-    if (/HEAVY|CHARGE/.test(s.said)) await keep(/HEAVY/.test(s.said) ? "heavy" : "charge");
+    if (/CHARGE/.test(s.said)) await keep("charge");
+    if (/heavy/i.test(s.name)) await keep("heavy");
     if (s.lesson && s.lesson !== last) {
       await Bun.sleep(350);
       await keep(`lesson-${s.lesson}`);
