@@ -476,7 +476,7 @@ export function PlayField({
       // The corner: the picture is turned round, so left on the screen is right on the field.
       const f = w === "left" ? "right" : w === "right" ? "left" : w === "spin" ? "tap" : w;
       const was = s.oo!.said;
-      if (s.phase === "pre") s.shade(f === "tap" ? "up" : f);
+      if (s.phase === "pre") f !== "tap" && s.shade(f);
       else if (s.phase === "live") s.answer(f);
       else if (s.phase === "air") s.onBallAs(w === "up" ? 1 : w === "down" ? 2 : 0);
       if (cb.current.buzz && s.oo?.said !== was) haptic(s.oo!.said!.k === "held" || s.oo!.said!.k === "read" ? "medium" : "light");
@@ -936,8 +936,10 @@ export function PlayField({
       setReplaying(false);
       return;
     }
-    if (cb.current.locked || cb.current.covered || cb.current.calling) return;
     const s = simRef.current;
+    // (While the coach's card is up a corner picks his side of the receiver; nothing else on the field answers yet.)
+    const shading = !!s && s.phase === "pre" && inDuel(s) && s.oo!.guard && cb.current.side === "d";
+    if ((cb.current.locked && !shading) || cb.current.covered || cb.current.calling) return;
     if (!s) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     const [px, py] = at(e);
@@ -950,6 +952,7 @@ export function PlayField({
         return;
       }
     }
+    if (cb.current.locked) return;
     if (cb.current.side === "d" && s.phase !== "pre" && !s.result) {
       // During the play the whole right half of the field is the action button, and a quick tap on the left half switches.
       const [lx, ly, lw] = localXY(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
