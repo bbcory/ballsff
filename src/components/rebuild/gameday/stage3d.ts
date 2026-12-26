@@ -57,9 +57,11 @@ void stageReady();
 
 const HALF = FIELD_W / 2;
 /** A defender with the ball in his hands took it away from somebody. */
-const pickOf = (look: string, left: number, m: Man, n: number, last: string | undefined) => {
-  const id = left <= 0 ? pick2(m, n, last, look === "jump") : null;
-  return id ? { id, flip: null } : null;
+const pickOf = (look: string, left: number, m: Man, n: number, last: string | undefined, from: number, sure: boolean) => {
+  // (His already, or known to be: play/ahead.ts.)
+  const id = left <= 0 || sure ? pick2(m, n, last, look === "jump") : null;
+  // (Made with his right hand.)
+  return id ? { id, flip: id === "ctPickOne" && Math.abs(from) > 0.25 ? from < 0 : null } : null;
 };
 /** Where the main floodlights stand from the play, and the two directions across their shadow picture. */
 const SUN_AT = new THREE.Vector3(-26, 62, 30);
@@ -76,6 +78,7 @@ const _n1 = new THREE.Vector3();
 /** Seconds before it lands that a pass starts to be drawn for how it will end; and how far off a ball a man can be and have a hand on it (yards). */
 /** Where the ball is in each catch as it lands in his hands: ahead of him, to his right and up, in heights (measured: passes.html, `hands`). */
 const HANDS_AT: Record<string, readonly [number, number, number]> = {
+  ctMoss: [0.38, 0, 1.3], ctPickOne: [0.06, 0.2, 1.36],
   ctClimb: [-0.1, -0.11, 1.25], ctReachIn: [0.23, -0.13, 0.35], ctUpfield: [0.27, -0.24, 0.66], ctBrace: [0.28, 0, 0.78], ctRipAway: [0.28, -0.33, 0.66], ctBelly: [0.24, -0.02, 0.5], ctPluck: [0.15, -0.35, 0.57], ctJump: [-0.06, 0, 1.38], ctShoulder: [0.2, -0.29, 0.77], ctAcross: [0.19, -0.27, 0.58], ctTraffic: [0.22, 0.01, 0.97], ctTap: [0.16, -0.51, 0.64], ctPunch: [0.38, 0.03, 0.42], ctRise: [0.08, -0.02, 1.45], ctFrame: [0.4, -0.1, 0.79], ctThread: [0.21, -0.24, 0.82], ctDiveOne: [1.61, 0.08, 0.9], ctDiveFar: [1.61, -0.03, 0.82], ctFinger: [0.11, -0.35, 0.86], ctPeek: [0.14, 0.35, 0.84], ctDrag: [0.12, -0.59, 0.52], ctSplit: [0.02, 0, 1.39], ctSky: [0.08, -0.01, 1.05], ctFade: [-0.1, -0.16, 1.17], ctTurnAir: [-0.16, -0.23, 1.25], ctChest: [0.35, 0, 0.52], ctSlideIn: [1.16, -0.23, 0.47], ctOver: [0.39, 0.02, 0.54], ctLean1: [0.2, 0.42, 0.51], ctTrap: [0.31, -0.02, 0.5],
 };
 const AHEAD = 0.62;
@@ -554,6 +557,14 @@ export class Rig {
   }
 
   /** A step to where the ball is coming, on top of where the game has him (yards): it comes and goes with the ball. */
+  /** Arcade: he has his eyes on a ball that is about to be his, and turns to it, whichever way he runs. */
+  watch: number | null = null;
+  /** The game has put him where the ball came down, all at once: how far that is from where he is drawn, so it can be made up in his next steps. */
+  settle(e: Ent): [number, number] {
+    const d: [number, number] = [this.px + this.lx - e.x, this.py + this.ly - e.y];
+    [this.px, this.py] = [e.x, e.y];
+    return d;
+  }
   private lx = 0;
   private ly = 0;
   lean2(to: readonly [number, number] | undefined) {
@@ -741,7 +752,7 @@ export class Rig {
     return !!this.own && /^(tk|ko(?!U|Flex|Stare)|sack|dive|slide|bxDown|pnCake|ctDive|ctSlide)/.test(this.own.id) && this.ath!.holdsOn;
   }
   /** Up off the grass from wherever and however he is lying. */
-  rise(quick: boolean, e: Ent, speed = 1, /** Off his back after a knockout: straight up, or in his own time. */ after?: "koUpPop" | "koUpSlow") {
+  rise(quick: boolean, e: Ent, speed = 1, /** Off his back after a knockout: straight up, or in his own time. */ after?: "koUpPop" | "koUpSlow", /** Face down, and glad of what he did. */ glad = false) {
     if (!this.ath) return;
     const hips = this.ath.bones[0]!;
     hips.getWorldPosition(_b1);
@@ -758,7 +769,7 @@ export class Rig {
     this.risen = true;
     this.fall = 0;
     // (Arcade: as quick as the shape he lay in is let go of (Athlete.play), or for a moment he is half standing: his hips hopped off the grass.)
-    this.show(face ? (quick ? "upQuick" : "upFront") : (after ?? "upBack"), { ground: { x, y, face: heading }, in: arcadeFootball() ? 0.12 : 0.32, out: 0.3, speed: speed * (quick ? 1 : 0.95 + (this.seed % 7) * 0.04) });
+    this.show(face ? (glad ? "clFlat" : quick ? "upQuick" : "upFront") : (after ?? "upBack"), { ground: { x, y, face: heading }, in: arcadeFootball() ? 0.12 : 0.32, out: 0.3, speed: speed * (quick ? 1 : 0.95 + (this.seed % 7) * 0.04) });
   }
   /** Where his chest is (scene). */
   chest(out: THREE.Vector3) {
@@ -816,7 +827,8 @@ export class Rig {
     let nx = ease(this.px, ex + (this.coast?.x ?? 0), k);
     let ny = ease(this.py, ey + (this.coast?.y ?? 0), k);
     let speed = Math.hypot(mvx, mvy);
-    let head = this.coast?.face ?? this.rest?.face ?? e.dir;
+    let head = this.coast?.face ?? this.rest?.face ?? this.watch ?? e.dir;
+    this.watch = null;
     // Going a long way across, he goes round the line, not through it.
     const ty = Math.abs(ex - this.px) > 5 && !this.big ? (e.side === "o" ? Math.min(ey, -3.6) : Math.max(ey, 6)) : ey;
     const off = Math.hypot(ex - this.px, ty - this.py);
@@ -2614,7 +2626,7 @@ export class Stage {
     return Math.round(sim.o.los * 7) + this.toGo * 131 + r.nth * 977;
   }
   /** A man goes for the ball: picks how, once (again only if it turns into another kind of catch in time). */
-  private reach(sim: PlaySim, e: Ent, r: Rig, look: string, left: number) {
+  private reach(sim: PlaySim, e: Ent, r: Rig, look: string, left: number, sure = false) {
     if (r.taking && (r.taking.look === look || left < 0.2)) return;
     if (r.taking && LAID_OUT.has(r.taking.id)) return;
     const from = turn(r.heading, Math.atan2(sim.qb.x - e.x, sim.qb.y - e.y));
@@ -2623,7 +2635,8 @@ export class Stage {
     const m = r.about(e);
     const n = this.when(sim, r);
     const own = this.anims[e.id] ? (this.anims[e.id]!["catch"] ?? "") : undefined;
-    const c = (own === undefined ? ((e.side === "d" ? pickOf(look, left, m, n, r.last["catch"]) : null) ?? catch2(look, m, n, r.last["catch"], { from, line, hands })) : null) ?? catchMove(look, m, n, r.last["catch"], own, { from, line, hands });
+    const over = sim.ents.some((f) => f.side !== e.side && Math.hypot(f.x - e.x, f.y - e.y) < 1.8);
+    const c = (own === undefined ? ((e.side === "d" ? pickOf(look, left, m, n, r.last["catch"], from, sure) : null) ?? catch2(look, m, n, r.last["catch"], { from, line, hands, over })) : null) ?? catchMove(look, m, n, r.last["catch"], own, { from, line, hands });
     r.last["catch"] = c.id;
     r.take(c.id, look, c.flip ?? r.carryArm(e) === 0, bobbles(c.id, m, n, hands));
   }
@@ -2722,14 +2735,23 @@ export class Stage {
   }
   /** The steps men take to be there, and how each of them goes away again. */
   private leans = new Map<string, [number, number]>();
+  /** The ball was in the air the frame before, and who it was for. */
+  private flew: { sim: PlaySim; to: string } | null = null;
   /** Whoever is going to have a hand on it, gets one there. */
   private atBall(sim: PlaySim, f: Fate) {
-    if ((f.end !== "broken" && f.end !== "picked") || !f.who || f.left > 0.36) return;
+    if ((f.end !== "broken" && f.end !== "picked") || !f.who) return;
     const [d, r] = [sim.byId.get(f.who), this.rigs.get(f.who)];
     if (!d || !r) return;
+    // Nobody takes one, or gets up in front of one, with his back to it. (A man chasing his receiver may: he reaches over him.)
+    const air = sim.ball.air;
+    if (air && (f.end === "picked" || Math.hypot(f.x - air.x1, f.y - air.y1) > 1)) {
+      const [bx, by] = [sim.ball.x - d.x, sim.ball.y - d.y];
+      r.watch = Math.hypot(bx, by) > 1 ? Math.atan2(bx, by) : Math.atan2(air.x0 - d.x, air.y0 - d.y);
+    }
+    if (f.left > 0.36) return;
     if (f.end === "picked") {
       r.grab = { kind: r.grab?.kind ?? (f.y > 14 || f.z > 1 ? "jump" : "hands"), t: -f.left };
-      if (!r.doing) this.reach(sim, d, r, r.grab.kind, f.left);
+      if (!r.doing) this.reach(sim, d, r, r.grab.kind, f.left, f.end === "picked");
     } else if (!/^sw/.test(r.doing) && f.left < 0.3) {
       const m = r.about(d);
       const behind = Math.abs(turn(this.rigs.get(f.to)?.heading ?? 0, Math.atan2(d.x - f.toAt[0], d.y - f.toAt[1]))) > 1.7;
@@ -2853,7 +2875,11 @@ export class Stage {
           }
           // (Whoever made the hit is up first; the man he hit takes a moment.)
           const won = /^(tk|ko|sack).*[bcd]$/.test(r.doing) || r.doing === "pnCake";
-          if (this.over > (won ? 0.75 : 1.25) + (m.seed % 97) / 160 - (r.mood && won ? 0.2 : 0)) r.rise(won || r.doing.startsWith("slide"), e);
+          if (this.over > (won ? 0.75 : 1.25) + (m.seed % 97) / 160 - (r.mood && won ? 0.2 : 0)) {
+            // (A sack or a big hit that ended it for next to nothing: he has something to say about it before he is up.)
+            const glad = /^(sack|tkHit|tkSide3|tkFront2|tkDrive|tkToss).*b$/.test(r.doing) && e.side === "d" && !!sim.result && !sim.result.td && (sim.result.yards ?? 9) < 4 && hash(m.seed, n) < 0.6;
+            r.rise(won || r.doing.startsWith("slide"), e, 1, undefined, glad);
+          }
           return;
         }
         if (this.over > 1.5 + (m.seed % 97) / 70 + (/^(sack|tkFront2|tkSide3)/.test(r.doing) ? 0.5 : 0)) r.rise(r.doing.startsWith("slide") || m.seed % 5 === 0, e);
@@ -3534,7 +3560,10 @@ export class Stage {
           if (f.side !== it.side && f !== by && f !== help && !f.blk && f.stun <= 0 && d < near && !this.rigs.get(f.id)?.doing) [more, near] = [f, d];
         }
       }
-      const id = this.hard === sim ? bigHit(from, !!res.note?.startsWith("Flipped")) : tackleMove({ more: !!more, from, runner: Math.hypot(it.vx, it.vy), tackler: Math.hypot(by.vx, by.vy), sack: ev === "sack", help: !!help, heavier: (by.p.wt || 210) - (it.p.wt || 210) }, foe.about(by), when(foe) + when(him), him.last["down"], set(by.id, "tackle"));
+      // (Falling forward only where the ball is clear of both lines he was after: never past one the game says he didn't reach.)
+      const short = [this.toGo - it.y, 100 - sim.o.los - it.y].some((left) => left > -0.2 && left < 4.5);
+      const load = arcadeFootball() && !short && it.y > -0.5 ? (him.about(it).sk?.of["truck"] ?? 0.5) : 0;
+      const id = this.hard === sim ? bigHit(from, !!res.note?.startsWith("Flipped")) : tackleMove({ more: !!more, from, runner: Math.hypot(it.vx, it.vy), tackler: Math.hypot(by.vx, by.vy), sack: ev === "sack", help: !!help, load, heavier: (by.p.wt || 210) - (it.p.wt || 210) }, foe.about(by), when(foe) + when(him), him.last["down"], set(by.id, "tackle"));
       him.last["down"] = foe.last["tackle"] = id;
       // Made with the tackler coming from the runner's left.
       const o = { flip: from > 0, hold: true, in: 0.1, ground: { x: cx, y: cy, face: going } };
@@ -3890,6 +3919,13 @@ export class Stage {
       else this.leans.set(id, [l[0] * k, l[1] * k]);
     }
     if (fate) this.atBall(sim, fate);
+    // Caught: the game takes him most of the way to where the ball came down in one step, up to a yard and more. He is drawn going there.
+    const flew = this.flew;
+    this.flew = sim.ball.air ? { sim, to: sim.ball.air.to } : null;
+    if (arcadeFootball() && this.real && flew?.sim === sim && !sim.ball.air && sim.ball.held === flew.to) {
+      const [e, r] = [sim.byId.get(flew.to), this.rigs.get(flew.to)];
+      if (e && r) this.leans.set(flew.to, r.settle(e));
+    }
     this.meeting(sim, dt);
     this.scramble(sim, dt);
 

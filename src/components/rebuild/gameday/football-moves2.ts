@@ -54,10 +54,10 @@ const AWAY: Record<string, readonly [number, number]> = {
   ctThief: [18, 26], ctReachIn: [17, 24], ctFrame: [15, 22], ctStab: [18, 26], ctRake: [20, 28], ctScoop1: [19, 27],
   ctPin: [20, 28], ctRise: [23, 30], ctSplit: [23, 30], ctAbove: [23, 30], ctTurnAir: [23, 30], ctSpear: [23, 30],
   ctFade: [23, 30], ctBackHip: [18, 25], ctTap: [18, 26], ctDrag: [18, 26], ctLean1: [19, 27], ctBrace: [24, 31],
-  ctRipAway: [20, 27], ctThread: [21, 28], ctPickSky: [23, 30], ctPickCut: [16, 23], ctPickLow: [20, 28], ctDiveFar: [24, 32], ctDiveOne: [24, 32], ctSlideIn: [24, 32],
+  ctMoss: [23, 30], ctPickOne: [23, 30], ctRipAway: [20, 27], ctThread: [21, 28], ctPickSky: [23, 30], ctPickCut: [16, 23], ctPickLow: [20, 28], ctDiveFar: [24, 32], ctDiveOne: [24, 32], ctSlideIn: [24, 32],
 };
 Object.assign(TUCK, AWAY);
-for (const id of ["ctStab", "ctRake", "ctScoop1", "ctPin", "ctSpear", "ctLean1", "ctDiveOne"]) ONE_HAND.add(id);
+for (const id of ["ctStab", "ctRake", "ctScoop1", "ctPin", "ctSpear", "ctLean1", "ctDiveOne", "ctPickOne"]) ONE_HAND.add(id);
 for (const id of ["ctPunch", "ctBelly", "ctSky", "ctPeek", "ctLace", "ctHip", "ctPluck", "ctUpfield", "ctBucket", "ctFinger", "ctDropIn", "ctTrap", "ctThief", "ctReachIn", "ctFrame", "ctStab", "ctRake", "ctScoop1", "ctPin"]) WAIST_UP.add(id);
 for (const id of ["ctDiveFar", "ctDiveOne", "ctSlideIn"]) LAID_OUT.add(id);
 /** Made for a ball on his left. */
@@ -65,13 +65,13 @@ const LEFT = new Set(["ctPluck", "ctUpfield", "ctFinger", "ctDropIn", "ctThief",
 /** Made for a ball on his right that takes both hands. */
 const RIGHT = new Set(["ctPeek", "ctHip"]);
 
-/** How he takes this one: `look`, `from`, `line`, `hands` and `flip` as catchMove has them. Null: catchMove picks. */
-export function catch2(look: string, m: Man, when: number, last: string | undefined, at: { from: number; line: number; hands: number }): { id: string; flip: boolean | null } | null {
+/** How he takes this one: `look`, `from`, `line`, `hands` and `flip` as catchMove has them; `over` = somebody is right on him. Null: catchMove picks. */
+export function catch2(look: string, m: Man, when: number, last: string | undefined, at: { from: number; line: number; hands: number; over?: boolean }): { id: string; flip: boolean | null } | null {
   const a = Math.abs(at.from);
   const soft = up(at.hands, 72, 94);
   const back = a > 1.9;
   const of: Record<string, Choice[]> = {
-    jump: [["ctRise", 1], ["ctSplit", 0.9], ["ctAbove", 1], ["ctTurnAir", back ? 0.9 : 0.4], ["ctSpear", soft * 0.6], ["ctFade", back ? 1 : 0], ["ctJump", 0.6], ["ctClimb", 0.6]],
+    jump: [["ctMoss", at.over ? 1.3 : 0], ["ctRise", 1], ["ctSplit", 0.9], ["ctAbove", 1], ["ctTurnAir", back ? 0.9 : 0.4], ["ctSpear", soft * 0.6], ["ctFade", back ? 1 : 0], ["ctJump", 0.6], ["ctClimb", 0.6]],
     dive: [["ctDiveFar", 1], ["ctDiveOne", 0.3 + soft * 0.6], ["ctSlideIn", 0.7], ["ctDive", 0.5]],
     toe: [["ctTap", 1], ["ctDrag", 1], ["ctLean1", 0.3 + soft * 0.5], ["ctToe", 0.6]],
     onehand: [["ctStab", 1], ["ctRake", back ? 0.9 : 0.3], ["ctScoop1", 0.6], ["ctPin", 0.5], ["ctSpear", 0.8], ["ctOneRun", 0.6]],
@@ -99,7 +99,7 @@ export const drop2 = (m: Man, when: number, last: string | undefined) => pick([[
 /** Only from the waist up: his legs go on covering. */
 export const COVER_TOP = new Set(["cvFlip", "cvWhip", "cvBreak", "cvPointBall", "cvPunch", "cvClaw"]);
 /** An interception: the ball is his. `high` = it came to him above his head. */
-export const pick2 = (m: Man, when: number, last: string | undefined, high: boolean) => pick(high ? [["ctPickSky", 1.4], ["ctSplit", 0.5], ["ctAbove", 0.6]] : [["ctPickCut", 1.4], ["ctPickLow", 0.6], ["ctPunch", 0.4], ["ctUpfield", 0.4]], m, when, last);
+export const pick2 = (m: Man, when: number, last: string | undefined, high: boolean) => pick(high ? [["ctPickSky", 1.4], ["ctPickOne", 0.25], ["ctRise", 0.6], ["ctSplit", 0.5], ["ctAbove", 0.6]] : [["ctPickCut", 1.4], ["ctPickLow", 0.6], ["ctPunch", 0.4], ["ctUpfield", 0.4]], m, when, last);
 /** A hand on a pass: `behind`, `far` as swatMove has them. */
 export function swat2(m: Man, when: number, last: string | undefined, at: { behind: boolean; far: number }): string | null {
   if (at.far > 1.7) return pick([["swFly", 1], ["swTip", 0.7], ["swDive", 0.6]], m, when, last);
