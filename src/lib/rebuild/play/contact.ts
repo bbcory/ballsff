@@ -182,10 +182,10 @@ export function settle(w: Air, given?: Plan | null) {
       w.hold = { a: m.id, b: o.x.id, from: plan.t - 0.1, until: plan.t + 0.1 };
     }
   }
-  // B and C: taken over him with a perfect jump: he comes down on his back. (Known before the touch, the fall begins in the air.)
+  // B and C: taken over him with a perfect jump: he comes down on his back (not a person's corner). (Known before the touch, the fall begins in the air.)
   if (w.feel && w.feel !== "A") {
     const win = plan?.what === "snap" && plan.clean ? w.men.find((x) => x.id === plan!.who) : null;
-    for (const m of w.men) m.mossed = win?.leap?.kind === "jump" && m.side !== win.side && m.leap?.kind === "jump" && Math.hypot(m.x - win.x, m.y - win.y) < 1.8 && lands(m) > plan!.t ? m.leap.at : null;
+    for (const m of w.men) m.mossed = win?.leap?.kind === "jump" && m.side !== win.side && !m.slaps && m.leap?.kind === "jump" && Math.hypot(m.x - win.x, m.y - win.y) < 1.8 && lands(m) > plan!.t ? m.leap.at : null;
   }
   // Then: how all of it looks when it is carried out, to the landing. That is what the pictures are told.
   const d = copy(w, "replay"), told = traces(w), how = new Map<string, string>();
