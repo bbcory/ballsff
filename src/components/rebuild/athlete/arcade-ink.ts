@@ -86,7 +86,7 @@ export function inkFor(where: "none" | "left" | "right" | "both" | InkWhere, see
   if (where === "none") return {};
   const r = (k: number) => (hash(`${seed}/${k}`) % 1000) / 1000;
   const of = (k: number) => (r(k) < 0.45 ? "mix" : KINDS[1 + Math.floor(r(k + 40) * (KINDS.length - 1))]!.k);
-  // (Mostly shaded behind the drawings. The dark one, 4, only for men marked for it: it covers the arm.)
+  // (Mostly shaded behind the drawings. The heavy one, 4, only for men marked for it.)
   const fill = r(1) < 0.7 ? 0 : r(1) < 0.83 ? 3 : r(1) < 0.94 ? 2 : 1;
   const own = (k: number) => `#${hash(`${seed}:${k}`) % 997}`;
   const arm = (k: number) => {

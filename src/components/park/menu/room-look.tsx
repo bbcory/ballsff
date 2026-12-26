@@ -10,6 +10,7 @@ import { readOutfit } from "@/components/park/clothes/wear";
 import { Page } from "@/components/rebuild/app/frame";
 import { PARK_TEAMS, parkTeam, testSquad } from "@/lib/park/game/teams";
 import { type AfterView, RoomEnd } from "./room-end";
+import type { PPlayer } from "@/lib/rebuild/nba/play/sim";
 import { SquadStage, type StageMan } from "./squad-stage";
 
 export interface RoomSeatView {
@@ -19,6 +20,10 @@ export interface RoomSeatView {
   host: boolean;
   ready: boolean;
   outfit?: string;
+  /** His own career player, once his phone has said who that is. Without one the stand-in of this spot stands there. */
+  man?: Pick<PPlayer, "j" | "ht" | "wt" | "look"> | undefined;
+  /** Which man of the squad he is in the game, when that isn't his place in the row. */
+  spot?: string | undefined;
 }
 export interface RoomView {
   at: string;
@@ -34,6 +39,9 @@ export interface RoomView {
   ready(on: boolean): void;
   start(): void;
   leave(): void;
+  /** Three on three, or five on five in the Old Gym. Never the gym while people are on both teams. */
+  mode?: "three" | "gym";
+  setMode?(mode: "three" | "gym"): void;
   /** A game just ended: who won and who stays (room-end.tsx). */
   after?: AfterView | null;
   /** The others are in a game that started without this person. */
@@ -51,6 +59,8 @@ export interface RoomView {
   setVersus?(on: boolean): void;
   /** The other team's three, when `versus` is on. `seats` is always your own team. */
   others?: RoomSeatView[];
+  /** The team this phone is on, 0 the maker's. */
+  side?: 0 | 1;
   /** Go to the other team, if it has a spot. Not for whoever made the game. */
   swap?(): void;
 }
@@ -58,12 +68,16 @@ export interface RoomView {
 const LETTERS = 5;
 const clean = (t: string) => t.toUpperCase().replace(/[^A-Z]|[IO]/g, "").slice(0, LETTERS);
 
-/** Who stands on each spot. Until people bring their own players, the three stand-ins, in what each friend wears. */
-export function standing(seats: readonly RoomSeatView[]): StageMan[] {
-  return testSquad().map((p, i) => {
+/** Who stands on each spot: everybody's own player, or the stand-in of that spot, in what he wears. */
+export function standing(seats: readonly RoomSeatView[], side: 0 | 1 = 0): StageMan[] {
+  const squad = testSquad();
+  return squad.map((own, i) => {
     const s = seats[i];
+    const p = squad.find((x) => x.id === s?.spot) ?? own;
     const here = !s || s.kind === "person";
-    return { id: p.id, ht: p.ht, wt: p.wt ?? 215, num: p.j, outfit: readOutfit(s?.outfit) ?? SQUAD_NOW[p.id], ...(here ? {} : { dark: true }) };
+    // (The spot's own id, as the game gives it: what a look leaves open is made up from it, so he is the same man on the court.)
+    const man = here ? (s?.man ?? p) : p;
+    return { id: side ? `away${i}` : p.id, ht: man.ht, wt: man.wt ?? 215, num: man.j, ...(man.look ? { look: man.look } : {}), outfit: readOutfit(s?.outfit) ?? SQUAD_NOW[p.id], ...(here ? {} : { dark: true }) };
   });
 }
 /** What stands under a man: his name, and one word about him. (An empty place reads "Computer, for now".) */
@@ -165,6 +179,7 @@ function Waiting({ room }: { room: RoomView }) {
   const foe = parkTeam(room.team);
   const i = PARK_TEAMS.indexOf(foe);
   const go = (by: number) => room.pick(PARK_TEAMS[(i + by + PARK_TEAMS.length) % PARK_TEAMS.length]!.id);
+  const gym = room.mode === "gym" && !room.versus;
   const versus = !!room.versus && (room.others?.length ?? 0) > 0;
   const them = versus ? room.others! : [];
   const people = [...room.seats, ...them].filter((s) => s.kind === "person").length;
@@ -216,7 +231,7 @@ function Waiting({ room }: { room: RoomView }) {
       <div className="flex min-h-0 flex-1 flex-col gap-3 landscape:flex-row landscape:items-stretch landscape:gap-5 landscape:mx-[min(0px,calc((36rem-100vw)/2+1.4rem))]">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="min-h-0 flex-1">
-            <SquadStage men={standing(room.seats)} label="Your squad, waiting" />
+            <SquadStage men={standing(room.seats, room.side)} label="Your squad, waiting" />
           </div>
           <ul className="grid grid-cols-3 gap-1.5" aria-label="Your squad">
             {room.seats.map((s, k) => (
@@ -242,7 +257,16 @@ function Waiting({ room }: { room: RoomView }) {
           )}
         </div>
         <div className="grid content-center gap-3 landscape:w-[48%] landscape:gap-1.5 landscape:overflow-y-auto landscape:[align-content:safe_center]">
-          {room.host && room.setVersus && (
+          {room.host && room.setMode && !room.versus && (
+            <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="What you play">
+              {([["three", "Three on three"], ["gym", "Old Gym, five on five"]] as const).map(([id, text]) => (
+                <button key={id} type="button" aria-pressed={gym === (id === "gym")} onClick={() => room.setMode!(id)} className={`min-h-12 rounded-2xl px-2 text-[15px] font-bold leading-tight ${gym === (id === "gym") ? "bg-foreground text-background" : "bg-surface"}`}>
+                  {text}
+                </button>
+              ))}
+            </div>
+          )}
+          {room.host && room.setVersus && !gym && (
             <div className="grid grid-cols-2 gap-1.5 landscape:grid-cols-[auto_1fr_1fr] landscape:items-center" role="group" aria-label="You play against">
               <p className="col-span-2 text-[15px] font-bold landscape:col-span-1 landscape:mr-1">You play against</p>
               {([false, true] as const).map((on) => {
@@ -273,18 +297,18 @@ function Waiting({ room }: { room: RoomView }) {
             </div>
           )}
           {!open && room.host && late.length > 0 && <Say>{late.map((s) => s.name).join(" and ")} {late.length > 1 ? "aren't" : "isn't"} ready yet. You can play anyway.</Say>}
-          <div className="flex items-center gap-1 rounded-3xl bg-surface p-2 landscape:p-1" style={{ boxShadow: `inset 0 4px 0 ${foe.c}` }}>
-            {room.host && (
+          <div className="flex items-center gap-1 rounded-3xl bg-surface p-2 landscape:p-1" style={gym ? undefined : { boxShadow: `inset 0 4px 0 ${foe.c}` }}>
+            {room.host && !gym && (
               <button type="button" onClick={() => go(-1)} aria-label="The team before" className="grid h-14 w-12 shrink-0 place-items-center rounded-2xl active:bg-foreground/10">
                 <ChevronLeft className="h-7 w-7" aria-hidden />
               </button>
             )}
             <div className="min-w-0 flex-1 py-1 text-center landscape:pb-1 landscape:pt-1.5" aria-live="polite">
-              <p className="text-[13px] text-muted-foreground">{versus ? "On the court of" : "The computer's team"}</p>
-              <p className="truncate font-display text-3xl leading-none">{foe.name}</p>
-              {!versus && <p className="mt-1 text-[14px] leading-snug landscape:mt-0 landscape:leading-tight">Level {foe.level} of 8. {foe.weakness}</p>}
+              <p className="text-[13px] text-muted-foreground">{gym ? "You play in" : versus ? "On the court of" : "The computer's team"}</p>
+              <p className="truncate font-display text-3xl leading-none">{gym ? "The Old Gym" : foe.name}</p>
+              {!versus && <p className="mt-1 text-[14px] leading-snug landscape:mt-0 landscape:leading-tight">{gym ? "Five on five, first to 21. You're on one team, and the computer fills it up. Win and you stay on." : `Level ${foe.level} of 8. ${foe.weakness}`}</p>}
             </div>
-            {room.host && (
+            {room.host && !gym && (
               <button type="button" onClick={() => go(1)} aria-label="The next team" className="grid h-14 w-12 shrink-0 place-items-center rounded-2xl active:bg-foreground/10">
                 <ChevronRight className="h-7 w-7" aria-hidden />
               </button>

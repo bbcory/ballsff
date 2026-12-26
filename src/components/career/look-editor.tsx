@@ -163,7 +163,7 @@ function Tiles<T extends string | number>({
   own,
 }: {
   label: string;
-  /** Pictures of himself, by id, in place of the sheet's. */ own?: Record<string, string>;
+  /** Pictures of himself, by id, in place of the sheet's. */ own?: Record<string, string> | undefined;
   sheet: string | undefined;
   cols?: number;
   /** Every id in the order of the sheet. */ all: readonly T[];
@@ -179,7 +179,9 @@ function Tiles<T extends string | number>({
         const mine = own?.[String(o.v)];
         const pos = mine
           ? { "--t": `url(${mine})`, "--s": "100% 100%", "--p": "0 0" }
-          : sheet && i >= 0
+          : own
+            ? {}
+            : sheet && i >= 0
             ? {
                 "--t": `url(/rebuild-data/${ARCADE ? "look-arcade" : "look"}/${sheet})`,
                 "--s": `${cols * 100}% ${rows * 100}%`,

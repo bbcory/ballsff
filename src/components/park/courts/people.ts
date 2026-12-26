@@ -131,7 +131,34 @@ type Head = "hood" | "cap" | "short" | "big" | "beanie" | "back" | "sun";
 
 /** One figure. Parts: 0 top, 1 skin, 2 hair, 3 legs, 4 shoes, 5 dark (eyes, phone), 6 lit, 7 a second cloth (cap, tee). */
 /** `beach` = dressed for the sun: shorts, bare arms, nothing under the top, sunglasses on some. */
-function figure(pose: Pose, head: Head, fine: boolean, beach = false): THREE.BufferGeometry {
+/**
+ * Every figure already made, by what it is: its points, kept for the next place that opens. Making one is a few
+ * hundred small shapes put together, and every place asked for the same dozen again each time it opened. (Only the
+ * numbers are kept: each place still gets a shape of its own to hang its people's colors on and to let go.)
+ */
+const MADE = new Map<
+  string,
+  Record<"position" | "normal" | "aPart" | "aArm", THREE.BufferAttribute>
+>();
+function figure(pose: string, head: Head, fine: boolean, beach = false): THREE.BufferGeometry {
+  const key = `${pose}|${head}|${fine}|${beach}`;
+  let made = MADE.get(key);
+  if (!made) {
+    const g = shape(POSES[pose]!, head, fine, beach);
+    made = {
+      position: g.getAttribute("position") as THREE.BufferAttribute,
+      normal: g.getAttribute("normal") as THREE.BufferAttribute,
+      aPart: g.getAttribute("aPart") as THREE.BufferAttribute,
+      aArm: g.getAttribute("aArm") as THREE.BufferAttribute,
+    };
+    MADE.set(key, made);
+  }
+  const g = new THREE.BufferGeometry();
+  for (const [k, a] of Object.entries(made))
+    g.setAttribute(k, new THREE.BufferAttribute(a.array, a.itemSize));
+  return g;
+}
+function shape(pose: Pose, head: Head, fine: boolean, beach = false): THREE.BufferGeometry {
   const pos: number[] = [];
   const nor: number[] = [];
   const part: number[] = [];
@@ -433,7 +460,7 @@ export class People {
         [h[j], h[k]] = [h[k]!, h[j]!];
       }
       const c = CASTS[ci]!;
-      const g = keep(figure(POSES[c.pose]!, c.head, c.fine && !plain, beach));
+      const g = keep(figure(c.pose, c.head, c.fine && !plain, beach));
       const n = h.length;
       const im = new THREE.InstancedMesh(g, mat, n);
       const m4 = new THREE.Matrix4();

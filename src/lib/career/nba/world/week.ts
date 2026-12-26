@@ -19,7 +19,7 @@ export const DRILLS: { id: string; name: string; note: string; g: string; pos: N
   { id: "post", name: "Post moves", note: "Read the shoulder, go the other way", g: "fin", pos: ["PF", "C"] },
   { id: "cones", name: "Handle through traffic", note: "Cones, then a real defender", g: "ply", pos: ["PG", "SG", "SF"] },
   { id: "pnr", name: "Pick-and-roll reads", note: "Hit the open man before the help arrives", g: "ply", pos: ["PG", "SG", "C", "PF"] },
-  { id: "slide", name: "Stay in front", note: "Slide with him to the sideline and back", g: "def", pos: ["PG", "SG", "SF"] },
+  { id: "slide", name: "Stay in front", note: "Keep him out of the paint, six times", g: "def", pos: ["PG", "SG", "SF"] },
   { id: "rim", name: "Protect the rim", note: "Straight up, no foul", g: "def", pos: ["C", "PF"] },
   { id: "box", name: "Box out", note: "Find a body, then the ball", g: "reb", pos: ["C", "PF", "SF"] },
 ];

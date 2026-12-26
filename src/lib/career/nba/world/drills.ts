@@ -37,8 +37,8 @@ export const DRILL_PLAY: Record<DrillId, Def> = {
   post: { name: "Post moves", how: "You catch it on the block with a man on your back. Use MOVE to turn him, then score close.", reps: 6, limit: 8, side: 0 },
   cones: { name: "Handle through traffic", how: "Weave down the line of men, one side and then the other. Press MOVE as you reach each one, then lay it in.", reps: 3, limit: 13, side: 0 },
   pnr: { name: "Pick-and-roll reads", how: "Come off the screen and make the right play. A basket off your pass is worth the most.", reps: 6, limit: 12, side: 0 },
-  slide: { name: "Stay in front", how: "Keep him out of the paint. Slide with the stick, go up with CONTEST when he shoots.", reps: 6, limit: 14, side: 1 },
-  rim: { name: "Protect the rim", how: "He's coming downhill. Meet him, stay down until he goes up, then CONTEST.", reps: 6, limit: 12, side: 1 },
+  slide: { name: "Stay in front", how: "Keep him out of the paint. Drag your left thumb to slide with him, and press the big button to go up when he shoots.", reps: 6, limit: 14, side: 1 },
+  rim: { name: "Protect the rim", how: "He's coming downhill. Meet him, stay down until he goes up, then press the big button.", reps: 6, limit: 12, side: 1 },
   box: { name: "Box out", how: "The shot is going up and it's going to miss. Get between your man and the ball, then JUMP for it.", reps: 6, limit: 7, side: 1 },
   lane: { name: "Lane agility", how: "Once around the paint and back the other way. Touch every man. Shortest line wins.", reps: 1, limit: 25, side: 0 },
   sprint: { name: "Three-quarter sprint", how: "Wait for GO, then run straight at the far man. Leave early and it's a slow time.", reps: 2, limit: 9, side: 0 },
@@ -269,7 +269,7 @@ export class Drill {
         break;
       }
       case "slide":
-        this.put(s.ents[0]!, side(6, 29));
+        this.put(s.ents[0]!, side(6, 39));
         this.guard(s.ents[0]!, 4.5);
         s.setPlay("iso");
         s.clock = 14 * HZ;

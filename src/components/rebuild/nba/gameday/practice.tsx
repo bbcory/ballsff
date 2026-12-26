@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pause, RefreshCw, Settings2 } from "lucide-react";
 import { freshSeed } from "@/lib/games/rng";
 import { haptic } from "@/lib/haptics";
+import { circles } from "@/lib/rebuild/nba/play/glass";
 import { CT, spotName } from "@/lib/rebuild/nba/play/court";
 import { tapeOf } from "@/lib/rebuild/nba/play/tape";
 import { CALLS, COVER_HINT, COVER_NAME, FLICKS, HoopSim, HZ, MOVE_NAME, PLAY_HINT, PLAY_NAME, toPlayer, type Cover, type Ent, type Ev, type Grade, type MoveKind, type PlayId, type PPlayer } from "@/lib/rebuild/nba/play/sim";
@@ -30,8 +31,8 @@ import { askForBench, atTable, benchShow, canSit, cutShow, type Aside, type Cut 
 import { useOpening } from "../../gameday/pregame/opening";
 import { has } from "../../athlete/packs";
 import { SwipeReader, type Swipe } from "../../gameday/swipe";
-import { actFor, canScreen, coming, cutWay, finishing, manAt, moveFor, REACH, roleOf, slideOver, type Act, type Role } from "./thumb";
-import { lessonOf } from "./teach";
+import { actFor, canScreen, coming, cutWay, finishing, glassSoon, manAt, moveFor, REACH, roleOf, slideOver, type Act, type Role } from "./thumb";
+import { clockRule, lessonOf } from "./teach";
 import { ThumbHelp, type ThumbHelpHandle } from "./thumb-help";
 import { camPref, HoopSettings, LEVEL_EASE, useHoopPrefs } from "./prefs";
 import { crowdBed, hoopSfx, setGameSound, sfx, unlockGameSound } from "../../gameday/sound";
@@ -312,6 +313,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const [clock, setClock] = useState(24);
   /** Arcade: the end of the shot clock, big in the middle (0 = plenty left, or a shot is up). */
   const [late, setLate] = useState(0);
+  const [lateMine, setLateMine] = useState(false);
   /** What one step of the shot clock is worth on the board this trip: a stretch of a longer game runs its clock faster. */
   const pace = useRef({ last: 0, rate: 1 });
   const [word, setWord] = useState<{ id: number; text: string; good: boolean } | null>(null);
@@ -393,7 +395,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   const help = useRef<ThumbHelpHandle>(null);
   const moved = useRef(-9999);
   /** A swipe that waits for the catch. And a finish all alone: the step it was asked for, and whether SHOOT is down (thumb.ts `finishing`). */
-  const later = useRef<{ w: Swipe; until: number } | null>(null);
+  const later = useRef<{ w: Swipe; until: number; /** A circle for the throw off the glass, kept until he is near enough. */ glass?: true } | null>(null);
   const finish = useRef<{ n: number; down: boolean } | null>(null);
   const toRim = (me: Ent): [number, number] => {
     const [x, y] = [CT.rimX - me.x, CT.rimY - me.y];
@@ -402,6 +404,13 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
   };
   const [duty, setDuty] = useState<Role>("");
   const [screen, setScreen] = useState(false);
+  /** Career, once for each level: how long there is to shoot (it isn't the pros' 24). */
+  const [toShoot, setToShoot] = useState("");
+  useEffect(() => {
+    if (!toShoot) return;
+    const t = setTimeout(() => setToShoot(""), 5000);
+    return () => clearTimeout(t);
+  }, [toShoot]);
   const chest = (e: Ent) => court.current?.project(e.x, e.y, e.pl.ht / 24) ?? null;
   const doSwipe = (w: Swipe | null, x = 0, y = 0) => {
     const s = onlineRef.current?.sim ?? sim.current;
@@ -412,13 +421,14 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
     const role = roleOf(s, me, !!onlineRef.current?.career);
     const a = actFor(w, role, s, me, chest, f.x, f.y, !!onlineRef.current?.career, [x - f.x, y - f.y]);
     // (On its way to him: what he swipes now is for when he has it.)
-    if (w !== "tap" && coming(s, me)) (later.current = { w, until: performance.now() + 600 }), buzz("light");
+    if (w === "spin" && role === "ball" && glassSoon(s, me)) (later.current = { w, until: performance.now() + 1500, glass: true }), buzz("light");
+    else if (w !== "tap" && coming(s, me)) (later.current = { w, until: performance.now() + 600 }), buzz("light");
     else if (a) doAct(a, role, s, me);
   };
   /** Presses what a swipe, a tap or a flick of MOVE meant. */
   const doAct = (a: Act, role: Role, s: HoopSim, me: Ent) => {
     const p = pad.current;
-    const l = lessonOf(a, role);
+    const l = a.k === "move" && a.kind === "spin" && s.arc?.rules.stunts && circles(s, me) ? "glass" : lessonOf(a, role);
     if (l) help.current?.did(l);
     if (a.k === "move") moved.current = performance.now();
     const floor = (way: [number, number]) => court.current?.steer(...way) ?? way;
@@ -724,7 +734,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         setWord({ id: ev.n, text: ev.ok ? `${surname(s.ents[ev.e]!.pl.n).toUpperCase()} DIVES FOR IT` : "COULDN'T GET IT", good: ev.ok === (s.ents[ev.e]?.team === myTeamRef.current) });
       } else if (ev.k === "tired") {
         buzz("warning");
-        setWord({ id: ev.n, text: "HEAVY LEGS", good: false });
+        // (By him, small: across the middle it was over the men under the basket.)
+        help.current?.note("Heavy legs");
       } else if (ev.k === "charge") {
         buzz("warning");
         setWord({ id: ev.n, text: `CHARGE · ${surname(s.ents[ev.by]!.pl.n)}`, good: s.ents[ev.by]?.team === myTeamRef.current });
@@ -878,8 +889,8 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         else (cutAt.current = -1), pointRef.current(...thumb.current);
       }
       const wait = later.current;
-      if (wait && now > wait.until) later.current = null;
-      else if (wait && roleOf(s, me, !!onlineRef.current?.career) === "ball" && s.ball.holder === me.i && me.act === "idle") {
+      if (wait && (now > wait.until || (wait.glass && !glassSoon(s, me) && !circles(s, me)))) later.current = null;
+      else if (wait && roleOf(s, me, !!onlineRef.current?.career) === "ball" && s.ball.holder === me.i && me.act === "idle" && (!wait.glass || circles(s, me))) {
         later.current = null;
         const a = wait.w === "tap" ? null : moveFor(wait.w, s, me);
         if (a) act.current(a, "ball", s, me);
@@ -948,6 +959,10 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         setRead(me.side === 1 ? (man ? `Guarding ${surname(man.pl.n)}` : "") : `${spotName(me.x, me.y)} · ${Math.round(r.base * 100)}%`);
         if (s.phase === "ft" && me.side === 0) setRead(`Free throw · ${Math.round((0.474 + (me.pl.a.ft - 35) * 0.00746) * 100)}%`);
         setLoose(s.loose());
+        if (s.arc && s.career && s.phase === "live") {
+          const say = clockRule(s.career.level);
+          if (say) setToShoot(say);
+        }
         const now3 = roleOf(s, me, !!onlineRef.current?.career);
         setDuty(now3);
         setScreen(!!s.arc && canScreen(s, me, now3));
@@ -983,9 +998,11 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         const left5 = s.arc && s.phase === "live" && !s.loose() && s.ball.state !== "shot" && s.ball.state !== "net" ? Math.ceil(Math.min(s.clock * P.rate, s.game ? s.gclock : Infinity) / HZ) : 0;
         const now5 = left5 > 0 && left5 <= (s.clockRate() > 1 ? 8 : 5) ? left5 : 0;
         setLate((was) => {
-          if (now5 && now5 !== was) sfx.tick();
+          // (His own team's, in a career game: louder, so he hears it with his eyes on the floor.)
+          if (now5 && now5 !== was) (onlineRef.current?.career && me.side === 0 ? sfx.clock() : sfx.tick());
           return now5;
         });
+        setLateMine(!!onlineRef.current?.career && me.side === 0);
         setWho2(surname(me.pl.n));
         const a = me.pl.a;
         const nr: [number, number, number] = me.side === 1 ? [a.stl, a.pdf, 0] : [a.pas, a.hnd, 0];
@@ -1249,10 +1266,15 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
           </div>
         </div>
 
+        {toShoot && !final && (
+          <div data-clock-rule="" className="pointer-events-none absolute top-[64px] rounded-lg bg-background/80 px-2.5 py-1.5 text-[13px] font-bold leading-none" style={{ left: "calc(var(--side-l, 0px) + 84px)" }}>
+            {toShoot}
+          </div>
+        )}
         {/* Time is nearly up: nobody should have to look for it. Beside the board, never over the rim. */}
         {late > 0 && !final && (
           <div className="pointer-events-none absolute left-[33%] top-[3%] -translate-x-1/2" aria-hidden>
-            <span key={late} className="nbp-pop inline-block font-display text-6xl leading-none tabular-nums text-destructive drop-shadow">{late}</span>
+            <span key={late} className={`nbp-pop inline-block font-display leading-none tabular-nums text-destructive drop-shadow ${lateMine ? "text-8xl" : "text-6xl"}`}>{late}</span>
           </div>
         )}
 

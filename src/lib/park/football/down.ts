@@ -15,8 +15,10 @@ import type { Man, ParkPlay } from "./plays";
 /** Man coverage starts this many yards off, and the defense is this much sharper than in the big game (its `ease`): there is no line to buy anybody time. */
 const [OFF, LEAN] = [3, -4];
 const LATE = 0.35;
+/** On a blitz he starts this far off the ball: long enough to be seen coming, and thrown over. */
+const BLITZ = 1.5;
 /** The Lot is about the man with the ball and the man in front of him: just running into each other is a tackle, a move at the right moment is worth more. */
-const [GRIP, MOVES] = [0.18, 0.32];
+const [GRIP, MOVES] = [0.24, 0.44];
 export type ParkLook = "man" | "zone" | "blitz";
 /** Who plays, by men a side. The first name of the defense is the rusher. */
 export const MEN: Record<5 | 6 | 7, { o: Man[]; line: string[]; d: string[] }> = {
@@ -46,6 +48,8 @@ export interface ParkDownOptions {
   los: number;
   rng: Rng;
   heat: ArcadeStart;
+  /** How hard the defense sits on the short throw (rules.ts `sitsOn`). A person can see it: they stand closer. */
+  sits?: 0 | 1 | 2;
   /** How far off his man a man in man coverage lines up, and how the engine leans (under 0: the defense is sharper). */
   off5?: number;
   ease?: number;
@@ -61,6 +65,8 @@ export class ParkDown {
   private readonly snapper: Ent;
   private out = false;
   private sent = false;
+  /** Seconds after the snap that the ball left his hand, or null. */
+  threw: number | null = null;
 
   constructor(readonly o: ParkDownOptions) {
     const M = MEN[o.men];
@@ -77,21 +83,23 @@ export class ParkDown {
     for (const e of sim.ents) if (e.side === "o") (M.line.includes(e.role) ? put(e, 22.5, -1) : put(e, ...o.play.at[e.role as Man]));
     this.snapper = sim.at("o", "TE");
     this.rusher = sim.at("d", M.d[0]!);
-    const wide = o.look !== "zone";
+    const wide = o.look !== "zone", sits = o.sits ?? 0;
     for (const e of sim.ents) {
       if (e.side !== "d") continue;
       const his = COVERS[e.role] && sim.ents.find((x) => x.side === "o" && x.role === COVERS[e.role]);
-      if (e === this.rusher) put(e, 20.8, o.look === "blitz" ? 1.2 : 4);
-      else if (wide && his) (put(e, his.x + (his.x < 20 ? 0.6 : -0.6), his === this.snapper ? 3.5 : Math.max(2.5, his.y + (o.off5 ?? OFF))), (e.man = his.id));
+      if (e === this.rusher) put(e, 20.8, o.look === "blitz" ? BLITZ : 4);
+      else if (wide && his) (put(e, his.x + (his.x < 20 ? 0.6 : -0.6), his === this.snapper ? 3.5 : Math.max(2.5, his.y + (o.off5 ?? OFF)) - sits * 0.6), (e.man = his.id));
       else {
         const z = ZONE[e.role]!;
-        put(e, z[0], z[2] ? 11 : 6);
+        put(e, z[0], (z[2] ? 11 : 6) - sits);
       }
       e.pose = "set";
       // A pitch: with no line to look over they need a moment to see that it isn't a pass.
       if (o.play.play.kind === "run") e.readAt = (e.readAt || 0.4) + LATE;
     }
-    sim.zoneOf = (e) => (wide && e.role !== "S1" && e.role !== this.rusher.role ? undefined : ZONE[e.role]);
+    // Sitting on it, everybody in a zone plays it closer too.
+    const spot = (role: string) => { const z = ZONE[role]; return z && sits ? ([z[0], z[1] - sits * (z[2] ? 1.5 : 1), z[2]] as [number, number, boolean]) : z; };
+    sim.zoneOf = (e) => (wide && e.role !== "S1" && e.role !== this.rusher.role ? undefined : spot(e.role));
     // Who is coming, for the men who block and for the one who throws: he, and only from the count on.
     sim.rushes = (e) => e.role === this.rusher.role && this.left <= 0;
     // One man, all game: nobody is switched to somebody else.
@@ -116,7 +124,15 @@ export class ParkDown {
       sim.targets.push(s);
       sim.rings[s.id] = 1;
     }
+    if (live && this.o.sits && sim.t < o.count) {
+      // They have seen the quick one: each is between his man and the ball until the count is over, and late for whoever goes past him.
+      for (const e of sim.ents) {
+        const his = e.side === "d" && e.man && e !== r ? sim.byId.get(e.man) : undefined;
+        if (his && his.y < 9 && e.beat <= 0) [e.jumpT, e.jumpD] = [0.12, this.o.sits === 2 ? 1 : 0.8];
+      }
+    }
     sim.step(DT);
+    if (this.threw === null && sim.phase === "air") this.threw = sim.t;
     if (live && !this.sent && r.y < 0.8) r.y = 0.8;
     // And the man who throws may not run before it either.
     if (live && sim.phase === "live" && this.left > 0 && sim.qb.y > -1) sim.qb.y = -1;

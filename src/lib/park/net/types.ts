@@ -70,4 +70,9 @@ export interface Wire {
   join(channel: string, hear: (message: unknown) => void): void;
   leave(channel: string): void;
   send(channel: string, message: unknown): void;
+  /**
+   * Whether this channel is really joined at the service right now. Left out (the pretend line): always. The room
+   * waits for it before it starts counting how long nobody has answered.
+   */
+  up?(channel: string): boolean;
 }

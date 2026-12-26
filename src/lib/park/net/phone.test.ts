@@ -3,6 +3,7 @@ import { makeRng } from "@/lib/games/rng";
 import { PretendLine } from "./line";
 import { PARK_NET, ParkPhone } from "./phone";
 import { testSquad } from "@/lib/park/game/teams";
+import { gymFromRoom, gymNext, gymSetup, gymSpots, runIn, runOut } from "./gym";
 import { SquadCopy, SquadGame } from "./park-kit";
 import { hoopBench, parkBench, plainRoster, Table } from "./table";
 import type { LinkCopy, LinkGame, LinkKit, Press } from "./types";
@@ -603,6 +604,220 @@ describe("a host whose page stands still in a game's first seconds", () => {
     expect(t.phone(1)!.state().round).toBe(2);
     expect(t.phone(1)!.role).toBe("host");
   }, 60_000);
+});
+
+describe("the app put away for a minute in the middle of a game", () => {
+  const finish = (t: Table) => {
+    expect(t.run(1200)).toBe(true);
+    const r = t.results();
+    expect(r.map((x) => x.over)).toEqual([true, true, true]);
+    expect(new Set(r.map((x) => x.score.join("-"))).size).toBe(1);
+    expect(r.every((x) => !x.disputed)).toBe(true);
+    expect(t.wrong).toBe(0);
+    return r;
+  };
+
+  it("a friend's: the computer has his man at once, the game never changes hands, and he is back in it within two seconds", () => {
+    const t = squad(41, 75, 0.1);
+    t.run(30);
+    t.sleep(2);
+    t.run(1);
+    expect(t.phone(0)!.state().here[2]).toBe(false);
+    expect(t.phone(0)!.state().away[2]).toBe(true);
+    t.run(59);
+    const before = t.phone(0)!.state().score.join("-");
+    t.wake(2);
+    let claimed = 0;
+    t.run(2, (x) => {
+      if (x.phone(2)!.state().round !== 1) claimed++;
+    });
+    expect(claimed).toBe(0);
+    const s = t.phone(2)!.state();
+    expect(s.role).toBe("guest");
+    expect(s.waiting).toBe(false);
+    expect(t.phone(0)!.state().here[2]).toBe(true);
+    expect(t.results().map((x) => x.round)).toEqual([1, 1, 1]);
+    expect(before).toBeDefined();
+    finish(t);
+    expect(t.results().every((x) => x.round === 1 && x.host === 0)).toBe(true);
+    expect(t.twoHosts).toBe(0);
+  }, 120_000);
+
+  it("the one whose phone runs the game: the next takes it at once with the score kept, and he comes back as a player, not as a second host", () => {
+    const t = squad(42, 75, 0.1);
+    t.run(30);
+    const score = t.phone(0)!.state().score;
+    t.sleep(0);
+    t.run(3);
+    expect(t.phone(1)!.role).toBe("host");
+    expect(t.phone(2)!.state().host).toBe(1);
+    expect(t.phone(1)!.state().score[0]).toBeGreaterThanOrEqual(score[0]);
+    expect(t.phone(1)!.state().score[1]).toBeGreaterThanOrEqual(score[1]);
+    t.run(57);
+    t.wake(0);
+    t.run(3);
+    expect(t.phone(0)!.role).toBe("guest");
+    expect(t.phone(0)!.state().host).toBe(1);
+    expect(t.phone(0)!.state().waiting).toBe(false);
+    expect(t.phone(1)!.state().here[0]).toBe(true);
+    const r = finish(t);
+    expect(r.every((x) => x.round === 2 && x.host === 1)).toBe(true);
+    expect(t.twoHosts).toBe(0);
+  }, 120_000);
+
+  it("a phone that froze without getting to say so: a friend's doesn't take the game when it wakes; the host's finds the others have moved on and joins them", () => {
+    const t = squad(43, 75, 0.1);
+    t.run(30);
+    t.sleep(1, false);
+    t.run(60);
+    t.wake(1);
+    // Not for a moment does it think the game is its own to take (no "Taking over the game…" on waking).
+    let claimed = 0;
+    t.run(3, (x) => {
+      if (x.phone(1)!.state().round !== 1) claimed++;
+    });
+    expect(claimed).toBe(0);
+    expect(t.results().map((x) => x.round)).toEqual([1, 1, 1]);
+    expect(t.phone(1)!.role).toBe("guest");
+    t.run(10);
+    t.sleep(0, false);
+    t.run(60);
+    expect(t.phone(1)!.role).toBe("host");
+    t.wake(0);
+    t.run(4);
+    expect(t.phone(0)!.role).toBe("guest");
+    expect(t.hosts().length).toBe(1);
+    const r = finish(t);
+    expect(r.every((x) => x.round === 2 && x.host === 1)).toBe(true);
+  }, 120_000);
+});
+
+// ── friends in the Old Gym: five on five, up to three people on one five ──
+
+describe("friends in the Old Gym, five on five", () => {
+  const first = (seed: number, people: number) =>
+    gymNext(null, false, ["a", "b", "c"].slice(0, people), seed);
+  const gym = (seed: number, people: number, ms = 75, lost = 0.1) =>
+    new Table({
+      seed,
+      people: Array.from({ length: people }, (_, k) => k),
+      bench: parkBench(gymSetup(seed, first(seed, people))),
+      ms,
+      lost,
+    });
+  const who = (s: ReturnType<typeof gymSetup>) => s.seats.map((k) => s.squad[k]!.id);
+
+  it("the five is the gym's own, and three people have three different men in it", () => {
+    const one = gymSetup(7, first(7, 1));
+    const three = gymSetup(7, first(7, 3));
+    expect(three.squad.map((p) => p.id)).toEqual(one.squad.map((p) => p.id));
+    expect(three.gym!.them.map((p) => p.id)).toEqual(one.gym!.them.map((p) => p.id));
+    expect(three.squad.length).toBe(5);
+    expect(who(three)).toEqual(["you", "mate1", "mate2"]);
+    expect(who(one)).toEqual(["you"]);
+  });
+
+  it("everybody keeps his man through a run: the first leaves, the others stay who they were, a newcomer takes his", () => {
+    const g1 = first(7, 3);
+    const last = { ids: ["a", "b", "c"], run: runOut(g1) };
+    // They won; a left.
+    const g2 = gymNext(last, true, ["b", "c"], 8);
+    expect(g2.run.wins).toBe(1);
+    const s1 = gymSetup(7, g1);
+    const s2 = gymSetup(8, g2);
+    expect(s2.squad.map((p) => p.id)).toEqual(s1.squad.map((p) => p.id));
+    expect(s2.gym!.them.map((p) => p.id)).not.toEqual(s1.gym!.them.map((p) => p.id));
+    expect(who(s2)).toEqual(["mate1", "mate2"]);
+    // A newcomer takes the free man; after a loss they are still who they were.
+    const g3 = gymNext({ ids: ["b", "c"], run: runOut(g2) }, false, ["b", "c", "d"], 9);
+    expect(g3.run.wins).toBe(0);
+    expect(who(gymSetup(9, g3))).toEqual(["mate1", "mate2", "you"]);
+    // The room can say beforehand who will be which man.
+    expect(gymSpots(last, ["b", "c"])).toEqual(["mate1", "mate2"]);
+    expect(gymSpots({ ids: ["b", "c"], run: runOut(g2) }, ["b", "c", "d"])).toEqual([
+      "mate1",
+      "mate2",
+      "you",
+    ]);
+    expect(gymSpots(null, ["a", "b"])).toEqual(["you", "mate1"]);
+    // And all of it survives the trip through the room's numbers.
+    expect(runIn(runOut(g3), 3)).toEqual(g3);
+  });
+
+  it("numbers that are not a run are refused, and the game then starts a fresh run instead of falling over", () => {
+    const bad = [
+      [0, 9, -1, 0, 1, 2],
+      [0, -1, 9, 0, 1, 2],
+      [0, 1, 2],
+      [0, 1, 2, 0, 0, 3],
+      [0, 1, 2, 3, 0, 1],
+      [0, 1, 2, 0, 1, 7],
+      [1.5, 1, 2, 0, 1, 2],
+      [0, 1, 2 ** 40, 0, 1, 2],
+    ];
+    for (const run of bad) {
+      expect(runIn(run, 3)).toBeNull();
+      const s = gymFromRoom({ seed: 4, ids: ["a", "b", "c"], run });
+      expect(s.squad.length).toBe(5);
+      expect(s.gym!.them.length).toBe(5);
+      expect([...s.squad, ...s.gym!.them].every((p) => !!p?.id)).toBe(true);
+      expect(new Set(s.seats).size).toBe(3);
+      expect(s.seats.every((k) => k >= 0 && k < 5)).toBe(true);
+    }
+    // A run for another number of people than are playing is not this game's run either.
+    expect(runIn(runOut(first(7, 3)), 2)).toBeNull();
+  });
+
+  it("three friends play to 21 with every screen agreeing, at 75 ms and one message in ten lost", () => {
+    const t = gym(51, 3);
+    expect(t.run(1500)).toBe(true);
+    const r = t.results();
+    expect(r.map((x) => x.over)).toEqual([true, true, true]);
+    expect(new Set(r.map((x) => x.score.join("-"))).size).toBe(1);
+    expect(r.every((x) => !x.disputed && x.round === 1)).toBe(true);
+    expect(Math.max(...r[0]!.score)).toBeGreaterThanOrEqual(21);
+    expect(t.wrong).toBe(0);
+    expect(t.twoHosts).toBe(0);
+    expect(t.longest).toBeLessThan(1500);
+  }, 180_000);
+
+  it("the phone running the game closes: the next takes over with the score kept, and both finish alike", () => {
+    const t = gym(52, 2);
+    let closed = false;
+    let score: [number, number] = [0, 0];
+    const ended = t.run(1500, (x) => {
+      if (!closed && x.now > 60_000) {
+        closed = true;
+        score = x.phone(0)!.state().score;
+        x.close(0);
+      }
+    });
+    expect(ended).toBe(true);
+    const r = t.results();
+    expect(r.length).toBe(1);
+    expect(r[0]!.round).toBe(2);
+    expect(r[0]!.score[0]).toBeGreaterThanOrEqual(score[0]);
+    expect(r[0]!.score[1]).toBeGreaterThanOrEqual(score[1]);
+    expect(t.wrong).toBe(0);
+  }, 180_000);
+
+  it("what ten men cost: the picture sent stays under 1,400 bytes (scripts/park/size.ts has the usual sizes)", () => {
+    const size = (g: SquadGame) => {
+      let most = 0;
+      for (let n = 0; n < 1200; n++) {
+        g.step();
+        if (n % 6 === 0) most = Math.max(most, JSON.stringify(g.picture()).length);
+      }
+      return most;
+    };
+    const ten = size(new SquadGame(gymSetup(5, first(5, 3)), null));
+    const six = size(
+      new SquadGame({ seed: 5, squad: testSquad(), seats: [0, 1, 2], foe: "sunday" }, null),
+    );
+    // (The biggest picture depends on the moment, so the two are held to limits, not to each other.)
+    expect(six).toBeLessThan(1200);
+    expect(ten).toBeLessThan(1400);
+  });
 });
 
 // ── people on both teams: one person a side, each on his own phone (a first, rough version) ──

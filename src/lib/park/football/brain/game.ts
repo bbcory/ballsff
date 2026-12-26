@@ -9,7 +9,7 @@ import type { PlayResult } from "@/lib/rebuild/play/sim";
 import { lineupOf, MEN, ParkDown, type ParkLook } from "../down";
 import { crew } from "../people";
 import type { ParkPlay } from "../plays";
-import { applyFoot, chooseTry, FOOT_RULES, newFoot, toGo, type FootGame, type FootRules } from "../rules";
+import { applyFoot, chooseTry, FOOT_RULES, newFoot, sitsOn, toGo, type FootGame, type FootRules } from "../rules";
 import { footballTeam } from "../teams";
 import { footballLineup } from "./men";
 import { callLook, callPlay, FootBrain, keep, matters, mindOf, type Memory } from "./mind";
@@ -25,6 +25,8 @@ export interface BrainDown {
   /** The computer team had the ball. */
   theirs: boolean;
   was: { yl: number; down: number; tryFor: number };
+  sits: number;
+  threw: number | null;
 }
 /** Side 0 is the person, side 1 the computer's team. 2k and 2k+1 are the same game with the first ball changed over. */
 export function playBrain(teamId: string, kind: Kind, n: number, rules: FootRules = FOOT_RULES, onDown?: (s: BrainDown) => void, sit = false) {
@@ -45,7 +47,7 @@ export function playBrain(teamId: string, kind: Kind, n: number, rules: FootRule
     const play = theirs ? brain.call(g) : callPlay(g, calls, undefined, good ? 1.5 : 0, mem.o);
     const look = theirs ? callLook(g, calls, undefined, good ? 1.5 : 0, mem.d) : brain.cover(g);
     if (look === "blitz") g.blitzed = true;
-    const down = new ParkDown({ off: lineups[g.poss], def: lineups[theirs ? 0 : 1], play, look, men: rules.men, count: rules.count, los: g.yl, rng: makeRng(mixSeed(seed, `d${g.snaps}`)), heat: { o: g.heat[g.poss], d: g.heat[theirs ? 0 : 1] } });
+    const down = new ParkDown({ off: lineups[g.poss], def: lineups[theirs ? 0 : 1], play, look, men: rules.men, count: rules.count, los: g.yl, rng: makeRng(mixSeed(seed, `d${g.snaps}`)), heat: { o: g.heat[g.poss], d: g.heat[theirs ? 0 : 1] }, sits: sitsOn(g) });
     const { sim } = down;
     const sitter = theirs && sit ? new FootFree(mindOf(7), eyes, true) : null;
     const passer = theirs ? new FootPasser(brain.mind, brain.style, eyes, toGo(g), matters(g)) : null;
@@ -69,11 +71,11 @@ export function playBrain(teamId: string, kind: Kind, n: number, rules: FootRule
     const got = ["run", "pass", "sack"].includes(r.kind) ? Math.min(20, r.yards) : r.kind === "int" ? -10 : 0;
     brain.saw(theirs, play.id, look, got);
     keep(theirs ? mem.d : mem.o, theirs ? look : play.id, got);
-    if (applyFoot(g, r)) {
+    if (applyFoot(g, r, down.threw)) {
       const lead = g.score[o] - g.score[d];
       chooseTry(g, theirs ? brain.tryFor(g, lead) : g.score[o] + 1 >= g.rules.to || lead !== -2 ? 1 : 2);
     }
-    onDown?.({ g, r, play: play.id, look, t: sim.t, theirs, was });
+    onDown?.({ g, r, play: play.id, look, t: sim.t, theirs, was, sits: down.o.sits ?? 0, threw: down.threw });
   }
   return { g, secs, won: g.won === 0 };
 }
