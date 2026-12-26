@@ -10,6 +10,7 @@
  * What is here: the tuning, the tell, the cue, what STEAL and CONTEST do, the computer's attack, the HEAT meter. Where
  * they touch the game is one line each in sim.ts, behind `this.arcade`.
  */
+import { picker, swatter } from "./ratings";
 import { feeds, FULL, taking } from "./takeover";
 import { clamp, CT, isThree, rimDist } from "./court";
 import { fineOf } from "./career";
@@ -480,7 +481,7 @@ export function arcReach(sim: HoopSim, d: Ent) {
     if (!from || from.side === d.side) return;
     // Up on the passer he has a hand in his face, not a jump on it.
     const p = clamp(0.24 + (fineHands(d) - (fineOf(from.pl).pac + fineOf(from.pl).vsn) / 2) * 0.005 - lane.d * 0.02 + sim.bx(d.pl, "interceptor") * 0.2 + fire, 0.06, 0.45) * (taking(sim, d) === "def" ? 1.8 : 1) * (taking(sim, from) === "ply" ? 0 : 1) * (from.man === d.i ? 0.35 : 1) * clean(sim) * calm * (1 - a.wary[from.team] * 0.7);
-    const ok = lane.light === 2 && roll < p;
+    const ok = lane.light === 2 && roll < p * picker(sim, d);
     const tip = !ok && lane.light === 2 && roll < p + (1 - p) * finger(sim) * calm;
     sim.events.push({ k: "reach", n: sim.n, e: d.i, ok: ok || tip, timed: lane.light === 2 });
     if (tip) {
@@ -537,7 +538,8 @@ export function arcReach(sim: HoopSim, d: Ent) {
   const p = (1 - a.wary[h.team] * 0.6) * (c.steal === 2 ? clean(sim) * clamp((locked ? 0.17 : 0.27) + (reading(sim) && c.ask === "hands" && !locked ? READ.hands * stakes(sim) : 0) + edge * 0.7, 0.06, 0.55) : c.steal === 1 ? clamp(0.1 + edge * 0.4, 0.03, 0.25) : clamp(0.02 + edge * 0.1, 0.005, 0.05)) * (1 - sim.bx(h.pl, "tight")) * calm;
   // (A move that caught him: his hand is late too.)
   const safe = a.safe.e === h.i && sim.n < a.safe.until ? PLAYS2.reachAfter : 1;
-  const ok = roll < p * safe;
+  const hands = picker(sim, d);
+  const ok = roll < p * safe * hands;
   // (`read`: the right answer always gets at least a finger on it, or there would be nothing in giving it.)
   const tip = !ok && c.steal === 2 && roll < p + (1 - p) * (reading(sim) && c.ask === "hands" && sim.human[0] && !sim.career ? READ.finger * (a.tell?.caught ? READ.late : 1) : finger(sim)) * calm * safe;
   sim.events.push({ k: "reach", n: sim.n, e: d.i, ok: ok || tip, timed: c.steal === 2 });
@@ -653,7 +655,7 @@ function lateBlock(sim: HoopSim, d: Ent, c: Cue): boolean {
   if (sim.ball.state !== "shot" || !f || !e || f.shooter !== e.i || f.kind === "ft" || e.since > sim.arc!.late.by) return false;
   d.jump = Math.max(1, 28 - ARC.top - e.since);
   const spot = f.three ? 2 : f.kind === "jumper" ? 1 : 0;
-  const q = c.chase ? chaseOdds(sim, d, e, f.kind === "dunk") : blockOdds(sim, d, e, spot, f.kind === "dunk");
+  const q = (c.chase ? chaseOdds(sim, d, e, f.kind === "dunk") : blockOdds(sim, d, e, spot, f.kind === "dunk")) * swatter(sim, d);
   const roll = sim.rng.next();
   const went = f.make;
   const k = softness(sim);
@@ -804,7 +806,7 @@ export function arcBlock(sim: HoopSim, e: Ent, spot: 0 | 1 | 2, dunk: boolean, l
     const mine = sim.human[1] && sim.ctrl[1] === d.i;
     // (A helper coming over late bothers it less than the man who stayed with him.)
     off = Math.max(off, (mine || d.i === e.man ? 0.055 : 0.04) * k * clamp(1.35 - r / reach, 0.35, 1));
-    const q = d.chase === e.i ? chaseOdds(sim, d, e, dunk) * (mine ? 1 : 0.8) : blockOdds(sim, d, e, spot, dunk) * (mine ? 1 : d.i === e.man ? 0.7 : 0.4);
+    const q = (d.chase === e.i ? chaseOdds(sim, d, e, dunk) * (mine ? 1 : 0.8) : blockOdds(sim, d, e, spot, dunk) * (mine ? 1 : d.i === e.man ? 0.7 : 0.4)) * swatter(sim, d);
     if (q > p) [p, by] = [q, d];
   }
   // Softer: he sends back fewer that were going in and more that were not, so there are as many to see.
