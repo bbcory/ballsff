@@ -1380,6 +1380,10 @@ export class Court3D {
       // Knocked away: it is his hand that does it, and the ball is there when it does.
       const to = palm(blockBy, false);
       if (to) at.lerp(to, smooth(b.fl.t / Math.max(1, b.fl.T)));
+    } else if (arcadeMoves() && b.state === "shot" && b.fl && blockBy >= 0 && b.fl.t < 6) {
+      // (The same where he has gone up for it by the game's word: he is there, and it gives the last of the way to his palm. Never more than that.)
+      const to = palm(blockBy, false);
+      if (to) at.add(to.sub(at).multiplyScalar(0.8).clampLength(0, 0.9).multiplyScalar(1 - smooth((b.fl.t - 1) / 5)));
     }
     // Somebody else's now, or suddenly somewhere else: on from where it was seen, at the pace it had, and over to there as fast as a ball goes.
     const whose = holder >= 0 ? `${holder}` : b.state === "pass" ? `pass ${b.to}` : b.state;
