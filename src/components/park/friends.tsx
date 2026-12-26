@@ -141,10 +141,7 @@ export function ParkFriends({
         onDone={room.done}
       />
     );
-  // ("Each other" is not offered until it has been seen working on two screens.)
-  if (versus) return <RoomLook room={room} onClose={onClose} />;
-  const { setVersus: _hidden, ...plain } = room;
-  return <RoomLook room={plain} onClose={onClose} />;
+  return <RoomLook room={room} onClose={onClose} />;
 }
 
 /** What this person wears, as the room carries it: the same outfit as in his own games (clothes/mine.ts). */

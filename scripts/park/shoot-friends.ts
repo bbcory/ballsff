@@ -319,7 +319,8 @@ async function gymTap() {
     if (!(await until(`game ${n} on both`, COURT, 30))) return;
     await Bun.sleep(2500);
     await shot(`gymtap-${n * 2}-game-${n}`);
-    if (!(await shooting(`the card after game ${n}`, CARD, 90))) return;
+    // (Nobody presses here: a hurried shot from anywhere loses to the weakest five; the computer's own men win it.)
+    if (!(await until(`the card after game ${n}`, CARD, 105))) return;
     await Bun.sleep(800);
     await shot(`gymtap-${n * 2 + 1}-card-${n}`);
     await both(`card ${n}`);
