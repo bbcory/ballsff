@@ -212,9 +212,9 @@ function camFor(s: PlaySim, onD: boolean, cover: number, h: number, wide: boolea
 }
 
 /** What the right thumb does, for the first few downs. */
-function DuelHint({ n, air, up }: { n: number; air: boolean; up: boolean }) {
+function DuelHint({ n, air, how }: { n: number; air: boolean; how: "off" | "side" | "square" }) {
   if (n > 5) return null;
-  const rows = air ? ["Tap: safe hands", "\u2191 Up over him", "\u2193 On the run", "\u2190 \u2192 Toes at the line"] : up ? ["At the line: flick away from him", "Then: flick away from his hips"] : ["He turns his hips: flick the other way"];
+  const rows = air ? ["Tap: safe hands", "\u2191 Up over him", "\u2193 On the run", "\u2190 \u2192 Toes at the line"] : how !== "off" ? [how === "side" ? "At the line: flick away from him" : "He's square: flick as his hands come", "Then: flick away from his hips"] : ["He turns his hips: flick the other way"];
   return (
     <div className="pointer-events-none jp-glass rounded-2xl px-3 py-2 font-display text-[13px] uppercase leading-[1.35] text-foreground">
       {rows.map((r) => (
@@ -1298,7 +1298,7 @@ export function PlayField({
         ) : inDuel(sim) && (phase === "live" || airNow) ? (
           <div className="flex items-end justify-between">
             {pad}
-            <DuelHint n={duels.current} air={airNow} up={!!sim?.oo?.stance.up} />
+            <DuelHint n={duels.current} air={airNow} how={!sim?.oo?.stance.up ? "off" : sim.oo.stance.side ? "side" : "square"} />
           </div>
         ) : career && padMode && (phase === "live" || phase === "run") ? (
           <div className="flex items-end justify-between">

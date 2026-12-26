@@ -110,6 +110,8 @@ const HEAT_LATE = 240;
 const HIS = [10, 30] as const;
 /** A defender has fewer plays that are his to make, so each good one charges it more: about three times a game, like everyone else's. */
 const HEAT_DEF = 2.6;
+/** And a receiver who only plays the downs that look for him has as few. */
+const HEAT_DUEL = 2.4;
 const SCRIM = new Set(["run", "pass", "inc", "sack", "int", "fum"]);
 
 /** The league's stat line in the contract's stat keys. */
@@ -414,7 +416,7 @@ export class CareerSession {
     const most = Object.entries(this.out.why).sort((a, b) => b[1] - a[1])[0]?.[0] as Why | undefined;
     const sat = most ? this.satOut(this.out.n, WHY[most], this.out.first) : undefined;
     this.out = { n: 0, why: {} };
-    this.beat = { q, down, options, ...(sat ? { sat } : {}), why: this.ask.mode === "moments" ? this.why : undefined, since, hot: this.hotLeft > 0, heat: this.hotLeft > 0 ? 1 : this.heat, hotLeft: this.hotLeft, lit: this.hotLeft > 0 && this.hotLeft === this.sig?.downs, ready: this.waiting };
+    this.beat = { q, down, options, ...(sat ? { sat } : {}), why: this.ask.mode === "moments" ? this.why : undefined, since, hot: this.hotLeft > 0, heat: this.hotLeft > 0 ? 1 : this.heat, hotLeft: this.hotLeft, lit: this.hotLeft > 0 && this.hotLeft === this.lasts, ready: this.waiting };
     return this.beat;
   }
 
@@ -422,8 +424,12 @@ export class CareerSession {
   private get waiting(): boolean {
     return !!this.arcade && !!this.sig && this.heat >= 1 && this.hotLeft <= 0;
   }
+  /** How many of his downs it is on for. (Receiver against corner: he plays a dozen, and three of those are a moment.) */
+  get lasts(): number {
+    return this.sig ? (this.duels ? Math.min(3, this.sig.downs) : this.sig.downs) : 0;
+  }
   private light() {
-    if (this.sig) [this.hotLeft, this.heat] = [this.sig.downs, 0];
+    if (this.sig) [this.hotLeft, this.heat] = [this.lasts, 0];
   }
 
   /**
@@ -517,7 +523,7 @@ export class CareerSession {
       else {
         // A good play of his own kind (the slice the ability comes from) counts for more, any other for a little less.
         const mine = !this.sig.own || Object.keys(report.feats).some((k) => this.sig!.own!.has(k));
-        this.heat = clamp(this.heat + Math.max(0, report.score) * HEAT_PER_POINT * (mine ? HEAT_OWN : HEAT_OTHER) * (this.job === "def" ? HEAT_DEF : 1) - (report.score < -1 && !this.waiting ? HEAT_LOSS : 0), 0, 1);
+        this.heat = clamp(this.heat + Math.max(0, report.score) * HEAT_PER_POINT * (mine ? HEAT_OWN : HEAT_OTHER) * (this.job === "def" ? HEAT_DEF : this.duels ? HEAT_DUEL : 1) - (report.score < -1 && !this.waiting ? HEAT_LOSS : 0), 0, 1);
         if (this.heat >= 1 && !this.arcade) this.light();
       }
     }

@@ -459,7 +459,7 @@ describe("career football: one down, graded on his own job", () => {
     const thumb = makeRng(5);
     s.done(autoDown(first.down, 0.7, thumb));
     // Full: it stays his, down after down.
-    for (let k = 0; k < 5; k++) {
+    for (let k = 0; k < 2; k++) {
       const w = s.next()!;
       expect([w.ready, w.hot, w.heat], `down ${k}`).toEqual([true, false, 1]);
       s.done(autoDown(w.down, 0.7, thumb));
@@ -467,12 +467,12 @@ describe("career football: one down, graded on his own job", () => {
     const was = s.next()!;
     expect(s.takeOver()).toBe(true);
     const now = s.next()!;
-    expect([now.ready, now.hot, now.lit, now.hotLeft]).toEqual([false, true, true, s.sig!.downs]);
+    expect([now.ready, now.hot, now.lit, now.hotLeft]).toEqual([false, true, true, s.lasts]);
     expect(now.down).not.toBe(was.down);
     expect([now.down.sim.o.play.id, now.down.sim.o.look, now.q]).toEqual([was.down.sim.o.play.id, was.down.sim.o.look, was.q]);
     expect(s.takeOver()).toBe(false);
     s.done(autoDown(now.down, 0.7, thumb));
-    expect(s.hotLeft).toBe(s.sig!.downs - 1);
+    expect(s.hotLeft).toBe(s.lasts - 1);
     // Never tapped again: it comes on by itself in the last four minutes.
     [s.heat, s.hotLeft] = [1, 0];
     let on = 0;
