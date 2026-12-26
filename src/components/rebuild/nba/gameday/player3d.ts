@@ -3498,6 +3498,7 @@ export class Rig {
     let soon = false;
     let grabs = false;
     let coming = false;
+    let board = false;
     if (arcadeMoves() && !cx.has && cx.shown && e.stun <= 0) {
       const b = this.toLocal(cx.shown, _bp1);
       const [side, up, flat] = [b.x > 0 ? 0 : 1, b.y, Math.hypot(b.x, b.z)] as [0 | 1, number, number];
@@ -3523,16 +3524,17 @@ export class Rig {
         grabs = true;
       } else if (cx.ballState === "loose" && !e.shot && (on === "" || /^[rhgd]_/.test(on)) && up > 4.5 && up < this.H + 6) {
         // A ball coming down off the rim: hands up for it before it is there, not after he has jumped.
-        const k = 0.95 * (1 - smooth((flat - 2.4) / 1.8)) * (1 - smooth((up - this.H - 3.2) / 2.4));
+        // (From as far off as the rules let him have it, a yard and a bit, and quickly: he may be given it any moment.)
+        const k = 0.95 * (1 - smooth((flat - 3.3) / 1.5)) * (1 - smooth((up - this.H - 3.8) / 2.4));
         want[0] = Math.max(want[0]!, k);
         want[1] = Math.max(want[1]!, k);
-        soon = true;
+        soon = board = true;
       }
     }
     // (The floor has just turned round under everybody: he looks where the ball is now, not where it was.)
     if (this.seen.distanceTo(cx.ball) > 14) this.seen.copy(cx.ball);
     // (A finger on it is told as it happens: his hand is there in a blink, or the ball has gone by.)
-    const quick = arcadeMoves() && on.startsWith("s_") && this.bit?.st === "tip" ? 50 : onIt ? 40 : grabs ? 45 : soon ? 22 : 14;
+    const quick = arcadeMoves() && on.startsWith("s_") && this.bit?.st === "tip" ? 50 : onIt ? 40 : grabs ? 45 : board ? 36 : soon ? 22 : 14;
     for (const i of [0, 1] as const) {
       this.goK[i] = lerp(this.goK[i]!, want[i]!, 1 - Math.exp(-dt * quick));
       if (this.goK[i]! > 0.03) {
