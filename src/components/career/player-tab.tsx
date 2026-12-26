@@ -22,6 +22,7 @@ import { moveSays } from "@/lib/career/open-view";
 import { ArcadePlace, useArcade } from "./arcade-place";
 import { Figure } from "./figure";
 import { LookEditor } from "./look-editor";
+import { gearFor } from "@/lib/career/gear-open";
 
 /** Park's closet, with him in it (arcade look only, like Park). */
 const ClosetOf = lazy(() => import("@/components/park/menu/closet-of").then((m) => ({ default: m.ClosetOf })));
@@ -123,7 +124,7 @@ export function PlayerTab({ kit, save, set, colors }: TabProps) {
       {open === "moves" && <Moves anims={kit.engine.anims} p={p} table={t} put={put} onBack={() => setOpen(null)} />}
       {open === "look" && (
         <Page title="Look and gear" onBack={() => setOpen(null)} fill foot={<button type="button" onClick={() => setOpen(null)} className="rx-cta">Done</button>}>
-          <LookEditor player={p} colors={colors} gear={kit.world.gear} onLook={(look) => put({ ...p, look })} onGear={(gear) => put({ ...p, gear })} />
+          <LookEditor player={p} colors={colors} gear={gearFor(kit.world.gear, save.facts)} onLook={(look) => put({ ...p, look })} onGear={(gear) => put({ ...p, gear })} />
         </Page>
       )}
       {open === "clothes" && (

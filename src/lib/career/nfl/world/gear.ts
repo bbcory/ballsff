@@ -4,7 +4,7 @@
  * (slot key → option id, or #rrggbb for a color slot). Drawing them is gear-draw (a new file of ours,
  * hooked into the engine's player model through one small hook asked for in REQUESTS.md).
  *
- * Most gear is open from the start. A few pieces open with the career (`locked` says how). Brands are
+ * Most gear is open from the start. A few pieces open with the career (`locked` says how; ../../gear-open.ts reads it). Brands are
  * made up; nothing is sold.
  */
 import type { GearSlot } from "../../contract";
@@ -99,22 +99,3 @@ export const DEFAULT_GEAR: Record<string, string> = {
   spats: "none",
   spatColor: "#ffffff",
 };
-
-/** Which locked options this career has opened, from its facts. */
-export function openedGear(facts: { k: string; v?: number | string }[]): Set<string> {
-  const has = (k: string, v?: string) => facts.some((f) => f.k === k && (v == null || f.v === v));
-  const out = new Set<string>();
-  if (has("game.rival")) out.add("helmet:vintage");
-  if (has("title", "conf") || has("title", "national") || has("title", "pro")) out.add("helmetFinish:chrome");
-  if (has("award") || has("mvp")) {
-    out.add("helmetFinish:gold");
-    out.add("gloves:gold");
-  }
-  if (has("allstar")) out.add("visor:gold");
-  if (has("sponsor")) {
-    out.add("gloves:ridgeline");
-    out.add("cleats:vantor");
-  }
-  if (has("title")) out.add("cleats:gold");
-  return out;
-}

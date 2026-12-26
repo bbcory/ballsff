@@ -152,12 +152,40 @@ async function old(g: Page) {
     for (const x of g.problems()) if (!x.startsWith("warning")) bad(`outfit, arcade ${arcade}: ${x}`);
   }
 }
+/** gear 1: a football career that earned things before gear could open: it is said once, and he can wear it. */
+async function gear(g: Page) {
+  const o = JSON.parse(readFileSync(process.env["OLD"]!, "utf8"));
+  o.cf.facts.push({ k: "title", v: "conf", s: 2025, at: 1 }, { k: "sponsor", v: "Vantor", s: 2025, at: 1 }, { k: "game.rival", v: "won", s: 2025, at: 1 });
+  o.cf.story.queue = [];
+  await g.go("/rebuild?at=career", 800);
+  await g.eval(`(async()=>{const K=await import('/src/lib/career/kit.ts'),C=await import('/src/lib/career/core.ts'),S=await import('/src/lib/career/store.ts');const s=${JSON.stringify(o.cf)};const kit=await K.loadKit('nfl');s.slot=0;await S.writeCareer(s,S.cardOf(kit,s,C.ovrOf(kit,s.player)));localStorage.setItem('bb-career-toured','1')})()`);
+  await g.go("/rebuild/cf0", 2000);
+  await g.css(".cr-next .rx-cta");
+  await sleep(900);
+  await g.css(".rx-page .rx-choice");
+  await sleep(1500);
+  await g.shot("gear-said");
+  const t = await g.text();
+  /New to wear/.test(t) ? console.log("  ok said:", t.match(/New to wear[^\n]*/)?.[0]) : bad("nothing said about the gear he earned");
+  await g.go("/rebuild/cf0?view=player", 2000);
+  await g.tap("Look and gear");
+  await sleep(1500);
+  await g.tap("Head", true);
+  await sleep(1500);
+  for (const what of ["Chrome", "Old school"]) {
+    const was = await g.eval<string>(`(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.innerText.trim().startsWith('${what}'));if(!b)return 'not there';b.scrollIntoView({block:'center'});if(b.disabled)return 'locked: '+b.innerText;b.click();return 'open'})()`);
+    was === "open" ? console.log(`  ok ${what} is open`) : bad(`${what}: ${was}`);
+    await sleep(900);
+  }
+  await g.shot("gear-worn");
+  console.log("  still locked:", await g.eval("[...document.querySelectorAll('button:disabled')].filter(b=>b.getClientRects().length).map(b=>b.innerText.replace(/\\n+/g,': ')).join(' | ')"));
+}
 const b = await browser();
 try {
   const g = await b.page("first-minutes", W, H);
   await start(g, { "bb-career-sport": sport });
   await g.eval("Object.keys(localStorage).filter(k=>/tour|hint|moves$|career-|thumb/i.test(k)&&k!=='bb-career-sport').forEach(k=>localStorage.removeItem(k))");
-  await (what === "old" ? old(g) : minutes(g));
+  await (what === "old" ? old(g) : what === "gear" ? gear(g) : minutes(g));
 } catch (e) {
   bad("the check itself stopped: " + (e as Error).message);
 } finally {
