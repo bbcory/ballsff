@@ -133,6 +133,10 @@ export interface Man {
   mossed?: number | null;
   /** B and C: after the man with the ball he is this many times as fast. */
   rush?: number;
+  /** The contact he has been brought to already (its number). */
+  placed?: number;
+  /** His jumps for a ball he could take over his head: which one this is, and whether he takes this one so (contact.ts). */
+  jumps?: { at: number | null; n: number; over: boolean | null };
   /** How much worse his jump may be timed than the receiver's and he still gets a hand on it (seconds). Between two people: he has to be a little better. */
   edge?: number;
   /**
