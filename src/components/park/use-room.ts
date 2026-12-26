@@ -38,8 +38,14 @@ export interface ParkRoomView {
   /** "door": not in a room. "looking": asking for it. "in": in it. The rest say why not (room.ts). */
   at: "door" | RoomState["at"];
   code: string;
-  /** Always three. */
+  /** Always three: this phone's own team (with one squad against the computer, the squad). */
   seats: RoomSeat[];
+  /** People on both teams is switched on (the maker's choice). */
+  versus: boolean;
+  /** People on both teams: the other team's three, as this phone sees it. Empty when it is off. */
+  others: RoomSeat[];
+  /** People on both teams: the team this phone is on, 0 the maker's. */
+  side: 0 | 1;
   /** This phone made the game. */
   host: boolean;
   /** The name of whoever made it. */
@@ -51,8 +57,11 @@ export interface ParkRoomView {
     code: string;
     go: Go;
     me: Member;
+    /** By the game's seat: 0 to 2 the maker's team, and with people on both teams 3 to 5 the other. */
     names: string[];
     outfits: (string | undefined)[];
+    /** This phone's seat in the game. */
+    seat: number;
     wire: Wire;
   } | null;
   /** A game has been played in this room already. */
@@ -60,6 +69,10 @@ export interface ParkRoomView {
   make(): void;
   join(code: string): void;
   pick(team: string): void;
+  /** The maker: people on both teams (true), or one squad against the computer (false). */
+  setVersus(on: boolean): void;
+  /** People on both teams: go to the other team, if it has a spot. Not for the maker. */
+  swap(): void;
   ready(on: boolean): void;
   start(): void;
   /** The game just played is over on this phone: back to the room. */
@@ -138,23 +151,39 @@ export function useParkRoom({
     setSt(r.state());
   };
   const shown = shownNames(st?.members ?? []);
-  const go = st?.go && st.go.seed !== played && st.go.ids.includes(me.id) ? st.go : null;
+  const go =
+    st?.go && st.go.seed !== played && (st.go.ids.includes(me.id) || st.go.away?.includes(me.id))
+      ? st.go
+      : null;
+  const mySide: 0 | 1 = st?.members.find((m) => m.id === me.id)?.side ?? 0;
+  const team = (side: 0 | 1) => {
+    const on = (st?.members ?? []).flatMap((m, k) => ((m.side ?? 0) === side ? [{ m, k }] : []));
+    return Array.from({ length: ROOM.seats }, (_, j): RoomSeat => {
+      const x = on[j];
+      return x
+        ? {
+            name: shown[x.k] ?? x.m.name,
+            kind: "person",
+            you: x.m.id === me.id,
+            host: x.k === 0,
+            ready: x.m.ready === true,
+            ...(x.m.outfit ? { outfit: x.m.outfit } : {}),
+          }
+        : { name: "Computer", kind: "computer", you: false, host: false, ready: true };
+    });
+  };
+  // The game's seats: the maker's team first, then (people on both teams) the other.
+  const seatIds = go
+    ? [...go.ids, ...(go.away ? [...Array(ROOM.seats - go.ids.length).fill(""), ...go.away] : [])]
+    : [];
+  const member = (id: string) => st?.members.findIndex((m) => m.id === id) ?? -1;
   return {
     at: st ? st.at : "door",
     code: st?.code ?? "",
-    seats: Array.from({ length: ROOM.seats }, (_, k): RoomSeat => {
-      const m = st?.members[k];
-      return m
-        ? {
-            name: shown[k] ?? m.name,
-            kind: "person",
-            you: m.id === me.id,
-            host: k === 0,
-            ready: m.ready === true,
-            ...(m.outfit ? { outfit: m.outfit } : {}),
-          }
-        : { name: "Computer", kind: "computer", you: false, host: false, ready: true };
-    }),
+    seats: team(st?.versus ? mySide : 0),
+    versus: st?.versus ?? false,
+    others: st?.versus ? team(mySide === 0 ? 1 : 0) : [],
+    side: mySide,
     host: st?.leader ?? false,
     by: st?.by ?? "",
     team: st?.foe ?? PARK_TEAMS[0]!.id,
@@ -164,10 +193,9 @@ export function useParkRoom({
             code: st.code,
             go,
             me,
-            names: go.ids.map(
-              (id) => shown[st.members.findIndex((m) => m.id === id)] ?? "A player",
-            ),
-            outfits: go.ids.map((id) => st.members.find((m) => m.id === id)?.outfit),
+            names: seatIds.map((id) => (id ? (shown[member(id)] ?? "A player") : "Computer")),
+            outfits: seatIds.map((id) => (id ? st.members[member(id)]?.outfit : undefined)),
+            seat: seatIds.indexOf(me.id),
             wire: wire.current,
           }
         : null,
@@ -175,6 +203,8 @@ export function useParkRoom({
     make: () => open(newCode(), true),
     join: (code) => open(code, false),
     pick: (team) => act((r) => r.pick(team)),
+    setVersus: (on) => act((r) => r.setVersus(on)),
+    swap: () => act((r) => r.swap()),
     ready: (on) => act((r) => r.ready(on)),
     start: () => act((r) => r.start(newSeed())),
     done: () => {

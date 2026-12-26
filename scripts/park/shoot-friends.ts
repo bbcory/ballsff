@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { createServer } from "vite";
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const [MS = "75", LOST = "0.05", WHICH = "tall"] = process.argv.slice(2);
+const [MS = "75", LOST = "0.05", WHICH = "tall", VERSUS = ""] = process.argv.slice(2);
 const out = "../../source/shots/park-online",
   dbg = 9870 + Math.floor(Math.random() * 60),
   dir = `${tmpdir()}/bb-park-online-${dbg}`;
@@ -130,7 +130,7 @@ async function play(tag: string, sideways: boolean) {
     mobile: false,
   });
   await call("Page.navigate", {
-    url: `http://127.0.0.1:${port}/friends.html?phones=2&ms=${MS}&lost=${LOST}${sideways ? "&sideways=1" : ""}`,
+    url: `http://127.0.0.1:${port}/friends.html?phones=2&ms=${MS}&lost=${LOST}${sideways ? "&sideways=1" : ""}${VERSUS ? "&versus=1" : ""}`,
   });
   await Bun.sleep(1500);
   await js(HELP);
