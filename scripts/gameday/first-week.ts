@@ -2,7 +2,7 @@
 //   bun scripts/gameday/first-week.ts <POS> <careers> [way,way]     ways: sim, moments, poor, average, good (career's own thumb), slow, ordinary, sharp (the arcade game's), waits (sharp, and he waits until his man's feet are wrong)
 // A tiredness line for each: how many minutes of his shift had gone when his legs did.
 import { TRIAL } from "./ahead";
-import { Waits } from "./waits";
+import { PEOPLE, Sees, Waits } from "./waits";
 import { overall } from "@/lib/career/nba/world/ratings";
 import { CareerGame } from "@/lib/career/nba/engine/game";
 import { Thumb } from "@/lib/career/nba/engine/thumb";
@@ -69,7 +69,7 @@ for (let seed = 1; seed <= Number(N); seed++) {
       const g = new CareerGame(ask, { ease: 0.3, cpu: 0, arcade: true, shifts: true, flow: true, plays: true, stunts: true } as any), rng = makeRng(seed + 5);
       const own = { poor: 0.25, average: 0.6, moments: 0.6, good: 0.9 }[w];
       while (g.carry()) {
-        const h = g.hoop as any, t: any = w === "beginner" ? new Beginner(h, rng) : w === "stands" ? new Beginner(h, rng, 150) : w === "stands3" ? new Beginner(h, rng, 90) : own !== undefined ? new Thumb(h, rng, own) : w === "waits" ? new Waits(h, h.career.team, new WholeThumb(h, h.career.team, rng, "sharp", "ordinary"), rng) : new WholeThumb(h, h.career.team, rng, (w === "slow" ? "slower" : w) as any, "ordinary");
+        const h = g.hoop as any, t: any = w === "beginner" ? new Beginner(h, rng) : w === "stands" ? new Beginner(h, rng, 150) : w === "stands3" ? new Beginner(h, rng, 90) : own !== undefined ? new Thumb(h, rng, own) : w === "waits" ? ((x: any) => (process.env["EYES"] ? new Sees(h, x, makeRng(977 + seed), ...PEOPLE["waits"]!) : x))(new Waits(h, h.career.team, new WholeThumb(h, h.career.team, rng, "sharp", "ordinary"), rng)) : new WholeThumb(h, h.career.team, rng, (w === "slow" ? "slower" : w) as any, "ordinary");
         let from = h.gclock, q = h.q, seen = 0, on = 0, shot = ""; add(w, "shifts", 1); if (process.env["NOKEY"]) h.attention = () => 0; if (process.env["BEFORE"]) h.career.usual = undefined; /* (BEFORE=1: the defense keys on points alone, as it was.) */ const own0 = [...h.score];
         for (let i = 0; i < 60 * 60 * 9; i++) {
           const c0 = h.gclock; t.press(); if (process.env["TAP"]) { if (h.sigReady && h.phase === "live" && h.takeOver()) add(w, "taken", 1); if (h.n < h.sigUntil) add(w, "litSteps", 1); add(w, "allSteps", 1); } const over = g.tick(); const me = h.me(); if (process.env["WHY"] && me && h.phase === "live") { add(w, "steps", 1); if (h.ball.state === "held" && h.ball.holder === me.i) add(w, me.act === "idle" ? "ball" : "shooting", 1); } if (h.q === q) on += Math.max(0, c0 - h.gclock); q = h.q;

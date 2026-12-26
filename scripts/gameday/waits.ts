@@ -12,3 +12,19 @@ export class Waits {
     if (this.since % 34 === 1) this.lean = -this.lean; s.stick(this.team, -uy * this.lean * 0.9 + ux * 0.25, ux * this.lean * 0.9 + uy * 0.25);
   }
 }
+/**
+ * A person's eyes, round any of the thumbs: he sees that his man is going the wrong way (or is frozen) only `mean` steps after it began, give or take
+ * `spread`. Before that he plays on as if nothing had happened, after it he goes, whether the lane is open yet or not. PEOPLE = what each kind has.
+ */
+export const PEOPLE: Record<string, [number, number]> = { waits: [13.2, 3], feet: [13.2, 3], good: [15.6, 3], attack: [15.6, 3], average: [20.4, 5] };
+export class Sees {
+  private at = -1; private go = 0; private was = "";
+  constructor(readonly s: any, readonly inner: any, readonly rng: any, readonly mean: number, readonly spread: number) {}
+  press() {
+    const s = this.s, me = s.me?.() ?? s.ents[s.ctrl[0]], d = me && me.side === 0 && s.ball.state === "held" && s.ball.holder === me.i ? s.ents[me.man] : null; if (!d || d.side === me.side) { this.at = -1; this.was = ""; return this.inner.press(); }
+    const see = d.__see, step = see && see.h === me.i && see.out && s.n - see.at < 45, on = d.stun > 0 || !!d.__due || step, id = step || d.__due ? `s${see?.at}` : "f";
+    if (!on) { this.at = -1; this.was = ""; return this.inner.press(); }
+    if (this.at < 0 || (id !== "f" && this.was !== "f" && id !== this.was)) { this.at = s.n; this.go = s.n + Math.max(8, Math.round(this.mean + (this.rng.next() * 2 - 1) * this.spread)); } this.was = id;
+    const real = d.stun; d.stun = s.n < this.go ? 0 : Math.max(real, d.__due || (step && see.at + 45 > s.n) ? 10 : 0); const shown = d.stun; this.inner.press(); if (d.stun === shown) d.stun = real;
+  }
+}

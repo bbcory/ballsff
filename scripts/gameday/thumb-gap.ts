@@ -3,8 +3,8 @@
 // career: one man in a whole career game. park: one man of three, to 21. five: the whole team in the person's hands, a regular game.
 // thumbs: average (good habits, an ordinary release, sees half of it on defense), good, masher; and the good one in parts: release (only his release is good), hands (only his defense is),
 // attack (only his offense), lost (bad habits too), none (he touches nothing).
-import { TRIAL } from "./ahead";
-import { Waits } from "./waits";
+import { LEANS, TRIAL } from "./ahead";
+import { PEOPLE, Sees, Waits } from "./waits";
 import { readFileSync } from "node:fs";
 import { toGame } from "@/lib/career/nba/engine/player";
 import { CareerGame } from "@/lib/career/nba/engine/game";
@@ -46,7 +46,9 @@ class Finds {
     return this.inner.press();
   }
 }
-const hand = (s: any, team: number, w: any, rng: any) => (thumb === "waits" || thumb === "feet" ? new Waits(s, team, w, rng) : thumb === "finds" ? new Finds(s, team, w) : thumb === "quick" ? new Quick(s, team, w) : w);
+/** EYES=1: he sees what a move did a person's time later, not at once. */
+const hand = (s: any, team: number, w: any, rng: any) => (process.env["EYES"] ? new Sees(s, kindOf(s, team, w, rng), makeRng(977 + (s.opts?.seed ?? 0)), ...(PEOPLE[thumb] ?? PEOPLE["average"]!)) : kindOf(s, team, w, rng));
+const kindOf = (s: any, team: number, w: any, rng: any): any => (thumb === "waits" || thumb === "feet" ? new Waits(s, team, w, rng) : thumb === "finds" ? new Finds(s, team, w) : thumb === "quick" ? new Quick(s, team, w) : w);
 export const seen = { help: 0, found: 0, own: 0, his: 0 };
 const pack = JSON.parse(readFileSync("public/rebuild-data/nba.v1.json", "utf8"));
 const ros = (t: number) => pack.players.filter((x: any) => x.t === t && x.r !== "tw" && !x.out).sort((p: any, q: any) => q.mpg - p.mpg).slice(0, 10).sort((p: any, q: any) => P5.indexOf(p.p) - P5.indexOf(q.p)).map(toPlayer);
@@ -76,4 +78,4 @@ for (let seed = Number(a); seed <= Number(b); seed++) {
   }
   n++; if (score[0] > score[1]) won++; else if (score[0] === score[1]) won += 0.5; us += score[0]; them += score[1]; pts += me.pts; fga += me.fga; fgm += me.fgm; ast += me.ast; tov += me.tov;
 }
-void stops; console.log(JSON.stringify({ mode: mode + (process.env["POS"] ? ` ${process.env["POS"]}` : "") + TRIAL, thumb, n, won, us, them, pts, fga, fgm, ast, tov, ...(thumb === "finds" ? seen : {}) }));
+void stops; console.log(JSON.stringify({ mode: mode + (process.env["POS"] ? ` ${process.env["POS"]}` : "") + TRIAL, thumb, n, won, us, them, pts, fga, fgm, ast, tov, fooled: LEANS.n, froze: LEANS.froze / Math.max(1, LEANS.n), ...(thumb === "finds" ? seen : {}) }));

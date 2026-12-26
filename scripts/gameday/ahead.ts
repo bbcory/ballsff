@@ -12,6 +12,7 @@
 //             man was) or he isn't (hardly any freeze, and he slides with him). How often, against a man who handles it as an 80 does: ODDS="step,still,away,with" for a 78, and
 //             LESS="..." how much less for each point he is better at staying with people. No light, no word: his body shows which.
 //   FRZ=0.1   what is left of the freeze when he read it
+//   LEAN=15   (with READS) when he is fooled his weight goes the wrong way first, for this many steps: until it is over he is still in front of him, and only then is he beaten
 //   SLIDE=1.2  quicker feet (1.04 as it is)
 import { ARC } from "@/lib/rebuild/nba/play/arcade";
 import { fineOf } from "@/lib/rebuild/nba/play/career";
@@ -21,8 +22,11 @@ import { HoopSim } from "@/lib/rebuild/nba/play/sim";
 const E = (k: string, d = 0) => Number(process.env[k] ?? d), A = E("AHEAD"), FLOOR = E("FLOOR", 0), HOLD = E("HOLD"), TOP = E("TOP", 1), BITE = E("BITE"), LANE = E("LANE"), P = HoopSim.prototype as any, was = P.was, readAt = P.readAt;
 const c = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 if (process.env["SLIDE"]) (ARC as any).slide = Number(process.env["SLIDE"]);
-export const TRIAL = " " + (["AHEAD", "FLOOR", "TOP", "HOLD", "BITE", "STILL", "WITH", "LANE", "REL", "CATCH", "PASS", "OFF", "READS", "ODDS", "LESS", "FRZ", "SLIDE"].filter((k) => process.env[k]).map((k) => `${k.toLowerCase()} ${process.env[k]}`).join(" ") || "as it is");
+export const TRIAL = " " + (["AHEAD", "FLOOR", "TOP", "HOLD", "BITE", "STILL", "WITH", "LANE", "REL", "CATCH", "PASS", "OFF", "READS", "ODDS", "LESS", "FRZ", "LEAN", "SLIDE"].filter((k) => process.env[k]).map((k) => `${k.toLowerCase()} ${process.env[k]}`).join(" ") || "as it is");
 const READS = E("READS"), ODDS = (process.env["ODDS"] ?? "0.2,0.48,0.87,0.22").split(",").map(Number), LESS = (process.env["LESS"] ?? "0.009,0.018,0.018,0.012").split(",").map(Number);
+/** How often he was fooled by a move, and how long he was frozen then (steps), for the page. */
+export const LEANS = { n: 0, froze: 0 };
+const LEAN = E("LEAN");
 const fooled = (s: any, h: any, d: any, what: number) => {
   let x = Math.imul((s.opts?.seed ?? s.seed ?? 0) + 7, 0x9e3779b1) ^ Math.imul(s.n + 13 * h.i, 0x85ebca6b) ^ Math.imul((s.trips ?? 0) + 3, 0xc2b2ae35); x = Math.imul(x ^ (x >>> 15), 0x2c1b3c6d); x = Math.imul(x ^ (x >>> 12), 0x297a2d39);
   return ((x ^ (x >>> 15)) >>> 0) / 4294967296 < c(ODDS[what]! - (d.pl.a.pdf - 78 - (fineOf(h.pl).hnd - 80)) * LESS[what]!, 0.01, 1);
@@ -30,7 +34,7 @@ const fooled = (s: any, h: any, d: any, what: number) => {
 /** One reading for each push: a new one when somebody else has it, when he sets off, and when he turns to the other side. */
 const lost = (s: any, h: any, d: any, side: number) => {
   const o = d.__see, way = Math.abs(side) > 4 ? Math.sign(side) : 0, fresh = !o || o.h !== h.i || s.n - o.at > 240;
-  if (fresh || (way && o.way !== way && s.n - o.at > 30)) d.__see = { h: h.i, at: s.n, way, out: way ? fooled(s, h, d, 0) : false }; return d.__see.out;
+  if (fresh || (way && o.way !== way && s.n - o.at > 30)) d.__see = { h: h.i, at: s.n, way, out: way ? fooled(s, h, d, 0) : false }; return d.__see.out && s.n - d.__see.at >= LEAN;
 };
 if (A) P.was = function (this: any, lag: number) {
   const h = this.handler(), d = h ? this.ents[h.man] : null, old = was.call(this, lag); if (!h || !d || h.side === d.side || !old) return old;
@@ -57,7 +61,7 @@ if (LANE) P.readAt = function (this: any, e: any, open: number, speed: number, t
 const doMove = P.doMove;
 if (process.env["STILL"] || READS) P.doMove = function (this: any, e: any, sx: number, sy: number, ...rest: any[]) {
   const d = this.ents[e.man], had = d?.stun ?? 0, v = d ? [d.vx, d.vy] : [0, 0]; doMove.call(this, e, sx, sy, ...rest); if (!d || d.side === e.side || d.down || d.stun <= had || (!e.mvx && !e.mvy)) return;
-  if (READS) { const l = Math.hypot(e.mvx, e.mvy), go = (v[0]! * e.mvx + v[1]! * e.mvy) / l, out = fooled(this, e, d, go < -2 ? 2 : go > 2 ? 3 : 1), [ux, uy] = [CT.rimX - e.x, CT.rimY - e.y]; d.__see = { h: e.i, at: this.n, way: Math.sign(e.mvx * -uy + e.mvy * ux), out }; if (!out) d.stun = Math.max(had, Math.round(d.stun * E("FRZ", 0.1))); return; }
+  if (READS) { const l = Math.hypot(e.mvx, e.mvy), go = (v[0]! * e.mvx + v[1]! * e.mvy) / l, out = fooled(this, e, d, go < -2 ? 2 : go > 2 ? 3 : 1), [ux, uy] = [CT.rimX - e.x, CT.rimY - e.y]; d.__see = { h: e.i, at: this.n, way: Math.sign(e.mvx * -uy + e.mvy * ux), out }; if (out) { LEANS.n++; LEANS.froze += d.stun; if (LEAN) { d.__due = { at: this.n + LEAN, by: d.stun, h: e.i }; d.stun = had; } } else d.__due = undefined; if (!out) d.stun = Math.max(had, Math.round(d.stun * E("FRZ", 0.1))); return; }
   const l = Math.hypot(e.mvx, e.mvy) || 1, go = (v[0]! * e.mvx + v[1]! * e.mvy) / l, good = d.pl.a.pdf - 80, k = go < -2 ? c(1 - good * 0.035, 0.45, 1) : go > 2 ? E("WITH", 0.2) : c(E("STILL", 0.4) - good * 0.012, 0.15, 1); d.stun = Math.max(had, Math.round(d.stun * k));
 };
 if (E("REL")) { const S = SHOT as any, k = E("REL"); S.perfect = S.perfect.map((v: number) => v * k); S.good = S.good.map((v: number) => v - (k - 1) * 0.05); S.off *= k; S.offMax *= k; }
@@ -75,5 +79,11 @@ if (E("PASS") || E("OFF")) {
   P.readAt = function (this: any, e: any, ...rest: any[]) {
     const r = rd.call(this, e, ...rest), o = this.__out; if (E("PASS") && o && o.to === e.i && this.n - o.n < 110) r.base = c(r.base + E("PASS"), 0.01, 0.985);
     if (E("OFF") && r.kind === "jumper" && e === this.me?.() && this.n - (this.__off ?? -999) < 60) r.base = c(r.base + E("OFF"), 0.01, 0.985); return r;
+  };
+}
+if (LEAN && READS) {
+  const st = P.step;
+  P.step = function (this: any) {
+    st.call(this); for (const d of this.ents) { const u = d.__due; if (!u) continue; const h = this.handler(); if (!h || h.i !== u.h || h.side === d.side || d.down) d.__due = undefined; else if (this.n >= u.at) (d.stun = Math.max(d.stun, u.by)), (d.__due = undefined); }
   };
 }
