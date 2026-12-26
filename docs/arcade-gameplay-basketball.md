@@ -209,6 +209,18 @@ Overall at 20 / 25 / 30 in whole careers, two of each: poor 75-79 / 85-87 / 87-8
 High school has 35 seconds to shoot and college 30, 20 after an offensive rebound. A simmed game gives about what an ordinary thumb would have had.
 Count again: `scripts/gameday/first-week.ts` (LEVEL, OVR), `scripts/gameday/whole-career.ts`.
 
+## How much the thumb decides (Dec 26, 367b4136)
+
+The same team on both sides, one man in the person's hands, his own copy guarding him. Wins in 100 (`scripts/gameday/thumb-gap.ts`):
+
+| | Average | Good | Only his attack good | Only his defense good |
+|---|---|---|---|---|
+| Career, 82 overall, 300 games (parts 195) | 54 | 68 | 54 | 58 |
+| Park, 600 games | 64 | 92 | 69 | 90 |
+
+With the ball it is worth next to nothing (`scripts/gameday/thumb-where.ts`, Park): 10 of his 13 shots are dunks, which ask nothing of him, and a shot after a
+move that beat his man pays what one after a move that didn't does (1.42 points each). Only a jump shot is the thumb's: 1.5 to 1.6 perfect, 0.9 to 1.1 good.
+
 ## Men going down in regular games (plays.ts `breakHim`)
 
 A person's handler puts his man down when he goes the wrong way (as before, a little less often), and now also after a move that set it up,
