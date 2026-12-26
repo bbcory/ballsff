@@ -15,8 +15,11 @@ export const TODAY: { on: boolean; readonly zone: string; readonly share: number
   /** Of so many last goes it is worked out; and with fewer than `known` of his own, `fresh` fills it up. */
   goes: 20,
   known: 8,
-  /** What somebody new scores. NOT COUNTED YET: a guess, a good thumb's goes (11 or 12 in the middle, one in ten 19 or more) halved. */
-  fresh: [1, 2, 4, 5, 6, 7, 8, 10],
+  /**
+   * What somebody new scores, lowest to highest: counted, a beginner's thumb over 600 goes with the rules of Dec 26, 2026. To be counted again when
+   * touchdowns get harder. (A person's very first goes may be worse than that thumb's, which has no first time.)
+   */
+  fresh: [1, 2, 3, 4, 6, 6, 7, 10],
 };
 
 /** Which day it is there, as a number that goes up by one at midnight. */
