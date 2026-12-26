@@ -4,11 +4,12 @@
  */
 import type { Kind } from "../../src/lib/rebuild/play/people";
 import { playBrain } from "../../src/lib/park/football/brain/game";
+import { levelOf } from "../../src/lib/park/football/brain/mind";
 import { FOOT_RULES } from "../../src/lib/park/football/rules";
 import { FOOTBALL_TEAMS } from "../../src/lib/park/football/teams";
 
 const [which = "all", kind = "average", games = "40", men = "5"] = process.argv.slice(2);
-const ids = which === "all" ? FOOTBALL_TEAMS.map((t) => t.id) : which.split(",");
+const ids = which === "all" ? [...FOOTBALL_TEAMS].sort((a, b) => levelOf(a) - levelOf(b)).map((t) => t.id) : which.split(",");
 const N = Number(games), rules = { ...FOOT_RULES, men: Number(men) as 5 | 6 | 7 };
 for (const id of ids) {
   const S: Record<string, number> = {}, add = (k: string, n = 1) => (S[k] = (S[k] ?? 0) + n);
@@ -35,7 +36,7 @@ for (const id of ids) {
   }
   const t = FOOTBALL_TEAMS.find((x) => x.id === id)!;
   const side = (k: string, who: string) => `${who}: caught ${pc(`${k}caught`, `${k}throws`)}, picked ${pc(`${k}int`, `${k}throws`)}, ${((S[`${k}yards`] ?? 0) / Math.max(1, S[`${k}caught`] ?? 0)).toFixed(1)} yd a catch, sacked ${pc(`${k}sack`, `${k}downs`)}, away ${pc(`${k}away`, `${k}downs`)}, touchdown drives ${pc(`${k}td`, `${k}drives`)}, blitzed on ${pc(`${k}blitzed`, `${k}downs`)}`;
-  console.log(`${t.level}. ${t.name} v ${kind}, ${rules.men} a side, ${N} games: the person won ${((100 * S["won"]!) / N).toFixed(0)}%, by ${(S["margin"]! / N).toFixed(1)} | minutes at 8 s between ${((S["secs"]! / N + 8 * (S["downs"]! / N)) / 60).toFixed(1)}`);
+  console.log(`${levelOf(t)}. ${t.name} v ${kind}, ${rules.men} a side, ${N} games: the person won ${((100 * S["won"]!) / N).toFixed(0)}%, by ${(S["margin"]! / N).toFixed(1)} | minutes at 8 s between ${((S["secs"]! / N + 8 * (S["downs"]! / N)) / 60).toFixed(1)}`);
   console.log(`   ${side("c", "they")}`);
   console.log(`   ${side("p", "person")}`);
 }
