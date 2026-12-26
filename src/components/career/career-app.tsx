@@ -562,7 +562,7 @@ function Pregame({ stage, ask, canPlay, onPlay }: { stage: Stage; ask: GameAsk; 
         <button type="button" disabled={!canPlay} onClick={() => onPlay("moments")} className="rx-choice disabled:opacity-45">
           <span className="min-w-0 flex-1">
             <b>Just the moments</b>
-            <span>{canPlay ? ask.role.mins !== undefined ? arcade ? "Four to six short spells that decide it. About three minutes." : "You play four to six short spells that decide it. The rest of your minutes are played for you. About three minutes." : "The four to six that decide it. About three minutes." : "Not ready yet"}</span>
+            <span>{canPlay ? ask.role.mins !== undefined ? arcade ? "Eight trips that decide it, most of them with the ball yours. About two minutes." : "You play four to six short spells that decide it. The rest of your minutes are played for you. About three minutes." : "The four to six that decide it. About three minutes." : "Not ready yet"}</span>
           </span>
           <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
         </button>
