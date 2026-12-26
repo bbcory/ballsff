@@ -348,7 +348,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
             </div>
           ) : stage === "huddle" ? (
             <div className="mt-2 flex flex-col items-center gap-1">
-              {own && !beat.ready && (beat.lit && starred.current !== sess.reports.length ? <TakeoverCall {...own} /> : <TakeoverMeter {...own} fill={beat.hot ? beat.hotLeft / sess.sig!.downs : beat.heat} on={beat.hot} left={`${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} />)}
+              {own && !beat.ready && (beat.lit && starred.current !== sess.reports.length ? <TakeoverCall {...own} /> : <TakeoverMeter {...own} fill={beat.hot ? beat.hotLeft / sess.lasts : beat.heat} on={beat.hot} left={`${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} />)}
               {own?.note && starred.current === sess.reports.length && <span className="jp-chip">{own.note}</span>}
               {beat.why && <span className="jp-first-down">{beat.why}</span>}
               {beat.since.length > 0 && !beat.sat && (
@@ -359,13 +359,13 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
                 </div>
               )}
             </div>
-          ) : (
+          ) : sim?.oo && stage === "play" && phase !== "pre" ? null : (
             <div className="mt-2 flex flex-col items-center gap-1">
               {atLine && <MotionTell sim={sim} />}
               {!tray && <span className="jp-chip">{down.task}</span>}
               {atLine && tools.length === 0 && <span className="jp-chip">Tap the field to snap</span>}
               {atLine && !tray && tools.length > 0 && <span className="jp-chip">They&apos;re showing {LOOK_NAME[sim.o.look].toLowerCase()}</span>}
-              {own ? beat.hot && phase === "pre" && <TakeoverMeter {...own} fill={beat.hotLeft / sess.sig!.downs} on left={`${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} /> : beat.hot && sess.sig && <span className="jp-first-down">{sess.sig.name} is on</span>}
+              {own ? beat.hot && phase === "pre" && <TakeoverMeter {...own} fill={beat.hotLeft / sess.lasts} on left={`${beat.hotLeft} ${beat.hotLeft === 1 ? "snap" : "snaps"}`} /> : beat.hot && sess.sig && <span className="jp-first-down">{sess.sig.name} is on</span>}
             </div>
           )
         }
@@ -384,6 +384,7 @@ export default function CareerGame({ ask, onDone, onQuit }: GameScreenProps) {
                   {sess.sig && !own && <span className="ml-2 text-[var(--tm-ink)]">{beat.hot ? `${sess.sig.name} is on` : `${sess.sig.name} ${Math.round(beat.heat * 100)}%`}</span>}
                 </div>
                 <div className="mt-0.5 text-[15px] font-semibold leading-snug">{down.task}</div>
+                {sim?.oo?.guard && <div className="text-xs text-muted-foreground">Flick the field to pick your side of him. Up: right in his face. Down: give ground.</div>}
                 {beat.options.length > 1 && (
                   <div className="mt-1.5 flex gap-1.5">
                     {beat.options.map((o, i) => (

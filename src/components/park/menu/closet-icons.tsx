@@ -11,7 +11,7 @@ const LINES: Record<KindId, string> = {
   face: "M3 10.500h7v2.800a3.500 3.500 0 0 1-7 0Z M14 10.500h7v2.800a3.500 3.500 0 0 1-7 0Z M10 11.300c1.200-.8 2.800-.8 4 0",
   chains: "M5 4c.3 5.500 2.700 9.800 7 11.800 4.300-2 6.700-6.300 7-11.800 M12 15.800v.4 M12 21a2.400 2.400 0 1 0 0-4.800 2.400 2.400 0 0 0 0 4.800Z",
   arms: "M9 3.500 6.500 12l4 8.500h4.200L11.800 12l1.800-8.500Z M7.300 9.500h5 M8.600 16.500h4.500",
-  bags: "M6 10.500h12v8.200a1.800 1.800 0 0 1-1.800 1.800H7.800A1.800 1.800 0 0 1 6 18.700Z M8.500 10.500C8 6.500 9.500 3.500 12 3.500s4 3 3.500 7 M10 14h4",
+  bags: "M7 9.500a5 5 0 0 1 10 0v10.500H7Z M10 4.700V3h4v1.700 M9.300 14h5.400v6H9.300Z M7 12H4.800v5.500H7 M17 12h2.200v5.500H17",
 };
 export const KindIcon = ({ id, className = "h-6 w-6" }: { id: KindId; className?: string }) => (
   <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden focusable="false">

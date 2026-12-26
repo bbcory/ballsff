@@ -6,7 +6,7 @@ import type { AnimSet, BadgeDef, Build, BuilderTable, CareerPos, EngineKit, Rati
 import { RARITIES } from "./contract";
 import { RATED } from "@/lib/rebuild/play/rated";
 import { canHave } from "./math";
-import { BOTTOM, forIdle, isIdle, onePoint, openMax, openSet, pointsLeft, tapUp } from "./open";
+import { BOTTOM, counts, forIdle, isIdle, onePoint, openMax, openSet, pointsLeft, tapUp } from "./open";
 
 /** What each rating does in a game, in a few plain words. */
 const DOES: Record<string, string> = {
@@ -26,6 +26,11 @@ const LEGS: Record<"nba" | "nfl", Record<string, string>> = {
 };
 /** Only with Football gameplay's own rules for him (rated.ts): without them his awareness has no job when he plays with or for the ball. The line follows the switch. */
 const WAITS = (t: BuilderTable, k: string) => k === "awr" && ["RB", "WR", "TE"].includes(t.pos) && !RATED.has(t.pos);
+/** The same for this man: a rating that waits for another one says so. */
+export const doesFor = (t: BuilderTable, b: Pick<Build, "ceil">, k: string): string => {
+  const o = t.open.only?.[k];
+  return o && !counts(t, b.ceil, k) ? `${doesWhat(t, k)}. Counts from ${o.at} ${(t.attrName[o.k] ?? o.k).toLowerCase()}` : doesWhat(t, k);
+};
 export const doesWhat = (t: BuilderTable, k: string): string => (WAITS(t, k) ? "Nothing you'd notice in a game yet" : ("hnd" in t.attrName ? LEGS.nba : LEGS.nfl)[k] ?? DOES[k] ?? t.attrNote[k] ?? "");
 
 export interface Mark {

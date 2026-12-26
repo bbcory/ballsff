@@ -70,7 +70,7 @@ async function walk(g: Page) {
   await press(g, "2. ", "document.querySelector('canvas')");
   await g.until("[...document.querySelectorAll('button')].some(b=>/throws$/.test(b.innerText.trim()))", 40000);
   await sleep(800);
-  await g.tap("Leave", true);
+  await g.css("[aria-label=Pause]");
   await sleep(700);
   await look(g, "leave-asked");
   (await g.tap("Leave game")) || (await g.tap("Leave", true));
@@ -86,7 +86,7 @@ async function walk(g: Page) {
   await press(g, "1. ", "document.querySelector('canvas')");
   await sleep(4000);
   // (No reload before the stadium: the same page has to let the field go by itself.)
-  await g.tap("Leave", true);
+  await g.css("[aria-label=Pause]");
   await sleep(600);
   (await g.tap("Leave game")) || (await g.tap("Leave", true));
   await g.until(SHEET, 8000);
@@ -100,6 +100,58 @@ async function walk(g: Page) {
   await look(g, "normal-game");
   (await field(g)) === "lot" ? bad("the normal game is on the Lot") : ok("the normal game opens the stadium");
 }
+/** As his own football player: two careers on the phone, the page says who he is, the game plays him, and his career is left alone. */
+const CAREERS = `(async()=>{const K=await import('/src/lib/career/kit.ts'),C=await import('/src/lib/career/core.ts'),M=await import('/src/lib/career/math.ts'),S=await import('/src/lib/career/store.ts');const kit=await K.loadKit('nfl');
+  for(const [slot,pos,first,last,num,skin] of [[0,'QB','Bo','Longball','18','#ecc9b0'],[1,'CB','Tiny','Rocket-Featherstone','2','#6f442d']]){const t=kit.engine.tables[pos],build=M.settle(t,M.blankBuild(t,undefined,undefined));
+    const s=C.newCareer(kit,'nfl',slot,{first,last,num,town:'Gary',origin:kit.world.origins[0].id,build,look:{skin,head:'oval',face:{},hair:{style:'fade',color:'#14100e'},beard:{style:'none',color:'#14100e'},shape:{},tattoos:{}},gear:{}},2026,9,1);await S.writeCareer(s,S.cardOf(kit,s,C.ovrOf(kit,s.player)))}})()`;
+const SAVED = "(async()=>{const S=await import('/src/lib/career/store.ts');return JSON.stringify([await S.loadCareer('nfl',0),await S.loadCareer('nfl',1)])})()";
+const CALLS = "[...document.querySelectorAll('button')].some(b=>/throws$/.test(b.innerText.trim()))";
+async function own(g: Page) {
+  const page = async () => (await g.go("/rebuild?at=gameday&sport=nfl", 2000), (await press(g, "Park: 5 on 5", SHEET)) || (bad("no way into Park"), false));
+  if (!(await page())) return;
+  await sleep(800);
+  if (!/Make a football player in Career/.test(await look(g, "him-nobody"))) bad("with no career the card doesn't say how to get one");
+  await g.eval(CAREERS);
+  const before = await g.eval<string>(SAVED);
+  await page();
+  await sleep(5000);
+  if (!/Bo Longball/i.test(await look(g, "him-first"))) bad("his career player isn't who he is from the start");
+  await g.tap("Closet", true);
+  await sleep(9000);
+  await look(g, "him-closet");
+  (await g.css("[aria-label=Back]")) || (await g.css(".rx-page header button"));
+  if (!(await g.until(SHEET, 6000))) bad("the closet doesn't come back to Park's page");
+  // (The page slides in: a thumb waits for it.)
+  await sleep(1200);
+  const under = () => g.eval<string>("(()=>{const b=[...document.querySelectorAll('button')].filter(b=>b.innerText.trim()==='Change player').at(-1);if(!b)return 'no button';const r=b.getBoundingClientRect(),e=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return b===e||b.contains(e)?'free':'under '+e?.tagName+'.'+String(e?.className).slice(0,80)+' buttons '+[...document.querySelectorAll('button')].filter(b=>b.innerText.trim()==='Change player').length})()");
+  console.log("  Change player is", await under(), "| pressed", await g.tap("Change player", true));
+  await sleep(500);
+  if (!(await g.eval("!!document.querySelector('[aria-label=\"Who you are\"]')"))) bad("Change player opens nothing after the closet: " + (await under()));
+  await look(g, "him-change");
+  await g.tap("Tiny Rocket");
+  await sleep(2500);
+  await look(g, "him-second");
+  await g.eval(HOOK);
+  console.log("  Play pressed", await g.tap("Play", true));
+  if (!(await g.until(CALLS, 60000))) return void (await look(g, "him-no-game"), bad("the game never opened"));
+  await sleep(2500);
+  await look(g, "him-at-the-line");
+  await g.eval("[...document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')==='Cross'||/^cross$/i.test(b.innerText.trim()))?.click()");
+  await sleep(1500);
+  const him = await g.eval<any>("window.__lot&&{n:__lot.me.n,j:__lot.me.j,ht:__lot.me.ht,look:!!__lot.me.look}");
+  console.log("  the game plays", JSON.stringify(him));
+  if (!/Tiny/.test(him?.n ?? "") || him.j !== "2") bad("the game doesn't play the man the page says");
+  await g.css("[aria-label=Pause]");
+  await sleep(600);
+  await g.tap("Leave game");
+  await g.until(SHEET, 8000);
+  await sleep(1500);
+  if (!/Tiny/i.test(await g.text())) bad("back from the game he is somebody else");
+  before === (await g.eval<string>(SAVED)) ? ok("both careers: not one character different") : bad("a career changed");
+  await page();
+  await sleep(1500);
+  /Tiny/i.test(await look(g, "him-after-reload")) ? ok("after a reload he is still the one he chose") : bad("a reload forgot who he is");
+}
 async function off(g: Page) {
   for (const s of ["nfl", "nba"]) {
     await g.eval("localStorage.setItem('bb-arcade','0')");
@@ -112,7 +164,7 @@ const b = await browser();
 try {
   const g = await b.page("lot", W, H);
   await start(g);
-  await (more.includes("off") ? off(g) : walk(g));
+  await (more.includes("off") ? off(g) : more.includes("own") ? own(g) : walk(g));
 } catch (e) {
   bad("the check itself stopped: " + (e as Error).message);
 } finally {

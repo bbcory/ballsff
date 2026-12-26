@@ -267,6 +267,8 @@ function Game({ team, seed, me, rules, onLeave, onAgain, onNext }: { team: strin
     const d = game.now;
     const [me, him] = [s.byId.get(game.me.id), s.byId.get(d?.against?.id ?? "")];
     if (s.result) return did(s);
+    // (The one-on-one has the field's own camera, the same as career's.)
+    if (s.oo) return undefined;
     if (!d || !me || !him || !(s.phase === "pre" || s.phase === "motion" || s.phase === "live")) return undefined;
     // Between the two of them across, behind him along the field: both stay in the picture when they part.
     // (And behind whichever of the two is nearer the camera: a man who gets past him is not left standing in front of the lens.)

@@ -11,13 +11,36 @@ import type { AttrKey, Player } from "../types";
  */
 // (Off for now, Dec 26, 2026: a 92 running back had 3,410 yards and 61 touchdowns in a season. All eight go back in with the mend:
 // "EDGE", "RB", "WR", "TE", "QB", "LB", "CB", "S".)
-export const RATED = new Set<string>();
+export const RATED = new Set<string>(["RB", "WR", "TE"]);
 
-/** Points over 60, each worth `k`. */
-export const up = (p: Player, key: AttrKey, k: number) => Math.max(0, (p.a[key] ?? 60) - 60) * k;
+/**
+ * A takeover: the ratings it is named after count this many points higher while it is on. (Only here, on top of what the game's own formulas and his
+ * badges do with it, so it shows in the very things those ratings are for.)
+ */
+export const SURGE = 40;
 
-/** How well known he is: 0 at 60, all of it from 80 on (one rating more must not cost him at another). */
-const known = (p: Player) => Math.max(0, Math.min(1, (p.ovr - 60) / 20));
+/**
+ * Points over 60, each worth `k`. They are here to tell 68 from 88: from there to 99 a point adds only a quarter (the game's own formulas do the
+ * rest), or a star would be out of this world. Past 100 there is only a takeover, and that counts in full.
+ */
+const over = (v: number) => (v <= 60 ? 0 : v <= 88 ? v - 60 : v <= 100 ? 28 + (v - 88) * 0.25 : 31 + (v - 100));
+export const up = (p: Player, key: AttrKey, k: number) => over(p.a[key] ?? 60) * k;
+
+/**
+ * How much the defense minds him right now: what it costs a good one, so that a season stays one somebody could believe. Two parts:
+ *  - what they know before the game: by his overall, about as much as these ratings give him. Never more: a point he spends must not make him worse.
+ *  - what he has done to them lately (career/nfl/engine/keen.ts, `PlayOptions.keen`): break a few and they come up, go quiet and they back off. It is what
+ *    holds a star, or a strange build, or a very good thumb, to numbers somebody could believe, and an average thumb hardly meets it.
+ */
+const BEFORE: [overall: number, much: number][] = [[60, 0], [70, 0.1], [80, 0.35], [88, 1.15], [97, 2]];
+const known2 = (p: Player & { keen?: number }) => {
+  const t = BEFORE, o = p.ovr;
+  const k = t.findIndex((x) => o <= x[0]);
+  if (k === 0) return 0;
+  const [[a, x], [b, y]] = k < 0 ? [t.at(-1)!, t.at(-1)!] : [t[k - 1]!, t[k]!];
+  return (b === a ? y : x + ((y - x) * (o - a)) / (b - a)) + (p.keen ?? 0);
+};
+const known = (p: Player) => Math.sqrt(known2(p));
 
 /** Off a blocker: the right move against how he is set. */
 export const RUSH = {
@@ -51,7 +74,7 @@ export const BAT = { odds: (p: Player) => up(p, "bsk", 0.0036), near: (p: Player
  * They know who he is, the passer too (`rid`: how often he gets rid of it with this man on him: a pressure and no sack): the better he is as a whole, the more help the line gives against him (seconds more on a pass, on a run). It keeps what a good
  * one gets done in a game about where it was, while each rating by itself still shows.
  */
-export const RESPECT = { pass: (p: Player) => known(p) * 2.6, run: (p: Player) => known(p) * 1.1, rid: (p: Player) => known(p) * 0.5 };
+export const RESPECT = { pass: (p: Player) => known(p) * 2.6, run: (p: Player) => known(p) * 1.1, rid: (p: Player) => Math.min(0.85, known(p) * 0.5) };
 
 /** With the ball in his hands (a back, a receiver, a tight end). The game takes the best of three ratings against a tackler; here each has its own say. */
 export const CARRY = {
@@ -114,8 +137,10 @@ export const COVER = {
   /** This much less of a block's time on a run (Run stopping, some Strength), and how much more often his hits knock the ball loose (Strength). */
   sheds: (p: Player) => Math.min(0.7, up(p, "rsh", 0.012) + up(p, "str", 0.009)),
   jars: (p: Player) => up(p, "str", 0.0022),
-  /** Coming up to a run: speed over his own (Run stopping). */
-  fills: (p: Player) => up(p, "rsh", 0.004),
+  /** Going to the ball: speed over his own (Pursuit), or coming up to a run if that is more (Run stopping). The two don't add up: he would be everywhere. */
+  chases: (p: Player, run: boolean) => Math.max(up(p, "pur", 0.0022), run ? up(p, "rsh", 0.0022) : 0),
+  /** A sure tackler's second try, and his reach, are worth this much of an edge rusher's: he gets to far more of them. */
+  grip: 0.42,
   /** Sent after the passer: speed over his own (Blitzing), and this much less of the time somebody who picks him up can hold him. */
   blitz: (p: Player) => up(p, "bli", 0.007),
   past: (p: Player) => Math.min(0.85, up(p, "bli", 0.028)),
@@ -139,9 +164,9 @@ export const PASS = {
   /** A ball about to be picked: he saw that man too, and put it where only his own could get it (Awareness). */
   saved: (p: Player) => Math.min(0.85, up(p, "awr", 0.024)),
   /** They play a good one tighter: off every catch. */
-  known: (p: Player) => known(p) ** 2 * 0.1,
+  known: (p: Player) => known2(p) * 0.1,
   /** And they come after him sooner: seconds off what his line gives him. */
-  rushed: (p: Player) => known(p) ** 2 * 0.9,
+  rushed: (p: Player) => known2(p) * 0.9,
 };
 /** Running a route with his own feet. */
 export const FEET = {
@@ -155,12 +180,28 @@ export const FEET = {
   keep: (p: Player) => up(p, "agi", 0.008),
 };
 /** The corner knows him as well: every break is that much harder to win, every catch with a man on him, and the first yards after it. */
-export const SHADOWED = { cut: (p: Player) => known(p) ** 2 * 1.5, ball: (p: Player) => known(p) ** 2 * 0.2, after: (p: Player) => known(p) ** 2 * 0.14 };
+const upTo = (p: Player) => Math.min(1.3, known2(p));
+export const SHADOWED = {
+  cut: (p: Player) => upTo(p) * 1.5,
+  ball: (p: Player) => upTo(p) * 0.2,
+  after: (p: Player) => upTo(p) * 0.14 + Math.max(0, known2(p) - 1.3) * 0.035,
+  /** Past that it is men again: his corner sees the throw sooner and stays nearer (shares of the time and of the trail), and a second man is there (session.ts `doubled`). */
+  tight: (p: Player) => Math.min(0.7, Math.max(0, known2(p) - 1) * 0.28),
+};
 /** A break won by more (Route running), and seconds longer on a man he blocks (Pass blocking, Run blocking). */
 export const ROUTE = (p: Player) => up(p, "rte", 0.045);
 /** `flat`: how often a man he gets to in time goes on his back there and then. */
 export const HOLD = { pass: (p: Player) => up(p, "pbk", 0.05), run: (p: Player) => up(p, "rbk", 0.035), flat: (p: Player, pass: boolean) => up(p, pass ? "pbk" : "rbk", pass ? 0.022 : 0.009) };
-/** The defense knows who has it: tackles on a good one are surer, by this at most, so that all of it together stays about where it was. */
-export const KEYED = (p: Player) => known(p) ** 2 * 0.56;
-/** And the front gets off its blocks that much sooner when he is the one running (a share of the time they hold). */
-export const STACKED = (p: Player) => known(p) ** 2 * 0.45;
+/**
+ * The defense knows who has it. Tackles on a good one are surer, but by no more than his own ratings take off them: his moves go on working. Past that it is
+ * men, not magic, and he can see all of it: the front gets off its blocks sooner, everybody reads the run sooner and is quicker to the ball, and the
+ * safeties stand closer before the snap (which leaves the grass behind them to somebody else).
+ */
+export const KEYED = (p: Player) => Math.min(1.1, known2(p)) * 0.5 + Math.max(0, known2(p) - 1.1) * (p.p === "RB" ? 0.065 : 0.01);
+const men = (p: Player) => known2(p);
+export const STACKED = (p: Player) => Math.min(0.85, men(p) * 0.3);
+export const CROWD = {
+  reads: (p: Player) => Math.min(0.75, men(p) * 0.22),
+  quick: (p: Player) => Math.max(0, men(p) - 1) * (p.p === "RB" ? 0.068 : 0.13),
+  down: (p: Player) => Math.min(6, Math.max(0, men(p) - 1) * 3.2),
+};
