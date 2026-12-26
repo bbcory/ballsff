@@ -1,10 +1,11 @@
 /**
  * A few fixed wardrobes for the players' paint. A game's paint only has what somebody in it wears (wear.ts), and every
  * different set of garments is a paint of its own, which a phone takes seconds to build the first time. Left at that,
- * the first game against each differently dressed team waited again. So a game is rounded up to the smallest of these
+ * the first game against each differently dressed team waited again. So a game is rounded up to the first of these
  * that holds everything worn in it, and the same few paints come back against every team:
- *   0 the first teams a person meets on the courts, 1 every team on the courts, 2 every team in the Lot (football),
- *   3 all of them.
+ *   0 every team on the courts (the Old Gym's five on five too), 1 every team in the Lot (football), 2 all of them.
+ * (There was a smaller one for the first teams of the courts. It took as long to build as the courts' whole one, and
+ * brought a second build at the Old Gym after the Cage, so it went.)
  * What a person wears himself that none of them holds is added on top: one paint more, until he changes clothes.
  * Worked out from the teams' own outfits, so a new team or a new look for one can't fall outside (wardrobes.test.ts).
  */
@@ -15,8 +16,6 @@ import { gameOutfits } from "./mine";
 import { SQUAD_NOW } from "./park-outfits";
 import { gearOfOutfit, needsOf, type Outfit } from "./wear";
 
-/** How many of the courts' teams, in the order he meets them, the smallest wardrobe is cut for. */
-export const FIRST_TEAMS = 3;
 const of = (who: Record<string, Outfit | undefined>): string[] => Object.values(who).flatMap((o) => (o ? needsOf(gearOfOutfit(o)) : []));
 /** What a game against this team needs, with a person in the clothes everybody starts in. */
 export const courtNeeds = (team: string): string[] => [...new Set(of(gameOutfits(team, SQUAD_NOW["you"]!)))].sort();
@@ -24,14 +23,14 @@ export const lotNeeds = (team: string): string[] => [
   ...new Set(of(footballOutfits(team, Array.from({ length: 5 }, (_, i) => ({ id: `w${i}` })), SQUAD_NOW["you"]!, "w0"))),
 ].sort();
 let made: readonly (readonly string[])[] | null = null;
-/** The wardrobes, smallest first. */
+/** The wardrobes: the courts', the Lot's, both. */
 export function wardrobes(): readonly (readonly string[])[] {
   if (made) return made;
   const join = (...lists: readonly string[][]) => [...new Set(lists.flat())].sort();
   const courts = PARK_TEAMS.map((t) => courtNeeds(t.id));
   const lot = FOOTBALL_TEAMS.map((t) => lotNeeds(t.id));
-  const all = [join(...courts.slice(0, FIRST_TEAMS)), join(...courts), join(...lot), join(...courts, ...lot)];
-  return (made = all.sort((a, b) => a.length - b.length));
+  // (In this order: of two that leave the same out, the earlier is taken.)
+  return (made = [join(...courts), join(...lot), join(...courts, ...lot)]);
 }
 /** Which wardrobe a set of needs is rounded up to (its place in `wardrobes()`), and what it leaves out. */
 export function wardrobeOf(needs: Iterable<string>): { at: number; extra: string[] } {
@@ -39,7 +38,7 @@ export function wardrobeOf(needs: Iterable<string>): { at: number; extra: string
   let best = { at: 0, extra: want };
   for (const [at, w] of wardrobes().entries()) {
     const extra = want.filter((k) => !w.includes(k));
-    // (The smallest that holds it all; failing that, the one that leaves the least out, the smaller of two alike.)
+    // (The first that holds it all; failing that, the one that leaves the least out, the earlier of two alike.)
     if (!extra.length) return { at, extra };
     if (at === 0 || extra.length < best.extra.length) best = { at, extra };
   }
