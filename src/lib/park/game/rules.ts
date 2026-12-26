@@ -547,13 +547,17 @@ function style(sim: HoopSim) {
       // half at the most. (The event says where he really goes and for how long.)
       const d = sim.ents[ev.e];
       // ...or by anybody, when it was the best kind: set up and timed against the way his man was going (the game's own "timed" move).
-      const best = sim.events.slice(Math.max(0, p.read - 6), p.read + 3).some((x) => x.k === "move" && x.e === ev.by && x.timed && x.beat >= SLIDE.beat);
+      // (His last move before the fall, within three seconds. A team that is not on fire needs the bigger freeze, so about half
+      // of all falls slide and the other falls are still seen.)
+      const last = sim.events.slice(Math.max(0, p.read - 40), p.read).filter((x) => x.k === "move" && x.e === ev.by && ev.n - x.n < 180).pop();
+      const best = !!last && last.k === "move" && last.timed && last.beat >= SLIDE.beat;
       if (who && d && d.down && (sim.n < a.fire[who.team] || best)) {
         const v = Math.hypot(d.vx, d.vy) || 1;
         [d.vx, d.vy] = [(d.vx / v) * SLIDE.speed, (d.vy / v) * SLIDE.speed];
         d.down = Math.min(d.down, SLIDE.steps);
         d.stun = Math.min(Math.max(d.stun, d.down), SLIDE.steps);
         ev.T = d.down;
+        ev.slide = true;
         if (sim.arc!.gone.e === who.i) sim.arc!.gone.until = Math.min(sim.arc!.gone.until, sim.n + SLIDE.steps);
       }
     }
