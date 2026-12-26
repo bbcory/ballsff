@@ -7,7 +7,7 @@
 import { parkBench, Table } from "../../src/lib/park/net/table";
 import { testSquad } from "../../src/lib/park/game/teams";
 const GAMES = Number(process.argv[2] ?? 14), SECONDS = Number(process.argv[3] ?? 900);
-for (const ms of [30, 60, 100, 150]) {
+for (const ms of process.env.MS ? [Number(process.env.MS)] : [30, 60, 100, 150]) {
   const sum = { begun: 0, stood: 0, back: 0, other: 0, moved: 0, arms: 0, armStood: 0, armBack: 0, armOther: 0 }, seen = new Set<any>();
   let shown = 0, wrong = 0, backFor = 0, backN = 0;
   for (let seed = 31; seed < 31 + GAMES; seed++) {
