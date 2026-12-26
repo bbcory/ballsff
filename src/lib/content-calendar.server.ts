@@ -561,6 +561,9 @@ function etClock(ms: number) {
   return { h, m, text: `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}` };
 }
 
+/** Every sport BB Scores exist for. Named in the query so it can use its index (it took 4.7 s without). */
+const MOMENT_FEED_SPORTS = ["nfl", "ncaaf", "nba", "ncaam", "ncaaw", "wnba", "nhl", "mlb", "ncaabsb", "soccer"] as const;
+
 /**
  * Every 10 minutes: when a finished game has a huge individual night (a rare
  * BB Score, or any of the per-sport milestone and combination rules in
@@ -570,7 +573,7 @@ function etClock(ms: number) {
 export async function watchMoments(now = Date.now()) {
   const conn = await db();
   const today = easternDay(now), yesterday = addDays(today, -1);
-  const { data } = await conn.from("player_game_scores").select("athlete_id, athlete_name, team_code, sport, bb_score, headline, stat_line, external_game_id, game_date, updated_at").eq("is_final", true).in("game_date", [yesterday, today]).gte("bb_score", 60).gte("updated_at", new Date(now - 18 * 3_600_000).toISOString()).order("bb_score", { ascending: false }).limit(80);
+  const { data } = await conn.from("player_game_scores").select("athlete_id, athlete_name, team_code, sport, bb_score, headline, stat_line, external_game_id, game_date, updated_at").eq("is_final", true).in("sport", [...MOMENT_FEED_SPORTS]).in("game_date", [yesterday, today]).gte("bb_score", 60).gte("updated_at", new Date(now - 18 * 3_600_000).toISOString()).order("bb_score", { ascending: false }).limit(80);
   const rows = (data ?? []) as Array<{ athlete_id: string; athlete_name: string; team_code: string; sport: string; bb_score: number; headline: string; stat_line: Record<string, number> | null; external_game_id: string }>;
   if (!rows.length) return { moments: 0 };
   const A = await import("./app-posts");
