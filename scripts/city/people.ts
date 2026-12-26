@@ -33,6 +33,8 @@ export interface FullPerson {
   reach?: [[number, number, number] | null, [number, number, number] | null];
   /** The head: back +, toward the left shoulder +, turned left + (radians). */
   tilt?: [number, number, number];
+  /** Laughs out loud: an open mouth (extras.ts). */
+  laughs?: boolean;
   /** Smaller hands and feet, legs closer together (radians). */
   hands?: number;
   feet?: number;
@@ -113,7 +115,7 @@ export const FULL: readonly FullPerson[] = [
  * together, hips a little wider than the waist; a small jaw, no brow bone, high thin brows, big eyes, full lips; hair with some volume; clothes
  * with a waist or a skirt. The chest stays flat, as everybody's.
  */
-const HERS = { build: { shoulders: 0.8, chest: 0.84, waist: 0.86, arms: 0.8, legs: 0.86, neck: 0.8 }, face: { jaw: -0.7, chin: -0.25, brow: -1, browy: 0.5, eyes: 0.4, open: 0.2, lips: 0.5, bow: 0.4, nose: -0.45, nlen: -0.3, bridge: -0.4, headw: -0.15 } } as const;
+const HERS = { build: { shoulders: 0.8, chest: 0.84, waist: 0.86, arms: 0.8, legs: 0.86, neck: 0.8 }, face: { jaw: -0.4, chin: -0.02, heft: 0.1, brow: -1, browy: 0.5, eyes: 0.4, open: 0.2, lips: 0.5, bow: 0.4, nose: -0.45, nlen: -0.3, bridge: -0.4, headw: -0.15 } } as const;
 const NURSE = wear(["tee", TEAL, SEA], ["joggers", TEAL, SEA], ["runner", WHITE, CORAL, WHITE], ["none", TEAL, SEA]);
 const MOTHER = wear(["tee", CREAM, BRICK], ["shorts", BRICK, BRICK], ["court", SAND, BROWN, WHITE], ["none", CREAM, BRICK], { topX: "dots" });
 const LADY = wear(["ltee", ROSE, CREAM], ["joggers", CREAM, ROSE], ["runner", CORAL, WHITE, WHITE], ["none", ROSE, CREAM], { glasses: "round", glassC: CORAL });
@@ -126,12 +128,12 @@ export const NEAR: readonly FullPerson[] = [
     look: {
       skin: "#9a6845", build: { ...HERS.build, waist: 0.92, legs: 0.92 },
       hero: {
-        head: "a", face: { ...HERS.face, smile: 0.9, mouth: 0.4, cheeks: 0.35, fold: 0.25, bones: 0.3 }, frame: "legs", flesh: { calves: -0.6, thighs: -0.35, guns: -0.8 },
+        head: "a", face: { ...HERS.face, smile: 0.3, open: -0.35, cheeks: 0.2 }, frame: "lean", flesh: { seat: 0.35, guns: -0.6 },
         hair: { style: "locbun", color: "#15110f" }, beard: { style: "none", color: "#15110f" }, brow: { style: 5, color: "#15110f" }, eye: "#2a1509", marks: { moles: 0.4 },
       },
     },
     day: NURSE, night: { ...NURSE, top: "zipped", topA: CREAM, topB: TEAL }, pose: "i_tall", holds: null, head: 1.1, hands: 0.8, feet: 0.84, close: 0.07, earrings: SUN,
-    reach: [[0.17, 0.72, 0.24], [-0.17, 0.62, 0.17]], tilt: [0.06, -0.14, 0.12],
+    reach: [[0.08, 0.755, 0.19], null], tilt: [0.16, -0.12, 0.1], laughs: true,
   },
   {
     id: "city-moe", from: "big-man", name: "Moe", age: 41, doing: "Laughs at everything", story: "Loudest laugh on the street. Never heard to say no, or to be on time.",
@@ -139,12 +141,12 @@ export const NEAR: readonly FullPerson[] = [
     look: {
       skin: "#7a4a33", build: { shoulders: 1.02, chest: 1.06, waist: 1.12, arms: 1, legs: 1, neck: 1.05 },
       hero: {
-        head: "n", face: { smile: 1, mouth: 0.6, cheeks: 0.2, brow: -0.6, browy: 0.6, fold: 0.5, open: -0.4, eyea: -0.3 }, frame: "soft", flesh: { belly: 0.5 },
-        hair: { style: "bald", color: "#15110f" }, beard: { style: "full", color: "#15110f" }, brow: { style: 6, color: "#15110f" }, eye: "#2a1509", marks: { blush: 0.3 },
+        head: "n", face: { smile: 0.3, cheeks: 0.2, brow: -0.6, browy: 0.6, fold: 0.4, open: -0.7, eyea: -0.3 }, frame: "soft", flesh: { belly: 0.5 },
+        hair: { style: "bald", color: "#15110f" }, beard: { style: "beard", color: "#241812" }, brow: { style: 6, color: "#15110f" }, eye: "#2a1509", marks: { blush: 0.3 },
       },
     },
     day: MOE, night: { ...MOE, top: "zipped", topA: NAVY, topB: CORAL }, pose: "i_tall", holds: null, head: 1.04,
-    reach: [[0.07, 0.6, 0.24], [-0.24, 0.57, 0.14]], tilt: [0.24, 0.1, -0.1],
+    reach: [[0.05, 0.61, 0.26], null], tilt: [0.2, 0.1, -0.1], laughs: true,
   },
   {
     id: "city-dee", from: "mother", name: "Dee", age: 37, doing: "Takes the fish", story: "Mother of the twins. Two fish, no onion, and one more because somebody will drop theirs.",
@@ -152,7 +154,7 @@ export const NEAR: readonly FullPerson[] = [
     look: {
       skin: "#8d5a3c", build: HERS.build,
       hero: {
-        head: "a", face: { ...HERS.face, smile: 0.5, bones: 0.4, cheeks: 0.1, eyea: 0.2 }, frame: "legs", flesh: { calves: -0.6, thighs: -0.4, guns: -0.8 },
+        head: "a", face: { ...HERS.face, smile: 0.35, bones: 0.2, cheeks: 0.1, eyea: 0.2 }, frame: "lean", flesh: { seat: 0.35, guns: -0.6 },
         hair: { style: "long", color: "#241812" }, beard: { style: "none", color: "#241812" }, brow: { style: 3, color: "#241812" }, eye: "#4a2a16", marks: {},
       },
     },
@@ -170,7 +172,7 @@ export const NEAR: readonly FullPerson[] = [
       },
     },
     day: LADY, night: { ...LADY, top: "jacket", topA: TEAL, topB: CREAM }, pose: "i_tall", holds: "dog", head: 1.12, hands: 0.8, feet: 0.84, close: 0.07, earrings: TEAL,
-    reach: [[0.2, 0.55, 0.16], null], tilt: [-0.08, 0.1, 0.35],
+    reach: [[0.2, 0.55, 0.16], null], tilt: [-0.06, 0.1, 0.1],
   },
 ];
 

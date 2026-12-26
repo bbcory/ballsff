@@ -9,7 +9,7 @@ import { Athlete, BI, Drive, loadAthletes } from "@/components/rebuild/athlete/a
 import { type Level, loadHero, makeHero } from "@/components/rebuild/athlete/hero";
 import { want } from "@/components/rebuild/athlete/packs";
 import { appearanceOf } from "@/lib/rebuild/nba/play/appearance";
-import { apron, biscuit, skirt, walrus } from "./extras";
+import { apron, biscuit, laugh, skirt, walrus } from "./extras";
 import type { FullPerson } from "./people";
 
 const HT = 6.5;
@@ -43,6 +43,7 @@ export function person(p: FullPerson, night: boolean, bench = false, level: Leve
   if (p.hands) for (const h of [BI.handp, BI.handn]) ath.bones[h]!.scale.setScalar(p.hands);
   if (p.head) ath.bones[BI.head]!.scale.setScalar(p.head);
   ath.root.updateMatrixWorld(true);
+  if (p.laughs) laugh(ath, man.meshes);
   if (p.walrus) walrus(ath, man.meshes, p.walrus);
   if (p.apron) bits.push(apron(ath, man.meshes, p.apron));
   if (p.skirt) bits.push(skirt(ath, man.meshes, p.skirt.color, p.skirt.low));

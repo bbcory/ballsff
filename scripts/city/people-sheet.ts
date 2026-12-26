@@ -59,7 +59,7 @@ who.forEach((p, col) => {
     m.ath.root.rotation.y = 0.42;
     s.add(m.ath.root);
     m.ath.root.updateMatrixWorld(true);
-    shoot(s, col, night ? 1 : 0, 3.35, 18.5);
+    shoot(s, col, night ? 1 : 0, 3.35, p.holds === "dog" ? 21 : 18.5, p.holds === "dog" ? 1.45 : 0);
     if (!night) {
       m.ath.root.rotation.y = 0.3;
       m.ath.root.updateMatrixWorld(true);

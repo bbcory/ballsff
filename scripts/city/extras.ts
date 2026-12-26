@@ -99,7 +99,7 @@ export function skirt(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: s
     }
   }
   for (let y = M - 1; y >= 0; y--) for (let a = 0; a < N; a++) out[y * N + a] = Math.max(out[y * N + a]!, out[(y + 1) * N + a]! * 1.004);
-  for (let k = 0; k < 2; k++) { const was = out.slice(); for (let y = 1; y < M; y++) for (let a = 0; a < N; a++) out[y * N + a] = Math.max(was[y * N + a]!, (was[(y - 1) * N + a]! + was[(y + 1) * N + a]!) / 2); }
+  for (let k = 0; k < 10; k++) { const was = out.slice(); for (let y = 1; y < M; y++) for (let a = 0; a < N; a++) out[y * N + a] = Math.max(was[y * N + a]!, (was[(y - 1) * N + a]! + was[(y + 1) * N + a]!) / 2); }
   const [pos, ix] = [[] as number[], [] as number[]];
   for (let y = 0; y <= M; y++) for (let a = 0; a <= N; a++) {
     const t = (a / N) * Math.PI * 2;
@@ -179,8 +179,8 @@ export function biscuit(): { mesh: THREE.Mesh; /** Where the lead is tied. */ ne
   mesh.castShadow = mesh.receiveShadow = true;
   return { mesh, neck: new THREE.Vector3(0, 1.62, 0.42), gone: () => (g.dispose(), mat.dispose()) };
 }
-/** Two full wings under the nose, found by the tip of it. */
-export function walrus(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: string) {
+/** The tip of the nose, in the head's own space. */
+function noseOf(ath: Athlete, body: readonly THREE.SkinnedMesh[]): THREE.Vector3 {
   const head = ath.bones[BI.head]!;
   const inv = head.matrixWorld.clone().invert();
   const [v, tip] = [new THREE.Vector3(), new THREE.Vector3(0, 0, -9)];
@@ -194,6 +194,55 @@ export function walrus(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: 
       if (Math.abs(v.x) < 0.012 * ath.H && v.y < 0.085 * ath.H && v.y > 0.02 * ath.H && v.z > tip.z) tip.copy(v);
     }
   }
+  return tip;
+}
+/** How far out the face is at a place under the nose (head's space): the skin there, or the beard on it. */
+function faceAt(ath: Athlete, body: readonly THREE.SkinnedMesh[], x: number, y: number): number {
+  const inv = ath.bones[BI.head]!.matrixWorld.clone().invert();
+  const v = new THREE.Vector3();
+  let z = -9;
+  for (const m of body) {
+    const [p, si] = [m.geometry.getAttribute("position"), m.geometry.getAttribute("skinIndex")];
+    if (!p || !si) continue;
+    for (let i = 0; i < p.count; i++) {
+      if (si.getX(i) !== BI.head) continue;
+      m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld).applyMatrix4(inv);
+      if (Math.hypot(v.x - x, v.y - y) < 0.006 * ath.H) z = Math.max(z, v.z);
+    }
+  }
+  return z;
+}
+/** A mouth wide open with laughing: the upper teeth, the dark behind them, the tongue. It lies on the face, bent round it. */
+export function laugh(ath: Athlete, body: readonly THREE.SkinnedMesh[]) {
+  const [head, H] = [ath.bones[BI.head]!, ath.H];
+  const tip = noseOf(ath, body);
+  const y0 = tip.y - 0.0225 * H;
+  const [mid, side] = [Math.max(faceAt(ath, body, 0, y0), faceAt(ath, body, 0, y0 - 0.012 * H)), faceAt(ath, body, 0.02 * H, y0 - 0.004 * H)];
+  const bend = Math.max(0, mid - side) / (0.02 * H) ** 2;
+  const add = (w: number, top: number, low: number, color: string, out: number) => {
+    // A half moon: flat (a little hollow) on top, round below.
+    const [n, pos, ix] = [28, [] as number[], [] as number[]];
+    for (let i = 0; i <= n; i++) {
+      const u = (i / n) * 2 - 1;
+      const x = u * w * H;
+      const [a, b] = [y0 + (top + 0.004 * u * u) * H, y0 + (top + 0.004 * u * u - (top - low) * Math.sqrt(Math.max(0, 1 - u * u))) * H];
+      for (const y of [a, (a + b) / 2, b]) pos.push(x, y, mid - bend * x * x + (out - 0.10 * Math.max(0, (y0 - y) / H)) * H);
+      if (i < n) for (const j of [0, 1]) { const k = i * 3 + j; ix.push(k, k + 1, k + 3, k + 3, k + 1, k + 4); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(ix);
+    g.computeVertexNormals();
+    head.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.6, side: THREE.DoubleSide })));
+  };
+  add(0.0235, 0.0015, -0.0215, "#4a1a1c", 0.0022);
+  add(0.0135, -0.0125, -0.0205, "#b5544f", 0.0028);
+  add(0.021, 0.001, -0.0062, "#efe7da", 0.0032);
+}
+/** Two full wings under the nose, found by the tip of it. */
+export function walrus(ath: Athlete, body: readonly THREE.SkinnedMesh[], color: string) {
+  const head = ath.bones[BI.head]!;
+  const tip = noseOf(ath, body);
   const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
   for (const s of [-1, 1])
     for (const [x, y, z, r, l] of [[0.011, -0.0145, -0.0125, 0.0082, 1.75], [0.0245, -0.0195, -0.0195, 0.0062, 1.7]] as const) {
