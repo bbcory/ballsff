@@ -49,8 +49,10 @@ export interface AirEnd {
   bobbled: boolean;
 }
 
+/** He covers: how much of a turn he loses by looking late, and how far inside his dive one to the side or over him is put (yards). */
+const LATE = 1, SURE = 0.6;
 /** He covers: what his corner can do. `edge`: how much worse his jump may be timed than the receiver's; `grip`: when he holds on to it; the rest as everybody's. */
-export const YOU = { edge: 0.08, fights: 0.2, hands: 1.6, grip: { near: 8, top: 0.015 }, sure: 0.6 };
+export const YOU = { edge: 0.1, fights: 0.2, hands: 2, grip: { near: 8, top: 0.015 }, sure: 0.6 };
 /** He covers: the next route starts with the person this far in front of the receiver (yards), or after this many seconds all the same. */
 export const PICKS = { from: 2.5, to: 10, waits: 2.5 };
 const routeFor = (rng: Rng, kind: Throw) => {
@@ -366,7 +368,9 @@ export class AirPractice extends PlaySim {
     const [vx, vy] = v > 2.5 ? [m.vx, m.vy] : [m.vx, m.top * 0.45 * this.way], out = m.x < (this.room.left + this.room.right) / 2 ? -1 : 1;
     // (To the outside while there is ground there, else to the inside.)
     const room = out > 0 ? this.room.right - 2.2 - m.x : m.x - this.room.left - 2.2, deep = m.top * k.air * Math.sin(k.turn ?? 0);
-    const way = Math.atan2(vx, vy) + (room > deep + 1 ? out : -out) * (k.turn ?? 0) * this.way, far = m.top * k.air * 0.97 - ((m.top - Math.min(m.top, v)) ** 2 / m.accel) * 0.5 + (k.past ?? 0);
+    // (The computer's receiver runs a little slower than he could and turns to the ball a little late: thrown for a person it was a gift to the corner.)
+    const short = this.mode === "corner" && k.past ? m.top * (k.air * (1 - this.effort) + (0.3 + this.effortless) * LATE * (k.turn ?? 0)) + SURE : 0;
+    const way = Math.atan2(vx, vy) + (room > deep + 1 ? out : -out) * (k.turn ?? 0) * this.way, far = m.top * k.air * 0.97 - ((m.top - Math.min(m.top, v)) ** 2 / m.accel) * 0.5 + (k.past ?? 0) - short;
     const to = {
       x: Math.max(this.room.left + 2.2, Math.min(this.room.right - 2.2, k.past ? m.x + Math.sin(way) * far : m.x + vx * k.air * k.lead + out * k.out)),
       y: Math.max(w.near + 1.5, Math.min(this.room.far - 1.5, k.past ? m.y + Math.cos(way) * far : m.y + vy * k.air * k.lead)),

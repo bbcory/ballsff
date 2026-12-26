@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { coverRun } from "../../../../scripts/air/cover-on";
-import { PICKS } from "./air-practice";
+import { makeRng } from "../../games/rng";
+import { L, play } from "../../../../scripts/air/feel";
+import { AirPractice, PICKS, practiceLos } from "./air-practice";
 
 describe("he covers, ball after ball", () => {
   it("the world goes on: nobody is put somewhere else, and he turns round with the field", () => {
@@ -42,5 +44,17 @@ describe("he covers, ball after ball", () => {
     expect(good[0]).toBeLessThan(55);
     expect(first[0]).toBeLessThan(good[0] - 8);
     expect(good[1]).toBeLessThan(10);
+  });
+  it("a ball to the side or over him is no gift: left alone, the receiver gets there and has it", () => {
+    for (const kind of ["wide", "over"] as const) {
+      let caught = 0;
+      for (let n = 1; n <= 20; n++) {
+        const s = new AirPractice({ off: L[0]!, def: L[1]!, play, los: practiceLos(), rng: makeRng(n) }, "corner", kind, 1, 0.5, undefined, true);
+        s.snap();
+        for (let i = 0; i < 1500 && !s.end; i++) s.run(0, 0), s.step();
+        if (s.end?.kind === "caught") caught++;
+      }
+      expect(caught, kind).toBeGreaterThan(17);
+    }
   });
 });
