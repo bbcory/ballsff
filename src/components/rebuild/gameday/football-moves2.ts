@@ -61,10 +61,11 @@ const AWAY: Record<string, readonly [number, number]> = {
   ctPin: [20, 28], ctRise: [23, 30], ctSplit: [23, 30], ctAbove: [23, 30], ctTurnAir: [23, 30], ctSpear: [23, 30],
   ctFade: [23, 30], ctBackHip: [18, 25], ctTap: [18, 26], ctDrag: [18, 26], ctLean1: [19, 27], ctBrace: [24, 31],
   ctMoss: [23, 30], ctPickOne: [23, 30], ctRipAway: [20, 27], ctThread: [21, 28], ctPickSky: [23, 30], ctPickCut: [16, 23], ctPickLow: [20, 28], ctDiveFar: [24, 32], ctDiveOne: [24, 32], ctSlideIn: [24, 32],
+  ctLotOver: [23, 30], ctLotFence: [13, 19], ctLotPop: [15, 20],
   ctFarWide: [20, 28], ctFarLow: [20, 28], ctFarOne: [20, 28], ctTurnBack: [20, 28], ctTurnLow: [20, 28], ctOutFront: [20, 28], ctOutLow: [20, 28], ctHighBack: [23, 30], ctDiveSide: [24, 32],
 };
 Object.assign(TUCK, AWAY);
-for (const id of ["ctStab", "ctRake", "ctScoop1", "ctPin", "ctSpear", "ctLean1", "ctDiveOne", "ctPickOne", "ctFarOne"]) ONE_HAND.add(id);
+for (const id of ["ctStab", "ctRake", "ctScoop1", "ctPin", "ctSpear", "ctLean1", "ctDiveOne", "ctPickOne", "ctFarOne", "ctLotOver"]) ONE_HAND.add(id);
 for (const id of ["ctPunch", "ctBelly", "ctSky", "ctPeek", "ctLace", "ctHip", "ctPluck", "ctUpfield", "ctBucket", "ctFinger", "ctDropIn", "ctTrap", "ctThief", "ctReachIn", "ctFrame", "ctStab", "ctRake", "ctScoop1", "ctPin"]) WAIST_UP.add(id);
 for (const id of ["ctDiveFar", "ctDiveOne", "ctSlideIn", "ctDiveSide"]) LAID_OUT.add(id);
 /** With his feet in by the sideline. */
@@ -118,7 +119,8 @@ export function catchFor(look: string, m: Man, when: number, last: string | unde
   const of: { id: string; flip: boolean; off: { ahead: number; right: number; up: number }; far: number }[] = [];
   for (const [id, [f, r, h]] of Object.entries(HANDS_AT)) {
     // (`steal`: a defender's, off his own feet or in front of the man.)
-    if ((at.steal ? !STEALS.has(id) : /^ctPick/.test(id)) || !has(id, "nfl")) continue;
+    // (Park's own are picked in park-moves.ts.)
+    if ((at.steal ? !STEALS.has(id) : /^ct(Pick|Lot)/.test(id)) || !has(id, "nfl")) continue;
     // (Off his feet only for one he can't get to on them; by the line only the ones that keep his feet in.)
     if (!at.steal && (LAID_OUT.has(id) !== (look === "dive") || TOES.has(id) !== toe)) continue;
     // (Up in the air when it is that kind of ball, or known to be that high; and no jump ball is taken down by his knees.)

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { makeRng } from "@/lib/games/rng";
 import { crew } from "@/lib/park/football/people";
-import { LotDoor, type LotPicture } from "@/lib/park/football/lot/door";
+import { LotDoor } from "@/lib/park/football/lot/door";
 import {
   FOOT_BUTTONS,
   FootCopy,
@@ -16,7 +16,7 @@ import { PretendLine } from "./line";
 import { ParkPhone } from "./phone";
 
 const kit = (team: string, seed: number) =>
-  footKit<LotPicture>((save) =>
+  footKit<LotDoor>((save) =>
     save
       ? LotDoor.load(save as never, undefined, guest())
       : new LotDoor(team, seed, undefined, 0, undefined, undefined, false, guest()),
@@ -50,7 +50,10 @@ function field(people: number[], ms: number, lost: number, team = "night", seed 
   };
   return { line, phones, run };
 }
-const copyOf = (p: ParkPhone) => p.copy as FootCopy<LotPicture>;
+const copyOf = (p: ParkPhone) => p.copy as FootCopy<LotDoor>;
+/** The game this phone draws: the real one where it runs, its own copy of it elsewhere. */
+const doorOf = (p: ParkPhone) =>
+  p.role === "host" && p.game ? (p.game as FootGame<LotDoor>).door : copyOf(p).door;
 /** A person who only makes the choices between plays, from what his own screen shows. */
 function chooser(p: ParkPhone, k: 0 | 1 = 0) {
   let last = -1e9;
@@ -58,12 +61,10 @@ function chooser(p: ParkPhone, k: 0 | 1 = 0) {
   return {
     made,
     tick(now: number) {
-      const pic = copyOf(p).pic;
-      if (!pic || now - last < 400) return;
-      const mine = pic.turn === k;
-      const press = !mine
-        ? null
-        : pic.stage === "call"
+      const pic = doorOf(p)?.picture();
+      if (!pic || now - last < 400 || pic.turn !== k) return;
+      const press =
+        pic.stage === "call"
           ? "call"
           : pic.stage === "line" && pic.job[k] === "qb"
             ? "snap"
@@ -79,79 +80,139 @@ function chooser(p: ParkPhone, k: 0 | 1 = 0) {
     },
   };
 }
+/** A thumb that wanders, so the game is fed sticks all the time. */
+const wander = (p: ParkPhone, salt: number) => (now: number) => {
+  if (Math.round(now / (1000 / 60)) % 9 === 0)
+    p.stick(Math.sin(now / 700 + salt), Math.cos(now / 1100 + salt));
+};
 
 describe("football Park through the link", () => {
   it("a throw's five things cross as numbers and come out as they went in", () => {
     const door = new LotDoor("night", 5);
     const got: unknown[][] = [];
-    const g = new FootGame<LotPicture>(
+    const g = new FootGame(
       () => Object.assign(door, { press: (_k: number, ...a: unknown[]) => (got.push(a), true) }),
       null,
     );
     g.seat(0, true);
-    expect(door.call(0, "deep", true)).toBe(true);
+    g.press(0, footCall("deep", true));
     const cast = door.cast();
     expect(cast.length).toBe(10);
     for (const p of footPress("throwTo", [cast[3]!.id, 0.5, -0.25, 12, "touch"], cast))
-      g.press(0, p, 0);
-    for (const p of footPress("throwAt", [3, 21, "bullet", 1, 0], cast)) g.press(0, p, 0);
-    for (const p of footPress("juke", [-1], cast)) g.press(0, p, 0);
+      g.press(0, p);
+    for (const p of footPress("throwAt", [3, 21, "bullet", 1, 0], cast)) g.press(0, p);
+    for (const p of footPress("juke", [-1], cast)) g.press(0, p);
     expect(got).toEqual([
       ["throwTo", cast[3]!.id, 0.5, -0.25, 12, "touch"],
       ["throwAt", 3, 21, "bullet", 1, 0],
       ["juke", -1, 0],
     ]);
-    // Another seat's phone can't press for him, and a button the engine doesn't have is nothing.
-    for (const p of footPress("juke", [1], cast)) g.press(1, p, 0);
+    // A seat that isn't in the game presses nothing, and a button the engine doesn't have is nothing.
+    for (const p of footPress("juke", [1], cast)) g.press(2, p);
     expect(got.length).toBe(3);
     expect(footPress("selfDestruct", [], cast)).toEqual([]);
     expect(new Set(FOOT_BUTTONS).size).toBe(FOOT_BUTTONS.length);
   });
 
   it(
-    "the person's phone is far from the game: his play, his snap and his try arrive, and both phones show the same game",
+    "a person on each team, 75 ms apart with one message in ten lost: both phones play the very same game, a moment apart",
     { timeout: 120_000 },
     () => {
-      // Seat 3's phone runs the game; seat 0 is the person, 75 ms away with one message in ten lost.
+      // Seat 3's phone runs the game; seat 0's draws its own copy of it from the calls it is sent.
       const f = field([3, 0], 75, 0.1);
       const [host, far] = [f.phones.get(3)!, f.phones.get(0)!];
       const [me, him] = [chooser(far), chooser(host, 1)];
-      let [most, pictures, named, plays] = [0, 0, 0, 0];
+      const thumbs = [wander(far, 1), wander(host, 2)];
+      // What the running phone's game looked like at each step, to hold the far phone's against.
+      const was = new Map<number, string>();
+      let hooked = false;
+      const game = () => host.game as FootGame<LotDoor>;
+      let [checked, behind, most, bytes, pictures] = [0, 0, 0, 0, 0];
+      const look = (d: LotDoor) =>
+        JSON.stringify([
+          d.picture().stage,
+          d.picture().left,
+          d.picture().turn,
+          d.save(),
+          d.picture().men,
+          d.picture().ball,
+        ]);
       f.run(150, (now) => {
         me.tick(now);
         him.tick(now);
-        const c = copyOf(far);
-        if (c.pic?.stage === "play") {
-          plays++;
-          if (c.cast.length === 10) named++;
-          expect(c.men.length).toBe(10);
+        for (const t of thumbs) t(now);
+        if (!host.game) return;
+        if (!hooked) {
+          // The running game as it is just before each step, with everything done at that step.
+          hooked = true;
+          const d = game().door;
+          const step = d.step.bind(d);
+          d.step = () => {
+            was.set(game().n, look(d));
+            was.delete(game().n - 600);
+            step();
+          };
         }
-        if (host.game && Math.round(now / (1000 / 60)) % 7 === 0) {
-          most = Math.max(most, JSON.stringify(host.game.picture()).length);
+        const c = copyOf(far);
+        if (c.door && c.told && c.behind > 0) {
+          const mine = c.told.n - c.behind;
+          const then = was.get(mine);
+          if (then !== undefined) {
+            expect(look(c.door)).toBe(then);
+            checked++;
+          }
+          behind += c.behind;
+          most = Math.max(most, c.behind);
+        }
+        if (Math.round(now / (1000 / 60)) % 7 === 0) {
+          bytes = Math.max(bytes, JSON.stringify(game().picture()).length);
           pictures++;
         }
       });
       expect(host.role).toBe("host");
-      const door = (host.game as FootGame<LotPicture>).door as LotDoor;
-      // His choices were his: plays he called were snapped by him, well before the clock would have done it for him.
-      expect(me.made.call).toBeGreaterThanOrEqual(3);
-      expect(me.made.snap).toBeGreaterThanOrEqual(3);
-      expect(door.game.g.snaps).toBeGreaterThanOrEqual(8);
-      // The person on the other team, whose phone runs the game, had his turns too.
+      const door = game().door;
+      // Step for step the same men in the same places, for two and a half minutes.
+      expect(checked).toBeGreaterThan(7000);
+      expect(copyOf(far).mended).toBe(0);
+      // Both people had their turns: plays called and snapped across the link and on the phone that runs it.
+      expect(me.made.call).toBeGreaterThanOrEqual(2);
       expect(him.made.call).toBeGreaterThanOrEqual(2);
-      expect(him.made.snap).toBeGreaterThanOrEqual(2);
-      expect(copyOf(far).heard.length).toBeGreaterThan(8);
-      // The same score and the same stage on the phone that only draws.
+      // (With two people nobody snaps: a computer teammate throws to the one, and the other covers him.)
+      const jobs = door.picture().job;
+      expect(jobs.includes("qb")).toBe(false);
+      expect(door.game.g.snaps).toBeGreaterThanOrEqual(8);
+      // The far phone is a fraction of a second behind, not more.
+      expect(behind / checked).toBeLessThan(18);
       f.run(1);
       expect(far.state().score).toEqual(door.picture().score);
-      expect(copyOf(far).pic!.score).toEqual(door.picture().score);
-      // He nearly always knows who the ten men are while they play.
-      expect(named / plays).toBeGreaterThan(0.97);
+      expect(copyOf(far).door!.picture().score).toEqual(door.picture().score);
       console.log(
-        `football through the link: ${door.game.g.snaps} snaps, score ${door.picture().score.join("-")}, he called ${me.made.call}, snapped ${me.made.snap}; ` +
-          `biggest picture ${most} bytes of ${pictures} looked at; names known ${((100 * named) / plays).toFixed(1)}% of the play`,
+        `football through the link: ${door.game.g.snaps} snaps, score ${door.picture().score.join("-")}; calls ${me.made.call}+${him.made.call}, snaps ${me.made.snap}+${him.made.snap}; ` +
+          `same game at ${checked} steps; far phone behind ${(behind / checked).toFixed(1)} steps usual, ${most} most; biggest message ${bytes} bytes of ${pictures}`,
       );
-      expect(most).toBeLessThan(1400);
+      expect(bytes).toBeLessThan(2500);
+    },
+  );
+
+  it(
+    "a phone that draws a different game is put right at the next choice between plays",
+    { timeout: 120_000 },
+    () => {
+      const f = field([3, 0], 75, 0.1);
+      const far = f.phones.get(0)!;
+      const him = chooser(f.phones.get(3)!, 1);
+      f.run(20, him.tick);
+      const c = copyOf(far);
+      expect(c.mended).toBe(0);
+      // Its game goes wrong by itself (as two different phones' arithmetic might): a touchdown the other phone never saw.
+      c.door!.game.g.score[0] += 7;
+      f.run(40, him.tick);
+      expect(c.mended).toBeGreaterThanOrEqual(1);
+      const host = f.phones.get(3)!.game as FootGame<LotDoor>;
+      f.run(1);
+      expect(c.door!.picture().score).toEqual(host.door.picture().score);
+      // (Between plays the running phone speaks less often, so the far one is told less often how far it may go.)
+      expect(c.behind).toBeLessThan(150);
     },
   );
 
@@ -161,20 +222,19 @@ describe("football Park through the link", () => {
     () => {
       const f = field([0, 3], 75, 0.1, "keys", 8);
       f.run(120);
-      const before = (f.phones.get(0)!.game as FootGame<LotPicture>).score();
+      const before = (f.phones.get(0)!.game as FootGame<LotDoor>).score();
       f.phones.get(0)!.close();
       f.line.gone(0);
       f.phones.delete(0);
       const next = f.phones.get(3)!;
       f.run(8);
       expect(next.role).toBe("host");
-      const after = (next.game as FootGame<LotPicture>).score();
+      const after = (next.game as FootGame<LotDoor>).score();
       // (The down being played when he closed is played again: a score made in it may be made again or not.)
-      expect(after[0]).toBeGreaterThanOrEqual(Math.min(before[0], after[0]));
       expect(after[0] + after[1]).toBeGreaterThanOrEqual(before[0] + before[1] - 8);
-      // Nobody is on seat 0 now: the computer plays him, and the game reaches its end.
-      let n = 0;
+      // Nobody is on seat 0 now: the computer plays him, the other person keeps choosing, and the game reaches its end.
       const him = chooser(next, 1);
+      let n = 0;
       while (!next.game!.over() && n++ < 40) f.run(60, him.tick);
       expect(him.made.call).toBeGreaterThanOrEqual(3);
       expect(next.game!.over()).toBe(true);

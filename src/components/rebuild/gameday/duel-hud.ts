@@ -3,7 +3,8 @@
  * the grass under him, the hands coming when he is square in your face, and one word when something was won or lost.
  */
 import type { PlaySim } from "@/lib/rebuild/play/sim";
-import { DUEL } from "@/lib/rebuild/play/duel";
+import { FIELD_W } from "@/lib/rebuild/play/design";
+import { DUEL, GUARD } from "@/lib/rebuild/play/duel";
 import type { CamWant } from "./stage3d";
 
 interface Stage {
@@ -16,15 +17,33 @@ const WHITE = "#ffffff", GOLD = "#ffd447", RED = "#ff5a4f", GREEN = "#5dff9b", I
 export const inDuel = (s: PlaySim | null | undefined): boolean => !!s?.oo && !s.result && (s.phase === "pre" || s.phase === "motion" || s.phase === "live" || (s.phase === "air" && s.ball.air?.to === s.oo.me));
 
 /** Close behind him, his man big in front of him; a little farther back and up when the ball is coming, so he sees where. */
+/**
+ * The camera stands a step to the side the field is wider on, looking across the two of them, so neither stands behind the other and his
+ * hips can be read: further round the closer they stand, less while the ball is up. (Park game's; one camera for career and Park.)
+ */
+const SIDE = { least: 0.42, near: 0.4, over: 1.4, reach: 6, air: 0.5, middle: FIELD_W / 2 };
+function swing(s: PlaySim, a: { x: number; y: number }, b: { x: number; y: number } | undefined): number {
+  const far = b ? Math.min(SIDE.reach, Math.hypot(a.x - b.x, a.y - b.y)) : SIDE.reach;
+  return (a.x < SIDE.middle ? 1 : -1) * (SIDE.least + SIDE.near * (1 - far / SIDE.reach)) * (s.phase === "air" ? SIDE.air : 1);
+}
 export function duelShot(s: PlaySim, wide: boolean): CamWant {
+  if (s.oo!.guard) {
+    // The corner: behind him, looking at the man he has and the passer past him. Whoever is deeper is the one the camera stays behind; never in the stands.
+    const c = s.byId.get(s.oo!.foe)!, r = s.byId.get(s.oo!.me)!, up = s.phase === "air";
+    const deep = Math.max(c.y, r.y), room = 113 - s.o.los - deep;
+    const want = (wide ? 5.4 : 6.8) + (up ? 1.6 : 0), back = Math.max(3.2, Math.min(want, room));
+    return { fx: (c.x + r.x) / 2, fy: deep, back, height: (wide ? 2.7 : 3.5) + (up ? 0.9 : 0) + (want - back) * 0.6 + (s.phase === "pre" || s.phase === "motion" ? SIDE.over : 0), ahead: 6, flip: true, lift: 0, speed: s.phase === "pre" ? 5 : 9, pan: 1, orbit: swing(s, c, r) };
+  }
   const me = s.byId.get(s.oo!.me)!, foe = s.byId.get(s.oo!.foe), air = s.phase === "air";
   // (A man he has left behind him stays in the picture: his hips are what comes next.)
   const left = foe && s.phase === "live" ? Math.max(0, Math.min(4.2, me.y - foe.y + 1.6)) : 0;
   const [near, height] = air ? [wide ? 7.6 : 9, wide ? 3.6 : 4.6] : [wide ? 5.6 : 7, wide ? 2.7 : 3.5];
-  return { fx: me.x, fy: me.y, back: near + left, height: height + left * 0.28, ahead: air ? 7 : 6.5, flip: false, lift: 0, speed: s.phase === "pre" ? 5 : 9, pan: 1 };
+  return { fx: me.x, fy: me.y, back: near + left, height: height + left * 0.28, ahead: air ? 7 : 6.5, flip: false, lift: 0, speed: s.phase === "pre" ? 5 : 9, pan: 1, orbit: swing(s, me, foe) };
 }
 
 const WORD: Record<string, [string, string]> = { by: ["BY HIM", GREEN], jammed: ["HELD UP", RED], even: ["EVEN", WHITE], open: ["OPEN", GREEN], step: ["HALF A STEP", WHITE], covered: ["HE'S ON YOU", RED], trip: ["TOO SOON", RED] };
+/** The same moments from the corner. */
+const HIS: Record<string, [string, string]> = { held: ["GOT HIM", GREEN], beaten: ["BY YOU", RED], read: ["IN HIS POCKET", GREEN], bit: ["YOU BIT", RED], wrong: ["WRONG WAY", RED], jumpy: ["NOTHING THERE", RED], late: ["TOO LATE", RED] };
 
 export function drawDuel(c: CanvasRenderingContext2D, st: Stage, s: PlaySim, w: number, h: number) {
   const oo = s.oo;
@@ -32,7 +51,30 @@ export function drawDuel(c: CanvasRenderingContext2D, st: Stage, s: PlaySim, w: 
   const foe = s.byId.get(oo.foe), me = s.byId.get(oo.me);
   if (!foe || !me) return;
   c.save();
-  if (s.phase !== "air" && s.phase !== "run") {
+  if (oo.guard && s.phase === "live") {
+    // What the receiver shows, on the grass beside him on the side he looks to: an open arrow while it is only his head, real or not; filled in gold as
+    // his hips go too, and then it is real. (Off the line there is no fake: gold at once.)
+    const l = oo.lean, t = s.t, off = !oo.line && t > oo.off.at - GUARD.lean ? oo.off.way : 0;
+    const way = l && !l.answered ? l.way : off, real = off !== 0 || (!!l && l.real && t >= l.sinks);
+    if (way) {
+      const p = [[1.7, -1], [3.5, 0], [1.7, 1], [2.2, 0]].map(([x, y]) => st.project(me.x + way * x!, me.y + 0.2 + y!, 0));
+      if (p.every((q) => q[3])) {
+        c.globalAlpha = 1;
+        c.lineJoin = "round";
+        c.beginPath();
+        p.forEach((q, i) => (i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])));
+        c.closePath();
+        c.lineWidth = 8;
+        c.strokeStyle = INK;
+        c.stroke();
+        if (real) (c.fillStyle = GOLD), c.fill();
+        c.lineWidth = 4;
+        c.strokeStyle = real ? GOLD : WHITE;
+        c.stroke();
+      }
+    }
+  }
+  if (!oo.guard && s.phase !== "air" && s.phase !== "run") {
     // Under him: which way he is open. A wedge on the grass on that side; two short bars while he is square.
     const way = oo.line || s.phase === "live" && !oo.stance.up ? oo.hips : oo.stance.side, fresh = oo.hips !== 0 && s.t - oo.since < DUEL.fresh[0];
     const at = (dx: number, dy: number) => st.project(foe.x + dx, foe.y + dy, 0);
@@ -63,10 +105,10 @@ export function drawDuel(c: CanvasRenderingContext2D, st: Stage, s: PlaySim, w: 
     }
   }
   // What came of it, over his own head and gone in a moment.
-  const got = oo.last && (!oo.line || oo.last.at >= oo.line.at) ? { k: oo.last.says as string, at: oo.last.at, g: oo.last.grade } : oo.line && oo.line.at > 0 ? { k: oo.line.says as string, at: oo.line.at, g: 0 } : null;
+  const got = oo.guard ? (oo.said ? { k: oo.said.k as string, at: oo.said.at, g: oo.said.grade } : null) : oo.last && (!oo.line || oo.last.at >= oo.line.at) ? { k: oo.last.says as string, at: oo.last.at, g: oo.last.grade } : oo.line && oo.line.at > 0 ? { k: oo.line.says as string, at: oo.line.at, g: 0 } : null;
   const age = got ? s.t - got.at : 9;
   if (got && age < 0.75 && s.phase !== "run") {
-    const [word, color] = WORD[got.k] ?? ["", WHITE], head = st.headOf(me.id), size = Math.round(Math.min(34, h * 0.07)) * (1 + Math.max(0, 0.12 - age) * 2.5);
+    const [word, color] = (oo.guard ? HIS : WORD)[got.k] ?? ["", WHITE], head = st.headOf(oo.guard ? foe.id : me.id), size = Math.round(Math.min(34, h * 0.07)) * (1 + Math.max(0, 0.12 - age) * 2.5);
     const x = Math.max(90, Math.min(w - 90, head?.[3] ? head[0] : w / 2)), y = Math.max(84, (head?.[3] ? head[1] : h * 0.4) - 22 - age * 16);
     c.globalAlpha = Math.min(1, (0.75 - age) * 4);
     c.font = `800 ${size}px "Barlow Condensed", "Arial Narrow", sans-serif`;

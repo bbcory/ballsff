@@ -25,6 +25,7 @@ import nfl_line from "./nfl-line";
 import nfl_tackles from "./nfl-tackles";
 import nfl_knockouts from "./nfl-knockouts";
 import nfl_after from "./nfl-after";
+import nfl_big from "./nfl-big";
 import nfl_stars from "./nfl-stars";
 import nfl_kicks from "./nfl-kicks";
 import nfl_routes from "./nfl-routes";
@@ -33,6 +34,7 @@ import nfl_coverage from "./nfl-coverage";
 import nfl_cheer from "./nfl-cheer";
 import nfl_pregame from "./nfl-pregame";
 import nfl_park from "./nfl-park";
+import nfl_duel from "./nfl-duel";
 
 export interface Pack {
   file: string;
@@ -66,6 +68,7 @@ export const PACKS = {
   "nfl-tackles": nfl_tackles as Pack,
   "nfl-knockouts": nfl_knockouts as Pack,
   "nfl-after": nfl_after as Pack,
+  "nfl-big": nfl_big as Pack,
   "nfl-stars": nfl_stars as Pack,
   "nfl-kicks": nfl_kicks as Pack,
   "nfl-routes": nfl_routes as Pack,
@@ -74,5 +77,6 @@ export const PACKS = {
   "nfl-cheer": nfl_cheer as Pack,
   "nfl-pregame": nfl_pregame as Pack,
   "nfl-park": nfl_park as Pack,
+  "nfl-duel": nfl_duel as Pack,
 };
 export type PackId = keyof typeof PACKS;

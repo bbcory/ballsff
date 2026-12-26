@@ -32,5 +32,35 @@ function which(p: Pass): string | null {
   return null;
 }
 
+/** What a catch at the Lot is up against, as he goes for it. */
+export interface Reach {
+  /** The kind of catch the game calls it (lib/rebuild/play/catch-look.ts). */
+  look: string;
+  /** The nearest man of theirs: how far (yards), and how far round from where the ball comes from (radians). */
+  man: number;
+  off: number;
+  /** Yards to the fence beside him, and which side it is on (1 = his right). */
+  fence: number;
+  line: number;
+  /** Where the ball comes down from him, in his heights. */
+  ahead: number;
+  right: number;
+}
+/** How he takes it at the Lot, or null: the way he would anywhere. `flip`: made for his right hand, and for a fence on his left. */
+export function parkCatch(p: Reach): { id: string; flip: boolean | null } | null {
+  if (!arcadeFootball()) return null;
+  const to = (id: string, flip: boolean | null) => (has(id, "nfl") ? { id, flip } : null);
+  // Over the top of a man who is really between him and it.
+  if (p.look === "jump") return p.man < 1.2 && p.off < 1.2 && Math.abs(p.right) < 0.45 && Math.abs(p.ahead) < 0.6 ? to("ctLotOver", p.right < -0.12) : null;
+  if (p.look === "toe") return p.fence < 2 ? to("ctLotFence", p.line > 0) : null;
+  if (p.look === "dive") return p.ahead > 0.5 && p.ahead < 1.35 && Math.abs(p.right) < 0.45 ? to("ctLotPop", null) : null;
+  return null;
+}
+/** What he does with it when a big one is over and he is on his feet: the very spot for a catch like that, and calm as you like for a long one. */
+export function parkAfter(caught: string | undefined, yards: number): string | null {
+  const id = /^ctLot/.test(caught ?? "") ? "clLotHere" : yards >= 15 ? "clLotDust" : null;
+  return id && arcadeFootball() && has(id, "nfl") ? id : null;
+}
+
 /** The pitch at the Lot. */
 export const parkPitch = (): string => (arcadeFootball() && has("qbPitchLot", "nfl") ? "qbPitchLot" : "qbPitch");
