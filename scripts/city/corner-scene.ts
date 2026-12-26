@@ -373,7 +373,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   slung([-24, 21, -46], [26, 20, -48], 2.6, 15, true);
   slung([-24, 15, -112], [28, 15.5, -108], 3, 14);
   // The tram on Gull Lane, coming out from behind the coral block, its lamps on the rails.
-  const tx = -7;
+  const tx = -1;
   F.wall([tx - 34, 1.2, -79], [tx, 1.2, -79], 9, L.tram, { cell: 6, glow: c3(2.4, 2.0, 1.4) });
   F.wall([tx, 1.2, -79], [tx, 1.2, -87], 9, L.tramFront, { cell: 6, glow: c3(3.2, 2.9, 2.2) });
   box(tx - 34, tx, 10.2, 10.8, -87, -79, col("#d9cdb8"));
@@ -515,6 +515,25 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   for (const [i, list] of byLamp) crowds.push(new People(list, lit(i), keep, seed++));
   const players = new People(game, lit(5), keep, 31, false, true);
   for (const p of [...crowds, players]) group.add(p.group);
+
+  // A soft dark spot under everybody, so nobody floats (one draw for all of them).
+  {
+    const feet: [number, number, number, number][] = [...spots.map((q) => [q.x, q.y ?? 0, q.z, 1.7 * q.look.size] as [number, number, number, number]), ...cast.map((q) => [q.x, q.y, q.z, 1.7 * q.size] as [number, number, number, number]), ...game.map((q) => [q.x, q.y, q.z, 1.9] as [number, number, number, number])];
+    const [pos, uv, ix]: [number[], number[], number[]] = [[], [], []];
+    feet.forEach(([x, y, z, r], i) => {
+      pos.push(x - r, y + 0.05, z + r, x + r, y + 0.05, z + r, x + r, y + 0.05, z - r, x - r, y + 0.05, z - r);
+      uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+      ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+    });
+    const g = keep(new THREE.BufferGeometry());
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(ix);
+    const under = new THREE.Mesh(g, keep(new THREE.MeshBasicMaterial({ map: softDot(keep), color: night ? 0x000000 : 0x060a18, transparent: true, opacity: night ? 0.6 : 0.42, depthWrite: false })));
+    under.renderOrder = -1;
+    under.frustumCulled = false;
+    group.add(under);
+  }
 
   // ── together ─────────────────────────────────────────────────────────────
   const walks: Slab[] = [

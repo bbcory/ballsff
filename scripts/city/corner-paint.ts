@@ -598,7 +598,7 @@ export function walls(a: Atlas): Looks {
     c.fillStyle = SUN;
     c.fillRect(0, 0, w, 6);
     c.fillRect(0, h - 6, w, 6);
-    text(c, "HOT HAND", w * 0.36, h * 0.52, HAND(78), CREAM);
+    text(c, "LOU'S", w * 0.36, h * 0.52, HAND(84), CREAM);
     text(c, "FISH TACOS", w * 0.8, h * 0.34, SIGN(26), SUN);
     text(c, "GRILLED CORN", w * 0.8, h * 0.66, SIGN(26), CREAM);
     g.fillStyle = "#fff";
