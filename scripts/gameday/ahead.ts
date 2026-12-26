@@ -13,6 +13,11 @@
 //             LESS="..." how much less for each point he is better at staying with people. No light, no word: his body shows which.
 //   FRZ=0.1   what is left of the freeze when he read it
 //   LEAN=15   (with READS) when he is fooled his weight goes the wrong way first, for this many steps: until it is over he is still in front of him, and only then is he beaten
+//   What beating him could be worth (with READS and LEAN), one at a time:
+//   OPEN=30   he is out of it for this many steps at least, once the lean is over
+//   HELP=30   nobody else comes for this many steps after it
+//   CLEAR=90  for this many steps he can't bother or block a shot at the rim from behind
+//   KIND=2    all three only when his feet were going the other way
 //   SLIDE=1.2  quicker feet (1.04 as it is)
 import { ARC } from "@/lib/rebuild/nba/play/arcade";
 import { fineOf } from "@/lib/rebuild/nba/play/career";
@@ -22,7 +27,7 @@ import { HoopSim } from "@/lib/rebuild/nba/play/sim";
 const E = (k: string, d = 0) => Number(process.env[k] ?? d), A = E("AHEAD"), FLOOR = E("FLOOR", 0), HOLD = E("HOLD"), TOP = E("TOP", 1), BITE = E("BITE"), LANE = E("LANE"), P = HoopSim.prototype as any, was = P.was, readAt = P.readAt;
 const c = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 if (process.env["SLIDE"]) (ARC as any).slide = Number(process.env["SLIDE"]);
-export const TRIAL = " " + (["AHEAD", "FLOOR", "TOP", "HOLD", "BITE", "STILL", "WITH", "LANE", "REL", "CATCH", "PASS", "OFF", "READS", "ODDS", "LESS", "FRZ", "LEAN", "SLIDE"].filter((k) => process.env[k]).map((k) => `${k.toLowerCase()} ${process.env[k]}`).join(" ") || "as it is");
+export const TRIAL = " " + (["AHEAD", "FLOOR", "TOP", "HOLD", "BITE", "STILL", "WITH", "LANE", "REL", "CATCH", "PASS", "OFF", "READS", "ODDS", "LESS", "FRZ", "LEAN", "OPEN", "HELP", "CLEAR", "KIND", "SLIDE"].filter((k) => process.env[k]).map((k) => `${k.toLowerCase()} ${process.env[k]}`).join(" ") || "as it is");
 const READS = E("READS"), ODDS = (process.env["ODDS"] ?? "0.2,0.48,0.87,0.22").split(",").map(Number), LESS = (process.env["LESS"] ?? "0.009,0.018,0.018,0.012").split(",").map(Number);
 /** How often he was fooled by a move, and how long he was frozen then (steps), for the page. */
 export const LEANS = { n: 0, froze: 0 };
@@ -61,7 +66,7 @@ if (LANE) P.readAt = function (this: any, e: any, open: number, speed: number, t
 const doMove = P.doMove;
 if (process.env["STILL"] || READS) P.doMove = function (this: any, e: any, sx: number, sy: number, ...rest: any[]) {
   const d = this.ents[e.man], had = d?.stun ?? 0, v = d ? [d.vx, d.vy] : [0, 0]; doMove.call(this, e, sx, sy, ...rest); if (!d || d.side === e.side || d.down || d.stun <= had || (!e.mvx && !e.mvy)) return;
-  if (READS) { const l = Math.hypot(e.mvx, e.mvy), go = (v[0]! * e.mvx + v[1]! * e.mvy) / l, out = fooled(this, e, d, go < -2 ? 2 : go > 2 ? 3 : 1), [ux, uy] = [CT.rimX - e.x, CT.rimY - e.y]; d.__see = { h: e.i, at: this.n, way: Math.sign(e.mvx * -uy + e.mvy * ux), out }; if (out) { LEANS.n++; LEANS.froze += d.stun; if (LEAN) { d.__due = { at: this.n + LEAN, by: d.stun, h: e.i }; d.stun = had; } } else d.__due = undefined; if (!out) d.stun = Math.max(had, Math.round(d.stun * E("FRZ", 0.1))); return; }
+  if (READS) { const l = Math.hypot(e.mvx, e.mvy), go = (v[0]! * e.mvx + v[1]! * e.mvy) / l, what = go < -2 ? 2 : go > 2 ? 3 : 1, out = fooled(this, e, d, what), [ux, uy] = [CT.rimX - e.x, CT.rimY - e.y]; d.__see = { h: e.i, at: this.n, way: Math.sign(e.mvx * -uy + e.mvy * ux), out, what }; const pays = out && (!E("KIND") || what === E("KIND")); d.__won = pays ? { h: e.i, help: this.n + LEAN + E("HELP"), clear: this.n + LEAN + E("CLEAR") } : undefined; if (pays && E("OPEN")) d.stun = Math.max(d.stun, E("OPEN")); if (pays && E("HELP")) for (const o of this.ents) if (o.side === d.side && o !== d) o.late = Math.max(o.late, LEAN + E("HELP")); if (out) { LEANS.n++; LEANS.froze += d.stun; if (LEAN) { d.__due = { at: this.n + LEAN, by: d.stun, h: e.i }; d.stun = had; } } else d.__due = undefined; if (!out) d.stun = Math.max(had, Math.round(d.stun * E("FRZ", 0.1))); return; }
   const l = Math.hypot(e.mvx, e.mvy) || 1, go = (v[0]! * e.mvx + v[1]! * e.mvy) / l, good = d.pl.a.pdf - 80, k = go < -2 ? c(1 - good * 0.035, 0.45, 1) : go > 2 ? E("WITH", 0.2) : c(E("STILL", 0.4) - good * 0.012, 0.15, 1); d.stun = Math.max(had, Math.round(d.stun * k));
 };
 if (E("REL")) { const S = SHOT as any, k = E("REL"); S.perfect = S.perfect.map((v: number) => v * k); S.good = S.good.map((v: number) => v - (k - 1) * 0.05); S.off *= k; S.offMax *= k; }
@@ -86,4 +91,14 @@ if (LEAN && READS) {
   P.step = function (this: any) {
     st.call(this); for (const d of this.ents) { const u = d.__due; if (!u) continue; const h = this.handler(); if (!h || h.i !== u.h || h.side === d.side || d.down) d.__due = undefined; else if (this.n >= u.at) (d.stun = Math.max(d.stun, u.by)), (d.__due = undefined); }
   };
+}
+if (E("HELP")) {
+  const st = P.step;
+  P.step = function (this: any) { const h = this.handler(), w = h ? this.ents[h.man]?.__won : null, mem = this.park?.mem; if (w && mem && w.h === h.i && this.n < w.help) for (const m of mem) if (m.helpFor === h.i) m.helpAt = Math.max(m.helpAt, w.help); st.call(this); };
+}
+if (E("CLEAR")) {
+  // (He isn't there, as far as this shot goes: only from behind, only near the rim.)
+  const past = (s: any, e: any) => { const d = s.ents[e.man], w = d?.__won; return w && w.h === e.i && s.n < w.clear && rimDist(e.x, e.y) < 9 && rimDist(d.x, d.y) > rimDist(e.x, e.y) - 0.3 ? d : null; };
+  for (const f of ["readAt", "openness"]) { const was0 = P[f]; P[f] = function (this: any, e: any, ...rest: any[]) { const d = past(this, e); if (!d || d.down) return was0.call(this, e, ...rest); d.down = 1; try { return was0.call(this, e, ...rest); } finally { d.down = 0; } }; }
+  const st = P.step; P.step = function (this: any) { const h = this.ents.find((e: any) => e.shot); const d = h ? past(this, h) : null; if (d) d.react = -1; st.call(this); };
 }
