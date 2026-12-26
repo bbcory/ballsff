@@ -104,7 +104,33 @@ the ball, or guarding it, or whoever pressed last); the other seats' men are ste
 tested, but a second and third person have not been played by hand yet, and they don't get every light the first one does.
 
 ## Measured
-Not measured properly yet: the first 40-game runs are in the queue. This section is filled in when they are back.
+Commit eb7bb9f9, 40 games a cell (so plus or minus 15 points), one scripted person in the first seat with two computer
+teammates, twos and threes to 21. "Good" reads the lights in about 260 ms and makes some mistakes, "average" is slower and
+misses half of them, "masher" throws his thumbs at everything (`bun scripts/park/play.ts all good 40 100`).
+
+| Team | Good wins | Average wins | Masher wins | Points a trip, squad v them (good) |
+|---|---|---|---|---|
+| 1 Sunday Shift | 95% | 50% | 13% | 1.49 v 0.85 |
+| 2 Rim Rattlers | 98% | 70% | 10% | 1.49 v 0.72 |
+| 3 Deep End | 93% | 68% | 18% | 1.58 v 1.07 |
+| 4 Quick Hands | 90% | 83% | 20% | 1.50 v 1.03 |
+| 5 The Lighthouse | 80% | 68% | 5% | 1.52 v 1.07 |
+| 6 Screen Door | 85% | 45% | 3% | 1.44 v 1.05 |
+| 7 Night Watch | 80% | 40% | 0% | 1.36 v 1.01 |
+| 8 The Regulars | 83% | 65% | 8% | 1.55 v 1.07 |
+
+Against the target (good 55 to 65% at his level, average 40 to 50%, a masher clearly loses, the next level looks beatable):
+- **A masher clearly loses** to every team: 0 to 20%.
+- **Good and average are well apart** (about 25 points). What separates them is defense: a dunk nobody answers goes in, and the
+  good player answers.
+- **A good player wins too much**, 80 to 98% everywhere. No team is yet his level. His squad scores about 1.5 a trip: about four
+  dunks and three threes a game go in against even the best team.
+- **An average player** is at or near the target against the last three teams and the first, and too comfortable in the middle.
+- **The ladder is not even**: Quick Hands (4) is easier than the two before it, and Sunday Shift (1) is harder for an average
+  player than it should be for a first team.
+
+A game is about three minutes. Dunks: about 12 tried and 8.6 made a game, taken off about 11 feet out. On fire about 3.5 times a game.
+Only people can say whether it is fun.
 
 ## Not done yet
 - Nobody has played it on a phone. The test page uses today's arena and today's screen.
