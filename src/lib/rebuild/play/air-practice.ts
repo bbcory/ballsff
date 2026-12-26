@@ -69,7 +69,7 @@ export interface AirRun {
  * soon as he is within `at` yards: `times` as fast for `lasts` seconds, and has him no sooner than `tells`
  * seconds into it: that is the moment to answer it. A hard CUT (`turn` radians or more) with him
  * within `near` yards (or in his lunge) loses him: he is off his balance, going on the wrong way, for `loses` seconds, and then starts from standing; the second time in one
- * run, and in that first moment after the landing, only `less`; not again for `rests`, but always in his lunge. Farther off a cut does nothing, and later he has him already. Brought down this near to the line (`falls`) he falls over it.
+ * run, and in that first moment after the landing, only `less` (but that costs him one of his lunges); not again for `rests`, but always in his lunge. Farther off a cut does nothing, and later he has him already. Brought down this near to the line (`falls`) he falls over it.
  */
 export const RUNS = { grab: 1.1, rush: 1.05, grace: 0.4, lunge: { at: 3, times: 1.7, lasts: 0.5, tells: 0.3, most: 2, rests: 0.5 }, late: 0.5, falls: 1, most: 6.5, cut: { turn: Math.PI / 3, within: 0.2, near: 2, loses: 0.45, less: 0.25, rests: 1.5 }, stands: { tackled: 1.4, touchdown: 1.45, out: 0.45, down: 0.2, free: 0.2 } } as const;
 
@@ -478,6 +478,8 @@ export class AirPractice extends PlaySim {
       const [gx, gy] = Math.hypot(d.vx, d.vy) > 1 ? [d.vx, d.vy] : [old!.vx, old!.vy], n = Math.hypot(gx, gy) || 1;
       this.lost = { until: this.t + (first || (l.n && !lunges) ? q.less : q.loses), n: l.n + 1, way: [gx / n, gy / n], turned: true, stood: first };
       if (lunges) this.leans = this.t;
+      // (Right after the landing: that was one of his two.)
+      if (first) this.lunged++;
       w.events.push(`cut:${m.id}:${d.id}`);
       return;
     }
