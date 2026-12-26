@@ -8,17 +8,27 @@ import { TIMED } from "./feel";
 
 afterEach(() => setParkField(null));
 describe("the catch is his own, and he runs on with it (B and C)", () => {
-  it("is a duel to the end zone: straight on he is mostly caught, a cut at the right moment gets him loose", () => {
+  it("is a duel to the end zone: straight on he is mostly caught, one cut into the corner's lunge gets him there about half the time, all of them answered more often", () => {
     for (const f of ["B", "C"] as const) {
-      const [cuts, straight] = (["good", "straight"] as const).map((c) => duel(f, 0.5, "good", c, 120).filter((d) => d.run)), td = (d: Duel) => d.run!.over === "touchdown";
-      expect(cuts!.length, f).toBeGreaterThan(70);
-      expect([...cuts!, ...straight!].every((d) => d.run!.over !== null), f).toBe(true);
-      expect(share(straight!, td), f).toBeLessThan(0.45);
-      expect(share(cuts!, td), f).toBeGreaterThan(share(straight!, td) + 0.08);
-      expect(share(cuts!, td), f).toBeLessThan(0.65);
+      const [cut, straight, all] = (["good", "straight", "twice"] as const).map((c) => duel(f, 0.5, "good", c, 120).filter((d) => d.run)), td = (d: Duel) => d.run!.over === "touchdown";
+      expect(cut!.length, f).toBeGreaterThan(70);
+      expect([...cut!, ...straight!, ...all!].every((d) => d.run!.over !== null), f).toBe(true);
+      expect(share(straight!, td), f).toBeLessThan(0.27);
+      expect(share(cut!, td), f).toBeGreaterThan(0.33);
+      expect(share(cut!, td), f).toBeLessThan(0.62);
+      expect(share(all!, td), f).toBeGreaterThan(share(cut!, td) + 0.1);
       // (Brought down or over the line both stand still, that is how it is drawn; and nobody is ever put somewhere else.)
-      expect(Math.max(...cuts!.map((d) => d.still)), f).toBeLessThan(0.01);
-      expect(Math.max(...cuts!.map((d) => d.jump)), f).toBeLessThan(0.4);
+      expect(Math.max(...all!.map((d) => d.still)), f).toBeLessThan(0.01);
+      expect(Math.max(...all!.map((d) => d.jump)), f).toBeLessThan(0.4);
+    }
+  });
+  it("over the corner is said seldom: only when he was up for it himself with his hands at it", () => {
+    for (const f of ["B", "C"] as const) {
+      const got = [0.2, 0.5, 0.9].flatMap((l) => duel(f, l, "good", "straight", 100)).filter((d) => d.run), over = share(got, (d) => d.end.over);
+      expect(over, f).toBeGreaterThan(0.06);
+      expect(over, f).toBeLessThan(0.28);
+      // (And mostly that corner goes down.)
+      expect(share(got.filter((d) => d.end.over), (d) => d.moss), f).toBeGreaterThan(0.6);
     }
   });
   it("a perfect one is rare: about one in five for a good thumb, half as often for a beginner", () => {

@@ -67,11 +67,14 @@ export interface AirRun {
   overAt: number;
 }
 /**
- * After a catch it is a duel with the corner he caught it against. He has the same legs, is `rush` times as fast as the man with the ball, gets going once the man is `behind` yards away, or `starts` seconds after both are on their feet
- * and runs to where he will be. This near (yards, middle to middle) he has him. A hard CUT (`turn` radians or more) with the corner within `near` yards and running loses him: he goes
- * on the wrong way, slow, for `loses` seconds, the second time in one run only `less`; not again for `rests`. Farther off a cut does nothing, and nearer he has him already.
+ * After a catch it is a duel with the corner he caught it against. He has the same legs (`rush` times as fast as the man with the ball), is after him as soon as he is on his feet and
+ * runs to where he will be. This near (yards, middle to middle) he has him, but never in the first `grace` seconds after both have landed. After that he LUNGES, `most` times in a run and not again for `rests`, as
+ * soon as he is within `at` yards: `times` as fast for `lasts` seconds, and has him no sooner than `tells`
+ * seconds into it: that is the moment to answer it. A hard CUT (`turn` radians or more) with him
+ * within `near` yards (or in his lunge) loses him: he is off his balance, going on the wrong way, for `loses` seconds, and then starts from standing; the second time in one
+ * run, and in that first moment after the landing, only `less` (but that costs him one of his lunges); not again for `rests`, but always in his lunge. Farther off a cut does nothing, and later he has him already. Brought down this near to the line (`falls`) he falls over it.
  */
-export const RUNS = { grab: 1, rush: 1.3, behind: 1.9, starts: 0.5, late: 0.5, most: 6.5, cut: { turn: Math.PI / 3, within: 0.2, near: 2, loses: 0.45, less: 0.25, rests: 1.5 }, stands: { tackled: 1.4, touchdown: 1.45, out: 0.45, down: 0.2, free: 0.2 } } as const;
+export const RUNS = { grab: 1.1, rush: 1.05, grace: 0.4, lunge: { at: 3, times: 1.7, lasts: 0.5, tells: 0.3, most: 2, rests: 0.5 }, late: 0.5, falls: 1, most: 6.5, cut: { turn: Math.PI / 3, within: 0.2, near: 2, loses: 0.45, less: 0.25, rests: 1.5 }, stands: { tackled: 1.4, touchdown: 1.45, out: 0.45, down: 0.2, free: 0.2 } } as const;
 
 /** He covers: how much of a turn he loses by looking late, and how far inside his dive one to the side or over him is put (yards). */
 const LATE = 1, SURE = 0.6;
@@ -143,10 +146,12 @@ export class AirPractice extends PlaySim {
   /** What becomes of him after a catch (B and C). */
   carry: AirRun | null = null;
   /** The corner after a cut: until when he is lost, how often in this run, and whether the man was turning a step ago. */
-  private lost = { until: -9, n: 0, way: [0, 0] as [number, number], turned: false };
+  private lost = { until: -9, n: 0, way: [0, 0] as [number, number], turned: false, stood: true };
+  /** Until when he lunges, and how often he has in this run. */
+  private leans: number | null = null;
+  private lunged = 0;
   /** Since when both of them have been on their feet after the catch. */
   private both: number | null = null;
-  private after = false;
   /** The run after the catch, once it is over. */
   get ran(): { td: boolean; yards: number } | null {
     return this.carry?.over ? { td: this.carry.over === "touchdown", yards: this.carry.yards } : null;
@@ -203,6 +208,10 @@ export class AirPractice extends PlaySim {
     this.o.rng = rng;
   }
   private throwAt0: number;
+  /** Before the snap: the ball comes so many seconds sooner (ONE ON ONE at the Lot, where he would else be at the end zone with it). */
+  sooner(by: number) {
+    if (this.phase === "pre") this.throwAt0 = Math.max(0.3, this.throwAt0 - by);
+  }
   /** A Park field begins at its near goal line: no farther back than that. */
   private back = ((f) => (f ? f.from + 2 - this.o.los : -30))(parkField());
 
@@ -235,8 +244,8 @@ export class AirPractice extends PlaySim {
     [this.end, this.endAt, this.bobbled, this.gone, this.n0, this.soon] = [null, -1, false, -1, w.events.length, o.soon ?? null];
     this.past = [];
     for (const x of [m, ...this.corners]) delete x.rush;
-    [this.both, this.after] = [null, false];
-    [this.carry, this.lost, this.jumped, this.passes] = [null, { until: -9, n: 0, way: [0, 0], turned: false }, null, { far: 99, t: 0 }];
+    [this.both, this.leans, this.lunged] = [null, null, 0];
+    [this.carry, this.lost, this.jumped, this.passes] = [null, { until: -9, n: 0, way: [0, 0], turned: false, stood: true }, null, { far: 99, t: 0 }];
     for (const x of [m, ...this.corners]) (x.contact = x.steer = x.slide = null), (x.had = false), (x.yields = false);
     [w.plan, w.hold, w.stale] = [null, null, false];
     // (Whoever has the last ball keeps it until the next one is about to be thrown: `flick`.)
@@ -411,7 +420,10 @@ export class AirPractice extends PlaySim {
     if (this.cb && this.mode === "covered") this.covers(this.cb);
     // (Brought down, or over the line: they stand where they are.)
     if (this.carry?.over === "tackled" || this.carry?.over === "touchdown") for (const x of [this.wr, this.carry.over === "tackled" ? this.cb : null]) if (x) [x.stick, x.vx, x.vy] = [[0, 0], 0, 0];
+    const stands = this.carry?.over === "tackled" && this.cb ? [this.wr, this.cb].map((x) => [x, x.x, x.y] as const) : [];
     stepAir(w, dt);
+    // (And nothing nudges the two of them apart.)
+    for (const [x, x0, y0] of stands) [x.x, x.y, x.vx, x.vy] = [x0, y0, 0, 0];
     this.times();
     this.runsOn();
     for (const e of w.events.slice(n0)) {
@@ -441,7 +453,7 @@ export class AirPractice extends PlaySim {
     if (far < this.passes.far) this.passes = { far, t: this.free.t };
   }
   private howTimed(): Pick<AirEnd, "timed" | "perfect" | "off" | "over"> {
-    const m = this.me, w = this.free, his = w.held === m.id, foe = w.men.find((x) => x.side !== m.side), over = his && !!foe && Math.hypot(foe.x - m.x, foe.y - m.y) < 1.8 && (foe.up > 0.2 || !!foe.contact?.foe?.hands);
+    const m = this.me, w = this.free, his = w.held === m.id, foe = w.men.find((x) => x.side !== m.side), over = his && !!foe && (this.feel === "A" ? Math.hypot(foe.x - m.x, foe.y - m.y) < 1.8 && (foe.up > 0.2 || !!foe.contact?.foe?.hands) : w.over === foe.id);
     // (In B and C the rules have said it with the touch.)
     const perfect = his && w.events.slice(this.n0).some((e) => e.startsWith(`hands:${m.id}:`) && e.endsWith(":2"));
     if (this.jumped === null) return { timed: null, perfect: false, off: 0, over };
@@ -456,7 +468,7 @@ export class AirPractice extends PlaySim {
   /** After the man with the ball: to where he will be, as he saw him going a moment ago. Lost after a cut, he is still on his way to the wrong place. */
   private hunts(c: Man): [number, number] {
     const r = this.wr, l = this.lost;
-    if (this.t < l.until) return [l.way[0] * 0.35, l.way[1] * 0.35];
+    if (this.t < l.until) return [l.way[0] * 0.3, l.way[1] * 0.3];
     const late = this.react * RUNS.late, old = this.past.find((p) => p.t >= this.t - late) ?? this.past[this.past.length - 1]!;
     // (The first moment he can be where the man is by then: the angle.)
     const v = c.top * (LEGS[this.feel === "A" ? "B" : this.feel].top) * RUNS.rush, x0 = old.x + old.vx * late, y0 = old.y + old.vy * late;
@@ -466,7 +478,7 @@ export class AirPractice extends PlaySim {
   }
   /** He is after him by now. */
   private get chases() {
-    return this.after;
+    return this.both !== null;
   }
   private runsOn() {
     const c = this.carry, m = this.wr, w = this.free, d = this.mode === "covered" ? this.cb : null;
@@ -478,20 +490,30 @@ export class AirPractice extends PlaySim {
     if (m.down > 0) return ends("down");
     if (m.x <= w.left + 0.41 || m.x >= w.right - 0.41) return ends("out");
     const since = this.t - c.at, far = d ? Math.hypot(d.x - m.x, d.y - m.y) : 99, up = !!d && d.down <= 0 && !d.leap && !m.leap && this.chases;
-    if (d) d.rush = RUNS.rush;
     if (this.both === null && d && !m.leap && !d.leap && d.down <= 0) this.both = this.t;
-    if (this.both !== null && (far >= RUNS.behind || this.t - this.both >= RUNS.starts)) this.after = true;
     // The cut: from the thumb on, not once his body has turned.
-    const q = RUNS.cut, old = this.past.find((p) => p.t >= this.t - q.within) ?? this.past[0], [tx, ty] = m.stick, v = Math.hypot(tx, ty), was = old ? Math.hypot(old.vx, old.vy) : 0, l = this.lost;
+    const q = RUNS.cut, old = this.past.find((p) => p.t >= this.t - q.within) ?? this.past[0], [tx, ty] = m.stick, v = Math.hypot(tx, ty), was = old ? Math.hypot(old.vx, old.vy) : 0, l = this.lost, first = this.both === null || this.t - this.both < RUNS.grace;
+    if (d && up && !first && this.lunged < RUNS.lunge.most && this.t >= Math.max(l.until, (this.leans ?? -9) + RUNS.lunge.rests) && far <= RUNS.lunge.at) (this.leans = this.t + RUNS.lunge.lasts), this.lunged++, w.events.push(`lunge:${d.id}`);
+    const lunges = this.leans !== null && this.t < this.leans, winds = lunges && this.t < this.leans! - RUNS.lunge.lasts + RUNS.lunge.tells;
+    if (d) d.rush = lunges ? RUNS.lunge.times : RUNS.rush;
+    // (Off his balance no longer: from standing.)
+    if (d && l.n && !l.stood && this.t >= l.until) (l.stood = true), ([d.vx, d.vy] = [0, 0]);
     const turns = !!old && v > 0.5 && was > 0.5 * m.top && (tx * old.vx + ty * old.vy) / (v * was) <= Math.cos(q.turn);
-    if (d && up && turns && !l.turned && far < q.near && far >= RUNS.grab && Math.hypot(d.vx, d.vy) > 0.5 * d.top && this.t > l.until + q.rests - q.loses) {
-      const n = Math.hypot(d.vx, d.vy) || 1;
-      this.lost = { until: this.t + (l.n ? q.less : q.loses), n: l.n + 1, way: [d.vx / n, d.vy / n], turned: true };
+    if (d && up && turns && !l.turned && (far < q.near || lunges) && (first || lunges || (far >= RUNS.grab && Math.hypot(d.vx, d.vy) > 0.5 * d.top)) && (lunges || this.t > l.until + q.rests - q.loses)) {
+      // (Hardly going yet: he starts the way the man was going.)
+      const [gx, gy] = Math.hypot(d.vx, d.vy) > 1 ? [d.vx, d.vy] : [old!.vx, old!.vy], n = Math.hypot(gx, gy) || 1;
+      this.lost = { until: this.t + (first || (l.n && !lunges) ? q.less : q.loses), n: l.n + 1, way: [gx / n, gy / n], turned: true, stood: first };
+      if (lunges) this.leans = this.t;
+      // (Right after the landing: that was one of his two.)
+      if (first) this.lunged++;
       w.events.push(`cut:${m.id}:${d.id}`);
       return;
     }
-    l.turned = turns;
-    if (d && up && far < RUNS.grab && this.t >= l.until) return w.events.push(`tackle:${m.id}:${d.id}`), ends("tackled");
+    if (up) l.turned = turns;
+    if (d && up && !first && !winds && far < RUNS.grab && this.t >= l.until) {
+      if ((this.goal - m.y) * this.way <= RUNS.falls) return w.events.push(`td:${m.id}`), ends("touchdown");
+      return w.events.push(`tackle:${m.id}:${d.id}`), ends("tackled");
+    }
     // (On a long field nobody has to watch him all the way.)
     if (since > (d ? RUNS.most : 1.6) && (this.goal - m.y) * this.way > 8) ends("free");
   }
