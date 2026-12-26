@@ -150,6 +150,8 @@ export function onePoint(t: BuilderTable, b: Pick<Build, "ceil" | "pie" | "body"
   return n;
 }
 const with1 = (b: Build, k: string, v: number) => ({ ...b, ceil: { ...b.ceil, [k]: v } });
+/** Is there any rating his points can still raise? At the builder's top there may be points over and nothing they can do. */
+export const canSpend = (t: BuilderTable, b: Build): boolean => pointsLeft(t, b) > 0 && know(t).attrs.some((k) => openSet(t, b, k, (b.ceil[k] ?? BOTTOM) + 1).ceil[k]! > (b.ceil[k] ?? BOTTOM));
 const exact = (t: BuilderTable, b: Build) => openLeft(t, b) / unit(t);
 /** One tap of plus: as far as one point on the counter takes this rating. The counter always moves with it, so no tap looks free. */
 export function tapUp(t: BuilderTable, b: Build, k: string): number {
@@ -223,8 +225,10 @@ export function spendFor(t: BuilderTable, b: Build, role: Role): Build {
     if (!pick) break;
     ceil[pick]!++;
     if (openOverall(t, ceil) > top) {
+      // Not this one any more; another may still take the points without passing the builder's top.
       ceil[pick]!--;
-      break;
+      max[pick] = ceil[pick]!;
+      continue;
     }
     have -= price;
   }

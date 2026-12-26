@@ -10,7 +10,7 @@ import { push } from "@/lib/career/build";
 import { maxPoints } from "@/lib/career/badge-points";
 import { fillRest } from "@/lib/career/math";
 import { pieOf, ranked } from "@/lib/career/pie";
-import { BOTTOM, limitsMoved, openBest, openBody, openMax, openOverall, openPie, openSet, pointsLeft, tapDown, tapUp, openStyles, pieFrom, skillsOf, sliceFactor, takeovers, takeoversFor, twoOf, type Open } from "@/lib/career/open";
+import { BOTTOM, canSpend, limitsMoved, openBest, openBody, openMax, openOverall, openPie, openSet, pointsLeft, tapDown, tapUp, openStyles, pieFrom, skillsOf, sliceFactor, takeovers, takeoversFor, twoOf, type Open } from "@/lib/career/open";
 import { changes, measured, type Change } from "@/lib/career/felt";
 import { openName } from "@/lib/career/open-names";
 import { doesWhat, gemsOf, marksOf, moveSlots, nextBuy, nextMark } from "@/lib/career/open-view";
@@ -286,7 +286,7 @@ const Row = memo(function Row({ table: t, engine, build: b, k, tint, left, onSet
             }}
           />
         </span>
-        <button type="button" aria-label={`${name}: one point more`} disabled={v >= max || left < 1} onClick={() => tap(true)}>
+        <button type="button" aria-label={`${name}: one point more`} disabled={v >= max || left < 1 || openSet(t, b, k, v + 1).ceil[k] === v} onClick={() => tap(true)}>
           <Plus aria-hidden />
         </button>
       </div>
@@ -340,14 +340,14 @@ export function RatingsStep({ table: t, engine, build: b, who, colors, onBuild, 
   return (
     <Step
       at="ratings"
-      why="Spend points anywhere. The gems are badges, extras he can use in games. Tap one to read it."
+      why={left > 0 && !canSpend(t, b) ? "That's the most anyone starts out with. The rest he earns in games." : "Spend points anywhere. The gems are badges, extras he can use in games. Tap one to read it."}
       him={<Him table={t} build={b} who={who} colors={colors} />}
       foot={foot}
       wide={
         <>
           <p className="cr-op-left">
             <b>{left}</b> {left === 1 ? "point" : "points"} left
-            {left > 0 && (
+            {left > 0 && canSpend(t, b) && (
               <button type="button" onClick={() => (haptic("medium"), onBuild(fillRest(t, b)))}>
                 Spend for me
               </button>
