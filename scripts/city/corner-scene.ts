@@ -293,25 +293,26 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   const [cx0, cx1, cz0, cz1] = [26, 80, -66, -10];
   const steel = col("#8a9096");
   const wire = c3(0.75, 0.78, 0.82);
-  const fence = (a: V3, b: V3) => {
+  const fence = (a: V3, b: V3, tall = 12) => {
     const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
     const n = Math.max(1, Math.round(len / 6));
-    for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) X.wall(mid([a[0], a[1] + j * 6, a[2]], [b[0], b[1] + j * 6, b[2]], i / n), mid([a[0], a[1] + j * 6, a[2]], [b[0], b[1] + j * 6, b[2]], (i + 1) / n), 6, K.link, { cell: 9, tint: wire });
+    for (let i = 0; i < n; i++) for (let j = 0; j < tall / 6; j++) X.wall(mid([a[0], a[1] + j * 6, a[2]], [b[0], b[1] + j * 6, b[2]], i / n), mid([a[0], a[1] + j * 6, a[2]], [b[0], b[1] + j * 6, b[2]], (i + 1) / n), 6, K.link, { cell: 9, tint: wire });
     for (let i = 0; i <= n; i += 2) {
       const p = mid(a, b, i / n);
-      tube(p[0], p[2], 0.3, 12.7, 0.13, 0.13, steel);
+      tube(p[0], p[2], 0.3, tall + 0.7, 0.13, 0.13, steel);
     }
-    bar([a[0], 12.5, a[2]], [b[0], 12.5, b[2]], 0.09, steel);
+    bar([a[0], tall + 0.5, a[2]], [b[0], tall + 0.5, b[2]], 0.09, steel);
     bar([a[0], 0.7, a[2]], [b[0], 0.7, b[2]], 0.07, steel);
-    casters.push({ line: [a[0], a[2], b[0], b[2]], h: 12.5, a: 0.3 });
+    casters.push({ line: [a[0], a[2], b[0], b[2]], h: tall + 0.5, a: 0.3 });
   };
-  fence([cx0, 0.5, cz0], [cx0, 0.5, -34]);
-  fence([cx0, 0.5, -28], [cx0, 0.5, cz1]);
+  // (Low along the street, so the street sees the game.)
+  fence([cx0, 0.5, cz0], [cx0, 0.5, -34], 6);
+  fence([cx0, 0.5, -28], [cx0, 0.5, cz1], 6);
   fence([cx0, 0.5, cz1], [cx1, 0.5, cz1]);
   fence([cx1, 0.5, cz0], [cx0, 0.5, cz0]);
-  F.wall([cx0 - 0.1, 7.4, -62], [cx0 - 0.1, 7.4, -46], 2.6, L.banner, { cell: 5, sway: [0.03, 0.03] });
+  F.wall([cx0 - 0.1, 3.2, -62], [cx0 - 0.1, 3.2, -46], 2.6, L.banner, { cell: 5, sway: [0.03, 0.03] });
   const hoop = (z: number, face: number) => {
-    const mx = 33;
+    const mx = 35.5;
     tube(mx, z - face * 3.2, 0, 11.6, 0.3, 0.24, steel);
     bar([mx, 11.4, z - face * 3.2], [mx, 11.4, z - face * 0.2], 0.16, steel);
     const [l, r]: [V3, V3] = face > 0 ? [[mx - 3, 9.6, z], [mx + 3, 9.6, z]] : [[mx + 3, 9.6, z], [mx - 3, 9.6, z]];
@@ -323,7 +324,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   };
   hoop(cz0 + 5, 1);
   hoop(cz1 - 5, -1);
-  ball(32.4, 13.6, cz0 + 7.5, 0.4, col("#d9722e"), {}, 1);
+  ball(35, 13.6, cz0 + 7.5, 0.4, col("#d9722e"), {}, 1);
   for (const [x, z] of [[cx0, cz1], [cx0, cz0]] as const) {
     tube(x, z, 0.5, 26, 0.3, 0.2, steel);
     box(x - 0.2, x + 2.4, 25, 26.2, z - 1.3, z + 1.3, col("#3a3f48"));
@@ -440,13 +441,13 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   // Half of them are on their way somewhere, caught in a step.
   const seen: [FigureLook["id"], number, number, number, number, FigurePose?][] = [
     ["grandpa", -19.5, -112, 0.05, 0.5, "walk"],
-    ["skater", 20, -34, 0.12, 0.5, "walk"],
+    ["skater", 17, -31, 0.12, 0.5, "walk"],
     ["twin-a", 6, -70, -R, 0, "walk"],
     ["twin-b", 8.6, -70.8, -R, 0, "walk"],
     ["runner", 18.5, -60, Math.PI, 0.5, "walk"],
     ["student", -13.6, -22, -R, 0.5],
     ["fisher", 9, -206, R, 0.5, "walk"],
-    ["hooper", 23.4, -40, R, 0.5],
+    ["hooper", 19, -48, R, 0.5],
     ["painter", -19.5, -36, Math.PI - 0.1, 0.5, "carry"],
     ["busker", -15, -60.7, 0.2, 0.5],
     ["teen", -15.2, -52, 0.1, 0.5, "walk"],
@@ -465,8 +466,6 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
     if (pose || !f.pose.startsWith("sit")) casters.push({ pole: [x, z], h: 5.6 * f.size, r: 0.75 });
   }
   // More of the street: a friend who talks with his hands, somebody out with the dog, people on the far corner.
-  stand(24.7, 0.5, -52, R, "#f3e6cc", "#3c4466", 2, 1.02);
-  stand(24.6, 0.5, -24.5, R, "#e7a79a", "#27324f", 2, 0.9);
   stand(-18, 0.5, -106, 1.2, "#e8735a", "#3a3a4a", 0, 0.95);
   stand(-16, 0.5, -104.5, -1.8, "#f3e6cc", "#27324f", 0, 1.0);
   stand(15, 0.5, -98, -0.6, "#1f8f95", "#d8c39a", 0, 0.96);
@@ -474,7 +473,7 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
   stand(-5, 0.5, -196, 0.4, "#f4f4f0", "#4a6f9e", 0, 0.96);
   // The game: six on the court, two waiting on the bench.
   const game: Person[] = [];
-  const mx = 33;
+  const mx = 35.5;
   const TEAMS = [col("#f08a2c"), col("#f4f4f0")];
   [[-1, cz0 + 8, 0.3, 0], [2, cz0 + 10, -0.5, 1], [-2.5, cz0 + 13, 0.9, 1], [3.5, cz0 + 14, -0.9, 0], [0.5, cz0 + 17, 0.1, 1], [5, cz0 + 9, -1.2, 0]].forEach(([dx, z, turn, team], i) => {
     game.push({ x: mx + dx!, y: 0, z: z!, turn: Math.PI + turn!, shirt: TEAMS[team!]!, legs: col(team ? "#27324f" : "#20242c"), k: 0.7 + (i % 3) * 0.15, pose: 0, size: 1.04 + (i % 3) * 0.04 });
@@ -602,12 +601,12 @@ export function corner(o: { night: boolean; keep: Keep; aniso: number; lite?: bo
       // (Held upright the phone sees a narrower street: you and Junie stand nearer its middle.)
       you: o.upright ? [3, 0, 19, Math.PI + 0.2] : [-2.6, 0, 17, Math.PI - 0.5],
       "city-lou": [16.4, 0.5, 2, -R],
-      "city-dee": [13.2, 0.5, 2, R],
+      "city-dee": [12.1, 0.5, 2, R],
       "city-amos": [28.2, 0.5, -41.5, R],
       "city-junie": o.upright ? [-1.6, 0, 13, 0.6] : [-7.4, 0, 11.5, 0.72],
       "city-dad": [-6.5, 0, -36, 0.9],
       "city-renata": [-18.4, 0.5, -4.6, R],
-      "city-moe": [-15.6, 0.5, -4.4, -R],
+      "city-moe": [-15.6, 0.5, -4.4, -R + 0.5],
       "city-pell": [14, 0.5, -15, 0.15],
     },
     counts: { people: cast.length + game.length + spots.length, wallsUsed: sheet.used, cutsUsed: holes.used },
