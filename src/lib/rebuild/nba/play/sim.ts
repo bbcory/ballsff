@@ -21,7 +21,7 @@ import { canGlass, caughtHow, type Caught, chaserOf, cpuChase, dived, glassAt, l
 import { askStep, goesOut, STOP, stopFor, Stops, type StopWhy } from "./stops";
 import { FLOW, flowing, getBack, giveOver, hurrying, leak, outPass, outStep, runOut, stopBall, takeOut, workIt } from "./flow";
 import { clamp, CORNER_Y, CT, rimDist } from "./court";
-import { Park, parkAfter, parkBall, parkDefense, parkIn, parkOffense, parkPts, parkSteer, parkUnturn, type ParkRules } from "@/lib/park/game/rules";
+import { Park, parkAfter, parkAir, parkBall, parkSlam, parkDefense, parkIn, parkOffense, parkPts, parkSteer, parkUnturn, type ParkRules } from "@/lib/park/game/rules";
 import { dunkReach, flightSteps, FOOT_AFTER, FOOT_STEPS, FOOT_WINDOW, strideSteps, HOLD_MAX, IDEAL, judge, LIFT, perfectHalf, readFt, readShot, SHOT, shotRating, type Foot, type Grade, type ShotKind, type ShotRead } from "./shot";
 
 export type { Grade, ShotKind, ShotRead } from "./shot";
@@ -1012,7 +1012,7 @@ export class HoopSim {
 
   /** What a shot by this player would be worth, given how open he is and how fast he is moving. */
   readAt(e: Ent, open: number, speed: number, toward: number, lob = false): ShotRead {
-    const r = readShot(e.pl.a, e.pl.ht, e.x, e.y, open, speed, toward, lob, e.pl.cx?.f, this.arc ? ARC.reach : 0);
+    const r = readShot(e.pl.a, e.pl.ht, e.x, e.y, open, speed, toward, lob, e.pl.cx?.f, this.park ? parkAir(this, e).reach : this.arc ? ARC.reach : 0);
     // Going up over a real shot blocker is the hardest dunk there is; with nobody home it is the easiest.
     const dt = this.defTerm(e, r.spot);
     // Career: a defense keyed on the person's player makes his looks harder.
@@ -1495,7 +1495,7 @@ export class HoopSim {
     // (His strides from further out already give him the time.)
     const more = foot ? Math.max(0, FOOT_STEPS - run) : 0;
     // Arcade: lay-ups and dunks hang, which is time to meet them up there.
-    const hang = this.arc && !lob && (read.kind === "layup" || read.kind === "dunk") ? ARC.hang : 0;
+    const hang = this.arc && !lob && (read.kind === "layup" || read.kind === "dunk") ? (this.park ? parkAir(this, e).hang : ARC.hang) : 0;
     // (Arcade, `read`: his feet stay down longer, so that a pump fake can be held long enough to be believed.)
     const feet = !ftShot && !lob && reading(this) && read.kind === "jumper" ? READ.feet : 0;
     const later = feet ? READ.hang : 0;
@@ -1658,6 +1658,8 @@ export class HoopSim {
     const r = [this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next(), this.rng.next()] as const;
     // (He has gone through somebody already: it counts.)
     let make = !!s.sure || r[0] < chance;
+    // (Park: a dunk nobody does anything about goes in.)
+    if (this.park && s.kind === "dunk" && parkSlam(this, e, hand?.by ?? null)) make = true;
     // A defender on his body as he shoots can foul him: more at the rim, more against players who draw them, and
     // more when the defender jumped at the wrong time.
     this.fouled = null;
@@ -2459,7 +2461,7 @@ export class HoopSim {
       const air = s.ideal - s.lift;
       const u = (s.t - s.lift) / air;
       const vrt = fineOf(e.pl).vrt;
-      const top = s.kind === "jumper" ? 1.9 + (vrt - 70) * 0.012 : s.kind === "dunk" ? 3.7 + (this.arc ? 0.8 : 0) + (vrt - 70) * 0.035 : 2.5 + (vrt - 70) * 0.02;
+      const top = s.kind === "jumper" ? 1.9 + (vrt - 70) * 0.012 : s.kind === "dunk" ? 3.7 + (this.park ? parkAir(this, e).lift : this.arc ? 0.8 : 0) + (vrt - 70) * 0.035 : 2.5 + (vrt - 70) * 0.02;
       e.z = s.kind === "ft" || u <= 0 || u >= 2 ? 0 : top * (1 - (u - 1) * (u - 1));
       // (The floor can turn while he is still coming down from it: he goes on looking at the basket he shot at.)
       e.dir = e.side === 1 && flowing(this) ? Math.atan2(CT.len - CT.rimY - e.y, CT.rimX - e.x) : Math.atan2(CT.rimY - e.y, CT.rimX - e.x);

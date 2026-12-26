@@ -46,6 +46,36 @@ export const PARK = {
   deep: 45.5,
 } as const;
 
+/**
+ * AIR. The park is where people do what nobody can: a man takes off from further out, hangs longer and goes higher than in any
+ * other mode, and a team that is ON FIRE (the HEAT bar, filled by style) does it from the free-throw line and beyond. Feet he
+ * can dunk from on top of his own legs, extra steps in the air, extra feet of height. It changes where a dunk starts and how
+ * long everybody has to meet it up there, never what it is worth: a dunk through men who are home is still a bad idea.
+ */
+export const AIR = { reach: 3.2, hang: 14, lift: 1.8, fire: { reach: 10.5, hang: 24, lift: 3.6 } } as const;
+export const parkAir = (sim: HoopSim, e: Ent) => (sim.arc && sim.n < sim.arc.fire[e.team] ? AIR.fire : AIR);
+
+/**
+ * A dunk in the park goes in unless a defender DOES something about it: a jump timed right within reach of him (BLOCK on gold, a
+ * chase-down), or a body that was set in his way before he left the floor. Met late or badly, it goes in over him. On fire only
+ * the jump stops it. True = nobody did: it is good. (What a met one is worth is the game's own business, as before.)
+ */
+export function parkSlam(sim: HoopSim, e: Ent, by: Ent | null): boolean {
+  if (by) return false;
+  if (sim.arc && sim.n < sim.arc.fire[e.team]) return true;
+  const s = e.shot;
+  const [gx, gy] = [s?.gx ?? e.x, s?.gy ?? e.y];
+  for (const d of sim.ents) {
+    if (d.side === e.side || d.down || d.stun > 0 || d.jump > 0 || (d.still ?? 0) < 20) continue;
+    const ahead = (d.x - gx) * (CT.rimX - gx) + (d.y - gy) * (CT.rimY - gy) > 0;
+    if (ahead && Math.hypot(d.x - e.x, d.y - e.y) < 4.2) return false;
+  }
+  return true;
+}
+
+/** STYLE: what fills the HEAT bar here on top of the arcade game's own plays. Doing something else than last time is what pays. */
+export const STYLE = { fresh: 7, assist: 5, stale: -3 } as const;
+
 /** The park game's own state, kept on the sim. */
 export class Park {
   /** The ball has been taken back: this team may score. */
@@ -53,10 +83,17 @@ export class Park {
   /** Steps this team has had the ball, and since it was cleared. */
   held = 0;
   since = 0;
+  /** Steps the man with the ball has stood there with it, cleared. */
+  still = 0;
   /** A basket was just scored: the man taking it out, until he has it. */
   out = -1;
   /** Who won (−1 while it is being played). */
   winner: -1 | 0 | 1 = -1;
+  /** Style: the last thing each team did that was worth looking at, and how far the events have been read. */
+  readonly last: [string, string] = ["", ""];
+  read = 0;
+  /** A shot at the rim was just sent into the fence: until somebody has it, the nearest man of each team goes after it. */
+  swat = false;
   /** What each team has seen the other do (brain.ts). */
   readonly mem: [Memory, Memory] = [new Memory(), new Memory()];
   /** People beyond the first: where each one's stick points, by the man he plays (game.ts). */
@@ -78,6 +115,16 @@ export function parkWinner(score: readonly [number, number], rules: ParkRules): 
   const [to, by] = [rules.to ?? PARK.to, rules.by ?? PARK.by];
   if (Math.max(score[0], score[1]) < to || Math.abs(score[0] - score[1]) < by) return -1;
   return score[0] > score[1] ? 0 : 1;
+}
+
+/** The middle of the scoreboard: what it is played to, or "POINT" when the next basket can win it for somebody. */
+export function parkBoard(sim: HoopSim): string {
+  const r = sim.park!.rules;
+  const [to, by] = [r.to ?? PARK.to, r.by ?? PARK.by];
+  const most = r.ones ? 2 : 3;
+  const [a, b] = sim.score;
+  const can = (x: number, y: number) => x + most >= to && x + most - y >= by;
+  return sim.phase !== "final" && (can(a, b) || can(b, a)) ? "POINT" : String(to);
 }
 
 /** A trip has ended. True = the park has dealt with it (the game is over, or the ball is already on its way out from under the rim). */
@@ -195,10 +242,12 @@ function place(e: Ent, x: number, y: number) {
 export function parkSteer(sim: HoopSim) {
   const p = sim.park!;
   const b = sim.ball;
+  style(sim);
   if (sim.phase !== "live") return;
   const h = b.state === "held" ? sim.ents[b.holder] : null;
   if (h && h.side === 0) {
     p.held++;
+    p.still = p.clear && Math.hypot(h.vx, h.vy) < 4 && h.act === "idle" ? p.still + 1 : 0;
     if (p.clear) p.since++;
     else if (isThree(h.x, h.y) && h.z < 0.5) {
       p.clear = true;
@@ -209,6 +258,18 @@ export function parkSteer(sim: HoopSim) {
     }
   }
   if (p.out >= 0 && b.state !== "pass") p.out = -1;
+  if (p.swat) {
+    if (b.state === "held" || b.state === "pass") p.swat = false;
+    else if (b.state === "loose") {
+      // A race for it: the nearest man of each team, whoever plays him.
+      for (const side of [0, 1] as const) {
+        const men = sim.side(side).filter((e) => !e.down && e.stun <= 0 && e.act === "idle" && !(sim.human[side] && sim.ctrl[side] === e.i && sim.steering(side)) && !p.sticks.has(e.i));
+        if (!men.length) continue;
+        const him = men.reduce((x, y) => (Math.hypot(y.x - b.x, y.y - b.y) < Math.hypot(x.x - b.x, x.y - b.y) ? y : x));
+        [him.tx, him.ty] = [b.x, Math.min(PARK.deep, b.y)];
+      }
+    }
+  }
   // Until it is cleared nobody is cutting for a lob.
   if (!p.clear) for (const e of sim.ents) if (e.side === 0) e.cut = 0;
   for (const e of sim.ents) {
@@ -232,6 +293,39 @@ export function parkSteer(sim: HoopSim) {
   if (b.state === "loose" && b.y > PARK.deep + 1) {
     b.y = PARK.deep + 1;
     b.vy = -Math.abs(b.vy) * 0.5;
+  }
+}
+
+/**
+ * Style fills the bar: a dunk, a lob, a three, a block, a steal or a man put on the floor is worth more when it isn't what that
+ * team did last, and less when it is; and the pass that made a basket counts too. Full, they are on fire (the arcade game's rule).
+ */
+function style(sim: HoopSim) {
+  const p = sim.park!;
+  const a = sim.arc!;
+  for (; p.read < sim.events.length; p.read++) {
+    const ev = sim.events[p.read]!;
+    let who: Ent | undefined;
+    let what = "";
+    if (ev.k === "make") [who, what] = [sim.ents[ev.e], ev.oop ? "oop" : ev.over !== undefined ? "poster" : ev.kind === "dunk" ? "dunk" : ev.pts === (p.rules.ones ? 2 : 3) ? "three" : "two"];
+    else if (ev.k === "block") {
+      [who, what] = [sim.ents[ev.by], "block"];
+      // Defense's own fire: a shot at the rim that is blocked doesn't drop at his feet, it goes into the fence.
+      const f = sim.ball.fl;
+      if (f && sim.ball.state === "shot" && f.kind !== "jumper" && ev.how !== "pin" && !f.make) {
+        const l = Math.hypot(f.bx, f.by) || 1;
+        [f.bx, f.by, f.bz] = [(f.bx / l) * 34, (Math.abs(f.by) / l) * 34 + 6, 9];
+        p.swat = true;
+      }
+    }
+    else if (ev.k === "steal") [who, what] = [sim.ents[ev.by], "steal"];
+    else if (ev.k === "down" && ev.how === "ankles") [who, what] = [sim.ents[ev.by], "ankles"];
+    if (!who || !what || sim.n < a.fire[who.team]) continue;
+    const t = who.team;
+    let add = what === "two" ? 0 : p.last[t] && p.last[t] !== what ? STYLE.fresh : p.last[t] === what ? STYLE.stale : 0;
+    if (ev.k === "make" && who.caught < 115 && sim.ents[who.from]?.team === t) add += STYLE.assist;
+    if (what !== "two") p.last[t] = what;
+    a.heat[t] = Math.max(0, Math.min(99, a.heat[t] + add));
   }
 }
 

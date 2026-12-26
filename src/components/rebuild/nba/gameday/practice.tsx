@@ -23,6 +23,7 @@ import { GameScreen, isPaused, localDelta, localXY, usePause } from "../../gamed
 import type { Court3D, CourtKit } from "./court3d";
 import { lobLight } from "@/lib/rebuild/nba/play/stunts";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { parkBoard } from "@/lib/park/game/rules";
 import { ArcadeHud, flowOn, playsOn, readOn, stuntsOn, type ArcadeHudHandle } from "./arcade-hud";
 import { basketballShow, MOVES, type HoopShot, type ShowCam } from "./pregame/basketball-show";
 import { askForBench, atTable, benchShow, canSit, cutShow, type Aside, type Cut } from "./bench-show";
@@ -906,13 +907,16 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
         setDuty(roleOf(s, me, !!onlineRef.current?.career));
         const cl = onlineRef.current?.career?.() ?? null;
         setLab((was) => (was?.big === cl?.big && was?.top === cl?.top && was?.low === cl?.low && was?.cards === cl?.cards ? was : cl));
-        if (s.game) setBoard({ h: s.score[0], a: s.score[1], q: s.q, t: clockText(s.gclock) });
+        // (The park has no clock: what it is played to, and when the next basket can win it. `q` 0 says so to the board.)
+        if (s.park) setBoard({ h: s.score[0], a: s.score[1], q: 0, t: parkBoard(s) });
+        else if (s.game) setBoard({ h: s.score[0], a: s.score[1], q: s.q, t: clockText(s.gclock) });
         // (Both clocks on the board run at one speed. In a stretch the game clock goes double, so the shot clock counts 24 down as fast.)
         const P = pace.current;
         if (s.clock > P.last) P.rate = s.arc?.rules.clock && !s.arc.rules.flow && s.gclock > 24 * HZ ? s.arc.rules.clock : 1;
         P.last = s.clock;
         // (With less left in the period than on the shot clock there is only one clock to watch.)
-        const only = s.arc && s.game && s.gclock <= s.clock;
+        // (Park: nothing to count until the ball has been taken back.)
+        const only = (s.arc && s.game && s.gclock <= s.clock) || (!!s.park && !s.park.clear);
         setClock(only ? 0 : Math.max(0, Math.ceil((s.clock * P.rate) / HZ)));
         if (court.current) court.current.shotClock = only ? "" : String(Math.max(0, Math.ceil((s.clock * P.rate) / HZ)));
         // (The same number as on the board, from about four or five real seconds before the end.)
@@ -1124,7 +1128,7 @@ export function NbaPractice({ onClose, online, open, team: myPick, foe }: { onCl
                 {heatBar(0)}
               </div>
               <div className="text-center">
-                <div className="text-[10px] font-semibold leading-none text-muted-foreground">{board.q > 4 ? `OT${board.q > 5 ? board.q - 4 : ""}` : `Q${board.q}`}</div>
+                <div className="text-[10px] font-semibold leading-none text-muted-foreground">{board.q === 0 ? (board.t === "POINT" ? "GAME" : "FIRST TO") : board.q > 4 ? `OT${board.q > 5 ? board.q - 4 : ""}` : `Q${board.q}`}</div>
                 <div className="text-[13px] font-bold leading-tight tabular-nums">{board.t}</div>
               </div>
               <div className="text-center">

@@ -3,7 +3,8 @@ import { makeRng } from "@/lib/games/rng";
 import { isThree } from "@/lib/rebuild/nba/play/court";
 import { HoopSim } from "@/lib/rebuild/nba/play/sim";
 import { ParkGame, parkOptions, type ParkSetup } from "./game";
-import { PARK, parkWinner } from "./rules";
+import { ARC } from "@/lib/rebuild/nba/play/arcade";
+import { AIR, PARK, parkAir, parkBoard, parkSlam, parkWinner } from "./rules";
 import { PARK_TEAMS, testSquad } from "./teams";
 import { ParkThumb } from "./thumbs";
 
@@ -215,6 +216,112 @@ describe("people in seats", () => {
       play(g, undefined, () => t.press());
       expect(g.over).toBe(true);
     }
+  });
+});
+
+describe("his teammates", () => {
+  it("don't stand and watch when he stands with the ball: one cuts or screens within a second, and they keep going", () => {
+    const g = new ParkGame(setup(4, "sunday", [0], { first: 0 }));
+    const mates = g.sim.ents.filter((e) => e.team === 0 && e.pl.id !== "you");
+    const from = mates.map((e) => [e.x, e.y] as const);
+    let first = -1;
+    let acts = 0;
+    let was = false;
+    for (let k = 0; k < 600 && g.has(0); k++) {
+      g.step();
+      const far = mates.some((e, i) => Math.hypot(e.x - from[i]![0], e.y - from[i]![1]) > 5);
+      if (far && first < 0) first = k;
+      const cut = mates.some((e) => e.cut > 0);
+      if (cut && !was) acts++;
+      was = cut;
+    }
+    expect(first).toBeGreaterThan(0);
+    expect(first).toBeLessThan(100);
+    expect(acts).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("air and style", () => {
+  it("lets a man take off from further out and hang longer than anywhere else, and more again when his team is on fire", () => {
+    const g = new ParkGame(setup(2, "rattlers"));
+    const e = g.sim.ents[0]!;
+    expect(parkAir(g.sim, e)).toBe(AIR);
+    expect(AIR.reach).toBeGreaterThan(ARC.reach);
+    expect(AIR.hang).toBeGreaterThan(ARC.hang);
+    g.sim.arc!.fire[e.team] = g.sim.n + 600;
+    expect(parkAir(g.sim, e)).toBe(AIR.fire);
+    expect(AIR.fire.reach).toBeGreaterThan(AIR.reach);
+    // The other team is not on fire because this one is.
+    expect(parkAir(g.sim, g.sim.ents[3]!)).toBe(AIR);
+  });
+
+  it("has dunks from well outside the paint, and teams that catch fire", () => {
+    let far = 0;
+    let fires = 0;
+    for (const seed of [1, 2, 3]) {
+      const g = new ParkGame(setup(seed, "rattlers"));
+      let seen = 0;
+      play(g, (x) => {
+        for (; seen < x.sim.events.length; seen++) {
+          const ev = x.sim.events[seen]!;
+          if (ev.k === "fire") fires++;
+          const s = ev.k === "release" && ev.kind === "dunk" ? x.sim.ents[ev.e]!.shot : null;
+          if (s) far = Math.max(far, Math.hypot(s.gx - 25, s.gy - 5.25));
+        }
+      });
+    }
+    expect(far).toBeGreaterThan(9);
+    expect(fires).toBeGreaterThan(0);
+  });
+});
+
+describe("a dunk in the park", () => {
+  it("goes in unless a defender does something about it", () => {
+    const g = new ParkGame(setup(3, "rattlers"));
+    const e = g.sim.ents[0]!;
+    const d = g.sim.ents.find((x) => x.team !== e.team)!;
+    [e.x, e.y] = [25, 12];
+    // Nobody near: good. A man who went up on time: the game's own contest decides.
+    for (const o of g.sim.ents) if (o.team !== e.team) [o.x, o.y, o.still] = [45, 40, 0];
+    expect(parkSlam(g.sim, e, null)).toBe(true);
+    expect(parkSlam(g.sim, e, d)).toBe(false);
+    // A body set in his way before he left the floor stops it; one that only just got there doesn't.
+    [d.x, d.y, d.still, d.stun, d.jump] = [25, 9.5, 30, 0, 0];
+    expect(parkSlam(g.sim, e, null)).toBe(false);
+    d.still = 3;
+    expect(parkSlam(g.sim, e, null)).toBe(true);
+    // On fire, only the jump stops it.
+    d.still = 30;
+    g.sim.arc!.fire[e.team] = g.sim.n + 600;
+    expect(parkSlam(g.sim, e, null)).toBe(true);
+    expect(parkSlam(g.sim, e, d)).toBe(false);
+  });
+
+  it("is made far more often than it is missed", () => {
+    let tried = 0;
+    let made = 0;
+    for (const seed of [1, 2, 3, 4]) {
+      const g = play(new ParkGame(setup(seed, "rattlers")));
+      tried += g.sim.events.filter((ev) => ev.k === "release" && ev.kind === "dunk").length;
+      made += g.sim.events.filter((ev) => ev.k === "make" && ev.kind === "dunk").length;
+    }
+    expect(tried).toBeGreaterThan(20);
+    expect(made / tried).toBeGreaterThan(0.6);
+  });
+});
+
+describe("the scoreboard", () => {
+  it("says what it is played to, and when the next basket can win it", () => {
+    const g = new ParkGame(setup(1));
+    expect(parkBoard(g.sim)).toBe("21");
+    g.sim.score[0] = 18;
+    g.sim.score[1] = 12;
+    expect(parkBoard(g.sim)).toBe("POINT");
+    g.sim.score[1] = 18;
+    // 18 all: a three makes it 21 to 18, which wins by two.
+    expect(parkBoard(g.sim)).toBe("POINT");
+    g.sim.score[0] = g.sim.score[1] = 10;
+    expect(parkBoard(g.sim)).toBe("21");
   });
 });
 

@@ -26,6 +26,19 @@ Why these, where there was a choice:
   twos a three is worth double, and shooting threes is all anybody should do. It is a setting (`ones`), and a game to 21 that
   way takes about twice as long.
 
+## What only the park has
+Cory: "more arcade feeling ... unrealistic animations that just look cool", and then "don't do too much, just make sure it's
+really cool". So three things, and no more until they have been played:
+- **Air.** A dunk takes off from about 11 feet out (18 at the longest), hangs much longer and goes higher than in any other mode.
+- **A dunk nobody answers goes in.** What stops one is a defender who does something: BLOCK on time, a chase-down, or a body
+  set in his way before he left the floor. Met late or badly, it goes in over him. Lay-ups and jump shots keep their timing.
+- **Style sets a team on fire.** The HEAT bar fills faster when a team does something else than last time (dunk, lob, three,
+  block, steal, ankle breaker; the pass that made a basket counts), and loses a little when it repeats itself. On fire, a dunk
+  starts from the free-throw line and beyond, and only a jump timed right stops it. About 3 or 4 times a game.
+- **The answer:** a blocked shot at the rim doesn't drop at his feet, it flies into the fence, and one man of each team races for it.
+
+Both teams play by all of it. The pictures for the long dunks are still today's, stretched; new ones are being drawn.
+
 ## You and your teammates
 You are one player all game, as in a career game. Buttons: SHOOT, PASS, MOVE with the ball; SCREEN, CALL, CUT without it;
 BLOCK, STEAL, TAKE (guard the man with the ball) on defense.
@@ -33,6 +46,7 @@ BLOCK, STEAL, TAKE (guard the man with the ball) on defense.
 Your two teammates:
 - stand where there is room for three, and come out past the arc when it has to be taken back;
 - cut when their man turns his head, and roll after a screen;
+- never stand and watch: if you hold the ball, within a second one cuts or the big man comes up to screen, and they keep going;
 - throw it to you when you call for it and are open, and give it back sooner than force a shot of their own;
 - take the open shot when you find them;
 - help when you are beaten, and never reach or jump for you.
@@ -93,8 +107,8 @@ tested, but a second and third person have not been played by hand yet, and they
 Not measured properly yet: the first 40-game runs are in the queue. This section is filled in when they are back.
 
 ## Not done yet
-- Nobody has played it on a phone. The test page uses today's arena and today's screen: the scoreboard there still shows a
-  quarter and a clock that mean nothing here.
+- Nobody has played it on a phone. The test page uses today's arena and today's screen.
+- After a whistle the men are placed for the check; walking to it waits for its move to be drawn.
 - The second and third seat are rough (above).
 - Created players, outfits and the park's own courts are other chats' work; the game takes any three players.
 - Football's park, five on five pickup and clubs: later.

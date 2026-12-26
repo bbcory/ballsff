@@ -130,7 +130,28 @@ export function parkOffense(sim: HoopSim) {
     e.slot = -1;
     taken.push([to[0], to[1]]);
   }
-  if (!p.clear || play === "iso" || driving || sim.ball.state !== "held" || p.since < 40 || p.since % 45 !== 0) return;
+  if (!p.clear || play === "iso" || driving || sim.ball.state !== "held") return;
+  // He is standing there with it: nobody else does. Within a second one of them cuts, then the other, and so on; the man who isn't cutting
+  // comes a pass away. (Three on three lives from this. The computer's own handler gets it too, as often as his team moves.)
+  const beat = 78;
+  if (p.still >= 28 && free.length && rimDist(h.x, h.y) > 17) {
+    const k = Math.floor((p.still - 28) / beat);
+    const goes = free[(k + h.i) % free.length]!;
+    const stays = free.find((e) => e !== goes);
+    const person = own(sim, h) || (sim.human[0] && sim.ctrl[0] === h.i);
+    if ((p.still - 28) % beat === 0 && !sim.ents.some((e) => e.side === 0 && e.cut > 0) && rimDist(goes.x, goes.y) > 12 && (person || sim.rng.next() < br.motion)) sim.startCut(goes);
+    // (The big man by the rim has nowhere to cut to: his turn is a screen on the man guarding the ball, and then back down.)
+    const on = sim.ents[h.man];
+    if (rimDist(goes.x, goes.y) <= 12 || (goes.cut === 0 && !shooter(goes))) {
+      if (on && on.side !== h.side && (p.still - 28) % beat < 60) [goes.tx, goes.ty] = [on.x + (h.x < CT.rimX ? 2.6 : -2.6), on.y + 0.6];
+    }
+    if (stays && (p.still - 28) % beat > 20) {
+      const s = stays.x < h.x || (stays.x === h.x && stays.i % 2 === 0) ? -1 : 1;
+      [stays.tx, stays.ty] = [clamp(h.x + s * 11, 4, CT.w - 4), clamp(h.y - 4, 18, 31)];
+    }
+    return;
+  }
+  if (p.since < 40 || p.since % 45 !== 0) return;
   if (sim.ents.some((e) => e.side === 0 && e.cut > 0)) return;
   // A cut: the man whose defender is up on him, or has turned to watch the ball.
   let who: Ent | null = null;
