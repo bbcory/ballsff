@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeRng } from "@/lib/games/rng";
+import { crew } from "@/lib/park/football/people";
 import { LotDoor, type LotPicture } from "@/lib/park/football/lot/door";
 import {
   FOOT_BUTTONS,
@@ -15,7 +16,13 @@ import { PretendLine } from "./line";
 import { ParkPhone } from "./phone";
 
 const kit = (team: string, seed: number) =>
-  footKit<LotPicture>((save) => (save ? LotDoor.load(save as never) : new LotDoor(team, seed)));
+  footKit<LotPicture>((save) =>
+    save
+      ? LotDoor.load(save as never, undefined, guest())
+      : new LotDoor(team, seed, undefined, 0, undefined, undefined, false, guest()),
+  );
+/** The second person's own player. */
+const guest = () => ({ ...crew("Guest", 5)[4]!, id: "guest", n: "Guest" });
 
 /** Two phones on one game: `people` in the order they are in line to run it. */
 function field(people: number[], ms: number, lost: number, team = "night", seed = 5) {
@@ -45,7 +52,7 @@ function field(people: number[], ms: number, lost: number, team = "night", seed 
 }
 const copyOf = (p: ParkPhone) => p.copy as FootCopy<LotPicture>;
 /** A person who only makes the choices between plays, from what his own screen shows. */
-function chooser(p: ParkPhone) {
+function chooser(p: ParkPhone, k: 0 | 1 = 0) {
   let last = -1e9;
   const made = { call: 0, snap: 0, tryFor: 0 };
   return {
@@ -53,10 +60,12 @@ function chooser(p: ParkPhone) {
     tick(now: number) {
       const pic = copyOf(p).pic;
       if (!pic || now - last < 400) return;
-      const press =
-        pic.stage === "call" && pic.poss === 0
+      const mine = pic.turn === k;
+      const press = !mine
+        ? null
+        : pic.stage === "call"
           ? "call"
-          : pic.stage === "line" && pic.job === "qb"
+          : pic.stage === "line" && pic.job[k] === "qb"
             ? "snap"
             : pic.stage === "try"
               ? "tryFor"
@@ -79,7 +88,8 @@ describe("football Park through the link", () => {
       () => Object.assign(door, { press: (_k: number, ...a: unknown[]) => (got.push(a), true) }),
       null,
     );
-    door.call(0, "deep", true);
+    g.seat(0, true);
+    expect(door.call(0, "deep", true)).toBe(true);
     const cast = door.cast();
     expect(cast.length).toBe(10);
     for (const p of footPress("throwTo", [cast[3]!.id, 0.5, -0.25, 12, "touch"], cast))
@@ -105,10 +115,11 @@ describe("football Park through the link", () => {
       // Seat 3's phone runs the game; seat 0 is the person, 75 ms away with one message in ten lost.
       const f = field([3, 0], 75, 0.1);
       const [host, far] = [f.phones.get(3)!, f.phones.get(0)!];
-      const me = chooser(far);
+      const [me, him] = [chooser(far), chooser(host, 1)];
       let [most, pictures, named, plays] = [0, 0, 0, 0];
       f.run(150, (now) => {
         me.tick(now);
+        him.tick(now);
         const c = copyOf(far);
         if (c.pic?.stage === "play") {
           plays++;
@@ -126,6 +137,10 @@ describe("football Park through the link", () => {
       expect(me.made.call).toBeGreaterThanOrEqual(3);
       expect(me.made.snap).toBeGreaterThanOrEqual(3);
       expect(door.game.g.snaps).toBeGreaterThanOrEqual(8);
+      // The person on the other team, whose phone runs the game, had his turns too.
+      expect(him.made.call).toBeGreaterThanOrEqual(2);
+      expect(him.made.snap).toBeGreaterThanOrEqual(2);
+      expect(copyOf(far).heard.length).toBeGreaterThan(8);
       // The same score and the same stage on the phone that only draws.
       f.run(1);
       expect(far.state().score).toEqual(door.picture().score);
@@ -159,7 +174,9 @@ describe("football Park through the link", () => {
       expect(after[0] + after[1]).toBeGreaterThanOrEqual(before[0] + before[1] - 8);
       // Nobody is on seat 0 now: the computer plays him, and the game reaches its end.
       let n = 0;
-      while (!next.game!.over() && n++ < 40) f.run(60);
+      const him = chooser(next, 1);
+      while (!next.game!.over() && n++ < 40) f.run(60, him.tick);
+      expect(him.made.call).toBeGreaterThanOrEqual(3);
       expect(next.game!.over()).toBe(true);
       expect(Math.max(...next.game!.score())).toBeGreaterThanOrEqual(26);
       expect(next.state().over).toBe(true);
