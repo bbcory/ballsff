@@ -61,10 +61,11 @@ def tkFront2():
     """The big one, square: straight off his feet, laid back in the air, and driven into the grass with the man on top of him."""
     n = 46
     a = limbs(runner(n, 1.0), "sit", [(0, 0.25), (4, 0.7), (12, 0.25), (n - 1, 0.1)])
-    flung(a, 0, 12, 0.17, (X, -1.48), (0, -1.55), snap=1.6)
-    b = comer(n, [(0, 3.0), (3, 2.1), (9, 1.7), (16, 1.0), (22, 0)], (-0.03, 0.50), PI2, [(0, 0.44), (4, 0.47), (14, 0.30)], [(0, 0.50), (4, 0.55), (14, 1.30)])
-    a, b = fight([a, b], [PIN(n, 13), PIN(n, 11, 2)], [DOWN, DOWN], size=[1, 1.35])
-    return [apart(a, 0.32, [(0, 0), (3, 0), (10, 1)]), apart(b, 0.14, [(0, 0), (12, 0), (26, 1)])]
+    flung(a, 0, 12, 0.17, (X, -1.48), (0, -1.75), snap=1.6)
+    # (Over him, chest to chest: any lower and the runner comes down on his head and bounces off it.)
+    b = comer(n, [(0, 3.0), (3, 2.4), (12, 2.0), (17, 0.7), (22, 0)], (-0.03, 0.50), PI2, [(0, 0.44), (4, 0.51), (10, 0.47), (16, 0.35)], [(0, 0.50), (4, 0.34), (10, 0.80), (16, 1.42)], at=(5, 13), up=0.05)
+    a, b = fight([a, b], [PIN(n, 14, 3), PIN(n, 15, 2)], [DOWN, DOWN], size=[1, 1.35])
+    return [apart(a, 0.20, [(0, 0), (3, 0), (10, 1)]), b]
 
 
 def tkSide3():
@@ -112,4 +113,26 @@ def tkHaul():
     return fight([a, b], [PIN(n, 15), PIN(n, 9, 5)], [DOWN, [(0, 0.4), (9, 0.08), (20, 0.04), (42, 0.006)]], grips=[(1, "handp", 0, "chest", 0.135, 2, 13), (1, "handn", 0, "chest", 0.135, 2, 13)], size=[1, 1.2])
 
 
-CORE = dict(tkFront2=tkFront2, tkSide3=tkSide3, tkBack1=tkBack1)
+def sack1():
+    """The passer, from behind: hit in the back at full speed, driven out flat in front of himself, and the man lands on him."""
+    n = 46
+    a = limbs(runner(n, 0.4), "long", [(0, 0.1), (3, 0.5), (11, 1), (n - 1, 1)])
+    # (His head and feet stay behind while his back goes: a bow, for as long as he is in the air.)
+    a.lean("spine", X, [(0, -0.10), (3, -0.38), (9, -0.22), (15, 0), (n - 1, 0)])
+    flung(a, 0, 13, 0.11, (X, 1.42), (0, 1.45), low=0.15, snap=1.35)
+    b = comer(n, [(0, 3.1), (3, 2.0), (10, 1.6), (17, 0.9), (23, 0)], (0.08, -0.46), -0.10, [(0, 0.45), (4, 0.46), (15, 0.30)], [(0, 0.48), (4, 0.58), (15, 1.32)], arms="waist", shape="waist")
+    a, b = fight([a, b], [PIN(n, 14), PIN(n, 12, 2)], [DOWN, DOWN], size=[1, 1.35])
+    return [apart(a, 0.20, [(0, 0), (6, 0), (16, 1)]), apart(b, 0.18, [(0, 0), (12, 0), (26, 1)])]
+
+
+def tkBack3():
+    """Up on his back: he staggers on two steps with the man round his neck and shoulders, his knees go, and both are down on top of the ball."""
+    n = 54
+    a = limbs(runner(n, [(0, 1.7), (8, 1.2), (16, 1.0), (26, 0.4), (n - 1, 0)], [(0, 0.2), (6, 0.42), (16, 0.80), (n - 1, 1.0)], [(0, 0.52), (8, 0.47), (17, 0.36)]), "long", [(0, 0), (13, 0), (22, 1), (n - 1, 1)])
+    b = comer(n, [(0, 2.2), (4, 1.4), (16, 1.0), (26, 0.4), (n - 1, 0)], (0.06, -0.30), -0.10, [(0, 0.50), (6, 0.62), (17, 0.50)], [(0, 0.15), (6, 0.42), (17, 0.95)], shape="wrap", at=(1, 7), up=0.04)
+    a, b = fight([a, b], [PIN(n, 15, 3), PIN(n, 13, 4)], [[(0, 0.4), (17, 0.14), (32, 0.04), (44, 0.006)]] * 2,
+                 grips=[(1, "handp", 0, "chest", 0.13, 3, 30), (1, "handn", 0, "chest", 0.13, 3, 30)], size=[1, 1.0], ground_mu=0.6)
+    return [apart(a, 0.30, [(0, 0), (20, 0), (34, 1)]), apart(b, 0.22, [(0, 0), (16, 0), (30, 1)])]
+
+
+CORE = dict(tkFront2=tkFront2, tkSide3=tkSide3, tkBack1=tkBack1, tkBack3=tkBack3, sack1=sack1)
